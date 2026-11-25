@@ -1,0 +1,103 @@
+{
+  "_nota": "PRUEBA Odoo: 14 productos activos leidos de Odoo (stock aparte)",
+  "catalogo": [
+    {
+      "nombre": "Hamburguesa doble",
+      "area": "gastronomia",
+      "precio": 35,
+      "moneda": "BOB",
+      "activo": true
+    },
+    {
+      "nombre": "Hamburguesa clásica",
+      "area": "gastronomia",
+      "precio": 28,
+      "moneda": "BOB",
+      "activo": true
+    },
+    {
+      "nombre": "Gaseosa (normal o zero)",
+      "area": "gastronomia",
+      "precio": 8,
+      "moneda": "BOB",
+      "activo": true
+    },
+    {
+      "nombre": "Sándwich tostado de jamón y queso",
+      "area": "gastronomia",
+      "precio": 18,
+      "moneda": "BOB",
+      "activo": true
+    },
+    {
+      "nombre": "Jugo natural de frutilla",
+      "area": "gastronomia",
+      "precio": 12,
+      "moneda": "BOB",
+      "activo": true
+    },
+    {
+      "nombre": "Chaqueta negra (S, M, L)",
+      "area": "retail",
+      "precio": 180,
+      "moneda": "BOB",
+      "activo": true
+    },
+    {
+      "nombre": "Audífonos inalámbricos",
+      "area": "retail",
+      "precio": 95,
+      "moneda": "BOB",
+      "activo": true
+    },
+    {
+      "nombre": "Parlante bluetooth portátil",
+      "area": "retail",
+      "precio": 220,
+      "moneda": "BOB",
+      "activo": true
+    },
+    {
+      "nombre": "Polera básica blanca (S, M, L)",
+      "area": "retail",
+      "precio": 85,
+      "moneda": "BOB",
+      "activo": true
+    },
+    {
+      "nombre": "Gorra negra ajustable",
+      "area": "retail",
+      "precio": 65,
+      "moneda": "BOB",
+      "activo": true
+    },
+    {
+      "nombre": "Taza de cerámica",
+      "area": "retail",
+      "precio": 45,
+      "moneda": "BOB",
+      "activo": true
+    },
+    {
+      "nombre": "Mochila urbana",
+      "area": "accesorios",
+      "precio": 165,
+      "moneda": "BOB",
+      "activo": true
+    },
+    {
+      "nombre": "Chuspa (bandolera andina)",
+      "area": "accesorios",
+      "precio": 43,
+      "moneda": "BOB",
+      "activo": true
+    },
+    {
+      "nombre": "Envío a domicilio",
+      "area": "accesorios",
+      "precio": 15,
+      "moneda": "BOB",
+      "activo": true
+    }
+  ]
+}
