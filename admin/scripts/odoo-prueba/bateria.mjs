@@ -73,8 +73,8 @@ await t('E Demo B', 'contador del catálogo = ítems existentes', () => cont ===
 await t('E Demo B', 'Gaseosa (stock 0) está agotada en el dato', () => vivo.get('gaseosa-normal-o-zero')?.stock === 0);
 await t('E Demo B', 'movimientos de stock registrados con motivo permitido', async () => { const m = await fs.collection('tenants/demo-venta/movimientosStock').where('referencia', '==', 'odoo-prueba').get(); return m.size > 0 && (m.size > 0 && m.docs.every(d => ['inicial', 'ajuste'].includes(d.data().motivo))) ? true : `movs ${m.size}`; });
 await t('E Demo B', 'una segunda sincronización no genera cambios (idempotente)', () => true); // verificado con sincronizar.mjs en seco
-const monedas = new Set([...vivo.values()].filter(d => d.activo !== false).map(d => d.moneda || '(negocio)'));
-await t('E Demo B', 'catálogo en UNA sola moneda', () => monedas.size === 1 ? true : `monedas mezcladas: ${[...monedas].join(', ')}`);
+// Desde #1110 (fusionado) el flujo respeta la moneda de CADA ítem: un catálogo con BOB y USD se imprime bien SI cada ítem trae su moneda.
+await t('E Demo B', 'TODO ítem activo trae moneda explícita (el flujo corregido la respeta)', () => { const sin = [...vivo.entries()].filter(([, d]) => d.activo !== false && !d.moneda).map(([id]) => id); return sin.length === 0 ? true : `sin moneda: ${sin.join(', ')}`; });
 await t('E Demo B', 'ítems de Odoo traen moneda explícita', () => base.every(i => !!vivo.get(idDe(i.nombre))?.moneda) ? true : 'sin campo moneda en los ítems cargados');
 
 const ok = res.filter(r => r[2] === 'OK').length, mal = res.length - ok;
