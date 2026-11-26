@@ -1,0 +1,15 @@
+{
+  "id": "PRUEBA-C001",
+  "origen": "chat-qr",
+  "telefono": "+59100000001",
+  "nombre": "Cliente WhatsApp (prueba compra)",
+  "cobro": "simulado",
+  "qr": { "enviado": true, "comprobanteRecibido": true, "datosCoinciden": true },
+  "moneda": "BOB",
+  "items": [
+    { "nombre": "Hamburguesa clásica", "cantidad": 2, "precio": 28 },
+    { "nombre": "Parlante bluetooth portátil", "cantidad": 1, "precio": 220 },
+    { "nombre": "Jugo natural de frutilla", "cantidad": 1, "precio": 12 }
+  ],
+  "total": 288
+}
