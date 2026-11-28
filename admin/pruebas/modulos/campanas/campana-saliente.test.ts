@@ -83,7 +83,7 @@ const problemas = (argv: string[], env: Record<string, string> = {}) => {
   return (r.problemas ?? []).join(' | ');
 };
 const crearArgs = (m: Montaje, campana: string, extra: string[] = []) => base(m, 'crear', ['--campana', campana, '--mapa-crm', MAPA, '--flujo-versionado', FLUJO, ...extra]);
-const autorizarArgs = (m: Montaje, campana: string, tanda: string, extra: string[] = []) => base(m, 'autorizar-tanda', ['--campana', campana, '--tanda', tanda, '--cupo', '10', '--calidad', 'VERDE', ...extra]);
+const autorizarArgs = (m: Montaje, campana: string, tanda: string, extra: string[] = []) => base(m, 'autorizar-tanda', ['--campana', campana, '--tanda', tanda, '--cupo', '10', '--calidad', 'VERDE', '--categoria-confirmada', 'UTILITY', ...extra]);
 const refC = (m: Montaje, c: string) => db.doc(`tenants/${m.tenant}/campanasSalientes/${c}`);
 const rutaDe = async (m: Montaje) => (await db.doc(`rutasWhatsApp/${m.numero}`).get()).data() ?? {};
 const crearReal = async (m: Montaje, c: string) => { const r = await correr(crearArgs(m, c, ['--aplicar'])); expect(r.codigo, r.texto).toBe(0); };
@@ -115,6 +115,25 @@ describe('argumentos (puros): un botón por tanda', () => {
     expect(problemas(autorizarArgs(m, 'cmp-uno', 't1').map((x) => (x === '10' ? '0' : x)))).toContain('--cupo');
     expect(problemas(autorizarArgs(m, 'cmp-uno', 't1').map((x) => (x === '10' ? '4.5' : x)))).toContain('--cupo');
     expect(problemas(autorizarArgs(m, 'cmp-uno', 'T1'))).toContain('--tanda inválida');
+  });
+  it('NEGATIVA (ronda 5, A b): sin --categoria-confirmada, con MARKETING y con un valor desconocido se niega con código propio (5); con UTILITY pasa', () => {
+    const a = autorizarArgs(m, 'cmp-uno', 't1');
+    const sin = [...a]; sin.splice(sin.indexOf('--categoria-confirmada'), 2);
+    const r0 = S.analizarArgumentos(sin, ENV_EMU);
+    expect(r0.ok).toBe(false);
+    expect(r0.codigo).toBe(5);
+    expect((r0.problemas ?? []).join(' | ')).toContain('falta --categoria-confirmada UTILITY');
+    for (const v of ['MARKETING', 'PROMO', 'utility', 'AUTHENTICATION']) {
+      const r = S.analizarArgumentos(a.map((x) => (x === 'UTILITY' ? v : x)), ENV_EMU);
+      expect(r.ok, v).toBe(false);
+      expect(r.codigo, v).toBe(5);
+      expect((r.problemas ?? []).join(' | ')).toContain('--categoria-confirmada UTILITY');
+    }
+    expect(S.analizarArgumentos(a, ENV_EMU).ok).toBe(true);
+    expect(S.analizarArgumentos(a, ENV_EMU).cfg).toMatchObject({ categoriaConfirmada: 'UTILITY' });
+  });
+  it('NEGATIVA: --categoria-confirmada no se admite fuera de autorizar-tanda', () => {
+    expect(problemas(base(m, 'reanudar', ['--campana', 'cmp-uno', '--categoria-confirmada', 'UTILITY']))).toContain('no admite --categoria-confirmada');
   });
   it('NEGATIVA: --tanda, --cupo o --calidad fuera de autorizar-tanda no se admiten', () => {
     expect(problemas(base(m, 'pausar', ['--campana', 'cmp-uno', '--cupo', '5']))).toContain('no admite --cupo');
@@ -416,7 +435,7 @@ describe('autorizar-tanda: una tanda por botón', () => {
     expect(r.codigo, r.texto).toBe(0);
     const c = (await refC(m, 'cmp-uno').get()).data() as Record<string, unknown>;
     expect(c['estado']).toBe('enCurso');
-    expect(c['tanda']).toMatchObject({ id: 't1', cupo: 10, usados: 0, calidad: 'VERDE' });
+    expect(c['tanda']).toMatchObject({ id: 't1', cupo: 10, usados: 0, calidad: 'VERDE', categoriaConfirmada: 'UTILITY', categoriaConfirmadaEn: expect.anything() });
     expect((await rutaDe(m))['campanaSalienteEnCurso']).toBe('cmp-uno');
     expect(await rutaDe(m)).toMatchObject({ plantillas: { campana: PLANTILLA } });
   });
@@ -646,6 +665,39 @@ describe('cerrar-tanda y pausar', () => {
     expect(c['baseDePausa']).toEqual({ aceptados: 1, rechazados: 2, inciertos: 1, no: 1 });
     expect(JSON.stringify(c['reanudaciones'])).not.toMatch(/operador|uid|email/i); // la auditoría es solo cuándo y por qué
     expect(r.texto).toContain('porReclamo');
+  });
+  it('reanudar muestra cuántas reanudaciones lleva la campaña', async () => {
+    const m = await enCurso();
+    await refC(m, 'cmp-uno').update({ estado: 'pausada', motivoPausa: 'manual', reanudaciones: [{ en: Timestamp.fromMillis(AHORA), motivoPausa: 'errores' }] });
+    const seco = await correr(reanudarArgs(m));
+    expect(seco.texto).toContain('reanudaciones previas: 1');
+  });
+  it('NEGATIVA (ronda 5, C): una pausa por errores se reanuda la primera vez; desde la segunda se NIEGA si entre las dos no hubo un envío aceptado, y no escribe', async () => {
+    const m = await enCurso();
+    await refC(m, 'cmp-uno').update({ estado: 'pausada', motivoPausa: 'errores', materializados: 12, aceptados: 2, rechazados: 10 });
+    expect((await correr(reanudarArgs(m, ['--aplicar']))).codigo).toBe(0); // la primera: sin reanudaciones previas
+    // Vuelve a pausar por errores sin ningún aceptado nuevo (aceptados sigue en 2; la base lo guardó).
+    await refC(m, 'cmp-uno').update({ estado: 'pausada', motivoPausa: 'errores', materializados: 24, rechazados: 22 });
+    const antes = await foto(m);
+    for (const extra of [[], ['--aplicar']]) {
+      const r = await correr(reanudarArgs(m, extra));
+      expect(r.codigo, r.texto).toBe(2);
+      expect(r.texto).toContain('no hubo ningún envío aceptado');
+      expect(r.texto).toContain('cree otra campaña');
+    }
+    expect(await foto(m)).toBe(antes);
+    // Con un envío aceptado entre las dos, SÍ se reanuda (control: la negativa no pasa en vacío).
+    await refC(m, 'cmp-uno').update({ aceptados: 3 });
+    const ok = await correr(reanudarArgs(m, ['--aplicar']));
+    expect(ok.codigo, ok.texto).toBe(0);
+    expect((await refC(m, 'cmp-uno').get()).get('reanudaciones')).toHaveLength(2);
+  });
+  it('NEGATIVA: con una base ilegible la segunda reanudación por errores se niega; una pausa manual se reanuda siempre', async () => {
+    const m = await enCurso();
+    await refC(m, 'cmp-uno').update({ estado: 'pausada', motivoPausa: 'errores', aceptados: 5, baseDePausa: 'x', reanudaciones: [{ en: Timestamp.fromMillis(AHORA), motivoPausa: 'errores' }] });
+    expect((await correr(reanudarArgs(m, ['--aplicar']))).codigo).toBe(2);
+    await refC(m, 'cmp-uno').update({ motivoPausa: 'manual' });
+    expect((await correr(reanudarArgs(m, ['--aplicar']))).codigo).toBe(0);
   });
   it('NEGATIVA: reanudar NO autoriza ninguna tanda: la tanda abierta queda igual, no hay puntero y autorizar-tanda sigue pidiendo cerrarla', async () => {
     const m = await enCurso();

@@ -6,13 +6,18 @@
  *   simular          --mapa-crm <ruta> --flujo-versionado <ruta>      SOLO conteos (nunca teléfonos); no escribe.
  *   crear            --campana <id> (--mapa-crm … --flujo-versionado … | --solo-prueba --telefono-prueba <4 dígitos>) [--aplicar …]
  *                    arma la lista y crea la campaña (`creada`) con sus destinatarios `pendiente`. NO envía nada.
- *   autorizar-tanda  --campana <id> --tanda <id> --cupo <n> --calidad VERDE [--aplicar …]   UNA tanda por corrida (un botón de Andres).
+ *   autorizar-tanda  --campana <id> --tanda <id> --cupo <n> --calidad VERDE --categoria-confirmada UTILITY [--aplicar …]   UNA tanda por corrida (un botón de Andres).
+ *                    `--calidad` y `--categoria-confirmada` los informa la sesión de WhatsApp tras RELEER ambas en Meta en esa misma corrida. Sin
+ *                    `--categoria-confirmada UTILITY` (o con otro valor) se niega con 5 y no escribe; la tanda guarda la categoría confirmada y la fecha.
+ *                    Si un acuse «delivered» de la tanda anterior dice `pricing.category` marketing, NO se autoriza la siguiente (se degrada la plantilla).
  *   cerrar-tanda     --campana <id> --tanda <id> [--aplicar …]
  *   pausar           --campana <id> [--aplicar …]
  *   reanudar         --campana <id> [--aplicar …]           una campaña PAUSADA (manual, por errores o por «No»): muestra por qué se pausó y las cifras,
  *                    la deja sin pausa y quita el puntero, y deja la auditoría. NO autoriza ninguna tanda: la siguiente sigue pidiendo `autorizar-tanda`
  *                    (si había una tanda abierta, antes `cerrar-tanda`). No reanuda una campaña terminada ni cancelada. Guarda `baseDePausa` (los
  *                    contadores del momento): las pausas por errores y por «No» se evalúan solo sobre lo ocurrido DESPUÉS. No registra quién reanudó.
+ *                    Muestra cuántas reanudaciones lleva la campaña; una pausa por `errores` se NIEGA (2) desde la segunda reanudación si entre las dos
+ *                    no hubo ningún envío aceptado (cada reanudación vuelve a dar el margen mínimo): cree otra campaña o investigue la causa.
  *   estado           --campana <id>                         conteos, «Sí» y «No» conciliados y `plantillasCampana`; solo lectura.
  *
  * QUÉ HACE Y QUÉ NO. Este script NO escribe mensajes. Escribe destinatarios en `tenants/{t}/campanasSalientes/{c}/destinatarios` y
@@ -42,7 +47,7 @@
  * La línea (`--linea`) se resuelve en `rutasWhatsApp` (`tenantId == tenant`, `estado == 'activo'`, exactamente 1 coincidencia).
  *
  * SALIDA. 0: terminó. 1: en seco, queda algo por hacer. 2: uso, salvaguarda o precondición (nada escrito). 3: error de ejecución.
- * 4: rechazado por la proporción de «No». 130: Ctrl-C.
+ * 4: rechazado por la proporción de «No». 5: autorizar-tanda sin `--categoria-confirmada UTILITY`. 130: Ctrl-C.
  * COSTO. Por entrega 1 plantilla (UTILITY: 0,0113 USD). 0 mensajes por conversación. Escrituras: crear ≈ 1 + una por destinatario;
  * autorizar, cerrar y reanudar, 2 cada una; n8n: 4 por `simular` o `crear`.
  */
@@ -63,7 +68,7 @@ const FLUJOS_CLIENTES = resolve(AQUI, '..', '..', '..', '..', 'Flujos', 'cliente
 
 export const SUBCOMANDOS = ['simular', 'crear', 'autorizar-tanda', 'cerrar-tanda', 'pausar', 'reanudar', 'estado'];
 const ESCRIBEN = ['crear', 'autorizar-tanda', 'cerrar-tanda', 'pausar', 'reanudar'];
-const CON_VALOR = ['proyecto', 'tenant', 'linea', 'campana', 'tanda', 'cupo', 'calidad', 'mapa-crm', 'flujo-versionado', 'telefono-prueba', 'confirmo-produccion'];
+const CON_VALOR = ['proyecto', 'tenant', 'linea', 'campana', 'tanda', 'cupo', 'calidad', 'categoria-confirmada', 'mapa-crm', 'flujo-versionado', 'telefono-prueba', 'confirmo-produccion'];
 const BANDERAS = ['aplicar', 'solo-prueba'];
 /** Copias de Core (`salidaCampana.ts`): `salientes.test.ts` las compara contra lo compilado cuando existe. */
 export const CAMPANA_ID = /^[a-z0-9-]{3,40}$/;
@@ -73,7 +78,7 @@ export const PLANTILLA_UTILIDAD_USD = 0.0113;
 const TAMANO_DE_LOTE = 400;
 
 export const USO = '  node scripts/modulos/campanas/campana-saliente.mjs simular|crear|autorizar-tanda|cerrar-tanda|pausar|reanudar|estado --proyecto <id|prod> --tenant <id> --linea <4 dígitos> '
-  + '[--campana <id>] [--tanda <id> --cupo <n> --calidad VERDE] [--mapa-crm <ruta> --flujo-versionado <ruta>] [--solo-prueba --telefono-prueba <4 dígitos>] [--aplicar --confirmo-produccion <tenant>]\n  (--confirmo-produccion es el id del COMERCIO, igual a --tenant; en registrar-plantilla.mjs es la línea de 4 dígitos o el phoneNumberId)';
+  + '[--campana <id>] [--tanda <id> --cupo <n> --calidad VERDE --categoria-confirmada UTILITY] [--mapa-crm <ruta> --flujo-versionado <ruta>] [--solo-prueba --telefono-prueba <4 dígitos>] [--aplicar --confirmo-produccion <tenant>]\n  (--confirmo-produccion es el id del COMERCIO, igual a --tenant; en registrar-plantilla.mjs es la línea de 4 dígitos o el phoneNumberId)';
 
 // ===========================================================================
 // ARGUMENTOS (puro)
@@ -116,6 +121,8 @@ export function analizarArgumentos(argv, env = process.env) {
   if (aplicar && !ESCRIBEN.includes(sub)) problemas.push(`${sub} no escribe: no admite --aplicar`);
   if (soloPrueba && sub !== 'crear') problemas.push('--solo-prueba solo vale con crear');
   const { proyecto, tenant, linea, campana, tanda, cupo, calidad } = valores;
+  const categoriaConfirmada = valores['categoria-confirmada'];
+  let problemaDeCategoria = false;
   const confirmo = valores['confirmo-produccion'];
 
   if (proyecto === undefined) problemas.push('falta --proyecto');
@@ -156,12 +163,20 @@ export function analizarArgumentos(argv, env = process.env) {
     if (cupo === undefined) problemas.push('falta --cupo'); else if (!/^[0-9]{1,4}$/.test(cupo) || Number(cupo) < 1) problemas.push('--cupo tiene que ser un entero positivo');
     if (calidad === undefined) problemas.push('falta --calidad (la informa WAM antes de cada tanda)');
     else if (calidad !== 'VERDE') problemas.push('autorizar-tanda exige --calidad VERDE (sin ella no se autoriza)');
+    // La compuerta de la categoría: la informa la sesión de WhatsApp tras RELEER la categoría en Meta en esa misma corrida (junto con la calidad).
+    if (categoriaConfirmada === undefined) {
+      problemaDeCategoria = true;
+      problemas.push('falta --categoria-confirmada UTILITY (la informa la sesión de WhatsApp tras releer la categoría de la plantilla en Meta, junto con la calidad): sin ella no se autoriza');
+    } else if (categoriaConfirmada !== 'UTILITY') {
+      problemaDeCategoria = true;
+      problemas.push(`autorizar-tanda exige --categoria-confirmada UTILITY; con «${categoriaConfirmada.slice(0, 20).replace(/[^\w-]/g, '?')}» no se autoriza (si Meta la reclasificó, degrade la plantilla con registrar-plantilla.mjs --uso campana --degradar)`);
+    }
   } else if (sub === 'cerrar-tanda') {
     if (tanda === undefined) problemas.push('falta --tanda'); else if (!TANDA_ID.test(tanda)) problemas.push('--tanda inválida');
     if (cupo !== undefined) problemas.push(`${sub} no admite --cupo`);
     if (calidad !== undefined) problemas.push(`${sub} no admite --calidad`);
   } else {
-    for (const [k, v] of [['tanda', tanda], ['cupo', cupo], ['calidad', calidad]]) if (v !== undefined) problemas.push(`${sub} no admite --${k}`);
+    for (const [k, v] of [['tanda', tanda], ['cupo', cupo], ['calidad', calidad], ['categoria-confirmada', categoriaConfirmada]]) if (v !== undefined) problemas.push(`${sub} no admite --${k}`);
   }
 
   // La lista: del miniCRM (mapa de columnas y flujo versionado, solo bajo sus carpetas) o, con --solo-prueba, de UN teléfono de prueba.
@@ -190,12 +205,13 @@ export function analizarArgumentos(argv, env = process.env) {
     }
   } else if (filtro !== undefined) problemas.push('--telefono-prueba solo vale con crear --solo-prueba');
 
-  if (problemas.length) return { ok: false, codigo: 2, problemas };
+  // Código propio (5) cuando lo que falta o sobra es la confirmación de la categoría de autorizar-tanda.
+  if (problemas.length) return { ok: false, codigo: problemaDeCategoria ? 5 : 2, problemas };
   return {
     ok: true,
     cfg: {
       sub, proyecto: proyectoReal, dirCredenciales, entorno: proy.entorno, tenant, linea, campana: campana ?? null, tanda: tanda ?? null, cupo: cupo === undefined ? null : Number(cupo),
-      calidad: calidad ?? null, mapaCrm, flujoVersionado, soloPrueba, telefonoPrueba, telefonosDePrueba, aplicar,
+      calidad: calidad ?? null, categoriaConfirmada: categoriaConfirmada ?? null, mapaCrm, flujoVersionado, soloPrueba, telefonoPrueba, telefonosDePrueba, aplicar,
     },
   };
 }
@@ -429,7 +445,11 @@ async function autorizarTanda(cfg, deps, log) {
     const ruta = await tx.get(refRuta);
     const r = motivoDeRechazoDeTanda({ camp, numero: c.numero, ruta, cfg, config: c.config, pendientes: previo.pendientes, destinatariosTotal: previo.destinatariosTotal, no: previo.no });
     if (r) return r;
-    tx.update(ref, { estado: 'enCurso', tanda: { id: cfg.tanda, cupo: cfg.cupo, usados: 0, calidad: cfg.calidad, autorizadaEn: Timestamp.fromMillis(deps.ahoraMs()) } });
+    tx.update(ref, { estado: 'enCurso', tanda: {
+      id: cfg.tanda, cupo: cfg.cupo, usados: 0, calidad: cfg.calidad, autorizadaEn: Timestamp.fromMillis(deps.ahoraMs()),
+      // Quién/cuándo informó la categoría: la bandera que se pasó y la fecha (el script no conoce ningún identificador del operador).
+      categoriaConfirmada: cfg.categoriaConfirmada, categoriaConfirmadaEn: Timestamp.fromMillis(deps.ahoraMs()),
+    } });
     tx.update(refRuta, { campanaSalienteEnCurso: cfg.campana });
     return null;
   });
@@ -501,6 +521,16 @@ async function pausar(cfg, deps, log) {
   return 0;
 }
 
+const reanudacionesDe = (camp) => { const r = camp.get('reanudaciones'); return Array.isArray(r) ? r.length : 0; };
+/** ¿Hubo al menos un envío aceptado después de la última reanudación (`baseDePausa.aceptados`)? Base ilegible: no. */
+function huboAceptadoDesdeLaBase(camp) {
+  const b = camp.get('baseDePausa');
+  const a = camp.get('aceptados');
+  const cont = (v) => Number.isInteger(v) && v >= 0;
+  if (typeof b !== 'object' || b === null || Array.isArray(b) || !cont(b.aceptados) || !cont(a)) return false;
+  return a > b.aceptados;
+}
+
 /** Lo que se comprueba antes de reanudar: `{ codigo, motivo }` si no se puede, `null` si sí. Puro sobre los datos leídos. */
 export function motivoDeRechazoDeReanudar({ camp, numero }) {
   if (!camp.exists) return { codigo: 2, motivo: 'la campaña no existe' };
@@ -508,6 +538,11 @@ export function motivoDeRechazoDeReanudar({ camp, numero }) {
   const estado = camp.get('estado');
   if (estado === 'terminada' || estado === 'cancelada') return { codigo: 2, motivo: `la campaña está ${estado}: no se reanuda` };
   if (estado !== 'pausada') return { codigo: 2, motivo: `la campaña no está pausada (está ${estado})` };
+  // Cada reanudación vuelve a dar el margen mínimo antes de la pausa por errores: desde la SEGUNDA, una pausa por errores solo se reanuda si
+  // entre las dos hubo un envío aceptado (más aceptados que en la `baseDePausa` de la reanudación anterior). Una base ilegible = no hubo.
+  if (camp.get('motivoPausa') === 'errores' && reanudacionesDe(camp) >= 1 && !huboAceptadoDesdeLaBase(camp)) {
+    return { codigo: 2, motivo: 'la campaña se pausó por errores otra vez y desde la reanudación anterior no hubo ningún envío aceptado: no se reanuda de nuevo (cree otra campaña o investigue la causa de los errores)' };
+  }
   return null;
 }
 
@@ -524,6 +559,7 @@ async function reanudar(cfg, deps, log) {
   const tanda = camp.get('tanda');
   log(`\n  ${cfg.aplicar ? 'REANUDAR' : 'SECO (solo lecturas)'} · pausada por: ${camp.get('motivoPausa') ?? 'motivo no registrado'}${camp.get('prueba') ? ' · PRUEBA' : ''}`);
   log(`  materializados ${n('materializados')} · aceptados ${n('aceptados')} · rechazados ${n('rechazados')} · inciertos ${n('inciertos')} · en vuelo ${enVuelo(camp)} de ${n('total')} destinatarios`);
+  log(`  reanudaciones previas: ${reanudacionesDe(camp)}`);
   log(`  tanda abierta: ${tanda ? `${tanda.usados} de ${tanda.cupo} (hay que cerrarla con cerrar-tanda antes de autorizar otra)` : 'ninguna'} · tandas hechas ${(camp.get('tandasHechas') ?? []).length}`);
   // Las pausas (errores y «No») se evalúan solo desde esta reanudación: se guarda la base de los contadores.
   const { no } = await conciliarRespuestas(db, cfg.tenant, cfg.campana);
