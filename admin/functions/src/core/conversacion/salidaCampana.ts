@@ -291,7 +291,6 @@ export async function materializarCampana(
   const puntero = rutaDoc?.['campanaSalienteEnCurso'];
   if (typeof puntero !== 'string' || !CAMPANA_ID.test(puntero) || libres < 1) return [];
   const { tenantId, phoneNumberId } = ruta;
-  const canal = canalDeSalidaDe(rutaDoc);
   const dia = diaDeLaPaz(ahoraMs);
   const ts = Timestamp.fromMillis(ahoraMs);
 
@@ -299,6 +298,10 @@ export async function materializarCampana(
     const refC = refCampana(db, tenantId, puntero);
     const refRuta = db.doc(`rutasWhatsApp/${phoneNumberId}`);
     const [campanaSnap, configSnap, contadorSnap, rutaSnap] = await tx.getAll(refC, refConfigCampana(db, tenantId), refContadorCampana(db, tenantId), refRuta);
+    // EL PUNTERO SE COMPRUEBA DENTRO DE LA TRANSACCIÓN: si el operador pausó (o pausó y reanudó) entre la lectura de afuera y esta, ya no hay
+    // autorización vigente y no se materializa nada (sin escribir ni consumir cupo). El canal sale de esta misma lectura.
+    if (rutaSnap?.get('campanaSalienteEnCurso') !== puntero) return [];
+    const canal = canalDeSalidaDe(rutaSnap?.data());
     const config = leerConfigCampana(configSnap?.data());
     const campana = leerCampanaEnCurso(puntero, campanaSnap?.data(), phoneNumberId);
     if (!config || !campana) return [];

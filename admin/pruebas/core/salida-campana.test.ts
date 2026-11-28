@@ -947,3 +947,29 @@ describe('la plantilla se evalúa DENTRO de la transacción (ronda 5, B)', () =>
     expect((await campana())['motivoPausa']).toBeUndefined();
   });
 });
+
+// ===========================================================================
+describe('el puntero y el canal se leen DENTRO de la transacción (ronda 6, puntos 1 y 2)', () => {
+  const ruta = { tenantId: A, phoneNumberId: NUM_A } as never;
+  const rutaDeAfuera = { campanaSalienteEnCurso: CAMPANA, plantillas: { campana: PLANTILLA_RUTA } };
+  it('NEGATIVA: la lectura de afuera trae el puntero pero la transacción ya no (pausar y reanudar): 0 mensajes, sin escribir ni consumir cupo', async () => {
+    await preparar();
+    await db.doc(`rutasWhatsApp/${NUM_A}`).update({ campanaSalienteEnCurso: FieldValue.delete() });
+    const antes = JSON.stringify(await campana());
+    expect(await CAMP.materializarCampana(ruta, rutaDeAfuera, db, Date.now(), 3)).toEqual([]);
+    expect(JSON.stringify(await campana())).toBe(antes);
+    expect(await todosLosMensajes()).toBe(0);
+    expect((await db.doc(`topesDeEnvio/c_${A}`).get()).exists).toBe(false);
+  });
+  it('NEGATIVA: el puntero de la transacción apunta a OTRA campaña: tampoco materializa', async () => {
+    await preparar({ ruta: { campanaSalienteEnCurso: 'otra-campana' } });
+    expect(await CAMP.materializarCampana(ruta, rutaDeAfuera, db, Date.now(), 3)).toEqual([]);
+    expect(await todosLosMensajes()).toBe(0);
+  });
+  it('el canal sale de la transacción: la lectura de afuera dice graph y la ruta de la transacción dice relé', async () => {
+    await preparar({ ruta: { canalSalida: 'rele' } });
+    const r = await CAMP.materializarCampana(ruta, rutaDeAfuera, db, Date.now(), 3);
+    expect(r).toHaveLength(3);
+    for (const m of r) expect(m.canal).toBe('rele');
+  });
+});
