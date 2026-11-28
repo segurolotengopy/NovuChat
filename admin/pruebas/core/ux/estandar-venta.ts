@@ -44,6 +44,11 @@ export const PATRON_ID = /^[a-z0-9:_-]{1,200}$/;
 export interface Turno { dijo: string; mensajes: Enviado[]; modeloLlamado: boolean; fallo: string | null }
 export interface Conversacion { turnos: Turno[] }
 
+/** Un producto vigente del catálogo del mundo de pruebas (activo y con precio), con su categoría. */
+export interface ProductoVigente { nombre: string; precio: number; categoria: string }
+
+type DiceModelo = J | ((ll: unknown) => J) | undefined;
+
 export interface Adaptador {
   /** Abre un mundo del flujo de producción con el enlace del catálogo (o sin él) y un modelo simulado que contesta `texto` en cada turno. */
   abrir(op: OpAbrir): { decir(msg: J): ResultadoTurno };
@@ -51,29 +56,46 @@ export interface Adaptador {
   mLista(id: string, titulo: string): J;
   /** Una frase que pide una categoría de MÁS de 10 productos (el adaptador abre un catálogo con una así con `categoriaGrande`). Sin ella, el flujo no se mide en 3.1 con una categoría grande. */
   fraseCategoriaGrande?: string;
+  /** El catálogo vigente del mundo (de sus datos de prueba, no del orden de ninguna lista del flujo). */
+  catalogoVigente(): ProductoVigente[];
+  /** El nombre del producto que `abrir({ conPedido: true })` deja en el pedido. */
+  piezaEnPedido(): string;
 }
-export interface OpAbrir { enlace?: string; texto?: string; qrEnCurso?: boolean; categoriaGrande?: boolean }
+export interface OpAbrir { enlace?: string; texto?: string; qrEnCurso?: boolean; categoriaGrande?: boolean; conPedido?: boolean }
 
-const desdeMundo = (m: typeof bermejo | typeof walisuma, crear: (op: OpAbrir) => Mundo): Adaptador => ({
+type DatosDeMundo = typeof bermejo | typeof walisuma;
+const PIEZA_EN_PEDIDO = { id: 'billetera-cuero', cantidad: 1 };
+
+const desdeMundo = (m: DatosDeMundo, crear: (op: OpAbrir, dice: DiceModelo) => Mundo): Adaptador => ({
   abrir: (op) => {
-    const mundo = crear(op);
+    let dice: DiceModelo = op.texto === undefined ? undefined : m.modelo(op.texto);
+    if (op.conPedido) {
+      let n = 0;
+      dice = () => (++n === 1 ? m.modelo('Con gusto, lo anoto.', { lineas: [PIEZA_EN_PEDIDO] }) : m.modelo(op.texto ?? 'Listo.'));
+    }
+    const mundo = crear(op, dice);
+    if (op.conPedido) m.hablar(mundo, m.ANA, m.mTexto('quiero una billetera'), { toleraFallo: true });
     return { decir: (msg) => m.hablar(mundo, m.ANA, msg, { toleraFallo: true }) };
   },
   mTexto: m.mTexto,
   mLista: (id, titulo) => ({ type: 'interactive', interactive: { type: 'list_reply', list_reply: { id, title: titulo, description: '' } } }),
+  catalogoVigente: () => (m.CATALOGO as J[])
+    .filter((c) => c['activo'] === true && typeof c['precio'] === 'number')
+    .map((c) => ({ nombre: String(c['nombre']), precio: c['precio'] as number, categoria: String(c['area']).split('·')[0]!.trim() })),
+  piezaEnPedido: () => String((m.CATALOGO as J[]).find((c) => c['id'] === PIEZA_EN_PEDIDO.id)?.['nombre']),
 });
 
 /** Los adaptadores, por nombre de JSON. */
 export const ADAPTADORES: Record<string, Adaptador> = {
-  'casa-bermejo.json': { ...desdeMundo(bermejo, ({ enlace, texto, qrEnCurso, categoriaGrande }) => bermejo.crear({
-    enlaceCatalogo: enlace ?? '',
-    panel: qrEnCurso ? bermejo.panelConQr(450) : undefined,
-    catalogo: categoriaGrande ? bermejo.catalogoOk({}, electro()) : undefined,   // 23 televisores: más de 10 en una categoría
-    modeloDice: texto === undefined ? undefined : bermejo.modelo(texto),
+  'casa-bermejo.json': { ...desdeMundo(bermejo, (op, dice) => bermejo.crear({
+    enlaceCatalogo: op.enlace ?? '',
+    panel: op.qrEnCurso ? bermejo.panelConQr(450) : undefined,
+    catalogo: op.categoriaGrande ? bermejo.catalogoOk({}, electro()) : undefined,   // 23 televisores: más de 10 en una categoría
+    modeloDice: dice as never,
   })), fraseCategoriaGrande: '¿qué televisores tienen y a qué precio?' },
-  'walisuma.json': desdeMundo(walisuma, ({ enlace, texto, qrEnCurso }) => walisuma.crear({
+  'walisuma.json': desdeMundo(walisuma, ({ enlace, qrEnCurso }, dice) => walisuma.crear({
     panel: enlace || qrEnCurso ? (qrEnCurso ? walisuma.panelConQr : (_m: number, x: J) => walisuma.panelOk(x))(450, enlace ? { catalogoWeb: { activo: true, enlace } } : {}) : undefined,
-    modeloDice: texto === undefined ? undefined : walisuma.modelo(texto),
+    modeloDice: dice as never,
   })),
 };
 
@@ -108,7 +130,46 @@ export function conversar(a: Adaptador, op: OpAbrir, guion: Array<string | { lis
 export const NIEGA_CATALOGO = 'No encuentro eso en nuestro catálogo.';
 export const PIDE_LISTADO = ['¿qué tienen?', 'qué venden', 'catálogo', 'carta', 'productos', 'todo', 'lista'] as const;
 const TEXTO_LARGO = 'Con gusto te ayudo. Tenemos muchas piezas. Todas son hechas a mano. Puedes pedir la que quieras. Dime cuál te interesa.';
-const TEXTO_CON_VINETAS = 'Te sirven estas opciones:\n• Bufanda de vicuña\n• Billetera de cuero\n• Llavero de llama';
+const ENCABEZADO_VINETAS = 'Te sirven estas opciones:';
+const formatoPrecio = (p: number): string => `Bs ${p}`;
+/** Las líneas «• nombre — Bs precio» que el modelo simulado escribe, salidas del catálogo vigente del adaptador (hasta 3). */
+export const lineasDeVinetas = (catalogo: ProductoVigente[]): string[] => catalogo.slice(0, 3).map((p) => `• ${p.nombre} — ${formatoPrecio(p.precio)}`);
+
+/** Las dos categorías de `variasCategorias` por regla fija: las dos con más productos; si empatan, la primera por nombre. Con menos de 2, null. */
+export function dosCategorias(catalogo: ProductoVigente[]): [string, string] | null {
+  const cuenta = new Map<string, number>();
+  for (const p of catalogo) cuenta.set(p.categoria, (cuenta.get(p.categoria) ?? 0) + 1);
+  const orden = [...cuenta.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], 'es'));
+  return orden.length < 2 ? null : [orden[0]![0], orden[1]![0]];
+}
+
+const normalizar = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** El número de «Bs 7.795,50», «Bs 7795», «Bs. 35.5»; null si la línea no trae precio. */
+export function precioDeLinea(l: string): number | null {
+  const mt = /\bBs\.?\s*(\d[\d.,]*)/i.exec(l);
+  if (!mt) return null;
+  let n = mt[1]!.replace(/[.,]+$/, '');
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(n)) n = n.replace(/\./g, '').replace(',', '.');
+  else n = n.replace(',', '.');
+  const v = Number(n);
+  return Number.isFinite(v) ? v : null;
+}
+
+/** Los problemas de las viñetas de un texto: ninguna línea con más de un «•»; cada línea «•» con precio, de un producto vigente (nombre normalizado igual y precio igual). */
+export function problemasDeVinetas(texto: string, catalogo: ProductoVigente[]): string[] {
+  const out: string[] = [];
+  for (const linea of texto.split('\n')) {
+    if (!linea.includes('•')) continue;
+    if (linea.split('•').length - 1 > 1) { out.push(`más de una viñeta en una línea: «${linea.slice(0, 70)}»`); continue; }
+    const precio = precioDeLinea(linea);
+    if (precio === null) { out.push(`viñeta sin precio: «${linea.slice(0, 70)}»`); continue; }
+    const nombre = normalizar(linea.slice(linea.indexOf('•') + 1).split(/\s[—–-]\s|:|\(|\bBs\b/i)[0]!);
+    const prod = catalogo.find((p) => normalizar(p.nombre) === nombre);
+    if (!prod) out.push(`viñeta con un producto que no está en el catálogo vigente: «${linea.slice(0, 70)}»`);
+    else if (Math.abs(prod.precio - precio) > 0.005) out.push(`viñeta con otro precio que el del catálogo (${prod.precio}): «${linea.slice(0, 70)}»`);
+  }
+  return out;
+}
 
 /** Todo lo que el estándar mide de un flujo, corrido una sola vez. */
 export interface Medicion {
@@ -127,9 +188,13 @@ export interface Medicion {
   toquesViejos: Turno[];
   /** 3.1 y 3.2 */
   textoLargo: Turno;
+  /** 3.2: con un producto YA en el pedido (el modelo es quien escribe), un mensaje sobre esa pieza; el modelo escribe `lineasEsperadas` tras el encabezado. */
   conVinetas: Turno;
-  /** 3.2: una consulta de VARIAS categorías (las dos primeras de la lista del flujo): el texto con viñetas que arma el código. */
+  /** 3.2: el catálogo vigente del mundo, las dos categorías elegidas por regla fija (null si hay menos de 2) y el turno que las pregunta a la vez. */
+  catalogo: ProductoVigente[];
+  categorias: [string, string] | null;
   variasCategorias: Turno | null;
+  lineasEsperadas: string[];
   /** 3.1 e I-B: una categoría de MÁS de 10 productos (primera página) y, si trae «Ver más», la página siguiente. Null si el adaptador no declara `fraseCategoriaGrande`. */
   categoriaGrande: Turno | null;
   verMas: Turno | null;
@@ -149,14 +214,18 @@ export function medir(a: Adaptador): Medicion {
   const toqueVigente = fila ? conversar(a, { enlace: ENLACE }, ['¿qué tienen?', { lista: String(fila['id']) }]).turnos[1]! : null;
   const toquesViejos = ['pro:ya-no-existe', 'cat:ya-no-existe', 'mas:cats:99'].map((id) => conversar(a, { enlace: ENLACE }, [{ lista: id }]).turnos[0]!);
   const textoLargo = conversar(a, { enlace: ENLACE, texto: TEXTO_LARGO }, ['hola, quiero información de las piezas']).turnos[0]!;
-  const conVinetas = conversar(a, { enlace: ENLACE, texto: TEXTO_CON_VINETAS }, ['hola, quiero información de las piezas']).turnos[0]!;
-  const titulos = listado.mensajes.filter(esLista).flatMap(filasDe).map((x) => String(x['title'])).filter((x) => /^[\p{L} ]{3,24}$/u.test(x));
-  const variasCategorias = titulos.length >= 2 ? conversar(a, { enlace: ENLACE, texto: NIEGA_CATALOGO }, [`¿qué ${titulos[0]!.toLowerCase()} y ${titulos[1]!.toLowerCase()} tienen?`]).turnos[0]! : null;
+  const catalogo = a.catalogoVigente();
+  const lineasEsperadas = lineasDeVinetas(catalogo);
+  const categorias = dosCategorias(catalogo);
+  const variasCategorias = categorias
+    ? conversar(a, { enlace: ENLACE, texto: NIEGA_CATALOGO }, [`¿qué ${categorias[0].toLowerCase()} y qué ${categorias[1].toLowerCase()} tienen?`]).turnos[0]!
+    : null;
+  const conVinetas = conversar(a, { enlace: ENLACE, texto: [ENCABEZADO_VINETAS, ...lineasEsperadas].join('\n'), conPedido: true }, [`cuánto cuesta ${a.piezaEnPedido().toLowerCase()}`]).turnos[0]!;
   const grande = a.fraseCategoriaGrande ? conversar(a, { enlace: ENLACE, texto: NIEGA_CATALOGO, categoriaGrande: true }, [a.fraseCategoriaGrande]) : null;
   const categoriaGrande = grande ? grande.turnos[0]! : null;
   const idMas = categoriaGrande ? String(categoriaGrande.mensajes.filter(esLista).flatMap(filasDe).find((x) => String(x['id']).startsWith('mas:'))?.['id'] ?? '') : '';
   const verMas = a.fraseCategoriaGrande && idMas ? conversar(a, { enlace: ENLACE, texto: NIEGA_CATALOGO, categoriaGrande: true }, [a.fraseCategoriaGrande, { lista: idMas }]).turnos[1]! : null;
-  return { listados, saludo, pideCatalogo, noEncuentra, conQr, categoria, listado, toqueVigente, toquesViejos, textoLargo, conVinetas, variasCategorias, categoriaGrande, verMas };
+  return { listados, saludo, pideCatalogo, noEncuentra, conQr, categoria, listado, toqueVigente, toquesViejos, textoLargo, conVinetas, lineasEsperadas, catalogo, categorias, variasCategorias, categoriaGrande, verMas };
 }
 
 // ----------------------------------------------------------------------------- los puntos del estándar
@@ -245,13 +314,23 @@ export const PUNTOS: Punto[] = [
     return todos.flatMap((t) => t.mensajes.flatMap((e) => parrafosLargos(e.cuerpo).map((p) => `«${t.dijo}»: párrafo con más de 2 oraciones: «${p.slice(0, 50)}…»`)));
   } },
   { id: '3.2', titulo: 'el filtro de redacción conserva saltos de línea y viñetas', evaluar: (m) => {
-    // Mide el MENSAJE QUE SALE: si el flujo deja pasar el texto del modelo, sus tres viñetas deben llegar enteras, una por línea; si lo responde el código (regla de «solo escribe el código»),
-    // la respuesta a una consulta de varias categorías debe traer viñetas de a UN producto por línea, con su precio.
-    const t = textoDe(m.conVinetas);
-    if (/Bufanda de vicu/i.test(t)) return ['• Bufanda de vicuña', '• Billetera de cuero', '• Llavero de llama'].filter((l) => !t.includes(l)).map((l) => `se perdió la línea «${l}» del texto del modelo`);
-    const v = m.variasCategorias ? textoDe(m.variasCategorias).split('\n').filter((l) => l.startsWith('•')) : [];
-    if (v.length < 2) return ['ni el texto del modelo ni la respuesta del código a varias categorías traen viñetas (una por línea)'];
-    return v.filter((l) => (l.match(/•/g) ?? []).length !== 1 || !/\d/.test(l)).map((l) => `viñeta mal formada (dos productos en una línea o sin precio): «${l.slice(0, 60)}»`);
+    const out: string[] = [];
+    if (!m.categorias) out.push('3.2 sin dos categorías en el catálogo del mundo');
+    const todos = [m.saludo, m.pideCatalogo, m.noEncuentra, m.conQr, m.categoria, ...(m.variasCategorias ? [m.variasCategorias] : []), m.listado, m.textoLargo, m.conVinetas, ...m.listados, ...m.toquesViejos, ...(m.toqueVigente ? [m.toqueVigente] : [])];
+    for (const t of todos) {
+      out.push(...problemasDeVinetas(textoDe(t), m.catalogo).map((p) => `«${t.dijo}»: ${p}`));
+    }
+    const lineas = textoDe(m.conVinetas).split('\n').map((l) => l.trim());
+    if (!m.conVinetas.modeloLlamado || (!lineas.includes(ENCABEZADO_VINETAS) && !lineas.some((l) => l.startsWith('•')))) out.push('3.2 no se puede medir: el flujo no deja pasar texto del modelo con pedido');
+    else {
+      let desde = 0;
+      for (const l of m.lineasEsperadas) {
+        const i = lineas.indexOf(l, desde);
+        if (i < 0) out.push(`se perdió la línea «${l}» del texto del modelo (o no llegó entera, una por línea y en orden)`);
+        else desde = i + 1;
+      }
+    }
+    return out;
   } },
   { id: 'I-B', titulo: 'con enlace, una lista va seguida de su botón «Ver catálogo» (cta_url) y «Ver más» no lo repite', evaluar: (m) => problemasDeBotonAparte(m) },
   { id: '3.4', titulo: 'límites de WhatsApp respetados por código (texto 4096, interactivo 1024, botón 20, fila 24/72, 10 filas)', evaluar: (m) =>
