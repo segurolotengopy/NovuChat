@@ -296,6 +296,9 @@ const enDatosDeEntrega = paso === 'pedido_entrega' || paso === 'pedido_datos';
 const globalCorto = paso === 'inicio' || paso === 'menu' || (norm.length <= 60 && !enDatosDeEntrega);
 const pideAlgo = /\b(quiero|quisiera|queremos|necesito|dame|me das|ponme|pedir|pedido)\b/.test(norm);
 const esPregunta = /[?¿]/.test(texto) || /\b(se puede|puedo|pueden|podria|podrian|hay|tienen|aceptan)\b/.test(norm);
+// «MENÚ» ES LA CARTA (Andres, 28/11/2026: «en restaurantes, la carta»): «menú» suelto pide lo que se vende, no «volver al inicio». Con pedidos apagados o con un comprobante en espera
+// sigue como antes (inicio / el recordatorio del cobro). «Volver al menú» sigue siendo volver: el rótulo visible del botón es «Inicio» / «Volver a inicio».
+if (!enComprobante && pedidosOn && /^(menu|menu principal)$/.test(norm)) return salir('carta', { motivo: 'carta', consulta: 'carta' });
 if (/^(menu|menu principal|inicio|volver al menu|volver a inicio|volver al inicio)$/.test(norm) || (!enComprobante && /^(hola|volver|atras)$/.test(norm))) {
   return salir('menu', { motivo: 'menu' });
 }

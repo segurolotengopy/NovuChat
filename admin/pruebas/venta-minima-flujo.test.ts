@@ -3824,8 +3824,8 @@ describe('regresión del ensayo del 03/10: el menú siempre vuelve, los pedidos 
     expect(reserva.avisos).toHaveLength(0);
     expect(estadoDe(w.mundo)['paso']).toBe('reserva');
     expect(estadoDe(w.mundo)['pendiente']).toHaveLength(1);
-    // 7. «menú» → el menú, sin borrar nada.
-    const menu = c.escribe('menú');
+    // 7. «volver al menú» → el menú (el inicio), sin borrar nada. («menú» suelto, desde el 28/11/2026, es la carta.)
+    const menu = c.escribe('volver al menú');
     expect(cuerpos(menu)[0]).toMatch(/¿Qué te gustaría hacer( ahora)?\?/);
     expect(estadoDe(w.mundo)['paso']).toBe('menu');
     expect(estadoDe(w.mundo)['pendiente']).toHaveLength(1);
@@ -3901,15 +3901,16 @@ describe('regresión del ensayo del 03/10: el menú siempre vuelve, los pedidos 
     c.toca('m|pedido', 'Hacer un pedido');
     c.escribe('quiero 4 tacos de birria para recoger');
     expect(estadoDe(w.mundo)['paso']).toBe('pedido_confirmar');
-    // «hola» y «menú» en el resumen: el menú, sin extraer nada y sin borrar el carrito.
-    for (const palabra of ['hola', 'menú', 'Menu', 'volver', 'inicio']) {
+    // «hola» y «volver al menú» en el resumen: el menú, sin extraer nada y sin borrar el carrito.
+    for (const palabra of ['hola', 'volver al menú', 'volver', 'inicio']) {
       const t = c.escribe(palabra);
       expect(cuerpos(t)[0], palabra).toMatch(/¿Qué te gustaría hacer( ahora)?\?/);
       expect(t.llamadas.extraer, palabra).toHaveLength(0);
       expect(estadoDe(w.mundo)['carrito'], palabra).toHaveLength(1);
     }
     // «carta» y «¿qué tienen?» → la carta (con la nota del pedido guardado); «reserva» → la reserva.
-    for (const palabra of ['carta', 'ver la carta', 'qué tienen']) {
+    // «menú» suelto es la carta (Andres, 28/11/2026: «en restaurantes, la carta»).
+    for (const palabra of ['carta', 'ver la carta', 'qué tienen', 'menú', 'Menu']) {
       expect(cuerpos(c.escribe(palabra))[0], palabra).toMatch(/^Todavía tienes un pedido sin confirmar[\s\S]*Esta es nuestra carta/);
     }
     // Negativo: un pedido que nombra la carta («tres tacos de la carta») NO es pedir la carta: se extrae.
@@ -4682,10 +4683,10 @@ describe('esperando_comprobante: «menú» y la derivación conservan el paso y 
     expect(cuerpos(cerrado).join(' ')).toContain('fuera de nuestro horario de pedidos');
   });
 
-  it('contraprueba: sin un comprobante en espera, «menú» sí pasa al menú y la derivación sí deja el paso en `menu` (nada cambió fuera del cobro)', () => {
+  it('contraprueba: sin un comprobante en espera, «volver al menú» sí pasa al menú y la derivación sí deja el paso en `menu` (nada cambió fuera del cobro)', () => {
     const r = armarPedido({ ventana: 5 });
     expect(estadoDe(r.w.mundo)['paso']).toBe('pedido_confirmar');
-    const m = r.c.escribe('menú');
+    const m = r.c.escribe('volver al menú');
     expect(titulosDe(m.mensajes[0]!)).toContain('Hacer un pedido');
     expect(estadoDe(r.w.mundo)['paso']).toBe('menu');
     r.c.escribe('quiero hablar con una persona');

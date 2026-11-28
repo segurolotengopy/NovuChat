@@ -349,9 +349,18 @@ describe('Decidir turno: el orden de §4.5, sin modelo', () => {
   });
 
   it('6. «menu», «empezar de nuevo» y «cancelar» vuelven al menú', () => {
-    for (const x of ['menu', 'Menú', 'empezar de nuevo']) {
+    for (const x of ['inicio', 'volver al menu', 'Volver a inicio', 'empezar de nuevo']) {
       expect(turno(crearMundo(), { texto: x }).d['accion'], x).toBe('menu');
     }
+    // 28/11/2026 (Andres: «en restaurantes, la carta»): «menú» suelto es la CARTA, no «volver al inicio»; «volver al menú» sí vuelve.
+    for (const x of ['menu', 'Menú', 'menu principal', '¿Menú?']) {
+      const s = turno(crearMundo(), { texto: x });
+      expect([x, s.d['accion'], s.d['consulta']], x).toEqual([x, 'carta', 'carta']);
+    }
+    // NIEGA: con los pedidos apagados no hay carta que mostrar y «menú» sigue valiendo «inicio»; con un comprobante en espera no sale del cobro.
+    expect(turno(crearMundo({ pedidosActivo: false }), { texto: 'menú' }).d['accion']).toBe('menu');
+    const cobro = crearMundo(); sdDe(cobro)['estados'] = { [FROM]: { ...estadoDe(cobro), paso: 'esperando_comprobante', ultimoMensajeMs: AHORA - 1000 } };
+    expect(turno(cobro, { texto: 'menú' }).d['accion']).not.toBe('carta');
     // «cancelar» ya no vuelve al saludo sin decirlo: es la acción `cancelar` (04/10), que dice que canceló o que no hay nada.
     for (const x of ['cancelar', 'Cancelar!']) expect(turno(crearMundo(), { texto: x }).d['accion'], x).toBe('cancelar');
     expect(turno(crearMundo(), { texto: 'no quiero cancelar mi vida' }).d['accion']).toBe('menu'); // cae al menú por falta de intención, no por reinicio
