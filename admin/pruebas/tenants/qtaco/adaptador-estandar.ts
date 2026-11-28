@@ -18,6 +18,7 @@ import type { Adaptador, ProductoVigente } from '../../core/ux/estandar-venta';
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const RUTA = (a: string): string => join(AQUI, '../../../../Flujos/clientes/venta-minima', a);
 export const QTACO = JSON.parse(readFileSync(RUTA('venta-minima.qtaco.json'), 'utf8')) as Flujo;
+export const DEMO_B = JSON.parse(readFileSync(join(AQUI, '../../../../Flujos/clientes/demo-b/demo-b-venta-cobro.json'), 'utf8')) as Flujo;
 
 const AHORA = Date.UTC(2026, 9, 5, 14); // lunes 05/10/2026, 10:00 en La Paz
 const PHONE_ID = '100000000000042';
@@ -71,7 +72,7 @@ const mLista = (id: string, titulo: string): J => ({ type: 'interactive', intera
 const PIEZA = CATALOGO.find((c) => c['id'] === 'nachos')!;
 const extraccion = (lineas: J[]): J => ({ lineas, entrega: 'recojo', direccion: '', referencia: '', nombre: '', quiereHablar: false });
 
-function crear(enlace: string | undefined, qr: boolean): { mundo: Mundo; extraccion: { actual: J | null } } {
+function crear(flujo: Flujo, enlace: string | undefined, qr: boolean): { mundo: Mundo; extraccion: { actual: J | null } } {
   const sesion = crearSesion({ pid: PHONE_ID, ahora: () => AHORA });
   const ext = { actual: null as J | null };
   const envio = (nombre: string): Doble => (ll: LlamadaDoble) => aceptado(nombre, ll.n);
@@ -92,7 +93,7 @@ function crear(enlace: string | undefined, qr: boolean): { mundo: Mundo; extracc
     'Aviso de respaldo': envio('Aviso de respaldo'),
   };
   const mundo = crearMundo({
-    flujo: QTACO, dobles, alResponder: sesion.alResponder, ahoraMs: AHORA,
+    flujo, dobles, alResponder: sesion.alResponder, ahoraMs: AHORA,
     configBase: { phoneNumberIdEsperado: PHONE_ID, destinatariosAviso: `completo:${AV1},cocina:${AV2}`, respaldoNumeroRecepcion: REC, horario: HORARIO_TODOS, plantillasPedidoLineas: '' },
   });
   return { mundo, extraccion: ext };
@@ -100,9 +101,10 @@ function crear(enlace: string | undefined, qr: boolean): { mundo: Mundo; extracc
 
 const hablar = (m: Mundo, msg: J): ResultadoTurno => m.turno(entrega(CLIENTE, msg), { tolerarFallo: true });
 
-export const adaptadorQtaco: Adaptador = {
+/** El adaptador de un flujo de la familia «venta mínima» (Q'Taco y Demo B comparten el esqueleto y la carta de prueba). */
+export const adaptadorDe = (flujo: Flujo): Adaptador => ({
   abrir: (op) => {
-    const { mundo, extraccion: ext } = crear(op.enlace, op.qrEnCurso === true);
+    const { mundo, extraccion: ext } = crear(flujo, op.enlace, op.qrEnCurso === true);
     // `op.texto` no tiene dónde entrar: Q'Taco no tiene un modelo de texto libre (ver el encabezado).
     if (op.conPedido) {
       ext.actual = extraccion([{ producto: String(PIEZA['nombre']), cantidad: 1, forma: '', detalle: '' }]);
@@ -116,4 +118,6 @@ export const adaptadorQtaco: Adaptador = {
     .filter((c) => c['activo'] === true && typeof c['precio'] === 'number')
     .map((c) => ({ nombre: String(c['nombre']), precio: c['precio'] as number, categoria: String(c['area']).split('·')[0]!.trim() })),
   piezaEnPedido: () => String(PIEZA['nombre']),
-};
+});
+export const adaptadorQtaco: Adaptador = adaptadorDe(QTACO);
+export const adaptadorDemoB: Adaptador = adaptadorDe(DEMO_B);
