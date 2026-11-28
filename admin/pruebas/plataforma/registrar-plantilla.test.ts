@@ -17,7 +17,8 @@ process.env['FIRESTORE_EMULATOR_HOST'] = HOST;
 const PROYECTO = 'demo-novuchat-pruebas';
 
 const { initializeApp, getApps } = await import('firebase-admin/app');
-const { getFirestore, FieldValue } = await import('firebase-admin/firestore');
+const { getFirestore, FieldValue, Timestamp } = await import('firebase-admin/firestore');
+const CAMP = await import('../../functions/src/core/conversacion/salidaCampana.ts');
 const app = getApps().find((a) => a.name === 'registrar-plantilla') ?? initializeApp({ projectId: PROYECTO }, 'registrar-plantilla');
 const db = getFirestore(app);
 
@@ -397,6 +398,81 @@ describe('uso campana (PR-C de la campaña saliente)', () => {
     const otra = await corre(campana(n, { categoria: 'UTILITY' }, ['--aplicar', '--respaldo', rutaRespaldo()]));
     expect(otra.codigo).toBe(0);
     expect(otra.texto).toContain('Ya está registrada así');
+  });
+
+  describe('degradación (--degradar, ronda 5): la categoría que informa la sesión de WhatsApp', () => {
+    const degradar = (n: string, categoria: string, extra: string[] = []) => ['--proyecto', PROYECTO, '--numero', n, '--uso', 'campana', '--degradar', categoria, ...extra];
+    const registrada = { nombre: NOMBRE_DE_PRUEBA, idioma: 'es', categoria: 'UTILITY', estado: 'APPROVED', variables: 0, cabecera: 'ninguna', botones: 2, registradaEn: 'x' };
+
+    it('NEGATIVA: --degradar solo con campana, solo MARKETING|AUTHENTICATION|OTRA (UTILITY no) y sin los datos del registro', () => {
+      expect(problemas(degradar('59170000001', 'UTILITY'))).toContain('--degradar tiene que ser una de');
+      expect(problemas(degradar('59170000001', 'marketing'))).toContain('--degradar tiene que ser una de');
+      expect(problemas(degradar('59170000001', 'MARKETING').map((x) => (x === 'campana' ? 'retomar' : x)))).toContain('--degradar solo vale con --uso campana');
+      expect(problemas(degradar('59170000001', 'MARKETING', ['--nombre', NOMBRE_DE_PRUEBA]))).toContain('--degradar no admite --nombre');
+      expect(problemas(degradar('59170000001', 'MARKETING', ['--categoria', 'UTILITY']))).toContain('--degradar no admite --categoria');
+    });
+    it('NEGATIVA: contra producción exige la misma confirmación y, con --aplicar, el respaldo', () => {
+      const prod = (extra: string[]) => degradar('59170000001', 'MARKETING', ['--aplicar', ...extra]).map((x) => (x === PROYECTO ? 'proyecto-ficticio-prod' : x));
+      expect(mod.analizarArgumentos(prod(['--respaldo', rutaRespaldo()]), ENV_REAL).ok).toBe(false);
+      expect(mod.analizarArgumentos(prod(['--respaldo', rutaRespaldo(), '--confirmo-produccion', '59170000001']), ENV_REAL).ok).toBe(true);
+      expect(problemas(degradar('59170000001', 'MARKETING', ['--aplicar']))).toContain('--aplicar exige --respaldo');
+    });
+    it('en seco no escribe (1); con --aplicar cambia SOLO la categoría, conserva lo demás y audita `plantilla_degradada` sin teléfono completo', async () => {
+      const n = nuevoNumero();
+      await ruta(n, { plantillas: { campana: registrada, retomar: { ...BUENA, registradaEn: 'x' } } });
+      const antes = JSON.stringify((await leer(n)).data());
+      const seco = await corre(degradar(n, 'MARKETING'));
+      expect(seco.codigo, seco.texto).toBe(1);
+      expect(JSON.stringify((await leer(n)).data())).toBe(antes);
+      const r = await corre(degradar(n, 'MARKETING', ['--aplicar', '--respaldo', rutaRespaldo()]));
+      expect(r.codigo, r.texto).toBe(0);
+      expect(r.texto).toContain('plantillaNoUtility');
+      const d = (await leer(n)).data() as { plantillas: Record<string, Record<string, unknown>> };
+      expect(d.plantillas['campana']).toMatchObject({ nombre: NOMBRE_DE_PRUEBA, idioma: 'es', categoria: 'MARKETING', estado: 'APPROVED', variables: 0, cabecera: 'ninguna', botones: 2 });
+      expect(d.plantillas['retomar']).toMatchObject(BUENA);
+      expect(mod.plantillaCampanaValida(d.plantillas['campana'])).toBe(false);
+      const aud = (await db.collection('tenants/tienda-prueba/auditoria').where('accion', '==', 'plantilla_degradada').get()).docs.map((x) => x.data()).filter((x) => x['numero'] === `…${n.slice(-4)}`);
+      expect(aud).toHaveLength(1);
+      expect(aud[0]).toMatchObject({ uso: 'campana', anterior: { categoria: 'UTILITY' }, nuevo: { categoria: 'MARKETING' } });
+      expect(JSON.stringify(aud[0])).not.toContain(n);
+      const otra = await corre(degradar(n, 'MARKETING', ['--aplicar', '--respaldo', rutaRespaldo()]));
+      expect(otra.codigo).toBe(0);
+      expect(otra.texto).toContain('Ya está registrada así');
+    });
+    it('NEGATIVA: tras degradar, el servidor pausa la campaña entera con plantillaNoUtility y no materializa nada; antes de degradar sí materializa', async () => {
+      const n = nuevoNumero();
+      const tenant = `tienda-degradar-${n.slice(-6)}`;
+      await ruta(n, { tenantId: tenant, campanaSalienteEnCurso: 'cmp-deg', plantillas: { campana: registrada } });
+      await db.doc(`tenants/${tenant}/config/campanaSaliente`).set({ porTanda: 45, porDia: 200, porReclamo: 3, ventanaDias: 60, pausaErroresPct: 10, pausaMinimoEnviados: 10, pausaNoPct: 25 });
+      const refC = db.doc(`tenants/${tenant}/campanasSalientes/cmp-deg`);
+      await refC.set({
+        estado: 'enCurso', phoneNumberId: n, prueba: false, total: 2, tanda: { id: 't1', cupo: 45, usados: 0 }, tandasHechas: [], materializados: 0, aceptados: 0, rechazados: 0, inciertos: 0,
+      });
+      for (const c of ['wa_59171110001', 'wa_59171110002']) {
+        await db.doc(`tenants/${tenant}/conversaciones/${c}`).set({ telefono: c.slice(3), canal: 'whatsapp', ultimoEntranteEn: Timestamp.fromMillis(Date.now() - 3 * 86_400_000) });
+        await refC.collection('destinatarios').doc(c).set({ estado: 'pendiente', fechaBase: Timestamp.fromMillis(Date.now() - 2 * 86_400_000) });
+      }
+      const reclamo = async () => CAMP.materializarCampana({ tenantId: tenant, phoneNumberId: n } as never, (await leer(n)).data(), db, Date.now(), 1);
+      expect(await reclamo()).toHaveLength(1); // control: con UTILITY sale
+      const r = await corre(degradar(n, 'MARKETING', ['--aplicar', '--respaldo', rutaRespaldo()]));
+      expect(r.codigo, r.texto).toBe(0);
+      expect(await reclamo()).toEqual([]);
+      expect((await refC.get()).data()).toMatchObject({ estado: 'pausada', motivoPausa: 'plantillaNoUtility', materializados: 1 });
+      expect((await leer(n)).get('campanaSalienteEnCurso')).toBeUndefined();
+      expect((await refC.collection('destinatarios').where('estado', '==', 'pendiente').get()).size).toBe(1); // el otro nunca salió
+    });
+    it('NEGATIVA: sin plantilla de campaña registrada, o incompleta, no se degrada ni se crea nada (2)', async () => {
+      const sin = nuevoNumero();
+      await ruta(sin);
+      const incompleta = nuevoNumero();
+      await ruta(incompleta, { plantillas: { campana: { ...registrada, botones: 1 } } });
+      for (const n of [sin, incompleta]) {
+        const antes = JSON.stringify((await leer(n)).data());
+        const r = await corre(degradar(n, 'MARKETING', ['--aplicar', '--respaldo', rutaRespaldo()]));
+        expect(r.codigo, r.texto).toBe(2);
+        expect(JSON.stringify((await leer(n)).data())).toBe(antes);
+      }
+    });
   });
 
   describe('DP4: --tenant + --linea resueltos desde rutasWhatsApp', () => {

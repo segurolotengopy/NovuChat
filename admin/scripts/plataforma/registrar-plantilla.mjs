@@ -23,6 +23,15 @@
  * `--botones 2` (dos respuestas rápidas). Aquí no hay modo «apagar»: un estado distinto de APPROVED no se registra; una campaña en
  * marcha se detiene con `campana-saliente.mjs pausar`. El nombre de la plantilla es DATO del número, nunca del código.
  *
+ * DEGRADACIÓN (`--uso campana --degradar <MARKETING|AUTHENTICATION|OTRA>`, 27/11/2026). Meta puede reclasificar una plantilla ya aprobada y
+ * NADIE lo escribe solo: lo detecta la sesión de WhatsApp (relee categoría y calidad antes de cada tanda y revisa `pricing.category` de los acuses
+ * «delivered» después de cada una) y lo informa. Con esta vía el operador anota la categoría informada SIN pasar por el registro normal (que solo
+ * acepta UTILITY): cambia solo `categoria` de la plantilla de campaña YA registrada y completa (lo demás se conserva; no admite --nombre, --idioma,
+ * --categoria, --estado, --variables, --cabecera ni --botones). Mismo `--aplicar --respaldo` y misma confirmación de producción que el registro.
+ * El servidor, en su siguiente reclamo, pausa la campaña ENTERA con `plantillaNoUtility` y no sale nada. Auditoría `plantilla_degradada` (sin teléfonos).
+ *   node scripts/plataforma/registrar-plantilla.mjs --proyecto <id> (--numero <n> | --tenant <id> --linea <4>) --uso campana --degradar MARKETING \
+ *        [--aplicar --respaldo <ruta> [--confirmo-produccion <phoneNumberId|línea>]]
+ *
  * DP4 (PR-C): en lugar de `--numero` se puede dar `--tenant <id> --linea <4 últimos dígitos>`: el número se resuelve desde
  * `rutasWhatsApp` (`tenantId == tenant`, `estado == 'activo'`, exactamente 1 coincidencia; 0 o 2 salen con 2 sin escribir). Con esa
  * forma, `--confirmo-produccion` es la línea. Nunca se pasa ni se imprime el id completo.
@@ -67,13 +76,16 @@ const PATRON_ESTADO = /^[A-Z][A-Z_]{2,29}$/;
 const CATEGORIAS = ['UTILITY', 'MARKETING', 'AUTHENTICATION'];
 const PATRON_NUMERO = /^[0-9]{6,20}$/;
 const PATRON_LINEA = /^[0-9]{4}$/;
-const CON_VALOR = ['proyecto', 'numero', 'tenant', 'linea', 'uso', 'nombre', 'idioma', 'categoria', 'estado', 'variables', 'cabecera', 'botones', 'respaldo', 'confirmo-produccion'];
+const CON_VALOR = ['proyecto', 'numero', 'tenant', 'linea', 'uso', 'nombre', 'idioma', 'categoria', 'estado', 'variables', 'cabecera', 'botones', 'degradar', 'respaldo', 'confirmo-produccion'];
+/** Las categorías a las que se puede DEGRADAR una plantilla de campaña (lo que Meta le puso en vez de UTILITY). `OTRA` = una categoría que no es ninguna de las conocidas. */
+const DEGRADAR = ['MARKETING', 'AUTHENTICATION', 'OTRA'];
+const CAMPOS_DE_REGISTRO = ['nombre', 'idioma', 'categoria', 'estado', 'variables', 'cabecera', 'botones'];
 /** Lo que la plantilla de campaña lleva de más que la de Retomar: la cabecera (solo `ninguna`) y los botones de respuesta rápida (exactamente 2). */
 const CABECERAS = ['ninguna', 'imagen', 'video', 'documento', 'texto', 'ubicacion'];
 const BANDERAS = ['aplicar'];
 
 export const USO = '  node scripts/plataforma/registrar-plantilla.mjs --proyecto <id> (--numero <phoneNumberId> | --tenant <id> --linea <4 dígitos>) --uso retomar|campana '
-  + '--nombre <nombre> --idioma <es> --categoria UTILITY --estado APPROVED [--variables 1] [--cabecera ninguna --botones 2 (solo campana; --variables 0)] [--aplicar --respaldo <ruta> [--confirmo-produccion <phoneNumberId>]]\n  (con --tenant y --linea, --confirmo-produccion es la línea de 4 dígitos; en campana-saliente.mjs es el id del comercio, igual a --tenant)';
+  + '--nombre <nombre> --idioma <es> --categoria UTILITY --estado APPROVED [--variables 1] [--cabecera ninguna --botones 2 (solo campana; --variables 0)] [--aplicar --respaldo <ruta> [--confirmo-produccion <phoneNumberId>]]\n  o, para degradar la categoría de la plantilla de campaña que informó la sesión de WhatsApp: --uso campana --degradar MARKETING|AUTHENTICATION|OTRA (sin --nombre ni demás datos)\n  (con --tenant y --linea, --confirmo-produccion es la línea de 4 dígitos; en campana-saliente.mjs es el id del comercio, igual a --tenant)';
 
 const cola = (n) => `…${String(n).slice(-4)}`;
 
@@ -171,9 +183,16 @@ export function analizarArgumentos(argv, env = process.env, opciones = {}) {
   else if (!PATRON_NUMERO.test(numero)) problemas.push('--numero inválido (el phoneNumberId: solo dígitos)');
   if (uso === undefined) problemas.push('falta --uso');
   else if (!USOS.includes(uso)) problemas.push(`--uso tiene que ser uno de: ${USOS.join(', ')}`);
-  for (const k of ['nombre', 'idioma', 'categoria', 'estado']) if (!(k in valores)) problemas.push(`falta --${k}`);
+  const degradando = 'degradar' in valores;
+  if (!degradando) for (const k of ['nombre', 'idioma', 'categoria', 'estado']) if (!(k in valores)) problemas.push(`falta --${k}`);
 
   const esCampana = uso === 'campana';
+  if (degradando) {
+    // La vía de DEGRADACIÓN: no registra una plantilla, solo cambia la categoría de la ya registrada (lo demás se conserva).
+    if (!esCampana) problemas.push('--degradar solo vale con --uso campana');
+    if (!DEGRADAR.includes(valores['degradar'])) problemas.push(`--degradar tiene que ser una de ${DEGRADAR.join(', ')} (la categoría que Meta le puso a la plantilla)`);
+    for (const k of CAMPOS_DE_REGISTRO) if (k in valores) problemas.push(`--degradar no admite --${k}: se conserva lo registrado y solo cambia la categoría`);
+  }
   if (!esCampana && ('cabecera' in valores || 'botones' in valores)) problemas.push('--cabecera y --botones solo valen con --uso campana');
   let variables = esCampana ? 0 : 1;
   if ('variables' in valores) {
@@ -181,7 +200,7 @@ export function analizarArgumentos(argv, env = process.env, opciones = {}) {
     else variables = Number(valores['variables']);
   }
   const plantilla = { nombre: valores['nombre'], idioma: valores['idioma'], categoria: valores['categoria'], estado: valores['estado'], variables };
-  if (esCampana) {
+  if (esCampana && !degradando) {
     // La cabecera y los botones se informan siempre: lo que WAM no declara no se da por bueno.
     if (!('cabecera' in valores)) problemas.push('falta --cabecera (ninguna, imagen, video, documento, texto o ubicacion)');
     else if (!CABECERAS.includes(valores['cabecera'])) problemas.push(`--cabecera tiene que ser una de ${CABECERAS.join(', ')}`);
@@ -190,7 +209,7 @@ export function analizarArgumentos(argv, env = process.env, opciones = {}) {
     else if (!/^[0-9]{1,2}$/.test(valores['botones'])) problemas.push('--botones tiene que ser un entero');
     else plantilla.botones = Number(valores['botones']);
   }
-  if (['nombre', 'idioma', 'categoria', 'estado'].every((k) => k in valores)) problemas.push(...problemasDeLaPlantilla(plantilla, uso));
+  if (!degradando && ['nombre', 'idioma', 'categoria', 'estado'].every((k) => k in valores)) problemas.push(...problemasDeLaPlantilla(plantilla, uso));
 
   const confirmo = valores['confirmo-produccion'];
   if (confirmo !== undefined) {
@@ -210,7 +229,7 @@ export function analizarArgumentos(argv, env = process.env, opciones = {}) {
     if (r.ok) { respaldoReal = respaldo; respaldoResuelto = r.real; } else problemas.push(r.motivo);
   }
   if (problemas.length) return { ok: false, problemas };
-  return { ok: true, cfg: { proyecto, entorno: proy.entorno, numero: numero ?? null, tenant: tenant ?? null, linea: linea ?? null, uso, plantilla, aplicar, respaldo: respaldoReal, respaldoResuelto } };
+  return { ok: true, cfg: { proyecto, entorno: proy.entorno, numero: numero ?? null, tenant: tenant ?? null, linea: linea ?? null, uso, plantilla: degradando ? null : plantilla, degradar: degradando ? valores['degradar'] : null, aplicar, respaldo: respaldoReal, respaldoResuelto } };
 }
 
 // ===========================================================================
@@ -236,7 +255,7 @@ async function escribir(db, ref, tenantId, cfg, anterior, ultimaActualizacion, F
   const lote = db.batch();
   lote.update(ref, { [`plantillas.${cfg.uso}`]: { ...cfg.plantilla, registradaEn: FieldValue.serverTimestamp() } }, { lastUpdateTime: ultimaActualizacion });
   lote.create(db.collection(`tenants/${tenantId}/auditoria`).doc(), {
-    accion: 'plantilla_registrada', uid: 'script', script: 'registrar-plantilla', en: FieldValue.serverTimestamp(), origen: 'script',
+    accion: cfg.degradar ? 'plantilla_degradada' : 'plantilla_registrada', uid: 'script', script: 'registrar-plantilla', en: FieldValue.serverTimestamp(), origen: 'script',
     uso: cfg.uso, numero: cola(cfg.numero), anterior: resumen(anterior), nuevo: resumen(cfg.plantilla), entorno: cfg.entorno,
   });
   await lote.commit();
@@ -272,6 +291,15 @@ export async function ejecutar(cfgEntrada, deps) {
     return 2;
   }
   const hoy = snap.get(`plantillas.${cfg.uso}`);
+  if (cfg.degradar) {
+    // DEGRADACIÓN: solo cambia la categoría de la plantilla de campaña YA registrada y completa; lo demás se conserva tal cual.
+    if (typeof hoy !== 'object' || hoy === null || !plantillaCampanaValida({ ...hoy, categoria: 'UTILITY' })) {
+      log('\n  ✗ No hay una plantilla de campaña registrada y completa que degradar (nombre, idioma, APPROVED, 0 variables, sin cabecera, 2 botones). No se escribió nada.\n');
+      return 2;
+    }
+    cfg = { ...cfg, plantilla: { nombre: hoy.nombre, idioma: hoy.idioma, categoria: cfg.degradar, estado: hoy.estado, variables: hoy.variables, cabecera: hoy.cabecera, botones: hoy.botones } };
+    log(`  DEGRADAR : la categoría pasa a ${cfg.degradar}. El servidor pausa la campaña ENTERA (plantillaNoUtility) en el siguiente reclamo; no se envía nada más.`);
+  }
   log(`  hoy      : ${linea(hoy)}`);
   log(`  después  : ${linea(cfg.plantilla)}`);
   if (cfg.uso === 'retomar' && cfg.plantilla.estado !== 'APPROVED') {
@@ -309,6 +337,10 @@ export async function ejecutar(cfgEntrada, deps) {
   const despues = (await ref.get()).get(`plantillas.${cfg.uso}`);
   if (!igual(despues, cfg.plantilla)) { log('\n  ✗ La relectura no coincide con lo escrito. Revise la ruta con el seco.\n'); return 3; }
   log(`\n  ✓ Escrito y releído: ${linea(despues)}.`);
+  if (cfg.degradar) {
+    log('  Degradada: la plantilla ya no cumple el contrato de la campaña. El servidor pausa la campaña entera (motivoPausa plantillaNoUtility) en el siguiente reclamo y no sale nada. Para retomarla hace falta una plantilla UTILITY aprobada (registrar-plantilla.mjs --uso campana) y reanudar.\n');
+    return 0;
+  }
   if (cfg.uso === 'campana') {
     log(plantillaCampanaValida(despues)
       ? '  Cumple el contrato de la campaña: el envío puede usarla (campana-saliente.mjs).\n'
