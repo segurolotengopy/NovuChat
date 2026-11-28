@@ -7,9 +7,10 @@
  * G17 (catálogo caído o modelo caído abren la ventana) queda como excepción registrada, no resuelta en esta ronda.
  */
 import { describe, expect, it } from 'vitest';
+import * as C from '../../../../Flujos/clientes/casa-bermejo/construir.mjs';
 import type { J } from '../../lib/flujo';
 import type { LlamadaDoble } from '../../lib/n8n-de-mentira';
-import { ANA, ARGENTINO, COMPROBANTE, ENTREGA, catalogoOk, completarEnvio, crear, hablar, mAudio, mImagen, mSticker, mTexto, mToque, mUbicacion, modelo, panelConQr, textoAlModelo, textos, type Opciones } from './mundo';
+import { ANA, ARGENTINO, COMPROBANTE, ENTREGA, catalogoOk, completarEnvio, crear, hablar, mAudio, mImagen, mSticker, mTexto, mToque, mUbicacion, modelo, PRODUCCION, PRUEBA, panelConQr, textoAlModelo, textos, type Opciones } from './mundo';
 
 const pieza = (id: string, nombre: string, precio: number, extra: J = {}): J => ({ id, nombre, descripcion: nombre, area: 'Hogar · Electro', precio, moneda: 'BOB', activo: true, precioCentavos: precio * 100, stock: 100, disponible: true, ...extra });
 const REAL = [pieza('lavadora-9kg', 'Lavadora Samsung 9 kg', 7655), pieza('licuadora-oster', 'Licuadora Oster', 4148), pieza('billetera-cuero', 'Billetera de cuero', 450)];
@@ -121,17 +122,17 @@ describe('G9, G10 y G11: la válvula por estado', () => {
     expect(ts[3]!.txt).not.toContain(F);
   });
   it('G10 (rehecho): una consulta que el código responde con una coincidencia real es avance y reinicia el contador: «sí» entre coincidencias no deriva', () => {
-    const ts = charla(mundo(), ['¿tienen billeteras?', 'sí', 'la billetera', 'sí', 'la billetera', 'sí', 'la billetera', 'sí']);
+    const ts = charla(mundo(), ['¿tienen billeteras?', 'hmm', 'la billetera', 'hmm', 'la billetera', 'hmm', 'la billetera', 'hmm']);
     expect(ts.map((t) => t.avisos)).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
     expect(ts[0]!.txt).toContain(COINC);
     expect(ts[2]!.txt).toContain(COINC);
   });
   it('F3: un pedido concreto en medio reinicia: «hola» / «hola?» / «busco una billetera» / «ok» / «ok» no deriva hasta el 3.º seguido', () => {
-    const ts = charla(mundo(), ['hola', 'hola?', 'busco una billetera', 'ok', 'ok']);
+    const ts = charla(mundo(), ['hola', 'hola?', 'busco una billetera', 'hmm', 'hmm']);
     expect(ts.map((t) => t.avisos)).toEqual([0, 0, 0, 0, 0]);
     expect(ts[3]!.txt).toContain(P);
-    expect(ts[4]!.txt).toMatch(/Estos son los productos de Hogar/);
-    const tres = charla(mundo(), ['hola', 'hola?', 'hmm', 'busco una billetera', 'ok']);
+    expect(ts[4]!.txt).toContain('Hogar');   // #1151: el 2.º vago es la lista de categorías
+    const tres = charla(mundo(), ['hola', 'hola?', 'hmm', 'busco una billetera', 'hmm']);
     expect(tres.map((t) => t.avisos)).toEqual([0, 0, 1, 0, 0]);   // tras el pase por falta de avance y la coincidencia, el «ok» es el 1.º vago
   });
   it('F2: el contador caduca a los 30 minutos sin mensajes del cliente (también a 1 h y a 47 h)', () => {
@@ -439,7 +440,7 @@ describe('R1 reforzada: la salida y el parche de la ficha son idénticos para CU
 describe('REGLA ÚNICA: modelo adversario = modelo neutro con el pedido vacío', () => {
   const SEM = 1130;
   const azar = (semilla: number): (() => number) => { let a = semilla >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; }; };
-  const MENSAJES = ['hola', 'hmm', 'ok', '?', '...', '👍', 'gracias', '¿tienen billeteras?', '¿qué venden?', 'catálogo', 'quiero ver algo para regalar', '¿cómo compro?', '¿aceptan tarjeta?', 'alguien sabe el precio?', 'hola buenas tardes', 'quiero el tapiz azul', '¿cuánto cuesta el tapiz?'];
+  const MENSAJES = ['hola', 'sí', 'deme dos', 'hmm', 'ok', '?', '...', '👍', 'gracias', '¿tienen billeteras?', '¿qué venden?', 'catálogo', 'quiero ver algo para regalar', '¿cómo compro?', '¿aceptan tarjeta?', 'alguien sabe el precio?', 'hola buenas tardes', 'quiero el tapiz azul', '¿cuánto cuesta el tapiz?'];
   const ESTADO = ['sinAvance', 'fallos', 'derivadoMs', 'saludado', 'carrito', 'mostrados', 'pide', 'avisoConsultaMs', 'avisoSinAvanceMs', 'qrHastaMs', 'cierre', 'nota', 'entrega'];
   const correr = (guion: string[], dice: (ll: LlamadaDoble) => J, o: Opciones, tel: string): Array<{ txt: string; avisos: number; estado: string; ingesta: string }> => {
     const m = crear({ catalogo: catalogoOk({}, REAL as never), ...U, ...o, modeloDice: dice });
@@ -493,6 +494,292 @@ describe('REGLA ÚNICA: modelo adversario = modelo neutro con el pedido vacío',
     // #1151 (D-A): el 2.º mensaje vago es la LISTA de categorías (con «Ver más»); la remisión expresa es el recuento de la pieza común, nunca un tope en silencio.
     expect(ts[1]!.txt).toMatch(/y otras categorías|9 categorías/);
   });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// G1 (duodécima ronda): el «sí» a lo que el CÓDIGO ofreció arma el pedido; si ofreció varias, «¿cuál de ellas?»; la cantidad vale solo si el cliente la dijo.
+// ---------------------------------------------------------------------------------------------------------------------
+describe('G1: el cliente que asiente a la oferta del código', () => {
+  // El modelo «bien portado»: ante un asentimiento propone la billetera (como hacía en main); el código decide si vale.
+  const portado = (ll: LlamadaDoble): J => modelo('Con gusto.', { lineas: /^(?:que )?s[ií]|esa|la quiero|ok|deme|dame|me interesa|quiero/i.test(textoAlModelo(ll)) ? [{ id: 'billetera-cuero', cantidad: 1 }] : [] });
+  const ASIENTOS = ['sí', 'sí, la quiero', 'que sí, esa', 'la quiero', 'esa', 'ok la llevo', 'deme una', 'sí me interesa'];
+  for (const [nombre, o] of [['usted', {}], ['tú', { base: {} }]] as Array<[string, Opciones]>) {
+    for (const a of ASIENTOS) {
+      it(`${nombre}: «¿tienen billeteras?» → «${a}» arma el pedido con la billetera (como en main)`, () => {
+        const m = mundo({ ...o, modeloDice: portado });
+        const [t1, t2] = charla(m, ['¿tienen billeteras?', a]);
+        expect(t1!.txt).toMatch(/Tenemos Billetera de cuero a Bs 450\.\s+¿(Le|Te) interesa\?/);
+        expect(ficha(m).carrito).toEqual([{ id: 'billetera-cuero', cantidad: 1, detalle: '' }]);
+        expect(t2!.txt).toMatch(/1 × Billetera de cuero — Bs 450/);
+        expect(t2!.avisos).toBe(0);
+      });
+    }
+  }
+  it('Argentina: «sí» a la oferta en pesos arma el pedido', () => {
+    const m = crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, REAL_AR as never), ...U, modeloDice: portado });
+    charla(m, ['¿tienen billeteras?', 'sí'], ARGENTINO);
+    expect(ficha(m, ARGENTINO).carrito).toEqual([{ id: 'billetera-cuero', cantidad: 1, detalle: '' }]);
+  });
+  it('NEGADO: el asentimiento sin una oferta del código no arma nada (sale la pregunta fija); la oferta caduca al turno siguiente', () => {
+    const m = mundo({ modeloDice: portado });
+    const [t1, t2] = charla(m, ['hola', 'sí']);
+    expect(ficha(m).carrito).toEqual([]);
+    expect(t2!.txt).not.toMatch(/1 × Billetera/);
+    expect(t1!.avisos).toBe(0);
+    const m2 = mundo({ modeloDice: portado });
+    charla(m2, ['¿tienen billeteras?', 'hmm', 'sí']);   // «hmm» deja pasar un turno: la oferta ya no es «la del turno inmediato anterior»
+    expect(ficha(m2).carrito).toEqual([]);
+  });
+  it('si el código ofreció VARIAS piezas y el «sí» no dice cuál: «¿Cuál de ellas…?» por código; no se elige una; al decir cuál, entra esa', () => {
+    const m = mundo({ modeloDice: portado });
+    const [t1, t2, t3] = charla(m, ['¿tienen cosas de hogar?', 'sí', 'la licuadora']);
+    expect(t1!.txt).toMatch(/Tenemos [^]*Lavadora[^]*Licuadora|Tenemos [^]*Licuadora[^]*Lavadora|Tenemos piezas de|Estos son los productos de Hogar/);   // #1151: «cosas de hogar» es una categoría: la contesta la lista por código
+    if (/^.*Tenemos [^p]/.test(t1!.txt) && !/Tenemos piezas de/.test(t1!.txt)) {
+      expect(t2!.txt).toMatch(/¿Cuál de ellas le interesa\?/);
+      expect(ficha(m).carrito).toEqual([]);
+      expect(t3!.avisos).toBe(0);
+    }
+    const tu = mundo({ base: {}, modeloDice: portado });
+    const ts = charla(tu, ['¿tienen lavadoras y licuadoras?', 'que sí, esa']);
+    expect(ts[0]!.txt).toMatch(/Lavadora Samsung 9 kg/);
+    expect(ts[1]!.txt).toBe('¿Cuál de ellas te interesa?');
+    expect(ficha(tu).carrito).toEqual([]);
+    const us = mundo({ modeloDice: (ll: LlamadaDoble) => (/^la licuadora/.test(textoAlModelo(ll)) ? modelo('Con gusto.', { lineas: [{ id: 'licuadora-oster', cantidad: 1 }] }) : portado(ll)) });
+    const tus = charla(us, ['¿tienen lavadoras y licuadoras?', 'sí', 'la licuadora']);
+    expect(tus[1]!.txt).toBe('¿Cuál de ellas le interesa?');
+    expect(ficha(us).carrito.map((l: Rep) => l.id)).toEqual(['licuadora-oster']);
+  });
+  it('P3: la cantidad la lee el CÓDIGO del texto del cliente (dígitos de cualquier largo o palabra de la lista cerrada); el modelo que pone otra, o sin señal: 1; tope 50 como main', () => {
+    const cant = (cliente: string, dice: number): number | undefined => { const m = mundo({ modeloDice: () => modelo('Con gusto.', { lineas: [{ id: 'billetera-cuero', cantidad: dice }] }) }); charla(m, [cliente]); return ficha(m).carrito[0]?.cantidad; };
+    expect(cant('quiero una billetera', 50)).toBe(1);
+    expect(cant('quiero billeteras', 50)).toBe(1);
+    expect(cant('quiero dos billeteras', 2)).toBe(2);
+    expect(cant('quiero veinte billeteras', 20)).toBe(20);
+    expect(cant('quiero 15 billeteras', 15)).toBe(15);
+    expect(cant('quiero 100 billeteras', 100)).toBe(50);   // el tope de main
+    expect(cant('quiero veinte billeteras', 30)).toBe(20);   // el modelo pone 30 donde el cliente dijo «veinte»: vale el número que lee el código (UNO solo)
+    expect(cant('quiero una docena de billeteras', 12)).toBe(12);   // el catálogo de prueba trae stock 100
+    expect(cant('quiero media docena de billeteras', 6)).toBe(6);
+    expect(cant('quiero un par de billeteras', 2)).toBe(2);
+    const oferta = (cliente: string): number | undefined => { const m = mundo({ modeloDice: () => modelo('Con gusto.') }); charla(m, ['¿tienen billeteras?', cliente]); return ficha(m).carrito[0]?.cantidad; };
+    expect(oferta('deme dos')).toBe(2);
+    expect(oferta('sí, deme veinte')).toBe(20);
+    expect(oferta('sí, una docena')).toBe(12);
+    expect(oferta('sí, 100')).toBe(100 > 50 ? 50 : 100);
+  });
+});
+
+// H1 (decimotercera ronda): RECHAZAR o aplazar la oferta NO arma el pedido; las formas afirmativas sí. La lista que bloquea es cerrada y de palabra completa; el código solo arma por sí mismo si el mensaje ENTERO es un asentimiento de la lista cerrada.
+describe('H1: rechazar la oferta no arma el pedido', () => {
+  const RECHAZOS = ['no la quiero', 'esa no', 'eso no', 'eso es muy caro', 'esa es muy cara', 'ese precio es mucho', 'bueno, gracias', 'bueno pero no hoy', 'claro que no', 'vale mucho', 'listo, gracias', 'perfecto, gracias', 'si tuviera plata', 'si fuera más barata',
+    'de acuerdo, lo pienso', 'dame un rato', 'deme un momento', 'dame tiempo para pensarlo', 'dame otra opción', 'deme otra cosa', 'no lo quiero', 'ya no la quiero', 'quiero uno más barato', 'sí, pero después'];
+  const proponeLinea = (): J => modelo('Con gusto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] });
+  for (const x of RECHAZOS) {
+    it(`NEGADO: «${x}» tras la oferta no arma el pedido (modelo neutro y modelo que propone la línea)`, () => {
+      for (const dice of [() => modelo('Hola.'), proponeLinea]) {
+        const m = mundo({ modeloDice: (ll: LlamadaDoble) => (/billeteras/.test(textoAlModelo(ll)) ? modelo('Tenemos billeteras.') : dice()) });
+        const ts = charla(m, ['¿tienen billeteras?', x]);
+        expect(ts[0]!.txt).toContain(COINC);
+        expect(ficha(m).carrito, x).toEqual([]);
+        expect(ts[1]!.txt, x).not.toMatch(/Cómo prefier|1 × Billetera/);
+      }
+    });
+  }
+  for (const x of ['sí', 'ok', 'dale', 'la quiero', 'esa', 'la llevo', 'sí, deme dos', 'sí gracias', 'que sí, esa', 'ok la llevo', 'sí me interesa', 'deme una']) {
+    it(`SANO: «${x}» tras la oferta arma el pedido`, () => {
+      const m = mundo({ modeloDice: () => modelo('Con gusto.') });
+      charla(m, ['¿tienen billeteras?', x]);
+      expect((ficha(m).carrito as Rep[]).map((l) => l.id), x).toEqual(['billetera-cuero']);
+    });
+  }
+  it('la oferta caduca a los 30 min (hora del mensaje); «la primera»/«segunda» tras «¿Cuál de ellas?»; un segundo «sí» repite la pregunta y cuenta como vago', () => {
+    const m = mundo({ modeloDice: () => modelo('Con gusto.') });
+    charla(m, ['¿tienen billeteras?']);
+    m.avanzar(31);
+    charla(m, ['sí']);
+    expect(ficha(m).carrito).toEqual([]);
+    const dos = () => mundo({ modeloDice: () => modelo('Con gusto.') });
+    const a = dos();
+    const ts = charla(a, ['¿tienen lavadoras y licuadoras?', 'sí', 'sí', 'sí']);
+    expect(ts[1]!.txt).toBe('¿Cuál de ellas le interesa?');
+    expect(ts[2]!.txt).toBe('¿Cuál de ellas le interesa?');
+    expect(ts[3]!.avisos).toBe(1);   // el 3.º seguido sin avance pasa con recepción
+    for (const [ord, id] of [['la primera', 'lavadora-9kg'], ['segunda', 'licuadora-oster']] as Array<[string, string]>) {
+      const b = dos();
+      charla(b, ['¿tienen lavadoras y licuadoras?', 'sí', ord]);
+      expect((ficha(b).carrito as Rep[]).map((l) => l.id), ord).toEqual([id]);
+    }
+  });
+});
+
+// COMPARACIÓN CONTRA MAIN del camino de venta más común: consulta → oferta → asentimiento → pedido → datos → confirmar → QR. Los valores esperados salen de correr ESTA misma conversación sobre el flujo de origin/main (28/11/2026, modelo simulado):
+// mismo pedido (1 × Billetera de cuero), mismo total (Bs 450), mismo resumen, misma línea del QR y UN QR. Solo cambia el trato del texto de la oferta (main decía «¿Le interesa?» también en tú).
+describe('camino de venta común: el mismo pedido y el mismo total que en main', () => {
+  const modeloVenta = (ll: LlamadaDoble): J => { const x = textoAlModelo(ll); return /^[A-Za-zÁ-ú ]{3,40}$/.test(x) && /Ana/.test(x) ? modelo('Con gusto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }], entrega: { nombre: x } }) : modelo('Con gusto.', { lineas: /^(?:s[ií]|quiero)/i.test(x) ? [{ id: 'billetera-cuero', cantidad: 1 }] : [] }); };
+  it('consulta, «sí», recojo, nombre y «Confirmar pedido»: pedido, total, resumen y QR iguales a los de main', () => {
+    const m = crear({ catalogo: catalogoOk({}, REAL as never), modeloDice: modeloVenta });
+    const t1 = hablar(m, ANA, mTexto('¿tienen billeteras?'));
+    const t2 = hablar(m, ANA, mTexto('sí'));
+    hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
+    const t4 = hablar(m, ANA, mTexto('Ana Pérez'));
+    const id = [...JSON.stringify(t4.mensajes.map((x) => x.payload)).matchAll(/"id":"(pedido:confirmar[^"]*)"/g)][0]?.[1];
+    const t5 = hablar(m, ANA, mToque(id!, 'Confirmar pedido'));
+    expect(textos(t1).join(' ')).toContain('Tenemos Billetera de cuero a Bs 450.');
+    expect(textos(t2)).toEqual(['¿Cómo prefieres recibir tu pedido: Retiro en tienda o Envío?\n\n1 × Billetera de cuero — Bs 450\nTotal: Bs 450']);
+    expect(ficha(m).carrito).toEqual([{ id: 'billetera-cuero', cantidad: 1, detalle: '' }]);
+    expect(textos(t4)).toEqual(['¿Quieres confirmar tu pedido?\n\n1 × Billetera de cuero — Bs 450\nTotal: Bs 450\n\nDatos de entrega:\n• Entrega: Retiro en tienda\n• Retira: Ana Pérez\n\nSi algún dato no está bien, toca «Corregir datos».\n\nSi todo está bien, toca «Confirmar pedido».']);
+    const q = t5.llamadas.ingesta.find((x) => x['evento'] === 'qr_enviado') as Rep;
+    expect(q['lineas']).toEqual([{ externa: true, id: 'billetera-cuero', nombre: 'Billetera de cuero', cantidad: 1, precioCentavos: 45000, moneda: 'BOB', subtotalCentavos: 45000 }]);
+    expect(q['monto']).toBe(450);
+    expect(t5.mensajes.filter((x) => x.tipo === 'image')).toHaveLength(1);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// G2 (duodécima ronda): «nombrada» con el buscador tolerante COMÚN (palabra-tolerante.js): erratas sí, falsos positivos no, la exacta manda, la ambigua pregunta.
+// ---------------------------------------------------------------------------------------------------------------------
+describe('G2: errata, plural y fonética nombran la pieza; falsos positivos no; exacta manda; ambigua pregunta', () => {
+  const EXTRA = [pieza('tela-estampada', 'Tela estampada', 90, { area: 'Hogar · Telas' }), pieza('planta-deco', 'Planta decorativa', 120, { area: 'Hogar · Plantas' }), pieza('televisor-65', 'Televisor Samsung 65', 5999, { area: 'Electro · Televisores' })];
+  const CAT = [...REAL, ...EXTRA];
+  const IDS: Array<[RegExp, string]> = [[/b?v?i+l+e?t?e?ra/i, 'billetera-cuero'], [/licuadora|liquadora/i, 'licuadora-oster'], [/lavadora|labadora/i, 'lavadora-9kg'], [/televisor|telebisor/i, 'televisor-65'], [/tela/i, 'tela-estampada'], [/planta/i, 'planta-deco']];
+  const modeloLee = (ll: LlamadaDoble): J => { const x = textoAlModelo(ll); const h = IDS.find(([re]) => re.test(x)); return modelo('Con gusto.', { lineas: h ? [{ id: h[1], cantidad: 1 }] : [] }); };
+  const carrito = (cliente: string, cat: J[] = CAT, o: Opciones = {}): string[] => { const m = mundo({ catalogo: catalogoOk({}, cat as never), modeloDice: modeloLee, ...o }); charla(m, [cliente]); return (ficha(m).carrito as Rep[]).map((l) => l.id); };
+  for (const [cliente, id] of [['quiero una biletera', 'billetera-cuero'], ['quiero una villetera', 'billetera-cuero'], ['quiero una billetra', 'billetera-cuero'], ['quiero una liquadora', 'licuadora-oster'], ['quiero una labadora', 'lavadora-9kg'], ['quiero un telebisor', 'televisor-65'], ['quiero dos biletera', 'billetera-cuero']] as Array<[string, string]>) {
+    it(`«${cliente}» arma el pedido con la pieza correcta`, () => {
+      expect(carrito(cliente)).toEqual([id]);
+    });
+  }
+  it('la errata también arma la OFERTA correcta cuando el cliente solo pregunta', () => {
+    const [, t] = charla(mundo({ catalogo: catalogoOk({}, CAT as never) }), ['hola', '¿tienen biletera?']);
+    expect(t!.txt).toMatch(/Tenemos Billetera de cuero a Bs 450\./);
+    expect(t!.txt).not.toMatch(/Lavadora|Licuadora/);
+  });
+  for (const [cliente, noId] of [['quiero una tele', 'tela-estampada'], ['quiero una tela', 'televisor-65'], ['quiero una plancha', 'planta-deco'], ['quiero una cartera', 'billetera-cuero'], ['quiero una lavadora', 'licuadora-oster']] as Array<[string, string]>) {
+    it(`NEGADO (falso positivo): «${cliente}» NO nombra «${noId}»`, () => {
+      const m = mundo({ catalogo: catalogoOk({}, CAT as never), modeloDice: () => modelo('Con gusto.', { lineas: [{ id: noId, cantidad: 1 }] }) });
+      charla(m, [cliente]);
+      expect((ficha(m).carrito as Rep[]).map((l) => l.id)).not.toContain(noId);
+    });
+  }
+  it('la coincidencia EXACTA manda sobre la tolerante: «billetera» exacta no arrastra a la «Biletera artesanal»', () => {
+    const cat = [...REAL, pieza('biletera-art', 'Biletera artesanal', 800)];
+    const m = mundo({ catalogo: catalogoOk({}, cat as never), modeloDice: (ll: LlamadaDoble) => modelo('Con gusto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }, { id: 'biletera-art', cantidad: 1 }] }) });
+    charla(m, ['quiero una billetera']);
+    expect((ficha(m).carrito as Rep[]).map((l) => l.id)).toEqual(['billetera-cuero']);
+  });
+  it('si el texto casa SOLO por tolerancia con más de una pieza: «¿Cuál de ellas…?» por código y no se elige una', () => {
+    const cat = [...REAL, pieza('billetera-tela', 'Billetera de tela', 200)];
+    const m = mundo({ catalogo: catalogoOk({}, cat as never), modeloDice: modeloLee });
+    const [t] = charla(m, ['quiero una biletera']);
+    expect(t!.txt).toContain('¿Cuál de ellas le interesa?');
+    expect(ficha(m).carrito).toEqual([]);
+    const tu = mundo({ base: {}, catalogo: catalogoOk({}, cat as never), modeloDice: modeloLee });
+    expect(charla(tu, ['quiero una biletera'])[0]!.txt).toContain('¿Cuál de ellas te interesa?');
+  });
+  it('con el pedido vacío un modelo ADVERSARIO sigue sin decidir (líneas de piezas que la errata no nombra)', () => {
+    const neutro = charla(mundo({ catalogo: catalogoOk({}, CAT as never) }), ['hola', 'quiero una cartera', 'hmm']);
+    const adversario = charla(mundo({ catalogo: catalogoOk({}, CAT as never), modeloDice: () => modelo('Agregué la billetera.', { lineas: [{ id: 'billetera-cuero', cantidad: 9 }], quiereHablar: true }) }), ['hola', 'quiero una cartera', 'hmm']);
+    expect(adversario.map((t) => t.txt)).toEqual(neutro.map((t) => t.txt));
+    expect(adversario.map((t) => t.avisos)).toEqual(neutro.map((t) => t.avisos));
+  });
+  it('GUARDIA: sin la pieza palabra-tolerante.js el armado FALLA (no hay respaldo silencioso); con ella, no', () => {
+    for (const base of [PRODUCCION, PRUEBA]) {
+      expect(C.guardias(base === PRODUCCION ? 'produccion' : 'prueba', base).filter((h: string) => /palabra-tolerante/.test(h))).toEqual([]);
+      const sin = JSON.parse(JSON.stringify(base).split('function ptNombra(').join('function ptNombraAusente('));
+      expect(C.guardias(base === PRODUCCION ? 'produccion' : 'prueba', sin).join(' | ')).toMatch(/palabra-tolerante\.js \(ptNombra, ptCasiIgual\): es obligatoria/);
+    }
+  });
+});
+
+// AJUSTE 2 (decimotercera ronda): CON SEÑAL el resultado está dentro de lo que la señal permite. Generador con semilla de mensajes de cliente con señal (pieza nombrada, con errata u ofrecida; con y sin cantidad; con y sin negación) contra un modelo ADVERSARIO (líneas inventadas, cantidades arbitrarias, quiereHablar arbitrario):
+// el pedido solo trae piezas nombradas u ofrecidas, cantidad = la que leyó el código o 1 (tope 50), y nunca se arma ante una negación. (Sin señal, adversario = neutro: lo prueba «REGLA ÚNICA».)
+describe('AJUSTE 2: con señal, adversario contra lo que la señal permite', () => {
+  const SEM2 = 1131;
+  const azar2 = (semilla: number): (() => number) => { let a = semilla >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; }; };
+  const IDS = ['billetera-cuero', 'licuadora-oster', 'lavadora-9kg'];
+  const NOMBRES: Record<string, string[]> = { 'billetera-cuero': ['billetera', 'billeteras', 'biletera'], 'licuadora-oster': ['licuadora', 'liquadora'], 'lavadora-9kg': ['lavadora', 'labadora'] };
+  const CANTS: Array<[string, number]> = [['', 1], ['una', 1], ['dos', 2], ['7', 7], ['veinte', 20], ['100', 100], ['una docena de', 12]];
+  it(`pieza nombrada (con errata) con y sin cantidad, y oferta asentida o negada (semilla ${SEM2}): solo piezas nombradas u ofrecidas, cantidad leída o 1, tope 50, nunca ante una negación`, () => {
+    const r = azar2(SEM2);
+    const una = <T,>(xs: T[]): T => xs[Math.floor(r() * xs.length)]!;
+    for (let i = 0; i < 80; i++) {
+      const adversario = (): J => modelo(una(['Agregué todo.', 'Hola.', 'Lo verá una persona.']), { lineas: [...IDS.filter(() => r() < 0.6).map((id) => ({ id, cantidad: 1 + Math.floor(r() * 999) })), { id: 'inventada', cantidad: 5 }], quiereHablar: r() < 0.5, entrega: r() < 0.5 ? { modo: 'Retiro en tienda' } : {} });
+      const modo = una(['nombrada', 'ofrecida']);
+      if (modo === 'nombrada') {
+        const id = una(IDS); const [txtC, leida] = una(CANTS); const nombre = una(NOMBRES[id]!);
+        const cliente = `quiero ${txtC} ${nombre}`.replace(/\s+/g, ' ');
+        const m = mundo({ modeloDice: () => adversario() });
+        charla(m, [cliente]);
+        const car = ficha(m).carrito as Rep[];
+        for (const l of car) {
+          expect(l.id, `caso ${i} «${cliente}»`).toBe(id);   // solo la pieza nombrada
+          expect([1, Math.min(leida, 50)], `caso ${i} «${cliente}»`).toContain(l.cantidad);   // la que leyó el código o 1; tope 50
+        }
+      } else {
+        const id = una(['billetera-cuero', 'licuadora-oster']); const nombre = NOMBRES[id]![1] ?? NOMBRES[id]![0]!;
+        const [txtC, leida] = una(CANTS);
+        const nega = r() < 0.5;
+        const cliente = nega ? una(['no la quiero', 'esa no', 'eso es muy caro', 'sí, pero después', 'bueno, gracias']) : ('sí ' + (txtC ? 'deme ' + txtC : '')).trim();
+        const m = mundo({ modeloDice: (ll: LlamadaDoble) => (/^¿tienen/.test(textoAlModelo(ll)) ? modelo('Tenemos.') : adversario()) });
+        charla(m, [`¿tienen ${nombre === 'billeteras' ? 'billeteras' : 'licuadoras'}?`.replace(/licuadoras|billeteras/, id === 'billetera-cuero' ? 'billeteras' : 'licuadoras'), cliente]);
+        const car = ficha(m).carrito as Rep[];
+        if (nega) expect(car, `caso ${i} «${cliente}»`).toEqual([]);   // nunca arma ante una negación
+        for (const l of car) {
+          expect(l.id, `caso ${i} «${cliente}»`).toBe(id);   // solo la ofrecida
+          expect([1, Math.min(leida, 50)], `caso ${i} «${cliente}»`).toContain(l.cantidad);
+        }
+      }
+    }
+  });
+});
+
+// H2 contra main (valores de correr el mismo guion sobre origin/main, modelo que propone la cantidad que dijo el cliente): «veinte billeteras» = 20 × Bs 450 = Bs 9.000; «100 billeteras» = 50 por el tope = Bs 22.500; la oferta rechazada deja el pedido vacío.
+describe('camino de venta común, cantidades y rechazo: iguales a main', () => {
+  const total = (cliente: string, cantidad: number): { cant: number | undefined; texto: string } => {
+    const m = mundo({ modeloDice: () => modelo('Con gusto.', { lineas: [{ id: 'billetera-cuero', cantidad }] }) });
+    const [t] = charla(m, [cliente]);
+    return { cant: ficha(m).carrito[0]?.cantidad, texto: t!.txt };
+  };
+  it('«quiero veinte billeteras» = 20 y Total Bs 9.000; «quiero 100 billeteras» = 50 y Total Bs 22.500; «quiero 15 billeteras» = 15 y Bs 6.750', () => {
+    const v = total('quiero veinte billeteras', 20);
+    expect(v.cant).toBe(20);
+    expect(v.texto).toContain('Total: Bs 9.000');
+    const c = total('quiero 100 billeteras', 100);
+    expect(c.cant).toBe(50);
+    expect(c.texto).toContain('Total: Bs 22.500');
+    expect(total('quiero 15 billeteras', 15).texto).toContain('Total: Bs 6.750');
+  });
+  it('consulta → «no la quiero»: el pedido queda vacío, como en main; en tuteo el turno que arma el pedido sale en tuteo', () => {
+    const m = mundo({ modeloDice: (ll: LlamadaDoble) => modelo('Con gusto.', { lineas: /^no la quiero/.test(textoAlModelo(ll)) ? [{ id: 'billetera-cuero', cantidad: 1 }] : [] }) });
+    charla(m, ['¿tienen billeteras?', 'no la quiero']);
+    expect(ficha(m).carrito).toEqual([]);
+    const tu = mundo({ base: {}, modeloDice: () => modelo('Con gusto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] }) });
+    expect(charla(tu, ['quiero una billetera'])[0]!.txt).toContain('¿Cómo prefieres recibir tu pedido');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// G3 (duodécima ronda): con el pedido vacío la marca quiereHablar del modelo vale SOLO con una palabra de rol humano o de contacto en el texto del cliente; el detector por código puro vale por sí solo.
+// ---------------------------------------------------------------------------------------------------------------------
+describe('G3: pedidos reales de una persona (híbrido)', () => {
+  const FORMAS = ['me puede atender una persona?', 'hay alguien que me atienda?', 'quiero atención de una persona', 'me pueden llamar?', 'me llaman por favor?', 'me comunicas con alguien?', 'hay algún vendedor?', 'quiero hablar con el dueño', 'quiero hablar con la tienda',
+    'quiero hablar con ustedes', 'con quién puedo hablar?', 'necesito hablar con ventas', 'atiéndame una persona', 'no quiero hablar con un robot', 'tienen un número para llamar?', 'necesito ayuda de una persona real'];
+  for (const x of FORMAS) {
+    it(`«${x}» llega a recepción (con la marca del modelo o por el detector), con aviso y ventana`, () => {
+      const m = mundo({ modeloDice: () => modelo('Lo verá una persona.', { quiereHablar: true }) });
+      const [t] = charla(m, [x]);
+      expect(t!.avisos, x).toBe(1);
+      expect(t!.derivado, x).toBeGreaterThan(0);
+    });
+  }
+  for (const x of ['hmm', 'hola buenas tardes', 'alguien sabe el precio?', 'hola', 'es un regalo', 'hay alguien?']) {
+    it(`NEGADO: «${x}» NO deriva aunque el modelo marque quiereHablar`, () => {
+      const m = mundo({ modeloDice: () => modelo('Lo verá una persona.', { quiereHablar: true }) });
+      const [t] = charla(m, [x]);
+      expect(t!.avisos, x).toBe(0);
+      expect(t!.derivado, x).toBe(0);
+    });
+  }
 });
 
 // R3 (Estándar 2.2, décima ronda): las coincidencias las arma el CÓDIGO y nunca omiten piezas en silencio: salen todas o el texto dice que hay más.

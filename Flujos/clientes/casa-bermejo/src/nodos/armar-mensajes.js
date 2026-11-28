@@ -289,6 +289,10 @@ if (puerta.ruta === 'sigue') {
       // Con enlace del comercio: la pregunta fija + las categorías + el botón «Ver catálogo» (decisión del 28/11/2026). Sin enlace válido no se entra aquí (la pregunta fija sale sola, sin prometer el botón).
       nuevos.catalogoOfrecido = true;
       msgs = [textoConEnlace(cuerpoModelo + '\n\n' + 'Nuestras categorías:' + '\n' + categoriasEnVinetas())];
+    } else if (d.remiteCatalogo === true && categoriasVivas().length > 0 && mensajeCategorias(cuerpoModelo, 0) !== null) {
+      // «Hay más piezas relacionadas con su consulta» se COMPLETA con la lista de categorías (interactiva) y, solo si es la primera lista de la conversación, el botón «Ver catálogo» ("Una vez", +1 como máximo).
+      nuevos.catalogoOfrecido = enlaceCat !== '' ? true : fichaAntes.catalogoOfrecido;
+      msgs = conBotonAparte(mensajeCategorias(cuerpoModelo, 0), 0);
     } else msgs = [texto(cuerpoModelo)];
     nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle }));
     nuevos.nota = notaFicha(d); ev.nota = fichaAntes.nota;
@@ -482,6 +486,7 @@ if (puerta.ruta === 'sigue' && d.aviso && d.aviso.clave === 'otro_pais' && salio
 if (puerta.ruta === 'sigue') {
   nuevos.sinAvance = (tipoDePlan === 'modelo' || tipoDePlan === 'cortes') && typeof d.sinAvance === 'number' ? d.sinAvance : 0;
   nuevos.fallos = tipoDePlan === 'modelo' && typeof d.fallos === 'number' ? d.fallos : 0;
+  nuevos.ofrecidos = tipoDePlan === 'modelo' && Array.isArray(d.ofrecidos) ? d.ofrecidos : [];   // lo que el código ofreció en ESTE turno: el «sí» del siguiente lo nombra
   nuevos.ultimoMensajeMs = Number(t.mensajeMs) > 0 ? Number(t.mensajeMs) : ahora;   // la hora del MENSAJE, no la de la ejecución: un reintento de n8n no reinicia el contador
 }
 // La ficha: se escribe siempre (también cuando no sale nada), una vez por turno, y solo la de ESTE teléfono.

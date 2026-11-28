@@ -213,7 +213,7 @@ describe('prohibición 7 y rutas de webhook', () => {
 describe('lo incluido es byte a byte igual a su fuente', () => {
   const codigo = (f: Flujo, n: string): string => String((nodo(f, n)['parameters'] as J)['jsCode']);
   const fuente = (r: string): string => leer(join(FLUJOS, r)).trimEnd();
-  const LIBS = ['venta-digital/src/cobro.js', 'venta-digital/src/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', 'venta-digital/src/avisos.js', 'venta-digital/src/conversacion.js', 'venta-digital/src/carrito.js', 'venta-digital/src/catalogo-externo.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/pedidos/pedido-del-carrito.js', '../src/modulos/catalogo-web/boton-del-catalogo.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js'];
+  const LIBS = ['venta-digital/src/cobro.js', 'venta-digital/src/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', 'venta-digital/src/avisos.js', 'venta-digital/src/conversacion.js', 'venta-digital/src/carrito.js', 'venta-digital/src/catalogo-externo.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/pedidos/pedido-del-carrito.js', '../src/modulos/productos/palabra-tolerante.js', '../src/modulos/catalogo-web/boton-del-catalogo.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js'];
   it('los módulos comunes de medios, tal cual de Flujos/src/core/medios', () => {
     const medios = join(RAIZ, 'Flujos/src/core/medios');
     expect(codigo(PRODUCCION, 'Preparar transcripción')).toBe(leer(join(medios, 'preparar-transcripcion.js')).trimEnd() + '\n');
@@ -294,6 +294,10 @@ describe('versionado, no publicable y datos', () => {
     };
     ponerBase(flujoListo, 'avisoPedidoEstado', 'APPROVED');
     ponerBase(flujoListo, 'costoDeEntrega', '10');
+    // #1151: «catálogo con botón»: sin el enlace https del comercio el flujo no es publicable (el JSON versionado lo lleva vacío; `--verificar` no lo exige, solo `--publicable`).
+    expect(C.guardiaDePublicacion({ flujo: flujoListo, datos: DATOS }).join(' ')).toMatch(/enlace del catálogo sin valor/);
+    for (const malo of ['', 'http://catalogo.ejemplo.com/x', 'catalogo.ejemplo.com', 'javascript:alert(1)']) { const f = clonar(flujoListo); ponerBase(f, 'enlaceCatalogo', malo); expect(C.guardiaDePublicacion({ flujo: f, datos: DATOS }).join(' '), malo).toMatch(/enlace del catálogo sin valor/); }
+    ponerBase(flujoListo, 'enlaceCatalogo', 'https://catalogo.ejemplo.com/tienda');
     expect(C.guardiaDePublicacion({ flujo: flujoListo, datos: DATOS })).toEqual([]);
     const otroHost = JSON.parse(JSON.stringify(flujoListo).replace('novutienda-sitio-stg.web.app', 'otro.ejemplo')) as Flujo;
     expect(C.guardiaDePublicacion({ flujo: otroHost, datos: DATOS }).join(' ')).toMatch(/ANFITRIONES_TIENDA/);

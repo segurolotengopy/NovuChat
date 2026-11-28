@@ -705,7 +705,18 @@ function bmCorporativo(n) {
 function bmPideFactura(n) {
   return /\b(factura|facturar|facturacion|nit|razon social)\b/.test(String(n || ''));
 }
+// G3 (duodécima ronda): una palabra de rol humano o de contacto. Con el pedido vacío la marca `quiereHablar` del modelo solo vale si el texto del cliente trae una (el detector por código puro, `bmQuiereHablar`, vale por sí solo). «alguien» solo cuenta junto a un verbo de contacto («¿alguien sabe el precio?» no es pedir una persona).
+function bmRolHumano(n) {
+  const t = String(n || '');
+  return /\b(?:persona|personas|humano|humana|asesor|asesora|vendedor|vendedora|dueno|duena|encargado|encargada|gerente|jefe|ventas|recepcion|llamar|llamarme|llamen|llamenme|llaman|llamada|atender|atienda|atiende|atienden|atencion|ayuda|hablar|comunicar|comunicas|comunicame|telefono)\b/.test(t)
+    || (/\balguien\b/.test(t) && /\b(?:atienda|atiende|atender|hable|hablar|llame|llamar|comunic\w*|responda|ayude|ayuda|pase|pasa\w*)\b/.test(t));
+}
+// «necesito ayuda de una persona real»: pedir ayuda de una persona NO es la pregunta de identidad; se decide antes que ella.
+function bmPideAyudaHumana(n) {
+  return /\bayuda (?:de|con|por parte de) (?:una |un )?(?:persona|humano|humana|asesor|asesora|alguien|vendedor|vendedora)\b/.test(String(n || ''));
+}
 function bmQuiereHablar(n) {
+  if (bmPideAyudaHumana(n)) return true;
   // El mensaje ENTERO «vendedor», «humano», «persona», «una persona», «quiero un vendedor»…: deriva por código, sin depender de que el modelo marque `quiereHablar`.
   if (/^(?:(?:quiero|necesito|busco|pasame con|comunicame con)\s+)?(?:un |una |el |la )?(?:vendedor|vendedora|humano|humana|persona|asesor|asesora)(?: real| humano| humana)?$/.test(String(n || '').trim())) return true;
   // Formas de pedir a una persona (sin tildes, el texto ya viene normalizado): «hablar con alguien», «pásame con una persona», «atención humana», «un asesor», «me atiende alguien», «quiero un humano».
@@ -991,7 +1002,12 @@ function bmPuntuarCoincidencias(texto, vendibles, sinTope) {
     const unidos = n.replace(/(\d+) (kg|btu|litros|lts|l|pulgadas|w)\b/g, '$1$2');
     let p = 0;
     const m = [];
-    for (const w of pal) { if (n.includes(' ' + w + ' ') || unidos.includes(' ' + w + ' ') || (w.length >= 5 && n.includes(' ' + w.replace(/s$/, '')))) { p += /\d/.test(w) ? 2 : 1; m.push(w); } }
+    const palabrasCat = n.split(' ').filter((x) => x !== '');
+    for (const w of pal) {
+      if (n.includes(' ' + w + ' ') || unidos.includes(' ' + w + ' ') || (w.length >= 5 && n.includes(' ' + w.replace(/s$/, '')))) { p += /\d/.test(w) ? 2 : 1; m.push(w); }
+      // La errata o la fonética (palabra común tolerante) puntúa MENOS que la coincidencia exacta: la exacta manda.
+      else if (!/\d/.test(w) && palabrasCat.some((pc) => ptCasiIgual(w, pc))) { p += 0.5; m.push(w); }
+    }
     return { v: v, p: p, m: m.join(' ') };
   }).filter((x) => x.p > 0).sort((a, b) => b.p - a.p).slice(0, sinTope === true ? 1000 : 6);
 }
@@ -1042,7 +1058,61 @@ function bmAgregarPorOrden(textoCliente, vendibles) {
   return [{ id: empate[0].v.id, cantidad: w ? palabras[w] : 1, detalle: '' }];
 }
 // Todas las piezas que el texto del cliente nombra, sin el tope de seis de las coincidencias que se muestran (para validar las líneas que propone el modelo).
-function bmIdsNombradas(texto, vendibles) { return (bmPuntuarCoincidencias(texto, vendibles, true) || []).map((x) => x.v.id); }
+// G2: «nombrada» se decide con el buscador tolerante COMÚN (`Flujos/src/modulos/productos/palabra-tolerante.js`, OBLIGATORIO en el armado: lo exige `construir.mjs --verificar`): erratas («biletera», «liquadora», «labadora»), plural y equivalencias fonéticas, sin sinónimos (son dato del comercio: «cartera» no casa con billetera).
+// La coincidencia EXACTA manda sobre la tolerante. Si el texto casa SOLO por tolerancia con MÁS DE UNA pieza distinta, no se elige una: `ambiguas` (el código pregunta «¿cuál de ellas?», regla de G1).
+function bmNombradas(texto, vendibles) {
+  const lista = Array.isArray(vendibles) ? vendibles : [];
+  const exactas = (bmPuntuarCoincidencias(texto, lista, true) || []).filter((x) => x.p >= 1).map((x) => x.v.id);
+  if (exactas.length > 0) return { ids: exactas, ambiguas: false, candidatas: [] };
+  const tolerantes = lista.filter((v) => ptNombra(texto, v.nombre)).map((v) => v.id);
+  if (tolerantes.length === 1) return { ids: tolerantes, ambiguas: false, candidatas: [] };
+  return { ids: [], ambiguas: tolerantes.length > 1, candidatas: tolerantes };
+}
+// P2 (decimotercera ronda; «P sí» de la dueña): con el pedido vacío la propuesta del modelo vale solo si el CÓDIGO corrobora una señal en el texto del cliente. Dos listas CERRADAS, de palabra completa:
+//  (1) lo que BLOQUEA un asentimiento (negación o aplazamiento): «no la quiero», «esa no», «eso es muy caro», «sí, pero después»… No hay lista de frases de rechazo: son palabras sueltas.
+const BM_BLOQUEA_ASENTIR = /\b(?:no|nunca|tampoco|ni|despues|luego|mas tarde|otro dia|manana|caro|cara|caros|caras|mucho|muy|barato|barata|baratos|baratas|pero|pienso|pensarlo|pensar|otro|otra|otros|otras|momento|rato|tiempo|aun no|todavia|si tuviera|si tuviese|si fuera|si pudiera)\b/;
+function bmNegaOAplaza(textoCliente) {
+  const n = bmNorm(textoCliente);
+  return BM_BLOQUEA_ASENTIR.test(n) || (/\bgracias\b/.test(n) && !/^(?:que )?si\b/.test(n));
+}
+//  (2) el código arma el pedido por sí solo SOLO si el mensaje ENTERO normalizado es un asentimiento de esta gramática cerrada («sí», «ok», «dale», «la quiero», «esa», «la llevo», «sí, deme dos»…): nunca por fragmento ni por la primera palabra.
+const BM_CANT_PALABRAS = '(?:un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciseis|diecisiete|dieciocho|diecinueve|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|par|docena|media docena|\\d+)';
+const BM_ASIENTO_COMPLETO = new RegExp('^(?:(?:que )?(?:si|sii|ok|okay|okey|dale|claro|bueno|listo|vale|perfecto)(?: |$))?(?:(?:esa|ese|eso|esas|esos|esa misma|ese mismo|la quiero|lo quiero|las quiero|los quiero|la llevo|lo llevo|me la llevo|me lo llevo|la compro|lo compro|me interesa|por favor|gracias|quiero esa|quiero ese|quiero ' + BM_CANT_PALABRAS + '|' + BM_CANT_PALABRAS + '|(?:deme|dame|denme|ponme|pon) ' + BM_CANT_PALABRAS + '(?: ' + BM_CANT_PALABRAS + ')?)(?: |$))*$');
+function bmAsiente(textoCliente) {
+  const crudo = String(textoCliente || '');
+  const n = bmNorm(crudo);
+  if (n === '' || /[?¿]/.test(crudo) || bmNegaOAplaza(crudo)) return false;
+  return BM_ASIENTO_COMPLETO.test(n);
+}
+// Tras «¿Cuál de ellas?»: «la primera», «segunda»… por lista cerrada de MENSAJE COMPLETO. Devuelve el índice o -1.
+function bmOrdinalDe(textoCliente) {
+  const m = /^(?:la |el |las |los )?(?:(primera|primero|1ra|1ro)|(segunda|segundo|2da|2do)|(tercera|tercero|3ra|3ro)|(cuarta|cuarto|4ta|4to))$/.exec(bmNorm(textoCliente));
+  return m ? (m[1] ? 0 : m[2] ? 1 : m[3] ? 2 : 3) : -1;
+}
+const BM_NUMEROS_LETRAS = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20, treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90, cien: 100, ciento: 100, par: 2, docena: 12 };
+// P3: las cantidades que el CÓDIGO lee en el texto del cliente (dígitos de cualquier largo o palabra de la lista cerrada; «par» = 2, «docena» = 12, «media docena» = 6), sin las cifras que son parte del nombre de una pieza ni una medida.
+function bmCantidadesDelTexto(textoCliente, vendibles) {
+  let n = ' ' + bmNorm(textoCliente) + ' ';
+  const delNombre = new Set();
+  for (const v of Array.isArray(vendibles) ? vendibles : []) for (const w of bmNorm(v.nombre + ' ' + (v.area || '')).split(' ')) if (/^\d+$/.test(w)) delNombre.add(w);
+  n = n.replace(/ media docena /g, ' seis ').replace(/ (?:una |1 )?docena /g, ' doce ').replace(/ un par /g, ' dos ').replace(/ par /g, ' dos ');
+  const out = new Set();
+  const re = /\b(\d+|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciseis|diecisiete|dieciocho|diecinueve|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento)\b(?! ?(?:kg|kilos?|btu|litros?|lts|l|pulgadas|w|cm|ml|gb|mb)\b)/g;
+  let m;
+  while ((m = re.exec(n)) !== null) { const v = /^\d+$/.test(m[1]) ? Number(m[1]) : BM_NUMEROS_LETRAS[m[1]]; if (v >= 1 && !delNombre.has(m[1])) out.add(v); }
+  return out;
+}
+// P3: la cantidad de una línea que propone el modelo vale solo si es IGUAL a un número que el código lee en el texto del cliente; si el texto trae UN solo número, vale ese; si no, 1. El tope (50) lo pone el carrito, como en main.
+function bmCantidadValida(propuesta, cantidades) {
+  if (cantidades.size === 0) return 1;
+  const n = Math.floor(Number(propuesta));
+  if (Number.isFinite(n) && n >= 1 && cantidades.has(n)) return n;
+  return cantidades.size === 1 ? [...cantidades][0] : 1;
+}
+// G1: la pregunta fija por código cuando el código ofreció VARIAS piezas y el «sí» no dice cuál: no se elige una.
+function bmPreguntaCual(c) {
+  return c && c.base && c.base.tratamiento === 'usted' ? '¿Cuál de ellas le interesa?' : '¿Cuál de ellas te interesa?';
+}
 function bmIdsCoincidencias(texto, vendibles) { return (bmPuntuarCoincidencias(texto, vendibles) || []).map((x) => x.v.id); }
 function bmCoincidencias(texto, vendibles) {
   const lista = Array.isArray(vendibles) ? vendibles : [];
@@ -1052,10 +1122,15 @@ function bmCoincidencias(texto, vendibles) {
   return p.map((x) => x.v.id + '|' + x.v.nombre).join('; ');
 }
 // Si el modelo dice «solo disponemos de X» y el catálogo tiene VARIAS piezas que coinciden con lo que el cliente nombró, se lo está negando: el texto lo arma el código con esas piezas y sus precios.
-function bmTextoDeCoincidencias(texto, vendibles, minimo, usted) {
+// Las coincidencias que el código muestra: solo las de mayor puntaje (las que de verdad coinciden con lo que dijo): «de 18 BTU» ofrece las de 18, no la de 12.
+function bmSeleccionCoincidencias(texto, vendibles) {
   const todas = bmPuntuarCoincidencias(texto, vendibles) || [];
-  // Solo las de mayor puntaje (las que de verdad coinciden con lo que dijo): «de 18 BTU» ofrece las de 18, no la de 12.
-  const p = todas.filter((x) => x.p === (todas[0] ? todas[0].p : 0));
+  return { todas: todas, p: todas.filter((x) => x.p === (todas[0] ? todas[0].p : 0)) };
+}
+// G1: los ids de las piezas que el código OFRECE (hasta cuatro) para que el «sí» del cliente siguiente las nombre.
+function bmIdsOfrecidos(texto, vendibles) { return bmSeleccionCoincidencias(texto, vendibles).p.slice(0, 4).map((x) => x.v.id); }
+function bmTextoDeCoincidencias(texto, vendibles, minimo, usted) {
+  const { todas, p } = bmSeleccionCoincidencias(texto, vendibles);
   if (p.length < (minimo || 2)) return '';
   const moneda = (v) => (v.moneda === 'ARS' ? 'ARS' : 'BOB');
   // NUNCA una lista parcial sin decirlo (Estándar 2.2, décima ronda): si hay piezas que también coinciden y no se muestran (de menor puntaje o más de cuatro), el texto lo dice.
@@ -1767,8 +1842,35 @@ function bmResolverModelo(c) {
   // `porCodigo`: la línea la propone el CÓDIGO (el toque de una fila `pro:`), no el modelo: no se filtra por lo que el cliente nombró.
   const vacioInicial = antes.length === 0 && !(p && p.porCodigo === true);
   if (!vacioInicial && (typeof j0.texto !== 'string' || j0.texto.trim() === '')) return bmDerivar(c, 'modelo_caido');
-  const nombradasPorElCliente = new Set(vacioInicial ? bmIdsNombradas(p.textoCliente, c.vendibles) : []);
-  const j = !vacioInicial ? j0 : { texto: '', lineas: (Array.isArray(j0.lineas) ? j0.lineas : []).filter((l) => l && typeof l === 'object' && nombradasPorElCliente.has(l.id)), entrega: {}, facturacion: {}, quiereHablar: false };
+  // La línea del modelo vale si la pieza está NOMBRADA en el texto del cliente o si el CÓDIGO la ofreció en el turno inmediato anterior y el cliente asiente (G1). La cantidad vale solo si el texto del CLIENTE la trae; si no, 1.
+  let preguntaCual = false;
+  let ofrecidasPorTolerancia = [];
+  let j = j0;
+  if (vacioInicial) {
+    const nom = bmNombradas(p.textoCliente, c.vendibles);
+    const nombradas = new Set(nom.ids);
+    // La oferta del turno inmediato anterior caduca a los 30 min, con la hora del MENSAJE del cliente.
+    const mensajeMs = Number(c.t && c.t.mensajeMs) || c.ahora;
+    const ofertaVigente = !(f.ultimoMensajeMs > 0 && mensajeMs - f.ultimoMensajeMs > BM_CADUCA_SIN_AVANCE_MS);
+    const ofrecidos = ofertaVigente ? (Array.isArray(f.ofrecidos) ? f.ofrecidos : []).filter((id) => c.vendibles.some((v) => v.id === id)) : [];
+    const cantidades = bmCantidadesDelTexto(p.textoCliente, c.vendibles);
+    const delModelo = (Array.isArray(j0.lineas) ? j0.lineas : []).filter((l) => l && typeof l === 'object');
+    let lineasValidas = delModelo.filter((l) => nombradas.has(l.id)).map((l) => Object.assign({}, l, { cantidad: bmCantidadValida(l.cantidad, cantidades) }));
+    const nega = bmNegaOAplaza(p.textoCliente);
+    const ordinal = bmOrdinalDe(p.textoCliente);
+    if (nom.ambiguas && delModelo.some((l) => nom.candidatas.includes(l.id)) && !nega) { preguntaCual = true; ofrecidasPorTolerancia = nom.candidatas.slice(0, 4); }
+    else if (nombradas.size === 0 && ofrecidos.length > 1 && ordinal >= 0 && ordinal < ofrecidos.length) lineasValidas = [{ id: ofrecidos[ordinal], cantidad: cantidades.size === 1 ? Math.min([...cantidades][0], 50) : 1 }];
+    else if (nombradas.size === 0 && ofrecidos.length > 0 && !nega) {
+      // La línea la propone el modelo; el código la acepta si la pieza fue OFRECIDA y el texto no niega ni aplaza; solo arma por sí mismo si el mensaje ENTERO es un asentimiento de la lista cerrada.
+      const propone = delModelo.some((l) => ofrecidos.includes(l.id));
+      if (propone || bmAsiente(p.textoCliente)) {
+        if (ofrecidos.length === 1) lineasValidas = [{ id: ofrecidos[0], cantidad: bmCantidadValida(((delModelo.find((l) => l.id === ofrecidos[0])) || {}).cantidad, cantidades) }];
+        else { preguntaCual = true; ofrecidasPorTolerancia = ofrecidos.slice(0, 4); }
+      }
+    }
+    // G3: la marca del modelo vale SOLO si el texto del cliente trae una palabra de rol humano o de contacto (el detector por código puro vale por sí solo, en «Decidir turno»).
+    j = { texto: '', lineas: lineasValidas, entrega: {}, facturacion: {}, quiereHablar: j0.quiereHablar === true && bmRolHumano(bmNorm(p.textoCliente)) };
+  }
   // Una lista vacía del modelo SIN una orden clara de vaciar el pedido no borra el carrito (el modelo a veces devuelve [] por descuido): se conserva el de la ficha.
   // ¿El cliente pide VACIAR el pedido o quitar una pieza que tiene en el carrito? Sin una orden clara, un `[]` del modelo no borra nada. «cancelar» NO cuenta: en Bolivia es pagar. «ya no quiero la entrega…» cambia el modo, no las piezas.
   const tOrden = bmNorm(p.textoCliente);
@@ -1907,6 +2009,7 @@ function bmResolverModelo(c) {
   const previo = bmSinAvancePrevio(f, Number(c.t && c.t.mensajeMs) || c.ahora);   // los contadores de la ficha, vencidos a los 30 min entre mensajes del cliente
   let fallos = 0;      // turnos seguidos con el MISMO fallo real («No pude agregar esa pieza…»): contador de la ficha
   let sinAvance = 0;   // turnos seguidos con la pregunta fija (ver la válvula más abajo)
+  let remite = false;   // la oración de coincidencias dijo «Hay más piezas relacionadas…»: «Armar mensajes» la completa con la lista de categorías y, la primera vez, el botón
   let listaCats = false; // el 2.º mensaje vago seguido: «Armar mensajes» responde con la LISTA de categorías y el botón «Ver catálogo» (D-A)
   if (afirmaDeMas && fijada.texto === '' && !entro && lineas.length === 0) {
     // Pedido vacío y nada entró: primero lo que SÍ coincide con lo que pidió el cliente (un id inventado no tapa «Billetera de cuero»); si nada coincide, se dice que esa pieza no se pudo agregar y se pregunta cuál quiere (no se niega el catálogo).
@@ -1954,20 +2057,22 @@ function bmResolverModelo(c) {
     const pideCatalogo = !trasDerivar && !procedimiento && coinc === '' && bmPideCatalogo(p.textoCliente);
     if (trasDerivar) texto = bmTextoTrasDerivar(c);
     else if (procedimiento) texto = bmTextoProcedimiento(c);
-    else if (coinc !== '') texto = coinc;
+    else if (preguntaCual) texto = bmPreguntaCual(c);
+    else if (coinc !== '') { texto = coinc; const sel = bmSeleccionCoincidencias(p.textoCliente, c.vendibles); remite = sel.todas.length > Math.min(sel.p.length, 4); }
     else if (pideCatalogo) texto = bmTextoCategorias(c);
     else { texto = bmPreguntaFija(c); listaCats = previo.sinAvance === 1 && bmSinContador(f) === false; }
-    sinPieza = coinc === '' && !trasDerivar && !procedimiento && !pideCatalogo;
+    sinPieza = coinc === '' && !trasDerivar && !procedimiento && !pideCatalogo && !preguntaCual;
     // LA VÁLVULA POR ESTADO (ver `bmSinAvancePrevio`): la pregunta fija y las categorías son el flujo haciendo su trabajo y NUNCA derivan por sí solas, pero un cliente que no avanza no queda en «¿Qué producto busca?» sin fin.
     // El saludo vago cuenta como 1.º: 1.º pregunta fija, 2.º categorías (nunca deriva), 3.º recepción (`sin_avance`, sin ventana de 2 h). Las coincidencias y el pedido del catálogo son avance (reinician); tras un comprobante cotejado el contador no corre.
-    if (sinPieza && !bmSinContador(f, Number(c.t && c.t.mensajeMs) || c.ahora)) {
+    // «¿Cuál de ellas?» repetida cuenta como mensaje vago: un segundo «sí» ahí repite la pregunta y suma al contador (el 3.º seguido pasa con recepción).
+    if ((sinPieza || preguntaCual) && !bmSinContador(f, Number(c.t && c.t.mensajeMs) || c.ahora)) {
       if (previo.sinAvance >= BM_TURNOS_SIN_AVANCE - 1) return Object.assign(bmDerivar(c, 'sin_avance'), { lineas: lineas, entrega: entrega, cierre: cierre });
       sinAvance = previo.sinAvance + 1;
     }
   } else if (sinRedaccion) texto = bmTextoDeEstado(lineas, entrega, cierre, c, conBoton);
   // R54: al elegir el RETIRO en este turno, el mismo mensaje trae la dirección de la tienda (dato del comercio; sin dato, nada). Con «Confirmar pedido» la dirección va en el resumen de datos.
   if (texto !== '' && comp.entrega.modo !== undefined && bmEsRetiro(comp.entrega.modo) && !conBoton) texto = texto + bmTextoRetiroEn(c);
-  return Object.assign(base, { tipo: 'modelo', precioDistinto: sitioConPreciosDistintos, texto: texto, sinRedaccion: sinRedaccion, sinPieza: sinPieza, resumen: (cambio || conBoton) && lineas.length ? vcResumen(lineas) : '', confirmable: conBoton, botonesEntrega: bmOfreceBotonesDeEntrega(lineas.length, entrega, c.mercado, c.modos, abierto), pide: texto !== '' ? pendientes : [], sinAvance: sinAvance, fallos: fallos, listaCategorias: listaCats && sinPieza });
+  return Object.assign(base, { tipo: 'modelo', precioDistinto: sitioConPreciosDistintos, texto: texto, sinRedaccion: sinRedaccion, sinPieza: sinPieza, resumen: (cambio || conBoton) && lineas.length ? vcResumen(lineas) : '', confirmable: conBoton, botonesEntrega: bmOfreceBotonesDeEntrega(lineas.length, entrega, c.mercado, c.modos, abierto), pide: texto !== '' ? pendientes : [], sinAvance: sinAvance, fallos: fallos, listaCategorias: listaCats && sinPieza, remiteCatalogo: remite, ofrecidos: ofrecidasPorTolerancia.length ? ofrecidasPorTolerancia : (lineas.length === 0 && /^Tenemos (?!piezas de)/.test(texto) ? bmIdsOfrecidos(p.textoCliente, c.vendibles) : [])  });
 }
 
 // -----------------------------------------------------------------------------
@@ -1999,20 +2104,12 @@ function bmCatFormas(w) {
   if (c.length > 3 && /s$/.test(c)) f.push(c.slice(0, -1));
   return f;
 }
-// ¿Difieren en una letra como máximo? (una errata: «telebisores», «acondisionado»)
-function bmCatUnaLetra(a, b) {
-  if (a === b) return true;
-  if (Math.abs(a.length - b.length) > 1) return false;
-  let i = 0;
-  while (i < a.length && i < b.length && a[i] === b[i]) i++;
-  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1);
-  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
-}
+// La errata («telebisores», «acondisionado») la decide la PIEZA COMÚN `ptCasiIgual` (palabra-tolerante.js), no una copia de Bermejo; los sinónimos y formas de arriba son dato de Bermejo.
 function bmCatCoincide(palabra, palabrasCat) {
   const fw = bmCatFormas(palabra);
   return palabrasCat.some((pc) => {
     const fc = bmCatFormas(pc);
-    return fw.some((a) => fc.some((b) => a === b || (a.length >= 6 && b.length >= 6 && bmCatUnaLetra(a, b))));
+    return fw.some((a) => fc.some((b) => a === b || ptCasiIgual(a, b)));
   });
 }
 function bmCatPalabras(nombre) {
@@ -2030,6 +2127,8 @@ function bmIntencionCatalogo(texto, vendibles, ficha) {
   // «Pantallas de/para la compu» (o el celular, el monitor…) NO es un televisor: ni se niega ni se muestran televisores (misma regla que `icIntencion`).
   const n = bmNorm(crudo).replace(/\bpantallas? (?:de|del|para) (?:la |una |mi |el |un )?(?:compu\w*|computador\w*|pc|laptop\w*|notebook\w*|celular\w*|movil\w*|monitor\w*)/g, ' ').replace(/\s+/g, ' ').trim();
   if (n === '' || n.length > 160 || /\d/.test(n)) return null;
+  // Una palabra de rol humano o de contacto («vendedor», «atienda», «asesor»…) pide una PERSONA, no una pieza: nunca es «una pieza que no figura» (G3 de la duodécima del #1142).
+  if (bmRolHumano(n)) return null;
   // Lo que no figura se CITA como lo escribió el cliente (con sus tildes: «cámaras»); el texto «no figura» lo arma la pieza común (`icAvisoNoFigura`), nunca Bermejo.
   const originales = {};
   crudo.toLowerCase().split(/[^\p{L}\p{N}]+/u).forEach((w) => { if (w !== '' && (originales[bmNorm(w)] === undefined || /[áéíóúü]/.test(w))) originales[bmNorm(w)] = w; });
@@ -2092,6 +2191,7 @@ function bmIntencionCatalogo(texto, vendibles, ficha) {
 // LA RED DE F-A: lo que el cliente consultó y no figura, para el texto «no figura» cuando el modelo (con pedido en curso) negó una existencia. Lo nombrado se cita como lo escribió el cliente (hasta 4 palabras); [] si coincide con una categoría o pieza del catálogo, si nombra algo que no es una pieza (envío, pago…) o si no queda nada que citar.
 function bmCatFaltanDe(texto, vendibles) {
   const crudo = String(texto === undefined || texto === null ? '' : texto);
+  if (bmRolHumano(bmNorm(crudo))) return [];
   const sig = bmNorm(crudo).split(' ').filter((w) => w !== '' && !BM_CAT_RELLENO.has(w) && !BM_CAT_OBJETO.has(w));
   if (!sig.length || sig.length > 4 || sig.some((w) => BM_CAT_NO_PIEZA.has(w))) return [];
   // Las categorías salen del área de cada pieza (esta función corre también en nodos que no cargan las piezas de listas).
