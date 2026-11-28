@@ -34,13 +34,16 @@ const ID_STG = 'proy-stg-bbb2';
 const T = 'comercio-uno';
 
 const NODE_FALSO = `#!/usr/bin/env bash
+# El envoltorio corre Node con entorno de LISTA BLANCA: el falso no recibe FAKE_*; deduce su carpeta de HOME y lee sus banderas de archivos.
+FAKE_DIR="$(dirname "$HOME")"
 printf '%s\\n' "$@" >> "$FAKE_DIR/argv"
-if [ -z "\${FAKE_SIN_RESPALDO:-}" ]; then
+if [ ! -e "$FAKE_DIR/FAKE_SIN_RESPALDO" ]; then
   prev=""; for a in "$@"; do if [ "$prev" = "--respaldo" ] && [ ! -e "$a" ]; then echo '{}' > "$a"; fi; prev="$a"; done
 fi
 echo "STG=\${GCP_PROJECT_ID_STAGING:-}|PROD=\${GCP_PROJECT_ID_PROD:-}" >> "$FAKE_DIR/entorno"
+echo "OPC=\${NODE_OPTIONS:-}|PX=\${HTTPS_PROXY:-}|CA=\${NODE_EXTRA_CA_CERTS:-}|TLS=\${NODE_TLS_REJECT_UNAUTHORIZED:-}|EMU=\${FIRESTORE_EMULATOR_HOST:-}" >> "$FAKE_DIR/herencia"
 echo "nodo imprime: \${GCP_PROJECT_ID_STAGING:-} \${GCP_PROJECT_ID_PROD:-}"
-exit "\${FAKE_SALIDA:-0}"
+exit "$(cat "$FAKE_DIR/FAKE_SALIDA" 2>/dev/null || echo 0)"
 `;
 
 let dir: string; let home: string;
@@ -60,6 +63,7 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 function correr(script: string, args: string[], extra: Record<string, string> = {}) {
+  for (const [k, v] of Object.entries(extra)) if (k.startsWith('FAKE_')) { writeFileSync(join(dir, k), v); delete extra[k]; }
   const r = spawnSync('bash', [script, ...args], {
     encoding: 'utf8',
     env: entornoDelEmulador(undefined, { PATH: `${join(dir, 'bin')}:/usr/bin:/bin`, HOME: home, FAKE_DIR: dir, ...extra }),
@@ -130,11 +134,29 @@ describe('fijar-nota-novutienda-comercio.sh', () => {
     expect(correr(NOTA, ['--tenant', T, '--entorno', 'staging', ...ap]).codigo).toBe(0); // staging tampoco
     const r = correr(NOTA, [...base, ...ap, '--novutienda-acepta-nota']);
     expect(r.codigo, r.salida).toBe(0);
-    expect(leer('argv')).not.toContain('novutienda-acepta-nota'); // la opción es del envoltorio: no llega al script de nodo
+    expect(leer('argv')).toContain('--novutienda-acepta-nota'); // llega al script de nodo, que repite la compuerta (defensa en profundidad)
     // desactivar y revertir no la necesitan, y la opción solo va con --activar
     expect(correr(NOTA, [...base, '--desactivar', '--aplicar', '--confirmo', T]).codigo).toBe(0);
     expect(correr(NOTA, [...base, '--desactivar', '--novutienda-acepta-nota']).codigo).toBe(2);
     expect(correr(NOTA, [...base, '--novutienda-acepta-nota', '--novutienda-acepta-nota', '--activar']).codigo).toBe(2);
+  });
+
+  it('NEGANDO: Node NO hereda NODE_OPTIONS, proxies, variables TLS ni el emulador (entorno de lista blanca), en los dos envoltorios', () => {
+    const sucio = { NODE_OPTIONS: '--require /tmp/x.js', HTTPS_PROXY: 'http://proxy.ejemplo.test:1', NODE_EXTRA_CA_CERTS: '/tmp/ca.pem', NODE_TLS_REJECT_UNAUTHORIZED: '0', FIRESTORE_EMULATOR_HOST: '127.0.0.1:1' };
+    expect(correr(NOTA, [...base, '--activar'], sucio).codigo).toBe(0);
+    expect(correr(LEER, [...base, '--campo', 'enlaceCatalogo'], sucio).codigo).toBe(0);
+    const h = leer('herencia').split('\n').filter(Boolean);
+    expect(h).toHaveLength(2);
+    for (const linea of h) expect(linea).toBe('OPC=|PX=|CA=|TLS=|EMU=');
+    // y los ids de la lista blanca SÍ llegan (si no, el script de nodo no sabría el proyecto)
+    expect(leer('entorno')).toContain(`STG=${ID_STG}|PROD=${ID_PROD}`);
+  });
+
+  it('NEGANDO: el filtro de salida ignora Ctrl-C (el aviso de Node y la ruta del respaldo no se pierden)', () => {
+    for (const f of ['fijar-nota-novutienda-comercio.sh', 'leer-negocio-comercio.sh']) {
+      const texto = readFileSync(join(RAIZ, 'scripts', f), 'utf8');
+      expect(texto, f).toMatch(/\|\s*\{\s*trap '' INT;\s*filtrar_valores/);
+    }
   });
 
   it('NEGANDO: una opción repetida se rechaza (no pisa a la primera en silencio)', () => {
