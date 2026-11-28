@@ -17,11 +17,11 @@ const itemAr = (o: Record<string, unknown> = {}) => ({ ...CATALOGO[1], moneda: '
 const catAr = (items: unknown[] = [itemAr()]) => catalogoOk({ mercado: 'AR', moneda: 'ARS' }, items as never);
 type Rep = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const evento = (t: { llamadas: { ingesta: Record<string, unknown>[] } }, e: string): Rep | undefined => t.llamadas.ingesta.find((x) => x['evento'] === e) as Rep | undefined;
-const confirmar = (m: ReturnType<typeof crear>, tel: string, pedido = 'quiero dos billeteras') => { hablar(m, tel, mTexto(pedido)); return hablar(m, tel, mTexto('quiero pagar')); };
+const confirmar = (m: ReturnType<typeof crear>, tel: string, pedido = 'quiero una billetera') => { hablar(m, tel, mTexto(pedido)); return hablar(m, tel, mTexto('quiero pagar')); };
 
 describe('Bolivia: `qr_enviado` lleva la línea completa', () => {
   it('forma cerrada, precio del catálogo y moneda BOB', () => {
-    const t = confirmar(crear({ entregaPrevia: ENTREGA, modeloDice: pide([{ id: BIL, cantidad: 2 }], {}) }), ANA);
+    const t = confirmar(crear({ entregaPrevia: ENTREGA, modeloDice: pide([{ id: BIL, cantidad: 2 }], {}) }), ANA, 'quiero dos billeteras');
     const l = evento(t, 'qr_enviado')?.['lineas'] as Rep[];
     expect(l).toEqual([{ externa: true, id: BIL, nombre: 'Billetera de cuero', cantidad: 2, precioCentavos: 45000, moneda: 'BOB', subtotalCentavos: 90000 }]);
     for (const x of l) for (const k of Object.keys(x)) expect(CLAVES).toContain(k);
@@ -34,7 +34,7 @@ describe('Bolivia: `qr_enviado` lleva la línea completa', () => {
   });
   it('si el servidor de la tienda cambia el precio, la línea sale con el precio nuevo', () => {
     const m = crear({ entregaPrevia: ENTREGA, catalogo: catalogoOk({}, [{ ...CATALOGO[1], precioCentavos: 50000, precio: 500, stock: 10, disponible: true }]), modeloDice: pide([{ id: BIL, cantidad: 2, precio: 1 }], {}) });
-    const l = evento(confirmar(m, ANA), 'qr_enviado')?.['lineas'] as Rep[];
+    const l = evento(confirmar(m, ANA, 'quiero dos billeteras'), 'qr_enviado')?.['lineas'] as Rep[];
     expect(l[0]).toMatchObject({ precioCentavos: 50000, subtotalCentavos: 100000 });
   });
   it('ids repetidos con distinto detalle se fusionan: UNA línea por id, con la cantidad sumada', () => {
