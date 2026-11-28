@@ -188,7 +188,7 @@ describe('R2: el contador solo existe con el pedido VACÍO y FUERA de la ventana
       const ts = charla(mundo(), [v, v, v]);
       expect(ts[0]!.txt).toContain(P);
       expect(ts[0]!.txt).not.toMatch(/solo puedo leer texto/);
-      expect(ts[1]!.txt).toContain('Tenemos piezas de Hogar');
+      expect(ts[1]!.txt).toContain('Hogar');   // el 2.º vago: la lista de categorías por código (T3), nunca el texto del modelo
       expect(ts.map((t) => t.avisos)).toEqual([0, 0, 1]);
     });
     it(`N4: con un pedido NO vacío «${v}» ×4 no deriva (el contador no existe), en usted, tú y Argentina`, () => {

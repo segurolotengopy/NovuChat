@@ -82,7 +82,7 @@ const categoriasEnVinetas = () => {
   const lineas = [];
   let largo = 0;
   for (const ct of cs) {
-    const l = '• ' + ct.nombre + ' (' + ct.n + ')';
+    const l = '– ' + ct.nombre + ' (' + ct.n + ')';   // «–» y no «•»: la viñeta «•» es de UN producto con su precio (ux-catalogo 3.2)
     if (largo + l.length + 1 > 800) break;
     lineas.push(l); largo += l.length + 1;
   }
