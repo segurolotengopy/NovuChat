@@ -1068,46 +1068,21 @@ function bmNombradas(texto, vendibles) {
   if (tolerantes.length === 1) return { ids: tolerantes, ambiguas: false, candidatas: [] };
   return { ids: [], ambiguas: tolerantes.length > 1, candidatas: tolerantes };
 }
-// P2 (decimotercera ronda; «P sí» de la dueña): con el pedido vacío la propuesta del modelo vale solo si el CÓDIGO corrobora una señal en el texto del cliente. Dos listas CERRADAS, de palabra completa:
-//  (1) lo que BLOQUEA un asentimiento (negación o aplazamiento): «no la quiero», «esa no», «eso es muy caro», «sí, pero después»… No hay lista de frases de rechazo: son palabras sueltas.
-const BM_BLOQUEA_ASENTIR = /\b(?:no|nunca|tampoco|ni|despues|luego|mas tarde|otro dia|manana|caro|cara|caros|caras|mucho|muy|barato|barata|baratos|baratas|pero|pienso|pensarlo|pensar|otro|otra|otros|otras|momento|rato|tiempo|aun no|todavia|si tuviera|si tuviese|si fuera|si pudiera)\b/;
-function bmNegaOAplaza(textoCliente) {
-  const n = bmNorm(textoCliente);
-  return BM_BLOQUEA_ASENTIR.test(n) || (/\bgracias\b/.test(n) && !/^(?:que )?si\b/.test(n));
-}
-//  (2) el código arma el pedido por sí solo SOLO si el mensaje ENTERO normalizado es un asentimiento de esta gramática cerrada («sí», «ok», «dale», «la quiero», «esa», «la llevo», «sí, deme dos»…): nunca por fragmento ni por la primera palabra.
+// DECISIÓN DE ANDRES (28/11/2026, «Confiar en el modelo, como main»): con el pedido vacío lo ESTRUCTURADO del modelo (línea y cantidad) se acepta como en main, con UN solo límite: la pieza debe estar NOMBRADA en el texto del cliente (tolerante) u OFRECIDA por el código en el turno anterior (vigente 30 min).
+// No hay lista de negación ni de aplazamiento ni lectura de cantidades por el código: si el modelo se equivoca, el cliente lo ve en el resumen antes de confirmar. Cantidad: la del modelo, con el tope de main (50).
+// El código arma el pedido por sí solo (el modelo no propuso línea) SOLO si el mensaje ENTERO normalizado es un asentimiento de esta gramática cerrada («sí», «ok», «dale», «la quiero», «esa», «la llevo», «sí, deme dos»…): nunca por fragmento ni por la primera palabra.
 const BM_CANT_PALABRAS = '(?:un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciseis|diecisiete|dieciocho|diecinueve|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|par|docena|media docena|\\d+)';
-const BM_ASIENTO_COMPLETO = new RegExp('^(?:(?:que )?(?:si|sii|ok|okay|okey|dale|claro|bueno|listo|vale|perfecto)(?: |$))?(?:(?:esa|ese|eso|esas|esos|esa misma|ese mismo|la quiero|lo quiero|las quiero|los quiero|la llevo|lo llevo|me la llevo|me lo llevo|la compro|lo compro|me interesa|por favor|gracias|quiero esa|quiero ese|quiero ' + BM_CANT_PALABRAS + '|' + BM_CANT_PALABRAS + '|(?:deme|dame|denme|ponme|pon) ' + BM_CANT_PALABRAS + '(?: ' + BM_CANT_PALABRAS + ')?)(?: |$))*$');
+const BM_ASIENTO_COMPLETO = new RegExp('^(?:(?:que )?(?:si|sii|ok|okay|okey|dale|claro|bueno|listo|vale|perfecto)(?: |$))?(?:(?:esa|ese|eso|esas|esos|esa misma|ese mismo|la quiero|lo quiero|las quiero|los quiero|la llevo|lo llevo|me la llevo|me lo llevo|la compro|lo compro|me interesa|por favor|quiero esa|quiero ese|quiero ' + BM_CANT_PALABRAS + '|' + BM_CANT_PALABRAS + '|(?:deme|dame|denme|ponme|pon) ' + BM_CANT_PALABRAS + '(?: ' + BM_CANT_PALABRAS + ')?)(?: |$))*$');
 function bmAsiente(textoCliente) {
   const crudo = String(textoCliente || '');
   const n = bmNorm(crudo);
-  if (n === '' || /[?¿]/.test(crudo) || bmNegaOAplaza(crudo)) return false;
+  if (n === '' || /[?¿]/.test(crudo)) return false;
   return BM_ASIENTO_COMPLETO.test(n);
 }
 // Tras «¿Cuál de ellas?»: «la primera», «segunda»… por lista cerrada de MENSAJE COMPLETO. Devuelve el índice o -1.
 function bmOrdinalDe(textoCliente) {
   const m = /^(?:la |el |las |los )?(?:(primera|primero|1ra|1ro)|(segunda|segundo|2da|2do)|(tercera|tercero|3ra|3ro)|(cuarta|cuarto|4ta|4to))$/.exec(bmNorm(textoCliente));
   return m ? (m[1] ? 0 : m[2] ? 1 : m[3] ? 2 : 3) : -1;
-}
-const BM_NUMEROS_LETRAS = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20, treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90, cien: 100, ciento: 100, par: 2, docena: 12 };
-// P3: las cantidades que el CÓDIGO lee en el texto del cliente (dígitos de cualquier largo o palabra de la lista cerrada; «par» = 2, «docena» = 12, «media docena» = 6), sin las cifras que son parte del nombre de una pieza ni una medida.
-function bmCantidadesDelTexto(textoCliente, vendibles) {
-  let n = ' ' + bmNorm(textoCliente) + ' ';
-  const delNombre = new Set();
-  for (const v of Array.isArray(vendibles) ? vendibles : []) for (const w of bmNorm(v.nombre + ' ' + (v.area || '')).split(' ')) if (/^\d+$/.test(w)) delNombre.add(w);
-  n = n.replace(/ media docena /g, ' seis ').replace(/ (?:una |1 )?docena /g, ' doce ').replace(/ un par /g, ' dos ').replace(/ par /g, ' dos ');
-  const out = new Set();
-  const re = /\b(\d+|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciseis|diecisiete|dieciocho|diecinueve|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento)\b(?! ?(?:kg|kilos?|btu|litros?|lts|l|pulgadas|w|cm|ml|gb|mb)\b)/g;
-  let m;
-  while ((m = re.exec(n)) !== null) { const v = /^\d+$/.test(m[1]) ? Number(m[1]) : BM_NUMEROS_LETRAS[m[1]]; if (v >= 1 && !delNombre.has(m[1])) out.add(v); }
-  return out;
-}
-// P3: la cantidad de una línea que propone el modelo vale solo si es IGUAL a un número que el código lee en el texto del cliente; si el texto trae UN solo número, vale ese; si no, 1. El tope (50) lo pone el carrito, como en main.
-function bmCantidadValida(propuesta, cantidades) {
-  if (cantidades.size === 0) return 1;
-  const n = Math.floor(Number(propuesta));
-  if (Number.isFinite(n) && n >= 1 && cantidades.has(n)) return n;
-  return cantidades.size === 1 ? [...cantidades][0] : 1;
 }
 // G1: la pregunta fija por código cuando el código ofreció VARIAS piezas y el «sí» no dice cuál: no se elige una.
 function bmPreguntaCual(c) {
@@ -1853,18 +1828,18 @@ function bmResolverModelo(c) {
     const mensajeMs = Number(c.t && c.t.mensajeMs) || c.ahora;
     const ofertaVigente = !(f.ultimoMensajeMs > 0 && mensajeMs - f.ultimoMensajeMs > BM_CADUCA_SIN_AVANCE_MS);
     const ofrecidos = ofertaVigente ? (Array.isArray(f.ofrecidos) ? f.ofrecidos : []).filter((id) => c.vendibles.some((v) => v.id === id)) : [];
-    const cantidades = bmCantidadesDelTexto(p.textoCliente, c.vendibles);
     const delModelo = (Array.isArray(j0.lineas) ? j0.lineas : []).filter((l) => l && typeof l === 'object');
-    let lineasValidas = delModelo.filter((l) => nombradas.has(l.id)).map((l) => Object.assign({}, l, { cantidad: bmCantidadValida(l.cantidad, cantidades) }));
-    const nega = bmNegaOAplaza(p.textoCliente);
+    // La línea (y su cantidad) la propone el modelo, como en main; el código solo exige que la pieza esté NOMBRADA u OFRECIDA.
+    let lineasValidas = delModelo.filter((l) => nombradas.has(l.id));
+    const propuestasOfrecidas = delModelo.filter((l) => ofrecidos.includes(l.id));
     const ordinal = bmOrdinalDe(p.textoCliente);
-    if (nom.ambiguas && delModelo.some((l) => nom.candidatas.includes(l.id)) && !nega) { preguntaCual = true; ofrecidasPorTolerancia = nom.candidatas.slice(0, 4); }
-    else if (nombradas.size === 0 && ofrecidos.length > 1 && ordinal >= 0 && ordinal < ofrecidos.length) lineasValidas = [{ id: ofrecidos[ordinal], cantidad: cantidades.size === 1 ? Math.min([...cantidades][0], 50) : 1 }];
-    else if (nombradas.size === 0 && ofrecidos.length > 0 && !nega) {
-      // La línea la propone el modelo; el código la acepta si la pieza fue OFRECIDA y el texto no niega ni aplaza; solo arma por sí mismo si el mensaje ENTERO es un asentimiento de la lista cerrada.
-      const propone = delModelo.some((l) => ofrecidos.includes(l.id));
-      if (propone || bmAsiente(p.textoCliente)) {
-        if (ofrecidos.length === 1) lineasValidas = [{ id: ofrecidos[0], cantidad: bmCantidadValida(((delModelo.find((l) => l.id === ofrecidos[0])) || {}).cantidad, cantidades) }];
+    if (nom.ambiguas && delModelo.some((l) => nom.candidatas.includes(l.id))) { preguntaCual = true; ofrecidasPorTolerancia = nom.candidatas.slice(0, 4); }
+    else if (nombradas.size === 0 && ofrecidos.length > 1 && ordinal >= 0 && ordinal < ofrecidos.length) lineasValidas = [{ id: ofrecidos[ordinal], cantidad: 1 }];
+    else if (nombradas.size === 0 && ofrecidos.length > 0) {
+      if (propuestasOfrecidas.length > 0) lineasValidas = propuestasOfrecidas;   // el modelo propone UNA (o más) de las ofrecidas: vale
+      else if (bmAsiente(p.textoCliente)) {
+        // El modelo no propuso línea: el código arma por sí solo SOLO con un asentimiento de la lista cerrada (mensaje ENTERO) y con UNA pieza ofrecida.
+        if (ofrecidos.length === 1) lineasValidas = [{ id: ofrecidos[0], cantidad: 1 }];
         else { preguntaCual = true; ofrecidasPorTolerancia = ofrecidos.slice(0, 4); }
       }
     }

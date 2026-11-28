@@ -43,7 +43,7 @@ describe('lo que propone el modelo se valida contra el catálogo', () => {
     expect(car.find((l) => l.id === 'pieza-1')?.cantidad).toBe(50);
     const m2 = crear({ catalogo: catalogoOk({}, muchas.slice(0, 1).map((x) => ({ ...x, id: BIL, nombre: 'Billetera', precio: 450, precioCentavos: 45000 }))), modeloDice: pide([{ id: BIL, cantidad: 500 }]) });
     hablar(m2, ANA, mTexto('quiero billetera'));
-    expect(fichas(m2)[ANA].carrito[0].cantidad).toBe(1);   // G1: con el pedido vacío una cantidad que el cliente no dijo vale 1 (el modelo que pone 500 unidades no decide)
+    expect(fichas(m2)[ANA].carrito[0].cantidad).toBe(50);   // «Confiar en el modelo, como main»: la cantidad del modelo con el tope de 50
   });
   it('NEGADO: el modelo no puede decir un total ni un importe inventado: el texto cae al fijo', () => {
     const m = crear({ modeloDice: modelo('Son Bs 1 en total, un precio especial.', { lineas: [{ id: BIL, cantidad: 1 }] }) });
