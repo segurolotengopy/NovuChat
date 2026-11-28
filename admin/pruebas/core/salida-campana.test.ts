@@ -916,3 +916,34 @@ describe('la excepción de la prueba (PR-C, 27/11/2026): solo `prueba: true`, UN
     expect(JSON.stringify(await campana())).not.toContain(OTRO);
   });
 });
+
+// ===========================================================================
+describe('la plantilla se evalúa DENTRO de la transacción (ronda 5, B)', () => {
+  const rutaDeAfuera = (plantilla: Datos) => ({ campanaSalienteEnCurso: CAMPANA, plantillas: { campana: plantilla } });
+  const ruta = { tenantId: A, phoneNumberId: NUM_A } as never;
+  it('NEGATIVA: la lectura de afuera dice UTILITY pero la transacción ve MARKETING: no materializa, pausa con plantillaNoUtility y quita el puntero', async () => {
+    await preparar({ ruta: { plantillas: { campana: { ...PLANTILLA_RUTA, categoria: 'MARKETING' } } } });
+    const r = await CAMP.materializarCampana(ruta, rutaDeAfuera(PLANTILLA_RUTA), db, Date.now(), 3);
+    expect(r).toEqual([]);
+    expect(await campana()).toMatchObject({ estado: 'pausada', motivoPausa: 'plantillaNoUtility', materializados: 0 });
+    expect((await db.doc(`rutasWhatsApp/${NUM_A}`).get()).get('campanaSalienteEnCurso')).toBeUndefined();
+    expect(await todosLosMensajes()).toBe(0);
+  });
+  it('el nombre y el idioma que salen son los de la transacción, no los de la lectura de afuera', async () => {
+    await preparar({ ruta: { plantillas: { campana: { ...PLANTILLA_RUTA, nombre: 'campana_nueva', idioma: 'es_MX' } } } });
+    const r = await CAMP.materializarCampana(ruta, rutaDeAfuera(PLANTILLA_RUTA), db, Date.now(), 3);
+    expect(r).toHaveLength(3);
+    for (const m of r) expect(m.plantilla).toMatchObject({ nombre: 'campana_nueva', idioma: 'es_MX' });
+  });
+  it('NEGATIVA: la lectura de afuera dice MARKETING pero la transacción ve UTILITY: sale con la de la transacción (no hay decisión con el dato viejo)', async () => {
+    await preparar();
+    const r = await CAMP.materializarCampana(ruta, rutaDeAfuera({ ...PLANTILLA_RUTA, categoria: 'MARKETING' }), db, Date.now(), 3);
+    expect(r).toHaveLength(3);
+    expect((await campana())['motivoPausa']).toBeUndefined();
+  });
+  it('NEGATIVA: si la transacción ve la plantilla rota por otra cosa, no sale ni se pausa con ese motivo', async () => {
+    await preparar({ ruta: { plantillas: { campana: { ...PLANTILLA_RUTA, botones: 1 } } } });
+    expect(await CAMP.materializarCampana(ruta, rutaDeAfuera(PLANTILLA_RUTA), db, Date.now(), 3)).toEqual([]);
+    expect((await campana())['motivoPausa']).toBeUndefined();
+  });
+});

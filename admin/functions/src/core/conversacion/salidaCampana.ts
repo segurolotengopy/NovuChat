@@ -283,17 +283,13 @@ const marcado = (v: unknown): boolean => v !== undefined && v !== false;
  * Materializa hasta `min(libres, porReclamo, …)` mensajes de la campaña en curso del número, directamente en `enviando`.
  * Una sola transacción: lee campaña, cifras y contador; después los destinatarios `pendiente` (con `limit`) y, de cada uno, su
  * conversación, su baja y su mensaje `camp_…`; recién entonces escribe. Devuelve `[]` si algo no cuadra (sin escribir nada).
- * `rutaDoc` son los DATOS de `rutasWhatsApp/{n}` (nunca se fía de ellos más que para el puntero y la plantilla, y los valida).
+ * `rutaDoc` son los DATOS de `rutasWhatsApp/{n}` (nunca se fía de ellos más que para el puntero y el canal, y los valida; la plantilla se lee de nuevo DENTRO de la transacción).
  */
 export async function materializarCampana(
   ruta: Ruta, rutaDoc: Record<string, unknown> | undefined, db: Firestore, ahoraMs: number, libres: number,
 ): Promise<MensajeDeCampanaMaterializado[]> {
   const puntero = rutaDoc?.['campanaSalienteEnCurso'];
   if (typeof puntero !== 'string' || !CAMPANA_ID.test(puntero) || libres < 1) return [];
-  const plantillas = rutaDoc?.['plantillas'];
-  const plantilla = typeof plantillas === 'object' && plantillas !== null ? (plantillas as Record<string, unknown>)['campana'] : undefined;
-  const noEsUtility = soloFallaLaCategoria(plantilla);
-  if (!noEsUtility && !plantillaDeCampanaValida(plantilla)) return [];
   const { tenantId, phoneNumberId } = ruta;
   const canal = canalDeSalidaDe(rutaDoc);
   const dia = diaDeLaPaz(ahoraMs);
@@ -306,6 +302,12 @@ export async function materializarCampana(
     const config = leerConfigCampana(configSnap?.data());
     const campana = leerCampanaEnCurso(puntero, campanaSnap?.data(), phoneNumberId);
     if (!config || !campana) return [];
+    // LA PLANTILLA SE LEE DENTRO DE LA TRANSACCIÓN (`rutaSnap`), no de la lectura de `rutaDoc` hecha fuera: una categoría o un nombre cambiados
+    // entre las dos lecturas no materializan con la plantilla vieja. De esta misma lectura salen el nombre y el idioma que se envían.
+    const plantillasLeidas: unknown = rutaSnap?.data()?.['plantillas'];
+    const plantilla: unknown = typeof plantillasLeidas === 'object' && plantillasLeidas !== null ? (plantillasLeidas as Record<string, unknown>)['campana'] : undefined;
+    const noEsUtility = soloFallaLaCategoria(plantilla);
+    if (!noEsUtility && !plantillaDeCampanaValida(plantilla)) return [];
     // `prueba` ausente o `false` = campaña real; `true` = la excepción de la prueba; cualquier otro valor, ilegible: cerrada.
     const pruebaCruda: unknown = campanaSnap?.get('prueba');
     if (pruebaCruda !== undefined && typeof pruebaCruda !== 'boolean') return [];
