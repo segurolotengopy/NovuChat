@@ -72,7 +72,9 @@ describe('G6 y G7: «¿qué venden?» y «catálogo» no derivan ni callan', () 
       sinRecepcion(ts);
       expect(ts[1]!.txt).not.toContain(P);   // #1151 (1.1): lo contesta el código con el catálogo (lista, y con enlace el botón), nunca con la pregunta fija
       expect(ts[1]!.txt).toMatch(/productos de Hogar|categor/i);
-      expect(JSON.stringify(ts[1]!.t.mensajes.map((e) => e.payload)).includes('cta_url')).toBe(o.enlaceCatalogo !== undefined);
+      // «Una vez» (Andres, 28/11): el botón salió con el saludo; la lista del 2.º mensaje ya no lo repite.
+      expect(JSON.stringify(ts[0]!.t.mensajes.map((e) => e.payload)).includes('cta_url')).toBe(o.enlaceCatalogo !== undefined);
+      expect(JSON.stringify(ts[1]!.t.mensajes.map((e) => e.payload)).includes('cta_url')).toBe(false);
     }
   });
   it('G7: «hola» / «catálogo» / «catálogo»', () => sinRecepcion(charla(mundo(), ['hola', 'catálogo', 'catálogo'])));

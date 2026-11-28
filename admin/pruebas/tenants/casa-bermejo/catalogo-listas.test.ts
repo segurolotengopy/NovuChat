@@ -70,11 +70,11 @@ const cumple = (t: ResultadoTurno, items: J[], o: Opc = {}): void => { expect(cr
 const productosDe = (t: ResultadoTurno): string[] => filasDe(t).filter((f) => String(f['id']).startsWith('pro:')).map((f) => String(f['id']));
 const verMasDe = (t: ResultadoTurno): string => String(filasDe(t).find((f) => String(f['id']).startsWith('mas:'))?.['id'] ?? '');
 /** La primera página de una categoría de `total` productos: lista de 9 + «Ver más» (o de hasta 10 si caben) y el botón aparte. */
-const primeraPagina = (t: ResultadoTurno, total: number): void => {
-  expect(t.mensajes.map(tipoDe)).toEqual(['list', 'cta_url']);
+const primeraPagina = (t: ResultadoTurno, total: number, conBoton = true): void => {
+  expect(t.mensajes.map(tipoDe)).toEqual(conBoton ? ['list', 'cta_url'] : ['list']);   // «Una vez»: el botón solo con la primera lista de la conversación
   expect(productosDe(t)).toHaveLength(total <= 10 ? total : 9);
   expect(verMasDe(t) !== '').toBe(total > 10);
-  expect(botonCatalogo(t)).toBe(true);
+  expect(botonCatalogo(t)).toBe(conBoton);
 };
 /** C3: cada línea de producto es `• nombre — Bs precio` y no hay dos productos en una línea. */
 const formatoC3 = (t: ResultadoTurno): void => { for (const l of textoTodo(t).split('\n').filter((x) => x.startsWith('• ') && x.includes(' — Bs '))) expect(l).toMatch(/^• [^•]+ — Bs \d{1,3}(?:\.\d{3})*$/); };
@@ -322,15 +322,15 @@ describe('4.5 seguimiento', () => {
     const m = abrir();
     decir(m, '¿Qué televisores tienen y a qué precio?');
     const t = decir(m, 'y aires?');
-    cumple(t, electro());
-    primeraPagina(t, 12);
+    cumple(t, electro(), { sinAparte: true });   // «Una vez» (Andres, 28/11): el botón aparte ya salió con L2
+    primeraPagina(t, 12, false);
   });
   it('A24 L1 → toque de la fila «Televisores»: = L2 (9 + «Ver más» y el botón aparte), sin pasar por el modelo; un id inventado no hace nada raro', () => {
     const m = abrir();
     decir(m, '¿Qué productos tienen? Quiero ver el catálogo completo con precios');
     const t = hablar(m, ANA, mLista('cat:televisores', 'Televisores'), { toleraFallo: true });
-    cumple(t, electro());
-    primeraPagina(t, 23);
+    cumple(t, electro(), { sinAparte: true });   // «Una vez»: el botón aparte ya salió con L1
+    primeraPagina(t, 23, false);
     expect(modeloLlamado(t)).toBe(false);
     for (const id of ['cat:xyz', 'pro:xyz', 'mas:cats:99', 'mas:xyz:1', 'cat:']) {
       const v = hablar(m, ANA, mLista(id, 'x'), { toleraFallo: true });
@@ -443,15 +443,16 @@ describe('4.8 decisiones de Andres del 27/11/2026 (negadas)', () => {
     const sig = hablar(m, ANA, mLista('mas:cats:1', 'Ver más'), { toleraFallo: true });
     expect(sig.mensajes.length).toBeLessThanOrEqual(1);
   });
-  it('NEGADO: un producto que no se vende, CON un pedido en curso, NO dice «"X" no figura…» ni «No tenemos…»: lo deriva el CÓDIGO a recepción (aviso + botón), sin modelo y sin categorías (#1151, O5)', () => {
+  it('NEGADO: un producto que no se vende, CON un pedido en curso, NO dice «No tenemos…»: lo contesta el CÓDIGO con «"X" no figura…», las categorías y el botón, sin modelo y sin tocar el pedido (#1151, F-A)', () => {
     const m = abrir({ modeloDice: modelo('Con gusto, anoto la heladera.', { lineas: [{ id: 'heladeras-1', cantidad: 1 }] }) });
     decir(m, 'quiero la heladera más barata');
     expect(ficha(m)['carrito']).toHaveLength(1);
     const t = decir(m, '¿tienen bicicletas?');
     expect(textoTodo(t)).not.toMatch(/No tenemos bicicletas/);
-    expect(modeloLlamado(t)).toBe(false);   // #1151 (O5): lo decide el código
-    expect(t.avisos).toHaveLength(1);
-    expect(textoTodo(t)).not.toMatch(/no figura|categor/i);
+    expect(modeloLlamado(t)).toBe(false);   // F-A: lo decide el código
+    expect(t.avisos).toHaveLength(0);
+    expect(textoTodo(t)).toContain('"bicicletas" no figura en nuestro catálogo');
+    expect(botonCatalogo(t)).toBe(true);
     expect(ficha(m)['carrito']).toHaveLength(1);
   });
   it('NEGADO: una palabra suelta que responde a un dato pedido («Televisor» como nombre) no es una consulta de catálogo', () => {

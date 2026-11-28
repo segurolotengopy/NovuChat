@@ -27,11 +27,11 @@ const urlsBoton = (t: ResultadoTurno): string[] => t.mensajes.filter((e) => tipo
 const todoTexto = (t: ResultadoTurno): string => t.mensajes.map((e) => e.cuerpo).join('\n');
 const modeloLlamado = (t: ResultadoTurno): boolean => t.ejecutados.has('Conversar con el modelo');
 
-describe('O5: con un pedido en curso, una pieza que no existe se deriva POR CÓDIGO (aviso + botón), nunca «No tenemos…»', () => {
+describe('O5 (F-A): con un pedido en curso, una pieza que no existe la contesta el CÓDIGO («no figura» + categorías + botón), nunca «No tenemos…»', () => {
   // El modelo ADVERSO: en el primer turno agrega un televisor; después niega todo («No tenemos bicicletas»).
   const adverso = (): ((ll: LlamadaDoble) => J) => { let n = 0; return () => { n++; return n === 1 ? modelo('Anotado.', { lineas: [{ id: 'televisores-1', cantidad: 1 }] }) : modelo('No tenemos bicicletas, lo siento.'); }; };
   for (const usted of [false, true]) {
-    it(`${usted ? 'usted' : 'tú'}: «¿tienen bicicletas?» con un televisor en el pedido: aviso a recepción + botón, sin modelo y sin «No tenemos»`, () => {
+    it(`${usted ? 'usted' : 'tú'}: «¿tienen bicicletas?» con un televisor en el pedido: «no figura» + categorías + botón, sin modelo y sin «No tenemos»`, () => {
       const m = abrir({ usted, modeloDice: adverso() });
       const t0 = decir(m, 'me llevo el televisor samsung de 30 pulgadas');
       expect(t0.fallo).toBeFalsy();
@@ -39,11 +39,10 @@ describe('O5: con un pedido en curso, una pieza que no existe se deriva POR CÓD
       expect((ficha0['carrito'] as J[]).length, 'el pedido en curso existe').toBe(1);
       const t = decir(m, '¿tienen bicicletas?');
       expect(modeloLlamado(t), 'no llega al modelo').toBe(false);
-      expect(t.avisos, 'un aviso a recepción').toHaveLength(1);
-      expect(t.mensajes).toHaveLength(1);
-      expect(JSON.stringify(t.mensajes[0]!.payload)).toMatch(/wa\.me|cta_url/);   // el botón para escribirle a recepción
+      expect(t.avisos, 'sin aviso: ya no deriva (F-A)').toHaveLength(0);
+      expect(todoTexto(t)).toContain('"bicicletas" no figura en nuestro catálogo');
+      expect(tipos(t)).toBe('list+cta_url');
       expect(todoTexto(t)).not.toMatch(NO_TENEMOS);
-      expect(todoTexto(t)).not.toMatch(/bicicleta/i);
       const ficha1 = ((m.sd['casabermejo'] as Record<string, J>)[ANA] as J);
       expect((ficha1['carrito'] as J[]).length, 'el pedido en curso no se toca').toBe(1);
     });
@@ -65,8 +64,8 @@ describe('D-A: el 2.º mensaje vago seguido responde con la LISTA de categorías
       expect(urlsBoton(t1), '1.º: la pregunta fija lleva el botón «Ver catálogo»').toEqual([ENLACE_CATALOGO]);
       expect(t1.avisos).toHaveLength(0);
       const t2 = decir(m, 'hola?');
-      expect(tipos(t2), '2.º: la lista de categorías y el botón').toBe('list+cta_url');
-      expect(urlsBoton(t2)).toEqual([ENLACE_CATALOGO]);
+      expect(tipos(t2), '2.º: la lista de categorías; el botón ya salió con el 1.º («Una vez»)').toBe('list');
+      expect(urlsBoton(t2)).toEqual([]);
       expect(t2.avisos).toHaveLength(0);
       const t3 = decir(m, 'hmm');
       expect(t3.avisos, '3.º: recepción').toHaveLength(1);

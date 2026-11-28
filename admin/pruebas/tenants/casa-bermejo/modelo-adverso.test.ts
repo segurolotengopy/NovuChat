@@ -108,14 +108,20 @@ describe('NEGADO: lo que el código no reconoce como elegir modo sigue derivando
       expect(ficha(m).entrega.modo, consulta).toBe(modoAntes);
     }
   });
-  it('con el recojo ya elegido, «¿tienen garantía?» o una pieza que no existe pasan con recepción (aviso)', () => {
-    for (const pregunta of ['¿tienen garantía?', '¿tienen la mochila negra?']) {
+  it('con el recojo ya elegido, «¿tienen garantía?» pasa con recepción (aviso); una pieza que no existe la contesta el código con «no figura» (F-A, #1151), no deriva', () => {
+    for (const pregunta of ['¿tienen garantía?']) {
       const m = crear({ modeloDice: modeloAdverso() });
       hablar(m, ANA, mTexto('quiero una billetera'));
       hablar(m, ANA, mTexto('recojo en tienda'));
       const t = hablar(m, ANA, mTexto(pregunta));
       expect(t.avisos.length, pregunta).toBeGreaterThanOrEqual(1);
     }
+    const m = crear({ modeloDice: modeloAdverso() });
+    hablar(m, ANA, mTexto('quiero una billetera'));
+    hablar(m, ANA, mTexto('recojo en tienda'));
+    const t = hablar(m, ANA, mTexto('¿tienen la mochila negra?'));
+    expect(t.avisos.length).toBe(0);
+    expect(t.mensajes.map((e) => e.cuerpo).join(' ')).toMatch(/no figura/);
   });
   it('«Vale» y «Mariana» sí son un nombre de una palabra cuando el asistente lo pidió y el modelo los devuelve', () => {
     for (const nombre of ['Vale', 'Mariana']) {

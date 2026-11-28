@@ -440,7 +440,9 @@ function bmLimpiarNota(t, max) {
     .replace(/`/g, ' ').replace(/\s+/g, ' ').trim();
   return bmRecortarPuntos(s, max);
 }
-function bmNotaDelSitio(texto) {
+// ¿La nota del mensaje pegado pasa de 500 puntos de código (ya limpia)? Entonces se recorta Y SE AVISA al cliente en el mismo mensaje (D-1 «Recortar y avisar», 0 mensajes más): nunca se corta en silencio.
+function bmNotaDelSitioRecortada(texto) { return Array.from(bmNotaDelSitio(texto, 2000)).length > 500; }
+function bmNotaDelSitio(texto, tope) {
   const t = String(texto || '');
   // La nota va DESPUÉS del «Total referencial»; sin total, después de la última línea de producto. Sin ancla, no hay nota.
   let ancla = t.search(/total referencial/i);
@@ -455,7 +457,7 @@ function bmNotaDelSitio(texto) {
   // La nota es UNA línea y termina antes de la leyenda final de NovuTienda («El precio final y el envío se confirman por WhatsApp»): nunca la arrastra (los saltos de línea pueden haberse vuelto espacios, por eso también se corta por el texto de la leyenda).
   cola = cola.split(/\r?\n/)[0].replace(/\s*El precio final y el env[ií]o se confirman por WhatsApp.*$/i, ' ');
   // La nota entera: sin cortar en la primera frase ni en «;». Sin marcas de formato de WhatsApp, enlaces ni controles; NO se descarta por mencionar dinero ni un pago (`bmLimpiarNota`).
-  return bmLimpiarNota(cola, 500);
+  return bmLimpiarNota(cola, tope > 0 ? tope : 500);
 }
 // El mensaje pegado SIN la línea de la nota (para decidir la identidad sin ella); si no hay nota, el texto tal cual.
 function bmSinNotaDelSitio(texto) {
@@ -481,7 +483,7 @@ function bmLineasDelSitio(texto, vendibles) {
 }
 // LO QUE EL MENSAJE PEGADO DEL SITIO DICE Y NO ENTRÓ (B2, formatos reales de NovuTienda del 27/11/2026): «… y N productos más (se detallan por WhatsApp)» (el sitio recortó el mensaje a 1500 caracteres) y las piezas cuyo código el catálogo de hoy no vende (sin precio —«precio a consultar»—, apagadas o desconocidas).
 // El asistente solo promete lo que cumple: lo dice en el MISMO mensaje del turno (0 más), con lo que el cliente debe hacer, y nunca finge que el pedido está completo. Devuelve '' si no hay nada que avisar.
-function bmAvisoDelSitio(texto, vendibles, usted) {
+function bmAvisoDelSitio(texto, vendibles, usted, textoNota) {
   const t = String(texto || '');
   const ids = new Set((Array.isArray(vendibles) ? vendibles : []).map((v) => v.id));
   const codigos = [];
@@ -494,8 +496,10 @@ function bmAvisoDelSitio(texto, vendibles, usted) {
   const partes = [];
   if (sinEntrar > 0) partes.push(sinEntrar === 1 ? 'Una pieza de su mensaje no se pudo incluir porque no tiene precio o no está disponible.' : sinEntrar + ' piezas de su mensaje no se pudieron incluir porque no tienen precio o no están disponibles.');
   if (nMas > 0) partes.push((nMas === 1 ? 'Su mensaje decía que faltaba 1 producto más que no llegó completo' : 'Su mensaje decía que faltaban ' + nMas + ' productos más que no llegaron completos') + ': dígame cuáles son para sumarlos.');
+  // D-1 «Recortar y avisar» (#1151): una nota de más de 500 caracteres se recorta y el cliente lo sabe en este mismo mensaje.
+  if (bmNotaDelSitioRecortada(typeof textoNota === 'string' && textoNota !== '' ? textoNota : texto)) partes.push('Su nota era muy larga: quedó anotada solo hasta los primeros 500 caracteres y el resto no se guardó.');
   const x = partes.join(' ');
-  return usted === true ? x : x.replace(/\bSu mensaje\b/g, 'Tu mensaje').replace(/\bsu mensaje\b/g, 'tu mensaje').replace(/\bdígame\b/g, 'dime');
+  return usted === true ? x : x.replace(/\bSu nota\b/g, 'Tu nota').replace(/\bSu mensaje\b/g, 'Tu mensaje').replace(/\bsu mensaje\b/g, 'tu mensaje').replace(/\bdígame\b/g, 'dime');
 }
 // Los MONTOS que escribió el mensaje pegado del sitio, en sus dos formatos: el viejo (solo «N x Nombre (cód. id)») no trae montos; el nuevo trae «(cód. id): Bs 4.465 c/u, subtotal Bs 4.465» por línea y «Total referencial: Bs 9.870» al final (en pesos, «ARS …»).
 // Los montos del mensaje NUNCA se cobran: el precio y el total son siempre los del catálogo vivo. Esta función solo dice si el mensaje los trae DISTINTOS (true), iguales (false) o no los trae (null), para avisarlo y mostrar el total real.
@@ -580,30 +584,32 @@ function bmPideDeEntrega(entrega, mercado, tabla) {
   return p ? p.faltan : [];
 }
 // La pregunta de cada dato (la escribe el código; el modelo no pregunta los datos de la entrega).
-function bmPreguntaDeDato(dato, x, mercado) {
+// El trato (F-B, #1151): cada pregunta fija está escrita en las DOS formas; `usted` omitido = usted (el trato de Casa Bermejo). Nunca una mezcla en un mismo mensaje.
+function bmPreguntaDeDato(dato, x, mercado, usted) {
+  const u = usted !== false;
   const retiro = bmEsRetiro(x.modo);
   const q = {
-    departamento: '¿A qué departamento va su envío? Elíjalo de la lista.',
-    region: '¿En qué región de Argentina está el destino? Elíjala de la lista.',
-    provincia: '¿En qué provincia? Elíjala de la lista.',
-    ciudad: '¿Cuál es la ciudad de destino? Escríbala, por favor.',
-    nombre: retiro ? '¿A nombre de quién retira el pedido?' : 'Indíqueme el nombre completo de quien recoge el envío en la flota.',
-    documento: mercado === 'AR' ? 'Indíqueme el DNI de esa persona.' : 'Indíqueme el número de cédula de identidad (CI) de esa persona.',
-    aclaracion: 'Si quiere, agregue una aclaración (por ejemplo «oficina Zona Sur»), separada con una coma.',
+    departamento: u ? '¿A qué departamento va su envío? Elíjalo de la lista.' : '¿A qué departamento va tu envío? Elígelo de la lista.',
+    region: u ? '¿En qué región de Argentina está el destino? Elíjala de la lista.' : '¿En qué región de Argentina está el destino? Elígela de la lista.',
+    provincia: u ? '¿En qué provincia? Elíjala de la lista.' : '¿En qué provincia? Elígela de la lista.',
+    ciudad: u ? '¿Cuál es la ciudad de destino? Escríbala, por favor.' : '¿Cuál es la ciudad de destino? Escríbela, por favor.',
+    nombre: retiro ? '¿A nombre de quién retira el pedido?' : (u ? 'Indíqueme el nombre completo de quien recoge el envío en la flota.' : 'Indícame el nombre completo de quien recoge el envío en la flota.'),
+    documento: mercado === 'AR' ? (u ? 'Indíqueme el DNI de esa persona.' : 'Indícame el DNI de esa persona.') : (u ? 'Indíqueme el número de cédula de identidad (CI) de esa persona.' : 'Indícame el número de cédula de identidad (CI) de esa persona.'),
+    aclaracion: u ? 'Si quiere, agregue una aclaración (por ejemplo «oficina Zona Sur»), separada con una coma.' : 'Si quieres, agrega una aclaración (por ejemplo «oficina Zona Sur»), separada con una coma.',
   };
   return q[dato] || '';
 }
 // La pregunta del paso actual: los datos de un paso JUNTO se preguntan juntos, pero solo los que FALTAN (más la aclaración opcional mientras falte su ciudad). '' si no queda nada.
-function bmPreguntaDelPaso(entrega, mercado, tabla) {
+function bmPreguntaDelPaso(entrega, mercado, tabla, usted) {
   const p = bmPasoActual(entrega, mercado, tabla);
   if (!p) return '';
   const x = bmEntregaDeFicha(entrega);
   const datos = p.paso.filter((d) => p.faltan.includes(d) || (d === 'aclaracion' && x.aclaracion === '' && p.faltan.includes('ciudad')));
   // Nombre y documento JUNTOS: una sola pregunta.
   if (datos.includes('nombre') && datos.includes('documento')) {
-    return 'Indíqueme el nombre completo y el número de ' + (mercado === 'AR' ? 'DNI' : 'cédula de identidad (CI)') + ' de quien recoge el envío en la flota.';
+    return (usted !== false ? 'Indíqueme' : 'Indícame') + ' el nombre completo y el número de ' + (mercado === 'AR' ? 'DNI' : 'cédula de identidad (CI)') + ' de quien recoge el envío en la flota.';
   }
-  return datos.map((d) => bmPreguntaDeDato(d, x, mercado)).filter((s) => s !== '').join(' ');
+  return datos.map((d) => bmPreguntaDeDato(d, x, mercado, usted)).filter((s) => s !== '').join(' ');
 }
 // Lo que el mensaje del turno lleva ADEMÁS del texto, según lo que se pide: una lista (departamento, región, provincia) o nada (texto). Solo cuando se pide UN dato; un paso con varios datos va como texto.
 function bmInteractivoDePide(pide, entrega) {
@@ -720,6 +726,10 @@ const BM_PROMETE_ENLACE = /\b(enlace|enlaces|link|links|pagina web|sitio web|pag
 // B2 (Estándar 1.1): con catálogo, NUNCA se niega el catálogo ni se dice «no encuentro eso» a secas. El texto del modelo que lo hace se descarta (sale la ruta sin pieza: coincidencias o categorías con el botón). Se prueba sobre el texto normalizado.
 const BM_NIEGA_CATALOGO = /\bno (?:lo |la |los |las )?(?:encuentro|encontre|encontramos)\b[^.!?\n]{0,40}\b(?:catalogo|eso|esa|ese|nada)\b|\bno (?:tenemos|tengo|contamos con|disponemos de|manejamos|hay) (?:un |ningun |el )?catalogo\b|\bno puedo (?:mostrar|mostrarle|mostrarte|compartir|enviar|pasar)\w*\b[^.!?\n]{0,30}\bcatalogo\b|\bno cuento con (?:un |ningun |el )?catalogo\b/;
 function bmNiegaCatalogo(texto) { return BM_NIEGA_CATALOGO.test(bmNorm(texto)); }
+// F-A (#1151), LA RED: con un pedido en curso, un texto del modelo que NIEGA una existencia («No tenemos bicicletas, pero…», «no contamos con…», «no hay…») no llega al cliente con ninguna forma de la pregunta: sale la pieza común «no figura…» con las categorías y el botón.
+// («no hay» solo cuenta si no es «no hay problema / inconveniente / duda»: eso no niega nada.) La barrera principal es estructural (la consulta la resuelve el código antes del modelo); esta red cubre las formas que el código no reconoce.
+const BM_NIEGA_EXISTENCIA = /\bno (?:lo |la |los |las )?(?:tenemos|tengo|contamos|cuento|disponemos|manejamos|vendemos|ofrecemos|trabajamos|existe|existen|encuentro|encontre|encontramos)\b|\bno hay (?!(?:ningun )?(?:problema|inconveniente|duda|apuro|prisa|drama|necesidad|de que preocuparse)\b)/;
+function bmNiegaExistencia(texto) { return BM_NIEGA_EXISTENCIA.test(bmNorm(texto)); }
 // R59 (25/11/2026): el asistente no AFIRMA «precios actualizados» (ni «verifiqué los precios»): el precio se lee del catálogo vivo en cada turno y el sistema no le da al modelo cómo saber qué se actualizó. Se prueba sobre el texto normalizado.
 // El imperativo («verifica que el monto…», «verifique el total») le pide algo al CLIENTE: no afirma que los precios estén verificados (falso positivo de la ronda 2).
 const BM_AFIRMA_PRECIOS = /\b(?:actualiz\w+|actualic\w+|(?!verific(?:a|que|quen)\b)verific\w+)\b[^.!?]{0,40}\b(?:precios?|catalogo|montos?|costos?)\b|\b(?:precios?|catalogo|montos?|costos?)\b[^.!?]{0,40}\b(?:actualiz\w+|verific\w+|vigentes|al dia|confirmad\w+)\b/;
@@ -1570,10 +1580,10 @@ function bmResolverComprobanteAlias(c) {
 function bmTextoDeEstado(lineas, entrega, cierre, c, conBoton) {
   if (!lineas.length) return BM_TEXTO_MODELO_SIN_REDACCION;   // solo lo usa una prueba de respaldo: `bmResolverModelo` ya no llega aquí sin piezas (ver `bmSinRedaccionSinPiezas`)
   const faltan = bmEntregaFalta(entrega, c.mercado);
-  if (faltan.length === 1 && faltan[0] === 'modo de entrega') return '¿Cómo prefiere recibir su pedido: ' + (c.modos.length ? c.modos.join(' o ') : 'retiro en tienda o envío') + '?';
-  if (faltan.length) return bmPreguntaDelPaso(entrega, c.mercado);   // la pregunta del PASO actual: un dato por mensaje
-  // Con el botón en el mismo mensaje, la instrucción la pone `cfCuerpo` (una sola vez y en el trato del comercio). NUNCA se le pide escribir «pagar» (Andres, 23/11/2026): sin botón (hay un QR abierto) se le recuerda el QR y el comprobante.
   const usted = !!(c.base && c.base.tratamiento === 'usted');
+  if (faltan.length === 1 && faltan[0] === 'modo de entrega') return (usted ? '¿Cómo prefiere recibir su pedido: ' : '¿Cómo prefieres recibir tu pedido: ') + (c.modos.length ? c.modos.join(' o ') : 'retiro en tienda o envío') + '?';
+  if (faltan.length) return bmPreguntaDelPaso(entrega, c.mercado, undefined, usted);   // la pregunta del PASO actual: un dato por mensaje
+  // Con el botón en el mismo mensaje, la instrucción la pone `cfCuerpo` (una sola vez y en el trato del comercio). NUNCA se le pide escribir «pagar» (Andres, 23/11/2026): sin botón (hay un QR abierto) se le recuerda el QR y el comprobante.
   if (conBoton === true) return usted ? '¿Desea confirmar su pedido?' : '¿Quieres confirmar tu pedido?';
   return usted ? 'Su pedido ya tiene un QR abierto. Cuando pague, envíeme la foto del comprobante por este chat.' : 'Tu pedido ya tiene un QR abierto. Cuando pagues, envíame la foto del comprobante por este chat.';
 }
@@ -1866,7 +1876,11 @@ function bmResolverModelo(c) {
     return !fin || fin.cantidad < cant;
   });
   // El texto REVISADO del modelo (el único que pasa por las reglas de I-1 e I-4: los textos fijos del código nunca se reemplazan).
-  const textoModelo = bmRedaccion(j.texto, p.textoCliente, c.vendibles, c.enlace !== undefined && c.enlace !== '');
+  const textoModelo0 = bmRedaccion(j.texto, p.textoCliente, c.vendibles, c.enlace !== undefined && c.enlace !== '');
+  // F-A: con pedido en curso, el texto del modelo que niega una existencia se descarta; sin cambio del pedido en el turno responde el código («no figura» + categorías + botón) y el pedido no se toca; con cambio, sale el estado del pedido.
+  const modeloNiega = lineas.length > 0 && textoModelo0 !== '' && bmNiegaExistencia(textoModelo0);
+  const textoModelo = modeloNiega ? '' : textoModelo0;
+  if (modeloNiega && !cambio) return { aviso: null, tipo: 'catalogo', vista: 'sin_pieza', cats: [], faltan: bmCatFaltanDe(p.textoCliente, c.vendibles), continuar: false };
   // I-1: con el pedido vacío y sin cambios el texto del modelo NO sale nunca; lo responde el código (coincidencias, pregunta fija, categorías o procedimiento).
   const vacioSinCambio = lineas.length === 0 && antes.length === 0;
   const bloqueaVacio = vacioSinCambio && textoModelo !== '';
@@ -1904,14 +1918,14 @@ function bmResolverModelo(c) {
   // El mensaje pegado del sitio con montos DISTINTOS a los del catálogo vivo: se cobra siempre el vivo y se avisa en el mismo mensaje (el resumen trae el total real).
   if (sitioConPreciosDistintos) texto = BM_TEXTO_PRECIOS_DISTINTOS + ' ' + texto;
   // B2: lo que el mensaje del sitio decía y no entró («… y N productos más», una pieza sin precio) se dice en el mismo mensaje.
-  if (fijada.delSitio === true) { const avisoSitio = bmAvisoDelSitio(p.textoCliente, c.vendibles, !!(c.base && c.base.tratamiento === 'usted')); if (avisoSitio !== '') texto = (texto !== '' ? texto + '\n\n' : '') + avisoSitio; }
+  if (fijada.delSitio === true) { const avisoSitio = bmAvisoDelSitio(p.textoCliente, c.vendibles, !!(c.base && c.base.tratamiento === 'usted'), p.textoNota); if (avisoSitio !== '') texto = (texto !== '' ? texto + '\n\n' : '') + avisoSitio; }
   // R59: el modelo afirmó «precios actualizados» (u otra constancia que el sistema no respalda): `bmRedaccion` descartó su texto; sale el fijo que sí se cumple (los precios se leen del catálogo en cada turno).
   if (texto === '' && typeof j.texto === 'string' && BM_AFIRMA_PRECIOS.test(bmNorm(j.texto))) texto = BM_TEXTO_PRECIOS_VIVOS;
   // R58 / I-4 «Solo escribe el código»: en la ventana tras derivar y sin cambio del pedido el texto del modelo NO sale nunca; con el pedido vacío tampoco sale ninguna otra respuesta del catálogo (coincidencias, «No pude agregar…»): solo lo que el código ya contesta (`fijada.texto`) o el texto fijo.
   // Con piezas en el pedido, el texto de estado del código (`bmTextoDeEstado`) sigue siendo del código y sale.
   if (trasDerivar && texto !== '' && (texto === textoModelo || (lineas.length === 0 && texto !== fijada.texto))) { texto = bmTextoTrasDerivar(c); fallos = 0; }
   // El asistente PIDE lo que falta con palabras que el estado reconoce en el turno siguiente: si el modelo no mencionó el nombre (o la ciudad) que falta, el código lo agrega.
-  if (texto !== '' && !enEntrega && pendientes.length > 0 && pendientes.some((k) => !bmPidioDato(texto, k))) texto = texto + '\n\n' + bmPreguntaDelPaso(entrega, c.mercado);
+  if (texto !== '' && !enEntrega && pendientes.length > 0 && pendientes.some((k) => !bmPidioDato(texto, k))) texto = texto + '\n\n' + bmPreguntaDelPaso(entrega, c.mercado, undefined, !!(c.base && c.base.tratamiento === 'usted'));
   // B2: un texto del modelo que niega el catálogo no sale (con el pedido vacío): sale la ruta sin pieza.
   if (texto !== '' && !lineas.length && bmNiegaCatalogo(texto)) texto = '';
   const sinRedaccion = texto === '';
@@ -1944,14 +1958,14 @@ function bmResolverModelo(c) {
 // Una consulta de catálogo nunca se niega, nunca se recorta en silencio y nunca la arma el modelo (el filtro de redacción aplanaba las listas). Categorías = `area` del catálogo vivo (la parte antes de « · »), sin normalizarla.
 // -----------------------------------------------------------------------------
 // Palabras que no dicen QUÉ se busca (saludos, verbos de preguntar o pedir, artículos, relleno).
-const BM_CAT_RELLENO = new Set(['hola', 'buenas', 'buenos', 'dias', 'tardes', 'noches', 'buen', 'dia', 'tarde', 'noche', 'que', 'q', 'ke', 'cual', 'cuales', 'cuantos', 'cuantas', 'tienen', 'tiene', 'tienes', 'venden', 'vende', 'manejan', 'maneja', 'hay', 'ofrecen', 'ofrece', 'cuentan', 'disponen', 'existen', 'quiero', 'quisiera', 'necesito', 'busco', 'ver', 'veo', 'verlo', 'verlos', 'me', 'mi', 'mis', 'nos', 'les', 'le', 'te', 'se', 'lo', 'los', 'la', 'las', 'el', 'de', 'del', 'un', 'una', 'unos', 'unas', 'y', 'e', 'o', 'u', 'a', 'al', 'en', 'con', 'sin', 'por', 'para', 'favor', 'gracias', 'porfa', 'pueden', 'puedes', 'puede', 'podrian', 'podria', 'podrias', 'puedo', 'mandame', 'mandenme', 'mandeme', 'manda', 'manden', 'mande', 'envia', 'enviame', 'envienme', 'muestra', 'muestrame', 'muestren', 'muestrenme', 'pasa', 'pasas', 'pasame', 'pasen', 'pasenme', 'dame', 'deme', 'dime', 'otros', 'otras', 'otro', 'otra', 'demas', 'mas', 'tambien', 'ahora', 'ya', 'solo', 'son', 'es', 'esta', 'estan', 'eso', 'esos', 'esa', 'esas', 'esto', 'estos', 'estas', 'su', 'sus', 'tu', 'tus', 'como', 'cuanto', 'cuesta', 'cuestan', 'costo', 'valor', 'sale', 'salen', 'alguno', 'alguna', 'algunos', 'algunas', 'si', 'muy', 'ustedes', 'uds', 'usted', 'tienda', 'negocio', 'completo', 'completa', 'completos', 'precios', 'opciones', 'disponibles', 'disponible', 'barato', 'baratos', 'barata', 'baratas', 'economico', 'economicos', 'mejor', 'mejores', 'precio', 'gustaria']);
+const BM_CAT_RELLENO = new Set(['hola', 'buenas', 'buenos', 'dias', 'tardes', 'noches', 'buen', 'dia', 'tarde', 'noche', 'que', 'q', 'ke', 'cual', 'cuales', 'cuantos', 'cuantas', 'tienen', 'tiene', 'tienes', 'venden', 'vende', 'manejan', 'maneja', 'hay', 'ofrecen', 'ofrece', 'cuentan', 'disponen', 'existen', 'quiero', 'quisiera', 'necesito', 'busco', 'ver', 'veo', 'verlo', 'verlos', 'me', 'mi', 'mis', 'nos', 'les', 'le', 'te', 'se', 'lo', 'los', 'la', 'las', 'el', 'de', 'del', 'un', 'una', 'unos', 'unas', 'y', 'e', 'o', 'u', 'a', 'al', 'en', 'con', 'sin', 'por', 'para', 'favor', 'gracias', 'porfa', 'pueden', 'puedes', 'puede', 'podrian', 'podria', 'podrias', 'puedo', 'mandame', 'mandenme', 'mandeme', 'manda', 'manden', 'mande', 'envia', 'enviame', 'envienme', 'muestra', 'muestrame', 'muestren', 'muestrenme', 'pasa', 'pasas', 'pasame', 'pasen', 'pasenme', 'dame', 'deme', 'dime', 'otros', 'otras', 'otro', 'otra', 'demas', 'mas', 'tambien', 'ahora', 'ya', 'solo', 'son', 'es', 'esta', 'estan', 'eso', 'esos', 'esa', 'esas', 'esto', 'estos', 'estas', 'su', 'sus', 'tu', 'tus', 'como', 'cuanto', 'cuesta', 'cuestan', 'costo', 'valor', 'sale', 'salen', 'alguno', 'alguna', 'algunos', 'algunas', 'si', 'muy', 'ustedes', 'uds', 'usted', 'tienda', 'negocio', 'completo', 'completa', 'completos', 'precios', 'opciones', 'disponibles', 'disponible', 'barato', 'baratos', 'barata', 'baratas', 'economico', 'economicos', 'mejor', 'mejores', 'precio', 'gustaria', 'saber', 'preguntar', 'consultar', 'averiguar', 'consulta', 'pregunta']);
 // Las palabras que piden VER lo que se vende (lista, catálogo, todo…): sin una categoría, son «mostrar el catálogo».
 const BM_CAT_OBJETO = new Set(['lista', 'listas', 'listado', 'catalogo', 'catalogos', 'productos', 'todo', 'todos', 'todas', 'carta', 'link', 'enlace', 'pagina', 'web', 'sitio', 'inventario']);
 // Pedir el ENLACE del catálogo (no la lista): «catálogo», «carta», «el link del catálogo».
 const BM_CAT_PIDE_ENLACE = /\b(?:catalogos?|carta|link|enlace|pagina|sitio|web)\b/;
 const BM_CAT_PIDE_LISTA = /\b(?:lista|listas|listado|productos|todo|todos|todas|inventario)\b|\b(?:que|q|ke) (?:tienen|tiene|venden|vende|ofrecen|manejan|hay)\b/;
 const BM_CAT_ORDEN = /\b(?:quiero|quisiera|necesito|busco|dame|deme|llevo|llevar|llevarme|compro|comprar|pido|pedir|ordenar|encargar|reservar|agrega\w*|anade\w*|suma\w*|pon|ponme|separa\w*)\b/;
-const BM_CAT_QUIERO_VER = /\b(?:quiero|quisiera|me gustaria|puedo|podria|podrian|podemos|queremos)\s+ver\b/;
+const BM_CAT_QUIERO_VER = /\b(?:quiero|quisiera|me gustaria|puedo|podria|podrian|podemos|queremos)\s+(?:ver|saber|preguntar|consultar|averiguar)\b/;
 const BM_CAT_QUEJA = /\b(?:roto|rota|rotos|falla\w*|fallo|garantia|reclamo|devolver|devolucion|cambiar|cambio|problema\w*|llego|llegaron|danad\w*|defectuos\w*|reparar|reparacion|instalar|instalacion|servicio tecnico)\b/;
 const BM_CAT_PREGUNTA = /\b(?:tienen|tiene|tienes|venden|vende|manejan|maneja|hay|ofrecen|ofrece|cuentan|disponen|existen)\b/;
 const BM_CAT_CONTINUA = /\b(?:otros|otras|otro|otra|demas|restantes|siguientes|resto|mas)\b/;
@@ -2007,8 +2021,9 @@ function bmIntencionCatalogo(texto, vendibles, ficha) {
   const cats = lcCategorias(vendibles);
   if (!cats.length) return null;
   const palabras = n.split(' ').filter((w) => w !== '');
-  // Una sola palabra que responde a un dato que el código acaba de pedir (nombre, ciudad…) no es una consulta de catálogo.
-  if (palabras.length <= 1 && ficha && Array.isArray(ficha.pide) && ficha.pide.length > 0) return null;
+  // F-C (#1151): la intención de catálogo se evalúa ANTES de guardar un dato de entrega. Una sola palabra que responde a un dato que el código acaba de pedir (nombre, ciudad…) no es una consulta de catálogo,
+  // SALVO que sea una palabra que pide VER lo que se vende («catálogo», «carta», «productos», «todo», «lista»…): esa nunca se guarda como nombre ni como ciudad; el pedido de datos sigue pendiente.
+  if (palabras.length <= 1 && ficha && Array.isArray(ficha.pide) && ficha.pide.length > 0 && !palabras.some((w) => BM_CAT_OBJETO.has(w))) return null;
   const sig = palabras.filter((w) => !BM_CAT_RELLENO.has(w) && !BM_CAT_OBJETO.has(w));
   const catsDe = (ws) => cats.filter((ct) => ws.some((w) => bmCatCoincide(w, bmCatPalabras(ct.nombre))));
   const slug = (ct) => ct.id.slice(4);
@@ -2052,10 +2067,23 @@ function bmIntencionCatalogo(texto, vendibles, ficha) {
   }
   // Ninguna categoría: «¿tienen bicicletas?» (algo que no figura). Si coincide con una pieza concreta del catálogo, sigue como siempre (lo atiende el modelo con las coincidencias).
   if (hayObjeto && BM_CAT_PIDE_ENLACE.test(n)) return { vista: 'enlace', cats: [], faltan: [], continuar: false, resto: '' };
-  const hayPedido = !!(ficha && Array.isArray(ficha.carrito) && ficha.carrito.length > 0);
-  // O5 (#1151): con un pedido en curso, una pieza que no existe la deriva el CÓDIGO (aviso + botón a recepción): ni «No tenemos…» del modelo ni una lista que distraiga del pedido.
-  if (pregunta && sig.length >= 1 && sig.length <= 3 && !sig.some((w) => BM_CAT_NO_PIEZA.has(w)) && !(bmPuntuarCoincidencias(sig.join(' '), vendibles) || []).length) return hayPedido ? { vista: 'derivar_sin_pieza', cats: [], faltan: [], continuar: false, resto: '' } : { vista: 'sin_pieza', cats: [], faltan: [citar(sig)], continuar: false, resto: '' };
+  // O5 / F-A (#1151): una consulta («¿tienen / venden / hay…?», «quiero saber si venden…») por una pieza que NO existe la resuelve el CÓDIGO contra el catálogo, con o sin pedido en curso, de cualquier largo razonable (hasta 4 palabras que nombran la pieza):
+  // sale la pieza común «"X" no figura…» con las categorías y el botón; nunca el texto del modelo. Si coincide con una pieza concreta del catálogo, sigue como siempre (lo atiende el modelo con las coincidencias).
+  if (pregunta && sig.length >= 1 && sig.length <= 4 && !sig.some((w) => BM_CAT_NO_PIEZA.has(w)) && !(bmPuntuarCoincidencias(sig.join(' '), vendibles) || []).length) return { vista: 'sin_pieza', cats: [], faltan: [citar(sig)], continuar: false, resto: '' };
   return null;
+}
+// LA RED DE F-A: lo que el cliente consultó y no figura, para el texto «no figura» cuando el modelo (con pedido en curso) negó una existencia. Lo nombrado se cita como lo escribió el cliente (hasta 4 palabras); [] si coincide con una categoría o pieza del catálogo, si nombra algo que no es una pieza (envío, pago…) o si no queda nada que citar.
+function bmCatFaltanDe(texto, vendibles) {
+  const crudo = String(texto === undefined || texto === null ? '' : texto);
+  const sig = bmNorm(crudo).split(' ').filter((w) => w !== '' && !BM_CAT_RELLENO.has(w) && !BM_CAT_OBJETO.has(w));
+  if (!sig.length || sig.length > 4 || sig.some((w) => BM_CAT_NO_PIEZA.has(w))) return [];
+  // Las categorías salen del área de cada pieza (esta función corre también en nodos que no cargan las piezas de listas).
+  const nombres = Array.from(new Set((Array.isArray(vendibles) ? vendibles : []).map((v) => String((v && (v.cat || v.area)) || '').split('·')[0].trim()).filter((x) => x !== '')));
+  if (nombres.some((nm) => sig.some((w) => bmCatCoincide(w, bmCatPalabras(nm))))) return [];
+  if ((bmPuntuarCoincidencias(sig.join(' '), vendibles) || []).length) return [];
+  const originales = {};
+  crudo.toLowerCase().split(/[^\p{L}\p{N}]+/u).forEach((w) => { if (w !== '' && (originales[bmNorm(w)] === undefined || /[áéíóúü]/.test(w))) originales[bmNorm(w)] = w; });
+  return [sig.map((w) => originales[w] || w).join(' ')];
 }
 // El toque de «Agregar» una pieza de una lista (`pro:<id>`): la pieza entra al pedido POR CÓDIGO (una unidad), sin modelo. Una pieza que ya estaba no se duplica: se dice. El texto lo arma el código.
 function bmResolverProducto(c) {

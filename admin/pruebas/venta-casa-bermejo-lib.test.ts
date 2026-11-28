@@ -458,7 +458,7 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
   });
   it('si la redacción del modelo no pasa, el texto de reemplazo sigue el estado del pedido (nada de «cuénteme más» con un pedido a medias)', () => {
     const T = (entrega: Record<string, string>, ficha: Record<string, unknown> = { carrito: carro }) => b('bmResolver')(ctx({ modos: ['recojo en tienda', 'envío'], ficha: { ...ficha, entrega }, plan: { tipo: 'modelo', textoCliente: 'ok' }, modeloResp: gemini({ texto: 'Su pedido está pagado y cerrado.', lineas: [{ id: 'p1', cantidad: 1 }], entrega: {} }) }));
-    expect(T({}).texto).toMatch(/¿Cómo prefiere recibir su pedido: recojo en tienda o envío\?/);
+    expect(T({}).texto).toMatch(/¿Cómo prefieres recibir tu pedido: recojo en tienda o envío\?/);
     expect(T({ modo: 'envío' }).texto).toMatch(/departamento/);   // el primer paso del envío
     expect(T({ modo: 'envío', departamento: 'dep:or', ciudad: 'Oruro' }).texto).toMatch(/nombre completo y el número de cédula de identidad \(CI\)/);
     expect(T({ modo: 'recojo en tienda', nombre: 'Ana' }).texto).toMatch(/¿Quieres confirmar tu pedido\?/);   // trato «tu» del fixture; con «usted» sale «¿Desea confirmar su pedido?»
@@ -770,7 +770,7 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
     it('el pedido queda con esas líneas y cantidades (no con lo que invente el modelo) y el texto pregunta por la entrega', () => {
       const r = b('bmResolver')(ctx({ catalogo: cat, vendibles: cat.vendibles, modos: ['recojo en tienda', 'envío'], plan: { tipo: 'modelo', textoCliente: SITIO }, modeloResp: gemini({ texto: 'Con gusto.', lineas: [{ id: 'frigobar-100', cantidad: 9 }] }) }));
       expect(r.lineas.map((l: { id: string; cantidad: number }) => [l.id, l.cantidad])).toEqual([['aire-18', 2], ['lav-9', 1]]);
-      expect(r.texto).toMatch(/¿Cómo prefiere recibir su pedido: recojo en tienda o envío\?/);
+      expect(r.texto).toMatch(/¿Cómo prefieres recibir tu pedido: recojo en tienda o envío\?/);
     });
   });
   describe('«agrega una lavadora de 9 kg» entra por código aunque el modelo solo pregunte (humo, paso 5.2)', () => {
@@ -789,7 +789,7 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
     it('en el turno: el modelo solo pregunta («¿desea agregarla?», sin líneas) y el pedido igual lleva la lavadora, con el aire que ya estaba', () => {
       const r = b('bmResolver')(ctx({ catalogo: cat, vendibles: cat.vendibles, modos: ['recojo en tienda', 'envío'], ficha: { carrito: [{ id: 'aire-18', cantidad: 1, detalle: '' }] }, plan: { tipo: 'modelo', textoCliente: 'Agrega también una lavadora de 9 kg' }, modeloResp: gemini({ texto: '¿Desea agregarla a su pedido?', lineas: [{ id: 'aire-18', cantidad: 1 }] }) }));
       expect(r.lineas.map((l: { id: string }) => l.id).sort()).toEqual(['aire-18', 'lav-9']);
-      expect(r.texto).toMatch(/¿Cómo prefiere recibir su pedido/);
+      expect(r.texto).toMatch(/¿Cómo prefieres recibir tu pedido/);
     });
   });
   describe('sin piezas y sin redacción: nunca el «cuéntame más» genérico (reclamo de Andres, 21/11/2026)', () => {
@@ -1086,7 +1086,7 @@ describe('R36: el mensaje pegado del sitio, formato viejo y nuevo; los montos de
       expect(lineasDe(r), malo).toEqual([['aire-18', 2], ['lav-9', 1]]);
       expect(r.resumen, malo).toContain('Total: Bs 13.980');
       expect(r.resumen, malo).not.toMatch(/9\.999|8\.000|4\.000/);
-      expect(r.texto, malo).toMatch(/¿Cómo prefiere recibir su pedido/);
+      expect(r.texto, malo).toMatch(/¿Cómo prefieres recibir tu pedido/);
     }
   });
   it('NEGADO: un código inexistente con su monto hace que el total del mensaje NO coincida (no se cobra); el formato viejo no trae montos: ni aviso ni diferencia', () => {

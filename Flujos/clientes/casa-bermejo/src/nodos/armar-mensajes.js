@@ -67,7 +67,8 @@ const listaSola = (cuerpo, boton, titulo, filas, respaldoExtra) => {
 // DECISIÓN DE ANDRES (27/11/2026, «Botón en otro mensaje»): cuando sale una LISTA interactiva del catálogo, después va un SEGUNDO mensaje con el botón «Ver catálogo» (cta_url, pieza común `cwMensajeBotonCatalogo`; lista primero, botón después: el nodo de envío recorre los ítems en orden).
 // COSTO ACEPTADO: +1 mensaje (0,0113 USD) cada vez que sale una lista con enlace. Sin enlace del comercio, nada se agrega. Decidido (Andres): el botón aparte sale solo con la PRIMERA página (la lista de categorías y la primera de una categoría); las páginas de «Ver más» (pag ≥ 1) no lo repiten, para no agregar mensajes de más.
 const conBotonAparte = (lista, pag) => {
-  if (lista === null || enlaceCat === '' || pag > 0) return [lista];
+  // «UNA VEZ» (Andres, 28/11/2026): el botón aparte sale con la PRIMERA lista de la conversación; si el catálogo ya se ofreció (`ficha.catalogoOfrecido`, que caduca con la ficha), las listas siguientes van sin él. Costo: +1 mensaje por conversación como máximo.
+  if (lista === null || enlaceCat === '' || pag > 0 || fichaAntes.catalogoOfrecido === true) return [lista];
   const b = cwMensajeBotonCatalogo(enlaceCat);
   if (b === null) return [lista];
   const cuerpoB = bmSeguro(b.texto, usted);
@@ -92,7 +93,8 @@ const categoriasEnVinetas = () => {
 const mensajeCategorias = (intro, pag) => {
   const r = icMensajeLista(c.vendibles, montoCat, { pag: pag });
   if (r === null) return null;
-  return listaSola((intro.trim() !== '' ? intro.trim() + '\n\n' : '') + r.texto, 'Ver opciones', 'Categorías', r.filas, respaldoDe(r));
+  // (o) Sin áreas en el catálogo la lista de «categorías» trae productos: el toque los AGREGA (no muestra un detalle), así que el texto dice «para agregarlo», igual que el de una categoría.
+  return listaSola((intro.trim() !== '' ? intro.trim() + '\n\n' : '') + r.texto.replace('Elige uno para ver su detalle.', 'Elige uno para agregarlo a tu pedido.'), 'Ver opciones', 'Categorías', r.filas, respaldoDe(r));
 };
 // El adjunto de una lista de categorías a un pedido (en el MISMO mensaje del turno): bloques con viñetas, completos o con remisión expresa.
 const adjuntoDeCatalogo = (slugs) => {
@@ -133,13 +135,13 @@ function ajustarResumen(resumen, tope) {
 
 // UN texto fijo por un medio (foto, ubicación, sticker, archivo, audio no entendido) EN MEDIO DE LA ENTREGA: lleva además la pregunta fija del paso (y su lista, si el dato es de lista), nunca solo el texto del medio. Mismo mensaje: 0 mensajes más. La ficha no cambia (su `pide` sigue vigente).
 const medioConPaso = (cuerpo) => {
-  const paso = fichaAntes.carrito.length > 0 ?bmPreguntaDelPaso(fichaAntes.entrega, c.mercado) : '';
+  const paso = fichaAntes.carrito.length > 0 ?bmPreguntaDelPaso(fichaAntes.entrega, c.mercado, undefined, usted) : '';
   if (paso === '') return [texto(cuerpo)];
   const pideP = bmPideDeEntrega(fichaAntes.entrega, c.mercado);
   const it = bmInteractivoDePide(pideP, fichaAntes.entrega);
   const cuerpoP = bmSeguro(cuerpo + '\n\n' + paso, usted);
   if (it === null) return [texto(cuerpo + '\n\n' + paso)];
-  const respaldoP = cuerpoP + '\n\nEscríbame el nombre exacto de una opción: ' + it.filas.map((x) => x.title).join(', ') + '.';
+  const respaldoP = cuerpoP + (usted ? '\n\nEscríbame el nombre exacto de una opción: ' : '\n\nEscríbeme el nombre exacto de una opción: ') + it.filas.map((x) => x.title).join(', ') + '.';
   return [cmMensaje('cliente', cmLista(cuerpoP, it.boton, it.titulo, it.filas), cuerpoP, respaldoP, { tipoReporte: 'interactive', conBoton: true })];
 };
 let tipoDePlan = d.tipo;
@@ -272,7 +274,7 @@ if (puerta.ruta === 'sigue') {
       if (cuerpoIt.length > 1024) cuerpoIt = conSaludo(textoTurno);
       if (cuerpoIt.length > 1024) cuerpoIt = '…' + cuerpoIt.slice(-1020).trimStart();
       cuerpoIt = bmSeguro(cuerpoIt, usted);
-      const respaldoLista = cuerpoIt + '\n\nEscríbame el nombre exacto de una opción: ' + it.filas.map((x) => x.title).join(', ') + '.';
+      const respaldoLista = cuerpoIt + (usted ? '\n\nEscríbame el nombre exacto de una opción: ' : '\n\nEscríbeme el nombre exacto de una opción: ') + it.filas.map((x) => x.title).join(', ') + '.';
       msgs = [cmMensaje('cliente', cmLista(cuerpoIt, it.boton, it.titulo, it.filas), cuerpoIt, respaldoLista, { tipoReporte: 'interactive', conBoton: true })];
     } else if (bmEsRetiro(bmEntregaDeFicha(d.entrega).modo) && Array.isArray(d.pide) && d.pide.includes('nombre') && uTienda.mapa !== '') {
       // RECOJO: la pregunta del nombre lleva el botón «Ver ubicación» de la TIENDA (Maps de NovuTienda), en el mismo mensaje (0 más). Sin mapa válido, texto como siempre.
