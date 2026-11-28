@@ -699,17 +699,52 @@ describe('cerrar-tanda y pausar', () => {
     await refC(m, 'cmp-uno').update({ motivoPausa: 'manual' });
     expect((await correr(reanudarArgs(m, ['--aplicar']))).codigo).toBe(0);
   });
-  it('NEGATIVA: reanudar NO autoriza ninguna tanda: la tanda abierta queda igual, no hay puntero y autorizar-tanda sigue pidiendo cerrarla', async () => {
+  it('NEGATIVA (ronda 6): reanudar NO autoriza ninguna tanda: CIERRA la tanda abierta (sin mensajes en vuelo), no hay puntero y no queda una tanda abierta sin puntero', async () => {
     const m = await enCurso();
     await correr(base(m, 'pausar', ['--campana', 'cmp-uno', '--aplicar']));
     const tandaAntes = (await refC(m, 'cmp-uno').get()).get('tanda');
+    expect(tandaAntes).toBeTruthy();
     expect((await correr(reanudarArgs(m, ['--aplicar']))).codigo).toBe(0);
-    expect((await refC(m, 'cmp-uno').get()).get('tanda')).toEqual(tandaAntes);
+    const c = (await refC(m, 'cmp-uno').get()).data() as Record<string, unknown>;
+    expect(c['tanda']).toBeNull();
+    expect(c['tandasHechas']).toEqual([expect.objectContaining({ id: (tandaAntes as { id: string }).id, cerradaEn: expect.anything() })]);
     expect(await rutaDe(m)).not.toHaveProperty('campanaSalienteEnCurso');
-    const a = await correr(autorizarArgs(m, 'cmp-uno', 't2', ['--aplicar']));
+    // Sigue sin autorizar nada: la tanda anterior ya está cerrada, así que no se puede reusar su id.
+    const a = await correr(autorizarArgs(m, 'cmp-uno', (tandaAntes as { id: string }).id, ['--aplicar']));
     expect(a.codigo).toBe(2);
-    expect(a.texto).toContain('no se cerró');
+    expect(a.texto).toContain('ya se hizo');
     expect(await rutaDe(m)).not.toHaveProperty('campanaSalienteEnCurso');
+  });
+  it('NEGATIVA (ronda 6): con una tanda abierta y mensajes en vuelo, reanudar se NIEGA y no escribe', async () => {
+    const m = await enCurso();
+    await refC(m, 'cmp-uno').update({ estado: 'pausada', motivoPausa: 'manual', materializados: 3, aceptados: 1 });
+    const antes = await foto(m);
+    for (const extra of [[], ['--aplicar']]) {
+      const r = await correr(reanudarArgs(m, extra));
+      expect(r.codigo, r.texto).toBe(2);
+      expect(r.texto).toContain('en vuelo');
+    }
+    expect(await foto(m)).toBe(antes);
+  });
+  it('NEGATIVA (ronda 6, tope): la CUARTA reanudación por errores se niega aunque haya aceptados entre medias; las tres primeras sí', async () => {
+    const m = await enCurso();
+    await refC(m, 'cmp-uno').update({ tanda: null, tandasHechas: [{ id: 't1' }], materializados: 0, aceptados: 0, rechazados: 0, inciertos: 0 });
+    for (let i = 1; i <= 3; i++) {
+      await refC(m, 'cmp-uno').update({ estado: 'pausada', motivoPausa: 'errores', materializados: i * 10, aceptados: i, rechazados: i * 10 - i });
+      const r = await correr(reanudarArgs(m, ['--aplicar']));
+      expect(r.codigo, r.texto).toBe(0);
+    }
+    await refC(m, 'cmp-uno').update({ estado: 'pausada', motivoPausa: 'errores', materializados: 40, aceptados: 4, rechazados: 36 }); // hubo aceptados nuevos
+    const antes = await foto(m);
+    for (const extra of [[], ['--aplicar']]) {
+      const r = await correr(reanudarArgs(m, extra));
+      expect(r.codigo, r.texto).toBe(2);
+      expect(r.texto).toContain('3 veces');
+    }
+    expect(await foto(m)).toBe(antes);
+    // Control: una pausa MANUAL no cuenta para el tope.
+    await refC(m, 'cmp-uno').update({ motivoPausa: 'manual' });
+    expect((await correr(reanudarArgs(m, ['--aplicar']))).codigo).toBe(0);
   });
   it('NEGATIVA: una pausa por errores deja el puntero puesto; reanudar lo quita para que no salga nada sin autorizar-tanda', async () => {
     const m = await enCurso();
@@ -881,7 +916,8 @@ describe('integración script -> servidor: el `ejecutar()` real de cada subcoman
       // Reanudar, cerrar la tanda abierta y autorizar la siguiente (cada una con el ejecutar() real del script).
       expect((await correr(base(m, 'reanudar', ['--campana', 'cmp-r4', '--aplicar']), { deps: real })).codigo).toBe(0);
       expect((await refC(m, 'cmp-r4').get()).get('baseDePausa')).toMatchObject({ aceptados: 1, rechazados: 2, inciertos: 0 });
-      expect((await correr(base(m, 'cerrar-tanda', ['--campana', 'cmp-r4', '--tanda', 't1', '--aplicar']), { deps: real })).codigo).toBe(0);
+      // Desde la ronda 6 la propia reanudación cierra la tanda abierta (sin mensajes en vuelo): ya no hace falta cerrar-tanda aparte.
+      expect((await refC(m, 'cmp-r4').get()).get('tanda')).toBeNull();
       expect((await correr(autorizarArgs(m, 'cmp-r4', 't2', ['--aplicar']), { deps: real })).codigo).toBe(0);
       const segundo = await reclamarCampana(m.numero);
       expect(segundo).toHaveLength(3);

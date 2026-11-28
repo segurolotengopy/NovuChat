@@ -522,6 +522,15 @@ async function pausar(cfg, deps, log) {
 }
 
 const reanudacionesDe = (camp) => { const r = camp.get('reanudaciones'); return Array.isArray(r) ? r.length : 0; };
+/**
+ * Tope absoluto de reanudaciones de una campaña tras una pausa por `errores` (el plan/configuración no trae un campo equivalente: es una
+ * constante del script, declarada solo aquí y documentada en `campanas.md`).
+ */
+export const MAXIMO_REANUDACIONES_POR_ERRORES = 3;
+const reanudacionesPorErrores = (camp) => {
+  const r = camp.get('reanudaciones');
+  return Array.isArray(r) ? r.filter((x) => x && x.motivoPausa === 'errores').length : 0;
+};
 /** ¿Hubo al menos un envío aceptado después de la última reanudación (`baseDePausa.aceptados`)? Base ilegible: no. */
 function huboAceptadoDesdeLaBase(camp) {
   const b = camp.get('baseDePausa');
@@ -543,6 +552,14 @@ export function motivoDeRechazoDeReanudar({ camp, numero }) {
   if (camp.get('motivoPausa') === 'errores' && reanudacionesDe(camp) >= 1 && !huboAceptadoDesdeLaBase(camp)) {
     return { codigo: 2, motivo: 'la campaña se pausó por errores otra vez y desde la reanudación anterior no hubo ningún envío aceptado: no se reanuda de nuevo (cree otra campaña o investigue la causa de los errores)' };
   }
+  // TOPE ABSOLUTO: aunque entre medias haya aceptados, una campaña no se reanuda por `errores` más de MAXIMO_REANUDACIONES_POR_ERRORES veces.
+  if (camp.get('motivoPausa') === 'errores' && reanudacionesPorErrores(camp) >= MAXIMO_REANUDACIONES_POR_ERRORES) {
+    return { codigo: 2, motivo: `la campaña ya se reanudó ${MAXIMO_REANUDACIONES_POR_ERRORES} veces tras una pausa por errores: no se reanuda de nuevo (cree otra campaña o investigue la causa de los errores)` };
+  }
+  // Una tanda abierta con mensajes sin resolver no se deja «abierta y sin puntero»: primero se espera a que el servidor los confirme.
+  if (camp.get('tanda') != null && enVuelo(camp) > 0) {
+    return { codigo: 2, motivo: 'la tanda abierta todavía tiene mensajes en vuelo: espere a que el servidor los confirme antes de reanudar' };
+  }
   return null;
 }
 
@@ -560,7 +577,7 @@ async function reanudar(cfg, deps, log) {
   log(`\n  ${cfg.aplicar ? 'REANUDAR' : 'SECO (solo lecturas)'} · pausada por: ${camp.get('motivoPausa') ?? 'motivo no registrado'}${camp.get('prueba') ? ' · PRUEBA' : ''}`);
   log(`  materializados ${n('materializados')} · aceptados ${n('aceptados')} · rechazados ${n('rechazados')} · inciertos ${n('inciertos')} · en vuelo ${enVuelo(camp)} de ${n('total')} destinatarios`);
   log(`  reanudaciones previas: ${reanudacionesDe(camp)}`);
-  log(`  tanda abierta: ${tanda ? `${tanda.usados} de ${tanda.cupo} (hay que cerrarla con cerrar-tanda antes de autorizar otra)` : 'ninguna'} · tandas hechas ${(camp.get('tandasHechas') ?? []).length}`);
+  log(`  tanda abierta: ${tanda ? `${tanda.usados} de ${tanda.cupo} (al reanudar se CIERRA, si no tiene mensajes en vuelo; después autorizar-tanda pide una nueva)` : 'ninguna'} · tandas hechas ${(camp.get('tandasHechas') ?? []).length}`);
   // Las pausas (errores y «No») se evalúan solo desde esta reanudación: se guarda la base de los contadores.
   const { no } = await conciliarRespuestas(db, cfg.tenant, cfg.campana);
   if (!cfg.aplicar) { log('\n  Seco: no se escribió nada. Agregue --aplicar para reanudar (no autoriza ninguna tanda).\n'); return 1; }
@@ -571,7 +588,14 @@ async function reanudar(cfg, deps, log) {
     const otra = motivoDeRechazoDeReanudar({ camp: c2, numero: lin.numero });
     if (otra) return otra;
     const arrancada = (c2.get('materializados') ?? 0) > 0 || c2.get('tanda') != null || (c2.get('tandasHechas') ?? []).length > 0;
+    // La tanda abierta (sin mensajes en vuelo, ya comprobado) se CIERRA al reanudar: la reanudación nunca deja una tanda abierta sin puntero,
+    // y la siguiente autorización pide una tanda nueva (`autorizar-tanda`).
+    const tandaAbierta = c2.get('tanda');
+    const cierre = tandaAbierta != null
+      ? { tanda: null, tandasHechas: [...(c2.get('tandasHechas') ?? []), { ...tandaAbierta, cerradaEn: Timestamp.fromMillis(deps.ahoraMs()) }] }
+      : {};
     tx.update(ref, {
+      ...cierre,
       estado: arrancada ? 'enCurso' : 'creada', motivoPausa: FieldValue.delete(),
       // `reanudaciones` registra cuándo y por qué motivo, NO quién: este script no conoce ningún identificador del operador (declarado, PR-C ronda 4).
       reanudaciones: [...(c2.get('reanudaciones') ?? []), { en: Timestamp.fromMillis(deps.ahoraMs()), motivoPausa: c2.get('motivoPausa') ?? null }],
