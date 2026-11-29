@@ -1977,7 +1977,7 @@ function bmResolverModelo(c) {
   const medioPago = bmPreguntaMedioPago(p.textoCliente, c);
   const procedimiento = bmPreguntaProcedimiento(p.textoCliente) || medioPago === 'cargado';
   const pasaPorMedio = medioPago === 'otro' && !cambio && fijada.texto === '' && !enEntrega && !(f.derivadoMs > 0 && c.ahora - f.derivadoMs >= 0 && c.ahora - f.derivadoMs < BM_VENTANA_TRAS_DERIVAR_MS);
-  if (pasaPorMedio) return Object.assign(bmDerivar(c, 'quiere_hablar'), { lineas: lineas, entrega: entrega, cierre: cierre });
+  if (pasaPorMedio) return Object.assign(bmDerivar(c, 'quiere_hablar'), { lineas: lineas, entrega: entrega, cierre: cierre, sinVentana: true });   // avisa igual, pero no abre la ventana de 2 h (Andres, 28/11/2026)
   const afirmaDeMas = bloqueaVacio || typeof j.texto === 'string' && ((propuestaInvalida && /\b(?:agreg\w+|anad\w+|sume|sumamos|incluy\w+|anote|anotamos|puse|pusimos|inclui|separe\w*|reserv\w+|apart\w+|quedo en|esta en (?:tu|su) (?:pedido|carrito)|tienes? en (?:tu|su) (?:pedido|carrito))\b/.test(bmNorm(j.texto))) || (!entro && (bmAfirmaAgregado(j.texto, procedimiento) || (!procedimiento && bmMencionaPedidoSinHecho(j.texto, antes, c.vendibles)))) || (!cambio && (propuestaNoAgregada || bmDaPorHecho(j.texto))));
   let texto = (afirmaDeMas || enEntrega || ignoraQuiereHablar || comp.modoRechazado === true || comp.contradice === true || fijada.delSitio === true || fijada.ordenada === true || (fijada.quitada === true && fijada.texto === '')) ? (fijada.texto !== '' && !ignoraQuiereHablar && comp.modoRechazado !== true && comp.contradice !== true && fijada.delSitio !== true && fijada.ordenada !== true ? fijada.texto : bmTextoDeEstado(lineas, entrega, cierre, c, conBoton)) : (fijada.texto !== '' ? fijada.texto : textoModelo);
   // Un texto FIJO del código en la ruta sin pieza: si es el mismo que ya se envió, es un bucle y la segunda vez pasa con recepción (aviso + botón).
@@ -2211,7 +2211,7 @@ function bmResolver(c) {
   const p = c.plan;
   // Sin catálogo no se improvisa: un turno de conversación sin catálogo legible pasa con un vendedor (aviso + botón). El comprobante se coteja contra el cobro abierto, no contra el catálogo.
   if (p.tipo === 'modelo' && c.catalogo && c.catalogo.ok === false) { const d = bmDerivar(c, 'sin_configuracion'); d.alertaCatalogo = c.catalogo.alerta === true; d.motivoCatalogo = c.catalogo.motivo; return d; }
-  if (p.tipo === 'derivar') return bmDerivar(c, p.motivo);
+  if (p.tipo === 'derivar') return p.sinVentana === true ? Object.assign(bmDerivar(c, p.motivo), { sinVentana: true }) : bmDerivar(c, p.motivo);
   if (p.tipo === 'comprobante') return bmResolverComprobante(c);
   if (p.tipo === 'comprobante_alias') return bmResolverComprobanteAlias(c);
   if (p.tipo === 'alias_pedir') return bmResolverAliasPedir(c);
