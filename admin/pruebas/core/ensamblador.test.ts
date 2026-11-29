@@ -66,7 +66,7 @@ const moduloDe = (nodo: string): string => {
 };
 /** Marcadores declarados además de `Config base` (F3a, higiene). */
 const MARCADORES_DECLARADOS_APARTE: Record<string, Record<string, string>> = {
-  'clientes/demo-b/demo-b-venta-cobro.json': { 'Carrito del catálogo': 'REEMPLAZAR_' },
+  'clientes/demo-b/demo-b-venta-cobro.json': { 'Carrito del catálogo': 'REEMPLAZAR_', 'Entrega del receptor': 'REEMPLAZAR_RUTA_RECEPTOR_', 'Verificar firma con el receptor': 'REEMPLAZAR_' },
   'novuchat-onboarding.json': { '¿Es un mensaje?': 'REEMPLAZAR_' },
   'salida-de-persona.json': { 'Timbre': 'REEMPLAZAR_' },
 };
@@ -366,10 +366,10 @@ describe('6. Ningún módulo, prompt ni manifiesto contiene un valor real', () =
 
   it('hay módulos que revisar, y están donde el ensamblador los busca', () => {
     expect(TODOS.length).toBeGreaterThanOrEqual(18 + 5 + 2);
-    // `core/indicador/` trae el módulo común del «escribiendo…» (`.mjs`, `.d.mts`): tampoco es un módulo inyectable y SÍ se revisa. Igual `core/rafaga/` (la ráfaga: `.mjs`, `.d.mts` y su nodo `.js`).
+    // `core/indicador/` trae el módulo común del «escribiendo…» (`.mjs`, `.d.mts`): tampoco es un módulo inyectable y SÍ se revisa. Igual `core/receptor/` (la entrada del receptor: `.mjs`, `.d.mts`, la plantilla `.json`) e igual `core/rafaga/` (la ráfaga: `.mjs`, `.d.mts` y su nodo `.js`).
     // `modulos/catalogo-web/carrito-del-catalogo.mjs` es el ayudante del `construir.mjs` de cada flujo con catálogo web (nodo Webhook, inclusión de la validación y guardia): no es un módulo inyectable y SÍ se revisa.
     // `core/sin-agente/` trae también el armador de los flujos sin agente (`.mjs`, `.d.mts`): no son módulos inyectables, pero SÍ se revisan en busca de valores reales.
-    expect(TODOS.filter((p) => !p.includes('/core/sin-agente/') && !p.includes('/core/indicador/') && !p.includes('/core/rafaga/') && !p.includes('/modulos/catalogo-web/carrito-del-catalogo.mjs')).every((p) => /\.(js|md|json)$/.test(p))).toBe(true);
+    expect(TODOS.filter((p) => !p.includes('/core/sin-agente/') && !p.includes('/core/indicador/') && !p.includes('/core/rafaga/') && !p.includes('/core/receptor/') && !p.includes('/modulos/catalogo-web/carrito-del-catalogo.mjs')).every((p) => /\.(js|md|json)$/.test(p))).toBe(true);
   });
 
   it.each(REGLAS)('%s', (_nombre, regla) => {

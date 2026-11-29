@@ -18,6 +18,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { hallazgosDeLaRafaga, NODOS_DE_LA_RAFAGA } from '../../Flujos/src/core/rafaga/rafaga.mjs';
+import { conEntradaDelReceptor, doblesDelReceptor } from './lib/demo-b-mundo.ts';
 import { crearMundo, type Doble, type LlamadaDoble, type Mundo, type ResultadoTurno } from './lib/n8n-de-mentira.ts';
 import { codigoDe, ejecutar, leerFlujo, nodo, textoDeFlujo, type J } from './lib/flujo.ts';
 
@@ -96,11 +97,13 @@ function crear(o: Opciones = {}) {
     'Descargar medio': () => ({ descargado: true }),
     'Transcribir audio': () => ({ content: { parts: [{ text: 'quiero una hamburguesa' }] } }),
   };
-  const mundo: Mundo = crearMundo({
+  Object.assign(dobles, doblesDelReceptor(f)); // la entrada por el receptor (29/11/2026): el verificador responde «firma válida»
+  const mundoBase: Mundo = crearMundo({
     flujo: f, dobles, ahoraMs: AHORA,
     roles: { ingesta: ['Reportar mensaje (entrante)', 'Reportar mensaje (saliente)'], mensajes: ['Responder al cliente', 'Responder con botón'], avisos: ['Avisar al dueño', 'Avisar al dueño (transferencia)'] },
     configBase: { phoneNumberId: PID, numeroDueno: '59100000099', ...(o.base ?? {}) },
   });
+  const mundo = conEntradaDelReceptor(f, mundoBase);
   return { mundo, hilo, consultas, agente: ll, cambiarPanel: (p: () => J) => { panel = p; } };
 }
 
@@ -123,9 +126,9 @@ const hilo3 = (): Entrada[] => [...hilo2(), entrada('wamid.C', 'sin cebolla', T0
 
 // ===========================================================================
 
-describe('(1) La pieza está injertada como lo manda el manifiesto: 99 nodos, bien armada', () => {
-  it('99 nodos: 93 + los 4 de la ráfaga (+4 autorizado por Andres el 25/11/2026) + 2 del catálogo por código (+2 autorizado el 28/11/2026)', () => {
-    expect(f.nodes.length).toBe(99);
+describe('(1) La pieza está injertada como lo manda el manifiesto: 105 nodos, bien armada', () => {
+  it('105 nodos: 93 + los 4 de la ráfaga (+4 autorizado por Andres el 25/11/2026) + 2 del catálogo por código (+2 autorizado el 28/11/2026) + 6 de la entrada del receptor y su adaptador, menos el WhatsApp Trigger (29/11/2026)', () => {
+    expect(f.nodes.length).toBe(105);
     for (const n of NODOS_DE_LA_RAFAGA) expect(f.nodes.some((x) => x.name === n), n).toBe(true);
   });
 
