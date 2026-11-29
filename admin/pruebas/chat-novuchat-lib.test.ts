@@ -1067,7 +1067,10 @@ describe('los textos de respaldo y los mensajes que arma el código', () => {
   it('chMensajePlanes: con la imagen de la consola, las cifras de la consola, el Setup a medida solo si toca, y el cierre exacto', () => {
     const m = f('chMensajePlanes')(CFG, {});
     expect(m.payload.interactive.header).toEqual({ type: 'image', image: { link: CFG['archivoPlanes'].url } });
-    expect(m.texto).toBe('¡Claro! 😊 Setup estándar USD 65, pago único (configuración llave en mano y conexión a Meta). Planes mensuales (Impulso, Crecimiento, Pro) desde USD 25. ' + NOVUCHAT['precios'].incluye + ' ' + CIERRE_PRECIOS);
+    // Estándar 2.1: una viñeta por frase de precio (las mismas frases y cifras de antes); lo que incluyen y el cierre, en su propio párrafo
+    expect(m.texto).toBe('¡Claro! 😊\n\n• Setup estándar USD 65, pago único (configuración llave en mano y conexión a Meta).\n• Planes mensuales (Impulso, Crecimiento, Pro) desde USD 25.\n\n' + NOVUCHAT['precios'].incluye + '\n\n' + CIERRE_PRECIOS);
+    expect(m.texto.split('\n').filter((l: string) => l.startsWith('• '))).toHaveLength(2);
+    expect(f('chMensajePlanes')(CFG, { aMedida: true }).texto.split('\n').filter((l: string) => l.startsWith('• '))).toHaveLength(3);
     expect(f('chMensajePlanes')(CFG, { aMedida: true }).texto).toContain('Setup a medida desde USD 125.');
     expect(f('chMensajePlanes')(CFG, { repite: true }).texto).toMatch(/^¡Con gusto te los comparto otra vez!/);
     const tope = f('chMensajePlanes')(CFG, { tope: true });
@@ -1707,6 +1710,7 @@ describe('construir.mjs: lo versionado coincide con lo que se arma, y no escribe
     cpSync(join(aqui, '../../Flujos/src/core/texto/tipeo.js'), join(dir, 'flujos', 'src', 'core', 'texto', 'tipeo.js'));
     cpSync(join(aqui, '../../Flujos/src/core/texto/filtro-redaccion.js'), join(dir, 'flujos', 'src', 'core', 'texto', 'filtro-redaccion.js'));
     cpSync(join(aqui, '../../Flujos/src/core/texto/identidad.js'), join(dir, 'flujos', 'src', 'core', 'texto', 'identidad.js'));
+    cpSync(join(aqui, '../../Flujos/src/core/texto/parrafos.js'), join(dir, 'flujos', 'src', 'core', 'texto', 'parrafos.js'));
     mkdirSync(join(dir, 'flujos', 'src', 'core', 'conversacion'), { recursive: true });
     cpSync(join(aqui, '../../Flujos/src/core/conversacion/baja.js'), join(dir, 'flujos', 'src', 'core', 'conversacion', 'baja.js'));
     // El módulo crm (se INCLUYE, no se copia al flujo) y su adaptador de captación.
@@ -1784,10 +1788,11 @@ describe('lo común se incluye desde su fuente, byte a byte', () => {
       if (m[1]!.includes('+sesion')) { expect(js, `«${n.name}» no trae sesion.js (módulo común) tal cual`).toContain(SESION.trimEnd()); revisados++; }
       if (m[1]!.includes('+baja')) { expect(js, `«${n.name}» no trae core/conversacion/baja.js tal cual`).toContain(BAJA.trimEnd()); revisados++; }
       if (m[1]!.includes('+identidad')) { expect(js, `«${n.name}» no trae core/texto/identidad.js tal cual`).toContain(IDENTIDAD.trimEnd()); revisados++; }
+      if (m[1]!.includes('+parrafos')) { expect(js, `«${n.name}» no trae core/texto/parrafos.js tal cual`).toContain(readFileSync(join(aqui, '../../Flujos/src/core/texto/parrafos.js'), 'utf8').trimEnd()); revisados++; }
       if (m[1]!.includes('+tipeo')) { expect(js, `«${n.name}» no trae core/texto/tipeo.js tal cual`).toContain(TIPEO.trimEnd()); revisados++; }
     }
     expect(revisados).toBeGreaterThanOrEqual(3);
-    expect(marca('Armar mensajes')).toBe('@@todo+mensajes+filtro+tipeo+sesion+baja+identidad:nodos/armar-mensajes.js');
+    expect(marca('Armar mensajes')).toBe('@@todo+mensajes+filtro+tipeo+sesion+baja+identidad+parrafos:nodos/armar-mensajes.js');
     expect(marca('Armar turno')).toBe('@@todo+tipeo+sesion+baja:nodos/armar-turno.js');
   });
   it('la cadena de envío (enviar, respaldo en texto, reporte saliente) es la de `comun-sin-agente/src/envio.mjs`, injertada sin cambios', async () => {

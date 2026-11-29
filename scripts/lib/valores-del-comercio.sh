@@ -89,3 +89,23 @@ t = re.sub(r"rutasWhatsApp/[0-9]{6,25}", "rutasWhatsApp/<id>", t)
 sys.stdout.write(t)
 '
 }
+
+# ejecutar_nodo_aislado <script.mjs> [argumentos…]: corre un script de nodo desde admin/ con un entorno de LISTA BLANCA (seguimiento de la
+# revisión de #1162). Node no hereda NODE_OPTIONS, las variables TLS (NODE_EXTRA_CA_CERTS, NODE_TLS_REJECT_UNAUTHORIZED…), los proxies ni el
+# emulador: solo PATH, HOME, LANG, las credenciales y los ids de la lista blanca del entorno. Requiere haber llamado a resolver_proyecto
+# (deja GOOGLE_APPLICATION_CREDENTIALS, ID_PROD e ID_STG). Los ids nunca pasan por argv.
+ejecutar_nodo_aislado() {
+  local camino="$PATH" casa="$HOME" idioma="${LANG:-C.UTF-8}" adc="${GOOGLE_APPLICATION_CREDENTIALS:-}"
+  local stg="${GCP_PROJECT_ID_STAGING:-}" prod="${GCP_PROJECT_ID_PROD:-}" excl="${NOVUCHAT_TENANTS_EXCLUIDOS:-}" nodo="$NODO"
+  (
+    cd admin || exit 1
+    local v f
+    # shellcheck disable=SC2163  # se DESEXPORTA la variable cuyo nombre está en $v
+    while IFS= read -r v; do export -n "$v" 2>/dev/null || true; done < <(compgen -e)
+    while IFS= read -r f; do builtin unset -f "$f" 2>/dev/null || true; done < <(compgen -A function)
+    export PATH="$camino" HOME="$casa" LANG="$idioma" GOOGLE_APPLICATION_CREDENTIALS="$adc"
+    export GCP_PROJECT_ID_STAGING="$stg" GCP_PROJECT_ID_PROD="$prod"
+    if [[ -n "$excl" ]]; then export NOVUCHAT_TENANTS_EXCLUIDOS="$excl"; fi
+    exec "$nodo" "$@"
+  )
+}

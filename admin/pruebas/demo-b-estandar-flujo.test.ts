@@ -8,12 +8,13 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { codigoDe, ejecutar, expresion, leerFlujo, nodo, type J } from './lib/flujo.ts';
+import { codigoDe, ejecutar, expresion, leerFlujo, nodo, type Flujo, type J } from './lib/flujo.ts';
 import { crearDemoB, enlaceOk, panelSimulado, texto, toqueBoton, toqueFila, URL_CATALOGO } from './lib/demo-b-mundo.ts';
 import { RAIZ_REPO } from './core/fuente-vm';
 import { join } from 'node:path';
 
 const f = leerFlujo('clientes/demo-b/demo-b-venta-cobro.json');
+const ANTES_F = JSON.parse(readFileSync(new URL('./fixtures/demo-b-venta-cobro.main-congelado-2026-11-28.json', import.meta.url), 'utf8')) as Flujo; // el Demo B de main al 28/11/2026
 const y = (n: string) => nodo(f, n).position?.[1] ?? Number.NaN;
 const destinos = (n: string, salida = 0): string[] => (f.connections[n]?.['main']?.[salida] ?? []).map((e) => e.node);
 const leido = (r: { llamadas: { ingesta: J[] } }): string[] => r.llamadas.ingesta.filter((x) => x['direccion'] === 'saliente').map((x) => String(x['texto']));
@@ -94,7 +95,7 @@ describe('(2) Responde el código: el agente NO corre, y se paga lo mismo (un me
   it('(b) después del saludo NINGÚN mensaje lleva el botón: ni la lista, ni «Ver más», ni el toque, ni un «no figura» posterior, ni otro «hola»', () => {
     const w = crearDemoB(f);
     expect(tipos(w.mundo.turno(texto('Hola')))).toEqual(['button', 'cta_url']);
-    const sigue = [texto('qué tienen'), toqueBoton('ver:productos', 'Ver productos'), toqueFila('mas:cats:9', 'Ver más'), toqueFila('pro:h1', 'Hamburguesa doble'), texto('tienen pizzas'), texto('bebidas'), texto('Hola')];
+    const sigue = [texto('qué tienen'), toqueBoton('ver:productos', 'Ver productos'), toqueFila('mas:cats:9', 'Ver más'), toqueFila('pro:h1', 'Hamburguesa doble'), texto('quiero ver si tienen pizzas'), texto('bebidas'), texto('Hola')];
     for (const m of sigue) {
       const r = w.mundo.turno(m);
       expect(r.mensajes, JSON.stringify(m['messages'])).toHaveLength(1);
@@ -129,7 +130,7 @@ describe('(2) Responde el código: el agente NO corre, y se paga lo mismo (un me
   it('una categoría nombrada: lista de esa categoría; una que no figura: «no figura» con las categorías, sin llamar al modelo', () => {
     const w = crearDemoB(f);
     expect(leido(w.mundo.turno(texto('bebidas')))[0]).toMatch(/Bebidas/);
-    const r = w.mundo.turno(texto('tienen pizzas'));
+    const r = w.mundo.turno(texto('quiero ver si tienen pizzas'));
     expect(leido(r)[0]).toMatch(/"pizzas" no figura en nuestro catálogo/);
     expect(w.agente).toHaveLength(0);
   });
@@ -213,60 +214,64 @@ describe('(4) El agente y el código CONVIVEN: [ENVIAR_CATALOGO], la red de «no
     expect((r.mensajes[0]!.payload['interactive'] as J)['action']['parameters']['url']).toBe(URL_CATALOGO);
   });
 
-  /** Un turno que pasa por el agente con la salida dada; devuelve lo que el cliente recibió. */
-  const conAgente = (w: ReturnType<typeof crearDemoB>, cliente: string, agente: string) => {
-    w.cambiarModelo(() => agente);
-    const r = w.mundo.turno(texto(cliente));
-    return { r, tipos: tipos(r), leido: leido(r), niega: r.salidas['Procesar respuesta']?.[0]?.[0]?.['niegaCatalogo'] };
+  /** El MISMO guion en el Demo B de ANTES (copia congelada de main) y en el de AHORA, con el mismo modelo simulado; devuelve lo que el cliente leyó en cada turno. */
+  const guion = (flujo: Flujo, turnos: [string, string][], panel?: () => J) => {
+    const w = crearDemoB(flujo, panel ? { panel } : {});
+    return turnos.map(([cliente, agente]) => {
+      w.cambiarModelo(() => agente);
+      const r = w.mundo.turno(texto(cliente));
+      return { leido: leido(r).map((s) => s.replace(/\s*\n\n\s*/g, ' ')), interactivos: r.mensajes.filter((m) => m.payload['interactive'] !== undefined).length, agenteCorrio: r.ejecutados.has('AI Agent NovuChat') };
+    });
   };
-  const ENVIO = 'No hay costo de envío en la zona central. ¿Confirmas el pedido?';
+  const PEDIDO: [string, string] = ['quiero la hamburguesa doble', 'Anotado: 1 Hamburguesa doble. ¿Delivery o recoger?'];
+  const igualQueMain = (turnos: [string, string][], panel?: () => J) => {
+    const antes = guion(ANTES_F, turnos, panel);
+    const ahora = guion(f, turnos, panel);
+    expect(ahora.map((x) => x.leido)).toEqual(antes.map((x) => x.leido));
+    expect(ahora.every((x) => x.interactivos === 0 && x.agenteCorrio)).toBe(true); // el texto del agente solo: sin lista ni botón pegados
+  };
 
-  it('(i) F1 guion 1: «quiero la hamburguesa doble» → «cuánto es el envío» → «No hay costo de envío…» sale SIN lista ni botón, igual que main', () => {
-    const w = crearDemoB(f);
-    conAgente(w, 'quiero la hamburguesa doble', 'Anotado: 1 Hamburguesa doble. ¿Delivery o recoger?');
-    const e = conAgente(w, 'cuánto es el envío', ENVIO);
-    expect(e.niega).toBe(false);
-
-    expect(e.leido[0]).toBe('No hay costo de envío en la zona central.\n\n¿Confirmas el pedido?');
-    expect(JSON.stringify(e.r.mensajes.map((m) => m.payload))).not.toMatch(/cta_url|list|Toca el botón|http/);
+  it('PARIDAD: un texto del agente con una negación sale IGUAL que en main (sin lista ni botón), también las frases de la compuerta (R1)', () => {
+    igualQueMain([PEDIDO, ['cuánto es el envío', 'No hay costo de envío en la zona central. ¿Confirmas el pedido?'],
+      ['y la gaseosa', 'La gaseosa no está incluida, va aparte. ¿Confirmas el pedido?'], ['y las papas', 'No hay recargo por las papas fritas. ¿Confirmas el pedido?'],
+      ['quiero hablar con el dueño', 'El dueño no está disponible ahora.'], ['tienen sucursal en Cochabamba', 'No tenemos sucursal en Cochabamba.'],
+      ['dame un minuto', 'No encuentro eso en nuestro catálogo.'], ['dame un minuto', 'No tenemos hamburguesas dobles hoy.']]);
   });
-
-  it('(ii) F1 guion 2: «No tenemos pago con tarjeta» sale sin catálogo ni botón, y TAMBIÉN con el QR pendiente', () => {
-    const w = crearDemoB(f);
-    const a = conAgente(w, 'aceptan tarjeta', 'No tenemos pago con tarjeta: el cobro es por QR. ¿Confirmas el pedido?');
-    expect(a.niega).toBe(false);
-    expect(a.leido[0]).not.toMatch(/Toca el botón|catálogo/);
-    expect(JSON.stringify(a.r.mensajes.map((m) => m.payload))).not.toContain('cta_url');
-    const p = crearDemoB(f, { panel: () => panelSimulado({}, { pendiente: true, monto: 35 }) });
-    const b = conAgente(p, 'aceptan tarjeta', 'No tenemos pago con tarjeta: el cobro es por QR. ¿Confirmas el pedido?');
-    expect(b.niega).toBe(false);
-    expect(JSON.stringify(b.r.mensajes.map((m) => m.payload))).not.toContain('cta_url');
-    // Y con QR pendiente la red NUNCA actúa, ni siquiera con una negación de producto (decisión Q2).
-    const c = conAgente(p, 'quiero gorras', 'No tenemos gorras.');
-    expect(c.niega).toBe(false);
+  it('(i) F1: «quiero la hamburguesa doble» → «cuánto es el envío» → «No hay costo de envío…»: igual que main', () => {
+    igualQueMain([PEDIDO, ['cuánto es el envío', 'No hay costo de envío en la zona central. ¿Confirmas el pedido?']]);
   });
-
-  it('(iii) F1 guion 3: «Hola» → «cuánto es el envío» → «aceptan tarjeta» = UN solo cta_url; y tras el saludo una negación legítima («no tenemos gorras») sale SIN cta_url', () => {
+  it('(ii) F1: «No tenemos pago con tarjeta» igual que main, también con QR PENDIENTE', () => {
+    igualQueMain([['aceptan tarjeta', 'No tenemos pago con tarjeta: el cobro es por QR. ¿Confirmas el pedido?']]);
+    igualQueMain([['aceptan tarjeta', 'No tenemos pago con tarjeta: el cobro es por QR. ¿Confirmas el pedido?'], ['quiero gorras', 'No tenemos gorras.']], () => panelSimulado({}, { pendiente: true, monto: 35 }));
+  });
+  it('(iii) F1: «Hola» → envío → tarjeta → «no tenemos gorras» = 1 solo cta_url (el del saludo); lo demás sale con el texto del agente', () => {
     const w = crearDemoB(f);
-    const s = w.mundo.turno(texto('Hola'));
-    const todos = [s.mensajes];
-    todos.push(conAgente(w, 'cuánto es el envío', ENVIO).r.mensajes);
-    todos.push(conAgente(w, 'aceptan tarjeta', 'No tenemos pago con tarjeta. ¿Confirmas?').r.mensajes);
-    const g = conAgente(w, 'quiero gorras', 'No tenemos gorras por ahora.');
-    expect(g.niega).toBe(true); // es una negación de producto: la red la reconoce
-    todos.push(g.r.mensajes);
-    expect(g.leido[0]).toBe('No tenemos gorras por ahora.'); // pero el botón ya salió: sale el texto del agente solo
+    const todos = [w.mundo.turno(texto('Hola')).mensajes];
+    for (const [c, a] of [['cuánto es el envío', 'No hay costo de envío. ¿Confirmas?'], ['aceptan tarjeta', 'No tenemos pago con tarjeta. ¿Confirmas?'], ['quiero gorras', 'No tenemos gorras por ahora.']] as const) {
+      w.cambiarModelo(() => a);
+      const r = w.mundo.turno(texto(c));
+      expect(leido(r)[0]).toBe(a.replace(/\. ¿/, '.\n\n¿'));
+      todos.push(r.mensajes);
+    }
     expect(todos.flat().filter((m) => (m.payload['interactive'] as J | undefined)?.['type'] === 'cta_url')).toHaveLength(1);
   });
-
-  it('positivos: «no encuentro eso en nuestro catálogo» dispara; negar un producto que SÍ existe en el catálogo dispara; «no hay problema» no', () => {
-    const w = crearDemoB(f);
-    expect(conAgente(w, 'quiero algo rico', 'No encuentro eso en nuestro catálogo.').niega).toBe(true);
-    expect(conAgente(w, 'dame un minuto', 'No tenemos hamburguesas dobles hoy.').niega).toBe(true);
-    expect(conAgente(w, 'dame un minuto', 'No tenemos nada de Bebidas.').niega).toBe(true);
-    expect(conAgente(w, 'dame un minuto', 'No hay problema, tómate tu tiempo.').niega).toBe(false);
-    expect(conAgente(w, 'dame un minuto', 'No hay costo de envío, pero tenemos hamburguesas.').niega).toBe(false);
+  it('[ENVIAR_CATALOGO] del agente sigue funcionando como en main: el agente lo marca y sale el enlace en un solo mensaje', () => {
+    const w = crearDemoB(f, { modelo: () => 'Mira nuestro catálogo. [ENVIAR_CATALOGO]' });
+    const r = w.mundo.turno(texto('algo para regalar'));
+    expect(r.mensajes).toHaveLength(1);
+    expect(r.salidas['Procesar respuesta']?.[0]?.[0]?.['pedirCatalogo']).toBe(true);
   });
+  // R2 (29/11/2026): las preguntas por el negocio van al agente, como en main.
+  for (const pregunta of ['hay descuento?', 'hay recargo?', 'tienen wifi?', 'hay estacionamiento?', 'tienen mesas?', 'hay mínimo de compra?']) {
+    it(`R2: «${pregunta}» va al agente (porCodigo=false), a mitad de pedido y sin él`, () => {
+      const w = crearDemoB(f, { modelo: () => 'Eso lo respondo yo.' });
+      w.mundo.turno(texto('quiero la hamburguesa doble'));
+      const r = w.mundo.turno(texto(pregunta));
+      expect(r.salidas['Catálogo por código']?.[0]?.[0]?.['porCodigo']).toBe(false);
+      expect(r.ejecutados.has('AI Agent NovuChat')).toBe(true);
+      expect(JSON.stringify(r.mensajes.map((m) => m.payload))).not.toContain('no figura');
+    });
+  }
 
   it('sin enlace (el catálogo web apagado): la lista sale SIN botón y sin «http»; no se promete nada', () => {
     const w = crearDemoB(f, { enlace: () => ({ statusCode: 409, body: { error: 'catalogo web apagado' } }) });

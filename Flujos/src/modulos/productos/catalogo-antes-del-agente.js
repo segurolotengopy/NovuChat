@@ -37,6 +37,8 @@ const cpcDetalle = (nombre, precio) => nombre + ': ' + precio + '.\n\n¿Cuántas
 // PROVISIONAL (guion de Silvana)
 const CPC_REMISION_CHAT = 'Dime cuál buscas y te lo muestro.';
 
+// Un verbo de PEDIR (no de preguntar si hay): decide por estructura si «sin categoria» es un pedido del cliente.
+const CPC_VERBO_DE_PEDIDO = /\b(?:quiero|quisiera|queria|necesito|busco|buscando|dame|deme|damelo|me das|me da|me daria|mandame|enviame|pasame|muestrame|muestreme|mostrar|muestra|ver|veo|comprar|compro)\b/;
 const cpcFalsos = (v) => v === undefined || v === null || v === '' || v === false || v === 0 || v === '{}' || v === '[]' || v === 'null' || v === 'no';
 // Un pedido en curso: cualquier valor no vacio de `pedido` / `pedidoEnCurso`, o un cobro pendiente.
 const cpcHayPedido = (it) => {
@@ -114,6 +116,9 @@ const cpcDecidir = (it) => {
     return l ? sale(l, texto) : no;
   }
   if (it_.tipo === 'sin_categoria') {
+    // UN OBJETO QUE NO ES PRODUCTO NI CATEGORIA CONOCIDA solo se contesta por codigo si el cliente PIDIO algo con un verbo de pedido («quiero pizzas», «dame
+    // gorras», «muéstrame…»). «¿hay descuento?», «¿tienen wifi?», «¿hay recargo?» son preguntas por el negocio, no pedidos del catalogo: van al agente (29/11/2026).
+    if (!CPC_VERBO_DE_PEDIDO.test(icNormalizar(texto))) return no;
     const l = icMensajeLista(vendibles, monto, { faltan: it_.faltan });
     return l ? sale(l, texto) : no;
   }

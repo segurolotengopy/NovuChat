@@ -11,6 +11,7 @@
  *
  * CLAVE DE LA BAJA (declarada, M2): `wa_` seguido de los dígitos de `messages[0].from`, tal cual llegan (sin `+` ni espacios
  * internos). Una variante sin el 591 sería OTRA clave. La lista que arme el PR-C debe usar exactamente ese formato.
+ * La lista del PR-C usa `claveDeContacto` (`wa_<dígitos>`) para la baja y para la conversación (M2).
  *
  * QUÉ CUENTA COMO RESPUESTA A LA CAMPAÑA (PR-B, 27/11/2026, decisiones E3 y E8 de `NOVUCHAT_plan-correcciones-1140`).
  * El servidor sabe qué campaña se le envió a cada persona: `confirmarSalida` escribe `conversaciones/{wa_tel}.campanaEnviada
@@ -24,7 +25,8 @@
  *   5. «no» escrito (`esNoEscritoDeCampana`): con cita, o como primera respuesta dentro de las 24 h del envío;
  *   6. nada de lo anterior: `no_aplica` y no se escribe nada.
  * Un `campana_respuesta` SIN `respuestaPor` (el flujo vivo, que solo lo emite desde un botón) se trata, si es «no», como payload
- * (nunca se pierde mientras el chat no se republique) y, si es «sí», como «texto» (la lectura estricta: nunca responde).
+ * (nunca se pierde mientras el chat no se republique) y, si es «sí», como «texto» (la lectura estricta: nunca responde). Un
+ * `respuestaPor` presente pero fuera de la lista NO es «ausente»: se trata como «texto».
  *
  * Idempotente y sin pisar: si la baja ya existe NO se reescribe (`desde` conserva el instante de la primera). Con una
  * respuesta aplicada se anota además `campanaRespuesta: { campanaId, respuesta, en, idMetaEntrante? }` en la conversación (la
@@ -34,6 +36,8 @@
  * escribe; quien la llama tiene que invocarla antes de su primera escritura de la transacción.
  */
 import { Timestamp, type DocumentReference, type Transaction } from 'firebase-admin/firestore';
+// Ciclo declarado: `salidaCampana.ts` importa `CAMPANA_ID` de aquí; ambos solo usan lo del otro dentro de funciones, nunca al cargar.
+import { escribirPlanDeNo, planDeNoDeCampana, type PlanDeNo } from './salidaCampana.js';
 
 /** El identificador de una campaña saliente: minúsculas, dígitos y guiones, de 3 a 40. */
 export const CAMPANA_ID = /^[a-z0-9-]{3,40}$/;
@@ -137,7 +141,8 @@ export function resolverRespuestaDeCampana(
   }
   // Sin `respuestaPor` (el flujo vivo, que solo emite `campana_respuesta` desde un botón de Meta): un «no» vale como payload, para
   // que nunca se pierda entre el despliegue de las Functions y la republicación del chat; un «sí» sigue estricto (texto).
-  const por: RespuestaPor = respuestaPorValida(e.por) ? e.por : (respuesta === 'no' ? 'payload' : 'texto');
+  // Un `respuestaPor` PRESENTE pero inválido NO es «ausente»: cae en el camino estricto ('texto'), nunca en el de la baja segura.
+  const por: RespuestaPor = respuestaPorValida(e.por) ? e.por : (e.por === undefined && respuesta === 'no' ? 'payload' : 'texto');
   const h = hechosDeCampana(conv, e.contextoId, ahoraMs);
   const propio = campanaIdValido(e.campanaId) ? e.campanaId : null;
   const id = propio ?? h.campanaId;
@@ -179,6 +184,13 @@ export async function aplicarRespuestaDeCampana(
   if (d.decision === 'invalida' || d.decision === 'no_aplica') return d.decision;
   if (d.decision === 'reintento') return d.respuesta === 'no' ? 'ya_baja' : 'respuesta';
   const existente = d.respuesta === 'no' ? await tx.get(refBaja) : null;
+  // LA PAUSA POR «NO» ES DEL SERVIDOR (28/11/2026): una baja NUEVA suma `no` a la campaña y, si supera `pausaNoPct`, la pausa y quita
+  // el puntero, todo en esta transacción. Las lecturas van aquí, antes de toda escritura. Con `soloBaja` (comercio suspendido) no se toca
+  // la campaña: no sale nada de todos modos. Un «No» sin id de campaña válido (`campanaId` null) da la baja y no cuenta en ninguna.
+  let plan: PlanDeNo | null = null;
+  if (existente !== null && !existente.exists && opciones.soloBaja !== true && d.campanaId !== null) {
+    plan = await planDeNoDeCampana(tx, refConv.firestore, refConv.parent.parent!.id, d.campanaId);
+  }
   if (opciones.soloBaja !== true) {
     const idMetaEntrante = contextoIdValido(datos.idMetaEntrante) ? { idMetaEntrante: datos.idMetaEntrante } : {};
     tx.set(refConv, { campanaRespuesta: { campanaId: d.campanaId, respuesta: d.respuesta, en: ahora, ...idMetaEntrante } }, { merge: true });
@@ -186,5 +198,6 @@ export async function aplicarRespuestaDeCampana(
   if (existente === null) return 'respuesta';
   if (existente.exists) return 'ya_baja';
   tx.create(refBaja, { canal: 'whatsapp', origen: 'boton_campana', campanaId: d.campanaId, desde: ahora });
+  if (plan !== null) escribirPlanDeNo(tx, plan);
   return 'baja';
 }

@@ -78,6 +78,7 @@ export GCP_PROJECT_ID_STAGING="$ID_STG" GCP_PROJECT_ID_PROD="$ID_PROD"
 DIR=""
 ARGS=(--entorno "$ENTORNO" --tenant "$TENANT")
 if (( ACTIVAR )); then ARGS+=(--activar); fi
+if (( ACEPTA_NOTA )); then ARGS+=(--novutienda-acepta-nota); fi
 if (( DESACTIVAR )); then ARGS+=(--desactivar); fi
 if (( REVERTIR )); then ARGS+=(--revertir --respaldo "$RESPALDO_REVERTIR"); fi
 if (( APLICAR )); then
@@ -90,7 +91,8 @@ if (( APLICAR )); then
 fi
 
 set +e
-( cd admin && "$NODO" scripts/modulos/pedidos/fijar-nota-novutienda.mjs "${ARGS[@]}" 2>&1 ) | filtrar_valores "$ID_PROD" "$ID_STG"
+# Ctrl-C le llega a Node (avisa en qué punto quedó y la ruta del respaldo): el filtro lo ignora. Node corre con entorno de lista blanca.
+ejecutar_nodo_aislado scripts/modulos/pedidos/fijar-nota-novutienda.mjs "${ARGS[@]}" 2>&1 | { trap '' INT; filtrar_valores "$ID_PROD" "$ID_STG"; }
 ESTADOS=("${PIPESTATUS[@]}")
 set -e
 if [[ -n "$DIR" ]]; then

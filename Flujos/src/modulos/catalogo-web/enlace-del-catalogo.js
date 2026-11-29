@@ -187,11 +187,6 @@ const marcarOfrecido = (mem, from) => {
     claves.sort((a, b) => Number(mem[a]) - Number(mem[b])).slice(0, claves.length - 500).forEach((k) => { delete mem[k]; });
   }
 };
-// Las palabras del cliente sin relleno, para el «"X" no figura» cuando el agente negó el catálogo.
-const RELLENO_NIEGA = /^(que|q|cual|cuales|tienen|tienes|tiene|venden|vendes|hay|manejan|ofrecen|quiero|quisiera|necesito|dame|dime|me|mi|un|una|unos|unas|el|la|los|las|de|del|por|para|con|y|o|a|en|favor|porfa|hola|buenas|algo|alguna|algun|ver|mostrar|muestra|muestras|mandame|pasame|si|no|es|se|su|sus|lo|le|les|al|esta|este|esa|ese|catalogo|catalogos|productos|producto|lista|listado|todo|todos)$/;
-const palabrasDelCliente = (texto) => String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-  .replace(/[^a-z0-9ñ ]+/g, ' ').split(' ').filter((w) => w.length >= 3 && !RELLENO_NIEGA.test(w)).slice(0, 3);
-
 const sinAnuncios = (texto) => {
   const oraciones = String(texto).split(/(?<=[.!?…])\s+/).filter((o) => o.trim() !== '');
   const quedan = oraciones.filter((o) => !ANUNCIA_ENLACE.test(o));
@@ -230,31 +225,14 @@ for (let i = 0; i < entradas.length; i++) {
   let extra = {};
   const hayBoton = typeof cwConBotonCatalogo === 'function' && typeof cmTexto === 'function';
   const delCodigo = prev.mensajeCodigo && typeof prev.mensajeCodigo === 'object' && prev.mensajeCodigo.payload ? prev.mensajeCodigo : null;
-  const niega = prev.niegaCatalogo === true && !delCodigo && hayBoton && typeof icMensajeLista === 'function';
 
   // SE MIDE UNA SOLA VEZ Y SIRVE PARA LAS DOS RAMAS: con enlace decide que NO
   // se repite; sin enlace, que se quita.
   const yaAnuncia = ANUNCIA_ENLACE.test(delAgente);
 
-  // EL CODIGO RESPONDIO («Catálogo por código») O EL AGENTE NEGO EL CATALOGO («Procesar respuesta» emitio `niegaCatalogo`): el mensaje es el de
-  // la lista; con enlace, el boton «Ver catálogo» sale UNA vez por conversacion (aparte de la lista) y sin enlace no hay boton ni «http».
-  let armado = null;
-  if (hayBoton && (delCodigo || niega)) {
-    armado = delCodigo;
-    if (!armado) {
-      let vendibles = [];
-      try { vendibles = JSON.parse(String(prev.vendiblesCatalogo || '[]')); } catch (e) { vendibles = []; }
-      const cifra = (c) => { const n = Math.round(Number(c)) / 100; return String(prev.moneda || 'Bs') + ' ' + (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',')); };
-      const textoCliente = String(prev.textoDelTurno || prev.userInput || '');
-      let faltan = [];
-      if (typeof icIntencion === 'function') {
-        const intento = icIntencion(textoCliente, vendibles);
-        faltan = intento.tipo === 'listado' ? [] : (intento.faltan.length ? intento.faltan : palabrasDelCliente(textoCliente));
-      }
-      const l = Array.isArray(vendibles) && vendibles.length ? icMensajeLista(vendibles, cifra, faltan.length ? { faltan } : {}) : null;
-      if (l) armado = { payload: l.payload, texto: l.texto, respaldo: l.respaldo };
-    }
-  }
+  // EL CODIGO RESPONDIO («Catálogo por código»): el mensaje es el de la lista; con enlace, el boton «Ver catálogo» sale UNA vez por conversacion y sin enlace no
+  // hay boton ni «http». Cuando responde el agente, su texto sale como siempre (sin lista ni boton pegados).
+  const armado = hayBoton && delCodigo ? delCodigo : null;
   if (armado) {
     const from = String(prev.from || '');
     const mem = memoriaBoton();
@@ -269,13 +247,8 @@ for (let i = 0; i < entradas.length; i++) {
     }
     texto = ms[0].texto;
     extra = { mensajeCodigo: ms[0], mensajeBotonAparte: ms[1] || null, mensajesCodigo: ms };
-    avisos.push(delCodigo ? 'catalogo_por_codigo' : 'catalogo_negado_por_codigo');
+    avisos.push('catalogo_por_codigo');
     if (!url) avisos.push('catalogo_sin_enlace');
-  } else if (url && prev.niegaCatalogo === true && !delCodigo && hayBoton && yaOfrecido(memoriaBoton(), String(prev.from || ''))) {
-    // LA RED DE «NUNCA NEGAR EL CATALOGO» RESPETA «UNA VEZ» (29/11/2026): si el boton «Ver catálogo» ya salio en esta conversacion, la respuesta del agente
-    // sale tal cual, SIN invitacion ni boton.
-    texto = delAgente;
-    avisos.push('catalogo_negado_sin_boton');
   } else if (url) {
     // EL NODO NO REPITE LO QUE EL AGENTE YA DIJO (23/09/2026). Lo que recibio
     // Andres fue «…en el enlace del catálogo que te compartimos.» y, pegado

@@ -35,7 +35,7 @@ const correr = (o: { codigo?: string; previo?: J; nodo?: string; cuerpo?: J; mun
 };
 
 describe('Enlace del catálogo: la lista del código y el botón «una vez por conversación»', () => {
-  it('la primera lista lleva el botón aparte; la segunda, el «Ver más» y un «no figura» posterior salen SIN botón', () => {
+  it('la primera lista lleva el botón aparte; la segunda sale SIN botón', () => {
     const m = mundo();
     const uno = correr({ mundo: m, previo: previo({ mensajeCodigo: lista() }) });
     expect(uno.mensajesCodigo).toHaveLength(2);
@@ -44,10 +44,6 @@ describe('Enlace del catálogo: la lista del código y el botón «una vez por c
     const dos = correr({ mundo: m, previo: previo({ mensajeCodigo: lista() }) });
     expect(dos.mensajesCodigo).toHaveLength(1);
     expect(dos.mensajeBotonAparte).toBeNull();
-    const tres = correr({ mundo: m, nodo: 'Procesar respuesta', previo: previo({ niegaCatalogo: true, userInput: 'tienen drones?', respuesta: 'No tenemos drones.' }) });
-    expect(tres.mensajesCodigo).toHaveLength(1);
-    expect(tres.mensajeCodigo.texto).toContain('"drones" no figura en nuestro catálogo');
-    expect(JSON.stringify(tres.mensajeCodigo)).not.toContain('http');
   });
   it('otro cliente (otro número) vuelve a recibir el botón en su primera lista', () => {
     const m = mundo();

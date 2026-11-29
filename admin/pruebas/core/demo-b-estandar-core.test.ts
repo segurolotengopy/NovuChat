@@ -99,55 +99,18 @@ const PROCESAR = leer('Flujos/src/core/venta/procesar-respuesta.js');
 const ENT = { from: '59100000011', numeroDueno: '59100000022', nombreNegocio: 'Tienda', userInput: 'hola', cobroPendiente: 'no', moneda: 'Bs' };
 const procesar = (output: string | undefined, ent: J = {}, item: J = {}): J =>
   correr(PROCESAR, [output === undefined ? { error: 'x', ...item } : { output, ...item }], { 'Normalizar entrada': [{ ...ENT, ...ent }] }, true)[0]!;
-describe('procesar-respuesta (venta): red «nunca negar el catálogo»', () => {
-  // Desde el 29/11/2026 la red decide por CÓDIGO contra el catálogo y lo que pidió el cliente (no por frases del agente): estos casos traen su contexto.
-  const VENDIBLES = JSON.stringify([{ id: 'b1', nombre: 'Billetera negra', area: 'Accesorios', precioCentavos: 10000 }, { id: 't1', nombre: 'Televisor', area: 'Electro', precioCentavos: 90000 }]);
-  const CASOS: [string, string][] = [
-    ['No encuentro eso en nuestro catálogo.', 'quiero algo'], ['Lo siento, no tenemos televisores.', 'hola'], ['Ese producto no figura en el catálogo.', 'hola'],
-    ['Por ahora no hay billeteras negras.', 'hola'], ['No lo encontré, perdona.', 'quiero una billetera'], ['No tenemos gorras.', 'quiero gorras'],
-  ];
-  for (const [frase, cliente] of CASOS) {
-    it(`«${frase}» (cliente: «${cliente}») pide el catálogo`, () => {
-      const r = procesar(frase, { vendiblesCatalogo: VENDIBLES, userInput: cliente });
-      expect(r['niegaCatalogo']).toBe(true);
-      expect(r['pedirCatalogo']).toBe(true);
-      expect(r['avisos']).toContain('negacion_catalogo');
-    });
-  }
-  it('negada: negar un servicio o una condición de venta («no hay costo de envío», «no tenemos pago con tarjeta») NO la activa, ni con el cliente pidiendo algo', () => {
-    for (const [t, c] of [['No hay costo de envío en la zona central. ¿Confirmas?', 'quiero la billetera negra'], ['No tenemos pago con tarjeta: el cobro es por QR.', 'aceptan tarjeta'], ['No hay costo de envío, pero tenemos billeteras.', 'cuánto es el envío']] as const) {
-      const r = procesar(t, { vendiblesCatalogo: VENDIBLES, userInput: c });
-      expect(r['niegaCatalogo'], t).toBe(false);
+describe('procesar-respuesta (venta): el texto del agente con una negación sale como en main (sin red de «nunca negar el catálogo», 29/11/2026)', () => {
+  it('negada: una negación del agente NO pide el catálogo ni emite `niegaCatalogo`', () => {
+    for (const t of ['No hay costo de envío en la zona central. ¿Confirmas?', 'No tenemos televisores.', 'No encuentro eso en nuestro catálogo.', 'La gaseosa no está incluida, va aparte.', 'No hay problema.']) {
+      const r = procesar(t, { userInput: 'quiero televisores' });
       expect(r['pedirCatalogo'], t).toBe(false);
+      expect(r['niegaCatalogo'], t).toBeUndefined();
+      expect(r['avisos'], t).not.toContain('negacion_catalogo');
     }
   });
-  it('negada: con cobro pendiente la red NUNCA actúa (decisión Q2), aunque niegue un producto que existe', () => {
-    const r = procesar('No tenemos televisores.', { vendiblesCatalogo: VENDIBLES, userInput: 'quiero un televisor', cobroPendiente: 'si' });
-    expect(r['niegaCatalogo']).toBe(false);
-  });
-  it('negada: «no hay problema», «no hay apuro» y un texto normal NO la activan', () => {
-    for (const t of ['Claro, no hay problema. ¿Cuál prefieres?', 'No hay apuro, tómate tu tiempo.', 'Tenemos billeteras desde Bs 100.']) {
-      const r = procesar(t);
-      expect(r['niegaCatalogo']).toBe(false);
-      expect(r['pedirCatalogo']).toBe(false);
-      expect(r['avisos']).not.toContain('negacion_catalogo');
-    }
-  });
-  it('negada: con QR, confirmación, transferencia o fallo NO se pide el catálogo', () => {
-    for (const t of ['No tenemos ese color. [ENVIAR_QR]', 'No encuentro eso. [PEDIDO_CONFIRMADO]', 'No lo tenemos. [TRANSFERIR]']) {
-      const r = procesar(t);
-      expect(r['niegaCatalogo']).toBe(false);
-      expect(r['pedirCatalogo']).toBe(false);
-    }
-    const f = procesar(undefined);
-    expect(f['falloModelo']).toBe(true);
-    expect(f['niegaCatalogo']).toBe(false);
-    expect(f['pedirCatalogo']).toBe(false);
-  });
-  it('[ENVIAR_CATALOGO] sigue pidiendo el catálogo sin marcar la negación', () => {
+  it('[ENVIAR_CATALOGO] sigue pidiendo el catálogo exacto como en main', () => {
     const r = procesar('Mira nuestro catálogo. [ENVIAR_CATALOGO]');
     expect(r['pedirCatalogo']).toBe(true);
-    expect(r['niegaCatalogo']).toBe(false);
   });
 });
 describe('procesar-respuesta (venta): párrafos', () => {
