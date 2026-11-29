@@ -21,6 +21,18 @@ necesidad de un cliente nazca como módulo con bandera desde la primera vez.
 **Cada cliente tiene su flujo propio**, en `Flujos/clientes/<tenant>/`, y es
 una zona aparte de la de los datos (fila «Flujo de cliente» de `CLAUDE.md`).
 
+**Corrección del 29/11/2026 (Andres): todo cliente usa la nueva arquitectura.**
+La frase anterior queda sin efecto como regla por defecto. El asistente de un
+cliente se arma con los módulos y piezas comunes (`Flujos/src/`) más los datos
+de su tenant; el alta es por datos, con meta de 48 horas desde que llegan y el
+Estándar como lista de aceptación. Código propio de un cliente es una excepción
+que Andres aprueba con un botón que dice literalmente «NO VOY A USAR LA NUEVA
+ARQUITECTURA» (sin formas ambiguas), declarada en su `PROPIO.md` y en
+`Flujos/clientes/codigo-propio.json`, que hace cumplir
+`admin/pruebas/core/codigo-propio.test.ts`. El texto vigente es el de
+`CLAUDE.md`; lo que sigue describe cómo se compone el armado y qué núcleo
+incluye siempre.
+
 ## El flujo de un cliente (Andres, 09/10/2026)
 
 - **Composición propia + núcleo común obligatorio.** El flujo se compone de las
