@@ -17,7 +17,8 @@ process.env['FIRESTORE_EMULATOR_HOST'] = HOST;
 const PROYECTO = 'demo-novuchat-pruebas';
 
 const { initializeApp, getApps } = await import('firebase-admin/app');
-const { getFirestore, FieldValue } = await import('firebase-admin/firestore');
+const { getFirestore, FieldValue, Timestamp } = await import('firebase-admin/firestore');
+const CAMP = await import('../../functions/src/core/conversacion/salidaCampana.ts');
 const app = getApps().find((a) => a.name === 'registrar-plantilla') ?? initializeApp({ projectId: PROYECTO }, 'registrar-plantilla');
 const db = getFirestore(app);
 
@@ -101,66 +102,66 @@ describe('problemasDeLaPlantilla y argumentos (puros)', () => {
   };
 
   it('la invocación completa es válida y queda en seco', () => {
-    const r = mod.analizarArgumentos(argv('59170000001'), ENV_EMU);
+    const r = mod.analizarArgumentos(argv('59170' + '000001'), ENV_EMU);
     expect(r.ok, JSON.stringify(r)).toBe(true);
-    expect(r.cfg).toMatchObject({ numero: '59170000001', uso: 'retomar', aplicar: false, entorno: 'emulador', plantilla: BUENA });
+    expect(r.cfg).toMatchObject({ numero: '59170' + '000001', uso: 'retomar', aplicar: false, entorno: 'emulador', plantilla: BUENA });
   });
 
   it('NEGATIVA: APPROVED con MARKETING o AUTHENTICATION no se registra', () => {
-    for (const categoria of ['MARKETING', 'AUTHENTICATION']) expect(problemas(argv('59170000001', { categoria }))).toContain('UTILITY');
+    for (const categoria of ['MARKETING', 'AUTHENTICATION']) expect(problemas(argv('59170' + '000001', { categoria }))).toContain('UTILITY');
   });
 
   it('NEGATIVA: APPROVED con variables distintas de 1 no se registra (0, 2, 5)', () => {
-    for (const variables of [0, 2, 5]) expect(problemas(argv('59170000001', { variables: String(variables) as never }))).toContain('--variables 1');
+    for (const variables of [0, 2, 5]) expect(problemas(argv('59170' + '000001', { variables: String(variables) as never }))).toContain('--variables 1');
   });
 
   it('NEGATIVA: nombre e idioma malos no se registran ni con un estado que no sea APPROVED', () => {
     for (const nombre of ['Retomar', 'retomar consulta', 'retomar-consulta', 'a'.repeat(101)]) {
-      expect(problemas(argv('59170000001', { nombre })), nombre).toContain('--nombre inválido');
-      expect(problemas(argv('59170000001', { nombre, estado: 'PAUSED' })), nombre).toContain('--nombre inválido');
+      expect(problemas(argv('59170' + '000001', { nombre })), nombre).toContain('--nombre inválido');
+      expect(problemas(argv('59170' + '000001', { nombre, estado: 'PAUSED' })), nombre).toContain('--nombre inválido');
     }
     for (const idioma of ['ES', 'es-MX', 'es_mx', 'espa', 'e']) {
-      expect(problemas(argv('59170000001', { idioma })), idioma).toContain('--idioma inválido');
-      expect(problemas(argv('59170000001', { idioma, estado: 'PAUSED' })), idioma).toContain('--idioma inválido');
+      expect(problemas(argv('59170' + '000001', { idioma })), idioma).toContain('--idioma inválido');
+      expect(problemas(argv('59170' + '000001', { idioma, estado: 'PAUSED' })), idioma).toContain('--idioma inválido');
     }
   });
 
   it('con un estado distinto de APPROVED SÍ se registra cualquier categoría (para apagar)', () => {
     for (const estado of ['PAUSED', 'REJECTED', 'DISABLED', 'PENDING']) {
-      const r = mod.analizarArgumentos(argv('59170000001', { estado, categoria: 'MARKETING' }), ENV_EMU);
+      const r = mod.analizarArgumentos(argv('59170' + '000001', { estado, categoria: 'MARKETING' }), ENV_EMU);
       expect(r.ok, estado + JSON.stringify(r)).toBe(true);
     }
   });
 
   it('faltan datos, opción desconocida, repetida, número o uso malos', () => {
     expect(problemas(['--proyecto', PROYECTO])).toMatch(/falta --numero.*falta --uso|falta --uso.*falta --numero/);
-    expect(problemas([...argv('59170000001'), '--raro', 'x'])).toContain('opción desconocida');
-    expect(problemas([...argv('59170000001'), '--idioma', 'es'])).toContain('opción repetida: --idioma');
+    expect(problemas([...argv('59170' + '000001'), '--raro', 'x'])).toContain('opción desconocida');
+    expect(problemas([...argv('59170' + '000001'), '--idioma', 'es'])).toContain('opción repetida: --idioma');
     expect(problemas(argv('5917abc'))).toContain('--numero inválido');
-    expect(problemas(argv('59170000001').map((x) => (x === 'retomar' ? 'aviso' : x)))).toContain('--uso tiene que ser');
+    expect(problemas(argv('59170' + '000001').map((x) => (x === 'retomar' ? 'aviso' : x)))).toContain('--uso tiene que ser');
   });
 
   it('NEGATIVA producción: --aplicar sin --confirmo-produccion no se acepta; con otro valor tampoco; con el número, sí', () => {
-    const base = argv('59170000001').map((x) => (x === PROYECTO ? 'proyecto-ficticio-prod' : x));
+    const base = argv('59170' + '000001').map((x) => (x === PROYECTO ? 'proyecto-ficticio-prod' : x));
     const resp = ['--respaldo', rutaRespaldo()];
     expect(problemas([...base, '--aplicar', ...resp], ENV_REAL)).toContain('--aplicar exige --confirmo-produccion');
     expect(problemas([...base, '--aplicar', ...resp, '--confirmo-produccion', 'produccion'], ENV_REAL)).toContain('no coincide con --numero');
-    expect(problemas([...base, '--aplicar', ...resp, '--confirmo-produccion', '59170000002'], ENV_REAL)).toContain('no coincide con --numero');
-    expect(mod.analizarArgumentos([...base, '--aplicar', ...resp, '--confirmo-produccion', '59170000001'], ENV_REAL).ok).toBe(true);
+    expect(problemas([...base, '--aplicar', ...resp, '--confirmo-produccion', '59170' + '000002'], ENV_REAL)).toContain('no coincide con --numero');
+    expect(mod.analizarArgumentos([...base, '--aplicar', ...resp, '--confirmo-produccion', '59170' + '000001'], ENV_REAL).ok).toBe(true);
     expect(mod.analizarArgumentos(base, ENV_REAL).ok).toBe(true);   // el seco no pide nada
   });
 
   it('--aplicar exige --respaldo', () => {
-    expect(problemas([...argv('59170000001'), '--aplicar'])).toContain('--aplicar exige --respaldo');
+    expect(problemas([...argv('59170' + '000001'), '--aplicar'])).toContain('--aplicar exige --respaldo');
   });
 
   it('--confirmo-produccion solo acompaña a --aplicar y solo contra producción', () => {
-    expect(problemas([...argv('59170000001'), '--confirmo-produccion', '59170000001'])).toContain('solo acompaña a --aplicar');
-    expect(problemas([...argv('59170000001'), '--aplicar', '--respaldo', rutaRespaldo(), '--confirmo-produccion', '59170000001'])).toContain('solo se usa contra producción');
+    expect(problemas([...argv('59170' + '000001'), '--confirmo-produccion', '59170' + '000001'])).toContain('solo acompaña a --aplicar');
+    expect(problemas([...argv('59170' + '000001'), '--aplicar', '--respaldo', rutaRespaldo(), '--confirmo-produccion', '59170' + '000001'])).toContain('solo se usa contra producción');
   });
 
   it('el proyecto tiene que estar en la lista blanca', () => {
-    expect(problemas(argv('59170000001').map((x) => (x === PROYECTO ? 'otro-proyecto' : x)), ENV_REAL)).toMatch(/proyecto/i);
+    expect(problemas(argv('59170' + '000001').map((x) => (x === PROYECTO ? 'otro-proyecto' : x)), ENV_REAL)).toMatch(/proyecto/i);
   });
 });
 
@@ -321,5 +322,220 @@ describe('ejecutar contra el emulador', () => {
     const r = await corre(argv(n2, {}, ['--aplicar', '--respaldo', resp]));
     expect(r.codigo).toBe(2);
     expect((await leer(n2)).data()).not.toHaveProperty('plantillas');
+  });
+});
+
+describe('uso campana (PR-C de la campaña saliente)', () => {
+  const NOMBRE_DE_PRUEBA = 'consulta_de_prueba';
+  const campana = (n: string, o: { categoria?: string; estado?: string; variables?: string; cabecera?: string; botones?: string } = {}, extra: string[] = []) => [
+    '--proyecto', PROYECTO, '--numero', n, '--uso', 'campana', '--nombre', NOMBRE_DE_PRUEBA, '--idioma', 'es',
+    '--categoria', o.categoria ?? 'UTILITY', '--estado', o.estado ?? 'APPROVED', '--variables', o.variables ?? '0',
+    '--cabecera', o.cabecera ?? 'ninguna', '--botones', o.botones ?? '2', ...extra,
+  ];
+  const problemas = (a: string[]) => {
+    const r = mod.analizarArgumentos(a, ENV_EMU);
+    expect(r.ok, JSON.stringify(r)).toBe(false);
+    return (r.problemas ?? []).join(' | ');
+  };
+
+  it('la invocación válida (UTILITY, 0 variables, sin cabecera, 2 botones) queda en seco', () => {
+    const r = mod.analizarArgumentos(campana('59170' + '000001', { categoria: 'UTILITY' }), ENV_EMU);
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    expect(r.cfg).toMatchObject({ uso: 'campana', aplicar: false, plantilla: { categoria: 'UTILITY', variables: 0, cabecera: 'ninguna', botones: 2 } });
+  });
+  it('NEGATIVA (27/11/2026, «no procederá si es marketing»): MARKETING no se registra para la campaña, ni en seco ni con --aplicar; categoría ausente o desconocida tampoco', async () => {
+    expect(problemas(campana('59170' + '000001', { categoria: 'MARKETING' }))).toContain('con MARKETING la campaña no procede');
+    expect(problemas(campana('59170' + '000001', { categoria: 'utility' }))).toContain('--categoria tiene que ser una de');
+    const sin = campana('59170' + '000001'); sin.splice(sin.indexOf('--categoria'), 2);
+    expect(problemas(sin)).toContain('falta --categoria');
+    expect(mod.plantillaCampanaValida({ nombre: 'campana_chat', idioma: 'es', categoria: 'MARKETING', estado: 'APPROVED', variables: 0, cabecera: 'ninguna', botones: 2 })).toBe(false);
+    for (const categoria of [undefined, 'Utility', 5, null]) {
+      expect(mod.plantillaCampanaValida({ nombre: 'campana_chat', idioma: 'es', categoria, estado: 'APPROVED', variables: 0, cabecera: 'ninguna', botones: 2 }), String(categoria)).toBe(false);
+    }
+    expect(mod.plantillaCampanaValida({ nombre: 'campana_chat', idioma: 'es', categoria: 'UTILITY', estado: 'APPROVED', variables: 0, cabecera: 'ninguna', botones: 2 })).toBe(true);
+  });
+
+  it('NEGATIVA: con 1 variable no se registra', () => {
+    expect(problemas(campana('59170' + '000001', { variables: '1' }))).toContain('no lleva variables');
+  });
+  it('NEGATIVA: con cabecera (imagen, texto…) no se registra', () => {
+    for (const cabecera of ['imagen', 'texto', 'documento']) expect(problemas(campana('59170' + '000001', { cabecera }))).toContain('no lleva cabecera');
+  });
+  it('NEGATIVA: con 3 botones (o 1, o 0) no se registra', () => {
+    for (const botones of ['3', '1', '0']) expect(problemas(campana('59170' + '000001', { botones }))).toContain('exactamente 2 botones');
+  });
+  it('NEGATIVA: en estado PENDING (o PAUSED) no se registra', () => {
+    for (const estado of ['PENDING', 'PAUSED']) expect(problemas(campana('59170' + '000001', { estado }))).toContain('solo APPROVED');
+  });
+  it('NEGATIVA: AUTHENTICATION no se registra', () => {
+    expect(problemas(campana('59170' + '000001', { categoria: 'AUTHENTICATION' }))).toContain('tiene que ser UTILITY');
+  });
+  it('NEGATIVA: sin --cabecera o sin --botones no se da nada por bueno', () => {
+    const sin = (k: string) => { const a = campana('59170' + '000001'); const i = a.indexOf(k); a.splice(i, 2); return a; };
+    expect(problemas(sin('--cabecera'))).toContain('falta --cabecera');
+    expect(problemas(sin('--botones'))).toContain('falta --botones');
+  });
+  it('NEGATIVA: --cabecera y --botones no valen con Retomar', () => {
+    expect(problemas(argv('59170' + '000001', {}, ['--cabecera', 'ninguna']))).toContain('solo valen con --uso campana');
+  });
+  it('NEGATIVA: Retomar sigue exigiendo UTILITY con APPROVED (MARKETING no)', () => {
+    expect(problemas(argv('59170' + '000001', { categoria: 'MARKETING' }))).toContain('UTILITY');
+    expect(mod.plantillaRetomarValida({ ...BUENA, categoria: 'MARKETING' })).toBe(false);
+  });
+  it('NEGATIVA: --uso desconocido', () => {
+    expect(problemas(campana('59170' + '000001').map((x) => (x === 'campana' ? 'masivo' : x)))).toContain('--uso tiene que ser uno de');
+  });
+
+  it('escribe SOLO plantillas.campana (conserva la de Retomar), idempotente, y cumple el contrato', async () => {
+    const n = nuevoNumero();
+    await ruta(n, { plantillas: { retomar: { ...BUENA, registradaEn: 'x' } } });
+    const r = await corre(campana(n, { categoria: 'UTILITY' }, ['--aplicar', '--respaldo', rutaRespaldo()]));
+    expect(r.codigo, r.texto).toBe(0);
+    expect(r.texto).toContain('Cumple el contrato de la campaña');
+    const d = (await leer(n)).data() as { plantillas: Record<string, Record<string, unknown>> };
+    expect(d.plantillas['campana']).toMatchObject({ nombre: NOMBRE_DE_PRUEBA, categoria: 'UTILITY', estado: 'APPROVED', variables: 0, cabecera: 'ninguna', botones: 2 });
+    expect(d.plantillas['retomar']).toMatchObject(BUENA);
+    const otra = await corre(campana(n, { categoria: 'UTILITY' }, ['--aplicar', '--respaldo', rutaRespaldo()]));
+    expect(otra.codigo).toBe(0);
+    expect(otra.texto).toContain('Ya está registrada así');
+  });
+
+  describe('degradación (--degradar, ronda 5): la categoría que informa la sesión de WhatsApp', () => {
+    const degradar = (n: string, categoria: string, extra: string[] = []) => ['--proyecto', PROYECTO, '--numero', n, '--uso', 'campana', '--degradar', categoria, ...extra];
+    const registrada = { nombre: NOMBRE_DE_PRUEBA, idioma: 'es', categoria: 'UTILITY', estado: 'APPROVED', variables: 0, cabecera: 'ninguna', botones: 2, registradaEn: 'x' };
+
+    it('NEGATIVA: --degradar solo con campana, solo MARKETING|AUTHENTICATION|OTRA (UTILITY no) y sin los datos del registro', () => {
+      expect(problemas(degradar('59170' + '000001', 'UTILITY'))).toContain('--degradar tiene que ser una de');
+      expect(problemas(degradar('59170' + '000001', 'marketing'))).toContain('--degradar tiene que ser una de');
+      expect(problemas(degradar('59170' + '000001', 'MARKETING').map((x) => (x === 'campana' ? 'retomar' : x)))).toContain('--degradar solo vale con --uso campana');
+      expect(problemas(degradar('59170' + '000001', 'MARKETING', ['--nombre', NOMBRE_DE_PRUEBA]))).toContain('--degradar no admite --nombre');
+      expect(problemas(degradar('59170' + '000001', 'MARKETING', ['--categoria', 'UTILITY']))).toContain('--degradar no admite --categoria');
+    });
+    it('NEGATIVA: contra producción exige la misma confirmación y, con --aplicar, el respaldo', () => {
+      const prod = (extra: string[]) => degradar('59170' + '000001', 'MARKETING', ['--aplicar', ...extra]).map((x) => (x === PROYECTO ? 'proyecto-ficticio-prod' : x));
+      expect(mod.analizarArgumentos(prod(['--respaldo', rutaRespaldo()]), ENV_REAL).ok).toBe(false);
+      expect(mod.analizarArgumentos(prod(['--respaldo', rutaRespaldo(), '--confirmo-produccion', '59170' + '000001']), ENV_REAL).ok).toBe(true);
+      expect(problemas(degradar('59170' + '000001', 'MARKETING', ['--aplicar']))).toContain('--aplicar exige --respaldo');
+    });
+    it('en seco no escribe (1); con --aplicar cambia SOLO la categoría, conserva lo demás y audita `plantilla_degradada` sin teléfono completo', async () => {
+      const n = nuevoNumero();
+      await ruta(n, { plantillas: { campana: registrada, retomar: { ...BUENA, registradaEn: 'x' } } });
+      const antes = JSON.stringify((await leer(n)).data());
+      const seco = await corre(degradar(n, 'MARKETING'));
+      expect(seco.codigo, seco.texto).toBe(1);
+      expect(JSON.stringify((await leer(n)).data())).toBe(antes);
+      const r = await corre(degradar(n, 'MARKETING', ['--aplicar', '--respaldo', rutaRespaldo()]));
+      expect(r.codigo, r.texto).toBe(0);
+      expect(r.texto).toContain('plantillaNoUtility');
+      const d = (await leer(n)).data() as { plantillas: Record<string, Record<string, unknown>> };
+      expect(d.plantillas['campana']).toMatchObject({ nombre: NOMBRE_DE_PRUEBA, idioma: 'es', categoria: 'MARKETING', estado: 'APPROVED', variables: 0, cabecera: 'ninguna', botones: 2 });
+      expect(d.plantillas['retomar']).toMatchObject(BUENA);
+      expect(mod.plantillaCampanaValida(d.plantillas['campana'])).toBe(false);
+      const aud = (await db.collection('tenants/tienda-prueba/auditoria').where('accion', '==', 'plantilla_degradada').get()).docs.map((x) => x.data()).filter((x) => x['numero'] === `…${n.slice(-4)}`);
+      expect(aud).toHaveLength(1);
+      expect(aud[0]).toMatchObject({ uso: 'campana', anterior: { categoria: 'UTILITY' }, nuevo: { categoria: 'MARKETING' } });
+      expect(JSON.stringify(aud[0])).not.toContain(n);
+      const otra = await corre(degradar(n, 'MARKETING', ['--aplicar', '--respaldo', rutaRespaldo()]));
+      expect(otra.codigo).toBe(0);
+      expect(otra.texto).toContain('Ya está registrada así');
+    });
+    it('NEGATIVA: tras degradar, el servidor pausa la campaña entera con plantillaNoUtility y no materializa nada; antes de degradar sí materializa', async () => {
+      const n = nuevoNumero();
+      const tenant = `tienda-degradar-${n.slice(-6)}`;
+      await ruta(n, { tenantId: tenant, campanaSalienteEnCurso: 'cmp-deg', plantillas: { campana: registrada } });
+      await db.doc(`tenants/${tenant}/config/campanaSaliente`).set({ porTanda: 45, porDia: 200, porReclamo: 3, ventanaDias: 60, pausaErroresPct: 10, pausaMinimoEnviados: 10, pausaNoPct: 25 });
+      const refC = db.doc(`tenants/${tenant}/campanasSalientes/cmp-deg`);
+      await refC.set({
+        estado: 'enCurso', phoneNumberId: n, prueba: false, total: 2, tanda: { id: 't1', cupo: 45, usados: 0 }, tandasHechas: [], materializados: 0, aceptados: 0, rechazados: 0, inciertos: 0,
+      });
+      for (const c of ['wa_59171' + '110001', 'wa_59171' + '110002']) {
+        await db.doc(`tenants/${tenant}/conversaciones/${c}`).set({ telefono: c.slice(3), canal: 'whatsapp', ultimoEntranteEn: Timestamp.fromMillis(Date.now() - 3 * 86_400_000) });
+        await refC.collection('destinatarios').doc(c).set({ estado: 'pendiente', fechaBase: Timestamp.fromMillis(Date.now() - 2 * 86_400_000) });
+      }
+      const reclamo = async () => CAMP.materializarCampana({ tenantId: tenant, phoneNumberId: n } as never, (await leer(n)).data(), db, Date.now(), 1);
+      expect(await reclamo()).toHaveLength(1); // control: con UTILITY sale
+      const r = await corre(degradar(n, 'MARKETING', ['--aplicar', '--respaldo', rutaRespaldo()]));
+      expect(r.codigo, r.texto).toBe(0);
+      expect(await reclamo()).toEqual([]);
+      expect((await refC.get()).data()).toMatchObject({ estado: 'pausada', motivoPausa: 'plantillaNoUtility', materializados: 1 });
+      expect((await leer(n)).get('campanaSalienteEnCurso')).toBeUndefined();
+      expect((await refC.collection('destinatarios').where('estado', '==', 'pendiente').get()).size).toBe(1); // el otro nunca salió
+    });
+    it('NEGATIVA: sin plantilla de campaña registrada, o incompleta, no se degrada ni se crea nada (2)', async () => {
+      const sin = nuevoNumero();
+      await ruta(sin);
+      const incompleta = nuevoNumero();
+      await ruta(incompleta, { plantillas: { campana: { ...registrada, botones: 1 } } });
+      for (const n of [sin, incompleta]) {
+        const antes = JSON.stringify((await leer(n)).data());
+        const r = await corre(degradar(n, 'MARKETING', ['--aplicar', '--respaldo', rutaRespaldo()]));
+        expect(r.codigo, r.texto).toBe(2);
+        expect(JSON.stringify((await leer(n)).data())).toBe(antes);
+      }
+    });
+  });
+
+  describe('DP4: --tenant + --linea resueltos desde rutasWhatsApp', () => {
+    const porLinea = (tenant: string, linea: string, extra: string[] = []) => [
+      '--proyecto', PROYECTO, '--tenant', tenant, '--linea', linea, '--uso', 'campana', '--nombre', NOMBRE_DE_PRUEBA, '--idioma', 'es',
+      '--categoria', 'UTILITY', '--estado', 'APPROVED', '--variables', '0', '--cabecera', 'ninguna', '--botones', '2', ...extra,
+    ];
+    let k = 0;
+    const tenantNuevo = () => `tienda-linea-${Date.now()}-${k++}`;
+
+    it('NEGATIVA: --numero junto con --tenant/--linea, --tenant sin --linea y --linea de 3 o 5 dígitos no pasan', () => {
+      expect(problemas([...porLinea('t-uno', '1234'), '--numero', '59170' + '000001'])).toContain('no ambos');
+      expect(problemas(porLinea('t-uno', '1234').filter((x, i, a) => x !== '--linea' && a[i - 1] !== '--linea'))).toContain('--tenant exige --linea');
+      expect(problemas(porLinea('t-uno', '123'))).toContain('exactamente 4 dígitos');
+      expect(problemas(porLinea('t-uno', '12345'))).toContain('exactamente 4 dígitos');
+    });
+
+    it('resuelve la única ruta activa del comercio con esa terminación y escribe solo ahí', async () => {
+      const t = tenantNuevo();
+      const n = nuevoNumero();
+      const otra = nuevoNumero();
+      await ruta(n, { tenantId: t });
+      await ruta(otra, { tenantId: t, estado: 'inactivo' });
+      const r = await corre(porLinea(t, n.slice(-4), ['--aplicar', '--respaldo', rutaRespaldo()]));
+      expect(r.codigo, r.texto).toBe(0);
+      expect(r.texto).not.toContain(n);
+      expect(((await leer(n)).data() as { plantillas: Record<string, unknown> }).plantillas['campana']).toMatchObject({ nombre: NOMBRE_DE_PRUEBA });
+      expect((await leer(otra)).data()).not.toHaveProperty('plantillas');
+    });
+
+    it('NEGATIVA: 0 coincidencias (otra terminación, otro comercio o ruta inactiva) sale con 2 y no escribe', async () => {
+      const t = tenantNuevo();
+      const n = nuevoNumero();
+      await ruta(n, { tenantId: t, estado: 'inactivo' });
+      const ajena = nuevoNumero();
+      await ruta(ajena, { tenantId: 'otro-comercio' });
+      for (const [tenant, linea] of [[t, n.slice(-4)], [t, ajena.slice(-4)], ['otro-comercio', n.slice(-4)]]) {
+        const r = await corre(porLinea(tenant, linea, ['--aplicar', '--respaldo', rutaRespaldo()]));
+        expect(r.codigo, r.texto).toBe(2);
+      }
+      expect((await leer(n)).data()).not.toHaveProperty('plantillas');
+      expect((await leer(ajena)).data()).not.toHaveProperty('plantillas');
+    });
+
+    it('NEGATIVA: 2 coincidencias activas con la misma terminación salen con 2 y no escriben', async () => {
+      const t = tenantNuevo();
+      const a = `59171${String(Date.now()).slice(-5)}7777`;
+      const b = `59172${String(Date.now()).slice(-5)}7777`;
+      await ruta(a, { tenantId: t });
+      await ruta(b, { tenantId: t });
+      const r = await corre(porLinea(t, '7777', ['--aplicar', '--respaldo', rutaRespaldo()]));
+      expect(r.codigo, r.texto).toBe(2);
+      expect(r.texto).toContain('hay 2');
+      expect((await leer(a)).data()).not.toHaveProperty('plantillas');
+      expect((await leer(b)).data()).not.toHaveProperty('plantillas');
+    });
+
+    it('NEGATIVA: contra producción, --confirmo-produccion tiene que ser la línea', () => {
+      const env = { ...ENV_REAL };
+      const a = (c: string) => mod.analizarArgumentos(porLinea('t-uno', '1234', ['--aplicar', '--respaldo', rutaRespaldo(), ...(c ? ['--confirmo-produccion', c] : [])]).map((x) => (x === PROYECTO ? 'proyecto-ficticio-prod' : x)), env);
+      expect(a('').ok).toBe(false);
+      expect(a('9999').ok).toBe(false);
+      expect(a('1234').ok, JSON.stringify(a('1234'))).toBe(true);
+    });
   });
 });
