@@ -142,7 +142,7 @@ for (let i = 0; i < $input.all().length; i++) {
   // decide es el servidor (`enlaceCatalogo` contesta 409 «catalogo web
   // apagado») y el flujo arma el texto honesto con esa respuesta. Un limite
   // que se aplica en dos lugares distintos termina aplicandose mal en uno.
-  const pedirCatalogo = /\[ENVIAR_CATALOGO\]/i.test(bruto);
+  let pedirCatalogo = /\[ENVIAR_CATALOGO\]/i.test(bruto);
   // [REENVIAR_QR]: el cliente dice que el QR no le llego. Existe porque sin
   // ella el modelo INVENTA (Platinum, 20/09/2026: «el sistema automatico de
   // pagos por QR no esta disponible», que era mentira). Solo vale si hay un QR
@@ -385,6 +385,19 @@ for (let i = 0; i < $input.all().length; i++) {
     avisos.push('catalogo_sin_texto');
   }
 
+  // RED DE «NUNCA NEGAR EL CATALOGO» (Estandar de venta 1.1, 28/11/2026). Si el agente
+  // dice que no encuentra o no tiene algo, el cliente recibe igual el boton del catalogo
+  // (el mismo camino de [ENVIAR_CATALOGO]). No corre si el turno ya es un QR, un pedido
+  // confirmado, una transferencia, un reenvio de QR o un fallo: ahi el texto es otro.
+  // «no hay» va acotado: «no hay problema» o «no hay apuro» no es negar nada.
+  const NIEGA_CATALOGO = /\bno\s+(?:lo\s+|la\s+|los\s+|las\s+)?(?:(?:encuentro|tenemos|vendemos|manejamos|aparece|figura)\b|encontr(?:é|amos|ó|e\b))|\bno\s+hay\b(?!\s+(?:ning[uú]n\s+)?(?:problema|inconveniente|apuro|prisa|duda|de\s+qu[eé]|necesidad))/i;
+  let niegaCatalogo = false;
+  if (!fallo && !enviarQr && !pedidoConfirmado && !transferir && !reenviarQr && NIEGA_CATALOGO.test(texto)) {
+    niegaCatalogo = true;
+    pedirCatalogo = true;
+    avisos.push('negacion_catalogo');
+  }
+
   const negocio = String(ent.nombreNegocio ?? '').trim() || 'el negocio';
   // AVISO AL DUENO: UNA VEZ POR TELEFONO Y VENTANA DE 24 H (Andres, 02/10/2026).
   // Cada aviso es un mensaje que Meta cobra: un cliente que insiste en hablar
@@ -492,6 +505,9 @@ for (let i = 0; i < $input.all().length; i++) {
   // Se decide con el texto YA saneado: es el que va a viajar.
   // Con transferencia el texto sale por `Mensaje a enviar`, que es quien le
   // pone el boton: no puede viajar en el pie de la imagen.
+  // PARRAFOS (Estandar 3.1): pieza comun `ctParrafos`, incluida por el manifiesto. Va al final: parte
+  // por oraciones sin tocar enlaces, listas ni precios; el candado de moneda y los rotulos ya corrieron.
+  texto = ctParrafos(texto);
   const textoEnElQr = enviarQr && !transferir && texto.length <= TOPE_TEXTO_EN_PIE;
 
   out.push({ json: {
@@ -512,6 +528,8 @@ for (let i = 0; i < $input.all().length; i++) {
     // ahora?» lo corta y el mensaje lo arma «Enlace del catálogo» con la
     // direccion adentro, para que el cliente reciba UN SOLO mensaje.
     pedirCatalogo,
+    // El agente nego el catalogo: `Enlace del catálogo` arma la lista con el boton (Estandar de venta 1.1).
+    niegaCatalogo,
     avisos,                       // queda en la ejecución para auditar el ensayo
     from: ent.from,
     nombrePerfil: ent.nombrePerfil,

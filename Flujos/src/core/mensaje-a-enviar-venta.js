@@ -31,18 +31,27 @@ const LIMITE_INTERACTIVO = 1024;
 // PROTEGIDO: la rama del carrito no ejecuto `Config del negocio`.
 let cfg = {};
 try { cfg = $('Config del negocio').first().json ?? {}; } catch (e) { cfg = {}; }
+// LO QUE RESOLVIO EL CODIGO (28/11/2026, Estandar de venta): `Catálogo por código` arma `mensajeCodigo`
+// = {payload, texto, respaldo} (lista o boton interactivo, su texto y el texto plano de respaldo). PROTEGIDO:
+// si ese nodo no corrio en esta ejecucion (o el flujo no lo tiene), es null y todo sale como siempre.
+let delCodigo = null;
+try { delCodigo = $('Catálogo por código').first().json?.mensajeCodigo ?? null; } catch (e) { delCodigo = null; }
+const mensajeCodigoValido = (m) => m !== null && typeof m === 'object' && m.payload !== null && typeof m.payload === 'object'
+  && typeof m.texto === 'string' && m.texto.trim() !== '' && typeof m.respaldo === 'string';
 
 return $input.all().map((i, idx) => {
   const j = i.json;
-  const respuesta = NEGRITA_MD(j.respuesta ?? '');
+  const mc = [j.mensajeCodigo, delCodigo].find(mensajeCodigoValido) ?? null;
+  // Sin mensajeCodigo: `ctParrafos` (pieza comun incluida por el manifiesto) separa en parrafos el texto del modelo.
+  const respuesta = mc ? mc.texto : ctParrafos(NEGRITA_MD(j.respuesta ?? ''));
   const numero = String(j.numeroDueno || cfg.numeroDueno || '').replace(/\D/g, '');
   const negocio = j.nombreNegocio || cfg.nombreNegocio || 'el negocio';
   const avisos = Array.isArray(j.avisos) ? [...j.avisos] : [];
 
   const pedido = numero !== '' && respuesta.trim() !== ''
     && (j.transferir === true || j.falloModelo === true || j.respuestaVacia === true);
-  let conBoton = pedido;
-  if (conBoton && respuesta.length > LIMITE_INTERACTIVO) {
+  let conBoton = mc ? true : pedido;
+  if (!mc && conBoton && respuesta.length > LIMITE_INTERACTIVO) {
     conBoton = false;
     avisos.push('boton_perdido_por_largo');
   }
@@ -61,8 +70,8 @@ return $input.all().map((i, idx) => {
       waGraphVersion: j.waGraphVersion || cfg.waGraphVersion || '',
       // Lo que sale si NO hay boton, o si Meta lo rechaza: el mismo texto, con
       // el enlace dentro cuando el boton estaba pedido.
-      textoParaTexto: pedido ? respuesta + '\n\nEscríbele directo a ' + negocio + ': ' + enlace : respuesta,
-      cuerpoBoton: conBoton ? {
+      textoParaTexto: mc ? mc.respaldo : pedido ? respuesta + '\n\nEscríbele directo a ' + negocio + ': ' + enlace : respuesta,
+      cuerpoBoton: mc ? { ...mc.payload, to: from } : conBoton ? {
         messaging_product: 'whatsapp',
         recipient_type: 'individual',
         to: from,
