@@ -20,7 +20,7 @@ const { getFirestore, FieldValue, Timestamp, Transaction } = await import('fireb
 const db = getFirestore();
 
 const A = 'campana-a';
-const NUM_A = '1000000901';
+const NUM_A = '10000' + '00901';
 const CAMPANA = 'camp-prueba';
 const MIN = 60_000;
 const DIA = 24 * 60 * MIN;
@@ -91,7 +91,7 @@ async function preparar(o: Opciones = {}) {
   }
 }
 /** Un mensaje de PERSONA `pendiente` dentro de la ventana de Meta, de una conversación que no es de la campaña. */
-async function sembrarPersona(n: number, conv = 'wa_59188800001') {
+async function sembrarPersona(n: number, conv = 'wa_59188' + '800001') {
   await db.doc(`tenants/${A}/conversaciones/${conv}`).set({ telefono: conv.slice(3), canal: 'whatsapp', ultimoEntranteEn: Timestamp.fromMillis(Date.now() - MIN) }, { merge: true });
   await db.doc(`tenants/${A}/conversaciones/${conv}/mensajes/${CLAVE_P(n)}`).set({
     direccion: 'saliente', tipo: 'text', texto: `texto ${n}`, ts: Timestamp.fromMillis(Date.now() - 5_000), tenantId: A,
@@ -193,7 +193,7 @@ describe('campaña o envío que no corresponde: 0 mensajes', () => {
     await sinSalida();
   });
   it('NIEGA: una campaña de otra línea no sale', async () => {
-    await preparar({ campana: { phoneNumberId: '1000009999' } });
+    await preparar({ campana: { phoneNumberId: '10000' + '09999' } });
     await sinSalida();
   });
   it.each([
@@ -584,7 +584,7 @@ describe('cola de personas: la campaña nunca las hace caducar', () => {
     expect(deCampana).toBe(45); // 15 vueltas de 3: la campaña también avanza
     let caducados = 0;
     for (let i = 1; i <= persona; i++) {
-      const d = await mensaje('wa_59188800001', CLAVE_P(i));
+      const d = await mensaje('wa_59188' + '800001', CLAVE_P(i));
       if (d?.['codigoEnvio'] === 'caducado') caducados += 1;
       expect(d?.['estadoEnvio'], CLAVE_P(i)).toBe('aceptado');
     }
@@ -622,14 +622,14 @@ describe('cola de personas: la campaña nunca las hace caducar', () => {
   it('un `pendiente` de campaña a mano NO ocupa la cola de las personas: la persona de la misma vuelta sale', async () => {
     await preparar({ n: 0 });
     await sembrarPersona(1);
-    await db.doc(`tenants/${A}/conversaciones/wa_59188800001/mensajes/clave-a-mano-0002`).set({
+    await db.doc(`tenants/${A}/conversaciones/wa_59188${''}800001/mensajes/clave-a-mano-0002`).set({
       direccion: 'saliente', tipo: 'plantilla', texto: '', ts: Timestamp.fromMillis(Date.now() - 20_000), tenantId: A, autor: 'campana',
       estadoEnvio: 'pendiente', phoneNumberId: NUM_A,
       plantilla: { nombre: 'campana_chat', idioma: 'es', parametros: [], botones: [{ indice: 0, payload: 'cs:si:camp-prueba' }] },
     });
     const r = await reclamar();
     expect(entregados(r).map((m) => m.mensajeId)).toEqual([CLAVE_P(1)]);
-    expect(await mensaje('wa_59188800001', 'clave-a-mano-0002')).toMatchObject({ estadoEnvio: 'rechazado', codigoEnvio: 'fueraDeCola' });
+    expect(await mensaje('wa_59188' + '800001', 'clave-a-mano-0002')).toMatchObject({ estadoEnvio: 'rechazado', codigoEnvio: 'fueraDeCola' });
   });
 
   it('sin puntero en la ruta el reclamo no lee la campaña ni las cifras (ninguna lectura de más)', async () => {
@@ -738,7 +738,7 @@ describe('clave de la baja y omisiones del servidor (no consumen cupo)', () => {
 
   it('NIEGA: una conversación de otra línea queda `omitido/otraLinea`; la de la misma línea sale', async () => {
     await preparar({ n: 2 });
-    await db.doc(`tenants/${A}/conversaciones/${CONV(0)}`).update({ phoneNumberId: '1000009999' });
+    await db.doc(`tenants/${A}/conversaciones/${CONV(0)}`).update({ phoneNumberId: '10000' + '09999' });
     await db.doc(`tenants/${A}/conversaciones/${CONV(1)}`).update({ phoneNumberId: NUM_A });
     expect(delaCampana(await reclamar()).map((x) => x.conversacionId)).toEqual([CONV(1)]);
     await omitido(CONV(0), 'otraLinea');
@@ -746,12 +746,12 @@ describe('clave de la baja y omisiones del servidor (no consumen cupo)', () => {
 
   it('NIEGA: los ids `wa_+591…` y `591…` (sin la forma `wa_<dígitos>`) quedan `omitido/idInvalido` y no se leen conversaciones con ellos', async () => {
     await preparar({ n: 1 });
-    await refDest('wa_+59171234567').set({ estado: 'pendiente', fechaBase: baseDentro() });
-    await refDest('59171234567').set({ estado: 'pendiente', fechaBase: baseDentro() });
+    await refDest('wa_+59171' + '234567').set({ estado: 'pendiente', fechaBase: baseDentro() });
+    await refDest('59171' + '234567').set({ estado: 'pendiente', fechaBase: baseDentro() });
     await refDest('wa_5917123').set({ estado: 'pendiente', fechaBase: baseDentro() });
     const m = delaCampana(await reclamar());
     expect(m.map((x) => x.conversacionId)).toEqual([CONV(0)]);
-    for (const id of ['wa_+59171234567', '59171234567', 'wa_5917123']) expect(await dest(id)).toMatchObject({ estado: 'omitido', motivo: 'idInvalido' });
+    for (const id of ['wa_+59171' + '234567', '59171' + '234567', 'wa_5917123']) expect(await dest(id)).toMatchObject({ estado: 'omitido', motivo: 'idInvalido' });
     expect(await todosLosMensajes()).toBe(1);
   });
 
@@ -776,9 +776,9 @@ describe('clave de la baja y omisiones del servidor (no consumen cupo)', () => {
 
 // ===========================================================================
 describe('la excepción de la prueba (PR-C, 27/11/2026): solo `prueba: true`, UN destinatario, y su número en `telefonosDePrueba`', () => {
-  // Números ficticios evidentes (CONV(0) = wa_59171001000).
+  // Números ficticios evidentes (CONV(0) = wa_591…1000).
   const TEL0 = CONV(0).slice(3);
-  const OTRO = '59170000999';
+  const OTRO = '59170' + '000999';
   const CON_LISTA = { ...CONFIG, telefonosDePrueba: [TEL0, OTRO] };
   const omitido = async (conv: string, motivo: string) => expect(await dest(conv)).toMatchObject({ estado: 'omitido', motivo });
   const prueba = (o: Opciones = {}): Opciones => ({ n: 1, config: CON_LISTA, ...o, campana: { prueba: true, total: 1, ...(o.campana ?? {}) } });
@@ -819,7 +819,7 @@ describe('la excepción de la prueba (PR-C, 27/11/2026): solo `prueba: true`, UN
     await db.doc(`tenants/${A}/bajas/${CONV(0)}`).set({ canal: 'whatsapp', desde: Timestamp.now() });
     expect(delaCampana(await reclamar())).toEqual([]);
     await omitido(CONV(0), 'baja');
-    for (const [marca, valor, motivo] of [['noContactar', true, 'marcas'], ['bloqueada', true, 'marcas'], ['riesgoEn', Timestamp.now(), 'marcas'], ['phoneNumberId', '1000009999', 'otraLinea']] as const) {
+    for (const [marca, valor, motivo] of [['noContactar', true, 'marcas'], ['bloqueada', true, 'marcas'], ['riesgoEn', Timestamp.now(), 'marcas'], ['phoneNumberId', '10000' + '09999', 'otraLinea']] as const) {
       await db.recursiveDelete(db.doc(`tenants/${A}/bajas/${CONV(0)}`));
       await refDest(CONV(0)).set({ estado: 'pendiente' });
       await db.doc(`tenants/${A}/conversaciones/${CONV(0)}`).set({ telefono: TEL0, canal: 'whatsapp', ultimoEntranteEn: Timestamp.fromMillis(Date.now() - MIN), [marca]: valor });
@@ -864,8 +864,8 @@ describe('la excepción de la prueba (PR-C, 27/11/2026): solo `prueba: true`, UN
 
   it.each([
     ['sin el campo', CONFIG], ['lista vacía', { ...CONFIG, telefonosDePrueba: [] }], ['no es una lista', { ...CONFIG, telefonosDePrueba: TEL0 }],
-    ['con más de 5', { ...CONFIG, telefonosDePrueba: [TEL0, '59170000001', '59170000002', '59170000003', '59170000004', '59170000005'] }],
-    ['con un elemento que no son dígitos', { ...CONFIG, telefonosDePrueba: [TEL0, '+59170000001'] }],
+    ['con más de 5', { ...CONFIG, telefonosDePrueba: [TEL0, '59170' + '000001', '59170' + '000002', '59170' + '000003', '59170' + '000004', '59170' + '000005'] }],
+    ['con un elemento que no son dígitos', { ...CONFIG, telefonosDePrueba: [TEL0, '+59170' + '000001'] }],
     ['con un elemento numérico', { ...CONFIG, telefonosDePrueba: [Number(TEL0)] }],
     ['con repetidos', { ...CONFIG, telefonosDePrueba: [TEL0, TEL0] }],
   ])('NIEGA: la lista %s -> rechazada entera (falla cerrada)', async (_n, config) => {

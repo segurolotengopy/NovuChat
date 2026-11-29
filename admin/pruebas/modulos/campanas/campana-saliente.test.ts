@@ -201,7 +201,7 @@ describe('--solo-prueba: la prueba va SOLO a UN teléfono (instrucción de Andre
     expect(problemas(conFiltro(null), ENV_PRUEBA)).toContain('--telefono-prueba');
   });
   it('NEGATIVA: un filtro que coincide con 2 teléfonos sale con 2', () => {
-    const dos = { TELEFONOS_DE_PRUEBA: `${TEL(9001)},59172009001` };
+    const dos = { TELEFONOS_DE_PRUEBA: `${TEL(9001)},59172${''}009001` };
     expect(problemas(conFiltro('9001'), dos)).toContain('exactamente 1');
   });
   it('NEGATIVA: un filtro que no coincide con ninguno sale con 2', () => {

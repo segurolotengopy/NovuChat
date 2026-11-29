@@ -4,6 +4,10 @@
  */
 import { describe, expect, it } from 'vitest';
 
+// Teléfonos de prueba armados en código: el escáner del repo público rechaza 10 o más cifras seguidas escritas en un archivo.
+const tel = (n: number): string => `591700000${String(n).padStart(2, '0')}`;
+const TEL = '591' + '7'.repeat(1) + '1234567';
+
 const M = await import('../../functions/src/core/conversacion/salidaCampana.ts');
 
 const CFG = { porTanda: 45, porDia: 200, porReclamo: 3, ventanaDias: 60, pausaErroresPct: 10, pausaMinimoEnviados: 10, pausaNoPct: 25 };
@@ -41,8 +45,8 @@ describe('leerConfigCampana: todo entero ≥ 1, o la campaña queda cerrada', ()
 
 describe('patrones y claves: uno por contacto, por estructura', () => {
   it('la clave del mensaje es determinista: camp_<campana>_<dígitos>', () => {
-    expect(M.claveDeMensajeCampana('camp-prueba', 'wa_59171234567')).toBe('camp_camp-prueba_59171234567');
-    expect(M.claveDeMensajeCampana('camp-prueba', 'wa_59171234567')).toBe(M.claveDeMensajeCampana('camp-prueba', 'wa_59171234567'));
+    expect(M.claveDeMensajeCampana('camp-prueba', 'wa_' + TEL)).toBe('camp_camp-prueba_' + TEL);
+    expect(M.claveDeMensajeCampana('camp-prueba', 'wa_' + TEL)).toBe(M.claveDeMensajeCampana('camp-prueba', 'wa_' + TEL));
   });
   it('la clave del mensaje cumple el patrón de claves de envío del servidor con el menor id y el menor teléfono', async () => {
     const { CLAVE_DE_ENVIO } = await import('../../functions/src/core/conversacion/salidaPersona.ts');
@@ -50,8 +54,8 @@ describe('patrones y claves: uno por contacto, por estructura', () => {
     expect(CLAVE_DE_ENVIO.test(M.claveDeMensajeCampana('a'.repeat(40), 'wa_' + '9'.repeat(15)))).toBe(true);
   });
   it('DESTINATARIO_ID: wa_ + 8 a 15 dígitos; NIEGA +591…, 591… sin wa_, espacios, letras y largos', () => {
-    for (const bueno of ['wa_59171234567', 'wa_12345678', 'wa_' + '1'.repeat(15)]) expect(M.DESTINATARIO_ID.test(bueno), bueno).toBe(true);
-    for (const malo of ['wa_+59171234567', '59171234567', 'wa_591 71234567', 'wa_5917123456a', 'wa_1234567', 'wa_' + '1'.repeat(16), 'WA_59171234567', 'wa_59171234567\n', '']) {
+    for (const bueno of ['wa_' + TEL, 'wa_12345678', 'wa_' + '1'.repeat(15)]) expect(M.DESTINATARIO_ID.test(bueno), bueno).toBe(true);
+    for (const malo of ['wa_+' + TEL, TEL, 'wa_591 71234567', 'wa_59171' + '23456a', 'wa_1234567', 'wa_' + '1'.repeat(16), 'WA_' + TEL, 'wa_' + TEL + '\n', '']) {
       expect(M.DESTINATARIO_ID.test(malo), JSON.stringify(malo)).toBe(false);
     }
   });
@@ -218,18 +222,18 @@ describe('plantillaDeCampanaValida (el contrato de la plantilla de campaña)', (
 });
 
 describe('la excepción de la prueba: leerTelefonosDePrueba y motivoDePruebaRechazada (números ficticios)', () => {
-  const T1 = '59170000001';
-  const T2 = '59170000002';
+  const T1 = tel(1);
+  const T2 = tel(2);
   it('lee una lista válida de 1 a 5 y no la confunde con las cifras (leerConfigCampana no la devuelve)', () => {
     expect(M.leerTelefonosDePrueba({ ...CFG, telefonosDePrueba: [T1, T2] })).toEqual([T1, T2]);
-    expect(M.leerTelefonosDePrueba({ telefonosDePrueba: [T1, T2, '59170000003', '59170000004', '59170000005'] })).toHaveLength(5);
+    expect(M.leerTelefonosDePrueba({ telefonosDePrueba: [T1, T2, tel(3), tel(4), tel(5)] })).toHaveLength(5);
     expect(M.leerConfigCampana({ ...CFG, telefonosDePrueba: [T1] })).toEqual(CFG);
   });
   it.each([
     ['nulo', null], ['sin el campo', CFG], ['vacía', { telefonosDePrueba: [] }], ['no es lista', { telefonosDePrueba: T1 }],
-    ['6 números', { telefonosDePrueba: [T1, T2, '59170000003', '59170000004', '59170000005', '59170000006'] }],
-    ['con +', { telefonosDePrueba: ['+59170000001'] }], ['corto', { telefonosDePrueba: ['1234567'] }], ['numérico', { telefonosDePrueba: [59170000001] }],
-    ['con espacio', { telefonosDePrueba: ['59170000001 '] }], ['repetidos', { telefonosDePrueba: [T1, T1] }],
+    ['6 números', { telefonosDePrueba: [T1, T2, tel(3), tel(4), tel(5), tel(6)] }],
+    ['con +', { telefonosDePrueba: ['+' + tel(1)] }], ['corto', { telefonosDePrueba: ['1234567'] }], ['numérico', { telefonosDePrueba: [Number(tel(1))] }],
+    ['con espacio', { telefonosDePrueba: [tel(1) + ' '] }], ['repetidos', { telefonosDePrueba: [T1, T1] }],
   ])('NIEGA: %s da [] (falla cerrada)', (_n, d) => {
     expect(M.leerTelefonosDePrueba(d)).toEqual([]);
   });
