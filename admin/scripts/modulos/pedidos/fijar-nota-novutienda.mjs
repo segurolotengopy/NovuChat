@@ -43,7 +43,7 @@ import {
 
 export const CAMPO = 'notaANovuTienda';
 const CON_VALOR = ['proyecto', 'entorno', 'tenant', 'respaldo', 'confirmo'];
-const BANDERAS = ['aplicar', 'revertir', 'activar', 'desactivar'];
+const BANDERAS = ['aplicar', 'revertir', 'activar', 'desactivar', 'novutienda-acepta-nota'];
 /** Demos, ensayo y la cuenta de NovuChat: nunca se les corre este script (la misma regla que el reinicio de teléfonos de prueba). */
 const RESERVADO = /^(novuchat.*|ensayo|demo(-.*)?)$/;
 
@@ -81,6 +81,7 @@ export function analizarArgumentos(argv, env = process.env, opciones = {}) {
   const revertir = banderas.includes('revertir');
   const activar = banderas.includes('activar');
   const desactivar = banderas.includes('desactivar');
+  const aceptaNota = banderas.includes('novutienda-acepta-nota');
   const { tenant, respaldo, confirmo } = valores;
   let { proyecto } = valores;
   if (valores['entorno'] !== undefined) {
@@ -107,6 +108,11 @@ export function analizarArgumentos(argv, env = process.env, opciones = {}) {
   const modos = [activar, desactivar, revertir].filter(Boolean).length;
   if (modos === 0) problemas.push('falta --activar, --desactivar o --revertir');
   else if (modos > 1) problemas.push('--activar, --desactivar y --revertir son excluyentes');
+  // COMPUERTA DE PRODUCCIÓN (también en el script de nodo, no solo en el envoltorio): sin el aviso escrito de NovuTienda no se enciende.
+  if (aceptaNota && !activar) problemas.push('--novutienda-acepta-nota solo va con --activar');
+  if (activar && aplicar && proy.entorno === 'produccion' && !aceptaNota) {
+    problemas.push('en producción, --activar --aplicar exige --novutienda-acepta-nota (solo tras el aviso escrito de NovuTienda de que ya acepta «nota»)');
+  }
   if (revertir && respaldo === undefined) problemas.push('--revertir exige --respaldo <ruta>');
   if (aplicar && !revertir && respaldo === undefined) problemas.push('--aplicar exige --respaldo <ruta> (por omisión no hay respaldo)');
   if (aplicar) {
