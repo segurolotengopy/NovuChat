@@ -18,7 +18,6 @@ import type { Adaptador, ProductoVigente } from '../../core/ux/estandar-venta';
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const RUTA = (a: string): string => join(AQUI, '../../../../Flujos/clientes/venta-minima', a);
 export const QTACO = JSON.parse(readFileSync(RUTA('venta-minima.qtaco.json'), 'utf8')) as Flujo;
-export const DEMO_B = JSON.parse(readFileSync(join(AQUI, '../../../../Flujos/clientes/demo-b/demo-b-venta-cobro.json'), 'utf8')) as Flujo;
 
 const AHORA = Date.UTC(2026, 9, 5, 14); // lunes 05/10/2026, 10:00 en La Paz
 const PHONE_ID = '100000000000042';
@@ -101,7 +100,7 @@ function crear(flujo: Flujo, enlace: string | undefined, qr: boolean): { mundo: 
 
 const hablar = (m: Mundo, msg: J): ResultadoTurno => m.turno(entrega(CLIENTE, msg), { tolerarFallo: true });
 
-/** El adaptador de un flujo de la familia «venta mínima» (Q'Taco y Demo B comparten el esqueleto y la carta de prueba). */
+/** El adaptador de un flujo de la familia «venta mínima» (hoy solo Q'Taco; el de Demo B es el de Auxiliar 1, rama ux/adaptador-demo-b). */
 export const adaptadorDe = (flujo: Flujo): Adaptador => ({
   abrir: (op) => {
     const { mundo, extraccion: ext } = crear(flujo, op.enlace, op.qrEnCurso === true);
@@ -120,4 +119,3 @@ export const adaptadorDe = (flujo: Flujo): Adaptador => ({
   piezaEnPedido: () => String(PIEZA['nombre']),
 });
 export const adaptadorQtaco: Adaptador = adaptadorDe(QTACO);
-export const adaptadorDemoB: Adaptador = adaptadorDe(DEMO_B);
