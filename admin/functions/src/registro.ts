@@ -50,7 +50,7 @@
  */
 export const IDS_MODULOS = [
   'productos', 'cobros', 'agenda', 'inventario', 'pedidos', 'catalogo-web',
-  'campanas', 'captacion', 'menu-interactivo', 'crm',
+  'campanas', 'captacion', 'menu-interactivo', 'crm', 'venta-digital',
 ] as const;
 export type IdModulo = (typeof IDS_MODULOS)[number];
 
@@ -475,6 +475,29 @@ export const REGISTRO = [
     // Declarativo (G-4): no cambia la conducta. Revocar al quitar usuario o cerrar el negocio lo arma
     // `ganchos.ts` por inyección; no es gancho del registro.
     ganchos: ['antesDelTurno', 'alCambiarConfig', 'programado'],
+    mensajes: 0,
+  },
+  {
+    // Venta digital sin agente (29/11/2026, decisión de la dueña del core): el armador y el motor de la venta
+    // en la que el código decide el turno y el modelo solo conversa. Es SOLO de flujos (`Flujos/src/modulos/venta-digital/`):
+    // no tiene Functions, documentos, colecciones, pestañas ni límites. El manifiesto declara lo que usa de otros
+    // módulos para que `fronteras` lo vea. No se enciende para ningún tenant con este alta: 0 cambios de conducta.
+    modulo: 'venta-digital',
+    nombre: 'Venta digital',
+    version: 1,
+    dependeDe: ['productos', 'cobros', 'pedidos', 'catalogo-web', 'crm'],
+    configuracion: [],
+    camposEnNegocio: [],
+    colecciones: [],
+    coleccionesRaiz: [],
+    almacenamiento: [],
+    limites: [],
+    pestanas: [],
+    tablero: [],
+    herramientas: [],
+    functions: [],
+    flujosProgramados: [],
+    ganchos: [],
     mensajes: 0,
   },
 ] as const satisfies readonly Manifiesto[];
