@@ -222,6 +222,8 @@ interface Entrante {
   nota?: string;
   /** Solo con `qr_enviado` y líneas: el pedido `cat_…` del checkout web que este QR reemplaza (Pedidos lo revalida). */
   reemplaza?: string;
+  /** Solo con `qr_enviado`: `true` = pedido nuevo APARTE; el `wa_` del QR anterior no se marca `reemplazado` (queda como está). */
+  aparte?: true;
   /**
    * EL ADELANTO A FAVOR (Andres, 21/09/2026). `cita_cancelada` trae en
    * `referencia` la cita que se canceló y en `inicio` cuándo era (ISO): con eso
@@ -353,6 +355,9 @@ function normalizar(cuerpo: unknown): Entrante | null {
   const nota = esQr && lineas && typeof c['nota'] === 'string' ? c['nota'].slice(0, 2000) : undefined;
   const reemplaza = evento === 'qr_enviado' && lineas && typeof c['reemplaza'] === 'string' && /^cat_[A-Za-z0-9_-]{1,56}$/.test(c['reemplaza'])
     ? c['reemplaza'] : undefined;
+  // «Pedido nuevo, el viejo sigue» (decisión de Andres, 29/11): SOLO el booleano `true` y solo con `qr_enviado`.
+  // «true», 1, false o cualquier otra cosa se ignoran: el comportamiento es el de siempre.
+  const aparte = evento === 'qr_enviado' && c['aparte'] === true ? true as const : undefined;
 
   return { telefono, direccion, tipo, texto, origen, ...(idMeta ? { idMeta } : {}),
            ...(sinConteo ? { sinConteo } : {}),
@@ -364,6 +369,7 @@ function normalizar(cuerpo: unknown): Entrante | null {
            ...(facturacion !== undefined ? { facturacion } : {}),
            ...(nota !== undefined ? { nota } : {}),
            ...(reemplaza ? { reemplaza } : {}),
+           ...(aparte ? { aparte } : {}),
            ...(nombreContacto ? { nombreContacto } : {}),
            ...(evento ? { evento } : {}),
            ...(reglaCobro ? { reglaCobro } : {}),
@@ -1633,7 +1639,8 @@ export const ingesta = onRequest(
       await despuesDelTurnoPedidos({
         tenantId, ficha, evento: mensaje.evento, efectoDeCobro: veredicto.pedidos.efecto,
         referencia: mensaje.referencia, // Un pedido sin cobro no cierra el pedido de un QR anterior; qr_enviado y cobro_cancelado sí lo usan.
-        referenciaAnterior: mensaje.evento === 'pedido_sin_cobro' ? undefined : veredicto.pedidos.refAnterior,
+        // Con `aparte: true` tampoco se pasa: el pedido anterior sigue abierto (decisión de Andres del 29/11).
+        referenciaAnterior: mensaje.evento === 'pedido_sin_cobro' || mensaje.aparte === true ? undefined : veredicto.pedidos.refAnterior,
         telefono: mensaje.telefono, monto: mensaje.monto,
         lineas: mensaje.lineas, entrega: mensaje.entrega, facturacion: mensaje.facturacion,
         reemplaza: mensaje.reemplaza, nota: mensaje.nota,
