@@ -385,14 +385,56 @@ for (let i = 0; i < $input.all().length; i++) {
     avisos.push('catalogo_sin_texto');
   }
 
-  // RED DE «NUNCA NEGAR EL CATALOGO» (Estandar de venta 1.1, 28/11/2026). Si el agente
-  // dice que no encuentra o no tiene algo, el cliente recibe igual el boton del catalogo
-  // (el mismo camino de [ENVIAR_CATALOGO]). No corre si el turno ya es un QR, un pedido
-  // confirmado, una transferencia, un reenvio de QR o un fallo: ahi el texto es otro.
-  // «no hay» va acotado: «no hay problema» o «no hay apuro» no es negar nada.
-  const NIEGA_CATALOGO = /\bno\s+(?:lo\s+|la\s+|los\s+|las\s+)?(?:(?:encuentro|tenemos|vendemos|manejamos|aparece|figura)\b|encontr(?:é|amos|ó|e\b))|\bno\s+hay\b(?!\s+(?:ning[uú]n\s+)?(?:problema|inconveniente|apuro|prisa|duda|de\s+qu[eé]|necesidad))/i;
+  // RED DE «NUNCA NEGAR EL CATALOGO» (Estandar de venta 1.1, 28/11/2026; corregida el 29/11). Actua SOLO cuando el agente niega EL CATALOGO o UN PRODUCTO, y lo
+  // decide el CODIGO contra el catalogo y contra lo que pidio el cliente, no por una lista de frases del agente. Se extrae el OBJETO de cada negacion
+  // («no tenemos X», «no hay X», «no encuentro X», «X no figura») y dispara si: (a) el objeto es un sustantivo de catalogo (catalogo, carta, menu, productos,
+  // categorias); (b) el objeto nombra un producto o una categoria de `vendiblesCatalogo` (el agente niega algo que SI existe); o (c) el cliente pidio un item
+  // con verbo de pedido («quiero/necesito/busco/ver/dame X») y el agente niega ese mismo X. Un servicio o condicion de venta (envio, tarjeta, pago, QR,
+  // horario…) NUNCA es el objeto: «no hay costo de envio» y «no tenemos pago con tarjeta» no la disparan, ni «no hay problema».
+  // NUNCA con cobro pendiente (decision Q2: ese camino no se toca), QR, pedido confirmado, transferencia, reenvio o fallo.
+  const rn_sinTildes = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const rn_tallo = (w) => w.replace(/(?:es|s)$/, '');
+  const rn_palabrasDe = (s) => rn_sinTildes(s).replace(/[^a-z0-9ñ ]+/g, ' ').split(/\s+/).filter((w) => w.length >= 4).map(rn_tallo);
+  const rn_SERVICIO_NEGADO = /\b(?:envios?|enviamos|delivery|entregas?|despachos?|domicilio|tarjetas?|pagos?|pagar|qr|factur\w*|transferencias?|efectivo|horarios?|direccion|ubicacion|garantias?|devoluci\w*|costos?|cuotas?|descuentos?|promociones?|problemas?|inconvenientes?|apuros?|prisa|dudas?|necesidad)\b/;
+  const rn_SUSTANTIVO_CATALOGO = /\b(?:catalogos?|cartas?|menus?|productos?|categorias?|articulos?|lista|listado)\b/;
+  const rn_NEGACION = /\bno\s+(?:lo\s+|la\s+|los\s+|las\s+)?(?:tenemos|tengo|hay|encuentro|encontramos|encontre|encontro|vendemos|manejamos|aparece|figura|ofrecemos|trabajamos)\b([^.!?\n;,:]{0,80})/g;
+  const rn_NEGACION_INVERSA = /([^.!?\n;,:]{1,80}?)\s+no\s+(?:esta|figura|aparece|existe)\b/g;
+  const rn_negado = (() => {
+    const f = rn_sinTildes(texto);
+    const objetos = [];
+    let m;
+    rn_NEGACION.lastIndex = 0;
+    while ((m = rn_NEGACION.exec(f)) !== null) objetos.push(m[1]);
+    rn_NEGACION_INVERSA.lastIndex = 0;
+    while ((m = rn_NEGACION_INVERSA.exec(f)) !== null) objetos.push(m[1]);
+    return objetos;
+  })();
+  let vendiblesDelCatalogo = [];
+  try { vendiblesDelCatalogo = JSON.parse(String(ent.vendiblesCatalogo || '[]')); } catch (e) { vendiblesDelCatalogo = []; }
+  if (!Array.isArray(vendiblesDelCatalogo)) vendiblesDelCatalogo = [];
+  let deLaRafaga = '';
+  try { deLaRafaga = String($('Agrupar ráfaga').first().json?.textoDelTurno ?? ''); } catch (e) { deLaRafaga = ''; }
+  const pidioElCliente = rn_sinTildes(deLaRafaga || ent.userInput);
+  const rn_PIDE_ITEM = /\b(?:quiero|quisiera|necesito|busco|buscando|dame|deme|ver|veo|tienen|tiene|venden|hay)\s+(?:(?:un|una|unos|unas|el|la|los|las|algun|alguna|algunos|algunas|de|del|para|mi|mis|ver|\d+)\s+)*([^.!?\n,;]{2,60})/;
+  const rn_lo = rn_PIDE_ITEM.exec(pidioElCliente);
+  const rn_loPedido = rn_lo ? rn_palabrasDe(rn_lo[1]) : [];
+  const niegaElCatalogoOUnProducto = (obj) => {
+    if (rn_SERVICIO_NEGADO.test(obj) && !rn_SUSTANTIVO_CATALOGO.test(obj)) return false;
+    if (rn_SUSTANTIVO_CATALOGO.test(obj)) return true; // (a)
+    const palabras = rn_palabrasDe(obj);
+    // Sin objeto («No lo encontré, perdona.»): se niega lo que el cliente acaba de pedir, si pidió un item que no es un servicio.
+    if (!palabras.length) return rn_loPedido.length > 0 && !rn_SERVICIO_NEGADO.test(rn_sinTildes(pidioElCliente));
+    for (const v of vendiblesDelCatalogo) { // (b)
+      const nombre = rn_palabrasDe(v && v.nombre);
+      const cabeza = nombre.slice().sort((a, b) => b.length - a.length)[0];
+      const area = rn_palabrasDe(v && v.area);
+      if (cabeza && palabras.includes(cabeza)) return true;
+      if (area.length && area.every((w) => palabras.includes(w))) return true;
+    }
+    return rn_loPedido.some((w) => palabras.includes(w)); // (c)
+  };
   let niegaCatalogo = false;
-  if (!fallo && !enviarQr && !pedidoConfirmado && !transferir && !reenviarQr && NIEGA_CATALOGO.test(texto)) {
+  if (!fallo && !enviarQr && !pedidoConfirmado && !transferir && !reenviarQr && String(ent.cobroPendiente || '') !== 'si' && rn_negado.some(niegaElCatalogoOUnProducto)) {
     niegaCatalogo = true;
     pedirCatalogo = true;
     avisos.push('negacion_catalogo');

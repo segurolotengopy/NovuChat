@@ -271,6 +271,11 @@ for (let i = 0; i < entradas.length; i++) {
     extra = { mensajeCodigo: ms[0], mensajeBotonAparte: ms[1] || null, mensajesCodigo: ms };
     avisos.push(delCodigo ? 'catalogo_por_codigo' : 'catalogo_negado_por_codigo');
     if (!url) avisos.push('catalogo_sin_enlace');
+  } else if (url && prev.niegaCatalogo === true && !delCodigo && hayBoton && yaOfrecido(memoriaBoton(), String(prev.from || ''))) {
+    // LA RED DE «NUNCA NEGAR EL CATALOGO» RESPETA «UNA VEZ» (29/11/2026): si el boton «Ver catálogo» ya salio en esta conversacion, la respuesta del agente
+    // sale tal cual, SIN invitacion ni boton.
+    texto = delAgente;
+    avisos.push('catalogo_negado_sin_boton');
   } else if (url) {
     // EL NODO NO REPITE LO QUE EL AGENTE YA DIJO (23/09/2026). Lo que recibio
     // Andres fue «…en el enlace del catálogo que te compartimos.» y, pegado

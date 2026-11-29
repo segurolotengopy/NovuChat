@@ -213,14 +213,59 @@ describe('(4) El agente y el código CONVIVEN: [ENVIAR_CATALOGO], la red de «no
     expect((r.mensajes[0]!.payload['interactive'] as J)['action']['parameters']['url']).toBe(URL_CATALOGO);
   });
 
-  it('«no tenemos delivery» del agente dispara la red: el botón del catálogo en el MISMO mensaje (aceptado: +0 mensajes); «no hay problema» no la dispara', () => {
-    const w = crearDemoB(f, { modelo: (t) => (/delivery/.test(t) ? 'No tenemos delivery, lo siento.' : 'No hay problema, tómate tu tiempo.') });
-    const a = w.mundo.turno(texto('hacen delivery?'));
-    expect(a.salidas['Procesar respuesta']?.[0]?.[0]?.['niegaCatalogo']).toBe(true);
-    expect(a.mensajes).toHaveLength(1);
-    expect(tipos(a)).toEqual(['cta_url']);
-    const b = w.mundo.turno(texto('dame un minuto'));
-    expect(b.salidas['Procesar respuesta']?.[0]?.[0]?.['niegaCatalogo']).toBe(false);
+  /** Un turno que pasa por el agente con la salida dada; devuelve lo que el cliente recibió. */
+  const conAgente = (w: ReturnType<typeof crearDemoB>, cliente: string, agente: string) => {
+    w.cambiarModelo(() => agente);
+    const r = w.mundo.turno(texto(cliente));
+    return { r, tipos: tipos(r), leido: leido(r), niega: r.salidas['Procesar respuesta']?.[0]?.[0]?.['niegaCatalogo'] };
+  };
+  const ENVIO = 'No hay costo de envío en la zona central. ¿Confirmas el pedido?';
+
+  it('(i) F1 guion 1: «quiero la hamburguesa doble» → «cuánto es el envío» → «No hay costo de envío…» sale SIN lista ni botón, igual que main', () => {
+    const w = crearDemoB(f);
+    conAgente(w, 'quiero la hamburguesa doble', 'Anotado: 1 Hamburguesa doble. ¿Delivery o recoger?');
+    const e = conAgente(w, 'cuánto es el envío', ENVIO);
+    expect(e.niega).toBe(false);
+
+    expect(e.leido[0]).toBe('No hay costo de envío en la zona central.\n\n¿Confirmas el pedido?');
+    expect(JSON.stringify(e.r.mensajes.map((m) => m.payload))).not.toMatch(/cta_url|list|Toca el botón|http/);
+  });
+
+  it('(ii) F1 guion 2: «No tenemos pago con tarjeta» sale sin catálogo ni botón, y TAMBIÉN con el QR pendiente', () => {
+    const w = crearDemoB(f);
+    const a = conAgente(w, 'aceptan tarjeta', 'No tenemos pago con tarjeta: el cobro es por QR. ¿Confirmas el pedido?');
+    expect(a.niega).toBe(false);
+    expect(a.leido[0]).not.toMatch(/Toca el botón|catálogo/);
+    expect(JSON.stringify(a.r.mensajes.map((m) => m.payload))).not.toContain('cta_url');
+    const p = crearDemoB(f, { panel: () => panelSimulado({}, { pendiente: true, monto: 35 }) });
+    const b = conAgente(p, 'aceptan tarjeta', 'No tenemos pago con tarjeta: el cobro es por QR. ¿Confirmas el pedido?');
+    expect(b.niega).toBe(false);
+    expect(JSON.stringify(b.r.mensajes.map((m) => m.payload))).not.toContain('cta_url');
+    // Y con QR pendiente la red NUNCA actúa, ni siquiera con una negación de producto (decisión Q2).
+    const c = conAgente(p, 'quiero gorras', 'No tenemos gorras.');
+    expect(c.niega).toBe(false);
+  });
+
+  it('(iii) F1 guion 3: «Hola» → «cuánto es el envío» → «aceptan tarjeta» = UN solo cta_url; y tras el saludo una negación legítima («no tenemos gorras») sale SIN cta_url', () => {
+    const w = crearDemoB(f);
+    const s = w.mundo.turno(texto('Hola'));
+    const todos = [s.mensajes];
+    todos.push(conAgente(w, 'cuánto es el envío', ENVIO).r.mensajes);
+    todos.push(conAgente(w, 'aceptan tarjeta', 'No tenemos pago con tarjeta. ¿Confirmas?').r.mensajes);
+    const g = conAgente(w, 'quiero gorras', 'No tenemos gorras por ahora.');
+    expect(g.niega).toBe(true); // es una negación de producto: la red la reconoce
+    todos.push(g.r.mensajes);
+    expect(g.leido[0]).toBe('No tenemos gorras por ahora.'); // pero el botón ya salió: sale el texto del agente solo
+    expect(todos.flat().filter((m) => (m.payload['interactive'] as J | undefined)?.['type'] === 'cta_url')).toHaveLength(1);
+  });
+
+  it('positivos: «no encuentro eso en nuestro catálogo» dispara; negar un producto que SÍ existe en el catálogo dispara; «no hay problema» no', () => {
+    const w = crearDemoB(f);
+    expect(conAgente(w, 'quiero algo rico', 'No encuentro eso en nuestro catálogo.').niega).toBe(true);
+    expect(conAgente(w, 'dame un minuto', 'No tenemos hamburguesas dobles hoy.').niega).toBe(true);
+    expect(conAgente(w, 'dame un minuto', 'No tenemos nada de Bebidas.').niega).toBe(true);
+    expect(conAgente(w, 'dame un minuto', 'No hay problema, tómate tu tiempo.').niega).toBe(false);
+    expect(conAgente(w, 'dame un minuto', 'No hay costo de envío, pero tenemos hamburguesas.').niega).toBe(false);
   });
 
   it('sin enlace (el catálogo web apagado): la lista sale SIN botón y sin «http»; no se promete nada', () => {
@@ -308,6 +353,27 @@ describe('(6) «Enlace del catálogo» y «Mensaje a enviar»: la cadena de env�
     expect((e['mensajeCodigo'] as J)['payload']['interactive']['type']).toBe('list');
     expect((e['mensajeBotonAparte'] as J)['payload']['interactive']['type']).toBe('cta_url');
     expect(Object.keys(w.mundo.sd)).toContain('catalogoBotonOfrecido');
+  });
+});
+
+describe('(8) Un «hola» o «todo» a mitad de un pedido (antes del QR): el código responde y el pedido NO se pierde', () => {
+  it('«Recordar pedido» AGREGA el par del turno a la memoria (modo insert, nunca la reemplaza ni la vacía) y el agente conserva el pedido anterior', () => {
+    expect(nodo(f, 'Recordar pedido').parameters['mode']).toBe('insert');
+    expect(nodo(f, 'Recordar pedido').parameters['insertMode']).toBe('insert');
+    // Misma clave de sesión (el teléfono) que la memoria del agente: lo que se escribe queda en SU historial, junto a lo que ya había.
+    expect(JSON.stringify(nodo(f, 'Memoria por teléfono').parameters)).toContain("$('Normalizar entrada').item.json.from");
+    const w = crearDemoB(f, { modelo: () => 'Anotado: 1 Hamburguesa doble. ¿Delivery o recoger?' });
+    w.mundo.turno(texto('quiero la hamburguesa doble'));
+    expect(w.agente).toHaveLength(1);
+    expect(w.memoria).toHaveLength(0); // el turno del agente lo guarda la memoria del propio agente
+    for (const m of ['Hola', 'todo']) {
+      const r = w.mundo.turno(texto(m));
+      expect(r.ejecutados.has('AI Agent NovuChat'), m).toBe(false);
+      expect(r.salidas['Catálogo por código']?.[0]?.[0]?.['cobroPendiente'], m).toBe(''); // no hay ficha de cobro que tocar: antes del QR el pedido vive en la memoria
+    }
+    // Cada turno del código AGREGA su par (cliente, asistente); ninguno borra: 2 pares escritos, 0 reemplazos.
+    expect(w.memoria.map((x) => x.cliente)).toEqual(['Hola', 'todo']);
+    expect(w.memoria.every((x) => x.asistente.length > 0)).toBe(true);
   });
 });
 

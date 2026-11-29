@@ -50,6 +50,7 @@ export const enlaceOk = (): J => ({ statusCode: 200, body: { url: URL_CATALOGO, 
 
 export function crearDemoB(flujo: Flujo, o: OpcionesDemoB = {}) {
   const agente: LlamadaDoble[] = [];
+  let modeloActual = o.modelo;
   const memoria: { cliente: string; asistente: string }[] = [];
   const enlaces: LlamadaDoble[] = [];
   let panel = o.panel ?? (() => panelSimulado());
@@ -62,7 +63,7 @@ export function crearDemoB(flujo: Flujo, o: OpcionesDemoB = {}) {
       agente.push(l);
       const t = String(l.parametros['text'] ?? '');
       const visto = t.split('[MENSAJE DEL CLIENTE]\n')[1] ?? t;
-      return { output: (o.modelo ?? (() => 'Claro, ¿qué te sirvo?'))(visto.trim(), l) };
+      return { output: (modeloActual ?? (() => 'Claro, ¿qué te sirvo?'))(visto.trim(), l) };
     },
     'Responder al cliente': () => ({ messages: [{ id: 'wamid.OUT1' }] }),
     'Responder con botón': () => ({ messages: [{ id: 'wamid.OUT2' }] }),
@@ -93,7 +94,7 @@ export function crearDemoB(flujo: Flujo, o: OpcionesDemoB = {}) {
     },
     configBase: { phoneNumberId: PID, numeroDueno: '59100000099', ...(o.base ?? {}) },
   });
-  return { mundo, agente, memoria, enlaces, cambiarPanel: (p: () => J) => { panel = p; } };
+  return { mundo, agente, memoria, enlaces, cambiarModelo: (m: NonNullable<OpcionesDemoB['modelo']>) => { modeloActual = m; }, cambiarPanel: (p: () => J) => { panel = p; } };
 }
 
 export const payload = (msg: J, from = TEL): J => ({
