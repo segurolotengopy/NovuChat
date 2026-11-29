@@ -4891,6 +4891,94 @@ describe('Estándar 3.1: todo texto al cliente sale en párrafos (UN mensaje, 0 
     expect(t.aMi).toHaveLength(1);
     expect(t.aMi[0]!.cuerpo).not.toMatch(/999|1500/);
   });
+  /** Oraciones de `largo` caracteres (la última ajustada) que suman EXACTAMENTE `total` con sus espacios; sin cifras ni enlaces. */
+  const oracionesDe = (n: number, largo: number, total: number): string => {
+    const una = (k: number, l: number): string => `Dato ${'abcdefghij'[k % 10]}${'klmnopqrst'[Math.floor(k / 10) % 10]} sobre el servicio `.repeat(20).slice(0, l - 1).trimEnd().padEnd(l - 1, 'x') + '.';
+    const lista = Array.from({ length: n }, (_, k) => una(k, largo));
+    lista[n - 1] = una(n - 1, total - (lista.slice(0, -1).join(' ').length + 1));
+    return lista.join(' ');
+  };
+  /** `conParrafos` TAL COMO está en el nodo armado (se extrae del JSON versionado y corre con la pieza común): así el tope, el respaldo y el destinatario se prueban sobre el código real. */
+  const conParrafosDelNodo = (m: J): J => {
+    const js = String((PRODUCCION.nodes.find((n) => n.name === 'Armar mensajes')!.parameters as J)['jsCode']);
+    const ini = js.indexOf('const conParrafos = ');
+    const fin = js.indexOf('\nconst aItems', ini);
+    expect(ini, 'el nodo trae conParrafos').toBeGreaterThan(-1);
+    const fuente = readFileSync(join(AQUI, '../../Flujos/src/core/texto/parrafos.js'), 'utf8');
+    return (vm.runInNewContext(`${fuente}\n${js.slice(ini, fin)}\nconParrafos`) as (x: J) => J)(clonar(m));
+  };
+  const textoDe = (cuerpo: string): J => ({ para: 'cliente', texto: cuerpo, respaldo: cuerpo, payload: { type: 'text', text: { preview_url: true, body: cuerpo } } });
+  const interactivoDe = (cuerpo: string, respaldo: string): J => ({ para: 'cliente', texto: cuerpo, respaldo, payload: { type: 'interactive', interactive: { type: 'button', body: { text: cuerpo } } } });
+  it('el tope de Meta manda (texto, 4000): si partido en párrafos pasaría de 4000, sale SIN partir, intacto', () => {
+    const largo = oracionesDe(20, 199, 3996);
+    expect(largo.length).toBe(3996);
+    expect(ctParrafos(largo).length).toBeGreaterThan(4000); // (la premisa: partirlo lo pasaría del tope)
+    const r = conParrafosDelNodo(textoDe(largo));
+    expect(((r['payload'] as J)['text'] as J)['body']).toBe(largo);
+    expect(r['texto']).toBe(largo);
+    // contraprueba: con holgura sí se parte
+    expect(((conParrafosDelNodo(textoDe(oracionesDe(20, 150, 2990)))['payload'] as J)['text'] as J)['body'] as string).toContain('\n\n');
+  });
+  it('el tope de Meta manda (interactivo, 1024): si partido en párrafos pasaría de 1024, sale SIN partir, y su respaldo también', () => {
+    const largo = oracionesDe(9, 113, 1024);
+    expect(largo.length).toBe(1024);
+    expect(ctParrafos(largo).length).toBeGreaterThan(1024);
+    const respaldo = `${largo}\nEscribe «equipo» para hablar con alguien de nuestro equipo.`;
+    const r = conParrafosDelNodo(interactivoDe(largo, respaldo));
+    expect((((r['payload'] as J)['interactive'] as J)['body'] as J)['text']).toBe(largo);
+    expect(r['texto']).toBe(largo);
+    expect(r['respaldo']).toBe(respaldo);
+  });
+  it('el respaldo en texto de un interactivo que sí se parte sale partido también, con su cola intacta', () => {
+    const cuerpo = LARGO;
+    const cola = '\nEscribe «equipo» para hablar con alguien de nuestro equipo.';
+    const r = conParrafosDelNodo(interactivoDe(cuerpo, cuerpo + cola));
+    const partido = (((r['payload'] as J)['interactive'] as J)['body'] as J)['text'] as string;
+    expect(partido).toContain('\n\n');
+    expect(r['respaldo']).toBe(partido + cola);
+    expect(r['texto']).toBe(partido);
+    for (const p of String(r['respaldo']).split('\n\n')) expect(oraciones(p.replace(cola, '')), `«${p}»`).toBeLessThanOrEqual(2);
+  });
+  it('un aviso a recepción largo (varias oraciones) NO se parte: solo se parte lo que sale al cliente', () => {
+    const aviso = 'Aviso a recepción: hay un cliente nuevo. Pidió hablar con el equipo. Dejó su nombre y su negocio. Conviene escribirle pronto. Tiene interés en los planes.';
+    const r = conParrafosDelNodo({ ...textoDe(aviso), para: 'recepcion' });
+    expect(((r['payload'] as J)['text'] as J)['body']).toBe(aviso);
+    expect(r['texto']).toBe(aviso);
+    // y el mismo texto dirigido al cliente sí se parte (la prueba distingue el destinatario)
+    expect(((conParrafosDelNodo(textoDe(aviso))['payload'] as J)['text'] as J)['body'] as string).toContain('\n\n');
+  });
+  it('el respaldo en texto de un interactivo largo también sale en párrafos (máximo 2 oraciones por párrafo)', () => {
+    const w = crear();
+    const j = jugar(w, MAMA, { sinPropiedades: true });
+    w.modelo.con = dice(PITCH);
+    j.texto('Hola');
+    j.texto('Quiero más información');
+    w.modelo.con = dice(LARGO);
+    w.graph.falla = (payload) => payload['type'] === 'interactive'; // Meta rechaza el interactivo: sale el respaldo en texto
+    const t = w.mundo.turno(valorMeta(mTexto('?'), MAMA), { tolerarFallo: true });
+    const respaldo = t.mensajes.filter((e) => e.a === MAMA && e.tipo === 'text');
+    expect(respaldo).toHaveLength(1);
+    const c = respaldo[0]!.cuerpo;
+    expect(c.startsWith('Con gusto te cuento cómo funciona.')).toBe(true);
+    expect(c).toContain('\n\n');
+    const cuerpoDelTexto = c.split('\n').filter((l) => l !== '')[0] ?? '';
+    expect(cuerpoDelTexto.length).toBeGreaterThan(0);
+    for (const p of c.split('\n\n')) expect(oraciones(p), `«${p}»`).toBeLessThanOrEqual(2);
+  });
+  it('un aviso a recepción largo NO se parte: ni la plantilla ni su respaldo en texto llevan párrafos', () => {
+    const w = crear();
+    const j = jugar(w, MAMA, { sinPropiedades: true });
+    w.modelo.con = dice(PITCH);
+    j.texto('Hola');
+    w.graph.falla = (payload) => payload['type'] === 'template'; // la plantilla a recepción falla: sale su respaldo en texto
+    const t = w.mundo.turno(valorMeta(mBoton('equipo', 'x'), MAMA), { tolerarFallo: true });
+    const aRec = t.mensajes.filter((e) => e.a === REC);
+    expect(aRec.length).toBeGreaterThan(0);
+    for (const e of aRec) {
+      expect(e.cuerpo, 'a recepción').not.toContain('\n\n');
+      expect(JSON.stringify(e.payload), 'a recepción').not.toContain('\\n\\n');
+    }
+  });
   it('un texto ya bien partido no cambia', () => {
     const bien = 'Con gusto te cuento cómo funciona. NovuChat atiende tu WhatsApp todo el día.\n\nAgenda las citas sin cruces en tu calendario.\n\n¿Quieres que lo veamos con un ejemplo de tu rubro?';
     const { t } = conModelo(bien);
