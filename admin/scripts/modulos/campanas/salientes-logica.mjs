@@ -191,7 +191,8 @@ export function partirEnLotes(lista, tamano) {
 /**
  * ¿La proporción de «No» supera `pausaNoPct`? Estrictamente por ENCIMA (exactamente el porcentaje no supera): aritmética entera.
  * Datos ilegibles (negativos, no enteros, `no > enviados`, porcentaje fuera de 1..100) cuentan como «supera»: ante la duda no se autoriza.
- * La pausa por ERRORES vive en el servidor (`confirmarSalida`); esta solo la revisa el script antes de autorizar la tanda siguiente.
+ * Desde el 28/11/2026 la pausa por «No» (y la de errores) vive en el SERVIDOR (`debePausarPorNo`, `salidaCampana.ts`); `autorizar-tanda` ya no
+ * calcula este porcentaje, lee el estado `pausada/no`. Esta función queda como utilidad pura (copia de la aritmética del servidor) para herramientas de lectura.
  */
 export function superaNo({ no, enviados, pausaNoPct }) {
   for (const v of [no, enviados]) if (!Number.isInteger(v) || v < 0) return true;

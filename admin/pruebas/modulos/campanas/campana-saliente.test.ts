@@ -508,60 +508,45 @@ describe('autorizar-tanda: una tanda por botón', () => {
     expect(sin.codigo).toBe(2);
     expect(sin.texto).toContain('pendientes');
   });
-  it('NEGATIVA: «No» por encima de pausaNoPct de la tanda anterior sale con 4 y no escribe; exactamente el 25 % deja pasar', async () => {
+  it('NEGATIVA: una campaña pausada por «No» (decidido por el servidor) sale con 4 y no escribe; pausada por otro motivo, con 2 (el script ya no calcula el porcentaje)', async () => {
     const m = await montar();
     await crearReal(m, 'cmp-uno');
-    await refC(m, 'cmp-uno').update({ estado: 'enCurso', tandasHechas: [{ id: 't1' }], materializados: 8, aceptados: 8 });
-    const responder = async (n: number) => {
-      for (let i = 1; i <= 5; i++) await db.doc(`tenants/${m.tenant}/conversaciones/wa_${TEL(i)}`).update({ campanaRespuesta: i <= n ? { campanaId: 'cmp-uno', respuesta: 'no' } : FieldValue.delete() });
-    };
-    await responder(3); // 3 de 8 = 37,5 %
+    await refC(m, 'cmp-uno').update({ estado: 'pausada', motivoPausa: 'no', tandasHechas: [{ id: 't1' }], materializados: 8, aceptados: 8, no: 3 });
     const antes = await foto(m);
     const r = await correr(autorizarArgs(m, 'cmp-uno', 't2', ['--aplicar']));
     expect(r.codigo, r.texto).toBe(4);
+    expect(r.texto).toContain('servidor');
     expect(await foto(m)).toBe(antes);
-    await responder(2); // 2 de 8 = 25 %: no supera
-    const ok = await correr(autorizarArgs(m, 'cmp-uno', 't2', ['--aplicar']));
-    expect(ok.codigo, ok.texto).toBe(0);
+    await refC(m, 'cmp-uno').update({ motivoPausa: 'manual' });
+    expect((await correr(autorizarArgs(m, 'cmp-uno', 't2', ['--aplicar']))).codigo).toBe(2);
   });
-  it('REANUDAR: tras reanudar (`baseDePausa`) la proporción de «No» cuenta solo lo ocurrido DESPUÉS; sin base cuenta lo acumulado', async () => {
+  it('REANUDAR: acepta una pausa por «No», guarda en `baseDePausa.no` el contador del SERVIDOR y deja autorizar de nuevo; el servidor cuenta desde esa base', async () => {
     const m = await montar();
     await crearReal(m, 'cmp-uno');
-    const responder = async (n: number) => {
-      for (let i = 1; i <= 5; i++) await db.doc(`tenants/${m.tenant}/conversaciones/wa_${TEL(i)}`).update({ campanaRespuesta: i <= n ? { campanaId: 'cmp-uno', respuesta: 'no' } : FieldValue.delete() });
-    };
-    // Antes de la reanudación: 3 «No» de 8 enviados (37,5 %): pausada por «No» (el script lo rechaza con 4).
-    await refC(m, 'cmp-uno').update({ estado: 'pausada', motivoPausa: 'manual', tandasHechas: [{ id: 't1' }], materializados: 8, aceptados: 8 });
-    await responder(3);
+    await refC(m, 'cmp-uno').update({ estado: 'pausada', motivoPausa: 'no', tandasHechas: [{ id: 't1' }], materializados: 8, aceptados: 8, no: 3 });
     expect((await correr(base(m, 'reanudar', ['--campana', 'cmp-uno', '--aplicar']))).codigo).toBe(0);
-    expect((await refC(m, 'cmp-uno').get()).get('baseDePausa')).toEqual({ aceptados: 8, rechazados: 0, inciertos: 0, no: 3 });
-    // Después: 4 enviados más (12) y 1 «No» nuevo (4 en total): desde la base 1 de 4 = 25 %, no supera; con lo acumulado sería 4 de 12 = 33 %.
-    await refC(m, 'cmp-uno').update({ materializados: 12, aceptados: 12 });
-    await responder(4);
-    const ok = await correr(autorizarArgs(m, 'cmp-uno', 't2', ['--aplicar']));
-    expect(ok.codigo, ok.texto).toBe(0);
-    // NIEGA: lo nuevo SÍ puede superar el límite: 2 «No» de 4 (50 %) desde la base.
-    await refC(m, 'cmp-uno').update({ tanda: null, estado: 'enCurso' });
-    await db.doc(`rutasWhatsApp/${m.numero}`).update({ campanaSalienteEnCurso: FieldValue.delete() });
-    await responder(5);
-    const antes = await foto(m);
-    const r = await correr(autorizarArgs(m, 'cmp-uno', 't3', ['--aplicar']));
-    expect(r.codigo, r.texto).toBe(4);
-    expect(await foto(m)).toBe(antes);
-    // Una base ilegible no relaja: se vuelve a lo acumulado (5 de 12 = 41 %).
-    await refC(m, 'cmp-uno').update({ baseDePausa: 'x' });
-    expect((await correr(autorizarArgs(m, 'cmp-uno', 't3', ['--aplicar']))).codigo).toBe(4);
+    const c = (await refC(m, 'cmp-uno').get()).data() as Record<string, unknown>;
+    expect(c['baseDePausa']).toEqual({ aceptados: 8, rechazados: 0, inciertos: 0, no: 3 });
+    expect(c['reanudaciones']).toEqual([{ en: expect.anything(), motivoPausa: 'no' }]);
+    expect(c).toMatchObject({ estado: 'enCurso' });
+    expect((await correr(autorizarArgs(m, 'cmp-uno', 't2', ['--aplicar']))).codigo).toBe(0);
+    // Sin contador `no` en la campaña (nunca llegó un «No»), la base parte de 0.
+    const m2 = await montar();
+    await crearReal(m2, 'cmp-uno');
+    await refC(m2, 'cmp-uno').update({ estado: 'pausada', motivoPausa: 'manual', materializados: 2, aceptados: 2 });
+    expect((await correr(base(m2, 'reanudar', ['--campana', 'cmp-uno', '--aplicar']))).codigo).toBe(0);
+    expect((await refC(m2, 'cmp-uno').get()).get('baseDePausa')).toMatchObject({ no: 0 });
   });
-  it('NEGATIVA: la proporción de «No» de OTRA campaña no cuenta', async () => {
+  it('NEGATIVA: las respuestas «No» de las conversaciones ya no frenan al script: el límite lo decide el servidor (una campaña enCurso con «No» en las conversaciones sigue autorizable)', async () => {
     const m = await montar();
     await crearReal(m, 'cmp-uno');
     await refC(m, 'cmp-uno').update({ estado: 'enCurso', tandasHechas: [{ id: 't1' }], materializados: 8, aceptados: 8 });
-    for (let i = 1; i <= 5; i++) await db.doc(`tenants/${m.tenant}/conversaciones/wa_${TEL(i)}`).update({ campanaRespuesta: { campanaId: 'cmp-otra', respuesta: 'no' } });
+    for (let i = 1; i <= 5; i++) await db.doc(`tenants/${m.tenant}/conversaciones/wa_${TEL(i)}`).update({ campanaRespuesta: { campanaId: 'cmp-uno', respuesta: 'no' } });
     expect((await correr(autorizarArgs(m, 'cmp-uno', 't2', ['--aplicar']))).codigo).toBe(0);
   });
   it('el rechazo es puro y no imprime teléfonos', () => {
     const camp = { exists: false, get: () => undefined };
-    expect(S.motivoDeRechazoDeTanda({ camp, numero: 'x', ruta: camp, cfg: { campana: 'c', tanda: 't', cupo: 1 }, config: CONFIG, pendientes: 0, destinatariosTotal: 0, no: 0 })).toMatchObject({ codigo: 2 });
+    expect(S.motivoDeRechazoDeTanda({ camp, numero: 'x', ruta: camp, cfg: { campana: 'c', tanda: 't', cupo: 1 }, config: CONFIG, pendientes: 0, destinatariosTotal: 0 })).toMatchObject({ codigo: 2 });
   });
 });
 
@@ -655,7 +640,7 @@ describe('cerrar-tanda y pausar', () => {
   it('reanudar guarda `baseDePausa` con los contadores del momento y avisa que pueden salir hasta `porReclamo` mensajes antes de la nueva evaluación; no registra quién reanudó', async () => {
     const m = await montar();
     await refC(m, 'cmp-uno').set({ estado: 'pausada', motivoPausa: 'errores', phoneNumberId: m.numero, total: 5, materializados: 4, aceptados: 1, rechazados: 2, inciertos: 1, tanda: null, tandasHechas: [{ id: 't1' }] });
-    await db.doc(`tenants/${m.tenant}/conversaciones/wa_${TEL(1)}`).update({ campanaRespuesta: { campanaId: 'cmp-uno', respuesta: 'no' } });
+    await refC(m, 'cmp-uno').update({ no: 1 });
     const seco = await correr(reanudarArgs(m));
     expect(seco.codigo).toBe(1);
     expect((await refC(m, 'cmp-uno').get()).data()).not.toHaveProperty('baseDePausa'); // el seco no escribe

@@ -47,7 +47,7 @@
  * La línea (`--linea`) se resuelve en `rutasWhatsApp` (`tenantId == tenant`, `estado == 'activo'`, exactamente 1 coincidencia).
  *
  * SALIDA. 0: terminó. 1: en seco, queda algo por hacer. 2: uso, salvaguarda o precondición (nada escrito). 3: error de ejecución.
- * 4: rechazado por la proporción de «No». 5: autorizar-tanda sin `--categoria-confirmada UTILITY`. 130: Ctrl-C.
+ * 4: campaña pausada por «No» (decidido por el servidor; el script ya no calcula el porcentaje). 5: autorizar-tanda sin `--categoria-confirmada UTILITY`. 130: Ctrl-C.
  * COSTO. Por entrega 1 plantilla (UTILITY: 0,0113 USD). 0 mensajes por conversación. Escrituras: crear ≈ 1 + una por destinatario;
  * autorizar, cerrar y reanudar, 2 cada una; n8n: 4 por `simular` o `crear`.
  */
@@ -59,7 +59,7 @@ import { plantillaCampanaValida } from '../../plataforma/registrar-plantilla.mjs
 import { entornoDeCredenciales, proyectoDesdeCredenciales } from '../../plataforma/respuesta-libre.mjs';
 import { crearLectorDeMiniCrmN8n } from './miniCrm-n8n.mjs';
 import {
-  armarLista, claveDeContacto, leerTelefonosDePrueba, partirEnLotes, partirEnTandas, superaNo, telefonoValido,
+  armarLista, claveDeContacto, leerTelefonosDePrueba, partirEnLotes, partirEnTandas, telefonoValido,
 } from './salientes-logica.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -383,24 +383,13 @@ async function crear(cfg, deps, log) {
 const yaHecha = (hechas, id) => Array.isArray(hechas) && hechas.some((t) => t === id || t?.id === id);
 const enVuelo = (camp) => (camp.get('materializados') ?? 0) - (camp.get('aceptados') ?? 0) - (camp.get('rechazados') ?? 0) - (camp.get('inciertos') ?? 0);
 
-/**
- * Los «enviados» (aceptados + inciertos) y los «No» que cuentan para la pausa por «No»: los acumulados o, si la campaña fue reanudada
- * (`baseDePausa` legible), los ocurridos desde esa base. Una diferencia negativa cuenta 0. Una base ilegible = los acumulados (más estricto).
- */
-export function desdeLaBaseDePausa(camp, no) {
-  const acumulado = { enviados: (camp.get('aceptados') ?? 0) + (camp.get('inciertos') ?? 0), no };
-  const b = camp.get('baseDePausa');
-  if (b === undefined || b === null) return acumulado;
-  const cont = (v) => Number.isInteger(v) && v >= 0;
-  if (typeof b !== 'object' || Array.isArray(b) || !cont(b.aceptados) || !cont(b.inciertos) || !cont(b.no)) return acumulado;
-  return { enviados: Math.max(0, acumulado.enviados - b.aceptados - b.inciertos), no: Math.max(0, no - b.no) };
-}
-
 /** Lo que se comprueba antes de autorizar una tanda: `{ codigo, motivo }` si no se puede, `null` si sí. Puro sobre los datos leídos. */
-export function motivoDeRechazoDeTanda({ camp, numero, ruta, cfg, config, pendientes, destinatariosTotal, no }) {
+export function motivoDeRechazoDeTanda({ camp, numero, ruta, cfg, config, pendientes, destinatariosTotal }) {
   if (!camp.exists) return { codigo: 2, motivo: 'la campaña no existe' };
   if (camp.get('phoneNumberId') !== numero) return { codigo: 2, motivo: 'la campaña es de otra línea' };
   const estado = camp.get('estado');
+  // LA PAUSA POR «NO» ES DEL SERVIDOR (28/11/2026): el script no calcula el porcentaje, lee el estado que dejó el servidor.
+  if (estado === 'pausada' && camp.get('motivoPausa') === 'no') return { codigo: 4, motivo: 'la campaña está pausada por «No» (la proporción superó el límite, decidido por el servidor): no se autoriza una tanda (revise el mensaje con Andres y use reanudar)' };
   if (estado !== 'creada' && estado !== 'enCurso') return { codigo: 2, motivo: `la campaña está ${estado}: no se autoriza una tanda` };
   if (camp.get('tanda') !== null && camp.get('tanda') !== undefined) return { codigo: 2, motivo: 'la tanda anterior no se cerró (cerrar-tanda)' };
   if (yaHecha(camp.get('tandasHechas'), cfg.tanda)) return { codigo: 2, motivo: 'esa tanda ya se hizo: use otro id' };
@@ -410,11 +399,6 @@ export function motivoDeRechazoDeTanda({ camp, numero, ruta, cfg, config, pendie
   if (otra !== undefined && otra !== null && otra !== cfg.campana) return { codigo: 2, motivo: 'otra campaña está en curso en este número' };
   if (destinatariosTotal !== camp.get('total')) return { codigo: 2, motivo: 'la campaña está incompleta (faltan destinatarios): no se autoriza' };
   if (pendientes === 0) return { codigo: 2, motivo: 'no quedan destinatarios pendientes' };
-  if ((camp.get('tandasHechas') ?? []).length > 0) { // desde la segunda tanda, la proporción de «No» de las anteriores decide
-    // Tras una reanudación (`baseDePausa`) solo cuenta lo ocurrido DESPUÉS de ella, con el mismo porcentaje de la configuración.
-    const { enviados, no: noDesde } = desdeLaBaseDePausa(camp, no);
-    if (superaNo({ no: noDesde, enviados, pausaNoPct: config.pausaNoPct })) return { codigo: 4, motivo: 'la proporción de «No» supera el límite: no se autoriza la tanda siguiente (revise el mensaje con Andres)' };
-  }
   return null;
 }
 
@@ -426,11 +410,10 @@ async function autorizarTanda(cfg, deps, log) {
   const leer = async () => {
     const camp = await ref.get();
     const ruta = await db.doc(`rutasWhatsApp/${c.numero}`).get();
-    if (!camp.exists) return { camp, ruta, pendientes: 0, destinatariosTotal: 0, no: 0 };
+    if (!camp.exists) return { camp, ruta, pendientes: 0, destinatariosTotal: 0 };
     const pend = await ref.collection('destinatarios').where('estado', '==', 'pendiente').limit(1).get();
     const total = await ref.collection('destinatarios').count().get();
-    const { no } = await conciliarRespuestas(db, cfg.tenant, cfg.campana);
-    return { camp, ruta, pendientes: pend.size, destinatariosTotal: total.data().count, no };
+    return { camp, ruta, pendientes: pend.size, destinatariosTotal: total.data().count };
   };
   const previo = await leer();
   const rechazo = motivoDeRechazoDeTanda({ ...previo, numero: c.numero, cfg, config: c.config });
@@ -443,7 +426,7 @@ async function autorizarTanda(cfg, deps, log) {
     const camp = await tx.get(ref);
     const refRuta = db.doc(`rutasWhatsApp/${c.numero}`);
     const ruta = await tx.get(refRuta);
-    const r = motivoDeRechazoDeTanda({ camp, numero: c.numero, ruta, cfg, config: c.config, pendientes: previo.pendientes, destinatariosTotal: previo.destinatariosTotal, no: previo.no });
+    const r = motivoDeRechazoDeTanda({ camp, numero: c.numero, ruta, cfg, config: c.config, pendientes: previo.pendientes, destinatariosTotal: previo.destinatariosTotal });
     if (r) return r;
     tx.update(ref, { estado: 'enCurso', tanda: {
       id: cfg.tanda, cupo: cfg.cupo, usados: 0, calidad: cfg.calidad, autorizadaEn: Timestamp.fromMillis(deps.ahoraMs()),
@@ -578,8 +561,6 @@ async function reanudar(cfg, deps, log) {
   log(`  materializados ${n('materializados')} · aceptados ${n('aceptados')} · rechazados ${n('rechazados')} · inciertos ${n('inciertos')} · en vuelo ${enVuelo(camp)} de ${n('total')} destinatarios`);
   log(`  reanudaciones previas: ${reanudacionesDe(camp)}`);
   log(`  tanda abierta: ${tanda ? `${tanda.usados} de ${tanda.cupo} (al reanudar se CIERRA, si no tiene mensajes en vuelo; después autorizar-tanda pide una nueva)` : 'ninguna'} · tandas hechas ${(camp.get('tandasHechas') ?? []).length}`);
-  // Las pausas (errores y «No») se evalúan solo desde esta reanudación: se guarda la base de los contadores.
-  const { no } = await conciliarRespuestas(db, cfg.tenant, cfg.campana);
   if (!cfg.aplicar) { log('\n  Seco: no se escribió nada. Agregue --aplicar para reanudar (no autoriza ninguna tanda).\n'); return 1; }
   deps.marcarEscritura?.('escribiendo');
   const r = await db.runTransaction(async (tx) => {
@@ -599,7 +580,8 @@ async function reanudar(cfg, deps, log) {
       estado: arrancada ? 'enCurso' : 'creada', motivoPausa: FieldValue.delete(),
       // `reanudaciones` registra cuándo y por qué motivo, NO quién: este script no conoce ningún identificador del operador (declarado, PR-C ronda 4).
       reanudaciones: [...(c2.get('reanudaciones') ?? []), { en: Timestamp.fromMillis(deps.ahoraMs()), motivoPausa: c2.get('motivoPausa') ?? null }],
-      baseDePausa: { aceptados: c2.get('aceptados') ?? 0, rechazados: c2.get('rechazados') ?? 0, inciertos: c2.get('inciertos') ?? 0, no },
+      // Las pausas (errores y «No») se evalúan en el servidor solo desde esta reanudación: se guarda la base de sus contadores (`no` es el del servidor).
+      baseDePausa: { aceptados: c2.get('aceptados') ?? 0, rechazados: c2.get('rechazados') ?? 0, inciertos: c2.get('inciertos') ?? 0, no: c2.get('no') ?? 0 },
     });
     // Sin puntero el servidor no materializa nada: reanudar nunca autoriza. Una pausa por errores lo deja puesto (solo cambia el estado), por eso se quita aquí.
     if (ruta.get('campanaSalienteEnCurso') === cfg.campana) tx.update(refRuta, { campanaSalienteEnCurso: FieldValue.delete() });
