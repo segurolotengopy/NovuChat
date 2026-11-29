@@ -73,7 +73,9 @@ const PROMPTS = {
   ],
   flujo: [
     { tipo: 'flujos-n8n', texto: `${DATOS} Etapa 5 del runbook. Revise qué cambió en origin/main en Flujos/ y en `
-      + 'admin/functions/src/ desde el flujo vigente del vertical; prepare o actualice el flujo del cliente con su '
+      + 'admin/functions/src/; arme o actualice el asistente del cliente con las piezas comunes de Flujos/src/ y los '
+      + 'datos de su tenant, sin copiar ni retocar el flujo de otro cliente (si falta una pieza común, PARE y '
+      + 'repórtelo: código propio solo con el botón de Andres «NO VOY A USAR LA NUEVA ARQUITECTURA»), con su '
       + 'suite, corra las pruebas con un puerto de emulador propio y verificar-saneo.sh, y deje el comando de '
       + `preparar-import.sh con .env.${CLIENTE.toLowerCase()}. No publique en n8n sin la confirmación del control.` },
   ],
