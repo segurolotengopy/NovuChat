@@ -10,10 +10,20 @@
       "saltoFinal": true
     },
     "Procesar respuesta": {
-      "archivo": "core/venta/procesar-respuesta.js",
+      "archivo": [
+        "core/texto/parrafos.js",
+        "core/venta/procesar-respuesta.js"
+      ],
       "saltoFinal": true
     },
-    "Enlace del catálogo": "modulos/catalogo-web/enlace-del-catalogo.js",
+    "Enlace del catálogo": [
+      "core/sin-agente/mensajes.js",
+      "modulos/productos/lista-de-catalogo.js",
+      "core/texto/parrafos.js",
+      "modulos/productos/intencion-de-catalogo.js",
+      "modulos/catalogo-web/boton-del-catalogo.js",
+      "modulos/catalogo-web/enlace-del-catalogo.js"
+    ],
     "¿Hay comprobante?": {
       "archivo": "modulos/cobros/hay-comprobante.js",
       "saltoFinal": true
@@ -59,8 +69,18 @@
       "core/medios/preparar-imagen.js"
     ],
     "Filtrar categoría": "modulos/productos/filtrar-categoria.js",
+    "Catálogo por código": [
+      "core/sin-agente/mensajes.js",
+      "modulos/productos/lista-de-catalogo.js",
+      "core/texto/parrafos.js",
+      "modulos/productos/intencion-de-catalogo.js",
+      "modulos/productos/catalogo-antes-del-agente.js"
+    ],
     "Medio no aceptado": "core/medios/medio-no-aceptado.js",
-    "Mensaje a enviar": "core/mensaje-a-enviar-venta.js",
+    "Mensaje a enviar": [
+      "core/texto/parrafos.js",
+      "core/mensaje-a-enviar-venta.js"
+    ],
     "Aviso de transferencia": "core/aviso-de-transferencia-venta.js",
     "Marcar aviso de transferencia": "core/marcar-aviso-de-transferencia-venta.js",
     "Verificar aviso al dueño": "core/verificar-aviso-al-dueno-venta.js"

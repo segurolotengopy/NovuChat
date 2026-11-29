@@ -225,6 +225,10 @@ export const SUITES_PURAS = [
   'pruebas/demo-b-catalogo.test.ts',
   'pruebas/demo-b-cobro.test.ts',
   'pruebas/demo-b-medios.test.ts',
+  // Demo B cumple el Estándar de venta (28/11/2026): core, módulos y la equivalencia contra el flujo de antes. Código de los nodos y n8n de mentira; sin emulador ni red.
+  'pruebas/core/demo-b-estandar-core.test.ts', 'pruebas/modulos/productos/catalogo-antes-del-agente.test.ts',
+  'pruebas/modulos/catalogo-web/enlace-del-catalogo-boton.test.ts', 'pruebas/demo-b-estandar-equivalencia.test.ts',
+  'pruebas/demo-b-estandar-flujo.test.ts',
   'pruebas/core/direccion-maps.test.ts',
   'pruebas/encabezado-comercio.test.ts',
   'pruebas/core/ensamblador.test.ts',

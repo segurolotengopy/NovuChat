@@ -89,6 +89,8 @@ function crear(o: Opciones = {}) {
     'Avisar al dueño': () => ({ messages: [{ id: 'wamid.AV1' }] }),
     'Avisar al dueño (transferencia)': () => ({ messages: [{ id: 'wamid.AV2' }] }),
     'Pedir enlace del catálogo': () => ({ enlace: '' }),
+    // Cuando responde el código («Catálogo por código», 28/11/2026) lo que mostró se le «recuerda» al agente por su memoria.
+    'Recordar pedido': () => ({ ok: true }),
     'Registrar cierre (venta)': () => ({ ok: true }),
     'Obtener URL del medio (general)': () => ({ id: 'm', url: 'https://lookaside.fbsbx.com/whatsapp_business/attachments/m1', mime_type: 'audio/ogg', file_size: 1000 }),
     'Descargar medio': () => ({ descargado: true }),
@@ -121,9 +123,9 @@ const hilo3 = (): Entrada[] => [...hilo2(), entrada('wamid.C', 'sin cebolla', T0
 
 // ===========================================================================
 
-describe('(1) La pieza está injertada como lo manda el manifiesto: 97 nodos, bien armada', () => {
-  it('97 nodos: 93 + los 4 de la ráfaga (+4 autorizado por Andres el 25/11/2026)', () => {
-    expect(f.nodes.length).toBe(97);
+describe('(1) La pieza está injertada como lo manda el manifiesto: 99 nodos, bien armada', () => {
+  it('99 nodos: 93 + los 4 de la ráfaga (+4 autorizado por Andres el 25/11/2026) + 2 del catálogo por código (+2 autorizado el 28/11/2026)', () => {
+    expect(f.nodes.length).toBe(99);
     for (const n of NODOS_DE_LA_RAFAGA) expect(f.nodes.some((x) => x.name === n), n).toBe(true);
   });
 
@@ -191,10 +193,11 @@ describe('(2) Una ráfaga recibe UNA sola respuesta; un mensaje aislado, igual q
   });
 
   it('un mensaje aislado responde como hoy: un envío, sin texto agrupado', () => {
-    const w = crear({ hilo: [entrada('wamid.A', 'hola', T0)] });
-    const r = w.mundo.turno(texto('wamid.A', 'hola'));
+    // Un pedido de una pieza: lo toma el agente (un «hola» o «qué tienen» lo contesta desde el 28/11/2026 el código, «Catálogo por código», sin agente).
+    const w = crear({ hilo: [entrada('wamid.A', 'quiero una hamburguesa', T0)] });
+    const r = w.mundo.turno(texto('wamid.A', 'quiero una hamburguesa'));
     expect(envios(r)).toBe(1);
-    expect(String(w.agente[0]!.parametros['text'])).toContain('hola');
+    expect(String(w.agente[0]!.parametros['text'])).toContain('quiero una hamburguesa');
     expect(r.salidas['Agrupar ráfaga']?.[0]?.[0]?.['textoDelTurno']).toBeUndefined();
     expect(r.orden.indexOf('Reportar mensaje (entrante)')).toBeLessThan(r.orden.indexOf('Agrupar ráfaga'));
   });

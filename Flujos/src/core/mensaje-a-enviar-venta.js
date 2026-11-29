@@ -39,9 +39,17 @@ try { delCodigo = $('Catálogo por código').first().json?.mensajeCodigo ?? null
 const mensajeCodigoValido = (m) => m !== null && typeof m === 'object' && m.payload !== null && typeof m.payload === 'object'
   && typeof m.texto === 'string' && m.texto.trim() !== '' && typeof m.respaldo === 'string';
 
-return $input.all().map((i, idx) => {
+// UN ITEM POR MENSAJE (28/11/2026). Con el boton «Ver catálogo» APARTE de una lista, `Enlace del catálogo` deja `mensajesCodigo` con DOS mensajes
+// (la lista y el boton): cada uno sale como su propio item, en ese orden, y `Responder con botón` (batching de 1 en 1) los envia uno tras otro.
+// Con uno solo, o sin `mensajesCodigo`, sale un item por entrada, igual que siempre.
+const lotes = (j) => {
+  const ms = Array.isArray(j.mensajesCodigo) ? j.mensajesCodigo.filter(mensajeCodigoValido) : [];
+  return ms.length > 1 ? ms : [null];
+};
+
+return $input.all().flatMap((i, idx) => lotes(i.json).map((delLote) => {
   const j = i.json;
-  const mc = [j.mensajeCodigo, delCodigo].find(mensajeCodigoValido) ?? null;
+  const mc = delLote ?? [j.mensajeCodigo, delCodigo].find(mensajeCodigoValido) ?? null;
   // Sin mensajeCodigo: `ctParrafos` (pieza comun incluida por el manifiesto) separa en parrafos el texto del modelo.
   const respuesta = mc ? mc.texto : ctParrafos(NEGRITA_MD(j.respuesta ?? ''));
   const numero = String(j.numeroDueno || cfg.numeroDueno || '').replace(/\D/g, '');
@@ -89,4 +97,4 @@ return $input.all().map((i, idx) => {
     },
     pairedItem: { item: idx },
   };
-});
+}));

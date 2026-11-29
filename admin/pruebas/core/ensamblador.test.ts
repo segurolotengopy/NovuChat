@@ -52,7 +52,7 @@ const FLUJOS = [...listarFlujos(), ...listarFlujosConManifiestoEnSubcarpetas()];
 /** El vertical de reservas (el Demo A): vive en `Flujos/clientes/demo-a/`. */
 const DEMO_A = 'clientes/demo-a/demo-a-agendamiento.json';
 /** La ruta del módulo propio del nodo: la entrada, o la ÚLTIMA de la lista si el nodo se arma con varios (helpers primero). */
-const rutaDe = (v: string | string[] | { archivo: string }): string => (typeof v === 'string' ? v : Array.isArray(v) ? v[v.length - 1]! : v.archivo);
+const rutaDe = (v: string | string[] | { archivo: string | string[] }): string => (typeof v === 'string' ? v : Array.isArray(v) ? v[v.length - 1]! : Array.isArray(v.archivo) ? v.archivo[v.archivo.length - 1]! : v.archivo); // la entrada puede ser una lista, o `{ archivo: lista, saltoFinal }` (Procesar respuesta del Demo B, 28/11/2026)
 const CON_MANIFIESTO = FLUJOS.filter((f) => leerManifiesto(f) !== null);
 /**
  * El archivo de un nodo Code, leído del manifiesto del Demo A y no escrito acá:
@@ -560,7 +560,7 @@ describe('10. Flujos en subcarpetas: el manifiesto lleva la ruta relativa a Fluj
     const { dir, ruta } = conFlujoMudado();
     const m = leerManifiesto(ruta, dir) as { codigo: Record<string, string> };
     // Cualquier módulo menos el normalizador: alterar ese deja de ARMAR la ráfaga (la guardia lo verifica por huella) y lanza en vez de «difiere».
-    const modulo = join(dir, 'src', Object.entries(m.codigo).filter(([nombre]) => nombre !== 'Normalizar entrada').map(([, e]) => (Array.isArray(e) ? e[e.length - 1] : (e as { archivo?: string }).archivo ?? e))[0] as string);
+    const modulo = join(dir, 'src', Object.entries(m.codigo).filter(([nombre]) => nombre !== 'Normalizar entrada').map(([, e]) => rutaDe(e as string | string[] | { archivo: string | string[] }))[0] as string);
     writeFileSync(modulo, readFileSync(modulo, 'utf8') + '\n// alterado\n');
     const r = verificarFlujo(ruta, dir);
     expect(r.estado).toBe('difiere');

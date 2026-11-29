@@ -486,7 +486,10 @@ describe('(5) El comprobante: quién lo desvía y quién NO', () => {
     // Y la rama falsa de la compuerta es la que lleva al modelo: desde el
     // 28/09/2026 pasando por «¿Trae un medio?», que sin medio va derecho.
     expect(destinos(f, '¿Es un comprobante?', 1)).toEqual(['¿Trae un medio?']);
-    expect(destinos(f, '¿Trae un medio?', 1)).toEqual(['AI Agent NovuChat']);
+    // Desde el 28/11/2026 (Estándar de venta) el texto pasa antes por «Catálogo por código»: responde el código o, con la salida falsa, el agente.
+    expect(destinos(f, '¿Trae un medio?', 1)).toEqual(['Catálogo por código']);
+    expect(destinos(f, 'Catálogo por código')).toEqual(['¿Responde el código?']);
+    expect(destinos(f, '¿Responde el código?', 1)).toEqual(['AI Agent NovuChat']);
   });
 });
 

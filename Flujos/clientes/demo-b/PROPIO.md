@@ -21,4 +21,33 @@ El Demo B es el número de ensayo de venta: el vertical de venta con cobro por Q
 
 ## Lo propio y lo común
 
-No hay piezas propias de un cliente: el flujo es el núcleo común (`Flujos/src/core/` y módulos) inyectado por el ensamblador. Los datos del negocio (nombre, catálogo, cobro) son del tenant, no de esta carpeta.
+No hay piezas propias de un cliente en `src/`: el flujo es el núcleo común (`Flujos/src/core/` y módulos) inyectado por el ensamblador. Los datos del negocio (nombre, catálogo, cobro) son del tenant, no de esta carpeta. Lo que el Demo B sí declara como propio es **el cableado** (abajo): dos nodos, un ajuste de «Responder con botón» y el prompt del agente.
+
+## Estándar de venta (28/11/2026): lo propio del Demo B
+
+> **Desde el 28/11/2026 las listas reemplazan la decisión de «solo texto» del 07/09/2026 para el Demo B (decisión de Andres).**
+
+El Demo B cumple los puntos 1.1, 1.2, 2.2, 2.3, 3.1 y 4.2 del Estándar de venta (`docs/estandar-asistente-de-venta.md`). Versionado y **sin publicar** (99 nodos; el vivo no cambia hasta publicar con ensayo en el número del Demo A y botón de Andres).
+
+| Pieza propia | Qué es | Dónde vive |
+|---|---|---|
+| «Catálogo por código» | Nodo Code (+1): antes del agente, el código responde el saludo, el listado, una o varias categorías, «no figura» y el toque de una fila (lista tocable; sin llamar al modelo). Pedido o cobro en curso, medios, catálogo vacío o incompleto y más de una moneda van al agente. | Módulo `modulos/productos/catalogo-antes-del-agente.js` (con `mensajes.js`, `lista-de-catalogo.js`, `parrafos.js`, `intencion-de-catalogo.js`); cableado en el manifiesto. |
+| «¿Responde el código?» | Nodo IF (+1): verdadero → «Pedir enlace del catálogo» (el botón «Ver catálogo», UNA vez por conversación) y «Recordar pedido» (el agente se entera por su memoria de lo que mostró el código); falso → «AI Agent NovuChat». | Solo el lienzo. |
+| «Responder con botón» | `batching` de 1 en 1 (1,5 s) para que la lista salga antes que el botón «Ver catálogo» aparte. | Solo el lienzo. |
+| «Memoria del carrito» | La clave de sesión sirve en los dos caminos (el carrito del catálogo y el código). | Solo el lienzo. |
+| Prompt del agente | Ya no arma las áreas con la marca ni dice «No existe ninguna lista tocable ni botón»; «nunca digas "no tenemos" ni "no encuentro": el sistema muestra las categorías». **No es una barrera**: lo garantizan el código y la red de «Procesar respuesta». | `systemMessage` del nodo «AI Agent NovuChat», en el JSON. |
+
+`[ENVIAR_CATALOGO]` del agente **convive** con el código: en los turnos que responde el código el agente no corre; si el agente lo marca, el enlace sale como botón en el mismo mensaje.
+
+**Costo:** 0 mensajes por conversación salvo el botón «Ver catálogo» aparte junto a la PRIMERA lista (+1 una vez por conversación: 0,0113 USD, decisión de Andres); en los turnos que responde el código no se llama al modelo y se escribe 1 ficha en la nube (`enlaceCatalogo`). El cobro sigue **SIMULADO** y sus rótulos no cambian (`demo-b-estandar-equivalencia.test.ts`).
+
+### Textos provisionales (provisional: guion de Silvana)
+
+Textos fijos del módulo `catalogo-antes-del-agente.js`, marcados `// PROVISIONAL (guion de Silvana)`; Silvana los revisa y, si cambian, cambian en el módulo (llegan a todo flujo que lo incluya):
+
+- **Saludo** (`cpcSaludo`, provisional: guion de Silvana): `¡Hola! Soy el asistente virtual con IA de <negocio>.` / `Te muestro lo que tenemos y te tomo el pedido.` / `¿Quieres ver los productos?`
+- **Botón del saludo** (`CPC_SALUDO_BOTON`, provisional: guion de Silvana): `Ver productos`.
+- **Respaldo del saludo, sin botón** (`cpcSaludoRespaldo`, provisional: guion de Silvana): el saludo sin la pregunta, más `Escribe «productos» y te muestro lo que tenemos.`
+- **Detalle de un producto** (`cpcDetalle`, provisional: guion de Silvana): `<nombre>: <precio>.` / `¿Cuántas unidades quieres?`
+- **Remisión al chat** (`CPC_REMISION_CHAT`, provisional: guion de Silvana): `Dime cuál buscas y te lo muestro.`
+- **Encabezado de varias categorías** (provisional: guion de Silvana): `Estos son los productos de esas categorías.`

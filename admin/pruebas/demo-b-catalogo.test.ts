@@ -66,6 +66,14 @@ const turnoDeCatalogo = (salidaDelModelo: string, respuestaHttp: J): J => {
   return enlazar(respuestaHttp, previo);
 };
 
+/**
+ * DESDE EL 28/11/2026 el enlace del catálogo sale como botón «Ver catálogo» (`cta_url`) DENTRO del mismo mensaje (Estándar de venta 1.2),
+ * ya no pegado en el texto: `respuesta` lleva la invitación («Toca el botón») y la dirección viaja en el botón y en el texto de respaldo
+ * (el que sale si Meta rechaza el interactivo). Sigue siendo UN solo mensaje.
+ */
+const botonDe = (s: J): string => String(s['mensajeCodigo']?.payload?.interactive?.action?.parameters?.url ?? '');
+const respaldoDe = (s: J): string => String(s['mensajeCodigo']?.respaldo ?? '');
+
 const OK = (extra: J = {}): J => ({
   statusCode: 200,
   body: {
@@ -195,7 +203,8 @@ describe('CUÁNTOS MENSAJES CUESTA: exactamente los mismos que antes', () => {
     expect(mensajes(item)).toBe(1);
     const salida = enlazar(OK(), item);
     expect(String(salida['respuesta'])).toContain('Te comparto lo que tenemos.');
-    expect(String(salida['respuesta'])).toContain('https://novuchat-demo.web.app/c/');
+    expect(botonDe(salida)).toBe('https://novuchat-demo.web.app/c/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    expect(respaldoDe(salida)).toContain('https://novuchat-demo.web.app/c/');
   });
 
   it('un turno normal manda UN mensaje, como siempre', () => {
@@ -275,7 +284,8 @@ describe('«Enlace del catálogo»: el camino feliz', () => {
     const s = enlazar(OK(), previo);
     const texto = String(s['respuesta']);
     expect(texto).toContain('Mira todo lo que tenemos.');
-    expect(texto).toContain('https://novuchat-demo.web.app/c/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    expect(botonDe(s)).toBe('https://novuchat-demo.web.app/c/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    expect(respaldoDe(s)).toContain('https://novuchat-demo.web.app/c/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     expect(texto).toContain('12 productos');
     // Y sigue la conversación por donde este flujo sí puede seguirla.
     expect(texto).toMatch(/escríbeme por acá/i);
@@ -297,7 +307,8 @@ describe('«Enlace del catálogo»: el camino feliz', () => {
     const s = enlazar(OK({ catalogoGrande: true, items: 312 }), previo);
     const texto = String(s['respuesta']);
     expect(texto).toMatch(/más productos de los que puedo escribirte/i);
-    expect(texto).toContain('el detalle completo, con precios, está en este enlace');
+    expect(texto).toContain('el detalle completo, con precios, está en el catálogo. Toca el botón.');
+    expect(botonDe(s)).toContain('https://novuchat-demo.web.app/c/');
     expect(texto).toContain('312 en total');
     expect(s['catalogoGrande']).toBe(true);
     expect(s['avisos']).toContain('catalogo_enlace_grande');
@@ -318,23 +329,25 @@ describe('«Enlace del catálogo»: lo que el agente ya dijo no se dice dos vece
   const previo = (respuesta: string): J => ({ ...CONFIG, respuesta, pedirCatalogo: true, avisos: [] });
 
   it('si el agente ya anunció la página, el nodo agrega la dirección y NADA más', () => {
-    const texto = String(enlazar(OK(), previo(YA_ANUNCIA))['respuesta']);
+    const s = enlazar(OK(), previo(YA_ANUNCIA));
+    const texto = String(s['respuesta']);
     expect(texto).toContain(YA_ANUNCIA);
-    expect(texto).toContain('https://novuchat-demo.web.app/c/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    expect(botonDe(s)).toBe('https://novuchat-demo.web.app/c/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     // La frase que se repetía, y cualquier otra forma de decir lo mismo.
     expect(texto).not.toMatch(/Acá puedes verlo todo/);
     expect(texto).not.toMatch(/elegir con calma/);
     // La dirección no queda pegada al párrafo anterior ni arranca con un salto
     // suelto: el bloque del enlace es la dirección y nada más.
     expect(texto).not.toMatch(/\n\n\n/);
-    expect(texto.split('\n\n')).toContain('https://novuchat-demo.web.app/c/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    expect(respaldoDe(s).split('\n\n')).toContain('https://novuchat-demo.web.app/c/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     expect(enlazar(OK(), previo(YA_ANUNCIA))['avisos']).toContain('catalogo_invitacion_no_repetida');
   });
 
   it('si el agente NO la anunció, la línea que la presenta sigue saliendo', () => {
-    const texto = String(enlazar(OK(), previo('Tenemos abrigos, cuero y accesorios.'))['respuesta']);
-    expect(texto).toContain('Acá puedes verlo todo (12 productos) y elegir con calma:');
-    expect(texto).toContain('https://novuchat-demo.web.app/c/');
+    const s = enlazar(OK(), previo('Tenemos abrigos, cuero y accesorios.'));
+    const texto = String(s['respuesta']);
+    expect(texto).toContain('Acá puedes verlo todo (12 productos) y elegir con calma. Toca el botón.');
+    expect(botonDe(s)).toContain('https://novuchat-demo.web.app/c/');
     expect(enlazar(OK(), previo('Tenemos abrigos.'))['avisos'])
       .not.toContain('catalogo_invitacion_no_repetida');
   });
@@ -342,10 +355,11 @@ describe('«Enlace del catálogo»: lo que el agente ya dijo no se dice dos vece
   it('con el catálogo GRANDE, de la línea queda lo único que el agente no sabe: cuántos son', () => {
     // El dato de que hay más de los que puede escribir lo aporta el sistema, y
     // el agente no lo tiene: se conserva el número, no la frase entera.
-    const texto = String(enlazar(OK({ catalogoGrande: true, items: 312 }), previo(YA_ANUNCIA))['respuesta']);
+    const s = enlazar(OK({ catalogoGrande: true, items: 312 }), previo(YA_ANUNCIA));
+    const texto = String(s['respuesta']);
     expect(texto).toContain('Son 312 productos en total:');
     expect(texto).not.toMatch(/más productos de los que puedo escribirte/);
-    expect(texto).toContain('https://novuchat-demo.web.app/c/');
+    expect(botonDe(s)).toContain('https://novuchat-demo.web.app/c/');
   });
 
   it('el cierre tampoco se repite cuando el agente ya invitó a escribir de vuelta', () => {
@@ -364,7 +378,8 @@ describe('«Enlace del catálogo»: lo que el agente ya dijo no se dice dos vece
     for (const t of [YA_ANUNCIA, 'Acá te dejo el menú.', 'Te comparto el catálogo.',
       'Mira nuestro catálogo web.', 'Tenemos abrigos y cuero.']) {
       const s = enlazar(OK(), previo(t));
-      expect(String(s['respuesta']), t).toContain('https://novuchat-demo.web.app/c/');
+      expect(botonDe(s), t).toContain('https://novuchat-demo.web.app/c/');
+      expect(respaldoDe(s), t).toContain('https://novuchat-demo.web.app/c/');
       expect(s['avisos'], t).toContain('catalogo_enlace');
       // Y sigue siendo UN mensaje: el texto del agente no se parte.
       expect(String(s['respuesta']), t).toContain(t);
@@ -653,7 +668,9 @@ describe('El prompt: cuándo se manda el enlace, y cuándo no', () => {
     // conversación. La secuencia es: invitar al catálogo → pedido → pago.
     expect(CON).toContain('PRIMERO SE INVITA AL CATÁLOGO; EL PEDIDO Y EL PAGO VIENEN DESPUÉS');
     expect(CON).toMatch(/NO VUELQUES LA LISTA DE PRODUCTOS/);
-    expect(CON).toMatch(/NOMBRES DE LAS ÁREAS del catálogo, solos, sin productos ni precios/);
+    // Desde el 28/11/2026 las áreas las arma el CÓDIGO («Catálogo por código», lista tocable): el prompt ya no manda armarlas con la marca.
+    expect(CON).toMatch(/NI ARMES LAS ÁREAS: el sistema muestra por su cuenta las categorías y los productos en una lista tocable/);
+    expect(CON).not.toMatch(/NOMBRES DE LAS ÁREAS del catálogo, solos/);
     expect(CON).toMatch(/Ante un saludo, un «hola»/);
     expect(CON).toMatch(/Recién cuando el cliente vuelva con lo que eligió/);
     // Y la página se manda también cuando el cliente apenas saluda.
@@ -679,7 +696,9 @@ describe('El prompt: cuándo se manda el enlace, y cuándo no', () => {
 
   it('con el catálogo web apagado, el prompt no ofrece ninguna página', () => {
     expect(SIN).toMatch(/NO tiene catálogo web/);
-    expect(SIN).toContain('No existe ninguna lista tocable ni botón: todo se hace escribiendo.');
+    // Desde el 28/11/2026 las listas tocables existen (las arma el código): el prompt ya no afirma que no hay ninguna.
+    expect(SIN).not.toContain('No existe ninguna lista tocable ni botón');
+    expect(SIN).toMatch(/no existe ninguna página ni botón de catálogo/);
     expect(SIN).toMatch(/nunca ofrezcas un enlace ni una página/i);
     // Y la regla 1 vuelve a mandar enumerar el menú en el mismo mensaje.
     expect(SIN).toContain('ENUMÉRASELO TÚ en el mismo mensaje');
@@ -1750,7 +1769,8 @@ describe('El enlace del catálogo sale, y sale sin ningún global de Node', () =
     }, previo);
     expect(s['catalogoUrl']).toBe(URL_REAL);
     expect(s['catalogoMotivo']).toBe('ok');
-    expect(String(s['respuesta'])).toContain(URL_REAL);
+    expect(botonDe(s)).toBe(URL_REAL);
+    expect(respaldoDe(s)).toContain(URL_REAL);
     expect(String(s['respuesta'])).toContain('10 productos');
     expect(s['avisos']).toContain('catalogo_enlace');
     // Lo que salió en producción y no tiene que volver a salir.
