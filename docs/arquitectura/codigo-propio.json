@@ -23,30 +23,6 @@
     "motivo": "excepción existente al 29/11/2026: base común mal ubicada: aviso genérico de cambio de número, sin el cliente en el código; a subir a un módulo común",
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
   },
-  "rroca-antonio": {
-    "lineasMax": 2695,
-    "declaracion": "NO USA LA NUEVA ARQUITECTURA",
-    "motivo": "excepción existente al 29/11/2026; cliente dado de baja el 23/11/2026; a retirar del repo",
-    "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
-  },
-  "rroca-emma": {
-    "lineasMax": 2590,
-    "declaracion": "NO USA LA NUEVA ARQUITECTURA",
-    "motivo": "excepción existente al 29/11/2026; cliente dado de baja el 23/11/2026; a retirar del repo",
-    "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
-  },
-  "rroca-evy": {
-    "lineasMax": 2617,
-    "declaracion": "NO USA LA NUEVA ARQUITECTURA",
-    "motivo": "excepción existente al 29/11/2026; cliente dado de baja el 23/11/2026; a retirar del repo",
-    "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
-  },
-  "rroca-ruben": {
-    "lineasMax": 2822,
-    "declaracion": "NO USA LA NUEVA ARQUITECTURA",
-    "motivo": "excepción existente al 29/11/2026; cliente dado de baja el 23/11/2026; a retirar del repo",
-    "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
-  },
   "venta-minima": {
     "lineasMax": 9161,
     "declaracion": "NO USA LA NUEVA ARQUITECTURA",
