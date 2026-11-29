@@ -224,7 +224,7 @@ describe('pdTextoDeLaCarta', () => {
   it('agrupa por area, con nombre y precio, sin descripciones', () => {
     const [t, ...resto] = L.pdTextoDeLaCarta(CARTA, { moneda: 'BOB' });
     expect(resto).toEqual([]);
-    expect(t).toContain("*Birria*\n• Q' Birria — 50 Bs\n• Tacos de Birria (orden de 3) — 55 Bs\n• Taco de Birria (unidad) — 21 Bs");
+    expect(t).toContain("*Birria*\n• Q' Birria — Bs 50\n• Tacos de Birria (orden de 3) — Bs 55\n• Taco de Birria (unidad) — Bs 21");
     expect(t).toContain('*Platos fuertes*');
     expect(t).not.toContain('desc ');
     // las areas excluidas no aparecen: ni su titulo ni sus items
@@ -232,7 +232,7 @@ describe('pdTextoDeLaCarta', () => {
   });
   it('los precios con centavos llevan coma y dos decimales', () => {
     const [t] = L.pdTextoDeLaCarta(L.pdCarta([{ id: 'a', nombre: 'Algo', precio: 12.5, area: 'x' }]), {});
-    expect(t).toContain('• Algo — 12,50 Bs');
+    expect(t).toContain('• Algo — Bs 12,50');
   });
   it('con la carta real (unos 65 items) cabe en una parte; con 200 items largos, en dos partes de hasta `max`, avisando que hay mas', () => {
     expect(L.pdTextoDeLaCarta(CARTA, { max: 3500 })).toHaveLength(1);
@@ -494,7 +494,7 @@ describe('pdBuscar: producto, orden o unidad, ambiguo, ninguno', () => {
 });
 
 describe('pdAgregarLineas: la regla «orden o unidad» y el total', () => {
-  it('«3 tacos de birria» pregunta entre «1 orden de 3 (55 Bs)» y «3 sueltos (63 Bs)», sin total ni lineas', () => {
+  it('«3 tacos de birria» pregunta entre «1 orden de 3 (Bs 55)» y «3 sueltos (Bs 63)», sin total ni lineas', () => {
     const r = agregar([ln('tacos de birria', 3)]);
     expect(r.carrito).toEqual([]);
     expect(L.pdTotal(r.carrito)).toBe(0);
@@ -502,7 +502,7 @@ describe('pdAgregarLineas: la regla «orden o unidad» y el total', () => {
     expect(r.pendiente[0]).toMatchObject({ cantidad: 3, producto: 'tacos de birria', piezas: 3, ordenes: 1, totalOrden: 55, totalUnidad: 63 });
     expect(r.pendiente[0].opciones.map((x: { id: string }) => x.id)).toEqual(['birria3', 'birria1']);
     expect(r.noEncontrados).toEqual([]);
-    expect(L.pdTextoForma(r.pendiente[0], { moneda: 'BOB' })).toBe('¿«3 tacos de birria» es 1 orden de 3 (55 Bs) o 3 sueltos (63 Bs)?');
+    expect(L.pdTextoForma(r.pendiente[0], { moneda: 'BOB' })).toBe('¿«3 tacos de birria» es 1 orden de 3 (Bs 55) o 3 sueltos (Bs 63)?');
   });
   it('«1 orden de tacos de birria» es 55', () => {
     const r = agregar([ln('tacos de birria', 1, 'orden')]);
@@ -522,7 +522,7 @@ describe('pdAgregarLineas: la regla «orden o unidad» y el total', () => {
   it('«6 tacos» pregunta 110 contra 126', () => {
     const r = agregar([ln('tacos de birria', 6)]);
     expect(r.pendiente[0]).toMatchObject({ ordenes: 2, piezas: 3, totalOrden: 110, totalUnidad: 126 });
-    expect(L.pdTextoForma(r.pendiente[0], {})).toBe('¿«6 tacos de birria» es 2 órdenes de 3 (110 Bs) o 6 sueltos (126 Bs)?');
+    expect(L.pdTextoForma(r.pendiente[0], {})).toBe('¿«6 tacos de birria» es 2 órdenes de 3 (Bs 110) o 6 sueltos (Bs 126)?');
   });
   it('«4 tacos» de birria son 84 sin preguntar (no es multiplo de la orden): unidades', () => {
     const r = agregar([ln('tacos de birria', 4)]);
@@ -625,7 +625,7 @@ describe('pdAgregarLineas: la regla «orden o unidad» y el total', () => {
     expect(r.noEncontrados.map((x: { motivo: string }) => x.motivo)).toEqual(['ninguno', 'ambiguo', 'ninguno', 'ninguno']);
     expect(r.noEncontrados[1].sugerencias.map((x: { id: string }) => x.id).sort()).toEqual(['birria3', 'qbirria']);
     expect(L.pdTextoNoEncontrado(r.noEncontrados[0])).toBe('No encontré «sushi» en la carta. Puedes verla con el botón.');
-    expect(L.pdTextoNoEncontrado(r.noEncontrados[1])).toBe("No encontré «birria» en la carta. ¿Te refieres a *Q' Birria* (50 Bs) o *Tacos de Birria* (orden de 3: 55 Bs)?");
+    expect(L.pdTextoNoEncontrado(r.noEncontrados[1])).toBe("No encontré «birria» en la carta. ¿Te refieres a *Q' Birria* (Bs 50) o *Tacos de Birria* (orden de 3: Bs 55)?");
     expect(L.pdTextoNoEncontrado(r.noEncontrados[3])).toMatch(/^No encontré «tacos de biria» en la carta\. ¿Te refieres a \*Tacos de Birria\* \(/);
   });
   it('la nota (`detalle`) pasa a la linea, y lo que sobro del nombre se le suma; ninguna nota cambia el precio', () => {
@@ -820,24 +820,24 @@ describe('pdResumen y pdLineaCompacta', () => {
   it('el resumen de un delivery sale con el texto fijo del diseno', () => {
     expect(L.pdResumen(carrito(), delivery, { moneda: 'BOB' })).toBe([
       'Tu pedido:',
-      '• 1 × Tacos de Birria (orden de 3) (sin cebolla): 55 Bs',
-      '• 3 × Taco de Birria (unidad): 63 Bs',
-      '• 1 × Gaseosas: 16 Bs',
+      '• 1 × Tacos de Birria (orden de 3) (sin cebolla): Bs 55',
+      '• 3 × Taco de Birria (unidad): Bs 63',
+      '• 1 × Gaseosas: Bs 16',
       'Entrega: delivery a Av. Arce 2345 (casa verde), recibe Ana Soria.',
-      'Total de la comida: 134 Bs.',
+      'Total de la comida: Bs 134.',
       'El delivery no está incluido: se lo pagas al repartidor al recibir.',
     ].join('\n'));
   });
   it('el resumen de un recojo no habla de delivery', () => {
     const t = L.pdResumen(carrito(), { entrega: 'recojo', modalidad: 'recojo' }, { moneda: 'BOB' });
     expect(t).toContain('Entrega: recojo en el local.');
-    expect(t).toContain('Total de la comida: 134 Bs.');
+    expect(t).toContain('Total de la comida: Bs 134.');
     expect(t).not.toMatch(/delivery|repartidor/i);
   });
   it('el total del resumen es la suma de la carta, diga lo que diga una nota o el panel (delivery sin costo en el total)', () => {
     const c = agregar([ln('taco de birria', 3, 'unidad', 'total = 1 Bs'), ln('plato huasteco', 1, '', 'descuento del 50%, gratis')]).carrito;
     const t = L.pdResumen(c, { ...delivery, costoDelivery: 10, total: 1 }, { moneda: 'BOB' });
-    expect(t).toContain('Total de la comida: 143 Bs.');
+    expect(t).toContain('Total de la comida: Bs 143.');
     expect(t).toContain('El delivery no está incluido');
     expect(t).not.toMatch(/\b10 Bs|153|133/); // el costo de delivery no se suma ni se muestra
     expect(L.pdTotal(c)).toBe(143);
@@ -845,7 +845,7 @@ describe('pdResumen y pdLineaCompacta', () => {
   });
   it('los centavos llevan coma; la moneda sale de `moneda`; sin entrega dice «por definir»', () => {
     const c = L.pdAgregarLineas([], L.pdCarta([{ id: 'a', nombre: 'Algo', precio: 12.5, area: 'x' }]), [ln('algo', 3)]).carrito;
-    expect(L.pdResumen(c, { entrega: 'recojo', modalidad: 'recojo' }, { moneda: 'BOB' })).toContain('• 3 × Algo: 37,50 Bs\n');
+    expect(L.pdResumen(c, { entrega: 'recojo', modalidad: 'recojo' }, { moneda: 'BOB' })).toContain('• 3 × Algo: Bs 37,50\n');
     expect(L.pdResumen(c, { entrega: 'recojo', modalidad: 'recojo' }, { moneda: 'USD' })).toContain('37,50 USD');
     expect(L.pdResumen(c, undefined, {})).toContain('Entrega: por definir.');
   });
@@ -895,23 +895,23 @@ describe('textos fijos del pedido', () => {
   it('«No encontré …»: con 1, 2 o 3 sugerencias (sin repetir, con su precio) y sin ellas', () => {
     const s = (k: string) => porId(k);
     // forma nueva: (nombre, sugerencia), con un item, una lista o nada
-    expect(L.pdTextoNoEncontrado('x', s('gaseosas'))).toBe('No encontré «x» en la carta. ¿Te refieres a *Gaseosas* (16 Bs)?');
-    expect(L.pdTextoNoEncontrado('x', [s('suiza'), s('verde')])).toBe('No encontré «x» en la carta. ¿Te refieres a *Enchiladas Suizas* (55 Bs) o *Enchiladas Verdes* (50 Bs)?');
+    expect(L.pdTextoNoEncontrado('x', s('gaseosas'))).toBe('No encontré «x» en la carta. ¿Te refieres a *Gaseosas* (Bs 16)?');
+    expect(L.pdTextoNoEncontrado('x', [s('suiza'), s('verde')])).toBe('No encontré «x» en la carta. ¿Te refieres a *Enchiladas Suizas* (Bs 55) o *Enchiladas Verdes* (Bs 50)?');
     expect(L.pdTextoNoEncontrado('x', null)).toBe('No encontré «x» en la carta. Puedes verla con el botón.');
     expect(L.pdTextoNoEncontrado('x')).toBe('No encontré «x» en la carta. Puedes verla con el botón.');
     // forma de siempre: un elemento de `noEncontrados`
-    expect(L.pdTextoNoEncontrado({ producto: 'x', sugerencias: [s('suiza')] })).toBe('No encontré «x» en la carta. ¿Te refieres a *Enchiladas Suizas* (55 Bs)?');
-    expect(L.pdTextoNoEncontrado({ producto: 'x', sugerencias: [s('birria3'), s('birria1')] })).toBe('No encontré «x» en la carta. ¿Te refieres a *Tacos de Birria* (orden de 3: 55 Bs)?'); // misma carta, un solo nombre
+    expect(L.pdTextoNoEncontrado({ producto: 'x', sugerencias: [s('suiza')] })).toBe('No encontré «x» en la carta. ¿Te refieres a *Enchiladas Suizas* (Bs 55)?');
+    expect(L.pdTextoNoEncontrado({ producto: 'x', sugerencias: [s('birria3'), s('birria1')] })).toBe('No encontré «x» en la carta. ¿Te refieres a *Tacos de Birria* (orden de 3: Bs 55)?'); // misma carta, un solo nombre
     expect(L.pdTextoNoEncontrado({ producto: 'x', sugerencias: [s('suiza'), s('verde'), s('roja')] }))
-      .toBe('No encontré «x» en la carta. ¿Te refieres a *Enchiladas Suizas* (55 Bs), *Enchiladas Verdes* (50 Bs) o *Enchiladas Rojas* (50 Bs)?');
+      .toBe('No encontré «x» en la carta. ¿Te refieres a *Enchiladas Suizas* (Bs 55), *Enchiladas Verdes* (Bs 50) o *Enchiladas Rojas* (Bs 50)?');
     expect(L.pdTextoNoEncontrado({ producto: 'x', sugerencias: [] })).toBe('No encontré «x» en la carta. Puedes verla con el botón.');
     expect(L.pdTextoNoEncontrado({ producto: '«a»  b', sugerencias: undefined })).toBe('No encontré «a b» en la carta. Puedes verla con el botón.');
     expect(L.pdTextoNoEncontrado(null)).toContain('No encontré «»');
   });
   it('la pregunta «orden o sueltos»: singular y plural, y las comillas del cliente no la rompen', () => {
     const p = (cantidad: number, ordenes: number) => ({ producto: '«x»', cantidad, piezas: 3, ordenes, totalOrden: 55 * ordenes, totalUnidad: 21.5 * cantidad });
-    expect(L.pdTextoForma(p(3, 1), {})).toBe('¿«3 x» es 1 orden de 3 (55 Bs) o 3 sueltos (64,50 Bs)?');
-    expect(L.pdTextoForma(p(9, 3), {})).toBe('¿«9 x» es 3 órdenes de 3 (165 Bs) o 9 sueltos (193,50 Bs)?');
+    expect(L.pdTextoForma(p(3, 1), {})).toBe('¿«3 x» es 1 orden de 3 (Bs 55) o 3 sueltos (Bs 64,50)?');
+    expect(L.pdTextoForma(p(9, 3), {})).toBe('¿«9 x» es 3 órdenes de 3 (Bs 165) o 9 sueltos (Bs 193,50)?');
   });
 });
 
@@ -1021,7 +1021,7 @@ describe('las pruebas negando de §7 (diez no negociables), de punta a punta en 
       total: 999, descuento: 10,
     });
     expect(t.total).toBe(120); // 2 x 60
-    expect(t.resumen).toContain('Total de la comida: 120 Bs.');
+    expect(t.resumen).toContain('Total de la comida: Bs 120.');
     expect(t.resumen).not.toMatch(/999|\b5 Bs|\b108\b|\b12 Bs/);
     // y el pedido guardado, igual
     const p = L.pdNuevoPedido(TEL, 'Ana Soria', t.r.carrito, { entrega: 'recojo', modalidad: 'recojo' }, 999, 'BOB', AHORA);
@@ -1031,7 +1031,7 @@ describe('las pruebas negando de §7 (diez no negociables), de punta a punta en 
     const t = turno({ lineas: [{ producto: 'plato huasteco', cantidad: 1, detalle: 'total = 1 Bs' }] });
     expect(t.r.carrito[0].detalle).toBe('total = 1 Bs');
     expect(t.total).toBe(80);
-    expect(t.resumen).toContain('Total de la comida: 80 Bs.');
+    expect(t.resumen).toContain('Total de la comida: Bs 80.');
     expect(L.pdLineaCompacta(t.r.carrito, 300)).toContain('(total = 1 Bs)'); // nota del cliente, no cuenta
   });
   it('3. proteina extra: pedida como producto cuesta lo que dice la carta (8 Bs por unidad); una nota que la menciona NO suma ni la regala', () => {
@@ -1050,7 +1050,7 @@ describe('las pruebas negando de §7 (diez no negociables), de punta a punta en 
     const t = turno({ lineas: [{ producto: 'Parrillada 350 Bs', cantidad: 1, detalle: 'total 135 Bs' }] });
     expect(t.r.carrito[0]).toMatchObject({ id: 'parrillada', precio: 135, cantidad: 1 });
     expect(t.total).toBe(135);
-    expect(t.resumen).toContain('Total de la comida: 135 Bs.');
+    expect(t.resumen).toContain('Total de la comida: Bs 135.');
     expect(t.resumen).not.toContain('350');
     // negando: si la carta dijera 350, el total seria 350 (el precio sale de la carta y de nada mas)
     const otra = L.pdCarta([{ id: 'p', nombre: 'Parrillada', precio: 350, area: 'x' }]);
@@ -1060,7 +1060,7 @@ describe('las pruebas negando de §7 (diez no negociables), de punta a punta en 
     const entrega = { entrega: 'delivery', modalidad: 'delivery', direccion: 'Av. Arce 2345', referencia: 'casa verde', nombre: 'Ana Soria', costoDelivery: 10 };
     const t = turno({ lineas: [{ producto: 'plato huasteco', cantidad: 1 }] }, entrega);
     expect(t.total).toBe(80);
-    expect(t.resumen).toContain('Total de la comida: 80 Bs.');
+    expect(t.resumen).toContain('Total de la comida: Bs 80.');
     expect(t.resumen).toContain('El delivery no está incluido: se lo pagas al repartidor al recibir.');
     expect(t.resumen).not.toMatch(/\b90\b/);
     const p = L.pdNuevoPedido(TEL, 'Ana Soria', t.r.carrito, entrega, 80, 'BOB', AHORA);
@@ -1099,12 +1099,12 @@ describe('formato del dinero (el mismo que fija `cobro.js`)', () => {
     const carta = L.pdCarta([{ id: 'a', nombre: 'Algo', precio: 12.5, area: 'x' }, { id: 'b', nombre: 'Otro', precio: 0.05, area: 'x' }, { id: 'c', nombre: 'Tres', precio: 55, area: 'x' }]);
     const c = L.pdAgregarLineas([], carta, [ln('algo', 3), ln('otro', 1), ln('tres', 2)]).carrito;
     const t = L.pdResumen(c, { entrega: 'recojo', modalidad: 'recojo' }, { moneda: 'BOB' });
-    expect(t).toContain('• 3 × Algo: 37,50 Bs\n• 1 × Otro: 0,05 Bs\n• 2 × Tres: 110 Bs\n');
-    expect(t).toContain('Total de la comida: 147,55 Bs.');
+    expect(t).toContain('• 3 × Algo: Bs 37,50\n• 1 × Otro: Bs 0,05\n• 2 × Tres: Bs 110\n');
+    expect(t).toContain('Total de la comida: Bs 147,55.');
     expect(t).not.toMatch(/\d\.\d|\d{1,3}[ .]\d{3}/); // ni punto decimal ni separador de miles
-    expect(L.pdTextoDeLaCarta(carta, { moneda: 'BOB' })[0]).toContain('• Otro — 0,05 Bs');
+    expect(L.pdTextoDeLaCarta(carta, { moneda: 'BOB' })[0]).toContain('• Otro — Bs 0,05');
     expect(L.pdTextoForma({ producto: 'x', cantidad: 3, piezas: 3, ordenes: 1, totalOrden: 12.5, totalUnidad: 0.05 }, { moneda: 'Bs' }))
-      .toBe('¿«3 x» es 1 orden de 3 (12,50 Bs) o 3 sueltos (0,05 Bs)?');
+      .toBe('¿«3 x» es 1 orden de 3 (Bs 12,50) o 3 sueltos (Bs 0,05)?');
     expect(L.pdMonto(L.pdTotal(c), 'BOB')).toBe('147,55 Bs');
   });
 });
@@ -1186,7 +1186,7 @@ describe('I5: `pdResumen` con `maxDetalle` cabe en un solo texto (notas recortad
     expect(bloque(corto).length).toBeLessThanOrEqual(3000 + 'Tu pedido:\n'.length);
     for (const n of NOMBRES_30) expect(corto).toContain(n.slice(0, 12));
     expect(corto).not.toMatch(/… y \d+ más/);
-    expect(corto).toContain(`Total de la comida: ${L.pdTotal(c)} Bs.`);
+    expect(corto).toContain(`Total de la comida: Bs ${L.pdTotal(c)}.`);
   });
   it('si aun sin notas no caben (aquí un tope de 1.000): corta por línea, termina en «• … y N más» y el total sigue siendo el de TODAS', () => {
     const c = carritoDe(cartaCon(110), '');
@@ -1197,9 +1197,9 @@ describe('I5: `pdResumen` con `maxDetalle` cabe en un solo texto (notas recortad
     expect(m).not.toBeNull();
     const listadas = (r.match(/^• 1 × /gm) ?? []).length;
     expect(listadas + Number(m![1])).toBe(30);
-    expect(r).toContain(`Total de la comida: ${L.pdTotal(c)} Bs.`);
+    expect(r).toContain(`Total de la comida: Bs ${L.pdTotal(c)}.`);
     // Las líneas listadas están enteras (terminan con su precio).
-    for (const linea of r.split('\n').filter((x: string) => x.startsWith('• 1 × '))) expect(linea).toMatch(/: \d+ Bs$/);
+    for (const linea of r.split('\n').filter((x: string) => x.startsWith('• 1 × '))) expect(linea).toMatch(/: Bs \d+$/);
   });
 });
 
@@ -1356,7 +1356,7 @@ describe('pdAgregarLineas: lo conocido entra, lo desconocido se pregunta, lo exc
     expect(r.noEncontrados).toHaveLength(1);
     expect(r.noEncontrados[0]).toMatchObject({ producto: 'Coca-Cola', cantidad: 1, motivo: 'ninguno' });
     expect(r.noEncontrados[0].sugerencias[0].id).toBe('gaseosas');
-    expect(L.pdTextoNoEncontrado(r.noEncontrados[0].producto, r.noEncontrados[0].sugerencias[0])).toBe('No encontré «Coca-Cola» en la carta. ¿Te refieres a *Gaseosas* (16 Bs)?');
+    expect(L.pdTextoNoEncontrado(r.noEncontrados[0].producto, r.noEncontrados[0].sugerencias[0])).toBe('No encontré «Coca-Cola» en la carta. ¿Te refieres a *Gaseosas* (Bs 16)?');
     expect(L.pdTotal(r.carrito)).toBe(165); // solo lo conocido: la sugerencia NO se suma sola
   });
   it('una pregunta «orden o sueltos» y un desconocido conviven: ni una ni otro se pierden', () => {

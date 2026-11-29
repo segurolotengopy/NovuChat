@@ -1,0 +1,118 @@
+{
+  "conEnlace": {
+    "turnos": [
+      {
+        "n": 1,
+        "tipos": [
+          "interactive/button"
+        ],
+        "cuerpos": [
+          "¡Hola! 👋 Gracias por escribir a Q'Taco. Soy Taqui, el asistente virtual con IA.\n\n¿Qué te gustaría hacer?"
+        ]
+      },
+      {
+        "n": 1,
+        "tipos": [
+          "interactive/cta_url"
+        ],
+        "cuerpos": [
+          "¡Con gusto! Toca «Ver la carta», elige lo que quieras y vuelve aquí para confirmar tu pedido.\n\nSi prefieres, escríbeme lo que quieres. Para volver al inicio, escribe «inicio»."
+        ]
+      },
+      {
+        "n": 1,
+        "tipos": [
+          "interactive/button"
+        ],
+        "cuerpos": [
+          "Tu pedido:\n• 2 × Nachos Supremos: 116 Bs\n• 1 × Horchata: 20 Bs\nEntrega: recojo en el local.\nTotal de la comida: 136 Bs.\n\nSi está todo bien, toca «Confirmar pedido»."
+        ]
+      },
+      {
+        "n": 1,
+        "tipos": [
+          "image/"
+        ],
+        "cuerpos": [
+          "¡Gracias por tu pedido! Es el #KLG0: 2 × Nachos Supremos, 1 × Horchata, recojo en el local.\nTotal a pagar con este QR: 136 Bs (solo la comida).\nEscanéalo con la app de tu banco (la cuenta es de Q TACO SRL) y después envíame aquí la foto o el PDF del comprobante."
+        ]
+      }
+    ],
+    "cobro": {
+      "monto": 136,
+      "lineas": [
+        {
+          "id": "nachos",
+          "cantidad": 2,
+          "detalle": ""
+        },
+        {
+          "id": "horchata",
+          "cantidad": 1,
+          "detalle": ""
+        }
+      ],
+      "referenciaConPedido": true
+    },
+    "total": 136,
+    "paso": "esperando_comprobante"
+  },
+  "sinEnlace": {
+    "turnos": [
+      {
+        "n": 1,
+        "tipos": [
+          "interactive/button"
+        ],
+        "cuerpos": [
+          "¡Hola! 👋 Gracias por escribir a Q'Taco. Soy Taqui, el asistente virtual con IA.\n\n¿Qué te gustaría hacer?"
+        ]
+      },
+      {
+        "n": 1,
+        "tipos": [
+          "text/"
+        ],
+        "cuerpos": [
+          "Esta es nuestra carta:\n\n*Entradas*\n• Nachos Supremos — 58 Bs\n• Queso Fundido — 75 Bs\n\n*Birria*\n• Tacos de Birria (orden de 3) — 55 Bs\n• Taco de Birria (unidad) — 21 Bs\n\n*Platos fuertes*\n• Enchiladas Suizas — 55 Bs\n\n*Bebidas*\n• Horchata — 20 Bs\n• Gaseosas — 16 Bs\n\n*Promociones*\n• Promo Dúo — 69 Bs\n\n*Extras*\n• Extra número 1 — 5 Bs\n• Extra número 2 — 6 Bs\n• Extra número 3 — 7 Bs\n• Extra número 4 — 8 Bs\n• Extra número 5 — 9 Bs\n• Extra número 6 — 10 Bs\n• Extra número 7 — 11 Bs\n• Extra número 8 — 12 Bs\n• Extra número 9 — 13 Bs\n• Extra número 10 — 14 Bs\n• Extra número 11 — 15 Bs\n• Extra número 12 — 16 Bs\n\nEscríbeme en un mensaje qué quieres y cuántos (por ejemplo: «1 Nachos Supremos y 1 Queso Fundido») y si es para delivery o para recoger."
+        ]
+      },
+      {
+        "n": 1,
+        "tipos": [
+          "interactive/button"
+        ],
+        "cuerpos": [
+          "Tu pedido:\n• 2 × Nachos Supremos: 116 Bs\n• 1 × Horchata: 20 Bs\nEntrega: recojo en el local.\nTotal de la comida: 136 Bs.\n\nSi está todo bien, toca «Confirmar pedido»."
+        ]
+      },
+      {
+        "n": 1,
+        "tipos": [
+          "image/"
+        ],
+        "cuerpos": [
+          "¡Gracias por tu pedido! Es el #KLG0: 2 × Nachos Supremos, 1 × Horchata, recojo en el local.\nTotal a pagar con este QR: 136 Bs (solo la comida).\nEscanéalo con la app de tu banco (la cuenta es de Q TACO SRL) y después envíame aquí la foto o el PDF del comprobante."
+        ]
+      }
+    ],
+    "cobro": {
+      "monto": 136,
+      "lineas": [
+        {
+          "id": "nachos",
+          "cantidad": 2,
+          "detalle": ""
+        },
+        {
+          "id": "horchata",
+          "cantidad": 1,
+          "detalle": ""
+        }
+      ],
+      "referenciaConPedido": true
+    },
+    "total": 136,
+    "paso": "esperando_comprobante"
+  }
+}

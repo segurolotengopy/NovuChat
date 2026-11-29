@@ -40,6 +40,10 @@ const PQR = readFileSync(join(NODOS, '../../../../src/modulos/pedidos/qr-del-ped
 // (más la baja por texto, `+baja`: «Decidir turno» la decide y «Plan del turno» la confirma)
 const COHERENTE = ['core/conversacion/respuesta-coherente.js', 'core/conversacion/baja.js'].map((r) => readFileSync(join(NODOS, '../../../../src', r), 'utf8')).join('\n');
 
+// El catálogo común (`+catalogo`) es REAL: construir.mjs lo incluye detrás de la baja y delante de «Decidir turno» y de «Plan del turno».
+const CATALOGO_COMUN = ['core/sin-agente/mensajes.js', 'modulos/productos/lista-de-catalogo.js', 'modulos/productos/intencion-de-catalogo.js', 'modulos/catalogo-web/boton-del-catalogo.js']
+  .map((r) => readFileSync(join(NODOS, '../../../../src', r), 'utf8')).join('\n');
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = Record<string, any>;
 
@@ -64,6 +68,8 @@ function vmSes(from, ahora){ const sd = vmSd(); sd.estados = sd.estados || {}; s
 function vmReservasSd(ses, from){ return ses; }
 function vmEstadoBase(){ return { paso: 'inicio', ultimoMensajeMs: 0 }; }
 function vmLeerEstado(sd, from, ahora){ const e = sd && sd.estados && sd.estados[from]; if (!e) return vmEstadoBase(); const vida = e.paso === 'esperando_comprobante' ? 86400000 : 3600000; return ahora - e.ultimoMensajeMs < vida ? JSON.parse(JSON.stringify(e)) : vmEstadoBase(); }
+function vmCartaBotonVigente(m, a){ m = Number(m); a = Number(a); return m > 0 && a >= m && a - m < 86400000; }
+function pdPrecio(n, mon){ return mon === 'Bs' || mon === undefined ? 'Bs ' + n : n + ' ' + mon; }
 function vmIdDeBoton(){ return Array.prototype.slice.call(arguments).join('|'); }
 function vmHuella(t){ t = String(t); let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193); } return h >>> 0; }
 function vmLeerBoton(id){ const p = String(id).split('|'); return p.length >= 2 && /^[a-z]$/.test(p[0]) ? { tipo: p[0], partes: p.slice(1) } : null; }
@@ -206,9 +212,9 @@ function turno(m: Mundo, e: Entrada = {}): Salida {
   if (e.cotejo !== undefined) refs['Cotejar en el servidor'] = e.cotejo;
   if (e.lectura !== undefined) refs['Interpretar lectura'] = e.lectura;
   const globales = { $getWorkflowStaticData: () => m.global };
-  const d = ejecutar(`${DOBLES}\n${COHERENTE}\n${DECIDIR}`, [{}], refs, globales)[0]!;
+  const d = ejecutar(`${DOBLES}\n${COHERENTE}\n${CATALOGO_COMUN}\n${DECIDIR}`, [{}], refs, globales)[0]!;
   if (String(d['accion']).startsWith('extraer') && e.extraccion !== undefined) refs['Extraer'] = e.extraccion;
-  const p = ejecutar(`${PQR}\n${DOBLES}\n${COHERENTE}\n${PLAN}`, [{}], { ...refs, 'Decidir turno': d }, globales)[0]!;
+  const p = ejecutar(`${PQR}\n${DOBLES}\n${COHERENTE}\n${CATALOGO_COMUN}\n${PLAN}`, [{}], { ...refs, 'Decidir turno': d }, globales)[0]!;
   // Lo que hace `Armar mensajes` (T7b) con el plan.
   const sd = sdDe(m);
   sd['estados'] ??= {};
@@ -371,7 +377,9 @@ describe('Decidir turno: el orden de §4.5, sin modelo', () => {
     const casos: [string, string, string][] = [
       ['cuál es la dirección', 'consulta', 'direccion_local'], ['a qué hora abren', 'consulta', 'horario'], // 09/10: la dirección del local va por el paso 5b (`direccion_local`)
       ['hacen delivery?', 'consulta', 'delivery'], ['tienen promociones', 'consulta', 'promociones'],
-      ['me pasas la carta', 'carta', 'carta'], ['qué venden', 'carta', 'carta'],
+      ['me pasas la carta', 'carta', 'carta'],
+      // 28/11/2026 (estándar del asistente de venta 2.3): «qué venden» ya no manda la carta sino la LISTA de categorías (`catalogo`, intención `listado`); la consulta fija queda vacía.
+      ['qué venden', 'catalogo', ''],
     ];
     for (const [x, accion, clave] of casos) {
       const s = turno(crearMundo(), { texto: x });
@@ -1409,7 +1417,7 @@ describe('Vigencia, botones de promoción y costo en mensajes', () => {
   it('una acción que el plan no conoce se deriva y se anota (nunca se calla)', () => {
     const t: J = { from: FROM, nombrePerfil: 'Ana Pérez', ahoraMs: AHORA, tipo: 'text', texto: 'x' };
     const d = { accion: 'inventada', estado: { paso: 'menu' }, errores: [], texto: 'x' };
-    const p = ejecutar(`${PQR}\n${DOBLES}\n${COHERENTE}\n${PLAN}`, [{}], { 'Config del negocio': CFG, 'Interpretar entrada': t, 'Decidir turno': d },
+    const p = ejecutar(`${PQR}\n${DOBLES}\n${COHERENTE}\n${CATALOGO_COMUN}\n${PLAN}`, [{}], { 'Config del negocio': CFG, 'Interpretar entrada': t, 'Decidir turno': d },
       { $getWorkflowStaticData: () => ({}) })[0]!;
     expect(p['errores']).toContain('accion_desconocida');
     expect(p['aviso']['tipo']).toBe('transferencia');

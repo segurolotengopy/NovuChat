@@ -33,12 +33,15 @@ const COHERENTE = ['core/conversacion/respuesta-coherente.js'].map((r) => readFi
 const CON_COHERENTE = ['decidir-turno', 'plan-del-turno'];
 // La UX común (core, 16/11/2026): `+baja` (la baja por texto: «Decidir turno» y «Plan del turno») y `+texto` (identidad «con IA» y párrafos: «Armar mensajes»), tal como las incluye construir.mjs.
 const BAJA = readFileSync(join(RAIZ, '../../../src/core/conversacion/baja.js'), 'utf8');
+// El catálogo común (`+catalogo`): los constructores `cm*` y las piezas de catálogo, detrás de la baja y antes del nodo, tal como las incluye construir.mjs.
+const CATALOGO_COMUN = ['core/sin-agente/mensajes.js', 'modulos/productos/lista-de-catalogo.js', 'modulos/productos/intencion-de-catalogo.js', 'modulos/catalogo-web/boton-del-catalogo.js']
+  .map((r) => readFileSync(join(RAIZ, '../../../src', r), 'utf8')).join('\n');
 const TEXTO = ['core/texto/identidad.js', 'core/texto/parrafos.js'].map((r) => readFileSync(join(RAIZ, '../../../src', r), 'utf8')).join('\n');
 const CON_TEXTO = ['armar-mensajes'];
 const CODIGO: Record<string, string> = {};
 const CON_SESION = ['config-del-negocio', 'armar-avisos', 'armar-mensajes', 'soltar-mensajes'];
 for (const n of ['carga-de-entrada', 'config-del-negocio', 'interpretar-entrada', 'interpretar-lectura', 'decidir-turno', 'plan-del-turno', 'armar-avisos', 'armar-mensajes', 'soltar-mensajes', 'sin-estado']) {
-  CODIGO[n] = `${LIBS}\n${CON_SESION.includes(n) ? `${SESION}\n` : ''}${CON_COHERENTE.includes(n) ? `${COHERENTE}\n${BAJA}\n` : ''}${CON_TEXTO.includes(n) ? `${TEXTO}\n` : ''}${leer(`nodos/${n}.js`)}`;
+  CODIGO[n] = `${LIBS}\n${CON_SESION.includes(n) ? `${SESION}\n` : ''}${CON_COHERENTE.includes(n) ? `${COHERENTE}\n${BAJA}\n${CATALOGO_COMUN}\n` : ''}${CON_TEXTO.includes(n) ? `${TEXTO}\n` : ''}${leer(`nodos/${n}.js`)}`;
 }
 
 const AHORA = Date.UTC(2026, 9, 5, 14); // lunes 05/10/2026, 10:00 en La Paz
