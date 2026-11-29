@@ -1904,7 +1904,9 @@ function bmResolverModelo(c) {
   const nombraLinea = (id) => { const v = c.vendibles.find((x) => x.id === id); return !!v && (bmPuntuarCoincidencias(p.textoCliente, [v]) || []).length > 0; };
   // La señal es ESTRUCTURAL: basta con que el texto nombre CUALQUIER pieza del pedido (la que se queda o la que se va: «solo quiero el televisor», «deja solo los parlantes») o pida vaciar/quitar (`ordenVaciar`). Sin nombrar ninguna («¿dónde están ubicados?», «ok, gracias») se conservan.
   const nombraAlguna = antes.some((l) => nombraLinea(l.id));
-  const sinSenal = Array.isArray(j.lineas) && !ordenVaciar && !nombraAlguna ? antes.filter((l) => !propuestasModelo.some((x) => x.id === l.id)) : [];
+  // 29/11/2026: un pedido de QUITAR sin nombrar la pieza («quita el último», «saca uno», «bórralo») también es señal: se le cree al modelo como en main (regresión de F3-A). Expresión lineal, anclada a palabra.
+  const pideQuitar = /\b(?:quit(?:a|ar|e|en|ame|alo|ala|ale)|sac(?:a|ar|ame|alo|ala)|saqu(?:e|en)|elimin(?:a|ar|e|alo|ala)|borr(?:a|ar|e|alo|ala)|retir(?:a|ar|e|alo|ala))\b/.test(tOrden);
+  const sinSenal = Array.isArray(j.lineas) && !ordenVaciar && !nombraAlguna && !pideQuitar ? antes.filter((l) => !propuestasModelo.some((x) => x.id === l.id)) : [];
   // Con líneas conservadas, el pedido sigue en SU orden (el de la ficha); lo que el modelo ajusta o agrega entra encima.
   const propuestas = sinSenal.length ? vcLineas([...new Map([...antes.map((l) => [l.id, { id: l.id, cantidad: l.cantidad, detalle: l.detalle || '' }]), ...propuestasModelo.map((l) => [l.id, l])]).values()], c.vendibles).lineas : propuestasModelo;
   let fijada = bmFijarPieza(p.textoCliente, antes, propuestas, c.vendibles);

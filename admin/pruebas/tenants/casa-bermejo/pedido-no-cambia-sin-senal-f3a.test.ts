@@ -71,9 +71,33 @@ describe('F3-A (15) NEGADO: la señal es nombrar CUALQUIER pieza del pedido; «s
     expect(ids(m)).toEqual(TODO_IGUAL);
     expect(textos(t).join(' ')).not.toMatch(/Actualicé/);
   });
-  it('«quita el último» no tiene reconocedor por código sin nombrar la pieza: se conservan las 3 líneas', () => {
-    const m = conTres(modelo('Listo.', { lineas: [{ id: 'tv', cantidad: 1 }, { id: 'parlante', cantidad: 2 }] }));
-    hablar(m, ANA, mTexto('quita el último'));
+});
+
+describe('F3-A (15): un pedido de QUITAR sin nombrar la pieza es señal; se le cree al modelo, como en main (29/11/2026)', () => {
+  const DOS = [{ id: 'tv', cantidad: 1 }, { id: 'parlante', cantidad: 2 }];
+  for (const frase of ['quita el último', 'saca uno', 'quita eso', 'elimina el último', 'bórralo']) {
+    it(`«${frase}» con un modelo que devuelve 2 líneas: quedan 2`, () => {
+      const m = conTres(modelo('Listo, lo quité.', { lineas: DOS }));
+      hablar(m, ANA, mTexto(frase));
+      expect(ids(m)).toEqual(['tvx1', 'parlantex2']);
+    });
+  }
+  for (const frase of ['¿dónde están ubicados?', 'ok, gracias', '¿hacen envíos a Tarija?', '¿tienen garantía?']) {
+    it(`NEGADO: «${frase}» (sin pieza ni pedido de quitar) con un modelo que devuelve 1 línea: siguen las 3`, () => {
+      const m = conTres(SUBCONJUNTO);
+      hablar(m, ANA, mTexto(frase));
+      expect(ids(m)).toEqual(TODO_IGUAL);
+    });
+  }
+  // Falso positivo DECLARADO: «sacar» y «retirar» son verbos de quitar aunque la frase hable de otra cosa; ahí se le cree al modelo, igual que en main (sin excepciones por frase).
+  it('falso positivo declarado: «¿puedo retirar en tienda?» con un modelo que devuelve 1 línea recorta el pedido, igual que main', () => {
+    const m = conTres(SUBCONJUNTO);
+    hablar(m, ANA, mTexto('¿puedo retirar en tienda?'));
+    expect(ids(m)).toEqual(['tvx1']);
+  });
+  it('«¿me pueden sacar una factura?» con un modelo que devuelve 1 línea: siguen las 3 (el turno no recorta el pedido)', () => {
+    const m = conTres(SUBCONJUNTO);
+    hablar(m, ANA, mTexto('¿me pueden sacar una factura?'));
     expect(ids(m)).toEqual(TODO_IGUAL);
   });
 });
