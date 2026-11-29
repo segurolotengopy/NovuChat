@@ -1,10 +1,9 @@
 /**
  * EL SCRIPT `campana-saliente-config.mjs` Y LAS CIFRAS DE NOVUCHAT (PR-C, 27/11/2026), sin emulador ni nube.
- * Vive en `pruebas/plataforma/` porque importa un script de Plataforma. Necesita `functions/lib` compilado (`pnpm functions:build`),
- * como `migrar-prepago.mjs`: el script valida con la MISMA función que lee el servidor.
+ * Vive en `pruebas/plataforma/` porque importa un script de Plataforma. El script valida con la MISMA función que lee el servidor y la importa de `functions/lib` (compilado); la prueba la sirve desde el fuente con `vi.mock`, así corre igual con o sin `pnpm functions:build` (el job de CI no compila).
  * También prueba la PARIDAD de `plantillaDeCampanaValida` (servidor) con `plantillaCampanaValida` (script de registro de plantillas).
  */
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { chmodSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -13,6 +12,10 @@ import { fileURLToPath } from 'node:url';
 const ADMIN = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const leer = (r: string) => readFileSync(join(ADMIN, r), 'utf8');
 const sinComentarios = (f: string) => f.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+// El script valida con la MISMA función que lee el servidor y la importa de `functions/lib` (compilado). El job de pruebas de CI no compila las functions:
+// se la damos desde el FUENTE, que es el mismo código (sin compilar), para que la prueba no dependa de un artefacto de construcción ausente.
+vi.mock('../../functions/lib/core/conversacion/salidaCampana.js', async () => await import('../../functions/src/core/conversacion/salidaCampana.ts'));
 
 type Cfg = Record<string, unknown>;
 const mod = await import('../../scripts/plataforma/campana-saliente-config.mjs') as unknown as {
