@@ -2113,3 +2113,35 @@ describe('pideElLocal: PEDIR el local dispara, DAR la propia dirección no', () 
     }
   });
 });
+
+// =================================================================================================
+// R3 (29/11/2026): dos guardas de `Decidir turno` que ninguna prueba exigía (mutaciones que sobrevivían).
+describe('R3: la intención de catálogo cede ante un pedido que `pideAlgo` no reconoce', () => {
+  const RLIBRE = { activo: true, acuse: 'Gracias.', textoSeguimiento: 's', textoRechazo: 'r', textoHumor: 'h', textoQueja: 'q' };
+  // «me llevo», «compro», «agrega» y «anota» no están en `pideAlgo`; la pieza común (`IC_PEDIDO`) sí los reconoce como pedido.
+  const FRASES = ['¿tienen tacos? me llevo unos tacos', '¿tienen tacos? compro unos tacos', '¿tienen tacos? agrega unos tacos', '¿tienen tacos? anota unos tacos'];
+
+  for (const [etiqueta, extra] of [['respuestaLibre inactiva', {}], ['respuestaLibre activa', { respuestaLibre: RLIBRE }]] as Array<[string, J]>) {
+    it(`negado (${etiqueta}): un pedido con verbo fuera de «pideAlgo» no abre la carta ni la categoría`, () => {
+      for (const f of FRASES) {
+        const s = turno(crearMundo(extra), { texto: f });
+        expect([f, s.d['accion']], f).not.toEqual([f, 'catalogo']);
+        expect([f, s.d['accion']], f).not.toEqual([f, 'carta']);
+      }
+    });
+  }
+
+  it('positivo: la misma pregunta sin verbo de pedido sí abre la categoría (la prueba distingue)', () => {
+    const s = turno(crearMundo(), { texto: '¿tienen tacos?' });
+    expect([s.d['accion'], s.d['intencion']]).toEqual(['catalogo', 'categoria']);
+  });
+});
+
+describe('R3: el toque de un producto de la lista respeta el horario', () => {
+  const CERRADO = 'lun=cerrado,mar=cerrado,mie=cerrado,jue=cerrado,vie=cerrado,sab=cerrado,dom=cerrado';
+  it('negado: `pro:<id real>` con el local CERRADO da fuera_de_horario; abierto da toque_lista', () => {
+    expect(turno(crearMundo({ horario: CERRADO }), { boton: 'pro:i1' }).d['accion']).toBe('fuera_de_horario');
+    const abierto = turno(crearMundo(), { boton: 'pro:i1' });
+    expect([abierto.d['accion'], abierto.d['motivo']]).toEqual(['catalogo', 'toque_lista']);
+  });
+});
