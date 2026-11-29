@@ -1815,6 +1815,8 @@ function bmResolverModelo(c) {
   let fijada = bmFijarPieza(p.textoCliente, antes, propuestas, c.vendibles);
   // El mensaje del sitio trae los códigos: esas líneas entran tal cual (con su cantidad) y el texto lo arma el código.
   const delSitio = bmLineasDelSitio(p.textoCliente, c.vendibles);
+  // Un carrito pegado del sitio no es una conversación: la marca `quiereHablar` del modelo vale SOLO si el CÓDIGO halla una palabra de rol humano en lo que escribió el cliente (`p.textoCliente` ya va sin la nota). Misma regla que con el pedido vacío.
+  if (delSitio.length && j.quiereHablar === true && !bmRolHumano(bmNorm(p.textoCliente))) j = Object.assign({}, j, { quiereHablar: false });
   if (delSitio.length) {
     const mapa = new Map(antes.map((l) => [l.id, { id: l.id, cantidad: l.cantidad, detalle: l.detalle || '' }]));
     for (const l of delSitio) mapa.set(l.id, l);
