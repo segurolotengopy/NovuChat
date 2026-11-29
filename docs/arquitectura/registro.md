@@ -246,7 +246,7 @@ La lista cerrada de las carpetas de código de `Flujos/` y de lo que `fronteras.
 | `Flujos/src/core/` | Vigente | Core; `fronteras.test.ts` (raíz `Flujos/src/`) |
 | `Flujos/src/modulos/<m>/` | Vigente | Módulo `<m>`; `fronteras.test.ts` |
 | `Flujos/clientes/<tenant>/` | Vigente, destino de la migración | Flujo de cliente: piezas propias más el núcleo común incluido; `migrado.test.ts` y `nucleo-comun.test.ts`. Nada fuera de su carpeta puede incluirla |
-| `Flujos/experimental/<x>/` | **Transición**, se vacía con la migración | **Fuera de zonas y de `fronteras.test.ts`** (raíz no listada en `RAICES`). Solo flujos aún no mudados y los proveedores `venta-digital` y la parte de `comun-sin-agente` que importa de un módulo. Nada nuevo nace aquí: un flujo nuevo va directo a `Flujos/clientes/`. Se borra cuando el tablero de `migracion.md` no tenga filas `experimental/…` |
+| `Flujos/experimental/<x>/` | **Transición**, se vacía con la migración | **Fuera de zonas y de `fronteras.test.ts`** (raíz no listada en `RAICES`). Solo flujos aún no mudados y la parte de `comun-sin-agente` que importa de un módulo. Nada nuevo nace aquí: un flujo nuevo va directo a `Flujos/clientes/`. Se borra cuando el tablero de `migracion.md` no tenga filas `experimental/…` |
 | `Flujos/prompts/core/`, `modulos/` | Vigente, solo para lo que comparten dos flujos | Core o módulo, según `agentes.md`. No hay `prompts/tenants/*.vars`: los datos entran por la Consola (`Analisis/41`, «Enmiendas (C1)») |
 | `Flujos/prompts/reservas/` | Heredada | Prompt de reservas aún no repartido en capas |
 | `Flujos/manifiestos/`, `Flujos/*.json` | Salida de construcción | Se regeneran; no se editan a mano |

@@ -2,16 +2,16 @@
 
 Módulos que comparten los flujos de venta digital de productos por WhatsApp. Aquí no hay textos, nombres, productos ni montos de ningún negocio: todo eso entra por parámetro. Origen: `rr.js`, `cobro.js` y `avisos.js` de la primera venta digital, en el commit `fb3b8994` (Entrega 2: la conversación antes de las opciones). Esa primera venta digital migra a esta base en un PR propio, después de #618.
 
-**`src/diferencias.js`**: todas las diferencias de un comprobante (prefijo `cd`): arma, desde el `motivos[]` del cotejo del servidor, las frases fijas para el cliente con el destinatario primero. Va después de `cobro.js`.
+**`diferencias.js`**: todas las diferencias de un comprobante (prefijo `cd`): arma, desde el `motivos[]` del cotejo del servidor, las frases fijas para el cliente con el destinatario primero. Va después de `cobro.js`.
 
-**`src/gmail.js`**: el Gmail del cliente tras una venta confirmada (prefijo `vg`): `vgExtraerGmail(texto)` devuelve `{resultado, correo}` (`recibido`, `no_gmail`, `mal_formado`, `varios`; solo `@gmail.com`, sin `+`) y `vgEsGmail(correo)` revalida uno ya guardado. Lo usa solo el código sobre el texto literal del cliente; el modelo nunca produce el correo. Sin dependencias; va antes de la librería del tenant. Prueba: `admin/pruebas/venta-digital-gmail.test.ts`.
+**`gmail.js`**: el Gmail del cliente tras una venta confirmada (prefijo `vg`): `vgExtraerGmail(texto)` devuelve `{resultado, correo}` (`recibido`, `no_gmail`, `mal_formado`, `varios`; solo `@gmail.com`, sin `+`) y `vgEsGmail(correo)` revalida uno ya guardado. Lo usa solo el código sobre el texto literal del cliente; el modelo nunca produce el correo. Sin dependencias; va antes de la librería del tenant. Prueba: `admin/pruebas/venta-digital-gmail.test.ts`.
 
 Los archivos se pegan delante del código de un nodo Code de n8n (`librerias` del armador): sin `import`/`export`, `require`, `URL`, `Buffer` ni `crypto`. Los nombres globales llevan prefijo (`cb`, `av`, `vd`). Orden: `cobro.js`, `avisos.js`, `conversacion.js`; `carrito.js` no depende de ninguno y va donde haga falta.
 
-## `src/cobro.js` y `src/avisos.js`
+## `cobro.js` y `avisos.js`
 Cabecera neutra + el cuerpo de las copias actuales, idéntico byte a byte desde la primera línea en blanco. `admin/pruebas/venta-digital-base.test.ts` exige que cada copia sea «su cabecera + este cuerpo». Si el cuerpo cambia aquí, las copias migran.
 
-## `src/conversacion.js` (prefijo `vd`)
+## `conversacion.js` (prefijo `vd`)
 Depende de `cbLinea` y `cbMonto` (`cobro.js`). Todas son puras.
 
 | Función | Contrato |
@@ -29,8 +29,8 @@ Depende de `cbLinea` y `cbMonto` (`cobro.js`). Todas son puras.
 
 Aparte de la lista del plan, se exponen los ayudantes `vdNorm`, `vdHashTexto`, `vdOraciones`, `vdEsPregunta` y `vdPrometeOpciones`.
 
-## `src/carrito.js` (prefijo `vc`)
-El carrito que propone el modelo y valida el código. Sin dependencias (ni de `cobro.js`). Todas son puras y nunca lanzan con entradas raras. Prueba: `admin/pruebas/tenants/walisuma/carrito.test.ts`.
+## `carrito.js` (prefijo `vc`)
+El carrito que propone el modelo y valida el código. Sin dependencias (ni de `cobro.js`). Todas son puras y nunca lanzan con entradas raras. Prueba: `admin/pruebas/tenants/*/carrito.test.ts`.
 
 | Función | Contrato |
 |---|---|
@@ -44,7 +44,7 @@ El carrito que propone el modelo y valida el código. Sin dependencias (ni de `c
 | `vcLineaAviso(lineas, { max = 4 })` | `cantidad × nombre, …` y `y N más`; sin saltos ni espacios repetidos (variable de plantilla), a lo más 200 caracteres; sin líneas, `sin ítems` (la variable no puede ir vacía). |
 | `vcMismoCarrito(a, b)` | `true` si coinciden en id, cantidad, precio y detalle, sin importar el orden. Lo que no es arreglo, o trae elementos sin forma, nunca es igual. |
 
-## `src/catalogo-externo.js` (prefijo `ce`)
+## `catalogo-externo.js` (prefijo `ce`)
 Para un comercio cuyo catálogo, precio final y stock sirve otra plataforma por HTTP (contrato v1). Va DESPUÉS de `carrito.js` (usa `vcVendibles`). Sin red, reloj, credenciales ni textos de un negocio: el nodo HTTP del flujo llama con su credencial de n8n y entrega `{ status, body }`; el reloj entra como `ahoraMs`. Puras; nunca lanzan. Prueba: `admin/pruebas/venta-digital-catalogo-externo.test.ts`.
 
 | Función | Contrato |
@@ -54,9 +54,12 @@ Para un comercio cuyo catálogo, precio final y stock sirve otra plataforma por 
 | `ceTextoPase()` | La frase fija del pase a vendedor (una sola para todos los motivos): no promete aviso ni llamada y no habla de pagos. El flujo la envía junto al aviso a la tienda y al botón. |
 | `ceRespuestaConfirmar({ status, body })` | 200 con cuerpo JSON → `{ ok: true, estado: 'aplicado' }` (interno; un 200 sin JSON es un pase); 409 con `faltantes` → pase `stock_insuficiente` con los ids válidos (a lo más 20); todo lo demás → pase. Nunca produce un texto para el cliente: «pedido confirmado» no lo dice este flujo. La llamada firmada la hace el servidor, no n8n. |
 
-## `src/nodos/` (nodos Code neutros)
+## `nodos/` (nodos Code neutros)
 
-Los nodos comunes de la entrada y la salida de un flujo de venta digital: `carga-de-entrada.js`, `config-del-negocio.js`, `normalizar-entrada.js`, `puerta-del-turno.js`, `resumen-del-turno.js` y `_comun.js` (prefijo `cn`). Subidos desde la versión del primer flujo de venta digital con estas diferencias (cada una probada en `admin/pruebas/tenants/walisuma/neutros.test.ts`): la clave de la ficha y las funciones propias del tenant entran por el objeto `CN_TENANT`, que la librería del tenant declara ANTES de `_comun.js` y que trae `claveFicha`, `ventanaFueraDePaisMs`, `fichaVigente`, `yaVisto`, `lineaCliente`, `norm` y `esRiesgo`; y `resumen-del-turno.js` revierte la ficha con `revertirFicha` / `revertirSiFalloElPrincipal` en vez de la lógica de un negocio. Orden de pegado: `cobro.js`, `avisos.js`, `conversacion.js`, la librería del tenant, `_comun.js` y el nodo. Sin texto ni nombre de cliente.
+Los nodos comunes de la entrada y la salida de un flujo de venta digital: `resumen-del-turno.js` y `_comun.js` (prefijo `cn`) viven aquí; `carga-de-entrada.js`, `config-del-negocio.js`, `normalizar-entrada.js` y `puerta-del-turno.js` viven solo en `Flujos/src/core/sin-agente/` (`turno/` y `venta-digital/`), desde que la Etapa 1a borró su copia idéntica. Subidos desde la versión del primer flujo de venta digital con estas diferencias (cada una probada en `admin/pruebas/tenants/*/neutros.test.ts`): la clave de la ficha y las funciones propias del tenant entran por el objeto `CN_TENANT`, que la librería del tenant declara ANTES de `_comun.js` y que trae `claveFicha`, `ventanaFueraDePaisMs`, `fichaVigente`, `yaVisto`, `lineaCliente`, `norm` y `esRiesgo`; y `resumen-del-turno.js` revierte la ficha con `revertirFicha` / `revertirSiFalloElPrincipal` en vez de la lógica de un negocio. Orden de pegado: `cobro.js`, `avisos.js`, `conversacion.js`, la librería del tenant, `_comun.js` y el nodo. Sin texto ni nombre de cliente.
 
 ## Qué de `rr.js` no se portó
 `rrQuitarEcoDeMarcador`, `rrQuitarDelimitadores`, `rrMenu`, `rrMenuDeComplemento`, `rrTextoOpciones`, `rrSaludo`, `rrTexto*`, `RR_PRODUCTOS`, `RR_PROMPT`, `rrCatalogo` y la ficha completa: llevan textos, productos o nombres de un negocio, o salen del alcance de la base. Cada flujo los define con sus datos.
+
+## Rutas históricas
+Hasta la Etapa 1a (29/11/2026) esta base vivía en `Flujos/experimental/venta-digital/` (con sus archivos en `src/` y `src/nodos/`). Los comentarios de cabecera de las librerías que se pegan en los nodos conservan esa ruta a propósito: cambiarlos cambiaría el JSON de cada flujo. La ruta vigente es `Flujos/src/modulos/venta-digital/`.

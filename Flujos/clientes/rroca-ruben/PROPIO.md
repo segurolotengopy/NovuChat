@@ -14,7 +14,7 @@ Armado: `node Flujos/clientes/rroca-ruben/construir.mjs` escribe `rroca-ruben.js
 | Mensajes de WhatsApp (texto, botones, lista, `cta_url`, `cmContactoConBoton`) | `Flujos/src/core/sin-agente/mensajes.js` |
 | Cadena de envío (¿Enviar de verdad?, Enviar a WhatsApp, respaldo, reporte saliente) | `Flujos/src/core/sin-agente/envio.mjs`, `injertar()` |
 | Armador (plantilla + código → JSON, `--verificar`) | `Flujos/src/core/sin-agente/construir.mjs` |
-| Cobro (`cb*`), avisos (`av*`) y el motor de la conversación (`vd*`) | `Flujos/experimental/venta-digital/src/{cobro,avisos,conversacion}.js` |
+| Cobro (`cb*`), avisos (`av*`) y el motor de la conversación (`vd*`) | `Flujos/src/modulos/venta-digital/{cobro,avisos,conversacion}.js` |
 | No repetir el texto (`ct*`) y la pregunta pendiente | `Flujos/src/core/texto/no-repetir.js` y `pregunta-pendiente.js` |
 | Medios: preparar transcripción, preparar imagen (con el reconocimiento por titular de la Consola) y medio no aceptado | `Flujos/src/core/medios/*.js`, byte a byte |
 | Guardado de medios (rama común) | `Flujos/src/core/sin-agente/guardado.mjs` |
@@ -58,4 +58,4 @@ La red de crisis tiene **DOS capas** (el código `rrEsCrisis` y la marca RIESGO 
 
 ## Gmail tras venta confirmada (10/11/2026)
 
-Lo propio de Rubén: los textos fijos del pedido y de las respuestas, la clave de aviso `gmail`, los campos de la ficha (`gmailPedidoMs`, `gmail`), el pedido dentro del mensaje del Libro al Pack y la barrera del modelo (`rrExtraRedaccion`). La extracción y validación del correo es común (`vg*`, `Flujos/experimental/venta-digital/src/gmail.js`, incluida desde su fuente en `CONFIG.librerias`). Prueba: `admin/pruebas/tenants/rroca-ruben/gmail.test.ts`. Detalle en `DISENO.md`. 64 -> 64 nodos; +2 mensajes por venta confirmada; sin publicar.
+Lo propio de Rubén: los textos fijos del pedido y de las respuestas, la clave de aviso `gmail`, los campos de la ficha (`gmailPedidoMs`, `gmail`), el pedido dentro del mensaje del Libro al Pack y la barrera del modelo (`rrExtraRedaccion`). La extracción y validación del correo es común (`vg*`, `Flujos/src/modulos/venta-digital/gmail.js`, incluida desde su fuente en `CONFIG.librerias`). Prueba: `admin/pruebas/tenants/rroca-ruben/gmail.test.ts`. Detalle en `DISENO.md`. 64 -> 64 nodos; +2 mensajes por venta confirmada; sin publicar.

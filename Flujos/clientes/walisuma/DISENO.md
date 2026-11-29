@@ -12,7 +12,7 @@
 
 **Por qué 47 y no más.** Tope heredado de la experiencia de Bellido (un flujo con más nodos que funcionalidades hay que rehacerlo). Con 36 en el esqueleto y 11 reservados para el PR-3, no hay margen: se suma lo que falta o se quita algo.
 
-**Por qué los nodos comunes se subieron a `venta-digital/src/nodos/`.** Cinco nodos y `_comun.js` de Antonio contenían la clave de su ficha y el nombre de sus funciones. Walisuma los necesita y los otros clientes de venta digital los tendrán: se subieron neutros, con un parámetro (`CN_TENANT`) que cada tenant declara en su librería. La versión de Antonio no se tocó; migrará en su propio PR.
+**Por qué los nodos comunes se subieron a `Flujos/src/modulos/venta-digital/nodos/`.** Cinco nodos y `_comun.js` de Antonio contenían la clave de su ficha y el nombre de sus funciones. Walisuma los necesita y los otros clientes de venta digital los tendrán: se subieron neutros, con un parámetro (`CN_TENANT`) que cada tenant declara en su librería. La versión de Antonio no se tocó; migrará en su propio PR.
 
 **Decisiones abiertas** (no se tomaron aquí): guía de voz y prompt; texto definitivo para números de otro país y si se atienden; modos de entrega y su costo; contacto designado del aviso; estado de la plantilla `pedido_registrado` en Meta.
 
