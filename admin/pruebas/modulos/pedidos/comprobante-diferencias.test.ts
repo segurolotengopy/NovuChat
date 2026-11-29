@@ -24,4 +24,13 @@ describe('cdTextoComprobanteConDiferencias', () => {
   it('sin lista, sigue diciendo que hay diferencias (no inventa cuáles)', () => {
     expect(t([], true, false)).toMatch(/Veo diferencias con tu pedido\./);
   });
+  it('Estándar 3.1 (E2): la cabeza y la cola van en párrafos separados por una línea en blanco, ninguno con más de 2 oraciones, y siguen saliendo TODAS las diferencias (NEGADO: el viejo texto de una sola pieza tenía 3 oraciones juntas)', () => {
+    for (const usted of [false, true]) for (const s of [true, false, 'repetido']) {
+      const x = t(['la cuenta de destino', 'el monto', 'la fecha'], s, usted);
+      const bloques = x.split('\n\n');
+      expect(bloques.length).toBe(2);
+      expect(bloques[0]).toMatch(/la cuenta de destino, el monto y la fecha/);
+      for (const b of bloques) expect((b.match(/[.!?](\s|$)/g) ?? []).length).toBeLessThanOrEqual(2);
+    }
+  });
 });

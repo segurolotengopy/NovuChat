@@ -339,7 +339,7 @@ const BM_INTROS = {
   pedido_ar: 'Anoté tu pedido en pesos argentinos. El pago por transferencia lo coordina recepción: no hagas ninguna transferencia todavía.',
   // Argentina con el cobro por alias: solo sale si el pedido se reportó al servidor. El botón «Pagar» (id `pedido:alias`) lo atiende el CÓDIGO (pide el alias; si el cobro está apagado, el texto de `alias_cerrado`).
   pedido_ar_alias: 'Anoté tu pedido en pesos argentinos. Cuando quieras pagar por transferencia, toca el botón «Pagar» y te indico cómo; no transfieras antes.',
-  alias_cerrado: 'Anoté tu pedido en pesos argentinos. El pago por transferencia lo coordina recepción: no hagas ninguna transferencia todavía. Escríbele a recepción con el botón para coordinar el pago.',
+  alias_cerrado: 'Anoté tu pedido en pesos argentinos. El pago por transferencia lo coordina recepción: no hagas ninguna transferencia todavía.\n\nEscríbele a recepción con el botón para coordinar el pago.',
   alias_vencido: 'El plazo para pagar por alias de este pedido ya venció.',
   alias_en_revision: 'Tu pago por alias quedó en revisión de recepción.',
   alias_problema: 'No pude abrir el pago por alias de tu pedido.',

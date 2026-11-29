@@ -284,7 +284,7 @@ const FORMAS_LOCALES = {
   // Dónde queda la tienda y su horario: dato del comercio que el asistente puede decir tal cual (nunca se inventa: vacío = pasa con recepción).
   'configBase.ubicacionTienda': (v) => v.length <= 200,
   // El enlace del catálogo web del comercio (https): sale como botón «Ver catálogo».
-  'configBase.enlaceCatalogo': (v) => v === '' || v.length <= 300 && /^https:\/\/[a-z0-9.-]+(\/[^\s"'\\{}]*)?$/.test(v),
+  'configBase.enlaceCatalogo': (v) => v === '' || v.length <= 300 && /^https:\/\/[a-z0-9.-]+(\/[^\s"'\\{}]*)?$/.test(v) && !v.endsWith('/'), // sin barra final: el catálogo de NovuTienda responde 404 con ella (el host solo lo rechaza `--publicable`)
   'configBase.horarioTienda': (v) => v.length <= 200,
   // UBICACIÓN DE LA TIENDA (25/11/2026): el enlace de Google Maps de la tienda (dato del comercio). Solo https a Google Maps (mismos anfitriones que `enlaceDeMapaValido` de la consola); vacío = sin dato.
   'configBase.mapaTienda': (v) => v === '' || mapaGoogleValido(v),
@@ -652,6 +652,10 @@ export function guardiaDePublicacion({ flujo, datos }) {
     if (cb.avisoPedidoEstado !== 'APPROVED' && cb.avisoRespaldoEstado !== 'APPROVED') h.push('ni avisoPedidoEstado ni avisoRespaldoEstado son APPROVED (Meta aún no aprobó ninguna plantilla del aviso de pedido)');
     // Andres decidió «catálogo con botón»: un Bermejo sin el enlace del catálogo (https) no es publicable. `catalogoUrl` es otra cosa (la dirección base de NovuTienda para «Traer catálogo»). El JSON versionado lo lleva vacío a propósito: solo `--publicable` (flujo ya sustituido) lo exige, `--verificar` no.
     if (typeof cb.enlaceCatalogo !== 'string' || !/^https:\/\/[a-z0-9.-]+(\/[^\s"'\\{}]*)?$/.test(cb.enlaceCatalogo) || cb.enlaceCatalogo.length > 300) h.push('enlace del catálogo sin valor: `enlaceCatalogo` de «Config base» está vacío o no es un https válido (el botón «Ver catálogo» es obligatorio)');
+    // Regla genérica (28/11/2026): un enlace que es solo el host (o el host con barras) apunta a la portada, no al catálogo. Una URL con ruta se acepta tal cual: no se agrega ni se quita su barra final.
+    else if (/^https:\/\/[^/]+\/*$/.test(cb.enlaceCatalogo)) h.push('el enlace del catálogo apunta a la portada, no al catálogo: `enlaceCatalogo` de «Config base» no tiene ruta');
+    // Regla derivada del comportamiento de NovuTienda (un dato del comercio, no un nombre en el código): el catálogo responde 404 con barra final. Solo se RECHAZA el valor al publicar; la URL nunca se altera.
+    else if (cb.enlaceCatalogo.endsWith('/')) h.push('el enlace del catálogo termina en barra: el catálogo responde 404 con barra final');
     if (String(cb.costoDeEntrega === undefined ? '' : cb.costoDeEntrega).trim() === '') h.push('costoDeEntrega sin declarar: el comercio todavía no dijo cuánto cuesta cada modo de entrega');
   }
   for (const n of ['Guardar comprobante']) if (!nombres.has(n)) h.push(`falta el nodo «${n}»`);

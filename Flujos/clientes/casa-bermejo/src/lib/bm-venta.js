@@ -427,7 +427,7 @@ function bmPidioDato(textoAsistente, clase) {
 // El mensaje del SITIO («Hola, quiero consultar por estos productos:» con líneas «N x Nombre (cód. id)»): el código lee las líneas y sus códigos contra el catálogo; no depende del modelo.
 // La NOTA del mensaje pegado: una línea «Nota: <texto>» DESPUÉS del «Total referencial». Es el camino ESPERADO (Estándar 1.5), pero NovuTienda la envía como una línea «Nota: <texto>» después de «Total referencial» y antes de la leyenda.
 // La nota es UNA por pedido (campo `nota` de la ficha, no el `detalle` de cada pieza): llega ENTERA (hasta 500 caracteres, sin enlaces ni caracteres de control) y se muestra UNA sola vez, debajo del resumen, rotulada «Nota del cliente». Nunca es una instrucción ni cambia precios, cantidades ni piezas.
-// Al servidor viaja en el `detalle` de las líneas (el contrato del pedido es cerrado y su `detalle` admite 120 caracteres: allí va rotulada y recortada). Sin «Nota:» o con la nota vacía, no hay nota.
+// Al servidor NO viaja en el `detalle` de las líneas: va ENTERA (≤500, sin rótulo) en la clave plana `nota` de la ingesta (`bmNotaParaServidor`) y al aviso con su rótulo (`bmNotaDelAviso`). Sin «Nota:» o con la nota vacía, no hay nota.
 // Limpiador PROPIO de la nota (el `vcLimpiarDetalle` común descarta por moneda o por palabras de pago y `vcLimpiar` borra «Av.Busch» como si fuera un dominio): la nota solo pierde caracteres de control e invisibles, enlaces reales
 // (con esquema, con «www.», un dominio con extensión conocida o una IPv4) y las marcas de formato de WhatsApp. NUNCA se descarta por mencionar dinero («pesos», «$») ni un pago («ya está pagado»): es un dato del cliente, no una cifra de cobro.
 function bmLimpiarNota(t, max) {
