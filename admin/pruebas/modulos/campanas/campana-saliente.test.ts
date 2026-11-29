@@ -29,6 +29,7 @@ const db = getFirestore(app);
 type Cfg = Record<string, unknown>;
 const S = await import('../../../scripts/modulos/campanas/campana-saliente.mjs') as unknown as {
   USO: string;
+  SALIDA_ENTORNO_CRUZADO: number;
   analizarArgumentos: (argv: string[], env?: Record<string, string>) => { ok: boolean; codigo?: number; problemas?: string[]; cfg?: Cfg };
   ejecutar: (cfg: Cfg, deps: Record<string, unknown>) => Promise<number>;
   motivoDeRechazoDeTanda: (p: Record<string, unknown>) => { codigo: number; motivo: string } | null;
@@ -82,7 +83,7 @@ const problemas = (argv: string[], env: Record<string, string> = {}) => {
   expect(r.codigo).toBe(2);
   return (r.problemas ?? []).join(' | ');
 };
-const crearArgs = (m: Montaje, campana: string, extra: string[] = []) => base(m, 'crear', ['--campana', campana, '--mapa-crm', MAPA, '--flujo-versionado', FLUJO, ...extra]);
+const crearArgs = (m: Montaje, campana: string, extra: string[] = []) => base(m, 'crear', ['--campana', campana, '--mapa-crm', MAPA, '--flujo-versionado', FLUJO, '--leer-minicrm', ...extra]);
 const autorizarArgs = (m: Montaje, campana: string, tanda: string, extra: string[] = []) => base(m, 'autorizar-tanda', ['--campana', campana, '--tanda', tanda, '--cupo', '10', '--calidad', 'VERDE', '--categoria-confirmada', 'UTILITY', ...extra]);
 const refC = (m: Montaje, c: string) => db.doc(`tenants/${m.tenant}/campanasSalientes/${c}`);
 const rutaDe = async (m: Montaje) => (await db.doc(`rutasWhatsApp/${m.numero}`).get()).data() ?? {};
@@ -145,6 +146,35 @@ describe('argumentos (puros): un botón por tanda', () => {
     expect(problemas(['estado', '--proyecto', PROYECTO, '--linea', '1234', '--campana', 'cmp-uno'])).toContain('falta --tenant');
     expect(problemas(base(m, 'estado', ['--campana', 'cmp-uno']), { NOVUCHAT_TENANTS_EXCLUIDOS: 't-uno' })).toContain('EXCLUIDO');
   });
+  it('NEGATIVA (28/11/2026): simular y crear sin --leer-minicrm se niegan con mensaje claro; con ella pasan; fuera de n8n la bandera no se admite ni se exige', () => {
+    const sinBandera = (a: string[]) => a.filter((x) => x !== '--leer-minicrm');
+    expect(problemas(sinBandera(crearArgs(m, 'cmp-uno')))).toContain('exige --leer-minicrm');
+    expect(problemas(sinBandera(base(m, 'simular', ['--mapa-crm', MAPA, '--flujo-versionado', FLUJO])))).toContain('exige --leer-minicrm');
+    expect(S.analizarArgumentos(crearArgs(m, 'cmp-uno'), ENV_EMU).ok).toBe(true);
+    expect(S.analizarArgumentos(crearArgs(m, 'cmp-uno'), ENV_EMU).cfg).toMatchObject({ leerMiniCrm: true });
+    // Los subcomandos que no leen la hoja siguen igual (sin la bandera) y la rechazan si se les pone.
+    expect(S.analizarArgumentos(base(m, 'estado', ['--campana', 'cmp-uno']), ENV_EMU).ok).toBe(true);
+    expect(problemas(base(m, 'estado', ['--campana', 'cmp-uno', '--leer-minicrm']))).toContain('--leer-minicrm solo vale con simular o crear');
+    expect(problemas(base(m, 'crear', ['--campana', 'cmp-uno', '--solo-prueba', '--telefono-prueba', '9001', '--leer-minicrm']), ENV_PRUEBA)).toContain('--leer-minicrm solo vale');
+  });
+  it('NEGATIVA (28/11/2026): contra producción, leer el miniCRM por n8n exige --confirmo-produccion TAMBIÉN en seco; con otro comercio o contra staging se niega', () => {
+    const prod = (extra: string[] = []) => ['simular', '--proyecto', 'proyecto-ficticio-prod', '--tenant', 't-uno', '--linea', '1234', '--mapa-crm', MAPA, '--flujo-versionado', FLUJO, '--leer-minicrm', ...extra];
+    const sin = S.analizarArgumentos(prod(), ENV_REAL);
+    expect(sin.ok).toBe(false);
+    expect((sin.problemas ?? []).join(' | ')).toContain('exige --confirmo-produccion');
+    expect(S.analizarArgumentos(prod(['--confirmo-produccion', 't-uno']), ENV_REAL).ok).toBe(true);
+    expect((S.analizarArgumentos(prod(['--confirmo-produccion', 't-otro']), ENV_REAL).problemas ?? []).join(' | ')).toContain('no coincide con --tenant');
+    const staging = prod(['--confirmo-produccion', 't-uno']).map((x) => (x === 'proyecto-ficticio-prod' ? 'proyecto-ficticio-staging' : x));
+    expect((S.analizarArgumentos(staging, ENV_REAL).problemas ?? []).join(' | ')).toContain('solo se usa contra producción');
+    // Contra staging, la lectura no exige la confirmación.
+    expect(S.analizarArgumentos(staging.filter((x, i, a) => x !== '--confirmo-produccion' && a[i - 1] !== '--confirmo-produccion'), ENV_REAL).ok).toBe(true);
+    // Sin lectura por n8n (estado) no se pide ni admite en seco.
+    expect((S.analizarArgumentos(['estado', '--proyecto', 'proyecto-ficticio-prod', '--tenant', 't-uno', '--linea', '1234', '--campana', 'cmp-uno', '--confirmo-produccion', 't-uno'], ENV_REAL).problemas ?? []).join(' | ')).toContain('solo acompaña a --aplicar');
+  });
+  it('el código de salida del entorno cruzado es propio (6) y no se confunde con los otros', () => {
+    expect(S.SALIDA_ENTORNO_CRUZADO).toBe(6);
+    expect([0, 1, 2, 3, 4, 5, 130]).not.toContain(S.SALIDA_ENTORNO_CRUZADO);
+  });
   it('NEGATIVA: --aplicar en simular o estado no se admite; sin --campana no corre (salvo simular)', () => {
     expect(problemas(crearArgs(m, 'cmp-uno').map((x) => (x === 'crear' ? 'simular' : x)).concat('--aplicar'))).toContain('no admite --aplicar');
     expect(problemas(base(m, 'estado', ['--aplicar', '--campana', 'cmp-uno']))).toContain('no admite --aplicar');
@@ -191,7 +221,7 @@ describe('argumentos (puros): un botón por tanda', () => {
 
 describe('--solo-prueba: la prueba va SOLO a UN teléfono (instrucción de Andres, 27/11)', () => {
   const m = { tenant: 't-uno', numero: 'x', linea: '1234' };
-  const conFiltro = (f: string | null) => crearArgs(m, 'cmp-prueba', ['--solo-prueba', ...(f === null ? [] : ['--telefono-prueba', f])]).filter((x) => x !== MAPA && x !== FLUJO && x !== '--mapa-crm' && x !== '--flujo-versionado');
+  const conFiltro = (f: string | null) => crearArgs(m, 'cmp-prueba', ['--solo-prueba', ...(f === null ? [] : ['--telefono-prueba', f])]).filter((x) => x !== MAPA && x !== FLUJO && x !== '--mapa-crm' && x !== '--flujo-versionado' && x !== '--leer-minicrm');
   it('con 2 teléfonos de prueba y el filtro, la lista queda con exactamente 1', () => {
     const r = S.analizarArgumentos(conFiltro('9002'), { ...ENV_EMU, ...ENV_PRUEBA });
     expect(r.ok, JSON.stringify(r)).toBe(true);
@@ -230,7 +260,7 @@ describe('simular: solo conteos, sin escribir', () => {
     await db.doc(`tenants/${m.tenant}/bajas/wa_${TEL(2)}`).set({ canal: 'x' });
     const antes = await foto(m);
     const filas = [...filasDe([1, 2, 3, 4, 5]), ...filasDe([3]), { telefono: '70000001', fecha: '2026-11-01', etapa: 'Nuevo' }, { telefono: TEL(6), fecha: '2026-11-01', etapa: 'Ganado' }];
-    const r = await correr(base(m, 'simular', ['--mapa-crm', MAPA, '--flujo-versionado', FLUJO]), { filas });
+    const r = await correr(base(m, 'simular', ['--mapa-crm', MAPA, '--flujo-versionado', FLUJO, '--leer-minicrm']), { filas });
     expect(r.codigo, r.texto).toBe(0);
     for (const linea of r.texto.split('\n')) expect(linea, linea).not.toMatch(/\d{7,}/);
     const n = (rotulo: string) => Number(new RegExp(`${rotulo}\\s+(\\d+)`).exec(r.texto)?.[1]);
@@ -248,29 +278,29 @@ describe('simular: solo conteos, sin escribir', () => {
     const m = await montar();
     for (const n of [1, 2]) await db.doc(`tenants/${m.tenant}/conversaciones/wa_${TEL(n)}`).update({ phoneNumberId: FieldValue.delete() });
     const aviso = (t: string) => Number(/SIN línea \(cuentan como de esta\)\s+(\d+)/.exec(t)?.[1]);
-    const sim = await correr(base(m, 'simular', ['--mapa-crm', MAPA, '--flujo-versionado', FLUJO]));
+    const sim = await correr(base(m, 'simular', ['--mapa-crm', MAPA, '--flujo-versionado', FLUJO, '--leer-minicrm']));
     expect(sim.codigo, sim.texto).toBe(0);
     expect(aviso(sim.texto)).toBe(2);
     expect(Number(/DESTINATARIOS\s+(\d+)/.exec(sim.texto)?.[1])).toBe(5);
     const crearSeco = await correr(crearArgs(m, 'cmp-sin-linea'));
     expect(aviso(crearSeco.texto)).toBe(2);
     const m2 = await montar();
-    expect(aviso((await correr(base(m2, 'simular', ['--mapa-crm', MAPA, '--flujo-versionado', FLUJO]))).texto)).toBe(0);
+    expect(aviso((await correr(base(m2, 'simular', ['--mapa-crm', MAPA, '--flujo-versionado', FLUJO, '--leer-minicrm']))).texto)).toBe(0);
   });
   it('NEGATIVA: sin config/campanaSaliente (o ilegible) no hay simulacro: sale con 2', async () => {
     for (const config of [null, { ...CONFIG, porReclamo: 0 }, { ...CONFIG, porTanda: '45' }]) {
       const m = await montar({ config });
-      const r = await correr(base(m, 'simular', ['--mapa-crm', MAPA, '--flujo-versionado', FLUJO]));
+      const r = await correr(base(m, 'simular', ['--mapa-crm', MAPA, '--flujo-versionado', FLUJO, '--leer-minicrm']));
       expect(r.codigo, r.texto).toBe(2);
     }
   });
   it('NEGATIVA: con 0 o 2 rutas activas que terminan en esa línea, sale con 2', async () => {
     const m = await montar();
-    const sinRuta = await correr(base({ ...m, linea: '0000' === m.linea ? '0001' : '0000' }, 'simular', ['--mapa-crm', MAPA, '--flujo-versionado', FLUJO]));
+    const sinRuta = await correr(base({ ...m, linea: '0000' === m.linea ? '0001' : '0000' }, 'simular', ['--mapa-crm', MAPA, '--flujo-versionado', FLUJO, '--leer-minicrm']));
     expect(sinRuta.codigo).toBe(2);
     const gemela = `5918999${m.linea}`;
     await db.doc(`rutasWhatsApp/${gemela}`).set({ tenantId: m.tenant, estado: 'activo' });
-    const dos = await correr(base(m, 'simular', ['--mapa-crm', MAPA, '--flujo-versionado', FLUJO]));
+    const dos = await correr(base(m, 'simular', ['--mapa-crm', MAPA, '--flujo-versionado', FLUJO, '--leer-minicrm']));
     expect(dos.codigo, dos.texto).toBe(2);
     expect(dos.texto).toContain('hay 2');
   });

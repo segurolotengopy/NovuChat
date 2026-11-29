@@ -7,6 +7,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 type Pedido = { metodo: string; ruta: string; cuerpo: unknown };
 const M = await import('../../../scripts/modulos/campanas/miniCrm-n8n.mjs') as unknown as {
+  comprobarEntornoDeN8n: (entorno: string, env: Record<string, string>) => { ok: boolean; motivo?: string };
+  flujoTemporal: (o: Record<string, unknown>) => { nodes: Array<{ name: string; type: string; parameters: Record<string, unknown> }>; connections: Record<string, { main: Array<Array<{ node: string }>> }> };
   crearLectorDeMiniCrmN8n: (o: Record<string, unknown>, d?: Record<string, unknown>) => (() => Promise<Array<Record<string, string>>>) & { estado: { limpiezaFallida: boolean } };
   extraerConfigDelFlujo: (f: unknown) => { planillaId: string; hoja: string; credencial: { id: string; name: string } };
 };
@@ -80,8 +82,8 @@ function lector(o: Opciones = {}, extra: Record<string, unknown> = {}, nombre: s
   const n8n = n8nDeMentira(o);
   const avisos: string[] = [];
   const p = proceso();
-  const leer = M.crearLectorDeMiniCrmN8n({ envFile: 'no-se-lee', nombreFlujo: nombre, crm: CRM }, {
-    fetch: n8n.fetch, leerEnv: () => ({ N8N_BASE_URL: 'https://n8n.ejemplo.invalid', N8N_API_KEY: CLAVE_N8N }), aleatorio: (n: number) => 'a'.repeat(n * 2), esperar: async () => {}, aviso: (t: string) => avisos.push(t), proceso: p, ...extra,
+  const leer = M.crearLectorDeMiniCrmN8n({ envFile: 'no-se-lee', nombreFlujo: nombre, crm: CRM, entorno: 'staging' }, {
+    fetch: n8n.fetch, leerEnv: () => ({ N8N_BASE_URL: 'https://n8n.ejemplo.invalid', N8N_API_KEY: CLAVE_N8N, N8N_ENTORNO: 'staging' }), aleatorio: (n: number) => 'a'.repeat(n * 2), esperar: async () => {}, aviso: (t: string) => avisos.push(t), proceso: p, ...extra,
   });
   return { leer, n8n, avisos, p };
 }
@@ -195,7 +197,7 @@ describe('lectura del miniCRM por n8n', () => {
   });
 
   it('NEGATIVA: sin https (salvo esta máquina) o sin clave no se llama a n8n', async () => {
-    for (const env of [{ N8N_BASE_URL: 'http://n8n.ejemplo.invalid', N8N_API_KEY: CLAVE_N8N }, { N8N_BASE_URL: 'https://n8n.ejemplo.invalid' }, {}]) {
+    for (const env of [{ N8N_BASE_URL: 'http://n8n.ejemplo.invalid', N8N_API_KEY: CLAVE_N8N, N8N_ENTORNO: 'staging' }, { N8N_BASE_URL: 'https://n8n.ejemplo.invalid', N8N_ENTORNO: 'staging' }, { N8N_ENTORNO: 'staging' }]) {
       const { leer, n8n } = lector({}, { leerEnv: () => env });
       const e = await rechazo(leer);
       expect(['n8n-sin-https', 'sin-n8n']).toContain(e.code);
@@ -210,6 +212,101 @@ describe('lectura del miniCRM por n8n', () => {
   it('NEGATIVA: un mapa crm sin las columnas de teléfono, fecha o etapa no crea el lector', () => {
     expect(() => M.crearLectorDeMiniCrmN8n({ envFile: 'x', nombreFlujo: NOMBRE, crm: { filaEncabezados: 3, columnas: { telefono: CRM.columnas.telefono } } })).toThrow();
     expect(() => M.crearLectorDeMiniCrmN8n({ envFile: 'x', nombreFlujo: '', crm: CRM })).toThrow();
+  });
+});
+
+describe('seguridad de la lectura (28/11/2026): secreto por corrida, entorno y sufijo para borrar a mano', () => {
+  const flujoDe = (n8n: { pedidos: Pedido[] }) => n8n.pedidos.find((p) => p.metodo === 'POST' && p.ruta === '/api/v1/workflows')?.cuerpo as ReturnType<typeof M.flujoTemporal>;
+  it('el flujo temporal tiene un IF (portero) ENTRE la entrada y el nodo que lee la hoja: sin la cabecera correcta la petición no llega a Leer', async () => {
+    const { leer, n8n } = lector();
+    await leer();
+    const f = flujoDe(n8n);
+    const nombres = f.nodes.map((n) => n.name);
+    const iF = f.nodes.find((n) => n.type === 'n8n-nodes-base.if');
+    expect(iF, 'tiene que haber un nodo IF').toBeDefined();
+    const hoja = f.nodes.find((n) => typeof n.parameters['url'] === 'string');
+    expect(hoja).toBeDefined();
+    // La entrada solo se conecta al IF; el IF conecta a Leer SOLO por la rama verdadera; la falsa no tiene destino.
+    expect(f.connections['Entrada']!.main[0]!.map((c) => c.node)).toEqual([iF!.name]);
+    expect(f.connections[iF!.name]!.main[0]!.map((c) => c.node)).toEqual([hoja!.name]);
+    expect(f.connections[iF!.name]!.main[1] ?? []).toEqual([]);
+    // Nada más conecta a Leer, y el IF viene antes que Leer en el flujo.
+    const entrantes = Object.entries(f.connections).filter(([, v]) => v.main.some((r) => r.some((c) => c.node === hoja!.name))).map(([k]) => k);
+    expect(entrantes).toEqual([iF!.name]);
+    expect(nombres.indexOf(iF!.name)).toBeLessThan(nombres.indexOf(hoja!.name));
+  });
+  it('la petición al webhook lleva el secreto de la corrida en la cabecera y el IF lo compara; el secreto no aparece en avisos ni errores', async () => {
+    const llamadas: Array<{ url: string; cabeceras: Record<string, string> }> = [];
+    const n8n = n8nDeMentira();
+    const avisos: string[] = [];
+    const fetch = vi.fn(async (url: string, init: { method: string; body?: string; headers?: Record<string, string> }) => {
+      if (new URL(url).pathname.startsWith('/webhook/')) llamadas.push({ url, cabeceras: init.headers ?? {} });
+      return n8n.fetch(url, init);
+    });
+    const secretos = ['b'.repeat(48), 'c'.repeat(48)];
+    let i = 0;
+    const leer = M.crearLectorDeMiniCrmN8n({ envFile: 'x', nombreFlujo: NOMBRE, crm: CRM, entorno: 'staging' }, {
+      fetch, leerEnv: () => ({ N8N_BASE_URL: 'https://n8n.ejemplo.invalid', N8N_API_KEY: CLAVE_N8N, N8N_ENTORNO: 'staging' }),
+      // camino, secreto, sufijo y webhookId salen de `aleatorio` en ese orden: el secreto es la 2.ª llamada (tras el camino).
+      aleatorio: (n: number) => (n === 24 ? secretos[i++ % 2]! : 'a'.repeat(n * 2)), esperar: async () => {}, aviso: (t: string) => avisos.push(t), proceso: proceso(),
+    });
+    await leer();
+    expect(llamadas).toHaveLength(1);
+    expect(llamadas[0]!.cabeceras['x-novuchat-lectura']).toBe(secretos[0]);
+    const f = flujoDe(n8n);
+    const iF = f.nodes.find((n) => n.type === 'n8n-nodes-base.if')!;
+    const cond = JSON.stringify(iF.parameters);
+    expect(cond).toContain(secretos[0]!);
+    expect(cond).toContain("headers['x-novuchat-lectura']");
+    // La URL del webhook no lleva el secreto y no se imprime nada.
+    expect(llamadas[0]!.url).not.toContain(secretos[0]!);
+    expect(avisos.join(' ')).not.toContain(secretos[0]!);
+  });
+  it('el secreto es distinto en cada corrida (aleatorio real, 24 bytes) y un secreto corto o ausente no arma el flujo', async () => {
+    const secretos: string[] = [];
+    for (let k = 0; k < 2; k++) {
+      const n8n = n8nDeMentira();
+      const leer = M.crearLectorDeMiniCrmN8n({ envFile: 'x', nombreFlujo: NOMBRE, crm: CRM, entorno: 'staging' }, {
+        fetch: n8n.fetch, leerEnv: () => ({ N8N_BASE_URL: 'https://n8n.ejemplo.invalid', N8N_API_KEY: CLAVE_N8N, N8N_ENTORNO: 'staging' }), esperar: async () => {}, proceso: proceso(),
+      });
+      await leer();
+      const iF = flujoDe(n8n).nodes.find((n) => n.type === 'n8n-nodes-base.if')!;
+      const m = /"rightValue":"([0-9a-f]+)"/.exec(JSON.stringify(iF.parameters));
+      expect(m?.[1]).toHaveLength(48);
+      secretos.push(m![1]!);
+    }
+    expect(secretos[0]).not.toBe(secretos[1]);
+    const base = { camino: 'c', webhookId: 'w', planillaId: 'p', hoja: 'h', credencial: CRED, fila: 3, ultima: 'J' };
+    for (const secreto of [undefined, '', 'corto']) expect(() => M.flujoTemporal({ ...base, secreto })).toThrow();
+  });
+  it('NEGATIVA: entorno cruzado (n8n de staging con --proyecto de producción y al revés), sin N8N_ENTORNO o con un valor raro: no se llama a n8n', async () => {
+    for (const [entorno, declarado] of [['produccion', 'staging'], ['staging', 'produccion'], ['produccion', undefined], ['staging', 'cualquiera'], ['emulador', 'produccion']] as const) {
+      const n8n = n8nDeMentira();
+      const leer = M.crearLectorDeMiniCrmN8n({ envFile: 'x', nombreFlujo: NOMBRE, crm: CRM, entorno }, {
+        fetch: n8n.fetch, leerEnv: () => ({ N8N_BASE_URL: 'https://n8n.ejemplo.invalid', N8N_API_KEY: CLAVE_N8N, ...(declarado ? { N8N_ENTORNO: declarado } : {}) }), proceso: proceso(),
+      });
+      const e = await rechazo(leer);
+      expect(e.code, `${entorno}/${declarado}`).toBe('entorno-cruzado');
+      sinValores(e);
+      expect(n8n.fetch).not.toHaveBeenCalled();
+    }
+  });
+  it('comprobarEntornoDeN8n: producción con producción, staging con staging y emulador con staging valen; el resto se niega', () => {
+    expect(M.comprobarEntornoDeN8n('produccion', { N8N_ENTORNO: 'produccion' }).ok).toBe(true);
+    expect(M.comprobarEntornoDeN8n('staging', { N8N_ENTORNO: 'staging' }).ok).toBe(true);
+    expect(M.comprobarEntornoDeN8n('emulador', { N8N_ENTORNO: 'staging' }).ok).toBe(true);
+    expect(M.comprobarEntornoDeN8n('emulador', { N8N_ENTORNO: 'produccion' }).ok).toBe(false);
+    expect(M.comprobarEntornoDeN8n('produccion', {}).ok).toBe(false);
+    expect(M.comprobarEntornoDeN8n('otro', { N8N_ENTORNO: 'staging' }).ok).toBe(false);
+  });
+  it('si la limpieza falla el aviso trae el sufijo único del nombre (para borrarlo a mano), sin el camino del webhook, el secreto, ids ni la URL', async () => {
+    const { leer, avisos, n8n } = lector({ falloBorrado: true }, { aleatorio: (n: number) => (n === 4 ? 'f00dcafe' : 'a'.repeat(n * 2)) });
+    await leer();
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toContain('f00dcafe');
+    const nombreCreado = (flujoDe(n8n) as unknown as { name: string }).name;
+    expect(nombreCreado).toMatch(/f00dcafe$/);
+    for (const v of ['lectura-', 'a'.repeat(48), 'tmp-ficticio', PLANILLA, 'https://', '/webhook']) expect(avisos[0], v).not.toContain(v);
   });
 });
 
@@ -239,8 +336,8 @@ describe('interrupción: el flujo temporal se borra ANTES de salir', () => {
     const proceso = Object.assign(new EventEmitter(), { exit: vi.fn(), off: undefined as unknown });
     proceso.off = (e: string, f: (...a: unknown[]) => void) => proceso.removeListener(e, f);
     const avisos: string[] = [];
-    const leer = M.crearLectorDeMiniCrmN8n({ envFile: 'no-se-lee', nombreFlujo: NOMBRE, crm: CRM }, {
-      fetch, leerEnv: () => ({ N8N_BASE_URL: 'https://n8n.ejemplo.invalid', N8N_API_KEY: CLAVE_N8N }), aleatorio: (n: number) => 'a'.repeat(n * 2), esperar: async () => {}, aviso: (t: string) => avisos.push(t), proceso,
+    const leer = M.crearLectorDeMiniCrmN8n({ envFile: 'no-se-lee', nombreFlujo: NOMBRE, crm: CRM, entorno: 'staging' }, {
+      fetch, leerEnv: () => ({ N8N_BASE_URL: 'https://n8n.ejemplo.invalid', N8N_API_KEY: CLAVE_N8N, N8N_ENTORNO: 'staging' }), aleatorio: (n: number) => 'a'.repeat(n * 2), esperar: async () => {}, aviso: (t: string) => avisos.push(t), proceso,
     });
     // El oyente de la corrida se instala ANTES que el del lector (como en `principal`): es el orden que dejaba salir antes de limpiar.
     const escritos: string[] = [];
@@ -304,7 +401,7 @@ describe('interrupción: el flujo temporal se borra ANTES de salir', () => {
     const e = await rechazo(m.leer);
     expect(e.message).toBe('red caída');
     const creado = m.n8n.pedidos.find((q) => q.metodo === 'POST' && q.ruta === '/api/v1/workflows')?.cuerpo as { name: string };
-    expect(creado.name).toMatch(/^TEMPORAL lectura miniCRM campaña \(borrar\) lectura-[a-f0-9]+$/);
+    expect(creado.name).toMatch(/^TEMPORAL lectura miniCRM campaña \(borrar\) [a-f0-9]{8}$/);
     expect(m.llamadas).toContain('DELETE /api/v1/workflows/huerfano-ficticio');
     expect(m.llamadas).not.toContain('DELETE /api/v1/workflows/otro-ficticio');
   });

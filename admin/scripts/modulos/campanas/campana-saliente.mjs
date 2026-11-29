@@ -47,7 +47,8 @@
  * La línea (`--linea`) se resuelve en `rutasWhatsApp` (`tenantId == tenant`, `estado == 'activo'`, exactamente 1 coincidencia).
  *
  * SALIDA. 0: terminó. 1: en seco, queda algo por hacer. 2: uso, salvaguarda o precondición (nada escrito). 3: error de ejecución.
- * 4: campaña pausada por «No» (decidido por el servidor; el script ya no calcula el porcentaje). 5: autorizar-tanda sin `--categoria-confirmada UTILITY`. 130: Ctrl-C.
+ * 4: campaña pausada por «No» (decidido por el servidor; el script ya no calcula el porcentaje). 5: autorizar-tanda sin `--categoria-confirmada UTILITY`.
+ * 6: el `.env` de n8n (ENV_FILE) es de otro entorno que --proyecto (o no declara N8N_ENTORNO). 130: Ctrl-C.
  * COSTO. Por entrega 1 plantilla (UTILITY: 0,0113 USD). 0 mensajes por conversación. Escrituras: crear ≈ 1 + una por destinatario;
  * autorizar, cerrar y reanudar, 2 cada una; n8n: 4 por `simular` o `crear`.
  */
@@ -57,7 +58,7 @@ import { fileURLToPath } from 'node:url';
 import { comprobarProyecto, ID_TENANT, esTenantExcluidoDeBandera, mensajeDeInterrupcion } from '../../plataforma/aplicar-consola-conversaciones.mjs';
 import { plantillaCampanaValida } from '../../plataforma/registrar-plantilla.mjs';
 import { entornoDeCredenciales, proyectoDesdeCredenciales } from '../../plataforma/respuesta-libre.mjs';
-import { crearLectorDeMiniCrmN8n } from './miniCrm-n8n.mjs';
+import { comprobarEntornoDeN8n, crearLectorDeMiniCrmN8n, leerEnv } from './miniCrm-n8n.mjs';
 import {
   armarLista, claveDeContacto, leerTelefonosDePrueba, partirEnLotes, partirEnTandas, telefonoValido,
 } from './salientes-logica.mjs';
@@ -69,7 +70,9 @@ const FLUJOS_CLIENTES = resolve(AQUI, '..', '..', '..', '..', 'Flujos', 'cliente
 export const SUBCOMANDOS = ['simular', 'crear', 'autorizar-tanda', 'cerrar-tanda', 'pausar', 'reanudar', 'estado'];
 const ESCRIBEN = ['crear', 'autorizar-tanda', 'cerrar-tanda', 'pausar', 'reanudar'];
 const CON_VALOR = ['proyecto', 'tenant', 'linea', 'campana', 'tanda', 'cupo', 'calidad', 'categoria-confirmada', 'mapa-crm', 'flujo-versionado', 'telefono-prueba', 'confirmo-produccion'];
-const BANDERAS = ['aplicar', 'solo-prueba'];
+const BANDERAS = ['aplicar', 'solo-prueba', 'leer-minicrm'];
+/** Salida propia: el entorno del `.env` de n8n (ENV_FILE) no coincide con --proyecto. */
+export const SALIDA_ENTORNO_CRUZADO = 6;
 /** Copias de Core (`salidaCampana.ts`): `salientes.test.ts` las compara contra lo compilado cuando existe. */
 export const CAMPANA_ID = /^[a-z0-9-]{3,40}$/;
 export const TANDA_ID = /^[a-z0-9-]{1,20}$/;
@@ -78,7 +81,7 @@ export const PLANTILLA_UTILIDAD_USD = 0.0113;
 const TAMANO_DE_LOTE = 400;
 
 export const USO = '  node scripts/modulos/campanas/campana-saliente.mjs simular|crear|autorizar-tanda|cerrar-tanda|pausar|reanudar|estado --proyecto <id|prod> --tenant <id> --linea <4 dígitos> '
-  + '[--campana <id>] [--tanda <id> --cupo <n> --calidad VERDE --categoria-confirmada UTILITY] [--mapa-crm <ruta> --flujo-versionado <ruta>] [--solo-prueba --telefono-prueba <4 dígitos>] [--aplicar --confirmo-produccion <tenant>]\n  (--confirmo-produccion es el id del COMERCIO, igual a --tenant; en registrar-plantilla.mjs es la línea de 4 dígitos o el phoneNumberId)';
+  + '[--campana <id>] [--tanda <id> --cupo <n> --calidad VERDE --categoria-confirmada UTILITY] [--mapa-crm <ruta> --flujo-versionado <ruta> --leer-minicrm] [--solo-prueba --telefono-prueba <4 dígitos>] [--aplicar --confirmo-produccion <tenant>]\n  (--leer-minicrm es obligatoria para leer la hoja por n8n; contra producción esa lectura exige también --confirmo-produccion, incluso en seco. --confirmo-produccion es el id del COMERCIO, igual a --tenant; en registrar-plantilla.mjs es la línea de 4 dígitos o el phoneNumberId)';
 
 // ===========================================================================
 // ARGUMENTOS (puro)
@@ -146,11 +149,18 @@ export function analizarArgumentos(argv, env = process.env) {
   else if (esTenantExcluidoDeBandera(tenant, env)) problemas.push('este comercio está EXCLUIDO (NOVUCHAT_TENANTS_EXCLUIDOS)');
   if (linea === undefined) problemas.push('falta --linea (los 4 últimos dígitos del número del comercio)');
   else if (!/^[0-9]{4}$/.test(linea)) problemas.push('--linea tiene que ser de exactamente 4 dígitos');
+  // Leer el miniCRM por n8n (simular, o crear sin --solo-prueba) crea y borra un flujo temporal en n8n: tiene su propia bandera, y contra
+  // producción exige --confirmo-produccion TAMBIÉN en seco (28/11/2026, revisión de seguridad).
+  const leerMiniCrm = banderas.includes('leer-minicrm');
+  const leePorN8n = sub === 'simular' || (sub === 'crear' && !soloPrueba);
+  if (leePorN8n && !leerMiniCrm) problemas.push(`${sub} lee el miniCRM por n8n (crea, activa y borra un flujo temporal): exige --leer-minicrm`);
+  else if (!leePorN8n && leerMiniCrm) problemas.push(`--leer-minicrm solo vale con simular o crear sin --solo-prueba (${sub}${soloPrueba ? ' --solo-prueba' : ''} no lee el miniCRM)`);
   if (confirmo !== undefined) {
-    if (!aplicar) problemas.push('--confirmo-produccion solo acompaña a --aplicar');
+    if (!aplicar && !leePorN8n) problemas.push('--confirmo-produccion solo acompaña a --aplicar (o a la lectura del miniCRM por n8n)');
     else if (proy.ok && proy.entorno !== 'produccion') problemas.push('--confirmo-produccion solo se usa contra producción');
     else if (proy.ok && confirmo !== tenant) problemas.push('--confirmo-produccion no coincide con --tenant');
   } else if (proy.ok && proy.entorno === 'produccion' && aplicar) problemas.push('contra producción, --aplicar exige --confirmo-produccion <tenant> (igual a --tenant)');
+  else if (proy.ok && proy.entorno === 'produccion' && leePorN8n) problemas.push('contra producción, leer el miniCRM por n8n exige --confirmo-produccion <tenant> (igual a --tenant), también en seco');
 
   if (sub !== 'simular') {
     if (campana === undefined) problemas.push('falta --campana');
@@ -211,7 +221,7 @@ export function analizarArgumentos(argv, env = process.env) {
     ok: true,
     cfg: {
       sub, proyecto: proyectoReal, dirCredenciales, entorno: proy.entorno, tenant, linea, campana: campana ?? null, tanda: tanda ?? null, cupo: cupo === undefined ? null : Number(cupo),
-      calidad: calidad ?? null, categoriaConfirmada: categoriaConfirmada ?? null, mapaCrm, flujoVersionado, soloPrueba, telefonoPrueba, telefonosDePrueba, aplicar,
+      calidad: calidad ?? null, categoriaConfirmada: categoriaConfirmada ?? null, mapaCrm, flujoVersionado, leerMiniCrm, soloPrueba, telefonoPrueba, telefonosDePrueba, aplicar,
     },
   };
 }
@@ -696,7 +706,10 @@ async function principal() {
     if (!process.env.ENV_FILE) { console.error('\n  ✗ falta ENV_FILE en el entorno (el .env de n8n)\n'); process.exit(2); }
     const crm = leerJsonBajo(cfg.mapaCrm, DATOS).crm;
     const nombreFlujo = leerJsonBajo(cfg.flujoVersionado, FLUJOS_CLIENTES).name;
-    leerFilasDelMiniCrm = crearLectorDeMiniCrmN8n({ envFile: process.env.ENV_FILE, nombreFlujo, crm }, { aviso: (t) => console.error(`\n  ⚠ ${t}\n`) });
+    // El n8n del ENV_FILE tiene que ser del mismo entorno que --proyecto: si no, salida 6 sin tocar n8n ni Firestore.
+    const mismo = comprobarEntornoDeN8n(cfg.entorno, leerEnv(process.env.ENV_FILE));
+    if (!mismo.ok) { console.error(`\n  ✗ ${mismo.motivo}\n`); process.exit(SALIDA_ENTORNO_CRUZADO); }
+    leerFilasDelMiniCrm = crearLectorDeMiniCrmN8n({ envFile: process.env.ENV_FILE, nombreFlujo, crm, entorno: cfg.entorno }, { aviso: (t) => console.error(`\n  ⚠ ${t}\n`) });
   }
   instalarInterrupcion(process, corrida, leerFilasDelMiniCrm);
   const codigo = await ejecutar(cfg, { db, Timestamp, FieldValue, leerFilasDelMiniCrm, leerConfigCampana, marcarEscritura: (v) => { corrida.estado = v; } });
@@ -711,6 +724,6 @@ if (seEjecutaDirecto()) {
   try { await principal(); } catch (e) {
     console.error(`\n  ✗ error de ejecución: ${e?.code ?? e?.name ?? 'desconocido'}\n`);
     if (corrida.estado !== 'antes') console.error(mensajeDeInterrupcion(corrida.estado, 'Falló con un error'));
-    process.exit(3);
+    process.exit(e?.code === 'entorno-cruzado' ? SALIDA_ENTORNO_CRUZADO : 3);
   }
 }

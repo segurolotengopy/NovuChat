@@ -8,21 +8,31 @@
  *      (`--flujo-versionado`), nunca del código;
  *   2. de su nodo `Config base` se toman la planilla y la hoja, y de los nodos que usan `googleApi`, la credencial. Si hay más de una
  *      credencial distinta, falla con `credencial-ambigua`. NADA de eso se imprime ni se guarda;
- *   3. se CREA un flujo temporal (webhook con ruta aleatoria -> una llamada HTTP a la API de Sheets, `A<filaEncabezados>:<última>`
- *      con FORMATTED_VALUE), con `saveData*: 'none'` para que n8n no guarde las filas; se activa, se llama una vez y se BORRA en
- *      `finally` y ante SIGINT/SIGTERM;
+ *   3. se CREA un flujo temporal (webhook con ruta aleatoria -> UN nodo IF que exige un SEGUNDO secreto aleatorio por corrida en la
+ *      cabecera `X-Novuchat-Lectura` -> una llamada HTTP a la API de Sheets, `A<filaEncabezados>:<última>` con FORMATTED_VALUE), con
+ *      `saveData*: 'none'` para que n8n no guarde las filas; se activa, se llama una vez y se BORRA en `finally` y ante SIGINT/SIGTERM.
+ *      Una petición sin la cabecera correcta no llega al nodo que lee la hoja (la rama falsa del IF no tiene nada conectado). El secreto
+ *      se genera con `crypto.randomBytes` en cada corrida y NUNCA se imprime ni se guarda; vive solo en el flujo temporal (que se borra);
  *   4. las columnas se mapean por su TÍTULO contra `crm.columnas`: si un título no coincide, falla con `encabezados` (nunca se
  *      adivina una columna).
  *
  * Los errores llevan solo un `code` (`n8n-http-401`, `flujo-ambiguo`…): jamás un id, una ruta ni un valor de la hoja.
- * ESTE ARCHIVO NO SE HA EJECUTADO CONTRA n8n: sus pruebas usan un `fetch` simulado. Cuesta 4 escrituras en n8n por lectura (crear,
- * activar, desactivar y borrar el flujo temporal).
+ * ESTE ARCHIVO NO SE HA EJECUTADO CONTRA n8n (ni real ni de staging): sus pruebas usan un `fetch` simulado, y la forma del nodo IF y
+ * la respuesta de la rama falsa de un webhook `lastNode` no se han visto en un n8n 2.36.5. Probarlo contra el n8n de staging es un paso
+ * previo OBLIGATORIO antes de producción (con botón de Andres). Cuesta 4 escrituras en n8n por lectura (crear, activar, desactivar y
+ * borrar el flujo temporal). Alternativa mejor, pendiente: leer la planilla por la API de Sheets sin pasar por n8n.
+ *
+ * ENTORNO. El `.env` de n8n (`ENV_FILE`) tiene que declarar `N8N_ENTORNO=produccion|staging`: la lectura se rechaza si no coincide con el
+ * entorno de `--proyecto` (`entorno-cruzado`; un proyecto de emulador solo admite un n8n `staging`), para no leer la hoja de un entorno
+ * con las credenciales de otro.
  */
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const CABECERA_CLAVE = ['X', 'N8N', 'API', 'KEY'].join('-'); // armada así para que el detector de secretos no confunda el NOMBRE de la cabecera
 const NOMBRE_TEMPORAL = 'TEMPORAL lectura miniCRM campaña (borrar)';
+/** La cabecera (en minúsculas, como la entrega n8n) que lleva el secreto de la corrida. */
+export const CABECERA_SECRETO = 'x-novuchat-lectura';
 const ESPERA_MS = 60_000;
 const COLUMNAS_USADAS = ['telefono', 'fecha', 'etapaInicial'];
 
@@ -74,8 +84,26 @@ export function extraerConfigDelFlujo(flujo) {
   return { planillaId, hoja, credencial: [...distintas.values()][0] };
 }
 
+/** Los entornos que puede declarar el `.env` de n8n. */
+const ENTORNOS_DE_N8N = ['produccion', 'staging'];
+
+/**
+ * ¿El n8n del `ENV_FILE` es del mismo entorno que `--proyecto`? `entornoDelProyecto` es el de `comprobarProyecto` (`produccion`,
+ * `staging` o `emulador`); `envDeN8n`, las variables del `.env` de n8n (`N8N_ENTORNO`). Sin declarar, o distinto, se niega; contra el
+ * emulador solo se admite un n8n de staging (nunca el de producción). Puro; nunca devuelve ni imprime valores del `.env`.
+ */
+export function comprobarEntornoDeN8n(entornoDelProyecto, envDeN8n) {
+  const declarado = typeof envDeN8n?.N8N_ENTORNO === 'string' ? envDeN8n.N8N_ENTORNO.trim() : '';
+  if (!ENTORNOS_DE_N8N.includes(declarado)) return { ok: false, motivo: 'el .env de n8n (ENV_FILE) no declara N8N_ENTORNO=produccion|staging: no se sabe de qué entorno es ese n8n' };
+  const esperado = entornoDelProyecto === 'emulador' ? 'staging' : entornoDelProyecto;
+  if (!ENTORNOS_DE_N8N.includes(esperado)) return { ok: false, motivo: 'el entorno de --proyecto no es ni producción ni staging ni emulador' };
+  if (declarado !== esperado) return { ok: false, motivo: `el n8n de ENV_FILE es de ${declarado} y --proyecto es de ${entornoDelProyecto}: entorno cruzado, no se lee nada` };
+  return { ok: true };
+}
+
 /** El flujo temporal: webhook -> GET a la API de Sheets. Solo lee. Sin ejecuciones guardadas. */
-export function flujoTemporal({ camino, webhookId, planillaId, hoja, credencial, fila, ultima, nombre = NOMBRE_TEMPORAL }) {
+export function flujoTemporal({ camino, webhookId, planillaId, hoja, credencial, fila, ultima, secreto, nombre = NOMBRE_TEMPORAL }) {
+  if (typeof secreto !== 'string' || secreto.length < 32) throw falla('sin-secreto', 'el flujo temporal exige un secreto aleatorio por corrida');
   const rango = encodeURIComponent(`'${hoja}'!A${fila}:${ultima}`);
   return {
     name: nombre,
@@ -85,14 +113,32 @@ export function flujoTemporal({ camino, webhookId, planillaId, hoja, credencial,
         parameters: { httpMethod: 'POST', path: camino, responseMode: 'lastNode', options: {} },
       },
       {
-        id: 'leer', name: 'Leer', type: 'n8n-nodes-base.httpRequest', typeVersion: 4.2, position: [240, 0], credentials: { googleApi: credencial },
+        // El portero: solo pasa la petición que trae el secreto de esta corrida. La rama falsa no tiene nada conectado.
+        id: 'verificar', name: 'Verificar secreto', type: 'n8n-nodes-base.if', typeVersion: 2.2, position: [120, 0],
+        parameters: {
+          conditions: {
+            options: { caseSensitive: true, leftValue: '', typeValidation: 'strict', version: 2 },
+            conditions: [{
+              id: 'secreto', leftValue: `={{ $json.headers['${CABECERA_SECRETO}'] }}`, rightValue: secreto,
+              operator: { type: 'string', operation: 'equals' },
+            }],
+            combinator: 'and',
+          },
+          options: {},
+        },
+      },
+      {
+        id: 'leer', name: 'Leer', type: 'n8n-nodes-base.httpRequest', typeVersion: 4.2, position: [360, 0], credentials: { googleApi: credencial },
         parameters: {
           authentication: 'predefinedCredentialType', nodeCredentialType: 'googleApi', options: { timeout: 30000 },
           method: 'GET', url: `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(planillaId)}/values/${rango}?valueRenderOption=FORMATTED_VALUE`,
         },
       },
     ],
-    connections: { Entrada: { main: [[{ node: 'Leer', type: 'main', index: 0 }]] } },
+    connections: {
+      Entrada: { main: [[{ node: 'Verificar secreto', type: 'main', index: 0 }]] },
+      'Verificar secreto': { main: [[{ node: 'Leer', type: 'main', index: 0 }], []] },
+    },
     settings: { executionOrder: 'v1', saveDataErrorExecution: 'none', saveDataSuccessExecution: 'none', saveManualExecutions: false, saveExecutionProgress: false },
   };
 }
@@ -116,7 +162,7 @@ export function filasDeLaRespuesta(cuerpo, columnas) {
  * `deps` (se inyectan en las pruebas): `fetch`, `leerEnv(ruta)`, `aleatorio()`, `esperar(ms)`, `aviso(texto)`, `proceso` (con `on`, `off`, `exit`).
  * `estado.limpiezaFallida` queda en true si el flujo temporal no se pudo borrar: la corrida debe terminar con 3.
  */
-export function crearLectorDeMiniCrmN8n({ envFile, nombreFlujo, crm }, deps = {}) {
+export function crearLectorDeMiniCrmN8n({ envFile, nombreFlujo, crm, entorno }, deps = {}) {
   const f = deps.fetch ?? fetch;
   const aleatorio = deps.aleatorio ?? ((n) => randomBytes(n).toString('hex'));
   const esperar = deps.esperar ?? ((ms) => new Promise((r) => { setTimeout(r, ms); }));
@@ -128,6 +174,9 @@ export function crearLectorDeMiniCrmN8n({ envFile, nombreFlujo, crm }, deps = {}
 
   async function leerFilasDelMiniCrm() {
     const env = (deps.leerEnv ?? ((r) => leerEnv(r)))(envFile);
+    // Antes de cualquier llamada a n8n: el .env tiene que ser del mismo entorno que --proyecto.
+    const mismoEntorno = comprobarEntornoDeN8n(entorno, env);
+    if (!mismoEntorno.ok) throw falla('entorno-cruzado', mismoEntorno.motivo);
     const BASE = (env.N8N_BASE_URL || '').replace(/\/+$/, '');
     if (!BASE || !env.N8N_API_KEY) throw falla('sin-n8n', 'faltan N8N_BASE_URL o N8N_API_KEY');
     // La clave y los datos de la hoja viajan por esta URL: solo https (o esta misma máquina).
@@ -159,9 +208,13 @@ export function crearLectorDeMiniCrmN8n({ envFile, nombreFlujo, crm }, deps = {}
 
     // 2. El flujo temporal: se crea, se activa, se llama una vez y se borra pase lo que pase.
     const camino = `lectura-${aleatorio(16)}`;
-    // El nombre es ÚNICO por corrida: si la creación queda en duda (la señal llegó durante el POST), se borra por nombre.
-    const nombreTemporal = `${NOMBRE_TEMPORAL} ${camino}`;
-    const flujo = flujoTemporal({ camino, webhookId: aleatorio(8), ...config, fila, ultima, nombre: nombreTemporal });
+    // El segundo secreto de la corrida: va en una cabecera, se compara en el flujo y NUNCA se imprime.
+    const secreto = aleatorio(24);
+    // El nombre es ÚNICO por corrida (sufijo aparte del camino del webhook, que es una URL de capacidad y no se imprime): si la creación
+    // queda en duda (la señal llegó durante el POST), se borra por nombre; y si la limpieza falla, el sufijo permite borrarlo a mano.
+    const sufijo = aleatorio(4);
+    const nombreTemporal = `${NOMBRE_TEMPORAL} ${sufijo}`;
+    const flujo = flujoTemporal({ camino, webhookId: aleatorio(8), ...config, fila, ultima, secreto, nombre: nombreTemporal });
     let id = null;
     let creacion = null;
     let creacionIncierta = false;
@@ -189,7 +242,7 @@ export function crearLectorDeMiniCrmN8n({ envFile, nombreFlujo, crm }, deps = {}
       if (id) { const idLocal = id; id = null; borrado = await borrar(idLocal); } else if (creacionIncierta) borrado = await borrarPorNombre();
       if (!borrado) {
         estado.limpiezaFallida = true;
-        aviso(`NO se pudo borrar el flujo temporal «${NOMBRE_TEMPORAL}»: bórrelo a mano en n8n (el webhook sigue vivo).`);
+        aviso(`NO se pudo borrar el flujo temporal «${NOMBRE_TEMPORAL}» con el sufijo «${sufijo}»: búsquelo por ese nombre y bórrelo a mano en n8n (el webhook sigue vivo; solo responde con un secreto que vive únicamente dentro de ese flujo).`);
       }
     };
     // Una sola limpieza por lectura: el oyente de la corrida, el de este lector y el `finally` esperan la MISMA.
@@ -214,7 +267,7 @@ export function crearLectorDeMiniCrmN8n({ envFile, nombreFlujo, crm }, deps = {}
       const a = await api('POST', `/workflows/${id}/activate`);
       if (!a.ok) throw falla(`n8n-activar-${a.estado}`, 'no se pudo activar el flujo temporal');
       await esperar(4000);
-      const r = await f(`${BASE}/webhook/${camino}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(90_000) });
+      const r = await f(`${BASE}/webhook/${camino}`, { method: 'POST', headers: { 'Content-Type': 'application/json', [CABECERA_SECRETO]: secreto }, body: '{}', signal: AbortSignal.timeout(90_000) });
       const texto = await r.text();
       if (!r.ok) throw falla(`n8n-llamada-${r.status}`, 'el flujo temporal respondió con error');
       let cuerpo;
