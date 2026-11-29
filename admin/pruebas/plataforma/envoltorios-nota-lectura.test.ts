@@ -27,6 +27,7 @@ const mod = await import('../../scripts/plataforma/leer-config-negocio.mjs') as 
   comprobarEnlace: (v: unknown, esperado: string | null) => Array<{ nombre: string; ok: boolean }>;
   ejecutar: (cfg: Cfg, deps: Record<string, unknown>) => Promise<number>;
   mostrar: (v: unknown) => string;
+  AVISO_ENLACE: string;
 };
 
 const ID_PROD = 'proy-prod-aaa1';
@@ -332,6 +333,16 @@ describe('leer-config-negocio.mjs (script de nodo, con una base falsa)', () => {
     return { codigo, salida: salida.join('\n'), pedidos: b.pedidos };
   };
   const cfgDe = (extra: Cfg = {}): Cfg => ({ proyecto: PROY, entorno: 'emulador', tenant: T, campo: 'enlaceCatalogo', esperado: null, ...extra });
+
+  it('enlaceCatalogo avisa que NO es la fuente del botón del flujo (está en «Config base»); los otros campos no llevan el aviso', async () => {
+    const con = await correrMjs(cfgDe(), { enlaceCatalogo: URL_OK });
+    expect(con.salida).toContain(mod.AVISO_ENLACE);
+    expect(con.salida).toContain('Config base');
+    const ausente = await correrMjs(cfgDe(), {});
+    expect(ausente.salida).toContain(mod.AVISO_ENLACE); // también cuando falta: es justo el caso engañoso
+    const otro = await correrMjs(cfgDe({ campo: 'horarioTienda' }), { horarioTienda: 'lun a vie' });
+    expect(otro.salida).not.toContain(mod.AVISO_ENLACE);
+  });
 
   it('la lista cerrada tiene EXACTAMENTE los cuatro campos públicos', () => {
     expect([...mod.CAMPOS_PERMITIDOS].sort()).toEqual(['enlaceCatalogo', 'horarioTienda', 'mapaTienda', 'ubicacionTienda']);
