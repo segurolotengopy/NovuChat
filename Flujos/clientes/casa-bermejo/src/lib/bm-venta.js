@@ -442,33 +442,35 @@ function bmLimpiarNota(t, max) {
 }
 // ¿La nota del mensaje pegado pasa de 500 puntos de código (ya limpia)? Entonces se recorta Y SE AVISA al cliente en el mismo mensaje (D-1 «Recortar y avisar», 0 mensajes más): nunca se corta en silencio.
 function bmNotaDelSitioRecortada(texto) { return Array.from(bmNotaDelSitio(texto, 2000)).length > 500; }
-function bmNotaDelSitio(texto, tope) {
+// REGLA ESTRUCTURAL (F3 de la compuerta del #1142): en un carrito del sitio, la nota empieza en el PRIMER marcador («nota|especificación|observación(es):») después del bloque de productos y total, y TODO lo que sigue hasta el final del mensaje es texto del cliente:
+// los marcadores posteriores («Nota: no me llamen. Observación: …», una segunda línea «Nota:») son parte de ese texto, nunca un nuevo comienzo. Devuelve dónde empieza el marcador y dónde su texto, o null si el mensaje no es un carrito o no trae marcador.
+// Un producto cuyo NOMBRE contiene «Nota:» queda antes del ancla y no cuenta.
+function bmMarcadorDeNota(texto) {
   const t = String(texto || '');
   // La nota va DESPUÉS del «Total referencial»; sin total, después de la última línea de producto. Sin ancla, no hay nota.
   let ancla = t.search(/total referencial/i);
   if (ancla < 0) { const r = /\(\s*c[oó]d\.?\s*:?\s*[A-Za-z0-9][A-Za-z0-9_-]{0,99}\s*\)/g; let u; let fin = -1; while ((u = r.exec(t)) !== null) fin = u.index + u[0].length; ancla = fin; }
-  if (ancla < 0) return '';
+  if (ancla < 0) return null;
   const re = /(?:^|[\s.;])(?:nota|especificaci[oó]n|observaci[oó]n(?:es)?)\s*:\s*/gi;
-  let ultimo = null;
   let m;
-  while ((m = re.exec(t)) !== null) { if (m.index >= ancla) ultimo = m; }
-  if (!ultimo) return '';
-  let cola = t.slice(ultimo.index + ultimo[0].length).replace(/https?:\/\/\S+/gi, ' ').replace(/www\.\S+/gi, ' ').replace(/\d{1,3}\s*[xX×]\s*[^()]{1,120}?\(\s*c[oó]d\.?.*$/, ' ');
-  // DECISIÓN DE LA DUEÑA (29/11/2026, opción A): la nota es la LÍNEA que sigue a «Nota:» (NovuTienda la manda en UNA línea, 1 a 500 puntos de código, sin controles). Un tabulador o retorno de carro DENTRO de esa línea pasa a espacio (`bmLimpiarNota`).
-  // Lo que venga en otras líneas NO se toma (un lector «hasta la leyenda» se tragaría la leyenda si NovuTienda cambiara su texto y la mandaría a la tienda como si fuera del cliente). Si queda la leyenda conocida en la misma línea, se corta; las líneas de producto nunca entran.
-  cola = cola.split(/\n/)[0].replace(/\s*El precio final y el env[ií]o se confirman por WhatsApp.*$/i, ' ');
+  while ((m = re.exec(t)) !== null) { if (m.index >= ancla) return { inicio: m.index, cuerpo: m.index + m[0].length }; }
+  return null;
+}
+function bmNotaDelSitio(texto, tope) {
+  const t = String(texto || '');
+  const marca = bmMarcadorDeNota(t);
+  if (!marca) return '';
+  let cola = t.slice(marca.cuerpo).replace(/https?:\/\/\S+/gi, ' ').replace(/www\.\S+/gi, ' ').replace(/\d{1,3}\s*[xX×]\s*[^()]{1,120}?\(\s*c[oó]d\.?.*$/, ' ');
+  // La nota es UNA línea y termina antes de la leyenda final de NovuTienda («El precio final y el envío se confirman por WhatsApp»): nunca la arrastra (los saltos de línea pueden haberse vuelto espacios, por eso también se corta por el texto de la leyenda).
+  cola = cola.split(/\r?\n/)[0].replace(/\s*El precio final y el env[ií]o se confirman por WhatsApp.*$/i, ' ');
   // La nota entera: sin cortar en la primera frase ni en «;». Sin marcas de formato de WhatsApp, enlaces ni controles; NO se descarta por mencionar dinero ni un pago (`bmLimpiarNota`).
   return bmLimpiarNota(cola, tope > 0 ? tope : 500);
 }
-// El mensaje pegado SIN la línea de la nota (para decidir la identidad sin ella); si no hay nota, el texto tal cual.
+// El mensaje pegado SIN la nota: se corta en el PRIMER marcador y se descarta TODO hasta el final (es lo único que leen los detectores y el modelo). Sin carrito o sin marcador, el texto tal cual.
 function bmSinNotaDelSitio(texto) {
   const t = String(texto || '');
-  if (bmNotaDelSitio(t) === '') return t;
-  const m = /(?:^|[\s.;])(?:nota|especificaci[oó]n|observaci[oó]n(?:es)?)\s*:\s*/gi;
-  let ultimo = null;
-  let r;
-  while ((r = m.exec(t)) !== null) ultimo = r;
-  return ultimo ? t.slice(0, ultimo.index) : t;
+  const marca = bmMarcadorDeNota(t);
+  return marca ? t.slice(0, marca.inicio) : t;
 }
 function bmLineasDelSitio(texto, vendibles) {
   const ids = new Set((Array.isArray(vendibles) ? vendibles : []).map((v) => v.id));
