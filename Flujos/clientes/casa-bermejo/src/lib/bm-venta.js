@@ -425,7 +425,7 @@ function bmPidioDato(textoAsistente, clase) {
   return String(textoAsistente === undefined || textoAsistente === null ? '' : textoAsistente).split(/(?<=[.!?\n])\s+/).some((oracion) => re.test(bmNorm(oracion)) && (/[?¿]/.test(oracion) || BM_RE_VERBO_PEDIR.test(bmNorm(oracion))));
 }
 // El mensaje del SITIO («Hola, quiero consultar por estos productos:» con líneas «N x Nombre (cód. id)»): el código lee las líneas y sus códigos contra el catálogo; no depende del modelo.
-// La NOTA del mensaje pegado: una línea «Nota: <texto>» DESPUÉS del «Total referencial». Es el camino ESPERADO (Estándar 1.5), pero NovuTienda la envía como una línea «Nota: <texto>» después de «Total referencial» y antes de la leyenda.
+// La NOTA del mensaje pegado: el texto desde «Nota:» (DESPUÉS del «Total referencial») hasta la leyenda o el fin, con saltos de línea y tabuladores vueltos espacio (contrato de NovuTienda). Es el camino ESPERADO (Estándar 1.5), pero NovuTienda la envía como una línea «Nota: <texto>» después de «Total referencial» y antes de la leyenda.
 // La nota es UNA por pedido (campo `nota` de la ficha, no el `detalle` de cada pieza): llega ENTERA (hasta 500 caracteres, sin enlaces ni caracteres de control) y se muestra UNA sola vez, debajo del resumen, rotulada «Nota del cliente». Nunca es una instrucción ni cambia precios, cantidades ni piezas.
 // Al servidor NO viaja en el `detalle` de las líneas: va ENTERA (≤500, sin rótulo) en la clave plana `nota` de la ingesta (`bmNotaParaServidor`) y al aviso con su rótulo (`bmNotaDelAviso`). Sin «Nota:» o con la nota vacía, no hay nota.
 // Limpiador PROPIO de la nota (el `vcLimpiarDetalle` común descarta por moneda o por palabras de pago y `vcLimpiar` borra «Av.Busch» como si fuera un dominio): la nota solo pierde caracteres de control e invisibles, enlaces reales
@@ -454,8 +454,9 @@ function bmNotaDelSitio(texto, tope) {
   while ((m = re.exec(t)) !== null) { if (m.index >= ancla) ultimo = m; }
   if (!ultimo) return '';
   let cola = t.slice(ultimo.index + ultimo[0].length).replace(/https?:\/\/\S+/gi, ' ').replace(/www\.\S+/gi, ' ').replace(/\d{1,3}\s*[xX×]\s*[^()]{1,120}?\(\s*c[oó]d\.?.*$/, ' ');
-  // La nota es UNA línea y termina antes de la leyenda final de NovuTienda («El precio final y el envío se confirman por WhatsApp»): nunca la arrastra (los saltos de línea pueden haberse vuelto espacios, por eso también se corta por el texto de la leyenda).
-  cola = cola.split(/\r?\n/)[0].replace(/\s*El precio final y el env[ií]o se confirman por WhatsApp.*$/i, ' ');
+  // CONTRATO DE NOVUTIENDA (28/11/2026): la nota es 1 a 500 puntos de código, sin caracteres de control; los saltos de línea y los tabuladores se rechazan allá, así que van REEMPLAZADOS POR ESPACIO y se conserva todo el texto.
+  // Es el texto desde «Nota:» hasta la leyenda final («El precio final y el envío se confirman por WhatsApp») o el fin del mensaje, sin arrastrar la leyenda ni líneas de producto (`bmLimpiarNota` vuelve los controles espacios).
+  cola = cola.replace(/\s*El precio final y el env[ií]o se confirman por WhatsApp[\s\S]*$/i, ' ').replace(/[\r\n\t]+/g, ' ');
   // La nota entera: sin cortar en la primera frase ni en «;». Sin marcas de formato de WhatsApp, enlaces ni controles; NO se descarta por mencionar dinero ni un pago (`bmLimpiarNota`).
   return bmLimpiarNota(cola, tope > 0 ? tope : 500);
 }
