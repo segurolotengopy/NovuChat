@@ -39,7 +39,11 @@ El Demo B cumple los puntos 1.1, 1.2, 2.2, 2.3, 3.1 y 4.2 del Estándar de venta
 
 `[ENVIAR_CATALOGO]` del agente **convive** con el código: en los turnos que responde el código el agente no corre; si el agente lo marca, el enlace sale como botón en el mismo mensaje.
 
-**Costo:** 0 mensajes por conversación salvo el botón «Ver catálogo» aparte junto a la PRIMERA lista (+1 una vez por conversación: 0,0113 USD, decisión de Andres); en los turnos que responde el código no se llama al modelo y se escribe 1 ficha en la nube (`enlaceCatalogo`). El cobro sigue **SIMULADO** y sus rótulos no cambian (`demo-b-estandar-equivalencia.test.ts`).
+**El botón «Ver catálogo» (decisión de Andres, 28/11/2026):** sale como SEGUNDO mensaje (`cta_url` con la URL de la conversación) junto al SALUDO, porque WhatsApp no admite botones de respuesta y un botón de enlace en un mismo mensaje; orden: saludo y después botón. UNA vez por conversación (`staticData`, 24 h por número): la primera lista, «Ver más», el toque y un «no figura» posterior ya no lo llevan. Si la conversación no empieza por saludo (p. ej. «catálogo»), el botón sale con esa primera respuesta y no se repite. Sin enlace no hay botón ni «http»; con transferencia sale «Escribir al negocio».
+
+**Diferencia con Casa Bermejo y seguimiento (Estándar 1.2):** con un pedido o un QR/cobro pendiente, «catálogo» SIGUE yendo al agente (el botón solo sale si el agente marca `[ENVIAR_CATALOGO]`); en Casa Bermejo el botón sale también con pedido o QR en curso. No se toca el camino del cobro simulado. Queda como seguimiento.
+
+**Costo:** +1 mensaje en cada conversación (el botón aparte, 0,0113 USD; decisión de Andres), el resto 0; en los turnos que responde el código no se llama al modelo y se escribe 1 ficha en la nube (`enlaceCatalogo`). El cobro sigue **SIMULADO** y sus rótulos no cambian (`demo-b-estandar-equivalencia.test.ts`).
 
 ### Textos provisionales (provisional: guion de Silvana)
 

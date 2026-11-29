@@ -75,18 +75,40 @@ describe('(1) El cableado: +2 nodos (97 → 99), entre «¿Trae un medio?» y el
 });
 
 describe('(2) Responde el código: el agente NO corre, y se paga lo mismo (un mensaje)', () => {
-  it('el saludo: un mensaje con botón «Ver productos», sin agente, y el agente se entera por su memoria', () => {
+  it('(a) el saludo: DOS mensajes, en este orden: el saludo con botón «Ver productos» y después el botón «Ver catálogo» (cta_url con la URL exacta); sin agente y con memoria', () => {
     const w = crearDemoB(f);
     const r = w.mundo.turno(texto('Hola'));
     expect(r.fallo).toBeNull();
     expect(w.agente).toHaveLength(0);
     expect(r.ejecutados.has('AI Agent NovuChat')).toBe(false);
-    expect(r.mensajes).toHaveLength(1);
-    expect(tipos(r)).toEqual(['button']);
+    expect(r.mensajes).toHaveLength(2);
+    expect(tipos(r)).toEqual(['button', 'cta_url']);
     expect(leido(r)[0]).toMatch(/asistente virtual con IA/);
+    expect(leido(r)[0]).not.toContain('http'); // el enlace ya no va pegado en el texto del saludo
+    expect((r.mensajes[1]!.payload['interactive'] as J)['action']['parameters']['url']).toBe(URL_CATALOGO);
     expect(w.memoria).toHaveLength(1);
     expect(w.memoria[0]!.cliente).toBe('Hola');
     expect(w.memoria[0]!.asistente).toMatch(/asistente virtual con IA/);
+  });
+
+  it('(b) después del saludo NINGÚN mensaje lleva el botón: ni la lista, ni «Ver más», ni el toque, ni un «no figura» posterior, ni otro «hola»', () => {
+    const w = crearDemoB(f);
+    expect(tipos(w.mundo.turno(texto('Hola')))).toEqual(['button', 'cta_url']);
+    const sigue = [texto('qué tienen'), toqueBoton('ver:productos', 'Ver productos'), toqueFila('mas:cats:9', 'Ver más'), toqueFila('pro:h1', 'Hamburguesa doble'), texto('tienen pizzas'), texto('bebidas'), texto('Hola')];
+    for (const m of sigue) {
+      const r = w.mundo.turno(m);
+      expect(r.mensajes, JSON.stringify(m['messages'])).toHaveLength(1);
+      expect(JSON.stringify(r.mensajes.map((x) => x.payload))).not.toContain('cta_url');
+      expect(JSON.stringify(r.mensajes.map((x) => x.payload))).not.toContain('http');
+    }
+    expect(w.agente).toHaveLength(0);
+  });
+
+  it('(e) con transferencia el saludo no cambia: sigue «Escribir al negocio» (ver más abajo), y el saludo sin enlace sale SOLO, sin botón ni http', () => {
+    const w = crearDemoB(f, { enlace: () => ({ statusCode: 409, body: { error: 'catalogo web apagado' } }) });
+    const r = w.mundo.turno(texto('Hola'));
+    expect(tipos(r)).toEqual(['button']);
+    expect(JSON.stringify(r.mensajes.map((m) => m.payload))).not.toContain('http');
   });
 
   it('el listado: lista tocable y, la primera vez, el botón «Ver catálogo» aparte, EN ESE ORDEN; la segunda lista sale sola', () => {

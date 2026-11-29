@@ -357,7 +357,9 @@ describe('«Enlace del catálogo»: lo que el agente ya dijo no se dice dos vece
     // el agente no lo tiene: se conserva el número, no la frase entera.
     const s = enlazar(OK({ catalogoGrande: true, items: 312 }), previo(YA_ANUNCIA));
     const texto = String(s['respuesta']);
-    expect(texto).toContain('Son 312 productos en total:');
+    // El botón va aparte del texto: la frase no puede quedar con dos puntos colgando («en total:» sin nada después).
+    expect(texto).toContain('Son 312 productos en total. Toca el botón.');
+    expect(texto).not.toMatch(/:\s*$/m);
     expect(texto).not.toMatch(/más productos de los que puedo escribirte/);
     expect(botonDe(s)).toContain('https://novuchat-demo.web.app/c/');
   });

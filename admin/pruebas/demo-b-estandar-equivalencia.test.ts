@@ -6,7 +6,7 @@
  * `fixtures/demo-b-venta-cobro.main-congelado-2026-11-28.json`, 97 nodos) y con el de AHORA (99 nodos), con el MISMO modelo simulado (una función del texto
  * del cliente, no de cuántas veces se lo llamó), y demostrar:
  *   1. los rótulos del cobro simulado (`rotuloDemo`, `captionQr`, `textoPagoSimulado`) son IGUALES byte a byte, y el QR que sale (los cuerpos enviados a Meta) también;
- *   2. el MISMO número de mensajes al cliente turno a turno, salvo el +1 del botón «Ver catálogo» aparte en la primera lista (decisión de Andres, una vez por conversación);
+ *   2. el MISMO número de mensajes al cliente turno a turno, salvo el +1 del botón «Ver catálogo» aparte junto al saludo (decisión de Andres, una vez por conversación);
  *   3. ningún texto nuevo afirma un pago, y todo el que lo menciona dice «simulado».
  * Lo único que cambia en los textos del modelo son los PÁRRAFOS (Estándar 3.1): se normalizan los saltos antes de comparar.
  *
@@ -39,7 +39,7 @@ function recorrido(flujo: Flujo): Turno[] {
   const w = crearDemoB(flujo, { modelo });
   const salida: Turno[] = [];
   const turnos: (J | 'QR_PENDIENTE')[] = [
-    toqueBoton('ver:productos', 'Ver productos'), texto('Hola'), texto('quiero la hamburguesa doble'), texto('recoger'),
+    texto('Hola'), toqueBoton('ver:productos', 'Ver productos'), texto('quiero la hamburguesa doble'), texto('recoger'),
     texto('sí confirmo'), 'QR_PENDIENTE', texto('no me llegó el QR'), texto('ya pagué'),
   ];
   for (const t of turnos) {
@@ -104,17 +104,19 @@ describe('El Demo B de ahora contra el de antes (copia congelada de origin/main)
     expect(confirmacion(AHORA)).toBe(confirmacion(ANTES));
   });
 
-  it('2. el MISMO número de mensajes al cliente turno a turno, salvo el +1 del botón aparte en la primera lista', () => {
+  it('2. el MISMO número de mensajes al cliente turno a turno, salvo el +1 del botón «Ver catálogo» aparte en el turno del SALUDO', () => {
     const diferencia = AHORA.map((t, i) => alCliente(t) - alCliente(ANTES[i]!));
     expect(diferencia).toEqual([1, 0, 0, 0, 0, 0, 0]);
-    // El +1 es justamente el botón «Ver catálogo» que va después de la lista, una sola vez.
+    // El +1 es justamente el botón «Ver catálogo» que va DESPUÉS del saludo, una sola vez: la lista que sigue ya no lo lleva (turno 2: 0 de diferencia).
     expect(AHORA[0]!.textos).toHaveLength(2);
+    expect(AHORA[0]!.textos[0]).toMatch(/asistente virtual con IA/);
     expect(AHORA[0]!.textos[1]).toBe('Mira todo el catálogo con fotos y precios.');
+    expect(AHORA[1]!.textos).toHaveLength(1);
     expect(AHORA.reduce((n, t) => n + alCliente(t), 0)).toBe(ANTES.reduce((n, t) => n + alCliente(t), 0) + 1);
   });
 
   it('2. del pedido al QR y a la confirmación los textos son los mismos (solo cambian los párrafos, Estándar 3.1)', () => {
-    for (let i = 2; i < ANTES.length; i++) {
+    for (let i = 2; i < ANTES.length; i++) { // los dos primeros turnos (saludo y listado) los responde el código: su texto es otro por diseño
       expect(AHORA[i]!.textos.map(sinParrafos), `turno ${i + 1}`).toEqual(ANTES[i]!.textos.map(sinParrafos));
     }
   });

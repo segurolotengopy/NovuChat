@@ -258,7 +258,11 @@ for (let i = 0; i < entradas.length; i++) {
   if (armado) {
     const from = String(prev.from || '');
     const mem = memoriaBoton();
-    const ms = url && !yaOfrecido(mem, from) ? cwMensajesConCatalogo(armado, url) : [armado];
+    // EL SALUDO (botones de respuesta): WhatsApp no junta botones de respuesta con un boton de enlace, asi que el boton «Ver catálogo» sale como SEGUNDO
+    // mensaje, UNA vez por conversacion (Andres, 28/11/2026). Una lista o un texto lo llevan igual que antes, solo si aun no se ofrecio.
+    const esSaludoConBotones = armado.payload && armado.payload.type === 'interactive' && armado.payload.interactive && armado.payload.interactive.type === 'button';
+    const aparte = esSaludoConBotones && url && !yaOfrecido(mem, from) && typeof cwMensajeBotonCatalogo === 'function' ? cwMensajeBotonCatalogo(url) : null;
+    const ms = aparte ? [armado, aparte] : url && !yaOfrecido(mem, from) && !esSaludoConBotones ? cwMensajesConCatalogo(armado, url) : [armado];
     if (ms.length > 1 || armado.conBoton === true || armado.conEnlaceEnTexto === true) {
       marcarOfrecido(mem, from);
       avisos.push(ms.length > 1 ? 'catalogo_boton_aparte' : 'catalogo_boton_en_el_mensaje');
@@ -300,7 +304,7 @@ for (let i = 0; i < entradas.length; i++) {
     // CON LAS PIEZAS DE BOTON EN EL NODO (`cwConBotonCatalogo`) y sin transferencia, el enlace NO va en el texto: va como boton «Ver
     // catálogo» en el MISMO mensaje (0 mensajes mas). Con transferencia manda el boton «Escribir al negocio» y la URL va en el texto.
     if (hayBoton && !prev.transferir) {
-      const invitaBoton = invita ? invita.replace(/en este enlace:$/, 'en el catálogo. Toca el botón.').replace(/ y elegir con calma:$/, ' y elegir con calma. Toca el botón.') : '';
+      const invitaBoton = invita ? invita.replace(/en este enlace:$/, 'en el catálogo. Toca el botón.').replace(/ y elegir con calma:$/, ' y elegir con calma. Toca el botón.').replace(/ en total:$/, ' en total. Toca el botón.') : '';
       const sinUrl = [delAgente, invitaBoton, cierre].filter((t) => t !== '').join('\n\n');
       const m = { payload: cmTexto(sinUrl), texto: sinUrl, respaldo: sinUrl };
       if (cwConBotonCatalogo(m, url)) {
