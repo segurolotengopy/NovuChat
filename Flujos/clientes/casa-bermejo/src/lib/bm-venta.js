@@ -1075,11 +1075,13 @@ function bmNombradas(texto, vendibles) {
 // No hay lista de negación ni de aplazamiento ni lectura de cantidades por el código: si el modelo se equivoca, el cliente lo ve en el resumen antes de confirmar. Cantidad: la del modelo, con el tope de main (50).
 // El código arma el pedido por sí solo (el modelo no propuso línea) SOLO si el mensaje ENTERO normalizado es un asentimiento de esta gramática cerrada («sí», «ok», «dale», «la quiero», «esa», «la llevo», «sí, deme dos»…): nunca por fragmento ni por la primera palabra.
 const BM_CANT_PALABRAS = '(?:un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciseis|diecisiete|dieciocho|diecinueve|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|par|docena|media docena|\\d+)';
-const BM_ASIENTO_COMPLETO = new RegExp('^(?:(?:que )?(?:si|sii|ok|okay|okey|dale|claro|bueno|listo|vale|perfecto)(?: |$))?(?:(?:esa|ese|eso|esas|esos|esa misma|ese mismo|la quiero|lo quiero|las quiero|los quiero|la llevo|lo llevo|me la llevo|me lo llevo|la compro|lo compro|me interesa|por favor|quiero esa|quiero ese|quiero ' + BM_CANT_PALABRAS + '|' + BM_CANT_PALABRAS + '|(?:deme|dame|denme|ponme|pon) ' + BM_CANT_PALABRAS + '(?: ' + BM_CANT_PALABRAS + ')?)(?: |$))*$');
+const BM_ASIENTO_COMPLETO = new RegExp('^(?:(?:que )?(?:si|sii|ok|okay|okey|dale|claro|bueno|listo|vale|perfecto)(?: |$))?(?:(?:esa|ese|eso|esas|esos|esa misma|ese mismo|la quiero|lo quiero|las quiero|los quiero|la llevo|lo llevo|me la llevo|me lo llevo|la compro|lo compro|me interesa|por favor|quiero esa|quiero ese|quiero ' + BM_CANT_PALABRAS + '|' + BM_CANT_PALABRAS + '|(?:deme|dame|denme|ponme|pon) ' + BM_CANT_PALABRAS + ')(?: |$))*$');
 function bmAsiente(textoCliente) {
   const crudo = String(textoCliente || '');
   const n = bmNorm(crudo);
   if (n === '' || /[?¿]/.test(crudo)) return false;
+  // Un asentimiento real es corto: el tope de largo corta de raíz cualquier texto hecho para atascar la expresión (ReDoS).
+  if (n.length > 60) return false;
   return BM_ASIENTO_COMPLETO.test(n);
 }
 // Tras «¿Cuál de ellas?»: «la primera», «segunda»… por lista cerrada de MENSAJE COMPLETO. Devuelve el índice o -1.
