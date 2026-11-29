@@ -1867,8 +1867,9 @@ function bmResolverModelo(c) {
   // Un carrito pegado del sitio no es una conversación: la marca `quiereHablar` del modelo vale SOLO si el CÓDIGO halla una palabra de rol humano en lo que escribió el cliente (`p.textoCliente` ya va sin la nota). Misma regla que con el pedido vacío.
   if (delSitio.length && j.quiereHablar === true && !bmRolHumano(bmNorm(p.textoCliente))) j = Object.assign({}, j, { quiereHablar: false });
   if (delSitio.length) {
-    const mapa = new Map(antes.map((l) => [l.id, { id: l.id, cantidad: l.cantidad, detalle: l.detalle || '' }]));
-    for (const l of delSitio) mapa.set(l.id, l);
+    // F1 (Andres, 29/11/2026: «pedido nuevo, el viejo sigue»): el carrito pegado del sitio ARMA el pedido del chat SOLO con sus líneas; nunca se suma a las de la ficha (igual que el webhook del carrito, `bmResolverCarrito`).
+    const mapa = new Map();
+    for (const l of delSitio) mapa.set(l.id, { id: l.id, cantidad: l.cantidad, detalle: l.detalle || '' });
     fijada = { lineas: vcLineas([...mapa.values()], c.vendibles).lineas, ambiguo: false, texto: '', delSitio: true };
   }
   // Una orden clara de agregar entra por código aunque el modelo solo pregunte.
@@ -1891,7 +1892,7 @@ function bmResolverModelo(c) {
   const completoAntes = f.carrito.length > 0 && bmEntregaCompleta(f.entrega, c.mercado) && vcMismoCarrito(antes, lineas) && JSON.stringify(bmEntregaDeFicha(f.entrega)) === JSON.stringify(entrega);
   // DECISIÓN DE ANDRES (26/11/2026, ronda 11): tras capturar un dato de TEXTO LIBRE (nombre, documento, ciudad, aclaración) NUNCA hay QR directo: sale el resumen con «Confirmar pedido» y «Corregir datos», y el QR sale al tocar el botón (o con «confirmo»/«pagar» y el pedido ya completo).
   // El único QR sin botón es el del turno del carrito con la entrega YA completa (`bmResolverCarrito`, `cierreCarrito`): ahí no se captura ningún texto. No hay lista de palabras ni texto «consumido» que defender.
-  const cierre = c.cierreCarrito === true || (completoAntes && bmQuierePagar(bmNorm(p.textoCliente), p.textoCliente)) || (cfEsConfirmacion(c.t && c.t.seleccionId, bmLineasParaHuella(f.carrito, c.vendibles), bmEntregaDeFicha(f.entrega), f.pedidos) && f.carrito.length > 0 && bmEntregaCompleta(f.entrega, c.mercado) && bmCarritoVigente(f.carrito, c.vendibles));   // el botón «Confirmar pedido» es la orden de cierre SOLO con el pedido que ya estaba listo (el de un mensaje viejo no cierra uno nuevo) (módulo común Pedidos)
+  const cierre = (delSitio.length > 0 && f.qrCarrito.length > 0) ? false : c.cierreCarrito === true || (completoAntes && bmQuierePagar(bmNorm(p.textoCliente), p.textoCliente)) || (cfEsConfirmacion(c.t && c.t.seleccionId, bmLineasParaHuella(f.carrito, c.vendibles), bmEntregaDeFicha(f.entrega), f.pedidos) && f.carrito.length > 0 && bmEntregaCompleta(f.entrega, c.mercado) && bmCarritoVigente(f.carrito, c.vendibles));   // el botón «Confirmar pedido» es la orden de cierre SOLO con el pedido que ya estaba listo (el de un mensaje viejo no cierra uno nuevo) (módulo común Pedidos)
   // `f.cierre` (un «pagar» dicho en un turno anterior) NO abre un cobro: el QR sale solo en el turno en que se confirma (el botón, o «confirmo/pagar» con el pedido ya completo), nunca ante un «hola» de una ficha con `cierre: true`.
   // Con el pedido LISTO (piezas, entrega completa y orden de pagar) lo decide el código: un «quiereHablar» del modelo (p. ej. «el envío lo cotiza la tienda») no lo desvía; el pedido se anota y la tienda recibe el aviso.
   const listo = lineas.length > 0 && bmEntregaCompleta(entrega, c.mercado) && cierre;
@@ -1906,11 +1907,14 @@ function bmResolverModelo(c) {
   const avisoPais = c.t && c.t.fueraDePais === true && f.avisoPaisMs === 0 ? bmAvisoConsulta(c, 'otro_pais') : null;
   // La nota del cliente (una por pedido): la del mensaje pegado de este turno o la que ya estaba en la ficha; con el pedido vacío no hay nota.
   const notaDelSitio = delSitio.length ? bmNotaDelSitio(typeof p.textoNota === 'string' && p.textoNota !== '' ? p.textoNota : p.textoCliente) : '';
-  const nota = lineas.length === 0 ? '' : (notaDelSitio !== '' ? notaDelSitio : (typeof f.nota === 'string' ? f.nota : ''));
+  const nota = lineas.length === 0 ? '' : (delSitio.length ? notaDelSitio : (typeof f.nota === 'string' ? f.nota : ''));   // F1: con un carrito del sitio la nota es la de ESE carrito (o ninguna), nunca la del pedido anterior
   const base = { lineas: lineas, nota: nota, entrega: entrega, cierre: cierre, cambio: cambio, aviso: avisoPais, cancelarCobro: false };
   // Un QR abierto cuyo pedido ya no es el del cliente: SE CIERRA el cobro (aunque no diga «pagar») para que no pague un carrito viejo.
-  const abierto = c.cobro.modo === 'real' && (c.cobro.pendiente || f.qrHastaMs > c.ahora);
   const qrViejo = bmConNombres(f.qrCarrito, c.vendibles);
+  // F1: el pedido que el cliente arma AHORA no es el del QR que ya se emitió (un carrito del sitio sobre un pedido confirmado, o el seguimiento de ese pedido nuevo en los turnos siguientes). El pedido viejo NO se toca: ni se cancela su cobro, ni se cambian sus líneas,
+  // ni se reusa su pedidoId o su `qrCarrito` (el cotejo sigue contra el pedido al que el comprobante pertenece). Solo el pedido nuevo vuelve a pedir confirmación; nunca QR directo.
+  const pedidoAparte = f.qrCarrito.length > 0 && (delSitio.length > 0 ? !vcMismoCarrito(qrViejo, lineas) : (antes.length > 0 && !vcMismoCarrito(qrViejo, bmConNombres(antes, c.vendibles))));
+  const abierto = c.cobro.modo === 'real' && (c.cobro.pendiente || f.qrHastaMs > c.ahora) && !pedidoAparte;
   const cambioConQr = abierto && !vcMismoCarrito(qrViejo, lineas);
   // Un cambio de MODO o de DATOS de entrega con el QR abierto es un cambio de piezas: el QR abierto es del pedido anterior. Se cierra el cobro con el mismo mecanismo (`cancelarCobro` + `qrAnulado`) y se vuelve al paso que corresponde con el texto del CÓDIGO.
   const entregaCambiaConQr = abierto && !cambioConQr && JSON.stringify(c.entregaAntes || bmEntregaDeFicha(f.entrega)) !== JSON.stringify(entrega);   // `entregaAntes`: el carrito nuevo de la página arma la ficha con la entrega NUEVA; se compara con la ORIGINAL

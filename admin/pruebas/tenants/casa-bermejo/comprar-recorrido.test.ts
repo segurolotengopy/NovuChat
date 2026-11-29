@@ -67,14 +67,17 @@ describe('A) Bolivia, el recorrido completo: mensaje → resumen → retiro → 
     }
     expect(textos(a.t).join(' ')).not.toMatch(PIDE_PAGAR);
   });
-  it('5.8 un pedido que cambia con el QR ya enviado: el QR nuevo trae en el MISMO mensaje que el anterior quedó anulado', () => {
+  it('5.8 (F1, 29/11/2026: «pedido nuevo, el viejo sigue») otro carrito del sitio con el QR ya enviado: pedido NUEVO que vuelve a pedir confirmación; el QR anterior NO se anula ni sale un QR directo', () => {
     const m = abrir();
     hablar(m, ANA, mTexto(MENSAJE_A)); hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
     const t3 = hablar(m, ANA, mTexto('Ana Pérez'));
     hablar(m, ANA, mToque(idConfirmar(t3), 'Confirmar pedido'));
     m.dobles['Traer configuración'] = () => panelConQr(15951);
     const t = hablar(m, ANA, mTexto(MENSAJE_B));
-    expect(textos(t).join(' ')).toMatch(/anulado|anular/i);
+    expect(textos(t).join(' ')).not.toMatch(/anulado|anular/i);
+    expect(t.llamadas.ingesta.map((x) => String(x['evento'] ?? ''))).not.toContain('cobro_cancelado');
+    expect(t.mensajes.some((x) => x.tipo === 'image')).toBe(false);
+    expect(JSON.stringify(t.mensajes.map((x) => x.payload))).toContain('pedido:confirmar:');
     expect(t.mensajes.length).toBeLessThanOrEqual(2);
   });
 });
