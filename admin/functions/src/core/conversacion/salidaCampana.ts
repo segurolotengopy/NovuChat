@@ -32,7 +32,7 @@
  *
  * Costo: 0 mensajes por conversación (la campaña es un envío aparte, cuenta en `plantillasCampana`).
  */
-import { FieldValue, Timestamp, type DocumentReference, type DocumentSnapshot, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, type DocumentReference, type DocumentSnapshot, type Firestore, type Transaction } from 'firebase-admin/firestore';
 import type { Ruta } from '../seguridad/firma.js';
 import { CAMPANA_ID } from './bajas.js';
 import {
@@ -413,6 +413,81 @@ export function contadoresDesdeLaBase(nuevo: { aceptados: number; rechazados: nu
   };
 }
 
+/** El valor de `motivoPausa` cuando la proporción de «No» supera `pausaNoPct` (pausa del servidor, no del script). */
+export const MOTIVO_PAUSA_POR_NO = 'no';
+
+/**
+ * ¿La proporción de «No» supera `pausaNoPct`? LÍMITE DEL SERVIDOR (28/11/2026): vive aquí y no solo en el script. Cuenta DESDE
+ * `baseDePausa` (los aceptados, inciertos y «No» ocurridos después de la última reanudación; sin base legible, los acumulados, lo más
+ * estricto) y solo se evalúa con al menos `pausaMinimoEnviados` enviados (aceptados + inciertos, como la pausa por errores usa sus
+ * desenlaces). Estrictamente por ENCIMA: `no * 100 > pausaNoPct * enviados` (aritmética entera; exactamente el porcentaje no pausa).
+ * Contadores ilegibles: no pausa (la campaña ya no sale si sus contadores están rotos, ver `leerCampanaEnCurso`).
+ */
+export function debePausarPorNo(c: { aceptados: unknown; rechazados: unknown; inciertos: unknown; no: unknown }, base: unknown, cfg: ConfigCampana): boolean {
+  if (!contador(c.aceptados) || !contador(c.rechazados) || !contador(c.inciertos) || !contador(c.no)) return false;
+  const desde = contadoresDesdeLaBase({ aceptados: c.aceptados, rechazados: c.rechazados, inciertos: c.inciertos }, base);
+  const b = typeof base === 'object' && base !== null && !Array.isArray(base) ? base as Record<string, unknown> : null;
+  const baseLegible = b !== null && contador(b['aceptados']) && contador(b['rechazados']) && contador(b['inciertos']);
+  const baseNo = baseLegible && contador(b['no']) ? b['no'] : 0;
+  const noDesde = baseLegible ? Math.max(0, c.no - baseNo) : c.no;
+  const enviados = desde.aceptados + desde.inciertos;
+  return enviados >= cfg.pausaMinimoEnviados && noDesde * 100 > cfg.pausaNoPct * enviados;
+}
+
+/** Los cambios de la campaña por un «No» nuevo (una baja nueva): suma `no` y, si corresponde, la pausa por «No». `null` si no se puede contar. */
+export function cambiosPorNo(d: Record<string, unknown> | undefined, config: ConfigCampana | null): Record<string, unknown> | null {
+  if (!d) return null;
+  const { aceptados, rechazados, inciertos } = d;
+  const previo: unknown = d['no'] === undefined ? 0 : d['no'];
+  if (!contador(aceptados) || !contador(rechazados) || !contador(inciertos) || !contador(previo)) return null;
+  const no = previo + 1;
+  const cambios: Record<string, unknown> = { no };
+  if (config && d['estado'] === 'enCurso' && debePausarPorNo({ aceptados, rechazados, inciertos, no }, d['baseDePausa'], config)) {
+    cambios['estado'] = 'pausada'; cambios['motivoPausa'] = MOTIVO_PAUSA_POR_NO;
+  }
+  return cambios;
+}
+
+const ID_DE_LINEA = /^[A-Za-z0-9_-]{1,40}$/;
+
+/** Lo que un «No» nuevo cambia en la campaña (y en el puntero de la ruta si la pausa), ya decidido con lecturas hechas ANTES de toda escritura. */
+export interface PlanDeNo { refCampana: DocumentReference; cambios: Record<string, unknown>; refRutaPuntero: DocumentReference | null }
+
+/**
+ * Lee (dentro de la transacción, SIN escribir) la campaña, la configuración y, si va a pausar, la ruta; y devuelve el plan. `null` si
+ * la campaña no existe o sus contadores no son legibles: un «No» siempre da de baja, pero no toca una campaña que no se puede leer.
+ * Sin configuración legible solo suma el contador: la campaña no se pausa por «No» (y sin cifras tampoco sale, `materializarCampana`).
+ */
+export async function planDeNoDeCampana(tx: Transaction, db: Firestore, tenantId: string, campanaId: string): Promise<PlanDeNo | null> {
+  const refC = refCampana(db, tenantId, campanaId);
+  const [campanaSnap, configSnap] = await tx.getAll(refC, refConfigCampana(db, tenantId));
+  const cambios = cambiosPorNo(campanaSnap?.data(), leerConfigCampana(configSnap?.data()));
+  if (cambios === null) return null;
+  let refRutaPuntero: DocumentReference | null = null;
+  const linea: unknown = campanaSnap?.get('phoneNumberId');
+  if (cambios['estado'] === 'pausada' && typeof linea === 'string' && ID_DE_LINEA.test(linea)) {
+    const refRuta = db.doc(`rutasWhatsApp/${linea}`);
+    if ((await tx.get(refRuta)).get('campanaSalienteEnCurso') === campanaId) refRutaPuntero = refRuta;
+  }
+  return { refCampana: refC, cambios, refRutaPuntero };
+}
+
+/** Escribe el plan de un «No» (la campaña y, si pausó, quita el puntero para que el reclamo no lea la campaña de más). */
+export function escribirPlanDeNo(tx: Transaction, plan: PlanDeNo): void {
+  tx.update(plan.refCampana, plan.cambios);
+  if (plan.refRutaPuntero) tx.update(plan.refRutaPuntero, { campanaSalienteEnCurso: FieldValue.delete() });
+}
+
+/**
+ * Tras una pausa del servidor (`estado: 'pausada'` en `cambios`), quita el puntero `campanaSalienteEnCurso` de la ruta en la MISMA
+ * transacción, solo si apunta a esta campaña. `rutaSnap` se leyó ANTES de toda escritura. Sin puntero el reclamo ya no lee la campaña.
+ */
+export function quitarPunteroSiPausada(tx: Transaction, rutaSnap: DocumentSnapshot | null | undefined, campanaId: string, cambios: Record<string, unknown>): void {
+  if (cambios['estado'] === 'pausada' && rutaSnap?.exists === true && rutaSnap.get('campanaSalienteEnCurso') === campanaId) {
+    tx.update(rutaSnap.ref, { campanaSalienteEnCurso: FieldValue.delete() });
+  }
+}
+
 /**
  * Los cambios de la campaña por una transición ya validada de uno de sus mensajes: los contadores nuevos (absolutos, leídos en la
  * misma transacción) y, si `config` es legible y la campaña está `enCurso`, la pausa por errores (`estado: 'pausada'`,
@@ -426,6 +501,10 @@ export function cambiosDeCampana(d: Record<string, unknown> | undefined, c: Cont
   const nuevo = { aceptados: aceptados + c.aceptados, rechazados: rechazados + c.rechazados, inciertos: inciertos + c.inciertos };
   if (!contador(nuevo.inciertos)) return null;
   const cambios: Record<string, unknown> = { ...nuevo };
-  if (config && d['estado'] === 'enCurso' && debePausar(contadoresDesdeLaBase(nuevo, d['baseDePausa']), config)) { cambios['estado'] = 'pausada'; cambios['motivoPausa'] = 'errores'; }
+  if (config && d['estado'] === 'enCurso') {
+    if (debePausar(contadoresDesdeLaBase(nuevo, d['baseDePausa']), config)) { cambios['estado'] = 'pausada'; cambios['motivoPausa'] = 'errores'; }
+    // La proporción de «No» también se revisa cuando crece el denominador (un «No» anterior al mínimo cuenta cuando se alcanza).
+    else if (debePausarPorNo({ ...nuevo, no: d['no'] === undefined ? 0 : d['no'] }, d['baseDePausa'], config)) { cambios['estado'] = 'pausada'; cambios['motivoPausa'] = MOTIVO_PAUSA_POR_NO; }
+  }
   return cambios;
 }

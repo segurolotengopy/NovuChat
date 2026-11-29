@@ -36,6 +36,8 @@
  * escribe; quien la llama tiene que invocarla antes de su primera escritura de la transacción.
  */
 import { Timestamp, type DocumentReference, type Transaction } from 'firebase-admin/firestore';
+// Ciclo declarado: `salidaCampana.ts` importa `CAMPANA_ID` de aquí; ambos solo usan lo del otro dentro de funciones, nunca al cargar.
+import { escribirPlanDeNo, planDeNoDeCampana, type PlanDeNo } from './salidaCampana.js';
 
 /** El identificador de una campaña saliente: minúsculas, dígitos y guiones, de 3 a 40. */
 export const CAMPANA_ID = /^[a-z0-9-]{3,40}$/;
@@ -182,6 +184,13 @@ export async function aplicarRespuestaDeCampana(
   if (d.decision === 'invalida' || d.decision === 'no_aplica') return d.decision;
   if (d.decision === 'reintento') return d.respuesta === 'no' ? 'ya_baja' : 'respuesta';
   const existente = d.respuesta === 'no' ? await tx.get(refBaja) : null;
+  // LA PAUSA POR «NO» ES DEL SERVIDOR (28/11/2026): una baja NUEVA suma `no` a la campaña y, si supera `pausaNoPct`, la pausa y quita
+  // el puntero, todo en esta transacción. Las lecturas van aquí, antes de toda escritura. Con `soloBaja` (comercio suspendido) no se toca
+  // la campaña: no sale nada de todos modos. Un «No» sin id de campaña válido (`campanaId` null) da la baja y no cuenta en ninguna.
+  let plan: PlanDeNo | null = null;
+  if (existente !== null && !existente.exists && opciones.soloBaja !== true && d.campanaId !== null) {
+    plan = await planDeNoDeCampana(tx, refConv.firestore, refConv.parent.parent!.id, d.campanaId);
+  }
   if (opciones.soloBaja !== true) {
     const idMetaEntrante = contextoIdValido(datos.idMetaEntrante) ? { idMetaEntrante: datos.idMetaEntrante } : {};
     tx.set(refConv, { campanaRespuesta: { campanaId: d.campanaId, respuesta: d.respuesta, en: ahora, ...idMetaEntrante } }, { merge: true });
@@ -189,5 +198,6 @@ export async function aplicarRespuestaDeCampana(
   if (existente === null) return 'respuesta';
   if (existente.exists) return 'ya_baja';
   tx.create(refBaja, { canal: 'whatsapp', origen: 'boton_campana', campanaId: d.campanaId, desde: ahora });
+  if (plan !== null) escribirPlanDeNo(tx, plan);
   return 'baja';
 }

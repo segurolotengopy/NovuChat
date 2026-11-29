@@ -245,3 +245,44 @@ describe('la excepción de la prueba: leerTelefonosDePrueba y motivoDePruebaRech
     expect(M.motivoDePruebaRechazada([], [T1])).toBeNull();
   });
 });
+
+describe('pausa por «No» del servidor: `debePausarPorNo` y `cambiosPorNo` (28/11/2026)', () => {
+  const c = (aceptados: number, no: number, extra: Record<string, unknown> = {}) => ({ aceptados, rechazados: 0, inciertos: 0, no, ...extra });
+  it('estrictamente por encima: 5 de 20 (25 %) no pausa, 6 de 20 sí', () => {
+    expect(M.debePausarPorNo(c(20, 5), undefined, CFG)).toBe(false);
+    expect(M.debePausarPorNo(c(20, 6), undefined, CFG)).toBe(true);
+  });
+  it('NIEGA: bajo el mínimo de enviados no pausa, aunque sean todos «No»', () => {
+    expect(M.debePausarPorNo(c(9, 9), undefined, CFG)).toBe(false);
+    expect(M.debePausarPorNo(c(10, 9), undefined, CFG)).toBe(true);
+  });
+  it('los inciertos cuentan como enviados; los rechazados no', () => {
+    expect(M.debePausarPorNo({ aceptados: 5, rechazados: 9, inciertos: 5, no: 6 }, undefined, CFG)).toBe(true);
+    expect(M.debePausarPorNo({ aceptados: 10, rechazados: 0, inciertos: 0, no: 2 }, undefined, CFG)).toBe(false);
+  });
+  it('con `baseDePausa` cuenta solo lo posterior; una base ilegible equivale a los acumulados', () => {
+    const base = { aceptados: 20, rechazados: 0, inciertos: 0, no: 6 };
+    expect(M.debePausarPorNo(c(30, 8), base, CFG)).toBe(false);
+    expect(M.debePausarPorNo(c(30, 9), base, CFG)).toBe(true);
+    expect(M.debePausarPorNo(c(20, 6), { aceptados: 'x' }, CFG)).toBe(true);
+  });
+  it('NIEGA: contadores ilegibles no pausan', () => {
+    expect(M.debePausarPorNo({ aceptados: 20, rechazados: 0, inciertos: 0, no: -1 }, undefined, CFG)).toBe(false);
+    expect(M.debePausarPorNo({ aceptados: 20, rechazados: 0, inciertos: 0, no: 'x' }, undefined, CFG)).toBe(false);
+  });
+  it('cambiosPorNo suma 1 (sin campo `no` previo parte de 0), pausa solo `enCurso` y con configuración; sin contadores legibles es null', () => {
+    const d = { estado: 'enCurso', aceptados: 20, rechazados: 0, inciertos: 0, no: 5 };
+    expect(M.cambiosPorNo(d, CFG)).toEqual({ no: 6, estado: 'pausada', motivoPausa: 'no' });
+    expect(M.cambiosPorNo({ ...d, no: 4 }, CFG)).toEqual({ no: 5 });
+    expect(M.cambiosPorNo({ ...d, no: undefined }, CFG)).toEqual({ no: 1 });
+    expect(M.cambiosPorNo(d, null)).toEqual({ no: 6 });
+    expect(M.cambiosPorNo({ ...d, estado: 'pausada' }, CFG)).toEqual({ no: 6 });
+    expect(M.cambiosPorNo({ ...d, aceptados: -1 }, CFG)).toBeNull();
+    expect(M.cambiosPorNo(undefined, CFG)).toBeNull();
+  });
+  it('cambiosDeCampana también pausa por «No» cuando una confirmación completa el mínimo', () => {
+    const d = { estado: 'enCurso', aceptados: 9, rechazados: 0, inciertos: 0, no: 5 };
+    expect(M.cambiosDeCampana(d, { aceptados: 1, rechazados: 0, inciertos: 0 }, CFG)).toMatchObject({ estado: 'pausada', motivoPausa: 'no' });
+    expect(M.cambiosDeCampana({ ...d, aceptados: 8, no: 0 }, { aceptados: 1, rechazados: 0, inciertos: 0 }, CFG)).not.toHaveProperty('estado');
+  });
+});

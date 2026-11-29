@@ -16,6 +16,7 @@ process.env['INGESTA_CLIENTE08'] = TOKEN_A;
 
 const INDICE = await import('../../functions/src/index.ts');
 const CAMP = await import('../../functions/src/core/conversacion/salidaCampana.ts');
+const BAJAS = await import('../../functions/src/core/conversacion/bajas.ts');
 const { getFirestore, FieldValue, Timestamp, Transaction } = await import('firebase-admin/firestore');
 const db = getFirestore();
 
@@ -285,7 +286,11 @@ describe('pausa por errores, en el servidor', () => {
     const { conv, mensajeId } = await conUnoEnVuelo({ aceptados: 5, rechazados: 4 });
     expect((await confirmar({ mensajeId, conversacionId: conv, resultado: 'rechazado', codigo: '131026' })).codigo).toBe(200);
     expect(await campana()).toMatchObject({ estado: 'pausada', motivoPausa: 'errores', aceptados: 5, rechazados: 5 });
+    // PUNTO 2 (28/11/2026): la pausa quita el puntero en la MISMA transacción; el reclamo siguiente da 0 sin leer la campaña.
+    expect((await db.doc(`rutasWhatsApp/${NUM_A}`).get()).get('campanaSalienteEnCurso')).toBeUndefined();
+    const espia = vi.spyOn(Transaction.prototype, 'getAll');
     expect(delaCampana(await reclamar())).toEqual([]);
+    expect(espia).not.toHaveBeenCalled();
     expect((await dest(CONV(1)))['estado']).toBe('pendiente');
   });
 
@@ -355,6 +360,7 @@ describe('pausa por errores: incierto por tiempo vencido (L1) y reanudación con
     await vencido(a.conv, a.mensajeId);
     const r = await reclamar();
     expect(await campana()).toMatchObject({ estado: 'pausada', motivoPausa: 'errores', inciertos: 1 });
+    expect((await db.doc(`rutasWhatsApp/${NUM_A}`).get()).get('campanaSalienteEnCurso')).toBeUndefined(); // el puntero también cae en el camino del reclamo
     expect(delaCampana(r)).toEqual([]);
     expect(await dest(CONV(1))).toMatchObject({ estado: 'pendiente' });
     // NIEGA: con el mínimo en 4 el mismo incierto NO alcanza (3 desenlaces) y la campaña sigue.
@@ -971,5 +977,118 @@ describe('el puntero y el canal se leen DENTRO de la transacción (ronda 6, punt
     const r = await CAMP.materializarCampana(ruta, rutaDeAfuera, db, Date.now(), 3);
     expect(r).toHaveLength(3);
     for (const m of r) expect(m.canal).toBe('rele');
+  });
+});
+
+
+// ===========================================================================
+describe('pausa por «No», en el servidor (28/11/2026): límite del servidor, no solo del script', () => {
+  const convNo = (i: number) => `wa_5917200${String(1000 + i)}`;
+  const decirNo = (i: number) => db.runTransaction((tx) => BAJAS.aplicarRespuestaDeCampana(
+    tx, db.doc(`tenants/${A}/conversaciones/${convNo(i)}`), { campanaId: CAMPANA, respuesta: 'no', por: 'payload' }, Timestamp.now()));
+  const punteroDeLaRuta = async () => (await db.doc(`rutasWhatsApp/${NUM_A}`).get()).get('campanaSalienteEnCurso');
+  /** Una campaña `enCurso` con `aceptados` ya resueltos (sin nada en vuelo) y destinatarios pendientes. */
+  const conAceptados = (aceptados: number, extra: Datos = {}, config: unknown = CONFIG) => preparar({
+    config, n: 4, campana: { materializados: aceptados, aceptados, tanda: { id: 't1', cupo: 45, usados: aceptados, calidad: 'VERDE' }, ...extra },
+  });
+
+  it('20 aceptados y 15 «No» (75 %): pausada con motivo `no`, sin puntero, y el reclamo siguiente da 0 sin leer la campaña', async () => {
+    await conAceptados(20);
+    for (let i = 0; i < 5; i++) expect(await decirNo(i)).toBe('baja');
+    // En el borde exacto (5 de 20 = 25 %) NO pausa.
+    expect(await campana()).toMatchObject({ estado: 'enCurso', no: 5 });
+    expect(await punteroDeLaRuta()).toBe(CAMPANA);
+    for (let i = 5; i < 15; i++) expect(await decirNo(i)).toBe('baja');
+    expect(await campana()).toMatchObject({ estado: 'pausada', motivoPausa: 'no', no: 15 });
+    expect(await punteroDeLaRuta()).toBeUndefined();
+    const espia = vi.spyOn(Transaction.prototype, 'getAll');
+    expect(delaCampana(await reclamar())).toEqual([]);
+    expect(espia).not.toHaveBeenCalled();
+    expect((await dest(CONV(0)))['estado']).toBe('pendiente');
+  });
+
+  it('el sexto «No» de 20 (30 %) es el que pausa; el quinto (25 %, exacto) no', async () => {
+    await conAceptados(20);
+    for (let i = 0; i < 5; i++) await decirNo(i);
+    expect((await campana())['estado']).toBe('enCurso');
+    await decirNo(5);
+    expect(await campana()).toMatchObject({ estado: 'pausada', motivoPausa: 'no', no: 6 });
+  });
+
+  it('NIEGA: 4 «No» de 20 (20 %) no pausa y la campaña sigue saliendo', async () => {
+    await conAceptados(20, { materializados: 20, tanda: { id: 't1', cupo: 45, usados: 20, calidad: 'VERDE' } });
+    for (let i = 0; i < 4; i++) await decirNo(i);
+    expect(await campana()).toMatchObject({ estado: 'enCurso', no: 4 });
+    expect(await punteroDeLaRuta()).toBe(CAMPANA);
+    expect(delaCampana(await reclamar())).toHaveLength(3);
+  });
+
+  it('NIEGA: por debajo de `pausaMinimoEnviados` (5 enviados de 10) ni 5 «No» pausan; al alcanzarse el mínimo la confirmación sí pausa', async () => {
+    await conAceptados(5);
+    for (let i = 0; i < 5; i++) await decirNo(i);
+    expect(await campana()).toMatchObject({ estado: 'enCurso', no: 5 });
+    // Llegan 5 aceptados más: 10 enviados y 5 «No» = 50 % > 25 %. Lo decide la confirmación (cambiosDeCampana) sin otro «No».
+    await refCampana().update({ materializados: 11, aceptados: 9, 'tanda.usados': 11 });
+    const conv = CONV(0);
+    await db.doc(`tenants/${A}/conversaciones/${conv}/mensajes/${claveDe(conv)}`).set({
+      direccion: 'saliente', tipo: 'plantilla', texto: '', ts: Timestamp.now(), reclamadoEn: Timestamp.now(), autor: 'campana', estadoEnvio: 'enviando',
+      tenantId: A, phoneNumberId: NUM_A, campanaId: CAMPANA, tandaId: 't1', contado: false, plantilla: { nombre: 'campana_chat', idioma: 'es', parametros: [], botones: [] },
+    });
+    await refCampana().update({ materializados: 10, aceptados: 9 });
+    await refDest(conv).update({ estado: 'enviado', mensajeId: claveDe(conv) });
+    expect((await confirmar({ mensajeId: claveDe(conv), conversacionId: conv, resultado: 'aceptado', idMeta: 'wamid.NO1' })).codigo).toBe(200);
+    expect(await campana()).toMatchObject({ estado: 'pausada', motivoPausa: 'no', aceptados: 10 });
+    expect(await punteroDeLaRuta()).toBeUndefined();
+  });
+
+  it('REANUDAR: cuenta desde `baseDePausa`; sin base el mismo «No» pausa', async () => {
+    // Con base (20 aceptados y 6 «No» al reanudar): hacen falta 10 enviados nuevos y más de 25 % de «No» NUEVOS.
+    await conAceptados(30, { no: 6, baseDePausa: { aceptados: 20, rechazados: 0, inciertos: 0, no: 6 } });
+    await decirNo(0); await decirNo(1); // 8 - 6 = 2 «No» de 10 (20 %): sigue
+    expect(await campana()).toMatchObject({ estado: 'enCurso', no: 8 });
+    await decirNo(2); // 3 de 10 (30 %): pausa
+    expect(await campana()).toMatchObject({ estado: 'pausada', motivoPausa: 'no', no: 9 });
+    // Sin base: 7 «No» de 20 (35 %) pausa de inmediato.
+    await db.recursiveDelete(db.doc(`tenants/${A}`)); await db.doc(`tenants/${A}`).set({ nombre: 'A', estado: 'activo' });
+    await conAceptados(20, { no: 5 });
+    await decirNo(10);
+    expect(await campana()).toMatchObject({ estado: 'pausada', motivoPausa: 'no', no: 6 });
+  });
+
+  it('NIEGA: un «No» repetido de la misma persona (ya_baja) no suma ni pausa', async () => {
+    await conAceptados(20, { no: 5 });
+    await db.doc(`tenants/${A}/bajas/${convNo(0)}`).set({ canal: 'whatsapp', origen: 'boton_campana', campanaId: CAMPANA, desde: Timestamp.now() });
+    expect(await decirNo(0)).toBe('ya_baja');
+    expect(await campana()).toMatchObject({ estado: 'enCurso', no: 5 });
+  });
+
+  it('NIEGA: sin configuración legible la campaña no cambia de estado ni de puntero (cerrada); con `soloBaja` no se toca la campaña', async () => {
+    await conAceptados(20, { no: 9 }, { porTanda: 'x' });
+    expect(await decirNo(0)).toBe('baja');
+    expect(await campana()).toMatchObject({ estado: 'enCurso' });
+    expect(await punteroDeLaRuta()).toBe(CAMPANA);
+    await db.doc(`tenants/${A}/config/campanaSaliente`).set(CONFIG);
+    const antes = JSON.stringify(await campana());
+    const r = await db.runTransaction((tx) => BAJAS.aplicarRespuestaDeCampana(
+      tx, db.doc(`tenants/${A}/conversaciones/${convNo(1)}`), { campanaId: CAMPANA, respuesta: 'no', por: 'payload' }, Timestamp.now(), { soloBaja: true }));
+    expect(r).toBe('baja');
+    expect(JSON.stringify(await campana())).toBe(antes);
+  });
+
+  it('NIEGA: un «No» con campaña inexistente o sin id de campaña da la baja y no escribe ninguna campaña', async () => {
+    await conAceptados(20);
+    const r = await db.runTransaction((tx) => BAJAS.aplicarRespuestaDeCampana(
+      tx, db.doc(`tenants/${A}/conversaciones/${convNo(0)}`), { campanaId: 'otra-que-no-existe', respuesta: 'no', por: 'payload' }, Timestamp.now()));
+    expect(r).toBe('baja');
+    expect((await db.doc(`tenants/${A}/campanasSalientes/otra-que-no-existe`).get()).exists).toBe(false);
+    expect(await campana()).toMatchObject({ estado: 'enCurso' });
+  });
+
+  it('PUNTO 2: una pausa NO borra el puntero de otra campaña (solo el propio)', async () => {
+    await conAceptados(20, { no: 5 });
+    await db.doc(`rutasWhatsApp/${NUM_A}`).update({ campanaSalienteEnCurso: 'otra-campana' });
+    await decirNo(0);
+    expect(await campana()).toMatchObject({ estado: 'pausada', motivoPausa: 'no' });
+    expect(await punteroDeLaRuta()).toBe('otra-campana');
   });
 });

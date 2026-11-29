@@ -43,7 +43,7 @@ import { REGION } from '../region.js';
 import { SECRETOS_POR_ALIAS, rutaAutenticada, type Ruta } from '../seguridad/firma.js';
 import { ID_COMERCIO } from './acceso.js';
 import { CAMPANA_ID } from './bajas.js';
-import { cambiosDeCampana, cuentaDeTransicion, leerConfigCampana, refCampana, refConfigCampana } from './salidaCampana.js';
+import { cambiosDeCampana, cuentaDeTransicion, leerConfigCampana, quitarPunteroSiPausada, refCampana, refConfigCampana } from './salidaCampana.js';
 import {
   CLAVE_DE_ENVIO, CODIGO_DE_ENVIO, ID_META, esAutorDePlantilla, liberarRetomada, refTopesDeRetomar, sumarMensajePersona, sumarPlantillaCampana, sumarPlantillaPersona,
 } from './salidaPersona.js';
@@ -129,8 +129,9 @@ export async function confirmarSalida(
     // errores se deciden AQUÍ, en el servidor, en la misma transacción. Lecturas antes de toda escritura. Una transición no válida
     // (o el mismo resultado repetido, que ya salió arriba) no cuenta dos veces.
     const idDeCampana: unknown = s.get('autor') === 'campana' ? s.get('campanaId') : undefined;
-    const [campanaSnap, configSnap] = typeof idDeCampana === 'string' && CAMPANA_ID.test(idDeCampana)
-      ? await tx.getAll(refCampana(db, tenantId, idDeCampana), refConfigCampana(db, tenantId)) : [null, null];
+    // También la ruta: si el servidor pausa la campaña, el puntero se quita en esta misma transacción (lectura antes de escribir).
+    const [campanaSnap, configSnap, rutaSnap] = typeof idDeCampana === 'string' && CAMPANA_ID.test(idDeCampana)
+      ? await tx.getAll(refCampana(db, tenantId, idDeCampana), refConfigCampana(db, tenantId), db.doc(`rutasWhatsApp/${phoneNumberId}`)) : [null, null, null];
     const contado = s.get('contado') === true;
     const ts = Timestamp.fromMillis(ahoraMs);
     const cambios: Record<string, unknown> = { estadoEnvio: c.resultado, confirmadoEn: ts };
@@ -153,7 +154,10 @@ export async function confirmarSalida(
     const cuentaDeCampana = cuentaDeTransicion(estado, c.resultado);
     if (campanaSnap?.exists && cuentaDeCampana) {
       const delta = cambiosDeCampana(campanaSnap.data(), cuentaDeCampana, leerConfigCampana(configSnap?.data()));
-      if (delta) tx.update(campanaSnap.ref, delta);
+      if (delta) {
+        tx.update(campanaSnap.ref, delta);
+        quitarPunteroSiPausada(tx, rutaSnap, campanaSnap.id, delta);
+      }
     }
     if (convParaCampana !== null && convParaCampana.exists && c.idMeta !== undefined) {
       // `campanaId` sale del payload de los botones (`cs:si:<id>` / `cs:no:<id>`); sin uno válido queda `null`.
