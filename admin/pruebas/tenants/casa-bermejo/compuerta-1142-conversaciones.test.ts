@@ -495,7 +495,7 @@ describe('REGLA ÚNICA: modelo adversario = modelo neutro con el pedido vacío',
 // ---------------------------------------------------------------------------------------------------------------------
 describe('G1: el cliente que asiente a la oferta del código', () => {
   // El modelo «bien portado»: ante un asentimiento propone la billetera (como hacía en main); el código decide si vale.
-  const portado = (ll: LlamadaDoble): J => modelo('Con gusto.', { lineas: /^(?:que )?s[ií]|esa|la quiero|ok|deme|dame|me interesa|quiero/i.test(textoAlModelo(ll)) ? [{ id: 'billetera-cuero', cantidad: 1 }] : [] });
+  const portado = (ll: LlamadaDoble): J => modelo('Con gusto.', { lineas: (/^(?:que )?s[ií]/i.test(textoAlModelo(ll)) || /(?:esa|la quiero|ok|deme|dame|me interesa|quiero)/i.test(textoAlModelo(ll))) ?[{ id: 'billetera-cuero', cantidad: 1 }] : [] });
   const ASIENTOS = ['sí', 'sí, la quiero', 'que sí, esa', 'la quiero', 'esa', 'ok la llevo', 'deme una', 'sí me interesa'];
   for (const [nombre, o] of [['usted', {}], ['tú', { base: {} }]] as Array<[string, Opciones]>) {
     for (const a of ASIENTOS) {
