@@ -2114,7 +2114,8 @@ function bmIntencionCatalogo(texto, vendibles, ficha) {
   const palabras = n.split(' ').filter((w) => w !== '');
   // F-C (#1151): la intención de catálogo se evalúa ANTES de guardar un dato de entrega. Una sola palabra que responde a un dato que el código acaba de pedir (nombre, ciudad…) no es una consulta de catálogo,
   // SALVO que sea una palabra que pide VER lo que se vende («catálogo», «carta», «productos», «todo», «lista»…): esa nunca se guarda como nombre ni como ciudad; el pedido de datos sigue pendiente.
-  if (palabras.length <= 1 && ficha && Array.isArray(ficha.pide) && ficha.pide.length > 0 && !palabras.some((w) => BM_CAT_OBJETO.has(w))) return null;
+  // La decisión de qué palabra pide ver el catálogo (singular y plural: «producto», «productos», «carta», «cartas»…) es de la pieza común `icPideListado`, no de una lista propia: lo que ella reconoce con el dato pendiente muestra las categorías.
+  if (palabras.length <= 1 && ficha && Array.isArray(ficha.pide) && ficha.pide.length > 0 && !palabras.some((w) => BM_CAT_OBJETO.has(w))) return icPideListado(crudo) ? { vista: 'categorias', cats: [], faltan: [], continuar: false, resto: '' } : null;
   const sig = palabras.filter((w) => !BM_CAT_RELLENO.has(w) && !BM_CAT_OBJETO.has(w));
   const catsDe = (ws) => cats.filter((ct) => ws.some((w) => bmCatCoincide(w, bmCatPalabras(ct.nombre))));
   const slug = (ct) => ct.id.slice(4);

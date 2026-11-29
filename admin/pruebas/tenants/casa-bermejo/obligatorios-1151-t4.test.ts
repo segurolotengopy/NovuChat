@@ -27,7 +27,8 @@ const modeloLlamado = (t: ResultadoTurno): boolean => t.ejecutados.has('Conversa
 const ficha = (m: Mundo): J => ((m.sd['casabermejo'] as Record<string, J>)[ANA] as J);
 const interactivo = (e: { payload: J }): J => ((e.payload['interactive'] ?? {}) as J);
 const tipoDe = (e: { payload: J }): string => String(interactivo(e)['type'] ?? e.payload['type']);
-const conBotonAparte = (t: ResultadoTurno): boolean => t.mensajes.some((e) => tipoDe(e) === 'cta_url');
+// Solo cuenta el botón «Ver catálogo»: un `cta_url` cuyo enlace es el del comercio (el botón «Escribir» a recepción también es `cta_url`, pero apunta a wa.me).
+const conBotonAparte = (t: ResultadoTurno): boolean => t.mensajes.some((e) => tipoDe(e) === 'cta_url' && JSON.stringify(e.payload).includes(ENLACE_CATALOGO));
 const hayLista = (t: ResultadoTurno): boolean => t.mensajes.some((e) => tipoDe(e) === 'list');
 
 // Un generador con semilla (mulberry32): la prueba por propiedad es repetible.
@@ -116,7 +117,8 @@ describe('F-B: el trato en los pasos de la entrega y en el toque de una fila (si
 
 // ===================================================================================== F-C
 describe('F-C: con un dato de entrega pedido, las palabras de catálogo dan el catálogo y NO se guardan como dato', () => {
-  const PALABRAS = ['catálogo', 'carta', 'productos', 'todo', 'lista'];
+  // Singular y plural de cada palabra que pide ver lo que se vende (la decisión es de la pieza común `icPideListado`).
+  const PALABRAS = ['catálogo', 'catálogos', 'carta', 'cartas', 'producto', 'productos', 'todo', 'todos', 'lista', 'listas', 'listado'];
   const PASOS: Array<[string, (m: Mundo) => void]> = [
     ['nombre (retiro)', (m) => { toque(m, 'entrega:retiro', 'Recojo en tienda'); }],
     ['departamento', (m) => { toque(m, 'entrega:envio', 'Envío'); }],
@@ -181,8 +183,11 @@ describe('(m) «Una vez»: el botón aparte «Ver catálogo» sale con la PRIMER
     decir(m, '¿qué televisores tienen?');
     const otro = hablar(m, '59100000022', mTexto('¿qué televisores tienen?'), { toleraFallo: true });
     expect(conBotonAparte(otro)).toBe(true);
-    m.avanzar(49 * 60);
+    const ahora = m.avanzar(49 * 60);
+    // El catálogo del doble lleva su `generadoEn` fijo: tras 49 h el flujo lo ve vencido y no responde la lista (saldría solo el botón «Escribir»). Se renueva para probar SOLO el reinicio de la marca.
+    m.dobles['Traer catálogo'] = () => catalogoOk({ generadoEn: new Date(ahora).toISOString() }, electro() as never);
     const t = decir(m, '¿qué televisores tienen?');
+    expect(hayLista(t), 'responde la lista de categorías (no el aviso de recepción)').toBe(true);
     expect(conBotonAparte(t)).toBe(true);
   });
   it('«catálogo» sin lista: el texto con el botón en UN mensaje, también en la segunda y la tercera vez (0 mensajes más)', () => {
