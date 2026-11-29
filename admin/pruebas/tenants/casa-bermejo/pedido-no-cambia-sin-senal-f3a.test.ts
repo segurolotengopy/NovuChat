@@ -20,7 +20,7 @@ const SUBCONJUNTO = modelo('Listo.', { lineas: [{ id: 'tv', cantidad: 1 }] });
 const TODO_IGUAL = ['tv x1', 'parlante x2', 'microondas x1'].map((x) => x.replace(' x', 'x'));
 
 describe('F3-A (15): un modelo que devuelve un subconjunto SIN señal del cliente no cambia el pedido', () => {
-  for (const texto of ['ok, gracias', 'un momento por favor', '¿cómo funciona el envío?', 'listo, ya lo pensé']) {
+  for (const texto of ['ok, gracias', 'un momento por favor', '¿cómo funciona el envío?', 'listo, ya lo pensé', '¿dónde están ubicados?', '¿tienen garantía?']) {
     it(`«${texto}» con un modelo que devuelve 1 línea: siguen las 3 líneas`, () => {
       const m = conTres(SUBCONJUNTO);
       hablar(m, ANA, mTexto(texto));
@@ -50,6 +50,31 @@ describe('F3-A (15): un modelo que devuelve un subconjunto SIN señal del client
     const m = conTres(modelo('Listo.', { lineas: [{ id: 'tv', cantidad: 1 }, { id: 'parlante', cantidad: 2 }] }));
     hablar(m, ANA, mTexto('mejor sin el microondas'));
     expect(ids(m)).toEqual(['tvx1', 'parlantex2']);
+  });
+});
+
+describe('F3-A (15) NEGADO: la señal es nombrar CUALQUIER pieza del pedido; «solo quiero el televisor» recorta como en main', () => {
+  const TV = [{ id: 'tv', cantidad: 1 }];
+  const PAR = [{ id: 'parlante', cantidad: 2 }];
+  const MIC = [{ id: 'microondas', cantidad: 1 }];
+  for (const [frase, queda, total] of [['solo quiero el televisor', TV, 'Bs 14.017'], ['deja solo los parlantes', PAR, 'Bs 2.000'], ['mejor solo el microondas', MIC, 'Bs 976']] as const) {
+    it(`«${frase}» con un modelo que devuelve solo lo que queda: el pedido se recorta y el resumen trae el total nuevo`, () => {
+      const m = conTres(modelo('Actualicé tu pedido.', { lineas: queda }));
+      const t = hablar(m, ANA, mTexto(frase));
+      expect(ids(m)).toEqual(queda.map((l) => `${l.id}x${l.cantidad}`));
+      expect(textos(t).join(' ')).toContain(total);
+    });
+  }
+  it('sin nombrar ninguna pieza ni pedir quitar, el texto «Actualicé tu pedido» del modelo no sale y las 3 líneas siguen', () => {
+    const m = conTres(modelo('Actualicé tu pedido.', { lineas: [{ id: 'tv', cantidad: 1 }] }));
+    const t = hablar(m, ANA, mTexto('¿hacen envíos a Tarija?'));
+    expect(ids(m)).toEqual(TODO_IGUAL);
+    expect(textos(t).join(' ')).not.toMatch(/Actualicé/);
+  });
+  it('«quita el último» no tiene reconocedor por código sin nombrar la pieza: se conservan las 3 líneas', () => {
+    const m = conTres(modelo('Listo.', { lineas: [{ id: 'tv', cantidad: 1 }, { id: 'parlante', cantidad: 2 }] }));
+    hablar(m, ANA, mTexto('quita el último'));
+    expect(ids(m)).toEqual(TODO_IGUAL);
   });
 });
 
