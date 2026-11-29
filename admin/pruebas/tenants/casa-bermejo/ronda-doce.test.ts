@@ -35,39 +35,39 @@ const MODELOS: Record<string, () => ((ll: LlamadaDoble) => J)> = {
 const TRES = ['sano', 'marcador', 'adverso'] as const;
 const ENVIO_COMPLETO = { departamento: 'dep:cb', ciudad: 'Cochabamba', nombre: 'Ana Pérez', documento: '4412345' };
 
-describe('B1. carrito nuevo de la página con otro modo y el QR abierto: se cierra el cobro', () => {
+describe('B1 (F1, 29/11/2026: «pedido nuevo, el viejo sigue»). carrito nuevo de la página con otro modo y el QR abierto: pedido NUEVO; el cobro anterior NO se cierra', () => {
   for (const k of TRES) {
-    it(`retiro con QR → carrito de envío (modelo ${k}): cobro_cancelado, QR anulado, pregunta fija del departamento, sin QR ni marca`, () => {
+    it(`retiro con QR → carrito de envío (modelo ${k}): pedido nuevo sin cobro_cancelado, pregunta fija del modo, sin QR ni marca`, () => {
       const m = crear({ modeloDice: MODELOS[k]!(), entregaPrevia: { nombre: 'Ana Pérez' } });
       expect(hayQr(enviar(m, cuerpo()))).toBe(true);
       m.dobles['Traer configuración'] = () => panelConQr(450);
       const t = enviar(m, cuerpo({ entrega: 'envio' }));
-      expect(t.llamadas.ingesta.find((x) => x['evento'] === 'cobro_cancelado')).toBeTruthy();
+      expect(t.llamadas.ingesta.find((x) => x['evento'] === 'cobro_cancelado')).toBeUndefined();
       expect(sinQr(t)).toBe(true);
-      expect(cuerpos(t)).toMatch(/QR anterior quedó anulado/);
-      expect(cuerpos(t)).toMatch(/departamento/i);
+      expect(cuerpos(t)).not.toMatch(/anulado/);
+      expect(cuerpos(t)).toMatch(/pedido nuevo/i);
       expect(cuerpos(t)).not.toContain(MARCA);
-      expect(ficha(m).qrHastaMs).toBe(0);
-      expect(ficha(m).qrCarrito).toEqual([]);
+      expect(ficha(m).qrCarrito.length).toBeGreaterThan(0);   // el QR del pedido anterior sigue en la ficha
+      expect(ficha(m).aparte).toBe(true);
       expect(ficha(m).entrega.modo).toBe('Envío');
       // el siguiente paso sigue por el camino normal, con texto del código y sin QR
       const t2 = hablar(m, ANA, mLista('dep:cb', 'Cochabamba'));
       expect(sinQr(t2)).toBe(true);
+      expect(t2.llamadas.ingesta.find((x) => x['evento'] === 'cobro_cancelado')).toBeUndefined();
       expect(cuerpos(t2)).not.toContain(MARCA);
     });
-    it(`envío con QR → carrito de retiro (modelo ${k}): cobro_cancelado, QR anulado, resumen con «Confirmar pedido» del retiro, sin QR ni marca`, () => {
+    it(`envío con QR → carrito de retiro (modelo ${k}): pedido nuevo sin cobro_cancelado, pregunta fija del modo, sin QR ni marca`, () => {
       const m = crear({ modeloDice: MODELOS[k]!(), entregaPrevia: ENVIO_COMPLETO });
       expect(hayQr(enviar(m, cuerpo({ entrega: 'envio' })))).toBe(true);
       m.dobles['Traer configuración'] = () => panelConQr(450);
       const t = enviar(m, cuerpo());
-      expect(t.llamadas.ingesta.find((x) => x['evento'] === 'cobro_cancelado')).toBeTruthy();
+      expect(t.llamadas.ingesta.find((x) => x['evento'] === 'cobro_cancelado')).toBeUndefined();
       expect(sinQr(t)).toBe(true);
-      expect(cuerpos(t)).toMatch(/QR anterior quedó anulado/);
-      expect(JSON.stringify(t.mensajes.map((x) => x.payload))).toMatch(/Confirmar pedido/);
+      expect(cuerpos(t)).not.toMatch(/anulado/);
+      expect(cuerpos(t)).toMatch(/pedido nuevo/i);
       expect(cuerpos(t)).not.toContain(MARCA);
-      expect(ficha(m).qrHastaMs).toBe(0);
-      expect(ficha(m).qrCarrito).toEqual([]);
-      expect(ficha(m).entrega.modo).toBe('Retiro en tienda');
+      expect(ficha(m).qrCarrito.length).toBeGreaterThan(0);
+      expect(ficha(m).aparte).toBe(true);
     });
   }
   it('SANO: el mismo carrito (mismo modo, mismas piezas) con el QR abierto NO cierra el cobro', () => {

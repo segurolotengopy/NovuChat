@@ -298,6 +298,7 @@ if (puerta.ruta === 'sigue') {
     nuevos.nota = notaFicha(d); ev.nota = fichaAntes.nota;
     nuevos.entrega = d.entrega;
     nuevos.cierre = d.cierre === true;
+    if (d.aparte !== undefined) { nuevos.aparte = d.aparte === true; ev.aparte = fichaAntes.aparte; }   // F1: la marca del armado «aparte»
     // QUÉ DATO PIDIÓ EL CÓDIGO en este mensaje (séptima ronda): lo decide `bmResolverModelo` del estado de la entrega y garantiza que la pregunta sale en el texto; el turno siguiente decide por esto, no por el texto del modelo.
     nuevos.pide = Array.isArray(d.pide) ? d.pide : [];
     nuevos.mostrados = d.lineas.map((l) => l.id).concat(fichaAntes.mostrados.filter((x) => !d.lineas.some((l) => l.id === x))).slice(0, 15);
@@ -322,8 +323,11 @@ if (puerta.ruta === 'sigue') {
       msgs = [botonOLista('')];
     } else if (vista === 'sin_pieza') {
       // La lista de categorías (interactiva) y, DESPUÉS, el botón «Ver catálogo» (+1 mensaje ya aceptado); sin enlace válido, solo la lista.
-      const lista0 = mensajeCategorias(conSaludo(noFiguraCat !== '' ? noFiguraCat : bmPreguntaFija(c)).trim(), 0);
-      msgs = lista0 === null ? [botonOLista(noFiguraCat)] : conBotonAparte(lista0, 0);
+      // F2: una pieza que el catálogo tiene pero hoy no se vende se dice AGOTADA con su nombre del catálogo (sin precio y sin ninguna promesa de aviso o de fecha); «no figura» queda solo para lo que no existe.
+      const agotado = typeof d.agotado === 'string' ? d.agotado.replace(/["«»]/g, '').slice(0, 80).trim() : '';
+      const introSinPieza = agotado !== '' ? '"' + agotado + '" está agotado por ahora; estas son las categorías que tenemos.' : noFiguraCat;
+      const lista0 = mensajeCategorias(conSaludo(introSinPieza !== '' ? introSinPieza : bmPreguntaFija(c)).trim(), 0);
+      msgs = lista0 === null ? [botonOLista(introSinPieza)] : conBotonAparte(lista0, 0);
     } else if (vista === 'toque_viejo') {
       msgs = [botonOLista('Esa opción ya no está disponible.')];
     } else if (vista === 'categorias') {
@@ -385,12 +389,14 @@ if (puerta.ruta === 'sigue') {
       { const ls = bmLineasPedido(d.lineas, from); if (ls) { imagen.lineas = ls; { const nt = bmNotaParaServidor(d.nota, 'qr_enviado', ls); if (nt !== '') imagen.nota = nt; } imagen.entrega = pqrEntrega({ entrega: d.entrega.modo, direccion: bmDireccionPedido(d.entrega, ceMercadoDePrefijo(from) || 'BO') }); } }
       // K2: el pedido del checkout web que este QR reemplaza (solo un `cat_…` con su forma); la ficha lo suelta una vez emitido el QR.
       if (/^cat_[A-Za-z0-9_-]{1,56}$/.test(String(d.reemplaza || '')) && imagen.lineas) imagen.reemplaza = String(d.reemplaza);
+      // F1: hay un pedido confirmado ANTERIOR que sigue abierto: el servidor (S1) no lo marca «reemplazado». Solo viaja con `true`.
+      if (d.aparte === true && imagen.lineas) imagen.aparte = true;
       msgs = [texto(conSaludo(antepone(resumen))), imagen];
       nuevos.pedidoCatalogo = ''; ev.pedidoCatalogo = fichaAntes.pedidoCatalogo;
       nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle }));
       nuevos.nota = notaFicha(d); ev.nota = fichaAntes.nota;
       nuevos.entrega = d.entrega; nuevos.cierre = false; nuevos.pide = []; ev.pide = fichaAntes.pide;
-      nuevos.pedidos = fichaAntes.pedidos + 1;
+      nuevos.pedidos = fichaAntes.pedidos + 1; nuevos.aparte = false; ev.aparte = fichaAntes.aparte;
       nuevos.qrHastaMs = ahora + BM_MINUTOS_QR * 60 * 1000;
       nuevos.qrCarrito = d.lineas.map((l) => { const o = { id: l.id, cantidad: l.cantidad, precioCentavos: l.precioCentavos, detalle: l.detalle }; if (l.moneda === 'BOB' || l.moneda === 'ARS') o.moneda = l.moneda; return o; }); // con la moneda: `vcMismoCarrito` la compara
       for (const k of ['carrito', 'entrega', 'cierre', 'pedidos', 'qrHastaMs', 'qrCarrito', 'pedidoCatalogo']) ev[k] = fichaAntes[k];
@@ -525,11 +531,11 @@ const salida = msgs.map((m, i) => {
   if (m.reglaCobro === 2) item.reglaCobro = 2;
   if (m.referencia) item.referencia = m.referencia;
   if (m.monto !== undefined) item.monto = m.monto;
-  if ((m.evento === 'qr_enviado' || m.evento === 'pedido_sin_cobro') && Array.isArray(m.lineas) && m.lineas.length) { item.lineas = m.lineas; if (m.entrega) item.entrega = m.entrega; if (typeof m.nota === 'string' && m.nota !== '') item.nota = m.nota; if (m.evento === 'qr_enviado' && typeof m.reemplaza === 'string' && m.reemplaza !== '') item.reemplaza = m.reemplaza; }
+  if ((m.evento === 'qr_enviado' || m.evento === 'pedido_sin_cobro') && Array.isArray(m.lineas) && m.lineas.length) { item.lineas = m.lineas; if (m.entrega) item.entrega = m.entrega; if (typeof m.nota === 'string' && m.nota !== '') item.nota = m.nota; if (m.evento === 'qr_enviado' && typeof m.reemplaza === 'string' && m.reemplaza !== '') item.reemplaza = m.reemplaza; if (m.evento === 'qr_enviado' && m.aparte === true) item.aparte = true; }
   // «Resumen del turno» lee esto del primer ítem: lo que no salió vuelve a su valor anterior.
   if (i === 0 && Object.keys(ev).length) item.revertirFicha = ev;
   // Solo el ítem del QR (`qr_enviado`) devuelve el cobro a como estaba si SU envío falla: el texto del resumen puede fallar y el QR salir (el servidor ya abrió el cobro).
-  if (tipoDePlan === 'qr' && m.evento === 'qr_enviado') item.revertirSiFalloElPrincipal = { qrHastaMs: ev.qrHastaMs, pedidos: ev.pedidos, qrCarrito: ev.qrCarrito, pedidoCatalogo: ev.pedidoCatalogo };
+  if (tipoDePlan === 'qr' && m.evento === 'qr_enviado') item.revertirSiFalloElPrincipal = { qrHastaMs: ev.qrHastaMs, pedidos: ev.pedidos, qrCarrito: ev.qrCarrito, pedidoCatalogo: ev.pedidoCatalogo, aparte: ev.aparte };
   return { json: item };
 });
 return salida;
