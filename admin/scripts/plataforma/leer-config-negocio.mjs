@@ -11,6 +11,8 @@
  * LISTA CERRADA de campos (datos públicos, no secretos): `enlaceCatalogo`, `ubicacionTienda`, `mapaTienda`, `horarioTienda`. Un campo
  * fuera de la lista se rechaza ANTES de abrir Firebase; y la lectura lleva una máscara con ESE campo solo: ningún otro sale del servidor.
  *
+ * ATENCIÓN: para el botón «Ver catálogo» de los flujos con catálogo externo, `enlaceCatalogo` de Firestore NO es la fuente (la fuente es
+ * «Config base» del flujo): ver `AVISO_ENLACE`, que se imprime con ese campo.
  * `enlaceCatalogo` es una URL pública: se imprime tal cual, con tres comprobaciones —«sin barra final», «empieza por https://» y, si se
  * pasa `--esperado <url>`, «es exactamente igual a la URL esperada»— y nada más. Los otros campos se imprimen como texto (o como JSON
  * acotado a 500 caracteres si no son texto).
@@ -27,6 +29,13 @@
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ID_TENANT, comprobarProyecto } from './aplicar-consola-conversaciones.mjs';
+
+/**
+ * `enlaceCatalogo` de Firestore NO es la fuente del botón «Ver catálogo» de los flujos de venta con catálogo externo: ese enlace sale de
+ * «Config base» del FLUJO (`configBase.enlaceCatalogo`; `publicar-flujo.sh` conserva el valor del nodo vivo si el origen llega vacío).
+ * Que falte acá NO dice nada sobre el flujo; para comprobarlo se lee el nodo «Config base» del flujo vivo (corrección de la Principal, 28/11/2026).
+ */
+export const AVISO_ENLACE = 'Aviso: el enlace del botón «Ver catálogo» sale de «Config base» del FLUJO, no de Firestore. Que falte (o difiera) acá no dice nada sobre el flujo vivo.';
 
 /** Los ÚNICOS campos que este script puede leer: públicos y no secretos. */
 export const CAMPOS_PERMITIDOS = Object.freeze(['enlaceCatalogo', 'ubicacionTienda', 'mapaTienda', 'horarioTienda']);
@@ -106,6 +115,7 @@ export async function ejecutar(cfg, deps) {
   if (!CAMPOS_PERMITIDOS.includes(cfg.campo)) { log('\n  ✗ Campo fuera de la lista cerrada: no se lee nada.\n'); return 2; }
   const [snap] = await db.getAll(db.doc(`tenants/${cfg.tenant}/config/negocio`), { fieldMask: [cfg.campo] });
   log(`\n  LECTURA · ${cfg.entorno} · tenant ${cfg.tenant} · config/negocio.${cfg.campo}\n`);
+  if (cfg.campo === 'enlaceCatalogo') log(`  ⚠ ${AVISO_ENLACE}\n`);
   if (!snap.exists) { log(`  ✗ ${cfg.tenant}: no existe config/negocio (comercio inexistente o sin ese documento)\n`); return 1; }
   const datos = snap.data() ?? {};
   if (!Object.prototype.hasOwnProperty.call(datos, cfg.campo)) { log(`  ✗ El campo ${cfg.campo} no está en config/negocio\n`); return 1; }
