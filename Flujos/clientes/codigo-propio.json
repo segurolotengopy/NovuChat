@@ -2,7 +2,7 @@
   "agenda-minima": {
     "lineasMax": 3246,
     "declaracion": "NO USA LA NUEVA ARQUITECTURA",
-    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes. Armado que sirve de base a más de un cliente o flujo interno; pendiente de que la dueña del core diga si es base común mal ubicada (debería vivir en Flujos/src) o código propio",
+    "motivo": "excepción existente al 29/11/2026: código propio de Bellido; a migrar a piezas comunes",
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
   },
   "casa-bermejo": {
@@ -14,13 +14,13 @@
   "novuchat": {
     "lineasMax": 3067,
     "declaracion": "NO USA LA NUEVA ARQUITECTURA",
-    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes. Armado que sirve de base a más de un cliente o flujo interno; pendiente de que la dueña del core diga si es base común mal ubicada (debería vivir en Flujos/src) o código propio",
+    "motivo": "excepción existente al 29/11/2026: no es un cliente: es el producto de captación de NovuChat; su lugar es el módulo de Captación; a mudar",
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
   },
   "qtaco-redireccion": {
     "lineasMax": 63,
     "declaracion": "NO USA LA NUEVA ARQUITECTURA",
-    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes. Armado que sirve de base a más de un cliente o flujo interno; pendiente de que la dueña del core diga si es base común mal ubicada (debería vivir en Flujos/src) o código propio",
+    "motivo": "excepción existente al 29/11/2026: base común mal ubicada: aviso genérico de cambio de número, sin el cliente en el código; a subir a un módulo común",
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
   },
   "rroca-antonio": {
@@ -50,7 +50,7 @@
   "venta-minima": {
     "lineasMax": 9161,
     "declaracion": "NO USA LA NUEVA ARQUITECTURA",
-    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes. El tope incluye el PR 1168 de Q'Taco del 29/11, con compuerta aprobada (8.873 líneas en main, 9.161 con ese PR). Armado que sirve de base a más de un cliente o flujo interno; pendiente de que la dueña del core diga si es base común mal ubicada (debería vivir en Flujos/src) o código propio",
+    "motivo": "excepción existente al 29/11/2026: código propio de Q'Taco (solo arma Q'Taco); a migrar a piezas comunes; incluye el PR 1168 del 29/11, con compuerta aprobada (8.873 líneas en main, 9.161 con ese PR)",
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
   },
   "walisuma": {

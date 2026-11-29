@@ -54,9 +54,11 @@ un secreto: eso lo hace una persona.
 
 - Copiar `docs/alta-cliente/plantilla-ficha.md` a `CLIENTES/<NOMBRE>/ficha.md`.
 - Decidir con el cliente: **un flujo por número** (agendamiento, venta,
-  onboarding), que es su **flujo propio**: piezas propias en
-  `Flujos/clientes/<tenant>/` más el núcleo común obligatorio, incluido y nunca
-  copiado (etapa 5; un cliente con dos tipos de negocio es un tenant con
+  onboarding). **El alta es por datos** (Andres, 29/11/2026): el asistente se
+  arma con los módulos y piezas comunes de `Flujos/src/` más los datos del
+  tenant y el núcleo común obligatorio, incluido y nunca copiado; no se copia
+  ni se retoca el flujo de otro cliente, y código propio solo con el botón de
+  Andres que dice literalmente «NO VOY A USAR LA NUEVA ARQUITECTURA» (etapa 5; un cliente con dos tipos de negocio es un tenant con
   varios flujos, no varios tenants), chip nuevo **a nombre del cliente**, portafolio **del cliente**
   y el **nombre visible definitivo**, que es el nombre del portafolio.
 - Pedir con anticipación: cuenta personal de Facebook del dueño, datos completos
@@ -353,11 +355,18 @@ Las filas de la tabla local se agregan con `./scripts/marcador-local.sh`; quien 
 
 ## 5 · Flujo
 
-**Regla de flujo propio por defecto** (decisión de Andres del 09/10/2026;
-`docs/arquitectura/tenants.md`, «El flujo de un cliente»): cada cliente tiene
-su flujo, compuesto por **piezas propias** declaradas en
-`Flujos/clientes/<tenant>/` (con `PROPIO.md`, que declara los mensajes por
-conversación que agregan o quitan) más el **núcleo común obligatorio** —sesión
+**Todo cliente usa la nueva arquitectura** (decisión de Andres del 29/11/2026,
+que reemplaza a la del 09/10; regla completa en `CLAUDE.md`, «La regla de
+zonas»): el alta es **por datos**, con meta de 48 horas desde que llegan y el
+Estándar como lista de aceptación. El asistente del cliente se arma en
+`Flujos/clientes/<tenant>/` con los módulos y piezas comunes de `Flujos/src/`
+más los datos de su tenant; no se copia ni se retoca el flujo de otro cliente.
+Si falta una pieza común, se para y se reporta: la pieza sube a core o a un
+módulo común. Código propio solo como excepción, con el botón de Andres que
+dice literalmente «NO VOY A USAR LA NUEVA ARQUITECTURA», declarada en
+`PROPIO.md` (con los mensajes por conversación que agrega o quita) y en
+`Flujos/clientes/codigo-propio.json`, que `codigo-propio.test.ts` hace cumplir.
+Todo armado incluye el **núcleo común obligatorio** —sesión
 por `messages[0].from`, filtro de eventos, conteo, candado por hecho, rótulos
 de cobro, `NIEGA_IA`, aviso con botón, uso extendido, comercio no operativo,
 entrada verificada del receptor (verificador interno, `wabaIdEsperado` fijo, sin «Continue on Fail», repetidos descartados entre ejecuciones), normalización de entrada y filtro de promesas sin respaldo—,
@@ -368,20 +377,21 @@ que se **incluye** desde core y módulos y **nunca se copia**.
   garantía parcial (no cubre módulos, sub-módulos ni copias renombradas,
   `docs/arquitectura/tenants.md`): quien arma el flujo verifica que no copió el
   núcleo, y el revisor lo mira.
-- La **segunda vez** que otro cliente pide una pieza propia, pasa a módulo.
+- Lo general sube a core o a un módulo común desde la primera vez; lo
+  específico del cliente es un dato de su tenant.
 - Seguridad y protección valen para todos sin excepción.
 - Un cliente con dos tipos de negocio (el caso de Rubén Roca: citas y ventas)
   es **un tenant con varios flujos** (cuatro en ese caso), no varios tenants.
 - Los barridos comunes (uno por tipo, que recorre los tenants) no son flujos de
-  cliente: son la excepción declarada a «flujo propio», no a seguridad ni
+  cliente: son la excepción declarada a «un armado por cliente», no a seguridad ni
   protección (cada iteración usa solo el número, la credencial y los datos de
   su tenant).
 
 1. **Sincronizar con `main` antes de nada:** los mecanismos comunes cambian en
    paralelo (umbrales del servidor, orden de reporte, avisos). Revisar
-   `git log origin/main -- Flujos/ admin/functions/src/` y partir del flujo
-   vigente de los módulos que el cliente enciende (no del JSON de otro
-   cliente: «basado en» es basarse en funcionalidades, `CLAUDE.md`).
+   `git log origin/main -- Flujos/ admin/functions/src/` y partir de las
+   piezas comunes vigentes de los módulos que el cliente enciende (nunca del
+   JSON de otro cliente: «basado en» es basarse en funcionalidades, `CLAUDE.md`).
 2. Un flujo nuevo trae su suite en `admin/pruebas/` (el JSON versionado se
    ejecuta), queda saneado (`REEMPLAZAR_*`) y pasa `verificar-saneo.sh`.
 3. `./scripts/preparar-import.sh Flujos/<flujo>.json .env.<cliente>` — **con**
@@ -410,7 +420,7 @@ que se **incluye** desde core y módulos y **nunca se copia**.
    c. Esa sesión corre `cliente:alta --waba <id> --alias <alias> --destino <URL>` en seco y después con `--aplicar`, con «sí» de Andres.
    d. Prueba con «hola» y lectura de la cola.
    **El flujo SIEMPRE pasa por el verificador completo** (firma, timestamp, `wabaIdEsperado` fijo, sin «Continue on Fail», repetidos descartados por `deliveryId`), y **ningún dato del cuerpo se usa antes de su OK**; el tenant sale de la WABA verificada. La ruta de destino en n8n es alcanzable desde internet (el n8n compartido expone el prefijo público de webhooks y sin firma válida responde 401); el verificador no (red interna). La sesión que opera el receptor prepara además restringir ese prefijo a la red interna, con autorización de Andres: es defensa adicional y **no reemplaza al verificador**. (Fuente: respuesta de la sesión que opera el receptor del 09/10/2026, recibida por la sesión Principal.)
-   Varios clientes con un flujo: **un alias por WABA, mismo destino** solo si el flujo trae una lista cerrada `WABA → tenant` en `Config del negocio`, verifica contra esa lista y deriva el tenant de la WABA que devuelve el verificador, **nunca del cuerpo recibido**; sin esa lista, con flujo propio por defecto, **un destino por WABA** (`wabaIdEsperado` es uno solo por flujo). Cambios posteriores: `cliente:destino`, `cliente:pausar`, `cliente:baja`. Límites: **10 altas por semana** (planificar con 10; el panel dice 200) y el cliente carga su tarjeta (sin tarjeta, error 141006). Regla: el número entra **directo a la WABA del cliente** desde `/alta`.
+   Varios clientes con un flujo: **un alias por WABA, mismo destino** solo si el flujo trae una lista cerrada `WABA → tenant` en `Config del negocio`, verifica contra esa lista y deriva el tenant de la WABA que devuelve el verificador, **nunca del cuerpo recibido**; sin esa lista, con un armado por cliente, **un destino por WABA** (`wabaIdEsperado` es uno solo por flujo). Cambios posteriores: `cliente:destino`, `cliente:pausar`, `cliente:baja`. Límites: **10 altas por semana** (planificar con 10; el panel dice 200) y el cliente carga su tarjeta (sin tarjeta, error 141006). Regla: el número entra **directo a la WABA del cliente** desde `/alta`.
 
 ## 6 · Aceptación (dos teléfonos, resultado REAL en `CLIENTES/<NOMBRE>/estado.md`)
 
