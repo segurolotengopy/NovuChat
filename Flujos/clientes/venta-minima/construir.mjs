@@ -22,6 +22,7 @@
  *     El sufijo `+coherente` (`@@todo+coherente:…`, «Decidir turno» y «Plan del turno») pega `core/conversacion/respuesta-coherente.js` (sin el filtro común: el modelo solo clasifica).
  *     Los sufijos `+baja` (`@@todo+coherente+baja:…`, «Decidir turno» y «Plan del turno») y `+texto` («Armar mensajes») pegan, antes del nodo, las piezas comunes de UX del core: la baja por texto
  *     (`core/conversacion/baja.js`) y la identidad «con IA» + los párrafos (`core/texto/identidad.js` y `parrafos.js`). Van detrás de `+coherente`, en este orden: `+sesion+crm+coherente+baja+texto`.
+ *     El sufijo `+catalogo` (`@@todo+coherente+baja+catalogo:…`, «Decidir turno» y «Plan del turno») pega los constructores `cm*` y las piezas comunes de catálogo (lista, intención y botón del catálogo), detrás de `+texto`.
  *     Y el sufijo `+sesion` (`@@todo+sesion:…`, `@@comun+sesion:…`) pega ENTRE las librerías y el nodo el módulo común
  *     `Flujos/src/core/sin-agente/sesion.js` (el estado de la conversación en el servidor, PR-4a): se INCLUYE, nunca se copia ni se edita.
  *   - `@@dato:a.b.c@@` (dentro de cualquier texto) se reemplaza por ese dato del tenant;
@@ -77,6 +78,11 @@ const FUENTE_COHERENTE = [leer('../../src/core/conversacion/respuesta-coherente.
 // parrafos (`ctParrafos`) en «Armar mensajes». Se INCLUYEN byte a byte, nunca se copian ni se editan aqui (lo exigen `admin/pruebas/core/ux/*`).
 const FUENTE_BAJA = leer('../../src/core/conversacion/baja.js').trimEnd();
 const FUENTE_TEXTO = [leer('../../src/core/texto/identidad.js'), leer('../../src/core/texto/parrafos.js')].map((t) => t.trimEnd()).join('\n\n');
+// EL CATÁLOGO COMÚN (28/11/2026, estándar del asistente de venta): `+catalogo` pega, ANTES del nodo, los constructores de mensajes (`cm*`) y las tres piezas comunes de catálogo: la lista y la
+// intención (`lc*`, `ic*`, `Flujos/src/modulos/productos/`) y el botón del catálogo (`cw*`, `Flujos/src/modulos/catalogo-web/`). Se INCLUYEN byte a byte, nunca se copian ni se editan aquí (lo exige
+// `ux-catalogo`); «carta» frente a «catálogo» lo resuelve el código del nodo con un dato del comercio, no la pieza.
+const FUENTE_CATALOGO = [leer('../../src/core/sin-agente/mensajes.js'), leer('../../src/modulos/productos/lista-de-catalogo.js'), leer('../../src/modulos/productos/intencion-de-catalogo.js'),
+  leer('../../src/modulos/catalogo-web/boton-del-catalogo.js')].map((t) => t.trimEnd()).join('\n\n');
 const plantilla = JSON.parse(leer('flujo.plantilla.json'));
 
 const NODOS_DE_ENTRADA = {
@@ -155,13 +161,15 @@ const URL_QR_SIMULADO = /^https:\/\/raw\.githubusercontent\.com\/segurolotengopy
 const MODOS_COBRO = ['simulado', 'real', 'sin_qr'];
 
 function codigoDe(marca, nodo) {
-  const m = /^@@(?:(solo|comun|todo)(\+sesion)?(\+crm)?(\+coherente)?(\+baja)?(\+texto)?:)?(nodos\/[a-z0-9-]+\.js)$/.exec(marca);
+  const m = /^@@(?:(solo|comun|todo)(\+sesion)?(\+crm)?(\+coherente)?(\+baja)?(\+texto)?(\+catalogo)?:)?(nodos\/[a-z0-9-]+\.js)$/.exec(marca);
   if (!m) throw new Error(`${nodo}: ruta de código no válida: ${marca}`);
   const modo = m[1] || 'todo';
   const conSesion = m[2] === '+sesion';
-  const ruta = m[7];
+  const ruta = m[8];
   const conBaja = m[5] === '+baja';
   const conTexto = m[6] === '+texto';
+  const conCatalogo = m[7] === '+catalogo';
+  if (conCatalogo && modo !== 'todo') throw new Error(`${nodo}: «+catalogo» solo va con «todo»`);
   if ((conBaja || conTexto) && modo !== 'todo') throw new Error(`${nodo}: «+baja» y «+texto» solo van con «todo»`);
   const conCoherente = m[4] === '+coherente';
   if (conCoherente && modo !== 'todo') throw new Error(`${nodo}: «+coherente» solo va con «todo»`);
@@ -171,7 +179,7 @@ function codigoDe(marca, nodo) {
   if (!existsSync(join(AQUI, 'src', ruta))) throw new Error(`${nodo}: no existe src/${ruta}`);
   const propio = leer(`src/${ruta}`).trimEnd();
   const base = modo === 'solo' ? [] : [modo === 'comun' ? COMUN : LIB];
-  return base.concat(conSesion ? [FUENTE_SESION] : []).concat(conCrm ? [LIB_CRM] : []).concat(conCoherente ? [FUENTE_COHERENTE] : []).concat(conBaja ? [FUENTE_BAJA] : []).concat(conTexto ? [FUENTE_TEXTO] : []).concat([propio]).join('\n\n') + '\n';
+  return base.concat(conSesion ? [FUENTE_SESION] : []).concat(conCrm ? [LIB_CRM] : []).concat(conCoherente ? [FUENTE_COHERENTE] : []).concat(conBaja ? [FUENTE_BAJA] : []).concat(conTexto ? [FUENTE_TEXTO] : []).concat(conCatalogo ? [FUENTE_CATALOGO] : []).concat([propio]).join('\n\n') + '\n';
 }
 
 // --- los datos del tenant ---------------------------------------------------------------------------

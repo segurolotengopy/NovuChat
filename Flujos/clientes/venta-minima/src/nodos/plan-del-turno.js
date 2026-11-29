@@ -146,9 +146,11 @@ despachar();
 if (d.accion !== 'promo') delete en.campanaVista;
 // Se guarda el último nombre de perfil visto (solo de un turno de WhatsApp) para el turno del carrito web, que no lo trae.
 if (String(t.nombrePerfil || '').trim()) en.nombrePerfil = delCliente(t.nombrePerfil, 60);
-if (d.accion === 'carta') notaDelPedidoGuardado();
+if (d.accion === 'carta' || (d.accion === 'catalogo' && d.motivo !== 'toque_lista')) notaDelPedidoGuardado();
 // Al volver a un paso de pedido el carrito guardado deja de estar «guardado»: ya se retomó.
 if (en.paso.indexOf('pedido') === 0) en.carritoGuardado = 0;
+// El botón «Ver la carta» salió en este turno (en la carta, en el saludo o en una lista): la marca de la conversación (24 h) impide repetirlo como mensaje aparte.
+if (mensajes.some((m) => m && m.tipo === 'enlace' && m.catalogo === true)) en.cartaBotonMs = ahora;
 mensajes = partirLargos(conNotaDelPedido(mensajes));
 en.ultimoMensajeMs = ahora;
 return [{ json: {
@@ -164,6 +166,7 @@ function despachar() {
   if (a === 'menu') return aMenu();
   if (a === 'cancelar') return aCancelar();
   if (a === 'carta') return aCarta();
+  if (a === 'catalogo') return aCatalogo();
   if (a === 'carrito') return aCarrito();
   if (a === 'consulta') return aConsulta(d.consulta);
   if (a === 'promo') return aPromo();
@@ -196,7 +199,7 @@ function notaDelPedidoGuardado() {
   const piezas = en.carrito.slice(0, 3).map((l) => l.cantidad + ' × ' + (vmLinea(l.nombre, 40) || 'producto'));
   const aviso = 'Todavía tienes un pedido sin confirmar: ' + piezas.join(', ') + (en.carrito.length > 3 ? ', … y ' + (en.carrito.length - 3) + ' más' : '') + '.';
   // La carta en texto lleva el aviso en su propio párrafo; la carta como enlace (un solo mensaje con botón) lo lleva al comienzo del cuerpo.
-  if (primero.tipo === 'texto') mensajes[0] = Object.assign({}, primero, { cuerpo: aviso + '\n\n' + primero.cuerpo });
+  if (primero.tipo === 'texto' || primero.tipo === 'lista') mensajes[0] = Object.assign({}, primero, { cuerpo: aviso + '\n\n' + primero.cuerpo });
   else if (primero.tipo === 'enlace' && primero.catalogo === true) mensajes[0] = Object.assign({}, primero, { cuerpo: aviso + ' ' + primero.cuerpo });
 }
 
@@ -262,6 +265,8 @@ function estadoDe(e) {
   s.preguntoDejar = s.preguntoDejar === true;
   s.aclaro = s.aclaro === true;
   s.excepDelivery = s.excepDelivery === true;
+  // El instante en que salió el botón «Ver la carta» en esta conversación (0 = no ha salido): dura 24 h (`vmCartaBotonVigente`).
+  s.cartaBotonMs = Number.isFinite(Number(s.cartaBotonMs)) && Number(s.cartaBotonMs) > 0 ? Number(s.cartaBotonMs) : 0;
   // Lo último que se le pidió al cliente en el delivery a medias (07/11/2026, ubicación obligatoria): la misma petición NO se repite, se pasa con el local.
   s.pidioDatos = typeof s.pidioDatos === 'string' ? s.pidioDatos.slice(0, 80) : '';
   return s;
@@ -512,6 +517,93 @@ function aMenu() {
     ? '¡Hola! 👋 Gracias por escribir a ' + negocio() + '. Soy ' + (asistente ? asistente + ', el asistente virtual' : 'el asistente virtual') + '. ¿Qué te gustaría hacer?'
     : (saludaDeNuevo ? '¡Hola de nuevo! 👋 ¿Qué te gustaría hacer?' : '¿Qué te gustaría hacer ahora?');
   mensajes = [Object.assign(conBotones(cuerpo, botones), { sinMenu: true })];
+  // EL BOTÓN «VER LA CARTA» EN EL SALUDO (estándar del asistente de venta 1.2, 28/11/2026): como SEGUNDO mensaje, UNA sola vez por conversación (la marca `cartaBotonMs` dura 24 h) y solo con un enlace válido.
+  // Cuesta 1 mensaje (0,0113 USD) como máximo por conversación; sin enlace, o con la marca vigente, el saludo sale solo, como siempre.
+  if ((primera || saludaDeNuevo) && pedidosOn) {
+    const boton = botonDeLaCartaAparte();
+    if (boton) mensajes.push(boton);
+  }
+}
+
+// --- El catálogo común (estándar del asistente de venta, 28/11/2026) -----------------------------------------------------------------------------------
+// Las piezas comunes (`lc*`, `ic*`, `cw*`, incluidas con `+catalogo`, nunca copiadas) hablan de «catálogo»; esta carta se llama «carta» (dato del comercio): `laCarta` cambia SOLO el vocabulario de lo que ellas devuelven.
+function laCarta(t) {
+  return String(t === undefined || t === null ? '' : t)
+    .replace(/\btodo el catálogo\b/g, 'toda la carta').replace(/\bTodo el catálogo\b/g, 'Toda la carta').replace(/\bVer catálogo\b/g, 'Ver la carta')
+    .replace(/\bnuestro catálogo\b/g, 'nuestra carta').replace(/\bel catálogo\b/g, 'la carta').replace(/\bEl catálogo\b/g, 'La carta')
+    .replace(/\bcatálogo\b/g, 'carta').replace(/\bCatálogo\b/g, 'Carta');
+}
+function vendiblesDelNegocio() {
+  return cartaDelNegocio().map((i) => ({ id: i.id, nombre: i.nombre, area: i.area, precio: i.precio, precioCentavos: Math.round(Number(i.precio) * 100), moneda: i.moneda }));
+}
+function montoDeLaLista(centavos) { return pdPrecio(centavos / 100, monedaTxt); }
+// ¿El botón «Ver la carta» ya salió en esta conversación (menos de 24 h)? Con un solo botón aparte por conversación, el mensaje agregado por el catálogo común es de 1 como máximo.
+function botonYaSalio() { return vmCartaBotonVigente(en.cartaBotonMs, ahora); }
+// El botón como mensaje APARTE (`cwMensajeBotonCatalogo`, pieza común) o null: sin enlace válido, o con la marca vigente, nada.
+function botonDeLaCartaAparte() {
+  const url = urlDelCatalogo(cfg.catalogoWebEnlace);
+  if (!url || botonYaSalio()) return null;
+  const aparte = cwMensajeBotonCatalogo(url);
+  return aparte ? { tipo: 'enlace', catalogo: true, sinMenu: true, cuerpo: laCarta(aparte.texto), botones: [{ id: '', title: 'Ver la carta' }], url: url } : null;
+}
+// Un mensaje de las piezas comunes ({payload, texto, respaldo}) como ítem del plan: la lista interactiva (`Armar mensajes` la arma y la vuelve a validar) o el texto.
+function itemDeCatalogo(m) {
+  const it = m && m.payload && m.payload.type === 'interactive' ? m.payload.interactive : null;
+  if (it && it.type === 'list' && it.action && Array.isArray(it.action.sections) && it.action.sections[0]) {
+    const sec = it.action.sections[0];
+    return { tipo: 'lista', cuerpo: laCarta(m.texto), respaldo: laCarta(m.respaldo), boton: it.action.button, titulo: sec.title,
+      filas: (sec.rows || []).map((f) => ({ id: f.id, title: f.title, description: f.description })) };
+  }
+  return texto(laCarta(m && m.texto));
+}
+// Los mensajes del turno para un mensaje de las piezas comunes: ese mensaje y, la PRIMERA vez de la conversación y con un enlace válido, el botón «Ver la carta»: aparte tras una lista (+1 mensaje, el máximo del catálogo)
+// o dentro del mismo mensaje si es un texto (0 agregados). Con la marca vigente o sin enlace: solo el mensaje.
+function conBotonDeLaCarta(m) {
+  const url = urlDelCatalogo(cfg.catalogoWebEnlace);
+  if (!m || !url || botonYaSalio()) return [itemDeCatalogo(m)];
+  const par = cwMensajesConCatalogo(m, url);
+  if (par.length > 1) return [itemDeCatalogo(par[0])].concat(botonDeLaCartaAparte() || []);
+  if (m.conBoton === true) return [{ tipo: 'enlace', catalogo: true, cuerpo: laCarta(m.texto), botones: [{ id: '', title: 'Ver la carta' }], url: url }];
+  return [itemDeCatalogo(m)];
+}
+// Varias categorías pedidas a la vez («¿qué bebidas y qué birria tienen?», estándar 2.4): TODAS, completas, en un texto con una viñeta por producto; si no cabe, dice cuántos faltan (nunca recorta en silencio).
+function textoDeCategorias(vend, catIds, faltan) {
+  const r = lcBloquesPorCategoria(vend, catIds, montoDeLaLista, 3500);
+  if (!r.texto) return null;
+  const sobran = r.total - r.mostrados;
+  const url = urlDelCatalogo(cfg.catalogoWebEnlace);
+  const aviso = Array.isArray(faltan) && faltan.length ? icAvisoNoFigura(faltan) + '\n\n' : '';
+  const remision = sobran > 0 ? '\n\n' + (sobran === 1 ? 'Hay 1 producto más.' : 'Hay ' + sobran + ' productos más.') + (url ? ' Míralos en el catálogo.' : ' Dime cuál buscas y te lo muestro.') : '';
+  const cuerpo = aviso + r.texto + remision;
+  return { payload: cmTexto(cuerpo), texto: cuerpo, respaldo: cuerpo };
+}
+function aCatalogo() {
+  const vend = vendiblesDelNegocio();
+  if (!vend.length) return derivar('carta sin cargar');
+  const url = urlDelCatalogo(cfg.catalogoWebEnlace);
+  let m = null;
+  if (d.motivo === 'toque_lista') {
+    ruta = 'catalogo:toque';
+    const r = icResolverToque(String(d.toque || ''), vend, montoDeLaLista);
+    // Elegir un producto de la lista lo suma al pedido (como el botón «Agregar»); los toques de categoría y de «Ver más» dan la lista que sigue; un toque viejo, una respuesta clara.
+    if (r.tipo === 'producto') return sumarItem(String(r.id), 1);
+    m = r.mensaje;
+  } else if (d.intencion === 'categoria') {
+    ruta = 'carta'; // el miniCRM lee «carta» como «preguntó por lo que se vende»
+    const ids = Array.isArray(d.catIds) ? d.catIds : [];
+    m = ids.length === 1 ? icMensajeLista(vend, montoDeLaLista, { catId: ids[0], faltan: d.faltan, enlace: url }) : textoDeCategorias(vend, ids, d.faltan);
+  } else if (d.intencion === 'sin_categoria') {
+    ruta = 'carta';
+    m = icMensajeLista(vend, montoDeLaLista, { faltan: d.faltan, enlace: url });
+  } else {
+    ruta = 'carta';
+    m = icMensajeLista(vend, montoDeLaLista, { enlace: url });
+  }
+  // Sin nada que mostrar (no debería pasar con una carta cargada): la carta de siempre.
+  if (!m) { ruta = 'carta'; return aCarta(); }
+  // Después de la lista, un texto es un pedido (como tras la carta); un paso de pedido ya empezado se conserva.
+  if (en.paso.indexOf('pedido') !== 0) en.paso = 'pedido';
+  mensajes = conBotonDeLaCarta(m);
 }
 
 function cartaDelNegocio() {
@@ -1276,7 +1368,12 @@ function aExtraerPedido() {
     // Nada de lo pedido se pudo tomar: solo se dice qué pasó (sin repetir la carta), con la carta a un toque. Si ya había
     // un pedido en curso se queda donde estaba (sus botones siguen valiendo, y la pregunta pendiente vuelve a salir).
     if (en.paso.indexOf('pedido') !== 0) irA('pedido');
-    return (mensajes = [mensajeNoEncontrado(noEnc)]);
+    // UNA PIEZA QUE NO EXISTE («quiero un televisor», sin nada parecido en la carta): «"televisor" no figura en nuestra carta; estas son las categorías que tenemos.» (`icTextoNoFigura`) con la lista de categorías y, la primera
+    // vez de la conversación, el botón «Ver la carta». NUNCA «no tenemos X». Con sugerencias (algo parecido), ambiguo o excluido rige el mensaje de siempre.
+    const noFigura = noEnc.length > 0 && noEnc.every((e) => e && e.motivo === 'ninguno' && !(Array.isArray(e.sugerencias) && e.sugerencias.length));
+    const vend = noFigura ? vendiblesDelNegocio() : [];
+    const lista_ = vend.length ? icMensajeLista(vend, montoDeLaLista, { faltan: noEnc.map((e) => e.producto), enlace: urlDelCatalogo(cfg.catalogoWebEnlace) }) : null;
+    return (mensajes = lista_ ? conBotonDeLaCarta(lista_) : [mensajeNoEncontrado(noEnc)]);
   }
   if (falto) notas.push(falto);
   mostrarPedido();
