@@ -326,8 +326,8 @@ describe('el carrito que vuelve de la página', () => {
     expect(mensajes(t)).toHaveLength(1);
     const x = mensajes(t)[0]!;
     expect(x['tipo']).toBe('botones');
-    expect(String(x['cuerpo'])).toContain('2 × Nachos Supremos: 116 Bs');
-    expect(String(x['cuerpo'])).toContain('Total de la comida: 116 Bs.');
+    expect(String(x['cuerpo'])).toContain('2 × Nachos Supremos: Bs 116');
+    expect(String(x['cuerpo'])).toContain('Total de la comida: Bs 116.');
     expect(String(x['cuerpo'])).toContain('recojo en el local');
     expect((x['botones'] as J[]).map((b) => b['title'])).toEqual(['Confirmar pedido', 'Cambiar algo']);
     expect(error(t)).toEqual([]);
@@ -343,7 +343,7 @@ describe('el carrito que vuelve de la página', () => {
   it('EL CÓDIGO CALCULA: precio, subtotal y total del carrito son datos de afuera y no entran en la cuenta', () => {
     const m = crear();
     const t = carrito(m, { items: [{ id: 'nachos', nombre: 'Nachos Supremos', cantidad: 2, precio: 0.01, subtotal: 0.02 }], total: 0.02 });
-    expect(String(mensajes(t)[0]!['cuerpo'])).toContain('Total de la comida: 116 Bs.');
+    expect(String(mensajes(t)[0]!['cuerpo'])).toContain('Total de la comida: Bs 116.');
     expect(String(mensajes(t)[0]!['cuerpo'])).not.toMatch(/0,02/);
     expect(error(t).some((x) => x.startsWith('carrito_total_no_coincide'))).toBe(true); // el desvío queda anotado, no se cree
     expect(estadoDe(m)['carrito'][0]['precio']).toBe(58);
@@ -358,7 +358,7 @@ describe('el carrito que vuelve de la página', () => {
     const e = estadoDe(m);
     expect(e['carrito'].map((l: J) => l['id'])).toEqual(['queso']);
     expect(e['carrito'][0]['nombre']).toBe('Queso Fundido'); // el nombre de la carta, no el del carrito
-    expect(String(mensajes(t)[0]!['cuerpo'])).toContain('Total de la comida: 75 Bs.');
+    expect(String(mensajes(t)[0]!['cuerpo'])).toContain('Total de la comida: Bs 75.');
     expect(t.textos.join('\n')).toContain('No pude incluir «Nachos Supremos»');
   });
 
@@ -373,7 +373,7 @@ describe('el carrito que vuelve de la página', () => {
     const cuerpo = t.textos.join('\n');
     expect(estadoDe(m)['carrito'].map((l: J) => l['id'])).toEqual(['nachos']);
     expect(cuerpo).toContain('No pude incluir «Michelada», «Pils Chop 300 ml» y «Helado de Rompope» en tu pedido: no está disponible para pedir por WhatsApp.');
-    expect(cuerpo).toContain('Total de la comida: 58 Bs.');
+    expect(cuerpo).toContain('Total de la comida: Bs 58.');
     expect(cuerpo).not.toMatch(/× Michelada|× Pils|× Helado/);
     expect(error(t).some((x) => x.startsWith('carrito_total_no_coincide'))).toBe(true);
   });
@@ -530,7 +530,7 @@ describe('el carrito que vuelve de la página', () => {
     const m = crear();
     const t = carrito(m, { nota: 'sin cebolla por favor' });
     const cuerpo = String(mensajes(t)[0]!['cuerpo']);
-    expect(cuerpo).toContain('Tu nota: sin cebolla por favor\nTotal de la comida: 116 Bs.');
+    expect(cuerpo).toContain('Tu nota: sin cebolla por favor\nTotal de la comida: Bs 116.');
     // al confirmar (plan B, sin QR) la nota viaja en el pedido que se avisa
     const c = turno(m, { mensaje: boton('p|confirmar', 'Confirmar pedido') });
     expect(c.plan!['aviso']).toMatchObject({ tipo: 'pedido', datos: { notaPedido: 'sin cebolla por favor', total: 116 } });
@@ -612,7 +612,7 @@ describe('el carrito que vuelve de la página', () => {
     // Primer toque: no confirma; muestra el resumen con la nota y el total nuevo.
     const primero = turno(m, { mensaje: boton('p|confirmar', 'Confirmar pedido') }, conPrecio);
     expect(String(mensajes(primero)[0]!['cuerpo'])).toContain('Cambió el precio de «Nachos Supremos»');
-    expect(String(mensajes(primero)[0]!['cuerpo'])).toContain('Total de la comida: 120 Bs.');
+    expect(String(mensajes(primero)[0]!['cuerpo'])).toContain('Total de la comida: Bs 120.');
     expect(mensajes(primero).some((x) => x['tipo'] === 'imagen')).toBe(false);
     expect(estadoDe(m)['pedidoWeb']).toBeNull();
     expect(error(primero)).toContain('carrito_con_id_propio: revalidado');
@@ -702,7 +702,7 @@ describe('el carrito que vuelve de la página', () => {
     const nuevoCatalogo = CATALOGO.map((i) => (i['id'] === 'nachos' ? { ...i, precio: 60 } : i));
     const conPrecio = respuesta({ ...COBRO_REAL, catalogo: nuevoCatalogo, catalogoWeb: { enlace: URL_CATALOGO } });
     const t = turno(m, { mensaje: texto('dejalo como estaba') }, conPrecio);
-    expect(String(mensajes(t)[0]!['cuerpo'])).toContain('Total de la comida: 120 Bs.');
+    expect(String(mensajes(t)[0]!['cuerpo'])).toContain('Total de la comida: Bs 120.');
     expect(estadoDe(m)['pedidoWeb']).toBeNull();
     const qr = mensajes(turno(m, { mensaje: boton('p|confirmar', 'Confirmar pedido') }, conPrecio))[0]!;
     expect(String(qr['referencia'])).not.toMatch(/^cat_/);

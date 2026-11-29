@@ -37,6 +37,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
  */
 export const SUITES_PURAS = [
   'pruebas/tenants/qtaco/cargar-productos-promos.test.ts',
+  'pruebas/tenants/qtaco/estandar-venta-medicion.test.ts',
   'pruebas/modulos/pedidos/rescates-decision.test.ts',
   'pruebas/modulos/pedidos/aviso-plantilla.test.ts',
   'pruebas/modulos/pedidos/confirmar-pedido.test.ts',
@@ -93,6 +94,9 @@ export const SUITES_PURAS = [
   'pruebas/venta-minima-decision.test.ts',
   'pruebas/venta-minima-integracion.test.ts',
   'pruebas/venta-minima-flujo.test.ts',
+  'pruebas/venta-minima-estandar.test.ts',
+  'pruebas/venta-minima-estandar-paridad.test.ts',
+  'pruebas/venta-minima-estandar-r2.test.ts',
   'pruebas/venta-minima-entrega.test.ts',
   'pruebas/qtaco-redireccion.test.ts',
   'pruebas/venta-minima-guardar-comprobante.test.ts',

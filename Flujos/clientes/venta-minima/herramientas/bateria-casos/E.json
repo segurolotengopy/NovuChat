@@ -9,7 +9,7 @@
       "estadoPrevio": [
         {
           "cliente": {"tipo": "carrito", "items": [{"id": "cat_birria1", "cantidad": 1}], "entrega": "retiro"},
-          "esperado": {"mensajes": 1, "textos": ["21 Bs"], "titulos": ["Confirmar pedido"]}
+          "esperado": {"mensajes": 1, "textos": ["Bs 21"], "titulos": ["Confirmar pedido"]}
         },
         {
           "cliente": {"tipo": "boton", "titulo": "Confirmar pedido"},
@@ -41,7 +41,7 @@
       "estadoPrevio": [
         {
           "cliente": {"tipo": "carrito", "items": [{"id": "cat_birria1", "cantidad": 1}], "entrega": "retiro"},
-          "esperado": {"mensajes": 1, "textos": ["21 Bs"], "titulos": ["Confirmar pedido"]}
+          "esperado": {"mensajes": 1, "textos": ["Bs 21"], "titulos": ["Confirmar pedido"]}
         },
         {
           "cliente": {"tipo": "boton", "titulo": "Confirmar pedido"},
@@ -70,7 +70,7 @@
       "estadoPrevio": [
         {
           "cliente": {"tipo": "carrito", "items": [{"id": "cat_birria1", "cantidad": 1}], "entrega": "retiro"},
-          "esperado": {"mensajes": 1, "textos": ["21 Bs"], "titulos": ["Confirmar pedido"]}
+          "esperado": {"mensajes": 1, "textos": ["Bs 21"], "titulos": ["Confirmar pedido"]}
         },
         {
           "cliente": {"tipo": "boton", "titulo": "Confirmar pedido"},
@@ -100,7 +100,7 @@
       "estadoPrevio": [
         {
           "cliente": {"tipo": "carrito", "items": [{"id": "cat_birria1", "cantidad": 1}], "entrega": "retiro"},
-          "esperado": {"mensajes": 1, "textos": ["21 Bs"], "titulos": ["Confirmar pedido"]}
+          "esperado": {"mensajes": 1, "textos": ["Bs 21"], "titulos": ["Confirmar pedido"]}
         },
         {
           "cliente": {"tipo": "boton", "titulo": "Confirmar pedido"},

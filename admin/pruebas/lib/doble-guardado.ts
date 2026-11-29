@@ -123,7 +123,11 @@ export function copiarModulosComunesAlTemporal(raiz: string): void {
     // el indicador de escritura (21/11/2026): lo incluyen todos los constructores de flujos con agente
     'src/core/indicador/indicador-escritura.mjs',
     // la UX común de Q'Taco (`+baja` y `+texto`): la baja por texto, la identidad «con IA» y los párrafos
-    'src/core/conversacion/baja.js', 'src/core/texto/identidad.js', 'src/core/texto/parrafos.js']) {
+    'src/core/conversacion/baja.js', 'src/core/texto/identidad.js', 'src/core/texto/parrafos.js',
+    // el catálogo común de Q'Taco (`+catalogo`, 28/11/2026): los constructores de mensajes y las piezas de lista, intención y botón del catálogo
+    'src/core/sin-agente/mensajes.js', 'src/modulos/productos/lista-de-catalogo.js', 'src/modulos/productos/intencion-de-catalogo.js', 'src/modulos/catalogo-web/boton-del-catalogo.js',
+    // la palabra tolerante a erratas (`+catalogo`, 29/11/2026): «orchata» es Horchata
+    'src/modulos/productos/palabra-tolerante.js']) {
     const destino = join(raiz, 'Flujos', rel);
     mkdirSync(dirname(destino), { recursive: true });
     cpSync(join(FLUJOS_REALES, rel), destino);

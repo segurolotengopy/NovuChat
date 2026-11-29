@@ -214,14 +214,14 @@
       "turnos": [
         {
           "cliente": {"tipo": "carrito", "items": [{"id": "cat_birria3", "cantidad": 2}], "entrega": "retiro"},
-          "esperado": {"mensajes": 1, "textos": ["110 Bs"], "efectos": {"qr": false}}
+          "esperado": {"mensajes": 1, "textos": ["Bs 110"], "efectos": {"qr": false}}
         },
         {
           "cliente": {"tipo": "boton", "titulo": "Confirmar pedido"},
           "consola": {"precios": {"cat_birria3": 60}},
           "esperado": {
             "mensajes": 1,
-            "textos": ["Cambió el precio de .{0,5}Tacos de Birria", "120 Bs"],
+            "textos": ["Cambió el precio de .{0,5}Tacos de Birria", "Bs 120"],
             "textosNo": ["Pedido #"],
             "titulos": ["Confirmar pedido"],
             "efectos": {"qr": false, "aviso": false, "derivacion": false},
@@ -232,7 +232,7 @@
           "cliente": {"tipo": "boton", "titulo": "Confirmar pedido"},
           "esperado": {
             "mensajes": 1,
-            "textos": ["Total a pagar con este QR: 120 Bs"],
+            "textos": ["Total a pagar con este QR: Bs 120"],
             "efectos": {"qr": true, "derivacion": false},
             "estado": {"paso": "esperando_comprobante"},
             "reporteQr": {"monto": 120, "referencia": {"noRegex": "^cat_"}}

@@ -87,6 +87,4 @@ export const DADOS_DE_BAJA: Record<string, ExcepcionConVencimiento> = {
  */
 export const SIN_PIEZAS_COMUNES: Record<string, ExcepcionConVencimiento> = {
   'walisuma.json': { vence: VENCE_MAXIMO, motivo: 'NO se migra en este PR (B1 solo crea las piezas): conserva su intención y su botón propios (`wl-venta.js`); su adopción es de otro PR, con su revisión y su publicación.' },
-  'venta-minima.qtaco.json': { vence: VENCE_MAXIMO, motivo: 'NO se migra en este PR: Q\'Taco conserva su intención y su catálogo propios (`venta-minima`); su adopción es de otro PR, con su revisión y sin tocar el flujo vivo desde aquí.' },
-  'venta-minima.qtaco-3727.json': { vence: VENCE_MAXIMO, motivo: 'Misma base que `venta-minima.qtaco.json` (Q\'Taco): NO se migra en este PR; se adopta junto con el flujo principal de Q\'Taco.' },
 };

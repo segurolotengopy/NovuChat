@@ -32,8 +32,8 @@ estado `mudado`. Una mudanza **nunca publica**: mueve la carpeta con `git mv` y 
 | rroca-emma.json | clientes/rroca-emma | vivo | construir.mjs | M4 M5 (excepción declarada) | Rearquitectura | mudado | 2e7af71a-99a6cbd9-d781f387-b32e43f8-9a43ad2f-e4c54c66-c5145641-46c7419e |
 | rroca-evy.json | clientes/rroca-evy | vivo | construir.mjs | M4 M6 (excepción declarada) | Rearquitectura | mudado | b0696804-f8f75486-4de451a0-795faa7f-cba20d87-5ecf8753-5a29d317-7b27548f |
 | rroca-ruben.json | clientes/rroca-ruben | vivo | construir.mjs | M1 M4 M5 M6 | Rearquitectura | mudado | 64d3dd75-7d924206-6e745cb9-1d269f65-685ae2eb-caa5a7f2-12da518b-063a2af6 |
-| venta-minima.qtaco-3727.json | clientes/venta-minima | sin publicar | construir.mjs | M4 M5 M6 (excepciones declaradas) | Rearquitectura | mudado | a7154f7e-bd5d23f1-1f4a14d8-9d73d513-0164d60c-b30b7ebd-be807228-99e1b55c |
-| venta-minima.qtaco.json | clientes/venta-minima | vivo | construir.mjs | M4 M5 M6 (excepciones declaradas) | Rearquitectura | mudado | d7cce2dd-edc395b9-334b6ae0-544edff3-3ebfa013-1dc818cb-5254335a-55b3e870 |
+| venta-minima.qtaco-3727.json | clientes/venta-minima | sin publicar | construir.mjs | M4 M5 M6 (excepciones declaradas) | Rearquitectura | mudado | 6fede3c3-4c4ec2c5-635a7065-2b499582-9c0ba9e3-756a553d-0c20ae39-3084c793 |
+| venta-minima.qtaco.json | clientes/venta-minima | vivo | construir.mjs | M4 M5 M6 (excepciones declaradas) | Rearquitectura | mudado | 8576bae6-492dd685-539679b0-05b4ac37-99949323-4d1b8174-ec4e145f-9c1a2d20 |
 | walisuma.json | clientes/walisuma | sin publicar | construir.mjs | M4 M5 (excepción declarada) | Rearquitectura | mudado | 7e5d8630-7f23990f-dd866f91-e19277f7-08ee4336-7727d009-c02ea65a-2dd9d745 |
 
 ## Cómo se lee

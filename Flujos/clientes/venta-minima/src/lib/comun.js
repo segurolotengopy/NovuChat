@@ -27,6 +27,9 @@
 const VM_VENCE_MS = 60 * 60 * 1000;
 const VM_VENCE_COMPROBANTE_MS = 24 * 60 * 60 * 1000;
 const VM_VISTOS_MS = 24 * 60 * 60 * 1000;
+// EL BOTÓN «VER LA CARTA» (estándar del asistente de venta, 28/11/2026): sale como segundo mensaje del saludo UNA sola vez por conversación. La marca (`cartaBotonMs`, el instante en que salió) vive en el
+// estado y dura lo que la conversación de WhatsApp: 24 h desde que salió el botón, aunque el estado en sí venza a los 60 min (`vmLeerEstado` la conserva y `vmVenceEnMin` alarga el bloque del servidor).
+const VM_CARTA_MS = 24 * 60 * 60 * 1000;
 const VM_MAX_ESTADOS = 1000;
 const VM_MAX_VISTOS = 2000;
 const VM_PEDIDOS_MS = 72 * 60 * 60 * 1000;
@@ -320,8 +323,14 @@ function vmEstadoBase() {
     entrega: '', direccion: '', referencia: '', nombre: '',
     pedidoId: '', reserva: null,
     extraccionesVacias: 0, ilegibles: 0, ultimaDerivacionMs: 0,
-    ultimoMensajeMs: 0, ultimoMensajeId: '',
+    ultimoMensajeMs: 0, ultimoMensajeId: '', cartaBotonMs: 0,
   };
+}
+// ¿El botón «Ver la carta» ya salió en esta conversación (hace menos de 24 h)? `marca` es `estado.cartaBotonMs`.
+function vmCartaBotonVigente(marca, ahoraMs) {
+  const m = Number(marca);
+  const a = Number(ahoraMs);
+  return Number.isFinite(m) && Number.isFinite(a) && m > 0 && a >= m && a - m < VM_CARTA_MS;
 }
 
 // El estado de `from`; el de partida si no hay, si esta vencido (60 min; 24 h en
@@ -332,7 +341,11 @@ function vmLeerEstado(sd, from, ahoraMs) {
   if (!sd || !_vmClaveValida(from) || !_vmHay(sd.estados, from)) return base;
   const e = sd.estados[from];
   if (!_vmObjeto(e)) return base;
-  if (!(Number(ahoraMs) - Number(e.ultimoMensajeMs || 0) < _vmVence(e.paso))) return base;
+  // El estado venció (60 min): se pierde todo salvo la marca del botón de la carta, que dura 24 h desde que salió.
+  if (!(Number(ahoraMs) - Number(e.ultimoMensajeMs || 0) < _vmVence(e.paso))) {
+    if (vmCartaBotonVigente(e.cartaBotonMs, ahoraMs)) base.cartaBotonMs = Number(e.cartaBotonMs);
+    return base;
+  }
   return Object.assign(base, JSON.parse(JSON.stringify(e)));
 }
 
@@ -411,6 +424,10 @@ function vmVenceEnMin(bloque, ahoraMs) {
   let v;
   if (_vmObjeto(b.pedidos) && Object.keys(b.pedidos).length > 0) v = 4320;
   else v = _vmObjeto(b.estado) && b.estado.paso === 'esperando_comprobante' ? 1440 : 60;
+  // La marca del botón de la carta vive 24 h desde que salió: el bloque no vence antes (máx. 4320 min).
+  if (ahoraMs !== undefined && _vmObjeto(b.estado) && vmCartaBotonVigente(b.estado.cartaBotonMs, ahoraMs)) {
+    v = Math.min(4320, Math.max(v, Math.ceil((VM_CARTA_MS - (Number(ahoraMs) - Number(b.estado.cartaBotonMs))) / 60000)));
+  }
   if (ahoraMs !== undefined && _vmObjeto(b.reservas) && Number.isFinite(Number(ahoraMs))) {
     const h = vmMinHastaMedianoche(ahoraMs);
     if (b.reservas.dia === h.dia) v = Math.min(4320, Math.max(v, h.min));

@@ -494,10 +494,12 @@ describe('tope de 76 nodos (73 + 3 de la rama del guardado de la imagen saliente
     // copia de origin/main al 06/11/2026 (antes de PR-4b); se compara lo que lee el cliente, no la estructura
     const antes = JSON.parse(readFileSync(new URL('./fixtures/venta-minima.qtaco.main-congelado.json', import.meta.url), 'utf8')) as Flujo;
     expect(antes.nodes.some((n) => n.name === 'Consumir cupos')).toBe(false);
-    // Lo único que cambió desde ese fixture es la VOZ COMÚN (16/11/2026: «asistente virtual con IA» y párrafos separados): se aplica a los textos del fixture, con las piezas REALES del core, y todo lo demás
+    // Lo único que cambió desde ese fixture es la VOZ COMÚN (16/11/2026: «asistente virtual con IA» y párrafos separados) y el formato del precio (28/11/2026, F6): se aplica a los textos del fixture, con las piezas REALES del core, y todo lo demás
     // (cuántos mensajes, tipos, botones, ids) tiene que seguir idéntico.
     const CAMPOS_DE_CUERPO = ['cuerpo', 'body', 'text', 'caption', 'texto'];
-    const conVoz = (v: unknown, campo = ''): unknown => (typeof v === 'string' ? (CAMPOS_DE_CUERPO.includes(campo) ? voz(v) : v) : Array.isArray(v) ? v.map((x) => conVoz(x, campo)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, conVoz(x, k)])) : v);
+    // Y el PRECIO que lee el cliente, «Bs N» (28/11/2026, estándar del asistente de venta F6: antes «N Bs»); el cobro y los datos internos no cambian.
+    const conPrecio = (t: string): string => t.replace(/(\d+(?:,\d+)?) Bs\b/g, 'Bs $1');
+    const conVoz = (v: unknown, campo = ''): unknown => (typeof v === 'string' ? (CAMPOS_DE_CUERPO.includes(campo) ? conPrecio(voz(v)) : v) : Array.isArray(v) ? v.map((x) => conVoz(x, campo)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, conVoz(x, k)])) : v);
     expect(recorrido(conPanel(antes)).map((x) => JSON.stringify(conVoz(JSON.parse(x))))).toEqual(recorrido(conPanel(QTACO)));
   });
 

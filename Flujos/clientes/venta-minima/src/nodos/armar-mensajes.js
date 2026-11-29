@@ -164,6 +164,11 @@ const amCta = (cuerpo, texto, url) => Object.assign(amBase('interactive'), { int
   type: 'cta_url', body: { text: vmRecorte(cuerpo, 1024) },
   action: { name: 'cta_url', parameters: { display_text: vmRecorte(texto, 20), url: url } },
 } });
+// La lista interactiva del catálogo (estándar 2.3): hasta 10 filas, título de fila 24, descripción 72, botón 20, ids de fila `^[a-z0-9:_-]{1,200}$`.
+const amLista = (cuerpo, boton, titulo, filas) => Object.assign(amBase('interactive'), { interactive: {
+  type: 'list', body: { text: vmRecorte(cuerpo, 1024) },
+  action: { button: vmRecorte(boton, 20), sections: [{ title: vmRecorte(titulo, 24), rows: filas.map((f) => ({ id: f.id, title: vmRecorte(f.title, 24), description: vmRecorte(f.description, 72) })) }] },
+} });
 const amImagen = (link, caption) => Object.assign(amBase('image'), { image: { link: link, caption: vmRecorte(caption, 1024) } });
 function amUrlWa(saludo) {
   const s = amSeguro(saludo) ? saludo : 'Hola, escribo desde el asistente virtual.';
@@ -325,13 +330,27 @@ function amArmarUno(m) {
     if (!amUrlSegura(url)) return amGenerico('catalogo_sin_enlace_seguro');
     const pedido = m.boton || (Array.isArray(m.botones) && m.botones[0] ? (m.botones[0].title || m.botones[0].titulo) : '');
     const titulo = amSeguro(pedido) && String(pedido || '').trim() ? String(pedido).trim() : 'Ver la carta';
-    const cuerpoCta = amConSeguir(cuerpo);
+    // `sinMenu`: el botón que va aparte tras el saludo no lleva la frase de «inicio» (el saludo anterior ya tiene sus botones).
+    const cuerpoCta = m.sinMenu === true ? cuerpo : amConSeguir(cuerpo);
     return Object.assign({
       payload: amCta(cuerpoCta, titulo, url), texto: cuerpoCta, respaldo: vmRecorte(cuerpoCta + '\n\nVer la carta: ' + url, 4000), tipoReporte: 'interactive',
     }, extra);
   }
   // El mapa del local («Ver ubicación»): el botón abre ESA dirección de Google Maps, nunca el chat. Vale solo si la URL pasa la regla del
   // servidor (`vmEnlaceDeMapa`) Y es la de la configuración; si no, el MISMO texto sin botón (no se promete un mapa que no se puede abrir).
+  // La lista del catálogo (`icMensajeLista`, pieza común): el plan manda las filas y aquí se vuelven a validar y a armar. Cada fila: id con la forma permitida y texto sin palabras prohibidas; sin ninguna fila válida, solo el texto.
+  // El respaldo (el mismo contenido en viñetas, para quien no ve listas o si Meta rechaza el interactivo) pasa por la misma red de palabras.
+  if (tipo === 'lista') {
+    const filas = (Array.isArray(m.filas) ? m.filas : []).slice(0, 10).map((f) => ({
+      id: String((f && f.id) || ''), title: String((f && f.title) || '').trim(), description: String((f && f.description) || '').trim(),
+    })).filter((f) => /^[a-z0-9:_-]{1,200}$/.test(f.id) && f.title && amSeguro(f.title) && amSeguro(f.description));
+    const respaldoCrudo = vmRecorte(amEmojis(String(m.respaldo === undefined || m.respaldo === null ? '' : m.respaldo).trim()), 4000);
+    const respaldo = respaldoCrudo && amSeguro(respaldoCrudo) ? respaldoCrudo : cuerpo;
+    if (!filas.length) return Object.assign({ payload: amTexto(respaldo), texto: cuerpo, respaldo: respaldo, tipoReporte: 'text' }, extra);
+    const boton = amSeguro(m.boton) && String(m.boton || '').trim() ? String(m.boton).trim() : 'Ver opciones';
+    const titulo = amSeguro(m.titulo) && String(m.titulo || '').trim() ? String(m.titulo).trim() : 'Opciones';
+    return Object.assign({ payload: amLista(cuerpo, boton, titulo, filas), texto: cuerpo, respaldo: respaldo, tipoReporte: 'interactive' }, extra);
+  }
   if (tipo === 'enlace' && m.mapa === true) {
     const url = vmEnlaceDeMapa(m.url);
     if (!url || url !== vmEnlaceDeMapa(AM_CFG.direccionMaps)) {

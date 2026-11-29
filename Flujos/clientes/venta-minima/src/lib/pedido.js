@@ -128,6 +128,12 @@ function _pdSimboloMoneda(m) {
   const c = _pdMonedaCodigo(m, 'BOB');
   return c === 'BOB' ? 'Bs' : c;
 }
+// El monto como lo LEE EL CLIENTE (estándar de venta, 28/11/2026: «Bs N», como en los demás comercios): «Bs 55», «Bs 12,50»; otra moneda va después («3 USD»). Solo textos al cliente:
+// los datos internos, el total del cobro y los avisos al local siguen con `pdMonto` («55 Bs»).
+function pdPrecio(n, moneda) {
+  const mon = _pdSimboloMoneda(moneda);
+  return mon === 'Bs' ? 'Bs ' + _pdBs(n) : _pdBs(n) + ' ' + mon;
+}
 // ADITIVO. Monto con moneda: pdMonto(55) -> «55 Bs»; pdMonto(12.5, 'BOB') -> «12,50 Bs»; pdMonto(3, 'USD') -> «3 USD».
 function pdMonto(n, moneda) {
   return _pdBs(n) + ' ' + _pdSimboloMoneda(moneda);
@@ -312,7 +318,7 @@ function pdTextoDeLaCarta(carta, opts) {
       indice.set(clave, areas.length);
       areas.push({ titulo: t.charAt(0).toUpperCase() + t.slice(1), lineas: [] });
     }
-    areas[indice.get(clave)].lineas.push('• ' + it.nombre + ' — ' + _pdBs(it.precio) + ' ' + mon);
+    areas[indice.get(clave)].lineas.push('• ' + it.nombre + ' — ' + pdPrecio(it.precio, mon));
   }
   const partes = [];
   let actual = '';
@@ -964,7 +970,7 @@ function pdResumen(carrito, entrega, opts) {
   const tipo = _pdTipoDe(e);
   const lineasDe = (maxNota) => lista.map((l) => {
     const nota = l.detalle ? (maxNota === undefined ? l.detalle : _pdCortar(l.detalle, maxNota)) : '';
-    return '• ' + l.cantidad + ' × ' + l.nombre + (nota ? ' (' + nota + ')' : '') + ': ' + _pdBs(_pdSubtotalCent(l) / 100) + ' ' + mon;
+    return '• ' + l.cantidad + ' × ' + l.nombre + (nota ? ' (' + nota + ')' : '') + ': ' + pdPrecio(_pdSubtotalCent(l) / 100, mon);
   });
   let lineas = lineasDe();
   // ADITIVO. `opts.maxDetalle`: tope de caracteres del bloque de líneas (para que el resumen largo quepa en UN solo texto).
@@ -984,7 +990,7 @@ function pdResumen(carrito, entrega, opts) {
     }
   }
   const entregaTxt = tipo === 'delivery' ? _pdDestino(e, o.nombrePerfil) : (tipo === 'recojo' ? 'recojo en el local' : 'por definir');
-  let t = 'Tu pedido:\n' + lineas.join('\n') + '\nEntrega: ' + entregaTxt + '.\nTotal de la comida: ' + _pdBs(pdTotal(lista)) + ' ' + mon + '.';
+  let t = 'Tu pedido:\n' + lineas.join('\n') + '\nEntrega: ' + entregaTxt + '.\nTotal de la comida: ' + pdPrecio(pdTotal(lista), mon) + '.';
   if (tipo === 'delivery') t += '\nEl delivery no está incluido: se lo pagas al repartidor al recibir.';
   return t;
 }
@@ -1008,8 +1014,8 @@ function pdTextoForma(pendiente, opts) {
   const p = pendiente && typeof pendiente === 'object' ? pendiente : {};
   const producto = String(p.producto || '').replace(/[«»]/g, ' ').replace(/\s+/g, ' ').trim();
   const orden = p.ordenes === 1 ? '1 orden' : p.ordenes + ' órdenes';
-  return '¿«' + p.cantidad + ' ' + producto + '» es ' + orden + ' de ' + p.piezas + ' (' + _pdBs(p.totalOrden) + ' ' + mon
-    + ') o ' + p.cantidad + ' sueltos (' + _pdBs(p.totalUnidad) + ' ' + mon + ')?';
+  return '¿«' + p.cantidad + ' ' + producto + '» es ' + orden + ' de ' + p.piezas + ' (' + pdPrecio(p.totalOrden, mon)
+    + ') o ' + p.cantidad + ' sueltos (' + pdPrecio(p.totalUnidad, mon) + ')?';
 }
 
 // El emoji de un texto solo si `nivelEmojis` no es «ninguno» (ADITIVO: `opts.nivelEmojis`; sin el, se pone).
@@ -1019,10 +1025,10 @@ function _pdEmoji(opts, e) {
 function _pdNombreLimpio(n) {
   return String(n === undefined || n === null ? '' : n).replace(/[«»*_~`]/g, ' ').replace(/\s+/g, ' ').trim();
 }
-// «*Gaseosas* (16 Bs)»; una orden de N piezas lo dice: «*Tacos de Birria* (orden de 3: 55 Bs)».
+// «*Gaseosas* (Bs 16)»; una orden de N piezas lo dice: «*Tacos de Birria* (orden de 3: Bs 55)».
 function _pdSugerenciaTxt(item) {
   const nombre = _pdNombreLimpio(pdNombreCorto(item));
-  const precio = item && typeof item.precio === 'number' && item.precio > 0 ? pdMonto(item.precio, item.moneda) : '';
+  const precio = item && typeof item.precio === 'number' && item.precio > 0 ? pdPrecio(item.precio, item.moneda) : '';
   const orden = item && item.forma === 'orden' && item.piezas > 0 ? 'orden de ' + item.piezas + ': ' : '';
   return '*' + nombre + '*' + (precio ? ' (' + orden + precio + ')' : '');
 }
