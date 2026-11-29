@@ -36,6 +36,22 @@ function bmCatalogo(resp, ahoraMs, base, mercado) {
   const hosts = cbEsObjeto(base) && typeof base.hostsFoto === 'string' ? base.hostsFoto.split(/[,;\s]+/).filter((h) => h !== '' && !/^REEMPLAZAR_/.test(h)) : [];
   return ceVendibles(bmRespuestaHttp(resp), { mercado: mercado, ahoraMs: ahoraMs, hostsFoto: hosts });
 }
+// F2 (29/11/2026): las piezas que el catálogo de NovuTienda SÍ tiene pero hoy no se pueden vender (`disponible: false` o stock 0). Solo sirven para decir «está agotado»: NUNCA entran a un pedido, a una lista ni a un precio.
+// Salen de la misma respuesta que ya lee `bmCatalogo` (sin otra llamada); lo que no está ahí, o ya es vendible, no cuenta. Se guardan solo `id`, `nombre` (limpio, sin comillas) y `area`.
+function bmAgotados(resp, vendibles) {
+  const r = bmRespuestaHttp(resp);
+  const items = r.status === 200 && cbEsObjeto(r.body) && Array.isArray(r.body.items) ? r.body.items.slice(0, 1000) : [];
+  const vend = new Set((Array.isArray(vendibles) ? vendibles : []).map((v) => v.id));
+  const salida = [];
+  for (const it of items) {
+    if (!cbEsObjeto(it) || typeof it.id !== 'string' || vend.has(it.id) || !(it.disponible === false || it.stock === 0)) continue;
+    const nombre = vcLimpiar(typeof it.nombre === 'string' ? it.nombre : '', 80).replace(/["«»]/g, '').trim();
+    const area = vcLimpiar(typeof it.area === 'string' ? it.area : '', 60);
+    if (nombre === '' || CE_TEXTO_PELIGROSO.test(vcNorm(nombre + ' ' + area))) continue;
+    salida.push({ id: it.id, nombre: nombre, area: area });
+  }
+  return salida;
+}
 function bmMediaId(v) {
   const s = typeof v === 'string' ? v.trim() : '';
   return /^[A-Za-z0-9_-]{5,100}$/.test(s) ? s : '';
@@ -1534,7 +1550,9 @@ function bmResolverComprobante(c) {
   else if (r.resultado === 'ilegible') { d.tipo = 'comprobante_pedir'; }
   else if (r.resultado === 'ya_cotejado') { d.tipo = 'derivar'; d.motivo = 'comprobante_ya_visto'; d.aviso = bmAvisoConsulta(c, 'comprobante_ya_visto'); }
   else { d.tipo = 'derivar'; d.motivo = 'comprobante_sin_cotejo'; d.aviso = pedido('llegó; no se pudo cotejar, revisar'); }
-  d.patch = (d.resultado === 'no_cuadra' || r.resultado === 'ilegible' || r.resultado === 'ya_cotejado') ? {} : { comprobanteMs: c.ahora, qrHastaMs: 0, carrito: [], nota: '', entrega: bmEntregaBase(), cierre: false, qrCarrito: [], mostrados: [], pedidoCatalogo: '' };
+  d.patch = (d.resultado === 'no_cuadra' || r.resultado === 'ilegible' || r.resultado === 'ya_cotejado') ? {} : { comprobanteMs: c.ahora, qrHastaMs: 0, carrito: [], nota: '', entrega: bmEntregaBase(), cierre: false, qrCarrito: [], mostrados: [], pedidoCatalogo: '', aparte: false };
+  // F1: con un armado NUEVO en curso (carrito del sitio sobre un pedido ya confirmado), el comprobante cierra el cobro del pedido al que pertenece pero NO borra el armado, su nota ni su entrega.
+  if (f.aparte === true && f.qrCarrito.length > 0 && Object.keys(d.patch).length > 0) d.patch = { comprobanteMs: c.ahora, qrHastaMs: 0, qrCarrito: [], aparte: false };
   return d;
 }
 
@@ -1657,7 +1675,7 @@ function bmResolverToqueViejo(c) {
   const vacio = (texto) => Object.assign(base, { tipo: 'modelo', texto: texto, sinRedaccion: false, sinPieza: false, resumen: '', confirmable: false, pide: [] });
   if (f.carrito.length === 0) return vacio(usted ? 'Ese botón es de un pedido anterior que ya no está en curso. Dígame qué pieza le interesa.' : 'Ese botón es de un pedido anterior que ya no está en curso. Dime qué pieza te interesa.');
   if (lineas.length === 0) return vacio(usted ? 'Las piezas de su pedido ya no están disponibles, así que quedó vacío. Dígame qué pieza le interesa.' : 'Las piezas de tu pedido ya no están disponibles, así que quedó vacío. Dime qué pieza te interesa.');
-  const abierto = c.cobro.modo === 'real' && (c.cobro.pendiente || f.qrHastaMs > c.ahora);
+  const abierto = bmQrAbierto(c);
   if (abierto) return Object.assign(base, { tipo: 'qr_pendiente', total: vcTotalCentavos(lineas) });
   const conBoton = cfSeOfrece(lineas.length, bmEntregaCompleta(entrega, c.mercado), false);
   const aviso = usted ? 'Ese botón era de un pedido anterior, y este es su pedido de ahora. ' : 'Ese botón era de un pedido anterior, y este es tu pedido de ahora. ';
@@ -1668,7 +1686,7 @@ function bmResolverToqueViejo(c) {
 function bmResolverEntregaBoton(c) {
   const f = c.ficha;
   const modo = bmModoDeBoton(c.t && c.t.seleccionId, c.modos);
-  const abierto = c.cobro.modo === 'real' && (c.cobro.pendiente || f.qrHastaMs > c.ahora);
+  const abierto = bmQrAbierto(c);
   if (modo === '' || f.carrito.length === 0 || abierto || bmEntregaDeFicha(f.entrega).modo !== '') return bmResolverToqueViejo(c);
   const resp = { candidates: [{ content: { parts: [{ text: JSON.stringify({ texto: 'Anotado.', lineas: f.carrito.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '' })), entrega: {} }) }] } }] };
   // El modo lo escribe el CÓDIGO en la ficha de este turno (el modelo no corre y, si corriera, su modo se ignora): `bmResolverModelo` parte de una entrega que ya lo trae.
@@ -1686,7 +1704,7 @@ function bmResolverEntregaBoton(c) {
 function bmResolverCorregir(c) {
   const f = c.ficha;
   const e = bmEntregaDeFicha(f.entrega);
-  const abierto = c.cobro.modo === 'real' && (c.cobro.pendiente || f.qrHastaMs > c.ahora);
+  const abierto = bmQrAbierto(c);
   if (f.carrito.length === 0 || abierto || e.modo === '') return bmResolverToqueViejo(c);
   const lineas = vcLineas(f.carrito, c.vendibles).lineas;
   if (lineas.length === 0) return bmResolverToqueViejo(c);
@@ -1765,9 +1783,10 @@ function bmResolverCarrito(c) {
   const total = vcTotalCentavos(piezas.lineas);
   const pedidoCatalogo = /^cat_[A-Za-z0-9_-]{1,56}$/.test(String(car.pedidoId)) ? String(car.pedidoId) : '';
   const lineasFicha = piezas.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '' }));
-  const fichaCar = Object.assign({}, f, { carrito: lineasFicha, entrega: entrega, cierre: false, pedidoCatalogo: pedidoCatalogo });
+  const aparte = f.qrCarrito.length > 0;   // F1: con un pedido ya confirmado el carrito del catálogo es un pedido NUEVO: no cancela el cobro abierto y no sale QR sin «Confirmar pedido»
+  const fichaCar = Object.assign({}, f, { carrito: lineasFicha, entrega: entrega, cierre: false, pedidoCatalogo: pedidoCatalogo, aparte: aparte });
   const resp = { candidates: [{ content: { parts: [{ text: JSON.stringify({ texto: 'Revisando su pedido.', lineas: lineasFicha, entrega: {} }) }] } }] };
-  const r = bmResolverModelo(Object.assign({}, c, { ficha: fichaCar, plan: Object.assign({}, c.plan, { tipo: 'carrito', textoCliente: '' }), modeloResp: resp, cierreCarrito: decision === 'qr', entregaAntes: bmEntregaDeFicha(f.entrega) }));
+  const r = bmResolverModelo(Object.assign({}, c, { ficha: fichaCar, plan: Object.assign({}, c.plan, { tipo: 'carrito', textoCliente: '' }), modeloResp: resp, cierreCarrito: decision === 'qr' && !aparte, entregaAntes: bmEntregaDeFicha(f.entrega) }));
   r.desdeCatalogo = true;
   if (r.tipo === 'modelo') {
     // El texto lo arma el código: qué entró, qué no, y lo que falta o el botón «Confirmar pedido»; nunca el del modelo, que no corrió.
@@ -1780,6 +1799,7 @@ function bmResolverCarrito(c) {
     if (piezas.noEntraron.length) { /* ya dicho */ } else if (Number(car.descartados) > 0) partes.push('Alguna pieza del pedido no entró porque ya no está disponible.');
     if (piezas.distintos.length) partes.push(BM_TEXTO_PRECIOS_CAMBIARON);
     partes.push(bmTextoDeEstado(r.lineas, r.entrega, false, c, r.confirmable === true));
+    if (aparte) partes.splice(1, 0, bmAvisoPedidoAparte(f, c.vendibles));   // F1: pedido nuevo; el anterior sigue pendiente de pago
     r.texto = partes.join(' ');
     r.sinRedaccion = false; r.sinPieza = false; r.sinModelo = true;
     r.resumen = r.lineas.length ? vcResumen(r.lineas) : '';
@@ -1795,7 +1815,7 @@ function bmResolverDato(c) {
   const e = bmEntregaDeFicha(f.entrega);
   const id = String((c.t && c.t.seleccionId) || '');
   const pide = Array.isArray(f.pide) ? f.pide : [];
-  const abierto = c.cobro.modo === 'real' && (c.cobro.pendiente || f.qrHastaMs > c.ahora);
+  const abierto = bmQrAbierto(c);
   const n = {};
   let anotado = '';
   const dato = id.indexOf('dep:') === 0 ? 'departamento' : (id.indexOf('reg:') === 0 ? 'region' : (id.indexOf('prov:') === 0 ? 'provincia' : ''));
@@ -1810,6 +1830,17 @@ function bmResolverDato(c) {
     r.pide = r.confirmable === true ? [] : bmPideDeEntrega(r.entrega, c.mercado);
   }
   return r;
+}
+// F1: ¿hay un QR abierto QUE ES DE ESTE ARMADO? Con un armado «aparte» (un carrito del sitio sobre un pedido ya confirmado, `ficha.aparte`) el QR abierto es del pedido ANTERIOR y no del armado: no se cancela, no se anula, no sale `qr_pendiente`
+// ni un QR directo; el armado sigue su camino hasta el botón «Confirmar pedido». Las cinco cuentas de «QR abierto» pasan por aquí.
+function bmQrAbierto(c) {
+  const f = c.ficha;
+  return c.cobro.modo === 'real' && (c.cobro.pendiente || f.qrHastaMs > c.ahora) && !(f.aparte === true && f.qrCarrito.length > 0);
+}
+// F1: el aviso de que el armado es un pedido NUEVO y el anterior (el del QR emitido) sigue pendiente, con su monto. Tuteo; «Armar mensajes» lo pasa a «usted» (`bmSeguro`) cuando el comercio trata de usted. Nunca afirma un pago.
+function bmAvisoPedidoAparte(f, vendibles) {
+  const total = vcTotalCentavos(bmConNombres(f.qrCarrito, vendibles));
+  return total !== null && total > 0 ? 'Este es un pedido nuevo. Tu pedido anterior de ' + vcMonto(total) + ' sigue pendiente de pago.' : 'Este es un pedido nuevo. Tu pedido anterior sigue pendiente de pago.';
 }
 function bmResolverModelo(c) {
   const f = c.ficha;
@@ -1864,6 +1895,9 @@ function bmResolverModelo(c) {
   let fijada = bmFijarPieza(p.textoCliente, antes, propuestas, c.vendibles);
   // El mensaje del sitio trae los códigos: esas líneas entran tal cual (con su cantidad) y el texto lo arma el código.
   const delSitio = bmLineasDelSitio(p.textoCliente, c.vendibles);
+  // F1: el armado que el cliente arma AHORA no es el del QR que ya se emitió (un carrito del sitio sobre un pedido ya confirmado, marca `ficha.aparte` en los turnos siguientes). El pedido viejo NO se toca: ni se cancela su cobro, ni se cambian sus líneas,
+  // ni se reusa su pedidoId o su `qrCarrito` (el cotejo sigue contra el pedido al que el comprobante pertenece). El armado nuevo vuelve a pedir confirmación; nunca QR directo.
+  const pedidoAparte = f.qrCarrito.length > 0 && (delSitio.length > 0 || f.aparte === true);
   // Un carrito pegado del sitio no es una conversación: la marca `quiereHablar` del modelo vale SOLO si el CÓDIGO halla una palabra de rol humano en lo que escribió el cliente (`p.textoCliente` ya va sin la nota). Misma regla que con el pedido vacío.
   if (delSitio.length && j.quiereHablar === true && !bmRolHumano(bmNorm(p.textoCliente))) j = Object.assign({}, j, { quiereHablar: false });
   if (delSitio.length) {
@@ -1887,12 +1921,12 @@ function bmResolverModelo(c) {
   const pideAntes = (Array.isArray(f.pide) ? f.pide : []).filter((d) => pideAhora.includes(d));
   const estadoEntrega = { esperaNombre: pideAntes.includes('nombre'), esperaCiudad: pideAntes.includes('ciudad'), esperaDocumento: pideAntes.includes('documento'), esperaDepartamento: pideAntes.includes('departamento'), esperaRegion: pideAntes.includes('region'), esperaProvincia: pideAntes.includes('provincia'), esperaAclaracion: pideAntes.includes('aclaracion'), modoPedido: f.carrito.length > 0 && bmEntregaDeFicha(f.entrega).modo === '', mercado: c.mercado, vendibles: c.vendibles };
   const comp = bmEntregaDeTurno(j.entrega, f.entrega, p.textoCliente, c.modos, estadoEntrega);
-  const entrega = bmMezclarEntrega(f.entrega, comp.entrega, c.modos);
+  const entrega = bmMezclarEntrega(pedidoAparte && delSitio.length > 0 ? Object.assign(bmEntregaDeFicha(f.entrega), { modo: '' }) : f.entrega, comp.entrega, c.modos);   // F1: el pedido nuevo conserva nombre, documento y ciudad pero NO el modo del anterior (igual que el webhook del carrito)
   // El «pagar» escrito (y el cierre guardado) solo CIERRAN si el pedido YA estaba completo antes de este turno y este turno no lo cambia: si se completa ahora, el cliente ve primero el resumen con «Confirmar pedido» y «Corregir datos».
   const completoAntes = f.carrito.length > 0 && bmEntregaCompleta(f.entrega, c.mercado) && vcMismoCarrito(antes, lineas) && JSON.stringify(bmEntregaDeFicha(f.entrega)) === JSON.stringify(entrega);
   // DECISIÓN DE ANDRES (26/11/2026, ronda 11): tras capturar un dato de TEXTO LIBRE (nombre, documento, ciudad, aclaración) NUNCA hay QR directo: sale el resumen con «Confirmar pedido» y «Corregir datos», y el QR sale al tocar el botón (o con «confirmo»/«pagar» y el pedido ya completo).
   // El único QR sin botón es el del turno del carrito con la entrega YA completa (`bmResolverCarrito`, `cierreCarrito`): ahí no se captura ningún texto. No hay lista de palabras ni texto «consumido» que defender.
-  const cierre = (delSitio.length > 0 && f.qrCarrito.length > 0) ? false : c.cierreCarrito === true || (completoAntes && bmQuierePagar(bmNorm(p.textoCliente), p.textoCliente)) || (cfEsConfirmacion(c.t && c.t.seleccionId, bmLineasParaHuella(f.carrito, c.vendibles), bmEntregaDeFicha(f.entrega), f.pedidos) && f.carrito.length > 0 && bmEntregaCompleta(f.entrega, c.mercado) && bmCarritoVigente(f.carrito, c.vendibles));   // el botón «Confirmar pedido» es la orden de cierre SOLO con el pedido que ya estaba listo (el de un mensaje viejo no cierra uno nuevo) (módulo común Pedidos)
+  const cierre = (pedidoAparte && delSitio.length > 0) ? false : c.cierreCarrito === true || (completoAntes && bmQuierePagar(bmNorm(p.textoCliente), p.textoCliente)) || (cfEsConfirmacion(c.t && c.t.seleccionId, bmLineasParaHuella(f.carrito, c.vendibles), bmEntregaDeFicha(f.entrega), f.pedidos) && f.carrito.length > 0 && bmEntregaCompleta(f.entrega, c.mercado) && bmCarritoVigente(f.carrito, c.vendibles));   // el botón «Confirmar pedido» es la orden de cierre SOLO con el pedido que ya estaba listo (el de un mensaje viejo no cierra uno nuevo) (módulo común Pedidos)
   // `f.cierre` (un «pagar» dicho en un turno anterior) NO abre un cobro: el QR sale solo en el turno en que se confirma (el botón, o «confirmo/pagar» con el pedido ya completo), nunca ante un «hola» de una ficha con `cierre: true`.
   // Con el pedido LISTO (piezas, entrega completa y orden de pagar) lo decide el código: un «quiereHablar» del modelo (p. ej. «el envío lo cotiza la tienda») no lo desvía; el pedido se anota y la tienda recibe el aviso.
   const listo = lineas.length > 0 && bmEntregaCompleta(entrega, c.mercado) && cierre;
@@ -1908,12 +1942,9 @@ function bmResolverModelo(c) {
   // La nota del cliente (una por pedido): la del mensaje pegado de este turno o la que ya estaba en la ficha; con el pedido vacío no hay nota.
   const notaDelSitio = delSitio.length ? bmNotaDelSitio(typeof p.textoNota === 'string' && p.textoNota !== '' ? p.textoNota : p.textoCliente) : '';
   const nota = lineas.length === 0 ? '' : (delSitio.length ? notaDelSitio : (typeof f.nota === 'string' ? f.nota : ''));   // F1: con un carrito del sitio la nota es la de ESE carrito (o ninguna), nunca la del pedido anterior
-  const base = { lineas: lineas, nota: nota, entrega: entrega, cierre: cierre, cambio: cambio, aviso: avisoPais, cancelarCobro: false };
+  const base = { lineas: lineas, nota: nota, entrega: entrega, cierre: cierre, cambio: cambio, aviso: avisoPais, cancelarCobro: false, aparte: pedidoAparte };
   // Un QR abierto cuyo pedido ya no es el del cliente: SE CIERRA el cobro (aunque no diga «pagar») para que no pague un carrito viejo.
   const qrViejo = bmConNombres(f.qrCarrito, c.vendibles);
-  // F1: el pedido que el cliente arma AHORA no es el del QR que ya se emitió (un carrito del sitio sobre un pedido confirmado, o el seguimiento de ese pedido nuevo en los turnos siguientes). El pedido viejo NO se toca: ni se cancela su cobro, ni se cambian sus líneas,
-  // ni se reusa su pedidoId o su `qrCarrito` (el cotejo sigue contra el pedido al que el comprobante pertenece). Solo el pedido nuevo vuelve a pedir confirmación; nunca QR directo.
-  const pedidoAparte = f.qrCarrito.length > 0 && (delSitio.length > 0 ? !vcMismoCarrito(qrViejo, lineas) : (antes.length > 0 && !vcMismoCarrito(qrViejo, bmConNombres(antes, c.vendibles))));
   const abierto = c.cobro.modo === 'real' && (c.cobro.pendiente || f.qrHastaMs > c.ahora) && !pedidoAparte;
   const cambioConQr = abierto && !vcMismoCarrito(qrViejo, lineas);
   // Un cambio de MODO o de DATOS de entrega con el QR abierto es un cambio de piezas: el QR abierto es del pedido anterior. Se cierra el cobro con el mismo mecanismo (`cancelarCobro` + `qrAnulado`) y se vuelve al paso que corresponde con el texto del CÓDIGO.
@@ -2025,6 +2056,8 @@ function bmResolverModelo(c) {
   if (sitioConPreciosDistintos) texto = BM_TEXTO_PRECIOS_DISTINTOS + ' ' + texto;
   // B2: lo que el mensaje del sitio decía y no entró («… y N productos más», una pieza sin precio) se dice en el mismo mensaje.
   if (fijada.delSitio === true) { const avisoSitio = bmAvisoDelSitio(p.textoCliente, c.vendibles, !!(c.base && c.base.tratamiento === 'usted'), p.textoNota); if (avisoSitio !== '') texto = (texto !== '' ? texto + '\n\n' : '') + avisoSitio; }
+  // F1: un carrito del sitio sobre un pedido ya confirmado es un pedido NUEVO: el mismo mensaje lo dice y nombra el monto del anterior, que sigue pendiente de pago.
+  if (fijada.delSitio === true && pedidoAparte) texto = bmAvisoPedidoAparte(f, c.vendibles) + (texto !== '' ? '\n\n' + texto : '');
   // R59: el modelo afirmó «precios actualizados» (u otra constancia que el sistema no respalda): `bmRedaccion` descartó su texto; sale el fijo que sí se cumple (los precios se leen del catálogo en cada turno).
   if (texto === '' && !vacioSinCambio && typeof j.texto === 'string' && BM_AFIRMA_PRECIOS.test(bmNorm(j.texto))) texto = BM_TEXTO_PRECIOS_VIVOS;
   // R58 / I-4 «Solo escribe el código»: en la ventana tras derivar y sin cambio del pedido el texto del modelo NO sale nunca; con el pedido vacío tampoco sale ninguna otra respuesta del catálogo (coincidencias, «No pude agregar…»): solo lo que el código ya contesta (`fijada.texto`) o el texto fijo.
@@ -2110,7 +2143,7 @@ const BM_CAT_CLAUSULA_LISTA = /[\s,;]*(?:y\s+)?(?:m[aá]nd\w*|env[ií]\w*|p[aá]
 //   vista 'categoria'  los productos de `cats` (slugs), completos o con remisión; `continuar` = los que faltan de la última lista;
 //   vista 'sin_pieza'  pregunta por algo que no es una categoría ni una pieza («¿tienen bicicletas?»): `faltan` lo nombra y salen las categorías.
 // `resto`: lo que queda del mensaje cuando una cláusula de lista vino CON un pedido (sigue al modelo; la lista se adjunta en el mismo mensaje).
-function bmIntencionCatalogo(texto, vendibles, ficha) {
+function bmIntencionCatalogo(texto, vendibles, ficha, agotados) {
   const crudo = String(texto === undefined || texto === null ? '' : texto);
   // «Pantallas de/para la compu» (o el celular, el monitor…) NO es un televisor: ni se niega ni se muestran televisores (misma regla que `icIntencion`).
   const n = bmNorm(crudo).replace(/\bpantallas? (?:de|del|para) (?:la |una |mi |el |un )?(?:compu\w*|computador\w*|pc|laptop\w*|notebook\w*|celular\w*|movil\w*|monitor\w*)/g, ' ').replace(/\s+/g, ' ').trim();
@@ -2177,8 +2210,21 @@ function bmIntencionCatalogo(texto, vendibles, ficha) {
   if (hayObjeto && BM_CAT_PIDE_ENLACE.test(n)) return { vista: 'enlace', cats: [], faltan: [], continuar: false, resto: '' };
   // O5 / F-A (#1151): una consulta («¿tienen / venden / hay…?», «quiero saber si venden…») por una pieza que NO existe la resuelve el CÓDIGO contra el catálogo, con o sin pedido en curso, de cualquier largo razonable (hasta 4 palabras que nombran la pieza):
   // sale la pieza común «"X" no figura…» con las categorías y el botón; nunca el texto del modelo. Si coincide con una pieza concreta del catálogo, sigue como siempre (lo atiende el modelo con las coincidencias).
-  if (pregunta && sig.length >= 1 && sig.length <= 4 && !sig.some((w) => BM_CAT_NO_PIEZA.has(w)) && !(bmPuntuarCoincidencias(sig.join(' '), vendibles) || []).length) return { vista: 'sin_pieza', cats: [], faltan: [citar(sig)], continuar: false, resto: '' };
+  if (pregunta && sig.length >= 1 && sig.length <= 4 && !sig.some((w) => BM_CAT_NO_PIEZA.has(w)) && !(bmPuntuarCoincidencias(sig.join(' '), vendibles) || []).length) {
+    // F2: si lo pedido es una pieza que el catálogo SÍ tiene pero hoy no se vende (stock 0 o no disponible), se dice «agotado» con su nombre del catálogo; «no figura» queda SOLO para lo que no existe.
+    const agotado = bmAgotadoNombrado(sig, agotados);
+    return { vista: 'sin_pieza', cats: [], faltan: agotado === '' ? [citar(sig)] : [], agotado: agotado, continuar: false, resto: '' };
+  }
   return null;
+}
+// F2: el nombre (del catálogo) de la pieza agotada que el cliente nombró, o ''. Con el buscador tolerante de siempre (`bmPuntuarCoincidencias`: exacta, plural o errata); vale solo si TODAS las palabras que dijo (de 3 letras o más) coinciden con esa pieza.
+function bmAgotadoNombrado(palabras, agotados) {
+  const lista = Array.isArray(agotados) ? agotados : [];
+  if (!lista.length) return '';
+  const p = bmPuntuarCoincidencias(palabras.join(' '), lista) || [];
+  if (!p.length) return '';
+  const pedidas = palabras.filter((w) => w.length >= 3).length;
+  return pedidas > 0 && p[0].m.split(' ').filter((w) => w !== '').length >= pedidas ? p[0].v.nombre : '';
 }
 // LA RED DE F-A: lo que el cliente consultó y no figura, para el texto «no figura» cuando el modelo (con pedido en curso) negó una existencia. Lo nombrado se cita como lo escribió el cliente (hasta 4 palabras); [] si coincide con una categoría o pieza del catálogo, si nombra algo que no es una pieza (envío, pago…) o si no queda nada que citar.
 function bmCatFaltanDe(texto, vendibles) {

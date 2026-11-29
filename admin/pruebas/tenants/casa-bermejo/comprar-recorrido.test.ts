@@ -67,7 +67,7 @@ describe('A) Bolivia, el recorrido completo: mensaje → resumen → retiro → 
     }
     expect(textos(a.t).join(' ')).not.toMatch(PIDE_PAGAR);
   });
-  it('5.8 (F1, 29/11/2026: «pedido nuevo, el viejo sigue») otro carrito del sitio con el QR ya enviado: pedido NUEVO que vuelve a pedir confirmación; el QR anterior NO se anula ni sale un QR directo', () => {
+  it('5.8 (F1, 29/11/2026: «pedido nuevo, el viejo sigue») otro carrito del sitio con el QR ya enviado: pedido NUEVO que pregunta la entrega y luego pide confirmación; el QR anterior NO se anula ni sale un QR directo', () => {
     const m = abrir();
     hablar(m, ANA, mTexto(MENSAJE_A)); hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
     const t3 = hablar(m, ANA, mTexto('Ana Pérez'));
@@ -77,7 +77,7 @@ describe('A) Bolivia, el recorrido completo: mensaje → resumen → retiro → 
     expect(textos(t).join(' ')).not.toMatch(/anulado|anular/i);
     expect(t.llamadas.ingesta.map((x) => String(x['evento'] ?? ''))).not.toContain('cobro_cancelado');
     expect(t.mensajes.some((x) => x.tipo === 'image')).toBe(false);
-    expect(JSON.stringify(t.mensajes.map((x) => x.payload))).toContain('pedido:confirmar:');
+    expect(JSON.stringify(t.mensajes.map((x) => x.payload))).toContain('entrega:retiro');   // el modo del pedido anterior no se hereda: se pregunta y luego sale «Confirmar pedido»
     expect(t.mensajes.length).toBeLessThanOrEqual(2);
   });
 });

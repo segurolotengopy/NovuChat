@@ -151,7 +151,7 @@ function bmFichaBase() {
     v: 2, ultimoMs: 0, ultimosIds: [], turnos: 0, saludado: false, fueraDePaisMs: 0, avisoPaisMs: 0,
     carrito: [], nota: '', entrega: bmEntregaBase(), cierre: false, pedidos: 0, qrHastaMs: 0, qrCarrito: [], comprobanteMs: 0, mostrados: [], hist: [], avisoConsultaMs: 0, avisoSinAvanceMs: 0, sinAvance: 0, fallos: 0, ultimoMensajeMs: 0, ofrecidos: [], avisoNoCuadraMs: 0,
     aliasPedidoId: '', aliasEstado: '', aliasVenceMs: 0, aliasMontoCent: 0, aliasAr: '',
-    catalogoOfrecido: false, pedidoCatalogo: '', derivadoMs: 0,
+    catalogoOfrecido: false, pedidoCatalogo: '', derivadoMs: 0, aparte: false,
     pide: [], lista: { cat: '', n: 0 },
   };
 }
@@ -224,6 +224,8 @@ function bmFichaVigente(e, ahoraMs) {
     pedidoCatalogo: typeof e.pedidoCatalogo === 'string' && /^cat_[A-Za-z0-9_-]{1,56}$/.test(e.pedidoCatalogo) ? e.pedidoCatalogo : '',
     // Cuándo se pasó al cliente con recepción por última vez (R58: tras derivar, el asistente no ofrece sumar piezas).
     derivadoMs: bmNumero(e.derivadoMs),
+    // F1: el armado es un pedido NUEVO sobre uno ya confirmado (su QR sigue en `qrCarrito`): el QR abierto no es de este armado. Se apaga al emitir el QR del pedido nuevo, o al cotejar el comprobante del anterior.
+    aparte: e.aparte === true,
     pide: (Array.isArray(e.pide) ? e.pide : []).filter((x, i, a) => BM_DATOS_PEDIBLES.includes(x) && a.indexOf(x) === i),
     // La última lista de productos de UNA categoría que se mostró en texto (B2): cuántos salieron, para que «los demás» siga donde quedó y no repita.
     lista: e.lista && typeof e.lista === 'object' && typeof e.lista.cat === 'string' && /^[a-z0-9-]{1,40}$/.test(e.lista.cat) ? { cat: e.lista.cat, n: bmNumero(e.lista.n, 1000) } : { cat: '', n: 0 },
