@@ -63,7 +63,8 @@ ARGS=(--entorno "$ENTORNO" --tenant "$TENANT" --campo "$CAMPO")
 if (( CON_ESPERADO )); then ARGS+=(--esperado "$ESPERADO"); fi
 
 set +e
-( cd admin && "$NODO" scripts/plataforma/leer-config-negocio.mjs "${ARGS[@]}" 2>&1 ) | filtrar_valores "$ID_PROD" "$ID_STG"
+# Ctrl-C le llega a Node (avisa en qué punto quedó): el filtro lo ignora para que ese aviso se vea. Node corre con entorno de lista blanca.
+ejecutar_nodo_aislado scripts/plataforma/leer-config-negocio.mjs "${ARGS[@]}" 2>&1 | { trap '' INT; filtrar_valores "$ID_PROD" "$ID_STG"; }
 ESTADOS=("${PIPESTATUS[@]}")
 set -e
 exit "${ESTADOS[0]}"
