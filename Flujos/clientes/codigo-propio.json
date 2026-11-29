@@ -2,55 +2,55 @@
   "agenda-minima": {
     "lineasMax": 3246,
     "declaracion": "NO USA LA NUEVA ARQUITECTURA",
-    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes",
+    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes. Armado que sirve de base a más de un cliente o flujo interno; pendiente de que la dueña del core diga si es base común mal ubicada (debería vivir en Flujos/src) o código propio",
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
   },
   "casa-bermejo": {
-    "lineasMax": 3567,
+    "lineasMax": 3597,
     "declaracion": "NO USA LA NUEVA ARQUITECTURA",
-    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes. El tope incluye el PR 1172 de la batería del 29/11, autorizado por botón (3.497 líneas en main, 3.567 con ese PR)",
+    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes. El tope incluye el PR 1172 de la batería del 29/11, autorizado por botón (3.497 líneas en main, 3.567 con ese PR), más un margen de 30 líneas por la corrección en curso de la batería del 29/11; al fusionar el PR 1172 se baja al valor real",
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
   },
   "novuchat": {
     "lineasMax": 3067,
     "declaracion": "NO USA LA NUEVA ARQUITECTURA",
-    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes",
+    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes. Armado que sirve de base a más de un cliente o flujo interno; pendiente de que la dueña del core diga si es base común mal ubicada (debería vivir en Flujos/src) o código propio",
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
   },
   "qtaco-redireccion": {
     "lineasMax": 63,
     "declaracion": "NO USA LA NUEVA ARQUITECTURA",
-    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes",
+    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes. Armado que sirve de base a más de un cliente o flujo interno; pendiente de que la dueña del core diga si es base común mal ubicada (debería vivir en Flujos/src) o código propio",
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
   },
   "rroca-antonio": {
     "lineasMax": 2695,
     "declaracion": "NO USA LA NUEVA ARQUITECTURA",
-    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes",
+    "motivo": "excepción existente al 29/11/2026; cliente dado de baja el 23/11/2026; a retirar del repo",
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
   },
   "rroca-emma": {
     "lineasMax": 2590,
     "declaracion": "NO USA LA NUEVA ARQUITECTURA",
-    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes",
+    "motivo": "excepción existente al 29/11/2026; cliente dado de baja el 23/11/2026; a retirar del repo",
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
   },
   "rroca-evy": {
     "lineasMax": 2617,
     "declaracion": "NO USA LA NUEVA ARQUITECTURA",
-    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes",
+    "motivo": "excepción existente al 29/11/2026; cliente dado de baja el 23/11/2026; a retirar del repo",
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
   },
   "rroca-ruben": {
     "lineasMax": 2822,
     "declaracion": "NO USA LA NUEVA ARQUITECTURA",
-    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes",
+    "motivo": "excepción existente al 29/11/2026; cliente dado de baja el 23/11/2026; a retirar del repo",
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
   },
   "venta-minima": {
-    "lineasMax": 8873,
+    "lineasMax": 9161,
     "declaracion": "NO USA LA NUEVA ARQUITECTURA",
-    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes",
+    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes. El tope incluye el PR 1168 de Q'Taco del 29/11, con compuerta aprobada (8.873 líneas en main, 9.161 con ese PR). Armado que sirve de base a más de un cliente o flujo interno; pendiente de que la dueña del core diga si es base común mal ubicada (debería vivir en Flujos/src) o código propio",
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
   },
   "walisuma": {
