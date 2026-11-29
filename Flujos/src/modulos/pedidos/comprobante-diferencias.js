@@ -9,7 +9,7 @@ function cdTextoComprobanteConDiferencias(dif, salio, usted) {
     : (f.length === 1 ? 'Recibí tu comprobante. Veo una diferencia con tu pedido: ' + lista + '.' : 'Recibí tu comprobante. Veo diferencias con tu pedido.');
   const cola = salio === true ? 'Ya lo pasé a recepción para que lo revise; también puedes escribirle con el botón.'
     : (salio === 'repetido' ? 'Recepción ya recibió mi aviso anterior; también puedes escribirle con el botón.' : 'No pude avisar a recepción; escríbele directo con el botón.');
-  const t = cabeza + ' ' + cola;
+  const t = cabeza + '\n\n' + cola; // Estándar 3.1: la cabeza (2 oraciones) y la cola van en párrafos separados; el texto sigue nombrando TODAS las diferencias.
   if (usted !== true) return t;
   return t.replace(/\btus\b/g, 'sus').replace(/\btu\b/g, 'su').replace(/\bpuedes\b/g, 'puede').replace(/\bescríbele\b/g, 'escríbale');
 }

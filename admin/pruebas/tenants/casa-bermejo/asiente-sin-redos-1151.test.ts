@@ -1,0 +1,52 @@
+/**
+ * REVISIÓN ÚNICA DE #1151, ronda 1 (bloqueo a): ReDoS en `BM_ASIENTO_COMPLETO`. La rama «deme/dame/ponme/pon <cantidad>(<cantidad>)?» dentro del grupo repetido era exponencial
+ * (`'pon un un '.repeat(k)` multiplicaba el tiempo ×4 cada 20 caracteres). Se llega con pedido vacío y una oferta previa, así que cualquier cliente podía atascar el flujo.
+ * Se prueba NEGANDO: el texto hecho para atascar responde rápido y devuelve «no es asentimiento»; los asentimientos reales siguen armando y los rechazos no.
+ */
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { cargarFuente } from '../../core/fuente-vm';
+
+const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '../../../../Flujos/clientes/casa-bermejo/src/lib');
+const B = cargarFuente<Record<string, (t: string) => any>>([join(RAIZ, 'bm.js'), join(RAIZ, 'bm-venta.js')], ['bmAsiente', 'bmSinConfirmacion']);
+
+describe('bmAsiente: sin ReDoS y sin perder los asentimientos reales', () => {
+  it('«pon un un » repetido 150 veces (y variantes) responde en menos de 50 ms y no es asentimiento', () => {
+    for (const unidad of ['pon un un ', 'dame dos dos ', 'deme un un un ', 'ponme docena docena ']) {
+      const t = unidad.repeat(150) + 'zzz';
+      const ini = process.hrtime.bigint();
+      const r = B['bmAsiente']!(t);
+      const ms = Number(process.hrtime.bigint() - ini) / 1e6;
+      expect(r, unidad).toBe(false);
+      expect(ms, `${unidad}: ${ms} ms`).toBeLessThan(50);
+    }
+  });
+  it('un texto de más de 60 caracteres normalizados nunca es asentimiento', () => {
+    expect(B['bmAsiente']!('si '.repeat(30))).toBe(false);
+    expect(B['bmAsiente']!('la quiero ' + 'x'.repeat(80))).toBe(false);
+  });
+  it('los asentimientos reales siguen siendo asentimiento', () => {
+    for (const t of ['sí', 'si', 'sí, la quiero', 'dale', 'ok', 'la quiero', 'esa', 'deme dos', 'sí, deme dos', 'ponme una', 'quiero esa', 'la llevo']) expect(B['bmAsiente']!(t), t).toBe(true);
+  });
+  it('los rechazos y las preguntas no arman', () => {
+    for (const t of ['no la quiero', 'esa no', 'eso es muy caro', 'bueno, gracias', 'claro que no', 'dame un rato', 'sí, pero después', 'hola', '¿la quiero?']) expect(B['bmAsiente']!(t), t).toBe(false);
+  });
+});
+
+describe('bmSinConfirmacion: sin ReDoS (BM_COLA_CONFIRMA cúbica con corridas de espacios)', () => {
+  it('«a» + 1500 espacios + «x» responde en menos de 50 ms, por llamada', () => {
+    for (const t of ['a' + ' '.repeat(1500) + 'x', 'a' + ' '.repeat(4000) + 'ok', ' '.repeat(3000) + '¿ ' + ' '.repeat(3000)]) {
+      const ini = process.hrtime.bigint();
+      B['bmSinConfirmacion']!(t);
+      const ms = Number(process.hrtime.bigint() - ini) / 1e6;
+      expect(ms, `${ms} ms`).toBeLessThan(50);
+    }
+  });
+  it('la conducta no cambia: se quita la cola de confirmación', () => {
+    expect(B['bmSinConfirmacion']!('mi dirección es Av. Busch 123, está bien?')).toBe('mi dirección es Av. Busch 123');
+    expect(B['bmSinConfirmacion']!('billetera, ok?')).toBe('billetera');
+    expect(B['bmSinConfirmacion']!('¿correcto?')).toBe('');
+    expect(B['bmSinConfirmacion']!('quiero una billetera')).toBe('quiero una billetera');
+  });
+});

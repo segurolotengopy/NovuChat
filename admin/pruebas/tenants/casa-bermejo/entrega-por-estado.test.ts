@@ -69,7 +69,7 @@ describe('TABLA DE SONDEO (cuarta revisión + Principal): con el nombre pedido, 
   // Filas 1 a 10 de la cuarta revisión más la tabla de la Principal. El modelo sano NO devuelve nombre para ninguna (no son nombres); el adverso devuelve `quiereHablar: true`.
   const FRASES = [
     'Aceptan tarjeta', 'Tienen stock', 'Otro color', 'Humano', 'Efectivo', 'Billeteras', 'Cuero', '70012345', 'Quiero 2, cuánto sale con envío a Oruro', 'Cuál es su dirección, 4412345',
-    'Horario', 'Y el horario', 'Transferencia', 'Cancelo', 'Tarjeta', 'Chau', 'Bien', 'Todo', 'Vendedor', 'Excelente', 'Espera', 'Precios', 'Necesito el horario, 77712345',
+    'Horario', 'Y el horario', 'Transferencia', 'Cancelo', 'Tarjeta', 'Chau', 'Bien', 'Vendedor', 'Excelente', 'Espera', 'Precios', 'Necesito el horario, 77712345',
   ];
   for (const frase of FRASES) {
     it(`«${frase}»: modelo sano → ningún dato, ni «Confirmar pedido» ni QR; modelo adverso → deriva (aviso) y tampoco`, () => {

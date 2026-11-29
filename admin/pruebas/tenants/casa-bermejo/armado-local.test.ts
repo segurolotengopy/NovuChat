@@ -40,7 +40,7 @@ const base = (): J => ({
 /** Todo sustituido salvo la URL del verificador interno, que queda como marcador (solo se acepta el marcador o la constante exacta `URL_VERIFICADOR_INTERNO`). */
 const completo = (): J => {
   const d = base();
-  Object.assign(d['configBase'] as J, { numeroRecepcion: '591' + '7123' + '4567', contactoAviso: '591' + '7234' + '5678', telefonosDePrueba: '591' + '7345' + '6789', costoDeEntrega: 'A convenir' });
+  Object.assign(d['configBase'] as J, { enlaceCatalogo: 'https://catalogo.ejemplo.com/tienda', numeroRecepcion: '591' + '7123' + '4567', contactoAviso: '591' + '7234' + '5678', telefonosDePrueba: '591' + '7345' + '6789', costoDeEntrega: 'A convenir' });
   d['credenciales'] = Object.fromEntries(['ingesta', 'graph', 'graphPrueba', 'entradaPrueba', 'gemini', 'geminiPrueba', 'catalogo', 'catalogoPrueba'].map((c) => [c, `Credencial de ensayo ${c}`]));
   d['receptor'] = { ruta: RUTA, wabaIdEsperado: WABA };
   d['pruebaRuta'] = 'prueba_ruta_0001';
