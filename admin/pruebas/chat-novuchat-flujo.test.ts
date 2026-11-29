@@ -49,6 +49,8 @@ const HORA = 60 * MIN;
 const CIERRE_RUBRO = '¿Te gustaría ver nuestros planes? 🤝';
 const CIERRE_PRECIOS = '¿Te gustaría hablar con alguien de nuestro equipo para evaluar juntos qué plan es el ideal para empezar? 🤝';
 const digitos = (s: unknown): string => String(s ?? '').replace(/\D/g, '');
+/** El cuerpo con los párrafos (Estándar 3.1) vuelto a una línea: compara el CONTENIDO de lo que sale sin depender de dónde se partió. */
+const plano = (s: string): string => s.replace(/\s+/g, ' ').trim();
 
 // La consola de NovuChat de ejemplo. Trae rubros VIEJOS a propósito (los de la consola NO se usan: este chat tiene los suyos) y topes de conversaciones en `incluye` (nunca deben salir).
 const PLANES: J[] = [
@@ -1153,7 +1155,7 @@ describe('nombre y empresa: «Nombre, Empresa» en un mensaje, solo nombre, solo
     const t = j.texto('Me llamo Ana Pérez');
     expect(fichaDe(w, MAMA)!['nombre']).toBe('Ana Pérez');
     expect(fichaDe(w, MAMA)!['empresa']).toBe('');
-    expect(t.aMi[0]!.cuerpo).toMatch(/Ya anoté tu nombre\. ¿Y cómo se llama tu negocio\?/);
+    expect(plano(t.aMi[0]!.cuerpo)).toMatch(/Ya anoté tu nombre\. ¿Y cómo se llama tu negocio\?/);
   });
   it('solo la empresa («Panadería Luna»): se anota y se pregunta el nombre', () => {
     const w = crear();
@@ -1162,7 +1164,7 @@ describe('nombre y empresa: «Nombre, Empresa» en un mensaje, solo nombre, solo
     const t = j.texto('Panadería Luna');
     expect(fichaDe(w, MAMA)!['empresa']).toBe('Panadería Luna');
     expect(fichaDe(w, MAMA)!['nombre']).toBe('');
-    expect(t.aMi[0]!.cuerpo).toMatch(/Ya anoté el nombre de tu negocio\. ¿Y cómo te llamas\?/);
+    expect(plano(t.aMi[0]!.cuerpo)).toMatch(/Ya anoté el nombre de tu negocio\. ¿Y cómo te llamas\?/);
   });
   it('una respuesta que no es ni nombre ni negocio («después te cuento») no se anota y NO se vuelve a pedir (una sola vez): recibe la cortesía', () => {
     const w = crear();
@@ -2123,7 +2125,7 @@ describe('ajustes del 09/10 (R1 a R6): la conversación real, el orden del pedid
     const base = w.modelo.llamadas.length + w.modelo.reintentos.length;
     w.modelo.con = (_c: J, n: number) => dice(n === base + 1 ? INVENTA : BUENA);
     const t = j.texto('Sería cobros con qr');
-    expect(t.aMi[0]!.cuerpo.startsWith(BUENA)).toBe(true); // (es la primera respuesta a la explicación: el pedido del nombre va al final, en el mismo mensaje)
+    expect(plano(t.aMi[0]!.cuerpo).startsWith(plano(BUENA))).toBe(true); // (es la primera respuesta a la explicación: el pedido del nombre va al final, en el mismo mensaje)
     expect(w.modelo.reintentos).toHaveLength(1);
     // la causa que se le dice al modelo en el reintento
     const reintento = JSON.stringify((w.modelo.reintentos[0]!.cuerpo as J)['contents']);
@@ -2294,7 +2296,7 @@ describe('ajustes del 09/10 (R1 a R6): la conversación real, el orden del pedid
     const MISMO = 'NovuChat atiende tu WhatsApp en segundos, agenda citas sin cruces y te ayuda a no perder ventas fuera de horario, todos los días de la semana. ' + CIERRE_RUBRO;
     w.modelo.con = dice(MISMO);
     const a = j.texto('Cuéntame cómo funciona el agendamiento con Google Calendar para mi consultorio').aMi[0]!;
-    expect(a.cuerpo).toBe(MISMO);
+    expect(plano(a.cuerpo)).toBe(MISMO);
     const antes = w.modelo.reintentos.length;
     const b = j.texto('Cuéntame cómo funciona el agendamiento con Google Calendar para mi consultorio otra vez').aMi[0]!;
     expect(w.modelo.reintentos.length - antes).toBe(1);
@@ -2401,7 +2403,7 @@ describe('ajustes del 09/10 (R1 a R6): la conversación real, el orden del pedid
     const OK = 'Sí, el asistente responde los 7 días de la semana, incluidos fines de semana y feriados, así que tus clientes siempre reciben una respuesta en segundos, de día y de noche. ¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝';
     w.modelo.con = dice(OK);
     const t = j.texto('Y si un cliente escribe un domingo a las tres de la mañana, ¿qué pasa?');
-    expect(t.aMi[0]!.cuerpo).toBe(OK.replace('¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝', '¿Te gustaría hablar con alguien de nuestro equipo? 🤝')); // (el modelo ofreció al equipo: se conserva esa oferta con su botón y se quita la de los planes, que no lleva)
+    expect(plano(t.aMi[0]!.cuerpo)).toBe(OK.replace('¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝', '¿Te gustaría hablar con alguien de nuestro equipo? 🤝')); // (el modelo ofreció al equipo: se conserva esa oferta con su botón y se quita la de los planes, que no lleva)
     expect(w.modelo.reintentos).toHaveLength(0);
     // rechazado dos veces (promete algo): ya no cae en «No estoy seguro de haberte entendido»
     w.modelo.con = dice('Te llamo yo mañana para contarte todo con calma y sin apuro, porque tu pregunta es muy interesante. ¿Te gustaría hablar con alguien de nuestro equipo? 🤝');
@@ -2461,7 +2463,7 @@ describe('ajustes del 09/10 (R1 a R6): la conversación real, el orden del pedid
       expect(e).toHaveLength(1);
       expect(veces(e[0]!.cuerpo)).toBe(1);
       expect(antesDeLaPregunta(e[0]!.cuerpo)).toBe(true);
-      expect(e[0]!.cuerpo).toContain(FRASE);
+      expect(plano(e[0]!.cuerpo)).toContain(FRASE);
       // (el tope es de 2 por ventana: las demás rutas, en otras conversaciones)
       const una = (preparar: (w: W, j: ReturnType<typeof jugar>) => void, pregunta: string): string => {
         const w2 = crear();
@@ -3153,7 +3155,7 @@ describe('los botones por turno: «Ver planes» con interés, «Hablar con el eq
       const llamadas = w.modelo.llamadas.length;
       const e = j.texto(q).aMi[0]!;
       expect(w.modelo.llamadas, q).toHaveLength(llamadas);
-      expect(e.cuerpo, q).toContain(FRASE);
+      expect(plano(e.cuerpo), q).toContain(FRASE);
       expect(e.cuerpo, q).not.toMatch(/hablar con alguien de nuestro equipo|Lo revisamos contigo/i); // (Andres, 23/10) sin invitación ni botón
       expect(e.cuerpo, q).not.toMatch(/coexisten|certificad|ver nuestros planes/i);
       expect(idsBotones(e), q).toEqual([]);
@@ -3181,7 +3183,7 @@ describe('los botones por turno: «Ver planes» con interés, «Hablar con el eq
     j.boton('equipo');
     j.texto('Ana de Salón Rosa'); // (el traspaso pide el nombre; ya contestado, la pregunta siguiente es una consulta más)
     const e = j.texto('¿Puedo usar mi número actual?').aMi[0]!;
-    expect(e.cuerpo).toContain(FRASE);
+    expect(plano(e.cuerpo)).toContain(FRASE);
     expect(idsBotones(e)).toEqual([]);
     expect(e.cuerpo).not.toMatch(/hablar con alguien de nuestro equipo/);
     // los negativos NO activan la ruta fija (siguen su camino de siempre)
@@ -3226,7 +3228,7 @@ describe('los botones por turno: «Ver planes» con interés, «Hablar con el eq
     // (el nombre y el negocio se conservan y la pregunta recibe la respuesta fija)
     expect(String(fichaDe(p.w, MAMA)!['nombre'])).toMatch(/Ana/);
     expect(String(fichaDe(p.w, MAMA)!['empresa'])).toMatch(/Panadería Sol/);
-    expect(ep.cuerpo).toContain(FRASE);
+    expect(plano(ep.cuerpo)).toContain(FRASE);
   });
   it('las preguntas de descubrimiento que mencionan al equipo o a una persona NO ofrecen al equipo: sin botón, y el «Sí» no deriva ni gasta una plantilla', () => {
     const BASE = CAL.replace(Q, '') + ' ';
@@ -4823,5 +4825,192 @@ describe('campaña saliente: correcciones de la revisión del #1140 (el servidor
       expect(t.mensajes).toHaveLength(1);
       expect(w.hoja.filas).toHaveLength(0);
     });
+  });
+});
+
+// ------------------------------------------------------------------------------ Estándar 3.1: los párrafos (pieza común `ctParrafos`, incluida tal cual en «Armar mensajes»)
+describe('Estándar 3.1: todo texto al cliente sale en párrafos (UN mensaje, 0 mensajes agregados)', () => {
+  const SETUP = '¡Claro! 😊 Setup estándar USD 65, pago único (configuración llave en mano y conexión a Meta). Planes mensuales (Impulso, Crecimiento, Pro) desde USD 25. Todos incluyen las funciones clave que necesites (agendamiento inteligente, cierre de ventas con catálogo y pagos por QR, o captación de clientes con resumen automático).';
+  const LARGO = 'Con gusto te cuento cómo funciona. NovuChat atiende tu WhatsApp todo el día y responde en segundos a cada cliente. Agenda las citas sin cruces en tu calendario. Te deja un resumen de cada conversación en tu consola. ¿Quieres que lo veamos con un ejemplo de tu rubro?';
+  /** Hola (lista) y luego un texto libre contestado por el modelo con `dicho`. Devuelve lo que salió al cliente en ese último turno. */
+  const conModelo = (dicho: string): { t: T; w: W } => {
+    const w = crear();
+    const j = jugar(w, MAMA, { sinPropiedades: true });
+    w.modelo.con = dice(PITCH);
+    j.texto('Hola');
+    j.texto('Quiero más información');
+    w.modelo.con = dice(dicho);
+    return { t: j.texto('?'), w };
+  };
+  /** La pieza común, cargada desde su fuente (sin copiarla) para probarla sola. */
+  // Se cuenta con la MISMA partición que usa el vigilante común (`ctOraciones`): quien reparte y quien mide no discrepan («¡Claro!» no es una oración aparte).
+  const oraciones = (p: string): number => (vm.runInNewContext(`${readFileSync(join(AQUI, '../../Flujos/src/core/texto/parrafos.js'), 'utf8')}\nctOraciones`) as (b: string) => string[])(p).length;
+  const ctParrafos = (t: string): string => vm.runInNewContext(`${readFileSync(join(AQUI, '../../Flujos/src/core/texto/parrafos.js'), 'utf8')}\nctParrafos`)(t) as string;
+
+  it('los dos mensajes exactos de la medición salen con 2 oraciones por párrafo como máximo y en UN solo mensaje', () => {
+    // 1) El FIJO: el texto de «Ver planes» (setup, planes y funciones), que arma el código.
+    const w = crear();
+    const j = jugar(w, MAMA, { sinPropiedades: true });
+    w.modelo.con = dice(EXPLICA_GASTRO, { rubro: 'retail' });
+    j.texto('Hola');
+    j.lista('rubro:retail');
+    j.boton('planes');
+    w.modelo.con = dice(EXPLICA_GASTRO, { rubro: 'retail', nombre: 'Ana Pérez', empresa: 'Tienda Uno' });
+    const planes = j.texto('Ana Pérez, Tienda Uno');
+    expect(planes.aMi).toHaveLength(1);
+    const cp = planes.aMi[0]!.cuerpo;
+    expect(cp).toContain('Setup estándar USD 65, pago único');
+    expect(cp).toContain('\n\n');
+    // Estándar 2.1: el listado de precios sale con una viñeta por frase (setup y planes mensuales), con las MISMAS cifras
+    expect(cp.split('\n').filter((l) => l.startsWith('• '))).toEqual([
+      '• Setup estándar USD 65, pago único (configuración llave en mano y conexión a Meta).',
+      '• Planes mensuales (Impulso, Crecimiento, Pro) desde USD 25.',
+    ]);
+    expect(cp.match(/USD \d+/g)).toEqual(['USD 65', 'USD 25']);
+    for (const p of cp.split('\n\n')) expect(oraciones(p), `«${p}»`).toBeLessThanOrEqual(2);
+    expect(cp.replace(/\s+/g, ' ')).toBe(ctParrafos(cp).replace(/\s+/g, ' '));
+    expect(cp.replace(/\s+/g, ' ')).toContain(SETUP.replace('¡Claro! 😊 ', '').split('. ')[0]!);
+    // 2) El del MODELO: el texto largo, partido y con su pregunta final aparte.
+    const { t, w: w2 } = conModelo(LARGO);
+    expect(t.aMi).toHaveLength(1);
+    const cuerpo = t.aMi[0]!.cuerpo;
+    expect(cuerpo, 'se partió en párrafos').toContain('\n\n');
+    for (const p of cuerpo.split('\n\n')) expect(oraciones(p), `«${p}»`).toBeLessThanOrEqual(2);
+    expect(cuerpo.replace(/\s+/g, ' ').startsWith(LARGO)).toBe(true);
+    expect(w2.turnos.reduce((n, x) => n + x.aMi.length, 0)).toBe(3); // el saludo, el pitch y este: nada de más
+  });
+  it('0 mensajes agregados: un texto partido manda la MISMA cantidad de mensajes que uno ya partido por el modelo', () => {
+    const un = conModelo('Con gusto te cuento más sobre NovuChat y cómo ayuda a tu negocio.\n\n¿Quieres que lo veamos con un ejemplo de tu rubro?');
+    const varios = conModelo(LARGO);
+    expect(varios.t.mensajes.length).toBe(un.t.mensajes.length);
+    expect(varios.t.aMi).toHaveLength(1);
+    expect(varios.t.aMi[0]!.cuerpo.split('\n\n').length).toBeGreaterThan(1);
+  });
+  it('un precio del modelo que no está en los datos sigue siendo rechazado (las cifras salen de la consola, no del modelo)', () => {
+    const { t } = conModelo('El plan Pro cuesta USD 999 al mes y la instalación cuesta USD 1500 de una sola vez, para que tus clientes reciban atención en segundos. ¿Quieres que sigamos viendo cómo funciona?');
+    expect(t.aMi).toHaveLength(1);
+    expect(t.aMi[0]!.cuerpo).not.toMatch(/999|1500/);
+  });
+  /** Oraciones de `largo` caracteres (la última ajustada) que suman EXACTAMENTE `total` con sus espacios; sin cifras ni enlaces. */
+  const oracionesDe = (n: number, largo: number, total: number): string => {
+    const una = (k: number, l: number): string => `Dato ${'abcdefghij'[k % 10]}${'klmnopqrst'[Math.floor(k / 10) % 10]} sobre el servicio `.repeat(20).slice(0, l - 1).trimEnd().padEnd(l - 1, 'x') + '.';
+    const lista = Array.from({ length: n }, (_, k) => una(k, largo));
+    lista[n - 1] = una(n - 1, total - (lista.slice(0, -1).join(' ').length + 1));
+    return lista.join(' ');
+  };
+  /** `conParrafos` TAL COMO está en el nodo armado (se extrae del JSON versionado y corre con la pieza común): así el tope, el respaldo y el destinatario se prueban sobre el código real. */
+  const conParrafosDelNodo = (m: J): J => {
+    const js = String((PRODUCCION.nodes.find((n) => n.name === 'Armar mensajes')!.parameters as J)['jsCode']);
+    const ini = js.indexOf('const conParrafos = ');
+    const fin = js.indexOf('\nconst aItems', ini);
+    expect(ini, 'el nodo trae conParrafos').toBeGreaterThan(-1);
+    const fuente = readFileSync(join(AQUI, '../../Flujos/src/core/texto/parrafos.js'), 'utf8');
+    return (vm.runInNewContext(`${fuente}\n${js.slice(ini, fin)}\nconParrafos`) as (x: J) => J)(clonar(m));
+  };
+  const textoDe = (cuerpo: string): J => ({ para: 'cliente', texto: cuerpo, respaldo: cuerpo, payload: { type: 'text', text: { preview_url: true, body: cuerpo } } });
+  const interactivoDe = (cuerpo: string, respaldo: string): J => ({ para: 'cliente', texto: cuerpo, respaldo, payload: { type: 'interactive', interactive: { type: 'button', body: { text: cuerpo } } } });
+  it('el tope de Meta manda (texto, 4000): si partido en párrafos pasaría de 4000, sale SIN partir, intacto', () => {
+    const largo = oracionesDe(20, 199, 3996);
+    expect(largo.length).toBe(3996);
+    expect(ctParrafos(largo).length).toBeGreaterThan(4000); // (la premisa: partirlo lo pasaría del tope)
+    const r = conParrafosDelNodo(textoDe(largo));
+    expect(((r['payload'] as J)['text'] as J)['body']).toBe(largo);
+    expect(r['texto']).toBe(largo);
+    // contraprueba: con holgura sí se parte
+    expect(((conParrafosDelNodo(textoDe(oracionesDe(20, 150, 2990)))['payload'] as J)['text'] as J)['body'] as string).toContain('\n\n');
+  });
+  it('el tope de Meta manda (interactivo, 1024): si partido en párrafos pasaría de 1024, sale SIN partir, y su respaldo también', () => {
+    const largo = oracionesDe(9, 113, 1024);
+    expect(largo.length).toBe(1024);
+    expect(ctParrafos(largo).length).toBeGreaterThan(1024);
+    const respaldo = `${largo}\nEscribe «equipo» para hablar con alguien de nuestro equipo.`;
+    const r = conParrafosDelNodo(interactivoDe(largo, respaldo));
+    expect((((r['payload'] as J)['interactive'] as J)['body'] as J)['text']).toBe(largo);
+    expect(r['texto']).toBe(largo);
+    expect(r['respaldo']).toBe(respaldo);
+  });
+  it('el respaldo en texto de un interactivo que sí se parte sale partido también, con su cola intacta', () => {
+    const cuerpo = LARGO;
+    const cola = '\nEscribe «equipo» para hablar con alguien de nuestro equipo.';
+    const r = conParrafosDelNodo(interactivoDe(cuerpo, cuerpo + cola));
+    const partido = (((r['payload'] as J)['interactive'] as J)['body'] as J)['text'] as string;
+    expect(partido).toContain('\n\n');
+    expect(r['respaldo']).toBe(partido + cola);
+    expect(r['texto']).toBe(partido);
+    for (const p of String(r['respaldo']).split('\n\n')) expect(oraciones(p.replace(cola, '')), `«${p}»`).toBeLessThanOrEqual(2);
+  });
+  it('un aviso a recepción largo (varias oraciones) NO se parte: solo se parte lo que sale al cliente', () => {
+    const aviso = 'Aviso a recepción: hay un cliente nuevo. Pidió hablar con el equipo. Dejó su nombre y su negocio. Conviene escribirle pronto. Tiene interés en los planes.';
+    const r = conParrafosDelNodo({ ...textoDe(aviso), para: 'recepcion' });
+    expect(((r['payload'] as J)['text'] as J)['body']).toBe(aviso);
+    expect(r['texto']).toBe(aviso);
+    // y el mismo texto dirigido al cliente sí se parte (la prueba distingue el destinatario)
+    expect(((conParrafosDelNodo(textoDe(aviso))['payload'] as J)['text'] as J)['body'] as string).toContain('\n\n');
+  });
+  it('el respaldo en texto de un interactivo largo también sale en párrafos (máximo 2 oraciones por párrafo)', () => {
+    const w = crear();
+    const j = jugar(w, MAMA, { sinPropiedades: true });
+    w.modelo.con = dice(PITCH);
+    j.texto('Hola');
+    j.texto('Quiero más información');
+    w.modelo.con = dice(LARGO);
+    w.graph.falla = (payload) => payload['type'] === 'interactive'; // Meta rechaza el interactivo: sale el respaldo en texto
+    const t = w.mundo.turno(valorMeta(mTexto('?'), MAMA), { tolerarFallo: true });
+    const respaldo = t.mensajes.filter((e) => e.a === MAMA && e.tipo === 'text');
+    expect(respaldo).toHaveLength(1);
+    const c = respaldo[0]!.cuerpo;
+    expect(c.startsWith('Con gusto te cuento cómo funciona.')).toBe(true);
+    expect(c).toContain('\n\n');
+    const cuerpoDelTexto = c.split('\n').filter((l) => l !== '')[0] ?? '';
+    expect(cuerpoDelTexto.length).toBeGreaterThan(0);
+    for (const p of c.split('\n\n')) expect(oraciones(p), `«${p}»`).toBeLessThanOrEqual(2);
+  });
+  it('un aviso a recepción largo NO se parte: ni la plantilla ni su respaldo en texto llevan párrafos', () => {
+    const w = crear();
+    const j = jugar(w, MAMA, { sinPropiedades: true });
+    w.modelo.con = dice(PITCH);
+    j.texto('Hola');
+    w.graph.falla = (payload) => payload['type'] === 'template'; // la plantilla a recepción falla: sale su respaldo en texto
+    const t = w.mundo.turno(valorMeta(mBoton('equipo', 'x'), MAMA), { tolerarFallo: true });
+    const aRec = t.mensajes.filter((e) => e.a === REC);
+    expect(aRec.length).toBeGreaterThan(0);
+    for (const e of aRec) {
+      expect(e.cuerpo, 'a recepción').not.toContain('\n\n');
+      expect(JSON.stringify(e.payload), 'a recepción').not.toContain('\\n\\n');
+    }
+  });
+  it('un texto ya bien partido no cambia', () => {
+    const bien = 'Con gusto te cuento cómo funciona. NovuChat atiende tu WhatsApp todo el día.\n\nAgenda las citas sin cruces en tu calendario.\n\n¿Quieres que lo veamos con un ejemplo de tu rubro?';
+    const { t } = conModelo(bien);
+    expect(t.aMi[0]!.cuerpo.startsWith(bien)).toBe(true);
+    expect(t.aMi[0]!.cuerpo.slice(0, bien.length)).toBe(bien);
+  });
+  it('una lista con viñetas no se rompe', () => {
+    const lista = 'Mira lo que hace NovuChat por tu negocio:\n• Agenda las citas sin cruces en tu calendario\n• Responde en segundos a cada cliente\n¿Quieres que lo veamos con un ejemplo de tu rubro?';
+    const { t } = conModelo(lista);
+    expect(t.aMi[0]!.cuerpo).toContain('• Agenda las citas sin cruces en tu calendario\n• Responde en segundos a cada cliente');
+  });
+  it('un precio decimal y las abreviaturas no se parten (la pieza común no corta «1.500» ni «Sr.»)', () => {
+    const c = ctParrafos('El Sr. Pérez paga USD 1.500 al mes y 2.5 por cada extra. El plan Pro incluye todo. ¿Quieres verlo?');
+    expect(c).toContain('Sr. Pérez');
+    expect(c).toContain('USD 1.500 al mes y 2.5 por cada extra');
+    expect(c.split('\n\n').length).toBeGreaterThan(1);
+  });
+  it('un enlace no se parte aunque tenga puntos y barras', () => {
+    const c = ctParrafos('Mira www.novuchat.com/planes.html y https://novuchat.com/a.b?x=1.5 para más detalle. Es muy simple. Escríbenos cuando quieras. ¿Te animas?');
+    expect(c).toContain('www.novuchat.com/planes.html');
+    expect(c).toContain('https://novuchat.com/a.b?x=1.5');
+  });
+  it('el nodo «Armar mensajes» INCLUYE `ctParrafos` tal cual desde su fuente (no una copia), en los dos flujos', () => {
+    const fuente = readFileSync(join(AQUI, '../../Flujos/src/core/texto/parrafos.js'), 'utf8').trimEnd();
+    for (const flujo of [PRODUCCION, PRUEBA]) {
+      for (const n of flujo.nodes.filter((x) => x.name === 'Armar mensajes' || x.name === 'Replanificar mensajes')) expect(String((n.parameters as J)['jsCode'])).toContain(fuente);
+    }
+  });
+  it('la lista de rubros no cambia: sus títulos y descripciones no llevan saltos nuevos', () => {
+    const w = crear();
+    const t = jugar(w, MAMA, { sinPropiedades: true }).texto('Hola');
+    expect(filasDe(t.aMi[0]!)).toHaveLength(7);
+    for (const f of filasDe(t.aMi[0]!)) expect(`${String(f['title'])}${String(f['description'])}`).not.toContain('\n');
   });
 });
