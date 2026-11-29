@@ -1283,7 +1283,7 @@ function bmPreguntaDeTienda(crudo, enCurso) {
   const base = String(crudo === undefined || crudo === null ? '' : crudo);
   // Se corta en puntuación, en COMA (séptima ronda: «pásenme la ubicación, quiero comprar una billetera») y en un « y » seguido de otra pregunta de tienda. Un tramo que termina en coma y es solo el sustantivo («Dirección, Av Sucre…») no es una pregunta:
   // sin un verbo de pedir ni un interrogativo, la coma lo une a lo que sigue (dato del cliente).
-  const trozos = base.split(/([?¿!.;\n,]+|\s+y\s+(?=(?:a qu[eé] hora|hasta qu[eé] hora|qu[eé] horario|el horario|d[oó]nde|c[oó]mo llego|la direcci[oó]n|la ubicaci[oó]n|su direcci[oó]n|su ubicaci[oó]n)\b))/i);
+  const trozos = base.split(/([?¿!.;\n,]+|\s+y\s+(?=(?:a qu[eé] hora|hasta qu[eé] hora|qu[eé] horario|el horario|d[oó]nde|c[oó]mo llego|la direcci[oó]n|la ubicaci[oó]n|su direcci[oó]n|su ubicaci[oó]n|en qu[eé] horarios?|en qu[eé] horas?)\b))/i);
   const frases = [];
   for (let i = 0; i < trozos.length; i += 2) {
     const texto = (trozos[i] || '').trim();
@@ -1848,6 +1848,14 @@ function bmResolverModelo(c) {
   const j0 = cnJsonDeGemini(c.modeloResp);
   if (!j0) return bmDerivar(c, 'modelo_caido');   // un error REAL de la llamada (sin respuesta, JSON inválido)
   const antes = vcLineas(f.carrito, c.vendibles).lineas;
+  // F3-A: una línea del pedido que dejó de estar disponible NO se descarta en silencio: el turno dice qué pieza ya no está disponible (con su nombre del catálogo, si lo trae) y el resumen muestra el total nuevo.
+  const perdidas = f.carrito.filter((l) => !c.vendibles.some((v) => v.id === l.id));
+  let avisoPerdidas = '';
+  if (perdidas.length) {
+    const ag = c.respCatalogo ? bmAgotados(c.respCatalogo, c.vendibles) : [];
+    const nombres = perdidas.map((l) => { const a = ag.find((x) => x.id === l.id); return a ? '"' + a.nombre + '"' : ''; }).filter((x) => x !== '');
+    avisoPerdidas = nombres.length ? nombres.join(', ') + (nombres.length === 1 ? ' ya no está disponible y quedó fuera de tu pedido.' : ' ya no están disponibles y quedaron fuera de tu pedido.') : 'Una pieza de tu pedido ya no está disponible y quedó fuera.';
+  }
   // REGLA ÚNICA (la dueña, undécima ronda del #1142): con el pedido VACÍO ni el texto ni las MARCAS del modelo deciden nada. Se ignoran su texto, su `entrega`, su `quiereHablar` (el pedido real de una persona lo decide `bmQuiereHablar`, por código, en «Decidir turno») y toda línea cuya pieza el CÓDIGO no encuentra nombrada en el texto del cliente (sin «No pude agregar», sin contar insistencia, sin ventana).
   // Un texto vacío del modelo NO es un error con el pedido vacío. Con un pedido en curso todo sigue como siempre.
   // `porCodigo`: la línea la propone el CÓDIGO (el toque de una fila `pro:`), no el modelo: no se filtra por lo que el cliente nombró.
@@ -1891,7 +1899,11 @@ function bmResolverModelo(c) {
     || (piezaDelCarrito && (/\b(quita\w*|saca\w*|elimin\w*|borr\w*)\b/.test(tOrden) || (/\bya no quiero (la|el|los|las|esa|ese|esas|esos)\b/.test(tOrden) && !/\b(envio|entrega|domicilio|recojo|retiro|delivery)\b/.test(tOrden))));
   // Si el modelo repite una pieza que ya estaba SIN su detalle (la nota del cliente), el detalle se conserva: repetir el carrito no borra la nota ni cuenta como un cambio del pedido.
   const conDetalle = (ls) => ls.map((l) => { const a = antes.find((x) => x.id === l.id && x.detalle); return !l.detalle && a ? Object.assign({}, l, { detalle: a.detalle }) : l; });
-  const propuestas = Array.isArray(j.lineas) && !(j.lineas.length === 0 && antes.length > 0 && !ordenVaciar) ? conDetalle(vcLineas(j.lineas, c.vendibles).lineas) : antes;
+  const propuestasModelo = Array.isArray(j.lineas) && !(j.lineas.length === 0 && antes.length > 0 && !ordenVaciar) ? conDetalle(vcLineas(j.lineas, c.vendibles).lineas) : antes;
+  // F3-A: el pedido no cambia sin una SEÑAL del cliente. Una línea que YA estaba solo se quita si el texto del cliente nombra esa pieza (buscador tolerante) o pide vaciar o cancelar; si el modelo devuelve un subconjunto sin esa señal, las líneas se conservan.
+  const nombraLinea = (id) => { const v = c.vendibles.find((x) => x.id === id); return !!v && (bmPuntuarCoincidencias(p.textoCliente, [v]) || []).length > 0; };
+  const sinSenal = Array.isArray(j.lineas) && !ordenVaciar ? antes.filter((l) => !propuestasModelo.some((x) => x.id === l.id) && !nombraLinea(l.id)) : [];
+  const propuestas = sinSenal.length ? propuestasModelo.concat(sinSenal.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '' }))) : propuestasModelo;
   let fijada = bmFijarPieza(p.textoCliente, antes, propuestas, c.vendibles);
   // El mensaje del sitio trae los códigos: esas líneas entran tal cual (con su cantidad) y el texto lo arma el código.
   const delSitio = bmLineasDelSitio(p.textoCliente, c.vendibles);
@@ -2091,7 +2103,7 @@ function bmResolverModelo(c) {
   } else if (sinRedaccion) texto = bmTextoDeEstado(lineas, entrega, cierre, c, conBoton);
   // R54: al elegir el RETIRO en este turno, el mismo mensaje trae la dirección de la tienda (dato del comercio; sin dato, nada). Con «Confirmar pedido» la dirección va en el resumen de datos.
   if (texto !== '' && comp.entrega.modo !== undefined && bmEsRetiro(comp.entrega.modo) && !conBoton) texto = texto + bmTextoRetiroEn(c);
-  return Object.assign(base, { tipo: 'modelo', precioDistinto: sitioConPreciosDistintos, texto: texto, sinRedaccion: sinRedaccion, sinPieza: sinPieza, resumen: (cambio || conBoton) && lineas.length ? vcResumen(lineas) : '', confirmable: conBoton, botonesEntrega: bmOfreceBotonesDeEntrega(lineas.length, entrega, c.mercado, c.modos, abierto), pide: texto !== '' ? pendientes : [], sinAvance: sinAvance, fallos: fallos, listaCategorias: listaCats && sinPieza, remiteCatalogo: remite, ofrecidos: ofrecidasPorTolerancia.length ? ofrecidasPorTolerancia : (lineas.length === 0 && /^Tenemos (?!piezas de)/.test(texto) ? bmIdsOfrecidos(p.textoCliente, c.vendibles) : [])  });
+  return Object.assign(base, { tipo: 'modelo', precioDistinto: sitioConPreciosDistintos, texto: avisoPerdidas !== '' && texto !== '' ? avisoPerdidas + '\n\n' + texto : texto, sinRedaccion: sinRedaccion, sinPieza: sinPieza, resumen: (cambio || conBoton || avisoPerdidas !== '') && lineas.length ? vcResumen(lineas) : '', confirmable: conBoton, botonesEntrega: bmOfreceBotonesDeEntrega(lineas.length, entrega, c.mercado, c.modos, abierto), pide: texto !== '' ? pendientes : [], sinAvance: sinAvance, fallos: fallos, listaCategorias: listaCats && sinPieza, remiteCatalogo: remite, ofrecidos: ofrecidasPorTolerancia.length ? ofrecidasPorTolerancia : (lineas.length === 0 && /^Tenemos (?!piezas de)/.test(texto) ? bmIdsOfrecidos(p.textoCliente, c.vendibles) : [])  });
 }
 
 // -----------------------------------------------------------------------------
