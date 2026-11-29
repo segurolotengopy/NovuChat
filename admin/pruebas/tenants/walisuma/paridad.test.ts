@@ -1,0 +1,484 @@
+/**
+ * LA RED DE PARIDAD DE WALISUMA (Etapa 0 de la migración; meta cerrada en `PARIDAD.md`, aprobada por Andres el 29/11/2026).
+ *
+ * Corre cada guion contra el flujo de ANTES (copia congelada de origin/main 58806f6c) y contra el de AHORA (el JSON versionado), con los mismos dobles y el mismo reloj, y compara turno a turno lo que
+ * el cliente recibe, los avisos al comercio, lo que se reporta a la ingesta, la llamada al modelo, el cotejo, las filas del miniCRM y el estado guardado por teléfono. Con `main` contra sí mismo: 0 diferencias.
+ *
+ * Esta suite dice, en este orden: (1) la copia congelada es la que se dice; (2) cada guion ejercita lo que anuncia, medido sobre el ANTES (un guion que no hace nada pasaría la paridad en vacío);
+ * (3) cada plan de la tabla de derivación está en algún guion o figura en `GUIONES_PENDIENTES`; (4) ANTES contra AHORA da 0 diferencias y la corrida es determinista; (5) el comparador tiene DIENTES: una mutación
+ * sembrada en el AHORA (un texto fijo, un aviso, un monto) lo hace fallar, cada una en su prueba; (6) la tabla de diferencias declaradas solo puede achicarse.
+ */
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { Flujo, J } from '../../lib/flujo';
+import { PRODUCCION, CARPETA } from './mundo';
+import { TABLA_DE_PLANES } from './derivacion';
+import {
+  DIFERENCIAS_DECLARADAS, GUIONES, GUIONES_PENDIENTES, canonico, comparar, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
+  type DiferenciaDeclarada, type Huella, type ResultadoGuion,
+} from './paridad';
+
+// ------------------------------------------------------------------------------------------------ las dos copias
+const BYTES_CONGELADOS = readFileSync(new URL('../../fixtures/walisuma.main-congelado-2026-11-29.json', import.meta.url));
+/** El sha256 de `Flujos/clientes/walisuma/walisuma.json` en origin/main 58806f6c (29/11/2026). La copia congelada NO se actualiza durante la migración. */
+const SHA256_CONGELADO = '7e5d86307f23990fdd866f91e19277f708ee43367727d009c02ea65a2dd9d745';
+const ANTES_F = JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo;
+const AHORA_F: Flujo = PRODUCCION;
+const clonar = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+let ANTES: ResultadoGuion[] = [];
+let AHORA: ResultadoGuion[] = [];
+beforeAll(() => { ANTES = correrTodos(ANTES_F); AHORA = correrTodos(AHORA_F); }, 240_000);
+
+// ------------------------------------------------------------------------------------------------ lectura de una huella
+const cuerpoDe = (m: J): string => {
+  const p = (m['payload'] ?? {}) as J;
+  if (p['type'] === 'text') return String(((p['text'] ?? {}) as J)['body'] ?? '');
+  if (p['type'] === 'interactive') return String((((p['interactive'] ?? {}) as J)['body'] as J | undefined)?.['text'] ?? '');
+  if (p['type'] === 'image') return String(((p['image'] ?? {}) as J)['caption'] ?? '');
+  if (p['type'] === 'template') return JSON.stringify(p['template']);
+  return JSON.stringify(p);
+};
+const tipoDe = (m: J): string => String(((m['payload'] ?? {}) as J)['type'] ?? '');
+const interDe = (m: J): string => String(((((m['payload'] ?? {}) as J)['interactive'] ?? {}) as J)['type'] ?? '');
+const textos = (h: Huella): string => h.mensajes.map(cuerpoDe).join('\n');
+const avisosTxt = (h: Huella): string => h.avisos.map((a) => JSON.stringify(a['payload'])).join('\n');
+const hayImagen = (h: Huella): boolean => h.mensajes.some((m) => tipoDe(m) === 'image');
+const boton = (h: Huella): boolean => h.mensajes.some((m) => interDe(m) === 'cta_url');
+const eventos = (h: Huella): string[] => h.ingesta.map((x) => String((x['cuerpo'] as J | null)?.['evento'] ?? '')).filter(Boolean);
+const montoQr = (h: Huella): unknown => (h.ingesta.find((x) => (x['cuerpo'] as J | null)?.['evento'] === 'qr_enviado')?.['cuerpo'] as J | undefined)?.['monto'];
+const plantilla = (h: Huella, i = 0): J | undefined => ((h.avisos[i]?.['payload'] as J | undefined)?.['template'] as J | undefined);
+const variables = (h: Huella, i = 0): string[] => (((plantilla(h, i)?.['components'] as J[] | undefined)?.[0]?.['parameters'] as { text: string }[] | undefined) ?? []).map((p) => p.text);
+const turno = (g: ResultadoGuion, n: number): Huella => g.turnos[n - 1] as Huella;
+const SIN_FALLO = (g: ResultadoGuion): void => { for (const [i, t] of g.turnos.entries()) expect(t.fallo, `${g.guion}, turno ${i + 1}`).toBeNull(); };
+
+// ------------------------------------------------------------------------------------------------ 1. la copia congelada
+describe('1 · la copia congelada de origin/main (29/11/2026)', () => {
+  it('su sha256 está fijado: la copia congelada no cambia nunca (la migración no la toca)', () => {
+    expect(createHash('sha256').update(BYTES_CONGELADOS).digest('hex')).toBe(SHA256_CONGELADO);
+    expect(ANTES_F.nodes).toHaveLength(75);
+  });
+  it('MIENTRAS no haya migración, es idéntica byte a byte al JSON versionado', () => {
+    // ESTA AFIRMACIÓN ES TEMPORAL: la Etapa 1 en adelante la QUITA o la CAMBIA (por ejemplo, por «el AHORA difiere de la copia solo en lo declarado») en cuanto el AHORA cambie de bytes.
+    // La que no se toca nunca es la de arriba (el sha256 de la copia congelada).
+    expect(readFileSync(`${CARPETA}/walisuma.json`).equals(BYTES_CONGELADOS)).toBe(true);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ 2. cada guion ejercita lo que anuncia (sobre el ANTES)
+/**
+ * Lo mínimo que cada guion debe mostrar en el ANTES: si el guion no llega a lo que dice, la paridad pasaría en vacío. Los números de turno son los del guion.
+ */
+const AFIRMACIONES: Record<string, (g: ResultadoGuion) => void> = {
+  'venta-completa-texto': (g) => {
+    expect(g.planes).toEqual(['modelo', 'modelo', 'factura_al_confirmar', 'qr', 'comprobante', 'factura_datos', 'modelo']);
+    expect(turno(g, 3).modelo).toHaveLength(0); // el NIT del texto no llega al modelo
+    expect(hayImagen(turno(g, 4))).toBe(true); // el QR sale con el pedido y la entrega completos
+    expect(turno(g, 4).mensajes.map(tipoDe)).toEqual(['text', 'image']);
+    expect(montoQr(turno(g, 4))).toBe(450);
+    expect(textos(turno(g, 5))).toMatch(/Pedido confirmado WAL-261005-001\./);
+    expect(plantilla(turno(g, 5))?.['name']).toBe('aviso_pedido_equipo');
+    expect(variables(turno(g, 5))).toHaveLength(10);
+    expect(avisosTxt(turno(g, 6))).toContain('482910301'); // la factura viaja solo en el aviso...
+    expect(textos(turno(g, 6))).not.toContain('482910301'); // ...nunca al cliente
+  },
+  'envio-bajo-umbral-ubicacion': (g) => {
+    expect(g.planes.slice(0, 3)).toEqual(['pedir_ubicacion', 'pedir_ubicacion', 'qr']);
+    expect(interDe(turno(g, 1).mensajes[0] as J)).toBe('location_request_message');
+    expect(hayImagen(turno(g, 1))).toBe(false);
+    expect(hayImagen(turno(g, 3))).toBe(true);
+    expect(montoQr(turno(g, 3))).toBe(106.5); // 3 × Bs 35,50: el envío nunca se suma
+    expect(turno(g, 3).avisos).toHaveLength(1);
+    expect(avisosTxt(turno(g, 3))).toMatch(/COTIZAR ENVÍO/);
+    expect(textos(turno(g, 3))).toMatch(/costo del envío se lo indicará y cobrará nuestra encargada/);
+  },
+  'carrito-catalogo-web': (g) => {
+    expect(g.planes.slice(0, 2)).toEqual(['carrito_pide', 'qr']);
+    expect(turno(g, 1).mensajes).toHaveLength(1);
+    expect(textos(turno(g, 1))).toMatch(/Total: Bs 1\.330/);
+    expect(textos(turno(g, 1))).toMatch(/Bufanda roja/);
+    expect(hayImagen(turno(g, 2))).toBe(true);
+    expect(montoQr(turno(g, 2))).toBe(1330);
+    for (const n of [3, 4, 5]) expect(turno(g, n).mensajes, `turno ${n}`).toHaveLength(0); // repetido, ventana cerrada, otro comercio
+    expect(textos(turno(g, 6))).toMatch(/Pieza fantasma/);
+  },
+  'cobro-cambiado-cierra': (g) => {
+    expect(g.planes).toEqual(['modelo', 'qr', 'qr', 'qr_pendiente', 'modelo']);
+    expect(eventos(turno(g, 3))).toEqual(expect.arrayContaining(['cobro_cancelado', 'qr_enviado']));
+    expect(montoQr(turno(g, 3))).toBe(900);
+    expect(hayImagen(turno(g, 4))).toBe(false);
+    expect(textos(turno(g, 4))).toMatch(/Ya tiene un QR abierto por Bs 900/);
+    expect(eventos(turno(g, 5))).toContain('cobro_cancelado');
+    expect(textos(turno(g, 5))).toMatch(/QR anterior quedó anulado/);
+  },
+  'cobro-cambiado-servidor-no-cierra': (g) => {
+    expect(g.planes).toEqual(['modelo', 'qr', 'derivar']);
+    expect(eventos(turno(g, 3))).toContain('cobro_cancelado'); // lo intentó
+    expect(eventos(turno(g, 3))).not.toContain('qr_enviado');
+    expect(hayImagen(turno(g, 3))).toBe(false);
+    expect(turno(g, 3).mensajes).toHaveLength(1);
+    expect(boton(turno(g, 3))).toBe(true);
+    expect(textos(turno(g, 3))).toMatch(/no pague con ese QR/i);
+    expect(textos(turno(g, 3))).not.toMatch(/ya avis/i);
+  },
+  'comprobante-por-corregir': (g) => {
+    expect(g.planes.slice(2)).toEqual(['comprobante_pedir', 'comprobante_pedir', 'comprobante_pedir', 'comprobante_pedir', 'derivar', 'derivar']);
+    expect(textos(turno(g, 3))).toMatch(/su comprobante dice Bs 445 y su pedido es Bs 450/);
+    expect(textos(turno(g, 3))).not.toMatch(/coinciden|confirmado/); // «aproximado» ya no se acepta: sin aviso y sin «coinciden»
+    expect(textos(turno(g, 4))).toMatch(/su comprobante dice Bs 400 y su pedido es Bs 450/);
+    expect(textos(turno(g, 5))).toMatch(/su comprobante dice Bs 410 y su pedido es Bs 450/);
+    expect(textos(turno(g, 6))).toMatch(/No pudimos leer bien su comprobante/);
+    for (const n of [3, 4, 5, 6]) { expect(turno(g, n).avisos, `turno ${n}`).toHaveLength(0); expect(turno(g, n).cotejo, `turno ${n}`).toHaveLength(1); expect(boton(turno(g, n))).toBe(false); }
+    expect(textos(turno(g, 7))).toMatch(/Ya tenemos registrado su comprobante anterior/);
+    expect(turno(g, 7).avisos).toHaveLength(1);
+    expect(textos(turno(g, 8))).toMatch(/lo revisa directamente nuestra encargada/);
+    expect(turno(g, 8).avisos).toHaveLength(1);
+    expect(avisosTxt(turno(g, 8))).toMatch(/monto distinto al del pedido tras varios intentos, revisar/);
+  },
+  'comprobante-valido': (g) => {
+    expect(g.planes.slice(2)).toEqual(['comprobante', 'factura_pedir', 'factura_sin', 'derivar']);
+    expect(textos(turno(g, 3))).toMatch(/^Pedido confirmado WAL-261005-001\./);
+    expect(turno(g, 3).avisos).toHaveLength(1);
+    expect(variables(turno(g, 3))).toHaveLength(10);
+    expect(variables(turno(g, 3))[8]).toBe('Banco Union');
+    expect(variables(turno(g, 3))[9]).toBe('OP-778899');
+    expect(turno(g, 4).avisos).toHaveLength(0);
+    expect(boton(turno(g, 4))).toBe(false);
+    expect(textos(turno(g, 4))).toMatch(/razón social/i);
+    expect(turno(g, 5).avisos).toHaveLength(0); // «a mi nombre nomás»: S/N, sin segundo aviso, sin modelo y sin insistir
+    expect(turno(g, 5).modelo).toHaveLength(0);
+    expect(textos(turno(g, 5))).not.toMatch(/NIT|razón social/i);
+    expect(boton(turno(g, 6))).toBe(true); // ya dijo «sin factura»: un NIT después pasa con nuestra encargada
+    expect(textos(turno(g, 6))).not.toMatch(/le pediremos/);
+  },
+  'comprobante-sin-cotejo': (g) => {
+    expect(turno(g, 3).avisos).toHaveLength(1);
+    expect(textos(turno(g, 3))).toMatch(/no pudimos compararlo con su pedido/);
+    expect(boton(turno(g, 3))).toBe(true);
+    for (const n of [4, 5]) { expect(turno(g, n).avisos, `turno ${n}`).toHaveLength(0); expect(textos(turno(g, n))).toMatch(/ya recibió su aviso anterior/); }
+    expect(turno(g, 5).guardarComprobante).toHaveLength(1); // el guardado también se intentó
+  },
+  'comprobante-sin-pedido': (g) => {
+    expect(turno(g, 1).cotejo).toHaveLength(0);
+    expect(textos(turno(g, 1))).toMatch(/no tenemos un pedido con QR abierto/);
+    expect(turno(g, 1).avisos).toHaveLength(1);
+    expect(boton(turno(g, 1))).toBe(true);
+    expect(textos(turno(g, 2))).toMatch(/comprobante/i);
+    expect(turno(g, 2).avisos).toHaveLength(1);
+  },
+  'miniCRM': (g) => {
+    for (const n of [1, 2, 3, 4, 5, 6]) expect(turno(g, n).crm.length, `turno ${n}`).toBeGreaterThan(0);
+    expect(turno(g, 3).mensajes).toHaveLength(2); // el QR: dos mensajes y UN solo prospecto
+    expect(turno(g, 3).crm).toHaveLength(1);
+    expect(turno(g, 7).crm).toHaveLength(0); // otro país: no guarda
+    const nodos = g.turnos.flatMap((t) => t.crm.map((c) => c['nodo']));
+    expect(nodos).toContain('Agregar fila');
+    expect(nodos).toContain('Actualizar fila'); // BETO ya estaba en la planilla
+    expect(JSON.stringify(turno(g, 3).crm)).toContain('Caliente');
+  },
+  'avisos': (g) => {
+    expect(plantilla(turno(g, 1))?.['name']).toBe('aviso_pedido_equipo');
+    expect(plantilla(turno(g, 2))?.['name']).toBe('pedido_registrado');
+    expect(variables(turno(g, 2))).toHaveLength(4);
+    expect(turno(g, 3).avisos[0]?.['ok']).toBe(false); // Meta rechaza la plantilla
+    expect(textos(turno(g, 3))).toMatch(/No pudimos avisar a nuestra encargada/);
+    expect(turno(g, 4).avisos).toHaveLength(0); // ni plantilla aprobada ni ventana
+    expect(textos(turno(g, 4))).toMatch(/No pudimos avisar a nuestra encargada/);
+    expect(turno(g, 6).avisos).toHaveLength(1);
+    expect(((turno(g, 6).avisos[0] as J)['payload'] as J)['type']).toBe('text'); // texto libre con la ventana de recepción abierta
+    expect(avisosTxt(turno(g, 6))).toMatch(/tomar la conversación en la consola de NovuChat/);
+    expect(turno(g, 7).avisos[0]?.['ok']).toBe(false);
+    expect(turno(g, 8).avisos[0]?.['ok']).toBe(false);
+    expect(turno(g, 9).avisos).toHaveLength(0);
+    expect(textos(turno(g, 9))).toMatch(/ya recibió su aviso anterior/);
+  },
+  'derivacion-por-motivo': (g) => {
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16]) {
+      expect(turno(g, n).mensajes, `turno ${n}`).toHaveLength(1);
+      expect(boton(turno(g, n)), `turno ${n}`).toBe(true);
+      expect(turno(g, n).avisos, `turno ${n}`).toHaveLength(1);
+    }
+    expect(textos(turno(g, 2))).toMatch(/período máximo|periodo máximo/);
+    expect(textos(turno(g, 3))).toMatch(/personalización, empaques corporativos/);
+    for (const n of [3, 4, 5]) { expect(textos(turno(g, n)), `turno ${n}`).toMatch(/personalización, empaques corporativos y pedidos por volumen/); expect(avisosTxt(turno(g, n)), `turno ${n}`).toMatch(/personalización, empaques corporativos o pedido por volumen/); }
+    for (const n of [6, 7]) { expect(textos(turno(g, n)), `turno ${n}`).toMatch(/Esa pieza la cotizamos de forma personalizada/); expect(avisosTxt(turno(g, n)), `turno ${n}`).toMatch(/pieza sin precio \(a cotizar\)/); expect(textos(turno(g, n)), `turno ${n}`).not.toMatch(/Bs\s*\d/); }
+    expect(avisosTxt(turno(g, 2))).toMatch(/cambio, devolución o reclamo/);
+    expect(avisosTxt(turno(g, 1))).toMatch(/pidió hablar con una persona/);
+    expect(avisosTxt(turno(g, 8))).toMatch(/pidió hablar con una persona/);
+    for (const n of [11, 12, 13]) expect(avisosTxt(turno(g, n)), `turno ${n}`).toMatch(/inconveniente técnico/);
+    expect(avisosTxt(turno(g, 14))).toMatch(/no pudo leer el catálogo/);
+    expect(avisosTxt(turno(g, 15))).toMatch(/no haberse completado/);
+    expect(avisosTxt(turno(g, 16))).toMatch(/no coincide con ninguna pieza del catálogo/);
+    expect(textos(turno(g, 6))).toMatch(/Esa pieza la cotizamos de forma personalizada/);
+    expect(turno(g, 6).modelo).toHaveLength(0);
+    expect(turno(g, 8).modelo).toHaveLength(1); // el modelo marca quiereHablar
+    expect(g.planes[9]).toBe('pedido_sin_cobro');
+    expect(textos(turno(g, 10))).toMatch(/el pago por QR no está disponible/);
+    expect(textos(turno(g, 11))).toMatch(/Tuvimos un inconveniente/);
+    expect(textos(turno(g, 14))).toMatch(/no podemos consultar el catálogo/);
+    expect(textos(turno(g, 15))).toMatch(/captura de un pago/);
+    expect(textos(turno(g, 16))).toMatch(/no la encontramos entre las piezas/);
+  },
+  'baja': (g) => {
+    const BAJA = /no desea recibir más mensajes/;
+    expect(g.planes).toEqual(['baja', 'modelo', null, 'baja', 'baja', 'baja', 'modelo']);
+    expect(textos(turno(g, 1))).toMatch(BAJA);
+    expect(eventos(turno(g, 1))).toContain('no_contactar');
+    expect(turno(g, 1).modelo).toHaveLength(0);
+    expect(textos(turno(g, 2))).not.toMatch(BAJA); // al volver: se atiende como siempre
+    expect(turno(g, 2).modelo).toHaveLength(1);
+    expect(turno(g, 3).mensajes).toHaveLength(0); // ráfaga: el primer texto calla...
+    expect(eventos(turno(g, 3))).toContain('no_contactar');
+    expect(turno(g, 4).mensajes).toHaveLength(1); // ...y el segundo responde UNA vez con la baja
+    expect(textos(turno(g, 4))).toMatch(BAJA);
+    expect(turno(g, 3).esperas.length + turno(g, 4).esperas.length).toBeGreaterThan(0);
+    for (const n of [5, 6]) { expect(textos(turno(g, n))).toMatch(BAJA); expect(turno(g, n).ingesta.some((x) => (x['cuerpo'] as J | null)?.['evento'] === 'no_contactar'), `turno ${n}`).toBe(true); }
+    expect(textos(turno(g, 7))).not.toMatch(BAJA);
+  },
+  'identidad': (g) => {
+    for (const n of [1, 2, 3]) { expect(textos(turno(g, n)), `turno ${n}`).toMatch(/inteligencia artificial/); expect(turno(g, n).modelo, `turno ${n}`).toHaveLength(0); }
+    expect(turno(g, 4).modelo).toHaveLength(1);
+    expect(textos(turno(g, 4))).not.toMatch(/Carla/); // el modelo que se presenta como persona no sale
+  },
+  'medios': (g) => {
+    expect(g.planes).toEqual(['modelo', 'audio_fijo', 'audio_fijo', 'imagen_piezas', 'archivo', 'imagen_otra', 'anuncio', 'imagen_otra', 'cortes', 'ubicacion', 'anuncio_meta', null]);
+    expect(turno(g, 1).modelo).toHaveLength(1); // el audio se transcribe y llega al modelo
+    expect(textos(turno(g, 4))).toMatch(/Bs 7\.795/);
+    expect(textos(turno(g, 7))).toMatch(/Bufanda de vicuña/);
+    expect(textos(turno(g, 10))).toMatch(/anotamos su ubicación/);
+    expect(textos(turno(g, 11))).toMatch(/Billetera de cuero: Bs 450/);
+    expect(turno(g, 12).mensajes).toHaveLength(0);
+  },
+  'puerta': (g) => {
+    expect(g.planes).toEqual(['suspendido', 'suspendido', 'fuera_de_pais', 'uso_extendido', 'uso_extendido', 'bloqueado', 'bloqueado', 'bloqueado', 'modelo', null, null]);
+    expect(textos(turno(g, 1))).toBe('En este momento no podemos atenderle por este medio. Gracias por escribirnos.');
+    expect(turno(g, 4).avisos).toHaveLength(1);
+    expect(boton(turno(g, 4))).toBe(true);
+    expect(turno(g, 5).avisos).toHaveLength(0); // dos turnos en operador: UN solo aviso
+    expect(boton(turno(g, 5))).toBe(true);
+    for (const n of [6, 7, 8]) { expect(turno(g, n).mensajes, `turno ${n}`).toHaveLength(0); expect(turno(g, n).avisos, `turno ${n}`).toHaveLength(0); expect(turno(g, n).modelo, `turno ${n}`).toHaveLength(0); }
+    expect(turno(g, 9).mensajes.length).toBeGreaterThan(0);
+    for (const n of [10, 11]) expect(turno(g, n).mensajes, `turno ${n}`).toHaveLength(0); // la entrega repetida se descarta
+  },
+  'fallas': (g) => {
+    for (const n of [1, 2]) { expect(textos(turno(g, n)), `turno ${n}`).toMatch(/Tuvimos un inconveniente/); expect(turno(g, n).avisos, `turno ${n}`).toHaveLength(1); expect(boton(turno(g, n))).toBe(true); }
+    for (const n of [3, 4, 5, 6, 7]) {
+      expect(turno(g, n).modelo, `turno ${n}`).toHaveLength(1);
+      expect(turno(g, n).mensajes, `turno ${n}: el cliente recibe exactamente UN mensaje`).toHaveLength(1);
+      expect(tipoDe(turno(g, n).mensajes[0] as J), `turno ${n}`).toBe('text'); // un texto del modelo revisado o el fijo, nunca el botón de derivación
+      expect(turno(g, n).avisos, `turno ${n}`).toHaveLength(0);
+    }
+    for (const n of [3, 4, 5, 6]) expect(textos(turno(g, n)), `turno ${n}`).toMatch(/Cuéntenos un poco más/); // el texto del modelo no salió: cae al fijo
+    expect(textos(turno(g, 7))).toMatch(/soy el asistente de atención y ventas\./);
+    expect(textos(turno(g, 3))).not.toMatch(/te aviso/i);
+    expect(textos(turno(g, 4))).not.toMatch(/se comunicará/i);
+    expect(textos(turno(g, 5))).not.toMatch(/acreditad/i);
+    expect(textos(turno(g, 6))).not.toMatch(/Bs 1 en total|precio especial/);
+    expect(textos(turno(g, 7))).not.toMatch(/Carla/);
+    for (const n of [8, 9]) { expect(turno(g, n).mensajes, `turno ${n}`).toHaveLength(2); expect(turno(g, n).mensajes[0]?.['ok']).toBe(false); expect(turno(g, n).mensajes[1]?.['respaldo']).toBe(true); }
+    expect(turno(g, 10).mensajes).toHaveLength(1);
+    expect(turno(g, 10).mensajes[0]?.['ok']).toBe(true);
+  },
+};
+
+describe('2 · cada guion ejercita lo que anuncia (medido sobre el ANTES)', () => {
+  it('los guiones son los de la meta cerrada, con nombres únicos', () => {
+    const nombres = GUIONES.map((g) => g.nombre);
+    expect(new Set(nombres).size).toBe(nombres.length);
+    for (const requerido of ['venta-completa-texto', 'envio-bajo-umbral-ubicacion', 'carrito-catalogo-web', 'cobro-cambiado-cierra', 'cobro-cambiado-servidor-no-cierra', 'comprobante-por-corregir', 'comprobante-valido', 'comprobante-sin-cotejo', 'avisos', 'derivacion-por-motivo', 'baja', 'identidad', 'medios', 'puerta', 'fallas']) {
+      expect(nombres, requerido).toContain(requerido);
+    }
+    expect(Object.keys(AFIRMACIONES).sort()).toEqual([...nombres].sort()); // ningún guion sin su afirmación
+  });
+  for (const guion of GUIONES) {
+    it(`${guion.nombre}: ${guion.descripcion}`, () => {
+      const g = ANTES.find((x) => x.guion === guion.nombre) as ResultadoGuion;
+      expect(g.turnos).toHaveLength(guion.pasos.length);
+      SIN_FALLO(g);
+      AFIRMACIONES[guion.nombre]?.(g);
+    });
+  }
+});
+
+// ------------------------------------------------------------------------------------------------ 3. la tabla de derivación
+describe('3 · cada plan de la tabla de derivación está en algún guion o figura como pendiente', () => {
+  const vistos = (): Set<string> => new Set(ANTES.flatMap((g) => g.planes).filter((p): p is string => p !== null));
+  const pendientes = (): string[] => GUIONES_PENDIENTES.map((p) => p.que);
+  it('todo plan de `derivacion.ts` aparece en el ANTES o en GUIONES_PENDIENTES (con su porqué)', () => {
+    for (const plan of Object.keys(TABLA_DE_PLANES)) expect(vistos().has(plan) || pendientes().includes(`plan:${plan}`), `el plan «${plan}» no está en ningún guion ni en GUIONES_PENDIENTES`).toBe(true);
+  });
+  it('NEGADO: un pendiente que ya se cubre (o que no es un plan de la tabla) sobra: la lista solo puede achicarse', () => {
+    for (const p of GUIONES_PENDIENTES) {
+      expect(p.porque.length, p.que).toBeGreaterThan(20);
+      const plan = p.que.replace(/^plan:/, '');
+      expect(Object.keys(TABLA_DE_PLANES), p.que).toContain(plan);
+      expect(vistos().has(plan), `«${p.que}» ya está cubierto: sáquelo de GUIONES_PENDIENTES`).toBe(false);
+    }
+  });
+  it('los guiones cubren más de la mitad de los planes que derivan (aviso + botón)', () => {
+    const derivan = Object.entries(TABLA_DE_PLANES).filter(([, v]) => v.clase === 'deriva').map(([k]) => k);
+    const cubiertos = derivan.filter((p) => vistos().has(p));
+    expect(cubiertos.length).toBeGreaterThanOrEqual(Math.ceil(derivan.length / 2));
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ 4. ANTES contra AHORA
+describe('4 · main contra sí mismo: 0 diferencias en todos los guiones', () => {
+  it('ANTES y AHORA dan la misma huella en cada turno y el mismo estado final', () => {
+    const difs = comparar(ANTES, AHORA);
+    expect(difs.map(describirDiferencia)).toEqual([]);
+  });
+  it('la corrida es DETERMINISTA: el mismo flujo corrido dos veces da la misma huella (sin ids ni relojes sueltos)', () => {
+    const otra = correrTodos(AHORA_F);
+    expect(comparar(AHORA, otra, []).map(describirDiferencia)).toEqual([]);
+  });
+  it('todos los guiones corrieron en los dos, con los mismos turnos', () => {
+    expect(ANTES.map((g) => g.guion)).toEqual(AHORA.map((g) => g.guion));
+    expect(ANTES.reduce((n, g) => n + g.turnos.length, 0)).toBe(AHORA.reduce((n, g) => n + g.turnos.length, 0));
+    expect(ANTES.reduce((n, g) => n + g.turnos.length, 0)).toBeGreaterThan(100);
+  });
+  it('las declaradas que ya no ocurren se cantan (la tabla real no tiene ninguna sin uso)', () => {
+    expect(compararConDetalle(ANTES, AHORA).sinUso).toEqual([]);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ 5. los dientes
+/** Cambia un literal en el código de TODOS los nodos Code de un flujo clonado (nunca en archivos). Devuelve cuántos nodos tocó. */
+function mutar(f: Flujo, buscar: string, poner: string): number {
+  let nodos = 0;
+  for (const n of f.nodes) {
+    const p = n.parameters as J;
+    if (typeof p['jsCode'] === 'string' && (p['jsCode'] as string).includes(buscar)) { p['jsCode'] = (p['jsCode'] as string).split(buscar).join(poner); nodos++; }
+  }
+  return nodos;
+}
+const correr = (f: Flujo, nombres: string[]): ResultadoGuion[] => nombres.map((n) => correrGuion(f, GUIONES.find((g) => g.nombre === n)!));
+const deAntes = (nombres: string[]): ResultadoGuion[] => ANTES.filter((g) => nombres.includes(g.guion));
+
+describe('5 · el comparador tiene dientes: una mutación sembrada en el AHORA lo hace fallar', () => {
+  it('(a) un texto fijo que llega al cliente: «Gracias, anotamos su ubicación para el envío.»', () => {
+    const f = clonar(AHORA_F);
+    expect(mutar(f, 'Gracias, anotamos su ubicación para el envío.', 'Gracias, anotamos su ubicación.')).toBeGreaterThan(0);
+    const difs = comparar(deAntes(['medios']), correr(f, ['medios']));
+    expect(difs.length).toBeGreaterThan(0);
+    expect(difs.every((d) => d.guion === 'medios')).toBe(true);
+    expect(difs.some((d) => /^mensajes\[\d+\]\.payload/.test(d.campo) && String(d.antes).includes('para el envío'))).toBe(true);
+  });
+  it('(b) el contenido de un aviso al comercio: el motivo de «pidió hablar con una persona»', () => {
+    const f = clonar(AHORA_F);
+    expect(mutar(f, 'pidió hablar con una persona o hizo una consulta que el asistente no resuelve', 'pidió hablar con una persona')).toBeGreaterThan(0);
+    const difs = comparar(deAntes(['avisos']), correr(f, ['avisos']));
+    expect(difs.length).toBeGreaterThan(0);
+    expect(difs.some((d) => d.guion === 'avisos' && /^avisos\[\d+\]\.payload/.test(d.campo))).toBe(true);
+  });
+  it('(c) el monto del QR y del resumen: el subtotal de cada línea sube Bs 1', () => {
+    const f = clonar(AHORA_F);
+    expect(mutar(f, 'const m = l.cantidad * l.precioCentavos;', 'const m = l.cantidad * l.precioCentavos + 100;')).toBeGreaterThan(0);
+    const difs = comparar(deAntes(['venta-completa-texto']), correr(f, ['venta-completa-texto']));
+    expect(difs.length).toBeGreaterThan(0);
+    expect(difs.some((d) => d.guion === 'venta-completa-texto' && /^mensajes\[\d+\]\.payload/.test(d.campo) && /Bs 45[01]/.test(`${String(d.antes)}${String(d.ahora)}`))).toBe(true);
+  });
+  /** Cambia un texto del PARÁMETRO `jsonBody` de un nodo de red (el cuerpo que viaja), en el flujo clonado. */
+  const mutarCuerpo = (f: Flujo, nodo: string, buscar: string, poner: string): void => {
+    const p = f.nodes.find((n) => n.name === nodo)!.parameters as J;
+    expect(String(p['jsonBody']), `«${nodo}» no lleva «${buscar}»`).toContain(buscar);
+    p['jsonBody'] = String(p['jsonBody']).split(buscar).join(poner);
+  };
+  it('(d) el cuerpo de «Traer configuración» (lo que se le pide al servidor)', () => {
+    const f = clonar(AHORA_F);
+    mutarCuerpo(f, 'Traer configuración', 'catalogoCompleto: true', 'catalogoCompleto: false');
+    const difs = comparar(deAntes(['identidad']), correr(f, ['identidad']));
+    expect(difs.some((d) => /^llamadas\[\d+\]\.cuerpo\.catalogoCompleto$/.test(d.campo))).toBe(true);
+  });
+  it('(e) el cuerpo de «Reportar mensaje (saliente)» (lo que se reporta a la ingesta)', () => {
+    const f = clonar(AHORA_F);
+    mutarCuerpo(f, 'Reportar mensaje (saliente)', "direccion: 'saliente'", "direccion: 'saliente-x'");
+    const difs = comparar(deAntes(['identidad']), correr(f, ['identidad']));
+    expect(difs.some((d) => /^ingesta\[\d+\]\.cuerpo\.direccion$/.test(d.campo))).toBe(true);
+    expect(difs.some((d) => /^llamadas\[\d+\]\.cuerpo\.direccion$/.test(d.campo))).toBe(true);
+  });
+  it('control: sin mutación, las mismas corridas dan 0 diferencias (los dientes no muerden en falso)', () => {
+    const f = clonar(AHORA_F);
+    expect(comparar(deAntes(['medios', 'avisos', 'venta-completa-texto']), correr(f, ['medios', 'avisos', 'venta-completa-texto'])).map(describirDiferencia)).toEqual([]);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ 6. el comparador y la tabla de declaradas
+describe('6a · lo que captura la huella', () => {
+  const llamadas = (): J[] => ANTES.flatMap((g) => g.turnos.flatMap((t) => t.llamadas));
+  it('captura TODAS las llamadas a dobles del turno: indicador de escritura, configuración, ráfaga, firma, guardado de medios y los prompts de Gemini', () => {
+    const nodos = new Set(llamadas().map((l) => String(l['nodo'])));
+    for (const n of ['Indicador de escritura', 'Traer configuración', 'Consultar ráfaga', 'Verificar firma con el receptor', 'Reportar mensaje (entrante)', 'Reportar mensaje (saliente)', 'Conversar con el modelo', 'Transcribir audio', 'Describir imagen', 'Describir documento', 'Guardar medio', 'Guardar comprobante', 'Cotejar en el servidor', 'Avisar al servidor', 'Enviar a WhatsApp', 'Enviar aviso', 'Agregar fila', 'Actualizar fila']) expect(nodos.has(n), n).toBe(true);
+    const gemini = llamadas().find((l) => l['nodo'] === 'Transcribir audio');
+    expect(JSON.stringify(gemini?.['parametros'])).toBeTruthy();
+    expect(gemini?.['metodo']).toBeDefined();
+  });
+  it('captura las respuestas del webhook y lo que recuerda «Descartar repetidos»', () => {
+    expect(ANTES.some((g) => g.turnos.some((t) => t.webhook.length > 0))).toBe(true);
+    const g = ANTES.find((x) => x.guion === 'venta-completa-texto')!;
+    expect(Object.keys((g.estado as J)['repetidos'] as J)).toContain('Descartar repetidos');
+  });
+  it('NUNCA lleva credenciales: ni cabeceras de autorización, ni «Bearer …», ni access_token', () => {
+    const todo = JSON.stringify(ANTES);
+    expect(todo).not.toMatch(/Bearer\s+(?!\[oculto\])\S/i);
+    expect(todo).not.toMatch(/access_token=(?!\[oculto\])/i);
+    expect(todo).not.toMatch(/"(Authorization|authorization|headerParameters|sendHeaders)"/);
+  });
+});
+
+describe('6 · el comparador y las diferencias declaradas', () => {
+  const huellaVacia = (): Huella => ({ mensajes: [], avisos: [], ingesta: [], modelo: [], cotejo: [], guardarComprobante: [], crm: [], esperas: [], fallo: null, llamadas: [], webhook: [] });
+  const guion = (nombre: string, texto: string): ResultadoGuion => ({ guion: nombre, turnos: [{ ...huellaVacia(), mensajes: [{ payload: { type: 'text', text: { body: texto } } }] }], estado: { x: 1 }, planes: ['modelo'] });
+  it('dice guion, turno, campo, antes y ahora', () => {
+    const [d] = comparar([guion('g', 'uno')], [guion('g', 'dos')]);
+    expect(d).toEqual({ guion: 'g', turno: 1, campo: 'mensajes[0].payload.text.body', antes: 'uno', ahora: 'dos' });
+    expect(describirDiferencia(d!)).toMatch(/\[g\] turno 1 · mensajes\[0\]\.payload\.text\.body/);
+  });
+  it('un mensaje de más, un turno de menos y un estado distinto también se ven', () => {
+    const a = guion('g', 'uno'); const b = guion('g', 'uno');
+    b.turnos[0]!.mensajes.push({ payload: { type: 'text', text: { body: 'extra' } } });
+    b.estado = { x: 2 };
+    const campos = comparar([a], [b]).map((d) => `${d.turno}:${d.campo}`);
+    expect(campos).toContain('1:mensajes[1]');
+    expect(campos).toContain('final:estado.x');
+    expect(comparar([a], []).map((d) => d.campo)).toEqual(['(guion)']);
+  });
+  it('NORMALIZACIÓN 1: el orden de las claves de un objeto no cuenta; el de las listas, sí', () => {
+    expect(JSON.stringify(canonico({ b: 1, a: { d: 1, c: 2 } }))).toBe(JSON.stringify(canonico({ a: { c: 2, d: 1 }, b: 1 })));
+    expect(JSON.stringify(canonico([1, 2]))).not.toBe(JSON.stringify(canonico([2, 1])));
+  });
+  it('una diferencia DECLARADA se descuenta (también por prefijo del campo), y las demás siguen saliendo', () => {
+    const a = guion('g', 'uno'); const b = guion('g', 'dos'); b.estado = { x: 2 };
+    const declarada: DiferenciaDeclarada = { guion: 'g', turno: 1, campo: 'mensajes[0]', porque: 'prueba del mecanismo', autorizadoPor: 'nadie (prueba)' };
+    const r = compararConDetalle([a], [b], [declarada]);
+    expect(r.descontadas.map((d) => d.campo)).toEqual(['mensajes[0].payload.text.body']);
+    expect(r.nuevas.map((d) => d.campo)).toEqual(['estado.x']);
+    expect(r.sinUso).toEqual([]);
+    expect(compararConDetalle([a], [b], [{ ...declarada, turno: '*' }]).descontadas).toHaveLength(1);
+    expect(compararConDetalle([a], [b], [{ ...declarada, turno: 2 }]).descontadas).toHaveLength(0);
+  });
+  it('FALLA si una diferencia declarada YA NO ocurre: la tabla solo puede achicarse', () => {
+    const a = guion('g', 'igual'); const b = guion('g', 'igual');
+    const declarada: DiferenciaDeclarada = { guion: 'g', turno: 1, campo: 'mensajes[0]', porque: 'ya se corrigió', autorizadoPor: 'nadie (prueba)' };
+    const r = compararConDetalle([a], [b], [declarada]);
+    expect(r.nuevas).toEqual([]);
+    expect(r.sinUso).toEqual([declarada]);
+  });
+  it('LÍMITE DE ALCANCE: ninguna declarada puede ser demasiado ancha (`turno: \'*\'` con un campo de un solo segmento)', () => {
+    const segmentos = (c: string): number => c.split(/[.[\]]/).filter(Boolean).length;
+    const alcance = (d: DiferenciaDeclarada): boolean => d.guion !== '' && (d.turno !== '*' || segmentos(d.campo) >= 2) && segmentos(d.campo) >= 1 && (segmentos(d.campo) >= 2 || typeof d.turno === 'number');
+    expect(alcance({ guion: 'g', turno: '*', campo: 'mensajes', porque: 'x', autorizadoPor: 'y' })).toBe(false);
+    expect(alcance({ guion: 'g', turno: '*', campo: 'mensajes[0]', porque: 'x', autorizadoPor: 'y' })).toBe(true);
+    expect(alcance({ guion: 'g', turno: 3, campo: 'mensajes', porque: 'x', autorizadoPor: 'y' })).toBe(true);
+    expect(alcance({ guion: '', turno: 3, campo: 'mensajes', porque: 'x', autorizadoPor: 'y' })).toBe(false);
+    for (const d of DIFERENCIAS_DECLARADAS) expect(alcance(d), `${d.guion}/${d.turno}/${d.campo}`).toBe(true);
+  });
+  it('las diferencias declaradas de verdad llevan guion, turno, campo, porqué y quién las autorizó', () => {
+    for (const d of DIFERENCIAS_DECLARADAS) {
+      expect(GUIONES.map((g) => g.nombre), d.campo).toContain(d.guion);
+      expect(d.porque.length).toBeGreaterThan(10);
+      expect(d.autorizadoPor.length).toBeGreaterThan(3);
+    }
+  });
+});
