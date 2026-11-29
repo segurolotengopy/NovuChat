@@ -1,6 +1,6 @@
 /**
- * LA NOTA Y EL CONTRATO DE NOVUTIENDA (28/11/2026): 1 a 500 puntos de código, sin caracteres de control; los SALTOS DE LÍNEA y los TABULADORES se rechazan allá, así que van REEMPLAZADOS POR ESPACIO y se conserva todo el texto.
- * La nota es el texto desde «Nota:» hasta la leyenda «El precio final y el envío se confirman por WhatsApp» (o el fin del mensaje), sin arrastrar la leyenda ni líneas de producto. Sin nota, la clave `nota` se OMITE (no va vacía).
+ * LA NOTA Y EL CONTRATO DE NOVUTIENDA (28/11/2026): 1 a 500 puntos de código, sin caracteres de control; los TABULADORES y retornos de carro dentro de la línea van REEMPLAZADOS POR ESPACIO.
+ * La nota es la LÍNEA que sigue a «Nota:» (opción A de la dueña): lo que venga en otras líneas no se toma, y así una leyenda con otro texto jamás se la traga la nota. Nunca entran la leyenda ni líneas de producto. Sin nota, la clave `nota` se OMITE (no va vacía).
  * Un «Nota: …» suelto escrito en el chat (sin el mensaje pegado del sitio) NO se guarda como nota del pedido. Con una nota distinta en un segundo mensaje pegado, la ficha y el pedido llevan la ÚLTIMA (conducta actual, fijada aquí).
  */
 import { describe, expect, it } from 'vitest';
@@ -25,26 +25,38 @@ function alQr(m: ReturnType<typeof crear>): Rep | undefined {
 }
 const notaDe = (texto: string): string => { const m = nuevo(); hablar(m, ANA, mTexto(texto)); return String(ficha(m)['nota']); };
 
-describe('la nota según el contrato de NovuTienda', () => {
-  it('una nota de VARIAS líneas es un solo texto con espacios, entera, sin la leyenda y sin líneas de producto', () => {
-    const n = notaDe(pegado('Entregar en la calle 21\ntocar el timbre dos veces\n\ny avisar al llegar', '\n' + LEYENDA));
-    expect(n).toBe('Entregar en la calle 21 tocar el timbre dos veces y avisar al llegar');
+describe('la nota según el contrato de NovuTienda: la LÍNEA que sigue a «Nota:» (decisión de la dueña, 29/11/2026)', () => {
+  it('el sitio real: la nota en UNA línea y la leyenda en la línea siguiente → la nota entera, sin la leyenda ni líneas de producto', () => {
+    const n = notaDe(pegado('Entregar en la calle 21, tocar el timbre dos veces', '\n' + LEYENDA));
+    expect(n).toBe('Entregar en la calle 21, tocar el timbre dos veces');
     expect(n).not.toMatch(/precio final|Lavadora|Total referencial/);
   });
-  it('los tabuladores y los retornos de carro pasan a espacio (nunca llegan como control) y se conserva todo el texto', () => {
-    const n = notaDe(pegado('color\tnegro\r\ncon\tfunda', '\r\n' + LEYENDA));
+  it('una nota pegada a mano en VARIAS líneas no rompe nada: se toma solo la primera línea y lo demás queda sin aviso (declarado)', () => {
+    const n = notaDe(pegado('Entregar en la calle 21\ntocar el timbre dos veces\n\ny avisar al llegar', '\n' + LEYENDA));
+    expect(n).toBe('Entregar en la calle 21');
+    expect(n).not.toMatch(/timbre|llegar|precio final/);
+  });
+  it('tres líneas de 600 puntos de código: se toma la primera, recortada a 500, con el aviso de recorte (la 2.ª y la 3.ª no se toman y no se avisan)', () => {
+    const m = nuevo();
+    const t = hablar(m, ANA, mTexto(pegado('a'.repeat(600) + '\n' + 'b'.repeat(600) + '\n' + 'c'.repeat(600), '\n' + LEYENDA)));
+    expect(String(ficha(m)['nota'])).toBe('a'.repeat(500));
+    expect(t.mensajes.map((e) => e.cuerpo).join('\n')).toMatch(/muy larga/);
+  });
+  it('los tabuladores y retornos de carro DENTRO de la línea pasan a espacio (nunca llegan como control)', () => {
+    const n = notaDe(pegado('color\tnegro\rcon\tfunda', '\r\n' + LEYENDA));
     expect(n).toBe('color negro con funda');
     expect(/[\u0000-\u001f\u007f]/.test(n)).toBe(false);
   });
-  it('la leyenda no entra, ni pegada a la nota en la misma línea (NEGADO)', () => {
+  it('NEGADO: la leyenda conocida no entra, ni pegada a la nota en la misma línea; una leyenda con OTRO texto en la línea siguiente tampoco entra (no se la traga la nota)', () => {
     expect(notaDe(pegado('sin cebolla ' + LEYENDA))).toBe('sin cebolla');
     expect(notaDe(pegado('sin cebolla', '\n\n' + LEYENDA + '\nGracias'))).toBe('sin cebolla');
+    expect(notaDe(pegado('sin cebolla', '\nLos precios y el envío se confirman por WhatsApp.'))).toBe('sin cebolla');
   });
   it('500 puntos de código entran enteros; 501 se recortan a 500 y se avisa; la clave `nota` del servidor es la misma y sin control', () => {
     const justa = 'ñ'.repeat(250) + '😀'.repeat(250);
     expect(Array.from(notaDe(pegado(justa))).length).toBe(500);
     const m = nuevo();
-    const t = hablar(m, ANA, mTexto(pegado('a'.repeat(300) + '\n' + 'b'.repeat(201))));
+    const t = hablar(m, ANA, mTexto(pegado('a'.repeat(300) + ' ' + 'b'.repeat(201))));
     expect(Array.from(String(ficha(m)['nota'])).length).toBe(500);
     expect(t.mensajes.map((e) => e.cuerpo).join('\n')).toMatch(/muy larga/);
     const ev = alQr(m);

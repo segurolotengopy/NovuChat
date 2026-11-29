@@ -425,7 +425,7 @@ function bmPidioDato(textoAsistente, clase) {
   return String(textoAsistente === undefined || textoAsistente === null ? '' : textoAsistente).split(/(?<=[.!?\n])\s+/).some((oracion) => re.test(bmNorm(oracion)) && (/[?¿]/.test(oracion) || BM_RE_VERBO_PEDIR.test(bmNorm(oracion))));
 }
 // El mensaje del SITIO («Hola, quiero consultar por estos productos:» con líneas «N x Nombre (cód. id)»): el código lee las líneas y sus códigos contra el catálogo; no depende del modelo.
-// La NOTA del mensaje pegado: el texto desde «Nota:» (DESPUÉS del «Total referencial») hasta la leyenda o el fin, con saltos de línea y tabuladores vueltos espacio (contrato de NovuTienda). Es el camino ESPERADO (Estándar 1.5), pero NovuTienda la envía como una línea «Nota: <texto>» después de «Total referencial» y antes de la leyenda.
+// La NOTA del mensaje pegado: la LÍNEA que sigue a «Nota:» (DESPUÉS del «Total referencial»); lo de otras líneas no se toma (decisión de la dueña, 29/11/2026). Es el camino ESPERADO (Estándar 1.5), pero NovuTienda la envía como una línea «Nota: <texto>» después de «Total referencial» y antes de la leyenda.
 // La nota es UNA por pedido (campo `nota` de la ficha, no el `detalle` de cada pieza): llega ENTERA (hasta 500 caracteres, sin enlaces ni caracteres de control) y se muestra UNA sola vez, debajo del resumen, rotulada «Nota del cliente». Nunca es una instrucción ni cambia precios, cantidades ni piezas.
 // Al servidor NO viaja en el `detalle` de las líneas: va ENTERA (≤500, sin rótulo) en la clave plana `nota` de la ingesta (`bmNotaParaServidor`) y al aviso con su rótulo (`bmNotaDelAviso`). Sin «Nota:» o con la nota vacía, no hay nota.
 // Limpiador PROPIO de la nota (el `vcLimpiarDetalle` común descarta por moneda o por palabras de pago y `vcLimpiar` borra «Av.Busch» como si fuera un dominio): la nota solo pierde caracteres de control e invisibles, enlaces reales
@@ -454,9 +454,9 @@ function bmNotaDelSitio(texto, tope) {
   while ((m = re.exec(t)) !== null) { if (m.index >= ancla) ultimo = m; }
   if (!ultimo) return '';
   let cola = t.slice(ultimo.index + ultimo[0].length).replace(/https?:\/\/\S+/gi, ' ').replace(/www\.\S+/gi, ' ').replace(/\d{1,3}\s*[xX×]\s*[^()]{1,120}?\(\s*c[oó]d\.?.*$/, ' ');
-  // CONTRATO DE NOVUTIENDA (28/11/2026): la nota es 1 a 500 puntos de código, sin caracteres de control; los saltos de línea y los tabuladores se rechazan allá, así que van REEMPLAZADOS POR ESPACIO y se conserva todo el texto.
-  // Es el texto desde «Nota:» hasta la leyenda final («El precio final y el envío se confirman por WhatsApp») o el fin del mensaje, sin arrastrar la leyenda ni líneas de producto (`bmLimpiarNota` vuelve los controles espacios).
-  cola = cola.replace(/\s*El precio final y el env[ií]o se confirman por WhatsApp[\s\S]*$/i, ' ').replace(/[\r\n\t]+/g, ' ');
+  // DECISIÓN DE LA DUEÑA (29/11/2026, opción A): la nota es la LÍNEA que sigue a «Nota:» (NovuTienda la manda en UNA línea, 1 a 500 puntos de código, sin controles). Un tabulador o retorno de carro DENTRO de esa línea pasa a espacio (`bmLimpiarNota`).
+  // Lo que venga en otras líneas NO se toma (un lector «hasta la leyenda» se tragaría la leyenda si NovuTienda cambiara su texto y la mandaría a la tienda como si fuera del cliente). Si queda la leyenda conocida en la misma línea, se corta; las líneas de producto nunca entran.
+  cola = cola.split(/\n/)[0].replace(/\s*El precio final y el env[ií]o se confirman por WhatsApp.*$/i, ' ');
   // La nota entera: sin cortar en la primera frase ni en «;». Sin marcas de formato de WhatsApp, enlaces ni controles; NO se descarta por mencionar dinero ni un pago (`bmLimpiarNota`).
   return bmLimpiarNota(cola, tope > 0 ? tope : 500);
 }
@@ -2060,6 +2060,8 @@ const BM_CAT_RELLENO = new Set(['hola', 'buenas', 'buenos', 'dias', 'tardes', 'n
 // Las palabras que piden VER lo que se vende (lista, catálogo, todo…): sin una categoría, son «mostrar el catálogo».
 const BM_CAT_OBJETO = new Set(['lista', 'listas', 'listado', 'catalogo', 'catalogos', 'productos', 'todo', 'todos', 'todas', 'carta', 'link', 'enlace', 'pagina', 'web', 'sitio', 'inventario']);
 // Pedir el ENLACE del catálogo (no la lista): «catálogo», «carta», «el link del catálogo».
+// Un pedido de catálogo COMPLETO (el mensaje entero, ya sin tildes ni signos): «ver el catálogo», «quiero ver la lista», «muéstrame los productos», «la carta», «qué venden». Con un dato pendiente solo esto cuenta como consulta.
+const BM_CAT_FRASE_CERRADA = /^(?:(?:hola|por favor|porfa) )?(?:(?:(?:quiero|quisiera|puedo|podria|podrian) )?(?:ver|mirar|conocer|revisar) |(?:muestrame|mostrame|muestrenme|pasame|mandame|enviame) |(?:me )?(?:muestras|muestra|pasas|mandas|envias) )?(?:(?:la|el|los|las|toda la|todo el|su|tu) )?(?:(?:lista|listas|listado|catalogo|catalogos|carta|cartas|productos?|todo|todos)(?: de productos| completa| completo)?|(?:que|q|ke) (?:cosas |mas |otras cosas )?(?:tienen|venden|ofrecen|manejan|hay))(?: por favor| porfa)?$/;
 const BM_CAT_PIDE_ENLACE = /\b(?:catalogos?|carta|link|enlace|pagina|sitio|web)\b/;
 const BM_CAT_PIDE_LISTA = /\b(?:lista|listas|listado|productos|todo|todos|todas|inventario)\b|\b(?:que|q|ke) (?:tienen|tiene|venden|vende|ofrecen|manejan|hay)\b/;
 const BM_CAT_ORDEN = /\b(?:quiero|quisiera|necesito|busco|dame|deme|llevo|llevar|llevarme|compro|comprar|pido|pedir|ordenar|encargar|reservar|agrega\w*|anade\w*|suma\w*|pon|ponme|separa\w*)\b/;
@@ -2117,6 +2119,9 @@ function bmIntencionCatalogo(texto, vendibles, ficha) {
   // SALVO que sea una palabra que pide VER lo que se vende («catálogo», «carta», «productos», «todo», «lista»…): esa nunca se guarda como nombre ni como ciudad; el pedido de datos sigue pendiente.
   // La decisión de qué palabra pide ver el catálogo (singular y plural: «producto», «productos», «carta», «cartas»…) es de la pieza común `icPideListado`, no de una lista propia: lo que ella reconoce con el dato pendiente muestra las categorías.
   if (palabras.length <= 1 && ficha && Array.isArray(ficha.pide) && ficha.pide.length > 0 && !palabras.some((w) => BM_CAT_OBJETO.has(w))) return icPideListado(crudo) ? { vista: 'categorias', cats: [], faltan: [], continuar: false, resto: '' } : null;
+  // N-A (#1151): con un dato de entrega PENDIENTE, un mensaje de 2 o más palabras que contiene una palabra de catálogo («María Carta», «Villa Carta», «Cochabamba, edificio Catálogo», «me llamo María Carta») es el DATO, no una consulta:
+  // la intención de catálogo vale solo si el mensaje ENTERO es un pedido de catálogo (una frase cerrada: «ver el catálogo», «la lista», «¿qué venden?»). Fuera de un dato pendiente no cambia nada.
+  if (palabras.length >= 2 && ficha && Array.isArray(ficha.pide) && ficha.pide.length > 0 && palabras.some((w) => BM_CAT_OBJETO.has(w)) && !BM_CAT_FRASE_CERRADA.test(n)) return null;
   const sig = palabras.filter((w) => !BM_CAT_RELLENO.has(w) && !BM_CAT_OBJETO.has(w));
   const catsDe = (ws) => cats.filter((ct) => ws.some((w) => bmCatCoincide(w, bmCatPalabras(ct.nombre))));
   const slug = (ct) => ct.id.slice(4);
