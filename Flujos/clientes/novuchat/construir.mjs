@@ -57,6 +57,8 @@ export const CONFIG_BASE = {
     baja: ['../../src/core/conversacion/baja.js'],
     // «Asistente virtual con IA» en el primer mensaje (pieza común del core): lo usa `chLista` aunque el saludo sea un dato del negocio.
     identidad: ['../../src/core/texto/identidad.js'],
+    // Los PÁRRAFOS (Estándar 3.1, pieza común `parrafos.js`: `ctParrafos`, una idea por párrafo, máximo 2 oraciones, separados por línea en blanco): se INCLUYE byte a byte; la aplica «Armar mensajes» al texto de todo mensaje al cliente.
+    parrafos: ['../../src/core/texto/parrafos.js'],
     // El estado de la conversación en el servidor es un MÓDULO COMÚN (PR-4a0): se INCLUYE, no se copia. Sus parámetros (`SS_CONFIG`) los declara `src/nodos/_registro.js`.
     sesion: ['../../src/core/sin-agente/sesion.js'],
     // Reclamo 62: la relectura antes de agregar una fila (crm.js + su nodo). Solo el chat la usa por ahora; el resto de los flujos no cambia.
