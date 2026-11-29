@@ -140,7 +140,7 @@ const BM_ID_CORREGIR = 'pedido:corregir';
 const BM_TITULO_CORREGIR = 'Corregir datos';
 const BM_LEYENDA_SITIO = /El precio final y el env[ií]o se confirman por WhatsApp|total referencial/gi;
 // La COLA de confirmación de un mensaje de datos («Juan Pérez, CI 4412345, Cochabamba ¿está bien?»): no es una pregunta al asistente, es el cliente pidiendo que lo lea; se descarta antes de decidir si es consulta y antes de leer los datos.
-const BM_COLA_CONFIRMA = /[,;.]?\s*¿?\s*(?:est[aá] bien|est[aá] correcto|es correcto|correcto|est[aá] ok|ok|verdad|de acuerdo)\s*\?+\s*$/i;
+const BM_COLA_CONFIRMA = /(?<!\s)[,;.]?(?:\s*¿)?\s*(?:est[aá] bien|est[aá] correcto|es correcto|correcto|est[aá] ok|ok|verdad|de acuerdo)\s*\?+\s*$/i;
 function bmSinConfirmacion(texto) { return String(texto === undefined || texto === null ? '' : texto).replace(BM_COLA_CONFIRMA, ''); }
 // ¿Es una CONSULTA? Por su FORMA: una pregunta («?», un interrogativo o verbo de consulta al inicio tras un saludo, «dónde queda/están/es…») o una palabra de consulta (horario, costo, garantía…). «Dirección» y «ubicación» son consulta
 // cuando se PIDEN («la dirección de la tienda», «cuál es su dirección»), no cuando el cliente da la suya («mi dirección es…», «dirección: …»). El asistente NO pide la dirección del cliente (ni en Bolivia ni en Argentina). «Dónde» solo como pregunta, no dentro de una frase («oficina Zona Sur, donde sale a Tarija»).

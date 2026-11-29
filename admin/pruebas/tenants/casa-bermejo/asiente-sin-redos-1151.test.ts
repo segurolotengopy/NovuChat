@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { cargarFuente } from '../../core/fuente-vm';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '../../../../Flujos/clientes/casa-bermejo/src/lib');
-const B = cargarFuente<Record<string, (t: string) => boolean>>([join(RAIZ, 'bm.js'), join(RAIZ, 'bm-venta.js')], ['bmAsiente']);
+const B = cargarFuente<Record<string, (t: string) => any>>([join(RAIZ, 'bm.js'), join(RAIZ, 'bm-venta.js')], ['bmAsiente', 'bmSinConfirmacion']);
 
 describe('bmAsiente: sin ReDoS y sin perder los asentimientos reales', () => {
   it('«pon un un » repetido 150 veces (y variantes) responde en menos de 50 ms y no es asentimiento', () => {
@@ -31,5 +31,22 @@ describe('bmAsiente: sin ReDoS y sin perder los asentimientos reales', () => {
   });
   it('los rechazos y las preguntas no arman', () => {
     for (const t of ['no la quiero', 'esa no', 'eso es muy caro', 'bueno, gracias', 'claro que no', 'dame un rato', 'sí, pero después', 'hola', '¿la quiero?']) expect(B['bmAsiente']!(t), t).toBe(false);
+  });
+});
+
+describe('bmSinConfirmacion: sin ReDoS (BM_COLA_CONFIRMA cúbica con corridas de espacios)', () => {
+  it('«a» + 1500 espacios + «x» responde en menos de 50 ms, por llamada', () => {
+    for (const t of ['a' + ' '.repeat(1500) + 'x', 'a' + ' '.repeat(4000) + 'ok', ' '.repeat(3000) + '¿ ' + ' '.repeat(3000)]) {
+      const ini = process.hrtime.bigint();
+      B['bmSinConfirmacion']!(t);
+      const ms = Number(process.hrtime.bigint() - ini) / 1e6;
+      expect(ms, `${ms} ms`).toBeLessThan(50);
+    }
+  });
+  it('la conducta no cambia: se quita la cola de confirmación', () => {
+    expect(B['bmSinConfirmacion']!('mi dirección es Av. Busch 123, está bien?')).toBe('mi dirección es Av. Busch 123');
+    expect(B['bmSinConfirmacion']!('billetera, ok?')).toBe('billetera');
+    expect(B['bmSinConfirmacion']!('¿correcto?')).toBe('');
+    expect(B['bmSinConfirmacion']!('quiero una billetera')).toBe('quiero una billetera');
   });
 });
