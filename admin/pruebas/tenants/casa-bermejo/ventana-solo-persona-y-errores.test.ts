@@ -37,7 +37,7 @@ describe('I2: factura, descuento, corporativo y medio de pago avisan pero NO abr
       const txt = textos(t2).join(' ');
       expect(txt).not.toBe(F);
       expect(txt).not.toContain('Si necesita algo más, escríbame');
-      expect(txt).toContain(COINC);
+      expect(txt.replace(/\s+/g, ' ')).toContain(COINC);   // #1151: el párrafo y la pregunta final van separados por una línea en blanco (Estándar 3.1)
       expect(t2.avisos.length).toBe(0);
     });
   }
