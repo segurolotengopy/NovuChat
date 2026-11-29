@@ -1,0 +1,22 @@
+# Red de paridad de Walisuma (Etapa 0 de la migración a la nueva arquitectura)
+
+Aprobada por Andres por botón el 29/11/2026 («Sí, Etapa 0»). Plan: `WALISUMA_plan-migracion-a-la-nueva-arquitectura_2026-11-29.md`.
+
+**Para qué.** Walisuma está en vivo. Cada etapa de la migración (código propio → piezas comunes de `Flujos/src` más datos del tenant) debe demostrar que el cliente recibe lo mismo, turno a turno. Esta red compara el flujo de ANTES (copia congelada) con el de AHORA (el JSON versionado).
+
+## Meta cerrada de este PR (lo que no está aquí no lo bloquea)
+
+1. Existe `admin/pruebas/fixtures/walisuma.main-congelado-2026-11-29.json`, copia byte a byte de `Flujos/clientes/walisuma/walisuma.json` en `origin/main` 58806f6c, y una prueba fija su sha256.
+2. Existe un comparador (`paridad.ts`) que corre el MISMO guion contra ANTES y AHORA con los mismos dobles y el mismo reloj, y compara por turno: los mensajes al cliente y los avisos al comercio (nodo, destinatario, si salió por el respaldo, si Meta lo aceptó y el cuerpo completo enviado a Meta); lo reportado a la ingesta (entrante, saliente y «Avisar al servidor»); los cuerpos de «Conversar con el modelo», «Cotejar en el servidor» y «Guardar comprobante»; las escrituras del miniCRM (Agregar fila y Actualizar fila); las esperas; el fallo; las respuestas del webhook; y TODAS las llamadas a dobles del turno, en orden (nodo, método, URL, parámetros y cuerpo: indicador de escritura, configuración, ráfaga, verificación de firma, guardado de medios, prompts de Gemini, etc.). Al final de cada guion compara el estado guardado (datos estáticos `sd` y `sdNodos`, y lo que recuerda «Descartar repetidos»). Nunca incluye credenciales: se descartan las cabeceras y los campos de autenticación, y todo `Bearer …` o `access_token=…` se oculta. Solo se normaliza el orden de las claves de los objetos (el de las listas cuenta) y los ids entrantes, que se fijan por paso.
+3. `main` contra sí mismo da 0 diferencias en todos los guiones.
+4. El comparador tiene dientes: una mutación sembrada en el AHORA (un texto fijo, un aviso y un monto del QR) lo hace fallar, cada una en su prueba.
+5. Están los guiones encadenados: venta completa por texto; envío bajo el umbral con ubicación; carrito del catálogo web; cobro con el pedido cambiado y QR abierto (cierra el cobro; y el caso en que el servidor no lo cierra); comprobante (válido, aproximado, monto distinto 1.º, 2.º y 3.er intento, ilegible, ya visto, sin cotejo); avisos (plantilla principal, respaldo, texto libre, rechazo de Meta); derivación por cada motivo de la tabla; baja (sola, en ráfaga y al volver); identidad; medios (audio, imagen de anuncio, documento, sticker); puerta (suspendido, uso extendido, pausa por Tomar); fallas (el modelo cae, no devuelve JSON, promete sin respaldo; el envío falla).
+6. Las pruebas existentes de Walisuma siguen en verde y este PR no cambia ningún archivo bajo `Flujos/`.
+
+## Costo
+
+0 mensajes por conversación agregados o quitados (solo pruebas). 1 PR. 0 escrituras en la nube. Nada se publica.
+
+## Cómo se usa en las etapas siguientes
+
+Cada PR de migración deja el AHORA regenerado y debe pasar esta red con 0 diferencias. Una diferencia intencional se declara en el PR y en la tabla `DIFERENCIAS_DECLARADAS` del comparador, con su porqué y quién la autorizó; nunca se relaja el comparador en silencio. La copia congelada no se actualiza durante la migración.
