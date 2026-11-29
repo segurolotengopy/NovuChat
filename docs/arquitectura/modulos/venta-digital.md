@@ -42,7 +42,7 @@ Lo que no está en esta lista no bloquea ese PR.
 Lo que no está en esta lista no bloquea ese PR.
 
 1. El diff de huellas (`sha256sum` de todos los JSON de `Flujos/`, antes y después) sale vacío.
-2. Los 16 verificadores salen en 0: `construir.mjs --verificar` de agenda-minima, casa-bermejo, novuchat, qtaco-redireccion, rroca-antonio, rroca-emma, rroca-evy, rroca-ruben, venta-minima, walisuma, `experimental/captacion-minima`, `experimental/doctoras`, `experimental/rescate-22h --todos`, y `admin/scripts/ensamblar-flujo.mjs verificar`.
+2. Los 14 verificadores salen en 0: `construir.mjs --verificar` de agenda-minima, casa-bermejo, novuchat, qtaco-redireccion, rroca-antonio, rroca-emma, rroca-evy, rroca-ruben, venta-minima, walisuma, `experimental/captacion-minima`, `experimental/doctoras`, `experimental/rescate-22h --todos`, y `admin/scripts/ensamblar-flujo.mjs verificar`.
 3. `git diff -M --stat`: 10 renombres (7 librerías y 2 nodos sin cambio de contenido; `LEEME.md` con sus rutas ajustadas y la sección «Rutas históricas») y 4 borrados (`carga-de-entrada`, `puerta-del-turno`, `normalizar-entrada`, `config-del-negocio`, copias idénticas a core).
 4. El grep de `experimental/venta-digital|venta-digital/src` solo devuelve los comentarios que se pegan en los nodos (cambiarlos cambiaría los JSON) y la narrativa fechada.
 5. Pruebas puras completas, más `registro.test.ts` y `consola-registro.test.ts`, en verde.
