@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 type Pedido = { metodo: string; ruta: string; cuerpo: unknown };
 const M = await import('../../../scripts/modulos/campanas/miniCrm-n8n.mjs') as unknown as {
   comprobarEntornoDeN8n: (entorno: string, env: Record<string, string>) => { ok: boolean; motivo?: string };
-  flujoTemporal: (o: Record<string, unknown>) => { nodes: Array<{ name: string; type: string; parameters: Record<string, unknown> }>; connections: Record<string, { main: Array<Array<{ node: string }>> }> };
+  flujoTemporal: (o: Record<string, unknown>) => { name: string; nodes: Array<{ name: string; type: string; parameters: Record<string, unknown>; credentials?: unknown }>; connections: Record<string, { main: Array<Array<{ node: string }>> }>; settings: Record<string, unknown> };
   crearLectorDeMiniCrmN8n: (o: Record<string, unknown>, d?: Record<string, unknown>) => (() => Promise<Array<Record<string, string>>>) & { estado: { limpiezaFallida: boolean } };
   extraerConfigDelFlujo: (f: unknown) => { planillaId: string; hoja: string; credencial: { id: string; name: string } };
 };
@@ -39,13 +39,20 @@ const flujoVivo = (cred = [CRED]) => ({
 interface Opciones {
   paginas?: Array<{ data: Array<{ id: string; name: string; active: boolean }>; nextCursor?: string | null }>;
   flujo?: unknown;
-  webhook?: { status: number; cuerpo: unknown };
+  /** Lo que devuelve el nodo `Leer` (la respuesta de Sheets) en la ejecución; por defecto, VALORES. */
+  cuerpo?: unknown;
+  /** Estado de la ejecución guardada; `ninguna` = el Schedule nunca corre. */
+  ejecucion?: 'success' | 'error' | 'ninguna' | 'running';
+  /** Ejecución con `data` en vez de objeto (n8n puede devolverla como texto JSON). */
+  datosComoTexto?: boolean;
   falloBorrado?: boolean;
-  alWebhook?: () => void;
+  falloBorradoEjecucion?: boolean;
+  alEjecuciones?: () => void;
   respuestaLista?: number;
 }
 function n8nDeMentira(o: Opciones = {}) {
   const pedidos: Pedido[] = [];
+  const borradas: string[] = [];
   const paginas = o.paginas ?? [{ data: [{ id: 'wf-ficticio-1', name: NOMBRE, active: true }], nextCursor: null }];
   const fetch = vi.fn(async (url: string, init: { method: string; body?: string }) => {
     const u = new URL(url);
@@ -53,7 +60,16 @@ function n8nDeMentira(o: Opciones = {}) {
     const cuerpo = init.body ? JSON.parse(init.body) : undefined;
     pedidos.push({ metodo: init.method, ruta, cuerpo });
     const json = (status: number, c: unknown) => ({ ok: status >= 200 && status < 300, status, text: async () => (c === undefined ? '' : JSON.stringify(c)) });
-    if (u.pathname.startsWith('/webhook/')) { o.alWebhook?.(); const w = o.webhook ?? { status: 200, cuerpo: { values: VALORES } }; return json(w.status, w.cuerpo); }
+    if (u.pathname === '/api/v1/executions' && init.method === 'GET') {
+      o.alEjecuciones?.();
+      const estadoEj = o.ejecucion ?? 'success';
+      if (estadoEj === 'ninguna' || borradas.includes('ej-ficticia-1')) return json(200, { data: [], nextCursor: null });
+      const datos = { resultData: { runData: { Leer: [{ data: { main: [[{ json: o.cuerpo !== undefined ? o.cuerpo : { values: VALORES } }]] } }] } } };
+      const ej: Record<string, unknown> = { id: 'ej-ficticia-1', status: estadoEj, workflowId: u.searchParams.get('workflowId') };
+      if (u.searchParams.get('includeData') === 'true') ej.data = o.datosComoTexto ? JSON.stringify(datos) : datos;
+      return json(200, { data: [ej], nextCursor: null });
+    }
+    if (u.pathname.startsWith('/api/v1/executions/') && init.method === 'DELETE') { if (o.falloBorradoEjecucion) return json(500, {}); borradas.push(u.pathname.split('/').pop()!); return json(200, {}); }
     if (init.method === 'GET' && u.pathname === '/api/v1/workflows') {
       if (o.respuestaLista) return json(o.respuestaLista, {});
       const cursor = u.searchParams.get('cursor');
@@ -61,10 +77,10 @@ function n8nDeMentira(o: Opciones = {}) {
     }
     if (init.method === 'GET' && u.pathname.startsWith('/api/v1/workflows/')) return json(200, o.flujo ?? flujoVivo());
     if (init.method === 'POST' && u.pathname === '/api/v1/workflows') return json(200, { id: 'tmp-ficticio' });
-    if (init.method === 'DELETE') return o.falloBorrado ? json(500, {}) : json(200, {});
+    if (init.method === 'DELETE' && u.pathname.startsWith('/api/v1/workflows/')) return o.falloBorrado ? json(500, {}) : json(200, {});
     return json(200, {});
   });
-  return { fetch, pedidos };
+  return { fetch, pedidos, borradas };
 }
 
 const proceso = () => {
@@ -88,6 +104,7 @@ function lector(o: Opciones = {}, extra: Record<string, unknown> = {}, nombre: s
   return { leer, n8n, avisos, p };
 }
 const rechazo = async (f: () => Promise<unknown>) => { try { await f(); } catch (e) { return e as Error & { code?: string }; } throw new Error('tenía que fallar'); };
+const delFlujos = (n8n: { pedidos: Pedido[] }) => n8n.pedidos.filter((p) => p.metodo === 'DELETE' && p.ruta.startsWith('/api/v1/workflows/'));
 const sinValores = (e: Error & { code?: string }) => {
   const t = `${e.message} ${e.code ?? ''} ${e.stack ?? ''}`;
   for (const v of [PLANILLA, HOJA, CRED.id, CRED.name, CLAVE_N8N, 'wf-ficticio-1', 'tmp-ficticio', '59170000001']) expect(t, v).not.toContain(v);
@@ -104,27 +121,90 @@ describe('lectura del miniCRM por n8n', () => {
     ]);
     const metodos = n8n.pedidos.map((p) => `${p.metodo} ${p.ruta.split('?')[0]}`);
     expect(metodos).toContain('DELETE /api/v1/workflows/tmp-ficticio');
-    expect(metodos.indexOf('DELETE /api/v1/workflows/tmp-ficticio')).toBeGreaterThan(metodos.findIndex((m) => m.startsWith('POST /webhook/')));
+    expect(n8n.borradas).toEqual(['ej-ficticia-1']); // la ejecución con los datos de la hoja se borra
+    // La ejecución se borra ANTES que el flujo, y la lectura va después de activar.
+    expect(metodos.indexOf('DELETE /api/v1/executions/ej-ficticia-1')).toBeLessThan(metodos.indexOf('DELETE /api/v1/workflows/tmp-ficticio'));
+    expect(metodos.findIndex((m) => m.startsWith('GET /api/v1/executions'))).toBeGreaterThan(metodos.indexOf('POST /api/v1/workflows/tmp-ficticio/activate'));
+    expect(n8n.pedidos.some((p) => p.ruta.startsWith('/webhook'))).toBe(false);
+    const sondeo = n8n.pedidos.find((p) => p.ruta.includes('includeData=true'))!;
+    expect(sondeo.ruta).toContain('workflowId=tmp-ficticio');
+    expect(sondeo.ruta).toContain('limit=5');
+  });
+  it('acepta también la ejecución con los datos como texto JSON', async () => {
+    expect(await lector({ datosComoTexto: true }).leer()).toHaveLength(3);
   });
 
-  it('el flujo temporal NO guarda ejecuciones (saveData none), usa la credencial del flujo vivo y pide FORMATTED_VALUE de A3:J', async () => {
+  it('el flujo temporal GUARDA la ejecución (saveDataSuccessExecution all), usa la credencial del flujo vivo y pide FORMATTED_VALUE de A3:J', async () => {
     const { leer, n8n } = lector();
     await leer();
     const creado = n8n.pedidos.find((p) => p.metodo === 'POST' && p.ruta === '/api/v1/workflows')?.cuerpo as { settings: Record<string, unknown>; nodes: Array<{ credentials?: unknown; parameters: { url?: string } }> };
-    expect(creado.settings).toMatchObject({ saveDataErrorExecution: 'none', saveDataSuccessExecution: 'none', saveManualExecutions: false, saveExecutionProgress: false });
+    expect(creado.settings).toMatchObject({ saveDataSuccessExecution: 'all', saveManualExecutions: false });
     const http = creado.nodes.find((n) => n.parameters.url);
     expect(http?.credentials).toEqual({ googleApi: CRED });
     expect(decodeURIComponent(http?.parameters.url ?? '')).toContain(`'${HOJA}'!A3:J`);
     expect(http?.parameters.url).toContain('valueRenderOption=FORMATTED_VALUE');
   });
 
-  it('NEGATIVA: si la llamada falla, el flujo temporal se borra igual y el error no trae ids ni valores', async () => {
-    const { leer, n8n } = lector({ webhook: { status: 500, cuerpo: {} } });
+  it('NEGATIVA: la ejecución con error → error claro, y el flujo temporal y la ejecución se borran igual; el error no trae ids ni valores', async () => {
+    const { leer, n8n } = lector({ ejecucion: 'error' });
     const e = await rechazo(leer);
-    expect(e.code).toBe('n8n-llamada-500');
+    expect(e.code).toBe('n8n-ejecucion-con-error');
     sinValores(e);
-    expect(n8n.pedidos.filter((p) => p.metodo === 'DELETE')).toHaveLength(1);
+    expect(delFlujos(n8n)).toHaveLength(1);
+    expect(n8n.borradas).toEqual(['ej-ficticia-1']);
     expect(n8n.pedidos.some((p) => p.ruta.endsWith('/tmp-ficticio/deactivate'))).toBe(true);
+  });
+  it('NEGATIVA: sin ejecución exitosa en el tiempo máximo → n8n-sin-ejecucion, sondeando cada 5 s hasta 150 s, con la limpieza hecha', async () => {
+    const esperas: number[] = [];
+    const { leer, n8n } = lector({ ejecucion: 'ninguna' }, { esperar: async (ms: number) => { esperas.push(ms); } });
+    const e = await rechazo(leer);
+    expect(e.code).toBe('n8n-sin-ejecucion');
+    sinValores(e);
+    expect(esperas.every((ms) => ms === 5000)).toBe(true);
+    expect(esperas.length).toBe(30);
+    expect(delFlujos(n8n)).toHaveLength(1);
+    expect(n8n.pedidos.some((p) => p.ruta.endsWith('/tmp-ficticio/deactivate'))).toBe(true);
+  });
+  it('NEGATIVA: una ejecución todavía en curso no se toma por exitosa (se espera hasta agotar el tiempo)', async () => {
+    const { leer, n8n } = lector({ ejecucion: 'running' }, { sondeoMs: 50_000, maximoEsperaMs: 100_000 });
+    expect((await rechazo(leer)).code).toBe('n8n-sin-ejecucion');
+    expect(delFlujos(n8n)).toHaveLength(1);
+  });
+  it('el intervalo de sondeo y el máximo se configuran por deps', async () => {
+    const esperas: number[] = [];
+    const { leer } = lector({ ejecucion: 'ninguna' }, { esperar: async (ms: number) => { esperas.push(ms); }, sondeoMs: 1000, maximoEsperaMs: 3000 });
+    await rechazo(leer);
+    expect(esperas).toEqual([1000, 1000, 1000]);
+  });
+  it('NEGATIVA: si la ejecución llega sin la salida del nodo de lectura → n8n-ejecucion-sin-datos, y la ejecución se borra igual', async () => {
+    for (const cuerpo of [null, 'texto']) {
+      const { leer, n8n } = lector({ cuerpo });
+      const e = await rechazo(leer);
+      expect(e.code).toBe('n8n-ejecucion-sin-datos');
+      sinValores(e);
+      expect(n8n.borradas).toEqual(['ej-ficticia-1']);
+      expect(delFlujos(n8n)).toHaveLength(1);
+    }
+  });
+  it('NEGATIVA: si el borrado de la ejecución falla, avisa SIN datos (con el sufijo), deja limpiezaFallida y aun así borra el flujo', async () => {
+    const { leer, avisos, n8n } = lector({ falloBorradoEjecucion: true });
+    await leer();
+    expect(avisos.length).toBeGreaterThan(0);
+    expect(avisos.join(' ')).toMatch(/ejecuciones guardadas/);
+    for (const v of ['tmp-ficticio', 'ej-ficticia-1', PLANILLA, '59170000001']) expect(avisos.join(' '), v).not.toContain(v);
+    expect(leer.estado.limpiezaFallida).toBe(true);
+    expect(delFlujos(n8n)).toHaveLength(1);
+  });
+  it('NEGATIVA: un 500 al pedir las ejecuciones se informa solo por su código, y se limpia', async () => {
+    const n8n = n8nDeMentira();
+    const fetch = vi.fn(async (url: string, init: { method: string; body?: string }) => (new URL(url).pathname === '/api/v1/executions' && new URL(url).searchParams.get('includeData') ? { ok: false, status: 500, text: async () => '{}' } : n8n.fetch(url, init)));
+    const leer = M.crearLectorDeMiniCrmN8n({ envFile: 'x', nombreFlujo: NOMBRE, crm: CRM, entorno: 'staging' }, {
+      fetch, leerEnv: () => ({ N8N_BASE_URL: 'https://n8n.ejemplo.invalid', N8N_API_KEY: CLAVE_N8N, N8N_ENTORNO: 'staging' }), aleatorio: (n: number) => 'a'.repeat(n * 2), esperar: async () => {}, proceso: proceso(),
+    });
+    const e = await rechazo(leer);
+    expect(e.code).toBe('n8n-ejecuciones-500');
+    sinValores(e);
+    expect(delFlujos(n8n)).toHaveLength(1);
   });
 
   it('NEGATIVA: si el borrado falla, avisa SIN ids y deja limpiezaFallida (la corrida sale con 3)', async () => {
@@ -135,13 +215,13 @@ describe('lectura del miniCRM por n8n', () => {
     expect(leer.estado.limpiezaFallida).toBe(true);
   });
 
-  it('NEGATIVA: ante SIGINT durante la llamada se borra el flujo temporal y se sale con 130 (una sola vez)', async () => {
+  it('NEGATIVA: ante SIGINT durante la espera se borra el flujo temporal y se sale con 130 (una sola vez)', async () => {
     const o: Opciones = {};
     const { leer, n8n, p } = lector(o);
-    o.alWebhook = () => { p.emitir('SIGINT'); };
+    o.alEjecuciones = () => { o.alEjecuciones = undefined; p.emitir('SIGINT'); };
     await leer().catch(() => null);
     await vi.waitFor(() => expect(p.exit).toHaveBeenCalledWith(130));
-    expect(n8n.pedidos.filter((q) => q.metodo === 'DELETE')).toHaveLength(1);
+    expect(delFlujos(n8n)).toHaveLength(1);
     expect(Object.keys(p.manejadores)).toHaveLength(0);
   });
 
@@ -176,14 +256,15 @@ describe('lectura del miniCRM por n8n', () => {
     expect(dup.code).toBe('flujo-ambiguo');
   });
 
-  it('NEGATIVA: si un título de columna no coincide → encabezados (no se adivina), y el temporal se borra', async () => {
+  it('NEGATIVA: si un título de columna no coincide → encabezados (no se adivina), y el temporal y la ejecución se borran', async () => {
     const mal = [[...ENCABEZADOS.slice(0, 4), 'Celular', ...ENCABEZADOS.slice(5)], ...VALORES.slice(1)];
-    const { leer, n8n } = lector({ webhook: { status: 200, cuerpo: { values: mal } } });
+    const { leer, n8n } = lector({ cuerpo: { values: mal } });
     const e = await rechazo(leer);
     expect(e.code).toBe('encabezados');
     sinValores(e);
-    expect(n8n.pedidos.filter((p) => p.metodo === 'DELETE')).toHaveLength(1);
-    const vacia = lector({ webhook: { status: 200, cuerpo: {} } });
+    expect(delFlujos(n8n)).toHaveLength(1);
+    expect(n8n.borradas).toEqual(['ej-ficticia-1']);
+    const vacia = lector({ cuerpo: {} });
     expect((await rechazo(vacia.leer)).code).toBe('encabezados');
   });
 
@@ -215,69 +296,35 @@ describe('lectura del miniCRM por n8n', () => {
   });
 });
 
-describe('seguridad de la lectura (28/11/2026): secreto por corrida, entorno y sufijo para borrar a mano', () => {
+describe('seguridad de la lectura (28/11/2026, rehecha por ejecución el 29/11): sin endpoint expuesto, entorno y sufijo para borrar a mano', () => {
   const flujoDe = (n8n: { pedidos: Pedido[] }) => n8n.pedidos.find((p) => p.metodo === 'POST' && p.ruta === '/api/v1/workflows')?.cuerpo as ReturnType<typeof M.flujoTemporal>;
-  it('el flujo temporal tiene un IF (portero) ENTRE la entrada y el nodo que lee la hoja: sin la cabecera correcta la petición no llega a Leer', async () => {
+  it('GUARDIA POR ESTRUCTURA: el flujo temporal NO tiene ningún nodo webhook ni IF; solo Schedule Trigger -> Leer, y Leer solo la alimenta el Schedule', async () => {
     const { leer, n8n } = lector();
     await leer();
     const f = flujoDe(n8n);
-    const nombres = f.nodes.map((n) => n.name);
-    const iF = f.nodes.find((n) => n.type === 'n8n-nodes-base.if');
-    expect(iF, 'tiene que haber un nodo IF').toBeDefined();
-    const hoja = f.nodes.find((n) => typeof n.parameters['url'] === 'string');
-    expect(hoja).toBeDefined();
-    // La entrada solo se conecta al IF; el IF conecta a Leer SOLO por la rama verdadera; la falsa no tiene destino.
-    expect(f.connections['Entrada']!.main[0]!.map((c) => c.node)).toEqual([iF!.name]);
-    expect(f.connections[iF!.name]!.main[0]!.map((c) => c.node)).toEqual([hoja!.name]);
-    expect(f.connections[iF!.name]!.main[1] ?? []).toEqual([]);
-    // Nada más conecta a Leer, y el IF viene antes que Leer en el flujo.
-    const entrantes = Object.entries(f.connections).filter(([, v]) => v.main.some((r) => r.some((c) => c.node === hoja!.name))).map(([k]) => k);
-    expect(entrantes).toEqual([iF!.name]);
-    expect(nombres.indexOf(iF!.name)).toBeLessThan(nombres.indexOf(hoja!.name));
-  });
-  it('la petición al webhook lleva el secreto de la corrida en la cabecera y el IF lo compara; el secreto no aparece en avisos ni errores', async () => {
-    const llamadas: Array<{ url: string; cabeceras: Record<string, string> }> = [];
-    const n8n = n8nDeMentira();
-    const avisos: string[] = [];
-    const fetch = vi.fn(async (url: string, init: { method: string; body?: string; headers?: Record<string, string> }) => {
-      if (new URL(url).pathname.startsWith('/webhook/')) llamadas.push({ url, cabeceras: init.headers ?? {} });
-      return n8n.fetch(url, init);
-    });
-    const secretos = ['b'.repeat(48), 'c'.repeat(48)];
-    let i = 0;
-    const leer = M.crearLectorDeMiniCrmN8n({ envFile: 'x', nombreFlujo: NOMBRE, crm: CRM, entorno: 'staging' }, {
-      fetch, leerEnv: () => ({ N8N_BASE_URL: 'https://n8n.ejemplo.invalid', N8N_API_KEY: CLAVE_N8N, N8N_ENTORNO: 'staging' }),
-      // camino, secreto, sufijo y webhookId salen de `aleatorio` en ese orden: el secreto es la 2.ª llamada (tras el camino).
-      aleatorio: (n: number) => (n === 24 ? secretos[i++ % 2]! : 'a'.repeat(n * 2)), esperar: async () => {}, aviso: (t: string) => avisos.push(t), proceso: proceso(),
-    });
-    await leer();
-    expect(llamadas).toHaveLength(1);
-    expect(llamadas[0]!.cabeceras['x-novuchat-lectura']).toBe(secretos[0]);
-    const f = flujoDe(n8n);
-    const iF = f.nodes.find((n) => n.type === 'n8n-nodes-base.if')!;
-    const cond = JSON.stringify(iF.parameters);
-    expect(cond).toContain(secretos[0]!);
-    expect(cond).toContain("headers['x-novuchat-lectura']");
-    // La URL del webhook no lleva el secreto y no se imprime nada.
-    expect(llamadas[0]!.url).not.toContain(secretos[0]!);
-    expect(avisos.join(' ')).not.toContain(secretos[0]!);
-  });
-  it('el secreto es distinto en cada corrida (aleatorio real, 24 bytes) y un secreto corto o ausente no arma el flujo', async () => {
-    const secretos: string[] = [];
-    for (let k = 0; k < 2; k++) {
-      const n8n = n8nDeMentira();
-      const leer = M.crearLectorDeMiniCrmN8n({ envFile: 'x', nombreFlujo: NOMBRE, crm: CRM, entorno: 'staging' }, {
-        fetch: n8n.fetch, leerEnv: () => ({ N8N_BASE_URL: 'https://n8n.ejemplo.invalid', N8N_API_KEY: CLAVE_N8N, N8N_ENTORNO: 'staging' }), esperar: async () => {}, proceso: proceso(),
-      });
-      await leer();
-      const iF = flujoDe(n8n).nodes.find((n) => n.type === 'n8n-nodes-base.if')!;
-      const m = /"rightValue":"([0-9a-f]+)"/.exec(JSON.stringify(iF.parameters));
-      expect(m?.[1]).toHaveLength(48);
-      secretos.push(m![1]!);
+    for (const n of f.nodes) {
+      expect(n.type.toLowerCase(), n.name).not.toContain('webhook');
+      expect(n.type, n.name).not.toBe('n8n-nodes-base.if');
     }
-    expect(secretos[0]).not.toBe(secretos[1]);
-    const base = { camino: 'c', webhookId: 'w', planillaId: 'p', hoja: 'h', credencial: CRED, fila: 3, ultima: 'J' };
-    for (const secreto of [undefined, '', 'corto']) expect(() => M.flujoTemporal({ ...base, secreto })).toThrow();
+    expect(JSON.stringify(f)).not.toMatch(/webhook|x-novuchat-lectura|"path"|responseMode/i);
+    expect(f.nodes.map((n) => n.type)).toEqual(['n8n-nodes-base.scheduleTrigger', 'n8n-nodes-base.httpRequest']);
+    const sched = f.nodes[0]!;
+    expect(sched).toMatchObject({ typeVersion: 1.2, parameters: { rule: { interval: [{ field: 'minutes', minutesInterval: 1 }] } } });
+    expect(Object.keys(f.connections)).toEqual([sched.name]);
+    expect(f.connections[sched.name]!.main[0]!.map((c) => c.node)).toEqual(['Leer']);
+    // Solo lectura: el único nodo que llama a Sheets es un GET.
+    expect(f.nodes.filter((n) => typeof n.parameters['url'] === 'string').map((n) => n.parameters['method'])).toEqual(['GET']);
+  });
+  it('la lectura no hace ninguna petición fuera de /api/v1 (nada de /webhook) y los avisos no traen datos', async () => {
+    const { leer, n8n, avisos } = lector();
+    await leer();
+    for (const p of n8n.pedidos) expect(p.ruta.startsWith('/api/v1/'), p.ruta).toBe(true);
+    expect(avisos).toEqual([]);
+  });
+  it('flujoTemporal ya no pide camino, webhook ni secreto', () => {
+    const f = M.flujoTemporal({ planillaId: 'p', hoja: 'h', credencial: CRED, fila: 3, ultima: 'J' });
+    expect(f.nodes).toHaveLength(2);
+    expect(f.settings).toMatchObject({ saveDataSuccessExecution: 'all' });
   });
   it('NEGATIVA: entorno cruzado (n8n de staging con --proyecto de producción y al revés), sin N8N_ENTORNO o con un valor raro: no se llama a n8n', async () => {
     for (const [entorno, declarado] of [['produccion', 'staging'], ['staging', 'produccion'], ['produccion', undefined], ['staging', 'cualquiera'], ['emulador', 'produccion']] as const) {
@@ -306,7 +353,7 @@ describe('seguridad de la lectura (28/11/2026): secreto por corrida, entorno y s
     expect(avisos[0]).toContain('f00dcafe');
     const nombreCreado = (flujoDe(n8n) as unknown as { name: string }).name;
     expect(nombreCreado).toMatch(/f00dcafe$/);
-    for (const v of ['lectura-', 'a'.repeat(48), 'tmp-ficticio', PLANILLA, 'https://', '/webhook']) expect(avisos[0], v).not.toContain(v);
+    for (const v of ['a'.repeat(48), 'tmp-ficticio', PLANILLA, 'https://', '/webhook']) expect(avisos[0], v).not.toContain(v);
   });
 });
 
@@ -321,12 +368,12 @@ describe('interrupción: el flujo temporal se borra ANTES de salir', () => {
     const llamadas: string[] = [];
     const fetch = vi.fn(async (url: string, init: { method: string; body?: string }) => {
       const u = new URL(url);
-      llamadas.push(`${init.method} ${u.pathname}`);
+      llamadas.push(`${init.method} ${u.pathname}${u.searchParams.get('includeData') ? '?includeData' : ''}`);
       if (init.method === 'POST' && u.pathname === '/api/v1/workflows') {
         if (o.falloPost) { await n8n.fetch(url, init); throw new Error('red caída'); }
         if (o.retenerPost) await postG.espera;
       }
-      if (init.method === 'DELETE' && o.retenerDelete) await delG.espera;
+      if (init.method === 'DELETE' && u.pathname.startsWith('/api/v1/workflows/') && o.retenerDelete) await delG.espera;
       if (init.method === 'GET' && u.pathname === '/api/v1/workflows' && o.existentes && n8n.pedidos.some((q) => q.metodo === 'POST' && q.ruta === '/api/v1/workflows')) {
         const creado = n8n.pedidos.find((q) => q.metodo === 'POST' && q.ruta === '/api/v1/workflows')?.cuerpo as { name: string };
         return { ok: true, status: 200, text: async () => JSON.stringify({ data: [{ id: 'huerfano-ficticio', name: creado.name, active: true }, ...o.existentes!], nextCursor: null }) };
@@ -347,26 +394,26 @@ describe('interrupción: el flujo temporal se borra ANTES de salir', () => {
   const borrados = (m: { n8n: { pedidos: Pedido[] } }) => m.n8n.pedidos.filter((q) => q.metodo === 'DELETE').length;
 
   for (const senal of ['SIGINT', 'SIGTERM']) {
-    it(`NEGATIVA: ${senal} durante la llamada NO sale hasta que el flujo temporal se borró (una sola vez)`, async () => {
+    it(`NEGATIVA: ${senal} durante la espera NO sale hasta que el flujo temporal se borró (una sola vez)`, async () => {
       const m = montaje({ retenerDelete: true });
       const p = m.leer().catch(() => null);
-      await vi.waitFor(() => expect(m.llamadas.some((l) => l.startsWith('POST /webhook/'))).toBe(true));
+      await vi.waitFor(() => expect(m.llamadas.some((l) => l.startsWith('GET /api/v1/executions?includeData'))).toBe(true));
       m.proceso.emit(senal);
       await vi.waitFor(() => expect(m.llamadas).toContain('DELETE /api/v1/workflows/tmp-ficticio'));
-      expect(m.proceso.exit).not.toHaveBeenCalled(); // con el borrado en vuelo, salir sería dejar el webhook vivo
+      expect(m.proceso.exit).not.toHaveBeenCalled(); // con el borrado en vuelo, salir sería dejar el flujo temporal vivo
       m.delG.abrir();
       await vi.waitFor(() => expect(m.proceso.exit).toHaveBeenCalledWith(130));
       await p;
-      expect(m.llamadas.filter((l) => l.startsWith('DELETE'))).toHaveLength(1);
+      expect(m.llamadas.filter((l) => l.startsWith('DELETE /api/v1/workflows/'))).toHaveLength(1);
       expect(m.proceso.listenerCount(senal)).toBe(1); // el del lector se quitó; el de la corrida (`instalarInterrupcion`) es del proceso y queda hasta que sale
     });
   }
 
   for (const senal of ['SIGINT', 'SIGTERM']) {
-    it(`NEGATIVA: una SEGUNDA ${senal} durante la limpieza se ignora con aviso «espere»: no sale antes, no limpia dos veces y el webhook no queda vivo`, async () => {
+    it(`NEGATIVA: una SEGUNDA ${senal} durante la limpieza se ignora con aviso «espere»: no sale antes, no limpia dos veces y el flujo temporal no queda vivo`, async () => {
       const m = montaje({ retenerDelete: true });
       const p = m.leer().catch(() => null);
-      await vi.waitFor(() => expect(m.llamadas.some((l) => l.startsWith('POST /webhook/'))).toBe(true));
+      await vi.waitFor(() => expect(m.llamadas.some((l) => l.startsWith('GET /api/v1/executions?includeData'))).toBe(true));
       m.proceso.emit(senal);
       await vi.waitFor(() => expect(m.llamadas).toContain('DELETE /api/v1/workflows/tmp-ficticio'));
       m.proceso.emit(senal); // la segunda Ctrl-C, con el borrado en vuelo
@@ -379,7 +426,7 @@ describe('interrupción: el flujo temporal se borra ANTES de salir', () => {
       await vi.waitFor(() => expect(m.proceso.exit).toHaveBeenCalledWith(130));
       await p;
       for (const llamada of m.proceso.exit.mock.calls) expect(llamada).toEqual([130]); // los dos oyentes salen con 130, ya con el borrado hecho
-      expect(m.llamadas.filter((l) => l.startsWith('DELETE'))).toHaveLength(1);
+      expect(m.llamadas.filter((l) => l.startsWith('DELETE /api/v1/workflows/'))).toHaveLength(1);
     });
   }
 
@@ -393,7 +440,7 @@ describe('interrupción: el flujo temporal se borra ANTES de salir', () => {
     await p;
     expect(m.llamadas).toContain('DELETE /api/v1/workflows/tmp-ficticio');
     expect(m.llamadas.some((l) => l.includes('/activate'))).toBe(false);
-    expect(m.llamadas.some((l) => l.startsWith('POST /webhook/'))).toBe(false);
+    expect(m.llamadas.some((l) => l.startsWith('GET /api/v1/executions?includeData'))).toBe(false);
   });
 
   it('NEGATIVA: si la creación queda en duda (sin respuesta), se borra POR NOMBRE, que es único por corrida', async () => {

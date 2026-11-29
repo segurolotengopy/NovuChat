@@ -1,7 +1,7 @@
 /**
  * CAMPAÑA SALIENTE DEL CHAT — el envío (módulo `campanas` v2, PR-C, 27/11/2026).
  *
- *   node scripts/modulos/campanas/campana-saliente.mjs <subcomando> --proyecto <id|prod> --tenant <id> --linea <4 dígitos> [opciones]
+ *   node scripts/modulos/campanas/campana-saliente.mjs <subcomando> --proyecto <id|prod> --tenant <id> --linea <4 últimos dígitos del id de la ruta (phone number id), no del teléfono> [opciones]
  *
  *   simular          --mapa-crm <ruta> --flujo-versionado <ruta>      SOLO conteos (nunca teléfonos); no escribe.
  *   crear            --campana <id> (--mapa-crm … --flujo-versionado … | --solo-prueba --telefono-prueba <4 dígitos>) [--aplicar …]
@@ -33,7 +33,7 @@
  * SIN `--aplicar` NO SE ESCRIBE NADA. Contra producción, `--aplicar` exige `--confirmo-produccion <tenant>` (el id del COMERCIO, igual a
  * `--tenant`; en `registrar-plantilla.mjs` esa misma opción es OTRA cosa: la línea de 4 dígitos o el `phoneNumberId`). Nada se ejecuta contra
  * n8n sin que el subcomando lo pida (solo `simular` y `crear` sin `--solo-prueba` leen el miniCRM, por la API de n8n).
- * La salida nunca trae un teléfono, un id de hoja, una ruta de webhook ni un id de flujo.
+ * La salida nunca trae un teléfono, un id de hoja ni un id de flujo.
  *
  * LA PRUEBA (`crear --solo-prueba --telefono-prueba <4 dígitos>`). Va a UN teléfono, que tiene que estar en `telefonosDePrueba` de
  * `config/campanaSaliente` (se carga ANTES con `plataforma/campana-saliente-config.mjs --telefonos-de-prueba`; si no está, sale con 2).
@@ -44,7 +44,7 @@
  * El seco de `crear --solo-prueba` (sin `--aplicar`) es el simulacro de la prueba: `simular` no admite `--solo-prueba`.
  *
  * ENTORNO: `ENV_FILE` (el .env de n8n; se lee, nunca se imprime) y `TELEFONOS_DE_PRUEBA` (separados por coma; nunca se imprimen).
- * La línea (`--linea`) se resuelve en `rutasWhatsApp` (`tenantId == tenant`, `estado == 'activo'`, exactamente 1 coincidencia).
+ * `--linea` son los 4 ÚLTIMOS DÍGITOS DEL ID DE LA RUTA (phone number id), NO los del teléfono; se resuelve en `rutasWhatsApp` (`tenantId == tenant`, `estado == 'activo'`, exactamente 1 coincidencia).
  *
  * SALIDA. 0: terminó. 1: en seco, queda algo por hacer. 2: uso, salvaguarda o precondición (nada escrito). 3: error de ejecución.
  * 4: campaña pausada por «No» (decidido por el servidor; el script ya no calcula el porcentaje). 5: autorizar-tanda sin `--categoria-confirmada UTILITY`.
@@ -80,7 +80,7 @@ export const TANDA_ID = /^[a-z0-9-]{1,20}$/;
 export const PLANTILLA_UTILIDAD_USD = 0.0113;
 const TAMANO_DE_LOTE = 400;
 
-export const USO = '  node scripts/modulos/campanas/campana-saliente.mjs simular|crear|autorizar-tanda|cerrar-tanda|pausar|reanudar|estado --proyecto <id|prod> --tenant <id> --linea <4 dígitos> '
+export const USO = '  node scripts/modulos/campanas/campana-saliente.mjs simular|crear|autorizar-tanda|cerrar-tanda|pausar|reanudar|estado --proyecto <id|prod> --tenant <id> --linea <4 últimos dígitos del id de la ruta (phone number id), no del teléfono> '
   + '[--campana <id>] [--tanda <id> --cupo <n> --calidad VERDE --categoria-confirmada UTILITY] [--mapa-crm <ruta> --flujo-versionado <ruta> --leer-minicrm] [--solo-prueba --telefono-prueba <4 dígitos>] [--aplicar --confirmo-produccion <tenant>]\n  (--leer-minicrm es obligatoria para leer la hoja por n8n; contra producción esa lectura exige también --confirmo-produccion, incluso en seco. --confirmo-produccion es el id del COMERCIO, igual a --tenant; en registrar-plantilla.mjs es la línea de 4 dígitos o el phoneNumberId)';
 
 // ===========================================================================
@@ -147,8 +147,8 @@ export function analizarArgumentos(argv, env = process.env) {
   if (tenant === undefined) problemas.push('falta --tenant');
   else if (!ID_TENANT.test(tenant)) problemas.push('--tenant inválido (UN comercio por corrida)');
   else if (esTenantExcluidoDeBandera(tenant, env)) problemas.push('este comercio está EXCLUIDO (NOVUCHAT_TENANTS_EXCLUIDOS)');
-  if (linea === undefined) problemas.push('falta --linea (los 4 últimos dígitos del número del comercio)');
-  else if (!/^[0-9]{4}$/.test(linea)) problemas.push('--linea tiene que ser de exactamente 4 dígitos');
+  if (linea === undefined) problemas.push('falta --linea (los 4 últimos dígitos del id de la ruta (phone number id), no los del teléfono)');
+  else if (!/^[0-9]{4}$/.test(linea)) problemas.push('--linea tiene que ser de exactamente 4 dígitos (los 4 últimos del id de la ruta (phone number id), no los del teléfono)');
   // Leer el miniCRM por n8n (simular, o crear sin --solo-prueba) crea y borra un flujo temporal en n8n: tiene su propia bandera, y contra
   // producción exige --confirmo-produccion TAMBIÉN en seco (28/11/2026, revisión de seguridad).
   const leerMiniCrm = banderas.includes('leer-minicrm');
@@ -237,7 +237,7 @@ const refCampana = (db, tenant, campana) => db.doc(`tenants/${tenant}/campanasSa
 export async function resolverLinea(db, tenant, linea) {
   const q = await db.collection('rutasWhatsApp').where('tenantId', '==', tenant).where('estado', '==', 'activo').get();
   const coinciden = q.docs.filter((d) => d.id.endsWith(linea));
-  if (coinciden.length !== 1) return { ok: false, motivo: `con --tenant y --linea se esperaba exactamente 1 ruta activa y hay ${coinciden.length}` };
+  if (coinciden.length !== 1) return { ok: false, motivo: `con --tenant y --linea (4 últimos dígitos del id de la ruta, no del teléfono) se esperaba exactamente 1 ruta activa y hay ${coinciden.length}` };
   return { ok: true, numero: coinciden[0].id, ruta: coinciden[0] };
 }
 
@@ -659,12 +659,12 @@ const corrida = { estado: 'antes' };
 
 /**
  * Ctrl-C (SIGINT) y SIGTERM: ESPERA a que el lector borre el flujo temporal de n8n y recién entonces sale con 130. Si saliera antes,
- * quedaría vivo un webhook sin autenticación que devuelve la hoja. `proceso` y `lector` se inyectan en las pruebas.
+ * quedaría vivo un flujo temporal que lee la hoja cada minuto y guarda sus datos en una ejecución. `proceso` y `lector` se inyectan en las pruebas.
  */
 export function instalarInterrupcion(proceso, estadoCorrida, lector, escribir = (t) => console.error(t)) {
   let atendida = false;
   const alSenal = () => {
-    // Una segunda señal durante la limpieza se ignora y se avisa: con `once` el proceso moría con el webhook vivo.
+    // Una segunda señal durante la limpieza se ignora y se avisa: con `once` el proceso moría con el flujo temporal vivo.
     if (atendida) { escribir('Limpiando, espere (la señal repetida se ignora).'); return; }
     atendida = true;
     escribir(mensajeDeInterrupcion(estadoCorrida.estado));
