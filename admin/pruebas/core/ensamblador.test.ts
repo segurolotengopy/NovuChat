@@ -369,7 +369,8 @@ describe('6. Ningún módulo, prompt ni manifiesto contiene un valor real', () =
     // `core/indicador/` trae el módulo común del «escribiendo…» (`.mjs`, `.d.mts`): tampoco es un módulo inyectable y SÍ se revisa. Igual `core/rafaga/` (la ráfaga: `.mjs`, `.d.mts` y su nodo `.js`).
     // `modulos/catalogo-web/carrito-del-catalogo.mjs` es el ayudante del `construir.mjs` de cada flujo con catálogo web (nodo Webhook, inclusión de la validación y guardia): no es un módulo inyectable y SÍ se revisa.
     // `core/sin-agente/` trae también el armador de los flujos sin agente (`.mjs`, `.d.mts`): no son módulos inyectables, pero SÍ se revisan en busca de valores reales.
-    expect(TODOS.filter((p) => !p.includes('/core/sin-agente/') && !p.includes('/core/indicador/') && !p.includes('/core/rafaga/') && !p.includes('/modulos/catalogo-web/carrito-del-catalogo.mjs')).every((p) => /\.(js|md|json)$/.test(p))).toBe(true);
+    // `core/datos/` trae el lector común de los datos del tenant (B0: `.mjs`, `.d.mts`): no es un módulo inyectable y SÍ se revisa.
+    expect(TODOS.filter((p) => !p.includes('/core/datos/') && !p.includes('/core/sin-agente/') && !p.includes('/core/indicador/') && !p.includes('/core/rafaga/') && !p.includes('/modulos/catalogo-web/carrito-del-catalogo.mjs')).every((p) => /\.(js|md|json)$/.test(p))).toBe(true);
   });
 
   it.each(REGLAS)('%s', (_nombre, regla) => {
