@@ -172,9 +172,25 @@ if (plan.ruta === 'sin_estado') {
 
 // ====================================================== destinatarios, modo prueba, ids
 const PREFIJO_RECEPCION = '[a recepción] ';
+// LOS PÁRRAFOS (Estándar 3.1): todo texto que sale AL CLIENTE (el fijo y el del modelo, por el mismo camino) pasa por `ctParrafos` (pieza común incluida tal cual): una idea por párrafo, máximo 2 oraciones, línea en blanco entre párrafos.
+// Sigue siendo UN solo mensaje de WhatsApp (los saltos van dentro del mismo cuerpo): no agrega ni quita mensajes. Solo toca el cuerpo; botones, lista, enlaces y avisos a recepción quedan como están. Si el cuerpo partido no cabe en el tope de Meta, sale el de antes.
+const conParrafos = (m) => {
+  if (m.para !== 'cliente' || !m.payload || typeof m.texto !== 'string') return m;
+  const p = m.payload;
+  const celda = p.type === 'text' && p.text ? [p.text, 'body', 4000] : p.type === 'interactive' && p.interactive && p.interactive.body ? [p.interactive.body, 'text', 1024]
+    : (p.type === 'image' || p.type === 'document') && p[p.type] && typeof p[p.type].caption === 'string' ? [p[p.type], 'caption', 1024] : null;
+  if (!celda || typeof celda[0][celda[1]] !== 'string') return m;
+  const dicho = celda[0][celda[1]];
+  const partido = ctParrafos(dicho);
+  if (partido === dicho || partido.length > celda[2]) return m;
+  celda[0][celda[1]] = partido;
+  const resto = (s) => (typeof s === 'string' && s.startsWith(dicho) ? partido + s.slice(dicho.length) : s);
+  return Object.assign({}, m, { texto: resto(m.texto), respaldo: resto(m.respaldo) });
+};
 const aItems = (lista) => {
   const salida = [];
-  for (const m of lista) {
+  for (const m0 of lista) {
+    const m = conParrafos(m0);
     let numero = m.para === 'recepcion' ? recepcion : from;
     if (prueba) numero = telPrueba;
     if (!numero) continue;

@@ -1588,7 +1588,7 @@ function chMensajePlanes(cfg, o) {
   const intro = x.tope === true && archivo ? tx.planesIntroTopes : (x.repite === true ? tx.planesIntroRepite : tx.planesIntro);
   let cuerpo;
   if (!frases.length && !archivo) cuerpo = chTexto(tx.planesSinPrecios);
-  else cuerpo = [chTexto(intro)].concat(x.tope === true && archivo ? [] : frases).concat([chTexto((d.cierres || {}).precios)]).filter((y) => y !== '').join(' ');
+  else { const pr = x.tope === true && archivo ? [] : frases.slice(); const inc = pr.length && chPlano((d.precios || {}).incluye) !== '' ? [pr.pop()] : []; /* Estándar 2.1: una VIÑETA por frase de precio; solo cambia el formato (mismas frases y cifras) */ const ci = chTexto((d.cierres || {}).precios); cuerpo = pr.length ? [chTexto(intro), pr.map((f) => '• ' + f).join('\n')].concat(inc, [ci]).filter((y) => y !== '').join('\n\n') : [chTexto(intro)].concat(inc, [ci]).filter((y) => y !== '').join(' '); }
   // (el equipo ya pulsado: sin botón; la imagen de planes sale entonces como imagen o documento con el texto de pie)
   const sinBoton = x.equipo === false;
   cuerpo = chEmMensaje(sinBoton ? chRedondear(cuerpo, [], null) : cuerpo, cfg);
