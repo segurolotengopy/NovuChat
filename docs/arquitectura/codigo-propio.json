@@ -1,0 +1,62 @@
+{
+  "agenda-minima": {
+    "lineasMax": 3246,
+    "declaracion": "NO USA LA NUEVA ARQUITECTURA",
+    "motivo": "excepción existente al 29/11/2026: código propio de Bellido; a migrar a piezas comunes",
+    "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
+  },
+  "casa-bermejo": {
+    "lineasMax": 3572,
+    "declaracion": "NO USA LA NUEVA ARQUITECTURA",
+    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes; incluye el PR 1172 de la batería del 29/11, autorizado por botón y ya fusionado (3.572 líneas en main)",
+    "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
+  },
+  "novuchat": {
+    "lineasMax": 3067,
+    "declaracion": "NO USA LA NUEVA ARQUITECTURA",
+    "motivo": "excepción existente al 29/11/2026: no es un cliente: es el producto de captación de NovuChat; su lugar es el módulo de Captación; a mudar",
+    "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
+  },
+  "qtaco-redireccion": {
+    "lineasMax": 63,
+    "declaracion": "NO USA LA NUEVA ARQUITECTURA",
+    "motivo": "excepción existente al 29/11/2026: base común mal ubicada: aviso genérico de cambio de número, sin el cliente en el código; a subir a un módulo común",
+    "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
+  },
+  "rroca-antonio": {
+    "lineasMax": 2695,
+    "declaracion": "NO USA LA NUEVA ARQUITECTURA",
+    "motivo": "excepción existente al 29/11/2026; cliente dado de baja el 23/11/2026; a retirar del repo",
+    "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
+  },
+  "rroca-emma": {
+    "lineasMax": 2590,
+    "declaracion": "NO USA LA NUEVA ARQUITECTURA",
+    "motivo": "excepción existente al 29/11/2026; cliente dado de baja el 23/11/2026; a retirar del repo",
+    "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
+  },
+  "rroca-evy": {
+    "lineasMax": 2617,
+    "declaracion": "NO USA LA NUEVA ARQUITECTURA",
+    "motivo": "excepción existente al 29/11/2026; cliente dado de baja el 23/11/2026; a retirar del repo",
+    "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
+  },
+  "rroca-ruben": {
+    "lineasMax": 2822,
+    "declaracion": "NO USA LA NUEVA ARQUITECTURA",
+    "motivo": "excepción existente al 29/11/2026; cliente dado de baja el 23/11/2026; a retirar del repo",
+    "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
+  },
+  "venta-minima": {
+    "lineasMax": 9161,
+    "declaracion": "NO USA LA NUEVA ARQUITECTURA",
+    "motivo": "excepción existente al 29/11/2026: código propio de Q'Taco (solo arma Q'Taco); a migrar a piezas comunes; incluye el PR 1168 del 29/11, con compuerta aprobada y ya fusionado (9.161 líneas en main)",
+    "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
+  },
+  "walisuma": {
+    "lineasMax": 2036,
+    "declaracion": "NO USA LA NUEVA ARQUITECTURA",
+    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes",
+    "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
+  }
+}
