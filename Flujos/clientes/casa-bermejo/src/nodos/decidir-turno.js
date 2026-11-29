@@ -120,7 +120,7 @@ const tiendaResp = cnPrimero('Traer catálogo');
 const dTienda = bmUbicacionTienda(base, tiendaResp, cfg);
 // Con un pedido o un QR en curso, «¿y dónde está?» sin sujeto de tienda puede ser por el pedido: no se contesta la dirección (`enCurso`). Un SOLO reconocedor por frases (`bmPreguntaDeTienda`): «¿Cuál es el horario y dónde están?» trae las dos preguntas.
 const enCurso = (Array.isArray(ficha.carrito) && ficha.carrito.length > 0) || ficha.qrHastaMs > ahora || cobro.pendiente === true;
-const pTienda = t.seleccionId ? { ubicacion: false, horario: false, resto: texto } : bmPreguntaDeTienda(texto, enCurso);
+const pTienda = t.seleccionId ? { ubicacion: false, horario: false, resto: texto } : bmPreguntaDeTienda(bmSinNotaDelSitio(texto), enCurso);   // la nota del carrito pegado es texto para el comercio: «¿a qué hora abren?» dentro de la nota no es una pregunta al asistente (hallazgo I1)
 const pideTienda = pTienda.ubicacion || pTienda.horario;
 const motivoSinDato = pTienda.ubicacion && !dTienda.hayDato ? 'ubicacion_sin_dato' : 'horario_sin_dato';
 // La pregunta de la tienda que viene CON otra cosa que el código decide solo (identidad, factura, volumen, hablar con una persona…): la respuesta de la tienda va antepuesta en ESE mismo mensaje (0 agregados), con el dato del comercio; sin dato no se inventa nada.
@@ -144,7 +144,9 @@ if (bmPideAyudaHumana(nSinNota)) return salir(Object.assign({ tipo: 'derivar', m
 if (bmPideIdentidad(nSinNota)) return pideTienda && pTienda.resto !== '' && Object.keys(conTienda).length === 0 ? salir({ tipo: 'derivar', motivo: motivoSinDato }) : salir(Object.assign({ tipo: 'identidad' }, conTienda));
 if (bmCorporativo(nSinNota)) return salir(Object.assign({ tipo: 'derivar', motivo: 'corporativo' }, conTienda));
 if (bmPideFactura(nSinNota)) return salir(Object.assign({ tipo: 'derivar', motivo: 'factura' }, conTienda));
-if (bmQuiereHablar(nSinNota) || bmPideDescuento(nSinNota)) return salir(Object.assign({ tipo: 'derivar', motivo: 'quiere_hablar' }, conTienda));
+if (bmQuiereHablar(nSinNota)) return salir(Object.assign({ tipo: 'derivar', motivo: 'quiere_hablar' }, conTienda));
+// Un descuento avisa a recepción con el mismo texto de siempre, pero NO abre la ventana de 2 h (Andres, 28/11/2026, «Sigue vendiendo»): solo el pedido de una persona y los errores reales la abren (`sinVentana`, ver «Armar mensajes»).
+if (bmPideDescuento(nSinNota)) return salir(Object.assign({ tipo: 'derivar', motivo: 'quiere_hablar', sinVentana: true }, conTienda));
 
 // 4b. El toque de «Confirmar pedido» (módulo común Pedidos) con el pedido ya listo: la orden de cierre la da el botón, no el modelo. Sin modelo (0 llamadas); `Resolver` emite el QR en este mismo turno. Sin pedido listo (el botón es de un mensaje viejo) sigue como una conversación normal.
 if (Array.isArray(ficha.carrito) && ficha.carrito.length > 0 && cfEsConfirmacion(t.seleccionId, bmLineasParaHuella(ficha.carrito, vendibles), bmEntregaDeFicha(ficha.entrega), ficha.pedidos) && bmEntregaCompleta(ficha.entrega, ceMercadoDePrefijo(from) || 'BO') && bmCarritoVigente(ficha.carrito, vendibles)) return salir({ tipo: 'confirmar' });

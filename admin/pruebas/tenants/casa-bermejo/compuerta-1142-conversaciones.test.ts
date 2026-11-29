@@ -317,11 +317,11 @@ describe('G14 a G17, G21 a G23: la derivación legítima sigue abriendo la venta
     for (const t of ts) { expect(t.avisos, t.x).toBe(0); expect(t.txt, t.x).not.toBe(''); expect(t.txt, t.x).not.toContain(F); }
     expect(ficha(m).carrito.length).toBe(1);
   });
-  it('G21: «¿aceptan tarjeta?» (medio no cargado) pasa con recepción y abre la ventana: «busco una billetera» recibe el texto fijo', () => {
+  it('G21: «¿aceptan tarjeta?» (medio no cargado) pasa con recepción y NO abre la ventana (I2, Andres 28/11/2026): «busco una billetera» se atiende normal', () => {
     const ts = charla(mundo(), ['hola', '¿aceptan tarjeta?', 'busco una billetera']);
     expect(ts[1]!.avisos).toBe(1);
-    expect(ts[1]!.derivado).toBeGreaterThan(0);
-    expect(ts[2]!.txt).toBe(F);
+    expect(ts[1]!.derivado).toBe(0);
+    expect(ts[2]!.txt).not.toBe(F);
   });
   it('G22: «quiero hablar con alguien» a t0 y otra vez a t0 + 1 h 59: 2.ª recepción con aviso; la ventana se reinicia', () => {
     const m = mundo();
