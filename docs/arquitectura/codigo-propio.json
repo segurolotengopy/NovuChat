@@ -6,9 +6,9 @@
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
   },
   "casa-bermejo": {
-    "lineasMax": 3597,
+    "lineasMax": 3572,
     "declaracion": "NO USA LA NUEVA ARQUITECTURA",
-    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes. El tope incluye el PR 1172 de la batería del 29/11, autorizado por botón (3.497 líneas en main, 3.567 con ese PR), más un margen de 30 líneas por la corrección en curso de la batería del 29/11; al fusionar el PR 1172 se baja al valor real",
+    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes; incluye el PR 1172 de la batería del 29/11, autorizado por botón y ya fusionado (3.572 líneas en main)",
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
   },
   "novuchat": {
@@ -50,7 +50,7 @@
   "venta-minima": {
     "lineasMax": 9161,
     "declaracion": "NO USA LA NUEVA ARQUITECTURA",
-    "motivo": "excepción existente al 29/11/2026: código propio de Q'Taco (solo arma Q'Taco); a migrar a piezas comunes; incluye el PR 1168 del 29/11, con compuerta aprobada (8.873 líneas en main, 9.161 con ese PR)",
+    "motivo": "excepción existente al 29/11/2026: código propio de Q'Taco (solo arma Q'Taco); a migrar a piezas comunes; incluye el PR 1168 del 29/11, con compuerta aprobada y ya fusionado (9.161 líneas en main)",
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
   },
   "walisuma": {
