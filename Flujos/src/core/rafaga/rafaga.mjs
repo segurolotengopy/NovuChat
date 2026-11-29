@@ -256,7 +256,8 @@ function productorDelItem(flujo, ancla, normalizador) {
 export const NORMALIZADORES_VERIFICADOS = {
   // «Normalizar entrada» del Demo A (y de Bellido «agendamiento», que corre el mismo módulo) y del Demo B.
   '475bc928539bf4ccf659bc8dac370e8bdd93eedce8f669a590feb8a8270a058c': 'Normalizar entrada del Demo A / bellido-agendamiento',
-  'ffdfa73f8c250883760d0b03876c67a2cf212727087bed0027be7f67556b51ea': 'Normalizar entrada del Demo B',
+  // Demo B: huella nueva desde el 28/11/2026 (el normalizador emite `seleccionId`); `rafaga-extremo.test.ts` lo vuelve a ejecutar.
+  '318118ebc722dc3c61cc7a4e7dda497e9e38b93eaab7c78825911ba112ac1564': 'Normalizar entrada del Demo B',
 };
 export const huellaDe = (codigo) => createHash('sha256').update(String(codigo)).digest('hex');
 

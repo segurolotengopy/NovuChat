@@ -357,7 +357,7 @@ describe('(3) El modelo falla: el cliente recibe algo, y con botón', () => {
 
   it('un fallo sin número del negocio: texto sin invitar a tocar un botón que no existe', () => {
     const p = turno(FALLA, { numeroDueno: '' });
-    expect(p['respuesta']).toBe('Disculpa, tuve un problema para responderte. ¿Me lo repites?');
+    expect(p['respuesta']).toBe('Disculpa, tuve un problema para responderte.\n\n¿Me lo repites?'); // párrafos separados (Estándar 3.1, 28/11/2026)
     expect(p['respuesta']).not.toMatch(/bot[oó]n/i);
     expect(enviar(p, { numeroDueno: '' })['conBoton']).toBe(false);
   });
@@ -385,12 +385,12 @@ describe('(4) Contrapruebas: lo normal no se toca', () => {
     const m = enviar(p);
     expect(m['conBoton']).toBe(false);
     expect(m['cuerpoBoton']).toBeUndefined();
-    expect(m['textoParaTexto']).toBe('La hamburguesa doble cuesta 35 Bs. ¿Te la anoto?');
+    expect(m['textoParaTexto']).toBe('La hamburguesa doble cuesta 35 Bs.\n\n¿Te la anoto?'); // párrafos separados (Estándar 3.1, 28/11/2026)
   });
 
   it('una promesa sin respaldo (sin [TRANSFERIR]) se quita: no hay botón que la cumpla', () => {
     const p = turno({ output: 'No tengo la dirección cargada. Lo consulto con el negocio y te aviso más tarde. ¿Quieres ver el catálogo?' });
-    expect(p['respuesta']).toBe('No tengo la dirección cargada. ¿Quieres ver el catálogo?');
+    expect(p['respuesta']).toBe('No tengo la dirección cargada.\n\n¿Quieres ver el catálogo?'); // párrafos separados (Estándar 3.1, 28/11/2026)
     expect(p['avisos']).toContain('promesa_quitada');
     expect(enviar(p)['conBoton']).toBe(false);
   });
