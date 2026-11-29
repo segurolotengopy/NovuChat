@@ -28,7 +28,7 @@ de su tenant; el alta es por datos, con meta de 48 horas desde que llegan y el
 Estándar como lista de aceptación. Código propio de un cliente es una excepción
 que Andres aprueba con un botón que dice literalmente «NO VOY A USAR LA NUEVA
 ARQUITECTURA» (sin formas ambiguas), declarada en su `PROPIO.md` y en
-`Flujos/clientes/codigo-propio.json`, que hace cumplir
+`docs/arquitectura/codigo-propio.json`, que hace cumplir
 `admin/pruebas/core/codigo-propio.test.ts`. El texto vigente es el de
 `CLAUDE.md`; lo que sigue describe cómo se compone el armado y qué núcleo
 incluye siempre.

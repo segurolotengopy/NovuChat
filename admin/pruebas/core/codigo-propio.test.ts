@@ -3,7 +3,8 @@
  *
  * El asistente de un cliente se arma con los módulos y piezas comunes de `Flujos/src/` más los DATOS de su tenant.
  * Código propio de un cliente es una EXCEPCIÓN: se le pide a Andres con un botón que dice literalmente
- * «NO VOY A USAR LA NUEVA ARQUITECTURA» y se anota en el presupuesto `Flujos/clientes/codigo-propio.json`.
+ * «NO VOY A USAR LA NUEVA ARQUITECTURA» y se anota en el presupuesto `docs/arquitectura/codigo-propio.json`
+ * (fuera de `Flujos/`: las pruebas que recorren los JSON de `Flujos/` toman cada uno por un flujo de n8n).
  * Origen: el reclamo del 29/11/2026 (Walisuma y Casa Bermejo se hicieron desde cero, con miles de líneas propias).
  *
  * Esta barrera es PURA (lee el disco; sin emulador ni red) y falla si:
@@ -28,12 +29,12 @@ import { join } from 'node:path';
 import { CARPETA_FLUJOS_DEL_REPO } from '../lib/flujos-de-cliente';
 
 const CLIENTES = join(CARPETA_FLUJOS_DEL_REPO, 'clientes');
-const PRESUPUESTO = join(CLIENTES, 'codigo-propio.json');
+const PRESUPUESTO = join(CARPETA_FLUJOS_DEL_REPO, '../docs/arquitectura/codigo-propio.json');
 const DECLARACION = 'NO USA LA NUEVA ARQUITECTURA';
 const QUE_HACER =
   'Todo cliente usa la nueva arquitectura (CLAUDE.md): suba la pieza a `Flujos/src/` o pida a Andres la excepción por botón, ' +
   'con la frase literal «NO VOY A USAR LA NUEVA ARQUITECTURA» (nunca «flujo nuevo», «flujo propio», «piezas propias», «adaptación» ni «ajuste del flujo»), ' +
-  'y anótela en codigo-propio.json.';
+  'y anótela en docs/arquitectura/codigo-propio.json.';
 
 type Entrada = { lineasMax?: unknown; declaracion?: unknown; motivo?: unknown; autorizadoPor?: unknown };
 type Presupuesto = Record<string, Entrada>;
@@ -151,6 +152,7 @@ describe('código propio de cliente: contrapruebas de la barrera', () => {
     expect(p[p.length - 1]).toContain('Todo cliente usa la nueva arquitectura (CLAUDE.md)');
     expect(p[p.length - 1]).toContain('«NO VOY A USAR LA NUEVA ARQUITECTURA»');
     expect(p[p.length - 1]).toContain('Flujos/src/');
+    expect(p[p.length - 1]).toContain('docs/arquitectura/codigo-propio.json');
     // Con su entrada, pasa.
     expect(problemas(codigoPropio(tmp), { nuevo: { ...VALIDA, lineasMax: 6 } })).toEqual([]);
   });

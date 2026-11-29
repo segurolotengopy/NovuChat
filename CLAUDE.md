@@ -211,7 +211,7 @@ Functions, consola y ensamblador).
   están PROHIBIDAS las formas ambiguas («flujo nuevo», «flujo propio», «piezas
   propias», «adaptación», «ajuste del flujo»); sin ese botón con esa frase no
   hay excepción. La excepción aprobada se declara en el `PROPIO.md` del cliente
-  y en el presupuesto `Flujos/clientes/codigo-propio.json`, que
+  y en el presupuesto `docs/arquitectura/codigo-propio.json`, que
   `codigo-propio.test.ts` hace cumplir en CI (carpeta con `src/` sin entrada, o
   más líneas que su tope, falla). Casa Bermejo y Walisuma son excepciones de
   hecho existentes, sin ese botón, a migrar a piezas comunes (plan a decidir

@@ -365,7 +365,7 @@ Si falta una pieza común, se para y se reporta: la pieza sube a core o a un
 módulo común. Código propio solo como excepción, con el botón de Andres que
 dice literalmente «NO VOY A USAR LA NUEVA ARQUITECTURA», declarada en
 `PROPIO.md` (con los mensajes por conversación que agrega o quita) y en
-`Flujos/clientes/codigo-propio.json`, que `codigo-propio.test.ts` hace cumplir.
+`docs/arquitectura/codigo-propio.json`, que `codigo-propio.test.ts` hace cumplir.
 Todo armado incluye el **núcleo común obligatorio** —sesión
 por `messages[0].from`, filtro de eventos, conteo, candado por hecho, rótulos
 de cobro, `NIEGA_IA`, aviso con botón, uso extendido, comercio no operativo,
