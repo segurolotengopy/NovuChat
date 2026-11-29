@@ -61,6 +61,9 @@
  *   - `rafaga` (25/11/2026): la otra pieza que el ensamblador agrega al lienzo, y solo si el manifiesto la pide: los cuatro nodos que agrupan una ráfaga de textos
  *     (`Flujos/src/core/rafaga/rafaga.mjs`). El valor es `{ "ancla": { "nodo": "...", "salida": 0, "destino": "..." }, "normalizador": "...", "puerta": "..." }`.
  *     Como el indicador: `ensamblar` los quita y los injerta canónicos, `verificar` los compara byte a byte. Ningún manifiesto la declara todavía.
+ *   - `tenant` y `datosDelTenant` (B0, 29/11/2026): `"tenant": "<carpeta>"` y `"datosDelTenant": ["menu", "saludo", …]`. El armado escribe esas claves en
+ *     «Config base» leyendo `admin/scripts/datos/<tenant>/config-base.json` con el lector común `Flujos/src/core/datos/datos-del-tenant.mjs` (sus guardas:
+ *     sin teléfonos ni identificadores, sin claves reservadas, las claves del archivo y las declaradas coinciden). Sin esa clave no se toca nada.
  *   - Si un nodo del manifiesto no existe en el JSON, error ruidoso con el
  *     nombre: es un nodo renombrado en n8n que hay que renombrar acá.
  *
@@ -92,6 +95,8 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { injertarIndicador, quitarIndicador } from '../../Flujos/src/core/indicador/indicador-escritura.mjs';
 import { injertarRafaga, quitarRafaga } from '../../Flujos/src/core/rafaga/rafaga.mjs';
+// B0 (29/11/2026): los datos del tenant en «Config base». El lector es uno solo y común; aquí solo se lo llama.
+import { RAIZ_DATOS, aplicarDatosDelManifiesto } from '../../Flujos/src/core/datos/datos-del-tenant.mjs';
 
 /**
  * Lee un archivo, o `null` si no existe. Un solo acceso al disco: comprobar
@@ -348,7 +353,7 @@ function recorrer(j, manifiesto, raiz, visitar) {
  * Ensambla un flujo en memoria: el JSON del disco con los módulos inyectados.
  * Sin manifiesto devuelve el texto del archivo tal cual (`conManifiesto: false`).
  */
-export function ensamblarEnMemoria(archivoFlujo, raiz = RAIZ_FLUJOS) {
+export function ensamblarEnMemoria(archivoFlujo, raiz = RAIZ_FLUJOS, raizDatos = RAIZ_DATOS) {
   const rutaJson = rutaDentroDe(carpetas(raiz).flujos, archivoFlujo);
   const original = readFileSync(rutaJson, 'utf8');
   const manifiesto = leerManifiesto(archivoFlujo, raiz);
@@ -361,6 +366,8 @@ export function ensamblarEnMemoria(archivoFlujo, raiz = RAIZ_FLUJOS) {
     escribir(contenidoDeModulo(ruta, saltoFinal));
     inyectados.push(clave);
   });
+  // B0: los datos del tenant en «Config base» (solo si el manifiesto declara `datosDelTenant`; idempotente, así que `verificar` los compara byte a byte).
+  const datosDelTenant = aplicarDatosDelManifiesto(j, manifiesto, raizDatos);
   // La ráfaga se QUITA primero y se injerta al final: el indicador calcula su posición desde el nodo que sigue al ancla, y con la ráfaga puesta ese nodo
   // sería «¿Esperar ráfaga?» (otra posición, y `verificar` diría «difiere en indicador»). Así el resultado no depende de si ya estaban los nodos.
   if (manifiesto.rafaga) quitarRafaga(j);
@@ -369,7 +376,7 @@ export function ensamblarEnMemoria(archivoFlujo, raiz = RAIZ_FLUJOS) {
     injertarIndicador(j, manifiesto.indicador);
   }
   if (manifiesto.rafaga) injertarRafaga(j, manifiesto.rafaga);
-  return { archivo: archivoFlujo, texto: JSON.stringify(j, null, 2) + '\n', original, conManifiesto: true, inyectados, indicador: !!manifiesto.indicador, rafaga: !!manifiesto.rafaga };
+  return { archivo: archivoFlujo, texto: JSON.stringify(j, null, 2) + '\n', original, conManifiesto: true, inyectados, indicador: !!manifiesto.indicador, rafaga: !!manifiesto.rafaga, datosDelTenant };
 }
 
 /**
@@ -377,8 +384,8 @@ export function ensamblarEnMemoria(archivoFlujo, raiz = RAIZ_FLUJOS) {
  * `{ estado: 'sin-manifiesto' | 'identico' | 'difiere', diferencias }`, donde
  * `diferencias` nombra los puntos de inyección cuyo contenido no coincide.
  */
-export function verificarFlujo(archivoFlujo, raiz = RAIZ_FLUJOS) {
-  const r = ensamblarEnMemoria(archivoFlujo, raiz);
+export function verificarFlujo(archivoFlujo, raiz = RAIZ_FLUJOS, raizDatos = RAIZ_DATOS) {
+  const r = ensamblarEnMemoria(archivoFlujo, raiz, raizDatos);
   if (!r.conManifiesto) return { archivo: archivoFlujo, estado: 'sin-manifiesto', diferencias: [] };
   if (Buffer.from(r.texto, 'utf8').equals(Buffer.from(r.original, 'utf8'))) {
     return { archivo: archivoFlujo, estado: 'identico', diferencias: [], inyectados: r.inyectados };
@@ -392,12 +399,14 @@ export function verificarFlujo(archivoFlujo, raiz = RAIZ_FLUJOS) {
   // Si solo difiere el indicador (los dos nodos del «escribiendo…»), que lo diga en vez de dejar `difiere` sin un solo punto.
   if (r.indicador && diferencias.length === 0) diferencias.push('indicador');
   if (r.rafaga && diferencias.length === 0) diferencias.push('rafaga');
+  // B0: con datos del tenant, un «Config base» editado a mano en el JSON también se nombra.
+  if (r.datosDelTenant && diferencias.length === 0) diferencias.push('datosDelTenant');
   return { archivo: archivoFlujo, estado: 'difiere', diferencias, inyectados: r.inyectados };
 }
 
 /** Escribe el JSON ensamblado si cambia. Devuelve `true` si escribió. */
-export function ensamblarFlujo(archivoFlujo, raiz = RAIZ_FLUJOS) {
-  const r = ensamblarEnMemoria(archivoFlujo, raiz);
+export function ensamblarFlujo(archivoFlujo, raiz = RAIZ_FLUJOS, raizDatos = RAIZ_DATOS) {
+  const r = ensamblarEnMemoria(archivoFlujo, raiz, raizDatos);
   if (!r.conManifiesto || r.texto === r.original) return false;
   writeFileSync(rutaDentroDe(carpetas(raiz).flujos, archivoFlujo), r.texto);
   return true;
