@@ -13,6 +13,7 @@ Pruebas: `admin/pruebas/venta-minima-*.test.ts` y `admin/pruebas/tenants/qtaco/`
 | Armador, guardado, expresiones, sesión, avisos (`av*`) y mensajes | `Flujos/src/core/sin-agente/` (`construir.mjs`, `guardado.mjs`, `expresiones.mjs`, `sesion.js`, `avisos.js`) |
 | Entrada verificada del receptor (6 nodos) | `Flujos/src/core/receptor/entrada-del-receptor.plantilla.json` (PR-7); `flujo.plantilla.json` conserva la copia de la que se extrajo |
 | Respuesta coherente, baja, identidad y párrafos | `Flujos/src/core/conversacion/` y `Flujos/src/core/texto/` |
+| Catálogo: lista, intención y botón (28/11/2026; marca `+catalogo`, sin copiar) | `Flujos/src/core/sin-agente/mensajes.js` (`cm*`), `Flujos/src/modulos/productos/lista-de-catalogo.js` y `intencion-de-catalogo.js`, `Flujos/src/modulos/catalogo-web/boton-del-catalogo.js` |
 | QR del pedido y anuncio por titular | `Flujos/src/modulos/pedidos/qr-del-pedido.js`, `Flujos/src/core/medios/anuncio-por-titular.js` |
 | miniCRM | `Flujos/experimental/comun-sin-agente/construir-crm.mjs` (proveedor que se queda en `experimental/`) |
 
