@@ -208,9 +208,20 @@ export function crearLectorDeMiniCrmN8n({ envFile, nombreFlujo, crm, entorno }, 
     let creacion = null;
     let creacionIncierta = false;
     let interrumpido = false;
-    const borrar = async (idLocal) => {
-      try { await api('POST', `/workflows/${idLocal}/deactivate`); } catch { /* se intenta borrar igual */ }
-      try { return (await api('DELETE', `/workflows/${idLocal}`)).ok; } catch { return false; }
+    const desactivar = async (idLocal) => { try { await api('POST', `/workflows/${idLocal}/deactivate`); } catch { /* se intenta borrar igual */ } };
+    const eliminar = async (idLocal) => { try { return (await api('DELETE', `/workflows/${idLocal}`)).ok; } catch { return false; } };
+    const borrar = async (idLocal) => { await desactivar(idLocal); return eliminar(idLocal); };
+    /** Con el flujo YA desactivado, espera a que no quede una ejecución en curso (una que arrancó justo antes de desactivar guardaría la hoja DESPUÉS de un borrado). Tiempo acotado. */
+    const esperarSinEnCurso = async (idLocal) => {
+      for (let i = 0; i < 12; i++) {
+        let enCurso = false;
+        try {
+          const r = await api('GET', `/executions?workflowId=${encodeURIComponent(idLocal)}&limit=20`);
+          enCurso = r.ok && (r.j?.data ?? []).some((e) => ['running', 'waiting', 'new'].includes(e?.status));
+        } catch { enCurso = false; }
+        if (!enCurso) return;
+        await esperar(deps.sondeoMs ?? SONDEO_MS);
+      }
     };
     /** Borra TODAS las ejecuciones guardadas del flujo (sin pedir sus datos). `true` si no quedó ninguna sin borrar. */
     const borrarEjecuciones = async (idLocal) => {
@@ -244,7 +255,7 @@ export function crearLectorDeMiniCrmN8n({ envFile, nombreFlujo, crm, entorno }, 
     const hacerLimpieza = async () => {
       if (creacion) await creacion.catch(() => {}); // una creación en vuelo termina antes de limpiar: así no queda un flujo sin borrar
       let borrado = true;
-      if (id) { const idLocal = id; id = null; const ejecuciones = await borrarEjecuciones(idLocal); borrado = (await borrar(idLocal)) && ejecuciones; } else if (creacionIncierta) borrado = await borrarPorNombre();
+      if (id) { const idLocal = id; id = null; await desactivar(idLocal); await esperarSinEnCurso(idLocal); const ejecuciones = await borrarEjecuciones(idLocal); borrado = (await eliminar(idLocal)) && ejecuciones; } else if (creacionIncierta) borrado = await borrarPorNombre();
       if (!borrado) {
         estado.limpiezaFallida = true;
         aviso(`NO se pudo borrar el flujo temporal «${NOMBRE_TEMPORAL}» con el sufijo «${sufijo}»: búsquelo por ese nombre y bórrelo a mano en n8n (si quedó vivo, lee la hoja cada minuto y guarda la ejecución con los datos de los contactos: borre también sus ejecuciones).`);

@@ -110,6 +110,50 @@ const sinValores = (e: Error & { code?: string }) => {
   for (const v of [PLANILLA, HOJA, CRED.id, CRED.name, CLAVE_N8N, 'wf-ficticio-1', 'tmp-ficticio', '59170000001']) expect(t, v).not.toContain(v);
 };
 
+describe('limpieza: primero se DESACTIVA, después se borran las ejecuciones (carrera con el Schedule)', () => {
+  it('una ejecución que se guardó al desactivar (la hoja dentro) también se borra, y /deactivate va ANTES del último DELETE de ejecuciones', async () => {
+    const base = n8nDeMentira();
+    let tardia = false;
+    const borradasTardias: string[] = [];
+    const fetch = vi.fn(async (url: string, init: { method: string; body?: string }) => {
+      const u = new URL(url);
+      if (init.method === 'POST' && u.pathname.endsWith('/deactivate')) tardia = true; // el Schedule alcanzó a guardar una ejecución justo antes de desactivar
+      if (u.pathname === '/api/v1/executions' && init.method === 'GET' && !u.searchParams.get('includeData') && tardia && !borradasTardias.includes('ej-tardia')) {
+        await base.fetch(url, init);
+        return { ok: true, status: 200, text: async () => JSON.stringify({ data: [{ id: 'ej-tardia', status: 'success' }], nextCursor: null }) };
+      }
+      if (u.pathname === '/api/v1/executions/ej-tardia' && init.method === 'DELETE') { borradasTardias.push('ej-tardia'); }
+      return base.fetch(url, init);
+    });
+    const { leer } = lector({}, { fetch });
+    await leer();
+    const metodos = base.pedidos.map((p) => `${p.metodo} ${p.ruta.split('?')[0]}`);
+    expect(borradasTardias).toEqual(['ej-tardia']); // NIEGA: sin desactivar antes, la ejecución tardía se quedaba guardada con la hoja
+    expect(metodos.indexOf('POST /api/v1/workflows/tmp-ficticio/deactivate')).toBeGreaterThan(-1);
+    const ultimoDelEj = Math.max(...metodos.map((m, i) => (m.startsWith('DELETE /api/v1/executions/') ? i : -1)));
+    expect(metodos.indexOf('POST /api/v1/workflows/tmp-ficticio/deactivate')).toBeLessThan(ultimoDelEj);
+    expect(ultimoDelEj).toBeLessThan(metodos.indexOf('DELETE /api/v1/workflows/tmp-ficticio'));
+  });
+  it('NIEGA: si aún hay una ejecución en curso tras desactivar, se espera antes de borrar', async () => {
+    const base = n8nDeMentira();
+    let desactivado = false; let consultasEnCurso = 0;
+    const fetch = vi.fn(async (url: string, init: { method: string; body?: string }) => {
+      const u = new URL(url);
+      if (init.method === 'POST' && u.pathname.endsWith('/deactivate')) desactivado = true;
+      if (desactivado && u.pathname === '/api/v1/executions' && init.method === 'GET' && !u.searchParams.get('includeData') && consultasEnCurso < 2) {
+        consultasEnCurso++;
+        return { ok: true, status: 200, text: async () => JSON.stringify({ data: [{ id: 'ej-viva', status: 'running' }], nextCursor: null }) };
+      }
+      return base.fetch(url, init);
+    });
+    const { leer } = lector({}, { fetch });
+    await leer();
+    expect(consultasEnCurso).toBe(2); // consultó hasta que ya no había nada en curso
+    const metodos = base.pedidos.map((p) => `${p.metodo} ${p.ruta.split('?')[0]}`);
+    expect(metodos.indexOf('DELETE /api/v1/workflows/tmp-ficticio')).toBeGreaterThan(metodos.indexOf('POST /api/v1/workflows/tmp-ficticio/deactivate'));
+  });
+});
+
 describe('lectura del miniCRM por n8n', () => {
   it('lee las filas por TÍTULO de columna y borra el flujo temporal', async () => {
     const { leer, n8n } = lector();
