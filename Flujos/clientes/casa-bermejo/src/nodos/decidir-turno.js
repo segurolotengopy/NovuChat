@@ -139,11 +139,12 @@ if (typeof t.seleccionId === 'string' && t.seleccionId.indexOf('pedido:corregir'
 // Si la pregunta de la tienda viene con una de estas, la respuesta de la tienda va antepuesta en el mismo mensaje (`conTienda`); la identidad sin dato de tienda pasa con recepción (la tienda pregunta quedaría sin contestar).
 // La identidad («¿eres un bot?») se decide SIN el texto de la nota del pedido pegado: una nota que menciona la IA no vuelve el mensaje entero una pregunta de identidad.
 const nSinNota = bmNorm(bmSinNotaDelSitio(texto));
-if (bmPideAyudaHumana(n)) return salir(Object.assign({ tipo: 'derivar', motivo: 'quiere_hablar' }, conTienda));   // «necesito ayuda de una persona real» pide una persona; no es la pregunta de identidad
+// Los detectores de intención (persona, empresa, factura, descuento) también leen `nSinNota`: la nota es texto del cliente PARA el comercio, no una orden al asistente (hallazgo I1, revisión formal del PR #1142).
+if (bmPideAyudaHumana(nSinNota)) return salir(Object.assign({ tipo: 'derivar', motivo: 'quiere_hablar' }, conTienda));   // «necesito ayuda de una persona real» pide una persona; no es la pregunta de identidad
 if (bmPideIdentidad(nSinNota)) return pideTienda && pTienda.resto !== '' && Object.keys(conTienda).length === 0 ? salir({ tipo: 'derivar', motivo: motivoSinDato }) : salir(Object.assign({ tipo: 'identidad' }, conTienda));
-if (bmCorporativo(n)) return salir(Object.assign({ tipo: 'derivar', motivo: 'corporativo' }, conTienda));
-if (bmPideFactura(n)) return salir(Object.assign({ tipo: 'derivar', motivo: 'factura' }, conTienda));
-if (bmQuiereHablar(n) || bmPideDescuento(n)) return salir(Object.assign({ tipo: 'derivar', motivo: 'quiere_hablar' }, conTienda));
+if (bmCorporativo(nSinNota)) return salir(Object.assign({ tipo: 'derivar', motivo: 'corporativo' }, conTienda));
+if (bmPideFactura(nSinNota)) return salir(Object.assign({ tipo: 'derivar', motivo: 'factura' }, conTienda));
+if (bmQuiereHablar(nSinNota) || bmPideDescuento(nSinNota)) return salir(Object.assign({ tipo: 'derivar', motivo: 'quiere_hablar' }, conTienda));
 
 // 4b. El toque de «Confirmar pedido» (módulo común Pedidos) con el pedido ya listo: la orden de cierre la da el botón, no el modelo. Sin modelo (0 llamadas); `Resolver` emite el QR en este mismo turno. Sin pedido listo (el botón es de un mensaje viejo) sigue como una conversación normal.
 if (Array.isArray(ficha.carrito) && ficha.carrito.length > 0 && cfEsConfirmacion(t.seleccionId, bmLineasParaHuella(ficha.carrito, vendibles), bmEntregaDeFicha(ficha.entrega), ficha.pedidos) && bmEntregaCompleta(ficha.entrega, ceMercadoDePrefijo(from) || 'BO') && bmCarritoVigente(ficha.carrito, vendibles)) return salir({ tipo: 'confirmar' });
