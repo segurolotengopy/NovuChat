@@ -38,7 +38,7 @@ const CON_COHERENTE = ['decidir-turno', 'plan-del-turno'];
 const BAJA = readFileSync(join(RAIZ, '../../../src/core/conversacion/baja.js'), 'utf8');
 const TEXTO = ['core/texto/identidad.js', 'core/texto/parrafos.js'].map((r) => readFileSync(join(RAIZ, '../../../src', r), 'utf8')).join('\n');
 // El catálogo común (`+catalogo`): los constructores `cm*` y las piezas de catálogo (lista, intención y botón), detrás de la baja y antes del nodo, tal como las incluye construir.mjs.
-const CATALOGO_COMUN = ['core/sin-agente/mensajes.js', 'modulos/productos/lista-de-catalogo.js', 'modulos/productos/intencion-de-catalogo.js', 'modulos/catalogo-web/boton-del-catalogo.js']
+const CATALOGO_COMUN = ['core/sin-agente/mensajes.js', 'modulos/productos/lista-de-catalogo.js', 'modulos/productos/intencion-de-catalogo.js', 'modulos/catalogo-web/boton-del-catalogo.js', 'modulos/productos/palabra-tolerante.js']
   .map((r) => readFileSync(join(RAIZ, '../../../src', r), 'utf8')).join('\n');
 const CON_TEXTO = ['armar-mensajes'];
 const CODIGO: Record<string, string> = {};
@@ -638,7 +638,7 @@ describe('S4: «Reenviar QR» sí reenvía el QR, sin reabrir el cobro', () => {
     expect(reenviado).toMatchObject({ referencia: primero['referencia'], monto: 55 });
     expect(reenviado['evento']).toBeUndefined();
     expect(errores(r).filter((e) => e.startsWith('qr_rechazado'))).toEqual([]);
-    expect(cuerpoDe(reenviado)).toContain('Total a pagar con este QR: 55 Bs');
+    expect(cuerpoDe(reenviado)).toContain('Total a pagar con este QR: Bs 55');
     expect(estadoDe(m)['paso']).toBe('esperando_comprobante');
   });
 
@@ -1667,7 +1667,7 @@ describe('cobro SIMULADO: QR de prueba, cualquier foto como comprobante, aviso d
     const c = turno(m, { boton: 'p|confirmar' });
     expect(c.cfg['cobro']).toMatchObject({ activo: true, modo: 'real', qrUrl: QR });
     expect(clientes(c)[0]!['payload']).toMatchObject({ type: 'image', image: { link: QR } });
-    expect(cuerpoDe(clientes(c)[0]!)).toContain('Total a pagar con este QR: 55 Bs');
+    expect(cuerpoDe(clientes(c)[0]!)).toContain('Total a pagar con este QR: Bs 55');
     // (el titular de la cuenta del fixture se llama «Titular de Prueba SRL»: «prueba» sola no es un rótulo; el del simulado es «PRUEBA ·»)
     expect(cuerpoDe(clientes(c)[0]!)).not.toMatch(/simulad|demostraci|PRUEBA ·/i);
     expect(c.p['ruta']).toBe('pedido:qr');
@@ -1746,7 +1746,7 @@ describe('QR REAL VENCIDO (07/10): no se ofrece un QR que la imagen no va a serv
       expect(c.p['ruta'], vence).toBe('pedido:qr');
       expect(clientes(c)[0]!, vence).toMatchObject({ evento: 'qr_enviado', monto: 55 });
       expect(clientes(c)[0]!['payload']).toMatchObject({ type: 'image', image: { link: QR } });
-      expect(cuerpoDe(clientes(c)[0]!)).toContain('Total a pagar con este QR: 55 Bs');
+      expect(cuerpoDe(clientes(c)[0]!)).toContain('Total a pagar con este QR: Bs 55');
       expect(estadoDe(m)['paso']).toBe('esperando_comprobante');
     }
   });

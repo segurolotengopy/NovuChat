@@ -34,7 +34,7 @@ const CON_COHERENTE = ['decidir-turno', 'plan-del-turno'];
 // La UX común (core, 16/11/2026): `+baja` (la baja por texto: «Decidir turno» y «Plan del turno») y `+texto` (identidad «con IA» y párrafos: «Armar mensajes»), tal como las incluye construir.mjs.
 const BAJA = readFileSync(join(RAIZ, '../../../src/core/conversacion/baja.js'), 'utf8');
 // El catálogo común (`+catalogo`): los constructores `cm*` y las piezas de catálogo, detrás de la baja y antes del nodo, tal como las incluye construir.mjs.
-const CATALOGO_COMUN = ['core/sin-agente/mensajes.js', 'modulos/productos/lista-de-catalogo.js', 'modulos/productos/intencion-de-catalogo.js', 'modulos/catalogo-web/boton-del-catalogo.js']
+const CATALOGO_COMUN = ['core/sin-agente/mensajes.js', 'modulos/productos/lista-de-catalogo.js', 'modulos/productos/intencion-de-catalogo.js', 'modulos/catalogo-web/boton-del-catalogo.js', 'modulos/productos/palabra-tolerante.js']
   .map((r) => readFileSync(join(RAIZ, '../../../src', r), 'utf8')).join('\n');
 const TEXTO = ['core/texto/identidad.js', 'core/texto/parrafos.js'].map((r) => readFileSync(join(RAIZ, '../../../src', r), 'utf8')).join('\n');
 const CON_TEXTO = ['armar-mensajes'];

@@ -41,7 +41,7 @@ const PQR = readFileSync(join(NODOS, '../../../../src/modulos/pedidos/qr-del-ped
 const COHERENTE = ['core/conversacion/respuesta-coherente.js', 'core/conversacion/baja.js'].map((r) => readFileSync(join(NODOS, '../../../../src', r), 'utf8')).join('\n');
 
 // El catálogo común (`+catalogo`) es REAL: construir.mjs lo incluye detrás de la baja y delante de «Decidir turno» y de «Plan del turno».
-const CATALOGO_COMUN = ['core/sin-agente/mensajes.js', 'modulos/productos/lista-de-catalogo.js', 'modulos/productos/intencion-de-catalogo.js', 'modulos/catalogo-web/boton-del-catalogo.js']
+const CATALOGO_COMUN = ['core/sin-agente/mensajes.js', 'modulos/productos/lista-de-catalogo.js', 'modulos/productos/intencion-de-catalogo.js', 'modulos/catalogo-web/boton-del-catalogo.js', 'modulos/productos/palabra-tolerante.js']
   .map((r) => readFileSync(join(NODOS, '../../../../src', r), 'utf8')).join('\n');
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -801,7 +801,7 @@ describe('Plan del turno: el pedido', () => {
     expect(s.p!['mensajes'].length).toBe(1);
     expect(q).toMatchObject({ tipo: 'imagen', url: QR, evento: 'qr_enviado', monto: 55 });
     expect(q['referencia']).toMatch(/^ped-/);
-    expect(q['cuerpo']).toContain('Total a pagar con este QR: 55 Bs (solo la comida)');
+    expect(q['cuerpo']).toContain('Total a pagar con este QR: Bs 55 (solo la comida)');
     expect(q['cuerpo']).not.toContain('delivery se paga');
     expect(s.p!['aviso']).toBeNull();
     expect(s.p!['cierre']).toBeNull();

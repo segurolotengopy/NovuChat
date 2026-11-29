@@ -79,10 +79,10 @@ const FUENTE_COHERENTE = [leer('../../src/core/conversacion/respuesta-coherente.
 const FUENTE_BAJA = leer('../../src/core/conversacion/baja.js').trimEnd();
 const FUENTE_TEXTO = [leer('../../src/core/texto/identidad.js'), leer('../../src/core/texto/parrafos.js')].map((t) => t.trimEnd()).join('\n\n');
 // EL CATÁLOGO COMÚN (28/11/2026, estándar del asistente de venta): `+catalogo` pega, ANTES del nodo, los constructores de mensajes (`cm*`) y las tres piezas comunes de catálogo: la lista y la
-// intención (`lc*`, `ic*`, `Flujos/src/modulos/productos/`) y el botón del catálogo (`cw*`, `Flujos/src/modulos/catalogo-web/`). Se INCLUYEN byte a byte, nunca se copian ni se editan aquí (lo exige
+// intención (`lc*`, `ic*`, `Flujos/src/modulos/productos/`) el botón del catálogo (`cw*`, `Flujos/src/modulos/catalogo-web/`) y la palabra tolerante a erratas (`pt*`, `Flujos/src/modulos/productos/palabra-tolerante.js`, al final). Se INCLUYEN byte a byte, nunca se copian ni se editan aquí (lo exige
 // `ux-catalogo`); «carta» frente a «catálogo» lo resuelve el código del nodo con un dato del comercio, no la pieza.
 const FUENTE_CATALOGO = [leer('../../src/core/sin-agente/mensajes.js'), leer('../../src/modulos/productos/lista-de-catalogo.js'), leer('../../src/modulos/productos/intencion-de-catalogo.js'),
-  leer('../../src/modulos/catalogo-web/boton-del-catalogo.js')].map((t) => t.trimEnd()).join('\n\n');
+  leer('../../src/modulos/catalogo-web/boton-del-catalogo.js'), leer('../../src/modulos/productos/palabra-tolerante.js')].map((t) => t.trimEnd()).join('\n\n');
 const plantilla = JSON.parse(leer('flujo.plantilla.json'));
 
 const NODOS_DE_ENTRADA = {

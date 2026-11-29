@@ -446,17 +446,19 @@ if (paso.indexOf('reserva') === 0) return extraerReserva();
 if (paso.indexOf('pedido') === 0) return extraerPedido();
 // inicio o menu, sin consulta fija: la intención de pedido o de reserva, o el menú.
 if (pedidosOn && quierePedir) return extraerPedido();
-// UNA PIEZA QUE NO EXISTE («quiero un televisor»): antes caía en el saludo. Ahora, sin llamar al modelo, «"televisor" no figura en nuestra carta; estas son las categorías que tenemos.» (`Plan del turno`).
-if (pedidosOn && !quiereReservar) {
-  const noFigura = piezaQueNoFigura();
-  if (noFigura) return noFigura;
-}
 // RESPUESTA POR INTENCIÓN: lo que no es un saludo ni una intención conocida y antes caía en el menú lo CLASIFICA el modelo (enum cerrado) y
 // `Plan del turno` escribe la respuesta con datos del negocio. Mismo número de mensajes que el menú: uno.
 // Con crisis o baja («quiero morir», «no me escribas más») NO se llama al modelo: el turno queda como siempre (el menú). Mismas exclusiones que el acuse: sin carrito, sin pendiente y sin `carritoAnterior`.
 if (rl.activo && norm && !previo.carritoAnterior && !rcSenalDeCrisisOBaja(texto) && !(Array.isArray(previo.carrito) && previo.carrito.length) && !(Array.isArray(previo.pendiente) && previo.pendiente.length) && !/^\W*(hola+|holi+s?|ola|buenas|buenos|buen|que tal|saludos|hey|hi|hello)\b/.test(norm)) {
   const ctx = { texto: texto };
   return salir('extraer_libre', { cuerpoExtraccion: rcCuerpoLibre(ctx), motivo: 'respuesta_libre' });
+}
+// UNA PIEZA QUE NO EXISTE («quiero una pizza»): antes caía en el saludo. Ahora, sin llamar al modelo, «"pizza" no figura en nuestra carta; estas son las categorías que tenemos.» (`Plan del turno`).
+// VA DESPUÉS de todo lo que ya tenía respuesta (reclamo, persona, horario, dirección, delivery, promociones, identidad y la respuesta por intención): con `respuestaLibre.activo` el modelo clasifica el mensaje, como en `main`,
+// y aquí solo llega lo que antes caía en el saludo. Un reclamo o el pedido de un responsable nunca pierde su «Escribir al local» por esta regla (`NO_ES_PRODUCTO`).
+if (pedidosOn && !quiereReservar && !rl.activo) {
+  const noFigura = piezaQueNoFigura();
+  if (noFigura) return noFigura;
 }
 return salir('menu');
 
@@ -780,6 +782,29 @@ function nombraLoExcluido(frases) {
   const palabras = lista(cfg.palabrasExcluidas).map((x) => vmNorm(x));
   return nombraUnProducto(frases, excluidos) || frases.some((f) => vmNorm(f).split(' ').some((w) => palabras.some((x) => x === w || x === w.replace(/(es|s)$/, ''))));
 }
+// LO QUE NO ES UNA PIEZA DE LA CARTA (dato de este flujo; la pieza común `icIntencion` no se toca): servicios y lugares del local, personas a quienes se pide («necesito un gerente»), reclamos («quiero un reembolso»),
+// empleo y «menú» (en un restaurante es la carta, nunca «"menú" no figura»). Una frase que nombra alguna de estas palabras NUNCA se contesta con «no figura»: sigue el camino que tenía en `main`
+// (consulta fija, respuesta por intención con su «Escribir al local», derivación a una persona o el saludo). Se prueba frase por frase contra `main` (`venta-minima-estandar-paridad.test.ts`).
+function noEsUnaPieza(frases) {
+  const NO_ES_PRODUCTO = /\b(menus?|cartas?|wifi|wi fi|internet|estacionamientos?|parqueos?|parqueaderos?|parking|cochera|banos?|sanitarios?|servicios? higienicos?|gerentes?|supervisor\w*|jefes?|jefas?|duen[oa]s?|encargad[oa]s?|responsables?|administrador\w*|reembolsos?|devoluci\w*|disculpas?|compensaci\w*|explicaci\w*|soluci\w*|garanti\w*|trabajos?|empleos?|vacantes?|humanos?|humanas?|asesor\w*|agentes?|operador\w*|vendedor\w*|cajer[oa]s?|meser[oa]s?|sillas?|propinas?|musica|aire acondicionado|reclam\w*|quejas?)\b/;
+  return frases.some((f) => NO_ES_PRODUCTO.test(vmNorm(f)));
+}
+// Los productos de la carta que una palabra mal escrita nombra («orchata» → Horchata, «nachoz» → Nachos Supremos), con la pieza común `palabra-tolerante` (`ptNombra`, incluida con `+catalogo`, nunca copiada). La exacta ya se
+// resolvió antes (`nombraUnProducto`): la tolerante solo se mira cuando la exacta no nombra nada.
+function parecidosAlProducto(frases, vend) {
+  const ids = [];
+  vend.forEach((v) => { if (frases.some((f) => ptNombra(f, v.nombre)) && ids.indexOf(v.id) < 0) ids.push(v.id); });
+  return ids;
+}
+// «Quiero/¿tienen? X» donde X no es una categoría de la carta: la decisión de «no figura» (o null si X no es una pieza o sí está en la carta). Orden: lo que no es una pieza → null; un producto que X nombra (exacta) o un producto que el
+// negocio excluye → null; un plato mal escrito (tolerante) → «¿cuál de estos?» con los platos parecidos (1 o más), sin elegir por el cliente; si no, «"X" no figura en nuestra carta».
+function decidirSinCategoria(faltan, vend) {
+  if (noEsUnaPieza(faltan)) return null;
+  if (nombraUnProducto(faltan, vend) || nombraLoExcluido(faltan)) return null;
+  const ids = parecidosAlProducto(faltan, vend);
+  if (ids.length) return salir('catalogo', { motivo: 'catalogo', intencion: 'parecidos', ids: ids.slice(0, 10), faltan: faltan });
+  return salir('catalogo', { motivo: 'catalogo', intencion: 'sin_categoria', faltan: faltan });
+}
 // La intención del texto frente al catálogo, decidida por `icIntencion` (pieza común). Devuelve la salida de `Decidir turno` o null (el mensaje sigue su camino). Nunca con cifras, con un pedido en el mismo mensaje (`pideAlgo`) ni
 // con una consulta fija que no es la carta (horario, dirección, delivery, promociones: esas ganan en `inicio` y `menu`).
 //   «carta», «catálogo», «productos», «todo», «lista» (solo, o como pregunta por la carta; «eso es todo» y «lista para recoger» NO: lo decide la pieza) → `carta`;
@@ -795,6 +820,15 @@ function intencionDeCatalogo() {
   }
   const vend = vendiblesDelNegocio();
   if (!vend.length) return null;
+  // La respuesta por intención solo actúa donde actúa más abajo (inicio o menú, sin pedido en curso): ahí se le deja la pregunta; dentro de un pedido la salida no depende de `respuestaLibre`.
+  const laRespuestaLibreActua = rl.activo && (paso === 'inicio' || paso === 'menu') && !previo.carritoAnterior && !(Array.isArray(previo.carrito) && previo.carrito.length) && !(Array.isArray(previo.pendiente) && previo.pendiente.length);
+  // «La lista de precios» y «quiero ver todo» piden la carta (estándar F1; la pieza común no los reconoce). Mensaje ENTERO y solo donde el cliente aún no da datos (como «todo» y «lista» sueltos): «eso es todo», «lista para recoger»
+  // y «quiero ver todo el pedido» no lo son.
+  const sinPedidoAun = paso === 'inicio' || paso === 'menu' || (paso === 'pedido' && !(Array.isArray(previo.carrito) && previo.carrito.length));
+  if (sinPedidoAun && (/^(?:hola )?(?:(?:me )?(?:pasas?|mandas?|muestras?|das|envias?|puedes pasar|puedes mandar|puedes mostrar) )?(?:la |su |tu |el )?(?:lista|listado) de precios(?: por favor| porfa)?$/.test(norm)
+    || /^(?:hola )?(?:quiero|quisiera|deseo|me gustaria|podria|puedo|a ver|queremos) ver (?:todo|todos los productos|toda la carta|todo lo que (?:tienen|venden|hay))(?: por favor| porfa)?$/.test(norm))) {
+    return salir('carta', { motivo: 'carta', consulta: 'carta' });
+  }
   const i = icIntencion(texto, vend);
   if (i.tipo === 'ninguna' || i.pedido === true) return null;
   const pregunta = /\b(tienen|tienes|tiene|hay|venden|vendes|ofrecen|ofreces|manejan|sirven)\b/.test(norm);
@@ -804,6 +838,11 @@ function intencionDeCatalogo() {
     if (queTienen && !palabraDeCarta) return pideAlgo ? null : salir('catalogo', { motivo: 'catalogo', intencion: 'listado' });
     // Un pedido que nombra la carta («quiero pedir de la carta», «tres tacos de la carta») no es pedir verla: sigue su camino.
     if (/\b(de|en|segun) la carta\b/.test(norm)) return null;
+    // «Productos de limpieza» no es pedir la carta: «productos» solo lo es solo o con cortesía. Con un complemento que la carta no nombra, es una pieza que no figura (o lo que corresponda a su palabra); si la nombra, es la carta.
+    const dePro = /\bproductos? (?:de|para|del) (?:(?:la|el|los|las) )?([a-z]+(?: [a-z]+)?)$/.exec(norm);
+    if (dePro && !/^(carta|catalogo|casa|hoy|ahora|aqui|ustedes|local|negocio|restaurante|tienda|menu)\b/.test(dePro[1]) && !nombraUnProducto([dePro[1]], vend)) {
+      return laRespuestaLibreActua ? null : decidirSinCategoria([dePro[1]], vend);
+    }
     // «todo» y «lista» sueltos solo valen donde el cliente aún no está dando datos: al inicio, en el menú o con el pedido vacío.
     const soloDebiles = !/\b(carta|catalogo|listado|productos?|fotos?|fotografias?|imagenes)\b/.test(norm);
     if (soloDebiles && !(paso === 'inicio' || paso === 'menu' || (paso === 'pedido' && !(Array.isArray(previo.carrito) && previo.carrito.length)))) return null;
@@ -811,9 +850,7 @@ function intencionDeCatalogo() {
   }
   if (!pregunta || pideAlgo) return null;
   if (i.tipo === 'categoria') return salir('catalogo', { motivo: 'catalogo', intencion: 'categoria', catIds: i.catIds, faltan: i.faltan });
-  // La respuesta por intención solo actúa donde actúa más abajo (inicio o menú, sin pedido en curso): ahí se le deja la pregunta; dentro de un pedido la salida no depende de `respuestaLibre`.
-  const laRespuestaLibreActua = rl.activo && (paso === 'inicio' || paso === 'menu') && !previo.carritoAnterior && !(Array.isArray(previo.carrito) && previo.carrito.length) && !(Array.isArray(previo.pendiente) && previo.pendiente.length);
-  if (i.tipo === 'sin_categoria' && !laRespuestaLibreActua && !nombraUnProducto(i.faltan, vend) && !nombraLoExcluido(i.faltan)) return salir('catalogo', { motivo: 'catalogo', intencion: 'sin_categoria', faltan: i.faltan });
+  if (i.tipo === 'sin_categoria' && !laRespuestaLibreActua) return decidirSinCategoria(i.faltan, vend);
   return null;
 }
 
@@ -828,7 +865,7 @@ function piezaQueNoFigura() {
   if (!vend.length || nombraUnProducto([m[1]], vend)) return null;
   if (nombraLoExcluido([m[1]])) return null;
   const i = icIntencion('tienen ' + m[1], vend);
-  return i.tipo === 'sin_categoria' ? salir('catalogo', { motivo: 'catalogo', intencion: 'sin_categoria', faltan: i.faltan }) : null;
+  return i.tipo === 'sin_categoria' ? decidirSinCategoria(i.faltan, vend) : null;
 }
 
 // Una de las consultas fijas, o '' si no es UNA sola (dos a la vez, un texto largo o una

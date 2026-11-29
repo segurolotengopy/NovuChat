@@ -95,6 +95,8 @@ export const SUITES_PURAS = [
   'pruebas/venta-minima-integracion.test.ts',
   'pruebas/venta-minima-flujo.test.ts',
   'pruebas/venta-minima-estandar.test.ts',
+  'pruebas/venta-minima-estandar-paridad.test.ts',
+  'pruebas/venta-minima-estandar-r2.test.ts',
   'pruebas/venta-minima-entrega.test.ts',
   'pruebas/qtaco-redireccion.test.ts',
   'pruebas/venta-minima-guardar-comprobante.test.ts',

@@ -1250,7 +1250,7 @@ describe('no negociable 1: el total sale de la carta, con código', () => {
     });
     expect(cuerpos(p.resumen)[0]).toContain('Total de la comida: Bs 84.');
     expect(cuerpos(p.resumen)[0]).not.toMatch(/999|descuento|10%/);
-    expect(cuerpos(p.qr)[0]).toContain('Total a pagar con este QR: 84 Bs');
+    expect(cuerpos(p.qr)[0]).toContain('Total a pagar con este QR: Bs 84');
     const abierto = p.qr.llamadas.ingesta.find((x) => x['evento'] === 'qr_enviado') as J;
     expect(abierto['monto']).toBe(84);
     expect(typeof abierto['monto']).toBe('number');
@@ -1271,7 +1271,7 @@ describe('no negociable 1: el total sale de la carta, con código', () => {
     });
     expect(cuerpos(p.resumen)[0]).toContain('Total de la comida: Bs 84.');
     expect(cuerpos(p.resumen)[0]).toContain('El delivery no está incluido');
-    expect(cuerpos(p.qr)[0]).toContain('84 Bs');
+    expect(cuerpos(p.qr)[0]).toContain('Bs 84');
     expect(cuerpos(p.qr)[0]).toContain('el delivery se paga aparte, al repartidor');
     expect(p.total).toBe(84);
     expect(todoElTexto(p.comp)).not.toMatch(/\b94\b/);

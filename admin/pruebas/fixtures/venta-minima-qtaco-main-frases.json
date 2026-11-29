@@ -1,0 +1,1796 @@
+{
+  "qtaco": {
+    "sin-rl|tienen wifi?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|¿tienen wifi?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|¿tienen estacionamiento?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|tienen parqueo?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|¿hay estacionamiento?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|necesito un baño": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|necesito un gerente": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|quiero un reembolso": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|quiero un supervisor": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|quiero una disculpa": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|quiero un responsable": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|quiero un reclamo": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Claro! 🙂 Toca «Escribir al local» y conversas directamente con nuestro equipo. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Escribir al local"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 2
+    },
+    "sin-rl|busco un trabajo": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|necesito un empleo": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|quiero un humano": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Claro! 🙂 Toca «Escribir al local» y conversas directamente con nuestro equipo. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Escribir al local"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 2
+    },
+    "sin-rl|quiero un asesor": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Claro! 🙂 Toca «Escribir al local» y conversas directamente con nuestro equipo. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Escribir al local"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 2
+    },
+    "sin-rl|quiero una factura": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|quiero un descuento": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|necesito un número": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|¿tienen menú?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Con gusto! Toca «Ver la carta», elige lo que quieras y vuelve aquí para confirmar tu pedido.\n\nSi prefieres, escríbeme lo que quieres. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Ver la carta"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|tienen menu?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Con gusto! Toca «Ver la carta», elige lo que quieras y vuelve aquí para confirmar tu pedido.\n\nSi prefieres, escríbeme lo que quieres. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Ver la carta"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|¿hay menú?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Con gusto! Toca «Ver la carta», elige lo que quieras y vuelve aquí para confirmar tu pedido.\n\nSi prefieres, escríbeme lo que quieres. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Ver la carta"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|¿qué menú tienen?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Con gusto! Toca «Ver la carta», elige lo que quieras y vuelve aquí para confirmar tu pedido.\n\nSi prefieres, escríbeme lo que quieres. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Ver la carta"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|que menu tienen": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Con gusto! Toca «Ver la carta», elige lo que quieras y vuelve aquí para confirmar tu pedido.\n\nSi prefieres, escríbeme lo que quieres. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Ver la carta"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|a qué hora abren": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Atendemos todos los días de 8 a 23.",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|dónde quedan": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "text/",
+          "cuerpo": "Estamos en Calle Ejemplo 123.",
+          "botones": []
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|hacen delivery": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Sí, hacemos delivery.",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|tienen promociones": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Por ahora no tenemos promociones para mostrarte.",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|eres una persona?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "Soy un asistente virtual con inteligencia artificial de Q'Taco. Si prefieres hablar con una persona de nuestro equipo, toca el botón. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Escribir al local"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|quiero hablar con una persona": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Claro! 🙂 Toca «Escribir al local» y conversas directamente con nuestro equipo. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Escribir al local"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 2
+    },
+    "rl|tienen wifi?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|¿tienen wifi?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|¿tienen estacionamiento?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|tienen parqueo?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|¿hay estacionamiento?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|necesito un baño": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|necesito un gerente": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Lamento que hayas tenido esa experiencia. Si quieres contárselo al local, toca «Escribir al local».",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|quiero un reembolso": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Lamento que hayas tenido esa experiencia. Si quieres contárselo al local, toca «Escribir al local».",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|quiero un supervisor": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Lamento que hayas tenido esa experiencia. Si quieres contárselo al local, toca «Escribir al local».",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|quiero una disculpa": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Lamento que hayas tenido esa experiencia. Si quieres contárselo al local, toca «Escribir al local».",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|quiero un responsable": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Lamento que hayas tenido esa experiencia. Si quieres contárselo al local, toca «Escribir al local».",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|quiero un reclamo": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Claro! 🙂 Toca «Escribir al local» y conversas directamente con nuestro equipo. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Escribir al local"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 2
+    },
+    "rl|quiero un televisor": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|busco un trabajo": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|necesito un empleo": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|quiero un humano": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Claro! 🙂 Toca «Escribir al local» y conversas directamente con nuestro equipo. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Escribir al local"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 2
+    },
+    "rl|quiero un asesor": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Claro! 🙂 Toca «Escribir al local» y conversas directamente con nuestro equipo. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Escribir al local"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 2
+    },
+    "rl|quiero una factura": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|quiero un descuento": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|necesito un número": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|¿tienen menú?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Con gusto! Toca «Ver la carta», elige lo que quieras y vuelve aquí para confirmar tu pedido.\n\nSi prefieres, escríbeme lo que quieres. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Ver la carta"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "rl|tienen menu?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Con gusto! Toca «Ver la carta», elige lo que quieras y vuelve aquí para confirmar tu pedido.\n\nSi prefieres, escríbeme lo que quieres. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Ver la carta"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "rl|¿hay menú?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Con gusto! Toca «Ver la carta», elige lo que quieras y vuelve aquí para confirmar tu pedido.\n\nSi prefieres, escríbeme lo que quieres. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Ver la carta"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "rl|¿qué menú tienen?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Con gusto! Toca «Ver la carta», elige lo que quieras y vuelve aquí para confirmar tu pedido.\n\nSi prefieres, escríbeme lo que quieres. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Ver la carta"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "rl|que menu tienen": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Con gusto! Toca «Ver la carta», elige lo que quieras y vuelve aquí para confirmar tu pedido.\n\nSi prefieres, escríbeme lo que quieres. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Ver la carta"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "rl|a qué hora abren": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Atendemos todos los días de 8 a 23.",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "rl|dónde quedan": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "text/",
+          "cuerpo": "Estamos en Calle Ejemplo 123.",
+          "botones": []
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "rl|hacen delivery": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Sí, hacemos delivery.",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "rl|tienen promociones": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Por ahora no tenemos promociones para mostrarte.",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "rl|eres una persona?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "Soy un asistente virtual con inteligencia artificial de Q'Taco. Si prefieres hablar con una persona de nuestro equipo, toca el botón. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Escribir al local"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "rl|quiero hablar con una persona": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Claro! 🙂 Toca «Escribir al local» y conversas directamente con nuestro equipo. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Escribir al local"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 2
+    }
+  },
+  "qtaco3727": {
+    "sin-rl|tienen wifi?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|¿tienen wifi?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|¿tienen estacionamiento?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|tienen parqueo?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|¿hay estacionamiento?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|necesito un baño": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|necesito un gerente": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|quiero un reembolso": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|quiero un supervisor": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|quiero una disculpa": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|quiero un responsable": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|quiero un reclamo": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Claro! 🙂 Toca «Escribir al local» y conversas directamente con nuestro equipo. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Escribir al local"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 2
+    },
+    "sin-rl|busco un trabajo": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|necesito un empleo": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|quiero un humano": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Claro! 🙂 Toca «Escribir al local» y conversas directamente con nuestro equipo. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Escribir al local"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 2
+    },
+    "sin-rl|quiero un asesor": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Claro! 🙂 Toca «Escribir al local» y conversas directamente con nuestro equipo. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Escribir al local"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 2
+    },
+    "sin-rl|quiero una factura": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|quiero un descuento": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|necesito un número": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "¿Qué te gustaría hacer ahora?",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|¿tienen menú?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Con gusto! Toca «Ver la carta», elige lo que quieras y vuelve aquí para confirmar tu pedido.\n\nSi prefieres, escríbeme lo que quieres. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Ver la carta"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|tienen menu?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Con gusto! Toca «Ver la carta», elige lo que quieras y vuelve aquí para confirmar tu pedido.\n\nSi prefieres, escríbeme lo que quieres. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Ver la carta"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|¿hay menú?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Con gusto! Toca «Ver la carta», elige lo que quieras y vuelve aquí para confirmar tu pedido.\n\nSi prefieres, escríbeme lo que quieres. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Ver la carta"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|¿qué menú tienen?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Con gusto! Toca «Ver la carta», elige lo que quieras y vuelve aquí para confirmar tu pedido.\n\nSi prefieres, escríbeme lo que quieres. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Ver la carta"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|que menu tienen": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Con gusto! Toca «Ver la carta», elige lo que quieras y vuelve aquí para confirmar tu pedido.\n\nSi prefieres, escríbeme lo que quieres. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Ver la carta"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|a qué hora abren": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Atendemos todos los días de 10:00 a 22:00 (de 10:00 a 12:00 solo delivery).",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|dónde quedan": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "text/",
+          "cuerpo": "Estamos en Calle Ejemplo 123.",
+          "botones": []
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|hacen delivery": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Sí, hacemos delivery.",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|tienen promociones": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Por ahora no tenemos promociones para mostrarte.",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|eres una persona?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "Soy un asistente virtual con inteligencia artificial de Q'Taco. Si prefieres hablar con una persona de nuestro equipo, toca el botón. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Escribir al local"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "sin-rl|quiero hablar con una persona": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Claro! 🙂 Toca «Escribir al local» y conversas directamente con nuestro equipo. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Escribir al local"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 2
+    },
+    "rl|tienen wifi?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|¿tienen wifi?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|¿tienen estacionamiento?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|tienen parqueo?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|¿hay estacionamiento?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|necesito un baño": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|necesito un gerente": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Lamento que hayas tenido esa experiencia. Si quieres contárselo al local, toca «Escribir al local».",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|quiero un reembolso": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Lamento que hayas tenido esa experiencia. Si quieres contárselo al local, toca «Escribir al local».",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|quiero un supervisor": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Lamento que hayas tenido esa experiencia. Si quieres contárselo al local, toca «Escribir al local».",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|quiero una disculpa": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Lamento que hayas tenido esa experiencia. Si quieres contárselo al local, toca «Escribir al local».",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|quiero un responsable": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Lamento que hayas tenido esa experiencia. Si quieres contárselo al local, toca «Escribir al local».",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|quiero un reclamo": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Claro! 🙂 Toca «Escribir al local» y conversas directamente con nuestro equipo. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Escribir al local"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 2
+    },
+    "rl|quiero un televisor": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|busco un trabajo": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|necesito un empleo": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|quiero un humano": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Claro! 🙂 Toca «Escribir al local» y conversas directamente con nuestro equipo. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Escribir al local"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 2
+    },
+    "rl|quiero un asesor": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Claro! 🙂 Toca «Escribir al local» y conversas directamente con nuestro equipo. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Escribir al local"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 2
+    },
+    "rl|quiero una factura": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|quiero un descuento": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|necesito un número": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Eso no lo puedo responder por aquí.",
+          "botones": [
+            "Escribir al local",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 1,
+      "avisos": 0
+    },
+    "rl|¿tienen menú?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Con gusto! Toca «Ver la carta», elige lo que quieras y vuelve aquí para confirmar tu pedido.\n\nSi prefieres, escríbeme lo que quieres. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Ver la carta"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "rl|tienen menu?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Con gusto! Toca «Ver la carta», elige lo que quieras y vuelve aquí para confirmar tu pedido.\n\nSi prefieres, escríbeme lo que quieres. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Ver la carta"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "rl|¿hay menú?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Con gusto! Toca «Ver la carta», elige lo que quieras y vuelve aquí para confirmar tu pedido.\n\nSi prefieres, escríbeme lo que quieres. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Ver la carta"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "rl|¿qué menú tienen?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Con gusto! Toca «Ver la carta», elige lo que quieras y vuelve aquí para confirmar tu pedido.\n\nSi prefieres, escríbeme lo que quieres. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Ver la carta"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "rl|que menu tienen": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Con gusto! Toca «Ver la carta», elige lo que quieras y vuelve aquí para confirmar tu pedido.\n\nSi prefieres, escríbeme lo que quieres. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Ver la carta"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "rl|a qué hora abren": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Atendemos todos los días de 10:00 a 22:00 (de 10:00 a 12:00 solo delivery).",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "rl|dónde quedan": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "text/",
+          "cuerpo": "Estamos en Calle Ejemplo 123.",
+          "botones": []
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "rl|hacen delivery": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Sí, hacemos delivery.",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "rl|tienen promociones": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/button",
+          "cuerpo": "Por ahora no tenemos promociones para mostrarte.",
+          "botones": [
+            "Hacer un pedido",
+            "Reservar mesa",
+            "Volver a inicio"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "rl|eres una persona?": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "Soy un asistente virtual con inteligencia artificial de Q'Taco. Si prefieres hablar con una persona de nuestro equipo, toca el botón. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Escribir al local"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 0
+    },
+    "rl|quiero hablar con una persona": {
+      "n": 1,
+      "mensajes": [
+        {
+          "tipo": "interactive/cta_url",
+          "cuerpo": "¡Claro! 🙂 Toca «Escribir al local» y conversas directamente con nuestro equipo. Para volver al inicio, escribe «inicio».",
+          "botones": [
+            "Escribir al local"
+          ]
+        }
+      ],
+      "extraer": 0,
+      "avisos": 2
+    }
+  }
+}

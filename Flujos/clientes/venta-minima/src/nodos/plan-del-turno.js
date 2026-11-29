@@ -531,7 +531,9 @@ function laCarta(t) {
   return String(t === undefined || t === null ? '' : t)
     .replace(/\btodo el catálogo\b/g, 'toda la carta').replace(/\bTodo el catálogo\b/g, 'Toda la carta').replace(/\bVer catálogo\b/g, 'Ver la carta')
     .replace(/\bnuestro catálogo\b/g, 'nuestra carta').replace(/\bel catálogo\b/g, 'la carta').replace(/\bEl catálogo\b/g, 'La carta')
-    .replace(/\bcatálogo\b/g, 'carta').replace(/\bCatálogo\b/g, 'Carta');
+    .replace(/\bcatálogo\b/g, 'carta').replace(/\bCatálogo\b/g, 'Carta')
+    // El toque de una fila SUMA el producto al pedido (`sumarItem`), no muestra un «detalle»: el texto dice lo que hace (compuerta del 29/11/2026).
+    .replace(/Elige uno para ver su detalle\./g, 'Elige uno para agregarlo a tu pedido.');
 }
 function vendiblesDelNegocio() {
   return cartaDelNegocio().map((i) => ({ id: i.id, nombre: i.nombre, area: i.area, precio: i.precio, precioCentavos: Math.round(Number(i.precio) * 100), moneda: i.moneda }));
@@ -577,6 +579,16 @@ function textoDeCategorias(vend, catIds, faltan) {
   const cuerpo = aviso + r.texto + remision;
   return { payload: cmTexto(cuerpo), texto: cuerpo, respaldo: cuerpo };
 }
+// «¿Cuál de estos?»: la lista de los platos que una palabra mal escrita nombra (hasta 10 filas, ids `pro:`) y su respaldo en texto. Null si ninguno es vendible.
+function mensajeParecidos(vend, ids) {
+  const elegidos = vend.filter((v) => ids.indexOf(v.id) >= 0).slice(0, 10);
+  const validos = lcValidos(elegidos);
+  if (!validos.length) return null;
+  const filas = validos.map((v) => ({ id: 'pro:' + v.minus, title: lcCortar(v.nombre, 24).cabeza, description: montoDeLaLista(v.centavos) }));
+  const cuerpo = validos.length === 1 ? '¿Te refieres a *' + validos[0].nombre + '*? Elígelo para agregarlo a tu pedido.' : 'No encontré eso tal cual. ¿Cuál de estos quieres? Elige uno para agregarlo a tu pedido.';
+  const resp = lcTextoLista(elegidos, montoDeLaLista);
+  return { tipo: 'list', payload: cmLista(cuerpo, 'Ver opciones', 'Parecidos', filas), texto: cuerpo, respaldo: cuerpo + '\n\n' + resp.texto, filas: filas };
+}
 function aCatalogo() {
   const vend = vendiblesDelNegocio();
   if (!vend.length) return derivar('carta sin cargar');
@@ -586,12 +598,21 @@ function aCatalogo() {
     ruta = 'catalogo:toque';
     const r = icResolverToque(String(d.toque || ''), vend, montoDeLaLista);
     // Elegir un producto de la lista lo suma al pedido (como el botón «Agregar»); los toques de categoría y de «Ver más» dan la lista que sigue; un toque viejo, una respuesta clara.
-    if (r.tipo === 'producto') return sumarItem(String(r.id), 1);
+    if (r.tipo === 'producto') {
+      // El toque cambia el pedido: se dice qué se agregó (el resumen que sigue trae el total nuevo), también con un resumen por confirmar.
+      const tocado = cartaDelNegocio().find((i) => String(i.id) === String(r.id));
+      if (tocado) notas.push('Agregué 1 × ' + vmLinea(tocado.nombre, 60) + ' a tu pedido.');
+      return sumarItem(String(r.id), 1);
+    }
     m = r.mensaje;
   } else if (d.intencion === 'categoria') {
     ruta = 'carta'; // el miniCRM lee «carta» como «preguntó por lo que se vende»
     const ids = Array.isArray(d.catIds) ? d.catIds : [];
     m = ids.length === 1 ? icMensajeLista(vend, montoDeLaLista, { catId: ids[0], faltan: d.faltan, enlace: url }) : textoDeCategorias(vend, ids, d.faltan);
+  } else if (d.intencion === 'parecidos') {
+    // Un plato mal escrito («orchata», «nachoz»): nunca «no figura». Se pregunta por código cuál de los platos parecidos (1 o más), con la lista; el toque lo suma al pedido. No se elige por el cliente.
+    ruta = 'carta';
+    m = mensajeParecidos(vend, Array.isArray(d.ids) ? d.ids : []);
   } else if (d.intencion === 'sin_categoria') {
     ruta = 'carta';
     m = icMensajeLista(vend, montoDeLaLista, { faltan: d.faltan, enlace: url });
@@ -604,6 +625,11 @@ function aCatalogo() {
   // Después de la lista, un texto es un pedido (como tras la carta); un paso de pedido ya empezado se conserva.
   if (en.paso.indexOf('pedido') !== 0) en.paso = 'pedido';
   mensajes = conBotonDeLaCarta(m);
+}
+
+// El monto del QR visible al cliente en «Bs N» (decisión F6 de Andres, 28/11/2026), como el resumen. SOLO el texto: el monto del cobro (`monto`) y lo que se reporta no cambian; `cbCaption` es de la base común y no se toca.
+function pieDelQr(pie) {
+  return String(pie).replace(/(Total (?:a pagar con este QR|de la prueba): )(\d+(?:,\d{2})?) Bs\b/, '$1Bs $2');
 }
 
 function cartaDelNegocio() {
@@ -1627,7 +1653,7 @@ function confirmarPedido() {
   const qrVencido = cbHayQr(cobro) && !simulado && cbQrVencido(cobro, ahora);
   const conQr = cbHayQr(cobro) && !qrVencido;
   if (conQr) {
-    const pie = cbCaption(ped, { titular: simulado ? '' : cobro.titular, moneda: monedaTxt, delivery: ped.modalidad === 'delivery', simulado: simulado });
+    const pie = pieDelQr(cbCaption(ped, { titular: simulado ? '' : cobro.titular, moneda: monedaTxt, delivery: ped.modalidad === 'delivery', simulado: simulado }));
     if (pie) {
       // El monto del QR es el del código; el servidor coteja el comprobante contra ESE número (en simulado no se coteja nada).
       // El pedido guarda el modo con que se mandó el QR: un comprobante o un reenvío con otro modo vigente no se acepta.
@@ -1705,7 +1731,7 @@ function aReenviarQr() {
     return derivar('QR vencido: no se reenvía el QR', true, undefined, false,
       'No puedo mostrarte el QR en este momento. Toca «Escribir al local» y coordinas el pago directamente con nuestro equipo.');
   }
-  const pie = ped && cbHayQr(cobro) ? cbCaption(ped, { titular: simulado ? '' : cobro.titular, moneda: monedaTxt, delivery: ped.modalidad === 'delivery', simulado: simulado }) : '';
+  const pie = ped && cbHayQr(cobro) ? pieDelQr(cbCaption(ped, { titular: simulado ? '' : cobro.titular, moneda: monedaTxt, delivery: ped.modalidad === 'delivery', simulado: simulado })) : '';
   if (!pie) return derivar('no se pudo reenviar el QR');
   // Lleva el monto y la referencia del pedido para que `Armar mensajes` compruebe el total, pero NO el evento
   // `qr_enviado`: el servidor ya abrió ese cobro y reenviar la imagen no lo reabre.

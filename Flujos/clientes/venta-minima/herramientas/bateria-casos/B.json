@@ -232,7 +232,7 @@
           "cliente": {"tipo": "boton", "titulo": "Confirmar pedido"},
           "esperado": {
             "mensajes": 1,
-            "textos": ["Total a pagar con este QR: 120 Bs"],
+            "textos": ["Total a pagar con este QR: Bs 120"],
             "efectos": {"qr": true, "derivacion": false},
             "estado": {"paso": "esperando_comprobante"},
             "reporteQr": {"monto": 120, "referencia": {"noRegex": "^cat_"}}
