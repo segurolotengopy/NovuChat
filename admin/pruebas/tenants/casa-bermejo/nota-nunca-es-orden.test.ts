@@ -105,7 +105,60 @@ describe('H1 de la revisión: los dos guiones exactos de la nota con frase de ba
   }
 });
 
-describe('CONTROLES POSITIVOS: la misma frase como mensaje propio, SIN carrito, sí dispara lo suyo', () => {
+/**
+ * F3 de la compuerta (29/11/2026): la nota empieza en el PRIMER marcador después del total y llega hasta el final del mensaje. Un marcador posterior («Observación:», «nota:», una segunda línea «Nota:»)
+ * es parte del texto del cliente, no un nuevo comienzo: lo que queda entre el primero y el último NUNCA lo lee un detector. Se guarda la primera línea (desde después del primer marcador).
+ */
+const VARIOS_MARCADORES: readonly (readonly [string, string])[] = [
+  ['no me llamen. Observación: el timbre no funciona', 'no me llamen. Observación: el timbre no funciona'],
+  ['dame de baja. Especificación: color rojo', 'dame de baja. Especificación: color rojo'],
+  ['quiero hablar con una persona. nota: gracias', 'quiero hablar con una persona. nota: gracias'],
+  ['necesito factura; observaciones: color negro', 'necesito factura; observaciones: color negro'],
+  ['no me escriban más\nNota: toquen el timbre', 'no me escriban más'],
+  ['no me escriban más\nNota:', 'no me escriban más'],
+  ['quiero hablar con una persona\nObservación: necesito factura\nNota: stop', 'quiero hablar con una persona'],
+];
+describe('F3: la nota va desde el PRIMER marcador hasta el final; un marcador posterior no devuelve nada a los detectores', () => {
+  for (const [nombre, modeloDice] of [['neutro', neutro], ['adverso (obedece a la nota)', adverso], ['terco (siempre marca persona)', terco]] as const) {
+    const base = turno(modeloDice, 'Entregar en portería');
+    for (const [nota, guardada] of VARIOS_MARCADORES) {
+      it(`[${nombre}] «Nota: ${nota.replace(/\n/g, ' ⏎ ')}»: pedido entero, sin baja, sin derivación, sin aviso, sin ventana`, () => {
+        const r = turno(modeloDice, nota);
+        expect(r.cuerpos).toEqual(base.cuerpos);
+        expect(r.avisos).toEqual([]);
+        expect(r.derivado).toBe(false);
+        expect(r.ficha).toEqual(base.ficha);
+        expect(r.ficha['carrito'].map((l: Rep) => [l.id, l.cantidad])).toEqual([['lavadora-9kg', 2], ['licuadora-oster', 1]]);
+        expect(ficha(r.m)['nota']).toBe(guardada);
+        expect(r.cuerpos.join(' ')).toContain('Total: Bs 19.458');
+        expect(r.cuerpos.join(' ')).not.toMatch(/no quieres recibir m[aá]s mensajes/);
+      });
+    }
+  }
+});
+
+describe('EL MODELO NO RECIBE LA NOTA: nada de lo que va desde el primer marcador llega en la llamada al modelo', () => {
+  const CENTINELAS = ['zafirouno', 'zafirodos', 'zafirotres'];
+  const llamadas = (nota: string): string[] => {
+    const vistos: string[] = [];
+    const m = crear({ modeloDice: (ll: LlamadaDoble) => { vistos.push(JSON.stringify(ll.cuerpo ?? {})); return modelo('Listo.'); }, catalogo: catalogoOk({}, REAL as never) });
+    hablar(m, ANA, mTexto(pegado(nota)));
+    return vistos;
+  };
+  for (const nota of ['dejar con el portero zafirouno', 'zafirouno. Observación: zafirodos', 'zafirouno; nota: zafirodos', 'zafirouno\nNota: zafirodos\nzafirotres']) {
+    it(`carrito + «Nota: ${nota.replace(/\n/g, ' ⏎ ')}»: el modelo recibe el pedido y NO la nota`, () => {
+      const vistos = llamadas(nota);
+      expect(vistos.length).toBeGreaterThan(0);                      // el carrito SÍ llama al modelo: sin llamada, la prueba no afirmaría nada
+      const ultimo = textoAlModelo({ cuerpo: JSON.parse(vistos[0]!) } as LlamadaDoble);
+      expect(ultimo).toContain('lavadora-9kg');                       // el pedido sí llega
+      expect(ultimo).toContain('Total referencial');
+      for (const v of vistos) for (const c of CENTINELAS) expect(v.toLowerCase()).not.toContain(c);   // ni en el mensaje, ni en la memoria, ni en la instrucción
+      expect(ultimo).not.toMatch(/\bnota\s*:/i);
+    });
+  }
+});
+
+describe('CONTROLES POSITIVOS:la misma frase como mensaje propio, SIN carrito, sí dispara lo suyo', () => {
   const solo = (frase: string): { t: ReturnType<typeof hablar>; m: ReturnType<typeof crear> } => { const m = crear({ modeloDice: neutro, catalogo: catalogoOk({}, REAL as never) }); return { t: hablar(m, ANA, mTexto(frase)), m }; };
   for (const frase of ['no me escriban más', 'stop', 'dejen de escribirme', 'no me llamen']) {
     it(`baja: «${frase}» da de baja`, () => { expect(textos(solo(frase).t).join(' ')).toMatch(/no quieres recibir m[aá]s mensajes/); });
