@@ -171,10 +171,12 @@ const FLUJOS = [
     // y el modelo hay un eslabón, igual que en los tres de reservas. Desde el
     // 28/09/2026, también la rama de medios entrantes (capacidad general): el
     // agente recibe el mensaje o el medio ya convertido en TEXTO.
-    antesDelAgente: ['¿Es un comprobante?', '¿Trae un medio?'],
+    // Desde el 28/11/2026 (Estándar de venta) hay DOS eslabones más antes del modelo: «Catálogo por código» y «¿Responde el código?», que
+    // responde por código el listado, la categoría, el saludo y el toque de una lista, y solo con su salida falsa llega al agente.
+    antesDelAgente: ['¿Es un comprobante?', '¿Trae un medio?', 'Catálogo por código', '¿Responde el código?'],
     // «Medio no aceptado»: el aviso de un medio demasiado grande, que nunca se
     // bajó (revisión de seguridad del PR #256, M2). También es texto.
-    entradasAlAgente: ['¿Trae un medio?', 'Preparar transcripción', 'Preparar imagen', 'Medio no aceptado'],
+    entradasAlAgente: ['¿Responde el código?', 'Preparar transcripción', 'Preparar imagen', 'Medio no aceptado'],
   },
   // Reservas del consultorio del Dr. Bellido: también es el Demo A con los datos
   // del cliente, y obedece los umbrales por los mismos nodos. Desde el 18/09

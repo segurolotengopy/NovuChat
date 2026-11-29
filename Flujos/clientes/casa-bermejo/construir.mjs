@@ -84,7 +84,7 @@ export const CONFIG = {
   plantilla: 'flujo.plantilla.json',
   raiz: '../..',
   // La base común de las ventas digitales (cobro, avisos, el motor de la conversación y el carrito: prefijos `cb`, `av`, `vd` y `vc`) y, al final, lo PROPIO de Casa Bermejo (`bm.js`: datos, textos y `CN_TENANT`; `bm-venta.js`: la decisión de la venta).
-  librerias: ['../../experimental/venta-digital/src/cobro.js', '../../experimental/venta-digital/src/diferencias.js', '../../src/modulos/pedidos/comprobante-diferencias.js', '../../experimental/venta-digital/src/avisos.js', '../../experimental/venta-digital/src/conversacion.js', '../../experimental/venta-digital/src/carrito.js', '../../experimental/venta-digital/src/catalogo-externo.js', '../../src/modulos/pedidos/confirmar-pedido.js', '../../src/modulos/pedidos/pedido-del-carrito.js', 'src/lib/bm.js', 'src/lib/bm-venta.js'],
+  librerias: ['../../experimental/venta-digital/src/cobro.js', '../../experimental/venta-digital/src/diferencias.js', '../../src/modulos/pedidos/comprobante-diferencias.js', '../../experimental/venta-digital/src/avisos.js', '../../experimental/venta-digital/src/conversacion.js', '../../experimental/venta-digital/src/carrito.js', '../../experimental/venta-digital/src/catalogo-externo.js', '../../src/modulos/pedidos/confirmar-pedido.js', '../../src/modulos/pedidos/pedido-del-carrito.js', '../../src/modulos/productos/palabra-tolerante.js', '../../src/modulos/catalogo-web/boton-del-catalogo.js', 'src/lib/bm.js', 'src/lib/bm-venta.js'],
   comun: ['../../experimental/venta-digital/src/nodos/_comun.js'],
   paquetes: {
     mensajes: ['../../src/core/sin-agente/mensajes.js'],
@@ -93,6 +93,8 @@ export const CONFIG = {
     baja: ['../../src/core/conversacion/baja.js'],
     // «Asistente virtual con IA» en todo texto que lo nombra (pieza común del core): lo usa `bmSeguro` en «Armar mensajes».
     identidad: ['../../src/core/texto/identidad.js'],
+    // El catálogo por código (B2, comunes del módulo Productos y del core de texto): la lista de categorías y productos con «Ver más» (`lc*`, `ic*`) y los párrafos (`ctParrafos`). El botón «Ver catálogo» (`cw*`) va con las librerías (lo usa `bmEnlaceCatalogo` en todo nodo).
+    'lista-catalogo': ['../../src/core/texto/parrafos.js', '../../src/modulos/productos/lista-de-catalogo.js', '../../src/modulos/productos/intencion-de-catalogo.js'],
     'm-transcripcion': ['../../src/core/medios/preparar-transcripcion.js'],
     'm-imagen': ['../../src/core/medios/anuncio-por-titular.js', '../../src/core/medios/preparar-imagen.js'],
     'm-no-aceptado': ['../../src/core/medios/medio-no-aceptado.js'],
@@ -282,7 +284,7 @@ const FORMAS_LOCALES = {
   // Dónde queda la tienda y su horario: dato del comercio que el asistente puede decir tal cual (nunca se inventa: vacío = pasa con recepción).
   'configBase.ubicacionTienda': (v) => v.length <= 200,
   // El enlace del catálogo web del comercio (https): sale como botón «Ver catálogo».
-  'configBase.enlaceCatalogo': (v) => v === '' || v.length <= 300 && /^https:\/\/[a-z0-9.-]+(\/[^\s"'\\{}]*)?$/.test(v),
+  'configBase.enlaceCatalogo': (v) => v === '' || v.length <= 300 && /^https:\/\/[a-z0-9.-]+(\/[^\s"'\\{}]*)?$/.test(v) && !v.endsWith('/'), // sin barra final: el catálogo de NovuTienda responde 404 con ella (el host solo lo rechaza `--publicable`)
   'configBase.horarioTienda': (v) => v.length <= 200,
   // UBICACIÓN DE LA TIENDA (25/11/2026): el enlace de Google Maps de la tienda (dato del comercio). Solo https a Google Maps (mismos anfitriones que `enlaceDeMapaValido` de la consola); vacío = sin dato.
   'configBase.mapaTienda': (v) => v === '' || mapaGoogleValido(v),
@@ -443,6 +445,11 @@ export function guardias(variante, flujo, opciones = {}) {
   if (nodos.length > tope) h.push(`tiene ${nodos.length} nodos y el tope es ${tope}: si pasa, se rehace (el tope ya incluye los 9 del guardado de medios, excepción declarada por Andres el 29/10/2026 para el guardado de medios, +9 nodos: docs/versiones-por-cliente.md)`);
   // El GUARDADO de medios (obligatorio en todo flujo con medios): la rama común completa, en su lugar y con las credenciales correctas.
   h.push(...hallazgosDelGuardado(flujo || {}));
+  // El buscador TOLERANTE común (`palabra-tolerante.js`: erratas, plural, fonética) es OBLIGATORIO en todo nodo que use `bm-venta.js`: un respaldo silencioso dejaría al flujo sin tolerancia sin que nadie lo vea.
+  for (const n of nodos) {
+    const codigo = typeof (n.parameters || {}).jsCode === 'string' ? n.parameters.jsCode : '';
+    if (codigo.includes('function bmNombradas') && !(codigo.includes('function ptNombra(') && codigo.includes('function ptCasiIgual('))) h.push(`«${n.name}» usa bm-venta.js pero no trae la pieza común palabra-tolerante.js (ptNombra, ptCasiIgual): es obligatoria`);
+  }
   h.push(...hallazgosDelIndicador(flujo || {}, { exigir: true }));
   // El guardado de la imagen SALIENTE del asistente: la rama común completa (vía media), debajo de todo y sin credencial ajena.
   h.push(...hallazgosDelGuardadoSaliente(flujo || {}, { exigir: true, vias: ['media'] }));
@@ -643,6 +650,12 @@ export function guardiaDePublicacion({ flujo, datos }) {
   if (!cb || typeof cb !== 'object') h.push('no se puede leer la configuración base');
   else {
     if (cb.avisoPedidoEstado !== 'APPROVED' && cb.avisoRespaldoEstado !== 'APPROVED') h.push('ni avisoPedidoEstado ni avisoRespaldoEstado son APPROVED (Meta aún no aprobó ninguna plantilla del aviso de pedido)');
+    // Andres decidió «catálogo con botón»: un Bermejo sin el enlace del catálogo (https) no es publicable. `catalogoUrl` es otra cosa (la dirección base de NovuTienda para «Traer catálogo»). El JSON versionado lo lleva vacío a propósito: solo `--publicable` (flujo ya sustituido) lo exige, `--verificar` no.
+    if (typeof cb.enlaceCatalogo !== 'string' || !/^https:\/\/[a-z0-9.-]+(\/[^\s"'\\{}]*)?$/.test(cb.enlaceCatalogo) || cb.enlaceCatalogo.length > 300) h.push('enlace del catálogo sin valor: `enlaceCatalogo` de «Config base» está vacío o no es un https válido (el botón «Ver catálogo» es obligatorio)');
+    // Regla genérica (28/11/2026): un enlace que es solo el host (o el host con barras) apunta a la portada, no al catálogo. Una URL con ruta se acepta tal cual: no se agrega ni se quita su barra final.
+    else if (/^https:\/\/[^/]+\/*$/.test(cb.enlaceCatalogo)) h.push('el enlace del catálogo apunta a la portada, no al catálogo: `enlaceCatalogo` de «Config base» no tiene ruta');
+    // Regla derivada del comportamiento de NovuTienda (un dato del comercio, no un nombre en el código): el catálogo responde 404 con barra final. Solo se RECHAZA el valor al publicar; la URL nunca se altera.
+    else if (cb.enlaceCatalogo.endsWith('/')) h.push('el enlace del catálogo termina en barra: el catálogo responde 404 con barra final');
     if (String(cb.costoDeEntrega === undefined ? '' : cb.costoDeEntrega).trim() === '') h.push('costoDeEntrega sin declarar: el comercio todavía no dijo cuánto cuesta cada modo de entrega');
   }
   for (const n of ['Guardar comprobante']) if (!nombres.has(n)) h.push(`falta el nodo «${n}»`);
@@ -714,7 +727,7 @@ export function armarCasaBermejo(proyecto, datos, v, origenReceptor = leerRecept
   // contra ese número coteja el servidor, y solo viaja si el envío de la imagen fue aceptado. `no_contactar` viaja SIEMPRE.
   const rep = plantilla.nodes.find((n) => n.name === 'Reportar mensaje (saliente)');
   if (!rep || typeof rep.parameters.jsonBody !== 'string' || !rep.parameters.jsonBody.includes('evento: m.evento')) throw new Error(`${donde}: la cadena común cambió: «Reportar mensaje (saliente)» ya no arma el cuerpo esperado`);
-  rep.parameters.jsonBody = "={{ (() => { const m = $('Armar mensajes').item.json; let principal = true; try { principal = !($('Enviar a WhatsApp').item.json || {}).error; } catch (e) { principal = true; } const r = { telefono: m.para, direccion: 'saliente', tipo: m.tipoReporte, texto: m.texto || '', idMeta: ((($json || {}).messages || [])[0] || {}).id || '' }; if (m.evento === 'no_contactar') { r.evento = 'no_contactar'; } else if (typeof m.evento === 'string' && m.evento && principal) { r.evento = m.evento; if (m.reglaCobro === 2) r.reglaCobro = 2; if (m.referencia) r.referencia = m.referencia; if (m.monto !== undefined && m.monto !== null) r.monto = m.monto; if ((m.evento === 'qr_enviado' || m.evento === 'pedido_sin_cobro') && Array.isArray(m.lineas) && m.lineas.length) { r.lineas = m.lineas; if (m.entrega) r.entrega = m.entrega; if (m.evento === 'qr_enviado' && typeof m.reemplaza === 'string' && /^cat_[A-Za-z0-9_-]{1,56}$/.test(m.reemplaza)) r.reemplaza = m.reemplaza; } } return JSON.stringify(r); })() }}";
+  rep.parameters.jsonBody = "={{ (() => { const m = $('Armar mensajes').item.json; let principal = true; try { principal = !($('Enviar a WhatsApp').item.json || {}).error; } catch (e) { principal = true; } const r = { telefono: m.para, direccion: 'saliente', tipo: m.tipoReporte, texto: m.texto || '', idMeta: ((($json || {}).messages || [])[0] || {}).id || '' }; if (m.evento === 'no_contactar') { r.evento = 'no_contactar'; } else if (typeof m.evento === 'string' && m.evento && principal) { r.evento = m.evento; if (m.reglaCobro === 2) r.reglaCobro = 2; if (m.referencia) r.referencia = m.referencia; if (m.monto !== undefined && m.monto !== null) r.monto = m.monto; if ((m.evento === 'qr_enviado' || m.evento === 'pedido_sin_cobro') && Array.isArray(m.lineas) && m.lineas.length) { r.lineas = m.lineas; if (m.entrega) r.entrega = m.entrega; if (typeof m.nota === 'string' && m.nota !== '') r.nota = Array.from(m.nota).slice(0, 500).join(''); if (m.evento === 'qr_enviado' && typeof m.reemplaza === 'string' && /^cat_[A-Za-z0-9_-]{1,56}$/.test(m.reemplaza)) r.reemplaza = m.reemplaza; } } return JSON.stringify(r); })() }}";
   // El GUARDADO de medios (módulo común, nunca copiado): cuelga de «Reportar mensaje (entrante)», debajo de todo; credenciales tomadas por nombre del flujo ya armado.
   injertarGuardado(plantilla, { guardarUrl: `https://${ANFITRION_CONSOLA}/guardarMedio` });
   // El GUARDADO de la imagen que el asistente ENVÍA (QR por media id): módulo común, cuelga de «Reportar mensaje (saliente)» y va debajo de todo (plan del 16/11/2026, bloque 2a).

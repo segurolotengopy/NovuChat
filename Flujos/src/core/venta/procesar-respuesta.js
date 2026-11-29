@@ -492,6 +492,9 @@ for (let i = 0; i < $input.all().length; i++) {
   // Se decide con el texto YA saneado: es el que va a viajar.
   // Con transferencia el texto sale por `Mensaje a enviar`, que es quien le
   // pone el boton: no puede viajar en el pie de la imagen.
+  // PARRAFOS (Estandar 3.1): pieza comun `ctParrafos`, incluida por el manifiesto. Va al final: parte
+  // por oraciones sin tocar enlaces, listas ni precios; el candado de moneda y los rotulos ya corrieron.
+  texto = ctParrafos(texto);
   const textoEnElQr = enviarQr && !transferir && texto.length <= TOPE_TEXTO_EN_PIE;
 
   out.push({ json: {

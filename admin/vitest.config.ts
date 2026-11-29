@@ -229,6 +229,10 @@ export const SUITES_PURAS = [
   'pruebas/demo-b-catalogo.test.ts',
   'pruebas/demo-b-cobro.test.ts',
   'pruebas/demo-b-medios.test.ts',
+  // Demo B cumple el Estándar de venta (28/11/2026): core, módulos y la equivalencia contra el flujo de antes. Código de los nodos y n8n de mentira; sin emulador ni red.
+  'pruebas/core/demo-b-estandar-core.test.ts', 'pruebas/modulos/productos/catalogo-antes-del-agente.test.ts',
+  'pruebas/modulos/catalogo-web/enlace-del-catalogo-boton.test.ts', 'pruebas/demo-b-estandar-equivalencia.test.ts',
+  'pruebas/demo-b-estandar-flujo.test.ts',
   'pruebas/core/direccion-maps.test.ts',
   'pruebas/encabezado-comercio.test.ts',
   'pruebas/core/ensamblador.test.ts',
@@ -238,6 +242,11 @@ export const SUITES_PURAS = [
   'pruebas/core/medios/salientes.test.ts',
   'pruebas/core/medios/guardado-saliente.test.ts',
   'pruebas/core/salida-persona-flujo.test.ts',
+  // Campaña saliente (PR-C): lógica pura de los topes, script de config y módulo campanas (sin Firestore).
+  'pruebas/core/salida-campana-logica.test.ts',
+  'pruebas/plataforma/campana-saliente-config-script.test.ts',
+  'pruebas/modulos/campanas/salientes.test.ts',
+  'pruebas/modulos/campanas/minicrm-n8n.test.ts',
   'pruebas/core/niega-ia.test.ts',
   'pruebas/core/texto-pregunta-pendiente.test.ts',
   'pruebas/core/venta-salida.test.ts',

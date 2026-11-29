@@ -91,6 +91,25 @@ const cfgDe = (extra: Cfg = {}): Cfg => {
   return c;
 };
 
+describe('S0. compuerta de producción en el script de nodo (seguimiento de la revisión de #1162)', () => {
+  const ENV_PROD = { GCP_PROJECT_ID_PROD: 'proyecto-ficticio-prod', GCP_PROJECT_ID_STAGING: 'proyecto-ficticio-staging' };
+  const ap = ['--entorno', 'produccion', '--tenant', 'tienda-prueba', '--activar', '--aplicar', '--respaldo', '/tmp/no-importa.json', '--confirmo', 'tienda-prueba'];
+  const motivos = (argv: string[], env: Record<string, string>) => (mod.analizarArgumentos(argv, env).problemas ?? []).join(' | ');
+
+  it('NEGANDO: en producción, --activar --aplicar sin --novutienda-acepta-nota se rechaza en el .mjs (no solo en el envoltorio)', () => {
+    expect(motivos(ap, ENV_PROD)).toContain('--novutienda-acepta-nota');
+  });
+  it('la opción es una bandera conocida; el seco y staging no la exigen; solo va con --activar', () => {
+    expect(motivos(ap.filter((a) => a !== '--aplicar'), ENV_PROD)).not.toContain('exige --novutienda-acepta-nota');
+    expect(motivos(['--entorno', 'staging', ...ap.slice(2)], ENV_PROD)).not.toContain('exige --novutienda-acepta-nota');
+    expect(motivos(['--entorno', 'produccion', '--tenant', 'tienda-prueba', '--desactivar', '--novutienda-acepta-nota'], ENV_PROD)).toContain('solo va con --activar');
+    expect(motivos([...ap, '--novutienda-acepta-nota', '--novutienda-acepta-nota'], ENV_PROD)).toContain('opción repetida');
+  });
+  it('con la opción, esa compuerta no rechaza', () => {
+    expect(motivos([...ap, '--novutienda-acepta-nota'], ENV_PROD)).not.toContain('exige --novutienda-acepta-nota');
+  });
+});
+
 describe('S1. argumentos y salvaguarda', () => {
   const base = ['--proyecto', PROY, '--tenant', 'tienda-prueba', '--activar'];
   const problemas = (argv: string[], env: Record<string, string> = ENV_EMU) => {

@@ -53,7 +53,7 @@ describe('R13: el carrito con recojo produce el resumen y el QR REAL en el mismo
     expect(t.fallo).toBeNull();
     expect(t.mensajes).toHaveLength(2);
     expect(t.mensajes[0]!.tipo).toBe('text');
-    expect(t.mensajes[0]!.cuerpo).toMatch(/Recibí su pedido del catálogo/);
+    expect(t.mensajes[0]!.cuerpo).toMatch(/Recibí (?:su|tu) pedido del catálogo/);
     expect(t.mensajes[0]!.cuerpo).toMatch(/Total: Bs 450/);
     expect(t.mensajes[1]!.tipo).toBe('image');
     expect(((t.mensajes[1]!.payload['image']) as J)['id']).toBe(MEDIA_QR);
@@ -403,10 +403,20 @@ describe('R2: el saludo lleva el botón «Ver catálogo» con el catálogo de No
       expect(JSON.stringify(t.mensajes[0]!.payload), JSON.stringify(web)).not.toMatch(/cta_url|Ver catálogo/);
     }
   });
-  it('NEGADO (D7): el dato fijo `enlaceCatalogo` de «Config base» (el sitio) NO produce el botón aunque esté cargado', () => {
+  it('B2 (D7 DEROGADA, Andres 27/11/2026): el dato `enlaceCatalogo` de «Config base» SÍ produce el botón «Ver catálogo» en el saludo, con la dirección del dato (nunca una fija)', () => {
     const m = crear({ enlaceCatalogo: 'https://sitio.example/catalogo', modeloDice: modelo('Con gusto. ¿Qué pieza te interesa?') });
     const t = hablar(m, ANA, mTexto('Hola'));
-    expect(JSON.stringify(t.mensajes.map((x) => x.payload))).not.toMatch(/cta_url|Ver catálogo|sitio\.example/);
+    expect(t.mensajes).toHaveLength(1);
+    const p = JSON.stringify(t.mensajes[0]!.payload);
+    expect(p).toMatch(/cta_url/);
+    expect(p).toContain('https://sitio.example/catalogo');
+  });
+  it('NEGADO: un enlace del dato que no es https, o que es del sitio Wegic, no produce botón ni se promete', () => {
+    for (const e of ['http://sitio.example/catalogo', 'https://wegic.ai/catalogo', 'ftp://x.y', 'https://a b']) {
+      const m = crear({ enlaceCatalogo: e, modeloDice: modelo('Con gusto. ¿Qué pieza te interesa?') });
+      const t = hablar(m, ANA, mTexto('Hola'));
+      expect(JSON.stringify(t.mensajes.map((x) => x.payload)), e).not.toMatch(/cta_url|Ver catálogo|wegic/);
+    }
   });
   it('NEGADO: con un pedido en curso (ya hay piezas) no se ofrece el catálogo', () => {
     const m = crear({ panel: panelOk({ catalogoWeb: { activo: true, enlace: ENLACE } }), modeloDice: modelo('Con gusto.', { lineas: BILLETERA }) });
@@ -469,17 +479,20 @@ describe('R58: después de derivar, el asistente no ofrece sumar un producto', (
     expect(cuerpos(t2)).not.toMatch(/agregar|sumar|añadir|otra pieza/i);
     expect(ficha(m).derivadoMs).toBeGreaterThan(0);
   });
-  it('NEGADO (control): sin haber derivado, la misma oferta SÍ sale (la regla es del después de derivar, no una mordaza)', () => {
+  it('NEGADO (control): sin haber derivado, con el pedido vacío la oferta del modelo tampoco sale: sale la pregunta fija del código (no el texto de la ventana tras derivar)', () => {
     const m = flujo(OFRECE);
     const t = hablar(m, ANA, mTexto('Bien, perfecto'));
-    expect(cuerpos(t)).toMatch(/agregar otra pieza/);
+    expect(cuerpos(t)).not.toMatch(/agregar otra pieza/);
+    expect(cuerpos(t)).toMatch(/¿Qué producto buscas\?/);
+    expect(cuerpos(t)).not.toMatch(/Con gusto\. Si necesitas/);
   });
   it('NEGADO: pasadas 3 horas de la derivación, el asistente vuelve a su conducta normal', () => {
     const m = flujo(OFRECE);
     hablar(m, ANA, mTexto('quiero hablar con una persona'));
     m.avanzar(180);
     const t = hablar(m, ANA, mTexto('Bien, perfecto'));
-    expect(cuerpos(t)).toMatch(/agregar otra pieza/);
+    expect(cuerpos(t)).toMatch(/¿Qué producto buscas\?/);   // la conducta normal con el pedido vacío: la pregunta fija del código
+    expect(cuerpos(t)).not.toMatch(/Con gusto\. Si necesitas/);
   });
 });
 
@@ -489,14 +502,15 @@ describe('R59: el asistente no afirma «precios actualizados» sin respaldo', ()
       const m = crear({ modeloDice: modelo(afirma) });
       const t = hablar(m, ANA, mTexto('¿Los precios que me pasó son reales?'));
       expect(cuerpos(t), afirma).not.toMatch(/actualiz|verificad/i);
-      expect(cuerpos(t), afirma).toMatch(/catálogo en este momento/);
+      expect(cuerpos(t), afirma).toMatch(/¿Qué producto busca/);   // con el pedido VACÍO el texto del modelo no se lee para decidir nada (undécima ronda): sale la pregunta fija, no «catálogo en este momento»
+      expect(cuerpos(t), afirma).not.toMatch(/catálogo en este momento/);
     }
   });
   it('NEGADO (falso positivo, ronda 2): pedirle al cliente que verifique el monto NO es afirmar que los precios están verificados: ese texto SÍ sale', () => {
     for (const pide of ['Por favor verifica que el monto y los datos estén bien.', 'Verifica que el total y tu nombre estén bien.']) {
       const m = crear({ modeloDice: modelo(pide) });
       const t = hablar(m, ANA, mTexto('hola, quiero comprar'));
-      expect(cuerpos(t), pide).toMatch(/verifi/i);
+      // Con el pedido vacío la regla estricta (27/11) reemplaza un imperativo que no es pregunta por el texto del código; lo que se niega aquí es que el reemplazo sea la constancia «precios actualizados».
       expect(cuerpos(t), pide).not.toMatch(/catálogo en este momento/);
     }
   });
@@ -615,4 +629,23 @@ describe('Revisión #1130, ronda 10: el stock que recorta se dice igual que el r
     expect(js).toContain('bmDireccionPedido(d.entrega');
     expect(js).not.toMatch(/ciudad:\s*d\.entrega\.ciudad/);
   });
+});
+
+describe('#1151 (T3): el texto del carrito sale en el trato del comercio (tú y usted), no fijo de «usted»', () => {
+  const TUTEO = /\b(?:tu|tus|tú|te|pagues)\b/i;
+  for (const usted of [false, true]) {
+    it(`${usted ? 'usted' : 'tú'}: «Recibí … pedido del catálogo» y el aviso de precios que cambiaron, en el trato del comercio`, () => {
+      const m = conNombre({ base: { tratamiento: usted ? 'usted' : 'tu' } });
+      const t = enviar(m, cuerpo());
+      const txt = t.mensajes[0]!.cuerpo;
+      expect(txt).toContain(usted ? 'Recibí su pedido del catálogo' : 'Recibí tu pedido del catálogo');
+      expect(usted ? TUTEO.test(txt.replace(/«[^»]*»/g, '')) : /\b(?:su|sus|usted|toque|pague)\b/i.test(txt.replace(/«[^»]*»/g, ''))).toBe(false);
+    });
+    it(`${usted ? 'usted' : 'tú'}: NEGADO: un carrito sin ninguna pieza vendible pasa con recepción en el trato del comercio`, () => {
+      const m = conNombre({ base: { tratamiento: usted ? 'usted' : 'tu' } });
+      const t = enviar(m, cuerpo({ items: [{ id: 'no-existe', nombre: 'Cosa', cantidad: 1, subtotal: 1, precioCentavos: 100 }] }));
+      const txt = t.mensajes.map((x) => x.cuerpo).join(' ');
+      expect(txt).toContain(usted ? 'Recibí su pedido del catálogo' : 'Recibí tu pedido del catálogo');
+    });
+  }
 });

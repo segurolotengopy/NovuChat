@@ -21,7 +21,7 @@ const confirmar = (m: ReturnType<typeof crear>, tel: string, pedido = 'quiero un
 
 describe('Bolivia: `qr_enviado` lleva la línea completa', () => {
   it('forma cerrada, precio del catálogo y moneda BOB', () => {
-    const t = confirmar(crear({ entregaPrevia: ENTREGA, modeloDice: pide([{ id: BIL, cantidad: 2 }], {}) }), ANA);
+    const t = confirmar(crear({ entregaPrevia: ENTREGA, modeloDice: pide([{ id: BIL, cantidad: 2 }], {}) }), ANA, 'quiero dos billeteras');
     const l = evento(t, 'qr_enviado')?.['lineas'] as Rep[];
     expect(l).toEqual([{ externa: true, id: BIL, nombre: 'Billetera de cuero', cantidad: 2, precioCentavos: 45000, moneda: 'BOB', subtotalCentavos: 90000 }]);
     for (const x of l) for (const k of Object.keys(x)) expect(CLAVES).toContain(k);
@@ -34,12 +34,12 @@ describe('Bolivia: `qr_enviado` lleva la línea completa', () => {
   });
   it('si el servidor de la tienda cambia el precio, la línea sale con el precio nuevo', () => {
     const m = crear({ entregaPrevia: ENTREGA, catalogo: catalogoOk({}, [{ ...CATALOGO[1], precioCentavos: 50000, precio: 500, stock: 10, disponible: true }]), modeloDice: pide([{ id: BIL, cantidad: 2, precio: 1 }], {}) });
-    const l = evento(confirmar(m, ANA), 'qr_enviado')?.['lineas'] as Rep[];
+    const l = evento(confirmar(m, ANA, 'quiero dos billeteras'), 'qr_enviado')?.['lineas'] as Rep[];
     expect(l[0]).toMatchObject({ precioCentavos: 50000, subtotalCentavos: 100000 });
   });
   it('ids repetidos con distinto detalle se fusionan: UNA línea por id, con la cantidad sumada', () => {
     const m = crear({ entregaPrevia: ENTREGA, modeloDice: pide([{ id: BIL, cantidad: 1, detalle: 'azul' }, { id: BUF, cantidad: 1 }, { id: BIL, cantidad: 2, detalle: 'negra' }], {}) });
-    const l = evento(confirmar(m, ANA, 'quiero una billetera y una bufanda'), 'qr_enviado')?.['lineas'] as Rep[];
+    const l = evento(confirmar(m, ANA, 'quiero dos billeteras y una bufanda'), 'qr_enviado')?.['lineas'] as Rep[];
     expect(l.map((x) => x['id'])).toEqual([BIL, BUF]);
     expect(l[0]).toMatchObject({ cantidad: 3, subtotalCentavos: 135000 });
     expect(l[0]?.['detalle']).toBe('1 azul · 2 negra');
@@ -48,7 +48,7 @@ describe('Bolivia: `qr_enviado` lleva la línea completa', () => {
   });
   it('la suma de las líneas coincide con el monto del QR', () => {
     const m = crear({ entregaPrevia: ENTREGA, modeloDice: pide([{ id: BIL, cantidad: 2 }, { id: BUF, cantidad: 1 }], {}) });
-    const rep = evento(confirmar(m, ANA, 'quiero una billetera y una bufanda'), 'qr_enviado') as Rep;
+    const rep = evento(confirmar(m, ANA, 'quiero dos billeteras y una bufanda'), 'qr_enviado') as Rep;
     expect((rep['lineas'] as Rep[]).reduce((a, x) => a + x['subtotalCentavos'], 0)).toBe(rep['monto'] * 100);
   });
 });
@@ -109,6 +109,7 @@ describe('Bolivia sin QR configurado: no emite `pedido_sin_cobro` (el evento es 
 describe('bmLineasPedido, la función pura', () => {
   const F = cargarFuente<{ bmLineasPedido: (l: unknown, from: string) => unknown[] | null }>([
     join(RAIZ_REPO, 'Flujos/experimental/venta-digital/src/catalogo-externo.js'),
+    join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/src/lib/bm.js'),
     join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/src/lib/bm-venta.js'),
   ], ['bmLineasPedido']);
   const L = (o: Record<string, unknown> = {}) => ({ id: 'p1', nombre: 'Pieza', cantidad: 1, precioCentavos: 10000, detalle: '', moneda: 'BOB', ...o });

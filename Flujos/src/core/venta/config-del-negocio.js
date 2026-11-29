@@ -172,6 +172,10 @@ if (codigo === 409) {
     panelDice: 'no operativo',
     // Sin configuracion no hay cobro real posible: modo SIMULADO, con rotulos.
     ...COBRO_SIMULADO_DE_RESPALDO,
+    // Sin panel no hay catalogo que mostrar por codigo: ese camino va al agente.
+    vendiblesCatalogo: '[]',
+    monedasCatalogo: 0,
+    catalogoCompleto: false,
   }) }];
 }
 
@@ -186,6 +190,10 @@ if (!contesto) {
     codigoDelPanel: Number.isFinite(codigo) ? codigo : 0,
     // Idem: el panel no contesto, asi que el modo es SIMULADO y con rotulos.
     ...COBRO_SIMULADO_DE_RESPALDO,
+    // Sin panel no hay catalogo que mostrar por codigo: ese camino va al agente.
+    vendiblesCatalogo: '[]',
+    monedasCatalogo: 0,
+    catalogoCompleto: false,
   }) }];
 }
 
@@ -451,6 +459,17 @@ const delCatalogo = {
   disponiblesNombres: JSON.stringify(items.map((i) => String(i.nombre == null ? '' : i.nombre).slice(0, 80)).slice(0, 200)),
   agotadosNombres: JSON.stringify(agotados.map((i) => String(i.nombre == null ? '' : i.nombre).slice(0, 80)).slice(0, 50)),
   areasDelCatalogo,
+  // LO QUE EL CODIGO PUEDE LISTAR SIN EL MODELO (28/11/2026): los MISMOS items que van al prompt (sin agotados ni piezas sin precio),
+  // con el precio en centavos. `monedasCatalogo` dice cuantas monedas distintas hay (con mas de una no se arma lista) y
+  // `catalogoCompleto` es falso cuando el catalogo es grande y solo viene el resumen.
+  vendiblesCatalogo: JSON.stringify(items.map((i) => ({
+    id: String(i.id == null ? '' : i.id).slice(0, 80),
+    nombre: String(i.nombre == null ? '' : i.nombre).slice(0, 80),
+    area: areaDe(i),
+    precioCentavos: Math.round(i.precio * 100),
+  }))),
+  monedasCatalogo: new Set(items.map((i) => monedaDe(i.moneda))).size,
+  catalogoCompleto: !r.catalogoResumen,
   claseGastronomia,
   claseVariantes,
 };

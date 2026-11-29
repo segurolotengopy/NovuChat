@@ -15,12 +15,12 @@ const AQUI = dirname(fileURLToPath(import.meta.url));
 const FLUJOS = join(AQUI, '../../Flujos/experimental');
 const RUTAS = [
   'venta-digital/src/cobro.js', 'venta-digital/src/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', 'venta-digital/src/avisos.js', 'venta-digital/src/conversacion.js', 'venta-digital/src/carrito.js', 'venta-digital/src/catalogo-externo.js',
-  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', 'venta-digital/src/nodos/_comun.js',
+  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/modulos/catalogo-web/boton-del-catalogo.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', 'venta-digital/src/nodos/_comun.js',
 ].map((r) => join(FLUJOS, r));
 const NOMBRES = [
   'CN_TENANT', 'bmFichaVigente', 'bmFichaBase', 'bmModos', 'bmCatalogo', 'bmRespuestaHttp', 'bmResolver', 'bmSeguro', 'bmTextoDerivacion', 'bmTextoComprobante', 'bmMezclarEntrega', 'bmEntregaCompleta', 'bmQuierePagar',
   'bmPideIdentidad', 'bmCorporativo', 'bmPideFactura', 'bmQuiereHablar', 'bmNorm', 'bmDerivar', 'bmIdPedido', 'bmCobro', 'BM_PROMPT_VOZ', 'BM_TEXTO_IDENTIDAD', 'bmCuerpoModelo',
-  'BM_TEXTO_MODELO_SIN_REDACCION', 'BM_TEXTO_SIN_PIEZA', 'bmEnlaceCatalogo', 'bmModoDeBoton', 'bmBotonesDeEntrega', 'bmOfreceBotonesDeEntrega', 'bmPideAlias', 'bmTextoDeEstado', 'cdTextoComprobanteConDiferencias', 'cdDiferenciaParaElTexto', 'BM_TEXTO_CORTES', 'BM_INTROS', 'bmLimitarEmojis', 'bmMontosValidos', 'bmRedaccion', 'bmEntregaFalta', 'bmDatosTienda', 'bmParaMemoria', 'bmAUsted', 'bmCoincidencias', 'bmDireccionPedido', 'bmEsRetiro', 'bmEsEnvio', 'bmFormatearMontos', 'bmTextoDeCoincidencias', 'bmConPrecios', 'bmFijarPieza', 'bmEntregaDeTurno', 'bmMontosDelSitioDifieren', 'BM_TEXTO_PRECIOS_DISTINTOS', 'vcTotalCentavos', 'bmEnmascararDocumento', 'bmEsConsulta', 'bmPideHorario', 'bmPreguntaDeTienda', 'bmTiendaTieneDato', 'bmRespuestaDeTienda', 'bmDatosResumen', 'bmLineasDelSitio', 'bmAgregarPorOrden', 'bmPideDescuento', 'bmTextoDeEstado', 'BM_TEXTO_IDENTIDAD', 'BM_TEXTO_AUDIO_LARGO', 'BM_TEXTO_AUDIO_NO_ENTENDIDO', 'BM_TEXTO_ARCHIVO_PESADO', 'BM_TEXTO_ARCHIVO_NO_ABIERTO', 'BM_TEXTO_IMAGEN', 'BM_TEXTO_COMPROBANTE_ILEGIBLE',
+  'BM_TEXTO_MODELO_SIN_REDACCION', 'bmPreguntaFija', 'bmEnlaceCatalogo', 'bmModoDeBoton', 'bmBotonesDeEntrega', 'bmOfreceBotonesDeEntrega', 'bmPideAlias', 'bmTextoDeEstado', 'cdTextoComprobanteConDiferencias', 'cdDiferenciaParaElTexto', 'BM_TEXTO_CORTES', 'BM_INTROS', 'bmLimitarEmojis', 'bmMontosValidos', 'bmRedaccion', 'bmEntregaFalta', 'bmDatosTienda', 'bmParaMemoria', 'bmAUsted', 'bmCoincidencias', 'bmDireccionPedido', 'bmEsRetiro', 'bmEsEnvio', 'bmFormatearMontos', 'bmTextoDeCoincidencias', 'bmConPrecios', 'bmFijarPieza', 'bmEntregaDeTurno', 'bmMontosDelSitioDifieren', 'BM_TEXTO_PRECIOS_DISTINTOS', 'vcTotalCentavos', 'bmEnmascararDocumento', 'bmEsConsulta', 'bmPideHorario', 'bmPreguntaDeTienda', 'bmTiendaTieneDato', 'bmRespuestaDeTienda', 'bmDatosResumen', 'bmLineasDelSitio', 'bmAgregarPorOrden', 'bmPideDescuento', 'bmTextoDeEstado', 'BM_TEXTO_IDENTIDAD', 'BM_TEXTO_AUDIO_LARGO', 'BM_TEXTO_AUDIO_NO_ENTENDIDO', 'BM_TEXTO_ARCHIVO_PESADO', 'BM_TEXTO_ARCHIVO_NO_ABIERTO', 'BM_TEXTO_IMAGEN', 'BM_TEXTO_COMPROBANTE_ILEGIBLE',
   'BM_CLAVE_ALERTAS', 'BM_VENTANA_ALERTA_CATALOGO_MS', 'BM_ALERTAS_CATALOGO', 'bmAlertasDe', 'bmAlertaCatalogoLibre', 'bmAnotarAlerta', 'cePase', 'avLimpio',
   // UBICACIÓN DE LA TIENDA (25/11/2026)
   'bmMapaTienda', 'bmUbicacionTienda', 'bmPideUbicacion', 'bmTiendaDelCatalogo', 'bmTextoDeTienda',
@@ -96,7 +96,7 @@ describe('el catálogo de NovuTienda (B2) dentro de la venta', () => {
 
 describe('la decisión de la venta: el modelo conversa, el código calcula', () => {
   it('NEGADO: precio, total y descuento del modelo se ignoran; el carrito sale del catálogo', () => {
-    const c = ctx({ modeloResp: gemini({ texto: 'Con gusto.', lineas: [{ id: 'p1', cantidad: 2, precio: 1, total: 1, descuento: 99 }] }) });
+    const c = ctx({ plan: { tipo: 'modelo', textoCliente: 'quiero dos pieza uno' }, modeloResp: gemini({ texto: 'Con gusto.', lineas: [{ id: 'p1', cantidad: 2, precio: 1, total: 1, descuento: 99 }] }) });
     const r = b('bmResolver')(c);
     expect(r.tipo).toBe('modelo');
     expect(r.lineas[0]).toMatchObject({ id: 'p1', cantidad: 2, precioCentavos: 12000 });
@@ -108,7 +108,7 @@ describe('la decisión de la venta: el modelo conversa, el código calcula', () 
   });
   it('NEGADO: más cantidad que el stock se recorta al stock', () => {
     const cat = b('bmCatalogo')(http([item({ stock: 2 })]), AHORA, base, 'BO');
-    const r = b('bmResolver')(ctx({ catalogo: cat, vendibles: cat.vendibles, modeloResp: gemini({ texto: 'Listo.', lineas: [{ id: 'p1', cantidad: 5 }] }) }));
+    const r = b('bmResolver')(ctx({ catalogo: cat, vendibles: cat.vendibles, plan: { tipo: 'modelo', textoCliente: 'quiero cinco pieza uno' }, modeloResp: gemini({ texto: 'Listo.', lineas: [{ id: 'p1', cantidad: 5 }] }) }));
     expect(r.lineas[0].cantidad).toBe(2);
   });
   it('NEGADO: sin catálogo legible el turno de conversación pasa con un vendedor (aviso y botón), no se improvisa', () => {
@@ -144,12 +144,14 @@ describe('la decisión de la venta: el modelo conversa, el código calcula', () 
     for (const falso of ['Tu pago fue acreditado, gracias.', 'Recibimos tu pago.', 'Te aviso apenas llegue.', 'Serían 999 Bs en total.', 'Tu pedido está confirmado y pagado.', 'Te dejo un 10% de descuento.', 'El envío va gratis.', 'Sin costo de envío para ti.']) {
       const r = b('bmResolver')(ctx({ modeloResp: gemini({ texto: falso, lineas: [] }) }));
       // Ya no sale el «cuéntame más» genérico: sale el texto del código (las piezas que coinciden con su precio), nunca lo que inventó el modelo.
-      expect(r.texto).toBe(b('bmTextoDeCoincidencias')('quiero una pieza uno', ctx().vendibles, 1));
+      expect(r.texto).toBe(b('bmTextoDeCoincidencias')('quiero una pieza uno', ctx().vendibles, 1, false));
     }
   });
   it('NEGADO: un modelo que no devuelve JSON, o pide hablar con una persona, pasa con un vendedor', () => {
     expect(b('bmResolver')(ctx({ modeloResp: { candidates: [] } }))).toMatchObject({ tipo: 'derivar', motivo: 'modelo_caido' });
-    expect(b('bmResolver')(ctx({ modeloResp: gemini({ texto: 'Lo verá una persona.', lineas: [], quiereHablar: true }) }))).toMatchObject({ tipo: 'derivar', motivo: 'quiere_hablar' });
+    // Con el pedido VACÍO la marca del modelo se ignora (undécima ronda): el pedido real de una persona lo decide `bmQuiereHablar`, por código, en «Decidir turno». Con un pedido en curso la marca sigue valiendo.
+    expect(b('bmResolver')(ctx({ modeloResp: gemini({ texto: 'Lo verá una persona.', lineas: [], quiereHablar: true }) }))).toMatchObject({ tipo: 'modelo' });
+    expect(b('bmResolver')(ctx({ ficha: { carrito: [{ id: 'p1', cantidad: 1, detalle: '' }] }, modeloResp: gemini({ texto: 'Lo verá una persona.', lineas: [{ id: 'p1', cantidad: 1 }], quiereHablar: true }) }))).toMatchObject({ tipo: 'derivar', motivo: 'quiere_hablar' });
   });
 });
 
@@ -458,7 +460,7 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
   });
   it('si la redacción del modelo no pasa, el texto de reemplazo sigue el estado del pedido (nada de «cuénteme más» con un pedido a medias)', () => {
     const T = (entrega: Record<string, string>, ficha: Record<string, unknown> = { carrito: carro }) => b('bmResolver')(ctx({ modos: ['recojo en tienda', 'envío'], ficha: { ...ficha, entrega }, plan: { tipo: 'modelo', textoCliente: 'ok' }, modeloResp: gemini({ texto: 'Su pedido está pagado y cerrado.', lineas: [{ id: 'p1', cantidad: 1 }], entrega: {} }) }));
-    expect(T({}).texto).toMatch(/¿Cómo prefiere recibir su pedido: recojo en tienda o envío\?/);
+    expect(T({}).texto).toMatch(/¿Cómo prefieres recibir tu pedido: recojo en tienda o envío\?/);
     expect(T({ modo: 'envío' }).texto).toMatch(/departamento/);   // el primer paso del envío
     expect(T({ modo: 'envío', departamento: 'dep:or', ciudad: 'Oruro' }).texto).toMatch(/nombre completo y el número de cédula de identidad \(CI\)/);
     expect(T({ modo: 'recojo en tienda', nombre: 'Ana' }).texto).toMatch(/¿Quieres confirmar tu pedido\?/);   // trato «tu» del fixture; con «usted» sale «¿Desea confirmar su pedido?»
@@ -770,7 +772,7 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
     it('el pedido queda con esas líneas y cantidades (no con lo que invente el modelo) y el texto pregunta por la entrega', () => {
       const r = b('bmResolver')(ctx({ catalogo: cat, vendibles: cat.vendibles, modos: ['recojo en tienda', 'envío'], plan: { tipo: 'modelo', textoCliente: SITIO }, modeloResp: gemini({ texto: 'Con gusto.', lineas: [{ id: 'frigobar-100', cantidad: 9 }] }) }));
       expect(r.lineas.map((l: { id: string; cantidad: number }) => [l.id, l.cantidad])).toEqual([['aire-18', 2], ['lav-9', 1]]);
-      expect(r.texto).toMatch(/¿Cómo prefiere recibir su pedido: recojo en tienda o envío\?/);
+      expect(r.texto).toMatch(/¿Cómo prefieres recibir tu pedido: recojo en tienda o envío\?/);
     });
   });
   describe('«agrega una lavadora de 9 kg» entra por código aunque el modelo solo pregunte (humo, paso 5.2)', () => {
@@ -789,7 +791,7 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
     it('en el turno: el modelo solo pregunta («¿desea agregarla?», sin líneas) y el pedido igual lleva la lavadora, con el aire que ya estaba', () => {
       const r = b('bmResolver')(ctx({ catalogo: cat, vendibles: cat.vendibles, modos: ['recojo en tienda', 'envío'], ficha: { carrito: [{ id: 'aire-18', cantidad: 1, detalle: '' }] }, plan: { tipo: 'modelo', textoCliente: 'Agrega también una lavadora de 9 kg' }, modeloResp: gemini({ texto: '¿Desea agregarla a su pedido?', lineas: [{ id: 'aire-18', cantidad: 1 }] }) }));
       expect(r.lineas.map((l: { id: string }) => l.id).sort()).toEqual(['aire-18', 'lav-9']);
-      expect(r.texto).toMatch(/¿Cómo prefiere recibir su pedido/);
+      expect(r.texto).toMatch(/¿Cómo prefieres recibir tu pedido/);
     });
   });
   describe('sin piezas y sin redacción: nunca el «cuéntame más» genérico (reclamo de Andres, 21/11/2026)', () => {
@@ -810,7 +812,7 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
       const r = turno('Tienen televisores?');
       expect(r.tipo).toBe('modelo');
       expect(r.sinPieza).toBe(true);
-      expect(r.texto).toBe(b('BM_TEXTO_SIN_PIEZA'));
+      expect(r.texto).toBe(b('bmPreguntaFija')({}));
       expect(r.texto).not.toMatch(/cuénteme un poco más|cuéntame un poco más/i);
     });
     it('«Quiero una lavadora de 15 kg» (sí hay): ofrece la pieza con su precio', () => {
@@ -818,9 +820,12 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
       expect(r.tipo).toBe('modelo');
       expect(r.texto).toMatch(/LAVADORA LG 15KG/);
     });
-    it('la MISMA respuesta fija dos veces seguidas pasa con recepción (aviso + botón)', () => {
-      const r = turno('Tienen televisores?', [{ r: 'u', t: 'tienen televisores' }, { r: 'm', t: b('bmParaMemoria')(b('BM_TEXTO_SIN_PIEZA')) }]);
-      expect(r.tipo).toBe('derivar');
+    it('la válvula es por ESTADO (D-A): el 3.er turno seguido sin avance pasa con recepción (motivo propio), el 2.º muestra las categorías y nunca deriva', () => {
+      const f = (n: number) => ({ saludado: true, sinAvance: n, hist: [] });
+      const turnoCon = (n: number) => b('bmResolver')(ctx({ catalogo: catalogo(), base: { enlaceCatalogo: 'https://sitio.example' }, ficha: f(n), plan: { tipo: 'modelo', textoCliente: 'Tienen televisores?' }, modeloResp: gemini({ texto: 'Tenemos un descuento del 10% por tiempo limitado', lineas: [] }) }));
+      expect(turnoCon(0)).toMatchObject({ tipo: 'modelo', sinAvance: 1 });
+      expect(turnoCon(1)).toMatchObject({ tipo: 'modelo', sinAvance: 2 });
+      expect(turnoCon(2)).toMatchObject({ tipo: 'derivar', motivo: 'sin_avance' });
     });
     it('sin enlace del catálogo no se promete un botón: el texto no menciona ningún botón', () => {
       const r = turno('Tienen televisores?', [], {});
@@ -888,17 +893,24 @@ describe('B2 (24/11/2026): botones de entrega, sin «escribe pagar», alias con 
   });
 
   describe('sin enlace al sitio de NovuTienda', () => {
-    it('`bmEnlaceCatalogo` devuelve \'\' aunque el dato esté cargado (ni https válido lo trae de vuelta)', () => {
-      for (const e of ['https://sitio.example', 'https://novutienda.example/catalogo', '', 'http://x.y']) expect(b('bmEnlaceCatalogo')({ enlaceCatalogo: e }), e).toBe('');
+    it('B2 (27/11/2026, D7 derogada): `bmEnlaceCatalogo` devuelve la dirección del DATO `enlaceCatalogo` si es https válido; NEGADO: vacío, http, con espacios, de Wegic o sin dato dan \'\'', () => {
+      expect(b('bmEnlaceCatalogo')({ enlaceCatalogo: 'https://sitio.example' })).toBe('https://sitio.example');
+      expect(b('bmEnlaceCatalogo')({ enlaceCatalogo: ' https://novutienda.example/catalogo ' })).toBe('https://novutienda.example/catalogo');
+      for (const e of ['', 'http://x.y', 'https://a b', 'ftp://x.y', 'https://wegic.ai/tienda', 'javascript:alert(1)']) expect(b('bmEnlaceCatalogo')({ enlaceCatalogo: e }), e).toBe('');
+      expect(b('bmEnlaceCatalogo')({})).toBe('');
+      expect(b('bmEnlaceCatalogo')(undefined)).toBe('');
     });
-    it('NEGADO: una redacción del modelo que promete un enlace, una página, un sitio o un botón no pasa (sale el texto del código)', () => {
+    it('NEGADO: SIN enlace del comercio, una redacción del modelo que promete un enlace, una página, un sitio o un botón no pasa (sale el texto del código); CON enlace sí pasa (el código lo pone)', () => {
       const cat = catalogo();
       for (const t of ['Puede ver todo en nuestro sitio web.', 'Le dejo el enlace al catálogo.', 'Toque el botón para ver las fotos.', 'Visite nuestra página.', 'Mire el link del catálogo.']) expect(b('bmRedaccion')(t, 'hola', cat.vendibles), t).toBe('');
       expect(b('bmRedaccion')('Con gusto, ¿qué pieza busca?', 'hola', cat.vendibles)).not.toBe('');
+      for (const t of ['Le dejo el enlace al catálogo.', 'Toque el botón para ver las fotos.']) expect(b('bmRedaccion')(t, 'hola', cat.vendibles, true), t).not.toBe('');
     });
-    it('el prompt del modelo ya no ofrece la página, el enlace ni un botón', () => {
+    it('el prompt del modelo no le deja armar listas ni escribir direcciones: la lista y el botón los pone el sistema', () => {
       expect(B['BM_PROMPT_VOZ']).not.toMatch(/ver cat[aá]logo|sitio web|p[aá]gina web.*(ofrece|puedes ver)/i);
-      expect(B['BM_PROMPT_VOZ']).toMatch(/No ofreces ni mencionas enlaces, páginas web ni botones/);
+      expect(B['BM_PROMPT_VOZ']).toMatch(/NO armas listas de productos ni de categorías/);
+      expect(B['BM_PROMPT_VOZ']).toMatch(/No escribes enlaces \(direcciones web\)/);
+      expect(B['BM_PROMPT_VOZ']).not.toMatch(/a lo más 5/);
     });
   });
 
@@ -1076,7 +1088,7 @@ describe('R36: el mensaje pegado del sitio, formato viejo y nuevo; los montos de
       expect(lineasDe(r), malo).toEqual([['aire-18', 2], ['lav-9', 1]]);
       expect(r.resumen, malo).toContain('Total: Bs 13.980');
       expect(r.resumen, malo).not.toMatch(/9\.999|8\.000|4\.000/);
-      expect(r.texto, malo).toMatch(/¿Cómo prefiere recibir su pedido/);
+      expect(r.texto, malo).toMatch(/¿Cómo prefieres recibir tu pedido/);
     }
   });
   it('NEGADO: un código inexistente con su monto hace que el total del mensaje NO coincida (no se cobra); el formato viejo no trae montos: ni aviso ni diferencia', () => {
@@ -1106,7 +1118,7 @@ describe('R36: el mensaje pegado del sitio, formato viejo y nuevo; los montos de
 describe('R47: el precio del catálogo se usa tal cual y el total es cantidad × precio (dos unidades = dos veces el precio), en bolivianos y en pesos', () => {
   const total = (items: unknown[], mercado: string, lineas: { id: string; cantidad: number }[]) => {
     const c = b('bmCatalogo')(http(items, mercado === 'AR' ? { mercado: 'AR', moneda: 'ARS' } : {}), AHORA, base, mercado);
-    const r = b('bmResolver')(ctx({ mercado, catalogo: c, vendibles: c.vendibles, modos: ['recojo en tienda', 'envío'], ficha: { carrito: [], entrega: { modo: 'recojo en tienda', nombre: 'Ana' } }, plan: { tipo: 'modelo', textoCliente: 'quiero pagar' }, modeloResp: gemini({ texto: 'Con gusto.', lineas }) }));
+    const r = b('bmResolver')(ctx({ mercado, catalogo: c, vendibles: c.vendibles, modos: ['recojo en tienda', 'envío'], ficha: { carrito: [], entrega: { modo: 'recojo en tienda', nombre: 'Ana' } }, plan: { tipo: 'modelo', textoCliente: 'quiero pagar dos ' + items.map((i) => String((i as { nombre: string }).nombre)).join(' ') }, modeloResp: gemini({ texto: 'Con gusto.', lineas }) }));
     return { r, c };
   };
   it('BOB: dos unidades de Bs 3.410 = Bs 6.820 (682000 centavos)', () => {
@@ -1120,7 +1132,7 @@ describe('R47: el precio del catálogo se usa tal cual y el total es cantidad ×
     expect(b('vcTotalCentavos')(r.lineas)).toBe(2 * 45000000);
   });
   it('NEGADO: nada se redondea ni se recalcula: un precio con centavos del catálogo se muestra tal cual (Bs 120,50 ×2 = Bs 241), sin ajustarlo a un entero', () => {
-    const { r } = total([item({ id: 'x', nombre: 'X', precio: 120.5, precioCentavos: 12050 })], 'BO', [{ id: 'x', cantidad: 2 }]);
+    const { r } = total([item({ id: 'x', nombre: 'EQUIS', precio: 120.5, precioCentavos: 12050 })], 'BO', [{ id: 'x', cantidad: 2 }]);
     expect(b('vcTotalCentavos')(r.lineas)).toBe(24100);
     expect(r.resumen).toContain('Total: Bs 241');
   });

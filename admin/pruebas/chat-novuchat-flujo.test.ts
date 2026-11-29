@@ -17,6 +17,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import type { Flujo, J } from './lib/flujo';
 import { crearMundo, type Doble, type Enviado, type LlamadaDoble, type Mundo, type ResultadoTurno } from './lib/n8n-de-mentira';
@@ -48,6 +49,8 @@ const HORA = 60 * MIN;
 const CIERRE_RUBRO = '¿Te gustaría ver nuestros planes? 🤝';
 const CIERRE_PRECIOS = '¿Te gustaría hablar con alguien de nuestro equipo para evaluar juntos qué plan es el ideal para empezar? 🤝';
 const digitos = (s: unknown): string => String(s ?? '').replace(/\D/g, '');
+/** El cuerpo con los párrafos (Estándar 3.1) vuelto a una línea: compara el CONTENIDO de lo que sale sin depender de dónde se partió. */
+const plano = (s: string): string => s.replace(/\s+/g, ' ').trim();
 
 // La consola de NovuChat de ejemplo. Trae rubros VIEJOS a propósito (los de la consola NO se usan: este chat tiene los suyos) y topes de conversaciones en `incluye` (nunca deben salir).
 const PLANES: J[] = [
@@ -136,8 +139,13 @@ interface W {
   compromisos: { nodo: string; cuerpo: J }[];
   /** El estado de la conversación en el servidor (la rama `sesion` de `configuracionFlujo`, de mentira): el MISMO para todos los mundos de una ráfaga. */
   servidor: ServidorDeSesion;
+  /**
+   * La campaña saliente, de mentira. `srv`: lo que `configuracionFlujo` contesta en `campanaSaliente` cuando el cuerpo trae `campana` (por defecto, `citada` solo si el `context.id` es el de la plantilla de ejemplo; `primeraEnVentana` falso).
+   * `resultado`: lo que la ingesta contesta en `campanaSaliente.resultado` al reporte `campana_respuesta` (por defecto `baja` para «no» y `respuesta` para «sí»). `ingestaCaida`: la ingesta no responde (error HTTP).
+   */
+  campana: { srv: J | ((cuerpo: J) => J) | null; resultado: ((cuerpo: J) => string | null) | null; ingestaCaida: boolean };
 }
-type T = ResultadoTurno & { aMi: Enviado[]; aRecepcion: Enviado[]; plantillas: Enviado[]; modeloLlamadas: Llamada[] };
+type T =ResultadoTurno & { aMi: Enviado[]; aRecepcion: Enviado[]; plantillas: Enviado[]; modeloLlamadas: Llamada[] };
 
 const MODELO_BASE: J = { mensaje: '', accion: 'ninguna', rubro: 'ninguno', necesidad: '', nombre: '', empresa: '', descarte: 'ninguno' };
 const respuestaDeGemini = (texto: string): J => ({ candidates: [{ content: { parts: [{ text: texto }] } }] });
@@ -171,11 +179,23 @@ function crear(op: OpcionesDelMundo = {}): W {
     hoja: { filas: [], formulas: [], llamadas: [], falla: false },
     config: [], malFormado: [], turnos: [], seqSalida: 0, alEsperar: null, esperas: [], compromisos: [],
     servidor: op.servidor ?? crearServidorDeSesion({ ahoraMs: () => w.mundo.ahora() }),
+    campana: { srv: null, resultado: null, ingestaCaida: false },
   };
   const reporte = (ll: LlamadaDoble): J => {
     if (ll.encabezados['X-NovuChat-Numero'] !== PID) w.malFormado.push(`${ll.nodo}: falta X-NovuChat-Numero (${String(ll.encabezados['X-NovuChat-Numero'])})`);
     if (!/cloudfunctions\.net\/ingesta$/.test(ll.url)) w.malFormado.push(`${ll.nodo}: URL inesperada ${ll.url}`);
-    return Object.assign({ atencion: { estado: 'normal' }, servicio: { estado: 'activo' } }, w.ingesta ?? {});
+    const cuerpo = (ll.cuerpo ?? {}) as J;
+    if (w.campana.ingestaCaida && cuerpo['evento'] === 'campana_respuesta') return { error: { message: 'The service is currently unavailable.', httpCode: '503' } };
+    const resultado = cuerpo['evento'] === 'campana_respuesta' ? (w.campana.resultado ? w.campana.resultado(cuerpo) : (cuerpo['respuestaCampana'] === 'no' ? 'baja' : 'respuesta')) : null;
+    return Object.assign({ atencion: { estado: 'normal' }, servicio: { estado: 'activo' } }, w.ingesta ?? {}, resultado === null ? {} : { campanaSaliente: { resultado } });
+  };
+  // Lo que `configuracionFlujo` agrega cuando el cuerpo trae `campana` (E1, híbrido): nunca el idMeta.
+  const campanaDe = (cuerpo: J | undefined): J | null => {
+    const c = cuerpo?.['campana'] as J | undefined;
+    if (!c) return null;
+    const s = w.campana.srv;
+    if (typeof s === 'function') return s(cuerpo as J);
+    return s ?? { citada: c['contextoId'] === 'wamid.PLANTILLA1', primeraEnVentana: false, campanaId: 'retomar-1' };
   };
   const envio = (nodo: string): Doble => (ll) => {
     const payload = (ll.cuerpo ?? {}) as J;
@@ -207,7 +227,11 @@ function crear(op: OpcionesDelMundo = {}): W {
       // La rama `sesion` (leer): el estado de la conversación viaja en la misma respuesta de configuración; un fallo del servidor se devuelve tal cual.
       const sesion = ll.cuerpo && ll.cuerpo['sesion'] ? w.servidor.atender(PID, ll.cuerpo) : null;
       if (sesion && sesion.statusCode !== 200) return { statusCode: sesion.statusCode, body: sesion.body };
-      const conEstado = (r: J): J => (sesion && r['statusCode'] === 200 && r['body'] && typeof r['body'] === 'object' ? { ...r, body: { ...(r['body'] as J), conversacion: sesion.body['conversacion'], visto: sesion.body['visto'] } } : r);
+      const camp = campanaDe(ll.cuerpo as J | undefined);
+      const conEstado = (r: J): J => {
+        const con = sesion && r['statusCode'] === 200 && r['body'] && typeof r['body'] === 'object' ? { ...r, body: { ...(r['body'] as J), conversacion: sesion.body['conversacion'], visto: sesion.body['visto'] } } : r;
+        return camp && con['statusCode'] === 200 && con['body'] && typeof con['body'] === 'object' ? { ...con, body: { ...(con['body'] as J), campanaSaliente: camp } } : con;
+      };
       if (w.respuestaPanel) return conEstado(w.respuestaPanel);
       return w.panel === false ? { statusCode: 500, body: { error: 'sin panel' } } : conEstado({ statusCode: 200, body: w.panel });
     },
@@ -420,7 +444,7 @@ function jugar(w: W, from: string, opc: { perfil?: string; referral?: J; sinProp
     imagen: (pie?: string) => turno(mImagen(pie), `[imagen ${pie ?? ''}]`),
     audio: () => turno(mAudio(), '[audio]'),
     documento: () => turno(mDocumento(), '[documento]'),
-    crudo: (msg: J, nombre: string) => turno(msg, nombre),
+    crudo: (msg: J, nombre: string, min?: number) => turno(msg, nombre, min),
   };
 }
 
@@ -1131,7 +1155,7 @@ describe('nombre y empresa: «Nombre, Empresa» en un mensaje, solo nombre, solo
     const t = j.texto('Me llamo Ana Pérez');
     expect(fichaDe(w, MAMA)!['nombre']).toBe('Ana Pérez');
     expect(fichaDe(w, MAMA)!['empresa']).toBe('');
-    expect(t.aMi[0]!.cuerpo).toMatch(/Ya anoté tu nombre\. ¿Y cómo se llama tu negocio\?/);
+    expect(plano(t.aMi[0]!.cuerpo)).toMatch(/Ya anoté tu nombre\. ¿Y cómo se llama tu negocio\?/);
   });
   it('solo la empresa («Panadería Luna»): se anota y se pregunta el nombre', () => {
     const w = crear();
@@ -1140,7 +1164,7 @@ describe('nombre y empresa: «Nombre, Empresa» en un mensaje, solo nombre, solo
     const t = j.texto('Panadería Luna');
     expect(fichaDe(w, MAMA)!['empresa']).toBe('Panadería Luna');
     expect(fichaDe(w, MAMA)!['nombre']).toBe('');
-    expect(t.aMi[0]!.cuerpo).toMatch(/Ya anoté el nombre de tu negocio\. ¿Y cómo te llamas\?/);
+    expect(plano(t.aMi[0]!.cuerpo)).toMatch(/Ya anoté el nombre de tu negocio\. ¿Y cómo te llamas\?/);
   });
   it('una respuesta que no es ni nombre ni negocio («después te cuento») no se anota y NO se vuelve a pedir (una sola vez): recibe la cortesía', () => {
     const w = crear();
@@ -2101,7 +2125,7 @@ describe('ajustes del 09/10 (R1 a R6): la conversación real, el orden del pedid
     const base = w.modelo.llamadas.length + w.modelo.reintentos.length;
     w.modelo.con = (_c: J, n: number) => dice(n === base + 1 ? INVENTA : BUENA);
     const t = j.texto('Sería cobros con qr');
-    expect(t.aMi[0]!.cuerpo.startsWith(BUENA)).toBe(true); // (es la primera respuesta a la explicación: el pedido del nombre va al final, en el mismo mensaje)
+    expect(plano(t.aMi[0]!.cuerpo).startsWith(plano(BUENA))).toBe(true); // (es la primera respuesta a la explicación: el pedido del nombre va al final, en el mismo mensaje)
     expect(w.modelo.reintentos).toHaveLength(1);
     // la causa que se le dice al modelo en el reintento
     const reintento = JSON.stringify((w.modelo.reintentos[0]!.cuerpo as J)['contents']);
@@ -2272,7 +2296,7 @@ describe('ajustes del 09/10 (R1 a R6): la conversación real, el orden del pedid
     const MISMO = 'NovuChat atiende tu WhatsApp en segundos, agenda citas sin cruces y te ayuda a no perder ventas fuera de horario, todos los días de la semana. ' + CIERRE_RUBRO;
     w.modelo.con = dice(MISMO);
     const a = j.texto('Cuéntame cómo funciona el agendamiento con Google Calendar para mi consultorio').aMi[0]!;
-    expect(a.cuerpo).toBe(MISMO);
+    expect(plano(a.cuerpo)).toBe(MISMO);
     const antes = w.modelo.reintentos.length;
     const b = j.texto('Cuéntame cómo funciona el agendamiento con Google Calendar para mi consultorio otra vez').aMi[0]!;
     expect(w.modelo.reintentos.length - antes).toBe(1);
@@ -2379,7 +2403,7 @@ describe('ajustes del 09/10 (R1 a R6): la conversación real, el orden del pedid
     const OK = 'Sí, el asistente responde los 7 días de la semana, incluidos fines de semana y feriados, así que tus clientes siempre reciben una respuesta en segundos, de día y de noche. ¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝';
     w.modelo.con = dice(OK);
     const t = j.texto('Y si un cliente escribe un domingo a las tres de la mañana, ¿qué pasa?');
-    expect(t.aMi[0]!.cuerpo).toBe(OK.replace('¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝', '¿Te gustaría hablar con alguien de nuestro equipo? 🤝')); // (el modelo ofreció al equipo: se conserva esa oferta con su botón y se quita la de los planes, que no lleva)
+    expect(plano(t.aMi[0]!.cuerpo)).toBe(OK.replace('¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝', '¿Te gustaría hablar con alguien de nuestro equipo? 🤝')); // (el modelo ofreció al equipo: se conserva esa oferta con su botón y se quita la de los planes, que no lleva)
     expect(w.modelo.reintentos).toHaveLength(0);
     // rechazado dos veces (promete algo): ya no cae en «No estoy seguro de haberte entendido»
     w.modelo.con = dice('Te llamo yo mañana para contarte todo con calma y sin apuro, porque tu pregunta es muy interesante. ¿Te gustaría hablar con alguien de nuestro equipo? 🤝');
@@ -2439,7 +2463,7 @@ describe('ajustes del 09/10 (R1 a R6): la conversación real, el orden del pedid
       expect(e).toHaveLength(1);
       expect(veces(e[0]!.cuerpo)).toBe(1);
       expect(antesDeLaPregunta(e[0]!.cuerpo)).toBe(true);
-      expect(e[0]!.cuerpo).toContain(FRASE);
+      expect(plano(e[0]!.cuerpo)).toContain(FRASE);
       // (el tope es de 2 por ventana: las demás rutas, en otras conversaciones)
       const una = (preparar: (w: W, j: ReturnType<typeof jugar>) => void, pregunta: string): string => {
         const w2 = crear();
@@ -3131,7 +3155,7 @@ describe('los botones por turno: «Ver planes» con interés, «Hablar con el eq
       const llamadas = w.modelo.llamadas.length;
       const e = j.texto(q).aMi[0]!;
       expect(w.modelo.llamadas, q).toHaveLength(llamadas);
-      expect(e.cuerpo, q).toContain(FRASE);
+      expect(plano(e.cuerpo), q).toContain(FRASE);
       expect(e.cuerpo, q).not.toMatch(/hablar con alguien de nuestro equipo|Lo revisamos contigo/i); // (Andres, 23/10) sin invitación ni botón
       expect(e.cuerpo, q).not.toMatch(/coexisten|certificad|ver nuestros planes/i);
       expect(idsBotones(e), q).toEqual([]);
@@ -3159,7 +3183,7 @@ describe('los botones por turno: «Ver planes» con interés, «Hablar con el eq
     j.boton('equipo');
     j.texto('Ana de Salón Rosa'); // (el traspaso pide el nombre; ya contestado, la pregunta siguiente es una consulta más)
     const e = j.texto('¿Puedo usar mi número actual?').aMi[0]!;
-    expect(e.cuerpo).toContain(FRASE);
+    expect(plano(e.cuerpo)).toContain(FRASE);
     expect(idsBotones(e)).toEqual([]);
     expect(e.cuerpo).not.toMatch(/hablar con alguien de nuestro equipo/);
     // los negativos NO activan la ruta fija (siguen su camino de siempre)
@@ -3204,7 +3228,7 @@ describe('los botones por turno: «Ver planes» con interés, «Hablar con el eq
     // (el nombre y el negocio se conservan y la pregunta recibe la respuesta fija)
     expect(String(fichaDe(p.w, MAMA)!['nombre'])).toMatch(/Ana/);
     expect(String(fichaDe(p.w, MAMA)!['empresa'])).toMatch(/Panadería Sol/);
-    expect(ep.cuerpo).toContain(FRASE);
+    expect(plano(ep.cuerpo)).toContain(FRASE);
   });
   it('las preguntas de descubrimiento que mencionan al equipo o a una persona NO ofrecen al equipo: sin botón, y el «Sí» no deriva ni gasta una plantilla', () => {
     const BASE = CAL.replace(Q, '') + ' ';
@@ -4153,5 +4177,840 @@ describe('baja por texto: el cliente pide no recibir más mensajes', () => {
       const nodo = f.nodes.find((n) => n.name === 'Reportar mensaje (entrante)')!;
       expect(String((nodo.parameters as J)['jsonBody'])).toContain(esperada);
     }
+  });
+});
+
+// ------------------------------------------------------------------------------ campaña saliente («retomar», PR-B): respuestas «Sí» y «No» de la plantilla
+describe('campaña saliente: la respuesta «Sí, contáctenme» / «No, gracias» de la plantilla', () => {
+  const TX = NOVUCHAT['textos'] as J;
+  const BOTONES = NOVUCHAT['campanaSaliente'] as J;
+  const SI = String(BOTONES['botonSi']);
+  const NO = String(BOTONES['botonNo']);
+  // `context.id`: el entrante responde a un mensaje (el de la plantilla). El respaldo por etiqueta lo exige.
+  const mBotonPlantilla = (text: string, payload?: string, context: J | null = { id: 'wamid.PLANTILLA1' }): J => ({ type: 'button', ...(context ? { context } : {}), button: { text, ...(payload === undefined ? {} : { payload }) } });
+  const entrantes = (w: W): J[] => w.mundo.llamadas.ingesta.filter((r) => r['direccion'] === 'entrante');
+  const respuestas = (w: W): J[] => w.mundo.llamadas.ingesta.filter((r) => r['evento'] === 'campana_respuesta');
+  const hayBaja = (w: W): boolean => JSON.stringify(w.mundo.llamadas.ingesta).includes('no_contactar');
+
+  it('los textos son dato del tenant, de «usted» y con párrafos separados', () => {
+    for (const c of ['campanaSi', 'campanaNo']) {
+      expect(String(TX[c]).split('\n\n')).toHaveLength(2);
+      expect(String(TX[c])).not.toMatch(/\btú\b|\bte\b|\bcontigo\b|\bllamar|\bllamaremos/i);
+    }
+  });
+  describe('«No»', () => {
+    it('payload con la forma cs:no:<id>: el texto fijo y nada más (sin modelo, sin botones, sin aviso, sin fila) y el reporte lleva campana_respuesta con la campaña', () => {
+      const w = crear();
+      const t = jugar(w, MAMA).crudo(mBotonPlantilla(NO, 'cs:no:retomar-1'), 'campaña no');
+      expect(t.aMi).toHaveLength(1);
+      expect(t.aMi[0]!.cuerpo).toBe(TX['campanaNo']);
+      expect(tipoInter(t.aMi[0]!)).toBe('');
+      expect(w.modelo.llamadas).toHaveLength(0);
+      expect(t.plantillas).toHaveLength(0);
+      expect(t.aRecepcion).toHaveLength(0);
+      expect(w.hoja.filas).toHaveLength(0);
+      const r = respuestas(w);
+      expect(r).toHaveLength(1);
+      expect(r[0]).toMatchObject({ direccion: 'entrante', evento: 'campana_respuesta', respuestaCampana: 'no', campanaEnvioId: 'retomar-1' });
+    });
+    it('Meta devuelve la etiqueta como payload: la respuesta sale del TEXTO EXACTO del botón y el reporte no lleva campanaEnvioId', () => {
+      const w = crear();
+      const t = jugar(w, MAMA).crudo(mBotonPlantilla(NO, NO), 'campaña no por etiqueta');
+      expect(t.aMi.map((e) => e.cuerpo)).toEqual([TX['campanaNo']]);
+      const r = respuestas(w);
+      expect(r).toHaveLength(1);
+      expect(r[0]!['respuestaCampana']).toBe('no');
+      expect(r[0]).not.toHaveProperty('campanaEnvioId');
+      expect(w.modelo.llamadas).toHaveLength(0);
+    });
+    it('sin payload, solo el texto del botón: también es «no», sin id', () => {
+      const w = crear();
+      jugar(w, MAMA).crudo(mBotonPlantilla(NO), 'campaña no sin payload');
+      expect(respuestas(w).map((r) => r['respuestaCampana'])).toEqual(['no']);
+      expect(w.modelo.llamadas).toHaveLength(0);
+    });
+    it('NEGADO: el texto «No, gracias» ESCRITO (type text) no da de baja ni es campaña', () => {
+      const w = crear();
+      w.modelo.con = dice('Claro, te cuento cómo funciona NovuChat.');
+      const t = jugar(w, MAMA).texto(NO);
+      expect(respuestas(w)).toHaveLength(0);
+      expect(hayBaja(w)).toBe(false);
+      expect(t.aMi.map((e) => e.cuerpo)).not.toContain(TX['campanaNo']);
+      expect(entrantes(w)[0]!['evento']).toBeUndefined();
+    });
+    it('NEGADO: «cs:no:<id>» escrito como texto tampoco es campaña', () => {
+      const w = crear();
+      w.modelo.con = dice('Claro, te cuento cómo funciona NovuChat.');
+      jugar(w, MAMA).texto('cs:no:retomar-1');
+      expect(respuestas(w)).toHaveLength(0);
+    });
+  });
+  describe('«Sí»', () => {
+    it('payload cs:si:<id>: pasa con recepción de siempre (aviso con la plantilla y el botón para escribir directo), con el texto del tenant y sin modelo', () => {
+      const w = crear();
+      const t = jugar(w, MAMA).crudo(mBotonPlantilla(SI, 'cs:si:retomar-1'), 'campaña sí');
+      expect(t.aMi).toHaveLength(1);
+      const e = t.aMi[0]!;
+      expect(tipoInter(e)).toBe('cta_url');
+      expect(urlDe(e)).toMatch(new RegExp(`^https://wa\\.me/${REC}\\?text=`));
+      expect(e.cuerpo).toBe(TX['campanaSi']);
+      expect(t.plantillas).toHaveLength(1);
+      expect(t.plantillas[0]!.a).toBe(REC);
+      expect(w.modelo.llamadas).toHaveLength(0);
+      const r = respuestas(w);
+      expect(r).toHaveLength(1);
+      expect(r[0]).toMatchObject({ direccion: 'entrante', evento: 'campana_respuesta', respuestaCampana: 'si', campanaEnvioId: 'retomar-1' });
+      expect(hayBaja(w)).toBe(false);
+    });
+    it('por la etiqueta del botón: igual, con el botón de recepción y el reporte sin campanaEnvioId', () => {
+      const w = crear();
+      const t = jugar(w, MAMA).crudo(mBotonPlantilla(SI, SI), 'campaña sí por etiqueta');
+      expect(tipoInter(t.aMi[0]!)).toBe('cta_url');
+      expect(t.aMi[0]!.cuerpo).toBe(TX['campanaSi']);
+      expect(t.plantillas).toHaveLength(1);
+      const r = respuestas(w);
+      expect(r[0]!['respuestaCampana']).toBe('si');
+      expect(r[0]).not.toHaveProperty('campanaEnvioId');
+    });
+    it('el prospecto entra al miniCRM con el origen y la etapa de la campaña', () => {
+      const w = crear();
+      jugar(w, MAMA).crudo(mBotonPlantilla(SI, 'cs:si:retomar-1'), 'campaña sí');
+      const fila = filaDe(w, MAMA)!;
+      expect(fila[COL.origen]).toBe('Campaña retomar');
+      expect(Object.values(fila)).toContain('2. Contactado / Calificado');
+    });
+    it('NEGADO: «Sí, contáctenme» ESCRITO no pasa con recepción por campaña (ni lleva campana_respuesta)', () => {
+      const w = crear();
+      w.modelo.con = dice('Claro, te cuento cómo funciona NovuChat.');
+      const t = jugar(w, MAMA).texto(SI);
+      expect(respuestas(w)).toHaveLength(0);
+      expect(t.aMi.map((e) => e.cuerpo)).not.toContain(TX['campanaSi']);
+    });
+  });
+  describe('el respaldo por etiqueta', () => {
+    it('NEGADO: sin `context.id` (no responde a ningún mensaje) el botón con el texto exacto NO es campaña: ni «sí» ni «no»', () => {
+      for (const [rotulo, otro] of [[SI, NO], [NO, SI]] as [string, string][]) {
+        for (const payload of [rotulo, undefined, otro]) {
+          const w = crear();
+          w.modelo.con = dice('Claro, te cuento cómo funciona NovuChat.');
+          const t = jugar(w, MAMA).crudo(mBotonPlantilla(rotulo, payload, null), 'sin context');
+          expect(respuestas(w)).toHaveLength(0);
+          expect(hayBaja(w)).toBe(false);
+          const dicho = t.aMi.map((e) => e.cuerpo);
+          expect(dicho).not.toContain(TX['campanaSi']);
+          expect(dicho).not.toContain(TX['campanaNo']);
+        }
+      }
+      const w = crear();
+      w.modelo.con = dice('Claro, te cuento cómo funciona NovuChat.');
+      jugar(w, MAMA).crudo(mBotonPlantilla(SI, SI, { from: 'otro' }), 'context sin id');
+      expect(respuestas(w)).toHaveLength(0);
+    });
+    it('el payload con la forma cs:… no exige `context.id`', () => {
+      const w = crear();
+      jugar(w, MAMA).crudo(mBotonPlantilla(NO, 'cs:no:retomar-1', null), 'payload sin context');
+      expect(respuestas(w).map((r) => r['campanaEnvioId'])).toEqual(['retomar-1']);
+    });
+    it('Unicode: la etiqueta en NFD («Sí» descompuesta) es el mismo botón que en NFC', () => {
+      expect(SI).toBe(SI.normalize('NFC'));
+      const nfd = SI.normalize('NFD');
+      expect(nfd).not.toBe(SI);
+      const w = crear();
+      const t = jugar(w, MAMA).crudo(mBotonPlantilla(nfd, nfd), 'sí en NFD');
+      expect(respuestas(w).map((r) => r['respuestaCampana'])).toEqual(['si']);
+      expect(t.aMi[0]!.cuerpo).toBe(TX['campanaSi']);
+      const w2 = crear();
+      jugar(w2, MAMA).crudo(mBotonPlantilla(NO.normalize('NFD'), NO.normalize('NFD')), 'no en NFD');
+      expect(respuestas(w2).map((r) => r['respuestaCampana'])).toEqual(['no']);
+    });
+  });
+  it('RÁFAGA: «Sí» seguido de un texto: responde la ejecución del texto y aun así salen `campanaSi`, el botón de recepción, el aviso y la fila con el origen de la campaña', () => {
+    const r = rafaga([valorMeta(mBotonPlantilla(SI, 'cs:si:retomar-1'), MAMA), valorMeta(mTexto('gracias, tengo una pastelería'), MAMA)], MAMA);
+    const textos = r.aMi.map((e) => e.cuerpo);
+    expect(textos).toContain(TX['campanaSi']);
+    expect(r.aMi.filter((e) => tipoInter(e) === 'cta_url')).toHaveLength(1);
+    expect(r.plantillas).toHaveLength(1);
+    const w = r.ws[0]!;
+    expect(filaDe(w, MAMA)![COL.origen]).toBe('Campaña retomar');
+  });
+  it('la marca de campaña no vive en la ficha: una fila nueva posterior no hereda el origen', () => {
+    const w = crear();
+    const j = jugar(w, MAMA);
+    j.crudo(mBotonPlantilla(SI, 'cs:si:retomar-1'), 'campaña sí');
+    expect(JSON.stringify(fichaDe(w, MAMA))).not.toMatch(/campanaSaliente/);
+  });
+  describe('lo que NO es campaña', () => {
+    for (const [nombre, boton] of [
+      ['un payload ajeno con un texto ajeno', mBotonPlantilla('Ver planes', 'planes')],
+      ['un payload ajeno aunque el texto sea «No, gracias» con otro cuerpo', mBotonPlantilla(NO + '.', 'otra-cosa')],
+      ['un payload ajeno con un texto ajeno y con context', mBotonPlantilla('Ver planes', 'planes', { id: 'wamid.X' })],
+      ['un payload con la forma pero un id corto', mBotonPlantilla('Otro', 'cs:si:ab')],
+      ['un payload con la forma pero un id con mayúsculas', mBotonPlantilla('Otro', 'cs:no:ABCDE')],
+      ['un botón con otro texto', mBotonPlantilla('Más información')],
+      ['el texto del botón con espacios de más', mBotonPlantilla(' ' + SI)],
+    ] as [string, J][]) {
+      it(`NEGADO: ${nombre} no es campaña: sin campana_respuesta, sin baja y sin el texto de la campaña`, () => {
+        const w = crear();
+        w.modelo.con = dice('Claro, te cuento cómo funciona NovuChat.');
+        const t = jugar(w, MAMA).crudo(boton, 'otro botón');
+        expect(respuestas(w)).toHaveLength(0);
+        expect(hayBaja(w)).toBe(false);
+        const dicho = t.aMi.map((e) => e.cuerpo);
+        expect(dicho).not.toContain(TX['campanaSi']);
+        expect(dicho).not.toContain(TX['campanaNo']);
+      });
+    }
+  });
+  it('el reporte del entrante de un mensaje común no cambia (sin campanaEnvioId ni respuestaCampana)', () => {
+    const w = crear();
+    w.modelo.con = dice('Claro, te cuento cómo funciona NovuChat.');
+    jugar(w, MAMA).texto('Hola');
+    expect(entrantes(w)[0]).not.toHaveProperty('respuestaCampana');
+    expect(entrantes(w)[0]).not.toHaveProperty('campanaEnvioId');
+  });
+});
+
+// ------------------------------------------------------------------------------ campaña saliente, correcciones del #1140 (I-B1, I-B2, I-B3, D1, M-B1, M-B2; plan E1, E3, E4, E5, E8)
+describe('campaña saliente: correcciones de la revisión del #1140 (el servidor confirma; el «No» cierra y deja silencio)', () => {
+  const TX = NOVUCHAT['textos'] as J;
+  const BOTONES = NOVUCHAT['campanaSaliente'] as J;
+  const SI = String(BOTONES['botonSi']);
+  const NO = String(BOTONES['botonNo']);
+  const CITADA: J = { citada: true, primeraEnVentana: false, campanaId: 'retomar-1' };
+  const PRIMERA: J = { citada: false, primeraEnVentana: true, campanaId: 'retomar-1' };
+  const NADA: J = { citada: false, primeraEnVentana: false, campanaId: '' };
+  const mBotonPlantilla = (text: string, payload?: string, context: J | null = { id: 'wamid.PLANTILLA1' }): J => ({ type: 'button', ...(context ? { context } : {}), button: { text, ...(payload === undefined ? {} : { payload }) } });
+  const mTextoCitado = (body: string, context: J | null = { id: 'wamid.PLANTILLA1' }): J => ({ type: 'text', ...(context ? { context } : {}), text: { body } });
+  const respuestas = (w: W): J[] => w.mundo.llamadas.ingesta.filter((r) => r['evento'] === 'campana_respuesta');
+  const hayBaja = (w: W): boolean => JSON.stringify(w.mundo.llamadas.ingesta).includes('no_contactar');
+  const dicho = (t: { aMi: Enviado[] }): string[] => t.aMi.map((e) => e.cuerpo);
+  const conServidor = (srv: J, op: OpcionesDelMundo = {}): W => { const w = crear(op); w.campana.srv = srv; return w; };
+  const CONVERSA = 'Claro, te cuento cómo funciona NovuChat.';
+  const NO_CP = 'cs:no:retomar-1';
+  const SI_CP = 'cs:si:retomar-1';
+  const marca = (w: W, tel = MAMA): number => Number(fichaDe(w, tel)?.['campanaNoMs'] ?? 0);
+
+  describe('los textos (I-B1, E5)', () => {
+    it('campanaSi NO afirma ningún aviso: lo único que ofrece es el botón (sale ANTES de intentar el aviso a recepción)', () => {
+      expect(TX['campanaSi']).toBe('Gracias por su respuesta.\n\nToque el botón de abajo para escribirle directamente a alguien de nuestro equipo.');
+      expect(String(TX['campanaSi'])).not.toMatch(/avis|notific|informad|enter|comunic/i);
+    });
+    it('campanaNoSinConfirmar es el cierre que no promete nada (la baja no se confirmó)', () => {
+      expect(TX['campanaNoSinConfirmar']).toBe('Entendido, gracias por su respuesta.');
+      expect(String(TX['campanaNoSinConfirmar'])).not.toMatch(/m[aá]s mensajes|enviaremos|baja|nunca|ya no/i);
+    });
+    it('«No» con baja confirmada sigue siendo campanaNo («no le enviaremos más mensajes»: solo con la baja escrita)', () => {
+      expect(TX['campanaNo']).toMatch(/no le enviaremos m[aá]s mensajes/);
+    });
+    it('P07 (I-B1): con la plantilla Y el respaldo a recepción rechazados por Meta, el cliente NO recibe un «ya le avisamos» (el texto no lo afirma)', () => {
+      const w = crear();
+      w.graph.falla = (p) => String(p['to']) === REC;
+      const t = jugar(w, MAMA, { sinPropiedades: true }).crudo(mBotonPlantilla(SI, SI_CP), 'sí con el aviso rechazado');
+      expect(dicho(t)).toEqual([TX['campanaSi']]);
+      expect(dicho(t).join(' ')).not.toMatch(/avis/i);
+    });
+  });
+
+  describe('I-B3: el candidato exige que el entrante CITE la campaña (salvo el payload cs:no)', () => {
+    it('C09: un botón de OTRA plantilla con el rótulo exacto «No, gracias» y un payload ajeno NO es un «no» de campaña', () => {
+      for (const ctx of [{ id: 'wamid.AJENA' }, null, { from: 'otro' }] as (J | null)[]) {
+        const w = crear();
+        w.modelo.con = dice(CONVERSA);
+        const t = jugar(w, MAMA).crudo(mBotonPlantilla(NO, 'OTRA', ctx), 'otra plantilla');
+        expect(respuestas(w)).toHaveLength(0);
+        expect(hayBaja(w)).toBe(false);
+        expect(dicho(t)).not.toContain(TX['campanaNo']);
+        expect(dicho(t)).not.toContain(TX['campanaNoSinConfirmar']);
+      }
+    });
+    it('la etiqueta exacta sin cita (aunque traiga un context.id de otro mensaje) NO es campaña, ni «sí» ni «no»', () => {
+      for (const rotulo of [SI, NO]) {
+        const w = crear();
+        w.modelo.con = dice(CONVERSA);
+        const t = jugar(w, MAMA).crudo(mBotonPlantilla(rotulo, rotulo, { id: 'wamid.AJENA' }), 'etiqueta sin cita');
+        expect(respuestas(w)).toHaveLength(0);
+        expect(dicho(t)).not.toContain(TX['campanaSi']);
+        expect(dicho(t)).not.toContain(TX['campanaNo']);
+      }
+    });
+    it('el cuerpo de «Traer configuración» lleva campana.contextoId con el context.id del entrante (y solo en botones y «no» escritos)', () => {
+      const w = crear();
+      jugar(w, MAMA).crudo(mBotonPlantilla(NO, NO), 'botón');
+      expect(w.config[0]!.cuerpo['campana']).toEqual({ contextoId: 'wamid.PLANTILLA1' });
+      const w2 = crear();
+      jugar(w2, MAMA).texto('Hola');
+      expect(w2.config[0]!.cuerpo).not.toHaveProperty('campana');
+      const w3 = crear();
+      jugar(w3, MAMA).texto('no');
+      expect(w3.config[0]!.cuerpo['campana']).toEqual({});
+    });
+    it('con la cita (la plantilla de la campaña), la etiqueta es «sí» o «no» y el reporte lleva respuestaPor «etiqueta» y el contextoId', () => {
+      const w = crear();
+      const t = jugar(w, MAMA).crudo(mBotonPlantilla(NO, NO), 'no por etiqueta citada');
+      expect(dicho(t)).toEqual([TX['campanaNo']]);
+      expect(respuestas(w)[0]).toMatchObject({ respuestaCampana: 'no', respuestaPor: 'etiqueta', contextoId: 'wamid.PLANTILLA1' });
+      const w2 = crear();
+      const t2 = jugar(w2, MAMA).crudo(mBotonPlantilla(SI, SI), 'sí por etiqueta citada');
+      expect(dicho(t2)).toEqual([TX['campanaSi']]);
+      expect(respuestas(w2)[0]).toMatchObject({ respuestaCampana: 'si', respuestaPor: 'etiqueta' });
+    });
+    it('el payload cs:si de una campaña que NO se cita no es «sí» (sin plantilla al equipo)', () => {
+      const w = crear();
+      w.modelo.con = dice(CONVERSA);
+      const t = jugar(w, MAMA).crudo(mBotonPlantilla(SI, SI_CP, { id: 'wamid.AJENA' }), 'cs:si sin cita');
+      expect(respuestas(w)).toHaveLength(0);
+      expect(dicho(t)).not.toContain(TX['campanaSi']);
+    });
+    it('E3: el payload cs:no:<id> de una campaña ANTERIOR (context.id que no coincide) da de baja igual: un «No» nunca se pierde', () => {
+      const w = crear();
+      const t = jugar(w, MAMA).crudo(mBotonPlantilla(NO, 'cs:no:vieja-7', { id: 'wamid.DE-OTRA-CAMPANA' }), 'cs:no de una campaña anterior');
+      expect(dicho(t)).toEqual([TX['campanaNo']]);
+      expect(respuestas(w)[0]).toMatchObject({ respuestaCampana: 'no', respuestaPor: 'payload', campanaEnvioId: 'vieja-7', contextoId: 'wamid.DE-OTRA-CAMPANA' });
+    });
+    it('el reporte del payload lleva respuestaPor «payload»', () => {
+      const w = crear();
+      jugar(w, MAMA).crudo(mBotonPlantilla(SI, SI_CP), 'cs:si');
+      expect(respuestas(w)[0]).toMatchObject({ respuestaCampana: 'si', respuestaPor: 'payload', campanaEnvioId: 'retomar-1' });
+    });
+    it('M-B2: un id con mayúsculas en el payload no se reconoce (el PR-C genera los ids en minúsculas)', () => {
+      const w = crear();
+      w.modelo.con = dice(CONVERSA);
+      jugar(w, MAMA).crudo(mBotonPlantilla('Otro', 'cs:no:Retomar-1', null), 'id con mayúsculas');
+      expect(respuestas(w)).toHaveLength(0);
+    });
+  });
+
+  describe('D1 y E8: el «no» ESCRITO cuenta si cita la campaña o es la primera respuesta de la ventana, y el servidor confirma', () => {
+    const CUENTAN = ['no', 'No', ' no', 'NO', 'No.', 'No!', 'no!!', 'No, gracias', 'No gracias.', 'NO GRACIAS!', 'nó', 'no,gracias', 'No  gracias'];
+    const NO_CUENTAN = ['no gracias, no me interesa', 'no sé', 'no quiero', 'no me interesa', 'nop', 'no?', 'no, por ahora no', 'no gracias, luego', 'sí', 'si no', 'no no', 'no gracias gracias', '¿no?', 'no.. gracias'];
+    for (const texto of CUENTAN) {
+      it(`T: «${texto}» (citando la campaña) es un «no»: campanaNo sin modelo, y el reporte lleva respuestaPor «texto»`, () => {
+        const w = conServidor(CITADA);
+        const t = jugar(w, MAMA).crudo(mTextoCitado(texto), 'no escrito');
+        expect(dicho(t)).toEqual([TX['campanaNo']]);
+        expect(w.modelo.llamadas).toHaveLength(0);
+        expect(t.aRecepcion).toHaveLength(0);
+        expect(respuestas(w)[0]).toMatchObject({ respuestaCampana: 'no', respuestaPor: 'texto', contextoId: 'wamid.PLANTILLA1' });
+      });
+    }
+    for (const texto of NO_CUENTAN) {
+      it(`NEGADO: «${texto}» NO es un «no» de campaña: sin campana_respuesta ni campanaNo (conversación normal)`, () => {
+        const w = conServidor(CITADA);
+        w.modelo.con = dice(CONVERSA);
+        const t = jugar(w, MAMA).crudo(mTextoCitado(texto), 'no que no es');
+        expect(respuestas(w)).toHaveLength(0);
+        expect(dicho(t)).not.toContain(TX['campanaNo']);
+        expect(dicho(t)).not.toContain(TX['campanaNoSinConfirmar']);
+      });
+    }
+    it('sin cita pero con la PRIMERA respuesta de la ventana: «no» y «No, gracias» cuentan (D1)', () => {
+      for (const texto of ['no', 'No, gracias']) {
+        const w = conServidor(PRIMERA);
+        const t = jugar(w, MAMA).texto(texto);
+        expect(dicho(t)).toEqual([TX['campanaNo']]);
+        expect(respuestas(w)[0]).toMatchObject({ respuestaCampana: 'no', respuestaPor: 'texto' });
+        expect(respuestas(w)[0]).not.toHaveProperty('contextoId');
+      }
+    });
+    it('NEGADO: sin cita y sin primera respuesta de la ventana, un «no» suelto NO es de campaña (ni se reporta como tal)', () => {
+      const w = conServidor(NADA);
+      w.modelo.con = dice(CONVERSA);
+      const t = jugar(w, MAMA).texto('no');
+      expect(respuestas(w)).toHaveLength(0);
+      expect(dicho(t)).not.toContain(TX['campanaNo']);
+    });
+    it('NEGADO: el servidor sin campaña (el cuerpo no trae campanaSaliente) tampoco: un «no» es conversación', () => {
+      const w = crear();
+      w.campana.srv = (): J => ({});
+      w.modelo.con = dice(CONVERSA);
+      const t = jugar(w, MAMA).texto('no');
+      expect(respuestas(w)).toHaveLength(0);
+      expect(dicho(t)).not.toContain(TX['campanaNo']);
+    });
+    it('H1: con `primeraEnVentana: false` y `citada: false`, un «no» escrito va al modelo como conversación normal: sin campanaNo, sin reporte de campaña y sin marca', () => {
+      for (const texto of ['no', 'No, gracias', 'no gracias.']) {
+        const w = conServidor({ citada: false, primeraEnVentana: false, campanaId: 'retomar-1' });
+        w.modelo.con = dice(CONVERSA);
+        const t = jugar(w, MAMA).crudo(mTextoCitado(texto, null), 'no sin campaña');
+        expect(w.modelo.llamadas.length, texto).toBeGreaterThan(0);
+        expect(dicho(t), texto).not.toContain(TX['campanaNo']);
+        expect(dicho(t), texto).not.toContain(TX['campanaNoSinConfirmar']);
+        expect(respuestas(w), texto).toHaveLength(0);
+        expect(marca(w), texto).toBe(0);
+      }
+    });
+    it('H3: las TRES copias de la regla del «no» escrito no divergen: la expresión de «Traer configuración» pide `campana` para TODO lo de la tabla compartida del servidor y solo para eso', async () => {
+      const { NO_ESCRITO_SI, NO_ESCRITO_NO } = await import('./lib/casos-campana-no-escrito');
+      const nodo = PRODUCCION.nodes.find((n) => n.name === 'Traer configuración')!;
+      const expr = String((nodo.parameters as J)['jsonBody']).replace(/^=\s*\{\{/, '').replace(/\}\}\s*$/, '');
+      const cuerpoDe = (texto: string): J => {
+        const json = { messages: [{ from: MAMA, type: 'text', text: { body: texto } }] };
+        const base = { first: () => ({ json: { telefonosDePrueba: '' } }) };
+        const f = vm.compileFunction(`return ${expr};`, ['$json', '$', '$execution']) as (a: J, b: () => J, c: J) => string;
+        return JSON.parse(f(json, () => base, { id: 'x' })) as J;
+      };
+      for (const x of NO_ESCRITO_SI) expect(cuerpoDe(x), JSON.stringify(x)).toHaveProperty('campana');
+      for (const x of NO_ESCRITO_NO) expect(cuerpoDe(x), JSON.stringify(x)).not.toHaveProperty('campana');
+    });
+    it('el servidor decide: con resultado «no_aplica», «invalida» o «respuesta» el «no» escrito sigue como conversación y NO sale campanaNo', () => {
+      for (const resultado of ['no_aplica', 'invalida', 'respuesta']) {
+        const w = conServidor(CITADA);
+        w.campana.resultado = () => resultado;
+        w.modelo.con = dice(CONVERSA);
+        const t = jugar(w, MAMA).texto('no');
+        expect(respuestas(w)).toHaveLength(1);
+        expect(dicho(t), resultado).not.toContain(TX['campanaNo']);
+        expect(dicho(t), resultado).not.toContain(TX['campanaNoSinConfirmar']);
+        expect(marca(w), resultado).toBe(0);
+      }
+    });
+    it('«ya_baja» (la baja ya estaba) también cierra con campanaNo', () => {
+      const w = conServidor(CITADA);
+      w.campana.resultado = () => 'ya_baja';
+      expect(dicho(jugar(w, MAMA).texto('no'))).toEqual([TX['campanaNo']]);
+    });
+    it('un «no» escrito NO se normaliza como baja general: «no me interesa» sin cita sigue su camino y no marca no_contactar', () => {
+      const w = conServidor(NADA);
+      w.modelo.con = dice(CONVERSA);
+      jugar(w, MAMA).texto('no me interesa');
+      expect(hayBaja(w)).toBe(false);
+    });
+  });
+
+  describe('E1: la ingesta confirma; si no responde, campanaNoSinConfirmar (no promete)', () => {
+    it('ingesta caída: el «No» recibe campanaNoSinConfirmar y NUNCA «no le enviaremos más mensajes»; la marca queda igual', () => {
+      for (const entrada of [mBotonPlantilla(NO, NO_CP), mTextoCitado('no')]) {
+        const w = conServidor(CITADA);
+        w.campana.ingestaCaida = true;
+        const t = jugar(w, MAMA).crudo(entrada, 'ingesta caída');
+        expect(dicho(t)).toEqual([TX['campanaNoSinConfirmar']]);
+        expect(dicho(t)).not.toContain(TX['campanaNo']);
+        expect(w.modelo.llamadas).toHaveLength(0);
+        expect(t.aRecepcion).toHaveLength(0);
+        expect(marca(w)).toBeGreaterThan(0);
+      }
+    });
+    it('con la baja confirmada: campanaNo y la marca en la ficha con la hora del «No»', () => {
+      const w = crear();
+      const t = jugar(w, MAMA).crudo(mBotonPlantilla(NO, NO_CP), 'no');
+      expect(dicho(t)).toEqual([TX['campanaNo']]);
+      expect(marca(w)).toBe(AHORA);
+      const f = fichaDe(w, MAMA)!;
+      expect(f['hasta']).toBe(f['seq']);
+      expect(f.cola).toHaveLength(0);
+    });
+    it('variante de PRUEBA: la ingesta no se llama; el «No» va al teléfono de prueba con campanaNo', () => {
+      const PRUEBA_TEL = '59100000044';
+      const w = crear({ flujo: PRUEBA, config: { telefonosDePrueba: MAMA + ',' + PRUEBA_TEL } });
+      const j = jugar(w, MAMA, { prueba: { modoPrueba: true, telefonoDePrueba: PRUEBA_TEL, enviarDeVerdad: true }, sinPropiedades: true });
+      const t = j.crudo(mBotonPlantilla(NO, NO_CP), 'no en la variante de prueba');
+      expect(t.mensajes.map((e) => [e.a, e.cuerpo])).toEqual([[PRUEBA_TEL, TX['campanaNo']]]);
+      expect(w.mundo.llamadas.ingesta).toHaveLength(0);
+      expect(w.modelo.llamadas).toHaveLength(0);
+    });
+  });
+
+  describe('M-B1: el «No» se evalúa antes del uso extendido (salvo bloqueado)', () => {
+    const OPERADOR: J = { atencion: { estado: 'operador', mensajeFijo: 'Gracias por tu paciencia. Una persona del equipo seguirá con tu consulta.', avisarRecepcion: 'operador', respuestasEnVentana: 30 } };
+    it('P04: en «operador» el «No» recibe campanaNo, sin el mensaje de operador y sin aviso a recepción', () => {
+      const w = crear({ ingesta: OPERADOR });
+      const t = jugar(w, MAMA, { sinPropiedades: true }).crudo(mBotonPlantilla(NO, NO_CP), 'no con el contacto en operador');
+      expect(dicho(t)).toEqual([TX['campanaNo']]);
+      expect(t.aRecepcion).toHaveLength(0);
+      expect(t.plantillas).toHaveLength(0);
+      expect(respuestas(w)).toHaveLength(1);
+    });
+    it('NEGADO: en «operador» un mensaje común SIGUE recibiendo el aviso fijo de operador (el cambio no abre la puerta)', () => {
+      const w = crear({ ingesta: OPERADOR });
+      const t = jugar(w, MAMA, { sinPropiedades: true }).texto('Hola');
+      expect(dicho(t)).toEqual(['Gracias por tu paciencia. Una persona del equipo seguirá con tu consulta.']);
+    });
+    it('«bloqueado» sigue en silencio: ni campanaNo ni mensaje al cliente (la baja sí se reporta)', () => {
+      const w = crear({ ingesta: { atencion: { estado: 'bloqueado', avisarRecepcion: 'bloqueado', respuestasEnVentana: 80 } } });
+      const t = jugar(w, MAMA, { sinPropiedades: true }).crudo(mBotonPlantilla(NO, NO_CP), 'no con el contacto bloqueado');
+      expect(t.aMi).toHaveLength(0);
+      expect(respuestas(w)).toHaveLength(1);
+    });
+    it('comercio SUSPENDIDO (el servidor responde 409 sin campanaSaliente): el «No» recibe el texto de suspensión y NUNCA campanaNo; el reporte con la baja sale igual', () => {
+      const w = crear();
+      w.respuestaPanel = { statusCode: 409, body: { error: 'suspendido', mensajeCortesia: SUSPENDIDO } };
+      const t = jugar(w, MAMA, { sinPropiedades: true }).crudo(mBotonPlantilla(NO, NO_CP), 'no con el comercio suspendido');
+      expect(dicho(t)).toEqual([SUSPENDIDO]);
+      expect(dicho(t)).not.toContain(TX['campanaNo']);
+      expect(respuestas(w)).toHaveLength(1);
+    });
+    it('el comercio suspendido o cortado manda sobre el «No»: texto de suspensión, baja reportada', () => {
+      const w = crear({ ingesta: { servicio: { estado: 'cortado' } } });
+      const t = jugar(w, MAMA, { sinPropiedades: true }).crudo(mBotonPlantilla(NO, NO_CP), 'no con el servicio cortado');
+      expect(dicho(t)).toEqual([SUSPENDIDO]);
+      expect(respuestas(w)).toHaveLength(1);
+    });
+  });
+
+  describe('E4 / I-B2: la marca campanaNoMs: silencio tras el «No», cortesías hasta las 24 h y vencimiento', () => {
+    const cierraNo = (w: W): ReturnType<ReturnType<typeof jugar>['crudo']> => jugar(w, MAMA).crudo(mBotonPlantilla(NO, NO_CP), 'no');
+    it('R01: «No» y enseguida «ok» (cortesía): 0 mensajes, 0 modelo, sin aviso', () => {
+      const w = crear();
+      const j = jugar(w, MAMA);
+      j.crudo(mBotonPlantilla(NO, NO_CP), 'no');
+      w.modelo.con = dice('¿Te gustaría hablar con alguien de nuestro equipo?');
+      const t = j.texto('ok', 1);
+      expect(t.mensajes).toHaveLength(0);
+      expect(w.modelo.llamadas).toHaveLength(0);
+      expect(marca(w)).toBe(AHORA);
+    });
+    it('H2: NO hay silencio total: a los 30 s un pedido claro («quiero ver los planes») recibe respuesta normal (lo escribió la persona) y borra la marca', () => {
+      const w = crear();
+      const j = jugar(w, MAMA);
+      j.crudo(mBotonPlantilla(NO, NO_CP), 'no');
+      w.modelo.con = dice(CONVERSA);
+      const t = j.texto('quiero ver los planes', 0.5);
+      expect(t.aMi).toHaveLength(1);
+      expect(marca(w)).toBe(0);
+    });
+    it('H2: a los 30 s un audio, una imagen, un toque de botón y un «Sí» de campaña citado NO quedan en silencio y borran la marca', () => {
+      const casos: ((j: ReturnType<typeof jugar>) => T)[] = [(j) => j.imagen(), (j) => j.audio(), (j) => j.boton('planes', 0.5), (j) => j.lista('rubro:salud', 0.5), (j) => j.crudo(mBotonPlantilla(SI, SI_CP), 'sí tras el no', 0.5)];
+      for (const [i, caso] of casos.entries()) {
+        const w = crear();
+        const j = jugar(w, MAMA);
+        j.crudo(mBotonPlantilla(NO, NO_CP), 'no');
+        w.modelo.con = dice(CONVERSA);
+        expect(caso(j).mensajes.length, `caso ${i}`).toBeGreaterThan(0);
+        expect(marca(w), `caso ${i}`).toBe(0);
+      }
+    });
+    it('H2: un «Sí» de campaña citado después del «No» recibe campanaSi y el aviso a recepción (no queda en silencio)', () => {
+      const w = crear();
+      const j = jugar(w, MAMA);
+      j.crudo(mBotonPlantilla(NO, NO_CP), 'no');
+      const t = j.crudo(mBotonPlantilla(SI, SI_CP), 'sí', 0.5);
+      expect(dicho(t)).toEqual([TX['campanaSi']]);
+      expect(t.plantillas).toHaveLength(1);
+    });
+    it('H2: a los 30 s las cortesías y el «no» repetido SÍ siguen en silencio (lo único que calla la marca)', () => {
+      const w = crear();
+      const j = jugar(w, MAMA);
+      j.crudo(mBotonPlantilla(NO, NO_CP), 'no');
+      w.modelo.con = dice(CONVERSA);
+      for (const c of ['ok', 'gracias', '👍', 'no', 'No, gracias']) expect(j.texto(c, 0.5).mensajes, c).toHaveLength(0);
+      expect(w.modelo.llamadas).toHaveLength(0);
+    });
+    it('H4: «bien», «genial» y «excelente» NO son cortesías de la lista: se responden (la persona escribió)', () => {
+      for (const c of ['bien', 'genial', 'excelente']) {
+        const w = crear();
+        const j = jugar(w, MAMA);
+        j.crudo(mBotonPlantilla(NO, NO_CP), 'no');
+        w.modelo.con = dice(CONVERSA);
+        expect(j.texto(c, 3).aMi, c).toHaveLength(1);
+      }
+    });
+    it('hasta las 24 h: las cortesías cortas y un «no» repetido siguen en silencio', () => {
+      const w = crear();
+      const j = jugar(w, MAMA);
+      j.crudo(mBotonPlantilla(NO, NO_CP), 'no');
+      w.modelo.con = dice(CONVERSA);
+      for (const c of ['ok', 'Gracias', 'gracias!', 'Vale.', 'listo', 'Entendido', 'perfecto', 'dale', '👍', '🙏', 'Muchas gracias', 'no', 'No, gracias']) {
+        const t = j.texto(c, 3);
+        expect(t.mensajes, c).toHaveLength(0);
+      }
+      expect(w.modelo.llamadas).toHaveLength(0);
+      expect(marca(w)).toBe(AHORA);
+    });
+    it('un SEGUNDO toque del «No» (el mismo botón) también cae en silencio: no hay un segundo cierre', () => {
+      const w = crear();
+      const j = jugar(w, MAMA);
+      j.crudo(mBotonPlantilla(NO, NO_CP), 'no');
+      const t = j.crudo(mBotonPlantilla(NO, NO_CP), 'no otra vez', 5);
+      expect(t.mensajes).toHaveLength(0);
+    });
+    it('NEGADO: cualquier otra cosa es una intención clara: conversación normal, y la marca se borra', () => {
+      const w = crear();
+      const j = jugar(w, MAMA);
+      j.crudo(mBotonPlantilla(NO, NO_CP), 'no');
+      w.modelo.con = dice(CONVERSA);
+      const t = j.texto('quiero ver los planes', 3);
+      expect(t.aMi).toHaveLength(1);
+      expect(marca(w)).toBe(0);
+      // con la marca borrada, una cortesía ya no cae en silencio
+      const t2 = j.texto('ok', 1);
+      expect(t2.aMi).toHaveLength(1);
+    });
+    it('NEGADO: una cortesía MEZCLADA con una intención («gracias, ¿cuánto cuesta?») no es cortesía', () => {
+      const w = crear();
+      const j = jugar(w, MAMA);
+      j.crudo(mBotonPlantilla(NO, NO_CP), 'no');
+      w.modelo.con = dice(CONVERSA);
+      const t = j.texto('gracias, ¿cuánto cuesta?', 3);
+      expect(t.aMi).toHaveLength(1);
+    });
+    it('un pedido de baja escrito tras el «No» se confirma como siempre (no se traga en silencio)', () => {
+      const w = crear();
+      const j = jugar(w, MAMA);
+      j.crudo(mBotonPlantilla(NO, NO_CP), 'no');
+      const t = j.texto('no me escriban más', 1);
+      expect(t.aMi).toHaveLength(1);
+      expect(hayBaja(w)).toBe(true);
+    });
+    it('vencimiento a las 24 h: a las 23 h una cortesía sigue en silencio; a las 25 h ya se responde normal y la marca no sobrevive', () => {
+      const w = crear();
+      const j = jugar(w, MAMA);
+      j.crudo(mBotonPlantilla(NO, NO_CP), 'no');
+      w.modelo.con = dice(CONVERSA);
+      expect(j.texto('ok', 23 * 60).mensajes).toHaveLength(0);
+      const t = j.texto('ok', 2 * 60);
+      expect(t.aMi).toHaveLength(1);
+      expect(marca(w)).toBe(0);
+    });
+    it('aislamiento entre teléfonos: el «No» de uno no silencia a otro, ni su ficha lleva la marca', () => {
+      const w = crear();
+      jugar(w, MAMA).crudo(mBotonPlantilla(NO, NO_CP), 'no');
+      w.modelo.con = dice(CONVERSA);
+      const t = jugar(w, OTRA).texto('ok', 1);
+      expect(t.aMi).toHaveLength(1);
+      expect(marca(w, OTRA)).toBe(0);
+      expect(marca(w, MAMA)).toBe(AHORA);
+    });
+    it('la marca sobrevive a la ficha vigente sin ser una cola: la ficha del «No» no trae eventos pendientes', () => {
+      const w = crear();
+      cierraNo(w);
+      expect(fichaDe(w, MAMA)!.cola).toEqual([]);
+    });
+    it('sin «No» no hay silencio: «ok» como primer mensaje recibe la respuesta de siempre', () => {
+      const w = crear();
+      w.modelo.con = dice(CONVERSA);
+      expect(jugar(w, MAMA).texto('ok').aMi).toHaveLength(1);
+    });
+  });
+
+  describe('R02 y R01 en ráfaga: en los dos órdenes, nada se vende después del cierre', () => {
+    it('R02: un texto y luego el «No» en la misma ráfaga: SOLO campanaNo (ni saludo del modelo ni «¿de qué rubro?»)', () => {
+      const r = rafaga([valorMeta(mTexto('tengo una pastelería'), MAMA), valorMeta(mBotonPlantilla(NO, NO_CP), MAMA)], MAMA, (w0) => { w0.modelo.con = dice('¡Hola! ¿De qué rubro es tu negocio?'); });
+      expect(r.aMi.map((e) => e.cuerpo)).toEqual([TX['campanaNo']]);
+      expect(r.plantillas).toHaveLength(0);
+      expect(marca(r.ws[0]!)).toBeGreaterThan(0);
+    });
+    it('R01: el «No» y, en el mismo instante (0 min), una cortesía: SOLO campanaNo (la cortesía cae en silencio: la marca ya está comprometida)', () => {
+      const w = crear();
+      const j = jugar(w, MAMA);
+      w.modelo.con = dice('¿Te gustaría hablar con alguien de nuestro equipo?');
+      const a = j.crudo(mBotonPlantilla(NO, NO_CP), 'no');
+      const b = j.texto('ok', 0);
+      const c = j.texto('gracias', 0);
+      expect(dicho(a)).toEqual([TX['campanaNo']]);
+      expect(b.mensajes).toHaveLength(0);
+      expect(c.mensajes).toHaveLength(0);
+      expect(w.modelo.llamadas).toHaveLength(0);
+    });
+    it('R02 con un «No» escrito: un texto y luego «no» (citando la campaña): SOLO campanaNo', () => {
+      const r = rafaga([valorMeta(mTexto('tengo una pastelería'), MAMA), valorMeta(mTextoCitado('no'), MAMA)], MAMA, (w0) => { w0.modelo.con = dice('¡Hola! ¿De qué rubro es tu negocio?'); w0.campana.srv = CITADA; });
+      expect(r.aMi.map((e) => e.cuerpo)).toEqual([TX['campanaNo']]);
+    });
+    it('contraprueba: SIN «No», la misma ráfaga de dos textos responde con el modelo (el silencio solo existe tras el «No»)', () => {
+      const r = rafaga([valorMeta(mTexto('hola'), MAMA), valorMeta(mTexto('tengo una pastelería'), MAMA)], MAMA, (w0) => { w0.modelo.con = dice('¡Hola! ¿De qué rubro es tu negocio?'); });
+      expect(r.aMi.length).toBeGreaterThanOrEqual(1);
+    });
+  });
+
+  describe('«Sí» con la cita y el costo', () => {
+    it('«Sí» sigue siendo 1 mensaje al cliente y 1 aviso a recepción (sin mensajes de más)', () => {
+      const w = crear();
+      const t = jugar(w, MAMA).crudo(mBotonPlantilla(SI, SI_CP), 'sí');
+      expect(t.aMi).toHaveLength(1);
+      expect(t.plantillas).toHaveLength(1);
+      expect(marca(w)).toBe(0);
+    });
+    it('«No»: 1 solo mensaje (el cierre), y ninguna fila de la hoja', () => {
+      const w = crear();
+      const t = jugar(w, MAMA).crudo(mBotonPlantilla(NO, NO_CP), 'no');
+      expect(t.mensajes).toHaveLength(1);
+      expect(w.hoja.filas).toHaveLength(0);
+    });
+  });
+});
+
+// ------------------------------------------------------------------------------ Estándar 3.1: los párrafos (pieza común `ctParrafos`, incluida tal cual en «Armar mensajes»)
+describe('Estándar 3.1: todo texto al cliente sale en párrafos (UN mensaje, 0 mensajes agregados)', () => {
+  const SETUP = '¡Claro! 😊 Setup estándar USD 65, pago único (configuración llave en mano y conexión a Meta). Planes mensuales (Impulso, Crecimiento, Pro) desde USD 25. Todos incluyen las funciones clave que necesites (agendamiento inteligente, cierre de ventas con catálogo y pagos por QR, o captación de clientes con resumen automático).';
+  const LARGO = 'Con gusto te cuento cómo funciona. NovuChat atiende tu WhatsApp todo el día y responde en segundos a cada cliente. Agenda las citas sin cruces en tu calendario. Te deja un resumen de cada conversación en tu consola. ¿Quieres que lo veamos con un ejemplo de tu rubro?';
+  /** Hola (lista) y luego un texto libre contestado por el modelo con `dicho`. Devuelve lo que salió al cliente en ese último turno. */
+  const conModelo = (dicho: string): { t: T; w: W } => {
+    const w = crear();
+    const j = jugar(w, MAMA, { sinPropiedades: true });
+    w.modelo.con = dice(PITCH);
+    j.texto('Hola');
+    j.texto('Quiero más información');
+    w.modelo.con = dice(dicho);
+    return { t: j.texto('?'), w };
+  };
+  /** La pieza común, cargada desde su fuente (sin copiarla) para probarla sola. */
+  // Se cuenta con la MISMA partición que usa el vigilante común (`ctOraciones`): quien reparte y quien mide no discrepan («¡Claro!» no es una oración aparte).
+  const oraciones = (p: string): number => (vm.runInNewContext(`${readFileSync(join(AQUI, '../../Flujos/src/core/texto/parrafos.js'), 'utf8')}\nctOraciones`) as (b: string) => string[])(p).length;
+  const ctParrafos = (t: string): string => vm.runInNewContext(`${readFileSync(join(AQUI, '../../Flujos/src/core/texto/parrafos.js'), 'utf8')}\nctParrafos`)(t) as string;
+
+  it('los dos mensajes exactos de la medición salen con 2 oraciones por párrafo como máximo y en UN solo mensaje', () => {
+    // 1) El FIJO: el texto de «Ver planes» (setup, planes y funciones), que arma el código.
+    const w = crear();
+    const j = jugar(w, MAMA, { sinPropiedades: true });
+    w.modelo.con = dice(EXPLICA_GASTRO, { rubro: 'retail' });
+    j.texto('Hola');
+    j.lista('rubro:retail');
+    j.boton('planes');
+    w.modelo.con = dice(EXPLICA_GASTRO, { rubro: 'retail', nombre: 'Ana Pérez', empresa: 'Tienda Uno' });
+    const planes = j.texto('Ana Pérez, Tienda Uno');
+    expect(planes.aMi).toHaveLength(1);
+    const cp = planes.aMi[0]!.cuerpo;
+    expect(cp).toContain('Setup estándar USD 65, pago único');
+    expect(cp).toContain('\n\n');
+    // Estándar 2.1: el listado de precios sale con una viñeta por frase (setup y planes mensuales), con las MISMAS cifras
+    expect(cp.split('\n').filter((l) => l.startsWith('• '))).toEqual([
+      '• Setup estándar USD 65, pago único (configuración llave en mano y conexión a Meta).',
+      '• Planes mensuales (Impulso, Crecimiento, Pro) desde USD 25.',
+    ]);
+    expect(cp.match(/USD \d+/g)).toEqual(['USD 65', 'USD 25']);
+    for (const p of cp.split('\n\n')) expect(oraciones(p), `«${p}»`).toBeLessThanOrEqual(2);
+    expect(cp.replace(/\s+/g, ' ')).toBe(ctParrafos(cp).replace(/\s+/g, ' '));
+    expect(cp.replace(/\s+/g, ' ')).toContain(SETUP.replace('¡Claro! 😊 ', '').split('. ')[0]!);
+    // 2) El del MODELO: el texto largo, partido y con su pregunta final aparte.
+    const { t, w: w2 } = conModelo(LARGO);
+    expect(t.aMi).toHaveLength(1);
+    const cuerpo = t.aMi[0]!.cuerpo;
+    expect(cuerpo, 'se partió en párrafos').toContain('\n\n');
+    for (const p of cuerpo.split('\n\n')) expect(oraciones(p), `«${p}»`).toBeLessThanOrEqual(2);
+    expect(cuerpo.replace(/\s+/g, ' ').startsWith(LARGO)).toBe(true);
+    expect(w2.turnos.reduce((n, x) => n + x.aMi.length, 0)).toBe(3); // el saludo, el pitch y este: nada de más
+  });
+  it('0 mensajes agregados: un texto partido manda la MISMA cantidad de mensajes que uno ya partido por el modelo', () => {
+    const un = conModelo('Con gusto te cuento más sobre NovuChat y cómo ayuda a tu negocio.\n\n¿Quieres que lo veamos con un ejemplo de tu rubro?');
+    const varios = conModelo(LARGO);
+    expect(varios.t.mensajes.length).toBe(un.t.mensajes.length);
+    expect(varios.t.aMi).toHaveLength(1);
+    expect(varios.t.aMi[0]!.cuerpo.split('\n\n').length).toBeGreaterThan(1);
+  });
+  it('un precio del modelo que no está en los datos sigue siendo rechazado (las cifras salen de la consola, no del modelo)', () => {
+    const { t } = conModelo('El plan Pro cuesta USD 999 al mes y la instalación cuesta USD 1500 de una sola vez, para que tus clientes reciban atención en segundos. ¿Quieres que sigamos viendo cómo funciona?');
+    expect(t.aMi).toHaveLength(1);
+    expect(t.aMi[0]!.cuerpo).not.toMatch(/999|1500/);
+  });
+  /** Oraciones de `largo` caracteres (la última ajustada) que suman EXACTAMENTE `total` con sus espacios; sin cifras ni enlaces. */
+  const oracionesDe = (n: number, largo: number, total: number): string => {
+    const una = (k: number, l: number): string => `Dato ${'abcdefghij'[k % 10]}${'klmnopqrst'[Math.floor(k / 10) % 10]} sobre el servicio `.repeat(20).slice(0, l - 1).trimEnd().padEnd(l - 1, 'x') + '.';
+    const lista = Array.from({ length: n }, (_, k) => una(k, largo));
+    lista[n - 1] = una(n - 1, total - (lista.slice(0, -1).join(' ').length + 1));
+    return lista.join(' ');
+  };
+  /** `conParrafos` TAL COMO está en el nodo armado (se extrae del JSON versionado y corre con la pieza común): así el tope, el respaldo y el destinatario se prueban sobre el código real. */
+  const conParrafosDelNodo = (m: J): J => {
+    const js = String((PRODUCCION.nodes.find((n) => n.name === 'Armar mensajes')!.parameters as J)['jsCode']);
+    const ini = js.indexOf('const conParrafos = ');
+    const fin = js.indexOf('\nconst aItems', ini);
+    expect(ini, 'el nodo trae conParrafos').toBeGreaterThan(-1);
+    const fuente = readFileSync(join(AQUI, '../../Flujos/src/core/texto/parrafos.js'), 'utf8');
+    return (vm.runInNewContext(`${fuente}\n${js.slice(ini, fin)}\nconParrafos`) as (x: J) => J)(clonar(m));
+  };
+  const textoDe = (cuerpo: string): J => ({ para: 'cliente', texto: cuerpo, respaldo: cuerpo, payload: { type: 'text', text: { preview_url: true, body: cuerpo } } });
+  const interactivoDe = (cuerpo: string, respaldo: string): J => ({ para: 'cliente', texto: cuerpo, respaldo, payload: { type: 'interactive', interactive: { type: 'button', body: { text: cuerpo } } } });
+  it('el tope de Meta manda (texto, 4000): si partido en párrafos pasaría de 4000, sale SIN partir, intacto', () => {
+    const largo = oracionesDe(20, 199, 3996);
+    expect(largo.length).toBe(3996);
+    expect(ctParrafos(largo).length).toBeGreaterThan(4000); // (la premisa: partirlo lo pasaría del tope)
+    const r = conParrafosDelNodo(textoDe(largo));
+    expect(((r['payload'] as J)['text'] as J)['body']).toBe(largo);
+    expect(r['texto']).toBe(largo);
+    // contraprueba: con holgura sí se parte
+    expect(((conParrafosDelNodo(textoDe(oracionesDe(20, 150, 2990)))['payload'] as J)['text'] as J)['body'] as string).toContain('\n\n');
+  });
+  it('el tope de Meta manda (interactivo, 1024): si partido en párrafos pasaría de 1024, sale SIN partir, y su respaldo también', () => {
+    const largo = oracionesDe(9, 113, 1024);
+    expect(largo.length).toBe(1024);
+    expect(ctParrafos(largo).length).toBeGreaterThan(1024);
+    const respaldo = `${largo}\nEscribe «equipo» para hablar con alguien de nuestro equipo.`;
+    const r = conParrafosDelNodo(interactivoDe(largo, respaldo));
+    expect((((r['payload'] as J)['interactive'] as J)['body'] as J)['text']).toBe(largo);
+    expect(r['texto']).toBe(largo);
+    expect(r['respaldo']).toBe(respaldo);
+  });
+  it('el respaldo en texto de un interactivo que sí se parte sale partido también, con su cola intacta', () => {
+    const cuerpo = LARGO;
+    const cola = '\nEscribe «equipo» para hablar con alguien de nuestro equipo.';
+    const r = conParrafosDelNodo(interactivoDe(cuerpo, cuerpo + cola));
+    const partido = (((r['payload'] as J)['interactive'] as J)['body'] as J)['text'] as string;
+    expect(partido).toContain('\n\n');
+    expect(r['respaldo']).toBe(partido + cola);
+    expect(r['texto']).toBe(partido);
+    for (const p of String(r['respaldo']).split('\n\n')) expect(oraciones(p.replace(cola, '')), `«${p}»`).toBeLessThanOrEqual(2);
+  });
+  it('un aviso a recepción largo (varias oraciones) NO se parte: solo se parte lo que sale al cliente', () => {
+    const aviso = 'Aviso a recepción: hay un cliente nuevo. Pidió hablar con el equipo. Dejó su nombre y su negocio. Conviene escribirle pronto. Tiene interés en los planes.';
+    const r = conParrafosDelNodo({ ...textoDe(aviso), para: 'recepcion' });
+    expect(((r['payload'] as J)['text'] as J)['body']).toBe(aviso);
+    expect(r['texto']).toBe(aviso);
+    // y el mismo texto dirigido al cliente sí se parte (la prueba distingue el destinatario)
+    expect(((conParrafosDelNodo(textoDe(aviso))['payload'] as J)['text'] as J)['body'] as string).toContain('\n\n');
+  });
+  it('el respaldo en texto de un interactivo largo también sale en párrafos (máximo 2 oraciones por párrafo)', () => {
+    const w = crear();
+    const j = jugar(w, MAMA, { sinPropiedades: true });
+    w.modelo.con = dice(PITCH);
+    j.texto('Hola');
+    j.texto('Quiero más información');
+    w.modelo.con = dice(LARGO);
+    w.graph.falla = (payload) => payload['type'] === 'interactive'; // Meta rechaza el interactivo: sale el respaldo en texto
+    const t = w.mundo.turno(valorMeta(mTexto('?'), MAMA), { tolerarFallo: true });
+    const respaldo = t.mensajes.filter((e) => e.a === MAMA && e.tipo === 'text');
+    expect(respaldo).toHaveLength(1);
+    const c = respaldo[0]!.cuerpo;
+    expect(c.startsWith('Con gusto te cuento cómo funciona.')).toBe(true);
+    expect(c).toContain('\n\n');
+    const cuerpoDelTexto = c.split('\n').filter((l) => l !== '')[0] ?? '';
+    expect(cuerpoDelTexto.length).toBeGreaterThan(0);
+    for (const p of c.split('\n\n')) expect(oraciones(p), `«${p}»`).toBeLessThanOrEqual(2);
+  });
+  it('un aviso a recepción largo NO se parte: ni la plantilla ni su respaldo en texto llevan párrafos', () => {
+    const w = crear();
+    const j = jugar(w, MAMA, { sinPropiedades: true });
+    w.modelo.con = dice(PITCH);
+    j.texto('Hola');
+    w.graph.falla = (payload) => payload['type'] === 'template'; // la plantilla a recepción falla: sale su respaldo en texto
+    const t = w.mundo.turno(valorMeta(mBoton('equipo', 'x'), MAMA), { tolerarFallo: true });
+    const aRec = t.mensajes.filter((e) => e.a === REC);
+    expect(aRec.length).toBeGreaterThan(0);
+    for (const e of aRec) {
+      expect(e.cuerpo, 'a recepción').not.toContain('\n\n');
+      expect(JSON.stringify(e.payload), 'a recepción').not.toContain('\\n\\n');
+    }
+  });
+  it('un texto ya bien partido no cambia', () => {
+    const bien = 'Con gusto te cuento cómo funciona. NovuChat atiende tu WhatsApp todo el día.\n\nAgenda las citas sin cruces en tu calendario.\n\n¿Quieres que lo veamos con un ejemplo de tu rubro?';
+    const { t } = conModelo(bien);
+    expect(t.aMi[0]!.cuerpo.startsWith(bien)).toBe(true);
+    expect(t.aMi[0]!.cuerpo.slice(0, bien.length)).toBe(bien);
+  });
+  it('una lista con viñetas no se rompe', () => {
+    const lista = 'Mira lo que hace NovuChat por tu negocio:\n• Agenda las citas sin cruces en tu calendario\n• Responde en segundos a cada cliente\n¿Quieres que lo veamos con un ejemplo de tu rubro?';
+    const { t } = conModelo(lista);
+    expect(t.aMi[0]!.cuerpo).toContain('• Agenda las citas sin cruces en tu calendario\n• Responde en segundos a cada cliente');
+  });
+  it('un precio decimal y las abreviaturas no se parten (la pieza común no corta «1.500» ni «Sr.»)', () => {
+    const c = ctParrafos('El Sr. Pérez paga USD 1.500 al mes y 2.5 por cada extra. El plan Pro incluye todo. ¿Quieres verlo?');
+    expect(c).toContain('Sr. Pérez');
+    expect(c).toContain('USD 1.500 al mes y 2.5 por cada extra');
+    expect(c.split('\n\n').length).toBeGreaterThan(1);
+  });
+  it('un enlace no se parte aunque tenga puntos y barras', () => {
+    const c = ctParrafos('Mira www.novuchat.com/planes.html y https://novuchat.com/a.b?x=1.5 para más detalle. Es muy simple. Escríbenos cuando quieras. ¿Te animas?');
+    expect(c).toContain('www.novuchat.com/planes.html');
+    expect(c).toContain('https://novuchat.com/a.b?x=1.5');
+  });
+  it('el nodo «Armar mensajes» INCLUYE `ctParrafos` tal cual desde su fuente (no una copia), en los dos flujos', () => {
+    const fuente = readFileSync(join(AQUI, '../../Flujos/src/core/texto/parrafos.js'), 'utf8').trimEnd();
+    for (const flujo of [PRODUCCION, PRUEBA]) {
+      for (const n of flujo.nodes.filter((x) => x.name === 'Armar mensajes' || x.name === 'Replanificar mensajes')) expect(String((n.parameters as J)['jsCode'])).toContain(fuente);
+    }
+  });
+  it('la lista de rubros no cambia: sus títulos y descripciones no llevan saltos nuevos', () => {
+    const w = crear();
+    const t = jugar(w, MAMA, { sinPropiedades: true }).texto('Hola');
+    expect(filasDe(t.aMi[0]!)).toHaveLength(7);
+    for (const f of filasDe(t.aMi[0]!)) expect(`${String(f['title'])}${String(f['description'])}`).not.toContain('\n');
   });
 });

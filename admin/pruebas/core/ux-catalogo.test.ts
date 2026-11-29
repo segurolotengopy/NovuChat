@@ -16,7 +16,7 @@ import { atiendeCliente, idDeFlujo } from './migracion/comprobaciones';
 import { idsDeOpciones, problemasDeLimites, estadoUxNuevo, violacionesDeTurno, toqueDeEntrada, vigilarUx } from './ux/vigilante';
 import type { Mundo } from '../lib/n8n-de-mentira';
 import { esInteractivo, parrafosLargos, preguntaPorOpciones, problemasDeMensaje } from './ux/catalogo';
-import { ADAPTADORES, NO_SON_DE_VENTA, PUNTOS, SIN_ADAPTADOR, flujosDeVenta, medir, type Medicion } from './ux/estandar-venta';
+import { ADAPTADORES, ENLACE, NO_SON_DE_VENTA, PUNTOS, dosCategorias, SIN_ADAPTADOR, flujosDeVenta, medir, problemasDeBotonAparte, type Medicion, type Turno } from './ux/estandar-venta';
 import { leerFuentes } from './fuente-vm';
 import { ARCHIVOS_DE_PIEZAS, DADOS_DE_BAJA, SIN_PIEZAS_COMUNES, VENCE_MAXIMO, piezasFaltantes, problemasDeVencimiento, type ExcepcionConVencimiento } from './ux/piezas-de-catalogo';
 
@@ -27,17 +27,11 @@ const SIN_PARTIDOR = 'No parte los párrafos del modelo con la pieza común (`ct
 const ex = (motivo: string): ExcepcionConVencimiento => ({ motivo, vence: VENCE_MAXIMO });
 /** Excepciones declaradas: `<punto>|<flujo>` → porqué y vencimiento (31/01/2027). SOLO BAJA. */
 export const EXCEPCIONES: Record<string, ExcepcionConVencimiento> = {
-  'casa-bermejo.json|1.1': ex('Una pregunta de listado la contesta el modelo y puede salir «No encuentro eso en nuestro catálogo» tras el saludo; sin reconocedor por código. ' + SIN_PIEZA + ' (Casa Bermejo las adopta en el bloque B2, que retira estas excepciones.)'),
-  'casa-bermejo.json|1.2': ex('El botón «Ver catálogo» no sale en el saludo ni al pedirlo ni cuando no se encuentra lo nombrado: no usa `cwConBotonCatalogo`. ' + SIN_PIEZA),
-  'casa-bermejo.json|2.2': ex('Una categoría pedida no sale completa ni remite expresamente al catálogo. ' + SIN_PIEZA),
-  'casa-bermejo.json|2.3': ex('No manda lista interactiva de catálogo; un toque de fila viejo llega al modelo. ' + SIN_PIEZA),
-  'casa-bermejo.json|3.1': ex(SIN_PARTIDOR),
-  'casa-bermejo.json|4.2': ex('El saludo sale solo como texto, sin botones ni lista. ' + SIN_PIEZA),
   'walisuma.json|1.1': ex('El listado lo contesta el modelo tras el saludo y puede negar el catálogo. ' + SIN_PIEZA + ' (Walisuma NO se migra en este PR.)'),
   'walisuma.json|2.3': ex('No manda lista interactiva de catálogo; un toque de fila viejo llega al modelo. ' + SIN_PIEZA + ' (Walisuma NO se migra en este PR.)'),
   'walisuma.json|3.1': ex(SIN_PARTIDOR + ' (Walisuma NO se migra en este PR.)'),
 };
-export const TOPE_EXCEPCIONES = 9;
+export const TOPE_EXCEPCIONES = 3;
 export const TOPE_SIN_ADAPTADOR = 3;
 
 const TEXTO = (t: string) => ({ texto: t, payload: { type: 'text' } });
@@ -79,6 +73,41 @@ describe('las piezas puras: párrafos y preguntas por opciones', () => {
     expect(parrafosLargos(m.respaldo)).toEqual([]);
   });
 });
+
+describe('I-B: el botón aparte de la lista (con enlace, la lista va seguida de un cta_url; «Ver más» no lo repite)', () => {
+  const LISTA_E = { cuerpo: 'Elige.', payload: { type: 'interactive', interactive: { type: 'list' } } };
+  const BOTON_E = { cuerpo: 'Mira todo el catálogo.', payload: { type: 'interactive', interactive: { type: 'cta_url', action: { parameters: { url: ENLACE } } } } };
+  const turno = (dijo: string, ...mensajes: unknown[]): Turno => ({ dijo, mensajes: mensajes as never, modeloLlamado: false, fallo: null });
+  const med = (parcial: Partial<Medicion>): Medicion => ({ listado: turno('¿qué tienen?', LISTA_E, BOTON_E), categoriaGrande: null, verMas: null, ...parcial }) as Medicion;
+  it('NIEGA: lista + cta_url y un «Ver más» solo con lista cumple', () => {
+    expect(problemasDeBotonAparte(med({ categoriaGrande: turno('tv', LISTA_E, BOTON_E), verMas: turno('mas', LISTA_E) }))).toEqual([]);
+  });
+  it('NIEGA: una lista sola (sin el botón aparte) es un problema, en el listado y en la categoría grande', () => {
+    expect(problemasDeBotonAparte(med({ listado: turno('¿qué tienen?', LISTA_E) }))).toHaveLength(1);
+    expect(problemasDeBotonAparte(med({ categoriaGrande: turno('tv', LISTA_E) }))).toHaveLength(1);
+  });
+  it('NIEGA: el botón con otra dirección, o antes de la lista, no cuenta como «seguida de su botón»', () => {
+    const otro = { ...BOTON_E, payload: { type: 'interactive', interactive: { type: 'cta_url', action: { parameters: { url: 'https://otro.test' } } } } };
+    expect(problemasDeBotonAparte(med({ listado: turno('¿qué tienen?', LISTA_E, otro) }))).toHaveLength(1);
+    expect(problemasDeBotonAparte(med({ listado: turno('¿qué tienen?', BOTON_E, LISTA_E) }))).toHaveLength(1);
+  });
+  it('NIEGA: «Ver más» que repite el botón, o que no trae la página siguiente, es un problema', () => {
+    expect(problemasDeBotonAparte(med({ verMas: turno('mas', LISTA_E, BOTON_E) }))).toHaveLength(1);
+    expect(problemasDeBotonAparte(med({ verMas: turno('mas', BOTON_E) }))).toHaveLength(2);
+  });
+  it('el punto I-B está en el estándar y 3.1 mide la categoría de más de 10 productos y su «Ver más»', () => {
+    expect(PUNTOS.some((p) => p.id === 'I-B')).toBe(true);
+    const largo = 'Estos son los productos de Televisores. Elige uno de la lista. Son 23; toca «Ver más» para seguir.';
+    const t = turno('tv', { cuerpo: largo, payload: { type: 'interactive', interactive: { type: 'list' } } });
+    const m = { ...medir_vacia(), categoriaGrande: t } as Medicion;
+    expect(PUNTOS.find((p) => p.id === '3.1')!.evaluar(m)).toHaveLength(1);
+  });
+});
+/** Una medición con turnos vacíos (solo para evaluar un punto con los turnos que la prueba arma). */
+function medir_vacia(): Medicion {
+  const v: Turno = { dijo: '', mensajes: [], modeloLlamado: false, fallo: null };
+  return { listados: [], saludo: v, pideCatalogo: v, noEncuentra: v, conQr: v, categoria: v, listado: v, toqueVigente: null, toquesViejos: [], textoLargo: v, conVinetas: v, variasCategorias: null, categoriaGrande: null, verMas: null };
+}
 
 const BOTONES = (...ids: string[]) => ({ type: 'interactive', interactive: { type: 'button', body: { text: 'x' }, action: { buttons: ids.map((id) => ({ type: 'reply', reply: { id, title: 'Opción' } })) } } });
 const msgA = (a: string, cuerpo: string, payload: Record<string, unknown>) => ({ a, cuerpo, payload });
@@ -172,26 +201,30 @@ describe('I2: las piezas comunes del catálogo las USA todo flujo de venta, o fi
   });
   // CONTRAPRUEBAS: con las piezas anuladas la invariante falla (antes pasaba en verde).
   const nodoCon = (codigo: string) => ({ nodes: [{ name: 'Armar mensajes', type: 'n8n-nodes-base.code', parameters: { jsCode: codigo } }], connections: {} }) as never;
-  const COMPLETO = 'const i = icIntencion(t, v); const m = icMensajeLista(v, monto); cwConBotonCatalogo(m, url);';
-  it('NIEGA: un flujo que llama a las tres piezas no tiene faltantes', () => {
+  const COMPLETO = 'const i = icIntencion(t, v); const m = icMensajeLista(v, monto); cwConBotonCatalogo(m, url); const b = cwMensajeBotonCatalogo(url);';
+  const LAS_CUATRO = ['intención de catálogo', 'lista de catálogo', 'botón del catálogo', 'botón aparte de la lista'];
+  it('NIEGA: un flujo que llama a las cuatro piezas no tiene faltantes', () => {
     expect(piezasFaltantes(nodoCon(COMPLETO))).toEqual([]);
-    expect(piezasFaltantes(nodoCon('icPideListado(t); icMensajeLista(v, m); cwConBotonCatalogo(x, u);'))).toEqual([]);
+    expect(piezasFaltantes(nodoCon('icPideListado(t); icMensajeLista(v, m); cwConBotonCatalogo(x, u); cwMensajeBotonCatalogo(u);'))).toEqual([]);
   });
   it('NIEGA: sin las piezas, o con una pieza solo declarada o solo en un comentario, falla y dice cuál falta', () => {
-    expect(piezasFaltantes(nodoCon('return [];'))).toEqual(['intención de catálogo', 'lista de catálogo', 'botón del catálogo']);
+    expect(piezasFaltantes(nodoCon('return [];'))).toEqual(LAS_CUATRO);
     expect(piezasFaltantes(nodoCon(COMPLETO.replace('cwConBotonCatalogo(m, url);', '')))).toEqual(['botón del catálogo']);
-    expect(piezasFaltantes(nodoCon('function icIntencion(a) { return a; } function icMensajeLista() {} function cwConBotonCatalogo() {}'))).toHaveLength(3);
-    expect(piezasFaltantes(nodoCon('// icIntencion(t) icMensajeLista(v) cwConBotonCatalogo(m)\n/* icIntencion(t) */ return [];'))).toHaveLength(3);
+    expect(piezasFaltantes(nodoCon('function icIntencion(a) { return a; } function icMensajeLista() {} function cwConBotonCatalogo() {} function cwMensajeBotonCatalogo() {}'))).toHaveLength(4);
+    expect(piezasFaltantes(nodoCon('// icIntencion(t) icMensajeLista(v) cwConBotonCatalogo(m) cwMensajeBotonCatalogo(m)\n/* icIntencion(t) */ return [];'))).toHaveLength(4);
+  });
+  it('NIEGA (I-B): un flujo que no llama al botón aparte (cwMensajeBotonCatalogo) lo tiene como faltante, aunque llame a las otras tres', () => {
+    expect(piezasFaltantes(nodoCon(COMPLETO.replace(' const b = cwMensajeBotonCatalogo(url);', '')))).toEqual(['botón aparte de la lista']);
   });
   it('NIEGA (I-A): un flujo que INCLUYE el texto de las piezas y no las llama sigue sin usarlas; si las llama, sí', () => {
     const piezas = leerFuentes(ARCHIVOS_DE_PIEZAS);
-    expect(piezasFaltantes(nodoCon(`${piezas}\nreturn [];`))).toEqual(['intención de catálogo', 'lista de catálogo', 'botón del catálogo']);
+    expect(piezasFaltantes(nodoCon(`${piezas}\nreturn [];`))).toEqual(LAS_CUATRO);
     expect(piezasFaltantes(nodoCon(`${piezas}\n${COMPLETO}`))).toEqual([]);
   });
   it('NIEGA: anular la pieza en un flujo real que figura sin excepción hace fallar la invariante (se simula quitando las llamadas)', () => {
     const real = leerFlujo(rutaDe(venta[0]!));
-    const anulado = JSON.parse(JSON.stringify(real).replace(/cwConBotonCatalogo|icMensajeLista|icIntencion|icPideListado/g, 'anulada')) as never;
-    expect(piezasFaltantes(anulado)).toHaveLength(3);
+    const anulado = JSON.parse(JSON.stringify(real).replace(/cwMensajeBotonCatalogo|cwConBotonCatalogo|icMensajeLista|icIntencion|icPideListado/g, 'anulada')) as never;
+    expect(piezasFaltantes(anulado)).toHaveLength(4);
   });
 });
 
@@ -217,6 +250,49 @@ describe('I3: toda excepción vence el 31/01/2027 a más tardar, y vencida falla
     expect(problemasDeVencimiento({ a: e({ vence: 'pronto' }) })).toEqual([expect.stringContaining('no es una fecha')]);
     expect(problemasDeVencimiento({ a: e({ vence: '2027-02-01' }) })).toEqual([expect.stringContaining('después del tope')]);
     expect(problemasDeVencimiento({ a: e({ motivo: 'corto' }) })).toEqual([expect.stringContaining('porqué')]);
+  });
+});
+
+describe('3.2 NIEGA: la invariante se prueba a sí misma (viñetas enteras, con precio y de un producto vigente)', () => {
+  const p32 = PUNTOS.find((p) => p.id === '3.2')!;
+  const real = (): Medicion => medir(ADAPTADORES['casa-bermejo.json']!);
+  const conTexto = (m: Medicion, cambia: (t: string) => string): Medicion => {
+    const c = structuredClone(m);
+    c.conVinetas.mensajes = c.conVinetas.mensajes.map((e) => ({ ...e, cuerpo: cambia(e.cuerpo) }));
+    return c;
+  };
+  it('la medición real cumple 3.2 y el turno con pedido trae las 3 viñetas enteras, una por línea', () => {
+    const m = real();
+    expect(p32.evaluar(m)).toEqual([]);
+    expect(m.lineasEsperadas).toHaveLength(3);
+    for (const l of m.lineasEsperadas) expect(m.conVinetas.mensajes.map((e) => e.cuerpo).join('\n').split('\n')).toContain(l);
+  });
+  it('unir dos viñetas en una línea falla', () => {
+    const m = conTexto(real(), (t) => t.replace(/(•[^\n]*)\n(?=•)/, '$1 '));
+    expect(p32.evaluar(m).join('|')).toMatch(/más de una viñeta en una línea/);
+  });
+  it('quitar el precio falla', () => {
+    const m = conTexto(real(), (t) => t.replace(/ — Bs [\d.]+/g, ''));
+    expect(p32.evaluar(m).join('|')).toMatch(/viñeta sin precio/);
+  });
+  it('una viñeta con un producto inexistente falla; con otro precio, también', () => {
+    expect(p32.evaluar(conTexto(real(), (t) => t.replace('Billetera de cuero', 'Poncho de oro'))).join('|')).toMatch(/producto que no está en el catálogo vigente/);
+    expect(p32.evaluar(conTexto(real(), (t) => t.replace('— Bs 450', '— Bs 451'))).join('|')).toMatch(/otro precio/);
+  });
+  it('un adaptador con una sola categoría da el motivo distinto, sin dos categorías', () => {
+    const base = ADAPTADORES['casa-bermejo.json']!;
+    const una: typeof base = { ...base, catalogoVigente: () => base.catalogoVigente().map((p) => ({ ...p, categoria: 'Única' })) };
+    expect(p32.evaluar(medir(una))).toEqual(['3.2 sin dos categorías en el catálogo del mundo']);
+  });
+  it('si el flujo descarta el texto del modelo con pedido, 3.2 falla con su motivo propio (nunca verde por omisión)', () => {
+    const m = conTexto(real(), () => '¿Qué pieza te interesa?');
+    expect(p32.evaluar(m)).toEqual(['3.2 no se puede medir: el flujo no deja pasar texto del modelo con pedido']);
+  });
+  it('las dos categorías salen por regla fija: las dos con más productos; en empate, la primera por nombre', () => {
+    const c = (categoria: string) => ({ nombre: categoria + Math.random(), precio: 1, categoria });
+    expect(dosCategorias([c('B'), c('A'), c('C'), c('C')])).toEqual(['C', 'A']);
+    expect(dosCategorias([c('Z'), c('A'), c('M')])).toEqual(['A', 'M']);
+    expect(dosCategorias([c('A'), c('A')])).toBeNull();
   });
 });
 

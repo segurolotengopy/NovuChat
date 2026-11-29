@@ -1067,7 +1067,10 @@ describe('los textos de respaldo y los mensajes que arma el código', () => {
   it('chMensajePlanes: con la imagen de la consola, las cifras de la consola, el Setup a medida solo si toca, y el cierre exacto', () => {
     const m = f('chMensajePlanes')(CFG, {});
     expect(m.payload.interactive.header).toEqual({ type: 'image', image: { link: CFG['archivoPlanes'].url } });
-    expect(m.texto).toBe('¡Claro! 😊 Setup estándar USD 65, pago único (configuración llave en mano y conexión a Meta). Planes mensuales (Impulso, Crecimiento, Pro) desde USD 25. ' + NOVUCHAT['precios'].incluye + ' ' + CIERRE_PRECIOS);
+    // Estándar 2.1: una viñeta por frase de precio (las mismas frases y cifras de antes); lo que incluyen y el cierre, en su propio párrafo
+    expect(m.texto).toBe('¡Claro! 😊\n\n• Setup estándar USD 65, pago único (configuración llave en mano y conexión a Meta).\n• Planes mensuales (Impulso, Crecimiento, Pro) desde USD 25.\n\n' + NOVUCHAT['precios'].incluye + '\n\n' + CIERRE_PRECIOS);
+    expect(m.texto.split('\n').filter((l: string) => l.startsWith('• '))).toHaveLength(2);
+    expect(f('chMensajePlanes')(CFG, { aMedida: true }).texto.split('\n').filter((l: string) => l.startsWith('• '))).toHaveLength(3);
     expect(f('chMensajePlanes')(CFG, { aMedida: true }).texto).toContain('Setup a medida desde USD 125.');
     expect(f('chMensajePlanes')(CFG, { repite: true }).texto).toMatch(/^¡Con gusto te los comparto otra vez!/);
     const tope = f('chMensajePlanes')(CFG, { tope: true });
@@ -1707,6 +1710,7 @@ describe('construir.mjs: lo versionado coincide con lo que se arma, y no escribe
     cpSync(join(aqui, '../../Flujos/src/core/texto/tipeo.js'), join(dir, 'flujos', 'src', 'core', 'texto', 'tipeo.js'));
     cpSync(join(aqui, '../../Flujos/src/core/texto/filtro-redaccion.js'), join(dir, 'flujos', 'src', 'core', 'texto', 'filtro-redaccion.js'));
     cpSync(join(aqui, '../../Flujos/src/core/texto/identidad.js'), join(dir, 'flujos', 'src', 'core', 'texto', 'identidad.js'));
+    cpSync(join(aqui, '../../Flujos/src/core/texto/parrafos.js'), join(dir, 'flujos', 'src', 'core', 'texto', 'parrafos.js'));
     mkdirSync(join(dir, 'flujos', 'src', 'core', 'conversacion'), { recursive: true });
     cpSync(join(aqui, '../../Flujos/src/core/conversacion/baja.js'), join(dir, 'flujos', 'src', 'core', 'conversacion', 'baja.js'));
     // El módulo crm (se INCLUYE, no se copia al flujo) y su adaptador de captación.
@@ -1784,10 +1788,11 @@ describe('lo común se incluye desde su fuente, byte a byte', () => {
       if (m[1]!.includes('+sesion')) { expect(js, `«${n.name}» no trae sesion.js (módulo común) tal cual`).toContain(SESION.trimEnd()); revisados++; }
       if (m[1]!.includes('+baja')) { expect(js, `«${n.name}» no trae core/conversacion/baja.js tal cual`).toContain(BAJA.trimEnd()); revisados++; }
       if (m[1]!.includes('+identidad')) { expect(js, `«${n.name}» no trae core/texto/identidad.js tal cual`).toContain(IDENTIDAD.trimEnd()); revisados++; }
+      if (m[1]!.includes('+parrafos')) { expect(js, `«${n.name}» no trae core/texto/parrafos.js tal cual`).toContain(readFileSync(join(aqui, '../../Flujos/src/core/texto/parrafos.js'), 'utf8').trimEnd()); revisados++; }
       if (m[1]!.includes('+tipeo')) { expect(js, `«${n.name}» no trae core/texto/tipeo.js tal cual`).toContain(TIPEO.trimEnd()); revisados++; }
     }
     expect(revisados).toBeGreaterThanOrEqual(3);
-    expect(marca('Armar mensajes')).toBe('@@todo+mensajes+filtro+tipeo+sesion+baja+identidad:nodos/armar-mensajes.js');
+    expect(marca('Armar mensajes')).toBe('@@todo+mensajes+filtro+tipeo+sesion+baja+identidad+parrafos:nodos/armar-mensajes.js');
     expect(marca('Armar turno')).toBe('@@todo+tipeo+sesion+baja:nodos/armar-turno.js');
   });
   it('la cadena de envío (enviar, respaldo en texto, reporte saliente) es la de `comun-sin-agente/src/envio.mjs`, injertada sin cambios', async () => {
@@ -2909,5 +2914,73 @@ describe('«Otro / a medida» no ofrece al equipo hasta dos respuestas del clien
   it('NIEGA: un rubro estándar no cambia (la regla es solo de «Otro»)', () => {
     expect(sit({ rubro: 'salud', texto: 'hola', ev: 'general' }).fila).not.toBe('otro-temprano');
     expect(sit({ rubro: 'salud', texto: 'hola', ev: 'sin_dato' }).equipo).toBe(true);
+  });
+});
+
+// ================================================================================================
+// La campaña saliente tras el «No» (E4, E8): la marca `campanaNoMs` de la ficha y los ayudantes `cn*` de `_comun.js`.
+describe('campaña saliente: la marca campanaNoMs y el «no» escrito (plan de correcciones del #1140)', () => {
+  const COMUN = readFileSync(join(CARPETA, 'src/nodos/_comun.js'), 'utf8');
+  const C = ejecutar(`${LIB}\n${COMUN}\nreturn [{ json: { cnNoEscritoDeCampana, cnCortesiaCorta, cnMarcaCampanaNo, cnSilencioPorCampana } }];`, [{}])[0] as J;
+  const VEINTICUATRO = 24 * H;
+  const fichaConMarca = (ms: number): J => ({ ...fichaBase(), campanaNoMs: ms, ultimoMs: ms });
+
+  it('la ficha base trae la marca en 0 y la ficha vigente la conserva', () => {
+    expect(fichaBase()['campanaNoMs']).toBe(0);
+    expect(f('chFichaVigente')(fichaConMarca(AHORA), AHORA + 1000)['campanaNoMs']).toBe(AHORA);
+  });
+  it('NEGADO: una marca que no es un entero positivo se descarta (texto, negativo, decimal, NaN, objeto)', () => {
+    for (const x of ['abc', -5, 1.5, NaN, {}, [], null, true]) expect(f('chFichaVigente')(fichaConMarca(x as number), AHORA)['campanaNoMs'], String(x)).toBe(0);
+  });
+  it('vence a las 24 h: exactamente a las 24 h todavía vale; un instante después, no', () => {
+    expect(f('chFichaVigente')(fichaConMarca(AHORA), AHORA + VEINTICUATRO)['campanaNoMs']).toBe(AHORA);
+    expect(f('chFichaVigente')(fichaConMarca(AHORA), AHORA + VEINTICUATRO + 1)['campanaNoMs']).toBe(0);
+  });
+  it('una marca del futuro (reloj desfasado más de 24 h) no cuenta', () => {
+    expect(f('chFichaVigente')(fichaConMarca(AHORA + 2 * VEINTICUATRO), AHORA)['campanaNoMs']).toBe(0);
+  });
+  it('cnMarcaCampanaNo: activa hasta las 24 h inclusive, y sin marca nada', () => {
+    expect(C['cnMarcaCampanaNo'](fichaConMarca(AHORA), AHORA + 1000)).toMatchObject({ activa: true });
+    expect(C['cnMarcaCampanaNo'](fichaConMarca(AHORA), AHORA + VEINTICUATRO)).toMatchObject({ activa: true });
+    expect(C['cnMarcaCampanaNo'](fichaConMarca(AHORA), AHORA + VEINTICUATRO + 1)).toMatchObject({ activa: false });
+    expect(C['cnMarcaCampanaNo'](fichaBase(), AHORA)).toMatchObject({ activa: false });
+    expect(C['cnMarcaCampanaNo'](null, AHORA)).toMatchObject({ activa: false });
+  });
+  it('cnSilencioPorCampana (H2): sin marca nunca; con marca, SOLO cortesías y «no» (también a los 30 s); un pedido, un audio o un no-texto rompen el silencio', () => {
+    const s = (ficha: J, desde: number, escritos: (string | null)[]): boolean => C['cnSilencioPorCampana'](ficha, AHORA + desde, escritos);
+    expect(s(fichaBase(), 0, ['ok'])).toBe(false);
+    expect(s(fichaConMarca(AHORA), 30_000, ['quiero planes'])).toBe(false);
+    expect(s(fichaConMarca(AHORA), 30_000, [null])).toBe(false);
+    expect(s(fichaConMarca(AHORA), 30_000, ['ok', 'gracias', 'no'])).toBe(true);
+    expect(s(fichaConMarca(AHORA), VEINTICUATRO, ['ok', 'gracias', 'no'])).toBe(true);
+    expect(s(fichaConMarca(AHORA), 3 * 60_000, ['ok', 'quiero planes'])).toBe(false);
+    expect(s(fichaConMarca(AHORA), 3 * 60_000, ['ok', null])).toBe(false);
+    expect(s(fichaConMarca(AHORA), 3 * 60_000, [])).toBe(false);
+    expect(s(fichaConMarca(AHORA), VEINTICUATRO + 1, ['ok'])).toBe(false);
+  });
+  it('cortesías: la lista cerrada (con tildes, mayúsculas, puntuación y emojis con tono) sí; una frase con intención no', () => {
+    for (const x of ['ok', 'OK', 'Ok!', 'gracias', 'Gracias.', 'muchas gracias', 'Vale', 'listo', 'Entendido', 'perfecto', 'dale', '👍', '👍🏽', '🙏', '👍 🙏', 'de acuerdo']) expect(C['cnCortesiaCorta'](x), x).toBe(true);
+    for (const x of ['', ' ', 'ok quiero planes', 'gracias, ¿cuánto cuesta?', 'hola', 'sí', 'planes', '😀', 'ok?? y los precios', 'gracias por nada', 'bien', 'genial', 'excelente']) expect(C['cnCortesiaCorta'](x), x).toBe(false);
+  });
+  it('el «no» escrito recorre la TABLA COMPARTIDA con el servidor (casos-campana-no-escrito.ts): lo que el servidor acepta, el chat lo acepta, y al revés', async () => {
+    const { NO_ESCRITO_SI, NO_ESCRITO_NO } = await import('./lib/casos-campana-no-escrito');
+    for (const x of NO_ESCRITO_SI) expect(C['cnNoEscritoDeCampana'](x), JSON.stringify(x)).toBe(true);
+    for (const x of NO_ESCRITO_NO) expect(C['cnNoEscritoDeCampana'](x), JSON.stringify(x)).toBe(false);
+    expect(C['cnNoEscritoDeCampana'](undefined)).toBe(false);
+    expect(C['cnNoEscritoDeCampana'](null)).toBe(false);
+  });
+  it('I-B1: construir.mjs RECHAZA un campanaSi que afirme un aviso, y un campanaNoSinConfirmar que prometa o falte; acepta los textos vigentes', async () => {
+    const { validarDatos } = (await import(/* @vite-ignore */ join(CARPETA, 'construir.mjs'))) as { validarDatos: Fn };
+    const base = clonar(DATOS_BRUTOS) as J;
+    const ok = (mod: (d: J) => void): string => { const d = clonar(base); mod(d); try { validarDatos(d, 'novuchat.json'); return ''; } catch (e) { return (e as Error).message; } };
+    expect(ok(() => undefined)).toBe('');
+    for (const malo of ['Gracias. Ya le avisamos a nuestro equipo.\n\nToque el botón de abajo.', 'Gracias.\n\nNuestro equipo ya fue notificado; toque el botón de abajo.', 'Gracias.\n\nYa estamos informados de su respuesta.', 'Gracias.\n\nLe avisaremos a nuestro equipo.', 'Gracias.\n\nNuestro equipo está enterado.']) {
+      expect(ok((d) => { d.datos.textos.campanaSi = malo; }), malo).toMatch(/campanaSi/);
+    }
+    for (const malo of ['Entendido, no le enviaremos más mensajes.', 'Entendido. Ya no recibirá mensajes.', 'Entendido, quedó dada de baja.', 'Entendido.\n\nGracias por su respuesta.', 'Entendido, nunca más le escribiremos.']) {
+      expect(ok((d) => { d.datos.textos.campanaNoSinConfirmar = malo; }), malo).toMatch(/campanaNoSinConfirmar/);
+    }
+    expect(ok((d) => { delete d.datos.textos.campanaNoSinConfirmar; })).toMatch(/campanaNoSinConfirmar/);
+    expect(ok((d) => { d.datos.textos.campanaNoSinConfirmar = 'Gracias por su respuesta, lo tenemos presente.'; })).toBe('');
   });
 });

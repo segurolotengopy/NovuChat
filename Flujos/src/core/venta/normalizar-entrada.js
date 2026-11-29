@@ -19,6 +19,7 @@ for (const item of $input.all()) {
   const tipo = msg.type ?? 'desconocido';
   let userInput = '';
   let esSaludo = false;
+  let seleccionId = '';
 
   // --- EL COMPROBANTE DE UN COBRO --------------------------------------
   //
@@ -120,11 +121,14 @@ for (const item of $input.all()) {
       break;
     }
     case 'interactive': {
-      // Ya no se mandan listas tocables -- se quitaron el 2026-09-07 por
-      // decision de Andres: solo texto -- pero una seleccion puede llegar igual
-      // si el cliente toca una lista vieja que sigue en su chat. Se trata como
-      // lo que es: el cliente diciendo el nombre de algo.
+      // Las listas tocables volvieron (Andres, 28/11/2026: reemplazan la decision
+      // de «solo texto» del 07/09/2026). El toque llega con el id de la fila o
+      // del boton (`seleccionId`, abajo) para que el codigo lo resuelva sin el
+      // modelo; si ese nodo no existe en el flujo, o la lista es vieja, el texto
+      // sigue yendo al agente como lo que es: el cliente diciendo el nombre de algo.
       const sel = msg.interactive?.list_reply ?? msg.interactive?.button_reply;
+      const idSel = String(sel?.id ?? '');
+      seleccionId = /^[a-z0-9:_-]{1,200}$/.test(idSel) ? idSel : '';
       userInput = 'El cliente seleccionó: ' + (sel?.title ?? '') +
         '. Tomalo como si te lo hubiera escrito.';
       break;
@@ -249,6 +253,7 @@ for (const item of $input.all()) {
     campanaId: campana ? campana.id : '',
     campanaPor: campana ? campana.por : '',
     esSaludo,
+    seleccionId,
     esComprobante,
     pagoDeclarado,
     mediaId,

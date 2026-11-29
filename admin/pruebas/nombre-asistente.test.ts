@@ -225,7 +225,7 @@ describe('demo-b-venta-cobro.json: la corrección de la prohibición 4 dice el n
   it('sin nombre, corrige con EXACTAMENTE el texto de hoy', () => {
     for (const nombre of [undefined, '']) {
       const s = procesar('No, no soy un bot. ¿Qué te sirvo?', nombre);
-      expect(s['respuesta']).toBe('No, sí, soy un asistente virtual con inteligencia artificial. ¿Qué te sirvo?');
+      expect(s['respuesta']).toBe('No, sí, soy un asistente virtual con inteligencia artificial.\n\n¿Qué te sirvo?'); // párrafos separados (Estándar 3.1, 28/11/2026)
       expect(s['avisos']).toContain('correccion_ia');
     }
   });
@@ -240,7 +240,7 @@ describe('demo-b-venta-cobro.json: la corrección de la prohibición 4 dice el n
 
   it('con nombre, la corrección se presenta con él y sigue diciendo que es una IA', () => {
     const s = procesar('No, no soy un bot. ¿Qué te sirvo?', 'Kenji');
-    expect(s['respuesta']).toBe('No, sí, soy Kenji, un asistente virtual con inteligencia artificial. ¿Qué te sirvo?');
+    expect(s['respuesta']).toBe('No, sí, soy Kenji, un asistente virtual con inteligencia artificial.\n\n¿Qué te sirvo?'); // párrafos separados (Estándar 3.1, 28/11/2026)
   });
 
   it('con nombre, una negación de ser IA NUNCA sale al cliente', () => {
@@ -281,13 +281,13 @@ describe('demo-b-venta-cobro.json: una promesa sin respaldo se quita', () => {
 
   it('quita la oración que promete, y deja el resto', () => {
     const s = procesar('No tengo la dirección cargada. Lo consulto con el negocio y te aviso más tarde. ¿Quieres ver el catálogo?');
-    expect(s['respuesta']).toBe('No tengo la dirección cargada. ¿Quieres ver el catálogo?');
+    expect(s['respuesta']).toBe('No tengo la dirección cargada.\n\n¿Quieres ver el catálogo?'); // párrafos separados (Estándar 3.1, 28/11/2026)
     expect(s['avisos']).toContain('promesa_quitada');
   });
 
   it('una respuesta normal no se toca', () => {
     const s = procesar('La hamburguesa doble cuesta 35 Bs. ¿Te la anoto?');
-    expect(s['respuesta']).toBe('La hamburguesa doble cuesta 35 Bs. ¿Te la anoto?');
+    expect(s['respuesta']).toBe('La hamburguesa doble cuesta 35 Bs.\n\n¿Te la anoto?'); // párrafos separados (Estándar 3.1, 28/11/2026)
     expect(s['avisos']).not.toContain('promesa_quitada');
   });
 
