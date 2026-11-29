@@ -42,7 +42,13 @@
 // por cualquier otro motivo, sale el aviso `catalogo_url_error` -distinto de
 // `catalogo_url_invalida`-, para que la proxima vez se vea en la ejecucion en
 // vez de quedar escondido.
-const previos = $('Procesar respuesta').all();
+// DE DONDE SALE EL ITEM PREVIO. Normalmente de «Procesar respuesta» (turno del agente); si ese nodo no corrio en este turno -respondio el
+// codigo, «Catálogo por código»- se lee de este. Lectura protegida: pedir un nodo que no corrio puede lanzar.
+const leerNodo = (nombre) => {
+  try { return $(nombre).all(); } catch (e) { return []; }
+};
+const previosAgente = leerNodo('Procesar respuesta');
+const previos = previosAgente.length ? previosAgente : leerNodo('Catálogo por código');
 const entradas = $input.all();
 
 // El cierre invita a seguir POR CHAT, que es lo unico que este flujo cumple:
@@ -156,6 +162,36 @@ const enlaceUsable = (v) => {
   return { url: t, falla: '' };
 };
 
+// EL BOTON APARTE «Ver catálogo» SALE UNA VEZ POR CONVERSACION (Andres, 28/11/2026). Junto a una lista es un mensaje mas (+1 como maximo por
+// conversacion): la primera lista lo lleva; las siguientes, «Ver más» y un «no figura» posterior van SIN boton. Se recuerda en
+// `$getWorkflowStaticData('global')` por numero, 24 h (la ventana de una conversacion). LIMITE CONOCIDO: n8n solo persiste el
+// staticData en ejecuciones de PRODUCCION; en una ejecucion manual o de prueba no se recuerda y el boton sale cada vez.
+const VENTANA_MS = 24 * 60 * 60 * 1000;
+const memoriaBoton = () => {
+  try {
+    if (typeof $getWorkflowStaticData !== 'function') return null;
+    const g = $getWorkflowStaticData('global');
+    if (!g || typeof g !== 'object') return null;
+    if (!g.catalogoBotonOfrecido || typeof g.catalogoBotonOfrecido !== 'object') g.catalogoBotonOfrecido = {};
+    return g.catalogoBotonOfrecido;
+  } catch (e) {
+    return null;
+  }
+};
+const yaOfrecido = (mem, from) => !!mem && !!from && Number(mem[from]) > 0 && Date.now() - Number(mem[from]) < VENTANA_MS;
+const marcarOfrecido = (mem, from) => {
+  if (!mem || !from) return;
+  mem[from] = Date.now();
+  const claves = Object.keys(mem);
+  if (claves.length > 500) {
+    claves.sort((a, b) => Number(mem[a]) - Number(mem[b])).slice(0, claves.length - 500).forEach((k) => { delete mem[k]; });
+  }
+};
+// Las palabras del cliente sin relleno, para el «"X" no figura» cuando el agente negó el catálogo.
+const RELLENO_NIEGA = /^(que|q|cual|cuales|tienen|tienes|tiene|venden|vendes|hay|manejan|ofrecen|quiero|quisiera|necesito|dame|dime|me|mi|un|una|unos|unas|el|la|los|las|de|del|por|para|con|y|o|a|en|favor|porfa|hola|buenas|algo|alguna|algun|ver|mostrar|muestra|muestras|mandame|pasame|si|no|es|se|su|sus|lo|le|les|al|esta|este|esa|ese|catalogo|catalogos|productos|producto|lista|listado|todo|todos)$/;
+const palabrasDelCliente = (texto) => String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[^a-z0-9ñ ]+/g, ' ').split(' ').filter((w) => w.length >= 3 && !RELLENO_NIEGA.test(w)).slice(0, 3);
+
 const sinAnuncios = (texto) => {
   const oraciones = String(texto).split(/(?<=[.!?…])\s+/).filter((o) => o.trim() !== '');
   const quedan = oraciones.filter((o) => !ANUNCIA_ENLACE.test(o));
@@ -190,12 +226,48 @@ for (let i = 0; i < entradas.length; i++) {
   const delAgente = String(prev.respuesta ?? '').trim();
   const avisos = [];
   let texto;
+  // Lo que se agrega al item cuando el mensaje sale como mensaje armado (boton o lista) y no como texto.
+  let extra = {};
+  const hayBoton = typeof cwConBotonCatalogo === 'function' && typeof cmTexto === 'function';
+  const delCodigo = prev.mensajeCodigo && typeof prev.mensajeCodigo === 'object' && prev.mensajeCodigo.payload ? prev.mensajeCodigo : null;
+  const niega = prev.niegaCatalogo === true && !delCodigo && hayBoton && typeof icMensajeLista === 'function';
 
   // SE MIDE UNA SOLA VEZ Y SIRVE PARA LAS DOS RAMAS: con enlace decide que NO
   // se repite; sin enlace, que se quita.
   const yaAnuncia = ANUNCIA_ENLACE.test(delAgente);
 
-  if (url) {
+  // EL CODIGO RESPONDIO («Catálogo por código») O EL AGENTE NEGO EL CATALOGO («Procesar respuesta» emitio `niegaCatalogo`): el mensaje es el de
+  // la lista; con enlace, el boton «Ver catálogo» sale UNA vez por conversacion (aparte de la lista) y sin enlace no hay boton ni «http».
+  let armado = null;
+  if (hayBoton && (delCodigo || niega)) {
+    armado = delCodigo;
+    if (!armado) {
+      let vendibles = [];
+      try { vendibles = JSON.parse(String(prev.vendiblesCatalogo || '[]')); } catch (e) { vendibles = []; }
+      const cifra = (c) => { const n = Math.round(Number(c)) / 100; return String(prev.moneda || 'Bs') + ' ' + (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',')); };
+      const textoCliente = String(prev.textoDelTurno || prev.userInput || '');
+      let faltan = [];
+      if (typeof icIntencion === 'function') {
+        const intento = icIntencion(textoCliente, vendibles);
+        faltan = intento.tipo === 'listado' ? [] : (intento.faltan.length ? intento.faltan : palabrasDelCliente(textoCliente));
+      }
+      const l = Array.isArray(vendibles) && vendibles.length ? icMensajeLista(vendibles, cifra, faltan.length ? { faltan } : {}) : null;
+      if (l) armado = { payload: l.payload, texto: l.texto, respaldo: l.respaldo };
+    }
+  }
+  if (armado) {
+    const from = String(prev.from || '');
+    const mem = memoriaBoton();
+    const ms = url && !yaOfrecido(mem, from) ? cwMensajesConCatalogo(armado, url) : [armado];
+    if (ms.length > 1 || armado.conBoton === true || armado.conEnlaceEnTexto === true) {
+      marcarOfrecido(mem, from);
+      avisos.push(ms.length > 1 ? 'catalogo_boton_aparte' : 'catalogo_boton_en_el_mensaje');
+    }
+    texto = ms[0].texto;
+    extra = { mensajeCodigo: ms[0], mensajeBotonAparte: ms[1] || null, mensajesCodigo: ms };
+    avisos.push(delCodigo ? 'catalogo_por_codigo' : 'catalogo_negado_por_codigo');
+    if (!url) avisos.push('catalogo_sin_enlace');
+  } else if (url) {
     // EL NODO NO REPITE LO QUE EL AGENTE YA DIJO (23/09/2026). Lo que recibio
     // Andres fue «…en el enlace del catálogo que te compartimos.» y, pegado
     // abajo, «Acá puedes verlo todo (10 productos) y elegir con calma:»: dos
@@ -225,6 +297,20 @@ for (let i = 0; i < entradas.length; i++) {
     const bloque = invita ? invita + '\n' + url : url;
     const cierre = YA_INVITA_A_ESCRIBIR.test(delAgente) ? '' : CIERRE;
     texto = [delAgente, bloque, cierre].filter((t) => t !== '').join('\n\n');
+    // CON LAS PIEZAS DE BOTON EN EL NODO (`cwConBotonCatalogo`) y sin transferencia, el enlace NO va en el texto: va como boton «Ver
+    // catálogo» en el MISMO mensaje (0 mensajes mas). Con transferencia manda el boton «Escribir al negocio» y la URL va en el texto.
+    if (hayBoton && !prev.transferir) {
+      const invitaBoton = invita ? invita.replace(/en este enlace:$/, 'en el catálogo. Toca el botón.').replace(/ y elegir con calma:$/, ' y elegir con calma. Toca el botón.') : '';
+      const sinUrl = [delAgente, invitaBoton, cierre].filter((t) => t !== '').join('\n\n');
+      const m = { payload: cmTexto(sinUrl), texto: sinUrl, respaldo: sinUrl };
+      if (cwConBotonCatalogo(m, url)) {
+        marcarOfrecido(memoriaBoton(), String(prev.from || ''));
+        texto = m.texto;
+        extra = { mensajeCodigo: m, mensajeBotonAparte: null, mensajesCodigo: [m] };
+        avisos.push('catalogo_boton_en_el_mensaje');
+      }
+    }
+    if (!extra.mensajeCodigo) texto = [delAgente, bloque, cierre].filter((t) => t !== '').join('\n\n');
     avisos.push(grande ? 'catalogo_enlace_grande' : 'catalogo_enlace');
     if (yaAnuncia) avisos.push('catalogo_invitacion_no_repetida');
     if (cierre === '') avisos.push('catalogo_cierre_no_repetido');
@@ -258,7 +344,7 @@ for (let i = 0; i < entradas.length; i++) {
     catalogoItems: cuantos,
     caducaCatalogoEn: typeof cuerpo.caducaEn === 'string' ? cuerpo.caducaEn : '',
     avisos: (Array.isArray(prev.avisos) ? prev.avisos : []).concat(avisos),
-  }) });
+  }, extra) });
 }
 
 return out;
