@@ -27,7 +27,7 @@ No hay piezas propias de un cliente en `src/`: el flujo es el núcleo común (`F
 
 > **Desde el 28/11/2026 las listas reemplazan la decisión de «solo texto» del 07/09/2026 para el Demo B (decisión de Andres).**
 
-El Demo B cumple los puntos 1.1, 1.2, 2.2, 2.3, 3.1 y 4.2 del Estándar de venta (`docs/estandar-asistente-de-venta.md`). Versionado y **sin publicar** (99 nodos; el vivo no cambia hasta publicar con ensayo en el número del Demo A y botón de Andres).
+El Demo B cumple los puntos 1.1, 1.2, 2.2, 2.3, 3.1 y 4.2 del Estándar de venta (`docs/estandar-asistente-de-venta.md`). Versionado y **sin publicar** (106 nodos: 105 desde la entrada por el receptor más el «Menú por código», 29/11/2026; antes 99; el vivo no cambia hasta publicar con ensayo en el número del Demo A y botón de Andres).
 
 | Pieza propia | Qué es | Dónde vive |
 |---|---|---|
@@ -59,3 +59,7 @@ Textos fijos del módulo `catalogo-antes-del-agente.js`, marcados `// PROVISIONA
 - **Detalle de un producto** (`cpcDetalle`, provisional: guion de Silvana): `<nombre>: <precio>.` / `¿Cuántas unidades quieres?`
 - **Remisión al chat** (`CPC_REMISION_CHAT`, provisional: guion de Silvana): `Dime cuál buscas y te lo muestro.`
 - **Encabezado de varias categorías** (provisional: guion de Silvana): `Estos son los productos de esas categorías.`
+
+## Entrada por el receptor (29/11/2026): 99 → 105 nodos, sin publicar
+
+El Demo B ya no tiene el WhatsApp Trigger (la línea «NovuChat Demo B» está en AAB1 y un Trigger con sus credenciales reescribiría el webhook de toda la app: CLAUDE.md, prohibición 7). Entra por la **entrada verificada del receptor**, incluida por la clave `receptor` del manifiesto (`quitar: WhatsApp Trigger`, `destino: ¿Es un mensaje?`, `marcadorRuta: REEMPLAZAR_RUTA_RECEPTOR_DEMO_B`, `wabaIdEsperado: REEMPLAZAR_WABA_ID_DEMO_B`, `adaptador: Evento del receptor`). Cuenta de nodos: 99 − 1 (el Trigger) + 6 (la entrada) + 1 (el adaptador «Evento del receptor», pieza común `core/receptor/evento-como-trigger.js`, que entrega `body.value` como `$json` con la forma del Trigger). `core/venta/normalizar-entrada.js` y «Config base» no cambian. Sigue sin haber código propio en esta carpeta. 0 mensajes por conversación agregados. Para publicar: alta de la línea en el receptor, credencial «WhatsApp account 2» repuntada y phone number ID (todo con botón de Andres); la URL de entrada la deja `scripts/url-de-entrada.sh` en un archivo 0600.

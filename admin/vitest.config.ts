@@ -173,6 +173,8 @@ export const SUITES_PURAS = [
   'pruebas/candado-agenda.test.ts',
   'pruebas/calendario-fechas-en-el-nodo.test.ts',
   'pruebas/capacidades-comunes.test.ts',
+  'pruebas/core/receptor.test.ts',
+  'pruebas/url-de-entrada.test.ts',
   'pruebas/modulos/captacion/captacion.test.ts',
   'pruebas/modulos/crm/crm.test.ts',
   'pruebas/modulos/crm/editores-crm.test.ts',
