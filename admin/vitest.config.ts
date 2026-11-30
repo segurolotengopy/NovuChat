@@ -146,6 +146,8 @@ export const SUITES_PURAS = [
   'pruebas/core/datos-del-tenant.test.ts',
   // Menú interactivo por datos y cobro de demostración (B2, 29/11/2026): el JSON del Demo B con el n8n de mentira; sin emulador ni red.
   'pruebas/modulos/menu-interactivo/menu-por-codigo.test.ts',
+  // CEAMI (demostración, 29/11/2026): el lienzo del Demo B más los datos de `ceami-demo`, con el n8n de mentira; sin emulador ni red.
+  'pruebas/tenants/ceami-demo/conversacion.test.ts',
   'pruebas/core/receptor-entrada.test.ts',
   // Migración de flujos, etapa 0 (12/11/2026): el tablero, M1 a M7 y la lista cerrada de excepciones. Sin emulador ni red.
   'pruebas/core/migrado.test.ts', 'pruebas/core/migracion/excepciones.test.ts',
