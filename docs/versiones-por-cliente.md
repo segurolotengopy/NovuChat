@@ -643,3 +643,15 @@ La compuerta del 29/11/2026 dio NO PASA por tres regresiones contra `main`, una 
 - **Mutación.** La marca `cartaBotonMs` caduca a las 24 h: ahora hay una prueba que lo exige sin que la tape el bloque del servidor (a ~23 h 58 no vuelve el botón y pasadas las 24 h sí, con un pedido guardado que alarga el bloque a 72 h; y `vmCartaBotonVigente`, `vmLeerEstado` y `vmVenceEnMin` directos). Verificado quitando la caducidad a mano: 3 rojos; restaurado con `git checkout`.
 
 **Costo del PR (tres unidades):** (a) mensajes por conversación: **+1 como máximo, y es el mismo +1 de F2** (el botón del saludo, una vez cada 24 h; «¿qué tienen?» como primer mensaje son 2 mensajes —lista y botón— contra 1 de `main`, aceptado por Andres); R1 a R3 y los menores reemplazan el mensaje que salía: 0 agregados (la lista de «parecidos» sale en lugar del saludo o del modelo); (b) GitHub y CI: sin cambios; (c) nube: 0 escrituras. **Nodos:** sin cambio (78, 86, 74 y 72; tope 86). **No se publica ninguno con este cambio.**
+
+## Estado al 29/11/2026 y 30/11/2026: campaña saliente «Consulta pendiente» del chat de NovuChat, publicada y enviada
+
+Publicaciones hechas por la sesión «Retomar», cada una con botón de Andres. Esta sección corrige lo que dicen las filas «Chat NovuChat v2» y «Salida de persona» de la tabla sobre las partes de la campaña («sin publicar»):
+
+- **Functions v0.27.0** (29/11/2026, etiqueta sobre `d48dfd2c`, entorno `production` aprobado por Andres): la campaña saliente en el servidor (`salidaCampana`, topes y pausas por errores y por «No»). Desplegado en verde.
+- **«Salida de persona» en `cliente01` (novuchat)** (29/11/2026): recargada con `cargar-timbre-n8n.sh --recargar`; el seco posterior dijo «el flujo vivo ya es igual a la versión nueva». Lleva la rama de plantillas de campaña (PR-A). **Los demás alias siguen atrasados a propósito**: no envían campañas.
+- **Chat de NovuChat** (29/11/2026, con `publicar-flujo.sh`): reconoce los botones «Sí, contáctenme» y «No, gracias» de la plantilla (PR-B). **Sin ensayo previo en el Demo A, por decisión de Andres por botón.** Se probó contra un teléfono real: la plantilla de prueba llegó y el «Sí» quedó registrado en el servidor.
+- **Plantilla `consulta_pendiente_novuchat`** (29/11/2026): registrada en la línea …8663, APPROVED y UTILITY, sin variables y con 2 botones.
+- **Envío** (30/11/2026, 10:18–10:50 La Paz): campaña `consulta-pendiente-2026-11-30`, 4 tandas (45 + 45 + 45 + 29). Meta aceptó 164, con 0 rechazados y 0 inciertos. Costo estimado: 1,85 USD como utilidad (la analítica de Meta del 29/11 mostró 0 cargos de marketing). Los resultados de cada teléfono se escribieron en el miniCRM (columnas O a Q de `Leads_CRM`).
+
+**Sin verificar al anotar:** la comparación del chat vivo contra el JSON versionado de `main` (`publicar-flujo.sh` en seco o `estado-de-versiones.sh`) no se pudo correr; el permiso de la sesión lo negó. Hasta correrla, no se sabe si cambios fusionados después de la publicación (por ejemplo, los párrafos del 28/11) están en el vivo. 0 mensajes por conversación agregados por esta anotación.
