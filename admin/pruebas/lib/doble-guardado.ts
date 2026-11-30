@@ -117,7 +117,7 @@ export function copiarModulosComunesAlTemporal(raiz: string): void {
   // `guardado.mjs` importa `envio.mjs` (las piezas del canal «rele»), y este lee `src/core/rele/*.js`: van también.
   for (const rel of ['src/core/sin-agente/avisos.js', 'src/core/sin-agente/guardado.mjs', 'src/core/sin-agente/guardado-saliente.mjs', 'src/core/sin-agente/expresiones.mjs', 'src/core/sin-agente/envio.mjs', 'src/core/sin-agente/sesion.js', 'src/core/rele/codigos.js', 'src/core/rele/decidir-envio.js', 'src/core/medios/guardado-saliente-preparar.js', 'src/core/medios/guardado-preparar.js', 'src/core/medios/guardado-cupo.js','src/core/medios/guardado-resultado.js', 'src/core/medios/guardado-reintento.js', 'src/modulos/pedidos/qr-del-pedido.js',
     // el miniCRM de Q'Taco (`construir-crm.mjs` y los paquetes del módulo `crm`)
-    'experimental/comun-sin-agente/construir-crm.mjs', 'src/modulos/crm/crm.js', 'src/modulos/crm/adaptador-senales.js', 'src/modulos/crm/nodo-prospecto.js', 'src/modulos/crm/nodo-decidir-fila.js', 'src/core/medios/anuncio-por-titular.js',
+    'src/modulos/crm/construir-crm.mjs', 'src/modulos/crm/crm.js', 'src/modulos/crm/adaptador-senales.js', 'src/modulos/crm/nodo-prospecto.js', 'src/modulos/crm/nodo-decidir-fila.js', 'src/core/medios/anuncio-por-titular.js',
     // la respuesta coherente de Q'Taco (`+coherente`): la pieza `rc*` (ya no usa el filtro común)
     'src/core/conversacion/respuesta-coherente.js',
     // el indicador de escritura (21/11/2026): lo incluyen todos los constructores de flujos con agente

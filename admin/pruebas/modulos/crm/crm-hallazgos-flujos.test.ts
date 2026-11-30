@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { hallazgosCrm } from '../../../../Flujos/experimental/comun-sin-agente/construir-crm.mjs';
+import { hallazgosCrm } from '../../../../Flujos/src/modulos/crm/construir-crm.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const leerJson = (r: string) => JSON.parse(readFileSync(join(RAIZ, r), 'utf8'));

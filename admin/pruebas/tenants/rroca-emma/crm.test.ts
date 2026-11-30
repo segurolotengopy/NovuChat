@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import type { Flujo, J } from '../../lib/flujo';
 import type { Doble } from '../../lib/n8n-de-mentira';
 // @ts-expect-error módulo .mjs sin tipos
-import { hallazgosCrm, inyectarMapa, urlEncabezados } from '../../../../Flujos/experimental/comun-sin-agente/construir-crm.mjs';
+import { hallazgosCrm, inyectarMapa, urlEncabezados } from '../../../../Flujos/src/modulos/crm/construir-crm.mjs';
 // @ts-expect-error el armador es un .mjs sin tipos
 import { CREDENCIAL_CRM, ES_RELE, NODOS_DE_CRM, anfitrionPermitido, guardias } from '../../../../Flujos/clientes/rroca-emma/construir.mjs';
 import { ANA, BETO, CARPETA, PRODUCCION, PRUEBA, SUSPENDIDO, crear, datos, hablar, mTexto, textos } from './mundo';

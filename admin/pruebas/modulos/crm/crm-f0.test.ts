@@ -13,7 +13,7 @@ import { compileFunction } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { GLOBALES_FUERA_DEL_SANDBOX } from '../../lib/flujo.ts';
 // @ts-expect-error módulo .mjs sin tipos
-import { hallazgosCrm, injertarCrm, inyectarMapa, MARCA_MAPA, NODO_ENCABEZADOS, ramaCrm, rangoEncabezados, rutasPaqueteCrmSenales, urlEncabezados } from '../../../../Flujos/experimental/comun-sin-agente/construir-crm.mjs';
+import { hallazgosCrm, injertarCrm, inyectarMapa, MARCA_MAPA, NODO_ENCABEZADOS, ramaCrm, rangoEncabezados, rutasPaqueteCrmSenales, urlEncabezados } from '../../../../Flujos/src/modulos/crm/construir-crm.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const RAIZ = join(AQUI, '..', '..', '..', '..');

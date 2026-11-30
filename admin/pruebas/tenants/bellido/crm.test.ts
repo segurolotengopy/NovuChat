@@ -13,7 +13,7 @@ import { compileFunction, runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error módulo .mjs sin tipos
-import { hallazgosCrm, inyectarMapa, validarMapaCrm } from '../../../../Flujos/experimental/comun-sin-agente/construir-crm.mjs';
+import { hallazgosCrm, inyectarMapa, validarMapaCrm } from '../../../../Flujos/src/modulos/crm/construir-crm.mjs';
 
 type J = Record<string, unknown>;
 interface Nodo { name: string; type: string; position: [number, number]; parameters: J; credentials?: J }

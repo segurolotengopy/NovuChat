@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { type Flujo, type J } from './lib/flujo';
 import type { Doble, ResultadoTurno } from './lib/n8n-de-mentira';
 // @ts-expect-error módulo .mjs sin tipos
-import { hallazgosCrm, inyectarMapa } from '../../Flujos/experimental/comun-sin-agente/construir-crm.mjs';
+import { hallazgosCrm, inyectarMapa } from '../../Flujos/src/modulos/crm/construir-crm.mjs';
 import { NODOS_DEL_GUARDADO_SALIENTE } from '../../Flujos/src/core/sin-agente/guardado.mjs';
 import { AHORA, CLIENTE, estadoDe, boton, crear, editarJson, idDeBoton, leer, nodoDe, panel, texto, turno, verificarEnCopia, type Mundial } from './lib/venta-minima-mundo';
 import { respuestaDeIngesta } from './modulos/crm/ingesta-conversacion';

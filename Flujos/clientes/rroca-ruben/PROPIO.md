@@ -18,7 +18,7 @@ Armado: `node Flujos/clientes/rroca-ruben/construir.mjs` escribe `rroca-ruben.js
 | No repetir el texto (`ct*`) y la pregunta pendiente | `Flujos/src/core/texto/no-repetir.js` y `pregunta-pendiente.js` |
 | Medios: preparar transcripción, preparar imagen (con el reconocimiento por titular de la Consola) y medio no aceptado | `Flujos/src/core/medios/*.js`, byte a byte |
 | Guardado de medios (rama común) | `Flujos/src/core/sin-agente/guardado.mjs` |
-| miniCRM (8 nodos) | `Flujos/src/modulos/crm/` y `comun-sin-agente/construir-crm.mjs` (`ramaCrm`) |
+| miniCRM (8 nodos) | `Flujos/src/modulos/crm/` y `construir-crm.mjs` (`ramaCrm`), ambos en ese módulo |
 | Reglas del task runner de n8n sobre `$('…')` (`problemasDeReferencias`, `referenciasDeNodos`) | **viven en este `construir.mjs`** y los importan Antonio, las doctoras y Walisuma (no se mueven en este PR) |
 
 ## Común SIN fuente utilizable: copiado y declarado (HUECOS)

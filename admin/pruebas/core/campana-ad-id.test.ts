@@ -19,7 +19,7 @@ import { describe, expect, it } from 'vitest';
 import { type J, codigoDe, configBase, ejecutar, expresion, leerFlujo, nodo, plantilla } from '../lib/flujo.ts';
 import { ANA, AHORA as AHORA_MUNDO, crear, hablar, mTexto, panelOk } from '../tenants/walisuma/mundo';
 // @ts-expect-error módulo .mjs sin tipos
-import { inyectarMapa } from '../../../Flujos/experimental/comun-sin-agente/construir-crm.mjs';
+import { inyectarMapa } from '../../../Flujos/src/modulos/crm/construir-crm.mjs';
 
 const AD_A = '100000000000001';
 const AD_B = '100000000000002';
