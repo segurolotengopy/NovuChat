@@ -48,7 +48,11 @@ cliente tiene su flujo en `Flujos/clientes/<tenant>/` (regla completa en
 `tenants.md`, «El flujo de un cliente»): piezas propias declaradas en
 `PROPIO.md` más el **núcleo común obligatorio**, que se incluye desde core y
 módulos y nunca se copia. Lo que el registro y sus pruebas siguen haciendo
-cumplir es lo común; lo propio entra por su declaración.
+cumplir es lo común; lo propio entra por su declaración. **Desde el 29/11/2026
+(Andres) todo cliente usa la nueva arquitectura:** el código propio no es el
+punto de partida sino una excepción explícita, con tope por cliente en
+`docs/arquitectura/codigo-propio.json` (`codigo-propio.test.ts`; regla en
+`CLAUDE.md`).
 
 - **Compuerta parcial:** `admin/pruebas/core/nucleo-comun.test.ts` compara byte
   a byte los `.js` de `Flujos/clientes/<tenant>/` contra el homónimo de
