@@ -131,5 +131,25 @@ describe('B. ubicación y horario por código', () => {
       expect(JSON.stringify(t.mensajes)).not.toContain(MAPA);
     });
   }
+  // Datos del cliente con « y dirección/ubicación/horario»: responden como en main (la compuerta del PR 1194), nunca con la respuesta de la tienda.
+  const DATOS_DEL_CLIENTE = ['Te mando mi nombre y dirección', 'Te paso mi nombre y ubicación', 'mi dirección y ubicación', 'Ana Pérez y dirección', 'la dirección y horario de entrega', 'mi teléfono y dirección', 'Pedro Gómez y ubicación', 'mi nombre y horario', 'Rosa Quispe y mi dirección', 'mi cédula y mi horario', 'Juan y horario', 'te paso nombre y dirección'];
+  for (const frase of DATOS_DEL_CLIENTE) {
+    for (const [cuando, armado] of [['pedido vacío', false], ['pedido en armado', true]] as const) {
+      it(`NEGADO «${frase}» con ${cuando}: no antepone ni dispara la respuesta de la tienda`, () => {
+        const m = crear({ base: DATOS, modeloDice: modelo('Con gusto.') });
+        if (armado) hablar(m, ANA, mTexto('quiero la billetera'));
+        const t = hablar(m, ANA, mTexto(frase));
+        expect(JSON.stringify(t.mensajes)).not.toContain(HORARIO);
+        expect(JSON.stringify(t.mensajes)).not.toContain(DIR);
+        expect(JSON.stringify(t.mensajes)).not.toContain(MAPA);
+      });
+    }
+  }
+  it('NEGADO: en el paso de la ciudad, «La Paz, te paso mi nombre y ubicación» no guarda una ciudad alterada ni antepone la tienda', () => {
+    const m = pideCiudad();
+    const t = hablar(m, ANA, mTexto('La Paz, te paso mi nombre y ubicación'));
+    expect(ficha(m).entrega['ciudad'] ?? '').toBe('');
+    expect(JSON.stringify(t.mensajes)).not.toContain('Nos ubicamos');
+  });
   it('catalogoOk sigue disponible en el arnés (el catálogo no interviene)', () => { expect(typeof catalogoOk).toBe('function'); });
 });

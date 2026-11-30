@@ -1254,7 +1254,7 @@ function bmPideUbicacion(n, crudo, enCurso) {
 }
 // HORARIO DE LA TIENDA (25/11/2026): «horario», «¿a qué hora abren/cierran?», «¿hasta qué hora atienden?», «¿abren los domingos?». Mismas reglas que la ubicación: estrecho, sin cifras, sin las palabras de envío/entrega/pedido/pago
 // (`BM_UBI_GUARDA`: «¿a qué hora llega mi pedido?» no es del horario de la tienda), nunca «horario: …» (un dato del cliente) y con lo que rodea a la frase limitado a relleno, a los verbos de pedir y a días y momentos.
-const BM_HOR_RELLENO = new Set(Array.from(BM_UBI_RELLENO).concat(BM_UBI_PIDE.split('|').join(' ').split(' '), ['y', 'e', 'hoy', 'manana', 'domingo', 'domingos', 'sabado', 'sabados', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'feriado', 'feriados', 'todos', 'todas', 'dias', 'semana', 'fines', 'atencion', 'apertura', 'comercial', 'abierto', 'abiertos', 'abierta', 'abiertas', 'tambien', 'tarde', 'noche', 'mediodia', 'esta', 'estan', 'es', 'son', 'cual', 'cuales', 'tiene', 'tienen', 'atienden', 'atiende', 'abren', 'trabajan']));
+const BM_HOR_RELLENO = new Set(Array.from(BM_UBI_RELLENO).concat(BM_UBI_PIDE.split('|').join(' ').split(' '), ['y', 'e', 'hoy', 'manana', 'domingo', 'domingos', 'sabado', 'sabados', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'feriado', 'feriados', 'todos', 'todas', 'dias', 'semana', 'fines', 'atencion', 'apertura', 'comercial', 'abierto', 'abiertos', 'abierta', 'abiertas', 'tambien', 'tarde', 'noche', 'mediodia', 'esta', 'estan', 'es', 'son', 'cual', 'cuales', 'tiene', 'tienen', 'atienden', 'atiende', 'abren', 'trabajan', 'ubicacion', 'direccion']));
 const BM_HOR_FRASES = [
   /\ba que hora (?:abren|cierran|atienden|abre|cierra|atiende|se abre|se cierra|puedo ir|puedo pasar|puedo visitarlos|puedo recoger|estan abiertos|estan abiertas|trabajan|funcionan)\b/,
   /\b(?:hasta|desde) que hora (?:abren|atienden|cierran|estan|trabajan|funcionan|abre|atiende|cierra)\b/,
@@ -1283,7 +1283,7 @@ function bmPreguntaDeTienda(crudo, enCurso) {
   const base = String(crudo === undefined || crudo === null ? '' : crudo);
   // Se corta en puntuación, en COMA (séptima ronda: «pásenme la ubicación, quiero comprar una billetera») y en un « y » seguido de otra pregunta de tienda. Un tramo que termina en coma y es solo el sustantivo («Dirección, Av Sucre…») no es una pregunta:
   // sin un verbo de pedir ni un interrogativo, la coma lo une a lo que sigue (dato del cliente).
-  const trozos = base.split(/([?¿!.;\n,]+|\s+y\s+(?=(?:a qu[eé] hora|hasta qu[eé] hora|qu[eé] horario|el horario|d[oó]nde|c[oó]mo llego|la direcci[oó]n|la ubicaci[oó]n|su direcci[oó]n|su ubicaci[oó]n|en qu[eé] horarios?|en qu[eé] horas?|cu[aá]l es|su horario|horarios?|ubicaci[oó]n|direcci[oó]n)\b))/i);
+  const trozos = base.split(/([?¿!.;\n,]+|\s+y\s+(?=(?:a qu[eé] hora|hasta qu[eé] hora|qu[eé] horario|el horario|d[oó]nde|c[oó]mo llego|la direcci[oó]n|la ubicaci[oó]n|su direcci[oó]n|su ubicaci[oó]n|en qu[eé] horarios?|en qu[eé] horas?|cu[aá]l es)\b))/i);
   const frases = [];
   for (let i = 0; i < trozos.length; i += 2) {
     const texto = (trozos[i] || '').trim();
@@ -1298,7 +1298,7 @@ function bmPreguntaDeTienda(crudo, enCurso) {
     const fr = f.texto;
     const n = bmNorm(fr);
     let u = bmPideUbicacion(n, fr, enCurso);
-    let h = bmPideHorario(n, fr);
+    let h = bmPideHorario(n, fr); if (h && /\b(?:ubicacion|direccion)\b/.test(n)) u = true;   // «ubicación y horario»: se contestan las dos
     if (f.coma && !PIDE_ALGO.test(n)) { u = false; h = false; }
     if (u) ubicacion = true;
     if (h) horario = true;
