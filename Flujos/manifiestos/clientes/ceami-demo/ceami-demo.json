@@ -18,6 +18,10 @@
   "marcadoresPropios": {
     "REEMPLAZAR_RUTA_CARRITO": "REEMPLAZAR_RUTA_CARRITO_CEAMI_DEMO"
   },
+  "credenciales": {
+    "httpHeaderAuth|Cierres NovuChat B (auto)": "Cierres CEAMI demo (auto)",
+    "whatsAppApi|WhatsApp account 2": "WhatsApp CEAMI demo"
+  },
   "codigo": {
     "Evento del receptor": "core/receptor/evento-como-trigger.js"
   },

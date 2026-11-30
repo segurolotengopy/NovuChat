@@ -15,7 +15,7 @@ Pruebas: `admin/pruebas/venta-minima-*.test.ts` y `admin/pruebas/tenants/qtaco/`
 | Respuesta coherente, baja, identidad y párrafos | `Flujos/src/core/conversacion/` y `Flujos/src/core/texto/` |
 | Catálogo: lista, intención y botón (28/11/2026; marca `+catalogo`, sin copiar) | `Flujos/src/core/sin-agente/mensajes.js` (`cm*`), `Flujos/src/modulos/productos/lista-de-catalogo.js` y `intencion-de-catalogo.js`, `Flujos/src/modulos/catalogo-web/boton-del-catalogo.js`, y desde el 29/11/2026 `Flujos/src/modulos/productos/palabra-tolerante.js` (`pt*`, erratas de un plato) |
 | QR del pedido y anuncio por titular | `Flujos/src/modulos/pedidos/qr-del-pedido.js`, `Flujos/src/core/medios/anuncio-por-titular.js` |
-| miniCRM | `Flujos/experimental/comun-sin-agente/construir-crm.mjs` (proveedor que se queda en `experimental/`) |
+| miniCRM | `Flujos/src/modulos/crm/construir-crm.mjs` (el armador subió al módulo en la Etapa 1b) |
 
 ## Propio
 

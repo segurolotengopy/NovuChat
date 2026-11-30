@@ -82,10 +82,16 @@ const modeloCeami = (t: string): string => {
 };
 
 describe('Los datos de CEAMI: solo datos, por el lector común', () => {
-  it('el flujo de CEAMI es el lienzo del Demo B (106 nodos): solo cambian «Config base» y los marcadores PROPIOS de la entrada del receptor', () => {
+  it('el flujo de CEAMI es el lienzo del Demo B (106 nodos): solo cambian «Config base», los marcadores PROPIOS de la entrada del receptor y los nombres de las credenciales', () => {
     expect(CEAMI.nodes).toHaveLength(106);
-    const distintos = CEAMI.nodes.filter((n, i) => JSON.stringify(n) !== JSON.stringify(LIENZO.nodes[i])).map((n) => n.name);
+    // Los nombres de credencial son propios por manifiesto (clave `credenciales`, 30/11/2026): se comparan aparte.
+    const sinNombresDeCredencial = (n: unknown) => JSON.stringify(n, (k, v) => (k === 'credentials' ? Object.keys(v as J) : v));
+    const distintos = CEAMI.nodes.filter((n, i) => sinNombresDeCredencial(n) !== sinNombresDeCredencial(LIENZO.nodes[i])).map((n) => n.name);
     expect(distintos).toEqual(['Entrega del receptor', 'Verificar firma con el receptor', 'Config base', 'Carrito del catálogo']);
+    const nombresDeCredencial = (x: typeof CEAMI) => new Set(x.nodes.flatMap((n) => Object.values(((n as J)['credentials'] ?? {}) as Record<string, { name?: string }>).map((c) => c.name ?? '')));
+    expect([...nombresDeCredencial(CEAMI)].sort()).toEqual(['', 'Cierres CEAMI demo (auto)', 'WhatsApp CEAMI demo']);
+    // NIEGA: ninguna credencial del Demo B (ingesta ni WhatsApp) queda en CEAMI.
+    expect([...nombresDeCredencial(LIENZO)].sort()).toEqual(['', 'Cierres NovuChat B (auto)', 'WhatsApp account 2']);
     // La ruta del carrito es PROPIA (dos flujos vivos no comparten la ruta de un webhook).
     expect(String((nodo(CEAMI, 'Carrito del catálogo').parameters as J)['path'])).toBe('REEMPLAZAR_RUTA_CARRITO_CEAMI_DEMO');
     expect(JSON.stringify(CEAMI.connections)).toBe(JSON.stringify(LIENZO.connections));

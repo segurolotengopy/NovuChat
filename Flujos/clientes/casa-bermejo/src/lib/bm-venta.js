@@ -247,12 +247,12 @@ function bmNombreRechazado(t, vendibles) {
 }
 // El texto libre que se guarda TAL CUAL (la ciudad, la aclaración): una línea, con al menos una letra, de 2 a `max` caracteres, que no sea una palabra de control ni la elección del modo.
 // No hay listas de ciudades ni de flotas: lo que el cliente escribe cuando el código se lo pidió es lo que se guarda.
-function bmTextoLibreValido(texto, max) {
+function bmTextoLibreValido(texto, max, esCiudad) {
   const t = cbLinea(String(texto === undefined || texto === null ? '' : texto), 1500).replace(/\s+/g, ' ').trim();
   if (t.length < 2 || t.length > max || !/\p{L}/u.test(t)) return '';
   // Un número largo (un documento, un teléfono, un NIT) no se guarda en un texto libre.
   if (/\d[\d .-]{4,}\d/.test(t)) return '';
-  if (bmEsControl(t) || bmFraseDeModo(t, true) !== '') return '';
+  if (bmEsControl(t) || (esCiudad !== false && bmFraseDeModo(t, true) !== '')) return '';   // la frase de modo («envío», «retiro») solo descarta una CIUDAD: en la aclaración del envío es el contenido
   return t;
 }
 // LA CIUDAD Y LA ACLARACIÓN OPCIONAL de UN mismo mensaje (decisión de Andres, «Intermedio», 26/11/2026). La aclaración es lo que viene DESPUÉS de la ciudad, separado por coma, punto y coma o salto de línea, o desde la primera palabra «oficina», «agencia» o «sucursal».
@@ -263,9 +263,9 @@ const BM_RE_NUCLEO_ENVIO = new RegExp('\\b' + BM_NUCLEO_ENVIO + '\\b');
 function bmCiudadYAclaracion(texto, vendibles) {
   const crudo = String(texto === undefined || texto === null ? '' : texto).replace(/\r/g, '');
   const valido = (t, esCiudad) => {
-    const v = bmTextoLibreValido(t, 120);
-    // La aclaración no se cruza con el catálogo («oficina Zona Sur» comparte la palabra «oficina» con un área del catálogo); la ciudad sí.
-    if (v === '' || bmNombreRechazado(v, esCiudad ? vendibles : undefined)) return '';
+    const v = bmTextoLibreValido(t, 120, esCiudad);
+    // La aclaración pasa por las intenciones (pago, persona, descuento…) pero NO por las palabras del modo de entrega («envio por flota» es justo lo que se aclara) ni por el catálogo; la ciudad conserva todas sus reglas.
+    if (v === '' || bmNombreRechazado(esCiudad ? v : bmNorm(v).replace(/\b(?:envios?|recoger|recojo|retiro|retirar)\b/g, ' '), esCiudad ? vendibles : undefined)) return '';
     if (!esCiudad) return v;
     // Una ciudad no lleva cifras ni la palabra del modo de entrega, y una sola palabra que es el rótulo de un dato del flujo («Departamento», «Provincia», «Ciudad:») no es una ciudad (la tabla `BM_RE_DATO_PEDIDO` ya existe).
     const n = bmNorm(v);
@@ -1254,7 +1254,7 @@ function bmPideUbicacion(n, crudo, enCurso) {
 }
 // HORARIO DE LA TIENDA (25/11/2026): «horario», «¿a qué hora abren/cierran?», «¿hasta qué hora atienden?», «¿abren los domingos?». Mismas reglas que la ubicación: estrecho, sin cifras, sin las palabras de envío/entrega/pedido/pago
 // (`BM_UBI_GUARDA`: «¿a qué hora llega mi pedido?» no es del horario de la tienda), nunca «horario: …» (un dato del cliente) y con lo que rodea a la frase limitado a relleno, a los verbos de pedir y a días y momentos.
-const BM_HOR_RELLENO = new Set(Array.from(BM_UBI_RELLENO).concat(BM_UBI_PIDE.split('|').join(' ').split(' '), ['y', 'e', 'hoy', 'manana', 'domingo', 'domingos', 'sabado', 'sabados', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'feriado', 'feriados', 'todos', 'todas', 'dias', 'semana', 'fines', 'atencion', 'apertura', 'comercial', 'abierto', 'abiertos', 'abierta', 'abiertas', 'tambien', 'tarde', 'noche', 'mediodia', 'esta', 'estan', 'es', 'son', 'cual', 'cuales', 'tiene', 'tienen']));
+const BM_HOR_RELLENO = new Set(Array.from(BM_UBI_RELLENO).concat(BM_UBI_PIDE.split('|').join(' ').split(' '), ['y', 'e', 'hoy', 'manana', 'domingo', 'domingos', 'sabado', 'sabados', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'feriado', 'feriados', 'todos', 'todas', 'dias', 'semana', 'fines', 'atencion', 'apertura', 'comercial', 'abierto', 'abiertos', 'abierta', 'abiertas', 'tambien', 'tarde', 'noche', 'mediodia', 'esta', 'estan', 'es', 'son', 'cual', 'cuales', 'tiene', 'tienen', 'atienden', 'atiende', 'abren', 'trabajan', 'ubicacion', 'direccion']));
 const BM_HOR_FRASES = [
   /\ba que hora (?:abren|cierran|atienden|abre|cierra|atiende|se abre|se cierra|puedo ir|puedo pasar|puedo visitarlos|puedo recoger|estan abiertos|estan abiertas|trabajan|funcionan)\b/,
   /\b(?:hasta|desde) que hora (?:abren|atienden|cierran|estan|trabajan|funcionan|abre|atiende|cierra)\b/,
@@ -1283,7 +1283,7 @@ function bmPreguntaDeTienda(crudo, enCurso) {
   const base = String(crudo === undefined || crudo === null ? '' : crudo);
   // Se corta en puntuación, en COMA (séptima ronda: «pásenme la ubicación, quiero comprar una billetera») y en un « y » seguido de otra pregunta de tienda. Un tramo que termina en coma y es solo el sustantivo («Dirección, Av Sucre…») no es una pregunta:
   // sin un verbo de pedir ni un interrogativo, la coma lo une a lo que sigue (dato del cliente).
-  const trozos = base.split(/([?¿!.;\n,]+|\s+y\s+(?=(?:a qu[eé] hora|hasta qu[eé] hora|qu[eé] horario|el horario|d[oó]nde|c[oó]mo llego|la direcci[oó]n|la ubicaci[oó]n|su direcci[oó]n|su ubicaci[oó]n|en qu[eé] horarios?|en qu[eé] horas?)\b))/i);
+  const trozos = base.split(/([?¿!.;\n,]+|\s+y\s+(?=(?:a qu[eé] hora|hasta qu[eé] hora|qu[eé] horario|el horario|d[oó]nde|c[oó]mo llego|la direcci[oó]n|la ubicaci[oó]n|su direcci[oó]n|su ubicaci[oó]n|en qu[eé] horarios?|en qu[eé] horas?|cu[aá]l es)\b))/i);
   const frases = [];
   for (let i = 0; i < trozos.length; i += 2) {
     const texto = (trozos[i] || '').trim();
@@ -1298,7 +1298,7 @@ function bmPreguntaDeTienda(crudo, enCurso) {
     const fr = f.texto;
     const n = bmNorm(fr);
     let u = bmPideUbicacion(n, fr, enCurso);
-    let h = bmPideHorario(n, fr);
+    let h = bmPideHorario(n, fr); if (h && /\b(?:ubicacion|direccion)\b/.test(n)) u = true;   // «ubicación y horario»: se contestan las dos
     if (f.coma && !PIDE_ALGO.test(n)) { u = false; h = false; }
     if (u) ubicacion = true;
     if (h) horario = true;
