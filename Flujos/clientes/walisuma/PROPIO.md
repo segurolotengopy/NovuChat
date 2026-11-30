@@ -10,12 +10,12 @@ Pruebas: `admin/pruebas/tenants/walisuma/` — `armado.test.ts` (64 y 59 nodos, 
 | Pieza | Fuente |
 |---|---|
 | Entrada verificada del receptor (6 nodos: Entrega del receptor, Verificar firma con el receptor, ¿Firma válida?, Aceptar (200), Rechazar (401), Descartar repetidos) | `Flujos/src/core/receptor/entrada-del-receptor.plantilla.json` (core, PR-7), leídos POR NOMBRE por `construir.mjs`; `--verificar` falla si difieren (id, posición y notas incluidos) |
-| Cobro (`cb*`), avisos (`av*`) y motor de la conversación (`vd*`) | `Flujos/experimental/venta-digital/src/{cobro,avisos,conversacion}.js`, librerías de todos los nodos `todo` |
+| Cobro (`cb*`), avisos (`av*`) y motor de la conversación (`vd*`) | `Flujos/src/modulos/venta-digital/{cobro,avisos,conversacion}.js`, librerías de todos los nodos `todo` |
 | Mensajes de WhatsApp (`cm*`) | `Flujos/src/core/sin-agente/mensajes.js`, paquete `mensajes`, solo en «Armar mensajes» |
 | Cadena de envío (¿Enviar de verdad?, Enviar a WhatsApp, ¿Falló el envío?, Enviar respaldo, ¿Reportar? y Reportar mensaje (saliente)) | `Flujos/src/core/sin-agente/envio.mjs`, `injertar()` desde `construir.mjs`; «¿Meta aceptó?» solo reencamina una conexión |
 | Armador (plantilla + código → JSON, `--verificar`) | `Flujos/src/core/sin-agente/construir.mjs` (`leerProyecto`, `armarVariante`) |
 | Medios: transcripción, imagen (con las campañas por titular) y medio no aceptado | `Flujos/src/core/medios/{preparar-transcripcion,anuncio-por-titular+preparar-imagen,medio-no-aceptado}.js`, **byte a byte** |
-| Nodos neutros: Carga de entrada, Config del negocio, Normalizar entrada, Puerta del turno, Resumen del turno, y `_comun.js` | `Flujos/experimental/venta-digital/src/nodos/` (ver abajo): subidos NEUTRALIZADOS desde la versión de «El Puente»; la de Antonio no se tocó ni se republicó |
+| Nodos neutros: Carga de entrada, Config del negocio, Normalizar entrada, Puerta del turno, Resumen del turno, y `_comun.js` | cuatro en `Flujos/src/core/sin-agente/` y `Flujos/src/modulos/venta-digital/nodos/` (Resumen del turno y `_comun.js`) (ver abajo): subidos NEUTRALIZADOS desde la versión de «El Puente»; la de Antonio no se tocó ni se republicó |
 | Reglas del task runner sobre las referencias `$('…')` | `rroca-ruben/construir.mjs`, **importada** (`problemasDeReferencias`) |
 
 ### Los nodos neutros y su diferencia con la versión de Antonio (cada una, declarada y probada en `neutros.test.ts`)
@@ -133,7 +133,7 @@ Un QR abierto cuyo pedido cambia (diga o no «pagar») cierra el cobro (`cobro_c
 
 ## El Gmail de Antonio (10/11/2026): Walisuma NO lo adopta
 
-El pedido del Gmail tras una venta confirmada es propio de Antonio (y de Rubén). Cambió en Antonio los nodos `normalizar-entrada` y `resumen-del-turno`, de los que `neutros.test.ts` guarda la huella del origen; solo se actualizó esa huella del origen. Los nodos neutros de `venta-digital/src/nodos/` y todos los nodos de Walisuma quedan como estaban.
+El pedido del Gmail tras una venta confirmada es propio de Antonio (y de Rubén). Cambió en Antonio los nodos `normalizar-entrada` y `resumen-del-turno`, de los que `neutros.test.ts` guarda la huella del origen; solo se actualizó esa huella del origen. Los nodos neutros de `Flujos/src/modulos/venta-digital/nodos/` y todos los nodos de Walisuma quedan como estaban.
 
 ## Baja por texto (13/11/2026)
 La baja («no me escribas más») usa la pieza común `Flujos/src/core/conversacion/baja.js` (`bj*`), incluida byte a byte: un texto fijo de confirmación, sin modelo ni aviso, solo con texto escrito (la misma fuente que marca `no_contactar` en «Reportar mensaje (entrante)»). 0 mensajes agregados, 0 nodos.

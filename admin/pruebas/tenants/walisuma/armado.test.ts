@@ -188,7 +188,7 @@ describe('prohibición 7 y rutas de webhook', () => {
       expect((f.nodes as J[]).some((n) => String(n['type']).includes('whatsAppTrigger'))).toBe(false);
       expect(JSON.stringify(f)).not.toMatch(/subscriptions|subscribed_apps/i);
     }
-    const propios = [join(CARPETA, 'src/lib/wl.js'), join(CARPETA, 'src/nodos/armar-mensajes.js'), join(CARPETA, 'flujo.plantilla.json'), ...readdirSync(join(FLUJOS, 'venta-digital/src/nodos')).map((x) => join(FLUJOS, 'venta-digital/src/nodos', x))];
+    const propios = [join(CARPETA, 'src/lib/wl.js'), join(CARPETA, 'src/nodos/armar-mensajes.js'), join(CARPETA, 'flujo.plantilla.json'), ...readdirSync(join(FLUJOS, '../src/modulos/venta-digital/nodos')).map((x) => join(FLUJOS, '../src/modulos/venta-digital/nodos', x))];
     for (const r of propios) expect(leer(r), r).not.toMatch(/subscriptions|subscribed_apps|whatsAppTrigger/i);
   });
   it('NEGADO: agregar un WhatsApp Trigger o mencionar `subscribed_apps` viola la guardia', () => {
@@ -216,29 +216,32 @@ describe('prohibición 7 y rutas de webhook', () => {
 describe('lo incluido es byte a byte igual a su fuente', () => {
   const codigo = (f: Flujo, n: string): string => String((nodo(f, n)['parameters'] as J)['jsCode']);
   const fuente = (r: string): string => leer(join(FLUJOS, r)).trimEnd();
-  const LIBS = ['venta-digital/src/cobro.js', 'venta-digital/src/diferencias.js', 'venta-digital/src/avisos.js', 'venta-digital/src/conversacion.js', 'venta-digital/src/carrito.js', '../src/modulos/pedidos/confirmar-pedido.js', '../clientes/walisuma/src/lib/wl.js', '../clientes/walisuma/src/lib/wl-venta.js'];
+  // Los cuatro nodos neutros viven en core (la copia de experimental se borró en la Etapa 1a); `resumen-del-turno` es del módulo.
+  const CARPETA_NEUTRO: Record<string, string> = { 'carga-de-entrada': '../src/core/sin-agente/turno/', 'puerta-del-turno': '../src/core/sin-agente/turno/', 'config-del-negocio': '../src/core/sin-agente/venta-digital/', 'normalizar-entrada': '../src/core/sin-agente/venta-digital/' };
+  const rutaNeutro = (a: string): string => `${CARPETA_NEUTRO[a] ?? '../src/modulos/venta-digital/nodos/'}${a}.js`;
+  const LIBS = ['../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/pedidos/confirmar-pedido.js', '../clientes/walisuma/src/lib/wl.js', '../clientes/walisuma/src/lib/wl-venta.js'];
   it('los módulos comunes de medios, tal cual de Flujos/src/core/medios', () => {
     const medios = join(RAIZ, 'Flujos/src/core/medios');
     expect(codigo(PRODUCCION, 'Preparar transcripción')).toBe(leer(join(medios, 'preparar-transcripcion.js')).trimEnd() + '\n');
     expect(codigo(PRODUCCION, 'Medio no aceptado')).toBe(leer(join(medios, 'medio-no-aceptado.js')).trimEnd() + '\n');
     expect(codigo(PRODUCCION, 'Preparar imagen')).toBe([leer(join(medios, 'anuncio-por-titular.js')).trimEnd(), leer(join(medios, 'preparar-imagen.js')).trimEnd()].join('\n\n') + '\n');
   });
-  it('los nodos comunes neutros: librerías + _comun + el nodo de venta-digital/src/nodos, sin una edición', () => {
+  it('los nodos comunes neutros: librerías + _comun + el nodo neutro (core o src/modulos/venta-digital/nodos), sin una edición', () => {
     const libs = LIBS.map(fuente);
-    const comun = fuente('venta-digital/src/nodos/_comun.js');
+    const comun = fuente('../src/modulos/venta-digital/nodos/_comun.js');
     const pares: [string, string][] = [['Carga de entrada', 'carga-de-entrada'], ['Config del negocio', 'config-del-negocio'], ['Normalizar entrada', 'normalizar-entrada'], ['Puerta del turno', 'puerta-del-turno'], ['Resumen del turno', 'resumen-del-turno']];
     for (const f of [PRODUCCION, PRUEBA]) {
       // «Carga de entrada» lleva ANTEPUESTA la rama del carrito del catálogo web (módulo catalogo-web); el código común del core va después, sin una edición.
-      for (const [n, a] of pares) expect(codigo(f, n), n).toBe([...libs, comun, n === 'Carga de entrada' ? cargaConCarrito(fuente(`venta-digital/src/nodos/${a}.js`)) : fuente(`venta-digital/src/nodos/${a}.js`)].join('\n\n') + '\n');
+      for (const [n, a] of pares) expect(codigo(f, n), n).toBe([...libs, comun, n === 'Carga de entrada' ? cargaConCarrito(fuente(rutaNeutro(a))) : fuente(rutaNeutro(a))].join('\n\n') + '\n');
     }
   });
   it('«Armar mensajes»: librerías + _comun + los constructores de mensajes comunes + su código', () => {
     const libs = LIBS.map(fuente);
-    const esperado = [...libs, fuente('venta-digital/src/nodos/_comun.js'), fuente('../src/core/sin-agente/mensajes.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/modulos/pedidos/qr-del-pedido.js'), fuente('../src/core/conversacion/baja.js'), fuente('../clientes/walisuma/src/nodos/armar-mensajes.js')].join('\n\n') + '\n';
+    const esperado = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/sin-agente/mensajes.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/modulos/pedidos/qr-del-pedido.js'), fuente('../src/core/conversacion/baja.js'), fuente('../clientes/walisuma/src/nodos/armar-mensajes.js')].join('\n\n') + '\n';
     expect(codigo(PRODUCCION, 'Armar mensajes')).toBe(esperado);
-    const avisos = [...libs, fuente('venta-digital/src/nodos/_comun.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/modulos/pedidos/aviso-plantilla.js'), fuente('../clientes/walisuma/src/nodos/armar-avisos.js')].join('\n\n') + '\n';
+    const avisos = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/modulos/pedidos/aviso-plantilla.js'), fuente('../clientes/walisuma/src/nodos/armar-avisos.js')].join('\n\n') + '\n';
     expect(codigo(PRODUCCION, 'Armar avisos')).toBe(avisos);
-    for (const [n, a] of [['Decidir turno', 'decidir-turno'], ['Interpretar lectura', 'interpretar-lectura']] as const) expect(codigo(PRODUCCION, n), n).toBe([...libs, fuente('venta-digital/src/nodos/_comun.js'), ...(n === 'Decidir turno' ? [fuente('../src/core/conversacion/baja.js'), fuente('../src/core/medios/anuncio-por-titular.js'), fuente('../src/modulos/pedidos/leer-imagen.js')] : []), fuente(`../clientes/walisuma/src/nodos/${a}.js`)].join('\n\n') + '\n');
+    for (const [n, a] of [['Decidir turno', 'decidir-turno'], ['Interpretar lectura', 'interpretar-lectura']] as const) expect(codigo(PRODUCCION, n), n).toBe([...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), ...(n === 'Decidir turno' ? [fuente('../src/core/conversacion/baja.js'), fuente('../src/core/medios/anuncio-por-titular.js'), fuente('../src/modulos/pedidos/leer-imagen.js')] : []), fuente(`../clientes/walisuma/src/nodos/${a}.js`)].join('\n\n') + '\n');
   });
   it('«Guardar comprobante» es el de Antonio (commit 7188637c), tal cual: huella fijada del nodo entero', () => {
     // La plantilla lleva la credencial como `@@cred:ingesta`; el armado la sustituye por el nombre del dato. Se vuelve a la forma de la plantilla antes de la huella.

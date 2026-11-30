@@ -225,7 +225,7 @@ describe('errorWorkflow por nombre', () => {
       cpSync(join(REPO, 'Flujos'), join(copia, 'Flujos'), { recursive: true });
       cpSync(join(REPO, 'admin', 'scripts', 'datos', 'venta-minima'), join(copia, 'admin', 'scripts', 'datos', 'venta-minima'), { recursive: true });
       const armador = join(copia, 'Flujos', 'clientes', 'venta-minima', 'construir.mjs');
-      const verificar = () => spawnSync(process.execPath, [armador, '--verificar'], { encoding: 'utf8' });
+      const verificar = () => spawnSync(process.execPath, [armador, '--verificar'], { encoding: 'utf8', env: entornoDelEmulador(undefined) });
       const bien = verificar();
       expect(bien.status, bien.stderr).toBe(0);
       const ruta = join(copia, 'Flujos', 'clientes', 'venta-minima', 'venta-minima.qtaco.json');

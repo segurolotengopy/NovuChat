@@ -222,14 +222,16 @@ describe('núcleo común: «Carga de entrada» y «Puerta del turno» de core (`
     expect(() => codigoDe(proyecto(join(TURNO, 'carga-de-entrada.js')), '@@comun>otro', 'n')).toThrow(/no declara el paquete/);
   });
 
-  it('las copias de src/nodos que se conservan (para las pruebas de huella) son idénticas a core', () => {
-    const core = (f: string) => readFileSync(join(TURNO, f), 'utf8');
-    for (const f of ['venta-digital']) {
-      expect(readFileSync(join(RAIZ_FLUJOS, 'experimental', f, 'src', 'nodos', 'carga-de-entrada.js'), 'utf8'), f).toBe(core('carga-de-entrada.js'));
+  // Las copias que se conservaban para las pruebas de huella ya no existen: la de `experimental/venta-digital` se borró en la
+  // Etapa 1a (los neutros viven en core) y las de rroca-* y doctoras se retiraron el 29/11/2026 con sus clientes dados de baja.
+  // Si una reaparece, la prueba obliga a decidir (y a compararla de nuevo contra core).
+  it('las copias de src/nodos que se conservaban para las pruebas de huella ya no existen', () => {
+    for (const f of ['venta-digital', '../clientes/rroca-antonio', '../clientes/rroca-ruben', '../clientes/rroca-emma', '../clientes/rroca-evy', 'doctoras']) {
+      for (const a of ['carga-de-entrada.js', 'puerta-del-turno.js']) {
+        expect(existsSync(join(RAIZ_FLUJOS, 'experimental', f, 'src', 'nodos', a)), `${f}/${a}`).toBe(false);
+      }
     }
-    for (const f of ['venta-digital']) {
-      expect(readFileSync(join(RAIZ_FLUJOS, 'experimental', f, 'src', 'nodos', 'puerta-del-turno.js'), 'utf8'), f).toBe(core('puerta-del-turno.js'));
-    }
+    expect(existsSync(join(TURNO, 'carga-de-entrada.js')) && existsSync(join(TURNO, 'puerta-del-turno.js'))).toBe(true);
   });
 });
 
@@ -245,12 +247,6 @@ describe('núcleo común: «Normalizar entrada» y «Config del negocio» de ven
       const js = codigoDe(proyecto(join(VD, archivo)), '@@comun>t', nodo);
       expect(hallazgosM4(flujoCon(nodoCode(nodo, js))), nodo).toEqual([]);
       expect(hallazgosM4(flujoCon(nodoCode(nodo, `${js.slice(0, -6)}X${js.slice(-5)}`))), nodo).toEqual([nodo]);
-    }
-  });
-
-  it('la copia de src/nodos de venta-digital (que leen pruebas de huella) es idéntica a core', () => {
-    for (const [, archivo] of CASOS) {
-      expect(readFileSync(join(RAIZ_FLUJOS, 'experimental', 'venta-digital', 'src', 'nodos', archivo), 'utf8'), archivo).toBe(readFileSync(join(VD, archivo), 'utf8'));
     }
   });
 

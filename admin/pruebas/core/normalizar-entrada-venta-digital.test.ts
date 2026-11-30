@@ -1,5 +1,5 @@
 /**
- * «NORMALIZAR ENTRADA» DE VENTA DIGITAL (`core/sin-agente/venta-digital/normalizar-entrada.js` y su copia de `experimental/venta-digital/src/nodos/`):
+ * «NORMALIZAR ENTRADA» DE VENTA DIGITAL (`core/sin-agente/venta-digital/normalizar-entrada.js`):
  *  - un mensaje `location` válido es conversación con `ubicacion: {lat, lng}`; si no es válido, `ubicacion: null` y sigue como «otro» (como siempre);
  *  - el `referral` publica `anuncioId`, `anuncioTitular` y `anuncioCuerpo`, recortados y saneados;
  *  - los campos nuevos existen SIEMPRE (vacíos o null): ningún consumidor que no los use cambia.
@@ -12,7 +12,7 @@ import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '../../../Flujos');
-const RUTAS = [join(RAIZ, 'src/core/sin-agente/venta-digital/normalizar-entrada.js'), join(RAIZ, 'experimental/venta-digital/src/nodos/normalizar-entrada.js')];
+const RUTAS = [join(RAIZ, 'src/core/sin-agente/venta-digital/normalizar-entrada.js')];
 type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const TENANT = {

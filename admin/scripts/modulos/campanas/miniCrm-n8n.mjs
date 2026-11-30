@@ -8,10 +8,10 @@
  *      (`--flujo-versionado`), nunca del código;
  *   2. de su nodo `Config base` se toman la planilla y la hoja, y de los nodos que usan `googleApi`, la credencial. Si hay más de una
  *      credencial distinta, falla con `credencial-ambigua`. NADA de eso se imprime ni se guarda;
- *   3. se CREA un flujo temporal (un «Schedule Trigger» cada minuto -> una llamada HTTP a la API de Sheets, `A<filaEncabezados>:<última>`
- *      con FORMATTED_VALUE; SIN webhook: no hay ningún endpoint expuesto) con `saveDataSuccessExecution: 'all'` para que n8n guarde la
+ *   3. se CREA un flujo temporal (un «Schedule Trigger» cada minuto -> el nodo NATIVO de Google Sheets 4.7 con la cuenta de servicio (como el flujo
+ *      vivo), `A<filaEncabezados>:<última>` con FORMATTED_VALUE, un ítem por fila con claves = títulos de columna; SIN webhook: no hay ningún endpoint expuesto) con `saveDataSuccessExecution: 'all'` para que n8n guarde la
  *      ejecución; se activa y se SONDEA `GET /executions?workflowId=<id>&includeData=true&limit=5` hasta que haya una ejecución con
- *      éxito (máximo 150 s). Los valores se leen de `data.resultData.runData['Leer'][0].data.main[0][0].json`. Después se BORRAN las
+ *      éxito (máximo 150 s). Los valores se leen de `data.resultData.runData['Leer'][0].data.main[0]` (un ítem por fila). Si la ejecución termina en error se imprime, saneado, el nodo y el mensaje de n8n. Después se BORRAN las
  *      ejecuciones del flujo (`DELETE /executions/{id}`, también si el parseo falla) para que la hoja no quede guardada en n8n, y el flujo
  *      se desactiva y se BORRA en `finally` y ante SIGINT/SIGTERM. Nunca se imprimen datos de la hoja ni secretos;
  *   4. las columnas se mapean por su TÍTULO contra `crm.columnas`: si un título no coincide, falla con `encabezados` (nunca se
@@ -103,9 +103,12 @@ export function comprobarEntornoDeN8n(entornoDelProyecto, envDeN8n) {
   return { ok: true };
 }
 
-/** El flujo temporal: Schedule Trigger (cada minuto) -> GET a la API de Sheets. Solo lee. Guarda la ejecución (se borra tras leerla). Sin webhook. */
+/**
+ * El flujo temporal: Schedule Trigger (cada minuto) -> nodo NATIVO de Google Sheets (el mismo tipo, versión y autenticación por cuenta de
+ * servicio que los nodos «Leer IDs de la planilla» y «Buscar teléfono en planilla» del flujo vivo del chat). Solo LEE. Guarda la ejecución
+ * (se borra tras leerla). Sin webhook. El nodo trata la primera fila del rango (`A<fila>:<última>`) como encabezados y devuelve un ítem por fila.
+ */
 export function flujoTemporal({ planillaId, hoja, credencial, fila, ultima, nombre = NOMBRE_TEMPORAL }) {
-  const rango = encodeURIComponent(`'${hoja}'!A${fila}:${ultima}`);
   return {
     name: nombre,
     nodes: [
@@ -114,10 +117,15 @@ export function flujoTemporal({ planillaId, hoja, credencial, fila, ultima, nomb
         parameters: { rule: { interval: [{ field: 'minutes', minutesInterval: 1 }] } },
       },
       {
-        id: 'leer', name: NODO_LECTURA, type: 'n8n-nodes-base.httpRequest', typeVersion: 4.2, position: [240, 0], credentials: { googleApi: credencial },
+        id: 'leer', name: NODO_LECTURA, type: 'n8n-nodes-base.googleSheets', typeVersion: 4.7, position: [240, 0], credentials: { googleApi: credencial },
         parameters: {
-          authentication: 'predefinedCredentialType', nodeCredentialType: 'googleApi', options: { timeout: 30000 },
-          method: 'GET', url: `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(planillaId)}/values/${rango}?valueRenderOption=FORMATTED_VALUE`,
+          authentication: 'serviceAccount', resource: 'sheet', operation: 'read',
+          documentId: { __rl: true, mode: 'id', value: planillaId },
+          sheetName: { __rl: true, mode: 'name', value: hoja },
+          options: {
+            dataLocationOnSheet: { values: { rangeDefinition: 'specifyRangeA1', range: `A${fila}:${ultima}` } },
+            outputFormatting: { values: { general: 'FORMATTED_VALUE', date: 'FORMATTED_STRING' } },
+          },
         },
       },
     ],
@@ -126,26 +134,50 @@ export function flujoTemporal({ planillaId, hoja, credencial, fila, ultima, nomb
   };
 }
 
-/** El cuerpo de la respuesta de Sheets dentro de una ejecución de n8n (`runData[Leer][0].data.main[0][0].json`). Lanza sin imprimir datos. */
-export function cuerpoDeLaEjecucion(ejecucion) {
+const datosDeLaEjecucion = (ejecucion) => {
   let datos = ejecucion?.data;
-  if (typeof datos === 'string') { try { datos = JSON.parse(datos); } catch { throw falla('n8n-ejecucion-ilegible', 'los datos de la ejecución no son JSON'); } }
-  const json = datos?.resultData?.runData?.[NODO_LECTURA]?.[0]?.data?.main?.[0]?.[0]?.json;
-  if (typeof json !== 'object' || json === null) throw falla('n8n-ejecucion-sin-datos', 'la ejecución no trae la salida del nodo de lectura');
-  return json;
+  if (typeof datos === 'string') { try { datos = JSON.parse(datos); } catch { return null; } }
+  return typeof datos === 'object' && datos !== null ? datos : null;
+};
+
+/** Los ítems que devolvió el nodo de lectura (`runData[Leer][0].data.main[0]`, uno por fila), como array de `json`. Lanza sin imprimir datos. */
+export function cuerpoDeLaEjecucion(ejecucion) {
+  const datos = datosDeLaEjecucion(ejecucion);
+  if (datos === null && typeof ejecucion?.data === 'string') throw falla('n8n-ejecucion-ilegible', 'los datos de la ejecución no son JSON');
+  const items = datos?.resultData?.runData?.[NODO_LECTURA]?.[0]?.data?.main?.[0];
+  if (!Array.isArray(items)) throw falla('n8n-ejecucion-sin-datos', 'la ejecución no trae la salida del nodo de lectura');
+  return items.map((i) => i?.json).filter((j) => typeof j === 'object' && j !== null);
 }
 
-/** Las filas (solo texto) con las columnas por TÍTULO. Lanza `encabezados` si algún título no está en su letra. */
-export function filasDeLaRespuesta(cuerpo, columnas) {
-  const valores = Array.isArray(cuerpo?.values) ? cuerpo.values : null;
-  if (valores === null || valores.length === 0 || !Array.isArray(valores[0])) throw falla('encabezados', 'la hoja no devolvió encabezados');
-  const idx = (c) => c.letra.charCodeAt(0) - 65;
+/** Saneo de un texto de error de n8n: URL -> «<url>», 8+ dígitos y tokens de 25+ caracteres -> «…», máximo 300 caracteres. */
+export function sanearTextoDeError(texto) {
+  return String(texto ?? '')
+    .replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, '<url>')
+    .replace(/\d{8,}/g, '…')
+    .replace(/[A-Za-z0-9_-]{25,}/g, '…')
+    .replace(/\s+/g, ' ')
+    .slice(0, 300);
+}
+
+/** El nodo que falló y el mensaje de n8n, saneados, para el aviso. Nunca incluye datos de la hoja, cabeceras ni claves. */
+export function diagnosticoDeLaEjecucion(ejecucion) {
+  const r = datosDeLaEjecucion(ejecucion)?.resultData;
+  const err = r?.error;
+  const nodo = err?.node?.name ?? r?.lastNodeExecuted;
+  const partes = [err?.message, err?.description].filter((x) => typeof x === 'string' && x !== '');
+  return `nodo «${typeof nodo === 'string' ? sanearTextoDeError(nodo) : 'desconocido'}»: ${partes.length ? sanearTextoDeError(partes.join(' — ')) : 'sin mensaje'}`;
+}
+
+/** Las filas (solo texto) con las columnas por TÍTULO. Lanza `hoja-vacia` sin ítems y `encabezados` si el primero no trae algún título. */
+export function filasDeLaRespuesta(items, columnas) {
+  if (!Array.isArray(items) || items.length === 0) throw falla('hoja-vacia', 'la hoja no devolvió filas: no se pueden verificar los encabezados');
+  const primero = items[0];
   for (const c of Object.values(columnas)) {
-    if (valores[0][idx(c)] !== c.titulo) throw falla('encabezados', 'los encabezados de la hoja no coinciden con el mapa crm');
+    if (typeof primero !== 'object' || primero === null || !Object.prototype.hasOwnProperty.call(primero, c.titulo)) throw falla('encabezados', 'los encabezados de la hoja no coinciden con el mapa crm');
   }
   const texto = (v) => (v === undefined || v === null ? '' : String(v));
-  return valores.slice(1).filter(Array.isArray).map((f) => ({
-    telefono: texto(f[idx(columnas.telefono)]), fecha: texto(f[idx(columnas.fecha)]), etapa: texto(f[idx(columnas.etapaInicial)]),
+  return items.map((f) => ({
+    telefono: texto(f?.[columnas.telefono.titulo]), fecha: texto(f?.[columnas.fecha.titulo]), etapa: texto(f?.[columnas.etapaInicial.titulo]),
   }));
 }
 
@@ -293,12 +325,16 @@ export function crearLectorDeMiniCrmN8n({ envFile, nombreFlujo, crm, entorno }, 
           const e = await api('GET', `/executions?workflowId=${encodeURIComponent(id)}&includeData=true&limit=5`);
           if (!e.ok) throw falla(`n8n-ejecuciones-${e.estado}`, 'n8n no devolvió las ejecuciones del flujo temporal');
           const lista = Array.isArray(e.j?.data) ? e.j.data : [];
-          if (lista.some((x) => x?.status === 'error' || x?.status === 'crashed')) throw falla('n8n-ejecucion-con-error', 'la ejecución del flujo temporal terminó con error');
+          const fallida = lista.find((x) => x?.status === 'error' || x?.status === 'crashed');
+          if (fallida) {
+            // Diagnóstico saneado ANTES del borrado de la ejecución: solo nodo y mensaje de n8n, nunca datos de la hoja.
+            aviso(`La ejecución del flujo temporal terminó con error en el ${diagnosticoDeLaEjecucion(fallida)}`);
+            throw falla('n8n-ejecucion-con-error', 'la ejecución del flujo temporal terminó con error');
+          }
           const ok = lista.find((x) => x?.status === 'success');
           if (ok) leida = ok;
         }
-        const cuerpo = cuerpoDeLaEjecucion(leida);
-        return filasDeLaRespuesta(cuerpo, columnas);
+        return filasDeLaRespuesta(cuerpoDeLaEjecucion(leida), columnas);
       } finally {
         // Las ejecuciones guardadas llevan la hoja: se borran SIEMPRE, también si el parseo o la espera fallaron.
         if (id && !(await borrarEjecuciones(id))) {

@@ -1,7 +1,7 @@
 /**
  * NOMBRES ÚNICOS EN EL CÓDIGO COMÚN (dueña del core, 29/11/2026).
  *
- * Los archivos `.js` de `Flujos/src/` (y, mientras exista, `Flujos/experimental/venta-digital/src/`) se PEGAN uno detrás del
+ * Los archivos `.js` de `Flujos/src/` se PEGAN uno detrás del
  * otro dentro de un nodo Code de n8n. Si dos archivos declaran una función con el mismo nombre y un flujo los incluye en el
  * mismo nodo, la segunda declaración PISA a la primera sin error. Es un defecto silencioso, como el de `apPlantillaAviso`
  * (`core/conversacion/aviso-recepcion.js` con cuatro parámetros y `modulos/pedidos/aviso-plantilla.js` con uno).
@@ -12,8 +12,8 @@
  *  (c) una excepción no tiene motivo, o su vencimiento pasa del 31/01/2027.
  * Los `.mjs` no cuentan: son módulos del armado (tienen su propio ámbito) y no se pegan en un nodo.
  *
- * Sirve de red para la migración de Walisuma y Bermejo a `modulos/venta-digital/` (Etapa 1a): al mudar
- * `experimental/venta-digital/src` aparecen copias de nodos que ya viven en core; si alguna queda, esta prueba lo dice.
+ * Sirvió de red para la mudanza de `experimental/venta-digital/src` a `modulos/venta-digital/` (Etapa 1a): las copias de nodos
+ * que ya vivían en core se borraron, y las dos excepciones que las nombraban (`cnPrueba`, `cnValorDeMeta`) salieron de la lista.
  * Cada regla trae su contraprueba, sobre directorios temporales.
  */
 import { afterAll, describe, expect, it } from 'vitest';
@@ -22,14 +22,14 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { CARPETA_FLUJOS_DEL_REPO } from '../lib/flujos-de-cliente';
 
-/** Las raíces donde vive código común que se pega en nodos. `experimental/venta-digital/src` sale de aquí cuando se mude. */
-const RAICES = ['src', 'experimental/venta-digital/src'];
+/** Las raíces donde vive código común que se pega en nodos (desde la Etapa 1a, la venta digital está dentro de `src/modulos/`). */
+const RAICES = ['src'];
 const VENCE_MAXIMO = '2027-01-31';
 
 type Excepcion = { archivos: readonly string[]; motivo: string; vence: string };
 
 /**
- * DOS BIBLIOTECAS DISTINTAS CON EL MISMO PREFIJO `av`: los avisos de la venta digital (`experimental/venta-digital/src/avisos.js`,
+ * DOS BIBLIOTECAS DISTINTAS CON EL MISMO PREFIJO `av`: los avisos de la venta digital (`src/modulos/venta-digital/avisos.js`,
  * los incluyen Casa Bermejo y Walisuma) y los avisos al restaurante (`core/sin-agente/avisos.js`, los incluye
  * venta-minima de Q'Taco). Ningún flujo incluye las dos, así que hoy no se pisan; pero cuando la de venta
  * digital suba a `modulos/venta-digital/` el choque de nombres sigue. Se renombra la de venta digital en la Etapa 5 de la migración
@@ -43,25 +43,15 @@ const MOTIVO_AV = 'Dos bibliotecas distintas con el mismo prefijo (avisos de la 
 
 /**
  * Nombres repetidos DECLARADOS: nombre → los archivos (relativos a `Flujos/`) que lo declaran, el porqué y hasta cuándo.
- * SOLO BAJA. Medido el 29/11/2026 sobre main: 23 nombres en 4 parejas de archivos (`ascendientes` está en dos `.mjs` y no cuenta).
+ * SOLO BAJA. Medido el 29/11/2026 sobre main (menos las dos copias de nodos que se borraron en la Etapa 1a): 21 nombres en 3 parejas de archivos (`ascendientes` está en dos `.mjs` y no cuenta).
  */
 export const EXCEPCIONES: Record<string, Excepcion> = {
   ...Object.fromEntries(AV_DOS_BIBLIOTECAS.map((n) => [n, {
-    archivos: ['experimental/venta-digital/src/avisos.js', 'src/core/sin-agente/avisos.js'], motivo: MOTIVO_AV, vence: VENCE_MAXIMO,
+    archivos: ['src/modulos/venta-digital/avisos.js', 'src/core/sin-agente/avisos.js'], motivo: MOTIVO_AV, vence: VENCE_MAXIMO,
   }])),
   apPlantillaAviso: {
     archivos: ['src/core/conversacion/aviso-recepcion.js', 'src/modulos/pedidos/aviso-plantilla.js'],
     motivo: 'Defecto preexistente: firmas distintas. La canónica es la de core; la del módulo se renombra en la Etapa 5 de la migración de Walisuma (mueve los avisos), para no regenerar dos veces los JSON de Walisuma y Bermejo.',
-    vence: VENCE_MAXIMO,
-  },
-  cnPrueba: {
-    archivos: ['experimental/venta-digital/src/nodos/carga-de-entrada.js', 'src/core/sin-agente/turno/carga-de-entrada.js'],
-    motivo: 'Copia vieja del nodo en experimental: ningún flujo la incluye (todos usan la de core). Se borra en la Etapa 1a de la migración de venta digital.',
-    vence: VENCE_MAXIMO,
-  },
-  cnValorDeMeta: {
-    archivos: ['experimental/venta-digital/src/nodos/carga-de-entrada.js', 'src/core/sin-agente/turno/carga-de-entrada.js'],
-    motivo: 'Copia vieja del nodo en experimental: ningún flujo la incluye (todos usan la de core). Se borra en la Etapa 1a de la migración de venta digital.',
     vence: VENCE_MAXIMO,
   },
   limpiarRubro: {
@@ -166,7 +156,7 @@ describe('contrapruebas (directorios temporales)', () => {
     escribir('src/o.js', 'function zzSolo() {}\n');
     expect(repetidos(tmp, ['src']).has('zzSolo')).toBe(false);
   });
-  it('una raíz que no existe no rompe nada (cuando experimental/venta-digital se mude)', () => {
+  it('una raíz que no existe no rompe nada (una raíz ausente se ignora)', () => {
     expect(repetidos(tmp, ['no-existe']).size).toBe(0);
   });
 });

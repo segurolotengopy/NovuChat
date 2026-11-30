@@ -1,5 +1,5 @@
 /**
- * BASE COMÚN DE LAS VENTAS DIGITALES (`Flujos/experimental/venta-digital/`).
+ * BASE COMÚN DE LAS VENTAS DIGITALES (`Flujos/src/modulos/venta-digital/`).
  *
  * Tres garantías:
  *  1. Las copias de la primera venta digital (`cobro.js`, `avisos.js`) son exactamente «su cabecera + el cuerpo común».
@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { cargarFuente } from './core/fuente-vm';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/experimental');
-const COMUN = join(RAIZ, 'venta-digital');
+const COMUN = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/src/modulos/venta-digital');
 // Carpetas de flujos que aún conservan COPIAS de la base (cabecera + cuerpo común). La comprobación de que Rubén ya no las tenía se retiró con su flujo el 29/11/2026.
 const COPIAS: string[] = [];
 const leer = (ruta: string): string => readFileSync(ruta, 'utf8');
@@ -23,7 +23,7 @@ const EXPORTADOS = [
   'vdFichaCharla', 'vdHabilitado', 'vdCuentaComoCharla', 'vdLineaModo', 'vdSinPreguntaFinal', 'vdQuitarPromesaDeOpciones', 'vdPrometeOpciones', 'vdEtiquetaConPrecio',
   'vdAhorro', 'vdTextoPuente', 'vdPrecioPedido', 'vdHashTexto', 'vdNorm', 'vdOraciones', 'VD_MODOS', 'cbLectura',
 ];
-const VD = cargarFuente<Record<string, any>>([join(COMUN, 'src/cobro.js'), join(COMUN, 'src/conversacion.js')], EXPORTADOS);
+const VD = cargarFuente<Record<string, any>>([join(COMUN, 'cobro.js'), join(COMUN, 'conversacion.js')], EXPORTADOS);
 const vd = (n: string): F => VD[n] as F;
 
 // Catálogo de PRUEBA (no es de ningún negocio): los ids y las palabras entran como dato.
@@ -46,7 +46,7 @@ if (COPIAS.length) describe('las copias de la primera venta digital son cabecera
   for (const dir of COPIAS) for (const nombre of ['cobro.js', 'avisos.js']) {
     it(`${dir}/${nombre}: mismo cuerpo, byte a byte`, () => {
       const [cabeceraCopia, cuerpoCopia] = partir(leer(join(RAIZ, dir, nombre)));
-      const [cabeceraComun, cuerpoComun] = partir(leer(join(COMUN, 'src', nombre)));
+      const [cabeceraComun, cuerpoComun] = partir(leer(join(COMUN, nombre)));
       expect(cuerpoComun.length).toBeGreaterThan(1000);
       expect(cuerpoComun).toBe(cuerpoCopia);
       // Las dos cabeceras son solo comentarios.
@@ -54,7 +54,7 @@ if (COPIAS.length) describe('las copias de la primera venta digital son cabecera
     });
     it(`${dir}/${nombre}: negado, cambiar un solo carácter del cuerpo común lo rompe`, () => {
       const [, cuerpoCopia] = partir(leer(join(RAIZ, dir, nombre)));
-      const [, cuerpoComun] = partir(leer(join(COMUN, 'src', nombre)));
+      const [, cuerpoComun] = partir(leer(join(COMUN, nombre)));
       expect(cuerpoComun.replace('const ', 'let ')).not.toBe(cuerpoCopia);
     });
   }
@@ -65,7 +65,7 @@ describe('la carpeta común no tiene nombres de cliente ni montos', () => {
   const MONTO = /\b\d+(?:[.,]\d+)?\s?Bs\b/;
   const lista = archivos(COMUN);
   it('hay archivos que revisar', () => {
-    expect(lista.map((r) => r.slice(COMUN.length + 1)).sort()).toEqual(['LEEME.md', 'src/avisos.js', 'src/carrito.js', 'src/catalogo-externo.js', 'src/cobro.js', 'src/conversacion.js', 'src/diferencias.js', 'src/gmail.js', 'src/nodos/_comun.js', 'src/nodos/carga-de-entrada.js', 'src/nodos/config-del-negocio.js', 'src/nodos/normalizar-entrada.js', 'src/nodos/puerta-del-turno.js', 'src/nodos/resumen-del-turno.js']);
+    expect(lista.map((r) => r.slice(COMUN.length + 1)).sort()).toEqual(['LEEME.md', 'avisos.js', 'carrito.js', 'catalogo-externo.js', 'cobro.js', 'conversacion.js', 'diferencias.js', 'gmail.js', 'nodos/_comun.js', 'nodos/resumen-del-turno.js']);
   });
   for (const r of lista) {
     it(`${r.slice(COMUN.length + 1)}: sin nombres de cliente ni montos`, () => {
