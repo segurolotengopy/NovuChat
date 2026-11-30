@@ -140,6 +140,8 @@ export const SUITES_PURAS = [
   'pruebas/core/codigo-propio.test.ts',
   // El indicador de escritura («escribiendo…», 21/11/2026): la pieza común de `Flujos/src/core/indicador/` y sus negativas. Sin emulador ni red.
   'pruebas/core/indicador-escritura.test.ts',
+  // El escáner del repo público no deja que un marcador esconda un id real en la misma línea (29/11/2026). Pura: repo temporal.
+  'pruebas/core/saneo-marcador.test.ts',
   // Nombres únicos en el código común que se pega en un nodo (29/11/2026): pura, lee el disco.
   'pruebas/core/nombres-unicos.test.ts',
   // Datos del tenant en el armado por manifiesto (B0, 29/11/2026): directorios temporales y archivos del repositorio.

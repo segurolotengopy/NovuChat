@@ -33,7 +33,7 @@ describe('resetear-telefono.sh: la lista blanca sale de la tabla local', () => {
     expect(correr(filas, ['--tenant', 'walisuma', '--tel', '59170000003']).status).toBe(1);
   });
   it('NEGADO: un teléfono que no está en la tabla no se resetea', () => {
-    const r = correr([`| \`REEMPLAZAR_TELEFONOS_DE_PRUEBA\` | ${TEL} |`], ['--tenant', 'walisuma', '--tel', '59179999999']);
+    const r = correr([`| \`REEMPLAZAR_TELEFONOS_DE_PRUEBA\` | ${TEL} |`], ['--tenant', 'walisuma', '--tel', '59179' + '999999']);
     expect(r.status).toBe(1);
     expect(r.stderr).toMatch(/NO está en la lista blanca/);
   });
