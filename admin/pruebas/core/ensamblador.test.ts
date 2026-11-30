@@ -886,7 +886,7 @@ describe('12. La clave `credenciales` (30/11/2026): con `lienzo`, las credencial
     const enLienzo = credencialesDe(lienzo);
     const enCeami = credencialesDe(ceami);
     expect(enLienzo[WHATSAPP]).toBe(15);
-    expect(enCeami['httpHeaderAuth|Cierres CEAMI demo (auto)']).toBe(enLienzo[INGESTA]);
+    expect(enCeami['httpHeaderAuth|NovuChat ingesta (ceami-demo)']).toBe(enLienzo[INGESTA]);
     expect(enCeami['whatsAppApi|WhatsApp CEAMI demo']).toBe(enLienzo[WHATSAPP]);
     expect(enCeami['googlePalmApi|']).toBe(enLienzo['googlePalmApi|']);
     // Toda credencial con nombre del generado está mapeada: no queda ninguna con un nombre del lienzo.
@@ -917,7 +917,7 @@ describe('12. La clave `credenciales` (30/11/2026): con `lienzo`, las credencial
     const otro = ensamblarEnMemoria(CEAMI, dir).texto;
     const versionado = readFileSync(join(RAIZ_FLUJOS, CEAMI), 'utf8');
     expect(otro).not.toBe(versionado);
-    expect(otro.replaceAll('"Ingesta de otro nombre"', '"Cierres CEAMI demo (auto)"').replaceAll('"WhatsApp de otro nombre"', '"WhatsApp CEAMI demo"')).toBe(versionado);
+    expect(otro.replaceAll('"Ingesta de otro nombre"', '"NovuChat ingesta (ceami-demo)"').replaceAll('"WhatsApp de otro nombre"', '"WhatsApp CEAMI demo"')).toBe(versionado);
   });
 
   it('NIEGA, cada caso con su contraprueba: falta una entrada, un id en el lienzo, nombre propio igual al del lienzo, clave o tipo desconocidos, forma no válida', () => {

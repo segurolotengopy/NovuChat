@@ -267,6 +267,7 @@ Plan: `NOVUCHAT_plan-edicion-minicrm-por-gmail_2026-11-03`. Esta sección es el 
 **Costo.** 0 mensajes por conversación (escribir en la hoja no envía WhatsApp); 0 nodos (el chat sigue en 78); una escritura de Sheets por fila del teléfono y por señal, debajo del envío. Código propio de cliente: 0 líneas. Ver el contrato completo en el plan de la campaña.
 
 **Pendiente de otros (con botón de Andres).** Renombrar O3:Q3 y escribir R3 en la hoja real; publicar el chat; los demás flujos que embeben `crm.js` (agenda-minima, walisuma, venta-minima, captación mínima) se regeneraron con la misma lógica y siguen sin bloque: no cambian de comportamiento.
+
 ### 1b: el armador del miniCRM sube al módulo (29/11/2026)
 
 Mudanza pura de `Flujos/experimental/comun-sin-agente/construir-crm.mjs` a `Flujos/src/modulos/crm/construir-crm.mjs`: mismo nombre, mismas funciones exportadas, contenido igual salvo la ruta del módulo (`AQUI` pasó de `../../src/modulos/crm` a su propia carpeta, el mismo directorio de antes). Motivo (decisión de la dueña del core): el armador común de venta, próxima etapa, no puede importar nada de `experimental/`. La carpeta `experimental/comun-sin-agente/` desaparece (era su único archivo). Los constructores, las pruebas y los documentos que lo nombraban apuntan a la ruta nueva; los archivos de prueba `comun-sin-agente-*.test.ts` conservan su nombre.

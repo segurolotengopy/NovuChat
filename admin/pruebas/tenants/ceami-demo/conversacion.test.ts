@@ -89,7 +89,7 @@ describe('Los datos de CEAMI: solo datos, por el lector común', () => {
     const distintos = CEAMI.nodes.filter((n, i) => sinNombresDeCredencial(n) !== sinNombresDeCredencial(LIENZO.nodes[i])).map((n) => n.name);
     expect(distintos).toEqual(['Entrega del receptor', 'Verificar firma con el receptor', 'Config base', 'Carrito del catálogo']);
     const nombresDeCredencial = (x: typeof CEAMI) => new Set(x.nodes.flatMap((n) => Object.values(((n as J)['credentials'] ?? {}) as Record<string, { name?: string }>).map((c) => c.name ?? '')));
-    expect([...nombresDeCredencial(CEAMI)].sort()).toEqual(['', 'Cierres CEAMI demo (auto)', 'WhatsApp CEAMI demo']);
+    expect([...nombresDeCredencial(CEAMI)].sort()).toEqual(['', 'NovuChat ingesta (ceami-demo)', 'WhatsApp CEAMI demo']);
     // NIEGA: ninguna credencial del Demo B (ingesta ni WhatsApp) queda en CEAMI.
     expect([...nombresDeCredencial(LIENZO)].sort()).toEqual(['', 'Cierres NovuChat B (auto)', 'WhatsApp account 2']);
     // La ruta del carrito es PROPIA (dos flujos vivos no comparten la ruta de un webhook).

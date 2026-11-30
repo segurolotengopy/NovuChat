@@ -19,7 +19,7 @@
     "REEMPLAZAR_RUTA_CARRITO": "REEMPLAZAR_RUTA_CARRITO_CEAMI_DEMO"
   },
   "credenciales": {
-    "httpHeaderAuth|Cierres NovuChat B (auto)": "Cierres CEAMI demo (auto)",
+    "httpHeaderAuth|Cierres NovuChat B (auto)": "NovuChat ingesta (ceami-demo)",
     "whatsAppApi|WhatsApp account 2": "WhatsApp CEAMI demo"
   },
   "codigo": {

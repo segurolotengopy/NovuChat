@@ -476,7 +476,7 @@ function bmNotaDelSitio(texto, tope) {
   const t = String(texto || '');
   const marca = bmMarcadorDeNota(t);
   if (!marca) return '';
-  let cola = t.slice(marca.cuerpo).replace(/https?:\/\/\S+/gi, ' ').replace(/www\.\S+/gi, ' ').replace(/\d{1,3}\s*[xX×]\s*[^()]{1,120}?\(\s*c[oó]d\.?.*$/, ' ');
+  let cola = t.slice(marca.cuerpo).replace(/https?:\/\/\S+/gi, ' ').replace(/www\.\S+/gi, ' ').replace(/\d{1,3}\s*[xX×]\s*(?:(?!\(\s*c[oó]d)[\s\S]){1,125}?\(\s*c[oó]d\.?.*$/, ' ');
   // La nota es UNA línea y termina antes de la leyenda final de NovuTienda («El precio final y el envío se confirman por WhatsApp»): nunca la arrastra (los saltos de línea pueden haberse vuelto espacios, por eso también se corta por el texto de la leyenda).
   cola = cola.split(/\r?\n/)[0].replace(/\s*El precio final y el env[ií]o se confirman por WhatsApp.*$/i, ' ');
   // La nota entera: sin cortar en la primera frase ni en «;». Sin marcas de formato de WhatsApp, enlaces ni controles; NO se descarta por mencionar dinero ni un pago (`bmLimpiarNota`).
@@ -492,7 +492,7 @@ function bmLineasDelSitio(texto, vendibles) {
   const ids = new Set((Array.isArray(vendibles) ? vendibles : []).map((v) => v.id));
   const salida = [];
   // Los saltos de línea ya se perdieron (`cbLinea` los vuelve espacios): se leen «N x nombre (cód. id)» seguidos.
-  const re = /(?:^|[\s:])(\d{1,3})\s*[xX×]\s*[^()]{1,120}?\(\s*c[oó]d\.?\s*:?\s*([A-Za-z0-9][A-Za-z0-9_-]{0,99})\s*\)/g;
+  const re = /(?:^|[\s:])(\d{1,3})\s*[xX×]\s*(?:(?!\(\s*c[oó]d)[\s\S]){1,125}?\(\s*c[oó]d\.?\s*:?\s*([A-Za-z0-9][A-Za-z0-9_-]{0,99})\s*\)/g;
   let m;
   while ((m = re.exec(String(texto || ''))) !== null && salida.length < 30) {
     const cantidad = Math.min(Number(m[1]), 50);
@@ -506,7 +506,7 @@ function bmAvisoDelSitio(texto, vendibles, usted, textoNota) {
   const t = String(texto || '');
   const ids = new Set((Array.isArray(vendibles) ? vendibles : []).map((v) => v.id));
   const codigos = [];
-  const re = /(?:^|[\s:])(\d{1,3})\s*[xX×]\s*[^()]{1,120}?\(\s*c[oó]d\.?\s*:?\s*([A-Za-z0-9][A-Za-z0-9_-]{0,99})\s*\)/g;
+  const re = /(?:^|[\s:])(\d{1,3})\s*[xX×]\s*(?:(?!\(\s*c[oó]d)[\s\S]){1,125}?\(\s*c[oó]d\.?\s*:?\s*([A-Za-z0-9][A-Za-z0-9_-]{0,99})\s*\)/g;
   let m;
   while ((m = re.exec(t)) !== null && codigos.length < 60) if (!codigos.includes(m[2])) codigos.push(m[2]);
   const sinEntrar = codigos.filter((x) => !ids.has(x)).length;
@@ -522,7 +522,7 @@ function bmAvisoDelSitio(texto, vendibles, usted, textoNota) {
 }
 // Los MONTOS que escribió el mensaje pegado del sitio, en sus dos formatos: el viejo (solo «N x Nombre (cód. id)») no trae montos; el nuevo trae «(cód. id): Bs 4.465 c/u, subtotal Bs 4.465» por línea y «Total referencial: Bs 9.870» al final (en pesos, «ARS …»).
 // Los montos del mensaje NUNCA se cobran: el precio y el total son siempre los del catálogo vivo. Esta función solo dice si el mensaje los trae DISTINTOS (true), iguales (false) o no los trae (null), para avisarlo y mostrar el total real.
-const BM_RE_LINEA_SITIO_MONTO = /(?:^|[\s:])(\d{1,3})\s*[xX×]\s*[^()]{1,120}?\(\s*c[oó]d\.?\s*:?\s*([A-Za-z0-9][A-Za-z0-9_-]{0,99})\s*\)\s*:?\s*(?:Bs\.?|ARS|\$)\s*(\d[\d.,]*)\s*c\/u(?:\s*,?\s*subtotal\s*:?\s*(?:Bs\.?|ARS|\$)\s*(\d[\d.,]*))?/gi;
+const BM_RE_LINEA_SITIO_MONTO = /(?:^|[\s:])(\d{1,3})\s*[xX×]\s*(?:(?!\(\s*c[oó]d)[\s\S]){1,125}?\(\s*c[oó]d\.?\s*:?\s*([A-Za-z0-9][A-Za-z0-9_-]{0,99})\s*\)\s*:?\s*(?:Bs\.?|ARS|\$)\s*(\d[\d.,]*)\s*c\/u(?:\s*,?\s*subtotal\s*:?\s*(?:Bs\.?|ARS|\$)\s*(\d[\d.,]*))?/gi;
 const BM_RE_TOTAL_SITIO = /total referencial\s*:?\s*(?:Bs\.?|ARS|\$)\s*(\d[\d.,]*)/i;
 function bmMontosDelSitioDifieren(texto, vendibles) {
   const t = String(texto || '');
@@ -676,7 +676,7 @@ function bmEnmascararDocumento(texto, documento) {
 }
 function bmEntregaTexto(e) {
   const x = bmEntregaDeFicha(e);
-  const partes = [x.ciudad, bmTituloDeId(x.provincia !== '' ? x.provincia : x.departamento), x.modo, x.aclaracion, x.nombre].filter((p) => p !== '');
+  const partes = (bmEsRetiro(x.modo) ? [x.modo, x.nombre] : [x.ciudad, bmTituloDeId(x.provincia !== '' ? x.provincia : x.departamento), x.modo, x.aclaracion, x.nombre]).filter((p) => p !== '');
   return partes.length ? partes.join(' · ') : 'a coordinar';
 }
 // -----------------------------------------------------------------------------
