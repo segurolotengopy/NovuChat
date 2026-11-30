@@ -8,6 +8,7 @@
  *   D. El Demo B real, por el ensamblador: 105 nodos, ningún `whatsAppTrigger`, ninguna ruta ni URL literal (la condición 1 de CEAMI).
  */
 import { afterAll, describe, expect, it } from 'vitest';
+import vm from 'node:vm';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -193,7 +194,8 @@ describe('C. El adaptador: el `$json` que llega al destino es IDÉNTICO al del W
   /** Corre el código del nodo con un `$('Entrega del receptor')` de mentira. Devuelve lo que emite. */
   const correr = (cuerpo: unknown, fuente = codigo): { json: unknown }[] => {
     const nodo = (nombre: string) => { if (nombre !== 'Entrega del receptor') throw new Error('nodo inesperado'); return { first: () => ({ json: { body: cuerpo, headers: {} } }) }; };
-    return new Function('$', fuente)(nodo) as { json: unknown }[];
+    // `vm.compileFunction` (el camino de `pruebas/lib/flujo.ts`), nunca `new Function`: lista cerrada de `new-function-permitidos.json`.
+    return vm.compileFunction(fuente, ['$'])(nodo) as { json: unknown }[];
   };
   const valor = (extra: J = {}): J => ({
     messaging_product: 'whatsapp', metadata: { display_phone_number: '59100000000', phone_number_id: 'PHONE_SINTETICO' },
