@@ -17,6 +17,7 @@ import { cargaConCarrito } from '../../../../Flujos/src/modulos/catalogo-web/car
 const SALIENTE = ['Preparar guardado (saliente)', 'Pedir imagen a Meta (guardado saliente)', 'Descargar imagen de Meta (guardado saliente)', 'Guardar imagen enviada'];
 const INDICADOR = ['¿Indicador de escritura activo?', 'Indicador de escritura']; // el indicador de escritura (21/11/2026), común a todo flujo con agente
 const RAFAGA = ['¿Esperar ráfaga?', 'Esperar ráfaga', 'Consultar ráfaga', 'Agrupar ráfaga']; // la ráfaga de textos (25/11/2026), pieza común del core
+import { GEMELOS_DE_CORE, textoConSembrado } from '../../lib/gemelos-de-core';
 import type { Flujo, J } from '../../lib/flujo';
 import { PRODUCCION, PRUEBA } from './mundo';
 
@@ -190,6 +191,13 @@ describe('prohibición 7 y rutas de webhook', () => {
     }
     const propios = [join(CARPETA, 'src/lib/wl.js'), join(CARPETA, 'src/nodos/armar-mensajes.js'), join(CARPETA, 'flujo.plantilla.json'), ...readdirSync(join(FLUJOS, '../src/modulos/venta-digital/nodos')).map((x) => join(FLUJOS, '../src/modulos/venta-digital/nodos', x))];
     for (const r of propios) expect(leer(r), r).not.toMatch(/subscriptions|subscribed_apps|whatsAppTrigger/i);
+  });
+  it('los 4 gemelos de core (nodos neutros que el flujo incluye desde core) tampoco mencionan `subscriptions`, `subscribed_apps` ni un WhatsApp Trigger; negado: sembrado en una copia temporal, falla', () => {
+    for (const g of GEMELOS_DE_CORE) {
+      expect(leer(join(RAIZ, g)), g).not.toMatch(/subscriptions|subscribed_apps|whatsAppTrigger/i);
+      expect(textoConSembrado(join(RAIZ, g), 'POST /subscriptions'), g).toMatch(/subscriptions|subscribed_apps|whatsAppTrigger/i);
+      expect(textoConSembrado(join(RAIZ, g), 'subscribed_apps'), g).toMatch(/subscriptions|subscribed_apps|whatsAppTrigger/i);
+    }
   });
   it('NEGADO: agregar un WhatsApp Trigger o mencionar `subscribed_apps` viola la guardia', () => {
     const a = clonar(PRODUCCION); a.nodes.push({ id: 't', name: 'WhatsApp Trigger', type: 'n8n-nodes-base.whatsAppTrigger', typeVersion: 1, position: [0, 0], parameters: {} } as never);
