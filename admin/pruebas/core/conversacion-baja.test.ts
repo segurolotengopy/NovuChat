@@ -1,12 +1,10 @@
 /**
  * Core · conversación · baja por texto (`Flujos/src/core/conversacion/baja.js`). El archivo se carga con `node:vm` en un contexto vacío
  * (como el Code de n8n: sin globales de Node). La expresión es, sin un byte de diferencia, la acotada a pedidos de la venta digital
- * (revisión de #584): mientras esa copia exista, una prueba exige que sigan iguales.
+ * (revisión de #584). La copia de origen (rroca-antonio) se retiró el 29/11/2026 con el cliente, y con ella la prueba de paridad.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { RAIZ_REPO, cargarFuente } from './fuente-vm';
+import { cargarFuente } from './fuente-vm';
 
 const L = cargarFuente<{
   BJ_BAJA: RegExp; BJ_TEXTO_BAJA: string; bjPlegar: (t: unknown) => string; bjPideBaja: (t: unknown) => boolean; bjTextoBaja: (p?: unknown) => string;
@@ -61,14 +59,5 @@ describe('bjTextoBaja', () => {
   });
   it('NIEGA: vacío, solo espacios, no texto o demasiado largo → el neutro', () => {
     for (const v of ['', '   ', 5, null, {}, 'x'.repeat(301)]) expect(L.bjTextoBaja(v)).toBe(L.BJ_TEXTO_BAJA);
-  });
-});
-
-describe('paridad con la copia de origen (hasta que la etapa 1 la retire)', () => {
-  it('BJ_BAJA es literalmente la expresión de la venta digital (ampliada en común el 14/11/2026 en las dos)', () => {
-    const origen = readFileSync(join(RAIZ_REPO, 'Flujos/clientes/rroca-antonio/src/lib/ra.js'), 'utf8');
-    const m = /^const RA_BAJA = (\/.+\/i);$/m.exec(origen);
-    expect(m, 'la copia de origen ya no existe: borrar esta prueba').not.toBeNull();
-    expect(String(L.BJ_BAJA)).toBe(m![1]);
   });
 });

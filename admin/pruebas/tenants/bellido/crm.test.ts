@@ -35,10 +35,10 @@ describe('datos: el mapa de columnas de Bellido', () => {
   it('es válido para el MISMO validador que corre en n8n', () => {
     expect(validarMapaCrm(MAPA)).toEqual([]);
   });
-  it('es la plantilla de Evy MÁS las tres columnas nuevas (U, V, W) con el diagnóstico del equipo movido a la X, y con su propia nota y el título de O que usa el equipo de Bellido', () => {
-    const evy = leerJson<{ crm: J }>('admin/scripts/datos/rroca-evy/rroca-evy.json').crm;
+  it('es la plantilla de agenda (fixture; antes el mapa de Evy) MÁS las tres columnas nuevas (U, V, W) con el diagnóstico del equipo movido a la X, y con su propia nota y el título de O que usa el equipo de Bellido', () => {
+    const plantilla = leerJson<{ crm: J }>('admin/pruebas/fixtures/crm-plantilla-agenda.json').crm;
     const sin = (m: J): J => { const c = copia(m); delete c['_nota']; return c; };
-    const esperado = sin(evy);
+    const esperado = sin(plantilla);
     Object.assign(esperado['columnas'] as J, {
       quePidio: { letra: 'O', titulo: 'Qué pidió (Nombre Niño)' }, servicioElegido: { letra: 'U', titulo: 'Servicio elegido' }, agendo: { letra: 'V', titulo: 'Agendó' }, fechaCita: { letra: 'W', titulo: 'Fecha y hora de la cita' },
     });
