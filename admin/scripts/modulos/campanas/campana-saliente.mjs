@@ -10,7 +10,8 @@
  *                    `--calidad` y `--categoria-confirmada` los informa la sesión de WhatsApp tras RELEER ambas en Meta en esa misma corrida. Sin
  *                    `--categoria-confirmada UTILITY` (o con otro valor) se niega con 5 y no escribe; la tanda guarda la categoría confirmada y la fecha.
  *                    Si un acuse «delivered» de la tanda anterior dice `pricing.category` marketing, NO se autoriza la siguiente (se degrada la plantilla).
- *   cerrar-tanda     --campana <id> --tanda <id> [--aplicar …]
+ *   cerrar-tanda     --campana <id> --tanda <id> [--aplicar …] [--leer-minicrm --mapa-crm … --flujo-versionado …]
+ *                    con `--leer-minicrm` (solo con `--aplicar`) escribe además, DESPUÉS de cerrar, el resultado de la tanda en la hoja del miniCRM.
  *   pausar           --campana <id> [--aplicar …]
  *   reanudar         --campana <id> [--aplicar …]           una campaña PAUSADA (manual, por errores o por «No»): muestra por qué se pausó y las cifras,
  *                    la deja sin pausa y quita el puntero, y deja la auditoría. NO autoriza ninguna tanda: la siguiente sigue pidiendo `autorizar-tanda`
@@ -48,7 +49,11 @@
  *
  * SALIDA. 0: terminó. 1: en seco, queda algo por hacer. 2: uso, salvaguarda o precondición (nada escrito). 3: error de ejecución.
  * 4: campaña pausada por «No» (decidido por el servidor; el script ya no calcula el porcentaje). 5: autorizar-tanda sin `--categoria-confirmada UTILITY`.
- * 6: el `.env` de n8n (ENV_FILE) es de otro entorno que --proyecto (o no declara N8N_ENTORNO). 130: Ctrl-C.
+ * 6: el `.env` de n8n (ENV_FILE) es de otro entorno que --proyecto (o no declara N8N_ENTORNO). 7: la campaña (o el cierre) SÍ quedó hecha en Firestore pero la
+ * hoja del miniCRM no se pudo actualizar (nunca se revierte la campaña). 130: Ctrl-C.
+ * LA HOJA (columnas O a R, la ÚLTIMA campaña de cada teléfono; el bloque `crm.campanaSaliente` del mapa trae letras y textos, son dato del tenant):
+ * `crear --aplicar` deja «Pendiente de envío» o «No enviado: <motivo>» y el id; `cerrar-tanda --aplicar` deja «Enviado: …» con la fecha de envío (con «Sí»/«No» y su
+ * fecha si ya respondió) o «No enviado: rechazado por Meta», y los omitidos por el servidor. Sin el bloque en el mapa no se escribe y se dice. Nunca A–N.
  * COSTO. Por entrega 1 plantilla (UTILITY: 0,0113 USD). 0 mensajes por conversación. Escrituras: crear ≈ 1 + una por destinatario;
  * autorizar, cerrar y reanudar, 2 cada una; n8n: 4 por `simular` o `crear`.
  */
@@ -58,9 +63,9 @@ import { fileURLToPath } from 'node:url';
 import { comprobarProyecto, ID_TENANT, esTenantExcluidoDeBandera, mensajeDeInterrupcion } from '../../plataforma/aplicar-consola-conversaciones.mjs';
 import { plantillaCampanaValida } from '../../plataforma/registrar-plantilla.mjs';
 import { entornoDeCredenciales, proyectoDesdeCredenciales } from '../../plataforma/respuesta-libre.mjs';
-import { comprobarEntornoDeN8n, crearLectorDeMiniCrmN8n, leerEnv } from './miniCrm-n8n.mjs';
+import { comprobarEntornoDeN8n, crearEscritorDeMiniCrmN8n, crearLectorDeMiniCrmN8n, leerEnv } from './miniCrm-n8n.mjs';
 import {
-  armarLista, claveDeContacto, leerTelefonosDePrueba, partirEnLotes, partirEnTandas, telefonoValido,
+  armarLista, celdasDeCampana, claveDeContacto, leerTelefonosDePrueba, milisegundosDe, partirEnLotes, partirEnTandas, telefonoValido, validarBloqueCampana,
 } from './salientes-logica.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -73,6 +78,8 @@ const CON_VALOR = ['proyecto', 'tenant', 'linea', 'campana', 'tanda', 'cupo', 'c
 const BANDERAS = ['aplicar', 'solo-prueba', 'leer-minicrm'];
 /** Salida propia: el entorno del `.env` de n8n (ENV_FILE) no coincide con --proyecto. */
 export const SALIDA_ENTORNO_CRUZADO = 6;
+/** Salida propia: la campaña SÍ quedó hecha en Firestore, pero la hoja del miniCRM no se pudo actualizar (no se revierte nada). */
+export const SALIDA_HOJA_SIN_ESCRIBIR = 7;
 /** Copias de Core (`salidaCampana.ts`): `salientes.test.ts` las compara contra lo compilado cuando existe. */
 export const CAMPANA_ID = /^[a-z0-9-]{3,40}$/;
 export const TANDA_ID = /^[a-z0-9-]{1,20}$/;
@@ -81,7 +88,7 @@ export const PLANTILLA_UTILIDAD_USD = 0.0113;
 const TAMANO_DE_LOTE = 400;
 
 export const USO = '  node scripts/modulos/campanas/campana-saliente.mjs simular|crear|autorizar-tanda|cerrar-tanda|pausar|reanudar|estado --proyecto <id|prod> --tenant <id> --linea <4 últimos dígitos del id de la ruta (phone number id), no del teléfono> '
-  + '[--campana <id>] [--tanda <id> --cupo <n> --calidad VERDE --categoria-confirmada UTILITY] [--mapa-crm <ruta> --flujo-versionado <ruta> --leer-minicrm] [--solo-prueba --telefono-prueba <4 dígitos>] [--aplicar --confirmo-produccion <tenant>]\n  (--leer-minicrm es obligatoria para leer la hoja por n8n; contra producción esa lectura exige también --confirmo-produccion, incluso en seco. --confirmo-produccion es el id del COMERCIO, igual a --tenant; en registrar-plantilla.mjs es la línea de 4 dígitos o el phoneNumberId)';
+  + '[--campana <id>] [--tanda <id> --cupo <n> --calidad VERDE --categoria-confirmada UTILITY] [--mapa-crm <ruta> --flujo-versionado <ruta> --leer-minicrm] [--solo-prueba --telefono-prueba <4 dígitos>] [--aplicar --confirmo-produccion <tenant>]\n  (--leer-minicrm es obligatoria para leer la hoja por n8n y, con cerrar-tanda --aplicar, para escribir en ella; contra producción esa lectura exige también --confirmo-produccion, incluso en seco. --confirmo-produccion es el id del COMERCIO, igual a --tenant; en registrar-plantilla.mjs es la línea de 4 dígitos o el phoneNumberId)';
 
 // ===========================================================================
 // ARGUMENTOS (puro)
@@ -153,8 +160,11 @@ export function analizarArgumentos(argv, env = process.env) {
   // producción exige --confirmo-produccion TAMBIÉN en seco (28/11/2026, revisión de seguridad).
   const leerMiniCrm = banderas.includes('leer-minicrm');
   const leePorN8n = sub === 'simular' || (sub === 'crear' && !soloPrueba);
+  // `cerrar-tanda` ESCRIBE la hoja (no la lee) con la misma bandera, el mismo mapa y el mismo flujo versionado; solo con --aplicar.
+  const escribeHoja = sub === 'cerrar-tanda' && leerMiniCrm;
+  if (escribeHoja && !aplicar) problemas.push('--leer-minicrm con cerrar-tanda escribe la hoja del miniCRM: solo vale con --aplicar');
   if (leePorN8n && !leerMiniCrm) problemas.push(`${sub} lee el miniCRM por n8n (crea, activa y borra un flujo temporal): exige --leer-minicrm`);
-  else if (!leePorN8n && leerMiniCrm) problemas.push(`--leer-minicrm solo vale con simular o crear sin --solo-prueba (${sub}${soloPrueba ? ' --solo-prueba' : ''} no lee el miniCRM)`);
+  else if (!leePorN8n && leerMiniCrm && sub !== 'cerrar-tanda') problemas.push(`--leer-minicrm solo vale con simular o crear sin --solo-prueba (${sub}${soloPrueba ? ' --solo-prueba' : ''} no lee el miniCRM)`);
   if (confirmo !== undefined) {
     if (!aplicar && !leePorN8n) problemas.push('--confirmo-produccion solo acompaña a --aplicar (o a la lectura del miniCRM por n8n)');
     else if (proy.ok && proy.entorno !== 'produccion') problemas.push('--confirmo-produccion solo se usa contra producción');
@@ -190,7 +200,7 @@ export function analizarArgumentos(argv, env = process.env) {
   }
 
   // La lista: del miniCRM (mapa de columnas y flujo versionado, solo bajo sus carpetas) o, con --solo-prueba, de UN teléfono de prueba.
-  const conMiniCrm = sub === 'simular' || (sub === 'crear' && !soloPrueba);
+  const conMiniCrm = sub === 'simular' || (sub === 'crear' && !soloPrueba) || escribeHoja;
   let mapaCrm = null; let flujoVersionado = null;
   if (conMiniCrm) {
     mapaCrm = rutaBajo(valores['mapa-crm'], DATOS);
@@ -369,7 +379,7 @@ async function crear(cfg, deps, log) {
       return 2;
     }
   }
-  const { destinatarios, conteos } = await construirLista(cfg, deps, c.numero, c.config);
+  const { destinatarios, conteos, excluidos } = await construirLista(cfg, deps, c.numero, c.config);
   log(`\n  ${cfg.aplicar ? 'CREAR' : 'SECO (solo lecturas)'}${cfg.soloPrueba ? ' · PRUEBA (un solo teléfono)' : ''}\n`);
   imprimirConteos(log, conteos);
   if (destinatarios.length === 0) { log('\n  ✗ No quedó ningún destinatario: no se crea la campaña.\n'); return 2; }
@@ -387,7 +397,80 @@ async function crear(cfg, deps, log) {
   }
   deps.marcarEscritura?.('escrito');
   log(`\n  ✓ Campaña creada con ${destinatarios.length} destinatario(s). No sale nada hasta autorizar una tanda (autorizar-tanda).\n`);
-  return 0;
+  // La hoja va DESPUÉS de Firestore y nunca lo revierte: si falla, la campaña queda hecha y se avisa (salida 7).
+  const entradas = [
+    ...destinatarios.map((d) => ({ telefono: d.telefono, estado: 'pendiente' })),
+    ...excluidos.map((x) => ({ telefono: x.telefono, estado: 'excluido', motivo: x.motivo })),
+  ];
+  return escribirEnLaHoja(cfg, deps, log, entradas);
+}
+
+/** Un código de error sin nada que identifique: solo letras, dígitos y guiones, hasta 40. */
+const codigoSaneado = (e) => String(e?.code ?? e?.name ?? 'error').replace(/[^\w-]/g, '?').slice(0, 40);
+
+/**
+ * Escribe en la hoja del miniCRM (columnas O a R) lo que pasó con cada teléfono: `0` si se escribió o no correspondía escribir, `SALIDA_HOJA_SIN_ESCRIBIR`
+ * si falló (la campaña no se toca). Solo con `--leer-minicrm` (el mapa y el flujo versionado ya validados) y con el bloque `crm.campanaSaliente`
+ * del mapa (`deps.bloqueCampana` y `deps.escribirResultadosEnMiniCrm`); sin el bloque dice que no escribió la hoja. Nunca imprime un teléfono.
+ */
+async function escribirEnLaHoja(cfg, deps, log, entradas) {
+  if (!cfg.leerMiniCrm) {
+    if (cfg.sub === 'cerrar-tanda') log('  La hoja del miniCRM NO se actualizó (falta --leer-minicrm con --mapa-crm y --flujo-versionado).\n');
+    return 0;
+  }
+  if (!deps.escribirResultadosEnMiniCrm || !deps.bloqueCampana) {
+    log('  La hoja del miniCRM NO se actualizó: el mapa crm no trae el bloque `campanaSaliente` (columnas O a R y sus textos).\n');
+    return 0;
+  }
+  try {
+    const celdas = celdasDeCampana({ bloque: deps.bloqueCampana, campanaId: cfg.campana, entradas });
+    const r = await deps.escribirResultadosEnMiniCrm({ celdas, campanaId: cfg.campana });
+    log(`  ✓ Hoja del miniCRM actualizada: ${r.filasEscritas} fila(s) de ${r.telefonosConFila} teléfono(s); ${r.telefonosSinFila} sin fila en la hoja.\n`);
+    return 0;
+  } catch (e) {
+    log(`\n  ✗ La hoja del miniCRM NO se actualizó (código ${codigoSaneado(e)}). La campaña SÍ quedó hecha en Firestore y NO se revirtió: no repita el subcomando; avise a la sesión del chat.\n`);
+    return SALIDA_HOJA_SIN_ESCRIBIR;
+  }
+}
+
+/** Las respuestas «Sí»/«No» por contacto (`wa_<tel>`): `Map<id, { valor, en }>`. */
+export async function leerRespuestas(db, tenant, campanaId) {
+  const snap = await db.collection(`tenants/${tenant}/conversaciones`).where('campanaRespuesta.campanaId', '==', campanaId).select('campanaRespuesta.respuesta', 'campanaRespuesta.en').get();
+  const mapa = new Map();
+  for (const d of snap.docs) {
+    const r = d.get('campanaRespuesta.respuesta');
+    if (r === 'si' || r === 'no') mapa.set(d.id, { valor: r, en: d.get('campanaRespuesta.en') });
+  }
+  return mapa;
+}
+
+/**
+ * Las entradas de la hoja al cerrar una tanda: los enviados de ESTA tanda (con su respuesta si ya llegó; `rechazado` si Meta rechazó el mensaje) y todos los
+ * omitidos por el servidor. Un mensaje `incierto` o sin resolver no se escribe (la hoja sigue diciendo «Pendiente de envío»): se cuenta en `sinResolver`.
+ */
+export async function entradasDeCierre(db, tenant, campanaId, tandaId) {
+  const ref = refCampana(db, tenant, campanaId);
+  const dest = await ref.collection('destinatarios').select('estado', 'tandaId', 'mensajeId', 'en').get();
+  const respuestas = await leerRespuestas(db, tenant, campanaId);
+  const enviados = dest.docs.filter((d) => d.get('estado') === 'enviado' && d.get('tandaId') === tandaId);
+  const estadoDeEnvio = new Map();
+  for (const lote of lotesDe(enviados)) {
+    const snaps = await db.getAll(...lote.map((d) => db.doc(`tenants/${tenant}/conversaciones/${d.id}/mensajes/${d.get('mensajeId')}`)), { fieldMask: ['estadoEnvio'] });
+    snaps.forEach((s, i) => estadoDeEnvio.set(lote[i].id, s.exists ? s.get('estadoEnvio') : null));
+  }
+  const entradas = [];
+  let sinResolver = 0;
+  for (const d of dest.docs) {
+    const telefono = d.id.replace(/^wa_/, '');
+    const estado = d.get('estado');
+    if (estado === 'omitido') { entradas.push({ telefono, estado: 'omitido' }); continue; }
+    if (estado !== 'enviado' || d.get('tandaId') !== tandaId) continue;
+    const envio = estadoDeEnvio.get(d.id);
+    if (envio === 'rechazado') entradas.push({ telefono, estado: 'rechazado' });
+    else if (envio === 'aceptado') entradas.push({ telefono, estado: 'enviado', enviadoEn: milisegundosDe(d.get('en')), respuesta: respuestas.get(d.id) });
+    else sinResolver += 1;
+  }
+  return { entradas, sinResolver };
 }
 
 const yaHecha = (hechas, id) => Array.isArray(hechas) && hechas.some((t) => t === id || t?.id === id);
@@ -485,7 +568,16 @@ async function cerrarTanda(cfg, deps, log) {
   if (!r) return malo('la campaña cambió durante el cierre');
   deps.marcarEscritura?.('escrito');
   log(pend.empty ? '\n  ✓ Tanda cerrada y campaña TERMINADA.\n' : '\n  ✓ Tanda cerrada. Para la siguiente: calidad de WAM y autorizar-tanda.\n');
-  return 0;
+  if (!cfg.leerMiniCrm) return escribirEnLaHoja(cfg, deps, log, []);
+  // La hoja va DESPUÉS de cerrar en Firestore y nunca lo revierte (ni las lecturas que la arman).
+  try {
+    const { entradas, sinResolver } = await entradasDeCierre(db, cfg.tenant, cfg.campana, cfg.tanda);
+    if (sinResolver > 0) log(`  ${sinResolver} mensaje(s) sin resolver (inciertos): la hoja no los toca y sigue diciendo «Pendiente de envío».`);
+    return await escribirEnLaHoja(cfg, deps, log, entradas);
+  } catch (e) {
+    log(`\n  ✗ La hoja del miniCRM NO se actualizó (código ${codigoSaneado(e)}). La tanda SÍ quedó cerrada y NO se revirtió.\n`);
+    return SALIDA_HOJA_SIN_ESCRIBIR;
+  }
 }
 
 async function pausar(cfg, deps, log) {
@@ -702,6 +794,8 @@ async function principal() {
   initializeApp({ projectId: cfg.proyecto });
   const db = getFirestore();
   let leerFilasDelMiniCrm;
+  let escribirResultadosEnMiniCrm;
+  let bloqueCampana;
   if (cfg.mapaCrm !== null) {
     if (!process.env.ENV_FILE) { console.error('\n  ✗ falta ENV_FILE en el entorno (el .env de n8n)\n'); process.exit(2); }
     const crm = leerJsonBajo(cfg.mapaCrm, DATOS).crm;
@@ -709,12 +803,19 @@ async function principal() {
     // El n8n del ENV_FILE tiene que ser del mismo entorno que --proyecto: si no, salida 6 sin tocar n8n ni Firestore.
     const mismo = comprobarEntornoDeN8n(cfg.entorno, leerEnv(process.env.ENV_FILE));
     if (!mismo.ok) { console.error(`\n  ✗ ${mismo.motivo}\n`); process.exit(SALIDA_ENTORNO_CRUZADO); }
-    leerFilasDelMiniCrm = crearLectorDeMiniCrmN8n({ envFile: process.env.ENV_FILE, nombreFlujo, crm, entorno: cfg.entorno }, { aviso: (t) => console.error(`\n  ⚠ ${t}\n`) });
+    const aviso = (t) => console.error(`\n  ⚠ ${t}\n`);
+    if (cfg.sub !== 'cerrar-tanda') leerFilasDelMiniCrm = crearLectorDeMiniCrmN8n({ envFile: process.env.ENV_FILE, nombreFlujo, crm, entorno: cfg.entorno }, { aviso });
+    // El escritor solo con --aplicar y con el bloque `campanaSaliente` en el mapa (lo agrega el chat); sin el bloque no se escribe la hoja y se dice.
+    if (cfg.aplicar && ['crear', 'cerrar-tanda'].includes(cfg.sub) && crm?.campanaSaliente !== undefined) {
+      bloqueCampana = validarBloqueCampana(crm.campanaSaliente);
+      escribirResultadosEnMiniCrm = crearEscritorDeMiniCrmN8n({ envFile: process.env.ENV_FILE, nombreFlujo, crm, entorno: cfg.entorno }, { aviso });
+    }
   }
-  instalarInterrupcion(process, corrida, leerFilasDelMiniCrm);
-  const codigo = await ejecutar(cfg, { db, Timestamp, FieldValue, leerFilasDelMiniCrm, leerConfigCampana, marcarEscritura: (v) => { corrida.estado = v; } });
+  // Una sola limpieza para Ctrl-C: la del lector y la del escritor (el que esté corriendo).
+  instalarInterrupcion(process, corrida, { limpiar: () => Promise.all([leerFilasDelMiniCrm, escribirResultadosEnMiniCrm].map((x) => x?.limpiar?.())) });
+  const codigo = await ejecutar(cfg, { db, Timestamp, FieldValue, leerFilasDelMiniCrm, escribirResultadosEnMiniCrm, bloqueCampana, leerConfigCampana, marcarEscritura: (v) => { corrida.estado = v; } });
   await db.terminate().catch(() => {});
-  process.exit(leerFilasDelMiniCrm?.estado?.limpiezaFallida ? 3 : codigo);
+  process.exit([leerFilasDelMiniCrm, escribirResultadosEnMiniCrm].some((x) => x?.estado?.limpiezaFallida) ? 3 : codigo);
 }
 
 function seEjecutaDirecto() {

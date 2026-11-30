@@ -101,7 +101,7 @@ export function milisegundosDe(v) {
 const marcada = (v) => v !== undefined && v !== false;
 
 /**
- * LA LISTA. Devuelve `{ destinatarios, conteos }`; nunca teléfonos en los conteos.
+ * LA LISTA. Devuelve `{ destinatarios, conteos, excluidos }` (`excluidos`: `[{ telefono, motivo }]`, un teléfono vacío no se lista); nunca teléfonos en los conteos.
  *
  *   filas          [{ telefono, fecha, etapa }] tal como las lee el miniCRM (texto).
  *   conversaciones Map<claveDeContacto, { ultimoEntranteEn, bloqueada, noContactar, riesgoEn, phoneNumberId }> de las conversaciones que EXISTEN.
@@ -144,7 +144,9 @@ export function armarLista({ filas, conversaciones, bajas, telefonosDePrueba, ah
   conteos.telefonos = porTelefono.size;
 
   const destinatarios = [];
-  for (const t of porTelefono.values()) {
+  /** @type {Array<{ telefono: string, motivo: string }>} Los excluidos con su motivo (para la hoja del miniCRM; nunca se imprimen). No altera los conteos. */
+  const excluidos = [];
+  for (const [clavePorTelefono, t] of porTelefono.entries()) {
     let motivo = null;
     const clave = t.valido === null ? null : claveDeContacto(t.valido);
     const conv = clave === null ? null : conversaciones?.get?.(clave) ?? null;
@@ -160,12 +162,17 @@ export function armarLista({ filas, conversaciones, bajas, telefonosDePrueba, ah
     else if (!excepcionPrueba && (conv === null || milisegundosDe(conv.ultimoEntranteEn) === null)) motivo = 'sinConversacion';
     else if (conv?.phoneNumberId !== undefined && conv.phoneNumberId !== numero) motivo = 'otraLinea';
     else if (!excepcionPrueba && ahoraMs - milisegundosDe(conv.ultimoEntranteEn) < HORAS_DE_VENTANA * HORA_MS) motivo = 'reciente';
-    if (motivo !== null) { conteos[motivo] += 1; continue; }
+    if (motivo !== null) {
+      conteos[motivo] += 1;
+      const visible = t.valido ?? clavePorTelefono.slice(1);
+      if (visible !== '') excluidos.push({ telefono: visible, motivo });
+      continue;
+    }
     if (conv !== null && conv.phoneNumberId === undefined) conteos.sinPhoneNumberId += 1;
     destinatarios.push({ telefono: t.valido, fechaMaxMs: t.max });
   }
   conteos.destinatarios = destinatarios.length;
-  return { destinatarios, conteos };
+  return { destinatarios, conteos, excluidos };
 }
 
 /**
@@ -199,4 +206,90 @@ export function superaNo({ no, enviados, pausaNoPct }) {
   if (!Number.isInteger(pausaNoPct) || pausaNoPct < 1 || pausaNoPct > 100) return true;
   if (no > enviados) return true;
   return enviados > 0 && no * 100 > pausaNoPct * enviados;
+}
+
+// ===========================================================================
+// LO QUE SE ESCRIBE EN LA HOJA DEL miniCRM (columnas O a R, la ÚLTIMA campaña de cada teléfono)
+// ===========================================================================
+
+/** Las cuatro celdas de la campaña y la letra que el contrato les da: el script NUNCA escribe fuera de ellas. */
+export const CELDAS_DE_CAMPANA = Object.freeze({ fechaEnvio: 'O', resultado: 'P', fechaRespuesta: 'Q', nombre: 'R' });
+
+const falla = (code, mensaje) => Object.assign(new Error(mensaje), { code });
+/** Nombres que no pueden ser el título de una columna de la campaña (claves internas de la hoja y de los objetos). */
+const RESERVADOS = new Set(['row_number', '__proto__', 'constructor', 'prototype', 'tostring', 'valueof', 'hasownproperty']);
+const texto = (v) => typeof v === 'string' && v.trim() !== '';
+
+/**
+ * Valida el bloque `crm.campanaSaliente` del mapa del tenant (los textos y las columnas son DATO del tenant, nunca del código). Devuelve
+ * el mismo bloque o lanza `bloque-campana-invalido` (sin imprimir su contenido). Letras: exactamente las del contrato (O, P, Q, R).
+ */
+export function validarBloqueCampana(bloque) {
+  const malo = (m) => { throw falla('bloque-campana-invalido', `crm.campanaSaliente: ${m}`); };
+  if (typeof bloque !== 'object' || bloque === null || Array.isArray(bloque)) return malo('falta el bloque');
+  for (const [k, letra] of Object.entries(CELDAS_DE_CAMPANA)) {
+    const c = bloque.columnas?.[k];
+    if (c?.letra !== letra || !texto(c?.titulo)) malo(`la columna ${k} tiene que ser la ${letra} y traer su título`);
+  }
+  const titulos = Object.keys(CELDAS_DE_CAMPANA).map((k) => bloque.columnas[k].titulo);
+  if (new Set(titulos).size !== titulos.length) malo('los títulos de las columnas se repiten');
+  if (titulos.some((t) => RESERVADOS.has(t.trim().toLowerCase()))) malo('un título de columna es un nombre reservado');
+  const r = bloque.resultados;
+  for (const k of ['si', 'no', 'sinRespuesta', 'pendiente', 'rechazado']) if (!texto(r?.[k])) malo(`falta el texto de resultados.${k}`);
+  for (const m of [...MOTIVOS, 'omitido']) if (!texto(r?.noEnviado?.[m])) malo(`falta el texto de resultados.noEnviado.${m}`);
+  return bloque;
+}
+
+const dos = (n) => String(n).padStart(2, '0');
+/** Un instante como «AAAA-MM-DD HH:MM» en hora de La Paz (UTC-4 fijo). `''` si no es legible. */
+export function fechaLaPaz(valor) {
+  const ms = milisegundosDe(valor);
+  if (ms === null) return '';
+  const d = new Date(ms - DESFASE_LA_PAZ_MS);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getUTCFullYear()}-${dos(d.getUTCMonth() + 1)}-${dos(d.getUTCDate())} ${dos(d.getUTCHours())}:${dos(d.getUTCMinutes())}`;
+}
+
+/**
+ * Las celdas de la hoja por teléfono. Puro. `entradas`: `[{ telefono, estado, motivo?, enviadoEn?, respuesta? }]` con `estado`:
+ *   pendiente  en la lista, aún sin enviar          -> «Pendiente de envío»
+ *   excluido   no entró a la lista (`motivo` de MOTIVOS) -> «No enviado: <motivo>»
+ *   omitido    lo omitió el servidor al enviar      -> «No enviado: omitido por el servidor»
+ *   enviado    salió (`enviadoEn`; `respuesta` = { valor: 'si'|'no', en })  -> «Enviado: Sí / No / Sin respuesta»
+ *   rechazado  Meta lo rechazó                      -> «No enviado: rechazado por Meta»
+ * Cada celda es un texto (`''` vacía la celda: la campaña nueva reemplaza a la anterior) y nunca `undefined`: todas las entradas llevan las
+ * cuatro. `nombre` es siempre el id de la campaña. Un estado o un motivo desconocidos lanzan (nunca se inventa un texto).
+ */
+export function celdasDeCampana({ bloque, campanaId, entradas }) {
+  validarBloqueCampana(bloque);
+  if (!texto(campanaId)) throw falla('campana-sin-id', 'celdasDeCampana: falta el id de la campaña');
+  const R = bloque.resultados;
+  const vacio = { fechaEnvio: '', resultado: '', fechaRespuesta: '', nombre: campanaId };
+  const celdas = [];
+  const vistos = new Set();
+  for (const e of entradas ?? []) {
+    const tel = typeof e?.telefono === 'string' ? e.telefono.trim().replace(/^\+/, '') : '';
+    if (tel === '' || vistos.has(tel)) continue;
+    vistos.add(tel);
+    let c;
+    switch (e.estado) {
+      case 'pendiente': c = { ...vacio, resultado: R.pendiente }; break;
+      case 'excluido': {
+        const t = R.noEnviado[e.motivo];
+        if (!MOTIVOS.includes(e.motivo) || !texto(t)) throw falla('motivo-desconocido', 'celdasDeCampana: motivo de exclusión desconocido');
+        c = { ...vacio, resultado: t }; break;
+      }
+      case 'omitido': c = { ...vacio, resultado: R.noEnviado.omitido }; break;
+      case 'rechazado': c = { ...vacio, resultado: R.rechazado }; break;
+      case 'enviado': {
+        const v = e.respuesta?.valor;
+        c = { ...vacio, fechaEnvio: fechaLaPaz(e.enviadoEn), resultado: v === 'si' ? R.si : v === 'no' ? R.no : R.sinRespuesta };
+        if (v === 'si' || v === 'no') c.fechaRespuesta = fechaLaPaz(e.respuesta?.en);
+        break;
+      }
+      default: throw falla('estado-desconocido', 'celdasDeCampana: estado desconocido');
+    }
+    celdas.push({ telefono: tel, ...c });
+  }
+  return celdas;
 }
