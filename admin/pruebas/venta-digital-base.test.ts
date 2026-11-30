@@ -6,7 +6,7 @@
  *  2. La carpeta común no tiene nombres de cliente ni montos: todo eso entra por parámetro.
  *  3. Las funciones `vd*` son puras y se prueban NEGANDO (lo que no debe pasar, no pasa).
  */
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -15,9 +15,8 @@ import { GEMELOS_DE_CORE, textoConSembrado } from './lib/gemelos-de-core';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/experimental');
 const COMUN = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/src/modulos/venta-digital');
-// Carpetas de flujos que aún conservan COPIAS de la base (cabecera + cuerpo común). Rubén («Noches», 05/11/2026) ya no tiene: INCLUYE la base desde su fuente.
+// Carpetas de flujos que aún conservan COPIAS de la base (cabecera + cuerpo común). La comprobación de que Rubén ya no las tenía se retiró con su flujo el 29/11/2026.
 const COPIAS: string[] = [];
-const SIN_COPIAS = ['../clientes/rroca-ruben/src/lib'];
 const leer = (ruta: string): string => readFileSync(ruta, 'utf8');
 
 type F = (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -43,7 +42,8 @@ function partir(texto: string): [string, string] {
   return [texto.slice(0, i), texto.slice(i + 2)];
 }
 
-describe('las copias de la primera venta digital son cabecera + cuerpo común', () => {
+// Hoy no queda ninguna copia: el bloque solo se arma si alguna se declara en COPIAS.
+if (COPIAS.length) describe('las copias de la primera venta digital son cabecera + cuerpo común', () => {
   for (const dir of COPIAS) for (const nombre of ['cobro.js', 'avisos.js']) {
     it(`${dir}/${nombre}: mismo cuerpo, byte a byte`, () => {
       const [cabeceraCopia, cuerpoCopia] = partir(leer(join(RAIZ, dir, nombre)));
@@ -57,12 +57,6 @@ describe('las copias de la primera venta digital son cabecera + cuerpo común', 
       const [, cuerpoCopia] = partir(leer(join(RAIZ, dir, nombre)));
       const [, cuerpoComun] = partir(leer(join(COMUN, nombre)));
       expect(cuerpoComun.replace('const ', 'let ')).not.toBe(cuerpoCopia);
-    });
-  }
-  // Rubén dejó de tener copias: si reaparece una, tiene que declararse en COPIAS (y compararse byte a byte), no quedar suelta.
-  for (const dir of SIN_COPIAS) for (const nombre of ['cobro.js', 'avisos.js']) {
-    it(`${dir}/${nombre}: ya no existe (el flujo incluye la base desde su fuente)`, () => {
-      expect(existsSync(join(RAIZ, dir, nombre))).toBe(false);
     });
   }
 });

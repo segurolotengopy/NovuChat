@@ -48,6 +48,27 @@ export interface OpcionesDemoB {
 
 export const enlaceOk = (): J => ({ statusCode: 200, body: { url: URL_CATALOGO, caducaEn: '2026-12-01T12:00:00.000Z', items: 3, catalogoGrande: false } });
 
+/**
+ * LA ENTRADA POR EL RECEPTOR (29/11/2026). Un flujo con «Entrega del receptor» recibe el evento en `body.value` y lo hace pasar por el verificador (doble: firma válida),
+ * «Descartar repetidos» y el adaptador «Evento del receptor». El flujo de ANTES (con el WhatsApp Trigger) sigue entrando por su disparador, con el evento tal cual.
+ * `doblesDelReceptor` da el doble del verificador y `conEntradaDelReceptor` envuelve `turno` para que la prueba siga pasando el evento de Meta como siempre.
+ */
+const entraPorElReceptor = (flujo: Flujo): boolean => flujo.nodes.some((n) => n.name === 'Entrega del receptor');
+export const doblesDelReceptor = (flujo: Flujo): Record<string, Doble> => (entraPorElReceptor(flujo)
+  ? { 'Verificar firma con el receptor': (l) => ({ valido: true, deliveryId: l.cuerpo?.['deliveryId'] }) }
+  : {});
+export function conEntradaDelReceptor(flujo: Flujo, mundo: Mundo): Mundo {
+  if (!entraPorElReceptor(flujo)) return mundo;
+  let entregas = 0;
+  return {
+    ...mundo,
+    turno: (entrada, opciones) => mundo.turno({
+      headers: { 'x-aab1-signature': 'firma-sintetica', 'x-aab1-timestamp': '1', 'x-aab1-delivery-id': `entrega-${++entregas}` },
+      body: { field: 'messages', value: entrada },
+    }, { via: 'Entrega del receptor', ...opciones }),
+  };
+}
+
 export function crearDemoB(flujo: Flujo, o: OpcionesDemoB = {}) {
   const agente: LlamadaDoble[] = [];
   let modeloActual = o.modelo;
@@ -85,8 +106,9 @@ export function crearDemoB(flujo: Flujo, o: OpcionesDemoB = {}) {
       return { ok: true };
     },
   };
+  Object.assign(dobles, doblesDelReceptor(flujo));
   Object.assign(dobles, o.dobles ?? {});
-  const mundo: Mundo = crearMundo({
+  const mundoBase: Mundo = crearMundo({
     flujo, dobles, ahoraMs: AHORA,
     roles: {
       ingesta: ['Reportar mensaje (entrante)', 'Reportar mensaje (saliente)'], mensajes: ['Responder al cliente', 'Responder con botón'],
@@ -94,6 +116,7 @@ export function crearDemoB(flujo: Flujo, o: OpcionesDemoB = {}) {
     },
     configBase: { phoneNumberId: PID, numeroDueno: '59100000099', ...(o.base ?? {}) },
   });
+  const mundo = conEntradaDelReceptor(flujo, mundoBase);
   return { mundo, agente, memoria, enlaces, cambiarModelo: (m: NonNullable<OpcionesDemoB['modelo']>) => { modeloActual = m; }, cambiarPanel: (p: () => J) => { panel = p; } };
 }
 

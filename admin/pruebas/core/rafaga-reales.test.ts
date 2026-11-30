@@ -93,7 +93,8 @@ describe('rafaga: simulación sobre los JSON reales (cada conexión como ancla)'
     }
     // Para dejar rastro en el informe de la corrida: cuántos flujos, anclas e intentos y cuántos armaron.
     console.log(`rafaga reales: ${lista.length} flujos, ${anclas} conexiones candidatas, ${intentos} intentos, ${arman} arman (${conFuente} con fuente, ${sinFuente} sin fuente)`);
-    expect(lista.length).toBeGreaterThanOrEqual(20);
+    // 29/11/2026: de 20 a 19 al retirar los cuatro flujos rroca-* (bajas); los 19 restantes son los vivos.
+    expect(lista.length).toBeGreaterThanOrEqual(19);
     expect(arman).toBeGreaterThan(0);
     expect(sinFuente).toBeGreaterThan(0);
   }, 240000);

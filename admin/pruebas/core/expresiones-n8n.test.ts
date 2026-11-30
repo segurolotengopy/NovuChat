@@ -50,10 +50,11 @@ describe('ningún flujo versionado tiene una expresión que el sandbox de n8n re
   it('se revisan los flujos de verdad (no una lista vacía)', () => {
     expect(flujos.length).toBeGreaterThan(30);
     expect(flujos.some((x) => x.ruta.startsWith('Flujos/clientes/venta-minima/'))).toBe(true);
-    expect(flujos.some((x) => x.ruta.startsWith('Flujos/clientes/rroca-ruben/'))).toBe(true);
+    expect(flujos.some((x) => x.ruta.startsWith('Flujos/clientes/casa-bermejo/'))).toBe(true);
     // Las plantillas con nodos también (revisión del #1103): al menos la de la entrada del receptor y una de cliente.
     expect(flujos.some((x) => x.ruta === 'Flujos/src/core/receptor/entrada-del-receptor.plantilla.json')).toBe(true);
-    expect(flujos.filter((x) => x.ruta.endsWith('.plantilla.json')).length).toBeGreaterThanOrEqual(10);
+    // 10 → 8 el 29/11/2026: salieron las plantillas de los rroca-*.
+    expect(flujos.filter((x) => x.ruta.endsWith('.plantilla.json')).length).toBeGreaterThanOrEqual(8);
   });
   for (const { ruta, flujo } of flujos) {
     it(ruta, () => {
@@ -152,7 +153,8 @@ describe('todos los armadores de Flujos/experimental y Flujos/clientes aplican l
   };
   const hoy = new Map(todos.map((r) => [representante(r), aplicaLaGuardia(r) ? [] : ['construir.mjs']]));
   const armadores = todos.filter(aplicaLaGuardia);
-  it('hay armadores que revisar (la suma de las dos carpetas)', () => expect(armadores.length).toBeGreaterThanOrEqual(12));
+  // 12 → 7 el 29/11/2026: se retiraron los armadores de los rroca-*, las doctoras, rescate-22h y la batería de Evy (cliente dado de baja el 23/11).
+  it('hay armadores que revisar (la suma de las dos carpetas)', () => expect(armadores.length).toBeGreaterThanOrEqual(7));
   it('los armadores sin guardia son exactamente las excepciones declaradas (ni una más, ni una que sobre)', () => {
     expect(problemasDeRegla('expresiones-n8n', hoy)).toEqual([]);
   });

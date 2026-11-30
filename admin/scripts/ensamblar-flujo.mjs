@@ -61,6 +61,18 @@
  *   - `rafaga` (25/11/2026): la otra pieza que el ensamblador agrega al lienzo, y solo si el manifiesto la pide: los cuatro nodos que agrupan una ráfaga de textos
  *     (`Flujos/src/core/rafaga/rafaga.mjs`). El valor es `{ "ancla": { "nodo": "...", "salida": 0, "destino": "..." }, "normalizador": "...", "puerta": "..." }`.
  *     Como el indicador: `ensamblar` los quita y los injerta canónicos, `verificar` los compara byte a byte. Ningún manifiesto la declara todavía.
+ *   - `tenant` y `datosDelTenant` (B0, 29/11/2026): `"tenant": "<carpeta>"` y `"datosDelTenant": ["menu", "saludo", …]`. El armado escribe esas claves en
+ *     «Config base» leyendo `admin/scripts/datos/<tenant>/config-base.json` con el lector común `Flujos/src/core/datos/datos-del-tenant.mjs` (sus guardas:
+ *     sin teléfonos ni identificadores, sin claves reservadas, las claves del archivo y las declaradas coinciden). Sin esa clave no se toca nada.
+ *   - `receptor` (29/11/2026): la tercera pieza que el ensamblador agrega al lienzo, y solo si el manifiesto la pide: REEMPLAZA el «WhatsApp Trigger» por los 6 nodos de la entrada
+ *     verificada del receptor (`Flujos/src/core/receptor/receptor.mjs`, leídos por nombre de `entrada-del-receptor.plantilla.json`; nunca copiados). El valor es
+ *     `{ "quitar": "WhatsApp Trigger", "destino": "¿Es un mensaje?", "marcadorRuta": "REEMPLAZAR_RUTA_RECEPTOR_<ID>", "wabaIdEsperado": "<6-25 dígitos o REEMPLAZAR_WABA_ID_<X>>", "adaptador": "<nombre del nodo, opcional>" }`.
+ *     Con `adaptador` nace un nodo Code entre «Descartar repetidos» y el destino; su código se declara en `codigo` (core/receptor/evento-como-trigger.js). Se injerta ANTES de inyectar el
+ *     código (el nodo adaptador tiene que existir). Como las otras piezas: `ensamblar` la quita y la injerta canónica; `verificar` la compara byte a byte.
+ *   - `lienzo` y `nombre` (B3a, 29/11/2026): `"lienzo": "clientes/demo-b/demo-b-venta-cobro.json"` GENERA el JSON del manifiesto desde el JSON ARMADO
+ *     de otro flujo (armado en memoria con SU manifiesto), sin copiarlo a mano: quita `id`, `versionId` y `pinData`, fija `name` con `nombre`, vuelve a
+ *     injertar `receptor` con los marcadores propios, inyecta `codigo` y aplica `datosDelTenant`. Admite solo `flujo`, `lienzo`, `nombre`, `tenant`,
+ *     `datosDelTenant`, `receptor`, `codigo` y `conservanMarcadores`. `verificar` regenera y compara byte a byte; `extraer` no aplica (se extrae el lienzo).
  *   - Si un nodo del manifiesto no existe en el JSON, error ruidoso con el
  *     nombre: es un nodo renombrado en n8n que hay que renombrar acá.
  *
@@ -92,6 +104,9 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { injertarIndicador, quitarIndicador } from '../../Flujos/src/core/indicador/indicador-escritura.mjs';
 import { injertarRafaga, quitarRafaga } from '../../Flujos/src/core/rafaga/rafaga.mjs';
+import { injertarReceptor } from '../../Flujos/src/core/receptor/receptor.mjs';
+// B0 (29/11/2026): los datos del tenant en «Config base». El lector es uno solo y común; aquí solo se lo llama.
+import { RAIZ_DATOS, aplicarDatosDelManifiesto } from '../../Flujos/src/core/datos/datos-del-tenant.mjs';
 
 /**
  * Lee un archivo, o `null` si no existe. Un solo acceso al disco: comprobar
@@ -344,23 +359,100 @@ function recorrer(j, manifiesto, raiz, visitar) {
   }
 }
 
+/** Las claves que admite un manifiesto con `lienzo` (B3a): el resto (prompts, indicador, ráfaga) ya viene armado en el lienzo. */
+export const CLAVES_CON_LIENZO = Object.freeze(['flujo', 'lienzo', 'nombre', 'tenant', 'datosDelTenant', 'receptor', 'codigo', 'conservanMarcadores', 'marcadoresPropios']);
+const FORMA_DE_MARCADOR = /^REEMPLAZAR_[A-Z0-9_]{1,80}$/;
+/** Lo que el armado desde un lienzo quita del primer nivel: identifican un flujo VIVO de n8n, no el armado. */
+export const QUITA_DEL_LIENZO = Object.freeze(['id', 'versionId', 'pinData']);
+
 /**
- * Ensambla un flujo en memoria: el JSON del disco con los módulos inyectados.
- * Sin manifiesto devuelve el texto del archivo tal cual (`conManifiesto: false`).
+ * B3a (29/11/2026, diseño de la dueña del core): GENERA un flujo desde un LIENZO, el JSON ARMADO de otro flujo con manifiesto (hoy, el del Demo B),
+ * sin copiarlo a mano. El lienzo se arma EN MEMORIA con su propio manifiesto (es lo mismo que su JSON versionado cuando verifica idéntico; si alguien
+ * cambia el lienzo y no regenera los flujos que lo usan, su `verificar` falla). Sobre esa copia: quita `id`, `versionId` y `pinData`, fija `name` con
+ * `nombre`, vuelve a injertar la entrada del receptor con los marcadores PROPIOS del manifiesto (la ruta es de la línea: nunca la del lienzo), inyecta
+ * `codigo` (el adaptador del receptor) y escribe los datos del tenant en «Config base». Los `REEMPLAZAR_*` del lienzo se conservan como marcadores.
  */
-export function ensamblarEnMemoria(archivoFlujo, raiz = RAIZ_FLUJOS) {
-  const rutaJson = rutaDentroDe(carpetas(raiz).flujos, archivoFlujo);
-  const original = readFileSync(rutaJson, 'utf8');
-  const manifiesto = leerManifiesto(archivoFlujo, raiz);
-  if (!manifiesto) return { archivo: archivoFlujo, texto: original, original, conManifiesto: false };
-  const j = JSON.parse(original);
-  // `consumidor: null` es la excepción de las pruebas que llaman a `injertarRafaga` directo: un flujo real nunca la declara (sin consumidor la ráfaga PIERDE los mensajes agrupados).
-  if (manifiesto.rafaga && manifiesto.rafaga.consumidor === null) throw new Error(`${archivoFlujo}: el manifiesto declara \`rafaga.consumidor: null\`, que no se admite en un flujo real: nombra el nodo (o la lista) que lee \`textoDelTurno\` de «Agrupar ráfaga»`);
+function ensamblarDesdeLienzo(archivoFlujo, manifiesto, rutaJson, raiz, raizDatos) {
+  const donde = `${archivoFlujo}`;
+  for (const k of Object.keys(manifiesto)) {
+    if (!CLAVES_CON_LIENZO.includes(k)) throw new Error(`${donde}: el manifiesto con \`lienzo\` no admite la clave «${k}» (válidas: ${CLAVES_CON_LIENZO.join(', ')}); lo demás viene armado en el lienzo`);
+  }
+  const lienzo = manifiesto.lienzo;
+  if (typeof lienzo !== 'string' || !/^[a-z0-9][a-z0-9/._-]{0,200}\.json$/.test(lienzo) || lienzo.includes('..')) throw new Error(`${donde}: \`lienzo\` tiene que ser la ruta de un JSON de flujo relativa a Flujos/ (llegó ${JSON.stringify(lienzo)})`);
+  rutaDentroDe(carpetas(raiz).flujos, lienzo);
+  if (lienzo === archivoFlujo) throw new Error(`${donde}: un flujo no puede ser su propio lienzo`);
+  if (typeof manifiesto.nombre !== 'string' || manifiesto.nombre.trim() === '' || manifiesto.nombre.length > 128) throw new Error(`${donde}: el manifiesto con \`lienzo\` necesita \`nombre\` (el \`name\` del flujo generado, hasta 128)`);
+  const ml = leerManifiesto(lienzo, raiz);
+  if (!ml) throw new Error(`${donde}: el lienzo ${lienzo} no tiene manifiesto: un lienzo es un JSON ARMADO por el ensamblador`);
+  if (ml.lienzo !== undefined) throw new Error(`${donde}: el lienzo ${lienzo} se arma a su vez desde otro lienzo; no se encadenan`);
+  if (ml.receptor && !manifiesto.receptor) throw new Error(`${donde}: el lienzo entra por el receptor y este manifiesto no declara su propio \`receptor\`: compartiría la ruta de la línea del lienzo`);
+  const base = ensamblarEnMemoria(lienzo, raiz, raizDatos);
+  const j = JSON.parse(base.texto);
+  for (const k of QUITA_DEL_LIENZO) delete j[k];
+  j.name = manifiesto.nombre;
+  if (manifiesto.receptor) {
+    // Reinjertar mueve las conexiones de la entrada al final del objeto: se devuelven al orden del lienzo, para que el generado solo difiera en lo propio.
+    const orden = Object.keys(j.connections || {});
+    injertarReceptor(j, manifiesto.receptor);
+    const con = j.connections;
+    const enOrden = {};
+    for (const k of orden) if (Object.prototype.hasOwnProperty.call(con, k)) enOrden[k] = con[k];
+    for (const k of Object.keys(con)) if (!Object.prototype.hasOwnProperty.call(enOrden, k)) enOrden[k] = con[k];
+    j.connections = enOrden;
+  }
   const inyectados = [];
   recorrer(j, manifiesto, raiz, ({ clave, ruta, saltoFinal, escribir }) => {
     escribir(contenidoDeModulo(ruta, saltoFinal));
     inyectados.push(clave);
   });
+  const datosDelTenant = aplicarDatosDelManifiesto(j, manifiesto, raizDatos);
+  let texto = JSON.stringify(j, null, 2) + '\n';
+  // `marcadoresPropios` ({ "REEMPLAZAR_DEL_LIENZO": "REEMPLAZAR_PROPIO" }): un marcador del lienzo que es de la LÍNEA o de la ruta (p. ej. la del
+  // carrito: dos flujos vivos no pueden compartir la ruta de un webhook) se renombra por uno propio. Token completo; el del lienzo tiene que estar.
+  const propios = manifiesto.marcadoresPropios;
+  if (propios !== undefined) {
+    if (propios === null || typeof propios !== 'object' || Array.isArray(propios)) throw new Error(`${donde}: \`marcadoresPropios\` es un objeto { marcador del lienzo: marcador propio }`);
+    for (const [del, propio] of Object.entries(propios)) {
+      if (!FORMA_DE_MARCADOR.test(del) || !FORMA_DE_MARCADOR.test(propio) || del === propio) throw new Error(`${donde}: \`marcadoresPropios\` renombra un REEMPLAZAR_<X> por otro distinto (llegó ${del} → ${propio})`);
+      const re = new RegExp(`${del}(?![A-Z0-9_])`, 'g');
+      if (!re.test(texto)) throw new Error(`${donde}: el lienzo no tiene el marcador ${del} que \`marcadoresPropios\` renombra`);
+      if (new RegExp(`${propio}(?![A-Z0-9_])`).test(texto)) throw new Error(`${donde}: el marcador propio ${propio} ya está en el lienzo`);
+      texto = texto.replace(new RegExp(`${del}(?![A-Z0-9_])`, 'g'), propio);
+    }
+  }
+  // La ruta y el WABA del lienzo no pueden quedar en el generado: son de OTRA línea.
+  if (ml.receptor) {
+    for (const m of [ml.receptor.marcadorRuta, ml.receptor.wabaIdEsperado]) {
+      if (typeof m === 'string' && m !== '' && texto.includes(m)) throw new Error(`${donde}: el flujo generado conserva el marcador ${m} del lienzo (la ruta y el WABA son de la línea: declare los propios)`);
+    }
+  }
+  return { archivo: archivoFlujo, texto, original: leerSiExiste(rutaJson), conManifiesto: true, inyectados, lienzo, indicador: base.indicador, rafaga: base.rafaga, receptor: !!manifiesto.receptor, datosDelTenant };
+}
+
+/**
+ * Ensambla un flujo en memoria: el JSON del disco con los módulos inyectados.
+ * Sin manifiesto devuelve el texto del archivo tal cual (`conManifiesto: false`).
+ */
+export function ensamblarEnMemoria(archivoFlujo, raiz = RAIZ_FLUJOS, raizDatos = RAIZ_DATOS) {
+  const rutaJson = rutaDentroDe(carpetas(raiz).flujos, archivoFlujo);
+  // B3a (29/11/2026): un manifiesto con `lienzo` no parte de su propio JSON (que puede no existir todavía): lo GENERA desde el lienzo.
+  const conLienzo = leerManifiesto(archivoFlujo, raiz);
+  if (conLienzo && conLienzo.lienzo !== undefined) return ensamblarDesdeLienzo(archivoFlujo, conLienzo, rutaJson, raiz, raizDatos);
+  const original = readFileSync(rutaJson, 'utf8');
+  const manifiesto = conLienzo;
+  if (!manifiesto) return { archivo: archivoFlujo, texto: original, original, conManifiesto: false };
+  const j = JSON.parse(original);
+  // `consumidor: null` es la excepción de las pruebas que llaman a `injertarRafaga` directo: un flujo real nunca la declara (sin consumidor la ráfaga PIERDE los mensajes agrupados).
+  if (manifiesto.rafaga && manifiesto.rafaga.consumidor === null) throw new Error(`${archivoFlujo}: el manifiesto declara \`rafaga.consumidor: null\`, que no se admite en un flujo real: nombra el nodo (o la lista) que lee \`textoDelTurno\` de «Agrupar ráfaga»`);
+  const inyectados = [];
+  // La entrada del receptor va ANTES de inyectar el código: su nodo adaptador (si lo hay) tiene que existir para que `codigo` lo llene.
+  if (manifiesto.receptor) injertarReceptor(j, manifiesto.receptor);
+  recorrer(j, manifiesto, raiz, ({ clave, ruta, saltoFinal, escribir }) => {
+    escribir(contenidoDeModulo(ruta, saltoFinal));
+    inyectados.push(clave);
+  });
+  // B0: los datos del tenant en «Config base» (solo si el manifiesto declara `datosDelTenant`; idempotente, así que `verificar` los compara byte a byte).
+  const datosDelTenant = aplicarDatosDelManifiesto(j, manifiesto, raizDatos);
   // La ráfaga se QUITA primero y se injerta al final: el indicador calcula su posición desde el nodo que sigue al ancla, y con la ráfaga puesta ese nodo
   // sería «¿Esperar ráfaga?» (otra posición, y `verificar` diría «difiere en indicador»). Así el resultado no depende de si ya estaban los nodos.
   if (manifiesto.rafaga) quitarRafaga(j);
@@ -369,7 +461,7 @@ export function ensamblarEnMemoria(archivoFlujo, raiz = RAIZ_FLUJOS) {
     injertarIndicador(j, manifiesto.indicador);
   }
   if (manifiesto.rafaga) injertarRafaga(j, manifiesto.rafaga);
-  return { archivo: archivoFlujo, texto: JSON.stringify(j, null, 2) + '\n', original, conManifiesto: true, inyectados, indicador: !!manifiesto.indicador, rafaga: !!manifiesto.rafaga };
+  return { archivo: archivoFlujo, texto: JSON.stringify(j, null, 2) + '\n', original, conManifiesto: true, inyectados, indicador: !!manifiesto.indicador, rafaga: !!manifiesto.rafaga, receptor: !!manifiesto.receptor, datosDelTenant };
 }
 
 /**
@@ -377,12 +469,14 @@ export function ensamblarEnMemoria(archivoFlujo, raiz = RAIZ_FLUJOS) {
  * `{ estado: 'sin-manifiesto' | 'identico' | 'difiere', diferencias }`, donde
  * `diferencias` nombra los puntos de inyección cuyo contenido no coincide.
  */
-export function verificarFlujo(archivoFlujo, raiz = RAIZ_FLUJOS) {
-  const r = ensamblarEnMemoria(archivoFlujo, raiz);
+export function verificarFlujo(archivoFlujo, raiz = RAIZ_FLUJOS, raizDatos = RAIZ_DATOS) {
+  const r = ensamblarEnMemoria(archivoFlujo, raiz, raizDatos);
   if (!r.conManifiesto) return { archivo: archivoFlujo, estado: 'sin-manifiesto', diferencias: [] };
-  if (Buffer.from(r.texto, 'utf8').equals(Buffer.from(r.original, 'utf8'))) {
+  if (r.original !== null && Buffer.from(r.texto, 'utf8').equals(Buffer.from(r.original, 'utf8'))) {
     return { archivo: archivoFlujo, estado: 'identico', diferencias: [], inyectados: r.inyectados };
   }
+  // B3a: un flujo generado desde un lienzo difiere entero o falta; se nombra el lienzo (regenerar con `ensamblar`).
+  if (r.lienzo) return { archivo: archivoFlujo, estado: 'difiere', diferencias: [r.original === null ? `falta el JSON generado desde ${r.lienzo}` : `lienzo ${r.lienzo}`], inyectados: r.inyectados };
   // Qué punto de inyección difiere, para no dejar a nadie con un «difiere» a secas.
   const manifiesto = leerManifiesto(archivoFlujo, raiz);
   const diferencias = [];
@@ -390,16 +484,22 @@ export function verificarFlujo(archivoFlujo, raiz = RAIZ_FLUJOS) {
     if (leer() !== contenidoDeModulo(ruta, saltoFinal)) diferencias.push(clave);
   });
   // Si solo difiere el indicador (los dos nodos del «escribiendo…»), que lo diga en vez de dejar `difiere` sin un solo punto.
+  if (r.receptor && diferencias.length === 0) diferencias.push('receptor');
   if (r.indicador && diferencias.length === 0) diferencias.push('indicador');
   if (r.rafaga && diferencias.length === 0) diferencias.push('rafaga');
+  // B0: con datos del tenant, un «Config base» editado a mano en el JSON también se nombra.
+  if (r.datosDelTenant && diferencias.length === 0) diferencias.push('datosDelTenant');
   return { archivo: archivoFlujo, estado: 'difiere', diferencias, inyectados: r.inyectados };
 }
 
 /** Escribe el JSON ensamblado si cambia. Devuelve `true` si escribió. */
-export function ensamblarFlujo(archivoFlujo, raiz = RAIZ_FLUJOS) {
-  const r = ensamblarEnMemoria(archivoFlujo, raiz);
+export function ensamblarFlujo(archivoFlujo, raiz = RAIZ_FLUJOS, raizDatos = RAIZ_DATOS) {
+  const r = ensamblarEnMemoria(archivoFlujo, raiz, raizDatos);
   if (!r.conManifiesto || r.texto === r.original) return false;
-  writeFileSync(rutaDentroDe(carpetas(raiz).flujos, archivoFlujo), r.texto);
+  const destino = rutaDentroDe(carpetas(raiz).flujos, archivoFlujo);
+  // B3a: el destino de un flujo generado desde un lienzo puede no existir todavía (su carpeta tampoco).
+  if (r.lienzo) mkdirSync(dirname(destino), { recursive: true });
+  writeFileSync(destino, r.texto);
   return true;
 }
 
@@ -430,6 +530,7 @@ export function manifiestoInicial(archivoFlujo, carpeta, raiz = RAIZ_FLUJOS) {
  */
 export function extraerFlujo(archivoFlujo, { raiz = RAIZ_FLUJOS, nuevo = null } = {}) {
   let manifiesto = leerManifiesto(archivoFlujo, raiz);
+  if (manifiesto && manifiesto.lienzo !== undefined) throw new Error(`${archivoFlujo} se genera desde el lienzo ${manifiesto.lienzo}: no tiene módulos propios que extraer (extraiga el lienzo)`);
   if (!manifiesto) {
     if (nuevo === null || nuevo === undefined) throw new Error(`${archivoFlujo} no tiene manifiesto; use --nuevo <carpeta> para crearlo`);
     manifiesto = manifiestoInicial(archivoFlujo, nuevo, raiz);

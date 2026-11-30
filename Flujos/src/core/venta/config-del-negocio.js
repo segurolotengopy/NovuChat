@@ -98,12 +98,27 @@ const ajustarEmojis = (texto, nivel) => {
   }
   return texto;
 };
+// LA IDENTIDAD «DE VENTAS» ES UN DATO (B3a, 29/11/2026; diseño de la dueña del core). El prompt dice «Eres NovuChat, <identidad> de <negocio>».
+// Por defecto, el texto de siempre («el asistente virtual de ventas»: el Demo B no cambia). Un negocio que no vende (CEAMI) la cambia con el dato
+// `identidadDelAsistente` de «Config base». Se valida AQUI y no en el prompt: una sola linea de hasta 80, sin corchetes, llaves, comillas angulares,
+// `$` ni acento grave (no puede imitar un bloque del sistema ni una expresion), CONSERVA «asistente virtual» (prohibicion 4: nunca se presenta
+// como persona) y no trae ninguna frase de la red COMUN de palabras prohibidas: `avProhibidas()`, `avCanon()` y `avNorm()` de
+// `core/sin-agente/avisos.js` (core, pegada antes por el manifiesto; la lista tiene UNA sola definicion y aqui no se copia). Si algo no cumple,
+// o si la red no esta pegada, sale el texto de siempre: el dato nunca rompe la identidad.
+const IDENTIDAD_DE_RESPALDO = 'el asistente virtual de ventas';
+const identidadDelAsistente = (v) => {
+  if (typeof v !== 'string' || typeof avProhibidas !== 'function' || typeof avCanon !== 'function' || typeof avNorm !== 'function') return IDENTIDAD_DE_RESPALDO;
+  const t = v.replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim();
+  const red = avProhibidas();
+  if (t === '' || t.length > 80 || /[\[\]{}<>«»$\x60]/.test(t) || !/asistente virtual/i.test(t) || red.test(avCanon(t)) || red.test(avNorm(t))) return IDENTIDAD_DE_RESPALDO;
+  return t;
+};
 const conPresentacion = (cfg) => {
   const nombre = util(cfg.nombreAsistente);
   let texto = String(base.textoBienvenida ?? '');
   // Funcion y no cadena de reemplazo: un `$&` dentro del nombre no se expande.
   if (nombre) texto = texto.replace(/\bSoy el asistente virtual\b/, () => `Soy ${nombre}, el asistente virtual`);
-  return { ...cfg, textoBienvenida: ajustarEmojis(texto, cfg.nivelEmojis) };
+  return { ...cfg, identidadDelAsistente: identidadDelAsistente(cfg.identidadDelAsistente), textoBienvenida: ajustarEmojis(texto, cfg.nivelEmojis) };
 };
 
 // EL MODO DE COBRO CUANDO NO SE SABE NADA. Se escribe una vez y se usa en los

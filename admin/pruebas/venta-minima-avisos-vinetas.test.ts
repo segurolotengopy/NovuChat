@@ -325,9 +325,10 @@ describe("los datos de Q'Taco: el 3727 las enciende; el vivo y los demás client
     // el código solo las usa con APPROVED exacto: con el dato real del 3727 el aviso es el de siempre (por líneas), y con su propia config de prueba (VINETAS) la viñeta sigue cubierta en el resto de la suite
     for (const k of ['plantillaPedidoMapaEstado', 'plantillaPedidoListaEstado', 'plantillaReservaListaEstado']) expect(c[k], k).not.toBe('APPROVED');
   });
-  it('el flujo vivo de Q\'Taco, la prueba, el ensayo y los derivados (Emma, Evy, doctoras) no traen ninguna clave nueva', () => {
+  // Los derivados (Emma, Evy, doctoras) salieron el 29/11/2026 con el cliente (dado de baja el 23/11).
+  it('el flujo vivo de Q\'Taco, la prueba y el ensayo no traen ninguna clave nueva', () => {
     let revisados = 0;
-    const otros = ['venta-minima.qtaco.json', 'venta-minima.prueba.json', 'venta-minima.ensayo-demo-a.json', '../../clientes/rroca-emma/rroca-emma.json', '../../clientes/rroca-evy/rroca-evy.json', '../../experimental/doctoras/doctoras.rroca-emma.json', '../../experimental/doctoras/doctoras.rroca-evy.json'];
+    const otros = ['venta-minima.qtaco.json', 'venta-minima.prueba.json', 'venta-minima.ensayo-demo-a.json'];
     for (const f of otros) {
       const f0 = JSON.parse(readFileSync(join(VM, f), 'utf8')) as Flujo;
       const nodo = f0.nodes.find((n) => n.name === 'Config base');

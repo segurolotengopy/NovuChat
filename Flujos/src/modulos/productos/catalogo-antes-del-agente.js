@@ -144,6 +144,9 @@ const cpcDecidir = (it) => {
 const out = [];
 for (const e of $input.all()) {
   const it = e.json || {};
+  // YA RESPONDIO OTRA PIEZA ANTES (29/11/2026, «Menú por código»): con `porCodigo === true` el item sale INTACTO. Antes este nodo lo pisaba con su objeto `no`
+  // (o con su propio saludo) y la respuesta del menu se perdia. Solo el booleano `true` cuenta.
+  if (it.porCodigo === true) { out.push({ json: it }); continue; }
   const d = cpcDecidir(it);
   out.push({ json: Object.assign({}, it, d, { from: it.from }) });
 }

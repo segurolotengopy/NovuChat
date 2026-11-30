@@ -66,7 +66,8 @@ const moduloDe = (nodo: string): string => {
 };
 /** Marcadores declarados además de `Config base` (F3a, higiene). */
 const MARCADORES_DECLARADOS_APARTE: Record<string, Record<string, string>> = {
-  'clientes/demo-b/demo-b-venta-cobro.json': { 'Carrito del catálogo': 'REEMPLAZAR_' },
+  'clientes/demo-b/demo-b-venta-cobro.json': { 'Carrito del catálogo': 'REEMPLAZAR_', 'Entrega del receptor': 'REEMPLAZAR_RUTA_RECEPTOR_', 'Verificar firma con el receptor': 'REEMPLAZAR_' },
+  'clientes/ceami-demo/ceami-demo.json': { 'Carrito del catálogo': 'REEMPLAZAR_', 'Entrega del receptor': 'REEMPLAZAR_RUTA_RECEPTOR_', 'Verificar firma con el receptor': 'REEMPLAZAR_' },
   'novuchat-onboarding.json': { '¿Es un mensaje?': 'REEMPLAZAR_' },
   'salida-de-persona.json': { 'Timbre': 'REEMPLAZAR_' },
 };
@@ -74,6 +75,10 @@ const MARCADORES_DECLARADOS_APARTE: Record<string, Record<string, string>> = {
 const NODO_BASE_DE: Record<string, string> = { 'demo-a-recordatorios.json': 'Config base del recordatorio', 'error-envio-incierto.json': 'Armar alerta' };
 const nodoBase = (f: string): string => NODO_BASE_DE[f] ?? 'Config base';
 const SIN_MANIFIESTO = FLUJOS.filter((f) => leerManifiesto(f) === null);
+/** Los generados desde un lienzo (B3a): no tienen módulos propios que extraer. */
+const CEAMI = 'clientes/ceami-demo/ceami-demo.json';
+const DEMO_B_LIENZO = 'clientes/demo-b/demo-b-venta-cobro.json';
+const CON_MANIFIESTO_PROPIO = CON_MANIFIESTO.filter((f) => (leerManifiesto(f) as { lienzo?: string }).lienzo === undefined);
 
 /** Una copia de `Flujos/` en un directorio temporal, para romperla sin miedo. */
 const temporales: string[] = [];
@@ -88,8 +93,9 @@ afterAll(() => { for (const d of temporales) rmSync(d, { recursive: true, force:
 const bytes = (ruta: string) => readFileSync(ruta);
 
 describe('Inventario: qué flujos tienen manifiesto', () => {
-  it('hay 11 JSON de flujo, y el vertical de reservas (el Demo A) tiene manifiesto', () => {
-    expect(FLUJOS).toHaveLength(11);
+  it('hay 12 JSON de flujo (11 + CEAMI, generado desde el lienzo del Demo B), y el vertical de reservas (el Demo A) tiene manifiesto', () => {
+    expect(FLUJOS).toHaveLength(12);
+    expect(CON_MANIFIESTO).toContain(CEAMI);
     expect(CON_MANIFIESTO).toEqual(expect.arrayContaining([DEMO_A]));
     // Desde el 28/09/2026 el Demo B y la captación también tienen manifiesto,
     // SOLO para los dos nodos de medios entrantes («Preparar transcripción» y
@@ -180,7 +186,7 @@ describe('2. `verificar` pasa para los 8 JSON', () => {
 });
 
 describe('3. `extraer` seguido de `ensamblar` es la identidad', () => {
-  it.each(CON_MANIFIESTO)('%s: desde una copia sin módulos, extraer y volver a ensamblar da el mismo archivo', (archivo) => {
+  it.each(CON_MANIFIESTO_PROPIO)('%s: desde una copia sin módulos, extraer y volver a ensamblar da el mismo archivo', (archivo) => {
     const dir = copiaDeFlujos();
     rmSync(carpetas(dir).src, { recursive: true, force: true });
     rmSync(carpetas(dir).prompts, { recursive: true, force: true });
@@ -209,7 +215,7 @@ describe('3. `extraer` seguido de `ensamblar` es la identidad', () => {
 
   it('`extraer` sobre el repositorio deja el manifiesto exactamente como está versionado', () => {
     const dir = copiaDeFlujos();
-    for (const f of CON_MANIFIESTO) {
+    for (const f of CON_MANIFIESTO_PROPIO) {
       extraerFlujo(f, { raiz: dir });
       expect(readFileSync(rutaDeManifiesto(f, dir), 'utf8')).toBe(readFileSync(rutaDeManifiesto(f), 'utf8'));
     }
@@ -366,10 +372,11 @@ describe('6. Ningún módulo, prompt ni manifiesto contiene un valor real', () =
 
   it('hay módulos que revisar, y están donde el ensamblador los busca', () => {
     expect(TODOS.length).toBeGreaterThanOrEqual(18 + 5 + 2);
-    // `core/indicador/` trae el módulo común del «escribiendo…» (`.mjs`, `.d.mts`): tampoco es un módulo inyectable y SÍ se revisa. Igual `core/rafaga/` (la ráfaga: `.mjs`, `.d.mts` y su nodo `.js`).
+    // `core/indicador/` trae el módulo común del «escribiendo…» (`.mjs`, `.d.mts`): tampoco es un módulo inyectable y SÍ se revisa. Igual `core/receptor/` (la entrada del receptor: `.mjs`, `.d.mts`, la plantilla `.json`) e igual `core/rafaga/` (la ráfaga: `.mjs`, `.d.mts` y su nodo `.js`).
     // `modulos/catalogo-web/carrito-del-catalogo.mjs` es el ayudante del `construir.mjs` de cada flujo con catálogo web (nodo Webhook, inclusión de la validación y guardia): no es un módulo inyectable y SÍ se revisa.
     // `core/sin-agente/` trae también el armador de los flujos sin agente (`.mjs`, `.d.mts`): no son módulos inyectables, pero SÍ se revisan en busca de valores reales.
-    expect(TODOS.filter((p) => !p.includes('/core/sin-agente/') && !p.includes('/core/indicador/') && !p.includes('/core/rafaga/') && !p.includes('/modulos/catalogo-web/carrito-del-catalogo.mjs')).every((p) => /\.(js|md|json)$/.test(p))).toBe(true);
+    // `core/datos/` trae el lector común de los datos del tenant (B0: `.mjs`, `.d.mts`): no es un módulo inyectable y SÍ se revisa.
+    expect(TODOS.filter((p) => !p.includes('/core/datos/') && !p.includes('/core/sin-agente/') && !p.includes('/core/indicador/') && !p.includes('/core/rafaga/') && !p.includes('/core/receptor/') && !p.includes('/modulos/catalogo-web/carrito-del-catalogo.mjs')).every((p) => /\.(js|md|json)$/.test(p))).toBe(true);
   });
 
   it.each(REGLAS)('%s', (_nombre, regla) => {
@@ -472,6 +479,8 @@ describe('8. La línea de comandos', () => {
     cpSync(RAIZ_FLUJOS, join(raizFalsa, 'Flujos'), { recursive: true, filter: (src) => !src.endsWith('.local.json') });
     mkdirSync(join(raizFalsa, 'admin/scripts'), { recursive: true });
     cpSync(SCRIPT, join(raizFalsa, 'admin/scripts/ensamblar-flujo.mjs'));
+    // Los datos de los tenants (B0): CEAMI (B3a) los lee al generarse desde su lienzo.
+    cpSync(join(RAIZ_FLUJOS, '../admin/scripts/datos'), join(raizFalsa, 'admin/scripts/datos'), { recursive: true });
     // La guardia de la ráfaga (si el flujo la lleva) analiza el normalizador con `acorn`, que vive en `admin/node_modules`: el repositorio falso lo enlaza.
     symlinkSync(join(RAIZ_FLUJOS, '../admin/node_modules'), join(raizFalsa, 'admin/node_modules'));
     // Un módulo que NO es el normalizador: la ráfaga (si el flujo la lleva) solo arma con la huella verificada del normalizador, y cambiarlo la hace negarse a armar.
@@ -650,10 +659,12 @@ describe('9. La ráfaga: la clave `rafaga` del manifiesto (pieza común, como `i
 
   it('los flujos reales PUEDEN declarar la ráfaga (cada PR de flujo la adopta): los que la declaran la reproducen byte a byte y pasan la guardia; los demás no la llevan', () => {
     for (const f of FLUJOS) {
-      const declara = !!(leerManifiesto(f) as { rafaga?: unknown } | null)?.rafaga;
+      // Un flujo generado desde un lienzo (B3a) lleva la ráfaga que declara su lienzo.
+      const efectivo = (leerManifiesto(f) as { lienzo?: string } | null)?.lienzo ?? f;
+      const declara = !!(leerManifiesto(efectivo) as { rafaga?: unknown } | null)?.rafaga;
       if (CON_MANIFIESTO.includes(f)) expect(ensamblarEnMemoria(f).rafaga, f).toBe(declara);
       expect(['identico', 'sin-manifiesto'], f).toContain(verificarFlujo(f).estado);
-      if (declara) expect(hallazgosDeLaRafaga(JSON.parse(readFileSync(join(RAIZ_FLUJOS, f), 'utf8')), { exigir: true, ...opcionesDeAdopcion(f) }), f).toEqual([]);
+      if (declara) expect(hallazgosDeLaRafaga(JSON.parse(readFileSync(join(RAIZ_FLUJOS, f), 'utf8')), { exigir: true, ...opcionesDeAdopcion(efectivo) }), f).toEqual([]);
     }
   });
 
@@ -749,5 +760,101 @@ describe('9. La ráfaga: la clave `rafaga` del manifiesto (pieza común, como `i
   it('`core/rafaga/` trae el módulo común (`.mjs`, `.d.mts`) y el nodo Code (`.js`): se revisa en busca de valores reales', () => {
     expect(existsSync(join(carpetas().src, 'core', 'rafaga', 'agrupar-rafaga.js'))).toBe(true);
     expect(existsSync(join(carpetas().src, 'core', 'rafaga', 'rafaga.mjs'))).toBe(true);
+  });
+});
+
+describe('11. La clave `lienzo` (B3a, 29/11/2026): CEAMI se GENERA desde el JSON armado del Demo B', () => {
+  type JF = { name?: string; id?: string; versionId?: string; pinData?: unknown; nodes: { name: string; parameters: Record<string, any> }[] };
+  const leerJ = (dir: string, f: string): JF => JSON.parse(readFileSync(join(dir, f), 'utf8')) as JF;
+  const escribirManifiestoDe = (dir: string, f: string, cambiar: (m: Record<string, any>) => void) => {
+    const ruta = rutaDeManifiesto(f, dir);
+    const m = JSON.parse(readFileSync(ruta, 'utf8'));
+    cambiar(m);
+    writeFileSync(ruta, JSON.stringify(m, null, 2) + '\n');
+  };
+
+  it('a. lee el lienzo armado, fija `name`, quita `id`, `versionId` y `pinData`, conserva los REEMPLAZAR_ y pone los marcadores PROPIOS del receptor', () => {
+    const dir = copiaDeFlujos();
+    // El lienzo con los campos de un flujo VIVO: el generado no los hereda.
+    const lienzo = leerJ(dir, DEMO_B_LIENZO) as JF & Record<string, unknown>;
+    const conVivos = { name: lienzo.name, id: 'idDeUnFlujoVivo', versionId: 'v1', settings: lienzo['settings'], pinData: { x: [] }, nodes: lienzo.nodes, connections: lienzo['connections'] };
+    writeFileSync(join(dir, DEMO_B_LIENZO), JSON.stringify(conVivos, null, 2) + '\n');
+    const r = ensamblarEnMemoria(CEAMI, dir);
+    const j = JSON.parse(r.texto) as JF;
+    expect(j.name).toBe((leerManifiesto(CEAMI) as { nombre: string }).nombre);
+    expect('id' in j || 'versionId' in j || 'pinData' in j).toBe(false);
+    const t = r.texto;
+    for (const m of ['REEMPLAZAR_RUTA_RECEPTOR_CEAMI_DEMO', 'REEMPLAZAR_WABA_ID_CEAMI_DEMO', 'REEMPLAZAR_PHONE_NUMBER_ID_B', 'REEMPLAZAR_URL_VERIFICADOR_RECEPTOR', 'REEMPLAZAR_RUTA_CARRITO_CEAMI_DEMO']) expect(t, m).toContain(m);
+    // `marcadoresPropios`: la ruta del carrito del lienzo no queda (token completo).
+    expect(t).not.toMatch(/REEMPLAZAR_RUTA_CARRITO(?![A-Z0-9_])/);
+    expect(t).not.toContain('REEMPLAZAR_RUTA_RECEPTOR_DEMO_B');
+    expect(t).not.toContain('REEMPLAZAR_WABA_ID_DEMO_B');
+    // Sobre el repositorio: idéntico a lo versionado.
+    expect(Buffer.from(ensamblarEnMemoria(CEAMI).texto, 'utf8').equals(bytes(join(RAIZ_FLUJOS, CEAMI)))).toBe(true);
+  });
+
+  it('b. `verificar` regenera y compara byte a byte; CONTRAPRUEBA: cambiar el Demo B sin regenerar CEAMI hace fallar a CEAMI', () => {
+    expect(verificarFlujo(CEAMI).estado).toBe('identico');
+    const dir = copiaDeFlujos();
+    const j = leerJ(dir, DEMO_B_LIENZO);
+    const agente = j.nodes.find((n) => n.name === 'AI Agent NovuChat')!;
+    agente.parameters['options'].systemMessage += '\nUNA REGLA NUEVA DEL LIENZO.';
+    writeFileSync(join(dir, DEMO_B_LIENZO), JSON.stringify(j, null, 2) + '\n');
+    expect(verificarFlujo(DEMO_B_LIENZO, dir).estado).toBe('identico'); // el prompt vive en el JSON del lienzo
+    const r = verificarFlujo(CEAMI, dir);
+    expect(r.estado).toBe('difiere');
+    expect(r.diferencias.join(' ')).toContain('lienzo');
+    // Regenerar lo arregla, y el generado trae el cambio del lienzo.
+    expect(ensamblarFlujo(CEAMI, dir)).toBe(true);
+    expect(verificarFlujo(CEAMI, dir).estado).toBe('identico');
+    expect(readFileSync(join(dir, CEAMI), 'utf8')).toContain('UNA REGLA NUEVA DEL LIENZO.');
+    // Un módulo cambiado sin regenerar: fallan los dos.
+    const dir2 = copiaDeFlujos();
+    const mod = join(dir2, 'src', 'core', 'venta', 'texto-enviado.js');
+    writeFileSync(mod, readFileSync(mod, 'utf8') + '// alterado\n');
+    expect(verificarFlujo(DEMO_B_LIENZO, dir2).estado).toBe('difiere');
+    expect(verificarFlujo(CEAMI, dir2).estado).toBe('difiere');
+    // El JSON generado borrado: `verificar` lo dice, `ensamblar` lo crea.
+    const dir3 = copiaDeFlujos();
+    rmSync(join(dir3, 'clientes/ceami-demo'), { recursive: true, force: true });
+    expect(verificarFlujo(CEAMI, dir3).diferencias[0]).toMatch(/falta el JSON generado/);
+    expect(ensamblarFlujo(CEAMI, dir3)).toBe(true);
+    expect(bytes(join(dir3, CEAMI)).equals(bytes(join(RAIZ_FLUJOS, CEAMI)))).toBe(true);
+  });
+
+  it('c. sin `lienzo`, todo queda como estaba: cada manifiesto propio verifica idéntico', () => {
+    for (const f of CON_MANIFIESTO_PROPIO) expect(verificarFlujo(f).estado, f).toBe('identico');
+    expect(CON_MANIFIESTO_PROPIO).not.toContain(CEAMI);
+  });
+
+  it('d. CEAMI no tiene `src/` ni entrada en `codigo-propio.json`', () => {
+    expect(existsSync(join(RAIZ_FLUJOS, 'clientes/ceami-demo/src'))).toBe(false);
+    // La misma ruta que lee `codigo-propio.test.ts` (relativa a Flujos/), para no abrir una lectura nueva fuera de admin/ (filtro de calidad del CI).
+    expect(readFileSync(join(RAIZ_FLUJOS, '../docs/arquitectura/codigo-propio.json'), 'utf8')).not.toMatch(/ceami/i);
+  });
+
+  it('NIEGA: lienzo sin manifiesto, lienzo encadenado, una clave no admitida, sin `nombre`, sin receptor propio, el flujo como su propio lienzo, una ruta que sale, y `extraer`', () => {
+    const casos: [string, (m: Record<string, any>) => void, RegExp][] = [
+      ['lienzo sin manifiesto', (m) => { m.lienzo = 'latido-n8n.json'; }, /no tiene manifiesto/],
+      ['clave no admitida', (m) => { m.prompts = {}; }, /no admite la clave «prompts»/],
+      ['sin nombre', (m) => { delete m.nombre; }, /necesita `nombre`/],
+      ['sin receptor propio', (m) => { delete m.receptor; delete m.codigo; }, /no declara su propio `receptor`/],
+      ['su propio lienzo', (m) => { m.lienzo = CEAMI; }, /su propio lienzo/],
+      ['ruta que sale', (m) => { m.lienzo = '../fuera.json'; }, /lienzo/],
+      ['marcadoresPropios: el del lienzo no existe', (m) => { m.marcadoresPropios = { REEMPLAZAR_NO_EXISTE: 'REEMPLAZAR_OTRO' }; }, /no tiene el marcador REEMPLAZAR_NO_EXISTE/],
+      ['marcadoresPropios: el propio no es un marcador', (m) => { m.marcadoresPropios = { REEMPLAZAR_RUTA_CARRITO: '/webhook/x' }; }, /renombra un REEMPLAZAR_/],
+      ['marcadoresPropios: el propio ya está en el lienzo', (m) => { m.marcadoresPropios = { REEMPLAZAR_RUTA_CARRITO: 'REEMPLAZAR_PHONE_NUMBER_ID_B' }; }, /ya está en el lienzo/],
+      ['la misma ruta del receptor del lienzo', (m) => { m.receptor.marcadorRuta = 'REEMPLAZAR_RUTA_RECEPTOR_CEAMI_DEMO'; m.receptor.wabaIdEsperado = 'REEMPLAZAR_WABA_ID_DEMO_B'; }, /conserva el marcador REEMPLAZAR_WABA_ID_DEMO_B/],
+    ];
+    for (const [nombre, cambiar, error] of casos) {
+      const dir = copiaDeFlujos();
+      escribirManifiestoDe(dir, CEAMI, cambiar);
+      expect(() => ensamblarEnMemoria(CEAMI, dir), nombre).toThrow(error);
+    }
+    // Encadenado: el lienzo se arma a su vez desde otro lienzo.
+    const dir = copiaDeFlujos();
+    escribirManifiestoDe(dir, DEMO_B_LIENZO, (m) => { m.lienzo = 'clientes/demo-a/demo-a-agendamiento.json'; });
+    expect(() => ensamblarEnMemoria(CEAMI, dir)).toThrow(/no se encadenan/);
+    expect(() => extraerFlujo(CEAMI, { raiz: copiaDeFlujos() })).toThrow(/se genera desde el lienzo/);
   });
 });

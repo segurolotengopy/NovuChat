@@ -54,6 +54,9 @@ import { atiendeCliente, incluyeVariante, SRC_CORE } from './core/migracion/comp
 import { excepcionesDe, idDeFlujo, problemasDeRegla } from './core/migracion/excepciones.ts';
 
 const TRIGGER_WHATSAPP = 'n8n-nodes-base.whatsAppTrigger';
+/** La otra entrada de WhatsApp: el webhook de la entrada verificada del receptor (el flujo ya no tiene el disparador directo de Meta). */
+const ENTREGA_DEL_RECEPTOR = 'Entrega del receptor';
+const esDisparadorDeWhatsApp = (n: { name: string; type: string }): boolean => n.type === TRIGGER_WHATSAPP || (n.type === 'n8n-nodes-base.webhook' && n.name === ENTREGA_DEL_RECEPTOR);
 const esAgente = (tipo: string) => tipo === '@n8n/n8n-nodes-langchain.agent';
 const PREPARAR = ['Preparar transcripción', 'Preparar imagen'] as const;
 
@@ -78,7 +81,7 @@ const exceptuado = (archivo: string, nodo: string): boolean => (EXCEPCIONES[arch
 const archivos = flujosVersionados();
 
 export const esConversacional = (f: Flujo): boolean =>
-  f.nodes.some((n) => n.type === TRIGGER_WHATSAPP) && f.nodes.some((n) => esAgente(n.type));
+  f.nodes.some(esDisparadorDeWhatsApp) && f.nodes.some((n) => esAgente(n.type));
 
 const salidas = (f: Flujo, desde: string): string[][] =>
   (f.connections[desde]?.['main'] ?? []).map((s) => (s ?? []).map((x) => x.node));
@@ -120,7 +123,7 @@ export function faltantesDeMedios(f: Flujo): string[] {
   if (falta.length) return falta;
 
   // 1. Alcanzable desde el disparador, y decide por lo que marcó la normalización.
-  const disparadores = f.nodes.filter((n) => n.type === TRIGGER_WHATSAPP).map((n) => n.name);
+  const disparadores = f.nodes.filter(esDisparadorDeWhatsApp).map((n) => n.name);
   if (!alcanzables(f, disparadores).has('¿Trae un medio?')) falta.push('«¿Trae un medio?» no es alcanzable desde el disparador de WhatsApp');
   const condicion = JSON.stringify(porNombre.get('¿Trae un medio?')!.parameters['conditions'] ?? {});
   if (!/esMedioAudio/.test(condicion) || !/esMedioVisual/.test(condicion)) {
@@ -325,6 +328,9 @@ describe('Capacidades comunes: todo flujo conversacional tiene audio, imagen y d
     for (const a of conversacionales) {
       let crudo: string;
       try { crudo = readFileSync(join(CARPETA_FLUJOS, 'manifiestos', a), 'utf8'); } catch { continue; }
+      // B3a: un flujo generado desde un `lienzo` inyecta lo que inyecta su lienzo (no tiene código propio).
+      const lienzo = (JSON.parse(crudo) as { lienzo?: string }).lienzo;
+      if (lienzo !== undefined) crudo = readFileSync(join(CARPETA_FLUJOS, 'manifiestos', lienzo), 'utf8');
       const codigo = (JSON.parse(crudo) as { codigo?: Record<string, string | { archivo: string }> }).codigo ?? {};
       for (const p of PREPARAR) {
         const v = codigo[p];

@@ -2,6 +2,7 @@
  * La lectura del miniCRM por la API de n8n (campaña saliente, PR-C), contra un n8n de mentira: ningún fetch real, ningún .env.
  * Todos los ids, nombres y credenciales de aquí son ficticios.
  */
+import { readFileSync } from 'node:fs';
 import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -27,7 +28,13 @@ const CRM = {
   columnas: { telefono: { letra: 'E', titulo: 'Teléfono WhatsApp' }, fecha: { letra: 'B', titulo: 'Fecha Registro' }, etapaInicial: { letra: 'G', titulo: 'Etapa Funnel' }, resumen: { letra: 'J', titulo: 'Resumen' } },
 };
 const ENCABEZADOS = ['ID', 'Fecha Registro', 'Nombre', 'Empresa', 'Teléfono WhatsApp', 'Rubro', 'Etapa Funnel', 'Origen', 'Calificación', 'Resumen'];
-const VALORES = [ENCABEZADOS, ['L1', '2026-11-10', 'x', '', '59170000001', '', 'Nuevo', '', '', ''], ['L2', '2026-11-11', 'x', '', '59170000002', '', 'Ganado', '', '', ''], ['L3', '2026-11-12']];
+const fila = (o: Record<string, string>) => Object.fromEntries(ENCABEZADOS.map((t) => [t, o[t] ?? '']));
+/** Lo que devuelve el nodo nativo de Google Sheets: un ítem por fila, con claves = títulos de columna (la primera fila del rango son los encabezados). */
+const ITEMS = [
+  fila({ ID: 'L1', 'Fecha Registro': '2026-11-10', Nombre: 'x', 'Teléfono WhatsApp': '59170000001', 'Etapa Funnel': 'Nuevo' }),
+  fila({ ID: 'L2', 'Fecha Registro': '2026-11-11', Nombre: 'x', 'Teléfono WhatsApp': '59170000002', 'Etapa Funnel': 'Ganado' }),
+  fila({ ID: 'L3', 'Fecha Registro': '2026-11-12' }),
+];
 
 const flujoVivo = (cred = [CRED]) => ({
   nodes: [
@@ -39,8 +46,12 @@ const flujoVivo = (cred = [CRED]) => ({
 interface Opciones {
   paginas?: Array<{ data: Array<{ id: string; name: string; active: boolean }>; nextCursor?: string | null }>;
   flujo?: unknown;
-  /** Lo que devuelve el nodo `Leer` (la respuesta de Sheets) en la ejecución; por defecto, VALORES. */
-  cuerpo?: unknown;
+  /** Los ítems (json) que devuelve el nodo `Leer` en la ejecución; por defecto, ITEMS. */
+  items?: unknown[];
+  /** Reemplaza `main[0]` entero (para una salida ausente o rara). */
+  main0?: unknown;
+  /** `data.resultData` de una ejecución con error (nodo y mensaje de n8n). */
+  errorN8n?: { message?: string; description?: string; nodo?: string };
   /** Estado de la ejecución guardada; `ninguna` = el Schedule nunca corre. */
   ejecucion?: 'success' | 'error' | 'ninguna' | 'running';
   /** Ejecución con `data` en vez de objeto (n8n puede devolverla como texto JSON). */
@@ -64,7 +75,9 @@ function n8nDeMentira(o: Opciones = {}) {
       o.alEjecuciones?.();
       const estadoEj = o.ejecucion ?? 'success';
       if (estadoEj === 'ninguna' || borradas.includes('ej-ficticia-1')) return json(200, { data: [], nextCursor: null });
-      const datos = { resultData: { runData: { Leer: [{ data: { main: [[{ json: o.cuerpo !== undefined ? o.cuerpo : { values: VALORES } }]] } }] } } };
+      const datos = estadoEj === 'error' && o.errorN8n
+        ? { resultData: { error: { message: o.errorN8n.message, description: o.errorN8n.description, node: { name: o.errorN8n.nodo } }, runData: {} } }
+        : { resultData: { runData: { Leer: [{ data: { main: [o.main0 !== undefined ? o.main0 : (o.items ?? ITEMS).map((json) => ({ json }))] } }] } } };
       const ej: Record<string, unknown> = { id: 'ej-ficticia-1', status: estadoEj, workflowId: u.searchParams.get('workflowId') };
       if (u.searchParams.get('includeData') === 'true') ej.data = o.datosComoTexto ? JSON.stringify(datos) : datos;
       return json(200, { data: [ej], nextCursor: null });
@@ -181,12 +194,16 @@ describe('lectura del miniCRM por n8n', () => {
   it('el flujo temporal GUARDA la ejecución (saveDataSuccessExecution all), usa la credencial del flujo vivo y pide FORMATTED_VALUE de A3:J', async () => {
     const { leer, n8n } = lector();
     await leer();
-    const creado = n8n.pedidos.find((p) => p.metodo === 'POST' && p.ruta === '/api/v1/workflows')?.cuerpo as { settings: Record<string, unknown>; nodes: Array<{ credentials?: unknown; parameters: { url?: string } }> };
+    const creado = n8n.pedidos.find((p) => p.metodo === 'POST' && p.ruta === '/api/v1/workflows')?.cuerpo as { settings: Record<string, unknown>; nodes: Array<{ credentials?: unknown; parameters: Record<string, unknown> }> };
     expect(creado.settings).toMatchObject({ saveDataSuccessExecution: 'all', saveManualExecutions: false });
-    const http = creado.nodes.find((n) => n.parameters.url);
-    expect(http?.credentials).toEqual({ googleApi: CRED });
-    expect(decodeURIComponent(http?.parameters.url ?? '')).toContain(`'${HOJA}'!A3:J`);
-    expect(http?.parameters.url).toContain('valueRenderOption=FORMATTED_VALUE');
+    const hoja = creado.nodes.find((n) => n.parameters['operation'] === 'read') as unknown as { credentials: unknown; parameters: Record<string, unknown> };
+    expect(hoja.credentials).toEqual({ googleApi: CRED });
+    expect(hoja.parameters['documentId']).toEqual({ __rl: true, mode: 'id', value: PLANILLA });
+    expect(hoja.parameters['sheetName']).toEqual({ __rl: true, mode: 'name', value: HOJA });
+    expect(hoja.parameters['options']).toEqual({
+      dataLocationOnSheet: { values: { rangeDefinition: 'specifyRangeA1', range: 'A3:J' } },
+      outputFormatting: { values: { general: 'FORMATTED_VALUE', date: 'FORMATTED_STRING' } },
+    });
   });
 
   it('NEGATIVA: la ejecución con error → error claro, y el flujo temporal y la ejecución se borran igual; el error no trae ids ni valores', async () => {
@@ -221,8 +238,8 @@ describe('lectura del miniCRM por n8n', () => {
     expect(esperas).toEqual([1000, 1000, 1000]);
   });
   it('NEGATIVA: si la ejecución llega sin la salida del nodo de lectura → n8n-ejecucion-sin-datos, y la ejecución se borra igual', async () => {
-    for (const cuerpo of [null, 'texto']) {
-      const { leer, n8n } = lector({ cuerpo });
+    for (const main0 of [null, 'texto', {}]) {
+      const { leer, n8n } = lector({ main0 });
       const e = await rechazo(leer);
       expect(e.code).toBe('n8n-ejecucion-sin-datos');
       sinValores(e);
@@ -301,15 +318,20 @@ describe('lectura del miniCRM por n8n', () => {
   });
 
   it('NEGATIVA: si un título de columna no coincide → encabezados (no se adivina), y el temporal y la ejecución se borran', async () => {
-    const mal = [[...ENCABEZADOS.slice(0, 4), 'Celular', ...ENCABEZADOS.slice(5)], ...VALORES.slice(1)];
-    const { leer, n8n } = lector({ cuerpo: { values: mal } });
+    const mal = ITEMS.map((i) => { const { 'Teléfono WhatsApp': t, ...resto } = i; return { ...resto, Celular: t }; });
+    const { leer, n8n } = lector({ items: mal });
     const e = await rechazo(leer);
     expect(e.code).toBe('encabezados');
     sinValores(e);
     expect(delFlujos(n8n)).toHaveLength(1);
     expect(n8n.borradas).toEqual(['ej-ficticia-1']);
-    const vacia = lector({ cuerpo: {} });
-    expect((await rechazo(vacia.leer)).code).toBe('encabezados');
+    // Sin ningún ítem no se pueden verificar los encabezados: falla claro (hoja vacía) y limpia igual.
+    const vacia = lector({ items: [] });
+    const ev = await rechazo(vacia.leer);
+    expect(ev.code).toBe('hoja-vacia');
+    sinValores(ev);
+    expect(delFlujos(vacia.n8n)).toHaveLength(1);
+    expect(vacia.n8n.borradas).toEqual(['ej-ficticia-1']);
   });
 
   it('NEGATIVA: el flujo vivo sin planilla o con un marcador no se usa', async () => {
@@ -340,6 +362,48 @@ describe('lectura del miniCRM por n8n', () => {
   });
 });
 
+describe('diagnóstico del error de n8n y nodo igual al del flujo vivo', () => {
+  it('NEGATIVA: la ejecución con error imprime el nodo y el mensaje SANEADOS (sin token, dígitos largos ni URL) antes de borrar la ejecución', async () => {
+    const mensaje = 'Credential scopes missing for 1AbCdEfGhIjKlMnOpQrStUvWxYz0123 at https://sheets.example.invalid/v4/x?key=zzz id 59170000001';
+    const { leer, avisos, n8n } = lector({ ejecucion: 'error', errorN8n: { nodo: 'Leer', message: mensaje, description: 'd'.repeat(500) } });
+    const e = await rechazo(leer);
+    expect(e.code).toBe('n8n-ejecucion-con-error');
+    const t = avisos.join('\n');
+    expect(t).toContain('«Leer»');
+    expect(t).toContain('Credential scopes missing');
+    expect(t).toContain('<url>');
+    for (const v of ['1AbCdEfGhIjKlMnOpQrStUvWxYz0123', '59170000001', 'sheets.example.invalid', CLAVE_N8N, PLANILLA, CRED.id]) expect(t, v).not.toContain(v);
+    expect(t.length).toBeLessThan(450);
+    expect(n8n.borradas).toEqual(['ej-ficticia-1']);
+  });
+  it('NEGATIVA: el diagnóstico nunca trae un ítem de la hoja con teléfono', async () => {
+    const { leer, avisos } = lector({ ejecucion: 'error' });
+    await rechazo(leer);
+    const t = avisos.join('\n');
+    expect(t).not.toContain('59170000001');
+    expect(t).not.toContain('Nuevo');
+    expect(t).toContain('sin mensaje');
+  });
+  it('el nodo de lectura es igual en tipo, versión, autenticación y forma al de «Leer IDs de la planilla» del flujo vivo del chat', () => {
+    const vivo = JSON.parse(readFileSync(new URL('../../../../Flujos/clientes/novuchat/chat-novuchat.novuchat.json', import.meta.url), 'utf8')) as { nodes: Array<{ name: string; type: string; typeVersion: number; parameters: Record<string, unknown>; credentials?: Record<string, unknown> }> };
+    const ref = vivo.nodes.find((n) => n.name === 'Leer IDs de la planilla')!;
+    expect(ref).toBeDefined();
+    const mio = M.flujoTemporal({ planillaId: PLANILLA, hoja: HOJA, credencial: CRED, fila: 3, ultima: 'J' }).nodes.find((n) => n.name === 'Leer')! as unknown as typeof ref;
+    expect(mio.type).toBe(ref.type);
+    expect(mio.typeVersion).toBe(ref.typeVersion);
+    for (const k of ['authentication', 'resource', 'operation']) expect(mio.parameters[k], k).toBe(ref.parameters[k]);
+    // Misma forma de documentId y sheetName (recurso por id / por nombre), con literal en vez de expresión.
+    for (const k of ['documentId', 'sheetName']) {
+      const a = mio.parameters[k] as Record<string, unknown>; const b = ref.parameters[k] as Record<string, unknown>;
+      expect(Object.keys(a).sort(), k).toEqual(Object.keys(b).sort());
+      expect(a['__rl']).toBe(b['__rl']); expect(a['mode']).toBe(b['mode']);
+      expect(String(a['value']).startsWith('='), k).toBe(false);
+    }
+    expect(Object.keys(mio.credentials ?? {})).toEqual(Object.keys(ref.credentials ?? {}));
+    expect((mio.parameters['options'] as Record<string, unknown>)['outputFormatting']).toEqual((ref.parameters['options'] as Record<string, unknown>)['outputFormatting']);
+  });
+});
+
 describe('seguridad de la lectura (28/11/2026, rehecha por ejecución el 29/11): sin endpoint expuesto, entorno y sufijo para borrar a mano', () => {
   const flujoDe = (n8n: { pedidos: Pedido[] }) => n8n.pedidos.find((p) => p.metodo === 'POST' && p.ruta === '/api/v1/workflows')?.cuerpo as ReturnType<typeof M.flujoTemporal>;
   it('GUARDIA POR ESTRUCTURA: el flujo temporal NO tiene ningún nodo webhook ni IF; solo Schedule Trigger -> Leer, y Leer solo la alimenta el Schedule', async () => {
@@ -351,13 +415,17 @@ describe('seguridad de la lectura (28/11/2026, rehecha por ejecución el 29/11):
       expect(n.type, n.name).not.toBe('n8n-nodes-base.if');
     }
     expect(JSON.stringify(f)).not.toMatch(/webhook|x-novuchat-lectura|"path"|responseMode/i);
-    expect(f.nodes.map((n) => n.type)).toEqual(['n8n-nodes-base.scheduleTrigger', 'n8n-nodes-base.httpRequest']);
+    expect(f.nodes.map((n) => n.type)).toEqual(['n8n-nodes-base.scheduleTrigger', 'n8n-nodes-base.googleSheets']);
+    for (const n of f.nodes) expect(n.type, n.name).not.toBe('n8n-nodes-base.httpRequest');
     const sched = f.nodes[0]!;
     expect(sched).toMatchObject({ typeVersion: 1.2, parameters: { rule: { interval: [{ field: 'minutes', minutesInterval: 1 }] } } });
     expect(Object.keys(f.connections)).toEqual([sched.name]);
     expect(f.connections[sched.name]!.main[0]!.map((c) => c.node)).toEqual(['Leer']);
-    // Solo lectura: el único nodo que llama a Sheets es un GET.
-    expect(f.nodes.filter((n) => typeof n.parameters['url'] === 'string').map((n) => n.parameters['method'])).toEqual(['GET']);
+    // Solo lectura: el único nodo de Sheets es de lectura, con cuenta de servicio y versión 4.7.
+    const sheets = f.nodes.filter((n) => n.type === 'n8n-nodes-base.googleSheets');
+    expect(sheets).toHaveLength(1);
+    expect(sheets[0]).toMatchObject({ typeVersion: 4.7, parameters: { authentication: 'serviceAccount', resource: 'sheet', operation: 'read' } });
+    expect(sheets.every((n) => n.parameters['operation'] === 'read')).toBe(true);
   });
   it('la lectura no hace ninguna petición fuera de /api/v1 (nada de /webhook) y los avisos no traen datos', async () => {
     const { leer, n8n, avisos } = lector();

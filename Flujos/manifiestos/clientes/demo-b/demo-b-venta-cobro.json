@@ -2,7 +2,16 @@
   "flujo": "clientes/demo-b/demo-b-venta-cobro.json",
   "conservanMarcadores": {
     "Config base": "REEMPLAZAR_",
-    "Carrito del catálogo": "REEMPLAZAR_"
+    "Carrito del catálogo": "REEMPLAZAR_",
+    "Entrega del receptor": "REEMPLAZAR_RUTA_RECEPTOR_",
+    "Verificar firma con el receptor": "REEMPLAZAR_"
+  },
+  "receptor": {
+    "quitar": "WhatsApp Trigger",
+    "destino": "¿Es un mensaje?",
+    "marcadorRuta": "REEMPLAZAR_RUTA_RECEPTOR_DEMO_B",
+    "wabaIdEsperado": "REEMPLAZAR_WABA_ID_DEMO_B",
+    "adaptador": "Evento del receptor"
   },
   "codigo": {
     "Normalizar entrada": {
@@ -30,7 +39,10 @@
     },
     "Texto enviado": "core/venta/texto-enviado.js",
     "Config del negocio": {
-      "archivo": "core/venta/config-del-negocio.js",
+      "archivo": [
+        "core/sin-agente/avisos.js",
+        "core/venta/config-del-negocio.js"
+      ],
       "saltoFinal": true
     },
     "Comercio no operativo": {
@@ -76,6 +88,14 @@
       "modulos/productos/intencion-de-catalogo.js",
       "modulos/productos/catalogo-antes-del-agente.js"
     ],
+    "Menú por código": [
+      "core/sin-agente/mensajes.js",
+      "core/texto/parrafos.js",
+      "core/conversacion/aviso-recepcion.js",
+      "core/sin-agente/avisos.js",
+      "modulos/cobros/cobro-de-demostracion.js",
+      "modulos/menu-interactivo/menu-por-codigo.js"
+    ],
     "Medio no aceptado": "core/medios/medio-no-aceptado.js",
     "Mensaje a enviar": [
       "core/texto/parrafos.js",
@@ -83,7 +103,8 @@
     ],
     "Aviso de transferencia": "core/aviso-de-transferencia-venta.js",
     "Marcar aviso de transferencia": "core/marcar-aviso-de-transferencia-venta.js",
-    "Verificar aviso al dueño": "core/verificar-aviso-al-dueno-venta.js"
+    "Verificar aviso al dueño": "core/verificar-aviso-al-dueno-venta.js",
+    "Evento del receptor": "core/receptor/evento-como-trigger.js"
   },
   "prompts": {},
   "indicador": {

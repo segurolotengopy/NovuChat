@@ -1,6 +1,6 @@
 /**
  * LOS NODOS COMUNES NEUTROS de `Flujos/src/core/sin-agente/` (cuatro) y de `Flujos/src/modulos/venta-digital/nodos/` (`_comun` y `resumen-del-turno`) (subidos desde la versión de «El Puente»). Cada diferencia respecto de esa versión está declarada aquí y se prueba:
- *   - `carga-de-entrada`, `config-del-negocio`, `puerta-del-turno`: IDÉNTICOS (huella fijada de los dos lados: si cualquiera cambia, la prueba obliga a decidir);
+ *   - `carga-de-entrada`, `config-del-negocio`, `puerta-del-turno`: eran IDÉNTICOS al origen (retirado el 29/11/2026 con el cliente); hoy se fija la huella del neutro;
  *   - `_comun`: la clave de la ficha sale del parámetro del tenant (`CN_TENANT.claveFicha`) y no es un valor del archivo;
  *   - `normalizar-entrada`: las seis llamadas a la librería del tenant (ficha, ids vistos, línea del cliente, normalización, riesgo y ventana de otro país) pasan por `CN_TENANT`;
  *   - `resumen-del-turno`: los tres bloques de reversión de la ficha de ese negocio se reemplazan por la reversión genérica (`revertirFicha` / `revertirSiFalloElPrincipal`).
@@ -16,7 +16,6 @@ import { describe, expect, it } from 'vitest';
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const FLUJOS = join(AQUI, '../../../../Flujos');
 const NEUTROS = join(FLUJOS, 'src/modulos/venta-digital/nodos');
-const ANTONIO = join(FLUJOS, 'clientes/rroca-antonio/src/nodos');
 // Los cuatro nodos neutros que antes tenían una copia en `experimental/venta-digital` (borrada en la Etapa 1a) viven en core; eran idénticos byte a byte.
 const NEUTRO_DE: Record<string, string> = {
   'carga-de-entrada.js': join(FLUJOS, 'src/core/sin-agente/turno/carga-de-entrada.js'),
@@ -44,24 +43,15 @@ const HUELLAS: [string, string, string][] = [
   ['resumen-del-turno.js', '9ae08c2c8e443766', '08eea9fd84116169'],
 ];
 
-describe('huellas: lo que se subió y de dónde', () => {
-  for (const [archivo, origen, huellaNeutro] of HUELLAS) {
-    it(`${archivo}: el origen y el neutro son los declarados`, () => {
-      expect(huella(leer(join(ANTONIO, archivo)))).toBe(origen);
+// El ORIGEN (los nodos de Antonio, rroca-antonio) se retiró el 29/11/2026 con el cliente (dado de baja el 23/11): su huella queda en la tabla como registro histórico y la comparación
+// contra él se quitó. La huella del NEUTRO sigue fijada: si cambia, la prueba obliga a decidir.
+describe('huellas: el neutro es el declarado', () => {
+  for (const [archivo, , huellaNeutro] of HUELLAS) {
+    it(`${archivo}: la huella del neutro es la declarada`, () => {
       expect(huella(leer(neutro(archivo)))).toBe(huellaNeutro);
     });
   }
-  it('los tres idénticos lo son byte a byte', () => {
-    for (const a of ['carga-de-entrada.js', 'puerta-del-turno.js']) expect(leer(neutro(a))).toBe(leer(join(ANTONIO, a)));
-  });
-  it('config-del-negocio.js: idéntico salvo la ubicación propia de Antonio (el enlace de Maps y la dirección de la Consola); la planilla del miniCRM es común', () => {
-    const antonio = leer(join(ANTONIO, 'config-del-negocio.js'))
-      .replace(/\/\/ El enlace de Google Maps de la Consola[^\n]*\nconst ENLACE_DE_MAPA[^\n]*\nconst enlaceDeMapa[^\n]*\n\n/, '')
-      .replace(/    \/\/ La ubicación \(02\/11\/2026\)[^\n]*\n    direccion:[^\n]*\n    direccionMaps:[^\n]*\n/, '')
-    // El neutro gana el interruptor de la ráfaga (26/11/2026); se quita para comparar con el origen.
-    const delNeutro = leer(neutro('config-del-negocio.js'))
-      .replace(/    \/\/ INTERRUPTOR DE LA RAFAGA:[^\n]*\n    rafagaApagada: cuerpo\.rafagaApagada === true \? true : undefined,\n/, '')
-    expect(delNeutro).toBe(antonio);
+  it('config-del-negocio.js: el neutro lleva el interruptor de la ráfaga', () => {
     expect(leer(neutro('config-del-negocio.js'))).toContain('rafagaApagada: cuerpo.rafagaApagada === true ? true : undefined');
   });
 });
