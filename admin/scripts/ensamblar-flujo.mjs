@@ -360,7 +360,8 @@ function recorrer(j, manifiesto, raiz, visitar) {
 }
 
 /** Las claves que admite un manifiesto con `lienzo` (B3a): el resto (prompts, indicador, ráfaga) ya viene armado en el lienzo. */
-export const CLAVES_CON_LIENZO = Object.freeze(['flujo', 'lienzo', 'nombre', 'tenant', 'datosDelTenant', 'receptor', 'codigo', 'conservanMarcadores']);
+export const CLAVES_CON_LIENZO = Object.freeze(['flujo', 'lienzo', 'nombre', 'tenant', 'datosDelTenant', 'receptor', 'codigo', 'conservanMarcadores', 'marcadoresPropios']);
+const FORMA_DE_MARCADOR = /^REEMPLAZAR_[A-Z0-9_]{1,80}$/;
 /** Lo que el armado desde un lienzo quita del primer nivel: identifican un flujo VIVO de n8n, no el armado. */
 export const QUITA_DEL_LIENZO = Object.freeze(['id', 'versionId', 'pinData']);
 
@@ -405,7 +406,20 @@ function ensamblarDesdeLienzo(archivoFlujo, manifiesto, rutaJson, raiz, raizDato
     inyectados.push(clave);
   });
   const datosDelTenant = aplicarDatosDelManifiesto(j, manifiesto, raizDatos);
-  const texto = JSON.stringify(j, null, 2) + '\n';
+  let texto = JSON.stringify(j, null, 2) + '\n';
+  // `marcadoresPropios` ({ "REEMPLAZAR_DEL_LIENZO": "REEMPLAZAR_PROPIO" }): un marcador del lienzo que es de la LÍNEA o de la ruta (p. ej. la del
+  // carrito: dos flujos vivos no pueden compartir la ruta de un webhook) se renombra por uno propio. Token completo; el del lienzo tiene que estar.
+  const propios = manifiesto.marcadoresPropios;
+  if (propios !== undefined) {
+    if (propios === null || typeof propios !== 'object' || Array.isArray(propios)) throw new Error(`${donde}: \`marcadoresPropios\` es un objeto { marcador del lienzo: marcador propio }`);
+    for (const [del, propio] of Object.entries(propios)) {
+      if (!FORMA_DE_MARCADOR.test(del) || !FORMA_DE_MARCADOR.test(propio) || del === propio) throw new Error(`${donde}: \`marcadoresPropios\` renombra un REEMPLAZAR_<X> por otro distinto (llegó ${del} → ${propio})`);
+      const re = new RegExp(`${del}(?![A-Z0-9_])`, 'g');
+      if (!re.test(texto)) throw new Error(`${donde}: el lienzo no tiene el marcador ${del} que \`marcadoresPropios\` renombra`);
+      if (new RegExp(`${propio}(?![A-Z0-9_])`).test(texto)) throw new Error(`${donde}: el marcador propio ${propio} ya está en el lienzo`);
+      texto = texto.replace(new RegExp(`${del}(?![A-Z0-9_])`, 'g'), propio);
+    }
+  }
   // La ruta y el WABA del lienzo no pueden quedar en el generado: son de OTRA línea.
   if (ml.receptor) {
     for (const m of [ml.receptor.marcadorRuta, ml.receptor.wabaIdEsperado]) {

@@ -784,7 +784,9 @@ describe('11. La clave `lienzo` (B3a, 29/11/2026): CEAMI se GENERA desde el JSON
     expect(j.name).toBe((leerManifiesto(CEAMI) as { nombre: string }).nombre);
     expect('id' in j || 'versionId' in j || 'pinData' in j).toBe(false);
     const t = r.texto;
-    for (const m of ['REEMPLAZAR_RUTA_RECEPTOR_CEAMI_DEMO', 'REEMPLAZAR_WABA_ID_CEAMI_DEMO', 'REEMPLAZAR_PHONE_NUMBER_ID_B', 'REEMPLAZAR_URL_VERIFICADOR_RECEPTOR']) expect(t, m).toContain(m);
+    for (const m of ['REEMPLAZAR_RUTA_RECEPTOR_CEAMI_DEMO', 'REEMPLAZAR_WABA_ID_CEAMI_DEMO', 'REEMPLAZAR_PHONE_NUMBER_ID_B', 'REEMPLAZAR_URL_VERIFICADOR_RECEPTOR', 'REEMPLAZAR_RUTA_CARRITO_CEAMI_DEMO']) expect(t, m).toContain(m);
+    // `marcadoresPropios`: la ruta del carrito del lienzo no queda (token completo).
+    expect(t).not.toMatch(/REEMPLAZAR_RUTA_CARRITO(?![A-Z0-9_])/);
     expect(t).not.toContain('REEMPLAZAR_RUTA_RECEPTOR_DEMO_B');
     expect(t).not.toContain('REEMPLAZAR_WABA_ID_DEMO_B');
     // Sobre el repositorio: idéntico a lo versionado.
@@ -838,6 +840,9 @@ describe('11. La clave `lienzo` (B3a, 29/11/2026): CEAMI se GENERA desde el JSON
       ['sin receptor propio', (m) => { delete m.receptor; delete m.codigo; }, /no declara su propio `receptor`/],
       ['su propio lienzo', (m) => { m.lienzo = CEAMI; }, /su propio lienzo/],
       ['ruta que sale', (m) => { m.lienzo = '../fuera.json'; }, /lienzo/],
+      ['marcadoresPropios: el del lienzo no existe', (m) => { m.marcadoresPropios = { REEMPLAZAR_NO_EXISTE: 'REEMPLAZAR_OTRO' }; }, /no tiene el marcador REEMPLAZAR_NO_EXISTE/],
+      ['marcadoresPropios: el propio no es un marcador', (m) => { m.marcadoresPropios = { REEMPLAZAR_RUTA_CARRITO: '/webhook/x' }; }, /renombra un REEMPLAZAR_/],
+      ['marcadoresPropios: el propio ya está en el lienzo', (m) => { m.marcadoresPropios = { REEMPLAZAR_RUTA_CARRITO: 'REEMPLAZAR_PHONE_NUMBER_ID_B' }; }, /ya está en el lienzo/],
       ['la misma ruta del receptor del lienzo', (m) => { m.receptor.marcadorRuta = 'REEMPLAZAR_RUTA_RECEPTOR_CEAMI_DEMO'; m.receptor.wabaIdEsperado = 'REEMPLAZAR_WABA_ID_DEMO_B'; }, /conserva el marcador REEMPLAZAR_WABA_ID_DEMO_B/],
     ];
     for (const [nombre, cambiar, error] of casos) {

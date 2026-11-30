@@ -15,6 +15,9 @@
     "wabaIdEsperado": "REEMPLAZAR_WABA_ID_CEAMI_DEMO",
     "adaptador": "Evento del receptor"
   },
+  "marcadoresPropios": {
+    "REEMPLAZAR_RUTA_CARRITO": "REEMPLAZAR_RUTA_CARRITO_CEAMI_DEMO"
+  },
   "codigo": {
     "Evento del receptor": "core/receptor/evento-como-trigger.js"
   },

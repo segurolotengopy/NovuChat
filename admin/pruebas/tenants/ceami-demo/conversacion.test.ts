@@ -30,6 +30,8 @@ const ID_MEDIO = '9' + '0'.repeat(14) + '1';
 
 const PRECIO = /Bs\s*\d|\b1\.?600\b|\b600\b|\b400\b|precio|costo|mensualidad de/i;
 const PROHIBIDAS = /pago acreditado|acreditad|verificad|recibimos tu pago/i;
+/** Frases que anuncian un aviso o un contacto (en el turno sin aviso no pueden salir). */
+const ANUNCIA_AVISO = /avis[eé]|avisamos|te van a contactar|te contactar[aá]n|te atender[aá]n|te escribir[aá]n|te llamar[aá]n|al tanto/i;
 const PROMESAS = /te atenderemos|te llamamos|te llamaremos|agendamos|agendar una visita|reservar (su|tu) cupo|te escribir[aá]n|te escribiremos|te avisamos|en breve|muy pronto|te comunicamos/i;
 
 /** El panel de `ceami-demo`: catálogo VACÍO (la venta se apaga por datos) y cobro de demostración. */
@@ -83,7 +85,9 @@ describe('Los datos de CEAMI: solo datos, por el lector común', () => {
   it('el flujo de CEAMI es el lienzo del Demo B (106 nodos): solo cambian «Config base» y los marcadores PROPIOS de la entrada del receptor', () => {
     expect(CEAMI.nodes).toHaveLength(106);
     const distintos = CEAMI.nodes.filter((n, i) => JSON.stringify(n) !== JSON.stringify(LIENZO.nodes[i])).map((n) => n.name);
-    expect(distintos).toEqual(['Entrega del receptor', 'Verificar firma con el receptor', 'Config base']);
+    expect(distintos).toEqual(['Entrega del receptor', 'Verificar firma con el receptor', 'Config base', 'Carrito del catálogo']);
+    // La ruta del carrito es PROPIA (dos flujos vivos no comparten la ruta de un webhook).
+    expect(String((nodo(CEAMI, 'Carrito del catálogo').parameters as J)['path'])).toBe('REEMPLAZAR_RUTA_CARRITO_CEAMI_DEMO');
     expect(JSON.stringify(CEAMI.connections)).toBe(JSON.stringify(LIENZO.connections));
     expect(CEAMI.name).toBe('CEAMI Calacoto (demostración de NovuChat)');
     const t = JSON.stringify(CEAMI);
@@ -252,6 +256,25 @@ describe('Punto 9: otra consulta pasa con recepción', () => {
     const r = w.mundo.turno(toque('otra'));
     expect(tipoDe(r)).toEqual(['cta_url']);
     expect(r.avisos).toHaveLength(0);
+    // Solo se ofrece lo que se cumple: sin aviso, el texto no dice ni da a entender que se avisó a recepción.
+    expect(todoLoEnviado(r)).not.toMatch(ANUNCIA_AVISO);
+    expect(r.mensajes[0]!.cuerpo).toMatch(/toca el botón/i);
+  });
+  it('NIEGA: un dato de «recepción» que anuncia un aviso o un contacto no se acepta (el menú no actúa y avisa); el flujo no lo dice nunca', () => {
+    for (const malo of ['Listo, ya avisé a recepción 💚', 'Recepción te va a contactar muy pronto.', 'Te atenderán en un momento.', 'Ya le avisamos a la directora.']) {
+      const datos = structuredClone(DATOS);
+      const menu = datos['menu'] as J;
+      (menu['filas'] as J[]).find((x) => x['accion'] === 'recepcion')!['texto'] = malo;
+      const f = structuredClone(CEAMI);
+      const cb = ((nodo(f, 'Config base').parameters['assignments'] as J)['assignments'] as J[]).find((a) => a['name'] === 'menu')!;
+      cb['value'] = JSON.stringify(menu);
+      const w = crearDemoB(f, { panel: panelCeami, modelo: modeloCeami, enlace: () => ({ statusCode: 409, body: {} }) });
+      const r = w.mundo.turno(texto('Hola'));
+      expect(r.fallo, malo).toBeNull();
+      // El menú inválido no actúa: no sale la lista con el texto que promete.
+      expect(tipoDe(r), malo).not.toEqual(['list']);
+      expect(todoLoEnviado(r), malo).not.toContain(malo);
+    }
   });
 });
 
@@ -299,7 +322,9 @@ describe('Punto 11: sesión por número de origen, fecha y zona de La Paz, respu
 });
 
 describe('Punto 12: el recorrido completo de la conversación modelo, contado', () => {
-  it('11 mensajes del asistente y 2 avisos (uno por el comprobante y uno por la derivación)', () => {
+  // Decisión de la dueña del core (29/11/2026): UN aviso por teléfono cada 24 h. El del comprobante cierra la ventana, así que la derivación
+  // posterior del mismo recorrido da el botón SIN aviso (y sin anunciarlo): 11 mensajes y 1 aviso. Declarado en Flujos/clientes/ceami-demo/PROPIO.md.
+  it('11 mensajes del asistente y 1 aviso (un aviso por teléfono cada 24 h: el del comprobante; la derivación da el botón sin anunciar aviso)', () => {
     const w = crear(modeloCeami);
     const turnos = [
       texto('Hola, buenas tardes 😊 quisiera información del jardín por favor.'),
@@ -319,7 +344,7 @@ describe('Punto 12: el recorrido completo de la conversación modelo, contado', 
       expect(todoLoEnviado(r)).not.toMatch(PROMESAS);
     }
     expect(mensajes).toBe(11);
-    expect(avisos).toBe(2);
+    expect(avisos).toBe(1);
     expect(w.agente).toHaveLength(3); // solo las tres preguntas de precio pasan por el modelo
   });
 });

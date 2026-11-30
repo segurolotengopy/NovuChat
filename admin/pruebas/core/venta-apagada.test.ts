@@ -3,7 +3,7 @@
  *
  *   a. `ventaApagada: true` → [ENVIAR_QR], [REENVIAR_QR] y [PEDIDO_CONFIRMADO] se quitan y se ignoran; nunca sale `textoPagoSimulado` por el agente.
  *   b. Una promesa de QR o de pago sin respaldo pasa por el filtro común de promesas: se quita y, si no queda nada, se transfiere (aviso + botón).
- *   c. `identidadDelAsistente` (Config del negocio): por defecto el texto de siempre; validada con `cdProhibida`; conserva «asistente virtual».
+ *   c. `identidadDelAsistente` (Config del negocio): por defecto el texto de siempre; validada con la red común de core (`avProhibidas`, la misma que usa `cdProhibida`); conserva «asistente virtual».
  * Cada punto NEGADO, y por defecto (sin el dato) todo igual que antes. Los nodos corren en `node:vm` (sin globales de Node, como el Code de n8n).
  * Mensajes por conversación: 0 agregados (solo cambia qué texto sale; con la venta apagada, a lo sumo un aviso por transferencia, ya contado en la política).
  */
@@ -18,7 +18,8 @@ const leer = (r: string): string => readFileSync(join(RAIZ_REPO, r), 'utf8');
 const PARRAFOS = leer('Flujos/src/core/texto/parrafos.js');
 const PROCESAR = leer('Flujos/src/core/venta/procesar-respuesta.js');
 const CONFIG = leer('Flujos/src/core/venta/config-del-negocio.js');
-const RED = leer('Flujos/src/core/sin-agente/avisos.js') + leer('Flujos/src/modulos/cobros/cobro-de-demostracion.js');
+// La red común de core (sin el módulo de cobros: Config del negocio no depende de un módulo).
+const RED = leer('Flujos/src/core/sin-agente/avisos.js');
 
 function correr(fuente: string, entrada: J[], nodos: Record<string, J[]>): J[] {
   const f = vm.compileFunction(fuente, ['$', '$input', '$getWorkflowStaticData']) as (...a: unknown[]) => { json: J }[];

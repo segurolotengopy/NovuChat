@@ -102,13 +102,15 @@ const ajustarEmojis = (texto, nivel) => {
 // Por defecto, el texto de siempre («el asistente virtual de ventas»: el Demo B no cambia). Un negocio que no vende (CEAMI) la cambia con el dato
 // `identidadDelAsistente` de «Config base». Se valida AQUI y no en el prompt: una sola linea de hasta 80, sin corchetes, llaves, comillas angulares,
 // `$` ni acento grave (no puede imitar un bloque del sistema ni una expresion), CONSERVA «asistente virtual» (prohibicion 4: nunca se presenta
-// como persona) y no trae ninguna frase de la red comun de palabras prohibidas (`cdProhibida`, pegada antes por el manifiesto). Si algo no cumple,
+// como persona) y no trae ninguna frase de la red COMUN de palabras prohibidas: `avProhibidas()`, `avCanon()` y `avNorm()` de
+// `core/sin-agente/avisos.js` (core, pegada antes por el manifiesto; la lista tiene UNA sola definicion y aqui no se copia). Si algo no cumple,
 // o si la red no esta pegada, sale el texto de siempre: el dato nunca rompe la identidad.
 const IDENTIDAD_DE_RESPALDO = 'el asistente virtual de ventas';
 const identidadDelAsistente = (v) => {
-  if (typeof v !== 'string' || typeof cdProhibida !== 'function') return IDENTIDAD_DE_RESPALDO;
+  if (typeof v !== 'string' || typeof avProhibidas !== 'function' || typeof avCanon !== 'function' || typeof avNorm !== 'function') return IDENTIDAD_DE_RESPALDO;
   const t = v.replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim();
-  if (t === '' || t.length > 80 || /[\[\]{}<>«»$\x60]/.test(t) || !/asistente virtual/i.test(t) || cdProhibida(t)) return IDENTIDAD_DE_RESPALDO;
+  const red = avProhibidas();
+  if (t === '' || t.length > 80 || /[\[\]{}<>«»$\x60]/.test(t) || !/asistente virtual/i.test(t) || red.test(avCanon(t)) || red.test(avNorm(t))) return IDENTIDAD_DE_RESPALDO;
   return t;
 };
 const conPresentacion = (cfg) => {
