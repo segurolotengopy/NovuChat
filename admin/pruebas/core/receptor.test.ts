@@ -246,6 +246,47 @@ describe('C. El adaptador: el `$json` que llega al destino es IDÉNTICO al del W
   });
 });
 
+// B3a (29/11/2026): las comprobaciones D corren también sobre CEAMI, GENERADO desde el lienzo del Demo B con su propio receptor.
+const CEAMI = 'clientes/ceami-demo/ceami-demo.json';
+describe.each([
+  { flujo: CEAMI, ruta: 'REEMPLAZAR_RUTA_RECEPTOR_CEAMI_DEMO', waba: 'REEMPLAZAR_WABA_ID_CEAMI_DEMO', ajena: 'REEMPLAZAR_RUTA_RECEPTOR_DEMO_B' },
+])('D. $flujo (generado desde el lienzo), por el ensamblador', ({ flujo, ruta, waba, ajena }) => {
+  const real = (): J => JSON.parse(ensamblarEnMemoria(flujo).texto) as J;
+  it('106 nodos, ningún whatsAppTrigger, «Entrega del receptor» como única entrada de WhatsApp y el adaptador entre «Descartar repetidos» y «¿Es un mensaje?»', () => {
+    const f = real();
+    expect(f.nodes).toHaveLength(106);
+    expect(f.nodes.filter((n: J) => /whatsAppTrigger/i.test(String(n.type)))).toEqual([]);
+    expect(f.nodes.filter((n: J) => n.type === 'n8n-nodes-base.webhook').map((n: J) => n.name).sort()).toEqual(['Carrito del catálogo', 'Entrega del receptor']);
+    expect(conexion(f, 'Descartar repetidos')).toEqual([['Evento del receptor']]);
+    expect(conexion(f, 'Evento del receptor')).toEqual([['¿Es un mensaje?']]);
+    expect(f.nodes.find((n: J) => n.name === 'Evento del receptor').parameters.jsCode).toBe(readFileSync(ADAPTADOR, 'utf8').replace(/\n$/, ''));
+    const v = f.nodes.find((n: J) => n.name === 'Verificar firma con el receptor');
+    expect(v.onError).toBeUndefined();
+    expect(v.continueOnFail).toBeUndefined();
+    expect(String(v.parameters.jsonBody)).toContain(`wabaIdEsperado: "${waba}"`);
+  });
+  it('ninguna ruta ni URL literal: la ruta de entrada es SU marcador (no el del lienzo) y el verificador un marcador', () => {
+    const f = real(); const texto = JSON.stringify(f);
+    expect(f.nodes.find((n: J) => n.name === 'Entrega del receptor').parameters.path).toBe(ruta);
+    expect(texto).not.toContain(ajena);
+    expect(f.nodes.find((n: J) => n.name === 'Verificar firma con el receptor').parameters.url).toBe('REEMPLAZAR_URL_VERIFICADOR_RECEPTOR');
+    expect(texto).not.toMatch(/\/webhook(-test)?\//);
+    const propios = f.nodes.filter((n: J) => [...NODOS_DEL_RECEPTOR, 'Evento del receptor'].includes(n.name));
+    expect(propios).toHaveLength(7);
+    expect(JSON.stringify(propios)).not.toMatch(/https?:\/\//);
+    expect(texto).not.toContain('@@dato:');
+  });
+  it('el JSON versionado es idéntico a lo generado; editarlo a mano (un «Continue on Fail» en el verificador) lo hace diferir', () => {
+    expect(verificarFlujo(flujo).estado).toBe('identico');
+    const dir = mkdtempSync(join(tmpdir(), 'receptor-raiz-')); dirs.push(dir);
+    cpSync(RAIZ_FLUJOS, dir, { recursive: true, filter: (src) => !src.endsWith('.local.json') });
+    const j = JSON.parse(readFileSync(join(RAIZ_FLUJOS, flujo), 'utf8')) as J;
+    j.nodes.find((n: J) => n.name === 'Verificar firma con el receptor').onError = 'continueRegularOutput';
+    writeFileSync(join(dir, flujo), JSON.stringify(j, null, 2) + '\n');
+    expect(verificarFlujo(flujo, dir).estado).toBe('difiere');
+  });
+});
+
 describe('D. El Demo B real, por el ensamblador', () => {
   const real = (): J => JSON.parse(ensamblarEnMemoria(DEMO_B).texto) as J;
 

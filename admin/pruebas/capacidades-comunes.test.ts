@@ -328,6 +328,9 @@ describe('Capacidades comunes: todo flujo conversacional tiene audio, imagen y d
     for (const a of conversacionales) {
       let crudo: string;
       try { crudo = readFileSync(join(CARPETA_FLUJOS, 'manifiestos', a), 'utf8'); } catch { continue; }
+      // B3a: un flujo generado desde un `lienzo` inyecta lo que inyecta su lienzo (no tiene código propio).
+      const lienzo = (JSON.parse(crudo) as { lienzo?: string }).lienzo;
+      if (lienzo !== undefined) crudo = readFileSync(join(CARPETA_FLUJOS, 'manifiestos', lienzo), 'utf8');
       const codigo = (JSON.parse(crudo) as { codigo?: Record<string, string | { archivo: string }> }).codigo ?? {};
       for (const p of PREPARAR) {
         const v = codigo[p];

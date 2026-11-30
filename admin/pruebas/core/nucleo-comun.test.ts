@@ -265,10 +265,11 @@ describe('núcleo común: «Normalizar entrada» y «Config del negocio» de ven
 /** Los flujos que NO se tocan (decisión de Andres): doctoras, `bellido-agendamiento.json`, el onboarding y captación mínima. */
 const CONGELADOS = [/^bellido-agendamiento\.json$/, /^novuchat-onboarding\.json$/, /^experimental\/doctoras\//, /^experimental\/captacion-minima\//];
 const esCongelado = (ruta: string): boolean => CONGELADOS.some((r) => r.test(ruta));
-/** Los 25 JSON con agente que hoy lo llevan (los diez flujos de cliente con sus variantes de prueba y de ensayo, y los dos demos). */
+/** Los 26 JSON con agente que hoy lo llevan (los diez flujos de cliente con sus variantes de prueba y de ensayo, los dos demos y CEAMI, generado desde el lienzo del Demo B, B3a). */
 const CON_INDICADOR = [
   'clientes/agenda-minima/agenda-minima.prueba.json', 'clientes/agenda-minima/agenda-minima.v0.json',
   'clientes/casa-bermejo/casa-bermejo.json', 'clientes/casa-bermejo/casa-bermejo.prueba.json',
+  'clientes/ceami-demo/ceami-demo.json',
   'clientes/demo-a/demo-a-agendamiento.json', 'clientes/demo-b/demo-b-venta-cobro.json',
   'clientes/novuchat/chat-novuchat.ensayo-demo-a.json', 'clientes/novuchat/chat-novuchat.novuchat.json', 'clientes/novuchat/chat-novuchat.prueba.json',
   'clientes/rroca-antonio/rroca-antonio.json', 'clientes/rroca-antonio/rroca-antonio.prueba.json',
@@ -284,7 +285,7 @@ const leerVersionado = (ruta: string): Flujo => JSON.parse(readFileSync(join(RAI
 describe('núcleo común: el indicador de escritura es obligatorio en todo flujo con agente', () => {
   const conAgente = flujosVersionados().filter((r) => tieneAgente(leerVersionado(r)));
 
-  it('todo JSON con agente (no congelado) lleva los dos nodos comunes sin alterar, y son exactamente los 25 declarados', () => {
+  it('todo JSON con agente (no congelado) lleva los dos nodos comunes sin alterar, y son exactamente los 26 declarados', () => {
     const exigidos = conAgente.filter((r) => !esCongelado(r));
     expect(exigidos).toEqual(CON_INDICADOR);
     for (const r of exigidos) expect(hallazgosDelIndicador(leerVersionado(r), { exigir: true }), r).toEqual([]);

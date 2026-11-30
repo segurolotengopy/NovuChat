@@ -12,13 +12,16 @@
 import { describe, expect, it } from 'vitest';
 import { leerFlujo, nodo, type Flujo, type J } from '../../lib/flujo.ts';
 import { crearDemoB, payload, panelSimulado, texto, toqueFila, TEL } from '../../lib/demo-b-mundo.ts';
-import { aplicarDatosDelTenant, leerDatosDelTenant } from '../../../../Flujos/src/core/datos/datos-del-tenant.mjs';
+import { leerDatosDelTenant } from '../../../../Flujos/src/core/datos/datos-del-tenant.mjs';
+import { leerManifiesto, verificarFlujo } from '../../../scripts/ensamblar-flujo.mjs';
 
-const CLAVES = ['nombreNegocio', 'horarioAtencion', 'direccion', 'datosQueNoTenemos', 'catalogoPorArea', 'areasDelCatalogo', 'claseGastronomia', 'claseVariantes', 'instruccionesExtra', 'menu'];
+const RUTA_CEAMI = 'clientes/ceami-demo/ceami-demo.json';
+/** Las claves las declara el MANIFIESTO de CEAMI (B3a): la prueba no las repite. */
+const CLAVES = (leerManifiesto(RUTA_CEAMI) as J)['datosDelTenant'] as string[];
 const DATOS = leerDatosDelTenant({ tenant: 'ceami-demo', claves: CLAVES }) as J;
 const LIENZO = leerFlujo('clientes/demo-b/demo-b-venta-cobro.json');
-/** El flujo de CEAMI: el lienzo del Demo B con los datos de `ceami-demo` en «Config base». */
-const CEAMI: Flujo = aplicarDatosDelTenant(structuredClone(LIENZO), DATOS) as Flujo;
+/** El flujo de CEAMI: el JSON GENERADO por el ensamblador (lienzo del Demo B + datos de `ceami-demo` + receptor propio), el mismo que se publica. */
+const CEAMI: Flujo = leerFlujo(RUTA_CEAMI);
 
 const RECEPCION = '59100000099'; // el marcador de recepción, resuelto en la prueba (en la demostración, el teléfono de Andres)
 const OTRO = '59100000022';
@@ -77,11 +80,21 @@ const modeloCeami = (t: string): string => {
 };
 
 describe('Los datos de CEAMI: solo datos, por el lector común', () => {
-  it('el flujo de CEAMI es el lienzo del Demo B (106 nodos) y solo cambia «Config base»', () => {
+  it('el flujo de CEAMI es el lienzo del Demo B (106 nodos): solo cambian «Config base» y los marcadores PROPIOS de la entrada del receptor', () => {
     expect(CEAMI.nodes).toHaveLength(106);
     const distintos = CEAMI.nodes.filter((n, i) => JSON.stringify(n) !== JSON.stringify(LIENZO.nodes[i])).map((n) => n.name);
-    expect(distintos).toEqual(['Config base']);
+    expect(distintos).toEqual(['Entrega del receptor', 'Verificar firma con el receptor', 'Config base']);
     expect(JSON.stringify(CEAMI.connections)).toBe(JSON.stringify(LIENZO.connections));
+    expect(CEAMI.name).toBe('CEAMI Calacoto (demostración de NovuChat)');
+    const t = JSON.stringify(CEAMI);
+    expect(t).toContain('REEMPLAZAR_RUTA_RECEPTOR_CEAMI_DEMO');
+    expect(t).toContain('REEMPLAZAR_WABA_ID_CEAMI_DEMO');
+    // NIEGA: ni la ruta ni el WABA de la línea del Demo B.
+    expect(t).not.toContain('REEMPLAZAR_RUTA_RECEPTOR_DEMO_B');
+    expect(t).not.toContain('REEMPLAZAR_WABA_ID_DEMO_B');
+  });
+  it('el JSON versionado es el que genera el ensamblador (byte a byte)', () => {
+    expect(verificarFlujo(RUTA_CEAMI).estado).toBe('identico');
   });
   it('NIEGA: los datos no traen claves reservadas ni las que la dueña del core reserva para el código', () => {
     for (const k of ['phoneNumberId', 'numeroDueno', 'rotuloDemo', 'captionQr', 'textoPagoSimulado', 'qrMediaId', 'qrUrl', 'avisarDueno', 'textoAvisoTransferencia', 'avisoPlantilla', 'porCodigo', 'mensajeCodigo']) {
@@ -201,8 +214,8 @@ describe('Puntos 7 y 8: pagar mensualidad (cobro de demostración)', () => {
     }
   });
   // Cambio (b) de B2 pedido por la dueña del core el 29/11: con el cobro esperando el comprobante, «ya pagué» se responde por código pidiendo la imagen.
-  // PENDIENTE de la fusión del cambio (b) en `modulos/menu-interactivo`: hoy «ya pagué» va al agente. Se enciende (quitar `.skip`) al fusionarlo.
-  it.skip('NIEGA: con el cobro esperando el comprobante, «ya pagué» no va al agente ni sale una confirmación simulada', () => {
+  // Fusionado en `modulos/menu-interactivo` e integrado en B3a: encendido.
+  it('NIEGA: con el cobro esperando el comprobante, «ya pagué» no va al agente ni sale una confirmación simulada', () => {
     const w = crear(() => 'Pago verificado (SIMULADO - demostracion, sin cobro real).');
     w.mundo.turno(texto('Hola'));
     w.mundo.turno(toque('pagar'));
@@ -231,8 +244,8 @@ describe('Punto 9: otra consulta pasa con recepción', () => {
     expect(todoLoEnviado(r)).not.toMatch(PROMESAS);
   });
   // Cambio (a) de B2 pedido por la dueña del core el 29/11: UN aviso por teléfono cada 24 h.
-  // PENDIENTE de la fusión del cambio (a) en `modulos/menu-interactivo`: hoy cada toque manda su aviso. Se enciende (quitar `.skip`) al fusionarlo.
-  it.skip('NIEGA: un segundo toque de «Otra consulta» dentro de las 24 h vuelve a dar el botón y NO manda otro aviso', () => {
+  // Fusionado en `modulos/menu-interactivo` e integrado en B3a: encendido.
+  it('NIEGA: un segundo toque de «Otra consulta» dentro de las 24 h vuelve a dar el botón y NO manda otro aviso', () => {
     const w = crear(modeloCeami);
     w.mundo.turno(texto('Hola'));
     expect(w.mundo.turno(toque('otra')).avisos).toHaveLength(1);
@@ -308,5 +321,48 @@ describe('Punto 12: el recorrido completo de la conversación modelo, contado', 
     expect(mensajes).toBe(11);
     expect(avisos).toBe(2);
     expect(w.agente).toHaveLength(3); // solo las tres preguntas de precio pasan por el modelo
+  });
+});
+
+describe('B3a: la venta apagada por DATO (`ventaApagada`) y la identidad sin «de ventas»', () => {
+  const enviaQr = (r: { porNodo: Record<string, unknown[] | undefined> }): number => (r.porNodo['Enviar QR de cobro'] ?? []).length;
+  it('los datos de CEAMI encienden `ventaApagada` y cambian la identidad, conservando «asistente virtual»', () => {
+    expect(DATOS['ventaApagada']).toBe(true);
+    expect(String(DATOS['identidadDelAsistente'])).toMatch(/asistente virtual/);
+  });
+  it('el agente recibe la identidad de demostración (sin «de ventas») y el bloque de cobro CORTADO (sin `textoPagoSimulado`)', () => {
+    const w = crear(modeloCeami);
+    w.mundo.turno(texto('Hola'));
+    w.mundo.turno(texto('¿Eres una persona?'));
+    const enviado = JSON.stringify(w.agente[0]!.parametros);
+    expect(enviado).toContain('Eres NovuChat, el asistente virtual (demostración de NovuChat) de CEAMI Calacoto');
+    expect(enviado).not.toContain('asistente virtual de ventas');
+    expect(enviado).toContain('ESTE NEGOCIO NO VENDE NI COBRA POR ESTE CHAT');
+    expect(enviado).toContain('ESTE NEGOCIO NO VENDE POR CHAT: las reglas del pedido de abajo NO se aplican');
+    expect(enviado).not.toMatch(/COBRO — ES UNA DEMOSTRACIÓN|confirma con el texto literal/);
+    expect(enviado).toContain('Lo que haces es: responder con la información del negocio');
+  });
+  it('NIEGA: «te envío el QR [ENVIAR_QR]» del agente no manda QR ni deja la promesa: pasa con recepción (botón)', () => {
+    const w = crear(() => 'Claro, te envío el QR de pago ahora mismo. [ENVIAR_QR]');
+    w.mundo.turno(texto('Hola'));
+    const r = w.mundo.turno(texto('quiero pagar la mensualidad por aquí'));
+    expect(r.fallo).toBeNull();
+    expect(enviaQr(r)).toBe(0);
+    expect(todoLoEnviado(r)).not.toMatch(/\bQR\b/);
+    expect(tipoDe(r)).toEqual(['cta_url']);
+    expect(r.salidas['Procesar respuesta']?.[0]?.[0]?.['avisos']).toEqual(expect.arrayContaining(['venta_apagada', 'promesa_quitada', 'venta_apagada_transferida']));
+  });
+  it('NIEGA: [PEDIDO_CONFIRMADO] con `textoPagoSimulado` y [REENVIAR_QR] no confirman nada ni reenvían el QR', () => {
+    const w = crear(() => 'Pago verificado (SIMULADO - demostracion, sin cobro real). Gracias. [PEDIDO_CONFIRMADO] [REENVIAR_QR]');
+    w.mundo.turno(texto('Hola'));
+    const r = w.mundo.turno(texto('ya está, gracias'));
+    expect(r.fallo).toBeNull();
+    expect(enviaQr(r)).toBe(0);
+    const p = r.salidas['Procesar respuesta']?.[0]?.[0] ?? {};
+    expect(p['pedidoConfirmado']).toBe(false);
+    expect(p['reenviarQr']).toBe(false);
+    expect(p['enviarQr']).toBe(false);
+    expect(todoLoEnviado(r)).not.toMatch(PROHIBIDAS);
+    expect(todoLoEnviado(r)).not.toMatch(/SIMULADO/);
   });
 });
