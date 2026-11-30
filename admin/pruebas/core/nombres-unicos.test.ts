@@ -30,8 +30,8 @@ type Excepcion = { archivos: readonly string[]; motivo: string; vence: string };
 
 /**
  * DOS BIBLIOTECAS DISTINTAS CON EL MISMO PREFIJO `av`: los avisos de la venta digital (`src/modulos/venta-digital/avisos.js`,
- * los incluyen Casa Bermejo, Walisuma y rroca-antonio/ruben) y los avisos al restaurante (`core/sin-agente/avisos.js`, los incluyen
- * venta-minima de Q'Taco, doctoras y rroca-emma/evy). Ningún flujo incluye las dos, así que hoy no se pisan; pero cuando la de venta
+ * los incluyen Casa Bermejo y Walisuma) y los avisos al restaurante (`core/sin-agente/avisos.js`, los incluye
+ * venta-minima de Q'Taco). Ningún flujo incluye las dos, así que hoy no se pisan; pero cuando la de venta
  * digital suba a `modulos/venta-digital/` el choque de nombres sigue. Se renombra la de venta digital en la Etapa 5 de la migración
  * (la que mueve los avisos), cuando sus JSON ya se regeneran.
  */
