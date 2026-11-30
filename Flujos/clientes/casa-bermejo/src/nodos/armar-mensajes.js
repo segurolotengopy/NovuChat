@@ -119,7 +119,7 @@ const notaDe = (d) => (typeof d.nota === 'string' && d.nota !== '' ? 'Nota del c
 const AVISO_NOTA = '… (completa en el resumen del pago)';
 // DECISIÓN DE ANDRES (27/11/2026, «Oculta al cliente, clara a la tienda»): una nota con palabras de pago («pago acreditado», «el anticipo ya está pagado») NO se repite al cliente en NINGÚN mensaje (ni en el de «Confirmar pedido» ni junto al QR): ve «queda anotada con su/tu pedido» en el trato del comercio;
 // a la tienda llega con el rótulo «Nota escrita por el cliente (no es un estado de pago): …» (`bmLineasPedido`). La red de «pago acreditado / verificado / recibimos tu pago» no se toca.
-const notaCabe = (nota, libre) => (nota === '' || libre < 1 ? '' : (Array.from(nota).length <= libre ? nota : (libre >= AVISO_NOTA.length + 30 ? bmRecortarPuntos(nota, libre - AVISO_NOTA.length).trimEnd() + AVISO_NOTA : '')));
+const notaCabe = (nota, libre) => (nota === '' || libre < 1 ? '' : (nota.length <= libre ? nota : (libre >= AVISO_NOTA.length + 30 ? bmRecortarPuntos(nota, libre - AVISO_NOTA.length - (nota.length - Array.from(nota).length)).trimEnd() + AVISO_NOTA : '')));
 const notaFicha = (d) => (typeof d.nota === 'string' ? d.nota : fichaAntes.nota);
 // El resumen del pedido que cabe en `tope` caracteres: con un pedido grande se quitan líneas de piezas («… y N piezas más») y NUNCA el total ni lo que va detrás (los datos, «Corregir datos»).
 function ajustarResumen(resumen, tope) {
@@ -236,7 +236,7 @@ if (puerta.ruta === 'sigue') {
       // solo si ni con el resumen mínimo (el total) cabe, se suelta la respuesta de la tienda y, al final, el saludo.
       const armarCabeza = (conTienda, conSaludoPrimero) => (conSaludoPrimero && !fichaAntes.saludado ? saludo + '\n\n' : '') + (conTienda && uAntes !== '' ? uAntes + '\n\n' : '');
       // `extra` = lo que `bmSeguro` AGREGA al texto ya armado («asistente virtual» pasa a «asistente virtual con IA»): el espacio de la nota y de las piezas se calcula sobre el cuerpo YA armado (revisión 27/11, N-1), nunca sobre el texto antes de ese ajuste.
-      const reservaTexto = d.texto.length <= 80 ? d.texto.length + 2 : 0;
+      const reservaTexto = dTexto.length <= 200 ? dTexto.length + 2 : 0;
       const colaCon = (reserva, extra) => {
         const r = typeof d.resumen === 'string' && d.resumen !== '' ? ajustarResumen(d.resumen, Math.max(0, sitio - extra - fijoCola.length - 2 - reserva)) : '';
         // La nota CEDE ante el texto corto del turno («¿Quieres confirmar tu pedido?»): se le reserva su lugar (hasta 80 caracteres) antes de repartir lo que sobra a la nota.
@@ -288,7 +288,7 @@ if (puerta.ruta === 'sigue') {
       // B2: sin pieza no se niega el catálogo: el mismo mensaje trae las categorías y, con enlace, el botón «Ver catálogo».
       // Con enlace del comercio: la pregunta fija + las categorías + el botón «Ver catálogo» (decisión del 28/11/2026). Sin enlace válido no se entra aquí (la pregunta fija sale sola, sin prometer el botón).
       nuevos.catalogoOfrecido = true;
-      msgs = [textoConEnlace(cuerpoModelo + '\n\n' + 'Nuestras categorías:' + '\n' + categoriasEnVinetas())];
+      msgs = [(fichaAntes.catalogoOfrecido === true ? texto : textoConEnlace)(cuerpoModelo + '\n\n' + 'Nuestras categorías:' + '\n' + categoriasEnVinetas())];
     } else if (d.remiteCatalogo === true && categoriasVivas().length > 0 && mensajeCategorias(cuerpoModelo, 0) !== null) {
       // «Hay más piezas relacionadas con su consulta» se COMPLETA con la lista de categorías (interactiva) y, solo si es la primera lista de la conversación, el botón «Ver catálogo» ("Una vez", +1 como máximo).
       nuevos.catalogoOfrecido = enlaceCat !== '' ? true : fichaAntes.catalogoOfrecido;
