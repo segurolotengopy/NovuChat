@@ -80,6 +80,7 @@
       "core/sin-agente/mensajes.js",
       "core/texto/parrafos.js",
       "core/conversacion/aviso-recepcion.js",
+      "core/sin-agente/avisos.js",
       "modulos/cobros/cobro-de-demostracion.js",
       "modulos/menu-interactivo/menu-por-codigo.js"
     ],
