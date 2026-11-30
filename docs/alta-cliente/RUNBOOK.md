@@ -54,11 +54,11 @@ un secreto: eso lo hace una persona.
 
 - Copiar `docs/alta-cliente/plantilla-ficha.md` a `CLIENTES/<NOMBRE>/ficha.md`.
 - Decidir con el cliente: **un flujo por número** (agendamiento, venta,
-  onboarding). **El alta es por datos** (Andres, 29/11/2026): el asistente se
-  arma con los módulos y piezas comunes de `Flujos/src/` más los datos del
-  tenant y el núcleo común obligatorio, incluido y nunca copiado; no se copia
-  ni se retoca el flujo de otro cliente, y código propio solo con el botón de
-  Andres que dice literalmente «NO VOY A USAR LA NUEVA ARQUITECTURA» (etapa 5; un cliente con dos tipos de negocio es un tenant con
+  onboarding). **El alta parte de los datos** (Andres, 29/11/2026): el
+  asistente se arma con los módulos y piezas comunes de `Flujos/src/` más los
+  datos del tenant y el núcleo común obligatorio, incluido y nunca copiado; no
+  se copia ni se retoca el flujo de otro cliente, y código propio solo si el
+  cliente lo requiere, declarado con su motivo (etapa 5; un cliente con dos tipos de negocio es un tenant con
   varios flujos, no varios tenants), chip nuevo **a nombre del cliente**, portafolio **del cliente**
   y el **nombre visible definitivo**, que es el nombre del portafolio.
 - Pedir con anticipación: cuenta personal de Facebook del dueño, datos completos
@@ -355,17 +355,18 @@ Las filas de la tabla local se agregan con `./scripts/marcador-local.sh`; quien 
 
 ## 5 · Flujo
 
-**Todo cliente usa la nueva arquitectura** (decisión de Andres del 29/11/2026,
-que reemplaza a la del 09/10; regla completa en `CLAUDE.md`, «La regla de
-zonas»): el alta es **por datos**, con meta de 48 horas desde que llegan y el
+**Reutilizar al máximo; código propio solo si el cliente lo requiere**
+(Andres, 29/11/2026 por la noche, que corrige la de la tarde; regla completa en `CLAUDE.md`,
+«La regla de zonas»): el alta parte **de los datos**, con meta de 48 horas desde que llegan y el
 Estándar como lista de aceptación. El asistente del cliente se arma en
 `Flujos/clientes/<tenant>/` con los módulos y piezas comunes de `Flujos/src/`
 más los datos de su tenant; no se copia ni se retoca el flujo de otro cliente.
-Si falta una pieza común, se para y se reporta: la pieza sube a core o a un
-módulo común. Código propio solo como excepción, con el botón de Andres que
-dice literalmente «NO VOY A USAR LA NUEVA ARQUITECTURA», declarada en
+Si falta una pieza general, sube a core o a un módulo común. Lo que de verdad
+requiere solo ese cliente puede ser código propio, declarado con su motivo en
 `PROPIO.md` (con los mensajes por conversación que agrega o quita) y en
-`docs/arquitectura/codigo-propio.json`, que `codigo-propio.test.ts` hace cumplir.
+`docs/arquitectura/codigo-propio.json`, que `codigo-propio.test.ts` hace cumplir;
+el PR que lo agrega o sube su tope muestra qué no se podía reutilizar.
+NO usar la nueva arquitectura (hacer el asistente desde cero) es otra cosa y una excepción: solo con el botón de Andres que dice literalmente «NO VOY A USAR LA NUEVA ARQUITECTURA».
 Todo armado incluye el **núcleo común obligatorio** —sesión
 por `messages[0].from`, filtro de eventos, conteo, candado por hecho, rótulos
 de cobro, `NIEGA_IA`, aviso con botón, uso extendido, comercio no operativo,
