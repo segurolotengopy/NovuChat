@@ -73,10 +73,16 @@ function archivosJs(dir: string): string[] {
   return salida;
 }
 
-/** Los nombres de las funciones declaradas en el nivel superior de un archivo (línea que empieza con `function` o `async function`). */
+/**
+ * Los nombres que, repetidos en el mismo nodo, se PISAN EN SILENCIO: las funciones declaradas en el nivel superior (línea que empieza
+ * con `function` o `async function`) y las variables `var` del nivel superior (`var X` también puede redeclararse sin error).
+ * `const` y `let` NO cuentan a propósito: repetidos en el mismo nodo dan un SyntaxError visible al ejecutar, no un pisado silencioso,
+ * y hay variantes de un mismo nodo (`core/`, `core/venta/`, `core/captacion/`) que repiten esos nombres sin ir nunca juntas.
+ */
 export function funcionesDeNivelSuperior(codigo: string): string[] {
   const nombres: string[] = [];
   for (const m of codigo.matchAll(/^(?:async\s+)?function\s*\*?\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\(/gm)) nombres.push(m[1]!);
+  for (const m of codigo.matchAll(/^var\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm)) nombres.push(m[1]!);
   return nombres;
 }
 
@@ -97,8 +103,14 @@ export function repetidos(base: string, raices: readonly string[]): Map<string, 
   return salida;
 }
 
-/** Los incumplimientos de la barrera: lista vacía = en regla. */
-export function problemas(rep: Map<string, string[]>, excepciones: Record<string, Excepcion>): string[] {
+/** Hoy en La Paz (UTC-4 fijo), `aaaa-mm-dd`. */
+const hoyLaPaz = (): string => new Date(Date.now() - 4 * 3600 * 1000).toISOString().slice(0, 10);
+
+/**
+ * Los incumplimientos de la barrera: lista vacía = en regla. Una excepción VENCIDA (su `vence` ya pasó) también falla: el vencimiento
+ * obliga a resolverla o a pedir una prórroga con su porqué, no es un adorno. `hoy` entra por parámetro para las contrapruebas.
+ */
+export function problemas(rep: Map<string, string[]>, excepciones: Record<string, Excepcion>, hoy: string = hoyLaPaz()): string[] {
   const salida: string[] = [];
   for (const [n, archivos] of [...rep].sort(([a], [b]) => a.localeCompare(b))) {
     const e = excepciones[n];
@@ -110,6 +122,7 @@ export function problemas(rep: Map<string, string[]>, excepciones: Record<string
     if (!rep.has(n)) salida.push(`${n}: SOBRA en EXCEPCIONES (ya no se repite); bórrela, la lista solo baja.`);
     if (typeof e.motivo !== 'string' || e.motivo.trim() === '') salida.push(`${n}: la excepción no tiene motivo.`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.vence) || e.vence > VENCE_MAXIMO) salida.push(`${n}: el vencimiento ${e.vence} pasa del ${VENCE_MAXIMO} o no es una fecha.`);
+    else if (e.vence < hoy) salida.push(`${n}: la excepción VENCIÓ el ${e.vence}; resuélvala (renombre o borre la copia) o prorróguela con su porqué.`);
   }
   return salida;
 }
@@ -137,7 +150,8 @@ describe('contrapruebas (directorios temporales)', () => {
     expect(problemas(rep, {})).toHaveLength(1);
   });
   it('la misma pareja declarada en EXCEPCIONES pasa; con otros archivos, falla', () => {
-    const rep = repetidos(tmp, ['src']);
+    // Datos propios (no depende de lo que escribió la prueba anterior): una pareja fija en memoria.
+    const rep = new Map([['zzDoble', ['src/a.js', 'src/b/c.js']]]);
     const ok = { zzDoble: { archivos: ['src/a.js', 'src/b/c.js'], motivo: 'prueba', vence: VENCE_MAXIMO } };
     expect(problemas(rep, ok)).toEqual([]);
     expect(problemas(rep, { zzDoble: { ...ok.zzDoble, archivos: ['src/a.js', 'src/otro.js'] } })).toHaveLength(1);
@@ -149,6 +163,20 @@ describe('contrapruebas (directorios temporales)', () => {
     const rep = new Map([['zzDoble', ['src/a.js', 'src/b/c.js']]]);
     expect(problemas(rep, { zzDoble: { archivos: ['src/a.js', 'src/b/c.js'], motivo: ' ', vence: VENCE_MAXIMO } })).toHaveLength(1);
     expect(problemas(rep, { zzDoble: { archivos: ['src/a.js', 'src/b/c.js'], motivo: 'x', vence: '2027-06-30' } })).toHaveLength(1);
+  });
+  it('NIEGA: una excepción vencida falla; vigente, pasa', () => {
+    const rep = new Map([['zzDoble', ['src/a.js', 'src/b/c.js']]]);
+    const ex = { zzDoble: { archivos: ['src/a.js', 'src/b/c.js'], motivo: 'x', vence: '2026-12-31' } };
+    expect(problemas(rep, ex, '2026-12-31')).toEqual([]);
+    expect(problemas(rep, ex, '2027-01-01')[0]).toMatch(/VENCIÓ/);
+  });
+  it('NIEGA: un `var` del nivel superior repetido también se pisa en silencio; `const` y `let` no cuentan', () => {
+    escribir('v/a.js', 'var ZZ_TOPE = 3;\nconst ZZ_FIJO = 1;\n');
+    escribir('v/b.js', 'var ZZ_TOPE = 4;\nconst ZZ_FIJO = 2;\nlet ZZ_LET = 0;\n');
+    escribir('v/c.js', 'let ZZ_LET = 1;\n');
+    const rep = repetidos(tmp, ['v']);
+    expect([...rep.keys()]).toEqual(['ZZ_TOPE']);
+    expect(problemas(rep, {})).toHaveLength(1);
   });
   it('los .mjs no cuentan, ni una función anidada o dentro de un comentario sangrado', () => {
     escribir('src/m.mjs', 'function zzSolo() {}\n');
