@@ -92,7 +92,7 @@ describe('(1) El cableado: +1 nodo (99 → 100), incluido por manifiesto', () =>
   it('el manifiesto lo INCLUYE como lista de archivos comunes, en este orden', () => {
     const m = JSON.parse(readFileSync(join(RAIZ_REPO, 'Flujos/manifiestos/clientes/demo-b/demo-b-venta-cobro.json'), 'utf8')) as { codigo: Record<string, unknown> };
     expect(m.codigo['Menú por código']).toEqual(['core/sin-agente/mensajes.js', 'core/texto/parrafos.js', 'core/conversacion/aviso-recepcion.js',
-      'modulos/cobros/cobro-de-demostracion.js', 'modulos/menu-interactivo/menu-por-codigo.js']);
+      'core/sin-agente/avisos.js', 'modulos/cobros/cobro-de-demostracion.js', 'modulos/menu-interactivo/menu-por-codigo.js']);
   });
   it('NIEGA: no hay ninguna copia de las dos piezas bajo `Flujos/clientes/`', () => {
     const copias: string[] = [];
@@ -148,6 +148,11 @@ describe('(3) La validación del dato: lo que no cabe hace que el nodo NO actúe
     ['`responder` sin texto', menuCon((m) => { m.filas[0]!.texto = ''; }), /necesita texto/],
     ['`cobro` sin campos', menuCon((m) => { delete (m.filas[3] as J)['campos']; }), /necesita de 1 a 4 campos/],
     ['`cobro` con 5 campos', menuCon((m) => { (m.filas[3] as J)['campos'] = ['a', 'b', 'c', 'd', 'e']; }), /necesita de 1 a 4 campos/],
+    // Prohibición 3 (revisión del #1183, obligatorio 3a): la red COMÚN de palabras prohibidas rechaza el dato entero.
+    ['un texto de fila que afirma un pago', menuCon((m) => { m.filas[0]!.texto = 'Tu pago fue acreditado. Gracias.'; }), /fila 1: trae una frase prohibida/],
+    ['un título de fila «Pago verificado»', menuCon((m) => { m.filas[1]!.titulo = 'Pago verificado'; }), /fila 2: trae una frase prohibida/],
+    ['una descripción con «recibimos tu pago»', menuCon((m) => { m.filas[2]!.descripcion = 'Ya recibimos tu pago'; }), /fila 3: trae una frase prohibida/],
+    ['un saludo con «verificado»', menuCon((m) => { m.saludo = 'Hola. Tu pago está verificado.'; }), /saludo, el boton o el titulo traen una frase prohibida/],
     ['un texto que no es JSON', '{ roto', /no es un objeto/],
     ['una lista en vez de un objeto', [], /no es un objeto/],
   ];
@@ -399,6 +404,109 @@ describe('(5) El cobro de demostración, entero', () => {
     w.mundo.turno(toqueFila('mi:pagar', 'Pagar mensualidad'));
     w.mundo.turno(toqueFila('mi:gym', 'Baby Gym'));
     expect(w.mundo.sd['cd'][TEL]).toBeUndefined();
+  });
+});
+
+describe('(7) Revisión del #1183: aviso una vez cada 24 h, comprobante pendiente por código y nada prohibido repetido', () => {
+  const AFIRMA = /verificad|acreditad|recibimos tu pago/i;
+  const hastaLaImagen = (w: ReturnType<typeof conMenu>, datos = 'Manuel Bellido, Sala Snoopy') => {
+    w.mundo.turno(texto('Hola'));
+    w.mundo.turno(toqueFila('mi:pagar', 'Pagar mensualidad'));
+    return w.mundo.turno(texto(datos));
+  };
+
+  it('NIEGA (1): tres toques seguidos de «Otra consulta» = UN aviso; el botón sale las tres veces', () => {
+    const w = conMenu();
+    const rs = [1, 2, 3].map(() => w.mundo.turno(toqueFila('mi:otra', 'Otra consulta')));
+    expect(rs.map((r) => r.avisos.length)).toEqual([1, 0, 0]);
+    expect(rs.map((r) => tipoDe(r))).toEqual([['cta_url'], ['cta_url'], ['cta_url']]);
+    expect(rs[1]!.salidas['Menú por código']![0]![0]!['avisos']).toContain('aviso_dueno_repetido');
+    expect(rs[1]!.salidas['Menú por código']![0]![0]!['avisarDueno']).toBeUndefined();
+  });
+  it('(1) pasado el plazo de 24 h vuelve a avisar; a las 23 h 59 min todavía no', () => {
+    const w = conMenu();
+    expect(w.mundo.turno(toqueFila('mi:otra', 'Otra consulta')).avisos).toHaveLength(1);
+    expect(w.mundo.turno(toqueFila('mi:otra', 'Otra consulta'), { avanzarMin: 24 * 60 - 1 }).avisos).toHaveLength(0);
+    expect(w.mundo.turno(toqueFila('mi:otra', 'Otra consulta'), { avanzarMin: 2 }).avisos).toHaveLength(1);
+  });
+  it('NIEGA (1): dos teléfonos no comparten el tope', () => {
+    const w = conMenu();
+    expect(w.mundo.turno(toqueFila('mi:otra', 'Otra consulta')).avisos).toHaveLength(1);
+    const otro = w.mundo.turno(de(toqueFila('mi:otra', 'Otra consulta'), OTRO));
+    expect(otro.avisos).toHaveLength(1);
+    expect(otro.avisos[0]!.cuerpo).toContain(`+${OTRO}`);
+    expect(w.mundo.turno(toqueFila('mi:otra', 'Otra consulta')).avisos).toHaveLength(0);
+  });
+  it('NIEGA (1): el tope es el MISMO estado que el del agente: tras un aviso por [TRANSFERIR] el toque ya no avisa', () => {
+    const w = conMenu();
+    w.mundo.turno(texto('Hola'));
+    w.cambiarModelo(() => 'Te paso con recepción. [TRANSFERIR]');
+    expect(w.mundo.turno(texto('quiero hablar con alguien')).avisos).toHaveLength(1);
+    expect(w.mundo.turno(toqueFila('mi:otra', 'Otra consulta')).avisos).toHaveLength(0);
+  });
+
+  it('NIEGA (2): esperando el comprobante, «ya pagué» recibe por código el pedido de la imagen (0 agente, 0 avisos); la imagen da el texto fijo y 1 aviso en total', () => {
+    const w = conMenu();
+    w.cambiarModelo(() => 'Pago verificado (SIMULADO). [PEDIDO_CONFIRMADO]');
+    const qr = hastaLaImagen(w);
+    const ya = w.mundo.turno(texto('ya pagué'));
+    expect(ya.fallo).toBeNull();
+    expect(w.agente).toHaveLength(0);
+    expect(ya.avisos).toHaveLength(0);
+    expect(ya.mensajes).toHaveLength(1);
+    expect(ya.mensajes[0]!.cuerpo).toContain('envía aquí la imagen (foto o captura) del comprobante');
+    expect(w.mundo.sd['cd'][TEL]['paso']).toBe('comprobante');
+    const fin = w.mundo.turno(imagen());
+    expect(w.agente).toHaveLength(0);
+    expect(fin.mensajes[0]!.cuerpo).toContain('Llegó la imagen del comprobante de Manuel Bellido (Sala Snoopy).');
+    expect(qr.avisos.length + ya.avisos.length + fin.avisos.length).toBe(1);
+    for (const r of [qr, ya, fin]) expect(todoLoEnviado(r)).not.toMatch(AFIRMA);
+  });
+  it('NIEGA (2): con menú y SIN QR de demostración pendiente, un [PEDIDO_CONFIRMADO] del agente no da la confirmación simulada ni el aviso del pedido', () => {
+    const w = conMenu();
+    w.mundo.turno(texto('Hola'));
+    w.cambiarModelo(() => 'Listo. [PEDIDO_CONFIRMADO]');
+    const r = w.mundo.turno(texto('ya pagué'));
+    expect(w.agente).toHaveLength(1);
+    const p = r.salidas['Procesar respuesta']![0]![0]!;
+    expect(p['pedidoConfirmado']).toBe(false);
+    expect(p['avisos']).toContain('confirmacion_sin_qr_de_demo');
+    expect(String(p['respuesta'])).not.toContain(String(p['textoPagoSimulado'] ?? 'Pago verificado'));
+    expect(todoLoEnviado(r)).not.toMatch(AFIRMA);
+    expect(r.avisos).toHaveLength(0);
+  });
+  it('control (2): SIN menú el Demo B confirma como siempre (la confirmación simulada sigue saliendo)', () => {
+    const w = crearDemoB(f, { modelo: () => 'Listo. [PEDIDO_CONFIRMADO]' });
+    const r = w.mundo.turno(texto('ya pagué'));
+    const p = r.salidas['Procesar respuesta']![0]![0]!;
+    const ent = r.salidas['Normalizar entrada']![0]![0]!;
+    expect(p['pedidoConfirmado']).toBe(true);
+    expect(String(p['respuesta'])).toContain(String(ent['textoPagoSimulado']));
+  });
+
+  it('NIEGA (3b): lo que escribe el cliente no se repite si trae una frase prohibida: forma neutra en el pie, el texto fijo y el aviso', () => {
+    const w = conMenu();
+    const qr = hastaLaImagen(w, 'Ana, pago acreditado');
+    expect(String((qr.mensajes[0]!.payload['image'] as J)['caption'])).toContain('Datos anotados: los datos que enviaste.');
+    const fin = w.mundo.turno(imagen());
+    expect(fin.mensajes[0]!.cuerpo).toContain('Llegó la imagen del comprobante con los datos que enviaste.');
+    expect(fin.avisos).toHaveLength(1);
+    expect(fin.avisos[0]!.cuerpo).toContain('omitido');
+    for (const r of [qr, fin]) expect(todoLoEnviado(r)).not.toMatch(AFIRMA);
+    expect(JSON.stringify(w.memoria)).not.toMatch(AFIRMA);
+  });
+  it('NIEGA (3b): el nombre del negocio con una frase prohibida no se repite: «el negocio»', () => {
+    const w = conMenu(MENU, {}, () => panelSimulado({ catalogo: [], datosDelNegocio: { nombreNegocio: 'Pago Acreditado SRL' } }));
+    hastaLaImagen(w);
+    const fin = w.mundo.turno(imagen());
+    expect(fin.mensajes[0]!.cuerpo).toContain('Quien confirma el pago es el negocio');
+    const otra = w.mundo.turno(toqueFila('mi:otra', 'Otra consulta'));
+    for (const r of [fin, otra]) expect(todoLoEnviado(r)).not.toMatch(AFIRMA);
+  });
+  it('control (3b): datos limpios se repiten tal cual', () => {
+    const w = conMenu();
+    const qr = hastaLaImagen(w, 'Lucía Rojas, Sala Azul');
+    expect(String((qr.mensajes[0]!.payload['image'] as J)['caption'])).toContain('Datos anotados: Lucía Rojas (Sala Azul).');
   });
 });
 

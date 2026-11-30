@@ -1,8 +1,8 @@
 // =============================================================================
 // MENU INTERACTIVO POR DATOS, ANTES DEL AGENTE (nodo «Menú por código», prefijo `mi`; 29/11/2026)
 // =============================================================================
-// Se pega DETRAS de `core/sin-agente/mensajes.js`, `core/texto/parrafos.js`, `core/conversacion/aviso-recepcion.js` y
-// `modulos/cobros/cobro-de-demostracion.js` (en ese orden). Es un nodo Code «run once for all items»: sin `require`, `URL`, `Buffer` ni `crypto`,
+// Se pega DETRAS de `core/sin-agente/mensajes.js`, `core/texto/parrafos.js`, `core/conversacion/aviso-recepcion.js`, `core/sin-agente/avisos.js`
+// (la red comun de palabras prohibidas) y `modulos/cobros/cobro-de-demostracion.js` (en ese orden). Es un nodo Code «run once for all items»: sin `require`, `URL`, `Buffer` ni `crypto`,
 // no llama a la red y no conoce a ningun cliente. Nunca un texto ni un nombre de cliente: el menu ENTERO es un dato del tenant (`menu`, que el
 // armado escribe en «Config base» desde `admin/scripts/datos/<tenant>/config-base.json` y llega por el item).
 //
@@ -81,9 +81,25 @@ function miValidar(dato) {
       campos = cdCampos(f.campos);
       if (!campos) return mal(n + ': la accion cobro necesita de 1 a 4 campos de texto de hasta 60');
     }
+    // Prohibicion 3: ningun texto del dato afirma un pago («verificado», «acreditado», «recibimos tu pago»…). Red COMUN (`cdProhibida`).
+    if (cdProhibida(t) || cdProhibida(d) || cdProhibida(x) || (campos && campos.some((c) => cdProhibida(c)))) return mal(n + ': trae una frase prohibida');
     filas.push({ id: id, titulo: t, descripcion: d, accion: f.accion, texto: x, campos: campos });
   }
+  if (cdProhibida(saludo) || cdProhibida(boton) || cdProhibida(titulo)) return mal('el saludo, el boton o el titulo traen una frase prohibida');
   return { ok: true, menu: { saludo: saludo, boton: boton, titulo: titulo, filas: filas } };
+}
+
+// AVISO AL NEGOCIO POR PASAR CON UNA PERSONA: UNO por telefono cada 24 h (Andres, 02/10/2026), con el MISMO estado que `Procesar respuesta`
+// (`sd.avisosTransferencia[from]`, que marca `Marcar aviso de transferencia` solo si Meta acepto el aviso). Aqui solo se LEE y se limpia lo vencido;
+// el boton para escribir directo sale siempre. Devuelve true si corresponde avisar.
+function miAvisoPermitido(sd, from, ahoraMs) {
+  const VENTANA_MS = 24 * 60 * 60 * 1000;
+  if (!sd.avisosTransferencia || typeof sd.avisosTransferencia !== 'object') sd.avisosTransferencia = {};
+  for (const k of Object.keys(sd.avisosTransferencia)) {
+    if (ahoraMs - Number(sd.avisosTransferencia[k]) >= VENTANA_MS) delete sd.avisosTransferencia[k];
+  }
+  const previo = Number(sd.avisosTransferencia[from]);
+  return !(Number.isFinite(previo) && ahoraMs - previo < VENTANA_MS);
 }
 
 const miMensajeTexto = (t) => ({ payload: cmTexto(t), texto: t, respaldo: t });
@@ -118,12 +134,13 @@ function miMarcarSaludado(sd, from, ahoraMs) {
 
 // PASAR CON UNA PERSONA: el boton para escribirle directo y, si hay a quien avisar, el aviso. Nunca una promesa sin mecanismo.
 function miRecepcion(it, cuerpo, motivo) {
-  const negocio = String(it.nombreNegocio || '').trim();
+  const negocio = cdNegocio(it);
   const m = cmContactoConBoton({
     numero: it.numeroDueno, desde: it.from, cuerpo: cuerpo, botonTexto: 'Escribir',
     saludo: 'Hola, escribo desde el asistente' + (negocio ? ' de ' + negocio : '') + '.',
   });
-  return { mensaje: { payload: m.payload, texto: m.texto, respaldo: m.respaldo }, aviso: m.conBoton === true ? motivo : '' };
+  // `transferencia`: este aviso respeta la ventana de 24 h por telefono (el del comprobante de demostracion no: es otro hecho).
+  return { mensaje: { payload: m.payload, texto: m.texto, respaldo: m.respaldo }, aviso: m.conBoton === true ? motivo : '', transferencia: true };
 }
 
 // Lo que decide el menu para un item. `null` = no responde el codigo: el turno sigue su camino (el catalogo o el agente).
@@ -148,12 +165,12 @@ function miDecidir(it, menu, sd, ahoraMs) {
     if (fila.accion === 'responder') return { mensaje: miMensajeTexto(ctParrafos(fila.texto)), memoriaCliente: cliente, aviso: '' };
     if (fila.accion === 'recepcion') {
       const r = miRecepcion(it, fila.texto ? ctParrafos(fila.texto) : MI_TEXTO_RECEPCION, 'Pide hablar con una persona (opción «' + fila.titulo + '» del menú).');
-      return { mensaje: r.mensaje, memoriaCliente: cliente, aviso: r.aviso };
+      return { mensaje: r.mensaje, memoriaCliente: cliente, aviso: r.aviso, transferencia: r.transferencia };
     }
     // `cobro`: solo de DEMOSTRACION. Si no se puede (cobro real, sin rotulo o sin imagen), se pasa con una persona: es lo unico que se puede cumplir.
     if (!cdDisponible(it) || !cdIniciar(sd, from, ahoraMs, fila.campos)) {
       const r = miRecepcion(it, MI_TEXTO_SIN_COBRO, 'Eligió «' + fila.titulo + '» y el cobro de demostración no está disponible.');
-      return { mensaje: r.mensaje, memoriaCliente: cliente, aviso: r.aviso };
+      return { mensaje: r.mensaje, memoriaCliente: cliente, aviso: r.aviso, transferencia: r.transferencia };
     }
     const pedir = (fila.texto ? ctParrafos(fila.texto) + '\n\n' : '') + cdTextoPedirCampos(fila.campos);
     return { mensaje: miMensajeTexto(pedir), memoriaCliente: cliente, aviso: '' };
@@ -194,8 +211,13 @@ for (const e of $input.all()) {
     // Respondio el codigo: el turno no entra ademas a la rama de medios.
     esMedioVisual: false, esMedioAudio: false,
   };
+  // Pasar con una persona: el boton ya va en el mensaje; el aviso, solo uno por telefono cada 24 h (el mismo estado que `Procesar respuesta`).
+  if (d.aviso && d.transferencia === true && !miAvisoPermitido(miSd, it.from, miAhora)) {
+    sale.avisos = (Array.isArray(it.avisos) ? it.avisos.slice() : []).concat(['aviso_dueno_repetido']);
+    d.aviso = '';
+  }
   if (d.aviso) {
-    const negocio = String(it.nombreNegocio || '').trim();
+    const negocio = cdNegocio(it);
     sale.avisarDueno = true;
     sale.textoAvisoTransferencia = 'Aviso del asistente' + (negocio ? ' de ' + negocio : '') + '. Cliente: ' + apCliente(it.nombrePerfil, it.from) + '. ' + d.aviso;
     // La plantilla de aviso de CORE (la canonica): solo si esta APPROVED y la ventana de recepcion no esta abierta; si no, null y sale el texto.

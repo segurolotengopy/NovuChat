@@ -132,6 +132,12 @@ for (let i = 0; i < $input.all().length; i++) {
   const bruto = fallo ? '' : String(item.json.output ?? item.json.text ?? '').trim();
   let enviarQr = /\[ENVIAR_QR\]/i.test(bruto);
   let pedidoConfirmado = /\[PEDIDO_CONFIRMADO\]/i.test(bruto);
+  // MENÚ INTERACTIVO POR DATOS (CEAMI, 29/11/2026): con el dato `menu`, el cobro de demostración lo lleva el código («Menú por código») y
+  // una confirmación de pago SIMULADO solo cabe con un QR de demostración PENDIENTE (`cobroPendiente === 'si'`). Sin él la marca se ignora:
+  // no sale `textoPagoSimulado` («Pago verificado (SIMULADO…)») ni el aviso del pedido. Sin `menu` nada cambia (el Demo B queda igual).
+  const sinQrDeDemo = pedidoConfirmado && ent.menu !== undefined && ent.menu !== null && String(ent.menu).trim() !== ''
+    && String(ent.cobroPendiente || '') !== 'si';
+  if (sinQrDeDemo) pedidoConfirmado = false;
   // [TRANSFERIR]: el modelo pide pasar con una persona del negocio. La marca la
   // convierte el codigo en aviso al dueno (una vez por telefono y ventana de
   // 24 h) y en un boton para escribirle directo, dentro del mismo mensaje.
@@ -163,6 +169,7 @@ for (let i = 0; i < $input.all().length; i++) {
 
   const avisos = [];
   if (fallo) avisos.push('fallo_modelo');
+  if (sinQrDeDemo) avisos.push('confirmacion_sin_qr_de_demo');
   // Sin numero del dueno no hay a quien transferir ni boton que dar: la marca
   // se ignora, se deja constancia y el texto no promete nada (filtro PROMESA).
   let transferir = pideTransferir && numeroDuenoLimpio !== '';
