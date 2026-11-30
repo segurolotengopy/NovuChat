@@ -224,10 +224,10 @@ describe('núcleo común: «Carga de entrada» y «Puerta del turno» de core (`
 
   it('las copias de src/nodos que se conservan (para las pruebas de huella) son idénticas a core', () => {
     const core = (f: string) => readFileSync(join(TURNO, f), 'utf8');
-    for (const f of ['../clientes/rroca-antonio', '../clientes/rroca-ruben', '../clientes/rroca-emma', '../clientes/rroca-evy', 'doctoras', 'venta-digital']) {
+    for (const f of ['../clientes/rroca-antonio', '../clientes/rroca-ruben', '../clientes/rroca-emma', '../clientes/rroca-evy', 'doctoras']) {
       expect(readFileSync(join(RAIZ_FLUJOS, 'experimental', f, 'src', 'nodos', 'carga-de-entrada.js'), 'utf8'), f).toBe(core('carga-de-entrada.js'));
     }
-    for (const f of ['../clientes/rroca-antonio', '../clientes/rroca-ruben', 'venta-digital']) {
+    for (const f of ['../clientes/rroca-antonio', '../clientes/rroca-ruben']) {
       expect(readFileSync(join(RAIZ_FLUJOS, 'experimental', f, 'src', 'nodos', 'puerta-del-turno.js'), 'utf8'), f).toBe(core('puerta-del-turno.js'));
     }
   });
@@ -245,12 +245,6 @@ describe('núcleo común: «Normalizar entrada» y «Config del negocio» de ven
       const js = codigoDe(proyecto(join(VD, archivo)), '@@comun>t', nodo);
       expect(hallazgosM4(flujoCon(nodoCode(nodo, js))), nodo).toEqual([]);
       expect(hallazgosM4(flujoCon(nodoCode(nodo, `${js.slice(0, -6)}X${js.slice(-5)}`))), nodo).toEqual([nodo]);
-    }
-  });
-
-  it('la copia de src/nodos de venta-digital (que leen pruebas de huella) es idéntica a core', () => {
-    for (const [, archivo] of CASOS) {
-      expect(readFileSync(join(RAIZ_FLUJOS, 'experimental', 'venta-digital', 'src', 'nodos', archivo), 'utf8'), archivo).toBe(readFileSync(join(VD, archivo), 'utf8'));
     }
   });
 

@@ -79,4 +79,4 @@ Ahora esos dos nodos tienen cuatro variantes declaradas (reservas, venta, captac
 | Config del negocio | Walisuma, Casa Bermejo | el resto de los flujos sin agente (copias distintas) |
 
 Los constructores de Walisuma y Casa Bermejo apuntan el paquete `vd-normalizar-entrada` / `vd-config-del-negocio` al archivo de core; los JSON no cambian un byte.
-La copia de `experimental/venta-digital/src/nodos/` se conserva para las pruebas de huella y es idéntica a core (la prueba lo exige).
+La copia de `experimental/venta-digital/src/nodos/` se borró en la Etapa 1a (29/11/2026): core es la única fuente de esos cuatro nodos.

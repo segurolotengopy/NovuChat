@@ -1,5 +1,5 @@
 /**
- * GMAIL DEL CLIENTE (`Flujos/experimental/venta-digital/src/gmail.js`, prefijo `vg`): extrae y valida UN correo de Gmail del texto literal del cliente.
+ * GMAIL DEL CLIENTE (`Flujos/src/modulos/venta-digital/gmail.js`, prefijo `vg`): extrae y valida UN correo de Gmail del texto literal del cliente.
  * Se prueba NEGANDO: lo que no es un Gmail válido, o es más de un correo, nunca llega a `recibido`.
  */
 import { dirname, join } from 'node:path';
@@ -7,11 +7,11 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { cargarFuente } from './core/fuente-vm';
 
-const COMUN = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/experimental/venta-digital');
+const COMUN = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/src/modulos/venta-digital');
 type F = (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 // La arroba va aparte: el saneo del repositorio público rechaza cualquier texto con forma de correo.
 const A = '@';
-const VG = cargarFuente<Record<string, any>>([join(COMUN, 'src/gmail.js')], ['vgExtraerGmail', 'vgEsGmail']); // eslint-disable-line @typescript-eslint/no-explicit-any
+const VG = cargarFuente<Record<string, any>>([join(COMUN, 'gmail.js')], ['vgExtraerGmail', 'vgEsGmail']); // eslint-disable-line @typescript-eslint/no-explicit-any
 const extraer = VG.vgExtraerGmail as F;
 const esGmail = VG.vgEsGmail as F;
 
