@@ -622,7 +622,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "",
-          "name": "Cierres NovuChat B (auto)"
+          "name": "Cierres CEAMI demo (auto)"
         }
       },
       "notes": "Pide a `enlaceCatalogo` la dirección del catálogo web para ESTA conversación. Misma autenticación que «Traer configuración» (cabecera por número). Tope de 8 s y no 4: `enlaceCatalogo` no tiene instancia caliente y paga arranque en frío. Trae la respuesta COMPLETA porque el código se examina, y `onError` continúa para que una caída del panel nunca deje al cliente sin mensaje."
@@ -722,7 +722,7 @@
       "credentials": {
         "whatsAppApi": {
           "id": "",
-          "name": "WhatsApp account 2"
+          "name": "WhatsApp CEAMI demo"
         }
       },
       "notes": "Mensaje interactivo con el boton DENTRO del mismo mensaje (patron de captacion). Si Meta lo rechaza, sale por «Responder al cliente» el mismo texto con el enlace."
@@ -748,7 +748,7 @@
       "credentials": {
         "whatsAppApi": {
           "id": "",
-          "name": "WhatsApp account 2"
+          "name": "WhatsApp CEAMI demo"
         }
       }
     },
@@ -910,7 +910,7 @@
       "credentials": {
         "whatsAppApi": {
           "id": "",
-          "name": "WhatsApp account 2"
+          "name": "WhatsApp CEAMI demo"
         }
       },
       "notes": "Aviso al dueño de pedido, QR no enviado, cobro y uso extendido. La rama «PEDIDO SIN CONFIRMAR» del texto es RESPALDO: con QR fallido «¿Pedido confirmado?» ya no deja pasar el pedido (el aviso sale por «QR no enviado»), pero se conserva por si cambia la compuerta."
@@ -951,7 +951,7 @@
       "credentials": {
         "whatsAppApi": {
           "id": "",
-          "name": "WhatsApp account 2"
+          "name": "WhatsApp CEAMI demo"
         }
       }
     },
@@ -1051,7 +1051,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "",
-          "name": "Cierres NovuChat B (auto)"
+          "name": "Cierres CEAMI demo (auto)"
         }
       }
     },
@@ -1092,7 +1092,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "",
-          "name": "Cierres NovuChat B (auto)"
+          "name": "Cierres CEAMI demo (auto)"
         }
       },
       "notes": "Reporta el mensaje a la ingesta para contar atenciones e interacciones. Nunca corta la respuesta al cliente: onError continua."
@@ -1145,7 +1145,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "",
-          "name": "Cierres NovuChat B (auto)"
+          "name": "Cierres CEAMI demo (auto)"
         }
       },
       "notes": "Reporta a la ingesta el mensaje que SE ENVIÓ: cuelga de «Responder al cliente» a través de «Texto enviado», que averigua cuál de los cuatro caminos armó el texto. Nunca corta la respuesta al cliente: onError continúa."
@@ -1163,7 +1163,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "",
-          "name": "Cierres NovuChat B (auto)"
+          "name": "Cierres CEAMI demo (auto)"
         }
       },
       "parameters": {
@@ -1386,7 +1386,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "",
-          "name": "Cierres NovuChat B (auto)"
+          "name": "Cierres CEAMI demo (auto)"
         }
       },
       "notes": "Recibe el carrito que el cliente confirmó en el catálogo web (`checkoutCatalogo` → `despertarFlujo`). La autenticación es la credencial de cabecera: el servidor manda `Authorization: Bearer <secreto del número>`, el mismo que este flujo usa contra la ingesta. La URL se registra con la callable `fijarWebhookCarrito`."
@@ -1478,7 +1478,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "",
-          "name": "Cierres NovuChat B (auto)"
+          "name": "Cierres CEAMI demo (auto)"
         }
       },
       "notes": "El mismo endpoint que «Traer configuración», por el mismo camino: el carrito entra por otro disparador, así que esta rama no puede leer lo que dejó la otra. De acá salen el `phoneNumberId` con el que se responde, el estado del comercio, el estado de atención del teléfono y el `tenantId` con el que se coteja el del carrito."
@@ -1601,7 +1601,7 @@
       "credentials": {
         "whatsAppApi": {
           "id": "",
-          "name": "WhatsApp account 2"
+          "name": "WhatsApp CEAMI demo"
         }
       },
       "onError": "continueErrorOutput",
@@ -1631,7 +1631,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "",
-          "name": "Cierres NovuChat B (auto)"
+          "name": "Cierres CEAMI demo (auto)"
         }
       },
       "onError": "continueRegularOutput",
@@ -1798,7 +1798,7 @@
       "credentials": {
         "whatsAppApi": {
           "id": "",
-          "name": "WhatsApp account 2"
+          "name": "WhatsApp CEAMI demo"
         }
       },
       "onError": "continueRegularOutput",
@@ -1821,7 +1821,7 @@
       "credentials": {
         "whatsAppApi": {
           "id": "",
-          "name": "WhatsApp account 2"
+          "name": "WhatsApp CEAMI demo"
         }
       },
       "onError": "continueRegularOutput",
@@ -1967,7 +1967,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "",
-          "name": "Cierres NovuChat B (auto)"
+          "name": "Cierres CEAMI demo (auto)"
         }
       },
       "onError": "continueRegularOutput",
@@ -2111,7 +2111,7 @@
       "credentials": {
         "whatsAppApi": {
           "id": "",
-          "name": "WhatsApp account 2"
+          "name": "WhatsApp CEAMI demo"
         }
       },
       "notes": "GET /{media-id}: devuelve url, mime_type y file_size, no el archivo. No envía nada. Es gemelo del de la rama del comprobante y no el mismo nodo a propósito: esa rama está probada y no se toca. Usa la misma credencial de WhatsApp que el resto de este flujo."
@@ -2147,7 +2147,7 @@
       "credentials": {
         "whatsAppApi": {
           "id": "",
-          "name": "WhatsApp account 2"
+          "name": "WhatsApp CEAMI demo"
         }
       },
       "notes": "Baja el archivo CON el token (la URL de Meta sin token devuelve 401) y lo deja como binario `data`. De ahí va al modelo que lo lee y NO se guarda en ningún lado: ni Storage, ni Firestore, ni archivo. El enlace de Meta caduca en cinco minutos. No envía nada. Solo baja de https://lookaside.fbsbx.com/ (el host de medios de Meta): cualquier otra URL queda vacía y la descarga falla sin mandar el token."
@@ -2510,7 +2510,7 @@
       "credentials": {
         "whatsAppApi": {
           "id": "",
-          "name": "WhatsApp account 2"
+          "name": "WhatsApp CEAMI demo"
         }
       },
       "onError": "continueRegularOutput",
@@ -2552,7 +2552,7 @@
       "credentials": {
         "whatsAppApi": {
           "id": "",
-          "name": "WhatsApp account 2"
+          "name": "WhatsApp CEAMI demo"
         }
       },
       "onError": "continueRegularOutput",
@@ -2618,7 +2618,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "",
-          "name": "Cierres NovuChat B (auto)"
+          "name": "Cierres CEAMI demo (auto)"
         }
       },
       "onError": "continueRegularOutput",
@@ -2707,7 +2707,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "",
-          "name": "Cierres NovuChat B (auto)"
+          "name": "Cierres CEAMI demo (auto)"
         }
       },
       "onError": "continueRegularOutput",
@@ -2752,7 +2752,7 @@
       "credentials": {
         "whatsAppApi": {
           "id": "",
-          "name": "WhatsApp account 2"
+          "name": "WhatsApp CEAMI demo"
         }
       },
       "notes": "El aviso de falla a la recepción del negocio, en texto libre (su ventana está abierta). Sin reintentos: un aviso repetido llegaría dos veces. Sin onError: si falla, la ejecución termina en error (corre al final, el cliente ya tiene su respuesta). +1 mensaje solo cuando falla el guardado, a lo más uno por día."
@@ -2858,7 +2858,7 @@
       "credentials": {
         "whatsAppApi": {
           "id": "",
-          "name": "WhatsApp account 2"
+          "name": "WhatsApp CEAMI demo"
         }
       },
       "onError": "continueRegularOutput",
@@ -2897,7 +2897,7 @@
       "credentials": {
         "whatsAppApi": {
           "id": "",
-          "name": "WhatsApp account 2"
+          "name": "WhatsApp CEAMI demo"
         }
       },
       "onError": "continueRegularOutput",
@@ -2963,7 +2963,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "",
-          "name": "Cierres NovuChat B (auto)"
+          "name": "Cierres CEAMI demo (auto)"
         }
       },
       "onError": "continueRegularOutput",
@@ -3017,7 +3017,7 @@
       "credentials": {
         "whatsAppApi": {
           "id": "",
-          "name": "WhatsApp account 2"
+          "name": "WhatsApp CEAMI demo"
         }
       },
       "onError": "continueRegularOutput",
@@ -3098,7 +3098,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "",
-          "name": "Cierres NovuChat B (auto)"
+          "name": "Cierres CEAMI demo (auto)"
         }
       },
       "onError": "continueRegularOutput",
