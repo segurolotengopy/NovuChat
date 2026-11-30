@@ -20,7 +20,7 @@ import {
   armarVariante, codigoDe, construir, leerProyecto, type ConfigDeConstruccion,
 } from '../../Flujos/src/core/sin-agente/construir.mjs';
 import { injertarGuardado } from '../../Flujos/src/core/sin-agente/guardado.mjs';
-import { injertarCrm, ramaCrm, rutasPaqueteCrmSenales } from '../../Flujos/experimental/comun-sin-agente/construir-crm.mjs';
+import { injertarCrm, ramaCrm, rutasPaqueteCrmSenales } from '../../Flujos/src/modulos/crm/construir-crm.mjs';
 
 // @ts-expect-error módulo .mjs sin tipos
 import { reglaDeIdentidadDelCore } from '../../Flujos/clientes/agenda-minima/regla-identidad.mjs';

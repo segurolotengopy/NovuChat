@@ -72,7 +72,11 @@
  *   - `lienzo` y `nombre` (B3a, 29/11/2026): `"lienzo": "clientes/demo-b/demo-b-venta-cobro.json"` GENERA el JSON del manifiesto desde el JSON ARMADO
  *     de otro flujo (armado en memoria con SU manifiesto), sin copiarlo a mano: quita `id`, `versionId` y `pinData`, fija `name` con `nombre`, vuelve a
  *     injertar `receptor` con los marcadores propios, inyecta `codigo` y aplica `datosDelTenant`. Admite solo `flujo`, `lienzo`, `nombre`, `tenant`,
- *     `datosDelTenant`, `receptor`, `codigo` y `conservanMarcadores`. `verificar` regenera y compara byte a byte; `extraer` no aplica (se extrae el lienzo).
+ *     `datosDelTenant`, `receptor`, `codigo`, `conservanMarcadores`, `marcadoresPropios` y `credenciales`. `verificar` regenera y compara byte a byte;
+ *     `extraer` no aplica (se extrae el lienzo).
+ *   - `credenciales` (30/11/2026, solo con `lienzo`): `{ "<tipo>|<nombre en el lienzo>": "<nombre propio>" }`. Cambia solo `credentials[tipo].name`
+ *     (nunca escribe `id`; un id en el lienzo falla), es OBLIGATORIO para toda credencial con nombre del lienzo y el nombre propio tiene la forma de
+ *     `FORMA_NOMBRE_CREDENCIAL`, distinto de todo nombre del lienzo. Las credenciales sin nombre (Gemini) se heredan.
  *   - Si un nodo del manifiesto no existe en el JSON, error ruidoso con el
  *     nombre: es un nodo renombrado en n8n que hay que renombrar acá.
  *
@@ -360,7 +364,65 @@ function recorrer(j, manifiesto, raiz, visitar) {
 }
 
 /** Las claves que admite un manifiesto con `lienzo` (B3a): el resto (prompts, indicador, ráfaga) ya viene armado en el lienzo. */
-export const CLAVES_CON_LIENZO = Object.freeze(['flujo', 'lienzo', 'nombre', 'tenant', 'datosDelTenant', 'receptor', 'codigo', 'conservanMarcadores', 'marcadoresPropios']);
+export const CLAVES_CON_LIENZO = Object.freeze(['flujo', 'lienzo', 'nombre', 'tenant', 'datosDelTenant', 'receptor', 'codigo', 'conservanMarcadores', 'marcadoresPropios', 'credenciales']);
+/**
+ * La forma de un nombre de credencial propio: la MISMA expresión que `FORMA_NOMBRE_CREDENCIAL` de `Flujos/clientes/casa-bermejo/construir.mjs`, y nada
+ * con forma de token (la misma `PARECE_SECRETO`). No se importa de ahí: el ensamblador es de todos y no depende del flujo de un cliente; la prueba
+ * del ensamblador compara las dos expresiones con las de `construir.mjs`, así que no pueden divergir sin que se note.
+ */
+export const FORMA_NOMBRE_CREDENCIAL = /^[^\u0000-\u001f"'\\{}]{3,100}$/u;
+export const PARECE_SECRETO = /^(Bearer\s|eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}|EAA[A-Za-z0-9]{10,}|AIza[0-9A-Za-z_-]{20,}|sk-[A-Za-z0-9]{10,}|ghp_|xox[a-z]-)|^[A-Za-z0-9_+/=-]{32,}$/;
+const FORMA_TIPO_CREDENCIAL = /^[A-Za-z][A-Za-z0-9]{0,63}$/;
+
+/**
+ * Clave `credenciales` de un manifiesto con `lienzo` (30/11/2026, meta cerrada de la dueña del core): `{ "<tipo>|<nombre en el lienzo>": "<nombre propio>" }`.
+ * `publicar-flujo.sh` resuelve la credencial POR NOMBRE: sin esto, el generado usaría las del lienzo (la ingesta contaría sus conversaciones en el otro flujo).
+ *   1. Cambia SOLO `credentials[tipo].name`; nunca escribe `id`. Una credencial del lienzo con `id` (no vacío) hace fallar.
+ *   2. Completo por obligación: toda credencial CON nombre tiene que estar en el mapa; las que no tienen nombre (la de Gemini) se heredan.
+ *   3. El nombre propio tiene la forma de `FORMA_NOMBRE_CREDENCIAL`, nada con forma de token, y es distinto de todo nombre del lienzo. Una clave
+ *      que el lienzo no tiene (o un tipo que no existe en él) hace fallar.
+ * Los mensajes nombran claves del mapa y nombres del lienzo (están en el repositorio), nunca el valor propio rechazado.
+ */
+function aplicarCredenciales(j, mapa, donde) {
+  const delLienzo = new Map(); // `tipo|nombre` → cantidad de nodos
+  const nombresDelLienzo = new Set();
+  const tipos = new Set();
+  for (const n of j.nodes ?? []) {
+    for (const [tipo, c] of Object.entries(n.credentials ?? {})) {
+      tipos.add(tipo);
+      if (c === null || typeof c !== 'object') throw new Error(`${donde}: «${n.name}» trae la credencial ${tipo} sin forma de objeto`);
+      if (c.id !== undefined && c.id !== '') throw new Error(`${donde}: «${n.name}» trae un id en la credencial ${tipo}; el lienzo no lleva ids de credencial (las resuelve por nombre publicar-flujo.sh)`);
+      if (typeof c.name === 'string' && c.name !== '') {
+        const k = `${tipo}|${c.name}`;
+        delLienzo.set(k, (delLienzo.get(k) ?? 0) + 1);
+        nombresDelLienzo.add(c.name);
+      }
+    }
+  }
+  if (mapa === undefined) mapa = {};
+  if (mapa === null || typeof mapa !== 'object' || Array.isArray(mapa)) throw new Error(`${donde}: \`credenciales\` es un objeto { "<tipo>|<nombre en el lienzo>": "<nombre propio>" }`);
+  for (const [k, propio] of Object.entries(mapa)) {
+    const corte = k.indexOf('|');
+    const tipo = corte > 0 ? k.slice(0, corte) : '';
+    if (!FORMA_TIPO_CREDENCIAL.test(tipo) || corte === k.length - 1) throw new Error(`${donde}: la clave «${k}» de \`credenciales\` no tiene la forma <tipo>|<nombre en el lienzo>`);
+    if (!tipos.has(tipo)) throw new Error(`${donde}: \`credenciales\` nombra el tipo ${tipo}, que no existe en el lienzo`);
+    if (!delLienzo.has(k)) throw new Error(`${donde}: \`credenciales\` nombra «${k}», que el lienzo no tiene`);
+    if (typeof propio !== 'string' || !FORMA_NOMBRE_CREDENCIAL.test(propio) || PARECE_SECRETO.test(propio)) throw new Error(`${donde}: el nombre propio de «${k}» no tiene la forma de un nombre de credencial (3 a 100 caracteres, sin comillas, llaves ni barra invertida, y nada con forma de token)`);
+    if (nombresDelLienzo.has(propio)) throw new Error(`${donde}: el nombre propio de «${k}» es un nombre de credencial del lienzo; tiene que ser distinto de todos`);
+  }
+  const faltan = [...delLienzo.keys()].filter((k) => !Object.prototype.hasOwnProperty.call(mapa, k));
+  if (faltan.length) throw new Error(`${donde}: con \`lienzo\`, toda credencial con nombre tiene que estar en \`credenciales\` (si no, el generado usaría la del lienzo); faltan: ${faltan.join(', ')}`);
+  let cambiadas = 0;
+  for (const n of j.nodes ?? []) {
+    for (const [tipo, c] of Object.entries(n.credentials ?? {})) {
+      if (typeof c.name !== 'string' || c.name === '') continue;
+      c.name = mapa[`${tipo}|${c.name}`];
+      if (nombresDelLienzo.has(c.name)) throw new Error(`${donde}: «${n.name}» quedó con un nombre de credencial del lienzo (${tipo})`);
+      cambiadas++;
+    }
+  }
+  return cambiadas;
+}
 const FORMA_DE_MARCADOR = /^REEMPLAZAR_[A-Z0-9_]{1,80}$/;
 /** Lo que el armado desde un lienzo quita del primer nivel: identifican un flujo VIVO de n8n, no el armado. */
 export const QUITA_DEL_LIENZO = Object.freeze(['id', 'versionId', 'pinData']);
@@ -406,6 +468,8 @@ function ensamblarDesdeLienzo(archivoFlujo, manifiesto, rutaJson, raiz, raizDato
     inyectados.push(clave);
   });
   const datosDelTenant = aplicarDatosDelManifiesto(j, manifiesto, raizDatos);
+  // Las credenciales con nombre, propias por manifiesto (30/11/2026): obligatorio con `lienzo`; sin `lienzo` no se llega aquí (nada cambia).
+  const credencialesCambiadas = aplicarCredenciales(j, manifiesto.credenciales, donde);
   let texto = JSON.stringify(j, null, 2) + '\n';
   // `marcadoresPropios` ({ "REEMPLAZAR_DEL_LIENZO": "REEMPLAZAR_PROPIO" }): un marcador del lienzo que es de la LÍNEA o de la ruta (p. ej. la del
   // carrito: dos flujos vivos no pueden compartir la ruta de un webhook) se renombra por uno propio. Token completo; el del lienzo tiene que estar.
@@ -426,7 +490,7 @@ function ensamblarDesdeLienzo(archivoFlujo, manifiesto, rutaJson, raiz, raizDato
       if (typeof m === 'string' && m !== '' && texto.includes(m)) throw new Error(`${donde}: el flujo generado conserva el marcador ${m} del lienzo (la ruta y el WABA son de la línea: declare los propios)`);
     }
   }
-  return { archivo: archivoFlujo, texto, original: leerSiExiste(rutaJson), conManifiesto: true, inyectados, lienzo, indicador: base.indicador, rafaga: base.rafaga, receptor: !!manifiesto.receptor, datosDelTenant };
+  return { archivo: archivoFlujo, texto, original: leerSiExiste(rutaJson), conManifiesto: true, inyectados, lienzo, indicador: base.indicador, rafaga: base.rafaga, receptor: !!manifiesto.receptor, datosDelTenant, credencialesCambiadas };
 }
 
 /**

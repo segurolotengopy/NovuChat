@@ -74,7 +74,7 @@ PR-D (recordatorios, apagados por defecto).
 
 ## El flujo (PR-B, 30/10/2026): mapa de columnas y limitaciones
 
-**Código.** `Flujos/src/modulos/crm/{crm.js,nodo-prospecto.js,nodo-decidir-fila.js}` y el armador `Flujos/experimental/comun-sin-agente/construir-crm.mjs` (fuera de `Flujos/src`: el ensamblador solo admite js, md y json allí)
+**Código.** `Flujos/src/modulos/crm/{crm.js,nodo-prospecto.js,nodo-decidir-fila.js}` y el armador `Flujos/src/modulos/crm/construir-crm.mjs` (subió desde `Flujos/experimental/comun-sin-agente/` en la Etapa 1b; es un `.mjs` de construcción: el ensamblador no lo pega en ningún nodo)
 se INCLUYEN en los flujos por paquetes (`crm-prospecto`, `crm-decidir`), nunca se
 copian. Cómo se califica y se resume lo pone el flujo como adaptador (hoy
 `Flujos/src/modulos/captacion/crm-captacion.js`): el módulo no lo importa, su
@@ -267,3 +267,17 @@ Plan: `NOVUCHAT_plan-edicion-minicrm-por-gmail_2026-11-03`. Esta sección es el 
 **Costo.** 0 mensajes por conversación (escribir en la hoja no envía WhatsApp); 0 nodos (el chat sigue en 78); una escritura de Sheets por fila del teléfono y por señal, debajo del envío. Código propio de cliente: 0 líneas. Ver el contrato completo en el plan de la campaña.
 
 **Pendiente de otros (con botón de Andres).** Renombrar O3:Q3 y escribir R3 en la hoja real; publicar el chat; los demás flujos que embeben `crm.js` (agenda-minima, walisuma, venta-minima, captación mínima) se regeneraron con la misma lógica y siguen sin bloque: no cambian de comportamiento.
+### 1b: el armador del miniCRM sube al módulo (29/11/2026)
+
+Mudanza pura de `Flujos/experimental/comun-sin-agente/construir-crm.mjs` a `Flujos/src/modulos/crm/construir-crm.mjs`: mismo nombre, mismas funciones exportadas, contenido igual salvo la ruta del módulo (`AQUI` pasó de `../../src/modulos/crm` a su propia carpeta, el mismo directorio de antes). Motivo (decisión de la dueña del core): el armador común de venta, próxima etapa, no puede importar nada de `experimental/`. La carpeta `experimental/comun-sin-agente/` desaparece (era su único archivo). Los constructores, las pruebas y los documentos que lo nombraban apuntan a la ruta nueva; los archivos de prueba `comun-sin-agente-*.test.ts` conservan su nombre.
+
+**Meta cerrada.**
+
+1. El diff de huellas sha256 de todos los JSON de `Flujos/` es vacío.
+2. Los verificadores de los constructores que importan el armador salen en 0: `construir.mjs --verificar` de `Flujos/clientes/{agenda-minima,novuchat,venta-minima,walisuma}` y de `Flujos/experimental/captacion-minima`, más `node admin/scripts/ensamblar-flujo.mjs verificar`. (Los `rroca-*` ya no son clientes: su ruta de importación se actualizó sin probarlos.)
+3. `git diff -M --stat`: un renombre sin cambio de contenido, salvo su ruta de importación. Fuera del armador, además de las rutas, cambian solo comentarios que no se pegan en ningún nodo: el `@@vd:` de `walisuma/construir.mjs` y `casa-bermejo/construir.mjs` y dos frases del LEEME de venta digital (correcciones pedidas por la compuerta de la 1a).
+4b. `admin/pruebas/core/campana-ad-id.test.ts` pasa a `admin/pruebas/campana-ad-id.test.ts` (prueba de integración: usa `inyectarMapa` del módulo crm; aprobado por la dueña del core): mismas aserciones y mismas 51 pruebas; cambian sus imports relativos, su ruta en `vitest.config.ts` y una línea de cabecera.
+4c. `admin/pruebas/core/ensamblador.test.ts` («6. Ningún módulo…»): `/modulos/crm/construir-crm.mjs` entra en las excepciones de extensión, igual que `carrito-del-catalogo.mjs`, con su línea de comentario; sigue revisándose en busca de valores reales (pedido de la dueña del core, revisión del #1191, ronda 1).
+4. Ningún archivo lee ya `experimental/comun-sin-agente`.
+5. En verde, desde `admin/`: `pruebas/frontera` (se fusiona después del PR 1184, que retira los `rroca-*` y con ellos los 3 cruces core → modulo:crm que pasan por sus constructores), `core/nombres-unicos`, `core/nucleo-comun`, `core/codigo-propio`, `core/expresiones-n8n`, las suites de `modulos/crm`, `comun-sin-agente-construir.test.ts` y `tenants/walisuma/{armado,crm,paridad}.test.ts`, más las pruebas tocadas.
+6. 0 mensajes por conversación; 0 cambios de conducta; no requiere etiqueta.
