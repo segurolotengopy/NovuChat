@@ -1,0 +1,39 @@
+{
+  "flujo": "clientes/ceami-demo/ceami-demo.json",
+  "lienzo": "clientes/demo-b/demo-b-venta-cobro.json",
+  "nombre": "CEAMI Calacoto (demostración de NovuChat)",
+  "conservanMarcadores": {
+    "Config base": "REEMPLAZAR_",
+    "Carrito del catálogo": "REEMPLAZAR_",
+    "Entrega del receptor": "REEMPLAZAR_RUTA_RECEPTOR_",
+    "Verificar firma con el receptor": "REEMPLAZAR_"
+  },
+  "receptor": {
+    "quitar": "WhatsApp Trigger",
+    "destino": "¿Es un mensaje?",
+    "marcadorRuta": "REEMPLAZAR_RUTA_RECEPTOR_CEAMI_DEMO",
+    "wabaIdEsperado": "REEMPLAZAR_WABA_ID_CEAMI_DEMO",
+    "adaptador": "Evento del receptor"
+  },
+  "marcadoresPropios": {
+    "REEMPLAZAR_RUTA_CARRITO": "REEMPLAZAR_RUTA_CARRITO_CEAMI_DEMO"
+  },
+  "codigo": {
+    "Evento del receptor": "core/receptor/evento-como-trigger.js"
+  },
+  "tenant": "ceami-demo",
+  "datosDelTenant": [
+    "nombreNegocio",
+    "horarioAtencion",
+    "direccion",
+    "datosQueNoTenemos",
+    "catalogoPorArea",
+    "areasDelCatalogo",
+    "claseGastronomia",
+    "claseVariantes",
+    "ventaApagada",
+    "identidadDelAsistente",
+    "instruccionesExtra",
+    "menu"
+  ]
+}

@@ -132,6 +132,20 @@ for (let i = 0; i < $input.all().length; i++) {
   const bruto = fallo ? '' : String(item.json.output ?? item.json.text ?? '').trim();
   let enviarQr = /\[ENVIAR_QR\]/i.test(bruto);
   let pedidoConfirmado = /\[PEDIDO_CONFIRMADO\]/i.test(bruto);
+  // VENTA APAGADA POR DATO (B3a, 29/11/2026; diseño de la dueña del core). Un negocio que NO vende por chat (CEAMI: un jardín infantil) lo dice con
+  // el dato `ventaApagada: true` de «Config base»; por defecto es falso y el Demo B no cambia. El prompt no es una barrera: con el dato encendido,
+  // [ENVIAR_QR], [REENVIAR_QR] y [PEDIDO_CONFIRMADO] se QUITAN y se IGNORAN (no sale QR, ni confirmación, ni `textoPagoSimulado` por el camino del
+  // agente); el cobro de demostración, si lo hay, va solo por el código del menú. Y la promesa que acompañaba a la marca («te envío el QR») pasa por
+  // el filtro de promesas sin respaldo de más abajo: se quita, y si no queda nada, se pasa con una persona (aviso + botón).
+  const ventaApagada = ent.ventaApagada === true || String(ent.ventaApagada ?? '').trim().toLowerCase() === 'true';
+  const marcaDeVentaIgnorada = ventaApagada && (enviarQr || pedidoConfirmado || /\[REENVIAR_QR\]/i.test(bruto));
+  if (ventaApagada) { enviarQr = false; pedidoConfirmado = false; }
+  // MENÚ INTERACTIVO POR DATOS (CEAMI, 29/11/2026): con el dato `menu`, el cobro de demostración lo lleva el código («Menú por código») y
+  // una confirmación de pago SIMULADO solo cabe con un QR de demostración PENDIENTE (`cobroPendiente === 'si'`). Sin él la marca se ignora:
+  // no sale `textoPagoSimulado` («Pago verificado (SIMULADO…)») ni el aviso del pedido. Sin `menu` nada cambia (el Demo B queda igual).
+  const sinQrDeDemo = pedidoConfirmado && ent.menu !== undefined && ent.menu !== null && String(ent.menu).trim() !== ''
+    && String(ent.cobroPendiente || '') !== 'si';
+  if (sinQrDeDemo) pedidoConfirmado = false;
   // [TRANSFERIR]: el modelo pide pasar con una persona del negocio. La marca la
   // convierte el codigo en aviso al dueno (una vez por telefono y ventana de
   // 24 h) y en un boton para escribirle directo, dentro del mismo mensaje.
@@ -147,7 +161,7 @@ for (let i = 0; i < $input.all().length; i++) {
   // ella el modelo INVENTA (Platinum, 20/09/2026: «el sistema automatico de
   // pagos por QR no esta disponible», que era mentira). Solo vale si hay un QR
   // pendiente de verdad; si no lo hay, la marca se ignora y el turno sigue.
-  const reenviarQr = /\[REENVIAR_QR\]/i.test(bruto)
+  const reenviarQr = !ventaApagada && /\[REENVIAR_QR\]/i.test(bruto)
     && String(ent.cobroPendiente || '') === 'si';
 
   // Quita las marcas conocidas y cualquier otra marca en corchetes que el
@@ -163,6 +177,8 @@ for (let i = 0; i < $input.all().length; i++) {
 
   const avisos = [];
   if (fallo) avisos.push('fallo_modelo');
+  if (sinQrDeDemo) avisos.push('confirmacion_sin_qr_de_demo');
+  if (marcaDeVentaIgnorada) avisos.push('venta_apagada');
   // Sin numero del dueno no hay a quien transferir ni boton que dar: la marca
   // se ignora, se deja constancia y el texto no promete nada (filtro PROMESA).
   let transferir = pideTransferir && numeroDuenoLimpio !== '';
@@ -283,6 +299,24 @@ for (let i = 0; i < $input.all().length; i++) {
     avisos.push('correccion_ia');
   }
 
+  // --- VENTA APAGADA: NI CONFIRMACIÓN SIMULADA NI AFIRMACIÓN DE PAGO POR EL AGENTE (B3a) ---
+  // Sin venta no hay cobro que rotular: lo que afirme un pago (o el `textoPagoSimulado` copiado del prompt viejo) se QUITA en vez de rotularse.
+  // Solo con el dato encendido; sin él, este bloque no corre y la prohibición 3 de abajo queda como estaba.
+  let ventaQuitada = false;
+  if (ventaApagada && !fallo && texto) {
+    const simuladoLiteral = String(ent.textoPagoSimulado ?? '').trim();
+    if (simuladoLiteral !== '' && texto.includes(simuladoLiteral)) { texto = texto.split(simuladoLiteral).join(' ').trim(); ventaQuitada = true; }
+    const lineasVenta = texto.split('\n').map((linea) => {
+      const tr = trocearPago(linea);
+      const dejar = tr.filter((o) => !afirmaPagoOracion(o));
+      if (dejar.length < tr.length) ventaQuitada = true;
+      return dejar.length < tr.length ? dejar.join(' ').trim() : linea;
+    });
+    texto = lineasVenta.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    if (afirmaPago(texto)) { texto = ''; ventaQuitada = true; }
+    if (ventaQuitada) avisos.push('venta_apagada_pago_quitado');
+  }
+
   // --- Prohibición 3: DOS MODOS EXCLUYENTES, DOS REDES DISTINTAS --------
   //
   // Cuál rige lo decide el servidor y llega en `cobroRealActivo`
@@ -370,10 +404,20 @@ for (let i = 0; i < $input.all().length; i++) {
   // El mismo troceo que el del filtro de avisos (por coma, «y», raya o punto y coma
   // ante «ya le avisé», «le informo»…): una promesa pegada a un monto no se lleva el monto.
   const oraciones = texto.replace(/\s{2,}/g, ' ').split(/(?<=[.!?…])\s+|;\s+|,\s*(?=(?:ya\s+)?(?:(?:le|les)\s+)?(?:avis|notifiqu|inform|comuniqu))|\s+y\s+(?=(?:ya\s+)?(?:(?:le|les)\s+)?(?:avis|notifiqu|inform|comuniqu))|\s+[—–-]\s+(?=(?:ya\s+)?(?:(?:le|les)\s+)?(?:avis|notifiqu|inform|comuniqu))/iu);
-  const sinPromesas = oraciones.filter((o) => /\?\s*$/.test(o.trim()) || !PROMESA.test(o));
+  // Con la VENTA APAGADA (B3a), prometer u ofrecer el QR, un cobro o un pedido es también una promesa sin respaldo: el flujo no la cumple
+  // (las marcas se ignoran). Se quita la oración, también si es pregunta («¿Te envío el QR?» ofrece algo que no existe).
+  const PROMETE_VENTA = /(?<![\p{L}])(?:qr|c[oó]digo\s+de\s+pago|(?:enlace|link)\s+de\s+pago|total\s+a\s+pagar|(?:te|le)\s+(?:cobro|cobramos|cobrar[eé])|pedido\s+(?:confirmado|registrado|anotado|listo)|(?:confirmo|confirmamos|tomo|anoto|registro)\s+(?:tu|su|el)\s+pedido)(?![\p{L}])/iu;
+  const sinPromesas = oraciones.filter((o) => (ventaApagada && PROMETE_VENTA.test(o) ? false : (/\?\s*$/.test(o.trim()) || !PROMESA.test(o))));
   if (sinPromesas.length < oraciones.length) {
     texto = sinPromesas[0] === oraciones[0] ? sinPromesas.join(' ').trim() : mayus(sinPromesas.join(' ').trim());
     avisos.push('promesa_quitada');
+    if (ventaApagada && oraciones.some((o) => PROMETE_VENTA.test(o))) ventaQuitada = true;
+  }
+  // Si con la venta apagada no quedó nada que decir, lo único que se cumple es pasar con una persona (aviso + botón, política del 21/09/2026).
+  if (ventaApagada && ventaQuitada && !texto && !fallo && numeroDuenoLimpio !== '') {
+    pideTransferir = true;
+    transferir = true;
+    avisos.push('venta_apagada_transferida');
   }
 
   // UNA RESPUESTA QUE ES SOLO UNA MARCA NO ESTA VACIA (politica del

@@ -2,7 +2,7 @@
  * TODO AVISO A RECEPCIÓN LLEVA EL NOMBRE Y EL TELÉFONO DEL CLIENTE (reclamo de Andres, 22/11/2026).
  *
  * Una sola regla, probada contra el código real de cada flujo y en las dos formas en que sale un aviso: plantilla (ventana de 24 h de recepción cerrada) y texto libre (abierta).
- *   - Q'Taco (venta-minima), Rubén, Antonio, Walisuma, Evy, Emma y NovuChat: la derivación (y, donde aplica, el aviso sin respuesta) trae el nombre del cliente y los dígitos de su teléfono
+ *   - Q'Taco (venta-minima), Casa Bermejo, Walisuma y NovuChat: la derivación (y, donde aplica, el aviso sin respuesta) trae el nombre del cliente y los dígitos de su teléfono
  *     para el rol `completo` / recepción.
  *   - Las formas `cita` de `avisos.js` (reserva y derivación) agregan el teléfono SOLO al rol `completo`.
  *   - Bellido (agenda mínima): se elige ANTES de enviar. Con `plantillaAvisoRecepcion` APPROVED y la ventana de recepción cerrada o desconocida sale la plantilla (nombre, teléfono, motivo); con la ventana abierta, el texto;
@@ -16,10 +16,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { codigoDe, ejecutar, leerFlujo, type J } from '../lib/flujo';
-import * as E from '../tenants/rroca-evy/mundo';
-import * as M from '../tenants/rroca-emma/mundo';
-import * as R from '../tenants/rroca-ruben/mundo';
-import * as A from '../tenants/rroca-antonio/mundo';
+import * as B from '../tenants/casa-bermejo/mundo';
 import * as W from '../tenants/walisuma/mundo';
 import * as V from '../lib/venta-minima-mundo';
 
@@ -137,31 +134,25 @@ describe("Q'Taco: la derivación llega con nombre y teléfono al rol completo, y
   }
 });
 
-// --------------------------------------------------------------------------------------- Rubén y Antonio
-describe('Rubén y Antonio: la plantilla de consulta lleva el nombre dentro de {{1}} y el teléfono en {{2}}; el texto, «Cliente: Nombre (+teléfono)»', () => {
-  const casos = [['Rubén', R], ['Antonio', A]] as const;
-  for (const [nombre, X] of casos) {
-    it(`${nombre}: ventana cerrada (plantilla)`, () => {
-      const t = X.hablar(X.crear(), X.ANA, X.mTexto('quiero hablar con Rubén por una factura'));
-      const av = t.avisosA(X.REC);
-      expect(av).toHaveLength(1);
-      expect(av[0]!.tipo).toBe('template');
-      llevaCliente(av[0]!.payload, 'Ana', X.ANA);
-      const params = (((av[0]!.payload['template'] as J)['components'] as J[])[0]!['parameters'] as J[]).map((p) => String(p['text']));
-      expect(params[0]).toContain(' — cliente Ana');
-      expect(params[1]).toBe('+' + X.ANA);
-      for (const p of params) expect(p.length).toBeLessThanOrEqual(500);
-    });
-    it(`${nombre}: ventana abierta (texto)`, () => {
-      const w = X.crear();
-      X.hablar(w, X.REC, X.mTexto('hola'));
-      const av = X.hablar(w, X.ANA, X.mTexto('quiero hablar con Rubén por una factura')).avisosA(X.REC);
-      expect(av).toHaveLength(1);
-      expect(av[0]!.tipo).toBe('text');
-      llevaCliente(av[0]!.payload, 'Ana', X.ANA);
-      expect(visible(av[0]!.payload)).toContain('Cliente: Ana (+' + X.ANA + ')');
-    });
-  }
+// --------------------------------------------------------------------------------------- Casa Bermejo (antes: Rubén y Antonio, dados de baja el 23/11/2026)
+describe('Casa Bermejo: la consulta derivada trae nombre y teléfono, en plantilla y en texto', () => {
+  it('ventana cerrada (plantilla)', () => {
+    const t = B.hablar(B.crear(), B.ANA, B.mTexto('quiero hablar con una persona'));
+    const av = t.avisosA(B.REC);
+    expect(av).toHaveLength(1);
+    expect(av[0]!.tipo).toBe('template');
+    llevaCliente(av[0]!.payload, 'Ana', B.ANA);
+    const params = (((av[0]!.payload['template'] as J)['components'] as J[])[0]!['parameters'] as J[]).map((p) => String(p['text']));
+    for (const p of params) expect(p.length).toBeLessThanOrEqual(500);
+  });
+  it('ventana abierta (texto)', () => {
+    const w = B.crear();
+    B.hablar(w, B.REC, B.mTexto('hola'));
+    const av = B.hablar(w, B.ANA, B.mTexto('quiero hablar con una persona')).avisosA(B.REC);
+    expect(av).toHaveLength(1);
+    expect(av[0]!.tipo).toBe('text');
+    llevaCliente(av[0]!.payload, 'Ana', B.ANA);
+  });
 });
 
 // --------------------------------------------------------------------------------------- Walisuma
@@ -183,40 +174,23 @@ describe('Walisuma: la alerta de derivación trae nombre y teléfono, en plantil
   });
 });
 
-// --------------------------------------------------------------------------------------- Evy y Emma
-describe('Evy y Emma: tanto la solicitud como la consulta sin respuesta llevan nombre y teléfono, en plantilla y en texto', () => {
-  const casos = [['Evy', E], ['Emma', M]] as const;
-  for (const [nombre, X] of casos) {
-    const PRIMER = 'Hola, vi su anuncio y quiero agendar mi valoración';
-    it(`${nombre}: solicitud, ventana cerrada (plantilla)`, () => {
-      const av = X.avisosARecepcion(X.hablarYa(X.crear({ modeloDice: X.dice('[DERIVAR_RECEPCION]') }), X.ANA, X.mTexto('quiero agendar el martes en la tarde')));
-      expect(av).toHaveLength(1);
-      expect(av[0]!.tipo).toBe('template');
-      llevaCliente(av[0]!.payload, 'Ana', X.ANA);
-    });
-    it(`${nombre}: solicitud, ventana abierta (texto)`, () => {
-      const m = X.crear({ modeloDice: X.dice('[DERIVAR_RECEPCION]') });
-      X.hablar(m, X.REC, X.mTexto('hola, soy recepción'));
-      const av = X.avisosARecepcion(X.hablarYa(m, X.ANA, X.mTexto('quiero agendar el martes en la tarde')));
-      expect(av).toHaveLength(1);
-      expect(av[0]!.tipo).toBe('text');
-      llevaCliente(av[0]!.payload, 'Ana', X.ANA);
-    });
-    it(`${nombre}: consulta sin respuesta (modelo caído), ventana cerrada (plantilla)`, () => {
-      const av = X.avisosARecepcion(X.hablar(X.crear({ modeloDice: 'cae' }), X.ANA, X.mTexto(PRIMER)));
-      expect(av).toHaveLength(1);
-      expect(av[0]!.tipo).toBe('template');
-      llevaCliente(av[0]!.payload, 'Ana', X.ANA);
-    });
-    it(`${nombre}: consulta sin respuesta (modelo caído), ventana abierta (texto)`, () => {
-      const m = X.crear({ modeloDice: 'cae' });
-      X.hablar(m, X.REC, X.mTexto('hola'));
-      const av = X.avisosARecepcion(X.hablar(m, X.ANA, X.mTexto(PRIMER)));
-      expect(av).toHaveLength(1);
-      expect(av[0]!.tipo).toBe('text');
-      llevaCliente(av[0]!.payload, 'Ana', X.ANA);
-    });
-  }
+// --------------------------------------------------------------------------------------- consulta sin respuesta (antes: Evy y Emma, dadas de baja el 23/11/2026)
+describe('Casa Bermejo: la consulta sin respuesta (modelo caído) lleva nombre y teléfono, en plantilla y en texto', () => {
+  const PRIMER = 'quiero una billetera';
+  it('modelo caído, ventana cerrada (plantilla)', () => {
+    const av = B.hablar(B.crear({ modeloDice: 'cae' }), B.ANA, B.mTexto(PRIMER)).avisosA(B.REC);
+    expect(av).toHaveLength(1);
+    expect(av[0]!.tipo).toBe('template');
+    llevaCliente(av[0]!.payload, 'Ana', B.ANA);
+  });
+  it('modelo caído, ventana abierta (texto)', () => {
+    const m = B.crear({ modeloDice: 'cae' });
+    B.hablar(m, B.REC, B.mTexto('hola'));
+    const av = B.hablar(m, B.ANA, B.mTexto(PRIMER)).avisosA(B.REC);
+    expect(av).toHaveLength(1);
+    expect(av[0]!.tipo).toBe('text');
+    llevaCliente(av[0]!.payload, 'Ana', B.ANA);
+  });
 });
 
 // --------------------------------------------------------------------------------------- NovuChat (chat de captación)

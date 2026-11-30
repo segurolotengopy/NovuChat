@@ -928,8 +928,13 @@ describe('El disparador del carrito', () => {
     // y ahí `preparar-import.sh` escribe el UUID que Meta tiene registrado.
     expect(String(w.parameters['path'])).toMatch(/^REEMPLAZAR_[A-Z_]+$/);
     expect(w.webhookId).toBeUndefined();
-    const meta = nodo(f, 'WhatsApp Trigger');
-    expect((meta.parameters as J)['path']).toBeUndefined();
+    // Desde el 29/11/2026 el Demo B no tiene el WhatsApp Trigger: la entrada de WhatsApp es el webhook «Entrega del receptor», que también lleva ruta propia (un marcador
+    // distinto: la del carrito es del comercio y la del receptor es de la línea), y ninguno de los dos usa el `webhookId` de Meta.
+    expect(f.nodes.some((n) => n.type === 'n8n-nodes-base.whatsAppTrigger')).toBe(false);
+    const entrega = nodo(f, 'Entrega del receptor');
+    expect(String((entrega.parameters as J)['path'])).toMatch(/^REEMPLAZAR_RUTA_RECEPTOR_[A-Z0-9_]+$/);
+    expect(String((entrega.parameters as J)['path'])).not.toBe(String(w.parameters['path']));
+    expect(entrega.webhookId).toBeUndefined();
   });
 });
 
@@ -1330,10 +1335,12 @@ describe('`preparar-import.sh` no le pisa a Meta la ruta del webhook', () => {
   });
 
   it('el flujo versionado del Demo B pasa esa guarda: su webhook tiene ruta propia', () => {
-    const disparadores = f.nodes.filter((n) => /trigger|webhook/i.test(n.type));
-    expect(disparadores).toHaveLength(2);
+    // `respondToWebhook` (Aceptar/Rechazar de la entrada del receptor) contiene «webhook» pero no es un disparador.
+    const disparadores = f.nodes.filter((n) => /trigger|webhook/i.test(n.type) && !/respondtowebhook/i.test(n.type));
+    expect(disparadores.map((n) => n.name).sort()).toEqual(['Carrito del catálogo', 'Entrega del receptor']);
+    // Los dos tienen ruta propia: ninguno toma el UUID de Meta (y ya no hay WhatsApp Trigger, que era el único sin ruta propia).
     const sinRuta = disparadores.filter((n) => !String((n.parameters as J)['path'] ?? '').trim());
-    expect(sinRuta.map((n) => n.name)).toEqual(['WhatsApp Trigger']);
+    expect(sinRuta).toEqual([]);
   });
 });
 

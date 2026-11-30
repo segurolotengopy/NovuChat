@@ -13,11 +13,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { J } from '../../lib/flujo';
-import { carpetaDeFlujo } from '../../lib/carpeta-de-flujo';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const FLUJOS = join(RAIZ, 'Flujos');
-const CARPETA = (d: string): string => join(FLUJOS, carpetaDeFlujo(d), d);
+const CARPETA = (d: string): string => join(FLUJOS, 'clientes', d);
 const RECEPTOR = 'Entrega del receptor';
 const ACEPTAR = 'Aceptar (200)';
 const ANTES_DE_ACEPTAR = ['Verificar firma con el receptor', '¿Firma válida?', 'Rechazar (401)'];
@@ -25,13 +24,20 @@ const ANTES_DE_ACEPTAR = ['Verificar firma con el receptor', '¿Firma válida?',
 interface Nodo { name: string; type: string; parameters?: J }
 interface FlujoMinimo { nodes: Nodo[]; connections: Record<string, { main?: Array<Array<{ node: string }> | null> }> }
 
-/** Los flujos de producción de los constructores con receptor: rroca-evy, rroca-emma, rroca-ruben, rroca-antonio y las doctoras. */
+/**
+ * Los flujos de producción de los constructores con receptor que siguen vivos: Casa Bermejo, Walisuma y Q'Taco (venta-minima, sus dos números).
+ * Hasta el 29/11/2026 eran los de rroca-evy, rroca-emma, rroca-ruben, rroca-antonio y las doctoras (dados de baja el 23/11/2026).
+ */
+const PRODUCCION: Record<string, RegExp> = {
+  'casa-bermejo': /^casa-bermejo\.json$/,
+  walisuma: /^walisuma\.json$/,
+  'venta-minima': /^venta-minima\.qtaco(-3727)?\.json$/,
+};
 function flujosDeProduccion(): Array<{ ruta: string; flujo: FlujoMinimo }> {
-  const dirs = ['rroca-evy', 'rroca-emma', 'rroca-ruben', '../clientes/rroca-antonio', 'doctoras'];
   const salida: Array<{ ruta: string; flujo: FlujoMinimo }> = [];
-  for (const d of dirs) {
+  for (const [d, patron] of Object.entries(PRODUCCION)) {
     for (const n of readdirSync(CARPETA(d))) {
-      if (!/^(rroca-[a-z]+|doctoras\.rroca-[a-z]+)\.json$/.test(n)) continue;
+      if (!patron.test(n)) continue;
       salida.push({ ruta: `${d}/${n}`, flujo: JSON.parse(readFileSync(join(CARPETA(d), n), 'utf8')) as FlujoMinimo });
     }
   }
@@ -81,10 +87,9 @@ export function hallazgosDeAceptar200(f: FlujoMinimo): string[] {
 
 describe('«Aceptar (200)» queda antes de toda espera y de toda llamada al relé', () => {
   const flujos = flujosDeProduccion();
-  it('se revisan los flujos de producción de Evy, Emma, Rubén, Antonio y las doctoras', () => {
+  it("se revisan los flujos de producción de Casa Bermejo, Walisuma y Q'Taco", () => {
     expect(flujos.map((x) => x.ruta).sort()).toEqual([
-      '../clientes/rroca-antonio/rroca-antonio.json', 'doctoras/doctoras.rroca-emma.json', 'doctoras/doctoras.rroca-evy.json',
-      'rroca-emma/rroca-emma.json', 'rroca-evy/rroca-evy.json', 'rroca-ruben/rroca-ruben.json',
+      'casa-bermejo/casa-bermejo.json', 'venta-minima/venta-minima.qtaco-3727.json', 'venta-minima/venta-minima.qtaco.json', 'walisuma/walisuma.json',
     ]);
   });
   for (const { ruta, flujo } of flujosDeProduccion()) {
@@ -99,7 +104,7 @@ describe('«Aceptar (200)» queda antes de toda espera y de toda llamada al rel�
   }
 
   it('con una espera y una llamada al relé DESPUÉS de «Aceptar (200)» (la cadena de envío del canal rele), la regla se cumple', () => {
-    const base = flujosDeProduccion().find((x) => x.ruta === 'rroca-evy/rroca-evy.json')!;
+    const base = flujosDeProduccion().find((x) => x.ruta === 'casa-bermejo/casa-bermejo.json')!;
     const f = JSON.parse(JSON.stringify(base.flujo)) as FlujoMinimo;
     // Un Wait y un nodo que llama al relé DESPUÉS de «Aceptar (200)» (lo normal): sigue bien.
     f.nodes.push({ name: 'Esperar reintento', type: 'n8n-nodes-base.wait', parameters: {} }, { name: 'Enviar a WhatsApp', type: 'n8n-nodes-base.httpRequest', parameters: { url: '=REEMPLAZAR_URL_INTERNA_DEL_RELE/v1/envio/mensajes/1' } });
@@ -109,7 +114,7 @@ describe('«Aceptar (200)» queda antes de toda espera y de toda llamada al rel�
   });
 
   describe('NIEGA: si algo se cuela antes de «Aceptar (200)», la prueba lo detecta', () => {
-    const copia = (): FlujoMinimo => JSON.parse(JSON.stringify(flujosDeProduccion().find((x) => x.ruta === 'rroca-evy/rroca-evy.json')!.flujo)) as FlujoMinimo;
+    const copia = (): FlujoMinimo => JSON.parse(JSON.stringify(flujosDeProduccion().find((x) => x.ruta === 'casa-bermejo/casa-bermejo.json')!.flujo)) as FlujoMinimo;
     it('una espera entre la verificación y «Aceptar (200)»', () => {
       const f = copia();
       f.nodes.push({ name: 'Esperar reintento', type: 'n8n-nodes-base.wait', parameters: {} });

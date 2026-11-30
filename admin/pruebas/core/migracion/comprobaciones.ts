@@ -15,6 +15,12 @@ import { CARPETA_FLUJOS_DEL_REPO } from '../../lib/flujos-de-cliente';
 const aqui = dirname(fileURLToPath(import.meta.url));
 export const RAIZ_REPO = join(aqui, '../../../..');
 export const SRC_CORE = join(CARPETA_FLUJOS_DEL_REPO, 'src', 'core');
+/**
+ * B3a (29/11/2026, decisión de la dueña del core, opción A): el motivo ÚNICO de las excepciones de CEAMI, EMPAREJADAS con las del Demo B en las
+ * cinco guardas (ux-catalogo, error-workflow-por-nombre, ux-derivacion, ux-identidad, ux-baja). `excepciones-emparejadas.test.ts` exige que cada
+ * una exista solo mientras exista la del Demo B, con el mismo vencimiento.
+ */
+export const MOTIVO_LIENZO_DEMO_B = 'mismo lienzo que el Demo B (ceami-demo.json se genera de su JSON); se paga junto con él';
 
 // ---------------------------------------------------------------------------
 // Identidad de un flujo: no depende de si vive en experimental/ o en clientes/

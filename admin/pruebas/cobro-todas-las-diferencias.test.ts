@@ -3,12 +3,12 @@
  * Se prueba NEGANDO: ningún flujo muestra una sola diferencia cuando el servidor trae varias, ni copia lo leído del comprobante, ni dice «pago acreditado/verificado/simulado».
  *
  *   A. La base común (`src/modulos/venta-digital/diferencias.js`): orden, sin repetidos, sin inventar, sin lo leído.
- *   B. El flujo de Rubén (el primero en adoptarla; los demás flujos de venta la adoptan después, en su propia rama): con `motivos[]` de varias diferencias, el mensaje al cliente las nombra todas.
+ *   B. Un flujo de venta vivo que la adopta (Casa Bermejo; hasta el 29/11/2026 era el de Rubén): con `motivos[]` de varias diferencias, el mensaje al cliente las nombra todas.
  */
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cargarFuente } from './core/fuente-vm';
-import * as ruben from './tenants/rroca-ruben/mundo';
+import * as B from './tenants/casa-bermejo/mundo';
 
 const COMUN = join(__dirname, '../../Flujos/src/modulos/venta-digital');
 type F = (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -50,36 +50,30 @@ describe('A. la base común nombra todas las diferencias, el destinatario primer
   });
 });
 
-/** Un flujo de venta: su mundo, cómo se llega a un QR abierto con un comprobante en la imagen, y qué sale. */
-interface Caso { nombre: string; texto: (cuerpo: Record<string, unknown>) => string }
+/** B. Un flujo VIVO de venta que adopta la base: Casa Bermejo (hasta el 29/11/2026 el caso era el flujo de Rubén, dado de baja el 23/11). Un QR abierto y un comprobante en la imagen. */
 const PROHIBIDO = /pago acreditado|pago verificado|acreditad[oa]|verificad[oa]|simulad[oa]|los datos coinciden/i;
-
-function rubenOAntonio(m: typeof ruben, monto: number): Caso['texto'] {
-  return (cuerpo) => {
-    const w = m.crear({ panel: m.panelConQr(monto), medio: { clasificacion: m.COMPROBANTE }, cotejo: { statusCode: 200, body: cuerpo } } as never);
-    m.hablar(w, m.ANA, m.mTexto('hola'));
-    return m.hablar(w, m.ANA, m.mImagen()).mensajes.map((x: { cuerpo: string }) => x.cuerpo).join(' ');
-  };
+function bermejo(cuerpo: Record<string, unknown>): string {
+  const m = B.crear({ entregaPrevia: B.ENTREGA, modeloDice: B.modelo('Con gusto, lo anoto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] }), medio: { clasificacion: B.COMPROBANTE }, cotejo: { statusCode: 200, body: cuerpo } });
+  B.hablar(m, B.ANA, B.mTexto('una billetera'));
+  B.hablar(m, B.ANA, B.mTexto('quiero pagar'));
+  m.dobles['Traer configuración'] = () => B.panelConQr(70);
+  return B.textos(B.hablar(m, B.ANA, B.mImagen({ caption: '' }))).join(' ');
 }
-const CASOS: Caso[] = [
-  { nombre: 'Rubén (Noches Sin Insomnio)', texto: rubenOAntonio(ruben, 70) },
-];
 
-describe('B. cada flujo de venta nombra TODAS las diferencias (nunca una sola cuando el servidor trae varias)', () => {
-  for (const c of CASOS) {
-    it(c.nombre + ': monto + cuenta + nombre distintos → las tres, destinatario primero, sin lo leído ni frases prohibidas', () => {
-      const t = c.texto({ ...CUERPO, importe: 70 });
-      expect(t, c.nombre).toMatch(/varias diferencias/);
-      expect(t, c.nombre).toMatch(/la cuenta de destino no es la del QR/);
-      expect(t, c.nombre).toMatch(/el nombre del destinatario no coincide con el de la cuenta/);
-      expect(t, c.nombre).toMatch(/el comprobante dice 90 /);
-      expect(t.indexOf('cuenta de destino'), c.nombre).toBeLessThan(t.indexOf('comprobante dice'));
-      expect(t, c.nombre).not.toMatch(PROHIBIDO);
-    });
-    it(c.nombre + ': con UNA sola diferencia el texto sigue siendo «una diferencia» (igual que antes)', () => {
-      const t = c.texto({ estado: 'reintentar', motivo: 'cuenta_distinta', motivos: ['cuenta_distinta'] });
-      expect(t, c.nombre).toMatch(/una diferencia( con tu compra)?: la cuenta de destino no es la del QR/);
-      expect(t, c.nombre).not.toMatch(/varias diferencias/);
-    });
-  }
+describe('B. un flujo de venta vivo nombra TODAS las diferencias (nunca una sola cuando el servidor trae varias)', () => {
+  it('Casa Bermejo: monto + cuenta + nombre distintos → todas, destinatario primero, sin lo leído ni frases prohibidas', () => {
+    const t = bermejo({ ...CUERPO, importe: 70 });
+    expect(t).toMatch(/estas diferencias/);
+    expect(t).toMatch(/la cuenta de destino no es la del QR/);
+    expect(t).toMatch(/el nombre del destinatario no coincide con el de la cuenta/);
+    expect(t).toMatch(/el comprobante dice 90 /);
+    expect(t.indexOf('cuenta de destino')).toBeLessThan(t.indexOf('comprobante dice'));
+    expect(t).not.toMatch(PROHIBIDO);
+  });
+  it('Casa Bermejo: con UNA sola diferencia el texto sigue siendo «una diferencia»', () => {
+    const t = bermejo({ estado: 'reintentar', motivo: 'cuenta_distinta', motivos: ['cuenta_distinta'] });
+    expect(t).toMatch(/una diferencia con tu pedido: la cuenta de destino no es la del QR/);
+    expect(t).not.toMatch(/estas diferencias/);
+  });
 });
+

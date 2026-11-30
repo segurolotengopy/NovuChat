@@ -222,14 +222,16 @@ describe('núcleo común: «Carga de entrada» y «Puerta del turno» de core (`
     expect(() => codigoDe(proyecto(join(TURNO, 'carga-de-entrada.js')), '@@comun>otro', 'n')).toThrow(/no declara el paquete/);
   });
 
-  it('las copias de src/nodos que se conservan (para las pruebas de huella) son idénticas a core', () => {
-    const core = (f: string) => readFileSync(join(TURNO, f), 'utf8');
-    for (const f of ['../clientes/rroca-antonio', '../clientes/rroca-ruben', '../clientes/rroca-emma', '../clientes/rroca-evy', 'doctoras']) {
-      expect(readFileSync(join(RAIZ_FLUJOS, 'experimental', f, 'src', 'nodos', 'carga-de-entrada.js'), 'utf8'), f).toBe(core('carga-de-entrada.js'));
+  // Las copias que se conservaban para las pruebas de huella ya no existen: la de `experimental/venta-digital` se borró en la
+  // Etapa 1a (los neutros viven en core) y las de rroca-* y doctoras se retiraron el 29/11/2026 con sus clientes dados de baja.
+  // Si una reaparece, la prueba obliga a decidir (y a compararla de nuevo contra core).
+  it('las copias de src/nodos que se conservaban para las pruebas de huella ya no existen', () => {
+    for (const f of ['venta-digital', '../clientes/rroca-antonio', '../clientes/rroca-ruben', '../clientes/rroca-emma', '../clientes/rroca-evy', 'doctoras']) {
+      for (const a of ['carga-de-entrada.js', 'puerta-del-turno.js']) {
+        expect(existsSync(join(RAIZ_FLUJOS, 'experimental', f, 'src', 'nodos', a)), `${f}/${a}`).toBe(false);
+      }
     }
-    for (const f of ['../clientes/rroca-antonio', '../clientes/rroca-ruben']) {
-      expect(readFileSync(join(RAIZ_FLUJOS, 'experimental', f, 'src', 'nodos', 'puerta-del-turno.js'), 'utf8'), f).toBe(core('puerta-del-turno.js'));
-    }
+    expect(existsSync(join(TURNO, 'carga-de-entrada.js')) && existsSync(join(TURNO, 'puerta-del-turno.js'))).toBe(true);
   });
 });
 
@@ -262,19 +264,16 @@ describe('núcleo común: «Normalizar entrada» y «Config del negocio» de ven
 // El indicador de escritura: núcleo común obligatorio de todo flujo con agente (21/11/2026)
 // ---------------------------------------------------------------------------
 
-/** Los flujos que NO se tocan (decisión de Andres): doctoras, `bellido-agendamiento.json`, el onboarding y captación mínima. */
-const CONGELADOS = [/^bellido-agendamiento\.json$/, /^novuchat-onboarding\.json$/, /^experimental\/doctoras\//, /^experimental\/captacion-minima\//];
+/** Los flujos que NO se tocan (decisión de Andres): `bellido-agendamiento.json`, el onboarding y captación mínima. (Las doctoras se retiraron el 29/11/2026.) */
+const CONGELADOS = [/^bellido-agendamiento\.json$/, /^novuchat-onboarding\.json$/, /^experimental\/captacion-minima\//];
 const esCongelado = (ruta: string): boolean => CONGELADOS.some((r) => r.test(ruta));
-/** Los 25 JSON con agente que hoy lo llevan (los diez flujos de cliente con sus variantes de prueba y de ensayo, y los dos demos). */
+/** Los 16 JSON con agente que hoy lo llevan (los flujos de cliente con sus variantes de prueba y de ensayo, los dos demos y CEAMI, generado desde el lienzo del Demo B, B3a). Eran 25 hasta el retiro de los rroca-* (29/11/2026); 15 + CEAMI = 16. */
 const CON_INDICADOR = [
   'clientes/agenda-minima/agenda-minima.prueba.json', 'clientes/agenda-minima/agenda-minima.v0.json',
   'clientes/casa-bermejo/casa-bermejo.json', 'clientes/casa-bermejo/casa-bermejo.prueba.json',
+  'clientes/ceami-demo/ceami-demo.json',
   'clientes/demo-a/demo-a-agendamiento.json', 'clientes/demo-b/demo-b-venta-cobro.json',
   'clientes/novuchat/chat-novuchat.ensayo-demo-a.json', 'clientes/novuchat/chat-novuchat.novuchat.json', 'clientes/novuchat/chat-novuchat.prueba.json',
-  'clientes/rroca-antonio/rroca-antonio.json', 'clientes/rroca-antonio/rroca-antonio.prueba.json',
-  'clientes/rroca-emma/rroca-emma.json', 'clientes/rroca-emma/rroca-emma.prueba.json',
-  'clientes/rroca-evy/rroca-evy.ensayo-demo-a.json', 'clientes/rroca-evy/rroca-evy.json', 'clientes/rroca-evy/rroca-evy.prueba.json',
-  'clientes/rroca-ruben/rroca-ruben.ensayo-demo-a.json', 'clientes/rroca-ruben/rroca-ruben.json', 'clientes/rroca-ruben/rroca-ruben.prueba.json',
   'clientes/venta-minima/venta-minima.ensayo-demo-a.json', 'clientes/venta-minima/venta-minima.prueba.json',
   'clientes/venta-minima/venta-minima.qtaco-3727.json', 'clientes/venta-minima/venta-minima.qtaco.json',
   'clientes/walisuma/walisuma.json', 'clientes/walisuma/walisuma.prueba.json',
@@ -284,30 +283,30 @@ const leerVersionado = (ruta: string): Flujo => JSON.parse(readFileSync(join(RAI
 describe('núcleo común: el indicador de escritura es obligatorio en todo flujo con agente', () => {
   const conAgente = flujosVersionados().filter((r) => tieneAgente(leerVersionado(r)));
 
-  it('todo JSON con agente (no congelado) lleva los dos nodos comunes sin alterar, y son exactamente los 25 declarados', () => {
+  it('todo JSON con agente (no congelado) lleva los dos nodos comunes sin alterar, y son exactamente los 16 declarados', () => {
     const exigidos = conAgente.filter((r) => !esCongelado(r));
     expect(exigidos).toEqual(CON_INDICADOR);
     for (const r of exigidos) expect(hallazgosDelIndicador(leerVersionado(r), { exigir: true }), r).toEqual([]);
   });
 
-  it('los flujos congelados (doctoras, bellido-agendamiento, onboarding, captación mínima) tienen agente y NO llevan el indicador: no se tocan', () => {
+  it('los flujos congelados (bellido-agendamiento, onboarding, captación mínima) tienen agente y NO llevan el indicador: no se tocan', () => {
     const congelados = conAgente.filter(esCongelado);
-    expect(congelados.length).toBe(8);
+    expect(congelados.length).toBe(4);
     for (const r of congelados) {
       const nombres = (leerVersionado(r).nodes as { name: string }[]).map((n) => n.name);
       expect(NODOS_DEL_INDICADOR.some((n) => nombres.includes(n)), r).toBe(false);
     }
   });
 
-  it('un flujo sin agente (redirección de Q\'Taco, rescate de las 22 h) no lo lleva ni se le exige', () => {
-    for (const r of ['clientes/qtaco-redireccion/qtaco-redireccion.qtaco.json', 'experimental/rescate-22h/rescate-22h.rroca-ruben.json']) {
+  it('un flujo sin agente (las dos redirecciones de Q\'Taco) no lo lleva ni se le exige', () => {
+    for (const r of ['clientes/qtaco-redireccion/qtaco-redireccion.qtaco.json', 'clientes/qtaco-redireccion/qtaco-redireccion.qtaco-ruta-nueva.json']) {
       expect(tieneAgente(leerVersionado(r)), r).toBe(false);
       expect(hallazgosDelIndicador(leerVersionado(r)), r).toEqual([]);
     }
   });
 
   it('contraprueba: sin los nodos, con uno alterado o con la credencial de ingesta, el flujo con agente falla nombrando el nodo', () => {
-    for (const r of ['clientes/rroca-ruben/rroca-ruben.json', 'clientes/demo-b/demo-b-venta-cobro.json', 'clientes/venta-minima/venta-minima.qtaco-3727.json']) {
+    for (const r of ['clientes/walisuma/walisuma.json', 'clientes/demo-b/demo-b-venta-cobro.json', 'clientes/venta-minima/venta-minima.qtaco-3727.json']) {
       const sin = structuredClone(leerVersionado(r));
       quitarIndicador(sin);
       expect(hallazgosDelIndicador(sin), r).toEqual([expect.stringContaining('falta el nodo'), expect.stringContaining('falta el nodo')]);

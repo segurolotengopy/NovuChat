@@ -12,7 +12,7 @@ export const EXPERIMENTAL = join(RAIZ, 'Flujos/experimental');
 
 /** Dónde vive la tabla de cada flujo (carpeta de `admin/pruebas/tenants/`). Un flujo sin entrada usa su propio nombre. */
 export const TENANT_DE_FLUJO: Record<string, string> = {
-  'rroca-antonio': 'rroca-antonio', 'rroca-ruben': 'rroca-ruben', doctoras: 'doctoras', 'venta-minima': 'qtaco', 'chat-novuchat': 'novuchat',
+  'venta-minima': 'qtaco', 'chat-novuchat': 'novuchat',
 };
 export const rutaDeTabla = (flujo: string): string => join(RAIZ, 'admin/pruebas/tenants', TENANT_DE_FLUJO[flujo] ?? flujo, 'derivacion.ts');
 
@@ -22,17 +22,13 @@ export const EXCEPCIONES: Record<string, Excepcion> = {
   'agenda-minima': { desde: '2026-10-23', porque: 'Bellido: no se toca (orden de Andres); su flujo no se vigila.' },
   'captacion-minima': { desde: '2026-10-23', porque: 'Sin clasificar: usa cmContactoConBoton desde su lib; la tabla la escribe Cartera (D5, chat y captación).' },
   'chat-novuchat': { desde: '2026-10-23', porque: 'Hoy VIOLA: el botón «Hablar con el equipo» sale en respuestas fijas que resuelven; decisión E1 de Andres pendiente. Cartera adopta en D5.' },
-  'doctoras': { desde: '2026-10-23', porque: 'Cumple; su tabla la adopta Cartera (D5, doctoras).' },
-  'rroca-antonio': { desde: '2026-10-23', porque: 'Cumple (invariante 13 de su vigilante: PLANES_SIN_BOTON / PLANES_CON_BOTON); su tabla la adopta Cartera (D2).' },
-  'rescate-22h': { desde: '2026-11-06', porque: 'No conversa ni deriva: es un barrido que envía UN seguimiento de texto fijo o redactado y verificado, sin botón de derivación ni respuesta a resolver.' },
-  'rroca-ruben': { desde: '2026-10-23', porque: 'Hoy VIOLA: armar-mensajes.js con plan.qrAbierto ? conRuben(...) pone el botón en respuestas resueltas (precio, catálogo, imágenes, info, identidad, ingresos, modelo, qr_pendiente). Cartera adopta en D3.' },
   'venta-minima': { desde: '2026-10-23', porque: 'Hoy VIOLA: «identidad» arma enlace() a wa.me y `ya_cotejado` también; la clasificación sale de resumen.ruta (prefijo antes de «:») y del resultado del cobro. Cartera adopta en D4 (Q\'Taco).' },
 };
 
 export const CLIENTES = join(RAIZ, 'Flujos/clientes');
 
 /** Lista CERRADA de flujos mudados a `clientes/` con otro nombre de carpeta: nombre COMPLETO del JSON -> nombre del registro. Solo los que de verdad se mudaron. */
-export const MUDADOS: Record<string, string> = { 'chat-novuchat.novuchat.json': 'chat-novuchat', 'rroca-antonio.json': 'rroca-antonio', 'rroca-ruben.json': 'rroca-ruben', 'venta-minima.qtaco.json': 'venta-minima', 'venta-minima.qtaco-3727.json': 'venta-minima', 'agenda-minima.v0.json': 'agenda-minima' };
+export const MUDADOS: Record<string, string> = { 'chat-novuchat.novuchat.json': 'chat-novuchat', 'venta-minima.qtaco.json': 'venta-minima', 'venta-minima.qtaco-3727.json': 'venta-minima', 'agenda-minima.v0.json': 'agenda-minima' };
 
 /** Problemas de la lista de mudados: un JSON que no existe en `experimental/<valor>/` ni en `clientes/*\/`, o un valor que no es carpeta de `experimental/` ni clave del registro. */
 export function problemasDeMudados(

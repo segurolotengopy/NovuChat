@@ -437,10 +437,9 @@ describe('El sandbox de EXPRESIONES de n8n no deja leer prototype/__proto__/cons
     for (const n of f.nodes) recorrer(n.parameters ?? {}, n.name);
     return h;
   };
-  it('ninguna expresión de las cuatro salidas armadas, de la plantilla ni de los derivados que comparten nodos (Emma, Evy, doctoras) lee esas propiedades', () => {
-    const archivos = ['flujo.plantilla.json', 'venta-minima.qtaco.json', 'venta-minima.qtaco-3727.json', 'venta-minima.prueba.json', 'venta-minima.ensayo-demo-a.json',
-      '../../clientes/rroca-emma/rroca-emma.json', '../../clientes/rroca-emma/rroca-emma.prueba.json', '../../clientes/rroca-evy/rroca-evy.json', '../../clientes/rroca-evy/rroca-evy.prueba.json',
-      '../../experimental/doctoras/doctoras.rroca-emma.json', '../../experimental/doctoras/doctoras.rroca-emma.prueba.json', '../../experimental/doctoras/doctoras.rroca-evy.json', '../../experimental/doctoras/doctoras.rroca-evy.prueba.json'];
+  // Los derivados que compartían nodos (Emma, Evy, doctoras) salieron el 29/11/2026 con el cliente (dado de baja el 23/11).
+  it('ninguna expresión de las cuatro salidas armadas ni de la plantilla lee esas propiedades', () => {
+    const archivos = ['flujo.plantilla.json', 'venta-minima.qtaco.json', 'venta-minima.qtaco-3727.json', 'venta-minima.prueba.json', 'venta-minima.ensayo-demo-a.json'];
     for (const a of archivos) {
       const f = JSON.parse(readFileSync(join(CARPETA_VM, a), 'utf8')) as Flujo;
       expect(expresionesProhibidas(f), a).toEqual([]);

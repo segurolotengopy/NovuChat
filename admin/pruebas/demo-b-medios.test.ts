@@ -217,7 +217,9 @@ describe('2. EL COMPROBANTE NO CAMBIA: la rama de medios no intercepta ningún p
 // ===========================================================================
 describe('3. El cableado: el agente recibe TEXTO, nunca un binario', () => {
   it('¿comprobante?[no] → ¿trae un medio? → URL → descarga → ¿audio? → (transcribir | clasificar) → agente', () => {
-    expect(destinos(f, '¿Es un comprobante?', 1)).toEqual(['¿Trae un medio?']);
+    // Desde el 29/11/2026 (B2) pasa antes por «Menú por código», que sin el dato `menu` devuelve el item tal cual.
+    expect(destinos(f, '¿Es un comprobante?', 1)).toEqual(['Menú por código']);
+    expect(destinos(f, 'Menú por código')).toEqual(['¿Trae un medio?']);
     expect(destinos(f, '¿Trae un medio?', 0)).toEqual(['Obtener URL del medio (general)']);
     // Desde el 28/11/2026 (Estándar de venta) el texto pasa antes por «Catálogo por código»; solo la salida falsa de «¿Responde el código?» llega al agente.
     expect(destinos(f, '¿Trae un medio?', 1)).toEqual(['Catálogo por código']);

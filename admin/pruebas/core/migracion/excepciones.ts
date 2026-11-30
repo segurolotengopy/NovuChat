@@ -13,7 +13,7 @@
  * este mapa sea un cheque en blanco. `TOPE` es la cuenta MEDIDA corriendo las pruebas el 12/11/2026, no un número escrito a mano:
  * una excepción nueva exige bajar otra, o un PR que cambie el tope y lo justifique.
  */
-import { idDeFlujo as idSinPrefijo } from './comprobaciones';
+import { MOTIVO_LIENZO_DEMO_B, idDeFlujo as idSinPrefijo } from './comprobaciones';
 
 /**
  * Identidad de un flujo para casar excepciones: su archivo JSON, sin carpeta. Una mudanza puede cambiar el nombre de la carpeta
@@ -31,11 +31,12 @@ export interface Excepcion { dueno: string; vence: string; motivo: string; desde
 
 /** Fecha de alta del mapa: ninguna excepción vence más de 90 días después (2026-11-12 + 90 = 2027-02-10). */
 export const ALTA = '2026-11-12';
-/** Cuántas excepciones hay hoy, medidas con las pruebas el 12/11/2026 (70 tras declarar las dos variantes de venta digital el 13/11/2026 y, antes, 76 tras cerrar la de la redirección, aplicar el contrato sin agente, declarar dos expresiones de NIEGA_IA y llevar «Carga de entrada» y «Puerta del turno» a core, y 74 tras cerrar la de errorWorkflow de Q'Taco, el 13/11/2026). SOLO BAJA. */
-export const TOPE = 68;
+/** Cuántas excepciones hay hoy, medidas con las pruebas el 12/11/2026 (70 tras declarar las dos variantes de venta digital el 13/11/2026 y, antes, 76 tras cerrar la de la redirección, aplicar el contrato sin agente, declarar dos expresiones de NIEGA_IA y llevar «Carga de entrada» y «Puerta del turno» a core, y 74 tras cerrar la de errorWorkflow de Q'Taco, el 13/11/2026). SOLO BAJA. 68 → 45 el 29/11/2026: retiro de los rroca-* y las doctoras (cliente dado de baja; 16 de núcleo común, 3 de errorWorkflow y 4 de capacidades). */
+export const TOPE = 47; // 45 (main, tras el retiro de los rroca-* y las doctoras, 29/11/2026) + las dos de CEAMI emparejadas con el Demo B (B3a, 29/11/2026)
 /** El mismo tope desglosado por regla (la suma es `TOPE`). Cada cuenta es la medida el 12/11/2026. SOLO BAJA. */
 export const TOPE_POR_REGLA: Record<Regla, number> = {
-  'nucleo-comun': 38, 'niega-ia': 4, 'error-workflow-por-nombre': 12, 'ux-derivacion': 4, 'capacidades-comunes': 10, 'flujos-origen': 0, entregas: 0, 'expresiones-n8n': 0,
+  // B3a (29/11/2026, decisión de la dueña del core): +1 en error-workflow-por-nombre (9 → 10) y +1 en ux-derivacion (4 → 5) por CEAMI, EMPAREJADA con el Demo B.
+  'nucleo-comun': 22, 'niega-ia': 4, 'error-workflow-por-nombre': 10, 'ux-derivacion': 5, 'capacidades-comunes': 6, 'flujos-origen': 0, entregas: 0, 'expresiones-n8n': 0,
 };
 
 const DUENO = 'por asignar (Principal)';
@@ -63,11 +64,11 @@ export function partesDeClave(k: string): [string, string, string] {
 const SIN_AGENTE_QUE_ATIENDEN = [
   'experimental/agenda-minima/agenda-minima.v0.json', 'experimental/captacion-minima/captacion-minima.novuchat.json',
   'experimental/casa-bermejo/casa-bermejo.json', 'experimental/chat-novuchat/chat-novuchat.novuchat.json',
-  'experimental/doctoras/doctoras.rroca-emma.json', 'experimental/doctoras/doctoras.rroca-evy.json',
-  'experimental/rroca-antonio/rroca-antonio.json', 'experimental/rroca-emma/rroca-emma.json', 'experimental/rroca-evy/rroca-evy.json',
-  'experimental/rroca-ruben/rroca-ruben.json', 'experimental/venta-minima/venta-minima.qtaco-3727.json',
+  'experimental/venta-minima/venta-minima.qtaco-3727.json',
   'experimental/venta-minima/venta-minima.qtaco.json', 'experimental/walisuma/walisuma.json',
 ];
+/** CEAMI (B3a): generado desde el lienzo del Demo B. */
+export const CEAMI_DEMO = 'clientes/ceami-demo/ceami-demo.json';
 const RAIZ_QUE_ATIENDEN = ['bellido-agendamiento.json', 'demo-a-agendamiento.json', 'demo-b-venta-cobro.json', 'novuchat-onboarding.json'];
 const unNodo = (lista: string[], nodo: string): Tabla => Object.fromEntries(lista.map((j) => [j, [nodo]]));
 
@@ -79,12 +80,6 @@ export const EXCEPCIONES: Record<string, Excepcion> = {
     'experimental/agenda-minima/agenda-minima.v0.json': ['Normalizar entrada', 'Config del negocio', 'Uso extendido', 'Comercio no operativo'],
     'experimental/captacion-minima/captacion-minima.novuchat.json': ['Config del negocio', 'Uso extendido', 'Comercio no operativo'],
     'experimental/chat-novuchat/chat-novuchat.novuchat.json': ['Config del negocio'],
-    'experimental/doctoras/doctoras.rroca-emma.json': ['Normalizar entrada', 'Config del negocio'],
-    'experimental/doctoras/doctoras.rroca-evy.json': ['Normalizar entrada', 'Config del negocio'],
-    'experimental/rroca-antonio/rroca-antonio.json': ['Normalizar entrada', 'Config del negocio'],
-    'experimental/rroca-emma/rroca-emma.json': ['Normalizar entrada', 'Config del negocio'],
-    'experimental/rroca-evy/rroca-evy.json': ['Normalizar entrada', 'Config del negocio'],
-    'experimental/rroca-ruben/rroca-ruben.json': ['Normalizar entrada', 'Config del negocio'],
     'experimental/venta-minima/venta-minima.qtaco-3727.json': ['Config del negocio', 'Uso extendido', 'Comercio no operativo'],
     'experimental/venta-minima/venta-minima.qtaco.json': ['Config del negocio', 'Uso extendido', 'Comercio no operativo'],
   }),
@@ -100,10 +95,6 @@ export const EXCEPCIONES: Record<string, Excepcion> = {
   }),
   ...porRegla('nucleo-comun', 'Lleva una versión propia de «Puerta del turno» (no es idéntica a la variante de core `sin-agente/turno/`: se comporta distinto); se unifica con otra rebanada de la etapa 1', {
     'experimental/chat-novuchat/chat-novuchat.novuchat.json': ['Puerta del turno'],
-    'experimental/doctoras/doctoras.rroca-emma.json': ['Puerta del turno'],
-    'experimental/doctoras/doctoras.rroca-evy.json': ['Puerta del turno'],
-    'experimental/rroca-emma/rroca-emma.json': ['Puerta del turno'],
-    'experimental/rroca-evy/rroca-evy.json': ['Puerta del turno'],
   }),
   // M5 (`core/niega-ia.test.ts`): la red NIEGA_IA no sale de core. 4. Las 9 copias renombradas de la expresión sobre texto normalizado ya cumplen: core declara DOS expresiones (13/11/2026).
   ...porRegla('niega-ia', 'No declara ninguna expresión NIEGA_IA en su código (búsqueda por la constante; no se descartó otro mecanismo); se avisa a la sesión dueña, y no se arregla en la etapa 0', unNodo([
@@ -117,19 +108,19 @@ export const EXCEPCIONES: Record<string, Excepcion> = {
   ], 'NIEGA_IA')),
   // errorWorkflow por nombre (`core/error-workflow-por-nombre.test.ts`): Emma, Rubén, Antonio (23/11/2026) y las dos salidas de producción de Q'Taco llevan el marcador. Quedan las demás.
   ...porRegla('error-workflow-por-nombre', 'Sin settings.errorWorkflow con el marcador de la alerta de envío incierto; se asigna al adoptar la alerta, no en la etapa 0', unNodo([
-    ...RAIZ_QUE_ATIENDEN, ...SIN_AGENTE_QUE_ATIENDEN.filter((j) => !j.includes('rroca-emma/') && !j.includes('rroca-antonio/') && !j.includes('rroca-ruben/') && !j.includes('venta-minima.qtaco')),
+    ...RAIZ_QUE_ATIENDEN, ...SIN_AGENTE_QUE_ATIENDEN.filter((j) => !j.includes('venta-minima.qtaco')),
   ], 'settings.errorWorkflow')),
   // Derivación (`core/ux-derivacion.test.ts`): flujos fuera del registro por carpeta, sin tabla de derivación. 4.
   ...porRegla('ux-derivacion', 'Flujo de la raíz de Flujos/ sin tabla de derivación propia (el registro es por carpeta de experimental/); no se arregla en la etapa 0', unNodo(RAIZ_QUE_ATIENDEN, 'tabla de derivación')),
-  // Capacidades comunes (D2; etapa 1): el contrato para flujos sin agente (`faltantesDeMediosSinAgente`) lo cumplen agenda mínima y las dos doctoras; el resto conserva su excepción, con lo que le falta. 10.
+  // CEAMI (B3a, 29/11/2026): EMPAREJADAS con las del Demo B en las dos reglas de arriba; mismo vencimiento (VENCE). `excepciones-emparejadas.test.ts`.
+  ...porRegla('error-workflow-por-nombre', MOTIVO_LIENZO_DEMO_B, unNodo([CEAMI_DEMO], 'settings.errorWorkflow')),
+  ...porRegla('ux-derivacion', MOTIVO_LIENZO_DEMO_B, unNodo([CEAMI_DEMO], 'tabla de derivación')),
+  // Capacidades comunes (D2; etapa 1): el contrato para flujos sin agente (`faltantesDeMediosSinAgente`) lo cumple agenda mínima (las dos doctoras, que también lo cumplían, se retiraron el 29/11/2026); el resto conserva su excepción, con lo que le falta. 6.
   ...porRegla('capacidades-comunes', 'Flujo sin agente: «¿Es audio?» bifurca además a «Guardar comprobante» (POST con el binario, sin pasar por un «Preparar …») y «Interpretar lectura» vuelve a otro destino que los terminales de la rama; el contrato sin agente no admite esa extensión de Cobros (hace falta decidir si se admite como declarada)', unNodo([
-    'experimental/casa-bermejo/casa-bermejo.json', 'experimental/rroca-antonio/rroca-antonio.json', 'experimental/rroca-ruben/rroca-ruben.json', 'experimental/walisuma/walisuma.json',
+    'experimental/casa-bermejo/casa-bermejo.json', 'experimental/walisuma/walisuma.json',
   ], 'rama de medios')),
   ...porRegla('capacidades-comunes', 'Flujo sin agente con rama de medios incompleta: le faltan los nodos «Preparar transcripción», «Preparar imagen» y «Medio no aceptado»', unNodo([
     'experimental/captacion-minima/captacion-minima.novuchat.json', 'experimental/chat-novuchat/chat-novuchat.novuchat.json',
-  ], 'rama de medios')),
-  ...porRegla('capacidades-comunes', 'Flujo sin agente con rama de medios solo de audio: le faltan «¿Es un documento?», «Describir imagen», «Describir documento», «Preparar imagen» y «Medio no aceptado»', unNodo([
-    'experimental/rroca-emma/rroca-emma.json', 'experimental/rroca-evy/rroca-evy.json',
   ], 'rama de medios')),
   ...porRegla('capacidades-comunes', 'Flujo sin agente con rama de medios solo de audio: le faltan «¿Es un documento?», «Describir imagen», «Describir documento», «Preparar transcripción», «Preparar imagen» y «Medio no aceptado»', unNodo([
     'experimental/venta-minima/venta-minima.qtaco-3727.json', 'experimental/venta-minima/venta-minima.qtaco.json',
