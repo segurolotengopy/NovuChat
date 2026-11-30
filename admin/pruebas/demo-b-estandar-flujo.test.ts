@@ -21,8 +21,8 @@ const leido = (r: { llamadas: { ingesta: J[] } }): string[] => r.llamadas.ingest
 const tipos = (r: { mensajes: { payload: J }[] }): string[] => r.mensajes.map((m) => String(m.payload['interactive']?.['type'] ?? m.payload['type']));
 
 describe('(1) El cableado: +2 nodos (97 → 99), entre «¿Trae un medio?» y el agente', () => {
-  it('99 nodos y los dos nuevos con id corto (100 desde el «Menú por código», B2 29/11/2026)', () => {
-    expect(f.nodes.length).toBe(100);
+  it('99 nodos y los dos nuevos con id corto (106 desde la entrada del receptor y el «Menú por código», 29/11/2026)', () => {
+    expect(f.nodes.length).toBe(106); // 99 − 1 (el WhatsApp Trigger) + 6 (la entrada del receptor) + 1 (el adaptador «Evento del receptor») + 1 «Menú por código» (B2; 29/11/2026)
     for (const n of ['Catálogo por código', '¿Responde el código?']) expect(nodo(f, n).id, n).toMatch(/^[a-z][a-z0-9-]{2,30}$/);
     expect(nodo(f, 'Catálogo por código').type).toBe('n8n-nodes-base.code');
     expect(nodo(f, '¿Responde el código?').type).toBe('n8n-nodes-base.if');

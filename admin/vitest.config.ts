@@ -136,6 +136,8 @@ export const SUITES_PURAS = [
   'pruebas/core/env-nace-cerrado.test.ts',
   'pruebas/core/gancho-sistemas-ajenos.test.ts',
   'pruebas/core/nucleo-comun.test.ts',
+  // Todo cliente usa la nueva arquitectura (29/11/2026): tope de código propio por cliente (`docs/arquitectura/codigo-propio.json`). Lee el disco; sin emulador ni red.
+  'pruebas/core/codigo-propio.test.ts',
   // El indicador de escritura («escribiendo…», 21/11/2026): la pieza común de `Flujos/src/core/indicador/` y sus negativas. Sin emulador ni red.
   'pruebas/core/indicador-escritura.test.ts',
   // Nombres únicos en el código común que se pega en un nodo (29/11/2026): pura, lee el disco.
@@ -172,6 +174,8 @@ export const SUITES_PURAS = [
   'pruebas/candado-agenda.test.ts',
   'pruebas/calendario-fechas-en-el-nodo.test.ts',
   'pruebas/capacidades-comunes.test.ts',
+  'pruebas/core/receptor.test.ts',
+  'pruebas/url-de-entrada.test.ts',
   'pruebas/modulos/captacion/captacion.test.ts',
   'pruebas/modulos/crm/crm.test.ts',
   'pruebas/modulos/crm/editores-crm.test.ts',

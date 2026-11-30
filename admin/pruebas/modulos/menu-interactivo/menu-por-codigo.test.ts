@@ -72,8 +72,8 @@ const PROHIBIDAS = /pago acreditado|verificad|recibimos tu pago/i;
 const PROMESAS = /te atenderemos|te llamamos|te llamaremos|agendamos|te escribir[aá]n|te avisamos|en breve|muy pronto/i;
 
 describe('(1) El cableado: +1 nodo (99 → 100), incluido por manifiesto', () => {
-  it('100 nodos; «Menú por código» es un Code con id corto, entre «¿Es un comprobante?» (falso) y «¿Trae un medio?»', () => {
-    expect(f.nodes.length).toBe(100);
+  it('106 nodos (100 + la entrada del receptor: −1 +6 +1); «Menú por código» es un Code con id corto, entre «¿Es un comprobante?» (falso) y «¿Trae un medio?»', () => {
+    expect(f.nodes.length).toBe(106);
     expect(nodo(f, 'Menú por código').type).toBe('n8n-nodes-base.code');
     expect(nodo(f, 'Menú por código').id).toMatch(/^[a-z][a-z0-9-]{2,30}$/);
     expect(destinos('¿Es un comprobante?', 1)).toEqual(['Menú por código']);

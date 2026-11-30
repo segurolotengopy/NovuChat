@@ -56,8 +56,9 @@ revisora; antes figuraban como «sin dueño»):
 **Nota sobre `.github/`:** la zona de `devsecops` sobre `.github/` la fija quien lo lanza (`NOVUCHAT_ZONA=".github/"` o `.claude/zona`). Mientras su ficha no la declare, `.github/` solo está protegido por CODEOWNERS y la revisión humana: limitación conocida, ya observada por `seguridad`. Sin zona, el gancho no restringe a `devsecops` en ninguna carpeta: puede escribir en todo el repositorio, no solo en `.github/`. Y CODEOWNERS tiene un único propietario (`docs/arquitectura/registro.md`, «Hasta dónde protege»), así que la barrera real es la revisión humana de Andres.
 
 **Zona «Flujo de cliente» (09/10/2026): `Flujos/clientes/<tenant>/`.** La regla
-de «flujo propio por defecto» (`tenants.md`, «El flujo de un cliente») crea esta
-zona. Su dueño es `flujos-n8n` (indicado por la sesión Principal el 09/10), que
+de «flujo propio por defecto» (`tenants.md`, «El flujo de un cliente») creó esta
+zona; desde el 29/11/2026 esa regla no rige: todo cliente usa la nueva
+arquitectura y el código propio es una excepción explícita (`CLAUDE.md`). Su dueño es `flujos-n8n` (indicado por la sesión Principal el 09/10), que
 escribe además `admin/pruebas/tenants/<t>/` y `admin/scripts/datos/<t>/`. La
 ficha de `flujos-n8n` en `.claude/agents/` todavía no declara esta zona: se
 agrega en un cambio aparte, con revisión humana de Andres. El gancho no cambia

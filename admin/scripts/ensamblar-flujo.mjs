@@ -64,6 +64,11 @@
  *   - `tenant` y `datosDelTenant` (B0, 29/11/2026): `"tenant": "<carpeta>"` y `"datosDelTenant": ["menu", "saludo", …]`. El armado escribe esas claves en
  *     «Config base» leyendo `admin/scripts/datos/<tenant>/config-base.json` con el lector común `Flujos/src/core/datos/datos-del-tenant.mjs` (sus guardas:
  *     sin teléfonos ni identificadores, sin claves reservadas, las claves del archivo y las declaradas coinciden). Sin esa clave no se toca nada.
+ *   - `receptor` (29/11/2026): la tercera pieza que el ensamblador agrega al lienzo, y solo si el manifiesto la pide: REEMPLAZA el «WhatsApp Trigger» por los 6 nodos de la entrada
+ *     verificada del receptor (`Flujos/src/core/receptor/receptor.mjs`, leídos por nombre de `entrada-del-receptor.plantilla.json`; nunca copiados). El valor es
+ *     `{ "quitar": "WhatsApp Trigger", "destino": "¿Es un mensaje?", "marcadorRuta": "REEMPLAZAR_RUTA_RECEPTOR_<ID>", "wabaIdEsperado": "<6-25 dígitos o REEMPLAZAR_WABA_ID_<X>>", "adaptador": "<nombre del nodo, opcional>" }`.
+ *     Con `adaptador` nace un nodo Code entre «Descartar repetidos» y el destino; su código se declara en `codigo` (core/receptor/evento-como-trigger.js). Se injerta ANTES de inyectar el
+ *     código (el nodo adaptador tiene que existir). Como las otras piezas: `ensamblar` la quita y la injerta canónica; `verificar` la compara byte a byte.
  *   - Si un nodo del manifiesto no existe en el JSON, error ruidoso con el
  *     nombre: es un nodo renombrado en n8n que hay que renombrar acá.
  *
@@ -95,6 +100,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { injertarIndicador, quitarIndicador } from '../../Flujos/src/core/indicador/indicador-escritura.mjs';
 import { injertarRafaga, quitarRafaga } from '../../Flujos/src/core/rafaga/rafaga.mjs';
+import { injertarReceptor } from '../../Flujos/src/core/receptor/receptor.mjs';
 // B0 (29/11/2026): los datos del tenant en «Config base». El lector es uno solo y común; aquí solo se lo llama.
 import { RAIZ_DATOS, aplicarDatosDelManifiesto } from '../../Flujos/src/core/datos/datos-del-tenant.mjs';
 
@@ -362,6 +368,8 @@ export function ensamblarEnMemoria(archivoFlujo, raiz = RAIZ_FLUJOS, raizDatos =
   // `consumidor: null` es la excepción de las pruebas que llaman a `injertarRafaga` directo: un flujo real nunca la declara (sin consumidor la ráfaga PIERDE los mensajes agrupados).
   if (manifiesto.rafaga && manifiesto.rafaga.consumidor === null) throw new Error(`${archivoFlujo}: el manifiesto declara \`rafaga.consumidor: null\`, que no se admite en un flujo real: nombra el nodo (o la lista) que lee \`textoDelTurno\` de «Agrupar ráfaga»`);
   const inyectados = [];
+  // La entrada del receptor va ANTES de inyectar el código: su nodo adaptador (si lo hay) tiene que existir para que `codigo` lo llene.
+  if (manifiesto.receptor) injertarReceptor(j, manifiesto.receptor);
   recorrer(j, manifiesto, raiz, ({ clave, ruta, saltoFinal, escribir }) => {
     escribir(contenidoDeModulo(ruta, saltoFinal));
     inyectados.push(clave);
@@ -376,7 +384,7 @@ export function ensamblarEnMemoria(archivoFlujo, raiz = RAIZ_FLUJOS, raizDatos =
     injertarIndicador(j, manifiesto.indicador);
   }
   if (manifiesto.rafaga) injertarRafaga(j, manifiesto.rafaga);
-  return { archivo: archivoFlujo, texto: JSON.stringify(j, null, 2) + '\n', original, conManifiesto: true, inyectados, indicador: !!manifiesto.indicador, rafaga: !!manifiesto.rafaga, datosDelTenant };
+  return { archivo: archivoFlujo, texto: JSON.stringify(j, null, 2) + '\n', original, conManifiesto: true, inyectados, indicador: !!manifiesto.indicador, rafaga: !!manifiesto.rafaga, receptor: !!manifiesto.receptor, datosDelTenant };
 }
 
 /**
@@ -397,6 +405,7 @@ export function verificarFlujo(archivoFlujo, raiz = RAIZ_FLUJOS, raizDatos = RAI
     if (leer() !== contenidoDeModulo(ruta, saltoFinal)) diferencias.push(clave);
   });
   // Si solo difiere el indicador (los dos nodos del «escribiendo…»), que lo diga en vez de dejar `difiere` sin un solo punto.
+  if (r.receptor && diferencias.length === 0) diferencias.push('receptor');
   if (r.indicador && diferencias.length === 0) diferencias.push('indicador');
   if (r.rafaga && diferencias.length === 0) diferencias.push('rafaga');
   // B0: con datos del tenant, un «Config base» editado a mano en el JSON también se nombra.
