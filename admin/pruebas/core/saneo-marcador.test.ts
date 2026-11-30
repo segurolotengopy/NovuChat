@@ -41,9 +41,17 @@ describe('verificar-saneo: un marcador al lado no esconde un id real', () => {
     expect(r.salida).toMatch(/✗ secuencia de 10 o mas digitos/);
     expect(r.salida).toContain('a.js:1:');
   });
+  it('NIEGA: un id o un token PEGADO al marcador también es hallazgo (no se traga lo que sigue a «REEMPLAZAR»)', () => {
+    const token = 'EAA' + 'B'.repeat(4) + 'x9Kq2mZr7Lp4Tw8Vn3Hc6Jd1Fs5Gy0Ub';
+    for (const linea of [`const a = "REEMPLAZAR_WABA_ID_${ID_FALSO}";`, `const b = "REEMPLAZAR_${ID_FALSO}";`, `const c = "REEMPLAZAR_TOKEN_${token}";`]) {
+      const r = correrSobre({ 'p.js': `${linea}\n` });
+      expect(r.codigo, linea.slice(0, 30)).not.toBe(0);
+      expect(r.salida, linea.slice(0, 30)).toContain('p.js:1:');
+    }
+  });
   it('un marcador solo, o un número ficticio permitido al lado de un marcador, NO es hallazgo', () => {
     const r = correrSobre({
-      'b.js': 'const x = "REEMPLAZAR_WABA_ID_DEMO_B";\n',
+      'b.js': 'const x = "REEMPLAZAR_WABA_ID_DEMO_B";\nconst y = "REEMPLAZAR_WABA_ID_<X>";\nconst z = "REEMPLAZAR_WABA_ID_QTACO_3727";\n',
       'c.js': `tel ${TEL_FICTICIO} marcador REEMPLAZAR_TEL\n`,
     });
     expect(r.salida).toMatch(/Saneo correcto: 0 hallazgos/);

@@ -210,15 +210,16 @@ LINEAS_EXCLUIDAS='(uses: *[^ ]+@[0-9a-f]{40}|integrity: *sha[0-9]+-|resolved: *"
 
 # Un MARCADOR no vuelve inocente la linea entera (incidente del 29/11/2026, PR #1181): un id real de 16 digitos escrito
 # al lado de `REEMPLAZAR_WABA_ID_<X>` paso sin aviso, porque `REEMPLAZAR` esta en PERMITIDOS y el filtro descarta la
-# LINEA completa. Ahora se BORRAN de la linea los marcadores (`REEMPLAZAR…`) y se vuelve a aplicar la regla al resto,
-# con PERMITIDOS sin `REEMPLAZAR`. El resto de PERMITIDOS sigue valiendo por linea, como antes (seguimiento: hacerlo por
-# coincidencia exige limpiar fixtures de pruebas; ver docs/arquitectura/saneo-por-coincidencia en la bitacora).
+# LINEA completa. Ahora se BORRA de la linea solo la PALABRA `REEMPLAZAR` y se vuelve a aplicar la regla al resto, con
+# PERMITIDOS sin `REEMPLAZAR`: lo que va pegado al marcador (`REEMPLAZAR_WABA_ID_<id real>`, `REEMPLAZAR_TOKEN_EAA…`)
+# se sigue evaluando. El resto de PERMITIDOS sigue valiendo por linea, como antes (seguimiento declarado en el PR #1185:
+# hacerlo por coincidencia exige limpiar fixtures de pruebas).
 PERMITIDOS_SIN_MARCADOR="${PERMITIDOS/|REEMPLAZAR|/|}"
 sin_permitidos() { # $1 = ERE de la regla; lee «archivo:linea:contenido» de grep -n por stdin
   local ere="$1" linea contenido resto
   while IFS= read -r linea; do
     contenido="${linea#*:}"; contenido="${contenido#*:}"
-    resto="$(sed -E 's/REEMPLAZAR[A-Za-z0-9_<>-]*/ /g' <<<"$contenido")"
+    resto="$(sed -E 's/REEMPLAZAR/ /g' <<<"$contenido")"
     if grep -qE -- "$ere" <<<"$resto" && ! grep -qE -- "$PERMITIDOS_SIN_MARCADOR" <<<"$resto"; then printf '%s\n' "$linea"; fi
   done
   return 0
