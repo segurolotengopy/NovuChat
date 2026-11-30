@@ -27,7 +27,7 @@ No hay piezas propias de un cliente en `src/`: el flujo es el núcleo común (`F
 
 > **Desde el 28/11/2026 las listas reemplazan la decisión de «solo texto» del 07/09/2026 para el Demo B (decisión de Andres).**
 
-El Demo B cumple los puntos 1.1, 1.2, 2.2, 2.3, 3.1 y 4.2 del Estándar de venta (`docs/estandar-asistente-de-venta.md`). Versionado y **sin publicar** (105 nodos desde la entrada por el receptor, 29/11/2026; antes 99; el vivo no cambia hasta publicar con ensayo en el número del Demo A y botón de Andres).
+El Demo B cumple los puntos 1.1, 1.2, 2.2, 2.3, 3.1 y 4.2 del Estándar de venta (`docs/estandar-asistente-de-venta.md`). Versionado y **sin publicar** (106 nodos: 105 desde la entrada por el receptor más el «Menú por código», 29/11/2026; antes 99; el vivo no cambia hasta publicar con ensayo en el número del Demo A y botón de Andres).
 
 | Pieza propia | Qué es | Dónde vive |
 |---|---|---|

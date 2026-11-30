@@ -85,6 +85,14 @@
       "modulos/productos/intencion-de-catalogo.js",
       "modulos/productos/catalogo-antes-del-agente.js"
     ],
+    "Menú por código": [
+      "core/sin-agente/mensajes.js",
+      "core/texto/parrafos.js",
+      "core/conversacion/aviso-recepcion.js",
+      "core/sin-agente/avisos.js",
+      "modulos/cobros/cobro-de-demostracion.js",
+      "modulos/menu-interactivo/menu-por-codigo.js"
+    ],
     "Medio no aceptado": "core/medios/medio-no-aceptado.js",
     "Mensaje a enviar": [
       "core/texto/parrafos.js",

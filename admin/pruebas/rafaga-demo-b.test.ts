@@ -126,9 +126,9 @@ const hilo3 = (): Entrada[] => [...hilo2(), entrada('wamid.C', 'sin cebolla', T0
 
 // ===========================================================================
 
-describe('(1) La pieza está injertada como lo manda el manifiesto: 105 nodos, bien armada', () => {
-  it('105 nodos: 93 + los 4 de la ráfaga (+4 autorizado por Andres el 25/11/2026) + 2 del catálogo por código (+2 autorizado el 28/11/2026) + 6 de la entrada del receptor y su adaptador, menos el WhatsApp Trigger (29/11/2026)', () => {
-    expect(f.nodes.length).toBe(105);
+describe('(1) La pieza está injertada como lo manda el manifiesto: 106 nodos, bien armada', () => {
+  it('106 nodos: 93 + los 4 de la ráfaga (+4 autorizado por Andres el 25/11/2026) + 2 del catálogo por código (+2 autorizado el 28/11/2026) + 6 de la entrada del receptor y su adaptador, menos el WhatsApp Trigger (29/11/2026) + 1 «Menú por código» (B2, 29/11/2026)', () => {
+    expect(f.nodes.length).toBe(106);
     for (const n of NODOS_DE_LA_RAFAGA) expect(f.nodes.some((x) => x.name === n), n).toBe(true);
   });
 

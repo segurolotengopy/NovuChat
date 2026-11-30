@@ -5,7 +5,7 @@
  *   B. NEGADO: origen faltante, nodo faltante o duplicado, `wabaIdEsperado` no fijo, «Continue on Fail», destino inexistente o que no seguía al disparador, un
  *      Trigger que sigue presente, una ruta o URL literal (el marcador de ruta es `REEMPLAZAR_RUTA_RECEPTOR_<ID>` y único entre todos los manifiestos).
  *   C. El adaptador `evento-como-trigger.js`: entrega a «¿Es un mensaje?» el MISMO `$json` que daba el WhatsApp Trigger.
- *   D. El Demo B real, por el ensamblador: 105 nodos, ningún `whatsAppTrigger`, ninguna ruta ni URL literal (la condición 1 de CEAMI).
+ *   D. El Demo B real, por el ensamblador: 106 nodos (105 + el «Menú por código»), ningún `whatsAppTrigger`, ninguna ruta ni URL literal (la condición 1 de CEAMI).
  */
 import { afterAll, describe, expect, it } from 'vitest';
 import vm from 'node:vm';
@@ -249,9 +249,9 @@ describe('C. El adaptador: el `$json` que llega al destino es IDÉNTICO al del W
 describe('D. El Demo B real, por el ensamblador', () => {
   const real = (): J => JSON.parse(ensamblarEnMemoria(DEMO_B).texto) as J;
 
-  it('105 nodos, ningún whatsAppTrigger, «Entrega del receptor» como única entrada de WhatsApp y el adaptador entre «Descartar repetidos» y «¿Es un mensaje?»', () => {
+  it('106 nodos (105 + el «Menú por código», B2 29/11/2026), ningún whatsAppTrigger, «Entrega del receptor» como única entrada de WhatsApp y el adaptador entre «Descartar repetidos» y «¿Es un mensaje?»', () => {
     const f = real();
-    expect(f.nodes).toHaveLength(105);
+    expect(f.nodes).toHaveLength(106);
     expect(f.nodes.filter((n: J) => /whatsAppTrigger/i.test(String(n.type)))).toEqual([]);
     expect(f.nodes.filter((n: J) => n.type === 'n8n-nodes-base.webhook').map((n: J) => n.name).sort()).toEqual(['Carrito del catálogo', 'Entrega del receptor']);
     expect(conexion(f, 'Descartar repetidos')).toEqual([['Evento del receptor']]);
