@@ -19,10 +19,7 @@ const LINEA_BASE: Array<[string, number, number]> = [
   ['../clientes/agenda-minima/agenda-minima.prueba.json', 77, 5], ['../clientes/agenda-minima/agenda-minima.v0.json', 77, 5],
   ['captacion-minima/captacion-minima.novuchat.json', 52, 5], ['captacion-minima/captacion-minima.prueba.json', 52, 5],
   ['../clientes/novuchat/chat-novuchat.novuchat.json', 78, 5], ['../clientes/novuchat/chat-novuchat.prueba.json', 78, 5],
-  ['../clientes/rroca-antonio/rroca-antonio.json', 70, 6], ['../clientes/rroca-antonio/rroca-antonio.prueba.json', 65, 6],
-  ['../clientes/rroca-emma/rroca-emma.json', 61, 6], ['../clientes/rroca-emma/rroca-emma.prueba.json', 56, 6],
-  ['../clientes/rroca-evy/rroca-evy.json', 61, 6], ['../clientes/rroca-evy/rroca-evy.prueba.json', 56, 6],
-  ['../clientes/rroca-ruben/rroca-ruben.json', 70, 6], ['../clientes/rroca-ruben/rroca-ruben.prueba.json', 65, 6],
+  // Los 8 JSON de Rubén y sus subcuentas (rroca-*) salieron el 29/11/2026 con el cliente (dado de baja el 23/11): de 15 a 7.
   ['../clientes/venta-minima/venta-minima.qtaco-3727.json', 86, 7],
 ];
 const HOST_META = new RegExp(['graph', 'facebook', 'com'].join('\\.'));
@@ -31,8 +28,8 @@ const RAMA_SALIENTE = ['Preparar guardado (saliente)', '¿Por enlace? (guardado 
 // El indicador de escritura (21/11/2026; `status: read` + `typing_indicator`, pieza común del núcleo) tampoco manda mensajes: +2 nodos, +0 emisores. `esNodoIndicador` mira nombre Y forma.
 const hablaConMeta = (n: Nodo): boolean => (!RAMA_SALIENTE.includes(n.name) && !esNodoIndicador(n) && HOST_META.test(JSON.stringify(n.parameters ?? {}))) || n.type.endsWith('whatsApp');
 
-describe('una fila por conversación: sin mensajes de Meta nuevos en los 15 JSON regenerados', () => {
-  it('hay 15 JSON en la línea base', () => expect(LINEA_BASE).toHaveLength(15));
+describe('una fila por conversación: sin mensajes de Meta nuevos en los JSON regenerados que siguen vivos', () => {
+  it('hay 7 JSON en la línea base (eran 15; 8 eran de los rroca-*)', () => expect(LINEA_BASE).toHaveLength(7));
   it.each(LINEA_BASE)('%s: mismo conteo de nodos y de nodos que envían a Meta', (archivo, nodos, meta) => {
     const f = cargar(archivo);
     expect(f.nodes.length).toBe(nodos);
@@ -41,8 +38,8 @@ describe('una fila por conversación: sin mensajes de Meta nuevos en los 15 JSON
 });
 
 describe('una fila por conversación: la declaración de la fila mínima y el contrato en cada flujo con miniCRM', () => {
-  const CON_MINICRM = ['../clientes/agenda-minima/agenda-minima.v0.json', 'captacion-minima/captacion-minima.novuchat.json', '../clientes/novuchat/chat-novuchat.novuchat.json', '../clientes/rroca-antonio/rroca-antonio.json',
-    '../clientes/rroca-emma/rroca-emma.json', '../clientes/rroca-evy/rroca-evy.json', '../clientes/rroca-ruben/rroca-ruben.json', '../clientes/venta-minima/venta-minima.qtaco-3727.json'];
+  const CON_MINICRM = ['../clientes/agenda-minima/agenda-minima.v0.json', 'captacion-minima/captacion-minima.novuchat.json', '../clientes/novuchat/chat-novuchat.novuchat.json',
+    '../clientes/venta-minima/venta-minima.qtaco-3727.json'];
   it.each(CON_MINICRM)('%s: el nodo «Prospecto para la planilla» lee el contrato nuevo y declara la fila mínima', (archivo) => {
     const codigo = cargar(archivo).nodes.find((n) => n.name === 'Prospecto para la planilla')?.parameters?.jsCode ?? '';
     expect(codigo).toContain('minima: true');

@@ -1,6 +1,6 @@
 /**
  * «GUARDAR COMPROBANTE» EN Q'TACO (26/10/2026). Pedido de Andres: que ningún comprobante se pierda y que Q'Taco no dependa de la
- * ventana de 24 h del dueño. El patrón es el de `rroca-ruben` (`rr-guardar-comprobante`), probado aquí sobre el JSON versionado.
+ * ventana de 24 h del dueño. El patrón nació en el flujo de Rubén (dado de baja el 23/11/2026); hoy la referencia de paridad es Casa Bermejo. Probado aquí sobre el JSON versionado.
  *
  * Qué se demuestra, siempre con su opuesto:
  *  1. EL CABLEADO. El nodo cuelga de la salida «no es audio» de `¿Es audio?` (solo comprobantes: `¿Bajar medio?` solo deja pasar audio
@@ -9,8 +9,8 @@
  *  2. NO BLOQUEA. `onError: continueRegularOutput`, `neverError`, 15 s, una sola vez: si falla, el cotejo sigue con `ruta: null`.
  *  3. SEGURIDAD. Solo el token por número (credencial de la ingesta por nombre), cabeceras de número/teléfono/id del mensaje, sin
  *     teléfono en la URL, y la URL es la de las Functions del proyecto (el token no viaja a otro anfitrión).
- *  4. EL COTEJO LLEVA LA RUTA. `Cotejar en el servidor` manda `ruta` (string o null), igual que Rubén.
- *  5. PARIDAD CON RUBÉN: los parámetros del nodo son los mismos (si uno cambia, la prueba obliga a mirar al otro).
+ *  4. EL COTEJO LLEVA LA RUTA. `Cotejar en el servidor` manda `ruta` (string o null), igual que Casa Bermejo.
+ *  5. PARIDAD CON CASA BERMEJO:los parámetros del nodo son los mismos (si uno cambia, la prueba obliga a mirar al otro).
  *  6. 0 MENSAJES POR CONVERSACIÓN: el nodo no envía nada al cliente ni al negocio.
  */
 import { describe, expect, it } from 'vitest';
@@ -20,7 +20,8 @@ import { QTACO, leer, nodoDe } from './lib/venta-minima-mundo';
 const PRUEBA = leer('venta-minima.prueba.json');
 const DEMO_A = leer('venta-minima.ensayo-demo-a.json');
 const PLANTILLA = leer('flujo.plantilla.json');
-const RUBEN = leerFlujo('clientes/rroca-ruben/flujo.plantilla.json');
+// La referencia de paridad: hasta el 29/11/2026 era la plantilla de Rubén (rroca-ruben, dado de baja el 23/11); hoy, el flujo vivo de Casa Bermejo, que lleva el mismo nodo.
+const REFERENCIA = leerFlujo('clientes/casa-bermejo/casa-bermejo.json');
 const G = 'Guardar comprobante';
 
 describe('Guardar comprobante: el cableado', () => {
@@ -101,9 +102,9 @@ describe('Guardar comprobante: seguridad y forma de la llamada', () => {
     expect(t).not.toMatch(/EAA[A-Za-z0-9]{20,}|AIza[A-Za-z0-9_-]{20,}|Bearer\s+[A-Za-z0-9]/);
   });
 
-  it('PARIDAD con Rubén: mismos parámetros, credencial y política de error', () => {
-    const r = nodoDe(RUBEN, G) as unknown as J;
-    // El flujo de Rubén nuevo («Noches») llama «Normalizar entrada» al nodo que venta-mínima llama «Interpretar entrada»: ÚNICA traducción de nombre permitida; el resto debe ser idéntico.
+  it('PARIDAD con Casa Bermejo: mismos parámetros, credencial y política de error', () => {
+    const r = nodoDe(REFERENCIA, G) as unknown as J;
+    // Casa Bermejo llama «Normalizar entrada» al nodo que venta-mínima llama «Interpretar entrada»: ÚNICA traducción de nombre permitida; el resto debe ser idéntico.
     const aVentaMinima = JSON.parse(JSON.stringify(r.parameters).split("$('Normalizar entrada')").join("$('Interpretar entrada')"));
     expect(n.parameters).toEqual(aVentaMinima);
     expect(n.onError).toBe(r.onError);
@@ -114,9 +115,9 @@ describe('Guardar comprobante: seguridad y forma de la llamada', () => {
 
 describe('El cotejo lleva la ruta', () => {
   const body = String(nodoDe(QTACO, 'Cotejar en el servidor').parameters['jsonBody']);
-  it('«Cotejar en el servidor» manda `ruta` (solo si es texto; si no, null), como Rubén', () => {
+  it('«Cotejar en el servidor» manda `ruta` (solo si es texto; si no, null), como Casa Bermejo', () => {
     expect(body).toContain("ruta: typeof $json.ruta === 'string' ? $json.ruta : null");
-    const r = String(nodoDe(RUBEN, 'Cotejar en el servidor').parameters['jsonBody']);
+    const r = String(nodoDe(REFERENCIA, 'Cotejar en el servidor').parameters['jsonBody']);
     expect(r).toContain("ruta: typeof $json.ruta === 'string' ? $json.ruta : null");
   });
   it('los otros tres campos del cuerpo no cambian (la respuesta al cliente es la misma)', () => {

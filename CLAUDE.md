@@ -182,7 +182,7 @@ zona, y la zona es la carpeta:
 | **Plataforma** | Lo que ve NovuChat como operador: Negocios, alta, baja, suspensión, los tres ejes de la cuenta | NovuChat |
 | **Módulos** | Lo que se enciende por tenant, con su manifiesto: Productos, Agenda, Pedidos, Cobros, Inventario, Campañas, Catálogo web, Captación, Menú interactivo | NovuChat, un módulo a la vez, con una versión |
 | **Tenants** | Datos de un cliente. **Nunca código** | El comercio desde su consola; NovuChat desde Plataforma |
-| **Flujo de cliente** | Las piezas propias de un cliente (`Flujos/clientes/<tenant>/`) sobre el núcleo común obligatorio | NovuChat; lo general sube a core o a un módulo común, lo específico es dato del tenant y, si es código que otro cliente necesita, sub-módulo del anfitrión (`docs/arquitectura/submodulos.md`) |
+| **Flujo de cliente** | El armado del asistente de un cliente (`Flujos/clientes/<tenant>/`): módulos y piezas comunes de `Flujos/src/` más los datos de su tenant, sobre el núcleo común obligatorio. Código propio solo como excepción explícita aprobada por Andres | NovuChat; lo general sube a core o a un módulo común, lo específico es dato del tenant y, si es código que otro cliente necesita, sub-módulo del anfitrión (`docs/arquitectura/submodulos.md`) |
 
 Más dos piezas con nombre: el **coordinador de turno** (el único código que
 conoce a todas las zonas, y solo a través del registro) y el **registro de
@@ -199,9 +199,34 @@ Functions, consola y ensamblador).
   **`registro.test.ts`** (cada documento, colección, pestaña y límite del
   registro tiene su regla y su prueba negativa). Sin esas dos pruebas en verde
   nada se fusiona (§8.2).
-- **Los datos de un tenant nunca son código; su flujo sí es propio.** Cada
-  cliente tiene su flujo en `Flujos/clientes/<tenant>/`: piezas propias
-  declaradas en `PROPIO.md` más el **núcleo común obligatorio** —sesión por
+- **Reutilizar al máximo; código propio solo si el cliente lo requiere
+  (Andres, 29/11/2026 por la noche; corrige la de la tarde y reemplaza a «su flujo sí es propio» del 09/10, que NO rige por defecto).** Los datos de un tenant
+  nunca son código. El asistente de un cliente parte SIEMPRE de los módulos y
+  piezas comunes (`Flujos/src/`, sobre todo los del core) más los DATOS de su
+  tenant; el alta busca la meta de 48 horas desde que llegan los datos, con el
+  Estándar como lista de aceptación. **Un cliente PUEDE tener código propio
+  cuando lo requiere**: lo que se exige es reutilizar todo lo que se pueda y
+  que lo general suba a core o a un módulo común. Cada cliente con código
+  propio lo declara en el presupuesto `docs/arquitectura/codigo-propio.json`
+  (tope de líneas y su porqué) y en su `PROPIO.md`; `codigo-propio.test.ts`
+  hace cumplir el presupuesto en CI (carpeta con `src/` sin entrada, o más
+  líneas que su tope, falla). Subir un tope NO pide botón de Andres: lo pide la
+  revisión del PR, que exige mostrar qué parte no se podía reutilizar de core o
+  de un módulo, y que lo general se haya subido. **Otra cosa, y una EXCEPCIÓN,
+  es un cliente que NO USA la nueva arquitectura** (su asistente no parte de
+  las piezas comunes, se hace desde cero): eso se le pide a Andres con un botón
+  cuyo texto dice LITERALMENTE «NO VOY A USAR LA NUEVA ARQUITECTURA» para el
+  cliente X, con el porqué, el costo y cómo se deshace; están PROHIBIDAS las
+  formas ambiguas («flujo nuevo», «flujo propio», «adaptación»…). Su entrada en
+  `codigo-propio.json` lleva `"declaracion": "NO USA LA NUEVA ARQUITECTURA"` y
+  `autorizadoPor`, que la barrera exige. Tener código propio NO es no usar la
+  arquitectura. Las diez entradas de `codigo-propio.json` al 29/11/2026
+  (Bellido, Casa Bermejo, Q'Taco, Walisuma, el chat de NovuChat, la
+  redirección de Q'Taco y los cuatro rroca-*) son **excepciones de hecho**
+  marcadas «NO USA», SIN ese botón: lista cerrada en la barrera, sin subir su
+  tope, a migrar a piezas comunes o a pasar al caso de código propio (plan a
+  decidir por Andres). El armado de cada cliente vive en `Flujos/clientes/<tenant>/` e
+  incluye siempre el **núcleo común obligatorio** —sesión por
   `messages[0].from`, filtro de eventos, conteo, candado por hecho, rótulos de
   cobro, `NIEGA_IA`, aviso con botón, uso extendido, comercio no operativo,
   entrada verificada del receptor —verificador interno, `wabaIdEsperado` fijo,
@@ -211,7 +236,7 @@ Functions, consola y ensamblador).
   en CI rechaza las copias de core alteradas, con alcance parcial: ver
   `docs/arquitectura/tenants.md`). Lo general, con sus textos, sube a core o a un módulo común. Lo específico de un cliente (tratamiento, tono, calendario, catálogo, reglas comerciales) es un dato de su tenant; si es código y otro cliente lo necesita, se adjunta como sub-módulo del anfitrión, declarado en su PROPIO.md y probado por submodulos.test.ts: sin datos, secretos ni rutas compartidas entre tenants (`docs/arquitectura/submodulos.md`). Seguridad y
   protección valen para todos sin excepción. Los barridos comunes (uno por
-  tipo, que recorre los tenants) son la excepción declarada **a «flujo propio»**,
+  tipo, que recorre los tenants) son la excepción declarada **a «un armado por cliente»**,
   no a seguridad ni protección: cada iteración usa solo el número, la credencial
   y los datos de su tenant, sin estado compartido entre iteraciones. Nunca un texto ni
   un nombre de cliente en código común.
@@ -265,8 +290,9 @@ código.
 - Antes de dar algo por terminado, probarlo contra un teléfono real y
   reportar el resultado **real**, no el esperado.
 - **Nunca editar a mano el flujo de un cliente.** Se edita el JSON versionado y
-  se reaplica con `publicar-flujo.sh`. Cada cliente tiene su flujo propio (ver
-  «Flujo de cliente» en la regla de zonas; antecedente en `Analisis/20`).
+  se reaplica con `publicar-flujo.sh`. Su JSON se arma de piezas comunes y
+  datos, más el código propio declarado que el cliente requiera (ver «Flujo de
+  cliente» en la regla de zonas; antecedente en `Analisis/20`).
 - **Un cambio se aplica PREFERENTEMENTE A TODOS, y toda excepción se registra**
   (Andres, 24/09/2026; antes decía «a todos o a ninguno»). El motivo del cambio
   es que empezamos a sacar **productos empaquetados**: un cliente puede quedarse

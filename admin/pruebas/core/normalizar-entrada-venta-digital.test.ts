@@ -1,5 +1,5 @@
 /**
- * «NORMALIZAR ENTRADA» DE VENTA DIGITAL (`core/sin-agente/venta-digital/normalizar-entrada.js` y su copia de `experimental/venta-digital/src/nodos/`):
+ * «NORMALIZAR ENTRADA» DE VENTA DIGITAL (`core/sin-agente/venta-digital/normalizar-entrada.js`):
  *  - un mensaje `location` válido es conversación con `ubicacion: {lat, lng}`; si no es válido, `ubicacion: null` y sigue como «otro» (como siempre);
  *  - el `referral` publica `anuncioId`, `anuncioTitular` y `anuncioCuerpo`, recortados y saneados;
  *  - los campos nuevos existen SIEMPRE (vacíos o null): ningún consumidor que no los use cambia.
@@ -12,7 +12,7 @@ import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '../../../Flujos');
-const RUTAS = [join(RAIZ, 'src/core/sin-agente/venta-digital/normalizar-entrada.js'), join(RAIZ, 'experimental/venta-digital/src/nodos/normalizar-entrada.js')];
+const RUTAS = [join(RAIZ, 'src/core/sin-agente/venta-digital/normalizar-entrada.js')];
 type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const TENANT = {
@@ -146,7 +146,8 @@ for (const ruta of RUTAS) {
 }
 
 describe('el opt-in `aceptaUbicacion` no está declarado en los flujos que no lo piden', () => {
-  const FLUJOS = [join(RAIZ, 'clientes/casa-bermejo/casa-bermejo.json'), join(RAIZ, 'clientes/rroca-antonio/rroca-antonio.json'), join(RAIZ, 'clientes/rroca-ruben/rroca-ruben.json')];
+  // Antonio y Rubén (rroca-*) salieron el 29/11/2026 con el cliente.
+  const FLUJOS = [join(RAIZ, 'clientes/casa-bermejo/casa-bermejo.json')];
   for (const f of FLUJOS) {
     it(`${f.split('/').pop()}: ningún nodo declara \`aceptaUbicacion: true\` (el pin sigue siendo «otro»)`, () => {
       const flujo = JSON.parse(readFileSync(f, 'utf8')) as { nodes: { parameters?: { jsCode?: string } }[] };

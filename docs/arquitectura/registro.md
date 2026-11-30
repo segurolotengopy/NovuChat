@@ -48,7 +48,11 @@ cliente tiene su flujo en `Flujos/clientes/<tenant>/` (regla completa en
 `tenants.md`, «El flujo de un cliente»): piezas propias declaradas en
 `PROPIO.md` más el **núcleo común obligatorio**, que se incluye desde core y
 módulos y nunca se copia. Lo que el registro y sus pruebas siguen haciendo
-cumplir es lo común; lo propio entra por su declaración.
+cumplir es lo común; lo propio entra por su declaración. **Desde el 29/11/2026
+(Andres) se reutiliza al máximo:** el código propio no es el punto de partida;
+si el cliente lo requiere se declara con su motivo, con tope por cliente en
+`docs/arquitectura/codigo-propio.json` (`codigo-propio.test.ts`; regla en
+`CLAUDE.md`).
 
 - **Compuerta parcial:** `admin/pruebas/core/nucleo-comun.test.ts` compara byte
   a byte los `.js` de `Flujos/clientes/<tenant>/` contra el homónimo de
@@ -246,7 +250,7 @@ La lista cerrada de las carpetas de código de `Flujos/` y de lo que `fronteras.
 | `Flujos/src/core/` | Vigente | Core; `fronteras.test.ts` (raíz `Flujos/src/`) |
 | `Flujos/src/modulos/<m>/` | Vigente | Módulo `<m>`; `fronteras.test.ts` |
 | `Flujos/clientes/<tenant>/` | Vigente, destino de la migración | Flujo de cliente: piezas propias más el núcleo común incluido; `migrado.test.ts` y `nucleo-comun.test.ts`. Nada fuera de su carpeta puede incluirla |
-| `Flujos/experimental/<x>/` | **Transición**, se vacía con la migración | **Fuera de zonas y de `fronteras.test.ts`** (raíz no listada en `RAICES`). Solo flujos aún no mudados y los proveedores `venta-digital` y la parte de `comun-sin-agente` que importa de un módulo. Nada nuevo nace aquí: un flujo nuevo va directo a `Flujos/clientes/`. Se borra cuando el tablero de `migracion.md` no tenga filas `experimental/…` |
+| `Flujos/experimental/<x>/` | **Transición**, se vacía con la migración | **Fuera de zonas y de `fronteras.test.ts`** (raíz no listada en `RAICES`). Solo flujos aún no mudados y la parte de `comun-sin-agente` que importa de un módulo. Nada nuevo nace aquí: un flujo nuevo va directo a `Flujos/clientes/`. Se borra cuando el tablero de `migracion.md` no tenga filas `experimental/…` |
 | `Flujos/prompts/core/`, `modulos/` | Vigente, solo para lo que comparten dos flujos | Core o módulo, según `agentes.md`. No hay `prompts/tenants/*.vars`: los datos entran por la Consola (`Analisis/41`, «Enmiendas (C1)») |
 | `Flujos/prompts/reservas/` | Heredada | Prompt de reservas aún no repartido en capas |
 | `Flujos/manifiestos/`, `Flujos/*.json` | Salida de construcción | Se regeneran; no se editan a mano |

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { RAIZ_REPO, cargarFuente } from '../../core/fuente-vm';
 
 const P = cargarFuente<Record<string, any>>( // eslint-disable-line @typescript-eslint/no-explicit-any
-  [join(RAIZ_REPO, 'Flujos/experimental/venta-digital/src/carrito.js'), join(RAIZ_REPO, 'Flujos/src/modulos/pedidos/pedido-del-carrito.js')],
+  [join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital/carrito.js'), join(RAIZ_REPO, 'Flujos/src/modulos/pedidos/pedido-del-carrito.js')],
   ['pcLineasDelCarrito', 'pcEntregaDelCarrito', 'pcDecision', 'pcQrSoloAlCompletar', 'pcMercadoCoincide'],
 );
 type Fn = (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any

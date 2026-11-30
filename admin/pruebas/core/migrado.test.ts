@@ -44,9 +44,10 @@ describe('tablero de la migración: una fila por flujo de producción', () => {
     for (const f of filas) expect(['Rearquitectura', 'por asignar (Principal)'], f.json).toContain(f.dueno);
   });
 
-  it('los congelados (decisión D3 y captación mínima, 13/11/2026) son 5 y ninguno está mudado: se retiran en un PR aparte, no se mudan', () => {
+  it('los congelados (decisión D3 y captación mínima, 13/11/2026) son 3 y ninguno está mudado: se retiran en un PR aparte, no se mudan', () => {
+    // Eran 5 hasta el 29/11/2026: los dos de las doctoras se retiraron con la baja del cliente.
     const congelados = filas.filter((f) => f.clase === 'congelado');
-    expect(congelados).toHaveLength(5);
+    expect(congelados).toHaveLength(3);
     for (const f of congelados) expect(f.estado, f.json).toBe('pendiente');
   });
 });

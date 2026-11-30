@@ -1,6 +1,6 @@
 /**
  * VIGILANTE DE UX COMÚN (27/11/2026; estándar del asistente de venta v1.1, §3.1, §3.4, §4.3 y UX-5): sube a `admin/pruebas/core/` lo que hasta hoy vivía copiado
- * en `tenants/<t>/vigilante-ux.ts` (doctoras, rroca-*). Sin vocabulario de ningún comercio: mide la FORMA de lo que el cliente recibe.
+ * en `tenants/<t>/vigilante-ux.ts` (doctoras y rroca-*, retirados el 29/11/2026). Sin vocabulario de ningún comercio: mide la FORMA de lo que el cliente recibe.
  *
  *   3.1  párrafos de 2 oraciones como máximo, sin saltos triples ni espacios al borde (la partición es la de la pieza común `ctOraciones`);
  *   3.4  límites de WhatsApp: texto 4096, cuerpo interactivo 1024, botón 20 (3 botones como máximo), fila 24 con descripción 72 (10 filas como máximo) y ninguna clave `link`;

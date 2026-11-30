@@ -100,15 +100,9 @@ export const EXCEPCIONES_DE_BAJA: Record<string, ExcepcionDeBaja> = {
   'demo-a/demo-a-agendamiento.json': { hechos: ['reporte', 'confirma'], motivo: CON_AGENTE, dueno: 'Principal', vence: VENCE },
   'demo-b/demo-b-venta-cobro.json': { hechos: ['reporte', 'confirma'], motivo: CON_AGENTE, dueno: 'Principal', vence: VENCE },
   'novuchat-onboarding.json': { hechos: ['reporte', 'confirma'], motivo: CON_AGENTE, dueno: 'Principal', vence: VENCE },
-  'rroca-antonio/rroca-antonio.json': { hechos: ['confirma'], motivo: COPIA_DECLARADA, dueno: 'Rearquitectura (etapa 1)', vence: VENCE },
-  'rroca-ruben/rroca-ruben.json': { hechos: ['confirma'], motivo: COPIA_DECLARADA, dueno: 'Rearquitectura (etapa 1)', vence: VENCE },
-  'rroca-emma/rroca-emma.json': { hechos: ['reporte', 'confirma'], motivo: COPIA_DECLARADA, dueno: 'Rearquitectura (etapa 1)', vence: VENCE },
-  'rroca-evy/rroca-evy.json': { hechos: ['reporte', 'confirma'], motivo: COPIA_DECLARADA, dueno: 'Rearquitectura (etapa 1)', vence: VENCE },
-  'doctoras/doctoras.rroca-emma.json': { hechos: ['reporte', 'confirma'], motivo: COPIA_DECLARADA, dueno: 'Rearquitectura (etapa 1)', vence: VENCE },
-  'doctoras/doctoras.rroca-evy.json': { hechos: ['reporte', 'confirma'], motivo: COPIA_DECLARADA, dueno: 'Rearquitectura (etapa 1)', vence: VENCE },
 };
-/** Cuántos flujos tienen excepción hoy. SOLO BAJA: un flujo nuevo nace con la baja común. */
-export const TOPE_BAJA = 11;
+/** Cuántos flujos tienen excepción hoy. SOLO BAJA: un flujo nuevo nace con la baja común. 11 → 5 el 29/11/2026: retiro de los rroca-* y las doctoras (cliente dado de baja). */
+export const TOPE_BAJA = 5;
 
 const AAAA_MM_DD = /^\d{4}-\d{2}-\d{2}$/;
 

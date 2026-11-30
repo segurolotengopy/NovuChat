@@ -198,7 +198,8 @@ describe('M5: las dos expresiones declaradas de core', () => {
   it('la normalizada la llevan, con otro prefijo y el mismo literal, los flujos que la copiaron', () => {
     const atienden = flujosDeProduccion().map((a) => [a, leerFlujo(a)] as const).filter(([, f]) => atiendeCliente(f));
     const conNorm = atienden.filter(([, f]) => f.nodes.some((n) => String(n.parameters?.['jsCode'] ?? '').includes(`_NIEGA_IA = ${NORM};`)));
-    expect(conNorm.length).toBeGreaterThanOrEqual(9);
+    // 29/11/2026: de 9 a 3 al retirar los flujos rroca-* y doctoras (bajas); quedan casa-bermejo, chat-novuchat y walisuma.
+    expect(conNorm.length).toBeGreaterThanOrEqual(3);
     for (const [a, f] of conNorm) expect(fuenteDeNiegaIa(f, DECLARADAS, NORM), a).toBe('core');
   });
 

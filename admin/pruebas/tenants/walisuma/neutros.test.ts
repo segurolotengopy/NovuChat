@@ -1,6 +1,6 @@
 /**
- * LOS NODOS COMUNES NEUTROS de `Flujos/experimental/venta-digital/src/nodos/` (subidos desde la versión de «El Puente»). Cada diferencia respecto de esa versión está declarada aquí y se prueba:
- *   - `carga-de-entrada`, `config-del-negocio`, `puerta-del-turno`: IDÉNTICOS (huella fijada de los dos lados: si cualquiera cambia, la prueba obliga a decidir);
+ * LOS NODOS COMUNES NEUTROS de `Flujos/src/core/sin-agente/` (cuatro) y de `Flujos/src/modulos/venta-digital/nodos/` (`_comun` y `resumen-del-turno`) (subidos desde la versión de «El Puente»). Cada diferencia respecto de esa versión está declarada aquí y se prueba:
+ *   - `carga-de-entrada`, `config-del-negocio`, `puerta-del-turno`: eran IDÉNTICOS al origen (retirado el 29/11/2026 con el cliente); hoy se fija la huella del neutro;
  *   - `_comun`: la clave de la ficha sale del parámetro del tenant (`CN_TENANT.claveFicha`) y no es un valor del archivo;
  *   - `normalizar-entrada`: las seis llamadas a la librería del tenant (ficha, ids vistos, línea del cliente, normalización, riesgo y ventana de otro país) pasan por `CN_TENANT`;
  *   - `resumen-del-turno`: los tres bloques de reversión de la ficha de ese negocio se reemplazan por la reversión genérica (`revertirFicha` / `revertirSiFalloElPrincipal`).
@@ -14,9 +14,16 @@ import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-const FLUJOS = join(AQUI, '../../../../Flujos/experimental');
-const NEUTROS = join(FLUJOS, 'venta-digital/src/nodos');
-const ANTONIO = join(FLUJOS, '../clientes/rroca-antonio/src/nodos');
+const FLUJOS = join(AQUI, '../../../../Flujos');
+const NEUTROS = join(FLUJOS, 'src/modulos/venta-digital/nodos');
+// Los cuatro nodos neutros que antes tenían una copia en `experimental/venta-digital` (borrada en la Etapa 1a) viven en core; eran idénticos byte a byte.
+const NEUTRO_DE: Record<string, string> = {
+  'carga-de-entrada.js': join(FLUJOS, 'src/core/sin-agente/turno/carga-de-entrada.js'),
+  'puerta-del-turno.js': join(FLUJOS, 'src/core/sin-agente/turno/puerta-del-turno.js'),
+  'config-del-negocio.js': join(FLUJOS, 'src/core/sin-agente/venta-digital/config-del-negocio.js'),
+  'normalizar-entrada.js': join(FLUJOS, 'src/core/sin-agente/venta-digital/normalizar-entrada.js'),
+};
+const neutro = (a: string): string => NEUTRO_DE[a] ?? join(NEUTROS, a);
 const leer = (r: string): string => readFileSync(r, 'utf8');
 const huella = (t: string): string => createHash('sha256').update(t).digest('hex').slice(0, 16);
 
@@ -36,36 +43,27 @@ const HUELLAS: [string, string, string][] = [
   ['resumen-del-turno.js', '9ae08c2c8e443766', '08eea9fd84116169'],
 ];
 
-describe('huellas: lo que se subió y de dónde', () => {
-  for (const [archivo, origen, neutro] of HUELLAS) {
-    it(`${archivo}: el origen y el neutro son los declarados`, () => {
-      expect(huella(leer(join(ANTONIO, archivo)))).toBe(origen);
-      expect(huella(leer(join(NEUTROS, archivo)))).toBe(neutro);
+// El ORIGEN (los nodos de Antonio, rroca-antonio) se retiró el 29/11/2026 con el cliente (dado de baja el 23/11): su huella queda en la tabla como registro histórico y la comparación
+// contra él se quitó. La huella del NEUTRO sigue fijada: si cambia, la prueba obliga a decidir.
+describe('huellas: el neutro es el declarado', () => {
+  for (const [archivo, , huellaNeutro] of HUELLAS) {
+    it(`${archivo}: la huella del neutro es la declarada`, () => {
+      expect(huella(leer(neutro(archivo)))).toBe(huellaNeutro);
     });
   }
-  it('los tres idénticos lo son byte a byte', () => {
-    for (const a of ['carga-de-entrada.js', 'puerta-del-turno.js']) expect(leer(join(NEUTROS, a))).toBe(leer(join(ANTONIO, a)));
-  });
-  it('config-del-negocio.js: idéntico salvo la ubicación propia de Antonio (el enlace de Maps y la dirección de la Consola); la planilla del miniCRM es común', () => {
-    const antonio = leer(join(ANTONIO, 'config-del-negocio.js'))
-      .replace(/\/\/ El enlace de Google Maps de la Consola[^\n]*\nconst ENLACE_DE_MAPA[^\n]*\nconst enlaceDeMapa[^\n]*\n\n/, '')
-      .replace(/    \/\/ La ubicación \(02\/11\/2026\)[^\n]*\n    direccion:[^\n]*\n    direccionMaps:[^\n]*\n/, '')
-    // El neutro gana el interruptor de la ráfaga (26/11/2026); se quita para comparar con el origen.
-    const neutro = leer(join(NEUTROS, 'config-del-negocio.js'))
-      .replace(/    \/\/ INTERRUPTOR DE LA RAFAGA:[^\n]*\n    rafagaApagada: cuerpo\.rafagaApagada === true \? true : undefined,\n/, '')
-    expect(neutro).toBe(antonio);
-    expect(leer(join(NEUTROS, 'config-del-negocio.js'))).toContain('rafagaApagada: cuerpo.rafagaApagada === true ? true : undefined');
+  it('config-del-negocio.js: el neutro lleva el interruptor de la ráfaga', () => {
+    expect(leer(neutro('config-del-negocio.js'))).toContain('rafagaApagada: cuerpo.rafagaApagada === true ? true : undefined');
   });
 });
 
 describe('zona: nada de un cliente en la carpeta común', () => {
   const archivos = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? archivos(join(d, e.name)) : [join(d, e.name)]));
   const NOMBRES = /antonio|walisuma|rroca|dhermacore|bellido|q'?taco|platinum|m[eé]todo puente/i;
-  it('ningún archivo de venta-digital/src/ nombra a un cliente', () => {
-    for (const f of archivos(join(FLUJOS, 'venta-digital/src'))) expect(NOMBRES.test(leer(f)), f).toBe(false);
+  it('ningún archivo de src/modulos/venta-digital/ nombra a un cliente', () => {
+    for (const f of archivos(join(FLUJOS, 'src/modulos/venta-digital'))) expect(NOMBRES.test(leer(f)), f).toBe(false);
   });
   it('los nodos neutros no usan funciones ni constantes `ra*` / `RA_*` (son de un tenant)', () => {
-    for (const f of archivos(NEUTROS)) expect(/\bra[A-Z]\w*|\bRA_\w+/.test(leer(f)), f).toBe(false);
+    for (const f of [...archivos(NEUTROS), ...Object.values(NEUTRO_DE)]) expect(/\bra[A-Z]\w*|\bRA_\w+/.test(leer(f)), f).toBe(false);
   });
 });
 
@@ -116,7 +114,7 @@ describe('_comun: la clave de la ficha es un parámetro del tenant', () => {
 
 describe('normalizar-entrada y resumen-del-turno: lo que cambió respecto del origen', () => {
   it('normalizar: las llamadas a la librería del tenant pasan por CN_TENANT', () => {
-    const n = leer(join(NEUTROS, 'normalizar-entrada.js'));
+    const n = leer(neutro('normalizar-entrada.js'));
     for (const g of ['CN_TENANT.fichaVigente(', 'CN_TENANT.yaVisto(', 'CN_TENANT.lineaCliente(', 'CN_TENANT.esRiesgo(CN_TENANT.norm(', 'CN_TENANT.ventanaFueraDePaisMs']) expect(n.includes(g), g).toBe(true);
   });
   it('resumen: solo copia campos de nombre simple y solo si no salió nada (o el principal, según el campo)', () => {

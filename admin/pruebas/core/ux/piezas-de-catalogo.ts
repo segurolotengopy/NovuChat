@@ -74,12 +74,8 @@ export function piezasFaltantes(f: Flujo): string[] {
   return PIEZAS_COMUNES.filter((p) => !p.funciones.some((fn) => llama(codigo, fn))).map((p) => p.pieza);
 }
 
-const BAJA_RROCA = 'Dado de baja el 23/11/2026 (Rubén y sus subcuentas rroca-*): no se mide ni se publica; sus JSON siguen en el repositorio hasta su retiro.';
-/** Flujos de producción con cobro dados de baja: el estándar de venta no los mide mientras sigan en el repositorio. */
-export const DADOS_DE_BAJA: Record<string, ExcepcionConVencimiento> = {
-  'rroca-antonio.json': { motivo: BAJA_RROCA, vence: VENCE_MAXIMO },
-  'rroca-ruben.json': { motivo: BAJA_RROCA, vence: VENCE_MAXIMO },
-};
+/** Flujos de producción con cobro dados de baja: el estándar de venta no los mide mientras sigan en el repositorio. Vacío desde el 29/11/2026 (los de Rubén y Antonio se retiraron del repositorio). */
+export const DADOS_DE_BAJA: Record<string, ExcepcionConVencimiento> = {};
 
 /**
  * Flujos de venta que todavía NO usan las piezas comunes del catálogo. SOLO BAJA, con vencimiento. Cada uno nombra qué PR lo conecta o por qué no se migra aquí.

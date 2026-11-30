@@ -143,6 +143,8 @@ describe('argumentos (puros): un botón por tanda', () => {
   it('NEGATIVA: sin --linea, con una línea de 3 dígitos o sin --tenant no corre; el comercio excluido tampoco', () => {
     expect(problemas(['estado', '--proyecto', PROYECTO, '--tenant', 't-uno', '--campana', 'cmp-uno'])).toContain('falta --linea');
     expect(problemas(base({ ...m, linea: '123' }, 'estado', ['--campana', 'cmp-uno']))).toContain('4 dígitos');
+    expect(problemas(base({ ...m, linea: '123' }, 'estado', ['--campana', 'cmp-uno']))).toContain('id de la ruta (phone number id), no los del teléfono');
+    expect(S.USO).toContain('id de la ruta (phone number id), no del teléfono');
     expect(problemas(['estado', '--proyecto', PROYECTO, '--linea', '1234', '--campana', 'cmp-uno'])).toContain('falta --tenant');
     expect(problemas(base(m, 'estado', ['--campana', 'cmp-uno']), { NOVUCHAT_TENANTS_EXCLUIDOS: 't-uno' })).toContain('EXCLUIDO');
   });
