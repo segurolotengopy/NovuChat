@@ -208,9 +208,25 @@ PERMITIDOS='(00000000-0000-0000-0000-000000000000|1234567890123456|gemini-code-[
 # siguen disparando la regla.
 LINEAS_EXCLUIDAS='(uses: *[^ ]+@[0-9a-f]{40}|integrity: *sha[0-9]+-|resolved: *"?https://registry\.)'
 
+# Un MARCADOR no vuelve inocente la linea entera (incidente del 29/11/2026, PR #1181): un id real de 16 digitos escrito
+# al lado de `REEMPLAZAR_WABA_ID_<X>` paso sin aviso, porque `REEMPLAZAR` esta en PERMITIDOS y el filtro descarta la
+# LINEA completa. Ahora se BORRAN de la linea los marcadores (`REEMPLAZAR…`) y se vuelve a aplicar la regla al resto,
+# con PERMITIDOS sin `REEMPLAZAR`. El resto de PERMITIDOS sigue valiendo por linea, como antes (seguimiento: hacerlo por
+# coincidencia exige limpiar fixtures de pruebas; ver docs/arquitectura/saneo-por-coincidencia en la bitacora).
+PERMITIDOS_SIN_MARCADOR="${PERMITIDOS/|REEMPLAZAR|/|}"
+sin_permitidos() { # $1 = ERE de la regla; lee «archivo:linea:contenido» de grep -n por stdin
+  local ere="$1" linea contenido resto
+  while IFS= read -r linea; do
+    contenido="${linea#*:}"; contenido="${contenido#*:}"
+    resto="$(sed -E 's/REEMPLAZAR[A-Za-z0-9_<>-]*/ /g' <<<"$contenido")"
+    if grep -qE -- "$ere" <<<"$resto" && ! grep -qE -- "$PERMITIDOS_SIN_MARCADOR" <<<"$resto"; then printf '%s\n' "$linea"; fi
+  done
+  return 0
+}
+
 regla() { # $1 = nombre, $2 = ERE
   local nombre="$1" ere="$2" res
-  res="$(buscar_regex "$ere" | grep -vE "$LINEAS_EXCLUIDAS" | grep -vE "$PERMITIDOS" || true)"
+  res="$(buscar_regex "$ere" | grep -vE "$LINEAS_EXCLUIDAS" | sin_permitidos "$ere" || true)"
   if [[ -n "$res" ]]; then
     rojo "  ✗ ${nombre}"
     printf '%s\n' "$res" | sed 's/^/      /' | cut -c1-160
@@ -226,8 +242,8 @@ modo_patrones() {
   # IPv4 publica: se descartan privadas, loopback, enlace local y multicast.
   local ipv4_priv='(^|[^0-9])(0|10|127|169\.254|192\.168|172\.(1[6-9]|2[0-9]|3[01])|22[4-9]|23[0-9]|24[0-9]|25[0-5])\.'
   local res
-  res="$(buscar_regex '(^|[^0-9.])([0-9]{1,3}\.){3}[0-9]{1,3}([^0-9.]|$)' \
-        | grep -vE "$LINEAS_EXCLUIDAS" | grep -vE "$PERMITIDOS" | grep -vE "$ipv4_priv" || true)"
+  local ipv4='(^|[^0-9.])([0-9]{1,3}\.){3}[0-9]{1,3}([^0-9.]|$)'
+  res="$(buscar_regex "$ipv4" | grep -vE "$LINEAS_EXCLUIDAS" | sin_permitidos "$ipv4" | grep -vE "$ipv4_priv" || true)"
   if [[ -n "$res" ]]; then
     rojo "  ✗ direccion IPv4 publica"
     printf '%s\n' "$res" | sed 's/^/      /' | cut -c1-160
