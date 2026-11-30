@@ -2,7 +2,7 @@
  * CONDICIÓN GENERAL DEL SISTEMA (Andres, 07/11/2026): un comprobante que no cuadra le dice al cliente TODAS sus diferencias, el destinatario primero, en TODOS los flujos con cobro (no solo Rubén).
  * Se prueba NEGANDO: ningún flujo muestra una sola diferencia cuando el servidor trae varias, ni copia lo leído del comprobante, ni dice «pago acreditado/verificado/simulado».
  *
- *   A. La base común (`venta-digital/src/diferencias.js`): orden, sin repetidos, sin inventar, sin lo leído.
+ *   A. La base común (`src/modulos/venta-digital/diferencias.js`): orden, sin repetidos, sin inventar, sin lo leído.
  *   B. El flujo de Rubén (el primero en adoptarla; los demás flujos de venta la adoptan después, en su propia rama): con `motivos[]` de varias diferencias, el mensaje al cliente las nombra todas.
  */
 import { join } from 'node:path';
@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { cargarFuente } from './core/fuente-vm';
 import * as ruben from './tenants/rroca-ruben/mundo';
 
-const COMUN = join(__dirname, '../../Flujos/experimental/venta-digital/src');
+const COMUN = join(__dirname, '../../Flujos/src/modulos/venta-digital');
 type F = (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const CD = cargarFuente<Record<string, any>>([join(COMUN, 'cobro.js'), join(COMUN, 'diferencias.js')], ['cdDiferenciasDe', 'cdDiferenciaParaElTexto', 'cdFraseDeDiferencias', 'cdFrasesDeMotivos', 'cbDiferencia']); // eslint-disable-line @typescript-eslint/no-explicit-any
 const cd = (n: string): F => CD[n] as F;

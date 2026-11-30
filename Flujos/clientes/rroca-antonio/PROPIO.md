@@ -12,8 +12,8 @@ Armado: `node Flujos/clientes/rroca-antonio/construir.mjs` escribe `rroca-antoni
 | Mensajes de WhatsApp: texto, botones, lista, `cta_url`, `cmContactoConBoton` | `Flujos/src/core/sin-agente/mensajes.js` (paquete `mensajes`, solo en «Armar mensajes») |
 | Cadena de envío: ¿Enviar de verdad?, Enviar a WhatsApp (lote de 1, 1,5 s), respaldo en texto, reporte saliente | `Flujos/src/core/sin-agente/envio.mjs`, `injertar()` desde `construir.mjs` |
 | Armador (plantilla + código → JSON, `--verificar`) | `Flujos/src/core/sin-agente/construir.mjs` (`leerProyecto`, `armarVariante`) |
-| El Gmail del cliente tras una venta confirmada (`vg*`: `vgExtraerGmail`, `vgEsGmail`; solo `@gmail.com`) | `Flujos/experimental/venta-digital/src/gmail.js` (base común, incluida desde su fuente en `CONFIG.librerias`; prueba `admin/pruebas/venta-digital-gmail.test.ts`) |
-| Cobro (`cb*`), avisos (`av*`) y el motor de la conversación antes de las opciones (`vd*`) | `Flujos/experimental/venta-digital/src/{cobro,avisos,conversacion}.js` (base común de las ventas digitales; contrato en su `LEEME.md`), librerías de «Decidir turno», «Armar mensajes», «Resumen del turno» y los demás nodos `todo` |
+| El Gmail del cliente tras una venta confirmada (`vg*`: `vgExtraerGmail`, `vgEsGmail`; solo `@gmail.com`) | `Flujos/src/modulos/venta-digital/gmail.js` (base común, incluida desde su fuente en `CONFIG.librerias`; prueba `admin/pruebas/venta-digital-gmail.test.ts`) |
+| Cobro (`cb*`), avisos (`av*`) y el motor de la conversación antes de las opciones (`vd*`) | `Flujos/src/modulos/venta-digital/{cobro,avisos,conversacion}.js` (base común de las ventas digitales; contrato en su `LEEME.md`), librerías de «Decidir turno», «Armar mensajes», «Resumen del turno» y los demás nodos `todo` |
 | No repetir el mismo texto (`ct*`: hash, alternas, `ctRecordarEnviado`) y la pregunta pendiente con su «Sí»/«No» suelto (`ctInterpretarSiNo`, `ctRecordarPreguntas`, `ctNotaRespuesta`…) | `Flujos/src/core/texto/no-repetir.js` y `pregunta-pendiente.js`, librerías, **byte a byte** |
 | Reglas del task runner de n8n sobre las referencias `$('…')` (`problemasDeReferencias`) | `rroca-ruben/construir.mjs`, **importada** (no copiada) en las guardias; sin excepciones desde la fase 2 (cero hallazgos) |
 | Preparar transcripción (audio → texto, tope de 5 minutos) | `Flujos/src/core/medios/preparar-transcripcion.js`, paquete `m-transcripcion`, **byte a byte** |
@@ -41,7 +41,7 @@ Origen: `chat-novuchat` o `venta-minima`, **no `rroca-ruben`**. Cada hueco tiene
 
 ### Cobro y avisos: ya NO son huecos de Antonio (rehecho, fase 1)
 
-`src/lib/cobro.js` y `src/lib/avisos.js` (copias de `venta-minima` declaradas en el PR-B) **se borraron**: el flujo incluye `venta-digital/src/cobro.js` y `avisos.js`, cuyo cuerpo es idéntico al de las copias (la cabecera es neutra). La suite `huecos-cobro.test.ts` sigue exigiendo, declaración por declaración y con el hash fijado, que la base común sea idéntica a su origen (`venta-minima`, rama #519), y que no haya declaraciones de más; así la guardia cubre lo mismo que cubría. Además `admin/pruebas/venta-digital-base.test.ts` (del agente de la base) exige «cabecera + cuerpo común» para las copias de Rubén.
+`src/lib/cobro.js` y `src/lib/avisos.js` (copias de `venta-minima` declaradas en el PR-B) **se borraron**: el flujo incluye `Flujos/src/modulos/venta-digital/cobro.js` y `avisos.js`, cuyo cuerpo es idéntico al de las copias (la cabecera es neutra). La suite `huecos-cobro.test.ts` sigue exigiendo, declaración por declaración y con el hash fijado, que la base común sea idéntica a su origen (`venta-minima`, rama #519), y que no haya declaraciones de más; así la guardia cubre lo mismo que cubría. Además `admin/pruebas/venta-digital-base.test.ts` (del agente de la base) exige «cabecera + cuerpo común» para las copias de Rubén.
 
 | Pieza | Origen | Qué se compara |
 |---|---|---|

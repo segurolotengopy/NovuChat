@@ -235,7 +235,7 @@ fallida: responde solo.
   lee de «Config del negocio» (`$('Config del negocio').first().json.rafagaApagada`, la respuesta del servidor ya mezclada por el flujo). Es el único
   interruptor que se mueve sin tocar el JSON; cada PR de flujo prueba que su «Config del negocio» lo conserva. **Quién lo emite (estado con #1135):** los tres nodos comunes de core copian la clave de la
   respuesta del servidor, solo con `true` exacto y respuesta 200: `core/config-del-negocio.js` (Demo A, `novuchat-onboarding` y la variante de `bellido-agendamiento`),
-  `core/captacion/config-del-negocio.js` y `core/sin-agente/venta-digital/config-del-negocio.js` (Walisuma y Casa Bermejo, con su copia en `experimental/venta-digital`). Demo B
+  `core/captacion/config-del-negocio.js` y `core/sin-agente/venta-digital/config-del-negocio.js` (Walisuma y Casa Bermejo; la copia de `experimental/venta-digital` se borró en la Etapa 1a). Demo B
   (#1125, `core/venta/config-del-negocio.js`) y Bellido Agenda mínima (#1127, `agenda-minima/src/nodos/config-del-negocio.js`) lo propagan en sus ramas.
   **Q'Taco y el chat de NovuChat (PR `flujos/rafaga-apagada-qtaco-chat`, sin publicar):** sus «Config del negocio» PROPIAS (`Flujos/clientes/venta-minima/src/nodos/config-del-negocio.js` y `Flujos/clientes/novuchat/src/nodos/config-del-negocio.js`)
   ahora copian `rafagaApagada`, solo con `true` exacto y respuesta 200 (`admin/pruebas/core/rafaga-apagada-qtaco-chat.test.ts`, con mutación). **Q'Taco todavía no lleva la pieza de ráfagas** (ningún nodo de ráfaga en sus JSON): la clave queda lista para cuando la adopte; adoptarla
