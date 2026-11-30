@@ -29,10 +29,13 @@
  */
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { CELDAS_DE_CAMPANA, validarBloqueCampana } from './salientes-logica.mjs';
 
 const CABECERA_CLAVE = ['X', 'N8N', 'API', 'KEY'].join('-'); // armada así para que el detector de secretos no confunda el NOMBRE de la cabecera
 const NOMBRE_TEMPORAL = 'TEMPORAL lectura miniCRM campaña (borrar)';
 const NODO_LECTURA = 'Leer';
+const NODO_CALCULO = 'Calcular';
+const NODO_ESCRITURA = 'Escribir';
 const ESPERA_MS = 60_000;
 const SONDEO_MS = 5000;
 const MAXIMO_ESPERA_MS = 150_000;
@@ -182,21 +185,23 @@ export function filasDeLaRespuesta(items, columnas) {
 }
 
 /**
- * El lector real. Devuelve `leerFilasDelMiniCrm()`.
+ * El corredor común del flujo temporal (lo usan el lector y el escritor): busca el flujo vivo, crea el temporal que arma `armarFlujo`,
+ * lo activa, espera su ejecución y devuelve lo que `interpretar` saque de ella; borra ejecuciones y flujo pase lo que pase.
+ * `armarFlujo(config, nombreTemporal, arg)` y `interpretar(ejecucion, arg)`; `arg` es lo que se le pasa a la función devuelta (el escritor,
+ * sus celdas). `nombreBase` es el prefijo del nombre del temporal (el sufijo aleatorio lo agrega el corredor).
  * `deps` (se inyectan en las pruebas): `fetch`, `leerEnv(ruta)`, `aleatorio()`, `esperar(ms)`, `sondeoMs`, `maximoEsperaMs`, `aviso(texto)`, `proceso` (con `on`, `off`, `exit`).
  * `estado.limpiezaFallida` queda en true si el flujo temporal no se pudo borrar: la corrida debe terminar con 3.
  */
-export function crearLectorDeMiniCrmN8n({ envFile, nombreFlujo, crm, entorno }, deps = {}) {
+function crearCorredorN8n({ envFile, nombreFlujo, entorno, nombreBase, armarFlujo, interpretar }, deps = {}) {
   const f = deps.fetch ?? fetch;
   const aleatorio = deps.aleatorio ?? ((n) => randomBytes(n).toString('hex'));
   const esperar = deps.esperar ?? ((ms) => new Promise((r) => { setTimeout(r, ms); }));
   const aviso = deps.aviso ?? (() => {});
   const proceso = deps.proceso ?? process;
-  const { columnas, ultima, fila } = columnasDelCrm(crm);
   if (typeof nombreFlujo !== 'string' || nombreFlujo === '') throw falla('sin-nombre-de-flujo', 'falta el nombre del flujo vivo');
   const estado = { limpiezaFallida: false };
 
-  async function leerFilasDelMiniCrm() {
+  async function leerFilasDelMiniCrm(arg) {
     const env = (deps.leerEnv ?? ((r) => leerEnv(r)))(envFile);
     // Antes de cualquier llamada a n8n: el .env tiene que ser del mismo entorno que --proyecto.
     const mismoEntorno = comprobarEntornoDeN8n(entorno, env);
@@ -234,8 +239,8 @@ export function crearLectorDeMiniCrmN8n({ envFile, nombreFlujo, crm, entorno }, 
     // El nombre es ÚNICO por corrida: si la creación
     // queda en duda (la señal llegó durante el POST), se borra por nombre; y si la limpieza falla, el sufijo permite borrarlo a mano.
     const sufijo = aleatorio(4);
-    const nombreTemporal = `${NOMBRE_TEMPORAL} ${sufijo}`;
-    const flujo = flujoTemporal({ ...config, fila, ultima, nombre: nombreTemporal });
+    const nombreTemporal = `${nombreBase} ${sufijo}`;
+    const flujo = armarFlujo(config, nombreTemporal, arg);
     let id = null;
     let creacion = null;
     let creacionIncierta = false;
@@ -290,7 +295,7 @@ export function crearLectorDeMiniCrmN8n({ envFile, nombreFlujo, crm, entorno }, 
       if (id) { const idLocal = id; id = null; await desactivar(idLocal); await esperarSinEnCurso(idLocal); const ejecuciones = await borrarEjecuciones(idLocal); borrado = (await eliminar(idLocal)) && ejecuciones; } else if (creacionIncierta) borrado = await borrarPorNombre();
       if (!borrado) {
         estado.limpiezaFallida = true;
-        aviso(`NO se pudo borrar el flujo temporal «${NOMBRE_TEMPORAL}» con el sufijo «${sufijo}»: búsquelo por ese nombre y bórrelo a mano en n8n (si quedó vivo, lee la hoja cada minuto y guarda la ejecución con los datos de los contactos: borre también sus ejecuciones).`);
+        aviso(`NO se pudo borrar el flujo temporal «${nombreBase}» con el sufijo «${sufijo}»: búsquelo por ese nombre y bórrelo a mano en n8n (si quedó vivo, lee la hoja cada minuto y guarda la ejecución con los datos de los contactos: borre también sus ejecuciones).`);
       }
     };
     // Una sola limpieza por lectura: el oyente de la corrida, el de este lector y el `finally` esperan la MISMA.
@@ -334,7 +339,7 @@ export function crearLectorDeMiniCrmN8n({ envFile, nombreFlujo, crm, entorno }, 
           const ok = lista.find((x) => x?.status === 'success');
           if (ok) leida = ok;
         }
-        return filasDeLaRespuesta(cuerpoDeLaEjecucion(leida), columnas);
+        return interpretar(leida, arg);
       } finally {
         // Las ejecuciones guardadas llevan la hoja: se borran SIEMPRE, también si el parseo o la espera fallaron.
         if (id && !(await borrarEjecuciones(id))) {
@@ -354,4 +359,152 @@ export function crearLectorDeMiniCrmN8n({ envFile, nombreFlujo, crm, entorno }, 
   leerFilasDelMiniCrm.estado = estado;
   leerFilasDelMiniCrm.limpiar = () => Promise.resolve();
   return leerFilasDelMiniCrm;
+}
+
+/**
+ * El lector real. Devuelve `leerFilasDelMiniCrm()` (con `.estado` y `.limpiar`, ver `crearCorredorN8n`).
+ */
+export function crearLectorDeMiniCrmN8n({ envFile, nombreFlujo, crm, entorno }, deps = {}) {
+  const { columnas, ultima, fila } = columnasDelCrm(crm);
+  return crearCorredorN8n({
+    envFile, nombreFlujo, entorno, nombreBase: NOMBRE_TEMPORAL,
+    armarFlujo: (config, nombre) => flujoTemporal({ ...config, fila, ultima, nombre }),
+    interpretar: (leida) => filasDeLaRespuesta(cuerpoDeLaEjecucion(leida), columnas),
+  }, deps);
+}
+
+// ===========================================================================
+// ESCRITURA DE LOS RESULTADOS DE LA CAMPAÑA EN LA HOJA (columnas O a R)
+// ===========================================================================
+const NOMBRE_TEMPORAL_ESCRITURA = 'TEMPORAL escritura miniCRM campaña (borrar)';
+const CLAVES_DE_CELDA = Object.keys(CELDAS_DE_CAMPANA);
+
+/**
+ * El cálculo de la escritura, PURO y AUTOCONTENIDO (no usa nada de afuera): el nodo Code del flujo temporal lleva el texto de esta misma
+ * función (`planDeEscritura.toString()`), así que lo que prueba la suite es lo que corre en n8n.
+ *   filas   las filas leídas de la hoja (un ítem por fila, claves = títulos, más `row_number`).
+ *   celdas  `[{ telefono, fechaEnvio, resultado, fechaRespuesta, nombre }]` de `celdasDeCampana`.
+ *   cfg     { telefono: <título>, titulos: {fechaEnvio, resultado, fechaRespuesta, nombre}, campanaId, respuestas: [<textos Sí/No>], noPisar: [<textos Pendiente/Sin respuesta>] }
+ * Devuelve `{ cambios, telefonosConFila }`: un cambio por FILA de un teléfono de la campaña (TODAS las filas del teléfono), con `row_number` y
+ * SOLO los títulos de las cuatro columnas de la campaña: nunca otra columna. Un teléfono que no está en las celdas no se toca. Una fila que
+ * ya tiene la respuesta de ESTA campaña («Sí»/«No», escrita por el chat al momento) no se baja a «Pendiente» ni a «Sin respuesta».
+ * Lanza `hoja-vacia`, `encabezados` (si falta el título del teléfono o de alguna columna de la campaña) o `sin-row-number`.
+ */
+export function planDeEscritura(filas, celdas, cfg) {
+  const norm = (v) => String(v === undefined || v === null ? '' : v).trim().replace(/^\+/, '');
+  if (!Array.isArray(filas) || filas.length === 0) throw new Error('hoja-vacia');
+  const claves = ['fechaEnvio', 'resultado', 'fechaRespuesta', 'nombre'];
+  for (const t of [cfg.telefono, ...claves.map((k) => cfg.titulos[k])]) {
+    if (!Object.prototype.hasOwnProperty.call(filas[0], t)) throw new Error('encabezados');
+  }
+  const porTelefono = new Map();
+  for (const c of celdas) porTelefono.set(norm(c.telefono), c);
+  const cambios = [];
+  const conFila = new Set();
+  for (const f of filas) {
+    const tel = norm(f[cfg.telefono]);
+    const c = tel === '' ? undefined : porTelefono.get(tel);
+    if (c === undefined) continue;
+    const fila = Number(f.row_number);
+    if (!Number.isInteger(fila) || fila < 1) throw new Error('sin-row-number');
+    conFila.add(tel);
+    const protegida = f[cfg.titulos.nombre] === cfg.campanaId && cfg.respuestas.includes(f[cfg.titulos.resultado]) && cfg.noPisar.includes(c.resultado);
+    const cambio = { row_number: fila };
+    for (const k of claves) {
+      if (protegida && (k === 'resultado' || k === 'fechaRespuesta')) continue;
+      if (typeof c[k] === 'string') cambio[cfg.titulos[k]] = c[k];
+    }
+    if (Object.keys(cambio).length > 1) cambios.push(cambio);
+  }
+  return { cambios, telefonosConFila: conFila.size };
+}
+
+/** Del mapa `crm`: el bloque validado de la campaña, la columna del teléfono, la fila de encabezados y la última columna a leer (la R). */
+export function columnasDeEscritura(crm) {
+  const bloque = validarBloqueCampana(crm?.campanaSaliente);
+  const tel = crm?.columnas?.telefono;
+  if (typeof tel?.titulo !== 'string' || tel.titulo === '' || !/^[A-Z]$/.test(tel?.letra ?? '')) throw falla('crm-incompleto', 'el mapa crm no trae la columna del teléfono');
+  if (!Number.isInteger(crm.filaEncabezados) || crm.filaEncabezados < 1) throw falla('crm-incompleto', 'el mapa crm no trae la fila de encabezados');
+  // Ninguna columna del miniCRM comparte letra o título con las de la campaña: no se pisa una columna del chat.
+  const propias = new Set(CLAVES_DE_CELDA.map((k) => bloque.columnas[k].letra));
+  const titulosPropios = new Set(CLAVES_DE_CELDA.map((k) => bloque.columnas[k].titulo));
+  for (const c of Object.values(crm.columnas ?? {})) {
+    if (propias.has(c?.letra) || titulosPropios.has(c?.titulo)) throw falla('bloque-campana-invalido', 'una columna del miniCRM choca con las de la campaña');
+  }
+  const titulos = Object.fromEntries(CLAVES_DE_CELDA.map((k) => [k, bloque.columnas[k].titulo]));
+  return { bloque, titulos, telefono: tel.titulo, fila: crm.filaEncabezados, ultima: 'R' };
+}
+
+/**
+ * El flujo temporal de escritura: Schedule (cada minuto) -> Sheets read (`A<fila>:R`, con `row_number`) -> Code (`planDeEscritura`; las celdas de la
+ * campaña van EN el código, nunca en un webhook) -> Sheets update por `row_number`. Solo escribe los cuatro títulos que emite el Code. Sin webhook.
+ * ESTE FLUJO NO SE HA EJECUTADO CONTRA n8n real: `locationDefine`, `cellFormat` y la actualización por `row_number` son parámetros del nodo 4.7 que se
+ * verifican en el ensayo con botón de Andres. Las celdas (teléfonos) quedan en el flujo y en la ejecución guardada hasta que el script los borra.
+ */
+export function flujoTemporalDeEscritura({ planillaId, hoja, credencial, fila, ultima, nombre = NOMBRE_TEMPORAL_ESCRITURA, celdas, cfg }) {
+  const documento = { __rl: true, mode: 'id', value: planillaId };
+  const pestana = { __rl: true, mode: 'name', value: hoja };
+  const codigo = `const plan = ${planDeEscritura.toString()};\nconst celdas = ${JSON.stringify(celdas)};\nconst cfg = ${JSON.stringify(cfg)};\n`
+    + 'const filas = $input.all().map((i) => i.json);\nreturn plan(filas, celdas, cfg).cambios.map((json) => ({ json }));';
+  return {
+    name: nombre,
+    nodes: [
+      { id: 'cada-minuto', name: 'Cada minuto', type: 'n8n-nodes-base.scheduleTrigger', typeVersion: 1.2, position: [0, 0], parameters: { rule: { interval: [{ field: 'minutes', minutesInterval: 1 }] } } },
+      {
+        id: 'leer', name: NODO_LECTURA, type: 'n8n-nodes-base.googleSheets', typeVersion: 4.7, position: [240, 0], credentials: { googleApi: credencial },
+        parameters: {
+          authentication: 'serviceAccount', resource: 'sheet', operation: 'read', documentId: documento, sheetName: pestana,
+          options: {
+            dataLocationOnSheet: { values: { rangeDefinition: 'specifyRangeA1', range: `A${fila}:${ultima}` } },
+            outputFormatting: { values: { general: 'FORMATTED_VALUE', date: 'FORMATTED_STRING' } },
+          },
+        },
+      },
+      { id: 'calcular', name: NODO_CALCULO, type: 'n8n-nodes-base.code', typeVersion: 2, position: [480, 0], parameters: { mode: 'runOnceForAllItems', language: 'javaScript', jsCode: codigo } },
+      {
+        id: 'escribir', name: NODO_ESCRITURA, type: 'n8n-nodes-base.googleSheets', typeVersion: 4.7, position: [720, 0], credentials: { googleApi: credencial },
+        parameters: {
+          authentication: 'serviceAccount', resource: 'sheet', operation: 'update', documentId: documento, sheetName: pestana,
+          columns: { mappingMode: 'autoMapInputData', value: {}, matchingColumns: ['row_number'], schema: [], attemptToConvertTypes: false, convertFieldsToString: false },
+          options: { locationDefine: { values: { headerRow: fila, firstDataRow: fila + 1 } }, cellFormat: 'RAW' },
+        },
+      },
+    ],
+    connections: {
+      'Cada minuto': { main: [[{ node: NODO_LECTURA, type: 'main', index: 0 }]] },
+      [NODO_LECTURA]: { main: [[{ node: NODO_CALCULO, type: 'main', index: 0 }]] },
+      [NODO_CALCULO]: { main: [[{ node: NODO_ESCRITURA, type: 'main', index: 0 }]] },
+    },
+    settings: { executionOrder: 'v1', saveDataErrorExecution: 'all', saveDataSuccessExecution: 'all', saveManualExecutions: false, saveExecutionProgress: false },
+  };
+}
+
+/** El resumen de una ejecución de escritura (sin datos de la hoja): `{ filasEscritas, telefonosConFila, telefonosSinFila }`. Lanza si falta la salida de algún nodo. */
+export function resumenDeEscritura(ejecucion, celdas, cfg) {
+  const datos = datosDeLaEjecucion(ejecucion);
+  if (datos === null && typeof ejecucion?.data === 'string') throw falla('n8n-ejecucion-ilegible', 'los datos de la ejecución no son JSON');
+  const corrida = datos?.resultData?.runData;
+  const hoja = corrida?.[NODO_LECTURA]?.[0]?.data?.main?.[0];
+  if (!Array.isArray(hoja) || hoja.length === 0) throw falla('hoja-vacia', 'la hoja no devolvió filas');
+  const calculadas = corrida?.[NODO_CALCULO]?.[0]?.data?.main?.[0];
+  if (!Array.isArray(calculadas)) throw falla('n8n-ejecucion-sin-datos', 'la ejecución no trae la salida del nodo de cálculo');
+  const { telefonosConFila } = planDeEscritura(hoja.map((i) => i?.json ?? {}), celdas, cfg);
+  const distintos = new Set(celdas.map((c) => String(c.telefono).trim().replace(/^\+/, ''))).size;
+  return { filasEscritas: calculadas.length, telefonosConFila, telefonosSinFila: Math.max(0, distintos - telefonosConFila) };
+}
+
+/**
+ * El escritor real. Devuelve `escribirResultadosEnN8n({ celdas, campanaId })` (con `.estado` y `.limpiar`, como el lector). Mismo corredor, mismas
+ * salvaguardas (entorno, https, un solo flujo vivo, misma credencial `googleApi` del flujo vivo, borrado de ejecuciones y flujo). Lanza al crearlo si el
+ * mapa no trae el bloque `campanaSaliente` (quien lo llama decide no escribir). Una celda ausente no se toca; `''` vacía la celda.
+ */
+export function crearEscritorDeMiniCrmN8n({ envFile, nombreFlujo, crm, entorno }, deps = {}) {
+  const { bloque, titulos, telefono, fila, ultima } = columnasDeEscritura(crm);
+  const R = bloque.resultados;
+  const cfgDe = (campanaId) => ({ telefono, titulos, campanaId, respuestas: [R.si, R.no], noPisar: [R.sinRespuesta, R.pendiente] });
+  return crearCorredorN8n({
+    envFile, nombreFlujo, entorno, nombreBase: NOMBRE_TEMPORAL_ESCRITURA,
+    armarFlujo: (config, nombre, arg) => flujoTemporalDeEscritura({ ...config, fila, ultima, nombre, celdas: arg.celdas, cfg: cfgDe(arg.campanaId) }),
+    interpretar: (ejecucion, arg) => resumenDeEscritura(ejecucion, arg.celdas, cfgDe(arg.campanaId)),
+  }, deps);
 }
