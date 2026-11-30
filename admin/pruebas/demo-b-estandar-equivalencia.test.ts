@@ -69,9 +69,9 @@ const AFIRMA_PAGO = /(pago|cobro|transferencia|dep[oó]sito)\s+(\S+\s+){0,3}(acr
 const DICE_SIMULADO = /(simulad|simulacr|demostraci[oó]n|\bdemo\b|no\s+cobra)/i;
 
 describe('El Demo B de ahora contra el de antes (copia congelada de origin/main): el cobro simulado no cambia', () => {
-  it('los dos flujos son los que se dice: 97 nodos antes, 100 ahora (+2 autorizados por Andres el 28/11/2026; +1 «Menú por código», B2 29/11/2026, que sin el dato `menu` no actúa)', () => {
+  it('los dos flujos son los que se dice: 97 nodos antes, 106 ahora (+2 autorizados por Andres el 28/11/2026; +1 «Menú por código», B2 29/11/2026, que sin el dato `menu` no actúa; +6 −1 de la entrada del receptor)', () => {
     expect(ANTES_F.nodes.length).toBe(97);
-    // 99 + la entrada por el receptor (29/11/2026): −1 el WhatsApp Trigger, +6 la entrada verificada, +1 el adaptador «Evento del receptor» = 105; +1 «Menú por código» (B2, 29/11/2026) = 106. El recorrido de abajo entra por ella.
+    // 100 + la entrada por el receptor (29/11/2026): −1 el WhatsApp Trigger, +6 la entrada verificada, +1 el adaptador «Evento del receptor» = 106. El recorrido de abajo entra por ella.
     expect(AHORA_F.nodes.length).toBe(106);
     expect(AHORA_F.nodes.some((n) => n.name === 'Menú por código')).toBe(true);
     expect(AHORA_F.nodes.some((n) => /whatsAppTrigger/i.test(String(n.type)))).toBe(false);

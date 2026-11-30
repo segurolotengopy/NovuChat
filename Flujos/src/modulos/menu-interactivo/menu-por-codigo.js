@@ -35,6 +35,11 @@ const MI_TOQUE_VIEJO = 'Esa opción ya no está en el menú. Elige una de estas.
 const MI_TEXTO_RECEPCION = 'Te paso con una persona del equipo. Toca el botón para escribirle directo.';
 const MI_TEXTO_SIN_COBRO = 'Por este chat no puedo mostrarte el cobro ahora. Toca el botón para escribirle directo a una persona del equipo.';
 
+// «SOLO SE OFRECE LO QUE SE CUMPLE» (B3a, 29/11/2026): el texto de una fila `recepcion` sale ANTES de que se intente el aviso, y el aviso sale
+// UNA vez por telefono cada 24 h; en el segundo toque (o si Meta lo rechaza) no hay aviso. Por eso ese texto NUNCA anuncia que se aviso a nadie
+// ni que alguien escribira, llamara o atendera: solo ofrece el boton para escribir directo (como `Procesar respuesta` con una transferencia
+// repetida). Un dato que lo anuncia no se acepta. Lineal: alternativas sin cuantificadores anidados.
+const MI_ANUNCIA_AVISO = /(?<![\p{L}])(?:avis[eé]|avisamos|avisaremos|avisar[eé]|avisado|notifiqu[eé]|notificamos|notificado|(?:te|le)\s+(?:van\s+a\s+|vamos\s+a\s+|va\s+a\s+)?(?:contactar|llamar|escribir|atender)(?:[aá]n?|emos|[eé])?(?![\p{L}])|te\s+(?:contacta|llama|escribe|atiende)(?:r[aá]n?)?(?![\p{L}])|est[aá]n?\s+al\s+tanto|se\s+comunicar[aá]n?|te\s+atenderemos|muy\s+pronto|en\s+breve)/iu;
 const miTextoDe = (v) => (typeof v === 'string' ? v.trim() : '');
 
 // El dato tal como llega: un objeto, o el TEXTO JSON que escribe el armado. Lo que no se entiende es `undefined`; lo ausente, `null`.
@@ -76,6 +81,7 @@ function miValidar(dato) {
     const x = f.texto === undefined ? '' : (typeof f.texto === 'string' ? f.texto.trim() : null);
     if (x === null || x.length > 1024) return mal(n + ': texto de mas de 1024 o que no es texto');
     if (f.accion === 'responder' && x === '') return mal(n + ': la accion responder necesita texto');
+    if (f.accion === 'recepcion' && MI_ANUNCIA_AVISO.test(x)) return mal(n + ': el texto de recepcion anuncia un aviso o un contacto que el flujo no garantiza');
     let campos = null;
     if (f.accion === 'cobro') {
       campos = cdCampos(f.campos);

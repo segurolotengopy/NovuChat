@@ -267,10 +267,11 @@ describe('núcleo común: «Normalizar entrada» y «Config del negocio» de ven
 /** Los flujos que NO se tocan (decisión de Andres): `bellido-agendamiento.json`, el onboarding y captación mínima. (Las doctoras se retiraron el 29/11/2026.) */
 const CONGELADOS = [/^bellido-agendamiento\.json$/, /^novuchat-onboarding\.json$/, /^experimental\/captacion-minima\//];
 const esCongelado = (ruta: string): boolean => CONGELADOS.some((r) => r.test(ruta));
-/** Los 15 JSON con agente que hoy lo llevan (los flujos de cliente con sus variantes de prueba y de ensayo, y los dos demos). Eran 25 hasta el retiro de los rroca-* (29/11/2026). */
+/** Los 16 JSON con agente que hoy lo llevan (los flujos de cliente con sus variantes de prueba y de ensayo, los dos demos y CEAMI, generado desde el lienzo del Demo B, B3a). Eran 25 hasta el retiro de los rroca-* (29/11/2026); 15 + CEAMI = 16. */
 const CON_INDICADOR = [
   'clientes/agenda-minima/agenda-minima.prueba.json', 'clientes/agenda-minima/agenda-minima.v0.json',
   'clientes/casa-bermejo/casa-bermejo.json', 'clientes/casa-bermejo/casa-bermejo.prueba.json',
+  'clientes/ceami-demo/ceami-demo.json',
   'clientes/demo-a/demo-a-agendamiento.json', 'clientes/demo-b/demo-b-venta-cobro.json',
   'clientes/novuchat/chat-novuchat.ensayo-demo-a.json', 'clientes/novuchat/chat-novuchat.novuchat.json', 'clientes/novuchat/chat-novuchat.prueba.json',
   'clientes/venta-minima/venta-minima.ensayo-demo-a.json', 'clientes/venta-minima/venta-minima.prueba.json',
@@ -282,7 +283,7 @@ const leerVersionado = (ruta: string): Flujo => JSON.parse(readFileSync(join(RAI
 describe('núcleo común: el indicador de escritura es obligatorio en todo flujo con agente', () => {
   const conAgente = flujosVersionados().filter((r) => tieneAgente(leerVersionado(r)));
 
-  it('todo JSON con agente (no congelado) lleva los dos nodos comunes sin alterar, y son exactamente los 15 declarados', () => {
+  it('todo JSON con agente (no congelado) lleva los dos nodos comunes sin alterar, y son exactamente los 16 declarados', () => {
     const exigidos = conAgente.filter((r) => !esCongelado(r));
     expect(exigidos).toEqual(CON_INDICADOR);
     for (const r of exigidos) expect(hallazgosDelIndicador(leerVersionado(r), { exigir: true }), r).toEqual([]);

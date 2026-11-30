@@ -32,7 +32,7 @@ export const EXCEPCIONES: Record<string, ExcepcionConVencimiento> = {
   'walisuma.json|3.1': ex(SIN_PARTIDOR + ' (Walisuma NO se migra en este PR.)'),
 };
 export const TOPE_EXCEPCIONES = 3;
-export const TOPE_SIN_ADAPTADOR = 3;
+export const TOPE_SIN_ADAPTADOR = 4; // 3 + CEAMI, emparejada con el Demo B (B3a, decisión de la dueña del core, 29/11/2026)
 
 const TEXTO = (t: string) => ({ texto: t, payload: { type: 'text' } });
 const LISTA = (t: string) => ({ texto: t, payload: { type: 'interactive', interactive: { type: 'list' } } });

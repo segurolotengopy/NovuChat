@@ -52,7 +52,7 @@ export const EXCEPCIONES: Record<string, string> = {
 export const exigeGuardado = (f: Flujo): boolean => manejaMedios(f) || f.nodes.some((n) => n.name === 'Reportar mensaje (entrante)');
 
 /** Los únicos flujos cuya ancla es una hoja HERMANA de la rama que responde (Demo B: «Normalizar entrada» alimenta a las dos). Lista cerrada. */
-export const ANCLA_HERMANA = ['clientes/demo-b/demo-b-venta-cobro.json'];
+export const ANCLA_HERMANA = ['clientes/demo-b/demo-b-venta-cobro.json', 'clientes/ceami-demo/ceami-demo.json'];
 
 /** Revisa una lista de flujos y devuelve, por archivo, lo que falla. La usa la prueba sobre el repositorio y la prueba negada. */
 export function revisar(lista: { archivo: string; flujo: Flujo }[], excepciones: Record<string, string>): Record<string, string[]> {
@@ -102,6 +102,8 @@ describe('guardado obligatorio: todo flujo versionado con medios lleva la rama c
     'clientes/casa-bermejo/casa-bermejo.json', 'clientes/casa-bermejo/casa-bermejo.prueba.json',
     // Demo B (11/11/2026): la rama común injertada en el JSON versionado; deja de ser excepción.
     'clientes/demo-b/demo-b-venta-cobro.json',
+    // CEAMI (B3a, 29/11/2026): generado desde el lienzo del Demo B, con su misma rama y retención.
+    'clientes/ceami-demo/ceami-demo.json',
   ].map((a) => [a, NADA]));
   it('la retención de ejecuciones de cada flujo cubierto es la de la tabla cerrada: nada guardado (el binario del medio quedaría en la ejecución)', () => {
     expect(Object.keys(RETENCION).sort()).toEqual([...CUBIERTOS].sort());
