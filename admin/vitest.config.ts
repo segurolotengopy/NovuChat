@@ -142,6 +142,8 @@ export const SUITES_PURAS = [
   'pruebas/core/indicador-escritura.test.ts',
   // Nombres únicos en el código común que se pega en un nodo (29/11/2026): pura, lee el disco.
   'pruebas/core/nombres-unicos.test.ts',
+  // Datos del tenant en el armado por manifiesto (B0, 29/11/2026): directorios temporales y archivos del repositorio.
+  'pruebas/core/datos-del-tenant.test.ts',
   'pruebas/core/receptor-entrada.test.ts',
   // Migración de flujos, etapa 0 (12/11/2026): el tablero, M1 a M7 y la lista cerrada de excepciones. Sin emulador ni red.
   'pruebas/core/migrado.test.ts', 'pruebas/core/migracion/excepciones.test.ts',
