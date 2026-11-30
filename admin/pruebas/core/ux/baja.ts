@@ -16,7 +16,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Flujo } from '../../lib/flujo';
-import { SRC_CORE } from '../migracion/comprobaciones';
+import { MOTIVO_LIENZO_DEMO_B, SRC_CORE } from '../migracion/comprobaciones';
 
 /** Los dos hechos que se exigen a cada flujo que atiende a un cliente. */
 export const HECHOS_DE_BAJA = ['reporte', 'confirma'] as const;
@@ -99,6 +99,8 @@ export const EXCEPCIONES_DE_BAJA: Record<string, ExcepcionDeBaja> = {
   'bellido-agendamiento.json': { hechos: ['reporte', 'confirma'], motivo: CON_AGENTE, dueno: 'Principal', vence: VENCE },
   'demo-a/demo-a-agendamiento.json': { hechos: ['reporte', 'confirma'], motivo: CON_AGENTE, dueno: 'Principal', vence: VENCE },
   'demo-b/demo-b-venta-cobro.json': { hechos: ['reporte', 'confirma'], motivo: CON_AGENTE, dueno: 'Principal', vence: VENCE },
+  // EMPAREJADA con la del Demo B (B3a, decisión de la dueña del core, 29/11/2026): existe solo mientras exista la del Demo B.
+  'ceami-demo/ceami-demo.json': { hechos: ['reporte', 'confirma'], motivo: MOTIVO_LIENZO_DEMO_B, dueno: 'Principal', vence: VENCE },
   'novuchat-onboarding.json': { hechos: ['reporte', 'confirma'], motivo: CON_AGENTE, dueno: 'Principal', vence: VENCE },
   'rroca-antonio/rroca-antonio.json': { hechos: ['confirma'], motivo: COPIA_DECLARADA, dueno: 'Rearquitectura (etapa 1)', vence: VENCE },
   'rroca-ruben/rroca-ruben.json': { hechos: ['confirma'], motivo: COPIA_DECLARADA, dueno: 'Rearquitectura (etapa 1)', vence: VENCE },
@@ -108,7 +110,7 @@ export const EXCEPCIONES_DE_BAJA: Record<string, ExcepcionDeBaja> = {
   'doctoras/doctoras.rroca-evy.json': { hechos: ['reporte', 'confirma'], motivo: COPIA_DECLARADA, dueno: 'Rearquitectura (etapa 1)', vence: VENCE },
 };
 /** Cuántos flujos tienen excepción hoy. SOLO BAJA: un flujo nuevo nace con la baja común. */
-export const TOPE_BAJA = 11;
+export const TOPE_BAJA = 12; // 11 + CEAMI, emparejada con el Demo B (B3a, decisión de la dueña del core, 29/11/2026)
 
 const AAAA_MM_DD = /^\d{4}-\d{2}-\d{2}$/;
 

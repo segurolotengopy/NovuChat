@@ -15,7 +15,7 @@ import { electro } from '../../tenants/casa-bermejo/catalogo-electro';
 import * as walisuma from '../../tenants/walisuma/mundo';
 import { flujosDeProduccion } from '../../lib/flujos-de-cliente';
 import { leerFlujo } from '../../lib/flujo';
-import { atiendeCliente, idDeFlujo } from '../migracion/comprobaciones';
+import { MOTIVO_LIENZO_DEMO_B, atiendeCliente, idDeFlujo } from '../migracion/comprobaciones';
 import { parrafosLargos, problemasDeMensaje } from './catalogo';
 import { DADOS_DE_BAJA, VENCE_MAXIMO, type ExcepcionConVencimiento } from './piezas-de-catalogo';
 import { problemasDeLimites } from './vigilante';
@@ -104,6 +104,8 @@ export const ADAPTADORES: Record<string, Adaptador> = {
  * (El chat de captación no es un comercio con catálogo: no entra en `flujosDeVenta()`. Los rroca-* están en `DADOS_DE_BAJA`.)
  */
 export const SIN_ADAPTADOR: Record<string, ExcepcionConVencimiento> = {
+  // EMPAREJADA con la del Demo B (B3a, decisión de la dueña del core, 29/11/2026): existe solo mientras exista la del Demo B.
+  'ceami-demo.json': { vence: VENCE_MAXIMO, motivo: MOTIVO_LIENZO_DEMO_B },
   'demo-b-venta-cobro.json': { vence: VENCE_MAXIMO, motivo: 'Su mundo de pruebas es el de venta-minima-flujo.test.ts (con sesión de mentira propia); aún no se envuelve en un adaptador común. Queda como excepción declarada, no fuera del estándar.' },
   'venta-minima.qtaco.json': { vence: VENCE_MAXIMO, motivo: 'Su mundo de pruebas es el de venta-minima-flujo.test.ts (con sesión de mentira propia); aún no se envuelve en un adaptador común. Q\'Taco tiene su propia sesión.' },
   'venta-minima.qtaco-3727.json': { vence: VENCE_MAXIMO, motivo: 'Misma base que venta-minima.qtaco.json: sin adaptador común todavía.' },
