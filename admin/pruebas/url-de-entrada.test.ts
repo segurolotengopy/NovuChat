@@ -7,7 +7,7 @@
  */
 import { afterAll, describe, expect, it } from 'vitest';
 import { execFileSync, spawn } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -145,6 +145,17 @@ describe('B. NEGADO', () => {
     const { f } = falsoFetch(flujoVivo()); const { log } = registro();
     await expect(mod.ejecutar({ env: escribirEnv(d, 'https://n8n.ejemplo.tld'), destino, aplicar: true }, { log, buscar: f })).rejects.toMatchObject({ code: 'destino-no-es-archivo' });
     expect(readFileSync(ajeno, 'utf8')).toBe('ajeno\n');
+  });
+
+  it('el destino es un enlace DURO (modo 0600) a otro archivo: FALLA y no escribe sobre el otro nombre', async () => {
+    const d = dir(); const ajeno = join(d, 'ajeno'); writeFileSync(ajeno, 'ajeno\n', { mode: 0o600 });
+    const destino = join(d, 'enlace-duro'); linkSync(ajeno, destino);
+    expect(modo(destino)).toBe(0o600);
+    const { f, llamadas } = falsoFetch(flujoVivo()); const { l, log } = registro();
+    await expect(mod.ejecutar({ env: escribirEnv(d, 'https://n8n.ejemplo.tld'), destino, aplicar: true }, { log, buscar: f })).rejects.toMatchObject({ code: 'destino-con-enlaces-duros' });
+    expect(readFileSync(ajeno, 'utf8')).toBe('ajeno\n');
+    expect(llamadas).toEqual([]);
+    sinSecretos(l.join('\n'));
   });
 
   it('la carpeta del destino no existe: FALLA', async () => {

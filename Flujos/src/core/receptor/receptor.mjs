@@ -16,7 +16,7 @@
  *     "quitar": "WhatsApp Trigger",                       // el disparador que se reemplaza (tiene que ser de tipo whatsAppTrigger)
  *     "destino": "¿Es un mensaje?",                       // el nodo que seguía al disparador; ahora sigue a «Descartar repetidos» (o al adaptador)
  *     "marcadorRuta": "REEMPLAZAR_RUTA_RECEPTOR_DEMO_B",  // ^REEMPLAZAR_RUTA_RECEPTOR_[A-Z0-9_]+$ y ÚNICO entre todos los manifiestos: la ruta es de la LÍNEA, no del comercio
- *     "wabaIdEsperado": "4842513112636719",               // fijo: de 6 a 25 dígitos o un marcador REEMPLAZAR_WABA_ID_<X>; nunca una expresión
+ *     "wabaIdEsperado": "REEMPLAZAR_WABA_ID_DEMO_B", // fijo: de 6 a 25 dígitos o un marcador REEMPLAZAR_WABA_ID_<X>; nunca una expresión
  *     "urlVerificador": "REEMPLAZAR_URL_VERIFICADOR_RECEPTOR", // opcional; ese es el valor por defecto (el verificador solo se llama por la red interna)
  *     "adaptador": "Evento del receptor"                  // opcional: NOMBRE del nodo Code que entrega el evento con la forma del Trigger
  *   }

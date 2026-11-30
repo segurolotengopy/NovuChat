@@ -9,7 +9,7 @@
  * QUÉ LEE. Del `.env` que se le indica, SOLO tres nombres: N8N_BASE_URL, N8N_API_KEY y N8N_WORKFLOW_ID (el resto del archivo se ignora). Del flujo vivo, por la API de n8n, solo el
  * nodo «Entrega del receptor» (su `path`). Compone `<base de n8n>/webhook/<ruta>`.
  *
- * QUÉ ESCRIBE. El destino, creado con modo 0600 (y `fchmod` antes de escribir), y verificado. FALLA si el destino está dentro de un repositorio git, si existe con otro modo, si es un enlace simbólico
+ * QUÉ ESCRIBE. El destino, creado con modo 0600 (y `fchmod` antes de escribir), y verificado. FALLA si el destino está dentro de un repositorio git, si existe con otro modo, si es un enlace simbólico o duro
  * o si su carpeta no existe. Nunca deja un temporal con la URL.
  *
  * QUÉ IMPRIME. «URL escrita en <destino> (0600)» o el código de un error. Nunca la URL, la ruta, la clave ni el nombre de un nodo con valores.
@@ -59,6 +59,8 @@ export function validarDestino(destino) {
   if (st) {
     if (st.isSymbolicLink() || !st.isFile()) throw falla('destino-no-es-archivo');
     if ((st.mode & 0o777) !== 0o600) throw falla('destino-modo-distinto-de-0600');
+    // Un enlace duro con modo 0600 a un archivo de un repositorio pasaría las comprobaciones de arriba: el destino existente tiene que tener UN solo nombre.
+    if (st.nlink !== 1) throw falla('destino-con-enlaces-duros');
   }
   return { final, existe: st !== null };
 }
