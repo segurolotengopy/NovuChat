@@ -860,3 +860,120 @@ describe('11. La clave `lienzo` (B3a, 29/11/2026): CEAMI se GENERA desde el JSON
     expect(() => extraerFlujo(CEAMI, { raiz: copiaDeFlujos() })).toThrow(/se genera desde el lienzo/);
   });
 });
+
+describe('12. La clave `credenciales` (30/11/2026): con `lienzo`, las credenciales con nombre son propias por manifiesto', () => {
+  type Cred = { id?: string; name?: string };
+  type JC = { nodes: { name: string; credentials?: Record<string, Cred> }[] };
+  const escribirManifiestoDe = (dir: string, f: string, cambiar: (m: Record<string, any>) => void) => {
+    const ruta = rutaDeManifiesto(f, dir);
+    const m = JSON.parse(readFileSync(ruta, 'utf8'));
+    cambiar(m);
+    writeFileSync(ruta, JSON.stringify(m, null, 2) + '\n');
+  };
+  /** `tipo|nombre` → cantidad de nodos, de un JSON de flujo (las credenciales sin nombre aparecen como `tipo|`). */
+  const credencialesDe = (texto: string): Record<string, number> => {
+    const r: Record<string, number> = {};
+    for (const n of (JSON.parse(texto) as JC).nodes) for (const [t, c] of Object.entries(n.credentials ?? {})) { const k = `${t}|${c.name ?? ''}`; r[k] = (r[k] ?? 0) + 1; }
+    return r;
+  };
+  const INGESTA = 'httpHeaderAuth|Cierres NovuChat B (auto)';
+  const WHATSAPP = 'whatsAppApi|WhatsApp account 2';
+
+  it('CEAMI: ninguna «Cierres NovuChat B (auto)» ni «WhatsApp account 2»; las suyas en los mismos nodos; Gemini (sin nombre) heredada; ningún id escrito', () => {
+    const ceami = readFileSync(join(RAIZ_FLUJOS, CEAMI), 'utf8');
+    const lienzo = readFileSync(join(RAIZ_FLUJOS, DEMO_B_LIENZO), 'utf8');
+    expect(ceami).not.toContain('Cierres NovuChat B (auto)');
+    expect(ceami).not.toContain('WhatsApp account 2');
+    const enLienzo = credencialesDe(lienzo);
+    const enCeami = credencialesDe(ceami);
+    expect(enLienzo[WHATSAPP]).toBe(15);
+    expect(enCeami['httpHeaderAuth|Cierres CEAMI demo (auto)']).toBe(enLienzo[INGESTA]);
+    expect(enCeami['whatsAppApi|WhatsApp CEAMI demo']).toBe(enLienzo[WHATSAPP]);
+    expect(enCeami['googlePalmApi|']).toBe(enLienzo['googlePalmApi|']);
+    // Toda credencial con nombre del generado está mapeada: no queda ninguna con un nombre del lienzo.
+    const nombresLienzo = new Set(Object.keys(enLienzo).map((k) => k.split('|')[1]).filter((n) => n !== ''));
+    for (const k of Object.keys(enCeami)) expect(nombresLienzo.has(k.split('|')[1]!), k).toBe(false);
+    // Los mismos nodos con el mismo tipo, y el nombre es el del mapa; el id sigue vacío (nunca se escribe) y el objeto no gana claves.
+    const mapa = (leerManifiesto(CEAMI) as { credenciales: Record<string, string> }).credenciales;
+    const porNodo = new Map((JSON.parse(lienzo) as JC).nodes.map((n) => [n.name, n.credentials]));
+    for (const n of (JSON.parse(ceami) as JC).nodes) {
+      const delLienzo = porNodo.get(n.name);
+      if (!n.credentials) { expect(delLienzo, n.name).toBeUndefined(); continue; }
+      expect(Object.keys(n.credentials), n.name).toEqual(Object.keys(delLienzo ?? {}));
+      for (const [t, c] of Object.entries(n.credentials)) {
+        const l = delLienzo![t]!;
+        expect(Object.keys(c)).toEqual(Object.keys(l));
+        expect(c.id).toBe(l.id);
+        expect(c.name, `${n.name} ${t}`).toBe(l.name ? mapa[`${t}|${l.name}`] : l.name);
+      }
+    }
+    // CONTRAPRUEBA: el lienzo sí los tiene (sin el mapa, CEAMI los heredaría).
+    expect(lienzo).toContain('Cierres NovuChat B (auto)');
+    expect(lienzo).toContain('WhatsApp account 2');
+  });
+
+  it('cambia SOLO los nombres: con otro mapa, el generado difiere únicamente en esos nombres', () => {
+    const dir = copiaDeFlujos();
+    escribirManifiestoDe(dir, CEAMI, (m) => { m.credenciales = { [INGESTA]: 'Ingesta de otro nombre', [WHATSAPP]: 'WhatsApp de otro nombre' }; });
+    const otro = ensamblarEnMemoria(CEAMI, dir).texto;
+    const versionado = readFileSync(join(RAIZ_FLUJOS, CEAMI), 'utf8');
+    expect(otro).not.toBe(versionado);
+    expect(otro.replaceAll('"Ingesta de otro nombre"', '"Cierres CEAMI demo (auto)"').replaceAll('"WhatsApp de otro nombre"', '"WhatsApp CEAMI demo"')).toBe(versionado);
+  });
+
+  it('NIEGA, cada caso con su contraprueba: falta una entrada, un id en el lienzo, nombre propio igual al del lienzo, clave o tipo desconocidos, forma no válida', () => {
+    const casos: [string, (m: Record<string, any>) => void, RegExp, ((dir: string) => void)?][] = [
+      ['sin la entrada de WhatsApp', (m) => { delete m.credenciales[WHATSAPP]; }, /faltan: whatsAppApi\|WhatsApp account 2/],
+      ['sin la entrada de la ingesta', (m) => { delete m.credenciales[INGESTA]; }, /faltan: httpHeaderAuth\|Cierres NovuChat B \(auto\)/],
+      ['sin la clave `credenciales`', (m) => { delete m.credenciales; }, /toda credencial con nombre tiene que estar en `credenciales`/],
+      ['nombre propio igual al del lienzo (el mismo)', (m) => { m.credenciales[WHATSAPP] = 'WhatsApp account 2'; }, /nombre de credencial del lienzo/],
+      ['nombre propio igual a OTRO nombre del lienzo', (m) => { m.credenciales[WHATSAPP] = 'Cierres NovuChat B (auto)'; }, /nombre de credencial del lienzo/],
+      ['clave que el lienzo no tiene', (m) => { m.credenciales['whatsAppApi|Otra cuenta'] = 'WhatsApp CEAMI otra'; }, /«whatsAppApi\|Otra cuenta», que el lienzo no tiene/],
+      ['tipo inexistente en el lienzo', (m) => { m.credenciales['slackApi|WhatsApp account 2'] = 'Slack CEAMI'; }, /el tipo slackApi, que no existe en el lienzo/],
+      ['clave sin forma tipo|nombre', (m) => { m.credenciales['WhatsApp account 2'] = 'WhatsApp CEAMI demo'; }, /no tiene la forma <tipo>\|<nombre en el lienzo>/],
+      ['nombre propio con forma de token', (m) => { m.credenciales[WHATSAPP] = `EAA${'x'.repeat(20)}`; }, /no tiene la forma de un nombre de credencial/],
+      ['nombre propio con comillas', (m) => { m.credenciales[WHATSAPP] = 'Whats"App'; }, /no tiene la forma de un nombre de credencial/],
+      ['nombre propio demasiado corto', (m) => { m.credenciales[WHATSAPP] = 'WA'; }, /no tiene la forma de un nombre de credencial/],
+      ['nombre propio que no es texto (un objeto con id)', (m) => { m.credenciales[WHATSAPP] = { id: 'x', name: 'WhatsApp CEAMI demo' }; }, /no tiene la forma de un nombre de credencial/],
+      ['`credenciales` como lista', (m) => { m.credenciales = [WHATSAPP]; }, /`credenciales` es un objeto/],
+      ['un id en una credencial del lienzo', () => {}, /trae un id en la credencial whatsAppApi/, (dir) => {
+        const j = JSON.parse(readFileSync(join(dir, DEMO_B_LIENZO), 'utf8')) as JC;
+        const n = j.nodes.find((x) => x.credentials?.['whatsAppApi'])!;
+        n.credentials!['whatsAppApi']!.id = 'idDeUnaCredencial';
+        writeFileSync(join(dir, DEMO_B_LIENZO), JSON.stringify(j, null, 2) + '\n');
+      }],
+    ];
+    for (const [nombre, cambiar, error, romperLienzo] of casos) {
+      const dir = copiaDeFlujos();
+      escribirManifiestoDe(dir, CEAMI, cambiar);
+      if (romperLienzo) romperLienzo(dir);
+      expect(() => ensamblarEnMemoria(CEAMI, dir), nombre).toThrow(error);
+    }
+    // El mensaje nunca repite el valor propio rechazado (podría ser un secreto pegado por error).
+    const dirT = copiaDeFlujos();
+    escribirManifiestoDe(dirT, CEAMI, (m) => { m.credenciales[WHATSAPP] = `EAA${'z'.repeat(20)}`; });
+    let msg = '';
+    try { ensamblarEnMemoria(CEAMI, dirT); } catch (e) { msg = (e as Error).message; }
+    expect(msg).toMatch(/no tiene la forma/);
+    expect(msg).not.toContain('zzzz');
+    // CONTRAPRUEBA general: el mapa versionado arma sin error (el id VACÍO del lienzo real no hace fallar) y cambia las 28 credenciales con nombre.
+    expect(() => ensamblarEnMemoria(CEAMI, copiaDeFlujos())).not.toThrow();
+    expect((ensamblarEnMemoria(CEAMI) as { credencialesCambiadas?: number }).credencialesCambiadas).toBe(28);
+  });
+
+  it('sin `lienzo` no se mira: el Demo B (credenciales con nombre, sin mapa) y los demás manifiestos verifican idénticos', () => {
+    for (const f of CON_MANIFIESTO_PROPIO) expect(verificarFlujo(f).estado, f).toBe('identico');
+    expect((leerManifiesto(DEMO_B_LIENZO) as { credenciales?: unknown }).credenciales).toBeUndefined();
+    expect(Buffer.from(ensamblarEnMemoria(DEMO_B_LIENZO).texto, 'utf8').equals(bytes(join(RAIZ_FLUJOS, DEMO_B_LIENZO)))).toBe(true);
+  });
+
+  it('la forma del nombre propio es la de `construir.mjs` (`FORMA_NOMBRE_CREDENCIAL` y `PARECE_SECRETO`): las dos expresiones no divergen', () => {
+    const construir = readFileSync(join(RAIZ_FLUJOS, 'clientes/casa-bermejo/construir.mjs'), 'utf8');
+    const ensamblador = readFileSync(SCRIPT, 'utf8');
+    for (const nombre of ['FORMA_NOMBRE_CREDENCIAL', 'PARECE_SECRETO']) {
+      const de = (t: string) => new RegExp(`const ${nombre} = (/.+/u?);`).exec(t)?.[1];
+      expect(de(construir), nombre).toBeTruthy();
+      expect(de(ensamblador), nombre).toBe(de(construir));
+    }
+  });
+});
