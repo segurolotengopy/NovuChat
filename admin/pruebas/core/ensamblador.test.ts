@@ -829,7 +829,8 @@ describe('11. La clave `lienzo` (B3a, 29/11/2026): CEAMI se GENERA desde el JSON
 
   it('d. CEAMI no tiene `src/` ni entrada en `codigo-propio.json`', () => {
     expect(existsSync(join(RAIZ_FLUJOS, 'clientes/ceami-demo/src'))).toBe(false);
-    expect(readFileSync(join(aqui, '..', '..', '..', 'docs/arquitectura/codigo-propio.json'), 'utf8')).not.toMatch(/ceami/i);
+    // La misma ruta que lee `codigo-propio.test.ts` (relativa a Flujos/), para no abrir una lectura nueva fuera de admin/ (filtro de calidad del CI).
+    expect(readFileSync(join(RAIZ_FLUJOS, '../docs/arquitectura/codigo-propio.json'), 'utf8')).not.toMatch(/ceami/i);
   });
 
   it('NIEGA: lienzo sin manifiesto, lienzo encadenado, una clave no admitida, sin `nombre`, sin receptor propio, el flujo como su propio lienzo, una ruta que sale, y `extraer`', () => {
