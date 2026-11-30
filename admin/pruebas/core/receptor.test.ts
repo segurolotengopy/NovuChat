@@ -5,7 +5,7 @@
  *   B. NEGADO: origen faltante, nodo faltante o duplicado, `wabaIdEsperado` no fijo, «Continue on Fail», destino inexistente o que no seguía al disparador, un
  *      Trigger que sigue presente, una ruta o URL literal (el marcador de ruta es `REEMPLAZAR_RUTA_RECEPTOR_<ID>` y único entre todos los manifiestos).
  *   C. El adaptador `evento-como-trigger.js`: entrega a «¿Es un mensaje?» el MISMO `$json` que daba el WhatsApp Trigger.
- *   D. El Demo B real, por el ensamblador: 105 nodos, ningún `whatsAppTrigger`, ninguna ruta ni URL literal (la condición 1 de CEAMI).
+ *   D. El Demo B real, por el ensamblador: 106 nodos (105 + el «Menú por código»), ningún `whatsAppTrigger`, ninguna ruta ni URL literal (la condición 1 de CEAMI).
  */
 import { afterAll, describe, expect, it } from 'vitest';
 import vm from 'node:vm';

@@ -232,14 +232,22 @@ describe('I3: toda excepción vence el 31/01/2027 a más tardar, y vencida falla
   const TODAS: Array<[string, Record<string, ExcepcionConVencimiento>]> = [
     ['EXCEPCIONES por punto', EXCEPCIONES], ['SIN_ADAPTADOR', SIN_ADAPTADOR], ['SIN_PIEZAS_COMUNES', SIN_PIEZAS_COMUNES], ['DADOS_DE_BAJA', DADOS_DE_BAJA],
   ];
+  // DADOS_DE_BAJA puede quedar vacía con todo derecho (ningún comercio dado de baja sigue en el repositorio); las demás no.
+  const PUEDEN_QUEDAR_VACIAS = new Set(['DADOS_DE_BAJA']);
   for (const [nombre, mapa] of TODAS) {
     it(`${nombre}: todas con porqué y vigentes hoy`, () => {
-      expect(Object.keys(mapa).length, nombre).toBeGreaterThan(0);
+      if (!PUEDEN_QUEDAR_VACIAS.has(nombre)) expect(Object.keys(mapa).length, nombre).toBeGreaterThan(0);
       expect(problemasDeVencimiento(mapa)).toEqual([]);
       for (const e of Object.values(mapa)) expect(e.vence <= VENCE_MAXIMO).toBe(true);
     });
   }
   const e = (parcial: Partial<ExcepcionConVencimiento> = {}): ExcepcionConVencimiento => ({ motivo: 'Un motivo con sustancia suficiente para valer.', vence: VENCE_MAXIMO, ...parcial });
+  it('NIEGA: DADOS_DE_BAJA vacía pasa, pero con una entrada sin porqué, sin fecha o vencida falla (la exigencia no se pierde en vacío)', () => {
+    expect(problemasDeVencimiento({})).toEqual([]);
+    expect(problemasDeVencimiento({ 'comercio-de-ejemplo': e({ motivo: 'corto' }) })).toEqual([expect.stringContaining('porqué')]);
+    expect(problemasDeVencimiento({ 'comercio-de-ejemplo': e({ vence: '' }) })).toEqual([expect.stringContaining('no es una fecha')]);
+    expect(problemasDeVencimiento({ 'comercio-de-ejemplo': e() }, new Date('2027-02-01T12:00:00Z'))).toEqual([expect.stringContaining('VENCIÓ')]);
+  });
   it('NIEGA: vencida falla (el día siguiente al 31/01/2027), el último día no', () => {
     expect(problemasDeVencimiento({ a: e() }, new Date('2027-01-31T12:00:00Z'))).toEqual([]);
     expect(problemasDeVencimiento({ a: e() }, new Date('2027-02-01T12:00:00Z'))).toEqual([expect.stringContaining('VENCIÓ')]);

@@ -289,19 +289,12 @@ describe('la rama corrida en el arnés de n8n, sobre un flujo mínimo de envío 
 // ---------------------------------------------------------------- 3. los flujos versionados
 const CON_RAMA: Array<{ archivo: string; vias: ViaDelGuardadoSaliente[]; reportero?: string; envio?: string }> = [
   ...['venta-minima.qtaco.json', 'venta-minima.qtaco-3727.json', 'venta-minima.prueba.json', 'venta-minima.ensayo-demo-a.json'].map((a) => ({ archivo: `clientes/venta-minima/${a}`, vias: ['enlace'] as ViaDelGuardadoSaliente[] })),
-  ...['rroca-ruben.json', 'rroca-ruben.prueba.json', 'rroca-ruben.ensayo-demo-a.json'].map((a) => ({ archivo: `clientes/rroca-ruben/${a}`, vias: ['media'] as ViaDelGuardadoSaliente[] })),
-  ...['rroca-antonio.json', 'rroca-antonio.prueba.json'].map((a) => ({ archivo: `clientes/rroca-antonio/${a}`, vias: ['media'] as ViaDelGuardadoSaliente[] })),
   ...['walisuma.json', 'walisuma.prueba.json'].map((a) => ({ archivo: `clientes/walisuma/${a}`, vias: ['media'] as ViaDelGuardadoSaliente[] })),
   ...['casa-bermejo.json', 'casa-bermejo.prueba.json'].map((a) => ({ archivo: `clientes/casa-bermejo/${a}`, vias: ['media'] as ViaDelGuardadoSaliente[] })),
-  // Bloque 2b (16/11/2026): las FOTOS de catálogo de Evy y Emma salen por «Enviar aviso» y se reportan SIN CONTEO desde «Reportar foto (saliente)» (reporte-sin-conteo.mjs).
-  ...['clientes/rroca-evy/rroca-evy.json', 'clientes/rroca-evy/rroca-evy.prueba.json', 'clientes/rroca-evy/rroca-evy.ensayo-demo-a.json', 'clientes/rroca-emma/rroca-emma.json', 'clientes/rroca-emma/rroca-emma.prueba.json']
-    .map((archivo) => ({ archivo, vias: ['media'] as ViaDelGuardadoSaliente[], reportero: 'Reportar foto (saliente)', envio: 'Enviar aviso' })),
   { archivo: 'clientes/demo-a/demo-a-agendamiento.json', vias: ['enlace'], reportero: 'Reportar QR (saliente)', envio: 'Enviar QR de la seña' },
   { archivo: 'clientes/demo-b/demo-b-venta-cobro.json', vias: ['enlace', 'media'], reportero: 'Reportar QR (saliente)', envio: 'Enviar QR de cobro' },
 ];
 const SIN_RAMA = [
-  // Los flujos viejos de las doctoras (Evy y Emma ya tienen la rama: ver CON_RAMA).
-  'experimental/doctoras/doctoras.rroca-evy.json', 'experimental/doctoras/doctoras.rroca-emma.json',
   // La imagen sale de ENCABEZADO de un interactivo (se reporta `interactive` o `text`): el servidor solo admite un saliente de tipo `image`.
   'clientes/novuchat/chat-novuchat.novuchat.json', 'experimental/captacion-minima/captacion-minima.novuchat.json',
   // No envían imágenes del asistente (Agenda mínima no manda QR; el flujo A de Bellido está descartado y el de onboarding es histórico).
@@ -338,8 +331,6 @@ describe('cada flujo versionado que envía una imagen del asistente lleva la ram
     const total = (a: string): number => leer(a).nodes.length;
     expect(total('clientes/venta-minima/venta-minima.qtaco.json')).toBe(78);
     expect(total('clientes/venta-minima/venta-minima.qtaco-3727.json')).toBe(86);
-    expect(total('clientes/rroca-ruben/rroca-ruben.json')).toBe(70);
-    expect(total('clientes/rroca-antonio/rroca-antonio.json')).toBe(70);
     expect(total('clientes/walisuma/walisuma.json')).toBe(75); // +4 de la ráfaga de textos (autorizado por Andres el 25/11/2026)
     expect(total('clientes/casa-bermejo/casa-bermejo.json')).toBe(64);   // 63 + «Carrito del catálogo» (webhook, módulo catalogo-web; excepción de tope aprobada 24/11/2026): un disparador, no envía imágenes ni lleva rama de guardado
     expect(total('clientes/demo-a/demo-a-agendamiento.json')).toBe(86);   // 82 + 4 de la ráfaga (autorizados por Andres; sin publicar)
@@ -362,7 +353,8 @@ describe('cada flujo versionado que envía una imagen del asistente lleva la ram
 
 // ---------------------------------------------------------------- 4. NEGANDO: cada regla de la guardia tiene la mutación que la rompe
 describe('la guardia del guardado saliente, NEGANDO', () => {
-  const BASE = 'clientes/rroca-antonio/rroca-antonio.json';
+  // Hasta el 29/11/2026 la base era el flujo de Antonio (dado de baja el 23/11); hoy, Casa Bermejo (misma vía `media`).
+  const BASE = 'clientes/casa-bermejo/casa-bermejo.json';
   const BASE_B = 'clientes/demo-b/demo-b-venta-cobro.json';
   const conBase = (cambio: (f: any) => void, archivo = BASE, opciones: any = {}): string => {
     const f = copia(leer(archivo)); cambio(f);
@@ -442,8 +434,9 @@ describe('la guardia del guardado saliente, NEGANDO', () => {
     expect(conBase(() => undefined, BASE, { vias: ['enlace'] })).toMatch(/las vías son \["media"\] y se esperaban \["enlace"\]/);
   });
   it('sin la rama, con `exigir`, falla', () => {
-    expect(hallazgosDelGuardadoSaliente(leer('experimental/doctoras/doctoras.rroca-evy.json'), { exigir: true }).join(' ')).toMatch(/falta la rama/);
-    expect(hallazgosDelGuardadoSaliente(leer('experimental/doctoras/doctoras.rroca-evy.json'))).toEqual([]);
+    // Hasta el 29/11/2026 sobre el flujo viejo de las doctoras; hoy, sobre uno vivo sin la rama (Agenda mínima de Bellido).
+    expect(hallazgosDelGuardadoSaliente(leer('clientes/agenda-minima/agenda-minima.v0.json'), { exigir: true }).join(' ')).toMatch(/falta la rama/);
+    expect(hallazgosDelGuardadoSaliente(leer('clientes/agenda-minima/agenda-minima.v0.json'))).toEqual([]);
   });
   it('injertar: sin reporte saliente, sin nodo de envío, la rama ya injertada, vías inválidas, URL ajena, ingesta como credencial de Meta', () => {
     const url = 'https://us-east1-novuchat-demo.cloudfunctions.net/guardarMedio';

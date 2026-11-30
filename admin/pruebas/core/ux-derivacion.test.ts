@@ -125,7 +125,7 @@ describe('cobertura estática de planes (armar-mensajes.js)', () => {
 describe('registro de flujos conversacionales', () => {
   it('descubre del disco los flujos de Flujos/experimental y todos tienen tabla o excepción', () => {
     const flujos = flujosConversacionales();
-    expect(flujos).toEqual(expect.arrayContaining(['rroca-antonio', 'rroca-ruben', 'venta-minima', 'chat-novuchat', 'doctoras', 'agenda-minima']));
+    expect(flujos).toEqual(expect.arrayContaining(['venta-minima', 'chat-novuchat', 'agenda-minima']));
     expect(flujos).not.toContain('comun-sin-agente');
     expect(problemasDelRegistro()).toEqual([]);
   });

@@ -245,7 +245,8 @@ describe('estado-de-versiones.sh: el registro real no recorre a un cliente dado 
     expect(recorridas).toHaveLength(filasDelRegistro().length);
     expect(recorridas.join('\n')).not.toMatch(DE_BAJA);
     expect(lineas.join('\n')).toContain(`${recorridas.length} de ${recorridas.length} revisado(s) SIN PODER COMPROBAR`);
-    // las 4 cuentas dadas de baja del 23/11/2026 salen informadas, no comparadas
-    expect(lineas.filter((l) => /dado de baja: no se compara ni se actualiza/.test(l)).length).toBeGreaterThanOrEqual(4);
+    // Las 4 filas dadas de baja del 23/11/2026 se retiraron del registro el 29/11/2026: ya no hay ninguna que informar aquí
+    // (la conducta ante una fila «DADO DE BAJA» la sigue probando el describe de arriba, con su registro de prueba).
+    expect(lineas.filter((l) => /dado de baja: no se compara ni se actualiza/.test(l))).toHaveLength(0);
   });
 });

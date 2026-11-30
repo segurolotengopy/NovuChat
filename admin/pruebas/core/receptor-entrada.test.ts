@@ -2,7 +2,7 @@
  * La entrada verificada del receptor vive en core (`Flujos/src/core/receptor/entrada-del-receptor.plantilla.json`, PR-7).
  * Aquí se prueba que la plantilla de venta-minima (de donde se extrajo) coincide con la pieza canónica, y que la
  * pieza no trae ninguna ruta de webhook ni URL real (son URL de capacidad: solo marcadores `@@dato:…@@`).
- * Walisuma, casa-bermejo, rroca-ruben y rroca-antonio la comparan en sus propias pruebas.
+ * Walisuma y casa-bermejo la comparan en sus propias pruebas.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

@@ -13,7 +13,6 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { entornoDelEmulador } from './entorno-del-hijo.ts';
-import { construir as construirEmma } from '../../../Flujos/clientes/rroca-emma/construir.mjs';
 import { type Flujo, leerFlujo } from '../lib/flujo';
 import { flujosDeProduccion } from '../lib/flujos-de-cliente';
 import { atiendeCliente, llevaMarcadorDeErrorWorkflow } from './migracion/comprobaciones';
@@ -220,16 +219,21 @@ describe('errorWorkflow por nombre', () => {
   });
 
   describe('--verificar de los armadores', () => {
-    it('NEGATIVA: el JSON versionado de Emma con un id resuelto en vez del marcador exacto se rechaza', () => {
-      const tope = join(dir, 'Flujos'); cpSync(join(REPO, 'Flujos'), tope, { recursive: true });
-      const carpeta = join(tope, 'clientes', 'rroca-emma');
-      const bien = construirEmma({ carpeta, verificar: true, tope });
-      expect(bien.every((x: { versionado: string[] }) => x.versionado.length === 0)).toBe(true);
-      const ruta = join(carpeta, 'rroca-emma.json');
+    // Hasta el 29/11/2026 el caso corría sobre el armador de Emma (rroca-emma, dada de baja el 23/11); hoy, sobre el de Q'Taco (venta-minima), que aplica la misma guardia.
+    it("NEGATIVA: el JSON versionado de Q'Taco con un id resuelto en vez del marcador exacto se rechaza", () => {
+      const copia = join(dir, 'copia');
+      cpSync(join(REPO, 'Flujos'), join(copia, 'Flujos'), { recursive: true });
+      cpSync(join(REPO, 'admin', 'scripts', 'datos', 'venta-minima'), join(copia, 'admin', 'scripts', 'datos', 'venta-minima'), { recursive: true });
+      const armador = join(copia, 'Flujos', 'clientes', 'venta-minima', 'construir.mjs');
+      const verificar = () => spawnSync(process.execPath, [armador, '--verificar'], { encoding: 'utf8', env: entornoDelEmulador(undefined) });
+      const bien = verificar();
+      expect(bien.status, bien.stderr).toBe(0);
+      const ruta = join(copia, 'Flujos', 'clientes', 'venta-minima', 'venta-minima.qtaco.json');
       const j = JSON.parse(readFileSync(ruta, 'utf8')); j.settings.errorWorkflow = ID_ALERTA;
       writeFileSync(ruta, JSON.stringify(j, null, 2) + '\n');
-      const mal = construirEmma({ carpeta, verificar: true, tope }).find((x: { archivo: string }) => x.archivo === 'rroca-emma.json');
-      expect(mal.versionado.join(' ')).toContain('exactamente REEMPLAZAR_ID_ERROR_WORKFLOW');
+      const mal = verificar();
+      expect(mal.status).not.toBe(0);
+      expect(mal.stderr).toContain('exactamente REEMPLAZAR_ID_ERROR_WORKFLOW');
     });
   });
 });

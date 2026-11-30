@@ -80,12 +80,6 @@ export const EXCEPCIONES_DE_IDENTIDAD: Record<string, ExcepcionDeIdentidad> = {
   // EMPAREJADA con la del Demo B (B3a, decisión de la dueña del core, 29/11/2026): existe solo mientras exista la del Demo B.
   'ceami-demo/ceami-demo.json': { motivo: MOTIVO_LIENZO_DEMO_B, dueno: 'Principal', vence: VENCE },
   'novuchat-onboarding.json': { motivo: CON_AGENTE, dueno: 'Principal', vence: VENCE },
-  'rroca-antonio/rroca-antonio.json': { motivo: COPIA_DECLARADA, dueno: 'Rearquitectura (etapa 1)', vence: VENCE },
-  'rroca-ruben/rroca-ruben.json': { motivo: COPIA_DECLARADA, dueno: 'Rearquitectura (etapa 1)', vence: VENCE },
-  'rroca-emma/rroca-emma.json': { motivo: COPIA_DECLARADA, dueno: 'Rearquitectura (etapa 1)', vence: VENCE },
-  'rroca-evy/rroca-evy.json': { motivo: COPIA_DECLARADA, dueno: 'Rearquitectura (etapa 1)', vence: VENCE },
-  'doctoras/doctoras.rroca-emma.json': { motivo: COPIA_DECLARADA, dueno: 'Rearquitectura (etapa 1)', vence: VENCE },
-  'doctoras/doctoras.rroca-evy.json': { motivo: COPIA_DECLARADA, dueno: 'Rearquitectura (etapa 1)', vence: VENCE },
   'walisuma/walisuma.json': { motivo: IA_SI_PREGUNTAN, dueno: 'Andres', permanente: true },
 };
 /**
@@ -93,8 +87,8 @@ export const EXCEPCIONES_DE_IDENTIDAD: Record<string, ExcepcionDeIdentidad> = {
  * esta lista (y pasar por el agente `seguridad`). Walisuma: decisión de Andres del 19/11/2026.
  */
 export const PERMANENTES: readonly string[] = ['walisuma/walisuma.json'];
-/** Cuántos flujos tienen excepción hoy. SOLO BAJA: un flujo nuevo nace con la pieza. 12 → 13 el 19/11/2026: Walisuma, excepción permanente decidida por Andres. */
-export const TOPE_IDENTIDAD = 14; // 13 + CEAMI, emparejada con el Demo B (B3a, decisión de la dueña del core, 29/11/2026)
+/** Cuántos flujos tienen excepción hoy. SOLO BAJA: un flujo nuevo nace con la pieza. 12 → 13 el 19/11/2026: Walisuma, excepción permanente decidida por Andres. 13 → 7 el 29/11/2026: retiro de los rroca-* y las doctoras (cliente dado de baja). */
+export const TOPE_IDENTIDAD = 8; // 7 + CEAMI, emparejada con el Demo B (B3a, decisión de la dueña del core, 29/11/2026)
 
 const AAAA_MM_DD = /^\d{4}-\d{2}-\d{2}$/;
 

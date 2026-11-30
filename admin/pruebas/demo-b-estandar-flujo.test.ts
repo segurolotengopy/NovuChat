@@ -1,7 +1,7 @@
 /**
  * EL DEMO B CUMPLE EL ESTÁNDAR DE VENTA: EL CABLEADO DEL CÓDIGO ANTES DEL AGENTE, PROBADO CON EL n8n DE MENTIRA (28/11/2026).
  *
- * Corre el JSON VERSIONADO (100 nodos desde el «Menú por código», B2 29/11/2026) con el código y las condiciones reales; la red (panel, modelo, Meta, enlace del catálogo) son dobles. Se prueba el INJERTO:
+ * Corre el JSON VERSIONADO (106 nodos: 105 con la entrada del receptor + el «Menú por código», B2 29/11/2026) con el código y las condiciones reales; la red (panel, modelo, Meta, enlace del catálogo) son dobles. Se prueba el INJERTO:
  * dónde cuelgan «Catálogo por código» y «¿Responde el código?», que el agente NO corra cuando responde el código, el ORDEN de los dos mensajes (la lista y después el
  * botón «Ver catálogo», una sola vez por conversación), que un pedido o cobro en curso va al agente, que un toque viejo nunca llega al agente, y los límites declarados.
  * Se escribe NEGANDO: cada caso que NO debe responder el código tiene su prueba. Teléfonos ficticios.

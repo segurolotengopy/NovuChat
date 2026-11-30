@@ -101,7 +101,7 @@ export const ADAPTADORES: Record<string, Adaptador> = {
 
 /**
  * Los flujos de venta sin conversación simulada común: se miden con su suite propia y quedan DECLARADOS aquí con su porqué y su vencimiento. Solo puede achicarse.
- * (El chat de captación no es un comercio con catálogo: no entra en `flujosDeVenta()`. Los rroca-* están en `DADOS_DE_BAJA`.)
+ * (El chat de captación no es un comercio con catálogo: no entra en `flujosDeVenta()`. Los rroca-*, que estaban en `DADOS_DE_BAJA`, se retiraron del repositorio el 29/11/2026.)
  */
 export const SIN_ADAPTADOR: Record<string, ExcepcionConVencimiento> = {
   // EMPAREJADA con la del Demo B (B3a, decisión de la dueña del core, 29/11/2026): existe solo mientras exista la del Demo B.

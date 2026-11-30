@@ -1,6 +1,6 @@
 /**
  * EL GUARDADO DE MEDIOS, CORRIENDO (contrato M1↔M2 del 29/10/2026, §1, §2 y §4, con el contrato v2 «guardar y descargar TODO» del 30/10), contra un DOBLE del servidor `guardarMedio` que responde
- * lo que dice el contrato (no el código de M1). Se corre el flujo VERSIONADO de Antonio (canal Graph; Evy y Emma ya van por el relé, ver core/rele) entero en el n8n de mentira, más un recorrido por cada
+ * lo que dice el contrato (no el código de M1). Se corre el flujo VERSIONADO de Casa Bermejo (canal Graph) entero en el n8n de mentira, más un recorrido por cada
  * flujo cubierto para ver que la rama no le cambia a nadie lo que recibe el cliente.
  *
  *   - cada respuesta del §2: las de silencio no avisan; 413, 415, 429 (cupo del comercio o del teléfono) y 502 avisan a la recepción (ventana abierta, uno
@@ -19,10 +19,9 @@ import { describe, expect, it } from 'vitest';
 import { doblesDelGuardado, type OpcionesDelGuardado, type RespuestaDelServidor } from './lib/doble-guardado';
 import type { Doble } from './lib/n8n-de-mentira';
 import type { Flujo, J } from './lib/flujo';
-import { ANA, PID, PRUEBA, REC, crear, hablar, mAudio, mDocumento, mImagen, mTexto, textos } from './tenants/rroca-antonio/mundo';
-import * as EMMA from './tenants/rroca-emma/mundo';
-import * as DOCTORAS from './tenants/doctoras/mundo';
-import * as ANTONIO from './tenants/rroca-antonio/mundo';
+// Arnés: el flujo VERSIONADO de Casa Bermejo (canal Graph, rama común del guardado). Hasta el 29/11/2026 era el de Antonio (rroca-antonio, dado de baja el 23/11).
+import { ANA, PID, PRUEBA, REC, crear, hablar, mAudio, mDocumento, mImagen, mTexto, textos } from './tenants/casa-bermejo/mundo';
+import * as BERMEJO from './tenants/casa-bermejo/mundo';
 import * as VM from './lib/venta-minima-mundo';
 
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -326,10 +325,10 @@ const FLUJOS = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/exper
 const leer = (a: string): Flujo => JSON.parse(readFileSync(join(FLUJOS, a), 'utf8')) as Flujo;
 describe('en cada flujo cubierto la rama se arma igual (mismo código, mismas cabeceras) y las credenciales son las del propio flujo', () => {
   const CUBIERTOS = [
-    '../clientes/rroca-evy/rroca-evy.json', '../clientes/rroca-emma/rroca-emma.json', '../clientes/rroca-ruben/rroca-ruben.json', '../clientes/rroca-antonio/rroca-antonio.json',
+    '../clientes/casa-bermejo/casa-bermejo.json', '../clientes/casa-bermejo/casa-bermejo.prueba.json',
     '../clientes/venta-minima/venta-minima.qtaco.json', '../clientes/venta-minima/venta-minima.ensayo-demo-a.json', '../clientes/venta-minima/venta-minima.prueba.json',
-    'doctoras/doctoras.rroca-evy.json', 'doctoras/doctoras.rroca-emma.json', '../clientes/novuchat/chat-novuchat.novuchat.json', 'captacion-minima/captacion-minima.novuchat.json',
-    '../clientes/rroca-ruben/rroca-ruben.prueba.json', '../clientes/agenda-minima/agenda-minima.v0.json',
+    '../clientes/novuchat/chat-novuchat.novuchat.json', 'captacion-minima/captacion-minima.novuchat.json',
+    '../clientes/agenda-minima/agenda-minima.v0.json',
   ];
   const nodo = (f: Flujo, n: string) => f.nodes.find((x) => x.name === n)!;
   it.each(CUBIERTOS)('%s', (archivo) => {
@@ -425,9 +424,6 @@ describe('revisión de código de #699: lo que falla sin aviso queda REGISTRADO 
 
 describe('el mensaje de la RECEPCIÓN (los comandos del operador) llega a «Preparar guardado» y abre su ventana, en cada flujo', () => {
   const ventana = (sd: J): unknown => (sd['guardadoDeMedios'] as J | undefined)?.['recepcionMs'];
-  it('Evy', () => { const { mu } = mundo(); abrirVentana(mu); expect(ventana(mu.sd)).toBeGreaterThan(0); });
-  it('Emma', () => { const mu = EMMA.crear(); EMMA.hablar(mu, EMMA.REC, EMMA.mTexto('hola'), { toleraFallo: true }); expect(ventana(mu.sd)).toBeGreaterThan(0); });
-  it('doctoras', () => { const mu = DOCTORAS.crear(); DOCTORAS.hablar(mu, DOCTORAS.REC, DOCTORAS.mTexto('hola'), { toleraFallo: true }); expect(ventana(mu.sd)).toBeGreaterThan(0); });
-  it('Antonio', () => { const mu = ANTONIO.crear(); ANTONIO.hablar(mu, ANTONIO.REC, ANTONIO.mTexto('hola'), { toleraFallo: true }); expect(ventana(mu.sd)).toBeGreaterThan(0); });
+  it('Casa Bermejo', () => { const mu = BERMEJO.crear(); BERMEJO.hablar(mu, BERMEJO.REC, BERMEJO.mTexto('hola'), { toleraFallo: true }); expect(ventana(mu.sd)).toBeGreaterThan(0); });
   it('Q\'Taco (venta-minima)', () => { const w = VM.crear(); w.mundo.turno(VM.entrega(VM.REC, VM.texto('hola')), { tolerarFallo: true }); expect(ventana(w.mundo.sd)).toBeGreaterThan(0); });
 });
