@@ -1,7 +1,7 @@
 /**
  * EL DEMO B CUMPLE EL ESTÁNDAR DE VENTA: EL CABLEADO DEL CÓDIGO ANTES DEL AGENTE, PROBADO CON EL n8n DE MENTIRA (28/11/2026).
  *
- * Corre el JSON VERSIONADO (99 nodos) con el código y las condiciones reales; la red (panel, modelo, Meta, enlace del catálogo) son dobles. Se prueba el INJERTO:
+ * Corre el JSON VERSIONADO (100 nodos desde el «Menú por código», B2 29/11/2026) con el código y las condiciones reales; la red (panel, modelo, Meta, enlace del catálogo) son dobles. Se prueba el INJERTO:
  * dónde cuelgan «Catálogo por código» y «¿Responde el código?», que el agente NO corra cuando responde el código, el ORDEN de los dos mensajes (la lista y después el
  * botón «Ver catálogo», una sola vez por conversación), que un pedido o cobro en curso va al agente, que un toque viejo nunca llega al agente, y los límites declarados.
  * Se escribe NEGANDO: cada caso que NO debe responder el código tiene su prueba. Teléfonos ficticios.
@@ -21,8 +21,8 @@ const leido = (r: { llamadas: { ingesta: J[] } }): string[] => r.llamadas.ingest
 const tipos = (r: { mensajes: { payload: J }[] }): string[] => r.mensajes.map((m) => String(m.payload['interactive']?.['type'] ?? m.payload['type']));
 
 describe('(1) El cableado: +2 nodos (97 → 99), entre «¿Trae un medio?» y el agente', () => {
-  it('99 nodos y los dos nuevos con id corto', () => {
-    expect(f.nodes.length).toBe(99);
+  it('99 nodos y los dos nuevos con id corto (100 desde el «Menú por código», B2 29/11/2026)', () => {
+    expect(f.nodes.length).toBe(100);
     for (const n of ['Catálogo por código', '¿Responde el código?']) expect(nodo(f, n).id, n).toMatch(/^[a-z][a-z0-9-]{2,30}$/);
     expect(nodo(f, 'Catálogo por código').type).toBe('n8n-nodes-base.code');
     expect(nodo(f, '¿Responde el código?').type).toBe('n8n-nodes-base.if');
@@ -32,7 +32,8 @@ describe('(1) El cableado: +2 nodos (97 → 99), entre «¿Trae un medio?» y el
     expect(destinos('¿Trae un medio?', 0)).toEqual(['Obtener URL del medio (general)']);
     expect(destinos('¿Trae un medio?', 1)).toEqual(['Catálogo por código']);
     expect(destinos('Catálogo por código')).toEqual(['¿Responde el código?']);
-    expect(destinos('¿Responde el código?', 0)).toEqual(['Pedir enlace del catálogo', 'Recordar pedido']);
+    // + «¿Transferir al dueño?» (B2, 29/11/2026): el aviso del «Menú por código». Sin menú nadie antes del agente marca `avisarDueno` y su salida falsa está vacía.
+    expect(destinos('¿Responde el código?', 0)).toEqual(['Pedir enlace del catálogo', 'Recordar pedido', '¿Transferir al dueño?']);
     expect(destinos('¿Responde el código?', 1)).toEqual(['AI Agent NovuChat']);
   });
 

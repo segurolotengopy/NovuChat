@@ -123,9 +123,9 @@ const hilo3 = (): Entrada[] => [...hilo2(), entrada('wamid.C', 'sin cebolla', T0
 
 // ===========================================================================
 
-describe('(1) La pieza está injertada como lo manda el manifiesto: 99 nodos, bien armada', () => {
-  it('99 nodos: 93 + los 4 de la ráfaga (+4 autorizado por Andres el 25/11/2026) + 2 del catálogo por código (+2 autorizado el 28/11/2026)', () => {
-    expect(f.nodes.length).toBe(99);
+describe('(1) La pieza está injertada como lo manda el manifiesto: 100 nodos, bien armada', () => {
+  it('100 nodos: 93 + los 4 de la ráfaga (+4 autorizado por Andres el 25/11/2026) + 2 del catálogo por código (+2 autorizado el 28/11/2026) + 1 «Menú por código» (B2, 29/11/2026)', () => {
+    expect(f.nodes.length).toBe(100);
     for (const n of NODOS_DE_LA_RAFAGA) expect(f.nodes.some((x) => x.name === n), n).toBe(true);
   });
 

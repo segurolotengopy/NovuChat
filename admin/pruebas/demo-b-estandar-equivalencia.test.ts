@@ -69,9 +69,10 @@ const AFIRMA_PAGO = /(pago|cobro|transferencia|dep[oó]sito)\s+(\S+\s+){0,3}(acr
 const DICE_SIMULADO = /(simulad|simulacr|demostraci[oó]n|\bdemo\b|no\s+cobra)/i;
 
 describe('El Demo B de ahora contra el de antes (copia congelada de origin/main): el cobro simulado no cambia', () => {
-  it('los dos flujos son los que se dice: 97 nodos antes, 99 ahora (+2 autorizados por Andres el 28/11/2026)', () => {
+  it('los dos flujos son los que se dice: 97 nodos antes, 100 ahora (+2 autorizados por Andres el 28/11/2026; +1 «Menú por código», B2 29/11/2026, que sin el dato `menu` no actúa)', () => {
     expect(ANTES_F.nodes.length).toBe(97);
-    expect(AHORA_F.nodes.length).toBe(99);
+    expect(AHORA_F.nodes.length).toBe(100);
+    expect(AHORA_F.nodes.some((n) => n.name === 'Menú por código')).toBe(true);
     expect(ANTES_F.nodes.some((n) => n.name === 'Catálogo por código')).toBe(false);
     expect(AHORA_F.nodes.some((n) => n.name === 'Catálogo por código')).toBe(true);
   });
