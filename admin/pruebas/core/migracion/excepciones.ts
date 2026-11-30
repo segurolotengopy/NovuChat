@@ -109,7 +109,7 @@ export const EXCEPCIONES: Record<string, Excepcion> = {
   ], 'settings.errorWorkflow')),
   // Derivación (`core/ux-derivacion.test.ts`): flujos fuera del registro por carpeta, sin tabla de derivación. 4.
   ...porRegla('ux-derivacion', 'Flujo de la raíz de Flujos/ sin tabla de derivación propia (el registro es por carpeta de experimental/); no se arregla en la etapa 0', unNodo(RAIZ_QUE_ATIENDEN, 'tabla de derivación')),
-  // Capacidades comunes (D2; etapa 1): el contrato para flujos sin agente (`faltantesDeMediosSinAgente`) lo cumplen agenda mínima y las dos doctoras; el resto conserva su excepción, con lo que le falta. 10.
+  // Capacidades comunes (D2; etapa 1): el contrato para flujos sin agente (`faltantesDeMediosSinAgente`) lo cumple agenda mínima (las dos doctoras, que también lo cumplían, se retiraron el 29/11/2026); el resto conserva su excepción, con lo que le falta. 10.
   ...porRegla('capacidades-comunes', 'Flujo sin agente: «¿Es audio?» bifurca además a «Guardar comprobante» (POST con el binario, sin pasar por un «Preparar …») y «Interpretar lectura» vuelve a otro destino que los terminales de la rama; el contrato sin agente no admite esa extensión de Cobros (hace falta decidir si se admite como declarada)', unNodo([
     'experimental/casa-bermejo/casa-bermejo.json', 'experimental/walisuma/walisuma.json',
   ], 'rama de medios')),
