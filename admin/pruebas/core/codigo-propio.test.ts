@@ -1,18 +1,19 @@
 /**
- * TODO CLIENTE USA LA NUEVA ARQUITECTURA (Andres, 29/11/2026; regla en `CLAUDE.md`, «La regla de zonas»).
+ * REUTILIZAR AL MÁXIMO; CÓDIGO PROPIO SOLO SI EL CLIENTE LO REQUIERE (Andres, 30/11/2026; corrige la regla del
+ * 29/11; regla en `CLAUDE.md`, «La regla de zonas»).
  *
- * El asistente de un cliente se arma con los módulos y piezas comunes de `Flujos/src/` más los DATOS de su tenant.
- * Código propio de un cliente es una EXCEPCIÓN: se le pide a Andres con un botón que dice literalmente
- * «NO VOY A USAR LA NUEVA ARQUITECTURA» y se anota en el presupuesto `docs/arquitectura/codigo-propio.json`
- * (fuera de `Flujos/`: las pruebas que recorren los JSON de `Flujos/` toman cada uno por un flujo de n8n).
- * Origen: el reclamo del 29/11/2026 (Walisuma y Casa Bermejo se hicieron desde cero, con miles de líneas propias).
+ * El asistente de un cliente parte de los módulos y piezas comunes de `Flujos/src/` (sobre todo del core) más los
+ * DATOS de su tenant. Un cliente PUEDE tener código propio cuando lo requiere: se declara, con su porqué, en el
+ * presupuesto `docs/arquitectura/codigo-propio.json` (fuera de `Flujos/`: las pruebas que recorren los JSON de
+ * `Flujos/` toman cada uno por un flujo de n8n). Subir un tope no pide botón de Andres: lo pide la revisión del PR,
+ * que exige mostrar qué parte no se podía reutilizar de core o de un módulo. Esta barrera hace visible el crecimiento.
+ * Origen: el 29/11/2026 Walisuma y Casa Bermejo se habían hecho desde cero, con miles de líneas propias.
  *
  * Esta barrera es PURA (lee el disco; sin emulador ni red) y falla si:
  *  (a) una carpeta `Flujos/clientes/<tenant>/src` con código no tiene entrada en el presupuesto;
  *  (b) las líneas de código propio de un cliente superan su `lineasMax`;
- *  (c) una entrada no tiene `motivo` o `autorizadoPor`, o su `lineasMax` no es un entero de 0 en adelante;
- *  (d) una entrada no lleva `declaracion` con la frase fija exacta «NO USA LA NUEVA ARQUITECTURA».
- * Si las líneas BAJAN, pasa y avisa que se puede bajar el presupuesto (el tope nunca se sube sin el botón de Andres).
+ *  (c) una entrada no tiene `motivo` (el porqué), o su `lineasMax` no es un entero de 0 en adelante.
+ * Si las líneas BAJAN, pasa y avisa que se puede bajar el presupuesto (el tope solo sube en un PR que lo justifique).
  *
  * DEFINICIÓN de «línea de código propio»: toda línea (también las vacías y los comentarios) de los archivos
  * `.js`, `.mjs` y `.ts` que están bajo `Flujos/clientes/<tenant>/src/`, a cualquier profundidad. No cuentan los
@@ -30,13 +31,11 @@ import { CARPETA_FLUJOS_DEL_REPO } from '../lib/flujos-de-cliente';
 
 const CLIENTES = join(CARPETA_FLUJOS_DEL_REPO, 'clientes');
 const PRESUPUESTO = join(CARPETA_FLUJOS_DEL_REPO, '../docs/arquitectura/codigo-propio.json');
-const DECLARACION = 'NO USA LA NUEVA ARQUITECTURA';
 const QUE_HACER =
-  'Todo cliente usa la nueva arquitectura (CLAUDE.md): suba la pieza a `Flujos/src/` o pida a Andres la excepción por botón, ' +
-  'con la frase literal «NO VOY A USAR LA NUEVA ARQUITECTURA» (nunca «flujo nuevo», «flujo propio», «piezas propias», «adaptación» ni «ajuste del flujo»), ' +
-  'y anótela en docs/arquitectura/codigo-propio.json.';
+  'Reutilizar al máximo (CLAUDE.md): lo general sube a `Flujos/src/` (core o un módulo común); lo que el cliente de verdad requiere ' +
+  'se declara con su "motivo" y su "lineasMax" en docs/arquitectura/codigo-propio.json, y el PR muestra qué no se podía reutilizar.';
 
-type Entrada = { lineasMax?: unknown; declaracion?: unknown; motivo?: unknown; autorizadoPor?: unknown };
+type Entrada = { lineasMax?: unknown; motivo?: unknown };
 type Presupuesto = Record<string, Entrada>;
 
 /** Líneas de un texto, como `git grep -c ""`. */
@@ -76,9 +75,7 @@ const texto = (v: unknown): boolean => typeof v === 'string' && v.trim() !== '';
 function problemas(medido: Record<string, number>, presupuesto: Presupuesto): string[] {
   const salida: string[] = [];
   for (const [tenant, e] of Object.entries(presupuesto).sort(([a], [b]) => a.localeCompare(b))) {
-    if (e?.declaracion !== DECLARACION) salida.push(`${tenant}: la entrada no lleva "declaracion": "${DECLARACION}" (frase fija, exacta).`);
     if (!texto(e?.motivo)) salida.push(`${tenant}: la entrada no tiene "motivo".`);
-    if (!texto(e?.autorizadoPor)) salida.push(`${tenant}: la entrada no tiene "autorizadoPor".`);
     if (!Number.isInteger(e?.lineasMax) || (e.lineasMax as number) < 0) salida.push(`${tenant}: "lineasMax" no es un entero de 0 en adelante.`);
   }
   for (const [tenant, lineas] of Object.entries(medido).sort(([a], [b]) => a.localeCompare(b))) {
@@ -105,7 +102,7 @@ function avisos(medido: Record<string, number>, presupuesto: Presupuesto): strin
 }
 
 const leerPresupuesto = (): Presupuesto => JSON.parse(readFileSync(PRESUPUESTO, 'utf8')) as Presupuesto;
-const VALIDA: Entrada = { lineasMax: 10, declaracion: DECLARACION, motivo: 'm', autorizadoPor: 'Andres (botón, 2026-11-29)' };
+const VALIDA: Entrada = { lineasMax: 10, motivo: 'm' };
 
 describe('código propio de cliente: el repositorio está dentro de su presupuesto', () => {
   it('toda carpeta de cliente con código tiene su entrada, completa, y no supera su tope', () => {
@@ -149,8 +146,8 @@ describe('código propio de cliente: contrapruebas de la barrera', () => {
     const p = problemas(codigoPropio(tmp), {});
     expect(p[0]).toContain('nuevo: tiene 6 líneas');
     expect(p[0]).toContain('no tiene entrada');
-    expect(p[p.length - 1]).toContain('Todo cliente usa la nueva arquitectura (CLAUDE.md)');
-    expect(p[p.length - 1]).toContain('«NO VOY A USAR LA NUEVA ARQUITECTURA»');
+    expect(p[p.length - 1]).toContain('Reutilizar al máximo (CLAUDE.md)');
+    expect(p[p.length - 1]).toContain('qué no se podía reutilizar');
     expect(p[p.length - 1]).toContain('Flujos/src/');
     expect(p[p.length - 1]).toContain('docs/arquitectura/codigo-propio.json');
     // Con su entrada, pasa.
@@ -162,11 +159,10 @@ describe('código propio de cliente: contrapruebas de la barrera', () => {
     expect(problemas({ x: 10 }, { x: VALIDA })).toEqual([]);
   });
 
-  it('(c) una entrada sin motivo, sin autorización o sin tope válido FALLA', () => {
+  it('(c) una entrada sin motivo o sin tope válido FALLA', () => {
     expect(problemas({ x: 1 }, { x: { ...VALIDA, motivo: '' } }).join('\n')).toContain('no tiene "motivo"');
     expect(problemas({ x: 1 }, { x: { ...VALIDA, motivo: undefined } }).join('\n')).toContain('no tiene "motivo"');
-    expect(problemas({ x: 1 }, { x: { ...VALIDA, autorizadoPor: '   ' } }).join('\n')).toContain('no tiene "autorizadoPor"');
-    expect(problemas({ x: 1 }, { x: { ...VALIDA, autorizadoPor: undefined } }).join('\n')).toContain('no tiene "autorizadoPor"');
+    expect(problemas({ x: 1 }, { x: { ...VALIDA, motivo: '   ' } }).join('\n')).toContain('no tiene "motivo"');
     for (const malo of [undefined, null, '10', 1.5, -1, Infinity]) {
       expect(problemas({ x: 1 }, { x: { ...VALIDA, lineasMax: malo } }).join('\n')).toContain('"lineasMax" no es un entero');
     }
@@ -174,15 +170,9 @@ describe('código propio de cliente: contrapruebas de la barrera', () => {
     expect(problemas({}, { x: { ...VALIDA, motivo: '' } }).join('\n')).toContain('no tiene "motivo"');
   });
 
-  it('(d) una entrada sin la declaración, o con otra frase, FALLA: la excepción es explícita', () => {
-    const ambiguas = [undefined, '', 'flujo nuevo', 'flujo propio', 'piezas propias', 'adaptación', 'ajuste del flujo',
-      'no usa la nueva arquitectura', 'NO USA LA NUEVA ARQUITECTURA.', ' NO USA LA NUEVA ARQUITECTURA', 'USA LA NUEVA ARQUITECTURA'];
-    for (const d of ambiguas) {
-      const p = problemas({ x: 1 }, { x: { ...VALIDA, declaracion: d } });
-      expect(p.join('\n'), String(d)).toContain('no lleva "declaracion": "NO USA LA NUEVA ARQUITECTURA"');
-      expect(p[p.length - 1]).toContain('«NO VOY A USAR LA NUEVA ARQUITECTURA»');
-    }
+  it('no se exige frase ni botón: con tope y motivo, la entrada es válida (corrección de Andres del 30/11/2026)', () => {
     expect(problemas({ x: 1 }, { x: VALIDA })).toEqual([]);
+    expect(problemas({ x: 1 }, { x: { lineasMax: 10, motivo: 'requiere su propio cálculo de tarifas' } })).toEqual([]);
   });
 
   it('si las líneas bajan, pasa y avisa que se puede bajar el presupuesto', () => {
@@ -192,7 +182,7 @@ describe('código propio de cliente: contrapruebas de la barrera', () => {
     expect(avisos({ x: 10 }, { x: VALIDA })).toEqual([]);
   });
 
-  it('el presupuesto versionado: todas sus entradas llevan la declaración exacta', () => {
-    for (const [tenant, e] of Object.entries(leerPresupuesto())) expect(e.declaracion, tenant).toBe(DECLARACION);
+  it('el presupuesto versionado: todas sus entradas llevan su motivo', () => {
+    for (const [tenant, e] of Object.entries(leerPresupuesto())) expect(texto(e.motivo), tenant).toBe(true);
   });
 });

@@ -199,23 +199,20 @@ Functions, consola y ensamblador).
   **`registro.test.ts`** (cada documento, colección, pestaña y límite del
   registro tiene su regla y su prueba negativa). Sin esas dos pruebas en verde
   nada se fusiona (§8.2).
-- **Todo cliente usa la nueva arquitectura (Andres, 29/11/2026; reemplaza a
-  «su flujo sí es propio» del 09/10).** Los datos de un tenant nunca son
-  código. El asistente de un cliente se arma con los módulos y piezas comunes
-  (`Flujos/src/`) más los DATOS de su tenant; el alta es por datos, con meta de
-  48 horas desde que llegan los datos y el Estándar como lista de aceptación.
-  **Código propio de un cliente es una EXCEPCIÓN, nunca el punto de partida.**
-  Se le pide a Andres con un botón cuyo texto dice LITERALMENTE «NO VOY A USAR
-  LA NUEVA ARQUITECTURA» para el cliente X, con el porqué, qué piezas comunes
-  se dejan de usar, el costo y cómo se deshace. Para pedirla o registrarla
-  están PROHIBIDAS las formas ambiguas («flujo nuevo», «flujo propio», «piezas
-  propias», «adaptación», «ajuste del flujo»); sin ese botón con esa frase no
-  hay excepción. La excepción aprobada se declara en el `PROPIO.md` del cliente
-  y en el presupuesto `docs/arquitectura/codigo-propio.json`, que
-  `codigo-propio.test.ts` hace cumplir en CI (carpeta con `src/` sin entrada, o
-  más líneas que su tope, falla). Casa Bermejo y Walisuma son excepciones de
-  hecho existentes, sin ese botón, a migrar a piezas comunes (plan a decidir
-  por Andres). El armado de cada cliente vive en `Flujos/clientes/<tenant>/` e
+- **Reutilizar al máximo; código propio solo si el cliente lo requiere
+  (Andres, 30/11/2026; corrige la regla del 29/11).** Los datos de un tenant
+  nunca son código. El asistente de un cliente parte SIEMPRE de los módulos y
+  piezas comunes (`Flujos/src/`, sobre todo los del core) más los DATOS de su
+  tenant; el alta busca la meta de 48 horas desde que llegan los datos, con el
+  Estándar como lista de aceptación. **Un cliente PUEDE tener código propio
+  cuando lo requiere**: lo que se exige es reutilizar todo lo que se pueda y
+  que lo general suba a core o a un módulo común. Cada cliente con código
+  propio lo declara en el presupuesto `docs/arquitectura/codigo-propio.json`
+  (tope de líneas y su porqué) y en su `PROPIO.md`; `codigo-propio.test.ts`
+  hace cumplir el presupuesto en CI (carpeta con `src/` sin entrada, o más
+  líneas que su tope, falla). Subir un tope NO pide botón de Andres: lo pide la
+  revisión del PR, que exige mostrar qué parte no se podía reutilizar de core o
+  de un módulo, y que lo general se haya subido. El armado de cada cliente vive en `Flujos/clientes/<tenant>/` e
   incluye siempre el **núcleo común obligatorio** —sesión por
   `messages[0].from`, filtro de eventos, conteo, candado por hecho, rótulos de
   cobro, `NIEGA_IA`, aviso con botón, uso extendido, comercio no operativo,
@@ -280,9 +277,9 @@ código.
 - Antes de dar algo por terminado, probarlo contra un teléfono real y
   reportar el resultado **real**, no el esperado.
 - **Nunca editar a mano el flujo de un cliente.** Se edita el JSON versionado y
-  se reaplica con `publicar-flujo.sh`. Todo cliente usa la nueva arquitectura:
-  su JSON se arma de piezas comunes y datos (ver «Flujo de cliente» en la regla
-  de zonas; antecedente en `Analisis/20`).
+  se reaplica con `publicar-flujo.sh`. Su JSON se arma de piezas comunes y
+  datos, más el código propio declarado que el cliente requiera (ver «Flujo de
+  cliente» en la regla de zonas; antecedente en `Analisis/20`).
 - **Un cambio se aplica PREFERENTEMENTE A TODOS, y toda excepción se registra**
   (Andres, 24/09/2026; antes decía «a todos o a ninguno»). El motivo del cambio
   es que empezamos a sacar **productos empaquetados**: un cliente puede quedarse
