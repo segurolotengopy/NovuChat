@@ -330,7 +330,8 @@ describe('los flujos que incluyen «Preparar imagen» llevan anuncio-por-titular
   });
 
   it('hay flujos que lo incluyen (la prueba no es vacía)', () => {
-    expect(incluyen.length).toBeGreaterThanOrEqual(10);
+    // 29/11/2026: de 10 a 9 al retirar los flujos rroca-* y doctoras (bajas); quedan los 9 JSON de los flujos vivos.
+    expect(incluyen.length).toBeGreaterThanOrEqual(9);
   });
   // Ya no hay excepciones (05/11/2026): el flujo de Rubén «Noches» llama «Normalizar entrada» al nodo de entrada, como los demás, y lo incluye byte a byte. Si algún flujo vuelve a necesitar
   // una traducción textual de un nombre de nodo, se declara aquí con su motivo.
