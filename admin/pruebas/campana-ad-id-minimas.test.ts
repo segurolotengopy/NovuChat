@@ -2,7 +2,7 @@ import { compileFunction } from 'node:vm';
 /**
  * LA CAMPAÑA POR AD ID Y POR TEXTO EN LOS FLUJOS CON `Interpretar entrada` PROPIO (Andres, 17/11/2026).
  *
- * Mismo contrato que `core/campana-ad-id.test.ts`, para el chat de NovuChat, la agenda mínima y la captación mínima:
+ * Mismo contrato que `campana-ad-id.test.ts`, para el chat de NovuChat, la agenda mínima y la captación mínima:
  * `anuncio` { titular, fuente, idAnuncio, ctwaClid }, `campana` { id, texto, por } y las salidas planas `adId`, `campanaId`,
  * `campanaPor`. PRIMERO el Ad ID (igualdad exacta contra los `adIds` de la campaña vigente, cualquier tipo de mensaje) y LUEGO el
  * texto exacto (solo `text`). Una campaña solo por Ad ID (texto '') VINCULA y nada más: no salta menú ni cambia la respuesta.
