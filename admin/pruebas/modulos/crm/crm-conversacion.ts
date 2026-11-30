@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { compileFunction } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error módulo .mjs sin tipos
-import { inyectarMapa } from '../../../../Flujos/experimental/comun-sin-agente/construir-crm.mjs';
+import { inyectarMapa } from '../../../../Flujos/src/modulos/crm/construir-crm.mjs';
 import { ingestaReal, isoSinFracciones, respuestaDeIngesta } from './ingesta-conversacion';
 // @ts-expect-error oráculo en JavaScript plano
 import { decidirAccion } from './oraculo/decidir-fila-conversacion.js';

@@ -17,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CAMPOS_DEL_BOT, CAMPOS_DEL_EQUIPO, neutralizarTexto } from '../../../functions/src/modulos/crm/columnas.js';
 import { GLOBALES_FUERA_DEL_SANDBOX } from '../../lib/flujo.ts';
 // @ts-expect-error módulo .mjs sin tipos
-import { injertarCrm, inyectarMapa, MARCA_MAPA, paquetesCrm, validarMapaCrm } from '../../../../Flujos/experimental/comun-sin-agente/construir-crm.mjs';
+import { injertarCrm, inyectarMapa, MARCA_MAPA, paquetesCrm, validarMapaCrm } from '../../../../Flujos/src/modulos/crm/construir-crm.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const FLUJOS = join(AQUI, '..', '..', '..', '..', 'Flujos', 'src', 'modulos');
@@ -304,7 +304,7 @@ describe('el código que corre en n8n', () => {
     expect(textos).not.toMatch(/\brequire\(|\bnew URL\(|\bBuffer\.|\bcrypto\./);
   });
   it('el módulo común no nombra clientes (el vocabulario de captación vive solo en el adaptador)', () => {
-    const comun = `${CRM}\n${NODO_PROSPECTO}\n${NODO_DECIDIR}\n${readFileSync(join(AQUI, '..', '..', '..', '..', 'Flujos', 'experimental', 'comun-sin-agente', 'construir-crm.mjs'), 'utf8')}`;
+    const comun = `${CRM}\n${NODO_PROSPECTO}\n${NODO_DECIDIR}\n${readFileSync(join(AQUI, '..', '..', '..', '..', 'Flujos', 'src', 'modulos', 'crm', 'construir-crm.mjs'), 'utf8')}`;
     expect(comun).not.toMatch(/novuchat|q'?taco|bellido|ruben|rubén|antonio|walisuma|\bevy\b|\bemma\b/i);
     expect(comun).not.toMatch(/Chatbot WhatsApp|Campaña Meta|Nuevo Lead|Leads_CRM|Descalificado|Rubro/);
   });

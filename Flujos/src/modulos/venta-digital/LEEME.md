@@ -30,7 +30,7 @@ Depende de `cbLinea` y `cbMonto` (`cobro.js`). Todas son puras.
 Aparte de la lista del plan, se exponen los ayudantes `vdNorm`, `vdHashTexto`, `vdOraciones`, `vdEsPregunta` y `vdPrometeOpciones`.
 
 ## `carrito.js` (prefijo `vc`)
-El carrito que propone el modelo y valida el código. Sin dependencias (ni de `cobro.js`). Todas son puras y nunca lanzan con entradas raras. Prueba: `admin/pruebas/tenants/*/carrito.test.ts`.
+El carrito que propone el modelo y valida el código. Sin dependencias (ni de `cobro.js`). Todas son puras y nunca lanzan con entradas raras. Prueba: la suite `carrito.test.ts` de los tenants que usan el carrito.
 
 | Función | Contrato |
 |---|---|
@@ -62,4 +62,4 @@ Los nodos comunes de la entrada y la salida de un flujo de venta digital: `resum
 `rrQuitarEcoDeMarcador`, `rrQuitarDelimitadores`, `rrMenu`, `rrMenuDeComplemento`, `rrTextoOpciones`, `rrSaludo`, `rrTexto*`, `RR_PRODUCTOS`, `RR_PROMPT`, `rrCatalogo` y la ficha completa: llevan textos, productos o nombres de un negocio, o salen del alcance de la base. Cada flujo los define con sus datos.
 
 ## Rutas históricas
-Hasta la Etapa 1a (29/11/2026) esta base vivía en `Flujos/experimental/venta-digital/` (con sus archivos en `src/` y `src/nodos/`). Los comentarios de cabecera de las librerías que se pegan en los nodos conservan esa ruta a propósito: cambiarlos cambiaría el JSON de cada flujo. La ruta vigente es `Flujos/src/modulos/venta-digital/`.
+Hasta la Etapa 1a (29/11/2026) esta base vivía en `Flujos/experimental/venta-digital/` (con sus archivos en `src/` y `src/nodos/`). Las librerías del módulo ya no la nombran en su cabecera; la ruta vieja `venta-digital/src/` sobrevive solo en comentarios de `bm.js`, `wl.js`, `ra.js` y `rr.js` (código de cliente que se pega en los nodos): cambiarlos cambiaría el JSON de cada flujo. La ruta vigente es `Flujos/src/modulos/venta-digital/`.

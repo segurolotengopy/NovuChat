@@ -48,7 +48,7 @@ import { hallazgosDelGuardado, injertarGuardado, URL_DESCARGA_GUARDADO } from '.
 import { textosDeHallazgos as hallazgosDeExpresionesN8n } from '../../src/core/sin-agente/expresiones.mjs';
 
 // EL miniCRM ES UN MÓDULO (no se copia): los paquetes `crm-prospecto` y `crm-decidir`, y el injerto del mapa de columnas del tenant (dato `crm`).
-import { injertarCrm, rutasPaquetesCrm, validarMapaCrm } from '../comun-sin-agente/construir-crm.mjs';
+import { injertarCrm, rutasPaquetesCrm, validarMapaCrm } from '../../src/modulos/crm/construir-crm.mjs';
 
 export const AQUI = dirname(fileURLToPath(import.meta.url));
 export const DATOS = join(AQUI, '../../../admin/scripts/datos/captacion-minima');

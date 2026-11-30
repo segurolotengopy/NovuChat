@@ -1703,8 +1703,6 @@ describe('construir.mjs: lo versionado coincide con lo que se arma, y no escribe
     cpSync(CARPETA, carpeta, { recursive: true, filter: (s) => !/fuentes|herramientas/.test(s) });
     cpSync(join(EXPERIMENTAL, '../src/core/sin-agente'), join(dir, 'flujos', 'src', 'core', 'sin-agente'), { recursive: true });
     for (const c of ['rele', 'medios']) cpSync(join(EXPERIMENTAL, '../src/core', c), join(dir, 'flujos', 'src', 'core', c), { recursive: true }); // `envio.mjs` y `guardado.mjs` leen sus fuentes de ahí
-    mkdirSync(join(dir, 'flujos', 'experimental', 'comun-sin-agente'), { recursive: true });
-    cpSync(join(EXPERIMENTAL, 'comun-sin-agente/construir-crm.mjs'), join(dir, 'flujos', 'experimental', 'comun-sin-agente', 'construir-crm.mjs'));
     cpSync(DATOS_DIR, datos, { recursive: true });
     mkdirSync(join(dir, 'flujos', 'src', 'core', 'texto'), { recursive: true });
     cpSync(join(aqui, '../../Flujos/src/core/texto/tipeo.js'), join(dir, 'flujos', 'src', 'core', 'texto', 'tipeo.js'));

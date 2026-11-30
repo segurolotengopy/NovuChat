@@ -13,7 +13,7 @@ import { compileFunction } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { CAMPOS_DEL_BOT, CAMPOS_DEL_EQUIPO } from '../../../functions/src/modulos/crm/columnas.js';
 // @ts-expect-error módulo .mjs sin tipos
-import { inyectarMapa } from '../../../../Flujos/experimental/comun-sin-agente/construir-crm.mjs';
+import { inyectarMapa } from '../../../../Flujos/src/modulos/crm/construir-crm.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const FLUJOS = join(AQUI, '..', '..', '..', '..', 'Flujos', 'src', 'modulos');
