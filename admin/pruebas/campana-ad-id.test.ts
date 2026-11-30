@@ -10,16 +10,17 @@
  * Cero mensajes agregados: ni un nodo ni una llamada nueva (los nodos de cada flujo no cambian de número).
  * Se corre el código de los JSON versionados (reservas, venta, captación) y el de venta digital con el n8n de mentira.
  * Ad ID de prueba con seis ceros seguidos: la comprobación de repo público los deja pasar.
+ * Vive en la raíz de las pruebas (sin zona) porque es de integración: usa inyectarMapa del módulo crm.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileFunction } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { type J, codigoDe, configBase, ejecutar, expresion, leerFlujo, nodo, plantilla } from '../lib/flujo.ts';
-import { ANA, AHORA as AHORA_MUNDO, crear, hablar, mTexto, panelOk } from '../tenants/walisuma/mundo';
+import { type J, codigoDe, configBase, ejecutar, expresion, leerFlujo, nodo, plantilla } from './lib/flujo.ts';
+import { ANA, AHORA as AHORA_MUNDO, crear, hablar, mTexto, panelOk } from './tenants/walisuma/mundo';
 // @ts-expect-error módulo .mjs sin tipos
-import { inyectarMapa } from '../../../Flujos/src/modulos/crm/construir-crm.mjs';
+import { inyectarMapa } from '../../Flujos/src/modulos/crm/construir-crm.mjs';
 
 const AD_A = '100000000000001';
 const AD_B = '100000000000002';
@@ -221,7 +222,7 @@ describe('venta digital (Walisuma, Casa Bermejo): el mismo contrato, de punta a 
 
 describe('miniCRM: idCampana al crear la fila, solo si el mapa la declara', () => {
   const AQUI = dirname(fileURLToPath(import.meta.url));
-  const FUENTE = join(AQUI, '..', '..', '..', 'Flujos', 'src', 'modulos');
+  const FUENTE = join(AQUI, '..', '..', 'Flujos', 'src', 'modulos');
   const leer = (r: string) => readFileSync(join(FUENTE, r), 'utf8');
   const T = { id: 'ID Lead', fecha: 'Fecha', nombre: 'Nombre y Apellido', empresa: 'Empresa', telefono: 'Teléfono', etapa: 'Etapa Funnel', origen: 'Origen',
     calif: 'Calificación IA', resumen: 'Resumen', valor: 'Valor', resp: 'Responsable', estado: 'Estado Comercial', prox: 'Próxima Acción', camp: 'ID de campaña' };
