@@ -12,6 +12,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CARPETA_FLUJOS_DEL_REPO } from '../lib/flujos-de-cliente';
+import { entornoDelEmulador } from './entorno-del-hijo.ts';
 
 const ESCANER = join(CARPETA_FLUJOS_DEL_REPO, '../scripts/verificar-saneo.sh');
 const ID_FALSO = '73' + '6158294' + '0372846'; // 16 dígitos con forma de id, sin ceros de relleno: el escáner NO lo puede dejar pasar
@@ -24,7 +25,7 @@ function correrSobre(archivos: Record<string, string>): { codigo: number; salida
     copyFileSync(ESCANER, join(dir, 'scripts', 'verificar-saneo.sh'));
     for (const [nombre, texto] of Object.entries(archivos)) writeFileSync(join(dir, nombre), texto);
     execFileSync('git', ['init', '-q'], { cwd: dir });
-    const r = spawnSync('bash', [join(dir, 'scripts', 'verificar-saneo.sh'), '--patrones'], { cwd: dir, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: dir, NO_COLOR: '1' } });
+    const r = spawnSync('bash', [join(dir, 'scripts', 'verificar-saneo.sh'), '--patrones'], { cwd: dir, encoding: 'utf8', env: entornoDelEmulador(undefined, { HOME: dir, NO_COLOR: '1' }) });
     return { codigo: r.status ?? -1, salida: `${r.stdout}${r.stderr}`.replace(/\x1b\[[0-9;]*m/g, '') };
   } finally {
     rmSync(dir, { recursive: true, force: true });
