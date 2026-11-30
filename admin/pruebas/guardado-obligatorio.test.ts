@@ -75,9 +75,8 @@ describe('guardado obligatorio: todo flujo versionado con medios lleva la rama c
     expect(CON_MEDIOS.length).toBeGreaterThan(15);
     // Los de cada cliente que guarda medios, por nombre: si uno se renombra o deja de bajar medios, esto lo dice.
     for (const a of [
-      'clientes/rroca-evy/rroca-evy.json', 'clientes/rroca-emma/rroca-emma.json', 'clientes/rroca-ruben/rroca-ruben.json',
-      'clientes/rroca-antonio/rroca-antonio.json', 'clientes/venta-minima/venta-minima.qtaco.json', 'clientes/venta-minima/venta-minima.ensayo-demo-a.json',
-      'clientes/venta-minima/venta-minima.prueba.json', 'experimental/doctoras/doctoras.rroca-evy.json', 'experimental/doctoras/doctoras.rroca-emma.json',
+      'clientes/casa-bermejo/casa-bermejo.json', 'clientes/walisuma/walisuma.json', 'clientes/venta-minima/venta-minima.qtaco.json', 'clientes/venta-minima/venta-minima.ensayo-demo-a.json',
+      'clientes/venta-minima/venta-minima.prueba.json',
       'clientes/novuchat/chat-novuchat.novuchat.json', 'experimental/captacion-minima/captacion-minima.novuchat.json',
       'clientes/agenda-minima/agenda-minima.v0.json', 'clientes/agenda-minima/agenda-minima.prueba.json',
     ]) expect(CUBIERTOS, a).toContain(a);
@@ -93,12 +92,6 @@ describe('guardado obligatorio: todo flujo versionado con medios lleva la rama c
   // fijaba (valía el de la instancia). Cambiar una fila obliga a cambiar esta prueba y decirlo en el PR.
   const NADA: [string, string, boolean] = ['none', 'none', false];
   const RETENCION: Record<string, [string | undefined, string | undefined, boolean | undefined]> = Object.fromEntries([
-    'clientes/rroca-evy/rroca-evy.json', 'clientes/rroca-evy/rroca-evy.prueba.json', 'clientes/rroca-evy/rroca-evy.ensayo-demo-a.json',
-    'clientes/rroca-emma/rroca-emma.json', 'clientes/rroca-emma/rroca-emma.prueba.json',
-    'experimental/doctoras/doctoras.rroca-evy.json', 'experimental/doctoras/doctoras.rroca-evy.prueba.json',
-    'experimental/doctoras/doctoras.rroca-emma.json', 'experimental/doctoras/doctoras.rroca-emma.prueba.json',
-    'clientes/rroca-ruben/rroca-ruben.json', 'clientes/rroca-ruben/rroca-ruben.prueba.json', 'clientes/rroca-ruben/rroca-ruben.ensayo-demo-a.json',
-    'clientes/rroca-antonio/rroca-antonio.json', 'clientes/rroca-antonio/rroca-antonio.prueba.json',
     'clientes/venta-minima/venta-minima.qtaco.json', 'clientes/venta-minima/venta-minima.qtaco-3727.json', 'clientes/venta-minima/venta-minima.prueba.json',
     'clientes/venta-minima/venta-minima.ensayo-demo-a.json',
     'clientes/novuchat/chat-novuchat.novuchat.json', 'clientes/novuchat/chat-novuchat.prueba.json', 'clientes/novuchat/chat-novuchat.ensayo-demo-a.json',
@@ -146,7 +139,8 @@ describe('guardado obligatorio: todo flujo versionado con medios lleva la rama c
 /** Escapa TODO lo que es especial en una expresión regular (barra invertida incluida). */
 const escaparRegex = (t: string): string => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const copia = (f: Flujo): Flujo => JSON.parse(JSON.stringify(f)) as Flujo;
-const BASE = 'clientes/rroca-antonio/rroca-antonio.json';
+// La base de las mutaciones: un flujo vivo con la rama (hasta el 29/11/2026 era el de Antonio, dado de baja el 23/11).
+const BASE = 'clientes/casa-bermejo/casa-bermejo.json';
 const conBase = (cambio: (f: Flujo) => void): string => { const f = copia(leer(BASE)); cambio(f); return (hallazgosDelGuardado(f) as string[]).join(' | '); };
 const nodoDe = (f: Flujo, n: string) => f.nodes.find((x) => x.name === n)!;
 
