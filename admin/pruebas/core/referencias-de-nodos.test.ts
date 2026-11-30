@@ -68,13 +68,29 @@ describe('referencias de nodos: la función común', () => {
 
   it('los constructores la importan del core y ya no la llevan copiada', () => {
     // Hasta el 29/11/2026: rroca-ruben, rroca-emma y rroca-evy (dados de baja el 23/11). Hoy, los armadores vivos que la importan.
-    for (const c of ['casa-bermejo', 'walisuma']) {
-      const t = readFileSync(join(RAIZ, `Flujos/clientes/${c}/construir.mjs`), 'utf8');
-      expect(t, c).toContain("from '../../src/core/sin-agente/referencias.mjs'");
-      expect(t, c).not.toMatch(/const REF_LITERAL/);
-      expect(t, c).not.toMatch(/function problemasDeReferencias/);
-    }
+    // Walisuma, desde la Etapa 1 de su migración, la toma a través del armador común de venta digital: el armador la importa del core y Walisuma usa el armador.
+    const leer = (ruta: string): string => readFileSync(join(RAIZ, ruta), 'utf8');
+    expect(problemasDeImportacion(leer('Flujos/clientes/casa-bermejo/construir.mjs'), "from '../../src/core/sin-agente/referencias.mjs'"), 'casa-bermejo').toEqual([]);
+    expect(problemasDeImportacion(leer('Flujos/src/modulos/venta-digital/construir-venta.mjs'), "from '../../core/sin-agente/referencias.mjs'"), 'armador de venta').toEqual([]);
+    expect(problemasDeImportacion(leer('Flujos/clientes/walisuma/construir.mjs'), "from '../../src/modulos/venta-digital/construir-venta.mjs'"), 'walisuma').toEqual([]);
     const nucleo = readFileSync(join(RAIZ, 'Flujos/src/core/sin-agente/referencias.mjs'), 'utf8');
     expect(nucleo).not.toMatch(/experimental\/|clientes\//);
   });
+
+  it('contraprueba de la guardia: sin el import, o con la función copiada, falla', () => {
+    const IMPORT = "from '../../src/modulos/venta-digital/construir-venta.mjs'";
+    expect(problemasDeImportacion(`import { crearArmadorDeVenta } ${IMPORT};`, IMPORT)).toEqual([]);
+    expect(problemasDeImportacion("import { x } from './otro.mjs';", IMPORT)).toEqual(['no importa la pieza común']);
+    expect(problemasDeImportacion(`import { a } ${IMPORT};\nconst REF_LITERAL = /x/;`, IMPORT)).toEqual(['lleva copiado REF_LITERAL']);
+    expect(problemasDeImportacion(`import { a } ${IMPORT};\nfunction problemasDeReferencias() {}`, IMPORT)).toEqual(['lleva copiada problemasDeReferencias']);
+  });
 });
+
+/** Lo que falta para que un constructor use la verificación del core sin copiarla: importar la pieza común indicada y no llevar la función ni su expresión. */
+function problemasDeImportacion(texto: string, importacion: string): string[] {
+  const p: string[] = [];
+  if (!texto.includes(importacion)) p.push('no importa la pieza común');
+  if (/const REF_LITERAL/.test(texto)) p.push('lleva copiado REF_LITERAL');
+  if (/function problemasDeReferencias/.test(texto)) p.push('lleva copiada problemasDeReferencias');
+  return p;
+}
