@@ -376,6 +376,8 @@ export function crearLectorDeMiniCrmN8n({ envFile, nombreFlujo, crm, entorno }, 
 // ===========================================================================
 // ESCRITURA DE LOS RESULTADOS DE LA CAMPAÑA EN LA HOJA (columnas O a R)
 // ===========================================================================
+/** Vida del flujo de escritura: pasado este tiempo su Code no hace nada, aunque el proceso haya muerto sin borrarlo. */
+const VIDA_DEL_TEMPORAL_MS = 5 * 60_000;
 const NOMBRE_TEMPORAL_ESCRITURA = 'TEMPORAL escritura miniCRM campaña (borrar)';
 const CLAVES_DE_CELDA = Object.keys(CELDAS_DE_CAMPANA);
 
@@ -384,11 +386,11 @@ const CLAVES_DE_CELDA = Object.keys(CELDAS_DE_CAMPANA);
  * función (`planDeEscritura.toString()`), así que lo que prueba la suite es lo que corre en n8n.
  *   filas   las filas leídas de la hoja (un ítem por fila, claves = títulos, más `row_number`).
  *   celdas  `[{ telefono, fechaEnvio, resultado, fechaRespuesta, nombre }]` de `celdasDeCampana`.
- *   cfg     { telefono: <título>, titulos: {fechaEnvio, resultado, fechaRespuesta, nombre}, campanaId, respuestas: [<textos Sí/No>], noPisar: [<textos Pendiente/Sin respuesta>] }
+ *   cfg     { telefono: <título>, letras: {telefono, fechaEnvio, resultado, fechaRespuesta, nombre} (las letras declaradas), titulos: {fechaEnvio, resultado, fechaRespuesta, nombre}, campanaId, respuestas: [<textos Sí/No>], noPisar: [<textos Pendiente/Sin respuesta>] }
  * Devuelve `{ cambios, telefonosConFila }`: un cambio por FILA de un teléfono de la campaña (TODAS las filas del teléfono), con `row_number` y
  * SOLO los títulos de las cuatro columnas de la campaña: nunca otra columna. Un teléfono que no está en las celdas no se toca. Una fila que
  * ya tiene la respuesta de ESTA campaña («Sí»/«No», escrita por el chat al momento) no se baja a «Pendiente» ni a «Sin respuesta».
- * Lanza `hoja-vacia`, `encabezados` (si falta el título del teléfono o de alguna columna de la campaña) o `sin-row-number`.
+ * Lanza `hoja-vacia`, `encabezados` (si falta el título del teléfono o de alguna columna de la campaña) `encabezados-letra` (un título fuera de su letra) o `sin-row-number`.
  */
 export function planDeEscritura(filas, celdas, cfg) {
   const norm = (v) => String(v === undefined || v === null ? '' : v).trim().replace(/^\+/, '');
@@ -397,6 +399,11 @@ export function planDeEscritura(filas, celdas, cfg) {
   for (const t of [cfg.telefono, ...claves.map((k) => cfg.titulos[k])]) {
     if (!Object.prototype.hasOwnProperty.call(filas[0], t)) throw new Error('encabezados');
   }
+  // Cada título tiene que estar EXACTAMENTE en su letra declarada (la hoja se lee desde la columna A): si no, no se escribe nada.
+  const orden = Object.keys(filas[0]).filter((k) => k !== 'row_number');
+  const letraDe = (t) => String.fromCharCode(65 + orden.indexOf(t));
+  if (letraDe(cfg.telefono) !== cfg.letras.telefono) throw new Error('encabezados-letra');
+  for (const k of claves) if (letraDe(cfg.titulos[k]) !== cfg.letras[k]) throw new Error('encabezados-letra');
   const porTelefono = new Map();
   for (const c of celdas) porTelefono.set(norm(c.telefono), c);
   const cambios = [];
@@ -441,10 +448,11 @@ export function columnasDeEscritura(crm) {
  * ESTE FLUJO NO SE HA EJECUTADO CONTRA n8n real: `locationDefine`, `cellFormat` y la actualización por `row_number` son parámetros del nodo 4.7 que se
  * verifican en el ensayo con botón de Andres. Las celdas (teléfonos) quedan en el flujo y en la ejecución guardada hasta que el script los borra.
  */
-export function flujoTemporalDeEscritura({ planillaId, hoja, credencial, fila, ultima, nombre = NOMBRE_TEMPORAL_ESCRITURA, celdas, cfg }) {
+export function flujoTemporalDeEscritura({ planillaId, hoja, credencial, fila, ultima, nombre = NOMBRE_TEMPORAL_ESCRITURA, celdas, cfg, caducaMs = Date.now() + VIDA_DEL_TEMPORAL_MS }) {
   const documento = { __rl: true, mode: 'id', value: planillaId };
   const pestana = { __rl: true, mode: 'name', value: hoja };
-  const codigo = `const plan = ${planDeEscritura.toString()};\nconst celdas = ${JSON.stringify(celdas)};\nconst cfg = ${JSON.stringify(cfg)};\n`
+  const codigo = `const plan = ${planDeEscritura.toString()};\nconst celdas = ${JSON.stringify(celdas)};\nconst cfg = ${JSON.stringify({ ...cfg, caducaMs })};\n`
+    + 'if (Date.now() > cfg.caducaMs) return [];\n' // vencido: aunque nadie lo borre, el flujo queda inerte
     + 'const filas = $input.all().map((i) => i.json);\nreturn plan(filas, celdas, cfg).cambios.map((json) => ({ json }));';
   return {
     name: nombre,
@@ -501,7 +509,8 @@ export function resumenDeEscritura(ejecucion, celdas, cfg) {
 export function crearEscritorDeMiniCrmN8n({ envFile, nombreFlujo, crm, entorno }, deps = {}) {
   const { bloque, titulos, telefono, fila, ultima } = columnasDeEscritura(crm);
   const R = bloque.resultados;
-  const cfgDe = (campanaId) => ({ telefono, titulos, campanaId, respuestas: [R.si, R.no], noPisar: [R.sinRespuesta, R.pendiente] });
+  const letras = { telefono: crm.columnas.telefono.letra, ...Object.fromEntries(CLAVES_DE_CELDA.map((k) => [k, bloque.columnas[k].letra])) };
+  const cfgDe = (campanaId) => ({ telefono, letras, titulos, campanaId, respuestas: [R.si, R.no], noPisar: [R.sinRespuesta, R.pendiente] });
   return crearCorredorN8n({
     envFile, nombreFlujo, entorno, nombreBase: NOMBRE_TEMPORAL_ESCRITURA,
     armarFlujo: (config, nombre, arg) => flujoTemporalDeEscritura({ ...config, fila, ultima, nombre, celdas: arg.celdas, cfg: cfgDe(arg.campanaId) }),

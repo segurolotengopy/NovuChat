@@ -16,6 +16,7 @@ type Resumen = { filasEscritas: number; telefonosConFila: number; telefonosSinFi
 type Escritor = ((a: { celdas: unknown[]; campanaId: string }) => Promise<Resumen>) & { estado: { limpiezaFallida: boolean } };
 const M = await import('../../../scripts/modulos/campanas/miniCrm-n8n.mjs') as unknown as {
   crearEscritorDeMiniCrmN8n: (o: Record<string, unknown>, d?: Record<string, unknown>) => Escritor;
+  flujoTemporalDeEscritura: (o: Record<string, unknown>) => Flujo;
   planDeEscritura: (filas: unknown[], celdas: unknown[], cfg: Record<string, unknown>) => { cambios: Array<Record<string, unknown>>; telefonosConFila: number };
 };
 const L = await import('../../../scripts/modulos/campanas/salientes-logica.mjs') as unknown as {
@@ -179,7 +180,7 @@ describe('escribirResultadosEnN8n: lo que escribe', () => {
     ]);
   });
   it('una celda `null` o ausente no se toca (solo un texto, vacío incluido, se escribe)', () => {
-    const cfg = { telefono: 'Teléfono WhatsApp', titulos: T, campanaId: ID, respuestas: [], noPisar: [] };
+    const cfg = { telefono: 'Teléfono WhatsApp', letras: { telefono: 'E', fechaEnvio: 'O', resultado: 'P', fechaRespuesta: 'Q', nombre: 'R' }, titulos: T, campanaId: ID, respuestas: [], noPisar: [] };
     const r = M.planDeEscritura([fila(4, { 'Teléfono WhatsApp': TEL(1) })], [{ telefono: TEL(1), resultado: 'x', fechaEnvio: null }], cfg);
     expect(r.cambios).toEqual([{ row_number: 4, [T.resultado]: 'x' }]);
   });
@@ -272,5 +273,48 @@ describe('escribirResultadosEnN8n: NEGATIVAS (sin bloque, encabezados, credencia
     const { escribir } = escritor({ falloCrear: 500 });
     const e = await rechazo(() => escribir({ celdas: celdas([{ telefono: TEL(1), estado: 'pendiente' }]), campanaId: ID }));
     expect(e.code).toBe('n8n-crear-500');
+  });
+});
+
+describe('escribirResultadosEnN8n: vencimiento y letra exacta (revisión del PR #1192)', () => {
+  const corre = (flujo: Flujo, filas: Array<Record<string, unknown>>) => {
+    const codigo = flujo.nodes.find((n) => n.name === 'Calcular')!.parameters['jsCode'] as string;
+    const f = vm.compileFunction(codigo, ['$input', '$', ...GLOBALES_FUERA_DEL_SANDBOX]) as (...a: unknown[]) => Item[];
+    return f({ all: () => filas.map((json) => ({ json })) }, undefined, ...GLOBALES_FUERA_DEL_SANDBOX.map(() => undefined));
+  };
+  const cfg = { telefono: 'Teléfono WhatsApp', letras: { telefono: 'E', fechaEnvio: 'O', resultado: 'P', fechaRespuesta: 'Q', nombre: 'R' }, titulos: T, campanaId: ID, respuestas: [], noPisar: [] };
+  const flujo = (caducaMs?: number) => M.flujoTemporalDeEscritura({ planillaId: PLANILLA, hoja: HOJA, credencial: CRED, fila: 3, ultima: 'R', celdas: celdas([{ telefono: TEL(1), estado: 'pendiente' }]), cfg, ...(caducaMs === undefined ? {} : { caducaMs }) });
+  it('NEGATIVA: un flujo vencido queda inerte (no escribe nada aunque nadie lo haya borrado); vigente, escribe', () => {
+    expect(corre(flujo(Date.now() - 1), HOJA_BASE())).toEqual([]);
+    expect(corre(flujo(Date.now() + 60_000), HOJA_BASE()).length).toBe(2);
+  });
+  it('el flujo que crea el escritor vence en unos 5 minutos', async () => {
+    const { escribir, n8n } = escritor();
+    const antes = Date.now();
+    await escribir({ celdas: celdas([{ telefono: TEL(1), estado: 'pendiente' }]), campanaId: ID });
+    const codigo = n8n.flujo()!.nodes.find((n) => n.name === 'Calcular')!.parameters['jsCode'] as string;
+    const caduca = Number(/"caducaMs":(\d+)/.exec(codigo)?.[1]);
+    expect(caduca).toBeGreaterThanOrEqual(antes + 4 * 60_000);
+    expect(caduca).toBeLessThanOrEqual(Date.now() + 6 * 60_000);
+  });
+  it('NEGATIVA: el mismo título en OTRA columna (fuera de su letra) no escribe nada', async () => {
+    // «Campaña: resultado» pasa de la P a la columna N: mismo título, otra letra.
+    const permutada = HOJA_BASE().map((f) => {
+      const { row_number, ...resto } = f;
+      const claves = Object.keys(resto);
+      const i = claves.indexOf(T.resultado); const j = claves.indexOf('Notas');
+      [claves[i], claves[j]] = [claves[j]!, claves[i]!];
+      return { ...Object.fromEntries(claves.map((c) => [c, resto[c]])), row_number };
+    });
+    const { escribir, n8n } = escritor({ hoja: permutada });
+    const e = await rechazo(() => escribir({ celdas: celdas([{ telefono: TEL(1), estado: 'pendiente' }]), campanaId: ID }));
+    expect(e.code).toBe('n8n-ejecucion-con-error');
+    expect(n8n.escrito).toEqual([]);
+  });
+  it('NEGATIVA: el teléfono en otra letra tampoco', () => {
+    const f = fila(4, { 'Teléfono WhatsApp': TEL(1) });
+    const { 'Teléfono WhatsApp': tel, ...resto } = f;
+    const movida = { 'Teléfono WhatsApp': tel, ...resto };
+    expect(() => M.planDeEscritura([movida], celdas([{ telefono: TEL(1), estado: 'pendiente' }]), cfg)).toThrow('encabezados-letra');
   });
 });

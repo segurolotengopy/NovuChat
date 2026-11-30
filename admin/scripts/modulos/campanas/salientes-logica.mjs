@@ -216,6 +216,8 @@ export function superaNo({ no, enviados, pausaNoPct }) {
 export const CELDAS_DE_CAMPANA = Object.freeze({ fechaEnvio: 'O', resultado: 'P', fechaRespuesta: 'Q', nombre: 'R' });
 
 const falla = (code, mensaje) => Object.assign(new Error(mensaje), { code });
+/** Nombres que no pueden ser el título de una columna de la campaña (claves internas de la hoja y de los objetos). */
+const RESERVADOS = new Set(['row_number', '__proto__', 'constructor', 'prototype', 'tostring', 'valueof', 'hasownproperty']);
 const texto = (v) => typeof v === 'string' && v.trim() !== '';
 
 /**
@@ -231,6 +233,7 @@ export function validarBloqueCampana(bloque) {
   }
   const titulos = Object.keys(CELDAS_DE_CAMPANA).map((k) => bloque.columnas[k].titulo);
   if (new Set(titulos).size !== titulos.length) malo('los títulos de las columnas se repiten');
+  if (titulos.some((t) => RESERVADOS.has(t.trim().toLowerCase()))) malo('un título de columna es un nombre reservado');
   const r = bloque.resultados;
   for (const k of ['si', 'no', 'sinRespuesta', 'pendiente', 'rechazado']) if (!texto(r?.[k])) malo(`falta el texto de resultados.${k}`);
   for (const m of [...MOTIVOS, 'omitido']) if (!texto(r?.noEnviado?.[m])) malo(`falta el texto de resultados.noEnviado.${m}`);

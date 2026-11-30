@@ -93,6 +93,17 @@ describe('validarBloqueCampana: el contrato del bloque, todo dato del tenant', (
   });
 });
 
+describe('validarBloqueCampana: títulos reservados', () => {
+  it('NEGATIVA: row_number, __proto__ y similares no pueden ser el título de una columna', () => {
+    for (const t of ['row_number', 'ROW_NUMBER ', '__proto__', 'constructor', 'prototype', 'toString']) {
+      const b = clonar(BLOQUE); b.columnas.nombre.titulo = t;
+      let codigo = '';
+      try { L.validarBloqueCampana(b); } catch (e) { codigo = (e as { code?: string }).code ?? ''; }
+      expect(codigo, t).toBe('bloque-campana-invalido');
+    }
+  });
+});
+
 describe('celdasDeCampana: O/P/Q/R por teléfono según el estado', () => {
   const ID = 'consulta-pendiente-2026-11-30';
   const R = BLOQUE.resultados;
