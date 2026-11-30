@@ -16,7 +16,7 @@
 | `plataforma.md` | Lo que ve NovuChat como operador: Negocios, alta, baja, suspensión, ejes |
 | `modulos.md` | La zona de módulos y el esquema del manifiesto |
 | `modulos/<m>.md` | Un manifiesto en prosa por módulo: productos, agenda, pedidos, cobros, inventario, campanas, catalogo-web, captacion, menu-interactivo |
-| `tenants.md` | Datos de un cliente, nunca código; y la regla del flujo de cada cliente (`Flujos/clientes/<tenant>/` más el núcleo común obligatorio); desde el 30/11/2026 se reutiliza al máximo y el código propio, si el cliente lo requiere, se declara con su motivo y su tope |
+| `tenants.md` | Datos de un cliente, nunca código; y la regla del flujo de cada cliente (`Flujos/clientes/<tenant>/` más el núcleo común obligatorio); desde el 29/11/2026 se reutiliza al máximo y el código propio, si el cliente lo requiere, se declara con su motivo y su tope |
 | `submodulos.md` | Lo general sube a core o a un módulo común, lo específico es dato del tenant, y el sub-módulo del anfitrión: declaración, manifiesto, consumo y seguridad (la prueba `submodulos.test.ts` aún no existe) |
 | `coordinador.md` | El coordinador de turno: las dos llamadas y los ganchos |
 | `registro.md` | El registro de módulos, la frontera de zonas, cómo se mueven archivos entre zonas y la política de capas que reemplaza; la lista cerrada de carpetas de `Flujos/` con `experimental/` (enmienda C1) |

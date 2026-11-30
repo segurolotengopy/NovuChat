@@ -20,7 +20,7 @@ Usted es el especialista en los flujos de n8n de NovuChat (`Flujos/*.json`, n8n
 
 ## Qué hace
 
-- **Reutilizar al máximo** (`CLAUDE.md`, Andres, 30/11/2026): arma el
+- **Reutilizar al máximo** (`CLAUDE.md`, Andres, 29/11/2026): arma el
   asistente del cliente con los módulos y piezas comunes vigentes de
   `Flujos/src/` en `origin/main` (sobre todo del core) más los datos de su
   tenant. Nunca copia ni retoca el flujo de otro cliente ni una copia vieja.

@@ -1,6 +1,6 @@
 /**
- * REUTILIZAR AL MÁXIMO; CÓDIGO PROPIO SOLO SI EL CLIENTE LO REQUIERE (Andres, 30/11/2026; corrige la regla del
- * 29/11; regla en `CLAUDE.md`, «La regla de zonas»).
+ * REUTILIZAR AL MÁXIMO; CÓDIGO PROPIO SOLO SI EL CLIENTE LO REQUIERE (Andres, 29/11/2026 por la noche; corrige la regla de la
+ * tarde; regla en `CLAUDE.md`, «La regla de zonas»).
  *
  * El asistente de un cliente parte de los módulos y piezas comunes de `Flujos/src/` (sobre todo del core) más los
  * DATOS de su tenant. Un cliente PUEDE tener código propio cuando lo requiere: se declara, con su porqué, en el
@@ -16,7 +16,10 @@
  *  (a) una carpeta `Flujos/clientes/<tenant>/src` con código no tiene entrada en el presupuesto;
  *  (b) las líneas de código propio de un cliente superan su `lineasMax`;
  *  (c) una entrada no tiene `motivo` (el porqué), o su `lineasMax` no es un entero de 0 en adelante;
- *  (d) una entrada trae `declaracion` y no es la frase fija exacta, o la trae sin `autorizadoPor`.
+ *  (d) una entrada trae `declaracion` y no es la frase fija exacta, o la trae sin `autorizadoPor`, o trae `autorizadoPor`
+ *      sin `declaracion`;
+ *  (e) un `autorizadoPor` que NIEGA el botón («SIN botón…») fuera de la lista cerrada EXCEPCIONES_DE_HECHO, o dentro de
+ *      ella con un tope mayor que el congelado: el caso «no usa» sin botón no crece ni se repite.
  * Si las líneas BAJAN, pasa y avisa que se puede bajar el presupuesto (el tope solo sube en un PR que lo justifique).
  *
  * DEFINICIÓN de «línea de código propio»: toda línea (también las vacías y los comentarios) de los archivos
@@ -36,6 +39,24 @@ import { CARPETA_FLUJOS_DEL_REPO } from '../lib/flujos-de-cliente';
 const CLIENTES = join(CARPETA_FLUJOS_DEL_REPO, 'clientes');
 const PRESUPUESTO = join(CARPETA_FLUJOS_DEL_REPO, '../docs/arquitectura/codigo-propio.json');
 const DECLARACION = 'NO USA LA NUEVA ARQUITECTURA';
+/**
+ * EXCEPCIONES DE HECHO (29/11/2026): las diez entradas marcadas «NO USA» SIN el botón de Andres. Lista CERRADA con su tope
+ * CONGELADO: ninguna entra nueva ni sube; salen migrando a piezas comunes o pasando al caso de código propio (plan a decidir
+ * por Andres, `CLAUDE.md`). Agregar una línea aquí es justo lo que la revisión debe rechazar.
+ */
+const EXCEPCIONES_DE_HECHO: Readonly<Record<string, number>> = {
+  'agenda-minima': 3246,
+  'casa-bermejo': 3572,
+  'novuchat': 3067,
+  'qtaco-redireccion': 63,
+  'rroca-antonio': 2695,
+  'rroca-emma': 2590,
+  'rroca-evy': 2617,
+  'rroca-ruben': 2822,
+  'venta-minima': 9161,
+  'walisuma': 2036,
+};
+const NIEGA_EL_BOTON = /sin\s+bot[oó]n/i;
 const QUE_HACER =
   'Reutilizar al máximo (CLAUDE.md): lo general sube a `Flujos/src/` (core o un módulo común); lo que el cliente de verdad requiere ' +
   'se declara con su "motivo" y su "lineasMax" en docs/arquitectura/codigo-propio.json, y el PR muestra qué no se podía reutilizar. ' +
@@ -86,6 +107,13 @@ function problemas(medido: Record<string, number>, presupuesto: Presupuesto): st
     if (e?.declaracion !== undefined) {
       if (e.declaracion !== DECLARACION) salida.push(`${tenant}: "declaracion" no es la frase fija exacta "${DECLARACION}".`);
       if (!texto(e.autorizadoPor)) salida.push(`${tenant}: declara que no usa la nueva arquitectura y no tiene "autorizadoPor".`);
+      else if (NIEGA_EL_BOTON.test(e.autorizadoPor as string)) {
+        const congelado = Object.hasOwn(EXCEPCIONES_DE_HECHO, tenant) ? EXCEPCIONES_DE_HECHO[tenant] : undefined;
+        if (congelado === undefined) salida.push(`${tenant}: "autorizadoPor" niega el botón de Andres y no es una excepción de hecho de la lista cerrada.`);
+        else if (Number.isInteger(e.lineasMax) && (e.lineasMax as number) > congelado) salida.push(`${tenant}: excepción de hecho sin botón: su tope no sube de ${congelado}.`);
+      }
+    } else if (e?.autorizadoPor !== undefined) {
+      salida.push(`${tenant}: trae "autorizadoPor" sin "declaracion": el código propio no lleva autorización; el caso «no usa» lleva las dos.`);
     }
     if (!Number.isInteger(e?.lineasMax) || (e.lineasMax as number) < 0) salida.push(`${tenant}: "lineasMax" no es un entero de 0 en adelante.`);
   }
@@ -181,7 +209,7 @@ describe('código propio de cliente: contrapruebas de la barrera', () => {
     expect(problemas({}, { x: { ...VALIDA, motivo: '' } }).join('\n')).toContain('no tiene "motivo"');
   });
 
-  it('tener código propio no exige frase ni botón: con tope y motivo, la entrada es válida (Andres, 30/11/2026)', () => {
+  it('tener código propio no exige frase ni botón: con tope y motivo, la entrada es válida (Andres, 29/11/2026)', () => {
     expect(problemas({ x: 1 }, { x: VALIDA })).toEqual([]);
     expect(problemas({ x: 1 }, { x: { lineasMax: 10, motivo: 'requiere su propio cálculo de tarifas' } })).toEqual([]);
   });
@@ -199,6 +227,23 @@ describe('código propio de cliente: contrapruebas de la barrera', () => {
     for (const a of [undefined, '', '   ']) {
       expect(problemas({ x: 1 }, { x: { ...NO_USA, autorizadoPor: a } }).join('\n')).toContain('no tiene "autorizadoPor"');
     }
+    expect(problemas({ x: 1 }, { x: { ...VALIDA, autorizadoPor: 'Andres' } }).join('\n')).toContain('trae "autorizadoPor" sin "declaracion"');
+  });
+
+  it('(e) «SIN botón» solo vale para la lista cerrada de excepciones de hecho, y sin subir su tope', () => {
+    const sinBoton = (lineasMax: number): Entrada =>
+      ({ lineasMax, motivo: 'm', declaracion: DECLARACION, autorizadoPor: 'SIN botón explícito de Andres; excepción de hecho' });
+    // Un cliente nuevo no puede entrar al caso «no usa» sin el botón, escriba como escriba la negación.
+    expect(problemas({ x: 1 }, { x: sinBoton(10) }).join('\n')).toContain('niega el botón de Andres');
+    expect(problemas({ x: 1 }, { x: { ...sinBoton(10), autorizadoPor: 'sin boton' } }).join('\n')).toContain('niega el botón de Andres');
+    expect(problemas({ toString: 1 }, { toString: sinBoton(10) }).join('\n')).toContain('niega el botón de Andres');
+    // Una excepción de hecho pasa con su tope congelado o menor, y falla si sube.
+    const [t, tope] = Object.entries(EXCEPCIONES_DE_HECHO)[0];
+    expect(problemas({ [t]: tope }, { [t]: sinBoton(tope) })).toEqual([]);
+    expect(problemas({ [t]: tope }, { [t]: sinBoton(tope - 1) }).join('\n')).toContain('superan su tope');
+    expect(problemas({ [t]: tope }, { [t]: sinBoton(tope + 1) }).join('\n')).toContain(`su tope no sube de ${tope}`);
+    // La lista es cerrada: no crece.
+    expect(Object.keys(EXCEPCIONES_DE_HECHO).length).toBeLessThanOrEqual(10);
   });
 
   it('si las líneas bajan, pasa y avisa que se puede bajar el presupuesto', () => {

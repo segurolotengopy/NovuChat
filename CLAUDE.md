@@ -200,7 +200,7 @@ Functions, consola y ensamblador).
   registro tiene su regla y su prueba negativa). Sin esas dos pruebas en verde
   nada se fusiona (§8.2).
 - **Reutilizar al máximo; código propio solo si el cliente lo requiere
-  (Andres, 30/11/2026; corrige la regla del 29/11).** Los datos de un tenant
+  (Andres, 29/11/2026 por la noche; corrige la de la tarde y reemplaza a «su flujo sí es propio» del 09/10, que NO rige por defecto).** Los datos de un tenant
   nunca son código. El asistente de un cliente parte SIEMPRE de los módulos y
   piezas comunes (`Flujos/src/`, sobre todo los del core) más los DATOS de su
   tenant; el alta busca la meta de 48 horas desde que llegan los datos, con el
@@ -220,7 +220,12 @@ Functions, consola y ensamblador).
   formas ambiguas («flujo nuevo», «flujo propio», «adaptación»…). Su entrada en
   `codigo-propio.json` lleva `"declaracion": "NO USA LA NUEVA ARQUITECTURA"` y
   `autorizadoPor`, que la barrera exige. Tener código propio NO es no usar la
-  arquitectura. El armado de cada cliente vive en `Flujos/clientes/<tenant>/` e
+  arquitectura. Las diez entradas de `codigo-propio.json` al 29/11/2026
+  (Bellido, Casa Bermejo, Q'Taco, Walisuma, el chat de NovuChat, la
+  redirección de Q'Taco y los cuatro rroca-*) son **excepciones de hecho**
+  marcadas «NO USA», SIN ese botón: lista cerrada en la barrera, sin subir su
+  tope, a migrar a piezas comunes o a pasar al caso de código propio (plan a
+  decidir por Andres). El armado de cada cliente vive en `Flujos/clientes/<tenant>/` e
   incluye siempre el **núcleo común obligatorio** —sesión por
   `messages[0].from`, filtro de eventos, conteo, candado por hecho, rótulos de
   cobro, `NIEGA_IA`, aviso con botón, uso extendido, comercio no operativo,

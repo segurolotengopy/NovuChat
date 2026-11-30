@@ -1,4 +1,4 @@
-# Tenants: datos de un cliente, nunca código (y su flujo, que sí es propio)
+# Tenants: datos de un cliente, nunca código (y su flujo: piezas comunes, más el código propio declarado)
 
 > Zona de la arquitectura por capas (`Analisis/41-arquitectura-por-capas.md`
 > §1). Sin secretos ni identificadores.
@@ -18,11 +18,13 @@ Ejemplos: `config/*`, `catalogo`, `funcionarios`,
 **datos** de un tenant nunca son código, y nada del código común lleva un texto
 o un nombre de cliente. Lo que cambia es el flujo: ya no se obliga a que toda
 necesidad de un cliente nazca como módulo con bandera desde la primera vez.
-**Cada cliente tiene su flujo propio**, en `Flujos/clientes/<tenant>/`, y es
+**Cada cliente tiene su armado**, en `Flujos/clientes/<tenant>/` (desde el
+29/11/2026 «flujo propio» ya no es la regla por defecto; ver abajo), y es
 una zona aparte de la de los datos (fila «Flujo de cliente» de `CLAUDE.md`).
 
-**Corrección del 30/11/2026 (Andres): reutilizar al máximo; código propio solo
-si el cliente lo requiere** (corrige la del 29/11). El asistente de un cliente
+**Corrección del 29/11/2026 (Andres): «Cada cliente tiene su flujo propio» NO
+rige por defecto.** Rige «reutilizar al máximo; código propio solo si el
+cliente lo requiere» (la decisión de la noche, que corrige la de la tarde). El asistente de un cliente
 parte de los módulos y piezas comunes (`Flujos/src/`, sobre todo del core) más
 los datos de su tenant; el alta busca la meta de 48 horas desde que llegan los
 datos, con el Estándar como lista de aceptación. Lo que de verdad requiere solo

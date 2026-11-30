@@ -54,7 +54,7 @@ un secreto: eso lo hace una persona.
 
 - Copiar `docs/alta-cliente/plantilla-ficha.md` a `CLIENTES/<NOMBRE>/ficha.md`.
 - Decidir con el cliente: **un flujo por número** (agendamiento, venta,
-  onboarding). **El alta parte de los datos** (Andres, 29/11 y 30/11/2026): el
+  onboarding). **El alta parte de los datos** (Andres, 29/11/2026): el
   asistente se arma con los módulos y piezas comunes de `Flujos/src/` más los
   datos del tenant y el núcleo común obligatorio, incluido y nunca copiado; no
   se copia ni se retoca el flujo de otro cliente, y código propio solo si el
@@ -356,7 +356,7 @@ Las filas de la tabla local se agregan con `./scripts/marcador-local.sh`; quien 
 ## 5 · Flujo
 
 **Reutilizar al máximo; código propio solo si el cliente lo requiere**
-(Andres, 30/11/2026, que corrige la del 29/11; regla completa en `CLAUDE.md`,
+(Andres, 29/11/2026 por la noche, que corrige la de la tarde; regla completa en `CLAUDE.md`,
 «La regla de zonas»): el alta parte **de los datos**, con meta de 48 horas desde que llegan y el
 Estándar como lista de aceptación. El asistente del cliente se arma en
 `Flujos/clientes/<tenant>/` con los módulos y piezas comunes de `Flujos/src/`

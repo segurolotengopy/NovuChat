@@ -57,7 +57,7 @@ revisora; antes figuraban como «sin dueño»):
 
 **Zona «Flujo de cliente» (09/10/2026): `Flujos/clientes/<tenant>/`.** La regla
 de «flujo propio por defecto» (`tenants.md`, «El flujo de un cliente») creó esta
-zona; desde el 30/11/2026 rige «reutilizar al máximo»: el código propio solo
+zona; desde el 29/11/2026 rige «reutilizar al máximo»: el código propio solo
 si el cliente lo requiere, declarado con su motivo y su tope (`CLAUDE.md`). Su dueño es `flujos-n8n` (indicado por la sesión Principal el 09/10), que
 escribe además `admin/pruebas/tenants/<t>/` y `admin/scripts/datos/<t>/`. La
 ficha de `flujos-n8n` en `.claude/agents/` todavía no declara esta zona: se
