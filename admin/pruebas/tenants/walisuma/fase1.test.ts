@@ -22,7 +22,7 @@ const DATOS = JSON.parse(readFileSync(join(RAIZ, 'admin/scripts/datos/walisuma/w
 const CATALOGO_REAL = (JSON.parse(readFileSync(join(RAIZ, 'admin/scripts/datos/walisuma/catalogo.json'), 'utf8')) as { catalogo: { nombre: string; descripcion?: string; activo: boolean; precio?: number }[] }).catalogo;
 // Si una función no existe (estado anterior a la fase 1), cada prueba que la usa falla por su cuenta.
 const LIB: Record<string, any> = (() => { try { return cargarFuente<Record<string, any>>( // eslint-disable-line @typescript-eslint/no-explicit-any
-  [join(RAIZ, 'Flujos/experimental/venta-digital/src/cobro.js'), join(RAIZ, 'Flujos/src/core/texto/identidad.js'), join(RAIZ, 'Flujos/clientes/walisuma/src/lib/wl.js')],
+  [join(RAIZ, 'Flujos/src/modulos/venta-digital/cobro.js'), join(RAIZ, 'Flujos/src/core/texto/identidad.js'), join(RAIZ, 'Flujos/clientes/walisuma/src/lib/wl.js')],
   ['WL_INTROS', 'WL_TEXTOS_FIJOS', 'wlTextoDerivacion', 'wlTextoComprobante', 'wlSeguro', 'WL_PROMPT_VOZ', 'WL_PERMISO_CONFIRMADO'],
 ); } catch { return {}; } })(); // eslint-disable-line @typescript-eslint/no-explicit-any
 

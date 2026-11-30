@@ -11,6 +11,7 @@ import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, 
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { entornoDelEmulador } from './core/entorno-del-hijo.ts';
 
 type Dev = { log: (t: string) => void; buscar: unknown };
 const mod = await import('../../scripts/url-de-entrada.mjs') as unknown as {
@@ -82,7 +83,7 @@ describe('A. Lo que hace', () => {
         const puerto = (servidor.address() as { port: number }).port;
         const env = escribirEnv(d, `http://127.0.0.1:${puerto}`);
         const codigo = await new Promise<number | null>((ok) => {
-          const p = spawn('sh', ['-c', `umask ${umask}; exec "$0" "$@"`, process.execPath, SCRIPT, '--env', env, '--destino', destino, '--aplicar'], { stdio: 'ignore' });
+          const p = spawn('sh', ['-c', `umask ${umask}; exec "$0" "$@"`, process.execPath, SCRIPT, '--env', env, '--destino', destino, '--aplicar'], { stdio: 'ignore', env: entornoDelEmulador(undefined) });
           p.on('close', ok);
         });
         expect(codigo, umask).toBe(0);
@@ -107,7 +108,7 @@ describe('A. Lo que hace', () => {
       const puerto = (servidor.address() as { port: number }).port;
       const destino = join(d, 'url');
       const salida = await new Promise<{ codigo: number | null; todo: string }>((ok) => {
-        const p = spawn(process.execPath, [SCRIPT, '--env', escribirEnv(d, `http://127.0.0.1:${puerto}`), '--destino', destino, '--aplicar'], { stdio: ['ignore', 'pipe', 'pipe'] });
+        const p = spawn(process.execPath, [SCRIPT, '--env', escribirEnv(d, `http://127.0.0.1:${puerto}`), '--destino', destino, '--aplicar'], { stdio: ['ignore', 'pipe', 'pipe'], env: entornoDelEmulador(undefined) });
         let todo = ''; p.stdout.on('data', (b) => { todo += b; }); p.stderr.on('data', (b) => { todo += b; });
         p.on('close', (codigo) => ok({ codigo, todo }));
       });
@@ -197,7 +198,7 @@ describe('B. NEGADO', () => {
     const d = dir(); execFileSync('git', ['init', '-q', join(d)]);
     const env = escribirEnv(dir(), 'https://n8n.ejemplo.tld');
     const r = await new Promise<{ codigo: number | null; todo: string }>((ok) => {
-      const p = spawn(process.execPath, [SCRIPT, '--env', env, '--destino', join(d, 'url'), '--aplicar'], { stdio: ['ignore', 'pipe', 'pipe'] });
+      const p = spawn(process.execPath, [SCRIPT, '--env', env, '--destino', join(d, 'url'), '--aplicar'], { stdio: ['ignore', 'pipe', 'pipe'], env: entornoDelEmulador(undefined) });
       let todo = ''; p.stdout.on('data', (b) => { todo += b; }); p.stderr.on('data', (b) => { todo += b; });
       p.on('close', (codigo) => ok({ codigo, todo }));
     });

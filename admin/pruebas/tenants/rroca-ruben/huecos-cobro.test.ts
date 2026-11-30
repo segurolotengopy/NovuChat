@@ -1,7 +1,7 @@
 /**
  * «EL PUENTE» DE RUBEN (tenant rroca-ruben) — PR-B, LOS HUECOS DEL COBRO Y DE LOS AVISOS, comparados con su ORIGEN.
  *
- * Rubén ya no tiene copias propias: usa `Flujos/experimental/venta-digital/src/cobro.js` y `avisos.js` (la base común de las ventas digitales, que `construir.mjs` pega delante de sus nodos). Esa base nació como copia
+ * Rubén ya no tiene copias propias: usa `Flujos/src/modulos/venta-digital/cobro.js` y `avisos.js` (la base común de las ventas digitales, que `construir.mjs` pega delante de sus nodos). Esa base nació como copia
  * de `venta-minima/src/lib/cobro.js` y `avisos.js` (rama #519, `cartera/qtaco-visor-comprobantes`; origen = venta-minima, NO rroca-ruben), y esta suite sigue exigiendo que cada declaración de la base sea idéntica a su origen.
  * Cada declaración (función o constante) se compara BYTE A BYTE con su origen de tres maneras:
  *   1. contra el HASH fijado (sha-256 de la declaración tal como estaba en el origen el 18/10/2026): no depende de ninguna rama;
@@ -20,7 +20,7 @@ import { describe, expect, it } from 'vitest';
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const REPO = join(AQUI, '../../../..');
 // La base común que usa Rubén (antes: `rroca-ruben/src/lib`, copias que se borraron al migrar).
-const RROCA = join(REPO, 'Flujos/experimental/venta-digital/src');
+const RROCA = join(REPO, 'Flujos/src/modulos/venta-digital');
 const VM = join(REPO, 'Flujos/clientes/venta-minima/src/lib');
 const CORE_VENTA = join(REPO, 'Flujos/src/core/sin-agente');
 const RAMA = 'origin/cartera/qtaco-visor-comprobantes';

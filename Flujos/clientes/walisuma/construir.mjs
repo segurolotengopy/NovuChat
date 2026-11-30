@@ -17,7 +17,7 @@
  * QUÉ HACE. `flujo.plantilla.json` es el flujo sin el código, sin los datos y sin la entrada del receptor. El código de los nodos lo arma el armador genérico `../../src/core/sin-agente/construir.mjs` (importado, no copiado):
  *   - `@@dato:a.b.c@@` por ese dato; `@@cred:ingesta|graph|entradaPrueba|gemini` por el nombre de credencial del archivo de datos;
  *   - `@@medio:<paquete>`: los módulos comunes de medios (`Flujos/src/core/medios/*.js`) se INCLUYEN desde su fuente, nunca se copian;
- *   - `@@vd:<nodo>`: el nodo común NEUTRO de `../../experimental/venta-digital/src/nodos/<nodo>.js`, con las librerías y `_comun.js` delante (lo mismo que el modo `todo` del armador genérico, pero leyendo de la base común);
+ *   - `@@vd:<nodo>`: el nodo común NEUTRO de `../../src/modulos/venta-digital/nodos/<nodo>.js`, con las librerías y `_comun.js` delante (lo mismo que el modo `todo` del armador genérico, pero leyendo de la base común);
  *   - LA ENTRADA VERIFICADA DEL RECEPTOR (6 nodos) se INCLUYE leyéndolos POR NOMBRE de `../../src/core/receptor/entrada-del-receptor.plantilla.json` (core, solo lectura): `--verificar` falla si difieren de su origen;
  *   - LA CADENA DE ENVÍO es común (`../../src/core/sin-agente/envio.mjs`, `injertar()`), con las credenciales por NOMBRE;
  *   - dos variantes: PRODUCCIÓN (con el receptor y sin «Entrada de prueba») y PRUEBA (al revés).
@@ -96,8 +96,8 @@ export const CONFIG = {
   plantilla: 'flujo.plantilla.json',
   raiz: '../..',
   // La base común de las ventas digitales (cobro, avisos, el motor de la conversación y el carrito: prefijos `cb`, `av`, `vd` y `vc`) y, al final, lo PROPIO de Walisuma (`wl.js`: datos, textos y `CN_TENANT`; `wl-venta.js`: la decisión de la venta).
-  librerias: ['../../experimental/venta-digital/src/cobro.js', '../../experimental/venta-digital/src/diferencias.js', '../../experimental/venta-digital/src/avisos.js', '../../experimental/venta-digital/src/conversacion.js', '../../experimental/venta-digital/src/carrito.js', '../../src/modulos/pedidos/confirmar-pedido.js', 'src/lib/wl.js', 'src/lib/wl-venta.js'],
-  comun: ['../../experimental/venta-digital/src/nodos/_comun.js'],
+  librerias: ['../../src/modulos/venta-digital/cobro.js', '../../src/modulos/venta-digital/diferencias.js', '../../src/modulos/venta-digital/avisos.js', '../../src/modulos/venta-digital/conversacion.js', '../../src/modulos/venta-digital/carrito.js', '../../src/modulos/pedidos/confirmar-pedido.js', 'src/lib/wl.js', 'src/lib/wl-venta.js'],
+  comun: ['../../src/modulos/venta-digital/nodos/_comun.js'],
   paquetes: {
     mensajes: ['../../src/core/sin-agente/mensajes.js'],
     filtro: ['../../src/core/texto/filtro-redaccion.js'],
@@ -120,7 +120,7 @@ export const CONFIG = {
     'vd-config-del-negocio': ['../../src/core/sin-agente/venta-digital/config-del-negocio.js'],
     'vd-normalizar-entrada': ['../../src/core/sin-agente/venta-digital/normalizar-entrada.js'],
     'vd-puerta-del-turno': ['../../src/core/sin-agente/turno/puerta-del-turno.js'],
-    'vd-resumen-del-turno': ['../../experimental/venta-digital/src/nodos/resumen-del-turno.js'],
+    'vd-resumen-del-turno': ['../../src/modulos/venta-digital/nodos/resumen-del-turno.js'],
     // El miniCRM es un módulo (nunca se copia): los paquetes de código del adaptador general de señales.
     ...Object.fromEntries(Object.entries(rutasPaqueteCrmSenales()).map(([k, rutas]) => [k, rutas.map((r) => relative(AQUI, r))])),
   },
@@ -587,7 +587,7 @@ export function armarWalisuma(proyecto, datos, v, origenReceptor = leerReceptorD
       if (!fuente || fuente.length < 1) throw new Error(`${donde} · ${n.name}: el config no declara el paquete «${medio[1]}»`);
       n.parameters.jsCode = fuente.join('\n\n') + '\n';
     }
-    // Los nodos comunes NEUTROS (`venta-digital/src/nodos/`): librerías + `_comun.js` + el nodo, igual que el modo `todo` del armador genérico.
+    // Los nodos comunes NEUTROS (`src/modulos/venta-digital/nodos/`): librerías + `_comun.js` + el nodo, igual que el modo `todo` del armador genérico.
     const vd = typeof js === 'string' ? /^@@vd:([a-z0-9-]+)$/.exec(js) : null;
     if (vd) {
       const fuente = proyecto.paquetes[`vd-${vd[1]}`];
