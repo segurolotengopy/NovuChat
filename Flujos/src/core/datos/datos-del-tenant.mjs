@@ -14,6 +14,7 @@
  *     o `api.whatsapp.com`, una ruta de webhook, y un marcador `REEMPLAZAR_` (los marcadores se resuelven al publicar, desde la tabla local);
  *   - una clave RESERVADA de «Config base»: las del canal (`phoneNumberId`, `numeroDueno`, `waGraphVersion`), el estado del comercio y los RÓTULOS
  *     DEL COBRO SIMULADO (`rotuloDemo`, `captionQr`, `textoPagoSimulado`, `qrMediaId`, `qrUrl`): la prohibición 3 de CLAUDE.md no es un dato editable;
+ *     y las SEÑALES INTERNAS del flujo (`avisarDueno`, `textoAvisoTransferencia`, `avisoPlantilla`, `porCodigo`, `mensajeCodigo`);
  *   - una clave que el manifiesto no declara, o una declarada que el archivo no trae (las dos listas coinciden exactamente);
  *   - un valor `null`, un número no finito, un texto de más de 4000 caracteres, o una clave cuyo JSON pasa de 20000.
  * Además, el armado no pisa una asignación de «Config base» que hoy lleva un marcador `REEMPLAZAR_`.
@@ -40,6 +41,8 @@ export const TOPE_CLAVES = 40;
 export const CLAVES_RESERVADAS = Object.freeze([
   'phoneNumberId', 'numeroDueno', 'waGraphVersion', 'estadoComercio', 'mensajeComercioSuspendido',
   'rotuloDemo', 'captionQr', 'textoPagoSimulado', 'qrMediaId', 'qrUrl',
+  // Señales internas del flujo, no datos: con `avisarDueno` como dato, un «Hola» mandaría un aviso al negocio (revisión del #1182).
+  'avisarDueno', 'textoAvisoTransferencia', 'avisoPlantilla', 'porCodigo', 'mensajeCodigo',
 ]);
 
 const RE_TENANT = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -111,7 +114,7 @@ export function clavesDeclaradas(claves, donde = 'el manifiesto') {
   const vistas = new Set();
   for (const c of claves) {
     if (typeof c !== 'string' || !RE_CLAVE.test(c)) throw new Error(`${donde}: «${String(c).slice(0, 40)}» no es una clave válida de \`datosDelTenant\` (letras y dígitos, empieza por letra, hasta 40)`);
-    if (CLAVES_RESERVADAS.includes(c)) throw new Error(`${donde}: la clave «${c}» es reservada de «${NODO_CONFIG_BASE}» y no es un dato del tenant (canal, estado o rótulos del cobro simulado)`);
+    if (CLAVES_RESERVADAS.includes(c)) throw new Error(`${donde}: la clave «${c}» es reservada de «${NODO_CONFIG_BASE}» y no es un dato del tenant (canal, estado, rótulos del cobro simulado o señales internas del flujo)`);
     if (vistas.has(c)) throw new Error(`${donde}: la clave «${c}» está repetida en \`datosDelTenant\``);
     vistas.add(c);
   }

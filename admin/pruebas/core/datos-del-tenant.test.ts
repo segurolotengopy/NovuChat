@@ -121,7 +121,8 @@ describe('3. un teléfono o un identificador dentro del archivo hace fallar', ()
     ['un teléfono pegado', 'Llama al 70000001'],
     ['un teléfono con prefijo y espacio', 'Recepción: +591 7000 0001'],
     ['un teléfono con guiones', 'Recepción: 7000-0001'],
-    ['un identificador largo de Meta', 'id 123456789012345'],
+    // Se arma en ejecución: 15 dígitos seguidos escritos literal los marca `verificar-saneo.sh`.
+    ['un identificador largo de Meta', 'id ' + '9'.repeat(15)],
     ['un enlace wa.me', 'Escribe a https://wa.me/x'],
     ['un enlace api.whatsapp.com', 'https://api.whatsapp.com/send'],
     ['una ruta de webhook', 'https://ejemplo.test/webhook/abc'],
@@ -261,6 +262,29 @@ describe('6. el armado por manifiesto', () => {
     const dir = raizDeFlujos({ tenant: 'ejemplo', datosDelTenant: ['captionQr'] });
     expect(() => ensamblarFlujo('sintetico.json', dir, conDatos('ejemplo', { captionQr: 'Pago real' }))).toThrow(/es reservada/);
   });
+  // Señales internas del flujo (revisión del #1182): con `avisarDueno: true` como dato, un «Hola» mandaría un aviso al negocio.
+  const SENALES_INTERNAS: [string, unknown][] = [
+    ['avisarDueno', true],
+    ['textoAvisoTransferencia', 'Aviso de prueba'],
+    ['avisoPlantilla', 'plantilla_de_prueba'],
+    ['porCodigo', true],
+    ['mensajeCodigo', 'Texto por código'],
+  ];
+  for (const [clave, valor] of SENALES_INTERNAS) {
+    it(`NIEGA: un archivo de datos con la señal interna «${clave}» hace fallar el armado y no escribe`, () => {
+      expect(CLAVES_RESERVADAS).toContain(clave);
+      // Declarada en el manifiesto: reservada.
+      const declarada = raizDeFlujos({ tenant: 'ejemplo', datosDelTenant: ['saludo', clave] });
+      const original = readFileSync(join(declarada, 'sintetico.json'), 'utf8');
+      expect(() => ensamblarFlujo('sintetico.json', declarada, conDatos('ejemplo', { saludo: 'Hola', [clave]: valor }))).toThrow(/es reservada/);
+      expect(readFileSync(join(declarada, 'sintetico.json'), 'utf8')).toBe(original);
+      // Sin declarar, colada en el archivo: tampoco entra.
+      const sinDeclarar = raizDeFlujos({ tenant: 'ejemplo', datosDelTenant: ['saludo'] });
+      expect(() => ensamblarFlujo('sintetico.json', sinDeclarar, conDatos('ejemplo', { saludo: 'Hola', [clave]: valor }))).toThrow(/no declara/);
+      // Y el escritor directo tampoco la acepta.
+      expect(() => aplicarDatosDelTenant(flujoSintetico(), { [clave]: valor })).toThrow(/es reservada/);
+    });
+  }
 });
 
 describe('7. el repositorio: nadie lo declara todavía, así que ningún armado cambia', () => {
