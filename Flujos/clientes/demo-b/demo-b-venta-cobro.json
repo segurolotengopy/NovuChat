@@ -11,19 +11,140 @@
   },
   "nodes": [
     {
-      "id": "trigger-whatsapp",
-      "name": "WhatsApp Trigger",
-      "type": "n8n-nodes-base.whatsAppTrigger",
-      "typeVersion": 1,
+      "id": "entrega-receptor",
+      "name": "Entrega del receptor",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -1560,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "REEMPLAZAR_RUTA_RECEPTOR_DEMO_B",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "notes": "SOLO en la variante del receptor de clientes (camino B). Recibe la entrega firmada del receptor (cabeceras X-AAB1-Delivery-Id, X-AAB1-Timestamp, X-AAB1-Signature y X-AAB1-Attempt). La ruta es una URL de capacidad: va como marcador y la reemplaza preparar-import.sh. El Code de n8n no tiene crypto: la firma la verifica el receptor, por la red interna, en el nodo siguiente."
+    },
+    {
+      "id": "verificar-firma",
+      "name": "Verificar firma con el receptor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1320,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "REEMPLAZAR_URL_VERIFICADOR_RECEPTOR",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ firma: $json.headers['x-aab1-signature'] ?? '', timestamp: $json.headers['x-aab1-timestamp'] ?? '', deliveryId: $json.headers['x-aab1-delivery-id'] ?? '', cuerpo: JSON.stringify($json.body), wabaIdEsperado: \"REEMPLAZAR_WABA_ID_DEMO_B\" }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "notes": "SIN «Continue on Fail» ni onError, a propósito: con él, un 503 del verificador daría 401 y la entrega moriría en vez de reintentarse. El cuerpo se arma con JSON.stringify, nunca interpolando. El verificador solo se llama por la red interna y nunca se expone. `wabaIdEsperado` va fijo (marcador)."
+    },
+    {
+      "id": "firma-valida",
+      "name": "¿Firma válida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1080,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "firma-valida",
+              "leftValue": "={{ $json.valido }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "aceptar-200",
+      "name": "Aceptar (200)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        -840,
+        200
+      ],
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "rechazar-401",
+      "name": "Rechazar (401)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        -840,
+        420
+      ],
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "notes": "Una firma inválida corta aquí: 0 mensajes, 0 avisos, 0 llamadas."
+    },
+    {
+      "id": "descartar-repetidos",
+      "name": "Descartar repetidos",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        -600,
+        200
+      ],
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "logic": "removeItemsWithAlreadySeenKeyValues",
+        "dedupeValue": "={{ $('Verificar firma con el receptor').item.json.deliveryId }}",
+        "options": {}
+      },
+      "notes": "Descarta una entrega ya vista (el receptor reintenta) entre ejecuciones, por deliveryId. Los repetidos por id de mensaje de Meta los frena además `Interpretar entrada`."
+    },
+    {
+      "id": "evento-del-receptor",
+      "name": "Evento del receptor",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         -300,
         300
       ],
       "parameters": {
-        "updates": [
-          "messages"
-        ]
-      }
+        "jsCode": "// EVENTO COMO TRIGGER (core, pieza común; prefijo `ect`). Entrega, como `$json`, el objeto `value` de Meta que el receptor trae en `$('Entrega del receptor').item.json.body.value`:\n// el MISMO objeto (`messaging_product`, `metadata`, `contacts`, `messages`, `statuses`) que el WhatsApp Trigger de n8n ponía en `$json`. Sirve para todo flujo nacido con ese disparador\n// (Demo B, Demo A, onboarding) sin variante por flujo: lo que lee aguas abajo no cambia. Lo declara el manifiesto del flujo: clave `receptor.adaptador` (el nombre del nodo) y clave\n// `codigo` (este archivo). No normaliza, no filtra por número y no agrega campos: solo descarta lo que el Trigger tampoco habría entregado (un cambio que no es de `messages`).\nfunction ectValorDelReceptor(cuerpo) {\n  if (!cuerpo || typeof cuerpo !== 'object') return null;\n  if (cuerpo.field !== undefined && cuerpo.field !== 'messages') return null;\n  const valor = cuerpo.value;\n  return valor && typeof valor === 'object' && !Array.isArray(valor) ? valor : null;\n}\nconst ectEntrega = $('Entrega del receptor').first().json;\nconst ectEvento = ectValorDelReceptor(ectEntrega && ectEntrega.body);\nreturn ectEvento ? [{ json: ectEvento }] : [];"
+      },
+      "notes": "Entrega el evento de Meta (`body.value` de «Entrega del receptor») como `$json`, con la misma forma que daba el WhatsApp Trigger. Su código se declara en la clave `codigo` del manifiesto."
     },
     {
       "id": "if-es-mensaje",
@@ -2991,17 +3112,6 @@
     }
   ],
   "connections": {
-    "WhatsApp Trigger": {
-      "main": [
-        [
-          {
-            "node": "¿Es un mensaje?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "¿Es un mensaje?": {
       "main": [
         [
@@ -4112,6 +4222,79 @@
         [
           {
             "node": "AI Agent NovuChat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrega del receptor": {
+      "main": [
+        [
+          {
+            "node": "Verificar firma con el receptor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar firma con el receptor": {
+      "main": [
+        [
+          {
+            "node": "¿Firma válida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Firma válida?": {
+      "main": [
+        [
+          {
+            "node": "Aceptar (200)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rechazar (401)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aceptar (200)": {
+      "main": [
+        [
+          {
+            "node": "Descartar repetidos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Descartar repetidos": {
+      "main": [
+        [
+          {
+            "node": "Evento del receptor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evento del receptor": {
+      "main": [
+        [
+          {
+            "node": "¿Es un mensaje?",
             "type": "main",
             "index": 0
           }
