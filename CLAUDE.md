@@ -212,7 +212,15 @@ Functions, consola y ensamblador).
   hace cumplir el presupuesto en CI (carpeta con `src/` sin entrada, o más
   líneas que su tope, falla). Subir un tope NO pide botón de Andres: lo pide la
   revisión del PR, que exige mostrar qué parte no se podía reutilizar de core o
-  de un módulo, y que lo general se haya subido. El armado de cada cliente vive en `Flujos/clientes/<tenant>/` e
+  de un módulo, y que lo general se haya subido. **Otra cosa, y una EXCEPCIÓN,
+  es un cliente que NO USA la nueva arquitectura** (su asistente no parte de
+  las piezas comunes, se hace desde cero): eso se le pide a Andres con un botón
+  cuyo texto dice LITERALMENTE «NO VOY A USAR LA NUEVA ARQUITECTURA» para el
+  cliente X, con el porqué, el costo y cómo se deshace; están PROHIBIDAS las
+  formas ambiguas («flujo nuevo», «flujo propio», «adaptación»…). Su entrada en
+  `codigo-propio.json` lleva `"declaracion": "NO USA LA NUEVA ARQUITECTURA"` y
+  `autorizadoPor`, que la barrera exige. Tener código propio NO es no usar la
+  arquitectura. El armado de cada cliente vive en `Flujos/clientes/<tenant>/` e
   incluye siempre el **núcleo común obligatorio** —sesión por
   `messages[0].from`, filtro de eventos, conteo, candado por hecho, rótulos de
   cobro, `NIEGA_IA`, aviso con botón, uso extendido, comercio no operativo,

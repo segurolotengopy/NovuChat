@@ -366,6 +366,7 @@ requiere solo ese cliente puede ser código propio, declarado con su motivo en
 `PROPIO.md` (con los mensajes por conversación que agrega o quita) y en
 `docs/arquitectura/codigo-propio.json`, que `codigo-propio.test.ts` hace cumplir;
 el PR que lo agrega o sube su tope muestra qué no se podía reutilizar.
+NO usar la nueva arquitectura (hacer el asistente desde cero) es otra cosa y una excepción: solo con el botón de Andres que dice literalmente «NO VOY A USAR LA NUEVA ARQUITECTURA».
 Todo armado incluye el **núcleo común obligatorio** —sesión
 por `messages[0].from`, filtro de eventos, conteo, candado por hecho, rótulos
 de cobro, `NIEGA_IA`, aviso con botón, uso extendido, comercio no operativo,

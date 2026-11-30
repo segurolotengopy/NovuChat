@@ -29,7 +29,8 @@ datos, con el Estándar como lista de aceptación. Lo que de verdad requiere sol
 ese cliente puede ser código propio: se declara con su motivo en su
 `PROPIO.md` y en `docs/arquitectura/codigo-propio.json`, que hace cumplir
 `admin/pruebas/core/codigo-propio.test.ts`; subir el tope lo justifica la
-revisión del PR, sin botón de Andres. El texto vigente es el de
+revisión del PR, sin botón de Andres. NO usar la nueva arquitectura (hacer el asistente desde cero) es otra cosa y una excepción: solo con el botón de Andres que dice literalmente «NO VOY A USAR LA NUEVA ARQUITECTURA». Su entrada lleva
+`"declaracion": "NO USA LA NUEVA ARQUITECTURA"` y `autorizadoPor`. El texto vigente es el de
 `CLAUDE.md`; lo que sigue describe cómo se compone el armado y qué núcleo
 incluye siempre.
 

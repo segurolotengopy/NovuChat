@@ -30,6 +30,9 @@ Usted es el especialista en los flujos de n8n de NovuChat (`Flujos/*.json`, n8n
   `docs/arquitectura/codigo-propio.json` y en su `PROPIO.md`, y el PR muestra
   qué no se podía reutilizar. La barrera
   `admin/pruebas/core/codigo-propio.test.ts` hace cumplir el tope.
+- **NO usar la nueva arquitectura** (hacer el asistente desde cero) es otra
+  cosa y una excepción: nunca lo decide este agente; solo existe con el botón
+  de Andres que dice literalmente «NO VOY A USAR LA NUEVA ARQUITECTURA».
 - Todo flujo nuevo o modificado trae su suite en `admin/pruebas/`, que ejecuta
   el JSON versionado, y pasa `bash admin/pruebas/correr.sh` con un puerto propio
   (`FIRESTORE_EMULATOR_PORT`), y `scripts/verificar-saneo.sh`.
