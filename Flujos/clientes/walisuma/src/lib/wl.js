@@ -111,25 +111,12 @@ function wlOpciones(pieza) {
   const o = d !== null && typeof d === 'object' ? d[pieza] : undefined;
   if (o === null || typeof o !== 'object' || Array.isArray(o)) throw new Error('Faltan las opciones «' + pieza + '» en los datos del comercio');
   for (const k of nombres) if (typeof o[k] !== 'boolean') throw new Error('Falta la opción «' + pieza + '.' + k + '» (verdadera o falsa) en los datos del comercio');
-  // Una clave que la pieza no conoce se rechaza: nunca se ignora en silencio.
   for (const k of Object.keys(o)) if (nombres.indexOf(k) < 0) throw new Error('La opción «' + pieza + '.' + k + '» no existe (las de esta pieza: ' + nombres.join(', ') + ')');
   return o;
 }
-// LAS FRASES CON MARCADORES (Etapa 3b; dato `frases`): cada plantilla es un texto fijo del comercio con huecos `{CLAVE}`; el código arma los valores y `ctFrase` (core) la completa en una sola pasada, con el valor literal. Sin la plantilla, o con un valor que falta o sobra, lanza: nunca un texto a medias.
-function wlPlantilla(clave) {
-  const f = wlDato('frases');
-  if (f === null || typeof f !== 'object' || typeof f[clave] !== 'string' || f[clave].trim() === '') throw new Error('Falta la frase «' + clave + '» (o está vacía) en los datos del comercio');
-  return f[clave];
-}
+function wlPlantilla(clave) { return ctPlantilla(wlDato('frases'), clave); } // frases con marcadores (Etapa 3b, dato `frases`): las completa `ctFrase` de core
 function wlFrase(clave, valores) { return ctFrase(wlPlantilla(clave), valores === undefined ? {} : valores); }
-// Lo que una plantilla dice ANTES de su primer marcador (para ubicarla dentro de un texto ya armado); si empieza por un marcador, error.
-function wlPrefijoDeFrase(clave) {
-  const p = wlPlantilla(clave);
-  const i = p.search(/\{[A-Z][A-Z0-9_]*\}/);
-  const prefijo = i < 0 ? p : p.slice(0, i);
-  if (prefijo.trim() === '') throw new Error('La frase «' + clave + '» no tiene texto antes de su primer marcador');
-  return prefijo;
-}
+function wlPrefijoDeFrase(clave) { return ctPrefijo(wlPlantilla(clave)); }
 
 function wlTexto(v) {
   return String(v === undefined || v === null ? '' : v).trim();
@@ -146,16 +133,11 @@ function wlLineaCliente(v, max) {
 // que arma el CÓDIGO al comienzo del texto del comprobante que coincide («Pedido confirmado.» o «Pedido confirmado WAL-AAMMDD-NNN.»), y solo cuando quien llama pasa este permiso,
 // que es un objeto (ningún texto del modelo ni del cliente puede fabricarlo). Se quita SOLO esa frase y el resto del texto se prueba entero contra la red.
 const WL_PERMISO_CONFIRMADO = Object.freeze({ permiso: 'pedido-confirmado' });
-// Desde la Etapa 3b la frase sale de `frases.pedidoConfirmado` («Pedido confirmado{CODIGO}.»): EXACTAMENTE un `{CODIGO}` (se traduce a `(?: WAL-AAMMDD-NNN)?`) y ningún otro marcador. El texto de alrededor vuelve a pasar por `CB_PROHIBIDAS` (sin la frase «pedido confirmado»,
-// la excepción acotada de arriba): con un dato como «Pago acreditado{CODIGO}.» no hay permiso (null) y el texto cae en la red completa, o sea al saludo mínimo. Con el dato de hoy la expresión es la de antes: /^Pedido confirmado(?: WAL-\d{6}-\d{3})?\./.
+// Desde la Etapa 3b sale de `frases.pedidoConfirmado` («Pedido confirmado{CODIGO}.»): un `{CODIGO}` y ningún otro marcador. El texto fijo vuelve a pasar por `CB_PROHIBIDAS` (sin «pedido confirmado»): con «Pago acreditado{CODIGO}.» no hay permiso (null) y cae al saludo mínimo. Hoy la expresión es la de antes.
 function wlFraseConfirmado() {
   const plantilla = wlPlantilla('pedidoConfirmado');
-  const marcadores = plantilla.match(/\{[A-Z][A-Z0-9_]*\}/g) || [];
-  if (marcadores.length !== 1 || marcadores[0] !== '{CODIGO}') throw new Error('La frase «pedidoConfirmado» debe traer exactamente un {CODIGO} y ningún otro marcador');
-  const partes = plantilla.split('{CODIGO}');
-  if (CB_PROHIBIDAS.test(cbCanon(partes.join(' ')).replace(/\bpedido confirmado\b/g, ' '))) return null;
-  const literal = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp('^' + literal(partes[0]) + '(?: WAL-\\d{6}-\\d{3})?' + literal(partes[1]));
+  const expresion = ctComoExpresion(plantilla, { CODIGO: '(?: WAL-\\d{6}-\\d{3})?' });
+  return CB_PROHIBIDAS.test(cbCanon(plantilla.replace('{CODIGO}', ' ')).replace(/\bpedido confirmado\b/g, ' ')) ? null : expresion;
 }
 // Un texto que el flujo escribe por su cuenta pasa por aquí: si cayera en NIEGA_IA o afirmara un pago (`CB_PROHIBIDAS`, de `cobro.js`), sale el mínimo.
 // SIN la pieza común `identidad.js` (`ctConIA`): decisión 2 de Andres (18/11/2026), dice que es una IA SOLO si le preguntan (texto fijo `wlTextoFijo('identidad')`) y nunca lo niega (`NIEGA_IA_NORMALIZADO`).
@@ -353,7 +335,6 @@ function wlTextoComprobante(resultado, diferencia, totalTexto, salio, op) {
   if (resultado === 'cuadra') {
     const codigo = typeof o.codigo === 'string' && /^WAL-\d{6}-\d{3}$/.test(o.codigo) ? ' ' + o.codigo : '';
     const base = wlFrase('pedidoConfirmado', { CODIGO: codigo }) + ' ' + (totalTexto ? wlFrase('comprobanteCoincideConTotal', { TOTAL: totalTexto }) : wlFrase('comprobanteCoincide'));
-    // El aviso a nuestra encargada es la MISMA frase de la derivación: «… Pasamos su pedido a nuestra encargada; …» o «… No pudimos avisar …».
     const conAviso = salio === true ? wlFrase('derivacionSalio', { INTRO: base, QUE: wlFrase('queSuPedido') }) : wlFrase('derivacionNoSalio', { INTRO: base });
     return conAviso + (o.fueraDeHorario === true ? ' ' + wlTextoFijo('fueraDeHorario') : '') + '\n\n' + wlTextoFijo('pideFactura');
   }

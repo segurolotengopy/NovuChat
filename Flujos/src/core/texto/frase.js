@@ -19,3 +19,24 @@ function ctFrase(plantilla, valores) {
   for (const clave of Object.keys(valores)) if (!usados.has(clave)) throw new Error('ctFrase: sobra el valor «' + clave + '» (la plantilla no tiene ese marcador)');
   return frase;
 }
+// La plantilla `clave` de un objeto de plantillas (el dato del tenant): lanza si falta o está vacía.
+function ctPlantilla(frases, clave) {
+  if (frases === null || typeof frases !== 'object' || typeof frases[clave] !== 'string' || frases[clave].trim() === '') throw new Error('Falta la frase «' + clave + '» (o está vacía) en los datos del comercio');
+  return frases[clave];
+}
+// Lo que la plantilla dice ANTES de su primer marcador (para ubicarla dentro de un texto ya armado); lanza si no hay texto antes.
+function ctPrefijo(plantilla) {
+  const i = String(plantilla).search(/\{[A-Z][A-Z0-9_]*\}/);
+  const prefijo = i < 0 ? String(plantilla) : String(plantilla).slice(0, i);
+  if (prefijo.trim() === '') throw new Error('ctPrefijo: la frase no tiene texto antes de su primer marcador');
+  return prefijo;
+}
+// La plantilla como expresión regular ANCLADA AL INICIO: el texto fijo se escapa literal y cada marcador se reemplaza por su fragmento de expresión (`{ MARCADOR: fragmento }`).
+// Exige EXACTAMENTE esos marcadores, cada uno una vez, y ningún otro; si no, lanza.
+function ctComoExpresion(plantilla, fragmentos) {
+  const claves = Object.keys(fragmentos).map((k) => '{' + k + '}');
+  const marcadores = String(plantilla).match(/\{[A-Z][A-Z0-9_]*\}/g) || [];
+  if (marcadores.slice().sort().join() !== claves.slice().sort().join()) throw new Error('ctComoExpresion: la plantilla debe traer exactamente un ' + claves.join(' y un ') + ' y ningún otro marcador');
+  const literal = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp('^' + String(plantilla).split(/(\{[A-Z][A-Z0-9_]*\})/).map((t, i) => (i % 2 ? fragmentos[t.slice(1, -1)] : literal(t))).join(''));
+}

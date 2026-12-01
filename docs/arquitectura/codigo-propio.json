@@ -30,7 +30,7 @@
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
   },
   "walisuma": {
-    "lineasMax": 1970,
+    "lineasMax": 1951,
     "declaracion": "NO USA LA NUEVA ARQUITECTURA",
     "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes",
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"

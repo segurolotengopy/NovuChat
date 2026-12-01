@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { cargarFuente, RAIZ_REPO } from './fuente-vm';
 
 const ARCHIVO = 'Flujos/src/core/texto/frase.js';
-const { ctFrase } = cargarFuente<{ ctFrase: (p: unknown, v: unknown) => string }>([ARCHIVO], ['ctFrase']);
+const { ctFrase, ctPlantilla, ctPrefijo, ctComoExpresion } = cargarFuente<{ ctFrase: (p: unknown, v: unknown) => string; ctPlantilla: (f: unknown, c: string) => string; ctPrefijo: (p: unknown) => string; ctComoExpresion: (p: unknown, f: Record<string, string>) => RegExp }>([ARCHIVO], ['ctFrase', 'ctPlantilla', 'ctPrefijo', 'ctComoExpresion']);
 
 describe('core/texto/frase · lo que hace', () => {
   it('reemplaza cada marcador por su valor (texto o número) y deja el resto igual', () => {
@@ -59,6 +59,36 @@ describe('core/texto/frase · NEGADO', () => {
   });
   it('un valor del cliente con llaves o saltos no cambia la estructura de la frase', () => {
     expect(ctFrase('Nombre: «{N}».\n\nFin.', { N: '}{X}{\n' })).toBe('Nombre: «}{X}{\n».\n\nFin.');
+  });
+});
+
+describe('core/texto/frase · ctPlantilla, ctPrefijo y ctComoExpresion', () => {
+  it('ctPlantilla devuelve la plantilla; NEGADO: lanza si falta, está vacía o en blanco, no es texto o el objeto no es un objeto', () => {
+    expect(ctPlantilla({ a: 'Hola {X}' }, 'a')).toBe('Hola {X}');
+    for (const f of [{}, { a: '' }, { a: '   ' }, { a: 5 }, { a: null }, null, undefined, 'a']) expect(() => ctPlantilla(f, 'a'), JSON.stringify(f)).toThrow(/Falta la frase «a» \(o está vacía\)/);
+  });
+  it('ctPrefijo devuelve lo anterior al primer marcador (o todo si no hay); NEGADO: lanza si empieza por un marcador o por blancos', () => {
+    expect(ctPrefijo('Entrega: {ENTREGA}')).toBe('Entrega: ');
+    expect(ctPrefijo('Solo texto')).toBe('Solo texto');
+    expect(ctPrefijo('Antes {A} y {B}')).toBe('Antes ');
+    expect(ctPrefijo('{a} minúscula no es marcador')).toBe('{a} minúscula no es marcador');
+    for (const p of ['{A} y más', '   {A}', '']) expect(() => ctPrefijo(p), p).toThrow(/no tiene texto antes de su primer marcador/);
+  });
+  it('ctComoExpresion arma una expresión anclada al inicio, con el texto fijo literal y el fragmento en cada marcador', () => {
+    const re = ctComoExpresion('Listo{COD}.', { COD: '(?: X-\\d{3})?' });
+    expect(re.source).toBe('^Listo(?: X-\\d{3})?\\.');
+    expect(re.test('Listo.')).toBe(true);
+    expect(re.test('Listo X-123. Más')).toBe(true);
+    expect(re.test('Listo X-12.')).toBe(false);
+    expect(re.test('Un Listo.')).toBe(false); // anclada al inicio
+    expect(re.test('ListoX.')).toBe(false); // el punto del texto fijo es literal, no «cualquier cosa»
+    expect(ctComoExpresion('a.b(c)[d]{M}', { M: 'z' }).test('a.b(c)[d]z')).toBe(true);
+    expect(ctComoExpresion('a.b{M}', { M: 'z' }).test('aXbz')).toBe(false);
+    expect(ctComoExpresion('{A}-{B}', { A: 'x', B: 'y' }).source).toBe('^x-y');
+  });
+  it('ctComoExpresion NEGADO: lanza si falta un marcador, sobra uno, se repite o hay otro distinto', () => {
+    for (const p of ['Sin marcador.', 'Dos{COD}{COD}.', 'Otro{COD}{OTRO}.', 'Solo{OTRO}.']) expect(() => ctComoExpresion(p, { COD: 'x' }), p).toThrow(/exactamente un \{COD\}/);
+    expect(() => ctComoExpresion('{A}', { A: 'x', B: 'y' })).toThrow(/exactamente un \{A\} y un \{B\}/);
   });
 });
 
