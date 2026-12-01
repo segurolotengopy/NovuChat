@@ -140,8 +140,12 @@ describe('todos los armadores de Flujos/experimental y Flujos/clientes aplican l
   // Migración (etapa 0): un flujo puede vivir en una carpeta o en la otra (la mudanza no cambia qué flujo es). Los armadores que hoy no aplican la
   // guardia son excepciones de `migracion/excepciones.ts` (regla `expresiones-n8n`, con dueño y vencimiento); si uno la aplica, la excepción sobra.
   const todos = [...versionados('Flujos/experimental/*/construir.mjs'), ...versionados('Flujos/clientes/*/construir.mjs')];
-  const importaLaGuardia = (texto: string): boolean => /from '(\.\.\/)+src\/core\/sin-agente\/expresiones\.mjs'/.test(texto);
-  const aplicaLaGuardia = (r: string): boolean => { const t = readFileSync(join(RAIZ, r), 'utf8'); return importaLaGuardia(t) && /hallazgosDeExpresionesN8n\(flujo/.test(t); };
+  const importaLaGuardia = (texto: string): boolean => /from '(\.\.\/)+(src\/)?core\/sin-agente\/expresiones\.mjs'/.test(texto);
+  const aplicaDirecto = (r: string): boolean => { const t = readFileSync(join(RAIZ, r), 'utf8'); return importaLaGuardia(t) && /hallazgosDeExpresionesN8n\(flujo/.test(t); };
+  // El armador COMÚN de las ventas digitales (módulo `venta-digital`): el construir.mjs de un negocio que solo declara su manifiesto lo importa y hereda su guardia.
+  const ARMADOR_COMUN = 'Flujos/src/modulos/venta-digital/construir-venta.mjs';
+  const importaElArmadorComun = (texto: string): boolean => /from '(\.\.\/)+src\/modulos\/venta-digital\/construir-venta\.mjs'/.test(texto) && /crearArmadorDeVenta\(/.test(texto);
+  const aplicaLaGuardia = (r: string): boolean => aplicaDirecto(r) || (importaElArmadorComun(readFileSync(join(RAIZ, r), 'utf8')) && aplicaDirecto(ARMADOR_COMUN));
   // El flujo de producción representante de cada armador (el primero de su carpeta), que es el que nombran las excepciones.
   const representante = (r: string): string => {
     const carpeta = idDeFlujo(r.replace(/^Flujos\//, '').replace(/construir\.mjs$/, ''));
@@ -163,13 +167,26 @@ describe('todos los armadores de Flujos/experimental y Flujos/clientes aplican l
   it('contraprueba: acepta la importación desde core/sin-agente (desde experimental o desde clientes) y rechaza otra', () => {
     expect(importaLaGuardia("import { x } from '../../src/core/sin-agente/expresiones.mjs';")).toBe(true);
     expect(importaLaGuardia("import { x } from '../../../src/core/sin-agente/expresiones.mjs';")).toBe(true);
+    expect(importaLaGuardia("import { x } from '../../core/sin-agente/expresiones.mjs';")).toBe(true); // el armador común vive dentro de `Flujos/src/`
     expect(importaLaGuardia("import { x } from '../otro/src/expresiones.mjs';")).toBe(false);
+  });
+  it('contraprueba: acepta importar el armador común de las ventas digitales y rechaza otra ruta o un import sin usarlo', () => {
+    expect(importaElArmadorComun("import { crearArmadorDeVenta } from '../../src/modulos/venta-digital/construir-venta.mjs';\ncrearArmadorDeVenta({});")).toBe(true);
+    expect(importaElArmadorComun("import { crearArmadorDeVenta } from '../otro/construir-venta.mjs';\ncrearArmadorDeVenta({});")).toBe(false);
+    expect(importaElArmadorComun("import { x } from '../../src/modulos/venta-digital/construir-venta.mjs';")).toBe(false);
+  });
+  it('el armador común aplica la guardia por sí mismo (de él la heredan los negocios que lo importan)', () => {
+    expect(aplicaDirecto(ARMADOR_COMUN)).toBe(true);
   });
   for (const r of armadores) {
     it(r, () => {
       const texto = readFileSync(join(RAIZ, r), 'utf8');
-      expect(importaLaGuardia(texto)).toBe(true);
-      expect(texto).toMatch(/hallazgosDeExpresionesN8n\(flujo/);
+      if (aplicaDirecto(r)) {
+        expect(importaLaGuardia(texto)).toBe(true);
+        expect(texto).toMatch(/hallazgosDeExpresionesN8n\(flujo/);
+      } else {
+        expect(importaElArmadorComun(texto)).toBe(true);
+      }
     });
   }
 });

@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { cargarFuente } from './core/fuente-vm';
+import { GEMELOS_DE_CORE, textoConSembrado } from './lib/gemelos-de-core';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/experimental');
 const COMUN = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/src/modulos/venta-digital');
@@ -65,7 +66,7 @@ describe('la carpeta común no tiene nombres de cliente ni montos', () => {
   const MONTO = /\b\d+(?:[.,]\d+)?\s?Bs\b/;
   const lista = archivos(COMUN);
   it('hay archivos que revisar', () => {
-    expect(lista.map((r) => r.slice(COMUN.length + 1)).sort()).toEqual(['LEEME.md', 'avisos.js', 'carrito.js', 'catalogo-externo.js', 'cobro.js', 'conversacion.js', 'diferencias.js', 'gmail.js', 'nodos/_comun.js', 'nodos/resumen-del-turno.js']);
+    expect(lista.map((r) => r.slice(COMUN.length + 1)).sort()).toEqual(['LEEME.md', 'avisos.js', 'carrito.js', 'catalogo-externo.js', 'cobro.js', 'construir-venta.mjs', 'conversacion.js', 'diferencias.js', 'gmail.js', 'nodos/_comun.js', 'nodos/resumen-del-turno.js']);
   });
   for (const r of lista) {
     it(`${r.slice(COMUN.length + 1)}: sin nombres de cliente ni montos`, () => {
@@ -80,6 +81,20 @@ describe('la carpeta común no tiene nombres de cliente ni montos', () => {
     expect('Pack 49Bs').toMatch(MONTO);
     expect('Pack 49 Bs').toMatch(MONTO);
   });
+  // Los 4 gemelos de core (los nodos neutros que el módulo incluye desde core) cumplen lo mismo: no los cubre el barrido de la carpeta del módulo.
+  const RAIZ_REPO = join(COMUN, '../../../..');
+  for (const g of GEMELOS_DE_CORE) {
+    it(`${g}: sin nombres de cliente ni montos`, () => {
+      const t = leer(join(RAIZ_REPO, g));
+      expect(t.match(PROHIBIDOS)).toBeNull();
+      expect(t.match(MONTO)).toBeNull();
+    });
+    it(`${g}: negado, un nombre o un monto sembrados en una copia temporal la hacen fallar`, () => {
+      expect(textoConSembrado(join(RAIZ_REPO, g), 'asistente de Rubén').match(PROHIBIDOS)).not.toBeNull();
+      expect(textoConSembrado(join(RAIZ_REPO, g), 'Pack 49 Bs').match(MONTO)).not.toBeNull();
+      expect(leer(join(RAIZ_REPO, g)).match(PROHIBIDOS)).toBeNull(); // el original queda intacto
+    });
+  }
   it('los .js no usan módulos ni lo que el nodo Code de n8n no tiene', () => {
     for (const r of lista.filter((x) => x.endsWith('.js'))) {
       const sinComentarios = leer(r).split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
