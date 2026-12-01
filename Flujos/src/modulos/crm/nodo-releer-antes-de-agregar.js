@@ -38,6 +38,7 @@ crmDecididas.forEach((it, k) => {
     ahoraMs: Date.now(),
   });
   // En este camino nunca se AGREGA (sin IDs leídos el ID saldría mal): lo que no sea actualizar o nada se descarta con su veredicto.
-  for (const a of actualizacion) crmSalida.push({ json: a.json.accionPlanilla === 'agregar' ? { accionPlanilla: 'nada', veredictoPlanilla: 'sin_fila_para_actualizar' } : a.json, pairedItem: { item: 0 } });
+  // Los items `veredictoPlanilla: 'campana'` (resultado de la campaña saliente en las demás filas del teléfono) ya los emitió «Decidir fila de la planilla»: aquí se descartan para no duplicarlos.
+  for (const a of actualizacion.filter((x) => x.json.veredictoPlanilla !== 'campana')) crmSalida.push({ json: a.json.accionPlanilla === 'agregar' ? { accionPlanilla: 'nada', veredictoPlanilla: 'sin_fila_para_actualizar' } : a.json, pairedItem: { item: 0 } });
 });
 return crmSalida;

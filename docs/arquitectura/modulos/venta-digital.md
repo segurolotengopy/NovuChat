@@ -12,7 +12,7 @@ no en core, porque necesita piezas de otros módulos y core no puede importarlas
 
 | Campo | Valor hoy |
 |---|---|
-| **Qué contiene hoy** | Desde la Etapa 1a (29/11/2026), las librerías de la base común de venta digital (`cobro`, `avisos`, `conversacion`, `carrito`, `catalogo-externo`, `diferencias`, `gmail`) y los nodos `_comun` y `resumen-del-turno`, mudados sin cambiar un byte desde `Flujos/experimental/venta-digital/`. El armador común llega en la Etapa 1 |
+| **Qué contiene hoy** | Desde la Etapa 1a (29/11/2026), las librerías de la base común de venta digital (`cobro`, `avisos`, `conversacion`, `carrito`, `catalogo-externo`, `diferencias`, `gmail`) y los nodos `_comun` y `resumen-del-turno`, mudados sin cambiar un byte desde `Flujos/experimental/venta-digital/`. Desde la Etapa 1 (29/11/2026), el armador común `construir-venta.mjs` (`crearArmadorDeVenta(manifiesto)`): arma, verifica y guarda las dos variantes del flujo de un comercio desde su manifiesto; hoy lo usa Walisuma |
 | **Depende de** | Productos, Cobros, Pedidos, Catálogo web, miniCRM |
 | **Límite por plan** | — |
 | **Configuración** | ninguna propia (los datos del comercio viven en su tenant) |
@@ -49,3 +49,19 @@ Lo que no está en esta lista no bloquea ese PR.
 6. `functions:build` y `web:build` compilan.
 7. La red de paridad de Walisuma sale en 0, y los JSON de `Flujos/` están al día con su fuente.
 8. 0 mensajes por conversación agregados o quitados; 0 cambios de conducta.
+
+### 1: armador común (29/11/2026)
+
+Lo que no está en esta lista no bloquea ese PR. La Etapa 1 va encima de la 1b (`construir-crm.mjs` ya en `Flujos/src/modulos/crm/`).
+
+1. Nace `Flujos/src/modulos/venta-digital/construir-venta.mjs` con `crearArmadorDeVenta(manifiesto)`, que devuelve `{cargarDatos, reemplazarTextos, leerReceptorDeOrigen, hallazgosDelReceptor, anfitrionPermitido, guardias, guardiaDePublicacion, armar, construir, lineaDeComandos}`. Sube lo que hoy es idéntico en Walisuma y Casa Bermejo; lo distinto entra por manifiesto (dato) u opción (`null` = apagada: `crm`, `rafaga`, `enmascarado`). Ningún nombre de cliente, texto de cliente ni monto en el armador.
+2. `Flujos/clientes/walisuma/construir.mjs` solo declara el manifiesto y reexporta los 23 nombres de hoy (los importan `armado.test.ts`, `crm.test.ts` y `carrito-catalogo.test.ts`); sin ninguna `function`. `--verificar` y `--publicable` conservan sus textos y códigos de salida (`--publicable` sale 1 con los mismos textos).
+3. El sha256 de todos los JSON de `Flujos/` es idéntico antes y después, en particular `walisuma.json` y `walisuma.prueba.json`; los verificadores de walisuma, casa-bermejo, agenda-minima, novuchat y venta-minima salen en 0.
+4. `Flujos/clientes/casa-bermejo/` no cambia ni un byte (su adopción es otra etapa) y los `rroca-*` no se tocan.
+5. `armado.test.ts`, `crm.test.ts` y `carrito-catalogo.test.ts` de Walisuma, sin cambios de sus aserciones y en verde; la red de paridad sale en 0 diferencias.
+6. `expresiones-n8n.test.ts` reconoce el armador común (un `construir.mjs` que lo importa y lo usa hereda su guardia; aprobado por la dueña del core); `nombres-unicos`, `nucleo-comun`, `codigo-propio` y `venta-digital-base` en verde; `fronteras.test.ts` sin cruces nuevos (con el PR 1184 y la 1b fusionados, en verde).
+7. Pruebas nuevas: `admin/pruebas/modulos/venta-digital/construir-venta.test.ts` (manifiesto incompleto lanza; cada opción y cada dato del manifiesto con su prueba negada). Pedido de la dueña del core tras la compuerta del #1179: «sin nombres de cliente ni montos» y la búsqueda de `subscriptions` se extienden a los 4 gemelos de core (`core/sin-agente/turno/{carga-de-entrada,puerta-del-turno}.js` y `core/sin-agente/venta-digital/{config-del-negocio,normalizar-entrada}.js`), cada una con su contraprueba sobre una copia temporal.
+7b. `admin/pruebas/core/ensamblador.test.ts` («6. Ningún módulo…»): `/modulos/venta-digital/construir-venta.mjs` entra en las excepciones de extensión, igual que `construir-crm.mjs` en la 1b, con su línea de comentario; sigue revisándose en busca de valores reales.
+7c. `admin/pruebas/core/referencias-de-nodos.test.ts`: para Walisuma, la guardia exige que `construir-venta.mjs` importe `core/sin-agente/referencias.mjs` y que `walisuma/construir.mjs` importe el armador, sin copiar la función ni su expresión. Casa Bermejo sigue importándola directo. La contraprueba es negada (pedido de la dueña del core, revisión del #1196, ronda 1).
+8. La plantilla del flujo sigue siendo por cliente (12 de 36 nodos difieren y las conexiones también); la plantilla BASE común es la meta de la Etapa 7.
+9. 0 mensajes por conversación agregados o quitados; 0 cambios de conducta.

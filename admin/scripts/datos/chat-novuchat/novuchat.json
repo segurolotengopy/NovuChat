@@ -93,6 +93,36 @@
       "etapaCampanaSaliente": "2. Contactado / Calificado",
       "fechaConHora": true,
       "estado": "Activo"
+    },
+    "campanaSaliente": {
+      "columnas": {
+        "fechaEnvio": { "letra": "O", "titulo": "Campaña: fecha de envío" },
+        "resultado": { "letra": "P", "titulo": "Campaña: resultado" },
+        "fechaRespuesta": { "letra": "Q", "titulo": "Campaña: fecha de respuesta" },
+        "nombre": { "letra": "R", "titulo": "Campaña: nombre" }
+      },
+      "resultados": {
+        "si": "Enviado: Sí, contáctenme",
+        "no": "Enviado: No, gracias",
+        "sinRespuesta": "Enviado: Sin respuesta",
+        "pendiente": "Pendiente de envío",
+        "rechazado": "No enviado: rechazado por Meta",
+        "noEnviado": {
+          "invalido": "No enviado: teléfono inválido en la hoja",
+          "cerrada": "No enviado: etapa Ganado/Perdido",
+          "fechaIlegible": "No enviado: fecha ilegible en la hoja",
+          "prueba": "No enviado: teléfono de prueba",
+          "baja": "No enviado: dado de baja",
+          "bloqueada": "No enviado: conversación bloqueada",
+          "noContactar": "No enviado: marcado no contactar",
+          "riesgo": "No enviado: marcado en riesgo",
+          "fueraDeVentana": "No enviado: fuera de la ventana de días",
+          "sinConversacion": "No enviado: nunca escribió al chat",
+          "otraLinea": "No enviado: conversación de otra línea",
+          "reciente": "No enviado: escribió hace menos de 24 h",
+          "omitido": "No enviado: omitido por el servidor"
+        }
+      }
     }
   },
   "datos": {
