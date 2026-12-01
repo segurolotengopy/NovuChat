@@ -13,7 +13,28 @@ const msDe = (v: unknown): number | null =>
 /** Administrador u operador de ESE comercio (el mismo criterio de «Confirmar»). */
 export const rolPuedeAvisar = (rol: string | null | undefined): boolean => rol === 'admin' || rol === 'oper';
 
-type Pedido = { catalogo?: unknown; estado?: unknown; ultimoRechazo?: unknown; avisoAgotado?: unknown; avisoAnulacion?: unknown };
+type Pedido = {
+  catalogo?: unknown; estado?: unknown; ultimoRechazo?: unknown; avisoAgotado?: unknown; avisoAnulacion?: unknown;
+  conteoAvisoAgotado?: unknown; conteoAvisoAnulacion?: unknown;
+};
+
+/** El tope de costo por pedido y por tipo de aviso (el mismo del servidor, `TOPE_DE_AVISOS_POR_PEDIDO`; una prueba exige que sean iguales). */
+export const TOPE_DE_AVISOS = 3;
+
+/** Los avisos ya hechos de un tipo: el contador del servidor, o 1 si hay marca de antes del contador. */
+const avisosHechos = (conteo: unknown, marca: unknown): number =>
+  Math.max(typeof conteo === 'number' && Number.isFinite(conteo) ? conteo : 0, esObjeto(marca) ? 1 : 0);
+export const avisosDeAgotadoHechos = (p: Pedido): number => avisosHechos(p.conteoAvisoAgotado, p.avisoAgotado);
+export const avisosDeAnulacionHechos = (p: Pedido): number => avisosHechos(p.conteoAvisoAnulacion, p.avisoAnulacion);
+
+/** El mensaje del aviso, leído de la cola: `null` si no existe, `undefined` si todavía no se leyó. */
+export type MensajeDeAviso = { estadoEnvio?: unknown; codigoEnvio?: unknown; ts?: unknown; reclamadoEn?: unknown };
+/** Lo que se sabe del mensaje: el documento, o que no se pudo leer (error, sin permiso o inexistente). */
+export type EstadoLeido = { msg: MensajeDeAviso } | 'no_leido';
+
+/** El mensaje del aviso terminó SIN SALIR (`rechazado`: caducado, no enviado o rechazado por WhatsApp): se puede volver a avisar. */
+export const mensajeNoSalio = (e: EstadoLeido | null | undefined): boolean =>
+  e !== null && e !== undefined && e !== 'no_leido' && e.msg.estadoEnvio === 'rechazado';
 
 const mensajeIdDe = (v: unknown): string | null =>
   esObjeto(v) && typeof v['mensajeId'] === 'string' && v['mensajeId'] !== '' ? v['mensajeId'].slice(0, 128) : null;
@@ -38,7 +59,11 @@ export function avisoDeAgotadoHecho(p: Pedido): string | null {
 
 /** «Avisar al cliente» junto a un rechazo por stock: solo admin u oper, y solo si ese rechazo todavía no se avisó. */
 export const puedeAvisarAgotado = (p: Pedido, rol: string | null | undefined): boolean =>
-  rolPuedeAvisar(rol) && conRechazoPorStock(p) && avisoDeAgotadoHecho(p) === null;
+  rolPuedeAvisar(rol) && conRechazoPorStock(p) && avisoDeAgotadoHecho(p) === null && avisosDeAgotadoHechos(p) < TOPE_DE_AVISOS;
+
+/** «Volver a avisar»: el aviso de este rechazo NO salió, y no se llegó al tope de 3. El servidor lo vuelve a decidir. */
+export const puedeReintentarAgotado = (p: Pedido, rol: string | null | undefined, e: EstadoLeido | null | undefined): boolean =>
+  rolPuedeAvisar(rol) && conRechazoPorStock(p) && avisoDeAgotadoHecho(p) !== null && mensajeNoSalio(e) && avisosDeAgotadoHechos(p) < TOPE_DE_AVISOS;
 
 /** El aviso de anulación ya hecho (su `mensajeId`), o `null`. Solo existe en un pedido externo `anulado`. */
 export function avisoDeAnulacionHecho(p: Pedido): string | null {
@@ -48,16 +73,31 @@ export function avisoDeAnulacionHecho(p: Pedido): string | null {
 
 /** «Avisar al cliente» tras anular: solo un pedido externo `anulado`, admin u oper, y una sola vez. */
 export const puedeAvisarAnulacion = (p: Pedido, rol: string | null | undefined): boolean =>
-  rolPuedeAvisar(rol) && p.catalogo === 'externo' && p.estado === 'anulado' && avisoDeAnulacionHecho(p) === null;
+  rolPuedeAvisar(rol) && p.catalogo === 'externo' && p.estado === 'anulado' && avisoDeAnulacionHecho(p) === null
+  && avisosDeAnulacionHechos(p) < TOPE_DE_AVISOS;
 
-export interface ResultadoDeAviso { tipo: 'en_cola' | 'no_salio'; mensaje: string }
+/** «Volver a avisar» tras anular: el aviso de anulación NO salió y no se llegó al tope de 3. */
+export const puedeReintentarAnulacion = (p: Pedido, rol: string | null | undefined, e: EstadoLeido | null | undefined): boolean =>
+  rolPuedeAvisar(rol) && p.catalogo === 'externo' && p.estado === 'anulado' && avisoDeAnulacionHecho(p) !== null
+  && mensajeNoSalio(e) && avisosDeAnulacionHechos(p) < TOPE_DE_AVISOS;
+
+export interface ResultadoDeAviso { tipo: 'en_cola' | 'ya_avisado' | 'no_salio'; mensaje: string }
 
 export const TEXTO_AVISO_EN_COLA = 'Aviso en cola: se enviará en unos segundos.';
 export const TEXTO_AVISO_NO_SALIO = 'No se pudo enviar el aviso.';
+export const TEXTO_AVISO_SIN_ESTADO = 'No se pudo leer el estado del aviso.';
 
-/** La respuesta de la callable: `{ok:true,…}` queda en cola; `{ok:false, mensaje}` muestra el motivo que dio el servidor. */
-export function leerRespuestaDeAviso(r: unknown): ResultadoDeAviso {
-  if (esObjeto(r) && r['ok'] === true) return { tipo: 'en_cola', mensaje: TEXTO_AVISO_EN_COLA };
+/**
+ * La respuesta de la callable: `{ok:true, yaAvisado:false}` queda en cola; `{ok:true, yaAvisado:true}` (o sin el dato) NO dice
+ * «en cola»: muestra el estado real del mensaje (`estado`, leído por quien llama) o, si no se pudo leer, que no se pudo leer;
+ * `{ok:false, mensaje}` muestra el motivo que dio el servidor.
+ */
+export function leerRespuestaDeAviso(r: unknown, estado?: EstadoLeido, ahoraMs: number = Date.now()): ResultadoDeAviso {
+  if (esObjeto(r) && r['ok'] === true) {
+    if (r['yaAvisado'] === false) return { tipo: 'en_cola', mensaje: TEXTO_AVISO_EN_COLA };
+    if (estado === undefined || estado === 'no_leido') return { tipo: 'ya_avisado', mensaje: TEXTO_AVISO_SIN_ESTADO };
+    return { tipo: 'ya_avisado', mensaje: `Este aviso ya estaba hecho: ${textoDelEstadoDelAviso(estado.msg, ahoraMs)}` };
+  }
   const mensaje = esObjeto(r) && typeof r['mensaje'] === 'string' && r['mensaje'] !== '' ? r['mensaje'].slice(0, 200) : TEXTO_AVISO_NO_SALIO;
   return { tipo: 'no_salio', mensaje };
 }
@@ -70,12 +110,12 @@ export function leerErrorDeAviso(e: unknown): ResultadoDeAviso {
 
 /**
  * El estado del mensaje del aviso, tal como lo muestra la consola de conversaciones (mismos textos): pendiente, enviado a
- * WhatsApp, no salió. Sin documento legible, «en cola» (no se inventa un estado).
+ * WhatsApp, no salió. Sin documento o sin estado legible NO se inventa «en cola»: se dice que no se pudo leer.
  */
-export function textoDelEstadoDelAviso(msg: { estadoEnvio?: unknown; codigoEnvio?: unknown; ts?: unknown; reclamadoEn?: unknown } | null, ahoraMs: number): string {
-  if (msg === null) return TEXTO_AVISO_EN_COLA;
+export function textoDelEstadoDelAviso(msg: MensajeDeAviso | null, ahoraMs: number): string {
+  if (msg === null) return TEXTO_AVISO_SIN_ESTADO;
   const estado = estadoDeMensaje(msg.estadoEnvio);
-  if (estado === null) return TEXTO_AVISO_EN_COLA;
+  if (estado === null) return TEXTO_AVISO_SIN_ESTADO;
   const venc = vencidoDeEnvio(msg.estadoEnvio, msDe(msg.ts) ?? 0, ahoraMs, msDe(msg.reclamadoEn));
   return textoEstadoMensaje(estado, venc, msg.codigoEnvio);
 }
