@@ -464,6 +464,12 @@
         700,
         660
       ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "",
+          "name": ""
+        }
+      },
       "parameters": {
         "modelName": "models/gemini-3.5-flash-lite",
         "options": {

@@ -920,7 +920,8 @@ PY
     else
       printf '\033[1;31m✗ Creado pero NO activado: HTTP %s\033[0m\n' "$COD"
       head -c 500 "$TMP/act.json" 2>/dev/null || true; echo
-      exit 1
+      # El flujo YA existe: el .env nuevo se escribe igual (abajo) y recien despues se sale con 1.
+      ACTIVACION_FALLO=1
     fi
   fi
 
@@ -941,6 +942,16 @@ PY
     chmod 600 "$ENV_NUEVO"
     echo "  ✓ $ENV_NUEVO escrito con el id nuevo (sin ruta de webhook: el flujo es programado)."
     echo "    De ahora en mas: ./scripts/publicar-flujo.sh --env $ENV_NUEVO --flujo $FLUJO_ORIGINAL"
+  fi
+  if [[ "${ACTIVACION_FALLO:-0}" -eq 1 ]]; then
+    echo "  ! El flujo quedó CREADO y APAGADO (id $NUEVO_ID); la activación falló. Corrija la causa y reintente:"
+    if [[ -n "$ENV_NUEVO" ]]; then
+      echo "    ./scripts/publicar-flujo.sh --env $ENV_NUEVO --flujo $FLUJO_ORIGINAL --aplicar"
+      echo "    ./scripts/publicar-flujo.sh --env $ENV_NUEVO --flujo $FLUJO_ORIGINAL --encender --aplicar"
+    else
+      echo "    (sin --env-nuevo no hay .env para reintentar: ponga N8N_WORKFLOW_ID=$NUEVO_ID en un .env propio)"
+    fi
+    exit 1
   fi
   exit 0
 fi
