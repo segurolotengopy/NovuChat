@@ -133,3 +133,42 @@ Lo que no está en esta lista no bloquea ese PR. Son dos PR en serie, 3a y 3b, s
       - La línea `const NIEGA_IA_NORMALIZADO = ...;` NO se toca: `fuenteDeNiegaIa` la compara carácter a carácter.
       - Las pruebas `core/migracion*` siguen en verde.
     - (d) Bermejo, Q'Taco y Demo B no se regeneran ni se republican.
+
+**3b: frases con marcadores (decisión de Andres del 30/11, punto 4b)**
+
+Lo que no está en esta lista no bloquea ese PR. Va sobre la 3a ya fusionada.
+
+1. Pieza nueva de core `core/texto/frase.js`, con `ctFrase(plantilla, valores)`. Entra en `librerias`.
+   - Reemplaza los `{CLAVE}` en una sola pasada y pone cada valor literal.
+   - Lanza un error si falta un valor, si sobra uno, si un valor no es texto ni número, o si la plantilla no es texto.
+2. Clave nueva `frases` en `config-base.json`, con las plantillas. El texto es exactamente el que hoy arma el código (se saca del código de `src/`, no de la lista del plan).
+3. El código las lee con `wlFrase(clave, valores)`. `datos.test.ts` comprueba, cada cosa con su contraprueba negada:
+   - que cada trozo literal estaba en el código congelado y ya no está en `src/`;
+   - que cada `wlFrase('x'` existe y se usa;
+   - que cada plantilla lleva sus marcadores.
+4. El permiso de «Pedido confirmado» se arma desde `frases.pedidoConfirmado`.
+   - Debe tener exactamente un `{CODIGO}`, que se traduce a `(?: WAL-\d{6}-\d{3})?`.
+   - Con el dato de hoy da la misma expresión que `WL_FRASE_CONFIRMADO`.
+   - El prefijo vuelve a pasar por `CB_PROHIBIDAS`: un dato como «Pago acreditado{CODIGO}.» cae al saludo mínimo, con su prueba negada. Prohibición dura: en cobro real nunca «pago acreditado», «pago verificado» ni «recibimos tu pago».
+5. El recorte de «carrito_listo» (armar-mensajes:161) ubica la entrega por el prefijo de `entregaDelPedido`.
+6. Se borra `wlEntregaAviso` (wl-venta.js:273-280), que es código muerto.
+7. `paridad.ts` suma tres guiones, todos con 0 diferencias. El comparador y la copia congelada no se tocan.
+   - `textos-del-pedido`;
+   - `qr-y-pedido`;
+   - `carrito-listo-largo`.
+8. Lo que sigue en código se declara con su etapa:
+   - el marco del prompt: Etapa 6;
+   - los textos al comercio en la voz de NovuChat, el vocabulario del miniCRM y `'consulta'`: Etapa 5;
+   - `WAL-` y `wlEnmascarar`: Etapa 4;
+   - las ciudades y coordenadas: Etapa 5;
+   - los separadores de puro signo, como `'\n\n'`, `' · '` y `'• '`.
+9. Valen igual los puntos 12 a 15 de 3a. El agente `seguridad` da su conformidad sobre el permiso del cobro.
+10. 0 mensajes por conversación, y ningún texto que ve el cliente cambia.
+11. (Seguimiento de la revisión del #1207.) La prueba de motivos de aviso cubre también las llamadas con motivo variable (p. ej. `wlDerivar(c, variable)` en `wl-venta.js`, cerca de la línea 867): o se resuelve el conjunto de valores posibles y se exige cada uno en `motivosAviso`, o se declara y prueba que ese camino solo recibe motivos de la lista; con contraprueba negada.
+12. (Nota de la compuerta de 3a.) `wlOpciones` rechaza claves de opciones que no estén en `WL_OPCIONES_DE`, con prueba negada.
+13. Condiciones de la dueña del core para `ctFrase` (consulta P0, obligatorias):
+    - marcadores `{[A-Z][A-Z0-9_]*}`; reemplazo con callback que no interprete `$`; una sola pasada (un valor que contiene `{X}` no se vuelve a reemplazar);
+    - lanza si falta un valor, si sobra, si un valor no es texto ni número, si la plantilla no es texto;
+    - negados para falta, sobra, no texto, `$` en el valor, anidado y llaves sueltas;
+    - `CB_PROHIBIDAS` y `NIEGA_IA` se aplican en el llamador, no dentro de `ctFrase`;
+    - `frase.js` va en `Flujos/src/core/texto/` sin ningún nombre de cliente, texto de cliente ni monto, con su `frase.test.ts` en `admin/pruebas/core/`.
