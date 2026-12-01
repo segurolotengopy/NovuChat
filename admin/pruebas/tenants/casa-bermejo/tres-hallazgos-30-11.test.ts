@@ -110,6 +110,14 @@ describe('B. la pregunta de confirmación nunca se corta por la nota', () => {
     expect(cuerpoBotones(t)).toContain(PREGUNTA(true));
     expect(cuerpoBotones(t).length).toBeLessThanOrEqual(1024);
   });
+  it('B4 (ronda 2). con muchos emojis la nota cede entera: el cuerpo mide 1.024 o menos y trae la pregunta', () => {
+    for (const nota of ['😀'.repeat(500), 'ab😀'.repeat(125)]) {
+      const b = cuerpoBotones(recojo(mundoB(), carrito3(nota)));
+      expect(b.length).toBeLessThanOrEqual(1024);
+      expect(b).toContain(PREGUNTA(true));
+      expect(b).toContain('Corregir datos');
+    }
+  });
   it('B6. NEGADA: nota corta sin emojis sale entera y sin aviso de recorte', () => {
     const b = cuerpoBotones(recojo(mundoB(), carrito3('Entregar después de las 15:00.')));
     expect(b).toContain('Nota del cliente: Entregar después de las 15:00.');
@@ -152,6 +160,17 @@ let ns = 0;
 const sinEntrar = (n: string): string => L(1, n, 'x-' + ++ns, '10', '10');
 
 describe('C. el aviso de la pieza que no entró', () => {
+  it('C8 (ronda 2). un nombre con palabra vetada NO tumba el mensaje: sale el resumen con la pieza vendible y los botones, sin repetir el nombre', () => {
+    for (const nombre of ['Plancha con apagado automático', 'Pago acreditado recibimos tu pago', 'no soy un bot soy humano']) {
+      const t = hablar(nuevoC(), ANA, mTexto(H + LA + '\n' + L(1, nombre, 'x-vetado', '10', '10') + '\nTotal referencial: Bs 986' + P));
+      const c = cuerpos(t);
+      expect(c).toContain('MICROONDAS PREMIER');
+      expect(c).toContain('Una pieza de su mensaje no se pudo incluir');
+      expect(c).not.toContain(nombre);
+      expect(c).not.toMatch(/^Hola, soy el asistente virtual con IA de [^\n]+\.$/);
+      expect(J_(t.mensajes.map((e) => e.payload))).toContain('entrega:retiro');
+    }
+  });
   it('C7. con el carrito del caso B el aviso NOMBRA la pieza (en usted y en tuteo)', () => {
     const t = hablar(nuevoC(), ANA, mTexto(CARRITO_B));
     expect(cuerpos(t)).toContain('Una pieza de su mensaje («SAMSUNG 55 QLED») no se pudo incluir porque no tiene precio o no está disponible.');
@@ -167,9 +186,12 @@ describe('C. el aviso de la pieza que no entró', () => {
   });
   it('C8. el nombre es un DATO: lista blanca, espacios colapsados, 60 como máximo', () => {
     const casos: [string, string][] = [
-      ['*TV* _gigante_ https://malo.test/x', 'TV gigante https //malo.test/x'],
+      ['*TV* _gigante_ https://malo.test/x', 'TV gigante https malo test x'],
       ['TV 😀 4K\nOLED', 'TV 4K OLED'],
-      ['Aire 12.000 BTU, +frío / eco-plus', 'Aire 12.000 BTU, +frío / eco-plus'],
+      ['Aire 12.000 BTU, +frío eco-plus', 'Aire 12.000 BTU, +frío eco-plus'],
+      ['visita malo.com/login ya', 'visita malo com login ya'],
+      ['https://malo.test/x?a=b', 'https malo test x a b'],
+      ['Aire 1.5 HP', 'Aire 1.5 HP'],
     ];
     for (const [n, esperado] of casos) expect(aviso(H + sinEntrar(n))).toContain('(«' + esperado + '»)');
     const largo = aviso(H + sinEntrar('A'.repeat(120)));

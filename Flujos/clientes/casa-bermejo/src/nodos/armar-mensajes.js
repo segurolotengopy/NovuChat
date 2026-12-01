@@ -119,7 +119,7 @@ const notaDe = (d) => (typeof d.nota === 'string' && d.nota !== '' ? 'Nota del c
 const AVISO_NOTA = '… (completa en el resumen del pago)';
 // DECISIÓN DE ANDRES (27/11/2026, «Oculta al cliente, clara a la tienda»): una nota con palabras de pago («pago acreditado», «el anticipo ya está pagado») NO se repite al cliente en NINGÚN mensaje (ni en el de «Confirmar pedido» ni junto al QR): ve «queda anotada con su/tu pedido» en el trato del comercio;
 // a la tienda llega con el rótulo «Nota escrita por el cliente (no es un estado de pago): …» (`bmLineasPedido`). La red de «pago acreditado / verificado / recibimos tu pago» no se toca.
-const notaCabe = (nota, libre) => (nota === '' || libre < 1 ? '' : (nota.length <= libre ? nota : (libre >= AVISO_NOTA.length + 30 ? bmRecortarPuntos(nota, libre - AVISO_NOTA.length - (nota.length - Array.from(nota).length)).trimEnd() + AVISO_NOTA : '')));
+const notaCabe = (nota, libre) => (nota === '' || libre < 1 ? '' : (nota.length <= libre ? nota : (libre - AVISO_NOTA.length - (nota.length - Array.from(nota).length) >= 30 ? bmRecortarPuntos(nota, libre - AVISO_NOTA.length - (nota.length - Array.from(nota).length)).trimEnd() + AVISO_NOTA : '')));
 const notaFicha = (d) => (typeof d.nota === 'string' ? d.nota : fichaAntes.nota);
 // El resumen del pedido que cabe en `tope` caracteres: con un pedido grande se quitan líneas de piezas («… y N piezas más») y NUNCA el total ni lo que va detrás (los datos, «Corregir datos»).
 function ajustarResumen(resumen, tope) {

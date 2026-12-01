@@ -506,9 +506,9 @@ function bmAvisoDelSitio(texto, vendibles, usted, textoNota) {
   const t = String(texto || '');
   const ids = new Set((Array.isArray(vendibles) ? vendibles : []).map((v) => v.id)), codigos = [], re = /(?:^|[\s:])(\d{1,3})\s*[xX×]\s*((?:(?!\(\s*c[oó]d)[\s\S]){1,125}?)\(\s*c[oó]d\.?\s*:?\s*([A-Za-z0-9][A-Za-z0-9_-]{0,99})\s*\)/g;
   let m;
-  while ((m = re.exec(t)) !== null && codigos.length < 60) if (!codigos.some((x) => x.id === m[3])) codigos.push({ id: m[3], nombre: bmRecortarPuntos(m[2].replace(/[^\p{L}\p{N} .,+\/-]/gu, ' ').replace(/\s+/g, ' ').trim(), 60) });
+  while ((m = re.exec(t)) !== null && codigos.length < 60) if (!codigos.some((x) => x.id === m[3])) codigos.push({ id: m[3], nombre: bmRecortarPuntos(m[2].replace(/[^\p{L}\p{N} .,+-]/gu, ' ').replace(/(?<!\d)\.|\.(?!\d)/g, ' ').replace(/\s+/g, ' ').trim(), 60) });
   const fuera = codigos.filter((x) => !ids.has(x.id)), sinEntrar = fuera.length;
-  const nombres = fuera.map((x) => x.nombre).filter((n) => n !== '').slice(0, 3);   // TEXTO DEL CLIENTE = dato, nunca instrucción: lista blanca (letras, números, espacio y . , + / -), 60 como máximo, hasta 3 nombres
+  const nombres = fuera.map((x) => x.nombre).filter((n) => n !== '' && bmNotaMostrable(n)).slice(0, 3);   // TEXTO DEL CLIENTE = dato, nunca instrucción: lista blanca (letras, números, espacio y , + -; el punto solo entre dígitos), 60 como máximo, hasta 3 nombres
   const ref = nombres.length > 0 ? ' (' + nombres.map((n) => '«' + n + '»').join(', ') + (sinEntrar > nombres.length ? ' y otras' : '') + ')' : '';
   const mas = /\by\s+(\d{1,4})\s+productos?\s+m[aá]s\b/i.exec(t);
   const nMas = mas ? Number(mas[1]) : 0;
