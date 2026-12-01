@@ -65,9 +65,12 @@ export const MENSAJES_DE_AVISO = {
   noDisponible: 'No se pudo enviar el aviso. Intente de nuevo en unos minutos.',
 } as const;
 
-/** Los textos literales (D2 para el agotado; el de la anulación lo propone este módulo y lo aprueba Andres, D4). */
-export const textoDeAgotado = (lista: string): string =>
-  `Hola. Lo sentimos: se agotó ${lista} y su pedido todavía no está confirmado. Si quiere cambiarlo o tiene una consulta, responda a este mensaje.`;
+/**
+ * Los textos literales: D2 para el agotado, con concordancia («se agotó» con un producto, «se agotaron» con varios; Andres por botón,
+ * 01/12/2026), y el de la anulación (D4), aprobado por Andres por botón el 01/12/2026.
+ */
+export const textoDeAgotado = (lista: string, cantidad = 1): string =>
+  `Hola. Lo sentimos: ${cantidad > 1 ? 'se agotaron' : 'se agotó'} ${lista} y su pedido todavía no está confirmado. Si quiere cambiarlo o tiene una consulta, responda a este mensaje.`;
 export const TEXTO_DE_ANULACION =
   'Hola. Su pedido fue anulado por el negocio. Si tiene una consulta o quiere hacer otro pedido, responda a este mensaje.';
 
@@ -268,7 +271,9 @@ export async function atenderAvisoDeAgotado(p: CallableRequest, d: DependenciasD
     || !esObjeto(rech) || rech['motivo'] !== 'stock_insuficiente' || rechazoMs === null) {
     throw rechazo(FN_AGOTADO, 'failed-precondition', MENSAJES_DE_AVISO.noElegibleAgotado, 'sin_rechazo_por_stock');
   }
-  const lista = listaDeNombres(nombresDeLoAgotado(pedido['items'], rech['faltantes']));
+  const nombres = nombresDeLoAgotado(pedido['items'], rech['faltantes']);
+  const lista = listaDeNombres(nombres);
+  const cantidad = new Set(nombres.filter((n) => n !== '')).size;
   if (lista === '') return { ok: false, motivo: 'sin_productos', mensaje: MENSAJES_DE_AVISO.sinProductos };
   const clave = claveDeAvisoAgotado(c.pedidoId, rechazoMs);
   // El aviso de ESTE rechazo ya tiene su marca: responde sin tocar nada (un rechazo nuevo trae otra clave).
@@ -279,7 +284,7 @@ export async function atenderAvisoDeAgotado(p: CallableRequest, d: DependenciasD
     return q['catalogo'] === 'externo' && estadoDelPedido(q['estado']) === 'recibido'
       && esObjeto(r) && r['motivo'] === 'stock_insuficiente' && milisegundosDe(r['en']) === rechazoMs;
   };
-  return avisar(c, d, FN_AGOTADO, textoDeAgotado(lista), clave,
+  return avisar(c, d, FN_AGOTADO, textoDeAgotado(lista, cantidad), clave,
     { campo: 'avisoAgotado', accion: 'aviso_agotado_creado' },
     (q) => { const m = q['avisoAgotado']; return esObjeto(m) && m['mensajeId'] === clave; }, mismoRechazo);
 }

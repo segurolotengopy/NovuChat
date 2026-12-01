@@ -356,12 +356,16 @@ describe('B4: el texto lo arma el servidor con los nombres del pedido, saneados'
     const lineas = ['uno', 'dos', 'tres', 'cuatro', 'cinco'].map((n, i) => ({ id: `s${i}`, nombre: n, cantidad: 1, precio: 1, externa: true }));
     await sembrar({ pedido: { items: lineas, ultimoRechazo: ultimoRechazo({ faltantes: lineas.map((l) => ({ productoId: l.id })) }) } });
     await llamarAgotado(P(), admin(T));
-    expect((await mensajes())[0]!.get('texto')).toContain('se agotó uno, dos, tres y 2 más y su pedido');
+    expect((await mensajes())[0]!.get('texto')).toContain('se agotaron uno, dos, tres y 2 más y su pedido');
   });
   it('NIEGA: los textos no dicen «pago», «acreditado», «verificado», «recibimos» ni prometen «le avisaremos» / consultar / llamar / devolver', async () => {
     expect(M.textoDeAgotado('Mesa, Silla y Lámpara')).not.toMatch(TEXTO_PROHIBIDO);
     expect(M.TEXTO_DE_ANULACION).not.toMatch(TEXTO_PROHIBIDO);
     expect(M.textoDeAgotado('X')).toBe('Hola. Lo sentimos: se agotó X y su pedido todavía no está confirmado. Si quiere cambiarlo o tiene una consulta, responda a este mensaje.');
+    // Concordancia (Andres por botón, 01/12/2026): uno → «se agotó»; varios → «se agotaron». NIEGA el singular con varios.
+    expect(M.textoDeAgotado('X y Z', 2)).toBe('Hola. Lo sentimos: se agotaron X y Z y su pedido todavía no está confirmado. Si quiere cambiarlo o tiene una consulta, responda a este mensaje.');
+    expect(M.textoDeAgotado('X y Z', 2)).not.toContain('se agotó');
+    expect(M.TEXTO_DE_ANULACION).toBe('Hola. Su pedido fue anulado por el negocio. Si tiene una consulta o quiere hacer otro pedido, responda a este mensaje.');
     await sembrar();
     await llamarAgotado(P(), admin(T));
     expect((await mensajes())[0]!.get('texto')).not.toMatch(TEXTO_PROHIBIDO);
