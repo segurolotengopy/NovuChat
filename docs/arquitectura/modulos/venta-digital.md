@@ -80,3 +80,56 @@ Lo que no está en esta lista no bloquea ese PR. La Etapa 2 va sobre el armador 
 7. Pruebas de Walisuma, `venta-digital`, `codigo-propio`, `nucleo-comun`, `nombres-unicos`, `expresiones-n8n`, `frontera`, `ensamblador`, `referencias-de-nodos` y `registro` en verde, y las pruebas puras completas.
 7b. Un dato que falte nunca llega al cliente como «undefined»: `wlTextoFijo` (rechaza vacío y solo espacios), `wlIntro` y `wlCampo` lanzan un error si falta el dato o está vacío, y el código del flujo no lee las intros ni el botón por otro camino. `datos.test.ts` extrae de `src/` cada `wlTextoFijo('x')`, `wlIntro('x')`, `wlCampo('c', 's')` y `wlDato('c').x` y exige que existan y no estén vacíos en `config-base.json` (con contraprueba negada), y carga `wl.js` sin «Config base», con una clave vacía o con un texto en blanco y espera el error. La paridad sigue en 0.
 8. 0 mensajes por conversación agregados o quitados; 0 cambios de conducta (ningún texto que vea el cliente cambia). No requiere etiqueta (solo cambian flujos, datos y documentación).
+
+### 3: piezas que ya existen y frases con marcadores (01/12/2026)
+
+Lo que no está en esta lista no bloquea ese PR. Son dos PR en serie, 3a y 3b, sobre la Etapa 2.
+
+**Regla de la etapa.** No se edita ningún archivo de `Flujos/src` que incluya otro flujo. Toda opción nueva vive en un complemento nuevo junto a la pieza: el complemento la llama y, con las opciones apagadas, devuelve lo mismo que ella. Walisuma enciende las opciones por dato.
+
+**3a: piezas existentes y deudas**
+
+1. `WL_NIEGA_IA` (wl.js:23-24) se reemplaza por `NIEGA_IA_NORMALIZADO`, de `core/texto/niega-ia-normalizado.js`, que se agrega a `librerias`. `wlSeguro` lo aplica sobre `wlNorm(t)`.
+   - `niega-ia.test.ts` y las comprobaciones de migración siguen clasificando a Walisuma como «core».
+   - La cabecera del archivo de core la actualiza la dueña del core.
+2. `wlUbicacion` (wl.js:170-177) se reemplaza por `_pqrUbicacion`, de `modulos/pedidos/qr-del-pedido.js`.
+   - Ese archivo pasa del paquete `pedidos-qr` a `librerias`.
+   - La marca de «Armar mensajes» deja `+pedidos-qr` y el paquete sale del manifiesto, porque incluirlo dos veces redeclara constantes.
+3. `wlEnlaceCatalogo` (wl-venta.js:25-30) se reemplaza por `cwEnlaceCatalogo`.
+   - Diferencia declarada: el común rechaza un anfitrión mal formado. El enlace lo emite el servidor, así que en la práctica no cambia nada.
+   - Una prueba comprueba que el enlace de los guiones pasa por las dos funciones.
+4. `wlConBotonCatalogo` (wl-venta.js:31-38) se reemplaza por `cwConBotonCatalogoConOpciones(m, enlace, opciones)`, en el complemento nuevo `modulos/catalogo-web/boton-del-catalogo-opciones.js`.
+   - `soloTexto` (`false` por omisión): un mensaje que no es de texto queda sin botón y sin tocar.
+   - `sinAcortar` (`false` por omisión): un texto de más de 1.000 caracteres sale sin botón y nunca se acorta.
+   - Con las dos apagadas, el resultado es igual al de `cwConBotonCatalogo`.
+5. `wlPideCatalogo` (wl-venta.js:39-49) se reemplaza por `icPideCatalogoConOpciones(n, opciones)`, en el complemento nuevo `modulos/productos/intencion-de-catalogo-opciones.js`.
+   - `estrecha` (`false` por omisión, igual a `icPideListado(n)`).
+   - Con `estrecha` encendida aplica la regla actual de Walisuma, sin cambios.
+6. Clave nueva `opcionesComunes` en `config-base.json`, declarada en `datosDelTenant`: `{"botonDelCatalogo":{"soloTexto":true,"sinAcortar":true},"intencionDeCatalogo":{"estrecha":true}}`.
+   - Se lee con `wlOpciones(pieza)`, que lanza un error si falta.
+   - Una opción ausente nunca vuelve en silencio a la conducta común.
+7. `wlAvisoConsulta` (wl-venta.js:574) lee el motivo con `wlCampo('motivosAviso', clave)`, con su prueba negada.
+8. H4: `publicacion.planillaId` es obligatorio solo si `crm` no es `null`, y queda prohibido si es `null`. `guardiaDePublicacion` revisa la planilla solo con el miniCRM encendido.
+9. H5: `armar` lanza un error si encuentra `@@cred:crm` con `crm: null`. H4 y H5 llevan pruebas negadas en `construir-venta.test.ts`, y el sha de `walisuma.json` no cambia por ellas.
+10. En `paridad.test.ts` se borran `cambiosFueraDelModuloCrm`, `sinCodigo`, `FUERA_DEL_CODIGO` y la prueba «…y esa afirmación tiene dientes».
+    - La excepción del crm sigue cubierta, con su prueba negada, dentro de `diferenciasConLaCopia`.
+    - Esa función declara la clave nueva y los mismos 9 nodos.
+11. `piezas-de-catalogo.ts` agrega los dos complementos a `ARCHIVOS_DE_PIEZAS`. El motivo de la excepción de Walisuma se actualiza; vence el 2027-01-31.
+12. La paridad da 0 diferencias.
+    - Ningún otro JSON de `Flujos/` cambia su sha256, y `Flujos/clientes/casa-bermejo/` no cambia ni un byte.
+    - Los verificadores de casa-bermejo, venta-minima, agenda-minima, novuchat y `ensamblar-flujo.mjs verificar` salen en 0.
+13. El tope de `walisuma` en `codigo-propio.json` baja a lo que mida la prueba (unas 1942 líneas).
+14. El PR lista lo que no se reutilizó (sección 5 del plan).
+15. 0 mensajes por conversación agregados o quitados; no requiere etiqueta.
+16. Condiciones de la dueña del core («Novuchat rearquitectura»), aprobadas el 01/12/2026. Son obligatorias:
+    - (a) Cada complemento INCLUYE la pieza base desde `librerias` y la llama; no la copia ni la reimplementa.
+      - Una prueba de equivalencia muestra que, con las opciones apagadas, su salida es igual a la de la pieza en TODOS los casos de la suite de esa pieza.
+      - Una contraprueba muestra que, con la opción encendida, la salida cambia.
+      - Su cabecera declara que se fusiona con la pieza base cuando sus usuarios se regeneren, con dueño («Novuchat rearquitectura») y fecha (2027-01-31).
+    - (b) `qr-del-pedido.js` se incluye en Walisuma una sola vez, sin doble inclusión con el paquete `pedidos-qr`.
+      - Una prueba fija el contrato de `_pqrUbicacion`: entrada, salida y casos negados de ubicación inválida.
+      - Donde se use, un comentario dice que la función es interna y pasa a pública en la próxima regeneración.
+    - (c) En `core/texto/niega-ia-normalizado.js` se actualiza solo la cabecera.
+      - La línea `const NIEGA_IA_NORMALIZADO = ...;` NO se toca: `fuenteDeNiegaIa` la compara carácter a carácter.
+      - Las pruebas `core/migracion*` siguen en verde.
+    - (d) Bermejo, Q'Taco y Demo B no se regeneran ni se republican.
