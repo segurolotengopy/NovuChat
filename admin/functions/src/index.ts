@@ -45,6 +45,8 @@ export { seguimientosPendientes, seguimientoEnviado } from './modulos/agenda/seg
 export { reclamarRescates } from './modulos/pedidos/rescates.js';
 // Confirmar un pedido de catálogo externo (NovuTienda): llamada firmada desde el servidor (B5b).
 export { confirmarPedidoExterno } from './modulos/pedidos/confirmarExterno.js';
+// Anular un pedido de catálogo externo ya confirmado (NovuTienda devuelve el stock; solo el administrador).
+export { anularPedidoExterno } from './modulos/pedidos/anularExterno.js';
 // CATÁLOGO WEB PROPIO. Tres endpoints públicos y una función de configuración;
 // el porqué de cada uno está en `catalogoWeb.ts`. Se exportan desde acá, como
 // todo lo demás, para que exista un solo inventario de lo que se despliega.
