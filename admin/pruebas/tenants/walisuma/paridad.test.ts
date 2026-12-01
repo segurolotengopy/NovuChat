@@ -53,6 +53,8 @@ function diferenciasConLaCopia(ahora: Flujo): string[] {
     for (const k of Object.keys(a)) {
       if (jsonDe(a[k]) === jsonDe(b[k])) continue;
       if (k === 'jsCode' && NODOS_CON_CODIGO_DECLARADO.includes(nombre)) { sinUso.delete(nombre); continue; }
+      // Excepción del PR 1195: el código común del miniCRM embebido; solo si el nodo lo llevaba y lo sigue llevando.
+      if (k === 'jsCode' && esNodoDelCrm(String(a[k])) && esNodoDelCrm(String(b[k]))) continue;
       if (nombre === 'Config base' && k === 'assignments') {
         const la = ((a[k] as J)['assignments'] as J[]); const lb = ((b[k] as J)['assignments'] as J[]);
         if (jsonDe({ ...(a[k] as J), assignments: [] }) !== jsonDe({ ...(b[k] as J), assignments: [] })) d.push('Config base: cambió algo de las asignaciones fuera de la lista');
@@ -119,13 +121,58 @@ describe('1 · la copia congelada de origin/main (29/11/2026)', () => {
     // …y un nodo declarado que vuelve a ser idéntico al de la copia (la declaración sin uso también se canta).
     const congelado = JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo;
     expect(cambiar((x) => { nodo(x, 'Decidir turno').parameters['jsCode'] = (congelado.nodes.find((y) => y.name === 'Decidir turno')!.parameters as J)['jsCode']; }).join('\n')).toMatch(/Decidir turno/);
+    // Lo que admite el PR 1195: el `jsCode` de los nodos del módulo crm (cabecera `// MODULO miniCRM (`crm`)`), y solo si siguen llevándola.
+    const enCrm = clonar(AHORA_F);
+    (nodo(enCrm, 'Prospecto para la planilla').parameters as J)['jsCode'] += '\n// cambio común del módulo';
+    expect(diferenciasConLaCopia(enCrm)).toEqual([]);
+    expect(cambiar((x) => { nodo(x, 'Decidir fila de la planilla').parameters['jsCode'] = 'return [];'; }).join('\n')).toMatch(/Decidir fila de la planilla/);
+    expect(cambiar((x) => { nodo(x, 'Prospecto para la planilla').parameters['notes'] = 'x'; }).join('\n')).toMatch(/Prospecto para la planilla/);
   });
   it('el JSON versionado en disco es el AHORA que se compara (y no la copia congelada)', () => {
     const disco = JSON.parse(readFileSync(`${CARPETA}/walisuma.json`, 'utf8')) as Flujo;
     expect(JSON.stringify(disco)).toBe(JSON.stringify(AHORA_F));
     expect(readFileSync(`${CARPETA}/walisuma.json`).equals(BYTES_CONGELADOS)).toBe(false);
   });
+  it('…y esa afirmación tiene dientes: falla si cambia código fuera del módulo crm, una conexión o un nodo', () => {
+    const conCrm = ANTES_F.nodes.filter((n) => esNodoDelCrm(codigoDe(n)));
+    expect(conCrm.map((n) => n.name)).toEqual(['Prospecto para la planilla', 'Decidir fila de la planilla']);
+    // Un cambio dentro de un nodo del crm se admite.
+    const enCrm = clonar(ANTES_F);
+    (enCrm.nodes.find((n) => n.name === 'Prospecto para la planilla')!.parameters as J)['jsCode'] += '\n// cambio común del módulo';
+    expect(cambiosFueraDelModuloCrm(ANTES_F, enCrm)).toEqual([]);
+    // Un cambio en el código de otro nodo no se admite.
+    const fuera = clonar(ANTES_F);
+    const otro = fuera.nodes.find((n) => codigoDe(n) !== '' && !esNodoDelCrm(codigoDe(n)))!;
+    (otro.parameters as J)['jsCode'] += '\n// cambio';
+    expect(cambiosFueraDelModuloCrm(ANTES_F, fuera)).toEqual([`${otro.name}: cambia el código de un nodo que no incluye el módulo crm`]);
+    // Un nodo del crm que pierde la marca del módulo tampoco se admite.
+    const sinMarca = clonar(ANTES_F);
+    (sinMarca.nodes.find((n) => n.name === 'Decidir fila de la planilla')!.parameters as J)['jsCode'] = 'return [];';
+    expect(cambiosFueraDelModuloCrm(ANTES_F, sinMarca)).toEqual(['Decidir fila de la planilla: cambia el código de un nodo que no incluye el módulo crm']);
+    // Tampoco se admite una conexión cambiada ni un parámetro que no sea código.
+    const conexion = clonar(ANTES_F);
+    conexion.connections = { ...conexion.connections, 'nodo inventado': {} } as Flujo['connections'];
+    expect(cambiosFueraDelModuloCrm(ANTES_F, conexion)).toEqual([FUERA_DEL_CODIGO]);
+    const parametro = clonar(ANTES_F);
+    ((parametro.nodes[0] as J)['parameters'] as J)['otro'] = 1;
+    expect(cambiosFueraDelModuloCrm(ANTES_F, parametro)).toEqual([FUERA_DEL_CODIGO]);
+  });
 });
+
+/** Un nodo incluye el módulo crm si su código empieza con la cabecera del módulo, que pega `construir-crm.mjs`. */
+const MARCA_CRM = '// MODULO miniCRM (`crm`)';
+const codigoDe = (n: Flujo['nodes'][number]): string => String(((n.parameters ?? {}) as J)['jsCode'] ?? '');
+const esNodoDelCrm = (codigo: string): boolean => codigo.startsWith(MARCA_CRM);
+const FUERA_DEL_CODIGO = 'cambia algo fuera del código de los nodos (nodos, orden, nombres, parámetros, conexiones o ajustes)';
+const sinCodigo = (f: Flujo): string => JSON.stringify({ ...f, nodes: f.nodes.map((n) => { const c = clonar(n); if (c.parameters) delete (c.parameters as J)['jsCode']; return c; }) });
+function cambiosFueraDelModuloCrm(antes: Flujo, ahora: Flujo): string[] {
+  if (sinCodigo(antes) !== sinCodigo(ahora)) return [FUERA_DEL_CODIGO];
+  return antes.nodes.flatMap((n, i) => {
+    const a = codigoDe(n);
+    const b = codigoDe(ahora.nodes[i]!);
+    return a === b || (esNodoDelCrm(a) && esNodoDelCrm(b)) ? [] : [`${n.name}: cambia el código de un nodo que no incluye el módulo crm`];
+  });
+}
 
 // ------------------------------------------------------------------------------------------------ 2. cada guion ejercita lo que anuncia (sobre el ANTES)
 /**
