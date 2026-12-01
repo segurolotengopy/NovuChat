@@ -13,7 +13,7 @@ const AQUI = dirname(fileURLToPath(import.meta.url));
 const FLUJOS = join(AQUI, '../../../../Flujos/experimental');
 const RUTAS = [
   '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
-  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
+  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/modulos/venta-digital/montos-del-texto.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
 ].map((r) => join(FLUJOS, r));
 const NOMBRES = ['bmNombreValido', 'bmEntregaDeTurno', 'bmEsConsulta', 'bmPideUbicacion', 'bmPideHorario', 'bmPreguntaDeTienda', 'bmCiDelTexto', 'bmFraseDeModo', 'bmDatosResumen', 'bmPideDeEntrega', 'bmDatosTienda', 'bmNorm', 'bmFichaVigente', 'bmFichaBase', 'vcMonto', 'vcTotalCentavos'];
 const B = cargarFuente<Record<string, any>>(RUTAS, NOMBRES); // eslint-disable-line @typescript-eslint/no-explicit-any
