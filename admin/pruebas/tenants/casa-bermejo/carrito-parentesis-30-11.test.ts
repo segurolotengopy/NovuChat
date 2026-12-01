@@ -114,8 +114,9 @@ describe('A4. NEGADAS: sigue igual que en main', () => {
     expect(ficha(a)['nota']).toBe('Caso A batería 30/11 🙂 Por favor entregar en Bermejo.');
     const b = nuevo(); const tb = hablar(b, ANA, mTexto(CARRITO_B));
     expect(lineas(b)).toEqual([['microondas-premier-20-lt', 1]]);
-    expect(todo(tb)).toContain('Una pieza de tu mensaje no se pudo incluir porque no tiene precio o no está disponible.');
-    expect(todo(tb)).toContain('Los precios de ese mensaje no coinciden');
+    // 30/11/2026 (PR tres hallazgos, C7 y C9): el aviso nombra la pieza y ya no dice «los precios no coinciden» cuando solo difiere el total por esa pieza.
+    expect(todo(tb)).toContain('Una pieza de tu mensaje («SAMSUNG 55 QLED») no se pudo incluir porque no tiene precio o no está disponible.');
+    expect(todo(tb)).not.toContain('Los precios de ese mensaje no coinciden');
     expect(ficha(b)['nota']).toBe('Caso B batería 30/11: incluye un televisor agotado.');
     const c = nuevo(); hablar(c, ANA, mTexto(CARRITO_C));
     expect(lineas(c)).toEqual([['refrigerador-tcl-f130', 1]]);
@@ -137,8 +138,8 @@ describe('A4. NEGADAS: sigue igual que en main', () => {
     expect(String(ficha(m)['nota'])).not.toContain('dentro');
   });
   it('un código que el catálogo no vende sigue contándose como «pieza que no se pudo incluir» (también con paréntesis en el nombre)', () => {
-    expect(F['bmAvisoDelSitio']!(plano(H + L(1, 'Pieza (rara)', 'no-existe', '1', '1')), VEND, true, '')).toContain('Una pieza de su mensaje no se pudo incluir');
-    expect(F['bmAvisoDelSitio']!(plano(H + L(1, 'Pieza rara', 'no-existe', '1', '1')), VEND, true, '')).toContain('Una pieza de su mensaje no se pudo incluir');
+    expect(F['bmAvisoDelSitio']!(plano(H + L(1, 'Pieza (rara)', 'no-existe', '1', '1')), VEND, true, '')).toContain('Una pieza de su mensaje («Pieza rara») no se pudo incluir');
+    expect(F['bmAvisoDelSitio']!(plano(H + L(1, 'Pieza rara', 'no-existe', '1', '1')), VEND, true, '')).toContain('Una pieza de su mensaje («Pieza rara») no se pudo incluir');
   });
   it('un texto libre con paréntesis y sin «(cód. …)» NO se toma por carrito', () => {
     for (const t of ['quiero 2 x billetera (la negra) y 1 x correa (de cuero)', 'Hola, 3 x (algo) (otra cosa) por favor', '2 x billetera (cod']) {

@@ -1093,7 +1093,9 @@ describe('R36: el mensaje pegado del sitio, formato viejo y nuevo; los montos de
   });
   it('NEGADO: un código inexistente con su monto hace que el total del mensaje NO coincida (no se cobra); el formato viejo no trae montos: ni aviso ni diferencia', () => {
     const conInventado = NUEVO.replace(' Total referencial: Bs 13.980', ' 1 x PRODUCTO INVENTADO (cód. inventado): Bs 100 c/u, subtotal Bs 100 Total referencial: Bs 14.080');
-    expect(b('bmMontosDelSitioDifieren')(conInventado, cat.vendibles)).toBe(true);
+    // 30/11/2026 (PR tres hallazgos, C9): si el total del mensaje incluye la pieza que el catálogo no vende, esa pieza no es una «diferencia de precios» (el aviso la nombra); un total que no cuadra ni así sigue avisando.
+    expect(b('bmMontosDelSitioDifieren')(conInventado, cat.vendibles)).toBe(false);
+    expect(b('bmMontosDelSitioDifieren')(conInventado.replace('Total referencial: Bs 14.080', 'Total referencial: Bs 15.000'), cat.vendibles)).toBe(true);
     const r = turno(conInventado);
     expect(lineasDe(r)).toEqual([['aire-18', 2], ['lav-9', 1]]);
     expect(r.resumen).toContain('Total: Bs 13.980');

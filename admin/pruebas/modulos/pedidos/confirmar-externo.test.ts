@@ -737,3 +737,106 @@ describe('opciones de despliegue y registro', () => {
     expect(h.llamadas).toHaveLength(0);
   });
 });
+
+// ===========================================================================
+// A1, A2, A9: el rechazo definitivo se guarda en el pedido; el 200 lo borra; un pedido anulado queda fuera
+// ===========================================================================
+describe('`ultimoRechazo` (A1/A2) y pedido anulado fuera (A9)', () => {
+  const faltantesDe = (n: number) => Array.from({ length: n }, (_, i) => ({ productoId: `sku-${i}`, pedido: 1, disponible: 0 }));
+  const itemsDe = (n: number) => Array.from({ length: n }, (_, i) => itemExt(`sku-${i}`, 1));
+
+  it('A1: un 409 de stock guarda motivo, faltantes y la hora INYECTADA, en la misma escritura que devuelve el pedido a `recibido`', async () => {
+    await sembrar();
+    h.respuestas = [respuesta(409, JSON.stringify({ ok: false, error: 'stock-insuficiente', faltantes: [
+      { productoId: 'sku-1', pedido: 2, disponible: 1 }, { productoId: 'AJENO', pedido: 1, disponible: 0 },
+    ] }))];
+    h.reloj = AHORA + 5_000;
+    await rechazo(llamar(P(), admin(T)));
+    const p = await pedidoCrudo();
+    expect(p['estado']).toBe('recibido');
+    const u = p['ultimoRechazo'] as { en: { toMillis(): number }; motivo: string; faltantes: unknown[] };
+    expect(u.motivo).toBe('stock_insuficiente');
+    expect(u.en.toMillis()).toBe(AHORA + 5_000);
+    expect(u.faltantes).toEqual([{ productoId: 'sku-1', nombre: 'Producto sku-1', solicitado: 2, disponible: 1 }]); // solo ids de ESTE pedido
+  });
+  it('A1: a lo sumo 30 faltantes', async () => {
+    await sembrar({ pedido: { items: itemsDe(40) } });
+    h.respuestas = [respuesta(409, JSON.stringify({ ok: false, error: 'stock-insuficiente', faltantes: faltantesDe(40) }))];
+    await rechazo(llamar(P(), admin(T)));
+    expect(((await pedidoCrudo())['ultimoRechazo'] as { faltantes: unknown[] }).faltantes.length).toBeLessThanOrEqual(30);
+  });
+  it('A1: los otros dos 409 definitivos guardan su motivo y NINGÚN faltante; sin copiar el texto ajeno', async () => {
+    for (const [cuerpo, motivo] of [
+      [{ ok: false, error: 'pedido-anulado', mensaje: 'TEXTO-AJENO' }, 'pedido_anulado'],
+      [{ ok: false, error: 'otro', mensaje: 'TEXTO-AJENO' }, 'inventario_rechazo'],
+    ] as const) {
+      await sembrar(); h.respuestas = [respuesta(409, JSON.stringify(cuerpo))];
+      await rechazo(llamar(P(), admin(T)));
+      const u = (await pedidoCrudo())['ultimoRechazo'] as Record<string, unknown>;
+      expect(u['motivo']).toBe(motivo);
+      expect(u).not.toHaveProperty('faltantes');
+      expect(JSON.stringify(await pedidoCrudo())).not.toContain('TEXTO-AJENO');
+    }
+  });
+  it('A1 NIEGA: 429/503 agotados, red, 400/401/405 y un fallo del contrato NO escriben `ultimoRechazo`', async () => {
+    for (const r of [respuesta(429), respuesta(503), respuesta(400), respuesta(401), respuesta(405), new TypeError('red')]) {
+      await sembrar(); h.respuestas = [r];
+      await rechazo(llamar(P(), admin(T)));
+      expect(await pedidoCrudo()).not.toHaveProperty('ultimoRechazo');
+      await recibidoLimpio();
+    }
+  });
+  it('A1 NIEGA: un reclamo ajeno (otra persona lo retomó durante la llamada) no recibe `ultimoRechazo`', async () => {
+    await sembrar();
+    h.respuestas = [respuesta(409, JSON.stringify({ ok: false, error: 'stock-insuficiente', faltantes: [] }))];
+    h.durante = async () => { await db.doc(`tenants/${T}/pedidos/wa_BM1`).update({ confirmandoPor: 'u-otro' }); };
+    await rechazo(llamar(P(), admin(T)));
+    const p = await pedidoCrudo();
+    expect(p).not.toHaveProperty('ultimoRechazo');
+    expect(p['estado']).toBe('confirmando'); expect(p['confirmandoPor']).toBe('u-otro');
+  });
+  it('A2: el 200 borra el rechazo viejo; un pedido confirmado no conserva faltantes', async () => {
+    await sembrar({ pedido: { ultimoRechazo: { en: Timestamp.fromMillis(AHORA - 1000), motivo: 'stock_insuficiente', faltantes: [{ productoId: 'sku-1' }] } } });
+    expect(await llamar(P(), admin(T))).toMatchObject({ estado: 'confirmado', yaConfirmado: false });
+    const p = await pedidoCrudo();
+    expect(p['estado']).toBe('confirmado');
+    expect(p).not.toHaveProperty('ultimoRechazo');
+  });
+  it('A2 NIEGA: un 409 posterior reemplaza el rechazo anterior (no se acumulan ni quedan faltantes viejos)', async () => {
+    await sembrar({ pedido: { ultimoRechazo: { en: Timestamp.fromMillis(AHORA - 1000), motivo: 'stock_insuficiente', faltantes: [{ productoId: 'sku-1' }, { productoId: 'sku-2' }] } } });
+    h.respuestas = [respuesta(409, JSON.stringify({ ok: false, error: 'otro' }))];
+    await rechazo(llamar(P(), admin(T)));
+    const u = (await pedidoCrudo())['ultimoRechazo'] as Record<string, unknown>;
+    expect(u['motivo']).toBe('inventario_rechazo'); expect(u).not.toHaveProperty('faltantes');
+  });
+  it('A9: confirmar un pedido `anulado` o `anulando` (reciente o viejo) se rechaza SIN llamar y sin tocarlo', async () => {
+    for (const estado of ['anulado', 'anulando']) {
+      await sembrar({ pedido: { estado, anulandoEn: Timestamp.fromMillis(AHORA - 10 * 60_000), anulandoPor: 'u-x' } });
+      const e = await rechazo(llamar(P(), admin(T)));
+      expect(e.code).toBe('failed-precondition'); expect(e.message).toBe(M.MENSAJES.noElegible);
+      expect(h.llamadas).toHaveLength(0);
+      expect(await estadoDe()).toBe(estado);
+    }
+  });
+  it('A9: `cerrarPedidoWa` no toca un pedido `anulado` ni uno `anulando`', async () => {
+    for (const estado of ['anulado', 'anulando']) {
+      await sembrar({ pedido: { estado } });
+      expect(await cerrarPedidoWa(T, 'BM1', 'cancelado')).toBe(false);
+      expect(await cerrarPedidoWa(T, 'BM1', 'reemplazado')).toBe(false);
+      expect(await estadoDe()).toBe(estado);
+    }
+  });
+  it('los estados nuevos son parte del conjunto', () => {
+    expect(M.estadoDelPedido('anulando')).toBe('anulando'); expect(M.estadoDelPedido('anulado')).toBe('anulado');
+  });
+  it('la clave opcional `tenantTienda` se acepta solo con un id válido; el destino trae la ruta de anular de la MISMA base', () => {
+    const d = M.destinoDeNovuTienda(JSON.stringify({ [T]: { baseUrl: 'https://tienda.example.org/x/', firmaSecreto: FIRMA, tenantTienda: 'otro-id' } }), T)!;
+    expect(d.url).toBe('https://tienda.example.org/x/api/novuchat/v1/pedidos/confirmar');
+    expect(d.urlAnular).toBe('https://tienda.example.org/x/api/novuchat/v1/pedidos/anular');
+    expect(d.tenantTienda).toBe('otro-id');
+    for (const raro of [7, '', 'a__b', 'x'.repeat(101), null]) {
+      expect(M.destinoDeNovuTienda(JSON.stringify({ [T]: { baseUrl: 'https://tienda.example.org/', firmaSecreto: FIRMA, tenantTienda: raro } }), T)).toBeNull();
+    }
+    expect(M.destinoDeNovuTienda(mapaDe(), T)).not.toHaveProperty('tenantTienda');
+  });
+});

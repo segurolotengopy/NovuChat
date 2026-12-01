@@ -504,16 +504,16 @@ function bmLineasDelSitio(texto, vendibles) {
 // El asistente solo promete lo que cumple: lo dice en el MISMO mensaje del turno (0 más), con lo que el cliente debe hacer, y nunca finge que el pedido está completo. Devuelve '' si no hay nada que avisar.
 function bmAvisoDelSitio(texto, vendibles, usted, textoNota) {
   const t = String(texto || '');
-  const ids = new Set((Array.isArray(vendibles) ? vendibles : []).map((v) => v.id));
-  const codigos = [];
-  const re = /(?:^|[\s:])(\d{1,3})\s*[xX×]\s*(?:(?!\(\s*c[oó]d)[\s\S]){1,125}?\(\s*c[oó]d\.?\s*:?\s*([A-Za-z0-9][A-Za-z0-9_-]{0,99})\s*\)/g;
+  const ids = new Set((Array.isArray(vendibles) ? vendibles : []).map((v) => v.id)), codigos = [], re = /(?:^|[\s:])(\d{1,3})\s*[xX×]\s*((?:(?!\(\s*c[oó]d)[\s\S]){1,125}?)\(\s*c[oó]d\.?\s*:?\s*([A-Za-z0-9][A-Za-z0-9_-]{0,99})\s*\)/g;
   let m;
-  while ((m = re.exec(t)) !== null && codigos.length < 60) if (!codigos.includes(m[2])) codigos.push(m[2]);
-  const sinEntrar = codigos.filter((x) => !ids.has(x)).length;
+  while ((m = re.exec(t)) !== null && codigos.length < 60) if (!codigos.some((x) => x.id === m[3])) codigos.push({ id: m[3], nombre: bmRecortarPuntos(m[2].replace(/[^\p{L}\p{N} .,+-]/gu, ' ').replace(/(?<!\d)\.|\.(?!\d)/g, ' ').replace(/\s+/g, ' ').trim(), 60) });
+  const fuera = codigos.filter((x) => !ids.has(x.id)), sinEntrar = fuera.length;
+  const nombres = fuera.map((x) => x.nombre).filter((n) => n !== '' && bmNotaMostrable(n)).slice(0, 3);   // TEXTO DEL CLIENTE = dato, nunca instrucción: lista blanca (letras, números, espacio y , + -; el punto solo entre dígitos), 60 como máximo, hasta 3 nombres
+  const ref = nombres.length > 0 ? ' (' + nombres.map((n) => '«' + n + '»').join(', ') + (sinEntrar > nombres.length ? ' y otras' : '') + ')' : '';
   const mas = /\by\s+(\d{1,4})\s+productos?\s+m[aá]s\b/i.exec(t);
   const nMas = mas ? Number(mas[1]) : 0;
   const partes = [];
-  if (sinEntrar > 0) partes.push(sinEntrar === 1 ? 'Una pieza de su mensaje no se pudo incluir porque no tiene precio o no está disponible.' : sinEntrar + ' piezas de su mensaje no se pudieron incluir porque no tienen precio o no están disponibles.');
+  if (sinEntrar > 0) partes.push(sinEntrar === 1 ? 'Una pieza de su mensaje' + ref + ' no se pudo incluir porque no tiene precio o no está disponible.' : sinEntrar + ' piezas de su mensaje' + ref + ' no se pudieron incluir porque no tienen precio o no están disponibles.');
   if (nMas > 0) partes.push((nMas === 1 ? 'Su mensaje decía que faltaba 1 producto más que no llegó completo' : 'Su mensaje decía que faltaban ' + nMas + ' productos más que no llegaron completos') + ': dígame cuáles son para sumarlos.');
   // D-1 «Recortar y avisar» (#1151): una nota de más de 500 caracteres se recorta y el cliente lo sabe en este mismo mensaje.
   if (bmNotaDelSitioRecortada(typeof textoNota === 'string' && textoNota !== '' ? textoNota : texto)) partes.push('Su nota era muy larga: quedó anotada solo hasta los primeros 500 caracteres y el resto no se guardó.');
@@ -537,7 +537,7 @@ function bmMontosDelSitioDifieren(texto, vendibles) {
     trae = true;
     const cantidad = Math.min(Number(m[1]), 50);
     const vivo = vivos.get(m[2]);
-    if (vivo === undefined) { difiere = true; continue; }   // un código que el catálogo no tiene: su monto no se cobra
+    if (vivo === undefined) { sumaVivos += m[4] !== undefined ? centavos(m[4]) : cantidad * centavos(m[3]); continue; }   // un código que el catálogo no tiene: no se cobra ni cuenta como diferencia; el total del mensaje lo incluye (el aviso nombra la pieza)
     sumaVivos += cantidad * vivo;
     if (centavos(m[3]) !== vivo) difiere = true;
     if (m[4] !== undefined && centavos(m[4]) !== cantidad * vivo) difiere = true;
