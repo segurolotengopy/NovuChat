@@ -111,8 +111,12 @@ function wlOpciones(pieza) {
   const o = d !== null && typeof d === 'object' ? d[pieza] : undefined;
   if (o === null || typeof o !== 'object' || Array.isArray(o)) throw new Error('Faltan las opciones «' + pieza + '» en los datos del comercio');
   for (const k of nombres) if (typeof o[k] !== 'boolean') throw new Error('Falta la opción «' + pieza + '.' + k + '» (verdadera o falsa) en los datos del comercio');
+  for (const k of Object.keys(o)) if (nombres.indexOf(k) < 0) throw new Error('La opción «' + pieza + '.' + k + '» no existe (las de esta pieza: ' + nombres.join(', ') + ')');
   return o;
 }
+function wlPlantilla(clave) { return ctPlantilla(wlDato('frases'), clave); } // frases con marcadores (Etapa 3b, dato `frases`): las completa `ctFrase` de core
+function wlFrase(clave, valores) { return ctFrase(wlPlantilla(clave), valores === undefined ? {} : valores); }
+function wlPrefijoDeFrase(clave) { return ctPrefijo(wlPlantilla(clave)); }
 
 function wlTexto(v) {
   return String(v === undefined || v === null ? '' : v).trim();
@@ -129,16 +133,21 @@ function wlLineaCliente(v, max) {
 // que arma el CÓDIGO al comienzo del texto del comprobante que coincide («Pedido confirmado.» o «Pedido confirmado WAL-AAMMDD-NNN.»), y solo cuando quien llama pasa este permiso,
 // que es un objeto (ningún texto del modelo ni del cliente puede fabricarlo). Se quita SOLO esa frase y el resto del texto se prueba entero contra la red.
 const WL_PERMISO_CONFIRMADO = Object.freeze({ permiso: 'pedido-confirmado' });
-const WL_FRASE_CONFIRMADO = /^Pedido confirmado(?: WAL-\d{6}-\d{3})?\./;
+// Desde la Etapa 3b sale de `frases.pedidoConfirmado` (un `{CODIGO}`, ningún otro marcador). LISTA CERRADA: solo con la plantilla de hoy (con `{CODIGO}` vacío y canonizada, «pedido confirmado.») hay permiso; con otra, null y decide la red completa. Con permiso, `wlSeguro` prueba el texto ENTERO, neutralizando solo el comienzo.
+function wlFraseConfirmado() {
+  const plantilla = wlPlantilla('pedidoConfirmado');
+  const expresion = ctComoExpresion(plantilla, { CODIGO: '(?: WAL-\\d{6}-\\d{3})?' });
+  return cbCanon(plantilla.replace('{CODIGO}', '')) === 'pedido confirmado.' ? expresion : null;
+}
 // Un texto que el flujo escribe por su cuenta pasa por aquí: si cayera en NIEGA_IA o afirmara un pago (`CB_PROHIBIDAS`, de `cobro.js`), sale el mínimo.
 // SIN la pieza común `identidad.js` (`ctConIA`): decisión 2 de Andres (18/11/2026), dice que es una IA SOLO si le preguntan (texto fijo `wlTextoFijo('identidad')`) y nunca lo niega (`NIEGA_IA_NORMALIZADO`).
 // Excepción PERMANENTE declarada en `admin/pruebas/core/ux/identidad.ts` (`EXCEPCIONES_DE_IDENTIDAD`, dueño Andres, 19/11/2026).
 function wlSeguro(texto, permiso) {
   const t = String(texto === undefined || texto === null ? '' : texto);
   if (NIEGA_IA_NORMALIZADO.test(wlNorm(t)) || WL_NIEGA_IA_EXTRA.test(wlNorm(t)) || wlNiegaConNombre(t)) return wlTextoFijo('saludoMinimo');
-  const frase = permiso === WL_PERMISO_CONFIRMADO ? WL_FRASE_CONFIRMADO.exec(t) : null;
-  const resto = frase ? t.slice(frase[0].length) : t;
-  if (CB_PROHIBIDAS.test(cbCanon(resto))) return wlTextoFijo('saludoMinimo');
+  const permitida = permiso === WL_PERMISO_CONFIRMADO ? wlFraseConfirmado() : null;
+  const resto = permitida && permitida.test(t) ? cbCanon(t).replace(/^pedido confirmado(?: wal-\d{6}-\d{3})?/, ' | ') : cbCanon(t);
+  if (CB_PROHIBIDAS.test(resto)) return wlTextoFijo('saludoMinimo');
   return t;
 }
 // Violencia o miedo: no es parte del servicio de este negocio. El gancho existe porque los nodos comunes lo piden; aquí no marca nada.
@@ -311,11 +320,11 @@ const WL_VENTANA_FACTURA_MS = 24 * 60 * 60 * 1000;
 function wlTextoDerivacion(motivo, salio, descripcion) {
   let intro = Object.prototype.hasOwnProperty.call(wlDato('derivacionIntros'), motivo) ? wlIntro(motivo) : wlIntro('quiere_hablar');
   // La descripción de la imagen es un dato del cliente ya saneado por `liDescripcionSegura`: va como «parece ser…», nunca como un hecho ni una orden.
-  if (motivo === 'imagen_sin_coincidencia' && typeof descripcion === 'string' && descripcion !== '') intro = 'Recibimos su imagen (parece ser: ' + descripcion + '), pero no la encontramos entre las piezas que tenemos disponibles.';
-  const que = motivo === 'pedido_sin_cobro' || motivo === 'envio_a_cotizar' ? 'su pedido' : (motivo === 'factura_datos' ? 'los datos de su factura' : 'su consulta');
-  if (salio === true) return intro + ' Pasamos ' + que + ' a nuestra encargada; también puede escribirle directamente con el botón.';
-  if (salio === 'repetido') return intro + ' Nuestra encargada ya recibió su aviso anterior; si lo desea, escríbale directamente con el botón.';
-  return intro + ' No pudimos avisar a nuestra encargada; escríbale directamente con el botón.';
+  if (motivo === 'imagen_sin_coincidencia' && typeof descripcion === 'string' && descripcion !== '') intro = wlFrase('imagenSinCoincidencia', { DESCRIPCION: descripcion });
+  const que = motivo === 'pedido_sin_cobro' || motivo === 'envio_a_cotizar' ? wlFrase('queSuPedido') : (motivo === 'factura_datos' ? wlFrase('queDatosFactura') : wlFrase('queSuConsulta'));
+  if (salio === true) return wlFrase('derivacionSalio', { INTRO: intro, QUE: que });
+  if (salio === 'repetido') return wlFrase('derivacionRepetido', { INTRO: intro });
+  return wlFrase('derivacionNoSalio', { INTRO: intro });
 }
 // El texto de un comprobante según el resultado del cotejo (`cbResultadoVenta`). «Llegó y los datos coinciden» NO es una acreditación bancaria: quien confirma que entró el dinero es el banco, y el negocio.
 // `cuadra`: la frase fija «Pedido confirmado» (con el código del servidor si vino), el aviso a nuestra encargada, «fuera de horario» si corresponde y, en el MISMO mensaje, el pedido de los datos de factura.
@@ -324,13 +333,13 @@ function wlTextoComprobante(resultado, diferencia, totalTexto, salio, op) {
   const o = op && typeof op === 'object' ? op : {};
   if (resultado === 'cuadra') {
     const codigo = typeof o.codigo === 'string' && /^WAL-\d{6}-\d{3}$/.test(o.codigo) ? ' ' + o.codigo : '';
-    const base = 'Pedido confirmado' + codigo + '. Su comprobante llegó y los datos coinciden con su pedido' + (totalTexto ? ' de ' + totalTexto : '') + '.';
-    const aviso = salio === true ? ' Pasamos su pedido a nuestra encargada; también puede escribirle directamente con el botón.' : ' No pudimos avisar a nuestra encargada; escríbale directamente con el botón.';
-    return base + aviso + (o.fueraDeHorario === true ? ' ' + wlTextoFijo('fueraDeHorario') : '') + '\n\n' + wlTextoFijo('pideFactura');
+    const base = wlFrase('pedidoConfirmado', { CODIGO: codigo }) + ' ' + (totalTexto ? wlFrase('comprobanteCoincideConTotal', { TOTAL: totalTexto }) : wlFrase('comprobanteCoincide'));
+    const conAviso = salio === true ? wlFrase('derivacionSalio', { INTRO: base, QUE: wlFrase('queSuPedido') }) : wlFrase('derivacionNoSalio', { INTRO: base });
+    return conAviso + (o.fueraDeHorario === true ? ' ' + wlTextoFijo('fueraDeHorario') : '') + '\n\n' + wlTextoFijo('pideFactura');
   }
   if (resultado === 'reintentar') {
-    const tramo = Array.isArray(diferencia) && diferencia.length > 1 ? cdFraseDeDiferencias(diferencia, false) : 'una diferencia' + (diferencia ? ': ' + diferencia : '');
-    return 'Revisamos su comprobante y hay ' + tramo + '.\n\nEnvíenos el comprobante correcto, por favor.';
+    const tramo = Array.isArray(diferencia) && diferencia.length > 1 ? cdFraseDeDiferencias(diferencia, false) : (diferencia ? wlFrase('unaDiferenciaCon', { DIFERENCIA: String(diferencia) }) : wlFrase('unaDiferencia'));
+    return wlFrase('comprobanteReintentar', { DIFERENCIAS: tramo });
   }
   if (resultado === 'ilegible') return wlTextoFijo('comprobanteIlegible');
   if (resultado === 'ya_cotejado') return wlTextoDerivacion('comprobante_ya_visto', 'repetido');

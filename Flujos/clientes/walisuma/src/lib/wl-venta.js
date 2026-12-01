@@ -124,12 +124,12 @@ function wlFaltaEntrega(e) {
   const x = wlEntregaDeFicha(e);
   const f = [];
   const recojo = wlEsRecojo(x.modo) && !wlEsEnvio(x.modo);
-  if (x.modo === '') f.push('modo de entrega');
-  if (recojo) { if (!/\b(la paz|santa cruz)\b/.test(wlNorm(x.ciudad))) f.push('tienda (La Paz o Santa Cruz)'); }
-  else if (x.ciudad === '') f.push('ciudad');
-  if (x.nombre.split(/\s+/).filter((p) => p !== '').length < 2) f.push('nombre completo de quien recibe (nombre y apellido)');
-  if (!/^\d{8,15}$/.test(x.telefono)) f.push('teléfono de contacto');
-  if (wlEsEnvio(x.modo) && !(x.dirCat === true && x.direccion.length >= 5) && !wlDireccionExacta(x.direccion)) f.push('dirección exacta (calle o avenida, número y zona o referencia)');
+  if (x.modo === '') f.push(wlFrase('faltaModo'));
+  if (recojo) { if (!/\b(la paz|santa cruz)\b/.test(wlNorm(x.ciudad))) f.push(wlFrase('faltaTienda')); }
+  else if (x.ciudad === '') f.push(wlFrase('faltaCiudad'));
+  if (x.nombre.split(/\s+/).filter((p) => p !== '').length < 2) f.push(wlFrase('faltaNombre'));
+  if (!/^\d{8,15}$/.test(x.telefono)) f.push(wlFrase('faltaTelefono'));
+  if (wlEsEnvio(x.modo) && !(x.dirCat === true && x.direccion.length >= 5) && !wlDireccionExacta(x.direccion)) f.push(wlFrase('faltaDireccion'));
   return f;
 }
 function wlEntregaCompleta(e) {
@@ -173,7 +173,7 @@ function wlAnuncioMeta(anuncioId, base) {
 function wlEntregaTexto(e) {
   const x = wlEntregaDeFicha(e);
   const partes = [x.ciudad, x.modo].filter((p) => p !== '');
-  return partes.length ? partes.join(' · ') : 'a coordinar';
+  return partes.length ? partes.join(' · ') : wlFrase('entregaACoordinar');
 }
 // -----------------------------------------------------------------------------
 // El envío: el umbral de gratuidad es DATO del comercio (`envioGratisDesdeBs`, entero en Bs; incluido el umbral). El QR cobra SOLO los productos; el envío NUNCA se suma al monto.
@@ -224,36 +224,25 @@ function wlTextoUbicacion(base, textoCliente, ciudadEntrega) {
   }
   const filas = ciudades.map((c) => ({ c: c, dir: wlDireccionTienda(base, c), url: wlEnlaceTienda(base, c) })).filter((x) => x.url !== '');
   if (!filas.length) return '';
-  return filas.map((x) => 'Tienda de ' + x.c + (x.dir ? ' (' + x.dir + ')' : '') + ': ' + x.url).join('\n');
+  return filas.map((x) => (x.dir ? wlFrase('tiendaConDireccionYMapa', { CIUDAD: x.c, DIRECCION: x.dir, ENLACE: x.url }) : wlFrase('tiendaConMapa', { CIUDAD: x.c, ENLACE: x.url }))).join('\n');
 }
 // La frase del costo del envío que va en el resumen del pedido: gratis, a cotizar (con la política de que el QR es solo por los productos) o, en el recojo, la dirección de la tienda.
 function wlFraseEnvio(envio, umbralBs, direccionTienda, sinQr, horario, enlace) {
-  if (envio === 'gratis') return 'El envío no tiene costo.';
+  if (envio === 'gratis') return wlFrase('envioSinCosto');
   // Sin QR de cobro no se habla del QR: solo del envío.
   // El envío bajo el umbral lo cotiza y lo cobra nuestra encargada (aclaración de Andres, 18/11/2026), nunca «directo a quien lo lleva».
-  if (envio === 'cotizar') return sinQr === true ? wlIntro('envio_a_cotizar') : 'El QR es solo por las piezas; el costo del envío se lo indicará y cobrará nuestra encargada.';
-  return direccionTienda !== '' ? 'Recoge su pedido en: ' + direccionTienda + (horario ? ', ' + horario : '') + '.' + (enlace ? ' Ubicación: ' + enlace : '') : '';
+  if (envio === 'cotizar') return sinQr === true ? wlIntro('envio_a_cotizar') : wlFrase('qrSoloPiezas');
+  return direccionTienda !== '' ? (horario ? wlFrase('recojoEnConHorario', { DIRECCION: direccionTienda, HORARIO: horario }) : wlFrase('recojoEn', { DIRECCION: direccionTienda })) + (enlace ? ' ' + wlFrase('ubicacionDeLaTienda', { ENLACE: enlace }) : '') : '';
 }
 // La política fija de envíos (se agrega cuando el cliente pregunta por el envío; el modelo no la dice).
 function wlTextoPoliticaEnvio(umbralBs) {
-  return umbralBs > 0
-    ? 'Sobre el envío: desde ' + vcMonto(umbralBs * 100) + ' de compra no tiene costo, en cualquier envío, también al resto del país. En compras menores, el costo del envío se lo indica y cobra nuestra encargada; el QR es solo por las piezas.'
-    : 'Sobre el envío: el costo se lo indica y cobra nuestra encargada; el QR es solo por las piezas.';
+  return umbralBs > 0 ? wlFrase('politicaEnvioConUmbral', { UMBRAL: vcMonto(umbralBs * 100) }) : wlFrase('politicaEnvioSinUmbral');
 }
 // ¿El cliente pregunta por el envío del pedido? Se descartan antes los usos del verbo («te envío el comprobante», «envío mis datos», «envío la foto»).
 function wlPreguntaEnvio(n) {
   const t = String(n || '').replace(/\b(te|le|les|se|lo|la|los|las|me)\s+(envio|envios)\b/g, ' ').replace(/\b(envio|envios)\s+(el|la|los|las|mis|mi|un|una|tu|tus|ahora|abajo|ya)\b/g, ' ');
   return /\b(envio|envios|delivery|flete|courier|encomienda|a domicilio|envian|despachan|mandan)\b/.test(t);
 }
-// El aviso a recepción: modo · ciudad · a nombre de X · tel. N · dirección · envío: sin costo / a cotizar / recojo.
-function wlEntregaAviso(e, totalCentavos, umbralBs) {
-  const x = wlEntregaDeFicha(e);
-  if (x.modo === '' && x.ciudad === '' && x.nombre === '') return 'a coordinar';
-  const envio = wlEnvioDe(x, totalCentavos, umbralBs);
-  const partes = [x.modo, x.ciudad, x.nombre ? 'a nombre de ' + x.nombre : '', x.telefono ? 'tel. ' + x.telefono : '', envio !== 'recojo' ? x.direccion : '', 'envío: ' + (envio === 'gratis' ? 'sin costo' : (envio === 'cotizar' ? 'a cotizar' : 'recojo'))];
-  return partes.filter((p) => p !== '').join(' · ');
-}
-
 // -----------------------------------------------------------------------------
 // Intenciones que decide el CÓDIGO sobre el texto del cliente (normalizado con `wlNorm`)
 // -----------------------------------------------------------------------------
@@ -594,8 +583,8 @@ function wlResolverComprobante(c) {
   const nombrarDiferencia = () => {
     const leidoC = centavos(cuerpo.montoLeido);
     const esperadoC = centavos(cuerpo.montoEsperado) !== null ? centavos(cuerpo.montoEsperado) : (total !== null && total > 0 ? total : centavos(cuerpo.importe));
-    return leidoC !== null && esperadoC !== null ? 'su comprobante dice ' + vcMonto(leidoC) + ' y su pedido es ' + vcMonto(esperadoC)
-      : 'el monto del comprobante no coincide con su pedido' + (esperadoC !== null ? ' de ' + vcMonto(esperadoC) : '');
+    return leidoC !== null && esperadoC !== null ? wlFrase('diferenciaDeMontos', { LEIDO: vcMonto(leidoC), ESPERADO: vcMonto(esperadoC) })
+      : (esperadoC !== null ? wlFrase('montoNoCoincideCon', { ESPERADO: vcMonto(esperadoC) }) : wlFrase('montoNoCoincide'));
   };
   // TODAS las diferencias, el destinatario primero (Andres, 07/11/2026: «nombra todas»; base común `diferencias.js`). El servidor manda `motivos[]`; con más de una frase que decir sale la lista completa y NINGUNA tapa a otra
   // (antes la del monto reemplazaba a la del destinatario). El monto, con sus dos números; lo leído de la imagen nunca se copia. Con una sola diferencia sigue el camino de siempre.
@@ -755,8 +744,9 @@ function wlDireccionDelCarrito(car) {
 // Lo que falta tras un carrito: lo mismo de siempre, pero si el catálogo ya dijo «envío» no se pregunta el modo de entrega; solo la ciudad del envío.
 function wlFaltanDelCarrito(entrega, car) {
   const f = wlFaltaEntrega(entrega);
-  if (car.entrega !== 'envio' || !(f.includes('modo de entrega') || f.includes('ciudad'))) return f;
-  return ['ciudad del envío'].concat(f.filter((x) => x !== 'modo de entrega' && x !== 'ciudad'));
+  const modo = wlFrase('faltaModo'); const ciudad = wlFrase('faltaCiudad');
+  if (car.entrega !== 'envio' || !(f.includes(modo) || f.includes(ciudad))) return f;
+  return [wlFrase('faltaCiudadDelEnvio')].concat(f.filter((x) => x !== modo && x !== ciudad));
 }
 function wlResolverCarrito(c) {
   const f = c.ficha;
