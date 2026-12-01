@@ -25,13 +25,14 @@ const sinComentarios = (c: string): string => c.split('\n').map((l) => l.replace
 type Fn = (...a: unknown[]) => unknown;
 const NOMBRES = ['wlTextoDerivacion', 'wlTextoComprobante', 'wlFraseEnvio', 'wlTextoPoliticaEnvio', 'wlTextoUbicacion', 'wlFaltaEntrega', 'wlFaltanDelCarrito', 'wlEntregaTexto', 'wlSeguro', 'WL_PERMISO_CONFIRMADO'];
 /** Carga las librerías de un «Armar mensajes» (el del flujo dado) con «Config base» = `base`. Las de ANTES ignoran «Config base» (los datos eran constantes). */
-function cargar(f: Flujo, base: Record<string, string> | null = DATOS()): Record<string, Fn> {
+function cargar(f: Flujo, base: Record<string, string> | null = DATOS(), extras: string[] = []): Record<string, Fn> {
   const ctx = Object.assign(Object.create(null) as Record<string, unknown>, { __BASE__: base });
   const preludio = "const $ = (n) => (n === 'Config base' ? { isExecuted: true, first: () => ({ json: __BASE__ }) } : { isExecuted: false });";
-  return vm.runInNewContext(`${preludio}\n${prefijo(codigoDe(f, 'Armar mensajes'))}\n({ ${NOMBRES.join(', ')} });`, ctx) as Record<string, Fn>;
+  return vm.runInNewContext(`${preludio}\n${prefijo(codigoDe(f, 'Armar mensajes'))}\n({ ${[...NOMBRES, ...extras].join(', ')} });`, ctx) as Record<string, Fn>;
 }
 const ANTES = cargar(CONGELADO);
-const AHORA = cargar(PRODUCCION);
+const EXTRAS_AHORA = ['CB_PROHIBIDAS', 'cbCanon', 'wlPlantilla'];
+const AHORA = cargar(PRODUCCION, DATOS(), EXTRAS_AHORA);
 
 // ------------------------------------------------------------------------------------------------ equivalencia con ANTES (punto 2: el texto es exactamente el que armaba el código)
 describe('cada frase armada con `wlFrase` da el MISMO texto que la función de ANTES (copia congelada), en un corpus', () => {
@@ -90,9 +91,9 @@ describe('cada frase armada con `wlFrase` da el MISMO texto que la función de A
 
 // ------------------------------------------------------------------------------------------------ punto 4: el permiso de «Pedido confirmado»
 describe('punto 4 · el permiso de «Pedido confirmado» sale de `frases.pedidoConfirmado` y vuelve a pasar por la red de pagos', () => {
-  const conFrase = (plantilla: string): Record<string, Fn> => {
-    const frases = { ...(JSON.parse(DATOS()['frases'] as string) as J), pedidoConfirmado: plantilla };
-    return cargar(PRODUCCION, { ...DATOS(), frases: JSON.stringify(frases) });
+  const conFrase = (plantilla: string, otras: Record<string, string> = {}): Record<string, Fn> => {
+    const frases = { ...(JSON.parse(DATOS()['frases'] as string) as J), ...otras, pedidoConfirmado: plantilla };
+    return cargar(PRODUCCION, { ...DATOS(), frases: JSON.stringify(frases) }, EXTRAS_AHORA);
   };
   const minimo = (JSON.parse(DATOS()['textos'] as string) as J)['saludoMinimo'] as string;
   /** La expresión que el permiso arma: la probamos por lo que deja pasar, y la fuente de `wlFraseConfirmado` con un contexto aparte. */
@@ -136,9 +137,49 @@ describe('punto 4 · el permiso de «Pedido confirmado» sale de `frases.pedidoC
       expect(texto.length, plantilla).toBeGreaterThan(20);
       expect((f['wlSeguro'] as Fn)(texto, f['WL_PERMISO_CONFIRMADO']), plantilla).toBe(minimo);
     }
-    // control: una plantilla limpia sí da permiso, con otro prefijo
-    expect(expresion('Pedido confirmado{CODIGO}. Gracias.')?.source).toBe('^Pedido confirmado(?: WAL-\\d{6}-\\d{3})?\\. Gracias\\.');
-    expect(expresion('Su pedido está anotado{CODIGO}.')?.source).toBe('^Su pedido está anotado(?: WAL-\\d{6}-\\d{3})?\\.');
+    // LISTA CERRADA: solo la plantilla de hoy da permiso; una plantilla limpia pero distinta no (la red completa decide)
+    expect(expresion('Pedido confirmado{CODIGO}. Gracias.')).toBeNull();
+    expect(expresion('Su pedido está anotado{CODIGO}.')).toBeNull();
+    expect(expresion('Pedido confirmado{CODIGO}.')?.source).toBe('^Pedido confirmado(?: WAL-\\d{6}-\\d{3})?\\.');
+  });
+  /** El permiso de ANTES (cd75ee66 / 58e3b4f2), reescrito aquí sobre las mismas piezas: prueba la plantilla con un espacio en lugar de {CODIGO} y solo prueba el resto tras la frase eximida. */
+  const seguroAnterior = (lib: Record<string, Fn>, texto: string): string => {
+    const cb = lib['CB_PROHIBIDAS'] as unknown as RegExp; const canon = lib['cbCanon'] as Fn;
+    const plantilla = (lib['wlPlantilla'] as Fn)('pedidoConfirmado') as string;
+    const partes = plantilla.split('{CODIGO}');
+    const lit = (x: string): string => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = cb.test(String(canon(partes.join(' ')).replace(/\bpedido confirmado\b/g, ' '))) ? null : new RegExp(`^${lit(partes[0] as string)}(?: WAL-\\d{6}-\\d{3})?${lit(partes[1] as string)}`);
+    const frase = re ? re.exec(texto) : null;
+    return cb.test(canon(frase ? texto.slice(frase[0].length) : texto) as string) ? 'MINIMO' : texto;
+  };
+  it('NEGADO (HIGH 1, seguridad): una plantilla PARTIDA por el marcador («Pago acredi{CODIGO}tado.») no da permiso, con y sin código; el código anterior la dejaba pasar', () => {
+    for (const plantilla of ['Pago acredi{CODIGO}tado.', 'Pago verifi{CODIGO}cado.']) {
+      expect(expresion(plantilla), plantilla).toBeNull();
+      const f = conFrase(plantilla);
+      for (const codigo of ['', 'WAL-261005-001']) {
+        const texto = (f['wlTextoComprobante'] as Fn)('cuadra', '', 'Bs 450', true, codigo ? { codigo } : {}) as string;
+        const salida = (f['wlSeguro'] as Fn)(texto, f['WL_PERMISO_CONFIRMADO']) as string;
+        if (!codigo) expect(salida, plantilla).toBe(minimo); // sin código la plantilla arma «Pago acreditado.»: nunca sale
+        else expect(salida, `${plantilla} · con código`).not.toMatch(/acreditado|verificado/i); // con código el texto no dice la palabra entera
+        if (!codigo) expect(seguroAnterior(f, texto), `el código anterior dejaba pasar: ${texto.slice(0, 30)}`).toBe(texto);
+      }
+    }
+  });
+  it('NEGADO (HIGH 2, seguridad): una frase prohibida que cruza el límite entre lo eximido y el resto cae al saludo mínimo; el código anterior la dejaba pasar', () => {
+    const pares: [string, string][] = [['Pedido confirmado{CODIGO}. Su pago', 'llegó y coincide con {TOTAL}.'], ['Pedido confirmado{CODIGO}. Recibimos su', 'pago de {TOTAL}.']];
+    for (const [plantilla, coincide] of pares) {
+      const f = conFrase(plantilla, { comprobanteCoincideConTotal: coincide });
+      const texto = (f['wlTextoComprobante'] as Fn)('cuadra', '', 'Bs 450', true, {}) as string;
+      expect(texto, plantilla).toMatch(/^Pedido confirmado\. (?:Su pago|Recibimos su) /);
+      expect((f['wlSeguro'] as Fn)(texto, f['WL_PERMISO_CONFIRMADO']), plantilla).toBe(minimo);
+      expect(seguroAnterior(f, texto), `el código anterior dejaba pasar: ${plantilla}`).toBe(texto);
+    }
+  });
+  it('NEGADO (defensa en profundidad): aun con permiso y la plantilla de hoy, el texto ENTERO se prueba (solo el comienzo se neutraliza, no se recorta)', () => {
+    const s = AHORA['wlSeguro'] as Fn; const p = AHORA['WL_PERMISO_CONFIRMADO'];
+    expect(s('Pedido confirmado WAL-261005-001. Su pago llegó', p)).toBe(minimo);
+    expect(s('Pedido confirmado. Recibimos su pago de Bs 450.', p)).toBe(minimo);
+    expect(s('Pedido confirmado WAL-261005-001. Su comprobante llegó.', p)).toContain('Su comprobante llegó');
   });
   it('NEGADO: la plantilla debe traer EXACTAMENTE un {CODIGO} y ningún otro marcador (si no, el flujo lanza en voz alta)', () => {
     for (const plantilla of ['Pedido confirmado.', 'Pedido confirmado{CODIGO}{CODIGO}.', 'Pedido confirmado{CODIGO} {OTRO}.', 'Pedido confirmado{OTRO}.', 'Pedido confirmado{codigo}.']) {
@@ -299,6 +340,18 @@ describe('los tres guiones nuevos de la red de paridad tienen dientes: cambiar u
     expect(dif(correr(mutado((f) => { f['esteEsSuPedido'] = 'Este es el pedido:'; })))).toEqual(['carrito-listo-largo']);
     expect(dif(correr(mutado((f) => { f['anotamosSuPedido'] = 'Anotamos el pedido:'; })))).toEqual(['textos-del-pedido']);
     expect(dif(correr(mutado((f) => { f['yMas'] = '… y {N} piezas más'; })))).toEqual(['qr-y-pedido']);
+  });
+  it('NEGADO (LOW, seguridad): `respaldoDelQr` pasa por `wlSeguro`: con «Pago acreditado.» no sale; sin esa llamada (el código anterior) sí salía', () => {
+    const turnoDelRespaldo = (f: Flujo): string => JSON.stringify(correr(f).find((r) => r.guion === 'qr-y-pedido')!.turnos[9]!.mensajes);
+    const malo = mutado((fr) => { fr['respaldoDelQr'] = 'Pago acreditado.'; });
+    expect(turnoDelRespaldo(malo)).not.toMatch(/acreditado/i);
+    expect(turnoDelRespaldo(malo)).toContain(((JSON.parse(DATOS()['textos'] as string) as J)['saludoMinimo'] as string).slice(0, 30));
+    const anterior = JSON.parse(JSON.stringify(malo)) as Flujo;
+    const nodo = anterior.nodes.find((n) => n.name === 'Armar mensajes')!;
+    const codigo = String((nodo.parameters as J)['jsCode']);
+    expect(codigo).toContain("const respaldo = wlSeguro(wlFrase('respaldoDelQr'));");
+    (nodo.parameters as J)['jsCode'] = codigo.replace("wlSeguro(wlFrase('respaldoDelQr'))", "wlFrase('respaldoDelQr')");
+    expect(turnoDelRespaldo(anterior)).toMatch(/Pago acreditado\./);
   });
   it('NEGADO: el recorte de «carrito_listo» sigue ubicando la entrega si la plantilla cambia de texto (el prefijo viene del dato), y falla en voz alta si la plantilla pierde su prefijo', () => {
     const g = correr(mutado((f) => { f['entregaDelPedido'] = 'Se entrega en: {ENTREGA}'; })).find((r) => r.guion === 'carrito-listo-largo')!;

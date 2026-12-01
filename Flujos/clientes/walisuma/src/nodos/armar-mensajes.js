@@ -218,7 +218,7 @@ if (puerta.ruta === 'sigue') {
       }
       const resumen = cabeza + filas.concat(omitidas > 0 ? [wlFrase('yMas', { N: omitidas })] : [], filaTotal ? [filaTotal] : []).join('\n') + cola;
       const pie = wlSeguro(wlFrase('pieDelQr', { MONTO: vcMonto(d.total), PEDIDO: d.pedidoId }));
-      const respaldo = wlFrase('respaldoDelQr');
+      const respaldo = wlSeguro(wlFrase('respaldoDelQr'));
       const imagen = cmMensaje('cliente', Object.assign(cmBase('image'), { image: { id: d.mediaId, caption: pie } }), pie, respaldo, { tipoReporte: 'image' });
       // El evento que ABRE el cobro: `qr_enviado`, con `referencia` (el pedido) y `monto` (el del carrito, en bolivianos). Cobro real: regla 2 (15 minutos, 3 intentos).
       imagen.evento = 'qr_enviado'; imagen.reglaCobro = 2; imagen.referencia = String(d.pedidoId); imagen.monto = d.monto;

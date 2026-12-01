@@ -32,7 +32,7 @@ function ctPrefijo(plantilla) {
   return prefijo;
 }
 // La plantilla como expresión regular ANCLADA AL INICIO: el texto fijo se escapa literal y cada marcador se reemplaza por su fragmento de expresión (`{ MARCADOR: fragmento }`).
-// Exige EXACTAMENTE esos marcadores, cada uno una vez, y ningún otro; si no, lanza.
+// Exige EXACTAMENTE esos marcadores, cada uno una vez, y ningún otro; si no, lanza. Los fragmentos se insertan TAL CUAL en la expresión: los pasa siempre el código, nunca un dato.
 function ctComoExpresion(plantilla, fragmentos) {
   const claves = Object.keys(fragmentos).map((k) => '{' + k + '}');
   const marcadores = String(plantilla).match(/\{[A-Z][A-Z0-9_]*\}/g) || [];

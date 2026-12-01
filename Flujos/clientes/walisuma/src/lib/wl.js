@@ -133,11 +133,11 @@ function wlLineaCliente(v, max) {
 // que arma el CÓDIGO al comienzo del texto del comprobante que coincide («Pedido confirmado.» o «Pedido confirmado WAL-AAMMDD-NNN.»), y solo cuando quien llama pasa este permiso,
 // que es un objeto (ningún texto del modelo ni del cliente puede fabricarlo). Se quita SOLO esa frase y el resto del texto se prueba entero contra la red.
 const WL_PERMISO_CONFIRMADO = Object.freeze({ permiso: 'pedido-confirmado' });
-// Desde la Etapa 3b sale de `frases.pedidoConfirmado` («Pedido confirmado{CODIGO}.»): un `{CODIGO}` y ningún otro marcador. El texto fijo vuelve a pasar por `CB_PROHIBIDAS` (sin «pedido confirmado»): con «Pago acreditado{CODIGO}.» no hay permiso (null) y cae al saludo mínimo. Hoy la expresión es la de antes.
+// Desde la Etapa 3b sale de `frases.pedidoConfirmado` (un `{CODIGO}`, ningún otro marcador). LISTA CERRADA: solo con la plantilla de hoy (con `{CODIGO}` vacío y canonizada, «pedido confirmado.») hay permiso; con otra, null y decide la red completa. Con permiso, `wlSeguro` prueba el texto ENTERO, neutralizando solo el comienzo.
 function wlFraseConfirmado() {
   const plantilla = wlPlantilla('pedidoConfirmado');
   const expresion = ctComoExpresion(plantilla, { CODIGO: '(?: WAL-\\d{6}-\\d{3})?' });
-  return CB_PROHIBIDAS.test(cbCanon(plantilla.replace('{CODIGO}', ' ')).replace(/\bpedido confirmado\b/g, ' ')) ? null : expresion;
+  return cbCanon(plantilla.replace('{CODIGO}', '')) === 'pedido confirmado.' ? expresion : null;
 }
 // Un texto que el flujo escribe por su cuenta pasa por aquí: si cayera en NIEGA_IA o afirmara un pago (`CB_PROHIBIDAS`, de `cobro.js`), sale el mínimo.
 // SIN la pieza común `identidad.js` (`ctConIA`): decisión 2 de Andres (18/11/2026), dice que es una IA SOLO si le preguntan (texto fijo `wlTextoFijo('identidad')`) y nunca lo niega (`NIEGA_IA_NORMALIZADO`).
@@ -146,9 +146,8 @@ function wlSeguro(texto, permiso) {
   const t = String(texto === undefined || texto === null ? '' : texto);
   if (NIEGA_IA_NORMALIZADO.test(wlNorm(t)) || WL_NIEGA_IA_EXTRA.test(wlNorm(t)) || wlNiegaConNombre(t)) return wlTextoFijo('saludoMinimo');
   const permitida = permiso === WL_PERMISO_CONFIRMADO ? wlFraseConfirmado() : null;
-  const frase = permitida ? permitida.exec(t) : null;
-  const resto = frase ? t.slice(frase[0].length) : t;
-  if (CB_PROHIBIDAS.test(cbCanon(resto))) return wlTextoFijo('saludoMinimo');
+  const resto = permitida && permitida.test(t) ? cbCanon(t).replace(/^pedido confirmado(?: wal-\d{6}-\d{3})?/, ' | ') : cbCanon(t);
+  if (CB_PROHIBIDAS.test(resto)) return wlTextoFijo('saludoMinimo');
   return t;
 }
 // Violencia o miedo: no es parte del servicio de este negocio. El gancho existe porque los nodos comunes lo piden; aquí no marca nada.
