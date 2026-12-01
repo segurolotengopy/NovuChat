@@ -11,6 +11,11 @@
  *    `stock_insuficiente`. Un rechazo = un aviso (clave por pedido y por instante del rechazo): si NovuTienda rechaza otra
  *    vez, hay un rechazo nuevo y se puede avisar de nuevo.
  *  - `avisarAnulacionAlCliente({tenantId, pedidoId})` (D4): solo con un pedido externo `anulado`. Un pedido, un aviso.
+ *  - REINTENTO: si el mensaje de ese aviso terminó SIN SALIR (`estadoEnvio: 'rechazado'`: caducado, no enviado o rechazado por
+ *    WhatsApp), el operador puede volver a avisar: la clave nueva lleva el sufijo del intento (`-r2`, `-r3`; en la anulación
+ *    `:r2`) y sigue siendo idempotente. Si el anterior está pendiente, enviado/aceptado o incierto, NO se repite (`yaAvisado`).
+ *  - TOPE: como máximo 3 avisos de agotado por pedido (sumando rechazos e intentos: `conteoAvisoAgotado`) y 3 de anulación
+ *    (`conteoAvisoAnulacion`); el cuarto devuelve `ok:false, motivo:'tope_de_avisos'` y no encola nada.
  *
  * QUIÉN: administrador u operador DE ESE comercio (el soporte y un comercio ajeno no), con la cuenta vigente, el comercio
  * activo, habilitado para escribir como persona y con el módulo Pedidos.
@@ -37,7 +42,9 @@
  * del pedido —no de la respuesta de NovuTienda—, saneados, hasta 3 y «y N más».
  *
  * COSTO: +1 mensaje por aviso enviado (0,0113 USD; en BYOC lo paga el comercio). El registro declara `mensajes: 0`: el +1 es
- * condicional, por pedido avisado (D8, el mismo precedente de `rescates.ts`).
+ * condicional, por pedido avisado (D8, el mismo precedente de `rescates.ts`). El reintento es +1 solo si el operador lo pulsa
+ * tras un aviso que NO salió (un mensaje `rechazado` no se cuenta: no se cobra doble por un mismo aviso entregado), y nunca
+ * pasa de 3 por pedido y tipo.
  */
 import { createHash } from 'node:crypto';
 import { logger } from 'firebase-functions';
@@ -63,7 +70,15 @@ export const MENSAJES_DE_AVISO = {
   noElegibleAnulacion: 'Este pedido no está anulado: no hay anulación que avisar.',
   sinProductos: 'No hay productos agotados que nombrar en este rechazo.',
   noDisponible: 'No se pudo enviar el aviso. Intente de nuevo en unos minutos.',
+  topeAgotado: 'Ya se enviaron 3 avisos de falta de stock para este pedido: no se envían más.',
+  topeAnulacion: 'Ya se enviaron 3 avisos de anulación para este pedido: no se envían más.',
 } as const;
+
+/**
+ * El tope de costo: como máximo 3 avisos de agotado por pedido (sumando rechazos e intentos) y 3 de anulación. Cada aviso que
+ * sale cuesta un mensaje; el tope acota lo que un pedido puede gastar aunque el operador insista.
+ */
+export const TOPE_DE_AVISOS_POR_PEDIDO = 3;
 
 /**
  * Los textos literales: D2 para el agotado, con concordancia («se agotó» con un producto, «se agotaron» con varios; Andres por botón,
@@ -82,15 +97,33 @@ const milisegundosDe = (v: unknown): number | null =>
   typeof v === 'object' && v !== null && typeof (v as { toMillis?: unknown }).toMillis === 'function' ? (v as { toMillis(): number }).toMillis() : null;
 
 /**
+ * Un dominio sin esquema («ejemplo.com/x», «algo.bo», «malo.ru»), que WhatsApp convertiría en enlace. CUALQUIER terminación de
+ * 2 a 24 letras ASCII (no una lista cerrada: Seguridad, #1206), para no dejar pasar «.ru», «.ai» ni las que vengan. No rompe
+ * «Mesa 1.5 m», «Sr. Pérez», «Tabla v2.0», «Vit.C» ni «Dr.Gómez» (dígitos, una sola letra o una letra con tilde tras el punto);
+ * ni «Choc.Blanco», «Pack x2.Promo» o «Gral.Paz»: la terminación se quita si va toda en minúsculas o toda en mayúsculas («.com»,
+ * «.RU»); una palabra con mayúscula inicial tras el punto es parte del nombre (compuerta del #1206, ronda 1).
+ */
+const DOMINIO_SIN_ESQUEMA = new RegExp(
+  '[\\p{L}\\p{N}][\\p{L}\\p{N}-]*(?:[.\\u3002\\uFF61][\\p{L}\\p{N}-]+)*[.\\u3002\\uFF61]'
+  + '(?:[a-z]{2,24}|[A-Z]{2,24})'
+  + '(?![\\p{L}\\p{N}-])(?:[/?#:]\\S*)?',
+  'gu',
+);
+
+/**
  * Un nombre de producto como texto para WhatsApp: sin controles, caracteres de formato invisibles ni saltos de línea, sin las
  * marcas de formato de WhatsApp, sin enlaces ni menciones, espacios colapsados y de hasta 40 caracteres. Vacío si no queda nada.
  */
 export function nombreSaneado(v: unknown): string {
   if (typeof v !== 'string') return '';
-  const limpio = v.normalize('NFKC')
+  // Recorte previo (defensa contra entradas largas: el nombre real llega con 80 como máximo). Las marcas se quitan ANTES de buscar
+  // enlaces, para que «h_ttps://…» o «w*ww.…» no rearmen un esquema después (Seguridad, #1206). Las IPv4 también salen.
+  const limpio = v.slice(0, 200).normalize('NFKC')
     .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ')
-    .replace(/(?:https?:\/\/|www\.)\S*/gi, ' ')
     .replace(/[*_~`<>[\]{}|\\@#]/g, '')
+    .replace(/(?:https?:\/\/|www\.)\S*/gi, ' ')
+    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b(?:[/:]\S*)?/g, ' ')
+    .replace(DOMINIO_SIN_ESQUEMA, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   return Array.from(limpio).slice(0, MAX_LARGO_DE_NOMBRE).join('').trim();
@@ -128,10 +161,19 @@ function claveSegura(prefijo: string, pedidoId: string, sufijo: string): string 
   const directa = `${prefijo}-${pedidoId}${sufijo}`;
   return CLAVE_DE_ENVIO.test(directa) ? directa : `${prefijo}-h${huella(pedidoId)}${sufijo}`;
 }
-/** `aviso-agotado-{pedidoId}-{ms del rechazo}` (derivada de forma estable si el id no cupiera). */
-export const claveDeAvisoAgotado = (pedidoId: string, rechazoMs: number): string => claveSegura('aviso-agotado', pedidoId, `-${rechazoMs}`);
-/** `aviso-anulacion-{pedidoId}` (derivada de forma estable si el id no cupiera). */
-export const claveDeAvisoAnulacion = (pedidoId: string): string => claveSegura('aviso-anulacion', pedidoId, '');
+/**
+ * `aviso-agotado-{pedidoId}-{ms del rechazo}` (derivada de forma estable si el id no cupiera); el intento 2 en adelante
+ * agrega `-r2`, `-r3` (el reintento de un aviso que no salió: la misma clave siempre da el mismo intento, así que sigue
+ * siendo idempotente). Tras `-{ms}` el sufijo no puede confundirse con un id: el id va antes.
+ */
+export const claveDeAvisoAgotado = (pedidoId: string, rechazoMs: number, intento = 1): string =>
+  claveSegura('aviso-agotado', pedidoId, `-${rechazoMs}${intento > 1 ? `-r${intento}` : ''}`);
+/**
+ * `aviso-anulacion-{pedidoId}` (derivada de forma estable si el id no cupiera); el intento 2 en adelante agrega `:r2`, `:r3`.
+ * Se usa «:» (válido en la clave de Core, imposible en un id de pedido) para que `{id}-r2` nunca choque con el reintento de `{id}`.
+ */
+export const claveDeAvisoAnulacion = (pedidoId: string, intento = 1): string =>
+  claveSegura('aviso-anulacion', pedidoId, intento > 1 ? `:r${intento}` : '');
 
 export interface DependenciasDeAviso {
   cuentaVigente: typeof cuentaVigenteDe;
@@ -146,7 +188,7 @@ export const dependenciasRealesDeAviso = (): DependenciasDeAviso => ({
 
 export type RespuestaDeAviso =
   | { ok: true; mensajeId: string; yaAvisado: boolean }
-  | { ok: false; motivo: MotivoDeNoEncolado | 'sin_productos'; mensaje: string };
+  | { ok: false; motivo: MotivoDeNoEncolado | 'sin_productos' | 'tope_de_avisos'; mensaje: string };
 
 function registrar(codigo: string, funcion: string): void {
   // Solo códigos: jamás texto, teléfono, comercio ni cuerpo.
@@ -197,7 +239,51 @@ async function prepararContexto(p: CallableRequest, d: DependenciasDeAviso, func
   return { uid, tenantId, pedidoId, db, pedido: snap.data() as Record<string, unknown> };
 }
 
-interface Marca { campo: 'avisoAgotado' | 'avisoAnulacion'; accion: 'aviso_agotado_creado' | 'aviso_anulacion_creado' }
+interface Marca {
+  campo: 'avisoAgotado' | 'avisoAnulacion';
+  /** Cuántos avisos de este tipo se han encolado para el pedido (el tope de costo); lo escribe solo el servidor. */
+  conteo: 'conteoAvisoAgotado' | 'conteoAvisoAnulacion';
+  accion: 'aviso_agotado_creado' | 'aviso_anulacion_creado';
+}
+
+/** Los avisos ya hechos de un tipo: el contador, o 1 si hay marca de antes del contador. */
+const avisosHechos = (pedido: Record<string, unknown>, marca: Marca): number => {
+  const n = pedido[marca.conteo];
+  return Math.max(typeof n === 'number' && Number.isFinite(n) ? n : 0, esObjeto(pedido[marca.campo]) ? 1 : 0);
+};
+
+const SIN_CONVERSACION: RespuestaDeAviso = {
+  ok: false, motivo: 'datos_invalidos', mensaje: 'El pedido no tiene una conversación de WhatsApp a la que avisar.',
+};
+
+type Decision ={ tipo: 'ya'; mensajeId: string } | { tipo: 'tope' } | { tipo: 'nuevo'; intento: number };
+
+/**
+ * Qué hacer con el pedido: avisar por primera vez para este rechazo (o esta anulación), dejar el aviso como está o reintentar.
+ *  - La marca apunta a un intento (1 a 3) de ESTE rechazo: se lee su mensaje; solo si TERMINÓ SIN SALIR (`rechazado`: caducado,
+ *    no enviado o rechazado por WhatsApp) se permite el intento siguiente. Pendiente, enviado/aceptado, incierto o ilegible
+ *    (no existe): `ya`, sin tocar nada (un incierto pudo llegar; repetirlo cobraría dos veces).
+ *  - Sin marca de este rechazo: intento 1. En todo caso, con 3 avisos ya hechos del tipo: `tope`.
+ */
+async function decidir(
+  c: Contexto, funcion: string, marca: Marca, conversacionId: string, claveDe: (intento: number) => string,
+): Promise<Decision> {
+  const m = c.pedido[marca.campo];
+  const id = esObjeto(m) ? m['mensajeId'] : null;
+  let previo = 0;
+  for (let k = 1; k <= TOPE_DE_AVISOS_POR_PEDIDO; k += 1) if (id === claveDe(k)) previo = k;
+  let intento = 1;
+  if (previo > 0) {
+    let msg;
+    try { msg = await c.db.doc(`tenants/${c.tenantId}/conversaciones/${conversacionId}/mensajes/${claveDe(previo)}`).get(); } catch {
+      throw rechazo(funcion, 'unavailable', MENSAJES_DE_AVISO.noDisponible, 'lectura_del_aviso_fallida');
+    }
+    if (!msg.exists || msg.get('estadoEnvio') !== 'rechazado') return { tipo: 'ya', mensajeId: claveDe(previo) };
+    intento = previo + 1;
+  }
+  if (avisosHechos(c.pedido, marca) >= TOPE_DE_AVISOS_POR_PEDIDO) return { tipo: 'tope' };
+  return { tipo: 'nuevo', intento };
+}
 
 /**
  * Encola y deja la marca. `sigueElegible(pedido)` dice si el pedido SIGUE siendo elegible dentro de la transacción de la
@@ -206,11 +292,8 @@ interface Marca { campo: 'avisoAgotado' | 'avisoAnulacion'; accion: 'aviso_agota
 async function avisar(
   c: Contexto, d: DependenciasDeAviso, funcion: string, texto: string, clave: string, marca: Marca,
   yaMarcado: (pedido: Record<string, unknown>) => boolean, sigueElegible: (pedido: Record<string, unknown>) => boolean,
+  conversacionId: string,
 ): Promise<RespuestaDeAviso> {
-  const conversacionId = c.pedido['conversacionId'];
-  if (typeof conversacionId !== 'string' || !ID_CONVERSACION.test(conversacionId)) {
-    return { ok: false, motivo: 'datos_invalidos', mensaje: 'El pedido no tiene una conversación de WhatsApp a la que avisar.' };
-  }
   const ahoraMs = d.ahora();
   let r;
   try {
@@ -231,7 +314,10 @@ async function avisar(
       if (!s.exists) return;
       const pedido = s.data() as Record<string, unknown>;
       if (yaMarcado(pedido) || !sigueElegible(pedido)) return;
-      tx.update(refPedido, { [marca.campo]: { en: Timestamp.fromMillis(ahoraMs), mensajeId: r.mensajeId } });
+      tx.update(refPedido, {
+        [marca.campo]: { en: Timestamp.fromMillis(ahoraMs), mensajeId: r.mensajeId },
+        [marca.conteo]: avisosHechos(pedido, marca) + 1,
+      });
       // Sin texto ni teléfono: quién, cuándo y de qué pedido.
       tx.create(c.db.collection(`tenants/${c.tenantId}/auditoria`).doc(), {
         accion: marca.accion, uid: c.uid, en: Timestamp.fromMillis(ahoraMs), pedidoId: c.pedidoId,
@@ -275,18 +361,23 @@ export async function atenderAvisoDeAgotado(p: CallableRequest, d: DependenciasD
   const lista = listaDeNombres(nombres);
   const cantidad = new Set(nombres.filter((n) => n !== '')).size;
   if (lista === '') return { ok: false, motivo: 'sin_productos', mensaje: MENSAJES_DE_AVISO.sinProductos };
-  const clave = claveDeAvisoAgotado(c.pedidoId, rechazoMs);
-  // El aviso de ESTE rechazo ya tiene su marca: responde sin tocar nada (un rechazo nuevo trae otra clave).
-  const marcaPrevia = pedido['avisoAgotado'];
-  if (esObjeto(marcaPrevia) && marcaPrevia['mensajeId'] === clave) return { ok: true, mensajeId: clave, yaAvisado: true };
+  const conversacionId = pedido['conversacionId'];
+  if (typeof conversacionId !== 'string' || !ID_CONVERSACION.test(conversacionId)) return SIN_CONVERSACION;
+  const marca: Marca = { campo: 'avisoAgotado', conteo: 'conteoAvisoAgotado', accion: 'aviso_agotado_creado' };
+  const claveDe = (intento: number): string => claveDeAvisoAgotado(c.pedidoId, rechazoMs, intento);
+  // El aviso de ESTE rechazo ya salió o va en camino: responde sin tocar nada. Si terminó sin salir, el siguiente intento
+  // lleva otra clave (`-r2`); un rechazo nuevo trae otra clave. Tope: 3 avisos por pedido.
+  const decision = await decidir(c, FN_AGOTADO, marca, conversacionId, claveDe);
+  if (decision.tipo === 'ya') return { ok: true, mensajeId: decision.mensajeId, yaAvisado: true };
+  if (decision.tipo === 'tope') { registrar('tope_de_avisos', FN_AGOTADO); return { ok: false, motivo: 'tope_de_avisos', mensaje: MENSAJES_DE_AVISO.topeAgotado }; }
+  const clave = claveDe(decision.intento);
   const mismoRechazo = (q: Record<string, unknown>): boolean => {
     const r = q['ultimoRechazo'];
     return q['catalogo'] === 'externo' && estadoDelPedido(q['estado']) === 'recibido'
       && esObjeto(r) && r['motivo'] === 'stock_insuficiente' && milisegundosDe(r['en']) === rechazoMs;
   };
-  return avisar(c, d, FN_AGOTADO, textoDeAgotado(lista, cantidad), clave,
-    { campo: 'avisoAgotado', accion: 'aviso_agotado_creado' },
-    (q) => { const m = q['avisoAgotado']; return esObjeto(m) && m['mensajeId'] === clave; }, mismoRechazo);
+  return avisar(c, d, FN_AGOTADO, textoDeAgotado(lista, cantidad), clave, marca,
+    (q) => { const m = q['avisoAgotado']; return esObjeto(m) && m['mensajeId'] === clave; }, mismoRechazo, conversacionId);
 }
 
 // ---------------------------------------------------------------------------
@@ -300,13 +391,17 @@ export async function atenderAvisoDeAnulacion(p: CallableRequest, d: Dependencia
   if (pedido['catalogo'] !== 'externo' || estadoDelPedido(pedido['estado']) !== 'anulado') {
     throw rechazo(FN_ANULACION, 'failed-precondition', MENSAJES_DE_AVISO.noElegibleAnulacion, 'pedido_no_anulado');
   }
-  const clave = claveDeAvisoAnulacion(c.pedidoId);
-  const marcaPrevia = pedido['avisoAnulacion'];
-  if (esObjeto(marcaPrevia) && marcaPrevia['mensajeId'] === clave) return { ok: true, mensajeId: clave, yaAvisado: true };
-  return avisar(c, d, FN_ANULACION, TEXTO_DE_ANULACION, clave,
-    { campo: 'avisoAnulacion', accion: 'aviso_anulacion_creado' },
+  const conversacionId = pedido['conversacionId'];
+  if (typeof conversacionId !== 'string' || !ID_CONVERSACION.test(conversacionId)) return SIN_CONVERSACION;
+  const marca: Marca = { campo: 'avisoAnulacion', conteo: 'conteoAvisoAnulacion', accion: 'aviso_anulacion_creado' };
+  const claveDe = (intento: number): string => claveDeAvisoAnulacion(c.pedidoId, intento);
+  const decision = await decidir(c, FN_ANULACION, marca, conversacionId, claveDe);
+  if (decision.tipo === 'ya') return { ok: true, mensajeId: decision.mensajeId, yaAvisado: true };
+  if (decision.tipo === 'tope') { registrar('tope_de_avisos', FN_ANULACION); return { ok: false, motivo: 'tope_de_avisos', mensaje: MENSAJES_DE_AVISO.topeAnulacion }; }
+  const clave = claveDe(decision.intento);
+  return avisar(c, d, FN_ANULACION, TEXTO_DE_ANULACION, clave, marca,
     (q) => { const m = q['avisoAnulacion']; return esObjeto(m) && m['mensajeId'] === clave; },
-    (q) => q['catalogo'] === 'externo' && estadoDelPedido(q['estado']) === 'anulado');
+    (q) => q['catalogo'] === 'externo' && estadoDelPedido(q['estado']) === 'anulado', conversacionId);
 }
 
 // ---------------------------------------------------------------------------

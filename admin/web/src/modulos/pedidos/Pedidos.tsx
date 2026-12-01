@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { collection, doc, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { collection, doc, getDoc, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { useParams } from 'react-router-dom';
 import { db, funciones } from '../../core/lib/firebase';
@@ -15,7 +15,8 @@ import {
 } from './confirmar';
 import {
   avisoDeAgotadoHecho, avisoDeAnulacionHecho, leerErrorDeAviso, leerRespuestaDeAviso, puedeAvisarAgotado, puedeAvisarAnulacion,
-  textoDelEstadoDelAviso, type ResultadoDeAviso,
+  puedeReintentarAgotado, puedeReintentarAnulacion, TEXTO_AVISO_SIN_ESTADO, textoDelEstadoDelAviso,
+  type EstadoLeido, type ResultadoDeAviso,
 } from './avisos';
 
 /**
@@ -74,6 +75,9 @@ interface Pedido {
   /** Lo dejan los avisos al cliente (solo el servidor): `{en, mensajeId}`. */
   avisoAgotado?: unknown;
   avisoAnulacion?: unknown;
+  /** Cuántos avisos de cada tipo se encolaron (el tope de 3 por pedido); lo escribe el servidor. */
+  conteoAvisoAgotado?: unknown;
+  conteoAvisoAnulacion?: unknown;
   /** `wa_` + el número: de ahí sale el mensaje del aviso para mostrar su estado. */
   conversacionId?: unknown;
 }
@@ -150,15 +154,28 @@ function BotonAnular({ tenantId, pedidoId, alCambiarError }: { tenantId: string;
 /**
  * «Avisar al cliente»: el servidor arma el texto y lo encola (D1: solo el operador lo dispara; cuesta 1 mensaje). Mientras
  * corre queda deshabilitado; si el servidor no lo envía (p. ej. fuera de la ventana de 24 h) se muestra su motivo.
- * Un aviso ya hecho para este rechazo no vuelve a ofrecerse (`puedeAvisar…` lo niega) y el servidor lo vuelve a negar.
+ * Un aviso ya hecho para este rechazo no vuelve a ofrecerse (`puedeAvisar…` lo niega) salvo que su mensaje NO haya salido
+ * (`puedeReintentar…`, rótulo «Volver a avisar»), y el servidor lo vuelve a decidir. Si el servidor responde que ya estaba
+ * avisado, se lee el estado real del mensaje: nunca se dice «en cola» de algo que ya salió o falló.
  */
-function BotonAvisar({ tenantId, pedidoId, funcion }: { tenantId: string; pedidoId: string; funcion: 'avisarAgotadoAlCliente' | 'avisarAnulacionAlCliente' }) {
+function BotonAvisar({ tenantId, pedidoId, funcion, conversacionId, reintento }: {
+  tenantId: string; pedidoId: string; funcion: 'avisarAgotadoAlCliente' | 'avisarAnulacionAlCliente'; conversacionId: unknown; reintento?: boolean;
+}) {
   const [enviando, setEnviando] = useState(false);
   const [resultado, setResultado] = useState<ResultadoDeAviso | null>(null);
   const avisar = async () => {
     setEnviando(true); setResultado(null);
     try {
-      setResultado(leerRespuestaDeAviso((await httpsCallable(funciones, funcion)({ tenantId, pedidoId })).data));
+      const data = (await httpsCallable(funciones, funcion)({ tenantId, pedidoId })).data as { ok?: unknown; yaAvisado?: unknown; mensajeId?: unknown } | null;
+      let leido: EstadoLeido = 'no_leido';
+      if (data?.ok === true && data.yaAvisado !== false && typeof data.mensajeId === 'string'
+        && typeof conversacionId === 'string' && /^wa_[0-9]{8,15}$/.test(conversacionId)) {
+        try {
+          const s = await getDoc(doc(db, 'tenants', tenantId, 'conversaciones', conversacionId, 'mensajes', data.mensajeId));
+          if (s.exists()) leido = { msg: s.data() };
+        } catch { leido = 'no_leido'; }
+      }
+      setResultado(leerRespuestaDeAviso(data, leido));
     } catch (e) {
       setResultado(leerErrorDeAviso(e));
     } finally {
@@ -168,7 +185,7 @@ function BotonAvisar({ tenantId, pedidoId, funcion }: { tenantId: string; pedido
   return (
     <div className="acciones">
       <button type="button" className="btn btn-secondary" disabled={enviando} onClick={() => { void avisar(); }}>
-        {enviando ? 'Avisando…' : 'Avisar al cliente'}
+        {enviando ? 'Avisando…' : reintento ? 'Volver a avisar' : 'Avisar al cliente'}
       </button>
       {resultado && (
         <p role={resultado.tipo === 'no_salio' ? 'alert' : 'status'} className="ayuda">
@@ -179,18 +196,39 @@ function BotonAvisar({ tenantId, pedidoId, funcion }: { tenantId: string; pedido
   );
 }
 
-/** El estado del mensaje del aviso (pendiente / enviado a WhatsApp / no salió), leído del mensaje en la conversación. */
-function EstadoDelAviso({ tenantId, conversacionId, mensajeId }: { tenantId: string; conversacionId: unknown; mensajeId: string }) {
-  const [texto, setTexto] = useState<string>(() => textoDelEstadoDelAviso(null, Date.now()));
+/**
+ * El aviso al cliente de un pedido: sin aviso, el botón «Avisar al cliente»; con aviso, el estado del mensaje (pendiente /
+ * enviado a WhatsApp / no salió), leído de la conversación, y «Volver a avisar» SOLO si ese mensaje no salió y no se llegó al
+ * tope de 3. Si el estado no se puede leer se dice («No se pudo leer el estado del aviso.»): nunca «en cola».
+ */
+function AvisoAlCliente({ tenantId, p, rol, tipo }: { tenantId: string; p: Pedido; rol: string | null; tipo: 'agotado' | 'anulacion' }) {
+  const agotado = tipo === 'agotado';
+  const hecho = agotado ? avisoDeAgotadoHecho(p) : avisoDeAnulacionHecho(p);
+  const funcion = agotado ? 'avisarAgotadoAlCliente' : 'avisarAnulacionAlCliente';
+  const conversacionId = p.conversacionId;
   const valida = typeof conversacionId === 'string' && /^wa_[0-9]{8,15}$/.test(conversacionId);
+  const [leido, setLeido] = useState<EstadoLeido | 'cargando'>('cargando');
   useEffect(() => {
-    if (!valida) return;
+    setLeido('cargando');
+    if (hecho === null || !valida) return;
     return onSnapshot(
-      doc(db, 'tenants', tenantId, 'conversaciones', conversacionId as string, 'mensajes', mensajeId),
-      (s) => setTexto(textoDelEstadoDelAviso(s.exists() ? s.data() : null, Date.now())),
-      () => setTexto(textoDelEstadoDelAviso(null, Date.now())));
-  }, [tenantId, conversacionId, mensajeId, valida]);
-  return <p className="pedido-entrega">Aviso al cliente: {texto}</p>;
+      doc(db, 'tenants', tenantId, 'conversaciones', conversacionId as string, 'mensajes', hecho),
+      (s) => setLeido(s.exists() ? { msg: s.data() } : 'no_leido'),
+      () => setLeido('no_leido'));
+  }, [tenantId, conversacionId, hecho, valida]);
+  if (hecho === null) {
+    const puede = agotado ? puedeAvisarAgotado(p, rol) : puedeAvisarAnulacion(p, rol);
+    return puede ? <BotonAvisar tenantId={tenantId} pedidoId={p.id} funcion={funcion} conversacionId={conversacionId} /> : null;
+  }
+  const estado: EstadoLeido | null = !valida ? 'no_leido' : leido === 'cargando' ? null : leido;
+  const texto = estado === null ? 'Leyendo el estado…' : estado === 'no_leido' ? TEXTO_AVISO_SIN_ESTADO : textoDelEstadoDelAviso(estado.msg, Date.now());
+  const reintenta = agotado ? puedeReintentarAgotado(p, rol, estado) : puedeReintentarAnulacion(p, rol, estado);
+  return (
+    <>
+      <p className="pedido-entrega">Aviso al cliente: {texto}</p>
+      {reintenta && <BotonAvisar tenantId={tenantId} pedidoId={p.id} funcion={funcion} conversacionId={conversacionId} reintento />}
+    </>
+  );
 }
 
 /** El aviso de un error o de un rechazo guardado: mensaje, faltantes y qué hacer. */
@@ -362,18 +400,10 @@ export function Pedidos() {
                     const aviso: AvisoDeRechazo | null = rechazoDelPedido(p) ?? (p.estado === 'recibido' ? errores.get(p.id) ?? null : null);
                     return aviso ? <AvisoDelPedido aviso={aviso} /> : null;
                   })()}
-                  {(() => {
-                    const hecho = avisoDeAgotadoHecho(p);
-                    return hecho !== null ? <EstadoDelAviso tenantId={tenantId} conversacionId={p.conversacionId} mensajeId={hecho} /> : null;
-                  })()}
-                  {puedeAvisarAgotado(p, rol) && <BotonAvisar tenantId={tenantId} pedidoId={p.id} funcion="avisarAgotadoAlCliente" />}
+                  <AvisoAlCliente tenantId={tenantId} p={p} rol={rol} tipo="agotado" />
                   {puedeConfirmarse(p, rol) && <BotonConfirmar tenantId={tenantId} pedidoId={p.id} alCambiarError={cambiarError} />}
                   {puedeAnularse(p, rol) && <BotonAnular tenantId={tenantId} pedidoId={p.id} alCambiarError={cambiarError} />}
-                  {(() => {
-                    const hecho = avisoDeAnulacionHecho(p);
-                    return hecho !== null ? <EstadoDelAviso tenantId={tenantId} conversacionId={p.conversacionId} mensajeId={hecho} /> : null;
-                  })()}
-                  {puedeAvisarAnulacion(p, rol) && <BotonAvisar tenantId={tenantId} pedidoId={p.id} funcion="avisarAnulacionAlCliente" />}
+                  <AvisoAlCliente tenantId={tenantId} p={p} rol={rol} tipo="anulacion" />
                 </li>
               );
             })}
