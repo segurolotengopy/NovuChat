@@ -9,7 +9,10 @@ import { enlaceDelPedido } from './ubicacion';
 import { notaDelCliente, ROTULO_NOTA_CLIENTE } from './notaDelCliente';
 import { useSesion } from '../../core/lib/contexto';
 import { rolEn } from '../../core/lib/sesion';
-import { estaConfirmando, leerErrorDeConfirmar, puedeConfirmarse, type ResultadoDeError } from './confirmar';
+import {
+  estaAnulado, estaAnulando, estaConfirmando, leerErrorDeAnular, leerErrorDeConfirmar, puedeAnularse, puedeConfirmarse,
+  rechazoDelPedido, TEXTO_CONFIRMAR_ANULACION, type AvisoDeRechazo, type ResultadoDeError,
+} from './confirmar';
 
 /**
  * =============================================================================
@@ -62,7 +65,13 @@ interface Pedido {
   origen?: unknown;
   /** `'externo'`: las líneas vienen de NovuTienda (B5). */
   catalogo?: unknown;
+  /** Lo deja el servidor ante un 409 definitivo de NovuTienda; se muestra aunque el botón se desmonte. */
+  ultimoRechazo?: unknown;
 }
+
+/** Los errores de las acciones por `pedidoId`: viven en `Pedidos()`, no en el botón, que se desmonta al cambiar el estado. */
+type ErroresPorPedido = ReadonlyMap<string, ResultadoDeError>;
+type CambiarError = (pedidoId: string, error: ResultadoDeError | null) => void;
 
 const ENTREGA: Record<string, string> = {
   envio: '🛵 Enviar a domicilio', // lo que guarda el catálogo web
@@ -84,15 +93,15 @@ function detalleDelItem(i: ItemPedido): string {
  * pasa el pedido a `confirmado` (la lista se actualiza sola por el `onSnapshot`). Si NovuTienda no tiene
  * stock, el pedido NO cambia y acá se listan los faltantes.
  */
-function BotonConfirmar({ tenantId, pedidoId }: { tenantId: string; pedidoId: string }) {
+function BotonConfirmar({ tenantId, pedidoId, alCambiarError }: { tenantId: string; pedidoId: string; alCambiarError: CambiarError }) {
   const [enviando, setEnviando] = useState(false);
-  const [fallo, setFallo] = useState<ResultadoDeError | null>(null);
   const confirmar = async () => {
-    setEnviando(true); setFallo(null);
+    setEnviando(true); alCambiarError(pedidoId, null);
     try {
       await httpsCallable(funciones, 'confirmarPedidoExterno')({ tenantId, pedidoId });
     } catch (e) {
-      setFallo(leerErrorDeConfirmar(e));
+      // El error sube al padre: si el pedido cambia de estado, este botón se desmonta y un estado local se perdería.
+      alCambiarError(pedidoId, leerErrorDeConfirmar(e));
     } finally {
       setEnviando(false);
     }
@@ -102,22 +111,50 @@ function BotonConfirmar({ tenantId, pedidoId }: { tenantId: string; pedidoId: st
       <button type="button" className="btn btn-primary" disabled={enviando} onClick={() => { void confirmar(); }}>
         {enviando ? 'Confirmando…' : 'Confirmar'}
       </button>
-      {fallo && (
-        <div role="alert" className="pedido-nota">
-          <p><TextoSeguro valor={fallo.mensaje} maxLargo={200} /></p>
-          {fallo.faltantes.length > 0 && (
-            <ul>
-              {fallo.faltantes.map((f) => (
-                <li key={f.productoId}>
-                  <TextoSeguro valor={f.nombre} maxLargo={80} />
-                  {f.solicitado !== undefined && <> · pedido: {f.solicitado}</>}
-                  {f.disponible !== undefined && <> · disponible: {f.disponible}</>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+    </div>
+  );
+}
+
+/** «Anular pedido»: pide confirmación; solo el administrador lo ve. El error va al mapa del padre. */
+function BotonAnular({ tenantId, pedidoId, alCambiarError }: { tenantId: string; pedidoId: string; alCambiarError: CambiarError }) {
+  const [enviando, setEnviando] = useState(false);
+  const anular = async () => {
+    if (!window.confirm(TEXTO_CONFIRMAR_ANULACION)) return;
+    setEnviando(true); alCambiarError(pedidoId, null);
+    try {
+      await httpsCallable(funciones, 'anularPedidoExterno')({ tenantId, pedidoId });
+    } catch (e) {
+      alCambiarError(pedidoId, leerErrorDeAnular(e));
+    } finally {
+      setEnviando(false);
+    }
+  };
+  return (
+    <div className="acciones">
+      <button type="button" className="btn btn-secondary" disabled={enviando} onClick={() => { void anular(); }}>
+        {enviando ? 'Anulando…' : 'Anular pedido'}
+      </button>
+    </div>
+  );
+}
+
+/** El aviso de un error o de un rechazo guardado: mensaje, faltantes y qué hacer. */
+function AvisoDelPedido({ aviso }: { aviso: AvisoDeRechazo }) {
+  return (
+    <div role="alert" className="pedido-nota">
+      <p><TextoSeguro valor={aviso.mensaje} maxLargo={200} /></p>
+      {aviso.faltantes.length > 0 && (
+        <ul>
+          {aviso.faltantes.map((f) => (
+            <li key={f.productoId}>
+              <TextoSeguro valor={f.nombre} maxLargo={80} />
+              {f.solicitado !== undefined && <> · pedido: {f.solicitado}</>}
+              {f.disponible !== undefined && <> · disponible: {f.disponible}</>}
+            </li>
+          ))}
+        </ul>
       )}
+      {aviso.queHacer && <p>{aviso.queHacer}</p>}
     </div>
   );
 }
@@ -128,6 +165,12 @@ export function Pedidos() {
   const rol = rolEn(permisos, tenantId);
   const [pedidos, setPedidos] = useState<Pedido[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [errores, setErrores] = useState<ErroresPorPedido>(new Map());
+  const cambiarError: CambiarError = (pedidoId, e) => setErrores((previo) => {
+    const siguiente = new Map(previo);
+    if (e === null) siguiente.delete(pedidoId); else siguiente.set(pedidoId, e);
+    return siguiente;
+  });
 
   useEffect(() => {
     if (!tenantId) return;
@@ -256,7 +299,16 @@ export function Pedidos() {
                   )}
                   {p.catalogo === 'externo' && p.estado === 'confirmado' && <p className="pedido-entrega">Confirmado</p>}
                   {estaConfirmando(p) && <p className="pedido-entrega">Confirmando…</p>}
-                  {puedeConfirmarse(p, rol) && <BotonConfirmar tenantId={tenantId} pedidoId={p.id} />}
+                  {estaAnulando(p) && <p className="pedido-entrega">Anulando…</p>}
+                  {estaAnulado(p) && <p className="pedido-entrega">Anulado</p>}
+                  {/* El aviso sale del rechazo guardado en el pedido (trae «Qué hacer») o, si no hay, del mapa del padre (error pasajero).
+                      El del mapa vale solo mientras el pedido sigue «recibido»: si otro operador lo confirma o anula, no queda un aviso viejo. */}
+                  {(() => {
+                    const aviso: AvisoDeRechazo | null = rechazoDelPedido(p) ?? (p.estado === 'recibido' ? errores.get(p.id) ?? null : null);
+                    return aviso ? <AvisoDelPedido aviso={aviso} /> : null;
+                  })()}
+                  {puedeConfirmarse(p, rol) && <BotonConfirmar tenantId={tenantId} pedidoId={p.id} alCambiarError={cambiarError} />}
+                  {puedeAnularse(p, rol) && <BotonAnular tenantId={tenantId} pedidoId={p.id} alCambiarError={cambiarError} />}
                 </li>
               );
             })}

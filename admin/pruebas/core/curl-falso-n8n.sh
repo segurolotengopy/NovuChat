@@ -35,7 +35,7 @@ FLUJO_POR_DEFECTO='{"id":"7","name":"Flujo de prueba","active":false,"nodes":[],
 LISTA_VACIA='{"data":[]}'
 ruta="${url#*/api/v1}"; ruta="${ruta%%\?*}"
 case "$metodo $ruta" in
-  "POST /workflows/"*/activate)   cuerpo='{"id":"7","name":"Flujo de prueba","active":true}' ;;
+  "POST /workflows/"*/activate)   cuerpo='{"id":"7","name":"Flujo de prueba","active":true}'; codigo="${CODIGO_ACTIVAR:-200}" ;;
   "POST /workflows/"*/deactivate) cuerpo='{"id":"7","name":"Flujo de prueba","active":false}' ;;
   "POST /workflows")              cuerpo='{"id":"99","name":"Flujo de prueba","active":false,"nodes":[]}' ;;
   "PUT /workflows/"*)             cuerpo="${RESPUESTA_FLUJO:-$FLUJO_POR_DEFECTO}" ;;

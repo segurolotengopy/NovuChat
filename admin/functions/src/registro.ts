@@ -326,7 +326,8 @@ export const REGISTRO = [
     // `pedidos` desde el carrito; hoy vive en `catalogoWeb.ts`, que F2 parte.
     // `reclamarRescates`: rescate de 22 h (decide y marca; el envío es de un flujo de n8n).
     // `confirmarPedidoExterno`: «Confirmar» de un pedido de catálogo externo (llamada firmada a NovuTienda, B5b).
-    functions: ['checkoutCatalogo', 'reclamarRescates', 'confirmarPedidoExterno'],
+    // `anularPedidoExterno`: «Anular pedido» de un pedido externo confirmado (llamada firmada a NovuTienda; solo el administrador).
+    functions: ['checkoutCatalogo', 'reclamarRescates', 'confirmarPedidoExterno', 'anularPedidoExterno'],
     flujosProgramados: [],
     ganchos: ['despuesDelTurno', 'alCierre'],
     mensajes: 0,
