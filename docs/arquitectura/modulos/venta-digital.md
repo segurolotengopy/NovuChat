@@ -65,3 +65,16 @@ Lo que no está en esta lista no bloquea ese PR. La Etapa 1 va encima de la 1b (
 7c. `admin/pruebas/core/referencias-de-nodos.test.ts`: para Walisuma, la guardia exige que `construir-venta.mjs` importe `core/sin-agente/referencias.mjs` y que `walisuma/construir.mjs` importe el armador, sin copiar la función ni su expresión. Casa Bermejo sigue importándola directo. La contraprueba es negada (pedido de la dueña del core, revisión del #1196, ronda 1).
 8. La plantilla del flujo sigue siendo por cliente (12 de 36 nodos difieren y las conexiones también); la plantilla BASE común es la meta de la Etapa 7.
 9. 0 mensajes por conversación agregados o quitados; 0 cambios de conducta.
+
+### 2: datos del comercio (30/11/2026)
+
+Lo que no está en esta lista no bloquea ese PR. La Etapa 2 va sobre el armador común (Etapa 1) y reusa la pieza B0 (`Flujos/src/core/datos/datos-del-tenant.mjs`): no hay lector propio.
+
+1. Salen del código de Walisuma a `admin/scripts/datos/walisuma/config-base.json` (formato B0), y se escriben en «Config base» por el lector común: `promptVoz` (la guía de voz y el prompt), `palabrasCatalogo`, `textos` (los textos fijos de usted, el saludo mínimo y el fuera de horario), `derivacionIntros` (las intros por motivo), `motivosAviso`, `frasesProhibidasVoz`, `palabrasNoNombre`, `palabraSinPrecio` y `botonDerivacion` (el rótulo del botón y sus frases de respaldo). Lo que ya vive en `walisuma.json` (horario, tiendas, coordenadas, modos de entrega, umbral) no se duplica: sigue allí.
+2. El manifiesto de `Flujos/clientes/walisuma/construir.mjs` declara `datosDelTenant` con esas claves; el armador común acepta la opción (opcional: los demás clientes no la declaran y su armado no cambia).
+3. La red de paridad sale en 0 diferencias, sin tocar el sha256 de la copia congelada ni el comparador. La afirmación temporal de la sección 1 de `paridad.test.ts` pasa a «el AHORA difiere de la copia congelada solo en lo que esta etapa declara» (estricta y con contraprueba negada).
+4. Ningún bloque de texto fijo del comercio queda como constante en `Flujos/clientes/walisuma/src`: una prueba nueva (`datos.test.ts`) comprueba, negando, que cada valor movido ya no aparece en `src/`. Lo que sigue en código y por qué se declara en el informe del PR (frases que se arman con interpolación de montos, nombres o códigos, y las regexp de lógica de ciudades, que son comportamiento y no dato).
+5. El tope de `walisuma` en `docs/arquitectura/codigo-propio.json` baja al valor que mide `codigo-propio.test.ts`.
+6. El sha256 de los demás JSON de `Flujos/` no cambia: solo cambian `walisuma.json` y `walisuma.prueba.json`. `Flujos/clientes/casa-bermejo/` no cambia ni un byte; los verificadores de casa-bermejo, agenda-minima, novuchat y venta-minima salen en 0.
+7. Pruebas de Walisuma, `venta-digital`, `codigo-propio`, `nucleo-comun`, `nombres-unicos`, `expresiones-n8n`, `frontera`, `ensamblador`, `referencias-de-nodos` y `registro` en verde, y las pruebas puras completas.
+8. 0 mensajes por conversación agregados o quitados; 0 cambios de conducta (ningún texto que vea el cliente cambia). No requiere etiqueta (solo cambian flujos, datos y documentación).
