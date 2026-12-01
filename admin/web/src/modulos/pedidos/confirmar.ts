@@ -48,8 +48,8 @@ export function leerErrorDeConfirmar(e: unknown): ResultadoDeError {
 // ---------------------------------------------------------------------------
 
 export const TEXTO_SIN_STOCK = 'NovuTienda no tiene stock suficiente para este pedido.';
-/** Lo que el operador hace ante un rechazo por stock. Nunca promete un aviso al cliente: eso no existe en esta pantalla. */
-export const QUE_HACER_SIN_STOCK = 'Qué hacer: reponga el stock en NovuTienda y vuelva a pulsar «Confirmar».';
+/** Lo que el operador hace ante un rechazo por stock. «Avisar al cliente» existe (PR-B): el botón sale junto a este aviso. */
+export const QUE_HACER_SIN_STOCK = 'Qué hacer: reponga el stock en NovuTienda y vuelva a pulsar «Confirmar», o avise al cliente.';
 const TEXTO_INVENTARIO = 'NovuTienda no pudo descontar el inventario de este pedido. Avise a NovuChat.';
 const TEXTO_ANULADO_EN_TIENDA = 'Este pedido fue anulado en la tienda: no se puede confirmar.';
 

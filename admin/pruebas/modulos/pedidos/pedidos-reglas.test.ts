@@ -71,6 +71,14 @@ describe('el navegador NO escribe estados ni rechazos de pedidos', () => {
       const d = await getDoc(doc(adminA(), ruta(A, 'wa_ext-2')));
       expect(d.get('ultimoRechazo')).toBeUndefined();
     });
+    it(`el ${quien} NO puede escribir avisoAgotado ni avisoAnulacion (PR-B: las marcas de «Avisar al cliente» son del servidor)`, async () => {
+      const marca = { en: ahora(), mensajeId: 'aviso-agotado-ped-a-1' };
+      await assertFails(updateDoc(doc(cliente(), ruta(A, 'wa_ext-2')), { avisoAgotado: marca }));
+      await assertFails(updateDoc(doc(cliente(), ruta(A, 'wa_ext-1')), { avisoAnulacion: marca }));
+      await assertFails(setDoc(doc(cliente(), ruta(A, 'wa_nuevo-b')), { catalogo: 'externo', estado: 'anulado', avisoAnulacion: marca }));
+      expect((await getDoc(doc(adminA(), ruta(A, 'wa_ext-2')))).get('avisoAgotado')).toBeUndefined();
+      expect((await getDoc(doc(adminA(), ruta(A, 'wa_ext-1')))).get('avisoAnulacion')).toBeUndefined();
+    });
     it(`el ${quien} NO puede borrar el rechazo ni crear un pedido ya anulado`, async () => {
       await entorno.withSecurityRulesDisabled(async (ctx) => {
         await setDoc(doc(ctx.firestore(), ruta(A, 'wa_ext-3')), { catalogo: 'externo', estado: 'recibido', ultimoRechazo: { en: ahora(), motivo: 'inventario_rechazo' } });

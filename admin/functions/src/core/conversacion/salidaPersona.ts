@@ -110,6 +110,18 @@ export const AUTORES_DE_PLANTILLA = ['persona', 'campana'] as const;
 export type AutorDePlantilla = (typeof AUTORES_DE_PLANTILLA)[number];
 export const esAutorDePlantilla = (v: unknown): v is AutorDePlantilla =>
   typeof v === 'string' && (AUTORES_DE_PLANTILLA as readonly string[]).includes(v);
+/**
+ * Los autores que pueden estar en la cola de «Salida de persona»: la persona, la campaña (solo plantilla) y el SISTEMA
+ * (B1, 30/11/2026: un aviso del servidor al cliente, p. ej. el de un pedido agotado). El sistema es SOLO `tipo: 'text'`
+ * (la plantilla fija de Meta para fuera de ventana, D3, queda pendiente); lo crea únicamente la Function con el SDK Admin
+ * (`encolarMensajeDelSistema`): las reglas de Firestore prohíben `autor` a cualquier cliente.
+ */
+export const AUTORES_DE_COLA = ['persona', 'campana', 'sistema'] as const;
+export type AutorDeCola = (typeof AUTORES_DE_COLA)[number];
+/** ¿Este autor y este tipo forman un mensaje que la cola puede entregar y confirmar? */
+export const esMensajeDeCola = (autor: unknown, tipo: unknown): boolean =>
+  autor === 'sistema' ? tipo === 'text'
+    : esAutorDePlantilla(autor) && !(autor === 'campana' && tipo !== 'plantilla');
 /** El payload de una respuesta rápida: 1 a 128 caracteres, sin espacios (Meta devuelve este texto al tocarla). */
 export const PAYLOAD_DE_BOTON = /^[A-Za-z0-9:_-]{1,128}$/;
 /** Cuántos botones de respuesta rápida lleva una plantilla de campaña, como máximo. */

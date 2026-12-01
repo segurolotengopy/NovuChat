@@ -45,7 +45,7 @@ import { ID_COMERCIO } from './acceso.js';
 import { CAMPANA_ID } from './bajas.js';
 import { cambiosDeCampana, cuentaDeTransicion, leerConfigCampana, quitarPunteroSiPausada, refCampana, refConfigCampana } from './salidaCampana.js';
 import {
-  CLAVE_DE_ENVIO, CODIGO_DE_ENVIO, ID_META, esAutorDePlantilla, liberarRetomada, refTopesDeRetomar, sumarMensajePersona, sumarPlantillaCampana, sumarPlantillaPersona,
+  CLAVE_DE_ENVIO, CODIGO_DE_ENVIO, ID_META, esMensajeDeCola, liberarRetomada, refTopesDeRetomar, sumarMensajePersona, sumarPlantillaCampana, sumarPlantillaPersona,
 } from './salidaPersona.js';
 import { ID_CONVERSACION } from './turno.js';
 
@@ -101,7 +101,7 @@ export async function confirmarSalida(
       ? await tx.getAll(db.doc(`tenants/${tenantId}/conversaciones/${c.conversacionId}`), refTopesDeRetomar(db, tenantId))
       : [null, null];
     if (!s.exists || s.get('tenantId') !== tenantId || s.get('direccion') !== 'saliente'
-        || !esAutorDePlantilla(s.get('autor')) || (s.get('autor') === 'campana' && s.get('tipo') !== 'plantilla')) {
+        || !esMensajeDeCola(s.get('autor'), s.get('tipo'))) {
       return { codigo: 404 };
     }
     const de: unknown = s.get('phoneNumberId');

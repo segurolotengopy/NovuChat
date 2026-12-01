@@ -61,7 +61,7 @@ import { ID_COMERCIO } from './acceso.js';
 import { CAMPANA_ID } from './bajas.js';
 import { cambiosDeCampana, cuentaDeTransicion, leerConfigCampana, materializarCampana, quitarPunteroSiPausada, refCampana, refConfigCampana } from './salidaCampana.js';
 import {
-  CODIGO_CADUCADO, CODIGO_FUERA_DE_COLA, ENVIANDO_MAXIMO_MS, MAXIMO_POR_RECLAMO, PENDIENTE_MAXIMO_MS, IDIOMA_DE_PLANTILLA, NOMBRE_DE_PLANTILLA, PARAMETROS_MAXIMOS, canalDeSalidaDe, esAutorDePlantilla, type BotonDePlantilla, claveReleDe, liberarRetomada, parametroDePlantillaValido, refTopesDeRetomar,
+  CODIGO_CADUCADO, CODIGO_FUERA_DE_COLA, ENVIANDO_MAXIMO_MS, MAXIMO_POR_RECLAMO, PENDIENTE_MAXIMO_MS, IDIOMA_DE_PLANTILLA, NOMBRE_DE_PLANTILLA, PARAMETROS_MAXIMOS, canalDeSalidaDe, esMensajeDeCola, type BotonDePlantilla, claveReleDe, liberarRetomada, parametroDePlantillaValido, refTopesDeRetomar,
   sumarMensajePersona, sumarPlantillaCampana, sumarPlantillaPersona, type CanalDeSalida,
 } from './salidaPersona.js';
 import { milisegundosDeMomento, ventanaDeMetaAbierta } from './turno.js';
@@ -161,7 +161,7 @@ export async function reclamarSalida(
       const meta = esAdjunto && typeof objeto === 'string' && objeto.length > 0
         ? await tx.get(db.doc(`tenants/${tenantId}/mediosEnviados/${objeto}`)) : null;
       if (!s.exists || s.get('tenantId') !== tenantId || s.get('direccion') !== 'saliente'
-          || !esAutorDePlantilla(s.get('autor')) || (s.get('autor') === 'campana' && tipoDelMensaje !== 'plantilla')) return 'nada';
+          || !esMensajeDeCola(s.get('autor'), tipoDelMensaje)) return 'nada';
       const esCampana = s.get('autor') === 'campana';
       const estado: unknown = s.get('estadoEnvio');
       // Una plantilla `pendiente` puede caducar abajo: su cupo se devuelve en la misma transacción (lectura antes de escribir).
