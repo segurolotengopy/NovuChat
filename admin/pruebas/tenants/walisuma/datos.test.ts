@@ -30,6 +30,8 @@ function textosDe(v: unknown): string[] {
   return [];
 }
 const TEXTOS = textosDe(DATOS);
+/** Cómo se ve un texto dentro de un literal de comillas simples del código: barra invertida y comilla simple, escapadas. Solo se usa para BUSCAR. */
+const comoLiteralSimple = (t: string): string => t.replace(/[\\']/g, (m) => `\\${m}`);
 
 describe('Etapa 2 · los datos del comercio de Walisuma', () => {
   it('el manifiesto declara las claves y el archivo trae exactamente esas (el lector común las valida: sin teléfonos, sin marcadores, sin claves reservadas)', () => {
@@ -45,11 +47,11 @@ describe('Etapa 2 · los datos del comercio de Walisuma', () => {
   });
   it('control: el método de búsqueda encuentra esos textos en el código de ANTES (si no los hallara, la prueba de abajo pasaría en vacío)', () => {
     expect(TEXTOS.length).toBeGreaterThan(60);
-    const hallados = TEXTOS.filter((t) => CODIGO_CONGELADO.includes(t.replace(/'/g, "\\'")) || CODIGO_CONGELADO.includes(t));
+    const hallados = TEXTOS.filter((t) => CODIGO_CONGELADO.includes(comoLiteralSimple(t)) || CODIGO_CONGELADO.includes(t));
     expect(hallados.length / TEXTOS.length).toBeGreaterThan(0.95);
   });
   it('NEGADO: ningún texto movido queda en `Flujos/clientes/walisuma/src`', () => {
-    const quedan = TEXTOS.filter((t) => SRC.includes(t) || SRC.includes(t.replace(/'/g, "\\'")));
+    const quedan = TEXTOS.filter((t) => SRC.includes(t) || SRC.includes(comoLiteralSimple(t)));
     expect(quedan).toEqual([]);
   });
   it('NEGADO: `src` no define más los bloques de datos como constantes (queda solo el literal de comparación con la puerta común)', () => {
@@ -99,8 +101,10 @@ describe('Etapa 2 · un dato que falte no produce «undefined» hacia el cliente
     expect(lecturasSinDato(LECTURAS, d)).toContain('campo:palabraSinPrecio.singular');
   });
   /** `wl.js` en un contexto vacío, con `cnPrimero('Config base')` que devuelve lo dado. */
+  // Los datos entran por el contexto (`__CONFIG_BASE__`), nunca pegados como texto dentro del código que se evalúa.
   const cargar = (base: Record<string, string> | null): Record<string, (...a: unknown[]) => unknown> =>
-    vm.runInNewContext(`function cnPrimero(n) { return n === 'Config base' ? ${JSON.stringify(base)} : null; }\n${leerFuentes([join(CARPETA, 'src/lib/wl.js')])}\n({ wlDato, wlTextoFijo, wlIntro, wlCampo });`, Object.create(null)) as Record<string, (...a: unknown[]) => unknown>;
+    vm.runInNewContext(`function cnPrimero(n) { return n === 'Config base' ? __CONFIG_BASE__ : null; }\n${leerFuentes([join(CARPETA, 'src/lib/wl.js')])}\n({ wlDato, wlTextoFijo, wlIntro, wlCampo });`,
+      Object.assign(Object.create(null) as Record<string, unknown>, { __CONFIG_BASE__: base })) as Record<string, (...a: unknown[]) => unknown>;
   it('en ejecución: con los datos, las lecturas devuelven el texto; sin «Config base» o con una clave vacía, lanzan error', () => {
     const ok = cargar(configBaseDeLosDatos());
     expect(ok['wlTextoFijo']!('saludo')).toBe((DATOS['textos'] as J)['saludo']);

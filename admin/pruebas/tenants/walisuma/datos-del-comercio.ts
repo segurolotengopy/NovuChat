@@ -17,6 +17,8 @@ export function configBaseDeLosDatos(): Record<string, string> {
 
 /** Como `cargarFuente`, con un `cnPrimero('Config base')` que trae los datos del comercio. */
 export function cargarFuenteConDatos<T = Record<string, unknown>>(rutas: string[], nombres: string[]): T {
-  const preludio = `function cnPrimero(nombre) { return nombre === 'Config base' ? ${JSON.stringify(configBaseDeLosDatos())} : null; }`;
-  return vm.runInNewContext(`${preludio}\n${leerFuentes(rutas)}\n({ ${nombres.join(', ')} });`, Object.create(null)) as T;
+  // Los datos entran por el contexto (`__CONFIG_BASE__`), nunca pegados como texto dentro del código que se evalúa.
+  const preludio = "function cnPrimero(nombre) { return nombre === 'Config base' ? __CONFIG_BASE__ : null; }";
+  const contexto = Object.assign(Object.create(null) as Record<string, unknown>, { __CONFIG_BASE__: configBaseDeLosDatos() });
+  return vm.runInNewContext(`${preludio}\n${leerFuentes(rutas)}\n({ ${nombres.join(', ')} });`, contexto) as T;
 }
