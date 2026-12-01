@@ -94,6 +94,39 @@ function crmActivo(c) {
 const crmTituloValido = (t) => typeof t === 'string' && t.trim() === t && t.length >= 1 && t.length <= 60 && !/^[=+\-@]/.test(t);
 const crmLetraValida = (l) => typeof l === 'string' && /^[A-Z]$/.test(l);
 
+const CRM_CAMPANA_COLUMNAS = ['fechaEnvio', 'resultado', 'fechaRespuesta', 'nombre'];
+const CRM_CAMPANA_RESULTADOS = ['si', 'no', 'sinRespuesta', 'pendiente', 'rechazado'];
+const CRM_CAMPANA_NO_ENVIADO = ['invalido', 'cerrada', 'fechaIlegible', 'prueba', 'baja', 'bloqueada', 'noContactar', 'riesgo', 'fueraDeVentana', 'sinConversacion', 'otraLinea', 'reciente', 'omitido'];
+const crmObjeto = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+// Valida `crm.campanaSaliente`; devuelve los errores y deja en `letras` las de sus columnas. `usa` es el registrador de letras y titulos del mapa.
+function crmValidarCampanaSaliente(c, usa, letras) {
+  const e = [];
+  if (!crmObjeto(c)) return ['campanaSaliente debe ser un objeto'];
+  for (const k of Object.keys(c)) if (k !== 'columnas' && k !== 'resultados') e.push('campanaSaliente.' + k + ' no es un campo valido');
+  if (!crmObjeto(c.columnas)) e.push('campanaSaliente.columnas debe ser un objeto');
+  else {
+    for (const k of Object.keys(c.columnas)) if (CRM_CAMPANA_COLUMNAS.indexOf(k) < 0) e.push('campanaSaliente.columnas.' + k + ' no es una columna de campana');
+    for (const k of CRM_CAMPANA_COLUMNAS) {
+      const col = c.columnas[k];
+      if (!crmObjeto(col)) { e.push('falta campanaSaliente.columnas.' + k); continue; }
+      usa(col.letra, col.titulo, 'campanaSaliente.columnas.' + k);
+      if (crmLetraValida(col.letra)) letras.push(col.letra);
+    }
+  }
+  if (!crmObjeto(c.resultados)) { e.push('campanaSaliente.resultados debe ser un objeto'); return e; }
+  const r = c.resultados;
+  for (const k of Object.keys(r)) if (CRM_CAMPANA_RESULTADOS.indexOf(k) < 0 && k !== 'noEnviado') e.push('campanaSaliente.resultados.' + k + ' no es un resultado');
+  for (const k of CRM_CAMPANA_RESULTADOS) if (!crmTituloValido(r[k])) e.push('campanaSaliente.resultados.' + k + ' no es un texto valido (1 a 60 caracteres, sin empezar por = + - @)');
+  if (r.noEnviado !== undefined) {
+    if (!crmObjeto(r.noEnviado)) e.push('campanaSaliente.resultados.noEnviado debe ser un objeto');
+    else for (const k of Object.keys(r.noEnviado)) {
+      if (CRM_CAMPANA_NO_ENVIADO.indexOf(k) < 0) e.push('campanaSaliente.resultados.noEnviado.' + k + ' no es un motivo');
+      else if (!crmTituloValido(r.noEnviado[k])) e.push('campanaSaliente.resultados.noEnviado.' + k + ' no es un texto valido');
+    }
+  }
+  return e;
+}
+
 // Valida el mapa de columnas del tenant: devuelve la lista de errores (vacia = valido).
 function crmValidarMapa(m) {
   const e = [];
@@ -140,12 +173,16 @@ function crmValidarMapa(m) {
     }
     for (const k of Object.keys(eq)) if (CRM_CAMPOS_EQUIPO.indexOf(k) < 0) e.push('equipo.' + k + ' no es un campo del equipo');
   }
+  // CAMPANA SALIENTE (opcional): 4 columnas fijas para la ULTIMA campana (fecha de envio, resultado, fecha de respuesta, nombre) y los textos de cada resultado.
+  // Son del equipo/consola, nunca del bot en el contrato de columnas (`bot: false`): el chat solo escribe P y Q de las filas que ya existen.
+  const letrasCampana = [];
+  if (m.campanaSaliente !== undefined) e.push(...crmValidarCampanaSaliente(m.campanaSaliente, usa, letrasCampana));
   const ex = m.extrasDelEquipo !== undefined && m.extrasDelEquipo !== null ? m.extrasDelEquipo : {};
   if (typeof ex !== 'object' || Array.isArray(ex)) e.push('extrasDelEquipo debe ser un objeto letra -> titulo');
   else for (const l of Object.keys(ex)) { usa(l, ex[l], 'extrasDelEquipo.' + l); if (crmLetraValida(l)) letrasEquipo.push(l); }
   // Las columnas del bot ya no son contiguas (las del equipo quedan en medio): el bot solo escribe las letras de sus campos (una letra no tiene dos
   // dueños: `usa` lo comprueba) y lo que se LEE es A..ultima letra del mapa, sin huecos, para poder comparar los encabezados letra por letra.
-  const todas = letrasBot.concat(letrasEquipo);
+  const todas = letrasBot.concat(letrasEquipo, letrasCampana);
   if (todas.length) {
     const ultima = todas.slice().sort().pop();
     for (let c = 65; c <= ultima.charCodeAt(0); c++) {
@@ -243,6 +280,9 @@ function crmLetrasDeclaradas(mapa) {
   for (const k of Object.keys(mapa.columnas)) porLetra[mapa.columnas[k].letra] = { titulo: mapa.columnas[k].titulo, bot: true };
   for (const k of Object.keys(mapa.equipo || {})) if (mapa.equipo[k]) porLetra[mapa.equipo[k].letra] = { titulo: mapa.equipo[k].titulo, bot: false };
   for (const l of Object.keys(mapa.extrasDelEquipo || {})) porLetra[l] = { titulo: mapa.extrasDelEquipo[l], bot: false };
+  // Las columnas de campana saliente (opcionales) son de la consola y del equipo, no del bot: `bot: false` (quedan en la cola, nunca en el rango que se lee).
+  const cs = mapa.campanaSaliente && mapa.campanaSaliente.columnas;
+  if (cs) for (const k of Object.keys(cs)) porLetra[cs[k].letra] = { titulo: cs[k].titulo, bot: false };
   return porLetra;
 }
 function crmEncabezadosEsperados(mapa) {
@@ -339,6 +379,26 @@ function crmDecidirFila(a) {
     if (fallo) return nada(i, 'no_leida: ' + crmPorque(fallo.error ?? fallo.json.error));
     if (faltan.length) return nada(i, faltan[0] === CRM_COLUMNAS_DE_MAS ? 'encabezados_distintos: columnas de más en la fila ' + mapa.filaEncabezados
       : 'encabezados_distintos: la fila ' + mapa.filaEncabezados + ' no tiene «' + faltan[0] + '»');
+    // RESPUESTA A LA CAMPANA SALIENTE (opcional; solo con el bloque `campanaSaliente` del mapa y la senal CONFIRMADA por el servidor: `p.campanaResultado` 'si' o 'no').
+    // Escribe «Campana: resultado» y «Campana: fecha de respuesta» en TODAS las filas del telefono (un item extra por fila, `veredictoPlanilla: 'campana'`). `soloCampana`
+    // (el «No», o un «Si» que no abrio fila) NUNCA agrega una fila: sin filas del telefono no escribe nada.
+    const cs = mapa.campanaSaliente;
+    const senalCampana = cs && (p.campanaResultado === 'si' || p.campanaResultado === 'no') ? p.campanaResultado : '';
+    const filasDelTelefono = coincidencias.filter((f) => crmDigitos(f[T('telefono')]) === p.telefono);
+    const itemsCampana = () => {
+      if (!senalCampana) return;
+      const respuesta = crmFechaHoraLaPaz(crmMsValido(p.campanaRespuestaMs) ?? a.ahoraMs);
+      for (const f of filasDelTelefono) {
+        const celdas = { [cs.columnas.resultado.titulo]: crmSeguro(cs.resultados[senalCampana]) };
+        if (respuesta) celdas[cs.columnas.fechaRespuesta.titulo] = respuesta;
+        out.push({ json: { accionPlanilla: 'actualizar', veredictoPlanilla: 'campana', row_number: Number(f.row_number) + DESFASE, ...celdas }, pairedItem: { item: i } });
+      }
+    };
+    if (p.soloCampana === true) {
+      if (!senalCampana) return nada(i, 'campana_no_declarada');
+      if (!filasDelTelefono.length) return nada(i, 'campana_sin_fila');
+      return itemsCampana();
+    }
     // UNA FILA POR CONVERSACION: si la fila mas reciente del telefono es de esta conversacion (ver `crmMismaConversacion`) se actualiza; si no, se crea una NUEVA.
     // Sin `conversacionDesdeMs` (la ingesta no respondio) se actualiza la mas reciente SIN crear. `nuevoContacto` (la regla de 48 h) se ignora.
     // Excepcion: cancelar o reprogramar una cita (hechos verificados) actualiza la fila mas reciente SOLO en «Agendo» y «Fecha y hora de la cita» si es de otra conversacion:
@@ -435,8 +495,9 @@ function crmDecidirFila(a) {
         const otras = Object.keys(celdas).some((k) => k !== T('ultimaInteraccion') && !(mapeado('ventana24h') && k === T('ventana24h')));
         if (!otras && previa !== null && ultimaMs !== null && ultimaMs - previa < 3600 * 1000) { delete celdas[T('ultimaInteraccion')]; if (mapeado('ventana24h')) delete celdas[T('ventana24h')]; }
       }
-      if (!Object.keys(celdas).length) return nada(i, 'sin_cambios');
+      if (!Object.keys(celdas).length) { nada(i, 'sin_cambios'); itemsCampana(); return; }
       out.push({ json: { accionPlanilla: 'actualizar', veredictoPlanilla: 'actualizar', row_number: Number(actual.row_number) + DESFASE, ...celdas }, pairedItem: { item: i } });
+      itemsCampana();
       return;
     }
 
@@ -470,7 +531,14 @@ function crmDecidirFila(a) {
     // reconocida por texto. Nunca pisa una celda del equipo (la fila existente no se toca); sin columna declarada no se escribe nada ni falla.
     if (mapeado('idCampana') && !minima && (p.adId || p.campanaId)) fila[T('idCampana')] = crmNeutralizarTexto(p.adId ? p.adId : p.campanaId, 60);
     if (mapa.alCrear.estado !== undefined && mapa.equipo.estado) fila[mapa.equipo.estado.titulo] = minima ? CRM_ESTADO_MINIMA : mapa.alCrear.estado;
+    // La respuesta a la campana tambien queda en la fila NUEVA («Campana: resultado» y su fecha; `Agregar fila` ignora una columna que la hoja aun no tenga) y en las anteriores del telefono.
+    if (senalCampana) {
+      fila[cs.columnas.resultado.titulo] = crmSeguro(cs.resultados[senalCampana]);
+      const respuesta = crmFechaHoraLaPaz(crmMsValido(p.campanaRespuestaMs) ?? a.ahoraMs);
+      if (respuesta) fila[cs.columnas.fechaRespuesta.titulo] = crmComoTexto(respuesta);
+    }
     out.push({ json: fila, pairedItem: { item: i } });
+    itemsCampana();
   });
   return out;
 }

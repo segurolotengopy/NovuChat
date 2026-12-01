@@ -23,6 +23,17 @@ if (!crmActivo(crmSanearConfig(crmCfg))) return [];
 // El ancla se acota a [ahora - 24 h - 5 min, ahora + 5 min]; fuera de ahi o ilegible = null: el modulo actualiza la fila mas reciente SIN crear.
 let desdeMs = null;
 let conversacionNueva = false;
+// RESPUESTA A LA CAMPANA SALIENTE (solo si el mapa del tenant declara `campanaSaliente`): la senal la CONFIRMA el servidor en la misma respuesta de «Reportar mensaje (entrante)»
+// (`campanaSaliente.resultado`: `respuesta` = «Si» aplicado; `baja` o `ya_baja` = «No»). Cualquier otro valor, o la ausencia, no es senal. Un «No» nunca llega a la planilla por el
+// armado del turno (la ruta de baja no guarda ficha): por eso se toma de aqui.
+let resultadoCampana = '';
+try {
+  const r = $('Reportar mensaje (entrante)').first().json || {};
+  let cuerpo = r.body === undefined ? r : r.body;
+  if (typeof cuerpo === 'string') cuerpo = JSON.parse(cuerpo);
+  const cs = cuerpo && typeof cuerpo === 'object' && cuerpo.campanaSaliente && typeof cuerpo.campanaSaliente === 'object' ? cuerpo.campanaSaliente.resultado : null;
+  if (typeof CRM_MAPA !== 'undefined' && CRM_MAPA && CRM_MAPA.campanaSaliente) resultadoCampana = cs === 'respuesta' ? 'si' : (cs === 'baja' || cs === 'ya_baja' ? 'no' : '');
+} catch (e) { resultadoCampana = ''; }
 try {
   const r = $('Reportar mensaje (entrante)').first().json || {};
   let cuerpo = r.body === undefined ? r : r.body;
@@ -51,7 +62,7 @@ $input.all().forEach((it, i) => {
   if (e.guardarPlanilla === true && p && typeof p === 'object' && p.telefono) {
     // «Ultima interaccion»: si el productor no la trae (captacion, chat), es el instante de este turno.
     const ult = typeof p.ultimaInteraccionMs === 'number' && Number.isFinite(p.ultimaInteraccionMs) ? p.ultimaInteraccionMs : Date.now();
-    out.push({ json: Object.assign({}, adIdDelMensaje !== '' ? { adId: adIdDelMensaje } : {}, campanaIdDelMensaje !== '' ? { campanaId: campanaIdDelMensaje } : {}, p, { ultimaInteraccionMs: ult, conversacionDesdeMs: desdeMs }), pairedItem: { item: i } });
+    out.push({ json: Object.assign({}, adIdDelMensaje !== '' ? { adId: adIdDelMensaje } : {}, campanaIdDelMensaje !== '' ? { campanaId: campanaIdDelMensaje } : {}, p, { ultimaInteraccionMs: ult, conversacionDesdeMs: desdeMs }, resultadoCampana === 'si' ? { campanaResultado: 'si', campanaRespuestaMs: Date.now() } : {}), pairedItem: { item: i } });
   }
 });
 // FILA MINIMA (Andres, 08/11/2026): ESTE mensaje abrio la conversacion (`conversacionNueva`, con ancla) y NINGUN item trajo prospecto porque el flujo filtro su CONTENIDO
@@ -77,7 +88,15 @@ if (!out.length && desdeMs !== null && (conversacionNueva === true || (Date.now(
     if (verificado !== '' && delItem !== '' && verificado !== delItem) throw new Error('miniCRM: el telefono de la fila minima no coincide entre «Normalizar entrada» y el turno');
     const tel = verificado || delItem;
     if (tel === '') throw new Error('miniCRM: la conversacion abrio y no hay un telefono verificado para la fila minima');
-    out.push({ json: { telefono: tel, minima: true, senales: {}, ultimaInteraccionMs: Date.now(), conversacionDesdeMs: desdeMs }, pairedItem: { item: 0 } });
+    out.push({ json: Object.assign({ telefono: tel, minima: true, senales: {}, ultimaInteraccionMs: Date.now(), conversacionDesdeMs: desdeMs }, resultadoCampana === 'si' ? { campanaResultado: 'si', campanaRespuestaMs: Date.now() } : {}), pairedItem: { item: 0 } });
   }
+}
+// La senal de la campana sin ficha que la lleve (el «No», o un «Si» que no guardo prospecto): un item `soloCampana` con SOLO el telefono verificado. Nunca crea fila: el modulo escribe
+// el resultado en las filas que el telefono ya tiene. Sin telefono verificado no sale nada (no se inventa uno). Va debajo del envio: no puede romper la respuesta.
+if (resultadoCampana !== '' && !out.some((x) => x.json.campanaResultado === 'si')) {
+  try {
+    const d = String($('Normalizar entrada').first().json.from === undefined ? '' : $('Normalizar entrada').first().json.from).replace(/\D/g, '');
+    if (d.length >= 8 && d.length <= 15) out.push({ json: { telefono: d, soloCampana: true, campanaResultado: resultadoCampana, campanaRespuestaMs: Date.now(), senales: {} }, pairedItem: { item: 0 } });
+  } catch (e) { /* sin telefono verificado: sin senal */ }
 }
 return out;

@@ -20,3 +20,5 @@ Aprobada por Andres por botón el 29/11/2026 («Sí, Etapa 0»). Plan: `WALISUMA
 ## Cómo se usa en las etapas siguientes
 
 Cada PR de migración deja el AHORA regenerado y debe pasar esta red con 0 diferencias. Una diferencia intencional se declara en el PR y en la tabla `DIFERENCIAS_DECLARADAS` del comparador, con su porqué y quién la autorizó; nunca se relaja el comparador en silencio. La copia congelada no se actualiza durante la migración.
+
+**Cambios en piezas comunes que Walisuma embebe (30/11/2026).** El PR 1195 cambió el código común del miniCRM (`Flujos/src/modulos/crm/`), que va embebido en los dos nodos del crm de Walisuma, y obligó a regenerar su JSON. La afirmación «idéntica byte a byte» pasa a ser «difiere de la copia congelada SOLO en el `jsCode` de los nodos que incluyen el módulo crm (cabecera `// MODULO miniCRM (\`crm\`)`)». Fuera de eso, todo sigue igual: nodos, orden, nombres, parámetros, conexiones y ajustes. La afirmación trae su contraprueba: falla si cambia el código de otro nodo, una conexión o un parámetro. La conducta sigue cubierta por la sección 4 (ANTES contra AHORA, 0 diferencias). El comparador no se tocó.
