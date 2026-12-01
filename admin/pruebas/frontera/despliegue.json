@@ -161,6 +161,38 @@
     "labels": {},
     "callableTrigger": {}
   },
+  "avisarAgotadoAlCliente": {
+    "availableMemoryMb": 256,
+    "timeoutSeconds": 60,
+    "minInstances": null,
+    "maxInstances": 3,
+    "ingressSettings": null,
+    "concurrency": 10,
+    "serviceAccountEmail": "sa-functions@demo-test.iam.gserviceaccount.com",
+    "vpc": null,
+    "platform": "gcfv2",
+    "region": [
+      "us-east1"
+    ],
+    "labels": {},
+    "callableTrigger": {}
+  },
+  "avisarAnulacionAlCliente": {
+    "availableMemoryMb": 256,
+    "timeoutSeconds": 60,
+    "minInstances": null,
+    "maxInstances": 3,
+    "ingressSettings": null,
+    "concurrency": 10,
+    "serviceAccountEmail": "sa-functions@demo-test.iam.gserviceaccount.com",
+    "vpc": null,
+    "platform": "gcfv2",
+    "region": [
+      "us-east1"
+    ],
+    "labels": {},
+    "callableTrigger": {}
+  },
   "avisoCobrador": {
     "availableMemoryMb": null,
     "timeoutSeconds": null,

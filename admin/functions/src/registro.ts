@@ -327,7 +327,8 @@ export const REGISTRO = [
     // `reclamarRescates`: rescate de 22 h (decide y marca; el envío es de un flujo de n8n).
     // `confirmarPedidoExterno`: «Confirmar» de un pedido de catálogo externo (llamada firmada a NovuTienda, B5b).
     // `anularPedidoExterno`: «Anular pedido» de un pedido externo confirmado (llamada firmada a NovuTienda; solo el administrador).
-    functions: ['checkoutCatalogo', 'reclamarRescates', 'confirmarPedidoExterno', 'anularPedidoExterno'],
+    // `avisarAgotadoAlCliente` / `avisarAnulacionAlCliente`: botón del operador que encola un texto del autor `sistema` (Core); el +1 por aviso es condicional y se declara en el PR (D8), por eso `mensajes` sigue en 0.
+    functions: ['checkoutCatalogo', 'reclamarRescates', 'confirmarPedidoExterno', 'anularPedidoExterno', 'avisarAgotadoAlCliente', 'avisarAnulacionAlCliente'],
     flujosProgramados: [],
     ganchos: ['despuesDelTurno', 'alCierre'],
     mensajes: 0,

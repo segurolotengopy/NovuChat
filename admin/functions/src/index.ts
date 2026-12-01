@@ -47,6 +47,8 @@ export { reclamarRescates } from './modulos/pedidos/rescates.js';
 export { confirmarPedidoExterno } from './modulos/pedidos/confirmarExterno.js';
 // Anular un pedido de catálogo externo ya confirmado (NovuTienda devuelve el stock; solo el administrador).
 export { anularPedidoExterno } from './modulos/pedidos/anularExterno.js';
+// Avisos al cliente por WhatsApp (agotado y anulación), con el botón del operador; encolan un texto del autor `sistema` (Core).
+export { avisarAgotadoAlCliente, avisarAnulacionAlCliente } from './modulos/pedidos/avisosAlCliente.js';
 // CATÁLOGO WEB PROPIO. Tres endpoints públicos y una función de configuración;
 // el porqué de cada uno está en `catalogoWeb.ts`. Se exportan desde acá, como
 // todo lo demás, para que exista un solo inventario de lo que se despliega.
