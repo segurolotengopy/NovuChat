@@ -8,7 +8,7 @@
  *   node scripts/plataforma/leer-config-negocio.mjs --entorno staging|produccion --tenant <id> --campo <campo> [--esperado <url>]
  *   node scripts/plataforma/leer-config-negocio.mjs --proyecto <id> --tenant <id> --campo <campo> [--esperado <url>]
  *
- * LISTA CERRADA de campos (datos públicos, no secretos): `enlaceCatalogo`, `ubicacionTienda`, `mapaTienda`, `horarioTienda`. Un campo
+ * LISTA CERRADA de campos (datos públicos, no secretos): `enlaceCatalogo`, `ubicacionTienda`, `mapaTienda`, `horarioTienda`, `prefijosPermitidos` (los prefijos de país que el comercio admite; lista de códigos, no secreto). Un campo
  * fuera de la lista se rechaza ANTES de abrir Firebase; y la lectura lleva una máscara con ESE campo solo: ningún otro sale del servidor.
  *
  * ATENCIÓN: para el botón «Ver catálogo» de los flujos con catálogo externo, `enlaceCatalogo` de Firestore NO es la fuente (la fuente es
@@ -38,7 +38,7 @@ import { ID_TENANT, comprobarProyecto } from './aplicar-consola-conversaciones.m
 export const AVISO_ENLACE = 'Aviso: el enlace del botón «Ver catálogo» sale de «Config base» del FLUJO, no de Firestore. Que falte (o difiera) acá no dice nada sobre el flujo vivo.';
 
 /** Los ÚNICOS campos que este script puede leer: públicos y no secretos. */
-export const CAMPOS_PERMITIDOS = Object.freeze(['enlaceCatalogo', 'ubicacionTienda', 'mapaTienda', 'horarioTienda']);
+export const CAMPOS_PERMITIDOS = Object.freeze(['enlaceCatalogo', 'ubicacionTienda', 'mapaTienda', 'horarioTienda', 'prefijosPermitidos']);
 const CON_VALOR = ['proyecto', 'entorno', 'tenant', 'campo', 'esperado'];
 const RESERVADO = /^(novuchat.*|ensayo|demo(-.*)?)$/;
 

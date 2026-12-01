@@ -5,7 +5,7 @@
 #
 #   ./scripts/leer-negocio-comercio.sh --tenant <comercio> --entorno staging|produccion --campo <campo> [--esperado <url>]
 #
-# LISTA CERRADA de campos (datos públicos, no secretos): enlaceCatalogo, ubicacionTienda, mapaTienda, horarioTienda. Cualquier otro se rechaza
+# LISTA CERRADA de campos (datos públicos, no secretos): enlaceCatalogo, ubicacionTienda, mapaTienda, horarioTienda, prefijosPermitidos. Cualquier otro se rechaza
 # ANTES de leer. Con `enlaceCatalogo` imprime la URL (es pública) y tres comprobaciones: «sin barra final», «empieza por https://» y, si se pasa
 # `--esperado <url>`, «es exactamente igual a la URL esperada». Salida: 0 todo bien; 1 no existe el documento o el campo, o falla una
 # comprobación; 2 uso o salvaguarda (nada leído); 3 no se pudo resolver el proyecto.
@@ -46,8 +46,8 @@ done
 [[ "$TENANT" =~ ^[a-z0-9][a-z0-9-]{2,59}$ ]] || { echo "✗ --tenant: id de comercio (minúsculas, dígitos y guiones)" >&2; exit 2; }
 [[ "$ENTORNO" == staging || "$ENTORNO" == produccion ]] || { echo "✗ --entorno: staging o produccion" >&2; exit 2; }
 case "$CAMPO" in
-  enlaceCatalogo|ubicacionTienda|mapaTienda|horarioTienda) ;;
-  *) echo "✗ --campo: solo enlaceCatalogo, ubicacionTienda, mapaTienda u horarioTienda. No se leyó nada." >&2; exit 2 ;;
+  enlaceCatalogo|ubicacionTienda|mapaTienda|horarioTienda|prefijosPermitidos) ;;
+  *) echo "✗ --campo: solo enlaceCatalogo, ubicacionTienda, mapaTienda, horarioTienda o prefijosPermitidos. No se leyó nada." >&2; exit 2 ;;
 esac
 if (( CON_ESPERADO )); then
   [[ "$CAMPO" == enlaceCatalogo ]] || { echo "✗ --esperado solo vale con --campo enlaceCatalogo" >&2; exit 2; }
