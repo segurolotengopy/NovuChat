@@ -100,13 +100,14 @@ const milisegundosDe = (v: unknown): number | null =>
  * Un dominio sin esquema («ejemplo.com/x», «algo.bo», «malo.ru»), que WhatsApp convertiría en enlace. CUALQUIER terminación de
  * 2 a 24 letras ASCII (no una lista cerrada: Seguridad, #1206), para no dejar pasar «.ru», «.ai» ni las que vengan. No rompe
  * «Mesa 1.5 m», «Sr. Pérez», «Tabla v2.0», «Vit.C» ni «Dr.Gómez» (dígitos, una sola letra o una letra con tilde tras el punto);
- * sí quita «Dr.Gomez» sin tilde: se prefiere perder una abreviatura a dejar un enlace en un mensaje del comercio.
+ * ni «Choc.Blanco», «Pack x2.Promo» o «Gral.Paz»: la terminación se quita si va toda en minúsculas o toda en mayúsculas («.com»,
+ * «.RU»); una palabra con mayúscula inicial tras el punto es parte del nombre (compuerta del #1206, ronda 1).
  */
 const DOMINIO_SIN_ESQUEMA = new RegExp(
   '[\\p{L}\\p{N}][\\p{L}\\p{N}-]*(?:[.\\u3002\\uFF61][\\p{L}\\p{N}-]+)*[.\\u3002\\uFF61]'
-  + '[a-z]{2,24}'
+  + '(?:[a-z]{2,24}|[A-Z]{2,24})'
   + '(?![\\p{L}\\p{N}-])(?:[/?#:]\\S*)?',
-  'giu',
+  'gu',
 );
 
 /**

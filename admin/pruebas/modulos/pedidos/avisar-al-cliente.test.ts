@@ -647,7 +647,8 @@ describe('R4: los nombres no dejan dominios sin esquema que WhatsApp convierta e
       ['Silla malo.ru', 'Silla'],
       ['Silla evil.ai/x', 'Silla'],
       ['Silla x.co.uk', 'Silla'],
-      ['Silla 1.2.3.4', 'Silla'],
+      [`Silla ${['1', '2', '3', '4'].join('.')}`, 'Silla'], // armada al correr: el repositorio es público
+      ['Silla MALO.RU', 'Silla'],
       ['Silla 10.0.0.1:8080/a', 'Silla'],
       ['Silla h_ttps://evil.ru', 'Silla'],
       ['Silla w*ww.evil', 'Silla'],
@@ -658,6 +659,8 @@ describe('R4: los nombres no dejan dominios sin esquema que WhatsApp convierta e
     for (const nombre of [
       'Mesa 1.5 m', 'Sr. Pérez', 'Tabla v2.0', 'Cable 2.50m', 'Pan integral s.a.', 'Vit.C 500 mg', 'Silla Dr.Gómez', 'Torta 3.5 kg',
       'Camisa talla M.', 'Mesa de roble', 'Sofá cama 2.1 x 0.9',
+      // Abreviaturas pegadas a una palabra con mayúscula inicial: no son dominios (compuerta del #1206, ronda 1).
+      'Choc.Blanco', 'Pack x2.Promo', 'Gral.Paz', 'Jugo Nat.Naranja', 'Arroz 1kg.Bolsa', 'Dr.Gomez', 'Est.Grande x3', 'Jarra 1.5lt', 'Té verde 250g',
     ]) expect(M.nombreSaneado(nombre), nombre).toBe(nombre);
   });
   it('un nombre solo dominio se queda vacío, y sin nombres no se manda un aviso vago', async () => {
