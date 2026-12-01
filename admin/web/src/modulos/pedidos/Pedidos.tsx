@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { collection, doc, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { useParams } from 'react-router-dom';
 import { db, funciones } from '../../core/lib/firebase';
@@ -13,6 +13,10 @@ import {
   estaAnulado, estaAnulando, estaConfirmando, leerErrorDeAnular, leerErrorDeConfirmar, puedeAnularse, puedeConfirmarse,
   rechazoDelPedido, TEXTO_CONFIRMAR_ANULACION, type AvisoDeRechazo, type ResultadoDeError,
 } from './confirmar';
+import {
+  avisoDeAgotadoHecho, avisoDeAnulacionHecho, leerErrorDeAviso, leerRespuestaDeAviso, puedeAvisarAgotado, puedeAvisarAnulacion,
+  textoDelEstadoDelAviso, type ResultadoDeAviso,
+} from './avisos';
 
 /**
  * =============================================================================
@@ -67,6 +71,11 @@ interface Pedido {
   catalogo?: unknown;
   /** Lo deja el servidor ante un 409 definitivo de NovuTienda; se muestra aunque el botón se desmonte. */
   ultimoRechazo?: unknown;
+  /** Lo dejan los avisos al cliente (solo el servidor): `{en, mensajeId}`. */
+  avisoAgotado?: unknown;
+  avisoAnulacion?: unknown;
+  /** `wa_` + el número: de ahí sale el mensaje del aviso para mostrar su estado. */
+  conversacionId?: unknown;
 }
 
 /** Los errores de las acciones por `pedidoId`: viven en `Pedidos()`, no en el botón, que se desmonta al cambiar el estado. */
@@ -136,6 +145,52 @@ function BotonAnular({ tenantId, pedidoId, alCambiarError }: { tenantId: string;
       </button>
     </div>
   );
+}
+
+/**
+ * «Avisar al cliente»: el servidor arma el texto y lo encola (D1: solo el operador lo dispara; cuesta 1 mensaje). Mientras
+ * corre queda deshabilitado; si el servidor no lo envía (p. ej. fuera de la ventana de 24 h) se muestra su motivo.
+ * Un aviso ya hecho para este rechazo no vuelve a ofrecerse (`puedeAvisar…` lo niega) y el servidor lo vuelve a negar.
+ */
+function BotonAvisar({ tenantId, pedidoId, funcion }: { tenantId: string; pedidoId: string; funcion: 'avisarAgotadoAlCliente' | 'avisarAnulacionAlCliente' }) {
+  const [enviando, setEnviando] = useState(false);
+  const [resultado, setResultado] = useState<ResultadoDeAviso | null>(null);
+  const avisar = async () => {
+    setEnviando(true); setResultado(null);
+    try {
+      setResultado(leerRespuestaDeAviso((await httpsCallable(funciones, funcion)({ tenantId, pedidoId })).data));
+    } catch (e) {
+      setResultado(leerErrorDeAviso(e));
+    } finally {
+      setEnviando(false);
+    }
+  };
+  return (
+    <div className="acciones">
+      <button type="button" className="btn btn-secondary" disabled={enviando} onClick={() => { void avisar(); }}>
+        {enviando ? 'Avisando…' : 'Avisar al cliente'}
+      </button>
+      {resultado && (
+        <p role={resultado.tipo === 'no_salio' ? 'alert' : 'status'} className="ayuda">
+          <TextoSeguro valor={resultado.mensaje} maxLargo={200} />
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** El estado del mensaje del aviso (pendiente / enviado a WhatsApp / no salió), leído del mensaje en la conversación. */
+function EstadoDelAviso({ tenantId, conversacionId, mensajeId }: { tenantId: string; conversacionId: unknown; mensajeId: string }) {
+  const [texto, setTexto] = useState<string>(() => textoDelEstadoDelAviso(null, Date.now()));
+  const valida = typeof conversacionId === 'string' && /^wa_[0-9]{8,15}$/.test(conversacionId);
+  useEffect(() => {
+    if (!valida) return;
+    return onSnapshot(
+      doc(db, 'tenants', tenantId, 'conversaciones', conversacionId as string, 'mensajes', mensajeId),
+      (s) => setTexto(textoDelEstadoDelAviso(s.exists() ? s.data() : null, Date.now())),
+      () => setTexto(textoDelEstadoDelAviso(null, Date.now())));
+  }, [tenantId, conversacionId, mensajeId, valida]);
+  return <p className="pedido-entrega">Aviso al cliente: {texto}</p>;
 }
 
 /** El aviso de un error o de un rechazo guardado: mensaje, faltantes y qué hacer. */
@@ -307,8 +362,18 @@ export function Pedidos() {
                     const aviso: AvisoDeRechazo | null = rechazoDelPedido(p) ?? (p.estado === 'recibido' ? errores.get(p.id) ?? null : null);
                     return aviso ? <AvisoDelPedido aviso={aviso} /> : null;
                   })()}
+                  {(() => {
+                    const hecho = avisoDeAgotadoHecho(p);
+                    return hecho !== null ? <EstadoDelAviso tenantId={tenantId} conversacionId={p.conversacionId} mensajeId={hecho} /> : null;
+                  })()}
+                  {puedeAvisarAgotado(p, rol) && <BotonAvisar tenantId={tenantId} pedidoId={p.id} funcion="avisarAgotadoAlCliente" />}
                   {puedeConfirmarse(p, rol) && <BotonConfirmar tenantId={tenantId} pedidoId={p.id} alCambiarError={cambiarError} />}
                   {puedeAnularse(p, rol) && <BotonAnular tenantId={tenantId} pedidoId={p.id} alCambiarError={cambiarError} />}
+                  {(() => {
+                    const hecho = avisoDeAnulacionHecho(p);
+                    return hecho !== null ? <EstadoDelAviso tenantId={tenantId} conversacionId={p.conversacionId} mensajeId={hecho} /> : null;
+                  })()}
+                  {puedeAvisarAnulacion(p, rol) && <BotonAvisar tenantId={tenantId} pedidoId={p.id} funcion="avisarAnulacionAlCliente" />}
                 </li>
               );
             })}

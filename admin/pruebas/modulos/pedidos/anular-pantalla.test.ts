@@ -59,14 +59,15 @@ describe('A3: el aviso de rechazo se lee del documento, no de un estado del bot�
   const rechazoStock = (extra: Record<string, unknown> = {}) => ({
     estado: 'recibido', ultimoRechazo: { motivo: 'stock_insuficiente', faltantes: [{ productoId: 'a', nombre: 'Mesa', solicitado: 2, disponible: 1 }], ...extra },
   });
-  it('textos literales: el mensaje, la línea de faltantes y «Qué hacer» SIN «o avise al cliente»', () => {
+  it('textos literales: el mensaje, la línea de faltantes y «Qué hacer» CON «o avise al cliente» (PR-B: el botón existe)', () => {
     const a = rechazoDelPedido(rechazoStock())!;
     expect(a.mensaje).toBe('NovuTienda no tiene stock suficiente para este pedido.');
     expect(TEXTO_SIN_STOCK).toBe(a.mensaje);
     expect(a.faltantes).toEqual([{ productoId: 'a', nombre: 'Mesa', solicitado: 2, disponible: 1 }]);
-    expect(a.queHacer).toBe('Qué hacer: reponga el stock en NovuTienda y vuelva a pulsar «Confirmar».');
-    expect(QUE_HACER_SIN_STOCK).not.toMatch(/avise al cliente/i);
-    expect(PANTALLA).not.toMatch(/avise al cliente/i);
+    expect(a.queHacer).toBe('Qué hacer: reponga el stock en NovuTienda y vuelva a pulsar «Confirmar», o avise al cliente.');
+    expect(QUE_HACER_SIN_STOCK).toBe(a.queHacer);
+    // Solo se ofrece lo que se cumple: «avise al cliente» existe porque la pantalla trae el botón «Avisar al cliente».
+    expect(PANTALLA).toContain('Avisar al cliente');
     expect(PANTALLA).toContain('pedido: {f.solicitado}'); expect(PANTALLA).toContain('disponible: {f.disponible}');
   });
   it('un faltante sin nombre usa el id; los números no válidos se omiten', () => {
