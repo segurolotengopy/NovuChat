@@ -102,7 +102,7 @@ if (puerta.ruta === 'sigue') {
     // El producto del anuncio sale POR CÓDIGO y su precio, del catálogo: nunca del modelo ni de la imagen.
     const v = c.vendibles.find((x) => x.id === d.producto);
     if (v) {
-      msgs = [texto(conSaludo('Sí, tenemos ' + v.nombre + ': ' + vcMonto(v.precioCentavos) + '.\n\n¿Cuántas unidades desea?'))];
+      msgs = [texto(conSaludo(wlFrase('unaPiezaConPrecio', { NOMBRE: v.nombre, PRECIO: vcMonto(v.precioCentavos) })))];
       nuevos.mostrados = fichaAntes.mostrados.filter((x) => x !== v.id).concat([v.id]).slice(-15); ev.mostrados = fichaAntes.mostrados;
     } else {
       tipoDePlan = 'derivar';
@@ -112,9 +112,9 @@ if (puerta.ruta === 'sigue') {
     // La imagen de una pieza o de un anuncio, cruzada POR CÓDIGO con el catálogo: sale el nombre y el precio del CATÁLOGO; nada de lo leído en la imagen llega al cliente.
     const piezas = (Array.isArray(d.piezas) ? d.piezas : []).map((id) => c.vendibles.find((x) => x.id === id)).filter((v) => !!v);
     if (piezas.length === 1) {
-      msgs = [texto(conSaludo('Sí, tenemos ' + piezas[0].nombre + ': ' + vcMonto(piezas[0].precioCentavos) + '.\n\n¿Cuántas unidades desea?'))];
+      msgs = [texto(conSaludo(wlFrase('unaPiezaConPrecio', { NOMBRE: piezas[0].nombre, PRECIO: vcMonto(piezas[0].precioCentavos) })))];
     } else if (piezas.length > 1) {
-      msgs = [texto(conSaludo(wlTextoFijo('imagenPiezas') + '\n' + piezas.map((v) => '• ' + v.nombre + ': ' + vcMonto(v.precioCentavos)).join('\n') + '\n\n¿Cuál le interesa?'))];
+      msgs = [texto(conSaludo(wlFrase('piezasConPrecio', { INTRO: wlTextoFijo('imagenPiezas'), PIEZAS: piezas.map((v) => '• ' + v.nombre + ': ' + vcMonto(v.precioCentavos)).join('\n') })))];
     } else {
       tipoDePlan = 'derivar';
       msgs = [conRecepcion(conSaludo(wlTextoDerivacion('sin_precio', false)))];
@@ -124,7 +124,7 @@ if (puerta.ruta === 'sigue') {
     // El anuncio de Meta por su `source_id`: las piezas y sus precios salen del CATÁLOGO (nunca del modelo ni del anuncio).
     const piezas = (Array.isArray(d.piezas) ? d.piezas : []).map((id) => c.vendibles.find((x) => x.id === id)).filter((v) => !!v);
     const cuerpo = d.general === true || !piezas.length ? wlTextoFijo('anuncioGeneral').replace('{NEGOCIO}', negocio)
-      : wlTextoFijo('anuncioPiezas') + '\n' + piezas.map((v) => '• ' + v.nombre + ': ' + vcMonto(v.precioCentavos)).join('\n') + '\n\n¿Cuál le interesa?';
+      : wlFrase('piezasConPrecio', { INTRO: wlTextoFijo('anuncioPiezas'), PIEZAS: piezas.map((v) => '• ' + v.nombre + ': ' + vcMonto(v.precioCentavos)).join('\n') });
     msgs = [texto(conSaludo(cuerpo))];
     if (piezas.length) { nuevos.mostrados = piezas.map((v) => v.id).concat(fichaAntes.mostrados.filter((x) => !piezas.some((v) => v.id === x))).slice(0, 15); ev.mostrados = fichaAntes.mostrados; }
   } else if (tipoDePlan === 'ubicacion') {
@@ -147,18 +147,18 @@ if (puerta.ruta === 'sigue') {
   } else if (tipoDePlan === 'carrito_pide' || tipoDePlan === 'carrito_listo') {
     // El pedido que el cliente confirmó en el catálogo web, con la entrega incompleta: UN mensaje con TODAS las piezas y el total (calculados por el código con el catálogo) y lo que falta. No promete nada que el flujo no cumpla.
     const lineas = wlConNombres(d.lineas, c.vendibles);
-    const anulado = d.qrAnulado === true ? '\n\nSu pedido cambió, así que el QR anterior quedó anulado: no pague con él.' : '';
-    const dir = d.entrega.modo !== '' && wlEsEnvio(d.entrega.modo) && d.entrega.direccion !== '' ? '\nDirección: ' + d.entrega.direccion : '';
-    const sinEntrar = d.noEntraron.length ? '\n\nNo incluimos en el pedido: ' + d.noEntraron.join(', ') + ' (no está disponible para pedir por aquí).' : (d.descartadosServidor > 0 ? '\n\nHay piezas de su selección que no pudimos incluir en el pedido.' : '');
-    const pide = tipoDePlan === 'carrito_listo' ? '' : '\n\nPara completar su pedido necesitamos: ' + d.faltan.join(', ') + '. Envíenoslo por este chat.';
-    const armar = (nota) => conSaludo((tipoDePlan === 'carrito_listo' ? 'Este es su pedido:\n\n' : 'Recibimos su pedido del catálogo web:\n\n') + d.resumen + '\n\nEntrega: ' + wlEntregaTexto(d.entrega) + dir + (nota ? '\nNota: «' + nota + '»' : '') + sinEntrar + anulado + pide);
+    const anulado = d.qrAnulado === true ? '\n\n' + wlFrase('qrAnulado') : '';
+    const dir = d.entrega.modo !== '' && wlEsEnvio(d.entrega.modo) && d.entrega.direccion !== '' ? '\n' + wlFrase('direccionDelPedido', { DIRECCION: d.entrega.direccion }) : '';
+    const sinEntrar = d.noEntraron.length ? '\n\n' + wlFrase('noIncluimos', { PIEZAS: d.noEntraron.join(', ') }) : (d.descartadosServidor > 0 ? '\n\n' + wlFrase('piezasNoIncluidas') : '');
+    const pide = tipoDePlan === 'carrito_listo' ? '' : '\n\n' + wlFrase('paraCompletar', { FALTAN: d.faltan.join(', ') });
+    const armar = (nota) => conSaludo((tipoDePlan === 'carrito_listo' ? wlFrase('esteEsSuPedido') : wlFrase('recibimosSuPedidoWeb')) + '\n\n' + d.resumen + '\n\n' + wlFrase('entregaDelPedido', { ENTREGA: wlEntregaTexto(d.entrega) }) + dir + (nota ? '\n' + wlFrase('notaDelCliente', { NOTA: nota }) : '') + sinEntrar + anulado + pide);
     // La nota es texto del cliente: si con ella el texto cae en la red de palabras prohibidas, sale sin la nota (nunca se pierde el mensaje por ella).
     const conNota = d.nota !== '' ? armar(d.nota) : '';
     const cuerpoCarrito = conNota !== '' && wlSeguro(conNota) === conNota ? conNota : armar('');
     if (tipoDePlan === 'carrito_listo') {
       // El pedido está listo para confirmar: el MISMO mensaje lleva el botón común «Confirmar pedido» (0 mensajes más); tocarlo cierra el pedido y emite el QR en ese turno (módulo pedidos, #1081).
       // El tope de un mensaje con botones es 1.024: si no cabe, se acorta el RESUMEN de piezas (la cabeza), nunca la entrega, la nota ni «No incluimos en el pedido…» (la razón de ser de este mensaje).
-      const corte = cuerpoCarrito.indexOf('\n\nEntrega: ');
+      const corte = cuerpoCarrito.indexOf('\n\n' + wlPrefijoDeFrase('entregaDelPedido'));
       let cabeza = corte > 0 ? cuerpoCarrito.slice(0, corte) : cuerpoCarrito; const cola = corte > 0 ? cuerpoCarrito.slice(corte) : '';
       const sitio = 1024 - cfInstruccion(true).length - 2 - cola.length;
       if (cabeza.length > sitio) cabeza = cabeza.slice(0, Math.max(0, sitio - 1)).trimEnd() + '…';
@@ -175,10 +175,10 @@ if (puerta.ruta === 'sigue') {
     for (const k of ['carrito', 'entrega', 'cierre', 'mostrados', 'qrHastaMs', 'qrCarrito', 'desdeCatalogo']) ev[k] = fichaAntes[k];
   } else if (tipoDePlan === 'modelo' || tipoDePlan === 'pedir_ubicacion') {
     llamadasModelo = c.plan.tipo === 'carrito' ? 0 : 1;
-    const anulado = d.qrAnulado === true ? '\n\nSu pedido cambió, así que el QR anterior quedó anulado: no pague con él. Cuando confirme su pedido le enviamos uno nuevo.' : '';
+    const anulado = d.qrAnulado === true ? '\n\n' + wlFrase('qrAnuladoYNuevo') : '';
     if (tipoDePlan === 'pedir_ubicacion') {
       // Un ENVÍO sin el pin: el resumen y el pedido de la ubicación con el botón «Enviar ubicación» (`location_request_message`). +1 mensaje por pedido de envío sin GPS.
-      const cuerpo = wlSeguro(conSaludo((d.texto ? d.texto + '\n\n' : '') + (Array.isArray(d.noEntraron) && d.noEntraron.length ? 'No incluimos en el pedido: ' + d.noEntraron.join(', ') + ' (no está disponible para pedir por aquí).\n\n' : '') + d.resumen + anulado + '\n\n' + wlTextoFijo('pideUbicacion')));
+      const cuerpo = wlSeguro(conSaludo((d.texto ? d.texto + '\n\n' : '') + (Array.isArray(d.noEntraron) && d.noEntraron.length ? wlFrase('noIncluimos', { PIEZAS: d.noEntraron.join(', ') }) + '\n\n' : '') + d.resumen + anulado + '\n\n' + wlTextoFijo('pideUbicacion')));
       const payload = Object.assign(cmBase('interactive'), { interactive: { type: 'location_request_message', body: { text: cmRecorte(cuerpo, 1024) }, action: { name: 'send_location' } } });
       msgs = [cmMensaje('cliente', payload, cuerpo, cuerpo, { tipoReporte: 'interactive' })];
     } else {
@@ -198,16 +198,16 @@ if (puerta.ruta === 'sigue') {
     const lineas = wlConNombres(d.lineas, c.vendibles);
     if (!Number.isSafeInteger(d.total) || d.total <= 0 || d.monto !== d.total / 100 || !/^[A-Za-z0-9_-]{5,100}$/.test(String(d.mediaId || '')) || !/^[A-Za-z0-9_-]{3,40}$/.test(String(d.pedidoId || ''))) {
       tipoDePlan = 'derivar';
-      msgs = [conRecepcion(conSaludo(wlIntro('monto_invalido') + ' Escríbale a nuestra encargada con el botón.'))];
+      msgs = [conRecepcion(conSaludo(wlIntro('monto_invalido') + ' ' + wlFrase('escribaleConElBoton')))];
     } else {
       // El QR cobra SOLO los productos. Envío gratis desde el umbral (dato); bajo el umbral se cotiza por fuera: el aviso a recepción (si salió) MÁS el botón; recojo: sin costo de envío.
       const frase = wlFraseEnvio(d.envio, d.umbralBs, d.envio === 'recojo' ? wlDireccionTienda(base, d.entrega.ciudad) : '', false, wlHorarioTiendas(base), d.envio === 'recojo' ? wlEnlaceTienda(base, d.entrega.ciudad) : '');
       const aCotizar = d.envio === 'cotizar';
       // Un pedido que cambió con un QR abierto no avisa a recepción (el aviso se arma antes de saber si el cobro anterior se cerró): el texto manda al botón.
-      const pieEnvio = !aCotizar ? '' : '\n\n' + (d.cambioDePedido ? 'El costo del envío de este pedido se lo indicará nuestra encargada: escríbale con el botón.' : wlTextoDerivacion('envio_a_cotizar', salio));
-      const sinEntrarQr = Array.isArray(d.noEntraron) && d.noEntraron.length ? 'No incluimos en el pedido: ' + d.noEntraron.join(', ') + ' (no está disponible para pedir por aquí).\n\n' : '';
-      const cabeza = (d.cambioDePedido ? 'Actualizamos su pedido.\n\n' : '') + sinEntrarQr + 'Este es el resumen de su pedido:\n\n';
-      const cola = '\n\nEntrega: ' + wlEntregaTexto(d.entrega) + (frase ? '. ' + frase : '.') + pieEnvio + '\n\nAbajo va el QR para pagar.';
+      const pieEnvio = !aCotizar ? '' : '\n\n' + (d.cambioDePedido ? wlFrase('envioDeEstePedido') : wlTextoDerivacion('envio_a_cotizar', salio));
+      const sinEntrarQr = Array.isArray(d.noEntraron) && d.noEntraron.length ? wlFrase('noIncluimos', { PIEZAS: d.noEntraron.join(', ') }) + '\n\n' : '';
+      const cabeza = (d.cambioDePedido ? wlFrase('actualizamosSuPedido') + '\n\n' : '') + sinEntrarQr + wlFrase('resumenDeSuPedido') + '\n\n';
+      const cola = '\n\n' + wlFrase('entregaDelPedido', { ENTREGA: wlEntregaTexto(d.entrega) }) + (frase ? '. ' + frase : '.') + pieEnvio + '\n\n' + wlFrase('abajoElQr');
       // Bajo el umbral el resumen sale con el botón (cuerpo de a lo más 1.024 caracteres, y el recorte corta el FINAL): se acorta la LISTA de líneas («… y N más»), nunca la cola con la política y el pie. El total siempre queda.
       const filas = vcResumen(lineas).split('\n');
       const filaTotal = filas.length > 0 && /^Total:/.test(filas[filas.length - 1]) ? filas.pop() : '';
@@ -216,9 +216,9 @@ if (puerta.ruta === 'sigue') {
         const reserva = 1000 - (saluda ? saludo.length + 2 : 0) - cabeza.length - cola.length - (filaTotal ? filaTotal.length + 1 : 0) - 20;
         while (filas.length > 0 && filas.join('\n').length > reserva) { filas.pop(); omitidas++; }
       }
-      const resumen = cabeza + filas.concat(omitidas > 0 ? ['… y ' + omitidas + ' más'] : [], filaTotal ? [filaTotal] : []).join('\n') + cola;
-      const pie = wlSeguro('QR para pagar ' + vcMonto(d.total) + ' (pedido ' + d.pedidoId + '). Cuando pague, envíenos la foto del comprobante por este chat.');
-      const respaldo = 'No pudimos mostrarle el QR en este momento. Escríbanos de nuevo en unos minutos para intentarlo otra vez.';
+      const resumen = cabeza + filas.concat(omitidas > 0 ? [wlFrase('yMas', { N: omitidas })] : [], filaTotal ? [filaTotal] : []).join('\n') + cola;
+      const pie = wlSeguro(wlFrase('pieDelQr', { MONTO: vcMonto(d.total), PEDIDO: d.pedidoId }));
+      const respaldo = wlFrase('respaldoDelQr');
       const imagen = cmMensaje('cliente', Object.assign(cmBase('image'), { image: { id: d.mediaId, caption: pie } }), pie, respaldo, { tipoReporte: 'image' });
       // El evento que ABRE el cobro: `qr_enviado`, con `referencia` (el pedido) y `monto` (el del carrito, en bolivianos). Cobro real: regla 2 (15 minutos, 3 intentos).
       imagen.evento = 'qr_enviado'; imagen.reglaCobro = 2; imagen.referencia = String(d.pedidoId); imagen.monto = d.monto;
@@ -234,12 +234,12 @@ if (puerta.ruta === 'sigue') {
       for (const k of ['carrito', 'entrega', 'cierre', 'pedidos', 'qrHastaMs', 'qrCarrito', 'desdeCatalogo']) ev[k] = fichaAntes[k];
     }
   } else if (tipoDePlan === 'qr_pendiente') {
-    msgs = [texto(conSaludo('Ya tiene un QR abierto por ' + vcMonto(d.total) + '. Cuando pague, envíenos la foto del comprobante por este chat.'))];
+    msgs = [texto(conSaludo(wlFrase('qrYaAbierto', { MONTO: vcMonto(d.total) })))];
     nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle })); nuevos.entrega = d.entrega; ev.carrito = fichaAntes.carrito; ev.entrega = fichaAntes.entrega;
   } else if (tipoDePlan === 'pedido_sin_cobro') {
     const lineas = wlConNombres(d.lineas, c.vendibles);
     const fraseSc = wlFraseEnvio(d.envio, d.umbralBs, d.envio === 'recojo' ? wlDireccionTienda(base, d.entrega.ciudad) : '', true, wlHorarioTiendas(base), d.envio === 'recojo' ? wlEnlaceTienda(base, d.entrega.ciudad) : '');
-    msgs = [conRecepcion(conSaludo('Anotamos su pedido:\n\n' + vcResumen(lineas) + (fraseSc ? '\n\n' + fraseSc : '') + '\n\n' + wlTextoDerivacion('pedido_sin_cobro', salio)))];
+    msgs = [conRecepcion(conSaludo(wlFrase('anotamosSuPedido') + '\n\n' + vcResumen(lineas) + (fraseSc ? '\n\n' + fraseSc : '') + '\n\n' + wlTextoDerivacion('pedido_sin_cobro', salio)))];
     Object.assign(nuevos, d.patch); for (const k of Object.keys(d.patch)) ev[k] = fichaAntes[k];
   } else if (tipoDePlan === 'comprobante') {
     // «Pedido confirmado» (frase fija del código, excepción acotada en `wlSeguro`), el aviso, «fuera de horario» y, en el MISMO mensaje, el pedido de los datos de factura.
@@ -249,7 +249,7 @@ if (puerta.ruta === 'sigue') {
     msgs = [texto(wlTextoComprobante(d.resultado, d.diferencia, d.totalTexto, salio))];
   } else if (tipoDePlan === 'derivar') {
     // Pasar con recepción: el aviso MÁS el botón. «Ya avisé» solo con un `wamid` real; un motivo sin aviso nunca lo dice.
-    const cuerpo = d.motivo === 'no_cancelo' ? wlIntro('no_cancelo') + ' Escríbale a nuestra encargada con el botón.'
+    const cuerpo = d.motivo === 'no_cancelo' ? wlIntro('no_cancelo') + ' ' + wlFrase('escribaleConElBoton')
       : wlTextoDerivacion(d.motivo, salio, d.descripcion);
     msgs = [conRecepcion(conSaludo(cuerpo))];
     // La guarda de 30 minutos: las consultas con su marca; el aviso de un comprobante sin cotejar o en revisión (de tipo `pedido`) con la SUYA (`avisoComprobanteMs`).

@@ -50,12 +50,12 @@ if (esPedido) {
   const e = wlEntregaDeFicha(aviso.entrega);
   const umbral = wlUmbralBs(c.base);
   const envio = wlEnvioDe(e, aviso.total, umbral);
-  const condicion = envio === 'gratis' ? 'envío sin costo (compra desde ' + vcMonto(umbral * 100) + ')' : (envio === 'cotizar' ? 'envío a cotizar por separado (compra menor a ' + (umbral > 0 ? vcMonto(umbral * 100) : 'el umbral') + ')' : 'no aplica, recojo en tienda');
-  const modalidad = [e.modo, e.ciudad].filter((x) => x !== '').join(' · ') || 'a coordinar';
+  const condicion = envio === 'gratis' ? wlFrase('avisoEnvioSinCosto', { UMBRAL: vcMonto(umbral * 100) }) : (envio === 'cotizar' ? wlFrase('avisoEnvioACotizar', { UMBRAL: umbral > 0 ? vcMonto(umbral * 100) : wlFrase('avisoElUmbral') }) : wlFrase('avisoRecojo'));
+  const modalidad = [e.modo, e.ciudad].filter((x) => x !== '').join(' · ') || wlFrase('entregaACoordinar');
   const quien = e.nombre || nombre;
   const whatsapp = '+' + c.from + (e.telefono && e.telefono !== c.from ? ' · contacto ' + e.telefono : '');
-  const gps = e.ubicacion ? 'GPS ' + e.ubicacion.lat + ', ' + e.ubicacion.lng : (wlEsEnvio(e.modo) ? 'GPS sin compartir' : '');
-  const direccion = envio === 'recojo' ? ('Recojo: ' + (wlDireccionTienda(c.base, e.ciudad) || e.ciudad || 'tienda a confirmar')) : [e.direccion || 'sin dirección', gps].filter((x) => x !== '').join(' · ');
+  const gps = e.ubicacion ? wlFrase('avisoGps', { LAT: e.ubicacion.lat, LNG: e.ubicacion.lng }) : (wlEsEnvio(e.modo) ? wlFrase('avisoGpsSinCompartir') : '');
+  const direccion = envio === 'recojo' ? wlFrase('avisoRecojoEn', { TIENDA: wlDireccionTienda(c.base, e.ciudad) || e.ciudad || wlFrase('avisoTiendaAConfirmar') }) : [e.direccion || wlFrase('avisoSinDireccion'), gps].filter((x) => x !== '').join(' · ');
   const pedidoTexto = (aviso.codigo || (aviso.ref ? 'ref. ' + aviso.ref : 'sin código')) + ' · comprobante: ' + (avLimpio(aviso.cotejo, 80) || 'sin comprobante aún');
   const factura = aviso.factura || '—';
   const banco = aviso.banco || (aviso.cotejo && /^llegó/.test(aviso.cotejo) ? 'no leído' : '—');

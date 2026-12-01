@@ -285,6 +285,9 @@ const imagenDe = (o: J): J => ({ categoria: 'publicidad', texto: '', titular_pri
 const modeloVenta = porTexto([[/recojo|pagar/i, modelo('Con gusto, lo anoto.', { lineas: BIL, entrega: ENTREGA })], [/billetera/i, modelo('Con gusto, lo anoto.', { lineas: BIL })]]);
 const preludioQr = (t: string = ANA): Paso[] => [msg(t, 'quiero una billetera'), msg(t, 'quiero pagar: recojo en tienda')];
 const IMG = (n: number, extra: J = {}): J => mImagen({ id: `media-comprobante-${n}`, caption: '', ...extra });
+/** Etapa 3b (01/12/2026): los mapas de las dos tiendas y un catálogo largo (24 piezas de nombre largo y precio bajo, para que el resumen no quepa en un mensaje con botón). */
+const MAPAS_3B = { tiendaLaPazCoordenadas: '-16.542254,-68.0799787', tiendaSantaCruzCoordenadas: '-17.7648323,-63.1992316' };
+const CAT_LARGO_3B = Array.from({ length: 24 }, (_, i) => { const n = String(i + 1).padStart(2, '0'); return { id: `pieza-${n}`, nombre: `Manta tejida a mano de lana de alpaca, diseño ${n}`, descripcion: 'Tejida a mano.', area: 'Hogar y oficina · Mantas', precio: 5 + i, moneda: 'BOB', activo: true }; });
 
 // ------------------------------------------------------------------------------------------------ los guiones
 export const GUIONES: Guion[] = [
@@ -547,6 +550,123 @@ export const GUIONES: Guion[] = [
       msg(tel(87), 'hola', { opciones: { envio: { 'Enviar a WhatsApp': 'lanza' } }, nota: 'la red del envío cae' }),
       msg(tel(88), 'hola', { opciones: { envio: { 'Enviar a WhatsApp': 'acepta', 'Enviar respaldo': 'acepta' } }, nota: 'control: el envío vuelve' }),
     ],
+  },
+  // ---------------------------------------------------------------------------------------------- Etapa 3b (01/12/2026): los guiones de las frases con marcadores
+  {
+    nombre: 'textos-del-pedido',
+    descripcion: 'las frases del pedido y del envío: la política con y sin umbral, la ubicación de las tiendas (con y sin dirección), lo que falta para cerrar, el pedido sin cobro (recojo con horario y mapa, envío a cotizar y envío gratis), el QR ya abierto y la entrega a coordinar del catálogo web',
+    opciones: {
+      base: { ...MAPAS_3B, horarioTiendas: 'Lunes a sábado, 10:00 a 19:00' },
+      modeloDice: porTexto([
+        [/billetera, recojo sin tienda/i, modelo('Con gusto, lo anoto.', { lineas: BIL, entrega: { modo: 'Recojo en tienda', nombre: 'Ana Pérez', telefono: '71234567' } })],
+        [/envío en La Paz, a nombre/i, modelo('Con gusto, lo anoto.', { lineas: BIL, entrega: { modo: 'Envío en La Paz', ciudad: 'La Paz', nombre: 'Ana Pérez' } })],
+        [/tres llaveros/i, modelo('Con gusto, lo anoto.', { lineas: [{ id: 'llavero-llama', cantidad: 3 }], entrega: ENVIO })],
+        [/una bufanda/i, modelo('Con gusto, lo anoto.', { lineas: [{ id: 'bufanda-vicuna', cantidad: 1 }], entrega: ENVIO })],
+        [/recojo|pagar/i, modelo('Con gusto, lo anoto.', { lineas: BIL, entrega: ENTREGA })],
+        [/billetera/i, modelo('Con gusto, lo anoto.', { lineas: BIL })],
+      ]),
+    },
+    pasos: [
+      msg(tel(80), 'cuánto cuesta el envío', { nota: 'política de envío con umbral' }),
+      msg(tel(80), 'y el envío tiene costo?', { opciones: { base: { envioGratisDesdeBs: 0 } }, nota: 'política de envío sin umbral declarado' }),
+      msg(tel(81), '¿dónde queda la tienda de La Paz?', { opciones: { base: { envioGratisDesdeBs: 500 } }, nota: 'la tienda con su dirección y su mapa' }),
+      msg(tel(82), '¿dónde quedan sus tiendas?', { nota: 'las dos tiendas, cada una con su mapa' }),
+      msg(tel(83), '¿dónde queda la tienda de La Paz?', { opciones: { base: { tiendaLaPaz: '' } }, nota: 'la tienda sin dirección: solo el mapa' }),
+      msg(tel(84), 'quiero una billetera', { opciones: { base: { tiendaLaPaz: 'Calle Claudio Aliaga 1231, San Miguel' } }, nota: 'el pedido sin entrega: el prompt dice todo lo que falta' }),
+      msg(tel(84), 'billetera, recojo sin tienda', { nota: 'recojo sin tienda: falta la tienda' }),
+      msg(tel(84), 'ok', { nota: 'sigue faltando la tienda (el prompt la nombra)' }),
+      msg(tel(85), 'quiero una billetera'),
+      msg(tel(85), 'envío en La Paz, a nombre de Ana Pérez', { nota: 'envío sin teléfono ni dirección exacta' }),
+      msg(tel(85), 'ok', { nota: 'el prompt pide el teléfono y la dirección' }),
+      msg(tel(86), 'quiero una billetera', { opciones: { panel: panelSinCobro() }, nota: 'sin QR de cobro real' }),
+      msg(tel(86), 'quiero pagar: recojo en tienda', { nota: 'pedido sin cobro: recojo con horario y mapa' }),
+      msg(tel(87), 'quiero tres llaveros', { nota: 'envío bajo el umbral sin cobro: a cotizar' }),
+      msg(tel(87), 'quiero pagar, tres llaveros', { nota: 'pedido sin cobro con envío a cotizar' }),
+      msg(tel(88), 'quiero una bufanda', { nota: 'envío sobre el umbral' }),
+      msg(tel(88), 'quiero pagar, una bufanda', { nota: 'pedido sin cobro con envío gratis' }),
+      msg(tel(95), 'quiero tres llaveros', { opciones: { base: { envioGratisDesdeBs: 0 } }, nota: 'sin umbral declarado' }),
+      msg(tel(95), 'quiero pagar, tres llaveros', { nota: 'pedido sin cobro con envío y sin umbral declarado: el aviso dice «el umbral»' }),
+      msg(tel(89), 'quiero una billetera', { opciones: { panel: panelOk(), base: { envioGratisDesdeBs: 500 } } }),
+      msg(tel(89), 'quiero pagar: recojo en tienda', { nota: 'el QR sale' }),
+      msg(tel(89), 'quiero pagar ya', { opciones: { panel: panelConQr(450) }, nota: 'el QR ya está abierto: el recordatorio' }),
+      {
+        carrito: {
+          tipo: 'carrito', tenantId: 'walisuma', telefono: ANA, accion: 'responder', pedidoId: 'cat_t1', conversacionId: `wa_${ANA}`, ventanaAbierta: true,
+          items: [{ id: 'billetera-cuero', nombre: 'Billetera de cuero', cantidad: 1, subtotal: 450 }], total: 450, moneda: 'Bs', entrega: 'retiro', costoEnvio: 0, direccion: '', nota: '', descartados: [],
+        },
+        opciones: { panel: panelOk(), base: { modosDeEntrega: 'Envío en La Paz, Envío en Santa Cruz' } },
+        nota: 'el carrito del catálogo sin modo de recojo declarado: la entrega queda «a coordinar»',
+      },
+      {
+        carrito: {
+          tipo: 'carrito', tenantId: 'walisuma', telefono: BETO, accion: 'responder', pedidoId: 'cat_t2', conversacionId: `wa_${BETO}`, ventanaAbierta: true,
+          items: [{ id: 'billetera-cuero', nombre: 'Billetera de cuero', cantidad: 1, subtotal: 450 }], total: 450, moneda: 'Bs', entrega: 'envio', costoEnvio: 0, direccion: 'Calle 5 s/n, zona sur', nota: '', descartados: [],
+        },
+        nota: 'el carrito de un envío sin ciudad conocida: se pide «la ciudad del envío»',
+      },
+      med(tel(96), IMG(5), { opciones: { panel: panelOk({ cobro: { activo: true, qr: { url: 'https://qr.example.com/q.png' }, pendiente: true, pedido: 'WL9', regla: 2 } }), medio: { clasificacion: COMPROBANTE_W }, cotejo: cotejoValidoConCodigo(450) }, nota: 'comprobante válido sin total conocido: «Pedido confirmado» sin el monto' }),
+      med(tel(97), IMG(6), { opciones: { cotejo: { statusCode: 200, body: { estado: 'reintentar', motivo: 'monto_distinto' } } }, nota: 'monto distinto sin los montos del servidor ni total: «no coincide con su pedido»' }),
+      msg(tel(98), 'quiero una billetera', { opciones: { panel: panelOk(), base: { modosDeEntrega: 'Envío en La Paz, Envío en Santa Cruz, Envío nacional, Recojo en tienda' } } }),
+      msg(tel(98), 'quiero pagar: recojo en tienda', { nota: 'el QR sale' }),
+      med(tel(98), IMG(7), { opciones: { panel: panelConQr(450), cotejo: { statusCode: 200, body: { estado: 'reintentar', motivo: 'monto_distinto', importe: 450 } } }, nota: 'monto distinto sin el leído, con el total del pedido: «no coincide con su pedido de Bs 450»' }),
+    ],
+  },
+  {
+    nombre: 'qr-y-pedido',
+    descripcion: 'el resumen y el QR: envío gratis, recojo en La Paz y en Santa Cruz con horario y mapa, envío a cotizar, el pedido que cambia con un QR abierto y la lista de piezas que no cabe en el mensaje',
+    opciones: {
+      base: { ...MAPAS_3B, horarioTiendas: 'Lunes a sábado, 10:00 a 19:00' },
+      modeloDice: porTexto([
+        [/quiero todo/i, modelo('Con gusto, lo anoto.', { lineas: CAT_LARGO_3B.map((x) => ({ id: x.id, cantidad: 1 })), entrega: ENVIO })],
+        [/mejor cuatro llaveros/i, modelo('Con gusto.', { lineas: [{ id: 'llavero-llama', cantidad: 4 }], entrega: ENVIO })],
+        [/llaveros/i, modelo('Con gusto, lo anoto.', { lineas: [{ id: 'llavero-llama', cantidad: 3 }], entrega: ENVIO })],
+        [/una bufanda/i, modelo('Con gusto, lo anoto.', { lineas: [{ id: 'bufanda-vicuna', cantidad: 1 }], entrega: ENVIO })],
+        [/santa cruz/i, modelo('Con gusto, lo anoto.', { lineas: BIL, entrega: { ...ENTREGA, ciudad: 'Santa Cruz' } })],
+        [/recojo|pagar/i, modelo('Con gusto, lo anoto.', { lineas: BIL, entrega: ENTREGA })],
+      ]),
+    },
+    pasos: [
+      msg(tel(90), 'quiero una bufanda', { nota: 'envío sobre el umbral sin ubicación: se pide el pin' }),
+      med(tel(90), UBICACION, { nota: 'el pin llega: el QR con el envío sin costo' }),
+      msg(tel(91), 'quiero una billetera, recojo en La Paz', { nota: 'recojo en La Paz: dirección, horario y mapa' }),
+      msg(tel(92), 'quiero una billetera, recojo en santa cruz', { nota: 'recojo en Santa Cruz' }),
+      msg(tel(93), 'quiero tres llaveros', { nota: 'envío bajo el umbral sin ubicación' }),
+      med(tel(93), UBICACION, { nota: 'el pin llega: el QR solo por las piezas y el aviso a cotizar' }),
+      msg(tel(93), 'mejor cuatro llaveros', { opciones: { panel: panelConQr(106.5) }, nota: 'el pedido cambia con el QR abierto: se anula y sale otro' }),
+      msg(tel(94), 'quiero todo', { opciones: { panel: panelOk({ catalogo: CAT_LARGO_3B.map((c) => ({ ...c })) }) }, nota: 'muchas piezas bajo el umbral: el pin' }),
+      med(tel(94), UBICACION, { nota: 'el resumen no cabe: «… y N más»' }),
+      msg(tel(99), 'quiero una billetera, recojo en La Paz', { opciones: { panel: panelOk(), envio: { 'Enviar a WhatsApp': 'error' } }, nota: 'Meta rechaza el envío del QR: sale el texto de respaldo' }),
+      msg(tel(99), 'gracias', { opciones: { envio: { 'Enviar a WhatsApp': 'acepta' } }, nota: 'control: el envío vuelve' }),
+    ],
+  },
+  {
+    nombre: 'carrito-listo-largo',
+    descripcion: 'el pedido del catálogo web «listo para confirmar» con piezas que no entraron: la nota, la dirección, el recorte a 1.024 caracteres, el QR anterior anulado y las piezas que el servidor descartó',
+    opciones: {
+      panel: panelOk({ catalogo: CAT_LARGO_3B.map((c) => ({ ...c })) }),
+      modeloDice: porTexto([
+        [/mi nombre/i, modelo('Gracias.', { lineas: [], entrega: { nombre: 'Silvana Pérez', telefono: '70661250' } })],
+        [/recojo|pagar/i, modelo('Con gusto.', { lineas: [{ id: 'pieza-01', cantidad: 1 }], entrega: ENTREGA })],
+        [/pieza/i, modelo('Con gusto.', { lineas: [{ id: 'pieza-01', cantidad: 1 }] })],
+      ]),
+    },
+    pasos: ((): Paso[] => {
+      const items = (n: number): J[] => CAT_LARGO_3B.slice(0, n).map((x, i) => ({ id: x.id, nombre: x.nombre, cantidad: (i % 3) + 1, subtotal: x.precio * ((i % 3) + 1) }));
+      const cuerpo = (op: J = {}, tel_: string = ANA): J => ({
+        tipo: 'carrito', tenantId: 'walisuma', telefono: tel_, accion: 'responder', pedidoId: 'cat_l1', conversacionId: `wa_${tel_}`, ventanaAbierta: true,
+        items: [...items(14), { id: 'pieza-fantasma', nombre: 'Pieza fantasma', cantidad: 2, subtotal: 100 }], total: 1000, moneda: 'Bs',
+        entrega: 'envio', costoEnvio: 0, direccion: 'Av. Arce 2345, Sopocachi', referencia: 'edificio azul, tercer piso', ubicacion: { lat: -16.5106, lng: -68.1267 },
+        nota: 'Por favor, envuélvanlo para regalo y no dejen la caja en portería; toco el timbre del departamento tres, piso dos. Gracias de antemano por la atención.', descartados: [], ...op,
+      });
+      return [
+        msg(ANA, 'mi nombre es Silvana Pérez', { nota: 'el nombre y el teléfono ya están en la ficha' }),
+        { carrito: cuerpo(), nota: 'el carrito con una pieza que no se vende: «listo para confirmar», con la nota y el recorte' },
+        { carrito: cuerpo({ pedidoId: 'cat_l2', items: items(3), descartados: ['pieza-20', 'pieza-21'] }), nota: 'el servidor descartó piezas: listo para confirmar sin QR' },
+        { carrito: cuerpo({ pedidoId: 'cat_l3', nota: 'Pago acreditado por transferencia', items: [...items(2), { id: 'pieza-fantasma', nombre: 'Pieza fantasma', cantidad: 1, subtotal: 50 }] }), nota: 'la nota del cliente cae en la red de palabras prohibidas: sale sin la nota' },
+        msg(BETO, 'quiero pagar: recojo en tienda', { opciones: { panel: panelOk({ catalogo: CAT_LARGO_3B.map((c) => ({ ...c })) }) }, nota: 'el QR sale solo' }),
+        { carrito: cuerpo({ pedidoId: 'cat_l4', entrega: 'retiro', direccion: '', referencia: '', ubicacion: undefined, items: [...items(2), { id: 'pieza-fantasma', nombre: 'Pieza fantasma', cantidad: 1, subtotal: 50 }] }, BETO), opciones: { panel: panelConQr(Number(CAT_LARGO_3B[0]?.precio ?? 0), { catalogo: CAT_LARGO_3B.map((c) => ({ ...c })) }) }, nota: 'con un QR abierto el pedido cambia: el QR anterior queda anulado' },
+      ];
+    })(),
   },
 ];
 

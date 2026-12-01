@@ -29,13 +29,14 @@ function textosDe(v: unknown): string[] {
   if (v !== null && typeof v === 'object') return Object.values(v as J).flatMap(textosDe);
   return [];
 }
-const TEXTOS = textosDe(DATOS);
+// Las plantillas con marcadores (`frases`, Etapa 3b) se prueban aparte, por trozos literales: sus huecos no existen como texto en el código.
+const TEXTOS = textosDe(Object.fromEntries(Object.entries(DATOS).filter(([k]) => k !== 'frases')));
 /** Cómo se ve un texto dentro de un literal de comillas simples del código: barra invertida y comilla simple, escapadas. Solo se usa para BUSCAR. */
 const comoLiteralSimple = (t: string): string => t.replace(/[\\']/g, (m) => `\\${m}`);
 
 describe('Etapa 2 · los datos del comercio de Walisuma', () => {
   it('el manifiesto declara las claves y el archivo trae exactamente esas (el lector común las valida: sin teléfonos, sin marcadores, sin claves reservadas)', () => {
-    expect(CLAVES).toHaveLength(10);
+    expect(CLAVES).toHaveLength(11);
     expect(Object.keys(DATOS)).toEqual(CLAVES);
   });
   it('«Config base» de los dos flujos lleva cada clave, como texto JSON del dato', () => {
@@ -126,5 +127,164 @@ describe('Etapa 2 · un dato que falte no produce «undefined» hacia el cliente
     const sinCampo = cargar({ ...configBaseDeLosDatos(), botonDerivacion: JSON.stringify({ texto: '' }) });
     expect(() => sinCampo['wlCampo']!('botonDerivacion', 'texto')).toThrow(/Falta «botonDerivacion\.texto»/);
     expect(() => sinCampo['wlCampo']!('botonDerivacion', 'sinNumero')).toThrow(/Falta/);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ Etapa 3b: las frases con marcadores (meta cerrada, punto 3)
+/** El código de `src/` sin los comentarios (de línea completa o al final de una línea): lo que se ejecuta. Un `//` dentro de una cadena (`https://`) no cuenta: va pegado a un `:`. */
+const sinComentarios = (c: string): string => c.split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '$1')).join('\n');
+const SRC_CODIGO = sinComentarios(SRC);
+const FRASES = DATOS['frases'] as Record<string, string>;
+const MARCADOR = /\{[A-Z][A-Z0-9_]*\}/g;
+/** Cómo se ve un trozo de plantilla dentro de una cadena de comillas simples del código: barra, comilla y salto de línea, escapados. */
+const comoCadena = (t: string): string => t.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n');
+/**
+ * Cuatro plantillas se armaban en el código CORTADAS en otro punto que el de sus marcadores (el punto final, o un « de » / «: » que se agregaba según el caso): su trozo estaba en el código congelado como la parte de antes del corte.
+ * Es lo que el código de ANTES escribía literalmente; la plantilla suma el resto.
+ */
+const CORTADAS_EN_EL_CODIGO: Record<string, string[]> = {
+  comprobanteCoincide: ['Su comprobante llegó y los datos coinciden con su pedido'],
+  comprobanteCoincideConTotal: ['Su comprobante llegó y los datos coinciden con su pedido'],
+  unaDiferenciaCon: ['una diferencia'],
+  montoNoCoincideCon: ['el monto del comprobante no coincide con su pedido'],
+};
+/**
+ * Lo que SIGUE en `src/` y es de otra etapa (meta cerrada, punto 8): un trozo de una plantilla que el código repite en un texto que no se migra en esta etapa. Cada excepción debe seguir ocurriendo (si no, sobra).
+ */
+const QUEDA_EN_SRC_DE_OTRA_ETAPA: { clave: string; trozo: string; porque: string }[] = [
+  { clave: 'faltaTelefono', trozo: 'teléfono de contacto', porque: 'el marco del prompt dice «teléfono de contacto anotado» al modelo: Etapa 6' },
+  { clave: 'direccionDelPedido', trozo: 'Dirección: ', porque: 'el aviso al comercio dice «. Dirección: …» en la voz de NovuChat: Etapa 5' },
+];
+/** Los trozos literales de cada plantilla (lo que queda al quitar los marcadores) de al menos 10 caracteres: los de menos (un punto, una coma, « de ») no distinguen nada. */
+const trozosDe = (frases: Record<string, string>): { clave: string; trozo: string }[] =>
+  Object.entries(frases).flatMap(([clave, p]) => (CORTADAS_EN_EL_CODIGO[clave] ?? p.split(MARCADOR).filter((t) => t.trim().length >= 10)).map((trozo) => ({ clave, trozo })));
+/** Los trozos que NO estaban en el código congelado, y los que SIGUEN en `src/` (código, sin comentarios). */
+function trozosFueraDeLugar(frases: Record<string, string>, congelado: string, src: string): { noEstabaEnElCongelado: string[]; siguenEnSrc: string[] } {
+  const t = trozosDe(frases);
+  return {
+    noEstabaEnElCongelado: t.filter((x) => !congelado.includes(comoCadena(x.trozo))).map((x) => `${x.clave}: ${x.trozo.slice(0, 50)}`),
+    siguenEnSrc: t.filter((x) => src.includes(comoCadena(x.trozo)) && !QUEDA_EN_SRC_DE_OTRA_ETAPA.some((e) => e.clave === x.clave && e.trozo === x.trozo)).map((x) => `${x.clave}: ${x.trozo.slice(0, 50)}`),
+  };
+}
+
+/** Un objeto literal `{ A: …, B: … }` que empieza en `desde`: sus claves de primer nivel (se saltan las cadenas y lo anidado). */
+function clavesDelObjeto(src: string, desde: number): string[] {
+  const claves: string[] = [];
+  let hondo = 0; let esperaClave = false;
+  for (let i = desde; i < src.length; i++) {
+    const c = src[i] as string;
+    if (c === "'" || c === '"' || c === '`') { i++; while (i < src.length && src[i] !== c) { if (src[i] === '\\') i++; i++; } continue; }
+    if (c === '(' || c === '{' || c === '[') { hondo++; if (hondo === 1) esperaClave = true; continue; }
+    if (c === ')' || c === '}' || c === ']') { hondo--; if (hondo === 0) break; continue; }
+    if (hondo !== 1) continue;
+    if (c === ',') { esperaClave = true; continue; }
+    if (!esperaClave || /\s/.test(c)) continue;
+    const m = /^([A-Z][A-Z0-9_]*)\s*:/.exec(src.slice(i));
+    if (m) { claves.push(m[1] as string); i += m[0].length - 1; }
+    esperaClave = false;
+  }
+  return claves;
+}
+/** Cada `wlFrase('clave'` del código con las claves de sus valores (`null` si la llamada no pasa valores). */
+function llamadasDeFrase(src: string): { clave: string; valores: string[] | null }[] {
+  const salida: { clave: string; valores: string[] | null }[] = [];
+  for (const m of src.matchAll(/\bwlFrase\('(\w+)'/g)) {
+    const i = (m.index as number) + m[0].length;
+    const resto = src.slice(i);
+    if (/^\s*\)/.test(resto)) { salida.push({ clave: m[1] as string, valores: null }); continue; }
+    const coma = /^\s*,\s*/.exec(resto);
+    salida.push({ clave: m[1] as string, valores: coma && resto[coma[0].length] === '{' ? clavesDelObjeto(src, i + coma[0].length) : [] });
+  }
+  return salida;
+}
+const marcadoresDe = (p: string): string[] => [...new Set((p.match(MARCADOR) ?? []).map((x) => x.slice(1, -1)))].sort();
+/** Lo que está mal entre las llamadas del código y las plantillas: una clave que no existe, un valor de más o de menos. */
+function llamadasMalas(frases: Record<string, string>, src: string): string[] {
+  const malas: string[] = [];
+  for (const l of llamadasDeFrase(src)) {
+    const p = frases[l.clave];
+    if (typeof p !== 'string' || p.trim() === '') { malas.push(`${l.clave}: no existe en las frases`); continue; }
+    const esperados = marcadoresDe(p);
+    const dados = [...new Set(l.valores ?? [])].sort();
+    if (esperados.join() !== dados.join()) malas.push(`${l.clave}: la plantilla pide {${esperados.join(', ')}} y el código pasa {${dados.join(', ')}}`);
+  }
+  return malas;
+}
+/** Las frases que ningún `wlFrase('x'`, `wlPlantilla('x'` ni `wlPrefijoDeFrase('x'` usa. */
+const frasesSinUso = (frases: Record<string, string>, src: string): string[] => {
+  const usadas = new Set([...src.matchAll(/\b(?:wlFrase|wlPlantilla|wlPrefijoDeFrase)\('(\w+)'/g)].map((m) => m[1] as string));
+  return Object.keys(frases).filter((k) => !usadas.has(k));
+};
+
+describe('Etapa 3b · las frases con marcadores (`frases`) y `wlFrase`', () => {
+  it('el dato `frases` existe, son 60 o más plantillas de texto, y «Config base» lleva su `dt-frases`', () => {
+    expect(Object.keys(FRASES).length).toBeGreaterThanOrEqual(60);
+    for (const [k, v] of Object.entries(FRASES)) expect(typeof v === 'string' && v.trim() !== '', k).toBe(true);
+    const a = (((PRODUCCION.nodes.find((n) => n.name === 'Config base')!.parameters as J)['assignments'] as J)['assignments'] as { id: string; name: string; value: string }[]).find((x) => x.name === 'frases');
+    expect(a?.id).toBe('dt-frases');
+    expect(a?.value).toBe(JSON.stringify(FRASES));
+  });
+  it('cada trozo literal de cada plantilla estaba en el código congelado y ya no está en `src/` (sin comentarios)', () => {
+    expect(trozosDe(FRASES).length).toBeGreaterThan(50);
+    expect(trozosFueraDeLugar(FRASES, CODIGO_CONGELADO, SRC_CODIGO)).toEqual({ noEstabaEnElCongelado: [], siguenEnSrc: [] });
+  });
+  it('lo que sigue en `src/` por ser de otra etapa se declara, y cada excepción sigue ocurriendo (si dejara de ocurrir, sobra)', () => {
+    for (const e of QUEDA_EN_SRC_DE_OTRA_ETAPA) {
+      expect(FRASES[e.clave], e.clave).toContain(e.trozo);
+      expect(SRC_CODIGO, `${e.clave}: ${e.porque}`).toContain(comoCadena(e.trozo));
+    }
+    // sin la declaración, el mismo trozo se delata
+    const sinDeclarar = trozosDe(FRASES).filter((x) => SRC_CODIGO.includes(comoCadena(x.trozo)));
+    expect(sinDeclarar.map((x) => x.clave).sort()).toEqual(QUEDA_EN_SRC_DE_OTRA_ETAPA.map((e) => e.clave).sort());
+  });
+  it('NEGADO (trozos): un texto inventado se delata como «no estaba», y un texto que sigue en el código, como «sigue»', () => {
+    const inventada = trozosFueraDeLugar({ ...FRASES, inventada: 'Un texto que nunca existió en el flujo de antes.' }, CODIGO_CONGELADO, SRC_CODIGO);
+    expect(inventada.noEstabaEnElCongelado).toEqual([expect.stringMatching(/^inventada:/)]);
+    const linea = "const x = 'Hola, sigo aquí en el código fuente';";
+    const queda = trozosFueraDeLugar({ quedaAhi: 'Hola, sigo aquí en el código fuente' }, linea, `${SRC_CODIGO}\n${linea}`);
+    expect(queda).toEqual({ noEstabaEnElCongelado: [], siguenEnSrc: [expect.stringMatching(/^quedaAhi:/)] });
+    // y sin comentarios: el texto de una plantilla escrito en un comentario no cuenta como «sigue en el código»
+    expect(sinComentarios('// Pedido confirmado y más texto largo\nconst x = 1; // Pedido confirmado y más texto largo')).not.toMatch(/Pedido confirmado/);
+    expect(sinComentarios("const u = 'https://x.test/a';")).toContain('https://x.test/a');
+  });
+  it('cada `wlFrase(\'x\'` del código existe en `frases`, y cada frase se usa (toda llamada trae su clave como texto, sin claves dinámicas)', () => {
+    expect(SRC_CODIGO.match(/\bwlFrase\(/g)?.length).toBe((SRC_CODIGO.match(/\bwlFrase\('\w+'/g)?.length ?? 0) + (SRC_CODIGO.match(/\bfunction wlFrase\(/g)?.length ?? 0));
+    expect(llamadasDeFrase(SRC_CODIGO).length).toBeGreaterThan(60);
+    expect(llamadasMalas(FRASES, SRC_CODIGO)).toEqual([]);
+    expect(frasesSinUso(FRASES, SRC_CODIGO)).toEqual([]);
+  });
+  it('NEGADO (uso): una llamada a una frase que no existe, una frase que nadie usa y un código sin la llamada se delatan', () => {
+    expect(llamadasMalas(FRASES, `${SRC_CODIGO}\nwlFrase('noExiste');`)).toEqual(['noExiste: no existe en las frases']);
+    const sinUna = { ...FRASES }; delete sinUna['envioSinCosto'];
+    expect(llamadasMalas(sinUna, SRC_CODIGO)).toEqual([expect.stringMatching(/^envioSinCosto: no existe/)]);
+    expect(frasesSinUso({ ...FRASES, sobra: 'Una frase que ningún código usa' }, SRC_CODIGO)).toEqual(['sobra']);
+    expect(frasesSinUso(FRASES, SRC_CODIGO.split("wlFrase('envioSinCosto')").join("''"))).toEqual(['envioSinCosto']);
+  });
+  it('cada plantilla lleva exactamente los marcadores que el código le pasa (ni uno de menos ni uno de más)', () => {
+    expect(llamadasMalas(FRASES, SRC_CODIGO)).toEqual([]);
+    expect(llamadasDeFrase("wlFrase('a', { A: f(1, { B: 2 }), C: 'x, D: 3' })")).toEqual([{ clave: 'a', valores: ['A', 'C'] }]); // el lector de llamadas no se confunde con lo anidado ni con las cadenas
+  });
+  it('NEGADO (marcadores): a una plantilla le sobra un marcador, le falta uno o el código pasa un valor de más', () => {
+    expect(llamadasMalas({ ...FRASES, tiendaConMapa: 'Tienda de {CIUDAD}: {ENLACE} {EXTRA}' }, SRC_CODIGO)).toEqual([expect.stringMatching(/^tiendaConMapa: la plantilla pide \{CIUDAD, ENLACE, EXTRA\}/)]);
+    expect(llamadasMalas({ ...FRASES, tiendaConMapa: 'Tienda de {CIUDAD}: ' }, SRC_CODIGO)).toEqual([expect.stringMatching(/^tiendaConMapa: la plantilla pide \{CIUDAD\} y el código pasa \{CIUDAD, ENLACE\}/)]);
+    expect(llamadasMalas({ ...FRASES, envioSinCosto: 'El envío no tiene costo {ALGO}.' }, SRC_CODIGO)).toEqual([expect.stringMatching(/^envioSinCosto:/)]);
+  });
+  it('en ejecución: `wlFrase` completa la plantilla con el valor LITERAL; sin el dato, con la plantilla vacía o con un valor que falta o sobra, lanza', () => {
+    const cargarFrase = (base: Record<string, string> | null): Record<string, (...a: unknown[]) => unknown> =>
+      vm.runInNewContext(`function cnPrimero(n) { return n === 'Config base' ? __CONFIG_BASE__ : null; }\n${leerFuentes([join(CARPETA, '../../src/core/texto/frase.js'), join(CARPETA, 'src/lib/wl.js')])}\n({ wlFrase, wlPrefijoDeFrase });`,
+        Object.assign(Object.create(null) as Record<string, unknown>, { __CONFIG_BASE__: base })) as Record<string, (...a: unknown[]) => unknown>;
+    const ok = cargarFrase(configBaseDeLosDatos());
+    expect(ok['wlFrase']!('tiendaConMapa', { CIUDAD: 'La Paz', ENLACE: 'https://x.test/m?a=1&b=$&' })).toBe('Tienda de La Paz: https://x.test/m?a=1&b=$&');
+    expect(ok['wlFrase']!('envioSinCosto')).toBe('El envío no tiene costo.');
+    expect(ok['wlFrase']!('yMas', { N: 14 })).toBe('… y 14 más');
+    expect(ok['wlPrefijoDeFrase']!('entregaDelPedido')).toBe('Entrega: ');
+    expect(() => ok['wlFrase']!('tiendaConMapa', { CIUDAD: 'La Paz' })).toThrow(/falta el valor de \{ENLACE\}/);
+    expect(() => ok['wlFrase']!('envioSinCosto', { X: 'y' })).toThrow(/sobra el valor «X»/);
+    expect(() => ok['wlFrase']!('claveInventada')).toThrow(/Falta la frase «claveInventada»/);
+    expect(() => cargarFrase(null)['wlFrase']!('envioSinCosto')).toThrow(/Falta el dato «frases»/);
+    const frases = JSON.stringify({ ...FRASES, envioSinCosto: '   ', empiezaPorMarcador: '{A} y más' });
+    const roto = cargarFrase({ ...configBaseDeLosDatos(), frases });
+    expect(() => roto['wlFrase']!('envioSinCosto')).toThrow(/Falta la frase «envioSinCosto» \(o está vacía\)/);
+    expect(() => roto['wlPrefijoDeFrase']!('empiezaPorMarcador')).toThrow(/no tiene texto antes de su primer marcador/);
   });
 });

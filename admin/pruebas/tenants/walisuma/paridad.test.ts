@@ -28,8 +28,8 @@ const AHORA_F: Flujo = PRODUCCION;
 const clonar = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 // ------------------------------------------------------------------------------------------------ lo que la Etapa 2 declara que cambia en los bytes
-/** Los datos del comercio que salieron del código a «Config base» (Etapa 2, 30/11/2026) y la clave `opcionesComunes` de la Etapa 3a (01/12/2026), en el orden del manifiesto. */
-const CLAVES_DE_LA_ETAPA = ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes'];
+/** Los datos del comercio que salieron del código a «Config base» (Etapa 2, 30/11/2026), las claves `opcionesComunes` (Etapa 3a) y `frases` (Etapa 3b), 01/12/2026, en el orden del manifiesto. */
+const CLAVES_DE_LA_ETAPA = ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases'];
 /** Los nodos cuyo CÓDIGO cambia: los que llevan pegada la librería `wl.js` (que ya no trae los datos). Ningún otro nodo ni ninguna otra propiedad cambia. */
 const NODOS_CON_CODIGO_DECLARADO = ['Carga de entrada', 'Config del negocio', 'Normalizar entrada', 'Puerta del turno', 'Armar mensajes', 'Resumen del turno', 'Decidir turno', 'Interpretar lectura', 'Armar avisos'];
 const DATOS_DE_LA_ETAPA = JSON.parse(readFileSync(new URL('../../../scripts/datos/walisuma/config-base.json', import.meta.url), 'utf8')) as Record<string, unknown>;
@@ -353,13 +353,67 @@ const AFIRMACIONES: Record<string, (g: ResultadoGuion) => void> = {
     expect(turno(g, 10).mensajes).toHaveLength(1);
     expect(turno(g, 10).mensajes[0]?.['ok']).toBe(true);
   },
+  // Etapa 3b (01/12/2026): las frases con marcadores. Cada guion llega, en el ANTES, a las frases que dice (si no llegara, la paridad pasaría en vacío).
+  'textos-del-pedido': (g) => {
+    expect(g.planes).toEqual([...Array<string>(12).fill('modelo'), 'pedido_sin_cobro', 'modelo', 'pedido_sin_cobro', 'modelo', 'pedido_sin_cobro', 'modelo', 'pedido_sin_cobro', 'modelo', 'qr', 'qr_pendiente', 'carrito_pide', 'carrito_pide', 'comprobante', 'comprobante_pedir', 'modelo', 'qr', 'comprobante_pedir']);
+    expect(textos(turno(g, 1))).toMatch(/Sobre el envío: desde Bs 500 de compra no tiene costo, en cualquier envío, también al resto del país\./);
+    expect(textos(turno(g, 2))).toMatch(/Sobre el envío: el costo se lo indica y cobra nuestra encargada; el QR es solo por las piezas\./);
+    expect(textos(turno(g, 3))).toMatch(/Tienda de La Paz \(Calle Claudio Aliaga 1231, San Miguel\): https:\/\/www\.google\.com\/maps\//);
+    expect(textos(turno(g, 4))).toMatch(/Tienda de Santa Cruz \(Av\. Marcelo Terceros/);
+    expect(textos(turno(g, 5))).toMatch(/Tienda de La Paz: https:\/\/www\.google\.com\/maps\//);
+    const prompt = (n: number): string => JSON.stringify(turno(g, n).modelo);
+    expect(prompt(2)).toContain('FALTAN para cerrar el pedido: modo de entrega, ciudad, nombre completo de quien recibe (nombre y apellido), teléfono de contacto.');
+    expect(prompt(8)).toContain('FALTAN para cerrar el pedido: tienda (La Paz o Santa Cruz).');
+    expect(prompt(11)).toContain('FALTAN para cerrar el pedido: teléfono de contacto, dirección exacta (calle o avenida, número y zona o referencia).');
+    expect(textos(turno(g, 13))).toMatch(/Anotamos su pedido:[^]*Recoge su pedido en: Calle Claudio Aliaga 1231, San Miguel, Lunes a sábado, 10:00 a 19:00\. Ubicación: https:\/\/www\.google\.com\/maps\//);
+    expect(avisosTxt(turno(g, 13))).toMatch(/no aplica, recojo en tienda[^]*Recojo: Calle Claudio Aliaga 1231/);
+    expect(textos(turno(g, 15))).toMatch(/El costo del envío se lo indicará y cobrará nuestra encargada\./);
+    expect(avisosTxt(turno(g, 15))).toMatch(/envío a cotizar por separado \(compra menor a Bs 500\)[^]*GPS sin compartir/);
+    expect(textos(turno(g, 17))).toMatch(/El envío no tiene costo\./);
+    expect(avisosTxt(turno(g, 17))).toMatch(/envío sin costo \(compra desde Bs 500\)/);
+    expect(avisosTxt(turno(g, 19))).toMatch(/envío a cotizar por separado \(compra menor a el umbral\)/);
+    expect(textos(turno(g, 21))).toMatch(/Este es el resumen de su pedido:[^]*Abajo va el QR para pagar\./);
+    expect(textos(turno(g, 22))).toMatch(/Ya tiene un QR abierto por Bs 450\. Cuando pague/);
+    expect(textos(turno(g, 23))).toMatch(/Entrega: a coordinar[^]*Para completar su pedido necesitamos: modo de entrega, ciudad,/);
+    expect(textos(turno(g, 24))).toMatch(/Para completar su pedido necesitamos: ciudad del envío, nombre completo/);
+    expect(textos(turno(g, 25))).toMatch(/^Pedido confirmado WAL-261005-001\. Su comprobante llegó y los datos coinciden con su pedido\. Pasamos su pedido a nuestra encargada/);
+    expect(textos(turno(g, 26))).toMatch(/Revisamos su comprobante y hay una diferencia: el monto del comprobante no coincide con su pedido\.\n\nEnvíenos el comprobante correcto, por favor\./);
+    expect(textos(turno(g, 29))).toMatch(/hay una diferencia: el monto del comprobante no coincide con su pedido de Bs 450\./);
+  },
+  'qr-y-pedido': (g) => {
+    expect(g.planes).toEqual(['pedir_ubicacion', 'qr', 'qr', 'qr', 'pedir_ubicacion', 'qr', 'qr', 'pedir_ubicacion', 'qr', 'qr', 'modelo']);
+    expect(textos(turno(g, 2))).toMatch(/Entrega: La Paz · Envío en La Paz\. El envío no tiene costo\.\n\nAbajo va el QR para pagar\./);
+    expect(textos(turno(g, 3))).toMatch(/Recoge su pedido en: Calle Claudio Aliaga 1231, San Miguel, Lunes a sábado, 10:00 a 19:00\. Ubicación: https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=-16\.542254/);
+    expect(textos(turno(g, 4))).toMatch(/Entrega: Santa Cruz · Recojo en tienda\. Recoge su pedido en: Av\. Marcelo Terceros/);
+    expect(textos(turno(g, 6))).toMatch(/El QR es solo por las piezas; el costo del envío se lo indicará y cobrará nuestra encargada\./);
+    expect(boton(turno(g, 6))).toBe(true);
+    expect(avisosTxt(turno(g, 6))).toMatch(/COTIZAR ENVÍO/);
+    expect(textos(turno(g, 7))).toMatch(/^Actualizamos su pedido\.\n\nEste es el resumen de su pedido:[^]*El costo del envío de este pedido se lo indicará nuestra encargada: escríbale con el botón\./);
+    expect(textos(turno(g, 9))).toMatch(/… y \d+ más\nTotal: Bs 396/);
+    expect(avisosTxt(turno(g, 9))).toMatch(/GPS -16\.5, -68\.12/);
+    expect(eventos(turno(g, 7))).toContain('qr_enviado');
+    expect(turno(g, 10).mensajes.map((m) => m['respaldo'])).toEqual([false, false, true, true]); // Meta rechaza el envío: el resumen y el QR salen, cada uno, por el respaldo
+    expect(JSON.stringify(turno(g, 10).mensajes)).toContain('No pudimos mostrarle el QR en este momento. Escríbanos de nuevo en unos minutos para intentarlo otra vez.');
+  },
+  'carrito-listo-largo': (g) => {
+    expect(g.planes).toEqual(['modelo', 'carrito_listo', 'carrito_listo', 'carrito_listo', 'qr', 'carrito_listo']);
+    const largo = (n: number): string => textos(turno(g, n));
+    expect(largo(2)).toMatch(/^Este es su pedido:\n\n[^]*…\n\nEntrega: La Paz · Envío en La Paz\nDirección: Av\. Arce 2345[^]*\nNota: «Por favor[^]*No incluimos en el pedido: Pieza fantasma \(no está disponible para pedir por aquí\)\./); // el recorte acorta las piezas, nunca la entrega ni la nota
+    expect(largo(2).length).toBeGreaterThan(1000);
+    expect(largo(3)).toMatch(/Hay piezas de su selección que no pudimos incluir en el pedido\./);
+    expect(largo(4)).not.toMatch(/Nota:/); // la nota cayó en la red de palabras prohibidas: sale sin ella
+    expect(largo(4)).toMatch(/No incluimos en el pedido: Pieza fantasma/);
+    expect(largo(6)).toMatch(/Su pedido cambió, así que el QR anterior quedó anulado: no pague con él\./);
+    for (const n of [2, 3, 4, 6]) expect(turno(g, n).mensajes.some((m) => interDe(m) === 'button'), `turno ${n}: el botón «Confirmar pedido»`).toBe(true);
+    expect(eventos(turno(g, 6))).not.toContain('qr_enviado');
+  },
 };
 
 describe('2 · cada guion ejercita lo que anuncia (medido sobre el ANTES)', () => {
   it('los guiones son los de la meta cerrada, con nombres únicos', () => {
     const nombres = GUIONES.map((g) => g.nombre);
     expect(new Set(nombres).size).toBe(nombres.length);
-    for (const requerido of ['venta-completa-texto', 'envio-bajo-umbral-ubicacion', 'carrito-catalogo-web', 'cobro-cambiado-cierra', 'cobro-cambiado-servidor-no-cierra', 'comprobante-por-corregir', 'comprobante-valido', 'comprobante-sin-cotejo', 'avisos', 'derivacion-por-motivo', 'baja', 'identidad', 'medios', 'puerta', 'fallas']) {
+    for (const requerido of ['venta-completa-texto', 'envio-bajo-umbral-ubicacion', 'carrito-catalogo-web', 'cobro-cambiado-cierra', 'cobro-cambiado-servidor-no-cierra', 'comprobante-por-corregir', 'comprobante-valido', 'comprobante-sin-cotejo', 'avisos', 'derivacion-por-motivo', 'baja', 'identidad', 'medios', 'puerta', 'fallas', 'textos-del-pedido', 'qr-y-pedido', 'carrito-listo-largo']) {
       expect(nombres, requerido).toContain(requerido);
     }
     expect(Object.keys(AFIRMACIONES).sort()).toEqual([...nombres].sort()); // ningún guion sin su afirmación
