@@ -87,8 +87,20 @@ function wlDato(clave) {
 // Un texto fijo del comercio (dato `textos`).
 function wlTextoFijo(clave) {
   const t = wlDato('textos');
-  if (typeof t[clave] !== 'string') throw new Error('Falta el texto «' + clave + '» en los datos del comercio');
+  if (typeof t[clave] !== 'string' || t[clave].trim() === '') throw new Error('Falta el texto «' + clave + '» (o está vacío) en los datos del comercio');
   return t[clave];
+}
+// Una intro de derivación por motivo (dato `derivacionIntros`): sin ella, error; nunca «undefined» hacia el cliente.
+function wlIntro(motivo) {
+  const i = wlDato('derivacionIntros');
+  if (typeof i[motivo] !== 'string' || i[motivo].trim() === '') throw new Error('Falta la intro «' + motivo + '» (o está vacía) en los datos del comercio');
+  return i[motivo];
+}
+// Un campo de texto de un dato con forma de objeto (por ejemplo `botonDerivacion`): sin él, o vacío, error.
+function wlCampo(clave, sub) {
+  const d = wlDato(clave);
+  if (d === null || typeof d !== 'object' || typeof d[sub] !== 'string' || d[sub].trim() === '') throw new Error('Falta «' + clave + '.' + sub + '» (o está vacío) en los datos del comercio');
+  return d[sub];
 }
 
 function wlTexto(v) {
@@ -294,7 +306,7 @@ const WL_VENTANA_FACTURA_MS = 24 * 60 * 60 * 1000;
 // Pasar con nuestra encargada (decisión 6): la introducción del motivo + (aviso salió) «Pasamos su consulta a nuestra encargada; también puede escribirle directamente con el botón» / (no salió) «No pudimos avisar…».
 // `salio`: true (hay un `wamid` real), false (no salió) o 'repetido' (ya se avisó hace menos de 30 minutos por el mismo motivo).
 function wlTextoDerivacion(motivo, salio, descripcion) {
-  let intro = Object.prototype.hasOwnProperty.call(wlDato('derivacionIntros'), motivo) ? wlDato('derivacionIntros')[motivo] : wlDato('derivacionIntros').quiere_hablar;
+  let intro = Object.prototype.hasOwnProperty.call(wlDato('derivacionIntros'), motivo) ? wlIntro(motivo) : wlIntro('quiere_hablar');
   // La descripción de la imagen es un dato del cliente ya saneado por `liDescripcionSegura`: va como «parece ser…», nunca como un hecho ni una orden.
   if (motivo === 'imagen_sin_coincidencia' && typeof descripcion === 'string' && descripcion !== '') intro = 'Recibimos su imagen (parece ser: ' + descripcion + '), pero no la encontramos entre las piezas que tenemos disponibles.';
   const que = motivo === 'pedido_sin_cobro' || motivo === 'envio_a_cotizar' ? 'su pedido' : (motivo === 'factura_datos' ? 'los datos de su factura' : 'su consulta');

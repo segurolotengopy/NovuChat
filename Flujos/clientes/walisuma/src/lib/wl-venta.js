@@ -256,7 +256,7 @@ function wlFraseEnvio(envio, umbralBs, direccionTienda, sinQr, horario, enlace) 
   if (envio === 'gratis') return 'El envío no tiene costo.';
   // Sin QR de cobro no se habla del QR: solo del envío.
   // El envío bajo el umbral lo cotiza y lo cobra nuestra encargada (aclaración de Andres, 18/11/2026), nunca «directo a quien lo lleva».
-  if (envio === 'cotizar') return sinQr === true ? wlDato('derivacionIntros').envio_a_cotizar : 'El QR es solo por las piezas; el costo del envío se lo indicará y cobrará nuestra encargada.';
+  if (envio === 'cotizar') return sinQr === true ? wlIntro('envio_a_cotizar') : 'El QR es solo por las piezas; el costo del envío se lo indicará y cobrará nuestra encargada.';
   return direccionTienda !== '' ? 'Recoge su pedido en: ' + direccionTienda + (horario ? ', ' + horario : '') + '.' + (enlace ? ' Ubicación: ' + enlace : '') : '';
 }
 // La política fija de envíos (se agrega cuando el cliente pregunta por el envío; el modelo no la dice).
@@ -391,7 +391,7 @@ function wlQuiereHablar(n) {
 function wlNombraSinPrecio(n, sinPrecio, conPrecio) {
   const t = ' ' + String(n || '') + ' ';
   // La palabra de las piezas «a cotizar» (dato `palabraSinPrecio` del comercio: singular y plural).
-  const palabra = wlDato('palabraSinPrecio');
+  const palabra = { singular: wlCampo('palabraSinPrecio', 'singular'), plural: wlCampo('palabraSinPrecio', 'plural') };
   const nombraUnoConPrecio = (Array.isArray(conPrecio) ? conPrecio : []).some((x) => x.indexOf(palabra.singular) >= 0 && t.indexOf(' ' + x + ' ') >= 0);
   return sinPrecio.some((x) => t.indexOf(' ' + x + ' ') >= 0 || (!nombraUnoConPrecio && x.indexOf(palabra.singular) >= 0 && (t.indexOf(' ' + palabra.singular + ' ') >= 0 || t.indexOf(' ' + palabra.plural + ' ') >= 0)));
 }

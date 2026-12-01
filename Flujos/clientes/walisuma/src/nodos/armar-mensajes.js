@@ -35,8 +35,8 @@ const texto = (cuerpo, extra) => { const x = wlSeguro(cuerpo); return cmMensaje(
 // El botón de nuestra encargada (decisión 6 y MD): «Atención al Cliente» (19 caracteres; `cta_url` admite 20), al contacto designado del comercio (o al número de recepción de la consola),
 // con el saludo precargado del MD (dato `saludoBotonDerivacion`). `permiso` (solo `WL_PERMISO_CONFIRMADO`) deja pasar la frase fija «Pedido confirmado» del código.
 const contacto = cnDigitos(/^REEMPLAZAR_/.test(String(base.contactoAviso || '')) ? '' : base.contactoAviso) || cnDigitos(cfg.numeroRecepcion);
-const saludoBoton = cbLinea(/^REEMPLAZAR_/.test(String(base.saludoBotonDerivacion || '')) ? '' : base.saludoBotonDerivacion, 120) || wlDato('botonDerivacion').saludoRespaldo;
-const conRecepcion = (cuerpo, permiso) => cmContactoConBoton({ numero: contacto, desde: from, cuerpo: wlSeguro(cuerpo, permiso), botonTexto: wlDato('botonDerivacion').texto, saludo: saludoBoton, textoDelRespaldo: wlDato('botonDerivacion').escribaAqui, sinNumero: wlDato('botonDerivacion').sinNumero });
+const saludoBoton = cbLinea(/^REEMPLAZAR_/.test(String(base.saludoBotonDerivacion || '')) ? '' : base.saludoBotonDerivacion, 120) || wlCampo('botonDerivacion', 'saludoRespaldo');
+const conRecepcion = (cuerpo, permiso) => cmContactoConBoton({ numero: contacto, desde: from, cuerpo: wlSeguro(cuerpo, permiso), botonTexto: wlCampo('botonDerivacion', 'texto'), saludo: saludoBoton, textoDelRespaldo: wlCampo('botonDerivacion', 'escribaAqui'), sinNumero: wlCampo('botonDerivacion', 'sinNumero') });
 // El saludo de la primera respuesta (identidad del MD, sin «IA»: decisión 2) con el ofrecimiento de asesoría y del catálogo por chat (sin enlace: Andres, 19/11/2026).
 const saludo = wlTextoFijo('saludo').replace('{NEGOCIO}', negocio);
 // El saludo sale UNA vez por conversación (20/11/2026: tres mensajes en el mismo segundo corrían en paralelo, los tres leían la ficha vacía y los tres saludaban). La ficha de n8n no es atómica entre ejecuciones;
@@ -198,7 +198,7 @@ if (puerta.ruta === 'sigue') {
     const lineas = wlConNombres(d.lineas, c.vendibles);
     if (!Number.isSafeInteger(d.total) || d.total <= 0 || d.monto !== d.total / 100 || !/^[A-Za-z0-9_-]{5,100}$/.test(String(d.mediaId || '')) || !/^[A-Za-z0-9_-]{3,40}$/.test(String(d.pedidoId || ''))) {
       tipoDePlan = 'derivar';
-      msgs = [conRecepcion(conSaludo(wlDato('derivacionIntros').monto_invalido + ' Escríbale a nuestra encargada con el botón.'))];
+      msgs = [conRecepcion(conSaludo(wlIntro('monto_invalido') + ' Escríbale a nuestra encargada con el botón.'))];
     } else {
       // El QR cobra SOLO los productos. Envío gratis desde el umbral (dato); bajo el umbral se cotiza por fuera: el aviso a recepción (si salió) MÁS el botón; recojo: sin costo de envío.
       const frase = wlFraseEnvio(d.envio, d.umbralBs, d.envio === 'recojo' ? wlDireccionTienda(base, d.entrega.ciudad) : '', false, wlHorarioTiendas(base), d.envio === 'recojo' ? wlEnlaceTienda(base, d.entrega.ciudad) : '');
@@ -249,7 +249,7 @@ if (puerta.ruta === 'sigue') {
     msgs = [texto(wlTextoComprobante(d.resultado, d.diferencia, d.totalTexto, salio))];
   } else if (tipoDePlan === 'derivar') {
     // Pasar con recepción: el aviso MÁS el botón. «Ya avisé» solo con un `wamid` real; un motivo sin aviso nunca lo dice.
-    const cuerpo = d.motivo === 'no_cancelo' ? wlDato('derivacionIntros').no_cancelo + ' Escríbale a nuestra encargada con el botón.'
+    const cuerpo = d.motivo === 'no_cancelo' ? wlIntro('no_cancelo') + ' Escríbale a nuestra encargada con el botón.'
       : wlTextoDerivacion(d.motivo, salio, d.descripcion);
     msgs = [conRecepcion(conSaludo(cuerpo))];
     // La guarda de 30 minutos: las consultas con su marca; el aviso de un comprobante sin cotejar o en revisión (de tipo `pedido`) con la SUYA (`avisoComprobanteMs`).

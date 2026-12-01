@@ -7,6 +7,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Flujo, J } from '../../lib/flujo';
 import { leerDatosDelTenant } from '../../../../Flujos/src/core/datos/datos-del-tenant.mjs';
+import vm from 'node:vm';
+import { leerFuentes } from '../../core/fuente-vm';
+import { configBaseDeLosDatos } from './datos-del-comercio';
 import { CARPETA, PRODUCCION } from './mundo';
 
 const RAIZ_DATOS = join(CARPETA, '../../../admin/scripts/datos');
@@ -55,5 +58,69 @@ describe('Etapa 2 · los datos del comercio de Walisuma', () => {
   });
   it('el código falla en voz alta sin el dato (nunca un texto vacío al cliente)', () => {
     expect(SRC).toMatch(/Falta el dato «/);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ un dato que falta nunca llega al cliente como «undefined»
+/** Cada lectura de un dato del comercio que hace `src/`: `wlTextoFijo('x')`, `wlIntro('x')`, `wlCampo('clave', 'sub')` y `wlDato('clave').x`. */
+function lecturasDe(codigo: string): { tipo: string; clave: string; sub?: string }[] {
+  const salida: { tipo: string; clave: string; sub?: string }[] = [];
+  for (const m of codigo.matchAll(/\bwlTextoFijo\('(\w+)'\)/g)) salida.push({ tipo: 'texto', clave: m[1] as string });
+  for (const m of codigo.matchAll(/\bwlIntro\('(\w+)'\)/g)) salida.push({ tipo: 'intro', clave: m[1] as string });
+  for (const m of codigo.matchAll(/\bwlCampo\('(\w+)', '(\w+)'\)/g)) salida.push({ tipo: 'campo', clave: m[1] as string, sub: m[2] as string });
+  for (const m of codigo.matchAll(/\bwlDato\('(\w+)'\)\.(\w+)/g)) if (!Array.isArray(DATOS[m[1] as string])) salida.push({ tipo: 'campo', clave: m[1] as string, sub: m[2] as string });
+  return salida;
+}
+/** Las lecturas que NO tienen su dato (o lo tienen vacío) en `datos`. */
+function lecturasSinDato(lecturas: ReturnType<typeof lecturasDe>, datos: Record<string, unknown>): string[] {
+  const lleno = (v: unknown): boolean => typeof v === 'string' && v.trim() !== '';
+  return lecturas.filter((l) => {
+    if (l.tipo === 'texto') return !lleno(((datos['textos'] ?? {}) as J)[l.clave]);
+    if (l.tipo === 'intro') return !lleno(((datos['derivacionIntros'] ?? {}) as J)[l.clave]);
+    return !lleno(((datos[l.clave] ?? {}) as J)[l.sub as string]);
+  }).map((l) => `${l.tipo}:${l.clave}${l.sub ? '.' + l.sub : ''}`);
+}
+describe('Etapa 2 · un dato que falte no produce «undefined» hacia el cliente (punto 7b)', () => {
+  const LECTURAS = lecturasDe(SRC);
+  it('cada lectura de `src/` tiene su dato en config-base.json y no está vacío', () => {
+    expect(LECTURAS.length).toBeGreaterThan(40);
+    expect(new Set(LECTURAS.map((l) => l.tipo))).toEqual(new Set(['texto', 'intro', 'campo']));
+    expect(lecturasSinDato(LECTURAS, DATOS)).toEqual([]);
+  });
+  it('NEGADO: quitar un dato, vaciarlo o dejarlo en espacios lo delata', () => {
+    const copia = (): Record<string, any> => JSON.parse(JSON.stringify(DATOS)) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const a = copia(); delete a['textos'].saludo;
+    expect(lecturasSinDato(LECTURAS, a)).toContain('texto:saludo');
+    const b = copia(); b['derivacionIntros'].quiere_hablar = '';
+    expect(lecturasSinDato(LECTURAS, b)).toContain('intro:quiere_hablar');
+    const c = copia(); c['botonDerivacion'].texto = '   ';
+    expect(lecturasSinDato(LECTURAS, c)).toContain('campo:botonDerivacion.texto');
+    const d = copia(); delete d['palabraSinPrecio'];
+    expect(lecturasSinDato(LECTURAS, d)).toContain('campo:palabraSinPrecio.singular');
+  });
+  /** `wl.js` en un contexto vacío, con `cnPrimero('Config base')` que devuelve lo dado. */
+  const cargar = (base: Record<string, string> | null): Record<string, (...a: unknown[]) => unknown> =>
+    vm.runInNewContext(`function cnPrimero(n) { return n === 'Config base' ? ${JSON.stringify(base)} : null; }\n${leerFuentes([join(CARPETA, 'src/lib/wl.js')])}\n({ wlDato, wlTextoFijo, wlIntro, wlCampo });`, Object.create(null)) as Record<string, (...a: unknown[]) => unknown>;
+  it('en ejecución: con los datos, las lecturas devuelven el texto; sin «Config base» o con una clave vacía, lanzan error', () => {
+    const ok = cargar(configBaseDeLosDatos());
+    expect(ok['wlTextoFijo']!('saludo')).toBe((DATOS['textos'] as J)['saludo']);
+    expect(ok['wlIntro']!('quiere_hablar')).toBe((DATOS['derivacionIntros'] as J)['quiere_hablar']);
+    expect(ok['wlCampo']!('botonDerivacion', 'texto')).toBe((DATOS['botonDerivacion'] as J)['texto']);
+    const sin = cargar(null);
+    expect(() => sin['wlTextoFijo']!('saludo')).toThrow(/Falta el dato «textos»/);
+    expect(() => sin['wlIntro']!('quiere_hablar')).toThrow(/Falta el dato/);
+    expect(() => sin['wlCampo']!('botonDerivacion', 'texto')).toThrow(/Falta el dato/);
+    const vacia = cargar({ ...configBaseDeLosDatos(), textos: '' });
+    expect(() => vacia['wlTextoFijo']!('saludo')).toThrow(/Falta el dato «textos»/);
+    const textos = { ...(DATOS['textos'] as J), saludo: '   ', baja: '' };
+    const enBlanco = cargar({ ...configBaseDeLosDatos(), textos: JSON.stringify(textos) });
+    expect(() => enBlanco['wlTextoFijo']!('saludo')).toThrow(/vacío/);
+    expect(() => enBlanco['wlTextoFijo']!('baja')).toThrow(/vacío/);
+    expect(() => enBlanco['wlTextoFijo']!('noExiste')).toThrow(/Falta el texto/);
+    const sinIntro = cargar({ ...configBaseDeLosDatos(), derivacionIntros: JSON.stringify({ ...(DATOS['derivacionIntros'] as J), quiere_hablar: '' }) });
+    expect(() => sinIntro['wlIntro']!('quiere_hablar')).toThrow(/Falta la intro/);
+    const sinCampo = cargar({ ...configBaseDeLosDatos(), botonDerivacion: JSON.stringify({ texto: '' }) });
+    expect(() => sinCampo['wlCampo']!('botonDerivacion', 'texto')).toThrow(/Falta «botonDerivacion\.texto»/);
+    expect(() => sinCampo['wlCampo']!('botonDerivacion', 'sinNumero')).toThrow(/Falta/);
   });
 });
