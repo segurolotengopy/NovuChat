@@ -301,9 +301,10 @@ export function Pedidos() {
                   {estaConfirmando(p) && <p className="pedido-entrega">Confirmando…</p>}
                   {estaAnulando(p) && <p className="pedido-entrega">Anulando…</p>}
                   {estaAnulado(p) && <p className="pedido-entrega">Anulado</p>}
-                  {/* El aviso sale del mapa del padre (error pasajero) o, si no hay, del rechazo guardado en el pedido. */}
+                  {/* El aviso sale del rechazo guardado en el pedido (trae «Qué hacer») o, si no hay, del mapa del padre (error pasajero).
+                      El del mapa vale solo mientras el pedido sigue «recibido»: si otro operador lo confirma o anula, no queda un aviso viejo. */}
                   {(() => {
-                    const aviso: AvisoDeRechazo | null = errores.get(p.id) ?? rechazoDelPedido(p);
+                    const aviso: AvisoDeRechazo | null = rechazoDelPedido(p) ?? (p.estado === 'recibido' ? errores.get(p.id) ?? null : null);
                     return aviso ? <AvisoDelPedido aviso={aviso} /> : null;
                   })()}
                   {puedeConfirmarse(p, rol) && <BotonConfirmar tenantId={tenantId} pedidoId={p.id} alCambiarError={cambiarError} />}
