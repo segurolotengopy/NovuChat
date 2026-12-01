@@ -62,8 +62,8 @@ import { cuentaVigenteDe, type RolVerificado } from '../../core/seguridad/vigenc
 import { tieneModulo, type FichaConCapacidades } from '../../registro.js';
 import { configExternaDe, idExternoValido } from './pedidoDelQr.js';
 
-/** Los estados que un pedido de Pedidos puede tener. `confirmado` lo escribe esta callable (B5b). */
-export const ESTADOS_DE_PEDIDO = ['recibido', 'confirmando', 'confirmado', 'reemplazado', 'cancelado'] as const;
+/** Los estados que un pedido de Pedidos puede tener. `confirmado` lo escribe esta callable (B5b); `anulando` y `anulado`, `anularPedidoExterno`. */
+export const ESTADOS_DE_PEDIDO = ['recibido', 'confirmando', 'confirmado', 'anulando', 'anulado', 'reemplazado', 'cancelado'] as const;
 export type EstadoDePedido = typeof ESTADOS_DE_PEDIDO[number];
 /** El estado guardado, o `null` si no es uno conocido (un valor ajeno nunca se confirma). */
 export const estadoDelPedido = (v: unknown): EstadoDePedido | null =>
@@ -74,6 +74,7 @@ export const CONFIRMANDO_MAXIMO_MS = 2 * 60_000;
 export const SECRETO_NOVUTIENDA = defineSecret('NOVUTIENDA_CONFIRMAR');
 
 export const RUTA_DE_CONFIRMACION = '/api/novuchat/v1/pedidos/confirmar';
+export const RUTA_DE_ANULACION = '/api/novuchat/v1/pedidos/anular';
 export const MAX_INTENTOS = 3;
 export const ESPERAS_ENTRE_INTENTOS_MS: readonly number[] = [500, 1500];
 export const ESPERA_POR_INTENTO_MS = 8000;
@@ -168,7 +169,16 @@ export function armarCuerpo(pedidoId: string, items: unknown, ahoraMs: number, n
 export const firmaDeConfirmacion = (secreto: string, marcaMs: number | string, cuerpoExacto: string): string =>
   createHmac('sha256', secreto).update(`${marcaMs}.`).update(cuerpoExacto).digest('hex');
 
-export interface DestinoNovuTienda { url: string; bearer?: string; firmaSecreto: string }
+export interface DestinoNovuTienda {
+  /** La ruta de confirmar. */
+  url: string;
+  /** La ruta de anular: misma base, mismo secreto y misma firma. */
+  urlAnular: string;
+  bearer?: string;
+  firmaSecreto: string;
+  /** El `tenantId` que NovuTienda conoce, si difiere del de NovuChat (clave opcional `tenantTienda` del mapa). */
+  tenantTienda?: string;
+}
 
 /**
  * El destino de un comercio, o `null`. No se fía de la forma del secreto: JSON roto, comercio ausente, URL que
@@ -182,15 +192,21 @@ export function destinoDeNovuTienda(secretoCrudo: unknown, tenantId: string): De
   if (!esObjeto(mapa) || !Object.hasOwn(mapa, tenantId)) return null;
   const d = mapa[tenantId];
   if (!esObjeto(d)) return null;
-  if (Object.keys(d).some((k) => k !== 'baseUrl' && k !== 'firmaSecreto' && k !== 'bearer')) return null; // una clave mal escrita (p. ej. «Bearer») no se acepta en silencio
-  const { baseUrl, bearer, firmaSecreto } = d;
+  if (Object.keys(d).some((k) => k !== 'baseUrl' && k !== 'firmaSecreto' && k !== 'bearer' && k !== 'tenantTienda')) return null; // una clave mal escrita (p. ej. «Bearer») no se acepta en silencio
+  const { baseUrl, bearer, firmaSecreto, tenantTienda } = d;
   if (typeof baseUrl !== 'string' || baseUrl.length > 2048) return null;
   if (typeof firmaSecreto !== 'string' || firmaSecreto.length < 8) return null;
   if (bearer !== undefined && (typeof bearer !== 'string' || bearer.length < 8)) return null;
+  if (tenantTienda !== undefined && !idExternoValido(tenantTienda)) return null;
   let u: URL;
   try { u = new URL(baseUrl); } catch { return null; }
   if (u.protocol !== 'https:' || u.username !== '' || u.password !== '' || u.hostname === '' || u.search !== '' || u.hash !== '') return null;
-  return { url: `${u.origin}${u.pathname.replace(/\/+$/, '')}${RUTA_DE_CONFIRMACION}`, firmaSecreto, ...(bearer !== undefined ? { bearer } : {}) };
+  const base = `${u.origin}${u.pathname.replace(/\/+$/, '')}`;
+  return {
+    url: `${base}${RUTA_DE_CONFIRMACION}`, urlAnular: `${base}${RUTA_DE_ANULACION}`, firmaSecreto,
+    ...(bearer !== undefined ? { bearer } : {}),
+    ...(tenantTienda !== undefined ? { tenantTienda } : {}),
+  };
 }
 
 export interface Faltante { productoId: string; nombre?: string; solicitado?: number; disponible?: number }
@@ -314,7 +330,7 @@ export interface DependenciasDeConfirmacion extends DependenciasDeLlamada {
   db: () => Firestore;
 }
 
-const dependenciasReales = (): DependenciasDeConfirmacion => ({
+export const dependenciasReales = (): DependenciasDeConfirmacion => ({
   leerSecreto: () => SECRETO_NOVUTIENDA.value(),
   cuentaVigente: cuentaVigenteDe,
   db: () => getFirestore(),
@@ -332,6 +348,11 @@ const rechazo = (codigo: ConstructorParameters<typeof HttpsError>[0], mensaje: s
   registrar(motivo, extra);
   return new HttpsError(codigo, mensaje);
 };
+
+/** Lo que se guarda en el pedido ante un 409 definitivo (`en` lo pone `devolver`, con el reloj inyectado). */
+export type UltimoRechazo =
+  | { motivo: 'stock_insuficiente'; faltantes: Faltante[] }
+  | { motivo: 'inventario_rechazo' | 'pedido_anulado' };
 
 export interface RespuestaDeConfirmacion { pedidoId: string; estado: 'confirmado'; yaConfirmado: boolean }
 
@@ -421,13 +442,19 @@ export async function atenderConfirmacion(p: CallableRequest, d: DependenciasDeC
   const { cuerpo, instanteMs, items, destino } = reclamo;
 
   // 5. Desde acá el pedido está `confirmando`: TODO camino que no termine en 200 lo devuelve a `recibido`.
-  const devolver = async (): Promise<void> => {
+  // Con un 409 DEFINITIVO se guarda `ultimoRechazo` en la MISMA escritura que devuelve el pedido a `recibido`
+  // (cero escrituras extra): así la Consola lo muestra al recargar y a otro operador. 429/503, red y 400/401/405
+  // no lo escriben: no son un rechazo de NovuTienda sobre este pedido.
+  const devolver = async (rechazoDefinitivo?: UltimoRechazo): Promise<void> => {
     try {
       await db.runTransaction(async (tx) => {
         const s = await tx.get(refPedido);
         // Solo el reclamo propio: si otro lo retomó (pasados 2 min) o ya está confirmado, no se toca.
         if (!s.exists || s.get('estado') !== 'confirmando' || s.get('confirmandoPor') !== uid || milisegundosDe(s.get('confirmandoEn')) !== instanteMs) return;
-        tx.update(refPedido, { estado: 'recibido', confirmandoEn: FieldValue.delete(), confirmandoPor: FieldValue.delete() });
+        tx.update(refPedido, {
+          estado: 'recibido', confirmandoEn: FieldValue.delete(), confirmandoPor: FieldValue.delete(),
+          ...(rechazoDefinitivo ? { ultimoRechazo: { en: Timestamp.fromMillis(d.ahora()), ...rechazoDefinitivo } } : {}),
+        });
       });
     } catch {
       // Si ni esto se pudo, el pedido queda `confirmando` y se puede retomar pasados CONFIRMANDO_MAXIMO_MS.
@@ -436,6 +463,7 @@ export async function atenderConfirmacion(p: CallableRequest, d: DependenciasDeC
   };
 
   let fallo: HttpsError | null = null;
+  let rechazoDefinitivo: UltimoRechazo | undefined;
   try {
     const r = await llamarANovuTienda(destino, JSON.stringify(cuerpo), d);
     if (r.tipo === 'conflicto') {
@@ -443,13 +471,16 @@ export async function atenderConfirmacion(p: CallableRequest, d: DependenciasDeC
       if (c.tipo === 'stock') {
         registrar('stock_insuficiente', { estado: 409 });
         fallo = new HttpsError('failed-precondition', MENSAJES.faltantes, { motivo: 'stock_insuficiente', faltantes: c.faltantes });
+        rechazoDefinitivo = { motivo: 'stock_insuficiente', faltantes: c.faltantes.slice(0, MAX_FALTANTES) };
       } else if (c.tipo === 'anulado') {
         registrar('pedido_anulado', { estado: 409 });
         fallo = new HttpsError('failed-precondition', MENSAJES.anulado, { motivo: 'pedido_anulado' });
+        rechazoDefinitivo = { motivo: 'pedido_anulado' };
       } else {
         // Otro 409 de inventario: definitivo, sin faltantes inventados y sin copiar el texto ajeno.
         registrar('inventario_rechazo', { estado: 409 });
         fallo = new HttpsError('failed-precondition', MENSAJES.inventarioRechazo, { motivo: 'inventario_rechazo' });
+        rechazoDefinitivo = { motivo: 'inventario_rechazo' };
       }
     } else if (r.tipo === 'rechazado') fallo = rechazo('internal', MENSAJES.rechazado, 'novutienda_rechazo', { estado: r.estado });
     else if (r.tipo === 'agotado') fallo = rechazo('unavailable', MENSAJES.noDisponible, 'novutienda_no_disponible', { estado: r.estado });
@@ -458,7 +489,7 @@ export async function atenderConfirmacion(p: CallableRequest, d: DependenciasDeC
     fallo = rechazo('unavailable', MENSAJES.noDisponible, 'error_no_previsto_en_la_llamada');
   }
   if (fallo) {
-    await devolver();
+    await devolver(rechazoDefinitivo);
     throw fallo;
   }
 
@@ -474,6 +505,7 @@ export async function atenderConfirmacion(p: CallableRequest, d: DependenciasDeC
       tx.update(refPedido, {
         estado: 'confirmado', confirmadoEn: Timestamp.fromMillis(Date.parse(cuerpo.confirmadoEn)), confirmadoPor: uid,
         confirmandoEn: FieldValue.delete(), confirmandoPor: FieldValue.delete(),
+        ultimoRechazo: FieldValue.delete(), // un pedido confirmado no conserva faltantes viejos
       });
     });
   } catch (e) {

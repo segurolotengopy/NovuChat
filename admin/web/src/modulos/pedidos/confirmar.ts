@@ -42,3 +42,66 @@ export function leerErrorDeConfirmar(e: unknown): ResultadoDeError {
   }
   return { mensaje, faltantes };
 }
+
+// ---------------------------------------------------------------------------
+// EL RECHAZO GUARDADO EN EL PEDIDO (`ultimoRechazo`) Y «ANULAR»
+// ---------------------------------------------------------------------------
+
+export const TEXTO_SIN_STOCK = 'NovuTienda no tiene stock suficiente para este pedido.';
+/** Lo que el operador hace ante un rechazo por stock. Nunca promete un aviso al cliente: eso no existe en esta pantalla. */
+export const QUE_HACER_SIN_STOCK = 'Qué hacer: reponga el stock en NovuTienda y vuelva a pulsar «Confirmar».';
+const TEXTO_INVENTARIO = 'NovuTienda no pudo descontar el inventario de este pedido. Avise a NovuChat.';
+const TEXTO_ANULADO_EN_TIENDA = 'Este pedido fue anulado en la tienda: no se puede confirmar.';
+
+export interface AvisoDeRechazo extends ResultadoDeError { queHacer?: string }
+
+/**
+ * El rechazo que el servidor dejó en el documento del pedido (`ultimoRechazo`), listo para pintar, o `null`. Lectura
+ * defensiva: el dato viene de Firestore y solo se muestra mientras el pedido sigue `recibido` (un pedido confirmado
+ * no conserva su rechazo). Solo el motivo `stock_insuficiente` produce una lista, y de forma acotada; cualquier otra
+ * forma, sin lista. Vive en el documento, así que se ve al recargar y para otro operador.
+ */
+export function rechazoDelPedido(p: { estado?: unknown; ultimoRechazo?: unknown }): AvisoDeRechazo | null {
+  if (p.estado !== 'recibido') return null;
+  const r = p.ultimoRechazo;
+  if (!esObjeto(r)) return null;
+  if (r['motivo'] === 'inventario_rechazo') return { mensaje: TEXTO_INVENTARIO, faltantes: [] };
+  if (r['motivo'] === 'pedido_anulado') return { mensaje: TEXTO_ANULADO_EN_TIENDA, faltantes: [] };
+  if (r['motivo'] !== 'stock_insuficiente') return null;
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+  const faltantes: FaltanteVista[] = [];
+  for (const f of (Array.isArray(r['faltantes']) ? r['faltantes'] : []).slice(0, 30)) {
+    if (!esObjeto(f) || typeof f['productoId'] !== 'string') continue;
+    const solicitado = num(f['solicitado']);
+    const disponible = num(f['disponible']);
+    faltantes.push({
+      productoId: f['productoId'],
+      nombre: typeof f['nombre'] === 'string' && f['nombre'] !== '' ? f['nombre'] : f['productoId'],
+      ...(solicitado !== undefined ? { solicitado } : {}),
+      ...(disponible !== undefined ? { disponible } : {}),
+    });
+  }
+  return { mensaje: TEXTO_SIN_STOCK, faltantes, queHacer: QUE_HACER_SIN_STOCK };
+}
+
+/** Anular deshace una venta sin vuelta atrás: solo el administrador de ESE comercio (decisión D5). */
+export const rolPuedeAnular = (rol: string | null | undefined): boolean => rol === 'admin';
+
+/** Solo un pedido externo `confirmado`, y solo para el administrador, tiene «Anular pedido». */
+export const puedeAnularse = (p: { catalogo?: unknown; estado?: unknown }, rol: string | null | undefined): boolean =>
+  p.catalogo === 'externo' && p.estado === 'confirmado' && rolPuedeAnular(rol);
+
+export const estaAnulando = (p: { catalogo?: unknown; estado?: unknown }): boolean =>
+  p.catalogo === 'externo' && p.estado === 'anulando';
+export const estaAnulado = (p: { catalogo?: unknown; estado?: unknown }): boolean =>
+  p.catalogo === 'externo' && p.estado === 'anulado';
+
+export const TEXTO_CONFIRMAR_ANULACION =
+  '¿Anular este pedido? NovuTienda devolverá el stock a la tienda. No se puede deshacer: el pedido no se podrá volver a confirmar.';
+
+/** El error de la callable de anular: el mensaje del servidor, sin lista. */
+export function leerErrorDeAnular(e: unknown): ResultadoDeError {
+  const mensaje = esObjeto(e) && typeof e['message'] === 'string' && e['message'] !== ''
+    ? e['message'] : 'No se pudo anular el pedido. Intente de nuevo.';
+  return { mensaje, faltantes: [] };
+}
