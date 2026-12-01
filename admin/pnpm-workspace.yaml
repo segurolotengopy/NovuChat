@@ -112,6 +112,20 @@ overrides:
   # no va aquí: es dependencia directa de la consola y se sube en
   # web/package.json (react-router-dom ^7.18.5).
   cross-spawn: ~7.1.0
+  # websocket-driver — cinco avisos del 01/12/2026 (uno CRITICAL, cuatro HIGH:
+  # GHSA-v36f-rjg3-3v46, GHSA-c4gv-fww2-jp3r, GHSA-9g4r-f5gq-qjrr,
+  # GHSA-7487-9gcw-9w8w y GHSA-v674-7268-hvqh), corregidos entre 0.8.0 y 0.8.1.
+  # Es lo que bloquea `pnpm audit --prod`: llega por faye-websocket <-
+  # @firebase/database <- firebase (consola) y firebase-admin (Functions, de
+  # PRODUCCIÓN). faye-websocket declara >=0.5.1, así que 0.8.x cabe en su
+  # rango. El artefacto de las Functions resuelve su propio package-lock con
+  # npm (scripts/lockfile-functions.sh) y ese rango ya le da la corregida; el
+  # override alinea lo que se prueba y se audita con lo que corre.
+  websocket-driver: ~0.8.1
+  # ws — GHSA-37g9-w4hg-h9qr (HIGH), corregido en 8.23.0. Solo firebase-tools
+  # (devDependency: CLI y emuladores), que declara ^8.21.1: salto MENOR dentro
+  # de su rango.
+  ws: ~8.23.0
 
 packages:
   - web
