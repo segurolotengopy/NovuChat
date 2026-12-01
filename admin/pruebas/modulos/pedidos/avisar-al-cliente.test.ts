@@ -643,6 +643,14 @@ describe('R4: los nombres no dejan dominios sin esquema que WhatsApp convierta e
       ['Silla ejemplo.com:8080/a#b', 'Silla'],
       ['Silla mi-tienda.shop', 'Silla'],
       ['Silla correo@ejemplo.com', 'Silla'],
+      // Seguridad, #1206: cualquier terminación (no una lista), IPv4 y esquemas partidos por marcas.
+      ['Silla malo.ru', 'Silla'],
+      ['Silla evil.ai/x', 'Silla'],
+      ['Silla x.co.uk', 'Silla'],
+      ['Silla 1.2.3.4', 'Silla'],
+      ['Silla 10.0.0.1:8080/a', 'Silla'],
+      ['Silla h_ttps://evil.ru', 'Silla'],
+      ['Silla w*ww.evil', 'Silla'],
     ];
     for (const [entrada, salida] of casos) expect(M.nombreSaneado(entrada), entrada).toBe(salida);
   });

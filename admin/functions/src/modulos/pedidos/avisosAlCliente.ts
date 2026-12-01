@@ -97,12 +97,14 @@ const milisegundosDe = (v: unknown): number | null =>
   typeof v === 'object' && v !== null && typeof (v as { toMillis?: unknown }).toMillis === 'function' ? (v as { toMillis(): number }).toMillis() : null;
 
 /**
- * Un dominio sin esquema («ejemplo.com/x», «algo.bo»), que WhatsApp convertiría en enlace. Solo con una terminación de dominio
- * conocida, para no romper «Mesa 1.5 m», «Sr. Pérez» ni «Tabla v2.0» (los puntos decimales y las abreviaturas no la tienen).
+ * Un dominio sin esquema («ejemplo.com/x», «algo.bo», «malo.ru»), que WhatsApp convertiría en enlace. CUALQUIER terminación de
+ * 2 a 24 letras ASCII (no una lista cerrada: Seguridad, #1206), para no dejar pasar «.ru», «.ai» ni las que vengan. No rompe
+ * «Mesa 1.5 m», «Sr. Pérez», «Tabla v2.0», «Vit.C» ni «Dr.Gómez» (dígitos, una sola letra o una letra con tilde tras el punto);
+ * sí quita «Dr.Gomez» sin tilde: se prefiere perder una abreviatura a dejar un enlace en un mensaje del comercio.
  */
 const DOMINIO_SIN_ESQUEMA = new RegExp(
   '[\\p{L}\\p{N}][\\p{L}\\p{N}-]*(?:[.\\u3002\\uFF61][\\p{L}\\p{N}-]+)*[.\\u3002\\uFF61]'
-  + '(?:com|net|org|edu|gov|info|biz|bo|ar|br|cl|co|ec|es|mx|pe|py|uy|ve|us|io|app|dev|me|tv|cc|ws|ly|gl|gg|link|shop|store|online|site|xyz|top|page)'
+  + '[a-z]{2,24}'
   + '(?![\\p{L}\\p{N}-])(?:[/?#:]\\S*)?',
   'giu',
 );
@@ -113,10 +115,13 @@ const DOMINIO_SIN_ESQUEMA = new RegExp(
  */
 export function nombreSaneado(v: unknown): string {
   if (typeof v !== 'string') return '';
-  const limpio = v.normalize('NFKC')
+  // Recorte previo (defensa contra entradas largas: el nombre real llega con 80 como máximo). Las marcas se quitan ANTES de buscar
+  // enlaces, para que «h_ttps://…» o «w*ww.…» no rearmen un esquema después (Seguridad, #1206). Las IPv4 también salen.
+  const limpio = v.slice(0, 200).normalize('NFKC')
     .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ')
-    .replace(/(?:https?:\/\/|www\.)\S*/gi, ' ')
     .replace(/[*_~`<>[\]{}|\\@#]/g, '')
+    .replace(/(?:https?:\/\/|www\.)\S*/gi, ' ')
+    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b(?:[/:]\S*)?/g, ' ')
     .replace(DOMINIO_SIN_ESQUEMA, ' ')
     .replace(/\s+/g, ' ')
     .trim();
