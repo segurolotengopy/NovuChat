@@ -103,7 +103,7 @@ if (esVisual) {
 }
 
 // 1b. El pin de ubicación de WhatsApp (contrato de «Normalizar entrada»): sin modelo. Sin catálogo no hay pedido que cerrar: se pasa con nuestra encargada.
-const ubicacion = wlUbicacion(t.ubicacion);
+const ubicacion = /* _pqrUbicacion: interna; pasa a pública en la próxima regeneración */ _pqrUbicacion(t.ubicacion);
 if (ubicacion && !esAudio) {
   if (!configLista) return sinConfig();
   return salir({ tipo: 'ubicacion', ubicacion: ubicacion });
@@ -146,9 +146,9 @@ if (!configLista) return sinConfig();
 // 4. Lo que decide el código sobre el texto, ANTES de cualquier modelo.
 if (wlPideIdentidad(texto)) return salir({ tipo: 'identidad' });
 // 4-catálogo. «Quiero tu catálogo», «quisiera ver fotos»: el botón con el catálogo web (fotos, colores y precios) sale POR CÓDIGO, sin modelo ni demora; sin enlace de la consola sigue al modelo como hoy.
-const enlaceCatalogo = wlEnlaceCatalogo(panel);
+const enlaceCatalogo = cwEnlaceCatalogo(panel);
 const conPedidoEnCurso = (Array.isArray(ficha.carrito) && ficha.carrito.length > 0) || cobro.pendiente === true || ficha.qrHastaMs > ahora;
-if (enlaceCatalogo !== '' && !conPedidoEnCurso && wlPideCatalogo(n)) return salir({ tipo: 'catalogo_web', enlace: enlaceCatalogo });
+if (enlaceCatalogo !== '' && !conPedidoEnCurso && icPideCatalogoConOpciones(n, wlOpciones('intencionDeCatalogo'))) return salir({ tipo: 'catalogo_web', enlace: enlaceCatalogo });
 // 4-pago. «¿Puedo pagar con tarjeta?»: el texto fijo de cómo se paga, por código (cobro real por QR; nunca se promete otra forma).
 const qrAbierto = cobro.pendiente === true || ficha.qrHastaMs > ahora;
 if (!qrAbierto && wlPreguntaPago(n)) return salir({ tipo: 'pago_info' });

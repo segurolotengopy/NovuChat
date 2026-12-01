@@ -197,8 +197,8 @@ describe('M5: las dos expresiones declaradas de core', () => {
 
   it('la normalizada la llevan, con otro prefijo y el mismo literal, los flujos que la copiaron', () => {
     const atienden = flujosDeProduccion().map((a) => [a, leerFlujo(a)] as const).filter(([, f]) => atiendeCliente(f));
-    const conNorm = atienden.filter(([, f]) => f.nodes.some((n) => String(n.parameters?.['jsCode'] ?? '').includes(`_NIEGA_IA = ${NORM};`)));
-    // 29/11/2026: de 9 a 3 al retirar los flujos rroca-* y doctoras (bajas); quedan casa-bermejo, chat-novuchat y walisuma.
+    const conNorm = atienden.filter(([, f]) => f.nodes.some((n) => { const c = String(n.parameters?.['jsCode'] ?? ''); return c.includes(`_NIEGA_IA = ${NORM};`) || c.includes(`const NIEGA_IA_NORMALIZADO = ${NORM};`); }));
+    // 29/11/2026: de 9 a 3 al retirar los flujos rroca-* y doctoras (bajas); quedan casa-bermejo, chat-novuchat y walisuma. Desde la Etapa 3a (01/12/2026) Walisuma no copia la expresión: incluye la pieza de core con su propio nombre.
     expect(conNorm.length).toBeGreaterThanOrEqual(3);
     for (const [a, f] of conNorm) expect(fuenteDeNiegaIa(f, DECLARADAS, NORM), a).toBe('core');
   });
@@ -209,6 +209,10 @@ describe('M5: las dos expresiones declaradas de core', () => {
     expect(fuenteDeNiegaIa(flujoCon(`const WL_NIEGA_IA = ${NORM.replace('humano', 'humanos')}; if (WL_NIEGA_IA.test(t)) return [];`), DECLARADAS)).toBe('otra');
     expect(fuenteDeNiegaIa(flujoCon(`const WL_NIEGA_IA = ${NORM.replace(/\/$/, 'i/')}; if (WL_NIEGA_IA.test(t)) return [];`), DECLARADAS)).toBe('otra');
     expect(fuenteDeNiegaIa(flujoCon(`const WL_NIEGA_IA = ${CORE.replace('soy', 'sos')}; if (WL_NIEGA_IA.test(t)) return [];`), DECLARADAS)).toBe('otra');
+    // Etapa 3a: el nombre de la pieza de core también vale, con el mismo literal exacto; alterado un carácter, o declarado y sin uso, no cuenta.
+    expect(fuenteDeNiegaIa(flujoCon(`const NIEGA_IA_NORMALIZADO = ${NORM}; if (NIEGA_IA_NORMALIZADO.test(wlNorm(t))) return [];`), DECLARADAS)).toBe('core');
+    expect(fuenteDeNiegaIa(flujoCon(`const NIEGA_IA_NORMALIZADO = ${NORM.replace('humano', 'humanos')}; if (NIEGA_IA_NORMALIZADO.test(wlNorm(t))) return [];`), DECLARADAS)).toBe('otra');
+    expect(fuenteDeNiegaIa(flujoCon(`const NIEGA_IA_NORMALIZADO = ${NORM}; return [];`), DECLARADAS)).toBe('otra');
     expect(fuenteDeNiegaIa(flujoCon('return [];'), DECLARADAS)).toBe('ninguna');
     // Sola, la expresión normalizada no es la de core (compatibilidad con la firma anterior de un solo literal).
     expect(fuenteDeNiegaIa(flujoCon(`const A_NIEGA_IA = ${NORM}; if (A_NIEGA_IA.test(t)) return [];`), CORE)).toBe('otra');

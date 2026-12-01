@@ -56,6 +56,9 @@ export const ARCHIVOS_DE_PIEZAS = [
   'Flujos/src/modulos/productos/lista-de-catalogo.js',
   'Flujos/src/modulos/productos/intencion-de-catalogo.js',
   'Flujos/src/modulos/catalogo-web/boton-del-catalogo.js',
+  // Los complementos con opciones por dato (Etapa 3a de Walisuma, 01/12/2026): llaman a la pieza base, que también está incluida; su texto no cuenta como uso del flujo.
+  'Flujos/src/modulos/catalogo-web/boton-del-catalogo-opciones.js',
+  'Flujos/src/modulos/productos/intencion-de-catalogo-opciones.js',
 ];
 
 /** Quita de `codigo` (ya sin comentarios) el texto de cada pieza, para que solo queden las llamadas del propio flujo (I-A). */
@@ -82,5 +85,5 @@ export const DADOS_DE_BAJA: Record<string, ExcepcionConVencimiento> = {};
  * Este PR (B1) crea las piezas; ningún flujo las usa todavía: la migración es por comercio, un PR cada uno.
  */
 export const SIN_PIEZAS_COMUNES: Record<string, ExcepcionConVencimiento> = {
-  'walisuma.json': { vence: VENCE_MAXIMO, motivo: 'NO se migra en este PR (B1 solo crea las piezas): conserva su intención y su botón propios (`wl-venta.js`); su adopción es de otro PR, con su revisión y su publicación.' },
+  'walisuma.json': { vence: VENCE_MAXIMO, motivo: 'Desde la Etapa 3a (01/12/2026) INCLUYE las piezas base del botón y de la intención y llama a sus complementos con opciones por dato (`cwConBotonCatalogoConOpciones`, `icPideCatalogoConOpciones`), pero todavía no la lista (`icMensajeLista`) ni el botón aparte de la lista: su catálogo por categorías sigue siendo el propio (`wl-venta.js`). Se cierra cuando el complemento se fusione con la pieza base y Walisuma adopte la lista, con su revisión y su publicación.' },
 };

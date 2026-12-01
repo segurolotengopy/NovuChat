@@ -50,8 +50,8 @@ export const OPCIONES_DE_LA_RAFAGA = {
 const CONFIG_BASE = {
   plantilla: 'flujo.plantilla.json',
   raiz: '../..',
-  // La base común de las ventas digitales (cobro, avisos, el motor de la conversación y el carrito: prefijos `cb`, `av`, `vd` y `vc`) y, al final, lo PROPIO de Walisuma (`wl.js`: datos, textos y `CN_TENANT`; `wl-venta.js`: la decisión de la venta).
-  librerias: ['../../src/modulos/venta-digital/cobro.js', '../../src/modulos/venta-digital/diferencias.js', '../../src/modulos/venta-digital/avisos.js', '../../src/modulos/venta-digital/conversacion.js', '../../src/modulos/venta-digital/carrito.js', '../../src/modulos/pedidos/confirmar-pedido.js', 'src/lib/wl.js', 'src/lib/wl-venta.js'],
+  // La base común de las ventas digitales (cobro, avisos, el motor de la conversación y el carrito: prefijos `cb`, `av`, `vd` y `vc`) y, al final, lo PROPIO de Walisuma (`wl.js`: datos, textos y `CN_TENANT`; `wl-venta.js`: la decisión de la venta). Desde la Etapa 3a (01/12/2026) también las piezas comunes que antes eran copias propias: la red NIEGA_IA de core, el reporte del QR al servidor (`qr-del-pedido.js`, que ya no es un paquete: lo incluye una sola vez `librerias`), el botón y la intención del catálogo con sus complementos de opciones.
+  librerias: ['../../src/modulos/venta-digital/cobro.js', '../../src/modulos/venta-digital/diferencias.js', '../../src/modulos/venta-digital/avisos.js', '../../src/modulos/venta-digital/conversacion.js', '../../src/modulos/venta-digital/carrito.js', '../../src/modulos/pedidos/confirmar-pedido.js', '../../src/core/texto/niega-ia-normalizado.js', '../../src/modulos/pedidos/qr-del-pedido.js', '../../src/modulos/catalogo-web/boton-del-catalogo.js', '../../src/modulos/catalogo-web/boton-del-catalogo-opciones.js', '../../src/modulos/productos/intencion-de-catalogo.js', '../../src/modulos/productos/intencion-de-catalogo-opciones.js', 'src/lib/wl.js', 'src/lib/wl-venta.js'],
   comun: ['../../src/modulos/venta-digital/nodos/_comun.js'],
   paquetes: {
     mensajes: ['../../src/core/sin-agente/mensajes.js'],
@@ -66,8 +66,6 @@ const CONFIG_BASE = {
     'm-no-aceptado': ['../../src/core/medios/medio-no-aceptado.js'],
     // Leer la imagen de una pieza o de un anuncio y cruzarla con el catálogo POR CÓDIGO (módulo común de Pedidos; `li*`): lo usa «Decidir turno».
     'leer-imagen': ['../../src/modulos/pedidos/leer-imagen.js'],
-    // Módulo común de Pedidos: lo que el flujo reporta con `qr_enviado` para que el servidor cree el pedido `wa_<referencia>` (solo ids, cantidades y entrega; nunca precios).
-    'pedidos-qr': ['../../src/modulos/pedidos/qr-del-pedido.js'],
     // La plantilla del aviso fuera de la ventana («código para las dos», común con Casa Bermejo): `apPlantillaAviso`, `apParametrosConsulta`.
     'aviso-plantilla': ['../../src/modulos/pedidos/aviso-plantilla.js'],
     // Los nodos comunes neutros (zona venta-digital): se piden con `@@vd:<nodo>`.
@@ -142,7 +140,7 @@ const armador = crearArmadorDeVenta({
   crm: { rama: { credencial: '@@cred:crm', desde: 'Armar mensajes', paquete: 'crm-decidir-senales', x: 6200, y: 600 }, vaciarEnPrueba: ['planillaProspectosId'] },
   rafaga: OPCIONES_DE_LA_RAFAGA,
   // Los DATOS del comercio (Etapa 2, 30/11/2026): `admin/scripts/datos/walisuma/config-base.json`, leídos por el lector común (B0) y escritos en «Config base»; el código los lee de ahí al correr.
-  datosDelTenant: ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'palabraSinPrecio', 'botonDerivacion'],
+  datosDelTenant: ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes'],
   // El enmascarado de números del reporte entrante es la MISMA flecha `wlEnmascarar` de `src/lib/wl.js` (una sola fuente con el que va antes del modelo).
   enmascarado: { archivo: 'src/lib/wl.js', constante: 'wlEnmascarar', marca: '@@wl-enmascarar@@', nodo: 'Reportar mensaje (entrante)' },
 });

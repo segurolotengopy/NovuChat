@@ -110,7 +110,8 @@ export const atiendeCliente = (f: Flujo): boolean => f.nodes.some((n) => n.name 
 // ---------------------------------------------------------------------------
 
 const LITERAL_NIEGA_IA = /\bNIEGA_IA\s*=\s*(\/[^\n;]*?\/[a-z]*)\s*;/;
-const TODOS_NIEGA_IA = /[A-Za-z0-9_]*NIEGA_IA\s*=\s*(\/[^\n;]*?\/[a-z]*)\s*;/g;
+// Etapa 3a de Walisuma (01/12/2026): también vale el nombre de la propia pieza de core, `NIEGA_IA_NORMALIZADO`, que un flujo incluye tal cual en vez de copiarla con otro prefijo.
+const TODOS_NIEGA_IA = /[A-Za-z0-9_]*NIEGA_IA(?:_NORMALIZADO)?\s*=\s*(\/[^\n;]*?\/[a-z]*)\s*;/g;
 
 /** La expresión de core (la de `core/procesar-respuesta.js`, idéntica en sus tres variantes: `niega-ia.test.ts`). */
 export function expresionNiegaIaDeCore(srcCore: string = SRC_CORE): string {
@@ -226,7 +227,7 @@ export function analizarNiegaIa(f: Flujo, core: string | readonly string[], norm
   for (const n of f.nodes) {
     const codigo = sinComentarios(String(n.parameters?.['jsCode'] ?? ''));
     for (const m of codigo.matchAll(TODOS_NIEGA_IA)) {
-      const nombre = /([A-Za-z0-9_]*NIEGA_IA)\s*=/.exec(m[0])?.[1] as string;
+      const nombre = /([A-Za-z0-9_]*NIEGA_IA(?:_NORMALIZADO)?)\s*=/.exec(m[0])?.[1] as string;
       const literal = m[1] as string;
       if (!declaradas.includes(literal)) { debil = true; continue; }
       if (!seUsaLaConstante(codigo, nombre)) { sinUso++; continue; }

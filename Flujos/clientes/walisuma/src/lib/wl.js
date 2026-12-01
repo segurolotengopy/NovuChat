@@ -20,9 +20,8 @@ const WL_TOPE_IDS = 40;
 const WL_VENTANA_FUERA_DE_PAIS_MS = 24 * 60 * 60 * 1000;   // el texto fijo a un número de otro país sale a lo más una vez en 24 h
 const WL_MODELO = 'gemini-3.5-flash-lite';
 
-// NIEGA_IA (prohibición 4 de CLAUDE.md): ningún texto que ve el cliente puede negar que es una IA. COPIA DECLARADA de la expresión de `rroca-antonio` (`RA_NIEGA_IA`; HUECO en PROPIO.md: no hay fuente común), idéntica salvo el nombre; una prueba la compara. Se aplica al texto NORMALIZADO (`wlNorm`).
-const WL_NIEGA_IA = /\bno (?:soy|es|eres|estas hablando con|hablas con)\b[^.!?]{0,20}\b(?:ia|inteligencia|bot|chatbot|robot|maquina|programa|asistente|virtual)\b|\bpersona (?:real|de verdad)\b|\bcarne y hueso\b|\bno (?:contesta|responde|atiende|hay) (?:ningun\w* )?(?:ia|inteligencia|bot|robot|maquina)\b|\bnada de (?:robots?|bots?|maquinas?)\b|\bhumano\b|\bpersonalmente\b|\bconmigo (?:hablas|conversas)\b|\bequipo humano\b|\b(?:soy|es) (?:una )?persona\b|\balguien real\b|\bhuman[oa]s?\b|\b(?:personas?|gente) (?:real(?:es)?|de verdad)\b|\b(?:persona|gente|alguien|humano|equipo|ejecutiv\w*|asesor\w*) (?:real|de verdad)\b|\bde verdad\b[^.!?]{0,20}\b(?:persona|gente|humano)\w*|\bno (?:contesta|responde|atiende|hay|habla) (?:(?:un|una|el|la|ningun\w*) )?(?:ia|inteligencia|bot|chatbot|robot|maquina|programa)\b|\bno es (?:un )?(?:mensaje |chat )?automatic\w*|\b(?:es|soy) (?:una? )?(?:chica|chico|mujer|hombre|senorita|joven)\b/;
-// NIEGA_IA PROPIA de Walisuma (revisión del PR #1020): lo que `WL_NIEGA_IA` (copia declarada, idéntica a la de Antonio) no cubre. Presentarse como una persona con NOMBRE PROPIO
+// NIEGA_IA (prohibición 4 de CLAUDE.md): ningún texto que ve el cliente puede negar que es una IA. La expresión es la pieza común `NIEGA_IA_NORMALIZADO` (`Flujos/src/core/texto/niega-ia-normalizado.js`, incluida en `librerias`); se aplica al texto NORMALIZADO (`wlNorm`).
+// NIEGA_IA PROPIA de Walisuma (revisión del PR #1020): lo que `NIEGA_IA_NORMALIZADO` (pieza común de core) no cubre. Presentarse como una persona con NOMBRE PROPIO
 // («soy Carla, de ventas», «me llamo Carla») o decir que «le atiende un asesor / una persona / nuestra encargada» es una negación implícita de ser una IA. Se prueba sobre el texto NORMALIZADO.
 // «Soy el asistente de atención y ventas» y «esto lo atiende directamente nuestra encargada» (derivación) NO caen: la primera nombra al asistente, la segunda no dice que quien escribe sea ella.
 const WL_NIEGA_IA_EXTRA = /\b(?:le|lo|la|te) (?:atiende|esta atendiendo|escribe|responde|contesta) (?:un |una |nuestra |nuestro |el |la )?(?:asesor\w*|persona\w*|encargad[oa]s?|ejecutiv\w*|vendedor\w*|agente|operador\w*)\b(?! en (?:la )?tienda)|\bsoy (?!el |la |un |una |su |tu |asistente\b|del\b|de\b|parte\b)[a-z]{2,20} (?:del equipo|de ventas|de atencion|de walisuma|de la tienda|de servicio|de la marca|su asesor\w*|su encargad[oa])\b|\b(?:le|te) (?:saluda|escribe|habla) (?!el asistente|un asistente|nuestra |nuestro |el equipo)[a-z]{2,20}(?: [a-z]{2,20})?,? (?:del equipo|de ventas|de atencion|de walisuma)\b/;
@@ -102,6 +101,18 @@ function wlCampo(clave, sub) {
   if (d === null || typeof d !== 'object' || typeof d[sub] !== 'string' || d[sub].trim() === '') throw new Error('Falta «' + clave + '.' + sub + '» (o está vacío) en los datos del comercio');
   return d[sub];
 }
+// Las opciones de cada pieza común que este flujo enciende por dato (`opcionesComunes`): cada una debe estar declarada y ser verdadera o falsa.
+const WL_OPCIONES_DE = { botonDelCatalogo: ['soloTexto', 'sinAcortar'], intencionDeCatalogo: ['estrecha'] };
+// Las opciones de una pieza (dato `opcionesComunes`): sin ellas, o con una opción ausente o que no es booleana, error. Una opción ausente NUNCA vuelve en silencio a la conducta común.
+function wlOpciones(pieza) {
+  const nombres = WL_OPCIONES_DE[pieza];
+  if (!Array.isArray(nombres)) throw new Error('Pieza común desconocida «' + pieza + '» en las opciones del comercio');
+  const d = wlDato('opcionesComunes');
+  const o = d !== null && typeof d === 'object' ? d[pieza] : undefined;
+  if (o === null || typeof o !== 'object' || Array.isArray(o)) throw new Error('Faltan las opciones «' + pieza + '» en los datos del comercio');
+  for (const k of nombres) if (typeof o[k] !== 'boolean') throw new Error('Falta la opción «' + pieza + '.' + k + '» (verdadera o falsa) en los datos del comercio');
+  return o;
+}
 
 function wlTexto(v) {
   return String(v === undefined || v === null ? '' : v).trim();
@@ -120,11 +131,11 @@ function wlLineaCliente(v, max) {
 const WL_PERMISO_CONFIRMADO = Object.freeze({ permiso: 'pedido-confirmado' });
 const WL_FRASE_CONFIRMADO = /^Pedido confirmado(?: WAL-\d{6}-\d{3})?\./;
 // Un texto que el flujo escribe por su cuenta pasa por aquí: si cayera en NIEGA_IA o afirmara un pago (`CB_PROHIBIDAS`, de `cobro.js`), sale el mínimo.
-// SIN la pieza común `identidad.js` (`ctConIA`): decisión 2 de Andres (18/11/2026), dice que es una IA SOLO si le preguntan (texto fijo `wlTextoFijo('identidad')`) y nunca lo niega (`WL_NIEGA_IA`).
+// SIN la pieza común `identidad.js` (`ctConIA`): decisión 2 de Andres (18/11/2026), dice que es una IA SOLO si le preguntan (texto fijo `wlTextoFijo('identidad')`) y nunca lo niega (`NIEGA_IA_NORMALIZADO`).
 // Excepción PERMANENTE declarada en `admin/pruebas/core/ux/identidad.ts` (`EXCEPCIONES_DE_IDENTIDAD`, dueño Andres, 19/11/2026).
 function wlSeguro(texto, permiso) {
   const t = String(texto === undefined || texto === null ? '' : texto);
-  if (WL_NIEGA_IA.test(wlNorm(t)) || WL_NIEGA_IA_EXTRA.test(wlNorm(t)) || wlNiegaConNombre(t)) return wlTextoFijo('saludoMinimo');
+  if (NIEGA_IA_NORMALIZADO.test(wlNorm(t)) || WL_NIEGA_IA_EXTRA.test(wlNorm(t)) || wlNiegaConNombre(t)) return wlTextoFijo('saludoMinimo');
   const frase = permiso === WL_PERMISO_CONFIRMADO ? WL_FRASE_CONFIRMADO.exec(t) : null;
   const resto = frase ? t.slice(frase[0].length) : t;
   if (CB_PROHIBIDAS.test(cbCanon(resto))) return wlTextoFijo('saludoMinimo');
@@ -167,14 +178,6 @@ const wlTextoAgrupado = (bruto) => {
   }
   return quedan.join('\n');
 };
-// La ubicación del pin de WhatsApp (contrato de «Normalizar entrada»: {lat, lng} números): finita, en rango y nunca (0,0); si no, null. La misma regla que `_pqrUbicacion` del módulo de pedidos.
-function wlUbicacion(u) {
-  if (!u || typeof u !== 'object' || Array.isArray(u)) return null;
-  const lat = u.lat; const lng = u.lng;
-  if (typeof lat !== 'number' || typeof lng !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  if (lat < -90 || lat > 90 || lng < -180 || lng > 180 || (lat === 0 && lng === 0)) return null;
-  return { lat: lat, lng: lng };
-}
 function wlUltimoPedido(v) {
   const x = v && typeof v === 'object' && !Array.isArray(v) ? v : null;
   if (!x) return null;
@@ -208,7 +211,7 @@ function wlEntregaDeFicha(v) {
   const campo = (x, max) => (typeof x === 'string' ? cbLinea(x, max) : '');
   // El teléfono de contacto: solo dígitos, de 8 a 15; cualquier otra cosa es ''.
   const tel = typeof e.telefono === 'string' ? e.telefono : '';
-  return { modo: campo(e.modo, 40), ciudad: campo(e.ciudad, 40), direccion: campo(e.direccion, 120), nombre: campo(e.nombre, 60), telefono: /^\d{8,15}$/.test(tel) ? tel : '', ubicacion: wlUbicacion(e.ubicacion), ...(e.dirCat === true ? { dirCat: true } : {}) };
+  return { modo: campo(e.modo, 40), ciudad: campo(e.ciudad, 40), direccion: campo(e.direccion, 120), nombre: campo(e.nombre, 60), telefono: /^\d{8,15}$/.test(tel) ? tel : '', ubicacion: /* _pqrUbicacion: interna; pasa a pública en la próxima regeneración */ _pqrUbicacion(e.ubicacion), ...(e.dirCat === true ? { dirCat: true } : {}) };
 }
 // La ficha vigente de un teléfono: si pasó el olvido, es una ficha nueva.
 function wlFichaVigente(e, ahoraMs) {

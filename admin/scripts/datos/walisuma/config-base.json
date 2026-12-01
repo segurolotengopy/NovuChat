@@ -246,5 +246,14 @@
     "saludoRespaldo": "Hola, necesito asistencia con una consulta",
     "escribaAqui": "Escríbale aquí:",
     "sinNumero": "Eso lo coordina nuestra encargada."
+  },
+  "opcionesComunes": {
+    "botonDelCatalogo": {
+      "soloTexto": true,
+      "sinAcortar": true
+    },
+    "intencionDeCatalogo": {
+      "estrecha": true
+    }
   }
 }

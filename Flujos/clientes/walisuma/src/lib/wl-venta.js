@@ -22,31 +22,6 @@ function wlPanelDe(resp) {
   const ok = Number(r.statusCode) === 200 && cbEsObjeto(c) && typeof c.tenantId === 'string';
   return { ok: ok, cuerpo: ok ? c : {} };
 }
-// El enlace del catálogo web de ESTA conversación (`catalogoWeb.enlace`, que la consola manda con `catalogoCompleto: true`): solo https, sin espacios y de largo acotado. Sin enlace, '' (nada se inventa).
-function wlEnlaceCatalogo(panel) {
-  const w = panel && panel.ok && cbEsObjeto(panel.cuerpo.catalogoWeb) ? panel.cuerpo.catalogoWeb : null;
-  const e = w && w.activo === true && typeof w.enlace === 'string' ? w.enlace.trim() : '';
-  return /^https:\/\/[^\s]+$/.test(e) && e.length <= 500 ? e : '';
-}
-// El catálogo como BOTÓN en el MISMO mensaje de texto del turno (saludo, anuncio o primera pregunta por una pieza): 0 mensajes extra. Solo si el mensaje es un texto simple y cabe en el cuerpo del botón; sin enlace, nada.
-function wlConBotonCatalogo(m, enlace) {
-  if (!m || !m.payload || m.payload.type !== 'text' || typeof m.texto !== 'string' || m.texto.length > 1000 || !/^https:\/\/[^\s]+$/.test(String(enlace))) return false;
-  m.payload = cmEnlace(m.texto, 'Ver catálogo', String(enlace));
-  m.respaldo = m.texto + '\n\n' + String(enlace);
-  m.tipoReporte = 'interactive'; m.conBoton = true;
-  return true;
-}
-// El cliente pide VER el catálogo o las fotos (texto normalizado): el botón con el catálogo web sale por código, sin modelo (MD: [MOSTRAR_CATALOGO]).
-// ESTRECHO a propósito (revisión del PR #1033): un verbo de pedir + «catálogo» o «fotos», o el mensaje corto que es solo eso. Nunca con una negación, un comprobante, un pago o un QR,
-// con cifras (cantidades, montos) ni cuando ya vio el catálogo: ahí el mensaje sigue su camino (pedido, pago, modelo).
-function wlPideCatalogo(n) {
-  const t = String(n || '');
-  if (/\d/.test(t) || /\b(no|ya vi|ya vio|ya tengo|ya conozco|comprobante|pago|pagar|pague|qr|transferencia|deposito|captura|capture|recibo|factura|nit)\b/.test(t)) return false;
-  const objeto = /\b(catalogos?|fotos?|fotografias?)\b/;
-  if (!objeto.test(t)) return false;
-  if (t.split(' ').length <= 4) return true;
-  return /\b(quiero|quisiera|quiere|necesito|dame|damelo|manda|mandame|mandas|envia|enviame|envias|muestra|muestrame|muestras|pasa|pasame|tienen|tiene|hay|ver|veo|puedo ver|podria ver|podrias|a ver)\b[^.?!]{0,40}\b(catalogos?|fotos?|fotografias?)\b/.test(t);
-}
 // El cliente pregunta CÓMO PAGAR (tarjeta, efectivo, formas o métodos de pago): lo dice el código, no el modelo (el filtro de datos de pago le tapaba la respuesta y salía «cuéntenos un poco más»).
 // Estrecho a propósito: «quiero pagar» o «pagar con QR» son el cierre del pedido y NO entran aquí.
 function wlPreguntaPago(n) {
@@ -571,7 +546,7 @@ function wlContexto() {
 function wlAvisoConsulta(c, clave) {
   const f = c.ficha;
   const repetido = f.avisoConsultaMs > 0 && c.ahora - f.avisoConsultaMs >= 0 && c.ahora - f.avisoConsultaMs < WL_VENTANA_CONSULTA_MS;
-  return { tipo: 'consulta', clave: clave, motivo: Object.prototype.hasOwnProperty.call(wlDato('motivosAviso'), clave) ? wlDato('motivosAviso')[clave] : 'consulta', mensaje: cbLinea(String(c.plan.textoCliente || ''), 160), repetido: repetido };
+  return { tipo: 'consulta', clave: clave, motivo: wlCampo('motivosAviso', clave), mensaje: cbLinea(String(c.plan.textoCliente || ''), 160), repetido: repetido };
 }
 function wlDerivar(c, motivo) {
   return { tipo: 'derivar', motivo: motivo, aviso: wlAvisoConsulta(c, motivo) };
@@ -757,7 +732,7 @@ function wlResolverModelo(c) {
 // La ciudad de un pedido del catálogo web: la nombra la dirección o la referencia; si no, la ubicación (coordenadas) más cercana a La Paz o a Santa Cruz (60 km). Si nada lo dice: vacío.
 function wlCiudadDelCarrito(car) {
   // La ubicación (el pin) manda sobre el TEXTO: «Calle Santa Cruz 45» o «Calle Sucre» con el pin en La Paz es La Paz.
-  const u = wlUbicacion(car.ubicacion);
+  const u = /* _pqrUbicacion: interna; pasa a pública en la próxima regeneración */ _pqrUbicacion(car.ubicacion);
   if (u) {
     const km = (lat, lng) => { const r = Math.PI / 180; const x = (u.lng - lng) * r * Math.cos(((u.lat + lat) / 2) * r); const y = (u.lat - lat) * r; return Math.sqrt(x * x + y * y) * 6371; };
     if (km(-16.5, -68.15) <= 60) return 'La Paz';
@@ -804,14 +779,14 @@ function wlResolverCarrito(c) {
     const porCiudad = ciudadCat === '' ? [] : envios.filter((m) => wlNorm(m).includes(wlNorm(ciudadCat)));
     // Fuera de La Paz y Santa Cruz (la dirección nombra otra ciudad, o la ubicación cae lejos de las dos): el modo es el envío nacional, que ya está dicho por el carrito.
     const nacionales = envios.filter((m) => /\bnacional\b/.test(wlNorm(m)));
-    const fueraDeLasDos = porCiudad.length === 0 && (ciudadCat !== '' || wlUbicacion(car.ubicacion) !== null);
+    const fueraDeLasDos = porCiudad.length === 0 && (ciudadCat !== '' || /* _pqrUbicacion: interna; pasa a pública en la próxima regeneración */ _pqrUbicacion(car.ubicacion) !== null);
     modo = porCiudad.length === 1 ? porCiudad[0] : (fueraDeLasDos && nacionales.length === 1 ? nacionales[0] : (envios.length === 1 ? envios[0] : (modos.length === 0 ? 'Envío' : '')));
     ciudad = /\bla paz\b/.test(wlNorm(modo)) ? 'La Paz' : (/\bsanta cruz\b/.test(wlNorm(modo)) ? 'Santa Cruz' : ciudadCat);
   } else {
     modo = modos.find((m) => wlEsRecojo(m) && !wlEsEnvio(m)) || (modos.length === 0 ? 'Recojo en tienda' : '');
   }
   const entrega = wlMezclarEntrega(f.entrega, { modo: modo, ciudad: ciudad, direccion: car.entrega === 'envio' ? wlDireccionDelCarrito(car) : '', telefono: previa.telefono === '' ? 'MISMO' : '' }, modos, c.from);
-  entrega.ubicacion = car.entrega === 'envio' ? (wlUbicacion(car.ubicacion) || previa.ubicacion) : null;
+  entrega.ubicacion = car.entrega === 'envio' ? (/* _pqrUbicacion: interna; pasa a pública en la próxima regeneración */ _pqrUbicacion(car.ubicacion) || previa.ubicacion) : null;
   // La dirección que el cliente escribió en el catálogo (con o sin número de puerta) vale tal cual: no se vuelve a pedir. La que dice por chat sigue validándose como siempre.
   if (car.entrega === 'envio' && entrega.direccion.length >= 5 && wlDireccionDelCarrito(car) === entrega.direccion) entrega.dirCat = true;
   const antes = vcLineas(f.carrito, c.vendibles).lineas;
@@ -862,7 +837,7 @@ function wlResolverConfirmar(c) {
 // La ubicación del pin de WhatsApp (sin modelo): se guarda en la entrega y, si el pedido ya estaba confirmado y completo, se cierra (normalmente, el QR).
 function wlResolverUbicacion(c) {
   const f = c.ficha;
-  const entrega = Object.assign(wlEntregaDeFicha(f.entrega), { ubicacion: wlUbicacion(c.plan.ubicacion) });
+  const entrega = Object.assign(wlEntregaDeFicha(f.entrega), { ubicacion: /* _pqrUbicacion: interna; pasa a pública en la próxima regeneración */ _pqrUbicacion(c.plan.ubicacion) });
   const lineas = vcLineas(f.carrito, c.vendibles).lineas;
   const base = { lineas: lineas, entrega: entrega, cierre: f.cierre, cambio: false, aviso: null, cancelarCobro: false };
   const abierto = c.cobro.modo === 'real' && (c.cobro.pendiente || c.ficha.qrHastaMs > c.ahora);
