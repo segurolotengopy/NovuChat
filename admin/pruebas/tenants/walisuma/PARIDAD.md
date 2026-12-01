@@ -20,3 +20,7 @@ Aprobada por Andres por botón el 29/11/2026 («Sí, Etapa 0»). Plan: `WALISUMA
 ## Cómo se usa en las etapas siguientes
 
 Cada PR de migración deja el AHORA regenerado y debe pasar esta red con 0 diferencias. Una diferencia intencional se declara en el PR y en la tabla `DIFERENCIAS_DECLARADAS` del comparador, con su porqué y quién la autorizó; nunca se relaja el comparador en silencio. La copia congelada no se actualiza durante la migración.
+
+## Etapa 2 (30/11/2026): la sección 1 deja de ser temporal
+
+La afirmación «idéntica byte a byte mientras no haya migración» se cambió por «el AHORA difiere de la copia congelada solo en lo que la etapa declara» (`diferenciasConLaCopia` en `paridad.test.ts`): mismos nodos y conexiones, solo cambia el código de los 9 nodos que llevan `wl.js` y se agregan a «Config base» las 9 asignaciones `dt-*` de los datos del comercio, con el valor exacto de `config-base.json`. Cualquier otra diferencia la delata, y una prueba negada lo demuestra. El sha256 de la copia congelada, el comparador (`paridad.ts`) y `DIFERENCIAS_DECLARADAS` no se tocaron.

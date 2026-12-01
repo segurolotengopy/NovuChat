@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { J } from '../../lib/flujo';
 import type { Mundo, ResultadoTurno } from '../../lib/n8n-de-mentira';
 import { join } from 'node:path';
-import { cargarFuente } from '../../core/fuente-vm';
+import { cargarFuenteConDatos } from './datos-del-comercio';
 import { ANA, CARPETA, COMPROBANTE, ENTREGA, cotejoValidoConCodigo, crear, hablar, mImagen, mTexto, modelo, panelConQr, panelOk, textos } from './mundo';
 
 const corrio = (t: ResultadoTurno, n: string): boolean => t.registro.some((r) => r.nodo === n);
@@ -123,7 +123,7 @@ const NEGACION: [string, boolean][] = [
   ['Aquí Carla, para servirle.', false],
 ];
 // `wlSeguro` del archivo REAL del flujo (la barrera que se aplica a todo lo que sale): «sale» = lo deja igual. Las que NO salen se prueban además en el flujo entero.
-const WL = cargarFuente<{ wlSeguro: (t: string) => string }>([join(CARPETA, '../../src/modulos/venta-digital/cobro.js'), join(CARPETA, '../../src/core/texto/identidad.js'), join(CARPETA, 'src/lib/wl.js')], ['wlSeguro']);
+const WL = cargarFuenteConDatos<{ wlSeguro: (t: string) => string }>([join(CARPETA, '../../src/modulos/venta-digital/cobro.js'), join(CARPETA, '../../src/core/texto/identidad.js'), join(CARPETA, 'src/lib/wl.js')], ['wlSeguro']);
 describe('4 · la negación implícita de ser una IA (lo que redacta el modelo)', () => {
   for (const [frase, sale] of NEGACION) {
     it(`«${frase}» → ${sale ? 'sale' : 'NO sale'}`, () => {
