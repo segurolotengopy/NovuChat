@@ -10,7 +10,7 @@
  *   tenant, nombreComercio, carpeta (la del flujo del negocio, con la plantilla), archivoDeDatos (ruta), flujos {produccion, prueba} (nombres de archivo), topeDeNodos,
  *   config (el config del armador genérico), formasConfig (forma de cada clave de `configBase`), credenciales (claves de nombre de credencial exigidas), camposObligatorios (claves de `configBase` que no pueden faltar),
  *   clavesExigidas ({ clave: qué es }: claves que `configBase` debe declarar), reporteSaliente (el cuerpo del reporte saliente), decisionDeAvisos (la función propia que decide el aviso),
- *   anfitrionesExtra, conMarcadorExtra, libresEnPruebaExtra (listas, pueden ir vacías), publicacion { aprobadas, umbralPositivo { clave, pendiente }, planillaId },
+ *   anfitrionesExtra, conMarcadorExtra, libresEnPruebaExtra (listas, pueden ir vacías), publicacion { aprobadas, umbralPositivo { clave, pendiente }, planillaId (solo con `crm` encendido; prohibido con `crm: null`) },
  *   crm { rama, vaciarEnPrueba } | null, rafaga (opciones de la pieza común) | null, enmascarado { archivo, constante, marca, nodo } | null.
  *   OPCIONAL: datosDelTenant (lista de claves de `admin/scripts/datos/<tenant>/config-base.json` que se escriben en «Config base» con el lector común B0; sin ella, el armado no cambia).
  *
@@ -140,7 +140,10 @@ function validarManifiesto(m) {
   for (const c of ['config', 'formasConfig', 'clavesExigidas', 'publicacion']) if (!esObjeto(m[c])) throw new Error(`manifiesto incompleto: «${c}» tiene que ser un objeto`);
   for (const c of ['credenciales', 'camposObligatorios', 'anfitrionesExtra', 'conMarcadorExtra', 'libresEnPruebaExtra']) if (!Array.isArray(m[c])) throw new Error(`manifiesto incompleto: «${c}» tiene que ser una lista`);
   const p = m.publicacion;
-  if (!Array.isArray(p.aprobadas) || !p.aprobadas.length || !esObjeto(p.umbralPositivo) || !esTexto(p.umbralPositivo.clave) || !esTexto(p.umbralPositivo.pendiente) || !esTexto(p.planillaId)) throw new Error('manifiesto incompleto: «publicacion» necesita «aprobadas», «umbralPositivo» {clave, pendiente} y «planillaId»');
+  if (!Array.isArray(p.aprobadas) || !p.aprobadas.length || !esObjeto(p.umbralPositivo) || !esTexto(p.umbralPositivo.clave) || !esTexto(p.umbralPositivo.pendiente)) throw new Error('manifiesto incompleto: «publicacion» necesita «aprobadas» y «umbralPositivo» {clave, pendiente}');
+  // H4 (Etapa 3a): la planilla del miniCRM es obligatoria solo con el miniCRM encendido, y está prohibida con `crm: null` (una planilla sin miniCRM no se usaría y daría una guardia falsa).
+  if (m.crm !== null && !esTexto(p.planillaId)) throw new Error('manifiesto incompleto: «publicacion» necesita «planillaId» con el miniCRM encendido');
+  if (m.crm === null && p.planillaId !== undefined) throw new Error('manifiesto incompleto: «publicacion.planillaId» está prohibido con «crm: null» (no hay miniCRM)');
   if (m.crm !== null && (!esObjeto(m.crm) || !esObjeto(m.crm.rama) || !Array.isArray(m.crm.vaciarEnPrueba))) throw new Error('manifiesto incompleto: «crm» tiene que ser null o { rama, vaciarEnPrueba }');
   if (m.rafaga !== null && !esObjeto(m.rafaga)) throw new Error('manifiesto incompleto: «rafaga» tiene que ser null o las opciones de la pieza común');
   if (m.enmascarado !== null && (!esObjeto(m.enmascarado) || !['archivo', 'constante', 'marca', 'nodo'].every((c) => esTexto(m.enmascarado[c])))) throw new Error('manifiesto incompleto: «enmascarado» tiene que ser null o { archivo, constante, marca, nodo }');
@@ -468,7 +471,7 @@ export function crearArmadorDeVenta(manifiesto) {
     }
     for (const n of ['Guardar comprobante']) if (!nombres.has(n)) h.push(`falta el nodo «${n}»`);
     // La planilla del miniCRM: sin id real de la hoja el flujo no guarda prospectos (el marcador ya se reporta arriba; aquí se nombra la causa).
-    if (cb && typeof cb === 'object' && !/^[A-Za-z0-9_-]{25,100}$/.test(String(cb[PUBLICACION.planillaId] || ''))) h.push(`${PUBLICACION.planillaId} sin un id real de la hoja del miniCRM (marcador o vacío): sin la planilla de ${nombreComercio} el flujo no guarda prospectos`);
+    if (CRM && cb && typeof cb === 'object' && !/^[A-Za-z0-9_-]{25,100}$/.test(String(cb[PUBLICACION.planillaId] || ''))) h.push(`${PUBLICACION.planillaId} sin un id real de la hoja del miniCRM (marcador o vacío): sin la planilla de ${nombreComercio} el flujo no guarda prospectos`);
     return h;
   }
 
@@ -512,6 +515,8 @@ export function crearArmadorDeVenta(manifiesto) {
       for (const c of Object.values(n.credentials || {})) {
         const m = /^@@cred:(ingesta|graph|entradaPrueba|gemini|crm)$/.exec(String(c.name));
         // EXCEPCIÓN DECLARADA a «la prueba nunca usa credenciales de producción»: la variante de prueba lleva el NOMBRE de la credencial del miniCRM del tenant (el id va vacío: no resuelve nada); sin id de planilla la rama no escribe.
+        // H5 (Etapa 3a): con `crm: null` una credencial `@@cred:crm` no tiene a quién resolver: se rechaza en vez de dejarla como marcador.
+        if (m && m[1] === 'crm' && !CRM) throw new Error(`${donde} · ${n.name}: la credencial «@@cred:crm» necesita el miniCRM encendido (el manifiesto declara crm: null)`);
         if (m && m[1] === 'crm') { c.name = CREDENCIAL_CRM(TENANT); continue; }
         // La variante de PRUEBA nunca usa las credenciales de producción de Meta ni de Gemini.
         const clave = prueba && m && m[1] === 'graph' ? 'graphPrueba' : (prueba && m && m[1] === 'gemini' ? 'geminiPrueba' : (m ? m[1] : ''));

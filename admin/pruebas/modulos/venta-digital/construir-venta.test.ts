@@ -46,7 +46,9 @@ const manifiesto = (cambios: M = {}): M => ({
   enmascarado: ENMASCARADO,
   ...cambios,
 });
-const armador = (cambios: M = {}) => crearArmadorDeVenta(manifiesto(cambios));
+/** Con `crm: null` y sin `publicacion` propia, el manifiesto no lleva `planillaId` (H4: con el miniCRM apagado está prohibida). */
+const sinPlanilla = (): M => { const { planillaId: _p, ...resto } = (manifiesto().publicacion as M); return resto; };
+const armador = (cambios: M = {}) => crearArmadorDeVenta(manifiesto(cambios.crm === null && cambios.publicacion === undefined ? { ...cambios, publicacion: sinPlanilla() } : cambios));
 const nodo = (name: string, extra: M = {}) => ({ name, type: 'n8n-nodes-base.set', position: [0, 0], parameters: {}, ...extra });
 const vacio = { nodes: [] as unknown[], connections: {} };
 
@@ -121,6 +123,32 @@ describe('cada opción tiene su prueba negada', () => {
     const proyecto = { plantilla: { nodes: [], connections: {} }, paquetes: {}, librerias: [], comun: [] };
     expect(() => armador({ crm: null }).armar(proyecto, {}, { archivo: 'flujo.prueba.json' })).toThrow(/ENOENT|no such file/);
     expect(() => armador({ crm: null, enmascarado: null }).armar(proyecto, {}, { archivo: 'flujo.prueba.json' })).toThrow(/falta el dato «credenciales\.graphPrueba»/);
+  });
+});
+
+describe('H4 y H5 (Etapa 3a): la planilla y la credencial del miniCRM solo existen con el miniCRM encendido', () => {
+  it('H4: con `crm` encendido, `planillaId` es obligatorio; con `crm: null`, está prohibida', () => {
+    const pub = manifiesto().publicacion as M;
+    expect(() => crearArmadorDeVenta(manifiesto({ publicacion: sinPlanilla() }))).toThrow(/manifiesto incompleto: «publicacion» necesita «planillaId» con el miniCRM encendido/);
+    expect(() => crearArmadorDeVenta(manifiesto({ publicacion: { ...pub, planillaId: '' } }))).toThrow(/necesita «planillaId»/);
+    expect(() => crearArmadorDeVenta(manifiesto({ crm: null, publicacion: pub }))).toThrow(/«publicacion\.planillaId» está prohibido con «crm: null»/);
+    expect(() => crearArmadorDeVenta(manifiesto({ crm: null, publicacion: { ...pub, planillaId: '' } }))).toThrow(/prohibido/);
+    expect(() => crearArmadorDeVenta(manifiesto({ crm: null, publicacion: sinPlanilla() }))).not.toThrow();
+    expect(() => crearArmadorDeVenta(manifiesto())).not.toThrow();
+  });
+  it('H4: `guardiaDePublicacion` mira la planilla solo con el miniCRM encendido', () => {
+    const flujo = (cb: M) => ({ nodes: [nodo('Config base', { parameters: { assignments: { assignments: Object.entries(cb).map(([name, value]) => ({ name, value })) } } }), ...NODOS_PR3.map((n) => nodo(n)), nodo('Guardar comprobante')] });
+    const sinHoja = { plantillaA: 'APPROVED', umbral: 100 };
+    expect(armador().guardiaDePublicacion({ flujo: flujo(sinHoja), datos: {} }).join(' ')).toMatch(/planillaId sin un id real/);
+    expect(armador({ crm: null }).guardiaDePublicacion({ flujo: flujo(sinHoja), datos: {} })).toEqual([]);
+  });
+  it('H5: `armar` con `crm: null` rechaza una credencial `@@cred:crm` y nombra el nodo; con `crm` encendido no la rechaza', () => {
+    const conCredencial = (): M => ({ nodes: [nodo('Nodo de Sheets', { credentials: { googleSheetsOAuth2Api: { id: '', name: '@@cred:crm' } } })], connections: {} });
+    const proyecto = (): M => ({ plantilla: conCredencial(), paquetes: {}, librerias: [], comun: [] });
+    expect(() => armador({ crm: null, enmascarado: null }).armar(proyecto(), {}, { archivo: 'flujo.prueba.json' })).toThrow(/flujo\.prueba\.json · Nodo de Sheets: la credencial «@@cred:crm» necesita el miniCRM encendido/);
+    // Contraprueba: sin la credencial, el mismo armado llega a su error de siempre (el dato de la credencial de prueba).
+    const sinCred = { plantilla: { nodes: [nodo('Nodo de Sheets')], connections: {} }, paquetes: {}, librerias: [], comun: [] };
+    expect(() => armador({ crm: null, enmascarado: null }).armar(sinCred, {}, { archivo: 'flujo.prueba.json' })).toThrow(/falta el dato «credenciales\.graphPrueba»/);
   });
 });
 
