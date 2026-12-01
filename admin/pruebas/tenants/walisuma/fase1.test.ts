@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { J } from '../../lib/flujo';
 import type { Mundo, ResultadoTurno } from '../../lib/n8n-de-mentira';
-import { cargarFuente } from '../../core/fuente-vm';
+import { cargarFuenteConDatos } from './datos-del-comercio';
 import { ANA, COMPROBANTE, ENTREGA, ENVIO, REC, cotejoEnRevision, cotejoMontoDistinto, cotejoValidoConCodigo, crear, entregaEnElSegundoTurno, hablar, mImagen, mTexto, modelo, panelConQr, panelOk, textos, type Opciones } from './mundo';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -21,9 +21,9 @@ const RAIZ = join(AQUI, '../../../..');
 const DATOS = JSON.parse(readFileSync(join(RAIZ, 'admin/scripts/datos/walisuma/walisuma.json'), 'utf8')) as { configBase: Record<string, unknown> };
 const CATALOGO_REAL = (JSON.parse(readFileSync(join(RAIZ, 'admin/scripts/datos/walisuma/catalogo.json'), 'utf8')) as { catalogo: { nombre: string; descripcion?: string; activo: boolean; precio?: number }[] }).catalogo;
 // Si una función no existe (estado anterior a la fase 1), cada prueba que la usa falla por su cuenta.
-const LIB: Record<string, any> = (() => { try { return cargarFuente<Record<string, any>>( // eslint-disable-line @typescript-eslint/no-explicit-any
+const LIB: Record<string, any> = (() => { try { return cargarFuenteConDatos<Record<string, any>>( // eslint-disable-line @typescript-eslint/no-explicit-any
   [join(RAIZ, 'Flujos/src/modulos/venta-digital/cobro.js'), join(RAIZ, 'Flujos/src/core/texto/identidad.js'), join(RAIZ, 'Flujos/clientes/walisuma/src/lib/wl.js')],
-  ['WL_INTROS', 'WL_TEXTOS_FIJOS', 'wlTextoDerivacion', 'wlTextoComprobante', 'wlSeguro', 'WL_PROMPT_VOZ', 'WL_PERMISO_CONFIRMADO'],
+  ['wlDato', 'wlTextoDerivacion', 'wlTextoComprobante', 'wlSeguro', 'WL_PERMISO_CONFIRMADO'],
 ); } catch { return {}; } })(); // eslint-disable-line @typescript-eslint/no-explicit-any
 
 // ------------------------------------------------------------------------------------------- utilidades
@@ -98,8 +98,10 @@ describe('B0 · los datos de Walisuma', () => {
 // =========================================================================================== B1 VOZ Y TEXTOS FIJOS
 describe('B1 · usted siempre, primera persona del plural y nuestra encargada', () => {
   it('ningún texto fijo tutea (textos, introducciones, derivación y comprobante)', () => {
-    const fijos: string[] = [...Object.values(LIB['WL_INTROS'] as Record<string, string>), ...(LIB['WL_TEXTOS_FIJOS'] as string[])];
-    for (const motivo of Object.keys(LIB['WL_INTROS'])) for (const s of [true, false, 'repetido']) fijos.push(LIB['wlTextoDerivacion'](motivo, s));
+    const intros = LIB['wlDato']('derivacionIntros') as Record<string, string>;
+    // Desde la Etapa 2 los textos fijos son el dato `textos` del comercio (los 23 de antes y 3 más: el saludo mínimo, el catálogo web y cómo se paga).
+    const fijos: string[] = [...Object.values(intros), ...Object.values(LIB['wlDato']('textos') as Record<string, string>)];
+    for (const motivo of Object.keys(intros)) for (const s of [true, false, 'repetido']) fijos.push(LIB['wlTextoDerivacion'](motivo, s));
     for (const r of ['cuadra', 'reintentar', 'ilegible', 'ya_cotejado', 'sin_cotejo']) for (const s of [true, false]) fijos.push(LIB['wlTextoComprobante'](r, 'el comprobante dice Bs 50 y su pedido es de Bs 450', 'Bs 450', s, { codigo: CODIGO, fueraDeHorario: true }));
     for (const f of fijos) expect(f, f).not.toMatch(TUTEO);
     for (const f of fijos) expect(f, f).not.toMatch(/\brecepción\b/i);
@@ -109,7 +111,7 @@ describe('B1 · usted siempre, primera persona del plural y nuestra encargada', 
     expect(LIB['wlTextoDerivacion']('quiere_hablar', false)).toMatch(/No pudimos avisar a nuestra encargada/);
   });
   it('el prompt: usted siempre, 2 a 4 oraciones, a lo más 1 emoji, los 4 mensajes madre, las comunidades, «al mejor precio» y la nota del cliente como dato', () => {
-    const p = String(LIB['WL_PROMPT_VOZ']);
+    const p = (LIB['wlDato']('promptVoz') as string[]).join('\n');
     expect(p).toMatch(/de usted, siempre/);
     expect(p).toMatch(/de 2 a 4 oraciones/);
     expect(p).toMatch(/a lo más 1 emoji/);

@@ -12,6 +12,7 @@
  *   clavesExigidas ({ clave: qué es }: claves que `configBase` debe declarar), reporteSaliente (el cuerpo del reporte saliente), decisionDeAvisos (la función propia que decide el aviso),
  *   anfitrionesExtra, conMarcadorExtra, libresEnPruebaExtra (listas, pueden ir vacías), publicacion { aprobadas, umbralPositivo { clave, pendiente }, planillaId },
  *   crm { rama, vaciarEnPrueba } | null, rafaga (opciones de la pieza común) | null, enmascarado { archivo, constante, marca, nodo } | null.
+ *   OPCIONAL: datosDelTenant (lista de claves de `admin/scripts/datos/<tenant>/config-base.json` que se escriben en «Config base» con el lector común B0; sin ella, el armado no cambia).
  *
  * El armado conserva el orden del flujo original byte a byte: el miniCRM, el receptor, el carrito, los nodos, la cadena de envío, el reporte, los guardados, el indicador, la ráfaga y el mapa del miniCRM.
  */
@@ -27,6 +28,7 @@ import { fuentesDeLaCadenaComun, hallazgosDelGuardadoSaliente, injertarGuardadoS
 import { hallazgosDeLaRafaga, injertarRafaga } from '../../core/rafaga/rafaga.mjs';
 import { textosDeHallazgos as hallazgosDeExpresionesN8n } from '../../core/sin-agente/expresiones.mjs';
 import { problemasDeReferencias } from '../../core/sin-agente/referencias.mjs';
+import { aplicarDatosDelManifiesto } from '../../core/datos/datos-del-tenant.mjs';
 import { cargaConCarrito, hallazgosDelCarrito, injertarCarrito, WEBHOOK_DEL_CARRITO } from '../catalogo-web/carrito-del-catalogo.mjs';
 
 const AQUI_ARMADOR = dirname(fileURLToPath(import.meta.url));
@@ -562,6 +564,9 @@ export function crearArmadorDeVenta(manifiesto) {
     injertarIndicador(plantilla, { ancla: { nodo: '¿Conversar con el modelo?' } });
     const texto = armarVariante({ ...proyecto, plantilla }, { archivo: v.archivo, nombre: dato(datos, prueba ? 'nombreFlujoPrueba' : 'nombreFlujo', donde), quitar: [] });
     const flujo = JSON.parse(texto);
+    // Los DATOS del comercio (B0, `admin/scripts/datos/<tenant>/config-base.json`): opción del manifiesto (`datosDelTenant`: lista de claves). Sin ella, «Config base» queda como estaba.
+    // Los lee y escribe la pieza común `core/datos/datos-del-tenant.mjs`, igual para todo tenant; este armador no tiene lector propio.
+    if (manifiesto.datosDelTenant !== undefined) aplicarDatosDelManifiesto(flujo, { flujo: v.archivo, tenant: TENANT, datosDelTenant: manifiesto.datosDelTenant });
     // La RÁFAGA de textos (módulo común, nunca copiado): agrupa los textos seguidos del mismo teléfono para que responda UNA sola ejecución (quita n-1 mensajes por ráfaga de n, nunca agrega). Va DESPUÉS de «Reportar mensaje (entrante)» y de «Puerta del turno».
     // Se injerta sobre el flujo YA armado: la pieza valida por código que «Decidir turno» (el consumidor) lee `textoDelTurno`, y eso solo se ve con el código incluido (en la plantilla es una marca `@@`).
     if (RAFAGA) injertarRafaga(flujo, RAFAGA);

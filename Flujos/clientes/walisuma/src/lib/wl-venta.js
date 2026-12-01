@@ -256,7 +256,7 @@ function wlFraseEnvio(envio, umbralBs, direccionTienda, sinQr, horario, enlace) 
   if (envio === 'gratis') return 'El envío no tiene costo.';
   // Sin QR de cobro no se habla del QR: solo del envío.
   // El envío bajo el umbral lo cotiza y lo cobra nuestra encargada (aclaración de Andres, 18/11/2026), nunca «directo a quien lo lleva».
-  if (envio === 'cotizar') return sinQr === true ? 'El costo del envío se lo indicará y cobrará nuestra encargada.' : 'El QR es solo por las piezas; el costo del envío se lo indicará y cobrará nuestra encargada.';
+  if (envio === 'cotizar') return sinQr === true ? wlIntro('envio_a_cotizar') : 'El QR es solo por las piezas; el costo del envío se lo indicará y cobrará nuestra encargada.';
   return direccionTienda !== '' ? 'Recoge su pedido en: ' + direccionTienda + (horario ? ', ' + horario : '') + '.' + (enlace ? ' Ubicación: ' + enlace : '') : '';
 }
 // La política fija de envíos (se agrega cuando el cliente pregunta por el envío; el modelo no la dice).
@@ -390,8 +390,10 @@ function wlQuiereHablar(n) {
 // la palabra «tapiz» no lo manda a cotizar: se vende con su precio (24/11/2026: «quiero el Tapiz Carnaval», Bs 3.750, recibía «no tenemos un precio»). `conPrecio` = los nombres normalizados de los ítems activos con precio.
 function wlNombraSinPrecio(n, sinPrecio, conPrecio) {
   const t = ' ' + String(n || '') + ' ';
-  const nombraUnoConPrecio = (Array.isArray(conPrecio) ? conPrecio : []).some((x) => x.indexOf('tapiz') >= 0 && t.indexOf(' ' + x + ' ') >= 0);
-  return sinPrecio.some((x) => t.indexOf(' ' + x + ' ') >= 0 || (!nombraUnoConPrecio && x.indexOf('tapiz') >= 0 && (t.indexOf(' tapiz ') >= 0 || t.indexOf(' tapices ') >= 0)));
+  // La palabra de las piezas «a cotizar» (dato `palabraSinPrecio` del comercio: singular y plural).
+  const palabra = { singular: wlCampo('palabraSinPrecio', 'singular'), plural: wlCampo('palabraSinPrecio', 'plural') };
+  const nombraUnoConPrecio = (Array.isArray(conPrecio) ? conPrecio : []).some((x) => x.indexOf(palabra.singular) >= 0 && t.indexOf(' ' + x + ' ') >= 0);
+  return sinPrecio.some((x) => t.indexOf(' ' + x + ' ') >= 0 || (!nombraUnoConPrecio && x.indexOf(palabra.singular) >= 0 && (t.indexOf(' ' + palabra.singular + ' ') >= 0 || t.indexOf(' ' + palabra.plural + ' ') >= 0)));
 }
 // Las líneas en la forma que usa la huella del botón «Confirmar pedido» (`cfHuella`): id, cantidad, detalle y precio, igual al armar el mensaje y al leer el toque.
 function wlLineasParaHuella(carrito, vendibles) {
@@ -407,7 +409,13 @@ function wlConPrecio(panel) {
 // Revisión de lo que redacta el modelo
 // -----------------------------------------------------------------------------
 // Voz de la marca y presión de tiempo / existencias: nada de esto sale del modelo. Se prueba contra el texto NORMALIZADO (minúsculas, sin tildes).
-const WL_PROHIBIDOS_VOZ = /billeteras? (digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)|oferta por tiempo limitado|por tiempo limitado|tiempo limitado|ultimas? (unidades|piezas)|ultima (unidad|pieza)|solo quedan|nos quedan|quedan \d|stock|ultimo dia|no te lo pierdas|no se lo pierda|aprovecha|lujo unico|experiencia incomparable|hecho con amor|al mejor precio|mejor precio del mercado|compra ya|compralo ya|compre ya|(nuestra|la) galerias? (de fotos|de la campana)|(envi|mand|compart|pas|muestr|mostr|adjunt)\w*( \w+){0,4} galerias?|\b(envi|mand|compart|pas|muestr|mostr|adjunt)\w*( \w+){0,5} (fotos?|imagenes|imagen|album|albumes|galerias?)\b/;
+// Las frases prohibidas de la voz (dato `frasesProhibidasVoz` de «Config base»: alternativas de una expresión regular, sin banderas).
+let WL_PROHIBIDOS_VOZ_CACHE = null;
+function wlProhibidosVoz() {
+  const fuente = wlDato('frasesProhibidasVoz').join('|');
+  if (!WL_PROHIBIDOS_VOZ_CACHE || WL_PROHIBIDOS_VOZ_CACHE.fuente !== fuente) WL_PROHIBIDOS_VOZ_CACHE = { fuente: fuente, re: new RegExp(fuente) };
+  return WL_PROHIBIDOS_VOZ_CACHE.re;
+}
 // Un importe escrito («Bs 1.234,50», «450 Bs», «12.5 bolivianos») a centavos, o null si no se entiende.
 function wlCentavos(s) {
   const x = String(s).replace(/\s/g, '');
@@ -458,11 +466,11 @@ function wlRedaccion(texto, textoCliente, vendibles) {
   if (crudo === '') return '';
   const opciones = {
     maximo: 700, permitirMontos: true, sinDatosDePago: true, sinAfirmarCompra: true, sinPromesasDeAviso: true, avisoRespaldado: false,
-    quienPromete: ['recepcion', 'el equipo', 'una persona', 'la tienda'], textoDelCliente: textoCliente, prohibidos: [WL_PROHIBIDOS_VOZ], maxOraciones: 4,
+    quienPromete: ['recepcion', 'el equipo', 'una persona', 'la tienda'], textoDelCliente: textoCliente, prohibidos: [wlProhibidosVoz()], maxOraciones: 4,
   };
   const pulido = cmPulirRedaccion(crudo, opciones);
   // «Billetera» es una pieza del catálogo, y para el filtro de datos de pago es una billetera digital: la palabra se enmascara SOLO para esta revisión (el texto que sale es el pulido). La billetera digital sí queda prohibida.
-  if (pulido === '' || WL_PROHIBIDOS_VOZ.test(wlNorm(pulido)) || cmMotivoDeRechazo(pulido.replace(/billeteras?(?! (?:digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)\b)/gi, 'pieza'), opciones) !== '') return '';
+  if (pulido === '' || wlProhibidosVoz().test(wlNorm(pulido)) || cmMotivoDeRechazo(pulido.replace(/billeteras?(?! (?:digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)\b)/gi, 'pieza'), opciones) !== '') return '';
   if (!wlMontosValidos(pulido, vendibles)) return '';
   // Sin exceso de signos de exclamación (guía de voz): más de una exclamación («¡…!» cuenta como una) y el texto cae al fijo.
   if ((pulido.match(/!/g) || []).length > 1) return '';
@@ -477,7 +485,7 @@ function wlRedaccion(texto, textoCliente, vendibles) {
 // -----------------------------------------------------------------------------
 function wlPromptTurno(c) {
   const f = c.ficha;
-  const ids = vcSeleccion(c.vendibles, c.plan.textoCliente, f, { max: 15, palabras: WL_PALABRAS });
+  const ids = vcSeleccion(c.vendibles, c.plan.textoCliente, f, { max: 15, palabras: wlDato('palabrasCatalogo') });
   const porId = new Map(c.vendibles.map((v) => [v.id, v]));
   const descripciones = ids.map((id) => { const v = porId.get(id); return id + ': ' + v.nombre + (v.descripcion ? ' — ' + cbLinea(v.descripcion, 160) : ''); });
   const carrito = vcLineas(f.carrito, c.vendibles).lineas;
@@ -487,7 +495,7 @@ function wlPromptTurno(c) {
   const conocidos = [e.modo, e.ciudad, e.direccion, e.nombre, e.telefono ? 'teléfono de contacto anotado' : ''].filter((x) => x !== '');
   const tiendas = [wlDireccionTienda(c.base, 'La Paz') ? 'La Paz: ' + wlDireccionTienda(c.base, 'La Paz') : '', wlDireccionTienda(c.base, 'Santa Cruz') ? 'Santa Cruz: ' + wlDireccionTienda(c.base, 'Santa Cruz') : ''].filter((x) => x !== '');
   const horario = wlHorarioTiendas(c.base);
-  return WL_PROMPT_VOZ.replace('{NEGOCIO}', wlNombreNegocio(c.cfg))
+  return wlDato('promptVoz').join('\n').replace('{NEGOCIO}', wlNombreNegocio(c.cfg))
     + '\n\nAHORA: ' + wlFechaLaPaz(c.ahora) + '.'
     + (c.modos.length ? '\nMODOS DE ENTREGA que el negocio ofrece: ' + c.modos.join(', ') + '.' : '\nMODOS DE ENTREGA: aún no están definidos; recibe lo que el cliente prefiera sin prometer nada.')
     + '\n\nPEDIDO ACTUAL (lo calculó el sistema): ' + (carrito.length ? '\n' + vcResumen(carrito) : 'vacío')
@@ -560,28 +568,10 @@ function wlContexto() {
 }
 // La plantilla del aviso («código para las dos») es del módulo común Pedidos: `apPlantillaAviso` (Flujos/src/modulos/pedidos/aviso-plantilla.js), la misma de Casa Bermejo.
 // Los motivos de un aviso de consulta, como los lee el comercio.
-const WL_MOTIVOS_AVISO = {
-  modelo_caido: 'el asistente tuvo un inconveniente técnico con la consulta del cliente',
-  sin_configuracion: 'el asistente no pudo leer el catálogo o la configuración',
-  quiere_hablar: 'pidió hablar con una persona o hizo una consulta que el asistente no resuelve',
-  sin_precio: 'preguntó por una pieza sin precio (a cotizar)',
-  imagen_sin_coincidencia: 'envió una imagen que no coincide con ninguna pieza del catálogo',
-  corporativo: 'consulta de personalización, empaques corporativos o pedido por volumen',
-  cambio: 'solicitud de cambio, devolución o reclamo (se le dijo el plazo de 10 días)',
-  factura: 'pidió factura',
-  comprobante_sin_cobro: 'envió un comprobante sin un pedido con QR abierto',
-  pago_con_problema: 'envió la captura de un pago que parece no haberse completado',
-  comprobante_sin_cotejo: 'comprobante recibido que no se pudo cotejar',
-  comprobante_en_revision: 'comprobante con un monto distinto del pedido tras varios intentos',
-  comprobante_ya_visto: 'el cliente envió otra vez un comprobante que ya estaba registrado',
-  monto_invalido: 'el monto del pedido no se pudo calcular',
-  carrito_sin_piezas: 'el pedido del catálogo web no trae ninguna pieza que se pueda pedir (no están en el catálogo vendible)',
-  atencion_humana: 'uso extendido: se le dijo que una persona continúa la conversación',
-};
 function wlAvisoConsulta(c, clave) {
   const f = c.ficha;
   const repetido = f.avisoConsultaMs > 0 && c.ahora - f.avisoConsultaMs >= 0 && c.ahora - f.avisoConsultaMs < WL_VENTANA_CONSULTA_MS;
-  return { tipo: 'consulta', clave: clave, motivo: Object.prototype.hasOwnProperty.call(WL_MOTIVOS_AVISO, clave) ? WL_MOTIVOS_AVISO[clave] : 'consulta', mensaje: cbLinea(String(c.plan.textoCliente || ''), 160), repetido: repetido };
+  return { tipo: 'consulta', clave: clave, motivo: Object.prototype.hasOwnProperty.call(wlDato('motivosAviso'), clave) ? wlDato('motivosAviso')[clave] : 'consulta', mensaje: cbLinea(String(c.plan.textoCliente || ''), 160), repetido: repetido };
 }
 function wlDerivar(c, motivo) {
   return { tipo: 'derivar', motivo: motivo, aviso: wlAvisoConsulta(c, motivo) };
@@ -746,13 +736,13 @@ function wlResolverModelo(c) {
   if (cambioConQr) {
     let texto0 = wlRedaccion(j.texto, p.textoCliente, c.vendibles);
     const sinRed = texto0 === '';
-    if (sinRed) texto0 = WL_TEXTO_MODELO_SIN_REDACCION;
+    if (sinRed) texto0 = wlTextoFijo('modeloSinRedaccion');
     return Object.assign(base, { tipo: 'modelo', texto: texto0, sinRedaccion: sinRed, resumen: lineas.length ? vcResumen(lineas) : '', cancelarCobro: true, qrAnulado: true, patch: { qrHastaMs: 0, qrCarrito: [] } });
   }
   // Conversación: el texto del modelo, revisado; si no pasa, el fijo. El resumen del pedido (calculado por el código) acompaña cada cambio.
   let texto = wlRedaccion(j.texto, p.textoCliente, c.vendibles);
   const sinRedaccion = texto === '';
-  if (sinRedaccion) texto = WL_TEXTO_MODELO_SIN_REDACCION;
+  if (sinRedaccion) texto = wlTextoFijo('modeloSinRedaccion');
   // Si el cliente pregunta por el envío, la política la dice el CÓDIGO (el modelo no habla del costo).
   const politica = wlPreguntaEnvio(wlNorm(p.textoCliente));
   return Object.assign(base, { tipo: 'modelo', texto: texto, sinRedaccion: sinRedaccion, resumen: cambio && lineas.length ? vcResumen(lineas) : '', politicaEnvio: politica ? wlTextoPoliticaEnvio(wlUmbralBs(c.base)) : '', ubicacionTiendas: wlPreguntaUbicacion(wlNorm(p.textoCliente)) ? wlTextoUbicacion(c.base, p.textoCliente, f.entrega.ciudad) : '', notaFactura: p.notaFactura === 'pedir' || p.notaFactura === 'al_confirmar' ? p.notaFactura : '' });

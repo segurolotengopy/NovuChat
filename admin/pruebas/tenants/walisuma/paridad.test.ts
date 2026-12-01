@@ -27,6 +27,50 @@ const ANTES_F = JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo;
 const AHORA_F: Flujo = PRODUCCION;
 const clonar = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
+// ------------------------------------------------------------------------------------------------ lo que la Etapa 2 declara que cambia en los bytes
+/** Los datos del comercio que salieron del código a «Config base» (Etapa 2, 30/11/2026), en el orden del manifiesto. */
+const CLAVES_DE_LA_ETAPA = ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'palabraSinPrecio', 'botonDerivacion'];
+/** Los nodos cuyo CÓDIGO cambia: los que llevan pegada la librería `wl.js` (que ya no trae los datos). Ningún otro nodo ni ninguna otra propiedad cambia. */
+const NODOS_CON_CODIGO_DECLARADO = ['Carga de entrada', 'Config del negocio', 'Normalizar entrada', 'Puerta del turno', 'Armar mensajes', 'Resumen del turno', 'Decidir turno', 'Interpretar lectura', 'Armar avisos'];
+const DATOS_DE_LA_ETAPA = JSON.parse(readFileSync(new URL('../../../scripts/datos/walisuma/config-base.json', import.meta.url), 'utf8')) as Record<string, unknown>;
+const jsonDe = (v: unknown): string => JSON.stringify(v);
+/** Las diferencias de bytes entre la copia congelada y un flujo AHORA que NO son las declaradas por la etapa. Vacío = el AHORA difiere solo en lo declarado. */
+function diferenciasConLaCopia(ahora: Flujo): string[] {
+  const antes = JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo;
+  const d: string[] = [];
+  const { nodes: nA, ...restoA } = antes as unknown as { nodes: J[] } & J;
+  const { nodes: nB, ...restoB } = ahora as unknown as { nodes: J[] } & J;
+  if (jsonDe(restoA) !== jsonDe(restoB)) d.push('el flujo: cambió una propiedad fuera de los nodos (nombre, ajustes o conexiones)');
+  if (jsonDe(nA.map((n) => n['name'])) !== jsonDe(nB.map((n) => n['name']))) { d.push('los nodos: cambió la lista o el orden'); return d; }
+  const sinUso = new Set(NODOS_CON_CODIGO_DECLARADO);
+  for (const [i, x] of nA.entries()) {
+    const y = nB[i] as J;
+    const nombre = String(x['name']);
+    const { parameters: pA, ...rA } = x; const { parameters: pB, ...rB } = y;
+    if (jsonDe(rA) !== jsonDe(rB)) d.push(`${nombre}: cambió una propiedad del nodo fuera de sus parámetros`);
+    const a = (pA ?? {}) as J; const b = (pB ?? {}) as J;
+    if (jsonDe(Object.keys(a)) !== jsonDe(Object.keys(b))) d.push(`${nombre}: cambió la lista de parámetros`);
+    for (const k of Object.keys(a)) {
+      if (jsonDe(a[k]) === jsonDe(b[k])) continue;
+      if (k === 'jsCode' && NODOS_CON_CODIGO_DECLARADO.includes(nombre)) { sinUso.delete(nombre); continue; }
+      // Excepción del PR 1195: el código común del miniCRM embebido; solo si el nodo lo llevaba y lo sigue llevando.
+      if (k === 'jsCode' && esNodoDelCrm(String(a[k])) && esNodoDelCrm(String(b[k]))) continue;
+      if (nombre === 'Config base' && k === 'assignments') {
+        const la = ((a[k] as J)['assignments'] as J[]); const lb = ((b[k] as J)['assignments'] as J[]);
+        if (jsonDe({ ...(a[k] as J), assignments: [] }) !== jsonDe({ ...(b[k] as J), assignments: [] })) d.push('Config base: cambió algo de las asignaciones fuera de la lista');
+        if (jsonDe(la) !== jsonDe(lb.slice(0, la.length))) d.push('Config base: cambió una asignación que ya existía');
+        const nuevas = lb.slice(la.length);
+        const esperadas = CLAVES_DE_LA_ETAPA.map((c) => ({ id: `dt-${c}`, name: c, type: 'string', value: jsonDe(DATOS_DE_LA_ETAPA[c]) }));
+        if (jsonDe(nuevas) !== jsonDe(esperadas)) d.push(`Config base: las asignaciones nuevas no son exactamente las declaradas (${CLAVES_DE_LA_ETAPA.map((c) => `dt-${c}`).join(', ')}): ${nuevas.map((n) => String(n['id'])).join(', ')}`);
+        continue;
+      }
+      d.push(`${nombre}: cambió el parámetro «${k}», que la etapa no declara`);
+    }
+  }
+  for (const n of sinUso) d.push(`${n}: declarado con código distinto, pero el código es idéntico al de la copia`);
+  return d;
+}
+
 let ANTES: ResultadoGuion[] = [];
 let AHORA: ResultadoGuion[] = [];
 beforeAll(() => { ANTES = correrTodos(ANTES_F); AHORA = correrTodos(AHORA_F); }, 240_000);
@@ -59,14 +103,35 @@ describe('1 · la copia congelada de origin/main (29/11/2026)', () => {
     expect(createHash('sha256').update(BYTES_CONGELADOS).digest('hex')).toBe(SHA256_CONGELADO);
     expect(ANTES_F.nodes).toHaveLength(75);
   });
-  it('MIENTRAS no haya migración, el JSON versionado difiere de la copia SOLO en el código de los nodos que incluyen el módulo crm', () => {
-    // ESTA AFIRMACIÓN ES TEMPORAL: las etapas de la migración la QUITAN o la CAMBIAN en cuanto el AHORA cambie de bytes por la migración.
-    // Antes era «idéntica byte a byte». El 30/11/2026 el PR 1195 (crm: respuesta a la campaña) cambió el código común del miniCRM, que va embebido en dos nodos de Walisuma.
-    // Por eso se admite esa diferencia y ninguna otra: los mismos nodos, en el mismo orden, con los mismos nombres, parámetros y conexiones. Solo puede cambiar el `jsCode` de los nodos que ya incluían el módulo crm.
-    // Que la conducta no cambie lo dice la sección 4 (ANTES contra AHORA, 0 diferencias).
-    // La que no se toca nunca es la de arriba (el sha256 de la copia congelada).
-    const ahora = JSON.parse(readFileSync(`${CARPETA}/walisuma.json`, 'utf8')) as Flujo;
-    expect(cambiosFueraDelModuloCrm(ANTES_F, ahora)).toEqual([]);
+  it('el AHORA difiere de la copia congelada SOLO en lo que esta etapa declara (Etapa 2: los datos del comercio salen del código a «Config base»)', () => {
+    expect(diferenciasConLaCopia(AHORA_F)).toEqual([]);
+  });
+  it('NEGADO: cualquier diferencia no declarada la delata (otro nodo, otro parámetro, un valor de «Config base» ya existente, una asignación de más, o el JSON del flujo en disco)', () => {
+    const cambiar = (f: (x: Flujo) => void): string[] => { const x = clonar(AHORA_F); f(x); return diferenciasConLaCopia(x); };
+    const nodo = (x: Flujo, n: string): { parameters: J } => x.nodes.find((y) => y.name === n) as unknown as { parameters: J };
+    // un nodo que esta etapa NO declara: su código…
+    expect(cambiar((x) => { const p = nodo(x, 'Enviar a WhatsApp').parameters; p['jsonBody'] = `${String(p['jsonBody'])} `; }).join('\n')).toMatch(/Enviar a WhatsApp/);
+    // …un nodo declarado, pero un parámetro que no es su código…
+    expect(cambiar((x) => { nodo(x, 'Armar mensajes').parameters['notes'] = 'x'; }).join('\n')).toMatch(/Armar mensajes/);
+    // …un valor ya existente de «Config base»…
+    expect(cambiar((x) => { const a = ((nodo(x, 'Config base').parameters['assignments'] as J)['assignments'] as { name: string; value: unknown }[]); a.find((y) => y.name === 'nombreNegocio')!.value = 'Otro'; }).join('\n')).toMatch(/Config base/);
+    // …una asignación de más, o un dato movido con otro valor…
+    expect(cambiar((x) => { ((nodo(x, 'Config base').parameters['assignments'] as J)['assignments'] as J[]).push({ id: 'dt-extra', name: 'extra', type: 'string', value: 'x' }); }).join('\n')).toMatch(/Config base/);
+    expect(cambiar((x) => { const a = ((nodo(x, 'Config base').parameters['assignments'] as J)['assignments'] as { id: string; value: string }[]); a.find((y) => y.id === 'dt-textos')!.value = '{}'; }).join('\n')).toMatch(/dt-textos/);
+    // …y un nodo declarado que vuelve a ser idéntico al de la copia (la declaración sin uso también se canta).
+    const congelado = JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo;
+    expect(cambiar((x) => { nodo(x, 'Decidir turno').parameters['jsCode'] = (congelado.nodes.find((y) => y.name === 'Decidir turno')!.parameters as J)['jsCode']; }).join('\n')).toMatch(/Decidir turno/);
+    // Lo que admite el PR 1195: el `jsCode` de los nodos del módulo crm (cabecera `// MODULO miniCRM (`crm`)`), y solo si siguen llevándola.
+    const enCrm = clonar(AHORA_F);
+    (nodo(enCrm, 'Prospecto para la planilla').parameters as J)['jsCode'] += '\n// cambio común del módulo';
+    expect(diferenciasConLaCopia(enCrm)).toEqual([]);
+    expect(cambiar((x) => { nodo(x, 'Decidir fila de la planilla').parameters['jsCode'] = 'return [];'; }).join('\n')).toMatch(/Decidir fila de la planilla/);
+    expect(cambiar((x) => { nodo(x, 'Prospecto para la planilla').parameters['notes'] = 'x'; }).join('\n')).toMatch(/Prospecto para la planilla/);
+  });
+  it('el JSON versionado en disco es el AHORA que se compara (y no la copia congelada)', () => {
+    const disco = JSON.parse(readFileSync(`${CARPETA}/walisuma.json`, 'utf8')) as Flujo;
+    expect(JSON.stringify(disco)).toBe(JSON.stringify(AHORA_F));
+    expect(readFileSync(`${CARPETA}/walisuma.json`).equals(BYTES_CONGELADOS)).toBe(false);
   });
   it('…y esa afirmación tiene dientes: falla si cambia código fuera del módulo crm, una conexión o un nodo', () => {
     const conCrm = ANTES_F.nodes.filter((n) => esNodoDelCrm(codigoDe(n)));
@@ -393,6 +458,12 @@ function mutar(f: Flujo, buscar: string, poner: string): number {
   for (const n of f.nodes) {
     const p = n.parameters as J;
     if (typeof p['jsCode'] === 'string' && (p['jsCode'] as string).includes(buscar)) { p['jsCode'] = (p['jsCode'] as string).split(buscar).join(poner); nodos++; }
+    // Desde la Etapa 2 los textos del comercio viven en «Config base» (cada dato, como texto JSON): la mutación también los alcanza.
+    if (n.name === 'Config base') {
+      for (const a of ((p['assignments'] as J)['assignments'] as { value: unknown }[])) {
+        if (typeof a.value === 'string' && a.value.includes(buscar)) { a.value = a.value.split(buscar).join(poner); nodos++; }
+      }
+    }
   }
   return nodos;
 }
