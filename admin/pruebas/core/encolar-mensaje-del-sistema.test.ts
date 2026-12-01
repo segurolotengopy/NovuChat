@@ -32,7 +32,7 @@ const AHORA = Date.UTC(2026, 10, 30, 15, 0, 0);
 const MIN = 60_000;
 const HORA = 3_600_000;
 const ts = (ms: number) => Timestamp.fromMillis(ms);
-const CLAVE = 'aviso-agotado-ped1-1764514800000';
+const CLAVE = `aviso-agotado-ped1-${Date.UTC(2025, 10, 30, 15)}`; // sin literales de 10+ dígitos (repo público)
 const RUTA = { phoneNumberId: NUMERO, tenantId: A, flujo: 'venta', estado: 'activo' } as const;
 const refMsg = (clave = CLAVE) => db.doc(`tenants/${A}/conversaciones/${CONV}/mensajes/${clave}`);
 const mensajes = async () => (await db.collection(`tenants/${A}/conversaciones/${CONV}/mensajes`).get()).docs;

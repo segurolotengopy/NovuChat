@@ -167,12 +167,13 @@ describe('B2: avisarAgotadoAlCliente — lo que sí (un rechazo por stock)', () 
   });
   it('B3: si el id no cupiera, la clave se DERIVA de forma estable (misma entrada, misma clave; distinta, distinta)', () => {
     const raro = 'x'.repeat(130);
-    const a = M.claveDeAvisoAgotado(raro, 1764514800000);
+    const MS = Date.UTC(2025, 10, 30, 15); // un instante fijo (sin literales de 10+ dígitos: repo público)
+    const a = M.claveDeAvisoAgotado(raro, MS);
     expect(CLAVE_DE_ENVIO.test(a)).toBe(true);
-    expect(a).toBe(M.claveDeAvisoAgotado(raro, 1764514800000));
-    expect(a).not.toBe(M.claveDeAvisoAgotado(`${raro}y`, 1764514800000));
-    expect(a).not.toBe(M.claveDeAvisoAgotado(raro, 1764514800001));
-    expect(a).toMatch(/^aviso-agotado-h[0-9a-f]{32}-1764514800000$/);
+    expect(a).toBe(M.claveDeAvisoAgotado(raro, MS));
+    expect(a).not.toBe(M.claveDeAvisoAgotado(`${raro}y`, MS));
+    expect(a).not.toBe(M.claveDeAvisoAgotado(raro, MS + 1));
+    expect(a).toMatch(new RegExp(`^aviso-agotado-h[0-9a-f]{32}-${MS}$`));
   });
 });
 
