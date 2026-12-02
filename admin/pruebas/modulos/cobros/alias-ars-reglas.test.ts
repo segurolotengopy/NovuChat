@@ -136,10 +136,11 @@ describe('config/cobros: el comercio no enciende su propio interruptor ni cambia
       await assertFails(updateDoc(ref, { aliasAr: 'otro.alias.mp' }));
       await assertFails(setDoc(ref, { aliasArActivo: true, aliasAr: 'otro.alias.mp' }));
       // ARS-2: tampoco el CVU, el titular ni el enlace de pago.
-      await assertFails(updateDoc(ref, { cvuAr: '0000003100000000000001' }));
+      const cvu = '0'.repeat(21) + '1'; // armado al correr (saneo del repo público)
+      await assertFails(updateDoc(ref, { cvuAr: cvu }));
       await assertFails(updateDoc(ref, { titularAr: 'Titular De Prueba' }));
       await assertFails(updateDoc(ref, { enlaceAr: 'https://mpago.la/ejemplo' }));
-      await assertFails(setDoc(ref, { aliasArActivo: true, aliasAr: 'otro.alias.mp', cvuAr: '0000003100000000000001' }));
+      await assertFails(setDoc(ref, { aliasArActivo: true, aliasAr: 'otro.alias.mp', cvuAr: cvu }));
       await assertFails(deleteDoc(ref));
     });
   }

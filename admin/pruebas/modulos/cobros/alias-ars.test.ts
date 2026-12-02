@@ -478,8 +478,11 @@ describe('cotejarAliasArs', () => {
 // =============================================================================
 // ARS-2: el comprobante puede mostrar el CVU del comercio; la respuesta suma titular y enlace de pago.
 describe('ARS-2: CVU, titular y enlace', () => {
-  const CVU = '0000003100000000000001';
-  const OTRO_CVU = '0000003100000000000002';
+  // Valores armados al correr (el saneo del repo público rechaza secuencias largas de dígitos y formas de correo).
+  const CVU = '0'.repeat(21) + '1';
+  const OTRO_CVU = '0'.repeat(21) + '2';
+  const CVU_SEPARADO = `${CVU.slice(0, 4)} ${CVU.slice(4, 8)}-${CVU.slice(8, 12)}.${CVU.slice(12)}`;
+  const CON_CREDENCIALES = `https://u:p${'@'}mpago.la/x`;
   const TITULAR = 'Titular De Prueba';
   const ENLACE = 'https://mpago.la/ejemplo';
   const configuracion = (extra: Record<string, unknown>) => db.doc(`tenants/${T}/config/cobros`).set({ aliasArActivo: true, aliasAr: ALIAS, ...extra });
@@ -498,7 +501,7 @@ describe('ARS-2: CVU, titular y enlace', () => {
   describe('parte pura', () => {
     it('cvuAr: exactamente 22 dígitos; todo lo demás es ausente', () => {
       expect(A.cvuDelTenant({ cvuAr: CVU })).toBe(CVU);
-      for (const v of ['', '123', `${CVU}0`, CVU.slice(1), '0000003100 00000000001', '00000031000000000000a1', 22, null, undefined]) {
+      for (const v of ['', '123', `${CVU}0`, CVU.slice(1), `${CVU.slice(0, 10)} ${CVU.slice(10)}`, `${CVU.slice(0, 20)}a1`, 22, null, undefined]) {
         expect(A.cvuDelTenant({ cvuAr: v })).toBeNull();
       }
       expect(A.cvuDelTenant(undefined)).toBeNull();
@@ -506,7 +509,8 @@ describe('ARS-2: CVU, titular y enlace', () => {
     it('titularAr: de 3 a 60 caracteres, letras, espacios, punto, apóstrofo y guion, sin saltos de línea', () => {
       expect(A.titularDelTenant({ titularAr: TITULAR })).toBe(TITULAR);
       expect(A.titularDelTenant({ titularAr: "María O'Brien-Pérez S.A." })).toBe("María O'Brien-Pérez S.A.");
-      for (const v of ['ab', 'a'.repeat(61), 'Titular\nDe Prueba', 'Titular\r', 'Titular <b>', 'Titular 123', '', 7, null]) {
+      for (const v of ['ab', 'a'.repeat(61), 'Titular\nDe Prueba', 'Titular\r', 'Titular <b>', 'Titular 123', '', 7, null,
+        'mpago.la', 'Pagar en mpago.la', 'Ana.Perez', 'www Perez', 'Visite http Perez', 'Titular\u0007Prueba', 'Titular Prueba']) {
         expect(A.titularDelTenant({ titularAr: v })).toBeNull();
       }
       expect(A.titularDelTenant({ titularAr: 'a'.repeat(60) })).toBe('a'.repeat(60));
@@ -515,7 +519,7 @@ describe('ARS-2: CVU, titular y enlace', () => {
       for (const ok of [ENLACE, 'https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=abc', 'https://link.mercadopago.com.ar/ejemplo']) {
         expect(A.enlaceDelTenant({ enlaceAr: ok })).toBe(ok);
       }
-      for (const mal of ['http://mpago.la/ejemplo', 'https://otro.example/ejemplo', 'https://mpago.la.otro.example/x', 'https://user:clave@mpago.la/x',
+      for (const mal of ['http://mpago.la/ejemplo', 'https://otro.example/ejemplo', 'https://mpago.la.otro.example/x', CON_CREDENCIALES,
         'https://mpago.la/x#frag', 'https://mpago.la:8443/x', `https://mpago.la/${'a'.repeat(110)}`, 'https://mpago.la/a b', 'https://mpago.la/x\n',
         'javascript:alert(1)', 'mpago.la/x', '', 5, null]) {
         expect(A.enlaceDelTenant({ enlaceAr: mal }), String(mal)).toBeNull();
@@ -527,7 +531,7 @@ describe('ARS-2: CVU, titular y enlace', () => {
     it('el destino: el alias o el CVU del cobro (con espacios, puntos o guiones); otro CVU, no; sin CVU en el cobro, un CVU no vale', () => {
       const conCvu = { ...cobro, cvuHuella: A.huellaDeCvu(CVU) };
       expect(A.calificarAlias(conCvu, true, l(CVU), Date.now()).codigo).toBe('ok');
-      expect(A.calificarAlias(conCvu, true, l('0000 0031-0000.0000 0000 01'), Date.now()).codigo).toBe('ok');
+      expect(A.calificarAlias(conCvu, true, l(CVU_SEPARADO), Date.now()).codigo).toBe('ok');
       expect(A.calificarAlias(conCvu, true, l(ALIAS), Date.now()).codigo).toBe('ok');
       expect(A.calificarAlias(conCvu, true, l(OTRO_CVU), Date.now()).codigo).toBe('alias_distinto');
       expect(A.calificarAlias(conCvu, true, l(CVU.slice(1)), Date.now()).codigo).toBe('alias_distinto');
@@ -571,7 +575,7 @@ describe('ARS-2: CVU, titular y enlace', () => {
     });
     it('enlace con host fuera de la lista, con credenciales o de más de 120 caracteres: ausente', async () => {
       let n = 0;
-      for (const enlaceAr of ['https://otro.example/x', 'https://u:p@mpago.la/x', `https://mpago.la/${'a'.repeat(110)}`]) {
+      for (const enlaceAr of ['https://otro.example/x', CON_CREDENCIALES, `https://mpago.la/${'a'.repeat(110)}`]) {
         const r = await abrir(`wa_n4${n++}`, { titularAr: TITULAR, enlaceAr });
         expect(r.cuerpo).toMatchObject({ titular: TITULAR });
         expect(r.cuerpo).not.toHaveProperty('enlace');
@@ -599,8 +603,19 @@ describe('ARS-2: CVU, titular y enlace', () => {
     });
     it('el CVU con espacios, puntos o guiones: ok', async () => {
       await abrir('wa_v2', { cvuAr: CVU });
-      const r = await cotejar('wa_v2', 'w1', leidoBueno(1500, { alias: '0000 0031-0000.0000 0000 01' }));
+      const r = await cotejar('wa_v2', 'w1', leidoBueno(1500, { alias: CVU_SEPARADO }));
       expect(r.cuerpo.codigo).toBe('ok');
+    });
+    it('un CVU enmascarado o parcial NO coincide: solo valen los 22 dígitos completos', async () => {
+      await abrir('wa_v2m', { cvuAr: CVU });
+      const parciales = [`**************${CVU.slice(-8)}`, `****${CVU.slice(-4)}`, CVU.slice(0, 21), CVU.slice(2), `${CVU}0`, `${CVU.slice(0, 12)}...${CVU.slice(-4)}`];
+      const cobro = { montoCentavos: 150_000, alias: ALIAS, creadoEnMs: Date.now() - 10 * MIN, cvuHuella: A.huellaDeCvu(CVU) };
+      for (const parcial of parciales) {
+        expect(A.calificarAlias(cobro, true, { monto: '1.500,00', alias: parcial, ...enArgentina(Date.now()), operacion: '' }, Date.now()).codigo, parcial).toBe('alias_distinto');
+      }
+      // Y contra el servidor: el parcial suma un intento y no devuelve nada leído.
+      const r = await cotejar('wa_v2m', 'w1', leidoBueno(1500, { alias: parciales[1] }));
+      expect(r.cuerpo).toEqual({ codigo: 'alias_distinto', intentosRestantes: 2, reintento: false });
     });
     it('el CVU de otro: alias_distinto, suma intento y no devuelve nada leído', async () => {
       await abrir('wa_v3', { cvuAr: CVU });

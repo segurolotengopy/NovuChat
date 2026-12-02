@@ -74,6 +74,8 @@ export function aliasDelTenant(config: Record<string, unknown> | undefined): str
 // El script `aplicar-alias-ars.mjs` lee estas líneas de este archivo para validar con la misma forma: no las reformatee.
 const CVU_DE_CONFIG = /^[0-9]{22}$/;
 const TITULAR_DE_CONFIG = /^[\p{L}][\p{L} .'-]{2,59}$/u;
+// Saneo del titular: nada que parezca un enlace o un dominio (dos letras, punto, letra: «mpago.la»; «S.A.» sí pasa) ni «http»/«www».
+const TITULAR_CON_DOMINIO = /(?:\p{L}{2}\.\p{L}|\b(?:https?|www)\b)/iu;
 const ENLACE_LARGO_MAXIMO = 120;
 const HOSTS_ENLACE_AR = ['mpago.la', 'www.mercadopago.com.ar', 'link.mercadopago.com.ar'];
 
@@ -86,7 +88,7 @@ export function cvuDelTenant(config: Record<string, unknown> | undefined): strin
 /** Un titular de config: de 3 a 60 caracteres (letras, espacios, punto, apóstrofo y guion), sin saltos de línea; o `null`. */
 export function titularDelTenant(config: Record<string, unknown> | undefined): string | null {
   const v = config?.['titularAr'];
-  return typeof v === 'string' && TITULAR_DE_CONFIG.test(v) ? v : null;
+  return typeof v === 'string' && TITULAR_DE_CONFIG.test(v) && !TITULAR_CON_DOMINIO.test(v) ? v : null;
 }
 
 /** Un enlace de pago de config: `https://`, hasta 120 caracteres, host de la lista cerrada, sin credenciales, puerto ni fragmento; o `null`. */
@@ -103,7 +105,10 @@ export function enlaceDelTenant(config: Record<string, unknown> | undefined): st
   return t;
 }
 
-/** Un destino leído que es un CVU/CBU: 22 dígitos tras quitar espacios, puntos y guiones. Si no, `null`. */
+/**
+ * Un destino leído que es un CVU/CBU: 22 dígitos COMPLETOS tras quitar espacios, puntos y guiones. Uno enmascarado o parcial
+ * («****1234», 20 dígitos) tiene otros caracteres o menos dígitos y da `null`: no coincide con nada.
+ */
 export function digitosDeCvu(texto: unknown): string | null {
   if (typeof texto !== 'string') return null;
   const d = texto.replace(/[\s.-]/g, '');
@@ -254,6 +259,11 @@ export function instanteDelComprobante(l: LeidoAlias): number | null {
 }
 
 /**
+ * LÍMITE CONOCIDO: el servidor compara lo que el flujo mandó en `leido.alias`, que el modelo lee como el DESTINO del comprobante
+ * (el flujo cae en `cuentaDestino` si no hay alias); no puede distinguir por sí mismo si ese texto era el destino o el pagador.
+ * Un CVU o alias de quien paga solo coincidiría si fuera el mismo del comercio (una autotransferencia); en cualquier otro caso
+ * da `alias_distinto`. Y como siempre, `ok` es «los datos coinciden», nunca «el pago entró».
+ *
  * ¿El destino leído es el del cobro? Sí si, normalizado como alias, es igual al alias del cobro, o si, reducido a dígitos,
  * es un CVU/CBU de 22 dígitos cuya huella es la del CVU del cobro. Igualdad exacta en los dos casos.
  */

@@ -109,6 +109,7 @@ export function formasDeArs2(textoFuente = readFileSync(FUENTE_ALIASARS, 'utf8')
   if (lista.length === 0) throw falloForma('HOSTS_ENLACE_AR');
   return {
     cvu: expresionDeFuente('CVU_DE_CONFIG', textoFuente), titular: expresionDeFuente('TITULAR_DE_CONFIG', textoFuente),
+    titularConDominio: expresionDeFuente('TITULAR_CON_DOMINIO', textoFuente),
     enlaceLargoMaximo: Number(largo[1]), hosts: lista,
   };
 }
@@ -118,8 +119,8 @@ const FORMAS_ARS2 = formasDeArs2();
 export const formaValida = (alias) => typeof alias === 'string' && FORMA.test(alias);
 /** CVU: exactamente 22 dígitos. */
 export const cvuValido = (v) => typeof v === 'string' && FORMAS_ARS2.cvu.test(v);
-/** Titular: de 3 a 60 caracteres, sin saltos de línea. */
-export const titularValido = (v) => typeof v === 'string' && FORMAS_ARS2.titular.test(v);
+/** Titular: de 3 a 60 caracteres, sin saltos de línea ni nada que parezca un enlace o un dominio. */
+export const titularValido = (v) => typeof v === 'string' && FORMAS_ARS2.titular.test(v) && !FORMAS_ARS2.titularConDominio.test(v);
 /** Enlace: https, hasta el largo máximo, host de la lista cerrada, sin credenciales, puerto ni fragmento (la misma lógica de `enlaceDelTenant`). */
 export function enlaceValido(v) {
   if (typeof v !== 'string' || v.length > FORMAS_ARS2.enlaceLargoMaximo || !v.startsWith('https://') || /[\s\u0000-\u001f\u007f#]/.test(v)) return false;

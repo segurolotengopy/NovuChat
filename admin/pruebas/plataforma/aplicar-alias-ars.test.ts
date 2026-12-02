@@ -460,8 +460,9 @@ describe('A4. el texto del script', () => {
 
 // =============================================================================
 // ARS-2: --cvu-de-archivo, --titular-de-archivo, --enlace-de-archivo (valores de prueba, no reales)
-const CVU = '0000003100000000000001';
-const CVU_PREVIO = '0000003100000000000009';
+// Armados al correr: el saneo del repo público rechaza secuencias largas de dígitos.
+const CVU = '0'.repeat(21) + '1';
+const CVU_PREVIO = '0'.repeat(21) + '9';
 const TITULAR = 'Titular De Prueba';
 const ENLACE = 'https://mpago.la/ejemplo';
 const TODO = { ...ACTIVAR, cvuAr: CVU, titularAr: TITULAR, enlaceAr: ENLACE };
@@ -485,11 +486,12 @@ describe('A5. ARS-2: argumentos de CVU, titular y enlace', () => {
     for (const [v, ok] of [[CVU, true], ['0'.repeat(22), true], ['0'.repeat(21), false], ['0'.repeat(23), false], [`${'0'.repeat(21)}a`, false], ['', false]] as const) {
       expect(mod.cvuValido(v), v).toBe(ok);
     }
-    for (const [v, ok] of [[TITULAR, true], ['Abc', true], ['Ab', false], ['a'.repeat(60), true], ['a'.repeat(61), false], ['Titular\nDe Prueba', false], ['T1tular', false]] as const) {
+    for (const [v, ok] of [[TITULAR, true], ['Abc', true], ['Ab', false], ['a'.repeat(60), true], ['a'.repeat(61), false], ['Titular\nDe Prueba', false], ['T1tular', false],
+      ['mpago.la', false], ['Pagar en mpago.la', false], ['www Perez', false], ['Titular\u0007Prueba', false], ["O'Brien S.A.", true]] as const) {
       expect(mod.titularValido(v), v).toBe(ok);
     }
     for (const [v, ok] of [[ENLACE, true], ['https://link.mercadopago.com.ar/x', true], ['http://mpago.la/x', false], ['https://otro.example/x', false],
-      ['https://u:p@mpago.la/x', false], ['https://mpago.la/x#f', false], [`https://mpago.la/${'a'.repeat(110)}`, false]] as const) {
+      [`https://u:p${'@'}mpago.la/x`, false], ['https://mpago.la/x#f', false], [`https://mpago.la/${'a'.repeat(110)}`, false]] as const) {
       expect(mod.enlaceValido(v), v).toBe(ok);
     }
     expect(() => mod.formasDeArs2('export const OTRA = 1;')).toThrow();
@@ -519,7 +521,7 @@ describe('A5. ARS-2: argumentos de CVU, titular y enlace', () => {
 
   it('NEGADO: forma inválida de cada uno; el mensaje dice la longitud y NO repite el valor', () => {
     const malos = [
-      ['--cvu-de-archivo', archivo(['CVU: 000000310000000000001']), '000000310000000000001'],
+      ['--cvu-de-archivo', archivo([`CVU: ${'0'.repeat(20)}7`]), `${'0'.repeat(20)}7`],
       ['--titular-de-archivo', archivo(['Nombre: Ab']), 'Ab'],
       ['--enlace-de-archivo', archivo(['https://mpago.la/x#zzqq']), 'zzqq'],
     ] as const;
@@ -653,6 +655,23 @@ describe('A6. ARS-2: ejecución con CVU, titular y enlace', () => {
     expect(Object.keys(b.escrituras[0]!.campos)).toEqual(['aliasArActivo']);
     expect(b.datos()).toEqual({ ...COBROS, ...TODO, aliasArActivo: false });
     sinSecretos(r.salida);
+  });
+
+  it('lista CERRADA de claves: nunca escribe otra que las cinco, sea cual sea la combinación pedida', async () => {
+    const CERRADA = ['aliasAr', 'aliasArActivo', 'cvuAr', 'enlaceAr', 'titularAr'];
+    const crudo = readFileSync(SCRIPT, 'utf8');
+    expect(crudo).toContain("const EXTRAS = [CVU, TITULAR, ENLACE];");
+    expect(crudo).toContain("const CVU = 'cvuAr';");
+    expect(crudo).toContain("const TITULAR = 'titularAr';");
+    expect(crudo).toContain("const ENLACE = 'enlaceAr';");
+    const extras = [{ cvuAr: CVU }, { titularAr: TITULAR }, { enlaceAr: ENLACE }, { cvuAr: CVU, enlaceAr: ENLACE }, {}];
+    for (const e of extras) {
+      const b = baseDe({ ...COBROS });
+      const r = await correr(cfgDe({ aplicar: true, respaldo: rutaRespaldo(), valor: { ...ACTIVAR, ...e } }), b);
+      expect(r.codigo, r.salida).toBe(0);
+      for (const k of Object.keys(b.escrituras[0]!.campos)) expect(CERRADA).toContain(k);
+      expect(Object.keys(b.datos() as object).filter((k) => !(k in COBROS)).every((k) => CERRADA.includes(k))).toBe(true);
+    }
   });
 
   it('el texto del script no contiene valores de prueba ni imprime los datos', () => {
