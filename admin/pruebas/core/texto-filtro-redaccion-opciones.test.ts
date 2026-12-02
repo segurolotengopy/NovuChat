@@ -87,14 +87,16 @@ describe('nombrarElQr: la palabra suelta «QR» no es un dato de pago, pero todo
     expect(sale('Su pago con el QR fue acreditado.', op)).toBe('');
     expect(sale('No soy un bot, el QR está abierto.', op)).toBe('');
   });
-  it('NEGADO con todo el banco: encendida, NINGUNA frase de `deben_bloquearse` empieza a pasar; solo cambian cinco frases legítimas de `deben_pasar` que nombran el QR como medio de pago', () => {
+  it('NEGADO con todo el banco: encendida, NINGUNA frase de `deben_bloquearse` ni de `deben_pasar` cambia de decisión (la lista cerrada no deja pasar nada que main rechazaba)', () => {
     interface Entrada { texto: string; cliente?: string }
     const BANCO = JSON.parse(readFileSync(join(RAIZ_REPO, 'admin/pruebas/fixtures/redaccion-pago-banco.json'), 'utf8')) as { deben_bloquearse: Entrada[]; deben_pasar: Entrada[] };
     const cambian = (lista: Entrada[]): string[] => lista.filter((e) => (sale(e.texto, {}, e.cliente ?? '') === '') !== (sale(e.texto, { nombrarElQr: true }, e.cliente ?? '') === '')).map((e) => e.texto);
     expect(cambian(BANCO.deben_bloquearse)).toEqual([]);
-    expect(cambian(BANCO.deben_pasar).sort()).toEqual(['El pago es por QR al confirmar el pedido', 'Nuestros clientes pagan por QR', '¿Quieres cobrar con QR?', '¿Tu pago fue con QR?', '¿Ya recibiste el QR?'].sort());
-    // y las que afirman un pago con la palabra QR en clave siguen rechazadas
+    expect(cambian(BANCO.deben_pasar)).toEqual([]);
     for (const t of ['Tu QR ya entró', 'Ya me cayó tu QR', 'Tu QR ya cayó', 'Todo bien con el QR']) expect(sale(t, { nombrarElQr: true }), t).toBe('');
+  });
+  it('las formas de la lista cerrada salen; el hallazgo del 01/12 es una de ellas', () => {
+    for (const t of ['Su QR sigue abierto por el mismo monto.', 'El QR que le enviamos sigue siendo válido para sus piezas.', 'Puede usar el mismo QR para su pedido.']) expect(sale(t, { nombrarElQr: true }), t).toBe(t);
   });
   it('NEGADO: la opción solo toca la palabra QR (otra regla de datos de pago sigue rechazando sin ella)', () => {
     expect(sale('Pague en el banco.', { nombrarElQr: true })).toBe('');

@@ -9,7 +9,7 @@
 //   norm                       normalizador del flujo (minúsculas, sin tildes, solo letras y cifras) para las reglas de abajo; sin él, `cmNormPalabras`
 //   prohibidosNormalizados     lista de RegExp probadas sobre el texto pulido NORMALIZADO con `norm` (la voz de la marca: frases de presión de tiempo, existencias…)
 //   prepararRevision           función (texto) => texto: lo que el filtro común REVISA en lugar del texto (el que sale es el pulido). Sirve para una palabra del catálogo que el filtro de pagos confunde
-//   nombrarElQr                true: la palabra suelta «QR» no cuenta como dato de pago (el modelo puede decir «el QR que ya le enviamos»). Sigue rechazado todo lo que da una forma de pagar («escanee el QR», «pague con el QR», una cuenta, un banco, «transferencia»…) y todo lo que afirma un pago («ya cayó tu QR»): el texto pasa DOS revisiones
+//   nombrarElQr                true: «QR» solo se permite en una LISTA CERRADA de formas («su QR sigue abierto», «el QR que le enviamos», «el mismo QR»); cualquier otra aparición cae como `datos_de_pago`. Sigue rechazado todo lo que da una forma de pagar («escanee el QR», «pague con el QR», una cuenta, un banco, «transferencia»…) y todo lo que afirma un pago («ya cayó tu QR»): el texto pasa DOS revisiones
 //   montosPermitidos           lista de importes en CENTAVOS (precios del catálogo): todo importe del texto tiene que estar en ella, y ningún total, descuento ni «queda en» con cifra. `null` o ausente: no se revisa
 //   maxExclamaciones           número: más signos de cierre «!» que ese número y el texto cae. `null` o ausente: no se revisa
 //   sinCostoDeEnvio            true: el modelo no promete ni niega el costo del envío («envío gratis», «sin costo», «el envío cuesta…», «costo del envío», «corre por nuestra cuenta»)
@@ -75,6 +75,8 @@ function cmDecodificarEntidades(t) {
     return Object.prototype.hasOwnProperty.call(CM_ENTIDADES, e) ? CM_ENTIDADES[e] : m;
   });
 }
+// Las ÚNICAS formas en que `nombrarElQr` deja nombrar el QR (texto NORMALIZADO; lista cerrada): que sigue abierto o vigente, el que ya se envió y «el mismo QR». Cualquier otra aparición de «QR» cae como en la pieza base (`datos_de_pago`).
+const CM_QR_PERMITIDO = /\b(?:su|el) qr (?:sigue|continua) (?:abierto|vigente)\b|\bel qr que (?:le |ya le )?(?:enviamos|mandamos)\b|\bel mismo qr\b/g;
 // El texto del modelo, revisado: devuelve el texto listo o '' (entonces sale el texto fijo del flujo). El orden es el de siempre: pulir, voz de la marca, filtro común, importes, exclamaciones, envío, promesas en usted y emojis.
 function cmRedaccionConOpciones(texto, base, op) {
   const o = op !== null && typeof op === 'object' ? op : {};
@@ -88,6 +90,8 @@ function cmRedaccionConOpciones(texto, base, op) {
   if (o.nombrarElQr === true) {
     // DOS pasadas, y el texto tiene que pasar las dos: (1) el texto tal cual, con todas las reglas MENOS la de datos de pago (así «ya cayó tu QR» o «todo bien con el QR», que afirman un pago, siguen rechazadas);
     // (2) el texto con la palabra «QR» cambiada por «codigo», con TODAS las reglas (así «escanee el QR» o «pague con el QR» siguen rechazadas por la forma de pagar que dan).
+    // LISTA CERRADA: quitadas las formas permitidas, si todavía queda la palabra «QR» el texto cae (el QR que «pasó», «quedó», de quién es…).
+    if (/\bqr\b/.test(norm(revisable).replace(CM_QR_PERMITIDO, ' '))) return '';
     if (cmMotivoDeRechazo(revisable, Object.assign({}, base, { sinDatosDePago: false })) !== '') return '';
     if (cmMotivoDeRechazo(String(revisable).replace(/\bqr\b/gi, 'codigo'), base) !== '') return '';
   } else if (cmMotivoDeRechazo(revisable, base) !== '') return '';
