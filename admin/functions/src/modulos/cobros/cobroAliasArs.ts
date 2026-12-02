@@ -7,7 +7,8 @@ import { enmascarar, registrar } from '../../core/turno/bitacora.js';
 import { tieneModulo, type FichaConCapacidades } from '../../registro.js';
 import {
   DIAS_DE_VIDA_ALIAS, MAX_COMPROBANTES_ALIAS, MAX_INVALIDOS_ALIAS, MONEDA_ALIAS, VIGENCIA_ALIAS_MIN,
-  aliasDelTenant, calificarAlias, huellasDeComprobante, pedidoCobrable, pedidoEsDe, pedidoSigueVivo,
+  aliasDelTenant, calificarAlias, cvuDelTenant, enlaceDelTenant, huellaDeCvu, huellasDeComprobante,
+  pedidoCobrable, titularDelTenant, pedidoEsDe, pedidoSigueVivo,
   validarCuerpoCotejo, validarCuerpoPedir,
   type CodigoAlias, type EstadoDelCobro,
 } from './aliasArs.js';
@@ -18,7 +19,8 @@ import {
  * =============================================================================
  *
  *  - `pedirAliasArs`    `{ v: 1, pedidoId, telefono }`: abre (o devuelve) EL cobro del pedido: alias del comercio,
- *    monto en centavos, vigencia de 30 min. Idempotente por `pedidoId`: pedirlo dos veces devuelve el mismo cobro.
+ *    monto en centavos, vigencia de 30 min, y el titular y el enlace de pago si están configurados y son válidos (ARS-2;
+ *    nunca el CVU). Idempotente por `pedidoId`: pedirlo dos veces devuelve el mismo cobro.
  *  - `cotejarAliasArs`  `{ v: 1, pedidoId, telefono, idMeta, legible, leido }`: el flujo leyó la imagen y manda lo
  *    leído; el SERVIDOR califica (`calificarAlias`) y decide. Responde un código FIJO (`CODIGOS_ALIAS`).
  *
@@ -52,7 +54,11 @@ const db = () => getFirestore();
 /** Lo mínimo que estos endpoints usan de la respuesta de Express. */
 interface RespuestaHttp { status(codigo: number): { send(b: unknown): unknown; json(b: unknown): unknown } }
 
-interface ContextoDeLlamada { tenantId: string; alias: string }
+interface ContextoDeLlamada {
+  tenantId: string; alias: string;
+  /** Opcionales (ARS-2): solo con forma válida; si no, `null`. El CVU nunca sale de este archivo hacia una respuesta. */
+  cvu: string | null; titular: string | null; enlace: string | null;
+}
 
 /** Método, credencial, ruta, módulo e interruptor. Si algo falla, ya contestó y devuelve `null`. */
 async function contextoDe(peticion: Request, respuesta: RespuestaHttp): Promise<ContextoDeLlamada | null> {
@@ -73,11 +79,17 @@ async function contextoDe(peticion: Request, respuesta: RespuestaHttp): Promise<
     respuesta.status(409).json({ error: 'cerrado' });
     return null;
   }
-  return { tenantId, alias };
+  const datos = config.data();
+  return { tenantId, alias, cvu: cvuDelTenant(datos), titular: titularDelTenant(datos), enlace: enlaceDelTenant(datos) };
 }
 
 const msDe = (v: unknown): number => (v instanceof Timestamp ? v.toMillis() : 0);
 const refCobro = (tenantId: string, pedidoId: string) => db().doc(`tenants/${tenantId}/cobrosAlias/${pedidoId}`);
+
+/** `titular` y `enlace` solo cuando existen y son válidos. */
+const opcionalesDeRespuesta = (titular: string | null, enlace: string | null): Record<string, string> => ({
+  ...(titular !== null ? { titular } : {}), ...(enlace !== null ? { enlace } : {}),
+});
 
 interface ComprobanteAnotado { idMeta: string; codigo: CodigoAlias; montoLeidoCentavos: number | null }
 
@@ -124,8 +136,12 @@ export const pedirAliasArs = onRequest(
             estado: estado === 'coincide' ? 'ok' : estado,
             montoCentavos: cobro.get('montoCentavos'), moneda: MONEDA_ALIAS, reutilizado: true,
             // El alias sale solo mientras el cobro está abierto: el que se le dio al cliente, el del cobro.
+            // Titular y enlace, también los copiados al cobro (se vuelven a validar al leerlos). Nunca el CVU.
             ...(estado === 'abierto'
-              ? { alias: cobro.get('alias'), venceEn: new Date(venceMs).toISOString() } : {}),
+              ? {
+                alias: cobro.get('alias'), venceEn: new Date(venceMs).toISOString(),
+                ...opcionalesDeRespuesta(titularDelTenant({ titularAr: cobro.get('titular') }), enlaceDelTenant({ enlaceAr: cobro.get('enlace') })),
+              } : {}),
           },
         };
       }
@@ -142,12 +158,18 @@ export const pedirAliasArs = onRequest(
         creadoEn: Timestamp.fromMillis(ahoraMs), venceEn: Timestamp.fromMillis(venceEnMs),
         estado: 'abierto', intentosInvalidos: 0, comprobantes: [],
         vence: Timestamp.fromMillis(ahoraMs + DIAS_DE_VIDA_ALIAS * 86_400_000),
+        // ARS-2, copiados como el alias (lo que se le dio al cliente no cambia). Las reglas dejan leer este documento a quien
+        // lee conversaciones: del CVU se guardan solo su huella (para comparar) y su terminación (para reconocerlo).
+        ...(ctx.cvu !== null ? { cvuHuella: huellaDeCvu(ctx.cvu), cvuTerminacion: ctx.cvu.slice(-4) } : {}),
+        ...(ctx.titular !== null ? { titular: ctx.titular } : {}),
+        ...(ctx.enlace !== null ? { enlace: ctx.enlace } : {}),
       });
       return {
         codigo: 200,
         cuerpo: {
           estado: 'abierto', alias: ctx.alias, montoCentavos: cobrable.montoCentavos, moneda: MONEDA_ALIAS,
           venceEn: new Date(venceEnMs).toISOString(), reutilizado: false,
+          ...opcionalesDeRespuesta(ctx.titular, ctx.enlace),
         },
       };
     });
@@ -214,7 +236,10 @@ export const cotejarAliasArs = onRequest(
       }
 
       const cal = calificarAlias(
-        { montoCentavos, alias: String(cobro.get('alias') ?? ''), creadoEnMs: msDe(cobro.get('creadoEn')) },
+        {
+          montoCentavos, alias: String(cobro.get('alias') ?? ''), creadoEnMs: msDe(cobro.get('creadoEn')),
+          cvuHuella: typeof cobro.get('cvuHuella') === 'string' ? (cobro.get('cvuHuella') as string) : null,
+        },
         legible, leido, ahoraMs,
       );
 
@@ -236,7 +261,7 @@ export const cotejarAliasArs = onRequest(
       let refsHuella: FirebaseFirestore.DocumentReference[] = [];
       let hayHuellaPrevia = false;
       if (cal.codigo === 'ok') {
-        const { hOp, hMf } = huellasDeComprobante(leido, montoCentavos);
+        const { hOp, hMf } = huellasDeComprobante(leido, montoCentavos, String(cobro.get('alias') ?? ''));
         refsHuella = [hOp, hMf].filter((h): h is string => h !== null)
           .map((h) => db().doc(`tenants/${ctx.tenantId}/comprobantesAlias/${h}`));
         for (const r of refsHuella) if ((await tx.get(r)).exists) hayHuellaPrevia = true;
