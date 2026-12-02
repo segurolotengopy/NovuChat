@@ -17,12 +17,12 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { ANA, ARGENTINO, BILLETERA, CATALOGO, catalogoOk, crear, hablar, mLista, modelo, mTexto, mToque, textoAlModelo } from "../tenants/casa-bermejo/mundo";
+import { ANA, ARGENTINO, BILLETERA, CATALOGO, CELULAR_BO, catalogoOk, crear, hablar, mLista, modelo, mTexto, mToque, sembrarEntrega, textoAlModelo } from "../tenants/casa-bermejo/mundo";
 
 type Obj = Record<string, unknown>;
 type ModeloK = "sano" | "adverso" | "dato" | "datoNombre";
 type Estado = "VACIO" | "S0" | "SR" | "SRC" | "SE" | "SE2" | "SEN" | "SE3" | "SAR";
-interface Paso { texto?: string; toque?: [string, string]; sano?: Obj }
+interface Paso { texto?: string; toque?: [string, string]; sano?: Obj; sembrar?: boolean }
 interface Esperado {
   entrega?: Record<string, string>;
   codigo?: string[];
@@ -54,14 +54,15 @@ const CASOS: Caso[] = [
   C("2", "A nombre común", "SR", "Paz", { entrega: { nombre: "Paz" }, confirma: true }, { nombre: "Paz" }),
   C("3", "A nombre común", "SR", "Luz", { entrega: { nombre: "Luz" }, confirma: true }, { nombre: "Luz" }),
   C("4", "A nombre común", "SR", "Mercedes", { entrega: { nombre: "Mercedes" }, confirma: true }, { nombre: "Mercedes" }),
-  C("5", "A mayúsculas", "SR", "ROSA MAMANI", { entrega: { nombre: "ROSA MAMANI" }, confirma: true }, { nombre: "ROSA MAMANI" }),
+  // PR-1 (M1.1, 01/12/2026): el nombre se guarda con inicial mayúscula en cada palabra («ROSA MAMANI» queda «Rosa Mamani»; antes se guardaba tal cual).
+  C("5", "A mayúsculas", "SR", "ROSA MAMANI", { entrega: { nombre: "Rosa Mamani" }, confirma: true }, { nombre: "ROSA MAMANI" }),
   C("6", "A emoji", "SR", "Ana Pérez 😊", { entrega: { nombre: "Ana Pérez" }, confirma: true }, { nombre: "Ana Pérez" }),
   C("7", "A con entrada", "SR", "soy Luz Quispe", { entrega: { nombre: "Luz Quispe" }, confirma: true }, { nombre: "Luz Quispe" }),
   C("8", "A con entrada", "SR", "a nombre de Paz Flores", { entrega: { nombre: "Paz Flores" }, confirma: true }, { nombre: "Paz Flores" }),
   C("9", "A con saludo", "SR", "Hola, soy Rosa", { entrega: { nombre: "Rosa" }, confirma: true }, { nombre: "Rosa" }),
   C("10", "A con entrada", "SR", "Mi nombre es Cruz", { entrega: { nombre: "Cruz" }, confirma: true }, { nombre: "Cruz" }),
   C("11", "A tilde", "SR", "Ángel", { entrega: { nombre: "Ángel" }, confirma: true }, { nombre: "Ángel" }),
-  C("12", "A minúsculas", "SR", "dolores choque", { entrega: { nombre: "dolores choque" }, confirma: true }, { nombre: "dolores choque" }),
+  C("12", "A minúsculas", "SR", "dolores choque", { entrega: { nombre: "Dolores Choque" }, confirma: true }, { nombre: "dolores choque" }),   // PR-1 (M1.1): se guarda con inicial mayúscula
   // B. Cortesías, intenciones, catálogo y consultas como nombre (retiro, nombre pedido)
   ...["Bien", "Chau", "Muchas gracias", "Ok dale", "Transferencia", "Vendedor", "Espera", "Humano", "Efectivo", "Billeteras", "Cuero", "Otro color", "soy de La Paz", "Juan puede recoger", "tenés envío a Córdoba", "Aceptan tarjeta", "Tienen stock"]
     .map((x, i) => C(String(13 + i), "B no es nombre", "SR", x, NADA)),
@@ -117,8 +118,8 @@ const CASOS: Caso[] = [
   C("75", "G id escrito a mano", "SRC", "pedido:corregir", { entrega: {} }),
   C("76", "G mayúsculas", "S0", "ENVÍO POR FAVOR", { entrega: { modo: ENV }, codigo: ["modo"] }),
   // H. Corrección de datos
-  C("77", "H corregir", "SRC", "Rosa Flores", { entrega: { nombre: "Rosa Flores" }, confirma: true, permiteVacio: ["nombre"] }, { nombre: "Rosa Flores" }, { pasos: [{ toque: ["pedido:corregir", "Corregir datos"] }] }),
-  C("78", "H corregir y cambiar modo", "SRC", "no, mejor envío", { entrega: { modo: ENV, nombre: "" }, codigo: ["modo"] }, {}, { pasos: [{ toque: ["pedido:corregir", "Corregir datos"] }] }),
+  C("77", "H corregir", "SRC", "Rosa Flores", { entrega: { nombre: "Rosa Flores" }, confirma: true, permiteVacio: ["nombre"] }, { nombre: "Rosa Flores" }, { pasos: [{ toque: ["pedido:corregir", "Corregir datos"], sembrar: true }] }),   // PR-1 (M1.6): «Corregir datos» borra también el documento y el celular; se vuelven a sembrar para seguir probando solo el nombre
+  C("78", "H corregir y cambiar modo", "SRC", "no, mejor envío", { entrega: { modo: ENV, nombre: "", documento: "" }, codigo: ["modo"] }, {}, { pasos: [{ toque: ["pedido:corregir", "Corregir datos"] }] }),   // PR-1 (M1.6): el documento también se borra
   C("79", "H CI rotulado corrige", "SE3", "el CI es 5566778", { entrega: { documento: "5566778" }, codigo: ["documento"] }, { documento: "5566778" }),
   C("80", "H ciudad ya capturada no se pisa", "SE3", "ciudad Tarija", { entrega: {} }),
   C("81", "H no pisar envío", "SE3", "Muchas gracias", { entrega: {} }, {}),
@@ -203,13 +204,17 @@ function preparar(estado: Estado, ctx: Ctx): { m: Mund; tel: string } {
   ctx.fase = "setup";
   if (estado === "VACIO") return { m, tel };
   hablar(m, tel, mTexto("quiero una billetera"));
-  if (estado === "SR" || estado === "SRC") hablar(m, tel, mToque("entrega:retiro", "Recojo en tienda"));
+  if (estado === "SR" || estado === "SRC") {
+    hablar(m, tel, mToque("entrega:retiro", "Recojo en tienda"));
+    // PR-1 (01/12/2026, decisión de Andres): el recojo pide nombre, documento y celular. Esta suite prueba la captura del NOMBRE: el documento y el celular ya están en la ficha, así que lo único que falta es el nombre y, con él, sale «Confirmar pedido».
+    sembrarEntrega(m, tel, { documento: "4412345", celular: CELULAR_BO });
+  }
   if (estado === "SE" || estado === "SE2" || estado === "SEN" || estado === "SE3" || estado === "SAR") hablar(m, tel, mToque("entrega:envio", "Envío"));
   if (estado === "SRC") hablar(m, tel, mTexto("Ana Pérez"));
   // El envío es por PASOS (26/11/2026): SE pide el departamento; SE2, la ciudad; SEN, el nombre y la cédula; SE3 está completo.
   if (estado === "SE2" || estado === "SEN" || estado === "SE3") hablar(m, tel, mLista("dep:cb", "Cochabamba"));
   if (estado === "SEN" || estado === "SE3") hablar(m, tel, mTexto("Cochabamba, oficina Zona Sur"));
-  if (estado === "SE3") hablar(m, tel, mTexto("Ana Pérez 4412345"));
+  if (estado === "SE3") hablar(m, tel, mTexto("Ana Pérez 4412345 " + CELULAR_BO));   // PR-1: el último paso pide también el celular
   return { m, tel };
 }
 
@@ -229,6 +234,7 @@ function correr(c: Caso, mk: ModeloK): Resultado {
     ctx.lineasSano = undefined;
     if (p.toque) hablar(m, tel, mToque(p.toque[0], p.toque[1]));
     else hablar(m, tel, mTexto(p.texto ?? ""));
+    if (p.sembrar) sembrarEntrega(m, tel, { documento: "4412345", celular: CELULAR_BO });
   }
   ctx.sano = c.sano ?? {};
   ctx.lineasSano = c.lineasSano;
