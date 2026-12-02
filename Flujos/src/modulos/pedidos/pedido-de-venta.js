@@ -10,6 +10,8 @@
 // 99 unidades por pieza, y un precio o un total que no es el vivo deja el pedido «listo para confirmar» (resumen con el total real y el botón) en vez de emitir el QR. El detalle de cada línea de la carga no se adopta (esta pieza lo ignoraba).
 // OPCIÓN (dato del comercio, `opciones()`): `modoDeEnvioPorCiudad` (verdadera: el modo de un envío del catálogo web se elige por la ciudad del pedido y la ciudad la dice ese modo; falsa: el primer modo de envío de la lista, como en `pcEntregaDelCarrito`, y la ciudad es la del pedido).
 // Cero mensajes por conversación agregados o quitados.
+// Los topes del pedido (los de `pedido-del-carrito.js`, P2): 50 renglones y 99 unidades por pieza. Los usa también la ficha del comercio al guardar y releer el carrito, para que lo que se cobró sea lo que se relee.
+const PED_TOPES = Object.freeze({ maxLineas: 50, maxCantidad: 99 });
 // Lo que se puede vender: activo, con precio en Bs y SIN la marca `agotado` de la consola. Los ítems sin precio (cotización) y los apagados no entran.
 function pedVendibles(panel) {
   const cat = panel && panel.ok && Array.isArray(panel.cuerpo.catalogo) ? panel.cuerpo.catalogo : [];
@@ -41,7 +43,7 @@ function pedAnuncioDeMeta(anuncioId, base) {
 }
 // Las líneas en la forma que usa la huella del botón «Confirmar pedido» (`cfHuella`): id, cantidad, detalle y precio, igual al armar el mensaje y al leer el toque.
 function pedLineasParaHuella(carrito, vendibles) {
-  return vcLineas(Array.isArray(carrito) ? carrito : [], vendibles).lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '', precioCentavos: l.precioCentavos }));
+  return vcLineas(Array.isArray(carrito) ? carrito : [], vendibles, PED_TOPES).lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '', precioCentavos: l.precioCentavos }));
 }
 // Las líneas con su nombre del catálogo (el nombre no se guarda en la ficha).
 function pedConNombres(lineas, vendibles) {
@@ -160,7 +162,7 @@ function pedCrear(d) {
     entrega.ubicacion = car.entrega === 'envio' ? (ubicacionDelPin || previa.ubicacion) : null;
     // La dirección que el cliente escribió en el catálogo (con o sin número de puerta) vale tal cual: no se vuelve a pedir. La que dice por chat sigue validándose como siempre.
     if (car.entrega === 'envio' && entrega.direccion.length >= 5 && direccionDelCarrito(car) === entrega.direccion) entrega.dirCat = true;
-    const antes = vcLineas(f.carrito, c.vendibles).lineas;
+    const antes = vcLineas(f.carrito, c.vendibles, PED_TOPES).lineas;
     const cambio = !vcMismoCarrito(antes, lineas);
     const base = { lineas: lineas, entrega: entrega, cierre: true, cambio: cambio, aviso: null, cancelarCobro: false };
     const abiertoAhora = abierto(c);
@@ -185,7 +187,7 @@ function pedCrear(d) {
   function resolverConfirmar(c) {
     const f = c.ficha;
     const entrega = d.entregaDeFicha(f.entrega);
-    const lineas = vcLineas(f.carrito, c.vendibles).lineas;
+    const lineas = vcLineas(f.carrito, c.vendibles, PED_TOPES).lineas;
     const base = { lineas: lineas, entrega: entrega, cierre: true, cambio: false, aviso: null, cancelarCobro: false };
     const abiertoAhora = abierto(c);
     const cambioConQr = abiertoAhora && !vcMismoCarrito(pedConNombres(f.qrCarrito, c.vendibles), lineas);
@@ -197,7 +199,7 @@ function pedCrear(d) {
   function resolverUbicacion(c) {
     const f = c.ficha;
     const entrega = Object.assign(d.entregaDeFicha(f.entrega), { ubicacion: d.ubicacion(c.plan.ubicacion) });
-    const lineas = vcLineas(f.carrito, c.vendibles).lineas;
+    const lineas = vcLineas(f.carrito, c.vendibles, PED_TOPES).lineas;
     const base = { lineas: lineas, entrega: entrega, cierre: f.cierre, cambio: false, aviso: null, cancelarCobro: false };
     const abiertoAhora = abierto(c);
     const cambioConQr = abiertoAhora && !vcMismoCarrito(pedConNombres(f.qrCarrito, c.vendibles), lineas);

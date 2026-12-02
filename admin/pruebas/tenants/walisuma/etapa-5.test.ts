@@ -6,6 +6,8 @@
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import vm from 'node:vm';
+import { leerFuentes } from '../../core/fuente-vm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Flujo, J } from '../../lib/flujo';
 import { ANA, CARPETA, ENTREGA, PID, PRODUCCION, crear, hablar, mTexto, modelo, panelOk, textos } from './mundo';
@@ -120,6 +122,22 @@ describe('5 · P2 en el flujo real: el pedido del catálogo web adopta la regla 
     const pasadas = enviar(mundoCompleto(), cuerpo({ items: [{ id: 'billetera-clasica', nombre: 'Billetera clásica', cantidad: 100, subtotal: 45000 }], total: 45000 }));
     expect(hayQr(pasadas)).toBe(false);
     expect(textos(pasadas).join(' ')).toMatch(/No incluimos en el pedido: Billetera clásica/);
+  });
+  it('(2b) la ficha guarda lo mismo que se cobró: 60 unidades de una pieza conservan la cantidad al releer la ficha (antes, el tope de 50 la dejaba fuera); 100 no se conservan', () => {
+    const m = mundoCompleto();
+    const t = enviar(m, cuerpo({ items: [{ id: 'billetera-clasica', nombre: 'Billetera clásica', cantidad: 60, subtotal: 27000 }], total: 27000 }));
+    expect(t.fallo).toBeNull();
+    const guardada = (((m.sd['walisuma'] as J)[ANA] as J)['carrito'] as J[])[0];
+    expect(guardada).toMatchObject({ id: 'billetera-clasica', cantidad: 60 });
+    // La relectura de la ficha (`wlFichaVigente`, la que corre al inicio de cada turno), con el código REAL de `wl.js` y los topes de `pedido-de-venta.js`.
+    const F = vm.runInNewContext(`${leerFuentes(['Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/venta-digital/carrito.js', 'Flujos/src/modulos/pedidos/pedido-de-venta.js', 'Flujos/src/modulos/pedidos/entrega.js', 'Flujos/src/modulos/pedidos/tiendas.js', 'Flujos/src/modulos/pedidos/qr-del-pedido.js', 'Flujos/clientes/walisuma/src/lib/wl.js'])}\nconst wlEntregaBase = peEntregaBase;\n({ wlFichaVigente });`, Object.create(null)) as { wlFichaVigente: (e: unknown, ahora: number) => { carrito: { cantidad: number }[]; qrCarrito: { cantidad: number }[] } };
+    const releer = (cantidad: number): number[] => F.wlFichaVigente({ ultimoMs: 1000, carrito: [{ id: 'billetera-clasica', cantidad, detalle: '' }], qrCarrito: [{ id: 'billetera-clasica', cantidad, precioCentavos: 45000, detalle: '' }] }, 2000).carrito.map((l) => l.cantidad);
+    expect(releer(60)).toEqual([60]);
+    expect(releer(99)).toEqual([99]);
+    // NEGADO: un renglón de 100 unidades no entra a la ficha (el tope es 99); y de 51 renglones solo quedan 50
+    expect(releer(100)).toEqual([]);
+    const muchos = Array.from({ length: 51 }, (_, i) => ({ id: `p-${i}`, cantidad: 1, detalle: '' }));
+    expect(F.wlFichaVigente({ ultimoMs: 1000, carrito: muchos }, 2000).carrito).toHaveLength(50);
   });
   it('(3) un precio o un total distinto del vivo deja el pedido «listo para confirmar» con el total REAL; con el mismo precio, el QR sale', () => {
     const distinto = enviar(mundoCompleto(), cuerpo({ items: [{ id: 'billetera-clasica', nombre: 'Billetera clásica', cantidad: 1, subtotal: 100, precioCentavos: 10000 }], total: 100 }));
