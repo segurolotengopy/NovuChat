@@ -397,3 +397,24 @@ describe('B3a: la venta apagada por DATO (`ventaApagada`) y la identidad sin «d
     expect(todoLoEnviado(r)).not.toMatch(/SIMULADO/);
   });
 });
+
+describe('Reclamo de Andres (01/12/2026): respuestas en positivo y botón «Escribir a recepción»', () => {
+  const ie = String(DATOS['instruccionesExtra']);
+  it('el agente recibe la regla de responder en positivo y de invitar a la inscripción', () => {
+    expect(ie).toMatch(/Responde SIEMPRE en positivo/);
+    expect(ie).toMatch(/evita la palabra «no»/);
+    expect(ie).toMatch(/INTERÉS E INSCRIPCIÓN/);
+    // La transparencia no se toca: negar ser una IA sigue prohibido.
+    expect(ie).toMatch(/nunca niegues ser una IA/);
+  });
+  it('NIEGA: los datos ya no le dictan al agente la lista en negativo que repetía en cada opción', () => {
+    expect(ie).not.toMatch(/LO QUE NO HACES/);
+    expect(ie).not.toMatch(/dile que puede escribir a recepción eligiendo/);
+  });
+  it('el botón de la transferencia dice «Escribir a recepción» y entra en las 20 letras de Meta', () => {
+    const codigo = String((nodo(CEAMI, 'Mensaje a enviar') as J)['parameters']['jsCode']);
+    expect(codigo).toContain("display_text: 'Escribir a recepción'");
+    expect(codigo).not.toContain('Escribir al negocio');
+    expect('Escribir a recepción'.length).toBeLessThanOrEqual(20);
+  });
+});

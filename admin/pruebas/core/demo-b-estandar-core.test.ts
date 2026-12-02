@@ -170,10 +170,10 @@ describe('mensaje-a-enviar-venta: mensajeCodigo', () => {
       expect(r['textoParaTexto']).toBe('Hola, ¿en qué te ayudo?');
     }
   });
-  it('sin mensajeCodigo la transferencia sale con su botón «Escribir al negocio», igual que hoy', () => {
+  it('sin mensajeCodigo la transferencia sale con su botón «Escribir a recepción», igual que hoy', () => {
     const r = enviar({ respuesta: 'Te paso con una persona.', transferir: true });
     expect(r['conBoton']).toBe(true);
-    expect(r['cuerpoBoton']['interactive']['action']['parameters']['display_text']).toBe('Escribir al negocio');
+    expect(r['cuerpoBoton']['interactive']['action']['parameters']['display_text']).toBe('Escribir a recepción');
     expect(r['textoParaTexto']).toContain('https://wa.me/59100000022');
   });
   it('sin mensajeCodigo un texto largo se parte en párrafos', () => {

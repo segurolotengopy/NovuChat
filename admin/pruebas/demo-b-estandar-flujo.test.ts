@@ -106,7 +106,7 @@ describe('(2) Responde el código: el agente NO corre, y se paga lo mismo (un me
     expect(w.agente).toHaveLength(0);
   });
 
-  it('(e) con transferencia el saludo no cambia: sigue «Escribir al negocio» (ver más abajo), y el saludo sin enlace sale SOLO, sin botón ni http', () => {
+  it('(e) con transferencia el saludo no cambia: sigue «Escribir a recepción» (ver más abajo), y el saludo sin enlace sale SOLO, sin botón ni http', () => {
     const w = crearDemoB(f, { enlace: () => ({ statusCode: 409, body: { error: 'catalogo web apagado' } }) });
     const r = w.mundo.turno(texto('Hola'));
     expect(tipos(r)).toEqual(['button']);
@@ -282,11 +282,11 @@ describe('(4) El agente y el código CONVIVEN: [ENVIAR_CATALOGO], la red de «no
     expect(leido(r).join('\n')).not.toMatch(/te aviso|te escribirán|te llamamos|lo consulto/i);
   });
 
-  it('con transferencia sale «Escribir al negocio» (el botón del negocio), no el del catálogo', () => {
+  it('con transferencia sale «Escribir a recepción» (el botón del negocio), no el del catálogo', () => {
     const w = crearDemoB(f, { modelo: () => 'Te paso con una persona. [TRANSFERIR]' });
     const r = w.mundo.turno(texto('quiero hablar con alguien'));
     expect(r.mensajes).toHaveLength(1);
-    expect((r.mensajes[0]!.payload['interactive'] as J)['action']['parameters']['display_text']).toBe('Escribir al negocio');
+    expect((r.mensajes[0]!.payload['interactive'] as J)['action']['parameters']['display_text']).toBe('Escribir a recepción');
   });
 
   it('el botón «Ver catálogo» aparte sale UNA vez por conversación y por teléfono: otro teléfono lo recibe de nuevo', () => {

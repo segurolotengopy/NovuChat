@@ -280,7 +280,7 @@ for (let i = 0; i < entradas.length; i++) {
     const cierre = YA_INVITA_A_ESCRIBIR.test(delAgente) ? '' : CIERRE;
     texto = [delAgente, bloque, cierre].filter((t) => t !== '').join('\n\n');
     // CON LAS PIEZAS DE BOTON EN EL NODO (`cwConBotonCatalogo`) y sin transferencia, el enlace NO va en el texto: va como boton «Ver
-    // catálogo» en el MISMO mensaje (0 mensajes mas). Con transferencia manda el boton «Escribir al negocio» y la URL va en el texto.
+    // catálogo» en el MISMO mensaje (0 mensajes mas). Con transferencia manda el boton «Escribir a recepción» y la URL va en el texto.
     if (hayBoton && !prev.transferir) {
       const invitaBoton = invita ? invita.replace(/en este enlace:$/, 'en el catálogo. Toca el botón.').replace(/ y elegir con calma:$/, ' y elegir con calma. Toca el botón.').replace(/ en total:$/, ' en total. Toca el botón.') : '';
       const sinUrl = [delAgente, invitaBoton, cierre].filter((t) => t !== '').join('\n\n');
