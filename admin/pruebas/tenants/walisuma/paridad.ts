@@ -385,7 +385,7 @@ export const GUIONES: Guion[] = [
     descripcion: 'hallazgo del 01/12/2026 (Etapa 4): con el QR ya enviado el cliente pide cambiar a envío y el modelo, que sabe que «el pago se hace con un QR», lo nombra; el filtro de datos de pago rechazaba la palabra «QR» y salía el texto de respaldo («Cuéntenos un poco más…») en cada turno',
     opciones: {
       modeloDice: porTexto([
-        [/cambiar a envío/i, modelo('Con gusto, lo pasamos a envío. Su QR sigue abierto por el mismo monto de las piezas; ¿me indica la dirección exacta?', { lineas: BIL, entrega: { ...ENVIO, direccion: '' } })],
+        [/cambiar a envío/i, modelo('Con gusto, lo pasamos a envío. Su QR sigue abierto por el mismo monto de las piezas. ¿me indica la dirección exacta?', { lineas: BIL, entrega: { ...ENVIO, direccion: '' } })],
         [/recojo|pagar/i, modelo('Con gusto, lo anoto.', { lineas: BIL, entrega: ENTREGA })],
         [/billetera/i, modelo('Con gusto, lo anoto.', { lineas: BIL })],
       ]),

@@ -44,7 +44,7 @@ function cargar<T = Record<string, any>>(nombres: string[], base: Record<string,
 const L = cargar(['wlRedaccion', 'wlSeguro', 'wlNiegaConNombre', 'wlPideIdentidad', 'wlTextoDerivacion', 'wlTextoComprobante', 'wlEnmascarar', 'wlDecodificarEntidades', 'wlOpciones', 'wlFrase', 'wlEsRiesgo', 'wlNorm', 'WL_PERMISO_CONFIRMADO', 'CB_PROHIBIDAS', 'cbCanon', 'NIEGA_IA_NORMALIZADO', 'wlTextoFijo']);
 
 const VENDIBLES = [{ precioCentavos: 45000 }, { precioCentavos: 48000 }];
-const NOMBRA_EL_QR = 'Con gusto lo pasamos a envío. Su QR sigue abierto por el mismo monto; ¿me indica la dirección exacta?';
+const NOMBRA_EL_QR = 'Con gusto lo pasamos a envío. Su QR sigue abierto por el mismo monto. ¿me indica la dirección exacta?';
 
 // ------------------------------------------------------------------------------------------------ 1. lo que subió a core ya no está en `src/`
 describe('lo que subió a core ya no está en `Flujos/clientes/walisuma/src`', () => {

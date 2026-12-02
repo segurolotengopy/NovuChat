@@ -65,7 +65,7 @@ describe('con todas las opciones apagadas devuelve lo mismo que la pieza base (t
 });
 
 describe('nombrarElQr: la palabra suelta «QR» no es un dato de pago, pero todo lo que da una forma de pagar sigue rechazado', () => {
-  const NOMBRA = 'Con gusto lo pasamos a envío. Su QR sigue abierto por el mismo monto; ¿me indica la dirección exacta?';
+  const NOMBRA = 'Con gusto lo pasamos a envío. Su QR sigue abierto por el mismo monto. ¿me indica la dirección exacta?';
   it('apagada (por omisión) el texto cae: es el hallazgo del 01/12/2026', () => {
     expect(F.cmMotivoDeRechazo(NOMBRA, BASE())).toBe('datos_de_pago');
     expect(sale(NOMBRA)).toBe('');
@@ -96,7 +96,15 @@ describe('nombrarElQr: la palabra suelta «QR» no es un dato de pago, pero todo
     for (const t of ['Tu QR ya entró', 'Ya me cayó tu QR', 'Tu QR ya cayó', 'Todo bien con el QR']) expect(sale(t, { nombrarElQr: true }), t).toBe('');
   });
   it('las formas de la lista cerrada salen; el hallazgo del 01/12 es una de ellas', () => {
-    for (const t of ['Su QR sigue abierto por el mismo monto.', 'El QR que le enviamos sigue siendo válido para sus piezas.', 'Puede usar el mismo QR para su pedido.']) expect(sale(t, { nombrarElQr: true }), t).toBe(t);
+    for (const t of ['Su QR sigue abierto por el mismo monto.', 'Su QR continúa vigente.', 'El QR sigue abierto por el mismo monto de su pedido.']) expect(sale(t, { nombrarElQr: true }), t).toBe(t);
+  });
+  it('NEGADO (ronda 2): la forma permitida no se encadena con nada detrás: las 15 frases del revisor caen', () => {
+    for (const t of [
+      'El QR que le enviamos pasó sin problema.', 'El QR que le enviamos funcionó perfecto.', 'El mismo QR ya funcionó.', 'El mismo QR sirvió, su pedido sale hoy.', 'El QR que le enviamos ya lo usó, perfecto.',
+      'El QR que le enviamos: todo bien, sin problema.', 'Su QR sigue vigente y ya está todo.', 'Su QR sigue abierto, ya está.', 'El mismo QR, ya está.', 'Su QR sigue abierto; su compra está completa.',
+      'El QR que le enviamos es del Banco Unión.', 'El QR que le enviamos es de la cuenta de Juan.', 'El QR que le enviamos corresponde a Walisuma SRL, NIT de la empresa.', 'El mismo QR está a nombre de Juan Pérez.',
+      'Escanee el mismo QR.', 'Puede usar el mismo QR del Banco Unión.', 'Use el QR que le enviamos.', 'Su QR sigue abierto, escanéelo con la app de su banco.',
+    ]) expect(sale(t, { nombrarElQr: true }), t).toBe('');
   });
   it('NEGADO: la opción solo toca la palabra QR (otra regla de datos de pago sigue rechazando sin ella)', () => {
     expect(sale('Pague en el banco.', { nombrarElQr: true })).toBe('');
