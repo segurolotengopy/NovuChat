@@ -7,7 +7,16 @@
  * contestan que el cobro no está disponible y el pago lo coordina recepción. Solo el servidor escribe `config/cobros`
  * (las reglas no lo abren al comercio); este script es el camino. Calcado de `aplicar-catalogo-externo.mjs` (seco, respaldo,
  * precondición, relectura y vuelta atrás) y reutiliza las piezas de `aplicar-consola-conversaciones.mjs`.
- * Escribe SOLO `aliasArActivo` y `aliasAr`, nunca otra clave del documento.
+ * Escribe SOLO `aliasArActivo` y `aliasAr` y, si se piden (ARS-2), `cvuAr`, `titularAr` y `enlaceAr`; nunca otra clave del documento.
+ *
+ * ARS-2 (opcionales, cada uno desde un archivo local; NO hay opción para pasar el CVU por la línea de comandos):
+ *   --cvu-de-archivo <ruta>      primera línea «CVU:» (exactamente 22 dígitos)
+ *   --titular-de-archivo <ruta>  primera línea «Nombre:» (3 a 60 caracteres: letras, espacios, punto, apóstrofo, guion)
+ *   --enlace-de-archivo <ruta>   primera URL https:// de un host de la lista cerrada del servidor (mpago.la, etc.)
+ * Se validan con las mismas formas que el servidor (las lee de `aliasArs.ts`). La salida nunca imprime CVU, titular ni enlace:
+ * solo presente/ausente, longitud y forma válida o inválida. Un dato que no se pide en la corrida no se toca (para quitarlo, `--revertir`).
+ * RESPALDO: del valor NUEVO guarda solo su huella SHA-256; del PREVIO guarda el valor en claro (es lo que hace falta para
+ * restaurarlo: el archivo es 0600, fuera del repositorio, y se borra cuando ya no se necesita revertir).
  *
  *   node scripts/plataforma/aplicar-alias-ars.mjs --proyecto <id> --tenant <id> --alias-de-archivo <ruta> \
  *        [--aplicar] [--respaldo <ruta>] [--confirmo-produccion <tenant>]
@@ -61,34 +70,75 @@ import {
 
 const ACTIVO = 'aliasArActivo';
 const ALIAS = 'aliasAr';
+/** Las tres claves OPCIONALES de ARS-2 (CVU, titular y enlace de pago), con el rótulo de su línea en el archivo del cliente. */
+const CVU = 'cvuAr';
+const TITULAR = 'titularAr';
+const ENLACE = 'enlaceAr';
+const EXTRAS = [CVU, TITULAR, ENLACE];
 const CLAVES_ACTIVAR = [ACTIVO, ALIAS];
 const CLAVES_APAGAR = [ACTIVO];
-const CON_VALOR = ['proyecto', 'entorno', 'tenant', 'alias', 'alias-de-archivo', 'respaldo', 'confirmo-produccion'];
+const TODAS_LAS_CLAVES = [ACTIVO, ALIAS, ...EXTRAS];
+const CON_VALOR = ['proyecto', 'entorno', 'tenant', 'alias', 'alias-de-archivo', 'cvu-de-archivo', 'titular-de-archivo',
+  'enlace-de-archivo', 'respaldo', 'confirmo-produccion'];
 const BANDERAS = ['aplicar', 'revertir', 'apagar', 'crear-documento'];
 const MAX_ARCHIVO = 64 * 1024;
 
 /**
  * LA FORMA DEL SERVIDOR. `aliasArs.ts` importa módulos `.js` que Node no resuelve sobre `.ts`, así que no se puede importar:
- * se lee la línea de su `ALIAS_DE_CONFIG` y se construye la misma expresión. Una sola fuente de verdad; si la línea cambia de
- * forma y no se encuentra, el script no corre (falla cerrado).
+ * se leen las líneas de sus constantes (`ALIAS_DE_CONFIG`, `CVU_DE_CONFIG`, `TITULAR_DE_CONFIG`, `ENLACE_LARGO_MAXIMO` y
+ * `HOSTS_ENLACE_AR`) y se construyen las mismas expresiones. Una sola fuente de verdad; si una línea cambia de forma y no se
+ * encuentra, el script no corre (falla cerrado).
  */
 const FUENTE_ALIASARS = new URL('../../functions/src/modulos/cobros/aliasArs.ts', import.meta.url);
+const falloForma = (nombre) => Object.assign(new Error(`no se encontró ${nombre}`), { code: 'FORMA_NO_ENCONTRADA' });
+function expresionDeFuente(nombre, textoFuente) {
+  const m = new RegExp(`^const ${nombre} = \\/(.+)\\/([a-z]*);\\s*$`, 'm').exec(textoFuente);
+  if (m === null) throw falloForma(nombre);
+  return new RegExp(m[1], m[2]);
+}
 export function formaDelServidor(textoFuente = readFileSync(FUENTE_ALIASARS, 'utf8')) {
-  const m = /^const ALIAS_DE_CONFIG = \/(.+)\/;\s*$/m.exec(textoFuente);
-  if (m === null) throw Object.assign(new Error('no se encontró ALIAS_DE_CONFIG'), { code: 'FORMA_NO_ENCONTRADA' });
-  return new RegExp(m[1]);
+  return expresionDeFuente('ALIAS_DE_CONFIG', textoFuente);
+}
+/** Las formas de ARS-2 leídas del mismo archivo: CVU, titular, largo máximo del enlace y hosts admitidos. */
+export function formasDeArs2(textoFuente = readFileSync(FUENTE_ALIASARS, 'utf8')) {
+  const largo = /^const ENLACE_LARGO_MAXIMO = (\d+);\s*$/m.exec(textoFuente);
+  const hosts = /^const HOSTS_ENLACE_AR = \[([^\]]*)\];\s*$/m.exec(textoFuente);
+  if (largo === null) throw falloForma('ENLACE_LARGO_MAXIMO');
+  if (hosts === null) throw falloForma('HOSTS_ENLACE_AR');
+  const lista = [...hosts[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
+  if (lista.length === 0) throw falloForma('HOSTS_ENLACE_AR');
+  return {
+    cvu: expresionDeFuente('CVU_DE_CONFIG', textoFuente), titular: expresionDeFuente('TITULAR_DE_CONFIG', textoFuente),
+    titularConDominio: expresionDeFuente('TITULAR_CON_DOMINIO', textoFuente),
+    enlaceLargoMaximo: Number(largo[1]), hosts: lista,
+  };
 }
 const FORMA = formaDelServidor();
+const FORMAS_ARS2 = formasDeArs2();
 /** El valor ya recortado cumple la forma del servidor. */
 export const formaValida = (alias) => typeof alias === 'string' && FORMA.test(alias);
+/** CVU: exactamente 22 dígitos. */
+export const cvuValido = (v) => typeof v === 'string' && FORMAS_ARS2.cvu.test(v);
+/** Titular: de 3 a 60 caracteres, sin saltos de línea ni nada que parezca un enlace o un dominio. */
+export const titularValido = (v) => typeof v === 'string' && FORMAS_ARS2.titular.test(v) && !FORMAS_ARS2.titularConDominio.test(v);
+/** Enlace: https, hasta el largo máximo, host de la lista cerrada, sin credenciales, puerto ni fragmento (la misma lógica de `enlaceDelTenant`). */
+export function enlaceValido(v) {
+  if (typeof v !== 'string' || v.length > FORMAS_ARS2.enlaceLargoMaximo || !v.startsWith('https://') || /[\s\u0000-\u001f\u007f#]/.test(v)) return false;
+  let u;
+  try { u = new URL(v); } catch { return false; }
+  return u.protocol === 'https:' && u.username === '' && u.password === '' && u.port === '' && u.hash === '' && FORMAS_ARS2.hosts.includes(u.hostname);
+}
+const VALIDADORES = { [ALIAS]: formaValida, [CVU]: cvuValido, [TITULAR]: titularValido, [ENLACE]: enlaceValido };
 
 const huella = (alias) => createHash('sha256').update(alias, 'utf8').digest('hex');
-/** Cómo se muestra un alias: NUNCA su valor. */
-const describirAlias = (v) => (typeof v === 'string'
-  ? `presente (longitud ${v.length}, forma ${formaValida(v.trim()) ? 'válida' : 'inválida'})` : 'ausente');
+/** Cómo se muestra un dato (alias, CVU, titular o enlace): NUNCA su valor. */
+const describir = (clave, v) => (typeof v === 'string'
+  ? `presente (longitud ${v.length}, forma ${VALIDADORES[clave](v.trim()) ? 'válida' : 'inválida'})` : 'ausente');
+const describirAlias = (v) => describir(ALIAS, v);
 
 export const USO = '  (en lugar de --proyecto <id>: --entorno staging|produccion, con el id en GCP_PROJECT_ID_STAGING/_PROD del entorno)\n'
   + '  node scripts/plataforma/aplicar-alias-ars.mjs --proyecto <id> --tenant <id> (--alias-de-archivo <ruta> | --alias <valor>) '
+  + '[--cvu-de-archivo <ruta>] [--titular-de-archivo <ruta>] [--enlace-de-archivo <ruta>] '
   + '[--crear-documento] [--aplicar] [--respaldo <ruta>] [--confirmo-produccion <tenant>]\n'
   + '  node scripts/plataforma/aplicar-alias-ars.mjs --proyecto <id> --tenant <id> --apagar '
   + '[--aplicar] [--respaldo <ruta>] [--confirmo-produccion <tenant>]\n'
@@ -96,16 +146,16 @@ export const USO = '  (en lugar de --proyecto <id>: --entorno staging|produccion
   + '[--aplicar] [--confirmo-produccion <tenant>]';
 
 /**
- * Lee la primera línea «Alias:» de un archivo local (regular, hasta 64 KB). Devuelve `{ ok, alias }` o `{ ok:false, motivo }`;
- * el motivo nunca lleva el contenido del archivo.
+ * Lee un archivo local (regular, hasta 64 KB) y le pide a `extraer` el dato. Devuelve `{ ok, valor }` o `{ ok:false, motivo }`;
+ * el motivo nunca lleva el contenido del archivo. `extraer(lineas, texto)` devuelve el dato o `null` si no está.
  */
-export function leerAliasDeArchivo(ruta) {
+function leerDeArchivo(ruta, opcion, extraer, motivoAusente) {
   let fd;
   try {
     fd = openSync(ruta, 'r');
     const st = fstatSync(fd);
-    if (!st.isFile()) return { ok: false, motivo: '--alias-de-archivo no es un archivo regular' };
-    if (st.size > MAX_ARCHIVO) return { ok: false, motivo: '--alias-de-archivo es demasiado grande (más de 64 KB)' };
+    if (!st.isFile()) return { ok: false, motivo: `${opcion} no es un archivo regular` };
+    if (st.size > MAX_ARCHIVO) return { ok: false, motivo: `${opcion} es demasiado grande (más de 64 KB)` };
     const buf = Buffer.alloc(st.size);
     let leido = 0;
     while (leido < st.size) {
@@ -113,14 +163,54 @@ export function leerAliasDeArchivo(ruta) {
       if (n === 0) break;
       leido += n;
     }
-    const linea = buf.subarray(0, leido).toString('utf8').split(/\r?\n/).find((l) => l.startsWith('Alias:'));
-    if (linea === undefined) return { ok: false, motivo: 'el archivo no tiene una línea que empiece con «Alias:»' };
-    return { ok: true, alias: linea.slice('Alias:'.length).trim() };
+    const texto = buf.subarray(0, leido).toString('utf8');
+    const valor = extraer(texto.split(/\r?\n/), texto);
+    if (valor === null) return { ok: false, motivo: motivoAusente };
+    return { ok: true, valor };
   } catch (e) {
-    return { ok: false, motivo: `no se pudo leer --alias-de-archivo (${e?.code ?? 'error'})` };
+    return { ok: false, motivo: `no se pudo leer ${opcion} (${e?.code ?? 'error'})` };
   } finally {
     if (fd !== undefined) closeSync(fd);
   }
+}
+
+/** El valor de la PRIMERA línea que empiece con `prefijo`, recortado; `null` si no hay. */
+const primeraLinea = (prefijo) => (lineas) => {
+  const linea = lineas.find((l) => l.startsWith(prefijo));
+  return linea === undefined ? null : linea.slice(prefijo.length).trim();
+};
+
+/**
+ * Lee la primera línea «Alias:» de un archivo local (regular, hasta 64 KB). Devuelve `{ ok, alias }` o `{ ok:false, motivo }`;
+ * el motivo nunca lleva el contenido del archivo.
+ */
+export function leerAliasDeArchivo(ruta) {
+  const r = leerDeArchivo(ruta, '--alias-de-archivo', primeraLinea('Alias:'), 'el archivo no tiene una línea que empiece con «Alias:»');
+  return r.ok ? { ok: true, alias: r.valor } : r;
+}
+
+/** La primera línea «CVU:» del archivo del cliente. Devuelve `{ ok, cvu }` o `{ ok:false, motivo }`. */
+export function leerCvuDeArchivo(ruta) {
+  const r = leerDeArchivo(ruta, '--cvu-de-archivo', primeraLinea('CVU:'), 'el archivo no tiene una línea que empiece con «CVU:»');
+  return r.ok ? { ok: true, cvu: r.valor } : r;
+}
+
+/** La primera línea «Nombre:» del archivo del cliente (el titular). Devuelve `{ ok, titular }` o `{ ok:false, motivo }`. */
+export function leerTitularDeArchivo(ruta) {
+  const r = leerDeArchivo(ruta, '--titular-de-archivo', primeraLinea('Nombre:'), 'el archivo no tiene una línea que empiece con «Nombre:»');
+  return r.ok ? { ok: true, titular: r.valor } : r;
+}
+
+/** La primera URL `https://` del archivo cuyo host está en la lista cerrada del servidor. Devuelve `{ ok, enlace }` o `{ ok:false, motivo }`. */
+export function leerEnlaceDeArchivo(ruta) {
+  const extraer = (_lineas, texto) => {
+    for (const candidato of texto.match(/https:\/\/[^\s"'<>]+/g) ?? []) {
+      try { if (FORMAS_ARS2.hosts.includes(new URL(candidato).hostname)) return candidato; } catch { /* no es una URL: se sigue con la próxima */ }
+    }
+    return null;
+  };
+  const r = leerDeArchivo(ruta, '--enlace-de-archivo', extraer, 'el archivo no tiene una URL https:// de un host admitido');
+  return r.ok ? { ok: true, enlace: r.valor } : r;
 }
 
 // ===========================================================================
@@ -187,11 +277,14 @@ export function analizarArgumentos(argv, env = process.env, opciones = {}) {
   let valor = null;
   const conAlias = 'alias' in valores;
   const conArchivo = 'alias-de-archivo' in valores;
+  const conExtras = ['cvu-de-archivo', 'titular-de-archivo', 'enlace-de-archivo'].filter((o) => o in valores);
   if (revertir) {
-    if (conAlias || conArchivo || apagar || crearDocumento) problemas.push('--revertir no admite --alias, --alias-de-archivo, --apagar ni --crear-documento: restaura lo del respaldo');
+    if (conAlias || conArchivo || apagar || crearDocumento || conExtras.length) {
+      problemas.push('--revertir no admite --alias, --alias-de-archivo, --cvu-de-archivo, --titular-de-archivo, --enlace-de-archivo, --apagar ni --crear-documento: restaura lo del respaldo');
+    }
     if (respaldo === undefined) problemas.push('--revertir exige --respaldo <ruta>');
   } else {
-    if (apagar && (conAlias || conArchivo)) problemas.push('--apagar no se combina con --alias ni --alias-de-archivo');
+    if (apagar && (conAlias || conArchivo || conExtras.length)) problemas.push('--apagar no se combina con --alias, --alias-de-archivo ni los archivos de CVU, titular o enlace');
     else if (conAlias && conArchivo) problemas.push('use --alias o --alias-de-archivo, no los dos');
     if (crearDocumento && apagar) problemas.push('--crear-documento no se combina con --apagar (no se crea un documento para apagar)');
     if (apagar) valor = { [ACTIVO]: false };
@@ -208,6 +301,21 @@ export function analizarArgumentos(argv, env = process.env, opciones = {}) {
         if (formaValida(limpio)) valor = { [ACTIVO]: true, [ALIAS]: limpio };
         else problemas.push(`el alias no tiene la forma que exige el servidor (letras, dígitos, punto, guion y guion bajo; de 6 a 30; recibido: longitud ${limpio.length}, forma inválida)`);
       }
+    }
+    // ARS-2: CVU, titular y enlace, cada uno opcional y solo desde un archivo (no hay opción para pasarlos por la línea de
+    // comandos). Los mensajes dicen la longitud y «forma inválida», nunca el valor.
+    const extras = [
+      ['cvu-de-archivo', leerCvuDeArchivo, 'cvu', CVU, cvuValido, 'el CVU no tiene la forma que exige el servidor (exactamente 22 dígitos'],
+      ['titular-de-archivo', leerTitularDeArchivo, 'titular', TITULAR, titularValido, 'el titular no tiene la forma que exige el servidor (de 3 a 60 caracteres: letras, espacios, punto, apóstrofo y guion'],
+      ['enlace-de-archivo', leerEnlaceDeArchivo, 'enlace', ENLACE, enlaceValido, 'el enlace no tiene la forma que exige el servidor (https, hasta 120 caracteres, host de la lista cerrada, sin credenciales ni fragmento'],
+    ];
+    for (const [opcion, leer, campo, clave, valida, mensaje] of extras) {
+      if (apagar || !(opcion in valores)) continue;
+      const l = leer(valores[opcion]);
+      if (!l.ok) { problemas.push(l.motivo); continue; }
+      const limpio = l[campo].trim();
+      if (valor !== null && valida(limpio)) valor[clave] = limpio;
+      else if (!valida(limpio)) problemas.push(`${mensaje}; recibido: longitud ${limpio.length}, forma inválida)`);
     }
     if (aplicar && respaldo === undefined) problemas.push('--aplicar exige --respaldo <ruta> (por omisión no hay respaldo)');
   }
@@ -226,18 +334,23 @@ export function analizarArgumentos(argv, env = process.env, opciones = {}) {
 // ===========================================================================
 const tiene = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 /** Las claves que escribe un valor objetivo. */
-const clavesDe = (valor) => (valor[ACTIVO] === true ? CLAVES_ACTIVAR : CLAVES_APAGAR);
+const clavesDe = (valor) => (valor[ACTIVO] === true ? [...CLAVES_ACTIVAR, ...EXTRAS.filter((k) => tiene(valor, k))] : CLAVES_APAGAR);
+/** La clave del respaldo con la huella de lo escrito: `aliasArHuella`, `cvuArHuella`, `titularArHuella`, `enlaceArHuella`. */
+const claveHuella = (k) => `${k}Huella`;
 
-/** Lo que se pide es lo que ya hay: activar = interruptor `true` y el mismo alias; apagar = interruptor `false` (el alias no cuenta). */
+/** Lo que se pide es lo que ya hay: activar = interruptor `true` y las mismas claves; apagar = interruptor `false` (el alias no cuenta). */
 export const yaEsto = (config, valor) => tiene(config, ACTIVO) && config[ACTIVO] === valor[ACTIVO]
-  && (valor[ACTIVO] !== true || (tiene(config, ALIAS) && config[ALIAS] === valor[ALIAS]));
+  && (valor[ACTIVO] !== true || clavesDe(valor).filter((k) => k !== ACTIVO).every((k) => tiene(config, k) && config[k] === valor[k]));
 
-/** Lo que se guarda de lo ESCRITO: el interruptor y, del alias, solo su huella. */
-const escritoDelRespaldo = (valor) => (valor[ACTIVO] === true ? { [ACTIVO]: true, aliasArHuella: huella(valor[ALIAS]) } : { [ACTIVO]: false });
+/** Lo que se guarda de lo ESCRITO: el interruptor y, de cada dato, solo su huella (el CVU nuevo nunca queda en claro en el respaldo). */
+const escritoDelRespaldo = (valor) => (valor[ACTIVO] === true
+  ? Object.fromEntries([[ACTIVO, true], ...clavesDe(valor).filter((k) => k !== ACTIVO).map((k) => [claveHuella(k), huella(valor[k])])])
+  : { [ACTIVO]: false });
 const coincideConEscrito = (config, escrito) => tiene(config, ACTIVO) && config[ACTIVO] === escrito[ACTIVO]
-  && (escrito[ACTIVO] !== true || (typeof config[ALIAS] === 'string' && huella(config[ALIAS]) === escrito.aliasArHuella));
+  && (escrito[ACTIVO] !== true || TODAS_LAS_CLAVES.filter((k) => k !== ACTIVO && tiene(escrito, claveHuella(k)))
+    .every((k) => typeof config[k] === 'string' && huella(config[k]) === escrito[claveHuella(k)]));
 
-/** Un valor previo que se pueda respaldar y restaurar con fidelidad: el interruptor booleano, el alias texto corto. */
+/** Un valor previo que se pueda respaldar y restaurar con fidelidad: el interruptor booleano, los datos texto corto. */
 const previoRespaldable = (config, claves) => claves.every((k) => !tiene(config, k)
   || (k === ACTIVO ? typeof config[k] === 'boolean' : typeof config[k] === 'string' && config[k].length <= 200));
 
@@ -260,7 +373,10 @@ export function leerRespaldo(ruta, { entorno, tenant }) {
   if (r?.version !== 1 || r.campo !== ALIAS || typeof r.previo !== 'object' || r.previo === null || !Array.isArray(r.claves)) return { ok: false, motivo: MOTIVO_FORMA };
   if (r.tenant !== tenant) return { ok: false, motivo: 'el respaldo es de otro comercio' };
   if (r.entorno !== entorno) return { ok: false, motivo: 'el respaldo es de otro entorno (staging, produccion o emulador)' };
-  const esActivar = r.claves.length === 2 && r.claves[0] === ACTIVO && r.claves[1] === ALIAS;
+  // Activar: el interruptor, el alias y, en ese orden, las extras que se escribieron (sin repetir). Apagar: solo el interruptor.
+  const extrasDelRespaldo = r.claves.slice(2);
+  const esActivar = r.claves.length >= 2 && r.claves[0] === ACTIVO && r.claves[1] === ALIAS
+    && extrasDelRespaldo.every((k, i) => EXTRAS.includes(k) && (i === 0 || EXTRAS.indexOf(extrasDelRespaldo[i - 1]) < EXTRAS.indexOf(k)));
   const esApagar = r.claves.length === 1 && r.claves[0] === ACTIVO;
   if (!esActivar && !esApagar) return { ok: false, motivo: `${MOTIVO_FORMA} (claves)` };
   if (Object.keys(r.previo).length !== r.claves.length) return { ok: false, motivo: `${MOTIVO_FORMA} (previo)` };
@@ -268,12 +384,15 @@ export function leerRespaldo(ruta, { entorno, tenant }) {
     const p = r.previo[k];
     if (typeof p !== 'object' || p === null || typeof p.presente !== 'boolean') return { ok: false, motivo: 'el respaldo no dice si las claves existían' };
     if (p.presente ? (k === ACTIVO ? typeof p.valor !== 'boolean' : typeof p.valor !== 'string') : p.valor !== null) {
+      // (el valor previo del CVU, del titular y del enlace se guarda en claro: es lo que hace falta para restaurarlo)
       return { ok: false, motivo: 'el respaldo no guardó el valor previo con fidelidad' };
     }
   }
   const e = r.escrito;
   if (typeof e !== 'object' || e === null || typeof e[ACTIVO] !== 'boolean' || e[ACTIVO] !== esActivar) return { ok: false, motivo: 'el respaldo no dice qué valor se escribió' };
-  if (esActivar ? !(Object.keys(e).length === 2 && /^[0-9a-f]{64}$/.test(e.aliasArHuella)) : Object.keys(e).length !== 1) return { ok: false, motivo: 'el respaldo no dice qué valor se escribió' };
+  if (esActivar
+    ? !(Object.keys(e).length === r.claves.length && r.claves.slice(1).every((k) => /^[0-9a-f]{64}$/.test(e[claveHuella(k)])))
+    : Object.keys(e).length !== 1) return { ok: false, motivo: 'el respaldo no dice qué valor se escribió' };
   if ('documentoCreado' in r && typeof r.documentoCreado !== 'boolean') return { ok: false, motivo: `${MOTIVO_FORMA} (documentoCreado)` };
   if (r.documentoCreado === true && (!esActivar || r.claves.some((k) => r.previo[k].presente))) return { ok: false, motivo: 'el respaldo es incoherente: un documento creado no tenía las claves' };
   if (r.documentoCreado === true && r.configActualizadaEn !== null) return { ok: false, motivo: 'el respaldo es incoherente: un documento creado no tenía hora de actualización' };
@@ -288,14 +407,16 @@ const esPrecondicion = (e) => e?.code === 9 || e?.code === 'failed-precondition'
 const esYaExiste = (e) => e?.code === 6 || e?.code === 'already-exists' || e?.code === 'ALREADY_EXISTS';
 /** El interruptor como texto (`true`/`false`/ausente). */
 const textoActivo = (config) => (tiene(config, ACTIVO) ? (typeof config[ACTIVO] === 'boolean' ? String(config[ACTIVO]) : '(forma no reconocida)') : 'AUSENTE');
-const textoAlias = (config) => (tiene(config, ALIAS) ? describirAlias(config[ALIAS]) : 'ausente');
-/** Un valor previo del respaldo, para mostrar: el interruptor tal cual; del alias, nunca su valor. */
+const textoDato = (clave, config) => (tiene(config, clave) ? describir(clave, config[clave]) : 'ausente');
+/** Un valor previo del respaldo, para mostrar: el interruptor tal cual; de los demás datos, nunca su valor. */
 const textoPrevio = (clave, p) => {
   if (!p.presente) return 'AUSENTE (se eliminaría la clave)';
-  return clave === ALIAS ? describirAlias(p.valor) : String(p.valor);
+  return clave === ACTIVO ? String(p.valor) : describir(clave, p.valor);
 };
-const textoNuevoAlias = (valor) => (valor[ACTIVO] === true ? describirAlias(valor[ALIAS]) : 'sin cambios (no se toca)');
-const lineasDe = (rotulo, config) => [`  «${ACTIVO}» ${rotulo}: ${textoActivo(config)}`, `  «${ALIAS}» ${rotulo}: ${textoAlias(config)}`];
+const textoNuevo = (clave, valor) => (valor[ACTIVO] === true ? describir(clave, valor[clave]) : 'sin cambios (no se toca)');
+/** El interruptor y cada dato que se toca (por omisión el alias): solo presente/ausente, longitud y forma, nunca el valor. */
+const lineasDe = (rotulo, config, claves = CLAVES_ACTIVAR) => claves.map((k) => (k === ACTIVO
+  ? `  «${ACTIVO}» ${rotulo}: ${textoActivo(config)}` : `  «${k}» ${rotulo}: ${textoDato(k, config)}`));
 
 /** Escritura sobre un documento existente: `update` de SOLO las claves del valor, con la precondición de la hora leída. */
 async function escribirClaves(ref, campos, ultimaActualizacion) {
@@ -307,11 +428,11 @@ async function crearDocumento(ref, valor) {
   await ref.create({ ...valor });
 }
 
-/** Lee SOLO las dos claves de `config/cobros` y el nombre de la ficha (para la exclusión por nombre). */
-async function leerConfig(db, tenant) {
+/** Lee SOLO las claves que se tocan de `config/cobros` (por omisión el interruptor y el alias) y el nombre de la ficha (para la exclusión por nombre). */
+async function leerConfig(db, tenant, claves = CLAVES_ACTIVAR) {
   const ref = db.doc(`tenants/${tenant}/config/cobros`);
   const fichaRef = db.doc(`tenants/${tenant}`);
-  const [snap, ficha] = await db.getAll(ref, fichaRef, { fieldMask: [ACTIVO, ALIAS, 'nombre'] });
+  const [snap, ficha] = await db.getAll(ref, fichaRef, { fieldMask: [...claves, 'nombre'] });
   return { ref, snap, ficha };
 }
 
@@ -319,19 +440,19 @@ async function leerConfig(db, tenant) {
  * Revierte un documento que CREÓ este script: lo borra solo si su contenido COMPLETO sigue siendo exactamente lo que
  * escribió (relee sin máscara). Si cambió, sale con 2 sin tocar.
  */
-async function revertirDocumentoCreado(cfg, { ref, snap, escrito, log, marcar }) {
+async function revertirDocumentoCreado(cfg, { ref, snap, escrito, clavesEscritas, log, marcar }) {
   log('  El documento config/cobros NO existía antes de este script (se borraría el documento entero)');
   if (!snap.exists) { log('\n  ✓ El documento ya no existe: nada que revertir.\n'); return 0; }
   const completo = await ref.get();
   if (!completo.exists) { log('\n  ✓ El documento ya no existe: nada que revertir.\n'); return 0; }
   const d = completo.data() ?? {};
   const claves = Object.keys(d);
-  if (claves.length !== 2 || !claves.includes(ACTIVO) || !claves.includes(ALIAS) || !coincideConEscrito(d, escrito)) {
+  if (claves.length !== clavesEscritas.length || !clavesEscritas.every((k) => claves.includes(k)) || !coincideConEscrito(d, escrito)) {
     log('\n  ✗ El documento ya no es exactamente lo que escribió este script (otra clave u otro valor): alguien lo cambió después. '
       + 'Borrarlo pisaría ese cambio. No se escribe nada; revíselo a propósito.\n');
     return 2;
   }
-  log('  Contenido de hoy: idéntico a lo escrito (solo las dos claves del alias)');
+  log('  Contenido de hoy: idéntico a lo escrito (solo las claves que escribió este script)');
   if (!cfg.aplicar) { log('\n  Seco: no se escribió nada. Queda un cambio pendiente; agregue --aplicar para borrar el documento.\n'); return 1; }
   marcar('escribiendo');
   try {
@@ -357,7 +478,9 @@ export async function ejecutar(cfg, deps) {
   const marcar = deps.marcarEscritura ?? (() => {});
   const rotulo = `${cfg.entorno} · tenant ${cfg.tenant}`;
 
-  const { ref, snap, ficha: fichaSnap } = await leerConfig(db, cfg.tenant);
+  // Qué claves se leen: al revertir, todas las posibles (el respaldo dice cuáles se tocaron); si no, el interruptor, el alias y las extras pedidas.
+  const aLeer = cfg.revertir ? TODAS_LAS_CLAVES : [...CLAVES_ACTIVAR, ...EXTRAS.filter((k) => tiene(cfg.valor, k))];
+  const { ref, snap, ficha: fichaSnap } = await leerConfig(db, cfg.tenant, aLeer);
   // Segunda barrera: el NOMBRE de la ficha también puede nombrar a un comercio excluido (si el id no fuera el esperado).
   if (esTenantExcluido(cfg.tenant, deps.env) || nombreExcluido(fichaSnap.data()?.nombre, deps.env)) {
     log('\n  ✗ Este comercio está EXCLUIDO: no se toca. No se escribió nada.\n');
@@ -368,8 +491,8 @@ export async function ejecutar(cfg, deps) {
     // Idempotente: el documento ya es EXACTAMENTE lo que esta opción crearía (relee sin máscara).
     const completo = await ref.get();
     const d = completo.exists ? (completo.data() ?? {}) : null;
-    if (d !== null && Object.keys(d).length === 2 && yaEsto(d, cfg.valor)) {
-      log('\n  ✓ config/cobros ya es exactamente lo pedido (solo las dos claves del alias): nada que hacer.\n');
+    if (d !== null && Object.keys(d).length === clavesDe(cfg.valor).length && yaEsto(d, cfg.valor)) {
+      log('\n  ✓ config/cobros ya es exactamente lo pedido (solo las claves del alias y sus datos): nada que hacer.\n');
       return 0;
     }
     log(`\n  ✗ config/cobros YA existe (${cfg.entorno}): --crear-documento solo sirve cuando falta. Corra sin esa opción. No se escribió nada.\n`);
@@ -387,10 +510,10 @@ export async function ejecutar(cfg, deps) {
     if (!lectura.ok) { log(`\n  ✗ ${lectura.motivo}\n`); return 2; }
     const { previo, escrito, claves } = lectura.respaldo;
     log(`\n  ${cfg.aplicar ? 'REVERTIR' : 'SECO (solo una lectura)'} · ${rotulo}\n`);
-    if (lectura.respaldo.documentoCreado === true) return revertirDocumentoCreado(cfg, { ref, snap, escrito, log, marcar });
+    if (lectura.respaldo.documentoCreado === true) return revertirDocumentoCreado(cfg, { ref, snap, escrito, clavesEscritas: claves, log, marcar });
     if (!snap.exists) { log(`\n  ✗ ${cfg.tenant}: no existe config/cobros (${cfg.entorno}) y el respaldo no lo creó este script\n`); return 1; }
     for (const k of claves) log(`  «${k}» antes del respaldo: ${textoPrevio(k, previo[k])}`);
-    for (const l of lineasDe('hoy', config)) log(l);
+    for (const l of lineasDe('hoy', config, claves.length === 1 ? CLAVES_ACTIVAR : claves)) log(l);
     const yaIgual = claves.every((k) => (previo[k].presente ? tiene(config, k) && config[k] === previo[k].valor : !tiene(config, k)));
     if (yaIgual) { log('\n  ✓ El documento ya está como el respaldo: nada que revertir.\n'); return 0; }
     if (!coincideConEscrito(config, escrito)) {
@@ -412,7 +535,7 @@ export async function ejecutar(cfg, deps) {
       if (esPrecondicion(e)) { marcar('antes'); log('\n  ✗ El documento cambió entre la lectura y la escritura: no se escribió nada. Vuelva a correr el seco.\n'); return 3; }
       throw e;
     }
-    const { snap: despues } = await leerConfig(db, cfg.tenant);
+    const { snap: despues } = await leerConfig(db, cfg.tenant, TODAS_LAS_CLAVES);
     const d = despues.data() ?? {};
     const bien = claves.every((k) => (previo[k].presente ? tiene(d, k) && d[k] === previo[k].valor : !tiene(d, k)));
     if (!bien) { log('\n  ✗ La relectura no coincide con lo esperado. Revise el documento con el seco.\n'); return 3; }
@@ -423,10 +546,11 @@ export async function ejecutar(cfg, deps) {
   // -------------------------------------------------------- seco y aplicar
   const claves = clavesDe(cfg.valor);
   log(`\n  ${cfg.aplicar ? 'APLICAR' : 'SECO (solo una lectura)'} · ${rotulo}\n`);
-  if (!snap.exists) log('  El documento config/cobros no existe: se CREARÍA con solo las dos claves del alias.');
-  for (const l of lineasDe('hoy     ', config)) log(l);
+  const mostradas = [...CLAVES_ACTIVAR, ...claves.filter((k) => EXTRAS.includes(k))];
+  if (!snap.exists) log('  El documento config/cobros no existe: se CREARÍA con solo las claves del alias y sus datos.');
+  for (const l of lineasDe('hoy     ', config, mostradas)) log(l);
   log(`  «${ACTIVO}» después  : ${cfg.valor[ACTIVO]}`);
-  log(`  «${ALIAS}» después  : ${textoNuevoAlias(cfg.valor)}`);
+  for (const k of mostradas.filter((x) => x !== ACTIVO)) log(`  «${k}» después  : ${textoNuevo(k, cfg.valor)}`);
 
   if (yaEsto(config, cfg.valor)) { log('\n  ✓ Ya está escrito con ese valor: nada que hacer.\n'); return 0; }
   if (!cfg.aplicar) { log('\n  Seco: no se escribió nada. Agregue --aplicar (y --respaldo) para escribir.\n'); return 1; }
@@ -469,7 +593,7 @@ export async function ejecutar(cfg, deps) {
     throw e;
   }
   // Al crear se relee el documento COMPLETO (la máscara de `leerConfig` taparía una clave inyectada).
-  const despues = creando ? await ref.get() : (await leerConfig(db, cfg.tenant)).snap;
+  const despues = creando ? await ref.get() : (await leerConfig(db, cfg.tenant, mostradas)).snap;
   const d = despues.data() ?? {};
   const soloLasClaves = !creando || (Object.keys(d).length === claves.length && claves.every((k) => tiene(d, k)));
   if (!yaEsto(d, cfg.valor) || !soloLasClaves) {
@@ -477,7 +601,7 @@ export async function ejecutar(cfg, deps) {
     return 3;
   }
   log('\n  ✓ Escrito y releído:');
-  for (const l of lineasDe('ahora', d)) log(l);
+  for (const l of lineasDe('ahora', d, mostradas)) log(l);
   log('  Para deshacer: --revertir con el mismo respaldo, tenant y proyecto (o --apagar para dejar el cobro apagado).\n');
   return 0;
 }

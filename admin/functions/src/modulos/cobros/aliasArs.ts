@@ -70,6 +70,54 @@ export function aliasDelTenant(config: Record<string, unknown> | undefined): str
   return ALIAS_DE_CONFIG.test(limpio) ? limpio : null;
 }
 
+// ---- Los tres datos opcionales de ARS-2: CVU, titular y enlace de pago. Forma inválida = AUSENTE (no rompe el cobro).
+// El script `aplicar-alias-ars.mjs` lee estas líneas de este archivo para validar con la misma forma: no las reformatee.
+const CVU_DE_CONFIG = /^[0-9]{22}$/;
+const TITULAR_DE_CONFIG = /^[\p{L}][\p{L} .'-]{2,59}$/u;
+// Saneo del titular: nada que parezca un enlace o un dominio (dos letras, punto, letra: «mpago.la»; «S.A.» sí pasa) ni «http»/«www».
+const TITULAR_CON_DOMINIO = /(?:\p{L}{2}\.\p{L}|\b(?:https?|www)\b)/iu;
+const ENLACE_LARGO_MAXIMO = 120;
+const HOSTS_ENLACE_AR = ['mpago.la', 'www.mercadopago.com.ar', 'link.mercadopago.com.ar'];
+
+/** Un CVU de config: exactamente 22 dígitos (sin espacios ni signos), o `null`. */
+export function cvuDelTenant(config: Record<string, unknown> | undefined): string | null {
+  const v = config?.['cvuAr'];
+  return typeof v === 'string' && CVU_DE_CONFIG.test(v) ? v : null;
+}
+
+/** Un titular de config: de 3 a 60 caracteres (letras, espacios, punto, apóstrofo y guion), sin saltos de línea; o `null`. */
+export function titularDelTenant(config: Record<string, unknown> | undefined): string | null {
+  const v = config?.['titularAr'];
+  return typeof v === 'string' && TITULAR_DE_CONFIG.test(v) && !TITULAR_CON_DOMINIO.test(v) ? v : null;
+}
+
+/** Un enlace de pago de config: `https://`, hasta 120 caracteres, host de la lista cerrada, sin credenciales, puerto ni fragmento; o `null`. */
+export function enlaceDelTenant(config: Record<string, unknown> | undefined): string | null {
+  const v = config?.['enlaceAr'];
+  if (typeof v !== 'string') return null;
+  // Sin recortar: cualquier espacio o salto de línea, también en los bordes, lo vuelve ausente (el script entrega el valor ya limpio).
+  const t = v;
+  if (t.length > ENLACE_LARGO_MAXIMO || !t.startsWith('https://') || /[\s\u0000-\u001f\u007f#]/.test(t)) return null;
+  let u: URL;
+  try { u = new URL(t); } catch { return null; }
+  if (u.protocol !== 'https:' || u.username !== '' || u.password !== '' || u.port !== '' || u.hash !== ''
+    || !HOSTS_ENLACE_AR.includes(u.hostname)) return null;
+  return t;
+}
+
+/**
+ * Un destino leído que es un CVU/CBU: 22 dígitos COMPLETOS tras quitar espacios, puntos y guiones. Uno enmascarado o parcial
+ * («****1234», 20 dígitos) tiene otros caracteres o menos dígitos y da `null`: no coincide con nada.
+ */
+export function digitosDeCvu(texto: unknown): string | null {
+  if (typeof texto !== 'string') return null;
+  const d = texto.replace(/[\s.-]/g, '');
+  return /^[0-9]{22}$/.test(d) ? d : null;
+}
+
+/** Huella del CVU (lo único que se compara; el CVU entero no se usa fuera de la apertura del cobro). */
+export const huellaDeCvu = (digitos: string): string => createHash('sha256').update(`cvu:${digitos}`).digest('hex');
+
 /** Minúsculas, sin acentos, sin espacios: la forma en que dos alias se comparan. Igualdad exacta, sin tolerancia. */
 export function normalizarAlias(texto: unknown): string {
   if (typeof texto !== 'string') return '';
@@ -192,6 +240,8 @@ export function pedidoSigueVivo(pedido: Record<string, unknown> | undefined, mon
 export interface CobroParaCalificar {
   montoCentavos: number;
   alias: string;
+  /** Huella del CVU copiado al cobro (`huellaDeCvu`); ausente = el cobro solo reconoce el alias. */
+  cvuHuella?: string | null;
   creadoEnMs: number;
 }
 
@@ -206,6 +256,21 @@ export function instanteDelComprobante(l: LeidoAlias): number | null {
   const junto = [l.fecha, l.hora].filter((v) => v !== '').join(' ');
   if (junto === '' || !/\b\d{1,2}:\d{2}/.test(junto)) return null;
   return parsearFechaHora(junto, OFFSET_ARGENTINA_HORAS);
+}
+
+/**
+ * LÍMITE CONOCIDO: el servidor compara lo que el flujo mandó en `leido.alias`, que el modelo lee como el DESTINO del comprobante
+ * (el flujo cae en `cuentaDestino` si no hay alias); no puede distinguir por sí mismo si ese texto era el destino o el pagador.
+ * Un CVU o alias de quien paga solo coincidiría si fuera el mismo del comercio (una autotransferencia); en cualquier otro caso
+ * da `alias_distinto`. Y como siempre, `ok` es «los datos coinciden», nunca «el pago entró».
+ *
+ * ¿El destino leído es el del cobro? Sí si, normalizado como alias, es igual al alias del cobro, o si, reducido a dígitos,
+ * es un CVU/CBU de 22 dígitos cuya huella es la del CVU del cobro. Igualdad exacta en los dos casos.
+ */
+export function esDestinoDelCobro(cobro: Pick<CobroParaCalificar, 'alias' | 'cvuHuella'>, leidoAlias: string): boolean {
+  if (normalizarAlias(leidoAlias) === normalizarAlias(cobro.alias)) return true;
+  const d = digitosDeCvu(leidoAlias);
+  return d !== null && typeof cobro.cvuHuella === 'string' && cobro.cvuHuella !== '' && huellaDeCvu(d) === cobro.cvuHuella;
 }
 
 /**
@@ -227,7 +292,7 @@ export function calificarAlias(
   if (valor === null || valor <= 0 || instante === null || normalizarAlias(leido.alias) === '') return ilegible;
   const montoLeidoCentavos = Math.round(valor * 100);
 
-  if (normalizarAlias(leido.alias) !== normalizarAlias(cobro.alias)) return { codigo: 'alias_distinto', montoLeidoCentavos: null };
+  if (!esDestinoDelCobro(cobro, leido.alias)) return { codigo: 'alias_distinto', montoLeidoCentavos: null };
   if (montoLeidoCentavos !== cobro.montoCentavos) return { codigo: 'monto_distinto', montoLeidoCentavos };
   const gracia = TOLERANCIA_RELOJ_ALIAS_MIN * 60_000;
   if (instante > ahoraMs + gracia) return ilegible;
@@ -244,8 +309,12 @@ export function calificarAlias(
  * Así la misma captura con número de operación y sin él cae en la misma `hMf`. Son hashes: en la base no queda
  * ningún dato leído de la imagen.
  */
-export function huellasDeComprobante(l: LeidoAlias, montoCentavos: number): { hOp: string | null; hMf: string | null } {
-  const alias = normalizarAlias(l.alias);
+export function huellasDeComprobante(
+  l: LeidoAlias, montoCentavos: number, aliasDelCobro?: string,
+): { hOp: string | null; hMf: string | null } {
+  // El destino estable es el ALIAS del cobro: un mismo comprobante presentado con el alias y otra vez con el CVU cae
+  // en las mismas huellas (`repetido`). Sin el tercer argumento, el alias leído (como antes de ARS-2).
+  const alias = normalizarAlias(aliasDelCobro ?? l.alias);
   const operacion = l.operacion.toLowerCase().replace(/[^a-z0-9]/g, '');
   const hash = (t: string) => createHash('sha256').update(t).digest('hex');
   const instante = instanteDelComprobante(l);

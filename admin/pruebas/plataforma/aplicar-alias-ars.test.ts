@@ -24,6 +24,13 @@ const mod = await import('../../scripts/plataforma/aplicar-alias-ars.mjs') as un
   leerAliasDeArchivo: (ruta: string) => { ok: boolean; alias?: string; motivo?: string };
   leerRespaldo: (ruta: string, o: { entorno: string; tenant: string }) => { ok: boolean; motivo?: string };
   ejecutar: (cfg: Cfg, deps: Record<string, unknown>) => Promise<number>;
+  formasDeArs2: (texto?: string) => { cvu: RegExp; titular: RegExp; enlaceLargoMaximo: number; hosts: string[] };
+  cvuValido: (v: unknown) => boolean;
+  titularValido: (v: unknown) => boolean;
+  enlaceValido: (v: unknown) => boolean;
+  leerCvuDeArchivo: (ruta: string) => { ok: boolean; cvu?: string; motivo?: string };
+  leerTitularDeArchivo: (ruta: string) => { ok: boolean; titular?: string; motivo?: string };
+  leerEnlaceDeArchivo: (ruta: string) => { ok: boolean; enlace?: string; motivo?: string };
 };
 const conv = await import('../../scripts/plataforma/aplicar-consola-conversaciones.mjs') as unknown as {
   comprobarRespaldo: (r: unknown, o?: Record<string, unknown>) => { ok: boolean; real?: string };
@@ -448,5 +455,229 @@ describe('A4. el texto del script', () => {
     expect(texto).not.toMatch(/console\.(log|error)\([^)]*proyecto\b/);
     // ningún log interpola el valor del alias ni lo que se lee del archivo
     expect(texto).not.toMatch(/log\([^)]*\$\{[^}]*(valor\[ALIAS\]|config\[ALIAS\]|previo\[k\]\.valor|crudo|limpio)(?!\.length)/);
+  });
+});
+
+// =============================================================================
+// ARS-2: --cvu-de-archivo, --titular-de-archivo, --enlace-de-archivo (valores de prueba, no reales)
+// Armados al correr: el saneo del repo público rechaza secuencias largas de dígitos.
+const CVU = '0'.repeat(21) + '1';
+const CVU_PREVIO = '0'.repeat(21) + '9';
+const TITULAR = 'Titular De Prueba';
+const ENLACE = 'https://mpago.la/ejemplo';
+const TODO = { ...ACTIVAR, cvuAr: CVU, titularAr: TITULAR, enlaceAr: ENLACE };
+const SECRETOS = [CVU, CVU_PREVIO, TITULAR, ENLACE];
+
+describe('A5. ARS-2: argumentos de CVU, titular y enlace', () => {
+  const base = ['--proyecto', PROY, '--tenant', 'tienda-prueba', '--alias', ALIAS];
+  const archivo = (lineas: string[]) => archivoConAlias(lineas);
+  const problemas = (argv: string[]) => {
+    const r = mod.analizarArgumentos(argv, ENV_EMU);
+    expect(r.ok, JSON.stringify(r)).toBe(false);
+    return (r.problemas ?? []).join(' | ');
+  };
+
+  it('las formas son LAS DEL SERVIDOR: se leen de aliasArs.ts como texto y cumplen la batería', () => {
+    const fuente = readFileSync(join(aqui, '..', '..', 'functions', 'src', 'modulos', 'cobros', 'aliasArs.ts'), 'utf8');
+    const f = mod.formasDeArs2(fuente);
+    expect(f.cvu.source).toBe(new RegExp(/^const CVU_DE_CONFIG = \/(.+)\/;\s*$/m.exec(fuente)![1]!).source);
+    expect(f.enlaceLargoMaximo).toBe(120);
+    expect(f.hosts).toEqual(['mpago.la', 'www.mercadopago.com.ar', 'link.mercadopago.com.ar']);
+    for (const [v, ok] of [[CVU, true], ['0'.repeat(22), true], ['0'.repeat(21), false], ['0'.repeat(23), false], [`${'0'.repeat(21)}a`, false], ['', false]] as const) {
+      expect(mod.cvuValido(v), v).toBe(ok);
+    }
+    for (const [v, ok] of [[TITULAR, true], ['Abc', true], ['Ab', false], ['a'.repeat(60), true], ['a'.repeat(61), false], ['Titular\nDe Prueba', false], ['T1tular', false],
+      ['mpago.la', false], ['Pagar en mpago.la', false], ['www Perez', false], ['Titular\u0007Prueba', false], ["O'Brien S.A.", true]] as const) {
+      expect(mod.titularValido(v), v).toBe(ok);
+    }
+    for (const [v, ok] of [[ENLACE, true], ['https://link.mercadopago.com.ar/x', true], ['http://mpago.la/x', false], ['https://otro.example/x', false],
+      [`https://u:p${'@'}mpago.la/x`, false], ['https://mpago.la/x#f', false], [`https://mpago.la/${'a'.repeat(110)}`, false]] as const) {
+      expect(mod.enlaceValido(v), v).toBe(ok);
+    }
+    expect(() => mod.formasDeArs2('export const OTRA = 1;')).toThrow();
+  });
+
+  it('lee la PRIMERA línea «CVU:» y «Nombre:», y la primera URL https:// de un host de la lista', () => {
+    const f = archivo(['Titular: Otro', `CVU: ${CVU}`, 'CVU: 0000000000', `Nombre: ${TITULAR}`, 'Nombre: Segundo', 'https://otro.example/x', `${ENLACE} y https://mpago.la/otro`]);
+    expect(mod.leerCvuDeArchivo(f)).toEqual({ ok: true, cvu: CVU });
+    expect(mod.leerTitularDeArchivo(f)).toEqual({ ok: true, titular: TITULAR });
+    expect(mod.leerEnlaceDeArchivo(f)).toEqual({ ok: true, enlace: ENLACE });
+    const vacio = archivo(['Alias: x']);
+    expect(mod.leerCvuDeArchivo(vacio).motivo).toContain('«CVU:»');
+    expect(mod.leerTitularDeArchivo(vacio).motivo).toContain('«Nombre:»');
+    expect(mod.leerEnlaceDeArchivo(archivo(['https://otro.example/x'])).ok).toBe(false);
+  });
+
+  it('con los tres archivos el valor lleva alias, CVU, titular y enlace, en ese orden', () => {
+    const f = archivo([`CVU: ${CVU}`, `Nombre: ${TITULAR}`, `Enlace: ${ENLACE}`]);
+    const r = mod.analizarArgumentos([...base, '--cvu-de-archivo', f, '--titular-de-archivo', f, '--enlace-de-archivo', f], ENV_EMU);
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    expect(r.cfg?.['valor']).toEqual(TODO);
+    expect(Object.keys(r.cfg?.['valor'] as object)).toEqual(['aliasArActivo', 'aliasAr', 'cvuAr', 'titularAr', 'enlaceAr']);
+    // cada uno es opcional
+    expect(mod.analizarArgumentos([...base, '--titular-de-archivo', f], ENV_EMU).cfg?.['valor']).toEqual({ ...ACTIVAR, titularAr: TITULAR });
+    expect(mod.analizarArgumentos(base, ENV_EMU).cfg?.['valor']).toEqual(ACTIVAR);
+  });
+
+  it('NEGADO: forma inválida de cada uno; el mensaje dice la longitud y NO repite el valor', () => {
+    const malos = [
+      ['--cvu-de-archivo', archivo([`CVU: ${'0'.repeat(20)}7`]), `${'0'.repeat(20)}7`],
+      ['--titular-de-archivo', archivo(['Nombre: Ab']), 'Ab'],
+      ['--enlace-de-archivo', archivo(['https://mpago.la/x#zzqq']), 'zzqq'],
+    ] as const;
+    for (const [opcion, ruta, valor] of malos) {
+      const p = problemas([...base, opcion, ruta]);
+      expect(p).toContain('forma inválida');
+      expect(p).toMatch(/longitud \d+/);
+      expect(p).not.toContain(valor);
+    }
+    expect(problemas([...base, '--cvu-de-archivo', archivo(['Alias: x'])])).toContain('«CVU:»');
+    expect(problemas([...base, '--cvu-de-archivo', join(nuevoDir(), 'no-existe.txt')])).toContain('--cvu-de-archivo');
+  });
+
+  it('NEGADO: no hay opción para pasar el CVU (ni el titular ni el enlace) por la línea de comandos', () => {
+    for (const o of ['--cvu', '--titular', '--enlace', '--cvu-ar']) expect(problemas([...base, o, CVU])).toContain('opción desconocida');
+  });
+
+  it('NEGADO: los archivos extra no se combinan con --apagar ni --revertir, ni se repiten; sin alias no hay corrida', () => {
+    const f = archivo([`CVU: ${CVU}`]);
+    expect(problemas(['--proyecto', PROY, '--tenant', 'tienda-prueba', '--apagar', '--cvu-de-archivo', f])).toContain('--apagar no se combina');
+    expect(problemas(['--revertir', '--proyecto', PROY, '--tenant', 'tienda-prueba', '--respaldo', rutaRespaldo(), '--cvu-de-archivo', f])).toContain('--revertir no admite');
+    expect(problemas([...base, '--cvu-de-archivo', f, '--cvu-de-archivo', f])).toContain('opción repetida');
+    expect(problemas(['--proyecto', PROY, '--tenant', 'tienda-prueba', '--cvu-de-archivo', f])).toContain('falta --alias');
+  });
+});
+
+describe('A6. ARS-2: ejecución con CVU, titular y enlace', () => {
+  const sinSecretos = (texto: string) => { for (const s of SECRETOS) expect(texto).not.toContain(s); };
+
+  it('seco: no escribe, lee solo las claves pedidas y la ficha, y no imprime ningún valor', async () => {
+    const b = baseDe({ ...COBROS });
+    const r = await correr(cfgDe({ valor: TODO }), b);
+    expect(r.codigo).toBe(1);
+    expect(b.escrituras).toEqual([]);
+    expect(b.lecturas[0]?.campos?.slice().sort()).toEqual(['aliasAr', 'aliasArActivo', 'cvuAr', 'enlaceAr', 'nombre', 'titularAr']);
+    expect(r.salida).toContain('«cvuAr» después  : presente (longitud 22, forma válida)');
+    expect(r.salida).toContain(`«titularAr» después  : presente (longitud ${TITULAR.length}, forma válida)`);
+    expect(r.salida).toContain(`«enlaceAr» después  : presente (longitud ${ENLACE.length}, forma válida)`);
+    sinSecretos(r.salida);
+  });
+
+  it('--aplicar escribe SOLO las cinco claves, releé, respalda del CVU nuevo solo su huella y no imprime nada en claro', async () => {
+    const resp = rutaRespaldo();
+    const b = baseDe({ ...COBROS });
+    const r = await correr(cfgDe({ aplicar: true, respaldo: resp, valor: TODO }), b);
+    expect(r.codigo, r.salida).toBe(0);
+    expect(b.escrituras).toHaveLength(1);
+    expect(Object.keys(b.escrituras[0]!.campos).sort()).toEqual(['aliasAr', 'aliasArActivo', 'cvuAr', 'enlaceAr', 'titularAr']);
+    expect(b.datos()).toEqual({ ...COBROS, ...TODO });
+    sinSecretos(r.salida);
+    const texto = readFileSync(resp, 'utf8');
+    expect(texto).not.toContain(CVU);
+    expect(texto).not.toContain(ALIAS);
+    const j = JSON.parse(texto);
+    expect(j.claves).toEqual(['aliasArActivo', 'aliasAr', 'cvuAr', 'titularAr', 'enlaceAr']);
+    expect(j.escrito.cvuArHuella).toMatch(/^[0-9a-f]{64}$/);
+    expect(mod.leerRespaldo(resp, { entorno: 'emulador', tenant: 'tienda-prueba' }).ok).toBe(true);
+  });
+
+  it('es idempotente y, sin pedir CVU en una corrida, no toca el que ya está', async () => {
+    const b = baseDe({ ...COBROS, ...TODO });
+    expect((await correr(cfgDe({ aplicar: true, respaldo: rutaRespaldo(), valor: TODO }), b)).codigo).toBe(0);
+    expect(b.escrituras).toEqual([]);
+    const c = baseDe({ ...COBROS, ...TODO, aliasAr: ALIAS_OTRO });
+    expect((await correr(cfgDe({ aplicar: true, respaldo: rutaRespaldo() }), c)).codigo).toBe(0);
+    expect(Object.keys(c.escrituras[0]!.campos).sort()).toEqual(['aliasAr', 'aliasArActivo']);
+    expect(c.datos()).toMatchObject({ cvuAr: CVU, titularAr: TITULAR, enlaceAr: ENLACE });
+  });
+
+  it('revertir restaura el CVU previo (guardado en el respaldo) y elimina las claves que no existían', async () => {
+    const resp = rutaRespaldo();
+    const b = baseDe({ ...COBROS, aliasArActivo: false, aliasAr: ALIAS_OTRO, cvuAr: CVU_PREVIO });
+    const r = await correr(cfgDe({ aplicar: true, respaldo: resp, valor: TODO }), b);
+    expect(r.codigo, r.salida).toBe(0);
+    expect(b.datos()).toEqual({ ...COBROS, ...TODO });
+    const j = JSON.parse(readFileSync(resp, 'utf8'));
+    expect(j.previo.cvuAr).toEqual({ presente: true, valor: CVU_PREVIO });
+    expect(j.previo.titularAr).toEqual({ presente: false, valor: null });
+    const rev = await correr(cfgDe({ revertir: true, aplicar: true, respaldo: resp, valor: null }), b);
+    expect(rev.codigo, rev.salida).toBe(0);
+    expect(b.datos()).toEqual({ ...COBROS, aliasArActivo: false, aliasAr: ALIAS_OTRO, cvuAr: CVU_PREVIO });
+    sinSecretos(rev.salida);
+  });
+
+  it('NEGADO: revertir NO pisa un CVU cambiado después por otro (2, sin escribir)', async () => {
+    const resp = rutaRespaldo();
+    const b = baseDe({ ...COBROS });
+    expect((await correr(cfgDe({ aplicar: true, respaldo: resp, valor: TODO }), b)).codigo).toBe(0);
+    b.cambiarAjeno({ cvuAr: CVU_PREVIO });
+    const antes = b.escrituras.length;
+    const r = await correr(cfgDe({ revertir: true, aplicar: true, respaldo: resp, valor: null }), b);
+    expect(r.codigo).toBe(2);
+    expect(b.escrituras).toHaveLength(antes);
+    sinSecretos(r.salida);
+  });
+
+  it('NEGADO: un respaldo cuyas claves extra están repetidas o desordenadas se rechaza', async () => {
+    const resp = rutaRespaldo();
+    const b = baseDe({ ...COBROS });
+    expect((await correr(cfgDe({ aplicar: true, respaldo: resp, valor: TODO }), b)).codigo).toBe(0);
+    const malo = JSON.parse(readFileSync(resp, 'utf8'));
+    malo.claves = ['aliasArActivo', 'aliasAr', 'enlaceAr', 'cvuAr', 'titularAr'];
+    const ruta = rutaRespaldo();
+    writeFileSync(ruta, JSON.stringify(malo), { mode: 0o600 });
+    expect(mod.leerRespaldo(ruta, { entorno: 'emulador', tenant: 'tienda-prueba' }).ok).toBe(false);
+  });
+
+  it('--crear-documento con los tres datos: crea con SOLO las cinco claves y se revierte borrándolo; un campo ajeno impide el borrado', async () => {
+    const resp = rutaRespaldo();
+    const b = baseDe(null);
+    const r = await correr(cfgDe({ crearDocumento: true, aplicar: true, respaldo: resp, valor: TODO }), b);
+    expect(r.codigo, r.salida).toBe(0);
+    expect(b.datos()).toEqual(TODO);
+    sinSecretos(r.salida);
+    expect((await correr(cfgDe({ crearDocumento: true, aplicar: true, respaldo: rutaRespaldo(), valor: TODO }), b)).codigo).toBe(0);
+    const rev = await correr(cfgDe({ revertir: true, aplicar: true, respaldo: resp, valor: null }), b);
+    expect(rev.codigo, rev.salida).toBe(0);
+    expect(b.datos()).toBeNull();
+    const c = baseDe(null);
+    const resp2 = rutaRespaldo();
+    expect((await correr(cfgDe({ crearDocumento: true, aplicar: true, respaldo: resp2, valor: TODO }), c)).codigo).toBe(0);
+    c.cambiarAjeno({ otraClave: 'ajena' });
+    expect((await correr(cfgDe({ revertir: true, aplicar: true, respaldo: resp2, valor: null }), c)).codigo).toBe(2);
+    expect(c.datos()).not.toBeNull();
+  });
+
+  it('--apagar no toca CVU, titular ni enlace', async () => {
+    const b = baseDe({ ...COBROS, ...TODO });
+    const r = await correr(cfgDe({ aplicar: true, respaldo: rutaRespaldo(), valor: APAGAR }), b);
+    expect(r.codigo, r.salida).toBe(0);
+    expect(Object.keys(b.escrituras[0]!.campos)).toEqual(['aliasArActivo']);
+    expect(b.datos()).toEqual({ ...COBROS, ...TODO, aliasArActivo: false });
+    sinSecretos(r.salida);
+  });
+
+  it('lista CERRADA de claves: nunca escribe otra que las cinco, sea cual sea la combinación pedida', async () => {
+    const CERRADA = ['aliasAr', 'aliasArActivo', 'cvuAr', 'enlaceAr', 'titularAr'];
+    const crudo = readFileSync(SCRIPT, 'utf8');
+    expect(crudo).toContain("const EXTRAS = [CVU, TITULAR, ENLACE];");
+    expect(crudo).toContain("const CVU = 'cvuAr';");
+    expect(crudo).toContain("const TITULAR = 'titularAr';");
+    expect(crudo).toContain("const ENLACE = 'enlaceAr';");
+    const extras = [{ cvuAr: CVU }, { titularAr: TITULAR }, { enlaceAr: ENLACE }, { cvuAr: CVU, enlaceAr: ENLACE }, {}];
+    for (const e of extras) {
+      const b = baseDe({ ...COBROS });
+      const r = await correr(cfgDe({ aplicar: true, respaldo: rutaRespaldo(), valor: { ...ACTIVAR, ...e } }), b);
+      expect(r.codigo, r.salida).toBe(0);
+      for (const k of Object.keys(b.escrituras[0]!.campos)) expect(CERRADA).toContain(k);
+      expect(Object.keys(b.datos() as object).filter((k) => !(k in COBROS)).every((k) => CERRADA.includes(k))).toBe(true);
+    }
+  });
+
+  it('el texto del script no contiene valores de prueba ni imprime los datos', () => {
+    const crudo = readFileSync(SCRIPT, 'utf8');
+    for (const s of SECRETOS) expect(crudo).not.toContain(s);
+    const texto = crudo.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    expect(texto).not.toMatch(/log\([^)]*\$\{[^}]*(valor\[(CVU|TITULAR|ENLACE|clave)\]|config\[(CVU|TITULAR|ENLACE)\]|l\[campo\])(?!\.length)/);
   });
 });
