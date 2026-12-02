@@ -380,7 +380,6 @@ function wlRedaccion(texto, textoCliente, vendibles) {
     prohibidosNormalizados: [wlProhibidosVoz()],
     // «Billetera» es una pieza del catálogo, y para el filtro de datos de pago es una billetera digital: la palabra se enmascara SOLO para esta revisión (el texto que sale es el pulido). La billetera digital sí queda prohibida.
     prepararRevision: (t) => t.replace(/billeteras?(?! (?:digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)\b)/gi, 'pieza'),
-    nombrarElQr: f.nombrarElQr,
     montosPermitidos: f.montosDelCatalogo ? (Array.isArray(vendibles) ? vendibles : []).map((v) => v.precioCentavos) : null,
     maxExclamaciones: f.unaExclamacion ? 1 : null,
     sinCostoDeEnvio: f.sinCostoDeEnvio,

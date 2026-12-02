@@ -9,7 +9,6 @@
 //   norm                       normalizador del flujo (minúsculas, sin tildes, solo letras y cifras) para las reglas de abajo; sin él, `cmNormPalabras`
 //   prohibidosNormalizados     lista de RegExp probadas sobre el texto pulido NORMALIZADO con `norm` (la voz de la marca: frases de presión de tiempo, existencias…)
 //   prepararRevision           función (texto) => texto: lo que el filtro común REVISA en lugar del texto (el que sale es el pulido). Sirve para una palabra del catálogo que el filtro de pagos confunde
-//   nombrarElQr                true: «QR» solo se permite en UNA oración de lista cerrada («su QR sigue abierto por el mismo monto»); cualquier otra oración con «QR» hace caer el texto, y el resto pasa por el filtro común completo. Sigue rechazado todo lo que da una forma de pagar («escanee el QR», «pague con el QR», una cuenta, un banco, «transferencia»…) y todo lo que afirma un pago («ya cayó tu QR»): el texto pasa DOS revisiones
 //   montosPermitidos           lista de importes en CENTAVOS (precios del catálogo): todo importe del texto tiene que estar en ella, y ningún total, descuento ni «queda en» con cifra. `null` o ausente: no se revisa
 //   maxExclamaciones           número: más signos de cierre «!» que ese número y el texto cae. `null` o ausente: no se revisa
 //   sinCostoDeEnvio            true: el modelo no promete ni niega el costo del envío («envío gratis», «sin costo», «el envío cuesta…», «costo del envío», «corre por nuestra cuenta»)
@@ -75,9 +74,6 @@ function cmDecodificarEntidades(t) {
     return Object.prototype.hasOwnProperty.call(CM_ENTIDADES, e) ? CM_ENTIDADES[e] : m;
   });
 }
-// La ÚNICA oración en que `nombrarElQr` deja nombrar el QR (texto NORMALIZADO, oración ENTERA, anclada con ^…$; lista cerrada de una forma). Cualquier otra oración con «QR» hace caer el texto: nada puede encadenarse detrás.
-// Las oraciones se cortan por `. ! ?` y salto de línea, NO por coma, punto y coma ni dos puntos: «Su QR sigue abierto, ya está» es UNA oración y no coincide.
-const CM_QR_PERMITIDO = /^(?:su|el) qr (?:sigue|continua) (?:abierto|vigente)(?: por el mismo monto(?: de (?:las piezas|su pedido))?)?$/;
 // El texto del modelo, revisado: devuelve el texto listo o '' (entonces sale el texto fijo del flujo). El orden es el de siempre: pulir, voz de la marca, filtro común, importes, exclamaciones, envío, promesas en usted y emojis.
 function cmRedaccionConOpciones(texto, base, op) {
   const o = op !== null && typeof op === 'object' ? op : {};
@@ -88,15 +84,7 @@ function cmRedaccionConOpciones(texto, base, op) {
   if (pulido === '') return '';
   if (Array.isArray(o.prohibidosNormalizados) && o.prohibidosNormalizados.some((re) => re.test(norm(pulido)))) return '';
   const revisable = typeof o.prepararRevision === 'function' ? o.prepararRevision(pulido) : pulido;
-  if (o.nombrarElQr === true) {
-    // Toda oración que nombra el QR tiene que ser, ENTERA, la forma permitida; si una sola no lo es, el texto cae. Las oraciones permitidas se apartan y TODO lo demás pasa por el filtro común completo
-    // (con la regla de datos de pago y SIN cambiar «QR» por otra palabra); el texto entero pasa además por todas las reglas menos la de datos de pago.
-    const oraciones = String(revisable).split(/[.!?\n]+/).filter((x) => x.trim() !== '');
-    if (oraciones.some((x) => /\bqr\b/.test(norm(x)) && !CM_QR_PERMITIDO.test(norm(x)))) return '';
-    if (cmMotivoDeRechazo(revisable, Object.assign({}, base, { sinDatosDePago: false })) !== '') return '';
-    const resto = oraciones.filter((x) => !/\bqr\b/.test(norm(x))).join('. ');
-    if (resto !== '' && cmMotivoDeRechazo(resto, base) !== '') return '';
-  } else if (cmMotivoDeRechazo(revisable, base) !== '') return '';
+  if (cmMotivoDeRechazo(revisable, base) !== '') return '';
   if (Array.isArray(o.montosPermitidos) && !cmMontosValidos(pulido, o.montosPermitidos, norm)) return '';
   if (Number.isInteger(o.maxExclamaciones) && (pulido.match(/!/g) || []).length > o.maxExclamaciones) return '';
   if (o.sinCostoDeEnvio === true && CM_PROHIBIDOS_ENVIO.test(norm(pulido))) return '';

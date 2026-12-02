@@ -77,11 +77,12 @@ describe('lo que subió a core ya no está en `Flujos/clientes/walisuma/src`', (
 // ------------------------------------------------------------------------------------------------ 2. los datos de las opciones son estrictos
 describe('`opcionesComunes.filtroDeRedaccion`: cada opción declarada, verdadera o falsa; nunca vuelve en silencio a la conducta común', () => {
   const opciones = (base: Record<string, string>): unknown => cargar<{ wlOpciones: (p: string) => unknown }>(['wlOpciones'], base).wlOpciones('filtroDeRedaccion');
-  it('con los datos de Walisuma: las seis opciones, todas verdaderas', () => {
-    expect(opciones(configBaseDeLosDatos())).toEqual({ montosDelCatalogo: true, unaExclamacion: true, sinCostoDeEnvio: true, promesasEnUsted: true, unEmoji: true, nombrarElQr: true });
+  it('con los datos de Walisuma: las cinco opciones, todas verdaderas', () => {
+    expect(opciones(configBaseDeLosDatos())).toEqual({ montosDelCatalogo: true, unaExclamacion: true, sinCostoDeEnvio: true, promesasEnUsted: true, unEmoji: true });
   });
   it('NEGADO: una opción que falta, que no es verdadera o falsa o que no existe lanza un error', () => {
-    expect(() => opciones(baseCon((d) => { delete d['opcionesComunes'].filtroDeRedaccion.nombrarElQr; }))).toThrow(/nombrarElQr/);
+    expect(() => opciones(baseCon((d) => { delete d['opcionesComunes'].filtroDeRedaccion.unEmoji; }))).toThrow(/unEmoji/);
+    expect(() => opciones(baseCon((d) => { d['opcionesComunes'].filtroDeRedaccion.nombrarElQr = true; }))).toThrow(/nombrarElQr/); // la perilla del QR NO existe
     expect(() => opciones(baseCon((d) => { d['opcionesComunes'].filtroDeRedaccion.unEmoji = 'si'; }))).toThrow(/unEmoji/);
     expect(() => opciones(baseCon((d) => { d['opcionesComunes'].filtroDeRedaccion.otraCosa = true; }))).toThrow(/otraCosa/);
     expect(() => opciones(baseCon((d) => { delete d['opcionesComunes'].filtroDeRedaccion; }))).toThrow(/filtroDeRedaccion/);
@@ -92,23 +93,24 @@ describe('`opcionesComunes.filtroDeRedaccion`: cada opción declarada, verdadera
   });
 });
 
-// ------------------------------------------------------------------------------------------------ 3. el hallazgo del 01/12
-describe('hallazgo del 01/12/2026: con el QR ya enviado, pedir envío ya no devuelve dos veces el texto de respaldo', () => {
-  const redaccion = (t: string, base?: Record<string, string>): string => (base ? cargar<{ wlRedaccion: (t: string, c: string, v: unknown[]) => string }>(['wlRedaccion'], base) : L).wlRedaccion(t, 'quiero cambiar a envío', VENDIBLES);
-  it('DIAGNÓSTICO: lo rechazaba la regla de datos de pago del filtro común (motivo `datos_de_pago`): la palabra «QR» suelta', () => {
+// ------------------------------------------------------------------------------------------------ 3. el hallazgo del 01/12 queda como defecto que ya existía
+describe('hallazgo del 01/12/2026: DEFECTO QUE YA EXISTÍA, fijado con la conducta de main (la corrección va en un PR aparte, con otro método)', () => {
+  const redaccion = (t: string): string => L['wlRedaccion'](t, 'quiero cambiar a envío', VENDIBLES);
+  it('DIAGNÓSTICO: lo rechaza la regla de datos de pago del filtro común (motivo `datos_de_pago`) por la palabra «QR»', () => {
     const f = cargar<{ cmMotivoDeRechazo: (t: string, o: unknown) => string }>(['cmMotivoDeRechazo']);
     const base = { maximo: 700, permitirMontos: true, sinDatosDePago: true, sinAfirmarCompra: true, sinPromesasDeAviso: true, avisoRespaldado: false, maxOraciones: 4 };
     expect(f.cmMotivoDeRechazo(NOMBRA_EL_QR, base)).toBe('datos_de_pago');
-    expect(f.cmMotivoDeRechazo(NOMBRA_EL_QR.replace(/QR/, 'codigo'), base)).toBe('');
   });
-  it('con la opción encendida (los datos de Walisuma) el texto del modelo sale; apagada, cae a vacío (y sale el respaldo)', () => {
-    expect(redaccion(NOMBRA_EL_QR)).toBe(NOMBRA_EL_QR);
-    expect(redaccion(NOMBRA_EL_QR, baseCon((d) => { d['opcionesComunes'].filtroDeRedaccion.nombrarElQr = false; }))).toBe('');
+  it('la perilla `nombrarElQr` NO existe: ni en el complemento, ni en el envoltorio, ni en los datos', () => {
+    for (const f of ['Flujos/src/core/texto/filtro-redaccion-opciones.js', 'Flujos/clientes/walisuma/src/lib/wl.js', 'Flujos/clientes/walisuma/src/lib/wl-venta.js']) expect(readFileSync(R(f), 'utf8').replace(/^\s*\/\/.*$/gm, ''), f).not.toMatch(/nombrarElQr/);
+    expect(JSON.stringify(DATOS)).not.toContain('nombrarElQr');
   });
-  it('NEGADO: encendida, el modelo NO puede dar datos de pago ni afirmar un pago aunque nombre el QR', () => {
-    for (const t of ['Escanee el QR y pague.', 'Pague con el QR que le enviamos.', 'Transfiera a la cuenta 4455667788; el QR vence en 15 minutos.', 'Ya cayó su QR.', 'Su QR fue acreditado.', 'Todo bien con el QR']) expect(redaccion(t), t).toBe('');
+  it('NEGADO: todo texto que nombra el QR sigue cayendo (como en main): el hallazgo, las frases de las tres rondas de seguridad y sus encadenamientos', () => {
+    for (const t of [NOMBRA_EL_QR, 'Su QR sigue abierto.', 'Su QR pasó sin problema.', 'Con el QR ya quedó todo.', 'Ya usó el QR, perfecto.', 'Su compra con QR está completa.', 'El QR es del Banco Unión.', 'El QR está a nombre de Juan Pérez Mamani.',
+      'El QR que le enviamos pasó sin problema.', 'El mismo QR ya funcionó.', 'Su QR sigue abierto, ya está.', 'Ya pagó con el QR, perfecto.', 'Con su QR ya está todo resuelto.', 'Escanee el mismo QR.', 'Use el QR que le enviamos.',
+      'Su QR sigue abierto, escanéelo con la app de su banco.', 'Escanee el QR y pague.', 'Ya cayó su QR.']) expect(redaccion(t), t).toBe('');
   });
-  it('de punta a punta (el flujo de verdad): con el QR abierto y el pedido a envío, los DOS turnos responden el texto del modelo', () => {
+  it('de punta a punta (el flujo de verdad): con el QR abierto y el pedido a envío, los dos turnos devuelven el texto de respaldo, como hoy', () => {
     const m = crear({
       modeloDice: (ll) => {
         const t = (((ll.cuerpo?.['contents'] ?? []) as { parts: { text: string }[] }[]).at(-1)?.parts[0]?.text) ?? '';
@@ -123,13 +125,8 @@ describe('hallazgo del 01/12/2026: con el QR ya enviado, pedir envío ya no devu
     for (const frase of ['mejor quiero cambiar a envío', 'quiero cambiar a envío, por favor']) {
       const t = hablar(m, ANA, mTexto(frase));
       expect(textos(t)).toHaveLength(1);
-      expect(textos(t)[0], frase).not.toMatch(/Cuéntenos un poco más/);
-      expect(textos(t)[0], frase).toMatch(/Su QR sigue abierto/);
+      expect(textos(t)[0], frase).toMatch(/^Cuéntenos un poco más de lo que busca/);
     }
-  });
-  it('la causa que NO es del filtro queda reportada: el texto de respaldo que elige `wlResolverModelo` (Etapa 6) no sabe que hay un QR abierto', () => {
-    // No se toca aquí: `wlResolverModelo` es de la Etapa 6. Esta prueba fija lo que se reporta: cuando el filtro SÍ rechaza un texto con un QR abierto, el respaldo es el genérico del catálogo.
-    expect(String(DATOS['textos'].modeloSinRedaccion)).toMatch(/^Cuéntenos un poco más de lo que busca/);
   });
 });
 
@@ -288,7 +285,7 @@ describe('identidad y negación implícita con los datos de Walisuma', () => {
 
 // ------------------------------------------------------------------------------------------------ 9. 0 mensajes por conversación
 describe('0 mensajes por conversación agregados o quitados: la red de paridad cuenta los mensajes de cada guion', () => {
-  it('en cada guion que ya existía, ANTES y AHORA mandan los mismos mensajes (solo el guion del hallazgo cambia el TEXTO, no la cuenta)', () => {
+  it('en cada guion que ya existía, ANTES y AHORA mandan los mismos mensajes ', () => {
     const antes = JSON.parse(readFileSync(new URL('../../fixtures/walisuma.main-congelado-2026-11-29.json', import.meta.url), 'utf8')) as Flujo;
     for (const g of GUIONES.filter((x) => x.nombre === 'qr-abierto-pide-envio' || x.nombre === 'baja' || x.nombre === 'identidad')) {
       const a = correrGuion(antes, g); const b = correrGuion(PRODUCCION, g);

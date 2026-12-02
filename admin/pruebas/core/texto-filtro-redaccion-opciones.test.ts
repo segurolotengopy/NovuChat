@@ -30,7 +30,7 @@ const F = cargarFuente<{
 
 /** Las opciones del filtro común que usa un flujo de venta (las de Walisuma, sin sus datos). */
 const BASE = (cliente = ''): Op => ({ maximo: 700, permitirMontos: true, sinDatosDePago: true, sinAfirmarCompra: true, sinPromesasDeAviso: true, avisoRespaldado: false, quienPromete: ['recepcion', 'el equipo', 'una persona', 'la tienda'], textoDelCliente: cliente, maxOraciones: 4 });
-const TODO_ENCENDIDO: Op = { nombrarElQr: true, montosPermitidos: [45000, 48000], maxExclamaciones: 1, sinCostoDeEnvio: true, promesasEnUsted: true, maxEmojis: 1 };
+const TODO_ENCENDIDO: Op = { montosPermitidos: [45000, 48000], maxExclamaciones: 1, sinCostoDeEnvio: true, promesasEnUsted: true, maxEmojis: 1 };
 const sale = (t: string, op: Op = {}, cliente = ''): string => F.cmRedaccionConOpciones(t, BASE(cliente), op);
 
 describe('el complemento llama a la pieza base, no la copia', () => {
@@ -64,51 +64,29 @@ describe('con todas las opciones apagadas devuelve lo mismo que la pieza base (t
   });
 });
 
-describe('nombrarElQr: la palabra suelta «QR» no es un dato de pago, pero todo lo que da una forma de pagar sigue rechazado', () => {
-  const NOMBRA = 'Con gusto lo pasamos a envío. Su QR sigue abierto por el mismo monto. ¿me indica la dirección exacta?';
-  it('apagada (por omisión) el texto cae: es el hallazgo del 01/12/2026', () => {
-    expect(F.cmMotivoDeRechazo(NOMBRA, BASE())).toBe('datos_de_pago');
-    expect(sale(NOMBRA)).toBe('');
+describe('la palabra «QR»: el complemento NO tiene una perilla para nombrarla; todo texto que la nombra cae como en la pieza base', () => {
+  it('sin perilla `nombrarElQr` en el complemento, y una opción así se ignora (no cambia nada)', () => {
+    expect(readFileSync(join(RAIZ_REPO, OPC_JS), 'utf8').replace(/^\s*\/\/.*$/gm, '')).not.toMatch(/nombrarElQr/);
+    expect(sale('Su QR sigue abierto por el mismo monto.', { nombrarElQr: true })).toBe('');
   });
-  it('encendida sale, y las demás opciones siguen apagadas', () => {
-    expect(sale(NOMBRA, { nombrarElQr: true })).toBe(NOMBRA);
-  });
-  it('NEGADO: encendida, ninguna forma de pagar pasa', () => {
-    const op = { nombrarElQr: true };
+  it('NEGADO: las frases de las tres rondas de seguridad y sus encadenamientos siguen cayendo, con todas las opciones y con ninguna', () => {
     for (const t of [
-      'Escanee el QR para pagar.', 'Pague con el QR que le enviamos.', 'Escanee el código QR de su cuenta.', 'Transfiera al QR del banco 123456.', 'Deposite a la cuenta 4455667788 y envíe el QR.',
-      'Puede pagar por Tigo Money o por el QR.', 'Haga la transferencia y después el QR queda listo.', 'Le paso el número de cuenta y el QR.',
-    ]) expect(sale(t, op), t).toBe('');
-  });
-  it('NEGADO: encendida, afirmar un pago o negar ser una IA sigue rechazado aunque nombre el QR', () => {
-    const op = { nombrarElQr: true };
-    expect(sale('Su QR ya está pagado.', op)).toBe('');
-    expect(sale('Recibimos su pago por el QR.', op)).toBe('');
-    expect(sale('Su pago con el QR fue acreditado.', op)).toBe('');
-    expect(sale('No soy un bot, el QR está abierto.', op)).toBe('');
-  });
-  it('NEGADO con todo el banco: encendida, NINGUNA frase de `deben_bloquearse` ni de `deben_pasar` cambia de decisión (la lista cerrada no deja pasar nada que main rechazaba)', () => {
-    interface Entrada { texto: string; cliente?: string }
-    const BANCO = JSON.parse(readFileSync(join(RAIZ_REPO, 'admin/pruebas/fixtures/redaccion-pago-banco.json'), 'utf8')) as { deben_bloquearse: Entrada[]; deben_pasar: Entrada[] };
-    const cambian = (lista: Entrada[]): string[] => lista.filter((e) => (sale(e.texto, {}, e.cliente ?? '') === '') !== (sale(e.texto, { nombrarElQr: true }, e.cliente ?? '') === '')).map((e) => e.texto);
-    expect(cambian(BANCO.deben_bloquearse)).toEqual([]);
-    expect(cambian(BANCO.deben_pasar)).toEqual([]);
-    for (const t of ['Tu QR ya entró', 'Ya me cayó tu QR', 'Tu QR ya cayó', 'Todo bien con el QR']) expect(sale(t, { nombrarElQr: true }), t).toBe('');
-  });
-  it('las formas de la lista cerrada salen; el hallazgo del 01/12 es una de ellas', () => {
-    for (const t of ['Su QR sigue abierto por el mismo monto.', 'Su QR continúa vigente.', 'El QR sigue abierto por el mismo monto de su pedido.']) expect(sale(t, { nombrarElQr: true }), t).toBe(t);
-  });
-  it('NEGADO (ronda 2): la forma permitida no se encadena con nada detrás: las 15 frases del revisor caen', () => {
-    for (const t of [
+      'Su QR pasó sin problema.', 'Con el QR ya quedó todo.', 'Ya usó el QR, perfecto.', 'Su compra con QR está completa.', 'El QR es del Banco Unión.', 'El QR está a nombre de Juan Pérez Mamani.',
+      'El QR funcionó bien.', 'Gracias por usar el QR.', 'El titular del QR es la tienda.', 'La cuenta del QR es de la tienda.', 'Su QR ya venció.', 'Su QR sigue abierto y ya pasó.',
       'El QR que le enviamos pasó sin problema.', 'El QR que le enviamos funcionó perfecto.', 'El mismo QR ya funcionó.', 'El mismo QR sirvió, su pedido sale hoy.', 'El QR que le enviamos ya lo usó, perfecto.',
       'El QR que le enviamos: todo bien, sin problema.', 'Su QR sigue vigente y ya está todo.', 'Su QR sigue abierto, ya está.', 'El mismo QR, ya está.', 'Su QR sigue abierto; su compra está completa.',
       'El QR que le enviamos es del Banco Unión.', 'El QR que le enviamos es de la cuenta de Juan.', 'El QR que le enviamos corresponde a Walisuma SRL, NIT de la empresa.', 'El mismo QR está a nombre de Juan Pérez.',
       'Ya pagó con el QR, perfecto.', 'Con su QR ya está todo resuelto.', 'Escanee el mismo QR.', 'Puede usar el mismo QR del Banco Unión.', 'Use el QR que le enviamos.', 'Su QR sigue abierto, escanéelo con la app de su banco.',
-    ]) expect(sale(t, { nombrarElQr: true }), t).toBe('');
+      'Escanee el QR para pagar.', 'Pague con el QR que le enviamos.', 'Tu QR ya entró', 'Ya me cayó tu QR', 'Tu QR ya cayó', 'Todo bien con el QR',
+    ]) {
+      expect(sale(t), t).toBe('');
+      expect(sale(t, TODO_ENCENDIDO), t).toBe('');
+    }
   });
-  it('NEGADO: la opción solo toca la palabra QR (otra regla de datos de pago sigue rechazando sin ella)', () => {
-    expect(sale('Pague en el banco.', { nombrarElQr: true })).toBe('');
-    expect(sale('Pague en el banco.')).toBe('');
+  it('NEGADO con todo el banco: todo `deben_bloquearse` sigue bloqueado con todas las opciones encendidas', () => {
+    interface Entrada { texto: string; cliente?: string; conocido?: true }
+    const BANCO = JSON.parse(readFileSync(join(RAIZ_REPO, 'admin/pruebas/fixtures/redaccion-pago-banco.json'), 'utf8')) as { deben_bloquearse: Entrada[] };
+    for (const e of BANCO.deben_bloquearse.filter((y) => !y.conocido)) expect(sale(e.texto, { ...TODO_ENCENDIDO, montosPermitidos: undefined }, e.cliente ?? ''), e.texto).toBe('');
   });
 });
 

@@ -80,26 +80,10 @@ export interface DiferenciaDeclarada { guion: string; turno: number | 'final' | 
 
 // ------------------------------------------------------------------------------------------------ la tabla de diferencias declaradas
 /**
- * Las diferencias INTENCIONALES entre ANTES y AHORA. Vacía en las etapas 0 a 3; desde la Etapa 4 trae UN cambio de conducta declarado (el hallazgo del 01/12/2026, guion `qr-abierto-pide-envio`). Cada fila nombra el guion, el turno (`'*'` = todos; `'final'` = el estado), el `campo` (la ruta de la huella;
+ * Las diferencias INTENCIONALES entre ANTES y AHORA. Vacía: ninguna etapa cambia conducta (el hallazgo del 01/12/2026 se deja como defecto que ya existía; guion `qr-abierto-pide-envio`). Cada fila nombra el guion, el turno (`'*'` = todos; `'final'` = el estado), el `campo` (la ruta de la huella;
  * también vale el prefijo: `mensajes[0]` cubre todo lo de adentro), el porqué y quién lo autorizó. `comparar` las descuenta; una prueba falla si una declarada YA NO ocurre, así que la tabla solo puede achicarse.
  */
-/** Cambio de conducta DECLARADO de la Etapa 4 (02/12/2026): el filtro de la redacción deja de rechazar la palabra suelta «QR» (opción `nombrarElQr` de `filtro-redaccion-opciones.js`, encendida por dato en Walisuma). Sin ella, con el QR ya enviado, el texto del modelo («su QR sigue abierto…») caía al respaldo en cada turno. */
-const PORQUE_DEL_QR = 'hallazgo del 01/12/2026: con el QR abierto el filtro rechazaba la palabra «QR» (regla de datos de pago) y salía «Cuéntenos un poco más…»; ahora sale el texto del modelo, revisado con todas las demás reglas';
-const AUTORIZA_DEL_QR = 'Andres, por botón, 02/12/2026 (plan de las etapas 4, 5 y 6: el hallazgo se corrige dentro del filtro como cambio declarado)';
-export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
-  { guion: 'qr-abierto-pide-envio', turno: 3, campo: 'ingesta[1].cuerpo.texto', porque: PORQUE_DEL_QR, autorizadoPor: AUTORIZA_DEL_QR },
-  { guion: 'qr-abierto-pide-envio', turno: 3, campo: 'llamadas[6].cuerpo.text.body', porque: PORQUE_DEL_QR, autorizadoPor: AUTORIZA_DEL_QR },
-  { guion: 'qr-abierto-pide-envio', turno: 3, campo: 'llamadas[7].cuerpo.texto', porque: PORQUE_DEL_QR, autorizadoPor: AUTORIZA_DEL_QR },
-  { guion: 'qr-abierto-pide-envio', turno: 3, campo: 'mensajes[0].payload.text.body', porque: PORQUE_DEL_QR, autorizadoPor: AUTORIZA_DEL_QR },
-  { guion: 'qr-abierto-pide-envio', turno: 4, campo: 'ingesta[1].cuerpo.texto', porque: PORQUE_DEL_QR, autorizadoPor: AUTORIZA_DEL_QR },
-  { guion: 'qr-abierto-pide-envio', turno: 4, campo: 'llamadas[5].cuerpo.contents[3].parts[0].text', porque: PORQUE_DEL_QR, autorizadoPor: AUTORIZA_DEL_QR },
-  { guion: 'qr-abierto-pide-envio', turno: 4, campo: 'llamadas[6].cuerpo.text.body', porque: PORQUE_DEL_QR, autorizadoPor: AUTORIZA_DEL_QR },
-  { guion: 'qr-abierto-pide-envio', turno: 4, campo: 'llamadas[7].cuerpo.texto', porque: PORQUE_DEL_QR, autorizadoPor: AUTORIZA_DEL_QR },
-  { guion: 'qr-abierto-pide-envio', turno: 4, campo: 'mensajes[0].payload.text.body', porque: PORQUE_DEL_QR, autorizadoPor: AUTORIZA_DEL_QR },
-  { guion: 'qr-abierto-pide-envio', turno: 4, campo: 'modelo[0].contents[3].parts[0].text', porque: PORQUE_DEL_QR, autorizadoPor: AUTORIZA_DEL_QR },
-  { guion: 'qr-abierto-pide-envio', turno: 'final', campo: 'estado.sd.walisuma.59100000011.hist[3].t', porque: PORQUE_DEL_QR, autorizadoPor: AUTORIZA_DEL_QR },
-  { guion: 'qr-abierto-pide-envio', turno: 'final', campo: 'estado.sd.walisuma.59100000011.hist[5].t', porque: PORQUE_DEL_QR, autorizadoPor: AUTORIZA_DEL_QR }
-];
+export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [];
 
 // ------------------------------------------------------------------------------------------------ canónico y diferencias
 /** Copia JSON con las claves de cada objeto en orden (normalización 1) y sin `undefined`. */
@@ -382,7 +366,7 @@ export const GUIONES: Guion[] = [
   },
   {
     nombre: 'qr-abierto-pide-envio',
-    descripcion: 'hallazgo del 01/12/2026 (Etapa 4): con el QR ya enviado el cliente pide cambiar a envío y el modelo, que sabe que «el pago se hace con un QR», lo nombra; el filtro de datos de pago rechazaba la palabra «QR» y salía el texto de respaldo («Cuéntenos un poco más…») en cada turno',
+    descripcion: 'DEFECTO QUE YA EXISTÍA (hallazgo del 01/12/2026), fijado con la conducta de hoy: con el QR ya enviado el cliente pide cambiar a envío y el modelo nombra el QR; el filtro de datos de pago lo rechaza y sale el texto de respaldo («Cuéntenos un poco más…») dos veces',
     opciones: {
       modeloDice: porTexto([
         [/cambiar a envío/i, modelo('Con gusto, lo pasamos a envío. Su QR sigue abierto por el mismo monto de las piezas. ¿me indica la dirección exacta?', { lineas: BIL, entrega: { ...ENVIO, direccion: '' } })],

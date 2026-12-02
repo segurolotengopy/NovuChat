@@ -210,7 +210,7 @@ const AFIRMACIONES: Record<string, (g: ResultadoGuion) => void> = {
     expect(textos(turno(g, 3))).not.toMatch(/ya avis/i);
   },
   'qr-abierto-pide-envio': (g) => {
-    // El hallazgo del 01/12/2026, medido sobre el ANTES: con el QR abierto y el pedido a envío, el filtro rechaza el texto del modelo y salen DOS veces seguidas el texto de respaldo.
+    // El hallazgo del 01/12/2026, medido sobre el ANTES: con el QR abierto y el pedido a envío, DEFECTO QUE YA EXISTÍA, fijado tal cual: el filtro rechaza el texto del modelo y salen DOS veces seguidas el texto de respaldo.
     expect(g.planes).toEqual(['modelo', 'qr', 'modelo', 'modelo']);
     expect(hayImagen(turno(g, 2))).toBe(true);
     expect(textos(turno(g, 3))).toMatch(/^Cuéntenos un poco más de lo que busca/);

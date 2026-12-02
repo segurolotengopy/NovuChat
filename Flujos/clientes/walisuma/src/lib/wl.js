@@ -73,7 +73,7 @@ function wlCampo(clave, sub) {
   return d[sub];
 }
 // Las opciones de cada pieza común que este flujo enciende por dato (`opcionesComunes`): cada una debe estar declarada y ser verdadera o falsa.
-const WL_OPCIONES_DE = { botonDelCatalogo: ['soloTexto', 'sinAcortar'], intencionDeCatalogo: ['estrecha'], filtroDeRedaccion: ['montosDelCatalogo', 'unaExclamacion', 'sinCostoDeEnvio', 'promesasEnUsted', 'unEmoji', 'nombrarElQr'] };
+const WL_OPCIONES_DE = { botonDelCatalogo: ['soloTexto', 'sinAcortar'], intencionDeCatalogo: ['estrecha'], filtroDeRedaccion: ['montosDelCatalogo', 'unaExclamacion', 'sinCostoDeEnvio', 'promesasEnUsted', 'unEmoji'] };
 // Las opciones de una pieza (dato `opcionesComunes`): sin ellas, o con una opción ausente o que no es booleana, error. Una opción ausente NUNCA vuelve en silencio a la conducta común.
 function wlOpciones(pieza) {
   const nombres = WL_OPCIONES_DE[pieza];
