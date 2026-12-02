@@ -1,7 +1,7 @@
 /**
  * ESCRIBIR EL COBRO POR ALIAS EN PESOS ARGENTINOS DE UN SOLO COMERCIO (`tenants/{id}/config/cobros`) — seco por omisión.
  *
- * QUÉ ES. Los dos datos que encienden el cobro por alias (Casa Bermejo, Argentina B4b):
+ * QUÉ ES. Los dos datos que encienden el cobro por alias (el flujo n8n del comercio, Argentina B4b):
  * `{ aliasArActivo: true, aliasAr: '<alias>' }`. Los lee `aliasDelTenant` en
  * `functions/src/modulos/cobros/aliasArs.ts`; sin ellos (o con el interruptor apagado) `pedirAliasArs` y `cotejarAliasArs`
  * contestan que el cobro no está disponible y el pago lo coordina recepción. Solo el servidor escribe `config/cobros`
@@ -16,7 +16,11 @@
  * Se validan con las mismas formas que el servidor (las lee de `aliasArs.ts`). La salida nunca imprime CVU, titular ni enlace:
  * solo presente/ausente, longitud y forma válida o inválida. Un dato que no se pide en la corrida no se toca (para quitarlo, `--revertir`).
  * RESPALDO: del valor NUEVO guarda solo su huella SHA-256; del PREVIO guarda el valor en claro (es lo que hace falta para
- * restaurarlo: el archivo es 0600, fuera del repositorio, y se borra cuando ya no se necesita revertir).
+ * restaurarlo: el archivo es 0600 y se borra cuando ya no se necesita revertir). Por eso `--respaldo` pide una ruta FUERA DEL
+ * REPOSITORIO (el scratchpad de la sesión, en `/tmp`): el script rechaza una ruta dentro del repositorio, aunque git la ignore.
+ * LA HUELLA del valor nuevo es SHA-256 sin sal: sirve para COMPARAR lo escrito, no es un resguardo del dato.
+ * PARA OPERAR se usa `--alias-de-archivo`; `--alias <valor>` es solo para pruebas (el valor queda en el historial del intérprete
+ * de comandos y en la lista de procesos).
  *
  *   node scripts/plataforma/aplicar-alias-ars.mjs --proyecto <id> --tenant <id> --alias-de-archivo <ruta> \
  *        [--aplicar] [--respaldo <ruta>] [--confirmo-produccion <tenant>]
@@ -62,11 +66,23 @@
  */
 import { createHash } from 'node:crypto';
 import { closeSync, fstatSync, openSync, readFileSync, readSync, realpathSync } from 'node:fs';
+import { dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   ID_TENANT, comprobarProyecto, comprobarRespaldo, guardarRespaldo, leerRespaldoGenerico, rutaDelRespaldoSigueIgual,
-  esTenantExcluido, nombreExcluido,
+  esTenantExcluido, nombreExcluido, repositorioComun,
 } from './aplicar-consola-conversaciones.mjs';
+
+const RAIZ_PROYECTO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+/**
+ * ¿La ruta (ya resuelta) cae dentro del repositorio? Cuenta la raíz de este script y la copia principal del repositorio común
+ * (de la que un worktree cuelga). `raiz` se inyecta solo en las pruebas.
+ */
+export function dentroDelRepositorio(real, raiz = RAIZ_PROYECTO) {
+  const comun = repositorioComun(raiz);
+  const raices = [raiz, ...(comun === null ? [] : [dirname(comun)])];
+  return raices.some((r) => real === r || real.startsWith(r.endsWith(sep) ? r : r + sep));
+}
 
 const ACTIVO = 'aliasArActivo';
 const ALIAS = 'aliasAr';
@@ -121,13 +137,18 @@ export const formaValida = (alias) => typeof alias === 'string' && FORMA.test(al
 export const cvuValido = (v) => typeof v === 'string' && FORMAS_ARS2.cvu.test(v);
 /** Titular: de 3 a 60 caracteres, sin saltos de línea ni nada que parezca un enlace o un dominio. */
 export const titularValido = (v) => typeof v === 'string' && FORMAS_ARS2.titular.test(v) && !FORMAS_ARS2.titularConDominio.test(v);
-/** Enlace: https, hasta el largo máximo, host de la lista cerrada, sin credenciales, puerto ni fragmento (la misma lógica de `enlaceDelTenant`). */
-export function enlaceValido(v) {
-  if (typeof v !== 'string' || v.length > FORMAS_ARS2.enlaceLargoMaximo || !v.startsWith('https://') || /[\s\u0000-\u001f\u007f#]/.test(v)) return false;
+/**
+ * Enlace: https, hasta el largo máximo, host de la lista cerrada, sin credenciales, puerto ni fragmento, y sin barra invertida,
+ * arroba ni `%` en el texto crudo (la misma lógica de `enlaceDelTenant`). Devuelve la forma normalizada (`href`) o `null`.
+ */
+export function enlaceNormalizado(v) {
+  if (typeof v !== 'string' || v.length > FORMAS_ARS2.enlaceLargoMaximo || !v.startsWith('https://') || /[\s\u0000-\u001f\u007f#\\@%]/.test(v)) return null;
   let u;
-  try { u = new URL(v); } catch { return false; }
-  return u.protocol === 'https:' && u.username === '' && u.password === '' && u.port === '' && u.hash === '' && FORMAS_ARS2.hosts.includes(u.hostname);
+  try { u = new URL(v); } catch { return null; }
+  const bien = u.protocol === 'https:' && u.username === '' && u.password === '' && u.port === '' && u.hash === '' && FORMAS_ARS2.hosts.includes(u.hostname);
+  return bien ? u.href : null;
 }
+export const enlaceValido = (v) => enlaceNormalizado(v) !== null;
 const VALIDADORES = { [ALIAS]: formaValida, [CVU]: cvuValido, [TITULAR]: titularValido, [ENLACE]: enlaceValido };
 
 const huella = (alias) => createHash('sha256').update(alias, 'utf8').digest('hex');
@@ -137,6 +158,8 @@ const describir = (clave, v) => (typeof v === 'string'
 const describirAlias = (v) => describir(ALIAS, v);
 
 export const USO = '  (en lugar de --proyecto <id>: --entorno staging|produccion, con el id en GCP_PROJECT_ID_STAGING/_PROD del entorno)\n'
+  + '  (para operar, el alias va por --alias-de-archivo; --alias <valor> es solo para pruebas: queda en el historial y en la lista de procesos)\n'
+  + '  (--respaldo guarda en claro el valor previo del CVU: pida una ruta FUERA del repositorio, p. ej. el scratchpad en /tmp; dentro se rechaza)\n'
   + '  node scripts/plataforma/aplicar-alias-ars.mjs --proyecto <id> --tenant <id> (--alias-de-archivo <ruta> | --alias <valor>) '
   + '[--cvu-de-archivo <ruta>] [--titular-de-archivo <ruta>] [--enlace-de-archivo <ruta>] '
   + '[--crear-documento] [--aplicar] [--respaldo <ruta>] [--confirmo-produccion <tenant>]\n'
@@ -314,7 +337,8 @@ export function analizarArgumentos(argv, env = process.env, opciones = {}) {
       const l = leer(valores[opcion]);
       if (!l.ok) { problemas.push(l.motivo); continue; }
       const limpio = l[campo].trim();
-      if (valor !== null && valida(limpio)) valor[clave] = limpio;
+      // El enlace se guarda en su forma normalizada (`href`), la misma que devuelve el servidor.
+      if (valor !== null && valida(limpio)) valor[clave] = clave === ENLACE ? enlaceNormalizado(limpio) : limpio;
       else if (!valida(limpio)) problemas.push(`${mensaje}; recibido: longitud ${limpio.length}, forma inválida)`);
     }
     if (aplicar && respaldo === undefined) problemas.push('--aplicar exige --respaldo <ruta> (por omisión no hay respaldo)');
@@ -323,7 +347,11 @@ export function analizarArgumentos(argv, env = process.env, opciones = {}) {
   let respaldoResuelto = null;
   if (respaldo !== undefined) {
     const r = comprobarRespaldo(respaldo, { ...opciones, lectura: revertir, permitirExistente: !revertir });
-    if (r.ok) { respaldoReal = respaldo; respaldoResuelto = r.real; } else problemas.push(r.motivo);
+    if (!r.ok) problemas.push(r.motivo);
+    else if (!revertir && dentroDelRepositorio(r.real, opciones.raiz)) {
+      // El respaldo guarda en claro el valor PREVIO del CVU: no puede quedar dentro del repositorio, ni siquiera en una carpeta ignorada.
+      problemas.push('--respaldo guarda en claro el valor previo del CVU: tiene que estar FUERA del repositorio (use el scratchpad de la sesión, en /tmp)');
+    } else { respaldoReal = respaldo; respaldoResuelto = r.real; }
   }
   if (problemas.length) return { ok: false, problemas };
   return { ok: true, cfg: { proyecto, entorno: proy.entorno, tenant, valor, aplicar, revertir, crearDocumento, respaldo: respaldoReal, respaldoResuelto } };

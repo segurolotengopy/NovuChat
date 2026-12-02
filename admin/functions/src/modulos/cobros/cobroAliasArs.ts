@@ -159,7 +159,8 @@ export const pedirAliasArs = onRequest(
         estado: 'abierto', intentosInvalidos: 0, comprobantes: [],
         vence: Timestamp.fromMillis(ahoraMs + DIAS_DE_VIDA_ALIAS * 86_400_000),
         // ARS-2, copiados como el alias (lo que se le dio al cliente no cambia). Las reglas dejan leer este documento a quien
-        // lee conversaciones: del CVU se guardan solo su huella (para comparar) y su terminación (para reconocerlo).
+        // lee conversaciones: del CVU se guardan solo su huella (un medio de COMPARACIÓN, no un resguardo: SHA-256 sin sal, que con la
+        // terminación se puede reconstruir por fuerza bruta; seguimiento en `huellaDeCvu`) y su terminación (para reconocerlo).
         ...(ctx.cvu !== null ? { cvuHuella: huellaDeCvu(ctx.cvu), cvuTerminacion: ctx.cvu.slice(-4) } : {}),
         ...(ctx.titular !== null ? { titular: ctx.titular } : {}),
         ...(ctx.enlace !== null ? { enlace: ctx.enlace } : {}),

@@ -74,8 +74,9 @@ export function aliasDelTenant(config: Record<string, unknown> | undefined): str
 // El script `aplicar-alias-ars.mjs` lee estas líneas de este archivo para validar con la misma forma: no las reformatee.
 const CVU_DE_CONFIG = /^[0-9]{22}$/;
 const TITULAR_DE_CONFIG = /^[\p{L}][\p{L} .'-]{2,59}$/u;
-// Saneo del titular: nada que parezca un enlace o un dominio (dos letras, punto, letra: «mpago.la»; «S.A.» sí pasa) ni «http»/«www».
-const TITULAR_CON_DOMINIO = /(?:\p{L}{2}\.\p{L}|\b(?:https?|www)\b)/iu;
+// Saneo del titular: nada que parezca un enlace o un dominio (dos letras, punto, letra: «mpago.la»; o una letra, punto y dos
+// letras: «x.co») ni «http»/«www». «S.A.», «S.R.L.» y un nombre con inicial y punto («Juan P. Gómez») sí pasan.
+const TITULAR_CON_DOMINIO = /(?:\p{L}{2}\.\p{L}|\p{L}\.\p{L}{2}|\b(?:https?|www)\b)/iu;
 const ENLACE_LARGO_MAXIMO = 120;
 const HOSTS_ENLACE_AR = ['mpago.la', 'www.mercadopago.com.ar', 'link.mercadopago.com.ar'];
 
@@ -91,18 +92,22 @@ export function titularDelTenant(config: Record<string, unknown> | undefined): s
   return typeof v === 'string' && TITULAR_DE_CONFIG.test(v) && !TITULAR_CON_DOMINIO.test(v) ? v : null;
 }
 
-/** Un enlace de pago de config: `https://`, hasta 120 caracteres, host de la lista cerrada, sin credenciales, puerto ni fragmento; o `null`. */
+/**
+ * Un enlace de pago de config: `https://`, hasta 120 caracteres, host de la lista cerrada, sin credenciales, puerto ni fragmento; o `null`.
+ * En el texto crudo se rechazan además la barra invertida, la arroba y el `%` (el analizador de URL los reinterpreta: una barra
+ * invertida pasa a ser `/`, una arroba separa credenciales, `%2E` es un punto): lo que se devuelve es la forma normalizada (`href`).
+ */
 export function enlaceDelTenant(config: Record<string, unknown> | undefined): string | null {
   const v = config?.['enlaceAr'];
   if (typeof v !== 'string') return null;
   // Sin recortar: cualquier espacio o salto de línea, también en los bordes, lo vuelve ausente (el script entrega el valor ya limpio).
   const t = v;
-  if (t.length > ENLACE_LARGO_MAXIMO || !t.startsWith('https://') || /[\s\u0000-\u001f\u007f#]/.test(t)) return null;
+  if (t.length > ENLACE_LARGO_MAXIMO || !t.startsWith('https://') || /[\s\u0000-\u001f\u007f#\\@%]/.test(t)) return null;
   let u: URL;
   try { u = new URL(t); } catch { return null; }
   if (u.protocol !== 'https:' || u.username !== '' || u.password !== '' || u.port !== '' || u.hash !== ''
     || !HOSTS_ENLACE_AR.includes(u.hostname)) return null;
-  return t;
+  return u.href;
 }
 
 /**
@@ -115,7 +120,12 @@ export function digitosDeCvu(texto: unknown): string | null {
   return /^[0-9]{22}$/.test(d) ? d : null;
 }
 
-/** Huella del CVU (lo único que se compara; el CVU entero no se usa fuera de la apertura del cobro). */
+/**
+ * Huella del CVU (lo único que se compara; el CVU entero no se usa fuera de la apertura del cobro).
+ * ES UN MEDIO DE COMPARACIÓN, NO UN RESGUARDO: es SHA-256 sin sal y se guarda junto a la terminación de 4 dígitos, así que quien
+ * lea `cobrosAlias` puede reconstruir el CVU por fuerza bruta. SEGUIMIENTO (dueño: Corrección de Casa Bermejo; fecha: 15/12/2026):
+ * pasar a HMAC con un secreto del servidor, o comparar contra `config/cobros` dentro de la transacción.
+ */
 export const huellaDeCvu = (digitos: string): string => createHash('sha256').update(`cvu:${digitos}`).digest('hex');
 
 /** Minúsculas, sin acentos, sin espacios: la forma en que dos alias se comparan. Igualdad exacta, sin tolerancia. */
@@ -308,6 +318,10 @@ export function calificarAlias(
  *  - `hMf`: monto + alias + minuto del comprobante, siempre que haya instante.
  * Así la misma captura con número de operación y sin él cae en la misma `hMf`. Son hashes: en la base no queda
  * ningún dato leído de la imagen.
+ *
+ * LÍMITE CONOCIDO (idempotencia): las huellas llevan el ALIAS del cobro, no el CVU. Si el alias cambia manteniendo el CVU, o
+ * dos comercios comparten CVU, el mismo comprobante podría dar `ok` en dos pedidos dentro de la vigencia. Sin cambio de lógica;
+ * SEGUIMIENTO (dueño: Corrección de Casa Bermejo; fecha: 15/12/2026).
  */
 export function huellasDeComprobante(
   l: LeidoAlias, montoCentavos: number, aliasDelCobro?: string,
