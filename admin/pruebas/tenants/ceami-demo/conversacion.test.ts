@@ -131,7 +131,7 @@ describe('Los datos de CEAMI: solo datos, por el lector común', () => {
     expect(ie).toContain('Bs 1.600');
     expect(ie).toContain('Bs 600');
     expect(ie).toContain('Bs 400');
-    expect(ie).toMatch(/NO menciones ningún precio a menos que/);
+    expect(ie).toMatch(/cuando la familia pregunta cuánto cuesta, el precio, el costo o la mensualidad/);
   });
 });
 
@@ -185,7 +185,7 @@ describe('Puntos 4 a 6: cada opción informativa SIN precio; el precio solo al p
       expect(p.mensajes).toHaveLength(1);
       expect(dicho(p)).toMatch(precio);
       // El agente recibe los precios como dato y la regla de darlos solo si preguntan.
-      expect(JSON.stringify(w.agente[0]!.parametros)).toContain('NO menciones ningún precio a menos que');
+      expect(JSON.stringify(w.agente[0]!.parametros)).toContain('cuando la familia pregunta cuánto cuesta, el precio, el costo o la mensualidad');
     });
   }
 });
@@ -403,7 +403,12 @@ describe('Reclamo de Andres (01/12/2026): respuestas en positivo y botón «Escr
   it('el agente recibe la regla de responder en positivo y de invitar a la inscripción', () => {
     expect(ie).toMatch(/Responde SIEMPRE en positivo/);
     expect(ie).toMatch(/evita la palabra «no»/);
-    expect(ie).toMatch(/INTERÉS E INSCRIPCIÓN/);
+    expect(ie).toMatch(/CUANDO LA FAMILIA CUENTA LA EDAD O MUESTRA INTERÉS/);
+    // Batería del 01/12 (22:58): con solo la edad dio el precio y mandó a recepción. La edad se responde con información.
+    expect(ie).toMatch(/Esa respuesta va sin precio, sin recepción y sin mención del menú/);
+    expect(ie).toMatch(/En cualquier otro mensaje \(la edad, un saludo, los horarios, una duda\) tu respuesta va sin precios ni montos/);
+    // Batería del 01/12 (22:59): ante «¿me pueden llamar?» prometió «nos comunicaremos contigo». El contacto lo inicia la familia.
+    expect(ie).toMatch(/jamás anuncies que alguien llamará, escribirá, se comunicará, avisará, atenderá después o agendará algo/);
     // La transparencia no se toca: ante la pregunta, confirma siempre que es una IA.
     expect(ie).toMatch(/Si te preguntan si eres una IA, confírmalo siempre/);
     // El cobro tampoco: del pago solo dice que el comprobante llegó; lo confirma recepción.
