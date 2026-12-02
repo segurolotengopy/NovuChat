@@ -32,7 +32,7 @@ function cargar<T>(rutas: string[], nombres: string[], base: Record<string, stri
 }
 const MENSAJES = 'Flujos/src/core/sin-agente/mensajes.js';
 const BOTON = ['Flujos/src/core/sin-agente/mensajes.js', 'Flujos/src/modulos/catalogo-web/boton-del-catalogo.js', 'Flujos/src/modulos/catalogo-web/boton-del-catalogo-opciones.js'];
-const WL = ['Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/core/texto/niega-ia-normalizado.js', 'Flujos/src/modulos/pedidos/qr-del-pedido.js', 'Flujos/clientes/walisuma/src/lib/wl.js'];
+const WL = ['Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/core/texto/niega-ia-normalizado.js', 'Flujos/src/core/texto/niega-ia-implicita.js', 'Flujos/src/core/texto/seguro.js', 'Flujos/src/core/conversacion/derivacion-texto.js', 'Flujos/src/modulos/pedidos/qr-del-pedido.js', 'Flujos/clientes/walisuma/src/lib/wl.js'];
 const opciones = (): { botonDelCatalogo: J; intencionDeCatalogo: J } => JSON.parse(configBaseDeLosDatos()['opcionesComunes'] as string);
 
 // ------------------------------------------------------------------------------------------------ 1. NIEGA_IA

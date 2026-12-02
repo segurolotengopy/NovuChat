@@ -80,7 +80,7 @@ export interface DiferenciaDeclarada { guion: string; turno: number | 'final' | 
 
 // ------------------------------------------------------------------------------------------------ la tabla de diferencias declaradas
 /**
- * Las diferencias INTENCIONALES entre ANTES y AHORA. Hoy vacía: la Etapa 0 no cambia nada. Cada fila nombra el guion, el turno (`'*'` = todos; `'final'` = el estado), el `campo` (la ruta de la huella;
+ * Las diferencias INTENCIONALES entre ANTES y AHORA. Vacía: ninguna etapa cambia conducta (el hallazgo del 01/12/2026 se deja como defecto que ya existía; guion `qr-abierto-pide-envio`). Cada fila nombra el guion, el turno (`'*'` = todos; `'final'` = el estado), el `campo` (la ruta de la huella;
  * también vale el prefijo: `mensajes[0]` cubre todo lo de adentro), el porqué y quién lo autorizó. `comparar` las descuenta; una prueba falla si una declarada YA NO ocurre, así que la tabla solo puede achicarse.
  */
 export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [];
@@ -362,6 +362,23 @@ export const GUIONES: Guion[] = [
       msg(ANA, 'una billetera'),
       msg(ANA, 'quiero pagar, recojo en tienda'),
       msg(ANA, 'mejor dos, quiero pagar', { opciones: { panel: panelConQr(450) } }),
+    ],
+  },
+  {
+    nombre: 'qr-abierto-pide-envio',
+    descripcion: 'DEFECTO QUE YA EXISTÍA (hallazgo del 01/12/2026), fijado con la conducta de hoy: con el QR ya enviado el cliente pide cambiar a envío y el modelo nombra el QR; el filtro de datos de pago lo rechaza y sale el texto de respaldo («Cuéntenos un poco más…») dos veces',
+    opciones: {
+      modeloDice: porTexto([
+        [/cambiar a envío/i, modelo('Con gusto, lo pasamos a envío. Su QR sigue abierto por el mismo monto de las piezas. ¿me indica la dirección exacta?', { lineas: BIL, entrega: { ...ENVIO, direccion: '' } })],
+        [/recojo|pagar/i, modelo('Con gusto, lo anoto.', { lineas: BIL, entrega: ENTREGA })],
+        [/billetera/i, modelo('Con gusto, lo anoto.', { lineas: BIL })],
+      ]),
+    },
+    pasos: [
+      msg(ANA, 'quiero una billetera'),
+      msg(ANA, 'quiero pagar, recojo en tienda', { nota: 'el QR sale' }),
+      msg(ANA, 'mejor quiero cambiar a envío', { opciones: { panel: panelConQr(450) }, nota: 'con el QR abierto pide envío: el modelo nombra el QR' }),
+      msg(ANA, 'quiero cambiar a envío, por favor', { opciones: { panel: panelConQr(450) }, nota: 'insiste: el mismo texto, sin respaldo' }),
     ],
   },
   {
