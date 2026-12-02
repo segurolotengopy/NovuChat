@@ -83,19 +83,24 @@ const categoriasEnVinetas = () => {
   const lineas = [];
   let largo = 0;
   for (const ct of cs) {
-    const l = '– ' + ct.nombre + ' (' + ct.n + ')';   // «–» y no «•»: la viñeta «•» es de UN producto con su precio (ux-catalogo 3.2)
+    const l = '– ' + ct.nombre;   // «–» y no «•»: la viñeta «•» es de UN producto con su precio (ux-catalogo 3.2); sin conteos «(7)»: transmiten poca variedad (Silvana, 01/12/2026)
     if (largo + l.length + 1 > 800) break;
     lineas.push(l); largo += l.length + 1;
   }
   return lineas.join('\n') + (lineas.length < cs.length ? '\n… y ' + (cs.length - lineas.length) + ' más' : '');
 };
 // La lista de categorías (interactiva, de hasta 10 filas con «Ver más»); el botón del catálogo va aparte.
-const mensajeCategorias = (intro, pag) => {
-  const r = icMensajeLista(c.vendibles, montoCat, { pag: pag });
+// Con `catId` (el área que el cliente ya consultó) la lista es de los productos de ESA área, no «Tenemos productos en N categorías».
+const mensajeCategorias = (intro, pag, catId) => {
+  const r = icMensajeLista(c.vendibles, montoCat, { pag: pag, catId: catId });
   if (r === null) return null;
+  const area = catId ? categoriasVivas().find((ct) => ct.id === catId) : undefined;
   // (o) Sin áreas en el catálogo la lista de «categorías» trae productos: el toque los AGREGA (no muestra un detalle), así que el texto dice «para agregarlo», igual que el de una categoría.
-  return listaSola((intro.trim() !== '' ? intro.trim() + '\n\n' : '') + r.texto.replace('Elige uno para ver su detalle.', 'Elige uno para agregarlo a tu pedido.'), 'Ver opciones', 'Categorías', r.filas, respaldoDe(r));
+  return listaSola((intro.trim() !== '' ? intro.trim() + '\n\n' : '') + r.texto.replace('Elige uno para ver su detalle.', 'Elige uno para agregarlo a tu pedido.'), 'Ver opciones', area ? lcCortar(area.nombre, 24).cabeza : 'Categorías', r.filas, respaldoDe(r));
 };
+// Las categorías (ids `cat:…`) de los productos que se ofrecieron en el turno: si es UNA sola, esa es el área que el cliente consultó (`areaConsultada`).
+const areaConsultada = () => { const cs = catsDe(d.ofrecidos || []); return cs.length === 1 ? cs[0] : undefined; };
+const catsDe = (ids) => Array.from(new Set(ids.map((id) => c.vendibles.find((v) => v.id === id)).filter((v) => v).map((v) => 'cat:' + lcSlugCategoria(lcLinea(String(v.area || '').split(' · ')[0]) || 'Otros'))));
 // El adjunto de una lista de categorías a un pedido (en el MISMO mensaje del turno): bloques con viñetas, completos o con remisión expresa.
 const adjuntoDeCatalogo = (slugs) => {
   const b = icRespaldo(c.vendibles, slugs, montoCat, 2400);
@@ -104,7 +109,9 @@ const adjuntoDeCatalogo = (slugs) => {
   return b.texto + (faltan > 0 ? '\n\nSon ' + b.total + ' productos en estas categorías y aquí van ' + b.mostrados + (enlaceCat !== '' ? '. Mira el resto en el catálogo.' : '. Pídeme el resto por categoría.') : '');
 };
 
-const saludo = 'Hola, soy el asistente virtual de ' + negocio + '.';
+// «Hola, soy Oscar» recibe el saludo con su nombre (no se guarda en la ficha).
+const nombreSaludo = fichaAntes.saludado ? '' : bmNombreDeSaludo(c.plan.textoCliente, c.vendibles);
+const saludo = nombreSaludo !== '' ? '¡Hola, ' + nombreSaludo + '! Soy el asistente virtual de ' + negocio + '.' : 'Hola, soy el asistente virtual de ' + negocio + '.';
 const conSaludo = (cuerpo) => (fichaAntes.saludado ? cuerpo : saludo + '\n\n' + cuerpo);
 // Una pregunta de la tienda que vino CON otra cosa («¿dónde están ubicados? ¿eres un bot?», «… quiero pagar»): la respuesta de la tienda (del dato del comercio, por código) va ANTEPUESTA en el mismo mensaje de cualquier respuesta del turno (0 mensajes agregados).
 // `Decidir turno` solo marca la pregunta (`plan.ubicacion`, `plan.horario`) cuando hay dato; aquí se vuelve a comprobar: sin dato no se antepone nada, jamás una dirección ni un horario inventados.
@@ -127,7 +134,7 @@ function ajustarResumen(resumen, tope) {
   const filas = resumen.split('\n');
   const total = filas.pop();
   for (let k = filas.length - 1; k >= 0; k--) {
-    const r = filas.slice(0, k).concat(['… y ' + (filas.length - k) + (filas.length - k === 1 ? ' pieza más' : ' piezas más'), total]).join('\n');
+    const r = filas.slice(0, k).concat(['… y ' + (filas.length - k) + (filas.length - k === 1 ? ' modelo más' : ' modelos más'), total]).join('\n');
     if (r.length <= tope) return r;
   }
   return total;
@@ -288,11 +295,13 @@ if (puerta.ruta === 'sigue') {
       // B2: sin pieza no se niega el catálogo: el mismo mensaje trae las categorías y, con enlace, el botón «Ver catálogo».
       // Con enlace del comercio: la pregunta fija + las categorías + el botón «Ver catálogo» (decisión del 28/11/2026). Sin enlace válido no se entra aquí (la pregunta fija sale sola, sin prometer el botón).
       nuevos.catalogoOfrecido = true;
-      msgs = [(fichaAntes.catalogoOfrecido === true ? texto : textoConEnlace)(cuerpoModelo + '\n\n' + 'Nuestras categorías:' + '\n' + categoriasEnVinetas())];
-    } else if (d.remiteCatalogo === true && categoriasVivas().length > 0 && mensajeCategorias(cuerpoModelo, 0) !== null) {
-      // «Hay más piezas relacionadas con su consulta» se COMPLETA con la lista de categorías (interactiva) y, solo si es la primera lista de la conversación, el botón «Ver catálogo» ("Una vez", +1 como máximo).
+      // El saludo de la primera vez (Silvana, 01/12/2026): presentación y marcas del comercio (dato), rubros del catálogo vivo SIN conteos, invitación al catálogo; después, solo los rubros y la pregunta.
+      const rubros = categoriasVivas().map((ct) => ct.nombre);
+      msgs = [(fichaAntes.catalogoOfrecido === true ? texto : textoConEnlace)(antepone(ttSaludo({ nombre: nombreSaludo, negocio: negocio, presentacion: base.presentacionTienda, rubros: rubros, saludado: fichaAntes.saludado === true, pregunta: dTexto })))];
+    } else if (d.remiteCatalogo === true && categoriasVivas().length > 0 && mensajeCategorias(cuerpoModelo, 0, areaConsultada()) !== null) {
+      // «Hay más modelos relacionados con su consulta» se COMPLETA con la lista del ÁREA consultada (o, si no es una sola, la de categorías) y, solo si es la primera lista de la conversación, el botón «Ver catálogo» ("Una vez", +1 como máximo).
       nuevos.catalogoOfrecido = enlaceCat !== '' ? true : fichaAntes.catalogoOfrecido;
-      msgs = conBotonAparte(mensajeCategorias(cuerpoModelo, 0), 0);
+      msgs = conBotonAparte(mensajeCategorias(cuerpoModelo, 0, areaConsultada()), 0);
     } else msgs = [texto(cuerpoModelo)];
     nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle }));
     nuevos.nota = notaFicha(d); ev.nota = fichaAntes.nota;

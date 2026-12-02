@@ -128,7 +128,7 @@ describe('las variantes que describe NovuTienda', () => {
     const t = hablar(m, ANA, mTexto(['Hola, quiero comprar estos productos:', '1 x SAMSUNG 65 U8000F (cód. samsung-65-u8000f): Bs 7.655 c/u, subtotal Bs 7.655', '1 x TAPIZ ARTESANAL (cód. tapiz-artesanal): precio a consultar', LEYENDA].join('\n')));
     expect(t.mensajes).toHaveLength(1);
     expect(textos(t).join(' ')).toContain('Total: Bs 7.655');
-    expect(textos(t).join(' ')).toMatch(/Una pieza de tu mensaje \(«TAPIZ ARTESANAL»\) no se pudo incluir porque no tiene precio o no está disponible/);
+    expect(textos(t).join(' ')).toMatch(/Un modelo de tu mensaje \(«TAPIZ ARTESANAL»\) no se pudo incluir porque no tiene precio o no está disponible/);
     expect(fichaDe(m)['carrito']).toEqual([{ id: 'samsung-65-u8000f', cantidad: 1, detalle: '' }]);
   });
   it('«… y 3 productos más (se detallan por WhatsApp)»: el pedido NO se da por completo; se dice cuántos faltan y se pide que los diga; también «y 1 producto más»', () => {

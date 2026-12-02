@@ -383,13 +383,13 @@ describe('11. el cuerpo de «Confirmar pedido» cabe en 1.024 caracteres con un 
     expect(cuerpo).toContain('Corregir datos');
     expect(cuerpo).toContain('Total:');
     expect(cuerpo).toMatch(/Si todo está bien, toca/);
-    expect(cuerpo).toMatch(/y \d+ piezas? más/);
+    expect(cuerpo).toMatch(/y \d+ modelos? más/);
     expect(t.mensajes).toHaveLength(1);
   });
   it('sano: con una sola pieza no se quita nada (sin «piezas más») y el mensaje es el de siempre', () => {
     const t = charla(1, 'Ana Pérez');
     const cuerpo = cuerpoInteractivo(t);
-    expect(cuerpo).not.toMatch(/piezas? más/);
+    expect(cuerpo).not.toMatch(/modelos? más/);
     expect(cuerpo).toContain('Retira: Ana Pérez');
     expect(cuerpo.length).toBeLessThanOrEqual(1024);
   });

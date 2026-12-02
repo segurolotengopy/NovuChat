@@ -371,7 +371,7 @@ describe('R1: con el pedido vacío ningún texto del modelo llega al cliente (pr
       const w = mundoDe(mon);
       const cliente = '¿tienen lavadoras y licuadoras?';
       const base = salida(w.cat, mon, w.from, cliente, 'Hola.');
-      expect(base).toMatch(/Lavadora Samsung 9 kg a /);
+      expect(base).toMatch(/• Lavadora Samsung 9 kg — /);   // PR-2: una viñeta por modelo (antes «Lavadora Samsung 9 kg a Bs …»)
       const [pl, pq, pb] = [w.p[2]!, w.p[1]!, w.p[0]!];
       const fijas = [
         `Tenemos Lavadora Samsung 9 kg a ${w.sim} ${pq} y Licuadora Oster a ${w.sim} ${pl}.`,                       // N1
@@ -795,7 +795,7 @@ describe('R3: nunca una lista parcial sin decirlo', () => {
   it('«¿qué accesorios y qué hogar y oficina tienen?» (guion exacto): no omite en silencio los productos de Accesorios', () => {
     const [, t] = charla(mundo({ catalogo: catalogoOk({}, LISTA as never) }), ['hola', '¿qué accesorios y qué hogar y oficina tienen?']);
     const accesorios = ['Bufanda de vicuña', 'Billetera de cuero'];
-    expect(accesorios.every((n) => t!.txt.includes(n)) || /Hay más piezas relacionadas/.test(t!.txt)).toBe(true);
+    expect(accesorios.every((n) => t!.txt.includes(n)) || /Hay más modelos relacionados/.test(t!.txt)).toBe(true);
     expect(t!.avisos).toBe(0);
   });
   it('PROPIEDAD (semilla 1128): para cualquier consulta, las piezas mostradas son todas las que coinciden o el texto dice que hay más', () => {
@@ -809,7 +809,7 @@ describe('R3: nunca una lista parcial sin decirlo', () => {
       const sinTilde = (x: string): string => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
       const coinciden = LISTA.filter((v) => sinTilde(q).split(/[^a-z]+/).some((w) => w.length >= 4 && w !== 'tienen' && sinTilde((v.nombre as string) + ' ' + (v.area as string)).includes(w))).map((v) => v.nombre as string);
       const mostradas = nombresEn(t!.txt);
-      expect(mostradas.length === coinciden.length || /Hay más piezas relacionadas/.test(t!.txt), `«${q}»: coinciden ${coinciden.length}, mostradas ${mostradas.length}`).toBe(true);
+      expect(mostradas.length === coinciden.length || /Hay más modelos relacionados/.test(t!.txt), `«${q}»: coinciden ${coinciden.length}, mostradas ${mostradas.length}`).toBe(true);
     }
   });
 });

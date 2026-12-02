@@ -504,8 +504,9 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
   });
   it('el prompt: las piezas se enumeran con nombre y precio, y un TIPO de pieza sin precisar no se agrega al pedido', () => {
     const p: string = B['BM_PROMPT_VOZ'];
-    expect(p).toMatch(/cada una va con su NOMBRE y su PRECIO/);
-    expect(p).toMatch(/sin precisar cuál, NO la agregues/);
+    expect(p).toMatch(/cada uno va con su NOMBRE y su PRECIO/);
+    expect(p).toMatch(/sin precisar cuál, NO lo agregues/);
+    expect(p).not.toMatch(/\bpiezas?\b/i);   // PR-2 (02/12/2026): «piezas» no aparece en el prompt
   });
   it('«Conversar con el modelo» reintenta una vez si Gemini falla o tarda (humo de Silvana: «Tuve un inconveniente» en un saludo corriente), en los dos flujos versionados', async () => {
     const { readFileSync } = await import('node:fs');
@@ -542,14 +543,14 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
     it('«quiero un aire»: el modelo propone el de 12 BTU y NO se agrega; el texto lista las opciones con precio', () => {
       const r = turno('Quiero un aire', ['aire-12']);
       expect(r.lineas).toEqual([]);
-      expect(r.texto).toMatch(/AIRE TCL 12 BTU a Bs 3\.410/);
-      expect(r.texto).toMatch(/AIRE TCL 18 BTU a Bs 4\.935/);
+      expect(r.texto).toMatch(/• AIRE TCL 12 BTU — Bs 3\.410/);   // PR-2: una viñeta por modelo (antes «… a Bs 3.410, … a Bs 4.935» en un párrafo corrido)
+      expect(r.texto).toMatch(/• AIRE TCL 18 BTU — Bs 4\.935/);
     });
     it('«de 18 BTU» tras un pedido vacío: NO termina en el de 12 BTU, ni en uno de los dos de 18 (son ambiguos)', () => {
       for (const propone of [['aire-12'], ['aire-18'], ['aire-18-inv']]) {
         const r = turno('de 18 BTU', propone);
         expect(r.lineas.map((l: { id: string }) => l.id)).toEqual([]);
-        expect(r.texto).toMatch(/AIRE TCL 18 BTU a Bs 4\.935/);
+        expect(r.texto).toMatch(/• AIRE TCL 18 BTU — Bs 4\.935/);
         expect(r.texto).not.toMatch(/12 BTU/);
       }
     });

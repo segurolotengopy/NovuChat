@@ -254,13 +254,13 @@ describe('(p) la nota: más de 500 puntos se recorta Y se avisa; por plantilla, 
 });
 
 // ===================================================================================== «Hay más piezas relacionadas»
-describe('la remisión «Hay más piezas relacionadas con su consulta» se completa con la lista de categorías y, solo la primera vez, el botón', () => {
+describe('la remisión «Hay más modelos relacionados con su consulta» se completa con la lista de categorías (o, si lo consultado es de un solo rubro, con la lista de ese rubro: PR-2) y, solo la primera vez, el botón', () => {
   for (const usted of [false, true]) {
     it(`${usted ? 'usted' : 'tú'}: dos consultas con muchas coincidencias: la 1.ª lleva lista + botón; la 2.ª, lista sola`, () => {
       const m = abrir({ usted });
       const t1 = decir(m, 'quiero una samsung');
       const t2 = decir(m, 'quiero una samsung');
-      for (const t of [t1, t2]) { expect(todo(t)).toMatch(/Hay más piezas relacionadas con (?:su|tu) consulta/); expect(hayLista(t)).toBe(true); }
+      for (const t of [t1, t2]) { expect(todo(t)).toMatch(/Hay más modelos relacionados con (?:su|tu) consulta/); expect(hayLista(t)).toBe(true); }
       expect(conBotonAparte(t1)).toBe(true);
       expect(conBotonAparte(t2)).toBe(false);
     });
