@@ -65,7 +65,7 @@ describe('el toque de un botón de entrega lo decide el CÓDIGO, sin modelo', ()
     const m = crear(sinModo());
     hablar(m, ANA, mTexto('una billetera'));
     hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
-    const t1 = hablar(m, ANA, mTexto('Ana Pérez'));
+    const t1 = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));   // 01/12/2026: el recojo pide nombre, documento y celular
     expect(botonesDe(t1).map((b) => b.title)).toEqual(TITULOS);
     expect(t1.mensajes[0]!.cuerpo).toMatch(/Billetera de cuero/);
     expect(t1.mensajes[0]!.cuerpo).toMatch(/Retira: Ana Pérez/);
@@ -142,7 +142,7 @@ describe('NEGADO: lo que NO es un botón de entrega de este comercio no cambia n
 });
 
 describe('NUNCA se le pide escribir «pagar» (Andres, 23/11/2026), en ningún trato ni camino', () => {
-  const ENTREGA_LISTA = { modo: 'Retiro en tienda', nombre: 'Ana Pérez' };
+  const ENTREGA_LISTA = { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' };   // 01/12/2026: el recojo pide también documento y celular
   const todo = (t: ReturnType<typeof hablar>): string => [...t.mensajes.map((x) => x.cuerpo), ...t.mensajes.map((x) => J(x.payload))].join(' ');
   for (const usted of [false, true]) {
     const base = { tratamiento: usted ? 'usted' : 'tu' };

@@ -8,7 +8,7 @@
  * Mensajes por conversación: 0 agregados ni quitados.
  */
 import { describe, expect, it } from 'vitest';
-import { ANA, ARGENTINO, CATALOGO, catalogoOk, crear, hablar, mLista, modelo, modeloSano, mTexto, mToque, type Opciones } from './mundo';
+import { ANA, ARGENTINO, CATALOGO, catalogoOk, crear, hablar, mLista, modelo, modeloSano, mTexto, mToque, sembrarEntrega, type Opciones } from './mundo';
 
 type Mund = ReturnType<typeof crear>;
 type Turno = ReturnType<typeof hablar>;
@@ -22,7 +22,14 @@ const PROHIBIDO = /direcci[oó]n (exacta|de (entrega|env[ií]o))|su direcci[oó]
 
 const conEnvio = (o: Opciones): Mund => { const m = crear(o); hablar(m, ANA, mTexto('quiero una billetera')); hablar(m, ANA, mToque('entrega:envio', 'Envío')); return m; };
 const conCiudadPedida = (o: Opciones): Mund => { const m = conEnvio(o); hablar(m, ANA, mLista('dep:cb', 'Cochabamba')); return m; };
-const conNombreYCiPedidos = (o: Opciones): Mund => { const m = conCiudadPedida(o); hablar(m, ANA, mTexto('Cochabamba, oficina Zona Sur')); return m; };
+// 01/12/2026: el último paso pide también el celular; aquí ya está en la ficha para que estas pruebas sigan probando el nombre y la cédula.
+const conNombreYCiPedidos = (o: Opciones): Mund => {
+  const m = conCiudadPedida(o);
+  hablar(m, ANA, mTexto('Cochabamba, oficina Zona Sur'));
+  sembrarEntrega(m, ANA, { celular: '71234567' });
+  (m.sd['casabermejo'] as Record<string, { pide: string[] }>)[ANA]!.pide = ['nombre', 'documento'];
+  return m;
+};
 const sembrar = (m: Mund, f: Record<string, unknown>): void => { m.sd['casabermejo'] = { ...((m.sd['casabermejo'] as object) ?? {}), [ANA]: { ultimoMs: m.ahora() - 1000, carrito: [{ id: 'billetera-cuero', cantidad: 1, detalle: '' }], ...f } }; };
 
 describe('(e) el texto del modelo no puede pedir dirección, teléfono, ubicación ni flota', () => {
@@ -33,15 +40,15 @@ describe('(e) el texto del modelo no puede pedir dirección, teléfono, ubicaci�
       const t = hablar(m, ANA, mTexto('Cochabamba'));
       expect(cuerpos(t)).not.toMatch(PROHIBIDO);
       expect(cuerpos(t)).toMatch(/nombre completo/i);
-      expect(fichaDe(m).pide).toEqual(['nombre', 'documento']);
+      expect(fichaDe(m).pide).toEqual(['nombre', 'documento', 'celular']);   // 01/12/2026: el último paso pide los tres datos
     });
-    it(`NEGADO (retiro): «${texto}» no sale; sale la pregunta del nombre`, () => {
+    it(`NEGADO (retiro): «${texto}» no sale; sale la pregunta de los datos de quien retira`, () => {
       const m = crear({ modeloDice: modeloSano(() => ({}), texto) as Opciones['modeloDice'] });
       hablar(m, ANA, mTexto('quiero una billetera'));
       const t = hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
       const u = hablar(m, ANA, mTexto('hola'));
       expect(cuerpos(t) + cuerpos(u)).not.toMatch(/direcci[oó]n exacta|tel[eé]fono|flota|transporte/i);
-      expect(cuerpos(u)).toMatch(/a nombre de qui[eé]n/i);
+      expect(cuerpos(u)).toMatch(/Nombre completo[\s\S]*Número de CI[\s\S]*Número de celular/);   // 01/12/2026: antes «a nombre de quién»
     });
   }
   it('decisión del 26/11: en un paso de datos el texto del modelo NO sale, aunque no pida nada prohibido (sale la pregunta fija)', () => {
@@ -53,7 +60,7 @@ describe('(e) el texto del modelo no puede pedir dirección, teléfono, ubicaci�
 });
 
 describe('(d1) un `cierre: true` guardado no abre un cobro', () => {
-  const ficha = { entrega: { modo: 'Retiro en tienda', nombre: 'Ana Pérez' }, cierre: true, pide: [] };
+  const ficha = { entrega: { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' }, cierre: true, pide: [] };
   it('NEGADO: ficha con cierre:true y retiro completo + «hola» no emite QR', () => {
     const m = crear({ modeloDice: modeloSano() as Opciones['modeloDice'] });
     sembrar(m, ficha);

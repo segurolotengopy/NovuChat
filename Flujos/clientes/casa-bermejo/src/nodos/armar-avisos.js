@@ -56,7 +56,7 @@ const esPedido = aviso.tipo === 'pedido';
 const lineas = esPedido ? bmConNombres(aviso.lineas, c.vendibles) : [];
 const itemsTexto = esPedido ? vcLineaAviso(lineas) : avLimpio(aviso.motivo, 200) || 'consulta';
 const totalTexto = esPedido && Number.isSafeInteger(aviso.total) && aviso.total > 0 ? vcMonto(aviso.total, Array.isArray(aviso.lineas) && aviso.lineas[0] ? aviso.lineas[0].moneda : undefined) : '—';
-const entregaTexto = esPedido ? bmEntregaTexto(aviso.entrega) : 'sin pedido';
+const entregaTexto = esPedido ? bmEntregaTexto(aviso.entrega, true) : 'sin pedido';   // el aviso lleva también el celular de quien recoge (01/12/2026)
 const cotejoTexto = esPedido ? avLimpio(aviso.cotejo, 80) || 'sin comprobante aún' : 'sin comprobante aún';
 // El nombre y el WhatsApp del cliente VIAJAN SIEMPRE (reclamo de Andres, 22/11/2026): la plantilla de 10 variables los tiene propios; la de respaldo (4) los lleva empaquetados en {{3}}.
 const mensaje0 = !esPedido && aviso.mensaje ? avLimpio(String(aviso.mensaje).replace(/[«»]/g, ' '), 160) : '';

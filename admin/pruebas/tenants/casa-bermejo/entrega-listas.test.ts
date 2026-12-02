@@ -73,9 +73,10 @@ describe('LOS DATOS: las listas cerradas y los pasos, fijados', () => {
   });
   it('LA SECUENCIA DE PASOS ES UN DATO y queda fijada: retiro 1 paso, envío de Bolivia 3, envío de Argentina 4 (cada paso, la lista de datos que se piden juntos)', () => {
     expect(b('BM_PASOS_ENTREGA')).toEqual({
-      retiro: [['nombre']],
-      envio_BO: [['departamento'], ['ciudad', 'aclaracion'], ['nombre', 'documento']],
-      envio_AR: [['region'], ['provincia'], ['ciudad', 'aclaracion'], ['nombre', 'documento']],
+      // 01/12/2026 (decisión de Andres): el recojo y el envío piden nombre, documento y celular en el último paso (antes: retiro solo el nombre; envío nombre y documento)
+      retiro: [['nombre', 'documento', 'celular']],
+      envio_BO: [['departamento'], ['ciudad', 'aclaracion'], ['nombre', 'documento', 'celular']],
+      envio_AR: [['region'], ['provincia'], ['ciudad', 'aclaracion'], ['nombre', 'documento', 'celular']],
     });
   });
 });
@@ -86,8 +87,8 @@ describe('los pasos como DATO: cambiar la tabla cambia lo que se pide, sin tocar
     const P = b('bmPideDeEntrega');
     expect(P(BO, 'BO')).toEqual(['departamento']);
     expect(P({ ...BO, departamento: 'dep:lp' }, 'BO')).toEqual(['ciudad']);
-    expect(P({ ...BO, departamento: 'dep:lp', ciudad: 'La Paz' }, 'BO')).toEqual(['nombre', 'documento']);
-    expect(P({ ...BO, departamento: 'dep:lp', ciudad: 'La Paz', nombre: 'Ana Pérez' }, 'BO')).toEqual(['documento']);
+    expect(P({ ...BO, departamento: 'dep:lp', ciudad: 'La Paz' }, 'BO')).toEqual(['nombre', 'documento', 'celular']);
+    expect(P({ ...BO, departamento: 'dep:lp', ciudad: 'La Paz', nombre: 'Ana Pérez' }, 'BO')).toEqual(['documento', 'celular']);
   });
   it('JUNTAR pasos: con el departamento y la ciudad en UN solo paso se pide todo junto, y lo que ya está no se repregunta; la pregunta nombra los dos datos', () => {
     const tabla = { ...b('BM_PASOS_ENTREGA'), envio_BO: [['departamento', 'ciudad'], ['nombre', 'documento']] };
@@ -109,7 +110,7 @@ describe('los pasos como DATO: cambiar la tabla cambia lo que se pide, sin tocar
     expect(b('bmEntregaCompleta')(entrega, 'BO', sinCiudad)).toBe(true);
   });
   it('la aclaración es OPCIONAL: nunca falta, aunque su paso esté en la tabla', () => {
-    const e = { modo: 'envío', departamento: 'dep:lp', ciudad: 'La Paz', nombre: 'Ana Pérez', documento: '4412345' };
+    const e = { modo: 'envío', departamento: 'dep:lp', ciudad: 'La Paz', nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' };
     expect(b('bmEntregaFalta')(e, 'BO')).toEqual([]);
     expect(b('bmEntregaCompleta')(e, 'BO')).toBe(true);
   });
@@ -282,7 +283,7 @@ describe('el pedido que llega del SITIO con la entrega y los datos ya dados: sal
     const m = crear({ modeloDice: modelo('Con gusto.', { lineas: [] }), entregaPrevia: { modo: 'Envío', departamento: 'dep:cb', ciudad: 'Cochabamba' } });
     const t = hablar(m, ANA, mTexto(SITIO));
     expect(ficha(m).carrito).toHaveLength(1);
-    expect(ficha(m).pide).toEqual(['nombre', 'documento']);
+    expect(ficha(m).pide).toEqual(['nombre', 'documento', 'celular']);   // 01/12/2026: el último paso pide también el celular
     expect(cuerpos(t)).toMatch(/nombre completo/i);
     expect(interactivo(t).type).not.toBe('list');
     expect(confirmaDe(t)).toBeUndefined();
@@ -346,11 +347,11 @@ describe('«Corregir datos» permite cambiar el modo y vuelve al primer paso', (
     const m = conEnvio();
     completarEnvio(m, ANA);
     const t = hablar(m, ANA, mToque('pedido:corregir', 'Corregir datos'));
-    expect(ficha(m).entrega).toMatchObject({ modo: 'Envío', departamento: '', ciudad: '', nombre: '', documento: '', aclaracion: '' });
+    expect(ficha(m).entrega).toMatchObject({ modo: 'Envío', departamento: '', ciudad: '', nombre: '', documento: '', celular: '', aclaracion: '' });
     expect(interactivo(t).type).toBe('list');
     const t2 = hablar(m, ANA, mTexto('mejor recojo en tienda'));
     expect(ficha(m).entrega['modo']).toBe('Retiro en tienda');
-    expect(ficha(m).pide).toEqual(['nombre']);
+    expect(ficha(m).pide).toEqual(['nombre', 'documento', 'celular']);   // 01/12/2026: el recojo pide los tres datos (antes solo el nombre)
     expect(cuerpos(t2)).toMatch(/nombre/i);
   });
 });
@@ -373,18 +374,18 @@ describe('RECOJO: el nombre → el resumen con la dirección de la tienda y «Ve
     const m = crear(sano({ base: TIENDA }));
     hablar(m, ANA, mTexto('quiero una billetera'));
     hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
-    const t = hablar(m, ANA, mTexto('Ana Pérez'));
+    const t = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
     expect(cuerpos(t)).toContain('Retira en: Calle Sucre 12');
     expect(cuerpos(t)).toContain('Ver ubicación: ' + MAPA);
     expect(t.mensajes).toHaveLength(1);
     expect(hayQr(hablar(m, ANA, mToque(confirmaDe(t)!, 'Confirmar pedido')))).toBe(true);
   });
-  it('NEGADO: el recojo NO pide departamento, ciudad, cédula ni aclaración, y llega al QR sin esos datos', () => {
+  it('NEGADO: el recojo NO pide departamento, ciudad ni aclaración (pide nombre, CI y celular, 01/12/2026), y llega al QR sin esos datos', () => {
     const m = crear(sano());
     hablar(m, ANA, mTexto('quiero una billetera'));
     const t1 = hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
     expect(cuerpos(t1)).not.toMatch(/departamento|ciudad|c[eé]dula|carnet|aclaraci[oó]n/i);
-    const t = hablar(m, ANA, mTexto('Ana Pérez'));
+    const t = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
     expect(hayQr(hablar(m, ANA, mToque(confirmaDe(t)!, 'Confirmar pedido')))).toBe(true);
   });
   it('NEGADO: sin mapa válido de la tienda no hay botón «Ver ubicación» (nada inventado)', () => {
@@ -405,7 +406,7 @@ describe('MENSAJES por conversación (cada uno cuesta 0,0113 USD): el neto del a
   const turnos = (m: Mund, tel: string, pasos: unknown[]): number[] => pasos.map((p) => hablar(m, tel, p as never).mensajes.length);
   it('envío de Bolivia con todos los datos en el mensaje que corresponde: 1 + 1 + 1 + 1 + 1 + 2 (QR) = 7', () => {
     const m = crear(sano());
-    const n = turnos(m, ANA, [mTexto('quiero una billetera'), mToque('entrega:envio', 'Envío'), mLista('dep:cb', 'Cochabamba'), mTexto('Cochabamba, oficina Zona Sur'), mTexto('Ana Pérez 4412345')]);
+    const n = turnos(m, ANA, [mTexto('quiero una billetera'), mToque('entrega:envio', 'Envío'), mLista('dep:cb', 'Cochabamba'), mTexto('Cochabamba, oficina Zona Sur'), mTexto('Ana Pérez 4412345 71234567')]);
     expect(n).toEqual([1, 1, 1, 1, 1]);
     const q = hablar(m, ANA, mToque(confirmaDe(hablar(m, ANA, mTexto('hola')))!, 'Confirmar pedido'));
     expect(q.mensajes).toHaveLength(2);
@@ -417,7 +418,7 @@ describe('MENSAJES por conversación (cada uno cuesta 0,0113 USD): el neto del a
   });
   it('envío de Argentina: 1 + 1 + 1 + 1 + 1 + 1 + 1 (el pedido anotado) = 7', () => {
     const m = crear(sano({ catalogo: catAr() }));
-    const n = turnos(m, ARGENTINO, [mTexto('quiero una billetera'), mToque('entrega:envio', 'Envío'), mLista('reg:centro', 'Centro'), mLista('prov:ar-x', 'Córdoba'), mTexto('Córdoba'), mTexto('Ana Pérez 30123456')]);
+    const n = turnos(m, ARGENTINO, [mTexto('quiero una billetera'), mToque('entrega:envio', 'Envío'), mLista('reg:centro', 'Centro'), mLista('prov:ar-x', 'Córdoba'), mTexto('Córdoba'), mTexto('Ana Pérez 30123456 ' + ['11', '5555', '0101'].join(''))]);
     expect(n).toEqual([1, 1, 1, 1, 1, 1]);
     const t = hablar(m, ARGENTINO, mTexto('hola'));
     const q = hablar(m, ARGENTINO, mToque(confirmaDe(t)!, 'Confirmar pedido'));
@@ -436,7 +437,7 @@ describe('NEGADO: nada de dirección, teléfono, ubicación compartida ni flota 
     completarEnvio(m, ANA);
     const a = conEnvioAr();
     completarEnvio(a, ARGENTINO, 'AR');
-    for (const e of [ficha(m).entrega, ficha(a, ARGENTINO).entrega]) expect(Object.keys(e).sort()).toEqual(['aclaracion', 'ciudad', 'departamento', 'documento', 'modo', 'nombre', 'provincia', 'region']);
+    for (const e of [ficha(m).entrega, ficha(a, ARGENTINO).entrega]) expect(Object.keys(e).sort()).toEqual(['aclaracion', 'celular', 'ciudad', 'departamento', 'documento', 'modo', 'nombre', 'provincia', 'region']);   // 01/12/2026: + celular
   });
   it('un envío sembrado con la forma vieja (dirección, flota, CP) se rechaza en la prueba y, en producción, esos campos se descartan al leer la ficha', () => {
     const m = crear(sano());

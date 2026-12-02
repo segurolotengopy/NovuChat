@@ -43,7 +43,7 @@ function conPedidoAnterior(): Mund {
   const m = nuevo();
   hablar(m, ANA, mTexto(CARRITO_C));
   hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
-  const r = hablar(m, ANA, mTexto('Ana Pérez'));
+  const r = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
   hablar(m, ANA, mToque(idBoton(r), 'Confirmar pedido'));
   m.dobles['Traer configuración'] = () => panelConQr(2975);
   return m;
@@ -185,12 +185,12 @@ function resumenConFichaDeEnvio(modo: 'retiro' | 'envio', extra: Opciones = {}):
   hablar(m, ANA, mTexto(CARRITO_C));
   if (modo === 'retiro') {
     let t = hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
-    if (idBoton(t) === '') t = hablar(m, ANA, mTexto('Ana Pérez'));
+    if (idBoton(t) === '') t = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
     return { m, resumen: t };
   }
   hablar(m, ANA, mToque('entrega:envio', 'Envío'));
   let t = hablar(m, ANA, mTexto('La Paz, envio por flota Zona Sur'));
-  if (idBoton(t) === '') t = hablar(m, ANA, mTexto('Ana Pérez 4412345'));
+  if (idBoton(t) === '') t = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
   return { m, resumen: t };
 }
 

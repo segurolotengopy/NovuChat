@@ -10,7 +10,7 @@
 //   - el cobro es REAL (el QR del comercio; el dinero va a su cuenta): jamás se dice «pago acreditado», «verificado» ni «recibimos tu pago»;
 //   - lo redactado por el modelo pasa por `cmRevisarRedaccion` y por la revisión de voz, montos y emojis; si falla, sale un texto fijo;
 //   - solo se ofrece lo que se cumple: ante un error, una consulta sin respuesta, una pieza sin precio o un pedido por volumen, lo único que se ofrece es pasar con recepción (aviso al comercio MÁS el botón).
-// CI/DNI del envío: va a la entrega y al pedido del servidor (decisión del 20/11/2026), nunca a la memoria de la charla (`bmParaMemoria` lo enmascara). El NIT no se guarda en ninguna parte.
+// CI/DNI y celular de quien recoge (envío y recojo, decisión del 01/12/2026; antes el CI solo en el envío): van a la entrega y al pedido del servidor, nunca a la memoria de la charla (`bmParaMemoria` los enmascara). El NIT no se guarda en ninguna parte.
 
 // -----------------------------------------------------------------------------
 // Lo que la consola entrega (`configuracionFlujo`): catálogo, cobro y venta
@@ -105,6 +105,8 @@ function bmMezclarEntrega(antes, nueva, modos) {
   // El documento (cédula o DNI) no pasa por el enmascarado de la memoria: va al pedido, no a la charla.
   const documento = typeof n.documento === 'string' ? n.documento.replace(/[^0-9A-Za-z-]/g, '').slice(0, 15) : '';
   if (documento.length >= 5) salida.documento = documento;
+  const celular = typeof n.celular === 'string' ? n.celular.replace(/\D/g, '').slice(0, 15) : '';
+  if (celular.length >= 8) salida.celular = celular;
   // La ciudad y la aclaración se guardan TAL CUAL las escribió el cliente (sin enmascarar: una cifra de una referencia no es un documento); las listas, solo con un id de la lista (`bmEntregaDeFicha` lo vuelve a comprobar).
   // (un número largo —un documento, un teléfono, un NIT— nunca entra a un texto libre, ni aunque llegue hasta aquí)
   const sinNumeroLargo = (s) => (/\d[\d .-]{4,}\d/.test(s) ? '' : s);
@@ -150,7 +152,7 @@ function bmOfreceBotonesDeEntrega(nPiezas, entrega, mercado, modos, qrAbierto) {
 //      de 60 caracteres o menos y de 1 a 5 palabras (1 basta para el retiro; el envío pide 2 o más), y cada palabra tiene que figurar en lo que escribió el cliente (el modelo no inventa un nombre).
 //   C. Una CONSULTA (pregunta con «?», interrogativo o verbo de consulta al inicio, o una de las palabras de consulta: dirección, horario, precio…) NUNCA es un dato: no cambia el modo ni captura nada. Se responde o se deriva.
 //   D. Los datos del ENVÍO (26/11/2026) se piden UNO POR PASO, en el orden de `BM_PASOS_ENTREGA` (un dato): el departamento o la provincia SOLO por lista; la ciudad y la aclaración opcional, en texto guardado TAL CUAL (validación mínima: no vacío, no consulta, no palabra de control, largo razonable); el nombre completo y la cédula o el DNI, con sus reglas.
-//      No hay listas de ciudades ni de flotas, ni se adivina nada de un texto libre. Dirección exacta, teléfono, ubicación compartida y empresa de transporte NO se piden.
+//      No hay listas de ciudades ni de flotas, ni se adivina nada de un texto libre. Dirección exacta, ubicación compartida y empresa de transporte NO se piden (el celular de quien recoge SÍ, desde el 01/12/2026).
 // -----------------------------------------------------------------------------
 const BM_ID_CORREGIR = 'pedido:corregir';
 const BM_TITULO_CORREGIR = 'Corregir datos';
@@ -316,13 +318,9 @@ function bmNombreValido(valor, textoCliente, minPalabras, vendibles) {
       const antes = bmQuitarEntradas(libre(nws.slice(0, i)), BM_NOMBRE_ENTRADAS, false);
       const despues = bmQuitarEntradas(libre(nws.slice(i + crudas.length)), BM_NOMBRE_COLAS, false);
       if (antes.length > 0 || despues.length > 0) continue;
-      // Mayúsculas: cada palabra (salvo partículas) con inicial mayúscula, o todo en minúsculas; un nombre de UNA sola palabra lleva mayúscula inicial.
+      // Mayúsculas (01/12/2026): un nombre de varias palabras vale con cualquier mezcla («Paola monje», «paola monje»; se guarda con inicial mayúscula en cada una); un nombre de UNA sola palabra lleva mayúscula inicial.
       const tramo = ws.slice(i, i + crudas.length);
-      const cap = (x) => x.charAt(0) !== x.charAt(0).toLowerCase();
-      const importantes = tramo.filter((x) => !BM_NOMBRE_PARTICULAS.has(bmNorm(x)));
-      const todasCap = importantes.every(cap);
-      const ningunaCap = importantes.every((x) => !cap(x));
-      if (crudas.length === 1 ? !todasCap : !(todasCap || ningunaCap)) continue;
+      if (crudas.length === 1 && tramo[0].charAt(0) === tramo[0].charAt(0).toLowerCase()) continue;
       return t;
     }
   }
@@ -332,7 +330,7 @@ const BM_RE_CALIFICA_NUMERO = /\b(?:tel[eé]fono|tel|celular|cel|whatsapp|nit|bs
 // El CI (o DNI): una cifra de 5 a 13 dígitos; nunca un celular (8 dígitos que empiezan con 6 o 7) sin la palabra «CI»; nunca con «teléfono», «NIT», «Bs»… antes.
 // Devuelve { valor, rotulado }: `rotulado` es que el cliente lo escribió con su rótulo («CI 4412345», «el DNI es…»). Una cifra SIN rótulo solo vale si el asistente pidió el CI (`aceptaSuelto`): «10500» o «591712345» sin rótulo y sin pregunta no son un CI,
 // y una cifra sin rótulo NUNCA cuenta como «reconocido» (no desvía un `quiereHablar` del modelo).
-function bmCiDelTextoDet(texto, aceptaSuelto) {
+function bmCiDelTextoDet(texto, aceptaSuelto, mercado) {
   const crudo = String(texto === undefined || texto === null ? '' : texto);
   const largo = (s) => { const d = s.replace(/\D/g, ''); return d.length >= 5 && d.length <= 13; };
   // El documento puede traer letras: una extensión delante («LP4412345») o un complemento detrás («4412345-1A»). Se guarda COMPLETO, tal cual; el largo (5 a 13) se cuenta sobre las cifras.
@@ -342,7 +340,7 @@ function bmCiDelTextoDet(texto, aceptaSuelto) {
   // Una pieza del mensaje (separada por espacios) con forma de documento: [letras] cifras [-complemento].
   const re = /(?<![\dA-Za-z.-])(?:[A-Za-z]{1,3}-?)?\d[\d.-]{3,14}\d(?:-?[A-Za-z]{1,2})?(?![\dA-Za-z.-])/g;
   let m;
-  while ((m = re.exec(crudo)) !== null) { if (largo(m[0]) && (/[A-Za-z]/.test(m[0]) || !/^[67]\d{7}$/.test(m[0].replace(/\D/g, '')))) return { valor: m[0], rotulado: false }; }
+  while ((m = re.exec(crudo)) !== null) { if (largo(m[0]) && (/[A-Za-z]/.test(m[0]) || mercado === 'AR' || !/^[67]\d{7}$/.test(m[0].replace(/\D/g, '')))) return { valor: m[0], rotulado: false }; }
   return { valor: '', rotulado: false };
 }
 function bmCiDelTexto(texto, aceptaSuelto) { return bmCiDelTextoDet(texto, aceptaSuelto).valor; }
@@ -380,29 +378,36 @@ function bmEntregaDeTurno(nueva, antes, texto, modos, estado) {
   const pidioNombre = st.esperaNombre === true || enDatos;
   const nombreAbierto = a.nombre === '' || (envio && a.nombre.split(' ').filter((w) => w !== '').length < 2);
   // El documento (cédula o DNI) se lee ANTES que el nombre: en un paso de dos datos («Ana Pérez 4412345», «4412345 Ana Pérez», «Ana Pérez, CI 4412345») el documento es el tramo con forma de número y el nombre es el resto.
-  const pidioDoc = st.esperaDocumento === true;
-  const dd = envio ? bmCiDelTextoDet(crudo, pidioDoc) : { valor: '', rotulado: false };
+  const pidioDoc = st.esperaDocumento === true || enDatos;
+  // El CELULAR (01/12/2026) se lee por código (`utExtraerCelular`, por mercado) y SE QUITA del texto antes de leer el documento y el nombre: «Paola Monje 3826358 cel 71234567» da los tres datos en un turno, también con rótulos, comas o saltos de línea.
+  const cel = utExtraerCelular(crudo, st.mercado);
+  const limpio = cel.resto;
+  const dd = modo !== '' ? bmCiDelTextoDet(limpio, pidioDoc, st.mercado) : { valor: '', rotulado: false };
   let nombre = '';
   if (pidioNombre && nombreAbierto && modo !== '') {
     const min = bmEsRetiro(modo) ? 1 : 2;
-    nombre = bmNombreValido(m.nombre, crudo, min, st.vendibles);
-    // Sin lo que devolvió el modelo, el nombre es EL RESTO del mensaje una vez quitado el tramo numérico y su rótulo (se valida igual: tramo contiguo, sin cortesías ni intenciones).
-    if (nombre === '' && dd.valor !== '') {
-      const resto = crudo.replace(/\b(?:c\.?i\.?|dni|carnet(?: de identidad)?|c[eé]dula(?: de identidad)?)\b/gi, ' ').replace(dd.valor, ' ').replace(/[\s,;:.-]+/g, ' ').trim();
+    nombre = bmNombreValido(m.nombre, limpio, min, st.vendibles);
+    // Sin lo que devolvió el modelo, el nombre es EL RESTO del mensaje una vez quitados el celular, el tramo numérico y su rótulo (se valida igual: tramo contiguo, sin cortesías ni intenciones).
+    if (nombre === '' && (dd.valor !== '' || cel.valor !== '')) {
+      const resto = limpio.replace(/\b(?:c\.?i\.?|dni|carnet(?: de identidad)?|c[eé]dula(?: de identidad)?)\b/gi, ' ').replace(dd.valor, ' ').replace(/[\s,;:.-]+/g, ' ').trim();
       nombre = bmNombreValido(resto, resto, min, st.vendibles);
-      // Lo que sobra de una frase («mi carnet es 4412345» deja «mi es») solo es un nombre si TODAS sus palabras empiezan con mayúscula (salvo partículas): lo que no, es resto de la frase del documento.
-      if (nombre !== '' && !nombre.split(' ').every((w) => BM_NOMBRE_PARTICULAS.has(bmNorm(w)) || w.charAt(0) !== w.charAt(0).toLowerCase())) nombre = '';
+      // Lo que sobra de una frase («mi carnet es 4412345» deja «mi es») no es un nombre: una palabra de esa frase lo descarta (las minúsculas ya no: «paola monje» vale).
+      if (nombre !== '' && nombre.split(' ').some((w) => /^(?:mi|mis|es|son|su|tu|nro|numero|num)$/.test(bmNorm(w)))) nombre = '';
     }
   }
-  if (nombre !== '' && nombre !== a.nombre) n.nombre = nombre;
-  if (envio) {
-    // El documento (cédula o DNI): con su rótulo en cualquier momento, o suelto solo si el código lo pidió. Lo ya capturado solo se sobrescribe si se pidió o el cliente lo rotula.
+  if (nombre !== '' && utCapitalizarNombre(nombre) !== a.nombre) n.nombre = utCapitalizarNombre(nombre);
+  if (modo !== '') {
+    // El documento (cédula o DNI), en el envío y en el retiro: con su rótulo en cualquier momento, o suelto solo si el código lo pidió. Lo ya capturado solo se sobrescribe si se pidió o el cliente lo rotula.
     if (dd.valor !== '') {
       if (dd.valor !== a.documento && (a.documento === '' || pidioDoc || dd.rotulado)) { n.documento = dd.valor; if (dd.rotulado) porCodigo = true; }
     } else if (a.documento === '' && pidioDoc) {
       const dm = bmCiDelTexto(typeof m.documento === 'string' ? m.documento : '', true);
       if (dm !== '' && bmNorm(crudo).replace(/ /g, '').includes(dm.replace(/\D/g, ''))) n.documento = dm;
     }
+    // El celular: con su rótulo en cualquier momento, o suelto solo mientras el código pide los datos de quien recoge. Lo ya capturado solo se sobrescribe si se pidió o el cliente lo rotula.
+    if (cel.valor !== '' && cel.valor !== a.celular && (cel.rotulado || pidioDoc || pidioNombre || st.esperaCelular === true) && (a.celular === '' || st.esperaCelular === true || cel.rotulado)) { n.celular = cel.valor; porCodigo = true; }
+  }
+  if (envio) {
     // Las listas: solo por el nombre exacto de una opción, y solo si el código la pidió.
     if (st.esperaDepartamento === true && a.departamento === '') { const id = bmIdPorNombreExacto('departamento', crudo); if (id !== '') { n.departamento = id; porCodigo = true; } }
     if (st.esperaRegion === true && a.region === '') { const id = bmIdPorNombreExacto('region', crudo); if (id !== '') { n.region = id; porCodigo = true; } }
@@ -433,6 +438,7 @@ const BM_RE_DATO_PEDIDO = {
   provincia: /\bprovincia\b/,
   aclaracion: /\baclaracion\b/,
   documento: /\b(?:carnet|ci|dni|cedula|documento)\b/,
+  celular: /\b(?:celular|cel)\b/,
 };
 const BM_RE_VERBO_PEDIR = /\b(?:indi\w*|dim\w*|dame|damelo|pas\w+|escrib\w*|necesit\w*|falta\w*|cual|podr\w+|puedes|puede|favor|comparte\w*|envi\w+|mand\w+|quisiera saber|elij\w*|seleccion\w*|desea|toque|toca)\b/;
 function bmPidioDato(textoAsistente, clase) {
@@ -549,14 +555,14 @@ function bmMontosDelSitioDifieren(texto, vendibles) {
 const BM_TEXTO_PRECIOS_DISTINTOS = 'Los precios de ese mensaje no coinciden con los del catálogo de hoy: vale el total real del resumen.';
 // LA SECUENCIA DE PASOS DE LA ENTREGA, COMO DATO (Principal, 26/11/2026). Es una lista ORDENADA de pasos y cada paso es la lista de datos que se piden JUNTOS en un mismo mensaje; la lógica (`bmPasoActual`, `bmPideDeEntrega`, `bmEntregaFalta`, `bmPreguntaDelPaso`) solo la recorre.
 // Juntar dos pasos (nombre y cédula en uno) o cambiar el orden es cambiar esta tabla; reemplazar los pasos por un formulario de WhatsApp (Flows, a estudio) también. Lo que Andres decidió (26/11/2026):
-//   RECOJO: el nombre de quien retira (1 paso).   ENVÍO (Bolivia, 3 pasos): departamento (lista de 9) → UN mensaje con la ciudad y, si quiere, una aclaración → UN mensaje con el nombre completo y la cédula de quien recoge el envío en la flota.
+//   RECOJO: nombre, documento y celular de quien retira (1 paso; 01/12/2026).   ENVÍO (Bolivia, 3 pasos): departamento (lista de 9) → UN mensaje con la ciudad y, si quiere, una aclaración → UN mensaje con el nombre completo, la cédula y el celular de quien recoge el envío en la flota.
 //   ENVÍO (Argentina, 4 pasos): región (lista de 5) → provincia (lista de su región) → ciudad y aclaración opcional → nombre completo y DNI.
 // En un paso de dos datos, si el cliente manda solo uno se guarda ese y se repregunta SOLO el que falta (por `pide`). La `aclaracion` es OPCIONAL: nunca «falta»; se acepta en el mismo mensaje que la ciudad.
-// QUEDAN FUERA y no se piden ni se guardan: dirección exacta, teléfono de contacto, ubicación compartida y empresa de transporte (la flota la define la tienda).
+// QUEDAN FUERA y no se piden ni se guardan: dirección exacta, ubicación compartida y empresa de transporte (la flota la define la tienda). El celular de quien recoge SÍ se pide (01/12/2026).
 const BM_PASOS_ENTREGA = {
-  retiro: [['nombre']],
-  envio_BO: [['departamento'], ['ciudad', 'aclaracion'], ['nombre', 'documento']],
-  envio_AR: [['region'], ['provincia'], ['ciudad', 'aclaracion'], ['nombre', 'documento']],
+  retiro: [['nombre', 'documento', 'celular']],
+  envio_BO: [['departamento'], ['ciudad', 'aclaracion'], ['nombre', 'documento', 'celular']],
+  envio_AR: [['region'], ['provincia'], ['ciudad', 'aclaracion'], ['nombre', 'documento', 'celular']],
 };
 // Los pasos del modo y del país (`tabla` opcional: una prueba la reemplaza para demostrar que la lógica no cambia).
 function bmPasosDe(modo, mercado, tabla) {
@@ -574,6 +580,7 @@ function bmDatoFalta(dato, x, mercado) {
 function bmEtiquetaDeDato(dato, x, mercado) {
   if (dato === 'nombre') return bmEsRetiro(x.modo) ? 'a nombre de quién retira' : 'nombre completo';
   if (dato === 'documento') return mercado === 'AR' ? 'DNI' : 'carnet de identidad (CI)';
+  if (dato === 'celular') return 'número de celular';
   return { departamento: 'departamento', region: 'región', provincia: 'provincia', ciudad: 'ciudad de destino', aclaracion: 'aclaración (opcional)' }[dato] || dato;
 }
 // El primer paso con algo por pedir: { paso (todos sus datos), faltan (los que faltan de él) }, o null si no queda nada. Sin modo no hay pasos.
@@ -624,9 +631,15 @@ function bmPreguntaDelPaso(entrega, mercado, tabla, usted) {
   if (!p) return '';
   const x = bmEntregaDeFicha(entrega);
   const datos = p.paso.filter((d) => p.faltan.includes(d) || (d === 'aclaracion' && x.aclaracion === '' && p.faltan.includes('ciudad')));
-  // Nombre y documento JUNTOS: una sola pregunta.
-  if (datos.includes('nombre') && datos.includes('documento')) {
-    return (usted !== false ? 'Indíqueme' : 'Indícame') + ' el nombre completo y el número de ' + (mercado === 'AR' ? 'DNI' : 'cédula de identidad (CI)') + ' de quien recoge el envío en la flota.';
+  // Nombre completo, documento y celular de quien recoge (decisión de Andres, 01/12/2026; envío y recojo): UNA sola pregunta. Con los tres por pedir, la lista en viñetas; si ya hay alguno, «Ya anoté…» y se pide SOLO lo que falta.
+  const quien = datos.filter((d) => d === 'nombre' || d === 'documento' || d === 'celular');
+  if (quien.length > 0) {
+    const doc = mercado === 'AR' ? 'DNI' : 'CI';
+    const frase = { nombre: 'nombre completo', documento: 'número de ' + doc, celular: 'número de celular' };
+    if (quien.length === 3) return 'Para coordinar la entrega, por favor ' + (usted !== false ? 'indíqueme' : 'pásame') + ' estos 3 datos de la persona que va a recoger el pedido 📝:\n• Nombre completo\n• Número de ' + doc + '\n• Número de celular';
+    const otros = [x.documento !== '' ? doc + ': ' + x.documento : '', x.celular !== '' ? 'celular: ' + x.celular : ''].filter((s) => s !== '').join(', ');
+    const hay = ((x.nombre !== '' ? 'a ' + x.nombre : '') + (otros !== '' ? ' (' + otros + ')' : '')).trim();
+    return (hay !== '' ? 'Ya anoté ' + hay + ' 👍\n' : '') + (quien.length === 1 ? 'Solo me falta un dato para completar el registro: ¿cuál es su ' + frase[quien[0]] + '?' + (quien[0] === 'celular' ? ' 📱' : '') : 'Solo me faltan estos ' + quien.length + ' datos para completar el registro: ' + quien.map((d) => frase[d]).join(' y ') + '.');
   }
   return datos.map((d) => bmPreguntaDeDato(d, x, mercado, usted)).filter((s) => s !== '').join(' ');
 }
@@ -645,8 +658,10 @@ function bmLugarDeEntrega(x, mercado) {
 }
 function bmDireccionPedido(e, mercado) {
   const x = bmEntregaDeFicha(e);
-  const partes = bmEsRetiro(x.modo) ? ['Retira ' + x.nombre] : [x.nombre, (mercado === 'AR' ? 'DNI ' : 'CI ') + x.documento, bmLugarDeEntrega(x, mercado), x.ciudad, x.aclaracion];
-  return partes.filter((p) => p !== '' && !/^(CI|DNI) $/.test(p)).join(', ').slice(0, 200);
+  // El celular (01/12/2026) viaja al pedido de la Consola junto al documento, en el envío y en el retiro; `pqrEntrega` común solo lleva tipo y dirección.
+  const quien = [(mercado === 'AR' ? 'DNI ' : 'CI ') + x.documento, 'Cel ' + x.celular];
+  const partes = bmEsRetiro(x.modo) ? ['Retira ' + x.nombre].concat(quien) : [x.nombre].concat(quien, [bmLugarDeEntrega(x, mercado), x.ciudad, x.aclaracion]);
+  return partes.filter((p) => p !== '' && !/^(CI|DNI|Cel) $/.test(p)).join(', ').slice(0, 200);
 }
 // Los DATOS que el cliente ve antes del QR (resumen del pedido listo): el modo, el nombre y, en el envío, el destino, el documento y la aclaración. Solo lo capturado.
 function bmDatosResumen(e, mercado, direccionTienda, mapaTienda) {
@@ -654,6 +669,8 @@ function bmDatosResumen(e, mercado, direccionTienda, mapaTienda) {
   const l = [];
   if (x.modo !== '') l.push('• Entrega: ' + x.modo);
   if (x.nombre !== '') l.push('• ' + (bmEsRetiro(x.modo) ? 'Retira: ' : 'Recoge el envío: ') + x.nombre);
+  if (x.documento !== '') l.push('• ' + (mercado === 'AR' ? 'DNI: ' : 'CI: ') + x.documento);
+  if (x.celular !== '') l.push('• Celular: ' + x.celular);
   // R54: con el RETIRO en tienda el resumen trae la dirección de la tienda y su «Ver ubicación» (el dato del comercio; sin dato, nada inventado).
   if (bmEsRetiro(x.modo) && typeof direccionTienda === 'string' && direccionTienda.trim() !== '') l.push('• Retira en: ' + direccionTienda.trim());
   if (bmEsRetiro(x.modo) && typeof mapaTienda === 'string' && mapaTienda !== '') l.push('• Ver ubicación: ' + mapaTienda);
@@ -663,20 +680,24 @@ function bmDatosResumen(e, mercado, direccionTienda, mapaTienda) {
       if (x.provincia !== '') l.push('• Provincia: ' + bmTituloDeId(x.provincia));
     } else if (x.departamento !== '') l.push('• Departamento: ' + bmTituloDeId(x.departamento));
     if (x.ciudad !== '') l.push('• Ciudad: ' + x.ciudad);
-    if (x.documento !== '') l.push('• ' + (mercado === 'AR' ? 'DNI: ' : 'CI: ') + x.documento);
     if (x.aclaracion !== '') l.push('• Aclaración: ' + x.aclaracion);
   }
   return l.length ? 'Datos de entrega:\n' + l.join('\n') : '';
 }
 // El documento (CI o DNI) en un texto que se REPORTA: sus cifras salen como «[CI]» aunque estén escritas con separadores («4.412.345», «4 412 345», «4-412-345»).
 function bmEnmascararDocumento(texto, documento) {
-  const digitos = String(documento === undefined || documento === null ? '' : documento).replace(/\D/g, '');
-  if (digitos.length < 5) return String(texto);
-  return String(texto).replace(new RegExp(digitos.split('').join('[\\s.-]?'), 'g'), '[CI]');
+  return utEnmascararNumero(texto, documento, '[CI]');
 }
-function bmEntregaTexto(e) {
+// El documento y el celular de la entrega en un texto que se REPORTA (registros y eventos): salen como «[CI]» y «[CEL]».
+function bmEnmascararContacto(texto, entrega) {
+  const x = bmEntregaDeFicha(entrega);
+  return utEnmascararNumero(bmEnmascararDocumento(texto, x.documento), x.celular, '[CEL]');
+}
+// `conCelular`: solo el AVISO al comercio lleva el celular de quien recoge (01/12/2026); el «Entrega:» que ve el cliente queda como estaba.
+function bmEntregaTexto(e, conCelular) {
   const x = bmEntregaDeFicha(e);
-  const partes = (bmEsRetiro(x.modo) ? [x.modo, x.nombre] : [x.ciudad, bmTituloDeId(x.provincia !== '' ? x.provincia : x.departamento), x.modo, x.aclaracion, x.nombre]).filter((p) => p !== '');
+  const cel = conCelular === true && x.celular !== '' ? 'cel. ' + x.celular : '';
+  const partes = (bmEsRetiro(x.modo) ? [x.modo, x.nombre, cel] : [x.ciudad, bmTituloDeId(x.provincia !== '' ? x.provincia : x.departamento), x.modo, x.aclaracion, x.nombre, cel]).filter((p) => p !== '');
   return partes.length ? partes.join(' · ') : 'a coordinar';
 }
 // -----------------------------------------------------------------------------
@@ -891,7 +912,7 @@ const BM_PORCENTAJE = /\d\s?%/;
 // El texto del modelo, revisado: devuelve el texto listo o '' (entonces sale el fijo). Las promesas de aviso NUNCA se permiten aquí: el aviso a recepción lo anuncia el código, no el modelo.
 // FILTRO EN CÓDIGO (el prompt no es barrera): el texto del modelo NO puede PEDIRLE al cliente su dirección, su teléfono, su ubicación ni la flota o empresa de transporte (la flota la define la tienda y esos datos no se piden).
 // Se mira por ORACIÓN: la oración nombra el dato Y lo pide (con «?» o con un verbo de pedir). Describir («nuestra dirección es…») no es pedir. Si alguna oración lo pide, el texto entero no sale: sale la pregunta del paso vigente.
-const BM_RE_DATO_NO_SE_PIDE = /\b(?:su direccion|tu direccion|direccion exacta|direccion de (?:entrega|envio|domicilio|su casa|tu casa)|domicilio|telefono|celular|numero de contacto|numero de telefono|whatsapp de contacto|su ubicacion|tu ubicacion|ubicacion exacta|ubicacion actual|flota|flotas|transporte|empresa de transporte|encomienda|terminal de buses)\b/;
+const BM_RE_DATO_NO_SE_PIDE = /\b(?:su direccion|tu direccion|direccion exacta|direccion de (?:entrega|envio|domicilio|su casa|tu casa)|domicilio|telefono|numero de contacto|numero de telefono|whatsapp de contacto|su ubicacion|tu ubicacion|ubicacion exacta|ubicacion actual|flota|flotas|transporte|empresa de transporte|encomienda|terminal de buses)\b/;
 function bmPideDatoProhibido(texto) {
   return String(texto === undefined || texto === null ? '' : texto).split(/(?<=[.!?\n])\s+/).some((oracion) => {
     const n = bmNorm(oracion);
@@ -1837,7 +1858,7 @@ function bmResolverModelo(c) {
   // Una ficha VIVA del diseño anterior puede traer un `pide` que ya no corresponde al estado (p. ej. «ciudad» con el departamento sin elegir): solo vale lo que el estado de la entrega pide AHORA.
   const pideAhora = bmPideDeEntrega(f.entrega, c.mercado);
   const pideAntes = (Array.isArray(f.pide) ? f.pide : []).filter((d) => pideAhora.includes(d));
-  const estadoEntrega = { esperaNombre: pideAntes.includes('nombre'), esperaCiudad: pideAntes.includes('ciudad'), esperaDocumento: pideAntes.includes('documento'), esperaDepartamento: pideAntes.includes('departamento'), esperaRegion: pideAntes.includes('region'), esperaProvincia: pideAntes.includes('provincia'), esperaAclaracion: pideAntes.includes('aclaracion'), modoPedido: f.carrito.length > 0 && bmEntregaDeFicha(f.entrega).modo === '', mercado: c.mercado, vendibles: c.vendibles };
+  const estadoEntrega = { esperaNombre: pideAntes.includes('nombre'), esperaCiudad: pideAntes.includes('ciudad'), esperaDocumento: pideAntes.includes('documento'), esperaCelular: pideAntes.includes('celular'), esperaDepartamento: pideAntes.includes('departamento'), esperaRegion: pideAntes.includes('region'), esperaProvincia: pideAntes.includes('provincia'), esperaAclaracion: pideAntes.includes('aclaracion'), modoPedido: f.carrito.length > 0 && bmEntregaDeFicha(f.entrega).modo === '', mercado: c.mercado, vendibles: c.vendibles };
   const comp = bmEntregaDeTurno(j.entrega, f.entrega, p.textoCliente, c.modos, estadoEntrega);
   const entrega = bmMezclarEntrega(pedidoAparte && delSitio.length > 0 ? Object.assign(bmEntregaDeFicha(f.entrega), { modo: '' }) : f.entrega, comp.entrega, c.modos);   // F1: el pedido nuevo conserva nombre, documento y ciudad pero NO el modo del anterior (igual que el webhook del carrito)
   // El «pagar» escrito (y el cierre guardado) solo CIERRAN si el pedido YA estaba completo antes de este turno y este turno no lo cambia: si se completa ahora, el cliente ve primero el resumen con «Confirmar pedido» y «Corregir datos».

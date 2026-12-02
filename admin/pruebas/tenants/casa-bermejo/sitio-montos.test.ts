@@ -23,7 +23,7 @@ describe('Bolivia: formato nuevo, montos coincidentes', () => {
     expect(textos(t).join(' ')).not.toMatch(AVISO);
   });
   it('el pedido del sitio llega hasta el QR por el total del catálogo: dos unidades = dos veces el precio (Bs 900)', () => {
-    const m = crear({ entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez' }, modeloDice: modelo('Con gusto.', { lineas: [] }) });
+    const m = crear({ entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' }, modeloDice: modelo('Con gusto.', { lineas: [] }) });
     hablar(m, ANA, mTexto(mensaje(2, '450', '900', '900')));
     const t = hablar(m, ANA, mTexto('quiero pagar'));
     expect((t.llamadas.ingesta.find((x) => x['evento'] === 'qr_enviado') as { monto?: number } | undefined)?.monto).toBe(900);
@@ -33,7 +33,7 @@ describe('Bolivia: formato nuevo, montos coincidentes', () => {
 describe('Bolivia: formato nuevo, montos DISTINTOS: se cobra el del catálogo y se avisa', () => {
   for (const [que, texto] of [['el precio por unidad', mensaje(2, '100', '200', '200')], ['el subtotal', mensaje(2, '450', '10', '900')], ['el total', mensaje(2, '450', '900', '1')]] as const) {
     it(`distinto ${que}: 1 mensaje con el aviso y el total real (Bs 900), nunca el del mensaje; el QR sale por 900`, () => {
-      const m = crear({ entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez' }, modeloDice: modelo('Con gusto.', { lineas: [] }) });
+      const m = crear({ entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' }, modeloDice: modelo('Con gusto.', { lineas: [] }) });
       const t = hablar(m, ANA, mTexto(texto));
       expect(t.mensajes).toHaveLength(1);
       expect(textos(t).join(' ')).toMatch(AVISO);

@@ -630,13 +630,13 @@ describe('camino de venta común: el mismo pedido y el mismo total que en main',
     const t1 = hablar(m, ANA, mTexto('¿tienen billeteras?'));
     const t2 = hablar(m, ANA, mTexto('sí'));
     hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
-    const t4 = hablar(m, ANA, mTexto('Ana Pérez'));
+    const t4 = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
     const id = [...JSON.stringify(t4.mensajes.map((x) => x.payload)).matchAll(/"id":"(pedido:confirmar[^"]*)"/g)][0]?.[1];
     const t5 = hablar(m, ANA, mToque(id!, 'Confirmar pedido'));
     expect(textos(t1).join(' ')).toContain('Tenemos Billetera de cuero a Bs 450.');
     expect(textos(t2)).toEqual(['¿Cómo prefieres recibir tu pedido: Retiro en tienda o Envío?\n\n1 × Billetera de cuero — Bs 450\nTotal: Bs 450']);
     expect(ficha(m).carrito).toEqual([{ id: 'billetera-cuero', cantidad: 1, detalle: '' }]);
-    expect(textos(t4)).toEqual(['¿Quieres confirmar tu pedido?\n\n1 × Billetera de cuero — Bs 450\nTotal: Bs 450\n\nDatos de entrega:\n• Entrega: Retiro en tienda\n• Retira: Ana Pérez\n\nSi algún dato no está bien, toca «Corregir datos».\n\nSi todo está bien, toca «Confirmar pedido».']);
+    expect(textos(t4)).toEqual(['¿Quieres confirmar tu pedido?\n\n1 × Billetera de cuero — Bs 450\nTotal: Bs 450\n\nDatos de entrega:\n• Entrega: Retiro en tienda\n• Retira: Ana Pérez\n• CI: 4412345\n• Celular: 71234567\n\nSi algún dato no está bien, toca «Corregir datos».\n\nSi todo está bien, toca «Confirmar pedido».']);
     const q = t5.llamadas.ingesta.find((x) => x['evento'] === 'qr_enviado') as Rep;
     expect(q['lineas']).toEqual([{ externa: true, id: 'billetera-cuero', nombre: 'Billetera de cuero', cantidad: 1, precioCentavos: 45000, moneda: 'BOB', subtotalCentavos: 45000 }]);
     expect(q['monto']).toBe(450);

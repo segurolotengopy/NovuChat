@@ -43,7 +43,7 @@ describe('A) Bolivia, el recorrido completo: mensaje → resumen → retiro → 
     expect(J_(t1.mensajes[0]!.payload)).toMatch(/entrega:retiro/);
     const t2 = paso(hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda')));
     expect(hayQr(t2)).toBe(false);
-    const t3 = paso(hablar(m, ANA, mTexto('Ana Pérez')));
+    const t3 = paso(hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567')));
     expect(hayQr(t3)).toBe(false);   // 5.4: tras un dato de texto libre, NUNCA el QR directo: el resumen con «Confirmar pedido»
     expect(idConfirmar(t3)).toMatch(/^pedido:confirmar:/);
     expect(textos(t3).join(' ')).toContain('Total: Bs 15.951');
@@ -56,7 +56,7 @@ describe('A) Bolivia, el recorrido completo: mensaje → resumen → retiro → 
     for (const x of todos) { expect(x).not.toMatch(PROHIBIDO); expect(x).not.toMatch(PIDE_PAGAR); }
   });
   it('5.3 «¿confirmo?» como pregunta NO emite el QR; «confirmo» y «pagar» con el pedido completo SÍ; nunca se pide escribir «pagar»', () => {
-    const listo = () => { const m = abrir(); hablar(m, ANA, mTexto(MENSAJE_A)); hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda')); const t = hablar(m, ANA, mTexto('Ana Pérez')); return { m, t }; };
+    const listo = () => { const m = abrir(); hablar(m, ANA, mTexto(MENSAJE_A)); hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda')); const t = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567')); return { m, t }; };
     const a = listo();
     const pregunta = hablar(a.m, ANA, mTexto('¿confirmo?'));
     expect(hayQr(pregunta)).toBe(false);
@@ -70,7 +70,7 @@ describe('A) Bolivia, el recorrido completo: mensaje → resumen → retiro → 
   it('5.8 (F1, 29/11/2026: «pedido nuevo, el viejo sigue») otro carrito del sitio con el QR ya enviado: pedido NUEVO que pregunta la entrega y luego pide confirmación; el QR anterior NO se anula ni sale un QR directo', () => {
     const m = abrir();
     hablar(m, ANA, mTexto(MENSAJE_A)); hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
-    const t3 = hablar(m, ANA, mTexto('Ana Pérez'));
+    const t3 = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
     hablar(m, ANA, mToque(idConfirmar(t3), 'Confirmar pedido'));
     m.dobles['Traer configuración'] = () => panelConQr(15951);
     const t = hablar(m, ANA, mTexto(MENSAJE_B));

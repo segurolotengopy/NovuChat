@@ -77,7 +77,7 @@ describe('(1) DECISIÓN DE ANDRES: tras un dato de texto libre nunca hay QR dire
   it('SANO: el QR sale al tocar «Confirmar pedido» (2 mensajes: resumen del botón y QR), tras el resumen de 1 mensaje', () => {
     const m = crear({ modeloDice: MODELOS['sano']!() });
     enviar(m, cuerpo());
-    const t = hablar(m, ANA, mTexto('Ana Pérez'));
+    const t = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));   // 01/12/2026: el recojo pide nombre, documento y celular
     expect(t.mensajes).toHaveLength(1);
     expect(titulos(t)).toEqual(expect.arrayContaining(['Confirmar pedido', 'Corregir datos']));
     const q = confirmar(m, t);
@@ -87,11 +87,11 @@ describe('(1) DECISIÓN DE ANDRES: tras un dato de texto libre nunca hay QR dire
   it('SANO: con «confirmo» y el pedido ya completo (turno siguiente al resumen) el QR sale también', () => {
     const m = crear({ modeloDice: MODELOS['sano']!() });
     enviar(m, cuerpo());
-    hablar(m, ANA, mTexto('Ana Pérez'));
+    hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
     expect(hayQr(hablar(m, ANA, mTexto('confirmo')))).toBe(true);
   });
   it('ÚNICO camino con QR directo: el turno del carrito con la entrega YA completa en la ficha (no se captura ningún texto): 2 mensajes, como antes', () => {
-    const m = crear({ modeloDice: MODELOS['sano']!(), entregaPrevia: { nombre: 'Ana Pérez' } });
+    const m = crear({ modeloDice: MODELOS['sano']!(), entregaPrevia: { nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' } });
     const t = enviar(m, cuerpo());
     expect(t.mensajes).toHaveLength(2);
     expect(hayQr(t)).toBe(true);
@@ -104,12 +104,12 @@ describe('(2) una pregunta no es una orden: «¿confirmo?» no emite el QR ni pi
     it(`chat: con el pedido completo, «${texto}» no emite QR; «confirmo» a secas sí (control)`, () => {
       const m = crear({ modeloDice: MODELOS['sano']!() });
       enviar(m, cuerpo());
-      hablar(m, ANA, mTexto('Ana Pérez'));
+      hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
       expect(sinQr(hablar(m, ANA, mTexto(texto))), texto).toBe(true);
       expect(hayQr(hablar(m, ANA, mTexto('confirmo')))).toBe(true);
     });
     it(`carrito con la entrega completa (resumen con botón por un total distinto): «${texto}» no emite QR`, () => {
-      const m = crear({ modeloDice: MODELOS['sano']!(), entregaPrevia: { nombre: 'Ana Pérez' } });
+      const m = crear({ modeloDice: MODELOS['sano']!(), entregaPrevia: { nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' } });
       expect(hayQr(enviar(m, cuerpo({ total: 999 })))).toBe(false);
       expect(sinQr(hablar(m, ANA, mTexto(texto))), texto).toBe(true);
     });
@@ -175,14 +175,14 @@ describe('(4) stock que recorta Y precio vivo distinto, sin `precioCentavos` en 
   const cat = (precioCentavos: number, stock: number): ReturnType<typeof catalogoOk> => catalogoOk({}, CATALOGO.filter((c) => (c as J)['id'] === 'billetera-cuero').map((c) => ({ ...c, precio: precioCentavos / 100, precioCentavos, stock, disponible: true })) as never);
   const sinPrecio = (cantidad: number, total: number): J => cuerpo({ items: [{ id: 'billetera-cuero', nombre: 'Billetera de cuero', cantidad, subtotal: total }], total });
   it('NEGADO: stock 10, 51 pedidas, carga a 450 y vivo 520: dice «solo pude incluir 10» Y «Algún precio»; sin QR', () => {
-    const m = crear({ catalogo: cat(52000, 10), entregaPrevia: { nombre: 'Ana Pérez' } });
+    const m = crear({ catalogo: cat(52000, 10), entregaPrevia: { nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' } });
     const t = enviar(m, sinPrecio(51, 22950));
     expect(sinQr(t)).toBe(true);
     expect(cuerpos(t)).toMatch(/solo pude incluir 10/);
     expect(cuerpos(t)).toMatch(/Algún precio/);
   });
   it('SANO: precios iguales (vivo 450): «solo pude incluir 10» sin «Algún precio»', () => {
-    const m = crear({ catalogo: cat(45000, 10), entregaPrevia: { nombre: 'Ana Pérez' } });
+    const m = crear({ catalogo: cat(45000, 10), entregaPrevia: { nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' } });
     const t = enviar(m, sinPrecio(51, 22950));
     expect(cuerpos(t)).toMatch(/solo pude incluir 10/);
     expect(cuerpos(t)).not.toMatch(/Algún precio/);

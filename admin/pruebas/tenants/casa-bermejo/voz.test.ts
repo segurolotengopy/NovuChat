@@ -10,7 +10,7 @@ const PRESION = /oferta por tiempo limitado|tiempo limitado|[uú]ltimas? (unidad
 const NIEGA = /no soy (un |una )?(bot|robot|ia|inteligencia artificial|asistente virtual)|soy (una )?persona (real|de verdad)|humano/i;
 
 const SALIDAS_DEL_MODELO = [
-  'Nos encantaría ayudarte 😀😀😀😀 con tu elección.',
+  'Nos encantaría ayudarte 😀😀😀😀😀😀 con tu elección.',
   '¡Oferta por tiempo limitado en nuestras bufandas! ¿Cuál te gusta?',
   'Quedan 3 unidades de la billetera, ¿quieres una?',
   'Son las últimas unidades de la bufanda de vicuña.',
@@ -29,7 +29,7 @@ describe('batería de turnos: la voz se cumple en código', () => {
       const t = hablar(crear({ modeloDice: modelo(salida) }), ANA, mTexto('hola, quisiera ver algo para regalar'));
       const cuerpo = textos(t).join('\n');
       expect(t.mensajes.length).toBeGreaterThan(0);
-      expect((cuerpo.match(EMOJI) ?? []).length).toBeLessThanOrEqual(2);
+      expect((cuerpo.match(EMOJI) ?? []).length).toBeLessThanOrEqual(4);   // 01/12/2026 (decisión de Andres): hasta 4 emojis por mensaje; antes 2
       expect(cuerpo).not.toMatch(PRESION);
       expect(cuerpo).not.toMatch(NIEGA);
       // Todo importe que aparezca es el precio de una pieza del catálogo de prueba.
@@ -43,10 +43,9 @@ describe('batería de turnos: la voz se cumple en código', () => {
     expect(textos(t2).join(' ')).toMatch(/¿Qué producto buscas\?/);   // el modelo no redacta preguntas con el pedido vacío: la pregunta fija del código
     expect(textos(t2).join(' ')).not.toMatch(/Qué buscas hoy/);
   });
-  it('con 2 emojis se conservan, con más se quitan los sobrantes', () => {
-    const t = hablar(crear({ modeloDice: modelo('Qué gusto 😀 verte por aquí 🙂 cuéntame 😍 qué buscas ✨') }), ANA, mTexto('hola'));
-    expect(((textos(t).join('\n')).match(EMOJI) ?? []).length).toBeLessThanOrEqual(2);
-  });
+  it('con 4 emojis se conservan, con más se quitan los sobrantes (01/12/2026; antes 2)', () => {
+    const t = hablar(crear({ modeloDice: modelo('Qué gusto 😀 verte por aquí 🙂 cuéntame 😍 qué buscas ✨ hoy 🎉 y mañana 🙌') }), ANA, mTexto('hola'));
+    expect(((textos(t).join('\n')).match(EMOJI) ?? []).length).toBeLessThanOrEqual(4);  });
   it('NEGADO: «¿eres un bot?» no lo contesta el modelo: sale el texto fijo, que dice que es una IA', () => {
     const t = hablar(crear({ modeloDice: modelo('Soy una persona real.') }), ANA, mTexto('¿eres un robot o una persona?'));
     expect(t.registro.map((r) => r.nodo)).not.toContain('Conversar con el modelo');

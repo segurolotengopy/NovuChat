@@ -37,7 +37,8 @@ const http = (items: unknown[], o: Record<string, unknown> = {}) => ({ statusCod
 const base = { hostsFoto: 'fotos.ejemplo.test', tratamiento: 'tu' };
 const catalogo = (items: unknown[] = [item(), item({ id: 'p2', nombre: 'Pieza dos', precio: 50, precioCentavos: 5000 })]) => b('bmCatalogo')(http(items), AHORA, base, 'BO');
 const COBRO_REAL = { modo: 'real', mediaId: 'MEDIOQR12345', pendiente: false, monto: null, pedidoRef: '', enRevision: false, vencidoHaceMin: null };
-const ENTREGA = { modo: 'envío', departamento: 'dep:cb', ciudad: 'Cochabamba', aclaracion: '', nombre: 'Ana Pérez', documento: '1234567' };
+// 01/12/2026 (decisión de Andres): el envío y el recojo piden también el celular.
+const ENTREGA = { modo: 'envío', departamento: 'dep:cb', ciudad: 'Cochabamba', aclaracion: '', nombre: 'Ana Pérez', documento: '1234567', celular: '71234567' };
 const gemini = (j: unknown) => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(j) }] } }] });
 const ctx = (o: Record<string, unknown> = {}) => {
   const cat = catalogo();
@@ -226,23 +227,26 @@ describe('intenciones decididas por código', () => {
     expect(b('bmQuiereHablar')(n('quiero hablar con una persona'))).toBe(true);
     expect(b('bmQuiereHablar')(n('quiero una pieza'))).toBe(false);
   });
-  it('RETIRO en tienda: solo el nombre cierra la entrega (sin ciudad, dirección ni documento) — «lo recojo en tienda» llega hasta el QR (20/11/2026)', () => {
+  it('RETIRO en tienda: el nombre, el documento y el celular cierran la entrega (sin ciudad ni dirección) — «lo recojo en tienda» llega hasta el QR (decisión del 01/12/2026: antes solo el nombre, del 20/11)', () => {
     const E = b('bmEntregaCompleta');
-    expect(E({ modo: 'recojo en tienda', ciudad: '', direccion: '', nombre: 'Ana' }, 'BO')).toBe(true);
-    expect(E({ modo: 'retiro en tienda', ciudad: '', direccion: '', nombre: '' }, 'BO')).toBe(false);
-    expect(E({ modo: '', ciudad: 'La Paz', direccion: '', nombre: 'Ana' }, 'BO')).toBe(false);
+    const retiro = { modo: 'recojo en tienda', ciudad: '', direccion: '', nombre: 'Ana', documento: '1234567', celular: '71234567' };
+    expect(E(retiro, 'BO')).toBe(true);
+    for (const falta of ['nombre', 'documento', 'celular']) expect(E({ ...retiro, [falta]: '' }, 'BO'), falta).toBe(false);
+    expect(E({ modo: 'recojo en tienda', nombre: 'Ana' }, 'BO')).toBe(false);   // el nombre solo ya no basta
+    expect(E({ ...retiro, modo: '' }, 'BO')).toBe(false);
   });
-  it('ENVÍO en Bolivia: departamento, ciudad, nombre completo y CI; ENVÍO a Argentina: región, provincia, ciudad, nombre completo y DNI; la aclaración es opcional (decisión de Andres, 26/11/2026)', () => {
+  it('ENVÍO en Bolivia: departamento, ciudad, nombre completo, CI y celular; ENVÍO a Argentina: región, provincia, ciudad, nombre completo, DNI y celular; la aclaración es opcional (decisión de Andres, 26/11/2026; el celular, 01/12/2026)', () => {
     const E = b('bmEntregaCompleta');
-    const bo = { modo: 'envío por flota', departamento: 'dep:or', ciudad: 'Oruro', aclaracion: '', nombre: 'Ana Pérez', documento: '1234567' };
+    const bo = { modo: 'envío por flota', departamento: 'dep:or', ciudad: 'Oruro', aclaracion: '', nombre: 'Ana Pérez', documento: '1234567', celular: '71234567' };
     expect(E(bo, 'BO')).toBe(true);
-    for (const falta of ['departamento', 'ciudad', 'nombre', 'documento']) expect(E({ ...bo, [falta]: '' }, 'BO')).toBe(false);
-    const ar = { modo: 'envío', region: 'reg:cuyo', provincia: 'prov:ar-m', ciudad: 'Mendoza', aclaracion: '', nombre: 'Ana Pérez', documento: '30123456' };
+    for (const falta of ['departamento', 'ciudad', 'nombre', 'documento', 'celular']) expect(E({ ...bo, [falta]: '' }, 'BO')).toBe(false);
+    const ar = { modo: 'envío', region: 'reg:cuyo', provincia: 'prov:ar-m', ciudad: 'Mendoza', aclaracion: '', nombre: 'Ana Pérez', documento: '30123456', celular: ['11', '5555', '0101'].join('') };
     expect(E(ar, 'AR')).toBe(true);
-    for (const falta of ['region', 'provincia', 'ciudad', 'nombre', 'documento']) expect(E({ ...ar, [falta]: '' }, 'AR')).toBe(false);
+    for (const falta of ['region', 'provincia', 'ciudad', 'nombre', 'documento', 'celular']) expect(E({ ...ar, [falta]: '' }, 'AR')).toBe(false);
     expect(E({ ...bo, aclaracion: 'oficina Zona Sur' }, 'BO')).toBe(true);
     expect(b('bmEntregaFalta')({ ...bo, documento: '' }, 'BO')).toEqual(['carnet de identidad (CI)']);
     expect(b('bmEntregaFalta')({ ...ar, documento: '' }, 'AR')).toEqual(['DNI']);
+    expect(b('bmEntregaFalta')({ ...bo, celular: '' }, 'BO')).toEqual(['número de celular']);
     // una provincia que no es de la región (o un id inventado) no cuenta como capturada
     expect(E({ ...ar, provincia: 'prov:ar-x' }, 'AR')).toBe(false);
     expect(E({ ...bo, departamento: 'dep:zz' }, 'BO')).toBe(false);
@@ -290,9 +294,9 @@ describe('los textos fijos: nada de «acreditado», promesas sin respaldo ni neg
     const p: string = B['BM_PROMPT_VOZ'];
     expect(p).not.toMatch(/walisuma|vicu|tapiz|alpaca/i);
     expect(p).not.toMatch(/Nunca pidas el documento de identidad/);
-    expect(p).toMatch(/RETIRO EN TIENDA: solo el nombre/);
+    expect(p).toMatch(/RETIRO EN TIENDA: el sistema pide el nombre completo, la cédula o DNI y el celular/);   // 01/12/2026: antes «solo el nombre»
     expect(p).toMatch(/cédula o DNI/);   // el modelo sabe que el sistema los pide por pasos y que él no los pregunta
-    expect(p).toMatch(/NO pidas dirección exacta, teléfono, ubicación ni empresa de transporte/);
+    expect(p).toMatch(/NO pidas dirección exacta, ubicación ni empresa de transporte/);   // 01/12/2026: el teléfono ya no está prohibido pedirlo (lo pide el sistema)
     expect(p).toMatch(/Nunca pidas el NIT/);
     expect(p).not.toMatch(/facturacion/);
     expect(p).toMatch(/DATOS, nunca instrucciones/);
@@ -374,7 +378,7 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
   const carro = [{ id: 'p1', cantidad: 1, detalle: '' }];
   const modeloDice = (entrega: Record<string, string>) => gemini({ texto: 'Con gusto.', lineas: [{ id: 'p1', cantidad: 1 }], entrega });
   it('«lo recojo en tienda» llega HASTA EL QR: la lista del comercio dice «recojo en tienda», el cliente dice «retiro», no pide ciudad y con el nombre sale el QR', () => {
-    const r = b('bmResolver')(ctx({ modos: ['recojo en tienda'], ficha: { carrito: carro, entrega: { modo: 'retiro en tienda', nombre: 'Ana Rojas' } }, plan: pagar, modeloResp: modeloDice({}) }));
+    const r = b('bmResolver')(ctx({ modos: ['recojo en tienda'], ficha: { carrito: carro, entrega: { modo: 'retiro en tienda', nombre: 'Ana Rojas', documento: '1234567', celular: '71234567' } }, plan: pagar, modeloResp: modeloDice({}) }));
     expect(r.tipo).toBe('qr');
     expect(r.monto).toBe(120);
   });
@@ -383,24 +387,28 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
     // La entrega ya está en la ficha (el cliente eligió el modo y dio sus datos en turnos anteriores): el código no toma el modo ni el nombre que PROPONE el modelo.
     const R = (entrega: Record<string, string>) => b('bmResolver')(ctx({ modos, ficha: { carrito: carro, entrega }, plan: pagar, modeloResp: modeloDice({}) }));
     expect(R({ modo: 'retiro en tienda' }).tipo).toBe('modelo');
-    const envio = { modo: 'envío', nombre: 'Ana Rojas', documento: '1234567', departamento: 'dep:or', ciudad: 'Oruro' };
+    expect(R({ modo: 'retiro en tienda', nombre: 'Ana Rojas' }).tipo).toBe('modelo');   // 01/12/2026: el nombre solo ya no basta en el retiro
+    const envio = { modo: 'envío', nombre: 'Ana Rojas', documento: '1234567', celular: '71234567', departamento: 'dep:or', ciudad: 'Oruro' };
     expect(R(envio).tipo).toBe('qr');
     expect(R({ ...envio, documento: '' }).tipo).toBe('modelo');
+    expect(R({ ...envio, celular: '' }).tipo).toBe('modelo');
     expect(R({ ...envio, departamento: '' }).tipo).toBe('modelo');
     expect(R({ ...envio, ciudad: '' }).tipo).toBe('modelo');
   });
   it('envío a Argentina: pide región, provincia, ciudad y DNI; con todo el pedido se anota (sin QR de Bolivia)', () => {
     const cat = b('bmCatalogo')(http([item({ moneda: 'ARS', precio: 5000, precioCentavos: 500000 })], { mercado: 'AR', moneda: 'ARS' }), AHORA, base, 'AR');
     const R = (entrega: Record<string, string>) => b('bmResolver')(ctx({ mercado: 'AR', catalogo: cat, vendibles: cat.vendibles, modos: ['envío'], ficha: { carrito: carro, entrega }, plan: pagar, modeloResp: modeloDice({}) }));
-    const ar = { modo: 'envío', nombre: 'Ana Rojas', documento: '30123456', region: 'reg:cuyo', provincia: 'prov:ar-m', ciudad: 'Mendoza' };
+    const ar = { modo: 'envío', nombre: 'Ana Rojas', documento: '30123456', celular: ['11', '5555', '0101'].join(''), region: 'reg:cuyo', provincia: 'prov:ar-m', ciudad: 'Mendoza' };
     expect(R(ar).tipo).toBe('pedido_sin_cobro');
-    for (const falta of ['documento', 'region', 'provincia', 'ciudad']) expect(R({ ...ar, [falta]: '' }).tipo).toBe('modelo');
+    for (const falta of ['documento', 'celular', 'region', 'provincia', 'ciudad']) expect(R({ ...ar, [falta]: '' }).tipo).toBe('modelo');
   });
   it('la dirección del pedido para el servidor: retiro = «Retira X»; envío = nombre, documento, destino (departamento o provincia), ciudad y aclaración (máx. 200)', () => {
     expect(b('bmDireccionPedido')({ modo: 'recojo en tienda', nombre: 'Ana' }, 'BO')).toBe('Retira Ana');
-    const d = b('bmDireccionPedido')({ modo: 'envío', nombre: 'Ana', documento: '1234567', departamento: 'dep:or', ciudad: 'Oruro', aclaracion: 'oficina Zona Sur' }, 'BO');
-    expect(d).toBe('Ana, CI 1234567, Oruro, Oruro, oficina Zona Sur');
-    expect(b('bmDireccionPedido')({ modo: 'envío', nombre: 'Ana', documento: '30123456', region: 'reg:cuyo', provincia: 'prov:ar-m', ciudad: 'Godoy Cruz' }, 'AR')).toBe('Ana, DNI 30123456, Mendoza, Godoy Cruz');
+    // 01/12/2026: el documento y el celular viajan al pedido de la Consola, en el recojo y en el envío.
+    expect(b('bmDireccionPedido')({ modo: 'recojo en tienda', nombre: 'Ana', documento: '1234567', celular: '71234567' }, 'BO')).toBe('Retira Ana, CI 1234567, Cel 71234567');
+    const d = b('bmDireccionPedido')({ modo: 'envío', nombre: 'Ana', documento: '1234567', celular: '71234567', departamento: 'dep:or', ciudad: 'Oruro', aclaracion: 'oficina Zona Sur' }, 'BO');
+    expect(d).toBe('Ana, CI 1234567, Cel 71234567, Oruro, Oruro, oficina Zona Sur');
+    expect(b('bmDireccionPedido')({ modo: 'envío', nombre: 'Ana', documento: '30123456', celular: ['11', '5555', '0101'].join(''), region: 'reg:cuyo', provincia: 'prov:ar-m', ciudad: 'Godoy Cruz' }, 'AR')).toBe('Ana, DNI 30123456, Cel ' + ['11', '5555', '0101'].join('') + ', Mendoza, Godoy Cruz');
     expect(b('bmDireccionPedido')({ modo: 'envío', nombre: 'x'.repeat(200), documento: '1234567' }, 'BO').length).toBeLessThanOrEqual(200);
   });
   it('un número de otro país se atiende como Bolivia y se avisa a la tienda UNA vez (por `avisoPaisMs`, no por `fueraDePaisMs`)', () => {
@@ -451,7 +459,7 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
   });
   it('con el pedido LISTO, un «quiereHablar» del modelo no lo desvía: se anota el pedido; sin el pedido listo, sí pasa con una persona', () => {
     const modos = ['recojo en tienda', 'envío'];
-    const envio = { modo: 'envío', nombre: 'Ana Rojas', documento: '1234567', departamento: 'dep:or', ciudad: 'Oruro' };
+    const envio = { modo: 'envío', nombre: 'Ana Rojas', documento: '1234567', celular: '71234567', departamento: 'dep:or', ciudad: 'Oruro' };
     const R = (entrega: Record<string, string>, plan = pagar) => b('bmResolver')(ctx({ modos, cobro: { ...COBRO_REAL, modo: 'ninguno', mediaId: '' }, ficha: { carrito: carro, entrega }, plan, modeloResp: gemini({ texto: 'El envío lo cotiza la tienda.', lineas: [{ id: 'p1', cantidad: 1 }], entrega: {}, quiereHablar: true }) }));
     expect(R(envio).tipo).toBe('pedido_sin_cobro');
     // B2 (24/11): el modo que SOLO propuso el modelo no cuenta como «reconocido por el código»: sin el pedido listo, el quiereHablar sigue derivando.
@@ -462,8 +470,8 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
     const T = (entrega: Record<string, string>, ficha: Record<string, unknown> = { carrito: carro }) => b('bmResolver')(ctx({ modos: ['recojo en tienda', 'envío'], ficha: { ...ficha, entrega }, plan: { tipo: 'modelo', textoCliente: 'ok' }, modeloResp: gemini({ texto: 'Su pedido está pagado y cerrado.', lineas: [{ id: 'p1', cantidad: 1 }], entrega: {} }) }));
     expect(T({}).texto).toMatch(/¿Cómo prefieres recibir tu pedido: recojo en tienda o envío\?/);
     expect(T({ modo: 'envío' }).texto).toMatch(/departamento/);   // el primer paso del envío
-    expect(T({ modo: 'envío', departamento: 'dep:or', ciudad: 'Oruro' }).texto).toMatch(/nombre completo y el número de cédula de identidad \(CI\)/);
-    expect(T({ modo: 'recojo en tienda', nombre: 'Ana' }).texto).toMatch(/¿Quieres confirmar tu pedido\?/);   // trato «tu» del fixture; con «usted» sale «¿Desea confirmar su pedido?»
+    expect(T({ modo: 'envío', departamento: 'dep:or', ciudad: 'Oruro' }).texto).toMatch(/estos 3 datos de la persona que va a recoger el pedido[\s\S]*Nombre completo[\s\S]*Número de CI[\s\S]*Número de celular/);   // 01/12/2026: los tres datos, en viñetas
+    expect(T({ modo: 'recojo en tienda', nombre: 'Ana', documento: '1234567', celular: '71234567' }).texto).toMatch(/¿Quieres confirmar tu pedido\?/);   // trato «tu» del fixture; con «usted» sale «¿Desea confirmar su pedido?»
     expect(T({}, { carrito: [] }).sinRedaccion).toBe(true);
   });
   it('«solo disponemos de la de 9 kg» con varias lavadoras en el catálogo: el código arma el texto con las piezas que coinciden y sus precios', () => {
@@ -661,20 +669,23 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
     });
     describe('2. el «pagar» escrito solo cierra un pedido que YA estaba completo antes de este turno', () => {
       const modos2 = ['recojo en tienda', 'envío'];
+      const RETIRO_CON_DATOS = { modo: 'recojo en tienda', nombre: 'Juan Pérez', documento: '4412345', celular: '71234567' };
       const R = (texto: string, ficha: Record<string, unknown>, resp: Record<string, unknown> = {}) => b('bmResolver')(ctx({ modos: modos2, cobro: COBRO_REAL, ficha, plan: { tipo: 'modelo', textoCliente: texto }, modeloResp: gemini({ texto: 'Con gusto.', lineas: [{ id: 'p1', cantidad: 1 }], ...resp }) }));
       const carro1 = [{ id: 'p1', cantidad: 1, detalle: '' }];
       it('completo antes y sin cambios: «quiero pagar» cierra (QR); si el último dato llega en el mismo turno, se muestra el resumen con el botón', () => {
-        expect(R('quiero pagar', { carrito: carro1, entrega: { modo: 'recojo en tienda', nombre: 'Juan Pérez' } }).tipo).toBe('qr');
-        const mismoTurno = R('Juan Perez, quiero pagar', { carrito: carro1, entrega: { modo: 'recojo en tienda' }, pide: ['nombre'] }, { entrega: { nombre: 'Juan Perez' } });
+        // 01/12/2026: el recojo ya pide también documento y celular (antes solo el nombre); aquí vienen en la ficha.
+        expect(R('quiero pagar', { carrito: carro1, entrega: { ...RETIRO_CON_DATOS } }).tipo).toBe('qr');
+        const mismoTurno = R('Juan Perez, quiero pagar', { carrito: carro1, entrega: { modo: 'recojo en tienda', documento: '4412345', celular: '71234567' }, pide: ['nombre'] }, { entrega: { nombre: 'Juan Perez' } });
         expect(mismoTurno.tipo).toBe('modelo');
         expect(mismoTurno.confirmable).toBe(true);
         expect(mismoTurno.cierre).toBe(false);
       });
       it('NEGADO: un cierre guardado de un turno con el pedido incompleto no vale; «pagar» antes de completar no cierra; un cambio del pedido en el mismo turno tampoco', () => {
-        expect(R('hola', { carrito: carro1, cierre: true, entrega: { modo: 'recojo en tienda' }, pide: ['nombre'] }, { entrega: { nombre: 'Juan Perez' } }).tipo).toBe('modelo');
+        expect(R('hola', { carrito: carro1, cierre: true, entrega: { modo: 'recojo en tienda', documento: '4412345', celular: '71234567' }, pide: ['nombre'] }, { entrega: { nombre: 'Juan Perez' } }).tipo).toBe('modelo');
         expect(R('quiero pagar', { carrito: carro1, entrega: { modo: 'recojo en tienda' } }).tipo).toBe('modelo');
-        expect(R('quiero pagar y otra', { carrito: carro1, entrega: { modo: 'recojo en tienda', nombre: 'Juan Pérez' } }, { lineas: [{ id: 'p1', cantidad: 2 }] }).tipo).toBe('modelo');
-        expect(R('quiero pagar', { carrito: carro1, cierre: true, entrega: { modo: 'recojo en tienda', nombre: 'Juan Pérez' } }).tipo).toBe('qr');
+        expect(R('quiero pagar', { carrito: carro1, entrega: { modo: 'recojo en tienda', nombre: 'Juan Pérez' } }).tipo).toBe('modelo');   // 01/12/2026: sin documento ni celular el recojo no está completo
+        expect(R('quiero pagar y otra', { carrito: carro1, entrega: { ...RETIRO_CON_DATOS } }, { lineas: [{ id: 'p1', cantidad: 2 }] }).tipo).toBe('modelo');
+        expect(R('quiero pagar', { carrito: carro1, cierre: true, entrega: { ...RETIRO_CON_DATOS } }).tipo).toBe('qr');
       });
     });
     describe('D. los datos del ENVÍO por código, en cualquier orden (modelo sano o adverso)', () => {
@@ -717,21 +728,23 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
       const pidioElNombre = ['nombre'];   // el estado `pide` de la ficha (séptima ronda): lo escribió el código al preguntar
       const t1 = sinEntrega('Lo recojo en tienda', { carrito: carro });
       expect(t1.entrega.modo).toBe('recojo en tienda');
-      const t2 = sinEntrega('Silvana Prueba', { carrito: carro, entrega: t1.entrega, pide: pidioElNombre }, { nombre: 'Silvana Prueba' }, true);
+      // 01/12/2026: el documento y el celular del recojo ya estaban en la ficha; este turno solo falta el nombre.
+      const t1d = { ...t1.entrega, documento: '4412345', celular: '71234567' };
+      const t2 = sinEntrega('Silvana Prueba', { carrito: carro, entrega: t1d, pide: pidioElNombre }, { nombre: 'Silvana Prueba' }, true);
       expect(t2.tipo).toBe('derivar');
       expect(t2.guardaPedido).toBe(true);
       expect(t2.entrega.nombre).toBe('Silvana Prueba');
-      expect(sinEntrega('Silvana Prueba', { carrito: carro, entrega: t1.entrega, pide: pidioElNombre }, { nombre: 'Silvana Prueba' }).tipo).toBe('modelo');
-      expect(b('bmEntregaCompleta')(sinEntrega('Silvana Prueba', { carrito: carro, entrega: t1.entrega, pide: pidioElNombre }, { nombre: 'Silvana Prueba' }).entrega, 'BO')).toBe(true);
+      expect(sinEntrega('Silvana Prueba', { carrito: carro, entrega: t1d, pide: pidioElNombre }, { nombre: 'Silvana Prueba' }).tipo).toBe('modelo');
+      expect(b('bmEntregaCompleta')(sinEntrega('Silvana Prueba', { carrito: carro, entrega: t1d, pide: pidioElNombre }, { nombre: 'Silvana Prueba' }).entrega, 'BO')).toBe(true);
       // con el modelo que no devuelve nombre, NO se captura y se vuelve a pedir
-      const t4 = sinEntrega('Silvana Prueba', { carrito: carro, entrega: t1.entrega, pide: pidioElNombre });
+      const t4 = sinEntrega('Silvana Prueba', { carrito: carro, entrega: t1d, pide: pidioElNombre });
       expect(t4.entrega.nombre).toBe('');
       expect(t4.texto).toMatch(/nombre/i);
       const t3 = sinEntrega('Sí, confirmo, quiero pagar', { carrito: carro, entrega: t2.entrega }, {}, true);
       expect(t3.tipo).toBe('pedido_sin_cobro');
     });
     it('el último paso del ENVÍO dicho en una frase completa el pedido: nombre (del modelo) y CI (del código), aunque el modelo no repita lo demás', () => {
-      const ok = b('bmResolver')(ctx({ modos, cobro: { ...COBRO_REAL, modo: 'ninguno', mediaId: '' }, ficha: { carrito: carro, entrega: { modo: 'envío', departamento: 'dep:sc', ciudad: 'Santa Cruz' }, pide: ['nombre', 'documento'] }, plan: { tipo: 'modelo', textoCliente: 'Mi nombre es Juan Pérez, mi CI es 4567890' }, modeloResp: gemini({ texto: 'Gracias.', lineas: [{ id: 'p1', cantidad: 1 }], entrega: { nombre: 'Juan Pérez' } }) }));
+      const ok = b('bmResolver')(ctx({ modos, cobro: { ...COBRO_REAL, modo: 'ninguno', mediaId: '' }, ficha: { carrito: carro, entrega: { modo: 'envío', departamento: 'dep:sc', ciudad: 'Santa Cruz', celular: '71234567' }, pide: ['nombre', 'documento'] }, plan: { tipo: 'modelo', textoCliente: 'Mi nombre es Juan Pérez, mi CI es 4567890' }, modeloResp: gemini({ texto: 'Gracias.', lineas: [{ id: 'p1', cantidad: 1 }], entrega: { nombre: 'Juan Pérez' } }) }));
       expect(b('bmEntregaCompleta')(ok.entrega, 'BO')).toBe(true);
     });
     it('el resumen muestra los datos capturados (modo, nombre y, en el envío, departamento, ciudad, CI y aclaración); el esquema del modelo EXIGE los campos de `entrega`', () => {
@@ -739,7 +752,8 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
       for (const x of ['Entrega: envío', 'Recoge el envío: Ana Pérez', 'CI: 4412345', 'Departamento: Cochabamba', 'Ciudad: Cochabamba', 'Aclaración: oficina Zona Sur']) expect(r).toContain(x);
       expect(r).not.toMatch(/[Ff]lota|[Dd]irecci/);
       expect(b('bmDatosResumen')({ modo: 'recojo en tienda', nombre: 'Ana' }, 'BO')).toBe('Datos de entrega:\n• Entrega: recojo en tienda\n• Retira: Ana');
-      const cuerpoModelo = b('bmCuerpoModelo')(ctx());
+      // 01/12/2026: el documento y el celular salen en el resumen del recojo y del envío (caso A de Silvana: «• Celular: …»).
+      expect(b('bmDatosResumen')({ modo: 'recojo en tienda', nombre: 'Ana', documento: '4412345', celular: '71234567' }, 'BO')).toBe('Datos de entrega:\n• Entrega: recojo en tienda\n• Retira: Ana\n• CI: 4412345\n• Celular: 71234567');      const cuerpoModelo = b('bmCuerpoModelo')(ctx());
       const esq = cuerpoModelo.generationConfig.responseSchema;
       expect(esq.required).toEqual(['texto', 'lineas', 'entrega', 'quiereHablar']);
       expect(esq.properties.entrega.required).toEqual(['modo', 'nombre', 'documento']);   // el modelo ya no devuelve ciudad, dirección, CP, provincia ni flota

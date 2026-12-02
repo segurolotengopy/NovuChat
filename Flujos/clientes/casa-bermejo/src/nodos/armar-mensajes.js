@@ -521,7 +521,8 @@ if (!sale) return sinSalida(resumen);
 const salida = msgs.map((m, i) => {
   m.payload.to = numero;
   const item = {
-    para: numero, destino: m.para, payload: m.payload, texto: m.texto, respaldo: m.respaldo,
+    // Lo que se REPORTA lleva el documento y el celular enmascarados («[CI]», «[CEL]»); el mensaje al cliente los lleva enteros.
+    para: numero, destino: m.para, payload: m.payload, texto: bmEnmascararContacto(m.texto, d.entrega), respaldo: m.respaldo,
     tipoReporte: m.tipoReporte, evento: m.evento || '', esInteractivo: m.tipoReporte === 'interactive', esAviso: false,
     // Solo lo que sale al cliente se reporta; en modo prueba, nada.
     reportar: !prueba,

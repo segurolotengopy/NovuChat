@@ -26,7 +26,7 @@ function pideCiudad(): Mund {
 const conCiudad = (texto: string): { m: Mund; resumen: Turno } => {
   const m = pideCiudad();
   hablar(m, ANA, mTexto(texto));
-  return { m, resumen: hablar(m, ANA, mTexto('Ana Pérez 4412345')) };
+  return { m, resumen: hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567')) };
 };
 
 const FLUJOS = join(dirname(fileURLToPath(import.meta.url)), '../../../../Flujos/experimental');

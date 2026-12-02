@@ -110,7 +110,8 @@ describe('F-B: el trato en los pasos de la entrega y en el toque de una fila (si
       const e = abrir({ usted });
       decir(e, '¿qué heladeras tienen?'); toque(e, 'pro:heladeras-1', 'Heladera'); toque(e, 'entrega:envio', 'Envío'); toque(e, 'dep:cb', 'Cochabamba');
       const t = decir(e, 'Cochabamba, oficina Zona Sur');
-      expect(todo(t)).toMatch(usted ? /Indíqueme el nombre completo y el número de cédula/ : /Indícame el nombre completo y el número de cédula/);
+      // 01/12/2026: el último paso pide nombre completo, CI y celular en viñetas, en el trato del comercio
+      expect(todo(t)).toMatch(usted ? /por favor indíqueme estos 3 datos de la persona que va a recoger el pedido/ : /por favor pásame estos 3 datos de la persona que va a recoger el pedido/);
     }
   });
 });

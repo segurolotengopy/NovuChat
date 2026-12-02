@@ -76,7 +76,7 @@ const NOTA_EMOJI = Array.from('Detalle 😀🙏 '.repeat(60)).slice(0, 500).join
 const NOTA_SIN = 'Detalle sin apuro '.repeat(40).slice(0, 500).trim();
 const CABEZA = 'Anoté la entrega: Retiro en tienda.';
 const carrito3 = (nota: string, total = '12.757'): string => H + LA + '\n' + LJ + '\n' + LT + '\nTotal referencial: Bs ' + total + '\nNota: ' + nota + P;
-const mundoB = (usted = true, cat: J[] = CAT): Mund => crear({ catalogo: catalogoOk({}, cat), modeloDice: modelo('Listo.', { lineas: [] }), entregaPrevia: { nombre: 'Ana Pérez' }, base: usted ? { tratamiento: 'usted' } : {} });
+const mundoB = (usted = true, cat: J[] = CAT): Mund => crear({ catalogo: catalogoOk({}, cat), modeloDice: modelo('Listo.', { lineas: [] }), entregaPrevia: { nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' }, base: usted ? { tratamiento: 'usted' } : {} });
 let pega: Turno | undefined;   // el turno del carrito pegado (trae el aviso); `recojo` devuelve el del botón «Recojo en tienda»
 const recojo = (m: Mund, texto: string): Turno => { pega = hablar(m, ANA, mTexto(texto), { toleraFallo: true }); return hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'), { toleraFallo: true }); };
 const PREGUNTA = (usted: boolean): string => (usted ? '¿Desea confirmar su pedido?' : '¿Quieres confirmar tu pedido?');

@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { cargarFuente } from '../../core/fuente-vm';
-import { ANA, CATALOGO, catalogoOk, crear, hablar, modelo, modeloAdverso, modeloDeNombre, modeloSano, mTexto, mToque, textoAlModelo, textos, conPedidoListo } from './mundo';
+import { ANA, CATALOGO, catalogoOk, crear, hablar, modelo, modeloAdverso, modeloDeNombre, modeloSano, mTexto, mToque, textoAlModelo, textos, conPedidoListo, sembrarEntrega } from './mundo';
 import type { LlamadaDoble } from '../../lib/n8n-de-mentira';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -111,11 +111,11 @@ describe('3. lo ya capturado no se corrige por texto suelto: solo si el asistent
 });
 
 describe('4. el nombre de UNA palabra que bastaba para el retiro no sirve en el envío', () => {
-  const sin = { modo: 'envío', departamento: 'dep:or', ciudad: 'Oruro', nombre: 'Ana', documento: '1234567' };
-  it('NEGADO: con el envío y «Ana», falta el nombre completo; con «Ana Pérez» no falta nada; el retiro con «Ana» no falta nada', () => {
+  const sin = { modo: 'envío', departamento: 'dep:or', ciudad: 'Oruro', nombre: 'Ana', documento: '1234567', celular: '71234567' };
+  it('NEGADO: con el envío y «Ana», falta el nombre completo; con «Ana Pérez» no falta nada; el retiro con «Ana» (y su documento y celular, 01/12/2026) no falta nada', () => {
     expect(b('bmEntregaFalta')(sin, 'BO')).toEqual(['nombre completo']);
     expect(b('bmEntregaFalta')({ ...sin, nombre: 'Ana Pérez' }, 'BO')).toEqual([]);
-    expect(b('bmEntregaFalta')({ modo: 'recojo en tienda', nombre: 'Ana' }, 'BO')).toEqual([]);
+    expect(b('bmEntregaFalta')({ modo: 'recojo en tienda', nombre: 'Ana', documento: '1234567', celular: '71234567' }, 'BO')).toEqual([]);
   });
 });
 
@@ -328,6 +328,9 @@ describe('12. el estado del asistente: derivar lo deja en la memoria, y «nombre
     const m = crear({ modeloDice: modeloDeNombre() });
     hablar(m, ANA, mTexto('quiero una billetera'));
     hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
+    // 01/12/2026: el recojo pide nombre, documento y celular; aquí ya están el documento y el celular para que estas pruebas sigan probando el NOMBRE.
+    sembrarEntrega(m, ANA, { documento: '4412345', celular: '71234567' });
+    ficha(m).pide = ['nombre'];
     return m;
   };
   it('CAMBIA (26/11/2026, decisión de Andres): tras derivar con recepción el estado `pide` PERSISTE: el dato pedido sigue siendo el MISMO (el nombre) y el «Silvana» siguiente sí se guarda; antes la derivación lo olvidaba', () => {
@@ -368,6 +371,7 @@ describe('11. el cuerpo de «Confirmar pedido» cabe en 1.024 caracteres con un 
     // El pedido entra por el mensaje pegado del sitio («N x Nombre (cód. id)»): con el pedido vacío el modelo ya no decide qué piezas entran (undécima ronda).
     hablar(m, ANA, mTexto('Hola, quiero comprar estos productos:\n' + PIEZAS.slice(0, cuantas).map((p) => `1 x ${p.nombre} (cód. ${p.id}): Bs ${p.precio} c/u, subtotal Bs ${p.precio}`).join('\n') + '\nTotal referencial: Bs ' + PIEZAS.slice(0, cuantas).reduce((a, p) => a + p.precio, 0)));
     hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
+    sembrarEntrega(m, ANA, { documento: '4412345', celular: '71234567' });   // 01/12/2026: el recojo pide también documento y celular
     return hablar(m, ANA, mTexto(ultimo));
   };
   it('NEGADO: con 24 piezas y la pregunta de la tienda en el mismo turno el cuerpo mide a lo más 1.024; el mapa entero, los datos, «Corregir datos», el total y la instrucción siguen', () => {
