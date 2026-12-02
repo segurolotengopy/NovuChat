@@ -477,7 +477,7 @@ if (puerta.ruta === 'sigue') {
     if (d.patch && typeof d.patch === 'object') { Object.assign(nuevos, d.patch); for (const k of Object.keys(d.patch)) ev[k] = fichaAntes[k]; }
   } else if (tipoDePlan !== 'nada') {
     // Un plan desconocido jamás deja al cliente sin respuesta: la presentación mínima.
-    msgs = [texto(BM_SALUDO_MINIMO)];
+    msgs = [texto(ctConIA(BM_SALUDO_MINIMO))];   // el mínimo declara siempre la IA, aunque `saludoConIA` sea false
   }
 }
 

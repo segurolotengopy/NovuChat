@@ -1555,7 +1555,7 @@ function bmAliasPedirResultado(resp) {
       if (typeof b.alias === 'string' && BM_ALIAS_RE.test(b.alias) && Number.isSafeInteger(b.montoCentavos) && b.montoCentavos > 0 && b.montoCentavos % 100 === 0 && Number.isFinite(vence)) {
         // El titular y el enlace de pago (opcionales; los devuelve el servidor, DATO NO CONFIABLE): el titular solo letras, espacios, punto, apóstrofo y guion (3 a 60); el enlace solo https (`cwUrlValida`). Sin ellos, el mensaje sale como siempre.
         const titular = typeof b.titular === 'string' ? b.titular.trim() : '';
-        return { tipo: 'abierto', alias: b.alias, montoCentavos: b.montoCentavos, venceMs: vence, titular: /^[\p{L} .'-]{3,60}$/u.test(titular) ? titular : '', enlace: cwUrlValida(b.enlace) };
+        return { tipo: 'abierto', alias: b.alias, montoCentavos: b.montoCentavos, venceMs: vence, titular: /^[\p{L} .'-]{3,60}$/u.test(titular) && !/\.\p{L}/u.test(titular) ? titular : '', enlace: cwUrlValida(b.enlace) };
       }
     }
     return { tipo: 'problema' };

@@ -70,6 +70,8 @@ function celExtraer(texto, mercado) {
 function celEnmascararNumero(texto, dato, marca) {
   const digitos = String(dato === undefined || dato === null ? '' : dato).replace(/\D/g, '');
   if (digitos.length < 5) return String(texto);
-  // Sin dígito pegado a los lados: un número más largo que lo contiene (un pedido, una cuenta) no se tapa a medias.
-  return String(texto).replace(new RegExp('(?<!\\d)' + digitos.split('').join('[\\s.\\u2010-\\u2015-]{0,3}') + '(?!\\d)', 'g'), marca);
+  // Sin dígito pegado a los lados: un número más largo que lo contiene (un pedido, una cuenta) no se tapa a medias. Salvo que lo anteceda SOLO un prefijo de país (de `CEL_MERCADOS`, con «+» opcional y hasta 3 separadores): el celular pegado a «+591» también se tapa.
+  const sep = '[\\s.\\u2010-\\u2015-]{0,3}';
+  const pref = Object.keys(CEL_MERCADOS).map((k) => CEL_MERCADOS[k].prefijo).join('|');
+  return String(texto).replace(new RegExp('(?:(?<!\\d)|(?<=(?<!\\d)\\+?(?:' + pref + ')' + sep + '))' + digitos.split('').join(sep) + '(?!\\d)', 'g'), marca);
 }

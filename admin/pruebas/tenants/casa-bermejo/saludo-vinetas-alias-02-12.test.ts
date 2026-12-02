@@ -253,7 +253,8 @@ describe('E / A3.1 a A3.3: el mensaje del alias con titular y enlace (Argentina)
   });
   it('NEGADO: lo que el servidor devuelve es dato NO confiable: un titular con símbolos, con enlaces o demasiado largo, y un enlace que no es https, se descartan', () => {
     const c = (extra: Rep) => cuerpos(pagar({}, extra));
-    for (const titular of ['Ana <b>Pérez</b>', 'http://malo.example Pérez', 'x'.repeat(61), 'AB', 'Ana\nPérez 123']) expect(c({ titular }), titular).not.toContain('a nombre de');
+    for (const titular of ['Ana <b>Pérez</b>', 'http://malo.example Pérez', 'x'.repeat(61), 'AB', 'Ana\nPérez 123', 'malo.example', 'Ana Pérez.malo.example']) expect(c({ titular }), titular).not.toContain('a nombre de');
+    expect(c({ titular: 'Ana P. Pérez' })).toContain('a nombre de Ana P. Pérez');   // un punto de inicial (seguido de espacio) sigue valiendo
     for (const enlace of ['http://mpago.la/x', 'javascript:alert(1)', 'mpago.la/x', 'https://a b.example/x', 'https://' + 'x'.repeat(600) + '.test']) expect(c({ enlace }), enlace).not.toMatch(/También puedes pagar/);
     expect(c({ titular: 'Titular De Prueba', enlace: PAGO, cvu: '0'.repeat(22) })).not.toMatch(/0{10}/);   // el CVU nunca se imprime (el servidor tampoco lo devuelve)
   });

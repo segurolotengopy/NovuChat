@@ -26,6 +26,18 @@ describe('1. celEnmascararNumero no tapa dentro de un número más largo', () =>
     const largo = 'ref 1' + '44123' + '7';
     expect(U['celEnmascararNumero']!(largo, '44123', '[CI]')).toBe(largo);
   });
+  it('SÍ tapa el celular pegado al prefijo de país (con y sin «+», con espacio o raya, y el «54» de Argentina): no queda ninguna cifra suya', () => {
+    for (const t of ['+591' + CEL, '591' + CEL, '+591 ' + CEL, '591-' + CEL, 'cel +591  ' + CEL + '.']) {
+      const r = String(U['celEnmascararNumero']!(t, CEL, '[CEL]'));
+      expect(r, t).toContain('[CEL]');
+      expect(r, t).not.toMatch(/7123|1234|4567/);
+    }
+    const ar = ['11', '5555', '0101'].join('');
+    expect(U['celEnmascararNumero']!('+54' + ar, ar, '[CEL]')).not.toMatch(/5555|0101/);
+  });
+  it('NIEGA: un prefijo con un dígito delante («1591…»), o un número más largo que no es prefijo + celular, no se tapa a medias', () => {
+    for (const t of ['1591' + CEL, '+1591' + CEL, '9591' + CEL, '5919' + CEL, '591' + CEL + '9']) expect(U['celEnmascararNumero']!(t, CEL, '[CEL]'), t).toBe(t);
+  });
   it('SÍ tapa el número exacto, con separadores y entre signos', () => {
     expect(U['celEnmascararNumero']!('cel 712-34-567, y (71234567).', CEL, '[CEL]')).toBe('cel [CEL], y ([CEL]).');
     expect(U['celEnmascararNumero']!('CI 4.412.345 o 4 412 345', '4412345', '[CI]')).toBe('CI [CI] o [CI]');

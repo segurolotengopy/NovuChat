@@ -4,7 +4,8 @@
  * Ante «¿eres un bot?» el asistente SIEMPRE dice que es una IA (prohibición dura 4 de CLAUDE.md), con el dato en `false` o no.
  */
 import { describe, expect, it } from 'vitest';
-import { ANA, EXTRANJERO, crear, hablar, mTexto } from './mundo';
+import { ANA, EXTRANJERO, PRODUCCION, crear, hablar, mTexto } from './mundo';
+import type { Flujo, J } from '../../lib/flujo';
 
 const CON_IA = /asistente virtual con IA/;
 const SIN_IA = /asistente virtual(?! con IA)/;
@@ -43,7 +44,21 @@ describe('el dato REAL de Casa Bermejo (`saludoConIA: false`): el saludo dice «
     expect(primero).toMatch(/asistente virtual/);
     expect(primero).not.toMatch(/con IA/);
   });
-  it('NIEGA: ante «¿eres un bot?», «¿hablo con una IA?» y «¿eres una persona real?» responde que es una inteligencia artificial y no lo niega', () => {
+  it('NIEGA: el saludo mínimo de un plan desconocido declara la IA siempre, también con `saludoConIA: false` (el interruptor solo afecta al saludo normal)', () => {
+    // Un flujo de prueba cuyo «Armar mensajes» recibe un plan que no existe: sale la presentación mínima de respaldo.
+    const flujo = JSON.parse(JSON.stringify(PRODUCCION)) as Flujo;
+    const n = (flujo.nodes as unknown as J[]).find((x) => x['name'] === 'Armar mensajes') as J;
+    const p = n['parameters'] as J;
+    const ORIGINAL = 'const d = bmResolver(c);';
+    expect(String(p['jsCode'])).toContain(ORIGINAL);
+    p['jsCode'] = String(p['jsCode']).replace(ORIGINAL, "const d = Object.assign({}, bmResolver(c), { tipo: 'plan_que_no_existe' });");
+    for (const saludoConIA of [false, true]) {
+      const t = hablar(crear({ flujo, base: { saludoConIA } }), ANA, mTexto('hola'));
+      const texto = t.mensajes.map((x) => x.cuerpo ?? '').join('\n');
+      expect(texto, String(saludoConIA)).toBe('Hola, soy el asistente virtual con IA.');
+    }
+  });
+  it('NIEGA: ante «¿eres un bot?»,«¿hablo con una IA?» y «¿eres una persona real?» responde que es una inteligencia artificial y no lo niega', () => {
     for (const p of ['¿Eres un bot?', '¿Hablo con una IA?', '¿Eres una persona real?', 'eres humano?']) {
       const t = hablar(crear(), ANA, mTexto(p));
       const texto = t.mensajes.map((x) => x.cuerpo ?? '').join('\n');
