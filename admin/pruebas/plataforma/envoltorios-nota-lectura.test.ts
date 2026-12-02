@@ -244,10 +244,10 @@ describe('leer-negocio-comercio.sh', () => {
   });
 
   it('cada campo de la lista cerrada se acepta', () => {
-    for (const c of ['enlaceCatalogo', 'ubicacionTienda', 'mapaTienda', 'horarioTienda']) {
+    for (const c of ['enlaceCatalogo', 'ubicacionTienda', 'mapaTienda', 'horarioTienda', 'prefijosPermitidos']) {
       expect(correr(LEER, leerArgs(c)).codigo, c).toBe(0);
     }
-    expect(llamadas()).toBe(4);
+    expect(llamadas()).toBe(5);
   });
 
   it('NEGANDO: un campo fuera de la lista se rechaza SIN llamar a nada (secretos, tokens, variantes de mayúsculas, rutas)', () => {
@@ -344,8 +344,20 @@ describe('leer-config-negocio.mjs (script de nodo, con una base falsa)', () => {
     expect(otro.salida).not.toContain(mod.AVISO_ENLACE);
   });
 
-  it('la lista cerrada tiene EXACTAMENTE los cuatro campos públicos', () => {
-    expect([...mod.CAMPOS_PERMITIDOS].sort()).toEqual(['enlaceCatalogo', 'horarioTienda', 'mapaTienda', 'ubicacionTienda']);
+  it('la lista cerrada tiene EXACTAMENTE los cinco campos públicos', () => {
+    expect([...mod.CAMPOS_PERMITIDOS].sort()).toEqual(['enlaceCatalogo', 'horarioTienda', 'mapaTienda', 'prefijosPermitidos', 'ubicacionTienda']);
+  });
+
+  it('prefijosPermitidos se lee en seco: se muestra la lista, sin aviso de enlace, con una lectura de ESE campo; sin el campo, sale 1', async () => {
+    const m = await correrMjs(cfgDe({ campo: 'prefijosPermitidos' }), { prefijosPermitidos: ['591', '54'], otroCampo: 'no sale' });
+    expect(m.codigo).toBe(0);
+    expect(m.salida).toContain('prefijosPermitidos: ["591","54"]');
+    expect(m.salida).not.toContain('no sale');
+    expect(m.salida).not.toContain(mod.AVISO_ENLACE);
+    const sin = await correrMjs(cfgDe({ campo: 'prefijosPermitidos' }), { otroCampo: 'x' });
+    expect(sin.codigo).toBe(1);
+    expect(sin.salida).toContain('no está en config/negocio');
+    expect(mod.analizarArgumentos(['--proyecto', PROY, '--tenant', T, '--campo', 'prefijosPermitidos', '--esperado', 'https://x'], ENV_EMU).ok).toBe(false);
   });
 
   it('NEGANDO: un campo fuera de la lista se rechaza al analizar y, aunque se llame a ejecutar, no se lee nada', async () => {

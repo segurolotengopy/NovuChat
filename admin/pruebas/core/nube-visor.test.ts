@@ -60,13 +60,16 @@ const MEDIO = 'vermedio';
 const BLOQUEAR = 'bloquearcontacto';
 const DESBLOQUEAR = 'desbloquearcontacto';
 const RETOMAR = 'retomarconversacion';
-const HTTP = [RECLAMAR, CONFIRMAR, RESCATES, LEER_ADJUNTO] as const;
+const ALIAS_PEDIR = 'pediraliasars';
+const ALIAS_COTEJAR = 'cotejaraliasars';
+const HTTP = [RECLAMAR, CONFIRMAR, RESCATES, LEER_ADJUNTO, ALIAS_PEDIR, ALIAS_COTEJAR] as const;
 const SERVICIOS = [
   [VISOR, 'verComprobante'], [BUSCADOR, 'buscarConversaciones'], [ENVIAR, 'enviarComoPersona'],
   [TOMAR, 'tomarConversacion'], [DEVOLVER, 'devolverConversacion'],
   [RECLAMAR, 'reclamarSalidaPersona'], [CONFIRMAR, 'confirmarSalidaPersona'], [RESCATES, 'reclamarRescates'], [MEDIO, 'verMedio'],
   [BLOQUEAR, 'bloquearContacto'], [DESBLOQUEAR, 'desbloquearContacto'], [RETOMAR, 'retomarConversacion'],
   [ADJUNTO, 'enviarAdjuntoComoPersona'], [LEER_ADJUNTO, 'leerAdjuntoPersona'],
+  [ALIAS_PEDIR, 'pedirAliasArs'], [ALIAS_COTEJAR, 'cotejarAliasArs'],
 ] as const;
 const urlDe = (s: string) => `https://${s}-${NUMERO_FALSO}.us-east1.run.app`;
 
@@ -130,7 +133,7 @@ printf '%s\\n' "$*" >> "$E/curl"
 out=""; a=("$@")
 for ((i = 0; i < \${#a[@]}; i++)); do [[ "\${a[i]}" == -o ]] && out="\${a[i+1]}"; done
 # Las tres Functions HTTP (ingesta) contestan TEXTO, no el JSON de Firebase.
-http=0; [[ "\${a[\${#a[@]}-1]}" == *reclamarsalidapersona* || "\${a[\${#a[@]}-1]}" == *confirmarsalidapersona* || "\${a[\${#a[@]}-1]}" == *reclamarrescates* || "\${a[\${#a[@]}-1]}" == *leeradjuntopersona* ]] && http=1
+http=0; [[ "\${a[\${#a[@]}-1]}" == *reclamarsalidapersona* || "\${a[\${#a[@]}-1]}" == *confirmarsalidapersona* || "\${a[\${#a[@]}-1]}" == *reclamarrescates* || "\${a[\${#a[@]}-1]}" == *leeradjuntopersona* || "\${a[\${#a[@]}-1]}" == *pediraliasars* || "\${a[\${#a[@]}-1]}" == *cotejaraliasars* ]] && http=1
 modo="auto"; [[ -f "$E/curl-modo" ]] && modo="$(cat "$E/curl-modo")"
 if [[ "$modo" == auto ]]; then
   if grep -q '"allUsers"' "$E/politica.json"; then modo=propio; else modo=403; fi
@@ -239,7 +242,7 @@ describe('nube-visor.sh: uso y salvaguardas (nada se llama a gcloud)', () => {
   it('--help explica los modos y la lista cerrada, y sale 0', () => {
     const r = correr(['--help'], {}, null);
     expect(r.codigo).toBe(0);
-    for (const t of ['--servicio', '--entorno', '--aplicar', '--confirmo', '--revertir', VISOR, BUSCADOR, ENVIAR, ADJUNTO, LEER_ADJUNTO, TOMAR, DEVOLVER, RECLAMAR, CONFIRMAR, RESCATES, MEDIO, BLOQUEAR, DESBLOQUEAR, RETOMAR]) expect(r.salida).toContain(t);
+    for (const t of ['--servicio', '--entorno', '--aplicar', '--confirmo', '--revertir', VISOR, BUSCADOR, ENVIAR, ADJUNTO, LEER_ADJUNTO, TOMAR, DEVOLVER, RECLAMAR, CONFIRMAR, RESCATES, MEDIO, BLOQUEAR, DESBLOQUEAR, RETOMAR, ALIAS_PEDIR, ALIAS_COTEJAR]) expect(r.salida).toContain(t);
     expect(llamadas()).toEqual([]);
   });
 
@@ -293,6 +296,9 @@ describe('nube-visor.sh: --servicio, lista cerrada', () => {
     ['el nombre de la Function en camelCase (verMedio)', 'verMedio', []],
     ['el nombre de la Function en camelCase (enviarAdjuntoComoPersona)', 'enviarAdjuntoComoPersona', []],
     ['el nombre de la Function en camelCase (leerAdjuntoPersona)', 'leerAdjuntoPersona', []],
+    ['el nombre de la Function en camelCase (pedirAliasArs)', 'pedirAliasArs', []],
+    ['el nombre de la Function en camelCase (cotejarAliasArs)', 'cotejarAliasArs', []],
+    ['pediraliasar (sin la s final)', 'pediraliasar', []],
     ['enviaradjuntocomopersonas (con una s de más)', 'enviaradjuntocomopersonas', []],
     ['vermedios (con una s de más)', 'vermedios', []],
     ['un prefijo (tomar)', 'tomarconversac', []],
@@ -759,6 +765,11 @@ describe('nube-visor.sh: las Functions HTTP de la ingesta (H2-3)', () => {
     expect(h.salida).not.toContain('JSON de Firebase');
     const r = correr(['--entorno', 'staging', '--revertir', '--aplicar', '--confirmo', 'staging'], {}, RECLAMAR);
     expect(r.salida).toContain('El flujo n8n «Salida de persona» ya no puede llamar a reclamarSalidaPersona');
+    for (const [s, f] of [[ALIAS_PEDIR, 'pedirAliasArs'], [ALIAS_COTEJAR, 'cotejarAliasArs']] as const) {
+      politica(CON_PUBLICO);
+      const a = correr(['--entorno', 'staging', '--revertir', '--aplicar', '--confirmo', 'staging'], {}, s);
+      expect(a.salida).toContain(`El flujo n8n del cobro por alias ya no puede llamar a ${f}`);
+    }
     politica(SIN_NADA);
     const c = correr(['--entorno', 'staging', '--aplicar', '--confirmo', 'staging'], {}, ENVIAR);
     expect(c.salida).toContain('JSON de Firebase');
@@ -781,7 +792,7 @@ describe('nube-visor.sh: la fuente', () => {
     expect(codigo).not.toMatch(/python3(?! -I )/);
   });
 
-  it('la lista cerrada: dieciséis servicios con sus constantes, sin variable que agregue otro', () => {
+  it('la lista cerrada: dieciocho servicios con sus constantes, sin variable que agregue otro', () => {
     for (const [c, v] of [
       ['SERVICIO_ENVIAR', 'enviarcomopersona'], ['FUNCION_ENVIAR', 'enviarComoPersona'],
       ['SERVICIO_TOMAR', 'tomarconversacion'], ['FUNCION_TOMAR', 'tomarConversacion'],
@@ -797,17 +808,19 @@ describe('nube-visor.sh: la fuente', () => {
       ['SERVICIO_DESBLOQUEAR', 'desbloquearcontacto'], ['FUNCION_DESBLOQUEAR', 'desbloquearContacto'],
       ['SERVICIO_RETOMAR', 'retomarconversacion'], ['FUNCION_RETOMAR', 'retomarConversacion'],
       ['SERVICIO_ALERTAS', 'alertaoperativa'], ['FUNCION_ALERTAS', 'alertaOperativa'],
+      ['SERVICIO_ALIAS_PEDIR', 'pediraliasars'], ['FUNCION_ALIAS_PEDIR', 'pedirAliasArs'],
+      ['SERVICIO_ALIAS_COTEJAR', 'cotejaraliasars'], ['FUNCION_ALIAS_COTEJAR', 'cotejarAliasArs'],
     ] as const) expect(codigo).toContain(`readonly ${c}="${v}"`);
     expect(codigo).toContain('readonly SERVICIO_VISOR="vercomprobante"');
     expect(codigo).toContain('readonly FUNCION_VISOR="verComprobante"');
     expect(codigo).toContain('readonly SERVICIO_BUSCADOR="buscarconversaciones"');
     expect(codigo).toContain('readonly FUNCION_BUSCADOR="buscarConversaciones"');
     expect(codigo).toContain('readonly SERVICIO FUNCION');
-    // Solo dieciséis asignaciones de SERVICIO, y desde las constantes.
+    // Solo dieciocho asignaciones de SERVICIO, y desde las constantes.
     expect([...codigo.matchAll(/\bSERVICIO="([^"]*)"/g)].map((m) => m[1])).toEqual([
-      '$SERVICIO_VISOR', '$SERVICIO_BUSCADOR', '$SERVICIO_ENVIAR', '$SERVICIO_ADJUNTO', '$SERVICIO_TOMAR', '$SERVICIO_DEVOLVER', '$SERVICIO_RECLAMAR', '$SERVICIO_CONFIRMAR', '$SERVICIO_RESCATES', '$SERVICIO_GUARDAR', '$SERVICIO_LEER_ADJUNTO', '$SERVICIO_MEDIO', '$SERVICIO_BLOQUEAR', '$SERVICIO_DESBLOQUEAR', '$SERVICIO_RETOMAR', '$SERVICIO_ALERTAS']);
-    // Solo las seis HTTP (cinco del flujo n8n con credencial de número y la alerta operativa) son de tipo http.
-    expect([...codigo.matchAll(/TIPO="http"/g)]).toHaveLength(6);
+      '$SERVICIO_VISOR', '$SERVICIO_BUSCADOR', '$SERVICIO_ENVIAR', '$SERVICIO_ADJUNTO', '$SERVICIO_TOMAR', '$SERVICIO_DEVOLVER', '$SERVICIO_RECLAMAR', '$SERVICIO_CONFIRMAR', '$SERVICIO_RESCATES', '$SERVICIO_GUARDAR', '$SERVICIO_LEER_ADJUNTO', '$SERVICIO_MEDIO', '$SERVICIO_BLOQUEAR', '$SERVICIO_DESBLOQUEAR', '$SERVICIO_RETOMAR', '$SERVICIO_ALERTAS', '$SERVICIO_ALIAS_PEDIR', '$SERVICIO_ALIAS_COTEJAR']);
+    // Solo las ocho HTTP (seis del flujo n8n con credencial de número, la alerta operativa y los dos del alias) son de tipo http.
+    expect([...codigo.matchAll(/TIPO="http"/g)]).toHaveLength(8);
     expect(codigo).not.toMatch(/NUBE_VISOR_(SERVICIO|ADC)/);
   });
 
