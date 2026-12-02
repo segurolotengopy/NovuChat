@@ -56,7 +56,7 @@ function celExtraer(texto, mercado) {
     rot.lastIndex = Math.max(fin, rot.lastIndex);
   }
   if (valor === '') {
-    for (const s of m.matchAll(/(?<![\p{L}\d])\+?\d/gu)) {
+    for (const s of m.matchAll(/(?<![\p{L}\d.-])\+?\d/gu)) {
       if (cortes.some((k) => s.index >= k[0] && s.index < k[1]) || CEL_RE_NO_ES_CELULAR.test(m.slice(Math.max(0, s.index - 25), s.index))) continue;
       const c = celDesde(m, s.index, mercado, m.charAt(s.index) === '+');
       if (c && !/^\p{L}/u.test(m.slice(c.fin, c.fin + 1))) { cortes.push([s.index, c.fin]); valor = c.valor; break; }
@@ -70,5 +70,8 @@ function celExtraer(texto, mercado) {
 function celEnmascararNumero(texto, dato, marca) {
   const digitos = String(dato === undefined || dato === null ? '' : dato).replace(/\D/g, '');
   if (digitos.length < 5) return String(texto);
-  return String(texto).replace(new RegExp(digitos.split('').join('[\\s.\\u2010-\\u2015-]{0,3}'), 'g'), marca);
+  // Sin dígito pegado a los lados: un número más largo que lo contiene (un pedido, una cuenta) no se tapa a medias. Salvo que lo anteceda SOLO un prefijo de país (de `CEL_MERCADOS`, con «+» opcional y hasta 3 separadores): el celular pegado a «+591» también se tapa.
+  const sep = '[\\s.\\u2010-\\u2015-]{0,3}';
+  const pref = Object.keys(CEL_MERCADOS).map((k) => CEL_MERCADOS[k].prefijo).join('|');
+  return String(texto).replace(new RegExp('(?:(?<!\\d)|(?<=(?<!\\d)\\+?(?:' + pref + ')' + sep + '))' + digitos.split('').join(sep) + '(?!\\d)', 'g'), marca);
 }

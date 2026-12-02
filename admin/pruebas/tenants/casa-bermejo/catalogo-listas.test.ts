@@ -34,7 +34,7 @@ const tipoDe = (e: { payload: J }): string => String(interactivo(e)['type'] ?? e
 const filasDe = (t: ResultadoTurno): J[] => t.mensajes.flatMap((e) => (((interactivo(e)['action'] as J | undefined)?.['sections'] as J[] | undefined) ?? []).flatMap((s) => (s['rows'] as J[] | undefined) ?? []));
 const textoTodo = (t: ResultadoTurno): string => t.mensajes.map((e) => e.cuerpo).join('\n');
 const viñetas = (t: ResultadoTurno): string[] => textoTodo(t).split('\n').filter((l) => l.startsWith('• ') && / — Bs /.test(l));
-const botonCatalogo = (t: ResultadoTurno): boolean => t.mensajes.some((e) => tipoDe(e) === 'cta_url' && String(((interactivo(e)['action'] as J)['parameters'] as J)['url']) === ENLACE_CATALOGO);
+const botonCatalogo = (t: ResultadoTurno): boolean => t.mensajes.some((e) => tipoDe(e) === 'cta_url' && String(((interactivo(e)['action'] as J)['parameters'] as J)['url']) === ENLACE_CATALOGO + '?pais=bo');   // PR-2: el botón lleva el país del remitente (Bolivia)
 const hayEnlace = (t: ResultadoTurno): boolean => t.mensajes.some((e) => JSON.stringify(e.payload).includes(ENLACE_CATALOGO));
 const vendibles = (items: J[]): J[] => items.filter((i) => Number.isInteger(i['precioCentavos']) && (i['precioCentavos'] as number) > 0 && i['disponible'] !== false);
 /** NUNCA «No tenemos X», «No encuentro eso» ni un equivalente en un mensaje del código (decisión de Andres, 28/11/2026). */
@@ -229,7 +229,7 @@ describe('4.3 categoría inexistente', () => {
     const t = decir(m, 'quiero un televisor');
     expect(criterios(t, [{ precioCentavos: 45000 }, { precioCentavos: 779500 }, { precioCentavos: 3600 }], { modelo: true })).toEqual([]);
     expect(botonCatalogo(t)).toBe(true);
-    expect(textoTodo(t)).toContain('Accesorios');
+    expect(textoTodo(t)).toMatch(/accesorios/i);   // PR-2: los rubros salen en una frase natural, con la inicial en minúscula («accesorios y …»)
   });
 });
 
@@ -283,7 +283,7 @@ describe('4.4 tamaño: más de 10 productos y más de 4096 caracteres', () => {
     cumple(t, electro());
     expect(viñetas(t)).toHaveLength(32);
     expect(textoTodo(t).length).toBeGreaterThan(1000);
-    expect(textoTodo(t).trimEnd().endsWith(ENLACE_CATALOGO)).toBe(true);
+    expect(textoTodo(t).trimEnd().endsWith(ENLACE_CATALOGO + '?pais=bo')).toBe(true);   // PR-2: la dirección lleva el país del remitente
   });
 });
 

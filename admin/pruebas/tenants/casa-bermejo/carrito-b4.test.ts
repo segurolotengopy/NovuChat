@@ -150,7 +150,7 @@ describe('R13: el carrito con recojo produce el resumen y el QR REAL en el mismo
     const t = enviar(m, cuerpo({ items: [{ id: 'pieza-inventada', nombre: 'Pieza', cantidad: 1, subtotal: 10, precioCentavos: 1000 }], total: 10 }));
     expect(t.mensajes).toHaveLength(1);
     expect(hayQr(t)).toBe(false);
-    expect(t.mensajes[0]!.cuerpo).toMatch(/ninguna de sus piezas|ninguna de tus piezas/);
+    expect(t.mensajes[0]!.cuerpo).toMatch(/ninguno de sus modelos|ninguno de tus modelos/);
     expect(JSON.stringify(t.mensajes[0]!.payload)).toMatch(/cta_url|Escribir/);
     expect(ficha(m).carrito).toEqual([]);
   });

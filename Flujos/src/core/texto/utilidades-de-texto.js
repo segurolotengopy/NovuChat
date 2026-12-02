@@ -1,12 +1,8 @@
 // CORE · TEXTO · UTILIDADES PURAS (prefijo `ut`; mudanza sin cambio de comportamiento desde la librería propia de un flujo de venta). Funciones PURAS para incluir byte a byte en un nodo Code de n8n (JS): sin importaciones ni globales de Node, sin retorno de nivel superior.
-// Qué trae: recorte y normalización de texto, número acotado, conversión de «tú» a «usted» (tabla cerrada de palabras), límite de emojis (con tope como parámetro), nombre con inicial mayúscula, fecha de La Paz con su día de la semana y validación del enlace de Google Maps. Sin textos ni nombres de un cliente: cada flujo decide cuándo llamarlas.
+// Qué trae: recorte de texto (la normalización es `vcNorm` de `carrito.js`), número acotado, conversión de «tú» a «usted» (tabla cerrada de palabras), límite de emojis (con tope como parámetro), nombre con inicial mayúscula, fecha de La Paz con su día de la semana y validación del enlace de Google Maps. Sin textos ni nombres de un cliente: cada flujo decide cuándo llamarlas.
 // Lo incluye cada flujo que lo pide desde su `construir.mjs`; nunca se copia.
 function utTexto(v) {
   return String(v === undefined || v === null ? '' : v).trim();
-}
-function utNorm(t) {
-  return String(t === undefined || t === null ? '' : t).normalize('NFKC').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 // El texto que escribe el cliente llega recortado en el borde y sin caracteres de control.
 function utLineaDeTexto(v, max) {

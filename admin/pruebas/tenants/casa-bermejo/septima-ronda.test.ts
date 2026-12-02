@@ -15,7 +15,7 @@ const RUTAS = [
   '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
   '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
 ].map((r) => join(FLUJOS, r));
-const NOMBRES = ['bmNombreValido', 'bmEntregaDeTurno', 'bmEsConsulta', 'bmPideUbicacion', 'bmPideHorario', 'bmPreguntaDeTienda', 'bmCiDelTexto', 'bmFraseDeModo', 'bmDatosResumen', 'bmPideDeEntrega', 'bmDatosTienda', 'bmNorm', 'bmFichaVigente', 'bmFichaBase', 'vcMonto', 'vcTotalCentavos'];
+const NOMBRES = ['bmNombreValido', 'bmEntregaDeTurno', 'bmEsConsulta', 'bmPideUbicacion', 'bmPideHorario', 'bmPreguntaDeTienda', 'bmCiDelTexto', 'bmFraseDeModo', 'bmDatosResumen', 'bmPideDeEntrega', 'bmDatosTienda', 'vcNorm', 'bmFichaVigente', 'bmFichaBase', 'vcMonto', 'vcTotalCentavos'];
 const B = cargarFuente<Record<string, any>>(RUTAS, NOMBRES); // eslint-disable-line @typescript-eslint/no-explicit-any
 type Fn = (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const b = (n: string): Fn => B[n] as Fn;
@@ -220,12 +220,12 @@ describe('B2. el estado «qué dato pedí» vive en la FICHA (`pide`), lo escrib
 describe('B3. «dónde» solo es la pregunta de la tienda si no hay otra cosa antes; y la compra no se pierde', () => {
   it('NEGADO: «¿y la billetera dónde está?» y «la billetera negra dónde está» NO piden la dirección de la tienda', () => {
     for (const t of ['¿y la billetera dónde está?', 'la billetera negra dónde está', 'el llavero dónde queda', '¿y las bufandas dónde están?']) {
-      expect(b('bmPideUbicacion')(b('bmNorm')(t), t, false), t).toBe(false);
+      expect(b('bmPideUbicacion')(b('vcNorm')(t), t, false), t).toBe(false);
       expect(b('bmPreguntaDeTienda')(t, false).ubicacion, t).toBe(false);
     }
   });
   it('sano: «¿dónde queda la tienda?», «y dónde están ubicados», «oye dónde queda», «quisiera saber dónde queda la tienda» siguen siendo la pregunta de la tienda', () => {
-    for (const t of ['¿dónde queda la tienda?', 'y dónde están ubicados', 'oye dónde queda', 'quisiera saber dónde queda la tienda', '¿y la tienda dónde queda?']) expect(b('bmPideUbicacion')(b('bmNorm')(t), t, false), t).toBe(true);
+    for (const t of ['¿dónde queda la tienda?', 'y dónde están ubicados', 'oye dónde queda', 'quisiera saber dónde queda la tienda', '¿y la tienda dónde queda?']) expect(b('bmPideUbicacion')(b('vcNorm')(t), t, false), t).toBe(true);
   });
   it('«quiero un llavero de llama y ¿dónde queda la tienda?»: la dirección del comercio sale y la COMPRA no se pierde (el llavero queda en el pedido), en UN mensaje', () => {
     const m = crear({ base: TIENDA, modeloDice: () => modelo('Con gusto, lo anoto.', { lineas: [{ id: 'llavero-llama', cantidad: 1 }] }) });
@@ -268,7 +268,7 @@ describe('B4. la partición en frases corta también en la COMA', () => {
 });
 
 describe('B5. el horario lo responde el código en estas variantes', () => {
-  const H = (t: string): boolean => b('bmPideHorario')(b('bmNorm')(t), t);
+  const H = (t: string): boolean => b('bmPideHorario')(b('vcNorm')(t), t);
   for (const t of ['¿atienden los sábados?', '¿Atienden hoy?', 'a q hora abren', 'q horario tienen', 'a qué hora cierran', 'horario']) it(`«${t}» es del horario`, () => expect(H(t), t).toBe(true));
   for (const t of ['¿atienden pedidos por WhatsApp?', '¿atienden en Cochabamba?', 'horario: de 8 a 12', 'a q hora llega mi pedido']) it(`NEGADO «${t}» no es del horario de la tienda`, () => expect(H(t), t).toBe(false));
   it('de punta a punta: «¿atienden los sábados?» con el horario cargado lo responde el código SIN modelo', () => {

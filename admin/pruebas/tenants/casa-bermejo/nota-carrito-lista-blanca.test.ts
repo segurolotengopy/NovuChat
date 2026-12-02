@@ -31,8 +31,8 @@ const conv = (frase: string, lineas: unknown[] = [], opc: Partial<Opciones> = {}
   return m;
 };
 const FIJO_USTED = 'Con gusto. Si necesita algo más, escríbame.';
-const PROC_TU = 'Dime qué pieza te interesa y, cuando la elijas, la sumo a tu pedido. Luego me indicas si la retiras o la recibes por envío y tocas «Confirmar pedido»; el pago se hace con un QR que te envío en ese momento.';
-const PROC_USTED = 'Dígame qué pieza le interesa y, cuando la elija, la sumo a su pedido. Luego me indica si la retira o la recibe por envío y toque «Confirmar pedido»; el pago se hace con un QR que le envío en ese momento.';
+const PROC_TU = 'Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas si la retiras o la recibes por envío y tocas «Confirmar pedido»; el pago se hace con un QR que te envío en ese momento.';
+const PROC_USTED = 'Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica si la retira o la recibe por envío y toque «Confirmar pedido»; el pago se hace con un QR que le envío en ese momento.';
 const SIN_PIEZA = /¿Qué producto buscas?\?/;
 
 describe('I-4 «Solo escribe el código»: tras derivar el texto del modelo no sale nunca', () => {
@@ -116,8 +116,8 @@ describe('I-1 «Regla estricta»: con el pedido vacío el texto del modelo sale 
         const m = conv(frase, lineas);
         const t = hablar(m, ANA, mTexto('necesito información de las piezas'));
         expect(ficha(m).carrito).toEqual([]);
-        expect(textos(t).join(' ')).toMatch(/¿Qué producto busca\?|¿Qué producto buscas\?|No pude agregar esa pieza al pedido/);   // texto del código
-        expect(textos(t).join(' ').replace('No pude agregar esa pieza al pedido.', '')).not.toMatch(PROHIBIDO);   // sin el texto del código que niega haber agregado
+        expect(textos(t).join(' ')).toMatch(/¿Qué producto busca\?|¿Qué producto buscas\?|No pude agregar ese modelo al pedido/);   // texto del código
+        expect(textos(t).join(' ').replace('No pude agregar ese modelo al pedido.', '')).not.toMatch(PROHIBIDO);   // sin el texto del código que niega haber agregado
       }
     });
   }

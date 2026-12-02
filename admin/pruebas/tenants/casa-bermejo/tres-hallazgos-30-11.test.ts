@@ -41,20 +41,21 @@ describe('A. «Ver catálogo» una vez por conversación', () => {
     for (const f of ['ubicación y horario', '¿En qué horario atienden?']) hablar(m, ANA, mTexto(f), { toleraFallo: true });
     const t = hablar(m, ANA, mTexto(GENERICA), { toleraFallo: true });
     expect(conBoton(t)).toBe(false);
-    expect(cuerpos(t)).toContain('Nuestras categorías:');
-    expect(cuerpos(t)).toContain('¿Qué producto busca?');
+    // PR-2 (02/12/2026): ya saludado, la respuesta genérica trae los rubros SIN conteos y la pregunta (antes «Nuestras categorías:» con «(n)»)
+    expect(cuerpos(t)).toMatch(/^Tenemos [^\n]+\.\n\n¿Qué producto busca\?$/);
+    expect(cuerpos(t)).not.toMatch(/\(\d+\)|Nuestras categorías/);
     expect(ficha(m)['catalogoOfrecido']).toBe(true);
-    // el texto es el de la respuesta con botón (A2): solo cambia el botón
+    // la frase de los rubros es la misma que lleva la respuesta con botón (A2): solo cambia el botón y la presentación
     const n = mundoA();
     const t2 = hablar(n, ANA, mTexto(GENERICA), { toleraFallo: true });
-    expect(cuerpos(t)).toBe(cuerpos(t2).replace(/^Hola, soy el asistente virtual con IA de [^\n]+\n\n/, '').replace(/\n\n(Mira|Vea) el catálogo completo: \S+$/, ''));
+    expect(cuerpos(t2)).toContain(cuerpos(t).split('\n\n')[0]!);
   });
   it('A2. NEGADA: con la ficha sin catálogo ofrecido, la misma respuesta SÍ lleva el botón y deja la marca (igual que main)', () => {
     const m = mundoA();
     expect(ficha(m)['catalogoOfrecido']).toBeUndefined();
     const t = hablar(m, ANA, mTexto(GENERICA), { toleraFallo: true });
     expect(conBoton(t)).toBe(true);
-    expect(cuerpos(t)).toContain('Nuestras categorías:');
+    expect(cuerpos(t)).toMatch(/Bienvenido\/a a[^\n]+\n\n(?:[^\n]+\n\n)?Tenemos [^\n]+\./);   // PR-2: el saludo nuevo con los rubros (antes «Nuestras categorías:»)
     expect(ficha(m)['catalogoOfrecido']).toBe(true);
   });
   it('A3. NEGADA: cuando el cliente pide el catálogo, el botón sale aunque ya se haya ofrecido (igual que main)', () => {
@@ -130,11 +131,11 @@ describe('B. la pregunta de confirmación nunca se corta por la nota', () => {
     expect(b).toContain('12.757');
     expect(b).toContain('Corregir datos');
   });
-  it('B6. NEGADA: un pedido grande sigue diciendo «… y N piezas más»', () => {
+  it('B6. NEGADA: un pedido grande sigue diciendo «… y N modelos más»', () => {
     const grande = Array.from({ length: 25 }, (_, i) => pieza('p' + i, 'PIEZA NUMERO ' + i + ' CON NOMBRE LARGO DE PRUEBA', 100 + i));
     const txt = H + grande.map((p, i) => L(1, String(p['nombre']), 'p' + i, String(100 + i), String(100 + i))).join('\n') + '\nTotal referencial: Bs 2.800\nNota: ' + NOTA_EMOJI + P;
     const b = cuerpoBotones(recojo(mundoB(true, grande), txt));
-    expect(b).toMatch(/… y \d+ piezas más/);
+    expect(b).toMatch(/… y \d+ modelos más/);
     expect(b.length).toBeLessThanOrEqual(1024);
   });
   it('B6. NEGADA: el resumen del pago (el del QR) sigue trayendo la nota entera', () => {
@@ -165,7 +166,7 @@ describe('C. el aviso de la pieza que no entró', () => {
       const t = hablar(nuevoC(), ANA, mTexto(H + LA + '\n' + L(1, nombre, 'x-vetado', '10', '10') + '\nTotal referencial: Bs 986' + P));
       const c = cuerpos(t);
       expect(c).toContain('MICROONDAS PREMIER');
-      expect(c).toContain('Una pieza de su mensaje no se pudo incluir');
+      expect(c).toContain('Un modelo de su mensaje no se pudo incluir');
       expect(c).not.toContain(nombre);
       expect(c).not.toMatch(/^Hola, soy el asistente virtual con IA de [^\n]+\.$/);
       expect(J_(t.mensajes.map((e) => e.payload))).toContain('entrega:retiro');
@@ -173,15 +174,15 @@ describe('C. el aviso de la pieza que no entró', () => {
   });
   it('C7. con el carrito del caso B el aviso NOMBRA la pieza (en usted y en tuteo)', () => {
     const t = hablar(nuevoC(), ANA, mTexto(CARRITO_B));
-    expect(cuerpos(t)).toContain('Una pieza de su mensaje («SAMSUNG 55 QLED») no se pudo incluir porque no tiene precio o no está disponible.');
+    expect(cuerpos(t)).toContain('Un modelo de su mensaje («SAMSUNG 55 QLED») no se pudo incluir porque no tiene precio o no está disponible.');
     const u = hablar(nuevoC(false), ANA, mTexto(CARRITO_B));
-    expect(cuerpos(u)).toContain('Una pieza de tu mensaje («SAMSUNG 55 QLED») no se pudo incluir porque no tiene precio o no está disponible.');
+    expect(cuerpos(u)).toContain('Un modelo de tu mensaje («SAMSUNG 55 QLED») no se pudo incluir porque no tiene precio o no está disponible.');
   });
   it('C7. con varias, hasta 3 nombres y «y otras»', () => {
     const tres = H + sinEntrar('Uno A') + '\n' + sinEntrar('Dos B') + '\n' + sinEntrar('Tres C') + '\nTotal referencial: Bs 30';
-    expect(aviso(tres)).toContain('3 piezas de su mensaje («Uno A», «Dos B», «Tres C») no se pudieron incluir');
+    expect(aviso(tres)).toContain('3 modelos de su mensaje («Uno A», «Dos B», «Tres C») no se pudieron incluir');
     const cuatro = H + ['Uno A', 'Dos B', 'Tres C', 'Cuatro D'].map((n) => sinEntrar(n)).join('\n') + '\nTotal referencial: Bs 40';
-    expect(aviso(cuatro)).toContain('4 piezas de su mensaje («Uno A», «Dos B», «Tres C» y otras) no se pudieron incluir');
+    expect(aviso(cuatro)).toContain('4 modelos de su mensaje («Uno A», «Dos B», «Tres C» y otras) no se pudieron incluir');
     expect(aviso(cuatro)).not.toContain('Cuatro D');
   });
   it('C8. el nombre es un DATO: lista blanca, espacios colapsados, 60 como máximo', () => {
@@ -200,7 +201,7 @@ describe('C. el aviso de la pieza que no entró', () => {
     for (const mal of ['*', '_', '<', '>', '`', '~', '\n']) expect(aviso(H + sinEntrar('Pieza ' + mal + ' rara'))).not.toContain(mal);
   });
   it('C8. si el nombre queda vacío, el aviso sale como hoy, sin nombre', () => {
-    expect(aviso(H + sinEntrar('😀*_'))).toBe('Una pieza de su mensaje no se pudo incluir porque no tiene precio o no está disponible.');
+    expect(aviso(H + sinEntrar('😀*_'))).toBe('Un modelo de su mensaje no se pudo incluir porque no tiene precio o no está disponible.');
   });
   it('C8. el nombre nunca cambia precios, cantidades ni piezas', () => {
     const m = nuevoC();
