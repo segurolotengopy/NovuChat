@@ -447,14 +447,14 @@ function bmPidioDato(textoAsistente, clase) {
 // Limpiador PROPIO de la nota (el `vcLimpiarDetalle` común descarta por moneda o por palabras de pago y `vcLimpiar` borra «Av.Busch» como si fuera un dominio): la nota solo pierde caracteres de control e invisibles, enlaces reales
 // (con esquema, con «www.», un dominio con extensión conocida o una IPv4) y las marcas de formato de WhatsApp. NUNCA se descarta por mencionar dinero («pesos», «$») ni un pago («ya está pagado»): es un dato del cliente, no una cifra de cobro.
 function bmLimpiarNota(t, max) {
-  // Se conservan «&», «<», «>», el ZWJ (emojis compuestos) y `* _ ~` (el escape es de presentación, no de limpieza); normalización NFC. El tope cuenta puntos de código y no parte un emoji compuesto (`bmRecortarPuntos`).
+  // Se conservan «&», «<», «>», el ZWJ (emojis compuestos) y `* _ ~` (el escape es de presentación, no de limpieza); normalización NFC. El tope cuenta puntos de código y no parte un emoji compuesto (`utRecortarPuntos`).
   const s = Array.from(String(t === undefined || t === null ? '' : t)).slice(0, max * 4).join('').normalize('NFC').replace(/[\u3002\uFF61\uFE52]/g, '.')
     .replace(/(?!\u200D)[\p{Cf}\u115F\u1160\u3164\uFFA0\u2800]/gu, '').replace(/[\p{Cc}\p{Cs}\p{Co}\p{Zl}\p{Zp}]/gu, ' ')
     .replace(/(?:https?|ftp):\/\/\S*|www\.\S*/gi, ' ')
     .replace(/(?<![\p{L}\p{N}-])(?:[\p{L}\p{N}-]{1,63}\.){1,4}(?:com|net|org|info|biz|edu|gov|io|app|dev|co|bo|ar|xyz|site|online|shop|store|link|tv|cc|top|club)(?![\p{L}\p{N}])\S*/giu, ' ')
     .replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b\S*/g, ' ')
     .replace(/`/g, ' ').replace(/\s+/g, ' ').trim();
-  return bmRecortarPuntos(s, max);
+  return utRecortarPuntos(s, max);
 }
 // ¿La nota del mensaje pegado pasa de 500 puntos de código (ya limpia)? Entonces se recorta Y SE AVISA al cliente en el mismo mensaje (D-1 «Recortar y avisar», 0 mensajes más): nunca se corta en silencio.
 function bmNotaDelSitioRecortada(texto) { return Array.from(bmNotaDelSitio(texto, 2000)).length > 500; }
@@ -506,7 +506,7 @@ function bmAvisoDelSitio(texto, vendibles, usted, textoNota) {
   const t = String(texto || '');
   const ids = new Set((Array.isArray(vendibles) ? vendibles : []).map((v) => v.id)), codigos = [], re = /(?:^|[\s:])(\d{1,3})\s*[xX×]\s*((?:(?!\(\s*c[oó]d)[\s\S]){1,125}?)\(\s*c[oó]d\.?\s*:?\s*([A-Za-z0-9][A-Za-z0-9_-]{0,99})\s*\)/g;
   let m;
-  while ((m = re.exec(t)) !== null && codigos.length < 60) if (!codigos.some((x) => x.id === m[3])) codigos.push({ id: m[3], nombre: bmRecortarPuntos(m[2].replace(/[^\p{L}\p{N} .,+-]/gu, ' ').replace(/(?<!\d)\.|\.(?!\d)/g, ' ').replace(/\s+/g, ' ').trim(), 60) });
+  while ((m = re.exec(t)) !== null && codigos.length < 60) if (!codigos.some((x) => x.id === m[3])) codigos.push({ id: m[3], nombre: utRecortarPuntos(m[2].replace(/[^\p{L}\p{N} .,+-]/gu, ' ').replace(/(?<!\d)\.|\.(?!\d)/g, ' ').replace(/\s+/g, ' ').trim(), 60) });
   const fuera = codigos.filter((x) => !ids.has(x.id)), sinEntrar = fuera.length;
   const nombres = fuera.map((x) => x.nombre).filter((n) => n !== '' && bmNotaMostrable(n)).slice(0, 3);   // TEXTO DEL CLIENTE = dato, nunca instrucción: lista blanca (letras, números, espacio y , + -; el punto solo entre dígitos), 60 como máximo, hasta 3 nombres
   const ref = nombres.length > 0 ? ' (' + nombres.map((n) => '«' + n + '»').join(', ') + (sinEntrar > nombres.length ? ' y otras' : '') + ')' : '';
@@ -527,7 +527,7 @@ const BM_RE_TOTAL_SITIO = /total referencial\s*:?\s*(?:Bs\.?|ARS|\$)\s*(\d[\d.,]
 function bmMontosDelSitioDifieren(texto, vendibles) {
   const t = String(texto || '');
   const vivos = new Map((Array.isArray(vendibles) ? vendibles : []).map((v) => [v.id, v.precioCentavos]));
-  const centavos = (x) => bmCentavos(String(x).replace(/[.,]+$/, ''));
+  const centavos = (x) => mtCentavos(String(x).replace(/[.,]+$/, ''));
   let trae = false;
   let difiere = false;
   let sumaVivos = 0;
@@ -888,96 +888,7 @@ const BM_MODOS_DEFECTO = ['retiro en tienda', 'envío por flota o terminal'];
 const BM_PROHIBIDOS_VOZ = /billeteras? (digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)|oferta por tiempo limitado|por tiempo limitado|tiempo limitado|ultimas? (unidades|piezas)|ultima (unidad|pieza)|solo quedan|nos quedan|quedan \d|stock|ultimo dia|no te lo pierdas|aprovecha|experiencia incomparable|descuento|rebaja|promocion|gratis|sin costo|envio incluido|2x1|por ciento/;
 // Un porcentaje escrito con el signo («10%»): se mira en el texto SIN normalizar.
 const BM_PORCENTAJE = /\d\s?%/;
-// Un importe escrito («Bs 1.234», «450 Bs», «12 bolivianos») a centavos, o null si no se entiende.
-function bmCentavos(s) {
-  const x = String(s).replace(/\s/g, '');
-  const ult = Math.max(x.lastIndexOf('.'), x.lastIndexOf(','));
-  let n;
-  if (ult >= 0 && x.length - ult - 1 <= 2) n = Number(x.slice(0, ult).replace(/[.,]/g, '') + '.' + x.slice(ult + 1));
-  else n = Number(x.replace(/[.,]/g, ''));
-  return Number.isFinite(n) ? Math.round(n * 100) : null;
-}
-// Todo importe del texto tiene que ser el PRECIO de una pieza vendible: el modelo no dice totales, descuentos ni cifras inventadas.
-function bmMontosValidos(texto, vendibles) {
-  // Un total, un descuento o «queda en / sería» con un número, aunque no diga la moneda, es una cifra que solo dice el código.
-  if (/\b(total|subtotal|descuento|rebaja|ahorro|queda(?:ria|n)? en|ser(?:ia|ian)|saldria|en total)\b[^.!?\d]{0,20}\d/.test(bmNorm(texto))) return false;
-  const permitidos = new Set((Array.isArray(vendibles) ? vendibles : []).map((v) => v.precioCentavos));
-  const t = String(texto);
-  const ars = (Array.isArray(vendibles) ? vendibles : []).some((v) => v && v.moneda === 'ARS');
-  // La moneda escrita tiene que ser la del mercado: «Bs» a un cliente de Argentina, o «ARS», «$» o «pesos» a uno de Bolivia, son cifras de otra moneda.
-  const reBs = /(?:\bbs\.?\s*|\bbob\s*)(\d[\d.,]{0,15})|(\d[\d.,]{0,15})\s*(?:bs\b\.?|bob\b|bolivianos?)/gi;
-  const reArs = /(?:\bars\s*|\$\s*)(\d[\d.,]{0,15})|(\d[\d.,]{0,15})\s*(?:ars\b|pesos?\b)/gi;
-  let m;
-  while ((m = (ars ? reBs : reArs).exec(t)) !== null) return false;
-  const re = ars ? reArs : reBs;
-  while ((m = re.exec(t)) !== null) {
-    const c = bmCentavos(m[1] || m[2]);
-    if (c === null || !permitidos.has(c)) return false;
-  }
-  return true;
-}
-// A lo más 2 emojis por mensaje: los demás se quitan.
-function bmLimitarEmojis(texto) {
-  let n = 0;
-  return String(texto).replace(/\p{Extended_Pictographic}️?/gu, (e) => (++n <= 2 ? e : '')).replace(/[ \t]{2,}/g, ' ').trim();
-}
-// Los precios que escribe el modelo («3410 Bs», «510000 ARS») salen con el formato del sistema («Bs 3.410», «ARS 510.000»): el valor ya se validó contra el catálogo.
-function bmFormatearMontos(texto, vendibles) {
-  const permitidos = new Map((Array.isArray(vendibles) ? vendibles : []).map((v) => [v.precioCentavos, v.moneda === 'ARS' ? 'ARS' : 'BOB']));
-  return String(texto).replace(/(\d[\d.,]{0,15})\s*(bs\b\.?|bob\b|ars\b)/gi, (m, n, mon) => {
-    const c = bmCentavos(n);
-    if (c === null || !permitidos.has(c)) return m;
-    return vcMonto(c, /^ars/i.test(mon) ? 'ARS' : 'BOB');
-  });
-}
-// Una lista de piezas SIN precio («Tenemos el A y el B»): el código agrega el precio del catálogo tras cada nombre que no lo trae (el cliente pregunta «a qué precio» y el modelo a veces solo da nombres).
-function bmConPrecios(texto, vendibles) {
-  let t = String(texto);
-  const piezas = (Array.isArray(vendibles) ? vendibles : []).filter((v) => v && typeof v.nombre === 'string' && v.nombre !== '' && Number.isSafeInteger(v.precioCentavos) && v.precioCentavos > 0).sort((a, b) => b.nombre.length - a.nombre.length);
-  const mayus = (x) => x.toLowerCase();
-  for (const v of piezas) {
-    let desde = 0;
-    for (;;) {
-      const i = mayus(t).indexOf(mayus(v.nombre), desde);
-      if (i < 0) break;
-      const fin = i + v.nombre.length;
-      const resto = t.slice(fin, fin + 28);
-      const sigue = /^[\w]/.test(t.slice(fin, fin + 1)) || /^\s*(?:a|por|de|cuesta|cuestan|vale|valen|sale|salen|est[aá]|tiene un precio de|:|-|—|\()?\s*(?:bs|ars|\d)/i.test(resto);
-      // Un nombre que es el comienzo de otro más largo («NEVERA ALFA» dentro de «NEVERA ALFA XL») no se toca: ya se trató con el largo.
-      const dentroDeOtro = piezas.some((o) => o !== v && o.nombre.length > v.nombre.length && mayus(t.slice(i, i + o.nombre.length)) === mayus(o.nombre));
-      if (sigue || dentroDeOtro) { desde = fin; continue; }
-      const aporte = ' a ' + vcMonto(v.precioCentavos, v.moneda === 'ARS' ? 'ARS' : 'BOB');
-      t = t.slice(0, fin) + aporte + t.slice(fin);
-      desde = fin + aporte.length;
-    }
-  }
-  return t;
-}
 // El texto del modelo, revisado: devuelve el texto listo o '' (entonces sale el fijo). Las promesas de aviso NUNCA se permiten aquí: el aviso a recepción lo anuncia el código, no el modelo.
-// El modelo a veces cita una pieza por su id («refrigerador-tcl-f130») en vez de por su nombre: al cliente siempre se le nombra por el NOMBRE visible. Lo decide el código, no el prompt:
-// cada id del catálogo que aparezca como palabra completa en el texto se cambia por su nombre (el más largo primero, para que un id no se coma a otro que lo contiene).
-function bmNombrarIds(texto, vendibles) {
-  let t = String(texto);
-  const piezas = (Array.isArray(vendibles) ? vendibles : []).filter((v) => v && typeof v.id === 'string' && v.id !== '' && typeof v.nombre === 'string' && v.nombre !== '').sort((a, b) => b.id.length - a.id.length);
-  for (const v of piezas) {
-    const i = t.toLowerCase().indexOf(v.id.toLowerCase());
-    if (i < 0) continue;
-    let desde = 0;
-    let salida = '';
-    const bajo = t.toLowerCase();
-    const id = v.id.toLowerCase();
-    const ES = /[a-z0-9_-]/;
-    for (let k = bajo.indexOf(id, desde); k >= 0; k = bajo.indexOf(id, desde)) {
-      const antes = k === 0 ? '' : bajo[k - 1];
-      const despues = bajo[k + id.length] || '';
-      const completo = !(antes && ES.test(antes)) && !(despues && ES.test(despues));
-      salida += t.slice(desde, k) + (completo ? v.nombre : t.slice(k, k + id.length));
-      desde = k + id.length;
-    }
-    t = salida + t.slice(desde);
-  }
-  return t;
-}
 // FILTRO EN CÓDIGO (el prompt no es barrera): el texto del modelo NO puede PEDIRLE al cliente su dirección, su teléfono, su ubicación ni la flota o empresa de transporte (la flota la define la tienda y esos datos no se piden).
 // Se mira por ORACIÓN: la oración nombra el dato Y lo pide (con «?» o con un verbo de pedir). Describir («nuestra dirección es…») no es pedir. Si alguna oración lo pide, el texto entero no sale: sale la pregunta del paso vigente.
 const BM_RE_DATO_NO_SE_PIDE = /\b(?:su direccion|tu direccion|direccion exacta|direccion de (?:entrega|envio|domicilio|su casa|tu casa)|domicilio|telefono|celular|numero de contacto|numero de telefono|whatsapp de contacto|su ubicacion|tu ubicacion|ubicacion exacta|ubicacion actual|flota|flotas|transporte|empresa de transporte|encomienda|terminal de buses)\b/;
@@ -990,7 +901,7 @@ function bmPideDatoProhibido(texto) {
 // `conEnlace`: el comercio tiene un enlace de catálogo válido y el CÓDIGO lo pone (botón o línea al final) en cualquier turno que lo mencione; entonces mencionarlo no descarta el texto. Sin enlace, prometerlo sigue descartándolo («solo se ofrece lo que se cumple»).
 // Tope de 900 caracteres y 8 oraciones: las LISTAS no las escribe el modelo (las arma el código, `bmIntencionCatalogo`), el modelo conversa.
 function bmRedaccion(texto, textoCliente, vendibles, conEnlace) {
-  const crudo = typeof texto === 'string' ? bmNombrarIds(texto.trim(), vendibles) : '';
+  const crudo = typeof texto === 'string' ? mtNombrarIds(texto.trim(), vendibles) : '';
   if (crudo === '' || bmPideDatoProhibido(crudo)) return '';
   const opciones = {
     maximo: 900, permitirMontos: true, sinDatosDePago: true, sinAfirmarCompra: true, sinPromesasDeAviso: true, avisoRespaldado: false,
@@ -1153,17 +1064,7 @@ function bmTextoRetiroEn(c) {
 // RESPALDO, subcampo por subcampo, solo si el catálogo no trajo ese subcampo: `ubicacionTienda`, `mapaTienda` y `horarioTienda` de «Config base» (dato del tenant, vacío en el repositorio). Sin ningún dato: pasa con recepción
 // (aviso + botón, motivo `ubicacion_sin_dato`), nada inventado. Un dato de un tercero sospechoso (un enlace que no es de Google Maps, un texto con enlaces) es «sin dato». Se lee de la respuesta CRUDA del nodo: no depende de que el catálogo sea «ok».
 // El enlace: solo https a Google Maps, hasta 200 caracteres, sin espacios, controles, credenciales ni puerto, sin segmentos `.`/`..` ni codificados (`%2e`, `%2f`, `%5c`) y sin el recurso `/url` de Google (una redirección a otro sitio).
-const BM_MAPA_RE = /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|www\.google\.com\/maps|google\.com\/maps|maps\.google\.com)([/?][A-Za-z0-9._~:/?#@!$&()*+,;=%-]*)?$/;
-function bmMapaValido(v) {
-  const e = typeof v === 'string' ? v : '';
-  if (e.length === 0 || e.length > 200 || !BM_MAPA_RE.test(e) || /%2e|%2f|%5c/i.test(e)) return false;
-  const ruta = e.replace(/^https:\/\/[^/?#]+/, '').split(/[?#]/)[0];
-  if (ruta.split('/').some((s) => s === '.' || s === '..' || /^(?:local_)?url$/i.test(s)) || ruta.includes('//')) return false;
-  // En maps.google.com y google.com la ruta es vacía, «/» o empieza en /maps (el resto de Google tiene redirecciones: /local_url, /url, /imgres…).
-  if (/^https:\/\/(?:maps\.google\.com|(?:www\.)?google\.com)(?:[/?#]|$)/.test(e) && !(ruta === '' || ruta === '/' || /^\/maps(?:\/|$)/i.test(ruta))) return false;
-  return true;
-}
-function bmMapaTienda(base) { return bmMapaValido(cbEsObjeto(base) ? base.mapaTienda : '') ? base.mapaTienda : ''; }
+function bmMapaTienda(base) { return utEnlaceDeMapaValido(cbEsObjeto(base) ? base.mapaTienda : '') ? base.mapaTienda : ''; }
 // Un texto de un tercero (dirección u horario): una línea, sin marcas de WhatsApp (`*_~` y la comilla invertida), y sin enlaces ni dominios (`https://`, `www.`, `algo.com/`, `ejemplo.bo`): con uno, «sin dato».
 function bmTextoDeTienda(v) {
   if (typeof v !== 'string' || /^REEMPLAZAR_/.test(v)) return '';
@@ -1176,7 +1077,7 @@ const BM_COORDENADA_LIM = { lat: 90, lng: 180 };
 function bmTiendaDelCatalogo(resp) {
   const r = bmRespuestaHttp(resp);
   const t = r.status === 200 && cbEsObjeto(r.body) && cbEsObjeto(r.body.tienda) ? r.body.tienda : {};
-  let mapa = bmMapaValido(t.enlaceMapa) ? t.enlaceMapa : '';
+  let mapa = utEnlaceDeMapaValido(t.enlaceMapa) ? t.enlaceMapa : '';
   const c = cbEsObjeto(t.coordenadas) ? t.coordenadas : null;
   if (mapa === '' && c && typeof c.lat === 'number' && typeof c.lng === 'number' && Number.isFinite(c.lat) && Number.isFinite(c.lng) && Math.abs(c.lat) <= BM_COORDENADA_LIM.lat && Math.abs(c.lng) <= BM_COORDENADA_LIM.lng) {
     mapa = 'https://www.google.com/maps/search/?api=1&query=' + c.lat.toFixed(6) + '%2C' + c.lng.toFixed(6);
@@ -1336,7 +1237,7 @@ function bmPromptTurno(c) {
   const e = f.entrega;
   const faltan = bmEntregaFalta(e, c.mercado);
   return BM_PROMPT_VOZ.replace('{NEGOCIO}', bmNombreNegocio(c.cfg)).replace('{PAIS}', c.mercado === 'AR' ? 'Argentina' : 'Bolivia').replace('{PAGO}', c.mercado === 'AR' ? 'el pago por transferencia lo coordina recepción: nunca prometas un QR, un alias ni datos de pago' : 'el pago se hace con un QR que envía el sistema cuando el cliente confirma').replace('{TRATO}', c.base && c.base.tratamiento === 'usted' ? 'usted' : 'tuteo')
-    + '\n\nAHORA: ' + bmFechaLaPaz(c.ahora) + '.'
+    + '\n\nAHORA: ' + utFechaLaPaz(c.ahora) + '.'
     + (c.modos.length ? '\nMODOS DE ENTREGA que el negocio ofrece: ' + c.modos.join(', ') + '.' : '\nMODOS DE ENTREGA: aún no están definidos; recibe lo que el cliente prefiera sin prometer nada.')
     + '\n' + bmDatosTienda(c.base, c.cfg, c.respCatalogo)
     + '\n\nPEDIDO ACTUAL (lo calculó el sistema): ' + (carrito.length ? '\n' + vcResumen(carrito.map((l) => Object.assign({}, l, { detalle: '' }))) : 'vacío')
@@ -1471,7 +1372,7 @@ function bmTextoDeLinea(v, max, conservar) {
   // `conservar` (solo la NOTA del cliente): se mantienen «&», «<», «>» y el ZWJ, para que la nota llegue igual a la ficha, al mensaje y al aviso. El nombre y el detalle de una pieza siguen sin ellos. El tope es de puntos de código y no parte un emoji.
   const re = conservar === true ? /(?!\u200D)\p{Cf}|[\p{Cc}\p{Cs}\p{Co}\p{Zl}\p{Zp}]/gu : /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Zl}\p{Zp}<>&]/gu;
   const t = Array.from(v).slice(0, 1000).join('').replace(re, ' ').replace(/\s+/g, ' ').trim();
-  return bmRecortarPuntos(t, max);
+  return utRecortarPuntos(t, max);
 }
 // La NOTA del cliente ya NO viaja aquí: va una vez por pedido en la clave `nota` del cuerpo de la ingesta (`bmNotaParaServidor`); el `detalle` de cada línea sigue en 120 caracteres y solo lleva la indicación de la pieza.
 function bmLineasPedido(lineas, from) {

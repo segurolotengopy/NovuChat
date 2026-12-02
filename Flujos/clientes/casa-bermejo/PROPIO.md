@@ -6,6 +6,8 @@ Regla «Basado en» (01/10/2026): la lista de funcionalidades está en `DISENO.m
 ## Común, incluido desde su fuente
 Cobro (`cb*`), avisos (`av*`), conversación (`vd*`), carrito (`vc*`), catálogo externo (`ce*`) en `Flujos/src/modulos/venta-digital/`; mensajes y filtro de redacción (`cm*`) en `Flujos/src/core/sin-agente/`; nodos neutros en `Flujos/src/modulos/venta-digital/nodos/`.
 
+**Mudanza a piezas comunes (01/12/2026, sin cambio de comportamiento):** las utilidades puras de texto de `bm.js` y `bm-venta.js` (recorte, normalización, «usted», emojis, fecha de La Paz, enlace de mapa) salieron a `Flujos/src/core/texto/utilidades-de-texto.js` (prefijo `ut`), y las de montos y nombres en el texto del modelo a `Flujos/src/modulos/venta-digital/montos-del-texto.js` (prefijo `mt`); ambas se incluyen desde `construir.mjs` y `bm.js` conserva alias de una línea.
+
 ## HUECO declarado (copia con fuente común pendiente)
 `src/lib/bm.js` y `src/lib/bm-venta.js` se derivaron de `walisuma/src/lib/wl.js` y `wl-venta.js` (la misma venta por WhatsApp con QR del comercio): ficha de 48 h, entrega, intenciones por código (pagar, identidad, factura, volumen, hablar con una persona), revisión de la redacción del modelo, resolvedor de turno y textos de derivación y de comprobante. Diferencias, todas probadas en `admin/pruebas/venta-casa-bermejo-lib.test.ts`:
 - La fuente del catálogo es HTTP (`ceVendibles`, B2) y no la consola; un catálogo ilegible pasa con un vendedor (`sin_configuracion`), nunca se improvisa.

@@ -28,39 +28,16 @@ const BM_SALUDO_MINIMO = 'Hola, soy el asistente virtual.';
 
 // Lo que el cliente ve cuando manda algo que este canal no lee (sticker, ubicación, contacto, mensaje no soportado o un medio sin id): texto cortés fijo, sin modelo, una sola invitación y ninguna promesa.
 const BM_TEXTO_CORTES = 'Recibí tu mensaje, pero por este chat solo puedo leer texto, notas de voz, fotos y archivos PDF.\n\nCuéntame por escrito o con una nota de voz en qué te puedo ayudar.';
+// Nombres cortos de las piezas comunes (core/texto/utilidades-de-texto.js y venta-digital/montos-del-texto.js), con los que las pruebas y el flujo las llaman.
+const bmNorm = utNorm;
+const bmAUsted = utAUsted;
+const bmLimitarEmojis = utLimitarEmojis;
+const bmMontosValidos = mtMontosValidos;
+const bmFormatearMontos = mtFormatearMontos;
+const bmConPrecios = mtConPrecios;
 // Un número de otro país NO tiene texto propio (decisión del 20/11/2026): se atiende como Bolivia y la tienda recibe un aviso (`bmResolver`, `otro_pais`).
 
-function bmTexto(v) {
-  return String(v === undefined || v === null ? '' : v).trim();
-}
-function bmNorm(t) {
-  return String(t === undefined || t === null ? '' : t).normalize('NFKC').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-}
-// El texto que escribe el cliente llega recortado en el borde y sin caracteres de control.
-function bmLineaCliente(v, max) {
-  return String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u2028\u2029]/g, ' ').slice(0, max);
-}
 // Un texto que el flujo escribe por su cuenta pasa por aquí: si cayera en NIEGA_IA o afirmara un pago (`CB_PROHIBIDAS`, de `cobro.js`), sale el mínimo; y todo «asistente virtual» sale con «con IA».
-// Casa Bermejo trata de USTED (dato del comercio). Los textos fijos del flujo —y las frases comunes que vienen en «tú»— salen en usted: un cambio de palabra por palabra, con palabra completa y respetando la mayúscula inicial. Es una red de código: el prompt pide usted al modelo, pero el prompt no es una barrera.
-const BM_USTED = [
-  [/\bcuéntame\b/g, 'cuénteme'], [/\benvíame\b/g, 'envíeme'], [/\bescríbeme\b/g, 'escríbame'], [/\bescríbele\b/g, 'escríbale'], [/\bdime\b/g, 'dígame'], [/\bmándame\b/g, 'mándeme'],
-  [/\bme envías\b/g, 'me envía'], [/\bme la repites\b/g, 'me la repite'], [/\bme la escribes\b/g, 'me la escriba'], [/\bme lo envías\b/g, 'me lo envía'], [/\bme lo reenvías\b/g, 'me lo reenvía'], [/\bme cuentas\b/g, 'me cuenta'],
-  [/\bmostrarte\b/g, 'mostrarle'], [/\bte puedo\b/g, 'le puedo'], [/\bte ayudo\b/g, 'le ayudo'], [/\bte indico\b/g, 'le indico'], [/\bte envío\b/g, 'le envío'], [/\bte interesa\b/g, 'le interesa'], [/\bte gustaría\b/g, 'le gustaría'],
-  [/\bpuedes\b/g, 'puede'], [/\bbuscas\b/g, 'busca'], [/\bnecesitas\b/g, 'necesita'], [/\bprefieres\b/g, 'prefiere'], [/\bquieres\b/g, 'quiere'], [/\bquieras\b/g, 'quiera'], [/\bpagues\b/g, 'pague'], [/\bconfirmes\b/g, 'confirme'], [/\bcambiaste\b/g, 'cambió'],
-  [/\bno hagas\b/g, 'no haga'], [/\bno transfieras\b/g, 'no transfiera'], [/\bno pagues\b/g, 'no pague'], [/\btransfieras\b/g, 'transfiera'],
-  // Los imperativos y pronombres de los textos de la pieza común y de las listas del catálogo («Elige uno…», «toca «Ver más»», «Mira todo el catálogo…», «Pídeme el resto…», «Míralos en el catálogo», «te lo muestro»).
-  [/\belige\b/g, 'elija'], [/\beliges\b/g, 'elija'], [/\btoca\b/g, 'toque'], [/\bmira\b/g, 'mire'], [/\bmíralos\b/g, 'mírelos'], [/\bmíralas\b/g, 'mírelas'], [/\bpídeme\b/g, 'pídame'], [/\bte lo muestro\b/g, 'se lo muestro'],
-  [/\btus\b/g, 'sus'], [/\btu\b/g, 'su'],
-];
-function bmAUsted(t) {
-  let s = String(t === undefined || t === null ? '' : t);
-  for (const par of BM_USTED) {
-    const re = new RegExp(par[0].source, 'gi');
-    s = s.replace(re, (m) => (m[0] !== m[0].toLowerCase() ? par[1][0].toUpperCase() + par[1].slice(1) : par[1]));
-  }
-  return s;
-}
 function bmSeguro(texto, usted) {
   const crudo = String(texto === undefined || texto === null ? '' : texto);
   const t = usted === true ? bmAUsted(crudo) : crudo;
@@ -71,15 +48,6 @@ function bmSeguro(texto, usted) {
 }
 // ¿La nota del cliente puede MOSTRARSE tal cual en un mensaje del flujo? Una nota que cae en la red de NIEGA_IA o de palabras de cobro («el anticipo ya está pagado») no se borra ni se descarta (queda entera en la ficha y viaja con el pedido),
 // pero mostrarla dentro del mensaje haría que `bmSeguro` reemplazara el mensaje ENTERO por el saludo mínimo: ahí se muestra un aviso en su lugar.
-// Recorta un texto a `max` PUNTOS DE CÓDIGO (no unidades UTF-16) sin partir un par sustituto ni una secuencia de emoji (ZWJ, selectores, modificadores): el corte retrocede hasta un límite de carácter completo.
-function bmRecortarPuntos(t, max) {
-  const cp = Array.from(String(t === undefined || t === null ? '' : t));
-  if (cp.length <= max) return cp.join('');
-  let corte = max;
-  const sigue = (c) => c === '\u200D' || /[\u{FE00}-\u{FE0F}\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}\u0300-\u036F\u20E3]/u.test(c);
-  while (corte > 0 && (sigue(cp[corte]) || cp[corte - 1] === '\u200D')) corte--;
-  return cp.slice(0, corte).join('').trim();
-}
 function bmNotaMostrable(nota) {
   const t = String(nota === undefined || nota === null ? '' : nota);
   return !BM_NIEGA_IA.test(bmNorm(t)) && !CB_PROHIBIDAS.test(cbCanon(t));
@@ -157,9 +125,6 @@ function bmFichaBase() {
 }
 // QUÉ DATO PIDIÓ EL CÓDIGO en su último mensaje: `pide` ⊂ departamento, region, provincia, ciudad, nombre, documento, aclaracion. Lo escribe el CÓDIGO al armar la pregunta (`bmPideDeEntrega`), nunca se deduce del texto del modelo.
 const BM_DATOS_PEDIBLES = ['departamento', 'region', 'provincia', 'ciudad', 'nombre', 'documento'];
-function bmNumero(v, tope) {
-  return Number.isFinite(v) && v > 0 ? Math.min(Math.floor(v), tope === undefined ? Number.MAX_SAFE_INTEGER : tope) : 0;
-}
 // El carrito de la ficha: solo {id, cantidad, detalle}, con la forma de un id del catálogo y una cantidad entera de 1 a 50. Lo demás se descarta.
 function bmCarritoDeFicha(v) {
   return (Array.isArray(v) ? v : []).slice(0, 30).filter((l) => l && typeof l === 'object' && typeof l.id === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(l.id) && Number.isInteger(l.cantidad) && l.cantidad > 0 && l.cantidad <= 50)
@@ -191,48 +156,48 @@ function bmFichaVigente(e, ahoraMs) {
     ultimosIds: (Array.isArray(e.ultimosIds) ? e.ultimosIds : []).filter((x) => typeof x === 'string' && x !== '' && x.length <= 200).slice(-BM_TOPE_IDS),
     turnos: Number.isFinite(e.turnos) && e.turnos > 0 ? Math.floor(e.turnos) : 0,
     saludado: e.saludado === true,
-    fueraDePaisMs: bmNumero(e.fueraDePaisMs),
-    avisoPaisMs: bmNumero(e.avisoPaisMs),   // cuándo se avisó a la tienda de que este teléfono es de otro país (una vez); NO se usa `fueraDePaisMs`, que la entrada común usa para callar al número
+    fueraDePaisMs: utNumero(e.fueraDePaisMs),
+    avisoPaisMs: utNumero(e.avisoPaisMs),   // cuándo se avisó a la tienda de que este teléfono es de otro país (una vez); NO se usa `fueraDePaisMs`, que la entrada común usa para callar al número
     carrito: bmCarritoDeFicha(e.carrito),
     // La nota del cliente del mensaje pegado (UNA por pedido, hasta 500 caracteres; se vacía con el pedido).
-    nota: typeof e.nota === 'string' ? bmRecortarPuntos(e.nota.normalize('NFC').replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim(), 500) : '',   // sin cbLinea (borra «<>&»): la nota se conserva tal cual la limpió bmLimpiarNota
+    nota: typeof e.nota === 'string' ? utRecortarPuntos(e.nota.normalize('NFC').replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim(), 500) : '',   // sin cbLinea (borra «<>&»): la nota se conserva tal cual la limpió bmLimpiarNota
     entrega: bmEntregaDeFicha(e.entrega),
     cierre: e.cierre === true,
-    pedidos: bmNumero(e.pedidos, 100000),
-    qrHastaMs: bmNumero(e.qrHastaMs),
+    pedidos: utNumero(e.pedidos, 100000),
+    qrHastaMs: utNumero(e.qrHastaMs),
     qrCarrito: bmCarritoConPrecios(e.qrCarrito),
-    comprobanteMs: bmNumero(e.comprobanteMs),
+    comprobanteMs: utNumero(e.comprobanteMs),
     mostrados: (Array.isArray(e.mostrados) ? e.mostrados : []).filter((x) => typeof x === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(x)).slice(-15),
     hist: (Array.isArray(e.hist) ? e.hist : []).filter((x) => x && (x.r === 'u' || x.r === 'm') && typeof x.t === 'string' && x.t !== '').map((x) => ({ r: x.r, t: bmParaMemoria(x.t).slice(0, BM_LARGO_RECUERDO) })).slice(-BM_RECUERDOS),
-    avisoConsultaMs: bmNumero(e.avisoConsultaMs),
-    avisoSinAvanceMs: bmNumero(e.avisoSinAvanceMs),
+    avisoConsultaMs: utNumero(e.avisoConsultaMs),
+    avisoSinAvanceMs: utNumero(e.avisoSinAvanceMs),
     // Las piezas que el CÓDIGO ofreció en el turno inmediato anterior (la oración de coincidencias): un «sí» del cliente las nombra.
     ofrecidos: (Array.isArray(e.ofrecidos) ? e.ofrecidos : []).filter((x) => typeof x === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(x)).slice(0, 6),
-    ultimoMensajeMs: bmNumero(e.ultimoMensajeMs),   // la HORA DEL MENSAJE del cliente (WhatsApp), con la que caduca el contador de «sin avance»
-    sinAvance: bmNumero(e.sinAvance, 1000),
-    fallos: bmNumero(e.fallos, 1000),
-    avisoNoCuadraMs: bmNumero(e.avisoNoCuadraMs),
+    ultimoMensajeMs: utNumero(e.ultimoMensajeMs),   // la HORA DEL MENSAJE del cliente (WhatsApp), con la que caduca el contador de «sin avance»
+    sinAvance: utNumero(e.sinAvance, 1000),
+    fallos: utNumero(e.fallos, 1000),
+    avisoNoCuadraMs: utNumero(e.avisoNoCuadraMs),
     // Argentina, cobro por alias (B9): el pedido anotado (`wa_<referencia>`), en qué paso está ('' | 'pedido' | 'abierto' | 'fin'), cuándo vence el alias y el monto y el alias que el servidor dio. El alias es un dato del comercio, no un secreto.
     aliasPedidoId: typeof e.aliasPedidoId === 'string' && /^wa_[A-Za-z0-9_-]{1,60}$/.test(e.aliasPedidoId) ? e.aliasPedidoId : '',
     aliasEstado: e.aliasEstado === 'pedido' || e.aliasEstado === 'abierto' || e.aliasEstado === 'fin' ? e.aliasEstado : '',
-    aliasVenceMs: bmNumero(e.aliasVenceMs),
-    aliasMontoCent: bmNumero(e.aliasMontoCent, 100000000),
+    aliasVenceMs: utNumero(e.aliasVenceMs),
+    aliasMontoCent: utNumero(e.aliasMontoCent, 100000000),
     aliasAr: typeof e.aliasAr === 'string' && /^[A-Za-z0-9._-]{6,30}$/.test(e.aliasAr) ? e.aliasAr : '',
     // El botón «Ver catálogo» sale UNA vez por conversación (R2).
     catalogoOfrecido: e.catalogoOfrecido === true,
     // El pedido del checkout web (`cat_…`) que el pedido de WhatsApp reemplaza (K2: viaja como `reemplaza` en `qr_enviado`); '' si el cliente no vino del catálogo web.
     pedidoCatalogo: typeof e.pedidoCatalogo === 'string' && /^cat_[A-Za-z0-9_-]{1,56}$/.test(e.pedidoCatalogo) ? e.pedidoCatalogo : '',
     // Cuándo se pasó al cliente con recepción por última vez (R58: tras derivar, el asistente no ofrece sumar piezas).
-    derivadoMs: bmNumero(e.derivadoMs),
+    derivadoMs: utNumero(e.derivadoMs),
     // F1: el armado es un pedido NUEVO sobre uno ya confirmado (su QR sigue en `qrCarrito`): el QR abierto no es de este armado. Se apaga al emitir el QR del pedido nuevo, o al cotejar el comprobante del anterior.
     aparte: e.aparte === true,
     pide: (Array.isArray(e.pide) ? e.pide : []).filter((x, i, a) => BM_DATOS_PEDIBLES.includes(x) && a.indexOf(x) === i),
     // La última lista de productos de UNA categoría que se mostró en texto (B2): cuántos salieron, para que «los demás» siga donde quedó y no repita.
-    lista: e.lista && typeof e.lista === 'object' && typeof e.lista.cat === 'string' && /^[a-z0-9-]{1,40}$/.test(e.lista.cat) ? { cat: e.lista.cat, n: bmNumero(e.lista.n, 1000) } : { cat: '', n: 0 },
+    lista: e.lista && typeof e.lista === 'object' && typeof e.lista.cat === 'string' && /^[a-z0-9-]{1,40}$/.test(e.lista.cat) ? { cat: e.lista.cat, n: utNumero(e.lista.n, 1000) } : { cat: '', n: 0 },
   };
 }
 function bmYaVisto(ficha, id) {
-  const x = bmTexto(id);
+  const x = utTexto(id);
   return x !== '' && !!ficha && typeof ficha === 'object' && Array.isArray(ficha.ultimosIds) && ficha.ultimosIds.includes(x);
 }
 function bmRecordarIds(f, ids) {
@@ -292,13 +257,6 @@ const BM_PALABRAS = {};   // palabras de material que traen descripciones al pro
 function bmNombreNegocio(cfg) {
   const n = cbLinea(cfg && cfg.nombreNegocio, 60);
   return n !== '' ? n : 'este negocio';
-}
-// La fecha y la hora de La Paz (UTC-4 fijo) ya con el día de la semana: el modelo acierta la hora y falla la palabra.
-function bmFechaLaPaz(ahoraMs) {
-  const d = new Date(Number(ahoraMs) - 4 * 60 * 60 * 1000);
-  const dias = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-  const dos = (n) => (n < 10 ? '0' : '') + n;
-  return dias[d.getUTCDay()] + ' ' + dos(d.getUTCDate()) + '/' + dos(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear() + ', ' + dos(d.getUTCHours()) + ':' + dos(d.getUTCMinutes()) + ' (hora de La Paz, UTC-4)';
 }
 
 // -----------------------------------------------------------------------------
@@ -404,7 +362,7 @@ const CN_TENANT = {
   ventanaFueraDePaisMs: BM_VENTANA_FUERA_DE_PAIS_MS,
   fichaVigente: bmFichaVigente,
   yaVisto: bmYaVisto,
-  lineaCliente: bmLineaCliente,
+  lineaCliente: utLineaDeTexto,
   norm: bmNorm,
   esRiesgo: bmEsRiesgo,
 };
