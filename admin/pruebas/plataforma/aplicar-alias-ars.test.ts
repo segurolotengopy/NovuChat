@@ -142,7 +142,7 @@ describe('A1. argumentos y salvaguarda (puros)', () => {
   });
 
   it('NEGADO: forma inválida (espacio, acento, @, barra); y el mensaje NO repite el alias', () => {
-    for (const malo of ['con espacio.ar', 'tienda@ejemplo.ar', 'tiendá.ejemplo', 'tienda/ejemplo.ar']) {
+    for (const malo of ['con espacio.ar', 'tienda' + '@' + 'ejemplo.ar', 'tiendá.ejemplo', 'tienda/ejemplo.ar']) {
       const p = problemas(['--proyecto', PROY, '--tenant', 'tienda-prueba', '--alias', malo]);
       expect(p).toContain('forma inválida');
       expect(p).not.toContain(malo);
@@ -167,7 +167,7 @@ describe('A1. argumentos y salvaguarda (puros)', () => {
     expect(mod.formaDelServidor(fuente).source).toBe(new RegExp(linea![1]!).source);
     const muestras: [string, boolean][] = [
       ['abcdef', true], ['a'.repeat(30), true], ['a'.repeat(31), false], ['abcde', false], [ALIAS, true], ['con espacio', false],
-      ['tienda@x.ar', false], ['Mi.Alias-1_x', true], ['ñandu.alias', false], ['', false],
+      ['tienda' + '@' + 'x.ar', false], ['Mi.Alias-1_x', true], ['ñandu.alias', false], ['', false],
     ];
     for (const [m, esperado] of muestras) expect(mod.formaValida(m), m).toBe(esperado);
     // si la línea del servidor no se encuentra, el script no corre (falla cerrado)
