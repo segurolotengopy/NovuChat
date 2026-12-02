@@ -411,6 +411,15 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
     expect(b('bmDireccionPedido')({ modo: 'envío', nombre: 'Ana', documento: '30123456', celular: ['11', '5555', '0101'].join(''), region: 'reg:cuyo', provincia: 'prov:ar-m', ciudad: 'Godoy Cruz' }, 'AR')).toBe('Ana, DNI 30123456, Cel ' + ['11', '5555', '0101'].join('') + ', Mendoza, Godoy Cruz');
     expect(b('bmDireccionPedido')({ modo: 'envío', nombre: 'x'.repeat(200), documento: '1234567' }, 'BO').length).toBeLessThanOrEqual(200);
   });
+  it('menores del 1221 (02/12/2026): con el nombre, el documento, la ciudad y la aclaración en su máximo, el corte de 200 recorta la aclaración y NUNCA se come el «Cel …»', () => {
+    const e = { modo: 'envío', nombre: 'x'.repeat(60), documento: 'LP' + '1'.repeat(13), celular: '71234567', departamento: 'dep:lp', ciudad: 'c'.repeat(120), aclaracion: 'a'.repeat(120) };
+    for (const mercado of ['BO', 'AR']) {
+      const d = b('bmDireccionPedido')(e, mercado);
+      expect(d.length).toBeLessThanOrEqual(200);
+      expect(d).toContain('Cel 71234567, ');
+    }
+    expect(b('bmDireccionPedido')({ ...e, modo: 'recojo en tienda' }, 'BO')).toMatch(/, Cel 71234567$/);
+  });
   it('un número de otro país se atiende como Bolivia y se avisa a la tienda UNA vez (por `avisoPaisMs`, no por `fueraDePaisMs`)', () => {
     const modeloResp = gemini({ texto: 'Con gusto, le ayudo.', lineas: [] });
     const primero = b('bmResolver')(ctx({ t: { fueraDePais: true }, modeloResp }));

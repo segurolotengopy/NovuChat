@@ -223,6 +223,8 @@ const BM_NOMBRE_PARTICULAS = new Set(['de', 'del', 'la', 'las', 'los', 'el', 'y'
 const BM_NO_NOMBRE_FUERTE = new Set(['pagar', 'pago', 'pagos', 'persona', 'personas', 'humano', 'humana', 'vendedor', 'vendedora', 'asesor', 'asesora', 'efectivo', 'tarjeta', 'transferencia', 'qr', 'deposito', 'descuento', 'rebaja', 'envio', 'envios', 'recoger', 'recojo', 'retiro', 'retirar', 'puede', 'pueden', 'tienen', 'tienes', 'tenes', 'tiene', 'hay', 'quiero', 'quisiera', 'necesito', 'otro', 'otra', 'otros', 'otras', 'color', 'colores', 'talla', 'tamano', 'modelo', 'precio', 'precios', 'stock', 'horario', 'gracias', 'chau', 'adios', 'espera', 'esperame', 'momento', 'cancelo', 'cancelar', 'nada', 'todo', 'ninguno', 'ninguna', 'ci', 'dni', 'carnet', 'cedula']);   // las últimas: rótulos del documento («CI 4412345» no es un nombre)
 // Palabras de FRASE que un nombre en minúsculas o con mayúsculas mezcladas no lleva (verbos de dar un dato, muletillas, asentimientos, parentescos, momentos). Solo valen para ese caso: un nombre con inicial mayúscula en todas sus palabras se rige por las listas de arriba, como siempre.
 const BM_NO_NOMBRE_COMUN = new Set(['ya', 'te', 'me', 'se', 'le', 'lo', 'nos', 'mi', 'mis', 'su', 'sus', 'tu', 'tus', 'que', 'es', 'esta', 'estan', 'son', 'soy', 'paso', 'pasa', 'pase', 'pasar', 'mando', 'manda', 'mande', 'mandar', 'envio', 'envia', 'envie', 'enviar', 'recoge', 'recogen', 'recogera', 'retira', 'retiran', 'bien', 'listo', 'lista', 'ok', 'okey', 'okay', 'dale', 'claro', 'gracias', 'vale', 'perfecto', 'si', 'no', 'hola', 'buenas', 'buenos', 'manana', 'tarde', 'noche', 'hoy', 'ahora', 'esposo', 'esposa', 'hermano', 'hermana', 'hijo', 'hija', 'mama', 'papa', 'madre', 'padre', 'amigo', 'amiga', 'primo', 'prima', 'tio', 'tia', 'vecino', 'vecina', 'jefe', 'dato', 'datos', 'numero', 'celular', 'cel', 'telefono']);
+// La PRIMERA palabra de un nombre nunca es un deíctico, un demostrativo, un verbo de entrega ni un imperativo común («Ahí va», «Ese sería», «Apunta nomás», «Anote»): regla por palabra completa, no lista de frases («Esteban», «Clara», «Lola» valen).
+const BM_NO_NOMBRE_INICIO = new Set(['ahi', 'aqui', 'aca', 'alla', 'ese', 'esa', 'eso', 'este', 'esta', 'esto', 'va', 'van', 'sera', 'seria', 'apunta', 'apunte', 'anota', 'anote', 'toma', 'tome', 'mira', 'mire', 'pon', 'ponga', 'ya', 'ok', 'listo', 'dale', 'bien', 'claro', 'gracias', 'te', 'le', 'lo', 'mi', 'es', 'son']);
 function bmQuitarEntradas(tokens, entradas, alFinal) {
   const w = tokens.slice();
   const lista = entradas.slice().sort((a, b) => b.split(' ').length - a.split(' ').length);
@@ -290,7 +292,8 @@ function bmCiudadYAclaracion(texto, vendibles) {
 function bmNombreValido(valor, textoCliente, minPalabras, vendibles, conDato) {
   const min = minPalabras === 1 ? 1 : 2;
   const t0 = String(valor === undefined || valor === null ? '' : valor).replace(/\s+/g, ' ').trim();
-  if (t0 === '' || t0.length > 60 || /[^\p{L} .'-]/u.test(t0)) return '';
+  // Una palabra con punto interno («juan.perez.com») no es un nombre: WhatsApp la volvería enlace en el aviso al comercio («Juan P. Gómez» sigue valiendo).
+  if (t0 === '' || t0.length > 60 || /[^\p{L} .'-]|\.\p{L}/u.test(t0)) return '';
   let crudas = t0.split(' ');
   const ini = crudas.length - bmQuitarEntradas(crudas.map((x) => bmNorm(x)), BM_NOMBRE_ENTRADAS, false).length;
   crudas = crudas.slice(ini);
@@ -300,7 +303,8 @@ function bmNombreValido(valor, textoCliente, minPalabras, vendibles, conDato) {
   if (t === '' || crudas.length < min || crudas.length > 5 || (crudas.length === 1 && crudas[0].length < 3)) return '';
   const normales = bmNorm(t).split(' ').filter((w) => w !== '');
   if (normales.length === 0) return '';
-  if (BM_NOMBRE_PARTICULAS.has(normales[0]) || BM_NOMBRE_PARTICULAS.has(normales[normales.length - 1])) return '';
+  // Regla por PRIMERA palabra (no lista de frases): un deíctico, un verbo de entrega o un imperativo («ahí va», «anote», «ese sería») no empieza un nombre; se compara la palabra completa («Esteban», «Clara» valen).
+  if (BM_NOMBRE_PARTICULAS.has(normales[0]) || BM_NOMBRE_PARTICULAS.has(normales[normales.length - 1]) || BM_NO_NOMBRE_INICIO.has(normales[0])) return '';
   // Una palabra TODA en mayúsculas junto a otras con mayúscula inicial y minúsculas («Ana Pérez ABCDEF») es una clave o un documento con letras, no parte del nombre.
   const gritadas = crudas.filter((w) => w.length >= 2 && w === w.toUpperCase() && w !== w.toLowerCase());
   // Si el mensaje ya trae el documento con cifras, un apellido en mayúsculas («Ana PÉREZ 4412345») es parte del nombre.
@@ -402,9 +406,10 @@ function bmEntregaDeTurno(nueva, antes, texto, modos, estado) {
     nombre = bmNombreValido(m.nombre, limpio, min, st.vendibles, conDato);
     // Sin lo que devolvió el modelo, el nombre es EL RESTO del mensaje una vez quitados el celular, el tramo numérico y su rótulo (se valida igual: tramo contiguo, sin cortesías ni intenciones).
     if (nombre === '' && conDato) {
-      const resto = limpio.replace(/\b(?:c\.?i\.?|dni|carnet(?: de identidad)?|c[eé]dula(?: de identidad)?)\b/gi, ' ').replace(dd.valor, ' ').replace(/[\s,;:.-]+/g, ' ').trim();
+      const resto0 = limpio.replace(/\b(?:c\.?i\.?|dni|carnet(?: de identidad)?|c[eé]dula(?: de identidad)?)\b/gi, ' ').replace(dd.valor, ' ');
+      const resto = resto0.replace(/[\s,;:.-]+/g, ' ').trim();
       // Aquí el resto pasa por las MISMAS listas del validador (cortesías, asentimientos, intenciones y `BM_NO_NOMBRE_COMUN`): «Ya te paso», «Está bien», «Listo, gracias» no son nombres aunque acompañen un dato.
-      nombre = bmNombreValido(resto, resto, min, st.vendibles, true);
+      nombre = /\p{L}\.\p{L}/u.test(resto0) ? '' : bmNombreValido(resto, resto, min, st.vendibles, true);   // con punto interno («juan.perez.com») no hay nombre
       // Lo que sobra de una frase («mi carnet es 1234567» deja «mi es») no es un nombre: una palabra de esa frase lo descarta (las minúsculas ya no: «ana pérez» vale).
       if (nombre !== '' && nombre.split(' ').some((w) => /^(?:mi|mis|es|son|su|tu|nro|numero|num)$/.test(bmNorm(w)) || BM_NO_NOMBRE_COMUN.has(bmNorm(w)))) nombre = '';
     }
