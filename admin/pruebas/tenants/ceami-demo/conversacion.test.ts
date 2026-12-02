@@ -404,12 +404,16 @@ describe('Reclamo de Andres (01/12/2026): respuestas en positivo y botón «Escr
     expect(ie).toMatch(/Responde SIEMPRE en positivo/);
     expect(ie).toMatch(/evita la palabra «no»/);
     expect(ie).toMatch(/INTERÉS E INSCRIPCIÓN/);
-    // La transparencia no se toca: negar ser una IA sigue prohibido.
-    expect(ie).toMatch(/nunca niegues ser una IA/);
+    // La transparencia no se toca: ante la pregunta, confirma siempre que es una IA.
+    expect(ie).toMatch(/Si te preguntan si eres una IA, confírmalo siempre/);
+    // El cobro tampoco: del pago solo dice que el comprobante llegó; lo confirma recepción.
+    expect(ie).toMatch(/di solo que el comprobante llegó: que el dinero entró lo confirma recepción/);
   });
   it('NIEGA: los datos ya no le dictan al agente la lista en negativo que repetía en cada opción', () => {
     expect(ie).not.toMatch(/LO QUE NO HACES/);
     expect(ie).not.toMatch(/dile que puede escribir a recepción eligiendo/);
+    // Citar la frase prohibida dentro de una regla es lo que el modelo repite: tampoco se cita.
+    expect(ie).not.toMatch(/no realizamos|no hacemos reservas|por este chat no/i);
   });
   it('el botón de la transferencia dice «Escribir a recepción» y entra en las 20 letras de Meta', () => {
     const codigo = String((nodo(CEAMI, 'Mensaje a enviar') as J)['parameters']['jsCode']);
