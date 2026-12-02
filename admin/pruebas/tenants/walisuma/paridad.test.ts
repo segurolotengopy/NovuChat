@@ -28,8 +28,8 @@ const AHORA_F: Flujo = PRODUCCION;
 const clonar = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 // ------------------------------------------------------------------------------------------------ lo que la Etapa 2 declara que cambia en los bytes
-/** Los datos del comercio que salieron del código a «Config base» (Etapa 2, 30/11/2026), las claves `opcionesComunes` (Etapa 3a) y `frases` (Etapa 3b), 01/12/2026, en el orden del manifiesto. */
-const CLAVES_DE_LA_ETAPA = ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases'];
+/** Los datos del comercio que salieron del código a «Config base» (Etapa 2, 30/11/2026), las claves `opcionesComunes` (Etapa 3a) y `frases` (Etapa 3b), 01/12/2026, y `ficha` (Etapa 6, 02/12/2026: la clave de la ficha, el prefijo del código de pedido y las ciudades con tienda, que salen del código), en el orden del manifiesto. */
+const CLAVES_DE_LA_ETAPA = ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases', 'ficha'];
 /** Los nodos cuyo CÓDIGO cambia: los que llevan pegada la librería `wl.js` (que ya no trae los datos). Ningún otro nodo ni ninguna otra propiedad cambia. */
 const NODOS_CON_CODIGO_DECLARADO = ['Carga de entrada', 'Config del negocio', 'Normalizar entrada', 'Puerta del turno', 'Armar mensajes', 'Resumen del turno', 'Decidir turno', 'Interpretar lectura', 'Armar avisos'];
 const DATOS_DE_LA_ETAPA = JSON.parse(readFileSync(new URL('../../../scripts/datos/walisuma/config-base.json', import.meta.url), 'utf8')) as Record<string, unknown>;

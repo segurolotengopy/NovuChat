@@ -18,7 +18,9 @@ const CLAVES = (/datosDelTenant: \[([^\]]*)\]/.exec(FUENTE_MANIFIESTO)?.[1] ?? '
 const DATOS = leerDatosDelTenant({ tenant: 'walisuma', claves: CLAVES, raizDatos: RAIZ_DATOS }) as Record<string, unknown>;
 
 const archivosDeSrc = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? archivosDeSrc(join(dir, e.name)) : [join(dir, e.name)]));
-const SRC = archivosDeSrc(join(CARPETA, 'src')).map((f) => readFileSync(f, 'utf8')).join('\n');
+// Desde la Etapa 6 (02/12/2026) la ficha, los datos y el motor del turno viven en core y en el módulo `venta-digital`: se leen junto con `src/` (el código que lee un dato del comercio sigue siendo el mismo, solo cambió de casa).
+const ARCHIVOS_DE_LA_ETAPA_6 = ['../../src/core/sin-agente/ficha-venta.js', '../../src/modulos/venta-digital/ficha.js', '../../src/modulos/venta-digital/motor.js'].map((f) => join(CARPETA, f));
+const SRC = [...archivosDeSrc(join(CARPETA, 'src')), ...ARCHIVOS_DE_LA_ETAPA_6].map((f) => readFileSync(f, 'utf8')).join('\n');
 const CONGELADO = JSON.parse(readFileSync(new URL('../../fixtures/walisuma.main-congelado-2026-11-29.json', import.meta.url), 'utf8')) as Flujo;
 const CODIGO_CONGELADO = CONGELADO.nodes.map((n) => String((n.parameters as J)['jsCode'] ?? '')).join('\n');
 
@@ -36,7 +38,7 @@ const comoLiteralSimple = (t: string): string => t.replace(/[\\']/g, (m) => `\\$
 
 describe('Etapa 2 · los datos del comercio de Walisuma', () => {
   it('el manifiesto declara las claves y el archivo trae exactamente esas (el lector común las valida: sin teléfonos, sin marcadores, sin claves reservadas)', () => {
-    expect(CLAVES).toHaveLength(11);
+    expect(CLAVES).toHaveLength(12);
     expect(Object.keys(DATOS)).toEqual(CLAVES);
   });
   it('«Config base» de los dos flujos lleva cada clave, como texto JSON del dato', () => {
@@ -68,10 +70,10 @@ describe('Etapa 2 · los datos del comercio de Walisuma', () => {
 /** Cada lectura de un dato del comercio que hace `src/`: `wlTextoFijo('x')`, `wlIntro('x')`, `wlCampo('clave', 'sub')` y `wlDato('clave').x`. */
 function lecturasDe(codigo: string): { tipo: string; clave: string; sub?: string }[] {
   const salida: { tipo: string; clave: string; sub?: string }[] = [];
-  for (const m of codigo.matchAll(/\bwlTextoFijo\('(\w+)'\)/g)) salida.push({ tipo: 'texto', clave: m[1] as string });
-  for (const m of codigo.matchAll(/\bwlIntro\('(\w+)'\)/g)) salida.push({ tipo: 'intro', clave: m[1] as string });
-  for (const m of codigo.matchAll(/\bwlCampo\('(\w+)', '(\w+)'\)/g)) salida.push({ tipo: 'campo', clave: m[1] as string, sub: m[2] as string });
-  for (const m of codigo.matchAll(/\bwlDato\('(\w+)'\)\.(\w+)/g)) if (!Array.isArray(DATOS[m[1] as string])) salida.push({ tipo: 'campo', clave: m[1] as string, sub: m[2] as string });
+  for (const m of codigo.matchAll(/\b(?:wl|vd)TextoFijo\('(\w+)'\)/g)) salida.push({ tipo: 'texto', clave: m[1] as string });
+  for (const m of codigo.matchAll(/\b(?:wl|vd)Intro\('(\w+)'\)/g)) salida.push({ tipo: 'intro', clave: m[1] as string });
+  for (const m of codigo.matchAll(/\b(?:wl|vd)Campo\('(\w+)', '(\w+)'\)/g)) salida.push({ tipo: 'campo', clave: m[1] as string, sub: m[2] as string });
+  for (const m of codigo.matchAll(/\b(?:wl|vd)Dato\('(\w+)'\)\.(\w+)/g)) if (!Array.isArray(DATOS[m[1] as string])) salida.push({ tipo: 'campo', clave: m[1] as string, sub: m[2] as string });
   return salida;
 }
 /** Las lecturas que NO tienen su dato (o lo tienen vacío) en `datos`. */
@@ -104,7 +106,7 @@ describe('Etapa 2 · un dato que falte no produce «undefined» hacia el cliente
   /** `wl.js` en un contexto vacío, con `cnPrimero('Config base')` que devuelve lo dado. */
   // Los datos entran por el contexto (`__CONFIG_BASE__`), nunca pegados como texto dentro del código que se evalúa.
   const cargar = (base: Record<string, string> | null): Record<string, (...a: unknown[]) => unknown> =>
-    vm.runInNewContext(`function cnPrimero(n) { return n === 'Config base' ? __CONFIG_BASE__ : null; }\n${leerFuentes([join(CARPETA, 'src/lib/wl.js')])}\n({ wlDato, wlTextoFijo, wlIntro, wlCampo });`,
+    vm.runInNewContext(`function cnPrimero(n) { return n === 'Config base' ? __CONFIG_BASE__ : null; }\n${leerFuentes([join(CARPETA, '../../src/core/sin-agente/ficha-venta.js'), join(CARPETA, '../../src/modulos/venta-digital/ficha.js'), join(CARPETA, '../../src/modulos/venta-digital/motor.js'), join(CARPETA, 'src/lib/wl.js')])}\n({ wlDato, wlTextoFijo, wlIntro, wlCampo });`,
       Object.assign(Object.create(null) as Record<string, unknown>, { __CONFIG_BASE__: base })) as Record<string, (...a: unknown[]) => unknown>;
   it('en ejecución: con los datos, las lecturas devuelven el texto; sin «Config base» o con una clave vacía, lanzan error', () => {
     const ok = cargar(configBaseDeLosDatos());
@@ -271,7 +273,7 @@ describe('Etapa 3b · las frases con marcadores (`frases`) y `wlFrase`', () => {
   });
   it('en ejecución: `wlFrase` completa la plantilla con el valor LITERAL; sin el dato, con la plantilla vacía o con un valor que falta o sobra, lanza', () => {
     const cargarFrase = (base: Record<string, string> | null): Record<string, (...a: unknown[]) => unknown> =>
-      vm.runInNewContext(`function cnPrimero(n) { return n === 'Config base' ? __CONFIG_BASE__ : null; }\n${leerFuentes([join(CARPETA, '../../src/core/texto/frase.js'), join(CARPETA, 'src/lib/wl.js')])}\n({ wlFrase, wlPrefijoDeFrase });`,
+      vm.runInNewContext(`function cnPrimero(n) { return n === 'Config base' ? __CONFIG_BASE__ : null; }\n${leerFuentes([join(CARPETA, '../../src/core/texto/frase.js'), join(CARPETA, '../../src/core/sin-agente/ficha-venta.js'), join(CARPETA, '../../src/modulos/venta-digital/ficha.js'), join(CARPETA, '../../src/modulos/venta-digital/motor.js'), join(CARPETA, 'src/lib/wl.js')])}\n({ wlFrase, wlPrefijoDeFrase });`,
         Object.assign(Object.create(null) as Record<string, unknown>, { __CONFIG_BASE__: base })) as Record<string, (...a: unknown[]) => unknown>;
     const ok = cargarFrase(configBaseDeLosDatos());
     expect(ok['wlFrase']!('tiendaConMapa', { CIUDAD: 'La Paz', ENLACE: 'https://x.test/m?a=1&b=$&' })).toBe('Tienda de La Paz: https://x.test/m?a=1&b=$&');

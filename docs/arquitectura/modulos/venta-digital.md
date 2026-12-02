@@ -172,3 +172,15 @@ Lo que no está en esta lista no bloquea ese PR. Va sobre la 3a ya fusionada.
     - negados para falta, sobra, no texto, `$` en el valor, anidado y llaves sueltas;
     - `CB_PROHIBIDAS` y `NIEGA_IA` se aplican en el llamador, no dentro de `ctFrase`;
     - `frase.js` va en `Flujos/src/core/texto/` sin ningún nombre de cliente, texto de cliente ni monto, con su `frase.test.ts` en `admin/pruebas/core/`.
+
+### 6: motor, librería (02/12/2026)
+
+Lo que no está en esta lista no bloquea ese PR. Se fusiona después de las Etapas 4 y 5.
+
+1. Sube a core `Flujos/src/core/sin-agente/ficha-venta.js` (prefijo `fv`) solo lo genérico, sin llamar a ningún módulo: normalizar y sanear texto, el texto agrupado de una ráfaga, barrer el mapa de fichas, recordar ids, la fecha de La Paz, el id de medio, el esquema de respuesta del modelo y `fvCrearTenant`.
+2. Sube a este módulo `ficha.js` (los datos del comercio `vdDato`…`vdFrase`, la ficha por teléfono, el `CN_TENANT` desde el dato `ficha`) y `motor.js` (contexto del turno, prompt, cuerpo de la llamada al modelo, memoria, derivar y el resolver del turno).
+3. Lo que era del tenant pasa a dato `ficha` de su `config-base.json`: la clave de su ficha, si lee el pin de ubicación, el prefijo del código de pedido y las ciudades con tienda. Sin el dato, el flujo falla en voz alta.
+4. Las funciones de las Etapas 4 y 5 y los nodos se siguen llamando por su nombre de siempre (`wl*`): el tenant deja una línea de nombre de transición por cada función movida, que la Etapa 7 borra.
+5. La paridad da 0 diferencias; el cuerpo de la llamada al modelo es idéntico byte a byte en todos los guiones; `--verificar` de los demás flujos no cambia.
+6. 0 mensajes por conversación agregados o quitados; 0 cambios de conducta. No requiere etiqueta.
+

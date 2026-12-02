@@ -321,5 +321,11 @@
     "avisoSinDireccion": "sin dirección",
     "avisoGps": "GPS {LAT}, {LNG}",
     "avisoGpsSinCompartir": "GPS sin compartir"
+  },
+  "ficha": {
+    "claveFicha": "walisuma",
+    "aceptaUbicacion": true,
+    "prefijoPedido": "WAL",
+    "ciudadesDeTienda": ["La Paz", "Santa Cruz"]
   }
 }
