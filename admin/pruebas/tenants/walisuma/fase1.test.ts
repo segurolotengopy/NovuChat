@@ -22,7 +22,7 @@ const DATOS = JSON.parse(readFileSync(join(RAIZ, 'admin/scripts/datos/walisuma/w
 const CATALOGO_REAL = (JSON.parse(readFileSync(join(RAIZ, 'admin/scripts/datos/walisuma/catalogo.json'), 'utf8')) as { catalogo: { nombre: string; descripcion?: string; activo: boolean; precio?: number }[] }).catalogo;
 // Si una función no existe (estado anterior a la fase 1), cada prueba que la usa falla por su cuenta.
 const LIB: Record<string, any> = (() => { try { return cargarFuenteConDatos<Record<string, any>>( // eslint-disable-line @typescript-eslint/no-explicit-any
-  [join(RAIZ, 'Flujos/src/modulos/venta-digital/cobro.js'), join(RAIZ, 'Flujos/src/core/texto/identidad.js'), join(RAIZ, 'Flujos/src/core/texto/niega-ia-normalizado.js'), join(RAIZ, 'Flujos/src/core/texto/frase.js'), join(RAIZ, 'Flujos/src/modulos/pedidos/qr-del-pedido.js'), join(RAIZ, 'Flujos/clientes/walisuma/src/lib/wl.js')],
+  [join(RAIZ, 'Flujos/src/modulos/venta-digital/cobro.js'), join(RAIZ, 'Flujos/src/core/texto/identidad.js'), join(RAIZ, 'Flujos/src/core/texto/niega-ia-normalizado.js'), join(RAIZ, 'Flujos/src/core/texto/niega-ia-implicita.js'), join(RAIZ, 'Flujos/src/core/texto/seguro.js'), join(RAIZ, 'Flujos/src/core/conversacion/derivacion-texto.js'), join(RAIZ, 'Flujos/src/core/texto/frase.js'), join(RAIZ, 'Flujos/src/modulos/pedidos/qr-del-pedido.js'), join(RAIZ, 'Flujos/clientes/walisuma/src/lib/wl.js')],
   ['wlDato', 'wlTextoDerivacion', 'wlTextoComprobante', 'wlSeguro', 'WL_PERMISO_CONFIRMADO'],
 ); } catch { return {}; } })(); // eslint-disable-line @typescript-eslint/no-explicit-any
 

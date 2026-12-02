@@ -29,11 +29,21 @@ const clonar = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 // ------------------------------------------------------------------------------------------------ lo que la Etapa 2 declara que cambia en los bytes
 /** Los datos del comercio que salieron del código a «Config base» (Etapa 2, 30/11/2026), las claves `opcionesComunes` (Etapa 3a) y `frases` (Etapa 3b), 01/12/2026, en el orden del manifiesto. */
-const CLAVES_DE_LA_ETAPA = ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases'];
+const CLAVES_DE_LA_ETAPA = ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'marcaParaNegacion', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases'];
 /** Los nodos cuyo CÓDIGO cambia: los que llevan pegada la librería `wl.js` (que ya no trae los datos). Ningún otro nodo ni ninguna otra propiedad cambia. */
 const NODOS_CON_CODIGO_DECLARADO = ['Carga de entrada', 'Config del negocio', 'Normalizar entrada', 'Puerta del turno', 'Armar mensajes', 'Resumen del turno', 'Decidir turno', 'Interpretar lectura', 'Armar avisos'];
 const DATOS_DE_LA_ETAPA = JSON.parse(readFileSync(new URL('../../../scripts/datos/walisuma/config-base.json', import.meta.url), 'utf8')) as Record<string, unknown>;
 const jsonDe = (v: unknown): string => JSON.stringify(v);
+/**
+ * Etapa 4 (02/12/2026): el cuerpo de «Reportar mensaje (entrante)» lleva la flecha del enmascarado de core (`ctEnmascarar`, con el prefijo del código de pedido como tercer argumento) en lugar de la de `wl.js`.
+ * Es la ÚNICA diferencia admitida en ese parámetro: sacada la flecha y su llamada, el resto del cuerpo tiene que ser idéntico al de la copia congelada. Que las dos flechas hacen lo mismo lo prueba `texto-enmascarar.test.ts`.
+ */
+const LLAMADA_ENMASCARADO = /texto: \((\(texto, conservarCelular(?:, prefijoDeCodigo)?\) => \{[\s\S]*?\n\})\)\(t\.textoReporte, true(?:, 'wal')?\)/;
+function soloCambiaElEnmascarado(antes: string, ahora: string): boolean {
+  const a = LLAMADA_ENMASCARADO.exec(antes); const b = LLAMADA_ENMASCARADO.exec(ahora);
+  if (!a || !b || !/, 'wal'\)$/.test(b[0])) return false;
+  return antes.replace(a[0], 'texto: @@enmascarado@@') === ahora.replace(b[0], 'texto: @@enmascarado@@');
+}
 /** Las diferencias de bytes entre la copia congelada y un flujo AHORA que NO son las declaradas por la etapa. Vacío = el AHORA difiere solo en lo declarado. */
 function diferenciasConLaCopia(ahora: Flujo): string[] {
   const antes = JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo;
@@ -64,6 +74,7 @@ function diferenciasConLaCopia(ahora: Flujo): string[] {
         if (jsonDe(nuevas) !== jsonDe(esperadas)) d.push(`Config base: las asignaciones nuevas no son exactamente las declaradas (${CLAVES_DE_LA_ETAPA.map((c) => `dt-${c}`).join(', ')}): ${nuevas.map((n) => String(n['id'])).join(', ')}`);
         continue;
       }
+      if (nombre === 'Reportar mensaje (entrante)' && k === 'jsonBody' && soloCambiaElEnmascarado(String(a[k]), String(b[k]))) continue;
       d.push(`${nombre}: cambió el parámetro «${k}», que la etapa no declara`);
     }
   }
@@ -118,6 +129,9 @@ describe('1 · la copia congelada de origin/main (29/11/2026)', () => {
     // …una asignación de más, o un dato movido con otro valor…
     expect(cambiar((x) => { ((nodo(x, 'Config base').parameters['assignments'] as J)['assignments'] as J[]).push({ id: 'dt-extra', name: 'extra', type: 'string', value: 'x' }); }).join('\n')).toMatch(/Config base/);
     expect(cambiar((x) => { const a = ((nodo(x, 'Config base').parameters['assignments'] as J)['assignments'] as { id: string; value: string }[]); a.find((y) => y.id === 'dt-textos')!.value = '{}'; }).join('\n')).toMatch(/dt-textos/);
+    // …el cuerpo del reporte entrante: solo se admite el cambio de la flecha del enmascarado; cualquier otra edición del cuerpo, o quitar el prefijo del código de pedido, se delata.
+    expect(cambiar((x) => { const p = nodo(x, 'Reportar mensaje (entrante)').parameters; p['jsonBody'] = String(p['jsonBody']).replace("direccion: 'entrante'", "direccion: 'saliente'"); }).join('\n')).toMatch(/Reportar mensaje \(entrante\)/);
+    expect(cambiar((x) => { const p = nodo(x, 'Reportar mensaje (entrante)').parameters; p['jsonBody'] = String(p['jsonBody']).replace("(t.textoReporte, true, 'wal')", '(t.textoReporte, true)'); }).join('\n')).toMatch(/Reportar mensaje \(entrante\)/);
     // …y un nodo declarado que vuelve a ser idéntico al de la copia (la declaración sin uso también se canta).
     const congelado = JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo;
     expect(cambiar((x) => { nodo(x, 'Decidir turno').parameters['jsCode'] = (congelado.nodes.find((y) => y.name === 'Decidir turno')!.parameters as J)['jsCode']; }).join('\n')).toMatch(/Decidir turno/);
@@ -194,6 +208,14 @@ const AFIRMACIONES: Record<string, (g: ResultadoGuion) => void> = {
     expect(boton(turno(g, 3))).toBe(true);
     expect(textos(turno(g, 3))).toMatch(/no pague con ese QR/i);
     expect(textos(turno(g, 3))).not.toMatch(/ya avis/i);
+  },
+  'qr-abierto-pide-envio': (g) => {
+    // El hallazgo del 01/12/2026, medido sobre el ANTES: con el QR abierto y el pedido a envío, el filtro rechaza el texto del modelo y salen DOS veces seguidas el texto de respaldo.
+    expect(g.planes).toEqual(['modelo', 'qr', 'modelo', 'modelo']);
+    expect(hayImagen(turno(g, 2))).toBe(true);
+    expect(textos(turno(g, 3))).toMatch(/^Cuéntenos un poco más de lo que busca/);
+    expect(textos(turno(g, 4))).toMatch(/^Cuéntenos un poco más de lo que busca/);
+    expect(turno(g, 3).mensajes).toHaveLength(1);
   },
   'comprobante-por-corregir': (g) => {
     expect(g.planes.slice(2)).toEqual(['comprobante_pedir', 'comprobante_pedir', 'comprobante_pedir', 'comprobante_pedir', 'derivar', 'derivar']);
@@ -413,7 +435,7 @@ describe('2 · cada guion ejercita lo que anuncia (medido sobre el ANTES)', () =
   it('los guiones son los de la meta cerrada, con nombres únicos', () => {
     const nombres = GUIONES.map((g) => g.nombre);
     expect(new Set(nombres).size).toBe(nombres.length);
-    for (const requerido of ['venta-completa-texto', 'envio-bajo-umbral-ubicacion', 'carrito-catalogo-web', 'cobro-cambiado-cierra', 'cobro-cambiado-servidor-no-cierra', 'comprobante-por-corregir', 'comprobante-valido', 'comprobante-sin-cotejo', 'avisos', 'derivacion-por-motivo', 'baja', 'identidad', 'medios', 'puerta', 'fallas', 'textos-del-pedido', 'qr-y-pedido', 'carrito-listo-largo']) {
+    for (const requerido of ['venta-completa-texto', 'envio-bajo-umbral-ubicacion', 'carrito-catalogo-web', 'cobro-cambiado-cierra', 'cobro-cambiado-servidor-no-cierra', 'comprobante-por-corregir', 'comprobante-valido', 'comprobante-sin-cotejo', 'avisos', 'derivacion-por-motivo', 'baja', 'identidad', 'medios', 'puerta', 'fallas', 'textos-del-pedido', 'qr-y-pedido', 'carrito-listo-largo', 'qr-abierto-pide-envio']) {
       expect(nombres, requerido).toContain(requerido);
     }
     expect(Object.keys(AFIRMACIONES).sort()).toEqual([...nombres].sort()); // ningún guion sin su afirmación

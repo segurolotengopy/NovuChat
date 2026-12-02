@@ -21,46 +21,17 @@ const WL_VENTANA_FUERA_DE_PAIS_MS = 24 * 60 * 60 * 1000;   // el texto fijo a un
 const WL_MODELO = 'gemini-3.5-flash-lite';
 
 // NIEGA_IA (prohibición 4 de CLAUDE.md): ningún texto que ve el cliente puede negar que es una IA. La expresión es la pieza común `NIEGA_IA_NORMALIZADO` (`Flujos/src/core/texto/niega-ia-normalizado.js`, incluida en `librerias`); se aplica al texto NORMALIZADO (`wlNorm`).
-// NIEGA_IA PROPIA de Walisuma (revisión del PR #1020): lo que `NIEGA_IA_NORMALIZADO` (pieza común de core) no cubre. Presentarse como una persona con NOMBRE PROPIO
-// («soy Carla, de ventas», «me llamo Carla») o decir que «le atiende un asesor / una persona / nuestra encargada» es una negación implícita de ser una IA. Se prueba sobre el texto NORMALIZADO.
-// «Soy el asistente de atención y ventas» y «esto lo atiende directamente nuestra encargada» (derivación) NO caen: la primera nombra al asistente, la segunda no dice que quien escribe sea ella.
-const WL_NIEGA_IA_EXTRA = /\b(?:le|lo|la|te) (?:atiende|esta atendiendo|escribe|responde|contesta) (?:un |una |nuestra |nuestro |el |la )?(?:asesor\w*|persona\w*|encargad[oa]s?|ejecutiv\w*|vendedor\w*|agente|operador\w*)\b(?! en (?:la )?tienda)|\bsoy (?!el |la |un |una |su |tu |asistente\b|del\b|de\b|parte\b)[a-z]{2,20} (?:del equipo|de ventas|de atencion|de walisuma|de la tienda|de servicio|de la marca|su asesor\w*|su encargad[oa])\b|\b(?:le|te) (?:saluda|escribe|habla) (?!el asistente|un asistente|nuestra |nuestro |el equipo)[a-z]{2,20}(?: [a-z]{2,20})?,? (?:del equipo|de ventas|de atencion|de walisuma)\b/;
-// Y presentarse con un NOMBRE PROPIO, mirado en el texto SIN normalizar (mayúscula inicial): «Soy Carla.», «Hola, soy Carla 😊», «Le saluda Carla», «Le atiende Carla.», «Me llamo Carla».
-// «Soy el asistente…» / «la asistente» no caen; «Me llamó la atención…» tampoco (la tilde de «llamó» y la minúscula de «la»).
-// (quinta pasada) Presentarse o FIRMAR con un nombre de persona es una negación implícita de ser una IA. Una función con reglas simples, mirada en el texto SIN normalizar:
-//   - «soy <Nombre>» (también «soy la encargada Carla», «Soy CARLA») y «Habla <Nombre>» al comienzo de una oración → negación;
-//   - «le/te atiende|saluda|habla|escribe <Nombre>» → negación, SALVO que siga «en la tienda / en la sucursal» (describe a quien atiende en la tienda: «Le atiende Rosa en la tienda.»);
-//   - «Aquí <Nombre>» y las despedidas («Saludos», «Un saludo», «Atentamente», «Atte.», «Cordialmente», «Con gusto») + <Nombre> → negación SOLO si el nombre cierra la oración
-//     (punto, fin, guion, «aquí» o una coma seguida de minúscula) y no le sigue otra palabra con mayúscula («Aquí, Bufanda Vicuña Clásica: …» no cae);
-//   - «me llamo» / «mi nombre es» + cualquier palabra (sin exigir mayúscula) que no sea «el/la asistente».
-// <Nombre> = una palabra con mayúscula inicial (o toda en mayúsculas) que NO está en `wlDato('palabrasNoNombre')` (artículos, la marca, cargos, ciudades y zonas de las tiendas).
-// RIESGO RESIDUAL declarado: un nombre de persona que coincide con una palabra de esa lista, o una firma sin despedida ni «soy» («— Carla»), no se detecta.
+// NIEGA_IA IMPLÍCITA (revisión del PR #1020; Etapa 4, 02/12/2026): lo que `NIEGA_IA_NORMALIZADO` no cubre sale de la pieza común `Flujos/src/core/texto/niega-ia-implicita.js`. Presentarse como una persona con NOMBRE PROPIO («soy Carla, de ventas», «me llamo Carla»)
+// o decir que «le atiende un asesor / una persona / nuestra encargada» es una negación implícita de ser una IA. «Soy el asistente de atención y ventas» y «esto lo atiende directamente nuestra encargada» (derivación) NO caen.
+// Aquí solo quedan los DATOS: la marca del comercio (`marcaParaNegacion`, sobre texto normalizado) y las palabras que no son un nombre de persona (`palabrasNoNombre`: artículos, la marca, cargos, ciudades y zonas de las tiendas).
+let WL_NIEGA_EXTRA_CACHE = null;
+function wlNiegaExtra() {
+  const marca = wlCampo('marcaParaNegacion', 'marca');
+  if (!WL_NIEGA_EXTRA_CACHE || WL_NIEGA_EXTRA_CACHE.marca !== marca) WL_NIEGA_EXTRA_CACHE = { marca: marca, re: ctNiegaIaImplicitaExpresion(marca) };
+  return WL_NIEGA_EXTRA_CACHE.re;
+}
 function wlNiegaConNombre(texto) {
-  const t = String(texto === undefined || texto === null ? '' : texto).normalize('NFKC');
-  const NOMBRE = '(\\p{Lu}(?:\\p{Ll}{1,20}|\\p{Lu}{1,20}))(?![\\p{L}\\p{N}])';
-  const CARGO = '(?:(?:[Ll]a|[Ee]l)\\s+)?(?:(?:encargad[oa]|se[nñ]orita|se[nñ]ora|se[nñ]or|asesora?|vendedora?|ejecutiv[oa])\\s+)?';
-  const ANTES = '(?:^|[\\s¡¿,.;:!(\\-–—])';
-  const reglas = [
-    [ANTES + '(?:[Ss]oy|SOY)\\s+' + CARGO + NOMBRE, 'siempre'],
-    ['(?:^|[.!?¡¿\\n]\\s{0,3})[Hh]abla\\s+' + CARGO + NOMBRE, 'siempre'],
-    [ANTES + '(?:[Ll]e|[Tt]e)\\s+(?:atiende|saluda|habla|escribe)\\s+' + CARGO + NOMBRE, 'sin_tienda'],
-    [ANTES + '[Aa]qu[ií],?\\s+' + NOMBRE, 'cierra'],
-    [ANTES + '(?:[Ss]aludos|[Uu]n saludo|[Aa]tentamente|[Aa]tte\\.?|[Cc]ordialmente|[Cc]on gusto)[,.:]?\\s+' + NOMBRE, 'cierra'],
-  ];
-  const plegar = (x) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  for (const [fuente, modo] of reglas) {
-    const re = new RegExp(fuente, 'gu');
-    let m;
-    while ((m = re.exec(t)) !== null) {
-      if (wlDato('palabrasNoNombre').indexOf(plegar(m[1])) >= 0) continue;
-      const despues = t.slice(m.index + m[0].length);
-      if (modo === 'siempre') return true;
-      if (modo === 'sin_tienda') { if (/^\s+en\s+(?:la\s+|nuestra\s+)?(?:tienda|sucursal)\b/i.test(despues)) continue; return true; }
-      if (/^\s+\p{Lu}/u.test(despues)) continue;
-      if (/^(?:\s*(?:[.!?…\-–—)]|$)|\s+aqu[ií](?![\p{L}])|,\s*\p{Ll})/u.test(despues)) return true;
-    }
-  }
-  return /(?:^|[\s¡¿,.;:!(])[Mm](?:e llamo|i nombre es)\s+(?!(?:el|la)\s+asistente|asistente)\p{L}{2,20}/u.test(t);
+  return ctNiegaConNombre(texto, wlDato('palabrasNoNombre'));
 }
 
 // Lo que el cliente ve cuando manda algo que este canal no lee (sticker, ubicación, contacto, mensaje no soportado o un medio sin id): texto cortés fijo, sin modelo, una sola invitación y ninguna promesa.
@@ -102,7 +73,7 @@ function wlCampo(clave, sub) {
   return d[sub];
 }
 // Las opciones de cada pieza común que este flujo enciende por dato (`opcionesComunes`): cada una debe estar declarada y ser verdadera o falsa.
-const WL_OPCIONES_DE = { botonDelCatalogo: ['soloTexto', 'sinAcortar'], intencionDeCatalogo: ['estrecha'] };
+const WL_OPCIONES_DE = { botonDelCatalogo: ['soloTexto', 'sinAcortar'], intencionDeCatalogo: ['estrecha'], filtroDeRedaccion: ['montosDelCatalogo', 'unaExclamacion', 'sinCostoDeEnvio', 'promesasEnUsted', 'unEmoji', 'nombrarElQr'] };
 // Las opciones de una pieza (dato `opcionesComunes`): sin ellas, o con una opción ausente o que no es booleana, error. Una opción ausente NUNCA vuelve en silencio a la conducta común.
 function wlOpciones(pieza) {
   const nombres = WL_OPCIONES_DE[pieza];
@@ -143,16 +114,18 @@ function wlFraseConfirmado() {
 // SIN la pieza común `identidad.js` (`ctConIA`): decisión 2 de Andres (18/11/2026), dice que es una IA SOLO si le preguntan (texto fijo `wlTextoFijo('identidad')`) y nunca lo niega (`NIEGA_IA_NORMALIZADO`).
 // Excepción PERMANENTE declarada en `admin/pruebas/core/ux/identidad.ts` (`EXCEPCIONES_DE_IDENTIDAD`, dueño Andres, 19/11/2026).
 function wlSeguro(texto, permiso) {
-  const t = String(texto === undefined || texto === null ? '' : texto);
-  if (NIEGA_IA_NORMALIZADO.test(wlNorm(t)) || WL_NIEGA_IA_EXTRA.test(wlNorm(t)) || wlNiegaConNombre(t)) return wlTextoFijo('saludoMinimo');
-  const permitida = permiso === WL_PERMISO_CONFIRMADO ? wlFraseConfirmado() : null;
-  const resto = permitida && permitida.test(t) ? cbCanon(t).replace(/^pedido confirmado(?: wal-\d{6}-\d{3})?/, ' | ') : cbCanon(t);
-  if (CB_PROHIBIDAS.test(resto)) return wlTextoFijo('saludoMinimo');
-  return t;
+  return ctSeguro(texto, {
+    minimo: () => wlTextoFijo('saludoMinimo'),
+    niegaIa: (t) => NIEGA_IA_NORMALIZADO.test(wlNorm(t)) || wlNiegaExtra().test(wlNorm(t)) || wlNiegaConNombre(t),
+    prohibidas: CB_PROHIBIDAS,
+    canon: cbCanon,
+    permitida: () => (permiso === WL_PERMISO_CONFIRMADO ? wlFraseConfirmado() : null),
+    quitarPermitida: /^pedido confirmado(?: wal-\d{6}-\d{3})?/,
+  });
 }
-// Violencia o miedo: no es parte del servicio de este negocio. El gancho existe porque los nodos comunes lo piden; aquí no marca nada.
+// Violencia o miedo: no es parte del servicio de este negocio. El gancho existe porque los nodos comunes lo piden; aquí no marca nada (`ctSinRiesgo`, core).
 function wlEsRiesgo() {
-  return false;
+  return ctSinRiesgo();
 }
 
 // -----------------------------------------------------------------------------
@@ -318,13 +291,22 @@ const WL_VENTANA_FACTURA_MS = 24 * 60 * 60 * 1000;
 // Pasar con nuestra encargada (decisión 6): la introducción del motivo + (aviso salió) «Pasamos su consulta a nuestra encargada; también puede escribirle directamente con el botón» / (no salió) «No pudimos avisar…».
 // `salio`: true (hay un `wamid` real), false (no salió) o 'repetido' (ya se avisó hace menos de 30 minutos por el mismo motivo).
 function wlTextoDerivacion(motivo, salio, descripcion) {
-  let intro = Object.prototype.hasOwnProperty.call(wlDato('derivacionIntros'), motivo) ? wlIntro(motivo) : wlIntro('quiere_hablar');
-  // La descripción de la imagen es un dato del cliente ya saneado por `liDescripcionSegura`: va como «parece ser…», nunca como un hecho ni una orden.
-  if (motivo === 'imagen_sin_coincidencia' && typeof descripcion === 'string' && descripcion !== '') intro = wlFrase('imagenSinCoincidencia', { DESCRIPCION: descripcion });
-  const que = motivo === 'pedido_sin_cobro' || motivo === 'envio_a_cotizar' ? wlFrase('queSuPedido') : (motivo === 'factura_datos' ? wlFrase('queDatosFactura') : wlFrase('queSuConsulta'));
-  if (salio === true) return wlFrase('derivacionSalio', { INTRO: intro, QUE: que });
-  if (salio === 'repetido') return wlFrase('derivacionRepetido', { INTRO: intro });
-  return wlFrase('derivacionNoSalio', { INTRO: intro });
+  // La decisión es la pieza común `cvTextoDerivacion` (core/conversacion/derivacion-texto.js); aquí solo queda cómo se lee cada dato de Walisuma.
+  return cvTextoDerivacion(motivo, salio, descripcion, {
+    intros: wlDato('derivacionIntros'),
+    introPorMotivo: wlIntro,
+    introPorOmision: () => wlIntro('quiere_hablar'),
+    motivoConDescripcion: 'imagen_sin_coincidencia',
+    introConDescripcion: (d) => wlFrase('imagenSinCoincidencia', { DESCRIPCION: d }),
+    motivosDelPedido: ['pedido_sin_cobro', 'envio_a_cotizar'],
+    motivosDeFactura: ['factura_datos'],
+    que: { pedido: () => wlFrase('queSuPedido'), factura: () => wlFrase('queDatosFactura'), consulta: () => wlFrase('queSuConsulta') },
+    frases: {
+      salio: (intro, que) => wlFrase('derivacionSalio', { INTRO: intro, QUE: que }),
+      repetido: (intro) => wlFrase('derivacionRepetido', { INTRO: intro }),
+      noSalio: (intro) => wlFrase('derivacionNoSalio', { INTRO: intro }),
+    },
+  });
 }
 // El texto de un comprobante según el resultado del cotejo (`cbResultadoVenta`). «Llegó y los datos coinciden» NO es una acreditación bancaria: quien confirma que entró el dinero es el banco, y el negocio.
 // `cuadra`: la frase fija «Pedido confirmado» (con el código del servidor si vino), el aviso a nuestra encargada, «fuera de horario» si corresponde y, en el MISMO mensaje, el pedido de los datos de factura.
@@ -346,33 +328,9 @@ function wlTextoComprobante(resultado, diferencia, totalTexto, salio, op) {
   return wlTextoDerivacion('comprobante_sin_cotejo', salio);
 }
 
-// EL ENMASCARADO DE NÚMEROS (cuarta pasada de la revisión del PR #1020). UNA sola fuente: la usa `wlCuerpoModelo` antes del modelo y `construir.mjs` la inyecta, tal cual, en la expresión
-// del cuerpo de «Reportar mensaje (entrante)» (marca `@@wl-enmascarar@@`). Por eso es una FLECHA sin llamadas a otras funciones del archivo. Reglas:
-//   - el texto pasa por NFKC (dígitos de ancho completo → ASCII) y los códigos de pedido WAL-AAMMDD-NNN (en cualquier mayúscula) se apartan y se devuelven intactos;
-//   - CON etiqueta de documento (NIT, N.I.T., CI, C.I., carnet, cédula, razón social, factura): todo número de 5 a 15 dígitos (de cualquier escritura: `\p{Nd}`), aunque venga partido por hasta 3
-//     espacios, saltos, puntos, comas, barras, guiones, rayas, «·», el signo menos o espacios de ancho cero («NIT 12 345 678», «CI: 1 2 3 4 5 6 7», «1/234/567»), sale «[nº]», también si tiene forma de celular («CI 71234567»);
-//   - SIN etiqueta: solo los grupos de 7 o más dígitos (sin cruzar espacios ni saltos), salvo una fecha, un celular de Bolivia (si `conservarCelular`), un número precedido por
-//     «Nº», «número», «torre», «calle», «av.», «piso», «casa», «#» o «Bs», o seguido de «unidades», «piezas», «Bs» o «bolivianos». Los de 5 o 6 dígitos sin etiqueta pasan («Torre 10500»).
-// RIESGO RESIDUAL declarado: SIN etiqueta no se enmascara un NIT o CI de 5 o 6 dígitos, uno de 8 dígitos que empieza en 6 o 7 (forma de celular), ni uno partido por espacios o comas
-// («Ana 12,345,678», «mi tarjeta 4111 1111 1111 1111»): sin etiqueta solo se miran grupos sin espacios.
-const wlEnmascarar = (texto, conservarCelular) => {
-  let s = String(texto === undefined || texto === null ? '' : texto).normalize('NFKC');
-  const codigos = [];
-  s = s.replace(/wal-\d{6}-\d{3}/giu, (m) => { codigos.push(m); return '\u0001' + String.fromCharCode(65 + Math.min(codigos.length - 1, 25)) + '\u0001'; });
-  const etiqueta = /(?:^|[^\p{L}])(?:n\.?\s?i\.?\s?t|c\.?\s?i|carnet|c[eé]dula|raz[oó]n\s+social|factura)(?![\p{L}])/iu.test(s);
-  if (etiqueta) s = s.replace(/\p{Nd}(?:[\s\p{Pd}−.,·\/_​]{0,3}\p{Nd}){4,14}/gu, '[nº]');
-  else {
-    s = s.replace(/\+?\p{Nd}(?:[.\/\p{Pd}−]?\p{Nd}){6,}/gu, (m, i, todo) => {
-      const antes = todo.slice(Math.max(0, i - 14), i).toLowerCase();
-      const despues = todo.slice(i + m.length, i + m.length + 14).toLowerCase();
-      const fecha = /^\d{1,2}[.\/-]\d{1,2}[.\/-]\d{2,4}$/.test(m) || /^\d{4}[.\/-]\d{1,2}[.\/-]\d{1,2}$/.test(m);
-      const celular = conservarCelular === true && /^(?:591)?[67]\d{7}$/.test(m.replace(/[^0-9]/g, ''));
-      const conPalabra = /(?:n[º°o]\.?|n[uú]mero|torre|calle|av\.?|avenida|piso|casa|#|bs\.?)\s*$/.test(antes) || /^\s*(?:unidades|unidad|piezas|bs\b|bolivianos)/.test(despues);
-      return fecha || celular || conPalabra ? m : '[nº]';
-    });
-  }
-  return s.replace(/\u0001([A-Z])\u0001/g, (x, l) => codigos[l.charCodeAt(0) - 65] || '');
-};
+// EL ENMASCARADO DE NÚMEROS: la pieza común `ctEnmascarar` (core/texto/enmascarar.js). UNA sola fuente: `wlCuerpoModelo` la llama antes del modelo y `construir.mjs` inyecta la MISMA flecha en la expresión del cuerpo de «Reportar mensaje (entrante)»
+// (marca `@@wl-enmascarar@@`, con el prefijo `wal` del código de pedido). Un NIT o un CI nunca llega crudo al modelo ni al reporte.
+const wlEnmascarar = (texto, conservarCelular) => ctEnmascarar(texto, conservarCelular, 'wal');
 
 // -----------------------------------------------------------------------------
 // EL PARÁMETRO DEL TENANT para los nodos comunes de `venta-digital/src/nodos/` (`_comun.js` lo lee por este nombre).
