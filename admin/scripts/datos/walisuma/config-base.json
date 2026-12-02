@@ -237,6 +237,9 @@
     "hola",
     "bs"
   ],
+  "marcaParaNegacion": {
+    "marca": "walisuma"
+  },
   "palabraSinPrecio": {
     "singular": "tapiz",
     "plural": "tapices"
@@ -260,6 +263,13 @@
     },
     "comprobanteDiferencias": {
       "usted": true
+    },
+    "filtroDeRedaccion": {
+      "montosDelCatalogo": true,
+      "unaExclamacion": true,
+      "sinCostoDeEnvio": true,
+      "promesasEnUsted": true,
+      "unEmoji": true
     }
   },
   "frases": {

@@ -40,7 +40,7 @@ describe('recojo en tienda con el modelo adverso', () => {
     const b = crear({ modeloDice: modeloDeNombre() });
     hablar(b, ANA, mTexto('quiero una billetera'));
     hablar(b, ANA, mTexto('recojo en tienda'));
-    const t3 = hablar(b, ANA, mTexto('Silvana'));
+    const t3 = hablar(b, ANA, mTexto('Silvana 4412345 71234567'));   // 01/12/2026: el recojo pide nombre, documento y celular
     expect(t3.avisos).toHaveLength(0);
     expect(cuerpos(t3)).toMatch(/Billetera de cuero/);
     expect(ids(t3).join(' ')).toMatch(CONFIRMA);
@@ -49,7 +49,7 @@ describe('recojo en tienda con el modelo adverso', () => {
     const m = crear({ modeloDice: modeloDeNombre() });
     hablar(m, ANA, mTexto('quiero una billetera'));
     hablar(m, ANA, mTexto('recojo en tienda'));
-    const t2 = hablar(m, ANA, mTexto('Ana Pérez'));
+    const t2 = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
     const id = /"id":"(pedido:confirmar:[a-z0-9]+)"/.exec(J(t2.mensajes.map((x) => x.payload)))?.[1] ?? 'sin-boton';
     expect(hayQr(hablar(m, ANA, mToque(id, 'Confirmar pedido')))).toBe(true);
   });

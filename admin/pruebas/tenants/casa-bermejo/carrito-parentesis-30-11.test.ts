@@ -43,7 +43,7 @@ function conPedidoAnterior(): Mund {
   const m = nuevo();
   hablar(m, ANA, mTexto(CARRITO_C));
   hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
-  const r = hablar(m, ANA, mTexto('Ana Pérez'));
+  const r = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
   hablar(m, ANA, mToque(idBoton(r), 'Confirmar pedido'));
   m.dobles['Traer configuración'] = () => panelConQr(2975);
   return m;
@@ -52,7 +52,7 @@ function conPedidoAnterior(): Mund {
 const FLUJOS = join(dirname(fileURLToPath(import.meta.url)), '../../../../Flujos/experimental');
 const RUTAS = [
   '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
-  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/modulos/venta-digital/montos-del-texto.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
+  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
 ].map((r) => join(FLUJOS, r));
 const F = cargarFuente<Record<string, (...a: unknown[]) => unknown>>(RUTAS, ['bmLineasDelSitio', 'bmAvisoDelSitio', 'bmNotaDelSitio']);
 const VEND = CAT.map((c) => ({ id: c['id'] }));
@@ -115,7 +115,7 @@ describe('A4. NEGADAS: sigue igual que en main', () => {
     const b = nuevo(); const tb = hablar(b, ANA, mTexto(CARRITO_B));
     expect(lineas(b)).toEqual([['microondas-premier-20-lt', 1]]);
     // 30/11/2026 (PR tres hallazgos, C7 y C9): el aviso nombra la pieza y ya no dice «los precios no coinciden» cuando solo difiere el total por esa pieza.
-    expect(todo(tb)).toContain('Una pieza de tu mensaje («SAMSUNG 55 QLED») no se pudo incluir porque no tiene precio o no está disponible.');
+    expect(todo(tb)).toContain('Un modelo de tu mensaje («SAMSUNG 55 QLED») no se pudo incluir porque no tiene precio o no está disponible.');
     expect(todo(tb)).not.toContain('Los precios de ese mensaje no coinciden');
     expect(ficha(b)['nota']).toBe('Caso B batería 30/11: incluye un televisor agotado.');
     const c = nuevo(); hablar(c, ANA, mTexto(CARRITO_C));
@@ -138,8 +138,8 @@ describe('A4. NEGADAS: sigue igual que en main', () => {
     expect(String(ficha(m)['nota'])).not.toContain('dentro');
   });
   it('un código que el catálogo no vende sigue contándose como «pieza que no se pudo incluir» (también con paréntesis en el nombre)', () => {
-    expect(F['bmAvisoDelSitio']!(plano(H + L(1, 'Pieza (rara)', 'no-existe', '1', '1')), VEND, true, '')).toContain('Una pieza de su mensaje («Pieza rara») no se pudo incluir');
-    expect(F['bmAvisoDelSitio']!(plano(H + L(1, 'Pieza rara', 'no-existe', '1', '1')), VEND, true, '')).toContain('Una pieza de su mensaje («Pieza rara») no se pudo incluir');
+    expect(F['bmAvisoDelSitio']!(plano(H + L(1, 'Pieza (rara)', 'no-existe', '1', '1')), VEND, true, '')).toContain('Un modelo de su mensaje («Pieza rara») no se pudo incluir');
+    expect(F['bmAvisoDelSitio']!(plano(H + L(1, 'Pieza rara', 'no-existe', '1', '1')), VEND, true, '')).toContain('Un modelo de su mensaje («Pieza rara») no se pudo incluir');
   });
   it('un texto libre con paréntesis y sin «(cód. …)» NO se toma por carrito', () => {
     for (const t of ['quiero 2 x billetera (la negra) y 1 x correa (de cuero)', 'Hola, 3 x (algo) (otra cosa) por favor', '2 x billetera (cod']) {
@@ -185,12 +185,12 @@ function resumenConFichaDeEnvio(modo: 'retiro' | 'envio', extra: Opciones = {}):
   hablar(m, ANA, mTexto(CARRITO_C));
   if (modo === 'retiro') {
     let t = hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
-    if (idBoton(t) === '') t = hablar(m, ANA, mTexto('Ana Pérez'));
+    if (idBoton(t) === '') t = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
     return { m, resumen: t };
   }
   hablar(m, ANA, mToque('entrega:envio', 'Envío'));
   let t = hablar(m, ANA, mTexto('La Paz, envio por flota Zona Sur'));
-  if (idBoton(t) === '') t = hablar(m, ANA, mTexto('Ana Pérez 4412345'));
+  if (idBoton(t) === '') t = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
   return { m, resumen: t };
 }
 

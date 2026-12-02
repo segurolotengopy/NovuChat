@@ -105,7 +105,7 @@ if (esAudio) {
 }
 const texto = bmSinNotaDelSitio(textoCrudo);
 textoDelTurno = texto;
-const n = bmNorm(texto);
+const n = vcNorm(texto);
 // «?», «...», «👍» solos SON texto y son vagos (octava y décima ronda): siguen el camino de cualquier otro mensaje vago (la pregunta fija, el contador de la ficha con el pedido vacío); «solo puedo leer texto» queda para los stickers y los medios no legibles.
 if (n === '' && (texto.trim() === '' || t.categoria !== 'conversacion' || t.seleccionId)) return salir({ tipo: 'otro' });
 // 2b. Un pedido de BAJA («no me escribas más», «dame de baja», «stop»): UN texto fijo y nada más, decidido ANTES de cualquier otra intención y del modelo (con o sin QR abierto; el carrito y el pedido no se tocan). `bjPideBaja` es la pieza común del core.

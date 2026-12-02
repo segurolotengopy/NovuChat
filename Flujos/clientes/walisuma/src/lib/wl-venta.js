@@ -76,23 +76,7 @@ function wlMediaId(v) {
 }
 // «¿Eres / es usted un bot?»: tú y usted, errores de tipeo frecuentes («erez», «eris»), sin tildes (el texto llega normalizado). Lo contesta el texto fijo que SÍ dice que es una IA.
 function wlPideIdentidad(texto) {
-  // Cada ORACIÓN por separado (cortando el texto SIN normalizar por ? . ! ¡ ¿ y saltos): «¿Eres una IA? jaja» o «¿es un bot? porque responde rápido» se reconocen; «¿es una persona de La Paz quien teje?» no.
-  return String(texto === undefined || texto === null ? '' : texto).split(/[?.!¡¿\n]+/).some((o) => wlPideIdentidadOracion(wlNorm(o)));
-}
-function wlPideIdentidadOracion(n) {
-  const t = String(n || '');
-  if (t === '') return false;
-  const QUE = '(?:bot|bots|robot|robots|ia|i a|inteligencia artificial|maquina|programa|computadora|chatbot|chat bot|chatgpt|chat gpt|gpt|gemini|asistente virtual|persona|humano|humana)';
-  // La pregunta TERMINA en lo que se pregunta (el texto normalizado ya no trae «?»), o sigue con una alternativa corta («… o una persona», «… de verdad»):
-  // «¿es una persona de La Paz quien teje?», «¿es un programa de descuentos?» o «¿quién me atiende en la tienda?» NO son preguntas por la identidad (revisión del PR #1020).
-  const FIN = '(?:\\s+(?:o|u)\\s+(?:un |una )?[a-z ]{1,30}|\\s+(?:de verdad|real|verdad|cierto|no))?\\s*$';
-  return new RegExp('\\b(?:eres|eris|erez|eress|sos|es|seras|sera)\\s+(?:usted\\s+)?(?:un |una )?' + QUE + FIN).test(t)
-    || new RegExp('\\b(?:eres|eris|erez|sos|es usted|seras)\\s+(?:real|de verdad|automatic\\w*)' + FIN).test(t)
-    || new RegExp('\\b(?:hablo|hablamos|estoy hablando|hablando|chateo|chateando|estoy chateando|converso|conversando|estoy conversando|escribo|estoy escribiendo)\\s+con\\s+(?:un |una |alguien )?' + QUE + FIN).test(t)
-    || new RegExp('\\b(?:me|nos)\\s+(?:atiende|esta atendiendo|responde|contesta|escribe)\\s+(?:un |una |alguien )?' + QUE + FIN).test(t)
-    || new RegExp('\\besto\\s+(?:lo|le|me|nos)?\\s*(?:contesta|responde|escribe|atiende)\\s+(?:un |una )?' + QUE + FIN).test(t)
-    || new RegExp('(?:\\bpersona real|\\bes (?:un )?bot|\\bquien (?:eres|es usted|me atiende|me responde|me contesta|me escribe)|\\bcon quien (?:hablo|estoy hablando|chateo|estoy chateando)|\\b(?:respuesta|mensaje|chat|contestador)\\w* automatic\\w*|\\bhay (?:alguien|una persona|un humano) (?:ahi|real))' + FIN).test(t)
-    || /^\s*(?:esto |este chat |usted )?es automatic\w*\s*$/.test(t);
+  return ctPideIdentidad(texto, wlNorm);
 }
 function wlQuiereHablar(n) {
   return /\b(hablar con (una |un )?(persona|humano|asesor|asesora|encargado|encargada|vendedor|vendedora|alguien|recepcion)|asesor|asesora|encargad[oa]|recepcion|atencion al cliente|que me llamen|llamenme|llamarme)\b/.test(String(n || ''));
@@ -109,68 +93,28 @@ function wlProhibidosVoz() {
   if (!WL_PROHIBIDOS_VOZ_CACHE || WL_PROHIBIDOS_VOZ_CACHE.fuente !== fuente) WL_PROHIBIDOS_VOZ_CACHE = { fuente: fuente, re: new RegExp(fuente) };
   return WL_PROHIBIDOS_VOZ_CACHE.re;
 }
-// Un importe escrito («Bs 1.234,50», «450 Bs», «12.5 bolivianos») a centavos, o null si no se entiende.
-function wlCentavos(s) {
-  const x = String(s).replace(/\s/g, '');
-  const ult = Math.max(x.lastIndexOf('.'), x.lastIndexOf(','));
-  let n;
-  if (ult >= 0 && x.length - ult - 1 <= 2) n = Number(x.slice(0, ult).replace(/[.,]/g, '') + '.' + x.slice(ult + 1));
-  else n = Number(x.replace(/[.,]/g, ''));
-  return Number.isFinite(n) ? Math.round(n * 100) : null;
-}
-// Todo importe del texto tiene que ser el PRECIO de una pieza vendible: el modelo no dice totales, descuentos ni cifras inventadas.
-function wlMontosValidos(texto, vendibles) {
-  // Un total, un descuento o «queda en / sería» con un número, aunque no diga la moneda, es una cifra que solo dice el código.
-  if (/\b(total|subtotal|descuento|rebaja|ahorro|queda(?:ria|n)? en|ser(?:ia|ian)|saldria|en total)\b[^.!?\d]{0,20}\d/.test(wlNorm(texto))) return false;
-  const permitidos = new Set((Array.isArray(vendibles) ? vendibles : []).map((v) => v.precioCentavos));
-  const t = String(texto);
-  const re = /(?:\bbs\.?\s*|\bbob\s*)(\d[\d.,]{0,15})|(\d[\d.,]{0,15})\s*(?:bs\b\.?|bob\b|bolivianos?)/gi;
-  let m;
-  while ((m = re.exec(t)) !== null) {
-    const c = wlCentavos(m[1] || m[2]);
-    if (c === null || !permitidos.has(c)) return false;
-  }
-  return true;
-}
-// El modelo NO promete ni niega el costo del envío (lo dice el código): «envío gratis», «sin costo», «incluido», «el envío cuesta…», «costo del envío», «delivery sin costo», «corre por nuestra cuenta». Se prueba contra el texto NORMALIZADO.
-const WL_ENVI = String.raw`(?:envi\w*|mand\w*|despach\w*|entreg\w*|llev\w*|delivery|flete|courier)`;
-const WL_NOMBRE_ENVIO = String.raw`(?:envio|envios|delivery|despacho|despachos|flete|courier)`;
-const WL_ENVIO_GRATIS = String.raw`(?:gratis|gratuit\w*|sin costo|sin cargo|ningun costo|ningun cargo|de regalo|cortesia|por nuestra cuenta|por cuenta nuestra)`;
-const WL_PROHIBIDOS_ENVIO = new RegExp([
-  // cualquier forma de enviar / mandar / despachar / entregar / llevar cerca (6 palabras) de «gratis», «sin costo», «ningún costo», «de regalo», «cortesía», «por nuestra cuenta», en cualquier orden
-  String.raw`\b` + WL_ENVI + String.raw`(?: \w+){0,6} ` + WL_ENVIO_GRATIS + String.raw`\b`,
-  String.raw`\b` + WL_ENVIO_GRATIS + String.raw`(?: \w+){0,6} ` + WL_ENVI + String.raw`\b`,
-  // el sustantivo «envío» seguido de costo, cobro o pago: «el envío incluye…», «cuesta», «no tiene costo», «se cobra», «lo pagas tú»
-  String.raw`\b` + WL_NOMBRE_ENVIO + String.raw`(?: \w+){0,5} (?:incluid\w*|incluye\w*|cuesta\w*|vale|valen|tiene (?:un )?costo|cobr\w*|pag\w*|cubr\w*|asum\w*|regal\w*|costo|precio|tarifa|valor|cargo)\b`,
-  // «costo / precio / tarifa del envío» y «no cobramos el envío», «pagas el envío», «lo pagas tú al courier»
-  String.raw`\b(?:costo|precio|tarifa|valor|cargo)(?: \w+){0,2} ` + WL_NOMBRE_ENVIO + String.raw`\b`,
-  String.raw`\b(?:cobr\w*|pag\w*|cubr\w*|asum\w*|regal\w*)(?: \w+){0,2} (?:el|la|los|las|tu|su|del|al|de) ` + WL_NOMBRE_ENVIO + String.raw`\b`,
-].join('|'));
-// Solo se ofrece lo que se cumple: el modelo no promete avisar, llamar, escribir ni contactar después, tampoco en la forma de usted (revisión del PR #1020). Texto NORMALIZADO.
-const WL_PROMESAS_USTED = /\b(?:le|lo|la|les) (?:aviso|avisamos|avisaremos|avisare|llamamos|llamaremos|llamare|escribiremos|escribire|contaremos|contare|confirmaremos|confirmare|contactaremos|contactare|haremos saber|hare saber|informaremos|informare|notificaremos|estaremos avisando|estaremos informando|mantendremos informad\w*)\b|\b(?:apenas|en cuanto|cuando) (?:tengamos|sepamos) (?:novedades|noticias|respuesta|informacion)\b|\b(?:nos comunicaremos|nos pondremos en contacto|se comunicara|se pondra en contacto|nos contactaremos|le devolveremos la llamada)\b/;
-// A lo más 1 emoji sobrio por mensaje (guía de voz): los demás se quitan.
-function wlLimitarEmojis(texto) {
-  let n = 0;
-  return String(texto).replace(/\p{Extended_Pictographic}️?/gu, (e) => (++n <= 1 ? e : '')).replace(/[ \t]{2,}/g, ' ').trim();
-}
+// El filtro de la redacción del modelo (Etapa 4, 02/12/2026): las reglas de montos, exclamaciones, costo del envío, promesas en usted y emojis son del complemento común `filtro-redaccion-opciones.js` (`cmRedaccionConOpciones`),
+// y aquí se encienden por dato (`opcionesComunes.filtroDeRedaccion` de «Config base»). Apagada, cada opción deja el filtro común tal cual.
 // El texto del modelo, revisado: devuelve el texto listo o '' (entonces sale el fijo). Las promesas de aviso NUNCA se permiten aquí: el aviso a recepción lo anuncia el código, no el modelo.
 function wlRedaccion(texto, textoCliente, vendibles) {
   const crudo = typeof texto === 'string' ? texto.trim() : '';
   if (crudo === '') return '';
-  const opciones = {
+  const f = wlOpciones('filtroDeRedaccion');
+  const base = {
     maximo: 700, permitirMontos: true, sinDatosDePago: true, sinAfirmarCompra: true, sinPromesasDeAviso: true, avisoRespaldado: false,
     quienPromete: ['recepcion', 'el equipo', 'una persona', 'la tienda'], textoDelCliente: textoCliente, prohibidos: [wlProhibidosVoz()], maxOraciones: 4,
   };
-  const pulido = cmPulirRedaccion(crudo, opciones);
-  // «Billetera» es una pieza del catálogo, y para el filtro de datos de pago es una billetera digital: la palabra se enmascara SOLO para esta revisión (el texto que sale es el pulido). La billetera digital sí queda prohibida.
-  if (pulido === '' || wlProhibidosVoz().test(wlNorm(pulido)) || cmMotivoDeRechazo(pulido.replace(/billeteras?(?! (?:digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)\b)/gi, 'pieza'), opciones) !== '') return '';
-  if (!wlMontosValidos(pulido, vendibles)) return '';
-  // Sin exceso de signos de exclamación (guía de voz): más de una exclamación («¡…!» cuenta como una) y el texto cae al fijo.
-  if ((pulido.match(/!/g) || []).length > 1) return '';
-  if (WL_PROHIBIDOS_ENVIO.test(wlNorm(pulido))) return '';
-  // Promesas de aviso o contacto en la forma de USTED (el filtro común mira sobre todo la de tú): «le haremos saber», «le avisaremos», «apenas tengamos novedades…».
-  if (WL_PROMESAS_USTED.test(wlNorm(pulido))) return '';
-  return wlLimitarEmojis(pulido);
+  return cmRedaccionConOpciones(crudo, base, {
+    norm: wlNorm,
+    prohibidosNormalizados: [wlProhibidosVoz()],
+    // «Billetera» es una pieza del catálogo, y para el filtro de datos de pago es una billetera digital: la palabra se enmascara SOLO para esta revisión (el texto que sale es el pulido). La billetera digital sí queda prohibida.
+    prepararRevision: (t) => t.replace(/billeteras?(?! (?:digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)\b)/gi, 'pieza'),
+    montosPermitidos: f.montosDelCatalogo ? (Array.isArray(vendibles) ? vendibles : []).map((v) => v.precioCentavos) : null,
+    maxExclamaciones: f.unaExclamacion ? 1 : null,
+    sinCostoDeEnvio: f.sinCostoDeEnvio,
+    promesasEnUsted: f.promesasEnUsted,
+    maxEmojis: f.unEmoji ? 1 : null,
+  });
 }
 
 // -----------------------------------------------------------------------------
@@ -270,12 +214,8 @@ function wlDerivar(c, motivo) {
 
 
 // El modelo a veces escribe entidades HTML («&iacute;») aunque el prompt lo prohíbe (20/11/2026): se decodifican las comunes antes de revisar el texto.
-const WL_ENTIDADES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', aacute: 'á', eacute: 'é', iacute: 'í', oacute: 'ó', uacute: 'ú', Aacute: 'Á', Eacute: 'É', Iacute: 'Í', Oacute: 'Ó', Uacute: 'Ú', ntilde: 'ñ', Ntilde: 'Ñ', uuml: 'ü', Uuml: 'Ü', iexcl: '¡', iquest: '¿' };
 function wlDecodificarEntidades(t) {
-  return String(t === undefined || t === null ? '' : t).replace(/&(#x[0-9a-fA-F]{1,6}|#[0-9]{1,7}|[A-Za-z]{2,8});/g, (m, e) => {
-    if (e[0] === '#') { const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); return n > 31 && n < 0x10ffff ? String.fromCodePoint(n) : ''; }
-    return Object.prototype.hasOwnProperty.call(WL_ENTIDADES, e) ? WL_ENTIDADES[e] : m;
-  });
+  return cmDecodificarEntidades(t);
 }
 function wlResolverModelo(c) {
   const f = c.ficha;

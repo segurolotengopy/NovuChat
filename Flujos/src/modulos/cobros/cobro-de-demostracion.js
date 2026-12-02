@@ -22,11 +22,11 @@
 //     una forma neutra («los datos que enviaste», «el negocio»).
 //   - Mientras se espera la imagen del comprobante, un TEXTO («ya pagué») recibe por codigo el pedido de la imagen: no va al agente.
 //
-// ESTADO: por numero de origen (`from`), en la memoria estatica del flujo (`sd.cd`), con vencimiento de 30 minutos. Sin servidor.
+// ESTADO: por numero de origen (`from`), en la memoria estatica del flujo (`sd.cd`), con vencimiento de 2 horas (Andres, 02/12/2026: antes 30 minutos; el comprobante de CEAMI llegó a los 36 y ya había vencido). Sin servidor.
 // COSTO: 0 mensajes agregados por turno (cada paso REEMPLAZA la respuesta del turno); 1 aviso al negocio por comprobante recibido.
 // Necesita, pegados ANTES, `core/sin-agente/mensajes.js` y `core/sin-agente/avisos.js` (la red comun).
 
-const CD_VENCE_MS = 30 * 60 * 1000;
+const CD_VENCE_MS = 2 * 60 * 60 * 1000;
 const CD_TOPE_VALOR = 120;
 const CD_TOPE_CAMPOS = 4;
 const CD_TOPE_ETIQUETA = 60;

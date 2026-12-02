@@ -38,7 +38,7 @@ describe('la nota llega entera y idéntica a la ficha, al mensaje y al aviso', (
   it('«Juan & Maria <3» llega idéntica al servidor (clave «nota» de la ingesta, no el detalle de la línea)', () => {
     const { m } = corre('Juan & Maria <3');
     hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
-    const r = hablar(m, ANA, mTexto('Ana Pérez'));
+    const r = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
     const id = [...JSON.stringify(r.mensajes.map((x) => x.payload)).matchAll(/"id":"(pedido:confirmar[^"]*)"/g)][0]?.[1];
     const q = hablar(m, ANA, mToque(id!, 'Confirmar pedido'));
     const ev = q.llamadas.ingesta.find((x) => x['evento'] === 'qr_enviado') as Rep;

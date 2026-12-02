@@ -110,6 +110,7 @@ describe('bmLineasPedido, la función pura', () => {
   const F = cargarFuente<{ bmLineasPedido: (l: unknown, from: string) => unknown[] | null }>([
     join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital/catalogo-externo.js'),
     join(RAIZ_REPO, 'Flujos/src/core/texto/utilidades-de-texto.js'),
+    join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital/carrito.js'),
     join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital/montos-del-texto.js'),
     join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/src/lib/bm.js'),
     join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/src/lib/bm-venta.js'),

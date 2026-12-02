@@ -14,6 +14,9 @@ import { ENLACE_CATALOGO, electro } from './catalogo-electro';
 
 const NO_TENEMOS = /no tenemos|no encuentro|no contamos|no disponemos|no manejamos|no vendemos|no hay /i;
 const PREGUNTA_FIJA = /¿Qué producto busca\?|¿Qué producto buscas\?/;
+// PR-2 (02/12/2026): el saludo nuevo hace la misma pregunta dentro de la invitación («…o dime directamente: ¿qué producto buscas hoy?») y el enlace del botón lleva el país del remitente (Bolivia: `pais=bo`).
+const PREGUNTA_DEL_SALUDO = /¿qué producto busca(?:s)? hoy\?/i;
+const conPais = (u: string): string => { const [a, h] = u.split('#'); return a + (a!.includes('?') ? '&' : '?') + 'pais=bo' + (h !== undefined ? '#' + h : ''); };
 interface Op { usted?: boolean; enlace?: string; modeloDice?: (ll: LlamadaDoble) => J; ahora?: number }
 const abrir = (op: Op = {}) => crear({
   catalogo: catalogoOk({}, electro()), enlaceCatalogo: op.enlace === undefined ? ENLACE_CATALOGO : op.enlace,
@@ -60,8 +63,8 @@ describe('D-A: el 2.º mensaje vago seguido responde con la LISTA de categorías
     it(`${usted ? 'usted' : 'tú'}: «hola» / «hola?» / «hmm»`, () => {
       const m = abrir({ usted });
       const t1 = decir(m, 'hola');
-      expect(todoTexto(t1)).toMatch(PREGUNTA_FIJA);
-      expect(urlsBoton(t1), '1.º: la pregunta fija lleva el botón «Ver catálogo»').toEqual([ENLACE_CATALOGO]);
+      expect(todoTexto(t1)).toMatch(PREGUNTA_DEL_SALUDO);
+      expect(urlsBoton(t1), '1.º: el saludo lleva el botón «Ver catálogo»').toEqual([conPais(ENLACE_CATALOGO)]);
       expect(t1.avisos).toHaveLength(0);
       const t2 = decir(m, 'hola?');
       expect(tipos(t2), '2.º: la lista de categorías; el botón ya salió con el 1.º («Una vez»)').toBe('list');
@@ -88,7 +91,7 @@ describe('1.1: pedir lo que se vende lo contesta el código con la lista y el bo
       expect(modeloLlamado(t), 'sin modelo').toBe(false);
       expect(todoTexto(t)).not.toMatch(PREGUNTA_FIJA);
       expect(t.avisos).toHaveLength(0);
-      expect(urlsBoton(t), 'con el botón «Ver catálogo»').toEqual([ENLACE_CATALOGO]);
+      expect(urlsBoton(t), 'con el botón «Ver catálogo»').toEqual([conPais(ENLACE_CATALOGO)]);
       expect(t.mensajes.some((e) => tipoDe(e) === 'list' || /categor/i.test(e.cuerpo)), 'con las categorías').toBe(true);
     });
   }
@@ -100,22 +103,22 @@ describe('1.1: pedir lo que se vende lo contesta el código con la lista y el bo
   });
 });
 
-describe('URL: el botón «Ver catálogo» sale IDÉNTICO al dato del comercio (sin barra agregada ni quitada, sin tocar la ruta)', () => {
+describe('URL: el botón «Ver catálogo» sale IDÉNTICO al dato del comercio salvo el `pais=bo` que agrega el código (sin barra agregada ni quitada, sin tocar la ruta)', () => {
   const DATOS = ['https://catalogo.ejemplo.test/casa-bermejo', 'https://catalogo.ejemplo.test/casa-bermejo/', 'https://catalogo.ejemplo.test', 'https://catalogo.ejemplo.test/', 'https://catalogo.ejemplo.test/tienda/Casa-Bermejo/catalogo?v=2&x=1#top', 'https://catalogo.ejemplo.test:8443/a//b/'];
   for (const dato of DATOS) {
     it(`${dato}`, () => {
       for (const frase of ['catálogo', '¿qué venden?', 'hola']) {
         const t = decir(abrir({ enlace: dato }), frase);
-        expect(urlsBoton(t), `«${frase}»: botón`).toEqual([dato]);
+        expect(urlsBoton(t), `«${frase}»: botón`).toEqual([conPais(dato)]);
         for (const e of t.mensajes) {
           const enTexto = (e.cuerpo.match(/https:\/\/\S+/g) ?? []);
-          for (const u of enTexto) expect(u, `«${frase}»: respaldo en texto`).toBe(dato);
+          for (const u of enTexto) expect(u, `«${frase}»: respaldo en texto`).toBe(conPais(dato));
         }
       }
     });
   }
   it('NEGADO: un espacio alrededor del dato se quita, pero la barra final nunca se toca', () => {
     const t = decir(abrir({ enlace: '  https://catalogo.ejemplo.test/casa-bermejo/  ' }), 'catálogo');
-    expect(urlsBoton(t)).toEqual(['https://catalogo.ejemplo.test/casa-bermejo/']);
+    expect(urlsBoton(t)).toEqual([conPais('https://catalogo.ejemplo.test/casa-bermejo/')]);   // la barra final no se toca; solo se agrega `pais=bo`
   });
 });

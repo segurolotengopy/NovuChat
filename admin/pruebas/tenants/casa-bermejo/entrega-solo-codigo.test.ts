@@ -21,14 +21,14 @@ for (const [nombre, modeloDe] of [['sano', modeloMarcador], ['«dato» (pide dat
     it('envío Bolivia: lista, ciudad, nombre y cédula, resumen, y un «gracias» con el pedido listo', () => {
       const m = crear({ modeloDice: modeloDe() });
       hablar(m, ANA, mTexto('quiero una billetera'));
-      const t = turnos(m, ANA, [mToque('entrega:envio', 'Envío'), mTexto('hola'), mLista('dep:cb', 'Cochabamba'), mTexto('gracias'), mTexto('Cochabamba'), mTexto('Ana Pérez'), mTexto('Ana Pérez 4412345'), mTexto('gracias')]);
+      const t = turnos(m, ANA, [mToque('entrega:envio', 'Envío'), mTexto('hola'), mLista('dep:cb', 'Cochabamba'), mTexto('gracias'), mTexto('Cochabamba'), mTexto('Ana Pérez'), mTexto('Ana Pérez 4412345 71234567'), mTexto('gracias')]);
       for (const x of t) expect(x).not.toContain(MARCADOR);
       expect(t[7]).toMatch(/confirmar/i);
     });
     it('envío Argentina: región, provincia, ciudad, nombre y DNI, resumen', () => {
       const m = crear({ modeloDice: modeloDe(), base: {}, catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [itemAr] as never) });
       hablar(m, ARGENTINO, mTexto('quiero una billetera'));
-      const t = turnos(m, ARGENTINO, [mToque('entrega:envio', 'Envío'), mLista('reg:centro', 'Centro'), mLista('prov:ar-x', 'Córdoba'), mTexto('Córdoba'), mTexto('Ana Pérez 30123456'), mTexto('hola')]);
+      const t = turnos(m, ARGENTINO, [mToque('entrega:envio', 'Envío'), mLista('reg:centro', 'Centro'), mLista('prov:ar-x', 'Córdoba'), mTexto('Córdoba'), mTexto('Ana Pérez 30123456 ' + ['11', '5555', '0101'].join('')), mTexto('hola')]);
       for (const x of t) expect(x).not.toContain(MARCADOR);
     });
     it('retiro: nombre y resumen', () => {

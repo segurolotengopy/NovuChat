@@ -24,7 +24,7 @@ function hastaElQr(nota: string): ReturnType<typeof hablar> {
   const m = crear({ modeloDice: sinPedido, catalogo: catalogoOk({}, REAL as never) });
   hablar(m, ANA, mTexto(pegado(nota)));
   hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
-  const r = hablar(m, ANA, mTexto('Ana Pérez'));
+  const r = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
   return hablar(m, ANA, mToque(ids(r).find((x) => x.startsWith('pedido:confirmar'))!, 'Confirmar pedido'));
 }
 
@@ -44,7 +44,7 @@ describe('la nota hacia el servidor: una vez, en «nota», sin rótulo, hasta 50
   });
   it('NEGADO: ningún otro evento de la ingesta lleva «nota» (solo qr_enviado y pedido_sin_cobro)', () => {
     const m = crear({ modeloDice: sinPedido, catalogo: catalogoOk({}, REAL as never) });
-    const turnos = [hablar(m, ANA, mTexto(pegado('color negro'))), hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda')), hablar(m, ANA, mTexto('Ana Pérez')), hablar(m, ANA, mTexto('gracias'))];
+    const turnos = [hablar(m, ANA, mTexto(pegado('color negro'))), hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda')), hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567')), hablar(m, ANA, mTexto('gracias'))];
     for (const t of turnos) for (const x of t.llamadas.ingesta as Rep[]) if (x['evento'] !== 'qr_enviado' && x['evento'] !== 'pedido_sin_cobro') expect('nota' in x, String(x['evento'])).toBe(false);
   });
 });

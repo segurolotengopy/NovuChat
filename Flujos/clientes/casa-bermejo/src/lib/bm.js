@@ -22,35 +22,29 @@ const BM_MODELO = 'gemini-3.5-flash-lite';
 const BM_TENANT_ID = 'casa-bermejo';
 // El mercado sale del prefijo del remitente (`ceMercadoDePrefijo`: 591 → BO, 54 → AR); otro país no tiene mercado.
 
-// NIEGA_IA (prohibición 4 de CLAUDE.md): ningún texto que ve el cliente puede negar que es una IA. COPIA DECLARADA de la expresión de `rroca-antonio` (`RA_NIEGA_IA`; HUECO en PROPIO.md: no hay fuente común), idéntica salvo el nombre; una prueba de Walisuma la compara con la de Walisuma. Se aplica al texto NORMALIZADO (`bmNorm`).
+// NIEGA_IA (prohibición 4 de CLAUDE.md): ningún texto que ve el cliente puede negar que es una IA. COPIA DECLARADA de la expresión de `rroca-antonio` (`RA_NIEGA_IA`; HUECO en PROPIO.md: no hay fuente común), idéntica salvo el nombre; una prueba de Walisuma la compara con la de Walisuma. Se aplica al texto NORMALIZADO (`vcNorm`).
 const BM_NIEGA_IA = /\bno (?:soy|es|eres|estas hablando con|hablas con)\b[^.!?]{0,20}\b(?:ia|inteligencia|bot|chatbot|robot|maquina|programa|asistente|virtual)\b|\bpersona (?:real|de verdad)\b|\bcarne y hueso\b|\bno (?:contesta|responde|atiende|hay) (?:ningun\w* )?(?:ia|inteligencia|bot|robot|maquina)\b|\bnada de (?:robots?|bots?|maquinas?)\b|\bhumano\b|\bpersonalmente\b|\bconmigo (?:hablas|conversas)\b|\bequipo humano\b|\b(?:soy|es) (?:una )?persona\b|\balguien real\b|\bhuman[oa]s?\b|\b(?:personas?|gente) (?:real(?:es)?|de verdad)\b|\b(?:persona|gente|alguien|humano|equipo|ejecutiv\w*|asesor\w*) (?:real|de verdad)\b|\bde verdad\b[^.!?]{0,20}\b(?:persona|gente|humano)\w*|\bno (?:contesta|responde|atiende|hay|habla) (?:(?:un|una|el|la|ningun\w*) )?(?:ia|inteligencia|bot|chatbot|robot|maquina|programa)\b|\bno es (?:un )?(?:mensaje |chat )?automatic\w*|\b(?:es|soy) (?:una? )?(?:chica|chico|mujer|hombre|senorita|joven)\b/;
 const BM_SALUDO_MINIMO = 'Hola, soy el asistente virtual.';
 
 // Lo que el cliente ve cuando manda algo que este canal no lee (sticker, ubicación, contacto, mensaje no soportado o un medio sin id): texto cortés fijo, sin modelo, una sola invitación y ninguna promesa.
 const BM_TEXTO_CORTES = 'Recibí tu mensaje, pero por este chat solo puedo leer texto, notas de voz, fotos y archivos PDF.\n\nCuéntame por escrito o con una nota de voz en qué te puedo ayudar.';
-// Nombres cortos de las piezas comunes (core/texto/utilidades-de-texto.js y venta-digital/montos-del-texto.js), con los que las pruebas y el flujo las llaman.
-const bmNorm = utNorm;
-const bmAUsted = utAUsted;
-const bmLimitarEmojis = utLimitarEmojis;
-const bmMontosValidos = mtMontosValidos;
-const bmFormatearMontos = mtFormatearMontos;
-const bmConPrecios = mtConPrecios;
 // Un número de otro país NO tiene texto propio (decisión del 20/11/2026): se atiende como Bolivia y la tienda recibe un aviso (`bmResolver`, `otro_pais`).
 
-// Un texto que el flujo escribe por su cuenta pasa por aquí: si cayera en NIEGA_IA o afirmara un pago (`CB_PROHIBIDAS`, de `cobro.js`), sale el mínimo; y todo «asistente virtual» sale con «con IA».
+// Cómo se presenta el asistente es DATO del comercio (`saludoConIA` de «Config base»; Andres, 01/12/2026: en Casa Bermejo el saludo dice «asistente virtual» a secas). Sin el dato (o distinto de `false`) todo «asistente virtual» sale con «con IA». Lo fija `bmContexto`. «¿Eres un bot?» siempre dice que es una IA (`BM_TEXTO_IDENTIDAD`).
+let BM_SALUDO_CON_IA = true;
+// Un texto que el flujo escribe por su cuenta pasa por aquí: si cayera en NIEGA_IA o afirmara un pago (`CB_PROHIBIDAS`, de `cobro.js`), sale el mínimo (siempre con «con IA»); y todo «asistente virtual» sale con «con IA» salvo que el dato del comercio diga otra cosa.
 function bmSeguro(texto, usted) {
   const crudo = String(texto === undefined || texto === null ? '' : texto);
-  const t = usted === true ? bmAUsted(crudo) : crudo;
-  if (BM_NIEGA_IA.test(bmNorm(t))) return ctConIA(BM_SALUDO_MINIMO);
+  const t = usted === true ? utAUsted(crudo) : crudo;
+  if (BM_NIEGA_IA.test(vcNorm(t))) return ctConIA(BM_SALUDO_MINIMO);
   if (CB_PROHIBIDAS.test(cbCanon(t))) return ctConIA(BM_SALUDO_MINIMO);
-  // Todo texto del flujo que se presenta como «asistente virtual» dice que es una IA (pieza común `identidad.js`, 0 mensajes).
-  return ctConIA(t);
+  return BM_SALUDO_CON_IA ? ctConIA(t) : t;   // pieza común `identidad.js`, 0 mensajes
 }
 // ¿La nota del cliente puede MOSTRARSE tal cual en un mensaje del flujo? Una nota que cae en la red de NIEGA_IA o de palabras de cobro («el anticipo ya está pagado») no se borra ni se descarta (queda entera en la ficha y viaja con el pedido),
 // pero mostrarla dentro del mensaje haría que `bmSeguro` reemplazara el mensaje ENTERO por el saludo mínimo: ahí se muestra un aviso en su lugar.
 function bmNotaMostrable(nota) {
   const t = String(nota === undefined || nota === null ? '' : nota);
-  return !BM_NIEGA_IA.test(bmNorm(t)) && !CB_PROHIBIDAS.test(cbCanon(t));
+  return !BM_NIEGA_IA.test(vcNorm(t)) && !CB_PROHIBIDAS.test(cbCanon(t));
 }
 // Violencia o miedo: no es parte del servicio de este negocio. El gancho existe porque los nodos comunes lo piden; aquí no marca nada.
 function bmEsRiesgo() {
@@ -85,7 +79,7 @@ const BM_MINUTOS_QR = 15;         // el plazo de la regla 2 del cobro: lo manda 
 // LOS DATOS DE LA ENTREGA (decisión de Andres, 26/11/2026, «Intermedio»): modo, departamento (Bolivia, de la lista de 9) o región y provincia (Argentina, dos listas), ciudad (texto, tal cual) con una aclaración OPCIONAL en el mismo mensaje («oficina Zona Sur»),
 // y el nombre completo y la cédula (Bolivia) o el DNI (Argentina) de quien recoge el envío en la flota. NO se pide ni se guarda dirección exacta, teléfono, ubicación compartida ni empresa de transporte (la flota la define la tienda).
 function bmEntregaBase() {
-  return { modo: '', departamento: '', region: '', provincia: '', ciudad: '', aclaracion: '', nombre: '', documento: '' };
+  return { modo: '', departamento: '', region: '', provincia: '', ciudad: '', aclaracion: '', nombre: '', documento: '', celular: '' };
 }
 // Las listas cerradas. Los ids son ESTABLES y en minúscula (`[a-z0-9:_-]`: es lo que deja pasar «Normalizar entrada»). El texto libre nunca fija un departamento, una región ni una provincia.
 const BM_DEPARTAMENTOS = [['dep:lp', 'La Paz'], ['dep:cb', 'Cochabamba'], ['dep:sc', 'Santa Cruz'], ['dep:or', 'Oruro'], ['dep:pt', 'Potosí'], ['dep:ch', 'Chuquisaca'], ['dep:tj', 'Tarija'], ['dep:bn', 'Beni'], ['dep:pd', 'Pando']];
@@ -124,7 +118,7 @@ function bmFichaBase() {
   };
 }
 // QUÉ DATO PIDIÓ EL CÓDIGO en su último mensaje: `pide` ⊂ departamento, region, provincia, ciudad, nombre, documento, aclaracion. Lo escribe el CÓDIGO al armar la pregunta (`bmPideDeEntrega`), nunca se deduce del texto del modelo.
-const BM_DATOS_PEDIBLES = ['departamento', 'region', 'provincia', 'ciudad', 'nombre', 'documento'];
+const BM_DATOS_PEDIBLES = ['departamento', 'region', 'provincia', 'ciudad', 'nombre', 'documento', 'celular'];
 // El carrito de la ficha: solo {id, cantidad, detalle}, con la forma de un id del catálogo y una cantidad entera de 1 a 50. Lo demás se descarta.
 function bmCarritoDeFicha(v) {
   return (Array.isArray(v) ? v : []).slice(0, 30).filter((l) => l && typeof l === 'object' && typeof l.id === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(l.id) && Number.isInteger(l.cantidad) && l.cantidad > 0 && l.cantidad <= 50)
@@ -142,7 +136,7 @@ function bmEntregaDeFicha(v) {
   // El documento (CI en Bolivia, DNI en Argentina) lo pidió la propuesta para el envío (decisión de Andres, 20/11/2026): solo letras, cifras y guion, hasta 15; va al pedido y al aviso a la tienda, nunca a la memoria de la charla.
   const doc = (x) => (typeof x === 'string' ? x.replace(/[^0-9A-Za-z-]/g, '').slice(0, 15) : '');
   const region = bmIdDeLista('region', e.region);
-  return { modo: campo(e.modo, 40), departamento: bmIdDeLista('departamento', e.departamento), region: region, provincia: bmIdDeLista('provincia', e.provincia, region), ciudad: campo(e.ciudad, 120), nombre: campo(e.nombre, 60), documento: doc(e.documento), aclaracion: campo(e.aclaracion, 120) };
+  return { modo: campo(e.modo, 40), departamento: bmIdDeLista('departamento', e.departamento), region: region, provincia: bmIdDeLista('provincia', e.provincia, region), ciudad: campo(e.ciudad, 120), nombre: campo(e.nombre, 60), documento: doc(e.documento), celular: typeof e.celular === 'string' ? e.celular.replace(/\D/g, '').slice(0, 15) : '', aclaracion: campo(e.aclaracion, 120) };
 }
 // La ficha vigente de un teléfono: si pasó el olvido, es una ficha nueva.
 function bmFichaVigente(e, ahoraMs) {
@@ -229,17 +223,17 @@ function bmBarrer(mapa, ahoraMs) {
 const BM_PROMPT_VOZ = [
   'Eres el asistente virtual de {NEGOCIO}: una inteligencia artificial, y si te lo preguntan lo dices con naturalidad. Atiendes por WhatsApp a quien quiere conocer o pedir productos del catálogo.',
   '',
-  'VOZ. Cordial, clara y profesional; el tratamiento ({TRATO}) y el tono los decide el comercio. No exageras, no presionas y no usas urgencia artificial: nada de «últimas unidades», «oferta por tiempo limitado» ni cifras de existencias. A lo más 2 emojis por mensaje (lo normal es ninguno).',
+  'VOZ. Cordial, clara y profesional; el tratamiento ({TRATO}) y el tono los decide el comercio. No exageras, no presionas y no usas urgencia artificial: nada de «últimas unidades», «oferta por tiempo limitado» ni cifras de existencias. A lo más {EMOJIS} emojis por mensaje (lo normal es ninguno).',
   'Escribes en español de {PAIS}, sin voseo, en mensajes cortos: a lo más 4 oraciones y UNA sola pregunta al final.',
   '',
   'REGLAS DEL CATÁLOGO Y DEL PEDIDO.',
-  '- Al cliente le nombras cada pieza por su NOMBRE (el segundo campo del catálogo), NUNCA por su id (el primer campo): el id es solo para el campo "id" de "lineas".',
-  '- Solo vendes lo que figura en el CATÁLOGO, por su id. Nunca inventas piezas, precios, materiales, medidas, colores ni plazos. Si algo no figura, lo dices con honestidad y preguntas qué busca.',
-  '- Puedes citar el precio de una pieza exactamente como figura en el catálogo. NUNCA calculas ni dices totales, descuentos, envíos ni impuestos: el total lo calcula el sistema.',
-  '- No ofreces descuentos, el costo del envío, factura, garantías, plazos, regalos corporativos ni ventas por volumen. El RECOJO EN TIENDA y el ENVÍO sí se ofrecen: el sistema muestra los botones de entrega y tú no inventas su costo. Si el cliente pide lo que no ofreces, o pide hablar con una persona, o la pieza no está en el catálogo, pon quiereHablar en true y di solo que lo verá una persona del equipo. NUNCA pongas quiereHablar en true porque el cliente elige recojo o envío, ni porque da su nombre.',
-  '- Para armar el pedido pregunta, de a poco: qué productos y cuántos y cómo lo recibirá. RETIRO EN TIENDA: solo el nombre de quien retira (nada de ciudad, dirección ni documento). ENVÍO: el sistema pide los datos uno por uno (departamento o provincia con una lista, ciudad, nombre completo de quien recoge el envío, cédula o DNI y una aclaración opcional): tú NO los pides ni los preguntas, y NO pidas dirección exacta, teléfono, ubicación ni empresa de transporte (la flota la define la tienda). Tampoco calculas ni cobras el envío: el costo lo cotiza la tienda. Nunca pidas el NIT.',
-  '- NO armas listas de productos ni de categorías: cuando el cliente pide ver lo que se vende, una categoría o el catálogo, el sistema agrega la lista completa por su cuenta. Si nombras piezas sueltas, cada una va con su NOMBRE y su PRECIO exactos del catálogo (no enumeres más de 3). Si el cliente nombra un TIPO de pieza (un aire, un refrigerador) sin precisar cuál, NO la agregues a "lineas": pregunta cuál prefiere. Agrega a "lineas" solo la pieza que el cliente eligió.',
-  '- Nombra SOLO piezas que figuren en el CATÁLOGO de abajo, con su nombre. Si el cliente pide algo que no figura (otra marca, otro tamaño, otro producto), dices con honestidad que no lo tienes y ofreces lo que sí figura; nunca nombras marcas, modelos ni tamaños que no estén en la lista. Antes de decir que una pieza no existe, revisa la lista completa y la línea COINCIDENCIAS.',
+  '- Al cliente le nombras cada modelo por su NOMBRE (el segundo campo del catálogo), NUNCA por su id (el primer campo): el id es solo para el campo "id" de "lineas".',
+  '- Solo vendes lo que figura en el CATÁLOGO, por su id. Nunca inventas modelos, precios, materiales, medidas, colores ni plazos. Si algo no figura, lo dices con honestidad y preguntas qué busca.',
+  '- Puedes citar el precio de un modelo exactamente como figura en el catálogo. NUNCA calculas ni dices totales, descuentos, envíos ni impuestos: el total lo calcula el sistema.',
+  '- No ofreces descuentos, el costo del envío, factura, garantías, plazos, regalos corporativos ni ventas por volumen. El RECOJO EN TIENDA y el ENVÍO sí se ofrecen: el sistema muestra los botones de entrega y tú no inventas su costo. Si el cliente pide lo que no ofreces, o pide hablar con una persona, o el modelo no está en el catálogo, pon quiereHablar en true y di solo que lo verá una persona del equipo. NUNCA pongas quiereHablar en true porque el cliente elige recojo o envío, ni porque da su nombre.',
+  '- Para armar el pedido pregunta, de a poco: qué productos y cuántos y cómo lo recibirá. RETIRO EN TIENDA: el sistema pide el nombre completo, la cédula o DNI y el celular de quien retira (nada de ciudad ni dirección). ENVÍO: el sistema pide los datos uno por uno (departamento o provincia con una lista, ciudad, una aclaración opcional, y el nombre completo, la cédula o DNI y el celular de quien recoge el envío): tú NO los pides ni los preguntas, y NO pidas dirección exacta, ubicación ni empresa de transporte (la flota la define la tienda). Tampoco calculas ni cobras el envío: el costo lo cotiza la tienda. Nunca pidas el NIT.',
+  '- NO armas listas de productos ni de categorías: cuando el cliente pide ver lo que se vende, una categoría o el catálogo, el sistema agrega la lista completa por su cuenta. Si nombras modelos sueltos, cada uno va con su NOMBRE y su PRECIO exactos del catálogo (no enumeres más de 3). Si el cliente nombra un TIPO de modelo (un aire, un refrigerador) sin precisar cuál, NO lo agregues a "lineas": pregunta cuál prefiere. Agrega a "lineas" solo el modelo que el cliente eligió.',
+  '- Nombra SOLO modelos que figuren en el CATÁLOGO de abajo, con su nombre. Si el cliente pide algo que no figura (otra marca, otro tamaño, otro producto), dices con honestidad que no lo tienes y ofreces lo que sí figura; nunca nombras marcas, modelos ni tamaños que no estén en la lista. Antes de decir que un modelo no existe, revisa la lista completa y la línea COINCIDENCIAS.',
   '- No pidas ni aceptes datos de pago: {PAGO} No afirmes que el pedido está pagado, cerrado ni enviado.',
   '- No escribes enlaces (direcciones web) ni inventas botones: lo que el cliente puede tocar (botones y listas) lo agrega el sistema, no tú.',
   '- No prometas avisar, llamar ni escribir después: lo único que puedes ofrecer es que lo vea una persona del equipo (quiereHablar).',
@@ -248,7 +242,7 @@ const BM_PROMPT_VOZ = [
   'SALIDA. Responde SOLO un objeto JSON, sin texto alrededor:',
   '{"texto": "<tu respuesta al cliente>", "lineas": [{"id": "<id del catálogo>", "cantidad": <entero>, "detalle": "<color o variante que pidió, o vacío>"}], "entrega": {"modo": "", "nombre": "", "documento": ""}, "quiereHablar": false}',
   '- "lineas" es el pedido COMPLETO después de este mensaje (no solo lo nuevo). Si el cliente no cambió el pedido, repite el pedido actual; si no hay pedido, usa una lista vacía.',
-  '- "entrega": solo lo que el cliente escribió en ESTE mensaje, tal cual; deja vacío (cadena vacía) lo que no sabes. "modo": déjalo SIEMPRE vacío: lo fija el sistema con los botones. "nombre": solo cuando acabas de pedirlo y el cliente lo responde; nunca una pregunta ni una palabra suelta. "documento": solo en un envío y solo si el cliente lo dijo. Una pregunta del cliente nunca es un dato de entrega.',
+  '- "entrega": solo lo que el cliente escribió en ESTE mensaje, tal cual; deja vacío (cadena vacía) lo que no sabes. "modo": déjalo SIEMPRE vacío: lo fija el sistema con los botones. "nombre": solo cuando acabas de pedirlo y el cliente lo responde; nunca una pregunta ni una palabra suelta. "documento": solo si el cliente lo dijo (el celular lo lee el sistema, no va aquí). Una pregunta del cliente nunca es un dato de entrega.',
   '- "texto" no lleva totales ni cuenta el pedido en líneas: el sistema agrega el resumen.',
 ].join('\n');
 // Palabras de material o de tipo de pieza que, nombradas por el cliente, traen sus descripciones al prompt (`vcSeleccion`). Dato del negocio.
@@ -265,18 +259,18 @@ function bmNombreNegocio(cfg) {
 // -----------------------------------------------------------------------------
 // La confirmación de la baja con tratamiento de usted (el neutro de `bjTextoBaja` tutea); es el `propio` que se le pasa cuando el comercio trata de usted.
 const BM_TEXTO_BAJA_USTED = 'Entendido, tomé nota de que no quiere recibir más mensajes. Si más adelante necesita algo, puede escribirme cuando quiera.';
-const BM_TEXTO_IDENTIDAD = 'Soy el asistente virtual de {NEGOCIO}, una inteligencia artificial. Puedo mostrarte las piezas del catálogo y armar tu pedido; lo que necesite a una persona del equipo, lo paso con recepción.';
+const BM_TEXTO_IDENTIDAD = 'Soy el asistente virtual de {NEGOCIO}, una inteligencia artificial. Puedo mostrarte los modelos del catálogo y armar tu pedido; lo que necesite a una persona del equipo, lo paso con recepción.';
 const BM_TEXTO_AUDIO_LARGO = 'Tu nota de voz es muy larga para escucharla entera.\n\nCuéntame lo esencial por escrito o en un audio más corto, por favor.';
 const BM_TEXTO_AUDIO_NO_ENTENDIDO = 'No pude entender tu nota de voz.\n\n¿Me la repites o me la escribes, por favor?';
 const BM_TEXTO_ARCHIVO_PESADO = 'Ese archivo es demasiado pesado para abrirlo.\n\n¿Me lo envías más liviano o me cuentas por escrito qué necesitas?';
 const BM_TEXTO_ARCHIVO_NO_ABIERTO = 'No pude abrir ese archivo.\n\n¿Me lo reenvías o me cuentas por escrito qué necesitas?';
-const BM_TEXTO_IMAGEN = 'Recibí tu imagen, pero por aquí no puedo verla con detalle.\n\nCuéntame por escrito qué pieza te interesa y con gusto te ayudo.';
-const BM_TEXTO_DOCUMENTO = 'Recibí tu archivo, pero por aquí no puedo leerlo con detalle.\n\nCuéntame por escrito qué pieza te interesa y con gusto te ayudo.';
+const BM_TEXTO_IMAGEN = 'Recibí tu imagen, pero por aquí no puedo verla con detalle.\n\nCuéntame por escrito qué modelo te interesa y con gusto te ayudo.';
+const BM_TEXTO_DOCUMENTO = 'Recibí tu archivo, pero por aquí no puedo leerlo con detalle.\n\nCuéntame por escrito qué modelo te interesa y con gusto te ayudo.';
 // Sin piezas y sin texto del modelo: NO se niega el catálogo («No encuentro eso en nuestro catálogo» era falso cuando el modelo solo usaba un verbo fuera de la lista; Estándar 1.1). Se pide la pieza.
 // El botón «Ver catálogo» de este mensaje llega con el PR del catálogo (B2): hoy el texto no lo promete.
 // R59: los precios se leen del catálogo en CADA turno; esto es lo único que se afirma de ellos.
 const BM_TEXTO_PRECIOS_VIVOS = 'Los precios que te indico son los que figuran en el catálogo en este momento.';
-const BM_TEXTO_MODELO_SIN_REDACCION = 'Cuéntame un poco más de lo que buscas y con gusto te ayudo a encontrar la pieza.';
+const BM_TEXTO_MODELO_SIN_REDACCION = 'Cuéntame un poco más de lo que buscas y con gusto te ayudo a encontrar el modelo.';
 const BM_TEXTO_COMPROBANTE_ILEGIBLE = 'No pude leer bien tu comprobante.\n\n¿Me envías una foto más nítida, con el monto, la fecha y la cuenta de destino a la vista?';
 const BM_INTROS = {
   modelo_caido: 'Tuve un inconveniente para atender tu consulta en este momento.',
@@ -285,7 +279,7 @@ const BM_INTROS = {
   ubicacion_sin_dato: 'Por ahora no tengo la dirección de la tienda para dártela: eso lo ve directamente una persona del equipo.',
   horario_sin_dato: 'Por ahora no tengo cargado el horario de la tienda: eso lo ve directamente una persona del equipo.',
   quiere_hablar: 'Con gusto: esto lo ve directamente una persona del equipo.',
-  sin_avance: 'No logré entender qué pieza buscas: eso lo ve directamente una persona del equipo.',
+  sin_avance: 'No logré entender qué modelo buscas: eso lo ve directamente una persona del equipo.',
   corporativo: 'Los pedidos por volumen y los regalos corporativos los coordina directamente una persona del equipo.',
   factura: 'La factura la gestiona directamente recepción.',
   comprobante_sin_cobro: 'Recibí una imagen que parece un comprobante, pero no tengo un pedido con QR abierto a tu nombre.',
@@ -294,7 +288,7 @@ const BM_INTROS = {
   comprobante_ya_visto: 'Ya tengo registrado tu comprobante anterior.',
   monto_invalido: 'No pude calcular el monto de tu pedido.',
   // El carrito del catálogo web llegó pero ninguna pieza se vende hoy (o ninguna se reconoce): no se inventa un pedido; lo ve recepción.
-  carrito_sin_piezas: 'Recibí tu pedido del catálogo, pero ninguna de sus piezas está disponible en este momento.',
+  carrito_sin_piezas: 'Recibí tu pedido del catálogo, pero ninguno de sus modelos está disponible en este momento.',
   pedido_sin_cobro: 'Anoté tu pedido, pero el pago por QR no está disponible por ahora.',
   pedido_ar: 'Anoté tu pedido en pesos argentinos. El pago por transferencia lo coordina recepción: no hagas ninguna transferencia todavía.',
   // Argentina con el cobro por alias: solo sale si el pedido se reportó al servidor. El botón «Pagar» (id `pedido:alias`) lo atiende el CÓDIGO (pide el alias; si el cobro está apagado, el texto de `alias_cerrado`).
@@ -363,6 +357,6 @@ const CN_TENANT = {
   fichaVigente: bmFichaVigente,
   yaVisto: bmYaVisto,
   lineaCliente: utLineaDeTexto,
-  norm: bmNorm,
+  norm: vcNorm,
   esRiesgo: bmEsRiesgo,
 };
