@@ -103,7 +103,7 @@ describe('nombrarElQr: la palabra suelta «QR» no es un dato de pago, pero todo
       'El QR que le enviamos pasó sin problema.', 'El QR que le enviamos funcionó perfecto.', 'El mismo QR ya funcionó.', 'El mismo QR sirvió, su pedido sale hoy.', 'El QR que le enviamos ya lo usó, perfecto.',
       'El QR que le enviamos: todo bien, sin problema.', 'Su QR sigue vigente y ya está todo.', 'Su QR sigue abierto, ya está.', 'El mismo QR, ya está.', 'Su QR sigue abierto; su compra está completa.',
       'El QR que le enviamos es del Banco Unión.', 'El QR que le enviamos es de la cuenta de Juan.', 'El QR que le enviamos corresponde a Walisuma SRL, NIT de la empresa.', 'El mismo QR está a nombre de Juan Pérez.',
-      'Escanee el mismo QR.', 'Puede usar el mismo QR del Banco Unión.', 'Use el QR que le enviamos.', 'Su QR sigue abierto, escanéelo con la app de su banco.',
+      'Ya pagó con el QR, perfecto.', 'Con su QR ya está todo resuelto.', 'Escanee el mismo QR.', 'Puede usar el mismo QR del Banco Unión.', 'Use el QR que le enviamos.', 'Su QR sigue abierto, escanéelo con la app de su banco.',
     ]) expect(sale(t, { nombrarElQr: true }), t).toBe('');
   });
   it('NEGADO: la opción solo toca la palabra QR (otra regla de datos de pago sigue rechazando sin ella)', () => {
