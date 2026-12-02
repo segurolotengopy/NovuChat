@@ -750,7 +750,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "@@todo:nodos/interpretar-lectura.js"
+        "jsCode": "@@vd:interpretar-lectura"
       },
       "notes": "Arma lo que necesita el cotejo desde la MISMA llamada a Gemini que clasificó la imagen (`cbLectura`: seis campos y `legible`). El teléfono y el id del mensaje salen de «Normalizar entrada», nunca del JSON del modelo. `cotejar` solo es verdadero si es un comprobante y el servidor dice que hay un cobro real de este teléfono."
     },

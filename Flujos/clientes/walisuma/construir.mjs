@@ -51,7 +51,7 @@ const CONFIG_BASE = {
   plantilla: 'flujo.plantilla.json',
   raiz: '../..',
   // La base común de las ventas digitales (cobro, avisos, el motor de la conversación y el carrito: prefijos `cb`, `av`, `vd` y `vc`) y, al final, lo PROPIO de Walisuma (`wl.js`: datos, textos y `CN_TENANT`; `wl-venta.js`: la decisión de la venta). Desde la Etapa 3a (01/12/2026) también las piezas comunes que antes eran copias propias: la red NIEGA_IA de core, el reporte del QR al servidor (`qr-del-pedido.js`, que ya no es un paquete: lo incluye una sola vez `librerias`), el botón y la intención del catálogo con sus complementos de opciones. Desde la Etapa 3b (01/12/2026), `frase.js` de core (`ctFrase`): las frases con marcadores son datos (`frases`) y el código las arma con `wlFrase`.
-  librerias: ['../../src/modulos/venta-digital/cobro.js', '../../src/modulos/venta-digital/diferencias.js', '../../src/modulos/venta-digital/avisos.js', '../../src/modulos/venta-digital/conversacion.js', '../../src/modulos/venta-digital/carrito.js', '../../src/modulos/pedidos/confirmar-pedido.js', '../../src/core/texto/niega-ia-normalizado.js', '../../src/core/texto/frase.js', '../../src/modulos/pedidos/qr-del-pedido.js', '../../src/modulos/catalogo-web/boton-del-catalogo.js', '../../src/modulos/catalogo-web/boton-del-catalogo-opciones.js', '../../src/modulos/productos/intencion-de-catalogo.js', '../../src/modulos/productos/intencion-de-catalogo-opciones.js', 'src/lib/wl.js', 'src/lib/wl-venta.js'],
+  librerias: ['../../src/modulos/venta-digital/cobro.js', '../../src/modulos/venta-digital/diferencias.js', '../../src/modulos/venta-digital/avisos.js', '../../src/modulos/venta-digital/conversacion.js', '../../src/modulos/venta-digital/carrito.js', '../../src/modulos/pedidos/confirmar-pedido.js', '../../src/modulos/pedidos/pedido-del-carrito.js', '../../src/core/texto/niega-ia-normalizado.js', '../../src/core/texto/frase.js', '../../src/modulos/pedidos/qr-del-pedido.js', '../../src/modulos/catalogo-web/boton-del-catalogo.js', '../../src/modulos/catalogo-web/boton-del-catalogo-opciones.js', '../../src/modulos/productos/intencion-de-catalogo.js', '../../src/modulos/productos/intencion-de-catalogo-opciones.js', '../../src/modulos/pedidos/tiendas.js', '../../src/modulos/pedidos/entrega.js', '../../src/modulos/pedidos/envio.js', '../../src/modulos/pedidos/intencion-de-pedido.js', '../../src/modulos/pedidos/factura.js', '../../src/modulos/pedidos/comprobante-diferencias-opciones.js', '../../src/modulos/pedidos/pedido-de-venta.js', '../../src/modulos/pedidos/aviso-del-pedido.js', '../../src/modulos/cobros/panel-de-cobro-y-comprobante.js', '../../src/modulos/crm/prospecto-de-venta.js', 'src/lib/wl.js', 'src/lib/wl-venta.js'],
   comun: ['../../src/modulos/venta-digital/nodos/_comun.js'],
   paquetes: {
     mensajes: ['../../src/core/sin-agente/mensajes.js'],
@@ -74,6 +74,8 @@ const CONFIG_BASE = {
     'vd-normalizar-entrada': ['../../src/core/sin-agente/venta-digital/normalizar-entrada.js'],
     'vd-puerta-del-turno': ['../../src/core/sin-agente/turno/puerta-del-turno.js'],
     'vd-resumen-del-turno': ['../../src/modulos/venta-digital/nodos/resumen-del-turno.js'],
+    // El nodo «Interpretar lectura» (lo que leyó el modelo en el comprobante) es común de la venta digital: módulo Cobros (Etapa 5, 02/12/2026).
+    'vd-interpretar-lectura': ['../../src/modulos/cobros/interpretar-lectura-de-venta.js'],
   },
   variantes: [
     { archivo: FLUJO_PRODUCCION, quitar: 'Entrada de prueba', nombre: 'se toma de los datos' },
@@ -140,7 +142,7 @@ const armador = crearArmadorDeVenta({
   crm: { rama: { credencial: '@@cred:crm', desde: 'Armar mensajes', paquete: 'crm-decidir-senales', x: 6200, y: 600 }, vaciarEnPrueba: ['planillaProspectosId'] },
   rafaga: OPCIONES_DE_LA_RAFAGA,
   // Los DATOS del comercio (Etapa 2, 30/11/2026): `admin/scripts/datos/walisuma/config-base.json`, leídos por el lector común (B0) y escritos en «Config base»; el código los lee de ahí al correr.
-  datosDelTenant: ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases'],
+  datosDelTenant: ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases', 'tiendas', 'codigosDelPedido', 'piezasDelPedidoNuevo', 'unidadesCorporativas'],
   // El enmascarado de números del reporte entrante es la MISMA flecha `wlEnmascarar` de `src/lib/wl.js` (una sola fuente con el que va antes del modelo).
   enmascarado: { archivo: 'src/lib/wl.js', constante: 'wlEnmascarar', marca: '@@wl-enmascarar@@', nodo: 'Reportar mensaje (entrante)' },
 });

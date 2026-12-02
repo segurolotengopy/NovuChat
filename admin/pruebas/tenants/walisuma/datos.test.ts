@@ -19,6 +19,14 @@ const DATOS = leerDatosDelTenant({ tenant: 'walisuma', claves: CLAVES, raizDatos
 
 const archivosDeSrc = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? archivosDeSrc(join(dir, e.name)) : [join(dir, e.name)]));
 const SRC = archivosDeSrc(join(CARPETA, 'src')).map((f) => readFileSync(f, 'utf8')).join('\n');
+/** El código de `src/` sin los comentarios (de línea completa o al final de una línea): lo que se ejecuta. Un `//` dentro de una cadena (`https://`) no cuenta: va pegado a un `:`. */
+const sinComentarios = (c: string): string => c.split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '$1')).join('\n');
+/**
+ * Etapa 5 (02/12/2026): las piezas del pedido y del cobro subieron a los módulos Pedidos y Cobros. Reciben las frases, los textos y las intros del comercio como funciones (`d.frase`, `o.frase`, `d.textoFijo`, `d.intro`):
+ * su uso se cuenta igual que el de `src/` (se leen como si dijeran `wlFrase`, `wlTextoFijo` y `wlIntro`), para que ninguna clave de los datos quede sin uso y ninguna lectura sin su dato.
+ */
+const MODULOS_DE_LA_ETAPA_5 = ['../../src/modulos/pedidos/tiendas.js', '../../src/modulos/pedidos/entrega.js', '../../src/modulos/pedidos/envio.js', '../../src/modulos/pedidos/factura.js', '../../src/modulos/pedidos/pedido-de-venta.js', '../../src/modulos/pedidos/aviso-del-pedido.js', '../../src/modulos/cobros/panel-de-cobro-y-comprobante.js'];
+const CODIGO_DE_MODULOS = MODULOS_DE_LA_ETAPA_5.map((r) => sinComentarios(readFileSync(join(CARPETA, r), 'utf8'))).join('\n').replace(/\b[do]\.frase\(/g, 'wlFrase(').replace(/\bd\.textoFijo\(/g, 'wlTextoFijo(').replace(/\bd\.intro\(/g, 'wlIntro(');
 const CONGELADO = JSON.parse(readFileSync(new URL('../../fixtures/walisuma.main-congelado-2026-11-29.json', import.meta.url), 'utf8')) as Flujo;
 const CODIGO_CONGELADO = CONGELADO.nodes.map((n) => String((n.parameters as J)['jsCode'] ?? '')).join('\n');
 
@@ -36,7 +44,7 @@ const comoLiteralSimple = (t: string): string => t.replace(/[\\']/g, (m) => `\\$
 
 describe('Etapa 2 · los datos del comercio de Walisuma', () => {
   it('el manifiesto declara las claves y el archivo trae exactamente esas (el lector común las valida: sin teléfonos, sin marcadores, sin claves reservadas)', () => {
-    expect(CLAVES).toHaveLength(11);
+    expect(CLAVES).toHaveLength(15);
     expect(Object.keys(DATOS)).toEqual(CLAVES);
   });
   it('«Config base» de los dos flujos lleva cada clave, como texto JSON del dato', () => {
@@ -84,7 +92,7 @@ function lecturasSinDato(lecturas: ReturnType<typeof lecturasDe>, datos: Record<
   }).map((l) => `${l.tipo}:${l.clave}${l.sub ? '.' + l.sub : ''}`);
 }
 describe('Etapa 2 · un dato que falte no produce «undefined» hacia el cliente (punto 7b)', () => {
-  const LECTURAS = lecturasDe(SRC);
+  const LECTURAS = lecturasDe(`${SRC}\n${CODIGO_DE_MODULOS}`);
   it('cada lectura de `src/` tiene su dato en config-base.json y no está vacío', () => {
     expect(LECTURAS.length).toBeGreaterThan(40);
     expect(new Set(LECTURAS.map((l) => l.tipo))).toEqual(new Set(['texto', 'intro', 'campo']));
@@ -131,9 +139,9 @@ describe('Etapa 2 · un dato que falte no produce «undefined» hacia el cliente
 });
 
 // ------------------------------------------------------------------------------------------------ Etapa 3b: las frases con marcadores (meta cerrada, punto 3)
-/** El código de `src/` sin los comentarios (de línea completa o al final de una línea): lo que se ejecuta. Un `//` dentro de una cadena (`https://`) no cuenta: va pegado a un `:`. */
-const sinComentarios = (c: string): string => c.split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '$1')).join('\n');
 const SRC_CODIGO = sinComentarios(SRC);
+/** Lo que se ejecuta en `src/` más lo que ejecutan los módulos de la Etapa 5: el uso de frases, textos e intros se cuenta sobre los dos. */
+const SRC_USO = `${SRC_CODIGO}\n${CODIGO_DE_MODULOS}`;
 const FRASES = DATOS['frases'] as Record<string, string>;
 const MARCADOR = /\{[A-Z][A-Z0-9_]*\}/g;
 /** Cómo se ve un trozo de plantilla dentro de una cadena de comillas simples del código: barra, comilla y salto de línea, escapados. */
@@ -153,7 +161,6 @@ const CORTADAS_EN_EL_CODIGO: Record<string, string[]> = {
  */
 const QUEDA_EN_SRC_DE_OTRA_ETAPA: { clave: string; trozo: string; porque: string }[] = [
   { clave: 'faltaTelefono', trozo: 'teléfono de contacto', porque: 'el marco del prompt dice «teléfono de contacto anotado» al modelo: Etapa 6' },
-  { clave: 'direccionDelPedido', trozo: 'Dirección: ', porque: 'el aviso al comercio dice «. Dirección: …» en la voz de NovuChat: Etapa 5' },
 ];
 /** Los trozos literales de cada plantilla (lo que queda al quitar los marcadores) de al menos 10 caracteres: los de menos (un punto, una coma, « de ») no distinguen nada. */
 const trozosDe = (frases: Record<string, string>): { clave: string; trozo: string }[] =>
@@ -248,26 +255,26 @@ describe('Etapa 3b · las frases con marcadores (`frases`) y `wlFrase`', () => {
     expect(sinComentarios("const u = 'https://x.test/a';")).toContain('https://x.test/a');
   });
   it('cada `wlFrase(\'x\'` del código existe en `frases`, y cada frase se usa (toda llamada trae su clave como texto, sin claves dinámicas)', () => {
-    expect(SRC_CODIGO.match(/\bwlFrase\(/g)?.length).toBe((SRC_CODIGO.match(/\bwlFrase\('\w+'/g)?.length ?? 0) + (SRC_CODIGO.match(/\bfunction wlFrase\(/g)?.length ?? 0));
-    expect(llamadasDeFrase(SRC_CODIGO).length).toBeGreaterThan(60);
-    expect(llamadasMalas(FRASES, SRC_CODIGO)).toEqual([]);
-    expect(frasesSinUso(FRASES, SRC_CODIGO)).toEqual([]);
+    expect(SRC_USO.match(/\bwlFrase\(/g)?.length).toBe((SRC_USO.match(/\bwlFrase\('\w+'/g)?.length ?? 0) + (SRC_USO.match(/\bfunction wlFrase\(/g)?.length ?? 0));
+    expect(llamadasDeFrase(SRC_USO).length).toBeGreaterThan(60);
+    expect(llamadasMalas(FRASES, SRC_USO)).toEqual([]);
+    expect(frasesSinUso(FRASES, SRC_USO)).toEqual([]);
   });
   it('NEGADO (uso): una llamada a una frase que no existe, una frase que nadie usa y un código sin la llamada se delatan', () => {
-    expect(llamadasMalas(FRASES, `${SRC_CODIGO}\nwlFrase('noExiste');`)).toEqual(['noExiste: no existe en las frases']);
+    expect(llamadasMalas(FRASES, `${SRC_USO}\nwlFrase('noExiste');`)).toEqual(['noExiste: no existe en las frases']);
     const sinUna = { ...FRASES }; delete sinUna['envioSinCosto'];
-    expect(llamadasMalas(sinUna, SRC_CODIGO)).toEqual([expect.stringMatching(/^envioSinCosto: no existe/)]);
-    expect(frasesSinUso({ ...FRASES, sobra: 'Una frase que ningún código usa' }, SRC_CODIGO)).toEqual(['sobra']);
-    expect(frasesSinUso(FRASES, SRC_CODIGO.split("wlFrase('envioSinCosto')").join("''"))).toEqual(['envioSinCosto']);
+    expect(llamadasMalas(sinUna, SRC_USO)).toEqual([expect.stringMatching(/^envioSinCosto: no existe/)]);
+    expect(frasesSinUso({ ...FRASES, sobra: 'Una frase que ningún código usa' }, SRC_USO)).toEqual(['sobra']);
+    expect(frasesSinUso(FRASES, SRC_USO.split("wlFrase('envioSinCosto')").join("''"))).toEqual(['envioSinCosto']);
   });
   it('cada plantilla lleva exactamente los marcadores que el código le pasa (ni uno de menos ni uno de más)', () => {
-    expect(llamadasMalas(FRASES, SRC_CODIGO)).toEqual([]);
+    expect(llamadasMalas(FRASES, SRC_USO)).toEqual([]);
     expect(llamadasDeFrase("wlFrase('a', { A: f(1, { B: 2 }), C: 'x, D: 3' })")).toEqual([{ clave: 'a', valores: ['A', 'C'] }]); // el lector de llamadas no se confunde con lo anidado ni con las cadenas
   });
   it('NEGADO (marcadores): a una plantilla le sobra un marcador, le falta uno o el código pasa un valor de más', () => {
-    expect(llamadasMalas({ ...FRASES, tiendaConMapa: 'Tienda de {CIUDAD}: {ENLACE} {EXTRA}' }, SRC_CODIGO)).toEqual([expect.stringMatching(/^tiendaConMapa: la plantilla pide \{CIUDAD, ENLACE, EXTRA\}/)]);
-    expect(llamadasMalas({ ...FRASES, tiendaConMapa: 'Tienda de {CIUDAD}: ' }, SRC_CODIGO)).toEqual([expect.stringMatching(/^tiendaConMapa: la plantilla pide \{CIUDAD\} y el código pasa \{CIUDAD, ENLACE\}/)]);
-    expect(llamadasMalas({ ...FRASES, envioSinCosto: 'El envío no tiene costo {ALGO}.' }, SRC_CODIGO)).toEqual([expect.stringMatching(/^envioSinCosto:/)]);
+    expect(llamadasMalas({ ...FRASES, tiendaConMapa: 'Tienda de {CIUDAD}: {ENLACE} {EXTRA}' }, SRC_USO)).toEqual([expect.stringMatching(/^tiendaConMapa: la plantilla pide \{CIUDAD, ENLACE, EXTRA\}/)]);
+    expect(llamadasMalas({ ...FRASES, tiendaConMapa: 'Tienda de {CIUDAD}: ' }, SRC_USO)).toEqual([expect.stringMatching(/^tiendaConMapa: la plantilla pide \{CIUDAD\} y el código pasa \{CIUDAD, ENLACE\}/)]);
+    expect(llamadasMalas({ ...FRASES, envioSinCosto: 'El envío no tiene costo {ALGO}.' }, SRC_USO)).toEqual([expect.stringMatching(/^envioSinCosto:/)]);
   });
   it('en ejecución: `wlFrase` completa la plantilla con el valor LITERAL; sin el dato, con la plantilla vacía o con un valor que falta o sobra, lanza', () => {
     const cargarFrase = (base: Record<string, string> | null): Record<string, (...a: unknown[]) => unknown> =>

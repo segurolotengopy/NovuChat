@@ -1,0 +1,210 @@
+// =============================================================================
+// MÓDULO PEDIDOS · PEDIDO DE VENTA DIGITAL (prefijo `ped`): lo que el CÓDIGO decide de un pedido en la venta sin agente: las piezas vendibles, cerrar el pedido, el pedido del catálogo web, el toque de «Confirmar pedido» y el pin de ubicación.
+// =============================================================================
+// Etapa 5 de la migración de la venta digital (02/12/2026): sube desde el código propio de un comercio. Se INCLUYE en los flujos que lo piden (`construir.mjs`), nunca se copia, DESPUÉS de `cobro.js`, `carrito.js` (`vc*`),
+// `pedido-del-carrito.js` (`pc*`), `entrega.js`, `envio.js` y `tiendas.js`. Funciones PURAS, sin red y SIN textos ni nombres de ningún comercio: las frases las pone quien llama (`d.frase`).
+// EL MODELO CONVERSA Y PROPONE; EL CÓDIGO CALCULA Y DECIDE: las líneas del pedido salen de `vcLineas` (ids contra el catálogo vendible; cualquier precio, total o descuento del modelo se ignora), el total es `vcTotalCentavos`
+// de esas líneas (nunca suma envío) y el monto del QR sale de ahí, jamás del modelo ni del cliente. El cobro es REAL (el QR del comercio; el dinero va a su cuenta): jamás se dice «pago acreditado», «verificado» ni «recibimos tu pago».
+//
+// EL PEDIDO DEL CATÁLOGO WEB (`plan.tipo === 'carrito'`) adopta la regla de `pedido-del-carrito.js` (decisión de Andres, 02/12/2026, P2): los NOMBRES de lo que no entró salen del catálogo vivo (nunca de la carga), los topes son 50 renglones y
+// 99 unidades por pieza, y un precio o un total que no es el vivo deja el pedido «listo para confirmar» (resumen con el total real y el botón) en vez de emitir el QR. El detalle de cada línea de la carga no se adopta (esta pieza lo ignoraba).
+// OPCIÓN (dato del comercio, `opciones()`): `modoDeEnvioPorCiudad` (verdadera: el modo de un envío del catálogo web se elige por la ciudad del pedido y la ciudad la dice ese modo; falsa: el primer modo de envío de la lista, como en `pcEntregaDelCarrito`, y la ciudad es la del pedido).
+// Cero mensajes por conversación agregados o quitados.
+// Lo que se puede vender: activo, con precio en Bs y SIN la marca `agotado` de la consola. Los ítems sin precio (cotización) y los apagados no entran.
+function pedVendibles(panel) {
+  const cat = panel && panel.ok && Array.isArray(panel.cuerpo.catalogo) ? panel.cuerpo.catalogo : [];
+  return vcVendibles(cat.filter((x) => !(cbEsObjeto(x) && x.agotado === true)));
+}
+// Los ítems ACTIVOS de la consola que no tienen un precio válido (las piezas «a consultar»): si el cliente los nombra, se pasa con recepción; nunca se inventa un precio. Nombres normalizados con `norm`.
+function pedSinPrecio(panel, norm) {
+  const cat = panel && panel.ok && Array.isArray(panel.cuerpo.catalogo) ? panel.cuerpo.catalogo : [];
+  return cat.filter((x) => cbEsObjeto(x) && x.activo === true && typeof x.nombre === 'string' && !(typeof x.precio === 'number' && Number.isFinite(x.precio) && x.precio > 0)).map((x) => norm(x.nombre)).filter((n) => n !== '');
+}
+// Los nombres (normalizados) de los ítems ACTIVOS con un precio válido.
+function pedConPrecio(panel, norm) {
+  const cat = panel && panel.ok && Array.isArray(panel.cuerpo.catalogo) ? panel.cuerpo.catalogo : [];
+  return cat.filter((x) => cbEsObjeto(x) && x.activo === true && typeof x.nombre === 'string' && typeof x.precio === 'number' && Number.isFinite(x.precio) && x.precio > 0).map((x) => norm(x.nombre)).filter((x) => x !== '');
+}
+// LOS ANUNCIOS DE META por su `source_id` (dato `anunciosMeta`: «id:pieza,pieza|id:general|…»). Un id con marcador no se usa. Devuelve { general, piezas } o null.
+function pedAnuncioDeMeta(anuncioId, base) {
+  const id = typeof anuncioId === 'string' ? anuncioId.trim() : '';
+  if (!/^\d{6,25}$/.test(id)) return null;
+  const crudo = cbEsObjeto(base) && typeof base.anunciosMeta === 'string' ? base.anunciosMeta : '';
+  for (const e of crudo.split('|').slice(0, 30)) {
+    const i = e.indexOf(':');
+    if (i < 0 || e.slice(0, i).trim() !== id) continue;
+    const piezas = e.slice(i + 1).split(',').map((x) => x.trim()).filter((x) => /^[a-z0-9-]{1,60}$/.test(x)).slice(0, 10);
+    if (piezas.length === 1 && piezas[0] === 'general') return { general: true, piezas: [] };
+    return piezas.length ? { general: false, piezas: piezas.filter((x) => x !== 'general') } : null;
+  }
+  return null;
+}
+// Las líneas en la forma que usa la huella del botón «Confirmar pedido» (`cfHuella`): id, cantidad, detalle y precio, igual al armar el mensaje y al leer el toque.
+function pedLineasParaHuella(carrito, vendibles) {
+  return vcLineas(Array.isArray(carrito) ? carrito : [], vendibles).lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '', precioCentavos: l.precioCentavos }));
+}
+// Las líneas con su nombre del catálogo (el nombre no se guarda en la ficha).
+function pedConNombres(lineas, vendibles) {
+  const porId = new Map((Array.isArray(vendibles) ? vendibles : []).map((v) => [v.id, v.nombre]));
+  return (Array.isArray(lineas) ? lineas : []).map((l) => Object.assign({}, l, { nombre: porId.has(l.id) ? porId.get(l.id) : l.id }));
+}
+// La referencia INTERNA del QR (la del pedido `wa_<ref>` del servidor). El código que ve el cliente lo asigna el SERVIDOR en el cotejo (`codigoPedido`).
+function pedIdPedido(ahoraMs, n, prefijo) {
+  return prefijo + Math.floor(Number(ahoraMs) || 0).toString(36).toUpperCase() + String(Math.max(0, Math.floor(Number(n) || 0)));
+}
+// El aviso de una consulta al comercio: el motivo (`motivo`, ya leído del dato del comercio), el mensaje del cliente (160) y si es repetido (a lo más UNA consulta por teléfono dentro de `ventanaMs`).
+function pedAvisoConsulta(c, clave, motivo, ventanaMs) {
+  const f = c.ficha;
+  const repetido = f.avisoConsultaMs > 0 && c.ahora - f.avisoConsultaMs >= 0 && c.ahora - f.avisoConsultaMs < ventanaMs;
+  return { tipo: 'consulta', clave: clave, motivo: motivo, mensaje: cbLinea(String(c.plan.textoCliente || ''), 160), repetido: repetido };
+}
+// El pedido «listo para confirmar»: con piezas que NO entraron (no se venden) o con un precio que no es el vivo, devuelve el resumen del pedido, sin QR y sin promesas; la ficha queda con las líneas y la entrega
+// (`desdeCatalogo` true, `cierre` false). ES EL ÚNICO PUNTO que se conecta al botón común «Confirmar pedido» (el disparador del QR). `base` trae lineas, entrega, cierre, cambio, aviso y cancelarCobro; `extra`, lo que no entró y la nota.
+function pedCarritoListoParaConfirmar(c, base, extra, cambioConQr) {
+  return Object.assign(base, extra || {}, {
+    tipo: 'carrito_listo', cierre: false, resumen: vcResumen(pedConNombres(base.lineas, c.vendibles)),
+    cancelarCobro: cambioConQr === true, qrAnulado: cambioConQr === true, patch: cambioConQr === true ? { qrHastaMs: 0, qrCarrito: [] } : undefined,
+  });
+}
+// d = { norm, frase, entregaDeFicha, ubicacion, derivar, prefijoInterno, opciones, entrega, envio, tiendas }: `entrega`, `envio` y `tiendas` son lo que devuelven `peCrearEntrega`, `pvCrearEnvio` y `tdCrearTiendas`;
+// `derivar(c, motivo)` arma el plan de pasar con la encargada; `prefijoInterno()` da el prefijo de la referencia interna del QR (dato `codigosDelPedido.referencia`); `opciones()` devuelve { modoDeEnvioPorCiudad } (booleano, obligatorio: sin él, error).
+function pedCrear(d) {
+  const norm = d.norm;
+  const E = d.entrega;
+  const opciones = () => {
+    const o = d.opciones();
+    if (o === null || typeof o !== 'object' || typeof o.modoDeEnvioPorCiudad !== 'boolean') throw new Error('Falta la opción «pedidoDelCarrito.modoDeEnvioPorCiudad» (verdadera o falsa) en los datos del comercio');
+    return o;
+  };
+  const abierto = (c) => c.cobro.modo === 'real' && (c.cobro.pendiente || c.ficha.qrHastaMs > c.ahora);
+  // Cerrar el pedido: con piezas, la entrega completa y la orden de pagar (o un cambio con un QR abierto). Devuelve el plan (qr, qr_pendiente, pedido_sin_cobro, pedir_ubicacion o la
+  // derivación por monto inválido) o null si todavía no se cierra. `base` lleva lineas, entrega, cierre, cambio, aviso y cancelarCobro.
+  function cerrar(c, base, abierto, cambioConQr) {
+    const f = c.ficha;
+    const lineas = base.lineas; const entrega = base.entrega;
+    if (!(lineas.length > 0 && E.entregaCompleta(entrega) && (base.cierre || cambioConQr))) return null;
+    const total = vcTotalCentavos(lineas);
+    const monto = total === null || total <= 0 ? null : cbTotalValido(total / 100);
+    if (monto === null) return Object.assign(d.derivar(c, 'monto_invalido'), { lineas: lineas, entrega: entrega, cierre: base.cierre });
+    if (c.cobro.modo !== 'real') {
+      const umbralSc = pvUmbralBs(c.base);
+      // Sin QR de cobro real: el pedido queda anotado y lo coordina la encargada (aviso + botón). El aviso lo manda «Armar avisos» con «sin comprobante aún».
+      return Object.assign(base, { tipo: 'pedido_sin_cobro', total: total, envio: d.envio.envioDe(entrega, total, umbralSc), umbralBs: umbralSc, resumen: vcResumen(lineas), cierre: false, aviso: { tipo: 'pedido', clave: 'pedido', lineas: lineas, total: total, entrega: entrega, cotejo: 'sin comprobante aún', repetido: false }, patch: { carrito: [], entrega: peEntregaBase(), cierre: false, qrCarrito: [], mostrados: [], desdeCatalogo: false } });
+    }
+    if (abierto && !cambioConQr) return Object.assign(base, { tipo: 'qr_pendiente', total: total });
+    // Un ENVÍO sin la ubicación del pin (GPS obligatorio, también en el interior): NO se emite el QR; se pide la ubicación con el botón (+1 mensaje por pedido).
+    // Si el pedido cambió con un QR abierto, el cobro anterior se cierra igual (el QR viejo queda anulado).
+    if (E.faltaUbicacion(entrega)) return Object.assign(base, { tipo: 'pedir_ubicacion', total: total, resumen: vcResumen(lineas), cierre: true, cancelarCobro: cambioConQr, qrAnulado: cambioConQr, patch: cambioConQr ? { qrHastaMs: 0, qrCarrito: [] } : undefined });
+    // El envío: gratis desde el umbral (dato), a cotizar por fuera de NovuChat bajo el umbral. El QR cobra SOLO los productos. Bajo el umbral con envío sale UN aviso a la encargada («Armar avisos» corre antes de saber `cancelo`): si el pedido cambió con un QR abierto, ese aviso no sale y el texto manda al botón.
+    const umbral = pvUmbralBs(c.base);
+    const envio = d.envio.envioDe(entrega, total, umbral);
+    const avisoEnvio = envio === 'cotizar' && E.esEnvio(entrega.modo) && !cambioConQr
+      ? { tipo: 'pedido', clave: 'pedido', lineas: lineas, total: total, entrega: entrega, cotejo: 'QR emitido o por emitir, sin comprobante aún; COTIZAR ENVÍO por fuera', repetido: false } : null;
+    return Object.assign(base, {
+      tipo: 'qr', envio: envio, umbralBs: umbral, aviso: avisoEnvio, total: total, monto: monto, pedidoId: pedIdPedido(c.ahora, f.pedidos + 1, d.prefijoInterno()), mediaId: c.cobro.mediaId, resumen: vcResumen(lineas), cambioDePedido: cambioConQr,
+      cancelarCobro: cambioConQr, cierre: false,
+    });
+  }
+  // La dirección del catálogo más su referencia («casa 12, portón verde» es parte de cómo llegar): se une dentro del tope de 120 caracteres de la entrega.
+  function direccionDelCarrito(car) {
+    const x = String(car.direccion || '').trim(); const r = String(car.referencia || '').trim();
+    if (r === '' || norm(x).includes(norm(r))) return x;
+    return (x === '' ? r : x + ', ' + r).slice(0, 120);
+  }
+  // Lo que falta tras un carrito: lo mismo de siempre, pero si el catálogo ya dijo «envío» no se pregunta el modo de entrega; solo la ciudad del envío.
+  function faltanDelCarrito(entrega, car) {
+    const f = E.faltaEntrega(entrega);
+    const modo = d.frase('faltaModo'); const ciudad = d.frase('faltaCiudad');
+    if (car.entrega !== 'envio' || !(f.includes(modo) || f.includes(ciudad))) return f;
+    return [d.frase('faltaCiudadDelEnvio')].concat(f.filter((x) => x !== modo && x !== ciudad));
+  }
+  // EL PEDIDO QUE EL CLIENTE CONFIRMÓ EN EL CATÁLOGO WEB (`plan.tipo === 'carrito'`, que decide «Decidir turno» solo si corrió el Webhook «Carrito del catálogo»). El servidor ya guardó el pedido y recalculó
+  // los precios; aquí el CÓDIGO arma el pedido del flujo con la regla común `pc*` (nombres del catálogo, 50 renglones y 99 unidades, precio o total distinto = «listo para confirmar»).
+  //   entrega COMPLETA y todo entró → `cerrar` con cierre true: el MISMO camino del QR solo (cobro real → QR con el monto en bolivianos; sin cobro real, `pedido_sin_cobro`; jamás «pago acreditado»);
+  //   algo no entró, el servidor descartó piezas o un precio no es el vivo → «listo para confirmar»: resumen con el total REAL y el botón, sin QR;
+  //   entrega incompleta → `carrito_pide`: UN solo mensaje con el resumen y lo que falta; el cliente lo contesta y el flujo normal completa la entrega (el QR sale solo).
+  // La ficha guarda las piezas y la entrega parciales (`cierre` en false: no se da por pedida la orden de pagar).
+  function resolverCarrito(c) {
+    const f = c.ficha;
+    const car = c.plan.carrito && typeof c.plan.carrito === 'object' ? c.plan.carrito : {};
+    // El detalle de cada línea de la carga NO se adopta (el flujo lo ignoraba): `pcLineasDelCarrito` lo lee de la carga, así que se le entrega sin él.
+    const sinDetalle = Object.assign({}, car, { items: (Array.isArray(car.items) ? car.items : []).map((i) => (cbEsObjeto(i) ? Object.assign({}, i, { detalle: undefined }) : i)) });
+    const r = pcLineasDelCarrito(sinDetalle, c.vendibles);
+    const lineas = r.lineas;
+    if (lineas.length === 0) return d.derivar(c, 'carrito_sin_piezas');
+    const noEntraron = r.noEntraron;
+    const modos = c.modos;
+    const previa = d.entregaDeFicha(f.entrega);
+    const ubicacionDelPin = car.entrega === 'envio' ? d.ubicacion(car.ubicacion) : null;
+    let modo = ''; let ciudad = '';
+    if (car.entrega === 'envio') {
+      // La ciudad sale de TODO lo que el catálogo ya trae: la dirección, la referencia y, si no la nombran, la ubicación (la ciudad con tienda más cercana, dentro del radio del dato). Nunca se vuelve a preguntar lo que ya vino.
+      const ciudadCat = d.tiendas.ciudadDelCarrito(car);
+      const porCiudadDelPedido = opciones().modoDeEnvioPorCiudad;
+      if (porCiudadDelPedido) {
+        const envios = modos.filter((m) => E.esEnvio(m));
+        const porCiudad = ciudadCat === '' ? [] : envios.filter((m) => norm(m).includes(norm(ciudadCat)));
+        // Fuera de las ciudades con tienda (la dirección nombra otra ciudad, o la ubicación cae lejos de todas): el modo es el envío nacional, que ya está dicho por el carrito.
+        const nacionales = envios.filter((m) => /\bnacional\b/.test(norm(m)));
+        const fueraDeLasDos = porCiudad.length === 0 && (ciudadCat !== '' || ubicacionDelPin !== null);
+        modo = porCiudad.length === 1 ? porCiudad[0] : (fueraDeLasDos && nacionales.length === 1 ? nacionales[0] : (envios.length === 1 ? envios[0] : (modos.length === 0 ? 'Envío' : '')));
+      } else {
+        modo = pcEntregaDelCarrito(car, modos, (m) => E.esRecojo(m), (m) => E.esEnvio(m)).modo || (modos.length === 0 ? 'Envío' : '');
+      }
+      // Encendida, la ciudad la dice el modo elegido («Envío en <ciudad>»); apagada, la dice el pedido (la dirección o el pin) y el modo solo la completa.
+      ciudad = porCiudadDelPedido ? (d.tiendas.primeraCiudad(modo) || ciudadCat) : (ciudadCat || d.tiendas.primeraCiudad(modo));
+    } else {
+      modo = modos.find((m) => E.esRecojo(m) && !E.esEnvio(m)) || (modos.length === 0 ? 'Recojo en tienda' : '');
+    }
+    const entrega = E.mezclarEntrega(f.entrega, { modo: modo, ciudad: ciudad, direccion: car.entrega === 'envio' ? direccionDelCarrito(car) : '', telefono: previa.telefono === '' ? 'MISMO' : '' }, modos, c.from);
+    entrega.ubicacion = car.entrega === 'envio' ? (ubicacionDelPin || previa.ubicacion) : null;
+    // La dirección que el cliente escribió en el catálogo (con o sin número de puerta) vale tal cual: no se vuelve a pedir. La que dice por chat sigue validándose como siempre.
+    if (car.entrega === 'envio' && entrega.direccion.length >= 5 && direccionDelCarrito(car) === entrega.direccion) entrega.dirCat = true;
+    const antes = vcLineas(f.carrito, c.vendibles).lineas;
+    const cambio = !vcMismoCarrito(antes, lineas);
+    const base = { lineas: lineas, entrega: entrega, cierre: true, cambio: cambio, aviso: null, cancelarCobro: false };
+    const abiertoAhora = abierto(c);
+    const cambioConQr = abiertoAhora && !vcMismoCarrito(pedConNombres(f.qrCarrito, c.vendibles), lineas);
+    if (cambioConQr && c.cancelo === false) return Object.assign(base, { tipo: 'derivar', motivo: 'no_cancelo', aviso: null, cancelarCobro: true });
+    const extra = { noEntraron: noEntraron, descartadosServidor: Math.max(0, Math.floor(Number(car.descartados) || 0)), nota: cbLinea(car.nota, 200) };
+    // `cobroReal` y `mercadoCoincide` van en `true` a propósito: el cobro (real o sin cobro) lo decide `cerrar`, y el mercado y la moneda ya los filtra «Decidir turno» antes de producir este plan.
+    const decision = pcDecision({ lineas: lineas, entregaCompleta: E.entregaCompleta(entrega), noEntraron: noEntraron, distintos: r.distintos, descartados: extra.descartadosServidor, cobroReal: true, mercadoCoincide: true });
+    if (decision === 'qr') {
+      const cerrado = cerrar(c, base, abiertoAhora, cambioConQr);
+      if (cerrado) return Object.assign(cerrado, { nota: extra.nota });
+      return pedCarritoListoParaConfirmar(c, base, extra, cambioConQr);
+    }
+    if (decision === 'listo_para_confirmar') return pedCarritoListoParaConfirmar(c, base, extra, cambioConQr);
+    // Entrega incompleta: UN mensaje con el resumen y lo que falta. Con un QR abierto de otro pedido, ese cobro se cierra y se avisa que quedó anulado.
+    return Object.assign(base, extra, {
+      tipo: 'carrito_pide', cierre: false, faltan: faltanDelCarrito(entrega, car), resumen: vcResumen(pedConNombres(lineas, c.vendibles)),
+      cancelarCobro: cambioConQr, qrAnulado: cambioConQr, patch: cambioConQr ? { qrHastaMs: 0, qrCarrito: [] } : undefined,
+    });
+  }
+  // El toque válido de «Confirmar pedido» (sin modelo): cierra el pedido con las líneas y la entrega de la FICHA, como la orden de pagar, y emite el QR en este turno. El modelo no interviene: no puede vaciar ni cambiar el carrito.
+  function resolverConfirmar(c) {
+    const f = c.ficha;
+    const entrega = d.entregaDeFicha(f.entrega);
+    const lineas = vcLineas(f.carrito, c.vendibles).lineas;
+    const base = { lineas: lineas, entrega: entrega, cierre: true, cambio: false, aviso: null, cancelarCobro: false };
+    const abiertoAhora = abierto(c);
+    const cambioConQr = abiertoAhora && !vcMismoCarrito(pedConNombres(f.qrCarrito, c.vendibles), lineas);
+    if (cambioConQr && c.cancelo === false) return Object.assign(base, { tipo: 'derivar', motivo: 'no_cancelo', aviso: null, cancelarCobro: true });
+    const cerrado = lineas.length > 0 && E.entregaCompleta(entrega) ? cerrar(c, base, abiertoAhora, cambioConQr) : null;
+    return cerrado || d.derivar(c, 'quiere_hablar');
+  }
+  // La ubicación del pin de WhatsApp (sin modelo): se guarda en la entrega y, si el pedido ya estaba confirmado y completo, se cierra (normalmente, el QR).
+  function resolverUbicacion(c) {
+    const f = c.ficha;
+    const entrega = Object.assign(d.entregaDeFicha(f.entrega), { ubicacion: d.ubicacion(c.plan.ubicacion) });
+    const lineas = vcLineas(f.carrito, c.vendibles).lineas;
+    const base = { lineas: lineas, entrega: entrega, cierre: f.cierre, cambio: false, aviso: null, cancelarCobro: false };
+    const abiertoAhora = abierto(c);
+    const cambioConQr = abiertoAhora && !vcMismoCarrito(pedConNombres(f.qrCarrito, c.vendibles), lineas);
+    if (cambioConQr && c.cancelo === false) return Object.assign(base, { tipo: 'derivar', motivo: 'no_cancelo', aviso: null, cancelarCobro: true });
+    const cerrado = f.cierre && lineas.length ? cerrar(c, base, abiertoAhora, cambioConQr) : null;
+    if (cerrado) return cerrado;
+    return { tipo: 'ubicacion', aviso: null, entrega: entrega, patch: { entrega: entrega } };
+  }
+  return { cerrar, direccionDelCarrito, faltanDelCarrito, resolverCarrito, resolverConfirmar, resolverUbicacion };
+}

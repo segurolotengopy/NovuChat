@@ -169,9 +169,6 @@ const WL_LARGO_RECUERDO = 200;    // caracteres por mensaje recordado
 const WL_VENTANA_CONSULTA_MS = 30 * 60 * 1000;
 const WL_VENTANA_RECEPCION_MS = 23.5 * 60 * 60 * 1000;   // la ventana de servicio de Meta es de 24 h; margen de media hora: dentro va texto libre, fuera va plantilla
 const WL_MINUTOS_QR = 15;         // el plazo de la regla 2 del cobro: lo manda el servidor; aquí solo es una guarda para no abrir dos QR seguidos
-function wlEntregaBase() {
-  return { modo: '', ciudad: '', direccion: '', nombre: '', telefono: '', ubicacion: null };
-}
 // El texto de una RÁFAGA (varios textos unidos por salto de línea) saneado línea por línea (los mismos saneos de `cbLinea`) y vuelto a unir con `\n`. Tope total 1.500 UNIDADES: si se pasa se conservan los textos MÁS RECIENTES,
 // acumulando LÍNEAS ENTERAS desde el final mientras quepan (lo más reciente es lo que el cliente pide ahora). Nunca se corta una línea por la mitad: un corte por unidades partiría un emoji (un sustituto suelto llegaría al modelo)
 // y dejaría al principio un trozo del mensaje anterior. La última línea siempre entra (`cbLinea` ya la limitó a 1.500). UNA sola fuente para «Decidir turno» y para el cuerpo del modelo.
@@ -308,8 +305,6 @@ function wlFechaLaPaz(ahoraMs) {
 // Acotado (revisión del PR #1020): la razón social y el NIT se piden SOLO en el mensaje de «Pedido confirmado» del pago por QR; si el pedido lo coordina la encargada (sin QR o en revisión), se le dan a ella.
 // El uso extendido de la puerta común tutea en su texto por defecto («Gracias por tu paciencia…»): Walisuma usa el suyo, de usted, cuando la consola no trae uno propio.
 const WL_TEXTO_USO_EXTENDIDO_COMUN = 'Gracias por tu paciencia. Para atenderte mejor, una persona del equipo va a continuar esta conversación.';
-// La ventana para capturar los datos de factura después de «Pedido confirmado» (desde `ultimoPedido.ms`).
-const WL_VENTANA_FACTURA_MS = 24 * 60 * 60 * 1000;
 // La ubicación del pin de WhatsApp: el pedido (con el botón «Enviar ubicación») y el agradecimiento.
 // El anuncio de Meta (por su `source_id`): la bienvenida por código; las piezas y sus precios salen del catálogo.
 // Las piezas que coinciden con una imagen (foto o anuncio): los nombres y precios salen del catálogo.
@@ -325,25 +320,6 @@ function wlTextoDerivacion(motivo, salio, descripcion) {
   if (salio === true) return wlFrase('derivacionSalio', { INTRO: intro, QUE: que });
   if (salio === 'repetido') return wlFrase('derivacionRepetido', { INTRO: intro });
   return wlFrase('derivacionNoSalio', { INTRO: intro });
-}
-// El texto de un comprobante según el resultado del cotejo (`cbResultadoVenta`). «Llegó y los datos coinciden» NO es una acreditación bancaria: quien confirma que entró el dinero es el banco, y el negocio.
-// `cuadra`: la frase fija «Pedido confirmado» (con el código del servidor si vino), el aviso a nuestra encargada, «fuera de horario» si corresponde y, en el MISMO mensaje, el pedido de los datos de factura.
-// El que llama pasa `WL_PERMISO_CONFIRMADO` a `wlSeguro` SOLO para este texto. `op` = { codigo, fueraDeHorario }.
-function wlTextoComprobante(resultado, diferencia, totalTexto, salio, op) {
-  const o = op && typeof op === 'object' ? op : {};
-  if (resultado === 'cuadra') {
-    const codigo = typeof o.codigo === 'string' && /^WAL-\d{6}-\d{3}$/.test(o.codigo) ? ' ' + o.codigo : '';
-    const base = wlFrase('pedidoConfirmado', { CODIGO: codigo }) + ' ' + (totalTexto ? wlFrase('comprobanteCoincideConTotal', { TOTAL: totalTexto }) : wlFrase('comprobanteCoincide'));
-    const conAviso = salio === true ? wlFrase('derivacionSalio', { INTRO: base, QUE: wlFrase('queSuPedido') }) : wlFrase('derivacionNoSalio', { INTRO: base });
-    return conAviso + (o.fueraDeHorario === true ? ' ' + wlTextoFijo('fueraDeHorario') : '') + '\n\n' + wlTextoFijo('pideFactura');
-  }
-  if (resultado === 'reintentar') {
-    const tramo = Array.isArray(diferencia) && diferencia.length > 1 ? cdFraseDeDiferencias(diferencia, false) : (diferencia ? wlFrase('unaDiferenciaCon', { DIFERENCIA: String(diferencia) }) : wlFrase('unaDiferencia'));
-    return wlFrase('comprobanteReintentar', { DIFERENCIAS: tramo });
-  }
-  if (resultado === 'ilegible') return wlTextoFijo('comprobanteIlegible');
-  if (resultado === 'ya_cotejado') return wlTextoDerivacion('comprobante_ya_visto', 'repetido');
-  return wlTextoDerivacion('comprobante_sin_cotejo', salio);
 }
 
 // EL ENMASCARADO DE NÚMEROS (cuarta pasada de la revisión del PR #1020). UNA sola fuente: la usa `wlCuerpoModelo` antes del modelo y `construir.mjs` la inyecta, tal cual, en la expresión

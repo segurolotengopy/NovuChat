@@ -13,247 +13,66 @@
 // NIT/CI: SOLO viaja en el aviso de factura a nuestra encargada (`wlResolverFactura`); ninguna función lo guarda en la ficha, la memoria, la planilla ni se lo pasa al modelo.
 
 // -----------------------------------------------------------------------------
-// Lo que la consola entrega (`configuracionFlujo`): catálogo, cobro y venta
+// EL PEDIDO Y EL COBRO: piezas comunes (Etapa 5, 02/12/2026). Antes vivían aquí; ahora son de los módulos Pedidos (entrega, envío, tiendas, intenciones, factura, pedido de venta, aviso), Cobros (panel y comprobante) y miniCRM
+// (prospecto de la venta). Lo propio de este comercio es el DATO que les entrega (`tiendas`, `frases`, `codigosDelPedido`, `opcionesComunes`, …) y los nombres `wl*` con que los nodos las llaman.
 // -----------------------------------------------------------------------------
-function wlPanelDe(resp) {
-  const r = cbEsObjeto(resp) ? resp : {};
-  let c = r.body;
-  if (typeof c === 'string') { try { c = JSON.parse(c); } catch (e) { c = {}; } }
-  const ok = Number(r.statusCode) === 200 && cbEsObjeto(c) && typeof c.tenantId === 'string';
-  return { ok: ok, cuerpo: ok ? c : {} };
-}
-// El cliente pregunta CÓMO PAGAR (tarjeta, efectivo, formas o métodos de pago): lo dice el código, no el modelo (el filtro de datos de pago le tapaba la respuesta y salía «cuéntenos un poco más»).
-// Estrecho a propósito: «quiero pagar» o «pagar con QR» son el cierre del pedido y NO entran aquí.
-function wlPreguntaPago(n) {
-  const t = String(n || '');
-  if (/\d/.test(t) || /\b(no|comprobante|captura|capture|recibo|transferencia|transferi|deposito|deposite|ya pague|pague|pagado|qr|factura|nit)\b/.test(t)) return false;
-  return /\b(tarjeta|tarjetas|efectivo|contra ?entrega|contraentrega|formas? de pago|metodos? de pago|medios? de pago|como (se |puedo |hago el )?(paga|pagar|pago)|aceptan .{0,20}(pago|tarjeta|efectivo))\b/.test(t);
-}
-// Lo que se puede vender: activo, con precio en Bs y SIN la marca `agotado` de la consola. Los ítems sin precio (cotización) y los apagados (licores) no entran.
-function wlVendibles(panel) {
-  const cat = panel && panel.ok && Array.isArray(panel.cuerpo.catalogo) ? panel.cuerpo.catalogo : [];
-  return vcVendibles(cat.filter((x) => !(cbEsObjeto(x) && x.agotado === true)));
-}
-// Los ítems ACTIVOS de la consola que no tienen un precio válido (los «tapices a consultar»): si el cliente los nombra, se pasa con recepción; nunca se inventa un precio.
-function wlSinPrecio(panel) {
-  const cat = panel && panel.ok && Array.isArray(panel.cuerpo.catalogo) ? panel.cuerpo.catalogo : [];
-  return cat.filter((x) => cbEsObjeto(x) && x.activo === true && typeof x.nombre === 'string' && !(typeof x.precio === 'number' && Number.isFinite(x.precio) && x.precio > 0)).map((x) => wlNorm(x.nombre)).filter((n) => n !== '');
-}
+// Las opciones que este comercio enciende en una pieza común (dato `opcionesComunes.<pieza>`); la pieza valida que cada una sea verdadera o falsa y falla en voz alta si falta.
+function wlOpcionesDe(pieza) { return wlDato('opcionesComunes')[pieza]; }
+const WL_TIENDAS = tdCrearTiendas({ norm: wlNorm, frase: wlFrase, ubicacion: /* _pqrUbicacion: interna; pasa a pública en la próxima regeneración */ _pqrUbicacion, config: () => wlDato('tiendas') });
+const WL_ENTREGA = peCrearEntrega({ norm: wlNorm, frase: wlFrase, entregaDeFicha: wlEntregaDeFicha, paraMemoria: wlParaMemoria, nombraTienda: WL_TIENDAS.nombraTienda });
+const WL_ENVIO = pvCrearEnvio({ frase: wlFrase, intro: wlIntro, esEnvio: WL_ENTREGA.esEnvio, esRecojo: WL_ENTREGA.esRecojo, entregaDeFicha: wlEntregaDeFicha });
+const WL_PEDIDO = pedCrear({ norm: wlNorm, frase: wlFrase, entregaDeFicha: wlEntregaDeFicha, ubicacion: _pqrUbicacion, derivar: wlDerivar, prefijoInterno: () => wlDato('codigosDelPedido').referencia, opciones: () => wlOpcionesDe('pedidoDelCarrito'), entrega: WL_ENTREGA, envio: WL_ENVIO, tiendas: WL_TIENDAS });
+const WL_FACTURA = pfCrearFactura({ norm: wlNorm, prefijo: () => wlDato('codigosDelPedido').prefijo, piezas: () => wlDato('piezasDelPedidoNuevo') });
+const WL_COMPROBANTE = pnlCrearComprobante({ frase: wlFrase, textoFijo: wlTextoFijo, textoDerivacion: wlTextoDerivacion, prefijo: () => wlDato('codigosDelPedido').prefijo, avisoConsulta: wlAvisoConsulta, conNombres: pedConNombres, ventanaConsultaMs: WL_VENTANA_CONSULTA_MS, fueraDeHorario: pvFueraDeHorario, opciones: () => wlOpcionesDe('comprobanteDiferencias') });
+const wlEntregaBase = peEntregaBase;
+const wlModos = peModos;
+const wlPanelDe = pnlPanelDe;
+const wlCobro = pnlCobro;
+const wlCobroCerrado = pnlCobroCerrado;
+const wlVendibles = pedVendibles;
+const wlSinPrecio = (panel) => pedSinPrecio(panel, wlNorm);
+const wlConPrecio = (panel) => pedConPrecio(panel, wlNorm);
+const wlAnuncioMeta = pedAnuncioDeMeta;
+const wlLineasParaHuella = pedLineasParaHuella;
+const wlConNombres = pedConNombres;
+const wlEsEnvio = WL_ENTREGA.esEnvio;
+const wlMezclarEntrega = WL_ENTREGA.mezclarEntrega;
+const wlFaltaEntrega = WL_ENTREGA.faltaEntrega;
+const wlEntregaCompleta = WL_ENTREGA.entregaCompleta;
+const wlEntregaTexto = WL_ENTREGA.entregaTexto;
+const wlUmbralBs = pvUmbralBs;
+const wlHorarioTiendas = pvHorarioTiendas;
+const wlPreguntaEnvio = pvPreguntaEnvio;
+const wlEnvioDe = WL_ENVIO.envioDe;
+const wlFraseEnvio = WL_ENVIO.fraseEnvio;
+const wlTextoPoliticaEnvio = WL_ENVIO.textoPoliticaEnvio;
+const wlDireccionTienda = WL_TIENDAS.direccionTienda;
+const wlEnlaceTienda = WL_TIENDAS.enlaceTienda;
+const wlTextoUbicacion = WL_TIENDAS.textoUbicacion;
+const wlPreguntaUbicacion = tdPreguntaUbicacion;
+const wlPreguntaPago = ipPreguntaPago;
+const wlNoQuierePagarAun = ipNoQuierePagarAun;
+const wlQuierePagar = ipQuierePagar;
+const wlPideCambio = ipPideCambio;
+const wlCorporativo = (n) => ipCorporativo(n, wlDato('unidadesCorporativas'));
+const wlNombraSinPrecio = (n, sinPrecio, conPrecio) => ipNombraSinPrecio(n, sinPrecio, conPrecio, { singular: wlCampo('palabraSinPrecio', 'singular'), plural: wlCampo('palabraSinPrecio', 'plural') });
+const wlSinFactura = pfSinFactura;
+const wlPideFactura = pfPideFactura;
+const wlTraePedidoNuevo = WL_FACTURA.traePedidoNuevo;
+const wlDatosFactura = WL_FACTURA.datosFactura;
+const wlFaltanDelCarrito = WL_PEDIDO.faltanDelCarrito;
+const wlResolverFactura = pfResolverFactura;
+const wlCerrar = WL_PEDIDO.cerrar;
+const wlResolverCarrito = WL_PEDIDO.resolverCarrito;
+const wlResolverConfirmar = WL_PEDIDO.resolverConfirmar;
+const wlResolverUbicacion = WL_PEDIDO.resolverUbicacion;
+const wlResolverComprobante = WL_COMPROBANTE.resolverComprobante;
+const wlTextoComprobante = WL_COMPROBANTE.textoComprobante;
+const WL_VENTANA_FACTURA_MS = PF_VENTANA_FACTURA_MS;
+function wlProspectoCrm(d) { return crmProspectoDeVenta(d); }
 function wlMediaId(v) {
   const s = typeof v === 'string' ? v.trim() : '';
   return /^[A-Za-z0-9_-]{5,100}$/.test(s) ? s : '';
-}
-// El cobro de este teléfono. Solo REAL: `cbCobroReal(cuerpo).activo` (el servidor mandó `cobroReal` y una imagen https). El QR sale SIEMPRE con el id de medio que sirve la consola (`venta.mediaIdQr`): la dirección del QR NUNCA viaja en un mensaje.
-function wlCobro(panel) {
-  const c = panel && panel.ok ? panel.cuerpo : {};
-  const cb = cbEsObjeto(c.cobro) ? c.cobro : {};
-  const venta = cbEsObjeto(c.venta) ? c.venta : {};
-  const vencido = typeof cb.vencidoHaceMin === 'number' && Number.isFinite(cb.vencidoHaceMin) && cb.vencidoHaceMin >= 0 ? Math.floor(cb.vencidoHaceMin) : null;
-  const estado = { pendiente: cb.pendiente === true, monto: cbTotalValido(cb.monto), pedidoRef: typeof cb.pedido === 'string' ? cbLinea(cb.pedido, 120) : '', enRevision: cb.regla === 2 && cb.enRevision === true, vencidoHaceMin: vencido };
-  if (cbCobroReal(c).activo === true && wlMediaId(venta.mediaIdQr) !== '') return Object.assign({ modo: 'real', mediaId: wlMediaId(venta.mediaIdQr) }, estado);
-  return Object.assign({ modo: 'ninguno', mediaId: '' }, estado);
-}
-// ¿El servidor cerró el cobro abierto? 200 y sin la marca de servicio cortado.
-function wlCobroCerrado(resp) {
-  const c = cbCuerpoDe(resp);
-  if (c.codigo !== 200) return false;
-  return !(cbEsObjeto(c.cuerpo.servicio) && c.cuerpo.servicio.estado === 'cortado');
-}
-// Los modos de entrega que declaró el comercio (dato de «Config base», separados por coma). Sin lista (o con el marcador), el modo es una línea corta del cliente.
-function wlModos(base) {
-  const crudo = cbEsObjeto(base) && typeof base.modosDeEntrega === 'string' ? base.modosDeEntrega : '';
-  if (/^REEMPLAZAR_/.test(crudo.trim())) return [];
-  return crudo.split(/[,;]+/).map((x) => cbLinea(x, 40)).filter((x) => x !== '').slice(0, 10);
-}
-
-// -----------------------------------------------------------------------------
-// La entrega
-// -----------------------------------------------------------------------------
-// El teléfono de contacto: SOLO dígitos, de 8 a 15 (se admiten espacios, guiones, paréntesis y un «+» inicial). NO pasa por `wlParaMemoria` (que enmascara los números largos). Si el modelo devuelve «MISMO», el cliente dijo que es el de este chat: se usa `from`.
-function wlTelefono(v, from) {
-  const s = typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '';
-  if (/^mismo$/i.test(s)) { const d = String(from === undefined || from === null ? '' : from).replace(/\D/g, ''); return /^\d{8,15}$/.test(d) ? d : ''; }
-  if (!/^\+?[\d\s().-]{8,25}$/.test(s)) return '';
-  const d = s.replace(/\D/g, '');
-  return /^\d{8,15}$/.test(d) ? d : '';
-}
-// El modo: ¿envío (a domicilio o nacional) o recojo en tienda? Se prueba sobre el texto normalizado.
-function wlEsEnvio(modo) {
-  return /\b(envio|envios|domicilio|delivery|courier|encomienda)\b/.test(wlNorm(modo));
-}
-function wlEsRecojo(modo) {
-  return /\b(recojo|recoger|retiro|retirar)\b/.test(wlNorm(modo));
-}
-// Mezcla lo que ya se sabía con lo que dijo el cliente este turno. Cada campo: una línea corta; el modo, uno de la lista si hay lista (sin tildes ni mayúsculas); lo vacío no pisa lo sabido.
-function wlMezclarEntrega(antes, nueva, modos, from) {
-  const a = wlEntregaDeFicha(antes);
-  const n = cbEsObjeto(nueva) ? nueva : {};
-  // Nombre y dirección pasan por el mismo enmascarado de números largos que la memoria de la charla: un NIT o un CI no entra a la ficha.
-  const campo = (v, max) => (typeof v === 'string' ? wlParaMemoria(cbLinea(v, max)).slice(0, max) : '');
-  // La ubicación NO la propone el modelo: solo viene del pin de WhatsApp (plan `ubicacion`); aquí se conserva la que ya estaba.
-  const salida = { modo: a.modo, ciudad: a.ciudad, direccion: a.direccion, nombre: a.nombre, telefono: a.telefono, ubicacion: a.ubicacion };
-  if (a.dirCat === true) salida.dirCat = true;
-  const modo = campo(n.modo, 40);
-  if (modo !== '') {
-    if (modos.length === 0) salida.modo = modo;
-    else { const hallado = modos.find((m) => wlNorm(m) === wlNorm(modo)); if (hallado) salida.modo = hallado; }
-  }
-  const ciudad = campo(n.ciudad, 40);
-  if (ciudad !== '') salida.ciudad = ciudad;
-  // La dirección NO pasa por `wlParaMemoria` (mutilaría «2do piso»): solo se enmascaran las secuencias de 7 o más dígitos (un NIT, un CI).
-  const direccion = typeof n.direccion === 'string' ? cbLinea(n.direccion, 120).replace(/\d(?:[\s.-]?\d){6,}/g, '[nº]').slice(0, 120) : '';
-  if (direccion !== '') { if (direccion !== a.direccion) delete salida.dirCat; salida.direccion = direccion; }   // una dirección dicha por chat se valida como siempre; solo la del catálogo (`dirCat`) se acepta tal cual
-  const nombre = campo(n.nombre, 60);
-  if (nombre !== '') salida.nombre = nombre;
-  const telefono = wlTelefono(n.telefono, from);
-  if (telefono !== '') salida.telefono = telefono;
-  // Si el modo es recojo (no un envío), la dirección vieja se limpia: el recojo no lleva dirección de entrega.
-  if (wlEsRecojo(salida.modo) && !wlEsEnvio(salida.modo)) { salida.direccion = ''; delete salida.dirCat; }
-  return salida;
-}
-// Una dirección EXACTA: 8 caracteres o más, 2 palabras o más y un NÚMERO de puerta (una cifra suelta como «2631», «12-B» o «#45»; no un ordinal como «4to» o «3er») o «s/n» / «sin número». «Zona sur», «Zona Sur 4to anillo» y «Santa Cruz 3er anillo» no lo son.
-function wlDireccionExacta(d) {
-  const t = String(d === undefined || d === null ? '' : d).trim();
-  const palabras = t.split(/[\s,;]+/).filter((x) => x !== '');
-  if (t.length < 8 || palabras.length < 2) return false;
-  const sinNumero = /(^|[\s,;])s\/n(?=[\s,;.]|$)/i.test(t) || /\bsin numero\b/.test(wlNorm(t));
-  return sinNumero || palabras.some((x) => /^#?\d{1,6}[a-z]?$/i.test(x) || /^\d{1,6}-[a-z0-9]{1,3}$/i.test(x));
-}
-// Lo que FALTA para cerrar el pedido. Siempre: modo, ciudad (en el recojo, la tienda de La Paz o de Santa Cruz), nombre completo (2 palabras o más) y teléfono de contacto. Un envío pide además la dirección exacta; el recojo no pide dirección.
-function wlFaltaEntrega(e) {
-  const x = wlEntregaDeFicha(e);
-  const f = [];
-  const recojo = wlEsRecojo(x.modo) && !wlEsEnvio(x.modo);
-  if (x.modo === '') f.push(wlFrase('faltaModo'));
-  if (recojo) { if (!/\b(la paz|santa cruz)\b/.test(wlNorm(x.ciudad))) f.push(wlFrase('faltaTienda')); }
-  else if (x.ciudad === '') f.push(wlFrase('faltaCiudad'));
-  if (x.nombre.split(/\s+/).filter((p) => p !== '').length < 2) f.push(wlFrase('faltaNombre'));
-  if (!/^\d{8,15}$/.test(x.telefono)) f.push(wlFrase('faltaTelefono'));
-  if (wlEsEnvio(x.modo) && !(x.dirCat === true && x.direccion.length >= 5) && !wlDireccionExacta(x.direccion)) f.push(wlFrase('faltaDireccion'));
-  return f;
-}
-function wlEntregaCompleta(e) {
-  return !!e && wlFaltaEntrega(e).length === 0;
-}
-// Un ENVÍO (a domicilio o nacional: la misma regla, decisión 7) sin la ubicación del pin de WhatsApp no emite el QR: se pide la ubicación con el botón «Enviar ubicación». El recojo no la pide.
-function wlFaltaUbicacion(e) {
-  const x = wlEntregaDeFicha(e);
-  return wlEsEnvio(x.modo) && x.ubicacion === null;
-}
-// «Fuera de horario» (Silvana, 18/11/2026): fuera de los días y horas de las tiendas (dato del comercio, hora de La Paz, UTC-4 fijo) la confirmación agrega una frase fija. Sin datos válidos: nunca.
-function wlFueraDeHorario(ahoraMs, base) {
-  const b = cbEsObjeto(base) ? base : {};
-  const dias = String(b.horarioDias === undefined ? '' : b.horarioDias).split(',').map((x) => x.trim()).filter((x) => /^[0-6]$/.test(x)).map(Number);
-  const hm = (v) => { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(v === undefined ? '' : v).trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
-  const desde = hm(b.horarioApertura); const hasta = hm(b.horarioCierre);
-  if (!dias.length || desde === null || hasta === null || hasta <= desde || !Number.isFinite(Number(ahoraMs))) return false;
-  const d = new Date(Number(ahoraMs) - 4 * 60 * 60 * 1000);
-  const min = d.getUTCHours() * 60 + d.getUTCMinutes();
-  return dias.indexOf(d.getUTCDay()) < 0 || min < desde || min >= hasta;
-}
-// El horario de las tiendas que lee el cliente (dato); '' si no hay o es un marcador.
-function wlHorarioTiendas(base) {
-  const t = cbEsObjeto(base) && typeof base.horarioTiendas === 'string' ? cbLinea(base.horarioTiendas, 80) : '';
-  return /^REEMPLAZAR_/.test(t) ? '' : t;
-}
-// LOS ANUNCIOS DE META por su `source_id` (dato `anunciosMeta`: «id:pieza,pieza|id:general|…»). Un id con marcador no se usa. Devuelve { general, piezas } o null.
-function wlAnuncioMeta(anuncioId, base) {
-  const id = typeof anuncioId === 'string' ? anuncioId.trim() : '';
-  if (!/^\d{6,25}$/.test(id)) return null;
-  const crudo = cbEsObjeto(base) && typeof base.anunciosMeta === 'string' ? base.anunciosMeta : '';
-  for (const e of crudo.split('|').slice(0, 30)) {
-    const i = e.indexOf(':');
-    if (i < 0 || e.slice(0, i).trim() !== id) continue;
-    const piezas = e.slice(i + 1).split(',').map((x) => x.trim()).filter((x) => /^[a-z0-9-]{1,60}$/.test(x)).slice(0, 10);
-    if (piezas.length === 1 && piezas[0] === 'general') return { general: true, piezas: [] };
-    return piezas.length ? { general: false, piezas: piezas.filter((x) => x !== 'general') } : null;
-  }
-  return null;
-}
-function wlEntregaTexto(e) {
-  const x = wlEntregaDeFicha(e);
-  const partes = [x.ciudad, x.modo].filter((p) => p !== '');
-  return partes.length ? partes.join(' · ') : wlFrase('entregaACoordinar');
-}
-// -----------------------------------------------------------------------------
-// El envío: el umbral de gratuidad es DATO del comercio (`envioGratisDesdeBs`, entero en Bs; incluido el umbral). El QR cobra SOLO los productos; el envío NUNCA se suma al monto.
-// 'gratis' (envío y total >= umbral), 'cotizar' (envío bajo el umbral, o sin umbral declarado: nunca se promete gratis) o 'recojo' (sin envío). Lo dice el CÓDIGO; el modelo no habla del costo.
-// -----------------------------------------------------------------------------
-function wlUmbralBs(base) {
-  const v = cbEsObjeto(base) ? Number(base.envioGratisDesdeBs) : 0;
-  return Number.isSafeInteger(v) && v > 0 ? v : 0;
-}
-function wlEnvioDe(entrega, totalCentavos, umbralBs) {
-  const x = wlEntregaDeFicha(entrega);
-  if (!wlEsEnvio(x.modo)) return wlEsRecojo(x.modo) ? 'recojo' : 'cotizar';
-  return umbralBs > 0 && Number.isSafeInteger(totalCentavos) && totalCentavos >= umbralBs * 100 ? 'gratis' : 'cotizar';
-}
-// La dirección de la tienda (dato del comercio) para el recojo; '' si la tienda no es una de las dos.
-function wlDireccionTienda(base, ciudad) {
-  const b = cbEsObjeto(base) ? base : {};
-  const n = wlNorm(ciudad);
-  const d = /\bsanta cruz\b/.test(n) ? b.tiendaSantaCruz : (/\bla paz\b/.test(n) ? b.tiendaLaPaz : '');
-  const t = typeof d === 'string' ? cbLinea(d, 120) : '';
-  return /^REEMPLAZAR_/.test(t) ? '' : t;
-}
-// EL ENLACE DE MAPA DE CADA TIENDA (Andres, 24/11/2026). El dato del comercio son las COORDENADAS (`tiendaLaPazCoordenadas`, `tiendaSantaCruzCoordenadas`, «lat,lng»): el repositorio no guarda enlaces y el CÓDIGO arma el enlace limpio de Google Maps.
-// Cualquier otra forma (o un marcador) es ''. JAMÁS se da el de una tienda por el de otra: cada ciudad lee SOLO su clave.
-const WL_COORDENADAS = /^(-?\d{1,3}\.\d{1,8}),(-?\d{1,3}\.\d{1,8})$/;
-function wlEnlaceTienda(base, ciudad) {
-  const b = cbEsObjeto(base) ? base : {};
-  const n = wlNorm(ciudad);
-  const d = /\bsanta cruz\b/.test(n) ? b.tiendaSantaCruzCoordenadas : (/\bla paz\b/.test(n) ? b.tiendaLaPazCoordenadas : '');
-  const m = typeof d === 'string' ? WL_COORDENADAS.exec(d) : null;
-  return m && Math.abs(Number(m[1])) <= 90 && Math.abs(Number(m[2])) <= 180 ? 'https://www.google.com/maps/search/?api=1&query=' + m[1] + '%2C' + m[2] : '';
-}
-// ¿El cliente pregunta dónde queda la tienda, cómo llegar o pide la ubicación?
-function wlPreguntaUbicacion(n) {
-  return /\b(donde (queda|quedan|esta|estan|se encuentra|se encuentran|las tienen|los tienen)|ubicacion|ubicados|direccion de la tienda|como (llego|llegar)|mapa)\b/.test(String(n || ''));
-}
-// La respuesta a «¿dónde queda?»: la ciudad sale de lo que el cliente DICE; si no la dice, de la entrega ya anotada; si sigue sin saberse (o nombra las dos), van las DOS, cada una con su nombre.
-function wlTextoUbicacion(base, textoCliente, ciudadEntrega) {
-  const n = wlNorm(textoCliente);
-  const sc = /\bsanta cruz\b/.test(n), lp = /\bla paz\b/.test(n);
-  let ciudades = ['La Paz', 'Santa Cruz'];
-  if (sc && !lp) ciudades = ['Santa Cruz'];
-  else if (lp && !sc) ciudades = ['La Paz'];
-  else if (!lp && !sc) {
-    const e = wlNorm(ciudadEntrega);
-    if (/\bsanta cruz\b/.test(e)) ciudades = ['Santa Cruz'];
-    else if (/\bla paz\b/.test(e)) ciudades = ['La Paz'];
-  }
-  const filas = ciudades.map((c) => ({ c: c, dir: wlDireccionTienda(base, c), url: wlEnlaceTienda(base, c) })).filter((x) => x.url !== '');
-  if (!filas.length) return '';
-  return filas.map((x) => (x.dir ? wlFrase('tiendaConDireccionYMapa', { CIUDAD: x.c, DIRECCION: x.dir, ENLACE: x.url }) : wlFrase('tiendaConMapa', { CIUDAD: x.c, ENLACE: x.url }))).join('\n');
-}
-// La frase del costo del envío que va en el resumen del pedido: gratis, a cotizar (con la política de que el QR es solo por los productos) o, en el recojo, la dirección de la tienda.
-function wlFraseEnvio(envio, umbralBs, direccionTienda, sinQr, horario, enlace) {
-  if (envio === 'gratis') return wlFrase('envioSinCosto');
-  // Sin QR de cobro no se habla del QR: solo del envío.
-  // El envío bajo el umbral lo cotiza y lo cobra nuestra encargada (aclaración de Andres, 18/11/2026), nunca «directo a quien lo lleva».
-  if (envio === 'cotizar') return sinQr === true ? wlIntro('envio_a_cotizar') : wlFrase('qrSoloPiezas');
-  return direccionTienda !== '' ? (horario ? wlFrase('recojoEnConHorario', { DIRECCION: direccionTienda, HORARIO: horario }) : wlFrase('recojoEn', { DIRECCION: direccionTienda })) + (enlace ? ' ' + wlFrase('ubicacionDeLaTienda', { ENLACE: enlace }) : '') : '';
-}
-// La política fija de envíos (se agrega cuando el cliente pregunta por el envío; el modelo no la dice).
-function wlTextoPoliticaEnvio(umbralBs) {
-  return umbralBs > 0 ? wlFrase('politicaEnvioConUmbral', { UMBRAL: vcMonto(umbralBs * 100) }) : wlFrase('politicaEnvioSinUmbral');
-}
-// ¿El cliente pregunta por el envío del pedido? Se descartan antes los usos del verbo («te envío el comprobante», «envío mis datos», «envío la foto»).
-function wlPreguntaEnvio(n) {
-  const t = String(n || '').replace(/\b(te|le|les|se|lo|la|los|las|me)\s+(envio|envios)\b/g, ' ').replace(/\b(envio|envios)\s+(el|la|los|las|mis|mi|un|una|tu|tus|ahora|abajo|ya)\b/g, ' ');
-  return /\b(envio|envios|delivery|flete|courier|encomienda|a domicilio|envian|despachan|mandan)\b/.test(t);
-}
-// -----------------------------------------------------------------------------
-// Intenciones que decide el CÓDIGO sobre el texto del cliente (normalizado con `wlNorm`)
-// -----------------------------------------------------------------------------
-// Una ORDEN de pagar o de cerrar el pedido; «confirmo que es para La Paz» no lo es.
-function wlNoQuierePagarAun(n) {
-  return /\b(no|aun no|todavia no)\s+(quiero\s+)?(pagar|confirmar|cerrar)\b/.test(String(n || ''));
-}
-function wlQuierePagar(n) {
-  const t = String(n || '');
-  if (wlNoQuierePagarAun(t)) return false;
-  return /\b(pagar|pagare|pagamos|el qr|confirmo (el|mi|la) (pedido|compra)|confirmar (el|mi) pedido|cerrar (el|mi) pedido|cerremos (el|mi) pedido|me los? llevo|lo llevo|los llevo|proceder? (con )?(el|mi|la) (pedido|pago|compra))\b/.test(t);
 }
 // «¿Eres / es usted un bot?»: tú y usted, errores de tipeo frecuentes («erez», «eris»), sin tildes (el texto llega normalizado). Lo contesta el texto fijo que SÍ dice que es una IA.
 function wlPideIdentidad(texto) {
@@ -275,98 +94,8 @@ function wlPideIdentidadOracion(n) {
     || new RegExp('(?:\\bpersona real|\\bes (?:un )?bot|\\bquien (?:eres|es usted|me atiende|me responde|me contesta|me escribe)|\\bcon quien (?:hablo|estoy hablando|chateo|estoy chateando)|\\b(?:respuesta|mensaje|chat|contestador)\\w* automatic\\w*|\\bhay (?:alguien|una persona|un humano) (?:ahi|real))' + FIN).test(t)
     || /^\s*(?:esto |este chat |usted )?es automatic\w*\s*$/.test(t);
 }
-function wlCorporativo(n) {
-  // Personalización (logo, grabado, bordado, empaques) también: no se afirma ni se niega, se deriva (MD, política §2).
-  return /\b(personaliz\w*|grab\w*|logo|logos|logotipo\w*|empaque\w*|bordad\w*|corporativ\w*|empresarial\w*|mayorista|mayoreo|al por mayor|por mayor|por volumen|volumen|para (mi |la |nuestra )?(empresa|oficina|institucion)|obsequios? (para|de) (mi |la |nuestra )?(empresa|oficina|clientes)|regalos? (para|de) (mi |la |nuestra )?(empresa|oficina|clientes|personal)|souvenirs?|\d{3,} (unidades|piezas|cajas|bufandas|regalos|llaveros))\b/.test(String(n || ''));
-}
-// Cambios, devoluciones, garantías o reclamos (MD, política §1): el texto literal de 10 días y la derivación. «Cambiar» solo cuenta junto a una compra pasada
-// («me regalaron», «compré», «la semana pasada»): «quiero cambiar la cantidad» es un cambio del carrito, no una devolución.
-function wlPideCambio(n) {
-  const t = String(n || '');
-  if (/\b(devolucion\w*|devolver\w*|devuelv\w*|garantia\w*|reclamo\w*|reclamar|defectuos\w*|fallad[oa]s?|politica de cambios?|solicitar un cambio|hacer un cambio)\b/.test(t)) return true;
-  return /\bcambi\w*\b/.test(t) && /\b(compre|compramos|me regalaron|regalaron|adquiri|me llego|recibi|la semana pasada|el mes pasado|ayer compre|hace \w+ dias)\b/.test(t);
-}
-// «Sin factura», «no necesito», «a mi nombre nomás» (decisión 10: S/N y NIT 0). Solo se mira con una factura pedida tras el pago.
-// Acotado (revisión del PR #1020): «no necesito nada más, gracias» NO es «sin factura»; «a mi nombre nomás» y las respuestas cortas solo cuentan como el mensaje entero.
-function wlSinFactura(n) {
-  const t = String(n || '');
-  // «NIT 0» = sin factura (decisión 10: S/N y NIT 0).
-  if (/^(?:mi )?(?:nit|ci)(?: es)? 0(?: gracias)?$/.test(t)) return true;
-  return /\bsin (la )?factura\b|\bno (necesito|quiero|requiero|preciso|me hace falta|hace falta)( la| una| de)? factura\b|\bfactura no\b/.test(t)
-    || /^(a mi nombre( nomas| no mas| nada mas| noma)?|asi nomas|no gracias|no hace falta|no la necesito|no necesito|no es necesario|no)( gracias)?$/.test(t);
-}
-// Lo que NO es un dato de factura aunque traiga un número: un teléfono, una dirección o un pedido nuevo.
-// Con la ETIQUETA (NIT, CI, razón social) solo descartan las palabras de teléfono: «NIT 1234567 para mi pedido» o «Textiles Zona Sur SRL NIT …» SÍ son datos de factura.
-const WL_NO_ES_FACTURA_TELEFONO = /\b(telefono|telf|tel|celular|cel|whatsapp|wsp|numero de contacto)\b/;
-const WL_NO_ES_FACTURA = /\b(telefono|telf|tel|celular|cel|whatsapp|wsp|numero de contacto|calle|avenida|av|zona|direccion|barrio|edificio|piso|depto|departamento|envio|envien|enviar|pedido|comprar|agregar|agrega|unidad|unidades|pieza|piezas)\b/;
-// Los datos de factura en el texto del cliente: un NIT o CI (5 a 15 dígitos) y la razón social (lo que queda sin las etiquetas). null si no hay número.
-// Solo se usa con una factura PEDIDA tras el pago y el resultado va SOLO al aviso de nuestra encargada: ni ficha, ni memoria, ni planilla, ni modelo.
-// ¿El mensaje trae ADEMÁS un pedido nuevo? («quiero otro pedido, 2 bufandas, NIT …», «mi carnet es … y quiero 2 chompas»): entonces no se toma como datos de factura;
-// el texto va al modelo (con el número enmascarado) para no perder el pedido, y el código vuelve a pedir los datos de factura en un mensaje aparte de él.
-function wlTraePedidoNuevo(n) {
-  const t = String(n || '');
-  return /\b(?:otro|nuevo|un) pedido\b/.test(t) || /\b(?:quiero|quisiera|deseo|dame|deme|agrega\w*|agregue\w*|ademas)\b(?! (?:la |una |mi )?factura)[^]{0,40}?\b\d{1,2} [a-z]{4,}/.test(t)
-    || /\b\d{1,2} (?:chompas?|bufandas?|billeteras?|llaveros?|chales?|gorros?|mitones?|bolsos?|carteras?|neceseres?|tapices?|piezas?|unidades?)\b/.test(t);
-}
-function wlDatosFactura(texto) {
-  // NFKC (dígitos de ancho completo) y FUERA el código del pedido (WAL-AAMMDD-NNN, cualquier mayúscula): nunca se toma como NIT.
-  const t = cbLinea(String(texto === undefined || texto === null ? '' : texto), 300).normalize('NFKC').replace(/wal-\d{6}-\d{3}/gi, ' ');
-  const n = wlNorm(t);
-  const celular = (d) => /^(?:591)?[67]\d{7}$/.test(d);
-  if (wlTraePedidoNuevo(n)) return null;
-  // SOLO una etiqueta FUERTE captura (NIT, N.I.T., CI, carnet, cédula, razón social), también pegada al número. «Factura» sola NUNCA captura (quinta pasada):
-  // «¿y la factura del pedido 251119-001?» o «la factura que sea por 12500 Bs» no son un NIT.
-  const et = /(?:^|[^a-záéíóúñ])(n\.?\s?i\.?\s?t|c\.?\s?i\.?|carnet|c[eé]dula|raz[oó]n\s+social)(?![a-záéíóúñ])/i.exec(t);
-  if (et) {
-    // El número que SIGUE a la etiqueta: primero el grupo sin espacios; si es corto («NIT 1020 3040 5»), el que cruza espacios y separadores.
-    const resto = t.slice(et.index + et[0].length);
-    const corto = /^[^\d]{0,30}?(\d(?:[.\/-]?\d){4,14})(?!\d)/.exec(resto);
-    const largo = /^[^\d]{0,30}?(\d(?:[\s.,\/_–—-]{0,2}\d){4,14})(?!\d)/.exec(resto);
-    const m = corto || largo || /(?:^|[^\d])(\d(?:[.\/-]?\d){4,14})(?!\d)/.exec(t);
-    if (!m) return null;
-    const nit = m[1].replace(/\D/g, '');
-    if (!/^\d{5,15}$/.test(nit)) return null;
-    // Con etiqueta, la palabra de teléfono solo descarta un número con forma de celular («NIT 1234567 tel 71234567» sí es factura).
-    if (celular(nit) && WL_NO_ES_FACTURA_TELEFONO.test(n)) return null;
-    // La razón social: sin el número, las etiquetas, el teléfono, el complemento del CI (LP, SC, CB…) ni las palabras de un pedido o una entrega.
-    const razon = t.replace(m[1], ' ').replace(/(?:^|\s)(?:tel|telf|cel|celular|tel[eé]fono|whatsapp)\b[^,;]*/gi, ' ').replace(/\b(?:env[ií]\w*|entreg\w*|pedido)\b[^,;]*/gi, ' ')
-      .replace(/\b(raz[oó]n social|nombre completo|nombre|n\.?\s?i\.?\s?t|nit|c\.?\s?i\.?|carnet|c[eé]dula|documento|n[uú]mero|factura|mi|es|y|a nombre de|por favor|gracias|LP|SC|CB|OR|PT|TJ|CH|BN|PA)\b/gi, ' ')
-      .replace(/\d[\d\s.-]*/g, ' ').replace(/[:;,.#°º()\[\]{}"'«»-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
-    return { razonSocial: /\p{L}{2,}/u.test(razon) ? razon : '', nit: nit };
-  }
-  // Sin etiqueta: solo un mensaje que es SOLO un nombre y un número (sin teléfono, dirección ni pedido), y nunca un celular («Ana 71234567»).
-  if (WL_NO_ES_FACTURA.test(n) || /\bfactura\b/.test(n)) return null;
-  const solo = /^([\p{L}' -]{2,80})[\s,;:-]+(\d(?:[.-]?\d){4,14})\.?$/u.exec(t.trim()) || /^(\d(?:[.-]?\d){4,14})[\s,;:-]+([\p{L}' -]{2,80})\.?$/u.exec(t.trim());
-  if (!solo) return null;
-  const numero = /\d/.test(solo[1]) ? solo[1] : solo[2];
-  const nombre = /\d/.test(solo[1]) ? solo[2] : solo[1];
-  const nit = numero.replace(/\D/g, '');
-  if (!/^\d{5,15}$/.test(nit) || celular(nit)) return null;
-  return { razonSocial: nombre.replace(/\s+/g, ' ').trim().slice(0, 80), nit: nit };
-}
-function wlPideFactura(n) {
-  return /\b(factura|facturar|facturacion|nit|n i t|razon social|ci|c i|carnet|cedula)\b|\b(?:nit|ci)\d/.test(String(n || ''));
-}
 function wlQuiereHablar(n) {
   return /\b(hablar con (una |un )?(persona|humano|asesor|asesora|encargado|encargada|vendedor|vendedora|alguien|recepcion)|asesor|asesora|encargad[oa]|recepcion|atencion al cliente|que me llamen|llamenme|llamarme)\b/.test(String(n || ''));
-}
-// ¿Nombra una pieza que la consola tiene sin precio? Por su nombre completo, o por «tapiz» a secas cuando alguna de esas piezas lo lleva en el nombre. Si el cliente nombra un tapiz CON precio («el Tapiz Carnaval»),
-// la palabra «tapiz» no lo manda a cotizar: se vende con su precio (24/11/2026: «quiero el Tapiz Carnaval», Bs 3.750, recibía «no tenemos un precio»). `conPrecio` = los nombres normalizados de los ítems activos con precio.
-function wlNombraSinPrecio(n, sinPrecio, conPrecio) {
-  const t = ' ' + String(n || '') + ' ';
-  // La palabra de las piezas «a cotizar» (dato `palabraSinPrecio` del comercio: singular y plural).
-  const palabra = { singular: wlCampo('palabraSinPrecio', 'singular'), plural: wlCampo('palabraSinPrecio', 'plural') };
-  const nombraUnoConPrecio = (Array.isArray(conPrecio) ? conPrecio : []).some((x) => x.indexOf(palabra.singular) >= 0 && t.indexOf(' ' + x + ' ') >= 0);
-  return sinPrecio.some((x) => t.indexOf(' ' + x + ' ') >= 0 || (!nombraUnoConPrecio && x.indexOf(palabra.singular) >= 0 && (t.indexOf(' ' + palabra.singular + ' ') >= 0 || t.indexOf(' ' + palabra.plural + ' ') >= 0)));
-}
-// Las líneas en la forma que usa la huella del botón «Confirmar pedido» (`cfHuella`): id, cantidad, detalle y precio, igual al armar el mensaje y al leer el toque.
-function wlLineasParaHuella(carrito, vendibles) {
-  return vcLineas(Array.isArray(carrito) ? carrito : [], vendibles).lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '', precioCentavos: l.precioCentavos }));
-}
-// Los nombres (normalizados) de los ítems ACTIVOS con un precio válido.
-function wlConPrecio(panel) {
-  const cat = panel && panel.ok && Array.isArray(panel.cuerpo.catalogo) ? panel.cuerpo.catalogo : [];
-  return cat.filter((x) => cbEsObjeto(x) && x.activo === true && typeof x.nombre === 'string' && typeof x.precio === 'number' && Number.isFinite(x.precio) && x.precio > 0).map((x) => wlNorm(x.nombre)).filter((x) => x !== '');
 }
 
 // -----------------------------------------------------------------------------
@@ -533,129 +262,12 @@ function wlContexto() {
 // La plantilla del aviso («código para las dos») es del módulo común Pedidos: `apPlantillaAviso` (Flujos/src/modulos/pedidos/aviso-plantilla.js), la misma de Casa Bermejo.
 // Los motivos de un aviso de consulta, como los lee el comercio.
 function wlAvisoConsulta(c, clave) {
-  const f = c.ficha;
-  const repetido = f.avisoConsultaMs > 0 && c.ahora - f.avisoConsultaMs >= 0 && c.ahora - f.avisoConsultaMs < WL_VENTANA_CONSULTA_MS;
-  return { tipo: 'consulta', clave: clave, motivo: wlCampo('motivosAviso', clave), mensaje: cbLinea(String(c.plan.textoCliente || ''), 160), repetido: repetido };
+  return pedAvisoConsulta(c, clave, wlCampo('motivosAviso', clave), WL_VENTANA_CONSULTA_MS);
 }
 function wlDerivar(c, motivo) {
   return { tipo: 'derivar', motivo: motivo, aviso: wlAvisoConsulta(c, motivo) };
 }
-// Las líneas con su nombre del catálogo (el nombre no se guarda en la ficha).
-function wlConNombres(lineas, vendibles) {
-  const porId = new Map((Array.isArray(vendibles) ? vendibles : []).map((v) => [v.id, v.nombre]));
-  return (Array.isArray(lineas) ? lineas : []).map((l) => Object.assign({}, l, { nombre: porId.has(l.id) ? porId.get(l.id) : l.id }));
-}
-// La referencia INTERNA del QR (la del pedido `wa_<ref>` del servidor). El código que ve el cliente (WAL-AAMMDD-NNN) lo asigna el SERVIDOR en el cotejo (`codigoPedido`).
-function wlIdPedido(ahoraMs, n) {
-  return 'WL' + Math.floor(Number(ahoraMs) || 0).toString(36).toUpperCase() + String(Math.max(0, Math.floor(Number(n) || 0)));
-}
-// El código del pedido que devuelve el servidor (contrato de PR-S): solo con la forma exacta; si no viene o tiene otra forma, '' (nunca se inventa).
-function wlCodigoPedido(v) {
-  return typeof v === 'string' && /^WAL-\d{6}-\d{3}$/.test(v) ? v : '';
-}
-// La diferencia del cotejo, en usted (la frase común trae «tu pedido»).
-function wlDiferenciaUsted(d) {
-  return String(d === undefined || d === null ? '' : d).replace(/\btu\b/g, 'su').replace(/\btus\b/g, 'sus').replace(/\bTu\b/g, 'Su');
-}
 
-function wlResolverComprobante(c) {
-  const f = c.ficha;
-  const resp = cnNodo('Cotejar en el servidor') ? cnPrimero('Cotejar en el servidor') : null;
-  const r = resp ? cbResultadoVenta(resp) : { resultado: 'sin_cotejo', diferencias: [], causa: '' };
-  const cuerpo = resp ? cbCuerpoDe(resp).cuerpo : {};
-  const codigo = wlCodigoPedido(cuerpo.codigoPedido);
-  const lineas = wlConNombres(f.qrCarrito, c.vendibles);
-  const total = lineas.length ? vcTotalCentavos(lineas) : (c.cobro.monto !== null ? Math.round(c.cobro.monto * 100) : null);
-  const totalTexto = total !== null && total > 0 ? vcMonto(total) : '';
-  // Lo leído en el comprobante (contrato de PR-K: `bancoOrigen`, `transaccion`); sin el campo, el aviso dice que no se leyó.
-  const lec = cnPrimero('Interpretar lectura') || {};
-  const leido = { bancoOrigen: typeof lec.bancoOrigen === 'string' ? lec.bancoOrigen : '', transaccion: typeof lec.transaccion === 'string' ? lec.transaccion : '' };
-  const ref = /^[A-Za-z0-9_-]{1,60}$/.test(c.cobro.pedidoRef) ? c.cobro.pedidoRef : '';
-  // La guarda de 30 minutos de las consultas también vale para el aviso de un comprobante sin cotejar o en revisión: 10 imágenes seguidas dan UN aviso.
-  // Marca PROPIA (`avisoComprobanteMs`): una consulta reciente o el uso extendido no silencian el aviso de un comprobante (revisión del PR #1020).
-  const reciente = f.avisoComprobanteMs > 0 && c.ahora - f.avisoComprobanteMs >= 0 && c.ahora - f.avisoComprobanteMs < WL_VENTANA_CONSULTA_MS;
-  const pedido = (cotejo) => ({ tipo: 'pedido', clave: 'pedido', lineas: lineas, total: total, entrega: f.entrega, cotejo: cotejo, codigo: codigo, ref: ref,
-    factura: 'S/N - NIT 0 (si el cliente envía sus datos, llegan en un aviso aparte)', banco: cbLinea(leido.bancoOrigen, 40), operacion: cbLinea(leido.transaccion, 40), repetido: false });
-  const d = { resultado: r.resultado, diferencia: wlDiferenciaUsted(cbDiferencia(r.diferencias, 'BOB')), totalTexto: totalTexto, codigo: codigo, aviso: null };
-  // Un monto (en centavos) del cuerpo del cotejo; null si no es un número positivo.
-  const centavos = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v * 100) : null);
-  // «Su comprobante dice Bs X y su pedido es Bs Y» (decisión 8): los dos montos, del servidor; el esperado, si no viene, es el total del pedido.
-  const nombrarDiferencia = () => {
-    const leidoC = centavos(cuerpo.montoLeido);
-    const esperadoC = centavos(cuerpo.montoEsperado) !== null ? centavos(cuerpo.montoEsperado) : (total !== null && total > 0 ? total : centavos(cuerpo.importe));
-    return leidoC !== null && esperadoC !== null ? wlFrase('diferenciaDeMontos', { LEIDO: vcMonto(leidoC), ESPERADO: vcMonto(esperadoC) })
-      : (esperadoC !== null ? wlFrase('montoNoCoincideCon', { ESPERADO: vcMonto(esperadoC) }) : wlFrase('montoNoCoincide'));
-  };
-  // TODAS las diferencias, el destinatario primero (Andres, 07/11/2026: «nombra todas»; base común `diferencias.js`). El servidor manda `motivos[]`; con más de una frase que decir sale la lista completa y NINGUNA tapa a otra
-  // (antes la del monto reemplazaba a la del destinatario). El monto, con sus dos números; lo leído de la imagen nunca se copia. Con una sola diferencia sigue el camino de siempre.
-  const todasLasDiferencias = () => {
-    const frases = cdFrasesDeMotivos(cuerpo);
-    if (frases.length < 2) return null;
-    const dichas = [];
-    for (const fr of frases) {
-      const t = /^El (comprobante dice|monto del comprobante)/.test(fr) ? nombrarDiferencia() : wlDiferenciaUsted(cbDiferencia([fr], 'BOB'));
-      if (t !== '' && !dichas.includes(t)) dichas.push(t);
-    }
-    return dichas.length > 1 ? dichas : null;
-  };
-  const varias = r.resultado === 'reintentar' || r.resultado === 'aproximado' ? todasLasDiferencias() : null;
-  if (r.resultado === 'reintentar' && (cuerpo.motivo === 'monto_distinto' || cuerpo.motivo === 'monto_menor' || cuerpo.motivo === 'monto_mayor')) {
-    // Contrato de PR-S con `config/pedidos.montoExacto`: `reintentar` + `monto_distinto` con `montoLeido` y `montoEsperado`. Texto fijo, en usted, que nombra los dos montos.
-    d.diferencia = varias || nombrarDiferencia();
-  } else if (varias) {
-    d.diferencia = varias;
-  }
-  if (r.resultado === 'cuadra') {
-    d.tipo = 'comprobante'; d.aviso = pedido('llegó y los datos coinciden');
-    d.fueraDeHorario = wlFueraDeHorario(c.ahora, c.base);
-  } else if (r.resultado === 'aproximado') {
-    // Decisión 8: un monto distinto es OBSERVADO y se nombra la diferencia (el servidor devuelve el monto leído); sin aviso, como cualquier comprobante por corregir.
-    // (Se mantiene para el comercio SIN la bandera `montoExacto`, que todavía responde `aproximado`.)
-    d.tipo = 'comprobante_pedir'; d.resultado = 'reintentar';
-    d.diferencia = varias || nombrarDiferencia();
-  }
-  else if (r.resultado === 'reintentar' || r.resultado === 'ilegible') { d.tipo = 'comprobante_pedir'; }
-  else if (r.resultado === 'ya_cotejado') { d.tipo = 'derivar'; d.motivo = 'comprobante_ya_visto'; d.aviso = wlAvisoConsulta(c, 'comprobante_ya_visto'); }
-  else if (r.causa === 'en_revision') {
-    // El 3.er intento con un monto distinto pasa a `en_revision` (PR-S): pasa con nuestra encargada, con aviso y botón; nunca «verificado» ni «pagado».
-    d.tipo = 'derivar'; d.motivo = 'comprobante_en_revision'; d.aviso = pedido('monto distinto al del pedido tras varios intentos, revisar'); d.aviso.factura = '—'; d.aviso.repetido = reciente;
-  }
-  else { d.tipo = 'derivar'; d.motivo = 'comprobante_sin_cotejo'; d.aviso = pedido('llegó; no se pudo cotejar, revisar'); d.aviso.factura = '—'; d.aviso.repetido = reciente; }
-  const sinCambio = d.tipo === 'comprobante_pedir' || r.resultado === 'ya_cotejado';
-  d.patch = sinCambio ? {} : { comprobanteMs: c.ahora, qrHastaMs: 0, carrito: [], entrega: wlEntregaBase(), cierre: false, qrCarrito: [], mostrados: [] };
-  // El pedido confirmado queda en la ficha para el segundo aviso con los datos de factura (solo el código, la referencia y el estado: nunca el NIT).
-  if (d.tipo === 'comprobante') d.patch.ultimoPedido = { codigo: codigo, ref: ref, ms: c.ahora, factura: 'pedida' };
-  return d;
-}
-
-// Cerrar el pedido: con piezas, la entrega completa y la orden de pagar (o un cambio con un QR abierto). Devuelve el plan (qr, qr_pendiente, pedido_sin_cobro, pedir_ubicacion o la
-// derivación por monto inválido) o null si todavía no se cierra. `base` lleva lineas, entrega, cierre, cambio, aviso y cancelarCobro.
-function wlCerrar(c, base, abierto, cambioConQr) {
-  const f = c.ficha;
-  const lineas = base.lineas; const entrega = base.entrega;
-  if (!(lineas.length > 0 && wlEntregaCompleta(entrega) && (base.cierre || cambioConQr))) return null;
-  const total = vcTotalCentavos(lineas);
-  const monto = total === null || total <= 0 ? null : cbTotalValido(total / 100);
-  if (monto === null) return Object.assign(wlDerivar(c, 'monto_invalido'), { lineas: lineas, entrega: entrega, cierre: base.cierre });
-  if (c.cobro.modo !== 'real') {
-    const umbralSc = wlUmbralBs(c.base);
-    // Sin QR de cobro real: el pedido queda anotado y lo coordina nuestra encargada (aviso + botón). El aviso lo manda «Armar avisos» con «sin comprobante aún».
-    return Object.assign(base, { tipo: 'pedido_sin_cobro', total: total, envio: wlEnvioDe(entrega, total, umbralSc), umbralBs: umbralSc, resumen: vcResumen(lineas), cierre: false, aviso: { tipo: 'pedido', clave: 'pedido', lineas: lineas, total: total, entrega: entrega, cotejo: 'sin comprobante aún', repetido: false }, patch: { carrito: [], entrega: wlEntregaBase(), cierre: false, qrCarrito: [], mostrados: [], desdeCatalogo: false } });
-  }
-  if (abierto && !cambioConQr) return Object.assign(base, { tipo: 'qr_pendiente', total: total });
-  // Un ENVÍO sin la ubicación del pin (decisiones del 18/11: GPS obligatorio, también en el interior): NO se emite el QR; se pide la ubicación con el botón (+1 mensaje por pedido).
-  // Si el pedido cambió con un QR abierto, el cobro anterior se cierra igual (el QR viejo queda anulado).
-  if (wlFaltaUbicacion(entrega)) return Object.assign(base, { tipo: 'pedir_ubicacion', total: total, resumen: vcResumen(lineas), cierre: true, cancelarCobro: cambioConQr, qrAnulado: cambioConQr, patch: cambioConQr ? { qrHastaMs: 0, qrCarrito: [] } : undefined });
-  // El envío: gratis desde el umbral (dato), a cotizar por fuera de NovuChat bajo el umbral. El QR cobra SOLO los productos. Bajo el umbral con envío sale UN aviso a nuestra encargada («Armar avisos» corre antes de saber `cancelo`): si el pedido cambió con un QR abierto, ese aviso no sale y el texto manda al botón.
-  const umbral = wlUmbralBs(c.base);
-  const envio = wlEnvioDe(entrega, total, umbral);
-  const avisoEnvio = envio === 'cotizar' && wlEsEnvio(entrega.modo) && !cambioConQr
-    ? { tipo: 'pedido', clave: 'pedido', lineas: lineas, total: total, entrega: entrega, cotejo: 'QR emitido o por emitir, sin comprobante aún; COTIZAR ENVÍO por fuera', repetido: false } : null;
-  return Object.assign(base, {
-    tipo: 'qr', envio: envio, umbralBs: umbral, aviso: avisoEnvio, total: total, monto: monto, pedidoId: wlIdPedido(c.ahora, f.pedidos + 1), mediaId: c.cobro.mediaId, resumen: vcResumen(lineas), cambioDePedido: cambioConQr,
-    cancelarCobro: cambioConQr, cierre: false,
-  });
-}
 
 // El modelo a veces escribe entidades HTML («&iacute;») aunque el prompt lo prohíbe (20/11/2026): se decodifican las comunes antes de revisar el texto.
 const WL_ENTIDADES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', aacute: 'á', eacute: 'é', iacute: 'í', oacute: 'ó', uacute: 'ú', Aacute: 'Á', Eacute: 'É', Iacute: 'Í', Oacute: 'Ó', Uacute: 'Ú', ntilde: 'ñ', Ntilde: 'Ñ', uuml: 'ü', Uuml: 'Ü', iexcl: '¡', iquest: '¿' };
@@ -712,144 +324,6 @@ function wlResolverModelo(c) {
   return Object.assign(base, { tipo: 'modelo', texto: texto, sinRedaccion: sinRedaccion, resumen: cambio && lineas.length ? vcResumen(lineas) : '', politicaEnvio: politica ? wlTextoPoliticaEnvio(wlUmbralBs(c.base)) : '', ubicacionTiendas: wlPreguntaUbicacion(wlNorm(p.textoCliente)) ? wlTextoUbicacion(c.base, p.textoCliente, f.entrega.ciudad) : '', notaFactura: p.notaFactura === 'pedir' || p.notaFactura === 'al_confirmar' ? p.notaFactura : '' });
 }
 
-// EL PEDIDO QUE EL CLIENTE CONFIRMÓ EN EL CATÁLOGO WEB (`plan.tipo === 'carrito'`, que decide «Decidir turno» solo si corrió el Webhook «Carrito del catálogo»). El servidor ya guardó el pedido y recalculó
-// los precios; aquí el CÓDIGO arma el pedido del flujo: las piezas por `id` contra los MISMOS vendibles que usa `vcLineas` (una pieza que no se vende se informa y se descarta, nunca se inventa), la entrega parcial
-// (retiro → «Recojo en tienda»; envío → su modo, la dirección y la ubicación del carrito si vienen; el teléfono es el del carrito) y el monto, que sale de las líneas y no del total que dice el carrito.
-//   entrega COMPLETA  → `wlCerrar` con cierre true: el MISMO camino del QR solo (resumen e imagen del QR REAL con el monto en bolivianos; sin cobro real, `pedido_sin_cobro`; jamás «pago acreditado»);
-//   entrega incompleta → `carrito_pide`: UN solo mensaje con el resumen y lo que falta; el cliente lo contesta y el flujo normal completa la entrega (el QR sale solo, `qrSolo`).
-// La ficha guarda las piezas y la entrega parciales (`cierre` en false: no se da por pedida la orden de pagar).
-// La ciudad de un pedido del catálogo web: la nombra la dirección o la referencia; si no, la ubicación (coordenadas) más cercana a La Paz o a Santa Cruz (60 km). Si nada lo dice: vacío.
-function wlCiudadDelCarrito(car) {
-  // La ubicación (el pin) manda sobre el TEXTO: «Calle Santa Cruz 45» o «Calle Sucre» con el pin en La Paz es La Paz.
-  const u = /* _pqrUbicacion: interna; pasa a pública en la próxima regeneración */ _pqrUbicacion(car.ubicacion);
-  if (u) {
-    const km = (lat, lng) => { const r = Math.PI / 180; const x = (u.lng - lng) * r * Math.cos(((u.lat + lat) / 2) * r); const y = (u.lat - lat) * r; return Math.sqrt(x * x + y * y) * 6371; };
-    if (km(-16.5, -68.15) <= 60) return 'La Paz';
-    if (km(-17.78, -63.18) <= 60) return 'Santa Cruz';
-  }
-  // Sin pin (o con el pin lejos de las dos): la ciudad por su nombre en la dirección o la referencia, salvo que sea el nombre de una calle («calle Sucre», «av. Santa Cruz»).
-  const t = wlNorm(String(car.direccion || '') + ' ' + String(car.referencia || '')).replace(/\b(calle|c|av|avenida|pasaje|plaza|paseo|esq|esquina)\.?\s+(la paz|santa cruz|cochabamba|sucre|oruro|potosi|tarija|trinidad|cobija)\b/g, ' ');
-  const lp = /\bla paz\b/.test(t); const sc = /\bsanta cruz\b/.test(t);
-  if (lp !== sc) return lp ? 'La Paz' : 'Santa Cruz';
-  const otra = /\b(cochabamba|sucre|oruro|potosi|tarija|trinidad|cobija)\b/.exec(t);
-  if (otra) return otra[1] === 'potosi' ? 'Potosí' : otra[1].charAt(0).toUpperCase() + otra[1].slice(1);
-  return '';
-}
-// La dirección del catálogo más su referencia («casa 12, portón verde» es parte de cómo llegar): se une dentro del tope de 120 caracteres de la entrega.
-function wlDireccionDelCarrito(car) {
-  const d = String(car.direccion || '').trim(); const r = String(car.referencia || '').trim();
-  if (r === '' || wlNorm(d).includes(wlNorm(r))) return d;
-  return (d === '' ? r : d + ', ' + r).slice(0, 120);
-}
-// Lo que falta tras un carrito: lo mismo de siempre, pero si el catálogo ya dijo «envío» no se pregunta el modo de entrega; solo la ciudad del envío.
-function wlFaltanDelCarrito(entrega, car) {
-  const f = wlFaltaEntrega(entrega);
-  const modo = wlFrase('faltaModo'); const ciudad = wlFrase('faltaCiudad');
-  if (car.entrega !== 'envio' || !(f.includes(modo) || f.includes(ciudad))) return f;
-  return [wlFrase('faltaCiudadDelEnvio')].concat(f.filter((x) => x !== modo && x !== ciudad));
-}
-function wlResolverCarrito(c) {
-  const f = c.ficha;
-  const car = c.plan.carrito && typeof c.plan.carrito === 'object' ? c.plan.carrito : {};
-  const items = (Array.isArray(car.items) ? car.items : []).slice(0, 50).filter((i) => cbEsObjeto(i));
-  const lineas = vcLineas(items.map((i) => ({ id: typeof i.id === 'string' ? i.id : '', cantidad: i.cantidad })), c.vendibles).lineas;
-  if (lineas.length === 0) return wlDerivar(c, 'carrito_sin_piezas');
-  const noEntraron = [];
-  for (const i of items) {
-    const nombre = cbLinea(i.nombre, 60);
-    if (!lineas.some((l) => l.id === i.id) && nombre !== '' && !noEntraron.includes(nombre)) noEntraron.push(nombre);
-  }
-  const modos = c.modos;
-  const previa = wlEntregaDeFicha(f.entrega);
-  let modo = ''; let ciudad = '';
-  if (car.entrega === 'envio') {
-    // La ciudad sale de TODO lo que el catálogo ya trae: la dirección, la referencia y, si no la nombran, la ubicación (el punto más cercano a La Paz o a Santa Cruz, a menos de 60 km). Nunca se vuelve a preguntar lo que ya vino.
-    const ciudadCat = wlCiudadDelCarrito(car);
-    const envios = modos.filter((m) => wlEsEnvio(m));
-    const porCiudad = ciudadCat === '' ? [] : envios.filter((m) => wlNorm(m).includes(wlNorm(ciudadCat)));
-    // Fuera de La Paz y Santa Cruz (la dirección nombra otra ciudad, o la ubicación cae lejos de las dos): el modo es el envío nacional, que ya está dicho por el carrito.
-    const nacionales = envios.filter((m) => /\bnacional\b/.test(wlNorm(m)));
-    const fueraDeLasDos = porCiudad.length === 0 && (ciudadCat !== '' || /* _pqrUbicacion: interna; pasa a pública en la próxima regeneración */ _pqrUbicacion(car.ubicacion) !== null);
-    modo = porCiudad.length === 1 ? porCiudad[0] : (fueraDeLasDos && nacionales.length === 1 ? nacionales[0] : (envios.length === 1 ? envios[0] : (modos.length === 0 ? 'Envío' : '')));
-    ciudad = /\bla paz\b/.test(wlNorm(modo)) ? 'La Paz' : (/\bsanta cruz\b/.test(wlNorm(modo)) ? 'Santa Cruz' : ciudadCat);
-  } else {
-    modo = modos.find((m) => wlEsRecojo(m) && !wlEsEnvio(m)) || (modos.length === 0 ? 'Recojo en tienda' : '');
-  }
-  const entrega = wlMezclarEntrega(f.entrega, { modo: modo, ciudad: ciudad, direccion: car.entrega === 'envio' ? wlDireccionDelCarrito(car) : '', telefono: previa.telefono === '' ? 'MISMO' : '' }, modos, c.from);
-  entrega.ubicacion = car.entrega === 'envio' ? (/* _pqrUbicacion: interna; pasa a pública en la próxima regeneración */ _pqrUbicacion(car.ubicacion) || previa.ubicacion) : null;
-  // La dirección que el cliente escribió en el catálogo (con o sin número de puerta) vale tal cual: no se vuelve a pedir. La que dice por chat sigue validándose como siempre.
-  if (car.entrega === 'envio' && entrega.direccion.length >= 5 && wlDireccionDelCarrito(car) === entrega.direccion) entrega.dirCat = true;
-  const antes = vcLineas(f.carrito, c.vendibles).lineas;
-  const cambio = !vcMismoCarrito(antes, lineas);
-  const base = { lineas: lineas, entrega: entrega, cierre: true, cambio: cambio, aviso: null, cancelarCobro: false };
-  const abierto = c.cobro.modo === 'real' && (c.cobro.pendiente || f.qrHastaMs > c.ahora);
-  const cambioConQr = abierto && !vcMismoCarrito(wlConNombres(f.qrCarrito, c.vendibles), lineas);
-  if (cambioConQr && c.cancelo === false) return Object.assign(base, { tipo: 'derivar', motivo: 'no_cancelo', aviso: null, cancelarCobro: true });
-  const extra = { noEntraron: noEntraron, descartadosServidor: Math.max(0, Math.floor(Number(car.descartados) || 0)), nota: cbLinea(car.nota, 200) };
-  // Entrega COMPLETA: ENVIAR EL CARRITO YA ES CONFIRMAR EL PEDIDO (Andres, 23/11/2026, «QR directo»): el QR sale en ESTE mensaje con el resumen de piezas y el total (`wlCerrar`: cobro real → QR; envío sin pin → se pide la
-  // ubicación; sin cobro real → el pedido queda anotado con recepción). Si alguna pieza no entró (no se vende), NO se cobra de más ni de menos sin decirlo: queda «listo para confirmar» con lo que no entró (`wlCarritoListoParaConfirmar`).
-  if (wlEntregaCompleta(entrega)) {
-    if (noEntraron.length === 0 && extra.descartadosServidor === 0) {
-      const cerrado = wlCerrar(c, base, abierto, cambioConQr);
-      if (cerrado) return Object.assign(cerrado, { nota: extra.nota });
-    }
-    return wlCarritoListoParaConfirmar(c, base, extra, cambioConQr);
-  }
-  // Entrega incompleta (o sin QR que emitir): UN mensaje con el resumen y lo que falta. Con un QR abierto de otro pedido, ese cobro se cierra y se avisa que quedó anulado.
-  return Object.assign(base, extra, {
-    tipo: 'carrito_pide', cierre: false, faltan: wlFaltanDelCarrito(entrega, car), resumen: vcResumen(wlConNombres(lineas, c.vendibles)),
-    cancelarCobro: cambioConQr, qrAnulado: cambioConQr, patch: cambioConQr ? { qrHastaMs: 0, qrCarrito: [] } : undefined,
-  });
-}
-
-// EL CASO BORDE DEL PEDIDO DEL CATÁLOGO WEB: con piezas que NO entraron (no se venden) devuelve el resumen del pedido «listo para confirmar», sin QR y sin promesas; la ficha queda con las líneas y la entrega
-// (`desdeCatalogo` true, `cierre` false). ES EL ÚNICO PUNTO que se conecta al botón común «Confirmar pedido» (el disparador del QR): ahí se llamará a `wlCerrar(c, Object.assign(base, { cierre: true }), abierto, cambioConQr)` y
-// se apagará `desdeCatalogo`. `base` trae lineas, entrega, cierre, cambio, aviso y cancelarCobro; `extra`, lo que no entró y la nota.
-function wlCarritoListoParaConfirmar(c, base, extra, cambioConQr) {
-  return Object.assign(base, extra || {}, {
-    tipo: 'carrito_listo', cierre: false, resumen: vcResumen(wlConNombres(base.lineas, c.vendibles)),
-    cancelarCobro: cambioConQr === true, qrAnulado: cambioConQr === true, patch: cambioConQr === true ? { qrHastaMs: 0, qrCarrito: [] } : undefined,
-  });
-}
-
-// El toque válido de «Confirmar pedido» (sin modelo): cierra el pedido con las líneas y la entrega de la FICHA, como la orden de pagar, y emite el QR en este turno. El modelo no interviene: no puede vaciar ni cambiar el carrito.
-function wlResolverConfirmar(c) {
-  const f = c.ficha;
-  const entrega = wlEntregaDeFicha(f.entrega);
-  const lineas = vcLineas(f.carrito, c.vendibles).lineas;
-  const base = { lineas: lineas, entrega: entrega, cierre: true, cambio: false, aviso: null, cancelarCobro: false };
-  const abierto = c.cobro.modo === 'real' && (c.cobro.pendiente || f.qrHastaMs > c.ahora);
-  const cambioConQr = abierto && !vcMismoCarrito(wlConNombres(f.qrCarrito, c.vendibles), lineas);
-  if (cambioConQr && c.cancelo === false) return Object.assign(base, { tipo: 'derivar', motivo: 'no_cancelo', aviso: null, cancelarCobro: true });
-  const cerrado = lineas.length > 0 && wlEntregaCompleta(entrega) ? wlCerrar(c, base, abierto, cambioConQr) : null;
-  return cerrado || wlDerivar(c, 'quiere_hablar');
-}
-// La ubicación del pin de WhatsApp (sin modelo): se guarda en la entrega y, si el pedido ya estaba confirmado y completo, se cierra (normalmente, el QR).
-function wlResolverUbicacion(c) {
-  const f = c.ficha;
-  const entrega = Object.assign(wlEntregaDeFicha(f.entrega), { ubicacion: /* _pqrUbicacion: interna; pasa a pública en la próxima regeneración */ _pqrUbicacion(c.plan.ubicacion) });
-  const lineas = vcLineas(f.carrito, c.vendibles).lineas;
-  const base = { lineas: lineas, entrega: entrega, cierre: f.cierre, cambio: false, aviso: null, cancelarCobro: false };
-  const abierto = c.cobro.modo === 'real' && (c.cobro.pendiente || c.ficha.qrHastaMs > c.ahora);
-  const cambioConQr = abierto && !vcMismoCarrito(wlConNombres(f.qrCarrito, c.vendibles), lineas);
-  if (cambioConQr && c.cancelo === false) return Object.assign(base, { tipo: 'derivar', motivo: 'no_cancelo', aviso: null, cancelarCobro: true });
-  const cerrado = f.cierre && lineas.length ? wlCerrar(c, base, abierto, cambioConQr) : null;
-  if (cerrado) return cerrado;
-  return { tipo: 'ubicacion', aviso: null, entrega: entrega, patch: { entrega: entrega } };
-}
-
-// Los datos de factura tras el pago: UN aviso a nuestra encargada con la razón social y el NIT (lo único que los lleva) y la ficha pasa a «dada» (sin los datos).
-function wlResolverFactura(c) {
-  const p = c.plan;
-  const up = c.ficha.ultimoPedido || { codigo: '', ref: '', ms: 0, factura: 'pedida' };
-  // «Sin factura»: 0 avisos extra. La encargada ya recibió, en el aviso del pedido, «S/N - NIT 0» como valor por defecto (MD 27 y 85); si el cliente envía datos llegan en el segundo aviso.
-  if (p.tipo === 'factura_sin') return { tipo: 'factura_sin', aviso: null, patch: { ultimoPedido: Object.assign({}, up, { factura: 'sin' }) } };
-  if (p.tipo === 'factura_pedir') return { tipo: 'factura_pedir', aviso: null };
-  const razon = cbLinea(p.razonSocial, 80);
-  const nit = /^\d{5,15}$/.test(String(p.nit || '')) ? String(p.nit) : '';
-  if (!nit) return { tipo: 'factura_pedir', aviso: null };
-  return { tipo: 'factura_datos', motivo: 'factura_datos', aviso: { tipo: 'factura', clave: 'factura', codigo: up.codigo, ref: up.ref, razonSocial: razon, nit: nit, repetido: false }, patch: { ultimoPedido: Object.assign({}, up, { factura: 'dada' }) } };
-}
 
 // La decisión del turno. `c` viene de `wlContexto()` (+ `modeloResp` y `cancelo`, que completa cada nodo). Devuelve { tipo, ... } con `aviso` (o null) y, cuando cambia la ficha, `patch`.
 function wlResolver(c) {
@@ -862,41 +336,4 @@ function wlResolver(c) {
   if (p.tipo === 'carrito') return wlResolverCarrito(c);
   if (p.tipo === 'factura_datos' || p.tipo === 'factura_sin' || p.tipo === 'factura_pedir') return wlResolverFactura(c);
   return Object.assign({ aviso: null }, p);
-}
-
-// =============================================================================
-// miniCRM (módulo `crm`): del turno ya resuelto al PROSPECTO de la planilla. Función pura, vocabulario CERRADO: el texto libre del cliente, las líneas, los montos, la dirección, el NIT y la CI no pasan.
-// El nombre es solo el del perfil de WhatsApp (letras, espacios, apóstrofo y guion). Las señales son HECHOS del flujo:
-//   inicioCompra     el flujo emitió un QR de cobro REAL en este turno, llegó un comprobante resuelto (no ilegible, por reintentar ni ya cotejado) o la ficha vigente ya tenía un pedido o un comprobante;
-//   pidioLlamada     pidió hablar con una persona (derivación `quiere_hablar`);
-//   llegoPorAnuncio  el mensaje trae la referencia de un anuncio.
-// Mensajes: ninguno (0 por conversación).
-// d = { from, tipo (el tipo de plan resuelto), plan (la decisión de `wlResolver`), fichaAntes, anuncio (bool), avisoSalio (bool), nombrePerfil, ahoraMs }
-// =============================================================================
-function wlProspectoCrm(d) {
-  const x = d && typeof d === 'object' ? d : {};
-  const plan = x.plan && typeof x.plan === 'object' ? x.plan : {};
-  const antes = x.fichaAntes && typeof x.fichaAntes === 'object' ? x.fichaAntes : {};
-  const tipo = String(x.tipo || '');
-  const motivo = String(plan.motivo || '');
-  const resultado = String(plan.resultado || '');
-  const comprobanteResuelto = tipo === 'comprobante' && resultado !== 'ilegible' && resultado !== 'reintentar' && resultado !== 'ya_cotejado';
-  const previo = antes.pedidos > 0 || antes.comprobanteMs > 0;
-  const inicioCompra = tipo === 'qr' || comprobanteResuelto || previo;
-  const pidioLlamada = tipo === 'derivar' && motivo === 'quiere_hablar';
-  const senales = { inicioCompra: inicioCompra === true, pidioLlamada: pidioLlamada === true, llegoPorAnuncio: x.anuncio === true };
-  let quePidio = '';
-  if (tipo === 'qr' || tipo === 'pedido_sin_cobro' || tipo === 'pedir_ubicacion') quePidio = 'Compra';
-  else if (comprobanteResuelto || (tipo === 'derivar' && (motivo === 'comprobante_sin_cotejo' || motivo === 'comprobante_en_revision' || motivo === 'comprobante_ya_visto'))) quePidio = 'Comprobante de pago';
-  else if (pidioLlamada) quePidio = 'Hablar con una persona';
-  else if (tipo === 'derivar' && motivo === 'corporativo') quePidio = 'Pedido corporativo o por volumen';
-  else if (tipo === 'derivar' && motivo === 'factura') quePidio = 'Factura';
-  else if (tipo === 'derivar') quePidio = 'Consulta para recepción';
-  else if (tipo === 'factura_datos' || tipo === 'factura_sin' || tipo === 'factura_pedir' || tipo === 'factura_al_confirmar') quePidio = 'Factura';
-  else if (tipo === 'modelo' || tipo === 'anuncio' || tipo === 'anuncio_meta' || tipo === 'imagen_piezas') quePidio = 'Consulta de catálogo';
-  const perfil = String(x.nombrePerfil === undefined || x.nombrePerfil === null ? '' : x.nombrePerfil).slice(0, 60).replace(/[^\p{L} '’-]/gu, '').replace(/\s{2,}/g, ' ').trim().replace(/^[-'’ ]+/, '');
-  const p = { telefono: String(x.from === undefined || x.from === null ? '' : x.from).replace(/\D/g, ''), nombre: perfil, nombreDePerfil: true, anuncio: x.anuncio === true, senales: senales, ultimaInteraccionMs: Number(x.ahoraMs) };
-  if (quePidio !== '') p.quePidio = quePidio;
-  if (x.avisoSalio === true && tipo === 'derivar') p.derivacion = pidioLlamada ? 'Pidió hablar con una persona' : 'Consulta para recepción';
-  return p;
 }

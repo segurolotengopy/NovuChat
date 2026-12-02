@@ -1,0 +1,126 @@
+/**
+ * MÓDULO COBROS · EL COBRO DEL PANEL Y EL COMPROBANTE (`cobros/panel-de-cobro-y-comprobante.js`; Etapa 5 de la migración de la venta digital, 02/12/2026).
+ * Un comercio INVENTADO (prefijo de pedido «XYZ»). P1 (decisión de Andres, 02/12/2026): un comprobante que NO coincide se trata IGUAL que antes: se le pide otro y, al tercer intento, el servidor lo pasa a revisión y se pasa con la encargada;
+ * solo el texto es dato. Prohibición dura (cobro REAL): nunca «pago acreditado», «pago verificado» ni «recibimos tu pago». Mensajes por conversación: 0.
+ */
+import { runInNewContext } from 'node:vm';
+import { describe, expect, it } from 'vitest';
+import { leerFuentes } from '../../core/fuente-vm';
+
+type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Fn = (...a: any[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
+const NODOS: Record<string, J> = {};
+const PRELUDIO = `
+function cnNodo(n) { return Object.prototype.hasOwnProperty.call(__NODOS__, n); }
+function cnPrimero(n) { return __NODOS__[n] === undefined ? null : __NODOS__[n]; }
+`;
+const M = runInNewContext(`${PRELUDIO}\n${leerFuentes(['Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/venta-digital/diferencias.js', 'Flujos/src/modulos/venta-digital/carrito.js', 'Flujos/src/modulos/pedidos/comprobante-diferencias-opciones.js',
+  'Flujos/src/modulos/pedidos/entrega.js', 'Flujos/src/modulos/cobros/panel-de-cobro-y-comprobante.js'])}\n({ pnlPanelDe, pnlMediaId, pnlCobro, pnlCobroCerrado, pnlCodigoPedido, pnlCrearComprobante });`, Object.assign(Object.create(null), { __NODOS__: NODOS })) as Record<string, Fn>;
+
+const frases: J = {
+  pedidoConfirmado: 'Pedido confirmado{CODIGO}.', comprobanteCoincide: 'Su comprobante llegó y los datos coinciden con su pedido.', comprobanteCoincideConTotal: 'Su comprobante llegó y los datos coinciden con su pedido por {TOTAL}.',
+  derivacionSalio: '{INTRO} Pasamos {QUE} a nuestra encargada.', derivacionNoSalio: '{INTRO} No pudimos avisar a nuestra encargada.', queSuPedido: 'su pedido',
+  comprobanteReintentar: 'Revisamos su comprobante y hay {DIFERENCIAS}.\n\nEnvíenos el comprobante correcto, por favor.', unaDiferencia: 'una diferencia', unaDiferenciaCon: 'una diferencia: {DIFERENCIA}',
+  diferenciaDeMontos: 'su comprobante dice {LEIDO} y su pedido es {ESPERADO}', montoNoCoincideCon: 'el monto no coincide con {ESPERADO}', montoNoCoincide: 'el monto no coincide',
+};
+const rellenar = (p: string, v: J = {}): string => p.replace(/\{([A-Z]+)\}/g, (_, k: string) => String(v[k]));
+const frase = (k: string, v?: J): string => rellenar(String(frases[k]), v);
+const textoFijo = (k: string): string => `fijo:${k}`;
+const textoDerivacion = (m: string, s: unknown): string => `derivar:${m}:${String(s)}`;
+const consulta = (c: J, clave: string): J => ({ tipo: 'consulta', clave, motivo: clave, mensaje: '', repetido: false });
+const conNombres = (l: J[], v: J[]): J[] => l.map((x) => ({ ...x, nombre: (v.find((y) => y['id'] === x['id']) ?? { nombre: x['id'] })['nombre'] }));
+const crear = (usted: unknown = true): J => M['pnlCrearComprobante']!({ frase, textoFijo, textoDerivacion, prefijo: () => 'XYZ', avisoConsulta: consulta, conNombres, ventanaConsultaMs: 1_800_000, fueraDeHorario: () => false, opciones: () => ({ usted }) });
+const cuerpoCotejo = (b: J): J => ({ statusCode: 200, body: b });
+const contexto = (): J => ({
+  ficha: { qrCarrito: [{ id: 'manta-01', cantidad: 2, precioCentavos: 10000, detalle: '' }], entrega: { modo: 'Recojo en tienda' }, avisoComprobanteMs: 0 },
+  vendibles: [{ id: 'manta-01', nombre: 'Manta uno' }], cobro: { modo: 'real', monto: 200, pedidoRef: 'wa_r1', pendiente: true }, ahora: 5_000_000, base: {},
+});
+const correr = (cotejo: J | null, extra: J = {}): J => {
+  for (const k of Object.keys(NODOS)) delete NODOS[k];
+  if (cotejo) NODOS['Cotejar en el servidor'] = cotejo;
+  Object.assign(NODOS, extra);
+  return crear()['resolverComprobante'](contexto());
+};
+
+describe('el cobro del panel', () => {
+  it('el cobro es REAL solo con el servidor diciéndolo y un id de medio válido; el QR nunca viaja como dirección', () => {
+    const panel = (cobro: J, venta: J): J => M['pnlPanelDe']!({ statusCode: 200, body: JSON.stringify({ tenantId: 't', cobroReal: { activo: true }, cobro: { qr: { url: 'https://x.test/qr.png' }, ...cobro }, venta }) });
+    const real = M['pnlCobro']!(panel({ pendiente: true, monto: 200, pedido: 'wa_r1', vencidoHaceMin: 3.7 }, { mediaIdQr: 'MEDIA12345' }));
+    expect(real).toMatchObject({ modo: 'real', mediaId: 'MEDIA12345', pendiente: true, monto: 200, pedidoRef: 'wa_r1', vencidoHaceMin: 3 });
+    expect(M['pnlCobro']!(panel({}, { mediaIdQr: 'MEDIA12345' }))).toMatchObject({ modo: 'real', pendiente: false, monto: null, vencidoHaceMin: null });
+    // NEGADO: sin id de medio válido, sin consola o con otro estado, no hay cobro
+    for (const malo of ['', 'a b', 'x', 'https://x.test/qr.png', 7]) expect(M['pnlCobro']!(panel({}, { mediaIdQr: malo })), String(malo)).toMatchObject({ modo: 'ninguno', mediaId: '' });
+    expect(M['pnlPanelDe']!({ statusCode: 500, body: '{}' })).toEqual({ ok: false, cuerpo: {} });
+    expect(M['pnlPanelDe']!({ statusCode: 200, body: 'no es json' })['ok']).toBe(false);
+    expect(M['pnlCobro']!({ ok: false, cuerpo: {} })).toMatchObject({ modo: 'ninguno' });
+    expect(M['pnlMediaId']!('MEDIA12345')).toBe('MEDIA12345');
+  });
+  it('el cobro cerrado: 200 y sin la marca de servicio cortado; el código del pedido, solo con la forma exacta del prefijo del comercio', () => {
+    expect(M['pnlCobroCerrado']!({ statusCode: 200, body: {} })).toBe(true);
+    expect(M['pnlCobroCerrado']!({ statusCode: 200, body: { servicio: { estado: 'cortado' } } })).toBe(false);
+    expect(M['pnlCobroCerrado']!({ statusCode: 409, body: {} })).toBe(false);
+    expect(M['pnlCodigoPedido']!('XYZ-261005-001', 'XYZ')).toBe('XYZ-261005-001');
+    for (const malo of ['WAL-261005-001', 'XYZ-26100-001', 'xyz-261005-001', 'XYZ-261005-0012', 7, undefined]) expect(M['pnlCodigoPedido']!(malo, 'XYZ'), String(malo)).toBe('');
+  });
+});
+
+describe('P1 · el texto del comprobante: el que no coincide pide otro y no deriva', () => {
+  const C = crear();
+  it('coincide: «Pedido confirmado» con el código del servidor, el aviso a la encargada y el pedido de la factura; sin acreditar nada', () => {
+    const t = C['textoComprobante']('cuadra', '', 'Bs 200', true, { codigo: 'XYZ-261005-001', fueraDeHorario: true });
+    expect(t).toBe('Pedido confirmado XYZ-261005-001. Su comprobante llegó y los datos coinciden con su pedido por Bs 200. Pasamos su pedido a nuestra encargada. fijo:fueraDeHorario\n\nfijo:pideFactura');
+    expect(C['textoComprobante']('cuadra', '', '', false, {})).toBe('Pedido confirmado. Su comprobante llegó y los datos coinciden con su pedido. No pudimos avisar a nuestra encargada.\n\nfijo:pideFactura');
+    expect(C['textoComprobante']('cuadra', '', '', true, { codigo: 'WAL-261005-001' })).toMatch(/^Pedido confirmado\. /); // un código con otro prefijo no se copia
+    for (const r of ['cuadra', 'reintentar', 'ilegible', 'ya_cotejado', 'sin_cotejo']) for (const s of [true, false, 'repetido']) expect(C['textoComprobante'](r, 'el monto no coincide', 'Bs 200', s, {}), `${r}/${s}`).not.toMatch(/acreditad|verificad|recibimos tu pago|recibimos su pago/i);
+  });
+  it('no coincide: nombra la diferencia y pide el comprobante correcto; NUNCA pasa a la encargada por esta vía (eso lo hace el servidor al tercer intento)', () => {
+    expect(C['textoComprobante']('reintentar', 'el monto no coincide', '', true, {})).toBe('Revisamos su comprobante y hay una diferencia: el monto no coincide.\n\nEnvíenos el comprobante correcto, por favor.');
+    expect(C['textoComprobante']('reintentar', '', '', true, {})).toMatch(/hay una diferencia\./);
+    expect(C['textoComprobante']('reintentar', ['la cuenta', 'el monto'], '', true, {})).toMatch(/la cuenta y el monto/);
+    expect(C['textoComprobante']('reintentar', 'el monto no coincide', '', true, {})).not.toMatch(/encargada/);
+    expect(C['textoComprobante']('ilegible', '', '', true, {})).toBe('fijo:comprobanteIlegible');
+    expect(C['textoComprobante']('ya_cotejado', '', '', true, {})).toBe('derivar:comprobante_ya_visto:repetido');
+    expect(C['textoComprobante']('sin_cotejo', '', '', false, {})).toBe('derivar:comprobante_sin_cotejo:false');
+  });
+});
+
+describe('P1 · la decisión del turno de un comprobante', () => {
+  it('válido: el pedido se confirma, queda el código y la ficha se limpia; el aviso lleva «llegó y los datos coinciden»', () => {
+    const d = correr(cuerpoCotejo({ estado: 'valido', importe: 200, avisarComercio: true, codigoPedido: 'XYZ-261005-001' }), { 'Interpretar lectura': { bancoOrigen: 'Banco Uno', transaccion: 'OP-1' } });
+    expect(d).toMatchObject({ tipo: 'comprobante', resultado: 'cuadra', codigo: 'XYZ-261005-001', totalTexto: expect.stringMatching(/200/) });
+    expect(d['aviso']).toMatchObject({ tipo: 'pedido', cotejo: 'llegó y los datos coinciden', banco: 'Banco Uno', operacion: 'OP-1', codigo: 'XYZ-261005-001' });
+    expect(d['patch']).toMatchObject({ comprobanteMs: 5_000_000, carrito: [], cierre: false, ultimoPedido: { codigo: 'XYZ-261005-001', factura: 'pedida' } });
+  });
+  it('NO coincide (1.º y 2.º intento): se pide otro, SIN aviso y SIN tocar la ficha; el monto lleva los dos números y está en usted', () => {
+    const d = correr(cuerpoCotejo({ estado: 'reintentar', motivo: 'monto_distinto', importe: 200, montoLeido: 150, montoEsperado: 200 }));
+    expect(d).toMatchObject({ tipo: 'comprobante_pedir', resultado: 'reintentar', aviso: null, patch: {} });
+    expect(d['diferencia']).toMatch(/Bs 150/);
+    expect(d['diferencia']).toMatch(/Bs 200/);
+    const otra = correr(cuerpoCotejo({ estado: 'reintentar', motivo: 'fecha_anterior', importe: 200 }));
+    expect(otra).toMatchObject({ tipo: 'comprobante_pedir', aviso: null });
+    expect(otra['diferencia']).not.toMatch(/\btu\b|\btus\b/);
+  });
+  it('NO coincide, la opción `usted` apagada: las diferencias quedan como las dice el servidor, en «tú» (la opción es DATO del comercio)', () => {
+    NODOS['Cotejar en el servidor'] = cuerpoCotejo({ estado: 'reintentar', motivo: 'fecha_anterior', importe: 200 });
+    const tu = M['pnlCrearComprobante']!({ frase, textoFijo, textoDerivacion, prefijo: () => 'XYZ', avisoConsulta: consulta, conNombres, ventanaConsultaMs: 1_800_000, fueraDeHorario: () => false, opciones: () => ({ usted: false }) })['resolverComprobante'](contexto());
+    const usted = correr(cuerpoCotejo({ estado: 'reintentar', motivo: 'fecha_anterior', importe: 200 }));
+    expect(String(tu['diferencia'])).toMatch(/\btu\b|\btus\b/);
+    expect(String(usted['diferencia'])).not.toMatch(/\btu\b|\btus\b/);
+  });
+  it('tercer intento: el servidor lo pasa a revisión y ENTONCES se pasa con la encargada, con aviso y botón; nunca «verificado»', () => {
+    const d = correr(cuerpoCotejo({ estado: 'en_revision', importe: 200, avisarComercio: true }));
+    expect(d).toMatchObject({ tipo: 'derivar', motivo: 'comprobante_en_revision' });
+    expect(d['aviso']).toMatchObject({ tipo: 'pedido', cotejo: 'monto distinto al del pedido tras varios intentos, revisar', factura: '—' });
+    expect(d['patch']).toMatchObject({ comprobanteMs: 5_000_000, carrito: [] });
+  });
+  it('ilegible, ya visto y sin cotejo: cada uno por su camino; sin respuesta del servidor, «sin cotejo»', () => {
+    expect(correr(cuerpoCotejo({ estado: 'reintentar', motivo: 'falta_monto', importe: 200 }))).toMatchObject({ tipo: 'comprobante_pedir', resultado: 'ilegible' });
+    expect(correr(cuerpoCotejo({ estado: 'valido', importe: 200, repetido: true }))).toMatchObject({ tipo: 'derivar', motivo: 'comprobante_ya_visto', patch: {} });
+    expect(correr(null)).toMatchObject({ tipo: 'derivar', motivo: 'comprobante_sin_cotejo' });
+    expect(correr(cuerpoCotejo({ estado: 'valido', importe: 200, avisarComercio: false }))['tipo']).toBe('derivar');
+  });
+  it('NEGADO: sin la opción `usted` (o con un valor que no es verdadero ni falso) falla en voz alta', () => {
+    NODOS['Cotejar en el servidor'] = cuerpoCotejo({ estado: 'reintentar', motivo: 'fecha_anterior', importe: 200 });
+    for (const mala of [null, 'si', 1]) expect(() => crear(mala)['resolverComprobante'](contexto()), String(mala)).toThrow(/comprobanteDiferencias\.usted/);
+  });
+});
