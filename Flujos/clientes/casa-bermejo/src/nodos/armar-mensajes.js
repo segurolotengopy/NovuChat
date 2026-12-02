@@ -34,7 +34,7 @@ const avisoPlaneado = av.planeado === true;
 const avisoEnviado = avisoPlaneado && (cnTodos('Enviar aviso').some(entregado) || (prueba && cfg.enviarDeVerdad !== true));
 const salio = avisoEnviado ? true : (av.repetido === true ? 'repetido' : false);
 
-// El tratamiento es dato del comercio: con «usted», todo texto fijo del flujo sale en usted (`bmAUsted`).
+// El tratamiento es dato del comercio: con «usted», todo texto fijo del flujo sale en usted (`utAUsted`).
 const usted = base.tratamiento === 'usted';
 const texto = (cuerpo, extra) => { const x = bmSeguro(cuerpo, usted); return cmMensaje('cliente', cmTexto(x), x, x, Object.assign({ tipoReporte: 'text' }, extra || {})); };
 // El botón de recepción: el contacto designado del comercio (o el número de recepción de la consola).
@@ -61,7 +61,7 @@ const textoConEnlace = (cuerpo) => {
 // Una lista interactiva (cuerpo ≤1024, SIN enlace: WhatsApp no junta lista y botón) con el texto con viñetas como respaldo. El botón «Ver catálogo» va en un SEGUNDO mensaje (`conBotonAparte`).
 const listaSola = (cuerpo, boton, titulo, filas, respaldoExtra) => {
   const cuerpoL = bmSeguro(cuerpo, usted).slice(0, 1024).trimEnd();
-  const extraL = respaldoExtra ? (usted ? bmAUsted(respaldoExtra) : respaldoExtra) : '';   // el respaldo (pieza común, en tuteo) también sale en el tratamiento del comercio
+  const extraL = respaldoExtra ? (usted ? utAUsted(respaldoExtra) : respaldoExtra) : '';   // el respaldo (pieza común, en tuteo) también sale en el tratamiento del comercio
   return cmMensaje('cliente', cmLista(cuerpoL, boton, titulo, filas), cuerpoL, cuerpoL + (extraL ? '\n\n' + extraL : ''), { tipoReporte: 'interactive', conBoton: true });
 };
 // DECISIÓN DE ANDRES (27/11/2026, «Botón en otro mensaje»): cuando sale una LISTA interactiva del catálogo, después va un SEGUNDO mensaje con el botón «Ver catálogo» (cta_url, pieza común `cwMensajeBotonCatalogo`; lista primero, botón después: el nodo de envío recorre los ítems en orden).
@@ -263,7 +263,7 @@ if (puerta.ruta === 'sigue') {
       msgs = [cmMensaje('cliente', cmBotones(cuerpoCf, [cfBoton(d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '', precioCentavos: l.precioCentavos })), bmEntregaDeFicha(d.entrega), fichaAntes.pedidos), { id: BM_ID_CORREGIR, title: BM_TITULO_CORREGIR }]), reportado, cuerpoCf, { tipoReporte: 'interactive', conBoton: true })];
     } else if (d.botonesEntrega === true && bmBotonesDeEntrega(c.modos).length > 0) {
       // Lo único que falta es el modo de entrega: el MISMO mensaje lleva «Recojo en tienda» y «Envío» (0 mensajes más); tocar uno lo anota sin modelo. Si el texto no pregunta por la entrega, la pregunta la agrega el código.
-      const pregunta = /\b(recib|entrega|retir|recoj|envi)/.test(bmNorm(d.texto)) ? '' : '¿Cómo prefieres recibir tu pedido?';
+      const pregunta = /\b(recib|entrega|retir|recoj|envi)/.test(vcNorm(d.texto)) ? '' : '¿Cómo prefieres recibir tu pedido?';
       const cuerpoBe = bmSeguro(pregunta === '' ? cuerpoModelo : (cuerpoModelo.length > 1024 - pregunta.length - 2 ? cuerpoModelo.slice(0, Math.max(0, 1024 - pregunta.length - 3)).trimEnd() + '…' : cuerpoModelo) + '\n\n' + pregunta, usted);
       msgs = [cmMensaje('cliente', cmBotones(cuerpoBe, bmBotonesDeEntrega(c.modos)), cuerpoBe, cuerpoBe, { tipoReporte: 'interactive', conBoton: true })];
     } else if (bmInteractivoDePide(d.pide, d.entrega) !== null) {
@@ -476,7 +476,7 @@ if (puerta.ruta === 'sigue') {
 // o una página (el código cumple lo que el texto dice), también con un pedido o un QR en curso. Un texto que no cabe en el cuerpo del botón lleva la dirección en una línea al final. Sin enlace del comercio, nada lo promete.
 if (puerta.ruta === 'sigue' && msgs.length === 1 && enlaceCat !== '' && msgs[0] && msgs[0].payload && msgs[0].payload.type === 'text' && String(msgs[0].texto).indexOf(enlaceCat) < 0) {
   const esSaludo = fichaAntes.saludado !== true && ['modelo', 'cortes', 'anuncio'].indexOf(tipoDePlan) >= 0;
-  const mencionaEnlace = tipoDePlan === 'modelo' && BM_PROMETE_ENLACE.test(bmNorm(d.texto));
+  const mencionaEnlace = tipoDePlan === 'modelo' && BM_PROMETE_ENLACE.test(vcNorm(d.texto));
   if (esSaludo || mencionaEnlace) {
     if (cwConBotonCatalogo(msgs[0], enlaceCat)) nuevos.catalogoOfrecido = true;
     else {

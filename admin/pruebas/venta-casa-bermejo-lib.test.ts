@@ -19,8 +19,8 @@ const RUTAS = [
 ].map((r) => join(FLUJOS, r));
 const NOMBRES = [
   'CN_TENANT', 'bmFichaVigente', 'bmFichaBase', 'bmModos', 'bmCatalogo', 'bmRespuestaHttp', 'bmResolver', 'bmSeguro', 'bmTextoDerivacion', 'bmTextoComprobante', 'bmMezclarEntrega', 'bmEntregaCompleta', 'bmQuierePagar',
-  'bmPideIdentidad', 'bmCorporativo', 'bmPideFactura', 'bmQuiereHablar', 'bmNorm', 'bmDerivar', 'bmIdPedido', 'bmCobro', 'BM_PROMPT_VOZ', 'BM_TEXTO_IDENTIDAD', 'bmCuerpoModelo',
-  'BM_TEXTO_MODELO_SIN_REDACCION', 'bmPreguntaFija', 'bmEnlaceCatalogo', 'bmModoDeBoton', 'bmBotonesDeEntrega', 'bmOfreceBotonesDeEntrega', 'bmPideAlias', 'bmTextoDeEstado', 'cdTextoComprobanteConDiferencias', 'cdDiferenciaParaElTexto', 'BM_TEXTO_CORTES', 'BM_INTROS', 'bmLimitarEmojis', 'bmMontosValidos', 'bmRedaccion', 'bmEntregaFalta', 'bmDatosTienda', 'bmParaMemoria', 'bmAUsted', 'bmCoincidencias', 'bmDireccionPedido', 'bmEsRetiro', 'bmEsEnvio', 'bmFormatearMontos', 'bmTextoDeCoincidencias', 'bmConPrecios', 'bmFijarPieza', 'bmEntregaDeTurno', 'bmMontosDelSitioDifieren', 'BM_TEXTO_PRECIOS_DISTINTOS', 'vcTotalCentavos', 'bmEnmascararDocumento', 'bmEsConsulta', 'bmPideHorario', 'bmPreguntaDeTienda', 'bmTiendaTieneDato', 'bmRespuestaDeTienda', 'bmDatosResumen', 'bmLineasDelSitio', 'bmAgregarPorOrden', 'bmPideDescuento', 'bmTextoDeEstado', 'BM_TEXTO_IDENTIDAD', 'BM_TEXTO_AUDIO_LARGO', 'BM_TEXTO_AUDIO_NO_ENTENDIDO', 'BM_TEXTO_ARCHIVO_PESADO', 'BM_TEXTO_ARCHIVO_NO_ABIERTO', 'BM_TEXTO_IMAGEN', 'BM_TEXTO_COMPROBANTE_ILEGIBLE',
+  'bmPideIdentidad', 'bmCorporativo', 'bmPideFactura', 'bmQuiereHablar', 'vcNorm', 'bmDerivar', 'bmIdPedido', 'bmCobro', 'BM_PROMPT_VOZ', 'BM_TEXTO_IDENTIDAD', 'bmCuerpoModelo',
+  'BM_TEXTO_MODELO_SIN_REDACCION', 'bmPreguntaFija', 'bmEnlaceCatalogo', 'bmModoDeBoton', 'bmBotonesDeEntrega', 'bmOfreceBotonesDeEntrega', 'bmPideAlias', 'bmTextoDeEstado', 'cdTextoComprobanteConDiferencias', 'cdDiferenciaParaElTexto', 'BM_TEXTO_CORTES', 'BM_INTROS', 'utLimitarEmojis', 'mtMontosValidos', 'bmRedaccion', 'bmEntregaFalta', 'bmDatosTienda', 'bmParaMemoria', 'utAUsted', 'bmCoincidencias', 'bmDireccionPedido', 'bmEsRetiro', 'bmEsEnvio', 'mtFormatearMontos', 'bmTextoDeCoincidencias', 'mtConPrecios', 'bmFijarPieza', 'bmEntregaDeTurno', 'bmMontosDelSitioDifieren', 'BM_TEXTO_PRECIOS_DISTINTOS', 'vcTotalCentavos', 'bmEnmascararDocumento', 'bmEsConsulta', 'bmPideHorario', 'bmPreguntaDeTienda', 'bmTiendaTieneDato', 'bmRespuestaDeTienda', 'bmDatosResumen', 'bmLineasDelSitio', 'bmAgregarPorOrden', 'bmPideDescuento', 'bmTextoDeEstado', 'BM_TEXTO_IDENTIDAD', 'BM_TEXTO_AUDIO_LARGO', 'BM_TEXTO_AUDIO_NO_ENTENDIDO', 'BM_TEXTO_ARCHIVO_PESADO', 'BM_TEXTO_ARCHIVO_NO_ABIERTO', 'BM_TEXTO_IMAGEN', 'BM_TEXTO_COMPROBANTE_ILEGIBLE',
   'BM_CLAVE_ALERTAS', 'BM_VENTANA_ALERTA_CATALOGO_MS', 'BM_ALERTAS_CATALOGO', 'bmAlertasDe', 'bmAlertaCatalogoLibre', 'bmAnotarAlerta', 'cePase', 'avLimpio',
   // UBICACIÓN DE LA TIENDA (25/11/2026)
   'bmMapaTienda', 'bmUbicacionTienda', 'bmPideUbicacion', 'bmTiendaDelCatalogo', 'bmTextoDeTienda',
@@ -179,11 +179,11 @@ describe('endurecimiento de la revisión de seguridad (B3b)', () => {
     expect(a).not.toContain('70000001');
   });
   it('NEGADO: una pregunta sobre pagar no es una orden de pagar', () => {
-    for (const t of ['¿cómo puedo pagar?', '¿se puede pagar con tarjeta?', '¿qué métodos de pago aceptan?', '¿aceptan pagos por QR?']) expect(b('bmQuierePagar')(b('bmNorm')(t))).toBe(false);
+    for (const t of ['¿cómo puedo pagar?', '¿se puede pagar con tarjeta?', '¿qué métodos de pago aceptan?', '¿aceptan pagos por QR?']) expect(b('bmQuierePagar')(b('vcNorm')(t))).toBe(false);
   });
   it('NEGADO: «¿cómo funciona el QR?» no es una orden de pagar; «mándame el QR» sí', () => {
-    expect(b('bmQuierePagar')(b('bmNorm')('¿cómo funciona el QR?'))).toBe(false);
-    expect(b('bmQuierePagar')(b('bmNorm')('mándame el QR'))).toBe(true);
+    expect(b('bmQuierePagar')(b('vcNorm')('¿cómo funciona el QR?'))).toBe(false);
+    expect(b('bmQuierePagar')(b('vcNorm')('mándame el QR'))).toBe(true);
   });
   it('NEGADO: el aviso al comercio y la memoria no llevan números largos del cliente', () => {
     const r = b('bmResolver')(ctx({ plan: { tipo: 'derivar', motivo: 'factura', textoCliente: 'mi NIT es 1234' + '56789012 por favor' } }));
@@ -215,7 +215,7 @@ describe('un QR abierto no se cancela sin motivo', () => {
 });
 
 describe('intenciones decididas por código', () => {
-  const n = (t: string) => b('bmNorm')(t);
+  const n = (t: string) => b('vcNorm')(t);
   it('pagar es una orden; no querer pagar no lo es', () => {
     for (const t of ['quiero pagar', 'dame el QR', 'confirmo mi pedido', 'me lo llevo']) expect(b('bmQuierePagar')(n(t))).toBe(true);
     for (const t of ['todavía no quiero pagar', 'hola', 'confirmo que es para La Paz']) expect(b('bmQuierePagar')(n(t))).toBe(false);
@@ -438,7 +438,7 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
       expect(b('bmSeguro')(t, true)).not.toMatch(TU);
     }
     expect(b('bmSeguro')('Cuéntame qué buscas', undefined)).toBe('Cuéntame qué buscas');
-    expect(b('bmAUsted')('Gracias por tu paciencia. Escríbele directo con el botón.')).toBe('Gracias por su paciencia. Escríbale directo con el botón.');
+    expect(b('utAUsted')('Gracias por tu paciencia. Escríbele directo con el botón.')).toBe('Gracias por su paciencia. Escríbale directo con el botón.');
   });
   it('el modelo ve las piezas que el cliente nombra (en TODO el catálogo) y, si no hay ninguna, se lo dice: nada de negar una pieza que existe ni de inventar una que no', () => {
     const cat = catalogo([
@@ -455,8 +455,8 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
   });
   it('los precios del modelo salen con el formato del sistema («Bs 3.410», «ARS 510.000»); un monto que no es de una pieza no se toca', () => {
     const v = [{ id: 'a', nombre: 'A', precioCentavos: 341000, moneda: 'BOB' }, { id: 'b', nombre: 'B', precioCentavos: 51000000, moneda: 'ARS' }];
-    expect(b('bmFormatearMontos')('El aire a 3410 Bs y el otro a 510000 ARS.', v)).toBe('El aire a Bs 3.410 y el otro a ARS 510.000.');
-    expect(b('bmFormatearMontos')('Cuesta 77 Bs.', v)).toBe('Cuesta 77 Bs.');
+    expect(b('mtFormatearMontos')('El aire a 3410 Bs y el otro a 510000 ARS.', v)).toBe('El aire a Bs 3.410 y el otro a ARS 510.000.');
+    expect(b('mtFormatearMontos')('Cuesta 77 Bs.', v)).toBe('Cuesta 77 Bs.');
   });
   it('«¿dónde queda y a qué hora atienden?»: el prompt lleva lo que el comercio declaró y, si falta, dice que no está cargado y manda a recepción (nada inventado)', () => {
     const P = (baseDatos: Record<string, string>) => b('bmCuerpoModelo')(ctx({ base: { ...base, ...baseDatos }, plan: { tipo: 'modelo', textoCliente: 'dónde queda la tienda' } })).systemInstruction.parts[0].text as string;
@@ -490,14 +490,14 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
     expect(b('bmTextoDeCoincidencias')('televisor sony', cat.vendibles)).toBe('');
   });
   it('un pedido de descuento lo decide el código: pasa con recepción, sin depender de la redacción del modelo', () => {
-    expect(b('bmPideDescuento')(b('bmNorm')('¿Me pueden hacer un descuento por comprar 5 aires?'))).toBe(true);
-    expect(b('bmPideDescuento')(b('bmNorm')('¿Cuánto cuesta el aire de 12 BTU?'))).toBe(false);
+    expect(b('bmPideDescuento')(b('vcNorm')('¿Me pueden hacer un descuento por comprar 5 aires?'))).toBe(true);
+    expect(b('bmPideDescuento')(b('vcNorm')('¿Cuánto cuesta el aire de 12 BTU?'))).toBe(false);
   });
   it('una lista de piezas SIN precio sale con el precio del catálogo tras cada nombre; las que ya traen precio no se tocan (humo de Silvana, 2.1)', () => {
     const v = [{ id: 'a', nombre: 'REFRIGERADOR TCL F130', precioCentavos: 294000, moneda: 'BOB' }, { id: 'b', nombre: 'REFRIGERADOR TCL F130 XL', precioCentavos: 400000, moneda: 'BOB' }, { id: 'c', nombre: 'AIRE TCL 12 BTU', precioCentavos: 341000, moneda: 'BOB' }];
-    expect(b('bmConPrecios')('Tenemos el REFRIGERADOR TCL F130 y el REFRIGERADOR TCL F130 XL.', v)).toBe('Tenemos el REFRIGERADOR TCL F130 a Bs 2.940 y el REFRIGERADOR TCL F130 XL a Bs 4.000.');
-    expect(b('bmConPrecios')('El AIRE TCL 12 BTU cuesta Bs 3.410.', v)).toBe('El AIRE TCL 12 BTU cuesta Bs 3.410.');
-    expect(b('bmConPrecios')('El AIRE TCL 12 BTU a Bs 3.410 y el REFRIGERADOR TCL F130.', v)).toBe('El AIRE TCL 12 BTU a Bs 3.410 y el REFRIGERADOR TCL F130 a Bs 2.940.');
+    expect(b('mtConPrecios')('Tenemos el REFRIGERADOR TCL F130 y el REFRIGERADOR TCL F130 XL.', v)).toBe('Tenemos el REFRIGERADOR TCL F130 a Bs 2.940 y el REFRIGERADOR TCL F130 XL a Bs 4.000.');
+    expect(b('mtConPrecios')('El AIRE TCL 12 BTU cuesta Bs 3.410.', v)).toBe('El AIRE TCL 12 BTU cuesta Bs 3.410.');
+    expect(b('mtConPrecios')('El AIRE TCL 12 BTU a Bs 3.410 y el REFRIGERADOR TCL F130.', v)).toBe('El AIRE TCL 12 BTU a Bs 3.410 y el REFRIGERADOR TCL F130 a Bs 2.940.');
     const cat = catalogo([item({ id: 'p1', nombre: 'Pieza uno', precio: 120, precioCentavos: 12000 }), item({ id: 'p2', nombre: 'Pieza dos', precio: 50, precioCentavos: 5000 })]);
     const r = b('bmRedaccion')('Tenemos la Pieza uno y la Pieza dos. ¿Cuál le gusta?', 'qué tienen', cat.vendibles);
     expect(r).toBe('Tenemos la Pieza uno a Bs 120 y la Pieza dos a Bs 50. ¿Cuál le gusta?');
@@ -645,8 +645,8 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
         for (const f of ['Mi dirección es Av Corrientes 1234', 'mi direccion es Av Corrientes 1234, CP 1043, Buenos Aires', 'Dirección: Av Corrientes 1234', 'Dirección exacta: Calle Falsa 123', 'La dirección exacta es Av Corrientes 1234', 'Flota Bolívar, donde sale a Tarija', 'mi ubicación es Av Santa Fe 55']) expect(b('bmEsConsulta')(f), f).toBe(false);
         for (const f of ['La dirección de la tienda', 'Necesito la dirección, 4412345', 'Cuál es su dirección', 'dónde queda la tienda', 'donde están ubicados', 'Dónde es', '¿Su dirección?', 'dirección de la tienda por favor']) expect(b('bmEsConsulta')(f), f).toBe(true);
         // y el reconocedor ÚNICO de la tienda no toma como pregunta el dato del cliente
-        expect(b('bmPideUbicacion')(b('bmNorm')('Mi dirección es Av Corrientes 1234'), 'Mi dirección es Av Corrientes 1234')).toBe(false);
-        expect(b('bmPideUbicacion')(b('bmNorm')('La dirección de la tienda'), 'La dirección de la tienda')).toBe(true);
+        expect(b('bmPideUbicacion')(b('vcNorm')('Mi dirección es Av Corrientes 1234'), 'Mi dirección es Av Corrientes 1234')).toBe(false);
+        expect(b('bmPideUbicacion')(b('vcNorm')('La dirección de la tienda'), 'La dirección de la tienda')).toBe(true);
       });
       it('DEJA DE APLICAR (26/11/2026): «Mi dirección es Av Corrientes 1234» ya no captura una dirección (no se pide) y «Flota Bolívar, donde sale a Tarija» ya no captura una flota; no son consulta y no se les inventa un dato', () => {
         const r = b('bmEntregaDeTurno')({ direccion: 'Av Corrientes 1234' }, { modo: 'envío' }, 'Mi dirección es Av Corrientes 1234', ['recojo en tienda', 'envío'], { mercado: 'AR' });
@@ -898,7 +898,7 @@ describe('B2 (24/11/2026): botones de entrega, sin «escribe pagar», alias con 
       expect(b('bmTextoDerivacion')('pedido_ar_alias', true)).toMatch(/toca el botón «Pagar»/);
     });
     it('el texto «pagar» escrito por el cliente SIGUE entendiéndose (no se le pide, pero se lo reconoce)', () => {
-      expect(b('bmQuierePagar')(b('bmNorm')('quiero pagar'))).toBe(true);
+      expect(b('bmQuierePagar')(b('vcNorm')('quiero pagar'))).toBe(true);
     });
     it('el botón «Pagar» de Argentina: solo el id exacto `pedido:alias` pide el alias; un toque con otro id y título «Pagar» NO; el texto sí', () => {
       expect(b('bmPideAlias')('pedido:alias', 'pagar')).toBe(true);
@@ -967,7 +967,7 @@ describe('B2 (24/11/2026): botones de entrega, sin «escribe pagar», alias con 
 // UBICACIÓN DE LA TIENDA (25/11/2026): el dato (dirección, enlace de Maps, horario) y el reconocedor de la pregunta. Pura. Los ejemplos son ficticios.
 describe('ubicación de la tienda: el dato y la pregunta', () => {
   const M = (v: unknown): string => b('bmMapaTienda')({ mapaTienda: v }) as string;
-  const norm = (t: string): string => b('bmNorm')(t) as string;
+  const norm = (t: string): string => b('vcNorm')(t) as string;
   const pide = (t: string): boolean => b('bmPideUbicacion')(norm(t), t) as boolean;
   it('el enlace: solo https a Google Maps, hasta 200 caracteres, sin espacios, controles, credenciales ni puerto; lo demás es «sin dato»', () => {
     for (const ok of ['https://maps.app.goo.gl/AbC123', 'https://goo.gl/maps/AbC123', 'https://www.google.com/maps/place/Ejemplo', 'https://google.com/maps?q=1,2', 'https://maps.google.com/?q=x']) expect(M(ok)).toBe(ok);
@@ -1031,7 +1031,7 @@ describe('ubicación de la tienda: la fuente del catálogo y el texto de un terc
 
 // UBICACIÓN Y HORARIO, UN SOLO RECONOCEDOR (integración de #1113 en #1098, 25/11/2026). Pura. Los ejemplos son ficticios.
 describe('ubicación y horario de la tienda: un solo reconocedor, el dato primero de NovuTienda', () => {
-  const norm = (t: string): string => b('bmNorm')(t) as string;
+  const norm = (t: string): string => b('vcNorm')(t) as string;
   const ubi = (t: string): boolean => b('bmPideUbicacion')(norm(t), t) as boolean;
   const hor = (t: string): boolean => b('bmPideHorario')(norm(t), t) as boolean;
   it('(a) el HORARIO se reconoce por su forma: «horario», «a qué hora abren/cierran», «hasta qué hora atienden», «abren los domingos»', () => {

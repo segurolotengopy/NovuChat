@@ -22,26 +22,19 @@ const BM_MODELO = 'gemini-3.5-flash-lite';
 const BM_TENANT_ID = 'casa-bermejo';
 // El mercado sale del prefijo del remitente (`ceMercadoDePrefijo`: 591 → BO, 54 → AR); otro país no tiene mercado.
 
-// NIEGA_IA (prohibición 4 de CLAUDE.md): ningún texto que ve el cliente puede negar que es una IA. COPIA DECLARADA de la expresión de `rroca-antonio` (`RA_NIEGA_IA`; HUECO en PROPIO.md: no hay fuente común), idéntica salvo el nombre; una prueba de Walisuma la compara con la de Walisuma. Se aplica al texto NORMALIZADO (`bmNorm`).
+// NIEGA_IA (prohibición 4 de CLAUDE.md): ningún texto que ve el cliente puede negar que es una IA. COPIA DECLARADA de la expresión de `rroca-antonio` (`RA_NIEGA_IA`; HUECO en PROPIO.md: no hay fuente común), idéntica salvo el nombre; una prueba de Walisuma la compara con la de Walisuma. Se aplica al texto NORMALIZADO (`vcNorm`).
 const BM_NIEGA_IA = /\bno (?:soy|es|eres|estas hablando con|hablas con)\b[^.!?]{0,20}\b(?:ia|inteligencia|bot|chatbot|robot|maquina|programa|asistente|virtual)\b|\bpersona (?:real|de verdad)\b|\bcarne y hueso\b|\bno (?:contesta|responde|atiende|hay) (?:ningun\w* )?(?:ia|inteligencia|bot|robot|maquina)\b|\bnada de (?:robots?|bots?|maquinas?)\b|\bhumano\b|\bpersonalmente\b|\bconmigo (?:hablas|conversas)\b|\bequipo humano\b|\b(?:soy|es) (?:una )?persona\b|\balguien real\b|\bhuman[oa]s?\b|\b(?:personas?|gente) (?:real(?:es)?|de verdad)\b|\b(?:persona|gente|alguien|humano|equipo|ejecutiv\w*|asesor\w*) (?:real|de verdad)\b|\bde verdad\b[^.!?]{0,20}\b(?:persona|gente|humano)\w*|\bno (?:contesta|responde|atiende|hay|habla) (?:(?:un|una|el|la|ningun\w*) )?(?:ia|inteligencia|bot|chatbot|robot|maquina|programa)\b|\bno es (?:un )?(?:mensaje |chat )?automatic\w*|\b(?:es|soy) (?:una? )?(?:chica|chico|mujer|hombre|senorita|joven)\b/;
 const BM_SALUDO_MINIMO = 'Hola, soy el asistente virtual.';
 
 // Lo que el cliente ve cuando manda algo que este canal no lee (sticker, ubicación, contacto, mensaje no soportado o un medio sin id): texto cortés fijo, sin modelo, una sola invitación y ninguna promesa.
 const BM_TEXTO_CORTES = 'Recibí tu mensaje, pero por este chat solo puedo leer texto, notas de voz, fotos y archivos PDF.\n\nCuéntame por escrito o con una nota de voz en qué te puedo ayudar.';
-// Nombres cortos de las piezas comunes (core/texto/utilidades-de-texto.js y venta-digital/montos-del-texto.js), con los que las pruebas y el flujo las llaman.
-const bmNorm = utNorm;
-const bmAUsted = utAUsted;
-const bmLimitarEmojis = utLimitarEmojis;
-const bmMontosValidos = mtMontosValidos;
-const bmFormatearMontos = mtFormatearMontos;
-const bmConPrecios = mtConPrecios;
 // Un número de otro país NO tiene texto propio (decisión del 20/11/2026): se atiende como Bolivia y la tienda recibe un aviso (`bmResolver`, `otro_pais`).
 
 // Un texto que el flujo escribe por su cuenta pasa por aquí: si cayera en NIEGA_IA o afirmara un pago (`CB_PROHIBIDAS`, de `cobro.js`), sale el mínimo; y todo «asistente virtual» sale con «con IA».
 function bmSeguro(texto, usted) {
   const crudo = String(texto === undefined || texto === null ? '' : texto);
-  const t = usted === true ? bmAUsted(crudo) : crudo;
-  if (BM_NIEGA_IA.test(bmNorm(t))) return ctConIA(BM_SALUDO_MINIMO);
+  const t = usted === true ? utAUsted(crudo) : crudo;
+  if (BM_NIEGA_IA.test(vcNorm(t))) return ctConIA(BM_SALUDO_MINIMO);
   if (CB_PROHIBIDAS.test(cbCanon(t))) return ctConIA(BM_SALUDO_MINIMO);
   // Todo texto del flujo que se presenta como «asistente virtual» dice que es una IA (pieza común `identidad.js`, 0 mensajes).
   return ctConIA(t);
@@ -50,7 +43,7 @@ function bmSeguro(texto, usted) {
 // pero mostrarla dentro del mensaje haría que `bmSeguro` reemplazara el mensaje ENTERO por el saludo mínimo: ahí se muestra un aviso en su lugar.
 function bmNotaMostrable(nota) {
   const t = String(nota === undefined || nota === null ? '' : nota);
-  return !BM_NIEGA_IA.test(bmNorm(t)) && !CB_PROHIBIDAS.test(cbCanon(t));
+  return !BM_NIEGA_IA.test(vcNorm(t)) && !CB_PROHIBIDAS.test(cbCanon(t));
 }
 // Violencia o miedo: no es parte del servicio de este negocio. El gancho existe porque los nodos comunes lo piden; aquí no marca nada.
 function bmEsRiesgo() {
@@ -363,6 +356,6 @@ const CN_TENANT = {
   fichaVigente: bmFichaVigente,
   yaVisto: bmYaVisto,
   lineaCliente: utLineaDeTexto,
-  norm: bmNorm,
+  norm: vcNorm,
   esRiesgo: bmEsRiesgo,
 };

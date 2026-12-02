@@ -1,6 +1,6 @@
 // MÓDULO VENTA-DIGITAL · MONTOS Y NOMBRES EN EL TEXTO DEL MODELO (prefijo `mt`; mudanza sin cambio de comportamiento desde la librería propia de un flujo de venta). Funciones PURAS para incluir byte a byte en un nodo Code de n8n (JS): sin importaciones ni globales de Node, sin retorno de nivel superior.
 // Qué trae: leer un importe escrito a centavos, validar que todo importe del texto sea el precio de una pieza vendible (y en la moneda del mercado), darle el formato del sistema, agregar el precio a un nombre que no lo trae y cambiar un id del catálogo por su nombre. Los «vendibles» tienen la forma del catálogo externo (`catalogo-externo.js`).
-// Usa `utNorm` (core/texto/utilidades-de-texto.js) y `vcMonto` (carrito.js): van antes en la librería concatenada. Sin textos ni nombres de un cliente.
+// Usa `vcNorm` y `vcMonto` (carrito.js): van antes en la librería concatenada. Sin textos ni nombres de un cliente.
 // Un importe escrito («Bs 1.234», «450» con la moneda detrás, «12 bolivianos») a centavos, o null si no se entiende.
 function mtCentavos(s) {
   const x = String(s).replace(/\s/g, '');
@@ -13,7 +13,7 @@ function mtCentavos(s) {
 // Todo importe del texto tiene que ser el PRECIO de una pieza vendible: el modelo no dice totales, descuentos ni cifras inventadas.
 function mtMontosValidos(texto, vendibles) {
   // Un total, un descuento o «queda en / sería» con un número, aunque no diga la moneda, es una cifra que solo dice el código.
-  if (/\b(total|subtotal|descuento|rebaja|ahorro|queda(?:ria|n)? en|ser(?:ia|ian)|saldria|en total)\b[^.!?\d]{0,20}\d/.test(utNorm(texto))) return false;
+  if (/\b(total|subtotal|descuento|rebaja|ahorro|queda(?:ria|n)? en|ser(?:ia|ian)|saldria|en total)\b[^.!?\d]{0,20}\d/.test(vcNorm(texto))) return false;
   const permitidos = new Set((Array.isArray(vendibles) ? vendibles : []).map((v) => v.precioCentavos));
   const t = String(texto);
   const ars = (Array.isArray(vendibles) ? vendibles : []).some((v) => v && v.moneda === 'ARS');
