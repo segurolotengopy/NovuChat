@@ -23,7 +23,7 @@
 #                              `personaPuedeRetomar` del comercio)
 #   alertaoperativa         → `alertaOperativa` (HTTP; la llama el errorWorkflow de n8n con la firma HMAC propia de
 #                              las alertas; sin firma contesta 401 «no autorizado», Plataforma)
-#   pediraliasars           → `pedirAliasArs` (HTTP; la llama el flujo n8n de Casa Bermejo con el token del número,
+#   pediraliasars           → `pedirAliasArs` (HTTP; la llama el flujo n8n del comercio con el token del número,
 #                              módulo Cobros, cobro por alias en pesos argentinos; sin credencial contesta 401)
 #   cotejaraliasars         → `cotejarAliasArs` (HTTP; ídem, para cotejar el comprobante de la transferencia)
 #

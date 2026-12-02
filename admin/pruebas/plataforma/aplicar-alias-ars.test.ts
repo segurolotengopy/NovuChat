@@ -28,6 +28,8 @@ const mod = await import('../../scripts/plataforma/aplicar-alias-ars.mjs') as un
   cvuValido: (v: unknown) => boolean;
   titularValido: (v: unknown) => boolean;
   enlaceValido: (v: unknown) => boolean;
+  enlaceNormalizado: (v: unknown) => string | null;
+  dentroDelRepositorio: (real: string, raiz?: string) => boolean;
   leerCvuDeArchivo: (ruta: string) => { ok: boolean; cvu?: string; motivo?: string };
   leerTitularDeArchivo: (ruta: string) => { ok: boolean; titular?: string; motivo?: string };
   leerEnlaceDeArchivo: (ruta: string) => { ok: boolean; enlace?: string; motivo?: string };
@@ -125,8 +127,8 @@ const cfgDe = (extra: Cfg = {}): Cfg => {
 
 describe('A1. argumentos y salvaguarda (puros)', () => {
   const base = ['--proyecto', PROY, '--tenant', 'tienda-prueba', '--alias', ALIAS];
-  const problemas = (argv: string[], env: Record<string, string> = ENV_EMU) => {
-    const r = mod.analizarArgumentos(argv, env);
+  const problemas = (argv: string[], env: Record<string, string> = ENV_EMU, opciones: Record<string, unknown> = {}) => {
+    const r = mod.analizarArgumentos(argv, env, opciones);
     expect(r.ok, JSON.stringify(r)).toBe(false);
     return (r.problemas ?? []).join(' | ');
   };
@@ -219,6 +221,11 @@ describe('A1. argumentos y salvaguarda (puros)', () => {
   it('NEGADO: --aplicar sin respaldo; respaldo dentro del repositorio; --revertir sin respaldo o con --alias/--apagar/--crear-documento; --crear-documento con --apagar', () => {
     expect(problemas([...base, '--aplicar'])).toContain('--aplicar exige --respaldo');
     expect(problemas([...base, '--aplicar', '--respaldo', join(aqui, 'respaldo.json')])).toMatch(/respaldo[^|]*(duradero|dentro del proyecto)/);
+    // Una ruta permitida por `comprobarRespaldo` (en /tmp) pero DENTRO del repositorio (la raíz inyectada): el script la rechaza.
+    const dentro = nuevoDir();
+    expect(problemas([...base, '--aplicar', '--respaldo', join(dentro, 'respaldo.json')], ENV_EMU, { raiz: dentro })).toContain('FUERA del repositorio');
+    expect(mod.dentroDelRepositorio(join(dentro, 'x', 'r.json'), dentro)).toBe(true);
+    expect(mod.dentroDelRepositorio(join(nuevoDir(), 'r.json'), dentro)).toBe(false);
     expect(problemas(['--revertir', '--proyecto', PROY, '--tenant', 'tienda-prueba'])).toContain('--revertir exige --respaldo');
     for (const extra of [['--alias', ALIAS], ['--apagar'], ['--crear-documento']]) {
       expect(problemas(['--revertir', '--proyecto', PROY, '--tenant', 'tienda-prueba', ...extra, '--respaldo', rutaRespaldo()])).toContain('--revertir no admite');
@@ -487,13 +494,19 @@ describe('A5. ARS-2: argumentos de CVU, titular y enlace', () => {
       expect(mod.cvuValido(v), v).toBe(ok);
     }
     for (const [v, ok] of [[TITULAR, true], ['Abc', true], ['Ab', false], ['a'.repeat(60), true], ['a'.repeat(61), false], ['Titular\nDe Prueba', false], ['T1tular', false],
-      ['mpago.la', false], ['Pagar en mpago.la', false], ['www Perez', false], ['Titular\u0007Prueba', false], ["O'Brien S.A.", true]] as const) {
+      ['mpago.la', false], ['Pagar en mpago.la', false], ['www Perez', false], ['Titular\u0007Prueba', false], ["O'Brien S.A.", true],
+      ['x.co', false], ['Pagar en x.co', false], ['S.A.', true], ['Tienda S.R.L.', true], ['Juan P. Gómez', true]] as const) {
       expect(mod.titularValido(v), v).toBe(ok);
     }
     for (const [v, ok] of [[ENLACE, true], ['https://link.mercadopago.com.ar/x', true], ['http://mpago.la/x', false], ['https://otro.example/x', false],
-      [`https://u:p${'@'}mpago.la/x`, false], ['https://mpago.la/x#f', false], [`https://mpago.la/${'a'.repeat(110)}`, false]] as const) {
+      [`https://u:p${'@'}mpago.la/x`, false], ['https://mpago.la/x#f', false], [`https://mpago.la/${'a'.repeat(110)}`, false],
+      // barra invertida, arroba y % en el texto crudo: ausente (el analizador de URL los reinterpreta)
+      [`https://mpago.la${'\\'}${'@'}otro.example/x`, false], [`https://mpago.la/x${'@'}otro.example`, false], ['https://mpago.la%2E.otro.example/x', false],
+      ['https://mpago.la/x%2Fy', false]] as const) {
       expect(mod.enlaceValido(v), v).toBe(ok);
     }
+    expect(mod.enlaceNormalizado('https://mpago.la')).toBe('https://mpago.la/');
+    expect(mod.enlaceNormalizado(ENLACE)).toBe(ENLACE);
     expect(() => mod.formasDeArs2('export const OTRA = 1;')).toThrow();
   });
 

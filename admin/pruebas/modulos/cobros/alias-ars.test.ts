@@ -515,6 +515,17 @@ describe('ARS-2: CVU, titular y enlace', () => {
       }
       expect(A.titularDelTenant({ titularAr: 'a'.repeat(60) })).toBe('a'.repeat(60));
     });
+    it('titularAr: un dominio de UNA letra antes del punto («x.co») es ausente; «S.A.», «S.R.L.» y una inicial con punto siguen pasando', () => {
+      for (const v of ['x.co', 'Pagar en x.co']) expect(A.titularDelTenant({ titularAr: v }), v).toBeNull();
+      for (const v of ['S.A.', 'Tienda S.R.L.', 'Juan P. Gómez']) expect(A.titularDelTenant({ titularAr: v }), v).toBe(v);
+    });
+    it('enlaceAr: barra invertida, arroba o % en el texto crudo es ausente; lo válido sale en su forma normalizada', () => {
+      const barra = `https://mpago.la${'\\'}${'@'}otro.example/x`;
+      for (const mal of [barra, `https://mpago.la/x${'@'}otro.example`, 'https://mpago.la%2E.otro.example/x', 'https://mpago.la/x%2Fy']) {
+        expect(A.enlaceDelTenant({ enlaceAr: mal }), mal).toBeNull();
+      }
+      expect(A.enlaceDelTenant({ enlaceAr: 'https://mpago.la' })).toBe('https://mpago.la/');
+    });
     it('enlaceAr: https, host de la lista cerrada, hasta 120, sin credenciales ni fragmento; todo lo demás es ausente', () => {
       for (const ok of [ENLACE, 'https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=abc', 'https://link.mercadopago.com.ar/ejemplo']) {
         expect(A.enlaceDelTenant({ enlaceAr: ok })).toBe(ok);
@@ -537,6 +548,11 @@ describe('ARS-2: CVU, titular y enlace', () => {
       expect(A.calificarAlias(conCvu, true, l(CVU.slice(1)), Date.now()).codigo).toBe('alias_distinto');
       expect(A.calificarAlias(cobro, true, l(CVU), Date.now()).codigo).toBe('alias_distinto');
       expect(A.calificarAlias({ ...cobro, cvuHuella: null }, true, l(CVU), Date.now()).codigo).toBe('alias_distinto');
+    });
+    it('el CVU correcto con un monto distinto da monto_distinto (y devuelve lo leído)', () => {
+      const conCvu = { ...cobro, cvuHuella: A.huellaDeCvu(CVU) };
+      const otroMonto = { monto: '1.499,00', alias: CVU, ...enArgentina(Date.now()), operacion: '' };
+      expect(A.calificarAlias(conCvu, true, otroMonto, Date.now())).toEqual({ codigo: 'monto_distinto', montoLeidoCentavos: 149_900 });
     });
   });
 
