@@ -1,7 +1,7 @@
 // MÓDULO VENTA-DIGITAL · MONTOS Y NOMBRES EN EL TEXTO DEL MODELO (prefijo `mt`; mudanza sin cambio de comportamiento desde la librería propia de un flujo de venta). Funciones PURAS para incluir byte a byte en un nodo Code de n8n (JS): sin importaciones ni globales de Node, sin retorno de nivel superior.
 // Qué trae: leer un importe escrito a centavos, validar que todo importe del texto sea el precio de una pieza vendible (y en la moneda del mercado), darle el formato del sistema, agregar el precio a un nombre que no lo trae y cambiar un id del catálogo por su nombre. Los «vendibles» tienen la forma del catálogo externo (`catalogo-externo.js`).
 // Usa `utNorm` (core/texto/utilidades-de-texto.js) y `vcMonto` (carrito.js): van antes en la librería concatenada. Sin textos ni nombres de un cliente.
-// Un importe escrito («Bs 1.234», «450 Bs», «12 bolivianos») a centavos, o null si no se entiende.
+// Un importe escrito («Bs 1.234», «450» con la moneda detrás, «12 bolivianos») a centavos, o null si no se entiende.
 function mtCentavos(s) {
   const x = String(s).replace(/\s/g, '');
   const ult = Math.max(x.lastIndexOf('.'), x.lastIndexOf(','));
@@ -29,7 +29,7 @@ function mtMontosValidos(texto, vendibles) {
   }
   return true;
 }
-// Los precios que escribe el modelo («3410 Bs», «510000 ARS») salen con el formato del sistema («Bs 3.410», «ARS 510.000»): el valor ya se validó contra el catálogo.
+// Los precios que escribe el modelo («3410» con la moneda detrás, «510000 ARS») salen con el formato del sistema («Bs 3.410», «ARS 510.000»): el valor ya se validó contra el catálogo.
 function mtFormatearMontos(texto, vendibles) {
   const permitidos = new Map((Array.isArray(vendibles) ? vendibles : []).map((v) => [v.precioCentavos, v.moneda === 'ARS' ? 'ARS' : 'BOB']));
   return String(texto).replace(/(\d[\d.,]{0,15})\s*(bs\b\.?|bob\b|ars\b)/gi, (m, n, mon) => {
@@ -51,7 +51,7 @@ function mtConPrecios(texto, vendibles) {
       const fin = i + v.nombre.length;
       const resto = t.slice(fin, fin + 28);
       const sigue = /^[\w]/.test(t.slice(fin, fin + 1)) || /^\s*(?:a|por|de|cuesta|cuestan|vale|valen|sale|salen|est[aá]|tiene un precio de|:|-|—|\()?\s*(?:bs|ars|\d)/i.test(resto);
-      // Un nombre que es el comienzo de otro más largo («NEVERA ALFA» dentro de «NEVERA ALFA XL») no se toca: ya se trató con el largo.
+      // Un nombre que es el comienzo de otro más largo («PIEZA ALFA» dentro de «PIEZA ALFA XL») no se toca: ya se trató con el largo.
       const dentroDeOtro = piezas.some((o) => o !== v && o.nombre.length > v.nombre.length && mayus(t.slice(i, i + o.nombre.length)) === mayus(o.nombre));
       if (sigue || dentroDeOtro) { desde = fin; continue; }
       const aporte = ' a ' + vcMonto(v.precioCentavos, v.moneda === 'ARS' ? 'ARS' : 'BOB');
@@ -61,7 +61,7 @@ function mtConPrecios(texto, vendibles) {
   }
   return t;
 }
-// El modelo a veces cita una pieza por su id («refrigerador-tcl-f130») en vez de por su nombre: al cliente siempre se le nombra por el NOMBRE visible. Lo decide el código, no el prompt:
+// El modelo a veces cita una pieza por su id («pieza-modelo-123») en vez de por su nombre: al cliente siempre se le nombra por el NOMBRE visible. Lo decide el código, no el prompt:
 // cada id del catálogo que aparezca como palabra completa en el texto se cambia por su nombre (el más largo primero, para que un id no se coma a otro que lo contiene).
 function mtNombrarIds(texto, vendibles) {
   let t = String(texto);
