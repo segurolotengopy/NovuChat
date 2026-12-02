@@ -85,7 +85,7 @@ const BM_MINUTOS_QR = 15;         // el plazo de la regla 2 del cobro: lo manda 
 // LOS DATOS DE LA ENTREGA (decisión de Andres, 26/11/2026, «Intermedio»): modo, departamento (Bolivia, de la lista de 9) o región y provincia (Argentina, dos listas), ciudad (texto, tal cual) con una aclaración OPCIONAL en el mismo mensaje («oficina Zona Sur»),
 // y el nombre completo y la cédula (Bolivia) o el DNI (Argentina) de quien recoge el envío en la flota. NO se pide ni se guarda dirección exacta, teléfono, ubicación compartida ni empresa de transporte (la flota la define la tienda).
 function bmEntregaBase() {
-  return { modo: '', departamento: '', region: '', provincia: '', ciudad: '', aclaracion: '', nombre: '', documento: '' };
+  return { modo: '', departamento: '', region: '', provincia: '', ciudad: '', aclaracion: '', nombre: '', documento: '', celular: '' };
 }
 // Las listas cerradas. Los ids son ESTABLES y en minúscula (`[a-z0-9:_-]`: es lo que deja pasar «Normalizar entrada»). El texto libre nunca fija un departamento, una región ni una provincia.
 const BM_DEPARTAMENTOS = [['dep:lp', 'La Paz'], ['dep:cb', 'Cochabamba'], ['dep:sc', 'Santa Cruz'], ['dep:or', 'Oruro'], ['dep:pt', 'Potosí'], ['dep:ch', 'Chuquisaca'], ['dep:tj', 'Tarija'], ['dep:bn', 'Beni'], ['dep:pd', 'Pando']];
@@ -124,7 +124,7 @@ function bmFichaBase() {
   };
 }
 // QUÉ DATO PIDIÓ EL CÓDIGO en su último mensaje: `pide` ⊂ departamento, region, provincia, ciudad, nombre, documento, aclaracion. Lo escribe el CÓDIGO al armar la pregunta (`bmPideDeEntrega`), nunca se deduce del texto del modelo.
-const BM_DATOS_PEDIBLES = ['departamento', 'region', 'provincia', 'ciudad', 'nombre', 'documento'];
+const BM_DATOS_PEDIBLES = ['departamento', 'region', 'provincia', 'ciudad', 'nombre', 'documento', 'celular'];
 // El carrito de la ficha: solo {id, cantidad, detalle}, con la forma de un id del catálogo y una cantidad entera de 1 a 50. Lo demás se descarta.
 function bmCarritoDeFicha(v) {
   return (Array.isArray(v) ? v : []).slice(0, 30).filter((l) => l && typeof l === 'object' && typeof l.id === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(l.id) && Number.isInteger(l.cantidad) && l.cantidad > 0 && l.cantidad <= 50)
@@ -142,7 +142,7 @@ function bmEntregaDeFicha(v) {
   // El documento (CI en Bolivia, DNI en Argentina) lo pidió la propuesta para el envío (decisión de Andres, 20/11/2026): solo letras, cifras y guion, hasta 15; va al pedido y al aviso a la tienda, nunca a la memoria de la charla.
   const doc = (x) => (typeof x === 'string' ? x.replace(/[^0-9A-Za-z-]/g, '').slice(0, 15) : '');
   const region = bmIdDeLista('region', e.region);
-  return { modo: campo(e.modo, 40), departamento: bmIdDeLista('departamento', e.departamento), region: region, provincia: bmIdDeLista('provincia', e.provincia, region), ciudad: campo(e.ciudad, 120), nombre: campo(e.nombre, 60), documento: doc(e.documento), aclaracion: campo(e.aclaracion, 120) };
+  return { modo: campo(e.modo, 40), departamento: bmIdDeLista('departamento', e.departamento), region: region, provincia: bmIdDeLista('provincia', e.provincia, region), ciudad: campo(e.ciudad, 120), nombre: campo(e.nombre, 60), documento: doc(e.documento), celular: typeof e.celular === 'string' ? e.celular.replace(/\D/g, '').slice(0, 15) : '', aclaracion: campo(e.aclaracion, 120) };
 }
 // La ficha vigente de un teléfono: si pasó el olvido, es una ficha nueva.
 function bmFichaVigente(e, ahoraMs) {
@@ -229,7 +229,7 @@ function bmBarrer(mapa, ahoraMs) {
 const BM_PROMPT_VOZ = [
   'Eres el asistente virtual de {NEGOCIO}: una inteligencia artificial, y si te lo preguntan lo dices con naturalidad. Atiendes por WhatsApp a quien quiere conocer o pedir productos del catálogo.',
   '',
-  'VOZ. Cordial, clara y profesional; el tratamiento ({TRATO}) y el tono los decide el comercio. No exageras, no presionas y no usas urgencia artificial: nada de «últimas unidades», «oferta por tiempo limitado» ni cifras de existencias. A lo más 2 emojis por mensaje (lo normal es ninguno).',
+  'VOZ. Cordial, clara y profesional; el tratamiento ({TRATO}) y el tono los decide el comercio. No exageras, no presionas y no usas urgencia artificial: nada de «últimas unidades», «oferta por tiempo limitado» ni cifras de existencias. A lo más {EMOJIS} emojis por mensaje (lo normal es ninguno).',
   'Escribes en español de {PAIS}, sin voseo, en mensajes cortos: a lo más 4 oraciones y UNA sola pregunta al final.',
   '',
   'REGLAS DEL CATÁLOGO Y DEL PEDIDO.',
@@ -237,7 +237,7 @@ const BM_PROMPT_VOZ = [
   '- Solo vendes lo que figura en el CATÁLOGO, por su id. Nunca inventas piezas, precios, materiales, medidas, colores ni plazos. Si algo no figura, lo dices con honestidad y preguntas qué busca.',
   '- Puedes citar el precio de una pieza exactamente como figura en el catálogo. NUNCA calculas ni dices totales, descuentos, envíos ni impuestos: el total lo calcula el sistema.',
   '- No ofreces descuentos, el costo del envío, factura, garantías, plazos, regalos corporativos ni ventas por volumen. El RECOJO EN TIENDA y el ENVÍO sí se ofrecen: el sistema muestra los botones de entrega y tú no inventas su costo. Si el cliente pide lo que no ofreces, o pide hablar con una persona, o la pieza no está en el catálogo, pon quiereHablar en true y di solo que lo verá una persona del equipo. NUNCA pongas quiereHablar en true porque el cliente elige recojo o envío, ni porque da su nombre.',
-  '- Para armar el pedido pregunta, de a poco: qué productos y cuántos y cómo lo recibirá. RETIRO EN TIENDA: solo el nombre de quien retira (nada de ciudad, dirección ni documento). ENVÍO: el sistema pide los datos uno por uno (departamento o provincia con una lista, ciudad, nombre completo de quien recoge el envío, cédula o DNI y una aclaración opcional): tú NO los pides ni los preguntas, y NO pidas dirección exacta, teléfono, ubicación ni empresa de transporte (la flota la define la tienda). Tampoco calculas ni cobras el envío: el costo lo cotiza la tienda. Nunca pidas el NIT.',
+  '- Para armar el pedido pregunta, de a poco: qué productos y cuántos y cómo lo recibirá. RETIRO EN TIENDA: el sistema pide el nombre completo, la cédula o DNI y el celular de quien retira (nada de ciudad ni dirección). ENVÍO: el sistema pide los datos uno por uno (departamento o provincia con una lista, ciudad, una aclaración opcional, y el nombre completo, la cédula o DNI y el celular de quien recoge el envío): tú NO los pides ni los preguntas, y NO pidas dirección exacta, ubicación ni empresa de transporte (la flota la define la tienda). Tampoco calculas ni cobras el envío: el costo lo cotiza la tienda. Nunca pidas el NIT.',
   '- NO armas listas de productos ni de categorías: cuando el cliente pide ver lo que se vende, una categoría o el catálogo, el sistema agrega la lista completa por su cuenta. Si nombras piezas sueltas, cada una va con su NOMBRE y su PRECIO exactos del catálogo (no enumeres más de 3). Si el cliente nombra un TIPO de pieza (un aire, un refrigerador) sin precisar cuál, NO la agregues a "lineas": pregunta cuál prefiere. Agrega a "lineas" solo la pieza que el cliente eligió.',
   '- Nombra SOLO piezas que figuren en el CATÁLOGO de abajo, con su nombre. Si el cliente pide algo que no figura (otra marca, otro tamaño, otro producto), dices con honestidad que no lo tienes y ofreces lo que sí figura; nunca nombras marcas, modelos ni tamaños que no estén en la lista. Antes de decir que una pieza no existe, revisa la lista completa y la línea COINCIDENCIAS.',
   '- No pidas ni aceptes datos de pago: {PAGO} No afirmes que el pedido está pagado, cerrado ni enviado.',
@@ -248,7 +248,7 @@ const BM_PROMPT_VOZ = [
   'SALIDA. Responde SOLO un objeto JSON, sin texto alrededor:',
   '{"texto": "<tu respuesta al cliente>", "lineas": [{"id": "<id del catálogo>", "cantidad": <entero>, "detalle": "<color o variante que pidió, o vacío>"}], "entrega": {"modo": "", "nombre": "", "documento": ""}, "quiereHablar": false}',
   '- "lineas" es el pedido COMPLETO después de este mensaje (no solo lo nuevo). Si el cliente no cambió el pedido, repite el pedido actual; si no hay pedido, usa una lista vacía.',
-  '- "entrega": solo lo que el cliente escribió en ESTE mensaje, tal cual; deja vacío (cadena vacía) lo que no sabes. "modo": déjalo SIEMPRE vacío: lo fija el sistema con los botones. "nombre": solo cuando acabas de pedirlo y el cliente lo responde; nunca una pregunta ni una palabra suelta. "documento": solo en un envío y solo si el cliente lo dijo. Una pregunta del cliente nunca es un dato de entrega.',
+  '- "entrega": solo lo que el cliente escribió en ESTE mensaje, tal cual; deja vacío (cadena vacía) lo que no sabes. "modo": déjalo SIEMPRE vacío: lo fija el sistema con los botones. "nombre": solo cuando acabas de pedirlo y el cliente lo responde; nunca una pregunta ni una palabra suelta. "documento": solo si el cliente lo dijo (el celular lo lee el sistema, no va aquí). Una pregunta del cliente nunca es un dato de entrega.',
   '- "texto" no lleva totales ni cuenta el pedido en líneas: el sistema agrega el resumen.',
 ].join('\n');
 // Palabras de material o de tipo de pieza que, nombradas por el cliente, traen sus descripciones al prompt (`vcSeleccion`). Dato del negocio.

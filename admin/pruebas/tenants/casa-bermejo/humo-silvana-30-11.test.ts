@@ -26,13 +26,13 @@ function pideCiudad(): Mund {
 const conCiudad = (texto: string): { m: Mund; resumen: Turno } => {
   const m = pideCiudad();
   hablar(m, ANA, mTexto(texto));
-  return { m, resumen: hablar(m, ANA, mTexto('Ana Pérez 4412345')) };
+  return { m, resumen: hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567')) };
 };
 
 const FLUJOS = join(dirname(fileURLToPath(import.meta.url)), '../../../../Flujos/experimental');
 const RUTAS = [
   '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
-  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/modulos/venta-digital/montos-del-texto.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
+  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
 ].map((r) => join(FLUJOS, r));
 const F = cargarFuente<Record<string, (...a: unknown[]) => { ciudad: string; aclaracion: string }>>(RUTAS, ['bmCiudadYAclaracion']);
 
