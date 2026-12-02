@@ -126,6 +126,18 @@ overrides:
   # (devDependency: CLI y emuladores), que declara ^8.21.1: salto MENOR dentro
   # de su rango.
   ws: ~8.23.0
+  # tar — CVE-2026-140252 (HIGH, Trivy) y dieciséis avisos altos más de
+  # `pnpm audit` del 02/12/2026, corregidos entre 8.0.0 y 8.0.2 (la rama 7 solo
+  # cierra uno, en 7.5.24). Es un salto MAYOR forzado, y se acepta porque nada
+  # de lo que este proyecto ejecuta pasa por tar: firebase-tools lo usa solo en
+  # el despliegue de App Hosting (lib/deploy/apphosting/util.js; aquí se
+  # despliega Hosting y Functions) y node-gyp solo al compilar re2, que tiene la
+  # compilación bloqueada en allowBuilds. Son herramientas de desarrollo; no
+  # entra en el artefacto de producción. tar 8 pide Node >= 22, el del CI.
+  # Versión EXACTA y no la última: 8.0.5 salió el mismo 02/12; 8.0.4 es del
+  # 30/11 y ya cierra todos los avisos. Alternativa descartada: una excepción en
+  # .devsecops.yml para diecisiete avisos.
+  tar: 8.0.4
 
 packages:
   - web
