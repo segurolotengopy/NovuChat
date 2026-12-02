@@ -7,7 +7,7 @@
  *   (2) sin dato `menu` el nodo no hace nada (el Demo B queda igual turno a turno: las suites de equivalencia y de paridad del Demo B siguen en verde);
  *   (3) la validación del dato: 10 filas, 24, 72, 1024, 20 y una acción desconocida → el nodo no actúa y avisa;
  *   (4) saludo más lista, toque `mi:`, toque viejo, `responder`, `recepcion` (botón más aviso) y texto libre al agente;
- *   (5) el cobro de demostración entero, sin frases prohibidas y con exactamente UN aviso; vencimiento a los 30 minutos; dos números no comparten estado;
+ *   (5) el cobro de demostración entero, sin frases prohibidas y con exactamente UN aviso; vencimiento a las 2 horas (Andres, 02/12/2026; antes 30 minutos); dos números no comparten estado;
  *   (6) «Catálogo por código» respeta un `porCodigo` previo.
  * Teléfonos y nombres ficticios.
  */
@@ -362,19 +362,23 @@ describe('(5) El cobro de demostración, entero', () => {
     expect(r.avisos).toHaveLength(0);
     expect(w.mundo.sd['cd'][TEL]['paso']).toBe('campos');
   });
-  it('el estado VENCE a los 30 minutos: a los 29 la imagen todavía es el comprobante; a los 31 ya no', () => {
-    const antes = conMenu();
-    hastaLaImagen(antes);
-    const a29 = antes.mundo.turno(imagen(), { avanzarMin: 29 });
-    expect(a29.avisos).toHaveLength(1);
-    expect(a29.mensajes[0]!.cuerpo).toContain('Llegó la imagen del comprobante');
-
+  // Andres, 02/12/2026 (botón): 2 horas en vez de 30 minutos. En CEAMI el QR salió a las 12:14 y la foto llegó a las 12:50: con 30 minutos ya había vencido.
+  for (const min of [36, 100, 119]) {
+    it(`el estado sigue vivo a los ${min} minutos: la imagen todavía es el comprobante (vence a las 2 horas)`, () => {
+      const w = conMenu();
+      hastaLaImagen(w);
+      const r = w.mundo.turno(imagen(), { avanzarMin: min });
+      expect(r.avisos).toHaveLength(1);
+      expect(r.mensajes[0]!.cuerpo).toContain('Llegó la imagen del comprobante');
+    });
+  }
+  it('el estado VENCE a las 2 horas: a los 121 minutos la imagen ya no es el comprobante', () => {
     const despues = conMenu();
     hastaLaImagen(despues);
-    const a31 = despues.mundo.turno(imagen(), { avanzarMin: 31, tolerarFallo: true });
-    expect(a31.salidas['Menú por código']![0]![0]!['porCodigo']).toBeUndefined();
-    expect(a31.avisos).toHaveLength(0);
-    expect(JSON.stringify(a31.mensajes.map((m) => m.payload))).not.toContain('Llegó la imagen del comprobante');
+    const a121 = despues.mundo.turno(imagen(), { avanzarMin: 121, tolerarFallo: true });
+    expect(a121.salidas['Menú por código']![0]![0]!['porCodigo']).toBeUndefined();
+    expect(a121.avisos).toHaveLength(0);
+    expect(JSON.stringify(a121.mensajes.map((m) => m.payload))).not.toContain('Llegó la imagen del comprobante');
     expect(despues.mundo.sd['cd'][TEL]).toBeUndefined();
   });
   it('NIEGA: dos números de origen no comparten estado: la imagen del segundo no cierra el cobro del primero ni lleva sus datos', () => {

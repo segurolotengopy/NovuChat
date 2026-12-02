@@ -355,6 +355,27 @@ describe('Punto 12: el recorrido completo de la conversación modelo, contado', 
   });
 });
 
+describe('Batería real del 02/12/2026 (10:25 a 10:30): con la venta apagada, el precio solo cuando lo preguntan (regla del prompt común)', () => {
+  const promptDe = (): string => {
+    const w = crear(modeloCeami);
+    w.mundo.turno(texto('Hola'));
+    w.mundo.turno(texto('mi bebé tiene 8 meses'));
+    return JSON.stringify(w.agente[0]!.parametros);
+  };
+  it('el prompt armado de CEAMI no pide «ofrecer todo junto con sus precios» ni trae las reglas del pedido', () => {
+    const p = promptDe();
+    expect(p).not.toContain('con sus precios');
+    expect(p).not.toMatch(/ENUMÉRASELO TÚ|MODALIDAD DE ENTREGA|tomar el pedido|Siempre pregunta cuántas unidades/);
+    expect(p).toContain('OFRECE TODO JUNTO en un mismo mensaje: la información que el cliente pidió');
+  });
+  it('el prompt armado de CEAMI trae la regla común del precio y la de pasar con una persona solo a pedido', () => {
+    const p = promptDe();
+    expect(p).toContain('2. EL PRECIO, SOLO CUANDO LO PREGUNTAN');
+    expect(p).toContain('En cualquier otro mensaje (una edad, un saludo, un horario, una duda) tu respuesta va sin precios ni montos');
+    expect(p).toContain('Escribe [TRANSFERIR] solo cuando el cliente pide expresamente hablar con una persona');
+  });
+});
+
 describe('B3a: la venta apagada por DATO (`ventaApagada`) y la identidad sin «de ventas»', () => {
   const enviaQr = (r: { porNodo: Record<string, unknown[] | undefined> }): number => (r.porNodo['Enviar QR de cobro'] ?? []).length;
   it('los datos de CEAMI encienden `ventaApagada` y cambian la identidad, conservando «asistente virtual»', () => {
@@ -369,7 +390,9 @@ describe('B3a: la venta apagada por DATO (`ventaApagada`) y la identidad sin «d
     expect(enviado).toContain('Eres NovuChat, el asistente virtual (demostración de NovuChat) de CEAMI Calacoto');
     expect(enviado).not.toContain('asistente virtual de ventas');
     expect(enviado).toContain('ESTE NEGOCIO NO VENDE NI COBRA POR ESTE CHAT');
-    expect(enviado).toContain('ESTE NEGOCIO NO VENDE POR CHAT: las reglas del pedido de abajo NO se aplican');
+    // Las reglas de venta del lienzo (pedido, cantidades, entrega, «con sus precios») NO llegan con la venta apagada (02/12/2026).
+    expect(enviado).toContain('CÓMO ATIENDES EN ESTE NEGOCIO');
+    expect(enviado).not.toContain('REGLAS DEL PEDIDO');
     expect(enviado).not.toMatch(/COBRO — ES UNA DEMOSTRACIÓN|confirma con el texto literal/);
     expect(enviado).toContain('Lo que haces es: responder con la información del negocio');
   });
