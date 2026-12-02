@@ -1,5 +1,5 @@
 // CORE · TEXTO · UTILIDADES PURAS (prefijo `ut`; mudanza sin cambio de comportamiento desde la librería propia de un flujo de venta). Funciones PURAS para incluir byte a byte en un nodo Code de n8n (JS): sin importaciones ni globales de Node, sin retorno de nivel superior.
-// Qué trae: recorte y normalización de texto, número acotado, conversión de «tú» a «usted» (tabla cerrada de palabras), límite de emojis, fecha de La Paz con su día de la semana y validación del enlace de Google Maps. Sin textos ni nombres de un cliente: cada flujo decide cuándo llamarlas.
+// Qué trae: recorte y normalización de texto, número acotado, conversión de «tú» a «usted» (tabla cerrada de palabras), límite de emojis (con tope como parámetro), nombre con inicial mayúscula, fecha de La Paz con su día de la semana y validación del enlace de Google Maps. Sin textos ni nombres de un cliente: cada flujo decide cuándo llamarlas.
 // Lo incluye cada flujo que lo pide desde su `construir.mjs`; nunca se copia.
 function utTexto(v) {
   return String(v === undefined || v === null ? '' : v).trim();
@@ -50,10 +50,19 @@ function utFechaLaPaz(ahoraMs) {
   const dos = (n) => (n < 10 ? '0' : '') + n;
   return dias[d.getUTCDay()] + ' ' + dos(d.getUTCDate()) + '/' + dos(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear() + ', ' + dos(d.getUTCHours()) + ':' + dos(d.getUTCMinutes()) + ' (hora de La Paz, UTC-4)';
 }
-// A lo más 2 emojis por mensaje: los demás se quitan.
-function utLimitarEmojis(texto) {
+// A lo más `tope` emojis por mensaje (por omisión 2; el comercio que decide otro tope lo pasa como dato): los demás se quitan.
+function utLimitarEmojis(texto, tope = 2) {
+  const max = Number.isInteger(tope) && tope >= 0 ? tope : 2;
   let n = 0;
-  return String(texto).replace(/\p{Extended_Pictographic}️?/gu, (e) => (++n <= 2 ? e : '')).replace(/[ \t]{2,}/g, ' ').trim();
+  return String(texto).replace(/\p{Extended_Pictographic}️?/gu, (e) => (++n <= max ? e : '')).replace(/[ \t]{2,}/g, ' ').trim();
+}
+// El nombre con la inicial de cada palabra en mayúscula («ana pérez» → «Ana Pérez»). Las ligas («de», «del», «la», «y»…) quedan en minúscula salvo al inicio; una palabra con mayúsculas mezcladas («McDonald») no se toca.
+const UT_LIGAS_DE_NOMBRE = ['de', 'del', 'la', 'las', 'los', 'y', 'e', 'da', 'di', 'van', 'von'];
+function utCapitalizarNombre(t) {
+  return String(t === undefined || t === null ? '' : t).trim().split(/\s+/).filter((w) => w !== '').map((w, i) => {
+    const b = w === w.toLowerCase() || w === w.toUpperCase() ? w.toLowerCase() : w;
+    return i > 0 && UT_LIGAS_DE_NOMBRE.includes(b) ? b : b.replace(/(^|['-])(\p{L})/gu, (m, a, l) => a + l.toUpperCase());
+  }).join(' ');
 }
 const UT_MAPA_RE = /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|www\.google\.com\/maps|google\.com\/maps|maps\.google\.com)([/?][A-Za-z0-9._~:/?#@!$&()*+,;=%-]*)?$/;
 function utEnlaceDeMapaValido(v) {

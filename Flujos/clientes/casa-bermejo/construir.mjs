@@ -84,7 +84,7 @@ export const CONFIG = {
   plantilla: 'flujo.plantilla.json',
   raiz: '../..',
   // La base común de las ventas digitales (cobro, avisos, el motor de la conversación y el carrito: prefijos `cb`, `av`, `vd` y `vc`) y, al final, lo PROPIO de Casa Bermejo (`bm.js`: datos, textos y `CN_TENANT`; `bm-venta.js`: la decisión de la venta).
-  librerias: ['../../src/modulos/venta-digital/cobro.js', '../../src/modulos/venta-digital/diferencias.js', '../../src/modulos/pedidos/comprobante-diferencias.js', '../../src/modulos/venta-digital/avisos.js', '../../src/modulos/venta-digital/conversacion.js', '../../src/modulos/venta-digital/carrito.js', '../../src/modulos/venta-digital/catalogo-externo.js', '../../src/modulos/pedidos/confirmar-pedido.js', '../../src/modulos/pedidos/pedido-del-carrito.js', '../../src/modulos/productos/palabra-tolerante.js', '../../src/modulos/catalogo-web/boton-del-catalogo.js', '../../src/core/texto/utilidades-de-texto.js', '../../src/modulos/venta-digital/montos-del-texto.js', 'src/lib/bm.js', 'src/lib/bm-venta.js'],
+  librerias: ['../../src/modulos/venta-digital/cobro.js', '../../src/modulos/venta-digital/diferencias.js', '../../src/modulos/pedidos/comprobante-diferencias.js', '../../src/modulos/venta-digital/avisos.js', '../../src/modulos/venta-digital/conversacion.js', '../../src/modulos/venta-digital/carrito.js', '../../src/modulos/venta-digital/catalogo-externo.js', '../../src/modulos/pedidos/confirmar-pedido.js', '../../src/modulos/pedidos/pedido-del-carrito.js', '../../src/modulos/productos/palabra-tolerante.js', '../../src/modulos/catalogo-web/boton-del-catalogo.js', '../../src/core/texto/utilidades-de-texto.js', '../../src/core/texto/celular.js','../../src/modulos/venta-digital/montos-del-texto.js', 'src/lib/bm.js', 'src/lib/bm-venta.js'],
   comun: ['../../src/modulos/venta-digital/nodos/_comun.js'],
   paquetes: {
     mensajes: ['../../src/core/sin-agente/mensajes.js'],
@@ -194,6 +194,8 @@ const FORMAS_CONFIG = {
   // El ÚNICO modelo de este flujo: gemini-3.5-flash-lite.
   modelo: /^gemini-3\.5-flash-lite$/,
   temperatura: /^(0|1|0\.\d{1,2})$/,
+  // Cuántos emojis a lo más lleva un mensaje del modelo (dato del comercio; la pieza común `utLimitarEmojis` usa 2 por omisión).
+  topeEmojis: /^[0-9]$/,
   avisoPedidoPlantilla: /^([a-z0-9_]{1,100}|REEMPLAZAR_[A-Z0-9_]+)$/,
   avisoPedidoEstado: /^(APPROVED|PENDING|REJECTED|PAUSED|DISABLED|IN_APPEAL|REEMPLAZAR_[A-Z0-9_]+)$/,
   avisoRespaldoPlantilla: /^([a-z0-9_]{1,100}|REEMPLAZAR_[A-Z0-9_]+)$/,

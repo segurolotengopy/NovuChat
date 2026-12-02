@@ -76,7 +76,7 @@ const NOTA_EMOJI = Array.from('Detalle 😀🙏 '.repeat(60)).slice(0, 500).join
 const NOTA_SIN = 'Detalle sin apuro '.repeat(40).slice(0, 500).trim();
 const CABEZA = 'Anoté la entrega: Retiro en tienda.';
 const carrito3 = (nota: string, total = '12.757'): string => H + LA + '\n' + LJ + '\n' + LT + '\nTotal referencial: Bs ' + total + '\nNota: ' + nota + P;
-const mundoB = (usted = true, cat: J[] = CAT): Mund => crear({ catalogo: catalogoOk({}, cat), modeloDice: modelo('Listo.', { lineas: [] }), entregaPrevia: { nombre: 'Ana Pérez' }, base: usted ? { tratamiento: 'usted' } : {} });
+const mundoB = (usted = true, cat: J[] = CAT): Mund => crear({ catalogo: catalogoOk({}, cat), modeloDice: modelo('Listo.', { lineas: [] }), entregaPrevia: { nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' }, base: usted ? { tratamiento: 'usted' } : {} });
 let pega: Turno | undefined;   // el turno del carrito pegado (trae el aviso); `recojo` devuelve el del botón «Recojo en tienda»
 const recojo = (m: Mund, texto: string): Turno => { pega = hablar(m, ANA, mTexto(texto), { toleraFallo: true }); return hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'), { toleraFallo: true }); };
 const PREGUNTA = (usted: boolean): string => (usted ? '¿Desea confirmar su pedido?' : '¿Quieres confirmar tu pedido?');
@@ -150,7 +150,7 @@ const SAMSUNG = L(1, 'SAMSUNG 55 QLED', 'samsung-55-qled', '5.831', '5.831');
 const CARRITO_B = H + LA + '\n' + SAMSUNG + '\nTotal referencial: Bs 6.807\nNota: Caso B batería 30/11: incluye un televisor agotado.' + P;
 const nuevoC = (usted = true): Mund => crear({ catalogo: catalogoOk({}, CAT_C), modeloDice: modelo('Listo.', { lineas: [] }), base: usted ? { tratamiento: 'usted' } : {} });
 const RUTAS = ['../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
-  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/modulos/venta-digital/montos-del-texto.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
+  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
 ].map((r) => join(join(dirname(fileURLToPath(import.meta.url)), '../../../../Flujos/experimental'), r));
 const F = cargarFuente<Record<string, (...a: unknown[]) => unknown>>(RUTAS, ['bmAvisoDelSitio', 'bmMontosDelSitioDifieren']);
 const VEND = [{ id: 'microondas-premier-20-lt', precioCentavos: 97600 }];

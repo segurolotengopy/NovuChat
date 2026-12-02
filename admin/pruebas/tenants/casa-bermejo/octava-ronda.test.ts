@@ -20,7 +20,7 @@ const AQUI = dirname(fileURLToPath(import.meta.url));
 const FLUJOS = join(AQUI, '../../../../Flujos/experimental');
 const RUTAS = [
   '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
-  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/modulos/venta-digital/montos-del-texto.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
+  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
 ].map((r) => join(FLUJOS, r));
 const NOMBRES = ['bmNombreValido', 'bmEntregaDeTurno', 'bmCiudadYAclaracion', 'bmPideDeEntrega', 'bmNorm'];
 const B = cargarFuente<Record<string, any>>(RUTAS, NOMBRES); // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -58,7 +58,7 @@ describe('BN. UN dato por paso: lo que el cliente adelanta no se guarda, y el mo
     expect(P({ modo: 'envío' }, 'AR')).toEqual(['region']);
     expect(P({ modo: 'envío', region: 'reg:cuyo' }, 'AR')).toEqual(['provincia']);
     expect(P({ modo: 'envío', region: 'reg:cuyo', provincia: 'prov:ar-m' }, 'AR')).toEqual(['ciudad']);
-    expect(P({ modo: 'envío', region: 'reg:cuyo', provincia: 'prov:ar-m', ciudad: 'Mendoza' }, 'AR')).toEqual(['nombre', 'documento']);
+    expect(P({ modo: 'envío', region: 'reg:cuyo', provincia: 'prov:ar-m', ciudad: 'Mendoza' }, 'AR')).toEqual(['nombre', 'documento', 'celular']);   // 01/12/2026: el último paso pide también el celular
   });
 });
 
@@ -107,7 +107,7 @@ describe('BN de punta a punta: una cortesía o una palabra suelta NO completa el
     const m = conCiudadPedida(modeloTodos());
     hablar(m, ANA, mTexto('Ana Pérez'));
     expect(ficha(m).entrega['nombre']).toBe('');
-    expect(ficha(m).pide).toEqual(['nombre', 'documento']);
+    expect(ficha(m).pide).toEqual(['nombre', 'documento', 'celular']);
   });
   it('NEGADO: con el modelo de todos los campos, «CI 4412345» en el paso de la ciudad solo fija el documento (rotulado) y no deja ciudad', () => {
     const m = conCiudadPedida(modeloTodos());
@@ -120,9 +120,9 @@ describe('BN de punta a punta: una cortesía o una palabra suelta NO completa el
     const m = conCiudadPedida(modeloTodos());
     const t1 = hablar(m, ANA, mTexto('Cochabamba'));
     expect(ficha(m).entrega['ciudad']).toBe('Cochabamba');
-    expect(ficha(m).pide).toEqual(['nombre', 'documento']);
+    expect(ficha(m).pide).toEqual(['nombre', 'documento', 'celular']);
     expect(confirmaDe(t1)).toBeUndefined();
-    const t2 = hablar(m, ANA, mTexto('Ana Pérez 4412345'));
+    const t2 = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
     expect(ficha(m).entrega['nombre']).toBe('Ana Pérez');
     expect(confirmaDe(t2)).toBeDefined();
     expect(hayQr(t2)).toBe(false);

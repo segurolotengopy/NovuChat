@@ -39,7 +39,7 @@ describe('1. la nota del mensaje pegado viaja como detalle de la pieza', () => {
     expect(ficha(m).nota).toBe('color negro');
     expect(ficha(m).carrito.map((l: Rep) => l.detalle)).toEqual(['', '']);
     hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
-    const r = hablar(m, ANA, mTexto('Ana Pérez'));
+    const r = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
     expect(textos(r).join(' ')).toContain('Nota del cliente: color negro');
     const q = hablar(m, ANA, mToque(ids(r).find((x) => x.startsWith('pedido:confirmar'))!, 'Confirmar pedido'));
     expect(hayQr(q)).toBe(true);
@@ -133,7 +133,7 @@ describe('1 bis. formato real de NovuTienda (sección D del documento de mensaje
 
 describe('2. con un QR abierto, agregar una pieza avisa EN EL MISMO mensaje que el QR anterior quedó anulado', () => {
   const conQr = (): ReturnType<typeof crear> => {
-    const m = crear({ catalogo: catalogoOk({}, REAL as never), entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez' }, modeloDice: (ll: LlamadaDoble) => modelo('Con gusto.', { lineas: /otra/.test(textoAlModelo(ll)) ? [{ id: 'billetera-cuero', cantidad: 1 }, { id: 'licuadora-oster', cantidad: 1 }] : [{ id: 'billetera-cuero', cantidad: 1 }] }) });
+    const m = crear({ catalogo: catalogoOk({}, REAL as never), entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' }, modeloDice: (ll: LlamadaDoble) => modelo('Con gusto.', { lineas: /otra/.test(textoAlModelo(ll)) ? [{ id: 'billetera-cuero', cantidad: 1 }, { id: 'licuadora-oster', cantidad: 1 }] : [{ id: 'billetera-cuero', cantidad: 1 }] }) });
     hablar(m, ANA, mTexto('quiero una billetera'));
     expect(hayQr(hablar(m, ANA, mTexto('quiero pagar')))).toBe(true);
     m.dobles['Traer configuración'] = () => panelConQr(450);
@@ -148,7 +148,7 @@ describe('2. con un QR abierto, agregar una pieza avisa EN EL MISMO mensaje que 
     expect(evento(t, 'qr_enviado')).toMatchObject({ monto: 4598 });
   });
   it('NEGADO: sin QR abierto el mismo cambio NO trae la advertencia (no es una mordaza)', () => {
-    const m = crear({ catalogo: catalogoOk({}, REAL as never), entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez' }, modeloDice: modelo('Con gusto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] }) });
+    const m = crear({ catalogo: catalogoOk({}, REAL as never), entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' }, modeloDice: modelo('Con gusto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] }) });
     const t = hablar(m, ANA, mTexto('quiero una billetera'));
     expect(textos(t).join(' ')).not.toMatch(/anulado/);
   });
@@ -224,7 +224,7 @@ describe('5. correcciones de la revisión independiente (27/11)', () => {
     expect(prompt).not.toMatch(/Lavadora Samsung 9 kg \(color negro/);
   });
   it('NEGADO: si el modelo repite el carrito SIN el detalle, la nota se conserva y con el QR abierto no se anula el cobro', () => {
-    const m = crear({ catalogo: catalogoOk({}, REAL as never), entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez' }, modeloDice: modelo('Con gusto.', { lineas: [{ id: 'lavadora-9kg', cantidad: 2 }, { id: 'licuadora-oster', cantidad: 1 }] }) });
+    const m = crear({ catalogo: catalogoOk({}, REAL as never), entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' }, modeloDice: modelo('Con gusto.', { lineas: [{ id: 'lavadora-9kg', cantidad: 2 }, { id: 'licuadora-oster', cantidad: 1 }] }) });
     hablar(m, ANA, mTexto(pegado(STD, '19.458', '\nNota: color negro')));
     const r = hablar(m, ANA, mTexto('quiero pagar'));
     expect(hayQr(r) || r.mensajes.length > 0).toBe(true);
@@ -329,7 +329,7 @@ describe('7. tercera ronda del #1142 (27/11): I-1, N-2, I-4, N-1 y N-3 por HECHO
   });
   it('N-2 NEGADO (de los dos lados): con una billetera YA en el pedido, «La billetera que está en su pedido tiene garantía» SÍ sale; con el pedido vacío la misma frase no sale', () => {
     const frase = 'La billetera que está en tu pedido tiene garantía de un mes.';
-    const m = crear({ catalogo: catalogoOk({}, REAL as never), entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez' }, modeloDice: (ll: LlamadaDoble) => (/garant/.test(textoAlModelo(ll)) ? modelo(frase, { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] }) : modelo('Con gusto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] })) });
+    const m = crear({ catalogo: catalogoOk({}, REAL as never), entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' }, modeloDice: (ll: LlamadaDoble) => (/garant/.test(textoAlModelo(ll)) ? modelo(frase, { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] }) : modelo('Con gusto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] })) });
     hablar(m, ANA, mTexto('quiero una billetera'));
     expect(hayQr(hablar(m, ANA, mTexto('quiero pagar')))).toBe(true);
     m.dobles['Traer configuración'] = () => panelConQr(450);
@@ -354,7 +354,7 @@ describe('7. tercera ronda del #1142 (27/11): I-1, N-2, I-4, N-1 y N-3 por HECHO
   const diez = Array.from({ length: 10 }, (_, i) => pieza(`pieza-${i}`, `Pieza número ${i} de la colección`, 100 + i));
   const lsDiez = diez.map((p, i) => linea(1, p['nombre'] as string, `pieza-${i}`, `${100 + i}`, `${100 + i}`));
   const confirmar = (nota: string): { t: ReturnType<typeof hablar>; m: ReturnType<typeof crear>; cuerpo: string; botones: string[] } => {
-    const m = crear({ modeloDice: sinPedido, catalogo: catalogoOk({}, diez as never), entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez' } });
+    const m = crear({ modeloDice: sinPedido, catalogo: catalogoOk({}, diez as never), entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' } });
     const t = hablar(m, ANA, mTexto(pegado(lsDiez, '1.045', '\nNota: ' + nota)));
     const inter = t.mensajes.map((x) => x.payload as Rep).find((p) => p['interactive'] !== undefined)?.['interactive'] as Rep;
     return { t, m, cuerpo: inter.body.text as string, botones: (inter.action.buttons as Rep[]).map((b) => b['reply'].title as string) };

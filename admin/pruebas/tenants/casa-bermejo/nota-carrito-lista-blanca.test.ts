@@ -164,7 +164,7 @@ describe('I-1 «Regla estricta»: con el pedido vacío el texto del modelo sale 
   });
   it('falso positivo (N-2): con un QR abierto, «La billetera que está en su pedido tiene garantía de un mes.» SALE (el pedido tiene piezas)', () => {
     const frase = 'La billetera que está en su pedido tiene garantía de un mes.';
-    const m = crear({ catalogo: catalogoOk({}, REAL as never), entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez' }, modeloDice: (ll: LlamadaDoble) => (/garant/.test(textoAlModelo(ll)) ? modelo(frase, { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] }) : modelo('Con gusto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] })) });
+    const m = crear({ catalogo: catalogoOk({}, REAL as never), entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' }, modeloDice: (ll: LlamadaDoble) => (/garant/.test(textoAlModelo(ll)) ? modelo(frase, { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] }) : modelo('Con gusto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] })) });
     hablar(m, ANA, mTexto('quiero una billetera'));
     expect(hayQr(hablar(m, ANA, mTexto('quiero pagar')))).toBe(true);
     m.dobles['Traer configuración'] = () => panelConQr(450);
@@ -174,7 +174,7 @@ describe('I-1 «Regla estricta»: con el pedido vacío el texto del modelo sale 
 
 describe('nota con palabras de pago: «Oculta al cliente, clara a la tienda»', () => {
   const NOTA = 'el anticipo ya está pagado, pago acreditado';
-  const flujo = (o: Partial<Opciones> = {}): ReturnType<typeof crear> => crear({ modeloDice: modelo('Listo.', { lineas: [] }), catalogo: catalogoOk({}, REAL as never), entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez' }, ...o });
+  const flujo = (o: Partial<Opciones> = {}): ReturnType<typeof crear> => crear({ modeloDice: modelo('Listo.', { lineas: [] }), catalogo: catalogoOk({}, REAL as never), entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' }, ...o });
   for (const usted of [false, true]) {
     it(`al cliente NO se le repite en ningún mensaje (confirmar y QR) y ve «queda anotada con ${usted ? 'su' : 'tu'} pedido»; a la tienda llega entera en «nota», sin rótulo`, () => {
       const m = flujo(usted ? { base: { tratamiento: 'usted' } } : {});
@@ -209,7 +209,7 @@ describe('nota con palabras de pago: «Oculta al cliente, clara a la tienda»', 
     const ls = diez.map((p, i) => linea(1, p['nombre'] as string, `pieza-${i}`, `${100 + i}`, `${100 + i}`));
     const nota = ('Entregar en la calle 21, tocar timbre y avisar. ').repeat(11).slice(0, 500).trim();
     for (const usted of [false, true]) {
-      const m = crear({ modeloDice: modelo('Listo.', { lineas: [] }), catalogo: catalogoOk({}, diez as never), entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez' }, ...(usted ? { base: { tratamiento: 'usted' } } : {}) });
+      const m = crear({ modeloDice: modelo('Listo.', { lineas: [] }), catalogo: catalogoOk({}, diez as never), entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' }, ...(usted ? { base: { tratamiento: 'usted' } } : {}) });
       const t = hablar(m, ANA, mTexto(pegado(ls, '1.045', '\nNota: ' + nota)));
       const inter = t.mensajes.map((x) => x.payload as Rep).find((p) => p['interactive'] !== undefined)?.['interactive'] as Rep;
       const cuerpo = inter.body.text as string;

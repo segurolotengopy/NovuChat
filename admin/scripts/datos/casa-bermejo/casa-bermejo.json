@@ -30,6 +30,7 @@
     "telefonosDePrueba": "REEMPLAZAR_TELEFONOS_DE_PRUEBA",
     "modelo": "gemini-3.5-flash-lite",
     "temperatura": 0.4,
+    "topeEmojis": 4,
     "modosDeEntrega": "REEMPLAZAR_MODOS_DE_ENTREGA",
     "costoDeEntrega": "",
     "avisoPedidoPlantilla": "aviso_pedido_equipo",
