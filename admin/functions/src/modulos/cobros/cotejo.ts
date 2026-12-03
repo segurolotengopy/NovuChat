@@ -165,7 +165,10 @@ export function parsearFechaHora(texto: string, offsetHoras = OFFSET_LA_PAZ_HORA
   // a los dos lados del mes; el dia de la semana y las comas ya los descarta
   // la limpieza de arriba o no molestan. El `(?!:)` impide que, sin año, la
   // hora se lea como año: «20 de septiembre 19:59» no es del año 2019.
-  const conMes = t.match(/\b(\d{1,2})\s+(?:DE\s+)?([A-Z]{3,10})\s+(?:DEL?\s+)?(\d{4}|\d{2})\b(?!:)/);
+  // Mercado Pago (Argentina, 02/12/2026) imprime «1/diciembre/2026 a las 19:25»:
+  // mes en letras entre barras. Por eso el separador entre dia, mes y año puede
+  // ser espacio, barra o guion («1/dic/26», «01-dic-2026»).
+  const conMes = t.match(/\b(\d{1,2})(?:\s+|\s*[/-]\s*)(?:DE\s+)?([A-Z]{3,10})(?:\s+|\s*[/-]\s*)(?:DEL?\s+)?(\d{4}|\d{2})\b(?!:)/);
 
   if (iso) {
     anio = Number(iso[1]); mes = Number(iso[2]); dia = Number(iso[3]);
