@@ -66,7 +66,7 @@ describe('la carpeta común no tiene nombres de cliente ni montos', () => {
   const MONTO = /\b\d+(?:[.,]\d+)?\s?Bs\b/;
   const lista = archivos(COMUN);
   it('hay archivos que revisar', () => {
-    expect(lista.map((r) => r.slice(COMUN.length + 1)).sort()).toEqual(['LEEME.md', 'avisos.js', 'carrito.js', 'catalogo-externo.js', 'cobro.js', 'construir-venta.mjs', 'conversacion.js', 'diferencias.js', 'gmail.js', 'montos-del-texto.js', 'nodos/_comun.js', 'nodos/resumen-del-turno.js']);
+    expect(lista.map((r) => r.slice(COMUN.length + 1)).sort()).toEqual(['LEEME.md', 'avisos.js', 'carrito.js', 'catalogo-externo.js', 'cobro.js', 'construir-venta.mjs', 'conversacion.js', 'diferencias.js', 'ficha.js', 'gmail.js', 'montos-del-texto.js', 'motor.js', 'nodos/_comun.js', 'nodos/resumen-del-turno.js']);
   });
   for (const r of lista) {
     it(`${r.slice(COMUN.length + 1)}: sin nombres de cliente ni montos`, () => {

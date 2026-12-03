@@ -123,7 +123,7 @@ const NEGACION: [string, boolean][] = [
   ['Aquí Carla, para servirle.', false],
 ];
 // `wlSeguro` del archivo REAL del flujo (la barrera que se aplica a todo lo que sale): «sale» = lo deja igual. Las que NO salen se prueban además en el flujo entero.
-const WL = cargarFuenteConDatos<{ wlSeguro: (t: string) => string }>([join(CARPETA, '../../src/modulos/venta-digital/cobro.js'), join(CARPETA, '../../src/core/texto/identidad.js'), join(CARPETA, '../../src/core/texto/niega-ia-normalizado.js'), join(CARPETA, '../../src/core/texto/niega-ia-implicita.js'), join(CARPETA, '../../src/core/texto/seguro.js'), join(CARPETA, '../../src/core/texto/frase.js'), join(CARPETA, '../../src/modulos/pedidos/qr-del-pedido.js'), join(CARPETA, 'src/lib/wl.js')], ['wlSeguro']);
+const WL = cargarFuenteConDatos<{ wlSeguro: (t: string) => string }>([join(CARPETA, '../../src/modulos/venta-digital/cobro.js'), join(CARPETA, '../../src/core/texto/identidad.js'), join(CARPETA, '../../src/core/texto/niega-ia-normalizado.js'), join(CARPETA, '../../src/core/texto/niega-ia-implicita.js'), join(CARPETA, '../../src/core/texto/seguro.js'), join(CARPETA, '../../src/core/texto/frase.js'), join(CARPETA, '../../src/modulos/pedidos/qr-del-pedido.js'), join(CARPETA, '../../src/core/sin-agente/ficha-venta.js'), join(CARPETA, '../../src/modulos/venta-digital/ficha.js'), join(CARPETA, '../../src/modulos/venta-digital/motor.js'), join(CARPETA, 'src/lib/wl.js')], ['wlSeguro']);
 describe('4 · la negación implícita de ser una IA (lo que redacta el modelo)', () => {
   for (const [frase, sale] of NEGACION) {
     it(`«${frase}» → ${sale ? 'sale' : 'NO sale'}`, () => {

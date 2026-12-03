@@ -348,5 +348,9 @@
   },
   "codigosDelPedido": { "prefijo": "WAL", "referencia": "WL" },
   "piezasDelPedidoNuevo": ["chompas?", "bufandas?", "billeteras?", "llaveros?", "chales?", "gorros?", "mitones?", "bolsos?", "carteras?", "neceseres?", "tapices?", "piezas?", "unidades?"],
-  "unidadesCorporativas": ["unidades", "piezas", "cajas", "bufandas", "regalos", "llaveros"]
+  "unidadesCorporativas": ["unidades", "piezas", "cajas", "bufandas", "regalos", "llaveros"],
+  "ficha": {
+    "claveFicha": "walisuma",
+    "aceptaUbicacion": true
+  }
 }
