@@ -210,11 +210,12 @@ const AFIRMACIONES: Record<string, (g: ResultadoGuion) => void> = {
     expect(textos(turno(g, 3))).not.toMatch(/ya avis/i);
   },
   'qr-abierto-pide-envio': (g) => {
-    // El hallazgo del 01/12/2026, medido sobre el ANTES: con el QR abierto y el pedido a envío, DEFECTO QUE YA EXISTÍA, fijado tal cual: el filtro rechaza el texto del modelo y salen DOS veces seguidas el texto de respaldo.
-    expect(g.planes).toEqual(['modelo', 'qr', 'modelo', 'modelo']);
+    // Medido sobre el ANTES (main congelado): el modelo que NO nombra el QR pasa el filtro sin frase fija (turnos 3 y 4); el que SÍ lo nombra (turno 5) cae en el respaldo, que es el defecto del hallazgo del 01/12/2026 y lo que el PR del QR evita pidiéndole al modelo no nombrarlo.
+    expect(g.planes).toEqual(['modelo', 'qr', 'modelo', 'modelo', 'modelo']);
     expect(hayImagen(turno(g, 2))).toBe(true);
-    expect(textos(turno(g, 3))).toMatch(/^Cuéntenos un poco más de lo que busca/);
-    expect(textos(turno(g, 4))).toMatch(/^Cuéntenos un poco más de lo que busca/);
+    expect(textos(turno(g, 3))).toMatch(/^Lo pasamos a envío\. ¿me indica su nombre completo, su teléfono y la dirección exacta\?/);
+    expect(textos(turno(g, 4))).toMatch(/^Gracias, Juan\. ¿me indica la dirección exacta\?/);
+    expect(textos(turno(g, 5))).toMatch(/^Cuéntenos un poco más de lo que busca/);
     expect(turno(g, 3).mensajes).toHaveLength(1);
   },
   'comprobante-por-corregir': (g) => {

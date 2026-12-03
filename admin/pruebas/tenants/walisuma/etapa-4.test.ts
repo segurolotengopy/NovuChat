@@ -96,7 +96,7 @@ describe('`opcionesComunes.filtroDeRedaccion`: cada opción declarada, verdadera
 });
 
 // ------------------------------------------------------------------------------------------------ 3. el hallazgo del 01/12 queda como defecto que ya existía
-describe('hallazgo del 01/12/2026: DEFECTO QUE YA EXISTÍA, fijado con la conducta de main (la corrección va en un PR aparte, con otro método)', () => {
+describe('hallazgo del 01/12/2026: el filtro NO se afloja para «QR» (la corrección es el PR del QR: el modelo no lo nombra y el código antepone la frase; ver `qr-cobro-abierto.test.ts`)', () => {
   const redaccion = (t: string): string => L['wlRedaccion'](t, 'quiero cambiar a envío', VENDIBLES);
   it('DIAGNÓSTICO: lo rechaza la regla de datos de pago del filtro común (motivo `datos_de_pago`) por la palabra «QR»', () => {
     const f = cargar<{ cmMotivoDeRechazo: (t: string, o: unknown) => string }>(['cmMotivoDeRechazo']);
@@ -112,7 +112,7 @@ describe('hallazgo del 01/12/2026: DEFECTO QUE YA EXISTÍA, fijado con la conduc
       'El QR que le enviamos pasó sin problema.', 'El mismo QR ya funcionó.', 'Su QR sigue abierto, ya está.', 'Ya pagó con el QR, perfecto.', 'Con su QR ya está todo resuelto.', 'Escanee el mismo QR.', 'Use el QR que le enviamos.',
       'Su QR sigue abierto, escanéelo con la app de su banco.', 'Escanee el QR y pague.', 'Ya cayó su QR.']) expect(redaccion(t), t).toBe('');
   });
-  it('de punta a punta (el flujo de verdad): con el QR abierto y el pedido a envío, los dos turnos devuelven el texto de respaldo, como hoy', () => {
+  it('de punta a punta (el flujo de verdad): si el modelo igual nombra el QR, el texto sale rechazado: el respaldo, ahora con la frase fija del código delante', () => {
     const m = crear({
       modeloDice: (ll) => {
         const t = (((ll.cuerpo?.['contents'] ?? []) as { parts: { text: string }[] }[]).at(-1)?.parts[0]?.text) ?? '';
@@ -127,7 +127,7 @@ describe('hallazgo del 01/12/2026: DEFECTO QUE YA EXISTÍA, fijado con la conduc
     for (const frase of ['mejor quiero cambiar a envío', 'quiero cambiar a envío, por favor']) {
       const t = hablar(m, ANA, mTexto(frase));
       expect(textos(t)).toHaveLength(1);
-      expect(textos(t)[0], frase).toMatch(/^Cuéntenos un poco más de lo que busca/);
+      expect(textos(t)[0], frase).toMatch(/^Su QR sigue abierto por el mismo monto de las piezas\. Cuéntenos un poco más de lo que busca/);
     }
   });
 });

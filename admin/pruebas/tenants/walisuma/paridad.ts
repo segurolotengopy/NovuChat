@@ -80,7 +80,7 @@ export interface DiferenciaDeclarada { guion: string; turno: number | 'final' | 
 
 // ------------------------------------------------------------------------------------------------ la tabla de diferencias declaradas
 /**
- * Las diferencias INTENCIONALES entre ANTES y AHORA. Vacía: ninguna etapa cambia conducta (el hallazgo del 01/12/2026 se deja como defecto que ya existía; guion `qr-abierto-pide-envio`). Cada fila nombra el guion, el turno (`'*'` = todos; `'final'` = el estado), el `campo` (la ruta de la huella;
+ * Las diferencias INTENCIONALES entre ANTES y AHORA. Hoy: el cambio de P2 (Etapa 5) y el del PR del QR (03/12/2026). Cada fila nombra el guion, el turno (`'*'` = todos; `'final'` = el estado), el `campo` (la ruta de la huella;
  * también vale el prefijo: `mensajes[0]` cubre todo lo de adentro), el porqué y quién lo autorizó. `comparar` las descuenta; una prueba falla si una declarada YA NO ocurre, así que la tabla solo puede achicarse.
  */
 /**
@@ -94,7 +94,26 @@ const P2 = (guion: string, turno: number, campos: string[]): DiferenciaDeclarada
   autorizadoPor: 'Andres, por botón, 02/12/2026 (P2)',
 }));
 const CAMPOS_DEL_TEXTO = (i: number, j: number): string[] => [`ingesta[${i}].cuerpo.texto`, `llamadas[${j}].cuerpo.interactive.body.text`, `llamadas[${j + 1}].cuerpo.texto`, 'mensajes[0].payload.interactive.body.text'];
+/**
+ * PR DEL QR (decisión de Andres por botón, 02/12/2026, «Recortar: QR aparte»): con el cobro REAL abierto, (a) el prompt del modelo suma UNA instrucción (dato `textos.promptCobroAbierto`: nunca nombrar el QR) y (b) si la entrega cambió en el turno, el CÓDIGO
+ * antepone la frase fija del comercio (dato `textos.cobroSigueAbierto`) al texto del modelo, en el MISMO mensaje. El filtro de datos de pago NO se afloja. `qr-cobro-abierto.test.ts` comprueba que el ANTES, con la instrucción y la frase añadidas, es igual al AHORA letra por letra.
+ */
+const QR_PROMPT = (guion: string, turno: number): DiferenciaDeclarada[] => ['llamadas[5].cuerpo.systemInstruction.parts[0].text', 'modelo[0].systemInstruction.parts[0].text'].map((campo) => ({
+  guion, turno, campo,
+  porque: 'PR del QR: con un cobro real abierto el prompt suma la instrucción de no nombrar el QR (dato `promptCobroAbierto`)',
+  autorizadoPor: 'Andres, por botón, 02/12/2026 («Recortar: QR aparte»)',
+}));
+const QR_FRASE = (guion: string, turno: number): DiferenciaDeclarada[] => ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body'].map((campo) => ({
+  guion, turno, campo,
+  porque: 'PR del QR: con el cobro abierto y la entrega cambiada, el código antepone la frase fija «Su QR sigue abierto…» (dato `cobroSigueAbierto`) en el mismo mensaje',
+  autorizadoPor: 'Andres, por botón, 02/12/2026 («Recortar: QR aparte»)',
+}));
 export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
+  ...QR_PROMPT('envio-bajo-umbral-ubicacion', 4),
+  ...QR_PROMPT('cobro-cambiado-cierra', 3), ...QR_PROMPT('cobro-cambiado-cierra', 4), ...QR_PROMPT('cobro-cambiado-cierra', 5),
+  ...QR_PROMPT('cobro-cambiado-servidor-no-cierra', 3),
+  ...QR_PROMPT('textos-del-pedido', 22), ...QR_PROMPT('qr-y-pedido', 7),
+  ...[3, 4, 5].flatMap((t) => [...QR_PROMPT('qr-abierto-pide-envio', t), ...QR_FRASE('qr-abierto-pide-envio', t)]),
   ...P2('carrito-catalogo-web', 6, CAMPOS_DEL_TEXTO(1, 2)),
   ...P2('carrito-listo-largo', 2, CAMPOS_DEL_TEXTO(0, 1)),
   ...P2('carrito-listo-largo', 4, CAMPOS_DEL_TEXTO(0, 1)),
@@ -382,10 +401,12 @@ export const GUIONES: Guion[] = [
   },
   {
     nombre: 'qr-abierto-pide-envio',
-    descripcion: 'DEFECTO QUE YA EXISTÍA (hallazgo del 01/12/2026), fijado con la conducta de hoy: con el QR ya enviado el cliente pide cambiar a envío y el modelo nombra el QR; el filtro de datos de pago lo rechaza y sale el texto de respaldo («Cuéntenos un poco más…») dos veces',
+    descripcion: 'PR del QR (03/12/2026): con el QR ya enviado el cliente pide cambiar a envío. El modelo NO nombra el QR (el prompt se lo prohíbe con el cobro abierto) y el CÓDIGO antepone la frase fija del comercio, en el mismo mensaje, mientras la entrega cambia (envío, nombre y teléfono); si el modelo lo nombrara igual, el filtro de datos de pago lo rechaza (no se afloja) y sale la frase más el respaldo',
     opciones: {
       modeloDice: porTexto([
-        [/cambiar a envío/i, modelo('Con gusto, lo pasamos a envío. Su QR sigue abierto por el mismo monto de las piezas. ¿me indica la dirección exacta?', { lineas: BIL, entrega: { ...ENVIO, direccion: '' } })],
+        [/por favor/i, modelo('Con gusto. Su QR sigue abierto por el mismo monto de las piezas. ¿me indica la dirección exacta?', { lineas: BIL, entrega: { ...ENVIO, direccion: '', nombre: 'Juan Perez Mamani', telefono: '71234567' } })],
+        [/Juan Perez/i, modelo('Gracias, Juan. ¿me indica la dirección exacta?', { lineas: BIL, entrega: { ...ENVIO, direccion: '', nombre: 'Juan Perez Mamani', telefono: '71234567' } })],
+        [/cambiar a envío/i, modelo('Con gusto, lo pasamos a envío. ¿me indica su nombre completo, su teléfono y la dirección exacta?', { lineas: BIL, entrega: { ...ENVIO, direccion: '', nombre: '', telefono: '' } })],
         [/recojo|pagar/i, modelo('Con gusto, lo anoto.', { lineas: BIL, entrega: ENTREGA })],
         [/billetera/i, modelo('Con gusto, lo anoto.', { lineas: BIL })],
       ]),
@@ -393,8 +414,9 @@ export const GUIONES: Guion[] = [
     pasos: [
       msg(ANA, 'quiero una billetera'),
       msg(ANA, 'quiero pagar, recojo en tienda', { nota: 'el QR sale' }),
-      msg(ANA, 'mejor quiero cambiar a envío', { opciones: { panel: panelConQr(450) }, nota: 'con el QR abierto pide envío: el modelo nombra el QR' }),
-      msg(ANA, 'quiero cambiar a envío, por favor', { opciones: { panel: panelConQr(450) }, nota: 'insiste: el mismo texto, sin respaldo' }),
+      msg(ANA, 'mejor quiero cambiar a envío', { opciones: { panel: panelConQr(450) }, nota: 'con el QR abierto pide envío: frase fija + la petición de datos del modelo, sin respaldo' }),
+      msg(ANA, 'Juan Perez Mamani, celular 71234567', { opciones: { panel: panelConQr(450) }, nota: 'nombre y teléfono: se toman los datos, sin respaldo; falta la dirección' }),
+      msg(ANA, 'quiero cambiar a envío, por favor', { opciones: { panel: panelConQr(450) }, nota: 'el modelo desobedece y nombra el QR: el filtro lo rechaza; sale la frase fija más el respaldo' }),
     ],
   },
   {
