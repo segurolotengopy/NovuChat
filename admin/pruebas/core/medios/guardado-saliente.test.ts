@@ -333,7 +333,7 @@ describe('cada flujo versionado que envía una imagen del asistente lleva la ram
     expect(total('clientes/venta-minima/venta-minima.qtaco-3727.json')).toBe(86);
     expect(total('clientes/walisuma/walisuma.json')).toBe(75); // +4 de la ráfaga de textos (autorizado por Andres el 25/11/2026)
     expect(total('clientes/casa-bermejo/casa-bermejo.json')).toBe(64);   // 63 + «Carrito del catálogo» (webhook, módulo catalogo-web; excepción de tope aprobada 24/11/2026): un disparador, no envía imágenes ni lleva rama de guardado
-    expect(total('clientes/demo-a/demo-a-agendamiento.json')).toBe(86);   // 82 + 4 de la ráfaga (autorizados por Andres; sin publicar)
+    expect(total('clientes/demo-a/demo-a-agendamiento.json')).toBe(92);   // 82 + 4 de la ráfaga (autorizados por Andres) + 6 de la entrada del receptor (86 → 92; 03/12/2026, sin publicar): el WhatsApp Trigger sale (−1) y entran 6 de la entrada + el adaptador «Evento del receptor» (+7)
     expect(total('clientes/demo-b/demo-b-venta-cobro.json')).toBe(106); // 99 − 1 (el WhatsApp Trigger) + 6 (la entrada del receptor) + 1 (el adaptador «Evento del receptor»; 29/11/2026) + 1 «Menú por código» (B2, diseño de la dueña del core del 29/11/2026; sin el dato `menu` no actúa): 99 = 93 + 4 de la ráfaga de textos (+4 autorizado por Andres el 25/11/2026) + 2 del catálogo por código (+2 autorizado por Andres el 28/11/2026: «Catálogo por código» y «¿Responde el código?»)
   });
   it.each(SIN_RAMA)('%s NO la lleva (bloque 2b o imagen de encabezado: ver el plan)', (archivo) => {

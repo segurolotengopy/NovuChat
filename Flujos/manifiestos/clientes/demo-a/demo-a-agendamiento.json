@@ -1,7 +1,16 @@
 {
   "flujo": "clientes/demo-a/demo-a-agendamiento.json",
   "conservanMarcadores": {
-    "Config base": "REEMPLAZAR_"
+    "Config base": "REEMPLAZAR_",
+    "Entrega del receptor": "REEMPLAZAR_RUTA_RECEPTOR_",
+    "Verificar firma con el receptor": "REEMPLAZAR_"
+  },
+  "receptor": {
+    "quitar": "WhatsApp Trigger",
+    "destino": "¿Es un mensaje?",
+    "marcadorRuta": "REEMPLAZAR_RUTA_RECEPTOR_DEMO_A",
+    "wabaIdEsperado": "REEMPLAZAR_WABA_ID_DEMO_A",
+    "adaptador": "Evento del receptor"
   },
   "codigo": {
     "Normalizar entrada": "core/normalizar-entrada.js",
@@ -30,7 +39,8 @@
     "Preparar imagen": [
       "core/medios/anuncio-por-titular.js",
       "core/medios/preparar-imagen.js"
-    ]
+    ],
+    "Evento del receptor": "core/receptor/evento-como-trigger.js"
   },
   "prompts": {
     "AI Agent (Sofía)": {

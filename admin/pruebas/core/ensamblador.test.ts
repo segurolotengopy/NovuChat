@@ -66,6 +66,7 @@ const moduloDe = (nodo: string): string => {
 };
 /** Marcadores declarados además de `Config base` (F3a, higiene). */
 const MARCADORES_DECLARADOS_APARTE: Record<string, Record<string, string>> = {
+  'clientes/demo-a/demo-a-agendamiento.json': { 'Entrega del receptor': 'REEMPLAZAR_RUTA_RECEPTOR_', 'Verificar firma con el receptor': 'REEMPLAZAR_' },
   'clientes/demo-b/demo-b-venta-cobro.json': { 'Carrito del catálogo': 'REEMPLAZAR_', 'Entrega del receptor': 'REEMPLAZAR_RUTA_RECEPTOR_', 'Verificar firma con el receptor': 'REEMPLAZAR_' },
   'clientes/ceami-demo/ceami-demo.json': { 'Carrito del catálogo': 'REEMPLAZAR_', 'Entrega del receptor': 'REEMPLAZAR_RUTA_RECEPTOR_', 'Verificar firma con el receptor': 'REEMPLAZAR_' },
   'novuchat-onboarding.json': { '¿Es un mensaje?': 'REEMPLAZAR_' },
@@ -158,11 +159,11 @@ describe('1. Ensamblar reproduce cada JSON byte a byte', () => {
     expect(Buffer.from(r.texto, 'utf8').equals(bytes(join(RAIZ_FLUJOS, archivo)))).toBe(true);
   });
 
-  it('el vertical de reservas inyecta 22 puntos: 18 nodos Code y 2 campos en cada uno de los 2 agentes', () => {
+  it('el vertical de reservas inyecta 23 puntos: 19 nodos Code (18 + el adaptador «Evento del receptor», 03/12/2026) y 2 campos en cada uno de los 2 agentes', () => {
     for (const f of [DEMO_A]) {
       const r = ensamblarEnMemoria(f);
-      expect(r.inyectados, f).toHaveLength(22);
-      expect(r.inyectados!.filter((c) => c.startsWith('codigo/'))).toHaveLength(18);
+      expect(r.inyectados, f).toHaveLength(23);
+      expect(r.inyectados!.filter((c) => c.startsWith('codigo/'))).toHaveLength(19);
       expect(r.inyectados!.filter((c) => c.startsWith('prompts/'))).toHaveLength(4);
     }
   });
@@ -452,6 +453,8 @@ describe('7. Los módulos del Demo A', () => {
     const a = leerManifiesto(DEMO_A) as { codigo: Record<string, string | string[] | { archivo: string }> };
     for (const [nombre, v] of Object.entries(a.codigo)) {
       const ruta = rutaDe(v);
+      // El adaptador del receptor es una pieza común con nombre propio (`core/receptor/evento-como-trigger.js`), como los medios.
+      if (nombre === 'Evento del receptor') { expect(ruta).toBe('core/receptor/evento-como-trigger.js'); continue; }
       expect(ruta.replace(/^.*\//, '')).toBe(`${slug(nombre)}.js`);
     }
     expect(slug('AI Agent (Sofía)')).toBe('ai-agent-sofia');
