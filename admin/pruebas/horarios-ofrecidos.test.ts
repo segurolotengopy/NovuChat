@@ -664,6 +664,14 @@ describe.each(FLUJOS)('%s · horarios ofrecidos, confirmación y lo ya ofrecido 
       expect(r['respuesta']).toBe(`El ${L} a las 19:00 queda fuera de nuestro horario de atención. Lo más cercano libre ese día es 17:30. ¿Te sirve?`);
     });
 
+    it('B2: una hora FUTURA dentro de la anticipación mínima no se dice «ya pasó»: está fuera del plazo para agendar', () => {
+      const r = procesar(`el ${LUNES.nombre} a las 17`, `El ${L} a las 17:00 hay espacio. ¿Te la agendo?`, [consulta(LUNES)], conOferta(),
+        { ...CFG, anticipacionMinimaMin: '10080' });
+      const t = String(r['respuesta']);
+      expect(t).toContain(`El ${L} a las 17:00 ya está fuera del plazo para agendar por este chat.`);
+      expect(t).not.toMatch(/ya pasó/);
+    });
+
     it('si el modelo ya ofreció horas nuevas de la franja, su texto queda', () => {
       const texto = `El ${L} en la tarde tengo 15:00 o 16:00. ¿Cuál prefieres?`;
       expect(procesar('¿en la tarde?', texto, [consulta(LUNES)], conOferta())['respuesta']).toBe(texto);

@@ -938,8 +938,9 @@ const CONFIRMA = /(ha sido|han sido|queda|quedó|quedo|fue|está|esta|ya está|y
       : '\n\nSobre el adelanto que pagaste, te escribe recepción.');
   }
   if (cancelacionFallida && !fallo) {
-    respuesta = 'Para cancelar su cita, le paso el pedido a recepción '
-      + 'para que la cancele y le confirme por este chat.';
+    respuesta = usted
+      ? 'Su cita sigue agendada: para cancelarla, le paso el pedido a recepción para que la cancele y le confirme por este chat.'
+      : 'Tu cita sigue agendada: para cancelarla, te paso el pedido a recepción para que la cancele y te confirme por este chat.';
     avisos.push('cancelacion_no_confirmada');
   }
   // --- LAS HORAS QUE SE OFRECEN SALEN DE LA AGENDA DE ESTE TURNO (27/09/2026) -
@@ -1453,7 +1454,7 @@ const CONFIRMA = /(ha sido|han sido|queda|quedó|quedo|fue|está|esta|ya está|y
             ? 'Por este chat las citas son en punto o y media.'
             : motivo === 'cerrado' ? `El ${dia} permanecemos cerrados.`
             : (motivo === 'fuera' ? `El ${dia} a las ${agHora(hora)} queda fuera de nuestro horario de atención.`
-              : (motivo === 'pasado' ? `El ${dia} a las ${agHora(hora)} ya pasó.`
+              : (motivo === 'pasado' ? `El ${dia} a las ${agHora(hora)} ya está fuera del plazo para agendar por este chat.`
                 // Ocupada por SU cita: se le dice de quien es (Bellido, 28/09).
                 : (agSuCitaEnLaHora && agSuCitaEnLaHora.fecha === fechaPedida && agSuCitaEnLaHora.min === hora
                   ? agAvisoSuCita : `El ${dia} a las ${agHora(hora)} ya está ocupado.`)));

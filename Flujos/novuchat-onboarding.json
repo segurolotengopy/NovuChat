@@ -388,7 +388,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// El comercio no esta operativo (suspendido o dado de baja). Aplica tambien a\n// NovuChat: si alguien suspende el tenant `novuchat`, este flujo deja de\n// atender, igual que el de cualquier cliente. Se corta ANTES del agente, asi\n// que no consume tokens.\n//\n// PROHIBIDO REVELAR EL MOTIVO: el texto es neutro y sale de la configuracion.\nconst cfg = $('Config del negocio').first().json;\nconst aviso = String(cfg.mensajeComercioSuspendido ?? '').trim()\n  || 'Gracias por escribirnos. En este momento la atención por este medio está en pausa; vuelve a escribirnos pronto.';\n\nreturn $input.all().map((it, i) => ({ json: { ...it.json,\n  respuesta: aviso,\n  comercioSuspendido: true,\n}, pairedItem: { item: i } }));\n"
+        "jsCode": "// El comercio no esta operativo (suspendido o dado de baja). Aplica tambien a\n// NovuChat: si alguien suspende el tenant `novuchat`, este flujo deja de\n// atender, igual que el de cualquier cliente. Se corta ANTES del agente, asi\n// que no consume tokens.\n//\n// PROHIBIDO REVELAR EL MOTIVO: el texto es neutro y sale de la configuracion.\nconst cfg = $('Config del negocio').first().json;\nconst aviso = String(cfg.mensajeComercioSuspendido ?? '').trim()\n  || 'Gracias por escribirnos. En este momento la atención por este medio está en pausa; vuelve a escribirnos.';\n\nreturn $input.all().map((it, i) => ({ json: { ...it.json,\n  respuesta: aviso,\n  comercioSuspendido: true,\n}, pairedItem: { item: i } }));\n"
       },
       "id": "onb-comercio-no-operativo",
       "name": "Comercio no operativo",

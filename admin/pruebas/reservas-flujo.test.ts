@@ -3750,14 +3750,22 @@ describe('Cancelar: solo se afirma lo que Google confirmó', () => {
   it('EL CASO REAL: la herramienta devolvió vacío y el modelo dijo «cancelada» → NO se envía, se transfiere', () => {
     const r = procesar('Listo, la cita quedó cancelada. Para cancelar o reprogramar, escríbenos por este mismo chat.', '');
     expect(String(r['respuesta'])).not.toMatch(/cancelada/i);
-    expect(String(r['respuesta'])).toContain('Para cancelar su cita, le paso el pedido a recepción');
+    expect(String(r['respuesta'])).toContain('Tu cita sigue agendada: para cancelarla, te paso el pedido a recepción');
     expect(r['transferir']).toBe(true);
     expect(String(r['motivoTransferencia'])).toContain('cancelar_cita NO la borró');
   });
 
   it('un error de la herramienta tampoco se afirma como cancelación', () => {
     const r = procesar('Tu cita fue cancelada.', '{"error":"The resource you are requesting could not be found"}');
-    expect(String(r['respuesta'])).toContain('Para cancelar su cita');
+    expect(String(r['respuesta'])).toContain('Tu cita sigue agendada: para cancelarla, te paso el pedido a recepción');
+    expect(r['transferir']).toBe(true);
+  });
+
+  it('B2: con trato de usted, la cancelación fallida dice que la cita sigue agendada, en usted', () => {
+    const r = ejecutar(String(nodo(demoA, 'Procesar respuesta').parameters['jsCode']),
+      [{ output: 'Su cita fue cancelada.', intermediateSteps: [{ action: { tool: 'cancelar_cita', toolInput: { eventoId: 'x' } }, observation: '' }] }],
+      { 'Normalizar entrada': [{ from: '59170000001', userInput: 'Si' }], 'Config del negocio': [{ ...cfg, tratamiento: 'Trate al cliente de USTED.' }] })[0] ?? {};
+    expect(String(r['respuesta'])).toContain('Su cita sigue agendada: para cancelarla, le paso el pedido a recepción para que la cancele y le confirme por este chat.');
     expect(r['transferir']).toBe(true);
   });
 
