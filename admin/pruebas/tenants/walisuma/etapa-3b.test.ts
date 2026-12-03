@@ -19,7 +19,8 @@ const codigoDe = (f: Flujo, nodo: string): string => String((f.nodes.find((n) =>
 /** Todo lo que «Armar mensajes» incluye ANTES de su propio código: las librerías comunes, `wl.js`, `wl-venta.js` y `_comun.js` (solo definiciones). */
 const prefijo = (c: string): string => { const i = c.indexOf('const c = wlContexto();'); expect(i, 'el nodo termina sus librerías en `const c = wlContexto();`').toBeGreaterThan(0); return c.slice(0, i); };
 const DATOS = (): Record<string, string> => configBaseDeLosDatos();
-const src = (f: string): string => readFileSync(`${RAIZ_REPO}/Flujos/clientes/walisuma/src/${f}`, 'utf8');
+// `motor.js` (Etapa 6) es el motor del turno del módulo `venta-digital`: antes era parte de `lib/wl-venta.js`.
+const src = (f: string): string => readFileSync(f === 'motor.js' ? `${RAIZ_REPO}/Flujos/src/modulos/venta-digital/motor.js` : `${RAIZ_REPO}/Flujos/clientes/walisuma/src/${f}`, 'utf8');
 const sinComentarios = (c: string): string => c.split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '$1')).join('\n');
 
 type Fn = (...a: unknown[]) => unknown;
@@ -31,7 +32,7 @@ function cargar(f: Flujo, base: Record<string, string> | null = DATOS(), extras:
   return vm.runInNewContext(`${preludio}\n${prefijo(codigoDe(f, 'Armar mensajes'))}\n({ ${[...NOMBRES, ...extras].join(', ')} });`, ctx) as Record<string, Fn>;
 }
 const ANTES = cargar(CONGELADO);
-const EXTRAS_AHORA = ['CB_PROHIBIDAS', 'cbCanon', 'wlPlantilla'];
+const EXTRAS_AHORA = ['CB_PROHIBIDAS', 'cbCanon', 'vdPlantilla'];
 const AHORA = cargar(PRODUCCION, DATOS(), EXTRAS_AHORA);
 
 // ------------------------------------------------------------------------------------------------ equivalencia con ANTES (punto 2: el texto es exactamente el que armaba el código)
@@ -41,8 +42,8 @@ describe('cada frase armada con `wlFrase` da el MISMO texto que la función de A
     expect(JSON.stringify(AHORA[nombre]!(...args)), `${nombre}(${JSON.stringify(args)})`).toBe(JSON.stringify(ANTES[nombre]!(...args)));
   };
   it('control: las dos cargas son distintas (ANTES trae los textos como constantes; AHORA los lee de «Config base»)', () => {
-    expect(prefijo(codigoDe(CONGELADO, 'Armar mensajes'))).not.toContain('function wlFrase(');
-    expect(prefijo(codigoDe(PRODUCCION, 'Armar mensajes'))).toContain('function wlFrase(');
+    expect(prefijo(codigoDe(CONGELADO, 'Armar mensajes'))).not.toContain('function vdFrase(');
+    expect(prefijo(codigoDe(PRODUCCION, 'Armar mensajes'))).toContain('function vdFrase(');
     expect(prefijo(codigoDe(PRODUCCION, 'Armar mensajes'))).toContain('function ctFrase(');
   });
   it('wlTextoDerivacion: cada motivo, cada resultado del aviso y descripciones con `$`, llaves y mucho texto', () => {
@@ -145,7 +146,7 @@ describe('punto 4 · el permiso de «Pedido confirmado» sale de `frases.pedidoC
   /** El permiso de ANTES (cd75ee66 / 58e3b4f2), reescrito aquí sobre las mismas piezas: prueba la plantilla con un espacio en lugar de {CODIGO} y solo prueba el resto tras la frase eximida. */
   const seguroAnterior = (lib: Record<string, Fn>, texto: string): string => {
     const cb = lib['CB_PROHIBIDAS'] as unknown as RegExp; const canon = lib['cbCanon'] as Fn;
-    const plantilla = (lib['wlPlantilla'] as Fn)('pedidoConfirmado') as string;
+    const plantilla = (lib['vdPlantilla'] as Fn)('pedidoConfirmado') as string;
     const partes = plantilla.split('{CODIGO}');
     const lit = (x: string): string => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const re = cb.test(String(canon(partes.join(' ')).replace(/\bpedido confirmado\b/g, ' '))) ? null : new RegExp(`^${lit(partes[0] as string)}(?: WAL-\\d{6}-\\d{3})?${lit(partes[1] as string)}`);
@@ -226,22 +227,22 @@ describe('punto 11 · los motivos del aviso: también el camino de `wlDerivar(c,
   const motivos = Object.keys(JSON.parse(DATOS()['motivosAviso'] as string) as J);
   /** El único camino con motivo variable que el código declara: `wlResolver` pasa el motivo del plan que decidió «Decidir turno», que solo trae motivos literales. */
   const VARIABLES_DECLARADAS = [
-    { archivo: 'lib/wl-venta.js', expresion: 'p.motivo', origen: 'nodos/decidir-turno.js (cada `tipo: \'derivar\'` trae un motivo literal)' },
-    { archivo: 'lib/wl-venta.js', expresion: 'motivo', origen: 'el parámetro de `wlDerivar`: cada llamada a `wlDerivar` se revisa aparte (literal, o `p.motivo`)' },
+    { archivo: 'motor.js', expresion: 'p.motivo', origen: 'nodos/decidir-turno.js (cada `tipo: \'derivar\'` trae un motivo literal)' },
+    { archivo: 'motor.js', expresion: 'motivo', origen: 'el parámetro de `vdDerivar`: cada llamada a `vdDerivar` y a su nombre de transición `wlDerivar` se revisa aparte (literal, o `p.motivo`)' },
   ];
-  const ARCHIVOS = ['lib/wl-venta.js', 'nodos/decidir-turno.js', 'nodos/armar-avisos.js', 'nodos/armar-mensajes.js'];
+  const ARCHIVOS = ['motor.js', 'lib/wl-venta.js', 'nodos/decidir-turno.js', 'nodos/armar-avisos.js', 'nodos/armar-mensajes.js'];
   /** Lo que está mal en el código dado: un motivo literal sin dato, una llamada con motivo variable no declarada, o un plan `derivar` sin motivo literal. */
   function problemas(fuentes: Record<string, string>, datos: string[]): string[] {
     const malos: string[] = [];
     const codigo = Object.fromEntries(Object.entries(fuentes).map(([k, v]) => [k, sinComentarios(v)]));
     for (const [archivo, c] of Object.entries(codigo)) {
-      for (const m of c.matchAll(/(?<!function )\b(?:wlDerivar|wlAvisoConsulta)\(c, '(\w+)'\)/g)) if (!datos.includes(m[1] as string)) malos.push(`${archivo}: motivo «${m[1]}» sin dato en motivosAviso`);
-      for (const m of c.matchAll(/(?<!function )\b(wlDerivar|wlAvisoConsulta)\(c, ([^'][^)]*)\)/g)) {
+      for (const m of c.matchAll(/(?<!function )\b(?:wlDerivar|vdDerivar|wlAvisoConsulta)\(c, '(\w+)'\)/g)) if (!datos.includes(m[1] as string)) malos.push(`${archivo}: motivo «${m[1]}» sin dato en motivosAviso`);
+      for (const m of c.matchAll(/(?<!function )\b(wlDerivar|vdDerivar|wlAvisoConsulta)\(c, ([^'][^)]*)\)/g)) {
         if (!VARIABLES_DECLARADAS.some((v) => v.archivo === archivo && v.expresion === m[2])) malos.push(`${archivo}: ${m[1]}(c, ${m[2]}) pasa un motivo variable que no está declarado`);
       }
       for (const m of c.matchAll(/tipo: 'derivar', motivo: ('(\w+)'|[^,}]+)([^}]*)\}/g)) {
         const literal = m[2];
-        if (archivo === 'lib/wl-venta.js' && m[1] === 'motivo' && /aviso: wlAvisoConsulta\(c, motivo\)/.test(m[3] as string)) continue; // la definición de `wlDerivar`
+        if (archivo === 'motor.js' && m[1] === 'motivo' && /aviso: wlAvisoConsulta\(c, motivo\)/.test(m[3] as string)) continue; // la definición de `wlDerivar`
         if (!literal) { malos.push(`${archivo}: un plan «derivar» con motivo variable (${m[1]})`); continue; }
         if (literal !== 'no_cancelo' && !datos.includes(literal)) malos.push(`${archivo}: plan «derivar» con motivo «${literal}» sin dato en motivosAviso`);
         if (literal === 'no_cancelo' && !/aviso: null/.test(m[3] as string)) malos.push(`${archivo}: «no_cancelo» sin \`aviso: null\``);
@@ -257,7 +258,7 @@ describe('punto 11 · los motivos del aviso: también el camino de `wlDerivar(c,
   const posibles = (c: string): string[] => [...new Set([...sinComentarios(c).matchAll(/tipo: 'derivar', motivo: '(\w+)'/g)].map((m) => m[1] as string))].sort();
 
   it('control: el código de hoy usa la llamada variable declarada y el método encuentra los motivos del plan', () => {
-    expect(sinComentarios(src('lib/wl-venta.js'))).toContain('wlDerivar(c, p.motivo)');
+    expect(sinComentarios(src('motor.js'))).toContain('vdDerivar(c, p.motivo)');
     expect(posibles(src('nodos/decidir-turno.js')).length).toBeGreaterThanOrEqual(10);
   });
   it('cada valor posible del motivo variable (los de los planes de «Decidir turno») está en `motivosAviso`', () => {
@@ -288,7 +289,7 @@ describe('punto 11 · los motivos del aviso: también el camino de `wlDerivar(c,
 // ------------------------------------------------------------------------------------------------ punto 12: wlOpciones
 describe('punto 12 · `wlOpciones` rechaza claves de opciones que no están en `WL_OPCIONES_DE`', () => {
   const leer = (b: Record<string, string>, pieza: string): unknown => {
-    const lib = vm.runInNewContext(`${leerFuentes(['Flujos/clientes/walisuma/src/lib/wl.js'])}\n({ wlOpciones });`, Object.assign(Object.create(null) as Record<string, unknown>, {
+    const lib = vm.runInNewContext(`${leerFuentes(['Flujos/src/core/sin-agente/ficha-venta.js', 'Flujos/src/modulos/venta-digital/ficha.js', 'Flujos/src/modulos/venta-digital/motor.js', 'Flujos/clientes/walisuma/src/lib/wl.js'])}\n({ wlOpciones });`, Object.assign(Object.create(null) as Record<string, unknown>, {
       cnPrimero: (n: string) => (n === 'Config base' ? b : null), cbCanon: (t: string) => t, CB_PROHIBIDAS: /x^/, NIEGA_IA_NORMALIZADO: /x^/, ctFrase: () => '',
     })) as { wlOpciones: (p: string) => unknown };
     return lib.wlOpciones(pieza);

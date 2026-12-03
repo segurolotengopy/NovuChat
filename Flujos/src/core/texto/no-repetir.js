@@ -45,25 +45,25 @@ const CT_ALTERNAS = {
   tu: {
     contenido: [
       'Eso ya te lo conté en mi mensaje anterior. Si te quedó alguna duda, cuéntame cuál; y si prefieres hablar con {titular}, escríbele con el botón.',
-      'Prefiero no repetirte lo mismo. Dime con otras palabras qué necesitas saber, o escríbele directo a {titular} con el botón.',
-      'Esa información ya está más arriba en este chat. Si algo no quedó claro, pregúntamelo de otra forma o escríbele a {titular} con el botón.',
+      'Con gusto te ayudo desde otro ángulo: dime con otras palabras qué necesitas saber, o escríbele directo a {titular} con el botón.',
+      'Esa información ya está más arriba en este chat. Si quieres que te la explique de otra forma, pregúntamelo, o escríbele a {titular} con el botón.',
     ],
     medio: [
       'Sigo sin poder usar ese archivo por aquí. Cuéntame por escrito qué necesitas, o escríbele a {titular} con el botón.',
-      'Ese archivo tampoco lo pude revisar. Escríbeme lo que necesitas en un mensaje, o escríbele directo a {titular} con el botón.',
-      'Por aquí no puedo trabajar con ese archivo. Dime con palabras qué buscas, o escríbele a {titular} con el botón.',
+      'Para ayudarte más rápido, escríbeme en un mensaje lo que necesitas, o escríbele directo a {titular} con el botón.',
+      'Para ayudarte con eso, dime con palabras qué buscas, o escríbele a {titular} con el botón.',
     ],
   },
   usted: {
     contenido: [
       'Eso ya se lo conté en mi mensaje anterior. Si le quedó alguna duda, cuénteme cuál; y si prefiere hablar con {titular}, escríbale con el botón.',
-      'Prefiero no repetirle lo mismo. Dígame con otras palabras qué necesita saber, o escríbale directo a {titular} con el botón.',
-      'Esa información ya está más arriba en este chat. Si algo no quedó claro, pregúnteme de otra forma o escríbale a {titular} con el botón.',
+      'Con gusto le ayudo desde otro ángulo: dígame con otras palabras qué necesita saber, o escríbale directo a {titular} con el botón.',
+      'Esa información ya está más arriba en este chat. Si desea que se la explique de otra forma, pregúnteme, o escríbale a {titular} con el botón.',
     ],
     medio: [
       'Sigo sin poder usar ese archivo por aquí. Cuénteme por escrito qué necesita, o escríbale a {titular} con el botón.',
-      'Ese archivo tampoco lo pude revisar. Escríbame lo que necesita en un mensaje, o escríbale directo a {titular} con el botón.',
-      'Por aquí no puedo trabajar con ese archivo. Dígame con palabras qué busca, o escríbale a {titular} con el botón.',
+      'Para ayudarle más rápido, escríbame en un mensaje lo que necesita, o escríbale directo a {titular} con el botón.',
+      'Para ayudarle con eso, dígame con palabras qué busca, o escríbale a {titular} con el botón.',
     ],
   },
 };

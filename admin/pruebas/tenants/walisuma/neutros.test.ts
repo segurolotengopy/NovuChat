@@ -34,12 +34,14 @@ const HUELLAS: [string, string, string][] = [
   // Antonio ganó la ubicación (02/11/2026: `direccion` y `direccionMaps` de la Consola); el neutro queda como estaba. Su diferencia se declara abajo.
   // El miniCRM (la planilla del negocio) sí está en el neutro desde Walisuma: lo usan los dos tenants.
   // Interruptor de la ráfaga (26/11/2026): `rafagaApagada` entró SOLO en el neutro (lo exige `nucleo-comun.test.ts`: idéntico a core). El origen de Antonio no cambia (otras pruebas lo fijan contra su origen); la diferencia se declara abajo.
-  ['config-del-negocio.js', '5eeed2b728e05a24', 'b56f4331b34d02de'],
+  // B2 03/12/2026: texto de comercio suspendido en positivo.
+  ['config-del-negocio.js', '5eeed2b728e05a24', '76e41aa3b6726e58'],
   // El Gmail tras una venta confirmada (10/11/2026) es SOLO de Antonio y de Rubén: cambió el origen de `normalizar-entrada` (el reporte a la consola no lleva correos) y de `resumen-del-turno` (restaura `gmailPedidoMs`). Los neutros NO lo adoptan:
   // Ad ID (17/11/2026): `config-del-negocio` y `normalizar-entrada` ganaron la campaña por Ad ID en el origen y en el neutro; las huellas se actualizaron.
   // Carrito del catálogo web (23/11/2026, módulo catalogo-web): el neutro reconoce `type: 'carrito'` solo con `carritoWeb: true`; huella actualizada.
   ['normalizar-entrada.js', '4da01ff1efbef141', 'd2a28e4fc97baa96'],
-  ['puerta-del-turno.js', '3f8a837a3912eb78', '3f8a837a3912eb78'],
+  // B2 03/12/2026: texto de comercio suspendido en positivo.
+  ['puerta-del-turno.js', '3f8a837a3912eb78', '6ec6262c8cc709af'],
   ['resumen-del-turno.js', '9ae08c2c8e443766', '08eea9fd84116169'],
 ];
 

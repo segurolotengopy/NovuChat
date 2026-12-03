@@ -12,7 +12,7 @@
 // tokens ni llamadas a ninguna herramienta.
 const cfg = $('Config del negocio').first().json;
 const aviso = String(cfg.mensajeComercioSuspendido ?? '').trim()
-  || 'En este momento no podemos atenderte por este medio. Gracias por escribirnos.';
+  || 'Gracias por escribirnos. En este momento la atención por este medio está en pausa; vuelve a escribirnos.';
 
 return $input.all().map((i) => ({ json: {
   respuesta: aviso,
