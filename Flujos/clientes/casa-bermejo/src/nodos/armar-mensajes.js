@@ -215,6 +215,13 @@ if (puerta.ruta === 'sigue') {
       tipoDePlan = 'derivar';
       msgs = [conRecepcion(conSaludo(bmTextoDerivacion('quiere_hablar', false)))];
     }
+  } else if (tipoDePlan === 'campana') {
+    // PR-3: la campaña de aires. Los modelos de la marca con su precio vivo (moneda del país), la guía y la entrega salen de DATOS del comercio (`kaTexto`); sin modelos «Decidir turno» ya pasó con recepción. El botón «Ver modelos» abre la lista de toda la categoría (`cat:`); «Ver catálogo» aparte, una vez por conversación.
+    const cuerpoK = bmSeguro(conSaludo(kaTexto({ modelos: kaModelos(c.vendibles, base.campanaArea, base.campanaMarca), guia: base.campanaGuia, entrega: base.campanaEntrega, monto: montoCat, usted: usted })), usted);
+    const botonK = [{ id: 'cat:' + lcSlugCategoria(String(base.campanaArea).split(' · ')[0]), title: 'Ver modelos' }];
+    msgs = conBotonAparte(cmMensaje('cliente', cmBotones(cuerpoK.slice(0, 1024), botonK), cuerpoK, cuerpoK, { tipoReporte: 'interactive', conBoton: true }), 0);
+    nuevos.catalogoOfrecido = enlaceCat !== '' ? true : fichaAntes.catalogoOfrecido;
+    recordar(c.plan.textoCliente, '(el sistema mostró la campaña de aires)');
   } else if (tipoDePlan === 'modelo') {
     llamadasModelo = c.plan.tipo === 'modelo' ? 1 : 0;   // el toque de «Confirmar pedido» o de un botón de entrega lo decide el código: 0 llamadas
     // Una pregunta de la tienda que vino CON otra cosa («¿dónde están ubicados? quiero una billetera»): la respuesta de la tienda va ANTEPUESTA, en este mismo mensaje (`antepone`).
@@ -227,7 +234,12 @@ if (puerta.ruta === 'sigue') {
     // El botón «Ver catálogo» (B2; la «D7» del 24/11/2026 está derogada) lo pone, al final del turno, el bloque del enlace (más abajo). Lo que el mensaje puede llevar aquí es UN botón de respuesta que el código cumple: «Confirmar pedido» (pedido listo) o los de entrega (solo falta el modo).
     // B2: un pedido CON una cláusula de lista («quiero la heladera y mándenme la lista de aires»): el MISMO mensaje lleva lo del pedido y la lista completa (o con remisión); los botones de entrega vuelven en el turno siguiente (no tapan la lista).
     const adjunto = c.plan.adjunto && Array.isArray(c.plan.adjunto.cats) && c.plan.adjunto.cats.length ? adjuntoDeCatalogo(c.plan.adjunto.cats.map((x) => 'cat:' + x)) : '';
-    if (adjunto !== '') {
+    if (d.pasoPedido) {
+      // M3.4: la pregunta con «Sí, hacer pedido» / «Ver otros modelos» (+1 mensaje por conversación, solo cuando sale); el carrito sigue vacío hasta el toque `pro:`.
+      const cuerpoPp = bmSeguro(cuerpoModelo, usted);
+      msgs = [cmMensaje('cliente', cmBotones(cuerpoPp, ppBotones(d.pasoPedido.id, lcSlugCategoria(lcLinea(d.pasoPedido.area.split(' · ')[0]) || 'Otros'))), cuerpoPp, cuerpoPp, { tipoReporte: 'interactive', conBoton: true })];
+      ev.pasoPedido = fichaAntes.pasoPedido;
+    } else if (adjunto !== '') {
       msgs = [textoConEnlace(cuerpoModelo + '\n\n' + adjunto)];
     } else if (d.confirmable === true) {
       // El pedido está listo: el MISMO mensaje lleva el botón «Confirmar pedido» (0 mensajes más); tocarlo emite el QR en el mismo turno. Antes del QR el cliente VE los datos capturados (modo, nombre y, en el envío, departamento o provincia, ciudad, aclaración y documento)

@@ -70,6 +70,8 @@ export interface Opciones {
   entregaPrevia?: Record<string, string>;
   /** Sin efecto (el sembrado desde la respuesta del modelo se quitó el 25/11/2026); se conserva para no tocar las suites que lo declaran. */
   sinSembrar?: boolean;
+  /** Deja la ficha sin sembrar: así el paso de pedido (M3.4) sale al nombrar un modelo. Por omisión las fichas ya lo traen mostrado. */
+  conPasoDePedido?: boolean;
   /** Valores de «Config base» que la prueba quiera cambiar. */
   base?: Record<string, unknown>;
   /** Lo que devuelven los medios. */
@@ -175,6 +177,8 @@ export function crear(o: Opciones = {}): Mundo {
       ...(o.base ?? {}),
     },
   });
+  // M3.4 (PR-3, 03/12/2026): «¿Hacemos el pedido?» sale una vez, al nombrar un modelo con el carrito vacío. Las suites anteriores nombran la pieza a secas para armar el pedido: su ficha ya viene con el paso mostrado (sembrado explícito), salvo `conPasoDePedido`.
+  if (o.conPasoDePedido !== true) PASO_SEMBRADO.add(mundo);
   if (o.entregaPrevia) for (const tel of [ANA, BETO, ARGENTINO]) sembrarEntrega(mundo, tel, o.entregaPrevia);
   return mundo;
 }
@@ -195,8 +199,16 @@ export function sembrarEntrega(m: Mundo, from: string, entrega: Record<string, s
   const previa = (mapa[from] ?? {}) as J;
   mapa[from] = { ultimoMs: AHORA - 1000, ...previa, entrega: { modo: '', departamento: '', region: '', provincia: '', ciudad: '', aclaracion: '', nombre: '', documento: '', celular: '', ...(previa['entrega'] as J | undefined), ...entrega } };
 }
+/** Los mundos cuyas fichas llegan con el paso de pedido (M3.4) ya mostrado; se siembra al primer turno de cada teléfono válido, no antes. */
+const PASO_SEMBRADO = new WeakSet<Mundo>();
+function sembrarPasoDePedido(m: Mundo, from: string): void {
+  if (!PASO_SEMBRADO.has(m) || !/^\d{6,20}$/.test(from)) return;
+  const mapa = ((m.sd['casabermejo'] ??= {}) as Record<string, J>);
+  const previa = (mapa[from] ?? {}) as J;
+  if (previa['pasoPedido'] === undefined) mapa[from] = { ultimoMs: AHORA - 1000, ...previa, pasoPedido: true };
+}
 export const hablar = (m: Mundo, from: string, msg: J, op: { wamid?: string; entrega?: string; phoneId?: string; contacto?: string; toleraFallo?: boolean } = {}): ResultadoTurno =>
-  (m.turno(entrega(valorMeta(msg, from, op), op.entrega), op.toleraFallo ? { tolerarFallo: true } : {}));
+  (sembrarPasoDePedido(m, from), m.turno(entrega(valorMeta(msg, from, op), op.entrega), op.toleraFallo ? { tolerarFallo: true } : {}));
 export const textos = (t: ResultadoTurno): string[] => t.mensajes.map((e) => e.cuerpo);
 /** Los nodos de red que llaman a un modelo, a una descarga o al guardado de medios: con la pausa por Tomar, ninguno corre. */
 export const NODOS_DE_MEDIOS_Y_MODELO = ['Obtener URL del medio (general)', 'Descargar medio', 'Transcribir audio', 'Describir imagen', 'Describir documento', 'Guardar comprobante', 'Conversar con el modelo'];
