@@ -1607,7 +1607,7 @@ describe('Captación con la oferta de la consola (guion del 15/09)', () => {
       // TERMINA EN PREGUNTA: este flujo existe para llenar la ficha, y una
       // enumeración que termina en punto es un anuncio, que no se contesta.
       expect(dicho).toContain('Trabajamos con negocios de todo tipo, por ejemplo salud y belleza, gastronomía. '
-        + 'Si lo tuyo no está en esa lista, cuéntamelo igual: ¿a qué se dedica tu negocio?');
+        + 'Y si lo tuyo es otra cosa, cuéntamelo igual: ¿a qué se dedica tu negocio?');
       expect(dicho).toMatch(/\?$/);
       expect(dicho).not.toContain('[RUBROS]');
       // Escrita negando: ni numeración, ni el rubro a medida como opción.
@@ -1692,7 +1692,7 @@ describe('Captación con la oferta de la consola (guion del 15/09)', () => {
       const r = procesar('¡Hola, Ana! NovuChat atiende tu WhatsApp las 24 horas.'
         + '\n[LEAD]{"empresa":"Inversiones AAB","contacto":"Ana"}[/LEAD]',
         turnoCon(texto('Soy Ana, de Inversiones AAB'), sd, cfg), sd);
-      expect(r['respuesta']).toContain('Si lo tuyo no está en esa lista, cuéntamelo igual: ¿a qué se dedica tu negocio?');
+      expect(r['respuesta']).toContain('Y si lo tuyo es otra cosa, cuéntamelo igual: ¿a qué se dedica tu negocio?');
       expect(r['respuesta']).toMatch(/\?$/);
       expect(r['avisos']).toContain('rubros_agregados_por_codigo');
       // Un solo mensaje: la red no manda nada aparte.
@@ -1703,7 +1703,7 @@ describe('Captación con la oferta de la consola (guion del 15/09)', () => {
       const otra = procesar('¡Hola, Ana! NovuChat atiende tu WhatsApp las 24 horas. ¿Me confirmas algo más?'
         + '\n[LEAD]{"empresa":"Inversiones AAB","contacto":"Ana"}[/LEAD]',
         turnoCon(texto('Soy Ana, de Inversiones AAB'), sd2, cfg), sd2);
-      expect(otra['respuesta']).not.toContain('Si lo tuyo no está en esa lista');
+      expect(otra['respuesta']).not.toContain('Y si lo tuyo es otra cosa');
       expect(String(otra['respuesta']).match(/\?/g)).toHaveLength(1);
     });
 
@@ -1721,12 +1721,12 @@ describe('Captación con la oferta de la consola (guion del 15/09)', () => {
       const sd = enCurso({}, { empresa: 'AAB', contacto: 'Ana' });
       const soporte = procesar('Te ayudo con la consola.', turnoCon(texto('ya soy cliente, no puedo entrar a mi consola'), sd, cfg), sd);
       expect(soporte['avisos']).not.toContain('rubros_agregados_por_codigo');
-      expect(soporte['respuesta']).not.toContain('Si lo tuyo no está en esa lista');
+      expect(soporte['respuesta']).not.toContain('Y si lo tuyo es otra cosa');
     });
 
     it('sin empresa conocida la red no dispara: primero el nombre, después el rubro', () => {
       const r = procesar('¿Cómo te llamas y cómo se llama tu empresa?', turnoCon(texto('hola'), {}, cfgCon()), {});
-      expect(r['respuesta']).not.toContain('Si lo tuyo no está en esa lista');
+      expect(r['respuesta']).not.toContain('Y si lo tuyo es otra cosa');
     });
 
     // EL RUBRO DEDUCIDO NO SE REGISTRA HASTA QUE EL CLIENTE LO CONFIRMA. Un
@@ -1812,7 +1812,7 @@ describe('Captación con la oferta de la consola (guion del 15/09)', () => {
       // Las áreas van SIN pregunta propia, y la confirmación es la ÚNICA
       // pregunta, al final (regla 2 del 27/09: nunca dos preguntas por el rubro).
       expect(dicho).toMatch(/por el nombre parece ser una pastelería\.\n\nTrabajamos con negocios de todo tipo, por ejemplo salud y belleza, gastronomía, /);
-      expect(dicho).toMatch(/comercio y retail, educación\. Si lo tuyo no está en esa lista, igual te podemos ayudar\. ¿Tu negocio es de pastelería, o a qué se dedica\?$/);
+      expect(dicho).toMatch(/comercio y retail, educación\. Y si lo tuyo es otra cosa, también te podemos ayudar\. ¿Tu negocio es de pastelería, o a qué se dedica\?$/);
       expect(dicho.match(/\?/g)).toHaveLength(1);
       expect(r['avisos']).toEqual(expect.arrayContaining(['rubros_reescritos_en_linea', 'deduccion_con_pregunta']));
       // Y el rubro deducido no quedó registrado: espera la confirmación.
@@ -1827,7 +1827,7 @@ describe('Captación con la oferta de la consola (guion del 15/09)', () => {
       const r = procesar('Gracias, Ana. Trabajamos con:\n- Salud y Belleza\n- Gastronomía\n- Educación',
         turnoCon(texto('Soy Ana, de Inversiones AAB'), enCurso(sd, { empresa: 'Inversiones AAB', contacto: 'Ana' }), cfgReal()), sd);
       expect(r['respuesta']).not.toMatch(/^\s*-\s/m);
-      expect(r['respuesta']).toContain('Si lo tuyo no está en esa lista, cuéntamelo igual');
+      expect(r['respuesta']).toContain('Y si lo tuyo es otra cosa, cuéntamelo igual');
       const sd2 = enCurso({}, FICHA);
       const otra = procesar('Tu asistente hace tres cosas:\n1. Responde\n2. Agenda\n3. Cobra',
         turnoCon(texto('¿qué hace?'), sd2, cfgReal()), sd2);
@@ -2033,7 +2033,7 @@ describe('Captación con la oferta de la consola (guion del 15/09)', () => {
         expect(t.match(/dedica/g)).toHaveLength(1);
         expect(t).not.toContain('cuéntamelo igual: ¿a qué se dedica tu negocio?');
         expect(t).toContain('Trabajamos con negocios de todo tipo, por ejemplo salud y belleza, gastronomía, comercio y '
-          + 'retail, educación. Si lo tuyo no está en esa lista, igual te podemos ayudar.\n\nPara saber qué plan va '
+          + 'retail, educación. Y si lo tuyo es otra cosa, también te podemos ayudar.\n\nPara saber qué plan va '
           + 'mejor contigo, cuéntame un poco más: ¿a qué se dedica exactamente tu negocio? 🐾');
         expect(t).toMatch(/negocio\? 🐾$/);
         expect(r['avisos']).toContain('rubros_antes_de_la_pregunta');
@@ -2045,7 +2045,7 @@ describe('Captación con la oferta de la consola (guion del 15/09)', () => {
         const sd = enCurso({}, { empresa: 'Osito Feliz', contacto: 'Paula' });
         const r = procesar('¡Qué lindo nombre! ¿A qué se dedica Osito Feliz?', turnoCon(texto('Soy Paula'), sd, cfgReal()), sd);
         expect(preguntas(r['respuesta'])).toBe(1);
-        expect(r['respuesta']).toMatch(/igual te podemos ayudar\.\n\n¿A qué se dedica Osito Feliz\?$/);
+        expect(r['respuesta']).toMatch(/también te podemos ayudar\.\n\n¿A qué se dedica Osito Feliz\?$/);
         expect(r['avisos']).toContain('rubros_agregados_por_codigo');
       });
     });
@@ -2332,7 +2332,7 @@ describe('Captación con la oferta de la consola (guion del 15/09)', () => {
       // de dar sus datos dejaba al especialista con un teléfono y nada más.
       expect(r['respuesta']).toBe('¡Anotado! 📋 Ya le pasé tus datos a nuestro equipo. Un especialista de NovuChat '
         + 'te escribirá a este mismo número en horario de atención (lunes a viernes, de 09:00 a 18:00),'
-        + ' y si prefieres no esperar, toca el botón y escríbele ahora mismo.'
+        + ' y si quieres hablar ahora mismo, toca el botón y escríbele.'
         + ' Para que llegue al grano, ¿me dices tu nombre y a qué se dedica?');
       expect(r['avisar']).toBe(true);
       expect(r['guardarLead']).toBe(true);
