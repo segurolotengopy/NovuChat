@@ -35,11 +35,11 @@
   "ubicacion": null
  },
  "instruccionesDeVoz": [
-  "Trate al cliente de USTED en todo momento, sin excepción.",
+  "Trate al cliente de USTED en todo momento, sin excepción. Responda en positivo: diga lo que sí se puede hacer y cuál es el camino, e invite a avanzar. Cumpla los límites del negocio sin recitarlos.",
   "Use como mucho un emoji por mensaje, y solo cuando aporte."
  ],
  "voz": {
-  "tratamiento": "Trate al cliente de TÚ en todo momento, sin excepción.",
+  "tratamiento": "Trate al cliente de TÚ en todo momento, sin excepción. Responda en positivo: diga lo que sí se puede hacer y cuál es el camino, e invite a avanzar. Cumpla los límites del negocio sin recitarlos.",
   "emojis": "Use como mucho un emoji por mensaje, y solo cuando aporte.",
   "nombreAsistente": "",
   "nivelEmojis": "pocos",
