@@ -41,7 +41,7 @@ const HUELLAS: [string, string, string][] = [
   // Carrito del catálogo web (23/11/2026, módulo catalogo-web): el neutro reconoce `type: 'carrito'` solo con `carritoWeb: true`; huella actualizada.
   ['normalizar-entrada.js', '4da01ff1efbef141', 'd2a28e4fc97baa96'],
   // B2 03/12/2026: texto de comercio suspendido en positivo.
-  ['puerta-del-turno.js', '6ec6262c8cc709af', '6ec6262c8cc709af'],
+  ['puerta-del-turno.js', '3f8a837a3912eb78', '6ec6262c8cc709af'],
   ['resumen-del-turno.js', '9ae08c2c8e443766', '08eea9fd84116169'],
 ];
 
