@@ -400,7 +400,7 @@ for (let i = 0; i < $input.all().length; i++) {
   // boton, ver `Mensaje a enviar`): una promesa de consultar o de avisar despues
   // no la cumple nadie, asi que se quita la oracion. Las preguntas no prometen
   // nada y quedan.
-  const PROMESA = /(consult|averigu|pregunt|verific|revis|coordin)[a-záéíóúñ]*\s+(lo\s+|eso\s+)?(con|a)\s+(recepci|la\s+cl[ií]nica|el\s+equipo|el\s+personal|(el|la)\s+(doctor|doctora|dr|dra)(?![a-záéíóúñ])|administraci|caja|alguien|una\s+persona|la\s+empresa|el\s+negocio|mis\s+compa)|(te|le)\s+(avis|escrib|llam|contact|confirm|mand|env[ií]|respond)[a-záéíóúñ]*\s+(?:por\s+(?:aqu[ií]|ac[aá]|este\s+chat|whatsapp)\s+)?(luego|despu[eé]s|m[aá]s\s+tarde|ma[ñn]ana|en\s+cuanto|apenas|pronto|en\s+un\s+rato|en\s+breve|a\s+la\s+brevedad|cuando(?![a-záéíóúñ])(?!\s+(?:me|nos)\s+(?:digas|confirmes|env[ií]es|mandes|escribas|pases)))|(te|le)\s+(avisar|escribir|llamar|contactar|confirmar|responder)([eé]|[aá]n?)(?![a-záéíóúñ])|voy\s+a\s+(consultar|averiguar|preguntar|avisar|escribir|llamar|contactar|confirmar)/i;
+  const PROMESA = /(consult|averigu|pregunt|verific|revis|coordin)[a-záéíóúñ]*\s+(lo\s+|eso\s+)?(con|a)\s+(recepci|la\s+cl[ií]nica|el\s+equipo|el\s+personal|(el|la)\s+(doctor|doctora|dr|dra)(?![a-záéíóúñ])|administraci|caja|alguien|una\s+persona|la\s+empresa|el\s+negocio|mis\s+compa)|(te|le)\s+(avis|escrib|llam|contact|confirm|mand|env[ií]|respond)[a-záéíóúñ]*\s+(?:por\s+(?:aqu[ií]|ac[aá]|este\s+chat|whatsapp)\s+)?(luego|despu[eé]s|m[aá]s\s+tarde|ma[ñn]ana|en\s+cuanto|apenas|pronto|en\s+un\s+rato|en\s+breve|a\s+la\s+brevedad|cuando(?![a-záéíóúñ])(?!\s+(?:me|nos)\s+(?:digas|confirmes|env[ií]es|mandes|escribas|pases)))|(te|le)\s+(avisar|escribir|llamar|contactar|confirmar|responder)([eé]|[aá]n?|emos)(?![a-záéíóúñ])|nos\s+(?:comunicar|contactar)(?:emos|[eé]|[aá]n?)\s+con(?:tigo|\s+usted)(?![a-záéíóúñ])|nos\s+pondremos\s+en\s+contacto(?![a-záéíóúñ])|ya\s+estamos\s+al\s+tanto\s+de\s+(?:tu|su)\s+(?:env[ií]o|pago|comprobante)(?![a-záéíóúñ])|(?:agendamos|reservamos|inscribimos)\s+(?:tu|su)\s+(?:visita|cita|lugar)(?![a-záéíóúñ])|voy\s+a\s+(consultar|averiguar|preguntar|avisar|escribir|llamar|contactar|confirmar)/i;
   // El mismo troceo que el del filtro de avisos (por coma, «y», raya o punto y coma
   // ante «ya le avisé», «le informo»…): una promesa pegada a un monto no se lleva el monto.
   const oraciones = texto.replace(/\s{2,}/g, ' ').split(/(?<=[.!?…])\s+|;\s+|,\s*(?=(?:ya\s+)?(?:(?:le|les)\s+)?(?:avis|notifiqu|inform|comuniqu))|\s+y\s+(?=(?:ya\s+)?(?:(?:le|les)\s+)?(?:avis|notifiqu|inform|comuniqu))|\s+[—–-]\s+(?=(?:ya\s+)?(?:(?:le|les)\s+)?(?:avis|notifiqu|inform|comuniqu))/iu);
@@ -515,7 +515,7 @@ for (let i = 0; i < $input.all().length; i++) {
       ? 'Para hablar con una persona de ' + negocio + ', toca el botón y escríbele directo.'
       : avisarDueno
         ? 'Para que te atienda una persona de ' + negocio + ', toca el botón y escríbele directo.'
-        : 'Ya le avisé a ' + negocio + '; si prefieres no esperar, toca el botón y escríbele directo.';
+        : 'Ya le avisé a ' + negocio + '. Si quieres hablar ahora mismo, toca el botón y escríbele directo.';
     avisos.push('transferencia_sin_texto');
   } else if (!texto) {
     texto = 'Disculpa, no pude generar la respuesta. ¿Me lo repites?';

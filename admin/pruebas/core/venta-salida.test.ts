@@ -239,7 +239,7 @@ describe('(2) [TRANSFERIR]: un mensaje con botón y un aviso al dueño por venta
     expect(primero['respuesta']).toBe('Para que te atienda una persona de Un Negocio, toca el botón y escríbele directo.');
     marcar(sd, ahora, primero);
     const repetido = turno({ output: '[TRANSFERIR]' }, {}, sd, ahora);
-    expect(repetido['respuesta']).toBe('Ya le avisé a Un Negocio; si prefieres no esperar, toca el botón y escríbele directo.');
+    expect(repetido['respuesta']).toBe('Ya le avisé a Un Negocio. Si quieres hablar ahora mismo, toca el botón y escríbele directo.');
     expect(repetido['respuesta']).not.toMatch(/^Le aviso/);
     // «Ya le avisé» solo sale con la ventana marcada, y la marca exige el id de Meta.
     const dueno = turno({ output: '[TRANSFERIR]' }, { from: DUENO });
@@ -714,5 +714,27 @@ describe('(7) El prompt: solo promete pasar con una persona si hay a quién', ()
     }
     // Y la promesa de verdad sí se quita.
     expect(turno({ output: 'Hola. Mañana te avisaré cuando esté. [TRANSFERIR]' })['avisos']).toContain('promesa_quitada');
+  });
+
+  it('B2: el filtro de promesas sin respaldo quita también las formas «-emos», «nos comunicaremos», «ya estamos al tanto» y «agendamos tu cita»; las preguntas quedan', () => {
+    const quita = [
+      'Hola. Te escribiremos mañana.', 'Hola. Te llamaremos en breve.', 'Hola. Le avisaremos pronto.',
+      'Hola. Nos comunicaremos contigo.', 'Hola. Nos contactaremos con usted.', 'Hola. Nos pondremos en contacto.',
+      'Hola. Ya estamos al tanto de tu envío.', 'Hola. Ya estamos al tanto de su pago.',
+      'Hola. Ya estamos al tanto de tu comprobante.', 'Hola. Agendamos tu visita.', 'Hola. Reservamos tu lugar.',
+      'Hola. Inscribimos su cita.',
+    ];
+    for (const o of quita) {
+      const p = turno({ output: o + ' [TRANSFERIR]' });
+      expect(p['avisos'], o).toContain('promesa_quitada');
+      expect(String(p['respuesta']), o).not.toMatch(/escribiremos|llamaremos|avisaremos|comunicaremos|contactaremos|pondremos|al tanto|Agendamos|Reservamos|Inscribimos/);
+    }
+    // Negadas: la pregunta no promete nada, y una frase legítima no se toca.
+    for (const o of ['Hola. ¿Te escribimos mañana?', 'Hola. ¿Nos comunicamos contigo por aquí?', 'Hola. ¿Reservamos tu lugar?',
+      'Hola. Puedes tocar el botón para escribirle directo al negocio.', 'Hola. Tu pedido está en camino.']) {
+      const p = turno({ output: o + ' [TRANSFERIR]' });
+      expect(p['avisos'], o).not.toContain('promesa_quitada');
+      expect(String(p['respuesta']), o).toContain(o.replace('Hola. ', ''));
+    }
   });
 });

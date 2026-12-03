@@ -6,7 +6,7 @@
 // PROHIBIDO REVELAR EL MOTIVO: el texto es neutro y sale de la configuracion.
 const cfg = $('Config del negocio').first().json;
 const aviso = String(cfg.mensajeComercioSuspendido ?? '').trim()
-  || 'En este momento no podemos atenderte por este medio. Gracias por escribirnos.';
+  || 'Gracias por escribirnos. En este momento la atención por este medio está en pausa; vuelve a escribirnos pronto.';
 
 return $input.all().map((it, i) => ({ json: { ...it.json,
   respuesta: aviso,

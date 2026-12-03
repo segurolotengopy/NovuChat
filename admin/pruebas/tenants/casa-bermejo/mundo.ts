@@ -23,7 +23,7 @@ export const EXTRANJERO = '5511900000033'; // prefijo 55 (Brasil): fuera de los 
 export const REC = '59100000031'; // recepción
 export const ARGENTINO = ['54', '9', '11', '5550', '0001'].join(''); // el teléfono de Argentina de las suites (prefijo 54)
 export const AHORA = Date.UTC(2026, 9, 5, 14, 0, 0);
-export const SUSPENDIDO = 'En este momento no podemos atenderte por este medio. Gracias por escribirnos.';
+export const SUSPENDIDO = 'Gracias por escribirnos. En este momento la atención por este medio está en pausa; vuelve a escribirnos pronto.';
 
 // ------------------------------------------------------------------------------ mensajes entrantes
 let seq = 0;

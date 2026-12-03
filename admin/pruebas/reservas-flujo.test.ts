@@ -3750,14 +3750,14 @@ describe('Cancelar: solo se afirma lo que Google confirmó', () => {
   it('EL CASO REAL: la herramienta devolvió vacío y el modelo dijo «cancelada» → NO se envía, se transfiere', () => {
     const r = procesar('Listo, la cita quedó cancelada. Para cancelar o reprogramar, escríbenos por este mismo chat.', '');
     expect(String(r['respuesta'])).not.toMatch(/cancelada/i);
-    expect(String(r['respuesta'])).toContain('No pude cancelar la cita en la agenda');
+    expect(String(r['respuesta'])).toContain('Para cancelar su cita, le paso el pedido a recepción');
     expect(r['transferir']).toBe(true);
     expect(String(r['motivoTransferencia'])).toContain('cancelar_cita NO la borró');
   });
 
   it('un error de la herramienta tampoco se afirma como cancelación', () => {
     const r = procesar('Tu cita fue cancelada.', '{"error":"The resource you are requesting could not be found"}');
-    expect(String(r['respuesta'])).toContain('No pude cancelar');
+    expect(String(r['respuesta'])).toContain('Para cancelar su cita');
     expect(r['transferir']).toBe(true);
   });
 

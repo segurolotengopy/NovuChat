@@ -938,7 +938,7 @@ const CONFIRMA = /(ha sido|han sido|queda|quedó|quedo|fue|está|esta|ya está|y
       : '\n\nSobre el adelanto que pagaste, te escribe recepción.');
   }
   if (cancelacionFallida && !fallo) {
-    respuesta = 'No pude cancelar la cita en la agenda en este momento. Le paso el pedido a recepción '
+    respuesta = 'Para cancelar su cita, le paso el pedido a recepción '
       + 'para que la cancele y le confirme por este chat.';
     avisos.push('cancelacion_no_confirmada');
   }
@@ -1450,17 +1450,16 @@ const CONFIRMA = /(ha sido|han sido|queda|quedó|quedo|fue|está|esta|ya está|y
           const siguiente = libres.find((m) => m > hora);
           const cercanas = [previa, siguiente].filter((m) => m !== undefined);
           const porque = motivo === 'fuera_de_grilla'
-            ? `Por este chat las citas son en punto o y media: las ${agHora(hora)} no ${agUsted ? 'se la puedo' : 'te la puedo'} dar.`
-            : motivo === 'cerrado' ? `El ${dia} no atendemos.`
-            : (motivo === 'fuera' ? `El ${dia} a las ${agHora(hora)} no atendemos.`
-              : (motivo === 'pasado' ? `El ${dia} a las ${agHora(hora)} ya no llego a darte el turno.`
+            ? 'Por este chat las citas son en punto o y media.'
+            : motivo === 'cerrado' ? `El ${dia} permanecemos cerrados.`
+            : (motivo === 'fuera' ? `El ${dia} a las ${agHora(hora)} queda fuera de nuestro horario de atención.`
+              : (motivo === 'pasado' ? `El ${dia} a las ${agHora(hora)} ya pasó.`
                 // Ocupada por SU cita: se le dice de quien es (Bellido, 28/09).
                 : (agSuCitaEnLaHora && agSuCitaEnLaHora.fecha === fechaPedida && agSuCitaEnLaHora.min === hora
                   ? agAvisoSuCita : `El ${dia} a las ${agHora(hora)} ya está ocupado.`)));
           reemplazo = porque + (cercanas.length
             ? ` Lo más cercano libre ese día es ${agLista(cercanas)}. ${cercanas.length > 1 ? agSirve : (agUsted ? '¿Le sirve?' : '¿Te sirve?')}`
-            : ` Ese día ya no queda espacio libre. ${agOtroDia}`);
-          if (agUsted) reemplazo = reemplazo.replace('llego a darte', 'llego a darle');
+            : ` Ese día ya está completo. ${agOtroDia}`);
           agFinal = cercanas.length ? { fecha: fechaPedida, mins: cercanas } : null;
         }
         if (reemplazo) avisos.push('hora_pedida_respondida');
@@ -1479,7 +1478,7 @@ const CONFIRMA = /(ha sido|han sido|queda|quedó|quedo|fue|está|esta|ya está|y
               + (agUsted ? '¿Le sirve alguna, o prefiere otro día?' : '¿Te sirve alguna, o prefieres otro día?');
             agFinal = { fecha: fechaPedida, mins: enFranja.slice(0, 3) };
           } else {
-            reemplazo = `${donde} ya no queda espacio libre. ${agOtroDia}`;
+            reemplazo = `${donde} ya está completo. ${agOtroDia}`;
           }
           avisos.push(agFranja ? 'franja_sin_repetir' : 'otros_horarios_sin_repetir');
         }
@@ -1509,7 +1508,7 @@ const CONFIRMA = /(ha sido|han sido|queda|quedó|quedo|fue|está|esta|ya está|y
             && agEquipo.every((x) => JSON.stringify(x.horario || {}) === JSON.stringify(agEquipo[0].horario || {}));
           const tramos = fechaNombrada && iguales ? agTramos(agEquipo[0].horario, agSemanaDe(fechaNombrada)) : null;
           const cerrado = Array.isArray(tramos) && tramos.length === 0;
-          const aviso = cerrado ? `El ${agDiaTexto(fechaNombrada)} no atendemos. ` : '';
+          const aviso = cerrado ? `El ${agDiaTexto(fechaNombrada)} permanecemos cerrados. ` : '';
           // La hora que nombro, pregunte o elija (ensayo del 28/09, #7126: «a
           // las 16:15 con perez» recibia «¿para que dia y en que horario?»).
           const hora = agHorasCliente.length === 1 && !cerrado ? agHorasCliente[0].min : null;
@@ -1572,7 +1571,7 @@ const CONFIRMA = /(ha sido|han sido|queda|quedó|quedo|fue|está|esta|ya está|y
               .filter((m) => !agFranja || (m >= agFranja.desde && m < agFranja.hasta)) : null;
           let pregunta;
           if (libresDia && libresDia.length === 0 && !conUna) {
-            pregunta = `El ${agDiaTexto(fechaNombrada)} ya no queda espacio libre. ${agOtroDia}`;
+            pregunta = `El ${agDiaTexto(fechaNombrada)} ya está completo. ${agOtroDia}`;
             agFinal = null;
             avisos.push('dia_sin_espacio');
           } else if (libresDia && libresDia.length > 0 && !conUna && hora === null) {
@@ -1716,7 +1715,7 @@ const CONFIRMA = /(ha sido|han sido|queda|quedó|quedo|fue|está|esta|ya está|y
     } else {
       // Sin hora elegida no se afirma «no agende nada» (revision de f962cef):
       // puede haber una cita que este turno no ve. Se pregunta para revisarla.
-      respuesta = `No veo esa reserva en este chat: ¿me ${agUsted ? 'confirma' : 'confirmas'} el día para revisarla?`;
+      respuesta = `Para encontrar ${agUsted ? 'su' : 'tu'} reserva, ¿me ${agUsted ? 'confirma' : 'confirmas'} el día?`;
       agFinal = null;
     }
     // Si en el turno se cancelo la vieja, se le dice: la nueva no existe.
@@ -1821,7 +1820,7 @@ const CONFIRMA = /(ha sido|han sido|queda|quedó|quedo|fue|está|esta|ya está|y
   // alguien le va a responder o avisar despues se CUMPLE: se transfiere. No se
   // toca el texto; lo que se hace es que sea verdad. Las preguntas («¿Quieres
   // que te pase con recepcion?») no prometen nada y no cuentan.
-  const PROMESA = /(consult|averigu|pregunt|verific|revis|coordin)[a-záéíóúñ]*\s+(lo\s+|eso\s+)?(con|a)\s+(recepci|la\s+cl[ií]nica|el\s+equipo|el\s+personal|(el|la)\s+(doctor|doctora|dr|dra)(?![a-záéíóúñ])|administraci|caja|alguien|una\s+persona|la\s+empresa|el\s+negocio|mis\s+compa)|(te|le)\s+(avis|escrib|llam|contact|confirm|mand|env[ií]|respond)[a-záéíóúñ]*\s+(luego|despu[eé]s|m[aá]s\s+tarde|ma[ñn]ana|en\s+cuanto|apenas|pronto|en\s+un\s+rato|en\s+breve|a\s+la\s+brevedad)|(te|le)\s+(avisar|escribir|llamar|contactar|confirmar|responder)([eé]|[aá]n?)(?![a-záéíóúñ])|voy\s+a\s+(consultar|averiguar|preguntar|avisar|escribir|llamar|contactar|confirmar)/i;
+  const PROMESA = /(consult|averigu|pregunt|verific|revis|coordin)[a-záéíóúñ]*\s+(lo\s+|eso\s+)?(con|a)\s+(recepci|la\s+cl[ií]nica|el\s+equipo|el\s+personal|(el|la)\s+(doctor|doctora|dr|dra)(?![a-záéíóúñ])|administraci|caja|alguien|una\s+persona|la\s+empresa|el\s+negocio|mis\s+compa)|(te|le)\s+(avis|escrib|llam|contact|confirm|mand|env[ií]|respond)[a-záéíóúñ]*\s+(luego|despu[eé]s|m[aá]s\s+tarde|ma[ñn]ana|en\s+cuanto|apenas|pronto|en\s+un\s+rato|en\s+breve|a\s+la\s+brevedad)|(te|le)\s+(avisar|escribir|llamar|contactar|confirmar|responder)([eé]|[aá]n?|emos)(?![a-záéíóúñ])|nos\s+(?:comunicar|contactar)(?:emos|[eé]|[aá]n?)\s+con(?:tigo|\s+usted)(?![a-záéíóúñ])|nos\s+pondremos\s+en\s+contacto(?![a-záéíóúñ])|ya\s+estamos\s+al\s+tanto\s+de\s+(?:tu|su)\s+(?:env[ií]o|pago|comprobante)(?![a-záéíóúñ])|voy\s+a\s+(consultar|averiguar|preguntar|avisar|escribir|llamar|contactar|confirmar)/i;
   const frasePrometida = fallo ? '' : (respuesta.split(/(?<=[.!?…])\s+|\n+/)
     .map((o) => o.trim()).find((o) => o && !/\?\s*$/.test(o) && PROMESA.test(o)) || '');
   const prometeSinRespaldo = frasePrometida !== '' && !transferir;

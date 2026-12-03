@@ -76,7 +76,7 @@ return $input.all().map((it, i) => {
 
   const texto = conEmojis('¡Anotado! 📋 Ya le pasé tus datos a nuestro equipo. Un especialista de ' +
     negocio + ' te escribirá a este mismo número ' + cuando +
-    (url ? ', y si prefieres no esperar, toca el botón y escríbele ahora mismo.' : '.') +
+    (url ? ', y si quieres hablar ahora mismo, toca el botón y escríbele.' : '.') +
     (pedido || ' ¡Que tengas un excelente día! ✨'),
     e.nivelEmojis);
 

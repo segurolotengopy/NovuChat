@@ -225,6 +225,7 @@ export const SUITES_PURAS = [
   'pruebas/core/registrar-llave-rele-n8n.test.ts',
   'pruebas/core/probar-alerta-n8n.test.ts',
   'pruebas/core/texto-tipeo.test.ts',
+  'pruebas/core/textos-en-positivo.test.ts',
   'pruebas/core/new-function-lista-cerrada.test.ts',
   'pruebas/resetear-fichas-chat-novuchat.test.ts',
   'pruebas/core/marcador-desde-archivo.test.ts',

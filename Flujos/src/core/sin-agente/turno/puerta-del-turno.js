@@ -13,7 +13,7 @@ const t = cnPrimero('Normalizar entrada') || {};
 const previo = cnPrimero('Reportar mensaje (entrante)');
 const cortado = !!(previo && previo.servicio && previo.servicio.estado === 'cortado');
 if (cfg.estadoComercio !== 'operativo' || cortado) {
-  const aviso = String(cfg.mensajeComercioSuspendido || '').trim() || 'En este momento no podemos atenderte por este medio. Gracias por escribirnos.';
+  const aviso = String(cfg.mensajeComercioSuspendido || '').trim() || 'Gracias por escribirnos. En este momento la atención por este medio está en pausa; vuelve a escribirnos pronto.';
   return [{ json: { ruta: 'suspendido', texto: aviso, responder: true, transferir: false, motivo: '', from: t.from } }];
 }
 const a = cnAtencion(previo, cfg);
