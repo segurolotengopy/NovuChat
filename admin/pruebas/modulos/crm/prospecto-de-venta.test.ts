@@ -7,11 +7,11 @@ import { cargarFuente } from '../../core/fuente-vm';
 
 type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const M = cargarFuente<Record<string, (d: J) => J>>(['Flujos/src/modulos/crm/prospecto-de-venta.js'], ['crmProspectoDeVenta']);
-const p = (d: J): J => M['crmProspectoDeVenta']!({ from: '+591 7123-0000', ahoraMs: 1_000, anuncio: false, avisoSalio: false, nombrePerfil: 'Ana Pérez', fichaAntes: {}, plan: {}, ...d });
+const p = (d: J): J => M['crmProspectoDeVenta']!({ from: '+591 0000 0011', ahoraMs: 1_000, anuncio: false, avisoSalio: false, nombrePerfil: 'Ana Pérez', fichaAntes: {}, plan: {}, ...d });
 
 describe('crmProspectoDeVenta', () => {
   it('lo que pidió: compra, comprobante, llamada, volumen, factura, consulta de catálogo y consulta para recepción', () => {
-    expect(p({ tipo: 'qr' })).toMatchObject({ quePidio: 'Compra', senales: { inicioCompra: true, pidioLlamada: false, llegoPorAnuncio: false }, telefono: '59171230000' });
+    expect(p({ tipo: 'qr' })).toMatchObject({ quePidio: 'Compra', senales: { inicioCompra: true, pidioLlamada: false, llegoPorAnuncio: false }, telefono: '59100000011' });
     expect(p({ tipo: 'pedido_sin_cobro' })['quePidio']).toBe('Compra');
     expect(p({ tipo: 'comprobante', plan: { resultado: 'cuadra' } })).toMatchObject({ quePidio: 'Comprobante de pago', senales: { inicioCompra: true } });
     expect(p({ tipo: 'derivar', plan: { motivo: 'quiere_hablar' }, avisoSalio: true })).toMatchObject({ quePidio: 'Hablar con una persona', derivacion: 'Pidió hablar con una persona', senales: { pidioLlamada: true } });

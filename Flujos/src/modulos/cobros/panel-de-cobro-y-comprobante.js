@@ -34,8 +34,14 @@ function pnlCobroCerrado(resp) {
   return !(cbEsObjeto(c.cuerpo.servicio) && c.cuerpo.servicio.estado === 'cortado');
 }
 // El código del pedido que devuelve el servidor (contrato de PR-S): solo con la forma exacta `<PREFIJO>-AAMMDD-NNN`; si no viene o tiene otra forma, '' (nunca se inventa).
+function pnlPrefijoValido(prefijo) {
+  // El prefijo es dato del comercio y entra a una expresión regular: solo letras y dígitos (1 a 10); si no, falla en voz alta.
+  const p = typeof prefijo === 'string' ? prefijo : '';
+  if (!/^[A-Za-z0-9]{1,10}$/.test(p)) throw new Error('El dato «codigosDelPedido.prefijo» falta o no es válido en los datos del comercio');
+  return p;
+}
 function pnlCodigoPedido(v, prefijo) {
-  return typeof v === 'string' && new RegExp('^' + prefijo + '-\\d{6}-\\d{3}$').test(v) ? v : '';
+  return typeof v === 'string' && new RegExp('^' + pnlPrefijoValido(prefijo) + '-\\d{6}-\\d{3}$').test(v) ? v : '';
 }
 // d = { frase, textoFijo, textoDerivacion, prefijo, avisoConsulta, conNombres, ventanaConsultaMs, fueraDeHorario, opciones }: `frase(clave, valores)` y `textoFijo(clave)` leen las frases y los textos del comercio,
 // `textoDerivacion(motivo, salio)` es el texto de pasar con la encargada, `prefijo()` el prefijo del código de pedido (dato), `avisoConsulta(c, clave)` el aviso de una consulta, `conNombres(lineas, vendibles)` las líneas con su nombre,
@@ -53,7 +59,7 @@ function pnlCrearComprobante(d) {
   function textoComprobante(resultado, diferencia, totalTexto, salio, op) {
     const o = op && typeof op === 'object' ? op : {};
     if (resultado === 'cuadra') {
-      const codigo = typeof o.codigo === 'string' && new RegExp('^' + d.prefijo() + '-\\d{6}-\\d{3}$').test(o.codigo) ? ' ' + o.codigo : '';
+      const codigo = typeof o.codigo === 'string' && new RegExp('^' + pnlPrefijoValido(d.prefijo()) + '-\\d{6}-\\d{3}$').test(o.codigo) ? ' ' + o.codigo : '';
       const base = d.frase('pedidoConfirmado', { CODIGO: codigo }) + ' ' + (totalTexto ? d.frase('comprobanteCoincideConTotal', { TOTAL: totalTexto }) : d.frase('comprobanteCoincide'));
       const conAviso = salio === true ? d.frase('derivacionSalio', { INTRO: base, QUE: d.frase('queSuPedido') }) : d.frase('derivacionNoSalio', { INTRO: base });
       return conAviso + (o.fueraDeHorario === true ? ' ' + d.textoFijo('fueraDeHorario') : '') + '\n\n' + d.textoFijo('pideFactura');

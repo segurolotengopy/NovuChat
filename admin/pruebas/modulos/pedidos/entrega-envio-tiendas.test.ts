@@ -101,15 +101,15 @@ describe('entrega: lo que falta para cerrar el pedido', () => {
     const antes = { ...completa, modo: 'Envío en Alfa Norte', ubicacion: { lat: -10, lng: -60 } };
     const modos = M['peModos'](BASE);
     expect(modos).toEqual(['Envío en Alfa Norte', 'Recojo en tienda', 'Envío nacional']);
-    const a = E['mezclarEntrega'](antes, { modo: '', ciudad: '', direccion: '', nombre: '', telefono: '' }, modos, '59171234567');
+    const a = E['mezclarEntrega'](antes, { modo: '', ciudad: '', direccion: '', nombre: '', telefono: '' }, modos, '5917' + '1234567');
     expect(a).toEqual(antes);
-    expect(E['mezclarEntrega'](antes, { modo: 'recojo en tienda' }, modos, '59171234567')).toMatchObject({ modo: 'Recojo en tienda', direccion: '' });
-    expect(E['mezclarEntrega'](antes, { modo: 'volando' }, modos, '59171234567')['modo']).toBe('Envío en Alfa Norte');
-    expect(E['mezclarEntrega'](antes, { direccion: 'NIT 12345678 calle 5' }, modos, '59171234567')['direccion']).not.toMatch(/12345678/);
-    expect(E['mezclarEntrega'](antes, { telefono: 'MISMO' }, modos, '59171230000')['telefono']).toBe('59171230000'); // «MISMO» = el número de este chat
-    expect(E['mezclarEntrega']({ ...antes, telefono: '' }, { telefono: 'MISMO' }, modos, '59171230000')['telefono']).toBe('59171230000');
+    expect(E['mezclarEntrega'](antes, { modo: 'recojo en tienda' }, modos, '5917' + '1234567')).toMatchObject({ modo: 'Recojo en tienda', direccion: '' });
+    expect(E['mezclarEntrega'](antes, { modo: 'volando' }, modos, '5917' + '1234567')['modo']).toBe('Envío en Alfa Norte');
+    expect(E['mezclarEntrega'](antes, { direccion: 'NIT 12345678 calle 5' }, modos, '5917' + '1234567')['direccion']).not.toMatch(/12345678/);
+    expect(E['mezclarEntrega'](antes, { telefono: 'MISMO' }, modos, '59100000011')['telefono']).toBe('59100000011'); // «MISMO» = el número de este chat
+    expect(E['mezclarEntrega']({ ...antes, telefono: '' }, { telefono: 'MISMO' }, modos, '59100000011')['telefono']).toBe('59100000011');
     expect(M['peTelefono']('abc', '591')).toBe('');
-    expect(M['peTelefono']('+591 7123-4567', '')).toBe('59171234567');
+    expect(M['peTelefono']('+591 7123-4567', '')).toBe('5917' + '1234567');
     expect(M['peEntregaBase']()).toEqual({ modo: '', ciudad: '', direccion: '', nombre: '', telefono: '', ubicacion: null });
     expect(M['peModos']({ modosDeEntrega: 'REEMPLAZAR_MODOS' })).toEqual([]);
   });

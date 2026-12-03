@@ -37,7 +37,7 @@ const CATALOGO = [
 const vendibles = M['pedVendibles']!({ ok: true, cuerpo: { catalogo: CATALOGO } });
 const ficha = (extra: J = {}): J => ({ carrito: [], entrega: entregaDeFicha({}), cierre: false, pedidos: 0, qrHastaMs: 0, qrCarrito: [], avisoConsultaMs: 0, ...extra });
 const contexto = (carrito: J, extra: J = {}): J => ({
-  ficha: ficha(), plan: { tipo: 'carrito', carrito, textoCliente: '' }, vendibles, modos: MODOS, from: '59171230000', ahora: 1_000_000, base: {},
+  ficha: ficha(), plan: { tipo: 'carrito', carrito, textoCliente: '' }, vendibles, modos: MODOS, from: '59100000011', ahora: 1_000_000, base: {},
   cobro: { modo: 'real', mediaId: 'MEDIA12345', pendiente: false, monto: null, pedidoRef: '' }, ...extra,
 });
 const recojo = { entrega: 'retiro', telefono: '71230000', nombre: 'Ana Pérez' };
@@ -224,7 +224,7 @@ describe('factura: el NIT solo viaja en el aviso a la encargada', () => {
 describe('el aviso a la encargada: pedido, factura y consulta, en 10 variables, 4 de respaldo y texto libre', () => {
   const E = M['peCrearEntrega']!({ norm, frase, entregaDeFicha, paraMemoria: (t: string) => t, nombraTienda: () => true });
   const V = M['pvCrearEnvio']!({ frase, intro: (m: string) => m, esEnvio: E['esEnvio'], esRecojo: E['esRecojo'], entregaDeFicha });
-  const o = (aviso: J, extra: J = {}): J => ({ aviso, lineas: [], nombre: 'Ana', from: '59171230000', frase, entregaDeFicha, esEnvio: E['esEnvio'], envioDe: V['envioDe'], umbralBs: 500, direccionTienda: () => 'Calle Uno 10', ...extra });
+  const o = (aviso: J, extra: J = {}): J => ({ aviso, lineas: [], nombre: 'Ana', from: '59100000011', frase, entregaDeFicha, esEnvio: E['esEnvio'], envioDe: V['envioDe'], umbralBs: 500, direccionTienda: () => 'Calle Uno 10', ...extra });
   const entrega = { modo: 'Envío en Alfa Norte', ciudad: 'Alfa Norte', direccion: 'Av. Principal 123', nombre: 'Ana Pérez', telefono: '71230000', ubicacion: { lat: -10, lng: -60 } };
   const pedidoAviso = { tipo: 'pedido', lineas: [], total: 20000, entrega, cotejo: 'llegó y los datos coinciden', codigo: 'XYZ-261005-001', ref: 'r1', factura: 'S/N - NIT 0', banco: '', operacion: '' };
   it('el pedido: 10 variables y 4 de respaldo, con el comprobante, el banco y la operación; el texto libre manda a revisar el depósito', () => {

@@ -15,7 +15,7 @@ function cnNodo(n) { return Object.prototype.hasOwnProperty.call(__NODOS__, n); 
 function cnPrimero(n) { return __NODOS__[n] === undefined ? null : __NODOS__[n]; }
 `;
 const M = runInNewContext(`${PRELUDIO}\n${leerFuentes(['Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/venta-digital/diferencias.js', 'Flujos/src/modulos/venta-digital/carrito.js', 'Flujos/src/modulos/pedidos/comprobante-diferencias-opciones.js',
-  'Flujos/src/modulos/pedidos/entrega.js', 'Flujos/src/modulos/cobros/panel-de-cobro-y-comprobante.js'])}\n({ pnlPanelDe, pnlMediaId, pnlCobro, pnlCobroCerrado, pnlCodigoPedido, pnlCrearComprobante });`, Object.assign(Object.create(null), { __NODOS__: NODOS })) as Record<string, Fn>;
+  'Flujos/src/modulos/pedidos/entrega.js', 'Flujos/src/modulos/cobros/panel-de-cobro-y-comprobante.js'])}\n({ pnlPanelDe, pnlMediaId, pnlCobro, pnlCobroCerrado, pnlCodigoPedido, pnlCrearComprobante, pnlPrefijoValido });`, Object.assign(Object.create(null), { __NODOS__: NODOS })) as Record<string, Fn>;
 
 const frases: J = {
   pedidoConfirmado: 'Pedido confirmado{CODIGO}.', comprobanteCoincide: 'Su comprobante llegó y los datos coinciden con su pedido.', comprobanteCoincideConTotal: 'Su comprobante llegó y los datos coinciden con su pedido por {TOTAL}.',
@@ -81,6 +81,18 @@ describe('P1 · el texto del comprobante: el que no coincide pide otro y no deri
     expect(C['textoComprobante']('ilegible', '', '', true, {})).toBe('fijo:comprobanteIlegible');
     expect(C['textoComprobante']('ya_cotejado', '', '', true, {})).toBe('derivar:comprobante_ya_visto:repetido');
     expect(C['textoComprobante']('sin_cotejo', '', '', false, {})).toBe('derivar:comprobante_sin_cotejo:false');
+  });
+});
+
+describe('el prefijo del código de pedido es dato: letras y dígitos, o falla', () => {
+  it('NEGADO: un prefijo con símbolos, vacío o largo falla en el código, en el texto y en la decisión; uno válido pasa', () => {
+    for (const malo of ['', 'X.Z', 'XY(', '(?:a|b)', 'ABCDEFGHIJK', 'a b', undefined]) {
+      expect(() => M['pnlCodigoPedido']!('XYZ-261005-001', malo), String(malo)).toThrow(/codigosDelPedido\.prefijo/);
+      const C = M['pnlCrearComprobante']!({ frase, textoFijo, textoDerivacion, prefijo: () => malo, avisoConsulta: consulta, conNombres, ventanaConsultaMs: 1, fueraDeHorario: () => false, opciones: () => ({ usted: true }) });
+      expect(() => C['textoComprobante']('cuadra', '', '', true, { codigo: 'XYZ-261005-001' }), String(malo)).toThrow(/codigosDelPedido\.prefijo/);
+    }
+    expect(M['pnlPrefijoValido']!('XYZ')).toBe('XYZ');
+    expect(M['pnlCodigoPedido']!('A1-261005-001', 'A1')).toBe('A1-261005-001');
   });
 });
 
