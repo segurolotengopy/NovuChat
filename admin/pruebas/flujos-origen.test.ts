@@ -193,7 +193,8 @@ function salidaDeEntrada(codigo: string, mensaje: Record<string, unknown>): Reco
   }];
   const $input = { all: () => entrada.map((json) => ({ json })), first: () => ({ json: entrada[0] }) };
   // La configuración mínima que el filtro de entrada exige: el prefijo del número de prueba y el `phone_number_id` del propio mensaje de prueba.
-  const CONFIG_MINIMA = { prefijosPermitidos: '591', phoneNumberIdEsperado: '100000000000000' };
+  // `ficha`: el dato que los flujos de venta digital leen de «Config base» (clave de su ficha, pin y ciudades; Etapa 6, 02/12/2026): aquí, uno de prueba.
+  const CONFIG_MINIMA = { prefijosPermitidos: '591', phoneNumberIdEsperado: '100000000000000', ficha: JSON.stringify({ claveFicha: 'prueba-origen', aceptaUbicacion: false, prefijoPedido: 'PRU', ciudadesDeTienda: [] }) };
   // Estos flujos leen el webhook del nodo «Carga de entrada» y la configuración de «Config del negocio» o «Config base» POR NOMBRE y solo si corrieron (`isExecuted`):
   // el simulador hace que corran esos tres (la configuración, mínima: aquí se ejercita el origen) y que ningún otro nodo haya corrido.
   const corridos: Record<string, Record<string, unknown>> = { 'Carga de entrada': entrada[0] as Record<string, unknown>, 'Config del negocio': CONFIG_MINIMA, 'Config base': CONFIG_MINIMA };
