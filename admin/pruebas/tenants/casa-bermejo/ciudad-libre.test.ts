@@ -32,7 +32,7 @@ function envioConCiudad(o: Opciones, texto: string): { m: Mund; turnos: Turno[];
   turnos.push(hablar(m, ANA, mToque('entrega:envio', 'Envío')));
   turnos.push(hablar(m, ANA, mLista('dep:cb', 'Cochabamba')));
   turnos.push(hablar(m, ANA, mTexto(texto)));
-  const resumen = hablar(m, ANA, mTexto('Ana Pérez 4412345'));
+  const resumen = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
   turnos.push(resumen);
   return { m, turnos, resumen };
 }
@@ -70,7 +70,7 @@ for (const [nombreModelo, opciones] of [['modelo sano', sano], ['modelo adverso 
       hablar(m, ANA, mTexto('Mejor no'));
       const medio = hablar(m, ANA, mTexto('confirmo mi pedido'));   // falta nombre y cédula
       expect(hayQr(medio)).toBe(false);
-      hablar(m, ANA, mTexto('Ana Pérez 4412345'));
+      hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
       expect(hayQr(hablar(m, ANA, mTexto('confirmo mi pedido')))).toBe(true);
     });
   });

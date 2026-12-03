@@ -1436,6 +1436,20 @@ describe('El catálogo real llega al prompt, sea cual sea el rubro', () => {
     expect(p).not.toContain('Hamburguesa doble');
   });
 
+  it('con la venta encendida (Demo B) las reglas de venta siguen tal cual; las del negocio que informa solo llegan con `ventaApagada` (02/12/2026)', () => {
+    const p = prompt(fusionar(panel({ catalogo: [] })));
+    expect(p).toContain('OFRECE TODO JUNTO en un mismo mensaje: lo que se puede pedir con sus precios,');
+    expect(p).toContain('REGLAS DEL PEDIDO:');
+    expect(p).toContain('3. MODALIDAD DE ENTREGA');
+    expect(p).not.toContain('CÓMO ATIENDES EN ESTE NEGOCIO');
+    expect(p).not.toContain('EL PRECIO, SOLO CUANDO LO PREGUNTAN');
+    const apagada = prompt({ ...fusionar(panel({ catalogo: [] })), ventaApagada: true });
+    expect(apagada).not.toContain('con sus precios');
+    expect(apagada).not.toContain('REGLAS DEL PEDIDO');
+    expect(apagada).not.toContain('NO HAY CATÁLOGO CARGADO');
+    expect(apagada).toContain('EL PRECIO, SOLO CUANDO LO PREGUNTAN');
+  });
+
   it('sin panel —o con el panel caído— sí vale el respaldo, que es de lo que es', () => {
     for (const r of [{}, { statusCode: 502, body: 'bad gateway' }]) {
       const cfg = fusionar(r);

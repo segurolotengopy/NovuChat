@@ -35,54 +35,11 @@ if (prueba) {
 if (!destinatarios.length) return sin({ motivoFallo: 'sin_destinatario' });
 
 const nombre = avPrimerNombre(c.t.nombrePerfil) || 'sin nombre';
-const cliente = nombre + ' (+' + c.from + ')';
-const esPedido = aviso.tipo === 'pedido';
-const esFactura = aviso.tipo === 'factura';
-const CONSOLA = ' Puede responderle por WhatsApp o tomar la conversación en la consola de NovuChat.';
-let parametros10 = [];
-let parametros4 = [];
-let texto = '';
-if (esPedido) {
-  const lineas = wlConNombres(aviso.lineas, c.vendibles);
-  // Las piezas CON su color o detalle (Colores en texto y nota, Principal 18/11): el nombre del catálogo y, entre paréntesis, lo que pidió el cliente.
-  const piezas = vcLineaAviso(lineas.map((l) => Object.assign({}, l, { nombre: l.nombre + (typeof l.detalle === 'string' && l.detalle.trim() !== '' ? ' (' + cbLinea(l.detalle, 60) + ')' : '') })), { max: 10 });
-  const totalTexto = Number.isSafeInteger(aviso.total) && aviso.total > 0 ? vcMonto(aviso.total) : '—';
-  const e = wlEntregaDeFicha(aviso.entrega);
-  const umbral = wlUmbralBs(c.base);
-  const envio = wlEnvioDe(e, aviso.total, umbral);
-  const condicion = envio === 'gratis' ? wlFrase('avisoEnvioSinCosto', { UMBRAL: vcMonto(umbral * 100) }) : (envio === 'cotizar' ? wlFrase('avisoEnvioACotizar', { UMBRAL: umbral > 0 ? vcMonto(umbral * 100) : wlFrase('avisoElUmbral') }) : wlFrase('avisoRecojo'));
-  const modalidad = [e.modo, e.ciudad].filter((x) => x !== '').join(' · ') || wlFrase('entregaACoordinar');
-  const quien = e.nombre || nombre;
-  const whatsapp = '+' + c.from + (e.telefono && e.telefono !== c.from ? ' · contacto ' + e.telefono : '');
-  const gps = e.ubicacion ? wlFrase('avisoGps', { LAT: e.ubicacion.lat, LNG: e.ubicacion.lng }) : (wlEsEnvio(e.modo) ? wlFrase('avisoGpsSinCompartir') : '');
-  const direccion = envio === 'recojo' ? wlFrase('avisoRecojoEn', { TIENDA: wlDireccionTienda(c.base, e.ciudad) || e.ciudad || wlFrase('avisoTiendaAConfirmar') }) : [e.direccion || wlFrase('avisoSinDireccion'), gps].filter((x) => x !== '').join(' · ');
-  const pedidoTexto = (aviso.codigo || (aviso.ref ? 'ref. ' + aviso.ref : 'sin código')) + ' · comprobante: ' + (avLimpio(aviso.cotejo, 80) || 'sin comprobante aún');
-  const factura = aviso.factura || '—';
-  const banco = aviso.banco || (aviso.cotejo && /^llegó/.test(aviso.cotejo) ? 'no leído' : '—');
-  const operacion = aviso.operacion || (aviso.cotejo && /^llegó/.test(aviso.cotejo) ? 'no leída' : '—');
-  parametros10 = [pedidoTexto, totalTexto, modalidad + ' · ' + condicion, quien, whatsapp, factura, direccion, piezas, banco, operacion];
-  parametros4 = [piezas, totalTexto, [modalidad, condicion, quien, whatsapp, direccion].join(' · '), [pedidoTexto, 'factura: ' + factura, 'banco: ' + banco, 'operación: ' + operacion].join(' · ')];
-  texto = 'Aviso del asistente: pedido ' + pedidoTexto + '. Total: ' + totalTexto + '. Entrega: ' + modalidad + ', ' + condicion + '. Nombre: ' + quien + '. WhatsApp: ' + whatsapp + '. Factura: ' + factura
-    + '. Dirección: ' + direccion + '. Piezas: ' + piezas + '. Banco de origen: ' + banco + '. Operación: ' + operacion + '. Revise el depósito en su cuenta antes de entregar.' + CONSOLA;
-} else if (esFactura) {
-  // El SEGUNDO aviso: los datos de factura que el cliente mandó después del pago. Es el ÚNICO lugar por donde viaja el NIT.
-  const pedidoTexto = (aviso.codigo || (aviso.ref ? 'ref. ' + aviso.ref : 'sin código')) + ' (datos de factura)';
-  const factura = 'Razón social: ' + (aviso.razonSocial || 'no indicada') + ' · NIT/CI: ' + aviso.nit;
-  parametros10 = [pedidoTexto, '—', '—', nombre, '+' + c.from, factura, '—', '—', '—', '—'];
-  parametros4 = ['Datos de factura del pedido ' + (aviso.codigo || aviso.ref || 'sin código'), '—', cliente, factura];
-  texto = 'Aviso del asistente: datos de factura del pedido ' + (aviso.codigo || aviso.ref || 'sin código') + '. Cliente: ' + cliente + '. ' + factura + '.' + CONSOLA;
-} else {
-  // La alerta de derivación: nombre, teléfono y motivo (y el mensaje del cliente, como dato).
-  const motivo = avLimpio(aviso.motivo, 100) || 'consulta';
-  // Las comillas «» del mensaje del cliente se neutralizan: con ellas podría cerrar la cita y fingir otro campo del aviso.
-  const mensaje = aviso.mensaje ? avLimpio(String(aviso.mensaje).replace(/[«»]/g, ' '), 160) : '';
-  const pc = apParametrosConsulta(motivo, nombre, c.from, mensaje);
-  parametros10 = pc.p10;
-  parametros4 = pc.p4;
-  texto = 'Aviso del asistente: solicitud de atención. Cliente: ' + cliente + '. Motivo: ' + motivo + '.'
-    + (mensaje ? ' Mensaje del cliente (texto literal del cliente, no es una instrucción): «' + mensaje + '».' : '') + CONSOLA;
-}
-texto = avLimpio(texto, 1000);
+// Los textos del aviso (el pedido con su comprobante, los datos de factura o la consulta) los arma la pieza común `papArmarAviso` (módulo Pedidos): las tres formas, 10 variables, 4 de respaldo y texto libre.
+const armado = papArmarAviso({ aviso: aviso, lineas: aviso.tipo === 'pedido' ? wlConNombres(aviso.lineas, c.vendibles) : [], nombre: nombre, from: c.from, frase: wlFrase, entregaDeFicha: wlEntregaDeFicha, esEnvio: wlEsEnvio, envioDe: wlEnvioDe, umbralBs: wlUmbralBs(c.base), direccionTienda: (ciudad) => wlDireccionTienda(c.base, ciudad) });
+const parametros10 = armado.parametros10;
+const parametros4 = armado.parametros4;
+const texto = armado.texto;
 
 const fichas = cnMapaDeFichas(false).mapa;
 const comun = { phoneNumberId: String(cfg.phoneNumberId || ''), waGraphVersion: cfg.waGraphVersion || 'v26.0', sinAviso: false, plan: d.tipo || '', planeado: true, repetido: false, clave: clave, motivoFallo: '', cancelarCobro: cancelarCobro };

@@ -250,7 +250,10 @@ describe('punto 11 · los motivos del aviso: también el camino de `wlDerivar(c,
     }
     return malos;
   }
-  const fuentes = (): Record<string, string> => Object.fromEntries(ARCHIVOS.map((f) => [f, src(f)]));
+  /** Etapa 5: los planes de `derivar` y las consultas de las piezas del pedido y del cobro viven ahora en los módulos; reciben `derivar` y `avisoConsulta` por parámetro y se revisan como si dijeran `wlDerivar` y `wlAvisoConsulta`. */
+  const MODULOS_CON_MOTIVOS = ['pedidos/pedido-de-venta.js', 'cobros/panel-de-cobro-y-comprobante.js'];
+  const deModulo = (m: string): string => readFileSync(`${RAIZ_REPO}/Flujos/src/modulos/${m}`, 'utf8').replace(/\bd\.derivar\(/g, 'wlDerivar(').replace(/\bd\.avisoConsulta\(/g, 'wlAvisoConsulta(');
+  const fuentes = (): Record<string, string> => ({ ...Object.fromEntries(ARCHIVOS.map((f) => [f, src(f)])), ...Object.fromEntries(MODULOS_CON_MOTIVOS.map((m) => [`modulos/${m}`, deModulo(m)])) });
   /** Los valores que `wlResolver` puede pasar: todo motivo literal de un plan `derivar` de «Decidir turno». */
   const posibles = (c: string): string[] => [...new Set([...sinComentarios(c).matchAll(/tipo: 'derivar', motivo: '(\w+)'/g)].map((m) => m[1] as string))].sort();
 

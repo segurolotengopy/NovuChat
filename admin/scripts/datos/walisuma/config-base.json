@@ -237,6 +237,9 @@
     "hola",
     "bs"
   ],
+  "marcaParaNegacion": {
+    "marca": "walisuma"
+  },
   "palabraSinPrecio": {
     "singular": "tapiz",
     "plural": "tapices"
@@ -254,6 +257,19 @@
     },
     "intencionDeCatalogo": {
       "estrecha": true
+    },
+    "pedidoDelCarrito": {
+      "modoDeEnvioPorCiudad": true
+    },
+    "comprobanteDiferencias": {
+      "usted": true
+    },
+    "filtroDeRedaccion": {
+      "montosDelCatalogo": true,
+      "unaExclamacion": true,
+      "sinCostoDeEnvio": true,
+      "promesasEnUsted": true,
+      "unEmoji": true
     }
   },
   "frases": {
@@ -322,10 +338,19 @@
     "avisoGps": "GPS {LAT}, {LNG}",
     "avisoGpsSinCompartir": "GPS sin compartir"
   },
+  "tiendas": {
+    "ciudades": [
+      { "nombre": "La Paz", "clave": "LaPaz", "lat": -16.5, "lng": -68.15 },
+      { "nombre": "Santa Cruz", "clave": "SantaCruz", "lat": -17.78, "lng": -63.18 }
+    ],
+    "radioKm": 60,
+    "otrasCiudades": ["Cochabamba", "Sucre", "Oruro", "Potosí", "Tarija", "Trinidad", "Cobija"]
+  },
+  "codigosDelPedido": { "prefijo": "WAL", "referencia": "WL" },
+  "piezasDelPedidoNuevo": ["chompas?", "bufandas?", "billeteras?", "llaveros?", "chales?", "gorros?", "mitones?", "bolsos?", "carteras?", "neceseres?", "tapices?", "piezas?", "unidades?"],
+  "unidadesCorporativas": ["unidades", "piezas", "cajas", "bufandas", "regalos", "llaveros"],
   "ficha": {
     "claveFicha": "walisuma",
-    "aceptaUbicacion": true,
-    "prefijoPedido": "WAL",
-    "ciudadesDeTienda": ["La Paz", "Santa Cruz"]
+    "aceptaUbicacion": true
   }
 }

@@ -80,10 +80,26 @@ export interface DiferenciaDeclarada { guion: string; turno: number | 'final' | 
 
 // ------------------------------------------------------------------------------------------------ la tabla de diferencias declaradas
 /**
- * Las diferencias INTENCIONALES entre ANTES y AHORA. Hoy vacía: la Etapa 0 no cambia nada. Cada fila nombra el guion, el turno (`'*'` = todos; `'final'` = el estado), el `campo` (la ruta de la huella;
+ * Las diferencias INTENCIONALES entre ANTES y AHORA. Vacía: ninguna etapa cambia conducta (el hallazgo del 01/12/2026 se deja como defecto que ya existía; guion `qr-abierto-pide-envio`). Cada fila nombra el guion, el turno (`'*'` = todos; `'final'` = el estado), el `campo` (la ruta de la huella;
  * también vale el prefijo: `mensajes[0]` cubre todo lo de adentro), el porqué y quién lo autorizó. `comparar` las descuenta; una prueba falla si una declarada YA NO ocurre, así que la tabla solo puede achicarse.
  */
-export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [];
+/**
+ * ETAPA 5, P2 (decisión de Andres, 02/12/2026): el carrito del catálogo web ADOPTA la regla común de `pedido-del-carrito.js`. De sus tres cambios, los guiones muestran UNO: el nombre de lo que no entró sale del catálogo vivo y no de la carga
+ * («Pieza fantasma», un id que el catálogo no conoce, pasa a «una pieza»). Es el ÚNICO texto que cambia: `etapa-5.test.ts` comprueba que el ANTES, con ese nombre cambiado, es igual al AHORA letra por letra. Los otros dos cambios (los topes de
+ * 50 renglones y 99 unidades, y el precio o el total distinto = «listo para confirmar» en vez del QR) no ocurren en ningún guion y se prueban en `etapa-5.test.ts`, cada uno con su contraprueba negada.
+ */
+const P2 = (guion: string, turno: number, campos: string[]): DiferenciaDeclarada[] => campos.map((campo) => ({
+  guion, turno, campo,
+  porque: 'P2: el nombre de la pieza que no entró sale del catálogo, nunca de la carga; un id que el catálogo no conoce se nombra «una pieza» (regla común `pcLineasDelCarrito`)',
+  autorizadoPor: 'Andres, por botón, 02/12/2026 (P2)',
+}));
+const CAMPOS_DEL_TEXTO = (i: number, j: number): string[] => [`ingesta[${i}].cuerpo.texto`, `llamadas[${j}].cuerpo.interactive.body.text`, `llamadas[${j + 1}].cuerpo.texto`, 'mensajes[0].payload.interactive.body.text'];
+export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
+  ...P2('carrito-catalogo-web', 6, CAMPOS_DEL_TEXTO(1, 2)),
+  ...P2('carrito-listo-largo', 2, CAMPOS_DEL_TEXTO(0, 1)),
+  ...P2('carrito-listo-largo', 4, CAMPOS_DEL_TEXTO(0, 1)),
+  ...P2('carrito-listo-largo', 6, CAMPOS_DEL_TEXTO(1, 2)),
+];
 
 // ------------------------------------------------------------------------------------------------ canónico y diferencias
 /** Copia JSON con las claves de cada objeto en orden (normalización 1) y sin `undefined`. */
@@ -362,6 +378,23 @@ export const GUIONES: Guion[] = [
       msg(ANA, 'una billetera'),
       msg(ANA, 'quiero pagar, recojo en tienda'),
       msg(ANA, 'mejor dos, quiero pagar', { opciones: { panel: panelConQr(450) } }),
+    ],
+  },
+  {
+    nombre: 'qr-abierto-pide-envio',
+    descripcion: 'DEFECTO QUE YA EXISTÍA (hallazgo del 01/12/2026), fijado con la conducta de hoy: con el QR ya enviado el cliente pide cambiar a envío y el modelo nombra el QR; el filtro de datos de pago lo rechaza y sale el texto de respaldo («Cuéntenos un poco más…») dos veces',
+    opciones: {
+      modeloDice: porTexto([
+        [/cambiar a envío/i, modelo('Con gusto, lo pasamos a envío. Su QR sigue abierto por el mismo monto de las piezas. ¿me indica la dirección exacta?', { lineas: BIL, entrega: { ...ENVIO, direccion: '' } })],
+        [/recojo|pagar/i, modelo('Con gusto, lo anoto.', { lineas: BIL, entrega: ENTREGA })],
+        [/billetera/i, modelo('Con gusto, lo anoto.', { lineas: BIL })],
+      ]),
+    },
+    pasos: [
+      msg(ANA, 'quiero una billetera'),
+      msg(ANA, 'quiero pagar, recojo en tienda', { nota: 'el QR sale' }),
+      msg(ANA, 'mejor quiero cambiar a envío', { opciones: { panel: panelConQr(450) }, nota: 'con el QR abierto pide envío: el modelo nombra el QR' }),
+      msg(ANA, 'quiero cambiar a envío, por favor', { opciones: { panel: panelConQr(450) }, nota: 'insiste: el mismo texto, sin respaldo' }),
     ],
   },
   {

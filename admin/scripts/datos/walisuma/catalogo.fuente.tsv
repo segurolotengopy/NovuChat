@@ -38,14 +38,14 @@
 9|BILLETERA TIPO II LAGARTO|BIL|Billetera tipo II lagarto|Cuero de lagarto.|1600|BIL
 9|BILLETERA TIPO II PAICHE|BIL|Billetera tipo II paiche|Cuero de paiche.|1050|BIL
 9|BILLETERA TIPO II IGUANA|BIL|Billetera tipo II iguana|Cuero de iguana.|1090|BIL
-9|BILLETERA TIPO IV LAGARTO|BIL|Billetera tipo IV lagarto|Cuero de lagarto.|750|BIL
+9|BILLETERA TIPO IV LAGARTO|BIL|Billetera tipo IV lagarto|Cuero de lagarto.|900|BIL
 9|BILLETERA TIPO IV PAICHE|BIL|Billetera tipo IV paiche|Cuero de paiche.|690|BIL
-9|BILLETERA TIPO IV IGUANA|BIL|Billetera tipo IV iguana|Cuero de iguana.|690|BIL
+9|BILLETERA TIPO IV IGUANA|BIL|Billetera tipo IV iguana|Cuero de iguana.|810|BIL
 10|PORTA TARJETAS CLÁSICO|BIL|Porta tarjetas clásico negro|Negro. Cuero de lagarto.|290|BIL
 10|PORTA TARJETAS CLÁSICO|BIL|Porta tarjetas clásico marrón|Marrón. Cuero de lagarto.|290|BIL
 10|PORTA TARJETAS CLÁSICO|BIL|Porta tarjetas clásico caramelo|Caramelo. Cuero de lagarto.|290|BIL
 10|PORTA TARJETAS TIPO VI|BIL|Porta tarjetas tipo VI lagarto|Cuero de lagarto.|410|BIL
-10|PORTA TARJETAS TIPO VI|BIL|Porta tarjetas tipo VI iguana|Cuero de iguana.|350|BIL
+10|PORTA TARJETAS TIPO VI|BIL|Porta tarjetas tipo VI iguana|Cuero de iguana.|300|BIL
 10|PORTA TARJETAS TIPO VI|BIL|Porta tarjetas tipo VI paiche|Cuero de paiche.|320|BIL
 10|PORTA PASAPORTE FAMILIAR Cuero|PAS|Porta pasaporte familiar|Cuero vacuno. Para toda la familia.|577|PAS
 10|PORTA PASAPORTE 2 U|PAS|Porta pasaporte 2 u|Cuero vacuno.|313|PAS
@@ -55,10 +55,10 @@
 11|BILLETERA CLÁSICA VARON|BIL|Billetera clásica varón caramelo|Caramelo. Cuero de lagarto.|830|BIL
 11|BILLETERA CLÁSICA|BIL|Billetera clásica|Cuero vacuno.|480|BIL
 11|BILLETERAS TRIFOLD|BIL|Billetera trifold|Cuero vacuno.|369|BIL
-11|LLAVERO DE LAGARTO|CIN|Llavero de lagarto|Cuero de lagarto.|195|CIN
-11|CINTURÓN VARÓN|CIN|Cinturón varón negro|Negro. Cuero de lagarto.|850|CIN
-11|CINTURÓN VARÓN|CIN|Cinturón varón testa di moro|Testa di moro. Cuero de lagarto.|850|CIN
-11|CINTURÓN VARÓN|CIN|Cinturón varón leño|Leño. Cuero de lagarto.|850|CIN
+11|LLAVERO DE LAGARTO|CIN|Llavero de lagarto|Cuero de lagarto.|180|CIN
+11|CINTURÓN VARÓN|CIN|Cinturón varón negro|Negro. Cuero de lagarto.|900|CIN
+11|CINTURÓN VARÓN|CIN|Cinturón varón testa di moro|Testa di moro. Cuero de lagarto.|900|CIN
+11|CINTURÓN VARÓN|CIN|Cinturón varón leño|Leño. Cuero de lagarto.|900|CIN
 12|ESTUCHE PARA LENTES|EST|Estuche para lentes con tejido Tacana|Cuero revuelto con tejido Tacana.|257|EST
 12|ESTUCHE PARA LENTES|EST|Estuche para lentes de aguayo|Aguayo con tintes naturales.|285|EST
 12|PORTA LENTES|EST|Porta lentes de aguayo|Aguayo con tintes naturales.|285|EST
@@ -72,7 +72,7 @@
 13|WRISLET WALLET|EST|Wristlet wallet|Cuero vacuno.|190|EST
 13|WRISLET WALLET CHOLITAS|EST|Wristlet wallet cholitas|Cuero vacuno.|230|EST
 13|MAKEUP POUCH|EST|Makeup pouch|Aguayo moderno.|165|EST
-13|SUNRISE MAKEUP POUCH|EST|Sunrise makeup pouch|100 % cuero vacuno.|165|EST
+13|SUNRISE MAKEUP POUCH|EST|Sunrise makeup pouch|100 % cuero vacuno.|140|EST
 13|NECESSER MOON|EST|Necesser Moon|Cuero vacuno.|450|EST
 13|DOPP KIT|EST|Dopp kit Walnut|Walnut. Cuero vacuno.|325|EST
 13|DOPP KIT|EST|Dopp kit Black|Black. Cuero vacuno.|325|EST

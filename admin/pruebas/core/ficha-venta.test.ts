@@ -10,7 +10,7 @@ import { cargarFuente, RAIZ_REPO } from './fuente-vm';
 
 const ARCHIVO = 'Flujos/src/core/sin-agente/ficha-venta.js';
 type Fn = (...a: unknown[]) => unknown;
-const NOMBRES = ['fvTexto', 'fvNorm', 'fvLineaCliente', 'fvLinea', 'fvNumero', 'fvTextoAgrupado', 'fvYaVisto', 'fvRecordarIds', 'fvIdsDeFicha', 'fvBarrer', 'fvFechaLaPaz', 'fvMediaId', 'FV_ESQUEMA_RESPUESTA', 'fvCrearTenant'];
+const NOMBRES = ['fvTexto', 'fvNorm', 'fvLineaCliente', 'fvLinea', 'fvNumero', 'fvTextoAgrupado', 'fvYaVisto', 'fvRecordarIds', 'fvIdsDeFicha', 'fvBarrer', 'fvFechaLaPaz', 'FV_ESQUEMA_RESPUESTA', 'fvCrearTenant'];
 const fv = cargarFuente<Record<string, Fn & Record<string, unknown>>>([ARCHIVO], NOMBRES);
 const cbLinea = cargarFuente<{ cbLinea: Fn }>(['Flujos/src/modulos/venta-digital/cobro.js'], ['cbLinea']).cbLinea;
 const CODIGO = readFileSync(join(RAIZ_REPO, ARCHIVO), 'utf8');
@@ -71,10 +71,6 @@ describe('core/sin-agente/ficha-venta · lo genérico', () => {
   });
   it('fvFechaLaPaz pone el día de la semana en hora de La Paz (UTC-4)', () => {
     expect(fv['fvFechaLaPaz']!(Date.UTC(2026, 11, 2, 15, 5))).toBe('miércoles 02/12/2026, 11:05 (hora de La Paz, UTC-4)');
-  });
-  it('fvMediaId solo acepta un id de medio con la forma de Meta', () => {
-    expect(fv['fvMediaId']!(' abc_12-3 ')).toBe('abc_12-3');
-    for (const malo of ['abc', 'a b c d e', 'https://x.y/z', null, 12345678]) expect(fv['fvMediaId']!(malo)).toBe('');
   });
   it('FV_ESQUEMA_RESPUESTA: todos los campos son obligatorios y en este orden (un esquema sin ellos hace que el modelo omita la entrega)', () => {
     const e = fv['FV_ESQUEMA_RESPUESTA'] as unknown as { required: string[]; propertyOrdering: string[] };

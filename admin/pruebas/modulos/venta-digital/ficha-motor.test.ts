@@ -17,11 +17,12 @@ type Fn = (...a: unknown[]) => unknown;
 /** Carga las librerías con un «Config base» dado y las funciones de otras etapas como dobles mínimos. */
 function cargar(base: Record<string, string> | null, nombres: string[]): Record<string, Fn> {
   const ctx = Object.assign(Object.create(null) as Record<string, unknown>, { __BASE__: base });
-  const previo = `function cnPrimero(n) { return n === 'Config base' ? __BASE__ : null; }\nfunction wlEntregaBase() { return { modo: '', ciudad: '', direccion: '', nombre: '', telefono: '', ubicacion: null }; }\nfunction wlEsRiesgo() { return false; }\nfunction _pqrUbicacion(u) { return u && typeof u === 'object' ? u : null; }\n`;
+  const previo = `function cnPrimero(n) { return n === 'Config base' ? __BASE__ : null; }\nfunction wlEntregaBase() { return { modo: '', ciudad: '', direccion: '', nombre: '', telefono: '', ubicacion: null }; }\nfunction wlEsRiesgo() { return false; }\nfunction _pqrUbicacion(u) { return u && typeof u === 'object' ? u : null; }\nconst PED_TOPES = Object.freeze({ maxLineas: 50, maxCantidad: 99 });\n`;
   return vm.runInNewContext(`${previo}${leerFuentes(LIBS)}\n({ ${nombres.join(', ')} });`, ctx) as Record<string, Fn>;
 }
-const FICHA_DATO = JSON.stringify({ claveFicha: 'tienda-x', aceptaUbicacion: false, prefijoPedido: 'TDX', ciudadesDeTienda: ['Cochabamba', 'Sucre'] });
-const BASE = { ficha: FICHA_DATO };
+const FICHA_DATO = JSON.stringify({ claveFicha: 'tienda-x', aceptaUbicacion: false });
+const base = (prefijo: unknown = 'TDX', ciudades: unknown = [{ nombre: 'Cochabamba' }, { nombre: 'Sucre' }]): Record<string, string> => ({ ficha: FICHA_DATO, codigosDelPedido: JSON.stringify({ prefijo, referencia: 'TD' }), tiendas: JSON.stringify({ ciudades }) });
+const BASE = base();
 
 describe('venta-digital/ficha · sin un cliente en el código común', () => {
   it('ni `ficha.js` ni `motor.js` traen el prefijo de pedido, una ciudad ni el nombre de un cliente', () => {
@@ -32,7 +33,7 @@ describe('venta-digital/ficha · sin un cliente en el código común', () => {
   });
 });
 
-describe('venta-digital/ficha · el código del pedido y las ciudades salen del dato `ficha`', () => {
+describe('venta-digital/ficha · el código del pedido y las ciudades salen de los datos del comercio (`codigosDelPedido`, `tiendas`)', () => {
   it('vdUltimoPedido acepta SOLO el código con el prefijo del dato', () => {
     const f = cargar(BASE, ['vdUltimoPedido']);
     expect(f['vdUltimoPedido']!({ codigo: 'TDX-261005-001', ref: 'r1', ms: 5, factura: 'pedida' })).toEqual({ codigo: 'TDX-261005-001', ref: 'r1', ms: 5, factura: 'pedida' });
@@ -40,13 +41,11 @@ describe('venta-digital/ficha · el código del pedido y las ciudades salen del 
     expect((f['vdUltimoPedido']!({ codigo: 'TDX-26100-001', factura: 'sin' }) as { codigo: string }).codigo).toBe('');
     expect(f['vdUltimoPedido']!({ codigo: 'TDX-261005-001', factura: 'otra' })).toBeNull();
   });
-  it('NEGADO: sin `ficha`, o con un prefijo que no son 2 a 6 mayúsculas, FALLA en voz alta', () => {
-    expect(() => cargar({}, ['vdUltimoPedido']).vdUltimoPedido!({ codigo: 'X', factura: 'sin' })).toThrow(/Falta el dato «ficha»/);
-    for (const malo of ['wal', 'W', 'WALISUMA', 'W.L', '(?:x)', 5]) {
-      const base = { ficha: JSON.stringify({ claveFicha: 'tienda-x', aceptaUbicacion: false, prefijoPedido: malo, ciudadesDeTienda: [] }) };
-      expect(() => cargar(base, ['vdUltimoPedido']).vdUltimoPedido!({ codigo: 'X', factura: 'sin' }), String(malo)).toThrow(/prefijoPedido/);
-    }
-    expect(() => cargar({ ficha: JSON.stringify({ claveFicha: 'a1' }) }, ['vdCiudadesDeTienda']).vdCiudadesDeTienda!()).toThrow(/ciudadesDeTienda/);
+  it('NEGADO: sin `codigosDelPedido`, o con un prefijo que no son 2 a 6 mayúsculas, FALLA en voz alta', () => {
+    expect(() => cargar({ ficha: FICHA_DATO }, ['vdUltimoPedido']).vdUltimoPedido!({ codigo: 'X', factura: 'sin' })).toThrow(/Falta el dato «codigosDelPedido»/);
+    for (const malo of ['wal', 'W', 'WALISUMA', 'W.L', '(?:x)', 5]) expect(() => cargar(base(malo), ['vdUltimoPedido']).vdUltimoPedido!({ codigo: 'X', factura: 'sin' }), String(malo)).toThrow(/codigosDelPedido\.prefijo/);
+    expect(() => cargar(base('TDX', 'Sucre'), ['vdCiudadesDeTienda']).vdCiudadesDeTienda!()).toThrow(/tiendas\.ciudades/);
+    expect(() => cargar(base('TDX', [{ nombre: '' }]), ['vdCiudadesDeTienda']).vdCiudadesDeTienda!()).toThrow(/tiendas\.ciudades/);
   });
   it('vdFichaVigente: una ficha nueva o vencida es la base; una vigente conserva lo suyo y descarta lo raro', () => {
     const f = cargar(BASE, ['vdFichaVigente']);
@@ -54,7 +53,7 @@ describe('venta-digital/ficha · el código del pedido y las ciudades salen del 
     expect(base.v).toBe(2);
     const ahora = 100 * 3600 * 1000;
     expect(f['vdFichaVigente']!({ ultimoMs: ahora - 49 * 3600 * 1000, turnos: 9 }, ahora)).toEqual(base);
-    const v = f['vdFichaVigente']!({ ultimoMs: ahora - 1000, turnos: 3, saludado: true, carrito: [{ id: 'p1', cantidad: 2 }, { id: 'p2', cantidad: 99 }, { id: '../x', cantidad: 1 }], ultimosIds: ['a', 7] }, ahora) as { turnos: number; saludado: boolean; carrito: unknown[]; ultimosIds: string[] };
+    const v = f['vdFichaVigente']!({ ultimoMs: ahora - 1000, turnos: 3, saludado: true, carrito: [{ id: 'p1', cantidad: 2 }, { id: 'p2', cantidad: 100 }, { id: '../x', cantidad: 1 }], ultimosIds: ['a', 7] }, ahora) as { turnos: number; saludado: boolean; carrito: unknown[]; ultimosIds: string[] };
     expect(v.turnos).toBe(3);
     expect(v.saludado).toBe(true);
     expect(v.carrito).toEqual([{ id: 'p1', cantidad: 2, detalle: '' }]);
@@ -81,7 +80,7 @@ describe('venta-digital/motor · el prompt nombra las tiendas de las ciudades de
       vcSeleccion: () => [], vcLineas: () => ({ lineas: [] }), vcResumen: () => '', vcIndice: () => '(vacío)',
       wlFaltaEntrega: () => [], wlHorarioTiendas: () => '', wlDireccionTienda: (_b: unknown, c: string) => (c === 'Sucre' ? 'Calle 1' : ''),
     };
-    const prompt = vm.runInNewContext(`${leerFuentes(LIBS)}\n(function (c) { return vdPromptTurno(c); })`, Object.assign(Object.create(null) as Record<string, unknown>, entorno, { __BASE__: { ...BASE, promptVoz: JSON.stringify(['Eres {NEGOCIO}.']), palabrasCatalogo: JSON.stringify([]) }, cnPrimero: () => ({ ...BASE, promptVoz: JSON.stringify(['Eres {NEGOCIO}.']), palabrasCatalogo: JSON.stringify([]) }), wlEntregaBase: () => ({}), wlEsRiesgo: () => false, _pqrUbicacion: () => null })) as Fn;
+    const prompt = vm.runInNewContext(`${leerFuentes(LIBS)}\n(function (c) { return vdPromptTurno(c); })`, Object.assign(Object.create(null) as Record<string, unknown>, entorno, { __BASE__: null, cnPrimero: () => ({ ...BASE, promptVoz: JSON.stringify(['Eres {NEGOCIO}.']), palabrasCatalogo: JSON.stringify([]) }), wlEntregaBase: () => ({}), wlEsRiesgo: () => false, _pqrUbicacion: () => null, PED_TOPES: { maxLineas: 50, maxCantidad: 99 } })) as Fn;
     const c = { ficha: { carrito: [], entrega: { modo: '', ciudad: '', direccion: '', nombre: '', telefono: '' } }, vendibles: [], plan: { textoCliente: '' }, base: {}, cfg: { nombreNegocio: 'Tienda X' }, modos: [], ahora: Date.UTC(2026, 11, 2, 15, 0) };
     const texto = prompt(c) as string;
     expect(texto).toContain('TIENDAS para el recojo (datos del comercio): Sucre: Calle 1.');

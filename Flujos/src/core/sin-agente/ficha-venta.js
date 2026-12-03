@@ -82,11 +82,6 @@ function fvFechaLaPaz(ahoraMs) {
   const dos = (n) => (n < 10 ? '0' : '') + n;
   return dias[d.getUTCDay()] + ' ' + dos(d.getUTCDate()) + '/' + dos(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear() + ', ' + dos(d.getUTCHours()) + ':' + dos(d.getUTCMinutes()) + ' (hora de La Paz, UTC-4)';
 }
-// El id de un medio de Meta: solo letras, dígitos, guion y guion bajo (5 a 100); otra cosa es ''.
-function fvMediaId(v) {
-  const s = typeof v === 'string' ? v.trim() : '';
-  return /^[A-Za-z0-9_-]{5,100}$/.test(s) ? s : '';
-}
 // El ESQUEMA de la respuesta (el mismo formato que pide el prompt): con él Gemini devuelve SIEMPRE un JSON válido (decodificación restringida) y no texto plano.
 // 20/11/2026: sin esquema, 2 de cada 20 respuestas de una batería real salían sin JSON y el cliente recibía «tuvimos un inconveniente».
 const FV_ESQUEMA_RESPUESTA = {

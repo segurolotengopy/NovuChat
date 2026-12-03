@@ -4,7 +4,7 @@
 // Etapa 6 de la migración de un tenant de venta digital (02/12/2026). Sale de la librería propia de ese tenant. Se pega DESPUÉS de `core/sin-agente/ficha-venta.js` (prefijo `fv`, genérico y sin dependencias), de `cobro.js` (`cb*`),
 // de `core/texto/frase.js` (`ct*`) y de `pedidos/qr-del-pedido.js` (`_pqr*`), y ANTES de `motor.js`. Los nodos comunes (`_comun.js`, `cn*`) se pegan después: las funciones se resuelven al correr.
 // Sin texto ni nombre de cliente: lo que varía por negocio viene de «Config base» (dato `ficha` y el resto de `datosDelTenant`) y, si falta, el flujo FALLA en voz alta (nunca sale un texto inventado ni vacío).
-// De otro prefijo llama solo por su nombre actual: `wlEntregaBase` (Etapa 5) y `wlEsRiesgo` (Etapa 4).
+// De otro prefijo llama solo por su nombre actual: `wlEntregaBase` y `PED_TOPES` (Etapa 5) y `wlEsRiesgo` (Etapa 4).
 // JavaScript plano: sin `require`, `URL`, `Buffer` ni `crypto`, y nada de red.
 
 // -----------------------------------------------------------------------------
@@ -40,7 +40,7 @@ function vdCampo(clave, sub) {
   return d[sub];
 }
 // Las opciones de cada pieza común que el flujo enciende por dato (`opcionesComunes`): cada una debe estar declarada y ser verdadera o falsa.
-const VD_OPCIONES_DE = { botonDelCatalogo: ['soloTexto', 'sinAcortar'], intencionDeCatalogo: ['estrecha'] };
+const VD_OPCIONES_DE = { botonDelCatalogo: ['soloTexto', 'sinAcortar'], intencionDeCatalogo: ['estrecha'], filtroDeRedaccion: ['montosDelCatalogo', 'unaExclamacion', 'sinCostoDeEnvio', 'promesasEnUsted', 'unEmoji'] };
 // Las opciones de una pieza (dato `opcionesComunes`): sin ellas, o con una opción ausente o que no es booleana, error. Una opción ausente NUNCA vuelve en silencio a la conducta común.
 function vdOpciones(pieza) {
   const nombres = VD_OPCIONES_DE[pieza];
@@ -56,19 +56,19 @@ function vdPlantilla(clave) { return ctPlantilla(vdDato('frases'), clave); } // 
 function vdFrase(clave, valores) { return ctFrase(vdPlantilla(clave), valores === undefined ? {} : valores); }
 function vdPrefijoDeFrase(clave) { return ctPrefijo(vdPlantilla(clave)); }
 
-// El dato `ficha` del comercio: { claveFicha (la clave de su ficha en `staticData.global`), aceptaUbicacion (¿lee el pin de WhatsApp?), prefijoPedido (las letras del código «XXX-AAMMDD-NNN» que asigna el servidor),
-// ciudadesDeTienda (las ciudades con tienda, en el orden en que se nombran al modelo) }. Sin él, o con una forma rara, error en voz alta.
+// El dato `ficha` del comercio: { claveFicha (la clave de su ficha en `staticData.global`), aceptaUbicacion (¿lee el pin de WhatsApp?) }. Las letras del código «XXX-AAMMDD-NNN» que asigna el servidor son el dato
+// `codigosDelPedido.prefijo` y las ciudades con tienda, `tiendas.ciudades[].nombre`. Sin ellos, o con una forma rara, error en voz alta.
 function vdFormaCodigoPedido() {
-  const d = vdDato('ficha');
-  const p = d !== null && typeof d === 'object' ? d.prefijoPedido : undefined;
-  if (typeof p !== 'string' || !/^[A-Z]{2,6}$/.test(p)) throw new Error('Falta «ficha.prefijoPedido» (de 2 a 6 letras mayúsculas) en los datos del comercio');
+  const d = vdDato('codigosDelPedido');
+  const p = d !== null && typeof d === 'object' ? d.prefijo : undefined;
+  if (typeof p !== 'string' || !/^[A-Z]{2,6}$/.test(p)) throw new Error('Falta «codigosDelPedido.prefijo» (de 2 a 6 letras mayúsculas) en los datos del comercio');
   return p + '-\\d{6}-\\d{3}';
 }
 function vdCiudadesDeTienda() {
-  const d = vdDato('ficha');
-  const c = d !== null && typeof d === 'object' ? d.ciudadesDeTienda : undefined;
-  if (!Array.isArray(c) || c.some((x) => typeof x !== 'string' || x.trim() === '')) throw new Error('Falta «ficha.ciudadesDeTienda» (lista de ciudades) en los datos del comercio');
-  return c;
+  const d = vdDato('tiendas');
+  const c = d !== null && typeof d === 'object' ? d.ciudades : undefined;
+  if (!Array.isArray(c) || c.some((x) => x === null || typeof x !== 'object' || typeof x.nombre !== 'string' || x.nombre.trim() === '')) throw new Error('Faltan «tiendas.ciudades» (lista de ciudades con nombre) en los datos del comercio');
+  return c.map((x) => x.nombre);
 }
 
 // «PEDIDO CONFIRMADO» (decisión 1 de Andres, 18/11/2026): la red común `CB_PROHIBIDAS` prohíbe «confirmad» y NO se cambia. Excepción ACOTADA: solo la frase fija EXACTA
@@ -109,14 +109,14 @@ function vdFichaBase() {
     carrito: [], entrega: wlEntregaBase(), cierre: false, pedidos: 0, qrHastaMs: 0, qrCarrito: [], comprobanteMs: 0, mostrados: [], hist: [], avisoConsultaMs: 0, ultimoPedido: null, avisoComprobanteMs: 0, desdeCatalogo: false,
   };
 }
-// El carrito de la ficha: solo {id, cantidad, detalle}, con la forma de un id del catálogo y una cantidad entera de 1 a 50. Lo demás se descarta.
+// El carrito de la ficha: solo {id, cantidad, detalle}, con la forma de un id del catálogo y una cantidad entera de 1 a 99 (los topes del pedido, `PED_TOPES`). Lo demás se descarta.
 function vdCarritoDeFicha(v) {
-  return (Array.isArray(v) ? v : []).slice(0, 30).filter((l) => l && typeof l === 'object' && typeof l.id === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(l.id) && Number.isInteger(l.cantidad) && l.cantidad > 0 && l.cantidad <= 50)
+  return (Array.isArray(v) ? v : []).slice(0, PED_TOPES.maxLineas).filter((l) => l && typeof l === 'object' && typeof l.id === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(l.id) && Number.isInteger(l.cantidad) && l.cantidad > 0 && l.cantidad <= PED_TOPES.maxCantidad)
     .map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: typeof l.detalle === 'string' ? cbLinea(l.detalle, 120) : '' }));
 }
 // El carrito con precios (el del QR emitido): lo justo para compararlo con `vcMismoCarrito`.
 function vdCarritoConPrecios(v) {
-  return (Array.isArray(v) ? v : []).slice(0, 30).filter((l) => l && typeof l === 'object' && typeof l.id === 'string' && Number.isInteger(l.cantidad) && l.cantidad > 0 && Number.isSafeInteger(l.precioCentavos) && l.precioCentavos > 0)
+  return (Array.isArray(v) ? v : []).slice(0, PED_TOPES.maxLineas).filter((l) => l && typeof l === 'object' && typeof l.id === 'string' && Number.isInteger(l.cantidad) && l.cantidad > 0 && Number.isSafeInteger(l.precioCentavos) && l.precioCentavos > 0)
     .map((l) => ({ id: l.id, cantidad: l.cantidad, precioCentavos: l.precioCentavos, detalle: typeof l.detalle === 'string' ? cbLinea(l.detalle, 120) : '' }));
 }
 function vdEntregaDeFicha(v) {

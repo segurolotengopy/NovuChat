@@ -8,7 +8,7 @@
 // lo redactado por el modelo pasa por el filtro de redacción y, si falla, sale un texto fijo. Solo se ofrece lo que se cumple: ante un error o una consulta sin respuesta, lo único que se ofrece es pasar con recepción.
 // De otro prefijo llama solo por su nombre actual (Etapas 4 y 5): `wlRedaccion`, `wlEnmascarar`, `wlPanelDe`, `wlVendibles`, `wlCobro`, `wlModos`, `wlFaltaEntrega`, `wlEntregaCompleta`, `wlMezclarEntrega`,
 // `wlDireccionTienda`, `wlHorarioTiendas`, `wlAvisoConsulta`, `wlConNombres`, `wlCerrar`, `wlNoQuierePagarAun`, `wlQuierePagar`, `wlPreguntaEnvio`, `wlTextoPoliticaEnvio`, `wlUmbralBs`, `wlPreguntaUbicacion`,
-// `wlTextoUbicacion`, `wlDecodificarEntidades` y los `wlResolver*` de cada tipo de plan.
+// `wlTextoUbicacion`, `wlDecodificarEntidades`, `PED_TOPES` y los `wlResolver*` de cada tipo de plan.
 // JavaScript plano: sin `require`, `URL`, `Buffer` ni `crypto`, y nada de red.
 
 // ¿Pide hablar con una persona? (sobre el texto normalizado)
@@ -24,7 +24,7 @@ function vdPromptTurno(c) {
   const ids = vcSeleccion(c.vendibles, c.plan.textoCliente, f, { max: 15, palabras: vdDato('palabrasCatalogo') });
   const porId = new Map(c.vendibles.map((v) => [v.id, v]));
   const descripciones = ids.map((id) => { const v = porId.get(id); return id + ': ' + v.nombre + (v.descripcion ? ' — ' + cbLinea(v.descripcion, 160) : ''); });
-  const carrito = vcLineas(f.carrito, c.vendibles).lineas;
+  const carrito = vcLineas(f.carrito, c.vendibles, PED_TOPES).lineas;
   const e = f.entrega;
   const faltan = wlFaltaEntrega(e);
   // Al modelo el teléfono NUNCA se le muestra: solo que está anotado.
@@ -96,8 +96,8 @@ function vdResolverModelo(c) {
   if (!j || typeof j.texto !== 'string' || j.texto.trim() === '') return vdDerivar(c, 'modelo_caido');
   j.texto = wlDecodificarEntidades(j.texto);
   if (j.quiereHablar === true) return vdDerivar(c, 'quiere_hablar');
-  const antes = vcLineas(f.carrito, c.vendibles).lineas;
-  const lineas = Array.isArray(j.lineas) ? vcLineas(j.lineas, c.vendibles).lineas : antes;
+  const antes = vcLineas(f.carrito, c.vendibles, PED_TOPES).lineas;
+  const lineas = Array.isArray(j.lineas) ? vcLineas(j.lineas, c.vendibles, PED_TOPES).lineas : antes;
   const entrega = wlMezclarEntrega(f.entrega, j.entrega, c.modos, c.from);
   const cambio = !vcMismoCarrito(antes, lineas);
   // EL QR SALE SOLO (Andres, 23/11/2026: «Enviar el QR solo»): cuando el pedido y la entrega quedan COMPLETOS en este turno (el carrito cambió o la entrega se completó ahora) y el cobro es REAL, el QR sale en este mismo turno

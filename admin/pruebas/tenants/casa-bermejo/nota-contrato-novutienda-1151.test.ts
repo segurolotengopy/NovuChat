@@ -19,7 +19,7 @@ const ficha = (m: ReturnType<typeof crear>): J => ((m.sd['casabermejo'] as Recor
 const nuevo = () => crear({ modeloDice: sinPedido, catalogo: catalogoOk({}, REAL as never) });
 function alQr(m: ReturnType<typeof crear>): Rep | undefined {
   hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
-  const r = hablar(m, ANA, mTexto('Ana Pérez'));
+  const r = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
   const q = hablar(m, ANA, mToque(ids(r).find((x) => x.startsWith('pedido:confirmar'))!, 'Confirmar pedido'));
   return q.llamadas.ingesta.find((x) => x['evento'] === 'qr_enviado') as Rep | undefined;
 }

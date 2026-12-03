@@ -32,7 +32,7 @@ const nuevo = (o: Opciones = {}): Mund => crear({ modeloDice: ((ll: never) => mo
 /** El pedido A en armado, sin entrega. */
 const enArmado = (o: Opciones = {}): Mund => { const m = nuevo(o); hablar(m, ANA, mTexto(CARRITO_A)); return m; };
 /** El pedido A con el recojo y el nombre: «Confirmar pedido» a la vista, sin tocar. Devuelve el turno del resumen. */
-const listoSinConfirmar = (o: Opciones = {}): { m: Mund; resumen: Turno } => { const m = enArmado(o); hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda')); return { m, resumen: hablar(m, ANA, mTexto('Ana Pérez')) }; };
+const listoSinConfirmar = (o: Opciones = {}): { m: Mund; resumen: Turno } => { const m = enArmado(o); hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda')); return { m, resumen: hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567')) }; };   // 01/12/2026: el recojo pide nombre, documento y celular
 /** El pedido A confirmado con el QR emitido (según el servidor, el cobro sigue abierto). */
 const confirmado = (o: Opciones = {}): { m: Mund; pedidoIdViejo: string } => {
   const { m, resumen } = listoSinConfirmar(o);

@@ -35,7 +35,7 @@ const qrEnviado = (t: Turno): J | undefined => t.llamadas.ingesta.find((x) => x[
 const ACREDITADO = /acreditad|verificad|recibimos tu pago|pago confirmado/i;
 /** El modelo de la charla que sigue: repite el pedido y devuelve el nombre si el cliente escribió «Ana». */
 const modeloNombre = (): ((ll: LlamadaDoble) => J) => (ll) => modelo('Listo.', { lineas: BILLETERA, entrega: /Ana/.test(textoAlModelo(ll)) ? { nombre: 'Ana Pérez' } : {} });
-const conNombre = (o: Parameters<typeof crear>[0] = {}): Mund => crear({ entregaPrevia: { nombre: 'Ana Pérez' }, ...o });
+const conNombre = (o: Parameters<typeof crear>[0] = {}): Mund => crear({ entregaPrevia: { nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' }, ...o });   // 01/12/2026: el recojo pide también documento y celular
 /** El toque de «Confirmar pedido» tal como lo trae el resumen (el id lleva la huella del pedido). */
 const confirmar = (m: Mund, t: Turno): Turno => { const id = ids(t).find((x) => x.startsWith('pedido:confirmar')); if (!id) throw new Error('el resumen no trae «Confirmar pedido»'); return hablar(m, ANA, mToque(id, 'Confirmar pedido')); };
 const llamadasAlModelo = (m: Mund): { n: number } => {
@@ -68,9 +68,10 @@ describe('R13: el carrito con recojo produce el resumen y el QR REAL en el mismo
     const t1 = enviar(m, cuerpo());
     expect(t1.mensajes).toHaveLength(1);
     expect(hayQr(t1)).toBe(false);
-    expect(t1.mensajes[0]!.cuerpo).toMatch(/a nombre de quién retira/i);
+    // 01/12/2026: el recojo pide nombre completo, CI y celular en UNA pregunta (antes solo «a nombre de quién retira»)
+    expect(t1.mensajes[0]!.cuerpo).toMatch(/Nombre completo[\s\S]*Número de CI[\s\S]*Número de celular/);
     expect(t1.mensajes[0]!.cuerpo).not.toMatch(/pagar/i);
-    const t1b = hablar(m, ANA, mTexto('Ana Pérez'));
+    const t1b = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
     expect(t1b.mensajes).toHaveLength(1);
     expect(hayQr(t1b)).toBe(false);
     expect(qrEnviado(t1b)).toBeUndefined();
@@ -90,23 +91,24 @@ describe('R13: el carrito con recojo produce el resumen y el QR REAL en el mismo
   it('NEGADO (ronda 10, estructural): si al dar el nombre el cliente dice CUALQUIER cosa más, no hay QR directo: sale el resumen con «Confirmar pedido» y «Corregir datos» (modelo que repite el pedido y modelo que devuelve lineas vacías)', () => {
     const textos = ['Ana Pérez. Espera, aún no, primero consulto con mi esposo', 'Ana Pérez, ya no quiero nada', 'Ana Pérez, cancela todo', 'Ana Pérez, mañana te confirmo', 'Ana Pérez, ¿y si lo cambio?'];
     const modeloVacio = (): ((ll: LlamadaDoble) => J) => (ll) => modelo('Listo.', { lineas: [], entrega: /Ana/.test(textoAlModelo(ll)) ? { nombre: 'Ana Pérez' } : {} });
+    const previo = { documento: '4412345', celular: '71234567' };   // 01/12/2026: el documento y el celular ya estaban; este paso solo pide el nombre
     for (const dice of [modeloNombre, modeloVacio]) {
       for (const texto of textos) {
-        const m = crear({ modeloDice: dice() });
+        const m = crear({ modeloDice: dice(), entregaPrevia: previo });
         enviar(m, cuerpo());
         const t = hablar(m, ANA, mTexto(texto));
         expect(hayQr(t), texto).toBe(false);
         expect(qrEnviado(t), texto).toBeUndefined();
       }
     }
-    const m = crear({ modeloDice: modeloNombre() });
+    const m = crear({ modeloDice: modeloNombre(), entregaPrevia: previo });
     enviar(m, cuerpo());
     const t = hablar(m, ANA, mTexto('Ana Pérez. Espera, aún no, primero consulto con mi esposo'));
     expect(titulos(t)).toContain('Confirmar pedido');
     expect(titulos(t)).toContain('Corregir datos');
   });
-  it('SANO (control): solo el nombre tampoco saca el QR (es texto libre): sale el resumen', () => {
-    const m = crear({ modeloDice: modeloNombre() });
+  it('SANO (control): solo el nombre (con el documento y el celular ya en la ficha) tampoco saca el QR (es texto libre): sale el resumen', () => {
+    const m = crear({ modeloDice: modeloNombre(), entregaPrevia: { documento: '4412345', celular: '71234567' } });
     enviar(m, cuerpo());
     const t = hablar(m, ANA, mTexto('Ana Pérez'));
     expect(hayQr(t)).toBe(false);
@@ -148,7 +150,7 @@ describe('R13: el carrito con recojo produce el resumen y el QR REAL en el mismo
     const t = enviar(m, cuerpo({ items: [{ id: 'pieza-inventada', nombre: 'Pieza', cantidad: 1, subtotal: 10, precioCentavos: 1000 }], total: 10 }));
     expect(t.mensajes).toHaveLength(1);
     expect(hayQr(t)).toBe(false);
-    expect(t.mensajes[0]!.cuerpo).toMatch(/ninguna de sus piezas|ninguna de tus piezas/);
+    expect(t.mensajes[0]!.cuerpo).toMatch(/ninguno de sus modelos|ninguno de tus modelos/);
     expect(JSON.stringify(t.mensajes[0]!.payload)).toMatch(/cta_url|Escribir/);
     expect(ficha(m).carrito).toEqual([]);
   });
@@ -176,7 +178,7 @@ describe('R14: el carrito con envío pregunta SOLO lo que falta y, al completars
     const t3 = hablar(m, ANA, mTexto('Cochabamba, oficina Zona Sur'));
     expect(hayQr(t3)).toBe(false);
     expect(cuerpos(t3)).toMatch(/nombre completo/i);
-    const t3b = hablar(m, ANA, mTexto('Ana Pérez 4412345'));
+    const t3b = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
     expect(hayQr(t3b)).toBe(false);   // el último dato es texto libre: resumen, no QR
     expect(t3b.mensajes).toHaveLength(1);
     expect(titulos(t3b)).toEqual(expect.arrayContaining(['Confirmar pedido', 'Corregir datos']));
@@ -187,7 +189,7 @@ describe('R14: el carrito con envío pregunta SOLO lo que falta y, al completars
     expect(cuerpos(t4)).not.toMatch(ACREDITADO);
   });
   it('NEGADO: con el departamento, la ciudad y el nombre ya en la ficha, el carrito con envío pide SOLO la cédula (no repite nada) y sin ella NO hay QR; al darla el QR sale', () => {
-    const m = crear({ modeloDice: modeloEnvio(), entregaPrevia: { departamento: 'dep:cb', ciudad: 'Cochabamba', nombre: 'Ana Pérez' } });
+    const m = crear({ modeloDice: modeloEnvio(), entregaPrevia: { departamento: 'dep:cb', ciudad: 'Cochabamba', nombre: 'Ana Pérez', celular: '71234567' } });
     const t1 = enviar(m, cuerpo({ entrega: 'envio' }));
     expect(hayQr(t1)).toBe(false);
     expect(t1.mensajes).toHaveLength(1);
@@ -199,7 +201,7 @@ describe('R14: el carrito con envío pregunta SOLO lo que falta y, al completars
     expect(hayQr(confirmar(m, t2))).toBe(true);
   });
   it('NEGADO: datos ya presentes no se vuelven a pedir: con la entrega COMPLETA en la ficha, el carrito con envío saca el QR directo (2 mensajes) sin preguntar nada', () => {
-    const m = crear({ modeloDice: modeloEnvio(), entregaPrevia: { departamento: 'dep:cb', ciudad: 'Cochabamba', nombre: 'Ana Pérez', documento: '4412345' } });
+    const m = crear({ modeloDice: modeloEnvio(), entregaPrevia: { departamento: 'dep:cb', ciudad: 'Cochabamba', nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' } });
     const t = enviar(m, cuerpo({ entrega: 'envio' }));
     expect(hayQr(t)).toBe(true);
     expect(t.mensajes).toHaveLength(2);
@@ -211,13 +213,13 @@ describe('R14: el carrito con envío pregunta SOLO lo que falta y, al completars
     expect(hayQr(t)).toBe(false);
     expect(cuerpos(t)).toMatch(/nombre completo/i);
   });
-  it('NEGADO: carrito con RETIRO y nombre conocido → QR directo sin pedir departamento, ciudad ni cédula; sin el nombre pide solo el nombre', () => {
+  it('NEGADO: carrito con RETIRO y nombre, CI y celular conocidos → QR directo sin pedir departamento ni ciudad; sin los datos de quien retira pide los tres (01/12/2026; antes solo el nombre)', () => {
     const t = enviar(conNombre({ modeloDice: modeloEnvio() }), cuerpo({ entrega: 'retiro' }));
     expect(hayQr(t)).toBe(true);
     expect(cuerpos(t)).not.toMatch(/departamento|ciudad|c[eé]dula/i);
     const t0 = enviar(crear({ modeloDice: modeloEnvio() }), cuerpo({ entrega: 'retiro' }));
     expect(hayQr(t0)).toBe(false);
-    expect(cuerpos(t0)).toMatch(/a nombre de quién retira/i);
+    expect(cuerpos(t0)).toMatch(/Nombre completo[\s\S]*Número de CI[\s\S]*Número de celular/);
     expect(cuerpos(t0)).not.toMatch(/departamento|c[eé]dula/i);
   });
   it('NEGADO: carrito de ARGENTINO con envío → la lista de REGIONES (no la de departamentos de Bolivia), sin QR', () => {
@@ -237,7 +239,7 @@ describe('R14: el carrito con envío pregunta SOLO lo que falta y, al completars
   it('NEGADO: tras «Corregir datos» el QR ya no sale solo al completar: el cliente ve sus datos y confirma', () => {
     const m = crear({ modeloDice: modeloEnvio(), entregaPrevia: { departamento: 'dep:cb', ciudad: 'Cochabamba' } });
     enviar(m, cuerpo({ entrega: 'envio' }));
-    const t2 = hablar(m, ANA, mTexto('Ana Pérez 4412345'));
+    const t2 = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
     expect(hayQr(t2)).toBe(false);
     expect(hayQr(confirmar(m, t2))).toBe(true);
     // Con un pedido nuevo del catálogo que NO puede salir solo (una pieza descartada), el QR del chat tampoco: confirma por botón.
@@ -334,7 +336,7 @@ describe('R18: el QR del carrito lleva `reemplaza` = el pedido del checkout (K2)
     const m = crear({ modeloDice: modeloNombre() });
     hablar(m, ANA, mTexto('quiero una billetera'));
     hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
-    const t = hablar(m, ANA, mTexto('Ana Pérez'));
+    const t = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
     const tc = hablar(m, ANA, mToque(ids(t).find((i) => i.startsWith('pedido:confirmar:'))!, 'Confirmar pedido'));
     expect(qrEnviado(tc)).toBeTruthy();
     expect(qrEnviado(tc)).not.toHaveProperty('reemplaza');
@@ -435,7 +437,7 @@ describe('R54: al elegir el recojo en tienda el asistente da la dirección', () 
     const m = pedido(catalogoOk(TIENDA));
     const t = hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
     expect(cuerpos(t)).toContain('Calle Comercio 123, La Paz');
-    const t2 = hablar(m, ANA, mTexto('Ana Pérez'));
+    const t2 = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
     expect(cuerpos(t2)).toContain('Retira en: Calle Comercio 123, La Paz');
   });
   it('NEGADO: sin la dirección en el catálogo, ni inventa una ni dice «Retiras en»; el botón «Envío» tampoco la da', () => {

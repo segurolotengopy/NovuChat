@@ -41,20 +41,21 @@ describe('A. «Ver catálogo» una vez por conversación', () => {
     for (const f of ['ubicación y horario', '¿En qué horario atienden?']) hablar(m, ANA, mTexto(f), { toleraFallo: true });
     const t = hablar(m, ANA, mTexto(GENERICA), { toleraFallo: true });
     expect(conBoton(t)).toBe(false);
-    expect(cuerpos(t)).toContain('Nuestras categorías:');
-    expect(cuerpos(t)).toContain('¿Qué producto busca?');
+    // PR-2 (02/12/2026): ya saludado, la respuesta genérica trae los rubros SIN conteos y la pregunta (antes «Nuestras categorías:» con «(n)»)
+    expect(cuerpos(t)).toMatch(/^Tenemos [^\n]+\.\n\n¿Qué producto busca\?$/);
+    expect(cuerpos(t)).not.toMatch(/\(\d+\)|Nuestras categorías/);
     expect(ficha(m)['catalogoOfrecido']).toBe(true);
-    // el texto es el de la respuesta con botón (A2): solo cambia el botón
+    // la frase de los rubros es la misma que lleva la respuesta con botón (A2): solo cambia el botón y la presentación
     const n = mundoA();
     const t2 = hablar(n, ANA, mTexto(GENERICA), { toleraFallo: true });
-    expect(cuerpos(t)).toBe(cuerpos(t2).replace(/^Hola, soy el asistente virtual con IA de [^\n]+\n\n/, '').replace(/\n\n(Mira|Vea) el catálogo completo: \S+$/, ''));
+    expect(cuerpos(t2)).toContain(cuerpos(t).split('\n\n')[0]!);
   });
   it('A2. NEGADA: con la ficha sin catálogo ofrecido, la misma respuesta SÍ lleva el botón y deja la marca (igual que main)', () => {
     const m = mundoA();
     expect(ficha(m)['catalogoOfrecido']).toBeUndefined();
     const t = hablar(m, ANA, mTexto(GENERICA), { toleraFallo: true });
     expect(conBoton(t)).toBe(true);
-    expect(cuerpos(t)).toContain('Nuestras categorías:');
+    expect(cuerpos(t)).toMatch(/Bienvenido\/a a[^\n]+\n\n(?:[^\n]+\n\n)?Tenemos [^\n]+\./);   // PR-2: el saludo nuevo con los rubros (antes «Nuestras categorías:»)
     expect(ficha(m)['catalogoOfrecido']).toBe(true);
   });
   it('A3. NEGADA: cuando el cliente pide el catálogo, el botón sale aunque ya se haya ofrecido (igual que main)', () => {
@@ -76,7 +77,7 @@ const NOTA_EMOJI = Array.from('Detalle 😀🙏 '.repeat(60)).slice(0, 500).join
 const NOTA_SIN = 'Detalle sin apuro '.repeat(40).slice(0, 500).trim();
 const CABEZA = 'Anoté la entrega: Retiro en tienda.';
 const carrito3 = (nota: string, total = '12.757'): string => H + LA + '\n' + LJ + '\n' + LT + '\nTotal referencial: Bs ' + total + '\nNota: ' + nota + P;
-const mundoB = (usted = true, cat: J[] = CAT): Mund => crear({ catalogo: catalogoOk({}, cat), modeloDice: modelo('Listo.', { lineas: [] }), entregaPrevia: { nombre: 'Ana Pérez' }, base: usted ? { tratamiento: 'usted' } : {} });
+const mundoB = (usted = true, cat: J[] = CAT): Mund => crear({ catalogo: catalogoOk({}, cat), modeloDice: modelo('Listo.', { lineas: [] }), entregaPrevia: { nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' }, base: usted ? { tratamiento: 'usted' } : {} });
 let pega: Turno | undefined;   // el turno del carrito pegado (trae el aviso); `recojo` devuelve el del botón «Recojo en tienda»
 const recojo = (m: Mund, texto: string): Turno => { pega = hablar(m, ANA, mTexto(texto), { toleraFallo: true }); return hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'), { toleraFallo: true }); };
 const PREGUNTA = (usted: boolean): string => (usted ? '¿Desea confirmar su pedido?' : '¿Quieres confirmar tu pedido?');
@@ -130,11 +131,11 @@ describe('B. la pregunta de confirmación nunca se corta por la nota', () => {
     expect(b).toContain('12.757');
     expect(b).toContain('Corregir datos');
   });
-  it('B6. NEGADA: un pedido grande sigue diciendo «… y N piezas más»', () => {
+  it('B6. NEGADA: un pedido grande sigue diciendo «… y N modelos más»', () => {
     const grande = Array.from({ length: 25 }, (_, i) => pieza('p' + i, 'PIEZA NUMERO ' + i + ' CON NOMBRE LARGO DE PRUEBA', 100 + i));
     const txt = H + grande.map((p, i) => L(1, String(p['nombre']), 'p' + i, String(100 + i), String(100 + i))).join('\n') + '\nTotal referencial: Bs 2.800\nNota: ' + NOTA_EMOJI + P;
     const b = cuerpoBotones(recojo(mundoB(true, grande), txt));
-    expect(b).toMatch(/… y \d+ piezas más/);
+    expect(b).toMatch(/… y \d+ modelos más/);
     expect(b.length).toBeLessThanOrEqual(1024);
   });
   it('B6. NEGADA: el resumen del pago (el del QR) sigue trayendo la nota entera', () => {
@@ -150,7 +151,7 @@ const SAMSUNG = L(1, 'SAMSUNG 55 QLED', 'samsung-55-qled', '5.831', '5.831');
 const CARRITO_B = H + LA + '\n' + SAMSUNG + '\nTotal referencial: Bs 6.807\nNota: Caso B batería 30/11: incluye un televisor agotado.' + P;
 const nuevoC = (usted = true): Mund => crear({ catalogo: catalogoOk({}, CAT_C), modeloDice: modelo('Listo.', { lineas: [] }), base: usted ? { tratamiento: 'usted' } : {} });
 const RUTAS = ['../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
-  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/modulos/venta-digital/montos-del-texto.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
+  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
 ].map((r) => join(join(dirname(fileURLToPath(import.meta.url)), '../../../../Flujos/experimental'), r));
 const F = cargarFuente<Record<string, (...a: unknown[]) => unknown>>(RUTAS, ['bmAvisoDelSitio', 'bmMontosDelSitioDifieren']);
 const VEND = [{ id: 'microondas-premier-20-lt', precioCentavos: 97600 }];
@@ -165,7 +166,7 @@ describe('C. el aviso de la pieza que no entró', () => {
       const t = hablar(nuevoC(), ANA, mTexto(H + LA + '\n' + L(1, nombre, 'x-vetado', '10', '10') + '\nTotal referencial: Bs 986' + P));
       const c = cuerpos(t);
       expect(c).toContain('MICROONDAS PREMIER');
-      expect(c).toContain('Una pieza de su mensaje no se pudo incluir');
+      expect(c).toContain('Un modelo de su mensaje no se pudo incluir');
       expect(c).not.toContain(nombre);
       expect(c).not.toMatch(/^Hola, soy el asistente virtual con IA de [^\n]+\.$/);
       expect(J_(t.mensajes.map((e) => e.payload))).toContain('entrega:retiro');
@@ -173,15 +174,15 @@ describe('C. el aviso de la pieza que no entró', () => {
   });
   it('C7. con el carrito del caso B el aviso NOMBRA la pieza (en usted y en tuteo)', () => {
     const t = hablar(nuevoC(), ANA, mTexto(CARRITO_B));
-    expect(cuerpos(t)).toContain('Una pieza de su mensaje («SAMSUNG 55 QLED») no se pudo incluir porque no tiene precio o no está disponible.');
+    expect(cuerpos(t)).toContain('Un modelo de su mensaje («SAMSUNG 55 QLED») no se pudo incluir porque no tiene precio o no está disponible.');
     const u = hablar(nuevoC(false), ANA, mTexto(CARRITO_B));
-    expect(cuerpos(u)).toContain('Una pieza de tu mensaje («SAMSUNG 55 QLED») no se pudo incluir porque no tiene precio o no está disponible.');
+    expect(cuerpos(u)).toContain('Un modelo de tu mensaje («SAMSUNG 55 QLED») no se pudo incluir porque no tiene precio o no está disponible.');
   });
   it('C7. con varias, hasta 3 nombres y «y otras»', () => {
     const tres = H + sinEntrar('Uno A') + '\n' + sinEntrar('Dos B') + '\n' + sinEntrar('Tres C') + '\nTotal referencial: Bs 30';
-    expect(aviso(tres)).toContain('3 piezas de su mensaje («Uno A», «Dos B», «Tres C») no se pudieron incluir');
+    expect(aviso(tres)).toContain('3 modelos de su mensaje («Uno A», «Dos B», «Tres C») no se pudieron incluir');
     const cuatro = H + ['Uno A', 'Dos B', 'Tres C', 'Cuatro D'].map((n) => sinEntrar(n)).join('\n') + '\nTotal referencial: Bs 40';
-    expect(aviso(cuatro)).toContain('4 piezas de su mensaje («Uno A», «Dos B», «Tres C» y otras) no se pudieron incluir');
+    expect(aviso(cuatro)).toContain('4 modelos de su mensaje («Uno A», «Dos B», «Tres C» y otras) no se pudieron incluir');
     expect(aviso(cuatro)).not.toContain('Cuatro D');
   });
   it('C8. el nombre es un DATO: lista blanca, espacios colapsados, 60 como máximo', () => {
@@ -200,7 +201,7 @@ describe('C. el aviso de la pieza que no entró', () => {
     for (const mal of ['*', '_', '<', '>', '`', '~', '\n']) expect(aviso(H + sinEntrar('Pieza ' + mal + ' rara'))).not.toContain(mal);
   });
   it('C8. si el nombre queda vacío, el aviso sale como hoy, sin nombre', () => {
-    expect(aviso(H + sinEntrar('😀*_'))).toBe('Una pieza de su mensaje no se pudo incluir porque no tiene precio o no está disponible.');
+    expect(aviso(H + sinEntrar('😀*_'))).toBe('Un modelo de su mensaje no se pudo incluir porque no tiene precio o no está disponible.');
   });
   it('C8. el nombre nunca cambia precios, cantidades ni piezas', () => {
     const m = nuevoC();

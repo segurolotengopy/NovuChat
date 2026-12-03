@@ -503,7 +503,7 @@ export function crearArmadorDeVenta(manifiesto) {
     let flecha = null;
     if (ENMASCARADO) {
       const fuenteLib = readFileSync(join(CARPETA, ENMASCARADO.archivo), 'utf8');
-      flecha = new RegExp(`\\nconst ${escaparRegex(ENMASCARADO.constante)} = (\\(texto, conservarCelular\\) => \\{[\\s\\S]*?\\n\\});\\n`).exec(fuenteLib);
+      flecha = new RegExp(`\\nconst ${escaparRegex(ENMASCARADO.constante)} = (\\(texto, conservarCelular(?:, prefijoDeCodigo)?\\) => \\{[\\s\\S]*?\\n\\});\\n`).exec(fuenteLib);
       if (!flecha) throw new Error(`${donde}: no se encontró \`${ENMASCARADO.constante}\` en ${ENMASCARADO.archivo}`);
     }
     for (const n of plantilla.nodes) {

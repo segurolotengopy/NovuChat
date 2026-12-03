@@ -7,15 +7,15 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { cargarFuente } from '../../core/fuente-vm';
-import { ANA, BILLETERA, crear, hablar, mLista, modelo, modeloAdverso, modeloDeNombre, modeloSano, mTexto, mToque } from './mundo';
+import { ANA, BILLETERA, crear, hablar, mLista, modelo, modeloAdverso, modeloDeNombre, modeloSano, mTexto, mToque, sembrarEntrega } from './mundo';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const FLUJOS = join(AQUI, '../../../../Flujos/experimental');
 const RUTAS = [
   '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
-  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/modulos/venta-digital/montos-del-texto.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
+  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
 ].map((r) => join(FLUJOS, r));
-const NOMBRES = ['bmNombreValido', 'bmEntregaDeTurno', 'bmEsConsulta', 'bmPideUbicacion', 'bmPideHorario', 'bmPreguntaDeTienda', 'bmCiDelTexto', 'bmFraseDeModo', 'bmDatosResumen', 'bmPideDeEntrega', 'bmDatosTienda', 'bmNorm', 'bmFichaVigente', 'bmFichaBase', 'vcMonto', 'vcTotalCentavos'];
+const NOMBRES = ['bmNombreValido', 'bmEntregaDeTurno', 'bmEsConsulta', 'bmPideUbicacion', 'bmPideHorario', 'bmPreguntaDeTienda', 'bmCiDelTexto', 'bmFraseDeModo', 'bmDatosResumen', 'bmPideDeEntrega', 'bmDatosTienda', 'vcNorm', 'bmFichaVigente', 'bmFichaBase', 'vcMonto', 'vcTotalCentavos'];
 const B = cargarFuente<Record<string, any>>(RUTAS, NOMBRES); // eslint-disable-line @typescript-eslint/no-explicit-any
 type Fn = (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const b = (n: string): Fn => B[n] as Fn;
@@ -47,6 +47,9 @@ const conNombrePedido = (o: Parameters<typeof crear>[0] = {}): Mund => {
   const m = crear({ modeloDice: modeloDeNombre(), ...o });
   hablar(m, ANA, mTexto('quiero una billetera'));
   hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
+  // 01/12/2026: el recojo pide nombre, documento y celular; aquí el documento y el celular ya están en la ficha para que estas pruebas sigan probando el NOMBRE.
+  sembrarEntrega(m, ANA, { documento: '4412345', celular: '71234567' });
+  (m.sd['casabermejo'] as Record<string, { pide: string[] }>)[ANA]!.pide = ['nombre'];
   return m;
 };
 const conEnvio = (o: Parameters<typeof crear>[0] = {}): Mund => {
@@ -75,6 +78,14 @@ describe('B1. el NOMBRE: un tramo contiguo de lo que escribió el cliente, y nun
     expect(N('efectivo', 'efectivo')).toBe('');
     expect(N('Otro color', 'Otro color', 2)).toBe('');
     expect(N('Ana pérez', 'Ana pérez', 2)).toBe('');
+  });
+  it('desde el 01/12/2026 la mezcla («Ana pérez») SÍ vale, pero solo cuando el mensaje trae un documento o un celular (`conDato`) y sin palabras de frase', () => {
+    const Nd = (valor: string, texto: string, min = 2): string => b('bmNombreValido')(valor, texto, min, VENDIBLES, true);
+    expect(Nd('Ana pérez', 'Ana pérez 4412345')).toBe('Ana pérez');
+    expect(Nd('ana pérez', 'ana pérez 4412345')).toBe('ana pérez');
+    expect(Nd('Vale perfecto', 'Vale perfecto 4412345')).toBe('');
+    expect(Nd('Mañana en la tarde', 'Mañana en la tarde 4412345')).toBe('');
+    expect(Nd('Lo recoge mi hermano', 'Lo recoge mi hermano 4412345')).toBe('');
   });
   it('NEGADO: un valor que no figura contiguo en el texto (el modelo lo inventa, o junta palabras separadas) no vale', () => {
     expect(N('Juan Pérez', 'Silvana')).toBe('');
@@ -139,16 +150,16 @@ describe('B2. el estado «qué dato pedí» vive en la FICHA (`pide`), lo escrib
     const d = crear({ modeloDice: modeloAdverso() });
     hablar(d, ANA, mTexto('quiero una billetera'));
     hablar(d, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
-    expect(ficha(d).pide).toEqual(['nombre']);
+    expect(ficha(d).pide).toEqual(['nombre', 'documento', 'celular']);   // 01/12/2026: el recojo pide los tres datos
     const t = hablar(d, ANA, mTexto('Ana'));
     expect(t.avisos.length).toBeGreaterThanOrEqual(1);
-    expect(ficha(d).pide).toEqual(['nombre']);
+    expect(ficha(d).pide).toEqual(['nombre', 'documento', 'celular']);
   });
   it('NEGADO (el caso del informe): con «Retira: Ana Pérez» ya capturado, el modelo dice «Listo, ya tengo su nombre.» y el cliente escribe «Muchas gracias»: el nombre NO se pisa y el pedido sigue con su «Confirmar pedido»', () => {
     const m = crear({ modeloDice: modeloSano((t) => ({ nombre: t }), 'Listo, ya tengo su nombre.') });
     hablar(m, ANA, mTexto('quiero una billetera'));
     hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
-    const t1 = hablar(m, ANA, mTexto('Ana Pérez'));
+    const t1 = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
     expect(ficha(m).entrega.nombre).toBe('Ana Pérez');
     expect(confirmaDe(t1)).toBeDefined();
     for (const gracias of ['Muchas gracias', 'Gracias', 'Ok dale', 'Perfecto']) {
@@ -169,13 +180,13 @@ describe('B2. el estado «qué dato pedí» vive en la FICHA (`pide`), lo escrib
     const m = crear({ modeloDice: modeloDeNombre() });
     hablar(m, ANA, mTexto('quiero una billetera'));
     hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
-    hablar(m, ANA, mTexto('Ana Pérez'));
+    hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
     ficha(m).pide = ['nombre'];   // un estado adverso: el asistente «pide» el nombre con uno ya guardado
     hablar(m, ANA, mTexto('Mariana'));
     expect(ficha(m).entrega.nombre).toBe('Ana Pérez');
     hablar(m, ANA, mToque('pedido:corregir', 'Corregir datos'));
     expect(ficha(m).entrega.nombre).toBe('');
-    expect(ficha(m).pide).toEqual(['nombre']);
+    expect(ficha(m).pide).toEqual(['nombre', 'documento', 'celular']);   // 01/12/2026: «Corregir datos» borra también el documento y el celular
     hablar(m, ANA, mTexto('Mariana'));
     expect(ficha(m).entrega.nombre).toBe('Mariana');
   });
@@ -190,29 +201,31 @@ describe('B2. el estado «qué dato pedí» vive en la FICHA (`pide`), lo escrib
     expect(b('bmFichaVigente')({ ultimoMs: 1 }, 2).pide).toEqual([]);
     expect(b('bmFichaVigente')({ ultimoMs: 1, pide: 'nombre' }, 2).pide).toEqual([]);
   });
-  it('unitario: `bmPideDeEntrega` sale del ESTADO de la entrega: sin modo nada; retiro sin nombre pide el nombre; envío pide lo que falta, no lo capturado', () => {
+  it('unitario: `bmPideDeEntrega` sale del ESTADO de la entrega: sin modo nada; retiro pide nombre, documento y celular (01/12/2026; antes solo el nombre); envío pide lo que falta, no lo capturado', () => {
     const P = b('bmPideDeEntrega');
     expect(P({}, 'BO')).toEqual([]);
-    expect(P({ modo: 'recojo en tienda' }, 'BO')).toEqual(['nombre']);
-    expect(P({ modo: 'recojo en tienda', nombre: 'Ana' }, 'BO')).toEqual([]);
+    expect(P({ modo: 'recojo en tienda' }, 'BO')).toEqual(['nombre', 'documento', 'celular']);
+    expect(P({ modo: 'recojo en tienda', nombre: 'Ana' }, 'BO')).toEqual(['documento', 'celular']);
+    expect(P({ modo: 'recojo en tienda', nombre: 'Ana', documento: '4412345', celular: '71234567' }, 'BO')).toEqual([]);
     expect(P({ modo: 'envío' }, 'BO')).toEqual(['departamento']);   // el envío pide UN paso por vez: primero el departamento
     expect(P({ modo: 'envío', nombre: 'Ana Pérez', documento: '4412345' }, 'BO')).toEqual(['departamento']);   // lo ya capturado no se repregunta, pero el orden manda
     expect(P({ modo: 'envío', departamento: 'dep:or' }, 'BO')).toEqual(['ciudad']);
-    expect(P({ modo: 'envío', departamento: 'dep:or', ciudad: 'Oruro' }, 'BO')).toEqual(['nombre', 'documento']);
-    expect(P({ modo: 'envío', departamento: 'dep:or', ciudad: 'Oruro', nombre: 'Ana Pérez' }, 'BO')).toEqual(['documento']);
-    expect(P({ modo: 'envío', departamento: 'dep:or', ciudad: 'Oruro', nombre: 'Ana Pérez', documento: '4412345' }, 'BO')).toEqual([]);
+    expect(P({ modo: 'envío', departamento: 'dep:or', ciudad: 'Oruro' }, 'BO')).toEqual(['nombre', 'documento', 'celular']);
+    expect(P({ modo: 'envío', departamento: 'dep:or', ciudad: 'Oruro', nombre: 'Ana Pérez' }, 'BO')).toEqual(['documento', 'celular']);
+    expect(P({ modo: 'envío', departamento: 'dep:or', ciudad: 'Oruro', nombre: 'Ana Pérez', documento: '4412345' }, 'BO')).toEqual(['celular']);
+    expect(P({ modo: 'envío', departamento: 'dep:or', ciudad: 'Oruro', nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' }, 'BO')).toEqual([]);
   });
 });
 
 describe('B3. «dónde» solo es la pregunta de la tienda si no hay otra cosa antes; y la compra no se pierde', () => {
   it('NEGADO: «¿y la billetera dónde está?» y «la billetera negra dónde está» NO piden la dirección de la tienda', () => {
     for (const t of ['¿y la billetera dónde está?', 'la billetera negra dónde está', 'el llavero dónde queda', '¿y las bufandas dónde están?']) {
-      expect(b('bmPideUbicacion')(b('bmNorm')(t), t, false), t).toBe(false);
+      expect(b('bmPideUbicacion')(b('vcNorm')(t), t, false), t).toBe(false);
       expect(b('bmPreguntaDeTienda')(t, false).ubicacion, t).toBe(false);
     }
   });
   it('sano: «¿dónde queda la tienda?», «y dónde están ubicados», «oye dónde queda», «quisiera saber dónde queda la tienda» siguen siendo la pregunta de la tienda', () => {
-    for (const t of ['¿dónde queda la tienda?', 'y dónde están ubicados', 'oye dónde queda', 'quisiera saber dónde queda la tienda', '¿y la tienda dónde queda?']) expect(b('bmPideUbicacion')(b('bmNorm')(t), t, false), t).toBe(true);
+    for (const t of ['¿dónde queda la tienda?', 'y dónde están ubicados', 'oye dónde queda', 'quisiera saber dónde queda la tienda', '¿y la tienda dónde queda?']) expect(b('bmPideUbicacion')(b('vcNorm')(t), t, false), t).toBe(true);
   });
   it('«quiero un llavero de llama y ¿dónde queda la tienda?»: la dirección del comercio sale y la COMPRA no se pierde (el llavero queda en el pedido), en UN mensaje', () => {
     const m = crear({ base: TIENDA, modeloDice: () => modelo('Con gusto, lo anoto.', { lineas: [{ id: 'llavero-llama', cantidad: 1 }] }) });
@@ -255,7 +268,7 @@ describe('B4. la partición en frases corta también en la COMA', () => {
 });
 
 describe('B5. el horario lo responde el código en estas variantes', () => {
-  const H = (t: string): boolean => b('bmPideHorario')(b('bmNorm')(t), t);
+  const H = (t: string): boolean => b('bmPideHorario')(b('vcNorm')(t), t);
   for (const t of ['¿atienden los sábados?', '¿Atienden hoy?', 'a q hora abren', 'q horario tienen', 'a qué hora cierran', 'horario']) it(`«${t}» es del horario`, () => expect(H(t), t).toBe(true));
   for (const t of ['¿atienden pedidos por WhatsApp?', '¿atienden en Cochabamba?', 'horario: de 8 a 12', 'a q hora llega mi pedido']) it(`NEGADO «${t}» no es del horario de la tienda`, () => expect(H(t), t).toBe(false));
   it('de punta a punta: «¿atienden los sábados?» con el horario cargado lo responde el código SIN modelo', () => {
@@ -356,7 +369,7 @@ describe('Menores', () => {
     hablar(m, ANA, mTexto('quiero una billetera'));
     const t1 = hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
     expect(cuerpos(t1)).toContain('Retira en: ' + DIR);
-    const t2 = hablar(m, ANA, mTexto('Ana Pérez'));
+    const t2 = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
     expect(cuerpos(t2)).toContain('Retira en: ' + DIR);
     expect(t2.mensajes).toHaveLength(1);
     const sin = conNombrePedido();
