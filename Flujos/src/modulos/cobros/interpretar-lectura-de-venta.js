@@ -1,3 +1,4 @@
+// NODO COMÚN DE LA VENTA DIGITAL (módulo Cobros; Etapa 5 de la migración de la venta digital, 02/12/2026): sube desde el nodo propio de un comercio. Se pide con `@@vd:interpretar-lectura` y el paquete `vd-interpretar-lectura`; las librerías van delante.
 // INTERPRETAR LECTURA: lo que leyó el modelo en el comprobante, como DATO (envoltorio de `cbLectura`, de la base común `cobro.js`).
 //
 // Llega la salida de «Preparar imagen» (módulo común de medios) con la categoría `comprobante`, `publicidad` u otra. La lectura sale de la MISMA llamada a Gemini que clasificó la imagen
@@ -11,7 +12,7 @@ const t = cnPrimero('Normalizar entrada') || {};
 const previo = ($input.first() || {}).json || {};
 const lectura = cbLectura(cnPrimero('Describir documento') || cnPrimero('Describir imagen'));
 const ruta = cbRutaGuardada(cnPrimero('Guardar comprobante'));
-const cobro = wlCobro(wlPanelDe(cnPrimero('Traer configuración')));
+const cobro = pnlCobro(pnlPanelDe(cnPrimero('Traer configuración')));
 const hayCobro = cobro.modo === 'real' && (cobro.pendiente || cobro.enRevision || cobro.vencidoHaceMin !== null);
 return [{ json: {
   telefono: String(t.from || ''),

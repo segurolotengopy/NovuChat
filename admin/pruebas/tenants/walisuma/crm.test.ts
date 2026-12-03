@@ -25,7 +25,7 @@ const MAPA = (JSON.parse(readFileSync(join(RAIZ, 'admin/scripts/datos/walisuma/w
 
 // ------------------------------------------------------------------------------------------------ las dos piezas de código, tal como corren en n8n
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const WL: any = compileFunction(`${readFileSync(join(CARPETA, 'src/lib/wl-venta.js'), 'utf8')}\nreturn { wlProspectoCrm };`, [])();
+const WL: any = compileFunction(`${readFileSync(join(CARPETA, '../../src/modulos/crm/prospecto-de-venta.js'), 'utf8')}\nreturn { wlProspectoCrm: crmProspectoDeVenta };`, [])();
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const M: any = compileFunction(`${inyectarMapa(leerMod('crm/crm.js'), MAPA)}\n${leerMod('crm/adaptador-senales.js')}\nreturn { crmDecidirFila, CRM_ADAPTADOR };`, [])();
 

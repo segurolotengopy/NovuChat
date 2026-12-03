@@ -29,6 +29,7 @@ const LIBS_COMUNES = [
   'Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/venta-digital/diferencias.js', 'Flujos/src/modulos/venta-digital/avisos.js', 'Flujos/src/modulos/venta-digital/conversacion.js', 'Flujos/src/modulos/venta-digital/carrito.js',
   'Flujos/src/core/texto/niega-ia-normalizado.js', 'Flujos/src/core/texto/niega-ia-implicita.js', 'Flujos/src/core/texto/seguro.js', 'Flujos/src/core/texto/enmascarar.js', 'Flujos/src/core/conversacion/derivacion-texto.js', 'Flujos/src/core/texto/frase.js',
   'Flujos/src/modulos/pedidos/qr-del-pedido.js', 'Flujos/src/core/texto/filtro-redaccion.js', 'Flujos/src/core/texto/filtro-redaccion-opciones.js',
+  'Flujos/src/modulos/pedidos/tiendas.js', 'Flujos/src/modulos/pedidos/entrega.js', 'Flujos/src/modulos/pedidos/envio.js', 'Flujos/src/modulos/pedidos/intencion-de-pedido.js', 'Flujos/src/modulos/pedidos/factura.js', 'Flujos/src/modulos/pedidos/comprobante-diferencias-opciones.js', 'Flujos/src/modulos/pedidos/pedido-de-venta.js', 'Flujos/src/modulos/pedidos/aviso-del-pedido.js', 'Flujos/src/modulos/pedidos/pedido-del-carrito.js', 'Flujos/src/modulos/cobros/panel-de-cobro-y-comprobante.js', 'Flujos/src/modulos/crm/prospecto-de-venta.js',
   'Flujos/clientes/walisuma/src/lib/wl.js', 'Flujos/clientes/walisuma/src/lib/wl-venta.js',
 ];
 /** Los datos del comercio tal como los escribe el armado, con las modificaciones de la prueba (cada clave, como texto JSON). */

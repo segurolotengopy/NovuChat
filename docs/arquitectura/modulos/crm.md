@@ -282,3 +282,5 @@ Mudanza pura de `Flujos/experimental/comun-sin-agente/construir-crm.mjs` a `Fluj
 4. Ningún archivo lee ya `experimental/comun-sin-agente`.
 5. En verde, desde `admin/`: `pruebas/frontera` (se fusiona después del PR 1184, que retira los `rroca-*` y con ellos los 3 cruces core → modulo:crm que pasan por sus constructores), `core/nombres-unicos`, `core/nucleo-comun`, `core/codigo-propio`, `core/expresiones-n8n`, las suites de `modulos/crm`, `comun-sin-agente-construir.test.ts` y `tenants/walisuma/{armado,crm,paridad}.test.ts`, más las pruebas tocadas.
 6. 0 mensajes por conversación; 0 cambios de conducta; no requiere etiqueta.
+
+**Prospecto de la venta digital (Etapa 5 de Walisuma, 02/12/2026).** `Flujos/src/modulos/crm/prospecto-de-venta.js` (`crmProspectoDeVenta`): del turno ya resuelto de una venta sin agente al prospecto de la planilla, con vocabulario cerrado (jamás el texto del cliente, las líneas, los montos, la dirección, el NIT ni la CI). Lo llama «Armar mensajes»; lo lee «Prospecto para la planilla». Pruebas: `admin/pruebas/modulos/crm/prospecto-de-venta.test.ts`. Mensajes por conversación: 0.

@@ -1,0 +1,42 @@
+// =============================================================================
+// MÓDULO PEDIDOS · INTENCIONES DEL PEDIDO (prefijo `ip`): lo que el CÓDIGO reconoce en el texto del cliente de una venta digital (pagar, cambios, pedido corporativo, pieza sin precio, formas de pago).
+// =============================================================================
+// Etapa 5 de la migración de la venta digital (02/12/2026): sube desde el código propio de un comercio. Se INCLUYE en los flujos que lo piden (`construir.mjs`), nunca se copia. Funciones PURAS: el texto llega ya NORMALIZADO
+// (minúsculas, sin tildes ni signos). Sin nombres de comercio: lo que es vocabulario de un comercio (las piezas que vende, la palabra de lo que se cotiza) llega por parámetro desde sus datos. Opciones: ninguna. 0 mensajes.
+// El cliente pregunta CÓMO PAGAR (tarjeta, efectivo, formas o métodos de pago): lo dice el código, no el modelo (el filtro de datos de pago le tapaba la respuesta).
+// Estrecho a propósito: «quiero pagar» o «pagar con QR» son el cierre del pedido y NO entran aquí.
+function ipPreguntaPago(n) {
+  const t = String(n || '');
+  if (/\d/.test(t) || /\b(no|comprobante|captura|capture|recibo|transferencia|transferi|deposito|deposite|ya pague|pague|pagado|qr|factura|nit)\b/.test(t)) return false;
+  return /\b(tarjeta|tarjetas|efectivo|contra ?entrega|contraentrega|formas? de pago|metodos? de pago|medios? de pago|como (se |puedo |hago el )?(paga|pagar|pago)|aceptan .{0,20}(pago|tarjeta|efectivo))\b/.test(t);
+}
+// Una ORDEN de pagar o de cerrar el pedido; «confirmo que es para Oruro» no lo es.
+function ipNoQuierePagarAun(n) {
+  return /\b(no|aun no|todavia no)\s+(quiero\s+)?(pagar|confirmar|cerrar)\b/.test(String(n || ''));
+}
+function ipQuierePagar(n) {
+  const t = String(n || '');
+  if (ipNoQuierePagarAun(t)) return false;
+  return /\b(pagar|pagare|pagamos|el qr|confirmo (el|mi|la) (pedido|compra)|confirmar (el|mi) pedido|cerrar (el|mi) pedido|cerremos (el|mi) pedido|me los? llevo|lo llevo|los llevo|proceder? (con )?(el|mi|la) (pedido|pago|compra))\b/.test(t);
+}
+// Personalización (logo, grabado, bordado, empaques) o compra por volumen: no se afirma ni se niega, se deriva. `unidades` = las palabras de pieza que, tras 3 o más dígitos, cuentan como volumen («300 cojines»): dato del comercio.
+function ipCorporativo(n, unidades) {
+  const t = String(n || '');
+  const lista = (Array.isArray(unidades) ? unidades : []).filter((u) => typeof u === 'string' && /^[\p{L}\p{N}?| ]+$/u.test(u) && u !== '');
+  return /\b(personaliz\w*|grab\w*|logo|logos|logotipo\w*|empaque\w*|bordad\w*|corporativ\w*|empresarial\w*|mayorista|mayoreo|al por mayor|por mayor|por volumen|volumen|para (mi |la |nuestra )?(empresa|oficina|institucion)|obsequios? (para|de) (mi |la |nuestra )?(empresa|oficina|clientes)|regalos? (para|de) (mi |la |nuestra )?(empresa|oficina|clientes|personal)|souvenirs?)\b/.test(t)
+    || (lista.length > 0 && new RegExp('\\b\\d{3,} (?:' + lista.join('|') + ')\\b').test(t));
+}
+// Cambios, devoluciones, garantías o reclamos: el texto literal del plazo y la derivación. «Cambiar» solo cuenta junto a una compra pasada
+// («me regalaron», «compré», «la semana pasada»): «quiero cambiar la cantidad» es un cambio del carrito, no una devolución.
+function ipPideCambio(n) {
+  const t = String(n || '');
+  if (/\b(devolucion\w*|devolver\w*|devuelv\w*|garantia\w*|reclamo\w*|reclamar|defectuos\w*|fallad[oa]s?|politica de cambios?|solicitar un cambio|hacer un cambio)\b/.test(t)) return true;
+  return /\bcambi\w*\b/.test(t) && /\b(compre|compramos|me regalaron|regalaron|adquiri|me llego|recibi|la semana pasada|el mes pasado|ayer compre|hace \w+ dias)\b/.test(t);
+}
+// ¿Nombra una pieza que la consola tiene sin precio? Por su nombre completo, o por la palabra de esas piezas a secas (`palabra` = { singular, plural }, dato del comercio) cuando alguna de ellas la lleva en el nombre.
+// Si el cliente nombra una pieza de esa familia CON precio, la palabra a secas no lo manda a cotizar: se vende con su precio. `conPrecio` = los nombres normalizados de los ítems activos con precio.
+function ipNombraSinPrecio(n, sinPrecio, conPrecio, palabra) {
+  const t = ' ' + String(n || '') + ' ';
+  const nombraUnoConPrecio = (Array.isArray(conPrecio) ? conPrecio : []).some((x) => x.indexOf(palabra.singular) >= 0 && t.indexOf(' ' + x + ' ') >= 0);
+  return sinPrecio.some((x) => t.indexOf(' ' + x + ' ') >= 0 || (!nombraUnoConPrecio && x.indexOf(palabra.singular) >= 0 && (t.indexOf(' ' + palabra.singular + ' ') >= 0 || t.indexOf(' ' + palabra.plural + ' ') >= 0)));
+}
