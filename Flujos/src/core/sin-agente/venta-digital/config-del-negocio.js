@@ -42,7 +42,7 @@ const deBase = {
   numeroRecepcion: cnDigitos(valor(base.numeroRecepcion)),
   prefijosPermitidos: valor(base.prefijosPermitidos) || '591',
   mensajeComercioSuspendido: linea(valor(base.mensajeComercioSuspendido), 300)
-    || 'En este momento no podemos atenderte por este medio. Gracias por escribirnos.',
+    || 'Gracias por escribirnos. En este momento la atención por este medio está en pausa; vuelve a escribirnos.',
 };
 
 let cfg;

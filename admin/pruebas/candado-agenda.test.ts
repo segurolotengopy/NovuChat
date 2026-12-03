@@ -1331,7 +1331,7 @@ describe('«Solo lo dijo»: la respuesta es honesta y nunca confirma (Andres, 27
   it.each([['Listo, tu cita quedó agendada para mañana a las 10:00.'], ['Perfecto, tu cita está confirmada.']])(
     'sin hora elegida ni evidencia: «%s» ⇒ «No veo esa reserva…» (nunca «no agendé nada»)', (dijo) => {
       const r = procesar(dijo, 'ok', {});
-      expect(r['respuesta']).toBe('No veo esa reserva en este chat: ¿me confirmas el día para revisarla?');
+      expect(r['respuesta']).toBe('Para encontrar tu reserva, ¿me confirmas el día?');
       expect(r['avisos']).toContain('afirmo_sin_agendar');
       expect(String(r['respuesta'])).not.toMatch(CONFIRMA);
     });
@@ -1499,7 +1499,7 @@ describe('Tercera revisión (f962cef): la respuesta honesta no niega citas que e
     const dijo = 'Sí, tu cita está confirmada.';
     expect(procesar(dijo, '¿mi cita está confirmada?', conCreada())['respuesta']).toBe(dijo);
     const sinNada = procesar(dijo, '¿mi cita está confirmada?', {});
-    expect(sinNada['respuesta']).toBe('No veo esa reserva en este chat: ¿me confirmas el día para revisarla?');
+    expect(sinNada['respuesta']).toBe('Para encontrar tu reserva, ¿me confirmas el día?');
     expect(String(sinNada['respuesta'])).not.toMatch(/no agend/i);
   });
 

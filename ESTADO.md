@@ -29,8 +29,15 @@ está en `bitacora/2026-11.md`.
   prueba (`docs/arquitectura/modulos/crm.md`).
 - **Flujos de n8n:** la tabla viva es `docs/versiones-por-cliente.md`. Q'Taco corre
   «Venta mínima v0»; PR-4a y PR-4b (#814, con el Auxiliar 3) están versionados y
-  sin publicar. El Demo A sigue con el flujo de Q'Taco del ensayo hasta que el
-  Auxiliar 1 lo restaure (sin verificar).
+  sin publicar. El Demo A está apagado desde el 01/12/2026 (ver más abajo).
+- **CEAMI, Demo A y Demo B (03/12/2026):** CEAMI (`ceami-demo`, 106 nodos) está
+  publicado desde `main` `45f030d1` (02/12, 16:18) y entra por el receptor en la
+  línea que era del Demo B; falta probar comprobante como foto, «Otra consulta» y
+  Baby Gym/Talleres. El Demo A está **apagado desde el 01/12** (excepción declarada;
+  pendiente un PR con la entrada del receptor para mudarlo a una línea nueva). El
+  Demo B vivo está atrasado respecto del versionado y no se republica hasta tener
+  entrada del receptor y línea (excepción declarada). Detalle en
+  `docs/versiones-por-cliente.md` y `bitacora/2026-12.md`.
 - **Clínica Platinum:** dada de baja el 11/11/2026 (reclamo 58). No es cliente ni
   demo; sus tres flujos de n8n quedaron apagados (lo informó la sesión Principal,
   sin verificar desde acá). Quitar su nombre del código va en un PR aparte.
@@ -52,7 +59,7 @@ está en `bitacora/2026-11.md`.
 
 ## Lo próximo
 
-1. Restaurar el Demo A (Auxiliar 1) y publicar Q'Taco PR-4a/4b con ensayo previo.
+1. PR con la entrada del receptor para el Demo A (mudarlo a una línea nueva) y publicar Q'Taco PR-4a/4b con ensayo previo.
 2. 20/11/2026: una persona renueva la llave de la API de n8n «NovuChat» (vence el
    27/11; la «Principal» no vence).
 3. `migrar-ejes` ya no es pendiente: se aplicó el 07/11/2026 con el «sí» de

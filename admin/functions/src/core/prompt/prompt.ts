@@ -163,10 +163,10 @@ const FRASE_TRATAMIENTO: Record<string, string> = {
   usted: 'Trate al cliente de USTED en todo momento, sin excepción.',
   tu: 'Trate al cliente de TÚ en todo momento, sin excepción.',
   vos: 'Trate al cliente de VOS en todo momento, como se habla en Santa Cruz. '
-    + 'Use las formas verbales del voseo y no las mezcle con las de tú: '
-    + '«vos podés» y no «vos puedes»; «tenés», «querés», «sabés», «decime», '
-    + '«mandame», «escribime». Ejemplo del tono: «¿Querés que te lo mande ahora?». '
-    + 'Nunca escriba «tú» ni «usted» cuando este trato esté activo.',
+    + 'Use siempre las formas verbales del voseo, puras: «vos podés» (en lugar de «vos puedes»); '
+    + '«tenés», «querés», «sabés», «decime», «mandame», «escribime». '
+    + 'Ejemplo del tono: «¿Querés que te lo mande ahora?». '
+    + 'Con este trato activo, escriba solo con vos.',
   neutro: 'Evite el trato directo: use formas impersonales en lugar de «usted» o «tú».',
 };
 
@@ -177,18 +177,28 @@ const FRASE_TRATAMIENTO: Record<string, string> = {
 // dos exclusiones —un emoji dentro de un precio o de un horario los vuelve
 // ilegibles y el flujo los lee de la respuesta—. «pocos» ya era imperativo.
 const FRASE_EMOJIS: Record<string, string> = {
-  ninguno: 'No use emojis.',
+  ninguno: 'Escriba solo con texto, sin emojis.',
   pocos: 'Use como mucho un emoji por mensaje, y solo cuando aporte.',
   muchos: 'Use uno, dos o tres emojis en cada mensaje, relacionados con lo que dice; '
-    + 'nunca dentro de un precio ni de un horario.',
+    + 'siempre fuera de los precios y de los horarios.',
 };
+
+/**
+ * Regla de estilo para TODOS los comercios (B2, 03/12/2026): el asistente dice
+ * lo que sí se puede y el camino. Se agrega al final de la frase del trato
+ * porque `voz.tratamiento` es lo que ya llega al prompt de todos los flujos.
+ * Sin negaciones: una instrucción en negativo invita a recitar el límite.
+ */
+export const FRASE_EN_POSITIVO =
+  'Responda en positivo: diga lo que sí se puede hacer y cuál es el camino, '
+  + 'e invite a avanzar. Cumpla los límites del negocio sin recitarlos.';
 
 /** Instrucciones de voz. Salen de nuestras frases, nunca del texto del cliente. */
 export function instruccionesDeVoz(config: Record<string, unknown>): string[] {
   const tratamiento = String(config['tratamiento'] ?? 'usted');
   const emojis = String(config['estiloEmojis'] ?? 'pocos');
   return [
-    FRASE_TRATAMIENTO[tratamiento] ?? FRASE_TRATAMIENTO['usted']!,
+    `${FRASE_TRATAMIENTO[tratamiento] ?? FRASE_TRATAMIENTO['usted']!} ${FRASE_EN_POSITIVO}`,
     FRASE_EMOJIS[emojis] ?? FRASE_EMOJIS['pocos']!,
   ];
 }

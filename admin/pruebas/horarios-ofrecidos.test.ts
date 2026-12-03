@@ -107,7 +107,7 @@ describe.each(FLUJOS)('%s · horarios ofrecidos, confirmación y lo ya ofrecido 
         + 'los siguientes turnos: 11:00, 11:30 o 12:00. ¿Cuál de estos horarios prefieres y cuál es el nombre completo de tu bebé?');
       const t = String(r['respuesta']);
       for (const h of ['11:00', '11:30', '12:00']) expect(t, h).not.toContain(h);
-      expect(t).toContain(`El ${D} no atendemos.`);
+      expect(t).toContain(`El ${D} permanecemos cerrados.`);
       expect(t).toContain('¿Para qué día y en qué horario te acomoda? Reviso la agenda');
       // Lo que no habla de horas se queda: la presentación.
       expect(t.startsWith('Soy la asistente virtual del consultorio.')).toBe(true);
@@ -119,7 +119,7 @@ describe.each(FLUJOS)('%s · horarios ofrecidos, confirmación y lo ya ofrecido 
       const r = procesar('Prefiero el lunes', `Para este ${L}, el ${DOCTOR} tiene disponibles a las 11:00, 11:30 o 14:00. ¿Cuál prefieres?`);
       const t = String(r['respuesta']);
       expect(t).not.toMatch(/\d{1,2}:\d{2}/);
-      expect(t).not.toContain('no atendemos');
+      expect(t).not.toContain('permanecemos cerrados');
       expect(t).toContain('¿Para qué día y en qué horario te acomoda?');
     });
 
@@ -146,7 +146,7 @@ describe.each(FLUJOS)('%s · horarios ofrecidos, confirmación y lo ya ofrecido 
       const r = procesar('¿Y el domingo?', `El ${D} tengo libre todo el día: 11:00, 11:30 o 12:00. ¿Cuál prefieres?`, [consulta(DOMINGO, [])]);
       const t = String(r['respuesta']);
       expect(t).not.toMatch(/\d{1,2}:\d{2}/);
-      expect(t).toContain(`El ${D} no atendemos.`);
+      expect(t).toContain(`El ${D} permanecemos cerrados.`);
       expect(r['avisos']).toContain('horario_cerrado');
     });
 
@@ -599,7 +599,7 @@ describe.each(FLUJOS)('%s · horarios ofrecidos, confirmación y lo ya ofrecido 
 
     it('«¿a las 16:15?» se contesta con la grilla y lo más cercano libre', () => {
       const r = procesar('¿a las 16:15?', `Sí, a las 16:15 hay espacio el ${L}. ¿Te la agendo?`, [consulta(LUNES, [almuerzo(LUNES), M1615])]);
-      expect(r['respuesta']).toBe(`Por este chat las citas son en punto o y media: las 16:15 no te la puedo dar. Lo más cercano libre ese día es 15:30 o 16:30. ¿Te sirve alguna?`);
+      expect(r['respuesta']).toBe(`Por este chat las citas son en punto o y media. Lo más cercano libre ese día es 15:30 o 16:30. ¿Te sirve alguna?`);
     });
 
     it('el prompt lo dice, en los tres flujos, y el del reintento también', () => {
@@ -661,7 +661,15 @@ describe.each(FLUJOS)('%s · horarios ofrecidos, confirmación y lo ya ofrecido 
 
     it('#6578 «Quiero a las 19» (cierra a las 18:00): no se atiende a esa hora, y la más cercana', () => {
       const r = procesar('Quiero a las 19', `A las 19:00 el consultorio ya se encuentra cerrado. ${REPITE}`, [consulta(LUNES)], conOferta());
-      expect(r['respuesta']).toBe(`El ${L} a las 19:00 no atendemos. Lo más cercano libre ese día es 17:30. ¿Te sirve?`);
+      expect(r['respuesta']).toBe(`El ${L} a las 19:00 queda fuera de nuestro horario de atención. Lo más cercano libre ese día es 17:30. ¿Te sirve?`);
+    });
+
+    it('B2: una hora FUTURA dentro de la anticipación mínima no se dice «ya pasó»: está fuera del plazo para agendar', () => {
+      const r = procesar(`el ${LUNES.nombre} a las 17`, `El ${L} a las 17:00 hay espacio. ¿Te la agendo?`, [consulta(LUNES)], conOferta(),
+        { ...CFG, anticipacionMinimaMin: '10080' });
+      const t = String(r['respuesta']);
+      expect(t).toContain(`El ${L} a las 17:00 ya está fuera del plazo para agendar por este chat.`);
+      expect(t).not.toMatch(/ya pasó/);
     });
 
     it('si el modelo ya ofreció horas nuevas de la franja, su texto queda', () => {
@@ -1138,7 +1146,7 @@ describe.each(FLUJOS)('%s · horarios ofrecidos, confirmación y lo ya ofrecido 
     it('#8636 a #8654: el día lleno se dice («ya no queda espacio»), no se vuelve a preguntar el día', () => {
       const lleno = { id: 'lleno', summary: 'x', organizer: { email: CAL }, start: { dateTime: hora(LUNES, '11:00') }, end: { dateTime: hora(LUNES, '18:00') } };
       const r = procesar(`¿Qué horarios tienes el ${L}?`, `El ${L} hay espacio a las 11:00, 11:30 o 12:00. ¿Cuál prefieres?`, [consulta(LUNES, [lleno])], {});
-      expect(String(r['respuesta'])).toBe(`El ${L} ya no queda espacio libre. ¿Te sirve otro día?`);
+      expect(String(r['respuesta'])).toBe(`El ${L} ya está completo. ¿Te sirve otro día?`);
       expect(r['avisos']).toContain('dia_sin_espacio');
       // Negativa: si el día no se consultó, no se afirma nada (sigue la pregunta de siempre).
       const sin = procesar(`¿Qué horarios tienes el ${L}?`, `El ${L} hay espacio a las 11:00, 11:30 o 12:00. ¿Cuál prefieres?`, [], {});
