@@ -303,6 +303,12 @@ describe('fecha con el mes en letras entre barras o guiones', () => {
   });
   it('sin año la hora NO se lee como año; mes inexistente o día imposible no se leen', () => {
     expect(parsearFechaHora('20 de septiembre 19:59')).toBeNull();
+    // Un «número-palabra-número» antes de la fecha con espacios no le gana: la forma de siempre se busca primero (seguridad, PR 1228).
+    const veinteSep = parsearFechaHora('20 de septiembre de 2026 19:59');
+    expect(veinteSep).not.toBeNull();
+    expect(parsearFechaHora('OP 12-ABC-34 20 de septiembre de 2026 19:59')).toBe(veinteSep);
+    expect(parsearFechaHora('OP 12-MAR-34 20 de septiembre de 2026 19:59')).toBe(veinteSep);
+    expect(parsearFechaHora('REF 5-SEPELIO-26 20 sep 2026 19:59')).toBe(veinteSep);
     expect(parsearFechaHora('1/diciembre 19:25', AR)).toBeNull();
     expect(parsearFechaHora('1/zzz/2026 19:25', AR)).toBeNull();
     expect(parsearFechaHora('32/diciembre/2026 19:25', AR)).toBeNull();
