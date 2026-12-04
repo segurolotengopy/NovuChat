@@ -35,6 +35,7 @@ describe('utAUsted: frases de los textos fijos de agenda', () => {
     ['toca el botón y le escribes directo', 'toque el botón y escríbale directo'],
     ['Si crees que es un error', 'Si cree que es un error'],
     ['Si no ves los botones', 'Si no ve los botones'],
+    ['Ves los botones abajo', 'Ve los botones abajo'],
   ];
   for (const [entra, sale] of CASOS) {
     it(`convierte «${entra}»`, () => expect(utAUsted(entra)).toBe(sale));

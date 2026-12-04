@@ -32,7 +32,7 @@ const UT_USTED = [
   // Los textos fijos de un flujo de agenda («Tócale el botón», «Te esperamos en…», «Si ninguno te sirve…», «Escribe nombre y apellidos»): solo frases de varias palabras o palabras sin otro uso. «entendí» termina en vocal acentuada y el \b de JS no la cuenta como letra: por eso la guarda explícita.
   [/\btócale\b/g, 'tóquele'], [/\bte esperamos\b/g, 'le esperamos'], [/\bte sirve\b/g, 'le sirve'], [/\bte sirva\b/g, 'le sirva'], [/\bte paso\b/g, 'le paso'], [/\bte comunico\b/g, 'le comunico'], [/\bte atiende\b/g, 'le atiende'], [/\bte responde\b/g, 'le responde'], [/\bte entendí(?![a-záéíóúñü])/g, 'le entendí'],
   [/\bayudarte\b/g, 'ayudarle'], [/\borientarte\b/g, 'orientarle'], [/\bofrecerte\b/g, 'ofrecerle'], [/\bdisculpa que\b/g, 'disculpe que'], [/\bcomunícate\b/g, 'comuníquese'], [/\bescribe(?= (?:el|la|los|las|nombre)\b)/g, 'escriba'],
-  [/\bprefieras\b/g, 'prefiera'], [/\by le escribes\b/g, 'y escríbale'], [/\bte lo responde\b/g, 'se lo responde'], [/\bcrees\b/g, 'cree'], [/\bsi no ves\b/g, 'si no ve'],
+  [/\bprefieras\b/g, 'prefiera'], [/\by le escribes\b/g, 'y escríbale'], [/\bte lo responde\b/g, 'se lo responde'], [/\bcrees\b/g, 'cree'], [/\bves los botones\b/g, 've los botones'],
   [/\btus\b/g, 'sus'], [/\btu\b/g, 'su'],
 ];
 function utAUsted(t) {
