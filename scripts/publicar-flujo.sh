@@ -11,6 +11,7 @@
 #
 # Por defecto SOLO LEE E INFORMA. Escribe unicamente con --aplicar, y antes
 # guarda un respaldo del flujo vivo en Flujos/respaldo-<id>-<fecha>.local.json
+# DE LA CARPETA PRINCIPAL del proyecto, no del worktree (scripts/lib/dir-respaldos.sh).
 #
 #   ./scripts/publicar-flujo.sh              # diagnostico, no toca nada
 #   ./scripts/publicar-flujo.sh --aplicar    # actualiza el flujo
@@ -66,6 +67,12 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
+
+# Los respaldos previos a publicar van a la carpeta principal del proyecto, no al worktree.
+# shellcheck source=lib/dir-respaldos.sh
+source scripts/lib/dir-respaldos.sh
+DIR_RESPALDOS="$(dir_respaldos)"
+export DIR_RESPALDOS
 
 FLUJO="Flujos/clientes/demo-a/demo-a-agendamiento.json"
 APLICAR=0
@@ -985,7 +992,7 @@ if os.environ["APLICAR"] != "1":
     print("\nDiagnostico solamente. Nada se escribio. Para borrarlo: --reiniciar-estado --aplicar")
     raise SystemExit(0)
 sello = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-respaldo = f"Flujos/respaldo-estado-{vivo.get('id','sinid')}-{sello}.local.json"
+respaldo = os.path.join(os.environ["DIR_RESPALDOS"], f"respaldo-estado-{vivo.get('id','sinid')}-{sello}.local.json")
 fd = os.open(respaldo, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
 os.fchmod(fd, 0o600)
 with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -1576,7 +1583,7 @@ if marcas:
 # nunca ocurrio. Modo 600: el flujo vivo trae la configuracion real del negocio.
 if aplicar:
     sello = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    respaldo = f"Flujos/respaldo-{vivo.get('id','sinid')}-{sello}.local.json"
+    respaldo = os.path.join(os.environ["DIR_RESPALDOS"], f"respaldo-{vivo.get('id','sinid')}-{sello}.local.json")
     fd = os.open(respaldo, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     os.fchmod(fd, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:

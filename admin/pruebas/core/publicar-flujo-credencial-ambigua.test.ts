@@ -60,6 +60,8 @@ describe('publicar-flujo.sh y las credenciales sin resolver', () => {
       cwd: raiz, encoding: 'utf8',
       env: entornoDelEmulador(undefined, {
         PATH: `${join(dir, 'bin')}:${process.env.PATH ?? ''}`, HOME: dir, BASH_ENV: '', ENV: '',
+        // Sin esto, un directorio temporal dentro del repositorio real encontraría su `.git` y escribiría el respaldo allí.
+        GIT_CEILING_DIRECTORIES: dir,
         REGISTRO_CURL: registro,
         RESPUESTA_FLUJO: JSON.stringify({ id: '7', ...(vivo as object) }),
         RESPUESTA_CREDENCIALES: typeof creds === 'string' ? creds : JSON.stringify({ data: creds }),
@@ -251,6 +253,65 @@ describe('publicar-flujo.sh y las credenciales sin resolver', () => {
       const [archivo] = respaldos();
       expect(archivo).toMatch(/^respaldo-estado-/);
       expect(statSync(join(raiz, 'Flujos', archivo)).mode & 0o777).toBe(0o600);
+    });
+
+    // Regla 7 de SeguridadGeneral (04/12/2026): el respaldo va a la CARPETA PRINCIPAL, nunca solo al worktree.
+    describe('desde un worktree', () => {
+      let principal: string; let arbol: string;
+      const git = (cwd: string, ...a: string[]) => {
+        const r = spawnSync('git', ['-c', 'commit.gpgsign=false', ...a], {
+          cwd, encoding: 'utf8',
+          env: { ...process.env, HOME: dir, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't-at-prueba', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't-at-prueba' },
+        });
+        expect(r.status, r.stderr).toBe(0);
+        return r.stdout.trim();
+      };
+      beforeEach(() => {
+        principal = join(dir, 'principal'); arbol = join(dir, 'arbol');
+        mkdirSync(join(principal, 'scripts'), { recursive: true }); mkdirSync(join(principal, 'Flujos'));
+        copyFileSync(join(REPO, 'scripts', 'publicar-flujo.sh'), join(principal, 'scripts', 'publicar-flujo.sh'));
+        cpSync(join(REPO, 'scripts', 'lib'), join(principal, 'scripts', 'lib'), { recursive: true });
+        writeFileSync(join(principal, 'Flujos', '.gitkeep'), '');
+        writeFileSync(join(principal, '.gitignore'), '*.local.json\n');
+        git(principal, 'init', '-q', '-b', 'main');
+        git(principal, 'add', '.');
+        git(principal, 'commit', '-q', '-m', 'base');
+        git(principal, 'worktree', 'add', '-q', arbol, '-b', 'rama');
+        writeFileSync(join(arbol, '.env.prueba'), 'N8N_BASE_URL=https://n8n.invalid\nN8N_API_KEY=clave-de-prueba\nN8N_WORKFLOW_ID=7\n', { mode: 0o600 });
+        raiz = arbol; // `correr` y `respaldos` leen `raiz`
+      });
+      const en = (d: string) => readdirSync(join(d, 'Flujos')).filter((f) => f.startsWith('respaldo-'));
+
+      it('el respaldo del flujo queda en la carpeta principal y NO en el worktree', () => {
+        const r = correr(flujo([nodo('Existente', 'Mia')]), UNICA, ['--aplicar']);
+        expect(r.codigo, r.salida).toBe(0);
+        const [archivo] = en(principal);
+        expect(archivo).toMatch(/^respaldo-7-/);
+        expect(en(arbol)).toEqual([]);
+        expect(statSync(join(principal, 'Flujos', archivo)).mode & 0o777).toBe(0o600);
+        expect(r.salida).toContain(join(principal, 'Flujos', archivo));
+        expect(git(principal, 'check-ignore', `Flujos/${archivo}`)).toBe(`Flujos/${archivo}`);
+      });
+      it('el respaldo de --reiniciar-estado también queda en la carpeta principal', () => {
+        const r = correr(flujo([]), UNICA, ['--reiniciar-estado', '--aplicar']);
+        expect(r.codigo, r.salida).toBe(0);
+        expect(en(principal)[0]).toMatch(/^respaldo-estado-/);
+        expect(en(arbol)).toEqual([]);
+      });
+      it('un aborto no deja respaldo en ninguno de los dos', () => {
+        const r = correr(dosNodos(), DOBLE, ['--aplicar']);
+        expect(r.codigo, r.salida).toBe(1);
+        expect(en(principal)).toEqual([]);
+        expect(en(arbol)).toEqual([]);
+      });
+    });
+
+    it('fuera de un repositorio cae al directorio actual y lo avisa por stderr', () => {
+      const r = correr(flujo([nodo('Existente', 'Mia')]), UNICA, ['--aplicar']);
+      expect(r.codigo, r.salida).toBe(0);
+      expect(respaldos()).toHaveLength(1);
+      expect(r.salida).toMatch(/AVISO: no es un repositorio git/);
+      expect(r.salida).toContain(join(raiz, 'Flujos', respaldos()[0]));
     });
   });
 });
