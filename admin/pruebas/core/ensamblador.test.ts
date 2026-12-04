@@ -421,11 +421,12 @@ describe('7. Los módulos del Demo A', () => {
   // 25/09 aunque todavía solo los use reservas). Lo del vertical es `reservas/`
   // hasta FL1 y `modulos/<m>/` o `core/medios/` desde FL1.
   const COMUN = /^(comun|core)\/[^/]+\.js$/;
-  it('cinco módulos son comunes por nombre a los otros verticales y trece son del vertical de reservas', () => {
+  it('cinco módulos son comunes por nombre a los otros verticales, trece son del vertical de reservas y uno es el adaptador de core/receptor/', () => {
     const a = leerManifiesto(DEMO_A) as { codigo: Record<string, string | string[] | { archivo: string }> };
     const rutas = Object.values(a.codigo).map((v) => (rutaDe(v)));
     expect(rutas.filter((r) => COMUN.test(r))).toHaveLength(5);
     expect(rutas.filter((r) => /^(reservas|modulos\/[a-z-]+|core\/medios)\/[^/]+\.js$/.test(r))).toHaveLength(13);
+    expect(rutas.filter((r) => /^core\/receptor\/[^/]+\.js$/.test(r))).toHaveLength(1);
     // Los comunes existen con el mismo nombre en el Demo B y en la captación,
     // aunque su código todavía diverja: es lo que el bloque B-2 tiene que mirar.
     const otros = ['clientes/demo-b/demo-b-venta-cobro.json', 'novuchat-onboarding.json']
