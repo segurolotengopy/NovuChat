@@ -115,6 +115,34 @@ describe('armarPedidoWa: el precio sale del catálogo, no del flujo', () => {
     const e = armar([{ id: 'taco', cantidad: 1 }], { entrega: { tipo: 'envio', ubicacion: { lat: -17.7, lng: -63.1 } }, monto: 10 });
     expect(e.pedido?.ubicacion).toEqual({ lat: -17.7, lng: -63.1 });
   });
+  it('contacto: recojo y envío con nombre y celular lo guardan', () => {
+    const contacto = { nombre: 'Cliente Prueba', celular: '70000000' };
+    const rec = armar([{ id: 'taco', cantidad: 1 }], { entrega: { tipo: 'retiro', contacto }, monto: 10 }).pedido;
+    expect(rec?.contacto).toEqual(contacto);
+    expect(rec).not.toHaveProperty('direccion');
+    const env = armar([{ id: 'taco', cantidad: 1 }], { entrega: { tipo: 'envio', direccion: 'Calle 1', contacto }, monto: 10 }).pedido;
+    expect(env?.contacto).toEqual(contacto);
+    expect(env?.direccion).toBe('Calle 1');
+  });
+  it('contacto negado: celular de 7, de 16 dígitos o con letras no se guarda', () => {
+    for (const celular of ['1234567', '1234567890123456', '7000abc0000', '70000000x', 'celular']) {
+      const p = armar([{ id: 'taco', cantidad: 1 }], { entrega: { tipo: 'retiro', contacto: { nombre: 'Ana', celular } }, monto: 10 }).pedido;
+      expect(p?.contacto).toEqual({ nombre: 'Ana' });
+    }
+    const sin = armar([{ id: 'taco', cantidad: 1 }], { entrega: { tipo: 'retiro', contacto: { celular: '123' } }, monto: 10 }).pedido;
+    expect(sin).not.toHaveProperty('contacto');
+  });
+  it('contacto negado: HTML o saltos de línea en el nombre salen limpios', () => {
+    const p = armar([{ id: 'taco', cantidad: 1 }], { entrega: { tipo: 'retiro', contacto: { nombre: '<b>Ana</b>\nPerez\r\n' } }, monto: 10 }).pedido;
+    expect(p?.contacto?.nombre).not.toMatch(/[<>\n\r]/);
+    expect(p?.contacto?.nombre).toBe('b Ana /b Perez');
+  });
+  it('contacto negado: entrega en texto o contacto que no es objeto no dejan contacto', () => {
+    expect(armar([{ id: 'taco', cantidad: 1 }], { entrega: 'retiro' }).pedido).not.toHaveProperty('contacto');
+    for (const c of ['Ana 70000000', 5, null, ['Ana'], true]) {
+      expect(armar([{ id: 'taco', cantidad: 1 }], { entrega: { tipo: 'retiro', contacto: c }, monto: 10 }).pedido).not.toHaveProperty('contacto');
+    }
+  });
   it('el teléfono va enmascarado, nunca completo', () => {
     const p = armar([{ id: 'taco', cantidad: 1 }]).pedido;
     expect(p?.telefonoEnmascarado).toBe('5917****001');

@@ -1577,6 +1577,10 @@ service cloud.firestore {
       // Por eso también el teléfono va ENMASCARADO: el completo ya está en la
       // conversación, y repetirlo acá sería duplicar un dato personal sin
       // ninguna razón.
+      //
+      // CONTACTO (`contacto {nombre, celular}`, pedidos de WhatsApp): el celular de
+      // contacto lo dio el cliente para la entrega o el recojo, y se guarda completo
+      // dentro del pedido. Lo lee la misma puerta de arriba; las reglas no cambian.
       // -----------------------------------------------------------------------
       match /pedidos/{pedidoId} {
         allow get, list: if puedeLeerConversaciones(tenantId);
