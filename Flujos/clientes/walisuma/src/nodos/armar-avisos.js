@@ -8,18 +8,18 @@
 //     {{4}} pedido · comprobante · factura · banco · operación. Sin ninguna aprobada NUNCA se inventa: no sale nada (`plantilla_no_configurada`) y «Armar mensajes» le dice la verdad al cliente.
 //   - Quién avisa: el pedido con su comprobante (cuando llega y se coteja), el pedido sin cobro y el envío a cotizar; los DATOS DE FACTURA que llegan después del pago (UN segundo aviso: el NIT viaja SOLO
 //     aquí); una derivación (nombre, teléfono y motivo); y el estado «operador». La pausa por Tomar NO avisa. A lo más UNA consulta por teléfono cada 30 minutos.
-//   - Esta etapa decide lo mismo que «Armar mensajes» (`wlResolver`): el aviso se arma ANTES de saber si salió. También decide si hay que cerrar el cobro abierto (`cancelarCobro`) ANTES de emitir otro QR.
+//   - Esta etapa decide lo mismo que «Armar mensajes» (`vdResolver`): el aviso se arma ANTES de saber si salió. También decide si hay que cerrar el cobro abierto (`cancelarCobro`) ANTES de emitir otro QR.
 // Todo texto pasa por `avLimpio` (sin enlaces, sin llaves, sin palabras prohibidas, con tope). NUNCA reenvía la imagen del comprobante ni dice «pago acreditado». En modo prueba el aviso va al teléfono de prueba.
-const c = wlContexto();
+const c = vdContexto();
 c.modeloResp = cnPrimero('Conversar con el modelo');
-const d = wlResolver(c);
+const d = vdResolver(c);
 const cfg = c.cfg;
 const clave = d.aviso && typeof d.aviso.clave === 'string' ? d.aviso.clave : '';
 const cancelarCobro = d.cancelarCobro === true;
 const sin = (extra) => [{ json: Object.assign({ sinAviso: true, plan: d.tipo || '', planeado: false, repetido: false, clave: clave, motivoFallo: '', cancelarCobro: cancelarCobro }, extra || {}) }];
 let aviso = d.aviso && typeof d.aviso === 'object' ? d.aviso : null;
 // El estado «operador»: el texto fijo de la puerta promete que una persona continúa, así que se avisa (y «Armar mensajes» pone el botón).
-if (!aviso && c.puerta.ruta === 'uso_extendido' && c.puerta.responder === true && String(c.puerta.texto || '').trim() !== '') aviso = wlAvisoConsulta(c, 'atencion_humana');
+if (!aviso && c.puerta.ruta === 'uso_extendido' && c.puerta.responder === true && String(c.puerta.texto || '').trim() !== '') aviso = vdAvisoConsulta(c, 'atencion_humana');
 if (!aviso || !cnClaveValida(c.from) || ['pedido', 'consulta', 'factura'].indexOf(aviso.tipo) < 0) return sin();
 if (aviso.repetido === true) return sin({ repetido: true });
 
@@ -36,7 +36,7 @@ if (!destinatarios.length) return sin({ motivoFallo: 'sin_destinatario' });
 
 const nombre = avPrimerNombre(c.t.nombrePerfil) || 'sin nombre';
 // Los textos del aviso (el pedido con su comprobante, los datos de factura o la consulta) los arma la pieza común `papArmarAviso` (módulo Pedidos): las tres formas, 10 variables, 4 de respaldo y texto libre.
-const armado = papArmarAviso({ aviso: aviso, lineas: aviso.tipo === 'pedido' ? wlConNombres(aviso.lineas, c.vendibles) : [], nombre: nombre, from: c.from, frase: wlFrase, entregaDeFicha: wlEntregaDeFicha, esEnvio: wlEsEnvio, envioDe: wlEnvioDe, umbralBs: wlUmbralBs(c.base), direccionTienda: (ciudad) => wlDireccionTienda(c.base, ciudad) });
+const armado = papArmarAviso({ aviso: aviso, lineas: aviso.tipo === 'pedido' ? pedConNombres(aviso.lineas, c.vendibles) : [], nombre: nombre, from: c.from, frase: vdFrase, entregaDeFicha: vdEntregaDeFicha, esEnvio: VD_ENTREGA.esEnvio, envioDe: VD_ENVIO.envioDe, umbralBs: pvUmbralBs(c.base), direccionTienda: (ciudad) => VD_TIENDAS.direccionTienda(c.base, ciudad) });
 const parametros10 = armado.parametros10;
 const parametros4 = armado.parametros4;
 const texto = armado.texto;
@@ -47,7 +47,7 @@ const pl = apPlantillaAviso(c.base);
 const items = [];
 for (const dest of destinatarios) {
   const rec = CN_TENANT.fichaVigente(cnFichaDe(fichas, dest.tel), c.ahora);
-  const dentro = rec.ultimoMs > 0 && c.ahora - rec.ultimoMs >= 0 && c.ahora - rec.ultimoMs < WL_VENTANA_RECEPCION_MS;
+  const dentro = rec.ultimoMs > 0 && c.ahora - rec.ultimoMs >= 0 && c.ahora - rec.ultimoMs < VD_VENTANA_RECEPCION_MS;
   if (dentro) {
     if (!texto) continue;
     items.push({ json: Object.assign({}, comun, { para: dest.tel, rol: dest.rol, canal: 'texto', payload: avTexto(dest.tel, texto) }) });

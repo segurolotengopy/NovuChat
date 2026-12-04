@@ -31,7 +31,7 @@ export function incluyeLaPiezaDeIdentidad(f: Flujo, fuente: string = fuenteDeIde
 }
 
 /** Las funciones de los flujos que llaman a `ctConIA` en su cuerpo: donde se las LLAMA, el nodo tiene que llevar la pieza. */
-export const USUARIOS_DE_LA_PIEZA = ['bmSeguro', 'wlSeguro', 'chLista'] as const;
+export const USUARIOS_DE_LA_PIEZA = ['bmSeguro', 'vdSeguro', 'chLista'] as const;
 
 /**
  * Los nodos Code que LLAMAN a una de esas funciones (fuera de su definición) sin llevar la pieza: ahí fallaría con `ReferenceError` en

@@ -1,6 +1,6 @@
 // ARMAR MENSAJES: lo que sale al cliente, armado por CÓDIGO. UN mensaje por turno (el QR agrega su resumen y su imagen cuando se emite), o ninguno.
 //
-// La decisión es de `wlResolver` (la misma que tomó «Armar avisos»); aquí se arman los mensajes y se escribe la ficha. Según el plan:
+// La decisión es de `vdResolver` (la misma que tomó «Armar avisos»); aquí se arman los mensajes y se escribe la ficha. Según el plan:
 //   puerta «suspendido»     el texto neutro del comercio (sin revelar el motivo);   «uso_extendido»  el aviso fijo con el botón para escribirle a recepción (y «Armar avisos» avisó);
 //   «bloqueado»             pausa por Tomar: NO SALE NADA (cero envío, cero modelo, cero descarga);
 //   «fuera_de_pais», «cortes», «identidad», «audio_fijo», «archivo», «imagen_otra», «anuncio»   textos fijos (el producto del anuncio y su precio salen del catálogo);
@@ -11,16 +11,16 @@
 //   «carrito_pide»          el pedido del catálogo web con la entrega incompleta: UN mensaje con las piezas, el total y lo que falta (el flujo normal completa la entrega); con la entrega completa sale «qr» en el MISMO mensaje del carrito (QR directo; «carrito_listo» solo si alguna pieza no entró, con cómo confirmar);
 //   «derivar»               pasar con recepción: el aviso MÁS el botón para escribirle directo. «Ya avisé» solo sale si «Enviar aviso» devolvió un `wamid` real.
 // SOLO SE OFRECE LO QUE SE CUMPLE: ninguna promesa de «te aviso luego», «te llamamos» o «te escribirán»; el único ofrecimiento es pasar con recepción.
-// El botón de recepción va SOLO al derivar. Todo texto pasa por `wlSeguro` (NIEGA_IA y palabras prohibidas del cobro). La ficha (`walisuma[<messages[0].from>]`) se escribe AQUÍ, una vez por turno;
+// El botón de recepción va SOLO al derivar. Todo texto pasa por `vdSeguro` (NIEGA_IA y palabras prohibidas del cobro). La ficha (`walisuma[<messages[0].from>]`) se escribe AQUÍ, una vez por turno;
 // «Resumen del turno» devuelve a la ficha lo que no salió. NIT y CI no se guardan en ningún lado.
-const c = wlContexto();
+const c = vdContexto();
 c.modeloResp = cnPrimero('Conversar con el modelo');
-c.cancelo = cnNodo('Avisar al servidor') ? wlCobroCerrado(cnPrimero('Avisar al servidor')) : undefined;
-const d = wlResolver(c);
+c.cancelo = cnNodo('Avisar al servidor') ? pnlCobroCerrado(cnPrimero('Avisar al servidor')) : undefined;
+const d = vdResolver(c);
 const { cfg, base, t, puerta, from, ahora, ficha: fichaAntes } = c;
 const prueba = cfg.modoPrueba === true;
 const telPrueba = String(cfg.telefonoDePrueba || '');
-const negocio = wlNombreNegocio(cfg);
+const negocio = vdNombreNegocio(cfg);
 const sinSalida = (resumen) => [{ json: { sinMensajes: true, para: '', payload: null, texto: '', respaldo: '', reportar: false, from: from, plan: resumen.plan, resumen: resumen, guardarPlanilla: false, prospectoPlanilla: null } }];
 if (!cnClaveValida(from)) return sinSalida({ plan: 'nada', mensajes: 0, categoria: '', llamadasModelo: 0 });
 
@@ -31,14 +31,14 @@ const avisoPlaneado = av.planeado === true;
 const avisoEnviado = avisoPlaneado && (cnTodos('Enviar aviso').some(entregado) || (prueba && cfg.enviarDeVerdad !== true));
 const salio = avisoEnviado ? true : (av.repetido === true ? 'repetido' : false);
 
-const texto = (cuerpo, extra) => { const x = wlSeguro(cuerpo); return cmMensaje('cliente', cmTexto(x), x, x, Object.assign({ tipoReporte: 'text' }, extra || {})); };
+const texto = (cuerpo, extra) => { const x = vdSeguro(cuerpo); return cmMensaje('cliente', cmTexto(x), x, x, Object.assign({ tipoReporte: 'text' }, extra || {})); };
 // El botón de nuestra encargada (decisión 6 y MD): «Atención al Cliente» (19 caracteres; `cta_url` admite 20), al contacto designado del comercio (o al número de recepción de la consola),
-// con el saludo precargado del MD (dato `saludoBotonDerivacion`). `permiso` (solo `WL_PERMISO_CONFIRMADO`) deja pasar la frase fija «Pedido confirmado» del código.
+// con el saludo precargado del MD (dato `saludoBotonDerivacion`). `permiso` (solo `VD_PERMISO_CONFIRMADO`) deja pasar la frase fija «Pedido confirmado» del código.
 const contacto = cnDigitos(/^REEMPLAZAR_/.test(String(base.contactoAviso || '')) ? '' : base.contactoAviso) || cnDigitos(cfg.numeroRecepcion);
-const saludoBoton = cbLinea(/^REEMPLAZAR_/.test(String(base.saludoBotonDerivacion || '')) ? '' : base.saludoBotonDerivacion, 120) || wlCampo('botonDerivacion', 'saludoRespaldo');
-const conRecepcion = (cuerpo, permiso) => cmContactoConBoton({ numero: contacto, desde: from, cuerpo: wlSeguro(cuerpo, permiso), botonTexto: wlCampo('botonDerivacion', 'texto'), saludo: saludoBoton, textoDelRespaldo: wlCampo('botonDerivacion', 'escribaAqui'), sinNumero: wlCampo('botonDerivacion', 'sinNumero') });
+const saludoBoton = cbLinea(/^REEMPLAZAR_/.test(String(base.saludoBotonDerivacion || '')) ? '' : base.saludoBotonDerivacion, 120) || vdCampo('botonDerivacion', 'saludoRespaldo');
+const conRecepcion = (cuerpo, permiso) => cmContactoConBoton({ numero: contacto, desde: from, cuerpo: vdSeguro(cuerpo, permiso), botonTexto: vdCampo('botonDerivacion', 'texto'), saludo: saludoBoton, textoDelRespaldo: vdCampo('botonDerivacion', 'escribaAqui'), sinNumero: vdCampo('botonDerivacion', 'sinNumero') });
 // El saludo de la primera respuesta (identidad del MD, sin «IA»: decisión 2) con el ofrecimiento de asesoría y del catálogo por chat (sin enlace: Andres, 19/11/2026).
-const saludo = wlTextoFijo('saludo').replace('{NEGOCIO}', negocio);
+const saludo = vdTextoFijo('saludo').replace('{NEGOCIO}', negocio);
 // El saludo sale UNA vez por conversación (20/11/2026: tres mensajes en el mismo segundo corrían en paralelo, los tres leían la ficha vacía y los tres saludaban). La ficha de n8n no es atómica entre ejecuciones;
 // el SERVIDOR sí: en una ráfaga, `atencion.conversacionNueva` lo recibe true UN solo mensaje (el que abrió la conversación). Si el servidor dice false y la ficha aún no tiene el saludo, ese turno NO saluda.
 // Sin respuesta del servidor (modo prueba, error), null: se saluda como siempre (nunca se deja de saludar por no saber).
@@ -66,7 +66,7 @@ if (puerta.ruta === 'suspendido') {
   tipoDePlan = puerta.responder === true && String(puerta.texto || '').trim() !== '' ? 'uso_extendido' : 'bloqueado';
   if (tipoDePlan === 'uso_extendido') {
     // El texto por defecto de la puerta común tutea: Walisuma usa el suyo, de usted (el que traiga la consola es dato del comercio y se respeta).
-    msgs = [conRecepcion(String(puerta.texto).trim() === WL_TEXTO_USO_EXTENDIDO_COMUN ? wlTextoFijo('usoExtendido') : puerta.texto)];
+    msgs = [conRecepcion(String(puerta.texto).trim() === VD_TEXTO_USO_EXTENDIDO_COMUN ? vdTextoFijo('usoExtendido') : puerta.texto)];
     // A lo más UN aviso de «una persona continúa» cada 30 minutos por teléfono: si salió, se anota (y se devuelve si el envío no sale).
     if (salio === true) { nuevos.avisoConsultaMs = ahora; ev.avisoConsultaMs = fichaAntes.avisoConsultaMs; }
   }
@@ -77,93 +77,93 @@ if (puerta.ruta === 'suspendido') {
 }
 if (puerta.ruta === 'sigue') {
   if (tipoDePlan === 'fuera_de_pais') {
-    msgs = [texto(wlTextoFijo('fueraDePais'))];
+    msgs = [texto(vdTextoFijo('fueraDePais'))];
     nuevos.fueraDePaisMs = ahora; ev.fueraDePaisMs = fichaAntes.fueraDePaisMs;
   } else if (tipoDePlan === 'cortes') {
-    msgs = [texto(conSaludo(wlTextoFijo('cortes')))];
+    msgs = [texto(conSaludo(vdTextoFijo('cortes')))];
   } else if (tipoDePlan === 'baja') {
     // La confirmación de la baja: UN texto fijo (sin saludo, sin botón, sin aviso); el `no_contactar` ya viajó con el entrante (si fue una nota de voz, `t.texto` iba vacío: el evento viaja en el reporte de ESTE mensaje saliente). La ficha y el carrito no se tocan.
-    msgs = [texto(bjTextoBaja(wlTextoFijo('baja')), d.porVoz === true ? { evento: 'no_contactar' } : undefined)];
+    msgs = [texto(bjTextoBaja(vdTextoFijo('baja')), d.porVoz === true ? { evento: 'no_contactar' } : undefined)];
   } else if (tipoDePlan === 'catalogo_web') {
     // El catálogo web de la conversación (fotos, colores y precios) como BOTÓN; el enlace lo dio la consola y `cmEnlace` solo deja pasar https. El texto fijo no promete nada que el botón no cumpla.
-    const cuerpoCat = wlSeguro(conSaludo(wlTextoFijo('catalogoWeb')));
+    const cuerpoCat = vdSeguro(conSaludo(vdTextoFijo('catalogoWeb')));
     msgs = [cmMensaje('cliente', cmEnlace(cuerpoCat, 'Ver catálogo', String(d.enlace || '')), cuerpoCat, cuerpoCat + '\n\n' + String(d.enlace || ''), { tipoReporte: 'interactive', conBoton: true })];
   } else if (tipoDePlan === 'pago_info') {
-    msgs = [texto(conSaludo(wlTextoFijo('pagoInfo')))];
+    msgs = [texto(conSaludo(vdTextoFijo('pagoInfo')))];
   } else if (tipoDePlan === 'identidad') {
-    msgs = [texto(wlTextoFijo('identidad').replace('{NEGOCIO}', negocio))];
+    msgs = [texto(vdTextoFijo('identidad').replace('{NEGOCIO}', negocio))];
   } else if (tipoDePlan === 'audio_fijo') {
-    msgs = [texto(conSaludo(d.causa === 'largo' ? wlTextoFijo('audioLargo') : wlTextoFijo('audioNoEntendido')))];
+    msgs = [texto(conSaludo(d.causa === 'largo' ? vdTextoFijo('audioLargo') : vdTextoFijo('audioNoEntendido')))];
   } else if (tipoDePlan === 'archivo') {
-    msgs = [texto(conSaludo(d.pesado === true ? wlTextoFijo('archivoPesado') : wlTextoFijo('archivoNoAbierto')))];
+    msgs = [texto(conSaludo(d.pesado === true ? vdTextoFijo('archivoPesado') : vdTextoFijo('archivoNoAbierto')))];
   } else if (tipoDePlan === 'imagen_otra') {
-    msgs = [texto(conSaludo(d.documento === true ? wlTextoFijo('documento') : wlTextoFijo('imagen')))];
+    msgs = [texto(conSaludo(d.documento === true ? vdTextoFijo('documento') : vdTextoFijo('imagen')))];
   } else if (tipoDePlan === 'anuncio') {
     // El producto del anuncio sale POR CÓDIGO y su precio, del catálogo: nunca del modelo ni de la imagen.
     const v = c.vendibles.find((x) => x.id === d.producto);
     if (v) {
-      msgs = [texto(conSaludo(wlFrase('unaPiezaConPrecio', { NOMBRE: v.nombre, PRECIO: vcMonto(v.precioCentavos) })))];
+      msgs = [texto(conSaludo(vdFrase('unaPiezaConPrecio', { NOMBRE: v.nombre, PRECIO: vcMonto(v.precioCentavos) })))];
       nuevos.mostrados = fichaAntes.mostrados.filter((x) => x !== v.id).concat([v.id]).slice(-15); ev.mostrados = fichaAntes.mostrados;
     } else {
       tipoDePlan = 'derivar';
-      msgs = [conRecepcion(conSaludo(wlTextoDerivacion('sin_precio', false)))];
+      msgs = [conRecepcion(conSaludo(vdTextoDerivacion('sin_precio', false)))];
     }
   } else if (tipoDePlan === 'imagen_piezas') {
     // La imagen de una pieza o de un anuncio, cruzada POR CÓDIGO con el catálogo: sale el nombre y el precio del CATÁLOGO; nada de lo leído en la imagen llega al cliente.
     const piezas = (Array.isArray(d.piezas) ? d.piezas : []).map((id) => c.vendibles.find((x) => x.id === id)).filter((v) => !!v);
     if (piezas.length === 1) {
-      msgs = [texto(conSaludo(wlFrase('unaPiezaConPrecio', { NOMBRE: piezas[0].nombre, PRECIO: vcMonto(piezas[0].precioCentavos) })))];
+      msgs = [texto(conSaludo(vdFrase('unaPiezaConPrecio', { NOMBRE: piezas[0].nombre, PRECIO: vcMonto(piezas[0].precioCentavos) })))];
     } else if (piezas.length > 1) {
-      msgs = [texto(conSaludo(wlFrase('piezasConPrecio', { INTRO: wlTextoFijo('imagenPiezas'), PIEZAS: piezas.map((v) => '• ' + v.nombre + ': ' + vcMonto(v.precioCentavos)).join('\n') })))];
+      msgs = [texto(conSaludo(vdFrase('piezasConPrecio', { INTRO: vdTextoFijo('imagenPiezas'), PIEZAS: piezas.map((v) => '• ' + v.nombre + ': ' + vcMonto(v.precioCentavos)).join('\n') })))];
     } else {
       tipoDePlan = 'derivar';
-      msgs = [conRecepcion(conSaludo(wlTextoDerivacion('sin_precio', false)))];
+      msgs = [conRecepcion(conSaludo(vdTextoDerivacion('sin_precio', false)))];
     }
     if (piezas.length) { nuevos.mostrados = piezas.map((v) => v.id).concat(fichaAntes.mostrados.filter((x) => !piezas.some((v) => v.id === x))).slice(0, 15); ev.mostrados = fichaAntes.mostrados; }
   } else if (tipoDePlan === 'anuncio_meta') {
     // El anuncio de Meta por su `source_id`: las piezas y sus precios salen del CATÁLOGO (nunca del modelo ni del anuncio).
     const piezas = (Array.isArray(d.piezas) ? d.piezas : []).map((id) => c.vendibles.find((x) => x.id === id)).filter((v) => !!v);
-    const cuerpo = d.general === true || !piezas.length ? wlTextoFijo('anuncioGeneral').replace('{NEGOCIO}', negocio)
-      : wlFrase('piezasConPrecio', { INTRO: wlTextoFijo('anuncioPiezas'), PIEZAS: piezas.map((v) => '• ' + v.nombre + ': ' + vcMonto(v.precioCentavos)).join('\n') });
+    const cuerpo = d.general === true || !piezas.length ? vdTextoFijo('anuncioGeneral').replace('{NEGOCIO}', negocio)
+      : vdFrase('piezasConPrecio', { INTRO: vdTextoFijo('anuncioPiezas'), PIEZAS: piezas.map((v) => '• ' + v.nombre + ': ' + vcMonto(v.precioCentavos)).join('\n') });
     msgs = [texto(conSaludo(cuerpo))];
     if (piezas.length) { nuevos.mostrados = piezas.map((v) => v.id).concat(fichaAntes.mostrados.filter((x) => !piezas.some((v) => v.id === x))).slice(0, 15); ev.mostrados = fichaAntes.mostrados; }
   } else if (tipoDePlan === 'ubicacion') {
     // El pin guardado (sin pedido confirmado todavía): un agradecimiento fijo; responde a su mensaje (0 mensajes extra).
-    msgs = [texto(conSaludo(wlTextoFijo('ubicacionRecibida')))];
+    msgs = [texto(conSaludo(vdTextoFijo('ubicacionRecibida')))];
     nuevos.entrega = d.entrega; ev.entrega = fichaAntes.entrega;
   } else if (tipoDePlan === 'factura_datos') {
     // Los datos de factura: el aviso a nuestra encargada (lo ÚNICO que lleva el NIT) MÁS el botón; el texto al cliente no repite los datos.
-    msgs = [conRecepcion(wlTextoDerivacion('factura_datos', salio))];
+    msgs = [conRecepcion(vdTextoDerivacion('factura_datos', salio))];
     Object.assign(nuevos, d.patch); for (const k of Object.keys(d.patch)) ev[k] = fichaAntes[k];
   } else if (tipoDePlan === 'factura_sin') {
     // «Sin factura» o «a mi nombre nomás» (decisión 10: S/N y NIT 0): el aviso del pedido ya salió con S/N; no se insiste.
-    msgs = [texto(wlTextoFijo('facturaSin'))];
+    msgs = [texto(vdTextoFijo('facturaSin'))];
     Object.assign(nuevos, d.patch); for (const k of Object.keys(d.patch)) ev[k] = fichaAntes[k];
   } else if (tipoDePlan === 'factura_al_confirmar') {
     // Factura ANTES de pagar con el NIT en el texto: el texto fijo y nada más (sin modelo ni aviso; el NIT no se guarda ni se repite).
-    msgs = [texto(conSaludo(wlTextoFijo('facturaAlConfirmar')))];
+    msgs = [texto(conSaludo(vdTextoFijo('facturaAlConfirmar')))];
   } else if (tipoDePlan === 'factura_pedir') {
-    msgs = [texto(wlTextoFijo('pideFactura'))];
+    msgs = [texto(vdTextoFijo('pideFactura'))];
   } else if (tipoDePlan === 'carrito_pide' || tipoDePlan === 'carrito_listo') {
     // El pedido que el cliente confirmó en el catálogo web, con la entrega incompleta: UN mensaje con TODAS las piezas y el total (calculados por el código con el catálogo) y lo que falta. No promete nada que el flujo no cumpla.
-    const lineas = wlConNombres(d.lineas, c.vendibles);
-    const anulado = d.qrAnulado === true ? '\n\n' + wlFrase('qrAnulado') : '';
-    const dir = d.entrega.modo !== '' && wlEsEnvio(d.entrega.modo) && d.entrega.direccion !== '' ? '\n' + wlFrase('direccionDelPedido', { DIRECCION: d.entrega.direccion }) : '';
-    const sinEntrar = d.noEntraron.length ? '\n\n' + wlFrase('noIncluimos', { PIEZAS: d.noEntraron.join(', ') }) : (d.descartadosServidor > 0 ? '\n\n' + wlFrase('piezasNoIncluidas') : '');
-    const pide = tipoDePlan === 'carrito_listo' ? '' : '\n\n' + wlFrase('paraCompletar', { FALTAN: d.faltan.join(', ') });
-    const armar = (nota) => conSaludo((tipoDePlan === 'carrito_listo' ? wlFrase('esteEsSuPedido') : wlFrase('recibimosSuPedidoWeb')) + '\n\n' + d.resumen + '\n\n' + wlFrase('entregaDelPedido', { ENTREGA: wlEntregaTexto(d.entrega) }) + dir + (nota ? '\n' + wlFrase('notaDelCliente', { NOTA: nota }) : '') + sinEntrar + anulado + pide);
+    const lineas = pedConNombres(d.lineas, c.vendibles);
+    const anulado = d.qrAnulado === true ? '\n\n' + vdFrase('qrAnulado') : '';
+    const dir = d.entrega.modo !== '' && VD_ENTREGA.esEnvio(d.entrega.modo) && d.entrega.direccion !== '' ? '\n' + vdFrase('direccionDelPedido', { DIRECCION: d.entrega.direccion }) : '';
+    const sinEntrar = d.noEntraron.length ? '\n\n' + vdFrase('noIncluimos', { PIEZAS: d.noEntraron.join(', ') }) : (d.descartadosServidor > 0 ? '\n\n' + vdFrase('piezasNoIncluidas') : '');
+    const pide = tipoDePlan === 'carrito_listo' ? '' : '\n\n' + vdFrase('paraCompletar', { FALTAN: d.faltan.join(', ') });
+    const armar = (nota) => conSaludo((tipoDePlan === 'carrito_listo' ? vdFrase('esteEsSuPedido') : vdFrase('recibimosSuPedidoWeb')) + '\n\n' + d.resumen + '\n\n' + vdFrase('entregaDelPedido', { ENTREGA: VD_ENTREGA.entregaTexto(d.entrega) }) + dir + (nota ? '\n' + vdFrase('notaDelCliente', { NOTA: nota }) : '') + sinEntrar + anulado + pide);
     // La nota es texto del cliente: si con ella el texto cae en la red de palabras prohibidas, sale sin la nota (nunca se pierde el mensaje por ella).
     const conNota = d.nota !== '' ? armar(d.nota) : '';
-    const cuerpoCarrito = conNota !== '' && wlSeguro(conNota) === conNota ? conNota : armar('');
+    const cuerpoCarrito = conNota !== '' && vdSeguro(conNota) === conNota ? conNota : armar('');
     if (tipoDePlan === 'carrito_listo') {
       // El pedido está listo para confirmar: el MISMO mensaje lleva el botón común «Confirmar pedido» (0 mensajes más); tocarlo cierra el pedido y emite el QR en ese turno (módulo pedidos, #1081).
       // El tope de un mensaje con botones es 1.024: si no cabe, se acorta el RESUMEN de piezas (la cabeza), nunca la entrega, la nota ni «No incluimos en el pedido…» (la razón de ser de este mensaje).
-      const corte = cuerpoCarrito.indexOf('\n\n' + wlPrefijoDeFrase('entregaDelPedido'));
+      const corte = cuerpoCarrito.indexOf('\n\n' + vdPrefijoDeFrase('entregaDelPedido'));
       let cabeza = corte > 0 ? cuerpoCarrito.slice(0, corte) : cuerpoCarrito; const cola = corte > 0 ? cuerpoCarrito.slice(corte) : '';
       const sitio = 1024 - cfInstruccion(true).length - 2 - cola.length;
       if (cabeza.length > sitio) cabeza = cabeza.slice(0, Math.max(0, sitio - 1)).trimEnd() + '…';
-      const cuerpoCf = wlSeguro(cfCuerpo(cabeza + cola, true));
-      msgs = [cmMensaje('cliente', cmBotones(cuerpoCf, [cfBoton(wlLineasParaHuella(d.lineas, c.vendibles), wlEntregaDeFicha(d.entrega), fichaAntes.pedidos)]), cuerpoCf, cuerpoCf, { tipoReporte: 'interactive', conBoton: true })];
+      const cuerpoCf = vdSeguro(cfCuerpo(cabeza + cola, true));
+      msgs = [cmMensaje('cliente', cmBotones(cuerpoCf, [cfBoton(pedLineasParaHuella(d.lineas, c.vendibles), vdEntregaDeFicha(d.entrega), fichaAntes.pedidos)]), cuerpoCf, cuerpoCf, { tipoReporte: 'interactive', conBoton: true })];
     } else msgs = [texto(cuerpoCarrito)];
     llamadasModelo = c.plan.tipo === 'modelo' ? 1 : 0;
     nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle }));
@@ -175,39 +175,39 @@ if (puerta.ruta === 'sigue') {
     for (const k of ['carrito', 'entrega', 'cierre', 'mostrados', 'qrHastaMs', 'qrCarrito', 'desdeCatalogo']) ev[k] = fichaAntes[k];
   } else if (tipoDePlan === 'modelo' || tipoDePlan === 'pedir_ubicacion') {
     llamadasModelo = c.plan.tipo === 'carrito' ? 0 : 1;
-    const anulado = d.qrAnulado === true ? '\n\n' + wlFrase('qrAnuladoYNuevo') : '';
+    const anulado = d.qrAnulado === true ? '\n\n' + vdFrase('qrAnuladoYNuevo') : '';
     if (tipoDePlan === 'pedir_ubicacion') {
       // Un ENVÍO sin el pin: el resumen y el pedido de la ubicación con el botón «Enviar ubicación» (`location_request_message`). +1 mensaje por pedido de envío sin GPS.
-      const cuerpo = wlSeguro(conSaludo((d.texto ? d.texto + '\n\n' : '') + (Array.isArray(d.noEntraron) && d.noEntraron.length ? wlFrase('noIncluimos', { PIEZAS: d.noEntraron.join(', ') }) + '\n\n' : '') + d.resumen + anulado + '\n\n' + wlTextoFijo('pideUbicacion')));
+      const cuerpo = vdSeguro(conSaludo((d.texto ? d.texto + '\n\n' : '') + (Array.isArray(d.noEntraron) && d.noEntraron.length ? vdFrase('noIncluimos', { PIEZAS: d.noEntraron.join(', ') }) + '\n\n' : '') + d.resumen + anulado + '\n\n' + vdTextoFijo('pideUbicacion')));
       const payload = Object.assign(cmBase('interactive'), { interactive: { type: 'location_request_message', body: { text: cmRecorte(cuerpo, 1024) }, action: { name: 'send_location' } } });
       msgs = [cmMensaje('cliente', payload, cuerpo, cuerpo, { tipoReporte: 'interactive' })];
     } else {
-      msgs = [texto(conSaludo(d.texto + (d.notaFactura === 'al_confirmar' ? '\n\n' + wlTextoFijo('facturaAlConfirmar') : (d.notaFactura === 'pedir' ? '\n\n' + wlTextoFijo('pideFactura') : '')) + (d.politicaEnvio ? '\n\n' + d.politicaEnvio : '') + (d.ubicacionTiendas ? '\n\n' + d.ubicacionTiendas : '') + (d.resumen ? '\n\n' + d.resumen : '') + anulado))];
+      msgs = [texto(conSaludo(d.texto + (d.notaFactura === 'al_confirmar' ? '\n\n' + vdTextoFijo('facturaAlConfirmar') : (d.notaFactura === 'pedir' ? '\n\n' + vdTextoFijo('pideFactura') : '')) + (d.politicaEnvio ? '\n\n' + d.politicaEnvio : '') + (d.ubicacionTiendas ? '\n\n' + d.ubicacionTiendas : '') + (d.resumen ? '\n\n' + d.resumen : '') + anulado))];
     }
     nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle }));
     nuevos.entrega = d.entrega;
     nuevos.cierre = d.cierre === true;
     nuevos.mostrados = d.lineas.map((l) => l.id).concat(fichaAntes.mostrados.filter((x) => !d.lineas.some((l) => l.id === x))).slice(0, 15);
     // La memoria de la charla: sin números largos (NIT, CI, teléfonos).
-    const hist = fichaAntes.hist.concat([{ r: 'u', t: wlParaMemoria(c.plan.textoCliente) }, { r: 'm', t: wlParaMemoria((typeof d.textoMemoria === 'string' ? d.textoMemoria : d.texto) || '') }]).filter((x) => x.t !== '');
-    nuevos.hist = hist.slice(-WL_RECUERDOS);
+    const hist = fichaAntes.hist.concat([{ r: 'u', t: vdParaMemoria(c.plan.textoCliente) }, { r: 'm', t: vdParaMemoria((typeof d.textoMemoria === 'string' ? d.textoMemoria : d.texto) || '') }]).filter((x) => x.t !== '');
+    nuevos.hist = hist.slice(-VD_RECUERDOS);
     if (d.patch) Object.assign(nuevos, d.patch);
     for (const k of ['carrito', 'entrega', 'cierre', 'mostrados', 'hist', 'qrHastaMs', 'qrCarrito']) ev[k] = fichaAntes[k];
   } else if (tipoDePlan === 'qr') {
     // Nunca un QR sin monto del carrito, sin id de medio o sin un id de pedido válido: se pasa con recepción (sin decir que se avisó: aquí no hay aviso).
-    const lineas = wlConNombres(d.lineas, c.vendibles);
+    const lineas = pedConNombres(d.lineas, c.vendibles);
     if (!Number.isSafeInteger(d.total) || d.total <= 0 || d.monto !== d.total / 100 || !/^[A-Za-z0-9_-]{5,100}$/.test(String(d.mediaId || '')) || !/^[A-Za-z0-9_-]{3,40}$/.test(String(d.pedidoId || ''))) {
       tipoDePlan = 'derivar';
-      msgs = [conRecepcion(conSaludo(wlIntro('monto_invalido') + ' ' + wlFrase('escribaleConElBoton')))];
+      msgs = [conRecepcion(conSaludo(vdIntro('monto_invalido') + ' ' + vdFrase('escribaleConElBoton')))];
     } else {
       // El QR cobra SOLO los productos. Envío gratis desde el umbral (dato); bajo el umbral se cotiza por fuera: el aviso a recepción (si salió) MÁS el botón; recojo: sin costo de envío.
-      const frase = wlFraseEnvio(d.envio, d.umbralBs, d.envio === 'recojo' ? wlDireccionTienda(base, d.entrega.ciudad) : '', false, wlHorarioTiendas(base), d.envio === 'recojo' ? wlEnlaceTienda(base, d.entrega.ciudad) : '');
+      const frase = VD_ENVIO.fraseEnvio(d.envio, d.umbralBs, d.envio === 'recojo' ? VD_TIENDAS.direccionTienda(base, d.entrega.ciudad) : '', false, pvHorarioTiendas(base), d.envio === 'recojo' ? VD_TIENDAS.enlaceTienda(base, d.entrega.ciudad) : '');
       const aCotizar = d.envio === 'cotizar';
       // Un pedido que cambió con un QR abierto no avisa a recepción (el aviso se arma antes de saber si el cobro anterior se cerró): el texto manda al botón.
-      const pieEnvio = !aCotizar ? '' : '\n\n' + (d.cambioDePedido ? wlFrase('envioDeEstePedido') : wlTextoDerivacion('envio_a_cotizar', salio));
-      const sinEntrarQr = Array.isArray(d.noEntraron) && d.noEntraron.length ? wlFrase('noIncluimos', { PIEZAS: d.noEntraron.join(', ') }) + '\n\n' : '';
-      const cabeza = (d.cambioDePedido ? wlFrase('actualizamosSuPedido') + '\n\n' : '') + sinEntrarQr + wlFrase('resumenDeSuPedido') + '\n\n';
-      const cola = '\n\n' + wlFrase('entregaDelPedido', { ENTREGA: wlEntregaTexto(d.entrega) }) + (frase ? '. ' + frase : '.') + pieEnvio + '\n\n' + wlFrase('abajoElQr');
+      const pieEnvio = !aCotizar ? '' : '\n\n' + (d.cambioDePedido ? vdFrase('envioDeEstePedido') : vdTextoDerivacion('envio_a_cotizar', salio));
+      const sinEntrarQr = Array.isArray(d.noEntraron) && d.noEntraron.length ? vdFrase('noIncluimos', { PIEZAS: d.noEntraron.join(', ') }) + '\n\n' : '';
+      const cabeza = (d.cambioDePedido ? vdFrase('actualizamosSuPedido') + '\n\n' : '') + sinEntrarQr + vdFrase('resumenDeSuPedido') + '\n\n';
+      const cola = '\n\n' + vdFrase('entregaDelPedido', { ENTREGA: VD_ENTREGA.entregaTexto(d.entrega) }) + (frase ? '. ' + frase : '.') + pieEnvio + '\n\n' + vdFrase('abajoElQr');
       // Bajo el umbral el resumen sale con el botón (cuerpo de a lo más 1.024 caracteres, y el recorte corta el FINAL): se acorta la LISTA de líneas («… y N más»), nunca la cola con la política y el pie. El total siempre queda.
       const filas = vcResumen(lineas).split('\n');
       const filaTotal = filas.length > 0 && /^Total:/.test(filas[filas.length - 1]) ? filas.pop() : '';
@@ -216,9 +216,9 @@ if (puerta.ruta === 'sigue') {
         const reserva = 1000 - (saluda ? saludo.length + 2 : 0) - cabeza.length - cola.length - (filaTotal ? filaTotal.length + 1 : 0) - 20;
         while (filas.length > 0 && filas.join('\n').length > reserva) { filas.pop(); omitidas++; }
       }
-      const resumen = cabeza + filas.concat(omitidas > 0 ? [wlFrase('yMas', { N: omitidas })] : [], filaTotal ? [filaTotal] : []).join('\n') + cola;
-      const pie = wlSeguro(wlFrase('pieDelQr', { MONTO: vcMonto(d.total), PEDIDO: d.pedidoId }));
-      const respaldo = wlSeguro(wlFrase('respaldoDelQr'));
+      const resumen = cabeza + filas.concat(omitidas > 0 ? [vdFrase('yMas', { N: omitidas })] : [], filaTotal ? [filaTotal] : []).join('\n') + cola;
+      const pie = vdSeguro(vdFrase('pieDelQr', { MONTO: vcMonto(d.total), PEDIDO: d.pedidoId }));
+      const respaldo = vdSeguro(vdFrase('respaldoDelQr'));
       const imagen = cmMensaje('cliente', Object.assign(cmBase('image'), { image: { id: d.mediaId, caption: pie } }), pie, respaldo, { tipoReporte: 'image' });
       // El evento que ABRE el cobro: `qr_enviado`, con `referencia` (el pedido) y `monto` (el del carrito, en bolivianos). Cobro real: regla 2 (15 minutos, 3 intentos).
       imagen.evento = 'qr_enviado'; imagen.reglaCobro = 2; imagen.referencia = String(d.pedidoId); imagen.monto = d.monto;
@@ -229,28 +229,28 @@ if (puerta.ruta === 'sigue') {
       nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle }));
       nuevos.entrega = d.entrega; nuevos.cierre = false; nuevos.desdeCatalogo = false;
       nuevos.pedidos = fichaAntes.pedidos + 1;
-      nuevos.qrHastaMs = ahora + WL_MINUTOS_QR * 60 * 1000;
+      nuevos.qrHastaMs = ahora + VD_MINUTOS_QR * 60 * 1000;
       nuevos.qrCarrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, precioCentavos: l.precioCentavos, detalle: l.detalle }));
       for (const k of ['carrito', 'entrega', 'cierre', 'pedidos', 'qrHastaMs', 'qrCarrito', 'desdeCatalogo']) ev[k] = fichaAntes[k];
     }
   } else if (tipoDePlan === 'qr_pendiente') {
-    msgs = [texto(conSaludo(wlFrase('qrYaAbierto', { MONTO: vcMonto(d.total) })))];
+    msgs = [texto(conSaludo(vdFrase('qrYaAbierto', { MONTO: vcMonto(d.total) })))];
     nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle })); nuevos.entrega = d.entrega; ev.carrito = fichaAntes.carrito; ev.entrega = fichaAntes.entrega;
   } else if (tipoDePlan === 'pedido_sin_cobro') {
-    const lineas = wlConNombres(d.lineas, c.vendibles);
-    const fraseSc = wlFraseEnvio(d.envio, d.umbralBs, d.envio === 'recojo' ? wlDireccionTienda(base, d.entrega.ciudad) : '', true, wlHorarioTiendas(base), d.envio === 'recojo' ? wlEnlaceTienda(base, d.entrega.ciudad) : '');
-    msgs = [conRecepcion(conSaludo(wlFrase('anotamosSuPedido') + '\n\n' + vcResumen(lineas) + (fraseSc ? '\n\n' + fraseSc : '') + '\n\n' + wlTextoDerivacion('pedido_sin_cobro', salio)))];
+    const lineas = pedConNombres(d.lineas, c.vendibles);
+    const fraseSc = VD_ENVIO.fraseEnvio(d.envio, d.umbralBs, d.envio === 'recojo' ? VD_TIENDAS.direccionTienda(base, d.entrega.ciudad) : '', true, pvHorarioTiendas(base), d.envio === 'recojo' ? VD_TIENDAS.enlaceTienda(base, d.entrega.ciudad) : '');
+    msgs = [conRecepcion(conSaludo(vdFrase('anotamosSuPedido') + '\n\n' + vcResumen(lineas) + (fraseSc ? '\n\n' + fraseSc : '') + '\n\n' + vdTextoDerivacion('pedido_sin_cobro', salio)))];
     Object.assign(nuevos, d.patch); for (const k of Object.keys(d.patch)) ev[k] = fichaAntes[k];
   } else if (tipoDePlan === 'comprobante') {
-    // «Pedido confirmado» (frase fija del código, excepción acotada en `wlSeguro`), el aviso, «fuera de horario» y, en el MISMO mensaje, el pedido de los datos de factura.
-    msgs = [conRecepcion(wlTextoComprobante(d.resultado, d.diferencia, d.totalTexto, salio, { codigo: d.codigo, fueraDeHorario: d.fueraDeHorario === true }), WL_PERMISO_CONFIRMADO)];
+    // «Pedido confirmado» (frase fija del código, excepción acotada en `vdSeguro`), el aviso, «fuera de horario» y, en el MISMO mensaje, el pedido de los datos de factura.
+    msgs = [conRecepcion(VD_COMPROBANTE.textoComprobante(d.resultado, d.diferencia, d.totalTexto, salio, { codigo: d.codigo, fueraDeHorario: d.fueraDeHorario === true }), VD_PERMISO_CONFIRMADO)];
     Object.assign(nuevos, d.patch); for (const k of Object.keys(d.patch)) ev[k] = fichaAntes[k];
   } else if (tipoDePlan === 'comprobante_pedir') {
-    msgs = [texto(wlTextoComprobante(d.resultado, d.diferencia, d.totalTexto, salio))];
+    msgs = [texto(VD_COMPROBANTE.textoComprobante(d.resultado, d.diferencia, d.totalTexto, salio))];
   } else if (tipoDePlan === 'derivar') {
     // Pasar con recepción: el aviso MÁS el botón. «Ya avisé» solo con un `wamid` real; un motivo sin aviso nunca lo dice.
-    const cuerpo = d.motivo === 'no_cancelo' ? wlIntro('no_cancelo') + ' ' + wlFrase('escribaleConElBoton')
-      : wlTextoDerivacion(d.motivo, salio, d.descripcion);
+    const cuerpo = d.motivo === 'no_cancelo' ? vdIntro('no_cancelo') + ' ' + vdFrase('escribaleConElBoton')
+      : vdTextoDerivacion(d.motivo, salio, d.descripcion);
     msgs = [conRecepcion(conSaludo(cuerpo))];
     // La guarda de 30 minutos: las consultas con su marca; el aviso de un comprobante sin cotejar o en revisión (de tipo `pedido`) con la SUYA (`avisoComprobanteMs`).
     if (salio === true && d.aviso && d.aviso.tipo === 'consulta') { nuevos.avisoConsultaMs = ahora; ev.avisoConsultaMs = fichaAntes.avisoConsultaMs; }
@@ -261,7 +261,7 @@ if (puerta.ruta === 'sigue') {
     if (d.patch && typeof d.patch === 'object') { Object.assign(nuevos, d.patch); for (const k of Object.keys(d.patch)) ev[k] = fichaAntes[k]; }
   } else if (tipoDePlan !== 'nada') {
     // Un plan desconocido jamás deja al cliente sin respuesta: la presentación mínima.
-    msgs = [texto(wlTextoFijo('saludoMinimo'))];
+    msgs = [texto(vdTextoFijo('saludoMinimo'))];
   }
 }
 
@@ -271,24 +271,24 @@ if (puerta.ruta === 'sigue') {
   const enlaceCat = cwEnlaceCatalogo(c.panel);
   const enCurso = (Array.isArray(fichaAntes.carrito) && fichaAntes.carrito.length > 0) || fichaAntes.qrHastaMs > ahora;
   const ocasion = saluda || tipoDePlan === 'anuncio' || tipoDePlan === 'anuncio_meta' || tipoDePlan === 'imagen_piezas' || (tipoDePlan === 'modelo' && Array.isArray(nuevos.mostrados) && nuevos.mostrados.length > 0);
-  if (enlaceCat !== '' && !enCurso && fichaAntes.catalogoOfrecido !== true && ocasion && msgs.length === 1 && cwConBotonCatalogoConOpciones(msgs[0], enlaceCat, wlOpciones('botonDelCatalogo'))) nuevos.catalogoOfrecido = true;
+  if (enlaceCat !== '' && !enCurso && fichaAntes.catalogoOfrecido !== true && ocasion && msgs.length === 1 && cwConBotonCatalogoConOpciones(msgs[0], enlaceCat, vdOpciones('botonDelCatalogo'))) nuevos.catalogoOfrecido = true;
 }
 
 // La ficha: se escribe siempre (también cuando no sale nada), una vez por turno, y solo la de ESTE teléfono.
 const fichas = cnMapaDeFichas(true);
 if (fichas.sd) {
   const ficha = CN_TENANT.fichaVigente(cnFichaDe(fichas.mapa, from), ahora);
-  wlRecordarIds(ficha, [t.mensajeId]);
+  fvRecordarIds(ficha, [t.mensajeId]);
   ficha.ultimoMs = ahora;
   ficha.turnos = Math.min(ficha.turnos + 1, 100000);
   if (msgs.length) ficha.saludado = true;
   for (const k of Object.keys(nuevos)) ficha[k] = nuevos[k];
   fichas.mapa[from] = CN_TENANT.fichaVigente(ficha, ahora);
-  wlBarrer(fichas.mapa, ahora);
+  fvBarrer(fichas.mapa, ahora);
 }
 
 // LA PLANILLA DEL miniCRM (módulo `crm`): `guardarPlanilla` solo si hay id y hoja, no es el modo prueba, la puerta dejó seguir, la clave es válida, hay un mensaje y el plan es de CONVERSACIÓN (nunca «nada», un número de otro país, el comercio suspendido, el uso extendido ni un cliente bloqueado por Tomar).
-// El prospecto se arma con `wlProspectoCrm` (vocabulario cerrado: el texto libre del cliente no pasa). Sin id (vacío), el flujo ni consulta Google. 0 mensajes por conversación.
+// El prospecto se arma con `crmProspectoDeVenta` (vocabulario cerrado: el texto libre del cliente no pasa). Sin id (vacío), el flujo ni consulta Google. 0 mensajes por conversación.
 const planillaOk = String(cfg.planillaProspectosId || '').trim() !== '' && String(cfg.planillaProspectosHoja || '').trim() !== '';
 const guardarPlanilla = planillaOk && !prueba && puerta.ruta === 'sigue' && cnClaveValida(from) && msgs.length > 0
   && ['nada', 'fuera_de_pais', 'suspendido', 'uso_extendido', 'bloqueado'].indexOf(tipoDePlan) < 0;
@@ -296,7 +296,7 @@ let prospectoPlanilla = null;
 if (guardarPlanilla) {
   // LA PLANILLA NUNCA TUMBA LA ATENCIÓN: si calcular el prospecto lanzara por un dato inesperado, este turno igual responde y simplemente no se escribe en la hoja.
   try {
-    prospectoPlanilla = wlProspectoCrm({ from: from, tipo: tipoDePlan, plan: d, fichaAntes: fichaAntes, anuncio: t.anuncio === true, avisoSalio: salio === true, nombrePerfil: t.nombrePerfil, ahoraMs: ahora });
+    prospectoPlanilla = crmProspectoDeVenta({ from: from, tipo: tipoDePlan, plan: d, fichaAntes: fichaAntes, anuncio: t.anuncio === true, avisoSalio: salio === true, nombrePerfil: t.nombrePerfil, ahoraMs: ahora });
   } catch (e) { prospectoPlanilla = null; }
 }
 

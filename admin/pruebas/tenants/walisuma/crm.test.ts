@@ -385,7 +385,7 @@ describe('la planilla NUNCA tumba la atención: si calcular el prospecto lanza, 
     const js = String((n.parameters as J)['jsCode']);
     expect(js.includes(CIERRE)).toBe(true);
     // La declaración de más abajo pisa a la de la biblioteca (las declaraciones se elevan; gana la última): el cálculo del prospecto lanza.
-    (n.parameters as J)['jsCode'] = `${protegido ? js : js.replace(CIERRE, '} finally { }')}\nfunction wlProspectoCrm() { throw new Error('prospecto inesperado'); }`;
+    (n.parameters as J)['jsCode'] = `${protegido ? js : js.replace(CIERRE, '} finally { }')}\nfunction crmProspectoDeVenta() { throw new Error('prospecto inesperado'); }`;
     return f;
   };
   it('PROTEGIDO: el mensaje al cliente sale, no se escribe en Sheets y la rama de la planilla no corre', () => {

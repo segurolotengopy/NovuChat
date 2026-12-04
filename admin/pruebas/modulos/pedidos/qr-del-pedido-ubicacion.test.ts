@@ -47,7 +47,8 @@ describe('_pqrUbicacion: entrada, salida y casos negados', () => {
 });
 
 describe('Walisuma usa `_pqrUbicacion` y lo dice', () => {
-  const CARPETA = join(RAIZ_REPO, 'Flujos/clientes/walisuma/src');
+  // Desde la Etapa 7a (03/12/2026) el cableado vive en el módulo `venta-digital` (`piezas-de-venta.js`, `ficha.js`) y ya no en `walisuma/src`.
+  const CARPETA = join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital');
   const archivos = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? archivos(join(d, e.name)) : [join(d, e.name)]));
   const lineas = archivos(CARPETA).flatMap((f) => readFileSync(f, 'utf8').split('\n').map((l) => ({ f, l })));
   it('no queda `wlUbicacion` en su código', () => {
