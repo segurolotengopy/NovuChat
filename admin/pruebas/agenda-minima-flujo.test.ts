@@ -704,6 +704,9 @@ describe('Agenda mínima v0: el flujo, de punta a punta', () => {
       expect(t.aRecepcion[0]!.cuerpo).toMatch(/no aparece al releer/);
       expect(t.aRecepcion.filter((e) => /problema técnico|se ocupó/.test(e.cuerpo))).toHaveLength(0);
       expect(botonesDe(t.aPaciente(MAMA)[0]!)).toHaveLength(0);
+      const estado = (m.sd['agendaMinima'] as J)[MAMA] as J; // `estadoDe` vive en otro bloque describe
+      expect(estado['paso']).toBe('menu');
+      expect(estado['ultimaOferta']).toEqual([]);
     });
     it('un cruce REAL sigue diciendo «se ocupó justo ahora» y ofrece horarios', () => {
       const m = mundo({ eventos: [] });
