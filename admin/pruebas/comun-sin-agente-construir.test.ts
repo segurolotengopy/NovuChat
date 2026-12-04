@@ -66,6 +66,13 @@ describe('el armador genérico produce los JSON de Agenda mínima, byte por byte
       const propio = readFileSync(join(AGENDA, archivo), 'utf8').trimEnd();
       nodo.parameters.jsCode = `${nodo.parameters.jsCode.slice(0, nodo.parameters.jsCode.length - propio.length - 1)}${baja}\n\n${regla}${propio}\n`;
     };
+    // El TRATO de los textos fijos (04/12/2026): `core/texto/utilidades-de-texto.js` va incluido byte a byte DELANTE del código propio de «Config del negocio», «Comercio no operativo» y «Armar mensajes» (antes de la baja).
+    const utilidades = readFileSync(join(aqui, '../../Flujos/src/core/texto/utilidades-de-texto.js'), 'utf8').trimEnd();
+    for (const [nombre, archivo] of [['Config del negocio', 'config-del-negocio.js'], ['Comercio no operativo', 'comercio-no-operativo.js'], ['Armar mensajes', 'armar-mensajes.js']] as const) {
+      const nodo = flujo.nodes.find((n: { name: string }) => n.name === nombre) as { parameters: { jsCode: string } };
+      const propio = readFileSync(join(AGENDA, 'src/nodos', archivo), 'utf8').trimEnd();
+      nodo.parameters.jsCode = `${nodo.parameters.jsCode.slice(0, nodo.parameters.jsCode.length - propio.length - 1)}${utilidades}\n\n${propio}\n`;
+    }
     conBaja('Decidir turno', 'src/nodos/decidir-turno.js');
     // El aviso a recepción con el cliente (`core/conversacion/aviso-recepcion.js`, 22/11/2026) va incluido byte a byte DELANTE de la regla de identidad y del código propio de «Armar mensajes».
     const avisoRecepcion = readFileSync(join(aqui, '../../Flujos/src/core/conversacion/aviso-recepcion.js'), 'utf8').trimEnd();

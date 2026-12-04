@@ -177,7 +177,7 @@ if (codigo === 409) {
 // --- EL TRATO: solo 'tu' o 'usted'. Con usted, los textos que conservan el valor de RESPALDO (el comercio no escribió otro) pasan a usted, y la instrucción «Tutea…» del prompt (el respaldo o la de «Config base») se cambia; lo escrito en el panel no se toca.
 cfg.tratamientoClave = cfg.tratamientoClave === 'usted' ? 'usted' : 'tu';
 if (cfg.tratamientoClave === 'usted') {
-  if (/\btutea\b/i.test(cfg.tratamiento)) cfg.tratamiento = 'Trata siempre de usted a quien escribe (usted, le, su). Nunca tutees y nunca vosees.';
+  if (/\btutea\b/i.test(cfg.tratamiento)) cfg.tratamiento = 'Trata siempre de usted a quien nos habla (usted, le, su). Nunca tutees y nunca vosees.';
   for (const k of Object.keys(RESPALDO)) if (typeof RESPALDO[k] === 'string' && cfg[k] === RESPALDO[k]) cfg[k] = utAUsted(RESPALDO[k]);
 }
 
