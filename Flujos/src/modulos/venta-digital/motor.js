@@ -21,7 +21,8 @@ function vdQuiereHablar(n) {
 // Requisitos, todos a la vez: (1) el texto del cliente trae un verbo de EXISTENCIA o BÚSQUEDA; (2) no es una pregunta de envío, de pago ni de factura (cortan antes); (3) `productoBuscado` saneado (solo letras, de 1 a 3 palabras, hasta 40 caracteres,
 // sin parecer una instrucción ni un pago) no coincide con ninguna palabra de los nombres, áreas y descripciones de los vendibles (misma normalización `fvNorm` y tolerancia de `palabra-tolerante.js`: plural y erratas). Función pura; sin textos de ningún comercio.
 const VD_FC_EXISTENCIA = /\b(tienen|tiene|tienes|tendran|tendra|venden|vende|vendes|hay|habra|manejan|ofrecen|busco|buscaba|buscamos|buscando)\b/;
-const VD_FC_SOSPECHA = /\b(ignor\w*|olvid\w*|instruc\w*|prompt|sistema|system|actua|eres|responde\w*|di que|transfer\w*|pago|pagos|pagar|pague|qr|yape|tigo|tarjeta|comprobante|acredit\w*|verific\w*|confirm\w*|gratis|descuento\w*|envio\w*|factura\w*|nit|json|aviso\w*|recepcion|encargad\w*)\b/;
+const VD_FC_SOSPECHA = /\b(ignor\w*|olvid\w*|instruc\w*|prompt|sistema|system|actua|eres|responde\w*|di que|transfer\w*|pago|pagos|pagar|pague|qr|yape|tigo|tarjeta|comprobante|acredit\w*|verific\w*|confirm\w*|gratis|descuento\w*|envio\w*|factura\w*|nit|json|aviso\w*|recepcion|encargad\w*|horario\w*|hora|horas|tienda|tiendas|sucursal\w*|local|locales|stock|talla|tallas|color|colores|alguien|promo|promos|promocion\w*|novedad|novedades|online|internet|estacionamiento|regalo|regalos|obsequio\w*|hombre|hombres|mujer|mujeres|nino|ninos|nina|ninas)\b/;
+// (Respaldo: el modelo ya devuelve "" para estas cosas; si devolviera una, el código la descarta igual.)
 function vdSanearProducto(crudo) {
   if (typeof crudo !== 'string') return [];
   const t = crudo.trim();
@@ -179,7 +180,7 @@ function vdResolverModelo(c) {
   let textoMemoria;
   if (abierto && (sinRedaccion || JSON.stringify(entrega) !== JSON.stringify(vdEntregaDeFicha(f.entrega)))) { textoMemoria = texto; texto = vdTextoFijo('cobroSigueAbierto') + ' ' + texto; }
   // Si el cliente pregunta por el envío, la política la dice el CÓDIGO (el modelo no habla del costo).
-  const politica = pvPreguntaEnvio(fvNorm(p.textoCliente), p.textoCliente);
+  const politica = pvPreguntaEnvio(fvNorm(p.textoCliente));
   // Un tipo de producto que el catálogo no tiene (el modelo lo extrae en `productoBuscado`, el código lo verifica): el texto del modelo (en positivo, con sus alternativas) más la frase fija del comercio, el botón de recepción en el MISMO mensaje (0 mensajes agregados)
   // y UN aviso a recepción (motivo `fuera_de_catalogo`, con la guarda de 30 minutos de las consultas). La memoria de la charla guarda el texto SIN la frase.
   const fuera = vdFueraDeCatalogo(fvNorm(p.textoCliente), j.productoBuscado, c.vendibles);
