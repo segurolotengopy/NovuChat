@@ -679,6 +679,41 @@ describe('Agenda mínima v0: el flujo, de punta a punta', () => {
       expect(t.aRecepcion).toHaveLength(1);
       expect(t.aPaciente(MAMA)[0]!.payload['type']).toBe('interactive');
       expect(urlDe(t.aPaciente(MAMA)[0]!)).toContain(`wa.me/${REC}`);
+      // Causa real, no falsa: no se dice que el horario se ocupó.
+      expect(t.aPaciente(MAMA)).toHaveLength(1);
+      expect(t.aPaciente(MAMA)[0]!.cuerpo).toMatch(/problema técnico/);
+      expect(t.aPaciente(MAMA)[0]!.cuerpo).not.toMatch(/se ocupó/);
+      expect(t.aRecepcion[0]!.cuerpo).toMatch(/no se pudo releer el calendario/);
+    });
+    it('NIEGA: relectura limpia pero el evento creado no aparece: problema técnico, sin falsa causa, sin horarios, estado limpio', () => {
+      const m = mundo({ eventos: [] });
+      hastaPedirNombre(m);
+      m.calendario.despuesDeCrear = (c) => {
+        const i = c.findIndex((e) => e['id'] === 'ev-1');
+        if (i >= 0) c.splice(i, 1);
+      };
+      m.gemini.extraer = extraccion({ pacientes: ['Ana Pérez Gómez'] });
+      const t = m.turno(texto(MAMA, 'Ana Pérez Gómez'));
+      expect(textos(t)).not.toMatch(CONFIRMA);
+      expect(t.cierres).toHaveLength(0);
+      expect(t.aPaciente(MAMA)).toHaveLength(1);
+      expect(t.aPaciente(MAMA)[0]!.cuerpo).toMatch(/problema técnico/);
+      expect(t.aPaciente(MAMA)[0]!.cuerpo).not.toMatch(/se ocupó/);
+      expect(urlDe(t.aPaciente(MAMA)[0]!)).toContain(`wa.me/${REC}`);
+      // Aviso por la causa real; el segundo (ya existente) es porque el doble no encuentra el evento ausente para borrarlo.
+      expect(t.aRecepcion[0]!.cuerpo).toMatch(/no aparece al releer/);
+      expect(t.aRecepcion.filter((e) => /problema técnico|se ocupó/.test(e.cuerpo))).toHaveLength(0);
+      expect(botonesDe(t.aPaciente(MAMA)[0]!)).toHaveLength(0);
+    });
+    it('un cruce REAL sigue diciendo «se ocupó justo ahora» y ofrece horarios', () => {
+      const m = mundo({ eventos: [] });
+      hastaPedirNombre(m);
+      m.calendario.despuesDeCrear = (c) => { c.push(evento('rival-1', JUEVES, '14:00', '14:30', 'Otro paciente')); };
+      m.gemini.extraer = extraccion({ pacientes: ['Ana Pérez Gómez'] });
+      const t = m.turno(texto(MAMA, 'Ana Pérez Gómez'));
+      expect(t.enviados[0]!.cuerpo).toMatch(/se ocupó justo ahora/);
+      expect(t.enviados[0]!.cuerpo).not.toMatch(/problema técnico/);
+      expect(botonesDe(t.enviados[0]!)).toHaveLength(3);
     });
     it('si la cita cruzada NO se puede borrar, recepción lo sabe (quedaron dos eventos)', () => {
       const m = mundo({ eventos: [] });
