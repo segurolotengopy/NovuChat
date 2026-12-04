@@ -73,14 +73,17 @@ describe('3 · cero mensajes por conversación agregados o quitados', () => {
   it('cada turno de cada guion envía los mismos mensajes al cliente y los mismos avisos al comercio', () => {
     for (const [i, g] of AHORA.entries()) {
       const a = ANTES[i]!;
-      expect(g.turnos.map((t) => [t.mensajes.length, t.avisos.length]), g.guion).toEqual(a.turnos.map((t) => [t.mensajes.length, t.avisos.length]));
+      // Única diferencia DECLARADA (reclamo de Silvana, 04/12/2026): el turno 1 de `medios` («quiero una manta», un producto fuera del catálogo) suma UN aviso a recepción; los mensajes al cliente no cambian (el botón va en el mismo mensaje).
+      const esperado = a.turnos.map((t, k) => [t.mensajes.length, t.avisos.length + (g.guion === 'medios' && k === 0 ? 1 : 0)]);
+      expect(g.turnos.map((t) => [t.mensajes.length, t.avisos.length]), g.guion).toEqual(esperado);
     }
   });
 });
 
 describe('4 · P1: el comprobante que no coincide sigue IGUAL que hoy', () => {
   it('los planes de cada turno de cada guion son los mismos (pedir otro, y la encargada al tercer intento)', () => {
-    for (const [i, g] of AHORA.entries()) expect(g.planes, g.guion).toEqual(ANTES[i]!.planes);
+    // Única diferencia DECLARADA (reclamo de Silvana, 04/12/2026): el turno 1 de `medios` pasa de `modelo` a `derivar` (producto fuera del catálogo: texto del modelo, botón de recepción y aviso).
+    for (const [i, g] of AHORA.entries()) expect(g.planes, g.guion).toEqual(ANTES[i]!.planes.map((p, k) => (g.guion === 'medios' && k === 0 ? 'derivar' : p)));
     const g = AHORA.find((x) => x.guion === 'comprobante-por-corregir')!;
     expect(g.planes.filter((p) => p === 'comprobante_pedir').length).toBeGreaterThanOrEqual(2);
     expect(g.planes).toContain('derivar');

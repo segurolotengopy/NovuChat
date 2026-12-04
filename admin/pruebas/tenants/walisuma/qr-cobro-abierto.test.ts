@@ -63,7 +63,8 @@ describe('2 · el guion `qr-abierto-pide-envio`: ANTES y AHORA difieren SOLO en 
     for (const n of [3, 4, 5]) {
       const a = cuerpos(antes, n); const b = cuerpos(ahora, n);
       expect(b, `turno ${n}`).toHaveLength(1);
-      expect(b[0], `turno ${n}`).toBe(`${FRASE} ${a[0]}`);
+      // El ANTES agregaba «Sobre el envío…» aunque el cliente solo elegía el modo de entrega: cambio DECLARADO del reclamo de Silvana (04/12/2026), que el AHORA ya no agrega.
+      expect(b[0], `turno ${n}`).toBe(`${FRASE} ${String(a[0]).replace(/\n\nSobre el envío:[^]*$/, '')}`);
     }
   });
   it('la frase NO sale en los turnos sin cobro abierto (1 y 2)', () => {

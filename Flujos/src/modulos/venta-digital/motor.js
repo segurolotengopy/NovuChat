@@ -15,6 +15,50 @@ function vdQuiereHablar(n) {
   return /\b(hablar con (una |un )?(persona|humano|asesor|asesora|encargado|encargada|vendedor|vendedora|alguien|recepcion)|asesor|asesora|encargad[oa]|recepcion|atencion al cliente|que me llamen|llamenme|llamarme)\b/.test(String(n || ''));
 }
 
+// ¿El cliente PREGUNTA por un tipo de producto que el catálogo vivo no tiene («¿tienen abrigos?», «busco zapatos», «necesito celulares»)? Lo decide el CÓDIGO (el prompt no es una barrera: el modelo ofrece alternativas y olvida pasar con recepción).
+// `n` ya viene normalizado (`fvNorm`). Tras un verbo de pregunta o de búsqueda se lee la frase nominal: las palabras hasta la primera preposición («abrigos de alpaca» → «abrigos»; el material no cuenta), por segmentos separados con «y» u «o».
+// Un segmento SE NOMBRA en el catálogo si alguna de sus palabras coincide (con la tolerancia de `palabra-tolerante.js`: plural y erratas) con una palabra de los nombres, áreas o descripciones de los vendibles; ahí NO hay nada que hacer.
+// Es «fuera de catálogo» solo si hay al menos un segmento con contenido y NINGUNO se nombra en el catálogo. No dispara con palabras genéricas («algo para regalo», «un recuerdo»), con servicios o trámites («envío», «pago», «horario», «factura»),
+// con verbos («quiero pagar», «quiero hacer un pedido»), con un artículo definido o demostrativo («quiero el rojo», «¿tienen ese?»), ni con cifras. Función pura; sin texto de ningún comercio.
+const VD_FC_VERBO = /^(tienen|tiene|tienes|venden|vende|vendes|hay|manejan|ofrecen|busco|buscaba|buscamos|quiero|quisiera|queremos|necesito|necesitaba|necesitamos|interesa|interesan)$/;
+const VD_FC_CORTE = /^(de|del|en|para|con|sin|que|por|como|si|pero|a|al|desde|hasta|segun|entre|sobre|donde|cuando|porque|pues)$/;
+const VD_FC_JUNTA = /^(y|o|e|u|ni)$/;
+const VD_FC_DEFINIDO = /^(el|la|los|las|lo|ese|esa|esos|esas|este|esta|estos|estas|aquel|aquella|otro|otra|otros|otras|mas|mi|mis|su|sus|tu|tus|nuestro|nuestra)$/;
+// Palabras que no son el nombre de un producto: relleno, adjetivos, genéricos, servicios y trámites, colores, medidas, números, días y verbos usuales.
+const VD_FC_GENERICA = /^(unos|unas|algun|alguna|algunos|algunas|ningun|ninguna|ustedes|usted|aqui|alla|ahi|hoy|manana|ahora|ya|tambien|igual|entonces|favor|porfa|hola|buenas|buenos|dias|tardes|noches|gracias|alguien|nadie|algo|nada|todo|todos|toda|todas|cosa|cosas|mucho|mucha|muchos|muchas|poco|pocos|varios|varias|tanto|tantos|bien|bonito|bonita|bonitos|bonitas|lindo|linda|lindos|lindas|bueno|buena|buenas|hermoso|hermosa|hermosos|hermosas|barato|barata|baratos|baratas|economico|economica|economicos|economicas|caro|cara|caros|caras|nuevo|nueva|nuevos|nuevas|especial|especiales|diferente|diferentes|parecido|parecida|similar|similares|original|originales|tipico|tipica|tipicos|tipicas|regalo|regalos|recuerdo|recuerdos|souvenir|souvenirs|detalle|detalles|producto|productos|pieza|piezas|articulo|articulos|modelo|modelos|opcion|opciones|catalogo|catalogos|lista|listado|carta|foto|fotos|fotografia|fotografias|imagen|imagenes|video|videos|precio|precios|costo|costos|oferta|ofertas|descuento|descuentos|promocion|promociones|rebaja|rebajas|stock|existencia|existencias|disponible|disponibles|disponibilidad|informacion|info|ayuda|duda|dudas|consulta|consultas|pedido|pedidos|compra|compras|cotizacion|cotizaciones|atencion|asesor|asesora|asesoria|encargada|encargado|persona|envio|envios|delivery|flete|fletes|courier|encomienda|encomiendas|domicilio|entrega|entregas|pago|pagos|qr|tarjeta|tarjetas|efectivo|transferencia|transferencias|deposito|banco|cuenta|cuentas|factura|facturas|nit|garantia|garantias|devolucion|devoluciones|cambio|cambios|horario|horarios|hora|horas|abierto|abiertos|tienda|tiendas|local|locales|sucursal|sucursales|ubicacion|direccion|direcciones|pagina|web|instagram|facebook|tiktok|redes|whatsapp|numero|telefono|cantidad|cantidades|mayor|mayorista|mayoristas|medida|medidas|tamano|tamanos|talla|tallas|color|colores|rojo|roja|rojos|rojas|azul|azules|verde|verdes|negro|negra|negros|negras|blanco|blanca|blancos|blancas|amarillo|amarilla|gris|grises|marron|marrones|cafe|beige|rosado|rosada|morado|morada|naranja|dorado|dorada|plateado|plateada|grande|grandes|chico|chica|chicos|chicas|pequeno|pequena|pequenos|pequenas|mediano|mediana|medianos|medianas|largo|larga|largos|largas|corto|corta|cortos|cortas|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|docena|docenas|lunes|martes|miercoles|jueves|viernes|sabado|domingo|semana|semanas|dia|mes|meses|ver|veo|vea|verlo|verla|verlos|verlas|saber|sabe|hablar|habla|comprar|compro|pedir|pido|confirmar|confirmo|consultar|consulto|preguntar|pregunto|pagar|pago|cotizar|reservar|encargar|cambiar|devolver|recoger|retirar|enviar|mandar|probar|regalar|llevar|llevo|conocer|pasar|hacer|hago|tener|recibir|agendar|ordenar|solicitar|averiguar|mirar|revisar|cancelar|anular|elegir|escoger|agregar|sumar|anadir)$/;
+function vdFueraDeCatalogo(n, vendibles) {
+  const t = String(n || '');
+  if (t === '' || t.length > 160 || /\d/.test(t)) return false;
+  const vocab = [];
+  (Array.isArray(vendibles) ? vendibles : []).forEach((v) => {
+    if (!v || typeof v !== 'object') return;
+    ptPalabras(String(v.nombre || '') + ' ' + String(v.area || '') + ' ' + String(v.descripcion || '')).forEach((w) => { if (w.length >= 3 && vocab.indexOf(w) < 0) vocab.push(w); });
+  });
+  if (!vocab.length) return false;
+  const segmentos = [];
+  let cur = null;
+  let corte = false;
+  const cerrar = () => { if (cur && cur.length) segmentos.push(cur); cur = null; corte = false; };
+  for (const w of t.split(' ')) {
+    if (VD_FC_VERBO.test(w)) { cerrar(); cur = []; continue; }
+    if (cur === null) continue;
+    if (VD_FC_JUNTA.test(w)) { cerrar(); cur = []; continue; }
+    if (VD_FC_CORTE.test(w)) { corte = true; continue; }
+    if (corte) continue;
+    cur.push(w);
+  }
+  cerrar();
+  let sinNombre = 0;
+  for (const palabras of segmentos) {
+    if (VD_FC_DEFINIDO.test(palabras[0])) continue;
+    const contenido = palabras.filter((w) => w.length >= 4 && !VD_FC_GENERICA.test(w) && !/^(ver|hablar|comprar|pedir|confirmar|consultar|pagar|enviar|mandar|hacer|tener|recibir)\w*$/.test(w));
+    if (!contenido.length) continue;
+    if (contenido.some((w) => vocab.some((x) => ptCasiIgual(w, x)))) return false;
+    sinNombre++;
+  }
+  return sinNombre > 0;
+}
+
 // -----------------------------------------------------------------------------
 // El cuerpo de la llamada al modelo (Gemini, `generateContent`)
 // -----------------------------------------------------------------------------
@@ -143,7 +187,11 @@ function vdResolverModelo(c) {
   if (abierto && (sinRedaccion || JSON.stringify(entrega) !== JSON.stringify(vdEntregaDeFicha(f.entrega)))) { textoMemoria = texto; texto = vdTextoFijo('cobroSigueAbierto') + ' ' + texto; }
   // Si el cliente pregunta por el envío, la política la dice el CÓDIGO (el modelo no habla del costo).
   const politica = pvPreguntaEnvio(fvNorm(p.textoCliente));
-  return Object.assign(base, textoMemoria === undefined ? {} : { textoMemoria: textoMemoria }, { tipo: 'modelo', texto: texto, sinRedaccion: sinRedaccion, resumen: cambio && lineas.length ? vcResumen(lineas) : '', politicaEnvio: politica ? VD_ENVIO.textoPoliticaEnvio(pvUmbralBs(c.base)) : '', ubicacionTiendas: tdPreguntaUbicacion(fvNorm(p.textoCliente)) ? VD_TIENDAS.textoUbicacion(c.base, p.textoCliente, f.entrega.ciudad) : '', notaFactura: p.notaFactura === 'pedir' || p.notaFactura === 'al_confirmar' ? p.notaFactura : '' });
+  // Un tipo de producto que el catálogo no tiene (lo decidió «Decidir turno», `p.fueraDeCatalogo`): el texto del modelo (en positivo, con sus alternativas) más la frase fija del comercio, el botón de recepción en el MISMO mensaje (0 mensajes agregados)
+  // y UN aviso a recepción (motivo `fuera_de_catalogo`, con la guarda de 30 minutos de las consultas). La memoria de la charla guarda el texto SIN la frase.
+  const fuera = p.fueraDeCatalogo === true;
+  if (fuera) { if (textoMemoria === undefined) textoMemoria = texto; texto = texto + '\n\n' + vdFrase('fueraDeCatalogo'); }
+  return Object.assign(base, fuera ? { recepcion: true, aviso: vdAvisoConsulta(c, 'fuera_de_catalogo') } : {}, textoMemoria === undefined ? {} : { textoMemoria: textoMemoria }, { tipo: 'modelo', texto: texto, sinRedaccion: sinRedaccion, resumen: cambio && lineas.length ? vcResumen(lineas) : '', politicaEnvio: politica ? VD_ENVIO.textoPoliticaEnvio(pvUmbralBs(c.base)) : '', ubicacionTiendas: tdPreguntaUbicacion(fvNorm(p.textoCliente)) ? VD_TIENDAS.textoUbicacion(c.base, p.textoCliente, f.entrega.ciudad) : '', notaFactura: p.notaFactura === 'pedir' || p.notaFactura === 'al_confirmar' ? p.notaFactura : '' });
 }
 // La decisión del turno. `c` viene de `vdContexto()` (+ `modeloResp` y `cancelo`, que completa cada nodo). Devuelve { tipo, ... } con `aviso` (o null) y, cuando cambia la ficha, `patch`.
 function vdResolver(c) {
