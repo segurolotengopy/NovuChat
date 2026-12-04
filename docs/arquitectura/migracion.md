@@ -10,7 +10,7 @@ estado `mudado`. Una mudanza **nunca publica**: mueve la carpeta con `git mv` y 
 | agendamiento-seguimientos.json | . | barrido | ninguno | M1 M2 M7 | por asignar (Principal) | pendiente | c039d03f-88791851-87075e25-fc074372-5d27322f-3c23c47c-643a7f60-2d6abeb7 |
 | agendamiento-senas-vencidas.json | . | barrido | ninguno | M1 M2 M7 | por asignar (Principal) | pendiente | 1806d41f-c793a4d9-30686e10-c5517a52-1a6380b3-9fba0385-1bd22676-8f7989d2 |
 | bellido-agendamiento.json | . | congelado | ninguno | M1 M2 M6 | por asignar (Principal) | pendiente | 05e58c86-ddefe2ef-28566b47-6bb14958-5d46c651-97dd4cd9-661d7fb5-9bd91cad |
-| demo-a-agendamiento.json | clientes/demo-a | demo | ensamblador | M6 (excepciones declaradas) | Rearquitectura | mudado | 991ca858-d5e8159a-1a1b9d0b-5bec4d63-9dfeadca-36e13888-6af5d002-cbd317eb |
+| demo-a-agendamiento.json | clientes/demo-a | demo | ensamblador | M6 (excepciones declaradas) | Rearquitectura | mudado | 5ed511d8-71895c25-c827236f-a8e88c08-fde59a4a-e22c5b65-09c7a7d1-abc78409 |
 | ceami-demo.json | clientes/ceami-demo | demo | ensamblador | ninguno (generado desde el lienzo del Demo B, B3a) | por asignar (Principal) | pendiente | 1c9219a9-6413c6e3-3098ce2a-743c56b6-ca4d9c94-809d81a1-06d87662-7d29fb1f |
 | demo-a-recordatorios.json | . | demo | ensamblador | M1 | por asignar (Principal) | pendiente | 7d06ea44-1c362f84-bae2afe3-e7a2a521-b2c865cc-a3736245-ae83472d-22988404 |
 | demo-b-venta-cobro.json | clientes/demo-b | demo | ensamblador | M6 (excepciones declaradas) | Rearquitectura | mudado | f864503e-ab79a8b8-b541336e-44f2c326-b9543a4a-0a5fd64d-3b065157-4b2c4f25 |
@@ -21,14 +21,14 @@ estado `mudado`. Una mudanza **nunca publica**: mueve la carpeta con `git mv` y 
 | vigilancia-numero-demos.json | . | barrido | ensamblador | M1 | por asignar (Principal) | pendiente | 61960cd3-54681464-e3f0231d-d5500e9a-4958ae84-8038d63c-81b5ed09-6f51c6e4 |
 | qtaco-redireccion.qtaco.json | clientes/qtaco-redireccion | vivo | construir.mjs | M4 (excepción declarada) | Rearquitectura | mudado | fc15d011-187bf6ca-061f3cf1-bff34e5e-bc264f32-1386e9c9-a727f0d8-71cae22d |
 | qtaco-redireccion.qtaco-ruta-nueva.json | clientes/qtaco-redireccion | sin publicar | construir.mjs | M4 (excepción declarada) | Rearquitectura | mudado | f3765615-bf165adb-f4a40bf9-dd4a6f3b-e95d6594-45ddfb9d-7aad41ae-9699709a |
-| agenda-minima.v0.json | clientes/agenda-minima | vivo | construir.mjs | M4 M5 M6 (excepciones declaradas) | Rearquitectura | mudado | b9ced770-ada5a61b-2b11da13-694bc0c9-37d5bcf5-bdf3c960-ff110f42-24e202cd |
+| agenda-minima.v0.json | clientes/agenda-minima | vivo | construir.mjs | M4 M5 M6 (excepciones declaradas) | Rearquitectura | mudado | 377b33c4-26429261-5fee30b9-6eb109d4-8f9c4db3-30e98478-e9134946-08337e4c |
 | captacion-minima.novuchat.json | experimental/captacion-minima | congelado | construir.mjs | M1 M4 M5 M6 | por asignar (Principal) | pendiente | 19858c0a-750c8181-c4b7dd1d-1f8c84a0-1eb1993e-c9d491c3-555f166b-a7c44c80 |
 | casa-bermejo.json | clientes/casa-bermejo | sin publicar | construir.mjs | M4 M5 (excepción declarada) | por asignar (Principal) | mudado | fe9d25e3-2cbd305b-de80af93-68a62080-34a987f5-8e83b845-892bc6f8-90effc4d |
 | chat-novuchat.novuchat.json | clientes/novuchat | vivo | construir.mjs | M4 M6 (excepción declarada) | Rearquitectura | mudado | d6011c8c-eeccf13c-91e1766e-b7e383e6-f22873a8-2c4a0f4b-d40a5f82-e8066987 |
 | recordatorio-bellido.v1.json | experimental/recordatorio-bellido | demo | ninguno | M1 M2 M7 | por asignar (Principal) | pendiente | 64289535-4c20a3b1-19b0ab05-b8f97460-a209e62a-b87b132a-ae0d06ff-3c9bb15a |
 | venta-minima.qtaco-3727.json | clientes/venta-minima | sin publicar | construir.mjs | M4 M5 M6 (excepciones declaradas) | Rearquitectura | mudado | 9a21d907-01356921-c6e4492a-9c3766bc-b33167ed-f2743fe5-5e13433c-cdf7e67a |
 | venta-minima.qtaco.json | clientes/venta-minima | vivo | construir.mjs | M4 M5 M6 (excepciones declaradas) | Rearquitectura | mudado | 8576bae6-492dd685-539679b0-05b4ac37-99949323-4d1b8174-ec4e145f-9c1a2d20 |
-| walisuma.json | clientes/walisuma | sin publicar | construir.mjs | M4 M5 (excepción declarada) | Rearquitectura | mudado | 46dc4ccc-596164e5-8c151afc-22217d14-446cbf47-34b79792-37b9bbbe-dc113f99 |
+| walisuma.json | clientes/walisuma | sin publicar | construir.mjs | M4 M5 (excepción declarada) | Rearquitectura | mudado | 4c8f16e9-e56c2788-de85fa5b-f731440c-e39824e5-d01a552a-53c29803-b65b37f5 |
 
 ## Cómo se lee
 

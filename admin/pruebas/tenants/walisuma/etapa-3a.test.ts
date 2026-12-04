@@ -32,7 +32,7 @@ function cargar<T>(rutas: string[], nombres: string[], base: Record<string, stri
 }
 const MENSAJES = 'Flujos/src/core/sin-agente/mensajes.js';
 const BOTON = ['Flujos/src/core/sin-agente/mensajes.js', 'Flujos/src/modulos/catalogo-web/boton-del-catalogo.js', 'Flujos/src/modulos/catalogo-web/boton-del-catalogo-opciones.js'];
-const WL = ['Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/core/texto/niega-ia-normalizado.js', 'Flujos/src/core/texto/niega-ia-implicita.js', 'Flujos/src/core/texto/seguro.js', 'Flujos/src/core/conversacion/derivacion-texto.js', 'Flujos/src/modulos/pedidos/qr-del-pedido.js', 'Flujos/src/modulos/pedidos/tiendas.js', 'Flujos/src/modulos/pedidos/entrega.js', 'Flujos/src/modulos/pedidos/envio.js', 'Flujos/src/modulos/pedidos/intencion-de-pedido.js', 'Flujos/src/modulos/pedidos/factura.js', 'Flujos/src/modulos/pedidos/comprobante-diferencias-opciones.js', 'Flujos/src/modulos/pedidos/pedido-de-venta.js', 'Flujos/src/modulos/pedidos/aviso-del-pedido.js', 'Flujos/src/modulos/cobros/panel-de-cobro-y-comprobante.js', 'Flujos/src/modulos/crm/prospecto-de-venta.js', 'Flujos/src/core/sin-agente/ficha-venta.js', 'Flujos/src/modulos/venta-digital/ficha.js', 'Flujos/src/modulos/venta-digital/motor.js', 'Flujos/clientes/walisuma/src/lib/wl.js'];
+const WL = ['Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/core/texto/niega-ia-normalizado.js', 'Flujos/src/core/texto/niega-ia-implicita.js', 'Flujos/src/core/texto/seguro.js', 'Flujos/src/core/conversacion/derivacion-texto.js', 'Flujos/src/modulos/pedidos/qr-del-pedido.js', 'Flujos/src/modulos/pedidos/tiendas.js', 'Flujos/src/modulos/pedidos/entrega.js', 'Flujos/src/modulos/pedidos/envio.js', 'Flujos/src/modulos/pedidos/intencion-de-pedido.js', 'Flujos/src/modulos/pedidos/factura.js', 'Flujos/src/modulos/pedidos/comprobante-diferencias-opciones.js', 'Flujos/src/modulos/pedidos/pedido-de-venta.js', 'Flujos/src/modulos/pedidos/aviso-del-pedido.js', 'Flujos/src/modulos/cobros/panel-de-cobro-y-comprobante.js', 'Flujos/src/modulos/crm/prospecto-de-venta.js', 'Flujos/src/core/sin-agente/ficha-venta.js', 'Flujos/src/modulos/venta-digital/ficha.js', 'Flujos/src/modulos/venta-digital/motor.js', 'Flujos/src/modulos/venta-digital/texto-de-venta.js', 'Flujos/src/modulos/venta-digital/piezas-de-venta.js'];
 const opciones = (): { botonDelCatalogo: J; intencionDeCatalogo: J } => JSON.parse(configBaseDeLosDatos()['opcionesComunes'] as string);
 
 // ------------------------------------------------------------------------------------------------ 1. NIEGA_IA
@@ -44,20 +44,20 @@ describe('punto 1 · la red NIEGA_IA de Walisuma es la pieza común de core', ()
     expect(antes.length).toBeGreaterThan(500);
     expect(core).toBe(antes);
   });
-  it('NEGADO: `wl.js` ya no declara su propia copia, y el flujo armado incluye la pieza de core una sola vez por nodo', () => {
-    const wl = readFileSync(`${RAIZ_REPO}/Flujos/clientes/walisuma/src/lib/wl.js`, 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  it('NEGADO: `texto-de-venta.js` no declara su propia copia, y el flujo armado incluye la pieza de core una sola vez por nodo', () => {
+    const wl = readFileSync(`${RAIZ_REPO}/Flujos/src/modulos/venta-digital/texto-de-venta.js`, 'utf8').replace(/^\s*\/\/.*$/gm, '');
     expect(wl).not.toMatch(/\bWL_NIEGA_IA\b\s*=/);
-    expect(wl).toMatch(/NIEGA_IA_NORMALIZADO\.test\(wlNorm\(t\)\)/);
+    expect(wl).toMatch(/NIEGA_IA_NORMALIZADO\.test\(fvNorm\(t\)\)/);
     for (const f of [PRODUCCION, PRUEBA]) for (const n of f.nodes) {
       const c = String((n.parameters as J)['jsCode'] ?? '');
-      if (c.includes('function wlSeguro(')) expect((c.match(/^const NIEGA_IA_NORMALIZADO = /gm) ?? []).length, n.name).toBe(1);
+      if (c.includes('function vdSeguro(')) expect((c.match(/^const NIEGA_IA_NORMALIZADO = /gm) ?? []).length, n.name).toBe(1);
     }
   });
-  it('`wlSeguro` hace lo mismo que antes: una negación y una frase limpia dan lo que daban', () => {
-    const { wlSeguro } = cargar<{ wlSeguro: (t: string) => string }>(WL, ['wlSeguro']);
+  it('`vdSeguro` hace lo mismo que antes: una negación y una frase limpia dan lo que daban', () => {
+    const { vdSeguro } = cargar<{ vdSeguro: (t: string) => string }>(WL, ['vdSeguro']);
     const minimo = (JSON.parse(configBaseDeLosDatos()['textos'] as string) as J)['saludoMinimo'] as string;
-    for (const t of ['No soy una IA, soy una persona real.', 'Aquí estoy, un humano de verdad.', 'No es un bot, es equipo humano.']) expect(wlSeguro(t), t).toBe(minimo);
-    for (const t of ['Con gusto le muestro el catálogo.', 'Soy el asistente virtual de Walisuma.']) expect(wlSeguro(t), t).toBe(t);
+    for (const t of ['No soy una IA, soy una persona real.', 'Aquí estoy, un humano de verdad.', 'No es un bot, es equipo humano.']) expect(vdSeguro(t), t).toBe(minimo);
+    for (const t of ['Con gusto le muestro el catálogo.', 'Soy el asistente virtual de Walisuma.']) expect(vdSeguro(t), t).toBe(t);
   });
 });
 
@@ -151,13 +151,13 @@ describe('punto 4 · el botón del catálogo con las opciones de Walisuma es el 
 // ------------------------------------------------------------------------------------------------ 5. intención de catálogo
 describe('punto 5 · la intención de catálogo estrecha es la de antes', () => {
   const antes = cargar<{ wlPideCatalogo: (n: unknown) => boolean }>([], ['wlPideCatalogo'], null, funcionDeAntes(CODIGO_DECIDIR_ANTES, 'wlPideCatalogo'));
-  const ahora = cargar<{ icPideCatalogoConOpciones: (n: unknown, o: unknown) => boolean; wlNorm: (t: unknown) => string }>(
-    ['Flujos/src/core/sin-agente/mensajes.js', 'Flujos/src/modulos/productos/lista-de-catalogo.js', 'Flujos/src/modulos/productos/intencion-de-catalogo.js', 'Flujos/src/modulos/productos/intencion-de-catalogo-opciones.js', ...WL], ['icPideCatalogoConOpciones', 'wlNorm']);
-  /** Todo texto entre comillas de las pruebas de catálogo de Walisuma y de la pieza, normalizado como lo hace `wlNorm` antes de llamar. */
+  const ahora = cargar<{ icPideCatalogoConOpciones: (n: unknown, o: unknown) => boolean; fvNorm: (t: unknown) => string }>(
+    ['Flujos/src/core/sin-agente/mensajes.js', 'Flujos/src/modulos/productos/lista-de-catalogo.js', 'Flujos/src/modulos/productos/intencion-de-catalogo.js', 'Flujos/src/modulos/productos/intencion-de-catalogo-opciones.js', ...WL], ['icPideCatalogoConOpciones', 'fvNorm']);
+  /** Todo texto entre comillas de las pruebas de catálogo de Walisuma y de la pieza, normalizado como lo hace `fvNorm` antes de llamar. */
   const corpus = (): string[] => {
     const fuentes = ['admin/pruebas/tenants/walisuma/catalogo-web.test.ts', 'admin/pruebas/tenants/walisuma/catalogo.test.ts', 'admin/pruebas/modulos/productos/intencion-de-catalogo.test.ts'].map((f) => readFileSync(`${RAIZ_REPO}/${f}`, 'utf8')).join('\n');
     const t = new Set<string>(['', 'catalogo', 'fotos', 'quiero ver el catalogo', 'me mandas fotos por favor', 'tienen catalogo', 'ya vi el catalogo', 'no quiero fotos', 'catalogo 2', 'ver fotos de las bufandas y los ponchos de la tienda']);
-    for (const m of fuentes.matchAll(/'((?:[^'\\\n]|\\.){2,200})'/g)) t.add(ahora.wlNorm((m[1] as string).replace(/\\(.)/g, '$1')));
+    for (const m of fuentes.matchAll(/'((?:[^'\\\n]|\\.){2,200})'/g)) t.add(ahora.fvNorm((m[1] as string).replace(/\\(.)/g, '$1')));
     return [...t];
   };
   it('con la opción de los DATOS de Walisuma, la respuesta es la de la función de antes en cada caso del corpus', () => {
@@ -172,9 +172,9 @@ describe('punto 5 · la intención de catálogo estrecha es la de antes', () => 
 });
 
 // ------------------------------------------------------------------------------------------------ 6. opcionesComunes
-describe('punto 6 · `opcionesComunes` se lee con `wlOpciones`, que lanza si falta algo', () => {
+describe('punto 6 · `opcionesComunes` se lee con `vdOpciones`, que lanza si falta algo', () => {
   const base = (cambio: (d: J) => void): Record<string, string> => { const d = JSON.parse(configBaseDeLosDatos()['opcionesComunes'] as string) as J; cambio(d); return { ...configBaseDeLosDatos(), opcionesComunes: JSON.stringify(d) }; };
-  const leer = (b: Record<string, string> | null, pieza: string): unknown => cargar<{ wlOpciones: (p: string) => unknown }>(WL, ['wlOpciones'], b).wlOpciones(pieza);
+  const leer = (b: Record<string, string> | null, pieza: string): unknown => cargar<{ vdOpciones: (p: string) => unknown }>(WL, ['vdOpciones'], b).vdOpciones(pieza);
   it('con los datos de Walisuma devuelve las opciones declaradas', () => {
     expect(leer(configBaseDeLosDatos(), 'botonDelCatalogo')).toEqual({ soloTexto: true, sinAcortar: true });
     expect(leer(configBaseDeLosDatos(), 'intencionDeCatalogo')).toEqual({ estrecha: true });
@@ -199,18 +199,18 @@ describe('punto 6 · `opcionesComunes` se lee con `wlOpciones`, que lanza si fal
     expect(() => leer(configBaseDeLosDatos(), 'otraPieza')).toThrow(/Pieza común desconocida/);
     expect(() => leer(configBaseDeLosDatos(), 'constructor')).toThrow(/Pieza común desconocida/);
   });
-  it('el código de los nodos lee las opciones por `wlOpciones` y no escribe ninguna opción a mano', () => {
+  it('el código de los nodos lee las opciones por `vdOpciones` y no escribe ninguna opción a mano', () => {
     const src = ['nodos/decidir-turno.js', 'nodos/armar-mensajes.js'].map((f) => readFileSync(`${RAIZ_REPO}/Flujos/clientes/walisuma/src/${f}`, 'utf8')).join('\n');
-    expect(src).toMatch(/cwConBotonCatalogoConOpciones\(msgs\[0\], enlaceCat, wlOpciones\('botonDelCatalogo'\)\)/);
-    expect(src).toMatch(/icPideCatalogoConOpciones\(n, wlOpciones\('intencionDeCatalogo'\)\)/);
+    expect(src).toMatch(/cwConBotonCatalogoConOpciones\(msgs\[0\], enlaceCat, vdOpciones\('botonDelCatalogo'\)\)/);
+    expect(src).toMatch(/icPideCatalogoConOpciones\(n, vdOpciones\('intencionDeCatalogo'\)\)/);
     expect(src).not.toMatch(/soloTexto\s*:|sinAcortar\s*:|estrecha\s*:/);
   });
 });
 
 // ------------------------------------------------------------------------------------------------ 7. motivos del aviso
-describe('punto 7 · `wlAvisoConsulta` lee el motivo con `wlCampo` y falla si falta', () => {
+describe('punto 7 · `vdAvisoConsulta` lee el motivo con `vdCampo` y falla si falta', () => {
   const ctx = { ficha: { avisoConsultaMs: 0 }, ahora: 1_000_000, plan: { textoCliente: 'hola' } };
-  const aviso = (b: Record<string, string>, clave: string): J => cargar<{ wlAvisoConsulta: (c: unknown, k: string) => J }>([...WL, 'Flujos/clientes/walisuma/src/lib/wl-venta.js'], ['wlAvisoConsulta'], b).wlAvisoConsulta(ctx, clave);
+  const aviso = (b: Record<string, string>, clave: string): J => cargar<{ vdAvisoConsulta: (c: unknown, k: string) => J }>(WL, ['vdAvisoConsulta'], b).vdAvisoConsulta(ctx, clave);
   it('cada clave de los datos da su motivo', () => {
     const motivos = JSON.parse(configBaseDeLosDatos()['motivosAviso'] as string) as Record<string, string>;
     expect(Object.keys(motivos).length).toBeGreaterThan(10);
@@ -224,11 +224,11 @@ describe('punto 7 · `wlAvisoConsulta` lee el motivo con `wlCampo` y falla si fa
     expect(() => aviso({ ...configBaseDeLosDatos(), motivosAviso: JSON.stringify({ ...motivos, quiere_hablar: '  ' }) }, 'quiere_hablar')).toThrow(/Falta «motivosAviso\.quiere_hablar»/);
   });
   it('todo motivo con el que el código arma un aviso está en los datos (si no, el flujo lanzaría en producción)', () => {
-    const src = ['lib/wl-venta.js', 'nodos/decidir-turno.js', 'nodos/armar-avisos.js'].map((f) => readFileSync(`${RAIZ_REPO}/Flujos/clientes/walisuma/src/${f}`, 'utf8')).join('\n');
+    const src = ['Flujos/src/modulos/venta-digital/motor.js', 'Flujos/src/modulos/venta-digital/texto-de-venta.js', 'Flujos/clientes/walisuma/src/nodos/decidir-turno.js', 'Flujos/clientes/walisuma/src/nodos/armar-avisos.js'].map((f) => readFileSync(`${RAIZ_REPO}/${f}`, 'utf8')).join('\n');
     const usados = new Set<string>();
-    for (const m of src.matchAll(/wlDerivar\(c, '(\w+)'\)|wlAvisoConsulta\(c, '(\w+)'\)|tipo: 'derivar', motivo: '(\w+)'/g)) usados.add((m[1] ?? m[2] ?? m[3]) as string);
+    for (const m of src.matchAll(/vdDerivar\(c, '(\w+)'\)|vdAvisoConsulta\(c, '(\w+)'\)|tipo: 'derivar', motivo: '(\w+)'/g)) usados.add((m[1] ?? m[2] ?? m[3]) as string);
     const motivos = JSON.parse(configBaseDeLosDatos()['motivosAviso'] as string) as Record<string, string>;
-    // Los motivos que nunca pasan por `wlAvisoConsulta`: `no_cancelo` va con `aviso: null`.
+    // Los motivos que nunca pasan por `vdAvisoConsulta`: `no_cancelo` va con `aviso: null`.
     for (const u of usados) if (u !== 'no_cancelo') expect(Object.keys(motivos), u).toContain(u);
   });
 });

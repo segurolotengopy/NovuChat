@@ -24,7 +24,9 @@ const aqui = dirname(fileURLToPath(import.meta.url));
 const CARPETA = join(aqui, '../../Flujos/clientes/novuchat');
 const DATOS_DIR = join(aqui, '../scripts/datos/chat-novuchat');
 const HERRAMIENTA = join(aqui, '../../Flujos/clientes/agenda-minima/herramientas/flujo-de-prueba.mjs');
-const DEMO_A = join(aqui, '../../Flujos/clientes/demo-a/demo-a-agendamiento.json');
+// El flujo VIVO del Demo A tiene el WhatsApp Trigger (la herramienta lo reutiliza tal cual). El JSON versionado desde el 03/12/2026 entra por el receptor (sin Trigger) y
+// todavía no está publicado: el vivo de referencia es la copia congelada de `main` previa a la entrada por el receptor (con su Trigger).
+const DEMO_A = join(aqui, 'fixtures/demo-a-agendamiento.main-congelado-2026-12-03.json');
 const ENSAYO = join(CARPETA, 'chat-novuchat.ensayo-demo-a.json');
 const ejecutar = promisify(execFile);
 

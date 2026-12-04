@@ -44,6 +44,7 @@
  */
 import { quitarIndicador } from '../../Flujos/src/core/indicador/indicador-escritura.mjs';
 import { quitarRafaga } from '../../Flujos/src/core/rafaga/rafaga.mjs';
+import { quitarReceptor } from '../../Flujos/src/core/receptor/receptor.mjs';
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -81,6 +82,15 @@ quitarRafaga(demoA);
   if (agente) agente.parameters['text'] = String(agente.parameters['text']).replace("{{ $json.textoDelTurno || ($('Agrupar ráfaga').isExecuted ? $('Agrupar ráfaga').first().json.textoDelTurno : '') || $json.userInput }}", '{{ $json.userInput }}');
   const retomar = demoA.nodes.find((n) => n.name === 'Retomar respuesta');
   if (retomar) retomar.parameters['jsCode'] = String(retomar.parameters['jsCode']).replace(/\/\/ Si «Agrupar ráfaga» unió[^\n]*\n\/\/ [^\n]*\n\/\/ [^\n]*\n/, '').replace(/try \{\n  const agrupado[\s\S]*?\} catch \(e\) \{ \/\* sin la pieza[^\n]*\n/, '');
+}
+// Entrada por el receptor (03/12/2026): el Demo A versionado deja su WhatsApp Trigger y entra por «Entrega del receptor» (6 nodos + el adaptador «Evento del receptor»),
+// sin publicar. Bellido A está congelado y conserva su WhatsApp Trigger: se quita la entrada del receptor del Demo A y se repone el Trigger literal, con su conexión,
+// igual que el indicador y la ráfaga arriba.
+{
+  const manifiesto = JSON.parse(readFileSync(join(aqui, '../../Flujos/manifiestos/clientes/demo-a/demo-a-agendamiento.json'), 'utf8')) as { receptor: Record<string, string> };
+  quitarReceptor(demoA, manifiesto.receptor);
+  demoA.nodes.unshift({ id: 'trigger-whatsapp', name: 'WhatsApp Trigger', type: 'n8n-nodes-base.whatsAppTrigger', typeVersion: 1, position: [-300, 300], parameters: { updates: ['messages'] } });
+  demoA.connections['WhatsApp Trigger'] = { main: [[{ node: '¿Es un mensaje?', type: 'main', index: 0 }]] };
 }
 // La rama del guardado de la imagen SALIENTE del asistente (16/11/2026, bloque 2a) es del Demo A: el flujo A de Bellido está descartado desde el 01/10 (corre
 // Agenda mínima, que no manda QR) y Andres ordenó no tocarlo, así que NO la lleva. Se la quita del Demo A antes de compararlos, con su empalme al reporte del QR.

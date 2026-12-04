@@ -244,3 +244,20 @@ Cierra el hallazgo del 01/12/2026 (Etapa 4, punto 3), decidido por Andres por bo
 **Límite conocido (reportado, no tocado).** Si el modelo desobedece y nombra el QR, el filtro lo rechaza y sale la frase más el respaldo genérico, que sigue sin pedir la dato que falta (el texto de respaldo que elige `wlResolverModelo` es el genérico del catálogo; ya anotado en la Etapa 4, punto 11).
 
 **0 mensajes por conversación agregados o quitados:** la frase va en el mismo mensaje (lo prueba `qr-cobro-abierto.test.ts` y el comparador de paridad). El tope de `walisuma` en `codigo-propio.json` queda en 841 (las líneas medidas no cambian). **No requiere etiqueta** (solo cambian flujos, datos, pruebas y documentación).
+
+### 7a: librería y fin de los nombres de transición (03/12/2026)
+
+Primera de tres partes de la Etapa 7 (7a librería, 7b nodos al módulo y cierre, 7c plantilla base común). Lo que no está en esta lista no bloquea este PR: los nodos NO se mudan, el dato `identidad` NO entra y la plantilla NO se mueve.
+
+**Meta cerrada.**
+1. Se borran `wl.js` y `wl-venta.js` del tenant. Nacen `texto-de-venta.js` (el texto seguro, la derivación, el enmascarado y la revisión de la redacción del modelo) y `piezas-de-venta.js` (las fábricas `VD_TIENDAS`, `VD_ENTREGA`, `VD_ENVIO`, `VD_PEDIDO`, `VD_FACTURA` y `VD_COMPROBANTE`, y lo que enciende cada pieza común con los datos del comercio), con los cuerpos de las funciones idénticos a los originales.
+2. Se borran los 22 nombres de transición y los 45 alias: quien los llamaba (`motor.js`, `ficha.js` y los tres nodos) llama directo a la pieza común (`pe*`, `pnl*`, `ped*`, `pv*`, `ip*`, `pf*`, `td*`, `crm*`, `ct*`, `cm*`) o a un método de `VD_*`.
+3. Ningún `\bwl[A-Z]`, `WL_` ni `@@wl-` en el código ni en los JSON de `Flujos/` (`etapa-7.test.ts`, con su negada). La marca del enmascarado pasa a `@@vd-enmascarar@@` y el manifiesto apunta a `vdResolver`.
+4. Lo que era del tenant pasa a dato: el modelo se lee de `base.modelo` («Decidir turno» lanza `Falta «modelo» en «Config base»` si falta); el prefijo del código de pedido (enmascarado y frase «Pedido confirmado») sale de `codigosDelPedido.prefijo`; y el dato nuevo `redaccion` (700 caracteres, 4 oraciones y la palabra «billetera») va al final de `datosDelTenant`, se valida y falla en voz alta (`vdRedaccionDelComercio`). La detección de riesgo es la de core (`ctSinRiesgo`).
+5. La paridad da 0 diferencias nuevas: `DIFERENCIAS_DECLARADAS` no cambia (solo `redaccion` se suma a `CLAVES_DE_LA_ETAPA`) y el cuerpo de la llamada al modelo es idéntico byte a byte.
+6. Solo cambian `walisuma.json` (75 nodos) y `walisuma.prueba.json` (69). Casa Bermejo y `Flujos/src/core` no cambian (`git diff` vacío); los demás `construir.mjs --verificar` y `ensamblar-flujo.mjs verificar` siguen limpios.
+7. El tope de `walisuma` en `codigo-propio.json` baja de 841 a 589 líneas (quedan solo los tres nodos); conserva su `declaracion` hasta la 7b.
+
+**Pendientes reportados, no tocados.** Enmascarar «billetera» sería de `filtro-redaccion-opciones.js` (core): se reporta a su dueña. Casa Bermejo tiene sus equivalentes en `bm-venta.js` y no migra aquí. Sigue pendiente el renombre de `apPlantillaAviso`. El `'wal'` literal de la plantilla queda hasta la 7c.
+
+**0 cambios de conducta y 0 mensajes por conversación agregados o quitados.** Pasa por el agente `seguridad`, porque mueve el enmascarado de NIT/CI y la identidad. **No requiere etiqueta** (solo cambian flujos, datos, pruebas y documentación).
