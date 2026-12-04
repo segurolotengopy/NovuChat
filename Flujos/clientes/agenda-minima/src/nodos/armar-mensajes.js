@@ -518,18 +518,9 @@ switch (plan) {
   }
 
   case 'cruce': {
-    // El candado deshizo la cita propia: se dice y se ofrece de nuevo con lo que se ve ahora.
-    // Sin cruce real (la relectura fallo o el evento creado no aparecio) no se sabe por que no se pudo: no se dice que el horario se ocupo.
-    const cruceReal = Array.isArray(base.cruzaCon) && base.cruzaCon.length > 0;
-    if (base.sinComprobar && !cruceReal) {
-      ofertaNoMostrada = true; // los huecos que calculo el candado no se muestran: el estado no queda «ofreciendo_huecos»
-      const causa = (errores || []).filter((x) => /releer el calendario|no aparece al releer/.test(String(x)))[0] || 'no se pudo comprobar la cita despues de crearla';
-      transferir('la cita se deshizo porque no se pudo comprobar en el calendario (' + causa + ')',
-        'Tuve un problema técnico y tu cita quedó sin agendar. Escríbele directo a recepción tocando el botón.');
-      break;
-    }
-    const o = base.oferta || { huecos: [] };
-    o.aviso = 'cruce';
+    // El candado deshizo la cita propia: con cruce real se ofrece de nuevo; sin el (relectura fallida o evento no visible) no se sabe por que y no se dice «se ocupo».
+    if (base.sinComprobar && !(base.cruzaCon || []).length) { ofertaNoMostrada = true; transferir('la cita se deshizo porque no se pudo comprobar en el calendario (' + errores.join('; ') + ')', 'Tuve un problema técnico y tu cita quedó sin agendar. Escríbele directo a recepción tocando el botón.'); break; }
+    const o = base.oferta || { huecos: [] }; o.aviso = 'cruce';
     if (!o.huecos.length || !ofertaConBotones(o, textoFijoDeOferta(o, srvTxt), srv || 'control_nino_sano')) {
       transferir('la cita se cruzó con otra y se deshizo; no se pudo volver a ofrecer',
         'Ese horario se ocupó justo ahora y no pude dejar tu cita. Escríbele directo a recepción tocando el botón.');
