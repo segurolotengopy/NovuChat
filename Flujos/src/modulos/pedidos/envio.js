@@ -33,10 +33,10 @@ function pvHorarioTiendas(base) {
 function pvPreguntaEnvio(n) {
   const t = String(n || '').replace(/\b(te|le|les|se|lo|la|los|las|me)\s+(envio|envios)\b/g, ' ').replace(/\b(envio|envios)\s+(el|la|los|las|mis|mi|un|una|tu|tus|ahora|abajo|ya)\b/g, ' ');
   const envio = /\b(envio|envios|delivery|deliveri|flete|fletes|courier|encomienda|encomiendas|a domicilio|mand(ar|arl\w*|arme)|envi(ar|arl\w*|arme))\b/.test(t);
-  const costo = /\b(cuanto|cuesta|cuestan|costo|costos|cobran|cobra|cobro|tarifa|tarifas|gratis|gratuito|gratuita|sin costo|tiene costo|tienen costo|desde que monto|desde cuanto|a partir de|minimo de compra)\b/.test(t);
+  const costo = /\b(cuanto|cuesta|cuestan|costo|costos|cobran|cobra|cobro|tarifa|tarifas|gratis|gratuito|gratuita|sin costo|tiene costo|tienen costo|desde que monto|desde cuanto|a partir de|minimo de compra|precio|precios|quien paga|lo pago yo|pago yo|aparte|incluido|incluida|incluye|incluyen)\b/.test(t);
   if (envio && costo) return true;
   if (/\b(hacen|realizan|ofrecen|manejan|tienen|cuentan con|hay|trabajan con)\s+(\w+\s+){0,2}(envios?|delivery|deliveri|flete|fletes|courier)\b/.test(t)) return true;
-  return /\b(envian|mandan|despachan|llegan|hacen llegar|entregan|se puede enviar|se puede mandar|se puede despachar)\s+(a|al|hasta|por|en)\b/.test(t);
+  return /\b(envian|mandan|despachan|llega|llegan|hacen llegar|entregan|se puede enviar|se puede mandar|se puede despachar|pueden enviar\w*|pueden mandar\w*|pueden despachar\w*|podrian enviar\w*|podrian mandar\w*)\s+(a|al|hasta|por|en)\b/.test(t);
 }
 // d = { frase, intro, esEnvio, esRecojo, entregaDeFicha }.
 function pvCrearEnvio(d) {

@@ -8,7 +8,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ANA, CARPETA, ENVIO, crear, hablar, modelo, mImagen, mTexto, panelOk, textos } from './mundo';
+import { ANA, CARPETA, ENTREGA, ENVIO, crear, hablar, modelo, mImagen, mTexto, panelOk, textos } from './mundo';
 
 const RAIZ = new URL('../../../../', import.meta.url);
 const IDS = new Map(readFileSync(new URL('admin/scripts/datos/walisuma/skus.tsv', RAIZ), 'utf8').split('\n').slice(1).filter((l) => l.trim() !== '').map((l) => { const c = l.split('\t'); return [c[2] ?? '', c[1] ?? '']; }));
@@ -32,8 +32,8 @@ describe('(a) pedir el catálogo, en todas sus formas, da el botón del catálog
       expect(nodos(t)).not.toContain('Conversar con el modelo');
     });
   }
-  it('NEGADO: lo que no pide el catálogo no lo recibe (precio de una pieza, pago, horario, comprobante, pedido)', () => {
-    for (const f of ['cuánto cuesta la bufanda', 'qué productos de vicuña tienen para hombre', 'a qué hora atienden', 'le mando el comprobante de la lista de pago', 'quiero 2 bufandas']) {
+  it('NEGADO: lo que no pide el catálogo no lo recibe (precio de una pieza, pago, horario, comprobante, pedido, fotos de una pieza nombrada)', () => {
+    for (const f of ['mándeme fotos de la estola', 'mándeme la lista de precios de las estolas', 'cuánto cuesta la bufanda', 'qué productos de vicuña tienen para hombre', 'a qué hora atienden', 'le mando el comprobante de la lista de pago', 'quiero 2 bufandas']) {
       const t = hablar(crear({ panel: panel(), modeloDice: modelo('Con gusto.') }), ANA, mTexto(f));
       expect(plan(t), f).not.toBe('catalogo_web');
     }
@@ -46,7 +46,7 @@ describe('(a) pedir el catálogo, en todas sus formas, da el botón del catálog
 });
 
 describe('(b) la política de envío sale solo cuando preguntan por el envío', () => {
-  const siPregunta = ['¿Cuánto cuesta el envío?', '¿El delivery es gratis?', '¿Cobran envío?', '¿Hacen envíos a Cochabamba?', '¿Envían al interior?', '¿Cuánto sale mandarlo?'];
+  const siPregunta = ['¿Cuánto cuesta el envío?', '¿El delivery es gratis?', '¿Cobran envío?', '¿Hacen envíos a Cochabamba?', '¿Envían al interior?', '¿Cuánto sale mandarlo?', '¿precio del envío?', '¿cuál es el precio del envío?', '¿qué precio tiene el envío?', '¿quién paga el envío?', '¿el envío lo pago yo?', '¿el envío va aparte?', '¿el envío está incluido?', '¿incluye envío?', '¿pueden enviar a Tarija?', '¿pueden enviarlo a Sucre?', '¿me lo pueden mandar a Oruro?', '¿llega a Cochabamba?'];
   const noPregunta = ['Envío en La Paz, a nombre de Prueba NovuChat', 'quiero envío', 'envío a domicilio por favor', 'mejor envíenmelo a Santa Cruz', 'envío nacional', 'sí, con envío'];
   for (const f of siPregunta) {
     it(`«${f}»: el código agrega la política de envío`, () => {
@@ -72,7 +72,7 @@ describe('(b) la política de envío sale solo cuando preguntan por el envío', 
 describe('(c) un producto que el catálogo no tiene pasa con recepción, en el mismo mensaje', () => {
   const SIN_CATALOGO = modelo('Con gusto. Tenemos estolas, chales y bufandas de alpaca que abrigan muy bien.');
   const turno = (f: string, p = panel(), dice = SIN_CATALOGO) => hablar(crear({ panel: p, modeloDice: dice }), ANA, mTexto(f));
-  for (const [f, tipo] of [['¿Tienen abrigos de alpaca?', 'abrigos'], ['¿Venden zapatos?', 'zapatos'], ['busco celulares', 'celulares'], ['necesito una chompa', 'chompa'], ['me interesan unas chompas de lana', 'chompas']] as const) {
+  for (const [f, tipo] of [['¿Tienen abrigos de alpaca?', 'abrigos'], ['¿Venden zapatos?', 'zapatos'], ['¿Hay chompas?', 'chompas'], ['busco celulares', 'celulares'], ['estoy buscando zapatos', 'zapatos'], ['¿tienen mantas?', 'mantas']] as const) {
     it(`«${f}» (${tipo}): el texto del modelo con sus alternativas, el botón de recepción y UN aviso; un solo mensaje`, () => {
       const t = turno(f);
       expect(plan(t)).toBe('derivar');
@@ -99,6 +99,32 @@ describe('(c) un producto que el catálogo no tiene pasa con recepción, en el m
       expect(plan(t), f).not.toBe('derivar');
       expect(t.avisos, f).toHaveLength(0);
     }
+  });
+  it('NEGADO (compuerta, ronda 1): «quiero…», «necesito…», infinitivos, demostrativos, cuantificadores, colores, trámites y la vicuña (con ñ) NO pasan con recepción', () => {
+    const frases = ["quiero el rojo", "dos unidades", "para regalo", "lo quiero", "quiero uno rojo", "quiero una roja", "quiero uno", "quiero una", "quiero esa", "hola", "gracias", "muchas gracias", "quiero azul", "quiero el azul por favor", "necesito para mi mama", "quiero para Cochabamba", "quiero que me lo envien", "quiero envio a Santa Cruz", "quiero recoger en tienda", "quiero saber el precio", "quiero saber si tienen stock", "tienen en color celeste", "tienen en talla M", "tienen en otro color", "tienen otros colores", "tienen la estola en celeste", "tienen mas modelos", "tienen otras opciones", "quiero comprar", "quiero comprarlo", "quiero llevarlo", "quiero llevarme dos", "quiero llevarme una estola", "quisiera hacer una compra", "quisiera una cotizacion", "necesito factura", "necesito la factura con nit", "necesito urgente", "necesito hoy", "quiero mañana", "tienen hoy", "hay atencion el domingo", "tienen sucursal en Cochabamba", "tienen tienda en Santa Cruz", "tienen tiendas en Sucre", "venden por mayor", "venden al por mayor", "venden mayoreo", "quiero pagar con QR", "quiero pagar con tarjeta", "quiero transferir", "quiero confirmar mi pedido", "quiero cancelar", "quiero cancelarlo", "quiero anularlo", "necesito hablar con alguien", "quiero hablar con la encargada", "quiero celeste", "quiero turquesa", "quiero el de vicuña", "quiero de vicuña", "tienen de vicuña", "tienen de alpaca", "tienen alpaca", "tienen vicuña", "tienen llama", "tienen baby alpaca", "tienen algo de vicuña", "tienen algo en vicuña", "tienen ponchos", "tienen gorros", "tienen guantes", "tienen bolsos", "tienen billeteras", "tienen bufandas", "tienen tapices", "tienen chales", "quiero uno igual", "quiero otro", "quiero ese mismo", "quiero exactamente ese", "quiero esto", "quiero eso", "busco un regalo para mi esposa", "busco regalo para mi novia", "tienen envios", "tienen delivery", "hay envios a Tarija", "quiero envio", "hay descuentos", "tienen promociones", "quiero factura", "necesito NIT", "tienen QR", "quiero personalizado", "quiero bordado", "quiero con mi logo", "quiero pedido corporativo", "tienen empaque", "tienen caja de regalo", "tienen bolsa de regalo", "tienen envoltura", "quiero envolverlo", "quiero que lo envuelvan", "tienen tarjeta de regalo", "quiero conocer la tienda", "quiero visitar la tienda", "quiero ir a la tienda", "quiero ir mañana", "quiero pasar a recoger", "quiero recogerlo", "quiero retirarlo", "busco la direccion", "busco su tienda", "busco ubicacion", "necesito la ubicacion", "necesito saber el horario", "necesito saber cuanto cuesta", "quiero saber cuanto sale", "quiero precios", "quiero rebaja", "quiero descuento", "quiero devolverlo", "quiero cambiarlo", "quiero cambiar la talla", "quiero reclamar", "necesito reclamar", "quiero hacer un reclamo", "quiero ver", "quiero verlo", "quiero mirar", "quiero mas informacion", "quiero info", "quiero detalles", "necesito mas fotos", "quiero la segunda", "quiero la primera", "quiero la ultima", "quiero ambas", "quiero ambos", "quiero las dos", "quiero los tres", "quiero las tres", "quiero todas", "quiero solo una", "quiero solamente una", "quiero nomas una", "quiero llevar", "quiero uno de cada", "quiero el mismo", "tienen empaque de regalo", "tienen bufandas de vicuña", "quiero llevarlo", "quiero esto", "quiero ambas", "quiero solo una", "necesito saber cuanto cuesta", "quiero cancelarlo", "quiero devolverlo", "quiero cambiarlo", "quiero recogerlo", "quiero transferir", "quiero reclamar", "quiero visitar la tienda", "necesito urgente", "quiero turquesa", "quiero personalizado", "tienen empaque de regalo", "necesito una chompa", "me interesan unas chompas de lana"];
+    for (const f of frases) {
+      const t = turno(f);
+      // Otras reglas ya existentes pueden derivar por su cuenta (p. ej. «por mayor» es corporativo): aquí solo se exige que NO sea por «fuera de catálogo».
+      expect(cuerpo(t), f).not.toMatch(/ayudarle a buscarlo/);
+    }
+  });
+  it('«tienen vicuña?» con la ñ coincide con el catálogo (vicuña y vicuna son lo mismo)', () => {
+    for (const f of ['¿tienen vicuña?', '¿tienen vicuna?', '¿tienen bufandas de vicuña?']) expect(plan(turno(f)), f).toBe('modelo');
+  });
+  it('SEGURIDAD: con un QR real abierto, «fuera de catálogo» no cancela el cobro ni toca el QR', () => {
+    const id = CATALOGO_REAL.find((c) => c['nombre'] === 'Llavero de lagarto')?.['id'];
+    const m = crear({ panel: panel(), modeloDice: modelo('Con gusto. Tenemos estolas, chales y bufandas.', { lineas: [{ id, cantidad: 1 }], entrega: ENTREGA }) });
+    const qr = hablar(m, ANA, mTexto('quiero un llavero de lagarto, lo recojo en tienda'));
+    expect(plan(qr)).toBe('qr'); // el QR real quedó abierto
+    m.dobles['Traer configuración'] = () => panel({ cobro: { activo: true, qr: { url: 'https://qr.example.com/q.png' }, pendiente: true, monto: 180, pedido: 'WL1', regla: 2 } });
+    const t = hablar(m, ANA, mTexto('¿tienen zapatos?'));
+    expect(plan(t)).toBe('derivar');
+    expect(conBoton(t)).toBe(true);
+    expect(t.mensajes).toHaveLength(1);
+    expect(nodos(t)).not.toContain('Avisar al servidor');
+    expect(t.llamadas.cierre).toHaveLength(0);
+    expect((t.salidas['Armar avisos']?.[0]?.[0] as Record<string, unknown> | undefined)?.['cancelarCobro']).toBe(false);
+    expect(cuerpo(t)).not.toMatch(/anulad|cancelad/i);
   });
   it('NEGADO: si el catálogo vivo SÍ trae el producto (aunque no esté en el versionado) no pasa con recepción', () => {
     const conAbrigos = panel({ catalogo: [...CATALOGO_REAL, { id: 'abrigo-alpaca', nombre: 'Abrigo de alpaca', descripcion: 'Tejido a mano.', area: 'Accesorios · Abrigos', precio: 900, moneda: 'BOB', activo: true }] });

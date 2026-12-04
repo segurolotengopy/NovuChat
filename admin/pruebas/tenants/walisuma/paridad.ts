@@ -119,25 +119,16 @@ const NOTA_IMAGEN = (guion: string, turnos: number[]): DiferenciaDeclarada[] => 
   autorizadoPor: 'Andres, por botón, 03/12/2026 («Como dato + visión» y «Construir ya, publicar luego»)',
 }));
 /**
- * RECLAMO DE SILVANA (04/12/2026; Andres ordenó arreglarlo). Dos cambios de conducta DECLARADOS, ambos con 0 mensajes por conversación agregados o quitados:
- *  (1) la política de envío («Sobre el envío: …») ya no se agrega cuando el cliente no pregunta por el envío (guion `textos-del-pedido`, turno 10);
- *  (2) un tipo de producto que el catálogo vivo no tiene (aquí «quiero una manta», transcrita de la nota de voz del guion `medios`, turno 1) sale con el texto del modelo, la frase fija de recepción, el botón de recepción
- *      en el MISMO mensaje y UN aviso a recepción (motivo `fuera_de_catalogo`). Cambia todo lo que ese turno emite (mensaje, reporte, aviso y su guarda de 30 minutos en la ficha); los turnos siguientes no cambian.
- * `reclamo-silvana.test.ts` prueba cada cambio y sus casos negados.
+ * RECLAMO DE SILVANA (04/12/2026; Andres ordenó arreglarlo). Cambio de conducta DECLARADO, con 0 mensajes por conversación agregados o quitados: la política de envío («Sobre el envío: …») ya no se agrega cuando el cliente
+ * no pregunta por el envío (guion `textos-del-pedido`, turno 10). `reclamo-silvana.test.ts` lo prueba con sus casos negados. «Fuera de catálogo» no altera ningún guion (solo dispara con verbos de existencia o búsqueda).
  */
 const RECLAMO_ENVIO = (guion: string, turno: number): DiferenciaDeclarada[] => ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body'].map((campo) => ({
   guion, turno, campo,
   porque: 'reclamo de Silvana: elegir el modo de entrega ya no agrega «Sobre el envío…»; la política sale solo cuando preguntan por el envío (`pvPreguntaEnvio`)',
   autorizadoPor: 'Andres, orden en el chat, 04/12/2026 (reclamo de Silvana)',
 }));
-const RECLAMO_FUERA = (guion: string, turno: number | 'final', campos: string[]): DiferenciaDeclarada[] => campos.map((campo) => ({
-  guion, turno, campo,
-  porque: 'reclamo de Silvana: un producto que el catálogo no tiene sale con el texto del modelo, la frase de recepción, el botón de recepción (mismo mensaje) y un aviso (`fuera_de_catalogo`)',
-  autorizadoPor: 'Andres, orden en el chat, 04/12/2026 (reclamo de Silvana)',
-}));
 export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
   ...RECLAMO_ENVIO('textos-del-pedido', 10),
-  ...RECLAMO_FUERA('medios', 1, ['avisos', 'ingesta', 'llamadas', 'mensajes']), ...RECLAMO_FUERA('medios', 'final', ['estado.sd.walisuma.59100000011.avisoConsultaMs']),
   ...QR_PROMPT('envio-bajo-umbral-ubicacion', 4),
   ...QR_PROMPT('cobro-cambiado-cierra', 3), ...QR_PROMPT('cobro-cambiado-cierra', 4), ...QR_PROMPT('cobro-cambiado-cierra', 5),
   ...QR_PROMPT('cobro-cambiado-servidor-no-cierra', 3),
