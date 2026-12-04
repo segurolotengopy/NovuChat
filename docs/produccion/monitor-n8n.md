@@ -17,7 +17,7 @@ saberlo fue escribirle a un demo desde un celular.
 |---|---|---|---|
 | **Latido** (flujo `Flujos/latido-n8n.json`, cada 5 min) | n8n PROCESA: planificador, motor y salida a internet | Sale de n8n hacia un chequeo de Healthchecks.io | Correo de Healthchecks si calla 15 min |
 | **Sonda regular** (cron-job.org, cada 5 min) | n8n RESPONDE en `/healthz/readiness`, con frecuencia regular y desde una red que no es GitHub ni la oficina | cron-job.org (cuenta gratuita de NovuChat) | Correo de cron-job.org al fallar, al recuperarse y si desactiva el chequeo |
-| **Sonda de GitHub** (`.github/workflows/monitor-n8n.yml`, programada cada 10 min; **segunda red**) | n8n RESPONDE en `/healthz/readiness` (base conectada), el dominio resuelve y el certificado es válido | GitHub Actions | Correo de GitHub al fallar dos rondas seguidas, y un chequeo de Healthchecks que avisa si la sonda deja de correr |
+| **Sonda de GitHub** (`.github/workflows/monitor-n8n.yml`, programada cada 10 min; **segunda red**) | n8n RESPONDE en `/healthz/readiness` (base conectada), el dominio resuelve y el certificado es válido | GitHub Actions | Correo de GitHub al fallar dos rondas seguidas. Desde el 04/12/2026 no avisa a Healthchecks y nadie vigila que siga corriendo |
 | **Sonda de tercero** (estado sin confirmar al 17/11/2026: no se verificó que esté configurada) | Lo mismo, desde otra red y con frecuencia regular | Better Stack | Correo de Better Stack |
 
 Ninguna pasa por n8n, por la VM ni por la clave de correo que vive en la VM.
@@ -58,15 +58,24 @@ Dos cosas a saber de este servicio:
   nadie lo detecta. n8n sigue vigilado por el latido y, con menos frecuencia,
   por la sonda de GitHub.
 
-**Qué se hace con la sonda de GitHub:** queda encendida y sin cambios, como
+**Qué se hace con la sonda de GitHub (decisión del 04/12/2026, Andres):** deja
+de avisar a su chequeo de latido de Healthchecks. Medición: GitHub ejecutó el
+`schedule` 61 veces del 14/11 al 04/12/2026 (una vez cada 14 a 24 horas, no
+cada 10 minutos), así que el chequeo mandaba correos de «cayó» y «volvió» que no
+decían nada sobre n8n. La sonda sigue corriendo como segunda red y su corrida
+sigue fallando (correo de GitHub) si n8n no responde en dos rondas. Quién
+vigila que la sonda de GitHub siga viva: nadie, y se acepta, porque la vigilancia
+regular es cron-job.org y n8n tiene su latido. Lo que sigue describe el estado
+del 17/11/2026.
+
+**Qué se hacía con la sonda de GitHub (17/11/2026):** queda encendida y sin cambios, como
 segunda red. Sigue siendo la única que nombra la causa (`estado`) y la que mide
 el certificado. Su **reporte diario se apagó el 17/11/2026** (decisión de
 Andres): fallaba si la sonda corría menos de una vez por hora, y con la
 frecuencia observada eso pasaba casi todos los días; ese correo hablaba de
-GitHub, no de n8n. Por lo mismo, el chequeo de Healthchecks que avisa si la
-sonda de GitHub deja de correr puede estar avisando seguido (su período no está
-en el repositorio y no se verificó): **mientras GitHub no normalice su
-frecuencia, esa alarma no dice nada sobre n8n.**
+GitHub, no de n8n. Por lo mismo, el chequeo de Healthchecks de la sonda de
+GitHub avisaba seguido y no decía nada sobre n8n: el 04/12/2026 se quitó el
+aviso.
 
 ## Qué deja el latido cuando falla (17/11/2026)
 
@@ -118,8 +127,9 @@ La sonda de GitHub nombra la causa en `estado`:
 | `http_5xx` | El proxy vive y n8n no (502/504), o la base está caída (503) |
 | `http_otro` | Respuesta inesperada (redirección, 404) |
 
-En el registro de Healthchecks, el código de la sonda distingue **1 = n8n no
-responde** de **2 = el monitor está mal configurado**.
+Desde el 04/12/2026 la sonda ya no avisa a Healthchecks; el código de salida
+del paso (1 = n8n no responde, 2 = monitor mal configurado) se lee en el
+registro de la corrida en GitHub.
 
 ## Número de los demos en Meta
 
@@ -152,6 +162,14 @@ Un «ok» exige además que el `id` de la respuesta sea el del número consultad
 
 Chequeo de Healthchecks: período 12 horas y gracia 12 horas (silencio de un día = aviso).
 
+## Pendientes de una persona (04/12/2026)
+
+1. Pausar o borrar en Healthchecks el chequeo de la sonda de GitHub (dará un
+   último aviso de silencio).
+2. Borrar el secreto `MONITOR_N8N_PING_URL` del Environment `monitor-n8n`
+   (`gh secret delete MONITOR_N8N_PING_URL --env monitor-n8n`, con la
+   autorización de Andres).
+
 ## Reporte diario y latido del monitor
 
 - **Diario: apagado desde el 17/11/2026.** `.github/workflows/monitor-n8n-reporte.yml`
@@ -169,7 +187,8 @@ Chequeo de Healthchecks: período 12 horas y gracia 12 horas (silencio de un dí
 - **Semanal**: el informe de los lunes de Healthchecks, con el estado de sus
   chequeos.
 - **Si GitHub desactiva los workflows programados** (60 días sin actividad),
-  el chequeo de Healthchecks de la sonda calla y avisa.
+  nadie lo avisa desde el 04/12/2026 (se quitó el chequeo de latido de la
+  sonda); la sonda regular es cron-job.org.
 
 ## Regla para las sesiones
 
@@ -186,7 +205,7 @@ de la oficina.
 - Variable de repositorio `MONITOR_N8N_ACTIVO = si`: enciende el job programado.
 - Environment `monitor-n8n`, **limitado a la rama `main`, sin revisores ni
   espera** (con cualquiera de los dos el job programado no correría nunca), con
-  los secretos `MONITOR_N8N_URL` y `MONITOR_N8N_PING_URL`.
+  el secreto `MONITOR_N8N_URL`. `MONITOR_N8N_PING_URL` ya no se usa (04/12/2026).
 - El id del chequeo del latido: fila `REEMPLAZAR_ID_PING_LATIDO_N8N` de la tabla
   local de marcadores.
 - El correo de falla de GitHub llega a **quien modificó por última vez la línea
@@ -206,14 +225,14 @@ forzar alertas falsas. No expone ningún dato. Por eso:
   (seco por omisión; los valores viajan por la entrada estándar);
 - **si un id se filtra**: crear un chequeo nuevo en Healthchecks, borrar el
   anterior y reponer el valor (`marcador-local.sh --reemplazar` y volver a
-  publicar el flujo, o el script de secretos para la sonda);
+  publicar el flujo);
 - el registro de pings de Healthchecks muestra la IP de origen: un latido desde
   una IP que no sea la de la VM es la señal de un id filtrado.
 
 ## Prueba sin tocar producción
 
 Corrida manual con `simulacro = host_inexistente`: sondea un host `.invalid`,
-no lee el secreto del host y no avisa a Healthchecks. Debe terminar en falla
+no lee el secreto del host. Debe terminar en falla
 con `estado=no_resuelve` y llegar el correo de GitHub.
 
 ## Límites (verificados el 12/11/2026 en la documentación oficial)
