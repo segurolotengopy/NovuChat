@@ -266,8 +266,8 @@ describe('publicar-flujo.sh y las credenciales sin resolver', () => {
         expect(r.status, r.stderr).toBe(0);
         return r.stdout.trim();
       };
-      beforeEach(() => {
-        principal = join(dir, 'principal'); arbol = join(dir, 'arbol');
+      const armar = (nombrePrincipal: string) => {
+        principal = join(dir, nombrePrincipal); arbol = join(dir, 'arbol');
         mkdirSync(join(principal, 'scripts'), { recursive: true }); mkdirSync(join(principal, 'Flujos'));
         copyFileSync(join(REPO, 'scripts', 'publicar-flujo.sh'), join(principal, 'scripts', 'publicar-flujo.sh'));
         cpSync(join(REPO, 'scripts', 'lib'), join(principal, 'scripts', 'lib'), { recursive: true });
@@ -279,8 +279,29 @@ describe('publicar-flujo.sh y las credenciales sin resolver', () => {
         git(principal, 'worktree', 'add', '-q', arbol, '-b', 'rama');
         writeFileSync(join(arbol, '.env.prueba'), 'N8N_BASE_URL=https://n8n.invalid\nN8N_API_KEY=clave-de-prueba\nN8N_WORKFLOW_ID=7\n', { mode: 0o600 });
         raiz = arbol; // `correr` y `respaldos` leen `raiz`
-      });
+      };
+      beforeEach(() => armar('principal'));
+      afterEach(() => { try { chmodSync(join(principal, 'Flujos'), 0o755); } catch { /* ya no existe */ } });
       const en = (d: string) => readdirSync(join(d, 'Flujos')).filter((f) => f.startsWith('respaldo-'));
+
+      it('si el respaldo no se puede escribir, termina con error y NO hace el PUT', () => {
+        chmodSync(join(principal, 'Flujos'), 0o500);
+        const r = correr(flujo([nodo('Existente', 'Mia')]), UNICA, ['--aplicar']);
+        expect(r.codigo, r.salida).not.toBe(0);
+        expect(escribio(r.llamadas), r.llamadas.join(' | ')).toBe(false);
+        expect(en(arbol)).toEqual([]);
+      });
+      it('una ruta con espacio en la carpeta principal funciona', () => {
+        rmSync(arbol, { recursive: true, force: true });
+        rmSync(principal, { recursive: true, force: true });
+        armar('carpeta principal con espacio');
+        const r = correr(flujo([nodo('Existente', 'Mia')]), UNICA, ['--aplicar']);
+        expect(r.codigo, r.salida).toBe(0);
+        const [archivo] = en(principal);
+        expect(archivo).toMatch(/^respaldo-7-/);
+        expect(r.salida).toContain(join(principal, 'Flujos', archivo));
+        expect(en(arbol)).toEqual([]);
+      });
 
       it('el respaldo del flujo queda en la carpeta principal y NO en el worktree', () => {
         const r = correr(flujo([nodo('Existente', 'Mia')]), UNICA, ['--aplicar']);
