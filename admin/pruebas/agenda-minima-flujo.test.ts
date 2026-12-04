@@ -22,7 +22,7 @@
  * también se prueba, para que una prueba que siempre pasa no pase por casualidad.
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -4180,4 +4180,144 @@ describe('Agenda mínima: la baja por texto y por voz', () => {
       expect(eventosDe(t, 'saliente')).not.toContain('no_contactar');
     });
   });
+});
+
+// =================================================================================================
+// EL TRATO (tuteo o usted) DE LOS TEXTOS FIJOS — 04/12/2026
+// Solo hay dos tratos: tuteo y usted (el texto fijo NUNCA vosea). Los textos fijos del flujo están escritos en tuteo y cada literal pasa por `agmT`, que con `voz.tratamientoClave === 'usted'` los convierte
+// con `utAUsted` (tabla cerrada del core). Cero mensajes por conversación agregados o quitados.
+// La referencia `referencias/agenda-minima-textos-tuteo.json` se capturó sobre la base ANTES del cambio: con tuteo la salida es IDÉNTICA a ella (salvo el uso extendido, que ahora usa texto propio).
+// Para regenerarla a propósito: `CAPTURAR_TEXTOS_TUTEO=1 pnpm exec vitest run --project puras pruebas/agenda-minima-flujo.test.ts -t "trato"`.
+type CasoDeTexto = { nombre: string; correr: (m: ReturnType<typeof mundo>) => Turno[]; eventos?: () => J[]; panelCon?: (p: J) => J; configBase?: Record<string, string>; ingesta?: J; medioBytes?: number };
+const clonar = (x: J): J => JSON.parse(JSON.stringify(x)) as J;
+const sinDoctor = (p: J): J => { const c = clonar(p); (c['operacion'] as J)['numeroDoctor'] = ''; return c; };
+const conCampo = (p: J, cual: 'datosDelNegocio' | 'operacion', k: string, v: unknown): J => { const c = clonar(p); const d = c[cual] as J; if (v === undefined) delete d[k]; else d[k] = v; return c; };
+/** Todo lo que el paciente LEE de un envío: cuerpo, botones, filas del menú y el texto del botón de enlace (no la URL: el saludo prellenado lo escribe el paciente). */
+function visibles(e: Enviado): string[] {
+  const out: string[] = [e.cuerpo];
+  if (e.payload['type'] !== 'interactive') return out;
+  const i = interactivo(e);
+  const a = (i['action'] ?? {}) as J;
+  for (const b of botonesDe(e)) out.push(b.title);
+  if (typeof a['button'] === 'string') out.push(a['button']);
+  for (const s of (a['sections'] as J[] | undefined) ?? []) {
+    out.push(String(s['title']));
+    for (const r of (s['rows'] as J[]) ?? []) { out.push(String(r['title'])); if (r['description']) out.push(String(r['description'])); }
+  }
+  const p = a['parameters'] as J | undefined;
+  if (p && typeof p['display_text'] === 'string') out.push(p['display_text']);
+  return out;
+}
+const CASOS_DE_TEXTO: CasoDeTexto[] = (() => {
+  const vieja = (): J => citaDe(MAMA, 'vieja', JUEVES, '14:00', '14:30', 'Pérez Gómez, Ana (CNS)');
+  const pedir = (m: ReturnType<typeof mundo>, ext: J): Turno[] => { const a = m.turno(texto(MAMA, 'quiero una cita')); m.gemini.extraer = extraccion(ext); return [a, m.turno(lista(MAMA, SERV_CNS, 'x'))]; };
+  const hastaNombre = (m: ReturnType<typeof mundo>): Turno[] => [hastaPedirNombre(m)];
+  const conNombre = (m: ReturnType<typeof mundo>, nombres: string[], extra: J = {}): Turno[] => { m.gemini.extraer = extraccion(Object.assign({ pacientes: nombres }, extra)); return [m.turno(texto(MAMA, nombres.join(' y ')))]; };
+  const rival = (m: ReturnType<typeof mundo>): void => { m.calendario.despuesDeCrear = (c) => { c.push(evento('rival-1', JUEVES, '14:00', '14:30', 'Otro paciente')); }; };
+  const preguntaServicio = (m: ReturnType<typeof mundo>): Turno[] => { const a = m.turno(texto(MAMA, 'hola')); m.gemini.extraer = extraccion({ servicio: 'desconocido', fechaPreferida: JUEVES, franja: 'tarde' }); return [a, m.turno(texto(MAMA, 'quiero cita el jueves en la tarde'))]; };
+  const consultar = (m: ReturnType<typeof mundo>, pregunta: string): Turno[] => pedir(m, { intencion: 'consultar', pregunta });
+  const cuatro = (): J[] => [
+    citaDe(MAMA, 'c1', JUEVES, '14:00', '14:30', 'Pérez Gómez, Ana (CNS)'), citaDe(MAMA, 'c2', VIERNES, '11:00', '11:30', 'Pérez Gómez, Luis (RN)'),
+    citaDe(MAMA, 'c3', VIERNES, '12:00', '12:30', 'Pérez Gómez, Eva (CNS)'), citaDe(MAMA, 'c4', VIERNES, '15:00', '15:30', 'Pérez Gómez, Ema (CNS)')];
+  const dos = (): J[] => cuatro().slice(0, 2);
+  const cancelando = (m: ReturnType<typeof mundo>, intencion = 'cancelar'): Turno => { m.gemini.extraer = extraccion({ intencion }); return m.turno(texto(MAMA, intencion === 'mover' ? 'quiero mover mi cita' : 'quiero cancelar mi cita')); };
+  return [
+    { nombre: 'menu', correr: (m) => [m.turno(texto(MAMA, 'hola'))] },
+    { nombre: 'menu_pregunta_de_servicio', correr: (m) => preguntaServicio(m) },
+    { nombre: 'identidad_con_menu', correr: (m) => [m.turno(texto(MAMA, '¿Eres una persona?'))] },
+    { nombre: 'identidad_con_boton', correr: (m) => [m.turno(texto(MAMA, 'hola')), m.turno(texto(MAMA, '¿eres una persona?'))] },
+    { nombre: 'identidad_sin_numero_de_recepcion', panelCon: (p) => conCampo(p, 'operacion', 'numeroRecepcion', ''), correr: (m) => [m.turno(texto(MAMA, 'hola')), m.turno(texto(MAMA, '¿eres una persona?'))] },
+    { nombre: 'respuesta_servicios', configBase: { respuestaServicios: 'Atendemos pediatría y nutrición infantil.' }, correr: (m) => [m.turno(texto(MAMA, 'hola')), m.turno(texto(MAMA, '¿qué servicios tienen?'))] },
+    { nombre: 'respuesta_servicios_sin_texto_configurado', correr: (m) => [m.turno(texto(MAMA, 'hola')), m.turno(texto(MAMA, '¿qué servicios tienen?'))] },
+    { nombre: 'respuesta_costo_primer_mensaje', configBase: { respuestaCosto: 'La consulta cuesta lo que indica la tarifa del consultorio.' }, correr: (m) => [m.turno(texto(MAMA, '¿cuánto cuesta la consulta?'))] },
+    { nombre: 'respuesta_direccion', correr: (m) => [m.turno(texto(MAMA, 'hola')), m.turno(texto(MAMA, '¿dónde queda el consultorio?'))] },
+    { nombre: 'respuesta_horario_por_dia', correr: (m) => [m.turno(texto(MAMA, 'hola')), m.turno(texto(MAMA, '¿cuál es el horario de atención?'))] },
+    { nombre: 'oferta_texto_fijo_por_hora_inventada', correr: (m) => { m.turno(texto(MAMA, 'quiero cita el jueves en la tarde')); m.gemini.extraer = extraccion({ fechaPreferida: JUEVES, franja: 'tarde' }); m.gemini.redactar = 'Te ofrezco el jueves a las 16:45 o a las 17:10.'; return [m.turno(lista(MAMA, SERV_CNS, 'x'))]; } },
+    { nombre: 'oferta_dia_lleno', eventos: () => [evento('bloque', JUEVES, '14:00', '18:00', 'Agenda del doctor')], correr: (m) => pedir(m, { fechaPreferida: JUEVES, franja: 'tarde' }) },
+    { nombre: 'oferta_franja_llena', eventos: () => [evento('bloque', JUEVES, '14:00', '18:00', 'Agenda del doctor')], correr: (m) => pedir(m, { fechaPreferida: JUEVES, franja: 'manana' }) },
+    { nombre: 'oferta_dia_cerrado', correr: (m) => pedir(m, { fechaPreferida: '2026-10-11' }) },
+    { nombre: 'oferta_fecha_pasada', correr: (m) => pedir(m, { fechaPreferida: '2026-10-01' }) },
+    { nombre: 'oferta_hora_ocupada', eventos: () => [evento('o1', VIERNES, '16:00', '16:30', 'Otro')], correr: (m) => pedir(m, { fechaPreferida: VIERNES, horaPreferida: '16:00' }) },
+    { nombre: 'oferta_hora_propia', eventos: () => [vieja()], correr: (m) => { const a = cancelando(m, 'mover'); m.gemini.extraer = extraccion({ intencion: 'agendar', fechaPreferida: JUEVES, horaPreferida: '14:00' }); return [a, m.turno(texto(MAMA, 'el jueves a las 2'))]; } },
+    { nombre: 'oferta_hueco_perdido', correr: (m) => { m.turno(texto(MAMA, 'quiero cita el jueves')); m.gemini.extraer = extraccion({ fechaPreferida: JUEVES, franja: 'tarde' }); m.turno(lista(MAMA, SERV_CNS, 'x')); m.calendario.eventos.push(evento('o1', JUEVES, '14:00', '14:30', 'Otro paciente')); return [m.turno(boton(MAMA, idHueco(JUEVES, '14:00')))]; } },
+    { nombre: 'oferta_sin_dos_seguidos', eventos: () => [evento('o1', JUEVES, '14:30', '15:00', 'Otro paciente')], correr: (m) => [...hastaNombre(m), ...conNombre(m, ['Ana Pérez Gómez', 'Luis Pérez Gómez'], { hermanos: true })] },
+    { nombre: 'oferta_fuera_de_rango', correr: (m) => pedir(m, { fechaPreferida: '2027-03-01' }) },
+    { nombre: 'oferta_mover_con_cita_actual', eventos: () => [vieja()], correr: (m) => [cancelando(m, 'mover')] },
+    { nombre: 'pedir_tocar_un_horario', correr: (m) => { m.turno(texto(MAMA, 'quiero cita el jueves')); m.gemini.extraer = extraccion({ fechaPreferida: JUEVES, franja: 'tarde' }); m.turno(lista(MAMA, SERV_CNS, 'x')); m.gemini.extraer = 'ERROR'; return [m.turno(texto(MAMA, 'ya'))]; } },
+    { nombre: 'tres_rechazos_seguidos', correr: (m) => { m.turno(texto(MAMA, 'quiero cita el jueves')); m.gemini.extraer = extraccion({ fechaPreferida: JUEVES, franja: 'tarde' }); const o = m.turno(lista(MAMA, SERV_CNS, 'x')); m.gemini.extraer = extraccion({ masOpciones: true }); return [o, m.turno(texto(MAMA, 'ninguno me sirve')), m.turno(texto(MAMA, 'ninguno me sirve')), m.turno(texto(MAMA, 'ninguno me sirve'))]; } },
+    { nombre: 'pedir_nombre', correr: (m) => hastaNombre(m) },
+    { nombre: 'pedir_nombre_sin_apellido', correr: (m) => [...hastaNombre(m), ...conNombre(m, ['Ana'])] },
+    { nombre: 'pedir_nombre_de_los_dos', correr: (m) => [...hastaNombre(m), ...conNombre(m, ['Ana Pérez Gómez'], { hermanos: true })] },
+    { nombre: 'crear_una_cita', correr: (m) => [...hastaNombre(m), ...conNombre(m, ['Ana Pérez Gómez'])] },
+    { nombre: 'crear_dos_citas', correr: (m) => [...hastaNombre(m), ...conNombre(m, ['Ana Pérez Gómez', 'Luis Pérez Gómez'], { hermanos: true })] },
+    { nombre: 'reagendar', eventos: () => [vieja()], correr: (m) => { const a = cancelando(m, 'mover'); return [a, m.turno(boton(MAMA, idHueco(VIERNES, '11:00')))]; } },
+    { nombre: 'reagendar_sin_poder_borrar_la_anterior', eventos: () => [vieja()], correr: (m) => { const a = cancelando(m, 'mover'); m.calendario.fallas.borrar = true; return [a, m.turno(boton(MAMA, idHueco(VIERNES, '11:00')))]; } },
+    { nombre: 'cruce_real', correr: (m) => { const a = hastaNombre(m); rival(m); return [...a, ...conNombre(m, ['Ana Pérez Gómez'])]; } },
+    { nombre: 'cruce_real_dos_hermanos', correr: (m) => { const a = hastaNombre(m); rival(m); return [...a, ...conNombre(m, ['Ana Pérez Gómez', 'Luis Pérez Gómez'], { hermanos: true })]; } },
+    { nombre: 'relectura_fallida', correr: (m) => { const a = hastaNombre(m); m.calendario.fallas.releer = true; return [...a, ...conNombre(m, ['Ana Pérez Gómez'])]; } },
+    { nombre: 'evento_no_visible', correr: (m) => { const a = hastaNombre(m); m.calendario.despuesDeCrear = (c) => { const i = c.findIndex((e) => e['id'] === 'ev-1'); if (i >= 0) c.splice(i, 1); }; return [...a, ...conNombre(m, ['Ana Pérez Gómez'])]; } },
+    { nombre: 'listar_una_cita', eventos: () => [vieja()], correr: (m) => [cancelando(m)] },
+    { nombre: 'listar_varias_para_cancelar', eventos: dos, correr: (m) => [cancelando(m)] },
+    { nombre: 'listar_varias_para_mover', eventos: dos, correr: (m) => [cancelando(m, 'mover')] },
+    { nombre: 'listar_mas_de_tres', eventos: cuatro, correr: (m) => [cancelando(m)] },
+    { nombre: 'listar_no_entendi', eventos: dos, correr: (m) => { const a = cancelando(m); return [a, m.turno(texto(MAMA, 'la que sea'))]; } },
+    { nombre: 'cancelar_ok', eventos: () => [vieja()], correr: (m) => { const a = cancelando(m); return [a, m.turno(boton(MAMA, 'c|vieja'))]; } },
+    { nombre: 'cancelar_sin_poder_borrar', eventos: () => [vieja()], correr: (m) => { const a = cancelando(m); m.calendario.fallas.borrar = true; return [a, m.turno(boton(MAMA, 'c|vieja'))]; } },
+    { nombre: 'cancelar_sin_citas', correr: (m) => [cancelando(m)] },
+    { nombre: 'calendario_caido_al_leer', correr: (m) => { m.turno(texto(MAMA, 'hola')); m.calendario.fallas.leer = true; return [m.turno(lista(MAMA, SERV_CNS, 'x'))]; } },
+    { nombre: 'calendario_caido_al_crear', correr: (m) => { const a = hastaNombre(m); m.calendario.fallas.crear = true; return [...a, ...conNombre(m, ['Ana Pérez Gómez'])]; } },
+    { nombre: 'modelo_caido_al_interpretar', correr: (m) => { m.turno(texto(MAMA, 'hola')); m.gemini.extraer = 'ERROR'; return [m.turno(texto(MAMA, 'quiero una cita para mañana en la tarde'))]; } },
+    { nombre: 'transferir_pregunta_sin_respuesta', correr: (m) => { m.gemini.redactar = 'SIN_RESPUESTA'; return consultar(m, 'atienden seguros'); } },
+    { nombre: 'transferir_redaccion_que_remite_a_recepcion', correr: (m) => { m.gemini.redactar = 'Eso lo resuelve recepción.'; return consultar(m, 'atienden seguros'); } },
+    { nombre: 'responder_con_redaccion_valida', correr: (m) => { m.gemini.redactar = 'Sí, los sábados atendemos de 09:00 a 12:00.'; return consultar(m, 'atienden los sábados'); } },
+    { nombre: 'consulta_clinica', correr: (m) => [m.turno(texto(MAMA, 'mi hijo tiene fiebre'))] },
+    { nombre: 'consulta_clinica_repetida', correr: (m) => [m.turno(texto(MAMA, 'mi hijo tiene fiebre')), m.turno(texto(MAMA, 'y también tiene tos'))] },
+    { nombre: 'emergencia', correr: (m) => [m.turno(texto(MAMA, 'emergencia, mi bebé no respira'))] },
+    { nombre: 'emergencia_con_texto_por_defecto', panelCon: (p) => conCampo(p, 'datosDelNegocio', 'mensajeEmergencia', 'Llame al 168 ya.'), correr: (m) => [m.turno(texto(MAMA, 'emergencia'))] },
+    { nombre: 'emergencia_sin_doctor', panelCon: sinDoctor, correr: (m) => [m.turno(texto(MAMA, 'emergencia'))] },
+    { nombre: 'emergencia_sin_doctor_con_texto_por_defecto', panelCon: (p) => conCampo(sinDoctor(p), 'datosDelNegocio', 'mensajeEmergencia', 'Llame al 168 ya.'), correr: (m) => [m.turno(texto(MAMA, 'emergencia'))] },
+    { nombre: 'doctor', correr: (m) => [m.turno(texto(MAMA, 'quiero la vacuna de mi hijo'))] },
+    { nombre: 'doctor_con_texto_por_defecto', panelCon: (p) => conCampo(p, 'datosDelNegocio', 'mensajeContactoDoctor', undefined), correr: (m) => [m.turno(texto(MAMA, 'quiero la vacuna de mi hijo'))] },
+    { nombre: 'doctor_sin_numero', panelCon: sinDoctor, correr: (m) => [m.turno(texto(MAMA, 'quiero la vacuna de mi hijo'))] },
+    { nombre: 'recepcion_con_texto_por_defecto', configBase: { palabrasClaveRecepcion: 'reclamo' }, correr: (m) => [m.turno(texto(MAMA, 'tengo un reclamo'))] },
+    { nombre: 'recepcion_sin_numero', configBase: { palabrasClaveRecepcion: 'reclamo' }, panelCon: (p) => conCampo(p, 'operacion', 'numeroRecepcion', ''), correr: (m) => [m.turno(texto(MAMA, 'tengo un reclamo'))] },
+    { nombre: 'imagen_sin_clasificar', correr: (m) => { m.gemini.lectura = { categoria: 'otro', descripcion: '', texto: '' }; return [m.turno(imagen(MAMA))]; } },
+    { nombre: 'imagen_foto', correr: (m) => { m.gemini.lectura = { categoria: 'foto', descripcion: 'niño con manchas rojas en la piel', texto: '' }; return [m.turno(imagen(MAMA))]; } },
+    { nombre: 'imagen_captura', correr: (m) => { m.gemini.lectura = { categoria: 'captura_de_pantalla', descripcion: 'una captura de una conversación de WhatsApp', texto: '' }; return [m.turno(imagen(MAMA))]; } },
+    { nombre: 'imagen_captura_de_mapa', correr: (m) => { m.gemini.lectura = { categoria: 'captura_de_pantalla', descripcion: 'Mapa de aplicacion con la ubicacion y datos de un consultorio pediatrico.', texto: '' }; return [m.turno(imagen(MAMA))]; } },
+    { nombre: 'documento', correr: (m) => { m.gemini.lectura = { categoria: 'otro', descripcion: '', texto: 'resultados de laboratorio' }; return [m.turno(valorMeta({ type: 'document', document: { id: 'media-3', mime_type: 'application/pdf' } }, MAMA))]; } },
+    { nombre: 'audio_ilegible', correr: (m) => [m.turno(audio(MAMA))] },
+    { nombre: 'audio_muy_largo', medioBytes: 50_000_000, correr: (m) => [m.turno(audio(MAMA))] },
+    { nombre: 'baja', correr: (m) => [m.turno(texto(MAMA, 'no me escriban más'))] },
+    { nombre: 'comercio_suspendido', panelCon: (p) => Object.assign(clonar(p), { estadoComercio: 'suspendido' }), correr: (m) => [m.turno(texto(MAMA, 'hola'))] },
+    { nombre: 'uso_extendido', ingesta: { atencion: { estado: 'operador', mensajeFijo: 'Texto del servidor que el flujo ya no usa.', avisarRecepcion: 'operador', respuestasEnVentana: 50 } }, correr: (m) => [m.turno(texto(MAMA, 'hola'))] },
+  ];
+})();
+/** Corre un caso con el panel dado y devuelve TODO lo enviado (cuerpo, botones, filas). Con `falla`, el interactivo falla y sale el respaldo en texto. */
+function textosDelCaso(c: CasoDeTexto, panel: J, falla: boolean): { aPaciente: string[]; aOtros: string[] } {
+  const m = mundo({ eventos: c.eventos ? c.eventos() : [], panel: c.panelCon ? c.panelCon(panel) : panel, ...(c.configBase ? { configBase: c.configBase } : {}), ...(c.ingesta ? { ingesta: c.ingesta } : {}), ...(c.medioBytes ? { medioBytes: c.medioBytes } : {}) });
+  if (falla) m.graph.falla = (p) => p['type'] === 'interactive';
+  const todos = c.correr(m).flatMap((t) => t.enviados);
+  return { aPaciente: todos.filter((e) => e.a === MAMA).flatMap(visibles), aOtros: todos.filter((e) => e.a !== MAMA).flatMap(visibles) };
+}
+const REFERENCIA_TUTEO = join(dirname(fileURLToPath(import.meta.url)), 'referencias/agenda-minima-textos-tuteo.json');
+type Captura = Record<string, { normal: ReturnType<typeof textosDelCaso>; respaldo: ReturnType<typeof textosDelCaso> }>;
+const capturaDeTuteo = (): Captura => Object.fromEntries(CASOS_DE_TEXTO.map((c) => [c.nombre, { normal: textosDelCaso(c, PANEL as J, false), respaldo: textosDelCaso(c, PANEL as J, true) }]));
+
+describe('Agenda mínima: el trato de los textos fijos (tuteo o usted)', () => {
+  if (process.env['CAPTURAR_TEXTOS_TUTEO'] === '1') {
+    it('CAPTURA la referencia de tuteo (solo a propósito)', () => { writeFileSync(REFERENCIA_TUTEO, JSON.stringify(capturaDeTuteo(), null, 1) + '\n'); });
+    return;
+  }
+  const referencia = JSON.parse(readFileSync(REFERENCIA_TUTEO, 'utf8')) as Captura;
+  it('la referencia cubre todos los casos y ninguno está vacío', () => {
+    expect(Object.keys(referencia).sort()).toEqual(CASOS_DE_TEXTO.map((c) => c.nombre).sort());
+    for (const c of CASOS_DE_TEXTO) expect(referencia[c.nombre]!.normal.aPaciente.length + referencia[c.nombre]!.normal.aOtros.length, c.nombre).toBeGreaterThan(0);
+  });
+  for (const c of CASOS_DE_TEXTO.filter((x) => x.nombre !== 'uso_extendido')) {
+    it(`con tuteo, «${c.nombre}» sale IDÉNTICO a lo que salía antes del cambio (también el respaldo)`, () => {
+      expect(textosDelCaso(c, PANEL as J, false)).toEqual(referencia[c.nombre]!.normal);
+      expect(textosDelCaso(c, PANEL as J, true)).toEqual(referencia[c.nombre]!.respaldo);
+    });
+  }
 });
