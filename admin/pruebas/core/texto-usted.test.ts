@@ -16,7 +16,12 @@ const PROHIBIDAS = /(?<![a-záéíóúñü])(toca|tú|tu|te|tienes|prefieras|pre
 
 describe('utAUsted: frases de los textos fijos de agenda', () => {
   const CASOS: [string, string][] = [
+    ['Tócale el botón y le escribes directo.', 'Toque el botón para escribirle directo.'],
+    ['Para eso te atiende una persona. Tócale el botón y le escribes directo.', 'Para eso le atiende una persona. Toque el botón para escribirle directo.'],
+    ['No te entendí bien cuál de tus citas.', 'No entendí bien cuál de sus citas.'],
+    ['no te entendí bien', 'no entendí bien'],
     ['Tócale el botón', 'Toque el botón'],
+    ['Tócale el botón y espera', 'Toque el botón y espera'],
     ['y tócale el botón', 'y toque el botón'],
     ['Tócale el hombro', 'Tóquele el hombro'],
     ['Respóndeme con un número', 'Respóndame con un número'],
@@ -36,7 +41,7 @@ describe('utAUsted: frases de los textos fijos de agenda', () => {
     ['Para eso te atiende una persona', 'Para eso le atiende una persona'],
     ['Eso te lo responde recepción', 'Eso se lo responde recepción'],
     ['Eso te responde recepción', 'Eso le responde recepción'],
-    ['No te entendí bien', 'No le entendí bien'],
+    ['No te entendí del todo', 'No le entendí del todo'],
     ['Te entendí', 'Le entendí'],
     ['puedo ayudarte, orientarte u ofrecerte', 'puedo ayudarle, orientarle u ofrecerle'],
     ['Comunícate con recepción', 'Comuníquese con recepción'],
