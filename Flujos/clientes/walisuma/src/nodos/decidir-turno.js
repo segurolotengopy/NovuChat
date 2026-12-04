@@ -21,23 +21,25 @@ const cfg = cnCfg();
 const t = cnPrimero('Normalizar entrada') || {};
 const puerta = cnPrimero('Puerta del turno') || {};
 const base = cnPrimero('Config base') || {};
+// El modelo del flujo es un dato de «Config base» (`modelo`): sin él, el nodo falla en voz alta (nunca sigue con un modelo inventado).
+if (typeof base.modelo !== 'string' || base.modelo.trim() === '') throw new Error('Falta «modelo» en «Config base»');
 const from = String(t.from || '');
 const ahora = Number(t.ahoraMs) || Date.now();
 let textoDelTurno = '';
 // Los textos agrupados de la ráfaga (solo si «Agrupar ráfaga» agrupó; en cualquier otro turno el nodo no corrió o no trae `textoDelTurno`).
 const rafagaDelTurno = cnPrimero('Agrupar ráfaga') || {};
 const agrupado = typeof rafagaDelTurno.textoDelTurno === 'string' && rafagaDelTurno.textoDelTurno.trim() !== '' ? rafagaDelTurno.textoDelTurno : '';
-const panel = wlPanelDe(cnPrimero('Traer configuración'));
-const vendibles = wlVendibles(panel);
-const cobro = wlCobro(panel);
+const panel = pnlPanelDe(cnPrimero('Traer configuración'));
+const vendibles = pedVendibles(panel);
+const cobro = pnlCobro(panel);
 const ficha = CN_TENANT.fichaVigente(cnFichaDe(cnMapaDeFichas(false).mapa, from), ahora);
-const salir = (plan, extra) => [{ json: Object.assign({ plan: plan, from: from, textoCliente: textoDelTurno, llamarModelo: false, cuerpoModelo: null, modelo: WL_MODELO }, extra || {}) }];
+const salir = (plan, extra) => [{ json: Object.assign({ plan: plan, from: from, textoCliente: textoDelTurno, llamarModelo: false, cuerpoModelo: null, modelo: base.modelo }, extra || {}) }];
 
 // 0. La puerta cerrada: nada de modelo, de medios ni de cobro. Quien responde (suspendido, operador) lo arma «Armar mensajes» desde la puerta.
 if (puerta.ruta !== 'sigue') return salir({ tipo: 'nada' });
 // 0a. EL PEDIDO DEL CATÁLOGO WEB (`t.tipo === 'carrito'`, que solo produce «Normalizar entrada» cuando corrió el Webhook «Carrito del catálogo»): no es un mensaje de WhatsApp y se decide ANTES que todo lo demás (tras la puerta).
 //   ventana de 24 h cerrada (la calculó el servidor)  NO sale nada: fuera de la ventana Meta solo acepta una plantilla aprobada y no hay una para esto (como Q'Taco); el pedido sigue en la consola;
-//   el tenant del carrito no es el del panel de ESTE número, otro país o moneda distinta de Bs  no se contesta;  el panel no contestó o no hay catálogo  pasa con nuestra encargada;  si no, `carrito`: `wlResolverCarrito` arma el pedido.
+//   el tenant del carrito no es el del panel de ESTE número, otro país o moneda distinta de Bs  no se contesta;  el panel no contestó o no hay catálogo  pasa con nuestra encargada;  si no, `carrito`: `VD_PEDIDO.resolverCarrito` arma el pedido.
 if (t.tipo === 'carrito') {
   const c = t.carrito && typeof t.carrito === 'object' ? t.carrito : {};
   const mismo = (a, b) => { const x = String(a === undefined || a === null ? '' : a); const y = String(b === undefined || b === null ? '' : b); if (!x || !y) return false; let d = x.length === y.length ? 0 : 1; for (let i = 0; i < Math.max(x.length, y.length); i++) d |= (x.charCodeAt(i) || 0) ^ (y.charCodeAt(i) || 0); return d === 0; };
@@ -93,7 +95,7 @@ if (esVisual) {
     // Con un cobro real abierto, una imagen que habla de un pago (aunque el clasificador no la marcó como comprobante) NUNCA se toma por una pieza: va a recepción sin cotejar.
     const cobroAbierto = cobro.modo === 'real' && (cobro.pendiente || cobro.enRevision || cobro.vencidoHaceMin !== null);
     if (cobroAbierto && lectura.mencionaPago === true) return salir({ tipo: 'derivar', motivo: 'comprobante_sin_cotejo' });
-    const porImagen = liPlanDeImagen(lectura, wlDato('escenasDeCampana'), vendibles, { cobroAbierto: cobroAbierto, enlace: cwEnlaceCatalogo(panel) }); // escenas de campaña (dato) y, si ninguna aplica, el cruce palabra por palabra
+    const porImagen = liPlanDeImagen(lectura, vdDato('escenasDeCampana'), vendibles, { cobroAbierto: cobroAbierto, enlace: cwEnlaceCatalogo(panel) }); // escenas de campaña (dato) y, si ninguna aplica, el cruce palabra por palabra
     if (porImagen) return salir(porImagen);
     // Sin coincidencia y con un cobro real abierto probablemente sea el comprobante (aunque la lectura falló o su texto quedó vacío): recepción, como un medio ilegible.
     if (cobroAbierto) return salir({ tipo: 'derivar', motivo: 'comprobante_sin_cotejo' });
@@ -119,17 +121,17 @@ if (esAudio) {
   // RÁFAGA (pieza común del core, `Agrupar ráfaga`): si varios textos seguidos del mismo teléfono se agruparon, esta ejecución responde por todos y `textoDelTurno` trae los textos unidos por salto de línea.
   // Un toque de botón o lista (`seleccionId`) nunca se agrupa. El reporte del entrante NO cambia: cada texto se reportó por separado con su propio `idMeta`.
   // Con la ráfaga, cada texto se sanea POR SEPARADO (mismos saneos de `cbLinea`) y se vuelven a unir con SALTO DE LÍNEA, para que el modelo no pierda el corte entre mensajes; tope total 1.500. Un solo mensaje: igual que siempre.
-  const agrupadoEnLineas = agrupado !== '' ? wlTextoAgrupado(agrupado) : '';
+  const agrupadoEnLineas = agrupado !== '' ? fvTextoAgrupado(agrupado) : '';
   texto = t.seleccionId ? cbLinea(t.seleccionTitulo, 100) : (agrupadoEnLineas !== '' ? agrupadoEnLineas : cbLinea(t.texto, 1500));
   // El toque de «Confirmar pedido» DE ESTE pedido (id con la huella del carrito y la entrega que el cliente vio) es la orden de cerrar: va a un plan SIN modelo que cierra con las líneas y la entrega de la ficha y emite el QR en este turno.
   // Un botón de otro pedido (huella distinta) no confirma nada: queda como el texto del título.
-  if (t.seleccionId && Array.isArray(ficha.carrito) && ficha.carrito.length > 0 && wlEntregaCompleta(ficha.entrega)
-    && cfEsConfirmacion(t.seleccionId, wlLineasParaHuella(ficha.carrito, vendibles), wlEntregaDeFicha(ficha.entrega), ficha.pedidos)) return salir({ tipo: 'confirmar' });
+  if (t.seleccionId && Array.isArray(ficha.carrito) && ficha.carrito.length > 0 && VD_ENTREGA.entregaCompleta(ficha.entrega)
+    && cfEsConfirmacion(t.seleccionId, pedLineasParaHuella(ficha.carrito, vendibles), vdEntregaDeFicha(ficha.entrega), ficha.pedidos)) return salir({ tipo: 'confirmar' });
 } else {
   return salir({ tipo: 'otro' });
 }
 textoDelTurno = texto;
-const n = wlNorm(texto);
+const n = fvNorm(texto);
 if (n === '') return salir({ tipo: 'otro' });
 // 2b. Un pedido de BAJA («no me escribas más», «dame de baja», «stop»): UN texto fijo y nada más, decidido ANTES de cualquier otra intención y del modelo (con o sin QR abierto; el carrito y el pedido no se tocan). `bjPideBaja` es la pieza común del core.
 // Un mensaje ESCRITO se decide sobre `t.texto`, LA MISMA FUENTE que usa «Reportar mensaje (entrante)» para marcar `no_contactar`. Una NOTA DE VOZ (decisión de Andres, 16/11/2026) se decide sobre su TRANSCRIPCIÓN (`texto`, ya con el tope
@@ -144,41 +146,41 @@ if (esAudio ? (texto.length <= BJ_VOZ_MAX && bjPideBaja(texto)) : (!t.seleccionI
 // 3. Sin catálogo no se improvisa: recepción.
 if (!configLista) return sinConfig();
 // 4. Lo que decide el código sobre el texto, ANTES de cualquier modelo.
-if (wlPideIdentidad(texto)) return salir({ tipo: 'identidad' });
+if (ctPideIdentidad(texto, fvNorm)) return salir({ tipo: 'identidad' });
 // 4-catálogo. «Quiero tu catálogo», «quisiera ver fotos»: el botón con el catálogo web (fotos, colores y precios) sale POR CÓDIGO, sin modelo ni demora; sin enlace de la consola sigue al modelo como hoy.
 const enlaceCatalogo = cwEnlaceCatalogo(panel);
 const conPedidoEnCurso = (Array.isArray(ficha.carrito) && ficha.carrito.length > 0) || cobro.pendiente === true || ficha.qrHastaMs > ahora;
-if (enlaceCatalogo !== '' && !conPedidoEnCurso && icPideCatalogoConOpciones(n, wlOpciones('intencionDeCatalogo'))) return salir({ tipo: 'catalogo_web', enlace: enlaceCatalogo });
+if (enlaceCatalogo !== '' && !conPedidoEnCurso && icPideCatalogoConOpciones(n, vdOpciones('intencionDeCatalogo'))) return salir({ tipo: 'catalogo_web', enlace: enlaceCatalogo });
 // 4-pago. «¿Puedo pagar con tarjeta?»: el texto fijo de cómo se paga, por código (cobro real por QR; nunca se promete otra forma).
 const qrAbierto = cobro.pendiente === true || ficha.qrHastaMs > ahora;
-if (!qrAbierto && wlPreguntaPago(n)) return salir({ tipo: 'pago_info' });
+if (!qrAbierto && ipPreguntaPago(n)) return salir({ tipo: 'pago_info' });
 // 4a. La factura DESPUÉS del pago (ficha `ultimoPedido.factura === 'pedida'`): el NIT nunca llega al modelo ni a la memoria; va solo en el aviso.
-// Ventana: desde `ultimoPedido.ms` (el «Pedido confirmado»), a lo más `WL_VENTANA_FACTURA_MS`.
+// Ventana: desde `ultimoPedido.ms` (el «Pedido confirmado»), a lo más `PF_VENTANA_FACTURA_MS`.
 const up = ficha.ultimoPedido;
-const pendiente = !!up && up.factura === 'pedida' && !t.seleccionId && up.ms > 0 && ahora - up.ms >= 0 && ahora - up.ms < WL_VENTANA_FACTURA_MS;
+const pendiente = !!up && up.factura === 'pedida' && !t.seleccionId && up.ms > 0 && ahora - up.ms >= 0 && ahora - up.ms < PF_VENTANA_FACTURA_MS;
 // Con la factura pedida, un mensaje que ADEMÁS trae un pedido nuevo no se toma como factura: va al modelo (el número enmascarado) y el código vuelve a pedir los datos de factura.
-const pedidoNuevo = pendiente && wlTraePedidoNuevo(n);
+const pedidoNuevo = pendiente && VD_FACTURA.traePedidoNuevo(n);
 if (pendiente && !pedidoNuevo) {
-  const datos = wlDatosFactura(texto);
+  const datos = VD_FACTURA.datosFactura(texto);
   if (datos) return salir({ tipo: 'factura_datos', razonSocial: datos.razonSocial, nit: datos.nit });
-  if (wlSinFactura(n)) return salir({ tipo: 'factura_sin' });
-  if (wlPideFactura(n)) return salir({ tipo: 'factura_pedir' });
+  if (pfSinFactura(n)) return salir({ tipo: 'factura_sin' });
+  if (pfPideFactura(n)) return salir({ tipo: 'factura_pedir' });
 }
-if (wlPideCambio(n)) return salir({ tipo: 'derivar', motivo: 'cambio' });
-if (wlCorporativo(n)) return salir({ tipo: 'derivar', motivo: 'corporativo' });
+if (ipPideCambio(n)) return salir({ tipo: 'derivar', motivo: 'cambio' });
+if (vdCorporativo(n)) return salir({ tipo: 'derivar', motivo: 'corporativo' });
 // 4c. La factura ANTES de pagar (Andres, 19/11/2026): no se deriva. Con un NIT o CI en el texto, solo el texto fijo (sin modelo: el NIT nunca llega al modelo);
 // si no, el modelo sigue con la venta y el código agrega la frase fija «le pediremos la razón social y el NIT al confirmar su pedido».
 // Con un pedido YA confirmado cuya factura ya se dio, se negó o cuya ventana pasó, «NIT …» no recibe «se la pedimos al confirmar» (sería una promesa sin respaldo): pasa con nuestra encargada.
 let notaFactura = pedidoNuevo ? 'pedir' : false;
-if (wlPideFactura(n) && !pedidoNuevo) {
+if (pfPideFactura(n) && !pedidoNuevo) {
   if (up && !pendiente) return salir({ tipo: 'derivar', motivo: 'factura' });
-  if (wlDatosFactura(texto)) return salir({ tipo: 'factura_al_confirmar' });
+  if (VD_FACTURA.datosFactura(texto)) return salir({ tipo: 'factura_al_confirmar' });
   notaFactura = 'al_confirmar';
 }
-if (wlNombraSinPrecio(n, wlSinPrecio(panel), wlConPrecio(panel))) return salir({ tipo: 'derivar', motivo: 'sin_precio' });
-if (wlQuiereHablar(n)) return salir({ tipo: 'derivar', motivo: 'quiere_hablar' });
+if (vdNombraSinPrecio(n, vdSinPrecio(panel), vdConPrecio(panel))) return salir({ tipo: 'derivar', motivo: 'sin_precio' });
+if (vdQuiereHablar(n)) return salir({ tipo: 'derivar', motivo: 'quiere_hablar' });
 // 4b. El anuncio de Meta (contrato de «Normalizar entrada»: `anuncioId`, `anuncioTitular`). Por su `source_id` (dato `anunciosMeta`): las piezas VENDIBLES del anuncio o la bienvenida general.
-const meta = wlAnuncioMeta(t.anuncioId, base);
+const meta = pedAnuncioDeMeta(t.anuncioId, base);
 if (meta) {
   const piezas = meta.piezas.filter((id) => vendibles.some((v) => v.id === id));
   if (meta.general || piezas.length) return salir({ tipo: 'anuncio_meta', general: meta.general, piezas: piezas });
@@ -191,5 +193,5 @@ if (!meta && typeof t.anuncioTitular === 'string' && t.anuncioTitular !== '' && 
 }
 
 // 5. La conversación libre: una sola llamada al modelo.
-const contexto = { cfg: cfg, base: base, plan: { textoCliente: texto }, ficha: ficha, vendibles: vendibles, cobro: cobro, modos: wlModos(base), ahora: ahora };
-return salir({ tipo: 'modelo', notaFactura: notaFactura }, { llamarModelo: true, cuerpoModelo: wlCuerpoModelo(contexto) });
+const contexto = { cfg: cfg, base: base, plan: { textoCliente: texto }, ficha: ficha, vendibles: vendibles, cobro: cobro, modos: peModos(base), ahora: ahora };
+return salir({ tipo: 'modelo', notaFactura: notaFactura }, { llamarModelo: true, cuerpoModelo: vdCuerpoModelo(contexto) });

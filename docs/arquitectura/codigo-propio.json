@@ -30,9 +30,9 @@
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
   },
   "walisuma": {
-    "lineasMax": 841,
+    "lineasMax": 589,
     "declaracion": "NO USA LA NUEVA ARQUITECTURA",
-    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes",
+    "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes (Etapa 7a, 03/12/2026: la librería propia subió al módulo venta-digital; quedan solo los tres nodos, que se mudan en la 7b)",
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
   }
 }

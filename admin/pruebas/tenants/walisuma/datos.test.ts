@@ -19,16 +19,16 @@ const DATOS = leerDatosDelTenant({ tenant: 'walisuma', claves: CLAVES, raizDatos
 
 const archivosDeSrc = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? archivosDeSrc(join(dir, e.name)) : [join(dir, e.name)]));
 // Desde la Etapa 6 (02/12/2026) la ficha, los datos y el motor del turno viven en core y en el módulo `venta-digital`: se leen junto con `src/` (el código que lee un dato del comercio sigue siendo el mismo, solo cambió de casa).
-const ARCHIVOS_DE_LA_ETAPA_6 = ['../../src/core/sin-agente/ficha-venta.js', '../../src/modulos/venta-digital/ficha.js', '../../src/modulos/venta-digital/motor.js'].map((f) => join(CARPETA, f));
+const ARCHIVOS_DE_LA_ETAPA_6 = ['../../src/core/sin-agente/ficha-venta.js', '../../src/modulos/venta-digital/ficha.js', '../../src/modulos/venta-digital/motor.js', '../../src/modulos/venta-digital/texto-de-venta.js', '../../src/modulos/venta-digital/piezas-de-venta.js'].map((f) => join(CARPETA, f));
 const SRC = [...archivosDeSrc(join(CARPETA, 'src')), ...ARCHIVOS_DE_LA_ETAPA_6].map((f) => readFileSync(f, 'utf8')).join('\n');
 /** El código de `src/` sin los comentarios (de línea completa o al final de una línea): lo que se ejecuta. Un `//` dentro de una cadena (`https://`) no cuenta: va pegado a un `:`. */
 const sinComentarios = (c: string): string => c.split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '$1')).join('\n');
 /**
  * Etapa 5 (02/12/2026): las piezas del pedido y del cobro subieron a los módulos Pedidos y Cobros. Reciben las frases, los textos y las intros del comercio como funciones (`d.frase`, `o.frase`, `d.textoFijo`, `d.intro`):
- * su uso se cuenta igual que el de `src/` (se leen como si dijeran `wlFrase`, `wlTextoFijo` y `wlIntro`), para que ninguna clave de los datos quede sin uso y ninguna lectura sin su dato.
+ * su uso se cuenta igual que el de `src/` (se leen como si dijeran `vdFrase`, `vdTextoFijo` y `vdIntro`), para que ninguna clave de los datos quede sin uso y ninguna lectura sin su dato.
  */
 const MODULOS_DE_LA_ETAPA_5 = ['../../src/modulos/pedidos/tiendas.js', '../../src/modulos/pedidos/entrega.js', '../../src/modulos/pedidos/envio.js', '../../src/modulos/pedidos/factura.js', '../../src/modulos/pedidos/pedido-de-venta.js', '../../src/modulos/pedidos/aviso-del-pedido.js', '../../src/modulos/cobros/panel-de-cobro-y-comprobante.js'];
-const CODIGO_DE_MODULOS = MODULOS_DE_LA_ETAPA_5.map((r) => sinComentarios(readFileSync(join(CARPETA, r), 'utf8'))).join('\n').replace(/\b[do]\.frase\(/g, 'wlFrase(').replace(/\bd\.textoFijo\(/g, 'wlTextoFijo(').replace(/\bd\.intro\(/g, 'wlIntro(');
+const CODIGO_DE_MODULOS = MODULOS_DE_LA_ETAPA_5.map((r) => sinComentarios(readFileSync(join(CARPETA, r), 'utf8'))).join('\n').replace(/\b[do]\.frase\(/g, 'vdFrase(').replace(/\bd\.textoFijo\(/g, 'vdTextoFijo(').replace(/\bd\.intro\(/g, 'vdIntro(');
 const CONGELADO = JSON.parse(readFileSync(new URL('../../fixtures/walisuma.main-congelado-2026-11-29.json', import.meta.url), 'utf8')) as Flujo;
 const CODIGO_CONGELADO = CONGELADO.nodes.map((n) => String((n.parameters as J)['jsCode'] ?? '')).join('\n');
 
@@ -48,7 +48,7 @@ const comoLiteralSimple = (t: string): string => t.replace(/[\\']/g, (m) => `\\$
 
 describe('Etapa 2 · los datos del comercio de Walisuma', () => {
   it('el manifiesto declara las claves y el archivo trae exactamente esas (el lector común las valida: sin teléfonos, sin marcadores, sin claves reservadas)', () => {
-    expect(CLAVES).toHaveLength(18);
+    expect(CLAVES).toHaveLength(19);
     expect(Object.keys(DATOS)).toEqual(CLAVES);
   });
   it('«Config base» de los dos flujos lleva cada clave, como texto JSON del dato', () => {
@@ -68,8 +68,8 @@ describe('Etapa 2 · los datos del comercio de Walisuma', () => {
     expect(quedan).toEqual([]);
   });
   it('NEGADO: `src` no define más los bloques de datos como constantes (queda solo el literal de comparación con la puerta común)', () => {
-    expect(SRC).not.toMatch(/\bconst WL_(?:TEXTO_(?!USO_EXTENDIDO_COMUN\b)\w+|SALUDO_MINIMO|INTROS|MOTIVOS_AVISO|PROMPT_VOZ|PALABRAS|NO_SON_NOMBRES|PROHIBIDOS_VOZ|TEXTOS_FIJOS)\b/);
-    expect(SRC).toMatch(/\bconst WL_TEXTO_USO_EXTENDIDO_COMUN\b/);
+    expect(SRC).not.toMatch(/\bconst (?:WL|VD)_(?:TEXTO_(?!USO_EXTENDIDO_COMUN\b)\w+|SALUDO_MINIMO|INTROS|MOTIVOS_AVISO|PROMPT_VOZ|PALABRAS|NO_SON_NOMBRES|PROHIBIDOS_VOZ|TEXTOS_FIJOS)\b/);
+    expect(SRC).toMatch(/\bconst VD_TEXTO_USO_EXTENDIDO_COMUN\b/);
   });
   it('el código falla en voz alta sin el dato (nunca un texto vacío al cliente)', () => {
     expect(SRC).toMatch(/Falta el dato «/);
@@ -77,7 +77,7 @@ describe('Etapa 2 · los datos del comercio de Walisuma', () => {
 });
 
 // ------------------------------------------------------------------------------------------------ un dato que falta nunca llega al cliente como «undefined»
-/** Cada lectura de un dato del comercio que hace `src/`: `wlTextoFijo('x')`, `wlIntro('x')`, `wlCampo('clave', 'sub')` y `wlDato('clave').x`. */
+/** Cada lectura de un dato del comercio que hace `src/`: `vdTextoFijo('x')`, `vdIntro('x')`, `vdCampo('clave', 'sub')` y `vdDato('clave').x`. */
 function lecturasDe(codigo: string): { tipo: string; clave: string; sub?: string }[] {
   const salida: { tipo: string; clave: string; sub?: string }[] = [];
   for (const m of codigo.matchAll(/\b(?:wl|vd)TextoFijo\('(\w+)'\)/g)) salida.push({ tipo: 'texto', clave: m[1] as string });
@@ -116,29 +116,29 @@ describe('Etapa 2 · un dato que falte no produce «undefined» hacia el cliente
   /** `wl.js` en un contexto vacío, con `cnPrimero('Config base')` que devuelve lo dado. */
   // Los datos entran por el contexto (`__CONFIG_BASE__`), nunca pegados como texto dentro del código que se evalúa.
   const cargar = (base: Record<string, string> | null): Record<string, (...a: unknown[]) => unknown> =>
-    vm.runInNewContext(`function cnPrimero(n) { return n === 'Config base' ? __CONFIG_BASE__ : null; }\n${leerFuentes([join(CARPETA, '../../src/core/sin-agente/ficha-venta.js'), join(CARPETA, '../../src/modulos/venta-digital/ficha.js'), join(CARPETA, '../../src/modulos/venta-digital/motor.js'), join(CARPETA, 'src/lib/wl.js')])}\n({ wlDato, wlTextoFijo, wlIntro, wlCampo });`,
+    vm.runInNewContext(`function cnPrimero(n) { return n === 'Config base' ? __CONFIG_BASE__ : null; }\n${leerFuentes([join(CARPETA, '../../src/core/sin-agente/ficha-venta.js'), join(CARPETA, '../../src/modulos/venta-digital/ficha.js'), join(CARPETA, '../../src/modulos/venta-digital/motor.js'), join(CARPETA, '../../src/modulos/venta-digital/texto-de-venta.js')])}\n({ vdDato, vdTextoFijo, vdIntro, vdCampo });`,
       Object.assign(Object.create(null) as Record<string, unknown>, { __CONFIG_BASE__: base })) as Record<string, (...a: unknown[]) => unknown>;
   it('en ejecución: con los datos, las lecturas devuelven el texto; sin «Config base» o con una clave vacía, lanzan error', () => {
     const ok = cargar(configBaseDeLosDatos());
-    expect(ok['wlTextoFijo']!('saludo')).toBe((DATOS['textos'] as J)['saludo']);
-    expect(ok['wlIntro']!('quiere_hablar')).toBe((DATOS['derivacionIntros'] as J)['quiere_hablar']);
-    expect(ok['wlCampo']!('botonDerivacion', 'texto')).toBe((DATOS['botonDerivacion'] as J)['texto']);
+    expect(ok['vdTextoFijo']!('saludo')).toBe((DATOS['textos'] as J)['saludo']);
+    expect(ok['vdIntro']!('quiere_hablar')).toBe((DATOS['derivacionIntros'] as J)['quiere_hablar']);
+    expect(ok['vdCampo']!('botonDerivacion', 'texto')).toBe((DATOS['botonDerivacion'] as J)['texto']);
     const sin = cargar(null);
-    expect(() => sin['wlTextoFijo']!('saludo')).toThrow(/Falta el dato «textos»/);
-    expect(() => sin['wlIntro']!('quiere_hablar')).toThrow(/Falta el dato/);
-    expect(() => sin['wlCampo']!('botonDerivacion', 'texto')).toThrow(/Falta el dato/);
+    expect(() => sin['vdTextoFijo']!('saludo')).toThrow(/Falta el dato «textos»/);
+    expect(() => sin['vdIntro']!('quiere_hablar')).toThrow(/Falta el dato/);
+    expect(() => sin['vdCampo']!('botonDerivacion', 'texto')).toThrow(/Falta el dato/);
     const vacia = cargar({ ...configBaseDeLosDatos(), textos: '' });
-    expect(() => vacia['wlTextoFijo']!('saludo')).toThrow(/Falta el dato «textos»/);
+    expect(() => vacia['vdTextoFijo']!('saludo')).toThrow(/Falta el dato «textos»/);
     const textos = { ...(DATOS['textos'] as J), saludo: '   ', baja: '' };
     const enBlanco = cargar({ ...configBaseDeLosDatos(), textos: JSON.stringify(textos) });
-    expect(() => enBlanco['wlTextoFijo']!('saludo')).toThrow(/vacío/);
-    expect(() => enBlanco['wlTextoFijo']!('baja')).toThrow(/vacío/);
-    expect(() => enBlanco['wlTextoFijo']!('noExiste')).toThrow(/Falta el texto/);
+    expect(() => enBlanco['vdTextoFijo']!('saludo')).toThrow(/vacío/);
+    expect(() => enBlanco['vdTextoFijo']!('baja')).toThrow(/vacío/);
+    expect(() => enBlanco['vdTextoFijo']!('noExiste')).toThrow(/Falta el texto/);
     const sinIntro = cargar({ ...configBaseDeLosDatos(), derivacionIntros: JSON.stringify({ ...(DATOS['derivacionIntros'] as J), quiere_hablar: '' }) });
-    expect(() => sinIntro['wlIntro']!('quiere_hablar')).toThrow(/Falta la intro/);
+    expect(() => sinIntro['vdIntro']!('quiere_hablar')).toThrow(/Falta la intro/);
     const sinCampo = cargar({ ...configBaseDeLosDatos(), botonDerivacion: JSON.stringify({ texto: '' }) });
-    expect(() => sinCampo['wlCampo']!('botonDerivacion', 'texto')).toThrow(/Falta «botonDerivacion\.texto»/);
-    expect(() => sinCampo['wlCampo']!('botonDerivacion', 'sinNumero')).toThrow(/Falta/);
+    expect(() => sinCampo['vdCampo']!('botonDerivacion', 'texto')).toThrow(/Falta «botonDerivacion\.texto»/);
+    expect(() => sinCampo['vdCampo']!('botonDerivacion', 'sinNumero')).toThrow(/Falta/);
   });
 });
 
@@ -196,10 +196,10 @@ function clavesDelObjeto(src: string, desde: number): string[] {
   }
   return claves;
 }
-/** Cada `wlFrase('clave'` del código con las claves de sus valores (`null` si la llamada no pasa valores). */
+/** Cada `vdFrase('clave'` del código con las claves de sus valores (`null` si la llamada no pasa valores). */
 function llamadasDeFrase(src: string): { clave: string; valores: string[] | null }[] {
   const salida: { clave: string; valores: string[] | null }[] = [];
-  for (const m of src.matchAll(/\bwlFrase\('(\w+)'/g)) {
+  for (const m of src.matchAll(/\bvdFrase\('(\w+)'/g)) {
     const i = (m.index as number) + m[0].length;
     const resto = src.slice(i);
     if (/^\s*\)/.test(resto)) { salida.push({ clave: m[1] as string, valores: null }); continue; }
@@ -221,13 +221,13 @@ function llamadasMalas(frases: Record<string, string>, src: string): string[] {
   }
   return malas;
 }
-/** Las frases que ningún `wlFrase('x'`, `wlPlantilla('x'` ni `wlPrefijoDeFrase('x'` usa. */
+/** Las frases que ningún `vdFrase('x'`, `vdPlantilla('x'` ni `vdPrefijoDeFrase('x'` usa. */
 const frasesSinUso = (frases: Record<string, string>, src: string): string[] => {
-  const usadas = new Set([...src.matchAll(/\b(?:wlFrase|wlPlantilla|wlPrefijoDeFrase)\('(\w+)'/g)].map((m) => m[1] as string));
+  const usadas = new Set([...src.matchAll(/\b(?:vdFrase|vdPlantilla|vdPrefijoDeFrase)\('(\w+)'/g)].map((m) => m[1] as string));
   return Object.keys(frases).filter((k) => !usadas.has(k));
 };
 
-describe('Etapa 3b · las frases con marcadores (`frases`) y `wlFrase`', () => {
+describe('Etapa 3b · las frases con marcadores (`frases`) y `vdFrase`', () => {
   it('el dato `frases` existe, son 60 o más plantillas de texto, y «Config base» lleva su `dt-frases`', () => {
     expect(Object.keys(FRASES).length).toBeGreaterThanOrEqual(60);
     for (const [k, v] of Object.entries(FRASES)) expect(typeof v === 'string' && v.trim() !== '', k).toBe(true);
@@ -258,44 +258,44 @@ describe('Etapa 3b · las frases con marcadores (`frases`) y `wlFrase`', () => {
     expect(sinComentarios('// Pedido confirmado y más texto largo\nconst x = 1; // Pedido confirmado y más texto largo')).not.toMatch(/Pedido confirmado/);
     expect(sinComentarios("const u = 'https://x.test/a';")).toContain('https://x.test/a');
   });
-  it('cada `wlFrase(\'x\'` del código existe en `frases`, y cada frase se usa (toda llamada trae su clave como texto, sin claves dinámicas)', () => {
-    expect(SRC_USO.match(/\bwlFrase\(/g)?.length).toBe((SRC_USO.match(/\bwlFrase\('\w+'/g)?.length ?? 0) + (SRC_USO.match(/\bfunction wlFrase\(/g)?.length ?? 0));
+  it('cada `vdFrase(\'x\'` del código existe en `frases`, y cada frase se usa (toda llamada trae su clave como texto, sin claves dinámicas)', () => {
+    expect(SRC_USO.match(/\bvdFrase\(/g)?.length).toBe((SRC_USO.match(/\bvdFrase\('\w+'/g)?.length ?? 0) + (SRC_USO.match(/\bfunction vdFrase\(/g)?.length ?? 0));
     expect(llamadasDeFrase(SRC_USO).length).toBeGreaterThan(60);
     expect(llamadasMalas(FRASES, SRC_USO)).toEqual([]);
     expect(frasesSinUso(FRASES, SRC_USO)).toEqual([]);
   });
   it('NEGADO (uso): una llamada a una frase que no existe, una frase que nadie usa y un código sin la llamada se delatan', () => {
-    expect(llamadasMalas(FRASES, `${SRC_USO}\nwlFrase('noExiste');`)).toEqual(['noExiste: no existe en las frases']);
+    expect(llamadasMalas(FRASES, `${SRC_USO}\nvdFrase('noExiste');`)).toEqual(['noExiste: no existe en las frases']);
     const sinUna = { ...FRASES }; delete sinUna['envioSinCosto'];
     expect(llamadasMalas(sinUna, SRC_USO)).toEqual([expect.stringMatching(/^envioSinCosto: no existe/)]);
     expect(frasesSinUso({ ...FRASES, sobra: 'Una frase que ningún código usa' }, SRC_USO)).toEqual(['sobra']);
-    expect(frasesSinUso(FRASES, SRC_USO.split("wlFrase('envioSinCosto')").join("''"))).toEqual(['envioSinCosto']);
+    expect(frasesSinUso(FRASES, SRC_USO.split("vdFrase('envioSinCosto')").join("''"))).toEqual(['envioSinCosto']);
   });
   it('cada plantilla lleva exactamente los marcadores que el código le pasa (ni uno de menos ni uno de más)', () => {
     expect(llamadasMalas(FRASES, SRC_USO)).toEqual([]);
-    expect(llamadasDeFrase("wlFrase('a', { A: f(1, { B: 2 }), C: 'x, D: 3' })")).toEqual([{ clave: 'a', valores: ['A', 'C'] }]); // el lector de llamadas no se confunde con lo anidado ni con las cadenas
+    expect(llamadasDeFrase("vdFrase('a', { A: f(1, { B: 2 }), C: 'x, D: 3' })")).toEqual([{ clave: 'a', valores: ['A', 'C'] }]); // el lector de llamadas no se confunde con lo anidado ni con las cadenas
   });
   it('NEGADO (marcadores): a una plantilla le sobra un marcador, le falta uno o el código pasa un valor de más', () => {
     expect(llamadasMalas({ ...FRASES, tiendaConMapa: 'Tienda de {CIUDAD}: {ENLACE} {EXTRA}' }, SRC_USO)).toEqual([expect.stringMatching(/^tiendaConMapa: la plantilla pide \{CIUDAD, ENLACE, EXTRA\}/)]);
     expect(llamadasMalas({ ...FRASES, tiendaConMapa: 'Tienda de {CIUDAD}: ' }, SRC_USO)).toEqual([expect.stringMatching(/^tiendaConMapa: la plantilla pide \{CIUDAD\} y el código pasa \{CIUDAD, ENLACE\}/)]);
     expect(llamadasMalas({ ...FRASES, envioSinCosto: 'El envío no tiene costo {ALGO}.' }, SRC_USO)).toEqual([expect.stringMatching(/^envioSinCosto:/)]);
   });
-  it('en ejecución: `wlFrase` completa la plantilla con el valor LITERAL; sin el dato, con la plantilla vacía o con un valor que falta o sobra, lanza', () => {
+  it('en ejecución: `vdFrase` completa la plantilla con el valor LITERAL; sin el dato, con la plantilla vacía o con un valor que falta o sobra, lanza', () => {
     const cargarFrase = (base: Record<string, string> | null): Record<string, (...a: unknown[]) => unknown> =>
-      vm.runInNewContext(`function cnPrimero(n) { return n === 'Config base' ? __CONFIG_BASE__ : null; }\n${leerFuentes([join(CARPETA, '../../src/core/texto/frase.js'), join(CARPETA, '../../src/core/sin-agente/ficha-venta.js'), join(CARPETA, '../../src/modulos/venta-digital/ficha.js'), join(CARPETA, '../../src/modulos/venta-digital/motor.js'), join(CARPETA, 'src/lib/wl.js')])}\n({ wlFrase, wlPrefijoDeFrase });`,
+      vm.runInNewContext(`function cnPrimero(n) { return n === 'Config base' ? __CONFIG_BASE__ : null; }\n${leerFuentes([join(CARPETA, '../../src/core/texto/frase.js'), join(CARPETA, '../../src/core/sin-agente/ficha-venta.js'), join(CARPETA, '../../src/modulos/venta-digital/ficha.js'), join(CARPETA, '../../src/modulos/venta-digital/motor.js'), join(CARPETA, '../../src/modulos/venta-digital/texto-de-venta.js')])}\n({ vdFrase, vdPrefijoDeFrase });`,
         Object.assign(Object.create(null) as Record<string, unknown>, { __CONFIG_BASE__: base })) as Record<string, (...a: unknown[]) => unknown>;
     const ok = cargarFrase(configBaseDeLosDatos());
-    expect(ok['wlFrase']!('tiendaConMapa', { CIUDAD: 'La Paz', ENLACE: 'https://x.test/m?a=1&b=$&' })).toBe('Tienda de La Paz: https://x.test/m?a=1&b=$&');
-    expect(ok['wlFrase']!('envioSinCosto')).toBe('El envío no tiene costo.');
-    expect(ok['wlFrase']!('yMas', { N: 14 })).toBe('… y 14 más');
-    expect(ok['wlPrefijoDeFrase']!('entregaDelPedido')).toBe('Entrega: ');
-    expect(() => ok['wlFrase']!('tiendaConMapa', { CIUDAD: 'La Paz' })).toThrow(/falta el valor de \{ENLACE\}/);
-    expect(() => ok['wlFrase']!('envioSinCosto', { X: 'y' })).toThrow(/sobra el valor «X»/);
-    expect(() => ok['wlFrase']!('claveInventada')).toThrow(/Falta la frase «claveInventada»/);
-    expect(() => cargarFrase(null)['wlFrase']!('envioSinCosto')).toThrow(/Falta el dato «frases»/);
+    expect(ok['vdFrase']!('tiendaConMapa', { CIUDAD: 'La Paz', ENLACE: 'https://x.test/m?a=1&b=$&' })).toBe('Tienda de La Paz: https://x.test/m?a=1&b=$&');
+    expect(ok['vdFrase']!('envioSinCosto')).toBe('El envío no tiene costo.');
+    expect(ok['vdFrase']!('yMas', { N: 14 })).toBe('… y 14 más');
+    expect(ok['vdPrefijoDeFrase']!('entregaDelPedido')).toBe('Entrega: ');
+    expect(() => ok['vdFrase']!('tiendaConMapa', { CIUDAD: 'La Paz' })).toThrow(/falta el valor de \{ENLACE\}/);
+    expect(() => ok['vdFrase']!('envioSinCosto', { X: 'y' })).toThrow(/sobra el valor «X»/);
+    expect(() => ok['vdFrase']!('claveInventada')).toThrow(/Falta la frase «claveInventada»/);
+    expect(() => cargarFrase(null)['vdFrase']!('envioSinCosto')).toThrow(/Falta el dato «frases»/);
     const frases = JSON.stringify({ ...FRASES, envioSinCosto: '   ', empiezaPorMarcador: '{A} y más' });
     const roto = cargarFrase({ ...configBaseDeLosDatos(), frases });
-    expect(() => roto['wlFrase']!('envioSinCosto')).toThrow(/Falta la frase «envioSinCosto» \(o está vacía\)/);
-    expect(() => roto['wlPrefijoDeFrase']!('empiezaPorMarcador')).toThrow(/no tiene texto antes de su primer marcador/);
+    expect(() => roto['vdFrase']!('envioSinCosto')).toThrow(/Falta la frase «envioSinCosto» \(o está vacía\)/);
+    expect(() => roto['vdPrefijoDeFrase']!('empiezaPorMarcador')).toThrow(/no tiene texto antes de su primer marcador/);
   });
 });

@@ -4,7 +4,7 @@
 // Etapa 6 de la migración de un tenant de venta digital (02/12/2026). Sale de la librería propia de ese tenant. Se pega DESPUÉS de `core/sin-agente/ficha-venta.js` (prefijo `fv`, genérico y sin dependencias), de `cobro.js` (`cb*`),
 // de `core/texto/frase.js` (`ct*`) y de `pedidos/qr-del-pedido.js` (`_pqr*`), y ANTES de `motor.js`. Los nodos comunes (`_comun.js`, `cn*`) se pegan después: las funciones se resuelven al correr.
 // Sin texto ni nombre de cliente: lo que varía por negocio viene de «Config base» (dato `ficha` y el resto de `datosDelTenant`) y, si falta, el flujo FALLA en voz alta (nunca sale un texto inventado ni vacío).
-// De otro prefijo llama solo por su nombre actual: `wlEntregaBase` y `PED_TOPES` (Etapa 5) y `wlEsRiesgo` (Etapa 4).
+// De otro prefijo llama solo por su nombre actual: `peEntregaBase` y `PED_TOPES` (Etapa 5) y `ctSinRiesgo` (core).
 // JavaScript plano: sin `require`, `URL`, `Buffer` ni `crypto`, y nada de red.
 
 // -----------------------------------------------------------------------------
@@ -106,7 +106,7 @@ function vdUltimoPedido(v) {
 function vdFichaBase() {
   return {
     v: 2, ultimoMs: 0, ultimosIds: [], turnos: 0, saludado: false, fueraDePaisMs: 0, catalogoOfrecido: false,
-    carrito: [], entrega: wlEntregaBase(), cierre: false, pedidos: 0, qrHastaMs: 0, qrCarrito: [], comprobanteMs: 0, mostrados: [], hist: [], avisoConsultaMs: 0, ultimoPedido: null, avisoComprobanteMs: 0, desdeCatalogo: false,
+    carrito: [], entrega: peEntregaBase(), cierre: false, pedidos: 0, qrHastaMs: 0, qrCarrito: [], comprobanteMs: 0, mostrados: [], hist: [], avisoConsultaMs: 0, ultimoPedido: null, avisoComprobanteMs: 0, desdeCatalogo: false,
   };
 }
 // El carrito de la ficha: solo {id, cantidad, detalle}, con la forma de un id del catálogo y una cantidad entera de 1 a 99 (los topes del pedido, `PED_TOPES`). Lo demás se descarta.
@@ -152,7 +152,7 @@ function vdFichaVigente(e, ahoraMs) {
     avisoConsultaMs: fvNumero(e.avisoConsultaMs),
     ultimoPedido: vdUltimoPedido(e.ultimoPedido),
     avisoComprobanteMs: fvNumero(e.avisoComprobanteMs),
-    // El pedido en curso viene del catálogo web: mientras sea así, completar la entrega NO emite el QR por sí solo (el paso final es `wlCarritoListoParaConfirmar`).
+    // El pedido en curso viene del catálogo web: mientras sea así, completar la entrega NO emite el QR por sí solo (el paso final es `pedCarritoListoParaConfirmar`).
     desdeCatalogo: e.desdeCatalogo === true,
   };
 }
@@ -165,4 +165,4 @@ function vdNombreNegocio(cfg) {
 // -----------------------------------------------------------------------------
 // EL PARÁMETRO DEL TENANT para los nodos comunes (`_comun.js` y «Normalizar entrada» lo leen por este nombre), armado desde el dato `ficha`.
 // -----------------------------------------------------------------------------
-const CN_TENANT = fvCrearTenant(() => vdDato('ficha'), vdFichaVigente, (t) => wlEsRiesgo(t));
+const CN_TENANT = fvCrearTenant(() => vdDato('ficha'), vdFichaVigente, (t) => ctSinRiesgo(t));
