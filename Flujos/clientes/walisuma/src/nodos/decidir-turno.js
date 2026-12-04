@@ -191,5 +191,5 @@ if (!meta && typeof t.anuncioTitular === 'string' && t.anuncioTitular !== '' && 
 }
 
 // 5. La conversación libre: una sola llamada al modelo.
-const contexto = { cfg: cfg, base: base, plan: { textoCliente: texto }, ficha: ficha, vendibles: vendibles, modos: wlModos(base), ahora: ahora };
+const contexto = { cfg: cfg, base: base, plan: { textoCliente: texto }, ficha: ficha, vendibles: vendibles, cobro: cobro, modos: wlModos(base), ahora: ahora };
 return salir({ tipo: 'modelo', notaFactura: notaFactura }, { llamarModelo: true, cuerpoModelo: wlCuerpoModelo(contexto) });

@@ -81,7 +81,7 @@ describe('venta-digital/motor · el prompt nombra las tiendas de las ciudades de
       wlFaltaEntrega: () => [], wlHorarioTiendas: () => '', wlDireccionTienda: (_b: unknown, c: string) => (c === 'Sucre' ? 'Calle 1' : ''),
     };
     const prompt = vm.runInNewContext(`${leerFuentes(LIBS)}\n(function (c) { return vdPromptTurno(c); })`, Object.assign(Object.create(null) as Record<string, unknown>, entorno, { __BASE__: null, cnPrimero: () => ({ ...BASE, promptVoz: JSON.stringify(['Eres {NEGOCIO}.']), palabrasCatalogo: JSON.stringify([]) }), wlEntregaBase: () => ({}), wlEsRiesgo: () => false, _pqrUbicacion: () => null, PED_TOPES: { maxLineas: 50, maxCantidad: 99 } })) as Fn;
-    const c = { ficha: { carrito: [], entrega: { modo: '', ciudad: '', direccion: '', nombre: '', telefono: '' } }, vendibles: [], plan: { textoCliente: '' }, base: {}, cfg: { nombreNegocio: 'Tienda X' }, modos: [], ahora: Date.UTC(2026, 11, 2, 15, 0) };
+    const c = { ficha: { carrito: [], entrega: { modo: '', ciudad: '', direccion: '', nombre: '', telefono: '' } }, vendibles: [], plan: { textoCliente: '' }, base: {}, cfg: { nombreNegocio: 'Tienda X' }, modos: [], cobro: { modo: 'ninguno', pendiente: false }, ahora: Date.UTC(2026, 11, 2, 15, 0) };
     const texto = prompt(c) as string;
     expect(texto).toContain('TIENDAS para el recojo (datos del comercio): Sucre: Calle 1.');
     expect(texto).not.toContain('Cochabamba:');

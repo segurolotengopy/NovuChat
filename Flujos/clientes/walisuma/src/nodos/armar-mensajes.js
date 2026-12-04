@@ -189,7 +189,7 @@ if (puerta.ruta === 'sigue') {
     nuevos.cierre = d.cierre === true;
     nuevos.mostrados = d.lineas.map((l) => l.id).concat(fichaAntes.mostrados.filter((x) => !d.lineas.some((l) => l.id === x))).slice(0, 15);
     // La memoria de la charla: sin números largos (NIT, CI, teléfonos).
-    const hist = fichaAntes.hist.concat([{ r: 'u', t: wlParaMemoria(c.plan.textoCliente) }, { r: 'm', t: wlParaMemoria(d.texto || '') }]).filter((x) => x.t !== '');
+    const hist = fichaAntes.hist.concat([{ r: 'u', t: wlParaMemoria(c.plan.textoCliente) }, { r: 'm', t: wlParaMemoria((typeof d.textoMemoria === 'string' ? d.textoMemoria : d.texto) || '') }]).filter((x) => x.t !== '');
     nuevos.hist = hist.slice(-WL_RECUERDOS);
     if (d.patch) Object.assign(nuevos, d.patch);
     for (const k of ['carrito', 'entrega', 'cierre', 'mostrados', 'hist', 'qrHastaMs', 'qrCarrito']) ev[k] = fichaAntes[k];
