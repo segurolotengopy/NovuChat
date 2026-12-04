@@ -142,7 +142,7 @@ const armador = crearArmadorDeVenta({
   crm: { rama: { credencial: '@@cred:crm', desde: 'Armar mensajes', paquete: 'crm-decidir-senales', x: 6200, y: 600 }, vaciarEnPrueba: ['planillaProspectosId'] },
   rafaga: OPCIONES_DE_LA_RAFAGA,
   // Los DATOS del comercio (Etapa 2, 30/11/2026): `admin/scripts/datos/walisuma/config-base.json`, leídos por el lector común (B0) y escritos en «Config base»; el código los lee de ahí al correr.
-  datosDelTenant: ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'marcaParaNegacion', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases', 'tiendas', 'codigosDelPedido', 'piezasDelPedidoNuevo', 'unidadesCorporativas', 'ficha'],
+  datosDelTenant: ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'marcaParaNegacion', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases', 'tiendas', 'codigosDelPedido', 'piezasDelPedidoNuevo', 'unidadesCorporativas', 'ficha', 'escenasDeCampana'],
   // El enmascarado de números del reporte entrante es la MISMA flecha `ctEnmascarar` de core (una sola fuente con el que va antes del modelo; Etapa 4).
   enmascarado: { archivo: '../../src/core/texto/enmascarar.js', constante: 'ctEnmascarar', marca: '@@wl-enmascarar@@', nodo: 'Reportar mensaje (entrante)' },
 });

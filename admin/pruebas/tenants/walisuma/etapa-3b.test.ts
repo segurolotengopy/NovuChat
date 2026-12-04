@@ -37,7 +37,8 @@ const AHORA = cargar(PRODUCCION, DATOS(), EXTRAS_AHORA);
 
 // ------------------------------------------------------------------------------------------------ equivalencia con ANTES (punto 2: el texto es exactamente el que armaba el código)
 describe('cada frase armada con `wlFrase` da el MISMO texto que la función de ANTES (copia congelada), en un corpus', () => {
-  const intros = Object.keys(JSON.parse(DATOS()['derivacionIntros'] as string) as J);
+  // Los motivos que la copia congelada (29/11/2026) no conocía: `pieza_unica` (fotos de campaña, 03/12/2026) no tiene «antes» con qué compararse; su texto lo prueba `fotos-de-campana.test.ts`.
+  const intros = Object.keys(JSON.parse(DATOS()['derivacionIntros'] as string) as J).filter((m) => m !== 'pieza_unica');
   const igual = (nombre: string, args: unknown[]): void => {
     expect(JSON.stringify(AHORA[nombre]!(...args)), `${nombre}(${JSON.stringify(args)})`).toBe(JSON.stringify(ANTES[nombre]!(...args)));
   };
