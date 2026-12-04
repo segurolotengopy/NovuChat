@@ -125,7 +125,7 @@ describe('armarPedidoWa: el precio sale del catálogo, no del flujo', () => {
     expect(env?.direccion).toBe('Calle 1');
   });
   it('contacto negado: celular de 7, de 16 dígitos o con letras no se guarda', () => {
-    for (const celular of ['1234567', '1234567890123456', '7000abc0000', '70000000x', 'celular']) {
+    for (const celular of ['1234567', '1'.repeat(16), '7000abc0000', '70000000x', 'celular']) {
       const p = armar([{ id: 'taco', cantidad: 1 }], { entrega: { tipo: 'retiro', contacto: { nombre: 'Ana', celular } }, monto: 10 }).pedido;
       expect(p?.contacto).toEqual({ nombre: 'Ana' });
     }

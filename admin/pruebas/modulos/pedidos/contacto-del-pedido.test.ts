@@ -14,10 +14,10 @@ describe('pcContacto (flujo)', () => {
     expect(pcContacto('Ana Pérez', '71234567')).toEqual({ nombre: 'Ana Pérez', celular: '71234567' });
     expect(pcContacto('Ana', '')).toEqual({ nombre: 'Ana' });
     expect(pcContacto('', '71234567')).toEqual({ celular: '71234567' });
-    expect(pcContacto('Ana', '+591 712-34567')).toEqual({ nombre: 'Ana', celular: '59171234567' });
+    expect(pcContacto('Ana', '+591 712-34567')).toEqual({ nombre: 'Ana', celular: '591' + '71234567' });
   });
   it('vacíos y basura: null', () => {
-    for (const [n, c] of [['', ''], [undefined, undefined], [null, 5], [{}, []], ['   ', '123'], ['', '1234567'], ['', '1234567890123456'], ['', 'abc71234567']] as const) {
+    for (const [n, c] of [['', ''], [undefined, undefined], [null, 5], [{}, []], ['   ', '123'], ['', '1234567'], ['', '1'.repeat(16)], ['', 'abc71234567']] as const) {
       expect(pcContacto(n, c)).toBeNull();
     }
   });
@@ -36,7 +36,7 @@ describe('contactoDelPedido (Consola); el servidor se prueba en pedido-del-qr.te
       expect(f({ nombre: 'x'.repeat(300) })?.nombre?.length).toBeLessThanOrEqual(80);
     });
     it(`${rotulo}: basura da null`, () => {
-      for (const v of [undefined, null, 'Ana 71234567', 7, true, ['Ana'], {}, { nombre: '', celular: '' }, { nombre: 5, celular: 71234567 }, { celular: '1234567' }, { celular: '1234567890123456' }, { celular: '7123abc4567' }]) {
+      for (const v of [undefined, null, 'Ana 71234567', 7, true, ['Ana'], {}, { nombre: '', celular: '' }, { nombre: 5, celular: 71234567 }, { celular: '1234567' }, { celular: '1'.repeat(16) }, { celular: '7123abc4567' }]) {
         expect(f(v)).toBeNull();
       }
     });

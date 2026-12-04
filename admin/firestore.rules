@@ -1574,13 +1574,16 @@ service cloud.firestore {
       // QUIÉN LO LEE: los mismos que pueden leer conversaciones. Un pedido dice
       // qué compró una persona identificable por su conversación; es
       // exactamente el mismo dato personal y no merece una puerta más ancha.
-      // Por eso también el teléfono va ENMASCARADO: el completo ya está en la
-      // conversación, y repetirlo acá sería duplicar un dato personal sin
-      // ninguna razón.
+      // Por eso también el teléfono de WhatsApp (el de la conversación) va
+      // ENMASCARADO: el completo ya está en la conversación, y repetirlo acá
+      // sería duplicar un dato personal sin ninguna razón.
       //
-      // CONTACTO (`contacto {nombre, celular}`, pedidos de WhatsApp): el celular de
-      // contacto lo dio el cliente para la entrega o el recojo, y se guarda completo
-      // dentro del pedido. Lo lee la misma puerta de arriba; las reglas no cambian.
+      // CONTACTO (`contacto {nombre, celular}`, pedidos de WhatsApp): es otro
+      // dato. El celular de contacto lo dio el cliente para la entrega o el
+      // recojo y se guarda COMPLETO dentro del pedido (decisión de Andres,
+      // 04/12/2026): el comercio lo necesita para avisar o llamar. Lo lee la
+      // misma puerta de arriba; las reglas no cambian. Entra en el alcance de
+      // la baja y supresión de datos del cliente.
       // -----------------------------------------------------------------------
       match /pedidos/{pedidoId} {
         allow get, list: if puedeLeerConversaciones(tenantId);
