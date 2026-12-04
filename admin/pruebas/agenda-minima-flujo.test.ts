@@ -408,6 +408,9 @@ const botonesDe = (e: Enviado): { id: string; title: string }[] =>
   (((interactivo(e)['action'] as J)['buttons'] as J[]) ?? []).map((b) => b['reply'] as { id: string; title: string });
 const urlDe = (e: Enviado): string => String((((interactivo(e)['action'] as J)['parameters']) as J)['url']);
 const CONFIRMA = /Listo, quedó agendada/;
+/** El aviso de uso extendido es del flujo (Bellido): el servidor lo manda siempre en usted y ya no se usa. */
+const USO_EXTENDIDO_TU = 'Gracias por tu paciencia. Para atenderte mejor, una persona del equipo va a continuar esta conversación en breve.';
+const USO_EXTENDIDO_USTED = 'Gracias por su paciencia. Para atenderle mejor, una persona del equipo va a continuar esta conversación en breve.';
 const textos = (t: Turno): string => t.enviados.map((e) => e.cuerpo).join('\n');
 
 /** Lo que dice el modelo al extraer, con lo mínimo obligatorio. */
@@ -1554,7 +1557,7 @@ describe('Agenda mínima v0: el flujo, de punta a punta', () => {
       expect(t.enviados[0]!.cuerpo).toMatch(/no podemos atenderte/);
       const u = mundo({ eventos: [], ingesta: { atencion: { estado: 'operador', mensajeFijo: 'Te atiende una persona del equipo.', avisarRecepcion: 'operador', respuestasEnVentana: 50 } } }).turno(texto(MAMA, 'hola'));
       expect(u.ejecutados.has('Extraer')).toBe(false);
-      expect(u.aPaciente(MAMA)[0]!.cuerpo).toBe('Te atiende una persona del equipo.');
+      expect(u.aPaciente(MAMA)[0]!.cuerpo).toBe(USO_EXTENDIDO_TU); // el texto es del flujo, no el que manda el servidor
       expect(u.aRecepcion).toHaveLength(1);
     });
     // Hallazgo de la cartera (01/10): `cnAtencion` leía `a.respuestasEnVentana` aunque `a` fuera null (la ingesta no
@@ -1569,7 +1572,7 @@ describe('Agenda mínima v0: el flujo, de punta a punta', () => {
         const u = mundo({ eventos: [], panel, ingesta }).turno(texto(MAMA, 'hola'));
         expect(u.ejecutados.has('Extraer')).toBe(false);
         expect(u.aPaciente(MAMA)).toHaveLength(1);
-        expect(u.aPaciente(MAMA)[0]!.cuerpo).toBe('Te atiende una persona del equipo.');
+        expect(u.aPaciente(MAMA)[0]!.cuerpo).toBe(USO_EXTENDIDO_TU); // el texto es del flujo, no el que manda el servidor
       });
     }
     it('NIEGA: con el estado «bloqueado» solo en el panel y sin `atencion` de la ingesta, no se responde nada ni falla', () => {
@@ -4293,11 +4296,14 @@ const CASOS_DE_TEXTO: CasoDeTexto[] = (() => {
     { nombre: 'uso_extendido', ingesta: { atencion: { estado: 'operador', mensajeFijo: 'Texto del servidor que el flujo ya no usa.', avisarRecepcion: 'operador', respuestasEnVentana: 50 } }, correr: (m) => [m.turno(texto(MAMA, 'hola'))] },
   ];
 })();
-/** Corre un caso con el panel dado y devuelve TODO lo enviado (cuerpo, botones, filas). Con `falla`, el interactivo falla y sale el respaldo en texto. */
-function textosDelCaso(c: CasoDeTexto, panel: J, falla: boolean): { aPaciente: string[]; aOtros: string[] } {
-  const m = mundo({ eventos: c.eventos ? c.eventos() : [], panel: c.panelCon ? c.panelCon(panel) : panel, ...(c.configBase ? { configBase: c.configBase } : {}), ...(c.ingesta ? { ingesta: c.ingesta } : {}), ...(c.medioBytes ? { medioBytes: c.medioBytes } : {}) });
+/** Corre un caso con el panel dado y devuelve TODO lo enviado. Con `falla`, el interactivo falla y sale el respaldo en texto. `config` pisa a «Config base» (el texto propio del tenant). */
+function enviadosDelCaso(c: CasoDeTexto, panel: J, falla: boolean, config: Record<string, string> = {}): Enviado[] {
+  const m = mundo({ eventos: c.eventos ? c.eventos() : [], panel: c.panelCon ? c.panelCon(panel) : panel, configBase: { ...config, ...(c.configBase ?? {}) }, ...(c.ingesta ? { ingesta: c.ingesta } : {}), ...(c.medioBytes ? { medioBytes: c.medioBytes } : {}) });
   if (falla) m.graph.falla = (p) => p['type'] === 'interactive';
-  const todos = c.correr(m).flatMap((t) => t.enviados);
+  return c.correr(m).flatMap((t) => t.enviados);
+}
+function textosDelCaso(c: CasoDeTexto, panel: J, falla: boolean, config: Record<string, string> = {}): { aPaciente: string[]; aOtros: string[] } {
+  const todos = enviadosDelCaso(c, panel, falla, config);
   return { aPaciente: todos.filter((e) => e.a === MAMA).flatMap(visibles), aOtros: todos.filter((e) => e.a !== MAMA).flatMap(visibles) };
 }
 const REFERENCIA_TUTEO = join(dirname(fileURLToPath(import.meta.url)), 'referencias/agenda-minima-textos-tuteo.json');
@@ -4320,4 +4326,239 @@ describe('Agenda mínima: el trato de los textos fijos (tuteo o usted)', () => {
       expect(textosDelCaso(c, PANEL as J, true)).toEqual(referencia[c.nombre]!.respaldo);
     });
   }
+});
+
+// ------------------------------------------------------------------------------------- con usted
+// Datos sintéticos: ningún texto del panel ni de «Config base» trae las palabras de tuteo, para que lo que falle sea del flujo y no del dato.
+const PANEL_USTED: J = (() => {
+  const p = clonar(PANEL);
+  const d = p['datosDelNegocio'] as J;
+  Object.assign(d, {
+    instruccionesExtra: 'AL CONFIRMAR LA CITA: incluya esta aclaración: "Recuerde que hay 10 minutos de tolerancia: pasado ese tiempo, el doctor puede reprogramar su cita."',
+    mensajeErrorTemporal: 'Disculpe, tuvimos un problema técnico momentáneo.',
+    mensajeMenu: '¡Hola! Soy la asistente virtual del consultorio. Elija la opción que necesita:',
+    mensajeEmergencia: 'Comuníquese AHORA con recepción tocando el botón. Ya le avisé al doctor.',
+    mensajeContactoDoctor: 'Eso lo coordina el doctor. Toque el botón y escríbale directo.',
+  });
+  p['voz'] = { tratamiento: 'Trate siempre de usted.', tratamientoClave: 'usted', emojis: 'Pocos emojis.', nivelEmojis: 'pocos' };
+  return p;
+})();
+/** «Config base» de Bellido (tuteo, texto del tenant) con lo que el panel de usted no manda en blanco o en usted: así el respaldo del flujo también se prueba. */
+const BASE_USTED_EN_USTED: Record<string, string> = {
+  mensajeContactoRecepcion: 'Eso lo coordina recepción. Toque el botón y escríbale directo.', mensajeContactoDoctor: 'Eso lo coordina el doctor. Toque el botón y escríbale directo.', mensajeRedes: 'Síganos en nuestras redes.',
+  respuestaServicios: 'Atendemos pediatría y nutrición infantil.', respuestaCosto: 'La consulta tiene un costo según la tarifa vigente.', mensajeComercioSuspendido: 'Por el momento no podemos atender por este medio.',
+};
+/** Lo mismo, pero en blanco: el texto sale del RESPALDO del flujo, que pasa a usted en «Config del negocio». */
+const BASE_USTED_EN_BLANCO: Record<string, string> = {
+  mensajeContactoRecepcion: '', mensajeContactoDoctor: '', mensajeEmergencia: '', mensajeMenu: '', mensajeCierre: '', mensajeErrorTemporal: '', mensajeComercioSuspendido: '', mensajeRedes: '', respuestaServicios: '', respuestaCosto: '', tratamiento: '',
+};
+const PANEL_USTED_SIN_TEXTOS: J = (() => {
+  const p = clonar(PANEL_USTED);
+  const d = p['datosDelNegocio'] as J;
+  for (const k of ['mensajeErrorTemporal', 'mensajeMenu', 'mensajeEmergencia', 'mensajeContactoDoctor', 'mensajeCierre']) delete d[k];
+  d['instruccionesExtra'] = (PANEL_USTED['datosDelNegocio'] as J)['instruccionesExtra'];
+  (p['voz'] as J)['tratamiento'] = '';
+  return p;
+})();
+// Las palabras que delatan el tuteo (o el voseo) en un texto de usted: las de la decisión de Andres y, como red para huecos de la tabla del core, otras formas de la segunda persona.
+const PALABRAS_DE_TUTEO = /(?<![\p{L}])(toca|tú|tu|tus|te|ti|tienes|prefieras|prefieres|puedes|escribe|escríbele|dime|tócale|quieres|necesitas|ves|eres|elige|cuentas|repites|envías|buscas|crees|disculpa)(?![\p{L}])/iu;
+const FORMAS_DE_TUTEO = /\p{L}{3,}(?:ar|er|ir)te(?![\p{L}])|\p{L}+[eéíáó]me(?![\p{L}])/iu;
+const PALABRAS_DE_USTED = /(?<![\p{L}])(usted|ustedes|tocá|toque|tenés|querés|podés|escribile|escriba)(?![\p{L}])/iu;
+const hallazgos = (textosEnviados: string[], re: RegExp): string[] => textosEnviados.filter((x) => re.test(x));
+/**
+ * HUECOS DE LA TABLA `UT_USTED` DEL CORE (`utilidades-de-texto.js`, que esta rama no toca): frases de los textos fijos de este flujo que la tabla todavía no convierte. Con usted salen sin convertir, así que NO se puede
+ * encender el usted en este flujo hasta que el core las cierre. La prueba «sigue siendo un hueco» falla en cuanto el core las convierte: ese día se quita la entrada de aquí.
+ */
+const HUECOS_DEL_CORE = [
+  { palabra: 'respóndeme', ejemplo: '«emergencia» o «vacunas». Respóndeme', quiere: 'respóndame' },
+  { palabra: 'repites', ejemplo: '¿Me repites lo último?', quiere: 'me repite' },
+  { palabra: 'atenderte', ejemplo: 'no podemos atenderte', quiere: 'atenderle' },
+  { palabra: 'disculpa', ejemplo: 'Disculpa, tuve un problema', quiere: 'Disculpe,' },
+];
+type Vuelta = { nombre: string; texto: string };
+function conUsted(c: CasoDeTexto, base: Record<string, string>, panel: J, falla: boolean): Vuelta[] {
+  return textosDelCaso(c, panel, falla, base).aPaciente.map((texto) => ({ nombre: c.nombre + (falla ? ' (respaldo)' : ''), texto }));
+}
+
+describe('Agenda mínima: con usted, el texto fijo sale de usted y el tuteo no cambia', () => {
+  const CASOS = CASOS_DE_TEXTO.filter((x) => x.nombre !== 'uso_extendido');
+  for (const [etiqueta, panel, base] of [['textos propios en usted', PANEL_USTED, BASE_USTED_EN_USTED], ['textos de respaldo del flujo', PANEL_USTED_SIN_TEXTOS, BASE_USTED_EN_BLANCO]] as const) {
+    it(`con usted (${etiqueta}), ningún texto al paciente —cuerpo, botones, filas ni respaldo— trae tuteo ni voseo`, () => {
+      const salidas = CASOS.flatMap((c) => [...conUsted(c, base, panel, false), ...conUsted(c, base, panel, true)]);
+      expect(salidas.length).toBeGreaterThan(300);
+      const delatan = (v: Vuelta): string => { const m = (PALABRAS_DE_TUTEO.exec(v.texto) ?? FORMAS_DE_TUTEO.exec(v.texto) ?? [''])[0]!; return HUECOS_DEL_CORE.some((h) => h.palabra === m.toLowerCase()) ? '' : m; };
+      expect([...new Set(salidas.filter((v) => delatan(v) !== '').map((v) => `«${delatan(v)}» en ${v.nombre.replace(' (respaldo)', '')}`))]).toEqual([]);
+    });
+  }
+  it('los huecos declarados de la tabla del core siguen siendo huecos (si el core los cierra, se quitan de HUECOS_DEL_CORE)', () => {
+    const convertidos = aUsted(HUECOS_DEL_CORE.map((h) => h.ejemplo));
+    HUECOS_DEL_CORE.forEach((h, i) => expect(convertidos[i]!.toLowerCase(), h.palabra).toContain(h.palabra));
+  });
+  it('NIEGA: el detector sí ve el tuteo (no es una prueba vacía)', () => {
+    for (const x of ['Toca el horario que prefieras.', 'Escríbele directo', 'Puedes escribirme', 'No pude atenderte', 'Dime tu nombre', 'Respóndeme']) expect(PALABRAS_DE_TUTEO.test(x) || FORMAS_DE_TUTEO.test(x), x).toBe(true);
+    expect(PALABRAS_DE_TUTEO.test('Toque el botón y escríbale. Su cita está agendada.') || FORMAS_DE_TUTEO.test('Toque el botón y escríbale. Su cita está agendada.')).toBe(false);
+  });
+  it('con tuteo, ningún texto al paciente trae usted, tocá, toque, tenés, querés, podés, escribile ni escriba', () => {
+    const salidas = CASOS.flatMap((c) => [...textosDelCaso(c, PANEL as J, false).aPaciente, ...textosDelCaso(c, PANEL as J, true).aPaciente].map((texto) => ({ nombre: c.nombre, texto })));
+    expect(salidas.filter((v) => PALABRAS_DE_USTED.test(v.texto)).map((v) => `${v.nombre}: ${v.texto.slice(0, 120)}`)).toEqual([]);
+    expect(PALABRAS_DE_USTED.test('Toque el botón')).toBe(true); // el detector ve el usted
+  });
+  it('con usted, el texto es el de usted (y distinto del tuteo) en los casos clave', () => {
+    const una = (nombre: string, panel: J, base: Record<string, string>): string => textosDelCaso(CASOS.find((c) => c.nombre === nombre)!, panel, false, base).aPaciente.join('\n');
+    expect(una('pedir_nombre', PANEL_USTED, BASE_USTED_EN_USTED)).toContain('Escriba nombre y apellidos');
+    expect(una('pedir_nombre', PANEL as J, {})).toContain('Escribe nombre y apellidos');
+    expect(una('pedir_tocar_un_horario', PANEL_USTED, BASE_USTED_EN_USTED)).toContain('Para agendar toque uno de los horarios de abajo');
+    expect(una('crear_una_cita', PANEL_USTED, BASE_USTED_EN_USTED)).toContain('Le esperamos en Calle Ejemplo 123, piso 1.');
+    expect(una('relectura_fallida', PANEL_USTED, BASE_USTED_EN_USTED)).toContain('Tuve un problema técnico y su cita quedó sin agendar. Escríbale directo a recepción tocando el botón.');
+    expect(una('cruce_real', PANEL_USTED, BASE_USTED_EN_USTED)).toContain('no pude dejar su cita');
+    expect(una('baja', PANEL_USTED, BASE_USTED_EN_USTED)).toMatch(/no quiere recibir más mensajes/);
+  });
+  it('lo que el comercio escribió en el panel NO se toca, ni siquiera con usted (el texto del panel es suyo)', () => {
+    const panel = clonar(PANEL_USTED);
+    (panel['datosDelNegocio'] as J)['mensajeErrorTemporal'] = 'Disculpa, tuve un problema técnico momentáneo.'; // en tuteo a propósito
+    const t = textosDelCaso(CASOS.find((c) => c.nombre === 'calendario_caido_al_leer')!, panel, false, BASE_USTED_EN_USTED).aPaciente.join('\n');
+    expect(t).toContain('Disculpa, tuve un problema técnico momentáneo.');
+    expect(t).toContain('Si prefiere, escríbale directo a recepción.'); // lo del flujo, sí
+  });
+  it('«Config del negocio»: la clave es solo tu o usted (vos, neutro o ausente caen en tu) y el prompt del modelo sigue al trato', () => {
+    const caso = CASOS.find((c) => c.nombre === 'responder_con_redaccion_valida')!;
+    const conTrato = (voz: J, base: Record<string, string>) => {
+      const panel = clonar(PANEL_USTED); panel['voz'] = voz;
+      const m = mundo({ eventos: [], panel, configBase: base });
+      const turnos = caso.correr(m);
+      return { clave: turnos[turnos.length - 1]!.config['tratamientoClave'], prompt: JSON.stringify(m.log.redactar[0] ?? {}) };
+    };
+    for (const clave of ['vos', 'neutro', undefined, 'USTED', '']) expect(conTrato({ tratamiento: 'x', tratamientoClave: clave }, {}).clave, String(clave)).toBe('tu');
+    const usted = conTrato({ tratamiento: '', tratamientoClave: 'usted' }, { tratamiento: '' });
+    expect(usted.clave).toBe('usted');
+    expect(usted.prompt).toContain('Trata siempre de usted');
+    expect(usted.prompt).not.toMatch(/Tutea/i);
+    const tu = conTrato({ tratamiento: '', tratamientoClave: 'tu' }, { tratamiento: '' });
+    expect(tu.prompt).toContain('Tutea siempre');
+    // Con la clave en usted y la instrucción de tuteo de «Config base» (Bellido), el prompt sale de usted igual.
+    expect(conTrato({ tratamiento: '', tratamientoClave: 'usted' }, {}).prompt).not.toMatch(/Tutea siempre/);
+    // Y el panel que sí manda su frase la conserva.
+    expect(conTrato({ tratamiento: 'Trate de usted, con calidez.', tratamientoClave: 'usted' }, {}).prompt).toContain('Trate de usted, con calidez.');
+  });
+  it('el aviso de uso extendido es del flujo: tuteo «Gracias por tu paciencia…», usted «Gracias por su paciencia…»; el texto del servidor ya no se usa', () => {
+    const caso = CASOS_DE_TEXTO.find((c) => c.nombre === 'uso_extendido')!;
+    expect(textosDelCaso(caso, PANEL as J, false).aPaciente).toEqual([USO_EXTENDIDO_TU]);
+    expect(textosDelCaso(caso, PANEL_USTED, false, BASE_USTED_EN_USTED).aPaciente).toEqual([USO_EXTENDIDO_USTED]);
+    expect(textosDelCaso(caso, PANEL as J, false).aOtros.length).toBe(1); // el aviso a recepción sigue saliendo, igual
+  });
+  it('NIEGA: con usted y SIN número de recepción, ningún texto sin botón nombra un botón que no existe', () => {
+    const sinNumero = CASOS.filter((c) => ['recepcion_sin_numero', 'identidad_sin_numero_de_recepcion', 'doctor_sin_numero'].includes(c.nombre));
+    expect(sinNumero).toHaveLength(3);
+    for (const [panel, base] of [[PANEL_USTED, BASE_USTED_EN_USTED], [PANEL_USTED_SIN_TEXTOS, BASE_USTED_EN_BLANCO], [PANEL as J, {}]] as const) {
+      for (const c of sinNumero) {
+        const planos = enviadosDelCaso(c, panel, false, base).filter((e) => e.a === MAMA && e.tipo === 'text').map((e) => e.cuerpo);
+        expect(planos.length, c.nombre).toBeGreaterThan(0);
+        for (const x of planos) expect(x, `${c.nombre}: ${x}`).not.toMatch(/\bbot[oó]n(es)?\b/i);
+      }
+    }
+  });
+  it('la expresión que quita el botón entiende toque/tóquele y toca/tócale, y no toca lo demás', () => {
+    const codigo = leerFuente('armar-mensajes.js');
+    for (const frase of ['T[oó](ca|que)(le)? el bot[oó]n', 'to(?:ca|que) el bot[oó]n']) expect(codigo).toContain(frase);
+  });
+});
+
+// ------------------------------------------------------------------- la lista para que Andres apruebe el usted
+// `LISTA_TEXTOS_USTED=<archivo.md> pnpm exec vitest run --project puras pruebas/agenda-minima-flujo.test.ts -t "lista de textos"` escribe los textos fijos del flujo en sus dos versiones (tuteo → usted), una línea por texto (frase suelta, sin repetir).
+// Los dos recorridos usan los MISMOS datos (el respaldo del flujo, sin texto del panel ni de «Config base»), así que las dos columnas se corresponden línea a línea; las horas, las fechas y los enlaces no son texto fijo y se omiten.
+describe('Agenda mínima: lista de textos fijos en tuteo y en usted (para la aprobación de Andres)', () => {
+  const salida = process.env['LISTA_TEXTOS_USTED'];
+  (salida ? it : it.skip)('escribe la lista', () => {
+    const panelTu = clonar(PANEL_USTED_SIN_TEXTOS); (panelTu['voz'] as J)['tratamientoClave'] = 'tu';
+    const lineasDe = (x: string): string[] => x.split('\n').map((l) => l.replace(/https?:\/\/\S+/g, '').trim()).filter((l) => l !== '' && !/^•/.test(l) && !/^[A-ZÁ-Úa-zé]{3,9} (\d{1,2}:\d{2})$/.test(l) && !/^Mapa:/.test(l));
+    const vistos = new Set<string>(); const filas: { caso: string; tu: string; usted: string; envio: string }[] = [];
+    for (const c of CASOS_DE_TEXTO) for (const falla of [false, true]) {
+      const tu = textosDelCaso(c, panelTu, falla, BASE_USTED_EN_BLANCO); const us = textosDelCaso(c, PANEL_USTED_SIN_TEXTOS, falla, BASE_USTED_EN_BLANCO);
+      for (const [a, b, envio] of [[tu.aPaciente, us.aPaciente, 'al paciente'], [tu.aOtros, us.aOtros, 'aviso']] as const) {
+        if (envio === 'aviso') continue; // los avisos a recepción y al doctor no cambian de trato
+        a.forEach((t, i) => { const l1 = lineasDe(t); const l2 = lineasDe(b[i] ?? ''); l1.forEach((l, k) => { if (!vistos.has(l)) { vistos.add(l); filas.push({ caso: c.nombre, tu: l, usted: l2[k] ?? '', envio }); } }); });
+      }
+    }
+    const dudoso = (f: { tu: string; usted: string }): string => {
+      const m = PALABRAS_DE_TUTEO.exec(f.usted) ?? FORMAS_DE_TUTEO.exec(f.usted);
+      const notas: string[] = [];
+      if (m) notas.push(`SIN CONVERTIR («${m[0]}»: hueco de la tabla del core; no se puede encender el usted hasta cerrarlo)`);
+      if (/\bT[óo]quele\b/i.test(f.usted)) notas.push('«Tóquele el botón» suena rebuscado; mejor «Toque el botón»');
+      if (/(?<![\p{L}])(le|lo|la)(?![\p{L}])/iu.test(f.usted) && /(?<![\p{L}])te(?![\p{L}])|\p{L}{3,}(?:ar|er|ir)te(?![\p{L}])/iu.test(f.tu)) notas.push('depende de «le/lo/la»: confirmar que «le» suena bien');
+      return notas.join('; ');
+    };
+    const cambian = filas.filter((f) => f.tu !== f.usted || dudoso(f) !== '');
+    const iguales = filas.filter((f) => f.tu === f.usted && dudoso(f) === '');
+    writeFileSync(salida!, ['# Bellido: textos fijos al paciente, tuteo → usted', '', `Generado por la prueba «lista de textos fijos» (04/12/2026). **${cambian.length} frases cambian** y ${iguales.length} son iguales en los dos tratos. Los textos que escribe el comercio en su panel (y los de «Config base» del tenant) no se tocan; aquí solo los del flujo. Una línea por frase: las horas, fechas y enlaces no son texto fijo y se omiten; el aviso a recepción y los saludos que escribe el paciente no cambian.`, '', '## Frases que cambian', '', ...cambian.map((f) => `- **Tuteo:** ${f.tu}\n  **Usted:** ${f.usted}${dudoso(f) ? `\n  **⚠ ${dudoso(f)}**` : ''}`), '', '## Frases iguales en tuteo y en usted', '', ...iguales.map((f) => `- ${f.tu}`), ''].join('\n'));
+  });
+});
+
+// ----------------------------------------------------------------------------- la prueba estática
+/** El código propio de «Armar mensajes», sin armar. */
+const leerFuente = (archivo: string): string => readFileSync(join(CARPETA, 'src/nodos', archivo), 'utf8');
+const FUENTE_UTILIDADES = readFileSync(join(CARPETA, '../../src/core/texto/utilidades-de-texto.js'), 'utf8');
+const aUsted = (textos: string[]): string[] => ejecutar(`${FUENTE_UTILIDADES}\nreturn $input.all().map((i) => ({ json: { v: utAUsted(i.json.t) } }));`, textos.map((t) => ({ t })), {}, {}).map((j) => String(j['v']));
+const TUTEO_EN_LITERAL = /(?<![\p{L}])(tu|tus|tú|te|ti)(?![\p{L}])|\p{L}{3,}(?:ar|er|ir)te(?![\p{L}])|\p{L}+[eéíáó]me(?![\p{L}])/iu;
+/**
+ * Recorre el código con un lector mínimo (cadenas, comentarios, expresiones regulares, paréntesis) y devuelve los literales de texto con segunda persona
+ * (los que `utAUsted` cambia o que traen te/tu/…) que NO están dentro de una llamada a `agmT(`. Los literales que el flujo no dice al paciente se listan en `SALVO`.
+ */
+function literalesSinAgmT(codigo: string): string[] {
+  const literales: { texto: string; dentro: boolean }[] = [];
+  const pila: boolean[] = [];
+  let ultimo = ''; // último carácter significativo, para distinguir `/` de división o de expresión regular
+  for (let i = 0; i < codigo.length;) {
+    const c = codigo[i]!;
+    if (c === '/' && codigo[i + 1] === '/') { while (i < codigo.length && codigo[i] !== '\n') i++; continue; }
+    if (c === '/' && codigo[i + 1] === '*') { i = codigo.indexOf('*/', i + 2) + 2; continue; }
+    if (c === "'" || c === '"') {
+      let j = i + 1; let t = '';
+      while (j < codigo.length && codigo[j] !== c) { if (codigo[j] === '\\') { t += codigo[j + 1]; j += 2; } else { t += codigo[j]; j++; } }
+      literales.push({ texto: t, dentro: pila.some(Boolean) });
+      i = j + 1; ultimo = "'"; continue;
+    }
+    if (c === '`') { let j = i + 1; while (j < codigo.length && codigo[j] !== '`') j += codigo[j] === '\\' ? 2 : 1; i = j + 1; ultimo = "'"; continue; }
+    if (c === '/' && /[(,=:!&|?{};[\n]|^$/.test(ultimo)) { // expresión regular
+      let j = i + 1; let clase = false;
+      while (j < codigo.length && (codigo[j] !== '/' || clase)) { if (codigo[j] === '\\') j++; else if (codigo[j] === '[') clase = true; else if (codigo[j] === ']') clase = false; j++; }
+      i = j + 1; while (/[a-z]/.test(codigo[i] ?? '')) i++; ultimo = ')'; continue;
+    }
+    if (c === '(') pila.push(/agmT\s*$/.test(codigo.slice(Math.max(0, i - 6), i)));
+    else if (c === ')') pila.pop();
+    if (!/\s/.test(c)) ultimo = c;
+    i++;
+  }
+  const candidatos = literales.filter((l) => !l.dentro && l.texto.length > 2);
+  const convertidos = aUsted(candidatos.map((l) => l.texto));
+  return candidatos.filter((l, i) => (convertidos[i] !== l.texto || TUTEO_EN_LITERAL.test(l.texto)) && !SALVO.some((re) => re.test(l.texto))).map((l) => l.texto);
+}
+/** Literales con segunda persona que NO son un texto al paciente: lo que escribe el paciente (saludos prellenados), los avisos a recepción y al doctor, los motivos y los mensajes de prueba. */
+const SALVO: RegExp[] = [
+  /^Hola, escribo desde/, /^Hola doctor, escribo/, /^EMERGENCIA: escribo desde/, /^🔔 NovuChat/, /^🚨 EMERGENCIA/, /el paciente /i, /^\(audio\)/,
+];
+
+describe('Agenda mínima: todo literal de texto al paciente de «Armar mensajes» pasa por agmT (prueba estática)', () => {
+  const fuente = leerFuente('armar-mensajes.js');
+  it('el código vigente no deja ningún literal con tuteo fuera de agmT', () => {
+    expect(literalesSinAgmT(fuente)).toEqual([]);
+  });
+  it('NIEGA: un texto nuevo sin agmT hace fallar la prueba', () => {
+    const agregado = fuente.replace("agregar('paciente', mTexto(cuerpo), cuerpo, cuerpo, { tipoReporte: 'text' });", "agregar('paciente', mTexto('Te ayudo con tu cita, escríbeme.'), cuerpo, cuerpo, { tipoReporte: 'text' });");
+    expect(agregado).not.toBe(fuente);
+    expect(literalesSinAgmT(agregado)).toEqual(['Te ayudo con tu cita, escríbeme.']);
+  });
+  it('NIEGA: quitar un agmT de un texto existente (el menú) hace fallar la prueba', () => {
+    const sin = fuente.replace("agmT('Te comunico ahora con una persona')", "'Te comunico ahora con una persona'");
+    expect(sin).not.toBe(fuente);
+    expect(literalesSinAgmT(sin)).toEqual(['Te comunico ahora con una persona']);
+  });
+  it('NIEGA: el detector no se confunde con una expresión regular ni con una URL', () => {
+    expect(literalesSinAgmT("const x = /te 'tu'/i; const u = 'https://wa.me/?text='; const y = agmT('Tu cita');")).toEqual([]);
+  });
+  it('«Comercio no operativo» y «Uso extendido» tampoco dejan un texto con tuteo fuera de su trato', () => {
+    expect(literalesSinAgmT(leerFuente('comercio-no-operativo.js'))).toEqual([]);
+    const uso = leerFuente('uso-extendido.js');
+    expect(uso).toContain("cnCfg().tratamientoClave === 'usted'");
+    expect(uso).not.toMatch(/mensajeFijo/);
+  });
 });
