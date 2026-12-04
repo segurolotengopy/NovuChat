@@ -26,17 +26,20 @@ function pvHorarioTiendas(base) {
   const t = cbEsObjeto(base) && typeof base.horarioTiendas === 'string' ? cbLinea(base.horarioTiendas, 80) : '';
   return /^REEMPLAZAR_/.test(t) ? '' : t;
 }
-// ¿El cliente PREGUNTA por el costo, la gratuidad, las condiciones o la cobertura del envío? Solo entonces el código agrega la política (reclamo de Silvana, 04/12/2026): elegir el modo de entrega («envío en La Paz»,
-// «quiero envío», «envío a domicilio por favor», «sí, con envío») NO es preguntar. Se descartan antes los usos del verbo («te envío el comprobante», «envío mis datos»). `n` ya viene normalizado (minúsculas, sin tildes ni signos).
-// Tres formas de preguntar: (1) una palabra de costo o gratuidad junto a una de envío («¿cuánto cuesta el envío?», «¿cobran envío?», «¿el delivery es gratis?», «¿cuánto sale mandarlo?»);
-// (2) preguntar si el comercio lo ofrece («¿hacen envíos a Cochabamba?», «¿tienen delivery?»); (3) preguntar si llega a un lugar («¿envían al interior?», «¿mandan a Oruro?», «¿se puede enviar a…?»).
-function pvPreguntaEnvio(n) {
+// ¿El cliente PREGUNTA por el envío del pedido (costo, gratuidad, condiciones, cobertura, empresa, cómo funciona)? Solo entonces el código agrega la política (reclamo de Silvana, 04/12/2026): elegir el modo de entrega («envío en La Paz»,
+// «quiero envío», «envío a domicilio por favor», «sí, con envío») es una DECLARACIÓN y no la agrega. Se descartan antes los usos del verbo («te envío el comprobante», «envío mis datos»). `n` ya viene normalizado (minúsculas, sin tildes ni signos);
+// `crudo` (opcional) es el texto como lo escribió el cliente, para ver si lleva «?». Dispara si el mensaje menciona el envío y (a) una palabra de costo o gratuidad lo acompaña, (b) pregunta si el comercio lo ofrece («¿hacen envíos?»), (c) pregunta si llega
+// a un lugar («¿envían al interior?», «¿llega a Cochabamba?», «¿pueden enviar a Tarija?») o (d) ES una pregunta: lleva «?» o empieza con cómo, cuánto, qué, quién, dónde, por dónde, con qué, pueden, puede, hacen, llega o es («¿y el envío?», «¿cómo funciona el envío?»).
+function pvPreguntaEnvio(n, crudo) {
   const t = String(n || '').replace(/\b(te|le|les|se|lo|la|los|las|me)\s+(envio|envios)\b/g, ' ').replace(/\b(envio|envios)\s+(el|la|los|las|mis|mi|un|una|tu|tus|ahora|abajo|ya)\b/g, ' ');
-  const envio = /\b(envio|envios|delivery|deliveri|flete|fletes|courier|encomienda|encomiendas|a domicilio|mand(ar|arl\w*|arme)|envi(ar|arl\w*|arme))\b/.test(t);
+  const envio = /\b(envio|envios|delivery|deliveri|flete|fletes|courier|encomienda|encomiendas|a domicilio|mand(ar|arl\w*|arme)|envi(ar|arl\w*|arme)|envian|mandan|despachan)\b/.test(t);
   const costo = /\b(cuanto|cuesta|cuestan|costo|costos|cobran|cobra|cobro|tarifa|tarifas|gratis|gratuito|gratuita|sin costo|tiene costo|tienen costo|desde que monto|desde cuanto|a partir de|minimo de compra|precio|precios|quien paga|lo pago yo|pago yo|aparte|incluido|incluida|incluye|incluyen)\b/.test(t);
   if (envio && costo) return true;
   if (/\b(hacen|realizan|ofrecen|manejan|tienen|cuentan con|hay|trabajan con)\s+(\w+\s+){0,2}(envios?|delivery|deliveri|flete|fletes|courier)\b/.test(t)) return true;
-  return /\b(envian|mandan|despachan|llega|llegan|hacen llegar|entregan|se puede enviar|se puede mandar|se puede despachar|pueden enviar\w*|pueden mandar\w*|pueden despachar\w*|podrian enviar\w*|podrian mandar\w*)\s+(a|al|hasta|por|en)\b/.test(t);
+  if (/\b(envian|mandan|despachan|llega|llegan|hacen llegar|entregan|se puede enviar|se puede mandar|se puede despachar|pueden enviar\w*|pueden mandar\w*|pueden despachar\w*|podrian enviar\w*|podrian mandar\w*)\s+(a|al|hasta|por|en)\b/.test(t)) return true;
+  // Una pregunta sobre el envío que no nombra el costo. Las fotos, el catálogo, los datos o el comprobante «que se mandan» no son el envío del pedido.
+  if (!envio || /\b(foto|fotos|fotografia|fotografias|catalogo|video|videos|imagen|imagenes|comprobante|qr|datos|ubicacion|pin)\b/.test(t)) return false;
+  return /[?¿]/.test(String(crudo || '')) || /^(y |como |cuanto |cuantos |que |quien |donde |por donde |con que |pueden |puede |hacen |llega |llegan |es |son )/.test(t);
 }
 // d = { frase, intro, esEnvio, esRecojo, entregaDeFicha }.
 function pvCrearEnvio(d) {

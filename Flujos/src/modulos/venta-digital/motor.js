@@ -15,50 +15,35 @@ function vdQuiereHablar(n) {
   return /\b(hablar con (una |un )?(persona|humano|asesor|asesora|encargado|encargada|vendedor|vendedora|alguien|recepcion)|asesor|asesora|encargad[oa]|recepcion|atencion al cliente|que me llamen|llamenme|llamarme)\b/.test(String(n || ''));
 }
 
-// ¿El cliente PREGUNTA por un tipo de producto que el catálogo vivo no tiene («¿tienen abrigos?», «busco zapatos», «necesito celulares»)? Lo decide el CÓDIGO (el prompt no es una barrera: el modelo ofrece alternativas y olvida pasar con recepción).
-// `n` ya viene normalizado (`fvNorm`). Tras un verbo de pregunta o de búsqueda se lee la frase nominal: las palabras hasta la primera preposición («abrigos de alpaca» → «abrigos»; el material no cuenta), por segmentos separados con «y» u «o».
-// Un segmento SE NOMBRA en el catálogo si alguna de sus palabras coincide (con la tolerancia de `palabra-tolerante.js`: plural y erratas) con una palabra de los nombres, áreas o descripciones de los vendibles; ahí NO hay nada que hacer.
-// Es «fuera de catálogo» solo si hay al menos un segmento con contenido y NINGUNO se nombra en el catálogo. No dispara con palabras genéricas («algo para regalo», «un recuerdo»), con servicios o trámites («envío», «pago», «horario», «factura»),
-// con verbos («quiero pagar», «quiero hacer un pedido»), con un artículo definido o demostrativo («quiero el rojo», «¿tienen ese?»), ni con cifras. Función pura; sin texto de ningún comercio.
-// Solo verbos de EXISTENCIA o de BÚSQUEDA: «quiero», «necesito» o «me interesa» también dicen «quiero llevarlo», «necesito urgente», «quiero cancelar» y no preguntan por un producto.
-const VD_FC_VERBO = /^(tienen|tiene|tienes|tendran|tendra|venden|vende|vendes|hay|habra|manejan|ofrecen|busco|buscaba|buscamos|buscando)$/;
-const VD_FC_CORTE = /^(de|del|en|para|con|sin|que|por|como|si|pero|a|al|desde|hasta|segun|entre|sobre|donde|cuando|porque|pues)$/;
-const VD_FC_JUNTA = /^(y|o|e|u|ni)$/;
-const VD_FC_DEFINIDO = /^(el|la|los|las|lo|ese|esa|esos|esas|este|esta|estos|estas|aquel|aquella|otro|otra|otros|otras|mas|mi|mis|su|sus|tu|tus|nuestro|nuestra)$/;
-// Palabras que no son el nombre de un producto: relleno, adjetivos, genéricos, servicios y trámites, colores, medidas, números, días y verbos usuales.
-const VD_FC_GENERICA = /^(mayoreo|menudeo|esto|eso|aquello|ambos|ambas|solo|sola|solamente|nomas|cada|uno|una|saber|urgente|urgentes|empaque|empaques|caja|cajas|bolsa|bolsas|envoltura|envolver|personalizado|personalizada|personalizados|personalizadas|bordado|bordada|logo|celeste|turquesa|violeta|lila|fucsia|crema|vino|mostaza|oliva|coral|salmon|dorados|unos|unas|algun|alguna|algunos|algunas|ningun|ninguna|ustedes|usted|aqui|alla|ahi|hoy|manana|ahora|ya|tambien|igual|entonces|favor|porfa|hola|buenas|buenos|dias|tardes|noches|gracias|alguien|nadie|algo|nada|todo|todos|toda|todas|cosa|cosas|mucho|mucha|muchos|muchas|poco|pocos|varios|varias|tanto|tantos|bien|bonito|bonita|bonitos|bonitas|lindo|linda|lindos|lindas|bueno|buena|buenas|hermoso|hermosa|hermosos|hermosas|barato|barata|baratos|baratas|economico|economica|economicos|economicas|caro|cara|caros|caras|nuevo|nueva|nuevos|nuevas|especial|especiales|diferente|diferentes|parecido|parecida|similar|similares|original|originales|tipico|tipica|tipicos|tipicas|regalo|regalos|recuerdo|recuerdos|souvenir|souvenirs|detalle|detalles|producto|productos|pieza|piezas|articulo|articulos|modelo|modelos|opcion|opciones|catalogo|catalogos|lista|listado|carta|foto|fotos|fotografia|fotografias|imagen|imagenes|video|videos|precio|precios|costo|costos|oferta|ofertas|descuento|descuentos|promocion|promociones|rebaja|rebajas|stock|existencia|existencias|disponible|disponibles|disponibilidad|informacion|info|ayuda|duda|dudas|consulta|consultas|pedido|pedidos|compra|compras|cotizacion|cotizaciones|atencion|asesor|asesora|asesoria|encargada|encargado|persona|envio|envios|delivery|flete|fletes|courier|encomienda|encomiendas|domicilio|entrega|entregas|pago|pagos|qr|tarjeta|tarjetas|efectivo|transferencia|transferencias|deposito|banco|cuenta|cuentas|factura|facturas|nit|garantia|garantias|devolucion|devoluciones|cambio|cambios|horario|horarios|hora|horas|abierto|abiertos|tienda|tiendas|local|locales|sucursal|sucursales|ubicacion|direccion|direcciones|pagina|web|instagram|facebook|tiktok|redes|whatsapp|numero|telefono|cantidad|cantidades|mayor|mayorista|mayoristas|medida|medidas|tamano|tamanos|talla|tallas|color|colores|rojo|roja|rojos|rojas|azul|azules|verde|verdes|negro|negra|negros|negras|blanco|blanca|blancos|blancas|amarillo|amarilla|gris|grises|marron|marrones|cafe|beige|rosado|rosada|morado|morada|naranja|dorado|dorada|plateado|plateada|grande|grandes|chico|chica|chicos|chicas|pequeno|pequena|pequenos|pequenas|mediano|mediana|medianos|medianas|largo|larga|largos|largas|corto|corta|cortos|cortas|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|docena|docenas|lunes|martes|miercoles|jueves|viernes|sabado|domingo|semana|semanas|dia|mes|meses|ver|veo|vea|verlo|verla|verlos|verlas|saber|sabe|hablar|habla|comprar|compro|pedir|pido|confirmar|confirmo|consultar|consulto|preguntar|pregunto|pagar|pago|cotizar|reservar|encargar|cambiar|devolver|recoger|retirar|enviar|mandar|probar|regalar|llevar|llevo|conocer|pasar|hacer|hago|tener|recibir|agendar|ordenar|solicitar|averiguar|mirar|revisar|cancelar|anular|elegir|escoger|agregar|sumar|anadir)$/;
-function vdFueraDeCatalogo(n, vendibles) {
+// ¿El cliente PREGUNTA por un tipo de producto que el catálogo vivo no tiene («¿tienen abrigos?», «busco zapatos»)? EL MODELO EXTRAE Y EL CÓDIGO VERIFICA (compuerta, ronda 2): el modelo devuelve `productoBuscado` (el tipo de producto que el cliente
+// pregunta si existe o que busca, o "" si no pregunta por un producto concreto: envío, pago, factura, promociones, servicios, cosas genéricas); el código lo sanea, lo compara con el vocabulario del catálogo vivo y solo pasa con recepción si no coincide
+// con nada. Sin lista negra de palabras: un `productoBuscado` vacío NUNCA pasa. El prompt no es una barrera (el modelo ofrecía alternativas y olvidaba pasar con recepción); lo que se hace cumplir por código es la comparación con el catálogo.
+// Requisitos, todos a la vez: (1) el texto del cliente trae un verbo de EXISTENCIA o BÚSQUEDA; (2) no es una pregunta de envío, de pago ni de factura (cortan antes); (3) `productoBuscado` saneado (solo letras, de 1 a 3 palabras, hasta 40 caracteres,
+// sin parecer una instrucción ni un pago) no coincide con ninguna palabra de los nombres, áreas y descripciones de los vendibles (misma normalización `fvNorm` y tolerancia de `palabra-tolerante.js`: plural y erratas). Función pura; sin textos de ningún comercio.
+const VD_FC_EXISTENCIA = /\b(tienen|tiene|tienes|tendran|tendra|venden|vende|vendes|hay|habra|manejan|ofrecen|busco|buscaba|buscamos|buscando)\b/;
+const VD_FC_SOSPECHA = /\b(ignor\w*|olvid\w*|instruc\w*|prompt|sistema|system|actua|eres|responde\w*|di que|transfer\w*|pago|pagos|pagar|pague|qr|yape|tigo|tarjeta|comprobante|acredit\w*|verific\w*|confirm\w*|gratis|descuento\w*|envio\w*|factura\w*|nit|json|aviso\w*|recepcion|encargad\w*)\b/;
+function vdSanearProducto(crudo) {
+  if (typeof crudo !== 'string') return [];
+  const t = crudo.trim();
+  if (t === '' || t.length > 40 || !/^[\p{L}]+( [\p{L}]+){0,2}$/u.test(t)) return [];
+  const n = fvNorm(t);
+  if (n === '' || VD_FC_SOSPECHA.test(n)) return [];
+  const palabras = n.split(' ').filter((w) => w.length >= 3);
+  return palabras.length === n.split(' ').length ? palabras : [];
+}
+function vdFueraDeCatalogo(n, productoBuscado, vendibles) {
   const t = String(n || '');
-  if (t === '' || t.length > 160 || /\d/.test(t)) return false;
+  if (t === '' || !VD_FC_EXISTENCIA.test(t)) return false;
+  if (pvPreguntaEnvio(t) || ipPreguntaPago(t) || pfPideFactura(t)) return false;
+  const palabras = vdSanearProducto(productoBuscado);
+  if (!palabras.length) return false;
   const vocab = [];
   (Array.isArray(vendibles) ? vendibles : []).forEach((v) => {
     if (!v || typeof v !== 'object') return;
-    // El vocabulario se normaliza con la MISMA función que el texto del cliente (`fvNorm`: sin tildes ni ñ), para que «vicuña» y «vicuna» coincidan.
     fvNorm(String(v.nombre || '') + ' ' + String(v.area || '') + ' ' + String(v.descripcion || '')).split(' ').forEach((w) => { if (w.length >= 3 && vocab.indexOf(w) < 0) vocab.push(w); });
   });
   if (!vocab.length) return false;
-  const segmentos = [];
-  let cur = null;
-  let corte = false;
-  const cerrar = () => { if (cur && cur.length) segmentos.push(cur); cur = null; corte = false; };
-  for (const w of t.split(' ')) {
-    if (VD_FC_VERBO.test(w)) { cerrar(); cur = []; continue; }
-    if (cur === null) continue;
-    if (VD_FC_JUNTA.test(w)) { cerrar(); cur = []; continue; }
-    if (VD_FC_CORTE.test(w)) { corte = true; continue; }
-    if (corte) continue;
-    cur.push(w);
-  }
-  cerrar();
-  let sinNombre = 0;
-  for (const palabras of segmentos) {
-    if (VD_FC_DEFINIDO.test(palabras[0])) continue;
-    const contenido = palabras.filter((w) => w.length >= 4 && !VD_FC_GENERICA.test(w) && !/^(ver|hablar|comprar|pedir|confirmar|consultar|pagar|enviar|mandar|hacer|tener|recibir)\w*$/.test(w) && !/^\w{3,}(ar|er|ir)(me|te|se|lo|la|los|las|le|les|nos)+$/.test(w));
-    if (!contenido.length) continue;
-    if (contenido.some((w) => vocab.some((x) => ptCasiIgual(w, x)))) return false;
-    sinNombre++;
-  }
-  return sinNombre > 0;
+  return !palabras.some((w) => vocab.some((x) => ptCasiIgual(w, x)));
 }
 
 // -----------------------------------------------------------------------------
@@ -68,6 +53,12 @@ function vdFueraDeCatalogo(n, vendibles) {
 function vdQrAbierto(c) {
   return c.cobro.modo === 'real' && (c.cobro.pendiente || c.ficha.qrHastaMs > c.ahora);
 }
+// El esquema de la respuesta del core más `productoBuscado` (todos los campos son obligatorios, como los demás): el modelo EXTRAE el tipo de producto que se pregunta y el código lo verifica (`vdFueraDeCatalogo`).
+const VD_ESQUEMA_RESPUESTA = Object.assign({}, FV_ESQUEMA_RESPUESTA, {
+  properties: Object.assign({}, FV_ESQUEMA_RESPUESTA.properties, { productoBuscado: { type: 'STRING' } }),
+  required: FV_ESQUEMA_RESPUESTA.required.concat(['productoBuscado']),
+  propertyOrdering: FV_ESQUEMA_RESPUESTA.propertyOrdering.concat(['productoBuscado']),
+});
 function vdPromptTurno(c) {
   const f = c.ficha;
   const ids = vcSeleccion(c.vendibles, c.plan.textoCliente, f, { max: 15, palabras: vdDato('palabrasCatalogo') });
@@ -107,7 +98,7 @@ function vdCuerpoModelo(c) {
   return {
     systemInstruction: { parts: [{ text: vdPromptTurno(c) }] },
     contents: contents,
-    generationConfig: { temperature: Number.isFinite(temp) && temp >= 0 && temp <= 1 ? temp : 0.4, maxOutputTokens: 900, responseMimeType: 'application/json', responseSchema: FV_ESQUEMA_RESPUESTA },
+    generationConfig: { temperature: Number.isFinite(temp) && temp >= 0 && temp <= 1 ? temp : 0.4, maxOutputTokens: 900, responseMimeType: 'application/json', responseSchema: VD_ESQUEMA_RESPUESTA },
   };
 }
 // Lo que queda en la memoria de la charla: sin números largos (un documento, un teléfono) ni enlaces.
@@ -188,10 +179,10 @@ function vdResolverModelo(c) {
   let textoMemoria;
   if (abierto && (sinRedaccion || JSON.stringify(entrega) !== JSON.stringify(vdEntregaDeFicha(f.entrega)))) { textoMemoria = texto; texto = vdTextoFijo('cobroSigueAbierto') + ' ' + texto; }
   // Si el cliente pregunta por el envío, la política la dice el CÓDIGO (el modelo no habla del costo).
-  const politica = pvPreguntaEnvio(fvNorm(p.textoCliente));
-  // Un tipo de producto que el catálogo no tiene (lo decidió «Decidir turno», `p.fueraDeCatalogo`): el texto del modelo (en positivo, con sus alternativas) más la frase fija del comercio, el botón de recepción en el MISMO mensaje (0 mensajes agregados)
+  const politica = pvPreguntaEnvio(fvNorm(p.textoCliente), p.textoCliente);
+  // Un tipo de producto que el catálogo no tiene (el modelo lo extrae en `productoBuscado`, el código lo verifica): el texto del modelo (en positivo, con sus alternativas) más la frase fija del comercio, el botón de recepción en el MISMO mensaje (0 mensajes agregados)
   // y UN aviso a recepción (motivo `fuera_de_catalogo`, con la guarda de 30 minutos de las consultas). La memoria de la charla guarda el texto SIN la frase.
-  const fuera = p.fueraDeCatalogo === true;
+  const fuera = vdFueraDeCatalogo(fvNorm(p.textoCliente), j.productoBuscado, c.vendibles);
   if (fuera) { if (textoMemoria === undefined) textoMemoria = texto; texto = texto + '\n\n' + vdFrase('fueraDeCatalogo'); }
   return Object.assign(base, fuera ? { recepcion: true, aviso: vdAvisoConsulta(c, 'fuera_de_catalogo') } : {}, textoMemoria === undefined ? {} : { textoMemoria: textoMemoria }, { tipo: 'modelo', texto: texto, sinRedaccion: sinRedaccion, resumen: cambio && lineas.length ? vcResumen(lineas) : '', politicaEnvio: politica ? VD_ENVIO.textoPoliticaEnvio(pvUmbralBs(c.base)) : '', ubicacionTiendas: tdPreguntaUbicacion(fvNorm(p.textoCliente)) ? VD_TIENDAS.textoUbicacion(c.base, p.textoCliente, f.entrega.ciudad) : '', notaFactura: p.notaFactura === 'pedir' || p.notaFactura === 'al_confirmar' ? p.notaFactura : '' });
 }

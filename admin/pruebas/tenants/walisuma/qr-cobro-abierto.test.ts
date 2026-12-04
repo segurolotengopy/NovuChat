@@ -20,6 +20,8 @@ const BIL = [{ id: 'billetera-cuero', cantidad: 1 }];
 const guion = GUIONES.find((g) => g.nombre === 'qr-abierto-pide-envio')!;
 const turnoDe = (g: ReturnType<typeof correrGuion>, n: number): J => g.turnos[n - 1] as unknown as J;
 const prompt = (t: J): string => ((t['modelo'] as J[])[0] as J)['systemInstruction']['parts'][0]['text'] as string;
+/** El campo `productoBuscado` (reclamo de Silvana, ronda 2) suma al prompt de AHORA dos trozos: el campo del JSON de salida y su regla. Quitados, el prompt es el de siempre. */
+const sinProductoBuscado = (t: string): string => t.replace(', "productoBuscado": ""', '').replace(/\n- "productoBuscado" es de uso interno[^\n]*/, '');
 
 describe('1 · los datos del comercio: la frase y la instrucción son DATO, no código común', () => {
   it('la frase fija y la instrucción del prompt viven en «textos» de `config-base.json`', () => {
@@ -71,9 +73,9 @@ describe('2 · el guion `qr-abierto-pide-envio`: ANTES y AHORA difieren SOLO en 
     for (const n of [1, 2]) expect(JSON.stringify(turnoDe(ahora, n)['mensajes'])).not.toContain(FRASE);
   });
   it('el prompt de AHORA es el de ANTES más la instrucción, solo con el cobro abierto', () => {
-    for (const n of [3, 4, 5]) expect(prompt(turnoDe(ahora, n)).replace(`${DATOS['promptCobroAbierto']}\n\n`, ''), `turno ${n}`).toBe(prompt(turnoDe(antes, n)));
+    for (const n of [3, 4, 5]) expect(sinProductoBuscado(prompt(turnoDe(ahora, n))).replace(`${DATOS['promptCobroAbierto']}\n\n`, ''), `turno ${n}`).toBe(prompt(turnoDe(antes, n)));
     for (const n of [3, 4, 5]) expect(prompt(turnoDe(ahora, n)), `turno ${n}`).toContain(`\n\n${DATOS['promptCobroAbierto']}\n\n`);
-    for (const n of [1, 2]) expect(prompt(turnoDe(ahora, n)), `turno ${n}`).toBe(prompt(turnoDe(antes, n)));
+    for (const n of [1, 2]) expect(sinProductoBuscado(prompt(turnoDe(ahora, n))), `turno ${n}`).toBe(prompt(turnoDe(antes, n)));
   });
   it('con nombre y teléfono se TOMAN los datos (sin el respaldo): el turno 4 pide solo la dirección', () => {
     expect(cuerpos(ahora, 4)[0]).toBe(`${FRASE} Gracias, Juan. ¿me indica la dirección exacta?`);
