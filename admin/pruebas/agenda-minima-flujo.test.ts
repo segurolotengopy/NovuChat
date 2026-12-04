@@ -4369,12 +4369,7 @@ const hallazgos = (textosEnviados: string[], re: RegExp): string[] => textosEnvi
  * HUECOS DE LA TABLA `UT_USTED` DEL CORE (`utilidades-de-texto.js`, que esta rama no toca): frases de los textos fijos de este flujo que la tabla todavía no convierte. Con usted salen sin convertir, así que NO se puede
  * encender el usted en este flujo hasta que el core las cierre. La prueba «sigue siendo un hueco» falla en cuanto el core las convierte: ese día se quita la entrada de aquí.
  */
-const HUECOS_DEL_CORE = [
-  { palabra: 'respóndeme', ejemplo: '«emergencia» o «vacunas». Respóndeme', quiere: 'respóndame' },
-  { palabra: 'repites', ejemplo: '¿Me repites lo último?', quiere: 'me repite' },
-  { palabra: 'atenderte', ejemplo: 'no podemos atenderte', quiere: 'atenderle' },
-  { palabra: 'disculpa', ejemplo: 'Disculpa, tuve un problema', quiere: 'Disculpe,' },
-];
+const HUECOS_DEL_CORE: { palabra: string; ejemplo: string }[] = []; // cerrados por el core el 04/12/2026 (98783064); si aparece uno nuevo, se declara aquí con su ejemplo
 type Vuelta = { nombre: string; texto: string };
 function conUsted(c: CasoDeTexto, base: Record<string, string>, panel: J, falla: boolean): Vuelta[] {
   return textosDelCaso(c, panel, falla, base).aPaciente.map((texto) => ({ nombre: c.nombre + (falla ? ' (respaldo)' : ''), texto }));
@@ -4390,9 +4385,9 @@ describe('Agenda mínima: con usted, el texto fijo sale de usted y el tuteo no c
       expect([...new Set(salidas.filter((v) => delatan(v) !== '').map((v) => `«${delatan(v)}» en ${v.nombre.replace(' (respaldo)', '')}`))]).toEqual([]);
     });
   }
-  it('los huecos declarados de la tabla del core siguen siendo huecos (si el core los cierra, se quitan de HUECOS_DEL_CORE)', () => {
-    const convertidos = aUsted(HUECOS_DEL_CORE.map((h) => h.ejemplo));
-    HUECOS_DEL_CORE.forEach((h, i) => expect(convertidos[i]!.toLowerCase(), h.palabra).toContain(h.palabra));
+  it('la tabla del core ya no tiene huecos declarados: Respóndeme, me repites, atenderte y Disculpa, se convierten', () => {
+    expect(HUECOS_DEL_CORE).toEqual([]);
+    expect(aUsted(['Respóndeme «emergencia».', '¿Me repites lo último?', 'no podemos atenderte', 'Disculpa, tuve un problema'])).toEqual(['Respóndame «emergencia».', '¿Me repite lo último?', 'no podemos atenderle', 'Disculpe, tuve un problema']);
   });
   it('NIEGA: el detector sí ve el tuteo (no es una prueba vacía)', () => {
     for (const x of ['Toca el horario que prefieras.', 'Escríbele directo', 'Puedes escribirme', 'No pude atenderte', 'Dime tu nombre', 'Respóndeme']) expect(PALABRAS_DE_TUTEO.test(x) || FORMAS_DE_TUTEO.test(x), x).toBe(true);
@@ -4482,7 +4477,7 @@ describe('Agenda mínima: lista de textos fijos en tuteo y en usted (para la apr
     const dudoso = (f: { tu: string; usted: string }): string => {
       const m = PALABRAS_DE_TUTEO.exec(f.usted) ?? FORMAS_DE_TUTEO.exec(f.usted);
       const notas: string[] = [];
-      if (m) notas.push(`SIN CONVERTIR («${m[0]}»: hueco de la tabla del core; no se puede encender el usted hasta cerrarlo)`);
+      if (m) notas.push(`SIN CONVERTIR («${m[0]}»)`);
       if (/\bT[óo]quele\b/i.test(f.usted)) notas.push('«Tóquele el botón» suena rebuscado; mejor «Toque el botón»');
       if (/(?<![\p{L}])(le|lo|la)(?![\p{L}])/iu.test(f.usted) && /(?<![\p{L}])te(?![\p{L}])|\p{L}{3,}(?:ar|er|ir)te(?![\p{L}])/iu.test(f.tu)) notas.push('depende de «le/lo/la»: confirmar que «le» suena bien');
       return notas.join('; ');
