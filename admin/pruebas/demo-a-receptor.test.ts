@@ -121,7 +121,7 @@ describe('Demo A por el receptor: camino feliz y cero mensajes agregados', () =>
   });
   it('los nodos que envían (WhatsApp y Graph) son los mismos nombres que en la copia congelada de main', () => {
     const emisores = (f: Flujo): string[] => f.nodes
-      .filter((n) => n.type === 'n8n-nodes-base.whatsApp' || (n.type === 'n8n-nodes-base.httpRequest' && /graph\.facebook\.com/.test(JSON.stringify(n.parameters))))
+      .filter((n) => n.type === 'n8n-nodes-base.whatsApp' || (n.type === 'n8n-nodes-base.httpRequest' && String((n.parameters as { url?: unknown })?.url ?? '').replace(/^=/, '').startsWith('https://graph.facebook.com/')))
       .map((n) => n.name).sort();
     expect(emisores(CONGELADO).length).toBeGreaterThan(0);
     expect(emisores(FLUJO)).toEqual(emisores(CONGELADO));
