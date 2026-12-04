@@ -43,9 +43,9 @@ describe('nodosQueLlamanSinLaPieza', () => {
     expect(nodosQueLlamanSinLaPieza(flujo(`${DEF}return [];`))).toEqual([]);
     expect(nodosQueLlamanSinLaPieza(flujo(`${DEF}const x = bmSeguro('hola');`))).toEqual(['Code 0']);
   });
-  it('NIEGA: llamar a chLista o wlSeguro sin la pieza también cuenta; con la pieza no', () => {
+  it('NIEGA: llamar a chLista o vdSeguro sin la pieza también cuenta; con la pieza no', () => {
     expect(nodosQueLlamanSinLaPieza(flujo("const m = chLista(cfg, false);"))).toEqual(['Code 0']);
-    expect(nodosQueLlamanSinLaPieza(flujo("wlSeguro(x)"))).toEqual(['Code 0']);
+    expect(nodosQueLlamanSinLaPieza(flujo("vdSeguro(x)"))).toEqual(['Code 0']);
     expect(nodosQueLlamanSinLaPieza(flujo(`${FUENTE}\n${DEF}const x = bmSeguro('hola');`))).toEqual([]);
   });
 });
@@ -107,11 +107,11 @@ describe('problemasDeIdentidad: la excepción PERMANENTE (decisión de Andres, 1
 });
 
 describe('nodosQueLlamanSinLaPieza: una función que ya no llama a ctConIA no exige la pieza', () => {
-  it('wlSeguro definida SIN ctConIA y llamada en el mismo nodo → no cuenta; con ctConIA → sí', () => {
-    const sin = 'function wlSeguro(t) {\n  return t;\n}\n';
-    const con = 'function wlSeguro(t) {\n  return ctConIA(t);\n}\n';
-    expect(nodosQueLlamanSinLaPieza(flujo(`${sin}const x = wlSeguro('hola');`))).toEqual([]);
-    expect(nodosQueLlamanSinLaPieza(flujo(`${con}const x = wlSeguro('hola');`))).toEqual(['Code 0']);
+  it('vdSeguro definida SIN ctConIA y llamada en el mismo nodo → no cuenta; con ctConIA → sí', () => {
+    const sin = 'function vdSeguro(t) {\n  return t;\n}\n';
+    const con = 'function vdSeguro(t) {\n  return ctConIA(t);\n}\n';
+    expect(nodosQueLlamanSinLaPieza(flujo(`${sin}const x = vdSeguro('hola');`))).toEqual([]);
+    expect(nodosQueLlamanSinLaPieza(flujo(`${con}const x = vdSeguro('hola');`))).toEqual(['Code 0']);
   });
 });
 

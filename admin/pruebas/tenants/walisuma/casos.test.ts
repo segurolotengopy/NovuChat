@@ -122,12 +122,12 @@ const NEGACION: [string, boolean][] = [
   ['Saludos, Carla', false], ['Un saludo, Lucía.', false], ['Atentamente, Carla - Walisuma', false], ['Con gusto, Carla aquí.', false], ['Atte. Carla', false], ['Soy CARLA', false],
   ['Aquí Carla, para servirle.', false],
 ];
-// `wlSeguro` del archivo REAL del flujo (la barrera que se aplica a todo lo que sale): «sale» = lo deja igual. Las que NO salen se prueban además en el flujo entero.
-const WL = cargarFuenteConDatos<{ wlSeguro: (t: string) => string }>([join(CARPETA, '../../src/modulos/venta-digital/cobro.js'), join(CARPETA, '../../src/core/texto/identidad.js'), join(CARPETA, '../../src/core/texto/niega-ia-normalizado.js'), join(CARPETA, '../../src/core/texto/niega-ia-implicita.js'), join(CARPETA, '../../src/core/texto/seguro.js'), join(CARPETA, '../../src/core/texto/frase.js'), join(CARPETA, '../../src/modulos/pedidos/qr-del-pedido.js'), join(CARPETA, '../../src/core/sin-agente/ficha-venta.js'), join(CARPETA, '../../src/modulos/venta-digital/ficha.js'), join(CARPETA, '../../src/modulos/venta-digital/motor.js'), join(CARPETA, 'src/lib/wl.js')], ['wlSeguro']);
+// `vdSeguro` del archivo REAL del flujo (la barrera que se aplica a todo lo que sale): «sale» = lo deja igual. Las que NO salen se prueban además en el flujo entero.
+const WL = cargarFuenteConDatos<{ vdSeguro: (t: string) => string }>([join(CARPETA, '../../src/modulos/venta-digital/cobro.js'), join(CARPETA, '../../src/core/texto/identidad.js'), join(CARPETA, '../../src/core/texto/niega-ia-normalizado.js'), join(CARPETA, '../../src/core/texto/niega-ia-implicita.js'), join(CARPETA, '../../src/core/texto/seguro.js'), join(CARPETA, '../../src/core/texto/frase.js'), join(CARPETA, '../../src/modulos/pedidos/qr-del-pedido.js'), join(CARPETA, '../../src/core/sin-agente/ficha-venta.js'), join(CARPETA, '../../src/modulos/venta-digital/ficha.js'), join(CARPETA, '../../src/modulos/venta-digital/motor.js'), join(CARPETA, '../../src/modulos/venta-digital/texto-de-venta.js')], ['vdSeguro']);
 describe('4 · la negación implícita de ser una IA (lo que redacta el modelo)', () => {
   for (const [frase, sale] of NEGACION) {
     it(`«${frase}» → ${sale ? 'sale' : 'NO sale'}`, () => {
-      expect(WL.wlSeguro(frase) === frase, frase).toBe(sale);
+      expect(WL.vdSeguro(frase) === frase, frase).toBe(sale);
       if (!sale) expect(textos(hablar(crear({ modeloDice: modelo(frase) }), ANA, mTexto('hola'))).join(' ').includes(frase), frase).toBe(false);
     });
   }

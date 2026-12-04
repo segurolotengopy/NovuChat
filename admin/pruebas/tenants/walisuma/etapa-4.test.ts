@@ -31,8 +31,13 @@ const LIBS_COMUNES = [
   'Flujos/src/modulos/pedidos/qr-del-pedido.js', 'Flujos/src/core/texto/filtro-redaccion.js', 'Flujos/src/core/texto/filtro-redaccion-opciones.js',
   'Flujos/src/modulos/pedidos/tiendas.js', 'Flujos/src/modulos/pedidos/entrega.js', 'Flujos/src/modulos/pedidos/envio.js', 'Flujos/src/modulos/pedidos/intencion-de-pedido.js', 'Flujos/src/modulos/pedidos/factura.js', 'Flujos/src/modulos/pedidos/comprobante-diferencias-opciones.js', 'Flujos/src/modulos/pedidos/pedido-de-venta.js', 'Flujos/src/modulos/pedidos/aviso-del-pedido.js', 'Flujos/src/modulos/pedidos/pedido-del-carrito.js', 'Flujos/src/modulos/cobros/panel-de-cobro-y-comprobante.js', 'Flujos/src/modulos/crm/prospecto-de-venta.js',
   'Flujos/src/core/sin-agente/ficha-venta.js', 'Flujos/src/modulos/venta-digital/ficha.js', 'Flujos/src/modulos/venta-digital/motor.js',
-  'Flujos/clientes/walisuma/src/lib/wl.js', 'Flujos/clientes/walisuma/src/lib/wl-venta.js',
+  'Flujos/src/modulos/venta-digital/texto-de-venta.js', 'Flujos/src/modulos/venta-digital/piezas-de-venta.js',
 ];
+// Desde la Etapa 7a (03/12/2026) los nombres `wl*` ya no existen: la prueba conserva sus llaves de siempre y las apunta al nombre de hoy.
+const NOMBRE_DE_HOY: Record<string, string> = {
+  wlRedaccion: 'vdRedaccion', wlSeguro: 'vdSeguro', wlNiegaConNombre: 'vdNiegaConNombre', wlPideIdentidad: '(t) => ctPideIdentidad(t, fvNorm)', wlTextoDerivacion: 'vdTextoDerivacion', wlTextoComprobante: 'VD_COMPROBANTE.textoComprobante',
+  wlEnmascarar: 'vdEnmascarar', wlDecodificarEntidades: 'cmDecodificarEntidades', wlOpciones: 'vdOpciones', wlFrase: 'vdFrase', wlEsRiesgo: 'ctSinRiesgo', wlNorm: 'fvNorm', WL_PERMISO_CONFIRMADO: 'VD_PERMISO_CONFIRMADO', wlTextoFijo: 'vdTextoFijo',
+};
 /** Los datos del comercio tal como los escribe el armado, con las modificaciones de la prueba (cada clave, como texto JSON). */
 function baseCon(cambio: (d: Record<string, any>) => void): Record<string, string> { // eslint-disable-line @typescript-eslint/no-explicit-any
   const d = clonar(DATOS); cambio(d);
@@ -41,7 +46,7 @@ function baseCon(cambio: (d: Record<string, any>) => void): Record<string, strin
 function cargar<T = Record<string, any>>(nombres: string[], base: Record<string, string> = configBaseDeLosDatos()): T { // eslint-disable-line @typescript-eslint/no-explicit-any
   const preludio = "function cnPrimero(nombre) { return nombre === 'Config base' ? __CONFIG_BASE__ : null; }";
   const contexto = Object.assign(Object.create(null) as Record<string, unknown>, { __CONFIG_BASE__: base });
-  return vm.runInNewContext(`${preludio}\n${leerFuentes(LIBS_COMUNES.map(R))}\n({ ${nombres.join(', ')} });`, contexto) as T;
+  return vm.runInNewContext(`${preludio}\n${leerFuentes(LIBS_COMUNES.map(R))}\n({ ${nombres.map((n) => `${n}: ${NOMBRE_DE_HOY[n] ?? n}`).join(', ')} });`, contexto) as T;
 }
 const L = cargar(['wlRedaccion', 'wlSeguro', 'wlNiegaConNombre', 'wlPideIdentidad', 'wlTextoDerivacion', 'wlTextoComprobante', 'wlEnmascarar', 'wlDecodificarEntidades', 'wlOpciones', 'wlFrase', 'wlEsRiesgo', 'wlNorm', 'WL_PERMISO_CONFIRMADO', 'CB_PROHIBIDAS', 'cbCanon', 'NIEGA_IA_NORMALIZADO', 'wlTextoFijo']);
 
@@ -50,17 +55,17 @@ const NOMBRA_EL_QR = 'Con gusto lo pasamos a envío. Su QR sigue abierto por el 
 
 // ------------------------------------------------------------------------------------------------ 1. lo que subió a core ya no está en `src/`
 describe('lo que subió a core ya no está en `Flujos/clientes/walisuma/src`', () => {
-  const SRC = ['lib/wl.js', 'lib/wl-venta.js'].map((f) => readFileSync(join(CARPETA, 'src', f), 'utf8').replace(/^\s*\/\/.*$/gm, '')).join('\n');
+  const SRC = ['texto-de-venta.js', 'piezas-de-venta.js'].map((f) => readFileSync(join(CARPETA, '../../src/modulos/venta-digital', f), 'utf8').replace(/^\s*\/\/.*$/gm, '')).join('\n');
   it('NEGADO: ni la expresión de negación implícita, ni los filtros, ni el enmascarado, ni la armadura de la derivación se definen aquí', () => {
     for (const f of ['WL_NIEGA_IA_EXTRA', 'WL_ENVI', 'WL_NOMBRE_ENVIO', 'WL_ENVIO_GRATIS', 'WL_PROHIBIDOS_ENVIO', 'WL_PROMESAS_USTED', 'WL_ENTIDADES', 'wlCentavos', 'wlMontosValidos', 'wlLimitarEmojis', 'wlPideIdentidadOracion']) {
       expect(SRC, f).not.toMatch(new RegExp(`(?:const|function|let) ${f}\\b`));
     }
-    expect(SRC).toMatch(/ctEnmascarar\(texto, conservarCelular, 'wal'\)/);
+    expect(SRC).toMatch(/ctEnmascarar\(texto, conservarCelular, vdPrefijoDelCodigo\(\)\.toLowerCase\(\)\)/);
     expect(SRC).toMatch(/cmRedaccionConOpciones\(crudo, base,/);
     expect(SRC).toMatch(/cvTextoDerivacion\(motivo, salio, descripcion,/);
     expect(SRC).toMatch(/ctSeguro\(texto,/);
-    expect(SRC).toMatch(/ctPideIdentidad\(texto, wlNorm\)/);
-    expect(SRC).toMatch(/ctNiegaConNombre\(texto, wlDato\('palabrasNoNombre'\)\)/);
+    expect(readFileSync(join(CARPETA, 'src/nodos/decidir-turno.js'), 'utf8')).toMatch(/ctPideIdentidad\(texto, fvNorm\)/);
+    expect(SRC).toMatch(/ctNiegaConNombre\(texto, vdDato\('palabrasNoNombre'\)\)/);
   });
   it('las piezas comunes están en `librerias` y en el `filtro`; el JSON de producción y el de prueba las llevan completas', () => {
     const fuente = readFileSync(join(CARPETA, 'construir.mjs'), 'utf8');
@@ -104,7 +109,7 @@ describe('hallazgo del 01/12/2026: el filtro NO se afloja para «QR» (la correc
     expect(f.cmMotivoDeRechazo(NOMBRA_EL_QR, base)).toBe('datos_de_pago');
   });
   it('la perilla `nombrarElQr` NO existe: ni en el complemento, ni en el envoltorio, ni en los datos', () => {
-    for (const f of ['Flujos/src/core/texto/filtro-redaccion-opciones.js', 'Flujos/clientes/walisuma/src/lib/wl.js', 'Flujos/clientes/walisuma/src/lib/wl-venta.js']) expect(readFileSync(R(f), 'utf8').replace(/^\s*\/\/.*$/gm, ''), f).not.toMatch(/nombrarElQr/);
+    for (const f of ['Flujos/src/core/texto/filtro-redaccion-opciones.js', 'Flujos/src/modulos/venta-digital/texto-de-venta.js', 'Flujos/src/modulos/venta-digital/piezas-de-venta.js']) expect(readFileSync(R(f), 'utf8').replace(/^\s*\/\/.*$/gm, ''), f).not.toMatch(/nombrarElQr/);
     expect(JSON.stringify(DATOS)).not.toContain('nombrarElQr');
   });
   it('NEGADO: todo texto que nombra el QR sigue cayendo (como en main): el hallazgo, las frases de las tres rondas de seguridad y sus encadenamientos', () => {

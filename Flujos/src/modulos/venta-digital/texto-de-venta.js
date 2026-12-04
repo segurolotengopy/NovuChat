@@ -1,0 +1,143 @@
+// =============================================================================
+// TEXTO DE VENTA DIGITAL (módulo `venta-digital`, prefijo `vd`): el texto seguro, la derivación y la revisión de lo que redacta el modelo
+// =============================================================================
+// Etapa 7a de la migración de un tenant de venta digital (03/12/2026). Sale de la librería propia de ese tenant. Se pega DESPUÉS de `ficha.js` (`vdDato`, `vdCampo`, `vdTextoFijo`, `vdFrase`, `vdIntro`, `vdFraseConfirmado`) y de `motor.js`,
+// de `cobro.js` (`CB_PROHIBIDAS`, `cbCanon`), de `core/texto/{niega-ia-normalizado,niega-ia-implicita,seguro,enmascarar,frase}.js`, de `core/conversacion/derivacion-texto.js` y de `core/texto/filtro-redaccion-opciones.js` (con el paquete `filtro`),
+// y ANTES de `piezas-de-venta.js`. Las funciones se resuelven al correr, así que el orden solo importa para las constantes.
+// Sin texto ni nombre de cliente: todo lo que varía por negocio viene de «Config base» (`datosDelTenant`) y, si falta o tiene una forma rara, el flujo FALLA en voz alta (nunca sale un texto inventado ni vacío).
+// JavaScript plano: sin `require`, `URL`, `Buffer` ni `crypto`, y nada de red.
+//
+// REGLAS QUE ESTA LIBRERÍA HACE CUMPLIR (el prompt NO es una barrera):
+//   - un texto fijo del flujo nunca dice «acreditado», «verificado» ni «recibimos tu pago», y nunca niega ser una IA (`vdSeguro`); «Pedido confirmado» solo lo dice el CÓDIGO (excepción acotada);
+//   - un NIT o un CI nunca llega crudo al modelo ni al reporte (`vdEnmascarar`).
+
+// Las ventanas de tiempo del flujo de venta.
+const VD_VENTANA_CONSULTA_MS = 30 * 60 * 1000;
+const VD_VENTANA_RECEPCION_MS = 23.5 * 60 * 60 * 1000;   // la ventana de servicio de Meta es de 24 h; margen de media hora: dentro va texto libre, fuera va plantilla
+const VD_MINUTOS_QR = 15;         // el plazo de la regla 2 del cobro: lo manda el servidor; aquí solo es una guarda para no abrir dos QR seguidos
+
+// El uso extendido de la puerta común tutea en su texto por defecto: el flujo compara contra ESTE texto para saber si la consola no trajo uno propio y, en ese caso, usa el suyo (de usted). Es el literal exacto de
+// `core/sin-agente/turno/puerta-del-turno.js`; una prueba de igualdad lo vigila.
+const VD_TEXTO_USO_EXTENDIDO_COMUN = 'Gracias por tu paciencia. Para atenderte mejor, una persona del equipo va a continuar esta conversación.';
+// Quién puede prometer un aviso en la redacción del modelo (las promesas de aviso nunca se permiten; esto solo dice a quién se le atribuyen).
+const VD_QUIEN_PROMETE = ['recepcion', 'el equipo', 'una persona', 'la tienda'];
+
+// NIEGA_IA (prohibición 4 de CLAUDE.md): ningún texto que ve el cliente puede negar que es una IA. La expresión es la pieza común `NIEGA_IA_NORMALIZADO` (`Flujos/src/core/texto/niega-ia-normalizado.js`); se aplica al texto NORMALIZADO (`fvNorm`).
+// NIEGA_IA IMPLÍCITA: lo que `NIEGA_IA_NORMALIZADO` no cubre sale de la pieza común `Flujos/src/core/texto/niega-ia-implicita.js`. Presentarse como una persona con NOMBRE PROPIO («soy Carla, de ventas», «me llamo Carla»)
+// o decir que «le atiende un asesor / una persona / nuestra encargada» es una negación implícita de ser una IA. «Soy el asistente de atención y ventas» y «esto lo atiende directamente nuestra encargada» (derivación) NO caen.
+// Aquí solo quedan los DATOS: la marca del comercio (`marcaParaNegacion`, sobre texto normalizado) y las palabras que no son un nombre de persona (`palabrasNoNombre`: artículos, la marca, cargos, ciudades y zonas de las tiendas).
+let VD_NIEGA_EXTRA_CACHE = null;
+function vdNiegaExtra() {
+  const marca = vdCampo('marcaParaNegacion', 'marca');
+  if (!VD_NIEGA_EXTRA_CACHE || VD_NIEGA_EXTRA_CACHE.marca !== marca) VD_NIEGA_EXTRA_CACHE = { marca: marca, re: ctNiegaIaImplicitaExpresion(marca) };
+  return VD_NIEGA_EXTRA_CACHE.re;
+}
+function vdNiegaConNombre(texto) {
+  return ctNiegaConNombre(texto, vdDato('palabrasNoNombre'));
+}
+
+// El prefijo de las letras del código de pedido («XXX-AAMMDD-NNN») que asigna el servidor: el dato `codigosDelPedido.prefijo`, validado por `vdFormaCodigoPedido` (de 2 a 6 letras mayúsculas). Sin él, error en voz alta.
+function vdPrefijoDelCodigo() {
+  vdFormaCodigoPedido();
+  return vdDato('codigosDelPedido').prefijo;
+}
+// «Pedido confirmado» con o sin el código del pedido, al comienzo del texto canónico (minúsculas): es lo único que se quita del texto cuando hay permiso.
+function vdQuitarConfirmado() {
+  return new RegExp('^pedido confirmado(?: ' + vdFormaCodigoPedido().toLowerCase() + ')?');
+}
+
+// Un texto que el flujo escribe por su cuenta pasa por aquí: si cayera en NIEGA_IA o afirmara un pago (`CB_PROHIBIDAS`, de `cobro.js`), sale el mínimo.
+// SIN la pieza común `identidad.js` (`ctConIA`): dice que es una IA SOLO si le preguntan (texto fijo `vdTextoFijo('identidad')`) y nunca lo niega (`NIEGA_IA_NORMALIZADO`).
+// Excepción PERMANENTE declarada en `admin/pruebas/core/ux/identidad.ts` (`EXCEPCIONES_DE_IDENTIDAD`).
+function vdSeguro(texto, permiso) {
+  return ctSeguro(texto, {
+    minimo: () => vdTextoFijo('saludoMinimo'),
+    niegaIa: (t) => NIEGA_IA_NORMALIZADO.test(fvNorm(t)) || vdNiegaExtra().test(fvNorm(t)) || vdNiegaConNombre(t),
+    prohibidas: CB_PROHIBIDAS,
+    canon: cbCanon,
+    permitida: () => (permiso === VD_PERMISO_CONFIRMADO ? vdFraseConfirmado() : null),
+    quitarPermitida: vdQuitarConfirmado(),
+  });
+}
+
+// Pasar con la encargada: la introducción del motivo + (aviso salió) «Pasamos su consulta…; también puede escribirle directamente con el botón» / (no salió) «No pudimos avisar…».
+// `salio`: true (hay un `wamid` real), false (no salió) o 'repetido' (ya se avisó hace menos de 30 minutos por el mismo motivo).
+function vdTextoDerivacion(motivo, salio, descripcion) {
+  // La decisión es la pieza común `cvTextoDerivacion` (core/conversacion/derivacion-texto.js); aquí solo queda cómo se lee cada dato del comercio.
+  return cvTextoDerivacion(motivo, salio, descripcion, {
+    intros: vdDato('derivacionIntros'),
+    introPorMotivo: vdIntro,
+    introPorOmision: () => vdIntro('quiere_hablar'),
+    motivoConDescripcion: 'imagen_sin_coincidencia',
+    introConDescripcion: (d) => vdFrase('imagenSinCoincidencia', { DESCRIPCION: d }),
+    motivosDelPedido: ['pedido_sin_cobro', 'envio_a_cotizar'],
+    motivosDeFactura: ['factura_datos'],
+    que: { pedido: () => vdFrase('queSuPedido'), factura: () => vdFrase('queDatosFactura'), consulta: () => vdFrase('queSuConsulta') },
+    frases: {
+      salio: (intro, que) => vdFrase('derivacionSalio', { INTRO: intro, QUE: que }),
+      repetido: (intro) => vdFrase('derivacionRepetido', { INTRO: intro }),
+      noSalio: (intro) => vdFrase('derivacionNoSalio', { INTRO: intro }),
+    },
+  });
+}
+
+// EL ENMASCARADO DE NÚMEROS: la pieza común `ctEnmascarar` (core/texto/enmascarar.js). UNA sola fuente: `vdCuerpoModelo` la llama antes del modelo y el armador inyecta la MISMA flecha en la expresión del cuerpo de
+// «Reportar mensaje (entrante)» (marca `@@vd-enmascarar@@`, con el prefijo del código de pedido en minúsculas). Un NIT o un CI nunca llega crudo al modelo ni al reporte.
+const vdEnmascarar = (texto, conservarCelular) => ctEnmascarar(texto, conservarCelular, vdPrefijoDelCodigo().toLowerCase());
+
+// Voz de la marca y presión de tiempo / existencias: nada de esto sale del modelo. Se prueba contra el texto NORMALIZADO (minúsculas, sin tildes).
+// Las frases prohibidas de la voz (dato `frasesProhibidasVoz` de «Config base»: alternativas de una expresión regular, sin banderas).
+let VD_PROHIBIDOS_VOZ_CACHE = null;
+function vdProhibidosVoz() {
+  const fuente = vdDato('frasesProhibidasVoz').join('|');
+  if (!VD_PROHIBIDOS_VOZ_CACHE || VD_PROHIBIDOS_VOZ_CACHE.fuente !== fuente) VD_PROHIBIDOS_VOZ_CACHE = { fuente: fuente, re: new RegExp(fuente) };
+  return VD_PROHIBIDOS_VOZ_CACHE.re;
+}
+
+// El dato `redaccion` del comercio, validado (sin él, o con una forma rara, error en voz alta):
+//   maximo (entero de 100 a 4096: caracteres de la redacción del modelo), maxOraciones (entero de 1 a 20) y piezasQueParecenPago (palabras del catálogo que el filtro de datos de pago tomaría por una billetera digital).
+// Devuelve { maximo, maxOraciones, piezas }: `piezas` es la expresión que las enmascara solo para la revisión (banderas `gi`), o null si la lista está vacía.
+let VD_REDACCION_CACHE = null;
+function vdRedaccionDelComercio() {
+  const d = vdDato('redaccion');
+  if (d === null || typeof d !== 'object' || Array.isArray(d)) throw new Error('Falta el dato «redaccion» (objeto) en los datos del comercio');
+  if (!Number.isInteger(d.maximo) || d.maximo < 100 || d.maximo > 4096) throw new Error('«redaccion.maximo» debe ser un entero de 100 a 4096 en los datos del comercio');
+  if (!Number.isInteger(d.maxOraciones) || d.maxOraciones < 1 || d.maxOraciones > 20) throw new Error('«redaccion.maxOraciones» debe ser un entero de 1 a 20 en los datos del comercio');
+  const lista = d.piezasQueParecenPago;
+  if (!Array.isArray(lista) || lista.some((p) => typeof p !== 'string' || !/^[a-zñáéíóú]{3,30}$/.test(p))) throw new Error('«redaccion.piezasQueParecenPago» debe ser una lista de palabras en minúsculas (de 3 a 30 letras) en los datos del comercio');
+  const fuente = lista.join('|');
+  if (VD_REDACCION_CACHE && VD_REDACCION_CACHE.fuente === fuente) return { maximo: d.maximo, maxOraciones: d.maxOraciones, piezas: VD_REDACCION_CACHE.re };
+  const re = lista.length === 0 ? null : new RegExp('(?:' + fuente + ')s?(?! (?:digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)\\b)', 'gi');
+  VD_REDACCION_CACHE = { fuente: fuente, re: re };
+  return { maximo: d.maximo, maxOraciones: d.maxOraciones, piezas: re };
+}
+
+// El filtro de la redacción del modelo: las reglas de montos, exclamaciones, costo del envío, promesas en usted y emojis son del complemento común `filtro-redaccion-opciones.js` (`cmRedaccionConOpciones`),
+// y aquí se encienden por dato (`opcionesComunes.filtroDeRedaccion` de «Config base»). Apagada, cada opción deja el filtro común tal cual.
+// El texto del modelo, revisado: devuelve el texto listo o '' (entonces sale el fijo). Las promesas de aviso NUNCA se permiten aquí: el aviso a recepción lo anuncia el código, no el modelo.
+function vdRedaccion(texto, textoCliente, vendibles) {
+  const crudo = typeof texto === 'string' ? texto.trim() : '';
+  if (crudo === '') return '';
+  const f = vdOpciones('filtroDeRedaccion');
+  const r = vdRedaccionDelComercio();
+  const base = {
+    maximo: r.maximo, permitirMontos: true, sinDatosDePago: true, sinAfirmarCompra: true, sinPromesasDeAviso: true, avisoRespaldado: false,
+    quienPromete: VD_QUIEN_PROMETE, textoDelCliente: textoCliente, prohibidos: [vdProhibidosVoz()], maxOraciones: r.maxOraciones,
+  };
+  return cmRedaccionConOpciones(crudo, base, {
+    norm: fvNorm,
+    prohibidosNormalizados: [vdProhibidosVoz()],
+    // Una pieza del catálogo puede parecer, para el filtro de datos de pago, una billetera digital: la palabra (dato `piezasQueParecenPago`) se enmascara SOLO para esta revisión (el texto que sale es el pulido). La billetera digital sí queda prohibida.
+    prepararRevision: (t) => (r.piezas === null ? t : t.replace(r.piezas, 'pieza')),
+    montosPermitidos: f.montosDelCatalogo ? (Array.isArray(vendibles) ? vendibles : []).map((v) => v.precioCentavos) : null,
+    maxExclamaciones: f.unaExclamacion ? 1 : null,
+    sinCostoDeEnvio: f.sinCostoDeEnvio,
+    promesasEnUsted: f.promesasEnUsted,
+    maxEmojis: f.unEmoji ? 1 : null,
+  });
+}
+
+// Los motivos de un aviso de consulta, como los lee el comercio.
+function vdAvisoConsulta(c, clave) {
+  return pedAvisoConsulta(c, clave, vdCampo('motivosAviso', clave), VD_VENTANA_CONSULTA_MS);
+}

@@ -130,7 +130,7 @@ describe('5 · P2 en el flujo real: el pedido del catálogo web adopta la regla 
     const guardada = (((m.sd['walisuma'] as J)[ANA] as J)['carrito'] as J[])[0];
     expect(guardada).toMatchObject({ id: 'billetera-clasica', cantidad: 60 });
     // La relectura de la ficha (`wlFichaVigente`, la que corre al inicio de cada turno), con el código REAL de `wl.js` y los topes de `pedido-de-venta.js`.
-    const F = vm.runInNewContext(`${leerFuentes(['Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/venta-digital/carrito.js', 'Flujos/src/modulos/pedidos/pedido-de-venta.js', 'Flujos/src/modulos/pedidos/entrega.js', 'Flujos/src/modulos/pedidos/tiendas.js', 'Flujos/src/modulos/pedidos/qr-del-pedido.js', 'Flujos/src/core/sin-agente/ficha-venta.js', 'Flujos/src/modulos/venta-digital/ficha.js', 'Flujos/src/modulos/venta-digital/motor.js', 'Flujos/clientes/walisuma/src/lib/wl.js'])}\nconst wlEntregaBase = peEntregaBase;\n({ wlFichaVigente: vdFichaVigente });`, Object.create(null)) as { wlFichaVigente: (e: unknown, ahora: number) => { carrito: { cantidad: number }[]; qrCarrito: { cantidad: number }[] } };
+    const F = vm.runInNewContext(`${leerFuentes(['Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/venta-digital/carrito.js', 'Flujos/src/modulos/pedidos/pedido-de-venta.js', 'Flujos/src/modulos/pedidos/entrega.js', 'Flujos/src/modulos/pedidos/tiendas.js', 'Flujos/src/modulos/pedidos/qr-del-pedido.js', 'Flujos/src/core/sin-agente/ficha-venta.js', 'Flujos/src/modulos/venta-digital/ficha.js', 'Flujos/src/modulos/venta-digital/motor.js', 'Flujos/src/modulos/venta-digital/texto-de-venta.js'])}\n({ wlFichaVigente: vdFichaVigente });`, Object.create(null)) as { wlFichaVigente: (e: unknown, ahora: number) => { carrito: { cantidad: number }[]; qrCarrito: { cantidad: number }[] } };
     const releer = (cantidad: number): number[] => F.wlFichaVigente({ ultimoMs: 1000, carrito: [{ id: 'billetera-clasica', cantidad, detalle: '' }], qrCarrito: [{ id: 'billetera-clasica', cantidad, precioCentavos: 45000, detalle: '' }] }, 2000).carrito.map((l) => l.cantidad);
     expect(releer(60)).toEqual([60]);
     expect(releer(99)).toEqual([99]);
@@ -168,9 +168,9 @@ describe('6 · lo que subió ya no está en `src/` y lo común no lleva nada de 
     'wlResolverComprobante', 'wlResolverFactura', 'wlConNombres', 'wlProspectoCrm', 'wlTextoComprobante', 'wlEntregaBase', 'wlCiudadDelCarrito', 'wlDiferenciaUsted', 'wlIdPedido', 'wlCodigoPedido', 'wlQuierePagar', 'wlCorporativo', 'wlPideCambio'];
   it('ninguna de las funciones del pedido y del cobro se DECLARA ya en `src/` (los nombres `wl*` son solo alias de la pieza común)', () => {
     for (const f of FUNCIONES) {
-      if (f === 'wlProspectoCrm') expect(SRC).toMatch(/^function wlProspectoCrm\(d\) \{ return crmProspectoDeVenta\(d\); \}$/m); // el único nombre que queda como función: una prueba lo reemplaza para forzar la falla
-      else expect(SRC, f).not.toMatch(new RegExp(`^function ${f}\\(`, 'm'));
+      expect(SRC, f).not.toMatch(new RegExp(`^function ${f}\\(`, 'm')); // desde la Etapa 7a tampoco queda el alias de `wlProspectoCrm`: los nodos llaman a `crmProspectoDeVenta`
     }
+    expect(SRC).not.toMatch(/\bwl[A-Z]|\bWL_/);
     expect(SRC).not.toMatch(/\bnodos\/interpretar-lectura\b/);
     expect(readdirSync(join(CARPETA, 'src/nodos'))).not.toContain('interpretar-lectura.js');
   });

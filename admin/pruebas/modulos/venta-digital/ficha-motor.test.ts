@@ -17,7 +17,7 @@ type Fn = (...a: unknown[]) => unknown;
 /** Carga las librerías con un «Config base» dado y las funciones de otras etapas como dobles mínimos. */
 function cargar(base: Record<string, string> | null, nombres: string[]): Record<string, Fn> {
   const ctx = Object.assign(Object.create(null) as Record<string, unknown>, { __BASE__: base });
-  const previo = `function cnPrimero(n) { return n === 'Config base' ? __BASE__ : null; }\nfunction wlEntregaBase() { return { modo: '', ciudad: '', direccion: '', nombre: '', telefono: '', ubicacion: null }; }\nfunction wlEsRiesgo() { return false; }\nfunction _pqrUbicacion(u) { return u && typeof u === 'object' ? u : null; }\nconst PED_TOPES = Object.freeze({ maxLineas: 50, maxCantidad: 99 });\n`;
+  const previo = `function cnPrimero(n) { return n === 'Config base' ? __BASE__ : null; }\nfunction peEntregaBase() { return { modo: '', ciudad: '', direccion: '', nombre: '', telefono: '', ubicacion: null }; }\nfunction ctSinRiesgo() { return false; }\nfunction _pqrUbicacion(u) { return u && typeof u === 'object' ? u : null; }\nconst PED_TOPES = Object.freeze({ maxLineas: 50, maxCantidad: 99 });\n`;
   return vm.runInNewContext(`${previo}${leerFuentes(LIBS)}\n({ ${nombres.join(', ')} });`, ctx) as Record<string, Fn>;
 }
 const FICHA_DATO = JSON.stringify({ claveFicha: 'tienda-x', aceptaUbicacion: false });
@@ -78,9 +78,9 @@ describe('venta-digital/motor · el prompt nombra las tiendas de las ciudades de
   it('sin ciudades con dirección no hay línea de tiendas; con ellas, solo las que tienen dirección', () => {
     const entorno = {
       vcSeleccion: () => [], vcLineas: () => ({ lineas: [] }), vcResumen: () => '', vcIndice: () => '(vacío)',
-      wlFaltaEntrega: () => [], wlHorarioTiendas: () => '', wlDireccionTienda: (_b: unknown, c: string) => (c === 'Sucre' ? 'Calle 1' : ''),
+      VD_ENTREGA: { faltaEntrega: () => [] }, pvHorarioTiendas: () => '', VD_TIENDAS: { direccionTienda: (_b: unknown, c: string) => (c === 'Sucre' ? 'Calle 1' : '') },
     };
-    const prompt = vm.runInNewContext(`${leerFuentes(LIBS)}\n(function (c) { return vdPromptTurno(c); })`, Object.assign(Object.create(null) as Record<string, unknown>, entorno, { __BASE__: null, cnPrimero: () => ({ ...BASE, promptVoz: JSON.stringify(['Eres {NEGOCIO}.']), palabrasCatalogo: JSON.stringify([]) }), wlEntregaBase: () => ({}), wlEsRiesgo: () => false, _pqrUbicacion: () => null, PED_TOPES: { maxLineas: 50, maxCantidad: 99 } })) as Fn;
+    const prompt = vm.runInNewContext(`${leerFuentes(LIBS)}\n(function (c) { return vdPromptTurno(c); })`, Object.assign(Object.create(null) as Record<string, unknown>, entorno, { __BASE__: null, cnPrimero: () => ({ ...BASE, promptVoz: JSON.stringify(['Eres {NEGOCIO}.']), palabrasCatalogo: JSON.stringify([]) }), peEntregaBase: () => ({}), ctSinRiesgo: () => false, _pqrUbicacion: () => null, PED_TOPES: { maxLineas: 50, maxCantidad: 99 } })) as Fn;
     const c = { ficha: { carrito: [], entrega: { modo: '', ciudad: '', direccion: '', nombre: '', telefono: '' } }, vendibles: [], plan: { textoCliente: '' }, base: {}, cfg: { nombreNegocio: 'Tienda X' }, modos: [], cobro: { modo: 'ninguno', pendiente: false }, ahora: Date.UTC(2026, 11, 2, 15, 0) };
     const texto = prompt(c) as string;
     expect(texto).toContain('TIENDAS para el recojo (datos del comercio): Sucre: Calle 1.');
