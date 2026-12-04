@@ -150,6 +150,14 @@ function liEscenaQueCoincide(lectura, escenas) {
 function liPlanDeImagen(lectura, escenas, vendibles, opc) {
   const o = opc && typeof opc === 'object' ? opc : {};
   const e = o.cobroAbierto === true ? null : liEscenaQueCoincide(lectura, escenas);
+  // LO ESCRITO MANDA: si el texto escrito de la imagen (no la descripción libre) ya coincide con piezas del catálogo y ninguna es de la escena, gana el cruce de siempre («Llavero salteña» con una argolla no es el llavero de lagarto).
+  // Excepción: la escena declara `noEs` (piezas que NUNCA debe ser, p. ej. la muñeca no es Michiq): si el cruce trae varias y entre ellas está una de esas, gana la escena. Un nombre propio escrito (una sola pieza) sigue mandando.
+  if (e) {
+    const cruce = liCoincidencias(lectura, vendibles).map((x) => x.id);
+    const noEs = Array.isArray(e.noEs) ? e.noEs : [];
+    const enEscena = Array.isArray(e.piezas) ? e.piezas : [];
+    if (cruce.length && !cruce.some((id) => enEscena.indexOf(id) >= 0) && !(cruce.length > 1 && cruce.some((id) => noEs.indexOf(id) >= 0))) return { tipo: 'imagen_piezas', piezas: cruce };
+  }
   const clave = (v, re) => (typeof v === 'string' && re.test(v) ? v : '');
   if (e && e.tipo === 'a_recepcion') return { tipo: 'derivar', motivo: clave(e.motivo, /^[a-z_]{1,40}$/) || 'sin_precio' };
   if (e && e.tipo === 'empaque' && clave(e.texto, /^[A-Za-z]{1,40}$/) && typeof o.enlace === 'string' && o.enlace !== '') return { tipo: 'catalogo_web', enlace: o.enlace, textoFijo: e.texto };

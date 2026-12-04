@@ -363,7 +363,7 @@
     {
       "id": "corredor-de-mesa",
       "tipo": "piezas",
-      "palabras": { "todas": [["camino", "corredor"]], "alguna": ["andino", "andina", "aguayo", "borla", "oliva", "bordo", "iconografia", "rustica"], "excluye": ["individual"] },
+      "palabras": { "todas": [["camino", "corredor"], ["tejido", "borla", "fleco", "telar", "aguayo"]], "alguna": ["andino", "andina", "aguayo", "borla", "oliva", "bordo", "iconografia", "rustica"], "excluye": ["individual"] },
       "piezas": ["corredor-de-mesa", "individuales-de-aguayo"]
     },
     {
@@ -393,7 +393,7 @@
     {
       "id": "llavero-de-lagarto",
       "tipo": "piezas",
-      "palabras": { "todas": ["llavero"], "alguna": ["lagarto", "exotico", "argolla"], "excluye": ["llama", "tacana", "cholita"] },
+      "palabras": { "todas": ["llavero"], "alguna": ["lagarto", "exotico"], "excluye": ["llama", "tacana", "cholita"] },
       "piezas": ["llavero-de-lagarto"]
     },
     {
@@ -406,7 +406,8 @@
       "id": "muneca-tallada",
       "tipo": "piezas",
       "palabras": { "todas": [["tallada", "muneca", "nina", "figura"], ["llama", "llamita"]], "alguna": ["sombrero", "trenza", "rojizo", "manta", "blanca"], "excluye": ["mortero", "tacu"] },
-      "piezas": ["muneca-tallada"]
+      "piezas": ["muneca-tallada"],
+      "noEs": ["figura-tallada-michiq"]
     },
     {
       "id": "tapices-pieza-unica",

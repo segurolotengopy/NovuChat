@@ -153,6 +153,46 @@ describe('lo que NO cambia', () => {
   });
 });
 
+describe('lo escrito en la imagen manda sobre la escena (revisión, ronda 1)', () => {
+  it('NEGADO: «Llavero salteña» con una argolla en la descripción sigue siendo el Llavero salteña (Bs 90), no el de lagarto', () => {
+    const x = cuerpo(turno(imagen({ texto: 'Llavero salteña', titular_principal: 'Llavero salteña', descripcion: 'llavero de cuero con argolla metálica' })).t);
+    expect(x).toMatch(/Llavero salteña: Bs 90|Llavero salteña/); expect(x).toMatch(/Bs 90\b/); expect(x).not.toMatch(/lagarto|Bs 180\b/);
+  });
+  it('NEGADO: «Figura tallada Sisa» con una llama sigue siendo Sisa, no la Muñeca ni Michiq', () => {
+    const vivo = panel({ catalogo: [...CATALOGO_REAL, { id: 'muneca-tallada', nombre: 'Muñeca Tallada', descripcion: 'Madera balsa.', area: 'Hogar y oficina · Decoración', precio: 1120, moneda: 'BOB', activo: true }] });
+    const x = cuerpo(turno(imagen({ texto: 'Figura tallada Sisa', titular_principal: 'Figura tallada Sisa', descripcion: 'figura tallada con una llama blanca y trenzas' }), vivo).t);
+    expect(x).toMatch(/Sisa/); expect(x).not.toMatch(/Michiq|Muñeca|\b870\b|\b1\.120\b/);
+  });
+  it('NEGADO: «Figura tallada Chandei» con llama sigue siendo Chandei', () => {
+    const x = cuerpo(turno(imagen({ texto: 'Figura tallada Chandei', descripcion: 'figura tallada con una llama' })).t);
+    expect(x).toMatch(/Chandei/); expect(x).not.toMatch(/Michiq|\b870\b/);
+  });
+  it('NEGADO: un paisaje de un camino andino con montañas no es el corredor de mesa', () => {
+    const x = cuerpo(turno(imagen({ descripcion: 'paisaje de un camino andino con montañas' })).t);
+    expect(x).not.toMatch(/Corredor de mesa|Individuales de aguayo/);
+  });
+  it('DECIDIDO: un llavero con argolla de un auto, sin texto, ya no se toma por el de lagarto (la escena exige «lagarto» o «exótico»): pasa con recepción', () => {
+    const { t } = turno(imagen({ descripcion: 'llavero con argolla metálica de un auto' }));
+    expect(cuerpo(t)).not.toMatch(/Llavero de lagarto|Bs 180\b/);
+    expect(t.avisos).toHaveLength(1);
+  });
+});
+
+describe('integridad del dato de escenas', () => {
+  const datos = JSON.parse(readFileSync(new URL('admin/scripts/datos/walisuma/config-base.json', RAIZ), 'utf8')) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const faltas = (escenas: { id: string; tipo: string; texto?: string; motivo?: string }[], textos: Record<string, string>, intros: Record<string, string>): string[] => escenas.flatMap((e) => [
+    ...(e.tipo === 'empaque' && !(typeof e.texto === 'string' && (textos[e.texto] ?? '').trim() !== '') ? [`${e.id}: el texto «${e.texto}» no está en textos`] : []),
+    ...(e.tipo === 'a_recepcion' && !(typeof e.motivo === 'string' && (intros[e.motivo] ?? '').trim() !== '') ? [`${e.id}: el motivo «${e.motivo}» no está en derivacionIntros`] : []),
+  ]);
+  it('todo texto de una escena empaque existe en `textos` y todo motivo de una a_recepcion existe en `derivacionIntros`', () => {
+    expect(faltas(datos['escenasDeCampana'], datos['textos'], datos['derivacionIntros'])).toEqual([]);
+  });
+  it('NEGADO: un texto o un motivo que no existen se delatan', () => {
+    const e = [{ id: 'a', tipo: 'empaque', texto: 'noExiste' }, { id: 'b', tipo: 'a_recepcion', motivo: 'no_existe' }, { id: 'c', tipo: 'a_recepcion' }];
+    expect(faltas(e, datos['textos'], datos['derivacionIntros'])).toHaveLength(3);
+  });
+});
+
 describe('el dato y el prompt', () => {
   const datos = JSON.parse(readFileSync(new URL('admin/scripts/datos/walisuma/config-base.json', RAIZ), 'utf8')) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   it('las escenas son 11, de los tres tipos, y no llevan precio, teléfono ni enlace', () => {
