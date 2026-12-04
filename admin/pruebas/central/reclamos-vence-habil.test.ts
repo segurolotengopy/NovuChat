@@ -43,6 +43,28 @@ describe('venceHabil: casos del plan', () => {
   });
 });
 
+describe('venceHabil: cierre, plazos largos y plazo inválido', () => {
+  it('martes 22:00 (ya cerrado) cuenta desde el miércoles 08:00 y vence a las 12:00', () => {
+    expect(leer(venceHabil(lp(1, 22)))).toBe('2026-12-02 12:00');
+  });
+  it('sábado 21:00 salta el domingo y vence el lunes a las 12:00', () => {
+    expect(leer(venceHabil(lp(5, 21)))).toBe('2026-12-07 12:00');
+  });
+  it('30 horas desde el martes 10:00 cruzan tres días sin feriados', () => {
+    // Martes 10:00 a 20:00 = 10 h (quedan 20); miércoles 08:00 a 20:00 = 12 h (quedan 8); jueves 08:00 + 8 h = 16:00.
+    expect(leer(venceHabil(lp(1, 10), { horasPlazo: 30 }))).toBe('2026-12-03 16:00');
+  });
+  it('30 horas desde el sábado 19:00 pasan por el domingo', () => {
+    // Sábado 19:00 a 20:00 = 1 h (quedan 29); lunes 12 h (17); martes 12 h (5); miércoles 08:00 + 5 h = 13:00.
+    expect(leer(venceHabil(lp(5, 19), { horasPlazo: 30 }))).toBe('2026-12-09 13:00');
+  });
+  it('horasPlazo inválido lanza: 0, negativo, NaN, infinito', () => {
+    for (const h of [0, -4, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => venceHabil(lp(1, 10), { horasPlazo: h }), String(h)).toThrow();
+    }
+  });
+});
+
 describe('venceHabil: feriados', () => {
   it('por defecto los feriados cuentan como hábiles (decisión de Andres, 04/12/2026)', () => {
     expect(leer(venceHabil(lp(1, 10)))).toBe('2026-12-01 14:00');

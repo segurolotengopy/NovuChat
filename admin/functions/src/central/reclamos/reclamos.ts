@@ -90,8 +90,10 @@ export const notificarReclamo = onDocumentCreated(
     const db = getFirestore();
 
     // VENCIMIENTO (P-07): lo fija el servidor, ANTES de cualquier salida anticipada de
-    // más abajo (un destino sin configurar no debe dejar el reclamo sin plazo). Si el
-    // reclamo ya lo trae (reintento del disparador), no se vuelve a escribir. El
+    // más abajo (un destino sin configurar no debe dejar el reclamo sin plazo). La
+    // idempotencia ante reintentos NO sale de leer `venceEn` (los datos del evento son la
+    // foto de la creación y nunca lo traen): sale de que `creadoEn` lo fija el servidor y el
+    // valor recalculado es el mismo, así que un reintento reescribe el mismo instante. El
     // comercio no puede escribirlo: la lista cerrada de la regla de creación lo rechaza.
     try {
       const vence = venceEnParaReclamo(datos, Date.now());

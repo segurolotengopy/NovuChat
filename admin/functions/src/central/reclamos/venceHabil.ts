@@ -48,7 +48,11 @@ const iso = (diaLocal: number): string => new Date(diaLocal * MS_DIA).toISOStrin
 export function venceHabil(creadoEnMs: number, opciones: OpcionesVenceHabil = {}): number {
   if (!Number.isFinite(creadoEnMs)) throw new Error('venceHabil: la hora de creación no es un número válido');
   const feriados = new Set(opciones.feriados ?? []);
-  let restante = (opciones.horasPlazo ?? HORAS_PLAZO_RECLAMO) * MS_HORA;
+  const horasPlazo = opciones.horasPlazo ?? HORAS_PLAZO_RECLAMO;
+  if (typeof horasPlazo !== 'number' || !Number.isFinite(horasPlazo) || horasPlazo <= 0) {
+    throw new Error('venceHabil: horasPlazo debe ser un número finito mayor que 0');
+  }
+  let restante = horasPlazo * MS_HORA;
   const desfase = DESFASE_LA_PAZ_HORAS * MS_HORA;
 
   // Se trabaja en «hora local de La Paz como si fuera UTC»: los cortes de día caen en múltiplos de MS_DIA.
