@@ -16,7 +16,15 @@ const PROHIBIDAS = /(?<![a-záéíóúñü])(toca|tú|tu|te|tienes|prefieras|pre
 
 describe('utAUsted: frases de los textos fijos de agenda', () => {
   const CASOS: [string, string][] = [
-    ['Tócale el botón', 'Tóquele el botón'],
+    ['Tócale el botón', 'Toque el botón'],
+    ['y tócale el botón', 'y toque el botón'],
+    ['Tócale el hombro', 'Tóquele el hombro'],
+    ['Respóndeme con un número', 'Respóndame con un número'],
+    ['respóndeme ahora', 'respóndame ahora'],
+    ['¿Me repites la fecha? Si me repites el nombre', '¿Me repite la fecha? Si me repite el nombre'],
+    ['No puedo atenderte por aquí', 'No puedo atenderle por aquí'],
+    ['Disculpa, no entendí', 'Disculpe, no entendí'],
+    ['Listo. Disculpa, no entendí', 'Listo. Disculpe, no entendí'],
     ['Te esperamos en el consultorio', 'Le esperamos en el consultorio'],
     ['Si ninguno te sirve', 'Si ninguno le sirve'],
     ['Disculpa que ninguno te sirva', 'Disculpe que ninguno le sirva'],
@@ -49,6 +57,9 @@ describe('utAUsted: frases de los textos fijos de agenda', () => {
       'El cliente escribe un mensaje y el sistema lo recibe',
       'Estamos en la Avenida Los Creyentes; Ves y Cía.',
       'Te Deum Laudamus',
+      'Le pido una disculpa, de parte del equipo',
+      'Aceptamos su disculpa, gracias',
+      'Respóndame cuando pueda; si me repite el dato, mejor',
     ];
     for (const t of SIN_TUTEO) {
       // «Te Deum» es la única con «te» suelto: no tiene entrada en la tabla y queda como estaba.
