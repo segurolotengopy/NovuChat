@@ -66,6 +66,7 @@ const moduloDe = (nodo: string): string => {
 };
 /** Marcadores declarados además de `Config base` (F3a, higiene). */
 const MARCADORES_DECLARADOS_APARTE: Record<string, Record<string, string>> = {
+  'clientes/demo-a/demo-a-agendamiento.json': { 'Entrega del receptor': 'REEMPLAZAR_RUTA_RECEPTOR_', 'Verificar firma con el receptor': 'REEMPLAZAR_' },
   'clientes/demo-b/demo-b-venta-cobro.json': { 'Carrito del catálogo': 'REEMPLAZAR_', 'Entrega del receptor': 'REEMPLAZAR_RUTA_RECEPTOR_', 'Verificar firma con el receptor': 'REEMPLAZAR_' },
   'clientes/ceami-demo/ceami-demo.json': { 'Carrito del catálogo': 'REEMPLAZAR_', 'Entrega del receptor': 'REEMPLAZAR_RUTA_RECEPTOR_', 'Verificar firma con el receptor': 'REEMPLAZAR_' },
   'novuchat-onboarding.json': { '¿Es un mensaje?': 'REEMPLAZAR_' },
@@ -158,11 +159,11 @@ describe('1. Ensamblar reproduce cada JSON byte a byte', () => {
     expect(Buffer.from(r.texto, 'utf8').equals(bytes(join(RAIZ_FLUJOS, archivo)))).toBe(true);
   });
 
-  it('el vertical de reservas inyecta 22 puntos: 18 nodos Code y 2 campos en cada uno de los 2 agentes', () => {
+  it('el vertical de reservas inyecta 23 puntos: 19 nodos Code (18 + el adaptador «Evento del receptor», 03/12/2026) y 2 campos en cada uno de los 2 agentes', () => {
     for (const f of [DEMO_A]) {
       const r = ensamblarEnMemoria(f);
-      expect(r.inyectados, f).toHaveLength(22);
-      expect(r.inyectados!.filter((c) => c.startsWith('codigo/'))).toHaveLength(18);
+      expect(r.inyectados, f).toHaveLength(23);
+      expect(r.inyectados!.filter((c) => c.startsWith('codigo/'))).toHaveLength(19);
       expect(r.inyectados!.filter((c) => c.startsWith('prompts/'))).toHaveLength(4);
     }
   });
@@ -420,11 +421,12 @@ describe('7. Los módulos del Demo A', () => {
   // 25/09 aunque todavía solo los use reservas). Lo del vertical es `reservas/`
   // hasta FL1 y `modulos/<m>/` o `core/medios/` desde FL1.
   const COMUN = /^(comun|core)\/[^/]+\.js$/;
-  it('cinco módulos son comunes por nombre a los otros verticales y trece son del vertical de reservas', () => {
+  it('cinco módulos son comunes por nombre a los otros verticales, trece son del vertical de reservas y uno es el adaptador de core/receptor/', () => {
     const a = leerManifiesto(DEMO_A) as { codigo: Record<string, string | string[] | { archivo: string }> };
     const rutas = Object.values(a.codigo).map((v) => (rutaDe(v)));
     expect(rutas.filter((r) => COMUN.test(r))).toHaveLength(5);
     expect(rutas.filter((r) => /^(reservas|modulos\/[a-z-]+|core\/medios)\/[^/]+\.js$/.test(r))).toHaveLength(13);
+    expect(rutas.filter((r) => /^core\/receptor\/[^/]+\.js$/.test(r))).toHaveLength(1);
     // Los comunes existen con el mismo nombre en el Demo B y en la captación,
     // aunque su código todavía diverja: es lo que el bloque B-2 tiene que mirar.
     const otros = ['clientes/demo-b/demo-b-venta-cobro.json', 'novuchat-onboarding.json']
@@ -452,6 +454,8 @@ describe('7. Los módulos del Demo A', () => {
     const a = leerManifiesto(DEMO_A) as { codigo: Record<string, string | string[] | { archivo: string }> };
     for (const [nombre, v] of Object.entries(a.codigo)) {
       const ruta = rutaDe(v);
+      // El adaptador del receptor es una pieza común con nombre propio (`core/receptor/evento-como-trigger.js`), como los medios.
+      if (nombre === 'Evento del receptor') { expect(ruta).toBe('core/receptor/evento-como-trigger.js'); continue; }
       expect(ruta.replace(/^.*\//, '')).toBe(`${slug(nombre)}.js`);
     }
     expect(slug('AI Agent (Sofía)')).toBe('ai-agent-sofia');

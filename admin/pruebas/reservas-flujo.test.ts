@@ -234,7 +234,9 @@ describe('(a) Reglas de diseño del vertical de reservas (Demo A)', () => {
     const memoria = nodo(demoA, 'Memoria por teléfono').parameters;
     expect(memoria['sessionIdType']).toBe('customKey');
     expect(memoria['sessionKey']).toMatch(/\.from\s*\}\}$/);
-    expect(nodo(demoA, 'WhatsApp Trigger').parameters['updates']).toEqual(['messages']);
+    // 03/12/2026: el Demo A entra por el receptor, ya no por el WhatsApp Trigger.
+    expect(demoA.nodes.filter((n) => n.type === 'n8n-nodes-base.whatsAppTrigger')).toEqual([]);
+    expect(demoA.connections['Evento del receptor']?.['main']?.[0]?.map((c) => c.node)).toEqual(['¿Es un mensaje?']);
     expect(demoA.connections['¿Es un mensaje?']?.['main']?.[0]?.map((c) => c.node)).toEqual(['Config base']);
     expect(demoA.connections['Google Gemini Chat Model']?.['ai_languageModel']?.[0]?.[0]?.node).toBe(AGENTE);
     const conTextBody = demoA.nodes.filter((n) => JSON.stringify(n.parameters).includes('.text?.body')
