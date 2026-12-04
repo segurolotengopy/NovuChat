@@ -84,7 +84,7 @@ export const CONFIG = {
   plantilla: 'flujo.plantilla.json',
   raiz: '../..',
   // La base común de las ventas digitales (cobro, avisos, el motor de la conversación y el carrito: prefijos `cb`, `av`, `vd` y `vc`) y, al final, lo PROPIO de Casa Bermejo (`bm.js`: datos, textos y `CN_TENANT`; `bm-venta.js`: la decisión de la venta).
-  librerias: ['../../src/modulos/venta-digital/cobro.js', '../../src/modulos/venta-digital/diferencias.js', '../../src/modulos/pedidos/comprobante-diferencias.js', '../../src/modulos/venta-digital/avisos.js', '../../src/modulos/venta-digital/conversacion.js', '../../src/modulos/venta-digital/carrito.js', '../../src/modulos/venta-digital/catalogo-externo.js', '../../src/modulos/pedidos/confirmar-pedido.js', '../../src/modulos/pedidos/pedido-del-carrito.js', '../../src/modulos/productos/palabra-tolerante.js', '../../src/modulos/catalogo-web/boton-del-catalogo.js', '../../src/core/texto/utilidades-de-texto.js', '../../src/core/texto/celular.js', '../../src/core/texto/textos-de-tienda.js', '../../src/modulos/venta-digital/montos-del-texto.js', 'src/lib/bm.js', 'src/lib/bm-venta.js'],
+  librerias: ['../../src/modulos/venta-digital/cobro.js', '../../src/modulos/venta-digital/diferencias.js', '../../src/modulos/pedidos/comprobante-diferencias.js', '../../src/modulos/venta-digital/avisos.js', '../../src/modulos/venta-digital/conversacion.js', '../../src/modulos/venta-digital/carrito.js', '../../src/modulos/venta-digital/catalogo-externo.js', '../../src/modulos/pedidos/confirmar-pedido.js', '../../src/modulos/pedidos/pedido-del-carrito.js', '../../src/modulos/productos/palabra-tolerante.js', '../../src/modulos/catalogo-web/boton-del-catalogo.js', '../../src/core/texto/utilidades-de-texto.js', '../../src/core/texto/celular.js', '../../src/core/texto/textos-de-tienda.js', '../../src/modulos/venta-digital/montos-del-texto.js', '../../src/modulos/pedidos/paso-de-pedido.js', 'src/lib/bm.js', 'src/lib/bm-venta.js'],
   comun: ['../../src/modulos/venta-digital/nodos/_comun.js'],
   paquetes: {
     mensajes: ['../../src/core/sin-agente/mensajes.js'],
@@ -94,7 +94,7 @@ export const CONFIG = {
     // «Asistente virtual con IA» en todo texto que lo nombra (pieza común del core): lo usa `bmSeguro` en «Armar mensajes».
     identidad: ['../../src/core/texto/identidad.js'],
     // El catálogo por código (B2, comunes del módulo Productos y del core de texto): la lista de categorías y productos con «Ver más» (`lc*`, `ic*`) y los párrafos (`ctParrafos`). El botón «Ver catálogo» (`cw*`) va con las librerías (lo usa `bmEnlaceCatalogo` en todo nodo).
-    'lista-catalogo': ['../../src/core/texto/parrafos.js', '../../src/modulos/productos/lista-de-catalogo.js', '../../src/modulos/productos/intencion-de-catalogo.js'],
+    'lista-catalogo': ['../../src/core/texto/parrafos.js', '../../src/modulos/productos/lista-de-catalogo.js', '../../src/modulos/productos/intencion-de-catalogo.js', '../../src/modulos/productos/campana-de-area.js'],
     'm-transcripcion': ['../../src/core/medios/preparar-transcripcion.js'],
     'm-imagen': ['../../src/core/medios/anuncio-por-titular.js', '../../src/core/medios/preparar-imagen.js'],
     'm-no-aceptado': ['../../src/core/medios/medio-no-aceptado.js'],
@@ -199,6 +199,12 @@ const FORMAS_CONFIG = {
   // Cómo se presenta el asistente y qué dice la tienda de sí misma en el saludo (dato del comercio; Andres, 01/12/2026): `saludoConIA: false` = «asistente virtual» a secas (ante «¿eres un bot?» siempre dice que es una IA); la presentación lleva las marcas y «envíos a Bolivia y Argentina».
   saludoConIA: /^(true|false)$/,
   presentacionTienda: /^[^"'\\{}\r\n<>=][^"'\\{}\r\n<>]{0,499}$/,
+  // La campaña de una categoría y una marca (dato del comercio; PR-3, 03/12/2026): el texto exacto del anuncio, el área (categoría del catálogo), la marca, la guía y la línea de entrega. Todos opcionales; sin ellos, nada dispara.
+  campanaTexto: /^[^"'\\{}\r\n<>=][^"'\\{}\r\n<>]{0,299}$/,
+  campanaArea: /^[^"'\\{}\r\n<>=][^"'\\{}\r\n<>]{0,59}$/,
+  campanaMarca: /^[\p{L}\p{N} ]{1,30}$/u,
+  campanaGuia: /^[^"'\\{}\r\n<>=][^"'\\{}\r\n<>]{0,499}$/,
+  campanaEntrega: /^[^"'\\{}\r\n<>=][^"'\\{}\r\n<>]{0,199}$/,
   avisoPedidoPlantilla: /^([a-z0-9_]{1,100}|REEMPLAZAR_[A-Z0-9_]+)$/,
   avisoPedidoEstado: /^(APPROVED|PENDING|REJECTED|PAUSED|DISABLED|IN_APPEAL|REEMPLAZAR_[A-Z0-9_]+)$/,
   avisoRespaldoPlantilla: /^([a-z0-9_]{1,100}|REEMPLAZAR_[A-Z0-9_]+)$/,

@@ -1896,6 +1896,12 @@ function bmResolverModelo(c) {
     fijada = Object.assign({}, fijada, { lineas: vcLineas([...mapa.values()], c.vendibles).lineas, ordenada: true });
   }
   const lineas = fijada.lineas;
+  // M3.4 (PR-3): con el carrito vacío, al NOMBRAR un modelo sin verbo de compra ni cantidad, el pedido NO se escribe: sale «¿Quieres hacer el pedido de X?» con sus botones, una vez por conversación (`ppAplica`). El carrito pegado del sitio y «quiero 2 …» siguen directo; el «sí» a una oferta no es un modelo nombrado.
+  const nombrado = vacioInicial && lineas.length === 1 && fijada.delSitio !== true && fijada.ordenada !== true && bmNombradas(p.textoCliente, c.vendibles).ids[0] === lineas[0].id;
+  if (nombrado && ppAplica(f.carrito, lineas, p.textoCliente, f.pasoPedido === true)) {
+    const vp = c.vendibles.find((x) => x.id === lineas[0].id);
+    return { aviso: null, tipo: 'modelo', texto: ppPregunta(vp.nombre, vcMonto(vp.precioCentavos, vp.moneda), c.base && c.base.tratamiento === 'usted'), lineas: [], nota: '', entrega: bmEntregaDeFicha(f.entrega), cierre: false, cambio: false, cancelarCobro: false, aparte: false, resumen: '', pide: [], sinModelo: true, pasoPedido: { id: vp.id, area: String(vp.area || '') }, patch: { pasoPedido: true } };
+  }
   // El ESTADO GUARDADO decide qué pidió el asistente en su último mensaje (séptima ronda): la ficha trae `pide`, que escribió el CÓDIGO al armar la pregunta; nunca se deduce del texto del modelo
   // («Listo, ya tengo su nombre» no es una pregunta). ¿Está pidiendo la entrega (hay piezas y falta el modo, con los botones a la vista)? Lo dice la ficha también.
   // Una ficha VIVA del diseño anterior puede traer un `pide` que ya no corresponde al estado (p. ej. «ciudad» con el departamento sin elegir): solo vale lo que el estado de la entrega pide AHORA.
