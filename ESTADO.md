@@ -20,6 +20,12 @@ está en `bitacora/2026-11.md`.
   una fila nueva en la hoja de prueba; falta comprobar la actualización de la fila y las
   24 h, así que el chat de NovuChat sigue sin publicar.
 
+- **Walisuma (05/12/2026):** vivo = `main` `4e05ac65`, publicado a las 13:44 con el
+  arreglo del reclamo de Silvana (#1241) y las fotos de campaña (#1236); batería real
+  7 de 7. El miniCRM escribe en su hoja; falta el enlace en la Consola. Migración a la
+  nueva arquitectura: hechas las etapas 0 a 7a; siguen 7b, 7c y 8. El resto de este
+  archivo es del 07/11/2026 y está sin reescribir.
+
 - **Consola y Functions:** `v0.20.0`, desplegada el 06/11/2026. Incluye el catálogo
   web de Q'Taco (#804, #797) y el despliegue tolerante a un CRM vacío (#821).
   Resultado del despliegue en Actions: sin verificar.
