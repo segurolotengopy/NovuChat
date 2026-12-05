@@ -108,6 +108,16 @@ const QR_FRASE = (guion: string, turno: number): DiferenciaDeclarada[] => ['inge
   porque: 'PR del QR: con el cobro abierto y la entrega cambiada, el código antepone la frase fija «Su QR sigue abierto…» (dato `cobroSigueAbierto`) en el mismo mensaje',
   autorizadoPor: 'Andres, por botón, 02/12/2026 («Recortar: QR aparte»)',
 }));
+/**
+ * FOTOS DE CAMPAÑA (cambio de conducta DECLARADO, decisión de Andres por botón, 03/12/2026: «Como dato + visión»): el prompt del nodo «Describir imagen» suma, al final, la nota del Paso 2 del anexo
+ * (describir con precisión el objeto y su contexto si la imagen NO es un comprobante). Es una sola diferencia, en la llamada de visión (`llamadas[6]`); las reglas y los campos del comprobante no cambian
+ * (`fotos-de-campana.test.ts` lo prueba: el texto de antes es un prefijo exacto del de ahora).
+ */
+const NOTA_IMAGEN = (guion: string, turnos: number[]): DiferenciaDeclarada[] => turnos.map((turno) => ({
+  guion, turno, campo: 'llamadas[6].parametros.text',
+  porque: 'fotos de campaña: el prompt de «Describir imagen» suma la nota del Paso 2 del anexo (nombrar el objeto y su contexto si no es un comprobante); las reglas del comprobante no cambian',
+  autorizadoPor: 'Andres, por botón, 03/12/2026 («Como dato + visión» y «Construir ya, publicar luego»)',
+}));
 export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
   ...QR_PROMPT('envio-bajo-umbral-ubicacion', 4),
   ...QR_PROMPT('cobro-cambiado-cierra', 3), ...QR_PROMPT('cobro-cambiado-cierra', 4), ...QR_PROMPT('cobro-cambiado-cierra', 5),
@@ -118,6 +128,8 @@ export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
   ...P2('carrito-listo-largo', 2, CAMPOS_DEL_TEXTO(0, 1)),
   ...P2('carrito-listo-largo', 4, CAMPOS_DEL_TEXTO(0, 1)),
   ...P2('carrito-listo-largo', 6, CAMPOS_DEL_TEXTO(1, 2)),
+  ...NOTA_IMAGEN('comprobante-por-corregir', [3, 4, 5, 6, 7, 8]), ...NOTA_IMAGEN('comprobante-sin-cotejo', [3, 4, 5]), ...NOTA_IMAGEN('comprobante-sin-pedido', [1, 2]), ...NOTA_IMAGEN('comprobante-valido', [3]),
+  ...NOTA_IMAGEN('derivacion-por-motivo', [15, 16]), ...NOTA_IMAGEN('medios', [4, 6, 7]), ...NOTA_IMAGEN('miniCRM', [4]), ...NOTA_IMAGEN('textos-del-pedido', [25, 26, 29]), ...NOTA_IMAGEN('venta-completa-texto', [5]),
 ];
 
 // ------------------------------------------------------------------------------------------------ canónico y diferencias

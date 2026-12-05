@@ -4435,6 +4435,24 @@ describe('Agenda mínima: con usted, el texto fijo sale de usted y el tuteo no c
     // Y el panel que sí manda su frase la conserva.
     expect(conTrato({ tratamiento: 'Trate de usted, con calidez.', tratamientoClave: 'usted' }, {}).prompt).toContain('Trate de usted, con calidez.');
   });
+  it('con usted, del respaldo solo pasan los campos `mensaje*`: una palabra clave de respaldo con «tu» o «te» no cambia (y sin el límite sí cambiaría)', () => {
+    const conPalabra = (cambio: (js: string) => string): Flujo => {
+      const copia = JSON.parse(JSON.stringify(PRODUCCION)) as Flujo;
+      const n = copia.nodes.find((x) => x.name === 'Config del negocio')!;
+      n.parameters['jsCode'] = cambio(String(n.parameters['jsCode']).replace("palabrasClaveRecepcion: '',", "palabrasClaveRecepcion: 'tu cita|te aviso',"));
+      return copia;
+    };
+    const corre = (flujo: Flujo): J => {
+      const m = mundo({ eventos: [], flujo, panel: PANEL_USTED_SIN_TEXTOS, configBase: { ...BASE_USTED_EN_BLANCO, palabrasClaveRecepcion: '' } });
+      return m.turno(texto(MAMA, 'hola')).config;
+    };
+    const real = corre(conPalabra((js) => js));
+    expect(real['tratamientoClave']).toBe('usted');
+    expect(real['palabrasClaveRecepcion']).toBe('tu cita|te aviso');
+    expect(String(real['mensajeCierre'])).toContain('escríbame'); // los mensaje* sí
+    const sinLimite = corre(conPalabra((js) => js.replace('/^mensaje/.test(k) && ', '')));
+    expect(sinLimite['palabrasClaveRecepcion']).not.toBe('tu cita|te aviso');
+  });
   it('el aviso de uso extendido es del flujo: tuteo «Gracias por tu paciencia…», usted «Gracias por su paciencia…»; el texto del servidor ya no se usa', () => {
     const caso = CASOS_DE_TEXTO.find((c) => c.nombre === 'uso_extendido')!;
     expect(textosDelCaso(caso, PANEL as J, false).aPaciente).toEqual([USO_EXTENDIDO_TU]);

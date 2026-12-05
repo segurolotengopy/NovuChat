@@ -149,7 +149,8 @@ describe('redireccion de Q\'Taco', () => {
   it('vuelta atras documentada: el respaldo de publicar-flujo.sh (--aplicar) se republica con --flujo, y no se promete venta-minima.qtaco.json', () => {
     const raiz = join(CARPETA, '../../..');
     const sh = readFileSync(join(raiz, 'scripts/publicar-flujo.sh'), 'utf8');
-    expect(sh).toContain('Flujos/respaldo-{vivo.get');
+    expect(sh).toContain("respaldo-{vivo.get('id','sinid')}");
+    expect(sh).toContain('DIR_RESPALDOS');
     expect(sh).toContain('--flujo');
     for (const doc of [join(CARPETA, 'PROPIO.md'), join(raiz, 'docs/versiones-por-cliente.md')]) {
       const x = readFileSync(doc, 'utf8');

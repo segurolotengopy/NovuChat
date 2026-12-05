@@ -178,7 +178,7 @@ if (codigo === 409) {
 cfg.tratamientoClave = cfg.tratamientoClave === 'usted' ? 'usted' : 'tu';
 if (cfg.tratamientoClave === 'usted') {
   if (/\btutea\b/i.test(cfg.tratamiento)) cfg.tratamiento = 'Trata siempre de usted a quien nos habla (usted, le, su). Nunca tutees y nunca vosees.';
-  for (const k of Object.keys(RESPALDO)) if (typeof RESPALDO[k] === 'string' && cfg[k] === RESPALDO[k]) cfg[k] = utAUsted(RESPALDO[k]);
+  for (const k of Object.keys(RESPALDO)) if (/^mensaje/.test(k) && typeof RESPALDO[k] === 'string' && cfg[k] === RESPALDO[k]) cfg[k] = utAUsted(RESPALDO[k]);
 }
 
 // --- MODO PRUEBA Y CALENDARIO --------------------------------------------------
