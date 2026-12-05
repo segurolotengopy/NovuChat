@@ -36,7 +36,7 @@ describe('1 · la paridad de la etapa: la única diferencia es la declarada (P2)
   };
   it('cada diferencia declarada es EXACTAMENTE el cambio de nombre: «Pieza fantasma» pasa a «una pieza» y no cambia ni una letra más', () => {
     const r = compararConDetalle(ANTES, AHORA);
-    for (const d of r.descontadas.filter((x) => x.guion.startsWith('carrito-'))) expect(soloElNombre(String(d.antes), String(d.ahora)), `${d.guion}/${d.turno}/${d.campo}`).toBe(true);
+    for (const d of r.descontadas.filter((x) => x.guion.startsWith('carrito-') && !/responseSchema|systemInstruction/.test(x.campo)) /* la llamada al modelo suma `productoBuscado` (reclamo de Silvana, ronda 2): se declara aparte */) expect(soloElNombre(String(d.antes), String(d.ahora)), `${d.guion}/${d.turno}/${d.campo}`).toBe(true);
   });
   it('NEGADO: lo que NO es ese cambio (otro texto, otro monto, un nombre que no era el de la carga) no pasa por «solo el nombre»', () => {
     const antes = 'Este es su pedido:\n\n1 × Billetera clásica — Bs 450\nTotal: Bs 450\n\nNo incluimos en el pedido: Pieza fantasma (no está disponible para pedir por aquí).';

@@ -26,10 +26,17 @@ function pvHorarioTiendas(base) {
   const t = cbEsObjeto(base) && typeof base.horarioTiendas === 'string' ? cbLinea(base.horarioTiendas, 80) : '';
   return /^REEMPLAZAR_/.test(t) ? '' : t;
 }
-// ¿El cliente pregunta por el envío del pedido? Se descartan antes los usos del verbo («te envío el comprobante», «envío mis datos», «envío la foto»). `n` ya viene normalizado.
+// ¿El cliente PREGUNTA por el costo, la gratuidad, las condiciones o la cobertura del envío? Solo entonces el código agrega la política (reclamo de Silvana, 04/12/2026): elegir el modo de entrega («envío en La Paz»,
+// «quiero envío», «envío a domicilio por favor», «sí, con envío») NO es preguntar. Se descartan antes los usos del verbo («te envío el comprobante», «envío mis datos»). `n` ya viene normalizado (minúsculas, sin tildes ni signos).
+// Tres formas de preguntar: (1) una palabra de costo o gratuidad junto a una de envío («¿cuánto cuesta el envío?», «¿cobran envío?», «¿el delivery es gratis?», «¿cuánto sale mandarlo?»);
+// (2) preguntar si el comercio lo ofrece («¿hacen envíos a Cochabamba?», «¿tienen delivery?»); (3) preguntar si llega a un lugar («¿envían al interior?», «¿mandan a Oruro?», «¿se puede enviar a…?»).
 function pvPreguntaEnvio(n) {
   const t = String(n || '').replace(/\b(te|le|les|se|lo|la|los|las|me)\s+(envio|envios)\b/g, ' ').replace(/\b(envio|envios)\s+(el|la|los|las|mis|mi|un|una|tu|tus|ahora|abajo|ya)\b/g, ' ');
-  return /\b(envio|envios|delivery|flete|courier|encomienda|a domicilio|envian|despachan|mandan)\b/.test(t);
+  const envio = /\b(envio|envios|delivery|deliveri|flete|fletes|courier|encomienda|encomiendas|a domicilio|(mandar|enviar)(melos?|melas?|selos?|selas?|lo|la|los|las))\b/.test(t);
+  const costo = /\b(cuanto|cuesta|cuestan|costo|costos|cobran|cobra|cobro|tarifa|tarifas|gratis|gratuito|gratuita|sin costo|tiene costo|tienen costo|desde que monto|desde cuanto|a partir de|minimo de compra|precio|precios|quien paga|lo pago yo|pago yo|aparte|incluido|incluida|incluye|incluyen)\b/.test(t);
+  if (envio && costo) return true;
+  if (/\b(hacen|realizan|ofrecen|manejan|tienen|cuentan con|hay|trabajan con)\s+(\w+\s+){0,2}(envios?|delivery|deliveri|flete|fletes|courier)\b/.test(t)) return true;
+  return /\b(envian|mandan|despachan|llega|llegan|hacen llegar|entregan|se puede enviar|se puede mandar|se puede despachar|pueden enviar\w*|pueden mandar\w*|pueden despachar\w*|podrian enviar\w*|podrian mandar\w*)\s+(a|al|hasta|por|en)\b/.test(t);
 }
 // d = { frase, intro, esEnvio, esRecojo, entregaDeFicha }.
 function pvCrearEnvio(d) {

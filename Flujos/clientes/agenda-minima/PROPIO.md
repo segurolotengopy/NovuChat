@@ -46,3 +46,14 @@ Código de Bellido **descongelado por orden expresa de Andres el 04/11/2026 solo
 - **Pruebas:** `admin/pruebas/agenda-minima-rafaga.test.ts` (ejecuta el JSON versionado).
 
 - **Ventana de recepción duplicada a propósito (22/11/2026):** «Armar mensajes» anota el último mensaje entrante del número de recepción en `sd.av.ventana` (`apAnotarEntrante`, core `conversacion/aviso-recepcion.js`, 23 h 30 min) para elegir texto o plantilla ANTES de enviar el aviso a recepción. «Preparar guardado» anota lo mismo en `guardadoDeMedios.recepcionMs`, pero esa rama corre DESPUÉS de la respuesta (el aviso vería la ventana atrasada un mensaje) y puede estar apagada; por eso no se reutiliza. Si algún día el guardado se mueve antes de «Armar mensajes», se unifican.
+
+## El trato de los textos fijos: tuteo o usted (04/12/2026; sin publicar)
+
+- **Decisión de Andres (04/12/2026):** solo dos tratos, tuteo y usted; el texto fijo NUNCA vosea. El aviso de uso extendido se corrige solo en Bellido (el servidor no se toca).
+- **Cómo:** los textos fijos al paciente siguen escritos en tuteo y cada literal pasa por `agmT(x)` (`src/nodos/_comun.js`), que con `voz.tratamientoClave === 'usted'` devuelve `utAUsted(x)`. Se convierte el literal, nunca el mensaje ya armado (nombres, direcciones y textos del panel quedan intactos). Quedan fuera los saludos prellenados que escribe el paciente y los avisos a recepción.
+- **Incluido desde el core (nunca copiado):** `Flujos/src/core/texto/utilidades-de-texto.js` (`utAUsted`), delante del código propio de «Config del negocio», «Comercio no operativo» y «Armar mensajes» (`construir.mjs`, `NODOS_CON_TRATO`).
+- **«Config del negocio»:** `voz.tratamientoClave` (solo `tu` o `usted`; otro valor o ausente, `tu`). Con usted, los textos que conservan el valor de `RESPALDO` pasan por `utAUsted`, y la instrucción «Tutea…» del prompt (la del respaldo o la de «Config base») sale «Trata siempre de usted…». Lo que el comercio escribió en el panel no se toca.
+- **«Uso extendido»:** texto propio por trato (tuteo «Gracias por tu paciencia. Para atenderte mejor…», usted «Gracias por su paciencia. Para atenderle mejor…»); ya no usa `mensajeFijo` del servidor ni `atencionMensajeFijo`.
+- **Sin botón:** las expresiones de «Armar mensajes» que quitan el texto que nombra un botón inexistente (sin número de recepción) entienden también «toque/tóquele».
+- **Mensajes por conversación: 0.** Nodos: sin cambio. Pruebas: bloques «el trato…» y «con usted…» de `admin/pruebas/agenda-minima-flujo.test.ts`, con la referencia de tuteo `admin/pruebas/referencias/agenda-minima-textos-tuteo.json`.
+- **Tabla del core:** los huecos que tenía `UT_USTED` («Respóndeme», «me repites», «atenderte», «Disculpa,») ya están cerrados (04/12/2026, `core/ut-usted-frases-agenda`); el usted se puede encender sin más cambios aquí. Solo los campos `mensaje*` del respaldo pasan por `utAUsted` (no las palabras clave ni el nombre del negocio).
