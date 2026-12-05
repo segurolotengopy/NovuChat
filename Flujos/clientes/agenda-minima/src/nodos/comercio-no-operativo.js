@@ -5,7 +5,7 @@
 const cfg = cnCfg();
 const t = cnPrimero('Interpretar entrada') || {};
 const aviso = String(cfg.mensajeComercioSuspendido || '').trim()
-  || 'En este momento no podemos atenderte por este medio. Gracias por escribirnos.';
+  || agmT('En este momento no podemos atenderte por este medio. Gracias por escribirnos.');
 return [{ json: {
   accion: 'suspendido',
   texto: aviso,

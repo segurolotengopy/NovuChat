@@ -77,8 +77,6 @@ const entero = (v, min, max) => (typeof v === 'number' && Number.isInteger(v) &&
 const at = (codigo === 200 && cuerpo.atencion && typeof cuerpo.atencion === 'object') ? cuerpo.atencion : {};
 const atencion = {
   atencionEstado: ['normal', 'operador', 'bloqueado'].indexOf(at.estado) >= 0 ? at.estado : 'normal',
-  atencionMensajeFijo: util(at.mensajeFijo)
-    || 'Gracias por su paciencia. Para atenderle mejor, una persona del equipo va a continuar esta conversación en breve.',
   atencionAvisarRecepcion: ['operador', 'bloqueado'].indexOf(at.avisarRecepcion) >= 0 ? at.avisarRecepcion : '',
   atencionRespuestas: (typeof at.respuestasEnVentana === 'number' && Number.isFinite(at.respuestasEnVentana)) ? at.respuestasEnVentana : 0,
   atencionVenceEn: util(at.ventanaVenceEn) || '',
@@ -90,7 +88,7 @@ const atencion = {
 // respaldo. Un marcador sin reemplazar cuenta como vacío.
 const CAMPOS_BASE = ['nombreNegocio','descripcion','direccion','direccionMaps','politicaCancelacion','instruccionesExtra',
   'mensajeCierre','mensajeErrorTemporal','mensajeReservaNoConfirmada','mensajeComercioSuspendido','mensajeMenu',
-  'mensajeContactoRecepcion','mensajeContactoDoctor','mensajeEmergencia','mensajeRedes','reglasAgenda','tratamiento',
+  'mensajeContactoRecepcion','mensajeContactoDoctor','mensajeEmergencia','mensajeRedes','reglasAgenda','tratamiento','tratamientoClave',
   'estiloEmojis','nivelEmojis','datosQueNoTenemos','prefijosPermitidos','palabrasClaveRecepcion','palabrasClaveDoctor',
   'palabrasClaveEmergencia','palabrasClaveClinicas','horarioAtencion','respuestaServicios','respuestaCosto',
   // La plantilla de aviso a recepcion (core `apPlantillaAviso`): solo se usa con estado APPROVED; vacias, el aviso sale como siempre.
@@ -149,6 +147,7 @@ if (codigo === 409) {
     horarioAtencion: util(op.horarioAtencion),
     datosQueNoTenemos: Array.isArray(dn.datosQueNoTenemos) && dn.datosQueNoTenemos.length ? dn.datosQueNoTenemos.join(', ') : undefined,
     tratamiento: util(voz.tratamiento),
+    tratamientoClave: ['tu', 'usted'].indexOf(voz.tratamientoClave) >= 0 ? voz.tratamientoClave : undefined,
     estiloEmojis: util(voz.emojis),
     nivelEmojis: ['ninguno', 'pocos', 'muchos'].indexOf(voz.nivelEmojis) >= 0 ? voz.nivelEmojis : undefined,
     prefijosPermitidos: Array.isArray(op.prefijosPermitidos) && op.prefijosPermitidos.length ? op.prefijosPermitidos.join(',') : undefined,
@@ -173,6 +172,13 @@ if (codigo === 409) {
   const util2 = util(cuerpo.estadoComercio);
   const estadoComercio = util2 === 'activo' ? 'operativo' : (util2 ? 'suspendido' : 'operativo');
   cfg = Object.assign({}, RESPALDO, deBase, atencion, deLaConsola, { horario: horario, horarioDelPanel: horarioDelPanel, estadoComercio: estadoComercio, campanasActivas: campanasActivas, configDeLaConsola: true });
+}
+
+// --- EL TRATO: solo 'tu' o 'usted'. Con usted, los textos que conservan el valor de RESPALDO (el comercio no escribió otro) pasan a usted, y la instrucción «Tutea…» del prompt (el respaldo o la de «Config base») se cambia; lo escrito en el panel no se toca.
+cfg.tratamientoClave = cfg.tratamientoClave === 'usted' ? 'usted' : 'tu';
+if (cfg.tratamientoClave === 'usted') {
+  if (/\btutea\b/i.test(cfg.tratamiento)) cfg.tratamiento = 'Trata siempre de usted a quien nos habla (usted, le, su). Nunca tutees y nunca vosees.';
+  for (const k of Object.keys(RESPALDO)) if (/^mensaje/.test(k) && typeof RESPALDO[k] === 'string' && cfg[k] === RESPALDO[k]) cfg[k] = utAUsted(RESPALDO[k]);
 }
 
 // --- MODO PRUEBA Y CALENDARIO --------------------------------------------------
