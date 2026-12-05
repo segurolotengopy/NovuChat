@@ -11,12 +11,14 @@
  *   7. Sin `modelo` en «Config base», «Decidir turno» lanza.
  * Cero cambios de conducta y cero mensajes por conversación agregados o quitados: lo prueban la red de paridad (`paridad.test.ts`) y las suites de la carpeta.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import type { J } from '../../lib/flujo';
-import { RAIZ_REPO, leerFuentes } from '../../core/fuente-vm';
+import { RAIZ_REPO, cargarFuente, leerFuentes } from '../../core/fuente-vm';
+import { verificarIdentidad } from '../../../../Flujos/src/modulos/venta-digital/construir-venta.mjs';
 import { configBaseDeLosDatos } from './datos-del-comercio';
 import { PRODUCCION, PRUEBA } from './mundo';
 
@@ -218,6 +220,84 @@ describe('7a · 7 · sin `modelo` en «Config base», «Decidir turno» lanza (n
       const a = (((f.nodes.find((x) => x.name === 'Config base')!.parameters as J)['assignments'] as J)['assignments'] as { name: string; value: string }[]).find((x) => x.name === 'modelo');
       expect(a?.value).toBe('gemini-3.5-flash-lite');
     }
-    expect(readFileSync(R('Flujos/clientes/walisuma/src/nodos/decidir-turno.js'), 'utf8')).not.toMatch(/gemini/i);
+    expect(readFileSync(R('Flujos/src/modulos/venta-digital/nodos/decidir-turno.js'), 'utf8')).not.toMatch(/gemini/i);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ ETAPA 7b (05/12/2026): los nodos suben al módulo y el cierre
+describe('7b · 1 · `Flujos/clientes/walisuma/src` ya no existe y los tres nodos viven en el módulo', () => {
+  it('la carpeta `src` del cliente no existe', () => {
+    expect(existsSync(R('Flujos/clientes/walisuma/src'))).toBe(false);
+  });
+  it('los tres nodos están en `venta-digital/nodos/`', () => {
+    const nodos = readdirSync(R('Flujos/src/modulos/venta-digital/nodos'));
+    for (const n of ['armar-avisos.js', 'armar-mensajes.js', 'decidir-turno.js']) expect(nodos, n).toContain(n);
+  });
+  it('NEGADO: el detector de carpetas ve una `src` sembrada', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'wl7b-'));
+    try {
+      mkdirSync(join(tmp, 'src'));
+      expect(existsSync(join(tmp, 'src'))).toBe(true);
+    } finally { rmSync(tmp, { recursive: true, force: true }); }
+  });
+  it('los nodos no nombran al cliente (ni Walisuma ni el prefijo de sus pedidos) en el código común', () => {
+    for (const n of ['armar-avisos.js', 'armar-mensajes.js', 'decidir-turno.js']) {
+      expect(readFileSync(R(`Flujos/src/modulos/venta-digital/nodos/${n}`), 'utf8'), n).not.toMatch(/walisuma|\bWAL\b/i);
+    }
+  });
+});
+
+describe('7b · 2 · la guardia de `identidad` (D2): `saludoConIA` solo puede ser false', () => {
+  const flujoCon = (valor: unknown) => ({ nodes: [{ name: 'Config base', parameters: { assignments: { assignments: valor === undefined ? [] : [{ name: 'identidad', value: JSON.stringify(valor) }] } } }] });
+  it('el dato de Walisuma es `{ saludoConIA: false }` y el manifiesto lo declara', () => {
+    expect(DATOS['identidad']).toEqual({ saludoConIA: false });
+    expect(readFileSync(R('Flujos/clientes/walisuma/construir.mjs'), 'utf8')).toMatch(/datosDelTenant: \[[^\]]*'identidad'/);
+  });
+  it('con `false` pasa', () => {
+    expect(() => verificarIdentidad(['identidad'], flujoCon({ saludoConIA: false }))).not.toThrow();
+  });
+  it('NEGADO: con `true`, sin el dato en «Config base», con otra forma o sin declararlo en el manifiesto, el armado falla en voz alta', () => {
+    expect(() => verificarIdentidad(['identidad'], flujoCon({ saludoConIA: true }))).toThrow(/saludoConIA/);
+    expect(() => verificarIdentidad(['identidad'], flujoCon(undefined))).toThrow(/saludoConIA/);
+    expect(() => verificarIdentidad(['identidad'], flujoCon({}))).toThrow(/saludoConIA/);
+    expect(() => verificarIdentidad(['identidad'], flujoCon('false'))).toThrow(/saludoConIA/);
+    expect(() => verificarIdentidad(['promptVoz'], flujoCon({ saludoConIA: false }))).toThrow(/identidad/);
+  });
+});
+
+describe('7b · 3 · el modelo de «Config base» se valida en el armado', () => {
+  it('el armado de Walisuma lleva `modelo` y la guardia está en el armador común', () => {
+    expect(readFileSync(R('Flujos/src/modulos/venta-digital/construir-venta.mjs'), 'utf8')).toMatch(/configBase\.modelo: falta o no es un identificador de modelo válido/);
+  });
+});
+
+describe('7b · 4 · el campo `noEs` de las escenas de campaña: una pieza que la foto NUNCA es', () => {
+  const { liLeer, liPlanDeImagen } = cargarFuente<{ liLeer: (s: unknown) => unknown; liPlanDeImagen: (l: unknown, e: unknown, v: unknown, o: unknown) => { tipo: string; piezas?: string[] } | null }>(['Flujos/src/modulos/pedidos/leer-imagen.js'], ['liLeer', 'liPlanDeImagen']);
+  const vendibles = [{ id: 'figura-michiq', nombre: 'Michiq figura tallada', descripcion: '', area: '' }, { id: 'figura-ita', nombre: 'Ita figura tallada', descripcion: '', area: '' }, { id: 'muneca', nombre: 'Muñeca Tallada', descripcion: '', area: '' }];
+  const escena = (extra: Record<string, unknown>) => ({ id: 'muneca', tipo: 'piezas', palabras: { todas: [['muneca', 'nina'], ['llama', 'llamita']] }, piezas: ['muneca'], ...extra });
+  const lectura = (texto: string, descripcion: string) => liLeer({ content: JSON.stringify({ categoria: 'foto', texto, titular_principal: '', descripcion }) });
+  it('con `noEs`, si el texto escrito trae varias piezas y entre ellas la prohibida, gana la escena', () => {
+    const l = lectura('Figura tallada', 'muñeca con una llamita');
+    expect(liPlanDeImagen(l, [escena({ noEs: ['figura-michiq'] })], vendibles, {})).toEqual({ tipo: 'imagen_piezas', piezas: ['muneca'] });
+  });
+  it('NEGADO: sin `noEs`, el mismo texto escrito manda y salen las piezas del cruce (entre ellas la que no debía)', () => {
+    const l = lectura('Figura tallada', 'muñeca con una llamita');
+    const plan = liPlanDeImagen(l, [escena({})], vendibles, {});
+    expect(plan?.tipo).toBe('imagen_piezas');
+    expect(plan?.piezas).toContain('figura-michiq');
+    expect(plan?.piezas).not.toContain('muneca');
+  });
+  it('NEGADO: un nombre propio escrito (una sola pieza) sigue mandando aunque la escena declare `noEs`', () => {
+    const l = lectura('Ita figura', 'muñeca con una llamita');
+    const plan = liPlanDeImagen(l, [escena({ noEs: ['figura-michiq'] })], vendibles, {});
+    expect(plan?.piezas).toEqual(['figura-ita']);
+  });
+  it('NEGADO: un `noEs` que no es lista se ignora sin romper', () => {
+    const l = lectura('Figura tallada', 'muñeca con una llamita');
+    expect(() => liPlanDeImagen(l, [escena({ noEs: 'figura-michiq' })], vendibles, {})).not.toThrow();
+  });
+  it('el dato de Walisuma declara `noEs` para la muñeca', () => {
+    const e = (DATOS['escenasDeCampana'] as { id: string; noEs?: string[] }[]).find((x) => x.id === 'muneca-tallada');
+    expect(e?.noEs).toEqual(['figura-tallada-michiq']);
   });
 });

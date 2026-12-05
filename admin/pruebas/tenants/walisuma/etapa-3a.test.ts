@@ -202,7 +202,7 @@ describe('punto 6 · `opcionesComunes` se lee con `vdOpciones`, que lanza si fal
     expect(() => leer(configBaseDeLosDatos(), 'constructor')).toThrow(/Pieza común desconocida/);
   });
   it('el código de los nodos lee las opciones por `vdOpciones` y no escribe ninguna opción a mano', () => {
-    const src = ['nodos/decidir-turno.js', 'nodos/armar-mensajes.js'].map((f) => readFileSync(`${RAIZ_REPO}/Flujos/clientes/walisuma/src/${f}`, 'utf8')).join('\n');
+    const src = ['nodos/decidir-turno.js', 'nodos/armar-mensajes.js'].map((f) => readFileSync(`${RAIZ_REPO}/Flujos/src/modulos/venta-digital/${f}`, 'utf8')).join('\n');
     expect(src).toMatch(/cwConBotonCatalogoConOpciones\(msgs\[0\], enlaceCat, vdOpciones\('botonDelCatalogo'\)\)/);
     expect(src).toMatch(/icPideCatalogoConOpciones\(n, vdOpciones\('intencionDeCatalogo'\)\)/);
     expect(src).not.toMatch(/soloTexto\s*:|sinAcortar\s*:|estrecha\s*:/);
@@ -226,7 +226,7 @@ describe('punto 7 · `vdAvisoConsulta` lee el motivo con `vdCampo` y falla si fa
     expect(() => aviso({ ...configBaseDeLosDatos(), motivosAviso: JSON.stringify({ ...motivos, quiere_hablar: '  ' }) }, 'quiere_hablar')).toThrow(/Falta «motivosAviso\.quiere_hablar»/);
   });
   it('todo motivo con el que el código arma un aviso está en los datos (si no, el flujo lanzaría en producción)', () => {
-    const src = ['Flujos/src/modulos/venta-digital/motor.js', 'Flujos/src/modulos/venta-digital/texto-de-venta.js', 'Flujos/clientes/walisuma/src/nodos/decidir-turno.js', 'Flujos/clientes/walisuma/src/nodos/armar-avisos.js'].map((f) => readFileSync(`${RAIZ_REPO}/${f}`, 'utf8')).join('\n');
+    const src = ['Flujos/src/modulos/venta-digital/motor.js', 'Flujos/src/modulos/venta-digital/texto-de-venta.js', 'Flujos/src/modulos/venta-digital/nodos/decidir-turno.js', 'Flujos/src/modulos/venta-digital/nodos/armar-avisos.js'].map((f) => readFileSync(`${RAIZ_REPO}/${f}`, 'utf8')).join('\n');
     const usados = new Set<string>();
     for (const m of src.matchAll(/vdDerivar\(c, '(\w+)'\)|vdAvisoConsulta\(c, '(\w+)'\)|tipo: 'derivar', motivo: '(\w+)'/g)) usados.add((m[1] ?? m[2] ?? m[3]) as string);
     const motivos = JSON.parse(configBaseDeLosDatos()['motivosAviso'] as string) as Record<string, string>;
