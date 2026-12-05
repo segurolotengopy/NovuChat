@@ -11,7 +11,7 @@
 //   «carrito_pide»          el pedido del catálogo web con la entrega incompleta: UN mensaje con las piezas, el total y lo que falta (el flujo normal completa la entrega); con la entrega completa sale «qr» en el MISMO mensaje del carrito (QR directo; «carrito_listo» solo si alguna pieza no entró, con cómo confirmar);
 //   «derivar»               pasar con recepción: el aviso MÁS el botón para escribirle directo. «Ya avisé» solo sale si «Enviar aviso» devolvió un `wamid` real.
 // SOLO SE OFRECE LO QUE SE CUMPLE: ninguna promesa de «te aviso luego», «te llamamos» o «te escribirán»; el único ofrecimiento es pasar con recepción.
-// El botón de recepción va SOLO al derivar. Todo texto pasa por `vdSeguro` (NIEGA_IA y palabras prohibidas del cobro). La ficha (`walisuma[<messages[0].from>]`) se escribe AQUÍ, una vez por turno;
+// El botón de recepción va SOLO al derivar. Todo texto pasa por `vdSeguro` (NIEGA_IA y palabras prohibidas del cobro). La ficha (`staticData.global.<claveFicha>[<messages[0].from>]`) se escribe AQUÍ, una vez por turno;
 // «Resumen del turno» devuelve a la ficha lo que no salió. NIT y CI no se guardan en ningún lado.
 const c = vdContexto();
 c.modeloResp = cnPrimero('Conversar con el modelo');
@@ -65,7 +65,7 @@ if (puerta.ruta === 'suspendido') {
   // «bloqueado» (pausa por Tomar) no responde nada; «operador» responde el aviso fijo CON el botón (el texto promete que una persona continúa y «Armar avisos» avisó).
   tipoDePlan = puerta.responder === true && String(puerta.texto || '').trim() !== '' ? 'uso_extendido' : 'bloqueado';
   if (tipoDePlan === 'uso_extendido') {
-    // El texto por defecto de la puerta común tutea: Walisuma usa el suyo, de usted (el que traiga la consola es dato del comercio y se respeta).
+    // El texto por defecto de la puerta común tutea: el comercio usa el suyo, de usted (el que traiga la consola es dato del comercio y se respeta).
     msgs = [conRecepcion(String(puerta.texto).trim() === VD_TEXTO_USO_EXTENDIDO_COMUN ? vdTextoFijo('usoExtendido') : puerta.texto)];
     // A lo más UN aviso de «una persona continúa» cada 30 minutos por teléfono: si salió, se anota (y se devuelve si el envío no sale).
     if (salio === true) { nuevos.avisoConsultaMs = ahora; ev.avisoConsultaMs = fichaAntes.avisoConsultaMs; }
@@ -223,7 +223,7 @@ if (puerta.ruta === 'sigue') {
       // El evento que ABRE el cobro: `qr_enviado`, con `referencia` (el pedido) y `monto` (el del carrito, en bolivianos). Cobro real: regla 2 (15 minutos, 3 intentos).
       imagen.evento = 'qr_enviado'; imagen.reglaCobro = 2; imagen.referencia = String(d.pedidoId); imagen.monto = d.monto;
       // Para que el servidor cree el pedido `wa_<referencia>`: solo ids, cantidades y entrega (el servidor recalcula precios y total desde el catálogo).
-      // La ubicación del pin viaja en la entrega del pedido (el servidor la acepta: `_pqrUbicacion`). El módulo de pedidos reconoce el envío por la palabra `envio`; los modos de Walisuma («Envío en La Paz»…) se pasan como `envio`.
+      // La ubicación del pin viaja en la entrega del pedido (el servidor la acepta: `_pqrUbicacion`). El módulo de pedidos reconoce el envío por la palabra `envio`; los modos del comercio («Envío en La Paz»…) se pasan como `envio`.
       { const pqr = pqrCampos(imagen.referencia, d.lineas, { entrega: d.envio === 'recojo' ? d.entrega.modo : 'envio', direccion: d.envio === 'recojo' ? '' : d.entrega.direccion, ciudad: d.entrega.ciudad, ubicacion: d.envio === 'recojo' ? null : d.entrega.ubicacion }, false); if (pqr.lineas) { imagen.lineas = pqr.lineas; imagen.entrega = pqr.entrega; } }
       msgs = [aCotizar ? conRecepcion(conSaludo(resumen)) : texto(conSaludo(resumen)), imagen];
       nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle }));

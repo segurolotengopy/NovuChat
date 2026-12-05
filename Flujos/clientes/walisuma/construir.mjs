@@ -11,7 +11,7 @@
  *   (cualquier otro argumento se rechaza)
  *
  * ESTE ARCHIVO ES SOLO EL MANIFIESTO de Walisuma: el armador es el COMÚN del módulo `venta-digital` (`../../src/modulos/venta-digital/construir-venta.mjs`, importado y no copiado) y
- * reexporta sus funciones con los nombres de siempre. Sin lógica propia: lo propio del negocio es dato (el manifiesto), la plantilla (`flujo.plantilla.json`), los nodos de `src/nodos/` y los datos del tenant.
+ * reexporta sus funciones con los nombres de siempre. Sin lógica propia: lo propio del negocio es dato (el manifiesto), la plantilla (`flujo.plantilla.json`), los nodos del módulo (`venta-digital/nodos/`, pedidos con `@@vd+<paquetes>:<nodo>`) y los datos del tenant.
  *
  * ESTADO: flujo completo (PR-3), la entrada verificada del receptor, la entrada y la configuración, la puerta del turno (comercio no operativo, uso extendido y pausa por Tomar), los medios, la conversación
  * (una llamada al modelo que conversa y propone el pedido; el código valida contra el catálogo y calcula el total), el cobro REAL con el QR del comercio y su cotejo, los avisos al comercio y la salida.
@@ -142,7 +142,7 @@ const armador = crearArmadorDeVenta({
   crm: { rama: { credencial: '@@cred:crm', desde: 'Armar mensajes', paquete: 'crm-decidir-senales', x: 6200, y: 600 }, vaciarEnPrueba: ['planillaProspectosId'] },
   rafaga: OPCIONES_DE_LA_RAFAGA,
   // Los DATOS del comercio (Etapa 2, 30/11/2026; `redaccion`, Etapa 7a, 03/12/2026): `admin/scripts/datos/walisuma/config-base.json`, leídos por el lector común (B0) y escritos en «Config base»; el código los lee de ahí al correr.
-  datosDelTenant: ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'marcaParaNegacion', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases', 'tiendas', 'codigosDelPedido', 'piezasDelPedidoNuevo', 'unidadesCorporativas', 'ficha', 'redaccion', 'escenasDeCampana'],
+  datosDelTenant: ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'marcaParaNegacion', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases', 'tiendas', 'codigosDelPedido', 'piezasDelPedidoNuevo', 'unidadesCorporativas', 'ficha', 'redaccion', 'escenasDeCampana', 'identidad'],
   // El enmascarado de números del reporte entrante es la MISMA flecha `ctEnmascarar` de core (una sola fuente con el que va antes del modelo; Etapa 4).
   enmascarado: { archivo: '../../src/core/texto/enmascarar.js', constante: 'ctEnmascarar', marca: '@@vd-enmascarar@@', nodo: 'Reportar mensaje (entrante)' },
 });
