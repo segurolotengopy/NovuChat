@@ -47,7 +47,7 @@ queda pendiente su decisión antes de publicar.**
   con cualquier `REEMPLAZAR_*` sin resolver, así que cada marcador renombrado exigiría una fila nueva. RIESGO anotado: si alguien actualiza esas filas del
   flujo vivo al número nuevo, esta redirección quedaría muda (el `phone_number_id` no coincidiría y no se avisaría a nadie).
 - **Vuelta atrás:** NO es republicar `venta-minima.qtaco.json` (queda con 3 nodos `googlePalmApi` sin nombre de credencial). La reversa es el **respaldo que
-  `publicar-flujo.sh --aplicar` escribe antes de pisar el flujo**, `Flujos/respaldo-<id>-<fecha>.local.json` (con los ids de credencial reales; ignorado por git,
-  nunca se versiona), republicado con `publicar-flujo.sh --flujo Flujos/respaldo-<id>-<fecha>.local.json --aplicar`. Hay que conservar ese archivo mientras
+  `publicar-flujo.sh --aplicar` escribe antes de pisar el flujo**, `Flujos/respaldo-<id>-<fecha>.local.json` de la **carpeta principal** del proyecto, no del worktree (con los ids de credencial reales; ignorado por git,
+  nunca se versiona), republicado con `publicar-flujo.sh --flujo <ruta ABSOLUTA de la carpeta principal>/Flujos/respaldo-<id>-<fecha>.local.json --aplicar` (el mensaje del script imprime esa ruta; una ruta relativa buscaría en el worktree). Hay que conservar ese archivo mientras
   la redirección esté publicada.
 - **Pruebas:** `admin/pruebas/qtaco-redireccion.test.ts`.
