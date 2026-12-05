@@ -244,7 +244,7 @@ describe('lo incluido es byte a byte igual a su fuente', () => {
   const LISTA_CATALOGO = ['../src/core/texto/parrafos.js', '../src/modulos/productos/lista-de-catalogo.js', '../src/modulos/productos/intencion-de-catalogo.js', '../src/modulos/productos/campana-de-area.js'].map(fuente);
   it('«Armar mensajes»: librerías + _comun + los constructores de mensajes comunes + su código', () => {
     const libs = LIBS.map(fuente);
-    const esperado = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/sin-agente/mensajes.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/modulos/pedidos/qr-del-pedido.js'), fuente('../src/core/conversacion/baja.js'), fuente('../src/core/texto/identidad.js'), ...LISTA_CATALOGO, fuente('../clientes/casa-bermejo/src/nodos/armar-mensajes.js')].join('\n\n') + '\n';
+    const esperado = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/sin-agente/mensajes.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/modulos/pedidos/qr-del-pedido.js'), fuente('../src/modulos/pedidos/contacto-del-pedido.js'), fuente('../src/core/conversacion/baja.js'), fuente('../src/core/texto/identidad.js'), ...LISTA_CATALOGO, fuente('../clientes/casa-bermejo/src/nodos/armar-mensajes.js')].join('\n\n') + '\n';
     expect(codigo(PRODUCCION, 'Armar mensajes')).toBe(esperado);
     const avisos = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/modulos/pedidos/aviso-plantilla.js'), fuente('../clientes/casa-bermejo/src/nodos/armar-avisos.js')].join('\n\n') + '\n';
     expect(codigo(PRODUCCION, 'Armar avisos')).toBe(avisos);

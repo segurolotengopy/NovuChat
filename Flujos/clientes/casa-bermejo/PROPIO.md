@@ -212,3 +212,6 @@ Reclamo de Andres (24/11): el cliente preguntó dónde están ubicados y el asis
 - **Paso de pedido (decisión de Andres, 03/12):** solo con el carrito vacío, un modelo nombrado, sin verbo de compra ni cantidad, una sola vez (`ficha.pasoPedido`). El carrito pegado del sitio, «quiero 2 …», el «sí» a una oferta y los pedidos en curso siguen directo.
 - **Pruebas:** `admin/pruebas/tenants/casa-bermejo/campana-aires-03-12.test.ts` (negadas incluidas). La batería `bateria-novutienda-02-12.test.ts` entra con la aserción del aviso de cambio de precio ajustada al texto real («no coinciden con los del catálogo de hoy», y nunca «precios actualizados»).
 - **Tope de código propio:** 3.572 líneas (sin cambio); al cierre del PR, el conteo final va en el PR.
+
+## Contacto en el pedido de la Consola (04/12/2026)
+- `Armar mensajes` suma `entrega.contacto` {nombre, celular} a `qr_enviado` y a `pedido_sin_cobro`, con la pieza común `pcContacto` (`Flujos/src/modulos/pedidos/contacto-del-pedido.js`), en el envío y en el recojo; el CI no viaja. El envío conserva su `direccion` (el nombre y el celular repetidos ahí se quitan en otro PR). +1 línea propia, 0 mensajes por conversación.
