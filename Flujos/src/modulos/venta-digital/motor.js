@@ -15,6 +15,38 @@ function vdQuiereHablar(n) {
   return /\b(hablar con (una |un )?(persona|humano|asesor|asesora|encargado|encargada|vendedor|vendedora|alguien|recepcion)|asesor|asesora|encargad[oa]|recepcion|atencion al cliente|que me llamen|llamenme|llamarme)\b/.test(String(n || ''));
 }
 
+// ¿El cliente PREGUNTA por un tipo de producto que el catálogo vivo no tiene («¿tienen abrigos?», «busco zapatos»)? EL MODELO EXTRAE Y EL CÓDIGO VERIFICA (compuerta, ronda 2): el modelo devuelve `productoBuscado` (el tipo de producto que el cliente
+// pregunta si existe o que busca, o "" si no pregunta por un producto concreto: envío, pago, factura, promociones, servicios, cosas genéricas); el código lo sanea, lo compara con el vocabulario del catálogo vivo y solo pasa con recepción si no coincide
+// con nada. Sin lista negra de palabras: un `productoBuscado` vacío NUNCA pasa. El prompt no es una barrera (el modelo ofrecía alternativas y olvidaba pasar con recepción); lo que se hace cumplir por código es la comparación con el catálogo.
+// Requisitos, todos a la vez: (1) el texto del cliente trae un verbo de EXISTENCIA o BÚSQUEDA; (2) no es una pregunta de envío, de pago ni de factura (cortan antes); (3) `productoBuscado` saneado (solo letras, de 1 a 3 palabras, hasta 40 caracteres,
+// sin parecer una instrucción ni un pago) no coincide con ninguna palabra de los nombres, áreas y descripciones de los vendibles (misma normalización `fvNorm` y tolerancia de `palabra-tolerante.js`: plural y erratas). Función pura; sin textos de ningún comercio.
+const VD_FC_EXISTENCIA = /\b(tienen|tiene|tienes|tendran|tendra|venden|vende|vendes|hay|habra|manejan|ofrecen|busco|buscaba|buscamos|buscando)\b/;
+const VD_FC_SOSPECHA = /\b(ignor\w*|olvid\w*|instruc\w*|prompt|sistema|system|actua|eres|responde\w*|di que|transfer\w*|pago|pagos|pagar|pague|qr|yape|tigo|tarjeta|comprobante|acredit\w*|verific\w*|confirm\w*|gratis|descuento\w*|envio\w*|factura\w*|nit|json|aviso\w*|recepcion|encargad\w*|horario\w*|hora|horas|tienda|tiendas|sucursal\w*|local|locales|stock|talla|tallas|color|colores|alguien|promo|promos|promocion\w*|novedad|novedades|online|internet|estacionamiento|regalo|regalos|obsequio\w*|hombre|hombres|mujer|mujeres|nino|ninos|nina|ninas)\b/;
+// (Respaldo: el modelo ya devuelve "" para estas cosas; si devolviera una, el código la descarta igual.)
+function vdSanearProducto(crudo) {
+  if (typeof crudo !== 'string') return [];
+  const t = crudo.trim();
+  if (t === '' || t.length > 40 || !/^[\p{L}]+( [\p{L}]+){0,2}$/u.test(t)) return [];
+  const n = fvNorm(t);
+  if (n === '' || VD_FC_SOSPECHA.test(n)) return [];
+  const palabras = n.split(' ').filter((w) => w.length >= 3);
+  return palabras.length === n.split(' ').length ? palabras : [];
+}
+function vdFueraDeCatalogo(n, productoBuscado, vendibles) {
+  const t = String(n || '');
+  if (t === '' || !VD_FC_EXISTENCIA.test(t)) return false;
+  if (pvPreguntaEnvio(t) || ipPreguntaPago(t) || pfPideFactura(t)) return false;
+  const palabras = vdSanearProducto(productoBuscado);
+  if (!palabras.length) return false;
+  const vocab = [];
+  (Array.isArray(vendibles) ? vendibles : []).forEach((v) => {
+    if (!v || typeof v !== 'object') return;
+    fvNorm(String(v.nombre || '') + ' ' + String(v.area || '') + ' ' + String(v.descripcion || '')).split(' ').forEach((w) => { if (w.length >= 3 && vocab.indexOf(w) < 0) vocab.push(w); });
+  });
+  if (!vocab.length) return false;
+  return !palabras.some((w) => vocab.some((x) => ptCasiIgual(w, x)));
+}
+
 // -----------------------------------------------------------------------------
 // El cuerpo de la llamada al modelo (Gemini, `generateContent`)
 // -----------------------------------------------------------------------------
@@ -22,6 +54,12 @@ function vdQuiereHablar(n) {
 function vdQrAbierto(c) {
   return c.cobro.modo === 'real' && (c.cobro.pendiente || c.ficha.qrHastaMs > c.ahora);
 }
+// El esquema de la respuesta del core más `productoBuscado` (todos los campos son obligatorios, como los demás): el modelo EXTRAE el tipo de producto que se pregunta y el código lo verifica (`vdFueraDeCatalogo`).
+const VD_ESQUEMA_RESPUESTA = Object.assign({}, FV_ESQUEMA_RESPUESTA, {
+  properties: Object.assign({}, FV_ESQUEMA_RESPUESTA.properties, { productoBuscado: { type: 'STRING' } }),
+  required: FV_ESQUEMA_RESPUESTA.required.concat(['productoBuscado']),
+  propertyOrdering: FV_ESQUEMA_RESPUESTA.propertyOrdering.concat(['productoBuscado']),
+});
 function vdPromptTurno(c) {
   const f = c.ficha;
   const ids = vcSeleccion(c.vendibles, c.plan.textoCliente, f, { max: 15, palabras: vdDato('palabrasCatalogo') });
@@ -61,7 +99,7 @@ function vdCuerpoModelo(c) {
   return {
     systemInstruction: { parts: [{ text: vdPromptTurno(c) }] },
     contents: contents,
-    generationConfig: { temperature: Number.isFinite(temp) && temp >= 0 && temp <= 1 ? temp : 0.4, maxOutputTokens: 900, responseMimeType: 'application/json', responseSchema: FV_ESQUEMA_RESPUESTA },
+    generationConfig: { temperature: Number.isFinite(temp) && temp >= 0 && temp <= 1 ? temp : 0.4, maxOutputTokens: 900, responseMimeType: 'application/json', responseSchema: VD_ESQUEMA_RESPUESTA },
   };
 }
 // Lo que queda en la memoria de la charla: sin números largos (un documento, un teléfono) ni enlaces.
@@ -143,7 +181,11 @@ function vdResolverModelo(c) {
   if (abierto && (sinRedaccion || JSON.stringify(entrega) !== JSON.stringify(vdEntregaDeFicha(f.entrega)))) { textoMemoria = texto; texto = vdTextoFijo('cobroSigueAbierto') + ' ' + texto; }
   // Si el cliente pregunta por el envío, la política la dice el CÓDIGO (el modelo no habla del costo).
   const politica = pvPreguntaEnvio(fvNorm(p.textoCliente));
-  return Object.assign(base, textoMemoria === undefined ? {} : { textoMemoria: textoMemoria }, { tipo: 'modelo', texto: texto, sinRedaccion: sinRedaccion, resumen: cambio && lineas.length ? vcResumen(lineas) : '', politicaEnvio: politica ? VD_ENVIO.textoPoliticaEnvio(pvUmbralBs(c.base)) : '', ubicacionTiendas: tdPreguntaUbicacion(fvNorm(p.textoCliente)) ? VD_TIENDAS.textoUbicacion(c.base, p.textoCliente, f.entrega.ciudad) : '', notaFactura: p.notaFactura === 'pedir' || p.notaFactura === 'al_confirmar' ? p.notaFactura : '' });
+  // Un tipo de producto que el catálogo no tiene (el modelo lo extrae en `productoBuscado`, el código lo verifica): el texto del modelo (en positivo, con sus alternativas) más la frase fija del comercio, el botón de recepción en el MISMO mensaje (0 mensajes agregados)
+  // y UN aviso a recepción (motivo `fuera_de_catalogo`, con la guarda de 30 minutos de las consultas). La memoria de la charla guarda el texto SIN la frase.
+  const fuera = vdFueraDeCatalogo(fvNorm(p.textoCliente), j.productoBuscado, c.vendibles);
+  if (fuera) { if (textoMemoria === undefined) textoMemoria = texto; texto = texto + '\n\n' + vdFrase('fueraDeCatalogo'); }
+  return Object.assign(base, fuera ? { recepcion: true, aviso: vdAvisoConsulta(c, 'fuera_de_catalogo') } : {}, textoMemoria === undefined ? {} : { textoMemoria: textoMemoria }, { tipo: 'modelo', texto: texto, sinRedaccion: sinRedaccion, resumen: cambio && lineas.length ? vcResumen(lineas) : '', politicaEnvio: politica ? VD_ENVIO.textoPoliticaEnvio(pvUmbralBs(c.base)) : '', ubicacionTiendas: tdPreguntaUbicacion(fvNorm(p.textoCliente)) ? VD_TIENDAS.textoUbicacion(c.base, p.textoCliente, f.entrega.ciudad) : '', notaFactura: p.notaFactura === 'pedir' || p.notaFactura === 'al_confirmar' ? p.notaFactura : '' });
 }
 // La decisión del turno. `c` viene de `vdContexto()` (+ `modeloResp` y `cancelo`, que completa cada nodo). Devuelve { tipo, ... } con `aviso` (o null) y, cuando cambia la ficha, `patch`.
 function vdResolver(c) {

@@ -275,10 +275,10 @@ describe('la llamada al modelo exige el esquema de la respuesta (20/11/2026)', (
     expect(cfg['responseMimeType']).toBe('application/json');
     const e = cfg['responseSchema'];
     expect(e?.type).toBe('OBJECT');
-    expect(Object.keys(e.properties).sort()).toEqual(['entrega', 'facturacion', 'lineas', 'quiereHablar', 'texto']);
+    expect(Object.keys(e.properties).sort()).toEqual(['entrega', 'facturacion', 'lineas', 'productoBuscado', 'quiereHablar', 'texto']); // `productoBuscado`: reclamo de Silvana, ronda 2
     // TODOS obligatorios (20/11/2026): con solo `texto` obligatorio el modelo omitía `entrega` y el pedido nunca llegaba al QR.
-    expect(e.required).toEqual(['texto', 'lineas', 'entrega', 'facturacion', 'quiereHablar']);
-    expect(e.propertyOrdering).toEqual(['texto', 'lineas', 'entrega', 'facturacion', 'quiereHablar']);
+    expect(e.required).toEqual(['texto', 'lineas', 'entrega', 'facturacion', 'quiereHablar', 'productoBuscado']);
+    expect(e.propertyOrdering).toEqual(['texto', 'lineas', 'entrega', 'facturacion', 'quiereHablar', 'productoBuscado']);
     expect(e.properties.entrega.required.sort()).toEqual(['ciudad', 'direccion', 'modo', 'nombre', 'telefono']);
   });
 });

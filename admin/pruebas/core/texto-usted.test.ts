@@ -89,7 +89,11 @@ describe('utAUsted: frases de los textos fijos de agenda', () => {
   it('los textos fijos de la agenda mínima no conservan palabras de tuteo, salvo la lista explícita de pendientes', () => {
     const base = join(RAIZ_REPO, 'Flujos/clientes/agenda-minima/src/nodos');
     // Pendientes declarados: no son texto al paciente (es una instrucción al modelo en el prompt del comercio) y la tabla no puede resolverla sin riesgo.
-    const PENDIENTES = ['Tutea siempre a quien escribe (tú, te, ti). Nunca uses "usted" y nunca vosees.'];
+    // Las dos formas literales tal como aparecen en la fuente: con comillas simples dentro de otro literal, o con las comillas escapadas (\").
+    const PENDIENTES = [
+      'Tutea siempre a quien escribe (tú, te, ti). Nunca uses "usted" y nunca vosees.',
+      'Tutea siempre a quien escribe (tú, te, ti). Nunca uses \\"usted\\" y nunca vosees.',
+    ];
     const quedan: string[] = [];
     let revisados = 0;
     for (const f of ['armar-mensajes', 'uso-extendido', 'comercio-no-operativo', 'config-del-negocio']) {
@@ -99,7 +103,7 @@ describe('utAUsted: frases de los textos fijos de agenda', () => {
         if (!PROHIBIDAS.test(lit)) continue;
         revisados++;
         const sale = utAUsted(lit);
-        if (PROHIBIDAS.test(sale) && !PENDIENTES.some((p) => lit.includes(p.replace(/"/g, '\\"')) || lit.includes(p))) quedan.push(`${f}: ${lit.slice(0, 120)} => ${sale.slice(0, 120)}`);
+        if (PROHIBIDAS.test(sale) && !PENDIENTES.some((p) => lit.includes(p))) quedan.push(`${f}: ${lit.slice(0, 120)} => ${sale.slice(0, 120)}`);
       }
     }
     expect(revisados).toBeGreaterThan(20);
