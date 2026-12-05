@@ -7,10 +7,14 @@
 #
 # Qué hace: cada 10 minutos consulta la ruta de salud de n8n desde la red de
 # GitHub. Si fallan DOS rondas seguidas (separadas 4 minutos), la corrida falla
-# y GitHub avisa por correo a quien modificó por última vez la línea `cron`. En
-# cada corrida avisa además a un chequeo de Healthchecks.io: «bien» o «falló».
-# Si este workflow deja de correr (GitHub lo desactiva tras 60 días sin
-# actividad en un repositorio público), ese chequeo calla y Healthchecks avisa.
+# y GitHub avisa por correo a quien modificó por última vez la línea `cron`.
+# Ya NO avisa a Healthchecks (decisión de Andres, 04/12/2026): GitHub ejecuta
+# este `schedule` solo una vez cada 14 a 24 horas (medido: 61 corridas del
+# 14/11 al 04/12, no cada 10 minutos), así que un chequeo de latido sobre él
+# mandaba correos de «cayó» y «volvió» que no decían nada sobre n8n. La sonda
+# regular es cron-job.org desde el 17/11/2026 (docs/produccion/monitor-n8n.md).
+# Quién vigila que esta sonda siga viva: nadie. Se acepta porque es solo la
+# segunda red: n8n sigue vigilado por el latido y por cron-job.org.
 #
 # Qué NO es: no es el latido de n8n (ese lo envía un flujo de n8n, de adentro
 # hacia afuera) ni reemplaza a la segunda sonda de un tercero. Una sola red que
@@ -23,8 +27,7 @@
 # Encendido: la variable de repositorio MONITOR_N8N_ACTIVO = "si". Sin ella el
 # job programado se omite (no falla cada 10 minutos por secretos sin cargar).
 # Secretos, en el Environment `monitor-n8n` (limitado a `main`), nunca en el
-# repositorio: MONITOR_N8N_URL (https://<host>/healthz/readiness) y
-# MONITOR_N8N_PING_URL (URL de ping del chequeo; es una URL de capacidad).
+# repositorio: MONITOR_N8N_URL (https://<host>/healthz/readiness).
 #
 # El certificado se MIDE en cada corrida pero el aviso de «por vencer» no sale
 # de aquí (fallar cada 10 minutos durante 14 días sería ruido): lo daba el
@@ -44,7 +47,7 @@ on:
   workflow_dispatch:
     inputs:
       simulacro:
-        description: 'Prueba sin tocar producción: sondea un host que no existe y NO avisa a Healthchecks'
+        description: 'Prueba sin tocar producción: sondea un host que no existe (la corrida debe fallar)'
         type: choice
         default: 'no'
         options:
@@ -81,13 +84,7 @@ jobs:
           # El simulacro no espera 4 minutos entre rondas.
           MONITOR_PAUSA_RONDA_S: ${{ inputs.simulacro == 'host_inexistente' && '5' || '240' }}
           MONITOR_ESPERA_S: ${{ inputs.simulacro == 'host_inexistente' && '2' || '20' }}
-        run: |
-          # El código de salida se guarda para Healthchecks: 1 = n8n no responde,
-          # 2 = el monitor está mal configurado (no es una caída de n8n).
-          rc=0
-          bash scripts/monitor/sondear-n8n.sh sondear || rc=$?
-          echo "salida=$rc" >> "$GITHUB_OUTPUT"
-          exit "$rc"
+        run: bash scripts/monitor/sondear-n8n.sh sondear
 
       - name: Medir el certificado
         id: certificado
@@ -95,38 +92,6 @@ jobs:
         env:
           MONITOR_URL: ${{ secrets.MONITOR_N8N_URL }}
         run: bash scripts/monitor/sondear-n8n.sh certificado
-
-      - name: Avisar a Healthchecks
-        if: ${{ always() && inputs.simulacro != 'host_inexistente' }}
-        env:
-          PING_URL: ${{ secrets.MONITOR_N8N_PING_URL }}
-          RESULTADO: ${{ steps.sonda.outcome }}
-          SALIDA: ${{ steps.sonda.outputs.salida }}
-        run: |
-          set -euo pipefail
-          if [ -z "$PING_URL" ]; then
-            echo "::warning::Falta el secreto MONITOR_N8N_PING_URL: nadie vigila que esta sonda siga corriendo."
-            exit 0
-          fi
-          # Solo el servicio de ping, por https y sin consulta: con otra forma la
-          # corrida podría llamar a cualquier servidor.
-          if ! [[ "$PING_URL" =~ ^https://hc-ping\.com/[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)?$ ]]; then
-            echo "::error::MONITOR_N8N_PING_URL no tiene la forma https://hc-ping.com/<id>."
-            exit 1
-          fi
-          # Healthchecks admite el código de salida en la URL: 0 = bien, otro = falló.
-          # Así su registro distingue «n8n caído» (1) de «monitor mal configurado» (2).
-          # Si la sonda ni siquiera corrió (sin código), es una falla.
-          if [ "$RESULTADO" = "success" ]; then DESTINO="$PING_URL"
-          elif [[ "$SALIDA" =~ ^[1-9][0-9]{0,2}$ ]]; then DESTINO="$PING_URL/$SALIDA"
-          else DESTINO="$PING_URL/fail"
-          fi
-          # La URL viaja por un archivo de configuración leído de stdin: no queda
-          # en la línea de comandos ni en el registro.
-          printf 'url = "%s"\n' "$DESTINO" |
-            curl --silent --show-error --fail --output /dev/null --max-time 10 \
-              --retry 3 --retry-delay 5 --proto '=https' --config - ||
-            echo "::warning::No se pudo avisar a Healthchecks (el silencio también alerta)."
 
       - name: Resumen
         if: ${{ always() }}

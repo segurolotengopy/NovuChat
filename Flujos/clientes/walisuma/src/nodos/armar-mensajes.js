@@ -86,7 +86,7 @@ if (puerta.ruta === 'sigue') {
     msgs = [texto(bjTextoBaja(vdTextoFijo('baja')), d.porVoz === true ? { evento: 'no_contactar' } : undefined)];
   } else if (tipoDePlan === 'catalogo_web') {
     // El catálogo web de la conversación (fotos, colores y precios) como BOTÓN; el enlace lo dio la consola y `cmEnlace` solo deja pasar https. El texto fijo no promete nada que el botón no cumpla.
-    const cuerpoCat = vdSeguro(conSaludo(vdTextoFijo('catalogoWeb')));
+    const cuerpoCat = vdSeguro(conSaludo(vdTextoFijo(typeof d.textoFijo === 'string' ? d.textoFijo : 'catalogoWeb')));
     msgs = [cmMensaje('cliente', cmEnlace(cuerpoCat, 'Ver catálogo', String(d.enlace || '')), cuerpoCat, cuerpoCat + '\n\n' + String(d.enlace || ''), { tipoReporte: 'interactive', conBoton: true })];
   } else if (tipoDePlan === 'pago_info') {
     msgs = [texto(conSaludo(vdTextoFijo('pagoInfo')))];
@@ -182,7 +182,7 @@ if (puerta.ruta === 'sigue') {
       const payload = Object.assign(cmBase('interactive'), { interactive: { type: 'location_request_message', body: { text: cmRecorte(cuerpo, 1024) }, action: { name: 'send_location' } } });
       msgs = [cmMensaje('cliente', payload, cuerpo, cuerpo, { tipoReporte: 'interactive' })];
     } else {
-      msgs = [texto(conSaludo(d.texto + (d.notaFactura === 'al_confirmar' ? '\n\n' + vdTextoFijo('facturaAlConfirmar') : (d.notaFactura === 'pedir' ? '\n\n' + vdTextoFijo('pideFactura') : '')) + (d.politicaEnvio ? '\n\n' + d.politicaEnvio : '') + (d.ubicacionTiendas ? '\n\n' + d.ubicacionTiendas : '') + (d.resumen ? '\n\n' + d.resumen : '') + anulado))];
+      msgs = [(d.recepcion === true ? conRecepcion : texto)(conSaludo(d.texto + (d.notaFactura === 'al_confirmar' ? '\n\n' + vdTextoFijo('facturaAlConfirmar') : (d.notaFactura === 'pedir' ? '\n\n' + vdTextoFijo('pideFactura') : '')) + (d.politicaEnvio ? '\n\n' + d.politicaEnvio : '') + (d.ubicacionTiendas ? '\n\n' + d.ubicacionTiendas : '') + (d.resumen ? '\n\n' + d.resumen : '') + anulado))];
     }
     nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle }));
     nuevos.entrega = d.entrega;
@@ -191,7 +191,7 @@ if (puerta.ruta === 'sigue') {
     // La memoria de la charla: sin números largos (NIT, CI, teléfonos).
     const hist = fichaAntes.hist.concat([{ r: 'u', t: vdParaMemoria(c.plan.textoCliente) }, { r: 'm', t: vdParaMemoria((typeof d.textoMemoria === 'string' ? d.textoMemoria : d.texto) || '') }]).filter((x) => x.t !== '');
     nuevos.hist = hist.slice(-VD_RECUERDOS);
-    if (d.patch) Object.assign(nuevos, d.patch);
+    if (d.patch) Object.assign(nuevos, d.patch); if (d.recepcion === true && salio === true) { nuevos.avisoConsultaMs = ahora; ev.avisoConsultaMs = fichaAntes.avisoConsultaMs; } // fuera de catálogo: la guarda de 30 minutos de las consultas
     for (const k of ['carrito', 'entrega', 'cierre', 'mostrados', 'hist', 'qrHastaMs', 'qrCarrito']) ev[k] = fichaAntes[k];
   } else if (tipoDePlan === 'qr') {
     // Nunca un QR sin monto del carrito, sin id de medio o sin un id de pedido válido: se pasa con recepción (sin decir que se avisó: aquí no hay aviso).
@@ -300,7 +300,7 @@ if (guardarPlanilla) {
   } catch (e) { prospectoPlanilla = null; }
 }
 
-const resumen = { plan: tipoDePlan === 'nada' ? (puerta.ruta || 'nada') : tipoDePlan, mensajes: 0, categoria: t.categoria || '', llamadasModelo: llamadasModelo, aviso: avisoPlaneado ? (salio === true ? 'salio' : 'no_salio') : 'ninguno' };
+const resumen = { plan: tipoDePlan === 'nada' ? (puerta.ruta || 'nada') : (tipoDePlan === 'modelo' && d.recepcion === true ? 'derivar' : tipoDePlan), mensajes: 0, categoria: t.categoria || '', llamadasModelo: llamadasModelo, aviso: avisoPlaneado ? (salio === true ? 'salio' : 'no_salio') : 'ninguno' };
 let numero = from;
 if (prueba) numero = telPrueba;
 // `mensajes` se calcula DESPUÉS de decidir el número: en prueba con un teléfono no permitido (`telPrueba` vacío) no sale nada y el resumen lo dice.

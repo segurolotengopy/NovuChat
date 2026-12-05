@@ -289,10 +289,10 @@ describe('M1.5: el celular sale en el resumen, en el pedido de la Consola y en e
       expect(J(t.avisos)).not.toMatch(/4412345/);
     });
   }
-  it('LÍMITE conocido (declarado en el PR): en el recojo el pedido de la Consola sigue siendo {tipo: retiro} porque la pieza común `pqrEntrega` descarta la dirección del retiro (tampoco viajaba el nombre); el celular del recojo está en el resumen y en el aviso, no en la Consola', () => {
+  it('el límite anterior se levantó (PR «contacto en el recojo»): en el recojo el pedido de la Consola sigue sin dirección, pero lleva `contacto` con el nombre y el celular (nunca el CI)', () => {
     const { m } = hastaLosDatos({ modo: 'retiro' });
     const q = hablar(m, ANA, mToque(confirmaDe(hablar(m, ANA, mTexto(COMPLETO)))!, 'Confirmar pedido'));
-    expect(q.llamadas.ingesta.find((x) => x['evento'] === 'qr_enviado')?.['entrega']).toEqual({ tipo: 'retiro' });
+    expect(q.llamadas.ingesta.find((x) => x['evento'] === 'qr_enviado')?.['entrega']).toEqual({ tipo: 'retiro', contacto: { nombre: 'Ana Pérez', celular: '71234567' } });
   });
   it('Argentina: el pedido anotado (pedido_sin_cobro) y su aviso llevan el celular en dígitos', () => {
     const { m, tel } = hastaLosDatos({ modo: 'envio', mercado: 'AR' });
