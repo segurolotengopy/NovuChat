@@ -19,8 +19,23 @@ const TOKEN = 'tok-secreto-ZZ99887766';
 const HOST = 'tienda.example.org';
 const ENTREGA_OK = { baseUrl: `https://${HOST}`, endpoint: '/api/novuchat/v1/catalogo', token: TOKEN };
 
+const PROYECTO_ORIGEN = 'proyecto-origen-ejemplo';
+const NOMBRE_ORIGEN = 'FIRMA_ORIGEN_EJEMPLO';
+
 const GCLOUD_FALSO = `#!/usr/bin/env bash
 set -u
+# El ORIGEN se reconoce por su configuración (CLOUDSDK_CONFIG): su registro y su entorno van aparte del destino.
+if [ "\${CLOUDSDK_CONFIG:-}" = "\${FAKE_ORIGEN_CFG:-/inexistente-origen}" ]; then
+  echo "$*" >> "$FAKE_DIR/llamadas-origen"
+  env >> "$FAKE_DIR/entornos-origen"
+  [ -f "$FAKE_DIR/origen-falla" ] && exit 1
+  if [ "$1 $2 $3" = "secrets versions describe" ]; then
+    v="$4"; [ "$v" = latest ] && v="$(cat "$FAKE_DIR/origen-ultima")"
+    echo "projects/999/secrets/X/versions/$v"; exit 0
+  fi
+  if [ "$1 $2 $3" = "secrets versions access" ]; then cat "$FAKE_DIR/origen-valor"; exit 0; fi
+  exit 1
+fi
 E="$FAKE_DIR/estado"; mkdir -p "$E/v"
 echo "$*" >> "$FAKE_DIR/llamadas"
 env >> "$FAKE_DIR/entornos"
@@ -62,6 +77,7 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'nube-cat-'));
   mkdirSync(join(dir, 'bin')); mkdirSync(join(dir, 'run'), { mode: 0o700 }); chmodSync(join(dir, 'run'), 0o700);
   mkdirSync(join(dir, 'gcloud-cfg'));
+  mkdirSync(join(dir, 'origen-cfg'), { mode: 0o700 }); chmodSync(join(dir, 'origen-cfg'), 0o700);
   writeFileSync(join(dir, 'gcloud-cfg', 'application_default_credentials.json'), JSON.stringify({ quota_project_id: PROYECTO }));
   descargas = join(dir, 'CLAUDE_DESCARGAS'); mkdirSync(descargas); chmodSync(descargas, 0o755);
   writeFileSync(join(dir, 'bin', 'gcloud'), GCLOUD_FALSO);
@@ -85,7 +101,7 @@ function correr(args: string[], extra: Record<string, string> = {}, bashArgs: st
     encoding: 'utf8',
     env: entornoDelEmulador(undefined, {
       PATH: `${join(dir, 'bin')}:/usr/bin:/bin`, FAKE_DIR: dir, FAKE_PROYECTO: PROYECTO, XDG_RUNTIME_DIR: join(dir, 'run'), HOME: dir,
-      FAKE_CFG: join(dir, 'gcloud-cfg'), GCP_PROJECT_ID_PROD: PROYECTO, GCP_PROJECT_ID_STAGING: '', SHELLOPTS: '', ...extra,
+      FAKE_CFG: join(dir, 'gcloud-cfg'), NOVUCHAT_GCLOUD_ORIGEN: join(dir, 'origen-cfg'), FAKE_ORIGEN_CFG: join(dir, 'origen-cfg'), GCP_PROJECT_ID_PROD: PROYECTO, GCP_PROJECT_ID_STAGING: '', SHELLOPTS: '', ...extra,
     }),
   });
   return { codigo: r.status, salida: `${r.stdout}${r.stderr}` };
@@ -364,5 +380,161 @@ describe('nube-novutienda-catalogo.sh: correcciones de la revisión de seguridad
       sinFugas(r.salida);
     }
     expect(escrituras()).toEqual([]);
+  });
+});
+
+describe('nube-novutienda-catalogo.sh: --cargar-desde-secreto (sin archivo)', () => {
+  const leerDir = (n: string) => (existsSync(join(dir, n)) ? readFileSync(join(dir, n), 'utf8') : '');
+  /** Deja en el origen falso el valor y el número de la última versión. */
+  function origen(valor: string = TOKEN, ultima = 7) {
+    writeFileSync(join(dir, 'origen-valor'), valor); writeFileSync(join(dir, 'origen-ultima'), String(ultima));
+  }
+  const DESDE = (nombre = NOMBRE_ORIGEN, extra: string[] = []) =>
+    ['--cargar-desde-secreto', PROYECTO_ORIGEN, nombre, '--base-url', `https://${HOST}`, '--tenant', 'casa-bermejo', '--host', HOST, ...extra];
+  /** Nada del valor en la salida, en los argumentos de gcloud ni en los entornos registrados (destino y origen). */
+  function sinFugasDeOrigen(salida: string) {
+    expect(salida).not.toContain(TOKEN);
+    for (const n of ['llamadas', 'llamadas-origen', 'entornos', 'entornos-origen']) expect(leerDir(n), n).not.toContain(TOKEN);
+    expect(salida).not.toContain(PROYECTO);
+  }
+
+  it('--cargar y --cargar-desde-secreto a la vez: sale 2 sin llamar a gcloud', () => {
+    origen();
+    expect(correr([...DESDE(), '--cargar', entrega()]).codigo).toBe(2);
+    expect(correr(['--cargar', entrega(), ...DESDE()]).codigo).toBe(2);
+    expect(leerDir('llamadas')).toBe('');
+    expect(leerDir('llamadas-origen')).toBe('');
+  });
+  it('sin --base-url, o --base-url sin el modo secreto: sale 2 sin llamar a gcloud', () => {
+    origen(); sembrar();
+    expect(correr(['--cargar-desde-secreto', PROYECTO_ORIGEN, NOMBRE_ORIGEN, '--tenant', 'casa-bermejo', '--host', HOST]).codigo).toBe(2);
+    expect(correr([...CARGAR(entrega()), '--base-url', `https://${HOST}`]).codigo).toBe(2);
+    expect(correr(['--cargar-desde-secreto', PROYECTO_ORIGEN]).codigo).toBe(2);
+    expect(leerDir('llamadas')).toBe('');
+    expect(leerDir('llamadas-origen')).toBe('');
+  });
+  it('sin NOVUCHAT_GCLOUD_ORIGEN, o con un directorio ajeno al usuario o con escritura para el grupo: sale 2 sin llamar a gcloud', () => {
+    origen(); sembrar();
+    expect(correr(DESDE(), { NOVUCHAT_GCLOUD_ORIGEN: '' }).codigo).toBe(2);
+    expect(correr(DESDE(), { NOVUCHAT_GCLOUD_ORIGEN: 'relativa/ruta' }).codigo).toBe(2);
+    expect(correr(DESDE(), { NOVUCHAT_GCLOUD_ORIGEN: join(dir, 'no-existe') }).codigo).toBe(2);
+    chmodSync(join(dir, 'origen-cfg'), 0o770);
+    expect(correr(DESDE()).codigo).toBe(2);
+    chmodSync(join(dir, 'origen-cfg'), 0o707);
+    expect(correr(DESDE()).codigo).toBe(2);
+    expect(leerDir('llamadas')).toBe('');
+    expect(leerDir('llamadas-origen')).toBe('');
+  });
+  it('proyecto de origen igual al de destino, o de forma inválida: sale 2 sin llamar al origen', () => {
+    origen(); sembrar();
+    expect(correr(['--cargar-desde-secreto', PROYECTO, NOMBRE_ORIGEN, '--base-url', `https://${HOST}`, '--tenant', 'casa-bermejo', '--host', HOST]).codigo).toBe(2);
+    expect(correr(['--cargar-desde-secreto', 'Proyecto_Malo', NOMBRE_ORIGEN, '--base-url', `https://${HOST}`, '--tenant', 'casa-bermejo', '--host', HOST]).codigo).toBe(2);
+    expect(correr(DESDE('minusculas')).codigo).toBe(2);
+    expect(correr(DESDE(`${NOMBRE_ORIGEN}:abc`)).codigo).toBe(2);
+    expect(correr(DESDE(`${NOMBRE_ORIGEN}:1:2`)).codigo).toBe(2);
+    expect(leerDir('llamadas-origen')).toBe('');
+    expect(escrituras()).toEqual([]);
+  });
+  it('xtrace (bash -x o SHELLOPTS): sale 2 sin llamar a gcloud', () => {
+    origen(); sembrar();
+    expect(correr(DESDE(), {}, ['-x']).codigo).toBe(2);
+    expect(correr(DESDE(), { SHELLOPTS: 'xtrace' }).codigo).toBe(2);
+    expect(leerDir('llamadas')).toBe('');
+    expect(leerDir('llamadas-origen')).toBe('');
+  });
+  it('si el origen falla (sin acceso o sin sesión): sale 3, sin escrituras, sin tocar el destino y sin valores ni proyectos en el mensaje', () => {
+    origen(); sembrar();
+    writeFileSync(join(dir, 'origen-falla'), '');
+    const r = correr([...DESDE(), ...APLICAR]);
+    expect(r.codigo).toBe(3);
+    expect(r.salida).toContain('no se pudo leer el secreto de origen');
+    expect(r.salida).not.toContain(PROYECTO_ORIGEN);
+    expect(escrituras()).toEqual([]);
+    expect(leerDir('llamadas')).toBe('');
+    expect(versiones()).toBe(1);
+    sinFugasDeOrigen(r.salida);
+  });
+  it('valor corto, con espacio, con salto de línea (interior o final) o de más de 512 caracteres: sale 1 sin escribir', () => {
+    sembrar();
+    for (const malo of ['abc', 'abcdefgh ijkl', 'abcdefgh\nijklmnop', 'abcdefgh\n\n', `${TOKEN}\r`, 'a'.repeat(513), `${TOKEN}\n`]) {
+      origen(malo);
+      const r = correr([...DESDE(), ...APLICAR]);
+      expect(r.codigo, JSON.stringify(malo).slice(0, 20)).toBe(1);
+      expect(r.salida).not.toContain(malo.trim() || 'x_nunca');
+    }
+    expect(escrituras()).toEqual([]);
+    expect(versiones()).toBe(1);
+    expect(leerDir('llamadas')).toBe('');
+  });
+  it('seco: lee el origen, no escribe nada en el destino y `latest` se convierte en el número que se imprime', () => {
+    sembrar(); origen(TOKEN, 7);
+    const r = correr(DESDE());
+    expect(r.codigo).toBe(1);
+    expect(r.salida).toContain('Seco: no se escribió nada');
+    expect(r.salida).toContain('versión de origen 7');
+    expect(escrituras()).toEqual([]);
+    expect(versiones()).toBe(1);
+    const o = leerDir('llamadas-origen').split('\n').filter(Boolean);
+    expect(o).toHaveLength(2);
+    expect(o[0]).toMatch(/^secrets versions describe latest --secret=FIRMA_ORIGEN_EJEMPLO --project=proyecto-origen-ejemplo/);
+    expect(o[1]).toMatch(/^secrets versions access 7 --secret=FIRMA_ORIGEN_EJEMPLO --project=proyecto-origen-ejemplo/);
+    sinFugasDeOrigen(r.salida);
+  });
+  it('una versión numérica se lee tal cual', () => {
+    sembrar(); origen(TOKEN, 7);
+    const r = correr(DESDE(`${NOMBRE_ORIGEN}:3`));
+    expect(r.codigo).toBe(1);
+    expect(r.salida).toContain('versión de origen 3');
+    expect(leerDir('llamadas-origen')).toContain('access 3 ');
+    expect(leerDir('llamadas-origen')).not.toContain('latest');
+  });
+  it('con --aplicar: agrega una versión con SOLO {baseUrl, bearer}, conserva las demás y no deja valor en salida, argumentos ni entornos', () => {
+    const otro = { baseUrl: 'https://x.example.org', bearer: '12345678' };
+    sembrar({ otro }); origen(TOKEN, 7);
+    const huella = createHash('sha256').update(TOKEN).digest('hex').slice(0, 8);
+    const r = correr([...DESDE(NOMBRE_ORIGEN, ['--huella', huella]), ...APLICAR]);
+    expect(r.codigo).toBe(0);
+    expect(versiones()).toBe(2);
+    expect(JSON.parse(readFileSync(version(2), 'utf8'))).toEqual({ otro, 'casa-bermejo': { baseUrl: `https://${HOST}`, bearer: TOKEN } });
+    expect(llamadas()).not.toMatch(/disable|destroy|delete/);
+    expect(r.salida).toContain('REDESPLEGAR');
+    sinFugasDeOrigen(r.salida);
+    expect(readdirSync(descargas)).toEqual([]);
+  });
+  it('el origen usa SU configuración (y ninguna otra CLOUDSDK_*); el destino, la de producción', () => {
+    sembrar(); origen();
+    const r = correr([...DESDE(), ...APLICAR], { CLOUDSDK_CORE_ACCOUNT: 'cuenta-ajena-ejemplo', CLOUDSDK_CORE_PROJECT: 'proyecto-ajeno-ejemplo' });
+    expect(r.codigo).toBe(0);
+    const eo = leerDir('entornos-origen');
+    expect(eo).toContain(`CLOUDSDK_CONFIG=${join(dir, 'origen-cfg')}`);
+    expect(eo).toContain('CLOUDSDK_CORE_DISABLE_FILE_LOGGING=true');
+    expect(eo).not.toContain('cuenta-ajena-ejemplo');
+    expect(eo).not.toContain('proyecto-ajeno-ejemplo');
+    expect(eo).not.toContain(`CLOUDSDK_CONFIG=${join(dir, 'gcloud-cfg')}`);
+    const ed = leerDir('entornos');
+    expect(ed).toContain(`CLOUDSDK_CONFIG=${join(dir, 'gcloud-cfg')}`);
+    expect(ed).not.toContain(`CLOUDSDK_CONFIG=${join(dir, 'origen-cfg')}`);
+    expect(ed).not.toContain('cuenta-ajena-ejemplo');
+  });
+  it('la cuenta del origen (opcional) solo viaja al origen', () => {
+    sembrar(); origen();
+    const r = correr([...DESDE(), ...APLICAR], { NOVUCHAT_GCLOUD_ORIGEN_CUENTA: 'cuenta-lectora-ejemplo' });
+    expect(r.codigo).toBe(0);
+    expect(leerDir('entornos-origen')).toContain('CLOUDSDK_CORE_ACCOUNT=cuenta-lectora-ejemplo');
+    expect(leerDir('entornos')).not.toContain('CLOUDSDK_CORE_ACCOUNT=');
+  });
+  it('--aplicar sin GCP_PROJECT_ID_PROD o sin --confirmo: sale 2 y no llega a leer el origen', () => {
+    sembrar(); origen();
+    expect(correr([...DESDE(), '--aplicar']).codigo).toBe(2);
+    expect(correr([...DESDE(), ...APLICAR], { GCP_PROJECT_ID_PROD: '' }).codigo).toBe(2);
+    expect(leerDir('llamadas-origen')).toBe('');
+    expect(escrituras()).toEqual([]);
+  });
+  it('una ENTRADA exportada en el entorno no llega a ningún gcloud', () => {
+    sembrar(); origen();
+    const r = correr([...DESDE(), ...APLICAR], { ENTRADA: 'entrada-ajena-12345678' });
+    expect(r.codigo).toBe(0);
+    expect(leerDir('entornos')).not.toContain('entrada-ajena');
+    expect(leerDir('entornos-origen')).not.toContain('entrada-ajena');
   });
 });
