@@ -164,7 +164,9 @@ describe('punto 5 · la intención de catálogo estrecha es la de antes', () => 
     const c = corpus();
     expect(c.length).toBeGreaterThan(300);
     expect(c.filter((n) => antes.wlPideCatalogo(n)).length).toBeGreaterThan(5);
-    expect(c.filter((n) => antes.wlPideCatalogo(n) !== ahora.icPideCatalogoConOpciones(n, opciones().intencionDeCatalogo))).toEqual([]);
+    // Única diferencia DECLARADA con la función de antes (reclamo de Silvana, 04/12/2026; `reclamo-silvana.test.ts`): «qué productos tienen», pregunta corta entera, ahora es pedir el catálogo; también «lista de precios» y las formas de usted
+    // de pedir (mande, páseme…), que este corpus no trae. Cualquier otra diferencia sigue fallando.
+    expect(c.filter((n) => antes.wlPideCatalogo(n) !== ahora.icPideCatalogoConOpciones(n, opciones().intencionDeCatalogo))).toEqual(['que productos tienen']);
   });
   it('NEGADO: con la opción apagada la respuesta cambia en el mismo corpus (es la regla común, más ancha)', () => {
     expect(corpus().filter((n) => antes.wlPideCatalogo(n) !== ahora.icPideCatalogoConOpciones(n, {})).length).toBeGreaterThan(0);

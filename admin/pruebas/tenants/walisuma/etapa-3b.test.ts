@@ -207,6 +207,7 @@ describe('cada frase se alcanza en algún guion de la red de paridad (si no, la 
   /** Frases que NINGÚN guion alcanza, y por qué (no se inventa un guion imposible). Cada una debe seguir sin alcanzarse: si un guion la alcanza, sobra. */
   const SIN_GUION: Record<string, string> = {
     avisoTiendaAConfirmar: 'el aviso del recojo exige la ciudad de la tienda para completar la entrega: la rama «sin dirección de tienda ni ciudad» no se alcanza',
+    fueraDeCatalogo: 'frase NUEVA del reclamo de Silvana (04/12/2026): el flujo de ANTES no la dice; la prueba es reclamo-silvana.test.ts',
   };
   const enJson = (p: string): RegExp => new RegExp(JSON.stringify(p).slice(1, -1).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\\{[A-Z][A-Z0-9_]*\\\}/g, '[^]{0,600}?'));
   const cuerpo = (() => {

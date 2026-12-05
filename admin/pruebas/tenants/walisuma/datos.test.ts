@@ -147,6 +147,9 @@ const SRC_CODIGO = sinComentarios(SRC);
 /** Lo que se ejecuta en `src/` más lo que ejecutan los módulos de la Etapa 5: el uso de frases, textos e intros se cuenta sobre los dos. */
 const SRC_USO = `${SRC_CODIGO}\n${CODIGO_DE_MODULOS}`;
 const FRASES = DATOS['frases'] as Record<string, string>;
+// `fueraDeCatalogo` (reclamo de Silvana, 04/12/2026) es una frase NUEVA: no estaba en el código congelado; su prueba es `reclamo-silvana.test.ts`. Las demás vienen del código de ANTES.
+const FRASES_NUEVAS = ['fueraDeCatalogo'];
+const FRASES_DE_ANTES = Object.fromEntries(Object.entries(FRASES).filter(([k]) => !FRASES_NUEVAS.includes(k)));
 const MARCADOR = /\{[A-Z][A-Z0-9_]*\}/g;
 /** Cómo se ve un trozo de plantilla dentro de una cadena de comillas simples del código: barra, comilla y salto de línea, escapados. */
 const comoCadena = (t: string): string => t.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n');
@@ -237,7 +240,7 @@ describe('Etapa 3b · las frases con marcadores (`frases`) y `vdFrase`', () => {
   });
   it('cada trozo literal de cada plantilla estaba en el código congelado y ya no está en `src/` (sin comentarios)', () => {
     expect(trozosDe(FRASES).length).toBeGreaterThan(50);
-    expect(trozosFueraDeLugar(FRASES, CODIGO_CONGELADO, SRC_CODIGO)).toEqual({ noEstabaEnElCongelado: [], siguenEnSrc: [] });
+    expect(trozosFueraDeLugar(FRASES_DE_ANTES, CODIGO_CONGELADO, SRC_CODIGO)).toEqual({ noEstabaEnElCongelado: [], siguenEnSrc: [] });
   });
   it('lo que sigue en `src/` por ser de otra etapa se declara, y cada excepción sigue ocurriendo (si dejara de ocurrir, sobra)', () => {
     for (const e of QUEDA_EN_SRC_DE_OTRA_ETAPA) {
@@ -249,7 +252,7 @@ describe('Etapa 3b · las frases con marcadores (`frases`) y `vdFrase`', () => {
     expect(sinDeclarar.map((x) => x.clave).sort()).toEqual(QUEDA_EN_SRC_DE_OTRA_ETAPA.map((e) => e.clave).sort());
   });
   it('NEGADO (trozos): un texto inventado se delata como «no estaba», y un texto que sigue en el código, como «sigue»', () => {
-    const inventada = trozosFueraDeLugar({ ...FRASES, inventada: 'Un texto que nunca existió en el flujo de antes.' }, CODIGO_CONGELADO, SRC_CODIGO);
+    const inventada = trozosFueraDeLugar({ ...FRASES_DE_ANTES, inventada: 'Un texto que nunca existió en el flujo de antes.' }, CODIGO_CONGELADO, SRC_CODIGO);
     expect(inventada.noEstabaEnElCongelado).toEqual([expect.stringMatching(/^inventada:/)]);
     const linea = "const x = 'Hola, sigo aquí en el código fuente';";
     const queda = trozosFueraDeLugar({ quedaAhi: 'Hola, sigo aquí en el código fuente' }, linea, `${SRC_CODIGO}\n${linea}`);

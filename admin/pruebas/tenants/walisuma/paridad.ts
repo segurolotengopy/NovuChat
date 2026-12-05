@@ -118,7 +118,28 @@ const NOTA_IMAGEN = (guion: string, turnos: number[]): DiferenciaDeclarada[] => 
   porque: 'fotos de campaña: el prompt de «Describir imagen» suma la nota del Paso 2 del anexo (nombrar el objeto y su contexto si no es un comprobante); las reglas del comprobante no cambian',
   autorizadoPor: 'Andres, por botón, 03/12/2026 («Como dato + visión» y «Construir ya, publicar luego»)',
 }));
+/**
+ * RECLAMO DE SILVANA (04/12/2026; Andres ordenó arreglarlo). Cambio de conducta DECLARADO, con 0 mensajes por conversación agregados o quitados: la política de envío («Sobre el envío: …») ya no se agrega cuando el cliente
+ * no pregunta por el envío (guion `textos-del-pedido`, turno 10). `reclamo-silvana.test.ts` lo prueba con sus casos negados. «Fuera de catálogo» no altera ningún guion (solo dispara con verbos de existencia o búsqueda).
+ */
+const RECLAMO_ENVIO = (guion: string, turno: number): DiferenciaDeclarada[] => ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body'].map((campo) => ({
+  guion, turno, campo,
+  porque: 'reclamo de Silvana: elegir el modo de entrega ya no agrega «Sobre el envío…»; la política sale solo cuando preguntan por el envío (`pvPreguntaEnvio`)',
+  autorizadoPor: 'Andres, orden en el chat, 04/12/2026 (reclamo de Silvana)',
+}));
+/**
+ * PRODUCTO BUSCADO (reclamo de Silvana, compuerta ronda 2, 04/12/2026): el modelo EXTRAE y el código VERIFICA si el producto por el que preguntan está en el catálogo. Cambia SOLO la llamada al modelo de conversación: el prompt suma el campo
+ * `productoBuscado` (dato `promptVoz`) y el esquema de la respuesta suma ese campo, obligatorio. No cambia ningún mensaje al cliente ni ningún aviso; las pruebas de la conducta son de `reclamo-silvana.test.ts`.
+ */
+const PRODUCTO_BUSCADO = (guion: string, llamada: number): DiferenciaDeclarada[] => [`llamadas[${llamada}].cuerpo.generationConfig.responseSchema`, `llamadas[${llamada}].cuerpo.systemInstruction.parts[0].text`, 'modelo[0].generationConfig.responseSchema', 'modelo[0].systemInstruction.parts[0].text'].map((campo) => ({
+  guion, turno: '*' as const, campo,
+  porque: 'reclamo de Silvana (ronda 2): la llamada al modelo suma el campo `productoBuscado` (prompt y esquema de la respuesta); el código lo verifica contra el catálogo',
+  autorizadoPor: 'Andres, orden en el chat, 04/12/2026 (reclamo de Silvana; método «el modelo extrae y el código verifica»)',
+}));
+const GUIONES_CON_MODELO = ['venta-completa-texto', 'envio-bajo-umbral-ubicacion', 'carrito-catalogo-web', 'cobro-cambiado-cierra', 'cobro-cambiado-servidor-no-cierra', 'qr-abierto-pide-envio', 'comprobante-por-corregir', 'comprobante-valido', 'comprobante-sin-cotejo', 'miniCRM', 'avisos', 'derivacion-por-motivo', 'baja', 'identidad', 'puerta', 'fallas', 'textos-del-pedido', 'qr-y-pedido', 'carrito-listo-largo'];
 export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
+  ...GUIONES_CON_MODELO.flatMap((g) => PRODUCTO_BUSCADO(g, 5)), ...PRODUCTO_BUSCADO('medios', 7),
+  ...RECLAMO_ENVIO('textos-del-pedido', 10),
   ...QR_PROMPT('envio-bajo-umbral-ubicacion', 4),
   ...QR_PROMPT('cobro-cambiado-cierra', 3), ...QR_PROMPT('cobro-cambiado-cierra', 4), ...QR_PROMPT('cobro-cambiado-cierra', 5),
   ...QR_PROMPT('cobro-cambiado-servidor-no-cierra', 3),
