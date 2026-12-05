@@ -42,7 +42,22 @@ const MAX_ID_REFERENCIA = 60;
 const TENANT_VALIDO = /^[a-z0-9][a-z0-9-]{2,59}$/;
 
 export interface EntregaWa {
-  tipo?: unknown; direccion?: unknown; ubicacion?: unknown;
+  tipo?: unknown; direccion?: unknown; ubicacion?: unknown; contacto?: unknown;
+}
+
+/**
+ * Quién recibe o retira el pedido (nombre y celular que el cliente dio para la entrega). Dato no confiable:
+ * el nombre pasa por `lineaLimpia`; el celular, tras quitar separadores (espacios, `+`, guion, paréntesis),
+ * debe ser solo dígitos, entre 8 y 15. Sin nada válido devuelve null. Nunca pasa por `registrar` ni `logger`.
+ */
+export function contactoLimpio(v: unknown): { nombre?: string; celular?: string } | null {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
+  const c = v as Record<string, unknown>;
+  const nombre = lineaLimpia(c['nombre'], MAX_NOMBRE);
+  const crudo = typeof c['celular'] === 'string' ? c['celular'].slice(0, 40).replace(/[\s+\-()]/g, '') : '';
+  const celular = /^\d{8,15}$/.test(crudo) ? crudo : '';
+  if (nombre === '' && celular === '') return null;
+  return { ...(nombre ? { nombre } : {}), ...(celular ? { celular } : {}) };
 }
 export type DocsCatalogo = Record<string, Record<string, unknown> | undefined>;
 
@@ -59,6 +74,8 @@ export interface PedidoWa {
   entrega: 'envio' | 'retiro';
   direccion?: string;
   ubicacion?: { lat: number; lng: number };
+  /** Nombre y celular de quien recibe o retira, saneados. Ausente si no llegó nada válido. */
+  contacto?: { nombre?: string; celular?: string };
   referenciaQr: string;
   descartados?: string[];
   totalServidorCentavos: number;
@@ -237,6 +254,7 @@ export function armarPedidoWa(
   const tipo: 'envio' | 'retiro' = e.tipo === 'envio' ? 'envio' : 'retiro';
   const direccion = tipo === 'envio' ? lineaLimpia(e.direccion, MAX_DIRECCION) : '';
   const ubicacion = ubicacionDeEntrega(e.ubicacion, tipo);
+  const contacto = contactoLimpio(e.contacto);
   const factura = facturacionLimpia(facturacion);
   const montoQrCent = centavos(montoQr);
   const digitos = typeof telefono === 'string' ? telefono.replace(/[^0-9]/g, '') : '';
@@ -254,6 +272,7 @@ export function armarPedidoWa(
       entrega: tipo,
       ...(direccion ? { direccion } : {}),
       ...(ubicacion ? { ubicacion } : {}),
+      ...(contacto ? { contacto } : {}),
       referenciaQr: typeof referencia === 'string' ? lineaLimpia(referencia, 150) : '',
       ...(descartados.length ? { descartados } : {}),
       totalServidorCentavos: totalCent,

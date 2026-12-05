@@ -99,7 +99,7 @@ export const CONFIG = {
     'm-imagen': ['../../src/core/medios/anuncio-por-titular.js', '../../src/core/medios/preparar-imagen.js'],
     'm-no-aceptado': ['../../src/core/medios/medio-no-aceptado.js'],
     // Módulo común de Pedidos: lo que el flujo reporta con `qr_enviado` para que el servidor cree el pedido `wa_<referencia>` (solo ids, cantidades y entrega; nunca precios).
-    'pedidos-qr': ['../../src/modulos/pedidos/qr-del-pedido.js'],
+    'pedidos-qr': ['../../src/modulos/pedidos/qr-del-pedido.js', '../../src/modulos/pedidos/contacto-del-pedido.js'],
     // La plantilla del aviso fuera de la ventana («código para las dos», común con Walisuma): `apPlantillaAviso`, `apParametrosConsulta`.
     'aviso-plantilla': ['../../src/modulos/pedidos/aviso-plantilla.js'],
     // Los nodos comunes neutros (zona venta-digital): se piden con `@@vd:<nodo>`.
