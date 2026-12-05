@@ -4,6 +4,7 @@ import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import {
   ALIAS_VALIDO, CORREO_VALIDO, neutralizar, neutralizarEncabezado,
 } from '../servicios/saneo.js';
+import { venceEnParaReclamo } from './venceHabil.js';
 
 /**
  * ===========================================================================
@@ -87,6 +88,19 @@ export const notificarReclamo = onDocumentCreated(
 
     const { tenantId, reclamoId } = evento.params;
     const db = getFirestore();
+
+    // VENCIMIENTO (P-07): lo fija el servidor, ANTES de cualquier salida anticipada de
+    // más abajo (un destino sin configurar no debe dejar el reclamo sin plazo). La
+    // idempotencia ante reintentos NO sale de leer `venceEn` (los datos del evento son la
+    // foto de la creación y nunca lo traen): sale de que `creadoEn` lo fija el servidor y el
+    // valor recalculado es el mismo, así que un reintento reescribe el mismo instante. El
+    // comercio no puede escribirlo: la lista cerrada de la regla de creación lo rechaza.
+    try {
+      const vence = venceEnParaReclamo(datos, Date.now());
+      if (vence !== null) await evento.data?.ref.update({ venceEn: Timestamp.fromMillis(vence) });
+    } catch {
+      console.error(`Reclamo ${tenantId}/${reclamoId}: no se pudo fijar el vencimiento.`);
+    }
 
     // DESTINO: de la configuración de plataforma, jamás del reclamo.
     const config = await db.doc('plataforma/notificaciones').get();

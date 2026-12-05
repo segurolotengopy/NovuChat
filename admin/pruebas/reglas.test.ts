@@ -1512,6 +1512,18 @@ describe('Reclamos', () => {
       { ...reclamo('u-admin-a'), correoNotificado: true }));
   });
 
+  it('venceEn lo escribe solo el servidor: el comercio no lo crea ni lo actualiza (P-07)', async () => {
+    const vence = new Date(Date.now() + 4 * 3_600_000);
+    // Ni propio ni ajeno, ni siquiera con el resto del reclamo válido.
+    await assertFails(setDoc(doc(adminA(), `tenants/${A}/reclamos/r8`),
+      { ...reclamo('u-admin-a'), venceEn: vence }));
+    await assertFails(setDoc(doc(operA(), `tenants/${A}/reclamos/r8`),
+      { ...reclamo('u-oper-a'), venceEn: vence }));
+    // Tampoco se puede fijar después, ni por el comercio ni por el propietario desde el navegador.
+    await assertFails(updateDoc(doc(adminA(), `tenants/${A}/reclamos/r1`), { venceEn: vence }));
+    await assertFails(updateDoc(doc(propietario(), `tenants/${A}/reclamos/r1`), { venceEn: vence }));
+  });
+
   it('no se puede reclamar en nombre de otra persona', async () => {
     await assertFails(setDoc(doc(adminA(), `tenants/${A}/reclamos/r6`), reclamo('u-oper-a')));
   });
