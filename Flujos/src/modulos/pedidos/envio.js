@@ -32,7 +32,7 @@ function pvHorarioTiendas(base) {
 // (2) preguntar si el comercio lo ofrece («¿hacen envíos a Cochabamba?», «¿tienen delivery?»); (3) preguntar si llega a un lugar («¿envían al interior?», «¿mandan a Oruro?», «¿se puede enviar a…?»).
 function pvPreguntaEnvio(n) {
   const t = String(n || '').replace(/\b(te|le|les|se|lo|la|los|las|me)\s+(envio|envios)\b/g, ' ').replace(/\b(envio|envios)\s+(el|la|los|las|mis|mi|un|una|tu|tus|ahora|abajo|ya)\b/g, ' ');
-  const envio = /\b(envio|envios|delivery|deliveri|flete|fletes|courier|encomienda|encomiendas|a domicilio|mand(ar|arl\w*|arme)|envi(ar|arl\w*|arme))\b/.test(t);
+  const envio = /\b(envio|envios|delivery|deliveri|flete|fletes|courier|encomienda|encomiendas|a domicilio|(mandar|enviar)(melos?|melas?|selos?|selas?|lo|la|los|las))\b/.test(t);
   const costo = /\b(cuanto|cuesta|cuestan|costo|costos|cobran|cobra|cobro|tarifa|tarifas|gratis|gratuito|gratuita|sin costo|tiene costo|tienen costo|desde que monto|desde cuanto|a partir de|minimo de compra|precio|precios|quien paga|lo pago yo|pago yo|aparte|incluido|incluida|incluye|incluyen)\b/.test(t);
   if (envio && costo) return true;
   if (/\b(hacen|realizan|ofrecen|manejan|tienen|cuentan con|hay|trabajan con)\s+(\w+\s+){0,2}(envios?|delivery|deliveri|flete|fletes|courier)\b/.test(t)) return true;
