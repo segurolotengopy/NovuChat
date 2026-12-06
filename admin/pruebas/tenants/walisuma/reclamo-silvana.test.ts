@@ -93,6 +93,67 @@ describe('(c) un producto que el catálogo no tiene pasa con recepción, en el m
       expect(cuerpo(t)).not.toMatch(/\bno\b/i);
     });
   }
+  // EN POSITIVO (05/12/2026; Andres: «Código + prompt»): el código quita las oraciones que niegan la disponibilidad (dato `redaccion.negacionesFueraDeCatalogo`); las pruebas son las de la barrera, no las del texto ya positivo.
+  const NEGADORAS = '\\bno\\b';
+  const fuera = (texto: string, f = '¿Tienen abrigos de alpaca?', producto = 'abrigos', base?: Record<string, unknown>) => hablar(crear({ panel: panel(), modeloDice: modelo(texto, { productoBuscado: producto }), ...(base ? { base } : {}) }), ANA, mTexto(f));
+  const RED = (extra: Record<string, unknown> = {}) => ({ redaccion: JSON.stringify({ maximo: 700, maxOraciones: 4, piezasQueParecenPago: ['billetera'], ...extra }) });
+  it('EN POSITIVO (caso real): «No disponemos de abrigos de alpaca. Tenemos chales y bufandas de baby alpaca.» sale sin la negación, con la frase, el botón y UN aviso', () => {
+    const t = fuera('No disponemos de abrigos de alpaca. Tenemos chales y bufandas de baby alpaca.');
+    expect(t.mensajes).toHaveLength(1);
+    expect(cuerpo(t)).not.toMatch(new RegExp(NEGADORAS, 'i'));
+    expect(cuerpo(t)).toMatch(/chales y bufandas/);
+    expect(cuerpo(t)).toMatch(/Nuestra encargada puede ayudarle a buscarlo/);
+    expect(conBoton(t)).toBe(true);
+    expect(t.avisos).toHaveLength(1);
+  });
+  for (const negacion of ['Lamentablemente no tenemos abrigos.', 'Por ahora no contamos con abrigos de alpaca.', 'Tampoco manejamos abrigos.', 'Ni abrigos ni ponchos por el momento.']) {
+    it(`EN POSITIVO: «${negacion}» se quita y queda la oferta`, () => {
+      const t = fuera(`${negacion} Tenemos chales y bufandas de baby alpaca.`);
+      expect(t.mensajes).toHaveLength(1);
+      expect(cuerpo(t)).not.toMatch(/\bno\b|lamentabl|tampoco|\bni\b/i);
+      expect(cuerpo(t)).toMatch(/chales y bufandas/);
+      expect(conBoton(t)).toBe(true);
+      expect(t.avisos).toHaveLength(1);
+    });
+  }
+  it('EN POSITIVO: si TODO el texto del modelo niega, sale el texto fijo positivo y la frase; un mensaje y UN aviso', () => {
+    const t = fuera('No disponemos de abrigos de alpaca. Lamentablemente tampoco de ponchos.');
+    expect(t.mensajes).toHaveLength(1);
+    expect(cuerpo(t)).not.toMatch(/\bno\b|lamentabl|tampoco/i);
+    expect(cuerpo(t)).toMatch(/Nuestra encargada puede ayudarle a buscarlo/);
+    expect(cuerpo(t).length).toBeGreaterThan(40);
+    expect(t.avisos).toHaveLength(1);
+  });
+  it('EN POSITIVO: la memoria de la charla guarda el texto sin la negación y sin la frase fija', () => {
+    let contenidos: { role: string; parts: { text: string }[] }[] = [];
+    const m = crear({ panel: panel(), modeloDice: (ll) => { contenidos = (ll.cuerpo as Record<string, unknown>)['contents'] as typeof contenidos; return modelo('No disponemos de abrigos de alpaca. Tenemos chales y bufandas de baby alpaca.', { productoBuscado: 'abrigos' }); } });
+    hablar(m, ANA, mTexto('¿Tienen abrigos de alpaca?'));
+    hablar(m, ANA, mTexto('gracias'));
+    const previa = contenidos.filter((c) => c.role === 'model').map((c) => c.parts[0]!.text).join(' ');
+    expect(previa).toMatch(/chales y bufandas/);
+    expect(previa).not.toMatch(/No disponemos/);
+    expect(previa).not.toMatch(/ayudarle a buscarlo/);
+  });
+  it('NEGADO: fuera del turno «fuera de catálogo», «Esta estola no pierde su forma» y «no olvide su talla» salen intactos', () => {
+    const t = hablar(crear({ panel: panel(), modeloDice: modelo('Con gusto. No olvide su talla, por favor. ¿Qué pieza le interesa?', { productoBuscado: '' }) }), ANA, mTexto('hola'));
+    expect(cuerpo(t)).toMatch(/No olvide su talla/);
+    const u = hablar(crear({ panel: panel(), modeloDice: modelo('Esta estola no pierde su forma. ¿Qué pieza le interesa?', { productoBuscado: 'estolas' }) }), ANA, mTexto('¿Tienen estolas?'));
+    expect(plan(u)).toBe('modelo');
+    expect(cuerpo(u)).toMatch(/no pierde su forma/);
+  });
+  it('NEGADO: sin el dato `negacionesFueraDeCatalogo`, el texto del modelo sale igual que hoy', () => {
+    const t = fuera('No disponemos de abrigos de alpaca. Tenemos chales y bufandas de baby alpaca.', '¿Tienen abrigos de alpaca?', 'abrigos', RED());
+    expect(cuerpo(t)).toMatch(/No disponemos de abrigos de alpaca\. Tenemos chales y bufandas/);
+    expect(conBoton(t)).toBe(true);
+  });
+  it('NEGADO: un dato mal formado (no es lista, o una expresión regular inválida) falla en voz alta', () => {
+    for (const malo of ['no', ['(sin cerrar']]) {
+      const m = crear({ panel: panel(), modeloDice: modelo('No disponemos de abrigos. Tenemos chales.', { productoBuscado: 'abrigos' }), base: RED({ negacionesFueraDeCatalogo: malo }) });
+      let fallo = false;
+      try { const t = hablar(m, ANA, mTexto('¿Tienen abrigos de alpaca?'), { toleraFallo: true }); fallo = !/chales/.test(cuerpo(t)) || t.registro.some((r) => /negacionesFueraDeCatalogo/.test(JSON.stringify(r))); } catch (e) { fallo = /negacionesFueraDeCatalogo/.test(String(e)); }
+      expect(fallo, JSON.stringify(malo)).toBe(true);
+    }
+  });
   it('el prompt y el esquema del modelo piden `productoBuscado` (el modelo extrae)', () => {
     const m = crear({ panel: panel(), modeloDice: extrae('') });
     const t = hablar(m, ANA, mTexto('¿tienen abrigos?'));
