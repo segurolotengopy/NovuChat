@@ -8,7 +8,9 @@
 // NO SE LLAMA AL MODELO: este nodo cuelga de la rama falsa de «¿Atención normal?».
 // La atencion sale de lo que devolvio la ingesta del entrante si lo trae, y si no, de
 // `configuracionFlujo`: `cnAtencion`.
-const FIJO = 'Gracias por su paciencia. Para atenderle mejor, una persona del equipo va a continuar esta conversación en breve.';
+const FIJO = cnCfg().tratamientoClave === 'usted'
+  ? 'Gracias por su paciencia. Para atenderle mejor, una persona del equipo va a continuar esta conversación en breve.'
+  : 'Gracias por tu paciencia. Para atenderte mejor, una persona del equipo va a continuar esta conversación en breve.';
 const cfg = cnCfg();
 const t = cnPrimero('Interpretar entrada') || {};
 const previo = cnPrimero('Reportar mensaje (entrante)');
@@ -26,7 +28,7 @@ return [{ json: {
   accion: 'uso_extendido',
   from: t.from,
   responder: estado === 'operador',
-  texto: estado === 'operador' ? (a.mensajeFijo || FIJO) : '',
+  texto: estado === 'operador' ? FIJO : '',
   transferir: aviso,
   motivo: estado === 'operador'
     ? 'uso extendido: ' + a.respuestas + ' respuestas del asistente en su ventana de 24 horas. El asistente dejó de responder con IA y le avisó que lo atiende una persona'
