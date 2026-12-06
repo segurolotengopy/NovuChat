@@ -184,7 +184,14 @@ function vdResolverModelo(c) {
   // Un tipo de producto que el catálogo no tiene (el modelo lo extrae en `productoBuscado`, el código lo verifica): el texto del modelo (en positivo, con sus alternativas) más la frase fija del comercio, el botón de recepción en el MISMO mensaje (0 mensajes agregados)
   // y UN aviso a recepción (motivo `fuera_de_catalogo`, con la guarda de 30 minutos de las consultas). La memoria de la charla guarda el texto SIN la frase.
   const fuera = vdFueraDeCatalogo(fvNorm(p.textoCliente), j.productoBuscado, c.vendibles);
-  if (fuera) { if (textoMemoria === undefined) textoMemoria = texto; texto = texto + '\n\n' + vdFrase('fueraDeCatalogo'); }
+  if (fuera) {
+    // En positivo: sin las oraciones que niegan la disponibilidad (dato del comercio); si no queda ninguna, el texto fijo positivo.
+    const conAnticipo = textoMemoria !== undefined; // con el QR abierto, `texto` lleva antepuesta la frase del cobro; el filtro mira solo la redacción del modelo
+    const positivo = vdSinNegacionDeDisponibilidad(conAnticipo ? textoMemoria : texto);
+    const textoFuera = positivo === '' ? vdTextoFijo('modeloSinRedaccion') : positivo;
+    texto = (conAnticipo ? vdTextoFijo('cobroSigueAbierto') + ' ' : '') + textoFuera + '\n\n' + vdFrase('fueraDeCatalogo');
+    textoMemoria = textoFuera;
+  }
   return Object.assign(base, fuera ? { recepcion: true, aviso: vdAvisoConsulta(c, 'fuera_de_catalogo') } : {}, textoMemoria === undefined ? {} : { textoMemoria: textoMemoria }, { tipo: 'modelo', texto: texto, sinRedaccion: sinRedaccion, resumen: cambio && lineas.length ? vcResumen(lineas) : '', politicaEnvio: politica ? VD_ENVIO.textoPoliticaEnvio(pvUmbralBs(c.base)) : '', ubicacionTiendas: tdPreguntaUbicacion(fvNorm(p.textoCliente)) ? VD_TIENDAS.textoUbicacion(c.base, p.textoCliente, f.entrega.ciudad) : '', notaFactura: p.notaFactura === 'pedir' || p.notaFactura === 'al_confirmar' ? p.notaFactura : '' });
 }
 // La decisión del turno. `c` viene de `vdContexto()` (+ `modeloResp` y `cancelo`, que completa cada nodo). Devuelve { tipo, ... } con `aviso` (o null) y, cuando cambia la ficha, `patch`.
