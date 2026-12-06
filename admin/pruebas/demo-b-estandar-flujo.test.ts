@@ -132,7 +132,7 @@ describe('(2) Responde el código: el agente NO corre, y se paga lo mismo (un me
     const w = crearDemoB(f);
     expect(leido(w.mundo.turno(texto('bebidas')))[0]).toMatch(/Bebidas/);
     const r = w.mundo.turno(texto('quiero ver si tienen pizzas'));
-    expect(leido(r)[0]).toMatch(/"pizzas" no figura en nuestro catálogo/);
+    expect(leido(r)[0]).toMatch(/Sobre "pizzas", esto es lo que ofrecemos/);
     expect(w.agente).toHaveLength(0);
   });
 
@@ -270,7 +270,7 @@ describe('(4) El agente y el código CONVIVEN: [ENVIAR_CATALOGO], la red de «no
       const r = w.mundo.turno(texto(pregunta));
       expect(r.salidas['Catálogo por código']?.[0]?.[0]?.['porCodigo']).toBe(false);
       expect(r.ejecutados.has('AI Agent NovuChat')).toBe(true);
-      expect(JSON.stringify(r.mensajes.map((m) => m.payload))).not.toContain('no figura');
+      expect(JSON.stringify(r.mensajes.map((m) => m.payload))).not.toContain('lo que ofrecemos');
     });
   }
 

@@ -103,10 +103,10 @@ describe('«no figura» solo para una pieza pedida como producto', () => {
   for (const frase of NO_FIGURA) {
     it(`«${frase}» sin respuestaLibre → «no figura» (sin modelo); con ella, la toma el modelo como en main`, () => {
       const sin = correr(QTACO, frase, false, 'otro');
-      expect(sin.mensajes[0]!.cuerpo, frase).toContain('no figura en nuestra carta');
+      expect(sin.mensajes[0]!.cuerpo, frase).toContain('es lo que ofrecemos');
       expect(sin.extraer).toBe(0);
       const con = correr(QTACO, frase, true, 'otro');
-      expect(con.mensajes[0]!.cuerpo, frase).not.toContain('no figura');
+      expect(con.mensajes[0]!.cuerpo, frase).not.toContain('lo que ofrecemos');
       expect(con.mensajes[0]!.cuerpo).toBe(RL['textoRechazo']);
     });
   }

@@ -117,7 +117,7 @@ function icCategoriasNombradas(palabras, cats) {
 //   categoria      nombra una o más categorías REALES (todas, en el orden del catálogo): se responden TODAS (estándar 2.4);
 //   listado        pide el catálogo en general (`icPideListado`): lista de categorías;
 //   sin_categoria  pregunta por algo que NO figura entre las categorías del catálogo (decisión de Andres, 28/11/2026). Lo único que se afirma es que
-//                  «"X" no figura en nuestro catálogo; estas son las categorías que tenemos»: SIEMPRE cierto, aunque X sea un servicio, un
+//                  «Sobre "X", esto es lo que ofrecemos: estas son las categorías que tenemos» (en positivo, 05/12): SIEMPRE cierto, aunque X sea un servicio, un
 //                  descuento o una marca. NUNCA «no tenemos X» ni «No encuentro eso». La frase la arma `icMensajeLista` con `opciones.faltan`
 //                  (cuerpo, lista de categorías y, con `opciones.enlace`, remisión al catálogo): el consumidor no la escribe;
 //   faltan         lo nombrado que no existe, cuando va junto con una categoría real («bicis y teles»);
@@ -165,17 +165,18 @@ function icRespaldo(vendibles, catIds, monto, limite) {
 function icParrafos(texto) {
   return typeof ctParrafos === 'function' ? ctParrafos(texto) : String(texto);
 }
-// El texto «"X" no figura en nuestro catálogo; estas son las categorías que tenemos.» (decisión de Andres, 28/11/2026). `faltan` es la lista de
-// `icIntencion`. Nunca «no tenemos X» ni «No encuentro eso».
+// El texto «Sobre "X", esto es lo que ofrecemos: estas son las categorías que tenemos.» (decisión de Andres, 28/11/2026; EN POSITIVO por botón
+// de Andres del 05/12/2026, regla del 01/12: sin «no»). `faltan` es la lista de `icIntencion`. Nunca «no tenemos X», «no figura» ni «No encuentro eso».
 function icTextoNoFigura(faltan) {
   var aviso = icAvisoNoFigura(faltan);
-  return aviso ? aviso.slice(0, -1) + '; estas son las categorías que tenemos.' : '';
+  return aviso ? aviso + ' estas son las categorías que tenemos.' : '';
 }
-// Palabras que NUNCA se citan de vuelta al cliente (una grosería no se repite): el aviso sale sin nombrar X («Eso no figura…»).
+// Palabras que NUNCA se citan de vuelta al cliente (una grosería no se repite): el aviso sale sin nombrar X («Esto es lo que ofrecemos:»).
 var IC_GROSERIAS = /^(mierdas?|putas?|putos?|puta madre|carajo|cojudos?|cojudas?|huevon\w*|pendej\w*|idiotas?|estupid\w*|imbecil\w*|malditos?|malditas?|vergas?|culos?|cabron\w*|chingar\w*|joder|jodid\w*|conchatumadre|hijo ?de ?puta|maricon\w*|basura|asquerosos?)$/;
-// «"X" no figura en nuestro catálogo.» (sin la remisión a las categorías). Se defiende sola, venga de quien venga: toma como máximo 3 elementos, los limpia
+// «Sobre "X", esto es lo que ofrecemos:» (sin la remisión a las categorías; lo que sigue es la lista o los productos). En positivo (Andres, 05/12/2026):
+// cita lo que pidió el cliente y muestra lo que hay, siempre cierto y sin tú ni usted. Se defiende sola, venga de quien venga: toma como máximo 3 elementos, los limpia
 // (minúsculas, con sus tildes, sin marcas de formato ni símbolos), descarta enlaces, citas de más de 3 palabras o de 40 letras y groserías, y si no
-// queda nada que citar dice «Eso no figura en nuestro catálogo.»
+// queda nada que citar dice «Esto es lo que ofrecemos:».
 function icAvisoNoFigura(faltan) {
   var crudos = (Array.isArray(faltan) ? faltan : []).slice(0, 3).filter(function (x) { return x !== undefined && x !== null && String(x).trim(); });
   if (!crudos.length) return '';
@@ -186,14 +187,14 @@ function icAvisoNoFigura(faltan) {
     if (icNormalizar(t).split(' ').some(function (w) { return IC_GROSERIAS.test(w); }) || IC_GROSERIAS.test(icNormalizar(t))) return;
     xs.push(t);
   });
-  if (!xs.length) return 'Eso no figura en nuestro catálogo.';
+  if (!xs.length) return 'Esto es lo que ofrecemos:';
   var cita = xs.map(function (x) { return '"' + x + '"'; });
   var nombrado = cita.length === 1 ? cita[0] : cita.slice(0, -1).join(', ') + ' y ' + cita[cita.length - 1];
-  return nombrado + (cita.length === 1 ? ' no figura' : ' no figuran') + ' en nuestro catálogo.';
+  return 'Sobre ' + nombrado + ', esto es lo que ofrecemos:';
 }
 // El mensaje de lista del catálogo. `opciones`: { catId, pag, enlace, faltan }. Sin `catId` y con varias categorías, la lista es de
 // categorías; con una sola categoría, o con `catId`, es de productos. Con `opciones.faltan` (lo no encontrado, de `icIntencion`) el mensaje es
-// SIEMPRE el de «no figura en nuestro catálogo» más la lista de categorías (aunque haya una sola). Devuelve null si no hay nada que mostrar (el
+// SIEMPRE el de «Sobre "X", esto es lo que ofrecemos:» más la lista de categorías (aunque haya una sola). Devuelve null si no hay nada que mostrar (el
 // llamador no inventa un producto): { payload, texto, respaldo, tipo:'list', filas, hayMas, pag }.
 // `texto` es el cuerpo de la lista; `respaldo` el mismo contenido en texto con viñetas.
 function icMensajeLista(vendibles, monto, opciones) {
