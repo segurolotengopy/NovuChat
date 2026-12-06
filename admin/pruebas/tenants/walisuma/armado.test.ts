@@ -189,7 +189,7 @@ describe('prohibición 7 y rutas de webhook', () => {
       expect((f.nodes as J[]).some((n) => String(n['type']).includes('whatsAppTrigger'))).toBe(false);
       expect(JSON.stringify(f)).not.toMatch(/subscriptions|subscribed_apps/i);
     }
-    const propios = [join(FLUJOS, '../src/modulos/venta-digital/texto-de-venta.js'), join(FLUJOS, '../src/modulos/venta-digital/piezas-de-venta.js'), join(CARPETA, 'src/nodos/armar-mensajes.js'), join(CARPETA, 'flujo.plantilla.json'), ...readdirSync(join(FLUJOS, '../src/modulos/venta-digital/nodos')).map((x) => join(FLUJOS, '../src/modulos/venta-digital/nodos', x))];
+    const propios = [join(FLUJOS, '../src/modulos/venta-digital/texto-de-venta.js'), join(FLUJOS, '../src/modulos/venta-digital/piezas-de-venta.js'), join(FLUJOS, '../src/modulos/venta-digital/nodos/armar-mensajes.js'), join(CARPETA, 'flujo.plantilla.json'), ...readdirSync(join(FLUJOS, '../src/modulos/venta-digital/nodos')).map((x) => join(FLUJOS, '../src/modulos/venta-digital/nodos', x))];
     for (const r of propios) expect(leer(r), r).not.toMatch(/subscriptions|subscribed_apps|whatsAppTrigger/i);
   });
   it('los 4 gemelos de core (nodos neutros que el flujo incluye desde core) tampoco mencionan `subscriptions`, `subscribed_apps` ni un WhatsApp Trigger; negado: sembrado en una copia temporal, falla', () => {
@@ -245,11 +245,11 @@ describe('lo incluido es byte a byte igual a su fuente', () => {
   });
   it('«Armar mensajes»: librerías + _comun + los constructores de mensajes comunes + su código', () => {
     const libs = LIBS.map(fuente);
-    const esperado = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/sin-agente/mensajes.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/core/texto/filtro-redaccion-opciones.js'), fuente('../src/core/conversacion/baja.js'), fuente('../clientes/walisuma/src/nodos/armar-mensajes.js')].join('\n\n') + '\n';
+    const esperado = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/sin-agente/mensajes.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/core/texto/filtro-redaccion-opciones.js'), fuente('../src/core/conversacion/baja.js'), fuente('../src/modulos/venta-digital/nodos/armar-mensajes.js')].join('\n\n') + '\n';
     expect(codigo(PRODUCCION, 'Armar mensajes')).toBe(esperado);
-    const avisos = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/core/texto/filtro-redaccion-opciones.js'), fuente('../src/modulos/pedidos/aviso-plantilla.js'), fuente('../clientes/walisuma/src/nodos/armar-avisos.js')].join('\n\n') + '\n';
+    const avisos = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/core/texto/filtro-redaccion-opciones.js'), fuente('../src/modulos/pedidos/aviso-plantilla.js'), fuente('../src/modulos/venta-digital/nodos/armar-avisos.js')].join('\n\n') + '\n';
     expect(codigo(PRODUCCION, 'Armar avisos')).toBe(avisos);
-    for (const [n, a] of [['Decidir turno', 'decidir-turno'], ['Interpretar lectura', 'interpretar-lectura']] as const) expect(codigo(PRODUCCION, n), n).toBe([...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), ...(n === 'Decidir turno' ? [fuente('../src/core/conversacion/baja.js'), fuente('../src/core/medios/anuncio-por-titular.js'), fuente('../src/modulos/pedidos/leer-imagen.js')] : []), fuente(n === 'Interpretar lectura' ? '../src/modulos/cobros/interpretar-lectura-de-venta.js' : `../clientes/walisuma/src/nodos/${a}.js`)].join('\n\n') + '\n');
+    for (const [n, a] of [['Decidir turno', 'decidir-turno'], ['Interpretar lectura', 'interpretar-lectura']] as const) expect(codigo(PRODUCCION, n), n).toBe([...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), ...(n === 'Decidir turno' ? [fuente('../src/core/conversacion/baja.js'), fuente('../src/core/medios/anuncio-por-titular.js'), fuente('../src/modulos/pedidos/leer-imagen.js')] : []), fuente(n === 'Interpretar lectura' ? '../src/modulos/cobros/interpretar-lectura-de-venta.js' : `../src/modulos/venta-digital/nodos/${a}.js`)].join('\n\n') + '\n');
   });
   it('«Guardar comprobante» es el de Antonio (commit 7188637c), tal cual: huella fijada del nodo entero', () => {
     // La plantilla lleva la credencial como `@@cred:ingesta`; el armado la sustituye por el nombre del dato. Se vuelve a la forma de la plantilla antes de la huella.

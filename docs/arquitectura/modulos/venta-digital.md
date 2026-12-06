@@ -262,6 +262,21 @@ Primera de tres partes de la Etapa 7 (7a librería, 7b nodos al módulo y cierre
 
 **0 cambios de conducta y 0 mensajes por conversación agregados o quitados.** Pasa por el agente `seguridad`, porque mueve el enmascarado de NIT/CI y la identidad. **No requiere etiqueta** (solo cambian flujos, datos, pruebas y documentación).
 
+### 7b: nodos al módulo y cierre (05/12/2026)
+
+Segunda de tres partes de la Etapa 7. Mudanza pura: lo que no está en esta lista no bloquea este PR (la plantilla base común es la 7c).
+
+**Meta cerrada.**
+1. `armar-avisos.js`, `armar-mensajes.js` y `decidir-turno.js` pasan (`git mv`) de `Flujos/clientes/walisuma/src/nodos/` a `Flujos/src/modulos/venta-digital/nodos/`. La lógica no cambia; solo los comentarios que nombraban al cliente o a otro comercio pasan a neutro.
+2. `Flujos/clientes/walisuma/src` deja de existir. En `docs/arquitectura/codigo-propio.json`, `walisuma` queda con `lineasMax: 0`, sin `declaracion` ni `autorizadoPor`, y sale de `EXCEPCIONES_DE_HECHO` (la lista cerrada pasa de diez a nueve).
+3. La marca `@@vd+<paquetes>:<nodo>` (antes `@@todo+<paquetes>:nodos/<nodo>.js`) la resuelve `construir-venta.mjs`: librerías, comunes, los paquetes pedidos y el nodo de `venta-digital/nodos/`, con el mismo orden y los mismos bytes. Un paquete sin declarar o un nodo que el módulo no trae lanza nombrando el nodo del flujo.
+4. Dato obligatorio `identidad: { saludoConIA: false }` en `config-base.json` (decisión D2 de Andres, 03/12/2026): el saludo de este módulo no dice «con IA». Con `true`, sin el dato o sin declararlo en `datosDelTenant`, el armado falla en voz alta (`verificarIdentidad`). El dato viaja a «Config base» como una asignación más, que ningún nodo lee.
+5. El armador valida `base.modelo` (falta o identificador inválido: falla en voz alta), además de la forma propia de cada comercio.
+6. Pruebas: `etapa-7.test.ts` (que `src` no existe, la guardia de `identidad` con su negada y el campo `noEs` de las escenas de campaña, que hoy tenía solo cobertura por comportamiento) y `construir-venta.test.ts` (la marca del nodo). Se ajustan las suites que leían rutas de `walisuma/src`.
+7. La paridad da 0 diferencias nuevas y `DIFERENCIAS_DECLARADAS` no cambia (`identidad` se suma a `CLAVES_DE_LA_ETAPA`). Solo cambian `walisuma.json` (75 nodos) y `walisuma.prueba.json` (69): la asignación `identidad` y comentarios de código; sin cambios de conducta. Casa Bermejo y `Flujos/src/core` no cambian.
+
+**0 cambios de conducta y 0 mensajes por conversación agregados o quitados.** No requiere etiqueta (solo cambian flujos, datos, pruebas y documentación). Los JSON no se publican con este PR: ver el atraso declarado en `docs/versiones-por-cliente.md`.
+
 ### Reclamo de Silvana: envío, producto fuera de catálogo y pedidos de catálogo (04/12/2026)
 
 Dos fallas reales que la batería con teléfono encontró sobre `ab49fa7f`; Silvana las reclamó y Andres ordenó arreglarlas. Lo que no está en esta lista no bloquea ese PR.

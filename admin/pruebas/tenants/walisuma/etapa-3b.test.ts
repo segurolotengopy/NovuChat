@@ -22,7 +22,8 @@ const DATOS = (): Record<string, string> => configBaseDeLosDatos();
 // `motor.js` (Etapa 6) es el motor del turno del módulo `venta-digital`: antes era parte de `lib/wl-venta.js`.
 // Desde la Etapa 7a (03/12/2026) `texto-de-venta.js` y `piezas-de-venta.js` (antes `lib/wl.js` y `lib/wl-venta.js`) también son del módulo.
 const DEL_MODULO = ['motor.js', 'texto-de-venta.js', 'piezas-de-venta.js'];
-const src = (f: string): string => readFileSync(DEL_MODULO.includes(f) ? `${RAIZ_REPO}/Flujos/src/modulos/venta-digital/${f}` : `${RAIZ_REPO}/Flujos/clientes/walisuma/src/${f}`, 'utf8');
+// Desde la Etapa 7b (05/12/2026) los tres nodos también viven en el módulo (`nodos/`).
+const src = (f: string): string => readFileSync(DEL_MODULO.includes(f) ? `${RAIZ_REPO}/Flujos/src/modulos/venta-digital/${f}` : `${RAIZ_REPO}/Flujos/src/modulos/venta-digital/${f}`, 'utf8');
 const sinComentarios = (c: string): string => c.split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '$1')).join('\n');
 
 type Fn = (...a: unknown[]) => unknown;

@@ -659,7 +659,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "@@todo+mensajes+filtro+baja:nodos/armar-mensajes.js"
+        "jsCode": "@@vd+mensajes+filtro+baja:armar-mensajes"
       },
       "id": "armar-mensajes",
       "name": "Armar mensajes",
@@ -726,7 +726,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "@@todo+baja+titular+leer-imagen:nodos/decidir-turno.js"
+        "jsCode": "@@vd+baja+titular+leer-imagen:decidir-turno"
       },
       "id": "decidir-turno",
       "name": "Decidir turno",
@@ -912,7 +912,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "@@todo+filtro+aviso-plantilla:nodos/armar-avisos.js"
+        "jsCode": "@@vd+filtro+aviso-plantilla:armar-avisos"
       },
       "notes": "El aviso al comercio (un destinatario designado): texto libre dentro de su ventana de 23,5 h; fuera de ella, la plantilla UTILITY `pedido_registrado` (4 variables). Sin plantilla APPROVED no sale nada y «Armar mensajes» le dice la verdad al cliente. Decide también si hay que cerrar el cobro abierto antes de emitir otro QR."
     },

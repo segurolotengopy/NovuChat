@@ -203,6 +203,28 @@ describe('cada dato del manifiesto cambia lo que dice', () => {
   });
 });
 
+describe('Etapa 7b: la marca `@@vd+<paquetes>:<nodo>` incluye un nodo de `venta-digital/nodos/`', () => {
+  const conMarca = (marca: string, paquetes: Record<string, string[]> = {}): M => ({ plantilla: { nodes: [nodo('Nodo del módulo', { parameters: { jsCode: marca } })], connections: {} }, paquetes, librerias: [], comun: [] });
+  const armarCon = (proyecto: M) => armador({ crm: null, enmascarado: null }).armar(proyecto, {}, { archivo: 'flujo.prueba.json' });
+  it('NEGADO: un paquete que el config no declara lanza y nombra el paquete y el nodo del flujo', () => {
+    expect(() => armarCon(conMarca('@@vd+inexistente:armar-avisos'))).toThrow(/flujo\.prueba\.json · Nodo del módulo: el config no declara el paquete «inexistente»/);
+  });
+  it('NEGADO: un nodo que el módulo no trae lanza y lo nombra', () => {
+    expect(() => armarCon(conMarca('@@vd+filtro:no-existe', { filtro: ['// x'] }))).toThrow(/el módulo no trae el nodo «no-existe»/);
+  });
+  it('NEGADO: una ruta con `..` o con mayúsculas no es una marca del módulo y nunca lee fuera de `nodos/`', () => {
+    for (const m of ['@@vd+filtro:../construir-venta', '@@vd+filtro:..%2Fmotor', '@@vd+filtro:Armar-Avisos']) {
+      expect(() => armarCon(conMarca(m, { filtro: ['// x'] })), m).toThrow();
+      try { armarCon(conMarca(m, { filtro: ['// x'] })); } catch (e) { expect(String((e as Error).message), m).not.toMatch(/el módulo no trae el nodo/); }
+    }
+  });
+  it('con paquete y nodo válidos, la marca se resuelve (el armado sigue hasta un error posterior que no es el de la marca)', () => {
+    let mensaje = '';
+    try { armarCon(conMarca('@@vd+filtro:armar-avisos', { filtro: ['// x'] })); } catch (e) { mensaje = String((e as Error).message); }
+    expect(mensaje).not.toMatch(/el config no declara el paquete|el módulo no trae el nodo|marca @@/);
+  });
+});
+
 describe('datos y publicación salen del manifiesto', () => {
   it('cargarDatos: el archivo válido pasa; sin una clave exigida, sin un campo obligatorio, con una credencial que no es marcador o con una forma mala, lanza nombrando el campo', () => {
     expect(() => armador({ crm: null }).cargarDatos(datosValidos())).not.toThrow();
