@@ -178,6 +178,15 @@ describe('lo escrito en la imagen manda sobre la escena (revisión, ronda 1)', (
       expect(cuerpo(turno(imagen({ descripcion: d })).t)).not.toMatch(/Individuales Tacana|Posavasos Tacana/);
     }
   });
+  it('NEGADO: «individual» como adjetivo, aun con una pista textil, no da la escena de los individuales Tacana (revisión del PR #1253)', () => {
+    for (const d of ['Porción individual de postre en un plato blanco con servilleta de tela', 'Cama individual con sábanas de tela beige', 'Funda de tela beige para cama individual',
+      'Bufanda beige con flecos en un empaque individual', 'Plato individual de sopa sobre un mantel textil', 'Sillón individual tapizado en tela beige']) {
+      expect(cuerpo(turno(imagen({ descripcion: d })).t), d).not.toMatch(/Individuales Tacana|Posavasos Tacana/);
+    }
+  });
+  it('«individuales de telas beige» (plural corto) también da la escena', () => {
+    expect(cuerpo(turno(imagen({ descripcion: 'Mesa con individuales de telas beige y platos blancos' })).t)).toMatch(/Individuales Tacana/);
+  });
   it('NEGADO: «aguayo» sigue excluido de la escena de los individuales Tacana', () => {
     expect(cuerpo(turno(imagen({ descripcion: 'individuales de aguayo de tela con flecos sobre una mesa' })).t)).not.toMatch(/Individuales Tacana|Posavasos Tacana/);
   });
