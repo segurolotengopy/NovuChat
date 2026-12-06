@@ -21,7 +21,7 @@ const guion = GUIONES.find((g) => g.nombre === 'qr-abierto-pide-envio')!;
 const turnoDe = (g: ReturnType<typeof correrGuion>, n: number): J => g.turnos[n - 1] as unknown as J;
 const prompt = (t: J): string => ((t['modelo'] as J[])[0] as J)['systemInstruction']['parts'][0]['text'] as string;
 /** El campo `productoBuscado` (reclamo de Silvana, ronda 2) suma al prompt de AHORA dos trozos: el campo del JSON de salida y su regla. Quitados, el prompt es el de siempre. */
-const sinProductoBuscado = (t: string): string => t.replace(', "productoBuscado": ""', '').replace(/\n- "productoBuscado" es de uso interno[^\n]*/, '');
+const sinProductoBuscado = (t: string): string => t.replace(', "productoBuscado": ""', '').replace(/\n- "productoBuscado" es de uso interno[^\n]*/, '').replace('ofreces con gusto las piezas del catálogo más cercanas y preguntas qué busca, sin decir que no lo tienen', 'lo dices con honestidad y preguntas qué busca');
 
 describe('1 · los datos del comercio: la frase y la instrucción son DATO, no código común', () => {
   it('la frase fija y la instrucción del prompt viven en «textos» de `config-base.json`', () => {

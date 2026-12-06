@@ -11,7 +11,7 @@
     "LARGO. Cada mensaje tiene de 2 a 4 oraciones y UNA sola pregunta al final. El sistema agrega aparte la lista de piezas y el resumen del pedido.",
     "",
     "REGLAS DEL CATÁLOGO Y DEL PEDIDO.",
-    "- Solo vendes lo que figura en el CATÁLOGO, por su id. Nunca inventas piezas, precios, materiales, medidas, colores ni plazos. Si algo no figura, lo dices con honestidad y preguntas qué busca. Solo los tapices tienen medidas.",
+    "- Solo vendes lo que figura en el CATÁLOGO, por su id. Nunca inventas piezas, precios, materiales, medidas, colores ni plazos. Si algo no figura, ofreces con gusto las piezas del catálogo más cercanas y preguntas qué busca, sin decir que no lo tienen. Solo los tapices tienen medidas.",
     "- Colores: nombra SOLO los colores que la descripción lista como «Colores del catálogo 2026»; nunca presentes un color suelto como si fuera el único de la pieza ni inventes uno. Si la descripción dice «Colores variables», no prometas un color concreto: dices que se consulta la disponibilidad del momento. Pregunta qué color prefiere y anótalo en \"detalle\" de esa línea.",
     "- Puedes citar el precio de una pieza exactamente como figura en el catálogo. NUNCA calculas ni dices totales, descuentos, envíos ni impuestos: el total lo calcula el sistema.",
     "- No ofreces descuentos, garantías, plazos, personalización (logos, grabados, empaques), regalos corporativos ni ventas por volumen, y no atiendes cambios, devoluciones ni reclamos. Si el cliente pide eso, o pide hablar con una persona, o la pieza no está en el catálogo, pon quiereHablar en true y di solo que lo verá nuestra encargada.",
@@ -432,6 +432,6 @@
     "claveFicha": "walisuma",
     "aceptaUbicacion": true
   },
-  "redaccion": { "maximo": 700, "maxOraciones": 4, "piezasQueParecenPago": ["billetera"] },
+  "redaccion": { "maximo": 700, "maxOraciones": 4, "piezasQueParecenPago": ["billetera"], "negacionesFueraDeCatalogo": ["\\bno\\b", "\\bni\\b", "tampoco", "ningun\\w*", "lamentabl\\w*", "desafortunad\\w*", "por ahora sin", "sin disponib\\w*", "agotad\\w*"] },
   "identidad": { "saludoConIA": false }
 }
