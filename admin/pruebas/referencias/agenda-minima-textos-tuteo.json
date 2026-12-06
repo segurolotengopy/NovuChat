@@ -1,0 +1,1882 @@
+{
+ "menu": {
+  "normal": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas»."
+   ],
+   "aOtros": []
+  }
+ },
+ "menu_pregunta_de_servicio": {
+  "normal": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "¿Para qué servicio es la cita? Elige una opción:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas».",
+    "¿Para qué servicio es la cita? Elige una opción:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "¿Para qué servicio es la cita? Elige una opción:\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas»."
+   ],
+   "aOtros": []
+  }
+ },
+ "identidad_con_menu": {
+  "normal": {
+   "aPaciente": [
+    "Soy la asistente virtual de Consultorio Ejemplo, una inteligencia artificial (IA). Puedo ayudarte a agendar, cancelar o mover una cita y responder dudas sencillas. ¿Seguimos?",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Soy la asistente virtual de Consultorio Ejemplo, una inteligencia artificial (IA). Puedo ayudarte a agendar, cancelar o mover una cita y responder dudas sencillas. ¿Seguimos?",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "Soy la asistente virtual de Consultorio Ejemplo, una inteligencia artificial (IA). Puedo ayudarte a agendar, cancelar o mover una cita y responder dudas sencillas. ¿Seguimos?\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas»."
+   ],
+   "aOtros": []
+  }
+ },
+ "identidad_con_boton": {
+  "normal": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "Soy la asistente virtual de Consultorio Ejemplo, una inteligencia artificial (IA). Puedo ayudarte a agendar, cancelar o mover una cita y responder dudas sencillas. ¿Seguimos? Si prefieres hablar con una persona del consultorio, toca el botón y le escribes directo.",
+    "Escribir a recepción"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas».",
+    "Soy la asistente virtual de Consultorio Ejemplo, una inteligencia artificial (IA). Puedo ayudarte a agendar, cancelar o mover una cita y responder dudas sencillas. ¿Seguimos? Si prefieres hablar con una persona del consultorio, toca el botón y le escribes directo.",
+    "Escribir a recepción",
+    "Soy la asistente virtual de Consultorio Ejemplo, una inteligencia artificial (IA). Puedo ayudarte a agendar, cancelar o mover una cita y responder dudas sencillas. ¿Seguimos? Si prefieres hablar con una persona del consultorio, toca el botón y le escribes directo.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": []
+  }
+ },
+ "identidad_sin_numero_de_recepcion": {
+  "normal": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "Soy la asistente virtual de Consultorio Ejemplo, una inteligencia artificial (IA). Puedo ayudarte a agendar, cancelar o mover una cita y responder dudas sencillas. ¿Seguimos?"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas».",
+    "Soy la asistente virtual de Consultorio Ejemplo, una inteligencia artificial (IA). Puedo ayudarte a agendar, cancelar o mover una cita y responder dudas sencillas. ¿Seguimos?"
+   ],
+   "aOtros": []
+  }
+ },
+ "respuesta_servicios": {
+  "normal": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "Atendemos pediatría y nutrición infantil."
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas».",
+    "Atendemos pediatría y nutrición infantil."
+   ],
+   "aOtros": []
+  }
+ },
+ "respuesta_servicios_sin_texto_configurado": {
+  "normal": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "En el consultorio del doctor Bellido atendemos pediatría, neonatología y nutrición infantil, acompañando a los papás en el crecimiento de sus hijos con seguridad y confianza 👶 ¿Te gustaría agendar una cita o necesitas información sobre alguno de estos servicios?"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas».",
+    "En el consultorio del doctor Bellido atendemos pediatría, neonatología y nutrición infantil, acompañando a los papás en el crecimiento de sus hijos con seguridad y confianza 👶 ¿Te gustaría agendar una cita o necesitas información sobre alguno de estos servicios?"
+   ],
+   "aOtros": []
+  }
+ },
+ "respuesta_costo_primer_mensaje": {
+  "normal": {
+   "aPaciente": [
+    "La consulta cuesta lo que indica la tarifa del consultorio.\n\n¿En qué más te ayudo?",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "La consulta cuesta lo que indica la tarifa del consultorio.\n\n¿En qué más te ayudo?",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "La consulta cuesta lo que indica la tarifa del consultorio.\n\n¿En qué más te ayudo?\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas»."
+   ],
+   "aOtros": []
+  }
+ },
+ "respuesta_direccion": {
+  "normal": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "Estamos en Calle Ejemplo 123, piso 1.\nMapa: https://maps.app.goo.gl/ejemplo123"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas».",
+    "Estamos en Calle Ejemplo 123, piso 1.\nMapa: https://maps.app.goo.gl/ejemplo123"
+   ],
+   "aOtros": []
+  }
+ },
+ "respuesta_horario_por_dia": {
+  "normal": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "Nuestro horario de atención:\nlunes: 11:00 a 18:00\nmartes: 11:00 a 18:00\nmiércoles: 11:00 a 18:00\njueves: 14:00 a 18:00\nviernes: 11:00 a 18:00\nsábado: 09:00 a 12:00\ndomingo: cerrado"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas».",
+    "Nuestro horario de atención:\nlunes: 11:00 a 18:00\nmartes: 11:00 a 18:00\nmiércoles: 11:00 a 18:00\njueves: 14:00 a 18:00\nviernes: 11:00 a 18:00\nsábado: 09:00 a 12:00\ndomingo: cerrado"
+   ],
+   "aOtros": []
+  }
+ },
+ "oferta_texto_fijo_por_hora_inventada": {
+  "normal": {
+   "aPaciente": [
+    "Estos son los horarios más cercanos para control del niño sano:\n• jueves 8 de octubre a las 14:00\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n\nToca el horario que prefieras.",
+    "Jue 14:00",
+    "Jue 14:30",
+    "Jue 15:00"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Estos son los horarios más cercanos para control del niño sano:\n• jueves 8 de octubre a las 14:00\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n\nToca el horario que prefieras.",
+    "Jue 14:00",
+    "Jue 14:30",
+    "Jue 15:00",
+    "Estos son los horarios más cercanos para control del niño sano:\n• jueves 8 de octubre a las 14:00\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n\nToca el horario que prefieras.\n\n• Jue 14:00\n• Jue 14:30\n• Jue 15:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": []
+  }
+ },
+ "oferta_dia_lleno": {
+  "normal": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "Ese día ya no queda espacio. Los horarios más cercanos son:\n• viernes 9 de octubre a las 12:00\n• viernes 9 de octubre a las 12:30\n• viernes 9 de octubre a las 13:00\n\nToca el horario que prefieras.",
+    "Vie 12:00",
+    "Vie 12:30",
+    "Vie 13:00"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas».",
+    "Ese día ya no queda espacio. Los horarios más cercanos son:\n• viernes 9 de octubre a las 12:00\n• viernes 9 de octubre a las 12:30\n• viernes 9 de octubre a las 13:00\n\nToca el horario que prefieras.",
+    "Vie 12:00",
+    "Vie 12:30",
+    "Vie 13:00",
+    "Ese día ya no queda espacio. Los horarios más cercanos son:\n• viernes 9 de octubre a las 12:00\n• viernes 9 de octubre a las 12:30\n• viernes 9 de octubre a las 13:00\n\nToca el horario que prefieras.\n\n• Vie 12:00\n• Vie 12:30\n• Vie 13:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": []
+  }
+ },
+ "oferta_franja_llena": {
+  "normal": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "Ese día ya no queda espacio. Los horarios más cercanos son:\n• viernes 9 de octubre a las 11:00\n• viernes 9 de octubre a las 11:30\n\nToca el horario que prefieras.",
+    "Vie 11:00",
+    "Vie 11:30"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas».",
+    "Ese día ya no queda espacio. Los horarios más cercanos son:\n• viernes 9 de octubre a las 11:00\n• viernes 9 de octubre a las 11:30\n\nToca el horario que prefieras.",
+    "Vie 11:00",
+    "Vie 11:30",
+    "Ese día ya no queda espacio. Los horarios más cercanos son:\n• viernes 9 de octubre a las 11:00\n• viernes 9 de octubre a las 11:30\n\nToca el horario que prefieras.\n\n• Vie 11:00\n• Vie 11:30\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": []
+  }
+ },
+ "oferta_dia_cerrado": {
+  "normal": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "Ese día no atendemos. Los horarios más cercanos son:\n• lunes 12 de octubre a las 11:00\n• lunes 12 de octubre a las 11:30\n• lunes 12 de octubre a las 12:00\n\nToca el horario que prefieras.",
+    "Lun 11:00",
+    "Lun 11:30",
+    "Lun 12:00"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas».",
+    "Ese día no atendemos. Los horarios más cercanos son:\n• lunes 12 de octubre a las 11:00\n• lunes 12 de octubre a las 11:30\n• lunes 12 de octubre a las 12:00\n\nToca el horario que prefieras.",
+    "Lun 11:00",
+    "Lun 11:30",
+    "Lun 12:00",
+    "Ese día no atendemos. Los horarios más cercanos son:\n• lunes 12 de octubre a las 11:00\n• lunes 12 de octubre a las 11:30\n• lunes 12 de octubre a las 12:00\n\nToca el horario que prefieras.\n\n• Lun 11:00\n• Lun 11:30\n• Lun 12:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": []
+  }
+ },
+ "oferta_fecha_pasada": {
+  "normal": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "Esa fecha ya pasó. Estos son los próximos horarios disponibles:\n• martes 6 de octubre a las 11:00\n• martes 6 de octubre a las 11:30\n• martes 6 de octubre a las 12:00\n\nToca el horario que prefieras.",
+    "Mar 11:00",
+    "Mar 11:30",
+    "Mar 12:00"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas».",
+    "Esa fecha ya pasó. Estos son los próximos horarios disponibles:\n• martes 6 de octubre a las 11:00\n• martes 6 de octubre a las 11:30\n• martes 6 de octubre a las 12:00\n\nToca el horario que prefieras.",
+    "Mar 11:00",
+    "Mar 11:30",
+    "Mar 12:00",
+    "Esa fecha ya pasó. Estos son los próximos horarios disponibles:\n• martes 6 de octubre a las 11:00\n• martes 6 de octubre a las 11:30\n• martes 6 de octubre a las 12:00\n\nToca el horario que prefieras.\n\n• Mar 11:00\n• Mar 11:30\n• Mar 12:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": []
+  }
+ },
+ "oferta_hora_ocupada": {
+  "normal": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "A esa hora no está disponible. Las más cercanas son:\n• viernes 9 de octubre a las 15:00\n• viernes 9 de octubre a las 15:30\n• viernes 9 de octubre a las 16:30\n\nToca el horario que prefieras.",
+    "Vie 15:00",
+    "Vie 15:30",
+    "Vie 16:30"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas».",
+    "A esa hora no está disponible. Las más cercanas son:\n• viernes 9 de octubre a las 15:00\n• viernes 9 de octubre a las 15:30\n• viernes 9 de octubre a las 16:30\n\nToca el horario que prefieras.",
+    "Vie 15:00",
+    "Vie 15:30",
+    "Vie 16:30",
+    "A esa hora no está disponible. Las más cercanas son:\n• viernes 9 de octubre a las 15:00\n• viernes 9 de octubre a las 15:30\n• viernes 9 de octubre a las 16:30\n\nToca el horario que prefieras.\n\n• Vie 15:00\n• Vie 15:30\n• Vie 16:30\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": []
+  }
+ },
+ "oferta_hora_propia": {
+  "normal": {
+   "aPaciente": [
+    "Tu cita actual es el jueves 8 de octubre a las 14:00. Elige la nueva hora y la cambio: la actual se mantiene hasta que la nueva quede confirmada.\n\nEstos son los horarios más cercanos para control del niño sano:\n• martes 6 de octubre a las 11:00\n• martes 6 de octubre a las 11:30\n• martes 6 de octubre a las 12:00\n\nToca el horario que prefieras.",
+    "Mar 11:00",
+    "Mar 11:30",
+    "Mar 12:00",
+    "Tu cita actual es el jueves 8 de octubre a las 14:00. Elige la nueva hora y la cambio: la actual se mantiene hasta que la nueva quede confirmada.\n\nEsa hora ya es la de tu cita actual. Estas son otras opciones:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.",
+    "Jue 14:30",
+    "Jue 15:00",
+    "Jue 15:30"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Tu cita actual es el jueves 8 de octubre a las 14:00. Elige la nueva hora y la cambio: la actual se mantiene hasta que la nueva quede confirmada.\n\nEstos son los horarios más cercanos para control del niño sano:\n• martes 6 de octubre a las 11:00\n• martes 6 de octubre a las 11:30\n• martes 6 de octubre a las 12:00\n\nToca el horario que prefieras.",
+    "Mar 11:00",
+    "Mar 11:30",
+    "Mar 12:00",
+    "Tu cita actual es el jueves 8 de octubre a las 14:00. Elige la nueva hora y la cambio: la actual se mantiene hasta que la nueva quede confirmada.\n\nEstos son los horarios más cercanos para control del niño sano:\n• martes 6 de octubre a las 11:00\n• martes 6 de octubre a las 11:30\n• martes 6 de octubre a las 12:00\n\nToca el horario que prefieras.\n\n• Mar 11:00\n• Mar 11:30\n• Mar 12:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa.",
+    "Tu cita actual es el jueves 8 de octubre a las 14:00. Elige la nueva hora y la cambio: la actual se mantiene hasta que la nueva quede confirmada.\n\nEsa hora ya es la de tu cita actual. Estas son otras opciones:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.",
+    "Jue 14:30",
+    "Jue 15:00",
+    "Jue 15:30",
+    "Tu cita actual es el jueves 8 de octubre a las 14:00. Elige la nueva hora y la cambio: la actual se mantiene hasta que la nueva quede confirmada.\n\nEsa hora ya es la de tu cita actual. Estas son otras opciones:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.\n\n• Jue 14:30\n• Jue 15:00\n• Jue 15:30\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": []
+  }
+ },
+ "oferta_hueco_perdido": {
+  "normal": {
+   "aPaciente": [
+    "Ese horario ya no está disponible. Estos son los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.",
+    "Jue 14:30",
+    "Jue 15:00",
+    "Jue 15:30"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Ese horario ya no está disponible. Estos son los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.",
+    "Jue 14:30",
+    "Jue 15:00",
+    "Jue 15:30",
+    "Ese horario ya no está disponible. Estos son los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.\n\n• Jue 14:30\n• Jue 15:00\n• Jue 15:30\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": []
+  }
+ },
+ "oferta_sin_dos_seguidos": {
+  "normal": {
+   "aPaciente": [
+    "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
+    "Para los dos hermanos necesito dos horarios seguidos de 30 minutos, y ese ya no los tiene. Estos sí:\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n• jueves 8 de octubre a las 16:00\n\nToca el horario que prefieras.",
+    "Jue 15:00",
+    "Jue 15:30",
+    "Jue 16:00"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
+    "Para los dos hermanos necesito dos horarios seguidos de 30 minutos, y ese ya no los tiene. Estos sí:\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n• jueves 8 de octubre a las 16:00\n\nToca el horario que prefieras.",
+    "Jue 15:00",
+    "Jue 15:30",
+    "Jue 16:00",
+    "Para los dos hermanos necesito dos horarios seguidos de 30 minutos, y ese ya no los tiene. Estos sí:\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n• jueves 8 de octubre a las 16:00\n\nToca el horario que prefieras.\n\n• Jue 15:00\n• Jue 15:30\n• Jue 16:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": []
+  }
+ },
+ "oferta_fuera_de_rango": {
+  "normal": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "Solo agendamos con hasta 60 días de anticipación. ¿Para qué otra fecha te sirve?"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas».",
+    "Solo agendamos con hasta 60 días de anticipación. ¿Para qué otra fecha te sirve?"
+   ],
+   "aOtros": []
+  }
+ },
+ "oferta_mover_con_cita_actual": {
+  "normal": {
+   "aPaciente": [
+    "Tu cita actual es el jueves 8 de octubre a las 14:00. Elige la nueva hora y la cambio: la actual se mantiene hasta que la nueva quede confirmada.\n\nEstos son los horarios más cercanos para control del niño sano:\n• martes 6 de octubre a las 11:00\n• martes 6 de octubre a las 11:30\n• martes 6 de octubre a las 12:00\n\nToca el horario que prefieras.",
+    "Mar 11:00",
+    "Mar 11:30",
+    "Mar 12:00"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Tu cita actual es el jueves 8 de octubre a las 14:00. Elige la nueva hora y la cambio: la actual se mantiene hasta que la nueva quede confirmada.\n\nEstos son los horarios más cercanos para control del niño sano:\n• martes 6 de octubre a las 11:00\n• martes 6 de octubre a las 11:30\n• martes 6 de octubre a las 12:00\n\nToca el horario que prefieras.",
+    "Mar 11:00",
+    "Mar 11:30",
+    "Mar 12:00",
+    "Tu cita actual es el jueves 8 de octubre a las 14:00. Elige la nueva hora y la cambio: la actual se mantiene hasta que la nueva quede confirmada.\n\nEstos son los horarios más cercanos para control del niño sano:\n• martes 6 de octubre a las 11:00\n• martes 6 de octubre a las 11:30\n• martes 6 de octubre a las 12:00\n\nToca el horario que prefieras.\n\n• Mar 11:00\n• Mar 11:30\n• Mar 12:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": []
+  }
+ },
+ "pedir_tocar_un_horario": {
+  "normal": {
+   "aPaciente": [
+    "Para agendar toca uno de los horarios de abajo; escribir «sí» o «ya» no alcanza. Si ninguno te sirve, dime qué día y a qué hora prefieres.",
+    "Jue 14:00",
+    "Jue 14:30",
+    "Jue 15:00"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Para agendar toca uno de los horarios de abajo; escribir «sí» o «ya» no alcanza. Si ninguno te sirve, dime qué día y a qué hora prefieres.",
+    "Jue 14:00",
+    "Jue 14:30",
+    "Jue 15:00",
+    "Para agendar toca uno de los horarios de abajo; escribir «sí» o «ya» no alcanza. Si ninguno te sirve, dime qué día y a qué hora prefieres.\n\n• Jue 14:00\n• Jue 14:30\n• Jue 15:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": []
+  }
+ },
+ "tres_rechazos_seguidos": {
+  "normal": {
+   "aPaciente": [
+    "Estos son los horarios más cercanos para control del niño sano:\n• jueves 8 de octubre a las 14:00\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n\nToca el horario que prefieras.",
+    "Jue 14:00",
+    "Jue 14:30",
+    "Jue 15:00",
+    "Estos son los horarios más cercanos para control del niño sano:\n• martes 6 de octubre a las 11:00\n• martes 6 de octubre a las 11:30\n• martes 6 de octubre a las 12:00\n\nToca el horario que prefieras.",
+    "Mar 11:00",
+    "Mar 11:30",
+    "Mar 12:00",
+    "Estos son los horarios más cercanos para control del niño sano:\n• martes 6 de octubre a las 12:30\n• martes 6 de octubre a las 13:00\n• martes 6 de octubre a las 13:30\n\nToca el horario que prefieras.",
+    "Mar 12:30",
+    "Mar 13:00",
+    "Mar 13:30",
+    "Disculpa que ninguno de los horarios te sirva. Para buscar otra opción, escríbele directo a recepción tocando el botón.",
+    "Escribir a recepción"
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | el paciente rechazó tres ofertas seguidas de horarios"
+   ]
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Estos son los horarios más cercanos para control del niño sano:\n• jueves 8 de octubre a las 14:00\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n\nToca el horario que prefieras.",
+    "Jue 14:00",
+    "Jue 14:30",
+    "Jue 15:00",
+    "Estos son los horarios más cercanos para control del niño sano:\n• jueves 8 de octubre a las 14:00\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n\nToca el horario que prefieras.\n\n• Jue 14:00\n• Jue 14:30\n• Jue 15:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa.",
+    "Estos son los horarios más cercanos para control del niño sano:\n• martes 6 de octubre a las 11:00\n• martes 6 de octubre a las 11:30\n• martes 6 de octubre a las 12:00\n\nToca el horario que prefieras.",
+    "Mar 11:00",
+    "Mar 11:30",
+    "Mar 12:00",
+    "Estos son los horarios más cercanos para control del niño sano:\n• martes 6 de octubre a las 11:00\n• martes 6 de octubre a las 11:30\n• martes 6 de octubre a las 12:00\n\nToca el horario que prefieras.\n\n• Mar 11:00\n• Mar 11:30\n• Mar 12:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa.",
+    "Estos son los horarios más cercanos para control del niño sano:\n• martes 6 de octubre a las 12:30\n• martes 6 de octubre a las 13:00\n• martes 6 de octubre a las 13:30\n\nToca el horario que prefieras.",
+    "Mar 12:30",
+    "Mar 13:00",
+    "Mar 13:30",
+    "Estos son los horarios más cercanos para control del niño sano:\n• martes 6 de octubre a las 12:30\n• martes 6 de octubre a las 13:00\n• martes 6 de octubre a las 13:30\n\nToca el horario que prefieras.\n\n• Mar 12:30\n• Mar 13:00\n• Mar 13:30\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa.",
+    "Disculpa que ninguno de los horarios te sirva. Para buscar otra opción, escríbele directo a recepción tocando el botón.",
+    "Escribir a recepción",
+    "Disculpa que ninguno de los horarios te sirva. Para buscar otra opción, escríbele directo a recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | el paciente rechazó tres ofertas seguidas de horarios"
+   ]
+  }
+ },
+ "pedir_nombre": {
+  "normal": {
+   "aPaciente": [
+    "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres."
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres."
+   ],
+   "aOtros": []
+  }
+ },
+ "pedir_nombre_sin_apellido": {
+  "normal": {
+   "aPaciente": [
+    "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
+    "Necesito el nombre y el apellido para dejar la cita. ¿Cómo se llama el niño o la niña, con sus apellidos?"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
+    "Necesito el nombre y el apellido para dejar la cita. ¿Cómo se llama el niño o la niña, con sus apellidos?"
+   ],
+   "aOtros": []
+  }
+ },
+ "pedir_nombre_de_los_dos": {
+  "normal": {
+   "aPaciente": [
+    "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
+    "Escribe el nombre completo de los dos niños, con sus apellidos."
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
+    "Escribe el nombre completo de los dos niños, con sus apellidos."
+   ],
+   "aOtros": []
+  }
+ },
+ "crear_una_cita": {
+  "normal": {
+   "aPaciente": [
+    "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
+    "✅ Listo, quedó agendada la cita de Pérez Gómez, Ana (control del niño sano): jueves 8 de octubre a las 14:00.\n\nTe esperamos en Calle Ejemplo 123, piso 1.\nMapa: https://maps.app.goo.gl/ejemplo123\n\nRecuerda que hay 10 minutos de tolerancia: pasado ese tiempo, el doctor puede reprogramar tu cita.\n\nGracias por escribirnos.",
+    "Antes de despedirme, te invito a seguir los consejos del Dr. Andres sobre lactancia, nutrición y crianza en sus redes:\n📸 Instagram: https://www.instagram.com/pediatraandresbellido/\n🎥 YouTube: https://www.youtube.com/@Pap%C3%A1yPediatra\n📱 TikTok: https://www.tiktok.com/@andresbellidopediatra\n📘 Facebook: https://www.facebook.com/andresbellidopediatra\n¡Que tengas un día maravilloso! 🌈👶"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
+    "✅ Listo, quedó agendada la cita de Pérez Gómez, Ana (control del niño sano): jueves 8 de octubre a las 14:00.\n\nTe esperamos en Calle Ejemplo 123, piso 1.\nMapa: https://maps.app.goo.gl/ejemplo123\n\nRecuerda que hay 10 minutos de tolerancia: pasado ese tiempo, el doctor puede reprogramar tu cita.\n\nGracias por escribirnos.",
+    "Antes de despedirme, te invito a seguir los consejos del Dr. Andres sobre lactancia, nutrición y crianza en sus redes:\n📸 Instagram: https://www.instagram.com/pediatraandresbellido/\n🎥 YouTube: https://www.youtube.com/@Pap%C3%A1yPediatra\n📱 TikTok: https://www.tiktok.com/@andresbellidopediatra\n📘 Facebook: https://www.facebook.com/andresbellidopediatra\n¡Que tengas un día maravilloso! 🌈👶"
+   ],
+   "aOtros": []
+  }
+ },
+ "crear_dos_citas": {
+  "normal": {
+   "aPaciente": [
+    "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
+    "✅ Listo, quedaron agendadas las citas de Pérez Gómez, Ana (jueves 8 de octubre a las 14:00) y Pérez Gómez, Luis (14:30) (control del niño sano).\n\nTe esperamos en Calle Ejemplo 123, piso 1.\nMapa: https://maps.app.goo.gl/ejemplo123\n\nRecuerda que hay 10 minutos de tolerancia: pasado ese tiempo, el doctor puede reprogramar tu cita.\n\nGracias por escribirnos.",
+    "Antes de despedirme, te invito a seguir los consejos del Dr. Andres sobre lactancia, nutrición y crianza en sus redes:\n📸 Instagram: https://www.instagram.com/pediatraandresbellido/\n🎥 YouTube: https://www.youtube.com/@Pap%C3%A1yPediatra\n📱 TikTok: https://www.tiktok.com/@andresbellidopediatra\n📘 Facebook: https://www.facebook.com/andresbellidopediatra\n¡Que tengas un día maravilloso! 🌈👶"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
+    "✅ Listo, quedaron agendadas las citas de Pérez Gómez, Ana (jueves 8 de octubre a las 14:00) y Pérez Gómez, Luis (14:30) (control del niño sano).\n\nTe esperamos en Calle Ejemplo 123, piso 1.\nMapa: https://maps.app.goo.gl/ejemplo123\n\nRecuerda que hay 10 minutos de tolerancia: pasado ese tiempo, el doctor puede reprogramar tu cita.\n\nGracias por escribirnos.",
+    "Antes de despedirme, te invito a seguir los consejos del Dr. Andres sobre lactancia, nutrición y crianza en sus redes:\n📸 Instagram: https://www.instagram.com/pediatraandresbellido/\n🎥 YouTube: https://www.youtube.com/@Pap%C3%A1yPediatra\n📱 TikTok: https://www.tiktok.com/@andresbellidopediatra\n📘 Facebook: https://www.facebook.com/andresbellidopediatra\n¡Que tengas un día maravilloso! 🌈👶"
+   ],
+   "aOtros": []
+  }
+ },
+ "reagendar": {
+  "normal": {
+   "aPaciente": [
+    "Tu cita actual es el jueves 8 de octubre a las 14:00. Elige la nueva hora y la cambio: la actual se mantiene hasta que la nueva quede confirmada.\n\nEstos son los horarios más cercanos para control del niño sano:\n• martes 6 de octubre a las 11:00\n• martes 6 de octubre a las 11:30\n• martes 6 de octubre a las 12:00\n\nToca el horario que prefieras.",
+    "Mar 11:00",
+    "Mar 11:30",
+    "Mar 12:00",
+    "✅ Listo, quedó agendada la cita de Pérez Gómez, Ana (control del niño sano): viernes 9 de octubre a las 11:00.\n\nTe esperamos en Calle Ejemplo 123, piso 1.\nMapa: https://maps.app.goo.gl/ejemplo123\n\nRecuerda que hay 10 minutos de tolerancia: pasado ese tiempo, el doctor puede reprogramar tu cita.\n\nGracias por escribirnos.",
+    "Antes de despedirme, te invito a seguir los consejos del Dr. Andres sobre lactancia, nutrición y crianza en sus redes:\n📸 Instagram: https://www.instagram.com/pediatraandresbellido/\n🎥 YouTube: https://www.youtube.com/@Pap%C3%A1yPediatra\n📱 TikTok: https://www.tiktok.com/@andresbellidopediatra\n📘 Facebook: https://www.facebook.com/andresbellidopediatra\n¡Que tengas un día maravilloso! 🌈👶"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Tu cita actual es el jueves 8 de octubre a las 14:00. Elige la nueva hora y la cambio: la actual se mantiene hasta que la nueva quede confirmada.\n\nEstos son los horarios más cercanos para control del niño sano:\n• martes 6 de octubre a las 11:00\n• martes 6 de octubre a las 11:30\n• martes 6 de octubre a las 12:00\n\nToca el horario que prefieras.",
+    "Mar 11:00",
+    "Mar 11:30",
+    "Mar 12:00",
+    "Tu cita actual es el jueves 8 de octubre a las 14:00. Elige la nueva hora y la cambio: la actual se mantiene hasta que la nueva quede confirmada.\n\nEstos son los horarios más cercanos para control del niño sano:\n• martes 6 de octubre a las 11:00\n• martes 6 de octubre a las 11:30\n• martes 6 de octubre a las 12:00\n\nToca el horario que prefieras.\n\n• Mar 11:00\n• Mar 11:30\n• Mar 12:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa.",
+    "✅ Listo, quedó agendada la cita de Pérez Gómez, Ana (control del niño sano): viernes 9 de octubre a las 11:00.\n\nTe esperamos en Calle Ejemplo 123, piso 1.\nMapa: https://maps.app.goo.gl/ejemplo123\n\nRecuerda que hay 10 minutos de tolerancia: pasado ese tiempo, el doctor puede reprogramar tu cita.\n\nGracias por escribirnos.",
+    "Antes de despedirme, te invito a seguir los consejos del Dr. Andres sobre lactancia, nutrición y crianza en sus redes:\n📸 Instagram: https://www.instagram.com/pediatraandresbellido/\n🎥 YouTube: https://www.youtube.com/@Pap%C3%A1yPediatra\n📱 TikTok: https://www.tiktok.com/@andresbellidopediatra\n📘 Facebook: https://www.facebook.com/andresbellidopediatra\n¡Que tengas un día maravilloso! 🌈👶"
+   ],
+   "aOtros": []
+  }
+ },
+ "reagendar_sin_poder_borrar_la_anterior": {
+  "normal": {
+   "aPaciente": [
+    "Tu cita actual es el jueves 8 de octubre a las 14:00. Elige la nueva hora y la cambio: la actual se mantiene hasta que la nueva quede confirmada.\n\nEstos son los horarios más cercanos para control del niño sano:\n• martes 6 de octubre a las 11:00\n• martes 6 de octubre a las 11:30\n• martes 6 de octubre a las 12:00\n\nToca el horario que prefieras.",
+    "Mar 11:00",
+    "Mar 11:30",
+    "Mar 12:00",
+    "✅ Listo, quedó agendada la cita de Pérez Gómez, Ana (control del niño sano): viernes 9 de octubre a las 11:00.\n\nTe esperamos en Calle Ejemplo 123, piso 1.\nMapa: https://maps.app.goo.gl/ejemplo123\n\nRecuerda que hay 10 minutos de tolerancia: pasado ese tiempo, el doctor puede reprogramar tu cita.\n\nGracias por escribirnos.\n\nNo pude cancelar tu cita anterior: escríbele directo a recepción para que la anulen.",
+    "Escribir a recepción"
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | reagendó y no se pudo borrar la cita anterior: quedan dos citas de este paciente"
+   ]
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Tu cita actual es el jueves 8 de octubre a las 14:00. Elige la nueva hora y la cambio: la actual se mantiene hasta que la nueva quede confirmada.\n\nEstos son los horarios más cercanos para control del niño sano:\n• martes 6 de octubre a las 11:00\n• martes 6 de octubre a las 11:30\n• martes 6 de octubre a las 12:00\n\nToca el horario que prefieras.",
+    "Mar 11:00",
+    "Mar 11:30",
+    "Mar 12:00",
+    "Tu cita actual es el jueves 8 de octubre a las 14:00. Elige la nueva hora y la cambio: la actual se mantiene hasta que la nueva quede confirmada.\n\nEstos son los horarios más cercanos para control del niño sano:\n• martes 6 de octubre a las 11:00\n• martes 6 de octubre a las 11:30\n• martes 6 de octubre a las 12:00\n\nToca el horario que prefieras.\n\n• Mar 11:00\n• Mar 11:30\n• Mar 12:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa.",
+    "✅ Listo, quedó agendada la cita de Pérez Gómez, Ana (control del niño sano): viernes 9 de octubre a las 11:00.\n\nTe esperamos en Calle Ejemplo 123, piso 1.\nMapa: https://maps.app.goo.gl/ejemplo123\n\nRecuerda que hay 10 minutos de tolerancia: pasado ese tiempo, el doctor puede reprogramar tu cita.\n\nGracias por escribirnos.\n\nNo pude cancelar tu cita anterior: escríbele directo a recepción para que la anulen.",
+    "Escribir a recepción",
+    "✅ Listo, quedó agendada la cita de Pérez Gómez, Ana (control del niño sano): viernes 9 de octubre a las 11:00.\n\nTe esperamos en Calle Ejemplo 123, piso 1.\nMapa: https://maps.app.goo.gl/ejemplo123\n\nRecuerda que hay 10 minutos de tolerancia: pasado ese tiempo, el doctor puede reprogramar tu cita.\n\nGracias por escribirnos.\n\nNo pude cancelar tu cita anterior: escríbele directo a recepción para que la anulen.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | reagendó y no se pudo borrar la cita anterior: quedan dos citas de este paciente"
+   ]
+  }
+ },
+ "cruce_real": {
+  "normal": {
+   "aPaciente": [
+    "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
+    "Ese horario se ocupó justo ahora y no pude dejar tu cita. Estos son los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.",
+    "Jue 14:30",
+    "Jue 15:00",
+    "Jue 15:30"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
+    "Ese horario se ocupó justo ahora y no pude dejar tu cita. Estos son los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.",
+    "Jue 14:30",
+    "Jue 15:00",
+    "Jue 15:30",
+    "Ese horario se ocupó justo ahora y no pude dejar tu cita. Estos son los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.\n\n• Jue 14:30\n• Jue 15:00\n• Jue 15:30\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": []
+  }
+ },
+ "cruce_real_dos_hermanos": {
+  "normal": {
+   "aPaciente": [
+    "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
+    "Ese horario se ocupó justo ahora y no pude dejar tu cita. Estos son los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.",
+    "Jue 14:30",
+    "Jue 15:00",
+    "Jue 15:30"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
+    "Ese horario se ocupó justo ahora y no pude dejar tu cita. Estos son los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.",
+    "Jue 14:30",
+    "Jue 15:00",
+    "Jue 15:30",
+    "Ese horario se ocupó justo ahora y no pude dejar tu cita. Estos son los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.\n\n• Jue 14:30\n• Jue 15:00\n• Jue 15:30\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": []
+  }
+ },
+ "relectura_fallida": {
+  "normal": {
+   "aPaciente": [
+    "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
+    "Tuve un problema técnico y tu cita quedó sin agendar. Escríbele directo a recepción tocando el botón.",
+    "Escribir a recepción"
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | la cita se deshizo porque no se pudo comprobar en el calendario (no se pudo releer el calendario despues de crear)"
+   ]
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
+    "Tuve un problema técnico y tu cita quedó sin agendar. Escríbele directo a recepción tocando el botón.",
+    "Escribir a recepción",
+    "Tuve un problema técnico y tu cita quedó sin agendar. Escríbele directo a recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | la cita se deshizo porque no se pudo comprobar en el calendario (no se pudo releer el calendario despues de crear)"
+   ]
+  }
+ },
+ "evento_no_visible": {
+  "normal": {
+   "aPaciente": [
+    "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
+    "Tuve un problema técnico y tu cita quedó sin agendar. Escríbele directo a recepción tocando el botón.",
+    "Escribir a recepción"
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | la cita se deshizo porque no se pudo comprobar en el calendario (un evento creado no aparece al releer)",
+    "Mamá de Ana | +59100000011 | la cita cruzada no se pudo borrar del calendario (evento ev-1): revisar la agenda de ese horario"
+   ]
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
+    "Tuve un problema técnico y tu cita quedó sin agendar. Escríbele directo a recepción tocando el botón.",
+    "Escribir a recepción",
+    "Tuve un problema técnico y tu cita quedó sin agendar. Escríbele directo a recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | la cita se deshizo porque no se pudo comprobar en el calendario (un evento creado no aparece al releer)",
+    "Mamá de Ana | +59100000011 | la cita cruzada no se pudo borrar del calendario (evento ev-1): revisar la agenda de ese horario"
+   ]
+  }
+ },
+ "listar_una_cita": {
+  "normal": {
+   "aPaciente": [
+    "Esta es tu cita. Para cancelarla, toca el botón:\n• jueves 8 de octubre a las 14:00",
+    "Cancelar Jue 14:00"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Esta es tu cita. Para cancelarla, toca el botón:\n• jueves 8 de octubre a las 14:00",
+    "Cancelar Jue 14:00",
+    "Esta es tu cita. Para cancelarla, toca el botón:\n• jueves 8 de octubre a las 14:00\n\n• Cancelar Jue 14:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": []
+  }
+ },
+ "listar_varias_para_cancelar": {
+  "normal": {
+   "aPaciente": [
+    "¿Cuál de tus citas quieres cancelar?\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00",
+    "Cancelar Jue 14:00",
+    "Cancelar Vie 11:00"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¿Cuál de tus citas quieres cancelar?\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00",
+    "Cancelar Jue 14:00",
+    "Cancelar Vie 11:00",
+    "¿Cuál de tus citas quieres cancelar?\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00\n\n• Cancelar Jue 14:00\n• Cancelar Vie 11:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": []
+  }
+ },
+ "listar_varias_para_mover": {
+  "normal": {
+   "aPaciente": [
+    "¿Cuál de tus citas quieres mover?\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00",
+    "Mover Jue 14:00",
+    "Mover Vie 11:00"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¿Cuál de tus citas quieres mover?\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00",
+    "Mover Jue 14:00",
+    "Mover Vie 11:00",
+    "¿Cuál de tus citas quieres mover?\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00\n\n• Mover Jue 14:00\n• Mover Vie 11:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": []
+  }
+ },
+ "listar_mas_de_tres": {
+  "normal": {
+   "aPaciente": [
+    "¿Cuál de tus citas quieres cancelar?\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00\n• viernes 9 de octubre a las 12:00\n• viernes 9 de octubre a las 15:00",
+    "Ver mis citas",
+    "Tus citas",
+    "Cancelar Jue 14:00",
+    "Pérez Gómez, Ana (CNS)",
+    "Cancelar Vie 11:00",
+    "Pérez Gómez, Luis (RN)",
+    "Cancelar Vie 12:00",
+    "Pérez Gómez, Eva (CNS)",
+    "Cancelar Vie 15:00",
+    "Pérez Gómez, Ema (CNS)"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¿Cuál de tus citas quieres cancelar?\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00\n• viernes 9 de octubre a las 12:00\n• viernes 9 de octubre a las 15:00",
+    "Ver mis citas",
+    "Tus citas",
+    "Cancelar Jue 14:00",
+    "Pérez Gómez, Ana (CNS)",
+    "Cancelar Vie 11:00",
+    "Pérez Gómez, Luis (RN)",
+    "Cancelar Vie 12:00",
+    "Pérez Gómez, Eva (CNS)",
+    "Cancelar Vie 15:00",
+    "Pérez Gómez, Ema (CNS)",
+    "¿Cuál de tus citas quieres cancelar?\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00\n• viernes 9 de octubre a las 12:00\n• viernes 9 de octubre a las 15:00"
+   ],
+   "aOtros": []
+  }
+ },
+ "listar_no_entendi": {
+  "normal": {
+   "aPaciente": [
+    "¿Cuál de tus citas quieres cancelar?\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00",
+    "Cancelar Jue 14:00",
+    "Cancelar Vie 11:00",
+    "No te entendí bien cuál de tus citas. Toca una, o dime el día y la hora de la que quieres cancelar:\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00",
+    "Cancelar Jue 14:00",
+    "Cancelar Vie 11:00"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¿Cuál de tus citas quieres cancelar?\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00",
+    "Cancelar Jue 14:00",
+    "Cancelar Vie 11:00",
+    "¿Cuál de tus citas quieres cancelar?\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00\n\n• Cancelar Jue 14:00\n• Cancelar Vie 11:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa.",
+    "No te entendí bien cuál de tus citas. Toca una, o dime el día y la hora de la que quieres cancelar:\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00",
+    "Cancelar Jue 14:00",
+    "Cancelar Vie 11:00",
+    "No te entendí bien cuál de tus citas. Toca una, o dime el día y la hora de la que quieres cancelar:\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00\n\n• Cancelar Jue 14:00\n• Cancelar Vie 11:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": []
+  }
+ },
+ "cancelar_ok": {
+  "normal": {
+   "aPaciente": [
+    "Esta es tu cita. Para cancelarla, toca el botón:\n• jueves 8 de octubre a las 14:00",
+    "Cancelar Jue 14:00",
+    "✅ Listo, cancelé tu cita del jueves 8 de octubre a las 14:00."
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Esta es tu cita. Para cancelarla, toca el botón:\n• jueves 8 de octubre a las 14:00",
+    "Cancelar Jue 14:00",
+    "Esta es tu cita. Para cancelarla, toca el botón:\n• jueves 8 de octubre a las 14:00\n\n• Cancelar Jue 14:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa.",
+    "✅ Listo, cancelé tu cita del jueves 8 de octubre a las 14:00."
+   ],
+   "aOtros": []
+  }
+ },
+ "cancelar_sin_poder_borrar": {
+  "normal": {
+   "aPaciente": [
+    "Esta es tu cita. Para cancelarla, toca el botón:\n• jueves 8 de octubre a las 14:00",
+    "Cancelar Jue 14:00",
+    "No pude cancelar tu cita. Escríbele directo a recepción tocando el botón.",
+    "Escribir a recepción"
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | no se pudo cancelar la cita en el calendario"
+   ]
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Esta es tu cita. Para cancelarla, toca el botón:\n• jueves 8 de octubre a las 14:00",
+    "Cancelar Jue 14:00",
+    "Esta es tu cita. Para cancelarla, toca el botón:\n• jueves 8 de octubre a las 14:00\n\n• Cancelar Jue 14:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa.",
+    "No pude cancelar tu cita. Escríbele directo a recepción tocando el botón.",
+    "Escribir a recepción",
+    "No pude cancelar tu cita. Escríbele directo a recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | no se pudo cancelar la cita en el calendario"
+   ]
+  }
+ },
+ "cancelar_sin_citas": {
+  "normal": {
+   "aPaciente": [
+    "No encuentro ninguna cita registrada con este número de WhatsApp. Si crees que es un error, escríbele directo a recepción tocando el botón.",
+    "Escribir a recepción"
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | el paciente pidió cancelar una cita y no hay ninguna a su nombre"
+   ]
+  },
+  "respaldo": {
+   "aPaciente": [
+    "No encuentro ninguna cita registrada con este número de WhatsApp. Si crees que es un error, escríbele directo a recepción tocando el botón.",
+    "Escribir a recepción",
+    "No encuentro ninguna cita registrada con este número de WhatsApp. Si crees que es un error, escríbele directo a recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | el paciente pidió cancelar una cita y no hay ninguna a su nombre"
+   ]
+  }
+ },
+ "calendario_caido_al_leer": {
+  "normal": {
+   "aPaciente": [
+    "Disculpa, tuve un problema técnico momentáneo. Si prefieres, escríbele directo a recepción.",
+    "Escribir a recepción"
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | no se pudo leer la agenda del calendario"
+   ]
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Disculpa, tuve un problema técnico momentáneo. Si prefieres, escríbele directo a recepción.",
+    "Escribir a recepción",
+    "Disculpa, tuve un problema técnico momentáneo. Si prefieres, escríbele directo a recepción.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | no se pudo leer la agenda del calendario"
+   ]
+  }
+ },
+ "calendario_caido_al_crear": {
+  "normal": {
+   "aPaciente": [
+    "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
+    "Disculpa, tuve un problema técnico momentáneo. Si prefieres, escríbele directo a recepción.",
+    "Escribir a recepción"
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | no se pudo crear la cita en el calendario"
+   ]
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
+    "Disculpa, tuve un problema técnico momentáneo. Si prefieres, escríbele directo a recepción.",
+    "Escribir a recepción",
+    "Disculpa, tuve un problema técnico momentáneo. Si prefieres, escríbele directo a recepción.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | no se pudo crear la cita en el calendario"
+   ]
+  }
+ },
+ "modelo_caido_al_interpretar": {
+  "normal": {
+   "aPaciente": [
+    "Disculpa, tuve un problema técnico momentáneo. Si prefieres, escríbele directo a recepción.",
+    "Escribir a recepción"
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | error del modelo al interpretar el mensaje"
+   ]
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Disculpa, tuve un problema técnico momentáneo. Si prefieres, escríbele directo a recepción.",
+    "Escribir a recepción",
+    "Disculpa, tuve un problema técnico momentáneo. Si prefieres, escríbele directo a recepción.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | error del modelo al interpretar el mensaje"
+   ]
+  }
+ },
+ "transferir_pregunta_sin_respuesta": {
+  "normal": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "Esa consulta no la puedo resolver por este chat. Escríbele directo a recepción tocando el botón.",
+    "Escribir a recepción"
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | el paciente preguntó algo que el asistente no puede responder: «atienden seguros»"
+   ]
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas».",
+    "Esa consulta no la puedo resolver por este chat. Escríbele directo a recepción tocando el botón.",
+    "Escribir a recepción",
+    "Esa consulta no la puedo resolver por este chat. Escríbele directo a recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | el paciente preguntó algo que el asistente no puede responder: «atienden seguros»"
+   ]
+  }
+ },
+ "transferir_redaccion_que_remite_a_recepcion": {
+  "normal": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "Esa consulta no la puedo resolver por este chat. Escríbele directo a recepción tocando el botón.",
+    "Escribir a recepción"
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | la respuesta redactada remitía a recepción sin botón; pregunta del paciente: «atienden seguros»"
+   ]
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas».",
+    "Esa consulta no la puedo resolver por este chat. Escríbele directo a recepción tocando el botón.",
+    "Escribir a recepción",
+    "Esa consulta no la puedo resolver por este chat. Escríbele directo a recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | la respuesta redactada remitía a recepción sin botón; pregunta del paciente: «atienden seguros»"
+   ]
+  }
+ },
+ "responder_con_redaccion_valida": {
+  "normal": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "Sí, los sábados atendemos de 09:00 a 12:00."
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas».",
+    "Sí, los sábados atendemos de 09:00 a 12:00."
+   ],
+   "aOtros": []
+  }
+ },
+ "consulta_clinica": {
+  "normal": {
+   "aPaciente": [
+    "Esa consulta la debe ver el doctor y yo no puedo orientarte sobre salud. Para hacérsela, escríbele a recepción tocando el botón.",
+    "Escribir a recepción"
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | el paciente hizo una consulta de salud que el asistente no responde"
+   ]
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Esa consulta la debe ver el doctor y yo no puedo orientarte sobre salud. Para hacérsela, escríbele a recepción tocando el botón.",
+    "Escribir a recepción",
+    "Esa consulta la debe ver el doctor y yo no puedo orientarte sobre salud. Para hacérsela, escríbele a recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | el paciente hizo una consulta de salud que el asistente no responde"
+   ]
+  }
+ },
+ "consulta_clinica_repetida": {
+  "normal": {
+   "aPaciente": [
+    "Esa consulta la debe ver el doctor y yo no puedo orientarte sobre salud. Para hacérsela, escríbele a recepción tocando el botón.",
+    "Escribir a recepción",
+    "Esa consulta la debe ver el doctor y yo no puedo orientarte sobre salud. Para hacérsela, escríbele a recepción tocando el botón.",
+    "Escribir a recepción"
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | el paciente hizo una consulta de salud que el asistente no responde"
+   ]
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Esa consulta la debe ver el doctor y yo no puedo orientarte sobre salud. Para hacérsela, escríbele a recepción tocando el botón.",
+    "Escribir a recepción",
+    "Esa consulta la debe ver el doctor y yo no puedo orientarte sobre salud. Para hacérsela, escríbele a recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa.",
+    "Esa consulta la debe ver el doctor y yo no puedo orientarte sobre salud. Para hacérsela, escríbele a recepción tocando el botón.",
+    "Escribir a recepción",
+    "Esa consulta la debe ver el doctor y yo no puedo orientarte sobre salud. Para hacérsela, escríbele a recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | el paciente hizo una consulta de salud que el asistente no responde"
+   ]
+  }
+ },
+ "emergencia": {
+  "normal": {
+   "aPaciente": [
+    "Comunícate AHORA con recepción tocando el botón. Ya le avisé al doctor.",
+    "Escribir a recepción"
+   ],
+   "aOtros": [
+    "Mamá de Ana | 59100000011 | emergencia, mi bebé no respira"
+   ]
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Comunícate AHORA con recepción tocando el botón. Ya le avisé al doctor.",
+    "Escribir a recepción",
+    "Comunícate AHORA con recepción tocando el botón. Ya le avisé al doctor.\n\nEscríbele aquí: https://wa.me/59100000001?text=EMERGENCIA%3A%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": [
+    "Mamá de Ana | 59100000011 | emergencia, mi bebé no respira"
+   ]
+  }
+ },
+ "emergencia_con_texto_por_defecto": {
+  "normal": {
+   "aPaciente": [
+    "Comunícate AHORA con recepción tocando el botón. Ya le avisé al doctor.",
+    "Escribir a recepción"
+   ],
+   "aOtros": [
+    "Mamá de Ana | 59100000011 | emergencia"
+   ]
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Comunícate AHORA con recepción tocando el botón. Ya le avisé al doctor.",
+    "Escribir a recepción",
+    "Comunícate AHORA con recepción tocando el botón. Ya le avisé al doctor.\n\nEscríbele aquí: https://wa.me/59100000001?text=EMERGENCIA%3A%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": [
+    "Mamá de Ana | 59100000011 | emergencia"
+   ]
+  }
+ },
+ "emergencia_sin_doctor": {
+  "normal": {
+   "aPaciente": [
+    "Comunícate AHORA con recepción tocando el botón.",
+    "Escribir a recepción"
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | EMERGENCIA: el paciente pidió ayuda urgente y el asistente no tiene el número del doctor para avisarle"
+   ]
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Comunícate AHORA con recepción tocando el botón.",
+    "Escribir a recepción",
+    "Comunícate AHORA con recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=EMERGENCIA%3A%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | EMERGENCIA: el paciente pidió ayuda urgente y el asistente no tiene el número del doctor para avisarle"
+   ]
+  }
+ },
+ "emergencia_sin_doctor_con_texto_por_defecto": {
+  "normal": {
+   "aPaciente": [
+    "Comunícate AHORA con recepción tocando el botón.",
+    "Escribir a recepción"
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | EMERGENCIA: el paciente pidió ayuda urgente y el asistente no tiene el número del doctor para avisarle"
+   ]
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Comunícate AHORA con recepción tocando el botón.",
+    "Escribir a recepción",
+    "Comunícate AHORA con recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=EMERGENCIA%3A%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | EMERGENCIA: el paciente pidió ayuda urgente y el asistente no tiene el número del doctor para avisarle"
+   ]
+  }
+ },
+ "doctor": {
+  "normal": {
+   "aPaciente": [
+    "Eso lo coordina el doctor. Tócale el botón y le escribes directo.",
+    "Escribir al doctor"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Eso lo coordina el doctor. Tócale el botón y le escribes directo.",
+    "Escribir al doctor",
+    "Eso lo coordina el doctor. Tócale el botón y le escribes directo.\n\nEscríbele aquí: https://wa.me/59100000002?text=Hola%20doctor%2C%20escribo%20desde%20su%20asistente%20virtual."
+   ],
+   "aOtros": []
+  }
+ },
+ "doctor_con_texto_por_defecto": {
+  "normal": {
+   "aPaciente": [
+    "Las vacunas, las cremas y las consultas virtuales las coordina directamente el doctor Bellido. Tócale el botón y le escribes directo. 🩺",
+    "Escribir al doctor"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Las vacunas, las cremas y las consultas virtuales las coordina directamente el doctor Bellido. Tócale el botón y le escribes directo. 🩺",
+    "Escribir al doctor",
+    "Las vacunas, las cremas y las consultas virtuales las coordina directamente el doctor Bellido. Tócale el botón y le escribes directo. 🩺\n\nEscríbele aquí: https://wa.me/59100000002?text=Hola%20doctor%2C%20escribo%20desde%20su%20asistente%20virtual."
+   ],
+   "aOtros": []
+  }
+ },
+ "doctor_sin_numero": {
+  "normal": {
+   "aPaciente": [
+    "Eso lo coordina el doctor."
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | el paciente pidió hablar con el doctor (vacunas u otros) y el asistente no tiene el número del doctor"
+   ]
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Eso lo coordina el doctor."
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | el paciente pidió hablar con el doctor (vacunas u otros) y el asistente no tiene el número del doctor"
+   ]
+  }
+ },
+ "recepcion_con_texto_por_defecto": {
+  "normal": {
+   "aPaciente": [
+    "Eso lo coordina María René, la asistente del doctor Bellido. Tócale el botón y le escribes directo.",
+    "Escribir a recepción"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Eso lo coordina María René, la asistente del doctor Bellido. Tócale el botón y le escribes directo.",
+    "Escribir a recepción",
+    "Eso lo coordina María René, la asistente del doctor Bellido. Tócale el botón y le escribes directo.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": []
+  }
+ },
+ "recepcion_sin_numero": {
+  "normal": {
+   "aPaciente": [
+    "Eso lo coordina María René, la asistente del doctor Bellido."
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Eso lo coordina María René, la asistente del doctor Bellido."
+   ],
+   "aOtros": []
+  }
+ },
+ "imagen_sin_clasificar": {
+  "normal": {
+   "aPaciente": [
+    "Recibí tu imagen. ¿Qué necesitas?",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Recibí tu imagen. ¿Qué necesitas?",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "Recibí tu imagen. ¿Qué necesitas?\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas»."
+   ],
+   "aOtros": []
+  }
+ },
+ "imagen_foto": {
+  "normal": {
+   "aPaciente": [
+    "Recibí tu foto. Por este chat no puedo valorarla. ¿Qué necesitas?",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Recibí tu foto. Por este chat no puedo valorarla. ¿Qué necesitas?",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "Recibí tu foto. Por este chat no puedo valorarla. ¿Qué necesitas?\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas»."
+   ],
+   "aOtros": []
+  }
+ },
+ "imagen_captura": {
+  "normal": {
+   "aPaciente": [
+    "Recibí tu captura: una captura de una conversación de WhatsApp. Por este chat no puedo valorarla. ¿Qué necesitas?",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Recibí tu captura: una captura de una conversación de WhatsApp. Por este chat no puedo valorarla. ¿Qué necesitas?",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "Recibí tu captura: una captura de una conversación de WhatsApp. Por este chat no puedo valorarla. ¿Qué necesitas?\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas»."
+   ],
+   "aOtros": []
+  }
+ },
+ "imagen_captura_de_mapa": {
+  "normal": {
+   "aPaciente": [
+    "Recibí tu captura del mapa. Si buscas nuestro consultorio, estamos en Calle Ejemplo 123, piso 1.\nMapa: https://maps.app.goo.gl/ejemplo123\n¿Quieres agendar una cita o necesitas otra cosa?",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Recibí tu captura del mapa. Si buscas nuestro consultorio, estamos en Calle Ejemplo 123, piso 1.\nMapa: https://maps.app.goo.gl/ejemplo123\n¿Quieres agendar una cita o necesitas otra cosa?",
+    "Ver opciones",
+    "¿Qué necesitas?",
+    "Emergencia",
+    "Te comunico ahora con una persona",
+    "Recién nacido",
+    "Control del recién nacido o menor de 2 meses",
+    "Control niño sano",
+    "Control de crecimiento, desde los 2 meses",
+    "Vacunas y otros",
+    "Te paso directo con el doctor",
+    "Recibí tu captura del mapa. Si buscas nuestro consultorio, estamos en Calle Ejemplo 123, piso 1.\nMapa: https://maps.app.goo.gl/ejemplo123\n¿Quieres agendar una cita o necesitas otra cosa?\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas»."
+   ],
+   "aOtros": []
+  }
+ },
+ "documento": {
+  "normal": {
+   "aPaciente": [
+    "Recibí tu archivo. Por este chat solo puedo ayudarte a agendar, cancelar o mover citas. Para otra cosa, escríbele directo a recepción tocando el botón.",
+    "Escribir a recepción"
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | el paciente envió un mensaje que este canal no lee (foto, archivo u otro)"
+   ]
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Recibí tu archivo. Por este chat solo puedo ayudarte a agendar, cancelar o mover citas. Para otra cosa, escríbele directo a recepción tocando el botón.",
+    "Escribir a recepción",
+    "Recibí tu archivo. Por este chat solo puedo ayudarte a agendar, cancelar o mover citas. Para otra cosa, escríbele directo a recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | el paciente envió un mensaje que este canal no lee (foto, archivo u otro)"
+   ]
+  }
+ },
+ "audio_ilegible": {
+  "normal": {
+   "aPaciente": [
+    "No pude escuchar bien tu nota de voz. ¿Me lo puedes escribir?"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "No pude escuchar bien tu nota de voz. ¿Me lo puedes escribir?"
+   ],
+   "aOtros": []
+  }
+ },
+ "audio_muy_largo": {
+  "normal": {
+   "aPaciente": [
+    "Tu nota de voz es muy larga para escucharla entera. ¿Me cuentas lo esencial por escrito o en un audio más corto?"
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Tu nota de voz es muy larga para escucharla entera. ¿Me cuentas lo esencial por escrito o en un audio más corto?"
+   ],
+   "aOtros": []
+  }
+ },
+ "baja": {
+  "normal": {
+   "aPaciente": [
+    "Entendido, tomé nota de que no quieres recibir más mensajes. Si más adelante necesitas algo, escríbeme cuando quieras."
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Entendido, tomé nota de que no quieres recibir más mensajes. Si más adelante necesitas algo, escríbeme cuando quieras."
+   ],
+   "aOtros": []
+  }
+ },
+ "comercio_suspendido": {
+  "normal": {
+   "aPaciente": [
+    "En este momento no podemos atenderte por este medio. Por favor comunícate directamente con el consultorio. Gracias por escribirnos."
+   ],
+   "aOtros": []
+  },
+  "respaldo": {
+   "aPaciente": [
+    "En este momento no podemos atenderte por este medio. Por favor comunícate directamente con el consultorio. Gracias por escribirnos."
+   ],
+   "aOtros": []
+  }
+ },
+ "uso_extendido": {
+  "normal": {
+   "aPaciente": [
+    "Texto del servidor que el flujo ya no usa."
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | uso extendido: 50 respuestas del asistente en su ventana de 24 horas. El asistente dejó de responder con IA y le avisó que lo atiende una persona"
+   ]
+  },
+  "respaldo": {
+   "aPaciente": [
+    "Texto del servidor que el flujo ya no usa."
+   ],
+   "aOtros": [
+    "Mamá de Ana | +59100000011 | uso extendido: 50 respuestas del asistente en su ventana de 24 horas. El asistente dejó de responder con IA y le avisó que lo atiende una persona"
+   ]
+  }
+ }
+}

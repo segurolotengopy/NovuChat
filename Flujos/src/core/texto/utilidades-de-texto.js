@@ -29,6 +29,11 @@ const UT_USTED = [
   [/\bno hagas\b/g, 'no haga'], [/\bno transfieras\b/g, 'no transfiera'], [/\bno pagues\b/g, 'no pague'], [/\btransfieras\b/g, 'transfiera'],
   // Los imperativos y pronombres de los textos de la pieza común y de las listas del catálogo («Elige uno…», «toca «Ver más»», «Mira todo el catálogo…», «Pídeme el resto…», «Míralos en el catálogo», «te lo muestro»).
   [/\belige\b/g, 'elija'], [/\beliges\b/g, 'elija'], [/\btoca\b/g, 'toque'], [/\bmira\b/g, 'mire'], [/\bmíralos\b/g, 'mírelos'], [/\bmíralas\b/g, 'mírelas'], [/\bpídeme\b/g, 'pídame'], [/\bte lo muestro\b/g, 'se lo muestro'],
+  // Los textos fijos de un flujo de agenda («Tócale el botón», «Te esperamos en…», «Si ninguno te sirve…», «Escribe nombre y apellidos»): solo frases de varias palabras o palabras sin otro uso. «entendí» termina en vocal acentuada y el \b de JS no la cuenta como letra: por eso la guarda explícita.
+  [/\btócale el botón y le escribes directo\b/g, 'toque el botón para escribirle directo'], [/\bno te entendí bien\b/g, 'no entendí bien'],
+  [/\btócale el botón\b/g, 'toque el botón'], [/\btócale\b/g, 'tóquele'], [/\brespóndeme\b/g, 'respóndame'], [/\bme repites\b/g, 'me repite'], [/\batenderte\b/g, 'atenderle'], [/(?<=(?:^|\n\s*|[.!?¡¿]\s*))disculpa,/g, 'disculpe,'], [/\bte esperamos\b/g, 'le esperamos'], [/\bte sirve\b/g, 'le sirve'], [/\bte sirva\b/g, 'le sirva'], [/\bte paso\b/g, 'le paso'], [/\bte comunico\b/g, 'le comunico'], [/\bte atiende\b/g, 'le atiende'], [/\bte responde\b/g, 'le responde'], [/\bte entendí(?![a-záéíóúñü])/g, 'le entendí'],
+  [/\bayudarte\b/g, 'ayudarle'], [/\borientarte\b/g, 'orientarle'], [/\bofrecerte\b/g, 'ofrecerle'], [/(?<=(?:^|\n\s*|[.!?¡¿]\s*))disculpa que\b/g, 'disculpe que'], [/\bcomunícate\b/g, 'comuníquese'], [/(?<=(?:^|\n\s*|[.!?¡¿]\s*|,\s+|\sy\s))escribe(?= (?:el|la|los|las|nombre)\b)/g, 'escriba'],
+  [/\bprefieras\b/g, 'prefiera'], [/\by le escribes\b/g, 'y escríbale'], [/\bte lo responde\b/g, 'se lo responde'], [/\bsi crees que\b/g, 'si cree que'], [/\bves los botones\b/g, 've los botones'],
   [/\btus\b/g, 'sus'], [/\btu\b/g, 'su'],
 ];
 function utAUsted(t) {

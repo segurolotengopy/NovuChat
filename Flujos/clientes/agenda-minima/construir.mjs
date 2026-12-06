@@ -109,6 +109,16 @@ function conAvisoRecepcion(codigo, marca) {
   return `${codigo.slice(0, codigo.length - propio.length - 1)}${AVISO_RECEPCION_CORE}\n\n${propio}\n`;
 }
 
+// El TRATO de los textos fijos (`Flujos/src/core/texto/utilidades-de-texto.js`, `utAUsted`): los textos del flujo están en tuteo y, con `voz.tratamientoClave === 'usted'`, `agmT` los convierte. La pieza se INCLUYE byte a byte
+// delante del código propio de los nodos que dicen un texto fijo al paciente (y de «Config del negocio», que convierte los textos de respaldo); nunca se copia.
+const UTILIDADES_DE_TEXTO_CORE = leer('../../src/core/texto/utilidades-de-texto.js').trimEnd();
+const NODOS_CON_TRATO = new Set(['Config del negocio', 'Comercio no operativo', 'Armar mensajes']);
+function conUtilidadesDeTexto(codigo, marca) {
+  const propio = leer(`src/${marca.slice(marca.indexOf(':') > 0 ? marca.indexOf(':') + 1 : '@@'.length)}`).trimEnd();
+  if (!codigo.endsWith(`${propio}\n`)) throw new Error('trato: el código armado ya no termina en el código propio del nodo');
+  return `${codigo.slice(0, codigo.length - propio.length - 1)}${UTILIDADES_DE_TEXTO_CORE}\n\n${propio}\n`;
+}
+
 /** «Armar mensajes» lleva `NIEGA_IA_CORE` justo DELANTE de su propio código (después de la librería y las utilidades). */
 function conReglaDeIdentidad(codigo, marca) {
   const propio = leer(`src/${marca.slice('@@'.length)}`).trimEnd();
@@ -145,6 +155,7 @@ function armar(v) {
     const js = n.parameters && n.parameters.jsCode;
     if (typeof js === 'string' && js.startsWith('@@')) {
       let armado = codigoDe(js, n.name);
+      if (NODOS_CON_TRATO.has(n.name)) armado = conUtilidadesDeTexto(armado, js);
       if (NODOS_CON_BAJA.has(n.name)) armado = conBaja(armado, js);
       if (n.name === 'Armar mensajes') armado = conAvisoRecepcion(armado, js);
       n.parameters.jsCode = n.name === 'Armar mensajes' ? conReglaDeIdentidad(armado, js) : armado;
