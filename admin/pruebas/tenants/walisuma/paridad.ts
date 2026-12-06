@@ -136,9 +136,19 @@ const PRODUCTO_BUSCADO = (guion: string, llamada: number): DiferenciaDeclarada[]
   porque: 'reclamo de Silvana (ronda 2): la llamada al modelo suma el campo `productoBuscado` (prompt y esquema de la respuesta); el código lo verifica contra el catálogo',
   autorizadoPor: 'Andres, orden en el chat, 04/12/2026 (reclamo de Silvana; método «el modelo extrae y el código verifica»)',
 }));
+/**
+ * PROMPT EN POSITIVO (05/12/2026): el `promptVoz` cambia una instrucción («Si algo no figura, ofreces con gusto las piezas del catálogo más cercanas y preguntas qué busca, sin decir que no lo tienen»). Cambia SOLO la instrucción
+ * de sistema de la llamada al modelo de conversación; el filtro de código (`vdSinNegacionDeDisponibilidad`) solo actúa en el turno «fuera de catálogo» y no cambia ningún guion. Pruebas: `reclamo-silvana.test.ts`, bloque (c).
+ */
+const PROMPT_EN_POSITIVO = (guion: string, llamada: number): DiferenciaDeclarada[] => [`llamadas[${llamada}].cuerpo.systemInstruction.parts[0].text`, 'modelo[0].systemInstruction.parts[0].text'].map((campo) => ({
+  guion, turno: '*' as const, campo,
+  porque: 'el prompt de la voz pide ofrecer con gusto las piezas más cercanas cuando algo no figura, sin decir que no lo tienen (respuestas en positivo fuera de catálogo)',
+  autorizadoPor: 'Andres, botón del 05/12/2026 («Código + prompt», «Usar esa redacción»)',
+}));
 const GUIONES_CON_MODELO = ['venta-completa-texto', 'envio-bajo-umbral-ubicacion', 'carrito-catalogo-web', 'cobro-cambiado-cierra', 'cobro-cambiado-servidor-no-cierra', 'qr-abierto-pide-envio', 'comprobante-por-corregir', 'comprobante-valido', 'comprobante-sin-cotejo', 'miniCRM', 'avisos', 'derivacion-por-motivo', 'baja', 'identidad', 'puerta', 'fallas', 'textos-del-pedido', 'qr-y-pedido', 'carrito-listo-largo'];
 export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
   ...GUIONES_CON_MODELO.flatMap((g) => PRODUCTO_BUSCADO(g, 5)), ...PRODUCTO_BUSCADO('medios', 7),
+  ...GUIONES_CON_MODELO.flatMap((g) => PROMPT_EN_POSITIVO(g, 5)), ...PROMPT_EN_POSITIVO('medios', 7),
   ...RECLAMO_ENVIO('textos-del-pedido', 10),
   ...QR_PROMPT('envio-bajo-umbral-ubicacion', 4),
   ...QR_PROMPT('cobro-cambiado-cierra', 3), ...QR_PROMPT('cobro-cambiado-cierra', 4), ...QR_PROMPT('cobro-cambiado-cierra', 5),
