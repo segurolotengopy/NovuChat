@@ -17,10 +17,11 @@ const FUENTE_MANIFIESTO = readFileSync(join(CARPETA, 'construir.mjs'), 'utf8');
 const CLAVES = (/datosDelTenant: \[([^\]]*)\]/.exec(FUENTE_MANIFIESTO)?.[1] ?? '').split(',').map((c) => c.trim().replace(/^'|'$/g, '')).filter(Boolean);
 const DATOS = leerDatosDelTenant({ tenant: 'walisuma', claves: CLAVES, raizDatos: RAIZ_DATOS }) as Record<string, unknown>;
 
-const archivosDeSrc = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? archivosDeSrc(join(dir, e.name)) : [join(dir, e.name)]));
 // Desde la Etapa 6 (02/12/2026) la ficha, los datos y el motor del turno viven en core y en el módulo `venta-digital`: se leen junto con `src/` (el código que lee un dato del comercio sigue siendo el mismo, solo cambió de casa).
 const ARCHIVOS_DE_LA_ETAPA_6 = ['../../src/core/sin-agente/ficha-venta.js', '../../src/modulos/venta-digital/ficha.js', '../../src/modulos/venta-digital/motor.js', '../../src/modulos/venta-digital/texto-de-venta.js', '../../src/modulos/venta-digital/piezas-de-venta.js'].map((f) => join(CARPETA, f));
-const SRC = [...archivosDeSrc(join(CARPETA, 'src')), ...ARCHIVOS_DE_LA_ETAPA_6].map((f) => readFileSync(f, 'utf8')).join('\n');
+// Desde la Etapa 7b (05/12/2026) los tres nodos también son del módulo (`venta-digital/nodos/`) y `Flujos/clientes/walisuma/src` ya no existe.
+const NODOS_DEL_MODULO = ['armar-avisos.js', 'armar-mensajes.js', 'decidir-turno.js'].map((f) => join(CARPETA, '../../src/modulos/venta-digital/nodos', f));
+const SRC = [...NODOS_DEL_MODULO, ...ARCHIVOS_DE_LA_ETAPA_6].map((f) => readFileSync(f, 'utf8')).join('\n');
 /** El código de `src/` sin los comentarios (de línea completa o al final de una línea): lo que se ejecuta. Un `//` dentro de una cadena (`https://`) no cuenta: va pegado a un `:`. */
 const sinComentarios = (c: string): string => c.split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '$1')).join('\n');
 /**
@@ -48,7 +49,7 @@ const comoLiteralSimple = (t: string): string => t.replace(/[\\']/g, (m) => `\\$
 
 describe('Etapa 2 · los datos del comercio de Walisuma', () => {
   it('el manifiesto declara las claves y el archivo trae exactamente esas (el lector común las valida: sin teléfonos, sin marcadores, sin claves reservadas)', () => {
-    expect(CLAVES).toHaveLength(19);
+    expect(CLAVES).toHaveLength(20);
     expect(Object.keys(DATOS)).toEqual(CLAVES);
   });
   it('«Config base» de los dos flujos lleva cada clave, como texto JSON del dato', () => {
@@ -63,7 +64,7 @@ describe('Etapa 2 · los datos del comercio de Walisuma', () => {
     const hallados = TEXTOS.filter((t) => CODIGO_CONGELADO.includes(comoLiteralSimple(t)) || CODIGO_CONGELADO.includes(t));
     expect(hallados.length / TEXTOS.length).toBeGreaterThan(0.95);
   });
-  it('NEGADO: ningún texto movido queda en `Flujos/clientes/walisuma/src`', () => {
+  it('NEGADO: ningún texto movido queda en el código de los nodos', () => {
     const quedan = TEXTOS.filter((t) => SRC.includes(t) || SRC.includes(comoLiteralSimple(t)));
     expect(quedan).toEqual([]);
   });

@@ -432,5 +432,6 @@
     "claveFicha": "walisuma",
     "aceptaUbicacion": true
   },
-  "redaccion": { "maximo": 700, "maxOraciones": 4, "piezasQueParecenPago": ["billetera"] }
+  "redaccion": { "maximo": 700, "maxOraciones": 4, "piezasQueParecenPago": ["billetera"] },
+  "identidad": { "saludoConIA": false }
 }

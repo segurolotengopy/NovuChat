@@ -149,6 +149,16 @@ function validarManifiesto(m) {
   if (m.enmascarado !== null && (!esObjeto(m.enmascarado) || !['archivo', 'constante', 'marca', 'nodo'].every((c) => esTexto(m.enmascarado[c])))) throw new Error('manifiesto incompleto: «enmascarado» tiene que ser null o { archivo, constante, marca, nodo }');
 }
 
+/** La guardia de `identidad` (D2): el manifiesto declara el dato y «Config base» lo trae con `saludoConIA: false`. Exportada para su prueba. */
+export function verificarIdentidad(datosDelTenant, flujo, donde = 'el armado') {
+  if (!Array.isArray(datosDelTenant) || !datosDelTenant.includes('identidad')) throw new Error(`${donde}: falta el dato obligatorio «identidad» en \`datosDelTenant\` (identidad: { saludoConIA: false })`);
+  const nodo = ((flujo && flujo.nodes) || []).find((n) => n.name === 'Config base');
+  const a = nodo && nodo.parameters && nodo.parameters.assignments && (nodo.parameters.assignments.assignments || []).find((x) => x.name === 'identidad');
+  let valor = null;
+  try { valor = JSON.parse(a ? a.value : 'null'); } catch { valor = null; }
+  if (!valor || typeof valor !== 'object' || valor.saludoConIA !== false) throw new Error(`${donde}: «identidad.saludoConIA» tiene que ser false: el saludo de venta-digital no dice «con IA» y la variante con \`true\` no está implementada`);
+}
+
 const escaparRegex = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // ----------------------------------------------------------------- la fábrica
@@ -196,6 +206,8 @@ export function crearArmadorDeVenta(manifiesto) {
         if (FORMAS_CONFIG[c] && !FORMAS_CONFIG[c].test(String(v))) errores.push(`configBase.${c}: forma no válida`);
       }
       for (const c of manifiesto.camposObligatorios) if (cb[c] === undefined || cb[c] === '') errores.push(`configBase.${c}: falta`);
+      // Etapa 7b: el modelo lo lee «Decidir turno» de `base.modelo` (ya no hay constante propia): sin él, o con un identificador inválido, el armado falla.
+      if (typeof cb.modelo !== 'string' || !/^[a-z0-9][a-z0-9._-]{1,63}$/.test(cb.modelo)) errores.push('configBase.modelo: falta o no es un identificador de modelo válido (lo lee «Decidir turno»)');
       // Estas claves NO se inventan: las declara el comercio.
       for (const [c, que] of Object.entries(manifiesto.clavesExigidas)) if (cb[c] === undefined) errores.push(`configBase.${c}: falta la clave (${que})`);
     }
@@ -544,6 +556,15 @@ export function crearArmadorDeVenta(manifiesto) {
         const codigoNodo = vd[1] === 'carga-de-entrada' ? cargaConCarrito(fuente[0]) : fuente[0];
         n.parameters.jsCode = [...proyecto.librerias, ...proyecto.comun, codigoNodo].join('\n\n') + '\n';
       }
+      // Los nodos del MÓDULO que traen sus paquetes: `@@vd+<paquete>(+<paquete>…):<nodo>` = librerías + comunes + los paquetes pedidos + `venta-digital/nodos/<nodo>.js` (Etapa 7b; antes `@@todo+…:nodos/<nodo>.js` desde el tenant).
+      const vdp = typeof js === 'string' ? /^@@vd((?:\+[a-z][a-z0-9-]*)+):([a-z0-9-]+)$/.exec(js) : null;
+      if (vdp) {
+        const pedidos = vdp[1].slice(1).split('+');
+        for (const pk of pedidos) if (!proyecto.paquetes[pk]) throw new Error(`${donde} · ${n.name}: el config no declara el paquete «${pk}»`);
+        const codigo = leerSiExiste(join(AQUI_ARMADOR, 'nodos', `${vdp[2]}.js`), `nodos/${vdp[2]}.js`);
+        if (codigo === null) throw new Error(`${donde} · ${n.name}: el módulo no trae el nodo «${vdp[2]}»`);
+        n.parameters.jsCode = [...proyecto.librerias, ...proyecto.comun, ...pedidos.flatMap((pk) => proyecto.paquetes[pk]), codigo.trimEnd()].join('\n\n') + '\n';
+      }
     }
     // La cadena de envío común (no se copia), con las credenciales por NOMBRE. Cuelga de «Armar mensajes»; el resumen cuelga aparte y corre al final.
     injertar(plantilla, {
@@ -572,6 +593,8 @@ export function crearArmadorDeVenta(manifiesto) {
     // Los DATOS del comercio (B0, `admin/scripts/datos/<tenant>/config-base.json`): opción del manifiesto (`datosDelTenant`: lista de claves). Sin ella, «Config base» queda como estaba.
     // Los lee y escribe la pieza común `core/datos/datos-del-tenant.mjs`, igual para todo tenant; este armador no tiene lector propio.
     if (manifiesto.datosDelTenant !== undefined) aplicarDatosDelManifiesto(flujo, { flujo: v.archivo, tenant: TENANT, datosDelTenant: manifiesto.datosDelTenant });
+    // D2 (Andres, 03/12/2026): el saludo de este módulo NO dice «con IA». El dato `identidad: { saludoConIA: false }` es OBLIGATORIO; con `true` (la variante todavía no existe) o sin el dato, el armado falla en voz alta.
+    verificarIdentidad(manifiesto.datosDelTenant, flujo, donde);
     // La RÁFAGA de textos (módulo común, nunca copiado): agrupa los textos seguidos del mismo teléfono para que responda UNA sola ejecución (quita n-1 mensajes por ráfaga de n, nunca agrega). Va DESPUÉS de «Reportar mensaje (entrante)» y de «Puerta del turno».
     // Se injerta sobre el flujo YA armado: la pieza valida por código que «Decidir turno» (el consumidor) lee `textoDelTurno`, y eso solo se ve con el código incluido (en la plantilla es una marca `@@`).
     if (RAFAGA) injertarRafaga(flujo, RAFAGA);

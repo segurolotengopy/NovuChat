@@ -64,7 +64,7 @@ describe('lo que subió a core ya no está en `Flujos/clientes/walisuma/src`', (
     expect(SRC).toMatch(/cmRedaccionConOpciones\(crudo, base,/);
     expect(SRC).toMatch(/cvTextoDerivacion\(motivo, salio, descripcion,/);
     expect(SRC).toMatch(/ctSeguro\(texto,/);
-    expect(readFileSync(join(CARPETA, 'src/nodos/decidir-turno.js'), 'utf8')).toMatch(/ctPideIdentidad\(texto, fvNorm\)/);
+    expect(readFileSync(join(CARPETA, '../../src/modulos/venta-digital/nodos/decidir-turno.js'), 'utf8')).toMatch(/ctPideIdentidad\(texto, fvNorm\)/);
     expect(SRC).toMatch(/ctNiegaConNombre\(texto, vdDato\('palabrasNoNombre'\)\)/);
   });
   it('las piezas comunes están en `librerias` y en el `filtro`; el JSON de producción y el de prueba las llevan completas', () => {

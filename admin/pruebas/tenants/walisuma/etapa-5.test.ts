@@ -163,7 +163,7 @@ describe('5 · P2 en el flujo real: el pedido del catálogo web adopta la regla 
 
 describe('6 · lo que subió ya no está en `src/` y lo común no lleva nada de Walisuma', () => {
   const archivos = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? archivos(join(dir, e.name)) : [join(dir, e.name)]));
-  const SRC = archivos(join(CARPETA, 'src')).map((f) => readFileSync(f, 'utf8')).join('\n');
+  const SRC = archivos(join(CARPETA, '../../src/modulos/venta-digital/nodos')).map((f) => readFileSync(f, 'utf8')).join('\n');
   const FUNCIONES = ['wlPanelDe', 'wlCobro', 'wlTelefono', 'wlMezclarEntrega', 'wlFaltaEntrega', 'wlEnvioDe', 'wlDireccionTienda', 'wlEnlaceTienda', 'wlTextoUbicacion', 'wlDatosFactura', 'wlSinFactura', 'wlCerrar', 'wlResolverCarrito', 'wlResolverConfirmar', 'wlResolverUbicacion',
     'wlResolverComprobante', 'wlResolverFactura', 'wlConNombres', 'wlProspectoCrm', 'wlTextoComprobante', 'wlEntregaBase', 'wlCiudadDelCarrito', 'wlDiferenciaUsted', 'wlIdPedido', 'wlCodigoPedido', 'wlQuierePagar', 'wlCorporativo', 'wlPideCambio'];
   it('ninguna de las funciones del pedido y del cobro se DECLARA ya en `src/` (los nombres `wl*` son solo alias de la pieza común)', () => {
@@ -172,7 +172,7 @@ describe('6 · lo que subió ya no está en `src/` y lo común no lleva nada de 
     }
     expect(SRC).not.toMatch(/\bwl[A-Z]|\bWL_/);
     expect(SRC).not.toMatch(/\bnodos\/interpretar-lectura\b/);
-    expect(readdirSync(join(CARPETA, 'src/nodos'))).not.toContain('interpretar-lectura.js');
+    expect(readdirSync(join(CARPETA, '../../src/modulos/venta-digital/nodos'))).not.toContain('interpretar-lectura.js');
   });
   it('las piezas comunes de la etapa no nombran a Walisuma ni a otro cliente', () => {
     const RAIZ = join(CARPETA, '../..');

@@ -40,7 +40,7 @@ const CLIENTES = join(CARPETA_FLUJOS_DEL_REPO, 'clientes');
 const PRESUPUESTO = join(CARPETA_FLUJOS_DEL_REPO, '../docs/arquitectura/codigo-propio.json');
 const DECLARACION = 'NO USA LA NUEVA ARQUITECTURA';
 /**
- * EXCEPCIONES DE HECHO (29/11/2026): las diez entradas marcadas «NO USA» SIN el botón de Andres. Lista CERRADA con su tope
+ * EXCEPCIONES DE HECHO (29/11/2026): las diez entradas marcadas «NO USA» SIN el botón de Andres (Walisuma salió el 05/12/2026, Etapa 7b: sin código propio, tope 0; quedan nueve). Lista CERRADA con su tope
  * CONGELADO: ninguna entra nueva ni sube; salen migrando a piezas comunes o pasando al caso de código propio (plan a decidir
  * por Andres, `CLAUDE.md`). Agregar una línea aquí es justo lo que la revisión debe rechazar.
  */
@@ -54,7 +54,6 @@ const EXCEPCIONES_DE_HECHO: Readonly<Record<string, number>> = {
   'rroca-evy': 2617,
   'rroca-ruben': 2822,
   'venta-minima': 9161,
-  'walisuma': 2036,
 };
 const NIEGA_EL_BOTON = /sin\s+bot[oó]n/i;
 const QUE_HACER =
@@ -243,7 +242,7 @@ describe('código propio de cliente: contrapruebas de la barrera', () => {
     expect(problemas({ [t]: tope }, { [t]: sinBoton(tope - 1) }).join('\n')).toContain('superan su tope');
     expect(problemas({ [t]: tope }, { [t]: sinBoton(tope + 1) }).join('\n')).toContain(`su tope no sube de ${tope}`);
     // La lista es cerrada: no crece.
-    expect(Object.keys(EXCEPCIONES_DE_HECHO).length).toBeLessThanOrEqual(10);
+    expect(Object.keys(EXCEPCIONES_DE_HECHO).length).toBeLessThanOrEqual(9);
   });
 
   it('si las líneas bajan, pasa y avisa que se puede bajar el presupuesto', () => {
