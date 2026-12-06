@@ -22,6 +22,8 @@ const bs = (n: string) => new RegExp(`Bs ${Number(n).toLocaleString('es-BO').rep
 describe('cada escena de campaña resuelve a sus piezas con el precio del CATÁLOGO', () => {
   const casos: { que: string; descripcion: string; piezas: string[] }[] = [
     { que: 'mesa con individuales', descripcion: 'mesa con individuales tejidos beige con flecos y platos blancos', piezas: ['Individuales Tacana', 'Posavasos Tacana'] },
+    { que: 'mesa con individuales (descripción del 06/12: «con flecos», sin «tejido»)', descripcion: 'Mesa de madera con tres puestos con individuales beige con flecos, vajilla blanca, vaso y florero', piezas: ['Individuales Tacana', 'Posavasos Tacana'] },
+    { que: 'mesa con individuales (descripción del 06/12: «de tela»)', descripcion: 'Mesa de madera oscura con cuatro individuales de tela beige con flecos y platos blancos', piezas: ['Individuales Tacana', 'Posavasos Tacana'] },
     { que: 'camino de mesa andino', descripcion: 'camino de mesa andino sobre mesa rústica con borlas', piezas: ['Corredor de mesa', 'Individuales de aguayo'] },
     { que: 'mujer en estación con bolso gamuzado', descripcion: 'mujer en estación de tren con bolso gamuzado azul', piezas: ['Laptop Gamma', 'Bolso Gamma', 'Estuche Gamma'] },
     { que: 'neceser rectangular con cierre', descripcion: 'neceser de cuero rectangular con cierre sobre mármol con una brocha de afeitar', piezas: ['Dopp kit Walnut', 'Dopp kit Black', 'Dopp kit Sage'] },
@@ -170,6 +172,14 @@ describe('lo escrito en la imagen manda sobre la escena (revisión, ronda 1)', (
   it('NEGADO: un paisaje de un camino andino con montañas no es el corredor de mesa', () => {
     const x = cuerpo(turno(imagen({ descripcion: 'paisaje de un camino andino con montañas' })).t);
     expect(x).not.toMatch(/Corredor de mesa|Individuales de aguayo/);
+  });
+  it('NEGADO: «individual» sin pista textil (postre) y un paisaje no dan la escena de los individuales Tacana', () => {
+    for (const d of ['Porción individual de postre en un plato blanco', 'Paisaje de un camino andino con montañas']) {
+      expect(cuerpo(turno(imagen({ descripcion: d })).t)).not.toMatch(/Individuales Tacana|Posavasos Tacana/);
+    }
+  });
+  it('NEGADO: «aguayo» sigue excluido de la escena de los individuales Tacana', () => {
+    expect(cuerpo(turno(imagen({ descripcion: 'individuales de aguayo de tela con flecos sobre una mesa' })).t)).not.toMatch(/Individuales Tacana|Posavasos Tacana/);
   });
   it('DECIDIDO: un llavero con argolla de un auto, sin texto, ya no se toma por el de lagarto (la escena exige «lagarto» o «exótico»): pasa con recepción', () => {
     const { t } = turno(imagen({ descripcion: 'llavero con argolla metálica de un auto' }));

@@ -360,7 +360,7 @@
     {
       "id": "individuales-tacana",
       "tipo": "piezas",
-      "palabras": { "todas": ["individual", "tejido"], "alguna": ["fleco", "crudo", "beige", "plato", "comedor"], "excluye": ["aguayo", "camino", "corredor"] },
+      "palabras": { "todas": ["individual", ["tejido", "tela", "textil", "fleco"]], "alguna": ["fleco", "crudo", "beige", "plato", "comedor"], "excluye": ["aguayo", "camino", "corredor"] },
       "piezas": ["individuales-tacana", "posavasos-tacana"]
     },
     {
