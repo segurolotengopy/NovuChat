@@ -3,7 +3,17 @@
 # SIN MOSTRAR NI GUARDAR NINGÚN VALOR, conservando las demás entradas y sin destruir la versión anterior.
 #
 #   ./scripts/agregar-entrada-novutienda.sh --tenant casa-bermejo --host <host de NovuTienda> --archivo ~/CLAUDE_DESCARGAS/<archivo>.json [--proyecto <id>] [--aplicar]
+#   ./scripts/agregar-entrada-novutienda.sh --tenant casa-bermejo --host <host de NovuTienda> --base-url https://<host>[/ruta] \
+#       --desde-secreto <proyecto-origen> <NOMBRE[:versión]> [--proyecto <id>] [--aplicar]
 #   ./scripts/agregar-entrada-novutienda.sh --tenant casa-bermejo --revertir <N> [--aplicar]   (agrega una versión nueva con el contenido de la N)
+#
+# MODO SECRETO (--desde-secreto, excluyente con --archivo y --revertir): la firma se lee por tubería de Secret Manager de OTRO
+# proyecto, sin archivo. La entrada es {"baseUrl": <--base-url>, "firmaSecreto": <valor>}, sin bearer; exige --base-url y --host.
+# El valor NO se recorta: un salto de línea o un carácter de control lo rechaza (sale 1, nada escrito). Hace falta
+# NOVUCHAT_GCLOUD_ORIGEN: la carpeta de configuración de gcloud del origen (ruta absoluta, del usuario, sin escritura para el
+# grupo ni otros; sin valor por omisión; NOVUCHAT_GCLOUD_ORIGEN_CUENTA fija la cuenta, opcional). `latest` (la versión por
+# omisión) se resuelve a un número que se imprime. El origen no puede ser el proyecto de destino (--proyecto). Sin acceso al
+# origen: sale 3 sin escribir. Nunca ejecuta `gcloud config set`. No hay archivo que borrar.
 #
 # El archivo (permisos 600, dueño el usuario actual, dentro de ~/CLAUDE_DESCARGAS) trae el objeto de ESE comercio:
 # {"baseUrl":"https://…","firmaSecreto":"…","bearer":"…"(opcional)}. Se valida con la MISMA regla que `destinoDeNovuTienda`
@@ -22,17 +32,25 @@
 set -euo pipefail
 set +x   # un SHELLOPTS heredado con xtrace imprimiría el secreto por stderr
 unset SHELLOPTS BASHOPTS 2>/dev/null || true
+ESTE="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$0")/.." || exit 1
+# shellcheck source=scripts/lib/secreto-origen.sh
+source scripts/lib/secreto-origen.sh
 
 TENANT=""; ARCHIVO=""; HOST=""; REVERTIR=""; APLICAR=0; PROYECTO="${NOVUCHAT_PROYECTO_CONSOLA:-novuchat-demo}"
+DESDE_PROYECTO=""; DESDE_NOMBRE=""; BASE_URL=""
+export -n BASE_URL 2>/dev/null || true   # un BASE_URL heredado (y exportado) no debe viajar al entorno de gcloud
 while [ $# -gt 0 ]; do
   case "$1" in
-    --tenant|--archivo|--proyecto|--host|--revertir)
+    --tenant|--archivo|--proyecto|--host|--revertir|--base-url)
       [ $# -ge 2 ] || { echo "✗ $1 requiere un valor" >&2; exit 2; }
-      case "$1" in --tenant) TENANT="$2" ;; --archivo) ARCHIVO="$2" ;; --proyecto) PROYECTO="$2" ;; --host) HOST="$2" ;; --revertir) REVERTIR="$2" ;; esac
+      case "$1" in --tenant) TENANT="$2" ;; --archivo) ARCHIVO="$2" ;; --proyecto) PROYECTO="$2" ;; --host) HOST="$2" ;; --revertir) REVERTIR="$2" ;; --base-url) BASE_URL="$2" ;; esac
       shift 2 ;;
+    --desde-secreto)
+      [ $# -ge 3 ] || { echo "✗ --desde-secreto requiere <proyecto-origen> <NOMBRE[:versión]>" >&2; exit 2; }
+      DESDE_PROYECTO="$2"; DESDE_NOMBRE="$3"; shift 3 ;;
     --aplicar) APLICAR=1; shift ;;
-    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "$ESTE"; exit 0 ;;
     *) echo "✗ Opción desconocida: $1" >&2; exit 2 ;;
   esac
 done
@@ -41,15 +59,55 @@ done
 if [ -n "$REVERTIR" ]; then
   [[ "$REVERTIR" =~ ^[0-9]+$ ]] || { echo "✗ --revertir: número de versión" >&2; exit 2; }
   [ -z "$ARCHIVO" ] || { echo "✗ --revertir no lleva --archivo" >&2; exit 2; }
+  [ -z "$DESDE_PROYECTO" ] || { echo "✗ --revertir no lleva --desde-secreto" >&2; exit 2; }
+  [ -z "$BASE_URL" ] || { echo "✗ --revertir no lleva --base-url" >&2; exit 2; }
 else
-[ -n "$ARCHIVO" ] || { echo "✗ falta --archivo" >&2; exit 2; }
+if [ -n "$DESDE_PROYECTO" ]; then
+  [ -z "$ARCHIVO" ] || { echo "✗ --archivo y --desde-secreto se excluyen: una sola fuente de la firma" >&2; exit 2; }
+  [[ "$BASE_URL" =~ ^https://[^[:space:]]+$ ]] || { echo "✗ --desde-secreto exige --base-url https://… (la baseUrl de la entrada)" >&2; exit 2; }
+else
+  [ -n "$ARCHIVO" ] || { echo "✗ falta --archivo" >&2; exit 2; }
+  [ -z "$BASE_URL" ] || { echo "✗ --base-url solo va con --desde-secreto" >&2; exit 2; }
+fi
 [[ "$HOST" =~ ^[a-z0-9.-]{3,253}$ ]] || { echo "✗ --host: el host esperado de la baseUrl (el que verificó NovuTienda)" >&2; exit 2; }
 [[ "${HOST##*.}" =~ ^([0-9]+|0[xX][0-9a-fA-F]*)$ ]] && { echo "✗ --host: la última etiqueta no puede ser numérica" >&2; exit 2; }
+if [ -n "$DESDE_PROYECTO" ]; then
+  # La configuración de gcloud del origen es explícita; el proyecto de origen no puede ser el de destino.
+  origen_validar "$DESDE_PROYECTO" "$DESDE_NOMBRE" "$PROYECTO"
+else
 # El archivo: normal (no enlace), del usuario, 600 y dentro de ~/CLAUDE_DESCARGAS (ahí entregan las sesiones; nada de /tmp ni del repo).
 [ -f "$ARCHIVO" ] && [ ! -L "$ARCHIVO" ] || { echo "✗ el archivo no existe o es un enlace" >&2; exit 2; }
 RUTA="$(realpath -e -- "$ARCHIVO")"
 case "$RUTA" in "$HOME"/CLAUDE_DESCARGAS/*) ;; *) echo "✗ el archivo tiene que estar dentro de ~/CLAUDE_DESCARGAS" >&2; exit 2 ;; esac
 [ "$(stat -c '%a %u %h' -- "$RUTA")" = "600 $(id -u) 1" ] || { echo "✗ el archivo tiene que tener permisos 600, ser del usuario actual y no tener enlaces duros" >&2; exit 2; }
+fi
+fi
+
+# MODO SECRETO: la firma se lee del origen ANTES del aislamiento de gcloud del destino (el origen usa SU configuración, en un
+# subshell). El valor queda solo en la memoria del shell y en la tubería: ENTRADA no se exporta y no hay archivo temporal.
+# Python decodifica en modo estricto y NO recorta: un salto de línea o un carácter de control es un rechazo (salida 1).
+# Un valor vacío (el origen falló) sale 3.
+if [ -n "$DESDE_PROYECTO" ]; then
+  export -n ENTRADA 2>/dev/null || true
+  unset ENTRADA
+  PY_ARMA='
+import sys, os, json
+b = sys.stdin.buffer.read(4097)
+if not b:
+    sys.exit(3)
+try:
+    v = b.decode("utf-8")
+except Exception:
+    sys.exit(1)
+if len(v) > 4096 or any(ord(c) < 32 or ord(c) == 127 for c in v):
+    sys.exit(1)
+sys.stdout.write(json.dumps({"baseUrl": os.environ["BASE"], "firmaSecreto": v}))
+'
+  set +e
+  ENTRADA="$(origen_leer | BASE="$BASE_URL" python3 -I -c "$PY_ARMA")"; EST_ORI=$?
+  set -e
+  if [ "$EST_ORI" -eq 3 ]; then exit 3; fi
+  if [ "$EST_ORI" -ne 0 ] || [ -z "$ENTRADA" ]; then echo "✗ el valor del secreto de origen no es válido (una sola línea, sin caracteres de control): no se escribió nada"; exit 1; fi
 fi
 
 # Ver verificar-secreto-novutienda.sh: gcloud escribe en texto plano lo que imprime en $CLOUDSDK_CONFIG/logs, y heredar CLOUDSDK_* cambiaría de cuenta.
@@ -147,10 +205,12 @@ if [ -n "$REVERTIR" ]; then
   exit 0
 fi
 
-set +e
-ENTRADA="$(cat -- "$RUTA")"; EST_CAT=$?
-set -e
-[ "$EST_CAT" -eq 0 ] && [ -n "$ENTRADA" ] || { echo "✗ no se pudo leer el archivo de entrada" >&2; exit 2; }
+if [ -z "$DESDE_PROYECTO" ]; then
+  set +e
+  ENTRADA="$(cat -- "$RUTA")"; EST_CAT=$?
+  set -e
+  [ "$EST_CAT" -eq 0 ] && [ -n "$ENTRADA" ] || { echo "✗ no se pudo leer el archivo de entrada" >&2; exit 2; }
+fi
 set +e
 FUSIONADO="$(printf '%s' "$ACTUAL" | ENTRADA="$ENTRADA" HOST="$HOST" python3 -I -c "$PY" fusionar "$TENANT")"; EST_PY=$?
 set -e
@@ -178,4 +238,8 @@ set +e
 printf '%s' "$RELEIDO" | ENTRADA="$ENTRADA" HUELLA_OTRAS="$HUELLA_OTRAS" python3 -I -c "$PY" comprobar "$TENANT"; EST_PY=$?
 set -e
 if [ "$EST_PY" -ne 0 ]; then echo "✗ la relectura no coincide: volver atrás con --revertir $ANTERIOR"; exit 4; fi
-echo "Listo. $AVISO_REDESPLEGAR Falta correr verificar-secreto-novutienda.sh, redesplegar la Function y borrar el archivo de entrada."
+if [ -n "$DESDE_PROYECTO" ]; then
+  echo "Listo. $AVISO_REDESPLEGAR Falta correr verificar-secreto-novutienda.sh y redesplegar la Function (no hay archivo de entrada que borrar)."
+else
+  echo "Listo. $AVISO_REDESPLEGAR Falta correr verificar-secreto-novutienda.sh, redesplegar la Function y borrar el archivo de entrada."
+fi

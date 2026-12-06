@@ -14,7 +14,7 @@
  *  - si la creación falla, sale 3 y el archivo se CONSERVA.
  */
 import { spawn } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -327,5 +327,195 @@ describe('cargar-credencial-catalogo.sh: rutas y conexión', () => {
     expect(llamadas.every((l) => l.ruta === '/api/v1/credentials')).toBe(true);
     expect(existsSync(archivo)).toBe(true);
     sinSecretos(salida);
+  });
+});
+
+// --- --desde-secreto: el token llega por tubería desde Secret Manager de OTRO proyecto, sin archivo ---
+const PROYECTO_ORIGEN = 'proyecto-origen-ejemplo';
+const NOMBRE_ORIGEN = 'TOKEN_ORIGEN_EJEMPLO';
+// gcloud FALSO: el origen se reconoce por CLOUDSDK_CONFIG; cualquier otra llamada (destino) queda registrada y falla.
+const GCLOUD_FALSO = `#!/usr/bin/env bash
+set -u
+if [ "\${CLOUDSDK_CONFIG:-}" = "\${FAKE_ORIGEN_CFG:-/inexistente-origen}" ]; then
+  echo "$*" >> "$FAKE_DIR/llamadas-origen"
+  env >> "$FAKE_DIR/entornos-origen"
+  [ -f "$FAKE_DIR/origen-falla" ] && exit 1
+  if [ "$1 $2 $3" = "secrets versions describe" ]; then
+    v="$4"; [ "$v" = latest ] && v="$(cat "$FAKE_DIR/origen-ultima")"
+    echo "projects/999/secrets/X/versions/$v"; exit 0
+  fi
+  if [ "$1 $2 $3" = "secrets versions access" ]; then cat "$FAKE_DIR/origen-valor"; exit 0; fi
+  exit 1
+fi
+echo "$*" >> "$FAKE_DIR/llamadas-destino"
+exit 1
+`;
+
+describe('cargar-credencial-catalogo.sh --desde-secreto', () => {
+  const leerDir = (n: string) => (existsSync(join(dir, n)) ? readFileSync(join(dir, n), 'utf8') : '');
+  const cfgOrigen = () => join(dir, 'origen-cfg');
+  /** Prepara el gcloud falso y el origen falso (valor y número de la última versión). */
+  function origen(valor: string = TOKEN, ultima = 7) {
+    mkdirSync(join(dir, 'bin'), { recursive: true });
+    writeFileSync(join(dir, 'bin', 'gcloud'), GCLOUD_FALSO, { mode: 0o755 }); chmodSync(join(dir, 'bin', 'gcloud'), 0o755);
+    mkdirSync(cfgOrigen(), { recursive: true, mode: 0o700 }); chmodSync(cfgOrigen(), 0o700);
+    writeFileSync(join(dir, 'origen-valor'), valor); writeFileSync(join(dir, 'origen-ultima'), String(ultima));
+  }
+  function correrSecreto(args: string[], extra: Record<string, string> = {}, bashArgs: string[] = []): Promise<{ codigo: number; salida: string }> {
+    return new Promise((ok) => {
+      const h = spawn('bash', [...bashArgs, SCRIPT, ...args], {
+        cwd: RAIZ,
+        env: entornoDelEmulador(undefined, { PATH: `${join(dir, 'bin')}:${process.env.PATH ?? '/usr/bin:/bin'}`, FAKE_DIR: dir, NOVUCHAT_GCLOUD_ORIGEN: cfgOrigen(), FAKE_ORIGEN_CFG: cfgOrigen(), ...extra }),
+      });
+      let salida = '';
+      h.stdout.on('data', (d: Buffer) => { salida += d.toString(); });
+      h.stderr.on('data', (d: Buffer) => { salida += d.toString(); });
+      h.on('close', (c) => ok({ codigo: c ?? -1, salida }));
+    });
+  }
+  const desde = (...mas: string[]) => ['--nombre', NOMBRE, '--desde-secreto', PROYECTO_ORIGEN, NOMBRE_ORIGEN, '--env', envRel, ...mas,
+    ...(mas.includes('--aplicar') ? ['--confirmo', NOMBRE] : [])];
+  /** Ni el valor ni la llave en la salida, en los argumentos de gcloud ni en los entornos registrados; ni el proyecto de origen. */
+  function sinFugas(salida: string) {
+    for (const t of [salida, leerDir('llamadas-origen'), leerDir('entornos-origen'), leerDir('llamadas-destino')]) {
+      expect(t).not.toContain(TOKEN);
+      expect(t).not.toContain(API_KEY);
+    }
+    expect(salida).not.toContain(PROYECTO_ORIGEN);
+  }
+
+  it('--archivo y --desde-secreto a la vez, o --conservar con el secreto: sale 2 sin llamar a n8n ni a gcloud', async () => {
+    origen();
+    expect((await correrSecreto([...desde(), '--archivo', archivo])).codigo).toBe(2);
+    expect((await correrSecreto(desde('--conservar'))).codigo).toBe(2);
+    expect((await correrSecreto(['--nombre', NOMBRE, '--desde-secreto', PROYECTO_ORIGEN, '--env', envRel])).codigo).toBe(2);
+    expect(llamadas).toEqual([]);
+    expect(leerDir('llamadas-origen')).toBe('');
+    expect(existsSync(archivo)).toBe(true);
+  });
+  it('sin NOVUCHAT_GCLOUD_ORIGEN, relativa, inexistente o con escritura para el grupo u otros: sale 2 sin llamar a gcloud ni a n8n', async () => {
+    origen();
+    expect((await correrSecreto(desde(), { NOVUCHAT_GCLOUD_ORIGEN: '' })).codigo).toBe(2);
+    expect((await correrSecreto(desde(), { NOVUCHAT_GCLOUD_ORIGEN: 'relativa/ruta' })).codigo).toBe(2);
+    expect((await correrSecreto(desde(), { NOVUCHAT_GCLOUD_ORIGEN: join(dir, 'no-existe') })).codigo).toBe(2);
+    chmodSync(cfgOrigen(), 0o770);
+    expect((await correrSecreto(desde())).codigo).toBe(2);
+    chmodSync(cfgOrigen(), 0o707);
+    expect((await correrSecreto(desde())).codigo).toBe(2);
+    expect(llamadas).toEqual([]);
+    expect(leerDir('llamadas-origen')).toBe('');
+  });
+  it('proyecto o nombre con forma inválida, o versión que no es número ni latest: sale 2 sin llamar a nada', async () => {
+    origen();
+    const con = (p: string, n: string) => ['--nombre', NOMBRE, '--desde-secreto', p, n, '--env', envRel];
+    expect((await correrSecreto(con('Proyecto_Malo', NOMBRE_ORIGEN))).codigo).toBe(2);
+    expect((await correrSecreto(con(PROYECTO_ORIGEN, 'minusculas'))).codigo).toBe(2);
+    expect((await correrSecreto(con(PROYECTO_ORIGEN, `${NOMBRE_ORIGEN}:abc`))).codigo).toBe(2);
+    expect((await correrSecreto(con(PROYECTO_ORIGEN, `${NOMBRE_ORIGEN}:`))).codigo).toBe(2);
+    expect(llamadas).toEqual([]);
+    expect(leerDir('llamadas-origen')).toBe('');
+  });
+  it('xtrace (bash -x o SHELLOPTS): sale 2 sin llamar a nada', async () => {
+    origen();
+    expect((await correrSecreto(desde(), {}, ['-x'])).codigo).toBe(2);
+    expect((await correrSecreto(desde(), { SHELLOPTS: 'xtrace' })).codigo).toBe(2);
+    expect(llamadas).toEqual([]);
+    expect(leerDir('llamadas-origen')).toBe('');
+  });
+  it('si el origen falla (sin acceso o sin sesión): sale 3, sin escrituras, sin valores ni proyecto en el mensaje', async () => {
+    origen();
+    writeFileSync(join(dir, 'origen-falla'), '');
+    const { codigo, salida } = await correrSecreto(desde('--aplicar'));
+    expect(codigo).toBe(3);
+    expect(salida).toContain('no se pudo leer el secreto de origen');
+    expect(escrituras()).toEqual([]);
+    sinFugas(salida);
+  });
+  it('valor corto, con espacio, con salto de línea interior o de más de 512 caracteres: sale 1 sin escribir', async () => {
+    for (const malo of ['abc', 'abcdefgh ijkl', 'abcdefgh\nijklmnop', 'a'.repeat(513)]) {
+      origen(malo);
+      const { codigo, salida } = await correrSecreto(desde('--aplicar'));
+      expect(codigo, JSON.stringify(malo).slice(0, 20)).toBe(1);
+      expect(salida).not.toContain(malo);
+    }
+    expect(escrituras()).toEqual([]);
+  });
+  it('seco: lee el origen, solo lee n8n, no escribe; `latest` se convierte en el número que se imprime', async () => {
+    origen(TOKEN, 7);
+    const { codigo, salida } = await correrSecreto(desde());
+    expect(codigo).toBe(0);
+    expect(escrituras()).toEqual([]);
+    expect(salida).toContain('Diagnóstico solamente');
+    expect(salida).toContain('versión de origen 7');
+    const o = leerDir('llamadas-origen').split('\n').filter(Boolean);
+    expect(o).toHaveLength(2);
+    expect(o[0]).toMatch(/^secrets versions describe latest --secret=TOKEN_ORIGEN_EJEMPLO --project=proyecto-origen-ejemplo/);
+    expect(o[1]).toMatch(/^secrets versions access 7 --secret=TOKEN_ORIGEN_EJEMPLO --project=proyecto-origen-ejemplo/);
+    expect(leerDir('llamadas-destino')).toBe('');
+    sinFugas(salida);
+  });
+  it('una versión numérica se lee tal cual', async () => {
+    origen(TOKEN, 7);
+    const { codigo, salida } = await correrSecreto(['--nombre', NOMBRE, '--desde-secreto', PROYECTO_ORIGEN, `${NOMBRE_ORIGEN}:3`, '--env', envRel]);
+    expect(codigo).toBe(0);
+    expect(salida).toContain('versión de origen 3');
+    expect(leerDir('llamadas-origen')).toContain('access 3 ');
+    expect(leerDir('llamadas-origen')).not.toContain('latest');
+  });
+  it('--aplicar crea una sola vez con el token del origen, sin archivo que borrar y sin fugas', async () => {
+    origen();
+    const { codigo, salida } = await correrSecreto(desde('--aplicar'));
+    expect(codigo).toBe(0);
+    expect(escrituras()).toHaveLength(1);
+    const cuerpo = JSON.parse(escrituras()[0]!.cuerpo) as { name: string; type: string; data: { name: string; value: string } };
+    expect(cuerpo.name).toBe(NOMBRE);
+    expect(cuerpo.type).toBe('httpHeaderAuth');
+    expect(cuerpo.data).toEqual({ name: 'Authorization', value: `Bearer ${TOKEN}` });
+    expect(salida).toContain('no hay archivo del token que borrar');
+    expect(existsSync(archivo)).toBe(true);
+    expect(leerDir('llamadas-destino')).toBe('');
+    sinFugas(salida);
+  });
+  it('el origen usa SU configuración y ninguna otra CLOUDSDK_*; sin `config set`', async () => {
+    origen();
+    const { codigo } = await correrSecreto(desde('--aplicar'), { CLOUDSDK_CORE_ACCOUNT: 'cuenta-ajena-ejemplo', CLOUDSDK_CORE_PROJECT: 'proyecto-ajeno-ejemplo' });
+    expect(codigo).toBe(0);
+    const eo = leerDir('entornos-origen');
+    expect(eo).toContain(`CLOUDSDK_CONFIG=${cfgOrigen()}`);
+    expect(eo).toContain('CLOUDSDK_CORE_DISABLE_FILE_LOGGING=true');
+    expect(eo).not.toContain('cuenta-ajena-ejemplo');
+    expect(eo).not.toContain('proyecto-ajeno-ejemplo');
+    expect(leerDir('llamadas-origen')).not.toMatch(/config set/);
+  });
+  it('la cuenta del origen (opcional) solo viaja a la llamada de origen', async () => {
+    origen();
+    const { codigo } = await correrSecreto(desde(), { NOVUCHAT_GCLOUD_ORIGEN_CUENTA: 'cuenta-lectora-ejemplo' });
+    expect(codigo).toBe(0);
+    expect(leerDir('entornos-origen')).toContain('CLOUDSDK_CORE_ACCOUNT=cuenta-lectora-ejemplo');
+  });
+  it('si la creación falla sale 3, no dice que el archivo se conserva y no hay más escrituras', async () => {
+    origen();
+    postFalla = true;
+    const { codigo, salida } = await correrSecreto(desde('--aplicar'));
+    expect(codigo).toBe(3);
+    expect(salida).not.toContain('el archivo del token se conserva');
+    expect(creds).toEqual([]);
+    sinFugas(salida);
+  });
+  it('una credencial ya existente se niega sin escribir', async () => {
+    origen();
+    creds = [{ id: 'x1abcd', name: NOMBRE, type: 'httpHeaderAuth' }];
+    const { codigo, salida } = await correrSecreto(desde('--aplicar'));
+    expect(codigo).toBe(1);
+    expect(escrituras()).toEqual([]);
+    sinFugas(salida);
+  });
+  it('el modo archivo no cambia: sigue sin tocar gcloud', async () => {
+    origen();
+    const { codigo } = await correrSecreto(buenos('--aplicar'));
+    expect(codigo).toBe(0);
+    expect(leerDir('llamadas-origen')).toBe('');
+    expect(leerDir('llamadas-destino')).toBe('');
+    expect(existsSync(archivo)).toBe(false);
   });
 });
