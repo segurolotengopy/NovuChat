@@ -64,7 +64,7 @@ describe('F-A: con un pedido en curso, ningún texto del modelo que niegue exist
         const t = decir(m, frase);
         const ctx = `«${frase}» / modelo «${neg(pieza)}»`;
         expect(t.avisos, ctx).toHaveLength(0);
-        expect(todo(t), ctx).toContain('no figura en nuestro catálogo');
+        expect(todo(t), ctx).toContain('es lo que ofrecemos');
         expect(todo(t), ctx).not.toMatch(NO_TENEMOS);
         expect(todo(t), ctx).not.toMatch(/pero tenemos televisores|por el momento|solo electrodom/i);
         expect(conBotonAparte(t) || hayLista(t), ctx).toBe(true);
@@ -176,7 +176,7 @@ describe('(m) «Una vez»: el botón aparte «Ver catálogo» sale con la PRIMER
     const t5 = decir(m, '¿qué venden?');
     expect(conBotonAparte(t1)).toBe(true);
     for (const t of [t2, t3, t4, t5]) { expect(hayLista(t)).toBe(true); expect(conBotonAparte(t)).toBe(false); expect(t.mensajes).toHaveLength(1); }
-    expect(todo(t4)).toContain('"bicicletas" no figura en nuestro catálogo');
+    expect(todo(t4)).toContain('Sobre "bicicletas", esto es lo que ofrecemos');
     expect([t1, t2, t3, t4, t5].flatMap((t) => t.mensajes).length).toBe(6);   // 5 respuestas + 1 botón
   });
   it('otra conversación (otro teléfono) vuelve a llevarlo, y con la ficha vencida (48 h) también', () => {
