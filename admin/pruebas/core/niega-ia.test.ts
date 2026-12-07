@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { codigoDe, ejecutar, leerFlujo, type Flujo, type J } from '../lib/flujo';
 import { flujosDeProduccion } from '../lib/flujos-de-cliente';
-import { atiendeCliente, expresionNiegaIaDeCore, expresionNiegaIaNormalizadaDeCore, expresionesNiegaIaDeCore, fuenteDeNiegaIa } from './migracion/comprobaciones';
+import { atiendeCliente, declaracionDelFiltroDeCore, expresionNiegaIaDeCore, expresionNiegaIaNormalizadaDeCore, expresionesNiegaIaDeCore, fuenteDeNiegaIa, fuenteM5, modeloSinSalidaAlCliente, usaNiegaIaDelFiltro } from './migracion/comprobaciones';
 import { problemasDeRegla } from './migracion/excepciones';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
@@ -153,6 +153,7 @@ const flujoCon = (...codigos: string[]): Flujo => ({ name: 'x', nodes: codigos.m
 const CORE = expresionNiegaIaDeCore();
 const NORM = expresionNiegaIaNormalizadaDeCore();
 const DECLARADAS = expresionesNiegaIaDeCore();
+const FILTRO_DECL = declaracionDelFiltroDeCore();
 
 describe('M5: todo flujo que atiende a un cliente toma NIEGA_IA de core, o tiene excepción', () => {
   it('la expresión de core se lee del archivo y es la de las tres variantes', () => {
@@ -164,7 +165,10 @@ describe('M5: todo flujo que atiende a un cliente toma NIEGA_IA de core, o tiene
   it('cada flujo de producción que reporta el mensaje entrante: la expresión es la de core, o hay excepción; ninguna excepción sobra', () => {
     const atienden = flujosDeProduccion().filter((a) => atiendeCliente(leerFlujo(a)));
     expect(atienden.length).toBeGreaterThan(10);
-    const hoy = new Map(atienden.map((a) => [a, fuenteDeNiegaIa(leerFlujo(a), DECLARADAS, NORM) === 'core' ? [] : ['NIEGA_IA']]));
+    const hoy = new Map(atienden.map((a) => {
+      const f = fuenteM5(leerFlujo(a), DECLARADAS, NORM, FILTRO_DECL);
+      return [a, f === 'otra' || f === 'ninguna' ? ['NIEGA_IA'] : []] as [string, string[]];
+    }));
     expect(problemasDeRegla('niega-ia', hoy)).toEqual([]);
   });
 
@@ -325,5 +329,81 @@ describe('M5: la expresión normalizada se aplica a texto normalizado', () => {
 
   it('la regla solo vale para la expresión normalizada: la de core se aplica a texto crudo', () => {
     expect(fuente(flujoCon(`const X_NIEGA_IA = ${CORE};\nif (X_NIEGA_IA.test(respuesta)) return 1;`))).toBe('core');
+  });
+});
+
+// TERCERA fuente (07/12/2026): la lista de identidad del filtro común (`core/texto/filtro-redaccion.js`), derivada por `regla-identidad.mjs`. La lleva agenda mínima.
+describe('M5: tercera fuente, la lista de identidad del filtro común', () => {
+  const LINEA = FILTRO_DECL.split('\n').find((l) => l.startsWith('const NIEGA_IA_CORE = new RegExp('))!;
+  const USO = 'if (algun(NIEGA_IA_CORE)) return false;';
+
+  it('la declaración se lee del core y es la que llevan las dos salidas de agenda mínima', () => {
+    expect(LINEA).toContain('carne y hueso');
+    for (const a of ['clientes/agenda-minima/agenda-minima.v0.json', 'clientes/agenda-minima/agenda-minima.prueba.json']) {
+      expect(usaNiegaIaDelFiltro(leerFlujo(a), FILTRO_DECL), a).toBe(true);
+      expect(fuenteM5(leerFlujo(a), DECLARADAS, NORM, FILTRO_DECL), a).toBe('filtro-de-identidad');
+    }
+  });
+
+  it('NIEGA: la lista alterada, la declarada y sin uso, el uso sin declaración, o todo comentado, no cuentan', () => {
+    expect(usaNiegaIaDelFiltro(flujoCon(`${LINEA}\n${USO}`), FILTRO_DECL)).toBe(true);
+    expect(usaNiegaIaDelFiltro(flujoCon(`${LINEA.replace('carne y hueso', 'otra cosa')}\n${USO}`), FILTRO_DECL)).toBe(false);
+    expect(usaNiegaIaDelFiltro(flujoCon(LINEA), FILTRO_DECL)).toBe(false);
+    expect(usaNiegaIaDelFiltro(flujoCon(USO), FILTRO_DECL)).toBe(false);
+    expect(usaNiegaIaDelFiltro(flujoCon(`// ${LINEA}\n// ${USO}`), FILTRO_DECL)).toBe(false);
+    // declaración y uso en nodos distintos: no cuenta (tienen que estar en el mismo nodo)
+    expect(usaNiegaIaDelFiltro(flujoCon(LINEA, USO), FILTRO_DECL)).toBe(false);
+    expect(fuenteM5(flujoCon('return [];'), DECLARADAS, NORM, FILTRO_DECL)).not.toBe('filtro-de-identidad');
+  });
+});
+
+// CUARTA vía (07/12/2026): un flujo cuyo modelo no tiene salida al cliente cumple M5 sin red. Es la garantía por diseño de venta mínima (Q'Taco), hecha regla.
+describe('M5: el modelo sin salida al cliente', () => {
+  const nodo = (name: string, type: string, parameters: Record<string, unknown> = {}) => ({ name, type, parameters });
+  const MODELO = nodo('Extraer', 'n8n-nodes-base.httpRequest', { url: 'https://generativelanguage.googleapis.com/v1beta/models/x:generateContent' });
+  const ENVIO = nodo('Enviar a WhatsApp', 'n8n-nodes-base.httpRequest', { url: '=https://graph.facebook.com/v26.0/{{ $json.phoneNumberId }}/messages', jsonBody: '={{ JSON.stringify($json.payload) }}' });
+  const CODE = nodo('Plan del turno', 'n8n-nodes-base.code', { jsCode: 'return [];' });
+  const arma = (nodes: unknown[], conexiones: [string, string][]): Flujo => ({
+    name: 'x', nodes, connections: Object.fromEntries(conexiones.map(([a, b]) => [a, { main: [[{ node: b, type: 'main', index: 0 }]] }])),
+  }) as unknown as Flujo;
+
+  it('cumple: el modelo alimenta a un nodo de código y el envío sale del código', () => {
+    expect(modeloSinSalidaAlCliente(arma([MODELO, CODE, ENVIO], [['Extraer', 'Plan del turno'], ['Plan del turno', 'Enviar a WhatsApp']]))).toBe(true);
+  });
+
+  it('NIEGA: modelo conectado directo a un envío; envío que lee al modelo por nombre; un agente de n8n', () => {
+    expect(modeloSinSalidaAlCliente(arma([MODELO, ENVIO], [['Extraer', 'Enviar a WhatsApp']]))).toBe(false);
+    const lee = nodo('Enviar a WhatsApp', 'n8n-nodes-base.httpRequest', { url: ENVIO.parameters['url'], jsonBody: "={{ JSON.stringify({ text: { body: $('Extraer').first().json.texto } }) }}" });
+    expect(modeloSinSalidaAlCliente(arma([MODELO, CODE, lee], [['Extraer', 'Plan del turno'], ['Plan del turno', 'Enviar a WhatsApp']]))).toBe(false);
+    expect(modeloSinSalidaAlCliente(arma([MODELO, CODE, ENVIO, nodo('AI Agent', '@n8n/n8n-nodes-langchain.agent')], []))).toBe(false);
+    // un nodo langchain (Gemini) también es un modelo
+    const gem = nodo('Transcribir audio', '@n8n/n8n-nodes-langchain.googleGemini');
+    expect(modeloSinSalidaAlCliente(arma([gem, ENVIO], [['Transcribir audio', 'Enviar a WhatsApp']]))).toBe(false);
+  });
+
+  it('las dos venta mínima de Q\'Taco la cumplen y entran por esta vía; captación mínima (agente) no', () => {
+    for (const a of ['clientes/venta-minima/venta-minima.qtaco.json', 'clientes/venta-minima/venta-minima.qtaco-3727.json']) {
+      expect(modeloSinSalidaAlCliente(leerFlujo(a)), a).toBe(true);
+      expect(fuenteM5(leerFlujo(a), DECLARADAS, NORM, FILTRO_DECL), a).toBe('modelo-sin-salida');
+    }
+    // Captación mínima tiene la misma forma de lienzo, pero su modelo redacta (campos `respuesta`, `empatia`, `explicacion` en su esquema): no entra por esta vía.
+    const captacion = leerFlujo('experimental/captacion-minima/captacion-minima.novuchat.json');
+    expect(modeloSinSalidaAlCliente(captacion)).toBe(false);
+    expect(fuenteM5(captacion, DECLARADAS, NORM, FILTRO_DECL)).toBe('ninguna');
+  });
+
+  it('NIEGA: un cuerpo de modelo sin esquema estructurado, o con un campo de prosa en su esquema, no cumple', () => {
+    const cuerpo = (extra: string) => nodo('Plan', 'n8n-nodes-base.code', { jsCode: `return { generationConfig: { ${extra} } };` });
+    const ok = "responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { nombre: { type: 'STRING' }, fecha: { type: 'STRING' } } }";
+    expect(modeloSinSalidaAlCliente(arma([MODELO, cuerpo(ok)], []))).toBe(true);
+    expect(modeloSinSalidaAlCliente(arma([MODELO, cuerpo("maxOutputTokens: 400")], []))).toBe(false);
+    expect(modeloSinSalidaAlCliente(arma([MODELO, cuerpo(ok.replace('nombre:', 'respuesta:'))], []))).toBe(false);
+    expect(modeloSinSalidaAlCliente(arma([MODELO, cuerpo(ok.replace('fecha:', 'empatia:'))], []))).toBe(false);
+  });
+
+  it('una copia propia DISTINTA de la red no se rescata aunque el modelo no tenga salida', () => {
+    const f = arma([MODELO, CODE, ENVIO], [['Extraer', 'Plan del turno']]);
+    (f.nodes[1] as { parameters: Record<string, unknown> }).parameters['jsCode'] = 'const X_NIEGA_IA = /\\bhumano\\b/i; if (X_NIEGA_IA.test(t)) return [];';
+    expect(fuenteM5(f, DECLARADAS, NORM, FILTRO_DECL)).toBe('otra');
   });
 });
