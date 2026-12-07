@@ -102,6 +102,7 @@
     "ubicacionRecibida": "Gracias, anotamos su ubicación para el envío.",
     "anuncioPiezas": "Gracias por escribirnos desde nuestro anuncio. Estas son las piezas del anuncio:",
     "imagenPiezas": "Gracias por su imagen. Encontramos estas piezas en nuestro catálogo:",
+    "imagenAlCatalogo": "Gracias por su imagen. En el botón puede ver nuestro catálogo con fotos, colores y precios; cuando encuentre la pieza que busca, cuéntenos cuál y le ayudamos con su pedido.",
     "anuncioGeneral": "Gracias por su interés en {NEGOCIO}. Reunimos piezas seleccionadas en fibra de vicuña, baby alpaca, cueros nobles y arte textil, trabajadas junto a comunidades andinas y amazónicas.\n\n¿Busca una pieza o un regalo en particular?",
     "pideFactura": "Si desea factura, envíenos en un solo mensaje la razón social (o su nombre completo) y el NIT (o CI); si no la necesita, no hace falta responder.",
     "facturaSin": "Entendido, su pedido sigue su curso sin datos de factura.",
@@ -316,6 +317,9 @@
     "faltaCiudadDelEnvio": "ciudad del envío",
     "unaPiezaConPrecio": "Sí, tenemos {NOMBRE}: {PRECIO}.\n\n¿Cuántas unidades desea?",
     "piezasConPrecio": "{INTRO}\n{PIEZAS}\n\n¿Cuál le interesa?",
+    "fotoExactaUnaPieza": "Sí, es nuestro {NOMBRE}. {DESCRIPCION}\n\nPrecio: {PRECIO}.\n\n¿Cuántas unidades desea? En el botón puede ver nuestro catálogo completo.",
+    "fotoExactaVarias": "Sí, esa pieza es nuestra y la tenemos así:\n{PIEZAS}\n\nCuéntenos el color o modelo que prefiere y le ayudamos con su pedido. En el botón puede ver las fotos de cada uno.",
+    "fotoExactaSugerencia": "También tenemos {NOMBRE} ({PRECIO}), que la acompaña muy bien.",
     "qrAnulado": "Su pedido cambió, así que el QR anterior quedó anulado: no pague con él.",
     "qrAnuladoYNuevo": "Su pedido cambió, así que el QR anterior quedó anulado: no pague con él. Cuando confirme su pedido le enviamos uno nuevo.",
     "direccionDelPedido": "Dirección: {DIRECCION}",
@@ -433,5 +437,6 @@
     "aceptaUbicacion": true
   },
   "redaccion": { "maximo": 700, "maxOraciones": 4, "piezasQueParecenPago": ["billetera"], "negacionesFueraDeCatalogo": ["\\bno\\b", "\\bni\\b", "tampoco", "ningun\\w*", "lamentabl\\w*", "desafortunad\\w*", "por ahora sin", "sin disponib\\w*", "agotad\\w*"] },
+  "imagenesDeProducto": { "soloPiezaUnica": true, "catalogoSiempre": true },
   "identidad": { "saludoConIA": false }
 }

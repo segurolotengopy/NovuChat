@@ -16,6 +16,8 @@
 //   liCoincidencias(lectura, vendibles) → [{ id, puntaje }]  las piezas del catálogo (vendibles, con precio) que la imagen nombra, de mejor a peor (hasta 4)
 //   liPlanDeImagen(lectura, escenas, vendibles, opc) → el plan del turno o null: ESCENAS DE CAMPAÑA primero (dato del comercio), después el cruce palabra por palabra (ver abajo)
 //
+//   liFotoExacta(salida, vendibles) / liPlanDeFotoExacta(exacta, opc) → la foto EXACTA de una referencia del comercio (ver abajo)
+//
 // `vendibles` es la salida de `vcVendibles`: [{ id, nombre, precioCentavos, area, descripcion }].
 
 const LI_PARTES_MAX = 1200;
@@ -142,13 +144,17 @@ function liEscenaQueCoincide(lectura, escenas) {
   }
   return mejor && !empate ? mejor.e : null;
 }
-// El plan de una imagen que no es un comprobante: las escenas y, si ninguna aplica, el cruce palabra por palabra. `opc` = { cobroAbierto, enlace } (con un cobro real abierto las escenas no se usan: el camino de siempre).
+// El plan de una imagen que no es un comprobante: las escenas y, si ninguna aplica, el cruce palabra por palabra. `opc` = { cobroAbierto, enlace, soloPiezaUnica } (`soloPiezaUnica`: ver `liSoloPiezaUnica`; con un cobro real abierto las escenas no se usan: el camino de siempre).
 //   piezas       → { tipo: 'imagen_piezas', piezas: [ids] } con las piezas de la escena que SÍ están en `vendibles`; ninguna → { tipo: 'derivar', motivo: 'imagen_sin_coincidencia' } (nunca cae al cruce: así la «Muñeca» no se vuelve otra figura);
 //   a_recepcion  → { tipo: 'derivar', motivo } (el texto de la pieza única es el del motivo, dato del comercio); sin precio ni teléfono;
 //   empaque      → { tipo: 'catalogo_web', enlace, textoFijo } (el texto fijo del comercio más el botón del catálogo); sin enlace del catálogo no se usa la escena.
 // Devuelve null si no hay nada que decir (el llamador sigue con lo que ya hacía).
 function liPlanDeImagen(lectura, escenas, vendibles, opc) {
   const o = opc && typeof opc === 'object' ? opc : {};
+  const plan = liPlanDeImagenBase(lectura, escenas, vendibles, o);
+  return liSoloPiezaUnica(plan, lectura, o);
+}
+function liPlanDeImagenBase(lectura, escenas, vendibles, o) {
   const e = o.cobroAbierto === true ? null : liEscenaQueCoincide(lectura, escenas);
   // LO ESCRITO MANDA: si el texto escrito de la imagen (no la descripción libre) ya coincide con piezas del catálogo y ninguna es de la escena, gana el cruce de siempre («Llavero salteña» con una argolla no es el llavero de lagarto).
   // Excepción: la escena declara `noEs` (piezas que NUNCA debe ser, p. ej. la muñeca no es Michiq): si el cruce trae varias y entre ellas está una de esas, gana la escena. Un nombre propio escrito (una sola pieza) sigue mandando.
@@ -167,4 +173,42 @@ function liPlanDeImagen(lectura, escenas, vendibles, opc) {
   }
   const piezas = liCoincidencias(lectura, vendibles).map((x) => x.id);
   return piezas.length ? { tipo: 'imagen_piezas', piezas: piezas } : null;
+}
+
+// SOLO PIEZA ÚNICA (dato del comercio `imagenesDeProducto.soloPiezaUnica`, 07/12/2026): una foto que NO es una de las del comercio solo responde un producto si hay UNA pieza clara. Con varias piezas, o sin coincidencia, no se
+// ofrece una lista de nombres: va al catálogo (texto fijo `imagenAlCatalogo` más el botón). Exige el enlace del catálogo; sin él, o con un cobro real abierto, o si la lectura falló o habla de un pago, queda lo de siempre.
+function liSoloPiezaUnica(plan, lectura, o) {
+  if (o.soloPiezaUnica !== true || typeof o.enlace !== 'string' || o.enlace === '' || o.cobroAbierto === true) return plan;
+  if (!lectura || lectura.ok !== true || lectura.mencionaPago === true) return plan;
+  const variasPiezas = !!plan && plan.tipo === 'imagen_piezas' && Array.isArray(plan.piezas) && plan.piezas.length > 1;
+  const sinCoincidencia = !plan || (plan.tipo === 'derivar' && plan.motivo === 'imagen_sin_coincidencia');
+  return variasPiezas || sinCoincidencia ? { tipo: 'catalogo_web', enlace: o.enlace, textoFijo: 'imagenAlCatalogo' } : plan;
+}
+
+// LA FOTO EXACTA (07/12/2026): la Function `compararFotoDeReferencia` dice QUÉ referencia del comercio es la foto del cliente (la misma toma, aunque llegue recortada, recomprimida o en una captura); lo que sale es lo que el
+// comercio asignó a esa referencia en el DOCUMENTO, nunca lo que diga el modelo. Su salida es un dato no confiable: solo se reconoce si tiene la forma exacta; las piezas se filtran contra el catálogo vendible y el resto son claves
+// de forma cerrada. Devuelve `{ ref, tipo, piezas, sugerencia, motivo, texto }` o null (sin coincidencia, o una salida que no vale).
+function liFotoExacta(salida, vendibles) {
+  if (!salida || typeof salida !== 'object' || salida.ok !== true) return null;
+  if (typeof salida.ref !== 'string' || !/^[a-z0-9-]{1,60}$/.test(salida.ref)) return null;
+  if (LI_TIPOS_ESCENA.indexOf(salida.tipo) < 0) return null;
+  const vend = Array.isArray(vendibles) ? vendibles : [];
+  const hay = (id) => typeof id === 'string' && vend.some((v) => v && v.id === id);
+  const piezas = (Array.isArray(salida.piezas) ? salida.piezas : []).filter((id, i, a) => hay(id) && a.indexOf(id) === i).slice(0, LI_MAX_PIEZAS_ESCENA);
+  const clave = (v, re) => (typeof v === 'string' && re.test(v) ? v : '');
+  return { ref: salida.ref, tipo: salida.tipo, piezas: piezas, sugerencia: hay(salida.sugerencia) ? salida.sugerencia : '', motivo: clave(salida.motivo, /^[a-z_]{1,40}$/), texto: clave(salida.texto, /^[A-Za-z]{1,40}$/) };
+}
+// El plan de la foto exacta: piezas → las del comercio con su precio (más la sugerencia, si la hay); `a_recepcion` → recepción; `empaque` → el texto fijo y el botón del catálogo. Null si no hay con qué responder (por ejemplo un
+// empaque sin enlace del catálogo): el llamador sigue con lo de siempre. `opc` = { enlace }.
+function liPlanDeFotoExacta(exacta, opc) {
+  if (!exacta || typeof exacta !== 'object') return null;
+  const o = opc && typeof opc === 'object' ? opc : {};
+  if (exacta.tipo === 'piezas') {
+    const piezas = Array.isArray(exacta.piezas) ? exacta.piezas : [];
+    if (!piezas.length) return { tipo: 'derivar', motivo: 'imagen_sin_coincidencia' };
+    return { tipo: 'imagen_piezas', piezas: piezas, sugerencia: exacta.sugerencia && piezas.indexOf(exacta.sugerencia) < 0 ? exacta.sugerencia : '', exacta: true };
+  }
+  if (exacta.tipo === 'a_recepcion') return { tipo: 'derivar', motivo: exacta.motivo || 'sin_precio' };
+  if (exacta.tipo === 'empaque' && exacta.texto && typeof o.enlace === 'string' && o.enlace !== '') return { tipo: 'catalogo_web', enlace: o.enlace, textoFijo: exacta.texto };
+  return null;
 }

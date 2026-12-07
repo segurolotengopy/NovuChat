@@ -41,15 +41,15 @@ function textosDe(v: unknown): string[] {
   return [];
 }
 // Las plantillas con marcadores (`frases`, Etapa 3b) se prueban aparte, por trozos literales: sus huecos no existen como texto en el código.
-// Lo que se agregó DESPUÉS de mover los textos del código (fotos de campaña, 03/12/2026) no existe en el código de ANTES: la tabla `escenasDeCampana` y los tres textos nuevos (`pieza_unica` en intros y avisos, `empaqueRegalo`). Su prueba es `fotos-de-campana.test.ts`.
-const NUEVOS_DE_CAMPANA = new Set<string>([(DATOS['derivacionIntros'] as J)['pieza_unica'], (DATOS['motivosAviso'] as J)['pieza_unica'], (DATOS['textos'] as J)['empaqueRegalo']].map((t) => textosDe(t)[0] ?? ''));
+// Lo que se agregó DESPUÉS de mover los textos del código (fotos de campaña, 03/12/2026) no existe en el código de ANTES: la tabla `escenasDeCampana` y los tres textos nuevos (`pieza_unica` en intros y avisos, `empaqueRegalo`); y, de la foto exacta (07/12/2026), el texto `imagenAlCatalogo`. Su prueba es `fotos-de-campana.test.ts` y `foto-exacta.test.ts`.
+const NUEVOS_DE_CAMPANA = new Set<string>([(DATOS['derivacionIntros'] as J)['pieza_unica'], (DATOS['motivosAviso'] as J)['pieza_unica'], (DATOS['textos'] as J)['empaqueRegalo'], (DATOS['textos'] as J)['imagenAlCatalogo']].map((t) => textosDe(t)[0] ?? ''));
 const TEXTOS = textosDe(Object.fromEntries(Object.entries(DATOS).filter(([k]) => k !== 'frases' && k !== 'escenasDeCampana'))).filter((t) => !NUEVOS_DE_CAMPANA.has(t));
 /** Cómo se ve un texto dentro de un literal de comillas simples del código: barra invertida y comilla simple, escapadas. Solo se usa para BUSCAR. */
 const comoLiteralSimple = (t: string): string => t.replace(/[\\']/g, (m) => `\\${m}`);
 
 describe('Etapa 2 · los datos del comercio de Walisuma', () => {
   it('el manifiesto declara las claves y el archivo trae exactamente esas (el lector común las valida: sin teléfonos, sin marcadores, sin claves reservadas)', () => {
-    expect(CLAVES).toHaveLength(20);
+    expect(CLAVES).toHaveLength(21);
     expect(Object.keys(DATOS)).toEqual(CLAVES);
   });
   it('«Config base» de los dos flujos lleva cada clave, como texto JSON del dato', () => {
@@ -149,7 +149,8 @@ const SRC_CODIGO = sinComentarios(SRC);
 const SRC_USO = `${SRC_CODIGO}\n${CODIGO_DE_MODULOS}`;
 const FRASES = DATOS['frases'] as Record<string, string>;
 // `fueraDeCatalogo` (reclamo de Silvana, 04/12/2026) es una frase NUEVA: no estaba en el código congelado; su prueba es `reclamo-silvana.test.ts`. Las demás vienen del código de ANTES.
-const FRASES_NUEVAS = ['fueraDeCatalogo'];
+// `fotoExactaUnaPieza`, `fotoExactaVarias` y `fotoExactaSugerencia` (foto exacta, 07/12/2026) también son NUEVAS: su prueba es `foto-exacta.test.ts`.
+const FRASES_NUEVAS = ['fueraDeCatalogo', 'fotoExactaUnaPieza', 'fotoExactaVarias', 'fotoExactaSugerencia'];
 const FRASES_DE_ANTES = Object.fromEntries(Object.entries(FRASES).filter(([k]) => !FRASES_NUEVAS.includes(k)));
 const MARCADOR = /\{[A-Z][A-Z0-9_]*\}/g;
 /** Cómo se ve un trozo de plantilla dentro de una cadena de comillas simples del código: barra, comilla y salto de línea, escapados. */

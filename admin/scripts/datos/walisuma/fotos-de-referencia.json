@@ -1,0 +1,1566 @@
+{
+  "_nota": "Mapa de la foto exacta de Walisuma. No lleva imágenes (son de un tercero): las referencias son JPEG de 512 px como máximo, preparados fuera del repositorio como <id>.jpg. `hojas` agrupa las referencias de 16 en 16 EN ESTE ORDEN (hojas de contacto numeradas, tamaño `hojas/N.jpg`); el número de casilla es la posición global (1 a 149).",
+  "refs": [
+    {
+      "id": "camp-individuales-v1",
+      "archivo": "Individual tejido-nuevo-v1.jpg",
+      "origen": "campana",
+      "tipo": "piezas",
+      "piezas": [
+        "individuales-tacana"
+      ],
+      "sugerencia": "posavasos-tacana"
+    },
+    {
+      "id": "camp-individuales-v2",
+      "archivo": "Individual tejido-nuevo-v2.jpg",
+      "origen": "campana",
+      "tipo": "piezas",
+      "piezas": [
+        "individuales-tacana"
+      ],
+      "sugerencia": "posavasos-tacana"
+    },
+    {
+      "id": "camp-camino-andino",
+      "archivo": "Camino andino sobre mesa rústica-1.jpg",
+      "origen": "campana",
+      "tipo": "piezas",
+      "piezas": [
+        "corredor-de-mesa"
+      ]
+    },
+    {
+      "id": "camp-laptop-azul-jpg",
+      "archivo": "Porta laptop, azul-1-v4.jpg",
+      "origen": "campana",
+      "tipo": "piezas",
+      "piezas": [
+        "laptop-gamma"
+      ]
+    },
+    {
+      "id": "camp-laptop-azul-png",
+      "archivo": "Porta laptop-Azul.png",
+      "origen": "campana",
+      "tipo": "piezas",
+      "piezas": [
+        "laptop-gamma"
+      ]
+    },
+    {
+      "id": "camp-laptop-rojo-jpg",
+      "archivo": "Porta laptop, rojo-1-v3.jpg",
+      "origen": "campana",
+      "tipo": "piezas",
+      "piezas": [
+        "bolso-gamma"
+      ]
+    },
+    {
+      "id": "camp-laptop-rojo-png",
+      "archivo": "Porta laptop-Rojo.png",
+      "origen": "campana",
+      "tipo": "piezas",
+      "piezas": [
+        "bolso-gamma"
+      ]
+    },
+    {
+      "id": "camp-afeitado",
+      "archivo": "Afeitado clásico en cuero envejecido-1.jpg",
+      "origen": "campana",
+      "tipo": "piezas",
+      "piezas": [
+        "dopp-kit-walnut",
+        "dopp-kit-black",
+        "dopp-kit-sage"
+      ]
+    },
+    {
+      "id": "camp-neceser-modelo-1",
+      "archivo": "Neceser de cuero-Modelo 1.png",
+      "origen": "campana",
+      "tipo": "piezas",
+      "piezas": [
+        "dopp-kit-walnut",
+        "dopp-kit-black",
+        "dopp-kit-sage"
+      ]
+    },
+    {
+      "id": "camp-neceser-amarillo",
+      "archivo": "Neceser de cuero amarillo al sol-1.jpg",
+      "origen": "campana",
+      "tipo": "piezas",
+      "piezas": [
+        "dopp-kit-walnut",
+        "dopp-kit-black",
+        "dopp-kit-sage"
+      ]
+    },
+    {
+      "id": "camp-neceser-modelo-2",
+      "archivo": "Neceser de cuero-Modelo 2.png",
+      "origen": "campana",
+      "tipo": "piezas",
+      "piezas": [
+        "sunrise-makeup-pouch"
+      ]
+    },
+    {
+      "id": "camp-porta-tarjetas-m1",
+      "archivo": "Porta tarjetas-Modelo 1.png",
+      "origen": "campana",
+      "tipo": "piezas",
+      "piezas": [
+        "porta-tarjetas-clasico-negro",
+        "porta-tarjetas-clasico-marron",
+        "porta-tarjetas-clasico-caramelo"
+      ]
+    },
+    {
+      "id": "camp-porta-tarjetas-m1-2",
+      "archivo": "Porta tarjetas-Modelo 1-2.png",
+      "origen": "campana",
+      "tipo": "piezas",
+      "piezas": [
+        "porta-tarjetas-clasico-negro",
+        "porta-tarjetas-clasico-marron",
+        "porta-tarjetas-clasico-caramelo"
+      ]
+    },
+    {
+      "id": "camp-porta-tarjetas-trio",
+      "archivo": "Porta tarjetas-Modelo 1-trio.png",
+      "origen": "campana",
+      "tipo": "piezas",
+      "piezas": [
+        "porta-tarjetas-clasico-negro",
+        "porta-tarjetas-clasico-marron",
+        "porta-tarjetas-clasico-caramelo"
+      ]
+    },
+    {
+      "id": "camp-porta-tarjetas-trio-2",
+      "archivo": "Porta tarjetas-Modelo1-Trio 2.png",
+      "origen": "campana",
+      "tipo": "piezas",
+      "piezas": [
+        "porta-tarjetas-clasico-negro",
+        "porta-tarjetas-clasico-marron",
+        "porta-tarjetas-clasico-caramelo"
+      ]
+    },
+    {
+      "id": "camp-porta-tarjetas-m3",
+      "archivo": "Porta tarjetas-Modelo 3.png",
+      "origen": "campana",
+      "tipo": "piezas",
+      "piezas": [
+        "porta-tarjetas-tipo-vi-lagarto",
+        "porta-tarjetas-tipo-vi-iguana",
+        "porta-tarjetas-tipo-vi-paiche"
+      ]
+    },
+    {
+      "id": "camp-llavero",
+      "archivo": "Llavero de cuero-Café oscuro.jpg",
+      "origen": "campana",
+      "tipo": "piezas",
+      "piezas": [
+        "llavero-de-lagarto"
+      ]
+    },
+    {
+      "id": "camp-muneca-modelo-2",
+      "archivo": "Muñeca tallada-Modelo 2.png",
+      "origen": "campana",
+      "tipo": "piezas",
+      "piezas": [
+        "figura-tallada-ita"
+      ]
+    },
+    {
+      "id": "camp-tapiz",
+      "archivo": "Tapiz vibrante y estanterías de madera-1.jpg",
+      "origen": "campana",
+      "tipo": "a_recepcion",
+      "piezas": [],
+      "motivo": "pieza_unica"
+    },
+    {
+      "id": "camp-bolsa-kraft",
+      "archivo": "Bolsa kraf-1.png",
+      "origen": "campana",
+      "tipo": "empaque",
+      "piezas": [],
+      "texto": "empaqueRegalo"
+    },
+    {
+      "id": "bufanda-de-vicuna",
+      "archivo": "bufanda-de-vicuna.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "bufanda-de-vicuna"
+      ]
+    },
+    {
+      "id": "estola-simple",
+      "archivo": "estola-simple.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "estola-simple"
+      ]
+    },
+    {
+      "id": "chal-telar-premium",
+      "archivo": "chal-telar-premium.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "chal-telar-premium"
+      ]
+    },
+    {
+      "id": "chal-simple-tejido",
+      "archivo": "chal-simple-tejido.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "chal-simple-tejido"
+      ]
+    },
+    {
+      "id": "chal-bicolor-tejido",
+      "archivo": "chal-bicolor-tejido.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "chal-bicolor-tejido"
+      ]
+    },
+    {
+      "id": "bufanda-dennis",
+      "archivo": "bufanda-dennis.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "bufanda-dennis"
+      ]
+    },
+    {
+      "id": "bufanda-peinada",
+      "archivo": "bufanda-peinada.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "bufanda-peinada"
+      ]
+    },
+    {
+      "id": "bufanda-bicolor-tejida",
+      "archivo": "bufanda-bicolor-tejida.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "bufanda-bicolor-tejida"
+      ]
+    },
+    {
+      "id": "bufanda-simple-tejida",
+      "archivo": "bufanda-simple-tejida.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "bufanda-simple-tejida"
+      ]
+    },
+    {
+      "id": "bufanda-premium",
+      "archivo": "bufanda-premium.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "bufanda-premium"
+      ]
+    },
+    {
+      "id": "bufanda-cuadros",
+      "archivo": "bufanda-cuadros.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "bufanda-cuadros"
+      ]
+    },
+    {
+      "id": "bufanda-boucle",
+      "archivo": "bufanda-boucle.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "bufanda-boucle"
+      ]
+    },
+    {
+      "id": "cuello-carolina",
+      "archivo": "cuello-carolina.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "cuello-carolina"
+      ]
+    },
+    {
+      "id": "gorro-esperanza",
+      "archivo": "gorro-esperanza.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "gorro-esperanza"
+      ]
+    },
+    {
+      "id": "cuello-esperanza",
+      "archivo": "cuello-esperanza.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "cuello-esperanza"
+      ]
+    },
+    {
+      "id": "miton-esperanza",
+      "archivo": "miton-esperanza.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "miton-esperanza"
+      ]
+    },
+    {
+      "id": "gorro-punto-ingles",
+      "archivo": "gorro-punto-ingles.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "gorro-punto-ingles"
+      ]
+    },
+    {
+      "id": "gorro-varon",
+      "archivo": "gorro-varon.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "gorro-varon"
+      ]
+    },
+    {
+      "id": "guantes-varon",
+      "archivo": "guantes-varon.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "guantes-varon"
+      ]
+    },
+    {
+      "id": "miton-mona",
+      "archivo": "miton-mona.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "miton-mona"
+      ]
+    },
+    {
+      "id": "miton-trenza",
+      "archivo": "miton-trenza.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "miton-trenza"
+      ]
+    },
+    {
+      "id": "miton-trenza-largo",
+      "archivo": "miton-trenza-largo.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "miton-trenza-largo"
+      ]
+    },
+    {
+      "id": "porta-laptop-petite-flora",
+      "archivo": "porta-laptop-petite-flora.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "porta-laptop-petite-flora"
+      ]
+    },
+    {
+      "id": "maletin-007",
+      "archivo": "maletin-007.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "maletin-007"
+      ]
+    },
+    {
+      "id": "laptop-gamma",
+      "archivo": "laptop-gamma.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "laptop-gamma"
+      ]
+    },
+    {
+      "id": "bolso-gamma",
+      "archivo": "bolso-gamma.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "bolso-gamma",
+        "estuche-gamma-gamuzado"
+      ]
+    },
+    {
+      "id": "puriq-backpack",
+      "archivo": "puriq-backpack.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "puriq-backpack"
+      ]
+    },
+    {
+      "id": "belt-bag",
+      "archivo": "belt-bag.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "belt-bag"
+      ]
+    },
+    {
+      "id": "journey-backpack",
+      "archivo": "journey-backpack.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "journey-backpack"
+      ]
+    },
+    {
+      "id": "sling-crossbody",
+      "archivo": "sling-crossbody.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "sling-crossbody"
+      ]
+    },
+    {
+      "id": "billetera-tipo-iii-lagarto",
+      "archivo": "billetera-tipo-iii-lagarto.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "billetera-tipo-iii-lagarto"
+      ]
+    },
+    {
+      "id": "billetera-tipo-iii-paiche",
+      "archivo": "billetera-tipo-iii-paiche.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "billetera-tipo-iii-paiche"
+      ]
+    },
+    {
+      "id": "billetera-tipo-iii-iguana",
+      "archivo": "billetera-tipo-iii-iguana.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "billetera-tipo-iii-iguana"
+      ]
+    },
+    {
+      "id": "billetera-tipo-ii-lagarto",
+      "archivo": "billetera-tipo-ii-lagarto.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "billetera-tipo-ii-lagarto"
+      ]
+    },
+    {
+      "id": "billetera-tipo-ii-paiche",
+      "archivo": "billetera-tipo-ii-paiche.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "billetera-tipo-ii-paiche"
+      ]
+    },
+    {
+      "id": "billetera-tipo-ii-iguana",
+      "archivo": "billetera-tipo-ii-iguana.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "billetera-tipo-ii-iguana"
+      ]
+    },
+    {
+      "id": "billetera-tipo-iv-lagarto",
+      "archivo": "billetera-tipo-iv-lagarto.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "billetera-tipo-iv-lagarto"
+      ]
+    },
+    {
+      "id": "billetera-tipo-iv-paiche",
+      "archivo": "billetera-tipo-iv-paiche.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "billetera-tipo-iv-paiche"
+      ]
+    },
+    {
+      "id": "billetera-tipo-iv-iguana",
+      "archivo": "billetera-tipo-iv-iguana.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "billetera-tipo-iv-iguana"
+      ]
+    },
+    {
+      "id": "porta-tarjetas-clasico-negro",
+      "archivo": "porta-tarjetas-clasico-negro.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "porta-tarjetas-clasico-negro"
+      ]
+    },
+    {
+      "id": "porta-tarjetas-clasico-marron",
+      "archivo": "porta-tarjetas-clasico-marron.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "porta-tarjetas-clasico-marron"
+      ]
+    },
+    {
+      "id": "porta-tarjetas-clasico-caramelo",
+      "archivo": "porta-tarjetas-clasico-caramelo.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "porta-tarjetas-clasico-caramelo"
+      ]
+    },
+    {
+      "id": "porta-tarjetas-tipo-vi-lagarto",
+      "archivo": "porta-tarjetas-tipo-vi-lagarto.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "porta-tarjetas-tipo-vi-lagarto"
+      ]
+    },
+    {
+      "id": "porta-tarjetas-tipo-vi-iguana",
+      "archivo": "porta-tarjetas-tipo-vi-iguana.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "porta-tarjetas-tipo-vi-iguana"
+      ]
+    },
+    {
+      "id": "porta-tarjetas-tipo-vi-paiche",
+      "archivo": "porta-tarjetas-tipo-vi-paiche.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "porta-tarjetas-tipo-vi-paiche"
+      ]
+    },
+    {
+      "id": "porta-pasaporte-familiar",
+      "archivo": "porta-pasaporte-familiar.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "porta-pasaporte-familiar"
+      ]
+    },
+    {
+      "id": "porta-pasaporte-2-u",
+      "archivo": "porta-pasaporte-2-u.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "porta-pasaporte-2-u"
+      ]
+    },
+    {
+      "id": "porta-pasaporte",
+      "archivo": "porta-pasaporte.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "porta-pasaporte"
+      ]
+    },
+    {
+      "id": "billetera-clasica-varon-negra",
+      "archivo": "billetera-clasica-varon-negra.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "billetera-clasica-varon-negra"
+      ]
+    },
+    {
+      "id": "billetera-clasica-varon-marron",
+      "archivo": "billetera-clasica-varon-marron.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "billetera-clasica-varon-marron"
+      ]
+    },
+    {
+      "id": "billetera-clasica-varon-caramelo",
+      "archivo": "billetera-clasica-varon-caramelo.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "billetera-clasica-varon-caramelo"
+      ]
+    },
+    {
+      "id": "billetera-clasica",
+      "archivo": "billetera-clasica.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "billetera-clasica"
+      ]
+    },
+    {
+      "id": "billetera-trifold",
+      "archivo": "billetera-trifold.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "billetera-trifold"
+      ]
+    },
+    {
+      "id": "llavero-de-lagarto",
+      "archivo": "llavero-de-lagarto.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "llavero-de-lagarto"
+      ]
+    },
+    {
+      "id": "cinturon-varon-negro",
+      "archivo": "cinturon-varon-negro.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "cinturon-varon-negro"
+      ]
+    },
+    {
+      "id": "cinturon-varon-testa-di-moro",
+      "archivo": "cinturon-varon-testa-di-moro.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "cinturon-varon-testa-di-moro"
+      ]
+    },
+    {
+      "id": "cinturon-varon-leno",
+      "archivo": "cinturon-varon-leno.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "cinturon-varon-leno"
+      ]
+    },
+    {
+      "id": "estuche-para-lentes-con-tejido-tacana",
+      "archivo": "estuche-para-lentes-con-tejido-tacana.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "estuche-para-lentes-con-tejido-tacana"
+      ]
+    },
+    {
+      "id": "estuche-para-lentes-de-aguayo",
+      "archivo": "estuche-para-lentes-de-aguayo.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "estuche-para-lentes-de-aguayo"
+      ]
+    },
+    {
+      "id": "porta-lentes-de-aguayo",
+      "archivo": "porta-lentes-de-aguayo.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "porta-lentes-de-aguayo"
+      ]
+    },
+    {
+      "id": "billetera-con-cierre-de-aguayo",
+      "archivo": "billetera-con-cierre-de-aguayo.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "billetera-con-cierre-de-aguayo"
+      ]
+    },
+    {
+      "id": "billetera-sobre-de-aguayo",
+      "archivo": "billetera-sobre-de-aguayo.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "billetera-sobre-de-aguayo"
+      ]
+    },
+    {
+      "id": "necesser-de-aguayo",
+      "archivo": "necesser-de-aguayo.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "necesser-de-aguayo"
+      ]
+    },
+    {
+      "id": "chuspa-de-lana-de-oveja",
+      "archivo": "chuspa-de-lana-de-oveja.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "chuspa-de-lana-de-oveja"
+      ]
+    },
+    {
+      "id": "bandolera-peki",
+      "archivo": "bandolera-peki.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "bandolera-peki"
+      ]
+    },
+    {
+      "id": "cartera-sobre-de-aguayo",
+      "archivo": "cartera-sobre-de-aguayo.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "cartera-sobre-de-aguayo"
+      ]
+    },
+    {
+      "id": "estuche-gamma",
+      "archivo": "estuche-gamma.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "estuche-gamma"
+      ]
+    },
+    {
+      "id": "wristlet-wallet",
+      "archivo": "wristlet-wallet.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "wristlet-wallet"
+      ]
+    },
+    {
+      "id": "wristlet-wallet-cholitas",
+      "archivo": "wristlet-wallet-cholitas.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "wristlet-wallet-cholitas"
+      ]
+    },
+    {
+      "id": "makeup-pouch",
+      "archivo": "makeup-pouch.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "makeup-pouch"
+      ]
+    },
+    {
+      "id": "sunrise-makeup-pouch",
+      "archivo": "sunrise-makeup-pouch.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "sunrise-makeup-pouch"
+      ]
+    },
+    {
+      "id": "necesser-moon",
+      "archivo": "necesser-moon.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "necesser-moon"
+      ]
+    },
+    {
+      "id": "dopp-kit-walnut",
+      "archivo": "dopp-kit-walnut.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "dopp-kit-walnut"
+      ]
+    },
+    {
+      "id": "dopp-kit-black",
+      "archivo": "dopp-kit-black.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "dopp-kit-black"
+      ]
+    },
+    {
+      "id": "dopp-kit-sage",
+      "archivo": "dopp-kit-sage.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "dopp-kit-sage"
+      ]
+    },
+    {
+      "id": "tapiz-hombre-83-x-52-cm",
+      "archivo": "tapiz-hombre-83-x-52-cm.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "tapiz-hombre-83-x-52-cm"
+      ]
+    },
+    {
+      "id": "tapiz-mujer-rio-66-x-31-cm",
+      "archivo": "tapiz-mujer-rio-66-x-31-cm.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "tapiz-mujer-rio-66-x-31-cm"
+      ]
+    },
+    {
+      "id": "tapiz-hombre-55-x-34-cm",
+      "archivo": "tapiz-hombre-55-x-34-cm.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "tapiz-hombre-55-x-34-cm"
+      ]
+    },
+    {
+      "id": "tapiz-carnaval-67-x-32-cm",
+      "archivo": "tapiz-carnaval-67-x-32-cm.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "tapiz-carnaval-67-x-32-cm"
+      ]
+    },
+    {
+      "id": "tapiz-matrimonio-71-x-38-cm",
+      "archivo": "tapiz-matrimonio-71-x-38-cm.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "tapiz-matrimonio-71-x-38-cm"
+      ]
+    },
+    {
+      "id": "tapiz-jalq-a-61-x-34-cm",
+      "archivo": "tapiz-jalq-a-61-x-34-cm.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "tapiz-jalq-a-61-x-34-cm"
+      ]
+    },
+    {
+      "id": "corredor-de-mesa",
+      "archivo": "corredor-de-mesa.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "corredor-de-mesa"
+      ]
+    },
+    {
+      "id": "individuales-de-aguayo",
+      "archivo": "individuales-de-aguayo.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "individuales-de-aguayo"
+      ]
+    },
+    {
+      "id": "individuales-tacana",
+      "archivo": "individuales-tacana.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "individuales-tacana"
+      ]
+    },
+    {
+      "id": "posavasos-tacana",
+      "archivo": "posavasos-tacana.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "posavasos-tacana"
+      ]
+    },
+    {
+      "id": "figura-tallada-michiq",
+      "archivo": "figura-tallada-michiq.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "figura-tallada-michiq"
+      ]
+    },
+    {
+      "id": "figura-tallada-sisa",
+      "archivo": "figura-tallada-sisa.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "figura-tallada-sisa"
+      ]
+    },
+    {
+      "id": "figura-tallada-ita",
+      "archivo": "figura-tallada-ita.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "figura-tallada-ita"
+      ]
+    },
+    {
+      "id": "figura-tallada-chandei-rosita-pochi",
+      "archivo": "figura-tallada-chandei-rosita-pochi.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "figura-tallada-chandei-rosita-pochi"
+      ]
+    },
+    {
+      "id": "posavasos-sol",
+      "archivo": "posavasos-sol.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "posavasos-sol"
+      ]
+    },
+    {
+      "id": "posavasos-rombo",
+      "archivo": "posavasos-rombo.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "posavasos-rombo"
+      ]
+    },
+    {
+      "id": "posavasos-luna",
+      "archivo": "posavasos-luna.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "posavasos-luna"
+      ]
+    },
+    {
+      "id": "abanico",
+      "archivo": "abanico.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "abanico"
+      ]
+    },
+    {
+      "id": "ensaladeras-llama-090",
+      "archivo": "ensaladeras-llama-090.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "ensaladeras-llama-090"
+      ]
+    },
+    {
+      "id": "ensaladeras-tucan-090",
+      "archivo": "ensaladeras-tucan-090.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "ensaladeras-tucan-090"
+      ]
+    },
+    {
+      "id": "ensaladeras-ondas",
+      "archivo": "ensaladeras-ondas.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "ensaladeras-ondas"
+      ]
+    },
+    {
+      "id": "pinchos-base-torre",
+      "archivo": "pinchos-base-torre.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "pinchos-base-torre"
+      ]
+    },
+    {
+      "id": "pinchos-base-llama",
+      "archivo": "pinchos-base-llama.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "pinchos-base-llama"
+      ]
+    },
+    {
+      "id": "pinchos-12-u-llama",
+      "archivo": "pinchos-12-u-llama.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "pinchos-12-u-llama"
+      ]
+    },
+    {
+      "id": "fuente-de-madera-20-cm",
+      "archivo": "fuente-de-madera-20-cm.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "fuente-de-madera-20-cm"
+      ]
+    },
+    {
+      "id": "fuente-de-madera-30-cm",
+      "archivo": "fuente-de-madera-30-cm.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "fuente-de-madera-30-cm"
+      ]
+    },
+    {
+      "id": "fuente-de-madera-35-cm",
+      "archivo": "fuente-de-madera-35-cm.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "fuente-de-madera-35-cm"
+      ]
+    },
+    {
+      "id": "marcalibros-tacana",
+      "archivo": "marcalibros-tacana.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "marcalibros-tacana"
+      ]
+    },
+    {
+      "id": "marcalibros-candelaria",
+      "archivo": "marcalibros-candelaria.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "marcalibros-candelaria"
+      ]
+    },
+    {
+      "id": "book-cover",
+      "archivo": "book-cover.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "book-cover"
+      ]
+    },
+    {
+      "id": "llavero-tacana",
+      "archivo": "llavero-tacana.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "llavero-tacana"
+      ]
+    },
+    {
+      "id": "llavero-saltena",
+      "archivo": "llavero-saltena.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "llavero-saltena"
+      ]
+    },
+    {
+      "id": "llavero-cholita",
+      "archivo": "llavero-cholita.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "llavero-cholita"
+      ]
+    },
+    {
+      "id": "sal-spa-eucalipto",
+      "archivo": "sal-spa-eucalipto.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "sal-spa-eucalipto"
+      ]
+    },
+    {
+      "id": "sal-spa-romero",
+      "archivo": "sal-spa-romero.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "sal-spa-romero"
+      ]
+    },
+    {
+      "id": "sal-spa-lavanda",
+      "archivo": "sal-spa-lavanda.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "sal-spa-lavanda"
+      ]
+    },
+    {
+      "id": "licor-de-coca-50-ml",
+      "archivo": "licor-de-coca-50-ml.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "licor-de-coca-50-ml"
+      ]
+    },
+    {
+      "id": "licor-de-coca-250-ml",
+      "archivo": "licor-de-coca-250-ml.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "licor-de-coca-250-ml",
+        "licor-de-coca-750-ml"
+      ]
+    },
+    {
+      "id": "montecito-750-ml",
+      "archivo": "montecito-750-ml.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "montecito-750-ml"
+      ]
+    },
+    {
+      "id": "pastillas-de-coca-en-yute",
+      "archivo": "pastillas-de-coca-en-yute.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "pastillas-de-coca-en-yute"
+      ]
+    },
+    {
+      "id": "pastillas-de-coca-en-ziplock",
+      "archivo": "pastillas-de-coca-en-ziplock.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "pastillas-de-coca-en-ziplock"
+      ]
+    },
+    {
+      "id": "pastillas-de-coca-en-lata-15-unidades",
+      "archivo": "pastillas-de-coca-en-lata-15-unidades.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "pastillas-de-coca-en-lata-15-unidades",
+        "pastillas-de-coca-en-lata-30-unidades"
+      ]
+    },
+    {
+      "id": "sales-gourmet-frasco-grande",
+      "archivo": "sales-gourmet-frasco-grande.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "sales-gourmet-frasco-grande"
+      ]
+    },
+    {
+      "id": "sales-gourmet-frasco-pequeno",
+      "archivo": "sales-gourmet-frasco-pequeno.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "sales-gourmet-frasco-pequeno"
+      ]
+    },
+    {
+      "id": "sales-gourmet-en-yute",
+      "archivo": "sales-gourmet-en-yute.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "sales-gourmet-en-yute"
+      ]
+    },
+    {
+      "id": "postal-cholita-con-mascara",
+      "archivo": "postal-cholita-con-mascara.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "postal-cholita-con-mascara"
+      ]
+    },
+    {
+      "id": "postal-cholita-con-chicle",
+      "archivo": "postal-cholita-con-chicle.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "postal-cholita-con-chicle"
+      ]
+    },
+    {
+      "id": "postal-cholita-con-camara",
+      "archivo": "postal-cholita-con-camara.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "postal-cholita-con-camara"
+      ]
+    },
+    {
+      "id": "postal-cholitas-amigas",
+      "archivo": "postal-cholitas-amigas.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "postal-cholitas-amigas"
+      ]
+    },
+    {
+      "id": "postal-cholita-leyendo",
+      "archivo": "postal-cholita-leyendo.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "postal-cholita-leyendo"
+      ]
+    },
+    {
+      "id": "postal-cholita-presidente",
+      "archivo": "postal-cholita-presidente.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "postal-cholita-presidente"
+      ]
+    },
+    {
+      "id": "postal-cholita-policia",
+      "archivo": "postal-cholita-policia.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "postal-cholita-policia"
+      ]
+    },
+    {
+      "id": "postal-cholita-con-charango",
+      "archivo": "postal-cholita-con-charango.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "postal-cholita-con-charango"
+      ]
+    },
+    {
+      "id": "postal-cholita-con-motocicleta",
+      "archivo": "postal-cholita-con-motocicleta.webp",
+      "origen": "catalogo",
+      "tipo": "piezas",
+      "piezas": [
+        "postal-cholita-con-motocicleta"
+      ]
+    }
+  ],
+  "hojas": [
+    {
+      "archivo": "hojas/1.jpg",
+      "ids": [
+        "camp-individuales-v1",
+        "camp-individuales-v2",
+        "camp-camino-andino",
+        "camp-laptop-azul-jpg",
+        "camp-laptop-azul-png",
+        "camp-laptop-rojo-jpg",
+        "camp-laptop-rojo-png",
+        "camp-afeitado",
+        "camp-neceser-modelo-1",
+        "camp-neceser-amarillo",
+        "camp-neceser-modelo-2",
+        "camp-porta-tarjetas-m1",
+        "camp-porta-tarjetas-m1-2",
+        "camp-porta-tarjetas-trio",
+        "camp-porta-tarjetas-trio-2",
+        "camp-porta-tarjetas-m3"
+      ]
+    },
+    {
+      "archivo": "hojas/2.jpg",
+      "ids": [
+        "camp-llavero",
+        "camp-muneca-modelo-2",
+        "camp-tapiz",
+        "camp-bolsa-kraft",
+        "bufanda-de-vicuna",
+        "estola-simple",
+        "chal-telar-premium",
+        "chal-simple-tejido",
+        "chal-bicolor-tejido",
+        "bufanda-dennis",
+        "bufanda-peinada",
+        "bufanda-bicolor-tejida",
+        "bufanda-simple-tejida",
+        "bufanda-premium",
+        "bufanda-cuadros",
+        "bufanda-boucle"
+      ]
+    },
+    {
+      "archivo": "hojas/3.jpg",
+      "ids": [
+        "cuello-carolina",
+        "gorro-esperanza",
+        "cuello-esperanza",
+        "miton-esperanza",
+        "gorro-punto-ingles",
+        "gorro-varon",
+        "guantes-varon",
+        "miton-mona",
+        "miton-trenza",
+        "miton-trenza-largo",
+        "porta-laptop-petite-flora",
+        "maletin-007",
+        "laptop-gamma",
+        "bolso-gamma",
+        "puriq-backpack",
+        "belt-bag"
+      ]
+    },
+    {
+      "archivo": "hojas/4.jpg",
+      "ids": [
+        "journey-backpack",
+        "sling-crossbody",
+        "billetera-tipo-iii-lagarto",
+        "billetera-tipo-iii-paiche",
+        "billetera-tipo-iii-iguana",
+        "billetera-tipo-ii-lagarto",
+        "billetera-tipo-ii-paiche",
+        "billetera-tipo-ii-iguana",
+        "billetera-tipo-iv-lagarto",
+        "billetera-tipo-iv-paiche",
+        "billetera-tipo-iv-iguana",
+        "porta-tarjetas-clasico-negro",
+        "porta-tarjetas-clasico-marron",
+        "porta-tarjetas-clasico-caramelo",
+        "porta-tarjetas-tipo-vi-lagarto",
+        "porta-tarjetas-tipo-vi-iguana"
+      ]
+    },
+    {
+      "archivo": "hojas/5.jpg",
+      "ids": [
+        "porta-tarjetas-tipo-vi-paiche",
+        "porta-pasaporte-familiar",
+        "porta-pasaporte-2-u",
+        "porta-pasaporte",
+        "billetera-clasica-varon-negra",
+        "billetera-clasica-varon-marron",
+        "billetera-clasica-varon-caramelo",
+        "billetera-clasica",
+        "billetera-trifold",
+        "llavero-de-lagarto",
+        "cinturon-varon-negro",
+        "cinturon-varon-testa-di-moro",
+        "cinturon-varon-leno",
+        "estuche-para-lentes-con-tejido-tacana",
+        "estuche-para-lentes-de-aguayo",
+        "porta-lentes-de-aguayo"
+      ]
+    },
+    {
+      "archivo": "hojas/6.jpg",
+      "ids": [
+        "billetera-con-cierre-de-aguayo",
+        "billetera-sobre-de-aguayo",
+        "necesser-de-aguayo",
+        "chuspa-de-lana-de-oveja",
+        "bandolera-peki",
+        "cartera-sobre-de-aguayo",
+        "estuche-gamma",
+        "wristlet-wallet",
+        "wristlet-wallet-cholitas",
+        "makeup-pouch",
+        "sunrise-makeup-pouch",
+        "necesser-moon",
+        "dopp-kit-walnut",
+        "dopp-kit-black",
+        "dopp-kit-sage",
+        "tapiz-hombre-83-x-52-cm"
+      ]
+    },
+    {
+      "archivo": "hojas/7.jpg",
+      "ids": [
+        "tapiz-mujer-rio-66-x-31-cm",
+        "tapiz-hombre-55-x-34-cm",
+        "tapiz-carnaval-67-x-32-cm",
+        "tapiz-matrimonio-71-x-38-cm",
+        "tapiz-jalq-a-61-x-34-cm",
+        "corredor-de-mesa",
+        "individuales-de-aguayo",
+        "individuales-tacana",
+        "posavasos-tacana",
+        "figura-tallada-michiq",
+        "figura-tallada-sisa",
+        "figura-tallada-ita",
+        "figura-tallada-chandei-rosita-pochi",
+        "posavasos-sol",
+        "posavasos-rombo",
+        "posavasos-luna"
+      ]
+    },
+    {
+      "archivo": "hojas/8.jpg",
+      "ids": [
+        "abanico",
+        "ensaladeras-llama-090",
+        "ensaladeras-tucan-090",
+        "ensaladeras-ondas",
+        "pinchos-base-torre",
+        "pinchos-base-llama",
+        "pinchos-12-u-llama",
+        "fuente-de-madera-20-cm",
+        "fuente-de-madera-30-cm",
+        "fuente-de-madera-35-cm",
+        "marcalibros-tacana",
+        "marcalibros-candelaria",
+        "book-cover",
+        "llavero-tacana",
+        "llavero-saltena",
+        "llavero-cholita"
+      ]
+    },
+    {
+      "archivo": "hojas/9.jpg",
+      "ids": [
+        "sal-spa-eucalipto",
+        "sal-spa-romero",
+        "sal-spa-lavanda",
+        "licor-de-coca-50-ml",
+        "licor-de-coca-250-ml",
+        "montecito-750-ml",
+        "pastillas-de-coca-en-yute",
+        "pastillas-de-coca-en-ziplock",
+        "pastillas-de-coca-en-lata-15-unidades",
+        "sales-gourmet-frasco-grande",
+        "sales-gourmet-frasco-pequeno",
+        "sales-gourmet-en-yute",
+        "postal-cholita-con-mascara",
+        "postal-cholita-con-chicle",
+        "postal-cholita-con-camara",
+        "postal-cholitas-amigas"
+      ]
+    },
+    {
+      "archivo": "hojas/10.jpg",
+      "ids": [
+        "postal-cholita-leyendo",
+        "postal-cholita-presidente",
+        "postal-cholita-policia",
+        "postal-cholita-con-charango",
+        "postal-cholita-con-motocicleta"
+      ]
+    }
+  ]
+}
