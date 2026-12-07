@@ -164,6 +164,8 @@ export function crear(o: Opciones = {}): Mundo {
       return { messaging_product: 'whatsapp', messages: [{ id: `wamid.AVISO${ll.n}` }] };
     },
     'Transcribir audio': () => (m.transcripcion === null ? { error: { message: 'sin transcripción' } } : gemini(m.transcripcion ?? 'hola, quiero una manta')),
+    // La foto exacta (07/12/2026): por omisión el comercio no tiene fotos de referencia y la Function responde sin llamar al modelo; `foto-exacta-flujo.test.ts` pone su propia respuesta.
+    'Comparar con fotos de referencia': () => ({ ok: true, ref: null, motivo: 'sin_referencias' }),
     'Describir imagen': clasificar,
     'Describir documento': clasificar,
     'Enviar a WhatsApp': enviar('Enviar a WhatsApp'),

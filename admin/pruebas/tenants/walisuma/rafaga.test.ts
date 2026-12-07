@@ -43,7 +43,7 @@ const pide = (m: Mundo, orden: string[]) => orden.filter((n) => m.flujo.nodes.so
 describe('el injerto: cuatro nodos, en línea, después del reporte y de la puerta', () => {
   it('los 4 nodos de la ráfaga están en las dos variantes, y solo ellos; +4 sobre el tope anterior de 71', () => {
     for (const f of [PRODUCCION, PRUEBA]) for (const n of RAFAGA) expect(f.nodes.filter((x) => x['name'] === n)).toHaveLength(1);
-    expect(PRODUCCION.nodes).toHaveLength(75);
+    expect(PRODUCCION.nodes).toHaveLength(76); // 75 + «Comparar con fotos de referencia» (foto exacta, 07/12/2026)
   });
   it('«Puerta del turno» → «¿Esperar ráfaga?» → («Esperar ráfaga» → «Consultar ráfaga» → «Agrupar ráfaga» | directo) → «¿Bajar medio?»', () => {
     const c = PRODUCCION.connections as J;

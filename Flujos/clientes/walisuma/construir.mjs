@@ -34,7 +34,7 @@ export const FLUJO_PRUEBA = 'walisuma.prueba.json';
 // +4: la rama del guardado de la IMAGEN SALIENTE del asistente (QR por media id; plan del 16/11/2026, bloque 2a): «Preparar guardado (saliente)», «Pedir imagen a Meta…», «Descargar imagen de Meta…» y «Guardar imagen enviada». 64 → 68: aprobación de Andres pendiente (docs/versiones-por-cliente.md).
 // +1 el webhook «Carrito del catálogo» (módulo catalogo-web; tope 71 autorizado por Andres el 23/11/2026, «común, tope 71»): solo en la variante de producción.
 // +4 la RÁFAGA (pieza común `Flujos/src/core/rafaga/`: «¿Esperar ráfaga?», «Esperar ráfaga», «Consultar ráfaga» y «Agrupar ráfaga»): 71 → 75, autorizado por Andres el 25/11/2026 («Sí, +4 nodos por flujo»); docs/versiones-por-cliente.md.
-export const TOPE_DE_NODOS = 75; // +2 el indicador de escritura (21/11/2026, Andres)
+export const TOPE_DE_NODOS = 76; // +2 el indicador de escritura (21/11/2026, Andres); +1 «Comparar con fotos de referencia» (foto exacta, 07/12/2026)
 /** La ráfaga: el ancla es «Puerta del turno» (tras ella solo quedan los medios y «Decidir turno»); el item sale de «Normalizar entrada», que emite `texto` (no `userInput`) y corre una vez por mensaje. */
 export const OPCIONES_DE_LA_RAFAGA = {
   ancla: { nodo: 'Puerta del turno', salida: 0, destino: '¿Bajar medio?' },
@@ -136,7 +136,7 @@ const armador = crearArmadorDeVenta({
   decisionDeAvisos: 'vdResolver',
   anfitrionesExtra: [],
   conMarcadorExtra: [],
-  libresEnPruebaExtra: [],
+  libresEnPruebaExtra: ['Comparar con fotos de referencia'], // foto exacta (07/12/2026): habla con NUESTRA Function con el token de ingesta, como «Guardar comprobante»
   publicacion: { aprobadas: ['avisoPedidoEstado', 'avisoRespaldoEstado'], umbralPositivo: { clave: 'envioGratisDesdeBs', pendiente: 'el comercio todavía no dijo desde qué monto el envío es gratis' }, planillaId: 'planillaProspectosId' },
   // La rama del miniCRM (módulo `crm`): 8 nodos debajo de «Armar mensajes» y encima de «Resumen del turno»; la variante de prueba no escribe en ninguna planilla.
   crm: { rama: { credencial: '@@cred:crm', desde: 'Armar mensajes', paquete: 'crm-decidir-senales', x: 6200, y: 600 }, vaciarEnPrueba: ['planillaProspectosId'] },

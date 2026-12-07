@@ -1067,6 +1067,61 @@
       "onError": "continueRegularOutput",
       "alwaysOutputData": true,
       "notes": "El aviso al comercio (texto libre dentro de su ventana, o la plantilla), nunca al propio número de quien escribe. Sin reintentos: un aviso repetido llegaría dos veces. El resultado (un `wamid` real o un error) lo lee «Armar mensajes» para decirle al cliente la verdad."
+    },
+    {
+      "id": "ra-comparar-fotos-de-referencia",
+      "name": "Comparar con fotos de referencia",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3320,
+        560
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://us-east1-novuchat-demo.cloudfunctions.net/compararFotoDeReferencia",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-NovuChat-Numero",
+              "value": "={{ (() => { const c = $('Config del negocio').first().json; return c.modoPrueba === true ? String(c.phoneNumberIdEsperado || '') : String($('Normalizar entrada').first().json.phoneNumberId || ''); })() }}"
+            },
+            {
+              "name": "X-NovuChat-Telefono",
+              "value": "={{ String($('Normalizar entrada').first().json.from || '') }}"
+            },
+            {
+              "name": "X-NovuChat-IdMeta",
+              "value": "={{ String($('Normalizar entrada').first().json.mensajeId || '') }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/octet-stream"
+            },
+            {
+              "name": "X-NovuChat-Mime",
+              "value": "={{ String($binary?.data?.mimeType || '') }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "@@cred:ingesta"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "notes": "FOTO EXACTA (07/12/2026): `POST compararFotoDeReferencia` con los bytes de la imagen que entra a «Describir imagen» y solo el token de ingesta del número. La Function dice si es la MISMA foto de una campaña o del catálogo del comercio (aunque llegue recortada, recomprimida o en una captura) y devuelve lo que el comercio asignó a esa foto; «Decidir turno» lo lee por código (`liFotoExacta`: forma cerrada, piezas filtradas contra el catálogo). Va ENCIMA de «Describir imagen» en el lienzo: con `executionOrder: v1` corre primero. Rama terminal: su salida no se conecta a nada y la salida de error tampoco (un fallo, un 429 o un tiempo agotado dejan la foto en el camino de siempre y «Decidir turno» lo marca `fotoReferencia: sin_respuesta`). Sin documento de referencias en el comercio, la Function responde sin llamar al modelo."
     }
   ],
   "connections": {
@@ -1278,6 +1333,11 @@
           }
         ],
         [
+          {
+            "node": "Comparar con fotos de referencia",
+            "type": "main",
+            "index": 0
+          },
           {
             "node": "Describir imagen",
             "type": "main",
