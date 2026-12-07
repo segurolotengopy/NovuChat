@@ -22,7 +22,7 @@
 
 // Texto en minúsculas, sin tildes y con todo lo que no es letra ni cifra convertido en un espacio (el mismo plegado que usan los flujos de venta para probar sus frases).
 function cmNormPalabras(t) {
-  return String(t === undefined || t === null ? '' : t).normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  return String(t === undefined || t === null ? '' : t).replace(/\p{Cf}/gu, '').normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 // Un importe escrito («Bs 1.234,50», «450 Bs», «12.5 bolivianos») a centavos, o null si no se entiende.
@@ -68,15 +68,20 @@ let CM_PIEZAS_CACHE = null;
 function cmEnmascararPiezas(texto, lista) {
   const fuente = lista.join('|');
   if (CM_PIEZAS_CACHE === null || CM_PIEZAS_CACHE.fuente !== fuente) {
-    CM_PIEZAS_CACHE = { fuente: fuente, re: new RegExp('(?:' + fuente + ')(?!s? (?:digital|digitales|movil|móvil|moviles|móviles|electronica|electrónica|electronicas|electrónicas|virtual|virtuales)(?![\\p{L}]))s?', 'giu') };
+    CM_PIEZAS_CACHE = { fuente: fuente, re: new RegExp('(?:' + fuente + ')(?!s?[\\s\\p{P}]+(?:digital|digitales|movil|móvil|moviles|móviles|electronica|electrónica|electronicas|electrónicas|virtual|virtuales)(?![\\p{L}]))s?', 'giu') };
   }
-  return texto.replace(CM_PIEZAS_CACHE.re, 'pieza');
+  // Si hay pago, cobro o QR a tres palabras o menos, la pieza NO se enmascara: el filtro de pagos la revisa tal cual.
+  return texto.replace(CM_PIEZAS_CACHE.re, (m, pos, s) => {
+    const antes = cmNormPalabras(s.slice(0, pos)).split(' ').slice(-3).join(' ');
+    const despues = cmNormPalabras(s.slice(pos + m.length)).split(' ').slice(0, 3).join(' ');
+    return /\b(?:pag\w*|cobr\w*|qr)\b/.test(antes + ' ' + despues) ? m : 'pieza';
+  });
 }
 // COBRO ABIERTO (Andres, 07/12/2026; revisión de `seguridad`). Lista MÍNIMA sobre el texto NORMALIZADO (minúsculas, sin tildes). Dos grupos:
 //  1) el tema: QR, cobro, pago (pagar, pagué…), transferencia, depósito, monto;
 //  2) la acreditación: «cayó», «llegó», «entró» (y plurales), «se pagó / se pagaron», «acreditado», «recibido», «verificado».
 // Es deliberadamente ancha: un falso positivo solo manda el texto fijo del flujo; un falso negativo sería decir que un pago entró cuando no lo sabe nadie (NUNCA: quien confirma es el banco y el comercio). Sin nombres de cliente.
-const CM_COBRO_ABIERTO = /\b(?:qr|cobro|cobros|cobrar|pago|pagos|pagar|pague|pagamos|transferencia|transferencias|transferir|transferido|deposito|depositos|depositar|depositado|monto|montos|cayo|cayeron|llego|llegaron|entro|entraron|se pago|se pagaron|acreditad[oa]s?|acreditar|recibid[oa]s?|verificad[oa]s?)\b/;
+const CM_COBRO_ABIERTO = /\b(?:qr|cobro|cobros|cobrar|pago|pagos|pagar|pague|pagamos|transferencia|transferencias|transferir|transferido|deposito|depositos|depositar|depositado|monto|montos|cayo|cayeron|llego|llegaron|entro|entraron|se pago|se pagaron|acreditad[oa]s?|acreditar|recibid[oa]s?|verificad[oa]s?|ingreso|ingresaron|ingresad[oa]s?|reflej\w*|aparece|aparecen|abonad[oa]s?|abono|abonos|cancelo|cancelaron|recepcionad[oa]s?|plata|dinero|transaccion|cuenta)\b/;
 // A lo más `max` emojis por mensaje: los demás se quitan.
 function cmLimitarEmojis(texto, max) {
   let n = 0;

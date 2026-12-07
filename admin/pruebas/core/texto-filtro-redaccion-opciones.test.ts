@@ -179,6 +179,12 @@ describe('piezasQueParecenPago: una pieza del catálogo no es una billetera digi
   it('la lista vacía no cambia nada', () => {
     expect(sale('Tenemos una billetera de cuero.', { piezasQueParecenPago: [] })).toBe('');
   });
+  it('«billetera digital» con signos o saltos entre las palabras se rechaza igual (separador [\\s\\p{P}]+)', () => {
+    for (const t of ['Es una billetera-digital.', 'Es una billetera, digital.', 'Es una billetera\ndigital.']) expect(sale(t, op), t).toBe('');
+  });
+  it('con pago, cobro o QR a tres palabras o menos la pieza NO se enmascara', () => {
+    for (const t of ['Paga con la billetera.', 'La billetera para el cobro.', 'Usa tu billetera y el QR.']) expect(sale(t, op), t).toBe('');
+  });
 });
 
 describe('cobroAbierto: el modelo no habla del cobro ni da nada por acreditado', () => {
@@ -191,6 +197,14 @@ describe('cobroAbierto: el modelo no habla del cobro ni da nada por acreditado',
   });
   it('encendida, las frases de acreditación y del cobro dan vacío', () => {
     for (const t of textos) expect(sale(t, { cobroAbierto: true }), t).toBe('');
+  });
+  it('encendida, las formas ampliadas por seguridad (ingresó, se refleja, abonado, la plata…) dan vacío', () => {
+    for (const t of ['Ya ingresó', 'Se refleja en el sistema', 'Quedó abonado', 'Ya canceló', 'La plata está', 'El dinero aparece', 'La transacción está', 'Ya figura en la cuenta', 'Fue recepcionado']) {
+      expect(sale(t, { cobroAbierto: true }), t).toBe('');
+    }
+  });
+  it('encendida, un carácter de formato invisible (U+200B, U+00AD) no esconde la palabra', () => {
+    for (const t of ['Ya ca​yó', 'el pa­go llegó']) expect(sale(t, { cobroAbierto: true }), t).toBe('');
   });
   it('encendida, un texto de producto sin cobro pasa', () => {
     const t = 'Es de alpaca, muy suave y viene en tres colores.';
