@@ -142,7 +142,7 @@ export function problemasDeMigrado(fila: Fila, ctx: Contexto = contextoReal()): 
   const m4 = problemasDeFlujo('nucleo-comun', ruta, hallazgosM4(flujo));
   p.push(...m4.map((x) => `M4: ${x}`));
   if (atiendeCliente(flujo)) {
-    const fuente = fuenteM5(flujo, expresionesNiegaIaDeCore(), expresionNiegaIaNormalizadaDeCore(), declaracionDelFiltroDeCore());
+    const fuente = fuenteM5(flujo, expresionesNiegaIaDeCore(), expresionNiegaIaNormalizadaDeCore(), declaracionDelFiltroDeCore(), ruta);
     p.push(...problemasDeFlujo('niega-ia', ruta, fuente === 'otra' || fuente === 'ninguna' ? ['NIEGA_IA'] : []).map((x) => `M5: ${x}`));
   }
 

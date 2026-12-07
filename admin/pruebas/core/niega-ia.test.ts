@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { codigoDe, ejecutar, leerFlujo, type Flujo, type J } from '../lib/flujo';
 import { flujosDeProduccion } from '../lib/flujos-de-cliente';
-import { atiendeCliente, declaracionDelFiltroDeCore, expresionNiegaIaDeCore, expresionNiegaIaNormalizadaDeCore, expresionesNiegaIaDeCore, fuenteDeNiegaIa, fuenteM5, modeloSinSalidaAlCliente, usaNiegaIaDelFiltro } from './migracion/comprobaciones';
+import { atiendeCliente, declaracionDelFiltroDeCore, expresionNiegaIaDeCore, expresionNiegaIaNormalizadaDeCore, expresionesNiegaIaDeCore, fuenteDeNiegaIa, fuenteM5, modeloSinSalidaAlCliente, usaNiegaIaDelFiltro, alcanzaEnvioDesdeModelo, envioLeeAlModelo, formaSinSalidaAlCliente, huellaDeFlujo, HUELLAS_SIN_SALIDA_AL_CLIENTE } from './migracion/comprobaciones';
 import { problemasDeRegla } from './migracion/excepciones';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
@@ -166,7 +166,7 @@ describe('M5: todo flujo que atiende a un cliente toma NIEGA_IA de core, o tiene
     const atienden = flujosDeProduccion().filter((a) => atiendeCliente(leerFlujo(a)));
     expect(atienden.length).toBeGreaterThan(10);
     const hoy = new Map(atienden.map((a) => {
-      const f = fuenteM5(leerFlujo(a), DECLARADAS, NORM, FILTRO_DECL);
+      const f = fuenteM5(leerFlujo(a), DECLARADAS, NORM, FILTRO_DECL, a);
       return [a, f === 'otra' || f === 'ninguna' ? ['NIEGA_IA'] : []] as [string, string[]];
     }));
     expect(problemasDeRegla('niega-ia', hoy)).toEqual([]);
@@ -357,53 +357,87 @@ describe('M5: tercera fuente, la lista de identidad del filtro común', () => {
   });
 });
 
-// CUARTA vía (07/12/2026): un flujo cuyo modelo no tiene salida al cliente cumple M5 sin red. Es la garantía por diseño de venta mínima (Q'Taco), hecha regla.
-describe('M5: el modelo sin salida al cliente', () => {
+// CUARTA vía (07/12/2026; ronda 1 de seguridad): el modelo sin salida al cliente. NO es una regla general de forma (una forma deja pasar un Set, un Code `return $input.all()` o un NoOp entre el
+// modelo y el envío): es una LISTA CERRADA POR ARCHIVO con huella sha256, solo las dos venta mínima de Q'Taco, más una forma necesaria. Su salida SÍ alcanza un envío tras pasar por código; que ese
+// código no copie prosa lo prueba «NIEGA_IA en venta-minima: el texto fijo de identidad».
+describe('M5: el modelo sin salida al cliente (lista cerrada por archivo)', () => {
   const nodo = (name: string, type: string, parameters: Record<string, unknown> = {}) => ({ name, type, parameters });
-  const MODELO = nodo('Extraer', 'n8n-nodes-base.httpRequest', { url: 'https://generativelanguage.googleapis.com/v1beta/models/x:generateContent' });
-  const ENVIO = nodo('Enviar a WhatsApp', 'n8n-nodes-base.httpRequest', { url: '=https://graph.facebook.com/v26.0/{{ $json.phoneNumberId }}/messages', jsonBody: '={{ JSON.stringify($json.payload) }}' });
+  const MODELO = nodo('Extraer', 'n8n-nodes-base.httpRequest', { url: 'https://generativelanguage.googleapis.com/v1beta/models/x:generateContent', jsonBody: '={{ JSON.stringify($json.cuerpoExtraccion) }}' });
+  const URL_ENVIO = '=https://graph.facebook.com/v26.0/{{ $json.phoneNumberId }}/messages';
+  const ENVIO = nodo('Enviar a WhatsApp', 'n8n-nodes-base.httpRequest', { url: URL_ENVIO, jsonBody: '={{ JSON.stringify($json.payload) }}' });
   const CODE = nodo('Plan del turno', 'n8n-nodes-base.code', { jsCode: 'return [];' });
   const arma = (nodes: unknown[], conexiones: [string, string][]): Flujo => ({
     name: 'x', nodes, connections: Object.fromEntries(conexiones.map(([a, b]) => [a, { main: [[{ node: b, type: 'main', index: 0 }]] }])),
   }) as unknown as Flujo;
+  const VENTA = ['clientes/venta-minima/venta-minima.qtaco.json', 'clientes/venta-minima/venta-minima.qtaco-3727.json'];
 
-  it('cumple: el modelo alimenta a un nodo de código y el envío sale del código', () => {
-    expect(modeloSinSalidaAlCliente(arma([MODELO, CODE, ENVIO], [['Extraer', 'Plan del turno'], ['Plan del turno', 'Enviar a WhatsApp']]))).toBe(true);
-  });
-
-  it('NIEGA: modelo conectado directo a un envío; envío que lee al modelo por nombre; un agente de n8n', () => {
-    expect(modeloSinSalidaAlCliente(arma([MODELO, ENVIO], [['Extraer', 'Enviar a WhatsApp']]))).toBe(false);
-    const lee = nodo('Enviar a WhatsApp', 'n8n-nodes-base.httpRequest', { url: ENVIO.parameters['url'], jsonBody: "={{ JSON.stringify({ text: { body: $('Extraer').first().json.texto } }) }}" });
-    expect(modeloSinSalidaAlCliente(arma([MODELO, CODE, lee], [['Extraer', 'Plan del turno'], ['Plan del turno', 'Enviar a WhatsApp']]))).toBe(false);
-    expect(modeloSinSalidaAlCliente(arma([MODELO, CODE, ENVIO, nodo('AI Agent', '@n8n/n8n-nodes-langchain.agent')], []))).toBe(false);
-    // un nodo langchain (Gemini) también es un modelo
-    const gem = nodo('Transcribir audio', '@n8n/n8n-nodes-langchain.googleGemini');
-    expect(modeloSinSalidaAlCliente(arma([gem, ENVIO], [['Transcribir audio', 'Enviar a WhatsApp']]))).toBe(false);
-  });
-
-  it('las dos venta mínima de Q\'Taco la cumplen y entran por esta vía; captación mínima (agente) no', () => {
-    for (const a of ['clientes/venta-minima/venta-minima.qtaco.json', 'clientes/venta-minima/venta-minima.qtaco-3727.json']) {
-      expect(modeloSinSalidaAlCliente(leerFlujo(a)), a).toBe(true);
-      expect(fuenteM5(leerFlujo(a), DECLARADAS, NORM, FILTRO_DECL), a).toBe('modelo-sin-salida');
+  it('las dos venta mínima de Q\'Taco entran por la lista cerrada con su huella y la forma; el recorrido completo SÍ alcanza un envío (por eso no es una regla general)', () => {
+    for (const a of VENTA) {
+      const f = leerFlujo(a);
+      expect(huellaDeFlujo(f), a).toBe(HUELLAS_SIN_SALIDA_AL_CLIENTE[a.split('/').pop()!]);
+      expect(formaSinSalidaAlCliente(f), a).toBe(true);
+      expect(alcanzaEnvioDesdeModelo(f), a).toBe(true);
+      expect(modeloSinSalidaAlCliente(f, a), a).toBe(true);
+      expect(fuenteM5(f, DECLARADAS, NORM, FILTRO_DECL, a), a).toBe('modelo-sin-salida');
+      // la huella es de ESE contenido: un solo cambio cierra la vía
+      expect(modeloSinSalidaAlCliente({ ...f, name: `${f.name}x` } as Flujo, a), a).toBe(false);
     }
-    // Captación mínima tiene la misma forma de lienzo, pero su modelo redacta (campos `respuesta`, `empatia`, `explicacion` en su esquema): no entra por esta vía.
-    const captacion = leerFlujo('experimental/captacion-minima/captacion-minima.novuchat.json');
-    expect(modeloSinSalidaAlCliente(captacion)).toBe(false);
-    expect(fuenteM5(captacion, DECLARADAS, NORM, FILTRO_DECL)).toBe('ninguna');
   });
 
-  it('NIEGA: un cuerpo de modelo sin esquema estructurado, o con un campo de prosa en su esquema, no cumple', () => {
-    const cuerpo = (extra: string) => nodo('Plan', 'n8n-nodes-base.code', { jsCode: `return { generationConfig: { ${extra} } };` });
-    const ok = "responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { nombre: { type: 'STRING' }, fecha: { type: 'STRING' } } }";
-    expect(modeloSinSalidaAlCliente(arma([MODELO, cuerpo(ok)], []))).toBe(true);
-    expect(modeloSinSalidaAlCliente(arma([MODELO, cuerpo("maxOutputTokens: 400")], []))).toBe(false);
-    expect(modeloSinSalidaAlCliente(arma([MODELO, cuerpo(ok.replace('nombre:', 'respuesta:'))], []))).toBe(false);
-    expect(modeloSinSalidaAlCliente(arma([MODELO, cuerpo(ok.replace('fecha:', 'empatia:'))], []))).toBe(false);
+  it('NIEGA 1, 2 y 3: modelo → Set, → Code que reenvía todo, o → NoOp, y de ahí a un envío: el recorrido completo lo alcanza y la vía no se concede', () => {
+    for (const medio of [
+      nodo('Texto', 'n8n-nodes-base.set', { assignments: { assignments: [{ name: 'texto', value: '={{ $json.candidates[0].content.parts[0].text }}', type: 'string' }] } }),
+      nodo('Pasar', 'n8n-nodes-base.code', { jsCode: 'return $input.all();' }),
+      nodo('Nada', 'n8n-nodes-base.noOp'),
+    ]) {
+      const f = arma([MODELO, medio, ENVIO], [['Extraer', medio.name], [medio.name, 'Enviar a WhatsApp']]);
+      expect(alcanzaEnvioDesdeModelo(f), medio.name).toBe(true);
+      expect(modeloSinSalidaAlCliente(f, 'venta-minima.qtaco.json'), medio.name).toBe(false);
+      expect(modeloSinSalidaAlCliente(f), medio.name).toBe(false);
+    }
+    // el recorrido no se pierde con un ciclo ni se alcanza lo que no está aguas abajo
+    expect(alcanzaEnvioDesdeModelo(arma([MODELO, CODE, ENVIO], [['Extraer', 'Plan del turno'], ['Plan del turno', 'Extraer']]))).toBe(false);
+    expect(alcanzaEnvioDesdeModelo(arma([MODELO, CODE, ENVIO], [['Plan del turno', 'Enviar a WhatsApp']]))).toBe(false);
+  });
+
+  it('NIEGA 4: un envío que nombra al modelo en cualquier forma de n8n (`$(\'X\')`, `$("X")`, `$node["X"]`, `$node[\'X\']`, `$node.X`, `$items("X")`) falla la forma', () => {
+    for (const ref of ['$(\'Extraer\').first().json.t', '$("Extraer").first().json.t', '$node["Extraer"].json.t', '$node[\'Extraer\'].json.t', '$node.Extraer.json.t', '$items("Extraer")[0].json.t']) {
+      const lee = nodo('Enviar a WhatsApp', 'n8n-nodes-base.httpRequest', { url: URL_ENVIO, jsonBody: `={{ JSON.stringify({ text: { body: ${ref} } }) }}` });
+      const f = arma([MODELO, CODE, lee], [['Extraer', 'Plan del turno']]);
+      expect(envioLeeAlModelo(f), ref).toBe(true);
+      expect(formaSinSalidaAlCliente(f), ref).toBe(false);
+    }
+    expect(formaSinSalidaAlCliente(arma([MODELO, CODE, ENVIO], [['Extraer', 'Plan del turno']]))).toBe(true);
+    // conexión directa o un agente
+    expect(formaSinSalidaAlCliente(arma([MODELO, ENVIO], [['Extraer', 'Enviar a WhatsApp']]))).toBe(false);
+    expect(formaSinSalidaAlCliente(arma([MODELO, CODE, ENVIO, nodo('AI Agent', '@n8n/n8n-nodes-langchain.agent')], []))).toBe(false);
+  });
+
+  it('NIEGA 5: `generationConfig` en el `jsonBody` de un nodo HTTP (sin esquema ni revisión), o en un cuerpo sin `responseSchema`, falla la forma', () => {
+    const http = nodo('Llamar', 'n8n-nodes-base.httpRequest', { url: 'https://generativelanguage.googleapis.com/v1beta/models/x:generateContent', jsonBody: '={{ JSON.stringify({ contents: [], generationConfig: { maxOutputTokens: 400 } }) }}' });
+    expect(formaSinSalidaAlCliente(arma([http, CODE, ENVIO], [['Llamar', 'Plan del turno']]))).toBe(false);
+    const sinEsquema = nodo('Plan', 'n8n-nodes-base.code', { jsCode: 'return { generationConfig: { maxOutputTokens: 400 } };' });
+    expect(formaSinSalidaAlCliente(arma([MODELO, sinEsquema], []))).toBe(false);
+  });
+
+  it('NIEGA 6: un campo del esquema fuera de la lista cerrada (`nota`, `respuesta`, `empatia`…) falla la forma; los permitidos pasan', () => {
+    const cuerpo = (props: string) => nodo('Plan', 'n8n-nodes-base.code', { jsCode: `return { generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { ${props} } } } };` });
+    expect(formaSinSalidaAlCliente(arma([MODELO, cuerpo("nombre: { type: 'STRING' }, fecha: { type: 'STRING' }, personas: { type: 'INTEGER' }")], []))).toBe(true);
+    for (const malo of ['nota', 'respuesta', 'empatia', 'explicacion', 'comentario']) {
+      expect(formaSinSalidaAlCliente(arma([MODELO, cuerpo(`nombre: { type: 'STRING' }, ${malo}: { type: 'STRING' }`)], [])), malo).toBe(false);
+    }
+  });
+
+  it('captación mínima (su modelo redacta) y un flujo cualquiera con la misma forma no entran; sin archivo en la lista no hay vía', () => {
+    const captacion = leerFlujo('experimental/captacion-minima/captacion-minima.novuchat.json');
+    expect(modeloSinSalidaAlCliente(captacion, 'captacion-minima.novuchat.json')).toBe(false);
+    expect(fuenteM5(captacion, DECLARADAS, NORM, FILTRO_DECL, 'captacion-minima.novuchat.json')).toBe('ninguna');
+    expect(modeloSinSalidaAlCliente(leerFlujo(VENTA[0]!))).toBe(false);
   });
 
   it('una copia propia DISTINTA de la red no se rescata aunque el modelo no tenga salida', () => {
     const f = arma([MODELO, CODE, ENVIO], [['Extraer', 'Plan del turno']]);
     (f.nodes[1] as { parameters: Record<string, unknown> }).parameters['jsCode'] = 'const X_NIEGA_IA = /\\bhumano\\b/i; if (X_NIEGA_IA.test(t)) return [];';
-    expect(fuenteM5(f, DECLARADAS, NORM, FILTRO_DECL)).toBe('otra');
+    expect(fuenteM5(f, DECLARADAS, NORM, FILTRO_DECL, 'venta-minima.qtaco.json')).toBe('otra');
   });
 });
