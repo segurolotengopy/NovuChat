@@ -2,7 +2,7 @@
 // MÓDULO COBROS · VENTA DIGITAL: EL COBRO DEL PANEL Y EL COMPROBANTE (prefijo `pnl`): lo que la consola entrega del cobro real del comercio y lo que el CÓDIGO decide y dice cuando llega un comprobante.
 // =============================================================================
 // Etapa 5 de la migración de la venta digital (02/12/2026): sube desde el código propio de un comercio. Se INCLUYE en los flujos que lo piden (`construir.mjs`), nunca se copia, DESPUÉS de `cobro.js` (`cb*`), `diferencias.js` (`cd*`),
-// `carrito.js` (`vc*`), `comprobante-diferencias-opciones.js` y `pedido-de-venta.js` (`ped*`). Funciones PURAS, sin red y SIN textos ni nombres de ningún comercio: las frases las pone quien llama (`d.frase`, `d.textoFijo`).
+// `carrito.js` (`vc*`), `comprobante-diferencias.js` y `pedido-de-venta.js` (`ped*`). Funciones PURAS, sin red y SIN textos ni nombres de ningún comercio: las frases las pone quien llama (`d.frase`, `d.textoFijo`).
 // EL COBRO ES REAL (el QR del comercio; el dinero va a su cuenta): el asistente NUNCA dice «pago acreditado», «pago verificado» ni «recibimos tu pago». El OCR de un comprobante NO es una acreditación bancaria:
 // se dice que el comprobante llegó y que los datos coinciden; quien confirma que entró la plata es el banco, y el comercio. P1 (decisión de Andres, 02/12/2026): un comprobante que no coincide se trata IGUAL que antes
 // (se pide otro y, al tercer intento, el servidor lo pasa a revisión y se pasa con la encargada); solo el texto es dato del comercio. Cero mensajes por conversación agregados o quitados.

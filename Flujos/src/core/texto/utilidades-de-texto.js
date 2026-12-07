@@ -55,7 +55,7 @@ function utFechaLaPaz(ahoraMs) {
 function utLimitarEmojis(texto, tope = 2) {
   const max = Number.isInteger(tope) && tope >= 0 ? tope : 2;
   let n = 0;
-  return String(texto).replace(/\p{Extended_Pictographic}️?/gu, (e) => (++n <= max ? e : '')).replace(/[ \t]{2,}/g, ' ').trim();
+  return String(texto).replace(/\p{Extended_Pictographic}\uFE0F?/gu, (e) => (++n <= max ? e : '')).replace(/[ \t]{2,}/g, ' ').trim();
 }
 // El nombre con la inicial de cada palabra en mayúscula («ana pérez» → «Ana Pérez»). Las ligas («de», «del», «la», «y»…) quedan en minúscula salvo al inicio; una palabra con mayúsculas mezcladas («McDonald») no se toca.
 const UT_LIGAS_DE_NOMBRE = ['de', 'del', 'la', 'las', 'los', 'y', 'e', 'da', 'di', 'van', 'von'];
