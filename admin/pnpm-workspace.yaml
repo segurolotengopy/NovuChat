@@ -121,7 +121,10 @@ overrides:
   # rango. El artefacto de las Functions resuelve su propio package-lock con
   # npm (scripts/lockfile-functions.sh) y ese rango ya le da la corregida; el
   # override alinea lo que se prueba y se audita con lo que corre.
-  websocket-driver: ~0.8.1
+  # 06/12/2026: dos avisos HIGH nuevos (GHSA-mxfr-rg9v-vp3c, caída del servidor
+  # provocada por el cliente; GHSA-pgmr-8h6h-x8vv, agotamiento de memoria),
+  # corregidos en 0.8.3; el piso sube de 0.8.1 a 0.8.3.
+  websocket-driver: ~0.8.3
   # ws — GHSA-37g9-w4hg-h9qr (HIGH), corregido en 8.23.0. Solo firebase-tools
   # (devDependency: CLI y emuladores), que declara ^8.21.1: salto MENOR dentro
   # de su rango.
