@@ -1,5 +1,5 @@
 /**
- * MÓDULO PEDIDOS · PEDIDO DE VENTA, INTENCIONES, FACTURA Y AVISO (`pedido-de-venta.js`, `intencion-de-pedido.js`, `factura.js`, `aviso-del-pedido.js`, `comprobante-diferencias-opciones.js`; Etapa 5, 02/12/2026).
+ * MÓDULO PEDIDOS · PEDIDO DE VENTA, INTENCIONES, FACTURA Y AVISO (`pedido-de-venta.js`, `intencion-de-pedido.js`, `factura.js`, `aviso-del-pedido.js`, `cdDiferenciaConOpciones` de `comprobante-diferencias.js`; Etapa 5, 02/12/2026).
  * Un comercio INVENTADO (prefijo de pedido «XYZ», ciudades «Alfa Norte» y «Beta Sur»). P2 (decisión de Andres, 02/12/2026): el pedido del catálogo web adopta la regla común de `pedido-del-carrito.js`; cada uno de sus tres cambios
  * (nombres del catálogo, 50 renglones y 99 unidades, precio o total distinto = «listo para confirmar») trae su prueba, y cada una su contraprueba negada. Mensajes por conversación: 0.
  */
