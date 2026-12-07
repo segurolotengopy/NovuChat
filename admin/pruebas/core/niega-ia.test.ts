@@ -374,7 +374,7 @@ describe('M5: el modelo sin salida al cliente (lista cerrada por archivo)', () =
   it('las dos venta mínima de Q\'Taco entran por la lista cerrada con su huella y la forma; el recorrido completo SÍ alcanza un envío (por eso no es una regla general)', () => {
     for (const a of VENTA) {
       const f = leerFlujo(a);
-      expect(huellaDeFlujo(f), a).toBe(HUELLAS_SIN_SALIDA_AL_CLIENTE[a.split('/').pop()!]);
+      expect(huellaDeFlujo(f), a).toBe(HUELLAS_SIN_SALIDA_AL_CLIENTE[a.split('/').pop()!]!.replace(/-/g, ''));
       expect(formaSinSalidaAlCliente(f), a).toBe(true);
       expect(alcanzaEnvioDesdeModelo(f), a).toBe(true);
       expect(modeloSinSalidaAlCliente(f, a), a).toBe(true);

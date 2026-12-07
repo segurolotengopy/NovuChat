@@ -305,8 +305,8 @@ export const CAMPOS_PERMITIDOS_DEL_ESQUEMA: readonly string[] = [
  * si un JSON cambia, su huella cambia y la vía se cierra hasta que `seguridad` revise y se actualice la huella aquí.
  */
 export const HUELLAS_SIN_SALIDA_AL_CLIENTE: Readonly<Record<string, string>> = {
-  'venta-minima.qtaco.json': 'a2a3d7adeb8844651fbc451128fe9762d0b88faddbadd1b1514e00656ff3ebef',
-  'venta-minima.qtaco-3727.json': 'a9eedea317c5a9f99f9cc76fd9f9852ef684564770171106ad4297f25e59d68c',
+  'venta-minima.qtaco.json': 'a2a3d7ad-eb884465-1fbc4511-28fe9762-d0b88fad-dbadd1b1-514e0065-6ff3ebef',
+  'venta-minima.qtaco-3727.json': 'a9eedea3-17c5a9f9-9f9cc76f-d9f9852e-f6845647-70171106-ad4297f2-5e59d68c',
 };
 
 export const huellaDeFlujo = (f: Flujo): string => createHash('sha256').update(JSON.stringify(f)).digest('hex');
@@ -377,7 +377,7 @@ export function formaSinSalidaAlCliente(f: Flujo): boolean {
 export function modeloSinSalidaAlCliente(f: Flujo, archivo?: string): boolean {
   if (archivo === undefined) return false;
   const esperado = HUELLAS_SIN_SALIDA_AL_CLIENTE[archivo.split('/').pop() as string];
-  return esperado !== undefined && esperado === huellaDeFlujo(f) && formaSinSalidaAlCliente(f);
+  return esperado !== undefined && esperado.replace(/-/g, '') === huellaDeFlujo(f) && formaSinSalidaAlCliente(f);
 }
 
 
