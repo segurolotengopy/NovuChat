@@ -43,7 +43,7 @@ describe('O5 (F-A): con un pedido en curso, una pieza que no existe la contesta 
       const t = decir(m, '¿tienen bicicletas?');
       expect(modeloLlamado(t), 'no llega al modelo').toBe(false);
       expect(t.avisos, 'sin aviso: ya no deriva (F-A)').toHaveLength(0);
-      expect(todoTexto(t)).toContain('"bicicletas" no figura en nuestro catálogo');
+      expect(todoTexto(t)).toContain('Sobre "bicicletas", esto es lo que ofrecemos');
       expect(tipos(t)).toBe('list+cta_url');
       expect(todoTexto(t)).not.toMatch(NO_TENEMOS);
       const ficha1 = ((m.sd['casabermejo'] as Record<string, J>)[ANA] as J);
@@ -54,7 +54,7 @@ describe('O5 (F-A): con un pedido en curso, una pieza que no existe la contesta 
     const t = decir(abrir(), '¿tienen bicicletas?');
     expect(t.avisos).toHaveLength(0);
     expect(todoTexto(t)).not.toMatch(NO_TENEMOS);
-    expect(todoTexto(t)).toContain('"bicicletas" no figura en nuestro catálogo');
+    expect(todoTexto(t)).toContain('Sobre "bicicletas", esto es lo que ofrecemos');
   });
 });
 
