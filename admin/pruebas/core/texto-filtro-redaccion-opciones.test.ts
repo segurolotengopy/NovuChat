@@ -163,6 +163,60 @@ describe('prohibidosNormalizados y prepararRevision', () => {
   });
 });
 
+describe('piezasQueParecenPago: una pieza del catálogo no es una billetera digital', () => {
+  const op = { piezasQueParecenPago: ['billetera'] };
+  it('«billetera de cuero Bs 300» pasa con la opción y se rechaza sin ella', () => {
+    const t = 'Tenemos una billetera de cuero Bs 300.';
+    expect(sale(t)).toBe('');
+    expect(sale(t, op)).toBe(t);
+  });
+  it('«billetera digital» se rechaza siempre', () => {
+    for (const t of ['Puedes pagar con tu billetera digital.', 'Aceptamos billeteras digitales.', 'Es una billetera móvil.']) {
+      expect(sale(t), t).toBe('');
+      expect(sale(t, op), t).toBe('');
+    }
+  });
+  it('la lista vacía no cambia nada', () => {
+    expect(sale('Tenemos una billetera de cuero.', { piezasQueParecenPago: [] })).toBe('');
+  });
+  it('«billetera digital» con signos o saltos entre las palabras se rechaza igual (separador [\\s\\p{P}]+)', () => {
+    for (const t of ['Es una billetera-digital.', 'Es una billetera, digital.', 'Es una billetera\ndigital.']) expect(sale(t, op), t).toBe('');
+  });
+  it('con pago, cobro o QR a tres palabras o menos la pieza NO se enmascara', () => {
+    for (const t of ['Paga con la billetera.', 'La billetera para el cobro.', 'Usa tu billetera y el QR.']) expect(sale(t, op), t).toBe('');
+  });
+});
+
+describe('cobroAbierto: el modelo no habla del cobro ni da nada por acreditado', () => {
+  const textos = ['Ya cayó', 'Ya se pagó', 'el pago llegó', 'Ya entró la transferencia', 'Tu QR está listo', 'Quedó verificado', 'El depósito fue recibido', 'El monto es el mismo'];
+  it('apagada, idéntico a la pieza base', () => {
+    for (const t of ['Ya cayó', 'Ya se pagó', 'Es de alpaca y muy suave.']) {
+      expect(sale(t, { cobroAbierto: false }), t).toBe(sale(t));
+      expect(sale(t, {}), t).toBe(sale(t));
+    }
+  });
+  it('encendida, las frases de acreditación y del cobro dan vacío', () => {
+    for (const t of textos) expect(sale(t, { cobroAbierto: true }), t).toBe('');
+  });
+  it('encendida, las formas ampliadas por seguridad (ingresó, se refleja, abonado, la plata…) dan vacío', () => {
+    for (const t of ['Ya ingresó', 'Se refleja en el sistema', 'Quedó abonado', 'Ya canceló', 'El dinero está', 'Ya aparece', 'La transacción está', 'Ya está en su cuenta', 'Fue recepcionado']) {
+      expect(sale(t, { cobroAbierto: true }), t).toBe('');
+    }
+  });
+  it('encendida, un carácter de formato invisible (U+200B, U+00AD) no esconde la palabra, ni partiéndola ni uniendo dos', () => {
+    for (const t of ['Ya ca​yó', 'el pa­go llegó', 'Ya​llegó su chal.', 'Su​monto es correcto.']) expect(sale(t, { cobroAbierto: true }), t).toBe('');
+  });
+  it('encendida, frases de producto con «cuenta», «aparece» o «plata» pasan (no son del cobro)', () => {
+    for (const t of ['Lo tenemos en cuenta para el color.', 'Aparece en el catálogo con tres colores.', 'Es un chal de plata alpaca, muy suave.']) {
+      expect(sale(t, { cobroAbierto: true }), t).toBe(sale(t));
+    }
+  });
+  it('encendida, un texto de producto sin cobro pasa', () => {
+    const t = 'Es de alpaca, muy suave y viene en tres colores.';
+    expect(sale(t, { cobroAbierto: true })).toBe(t);
+  });
+});
+
 describe('cmDecodificarEntidades: las entidades HTML comunes, y nada más', () => {
   it('decodifica las nombradas y las numéricas; deja las desconocidas y recorta los controles', () => {
     expect(F.cmDecodificarEntidades('Tel&eacute;fono &amp; direcci&oacute;n &#241; &#x41;')).toBe('Teléfono & dirección ñ A');

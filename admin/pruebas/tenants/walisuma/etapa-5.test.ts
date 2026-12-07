@@ -177,7 +177,7 @@ describe('6 · lo que subió ya no está en `src/` y lo común no lleva nada de 
   it('las piezas comunes de la etapa no nombran a Walisuma ni a otro cliente', () => {
     const RAIZ = join(CARPETA, '../..');
     const comunes = ['modulos/pedidos/tiendas.js', 'modulos/pedidos/entrega.js', 'modulos/pedidos/envio.js', 'modulos/pedidos/intencion-de-pedido.js', 'modulos/pedidos/factura.js', 'modulos/pedidos/pedido-de-venta.js', 'modulos/pedidos/aviso-del-pedido.js',
-      'modulos/pedidos/comprobante-diferencias-opciones.js', 'modulos/cobros/panel-de-cobro-y-comprobante.js', 'modulos/cobros/interpretar-lectura-de-venta.js', 'modulos/crm/prospecto-de-venta.js'];
+      'modulos/pedidos/comprobante-diferencias.js', 'modulos/cobros/panel-de-cobro-y-comprobante.js', 'modulos/cobros/interpretar-lectura-de-venta.js', 'modulos/crm/prospecto-de-venta.js'];
     for (const c of comunes) expect(readFileSync(join(RAIZ, 'src', c), 'utf8'), c).not.toMatch(/walisuma|bermejo|q'?taco|novutienda|\bWAL-|tapiz/i);
   });
 });

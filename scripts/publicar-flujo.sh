@@ -29,6 +29,12 @@
 #       (el N8N_WORKFLOW_ID de --env). Con --activar lo publica; con --env-nuevo
 #       escribe un .env igual al de --env con el id nuevo, sin mostrar valores.
 #       Se niega si ya hay un flujo con ese nombre (--forzar lo permite).
+#   ./scripts/publicar-flujo.sh --env .env.<referencia> --flujo <json> --ubicar [--env-nuevo .env.<nuevo>] [--aplicar]
+#       SOLO LECTURA: busca en n8n el flujo cuyo nombre es EXACTAMENTE el `name` del JSON (filtro `name` de la
+#       API, limit pequeno y paginacion por nextCursor; MAX_N8N_LECTURA) e imprime nombre, nodos, activo e id.
+#       Cero o mas de una coincidencia: aborta. Con --aplicar y --env-nuevo escribe ese .env (copia del de
+#       referencia con el id hallado, 0600, sin ruta de webhook), y se niega si ya existe. Nunca escribe en n8n;
+#       no se combina con --crear, --encender, --apagar ni --reiniciar-estado.
 #
 # EL FLUJO DE RUBEN (tenant rroca-ruben) TIENE UNA GUARDIA PROPIA (PR-5): con --aplicar
 # se NIEGA si el archivo trae un marcador REEMPLAZAR_* o si una plantilla de aviso no
@@ -93,6 +99,7 @@ CONFIRMO_DOCTORAS=0
 CONFIRMO_EVY=0
 CONFIRMO_EMMA=0
 ETAPA_PRUEBA=0
+UBICAR=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -103,6 +110,7 @@ while [[ $# -gt 0 ]]; do
     --borrar) BORRAR=1; shift ;;
     --crear)   CREAR=1; shift ;;
     --activar) ACTIVAR=1; shift ;;
+    --ubicar)  UBICAR=1; shift ;;
     --encender) ENCENDER=1; shift ;;
     --apagar)   ENCENDER=0; APAGAR=1; shift ;;
     --env-nuevo) ENV_NUEVO="${2:?--env-nuevo necesita una ruta}"; shift 2 ;;
@@ -118,13 +126,99 @@ while [[ $# -gt 0 ]]; do
     --etapa-prueba) ETAPA_PRUEBA=1; shift ;;
     --env)     ENV_FILE="${2:?--env necesita un archivo}"; shift 2 ;;
     --env=*)   ENV_FILE="${1#*=}"; shift ;;
-    -h|--help) sed -n '2,41p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,47p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Opcion desconocida: $1" >&2; exit 2 ;;
   esac
 done
 
 if [[ $ETAPA_PRUEBA -eq 1 && ( $CREAR -eq 1 || $ACTIVAR -eq 1 || $APAGAR -eq 1 ) ]]; then
   echo "✗ --etapa-prueba va con --encender o con la actualización en su lugar (--aplicar), nunca con --crear, --activar ni --apagar." >&2; exit 2
+fi
+
+# El .env nuevo (--crear --env-nuevo y --ubicar --env-nuevo): copia del de --env con el id dado y SIN las claves propias de UN flujo
+# (N8N_WORKFLOW_ID, N8N_WEBHOOK_PATH, N8N_WEBHOOK_URL: el nuevo no hereda la ruta de webhook del flujo de referencia). No muestra ningun valor.
+escribir_env_nuevo() {
+  # Con --forzar el archivo puede existir: la umask no le cambia el modo, y la
+  # redireccion lo trunca y le escribe los secretos con el modo que tenia. Se
+  # cierra antes (revision de seguridad del PR #279).
+  [[ -e "$ENV_NUEVO" ]] && chmod 600 "$ENV_NUEVO"
+  ( umask 077
+    { grep -v -E '^(N8N_WORKFLOW_ID|N8N_WEBHOOK_PATH|N8N_WEBHOOK_URL)=' "$ENV_FILE"
+      echo "N8N_WORKFLOW_ID=$1"; } > "$ENV_NUEVO" )
+  chmod 600 "$ENV_NUEVO"
+}
+
+# --- --ubicar: SOLO LECTURA. Busca el flujo vivo cuyo nombre es EXACTAMENTE el del JSON ---
+if [[ $UBICAR -eq 1 ]]; then
+  if [[ $CREAR -eq 1 || $ENCENDER -eq 1 || $APAGAR -eq 1 || $REINICIAR -eq 1 || $BORRAR -eq 1 || $ACTIVAR -eq 1 || $FORZAR -eq 1 ]]; then
+    echo "✗ --ubicar es de solo lectura y no se combina con --crear, --activar, --encender, --apagar, --reiniciar-estado, --borrar ni --forzar." >&2; exit 2
+  fi
+  [[ -f "$ENV_FILE" ]] || { echo "✗ Falta $ENV_FILE" >&2; exit 1; }
+  [[ -f "$FLUJO" ]] || { echo "✗ No existe $FLUJO" >&2; exit 1; }
+  set -a
+  # shellcheck disable=SC1090  # ruta variable: la elige --env
+  . "./$ENV_FILE"
+  set +a
+  : "${N8N_API_KEY:?Falta N8N_API_KEY en el .env de referencia}"
+  : "${N8N_BASE_URL:?Falta N8N_BASE_URL en el .env de referencia}"
+  UB_TMP="$(mktemp -d)"
+  trap 'rm -rf "$UB_TMP"' EXIT
+  UB_NOMBRE="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["name"])' "$FLUJO")" \
+    || { echo "✗ $FLUJO no trae un «name» legible." >&2; exit 1; }
+  [[ -n "$UB_NOMBRE" ]] || { echo "✗ $FLUJO trae un «name» vacio." >&2; exit 1; }
+  UB_FILTRO="$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$UB_NOMBRE")"
+  UB_URL_BASE="${N8N_BASE_URL%/}/api/v1/workflows?limit=${UBICAR_LIMITE:-20}&name=${UB_FILTRO}"
+  UB_CURSOR=""; UB_PAGINAS=0; : > "$UB_TMP/hallados.jsonl"
+  while :; do
+    UB_PAGINAS=$((UB_PAGINAS + 1))
+    if [[ $UB_PAGINAS -gt 50 ]]; then echo "✗ Mas de 50 paginas de resultados: se corta (algo anda mal con el cursor)." >&2; exit 1; fi
+    UB_URL="$UB_URL_BASE"
+    [[ -n "$UB_CURSOR" ]] && UB_URL="${UB_URL}&cursor=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$UB_CURSOR")"
+    UB_RC=0
+    UB_COD=$(curl -s --max-time "${MAX_N8N_LECTURA:-120}" -o "$UB_TMP/pagina.json" -w '%{http_code}' \
+             -H @- "$UB_URL" <<<"X-N8N-API-KEY: ${N8N_API_KEY}") || UB_RC=$?
+    [[ $UB_RC -eq 0 ]] || { echo "✗ No se pudo leer la lista de flujos (curl salio con el codigo $UB_RC)." >&2; exit 1; }
+    if [[ "$UB_COD" != "200" ]]; then
+      printf '✗ No se pudo leer la lista de flujos: HTTP %s\n' "$UB_COD" >&2
+      [[ "$UB_COD" == "401" ]] && echo "   La clave de API no es valida o caduco." >&2
+      exit 1
+    fi
+    UB_CURSOR="$(UB_NOMBRE="$UB_NOMBRE" python3 - "$UB_TMP/pagina.json" "$UB_TMP/hallados.jsonl" <<'PY'
+import json, os, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+with open(sys.argv[2], "a", encoding="utf-8") as f:
+    for w in d.get("data", []):
+        if w.get("name") == os.environ["UB_NOMBRE"]:
+            f.write(json.dumps({"id": str(w.get("id", "")), "name": w["name"], "active": bool(w.get("active")), "nodos": len(w.get("nodes", []))}) + "\n")
+print(d.get("nextCursor") or "")
+PY
+)" || { echo "✗ La respuesta de n8n no es un JSON de lista de flujos." >&2; exit 1; }
+    [[ -n "$UB_CURSOR" ]] || break
+  done
+  UB_N="$(wc -l < "$UB_TMP/hallados.jsonl" | tr -d ' ')"
+  if [[ "$UB_N" -eq 0 ]]; then echo "✗ Ningun flujo vivo se llama exactamente «$UB_NOMBRE»." >&2; exit 1; fi
+  if [[ "$UB_N" -gt 1 ]]; then
+    echo "✗ Hay $UB_N flujos vivos con el nombre exacto «$UB_NOMBRE»; no se elige ninguno (ids, nodos, activo):" >&2
+    python3 -c 'import json,sys
+for l in open(sys.argv[1]):
+    w=json.loads(l); print("   %s  %s nodos  activo=%s" % (w["id"], w["nodos"], "si" if w["active"] else "no"), file=sys.stderr)' "$UB_TMP/hallados.jsonl"
+    exit 1
+  fi
+  UB_ID="$(python3 -c 'import json,sys; print(json.loads(open(sys.argv[1]).readline())["id"])' "$UB_TMP/hallados.jsonl")"
+  [[ -n "$UB_ID" && -z "${UB_ID//[A-Za-z0-9]/}" ]] || { echo "✗ El id devuelto por n8n no es valido." >&2; exit 1; }
+  python3 -c 'import json,sys
+w=json.loads(open(sys.argv[1]).readline())
+print("✓ Flujo hallado: «%s»\n  id: %s\n  nodos: %s\n  activo: %s" % (w["name"], w["id"], w["nodos"], "si" if w["active"] else "no"))' "$UB_TMP/hallados.jsonl"
+  if [[ -n "$ENV_NUEVO" ]]; then
+    if [[ -e "$ENV_NUEVO" ]]; then echo "  ✗ Ya existe $ENV_NUEVO: no se pisa." >&2; exit 1; fi
+    if [[ $APLICAR -eq 1 ]]; then
+      escribir_env_nuevo "$UB_ID"
+      echo "  ✓ $ENV_NUEVO escrito con el id hallado (sin ruta de webhook: se dejo vacia; si el flujo recibe webhook, hay que ponerla aparte)."
+    else
+      echo "  Seco: se escribiria $ENV_NUEVO con N8N_WORKFLOW_ID=$UB_ID y sin ruta de webhook. Agregue --aplicar."
+    fi
+  fi
+  exit 0
 fi
 
 # --- EL ENSAYO DEL CHAT DE NOVUCHAT NUNCA SE PUBLICA AQUI ---------------------
@@ -939,14 +1033,7 @@ PY
       echo "  ✗ Ya existe $ENV_NUEVO: no se pisa (use --forzar). Ponga a mano N8N_WORKFLOW_ID=$NUEVO_ID"
       exit 1
     fi
-    # Con --forzar el archivo puede existir: la umask no le cambia el modo, y la
-    # redireccion lo trunca y le escribe los secretos con el modo que tenia. Se
-    # cierra antes (revision de seguridad del PR #279).
-    [[ -e "$ENV_NUEVO" ]] && chmod 600 "$ENV_NUEVO"
-    ( umask 077
-      { grep -v -E '^(N8N_WORKFLOW_ID|N8N_WEBHOOK_PATH|N8N_WEBHOOK_URL)=' "$ENV_FILE"
-        echo "N8N_WORKFLOW_ID=$NUEVO_ID"; } > "$ENV_NUEVO" )
-    chmod 600 "$ENV_NUEVO"
+    escribir_env_nuevo "$NUEVO_ID"
     echo "  ✓ $ENV_NUEVO escrito con el id nuevo (sin ruta de webhook: el flujo es programado)."
     echo "    De ahora en mas: ./scripts/publicar-flujo.sh --env $ENV_NUEVO --flujo $FLUJO_ORIGINAL"
   fi

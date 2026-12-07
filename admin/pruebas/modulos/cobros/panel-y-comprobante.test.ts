@@ -14,7 +14,7 @@ const PRELUDIO = `
 function cnNodo(n) { return Object.prototype.hasOwnProperty.call(__NODOS__, n); }
 function cnPrimero(n) { return __NODOS__[n] === undefined ? null : __NODOS__[n]; }
 `;
-const M = runInNewContext(`${PRELUDIO}\n${leerFuentes(['Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/venta-digital/diferencias.js', 'Flujos/src/modulos/venta-digital/carrito.js', 'Flujos/src/modulos/pedidos/comprobante-diferencias-opciones.js',
+const M = runInNewContext(`${PRELUDIO}\n${leerFuentes(['Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/venta-digital/diferencias.js', 'Flujos/src/modulos/venta-digital/carrito.js', 'Flujos/src/modulos/pedidos/comprobante-diferencias.js',
   'Flujos/src/modulos/pedidos/entrega.js', 'Flujos/src/modulos/cobros/panel-de-cobro-y-comprobante.js'])}\n({ pnlPanelDe, pnlMediaId, pnlCobro, pnlCobroCerrado, pnlCodigoPedido, pnlCrearComprobante, pnlPrefijoValido });`, Object.assign(Object.create(null), { __NODOS__: NODOS })) as Record<string, Fn>;
 
 const frases: J = {

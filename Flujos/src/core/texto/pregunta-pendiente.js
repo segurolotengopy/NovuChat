@@ -151,7 +151,7 @@ function ctEsSiNoSuelto(texto) {
   if (typeof texto !== 'string' || texto.length > CT_LARGO_MAX_RESPUESTA) return '';
   // Caracteres invisibles, de formato o sin asignar: nunca es una respuesta suelta limpia.
   if (/[\p{Cf}\p{Co}\p{Cn}\p{Cc}\u2028\u2029]/u.test(texto) || texto.indexOf('?') >= 0 || texto.indexOf('¿') >= 0) return '';
-  const sinTono = texto.replace(/[\u{1F3FB}-\u{1F3FF}️]/gu, '').replace(/[\u{1F44D}\u{1F44C}]/gu, ' si ');
+  const sinTono = texto.replace(/[\u{1F3FB}-\u{1F3FF}\uFE0F]/gu, '').replace(/[\u{1F44D}\u{1F44C}]/gu, ' si ');
   const n = ctNormTexto(sinTono).split(' ').map((w) => {
     const w1 = w.replace(/(.)\1{2,}/gu, '$1');
     return /^si+$/.test(w1) ? 'si' : (/^no+$/.test(w1) ? 'no' : w1);
