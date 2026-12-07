@@ -199,12 +199,17 @@ describe('cobroAbierto: el modelo no habla del cobro ni da nada por acreditado',
     for (const t of textos) expect(sale(t, { cobroAbierto: true }), t).toBe('');
   });
   it('encendida, las formas ampliadas por seguridad (ingresó, se refleja, abonado, la plata…) dan vacío', () => {
-    for (const t of ['Ya ingresó', 'Se refleja en el sistema', 'Quedó abonado', 'Ya canceló', 'La plata está', 'El dinero aparece', 'La transacción está', 'Ya figura en la cuenta', 'Fue recepcionado']) {
+    for (const t of ['Ya ingresó', 'Se refleja en el sistema', 'Quedó abonado', 'Ya canceló', 'El dinero está', 'Ya aparece', 'La transacción está', 'Ya está en su cuenta', 'Fue recepcionado']) {
       expect(sale(t, { cobroAbierto: true }), t).toBe('');
     }
   });
-  it('encendida, un carácter de formato invisible (U+200B, U+00AD) no esconde la palabra', () => {
-    for (const t of ['Ya ca​yó', 'el pa­go llegó']) expect(sale(t, { cobroAbierto: true }), t).toBe('');
+  it('encendida, un carácter de formato invisible (U+200B, U+00AD) no esconde la palabra, ni partiéndola ni uniendo dos', () => {
+    for (const t of ['Ya ca​yó', 'el pa­go llegó', 'Ya​llegó su chal.', 'Su​monto es correcto.']) expect(sale(t, { cobroAbierto: true }), t).toBe('');
+  });
+  it('encendida, frases de producto con «cuenta», «aparece» o «plata» pasan (no son del cobro)', () => {
+    for (const t of ['Lo tenemos en cuenta para el color.', 'Aparece en el catálogo con tres colores.', 'Es un chal de plata alpaca, muy suave.']) {
+      expect(sale(t, { cobroAbierto: true }), t).toBe(sale(t));
+    }
   });
   it('encendida, un texto de producto sin cobro pasa', () => {
     const t = 'Es de alpaca, muy suave y viene en tres colores.';

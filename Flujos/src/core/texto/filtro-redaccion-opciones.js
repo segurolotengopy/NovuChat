@@ -22,7 +22,7 @@
 
 // Texto en minúsculas, sin tildes y con todo lo que no es letra ni cifra convertido en un espacio (el mismo plegado que usan los flujos de venta para probar sus frases).
 function cmNormPalabras(t) {
-  return String(t === undefined || t === null ? '' : t).replace(/\p{Cf}/gu, '').normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  return String(t === undefined || t === null ? '' : t).normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 // Un importe escrito («Bs 1.234,50», «450 Bs», «12.5 bolivianos») a centavos, o null si no se entiende.
@@ -81,7 +81,13 @@ function cmEnmascararPiezas(texto, lista) {
 //  1) el tema: QR, cobro, pago (pagar, pagué…), transferencia, depósito, monto;
 //  2) la acreditación: «cayó», «llegó», «entró» (y plurales), «se pagó / se pagaron», «acreditado», «recibido», «verificado».
 // Es deliberadamente ancha: un falso positivo solo manda el texto fijo del flujo; un falso negativo sería decir que un pago entró cuando no lo sabe nadie (NUNCA: quien confirma es el banco y el comercio). Sin nombres de cliente.
-const CM_COBRO_ABIERTO = /\b(?:qr|cobro|cobros|cobrar|pago|pagos|pagar|pague|pagamos|transferencia|transferencias|transferir|transferido|deposito|depositos|depositar|depositado|monto|montos|cayo|cayeron|llego|llegaron|entro|entraron|se pago|se pagaron|acreditad[oa]s?|acreditar|recibid[oa]s?|verificad[oa]s?|ingreso|ingresaron|ingresad[oa]s?|reflej\w*|aparece|aparecen|abonad[oa]s?|abono|abonos|cancelo|cancelaron|recepcionad[oa]s?|plata|dinero|transaccion|cuenta)\b/;
+const CM_COBRO_ABIERTO = /\b(?:qr|cobro|cobros|cobrar|pago|pagos|pagar|pague|pagamos|transferencia|transferencias|transferir|transferido|deposito|depositos|depositar|depositado|monto|montos|cayo|cayeron|llego|llegaron|entro|entraron|se pago|se pagaron|acreditad[oa]s?|acreditar|recibid[oa]s?|verificad[oa]s?|ingreso|ingresaron|ingresad[oa]s?|reflej\w*|ya aparecen?|abonad[oa]s?|abono|abonos|cancelo|cancelaron|recepcionad[oa]s?|dinero|transaccion|en (?:la|su|tu|nuestra|mi) cuenta)\b/;
+// Un carácter de formato invisible (U+200B, U+00AD…) puede unir dos palabras o partir una: se revisan las DOS lecturas, como separador y borrado, y basta que una coincida.
+function cmLecturas(t, norm) {
+  const s = String(t);
+  return /\p{Cf}/u.test(s) ? [norm(s), norm(s.replace(/\p{Cf}/gu, ''))] : [norm(s)];
+}
+const cmAlguna = (t, norm, re) => cmLecturas(t, norm).some((x) => re.test(x));
 // A lo más `max` emojis por mensaje: los demás se quitan.
 function cmLimitarEmojis(texto, max) {
   let n = 0;
@@ -103,14 +109,14 @@ function cmRedaccionConOpciones(texto, base, op) {
   const norm = typeof o.norm === 'function' ? o.norm : cmNormPalabras;
   const pulido = cmPulirRedaccion(crudo, base);
   if (pulido === '') return '';
-  if (Array.isArray(o.prohibidosNormalizados) && o.prohibidosNormalizados.some((re) => re.test(norm(pulido)))) return '';
-  if (o.cobroAbierto === true && CM_COBRO_ABIERTO.test(norm(pulido))) return '';
+  if (Array.isArray(o.prohibidosNormalizados) && o.prohibidosNormalizados.some((re) => cmAlguna(pulido, norm, re))) return '';
+  if (o.cobroAbierto === true && cmAlguna(pulido, norm, CM_COBRO_ABIERTO)) return '';
   let revisable = typeof o.prepararRevision === 'function' ? o.prepararRevision(pulido) : pulido;
   if (Array.isArray(o.piezasQueParecenPago) && o.piezasQueParecenPago.length > 0) revisable = cmEnmascararPiezas(revisable, o.piezasQueParecenPago);
   if (cmMotivoDeRechazo(revisable, base) !== '') return '';
   if (Array.isArray(o.montosPermitidos) && !cmMontosValidos(pulido, o.montosPermitidos, norm)) return '';
   if (Number.isInteger(o.maxExclamaciones) && (pulido.match(/!/g) || []).length > o.maxExclamaciones) return '';
-  if (o.sinCostoDeEnvio === true && CM_PROHIBIDOS_ENVIO.test(norm(pulido))) return '';
-  if (o.promesasEnUsted === true && CM_PROMESAS_USTED.test(norm(pulido))) return '';
+  if (o.sinCostoDeEnvio === true && cmAlguna(pulido, norm, CM_PROHIBIDOS_ENVIO)) return '';
+  if (o.promesasEnUsted === true && cmAlguna(pulido, norm, CM_PROMESAS_USTED)) return '';
   return Number.isInteger(o.maxEmojis) ? cmLimitarEmojis(pulido, o.maxEmojis) : pulido;
 }
