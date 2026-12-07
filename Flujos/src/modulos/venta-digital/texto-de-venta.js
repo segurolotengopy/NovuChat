@@ -97,7 +97,7 @@ function vdProhibidosVoz() {
 // El dato `redaccion` del comercio, validado (sin él, o con una forma rara, error en voz alta):
 //   maximo (entero de 100 a 4096: caracteres de la redacción del modelo), maxOraciones (entero de 1 a 20) y piezasQueParecenPago (palabras del catálogo que el filtro de datos de pago tomaría por una billetera digital).
 //   Opcional: negacionesFueraDeCatalogo (lista de alternativas de expresión regular, sobre texto normalizado, de las oraciones que el turno «fuera de catálogo» no puede decir; ver `vdSinNegacionDeDisponibilidad`).
-// Devuelve { maximo, maxOraciones, piezas, negaciones }: `piezas` es la expresión que las enmascara solo para la revisión (banderas `gi`), o null si la lista está vacía.
+// Devuelve { maximo, maxOraciones, piezas, lista, negaciones }: `lista` son las palabras de `piezasQueParecenPago` (las enmascara `cmRedaccionConOpciones`); `piezas` es la misma lista como expresión (banderas `gi`), o null si está vacía.
 let VD_REDACCION_CACHE = null;
 function vdRedaccionDelComercio() {
   const d = vdDato('redaccion');
@@ -113,10 +113,10 @@ function vdRedaccionDelComercio() {
     try { negaciones = new RegExp(neg.join('|')); } catch (e) { throw new Error('«redaccion.negacionesFueraDeCatalogo» trae una expresión regular inválida en los datos del comercio'); }
   }
   const fuente = lista.join('|');
-  if (VD_REDACCION_CACHE && VD_REDACCION_CACHE.fuente === fuente) return { maximo: d.maximo, maxOraciones: d.maxOraciones, piezas: VD_REDACCION_CACHE.re, negaciones: negaciones };
+  if (VD_REDACCION_CACHE && VD_REDACCION_CACHE.fuente === fuente) return { maximo: d.maximo, maxOraciones: d.maxOraciones, piezas: VD_REDACCION_CACHE.re, lista: lista, negaciones: negaciones };
   const re = lista.length === 0 ? null : new RegExp('(?:' + fuente + ')s?(?! (?:digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)\\b)', 'gi');
   VD_REDACCION_CACHE = { fuente: fuente, re: re };
-  return { maximo: d.maximo, maxOraciones: d.maxOraciones, piezas: re, negaciones: negaciones };
+  return { maximo: d.maximo, maxOraciones: d.maxOraciones, piezas: re, lista: lista, negaciones: negaciones };
 }
 
 // El turno «fuera de catálogo» responde EN POSITIVO: quita del texto del modelo las oraciones que niegan la disponibilidad (dato opcional `redaccion.negacionesFueraDeCatalogo`, sobre el texto normalizado).
@@ -143,8 +143,8 @@ function vdRedaccion(texto, textoCliente, vendibles) {
   return cmRedaccionConOpciones(crudo, base, {
     norm: fvNorm,
     prohibidosNormalizados: [vdProhibidosVoz()],
-    // Una pieza del catálogo puede parecer, para el filtro de datos de pago, una billetera digital: la palabra (dato `piezasQueParecenPago`) se enmascara SOLO para esta revisión (el texto que sale es el pulido). La billetera digital sí queda prohibida.
-    prepararRevision: (t) => (r.piezas === null ? t : t.replace(r.piezas, 'pieza')),
+    // Una pieza del catálogo puede parecer, para el filtro de datos de pago, una billetera digital: la palabra (dato `piezasQueParecenPago`) la enmascara el complemento común SOLO para esta revisión (el texto que sale es el pulido). La billetera digital sí queda prohibida.
+    piezasQueParecenPago: r.lista,
     montosPermitidos: f.montosDelCatalogo ? (Array.isArray(vendibles) ? vendibles : []).map((v) => v.precioCentavos) : null,
     maxExclamaciones: f.unaExclamacion ? 1 : null,
     sinCostoDeEnvio: f.sinCostoDeEnvio,

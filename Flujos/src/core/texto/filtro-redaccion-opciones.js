@@ -14,6 +14,8 @@
 //   sinCostoDeEnvio            true: el modelo no promete ni niega el costo del envío («envío gratis», «sin costo», «el envío cuesta…», «costo del envío», «corre por nuestra cuenta»)
 //   promesasEnUsted            true: tampoco promete avisar, llamar ni escribir después en la forma de USTED («le avisaremos», «le haremos saber», «apenas tengamos novedades»)
 //   maxEmojis                  número: los emojis que pasan del tope se quitan (el texto sigue saliendo)
+//   piezasQueParecenPago       lista de palabras en minúsculas (el catálogo del comercio: «billetera», «cartera»…) que el filtro de datos de pago confunde con una billetera digital: se enmascaran SOLO para esa revisión (el texto que sale es el pulido). «billetera digital / móvil / electrónica / virtual» sigue prohibida siempre
+//   cobroAbierto               true: el texto del modelo no habla del cobro (QR, pago, transferencia, depósito, monto) ni da por acreditado nada («ya cayó», «ya se pagó», «llegó», «verificado»): cae y sale el texto fijo. Para el comercio con cobro abierto, donde quien confirma es el banco y el negocio
 // Cada opción tiene su prueba negada en `admin/pruebas/core/texto-filtro-redaccion-opciones.test.ts` (apagada = igual que la pieza base; encendida = cambia).
 //
 // SE FUSIONA CON LA PIEZA BASE cuando los demás flujos que pegan la pieza base se regeneren. Dueño: «Novuchat rearquitectura». Fecha límite: 2027-01-31.
@@ -61,10 +63,24 @@ const CM_PROHIBIDOS_ENVIO = new RegExp([
 ].join('|'));
 // Solo se ofrece lo que se cumple: ninguna promesa de avisar, llamar, escribir ni contactar después, tampoco en la forma de usted (el filtro común mira sobre todo la de tú). Texto NORMALIZADO.
 const CM_PROMESAS_USTED = /\b(?:le|lo|la|les) (?:aviso|avisamos|avisaremos|avisare|llamamos|llamaremos|llamare|escribiremos|escribire|contaremos|contare|confirmaremos|confirmare|contactaremos|contactare|haremos saber|hare saber|informaremos|informare|notificaremos|estaremos avisando|estaremos informando|mantendremos informad\w*)\b|\b(?:apenas|en cuanto|cuando) (?:tengamos|sepamos) (?:novedades|noticias|respuesta|informacion)\b|\b(?:nos comunicaremos|nos pondremos en contacto|se comunicara|se pondra en contacto|nos contactaremos|le devolveremos la llamada)\b/;
+// Piezas del catálogo que el filtro de pagos confunde con una billetera digital: la expresión del módulo de venta digital, con su excepción («digital», «móvil»…), ahora también con tilde y en plural («billeteras digitales»), que antes se enmascaraban. Se cachea por contenido de la lista.
+let CM_PIEZAS_CACHE = null;
+function cmEnmascararPiezas(texto, lista) {
+  const fuente = lista.join('|');
+  if (CM_PIEZAS_CACHE === null || CM_PIEZAS_CACHE.fuente !== fuente) {
+    CM_PIEZAS_CACHE = { fuente: fuente, re: new RegExp('(?:' + fuente + ')(?!s? (?:digital|digitales|movil|móvil|moviles|móviles|electronica|electrónica|electronicas|electrónicas|virtual|virtuales)(?![\\p{L}]))s?', 'giu') };
+  }
+  return texto.replace(CM_PIEZAS_CACHE.re, 'pieza');
+}
+// COBRO ABIERTO (Andres, 07/12/2026; revisión de `seguridad`). Lista MÍNIMA sobre el texto NORMALIZADO (minúsculas, sin tildes). Dos grupos:
+//  1) el tema: QR, cobro, pago (pagar, pagué…), transferencia, depósito, monto;
+//  2) la acreditación: «cayó», «llegó», «entró» (y plurales), «se pagó / se pagaron», «acreditado», «recibido», «verificado».
+// Es deliberadamente ancha: un falso positivo solo manda el texto fijo del flujo; un falso negativo sería decir que un pago entró cuando no lo sabe nadie (NUNCA: quien confirma es el banco y el comercio). Sin nombres de cliente.
+const CM_COBRO_ABIERTO = /\b(?:qr|cobro|cobros|cobrar|pago|pagos|pagar|pague|pagamos|transferencia|transferencias|transferir|transferido|deposito|depositos|depositar|depositado|monto|montos|cayo|cayeron|llego|llegaron|entro|entraron|se pago|se pagaron|acreditad[oa]s?|acreditar|recibid[oa]s?|verificad[oa]s?)\b/;
 // A lo más `max` emojis por mensaje: los demás se quitan.
 function cmLimitarEmojis(texto, max) {
   let n = 0;
-  return String(texto).replace(/\p{Extended_Pictographic}️?/gu, (e) => (++n <= max ? e : '')).replace(/[ \t]{2,}/g, ' ').trim();
+  return String(texto).replace(/\p{Extended_Pictographic}\uFE0F?/gu, (e) => (++n <= max ? e : '')).replace(/[ \t]{2,}/g, ' ').trim();
 }
 // El modelo a veces escribe entidades HTML («&iacute;») aunque el prompt lo prohíbe: se decodifican las comunes antes de revisar el texto.
 const CM_ENTIDADES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', aacute: 'á', eacute: 'é', iacute: 'í', oacute: 'ó', uacute: 'ú', Aacute: 'Á', Eacute: 'É', Iacute: 'Í', Oacute: 'Ó', Uacute: 'Ú', ntilde: 'ñ', Ntilde: 'Ñ', uuml: 'ü', Uuml: 'Ü', iexcl: '¡', iquest: '¿' };
@@ -83,7 +99,9 @@ function cmRedaccionConOpciones(texto, base, op) {
   const pulido = cmPulirRedaccion(crudo, base);
   if (pulido === '') return '';
   if (Array.isArray(o.prohibidosNormalizados) && o.prohibidosNormalizados.some((re) => re.test(norm(pulido)))) return '';
-  const revisable = typeof o.prepararRevision === 'function' ? o.prepararRevision(pulido) : pulido;
+  if (o.cobroAbierto === true && CM_COBRO_ABIERTO.test(norm(pulido))) return '';
+  let revisable = typeof o.prepararRevision === 'function' ? o.prepararRevision(pulido) : pulido;
+  if (Array.isArray(o.piezasQueParecenPago) && o.piezasQueParecenPago.length > 0) revisable = cmEnmascararPiezas(revisable, o.piezasQueParecenPago);
   if (cmMotivoDeRechazo(revisable, base) !== '') return '';
   if (Array.isArray(o.montosPermitidos) && !cmMontosValidos(pulido, o.montosPermitidos, norm)) return '';
   if (Number.isInteger(o.maxExclamaciones) && (pulido.match(/!/g) || []).length > o.maxExclamaciones) return '';

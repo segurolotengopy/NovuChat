@@ -10,7 +10,7 @@ type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-expli
 type Fn = (...a: any[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const M = cargarFuente<Record<string, Fn>>([
   'Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/venta-digital/carrito.js', 'Flujos/src/modulos/pedidos/pedido-del-carrito.js', 'Flujos/src/modulos/pedidos/tiendas.js', 'Flujos/src/modulos/pedidos/entrega.js',
-  'Flujos/src/modulos/pedidos/envio.js', 'Flujos/src/modulos/pedidos/intencion-de-pedido.js', 'Flujos/src/modulos/pedidos/factura.js', 'Flujos/src/modulos/pedidos/comprobante-diferencias-opciones.js', 'Flujos/src/modulos/pedidos/pedido-de-venta.js',
+  'Flujos/src/modulos/pedidos/envio.js', 'Flujos/src/modulos/pedidos/intencion-de-pedido.js', 'Flujos/src/modulos/pedidos/factura.js', 'Flujos/src/modulos/pedidos/comprobante-diferencias.js', 'Flujos/src/modulos/pedidos/pedido-de-venta.js',
   'Flujos/src/modulos/pedidos/aviso-del-pedido.js', 'Flujos/src/modulos/pedidos/aviso-plantilla.js', 'Flujos/src/modulos/venta-digital/avisos.js',
 ], ['tdCrearTiendas', 'peCrearEntrega', 'peModos', 'pvCrearEnvio', 'pedCrear', 'pedVendibles', 'pedSinPrecio', 'pedConPrecio', 'pedAnuncioDeMeta', 'pedLineasParaHuella', 'pedConNombres', 'pedIdPedido', 'pedAvisoConsulta',
   'ipPreguntaPago', 'ipNoQuierePagarAun', 'ipQuierePagar', 'ipCorporativo', 'ipPideCambio', 'ipNombraSinPrecio', 'pfSinFactura', 'pfPideFactura', 'pfCrearFactura', 'pfResolverFactura', 'PF_VENTANA_FACTURA_MS',
