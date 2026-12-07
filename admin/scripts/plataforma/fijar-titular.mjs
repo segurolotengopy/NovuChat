@@ -47,6 +47,7 @@ const problemas = [];
 if (!PROYECTO) problemas.push('falta --proyecto');
 if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(OPERADOR)) problemas.push('--operador <correo> es obligatorio: es quien queda en la auditoría');
 if (TENANT && !/^[a-z0-9][a-z0-9-]{2,59}$/.test(TENANT)) problemas.push('--tenant inválido');
+if (TENANT && COMERCIOS_NO_TOCADOS.some((e) => TENANT.startsWith(e))) problemas.push('--tenant está en COMERCIOS_NO_TOCADOS: no se toca sin una orden expresa de Andres');
 if (TENANT && QUITAR && UID) problemas.push('--quitar no lleva --uid');
 if (TENANT && !QUITAR && !UID) problemas.push('falta --uid (o --quitar)');
 if (!TENANT && (QUITAR || UID || APLICAR)) problemas.push('--uid, --quitar y --aplicar necesitan --tenant');

@@ -40,6 +40,7 @@ const DOCUMENTO = Object.fromEntries(IDS_FLUJOS.map((f) => [f, documentoDeFlujo(
 const iTen = args.indexOf('--tenant');
 const SOLO = iTen >= 0 ? args[iTen + 1] : null;
 if (iTen >= 0 && !SOLO) { console.error('--tenant necesita un id'); process.exit(2); }
+if (SOLO && COMERCIOS_NO_TOCADOS.some((e) => SOLO.startsWith(e))) { console.error(`  ✗ ${SOLO} está en COMERCIOS_NO_TOCADOS: no se toca sin una orden expresa de Andres`); process.exit(2); }
 const fichas = SOLO
   ? { docs: (await db.doc(`tenants/${SOLO}`).get()).exists ? [await db.doc(`tenants/${SOLO}`).get()] : [], size: 0 }
   : await db.collection('tenants').get();

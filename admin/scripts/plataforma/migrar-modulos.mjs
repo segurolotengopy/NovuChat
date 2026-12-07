@@ -263,6 +263,7 @@ async function principal() {
   if (!PROYECTO) problemas.push('falta --proyecto');
   if (args.includes('--tenant') && pedidos.length === 0) problemas.push('--tenant sin ids');
   for (const t of pedidos) if (!ID_TENANT.test(t)) problemas.push(`--tenant inválido: ${t}`);
+  for (const t of pedidos) if (COMERCIOS_NO_TOCADOS.some((e) => t.startsWith(e))) problemas.push(`--tenant ${t} está en COMERCIOS_NO_TOCADOS: no se toca sin una orden expresa de Andres`);
   if (problemas.length) {
     console.error('\n  ✗ ' + problemas.join('\n  ✗ '));
     console.error('\n  node scripts/plataforma/migrar-modulos.mjs --proyecto <id> [--tenant a,b]\n');

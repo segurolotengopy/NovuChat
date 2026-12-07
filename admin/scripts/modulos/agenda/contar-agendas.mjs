@@ -22,6 +22,7 @@
  * Sin `--aplicar` no escribe nada. Con `FIRESTORE_EMULATOR_HOST` escribe en el
  * emulador. Contra producción solo con la autorización de Andres.
  */
+import { COMERCIOS_NO_TOCADOS } from '../../plataforma/comercios-no-tocados.mjs';
 const { contarAgendas } = await import('../../../functions/src/modulos/agenda/agendasContadas.ts');
 const { limitesDeCuenta } = await import('../../../functions/src/central/cuenta/planes.ts');
 
@@ -30,6 +31,7 @@ const opcion = (n) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i
 const APLICAR = args.includes('--aplicar');
 const PROYECTO = opcion('proyecto');
 const TENANT = (opcion('tenant') ?? '').toLowerCase();
+if (TENANT && COMERCIOS_NO_TOCADOS.some((e) => TENANT.startsWith(e))) { console.error('  ✗ Ese comercio está en COMERCIOS_NO_TOCADOS: no se toca sin una orden expresa de Andres.'); process.exit(1); }
 const ID_TENANT = /^[a-z0-9][a-z0-9-]{2,59}$/;
 
 if (!PROYECTO) {
@@ -59,7 +61,7 @@ if (TENANT) {
   }
   ids = [TENANT];
 } else {
-  ids = (await db.collection('tenants').select().get()).docs.map((d) => d.id);
+  ids = (await db.collection('tenants').select().get()).docs.map((d) => d.id).filter((id) => !COMERCIOS_NO_TOCADOS.some((e) => id.startsWith(e)));
 }
 
 const CLAVES = ['calendarios', 'refs', 'ultimoFuncionario', 'actualizadoEn'];

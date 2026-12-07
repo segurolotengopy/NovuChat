@@ -1,21 +1,23 @@
 /**
- * Todo script de `admin/scripts/plataforma/` y `admin/scripts/datos/` que RECORRE `collection('tenants')`
+ * Todo script de `admin/scripts/**` (plataforma, datos, modulos...) que RECORRE `collection('tenants')`
  * importa `comercios-no-tocados.mjs` y se salta esa lista (cierra el seguimiento del 29/11/2026: los
  * rroca-* están dados de baja y ningún barrido de «todos los comercios» los toca). Una excepción se declara
  * aquí con su porqué; la lista solo se achica.
  * Límite conocido: la prueba mira que el script IMPORTE la lista (la cobertura del filtro la revisa el PR).
  */
 import { describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { RAIZ } from './frontera.ts';
 
-const CARPETAS = ['admin/scripts/plataforma', 'admin/scripts/datos'];
+const CARPETAS = ['admin/scripts'];
 const RECORRE = /collection\(\s*['"`]tenants['"`]\s*\)/;
 const IMPORTA = /^\s*import\s[^;]*comercios-no-tocados\.mjs['"]/m;
 
 const EXCEPCIONES: Record<string, string> = {
+  'admin/scripts/modulos/verificar-todas-con-modulos.mjs': 'SOLO lectura (un seco que no admite --aplicar) y la frontera no deja a un script de core importar de plataforma; un comercio dado de baja que aparezca en el informe no se toca',
   'admin/scripts/plataforma/verificar-reglas-staging.mjs': 'limpia las fichas de PRUEBA que él mismo creó en el proyecto de staging (solo las marcadas); no recorre comercios reales',
 };
 
@@ -50,6 +52,8 @@ describe('scripts que recorren tenants se saltan COMERCIOS_NO_TOCADOS', () => {
     expect(con.length).toBeGreaterThanOrEqual(10);
     expect(con).toContain('admin/scripts/plataforma/migrar-ejes.mjs');
     expect(con).toContain('admin/scripts/datos/qtaco/cargar-info-promociones.mjs');
+    expect(con).toContain('admin/scripts/modulos/agenda/contar-agendas.mjs');
+    expect(con).toContain('admin/scripts/modulos/productos/contar-catalogo.mjs');
   });
 
   it('cada excepción sigue siendo necesaria (la lista solo se achica)', () => {
@@ -83,4 +87,22 @@ describe('scripts que recorren tenants se saltan COMERCIOS_NO_TOCADOS', () => {
       expect(q.TENANTS_RELLENO, t).not.toContain(t);
     }
   });
+
+  it('NEGADO: con --tenant explícito de un comercio no tocado, los scripts se niegan antes de leer o escribir nada', () => {
+    const casos: string[][] = [
+      ['admin/scripts/plataforma/completar-flujos.mjs', '--proyecto', 'x', '--tenant', 'rroca-antonio'],
+      ['admin/scripts/plataforma/fijar-titular.mjs', '--proyecto', 'x', '--operador', 'a@b.co', '--tenant', 'rroca-ruben', '--uid', 'ABCDEF123'],
+      ['admin/scripts/plataforma/migrar-modulos.mjs', '--proyecto', 'x', '--tenant', 'rroca-emma'],
+      ['admin/scripts/plataforma/rellenar-terminos-producto.mjs', '--proyecto', 'x', '--tenant', 'rroca-evy'],
+      ['admin/scripts/modulos/agenda/contar-agendas.mjs', '--proyecto', 'x', '--tenant', 'rroca-evy', '--aplicar'],
+      ['admin/scripts/modulos/productos/contar-catalogo.mjs', '--proyecto', 'x', '--tenant', 'rroca-evy', '--aplicar'],
+    ];
+    const env = { ...process.env, GOOGLE_APPLICATION_CREDENTIALS: '/inexistente' };
+    delete env.FIRESTORE_EMULATOR_HOST;
+    for (const [script, ...args] of casos) {
+      const r = spawnSync(process.execPath, [join(RAIZ, script), ...args], { encoding: 'utf8', env, timeout: 60000 });
+      expect(r.status, `${script}: ${r.stderr}`).not.toBe(0);
+      expect(r.stderr, script).toContain('COMERCIOS_NO_TOCADOS');
+    }
+  }, 120000);
 });

@@ -36,6 +36,7 @@
  *   node scripts/modulos/cobros/copiar-comprobantes-recibidos.mjs --proyecto <id> --operador <correo>
  *   node scripts/modulos/cobros/copiar-comprobantes-recibidos.mjs --proyecto <id> --operador <correo> --tenant <id> --aplicar
  */
+import { COMERCIOS_NO_TOCADOS } from '../../plataforma/comercios-no-tocados.mjs';
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -120,7 +121,7 @@ function documentosDe(conversacion, moneda, ahoraMs) {
 
 console.log(`\n  Copia de comprobantes recibidos · proyecto ${PROYECTO} · ${APLICAR ? 'APLICAR' : 'seco'} · operador ${OPERADOR}`);
 const tenants = (await db.collection('tenants').select('estado').get()).docs
-  .filter((d) => !SOLO || d.id === SOLO).sort((a, b) => a.id.localeCompare(b.id));
+  .filter((d) => !COMERCIOS_NO_TOCADOS.some((e) => d.id.startsWith(e))).filter((d) => !SOLO || d.id === SOLO).sort((a, b) => a.id.localeCompare(b.id));
 if (SOLO && tenants.length === 0) { console.error(`\n  ✗ No existe el comercio «${SOLO}».\n`); process.exit(1); }
 
 // --- Análisis (todo lo que se lee, por comercio) ---------------------------------

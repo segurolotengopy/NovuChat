@@ -36,6 +36,11 @@ if (!PROYECTO || (!TENANT && !TODOS) || (TENANT && TODOS)) {
   process.exit(2);
 }
 
+if (TENANT && COMERCIOS_NO_TOCADOS.some((e) => TENANT.startsWith(e))) {
+  console.error(`\n  ✗ ${TENANT} está en COMERCIOS_NO_TOCADOS: no se toca sin una orden expresa de Andres\n`);
+  process.exit(2);
+}
+
 // `.js` → `.ts` solo cuando el `.js` pedido no existe y el importador es del repo.
 register('data:text/javascript,' + encodeURIComponent(`
 export async function resolve(especificador, contexto, siguiente) {

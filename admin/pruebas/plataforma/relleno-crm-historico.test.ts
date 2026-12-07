@@ -419,8 +419,13 @@ describe('B4. revertir', () => {
     m.valores[1][mapaDe('qtaco')['columnas'].telefono.letra.charCodeAt(0) - 65] = '5919' + '9999' + '9999'; // el equipo corrigió el teléfono de una fila escrita
     expect(await mod.ejecutar(cfgDe('qtaco', { revertir: true, aplicar: true, respaldo: resp }), m.deps)).toBe(2);
     expect(m.llamadas.limpiar).toEqual([]);
-    expect(await mod.ejecutar(cfgDe('qtaco', { revertir: true, aplicar: true, respaldo: resp }), { ...m.deps, mapa: mapaDe('qtaco') })).toBe(2);
-    expect(m.llamadas.limpiar).toEqual([]);
+    const intacta = mundo('qtaco', [conv(1), conv(2)]);
+    const resp2 = rutaRespaldo();
+    await mod.ejecutar(cfgDe('qtaco', { aplicar: true, respaldo: resp2 }), intacta.deps);
+    const ajeno = rutaRespaldo();
+    writeFileSync(ajeno, JSON.stringify({ ...JSON.parse(readFileSync(resp2, 'utf8')), tenant: 'bellido' }), { mode: 0o600 }); // respaldo de OTRO comercio
+    expect(await mod.ejecutar(cfgDe('qtaco', { revertir: true, aplicar: true, respaldo: ajeno }), intacta.deps)).toBe(2);
+    expect(intacta.llamadas.limpiar).toEqual([]);
   });
 });
 
@@ -610,6 +615,9 @@ describe('Q5. --aplicar completa O/P/Q de filas existentes (solo vacías) y --re
     const mala = rutaRespaldo();
     writeFileSync(mala, JSON.stringify({ ...original, escrito: [{ celda: 'J4', valor: '150' }] }), { mode: 0o600 });
     expect(await mod.ejecutar(cfgDe('qtaco', { revertir: true, aplicar: true, respaldo: mala }), w.deps)).toBe(2);
+    const ajenoQ = rutaRespaldo();
+    writeFileSync(ajenoQ, JSON.stringify({ ...JSON.parse(readFileSync(resp, 'utf8')), tenant: 'bellido' }), { mode: 0o600 }); // respaldo de OTRO comercio
+    expect(await mod.ejecutar(cfgDe('qtaco', { revertir: true, aplicar: true, respaldo: ajenoQ }), w.deps)).toBe(2);
     expect(w.limpiezas).toHaveLength(0);
     // el revertir correcto
     expect(await mod.ejecutar(cfgDe('qtaco', { revertir: true, aplicar: true, respaldo: resp }), w.deps)).toBe(0);
