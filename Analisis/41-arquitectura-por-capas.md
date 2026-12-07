@@ -1144,12 +1144,24 @@ SUPERADAS**. Cada una, con su porqué:
   (verificador interno, `wabaIdEsperado` fijo, repetidos descartados) y el relé
   de envíos B9 de WhatsApp-Modular. NovuChat consume su salida (`CLAUDE.md`,
   prohibición 5).
-- **F5 (tenants como datos):** lo cubren la regla de flujo propio por cliente
-  más el núcleo común obligatorio (29/11/2026) y el módulo
-  `Flujos/src/modulos/menu-interactivo/`, que ya existe. «Bellido sin nodos
-  propios» contradice esa regla.
+- **F5 (tenants como datos):** lo cubren el núcleo común obligatorio y el
+  módulo `Flujos/src/modulos/menu-interactivo/`, que ya existe. Rige la regla de
+  Andres del 29/11/2026 por la noche: **todo cliente tiene nodos comunes y
+  nodos propios**; se reutiliza al máximo y se tiene código propio si el
+  cliente lo requiere. «Bellido sin nodos propios» contradice esa regla.
 
-**H5 deja de ser hito.** El cierre de la rearquitectura se define por: el PR
-1258; cerrar las excepciones de migración (M4 a M6) de los flujos de dueño
-Rearquitectura según `docs/arquitectura/migrado.md`; los manifiestos de los
-barridos; y las guardias de los scripts por tenant.
+**H5 deja de ser hito.** El cierre de la rearquitectura son cinco puntos,
+decididos por Andres por botón el 07/12/2026:
+
+1. El PR 1258.
+2. Las excepciones de migración M4 a M6 de los flujos de dueño Rearquitectura,
+   según `docs/arquitectura/migrado.md`, sin Walisuma (la cierra su propia
+   sesión).
+3. Los manifiestos de los 3 barridos, escritos a mano.
+4. Las guardias D en los scripts que recorren tenants.
+5. B3 a B5, aprobados: B3, `NIEGA_IA` con 3 fuentes y venta-minima segura por
+   diseño; B4, unas 10 variantes declaradas de core; B5, `errorWorkflow` en 4
+   flujos, con republicación por botón.
+
+**Fuera del cierre:** B6 y B7 pasan a un proyecto aparte, a cargo de la
+Principal, antes del 10/02/2027.
