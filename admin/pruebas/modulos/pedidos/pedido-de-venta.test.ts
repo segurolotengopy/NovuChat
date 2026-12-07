@@ -1,5 +1,5 @@
 /**
- * MÓDULO PEDIDOS · PEDIDO DE VENTA, INTENCIONES, FACTURA Y AVISO (`pedido-de-venta.js`, `intencion-de-pedido.js`, `factura.js`, `aviso-del-pedido.js`, `comprobante-diferencias-opciones.js`; Etapa 5, 02/12/2026).
+ * MÓDULO PEDIDOS · PEDIDO DE VENTA, INTENCIONES, FACTURA Y AVISO (`pedido-de-venta.js`, `intencion-de-pedido.js`, `factura.js`, `aviso-del-pedido.js`, `cdDiferenciaConOpciones` de `comprobante-diferencias.js`; Etapa 5, 02/12/2026).
  * Un comercio INVENTADO (prefijo de pedido «XYZ», ciudades «Alfa Norte» y «Beta Sur»). P2 (decisión de Andres, 02/12/2026): el pedido del catálogo web adopta la regla común de `pedido-del-carrito.js`; cada uno de sus tres cambios
  * (nombres del catálogo, 50 renglones y 99 unidades, precio o total distinto = «listo para confirmar») trae su prueba, y cada una su contraprueba negada. Mensajes por conversación: 0.
  */
@@ -10,7 +10,7 @@ type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-expli
 type Fn = (...a: any[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const M = cargarFuente<Record<string, Fn>>([
   'Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/venta-digital/carrito.js', 'Flujos/src/modulos/pedidos/pedido-del-carrito.js', 'Flujos/src/modulos/pedidos/tiendas.js', 'Flujos/src/modulos/pedidos/entrega.js',
-  'Flujos/src/modulos/pedidos/envio.js', 'Flujos/src/modulos/pedidos/intencion-de-pedido.js', 'Flujos/src/modulos/pedidos/factura.js', 'Flujos/src/modulos/pedidos/comprobante-diferencias-opciones.js', 'Flujos/src/modulos/pedidos/pedido-de-venta.js',
+  'Flujos/src/modulos/pedidos/envio.js', 'Flujos/src/modulos/pedidos/intencion-de-pedido.js', 'Flujos/src/modulos/pedidos/factura.js', 'Flujos/src/modulos/pedidos/comprobante-diferencias.js', 'Flujos/src/modulos/pedidos/pedido-de-venta.js',
   'Flujos/src/modulos/pedidos/aviso-del-pedido.js', 'Flujos/src/modulos/pedidos/aviso-plantilla.js', 'Flujos/src/modulos/venta-digital/avisos.js',
 ], ['tdCrearTiendas', 'peCrearEntrega', 'peModos', 'pvCrearEnvio', 'pedCrear', 'pedVendibles', 'pedSinPrecio', 'pedConPrecio', 'pedAnuncioDeMeta', 'pedLineasParaHuella', 'pedConNombres', 'pedIdPedido', 'pedAvisoConsulta',
   'ipPreguntaPago', 'ipNoQuierePagarAun', 'ipQuierePagar', 'ipCorporativo', 'ipPideCambio', 'ipNombraSinPrecio', 'pfSinFactura', 'pfPideFactura', 'pfCrearFactura', 'pfResolverFactura', 'PF_VENTANA_FACTURA_MS',

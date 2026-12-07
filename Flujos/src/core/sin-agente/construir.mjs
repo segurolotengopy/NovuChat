@@ -148,7 +148,7 @@ export function codigoDe(p, marca, nodo) {
   // se INCLUYE tal cual (una sola fuente por paquete, sin una edición). Es lo que hace Antonio y ahora Agenda mínima.
   const medio = /^@@medio:([a-z][a-z0-9-]*)$/.exec(marca);
   if (medio) {
-    const fuente = p.paquetes[medio[1]];
+    const fuente = Object.hasOwn(p.paquetes, medio[1]) ? p.paquetes[medio[1]] : undefined;
     if (!fuente || fuente.length < 1) throw new Error(`${nodo}: el config no declara el paquete «${medio[1]}»`);
     return fuente.join('\n') + '\n';
   }
@@ -156,7 +156,7 @@ export function codigoDe(p, marca, nodo) {
   // (el nodo es el archivo de core: una sola fuente, sin copia). Es lo que hacen «Carga de entrada» y «Puerta del turno».
   const nucleo = /^@@comun>([a-z][a-z0-9-]*)$/.exec(marca);
   if (nucleo) {
-    const fuente = p.paquetes[nucleo[1]];
+    const fuente = Object.hasOwn(p.paquetes, nucleo[1]) ? p.paquetes[nucleo[1]] : undefined;
     if (!fuente || fuente.length < 1) throw new Error(`${nodo}: el config no declara el paquete «${nucleo[1]}»`);
     return [...p.comun, ...fuente].join('\n\n') + '\n';
   }
@@ -167,7 +167,7 @@ export function codigoDe(p, marca, nodo) {
   const ruta = m[3];
   if (!m[1] && !/^nodos\//.test(ruta)) throw new Error(`${nodo}: marca no válida: ${marca}`);
   if (!/^nodos\/[a-z0-9-]+\.js$/.test(ruta) && !/^[a-z0-9-]+\/[a-z0-9-]+\.js$/.test(ruta)) throw new Error(`${nodo}: ruta de código no válida: ${marca}`);
-  for (const pk of pedidos) if (!p.paquetes[pk]) throw new Error(`${nodo}: el config no declara el paquete «${pk}»`);
+  for (const pk of pedidos) if (!Object.hasOwn(p.paquetes, pk)) throw new Error(`${nodo}: el config no declara el paquete «${pk}»`);
   const delante = [];
   if (modo === 'todo') delante.push(...p.librerias);
   if (modo !== 'solo') delante.push(...p.comun);

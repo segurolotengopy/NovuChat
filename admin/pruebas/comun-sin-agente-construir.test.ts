@@ -206,6 +206,12 @@ describe('lo que el armador NUNCA hace', () => {
     const dir = proyecto();
     expect(() => codigoDe(leerProyecto(dir, null, { tope: TOPE }), '@@solo+inexistente:nodos/nodo-uno.js', 'N')).toThrow(/no declara el paquete/);
   });
+  it('NIEGA: un nombre heredado de Object («constructor») no cuenta como paquete declarado', () => {
+    const p = leerProyecto(proyecto(), null, { tope: TOPE });
+    for (const marca of ['@@todo+constructor:nodos/nodo-uno.js', '@@medio:constructor', '@@comun>constructor']) {
+      expect(() => codigoDe(p, marca, 'N'), marca).toThrow(/no declara el paquete «constructor»/);
+    }
+  });
   it('NIEGA: un paquete (o librería, o común) fuera de la raíz permitida', () => {
     for (const extra of [
       { paquetes: { fuera: '../fuera.js' } },
