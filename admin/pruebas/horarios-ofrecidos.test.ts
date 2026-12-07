@@ -664,12 +664,29 @@ describe.each(FLUJOS)('%s · horarios ofrecidos, confirmación y lo ya ofrecido 
       expect(r['respuesta']).toBe(`El ${L} a las 19:00 queda fuera de nuestro horario de atención. Lo más cercano libre ese día es 17:30. ¿Te sirve?`);
     });
 
+    // El código acepta como máximo 7 días de anticipación (10080 min). El
+    // «próximo lunes» visto desde un lunes cae a 7 días y unas horas: sus 17:00
+    // quedan FUERA del plazo, y B2 fallaba cada lunes antes de las 17:00
+    // (07/12/2026). Un día hábil a 2–6 días siempre cae dentro de los 7 días.
+    const habilCercano = (): Fecha => [2, 3, 4, 5, 6].map((i) => fechaEnLaPaz(Date.now() + i * 86400000))
+      .find((x) => x.semana >= 1 && x.semana <= 5)!;
+
     it('B2: una hora FUTURA dentro de la anticipación mínima no se dice «ya pasó»: está fuera del plazo para agendar', () => {
-      const r = procesar(`el ${LUNES.nombre} a las 17`, `El ${L} a las 17:00 hay espacio. ¿Te la agendo?`, [consulta(LUNES)], conOferta(),
+      const dia = habilCercano();
+      const nombre = `${dia.nombre} ${dia.dia}`;
+      const r = procesar(`el ${dia.nombre} a las 17`, `El ${nombre} a las 17:00 hay espacio. ¿Te la agendo?`, [consulta(dia)], conOferta(),
         { ...CFG, anticipacionMinimaMin: '10080' });
       const t = String(r['respuesta']);
-      expect(t).toContain(`El ${L} a las 17:00 ya está fuera del plazo para agendar por este chat.`);
+      expect(t).toContain(`El ${nombre} a las 17:00 ya está fuera del plazo para agendar por este chat.`);
       expect(t).not.toMatch(/ya pasó/);
+    });
+
+    it('B2 negada: la misma hora, sin anticipación mínima, no se da por fuera del plazo', () => {
+      const dia = habilCercano();
+      const nombre = `${dia.nombre} ${dia.dia}`;
+      const r = procesar(`el ${dia.nombre} a las 17`, `El ${nombre} a las 17:00 hay espacio. ¿Te la agendo?`, [consulta(dia)], conOferta());
+      expect(String(r['respuesta'])).not.toContain('fuera del plazo');
+      expect(String(r['respuesta'])).toContain('17:00');
     });
 
     it('si el modelo ya ofreció horas nuevas de la franja, su texto queda', () => {
