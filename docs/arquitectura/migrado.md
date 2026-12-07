@@ -38,6 +38,10 @@ Cambiar `ALTA`, `TOPE`, `ALTA_FIJADA`, `TOPE_MAXIMO` o un `vence` exige pasar po
 corra siempre ni un `throw` previo. La identidad de un flujo no depende de su carpeta: una excepción o una fila del tablero
 sobrevive a `git mv` de `experimental/<x>/` a `clientes/<x>/`.
 
+## Excepción permanente: `latido-n8n.json` queda a mano
+
+Por decisión de Andres (botón del 07/12/2026), `latido-n8n.json` conserva el armador `ninguno` **a propósito y para siempre**: su JSON a mano es la fuente y no se le extrae manifiesto. Motivo: un monitor no depende de lo que vigila; si el latido se armara con el ensamblador, un fallo de `Flujos/src/` o del ensamblador lo dejaría ciego justo cuando hace falta. Los otros barridos (`agendamiento-seguimientos`, `agendamiento-senas-vencidas`, `error-envio-incierto`) sí tienen manifiesto. Ninguna prueba exige manifiesto a todo barrido: el ensamblador lo trata como «sin manifiesto, idéntico por definición».
+
 ## Cómo se muda un flujo
 
 El procedimiento (`docs/arquitectura/mudanza.md`) llega con la primera mudanza. Lo que fija esta etapa: la fila del tablero pasa a `mudado`
