@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { codigoDe, ejecutar, leerFlujo, type Flujo, type J } from '../lib/flujo';
 import { flujosDeProduccion } from '../lib/flujos-de-cliente';
-import { atiendeCliente, declaracionDelFiltroDeCore, expresionNiegaIaDeCore, expresionNiegaIaNormalizadaDeCore, expresionesNiegaIaDeCore, fuenteDeNiegaIa, fuenteM5, modeloSinSalidaAlCliente, usaNiegaIaDelFiltro, alcanzaEnvioDesdeModelo, envioLeeAlModelo, formaSinSalidaAlCliente, huellaDeFlujo, HUELLAS_SIN_SALIDA_AL_CLIENTE } from './migracion/comprobaciones';
+import { atiendeCliente, declaracionDelFiltroDeCore, expresionNiegaIaDeCore, expresionNiegaIaNormalizadaDeCore, expresionesNiegaIaDeCore, fuenteDeNiegaIa, fuenteM5, modeloSinSalidaAlCliente, usaNiegaIaDelFiltro, alcanzaEnvioDesdeModelo, envioLeeAlModelo, esNodoDeEnvio, esNodoModelo, hostDeUrl, formaSinSalidaAlCliente, huellaDeFlujo, HUELLAS_SIN_SALIDA_AL_CLIENTE } from './migracion/comprobaciones';
 import { problemasDeRegla } from './migracion/excepciones';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
@@ -433,6 +433,25 @@ describe('M5: el modelo sin salida al cliente (lista cerrada por archivo)', () =
     expect(modeloSinSalidaAlCliente(captacion, 'captacion-minima.novuchat.json')).toBe(false);
     expect(fuenteM5(captacion, DECLARADAS, NORM, FILTRO_DECL, 'captacion-minima.novuchat.json')).toBe('ninguna');
     expect(modeloSinSalidaAlCliente(leerFlujo(VENTA[0]!))).toBe(false);
+  });
+
+  it('hosts por `new URL`: uno engañoso NO cuenta como el legítimo; una url con expresión en el host o ilegible SÍ cuenta; un subdominio legítimo cuenta', () => {
+    const h = (url: string, jsonBody = '') => nodo('N', 'n8n-nodes-base.httpRequest', { url, jsonBody });
+    for (const falso of ['https://api.openai.com.evil.test/v1', 'https://evil.test/api.openai.com', 'https://evil.test/?u=generativelanguage.googleapis.com', 'https://notapi.anthropic.com.evil.test/x']) {
+      expect(esNodoModelo(h(falso) as never), falso).toBe(false);
+    }
+    for (const bueno of ['https://api.openai.com/v1', 'https://eu.api.anthropic.com/v1', '=https://generativelanguage.googleapis.com/v1beta/models/x:generateContent']) expect(esNodoModelo(h(bueno) as never), bueno).toBe(true);
+    for (const expr of ['={{ $json.url }}', '=https://{{ $json.host }}/v1', 'no es una url', 'https://']) expect(esNodoModelo(h(expr) as never), expr).toBe(true);
+    expect(hostDeUrl('=https://graph.facebook.com/{{ $json.v }}/{{ $json.id }}/messages')).toBe('graph.facebook.com');
+    for (const falso of ['https://graph.facebook.com.evil.test/v26.0/1/messages', 'https://evil.test/graph.facebook.com/v26.0/1/messages', 'https://graph.facebook.com/v26.0/1/otra-cosa']) {
+      expect(esNodoDeEnvio(h(falso) as never), falso).toBe(false);
+    }
+    for (const envio of ['https://graph.facebook.com/v26.0/1/messages', '=https://graph.facebook.com/{{ $json.v }}/{{ $json.id }}/messages', '={{ $json.destino }}', '=https://{{ $json.h }}/x']) expect(esNodoDeEnvio(h(envio) as never), envio).toBe(true);
+    // el acuse de lectura no es un envío
+    expect(esNodoDeEnvio(h('https://graph.facebook.com/v26.0/1/messages', '{ "status": "read" }') as never)).toBe(false);
+    // un modelo en un host engañoso NO alimenta la vía: el flujo con un modelo así no tiene a ese nodo como modelo
+    const engano = nodo('Falso', 'n8n-nodes-base.httpRequest', { url: 'https://api.openai.com.evil.test/v1' });
+    expect(alcanzaEnvioDesdeModelo(arma([engano, ENVIO], [['Falso', 'Enviar a WhatsApp']]))).toBe(false);
   });
 
   it('una copia propia DISTINTA de la red no se rescata aunque el modelo no tenga salida', () => {

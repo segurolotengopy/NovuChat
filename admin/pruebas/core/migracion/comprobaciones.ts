@@ -282,11 +282,35 @@ export function usaNiegaIaDelFiltro(f: Flujo, declaracion: string): boolean {
 }
 
 type NodoF = Flujo['nodes'][number];
-const esNodoModelo = (n: NodoF): boolean =>
-  String(n.type).startsWith('@n8n/n8n-nodes-langchain.') || /generativelanguage\.googleapis\.com|api\.anthropic\.com|api\.openai\.com/.test(String(n.parameters?.['url'] ?? ''));
-/** Un nodo que ENVÍA al cliente: una llamada a `graph.facebook.com/.../messages` que no es el acuse de lectura (`status: read`, el indicador de escritura). */
-const esNodoDeEnvio = (n: NodoF): boolean =>
-  /graph\.facebook\.com[^\n]*\/messages/.test(String(n.parameters?.['url'] ?? '')) && !/status['":\s\\]+read/.test(JSON.stringify(n.parameters?.['jsonBody'] ?? ''));
+const CON_EXPRESION = /\{\{[\s\S]*?\}\}/g;
+/**
+ * El host de la url de un nodo: `null` si no hay url; `'?'` si no se puede saber (una expresión de n8n en el host, sin esquema, o que no parsea); si no, el hostname en minúsculas
+ * (parseado con `new URL`, no con una regex). Las expresiones `{{ ... }}` del camino o de la consulta se sustituyen por un marcador antes de parsear.
+ */
+export function hostDeUrl(url: unknown): string | null {
+  if (typeof url !== 'string' || url === '') return null;
+  const s = url.startsWith('=') ? url.slice(1) : url;
+  if (!/^https?:\/\//i.test(s)) return '?';
+  if ((s.split('//')[1] ?? '').split(/[/?#]/)[0]!.includes('{{')) return '?';
+  try { return new URL(s.replace(CON_EXPRESION, 'x')).hostname.toLowerCase(); } catch { return '?'; }
+}
+const esHostDe = (host: string, legitimos: string[]): boolean => legitimos.some((h) => host === h || host.endsWith(`.${h}`));
+const HOSTS_DE_MODELO = ['generativelanguage.googleapis.com', 'api.anthropic.com', 'api.openai.com'];
+/** Un nodo de modelo: langchain, o con url cuyo host es el de un modelo, o cuyo host NO se puede saber (expresión: cuenta, para no dejar pasar nada). */
+export const esNodoModelo = (n: NodoF): boolean => {
+  if (String(n.type).startsWith('@n8n/n8n-nodes-langchain.')) return true;
+  const host = hostDeUrl(n.parameters?.['url']);
+  return host !== null && (host === '?' || esHostDe(host, HOSTS_DE_MODELO));
+};
+/** Un nodo que ENVÍA al cliente: una llamada a `graph.facebook.com/.../messages` (host por `new URL`; un host con expresión o ilegible cuenta) que no es el acuse de lectura (`status: read`, el indicador de escritura). */
+export const esNodoDeEnvio = (n: NodoF): boolean => {
+  const url = n.parameters?.['url'];
+  const host = hostDeUrl(url);
+  if (host === null) return false;
+  const camino = String(url).replace(CON_EXPRESION, 'x').replace(/^=?https?:\/\/[^/?#]*/i, '');
+  const aCliente = host === '?' || (esHostDe(host, ['graph.facebook.com']) && /\/messages(?:[/?#]|$)/.test(camino));
+  return aCliente && !/status['":\s\\]+read/.test(JSON.stringify(n.parameters?.['jsonBody'] ?? ''));
+};
 
 /**
  * Los ÚNICOS campos que el esquema de respuesta del modelo (`responseSchema`) de un flujo sin salida al cliente puede declarar: los que usan hoy las dos venta mínima de Q'Taco
