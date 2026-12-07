@@ -744,7 +744,7 @@ opera**; revisa. Y la operación de clientes no se mezcla con la obra.
 | **H4-Bellido** (sesión de cartera, ahora) | Pase de Bellido | Ejes en prueba y luego producción por pago confirmado; 46 filas con ejecución sobre la versión publicada; fila de excepción en `docs/versiones-por-cliente.md` hasta F3b; anexo con cero cambios incluidos y quién paga Meta; app y WABA huérfanas borradas; pendientes de la nube con evidencia |
 | **H4-Platinum** (sesión de cartera, cuando cierren anexo y datos) | Pase de Platinum | 45 filas con ejecución; ejes y copia por contrato escritos (H1b); anexo sin cláusulas prohibidas ni que no coincidan; datos de la clínica confirmados o supuestos declarados; JSON y `negocio-platinum.json` alineados con producción; seña solo con acta y QR de la clínica; acta del checklist |
 | **H4-Rubén** (sesión de cartera, con H3a) | Alta y pase de Rubén Roca | Alta BYOC completa (portafolio propio, titularidad `comercio`, plan `byoc`); catálogo en el chat, sin catálogo web (compuerta T-37); QR de monto abierto; aviso al comercio con el detalle; aceptación con ejecuciones sobre el flujo de F3a |
-| **H5** | F4 y F5 | Tokens fuera de n8n; latencia p50 medida; Bellido sin nodos propios en su JSON; pruebas de instancia cortas |
+| **H5** | F4 y F5 | Tokens fuera de n8n; latencia p50 medida; Bellido sin nodos propios en su JSON; pruebas de instancia cortas **[Enmienda 07/12/2026: F4 y F5 quedan superadas y H5 deja de ser hito; ver «Enmienda: F4 y F5 superadas» al final]** |
 | **H6** (cerrado el 26/09) | F6 | `CLAUDE.md` solo invariantes; `docs/arquitectura/` con índice de secciones viejas; gancho por carpeta probado con un intento fuera de carpeta |
 
 **El informe de hito** lo escribe la sesión operadora en `Prompts/COORDINACION.md`
@@ -1134,3 +1134,22 @@ no se mudaron; **se vacía con la migración** a `Flujos/clientes/<tenant>/` y s
 borra cuando el tablero de `migracion.md` no tenga filas en `experimental/`. No
 se crea nada nuevo ahí. La tabla está en `registro.md`, «Carpetas y su
 estatus».
+
+## Enmienda: F4 y F5 superadas (07/12/2026)
+
+Por decisión de Andres del 07/12/2026, tomada por botón, **F4 y F5 quedan
+SUPERADAS**. Cada una, con su porqué:
+
+- **F4 (conector de canal):** lo cubren el receptor de clientes de AAB1
+  (verificador interno, `wabaIdEsperado` fijo, repetidos descartados) y el relé
+  de envíos B9 de WhatsApp-Modular. NovuChat consume su salida (`CLAUDE.md`,
+  prohibición 5).
+- **F5 (tenants como datos):** lo cubren la regla de flujo propio por cliente
+  más el núcleo común obligatorio (29/11/2026) y el módulo
+  `Flujos/src/modulos/menu-interactivo/`, que ya existe. «Bellido sin nodos
+  propios» contradice esa regla.
+
+**H5 deja de ser hito.** El cierre de la rearquitectura se define por: el PR
+1258; cerrar las excepciones de migración (M4 a M6) de los flujos de dueño
+Rearquitectura según `docs/arquitectura/migrado.md`; los manifiestos de los
+barridos; y las guardias de los scripts por tenant.
