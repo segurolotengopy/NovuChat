@@ -73,6 +73,7 @@
  *
  * Nunca imprime identificadores de número completos: solo sus últimos cuatro dígitos.
  */
+import { COMERCIOS_NO_TOCADOS } from './comercios-no-tocados.mjs';
 import { registerHooks } from 'node:module';
 
 const args = process.argv.slice(2);
@@ -123,7 +124,7 @@ const ahoraMs = Date.now();
 
 // --- (a) inventario -----------------------------------------------------------
 const [tenantsSnap, rutasSnap] = await Promise.all([db.collection('tenants').get(), db.collection('rutasWhatsApp').get()]);
-const tenants = tenantsSnap.docs.filter((d) => !SOLO || d.id === SOLO).sort((a, b) => a.id.localeCompare(b.id));
+const tenants = tenantsSnap.docs.filter((d) => !COMERCIOS_NO_TOCADOS.some((e) => d.id.startsWith(e))).filter((d) => !SOLO || d.id === SOLO).sort((a, b) => a.id.localeCompare(b.id));
 const rutasPorTenant = new Map();
 for (const r of rutasSnap.docs) {
   const t = String(r.get('tenantId') ?? '');

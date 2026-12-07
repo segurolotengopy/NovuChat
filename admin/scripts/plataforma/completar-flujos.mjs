@@ -18,6 +18,7 @@
  *
  * `--tenant` limita la corrida a una sola ficha (sin él recorre todas).
  */
+import { COMERCIOS_NO_TOCADOS } from './comercios-no-tocados.mjs';
 import { IDS_FLUJOS, documentoDeFlujo } from '../../functions/src/registro.ts';
 
 const args = process.argv.slice(2);
@@ -42,6 +43,8 @@ if (iTen >= 0 && !SOLO) { console.error('--tenant necesita un id'); process.exit
 const fichas = SOLO
   ? { docs: (await db.doc(`tenants/${SOLO}`).get()).exists ? [await db.doc(`tenants/${SOLO}`).get()] : [], size: 0 }
   : await db.collection('tenants').get();
+// Un barrido de «todos» se salta COMERCIOS_NO_TOCADOS; con --tenant explícito no se filtra.
+if (!SOLO) fichas.docs = fichas.docs.filter((d) => !COMERCIOS_NO_TOCADOS.some((e) => d.id.startsWith(e)));
 fichas.size = fichas.docs.length;
 // Doble escritura (H2b-7): antes de escribir nada, una ficha que necesita completarse y ya tiene `modulos`
 // corta todo con código 2 (la lista `modulos` manda en las reglas; completar `flujos` a mano la dejaría incoherente).

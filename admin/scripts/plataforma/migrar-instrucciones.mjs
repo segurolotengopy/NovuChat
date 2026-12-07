@@ -34,6 +34,7 @@
  *
  * Sin `--aplicar` no escribe nada: dice qué haría.
  */
+import { COMERCIOS_NO_TOCADOS } from './comercios-no-tocados.mjs';
 const args = process.argv.slice(2);
 const opcion = (n) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : null; };
 const APLICAR = args.includes('--aplicar');
@@ -65,6 +66,7 @@ const plan = [];
 let yaMigrados = 0;
 let sinTexto = 0;
 for (const t of tenants.docs) {
+  if (COMERCIOS_NO_TOCADOS.some((e) => t.id.startsWith(e))) continue; // dados de baja o fuera de alcance
   const doc = await db.doc(`tenants/${t.id}/config/negocio`).get();
   const propuesto = doc.get('instruccionesExtra');
   const vigente = doc.get('instruccionesVigentes');

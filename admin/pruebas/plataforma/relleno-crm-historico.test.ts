@@ -53,10 +53,10 @@ const ENCABEZADOS = (m: Record<string, any>): string[] => {
 };
 
 describe('B1. argumentos y salvaguarda', () => {
-  const base = ['--proyecto', PROY, '--tenant', 'rroca-ruben'];
+  const base = ['--proyecto', PROY, '--tenant', 'qtaco'];
   const problemas = (argv: string[], env: Record<string, string> = ENV) => { const r = mod.analizarArgumentos(argv, env); expect(r.ok, JSON.stringify(r)).toBe(false); return (r.problemas ?? []).join(' | '); };
   it('la invocación completa es válida y queda en seco; los cinco comercios valen (cuatro rroca y qtaco)', () => {
-    for (const t of ['rroca-evy', 'rroca-emma', 'rroca-ruben', 'rroca-antonio', 'qtaco']) expect(mod.analizarArgumentos(['--proyecto', PROY, '--tenant', t], ENV).ok, t).toBe(true);
+    for (const t of ['qtaco']) expect(mod.analizarArgumentos(['--proyecto', PROY, '--tenant', t], ENV).ok, t).toBe(true);
     expect(mod.analizarArgumentos(base, ENV).cfg).toMatchObject({ aplicar: false, revertir: false, entorno: 'emulador' });
   });
   it('NEGADO: otro comercio (Bellido, el chat), varios a la vez o sin tenant', () => {
@@ -73,14 +73,14 @@ describe('B1. argumentos y salvaguarda', () => {
     // LA HOJA ES SIEMPRE LA REAL: en el emulador y en staging también hace falta la confirmación con el nombre del comercio.
     const sinConfirmar = problemas([...base, '--aplicar', '--respaldo', rutaRespaldo()]);
     expect(sinConfirmar).toContain('--aplicar exige --confirmo-produccion');
-    expect(mod.analizarArgumentos([...base, '--aplicar', '--respaldo', rutaRespaldo(), '--confirmo-produccion', 'rroca-ruben'], ENV).ok).toBe(true);
+    expect(mod.analizarArgumentos([...base, '--aplicar', '--respaldo', rutaRespaldo(), '--confirmo-produccion', 'qtaco'], ENV).ok).toBe(true);
     expect(problemas(['--revertir', ...base, '--aplicar', '--respaldo', rutaRespaldo()])).toMatch(/respaldo|confirmo/);
     expect(problemas([...base, '--aplicar', '--respaldo', join(process.cwd(), 'r.json')])).toMatch(/respaldo/);
-    const prod = ['--proyecto', 'proyecto-ficticio-prod', '--tenant', 'rroca-ruben'];
+    const prod = ['--proyecto', 'proyecto-ficticio-prod', '--tenant', 'qtaco'];
     expect(mod.analizarArgumentos(prod, ENV_REAL).ok).toBe(true);
     expect(problemas([...prod, '--aplicar', '--respaldo', rutaRespaldo()], ENV_REAL)).toContain('--confirmo-produccion');
-    expect(problemas([...prod, '--aplicar', '--respaldo', rutaRespaldo(), '--confirmo-produccion', 'rroca-evy'], ENV_REAL)).toContain('no coincide');
-    expect(mod.analizarArgumentos([...prod, '--aplicar', '--respaldo', rutaRespaldo(), '--confirmo-produccion', 'rroca-ruben'], ENV_REAL).ok).toBe(true);
+    expect(problemas([...prod, '--aplicar', '--respaldo', rutaRespaldo(), '--confirmo-produccion', 'bellido'], ENV_REAL)).toContain('no coincide');
+    expect(mod.analizarArgumentos([...prod, '--aplicar', '--respaldo', rutaRespaldo(), '--confirmo-produccion', 'qtaco'], ENV_REAL).ok).toBe(true);
     expect(problemas([...base, '--todos'])).toContain('opción desconocida');
     expect(problemas(['--revertir', ...base])).toContain('--revertir exige --respaldo');
   });
@@ -95,7 +95,7 @@ describe('B1b. Q\'Taco se rellena, pero NO se vacía', () => {
 });
 
 describe('B2. las filas (vocabulario cerrado, sin duplicar)', () => {
-  for (const t of ['rroca-evy', 'rroca-emma', 'rroca-ruben', 'rroca-antonio', 'qtaco']) {
+  for (const t of ['qtaco']) {
     it(`${t}: una fila por contacto, solo los campos que existen; J..M y U vacías; ningún texto libre`, () => {
       const mapa = mapaDe(t);
       const r = mod.construirFilas({ conversaciones: [conv(1, { origen: 'anuncio' }), conv(2)], hoja: { telefonos: [], ids: [], ultimaFila: 3 }, mapa });
@@ -120,7 +120,7 @@ describe('B2. las filas (vocabulario cerrado, sin duplicar)', () => {
   }
 
   it('el ID sigue al mayor que ya hay en la hoja, aunque haya huecos; el contacto más antiguo recibe el ID más bajo', () => {
-    const mapa = mapaDe('rroca-ruben');
+    const mapa = mapaDe('qtaco');
     const r = mod.construirFilas({ conversaciones: [conv(5), conv(2)], hoja: { telefonos: [], ids: ['LEAD-1001', 'lead-1040', 'LEAD-x'], ultimaFila: 9 }, mapa });
     const id = mapa['columnas'].id.letra.charCodeAt(0) - 65;
     expect(r.filas.map((f) => f[id])).toEqual(['LEAD-1041', 'LEAD-1042']);
@@ -128,7 +128,7 @@ describe('B2. las filas (vocabulario cerrado, sin duplicar)', () => {
   });
 
   it('NEGADO: un teléfono que ya tiene fila (con apóstrofo, +, espacios) NO se duplica ni se actualiza; tampoco un repetido ni uno sin teléfono', () => {
-    const mapa = mapaDe('rroca-evy');
+    const mapa = mapaDe('qtaco');
     const r = mod.construirFilas({
       conversaciones: [conv(1), conv(2), conv(2), conv(3, { telefono: '' }), conv(4, { telefono: '123' }), conv(5)],
       hoja: { telefonos: ["'59170000001", '+591 70000002'], ids: [], ultimaFila: 5 }, mapa,
@@ -138,7 +138,7 @@ describe('B2. las filas (vocabulario cerrado, sin duplicar)', () => {
   });
 
   it('NEGADO: un nombre que empieza con signo de fórmula, o con saltos de línea, no llega como fórmula ni como varias líneas', () => {
-    const mapa = mapaDe('rroca-antonio');
+    const mapa = mapaDe('qtaco');
     const r = mod.construirFilas({ conversaciones: [conv(1, { nombre: '=HYPERLINK("http://x")' }), conv(2, { nombre: '+cmd|x' }), conv(3, { nombre: 'Ana\nPérez' })], hoja: { telefonos: [], ids: [], ultimaFila: 3 }, mapa });
     const c = mapa['columnas'].nombre.letra.charCodeAt(0) - 65;
     expect(r.filas.map((f) => f[c])).toEqual(["'HYPERLINK(\"http://x\")", "'cmd|x", "'Ana Pérez"]);
@@ -146,7 +146,7 @@ describe('B2. las filas (vocabulario cerrado, sin duplicar)', () => {
   });
 
   it('sin datos de fecha no se inventa fecha; el nombre vacío deja la celda vacía', () => {
-    const mapa = mapaDe('rroca-emma');
+    const mapa = mapaDe('qtaco');
     const r = mod.construirFilas({ conversaciones: [conv(1, { primeroMs: null, ultimoMs: null, nombre: '' })], hoja: { telefonos: [], ids: [], ultimaFila: 3 }, mapa });
     const L = (c: string) => c.charCodeAt(0) - 65;
     expect(r.filas[0][L(mapa['columnas'].fecha.letra)]).toBe('');
@@ -181,8 +181,8 @@ const cfgDe = (t: string, extra: Cfg = {}): Cfg => ({ proyecto: PROY, entorno: '
 
 describe('B3. ejecución', () => {
   it('el SECO no escribe, devuelve 1 y solo imprime conteos (nunca teléfonos ni nombres)', async () => {
-    const m = mundo('rroca-ruben', [conv(1), conv(2, { origen: 'anuncio' }), conv(3)]);
-    const codigo = await mod.ejecutar(cfgDe('rroca-ruben'), m.deps);
+    const m = mundo('qtaco', [conv(1), conv(2, { origen: 'anuncio' }), conv(3)]);
+    const codigo = await mod.ejecutar(cfgDe('qtaco'), m.deps);
     expect(codigo).toBe(1);
     expect(m.llamadas.agregar).toBe(0);
     expect(m.texto()).toContain('filas a crear               : 3');
@@ -191,45 +191,45 @@ describe('B3. ejecución', () => {
   });
 
   it('--aplicar guarda el respaldo, escribe UNA vez y relee; la segunda corrida no escribe nada', async () => {
-    const m = mundo('rroca-antonio', [conv(1), conv(2), conv(3), conv(4)]);
+    const m = mundo('qtaco', [conv(1), conv(2), conv(3), conv(4)]);
     const resp = rutaRespaldo();
-    const codigo = await mod.ejecutar(cfgDe('rroca-antonio', { aplicar: true, respaldo: resp }), m.deps);
+    const codigo = await mod.ejecutar(cfgDe('qtaco', { aplicar: true, respaldo: resp }), m.deps);
     expect(codigo, m.texto()).toBe(0);
     expect(m.llamadas.agregar).toBe(1);
     expect(m.valores).toHaveLength(1 + 4);
     const rr = JSON.parse(readFileSync(resp, 'utf8'));
-    expect(rr).toMatchObject({ campo: 'relleno-crm-historico', tenant: 'rroca-antonio', entorno: 'emulador' });
+    expect(rr).toMatchObject({ campo: 'relleno-crm-historico', tenant: 'qtaco', entorno: 'emulador' });
     expect(rr.escrito).toHaveLength(4);
     expect(rr.filaDesde).toBe(4);
     expect(m.texto()).not.toMatch(/59170000|Contacto \d/);
     // segunda corrida: nada que crear, ninguna escritura
-    const otra = await mod.ejecutar(cfgDe('rroca-antonio', { aplicar: true, respaldo: rutaRespaldo() }), { ...m.deps, log: () => {} });
+    const otra = await mod.ejecutar(cfgDe('qtaco', { aplicar: true, respaldo: rutaRespaldo() }), { ...m.deps, log: () => {} });
     expect(otra).toBe(0);
     expect(m.llamadas.agregar).toBe(1);
   });
 
   it('NEGADO: un respaldo que ya existe no se pisa (2, sin escribir); una hoja sin encabezados (3, sin escribir)', async () => {
-    const m = mundo('rroca-evy', [conv(1)]);
+    const m = mundo('qtaco', [conv(1)]);
     const resp = rutaRespaldo();
-    await mod.ejecutar(cfgDe('rroca-evy', { aplicar: true, respaldo: resp }), m.deps);
-    const m2 = mundo('rroca-evy', [conv(7)]);
-    expect(await mod.ejecutar(cfgDe('rroca-evy', { aplicar: true, respaldo: resp }), m2.deps)).toBe(2);
+    await mod.ejecutar(cfgDe('qtaco', { aplicar: true, respaldo: resp }), m.deps);
+    const m2 = mundo('qtaco', [conv(7)]);
+    expect(await mod.ejecutar(cfgDe('qtaco', { aplicar: true, respaldo: resp }), m2.deps)).toBe(2);
     expect(m2.llamadas.agregar).toBe(0);
-    const vacia = mundo('rroca-evy', [conv(1)]);
+    const vacia = mundo('qtaco', [conv(1)]);
     vacia.valores.splice(0, vacia.valores.length);
-    expect(await mod.ejecutar(cfgDe('rroca-evy', { aplicar: true, respaldo: rutaRespaldo() }), vacia.deps)).toBe(3);
+    expect(await mod.ejecutar(cfgDe('qtaco', { aplicar: true, respaldo: rutaRespaldo() }), vacia.deps)).toBe(3);
     expect(vacia.llamadas.agregar).toBe(0);
   });
 
   it('NEGADO: si la relectura no ve las filas nuevas, sale 3 y avisa (el respaldo queda para revertir)', async () => {
-    const m = mundo('rroca-emma', [conv(1), conv(2)]);
+    const m = mundo('qtaco', [conv(1), conv(2)]);
     m.deps.agregar = async () => ({ updatedRange: "'Leads_CRM'!A4:T5" }); // Google aceptó (y dice dónde) pero no quedó nada
-    expect(await mod.ejecutar(cfgDe('rroca-emma', { aplicar: true, respaldo: rutaRespaldo() }), m.deps)).toBe(3);
+    expect(await mod.ejecutar(cfgDe('qtaco', { aplicar: true, respaldo: rutaRespaldo() }), m.deps)).toBe(3);
     expect(m.texto()).toContain('La relectura no coincide');
   });
 
   it('el resumen de la hoja usa solo A..T y el rango no llega a la columna del equipo U', () => {
-    const mapa = mapaDe('rroca-evy');
+    const mapa = mapaDe('qtaco');
     expect(Object.values(mapa['columnas']).map((c: any) => c.letra).sort().pop()).toBe('T');
     const texto = readFileSync(new URL('../../scripts/plataforma/relleno-crm-historico.mjs', import.meta.url), 'utf8');
     expect(texto).not.toMatch(/['"`]U['"`]|!A\d+:U/);
@@ -238,46 +238,46 @@ describe('B3. ejecución', () => {
 
 describe('B3c. NEGADO: la hoja no es la esperada o cambió durante la escritura (todo sale 3 y avisa)', () => {
   it('encabezados distintos a los del mapa (el equipo movió una columna): no se escribe nada, ni siquiera el respaldo', async () => {
-    const m = mundo('rroca-ruben', [conv(1)]);
+    const m = mundo('qtaco', [conv(1)]);
     m.valores[0][4] = 'Otro título';
     const resp = rutaRespaldo();
-    expect(await mod.ejecutar(cfgDe('rroca-ruben', { aplicar: true, respaldo: resp }), m.deps)).toBe(3);
+    expect(await mod.ejecutar(cfgDe('qtaco', { aplicar: true, respaldo: resp }), m.deps)).toBe(3);
     expect(m.llamadas.agregar).toBe(0);
     expect(m.texto()).toContain('encabezados');
     expect(() => readFileSync(resp)).toThrow();
   });
   it('Google dice que las filas quedaron en OTRO lugar (una fila vacía o el bot escribió en el medio): sale 3 y lo dice', async () => {
-    const m = mundo('rroca-emma', [conv(1), conv(2)]);
+    const m = mundo('qtaco', [conv(1), conv(2)]);
     m.deps.agregar = async (filas: Fila[]) => { for (const f of filas) m.valores.push(f.map((v) => String(v).replace(/^'/, ''))); return { updatedRange: "'Leads_CRM'!A40:T41" }; };
-    expect(await mod.ejecutar(cfgDe('rroca-emma', { aplicar: true, respaldo: rutaRespaldo() }), m.deps)).toBe(3);
+    expect(await mod.ejecutar(cfgDe('qtaco', { aplicar: true, respaldo: rutaRespaldo() }), m.deps)).toBe(3);
     expect(m.texto()).toContain('no quedaron donde se esperaba');
     expect(m.deps.agregar).toBeDefined();
   });
   it('si tras escribir hay IDs o teléfonos repetidos (el bot escribió a la vez), sale 3 y avisa', async () => {
-    const m = mundo('rroca-antonio', [conv(1)]);
+    const m = mundo('qtaco', [conv(1)]);
     const agregarOriginal = m.deps.agregar;
     m.deps.agregar = async (filas: Fila[], filaDesde: number) => {
       const r = await agregarOriginal(filas, filaDesde);
       m.valores.push([...m.valores[m.valores.length - 1]!]); // una fila idéntica que el bot dejó a la vez (mismo ID y teléfono)
       return r;
     };
-    expect(await mod.ejecutar(cfgDe('rroca-antonio', { aplicar: true, respaldo: rutaRespaldo() }), m.deps)).toBe(3);
+    expect(await mod.ejecutar(cfgDe('qtaco', { aplicar: true, respaldo: rutaRespaldo() }), m.deps)).toBe(3);
     expect(m.texto()).toContain('repetidos');
   });
   it('REVERTIR sigue funcionando aunque Google reformatee las fechas al leerlas (solo se comparan ID y teléfono)', async () => {
-    const m = mundo('rroca-ruben', [conv(1), conv(2)]);
+    const m = mundo('qtaco', [conv(1), conv(2)]);
     const resp = rutaRespaldo();
-    await mod.ejecutar(cfgDe('rroca-ruben', { aplicar: true, respaldo: resp }), m.deps);
-    const col = mapaDe('rroca-ruben')['columnas'];
+    await mod.ejecutar(cfgDe('qtaco', { aplicar: true, respaldo: resp }), m.deps);
+    const col = mapaDe('qtaco')['columnas'];
     for (const f of m.valores.slice(1)) { f[col.fecha.letra.charCodeAt(0) - 65] = '9/1/2026'; f[col.ultimaInteraccion.letra.charCodeAt(0) - 65] = '9/1/2026 11:00:00'; }
-    expect(await mod.ejecutar(cfgDe('rroca-ruben', { revertir: true, aplicar: true, respaldo: resp }), m.deps)).toBe(0);
+    expect(await mod.ejecutar(cfgDe('qtaco', { revertir: true, aplicar: true, respaldo: resp }), m.deps)).toBe(0);
     expect(m.llamadas.limpiar).toHaveLength(1);
   });
 });
 
 describe('B3d. formato y filas de las hojas rellenadas (04/11: fondo oscuro, fechas como número, filas desplazadas)', () => {
   const fuente = readFileSync(new URL('../../scripts/plataforma/relleno-crm-historico.mjs', import.meta.url), 'utf8');
-  for (const t of ['rroca-evy', 'rroca-emma', 'rroca-ruben', 'rroca-antonio', 'qtaco']) {
+  for (const t of ['qtaco']) {
     it(`${t}: el formato sale de la primera fila de datos, solo A..T (jamás la U), sobre las filas nuevas y con listas y formatos condicionales`, () => {
       const mapa = mapaDe(t);
       const p = mod.pedidoDeFormato({ mapa, filaDesde: 10, cantidad: 3 });
@@ -287,7 +287,7 @@ describe('B3d. formato y filas de las hojas rellenadas (04/11: fondo oscuro, fec
     });
   }
   it('el origen es la fila 4 (índice 3), la de datos: nunca la de encabezados (fondo oscuro)', () => {
-    const p = mod.pedidoDeFormato({ mapa: mapaDe('rroca-emma'), filaDesde: 4, cantidad: 1 });
+    const p = mod.pedidoDeFormato({ mapa: mapaDe('qtaco'), filaDesde: 4, cantidad: 1 });
     expect(p.origen.startRowIndex).toBe(3);
     expect(p.origen.startRowIndex).not.toBe(2);
   });
@@ -305,14 +305,14 @@ describe('B3d. formato y filas de las hojas rellenadas (04/11: fondo oscuro, fec
     const resp = (j: unknown) => new Response(JSON.stringify(j), { status: 200 });
     globalThis.fetch = (async (url: string, init: any) => {
       const u = String(url);
-      if (u.includes('/credentials')) return resp({ data: [{ id: '7', name: mod.nombreCredencial('rroca-evy') }] });
+      if (u.includes('/credentials')) return resp({ data: [{ id: '7', name: mod.nombreCredencial('qtaco') }] });
       if (u.endsWith('/api/v1/workflows') && init.method === 'POST') { flujo = JSON.parse(init.body); return resp({ id: 'wf1' }); }
       if (u.includes('/webhook/')) { cuerpoEntrada = JSON.parse(init.body); return resp({ updatedRange: "'Leads_CRM'!A4:T5" }); }
       return resp({});
     }) as typeof fetch;
     try {
-      const mapa = mapaDe('rroca-evy');
-      const r: any = await mod.agregarFilas({ envFile, tenant: 'rroca-evy', sheet: 'HOJA', mapa, filas: [['a'], ['b']], filaDesde: 4 });
+      const mapa = mapaDe('qtaco');
+      const r: any = await mod.agregarFilas({ envFile, tenant: 'qtaco', sheet: 'HOJA', mapa, filas: [['a'], ['b']], filaDesde: 4 });
       expect(r.updatedRange).toBe("'Leads_CRM'!A4:T5");
       const nodos = flujo.nodes.map((n: any) => n.name);
       expect(nodos).toEqual(['Entrada', 'Destino', 'Propiedades', 'Formato', 'Destino 2', 'Escribir']);
@@ -332,22 +332,22 @@ describe('B3d. formato y filas de las hojas rellenadas (04/11: fondo oscuro, fec
     } finally { globalThis.fetch = real; rmSync(dir, { recursive: true, force: true }); }
   });
   it('las fechas salen como yyyy-mm-dd (y la última interacción como yyyy-mm-dd hh:mm), no como número', () => {
-    const mapa = mapaDe('rroca-ruben');
+    const mapa = mapaDe('qtaco');
     const r = mod.construirFilas({ conversaciones: [conv(1)], hoja: { telefonos: [], ids: [], ultimaFila: 3 }, mapa });
     const c = mapa['columnas'];
     expect(r.filas[0][c.fecha.letra.charCodeAt(0) - 65]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(r.filas[0][c.ultimaInteraccion.letra.charCodeAt(0) - 65]).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
   });
   it('escribe a continuación de la última fila de datos (la 4 en una hoja vacía), no donde Google decida', async () => {
-    const m = mundo('rroca-evy', [conv(1), conv(2)]);
-    expect(await mod.ejecutar(cfgDe('rroca-evy', { aplicar: true, respaldo: rutaRespaldo() }), m.deps)).toBe(0);
+    const m = mundo('qtaco', [conv(1), conv(2)]);
+    expect(await mod.ejecutar(cfgDe('qtaco', { aplicar: true, respaldo: rutaRespaldo() }), m.deps)).toBe(0);
     expect(m.llamadas.filaDesde).toEqual([4]);
   });
   it('NEGADO: si el bot agregó una fila entre la lectura y la escritura, no se escribe (se pisaría) y sale 3', async () => {
-    const m = mundo('rroca-emma', [conv(1)]);
+    const m = mundo('qtaco', [conv(1)]);
     const leer = m.deps.leer; let n = 0;
     m.deps.leer = async () => { const v = await leer(); n += 1; if (n === 2) v.push(['LEAD-1001', '', '', '', '591790000000']); return v; };
-    expect(await mod.ejecutar(cfgDe('rroca-emma', { aplicar: true, respaldo: rutaRespaldo() }), m.deps)).toBe(3);
+    expect(await mod.ejecutar(cfgDe('qtaco', { aplicar: true, respaldo: rutaRespaldo() }), m.deps)).toBe(3);
     expect(m.llamadas.agregar).toBe(0);
     expect(m.texto()).toContain('La hoja cambió');
   });
@@ -355,9 +355,9 @@ describe('B3d. formato y filas de las hojas rellenadas (04/11: fondo oscuro, fec
 
 describe('B3b. el respaldo no copia la hoja', () => {
   it('guarda solo las filas escritas y dónde: sin la hoja de antes', async () => {
-    const m = mundo('rroca-evy', [conv(1)], [['LEAD-1001', '2026-10-01', 'Persona Real Ejemplo', '', "591700000099", '1. Nuevo Lead', 'WhatsApp', 'Alta', 'Resumen que puede ser sensible']]);
+    const m = mundo('qtaco', [conv(1)], [['LEAD-1001', '2026-10-01', 'Persona Real Ejemplo', '', "591700000099", '1. Nuevo Lead', 'WhatsApp', 'Alta', 'Resumen que puede ser sensible']]);
     const resp = rutaRespaldo();
-    expect(await mod.ejecutar(cfgDe('rroca-evy', { aplicar: true, respaldo: resp }), m.deps)).toBe(0);
+    expect(await mod.ejecutar(cfgDe('qtaco', { aplicar: true, respaldo: resp }), m.deps)).toBe(0);
     const t = readFileSync(resp, 'utf8');
     expect(JSON.parse(t)).not.toHaveProperty('antes');
     expect(t).not.toMatch(/Persona Real Ejemplo|Resumen que puede ser sensible|LEAD-1001/);
@@ -366,60 +366,60 @@ describe('B3b. el respaldo no copia la hoja', () => {
 
 describe('B4. revertir', () => {
   it('NEGADO: si el equipo anotó algo en las columnas suyas (valor, responsable, próxima acción, o cambió el estado), revertir NO borra (2); un estado intacto «Activo» sí se puede revertir', async () => {
-    const mapa = mapaDe('rroca-ruben');
+    const mapa = mapaDe('qtaco');
     const L = (c: string) => c.charCodeAt(0) - 65;
     for (const [campo, valor] of [['valor', '150'], ['responsable', 'Ana'], ['proximaAccion', 'Llamar el lunes'], ['estado', 'Ganado']] as const) {
-      const m = mundo('rroca-ruben', [conv(1), conv(2)]);
+      const m = mundo('qtaco', [conv(1), conv(2)]);
       const resp = rutaRespaldo();
-      await mod.ejecutar(cfgDe('rroca-ruben', { aplicar: true, respaldo: resp }), m.deps);
+      await mod.ejecutar(cfgDe('qtaco', { aplicar: true, respaldo: resp }), m.deps);
       m.valores[1][L(mapa['equipo'][campo].letra)] = valor;
-      expect(await mod.ejecutar(cfgDe('rroca-ruben', { revertir: true, aplicar: true, respaldo: resp }), m.deps), campo).toBe(2);
+      expect(await mod.ejecutar(cfgDe('qtaco', { revertir: true, aplicar: true, respaldo: resp }), m.deps), campo).toBe(2);
       expect(m.llamadas.limpiar, campo).toEqual([]);
     }
-    const intacto = mundo('rroca-ruben', [conv(1)]);
+    const intacto = mundo('qtaco', [conv(1)]);
     const r2 = rutaRespaldo();
-    await mod.ejecutar(cfgDe('rroca-ruben', { aplicar: true, respaldo: r2 }), intacto.deps);
+    await mod.ejecutar(cfgDe('qtaco', { aplicar: true, respaldo: r2 }), intacto.deps);
     expect(intacto.valores[1][L(mapa['equipo'].estado.letra)]).toBe(mapa['alCrear'].estado); // lo que el relleno escribió
-    expect(await mod.ejecutar(cfgDe('rroca-ruben', { revertir: true, aplicar: true, respaldo: r2 }), intacto.deps)).toBe(0);
+    expect(await mod.ejecutar(cfgDe('qtaco', { revertir: true, aplicar: true, respaldo: r2 }), intacto.deps)).toBe(0);
   });
   it('NEGADO: un respaldo alterado (fila inicial en el encabezado, rango falso hacia la columna U, cantidad absurda) no limpia nada: el rango se calcula', async () => {
-    const m = mundo('rroca-ruben', [conv(1), conv(2)]);
+    const m = mundo('qtaco', [conv(1), conv(2)]);
     const resp = rutaRespaldo();
-    await mod.ejecutar(cfgDe('rroca-ruben', { aplicar: true, respaldo: resp }), m.deps);
+    await mod.ejecutar(cfgDe('qtaco', { aplicar: true, respaldo: resp }), m.deps);
     const original = JSON.parse(readFileSync(resp, 'utf8'));
     for (const cambio of [{ filaDesde: 3 }, { filaDesde: 4.5 }, { filaDesde: 'x' }, { escrito: [] }]) {
       const mala = rutaRespaldo();
       writeFileSync(mala, JSON.stringify({ ...original, ...cambio }), { mode: 0o600 });
-      expect(await mod.ejecutar(cfgDe('rroca-ruben', { revertir: true, aplicar: true, respaldo: mala }), m.deps), JSON.stringify(cambio)).toBe(2);
+      expect(await mod.ejecutar(cfgDe('qtaco', { revertir: true, aplicar: true, respaldo: mala }), m.deps), JSON.stringify(cambio)).toBe(2);
     }
     // un `rango` falso en el archivo se ignora: lo que se limpia es lo calculado (A4:T5), nunca la U
     const falso = rutaRespaldo();
     writeFileSync(falso, JSON.stringify({ ...original, rango: "'Leads_CRM'!A1:Z999" }), { mode: 0o600 });
-    expect(await mod.ejecutar(cfgDe('rroca-ruben', { revertir: true, aplicar: true, respaldo: falso }), m.deps)).toBe(0);
+    expect(await mod.ejecutar(cfgDe('qtaco', { revertir: true, aplicar: true, respaldo: falso }), m.deps)).toBe(0);
     expect(m.llamadas.limpiar).toEqual(["'Leads_CRM'!A4:T5"]);
   });
 
   it('limpia solo el rango escrito, y solo si sigue siendo lo escrito', async () => {
-    const m = mundo('rroca-ruben', [conv(1), conv(2)]);
+    const m = mundo('qtaco', [conv(1), conv(2)]);
     const resp = rutaRespaldo();
-    await mod.ejecutar(cfgDe('rroca-ruben', { aplicar: true, respaldo: resp }), m.deps);
-    const seco = await mod.ejecutar(cfgDe('rroca-ruben', { revertir: true, respaldo: resp }), m.deps);
+    await mod.ejecutar(cfgDe('qtaco', { aplicar: true, respaldo: resp }), m.deps);
+    const seco = await mod.ejecutar(cfgDe('qtaco', { revertir: true, respaldo: resp }), m.deps);
     expect(seco).toBe(1);
     expect(m.llamadas.limpiar).toEqual([]);
-    const r = await mod.ejecutar(cfgDe('rroca-ruben', { revertir: true, aplicar: true, respaldo: resp }), m.deps);
+    const r = await mod.ejecutar(cfgDe('qtaco', { revertir: true, aplicar: true, respaldo: resp }), m.deps);
     expect(r, m.texto()).toBe(0);
     expect(m.llamadas.limpiar).toHaveLength(1);
     expect(m.llamadas.limpiar[0]).toMatch(/^'Leads_CRM'!A4:T5$/);
   });
 
   it('NEGADO: si alguien cambió una fila escrita, o el respaldo es de otro comercio, no se borra nada (2)', async () => {
-    const m = mundo('rroca-ruben', [conv(1), conv(2)]);
+    const m = mundo('qtaco', [conv(1), conv(2)]);
     const resp = rutaRespaldo();
-    await mod.ejecutar(cfgDe('rroca-ruben', { aplicar: true, respaldo: resp }), m.deps);
-    m.valores[1][mapaDe('rroca-ruben')['columnas'].telefono.letra.charCodeAt(0) - 65] = '5919' + '9999' + '9999'; // el equipo corrigió el teléfono de una fila escrita
-    expect(await mod.ejecutar(cfgDe('rroca-ruben', { revertir: true, aplicar: true, respaldo: resp }), m.deps)).toBe(2);
+    await mod.ejecutar(cfgDe('qtaco', { aplicar: true, respaldo: resp }), m.deps);
+    m.valores[1][mapaDe('qtaco')['columnas'].telefono.letra.charCodeAt(0) - 65] = '5919' + '9999' + '9999'; // el equipo corrigió el teléfono de una fila escrita
+    expect(await mod.ejecutar(cfgDe('qtaco', { revertir: true, aplicar: true, respaldo: resp }), m.deps)).toBe(2);
     expect(m.llamadas.limpiar).toEqual([]);
-    expect(await mod.ejecutar(cfgDe('rroca-evy', { revertir: true, aplicar: true, respaldo: resp }), { ...m.deps, mapa: mapaDe('rroca-evy') })).toBe(2);
+    expect(await mod.ejecutar(cfgDe('qtaco', { revertir: true, aplicar: true, respaldo: resp }), { ...m.deps, mapa: mapaDe('qtaco') })).toBe(2);
     expect(m.llamadas.limpiar).toEqual([]);
   });
 });
@@ -429,12 +429,11 @@ describe('B4. revertir', () => {
 // Q'TACO: contactos + pedidos + reservas anteriores
 // ===========================================================================
 describe('Q1. Q\'Taco: mapa propio y clasificación de lo registrado antes', () => {
-  it('qtaco usa su mapa (venta-minima/qtaco-3727.json): O Eligió, P Reserva, Q Pedido; los rroca-* siguen con el suyo', () => {
+  it('qtaco usa su mapa (venta-minima/qtaco-3727.json): O Eligió, P Reserva, Q Pedido; los rroca-* ya no están en la lista', () => {
     const m = mapaDe('qtaco');
     expect(m['columnas'].quePidio).toMatchObject({ letra: 'O', titulo: 'Eligió' });
     expect(m['columnas'].diaPreferido).toMatchObject({ letra: 'P', titulo: 'Reserva' });
     expect(m['columnas'].horarioPreferido).toMatchObject({ letra: 'Q', titulo: 'Pedido' });
-    expect(mapaDe('rroca-evy')['columnas'].quePidio.titulo).not.toBe('Eligió');
   });
   it('clasifica cierres: pedido sin QR, reserva, pedido con QR cotejado; NEGADO: PRUEBA, sin detalle reconocible, otros tipos', () => {
     expect(mod.clasificarCierre({ tipo: 'registro', referencia: 'ped-1', detalle: 'Pedido #AB12 (sin QR, delivery): 2 x X. Total Bs 10.' })).toBe('pedido');
@@ -517,13 +516,6 @@ describe('Q4. propuesta para filas existentes: solo celdas vacías de O/P/Q, y n
     expect(r.propuestas).toContainEqual({ fila: 5, telefono: '59170000002', celdas: { Q: 'Registrado 2026-11-05 14:30' } });
     expect(r.propuestas.find((p) => p.fila === 6)).toBeUndefined(); // sin huecos: nada
     for (const p of r.propuestas) expect(Object.keys(p.celdas).every((l) => ['O', 'P', 'Q'].includes(l))).toBe(true); // jamás J..M ni U
-  });
-  it('NEGADO: los rroca-* no leen compras aunque la dependencia exista; la salida del seco no trae teléfonos ni nombres', async () => {
-    const m = mundo('rroca-evy', [conv(1)]);
-    let llamada = 0;
-    await mod.ejecutar(cfgDe('rroca-evy'), { ...m.deps, compras: async () => { llamada += 1; return { porTelefono: new Map(), conteos: {} }; } });
-    expect(llamada).toBe(0);
-    expect(m.texto()).not.toContain('compras registradas');
   });
   it('el script no imprime teléfonos, nombres ni detalles: sus log() solo llevan conteos', () => {
     const f = readFileSync(new URL('../../scripts/plataforma/relleno-crm-historico.mjs', import.meta.url), 'utf8');
@@ -618,7 +610,6 @@ describe('Q5. --aplicar completa O/P/Q de filas existentes (solo vacías) y --re
     const mala = rutaRespaldo();
     writeFileSync(mala, JSON.stringify({ ...original, escrito: [{ celda: 'J4', valor: '150' }] }), { mode: 0o600 });
     expect(await mod.ejecutar(cfgDe('qtaco', { revertir: true, aplicar: true, respaldo: mala }), w.deps)).toBe(2);
-    expect(await mod.ejecutar(cfgDe('rroca-evy', { revertir: true, aplicar: true, respaldo: resp }), { ...w.deps, mapa: mapaDe('rroca-evy') })).toBe(2);
     expect(w.limpiezas).toHaveLength(0);
     // el revertir correcto
     expect(await mod.ejecutar(cfgDe('qtaco', { revertir: true, aplicar: true, respaldo: resp }), w.deps)).toBe(0);

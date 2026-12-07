@@ -16,6 +16,7 @@
  * la auditoría de cada comercio donde escribió. Cada comercio se procesa solo con sus propios
  * datos; `--todos` salta los dados de baja. Credenciales de gcloud (`applicationDefault`).
  */
+import { COMERCIOS_NO_TOCADOS } from './comercios-no-tocados.mjs';
 import { register } from 'node:module';
 
 const args = process.argv.slice(2);
@@ -58,7 +59,7 @@ console.log(`\n  Proyecto : ${PROYECTO}\n  Alcance  : ${TODOS ? 'todos los comer
 let codigo = 0;
 try {
   const ids = TODOS
-    ? (await db.collection('tenants').select('estado').get()).docs.filter((d) => d.get('estado') !== 'baja').map((d) => d.id).sort()
+    ? (await db.collection('tenants').select('estado').get()).docs.filter((d) => d.get('estado') !== 'baja' && !COMERCIOS_NO_TOCADOS.some((e) => d.id.startsWith(e))).map((d) => d.id).sort()
     : [TENANT];
   let total = 0;
   for (const t of ids) {

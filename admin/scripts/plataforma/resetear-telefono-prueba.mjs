@@ -82,10 +82,6 @@ import { sinFicha, quedan, validarBaseUrl, canon, ESPERA_FINAL_MS } from './rese
  */
 export const FLUJO_DE_TENANT = Object.freeze({
   qtaco: "NovuChat — Venta mínima (v0) — Q'Taco",
-  'rroca-ruben': 'NovuChat — Venta digital de Rubén (rroca-ruben)',
-  'rroca-evy': 'NovuChat — Dra. Evy Karina (rroca-evy)',
-  'rroca-antonio': 'NovuChat — El Puente de Antonio (rroca-antonio)',
-  'rroca-emma': 'NovuChat — Dra. Emma (rroca-emma)',
   bellido: 'NovuChat Bellido — Agendamiento (Pediatría)',
   walisuma: 'NovuChat — Walisuma (walisuma)',
 });

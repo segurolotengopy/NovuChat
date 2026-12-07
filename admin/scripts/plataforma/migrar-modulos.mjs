@@ -43,6 +43,7 @@
  * lectura por ficha, más el listado de `funcionarios/*\/privado` de los
  * comercios sin agenda. Cero escrituras.
  */
+import { COMERCIOS_NO_TOCADOS } from './comercios-no-tocados.mjs';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -285,7 +286,7 @@ async function principal() {
     faltan = docs.filter((d) => !d.exists).map((d) => d.id);
   } else {
     const docs = await db.collection('tenants').select(...campos).get();
-    fichas = docs.docs.map((d) => ({ id: d.id, ficha: d.data() ?? {} }));
+    fichas = docs.docs.filter((d) => !COMERCIOS_NO_TOCADOS.some((e) => d.id.startsWith(e))).map((d) => ({ id: d.id, ficha: d.data() ?? {} }));
   }
 
   let conDiferencias = 0;
