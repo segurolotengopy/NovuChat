@@ -49,7 +49,7 @@ return $input.all().map((it, i) => {
   const e = it.json;
   const responder = e.responder !== false;
   const respuesta = String(e.respuesta ?? '').trim()
-    || 'Disculpa, no pude generar la respuesta. ¿Me lo repites?';
+    || 'Disculpa, tuve un problema al responder. ¿Me lo repites?';
   const textoRespaldo = String(e.textoRespaldo ?? respuesta).trim() || respuesta;
 
   // Un interactivo con el cuerpo demasiado largo lo rechaza Meta: se manda

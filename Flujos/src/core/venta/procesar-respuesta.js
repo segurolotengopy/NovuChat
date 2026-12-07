@@ -518,7 +518,7 @@ for (let i = 0; i < $input.all().length; i++) {
         : 'Ya le avisé a ' + negocio + '. Si quieres hablar ahora mismo, toca el botón y escríbele directo.';
     avisos.push('transferencia_sin_texto');
   } else if (!texto) {
-    texto = 'Disculpa, no pude generar la respuesta. ¿Me lo repites?';
+    texto = 'Disculpa, tuve un problema al responder. ¿Me lo repites?';
     avisos.push('respuesta_vacia');
     respuestaVacia = true;
   }

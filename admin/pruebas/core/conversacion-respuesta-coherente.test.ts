@@ -72,8 +72,8 @@ describe('rcTextoSeguimiento', () => {
     expect(t).not.toMatch(/sali[oó]|en camino|ya llega|est[aá] listo/i);
   });
   it('sin pedido: lo dice y no inventa', () => {
-    expect(rc('rcTextoSeguimiento')(null, { moneda: 'Bs', cierre: 'X' })).toBe('No encuentro un pedido tuyo de los últimos 3 días por aquí.\n\nX');
-    expect(rc('rcTextoSeguimiento')(null, {})).toBe('No encuentro un pedido tuyo de los últimos 3 días por aquí.');
+    expect(rc('rcTextoSeguimiento')(null, { moneda: 'Bs', cierre: 'X' })).toBe('Busqué tu pedido entre los de los últimos 3 días y sigue sin aparecer por aquí.\n\nX');
+    expect(rc('rcTextoSeguimiento')(null, {})).toBe('Busqué tu pedido entre los de los últimos 3 días y sigue sin aparecer por aquí.');
   });
   it('un código con símbolos se limpia', () => {
     expect(rc('rcTextoSeguimiento')({ ...ped, codigo: 'a<b>1' }, {})).toContain('#ab1');
@@ -250,6 +250,6 @@ describe('CONTENCIÓN: lo que la baja común (`bjPideBaja`) acepta, `rcSenalDeCr
 describe('rcTextoRechazo', () => {
   it('el del tenant o el de siempre', () => {
     expect(rc('rcTextoRechazo')(rc('rcConfig')({ activo: true, textoRechazo: 'No puedo con eso.' }))).toBe('No puedo con eso.');
-    expect(rc('rcTextoRechazo')(RL)).toBe('Eso no lo puedo responder por aquí.');
+    expect(rc('rcTextoRechazo')(RL)).toBe('Eso queda fuera de lo que puedo responder por aquí.');
   });
 });

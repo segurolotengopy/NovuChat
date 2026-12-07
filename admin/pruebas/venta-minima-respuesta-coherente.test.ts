@@ -394,7 +394,7 @@ describe('B. seguimiento (6): el pedido real, sin estado de despacho, con botón
     turno(m, { texto: 'hola' });
     const s = turno(m, { texto });
     expect(s.d['accion']).toBe('seguimiento');
-    expect(cuerpos(s)[0]).toBe(`No encuentro un pedido tuyo de los últimos 3 días por aquí.\n\n${String(RL['textoSeguimiento'])}`);
+    expect(cuerpos(s)[0]).toBe(`Busqué tu pedido entre los de los últimos 3 días y sigue sin aparecer por aquí.\n\n${String(RL['textoSeguimiento'])}`);
     expect(botonesDelPrimero(s)).toEqual(['m|persona', 'm|menu']);
     expect(s.p['aviso']).toBeNull();
     expect(s.p['ruta']).toBe('seguimiento:sin_pedido');
@@ -608,7 +608,7 @@ describe('D. un modelo malicioso o caído: lo que sale al cliente es texto del c
   it('un rechazo sin texto del tenant usa el de siempre', () => {
     const m = mundoCon({ activo: true });
     turno(m, { texto: 'hola' });
-    expect(cuerpos(turno(m, { texto: 'jajaja qué chistoso', extraccion: { respuesta: 'Tu pedido va en camino.' } }))).toEqual(['Eso no lo puedo responder por aquí.']);
+    expect(cuerpos(turno(m, { texto: 'jajaja qué chistoso', extraccion: { respuesta: 'Tu pedido va en camino.' } }))).toEqual(['Eso queda fuera de lo que puedo responder por aquí.']);
   });
 });
 
