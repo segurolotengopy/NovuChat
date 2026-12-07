@@ -206,8 +206,8 @@ describe('4.2 variantes de forma: tildes, errores, singular y plural, registro',
 });
 
 describe('4.3 categoría inexistente', () => {
-  for (const [id, frase, dicho] of [['A14', '¿tienen bicicletas?', /"bicicletas" no figura en nuestro catálogo; estas son las categorías que tenemos/], ['A15', 'venden celulares?', /"celulares" no figura en nuestro catálogo; estas son las categorías que tenemos/]] as const) {
-    it(`${id} «${frase}»: «"X" no figura en nuestro catálogo; estas son las categorías que tenemos» + la lista de categorías y, después, el botón (decisión del 28/11); no deriva a recepción`, () => {
+  for (const [id, frase, dicho] of [['A14', '¿tienen bicicletas?', /Sobre "bicicletas", esto es lo que ofrecemos: estas son las categorías que tenemos/], ['A15', 'venden celulares?', /Sobre "celulares", esto es lo que ofrecemos: estas son las categorías que tenemos/]] as const) {
+    it(`${id} «${frase}»: «Sobre "X", esto es lo que ofrecemos: estas son las categorías que tenemos» + la lista de categorías y, después, el botón (decisión del 28/11); no deriva a recepción`, () => {
       const t = uno(frase);
       cumple(t, electro());
       expect(textoTodo(t)).toMatch(dicho);
@@ -217,10 +217,10 @@ describe('4.3 categoría inexistente', () => {
       expect(t.avisos).toHaveLength(0);
     });
   }
-  it('A16 «bicis y teles»: la lista de los televisores con «"bicis" no figura en nuestro catálogo» en su cuerpo y el botón aparte', () => {
+  it('A16 «bicis y teles»: la lista de los televisores con «Sobre "bicis", esto es lo que ofrecemos» en su cuerpo y el botón aparte', () => {
     const t = uno('bicis y teles');
     cumple(t, electro());
-    expect(textoTodo(t)).toMatch(/"bicis" no figura en nuestro catálogo/);
+    expect(textoTodo(t)).toMatch(/Sobre "bicis", esto es lo que ofrecemos/);
     expect(textoTodo(t)).not.toMatch(NO_TENEMOS);
     primeraPagina(t, 23);
   });
@@ -451,7 +451,7 @@ describe('4.8 decisiones de Andres del 27/11/2026 (negadas)', () => {
     expect(textoTodo(t)).not.toMatch(/No tenemos bicicletas/);
     expect(modeloLlamado(t)).toBe(false);   // F-A: lo decide el código
     expect(t.avisos).toHaveLength(0);
-    expect(textoTodo(t)).toContain('"bicicletas" no figura en nuestro catálogo');
+    expect(textoTodo(t)).toContain('Sobre "bicicletas", esto es lo que ofrecemos');
     expect(botonCatalogo(t)).toBe(true);
     expect(ficha(m)['carrito']).toHaveLength(1);
   });
@@ -482,7 +482,7 @@ describe('4.9 «no figura en nuestro catálogo» (decisión de Andres del 28/11/
   });
   it('«pantallas» (sinónimo de la pieza común) es la categoría Televisores: lista de productos, no «no figura»', () => {
     const t = uno('pantallas');
-    expect(textoTodo(t)).not.toMatch(/no figura/);
+    expect(textoTodo(t)).not.toMatch(/lo que ofrecemos/);
     expect(productosDe(t).length).toBeGreaterThan(0);
   });
 });

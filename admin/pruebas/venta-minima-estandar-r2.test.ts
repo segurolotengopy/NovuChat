@@ -63,7 +63,7 @@ describe('R2: un plato que SÍ está, mal escrito, nunca da «no figura»', () =
       const w = mundo({ flujo });
       di(w, 'hola');
       const t = di(w, 'quiero una orchata');
-      expect(todo(t)).not.toContain('no figura');
+      expect(todo(t)).not.toContain('lo que ofrecemos');
       expect(t.mensajes).toHaveLength(1);
       expect(t.llamadas.extraer).toHaveLength(0);
       expect(t.mensajes[0]!.cuerpo).toContain('¿Te refieres a *Horchata*?');
@@ -74,7 +74,7 @@ describe('R2: un plato que SÍ está, mal escrito, nunca da «no figura»', () =
     const w = mundo();
     di(w, 'hola');
     const t = di(w, 'quiero unos nachoz');
-    expect(todo(t)).not.toContain('no figura');
+    expect(todo(t)).not.toContain('lo que ofrecemos');
     expect(filasDe(t.mensajes[0]!).map((f) => f['id'])).toEqual(['pro:nachos']);
     expect(estadoDe(w)['carrito'] ?? []).toEqual([]);
     const toque = turno(w, mLista('pro:nachos'));
@@ -86,7 +86,7 @@ describe('R2: un plato que SÍ está, mal escrito, nunca da «no figura»', () =
     const w = mundo({ carta: CON_NACHOS_DOBLES });
     di(w, 'hola');
     const t = di(w, 'quiero unos nachoz');
-    expect(todo(t)).not.toContain('no figura');
+    expect(todo(t)).not.toContain('lo que ofrecemos');
     expect(filasDe(t.mensajes[0]!).map((f) => f['id'])).toEqual(['pro:nachos', 'pro:nachos2']);
     expect(t.mensajes[0]!.cuerpo).toContain('¿Cuál de estos quieres?');
     expect(estadoDe(w)['carrito'] ?? []).toEqual([]);
@@ -97,13 +97,13 @@ describe('R2: un plato que SÍ está, mal escrito, nunca da «no figura»', () =
     expect(todo(di(w, 'quiero unos nachos'))).not.toContain('¿Cuál de estos');
     const otro = mundo();
     di(otro, 'hola');
-    expect(todo(di(otro, 'quiero una pizza'))).toContain('"pizza" no figura en nuestra carta');
+    expect(todo(di(otro, 'quiero una pizza'))).toContain('Sobre "pizza", esto es lo que ofrecemos');
   });
   it('con la respuesta por intención activa (producción) lo toma el modelo, como en main: tampoco dice «no figura»', () => {
     const w = mundo({ rl: true });
     w.estado.extraccion = { intencion: 'otro' };
     di(w, 'hola');
-    expect(todo(di(w, 'quiero una orchata'))).not.toContain('no figura');
+    expect(todo(di(w, 'quiero una orchata'))).not.toContain('lo que ofrecemos');
   });
 });
 
@@ -116,7 +116,7 @@ describe('R3: «menú» en un restaurante es la carta, NUNCA «"menú" no figura
           w.estado.extraccion = { intencion: 'carta' };
           di(w, 'hola');
           const t = di(w, frase);
-          expect(todo(t), frase).not.toContain('no figura');
+          expect(todo(t), frase).not.toContain('lo que ofrecemos');
           expect(todo(t), frase).toMatch(/carta/i);
         });
       }
@@ -148,7 +148,7 @@ describe('menores de la compuerta', () => {
     const w = mundo();
     di(w, 'hola');
     const t = di(w, 'productos de limpieza');
-    expect(todo(t)).toContain('"limpieza" no figura en nuestra carta');
+    expect(todo(t)).toContain('Sobre "limpieza", esto es lo que ofrecemos');
     expect(todo(t)).not.toContain('Toca «Ver la carta»');
     const rl = mundo({ rl: true });
     rl.estado.extraccion = { intencion: 'otro' };
@@ -157,7 +157,7 @@ describe('menores de la compuerta', () => {
     for (const frase of ['productos', 'productos de birria', 'productos de la carta', 'los productos de la casa']) {
       const v = mundo();
       di(v, 'hola');
-      expect(todo(di(v, frase)), frase).not.toContain('no figura');
+      expect(todo(di(v, frase)), frase).not.toContain('lo que ofrecemos');
     }
     expect(todo(di(mundo(), 'productos'))).toContain('Toca «Ver la carta»');
   });

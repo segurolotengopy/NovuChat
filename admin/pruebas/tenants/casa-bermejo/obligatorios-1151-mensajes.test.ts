@@ -43,17 +43,17 @@ describe('O1: «no figura» lo arma la pieza común, no Bermejo', () => {
   it('el texto emitido es EXACTAMENTE el de la pieza común', () => {
     const t = fig('¿tienen bicicletas?');
     expect(t).toContain(COMUN['icTextoNoFigura']!(['bicicletas']));
-    expect(t).toContain('"bicicletas" no figura en nuestro catálogo; estas son las categorías que tenemos.');
+    expect(t).toContain('Sobre "bicicletas", esto es lo que ofrecemos: estas son las categorías que tenemos.');
   });
   it('conserva las tildes de lo que escribió el cliente («cámaras»)', () => {
     const t = fig('¿tienen cámaras?');
-    expect(t).toContain('"cámaras" no figura');
+    expect(t).toContain('Sobre "cámaras", esto es lo que ofrecemos');
     expect(t).not.toContain('"camaras"');
   });
   it('NO cita una grosería («putas»): sale «Eso no figura…»', () => {
     const t = fig('¿tienen putas?');
     expect(t).not.toMatch(/putas/i);
-    expect(t).toContain('Eso no figura en nuestro catálogo');
+    expect(t).toContain('Esto es lo que ofrecemos');
   });
   it('tope de elementos citados: nunca más de 3 (los fija la pieza común)', () => {
     const t = fig('¿tienen teles, bicicletas, cámaras, drones y patines?');
@@ -66,15 +66,15 @@ describe('O1: «no figura» lo arma la pieza común, no Bermejo', () => {
     const t = fig('¿tienen pantallas para la compu?');
     expect(t).not.toMatch(/Estos son los productos de Televisores/);
     expect(t).not.toMatch(/TELEVISOR/);   // ni una lista ni una viñeta de televisores
-    expect(t).not.toMatch(/no figura/);   // y tampoco se niega
+    expect(t).not.toMatch(/lo que ofrecemos/);   // y tampoco se niega
   });
   it('«pantallas» a secas SÍ es un televisor (no se niega)', () => {
     const t = fig('¿tienen pantallas?');
     expect(t).toMatch(/Estos son los productos de Televisores/);
-    expect(t).not.toMatch(/no figura/);
+    expect(t).not.toMatch(/lo que ofrecemos/);
   });
   it('«¿tienen menú?» NO produce «"menú" no figura»', () => {
-    const t = fig('¿tienen menú?');    expect(t).not.toMatch(/men[uú]"? no figura/i);
+    const t = fig('¿tienen menú?');    expect(t).not.toMatch(/Sobre "men[uú]"/i);
     expect(t).not.toMatch(/"men/i);
   });
   it('«bicis y teles»: los televisores MÁS el aviso de la pieza común', () => {

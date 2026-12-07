@@ -3,7 +3,7 @@
  *
  *   F1  «productos», «todo», «lista» (solos, o como pregunta por la carta) → la carta, por código (`icIntencion`), sin llamar al modelo. «eso es todo» y «lista para recoger», NO.
  *   F2  Botón «Ver la carta» (cta_url del `catalogoWeb.enlace`) como SEGUNDO mensaje del saludo, UNA vez por conversación (marca `cartaBotonMs`, 24 h). +1 mensaje (0,0113 USD) como máximo por conversación.
- *   F3  Una pieza que no existe («quiero un televisor»): «"televisor" no figura en nuestra carta; estas son las categorías que tenemos.» + la lista de categorías; el botón solo si aún no salió. Nunca «no tenemos X».
+ *   F3  Una pieza que no existe («quiero un televisor»): «Sobre "televisor", esto es lo que ofrecemos: estas son las categorías que tenemos.» + la lista de categorías; el botón solo si aún no salió. Nunca «no tenemos X».
  *   F4  Una categoría pedida («¿qué bebidas tienen?») → la lista interactiva de sus productos (9 filas + «Ver más»), el toque resuelto por código y el toque viejo con una respuesta clara; el texto con viñetas es su respaldo.
  *   F6  El precio visible al cliente: «Bs 116» (no «116 Bs»). El total del cobro y los datos internos no cambian.
  *
@@ -160,13 +160,13 @@ describe('F2: el botón «Ver la carta» sale como segundo mensaje del saludo, U
 
 // ============================================================================================ F3
 describe('F3: una pieza que no existe → «no figura» + las categorías, nunca «no tenemos X»', () => {
-  it('«quiero un televisor»: «"televisor" no figura en nuestra carta; estas son las categorías que tenemos.» con la lista de categorías y, la primera vez, el botón', () => {
+  it('«quiero un televisor»: «Sobre "televisor", esto es lo que ofrecemos: estas son las categorías que tenemos.» con la lista de categorías y, la primera vez, el botón', () => {
     const w = mundo();
     const t = di(w, 'quiero un televisor');
     sinModelo(t);
     expect(t.mensajes).toHaveLength(2);
     expect(esLista(t.mensajes[0]!)).toBe(true);
-    expect(t.mensajes[0]!.cuerpo).toBe('"televisor" no figura en nuestra carta; estas son las categorías que tenemos.');
+    expect(t.mensajes[0]!.cuerpo).toBe('Sobre "televisor", esto es lo que ofrecemos: estas son las categorías que tenemos.');
     expect(filasDe(t.mensajes[0]!).map((f) => f['id'])).toEqual(['cat:entradas', 'cat:birria', 'cat:platos-fuertes', 'cat:bebidas', 'cat:promociones', 'cat:extras']);
     expect(conBotonDeLaCarta(t)).toHaveLength(1);
     expect(textos(t)).not.toMatch(/no tenemos|no encuentro/i);
@@ -182,7 +182,7 @@ describe('F3: una pieza que no existe → «no figura» + las categorías, nunca
   it('sin enlace, la misma respuesta sin botón (un solo mensaje)', () => {
     const t = di(mundo({ enlace: null }), 'quiero un televisor');
     expect(t.mensajes).toHaveLength(1);
-    expect(t.mensajes[0]!.cuerpo).toContain('"televisor" no figura en nuestra carta');
+    expect(t.mensajes[0]!.cuerpo).toContain('Sobre "televisor", esto es lo que ofrecemos');
   });
   it('por el camino del modelo (con un pedido en marcha) dice lo mismo: el producto que extrajo y no está en la carta no figura', () => {
     const w = mundo();
@@ -191,24 +191,24 @@ describe('F3: una pieza que no existe → «no figura» + las categorías, nunca
     w.estado.extraccion = { lineas: [{ producto: 'pizza hawaiana', cantidad: 1, forma: '', detalle: '' }], entrega: 'recojo', direccion: '', referencia: '', nombre: '', quiereHablar: false };
     const t = di(w, 'una pizza hawaiana');
     expect(t.llamadas.extraer).toHaveLength(1);
-    expect(t.mensajes[0]!.cuerpo).toBe('"pizza hawaiana" no figura en nuestra carta; estas son las categorías que tenemos.');
+    expect(t.mensajes[0]!.cuerpo).toBe('Sobre "pizza hawaiana", esto es lo que ofrecemos: estas son las categorías que tenemos.');
     expect(esLista(t.mensajes[0]!)).toBe(true);
     expect(textos(t)).not.toMatch(/no tenemos/i);
   });
   it('NEGATIVO: lo que sí está en la carta, una ayuda o lo que el negocio excluye NO se dice que «no figura»', () => {
     for (const frase of ['quiero un taco', 'quiero una horchata', 'quiero unos nachos', 'quiero una ayuda', 'quiero un pedido', 'quiero un descuento', 'quiero algo']) {
       const t = di(mundo(), frase);
-      expect(textos(t), frase).not.toContain('no figura');
+      expect(textos(t), frase).not.toContain('lo que ofrecemos');
     }
   });
   it('NEGATIVO: lo que el negocio EXCLUYE a propósito (palabras o áreas excluidas) no se dice que «no figura»: conserva su camino de siempre', () => {
     const config = { areasExcluidas: 'cocteleria,cervezas', palabrasExcluidas: 'helado,cerveza,michelada' };
-    for (const frase of ['quiero un helado', 'quiero una cerveza', '¿tienen helados?']) expect(textos(di(mundo({ config }), frase)), frase).not.toContain('no figura');
+    for (const frase of ['quiero un helado', 'quiero una cerveza', '¿tienen helados?']) expect(textos(di(mundo({ config }), frase)), frase).not.toContain('lo que ofrecemos');
     // POSITIVO del mismo mundo: lo que no está excluido ni en la carta sí figura como ausente.
-    expect(textos(di(mundo({ config }), 'quiero un televisor'))).toContain('no figura');
+    expect(textos(di(mundo({ config }), 'quiero un televisor'))).toContain('lo que ofrecemos');
   });
   it('NEGATIVO: «¿tienen tacos?» (hay Tacos de Birria) no dice «no figura»; «¿tienen delivery?» tampoco (es un servicio)', () => {
-    for (const frase of ['¿tienen tacos?', '¿tienen delivery?', '¿tienen mesas?', '¿tienen reservas?']) expect(textos(di(mundo(), frase)), frase).not.toContain('no figura');
+    for (const frase of ['¿tienen tacos?', '¿tienen delivery?', '¿tienen mesas?', '¿tienen reservas?']) expect(textos(di(mundo(), frase)), frase).not.toContain('lo que ofrecemos');
   });
 });
 

@@ -121,7 +121,7 @@ describe('NEGADO: lo que el código no reconoce como elegir modo sigue derivando
     hablar(m, ANA, mTexto('recojo en tienda'));
     const t = hablar(m, ANA, mTexto('¿tienen la mochila negra?'));
     expect(t.avisos.length).toBe(0);
-    expect(t.mensajes.map((e) => e.cuerpo).join(' ')).toMatch(/no figura/);
+    expect(t.mensajes.map((e) => e.cuerpo).join(' ')).toMatch(/lo que ofrecemos/);
   });
   it('«Vale» y «Mariana» sí son un nombre de una palabra cuando el asistente lo pidió y el modelo los devuelve', () => {
     for (const nombre of ['Vale', 'Mariana']) {

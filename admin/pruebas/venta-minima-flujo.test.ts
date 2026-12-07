@@ -2121,9 +2121,9 @@ describe('pedido', () => {
     expect(seis).toContain('Bs 126');
   });
 
-  it('un producto que no está en la carta → «"X" no figura en nuestra carta; estas son las categorías que tenemos» (nunca «no tenemos X»), o la sugerencia si hay algo parecido; sin total ni aviso', () => {
+  it('un producto que no está en la carta → «Sobre "X", esto es lo que ofrecemos: estas son las categorías que tenemos» (nunca «no tenemos X»), o la sugerencia si hay algo parecido; sin total ni aviso', () => {
     const t = resumenDe([ln('pizza hawaiana', 1)]);
-    expect(cuerpos(t).join('\n')).toMatch(/"pizza hawaiana" no figura en nuestra carta; estas son las categorías que tenemos\./);
+    expect(cuerpos(t).join('\n')).toMatch(/Sobre "pizza hawaiana", esto es lo que ofrecemos: estas son las categorías que tenemos\./);
     expect(cuerpos(t).join('\n')).not.toMatch(/no tenemos|No encuentro/i);
     expect(cuerpos(t).join('\n')).not.toMatch(/Total/);
     expect(t.avisos).toHaveLength(0);
