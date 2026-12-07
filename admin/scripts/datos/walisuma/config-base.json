@@ -364,15 +364,21 @@
       "piezas": ["individuales-tacana", "posavasos-tacana"]
     },
     {
+      "id": "individuales-tacana-mesa-servida",
+      "tipo": "piezas",
+      "palabras": { "todas": ["lugar", "puesto", "plato"], "alguna": ["cubierto", "servilleta", "comedor", "madera"], "excluye": ["aguayo", "camino", "corredor", "postre", "sopa", "restaurante"] },
+      "piezas": ["individuales-tacana", "posavasos-tacana"]
+    },
+    {
       "id": "corredor-de-mesa",
       "tipo": "piezas",
-      "palabras": { "todas": [["camino", "corredor"], ["tejido", "borla", "fleco", "telar", "aguayo"]], "alguna": ["andino", "andina", "aguayo", "borla", "oliva", "bordo", "iconografia", "rustica"], "excluye": ["individual"] },
+      "palabras": { "todas": [["camino", "corredor"], ["tejido", "borla", "fleco", "telar", "aguayo", "madera", "rustica", "rustico"]], "alguna": ["andino", "andina", "aguayo", "borla", "oliva", "bordo", "iconografia", "rustica"], "excluye": ["individual", "paisaje", "montana", "bosque", "tierra", "sendero"] },
       "piezas": ["corredor-de-mesa", "individuales-de-aguayo"]
     },
     {
       "id": "linea-gamma",
       "tipo": "piezas",
-      "palabras": { "todas": ["gamuzado", ["bolso", "laptop", "mochila"]], "alguna": ["tren", "estacion", "azul", "rojo", "gamma", "mujer"], "excluye": [] },
+      "palabras": { "todas": [["gamuzado", "gamuza", "tren", "estacion"], ["bolso", "laptop", "mochila"]], "alguna": ["tren", "estacion", "azul", "rojo", "gamma", "mujer"], "excluye": [] },
       "piezas": ["laptop-gamma", "bolso-gamma", "estuche-gamma"]
     },
     {
@@ -384,13 +390,13 @@
     {
       "id": "sunrise-makeup-pouch",
       "tipo": "piezas",
-      "palabras": { "todas": [["neceser", "estuche", "pouch", "sunrise"]], "alguna": ["soles", "calado", "sunrise"], "excluye": ["cierre", "brocha", "afeitar", "marmol"] },
+      "palabras": { "todas": [["neceser", "estuche", "pouch", "sunrise"]], "alguna": ["soles", "calado", "sunrise"], "excluye": ["brocha", "afeitar", "marmol"] },
       "piezas": ["sunrise-makeup-pouch"]
     },
     {
       "id": "porta-tarjetas",
       "tipo": "piezas",
-      "palabras": { "todas": ["porta", "tarjeta"], "alguna": ["cuero", "lagarto", "vacuno", "diagonal", "negro", "marron", "caramelo"], "excluye": ["clasico", "tipo", "iguana", "paiche"] },
+      "palabras": { "todas": [["tarjeta", "tarjetero"], ["porta", "tarjetero"]], "alguna": ["cuero", "lagarto", "vacuno", "diagonal", "negro", "marron", "caramelo"], "excluye": ["clasico", "tipo", "iguana", "paiche"] },
       "piezas": ["porta-tarjetas-clasico-negro", "porta-tarjetas-clasico-marron", "porta-tarjetas-clasico-caramelo", "porta-tarjetas-tipo-vi-lagarto", "porta-tarjetas-tipo-vi-iguana", "porta-tarjetas-tipo-vi-paiche"]
     },
     {

@@ -187,6 +187,29 @@ describe('lo escrito en la imagen manda sobre la escena (revisión, ronda 1)', (
   it('«individuales de telas beige» (plural corto) también da la escena', () => {
     expect(cuerpo(turno(imagen({ descripcion: 'Mesa con individuales de telas beige y platos blancos' })).t)).toMatch(/Individuales Tacana/);
   });
+  it('las SEIS descripciones reales que fallaron en la batería del 07/12/2026 dan su escena', () => {
+    const casos: [string, RegExp][] = [
+      ['Mesa de madera oscura con cuatro lugares puestos con platos blancos, cubiertos y servilletas', /Individuales Tacana/],
+      ['camino de mesa andino sobre mesa de madera rústica', /Corredor de mesa/],
+      ['Mujer en estación de tren con bolso rojo', /Laptop Gamma/],
+      ['Neceser de cuero marrón con cierre y soles calados sobre superficie de piedra', /Sunrise makeup pouch/],
+      ['tres tarjeteros de cuero texturizado sobre una mesa de madera rústica', /Porta tarjetas clásico negro/],
+      ['Tres tarjeteros de cuero texturizado en colores marrón, negro y tostado sobre superficie de mármol', /Porta tarjetas clásico negro/],
+    ];
+    for (const [d, esperado] of casos) expect(cuerpo(turno(imagen({ descripcion: d })).t), d).toMatch(esperado);
+  });
+  it('NEGADO: las palabras nuevas no abren las escenas a otras fotos (07/12/2026)', () => {
+    const casos: [string, RegExp][] = [
+      ['Camino de tierra en un paisaje andino con montañas', /Corredor de mesa/],
+      ['Camino rústico de madera en un bosque andino', /Corredor de mesa/],
+      ['Tren antiguo detenido en una estación de montaña', /Laptop Gamma|Bolso Gamma/],
+      ['Mesa de restaurante con lugares puestos, platos y copas', /Individuales Tacana/],
+      ['Plato de sopa servido en una mesa de madera', /Individuales Tacana/],
+      ['Neceser de cuero con cierre sobre mármol junto a una brocha de afeitar', /Sunrise/],
+      ['Tarjeta de cumpleaños sobre una mesa', /Porta tarjetas/],
+    ];
+    for (const [d, noDebe] of casos) expect(cuerpo(turno(imagen({ descripcion: d })).t), d).not.toMatch(noDebe);
+  });
   it('NEGADO: «aguayo» sigue excluido de la escena de los individuales Tacana', () => {
     expect(cuerpo(turno(imagen({ descripcion: 'individuales de aguayo de tela con flecos sobre una mesa' })).t)).not.toMatch(/Individuales Tacana|Posavasos Tacana/);
   });
@@ -214,9 +237,9 @@ describe('integridad del dato de escenas', () => {
 
 describe('el dato y el prompt', () => {
   const datos = JSON.parse(readFileSync(new URL('admin/scripts/datos/walisuma/config-base.json', RAIZ), 'utf8')) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-  it('las escenas son 11, de los tres tipos, y no llevan precio, teléfono ni enlace', () => {
+  it('las escenas son 12, de los tres tipos, y no llevan precio, teléfono ni enlace', () => {
     const e = datos['escenasDeCampana'] as { id: string; tipo: string }[];
-    expect(e).toHaveLength(11);
+    expect(e).toHaveLength(12);
     expect(new Set(e.map((x) => x.tipo))).toEqual(new Set(['piezas', 'a_recepcion', 'empaque']));
     expect(JSON.stringify(e)).not.toMatch(/\bBs\b|precio|https?:|wa\.me|\d{6,}/i);
   });
