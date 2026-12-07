@@ -14,7 +14,7 @@ Un flujo versionado puede llevar cambios que todavía no se publicaron. Si la mu
 
 ## Prohibido en un PR de mudanza
 
-- **Cualquier escritura en n8n**: `scripts/publicar-flujo.sh --aplicar` (y `--crear`, `--encender`), `flujo-de-prueba.mjs`, `scripts/preparar-import.sh` contra n8n, una importación o un Publish. La única lectura permitida es el modo seco de `./scripts/estado-de-versiones.sh` (paso 6), que llama a esos scripts sin aplicar nada.
+- **Cualquier escritura en n8n**: `scripts/publicar-flujo.sh --aplicar` (y `--crear`, `--encender`), `flujo-de-prueba.mjs`, `scripts/preparar-import.sh` contra n8n, una importación o un Publish. La única lectura permitida es el modo seco de `./scripts/estado-de-versiones.sh` (paso 6), que llama a esos scripts sin aplicar nada. También es de solo lectura `scripts/publicar-flujo.sh --ubicar` (halla el id del flujo vivo por su nombre exacto; solo escribe un `.env` local con `--aplicar --env-nuevo`).
 - Cualquier cambio en `Flujos/src/`, en la plantilla (`flujo.plantilla.json`) o en los datos del tenant (`admin/scripts/datos/<tenant>/`).
 - Regenerar los JSON con `construir.mjs` sin `--verificar`: si el armado difiere del versionado, la mudanza cambió algo y no es una mudanza.
 - Arreglar de paso un defecto del flujo. Lo que hoy no cumple entra como excepción declarada, no como parche.
