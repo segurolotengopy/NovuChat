@@ -93,6 +93,7 @@ describe('el armador genérico produce los JSON de Agenda mínima, byte por byte
     if (!flujo.nodes.some((n: { name: string }) => n.name === 'WhatsApp Trigger')) { // la variante de prueba: el id de planilla va vacío
       for (const a of flujo.nodes.find((n: { name: string }) => n.name === 'Config base').parameters.assignments.assignments) if (a.name === 'planillaProspectosId') a.value = '';
     }
+    if (flujo.nodes.some((n: { name: string }) => n.name === 'WhatsApp Trigger')) flujo.settings = { ...flujo.settings, errorWorkflow: 'REEMPLAZAR_ID_ERROR_WORKFLOW' }; // M6 (07/12/2026): solo la salida de producción lleva la alerta de envío incierto
     injertarGuardado(flujo, { guardarUrl: 'https://us-east1-novuchat-demo.cloudfunctions.net/guardarMedio' });
     injertarIndicador(flujo, { ancla: { nodo: '¿Extraer?' } }); // el indicador de escritura (21/11/2026), como lo arma el constructor
     injertarRafaga(flujo, { ancla: { nodo: '¿Atención normal?', salida: 0, destino: '¿Bajar medio?' }, fuente: 'Interpretar entrada', consumidor: 'Decidir turno', campos: { texto: 'texto' }, posicion: [2360, 380] }); // la ráfaga (25/11/2026), como la arma el constructor

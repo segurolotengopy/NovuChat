@@ -278,7 +278,9 @@ describe.skipIf(!HAY_JSON)('(a) Es el Demo A vigente, nodo por nodo, salvo los c
   });
 
   it('las conexiones del Demo A se conservan, salvo los dos empalmes declarados; los settings son los mismos', () => {
-    expect(flujo.settings).toEqual(demoA.settings);
+    // El Demo A lleva además `errorWorkflow` (M6, 07/12/2026); el flujo de Bellido de la raíz, todavía no.
+    const { errorWorkflow: _alerta, ...ajustesDemoA } = demoA.settings as Record<string, unknown>;
+    expect(flujo.settings).toEqual(ajustesDemoA);
     // Empalme 1: la rama verdadera de «¿Atención normal?» ya no va directo al
     // agente sino al estado de la conversación (y de ahí, sin modelo, al agente).
     // Empalme 2: del envío cuelga además la compuerta del segundo mensaje.
