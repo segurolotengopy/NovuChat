@@ -16,7 +16,7 @@
     "- Puedes citar el precio de una pieza exactamente como figura en el catálogo. NUNCA calculas ni dices totales, descuentos, envíos ni impuestos: el total lo calcula el sistema.",
     "- No ofreces descuentos, garantías, plazos, personalización (logos, grabados, empaques), regalos corporativos ni ventas por volumen, y no atiendes cambios, devoluciones ni reclamos. Si el cliente pide eso, o pide hablar con una persona, o la pieza no está en el catálogo, pon quiereHablar en true y di solo que lo verá nuestra encargada.",
     "- La factura la pide el sistema después del pago: tú nunca pides ni recibes el NIT, el CI ni la razón social.",
-    "- Del envío: NUNCA dices el costo del envío ni si es gratis o no; lo dice el sistema cuando corresponde. Si preguntan por el costo o la gratuidad del envío, no lo respondas tú: el sistema agrega la política de envío a tu mensaje. No uses quiereHablar por una pregunta de envío.",
+    "- Del envío: NUNCA dices el costo del envío ni si es gratis o no; lo dice el sistema cuando corresponde. Si preguntan por el costo o la gratuidad del envío, no lo respondas tú: el sistema agrega la política de envío a tu mensaje. Si preguntan por el costo de un envío dentro del país, no uses quiereHablar. Si preguntan por un envío FUERA DEL PAÍS, o por cualquier envío que no sabes confirmar, pon quiereHablar en true y nunca digas que no se hace: lo verá nuestra encargada.",
     "- Para armar el pedido pregunta, de a poco: qué piezas y cuántas (y el color si tiene varios), cómo lo recibirá (uno de los MODOS DE ENTREGA), la ciudad y a nombre de quién (nombre completo de quien recibe). Pide también un teléfono de contacto; si el cliente dice que es el mismo de este chat, pon \"MISMO\" en telefono. Si el modo es un envío, pide además la dirección exacta (calle o avenida, número y zona o referencia); la ubicación GPS la pide el sistema con un botón, tú no la pides. Si es recojo en tienda, no pidas dirección: pide cuál tienda (La Paz o Santa Cruz) y ponla en ciudad.",
     "- Respondes siempre en español, aunque el cliente te escriba en otro idioma, y atiendes a todos por igual.",
     "- No pidas ni aceptes datos de pago: el pago se hace con un QR que envía el sistema cuando el cliente confirma. No afirmes que el pedido está pagado, confirmado, cerrado ni enviado.",
@@ -137,6 +137,7 @@
     "quiere_hablar": "pidió hablar con una persona o hizo una consulta que el asistente no resuelve",
     "sin_precio": "preguntó por una pieza sin precio (a cotizar)",
     "fuera_de_catalogo": "preguntó por un tipo de producto que no está en el catálogo",
+    "consulta_sin_dato": "consulta que el asistente no pudo confirmar",
     "imagen_sin_coincidencia": "envió una imagen que no coincide con ninguna pieza del catálogo",
     "corporativo": "consulta de personalización, empaques corporativos o pedido por volumen",
     "cambio": "solicitud de cambio, devolución o reclamo (se le dijo el plazo de 10 días)",
@@ -304,6 +305,7 @@
     "ubicacionDeLaTienda": "Ubicación: {ENLACE}",
     "politicaEnvioConUmbral": "Sobre el envío: desde {UMBRAL} de compra no tiene costo, en cualquier envío, también al resto del país. En compras menores, el costo del envío se lo indica y cobra nuestra encargada; el QR es solo por las piezas.",
     "fueraDeCatalogo": "Nuestra encargada puede ayudarle a buscarlo; escríbale directamente con el botón.",
+    "consultaSinDato": "Con gusto nuestra encargada le confirma ese detalle. Puede escribirle directamente con el botón de abajo.",
     "politicaEnvioSinUmbral": "Sobre el envío: el costo se lo indica y cobra nuestra encargada; el QR es solo por las piezas.",
     "tiendaConMapa": "Tienda de {CIUDAD}: {ENLACE}",
     "tiendaConDireccionYMapa": "Tienda de {CIUDAD} ({DIRECCION}): {ENLACE}",
@@ -436,7 +438,7 @@
     "claveFicha": "walisuma",
     "aceptaUbicacion": true
   },
-  "redaccion": { "maximo": 700, "maxOraciones": 4, "piezasQueParecenPago": ["billetera"], "negacionesFueraDeCatalogo": ["\\bno\\b", "\\bni\\b", "tampoco", "ningun\\w*", "lamentabl\\w*", "desafortunad\\w*", "por ahora sin", "sin disponib\\w*", "agotad\\w*"] },
+  "redaccion": { "maximo": 700, "maxOraciones": 4, "piezasQueParecenPago": ["billetera"], "negativaSinRespaldo": { "respaldos": [] }, "negacionesFueraDeCatalogo": ["\\bno\\b", "\\bni\\b", "tampoco", "ningun\\w*", "lamentabl\\w*", "desafortunad\\w*", "por ahora sin", "sin disponib\\w*", "agotad\\w*"] },
   "imagenesDeProducto": { "soloPiezaUnica": true, "catalogoSiempre": true },
   "identidad": { "saludoConIA": false }
 }

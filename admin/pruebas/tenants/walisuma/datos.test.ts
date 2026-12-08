@@ -149,8 +149,9 @@ const SRC_CODIGO = sinComentarios(SRC);
 const SRC_USO = `${SRC_CODIGO}\n${CODIGO_DE_MODULOS}`;
 const FRASES = DATOS['frases'] as Record<string, string>;
 // `fueraDeCatalogo` (reclamo de Silvana, 04/12/2026) es una frase NUEVA: no estaba en el código congelado; su prueba es `reclamo-silvana.test.ts`. Las demás vienen del código de ANTES.
+// `consultaSinDato` (negativa sin respaldo, 08/12/2026) también es NUEVA: su prueba es `reclamo-envio-exterior.test.ts`.
 // `fotoExactaUnaPieza`, `fotoExactaVarias` y `fotoExactaSugerencia` (foto exacta, 07/12/2026) también son NUEVAS: su prueba es `foto-exacta.test.ts`.
-const FRASES_NUEVAS = ['fueraDeCatalogo', 'fotoExactaUnaPieza', 'fotoExactaVarias', 'fotoExactaSugerencia'];
+const FRASES_NUEVAS = ['fueraDeCatalogo', 'fotoExactaUnaPieza', 'fotoExactaVarias', 'fotoExactaSugerencia', 'consultaSinDato'];
 const FRASES_DE_ANTES = Object.fromEntries(Object.entries(FRASES).filter(([k]) => !FRASES_NUEVAS.includes(k)));
 const MARCADOR = /\{[A-Z][A-Z0-9_]*\}/g;
 /** Cómo se ve un trozo de plantilla dentro de una cadena de comillas simples del código: barra, comilla y salto de línea, escapados. */
