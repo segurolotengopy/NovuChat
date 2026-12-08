@@ -20,8 +20,10 @@ const BIL = [{ id: 'billetera-cuero', cantidad: 1 }];
 const guion = GUIONES.find((g) => g.nombre === 'qr-abierto-pide-envio')!;
 const turnoDe = (g: ReturnType<typeof correrGuion>, n: number): J => g.turnos[n - 1] as unknown as J;
 const prompt = (t: J): string => ((t['modelo'] as J[])[0] as J)['systemInstruction']['parts'][0]['text'] as string;
+/** (08/12/2026, negativa sin respaldo) la instrucción del envío fuera del país reemplaza a «No uses quiereHablar por una pregunta de envío.»; aquí se devuelve a su forma de antes. */
+const ENVIO_AHORA = 'Si preguntan por el costo de un envío dentro del país, no uses quiereHablar. Si preguntan por un envío FUERA DEL PAÍS, o por cualquier envío que no sabes confirmar, pon quiereHablar en true y nunca digas que no se hace: lo verá nuestra encargada.';
 /** El campo `productoBuscado` (reclamo de Silvana, ronda 2) suma al prompt de AHORA dos trozos: el campo del JSON de salida y su regla. Quitados, el prompt es el de siempre. */
-const sinProductoBuscado = (t: string): string => t.replace(', "productoBuscado": ""', '').replace(/\n- "productoBuscado" es de uso interno[^\n]*/, '').replace('ofreces con gusto las piezas del catálogo más cercanas y preguntas qué busca, sin decir que no lo tienen', 'lo dices con honestidad y preguntas qué busca');
+const sinProductoBuscado = (t: string): string => t.replace(ENVIO_AHORA, 'No uses quiereHablar por una pregunta de envío.').replace(', "productoBuscado": ""', '').replace(/\n- "productoBuscado" es de uso interno[^\n]*/, '').replace('ofreces con gusto las piezas del catálogo más cercanas y preguntas qué busca, sin decir que no lo tienen', 'lo dices con honestidad y preguntas qué busca');
 
 describe('1 · los datos del comercio: la frase y la instrucción son DATO, no código común', () => {
   it('la frase fija y la instrucción del prompt viven en «textos» de `config-base.json`', () => {

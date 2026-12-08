@@ -130,7 +130,7 @@ describe('7a · 4 · el dato `redaccion` se valida y falla en voz alta', () => {
   const con = (r: unknown): Record<string, string> => baseCon((d) => { d['redaccion'] = r; });
   const BUENO = { maximo: 700, maxOraciones: 4, piezasQueParecenPago: ['billetera'] };
   it('el dato de Walisuma es 700 caracteres, 4 oraciones y la palabra «billetera»', () => {
-    expect(DATOS['redaccion']).toEqual({ ...BUENO, negacionesFueraDeCatalogo: expect.any(Array) });
+    expect(DATOS['redaccion']).toEqual({ ...BUENO, negacionesFueraDeCatalogo: expect.any(Array), negativaSinRespaldo: { respaldos: [] } });
     const r = leer(baseCon());
     expect([r.maximo, r.maxOraciones]).toEqual([700, 4]);
     expect(r.piezas).not.toBeNull();

@@ -192,7 +192,18 @@ function vdResolverModelo(c) {
     texto = (conAnticipo ? vdTextoFijo('cobroSigueAbierto') + ' ' : '') + textoFuera + '\n\n' + vdFrase('fueraDeCatalogo');
     textoMemoria = textoFuera;
   }
-  return Object.assign(base, fuera ? { recepcion: true, aviso: vdAvisoConsulta(c, 'fuera_de_catalogo') } : {}, textoMemoria === undefined ? {} : { textoMemoria: textoMemoria }, { tipo: 'modelo', texto: texto, sinRedaccion: sinRedaccion, resumen: cambio && lineas.length ? vcResumen(lineas) : '', politicaEnvio: politica ? VD_ENVIO.textoPoliticaEnvio(pvUmbralBs(c.base)) : '', ubicacionTiendas: tdPreguntaUbicacion(fvNorm(p.textoCliente)) ? VD_TIENDAS.textoUbicacion(c.base, p.textoCliente, f.entrega.ciudad) : '', notaFactura: p.notaFactura === 'pedir' || p.notaFactura === 'al_confirmar' ? p.notaFactura : '' });
+  // Una negativa sin respaldo en los datos (p. ej. «no realizamos envíos a …») no se dice: se quita la oración y el turno deriva a recepción en el MISMO mensaje (0 mensajes agregados), con UN aviso (motivo `consulta_sin_dato`). La memoria guarda el texto SIN la frase.
+  let sinDato = false;
+  if (!fuera) {
+    const conAnticipo = textoMemoria !== undefined;
+    const neg = vdNegativaSinRespaldo(conAnticipo ? textoMemoria : texto, p.textoCliente);
+    if (neg.hay) {
+      sinDato = true;
+      texto = (conAnticipo ? vdTextoFijo('cobroSigueAbierto') + ' ' : '') + (neg.resto === '' ? '' : neg.resto + '\n\n') + vdFrase('consultaSinDato');
+      textoMemoria = neg.resto;
+    }
+  }
+  return Object.assign(base, fuera ? { recepcion: true, aviso: vdAvisoConsulta(c, 'fuera_de_catalogo') } : sinDato ? { recepcion: true, aviso: vdAvisoConsulta(c, 'consulta_sin_dato') } : {}, textoMemoria === undefined ? {} : { textoMemoria: textoMemoria }, { tipo: 'modelo', texto: texto, sinRedaccion: sinRedaccion, resumen: cambio && lineas.length ? vcResumen(lineas) : '', politicaEnvio: politica ? VD_ENVIO.textoPoliticaEnvio(pvUmbralBs(c.base)) : '', ubicacionTiendas: tdPreguntaUbicacion(fvNorm(p.textoCliente)) ? VD_TIENDAS.textoUbicacion(c.base, p.textoCliente, f.entrega.ciudad) : '', notaFactura: p.notaFactura === 'pedir' || p.notaFactura === 'al_confirmar' ? p.notaFactura : '' });
 }
 // La decisión del turno. `c` viene de `vdContexto()` (+ `modeloResp` y `cancelo`, que completa cada nodo). Devuelve { tipo, ... } con `aviso` (o null) y, cuando cambia la ficha, `patch`.
 function vdResolver(c) {

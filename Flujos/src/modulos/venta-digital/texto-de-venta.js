@@ -97,7 +97,8 @@ function vdProhibidosVoz() {
 // El dato `redaccion` del comercio, validado (sin él, o con una forma rara, error en voz alta):
 //   maximo (entero de 100 a 4096: caracteres de la redacción del modelo), maxOraciones (entero de 1 a 20) y piezasQueParecenPago (palabras del catálogo que el filtro de datos de pago tomaría por una billetera digital).
 //   Opcional: negacionesFueraDeCatalogo (lista de alternativas de expresión regular, sobre texto normalizado, de las oraciones que el turno «fuera de catálogo» no puede decir; ver `vdSinNegacionDeDisponibilidad`).
-// Devuelve { maximo, maxOraciones, piezas, lista, negaciones }: `lista` son las palabras de `piezasQueParecenPago` (las enmascara `cmRedaccionConOpciones`); `piezas` es la misma lista como expresión (banderas `gi`), o null si está vacía.
+//   Opcional: negativaSinRespaldo = { respaldos: [cadenas de expresión regular, sobre texto normalizado, de lo que el comercio SÍ puede negar] } (puede ir vacía). Ausente, la función queda apagada; ver `vdNegativaSinRespaldo`.
+// Devuelve { maximo, maxOraciones, piezas, lista, negaciones, negativa }: `negativa` es null (apagada) o { respaldos: RegExp|null }; `lista` son las palabras de `piezasQueParecenPago` (las enmascara `cmRedaccionConOpciones`); `piezas` es la misma lista como expresión (banderas `gi`), o null si está vacía.
 let VD_REDACCION_CACHE = null;
 function vdRedaccionDelComercio() {
   const d = vdDato('redaccion');
@@ -112,11 +113,17 @@ function vdRedaccionDelComercio() {
     if (!Array.isArray(neg) || neg.length === 0 || neg.some((x) => typeof x !== 'string' || x === '')) throw new Error('«redaccion.negacionesFueraDeCatalogo» debe ser una lista de cadenas no vacías en los datos del comercio');
     try { negaciones = new RegExp(neg.join('|')); } catch (e) { throw new Error('«redaccion.negacionesFueraDeCatalogo» trae una expresión regular inválida en los datos del comercio'); }
   }
+  let negativa = null;
+  if (d.negativaSinRespaldo !== undefined) {
+    const n = d.negativaSinRespaldo;
+    if (n === null || typeof n !== 'object' || Array.isArray(n) || !Array.isArray(n.respaldos) || n.respaldos.some((x) => typeof x !== 'string' || x === '')) throw new Error('«redaccion.negativaSinRespaldo» debe ser un objeto con la lista «respaldos» de cadenas no vacías en los datos del comercio');
+    try { negativa = { respaldos: n.respaldos.length === 0 ? null : new RegExp(n.respaldos.join('|')) }; } catch (e) { throw new Error('«redaccion.negativaSinRespaldo» trae una expresión regular inválida en los datos del comercio'); }
+  }
   const fuente = lista.join('|');
-  if (VD_REDACCION_CACHE && VD_REDACCION_CACHE.fuente === fuente) return { maximo: d.maximo, maxOraciones: d.maxOraciones, piezas: VD_REDACCION_CACHE.re, lista: lista, negaciones: negaciones };
+  if (VD_REDACCION_CACHE && VD_REDACCION_CACHE.fuente === fuente) return { maximo: d.maximo, maxOraciones: d.maxOraciones, piezas: VD_REDACCION_CACHE.re, lista: lista, negaciones: negaciones, negativa: negativa };
   const re = lista.length === 0 ? null : new RegExp('(?:' + fuente + ')s?(?! (?:digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)\\b)', 'gi');
   VD_REDACCION_CACHE = { fuente: fuente, re: re };
-  return { maximo: d.maximo, maxOraciones: d.maxOraciones, piezas: re, lista: lista, negaciones: negaciones };
+  return { maximo: d.maximo, maxOraciones: d.maxOraciones, piezas: re, lista: lista, negaciones: negaciones, negativa: negativa };
 }
 
 // El turno «fuera de catálogo» responde EN POSITIVO: quita del texto del modelo las oraciones que niegan la disponibilidad (dato opcional `redaccion.negacionesFueraDeCatalogo`, sobre el texto normalizado).
@@ -126,6 +133,15 @@ function vdSinNegacionDeDisponibilidad(texto) {
   const t = typeof texto === 'string' ? texto : '';
   if (r.negaciones === null) return t;
   return cmOraciones(t).filter((o) => !r.negaciones.test(fvNorm(o))).join(' ').trim();
+}
+
+// Una negativa del modelo sin respaldo en los datos («no hacemos envíos al exterior») NO se dice: se quita y el turno deriva a recepción (dato opcional `redaccion.negativaSinRespaldo`; pieza común `ctNegativaSinRespaldo`).
+// Sin el dato, la función está apagada: { hay: false, resto: texto }.
+function vdNegativaSinRespaldo(texto, consulta) {
+  const r = vdRedaccionDelComercio();
+  const t = typeof texto === 'string' ? texto : '';
+  if (r.negativa === null) return { hay: false, resto: t };
+  return ctNegativaSinRespaldo(t, { norm: fvNorm, oraciones: cmOraciones, respaldos: r.negativa.respaldos, consulta: typeof consulta === 'string' ? consulta : '' });
 }
 
 // El filtro de la redacción del modelo: las reglas de montos, exclamaciones, costo del envío, promesas en usted y emojis son del complemento común `filtro-redaccion-opciones.js` (`cmRedaccionConOpciones`),
