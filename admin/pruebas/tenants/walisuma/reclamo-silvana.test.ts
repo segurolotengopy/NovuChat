@@ -235,7 +235,8 @@ describe('(c) un producto que el catálogo no tiene pasa con recepción, en el m
 });
 
 describe('(d) las fotos de campaña conservan su plan', () => {
-  const imagen = (descripcion: string) => hablar(crear({ panel: panel(), medio: { clasificacion: { categoria: 'foto', texto: '', titular_principal: '', descripcion } } as never }), ANA, mImagen({ caption: 'es de ustedes?' }));
+  // Con el enlace del catálogo y `imagenesDeProducto.soloPiezaUnica` (foto exacta, 07/12/2026) una escena de VARIAS piezas va al catálogo (`foto-exacta.test.ts`); aquí se prueba la resolución de la escena, sin el enlace.
+  const imagen = (descripcion: string) => hablar(crear({ panel: panel({ catalogoWeb: { activo: false, derivar: false } }), medio: { clasificacion: { categoria: 'foto', texto: '', titular_principal: '', descripcion } } as never }), ANA, mImagen({ caption: 'es de ustedes?' }));
   it('una escena con piezas sigue siendo imagen_piezas, sin botón de recepción ni aviso', () => {
     const t = imagen('mesa con individuales tejidos beige con flecos y platos blancos');
     expect(plan(t)).toBe('imagen_piezas');

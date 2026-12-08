@@ -49,6 +49,8 @@ export { confirmarPedidoExterno } from './modulos/pedidos/confirmarExterno.js';
 export { anularPedidoExterno } from './modulos/pedidos/anularExterno.js';
 // Avisos al cliente por WhatsApp (agotado y anulación), con el botón del operador; encolan un texto del autor `sistema` (Core).
 export { avisarAgotadoAlCliente, avisarAnulacionAlCliente } from './modulos/pedidos/avisosAlCliente.js';
+// Foto exacta (Andres, 07/12/2026): compara la foto del cliente con las de referencia del comercio.
+export { compararFotoDeReferencia } from './modulos/pedidos/fotoDeReferencia.js';
 // CATÁLOGO WEB PROPIO. Tres endpoints públicos y una función de configuración;
 // el porqué de cada uno está en `catalogoWeb.ts`. Se exportan desde acá, como
 // todo lo demás, para que exista un solo inventario de lo que se despliega.

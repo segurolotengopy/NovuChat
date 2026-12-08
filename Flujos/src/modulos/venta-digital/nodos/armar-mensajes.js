@@ -111,7 +111,14 @@ if (puerta.ruta === 'sigue') {
   } else if (tipoDePlan === 'imagen_piezas') {
     // La imagen de una pieza o de un anuncio, cruzada POR CÓDIGO con el catálogo: sale el nombre y el precio del CATÁLOGO; nada de lo leído en la imagen llega al cliente.
     const piezas = (Array.isArray(d.piezas) ? d.piezas : []).map((id) => c.vendibles.find((x) => x.id === id)).filter((v) => !!v);
-    if (piezas.length === 1) {
+    if (d.exacta === true && piezas.length > 0) {
+      // LA FOTO EXACTA (07/12/2026): la misma foto de una campaña o del catálogo; nombre, descripción y precio salen del CATÁLOGO por código (la descripción sin el código interno «Cód. …» del final). Una sugerencia que la acompaña va en el MISMO mensaje.
+      const sugerida = typeof d.sugerencia === 'string' && d.sugerencia !== '' ? c.vendibles.find((x) => x.id === d.sugerencia) : null;
+      const cuerpoExacta = piezas.length === 1
+        ? vdFrase('fotoExactaUnaPieza', { NOMBRE: piezas[0].nombre, DESCRIPCION: String(piezas[0].descripcion || '').replace(/\s*C[óo]d\.\s*\S+\.?\s*$/, '').trim(), PRECIO: vcMonto(piezas[0].precioCentavos) })
+        : vdFrase('fotoExactaVarias', { PIEZAS: piezas.map((v) => '• ' + v.nombre + ': ' + vcMonto(v.precioCentavos)).join('\n') });
+      msgs = [texto(conSaludo(sugerida ? cuerpoExacta + '\n\n' + vdFrase('fotoExactaSugerencia', { NOMBRE: sugerida.nombre, PRECIO: vcMonto(sugerida.precioCentavos) }) : cuerpoExacta))];
+    } else if (piezas.length === 1) {
       msgs = [texto(conSaludo(vdFrase('unaPiezaConPrecio', { NOMBRE: piezas[0].nombre, PRECIO: vcMonto(piezas[0].precioCentavos) })))];
     } else if (piezas.length > 1) {
       msgs = [texto(conSaludo(vdFrase('piezasConPrecio', { INTRO: vdTextoFijo('imagenPiezas'), PIEZAS: piezas.map((v) => '• ' + v.nombre + ': ' + vcMonto(v.precioCentavos)).join('\n') })))];
@@ -271,7 +278,10 @@ if (puerta.ruta === 'sigue') {
   const enlaceCat = cwEnlaceCatalogo(c.panel);
   const enCurso = (Array.isArray(fichaAntes.carrito) && fichaAntes.carrito.length > 0) || fichaAntes.qrHastaMs > ahora;
   const ocasion = saluda || tipoDePlan === 'anuncio' || tipoDePlan === 'anuncio_meta' || tipoDePlan === 'imagen_piezas' || (tipoDePlan === 'modelo' && Array.isArray(nuevos.mostrados) && nuevos.mostrados.length > 0);
-  if (enlaceCat !== '' && !enCurso && fichaAntes.catalogoOfrecido !== true && ocasion && msgs.length === 1 && cwConBotonCatalogoConOpciones(msgs[0], enlaceCat, vdOpciones('botonDelCatalogo'))) nuevos.catalogoOfrecido = true;
+  // Foto exacta, o dato `imagenesDeProducto.catalogoSiempre`: con una imagen de producto el botón sale aunque el catálogo ya se haya ofrecido (sigue sin salir con un pedido en curso ni con más de un mensaje).
+  const baseImg = typeof base.imagenesDeProducto === 'string' && base.imagenesDeProducto !== '' ? vdDato('imagenesDeProducto') : {};
+  const catalogoSiempre = (d.exacta === true || baseImg.catalogoSiempre === true) && tipoDePlan === 'imagen_piezas';
+  if (enlaceCat !== '' && !enCurso && (fichaAntes.catalogoOfrecido !== true || catalogoSiempre) && ocasion && msgs.length === 1 && cwConBotonCatalogoConOpciones(msgs[0], enlaceCat, vdOpciones('botonDelCatalogo'))) nuevos.catalogoOfrecido = true;
 }
 
 // La ficha: se escribe siempre (también cuando no sale nada), una vez por turno, y solo la de ESTE teléfono.

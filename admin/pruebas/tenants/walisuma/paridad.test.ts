@@ -29,7 +29,7 @@ const clonar = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 // ------------------------------------------------------------------------------------------------ lo que la Etapa 2 declara que cambia en los bytes
 /** Los datos del comercio que salieron del código a «Config base» (Etapa 2, 30/11/2026), las claves `opcionesComunes` (Etapa 3a) y `frases` (Etapa 3b), 01/12/2026, y `ficha` (Etapa 6, 02/12/2026: la clave de la ficha y el pin de ubicación, que salen del código) y `redaccion` (Etapa 7a, 03/12/2026: tope, oraciones y piezas que parecen pago de la redacción del modelo), en el orden del manifiesto. */
-const CLAVES_DE_LA_ETAPA = ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'marcaParaNegacion', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases', 'tiendas', 'codigosDelPedido', 'piezasDelPedidoNuevo', 'unidadesCorporativas', 'ficha', 'redaccion', 'escenasDeCampana', 'identidad'];
+const CLAVES_DE_LA_ETAPA = ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'marcaParaNegacion', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases', 'tiendas', 'codigosDelPedido', 'piezasDelPedidoNuevo', 'unidadesCorporativas', 'ficha', 'redaccion', 'escenasDeCampana', 'imagenesDeProducto', 'identidad'];
 /** Los nodos cuyo CÓDIGO cambia: los que llevan pegada la librería `wl.js` (que ya no trae los datos). Ningún otro nodo ni ninguna otra propiedad cambia. */
 const NODOS_CON_CODIGO_DECLARADO = ['Carga de entrada', 'Config del negocio', 'Normalizar entrada', 'Puerta del turno', 'Armar mensajes', 'Resumen del turno', 'Decidir turno', 'Interpretar lectura', 'Armar avisos'];
 const DATOS_DE_LA_ETAPA = JSON.parse(readFileSync(new URL('../../../scripts/datos/walisuma/config-base.json', import.meta.url), 'utf8')) as Record<string, unknown>;
@@ -49,7 +49,20 @@ function soloSumaLaNotaDeCampana(antes: string, ahora: string): boolean {
   return ahora.length > antes.length && ahora.startsWith(antes) && NOTA_DE_CAMPANA.test(ahora.slice(antes.length));
 }
 /** Las diferencias de bytes entre la copia congelada y un flujo AHORA que NO son las declaradas por la etapa. Vacío = el AHORA difiere solo en lo declarado. */
-function diferenciasConLaCopia(ahora: Flujo): string[] {
+/**
+ * Foto exacta (07/12/2026): el ÚNICO nodo nuevo del flujo es «Comparar con fotos de referencia» y su única conexión es ser el primer destino de «¿Es un documento?» (salida 1). Se declara aquí y se quita para
+ * comparar el resto byte a byte; su forma exacta (HTTP, token de ingesta, salida y error sin conectar, posición) la prueba `foto-exacta-flujo.test.ts`.
+ */
+const NODO_DE_FOTO_EXACTA = 'Comparar con fotos de referencia';
+function sinLaFotoExacta(flujo: Flujo): Flujo {
+  const x = clonar(flujo) as unknown as { nodes: J[]; connections: Record<string, { main: J[][] }> };
+  x.nodes = x.nodes.filter((n) => n['name'] !== NODO_DE_FOTO_EXACTA);
+  const salida = x.connections['¿Es un documento?']?.main?.[1];
+  if (salida && salida[0]?.['node'] === NODO_DE_FOTO_EXACTA) salida.shift();
+  return x as unknown as Flujo;
+}
+function diferenciasConLaCopia(ahoraConFoto: Flujo): string[] {
+  const ahora = sinLaFotoExacta(ahoraConFoto);
   const antes = JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo;
   const d: string[] = [];
   const { nodes: nA, ...restoA } = antes as unknown as { nodes: J[] } & J;
