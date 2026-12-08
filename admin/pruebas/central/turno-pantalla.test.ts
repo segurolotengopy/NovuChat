@@ -38,7 +38,7 @@ const OTRA = 'uidDeOtraPersonaAbCdEfGhIjKlM';
 const CAPA: CapaTurno = { tomar: async () => ({}), devolver: async () => ({}), enviar: async () => ({}), retomar: async () => ({}) };
 
 /** BarraTurno tal como la arma el Detalle: la situación y las acciones salen de la lógica. */
-function barra(o: { turno?: unknown; rol: string | null; propietario?: boolean; activo?: boolean; intervenir?: boolean; ventanaAbierta?: boolean }): string {
+function barra(o: { turno?: unknown; rol: string | null; propietario?: boolean; activo?: boolean; intervenir?: boolean; ventanaAbierta?: boolean; nombres?: ReadonlyMap<string, string> }): string {
   const turno = turnoDeDocumento(o.turno);
   const propietario = o.propietario ?? false;
   const situacion = situacionDeTurno(turno, YO);
@@ -47,7 +47,7 @@ function barra(o: { turno?: unknown; rol: string | null; propietario?: boolean; 
     esAdmin: o.rol === 'admin' && !propietario, comercioActivo: o.activo ?? true, puedeIntervenir: o.intervenir ?? true, ventanaAbierta: o.ventanaAbierta ?? true,
   });
   return renderToStaticMarkup(createElement(BarraTurno, {
-    tenantId: 'comercio-x', conversacionId: 'wa_59100000047', turno, situacion, acciones, miUid: YO, capa: CAPA,
+    tenantId: 'comercio-x', conversacionId: 'wa_59100000047', turno, situacion, acciones, miUid: YO, nombres: o.nombres ?? new Map(), capa: CAPA,
   }));
 }
 /** El turno como lo ve la pantalla ahora, con el último mensaje del cliente hace 1 h; completa las fechas si el caso no las trae. */
@@ -91,14 +91,32 @@ describe('A. quién responde y los botones', () => {
     expect(h).not.toContain('Responde el asistente');
   });
 
-  it('la tiene otra persona: se ve quién (abreviado); un oper no ve ningún botón y un admin puede devolverla', () => {
-    const oper = barra({ rol: 'oper', turno: AJENO });
-    expect(oper).toContain(`Responde una persona (${OTRA.slice(0, 6)}…)`);
-    expect(oper).not.toContain('<button');
-    const admin = barra({ rol: 'admin', turno: AJENO });
+  it('la tiene otra persona: se ve quién por su nombre; un oper solo puede tomarla y un admin también devolverla; el uid nunca se ve', () => {
+    const nombres = new Map([[OTRA, 'Rosa Quispe']]);
+    const oper = barra({ rol: 'oper', turno: AJENO, nombres });
+    expect(oper).toContain('Responde una persona (Rosa Quispe)');
+    expect(oper).toContain('La atiende Rosa Quispe');
+    expect(oper).toContain('Tomar conversación');
+    expect(oper).not.toContain('Devolver al asistente');
+    const admin = barra({ rol: 'admin', turno: AJENO, nombres });
     expect(admin).toContain('Devolver al asistente');
-    expect(admin).not.toContain('Tomar conversación');
-    expect(admin).not.toContain(OTRA);          // el uid nunca entero
+    expect(admin).toContain('Tomar conversación');
+    for (const h of [oper, admin, barra({ rol: 'admin', turno: AJENO })]) {
+      expect(h).not.toContain(OTRA);            // el uid nunca entero
+      expect(h).not.toContain(OTRA.slice(0, 4));   // ni su prefijo
+    }
+    expect(barra({ rol: 'admin', turno: AJENO })).toContain('La atiende otra persona del negocio');
+  });
+
+  it('«Tomar conversación» de la de otra persona envía `reemplazarA` con quien la tenía; la del asistente, no', async () => {
+    const tomar = vi.fn(async () => ({}));
+    const capa: CapaTurno = { ...CAPA, tomar };
+    const turno = turnoDeDocumento(AJENO);
+    // La capa simulada se ejercita por el contrato de `CapaTurno.tomar`: la pantalla manda `reemplazarA` = `turno.tomadoPor`.
+    const fuente = codigo('web/src/central/componentes/BarraTurno.tsx');
+    expect(fuente).toContain('{ ...entrada, reemplazarA: p.turno.tomadoPor }');
+    await capa.tomar({ tenantId: 'comercio-x', conversacionId: 'wa_59100000047', reemplazarA: turno!.tomadoPor });
+    expect(tomar).toHaveBeenCalledWith({ tenantId: 'comercio-x', conversacionId: 'wa_59100000047', reemplazarA: OTRA });
   });
 
   it('con la ventana cerrada o sin dato «Tomar» no se ofrece y se explica por qué', () => {
@@ -226,12 +244,14 @@ describe('C. NEGATIVAS de fuente de lo nuevo', () => {
     const c = codigo('web/src/central/lib/turno.ts');
     const llamadas = [...c.matchAll(/httpsCallable\s*(?:<[^>]*>)?\(([^)]*)\)\(\s*(\{[^}]*\})/g)].map((m) => `${m[1]!.replace(/\s+/g, ' ')} ${m[2]!.replace(/\s+/g, ' ')}`);
     expect(llamadas).toEqual([
-      "funciones, 'tomarConversacion' { tenantId: e.tenantId, conversacionId: e.conversacionId }",
       "funciones, 'devolverConversacion' { tenantId: e.tenantId, conversacionId: e.conversacionId }",
       "funciones, 'enviarComoPersona' { tenantId: e.tenantId, conversacionId: e.conversacionId, texto: e.texto, claveIdempotencia: e.claveIdempotencia }",
       // Retomar: SOLO tres campos; nunca un teléfono ni un texto (la plantilla y el destinatario los pone el servidor).
       "funciones, 'retomarConversacion' { tenantId: e.tenantId, conversacionId: e.conversacionId, claveIdempotencia: e.claveIdempotencia }",
     ]);
+    // Tomar (la regex de arriba no lo ve: el objeto va en un ternario): los dos del contrato y, solo al tomar la de otra persona, `reemplazarA`.
+    const normal = c.replace(/\s+/g, ' ');
+    expect(normal).toContain("'tomarConversacion')( e.reemplazarA ? { tenantId: e.tenantId, conversacionId: e.conversacionId, reemplazarA: e.reemplazarA } : { tenantId: e.tenantId, conversacionId: e.conversacionId })");
     for (const ruta of [...NUEVOS, 'web/src/central/paginas/ConversacionesNueva.tsx', 'web/src/central/componentes/DetalleConversacion.tsx']) {
       const f = codigo(ruta);
       for (const escritura of ['setDoc', 'addDoc', 'deleteDoc', 'writeBatch', 'runTransaction']) expect(f, `${ruta} usa ${escritura}`).not.toContain(escritura);
@@ -270,7 +290,8 @@ describe('C. NEGATIVAS de fuente de lo nuevo', () => {
   });
 
   it('todo texto de tercero (uid, rótulo, nombre) pasa por <TextoSeguro>', () => {
-    expect(codigo('web/src/central/componentes/BarraTurno.tsx')).toContain('<TextoSeguro valor={textoEstadoTurno(p.turno, p.miUid)} maxLargo={80} />');
+    expect(codigo('web/src/central/componentes/BarraTurno.tsx')).toContain('<TextoSeguro valor={textoEstadoTurno(p.turno, p.miUid, p.nombres)} maxLargo={80} />');
+    expect(codigo('web/src/central/componentes/BarraTurno.tsx')).toContain('<TextoSeguro valor={`La atiende ${etiquetaPersona(p.turno.tomadoPor, p.miUid, p.nombres)}`} maxLargo={80} />');
     expect(codigo('web/src/central/componentes/DetalleConversacion.tsx')).toContain('<TextoSeguro valor={rotuloAutor} maxLargo={40} />');
   });
 });
@@ -299,7 +320,7 @@ describe('D. el Detalle junta las piezas', () => {
   it('el mensaje de una persona se pinta distinto del del asistente, con su rótulo abreviado y su estado de envío', () => {
     expect(d).toContain("x.direccion === 'saliente' && x.autor === 'persona'");
     expect(d).toContain("esPersona ? ' cv-burbuja--persona' : ''");
-    expect(d).toContain('rotuloDeAutor(x.autor, x.autorUid, p.miUid)');
+    expect(d).toContain('rotuloDeAutor(x.autor, x.autorUid, p.miUid, p.nombres)');
     expect(d).toContain('{esPersona && x.estadoEnvio && (');
     expect(d).toMatch(/textoEstadoMensaje\(x\.estadoEnvio(, vencido(, x\.codigoEnvio)?)?\)/);   // el rótulo del envío; con el vencimiento y el código solo lo precisan
     expect(d).toContain("estadoEnvio: x['autor'] === 'persona' ? estadoDeMensaje(x['estadoEnvio']) : null");

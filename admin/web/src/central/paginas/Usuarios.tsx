@@ -160,7 +160,7 @@ export function Usuarios() {
         </label>
         <label>Rol
           <select value={rol} onChange={(e) => setRol(e.target.value === 'admin' ? 'admin' : 'oper')}>
-            <option value="oper">Operador — solo lee conversaciones</option>
+            <option value="oper">Operador — atiende conversaciones: las toma, responde y envía archivos; no edita la configuración</option>
             <option value="admin">Administrador — además edita la configuración</option>
           </select>
         </label>
