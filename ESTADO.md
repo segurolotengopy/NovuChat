@@ -15,6 +15,8 @@ está en `bitacora/2026-11.md`.
 
 ## En producción
 
+- **B4 (08/12/2026, PR de variantes declaradas):** agenda mínima (Bellido) y el chat de NovuChat quedan regenerados en el repositorio y **sin publicar** (comentarios, «Carga de entrada» del chat y `palabrasClaveClinicas` en «Config base»); los JSON de venta mínima y los demás no cambian. Se publican con botón de Andres, después del ensayo.
+
 - **Ensayo del chat de NovuChat en el Demo A (12/11/2026):** terminado y restaurado
   (77 nodos, ruta sin desviar). La conversación respondió bien y el miniCRM escribió
   una fila nueva en la hoja de prueba; falta comprobar la actualización de la fila y las

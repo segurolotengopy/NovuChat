@@ -13,7 +13,7 @@
  * INTERRUPTORES (qué se cambia sin republicar y qué no):
  *   - POR COMERCIO, sin republicar: `rafagaApagada: true` en la ficha del tenant. `configuracionFlujo` lo entrega y el IF lo lee de «Config del negocio» (`$('Config del negocio').first().json.rafagaApagada`,
  *     la respuesta del servidor ya mezclada por el flujo); es el único que apaga una ráfaga en un comercio sin tocar el JSON. OJO: NO es un interruptor general hasta que se
- *     fusione el #1135. Hoy solo lo propagan en sus ramas Demo B (#1125) y Bellido (#1127); Walisuma y Demo A no lo propagan («Config del negocio» no emite la clave) y en esos el
+ *     fusione el #1135. Hoy solo lo propagan en sus ramas Demo B (#1125) y agenda (#1127); venta digital y Demo A no lo propagan («Config del negocio» no emite la clave) y en esos el
  *     interruptor por comercio no llega al IF. La pieza no lo verifica al armar.
  *   - POR FLUJO: `rafagaActiva` y `esperaRafagaSeg` viven en «Config base», que es un nodo del JSON del flujo: cambiarlos exige republicar ese flujo. Es así a propósito: la espera es una
  *     propiedad del flujo (cuánto tolera su conversación) y no debe variar por comercio dentro de un mismo flujo, y un valor del JSON es revisable y probado con el flujo.
@@ -87,7 +87,7 @@ const CLAVES_DE_CAMPOS = [...Object.keys(CAMPOS_CANONICOS), 'texto'];
 const camposDe = (o) => {
   const dado = (o && o.campos) || {};
   for (const k of Object.keys(dado)) if (!CLAVES_DE_CAMPOS.includes(k)) throw new Error(`rafaga: \`campos\` tiene una clave desconocida «${k}» (válidas: ${CLAVES_DE_CAMPOS.join(', ')})`);
-  if (typeof dado.texto !== 'string') throw new Error('rafaga: falta `campos.texto` (el nombre del campo con el texto del mensaje: `userInput` en los demos, `texto` en Walisuma y Bellido); no tiene valor por defecto');
+  if (typeof dado.texto !== 'string') throw new Error('rafaga: falta `campos.texto` (el nombre del campo con el texto del mensaje: `userInput` en los demos, `texto` en los flujos sin agente); no tiene valor por defecto');
   const c = { ...CAMPOS_CANONICOS, ...dado };
   for (const [k, v] of Object.entries(c)) if (typeof v !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(v)) throw new Error(`rafaga: el campo «${k}» tiene un nombre inválido`);
   return c;
@@ -254,8 +254,8 @@ function productorDelItem(flujo, ancla, normalizador) {
  * el normalizador cambia la huella: la ráfaga deja de armar hasta que se vuelva a verificar y se actualice esta lista.
  */
 export const NORMALIZADORES_VERIFICADOS = {
-  // «Normalizar entrada» del Demo A (y de Bellido «agendamiento», que corre el mismo módulo) y del Demo B.
-  '475bc928539bf4ccf659bc8dac370e8bdd93eedce8f669a590feb8a8270a058c': 'Normalizar entrada del Demo A / bellido-agendamiento',
+  // «Normalizar entrada» del Demo A (y del agendamiento antiguo, que corre el mismo módulo) y del Demo B.
+  '475bc928539bf4ccf659bc8dac370e8bdd93eedce8f669a590feb8a8270a058c': 'Normalizar entrada del Demo A / agendamiento antiguo',
   // Demo B: huella nueva desde el 28/11/2026 (el normalizador emite `seleccionId`); `rafaga-extremo.test.ts` lo vuelve a ejecutar.
   '318118ebc722dc3c61cc7a4e7dda497e9e38b93eaab7c78825911ba112ac1564': 'Normalizar entrada del Demo B',
 };

@@ -4508,7 +4508,9 @@ describe('Agenda mínima: lista de textos fijos en tuteo y en usted (para la apr
 
 // ----------------------------------------------------------------------------- la prueba estática
 /** El código propio de «Armar mensajes», sin armar. */
-const leerFuente = (archivo: string): string => readFileSync(join(CARPETA, 'src/nodos', archivo), 'utf8');
+// B4 (08/12/2026): cinco nodos son variantes declaradas de core (`Flujos/src/core/sin-agente/agenda/`); el resto sigue en la carpeta del flujo.
+const EN_CORE = ['normalizar-entrada.js', 'config-del-negocio.js', 'uso-extendido.js', 'comercio-no-operativo.js', 'carga-de-entrada.js'];
+const leerFuente = (archivo: string): string => readFileSync(EN_CORE.includes(archivo) ? join(CARPETA, '../../src/core/sin-agente/agenda', archivo) : join(CARPETA, 'src/nodos', archivo), 'utf8');
 const FUENTE_UTILIDADES = readFileSync(join(CARPETA, '../../src/core/texto/utilidades-de-texto.js'), 'utf8');
 const aUsted = (textos: string[]): string[] => ejecutar(`${FUENTE_UTILIDADES}\nreturn $input.all().map((i) => ({ json: { v: utAUsted(i.json.t) } }));`, textos.map((t) => ({ t })), {}, {}).map((j) => String(j['v']));
 const TUTEO_EN_LITERAL = /(?<![\p{L}])(tu|tus|tú|te|ti)(?![\p{L}])|\p{L}{3,}(?:ar|er|ir)te(?![\p{L}])|\p{L}+[eéíáó]me(?![\p{L}])/iu;

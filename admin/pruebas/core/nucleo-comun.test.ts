@@ -22,7 +22,7 @@ import { join } from 'node:path';
 import { RAIZ_FLUJOS, leerManifiesto } from '../../scripts/ensamblar-flujo.mjs';
 import type { Flujo } from '../lib/flujo';
 import { CARPETA_FLUJOS_DEL_REPO, flujosDeProduccion, flujosVersionados } from '../lib/flujos-de-cliente';
-import { NODOS_COMUNES, esSetDeDatos, hallazgosM4, incluyeVariante, variantesDeNodo } from './migracion/comprobaciones';
+import { NODOS_COMUNES, VARIANTES_DE_ESQUELETO, esSetDeDatos, hallazgosM4, incluyeVariante, variantesDeNodo } from './migracion/comprobaciones';
 import { EXCEPCIONES, excepcionesDe, idDeFlujo, problemasDeRegla, type Excepcion } from './migracion/excepciones';
 import { codigoDe } from '../../../Flujos/src/core/sin-agente/construir.mjs';
 import { NODOS_DEL_INDICADOR, hallazgosDelIndicador, quitarIndicador, tieneAgente } from '../../../Flujos/src/core/indicador/indicador-escritura.mjs';
@@ -32,6 +32,15 @@ const VARIANTES_DECLARADAS = [
   ...NODOS.flatMap((n) => [`core/${n}.js`, `core/venta/${n}.js`, `core/captacion/${n}.js`]),
   // Etapa 1 PR 3 (13/11/2026): las dos variantes de venta digital, un archivo único cada una.
   'core/sin-agente/venta-digital/normalizar-entrada.js', 'core/sin-agente/venta-digital/config-del-negocio.js',
+  // B4 (08/12/2026): las variantes declaradas de ESQUELETO de los cinco nodos (agenda 4 + normalizar, venta mínima 3 y chat 1), escritas a mano: una nueva se declara aquí.
+  'core/sin-agente/agenda/normalizar-entrada.js', 'core/sin-agente/agenda/config-del-negocio.js', 'core/sin-agente/agenda/uso-extendido.js', 'core/sin-agente/agenda/comercio-no-operativo.js',
+  'core/sin-agente/venta-minima/config-del-negocio.js', 'core/sin-agente/venta-minima/uso-extendido.js', 'core/sin-agente/venta-minima/comercio-no-operativo.js',
+  'core/sin-agente/chat/config-del-negocio.js',
+].sort();
+/** Las de «Carga de entrada» y «Puerta del turno» (B4: tres y dos; las de turno de core, comunes a siete flujos, no son de esqueleto). */
+const VARIANTES_DE_TURNO_DECLARADAS = [
+  'core/sin-agente/turno/carga-de-entrada.js', 'core/sin-agente/turno/puerta-del-turno.js',
+  'core/sin-agente/agenda/carga-de-entrada.js', 'core/sin-agente/venta-minima/carga-de-entrada.js', 'core/sin-agente/chat/puerta-del-turno.js',
 ].sort();
 
 const SRC = join(RAIZ_FLUJOS, 'src');
@@ -87,6 +96,20 @@ describe('núcleo común: lista cerrada de variantes', () => {
     expect(variantesEnDisco().slice(1)).not.toEqual(VARIANTES_DECLARADAS);
   });
 
+  it('B4: las variantes de «Carga de entrada» y «Puerta del turno» en disco son exactamente las declaradas', () => {
+    const enDisco = recorrer(join(SRC, 'core'), 'core').filter((r) => /\/(carga-de-entrada|puerta-del-turno)\.js$/.test(r)).sort();
+    expect(enDisco).toEqual(VARIANTES_DE_TURNO_DECLARADAS);
+    expect([...enDisco, 'core/sin-agente/otra/carga-de-entrada.js'].sort()).not.toEqual(VARIANTES_DE_TURNO_DECLARADAS);
+  });
+
+  it('B4: `VARIANTES_DE_ESQUELETO` (las 11 de esqueleto) coincide con lo declarado aquí y existen en disco', () => {
+    const delMapa = Object.values(VARIANTES_DE_ESQUELETO).flat().map((r) => `core/${r}`).sort();
+    expect(delMapa).toHaveLength(11);
+    const aqui = [...VARIANTES_DECLARADAS, ...VARIANTES_DE_TURNO_DECLARADAS].filter((v) => /^core\/sin-agente\/(agenda|venta-minima|chat)\//.test(v)).sort();
+    expect(delMapa).toEqual(aqui);
+    for (const v of delMapa) expect(existsSync(join(SRC, v)), v).toBe(true);
+  });
+
   it('cada variante la usa algún manifiesto', () => {
     const usadas = new Set<string>();
     for (const f of flujosVersionados()) {
@@ -98,7 +121,8 @@ describe('núcleo común: lista cerrada de variantes', () => {
       const fuente = readFileSync(join(RAIZ_FLUJOS, 'clientes', c, 'construir.mjs'), 'utf8');
       for (const v of VARIANTES_DECLARADAS.filter((x) => x.startsWith('core/sin-agente/venta-digital/'))) if (fuente.includes(`src/${v}`)) usadas.add(v);
     }
-    expect(VARIANTES_DECLARADAS.filter((v) => !usadas.has(v))).toEqual([]);
+    // Las de esqueleto (B4) las incluyen los constructores de agenda mínima, venta mínima y el chat: se prueban en «B4: variantes de esqueleto» (cada una termina algún nodo de un JSON).
+    expect(VARIANTES_DECLARADAS.filter((v) => !usadas.has(v) && !/^core\/sin-agente\/(agenda|venta-minima|chat)\//.test(v))).toEqual([]);
   });
 
   it('documenta el inventario', () => {
@@ -149,10 +173,12 @@ const nodoCode = (name: string, jsCode: string) => ({ name, type: 'n8n-nodes-bas
 const flujoCon = (...nodes: ReturnType<typeof nodoCode>[]): Flujo => ({ nodes, connections: {} }) as unknown as Flujo;
 
 describe('M4: cada nodo común de un flujo incluye una variante declarada de core, o tiene excepción', () => {
-  it('son siete nodos comunes: los 5 del núcleo tienen sus 3 variantes (4 en «Normalizar entrada» y «Config del negocio»: la de venta digital); «Carga de entrada» y «Puerta del turno» tienen UNA cada una en core (`sin-agente/turno/`)', () => {
+  it('son siete nodos comunes con sus variantes declaradas: reservas, venta y captación (3) + la de venta digital (Normalizar entrada y Config del negocio) + las de esqueleto de B4 (agenda, venta mínima y chat); «Carga de entrada» y «Puerta del turno», la común de `sin-agente/turno/` + las de esqueleto', () => {
     expect(NODOS_COMUNES).toHaveLength(7);
-    for (const n of NODOS_COMUNES.slice(0, 5)) expect(variantesDeNodo(n), n).toHaveLength(n === 'Normalizar entrada' || n === 'Config del negocio' ? 4 : 3);
-    for (const n of NODOS_COMUNES.slice(5)) expect(variantesDeNodo(n), n).toHaveLength(1);
+    const esperadas: Record<string, number> = {
+      'Normalizar entrada': 3 + 1 + 1, 'Config del negocio': 3 + 1 + 3, 'Procesar respuesta': 3, 'Uso extendido': 3 + 2, 'Comercio no operativo': 3 + 2, 'Carga de entrada': 1 + 2, 'Puerta del turno': 1 + 1,
+    };
+    for (const n of NODOS_COMUNES) expect(variantesDeNodo(n), n).toHaveLength(esperadas[n] as number);
   });
 
   it('todo flujo de producción del disco (experimental/ o clientes/) está cubierto: sin violación sin excepción y sin excepción que sobre', () => {
@@ -276,6 +302,118 @@ describe('núcleo común: «Normalizar entrada» y «Config del negocio» de ven
       expect(fuente, c).toContain('src/core/sin-agente/venta-digital/config-del-negocio.js');
       expect(fuente, c).not.toMatch(/experimental\/venta-digital\/src\/nodos\/(normalizar-entrada|config-del-negocio)/);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// B4 (08/12/2026): las 11 variantes declaradas de esqueleto (`core/sin-agente/{agenda,venta-minima,chat}/`)
+// ---------------------------------------------------------------------------
+
+describe('B4: variantes de esqueleto (agenda mínima, venta mínima y chat)', () => {
+  const CORE = join(SRC, 'core');
+  const variante = (r: string): string => readFileSync(join(CORE, r), 'utf8');
+  /** Qué variante TERMINA cada nodo común de cada JSON de producción que cerró sus excepciones. */
+  const ESPERADO: Record<string, Record<string, string>> = {
+    'clientes/agenda-minima/agenda-minima.v0.json': {
+      'Normalizar entrada': 'sin-agente/agenda/normalizar-entrada.js', 'Config del negocio': 'sin-agente/agenda/config-del-negocio.js', 'Uso extendido': 'sin-agente/agenda/uso-extendido.js',
+      'Comercio no operativo': 'sin-agente/agenda/comercio-no-operativo.js', 'Carga de entrada': 'sin-agente/agenda/carga-de-entrada.js',
+    },
+    'clientes/venta-minima/venta-minima.qtaco.json': {
+      'Config del negocio': 'sin-agente/venta-minima/config-del-negocio.js', 'Uso extendido': 'sin-agente/venta-minima/uso-extendido.js',
+      'Comercio no operativo': 'sin-agente/venta-minima/comercio-no-operativo.js', 'Carga de entrada': 'sin-agente/venta-minima/carga-de-entrada.js',
+    },
+    'clientes/venta-minima/venta-minima.qtaco-3727.json': {
+      'Config del negocio': 'sin-agente/venta-minima/config-del-negocio.js', 'Uso extendido': 'sin-agente/venta-minima/uso-extendido.js',
+      'Comercio no operativo': 'sin-agente/venta-minima/comercio-no-operativo.js', 'Carga de entrada': 'sin-agente/venta-minima/carga-de-entrada.js',
+    },
+    'clientes/novuchat/chat-novuchat.novuchat.json': {
+      'Config del negocio': 'sin-agente/chat/config-del-negocio.js', 'Puerta del turno': 'sin-agente/chat/puerta-del-turno.js',
+      // La «Carga de entrada» del chat es la pieza común de core, no una variante propia.
+      'Carga de entrada': 'sin-agente/turno/carga-de-entrada.js',
+    },
+  };
+  const terminaEn = (js: string, ruta: string): boolean => incluyeVariante(js, [variante(ruta)]);
+
+  it('positiva: cada nodo de los cuatro JSON TERMINA en su variante de core y M4 no halla nada en ninguno', () => {
+    for (const [json, nodos] of Object.entries(ESPERADO)) {
+      const f = leerFlujoDeProduccion(json);
+      const hallazgos = hallazgosM4(f);
+      for (const n of Object.keys(nodos)) expect(hallazgos, `${json}: ${n}`).not.toContain(n);
+      for (const [nodo, ruta] of Object.entries(nodos)) {
+        const js = String((f.nodes.find((x) => x.name === nodo) as { parameters: { jsCode: string } }).parameters.jsCode);
+        expect(terminaEn(js, ruta), `${json}: «${nodo}» no termina en ${ruta}`).toBe(true);
+      }
+    }
+  });
+
+  it('positiva: los cuatro JSON no tienen ninguna excepción de nucleo-comun (solo quedan las de captación mínima, congelada)', () => {
+    const restantes = excepcionesDe('nucleo-comun').map(([json]) => json);
+    for (const json of Object.keys(ESPERADO)) expect(restantes.map(idDeFlujo), json).not.toContain(idDeFlujo(json));
+    expect(new Set(restantes)).toEqual(new Set(['experimental/captacion-minima/captacion-minima.novuchat.json']));
+    expect(restantes).toHaveLength(4);
+  });
+
+  it('negada: un byte alterado en la variante incluida hace fallar M4 y nombra el nodo', () => {
+    for (const [nodo, rutas] of Object.entries(VARIANTES_DE_ESQUELETO)) {
+      for (const ruta of rutas) {
+        const v = variante(ruta).trimEnd();
+        expect(hallazgosM4(flujoCon(nodoCode(nodo, `const _c = 1;\n\n${v}\n`))), ruta).toEqual([]);
+        expect(hallazgosM4(flujoCon(nodoCode(nodo, `const _c = 1;\n\n${v.slice(0, -6)}X${v.slice(-5)}\n`))), ruta).toEqual([nodo]);
+      }
+    }
+  });
+
+  it('negada: la variante de un nodo puesta en OTRO nodo no cuenta', () => {
+    const deUso = variante('sin-agente/agenda/uso-extendido.js');
+    expect(hallazgosM4(flujoCon(nodoCode('Uso extendido', deUso)))).toEqual([]);
+    expect(hallazgosM4(flujoCon(nodoCode('Comercio no operativo', deUso)))).toEqual(['Comercio no operativo']);
+    expect(hallazgosM4(flujoCon(nodoCode('Puerta del turno', variante('sin-agente/agenda/carga-de-entrada.js'))))).toEqual(['Puerta del turno']);
+  });
+
+  it('negada: un `return` en la columna 0 antes de la variante la deja como código muerto y no cuenta', () => {
+    for (const [nodo, rutas] of Object.entries(VARIANTES_DE_ESQUELETO)) {
+      for (const ruta of rutas) expect(hallazgosM4(flujoCon(nodoCode(nodo, `return [];\n${variante(ruta)}`))), ruta).toEqual([nodo]);
+    }
+  });
+
+  it('negada: una copia alterada de una variante dentro de la carpeta de un cliente se detecta', () => {
+    const t = mkdtempSync(join(tmpdir(), 'b4-'));
+    try {
+      mkdirSync(join(t, 'core', 'sin-agente', 'agenda'), { recursive: true });
+      mkdirSync(join(t, 'clientes', 'x', 'src', 'nodos'), { recursive: true });
+      writeFileSync(join(t, 'core', 'sin-agente', 'agenda', 'config-del-negocio.js'), 'const A = 1;\n');
+      writeFileSync(join(t, 'clientes', 'x', 'src', 'nodos', 'config-del-negocio.js'), 'const A = 1;\n');
+      expect(copiasDistintas(join(t, 'clientes'), join(t, 'core'))).toEqual([]);
+      writeFileSync(join(t, 'clientes', 'x', 'src', 'nodos', 'config-del-negocio.js'), 'const A = 2;\n');
+      expect(copiasDistintas(join(t, 'clientes'), join(t, 'core'))).toEqual(['x/src/nodos/config-del-negocio.js']);
+    } finally {
+      rmSync(t, { recursive: true, force: true });
+    }
+  });
+
+  it('negada: una marca con un paquete que no existe (el del nodo o uno pedido con «+») lanza; también un modo desconocido', () => {
+    const proyecto = { comun: ['const CN_COMUN = 1;'], paquetes: { a: ['const A = 1;'], b: ['const B = 2;'] }, librerias: ['const LIB = 0;'], leerNodo: () => '' } as never;
+    expect(() => codigoDe(proyecto, '@@comun>nada', 'n')).toThrow(/no declara el paquete «nada»/);
+    expect(() => codigoDe(proyecto, '@@comun+nada>a', 'n')).toThrow(/no declara el paquete «nada»/);
+    expect(() => codigoDe(proyecto, '@@otro>a', 'n')).toThrow(/marca no válida/);
+  });
+
+  it('la marca general `@@<modo><+paquetes>><paquete>` pega librerías (solo `todo`), comunes (salvo `solo`), los paquetes pedidos en orden y, al final, el archivo de core', () => {
+    const proyecto = { comun: ['const CN_COMUN = 1;'], paquetes: { a: ['const A = 1;'], b: ['const B = 2;'], nodo: ['const N = 3;'] }, librerias: ['const LIB = 0;'], leerNodo: () => '' } as never;
+    expect(codigoDe(proyecto, '@@todo+a+b>nodo', 'n')).toBe('const LIB = 0;\n\nconst CN_COMUN = 1;\n\nconst A = 1;\n\nconst B = 2;\n\nconst N = 3;\n');
+    expect(codigoDe(proyecto, '@@comun+b>nodo', 'n')).toBe('const CN_COMUN = 1;\n\nconst B = 2;\n\nconst N = 3;\n');
+    expect(codigoDe(proyecto, '@@solo>nodo', 'n')).toBe('const N = 3;\n');
+    // `@@comun>paquete` (sin paquetes pedidos) sigue dando lo mismo que antes de B4.
+    expect(codigoDe(proyecto, '@@comun>nodo', 'n')).toBe('const CN_COMUN = 1;\n\nconst N = 3;\n');
+  });
+
+  it('guarda: las variantes de esqueleto no nombran clientes (todo lo del cliente entra por datos o por «Config base»)', () => {
+    const NOMBRES = /\b(bellido|q'?taco|walisuma|casa bermejo|bermejo|ceami|rroca|silvana|patricia|kenji)\b/i;
+    const todas = [...new Set(Object.values(VARIANTES_DE_ESQUELETO).flat())];
+    expect(todas).toHaveLength(11);
+    for (const r of todas) expect(NOMBRES.test(variante(r)), r).toBe(false);
+    // contraprueba: la guarda sí detecta un nombre
+    expect(NOMBRES.test('// Mismos textos que Bellido.')).toBe(true);
   });
 });
 

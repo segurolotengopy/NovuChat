@@ -53,6 +53,11 @@ const verificar = process.argv.includes('--verificar');
 const TOPE_DE_NODOS = 77;
 
 const leer = (ruta) => readFileSync(join(AQUI, ruta), 'utf8');
+// Cinco nodos de este flujo son VARIANTES DECLARADAS de core (`Flujos/src/core/sin-agente/agenda/`, B4, 08/12/2026): el archivo vive en core, sin nombres de cliente, y el nodo armado TERMINA en él (lo reconoce M4).
+// La plantilla sigue diciendo `nodos/<archivo>.js`; aquí se resuelve de dónde se lee.
+const NODOS_EN_CORE = Object.fromEntries(['normalizar-entrada', 'config-del-negocio', 'uso-extendido', 'comercio-no-operativo', 'carga-de-entrada']
+  .map((n) => [`nodos/${n}.js`, `../../src/core/sin-agente/agenda/${n}.js`]));
+const fuenteDe = (ruta) => (Object.hasOwn(NODOS_EN_CORE, ruta) ? NODOS_EN_CORE[ruta] : `src/${ruta}`);
 const LIB = leer('src/lib/agenda.js').trimEnd();
 const COMUN = leer('src/nodos/_comun.js').trimEnd();
 const plantilla = JSON.parse(leer('flujo.plantilla.json'));
@@ -115,7 +120,7 @@ function conAvisoRecepcion(codigo, marca) {
 const UTILIDADES_DE_TEXTO_CORE = leer('../../src/core/texto/utilidades-de-texto.js').trimEnd();
 const NODOS_CON_TRATO = new Set(['Config del negocio', 'Comercio no operativo', 'Armar mensajes']);
 function conUtilidadesDeTexto(codigo, marca) {
-  const propio = leer(`src/${marca.slice(marca.indexOf(':') > 0 ? marca.indexOf(':') + 1 : '@@'.length)}`).trimEnd();
+  const propio = leer(fuenteDe(marca.slice(marca.indexOf(':') > 0 ? marca.indexOf(':') + 1 : '@@'.length))).trimEnd();
   if (!codigo.endsWith(`${propio}\n`)) throw new Error('trato: el código armado ya no termina en el código propio del nodo');
   return `${codigo.slice(0, codigo.length - propio.length - 1)}${UTILIDADES_DE_TEXTO_CORE}\n\n${propio}\n`;
 }
@@ -136,8 +141,8 @@ function codigoDe(marca, nodo) {
   const modo = marca.startsWith('@@solo:') ? 'solo' : (marca.startsWith('@@comun:') ? 'comun' : 'todo');
   const ruta = marca.slice(modo === 'solo' ? '@@solo:'.length : (modo === 'comun' ? '@@comun:'.length : '@@'.length));
   if (!/^nodos\/[a-z0-9-]+\.js$/.test(ruta)) throw new Error(`${nodo}: ruta de código no válida: ${marca}`);
-  if (!existsSync(join(AQUI, 'src', ruta))) throw new Error(`${nodo}: no existe src/${ruta}`);
-  const propio = leer(`src/${ruta}`).trimEnd();
+  if (!existsSync(join(AQUI, fuenteDe(ruta)))) throw new Error(`${nodo}: no existe ${fuenteDe(ruta)}`);
+  const propio = leer(fuenteDe(ruta)).trimEnd();
   return (modo === 'solo' ? propio : (modo === 'comun' ? `${COMUN}\n\n${propio}` : `${LIB}\n\n${COMUN}\n\n${propio}`)) + '\n';
 }
 

@@ -41,7 +41,7 @@
  *   reportarFallidos  true reporta TAMBIÉN el mensaje que no salió (como Agenda mínima). Por defecto no: si Meta rechazó el
  *                 original Y el respaldo, el mensaje no salió y no se cuenta como enviado.
  *   canal         'graph' (por defecto: nada cambia, ni un byte) o 'rele' (relé B9 de AAB1, ver abajo)
- *   cliente       (canal 'rele', obligatorio) prefijo de la Idempotency-Key: minúsculas, dígitos y guiones («rroca-evy»)
+ *   cliente       (canal 'rele', obligatorio) prefijo de la Idempotency-Key: minúsculas, dígitos y guiones («cliente-ejemplo»)
  *   releUrl       (canal 'rele') base del relé; por defecto el marcador REEMPLAZAR_URL_INTERNA_DEL_RELE, que reemplaza el publicador. Nunca la URL real en el repositorio.
  *   credenciales.rele  (canal 'rele', en lugar de `graph`) nombre de la credencial Header Auth «AAB1 envío · <alias>»
  * Devuelve { nodes, connections, entrada, salidas }: `entrada` es el nombre del primer nodo (cuélguelo de «armado») y

@@ -31,6 +31,18 @@ const PEND = 'pendiente: texto fuera de la lista B2 (revisar con Silvana en la p
 
 // EXCEPCIONES_AQUI
 export const EXCEPCIONES_POSITIVO: ExcepcionPositivo[] = [
+  { archivo: "Flujos/src/core/sin-agente/agenda/comercio-no-operativo.js", fragmento: "En este momento no podemos atenderte por este medio.", porque: "pendiente: texto de respaldo de «comercio suspendido» movido SIN cambio desde el flujo a core (variante de esqueleto); su redacción en positivo va con la decisión C1 (textos en positivo), no en B4. Dueño: Core" },
+  { archivo: "Flujos/src/core/sin-agente/agenda/config-del-negocio.js", fragmento: "En este momento no podemos atenderte por este medio.", porque: "pendiente: texto de respaldo de «comercio suspendido» movido SIN cambio desde el flujo a core (variante de esqueleto); su redacción en positivo va con la decisión C1 (textos en positivo), no en B4. Dueño: Core" },
+  { archivo: "Flujos/src/core/sin-agente/agenda/config-del-negocio.js", fragmento: "Tutea siempre a quien escribe (tú, te, ti). Nunca uses", porque: MOD },
+  { archivo: "Flujos/src/core/sin-agente/agenda/config-del-negocio.js", fragmento: "Trata siempre de usted a quien nos habla (usted, le, su). Nunca tutees", porque: MOD },
+  { archivo: "Flujos/src/core/sin-agente/agenda/config-del-negocio.js", fragmento: "emergencia|urgencia|urgente|no respira|convulsion", porque: DET },
+  { archivo: "Flujos/src/core/sin-agente/agenda/uso-extendido.js", fragmento: "El asistente no le responde más hasta ", porque: AVI },
+  { archivo: "Flujos/src/core/sin-agente/chat/config-del-negocio.js", fragmento: "En este momento no podemos atenderte por este medio.", porque: "pendiente: texto de respaldo de «comercio suspendido» movido SIN cambio desde el flujo a core (variante de esqueleto); su redacción en positivo va con la decisión C1 (textos en positivo), no en B4. Dueño: Core" },
+  { archivo: "Flujos/src/core/sin-agente/chat/puerta-del-turno.js", fragmento: "En este momento no podemos atenderte por este medio.", porque: "pendiente: texto de respaldo de «comercio suspendido» movido SIN cambio desde el flujo a core (variante de esqueleto); su redacción en positivo va con la decisión C1 (textos en positivo), no en B4. Dueño: Core" },
+  { archivo: "Flujos/src/core/sin-agente/chat/puerta-del-turno.js", fragmento: "el asistente no le responde más", porque: AVI },
+  { archivo: "Flujos/src/core/sin-agente/venta-minima/comercio-no-operativo.js", fragmento: "En este momento no podemos atenderte por este medio.", porque: "pendiente: texto de respaldo de «comercio suspendido» movido SIN cambio desde el flujo a core (variante de esqueleto); su redacción en positivo va con la decisión C1 (textos en positivo), no en B4. Dueño: Core" },
+  { archivo: "Flujos/src/core/sin-agente/venta-minima/config-del-negocio.js", fragmento: "En este momento no podemos atenderte por este medio.", porque: "pendiente: texto de respaldo de «comercio suspendido» movido SIN cambio desde el flujo a core (variante de esqueleto); su redacción en positivo va con la decisión C1 (textos en positivo), no en B4. Dueño: Core" },
+  { archivo: "Flujos/src/core/sin-agente/venta-minima/uso-extendido.js", fragmento: "el asistente no le responde más hasta ", porque: AVI },
   { archivo: "Flujos/src/core/barridos/armar-alerta.js", fragmento: "Un flujo con relé se detuvo: no se sabe si un envío salió o ", porque: AVI },
   { archivo: "Flujos/src/core/barridos/armar-alerta.js", fragmento: "Revisar en n8n el flujo indicado antes de reintentar; no ree", porque: AVI },
   { archivo: "Flujos/src/core/barridos/armar-alerta.js", fragmento: "Un flujo terminó con error.\\nEl detalle no se copia aquí.", porque: AVI },

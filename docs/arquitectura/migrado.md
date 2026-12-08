@@ -20,6 +20,10 @@ cerrada `admin/pruebas/core/migracion/excepciones.ts`, que solo puede bajar (top
 | **M6** | Las siete pruebas comunes de invariantes lo recorren, descubriéndolo del disco con la lista única (`admin/pruebas/lib/flujos-de-cliente.ts`): `entregas`, `ux-derivacion`, `capacidades-comunes`, `flujos-origen`, `niega-ia`, `error-workflow-por-nombre` y `guardado-obligatorio`. | Cada una de las siete; `migrado.test.ts` verifica que usan la lista única |
 | **M7** | Tiene fila en la tabla de clientes de `docs/versiones-por-cliente.md` (cabecera «Cliente \| `--env` \| Flujo versionado»), con su ruta completa entre comillas invertidas (`Flujos/<carpeta>/<json>`, en `experimental/` o `clientes/`). | `migrado.test.ts` |
 
+**B4 (08/12/2026): variantes declaradas de esqueleto.** M4 reconoce además las 11 variantes de `Flujos/src/core/sin-agente/{agenda,venta-minima,chat}/` (`VARIANTES_DE_ESQUELETO` en `comprobaciones.ts`; `Flujos/src/core/VARIANTES.md`). Se cerraron las
+16 excepciones `nucleo-comun` de agenda mínima (5), venta mínima Q'Taco y qtaco-3727 (4 y 4) y el chat (3): el tope de `nucleo-comun` pasa de 20 a 4 y `TOPE` de 37 a 21 (quedan solo las de captación mínima, congelada). Cambiar el tope exige revisión de `seguridad`.
+La huella de los dos JSON de venta mínima no cambió (la vía de `HUELLAS_SIN_SALIDA_AL_CLIENTE` sigue intacta); cambiaron las de agenda mínima y del chat (sin publicar).
+
 ## La lista única
 
 `flujosVersionados()` descubre del disco todo `*.json` de `Flujos/` con `nodes` y `connections` (no plantillas ni copias locales), esté

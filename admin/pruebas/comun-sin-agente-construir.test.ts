@@ -10,7 +10,7 @@
  *     repetir ids o nombres de nodo, quitar un nodo que no existe, o escribir en el modo `--verificar`.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,6 +52,14 @@ const CONFIG_AGENDA: ConfigDeConstruccion = {
 
 describe('el armador genérico produce los JSON de Agenda mínima, byte por byte', () => {
   const p = leerProyecto(AGENDA, CONFIG_AGENDA);
+  // B4 (08/12/2026): cinco nodos de Agenda mínima viven en core como variantes declaradas (`sin-agente/agenda/`); la plantilla sigue diciendo `nodos/<archivo>.js`.
+  const EN_CORE = new Set(['normalizar-entrada', 'config-del-negocio', 'uso-extendido', 'comercio-no-operativo', 'carga-de-entrada']);
+  const deCore = (archivo: string): string => join(COMUN, 'agenda', archivo);
+  const leerNodoDeLaCarpeta = p.leerNodo;
+  p.leerNodo = (ruta, nodo) => {
+    const m = /^nodos\/([a-z-]+)\.js$/.exec(ruta);
+    return m && EN_CORE.has(m[1]!) ? readFileSync(deCore(`${m[1]}.js`), 'utf8').trimEnd() : leerNodoDeLaCarpeta(ruta, nodo);
+  };
   // `agenda-minima/construir.mjs` injerta DESPUÉS la rama común del guardado de medios (`src/core/sin-agente/guardado.mjs`): se injerta igual aquí.
   // Y la rama del miniCRM (módulo `crm`, 04/11/2026), que `construir.mjs` de Agenda mínima genera ANTES del guardado: se arma aquí por su cuenta.
   const mapaCrm = (JSON.parse(readFileSync(join(aqui, '../scripts/datos/bellido/crm.json'), 'utf8')) as { crm: unknown }).crm;
@@ -70,7 +78,7 @@ describe('el armador genérico produce los JSON de Agenda mínima, byte por byte
     const utilidades = readFileSync(join(aqui, '../../Flujos/src/core/texto/utilidades-de-texto.js'), 'utf8').trimEnd();
     for (const [nombre, archivo] of [['Config del negocio', 'config-del-negocio.js'], ['Comercio no operativo', 'comercio-no-operativo.js'], ['Armar mensajes', 'armar-mensajes.js']] as const) {
       const nodo = flujo.nodes.find((n: { name: string }) => n.name === nombre) as { parameters: { jsCode: string } };
-      const propio = readFileSync(join(AGENDA, 'src/nodos', archivo), 'utf8').trimEnd();
+      const propio = readFileSync(EN_CORE.has(archivo.replace(/\.js$/, '')) ? deCore(archivo) : join(AGENDA, 'src/nodos', archivo), 'utf8').trimEnd();
       nodo.parameters.jsCode = `${nodo.parameters.jsCode.slice(0, nodo.parameters.jsCode.length - propio.length - 1)}${utilidades}\n\n${propio}\n`;
     }
     conBaja('Decidir turno', 'src/nodos/decidir-turno.js');
@@ -110,10 +118,21 @@ describe('el armador genérico produce los JSON de Agenda mínima, byte por byte
     expect(otro).not.toBe(readFileSync(join(AGENDA, 'agenda-minima.v0.json'), 'utf8'));
   });
   it('construir(…, {verificar:true}) sobre Agenda mínima no escribe nada (y, sin la rama del guardado que injerta su constructor, no está al día)', () => {
-    const antes = CONFIG_AGENDA.variantes.map((v) => readFileSync(join(AGENDA, v.archivo), 'utf8'));
-    const r = construir(AGENDA, { verificar: true, config: CONFIG_AGENDA });
+    // B4: los cinco nodos de core se ponen en `src/nodos/` de una COPIA en un temporal (la carpeta real ya no los tiene); el repositorio no se toca.
+    const raiz = mkdtempSync(join(tmpdir(), 'comun-sin-agente-agenda-'));
+    temporales.push(raiz);
+    const copia = join(raiz, 'Flujos/clientes/agenda-minima');
+    mkdirSync(copia, { recursive: true });
+    cpSync(AGENDA, copia, { recursive: true, filter: (src) => !src.endsWith('.local.json') });
+    for (const n of EN_CORE) cpSync(deCore(`${n}.js`), join(copia, 'src/nodos', `${n}.js`));
+    for (const m of ['preparar-transcripcion.js', 'anuncio-por-titular.js', 'preparar-imagen.js', 'medio-no-aceptado.js']) {
+      mkdirSync(join(raiz, 'Flujos/src/core/medios'), { recursive: true });
+      cpSync(join(COMUN, '../medios', m), join(raiz, 'Flujos/src/core/medios', m));
+    }
+    const antes = CONFIG_AGENDA.variantes.map((v) => readFileSync(join(copia, v.archivo), 'utf8'));
+    const r = construir(copia, { verificar: true, config: CONFIG_AGENDA, tope: raiz });
     expect(r.every((x) => x.existia && !x.alDia)).toBe(true);
-    expect(CONFIG_AGENDA.variantes.map((v) => readFileSync(join(AGENDA, v.archivo), 'utf8'))).toEqual(antes);
+    expect(CONFIG_AGENDA.variantes.map((v) => readFileSync(join(copia, v.archivo), 'utf8'))).toEqual(antes);
   });
 });
 

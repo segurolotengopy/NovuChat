@@ -63,6 +63,11 @@ const DATOS = join(AQUI, '../../../admin/scripts/datos/venta-minima');
 const verificar = process.argv.includes('--verificar');
 
 const leer = (ruta) => readFileSync(join(AQUI, ruta), 'utf8');
+// Cuatro nodos de este flujo son VARIANTES DECLARADAS de core (`Flujos/src/core/sin-agente/venta-minima/`, B4, 08/12/2026): el archivo vive en core, byte a byte igual que antes, y el nodo armado TERMINA en él (lo reconoce M4).
+// La plantilla sigue diciendo `nodos/<archivo>.js`; aquí se resuelve de dónde se lee.
+const NODOS_EN_CORE = Object.fromEntries(['config-del-negocio', 'uso-extendido', 'comercio-no-operativo', 'carga-de-entrada']
+  .map((n) => [`nodos/${n}.js`, `../../src/core/sin-agente/venta-minima/${n}.js`]));
+const fuenteDe = (ruta) => (Object.hasOwn(NODOS_EN_CORE, ruta) ? NODOS_EN_CORE[ruta] : `src/${ruta}`);
 // El módulo común del estado de la conversación (PR-4a): lo INCLUYEN los nodos que marcan `+sesion`; la guardia compara con esta fuente.
 const FUENTE_SESION = leer('../../src/core/sin-agente/sesion.js').trimEnd();
 const ORDEN_LIBS = ['comun', 'pedido', 'reserva', 'avisos', 'promos', 'cobro'];
@@ -176,8 +181,8 @@ function codigoDe(marca, nodo) {
   const conCrm = m[3] === '+crm';
   if (conCrm && modo !== 'todo') throw new Error(`${nodo}: «+crm» solo va con «todo» (la librería del miniCRM usa los ayudantes de pedido)`);
   if (conSesion && modo === 'solo') throw new Error(`${nodo}: «+sesion» no va con «solo» (el módulo de sesión depende de comun.js)`);
-  if (!existsSync(join(AQUI, 'src', ruta))) throw new Error(`${nodo}: no existe src/${ruta}`);
-  const propio = leer(`src/${ruta}`).trimEnd();
+  if (!existsSync(join(AQUI, fuenteDe(ruta)))) throw new Error(`${nodo}: no existe ${fuenteDe(ruta)}`);
+  const propio = leer(fuenteDe(ruta)).trimEnd();
   const base = modo === 'solo' ? [] : [modo === 'comun' ? COMUN : LIB];
   return base.concat(conSesion ? [FUENTE_SESION] : []).concat(conCrm ? [LIB_CRM] : []).concat(conCoherente ? [FUENTE_COHERENTE] : []).concat(conBaja ? [FUENTE_BAJA] : []).concat(conTexto ? [FUENTE_TEXTO] : []).concat(conCatalogo ? [FUENTE_CATALOGO] : []).concat([propio]).join('\n\n') + '\n';
 }

@@ -3,7 +3,7 @@
  * expresiones.mjs — LO QUE EL SANDBOX DE EXPRESIONES DE n8n 2.36.5 RECHAZA (guardia común, 07/11/2026)
  * =============================================================================
  *
- * POR QUÉ. El 07/11/2026 dos imágenes de clientes de Q'Taco no dejaron ninguna ejecución: la expresión del IF
+ * POR QUÉ. El 07/11/2026 dos imágenes de clientes de un comercio no dejaron ninguna ejecución: la expresión del IF
  * «¿Es comprobante?» usaba `Object.prototype.hasOwnProperty` y n8n la rechazó con
  * «Cannot access "prototype" due to security concerns»; la ejecución murió sin registro.
  *
@@ -164,7 +164,7 @@ export function rechazoDeCodigo(codigo) {
 
 /**
  * El primer motivo de rechazo de un texto de expresión (que empieza con «=»), o null. Revisa SOLO el código de los bloques `{{ … }}`: la prosa
- * de fuera («Usa el modulo global…», un apóstrofo como «Q'Taco») ni cuenta ni esconde código. La usan la guardia y el n8n de mentira.
+ * de fuera («Usa el modulo global…», un apóstrofo como «D'Ángelo») ni cuenta ni esconde código. La usan la guardia y el n8n de mentira.
  */
 export function rechazoDeExpresion(texto) {
   for (const b of bloquesDeExpresion(texto)) {

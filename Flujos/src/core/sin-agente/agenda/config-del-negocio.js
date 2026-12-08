@@ -1,7 +1,7 @@
 // CONFIG DEL NEGOCIO: lo configurable del negocio, en UN solo nodo.
 //
 // LA CONSOLA MANDA, PERO NUNCA DEJA AL PACIENTE SIN RESPUESTA (mismo contrato que el
-// nodo del flujo de Bellido). `Traer configuración` devuelve la respuesta completa
+// nodo del flujo de agenda con calendario). `Traer configuración` devuelve la respuesta completa
 // (codigo y cuerpo, `neverError`) y aca se decide con el codigo:
 //   200 + tenantId -> configuracion del panel; sus valores PISAN al respaldo;
 //   409            -> SUSPENDIDO: respuesta valida, no un error;
@@ -42,14 +42,10 @@ const RESPALDO = {
   nivelEmojis: 'pocos',
   prefijosPermitidos: '591',
   // Palabras que llevan a una persona sin pasar por el modelo. `Emergencia` va a
-  // recepcion y avisa al doctor; `Doctor` (vacunas, cremas, consultas virtuales) va
-  // al doctor; `Recepcion` esta vacia (P5 del 23/09: vacunas y cremas NO van a recepcion).
+  // recepcion y avisa al doctor. Las demas listas (`palabrasClaveDoctor`, `palabrasClaveClinicas`) son un
+  // dato del negocio: viven en «Config base» y sin ellas no se desvia nada; `Recepcion` esta vacia.
   palabrasClaveEmergencia: 'emergencia|urgencia|urgente|no respira|convulsion|convulsión|convulsiona|se ahoga|inconsciente|desmayo|se desmayó',
-  palabrasClaveDoctor: 'vacuna|vacunas|vacunar|vacunacion|vacunación|crema|cremas|consulta virtual|consultas virtuales|virtual|virtuales|videollamada|video llamada|en linea|en línea|online|a distancia',
   palabrasClaveRecepcion: '',
-  // Preguntas de SALUD («¿si tiene fiebre qué hago?»): el asistente no orienta; ofrece pasar con recepción (aviso + botón). Solo
-  // se miran en cualquier paso salvo cuando se espera un nombre, y si el mensaje NO pide una cita. La emergencia gana siempre.
-  palabrasClaveClinicas: 'fiebre|febril|calentura|vomito|vomitos|vomita|vomitando|diarrea|tos|resfrio|resfriado|gripe|congestion|moco|mocos|sarpullido|erupcion|ronchas|granitos|manchas|alergia|dolor|duele|duelen|me duele|le duele|le duelen|medicamento|medicamentos|dosis|jarabe|antibiotico|paracetamol|ibuprofeno|que le doy|que le puedo dar|puedo darle|infeccion|garganta|deshidratado|deshidratacion|respira mal|respira rapido|colico|colicos|sangra|sangrado|se golpeo|se cayo|quemadura|picadura|intoxicacion|ictericia',
   datosQueNoTenemos: '',
   estadoComercio: 'operativo',
   // Horario FICTICIO del respaldo. Sin calendario no se ofrece nada de todos modos.
@@ -82,7 +78,7 @@ const atencion = {
   atencionVenceEn: util(at.ventanaVenceEn) || '',
 };
 
-// --- LO DEL CLIENTE EN «Config base» (como en el flujo de Bellido) -------------
+// --- LO DEL CLIENTE EN «Config base» -------------
 // Textos y listas que el panel no sirve (saludo del menú, contactos, emergencia,
 // redes, reglas de agenda, palabras que transfieren). Orden: panel > «Config base» >
 // respaldo. Un marcador sin reemplazar cuenta como vacío.
@@ -185,7 +181,7 @@ if (cfg.tratamientoClave === 'usted') {
 const prueba = carga.prueba && carga.prueba.modoPrueba === true ? carga.prueba : null;
 const forzado = String(base.calendarioForzado || '').trim();
 // Respaldo de destinatarios (solo si el panel no los dio): recepción y doctor vienen de
-// «Config base», con los marcadores que el publicador reemplaza, como en Bellido. Un marcador
+// «Config base», con los marcadores que el publicador reemplaza. Un marcador
 // sin reemplazar cuenta como vacío. El CALENDARIO no tiene respaldo a propósito: nunca se
 // agenda en un calendario que nadie eligió.
 const cnRespaldo = (v) => { const t = String(v || '').trim(); return t && !t.startsWith('REEMPLAZAR_') ? t : ''; };
