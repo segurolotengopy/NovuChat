@@ -1,6 +1,6 @@
 /**
  * SERVIDOR DE SESIÓN DE MENTIRA (PR-4c1; común desde PR-4a0): la rama `sesion` de `configuracionFlujo`, en memoria, para las pruebas de TODO flujo sin agente que adopte el estado
- * (el chat de NovuChat, Q'Taco…). Contrato: docs/arquitectura/estado-de-conversacion.md (§2 a §6, §11). Una prueba diferencial
+ * (el chat de NovuChat, la venta mínima…). Contrato: docs/arquitectura/estado-de-conversacion.md (§2 a §6, §11). Una prueba diferencial
  * (`admin/pruebas/comun-sin-agente-sesion.test.ts`) lo compara con el núcleo real `core/turno/sesion.ts`, así que no puede divergir en silencio.
  *
  * PARÁMETROS: `crearServidorDeSesion({ ahoraMs, espacios })`. `espacios` (lista de nombres) restringe los espacios que el flujo puede usar: cualquier otro responde 400, como una prueba negativa

@@ -1,5 +1,5 @@
 // USO EXTENDIDO: el paciente paso el umbral de operador o el de bloqueo
-// (Analisis/27 §5). Lo decide el servidor; este nodo obedece. Mismos textos que Bellido.
+// (Analisis/27 §5). Lo decide el servidor; este nodo obedece. Mismos textos que el flujo de agenda con calendario.
 //
 //   operador  -> se responde el aviso fijo (cuenta como cualquier respuesta), y la
 //                PRIMERA vez que se entra en este estado se avisa a recepcion.

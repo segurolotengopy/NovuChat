@@ -15,10 +15,10 @@ no se mueva el código.
 
 | Pieza del núcleo | Fuente | Estado hoy en el chat |
 |---|---|---|
-| Entrada verificada (filtro de eventos de Meta; sesión por `messages[0].from`) | `Flujos/src/core/` (`normalizar-entrada.js` y compañeros) | **Copia adaptada** en `src/nodos/carga-de-entrada.js` e `interpretar-entrada.js` (hueco declarado: el contrato del core es el del agente) |
+| Entrada verificada (filtro de eventos de Meta; sesión por `messages[0].from`) | `Flujos/src/core/` (`normalizar-entrada.js` y compañeros) | «Carga de entrada» INCLUYE la pieza común `core/sin-agente/turno/carga-de-entrada.js` (B4, 08/12/2026); **copia adaptada** en `src/nodos/interpretar-entrada.js` (hueco declarado: el contrato del core es el del agente) |
 | Normalización de entrada (`text`, `interactive`, `order`, `image`, audio, documento) | `core/normalizar-entrada.js`, `core/medios/*` | Copia adaptada (mismo hueco) |
-| Comercio no operativo y uso extendido (puerta del turno) | `core/comercio-no-operativo.js`, `core/uso-extendido.js` | Copia adaptada en `src/nodos/puerta-del-turno.js` (hueco) |
-| Config del negocio | `core/config-del-negocio.js` | Copia reducida en `src/nodos/config-del-negocio.js` (hueco) |
+| Comercio no operativo y uso extendido (puerta del turno) | `core/comercio-no-operativo.js`, `core/uso-extendido.js` | **Variante declarada** `core/sin-agente/chat/puerta-del-turno.js` (B4, 08/12/2026) |
+| Config del negocio | `core/config-del-negocio.js` | **Variante declarada** `core/sin-agente/chat/config-del-negocio.js` (B4, 08/12/2026); el dato `CH_DATOS` va en `src/nodos/_datos.js` |
 | Mensajes de WhatsApp, botón de contacto, cadena de envío y rótulos | `Flujos/src/core/sin-agente/*` | **Incluido** desde su fuente (byte a byte, lo prueba `chat-novuchat-lib.test.ts`) |
 | Miniatura de hoja de prospectos (miniCRM) | módulo `crm` (`Flujos/src/modulos/crm/`) y adaptador `Flujos/src/modulos/captacion/crm-captacion.js` | **Incluido** |
 | `NIEGA_IA`, aviso con botón a recepción, candado de promesas | `Flujos/src/core/texto/filtro-redaccion.js`, `mensajes.js` | Incluido |

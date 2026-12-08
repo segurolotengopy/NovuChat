@@ -61,6 +61,12 @@ export const CONFIG_BASE = {
     parrafos: ['../../src/core/texto/parrafos.js'],
     // El estado de la conversación en el servidor es un MÓDULO COMÚN (PR-4a0): se INCLUYE, no se copia. Sus parámetros (`SS_CONFIG`) los declara `src/nodos/_registro.js`.
     sesion: ['../../src/core/sin-agente/sesion.js'],
+    // B4 (08/12/2026): tres nodos son VARIANTES DECLARADAS o piezas de core, INCLUIDAS tal cual con `@@<modo><+paquetes>><paquete>` (el nodo armado TERMINA en el archivo de core; lo reconoce M4):
+    // «Carga de entrada» es la de core (`sin-agente/turno/`), «Config del negocio» y «Puerta del turno» las del chat (`sin-agente/chat/`). `chat-datos` es la línea del dato que se inyecta (`MARCA_DATOS`), delante de la variante.
+    'turno-carga': ['../../src/core/sin-agente/turno/carga-de-entrada.js'],
+    'chat-datos': ['src/nodos/_datos.js'],
+    'chat-config': ['../../src/core/sin-agente/chat/config-del-negocio.js'],
+    'chat-puerta': ['../../src/core/sin-agente/chat/puerta-del-turno.js'],
     // Reclamo 62: la relectura antes de agregar una fila (crm.js + su nodo). Solo el chat la usa por ahora; el resto de los flujos no cambia.
     'crm-releer': ['../../src/modulos/crm/crm.js', relative(AQUI, RUTA_ADAPTADOR_CRM), '../../src/modulos/crm/nodo-releer-antes-de-agregar.js'], // (el MISMO adaptador que «Decidir fila»)
     ...Object.fromEntries(Object.entries(rutasPaquetesCrm(RUTA_ADAPTADOR_CRM)).map(([k, rutas]) => [k, rutas.map((r) => relative(AQUI, r))])),
@@ -792,7 +798,8 @@ export function guardias(entrada, flujo, datos = {}, destino = '') {
     }
     // En la variante de PRUEBA, «Carga de entrada» DESCARTA lo que llegue a «Entrada de prueba» sin `modoPrueba: true` (si no, se comportaría como producción); producción no tiene «Entrada de prueba».
     const carga = nodos.find((x) => x.name === 'Carga de entrada');
-    if (entrada === 'prueba' && carga && !/if \(corrioPrueba && !prueba\) return \[\];/.test(String(parametros(carga).jsCode || ''))) h.push('«Carga de entrada» tiene que descartar lo que llegue a «Entrada de prueba» sin modoPrueba: true');
+    // B4: la «Carga de entrada» es la de core: solo lee el `body` de «Entrada de prueba» si su cuerpo trae `modoPrueba: true` (`cnPrueba`); sin esa marca no hay evento y el ítem se descarta en el filtro.
+    if (entrada === 'prueba' && carga && !/const b = prueba && j\.body && typeof j\.body === 'object' \? j\.body : null;/.test(String(parametros(carga).jsCode || ''))) h.push('«Carga de entrada» tiene que descartar lo que llegue a «Entrada de prueba» sin modoPrueba: true');
     // El estado va en OTRO espacio en la variante de PRUEBA, y los espacios de «Traer configuración» (que lleva el `leer` fijo en su cuerpo) tienen que ser LOS MISMOS que declara SS_CONFIG (los de `comprometer`): si divergen, se lee un documento y se compromete otro.
     const traer = nodos.find((x) => x.name === 'Traer configuración');
     // (lo que declara el código ARMADO de «Soltar mensajes», que es el que corre; si no está, la fuente)

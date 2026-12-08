@@ -3772,7 +3772,8 @@ describe('ronda 3 de #782: puertas cerradas sin pedido, la prueba sin modoPrueba
       expect(w.servidor.llamadas).toHaveLength(0);
       expect(w.mundo.llamadas.ingesta).toHaveLength(0);
     }
-    expect(PRUEBA.nodes.find((n) => n.name === 'Carga de entrada')!.parameters['jsCode']).toMatch(/if \(corrioPrueba && !prueba\) return \[\];/);
+    // B4 (08/12/2026): la «Carga de entrada» es la de core (`sin-agente/turno/`): solo lee el `body` de «Entrada de prueba» cuando su cuerpo trae `modoPrueba: true`, y sin esa marca no hay evento (lo que muestra el recorrido de arriba).
+    expect(PRUEBA.nodes.find((n) => n.name === 'Carga de entrada')!.parameters['jsCode']).toMatch(/const b = prueba && j\.body && typeof j\.body === 'object' \? j\.body : null;/);
   });
 
   // Las tres capas de `telefonosDePrueba` se prueban CADA UNA SOLA (las otras dos quitadas): quitar cualquiera hace fallar su prueba.

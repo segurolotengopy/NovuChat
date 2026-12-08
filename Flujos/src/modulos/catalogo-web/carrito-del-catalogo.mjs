@@ -3,7 +3,7 @@
  *
  *   - `cargaConCarrito(js)`: antepone `carga-del-carrito.js` al código de «Carga de entrada» e INCLUYE `validar-carrito.js` (envuelto en la función `ccValidarCarrito`, sin una sola edición) en el lugar de su marca.
  *   - `injertarCarrito(plantilla, opciones)`: agrega el nodo Webhook «Carrito del catálogo» y su conexión. SOLO en la variante de producción; la de prueba no lo lleva.
- *   - `hallazgosDelCarrito(flujo, opciones)`: la guardia de la forma exacta del nodo (la de Q'Taco, común).
+ *   - `hallazgosDelCarrito(flujo, opciones)`: la guardia de la forma exacta del nodo (la de la venta mínima, común).
  *
  * La ruta del webhook es una URL de capacidad: en el JSON versionado va SOLO el marcador `REEMPLAZAR_RUTA_CARRITO_<TENANT>`; la reemplaza `preparar-import.sh`. La credencial va por NOMBRE (la de la ingesta del comercio).
  */

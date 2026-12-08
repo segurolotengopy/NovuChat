@@ -268,6 +268,12 @@
               "value": "vacuna|vacunas|vacunar|vacunacion|vacunación|crema|cremas|consulta virtual|consultas virtuales|virtual|virtuales|videollamada|video llamada|en linea|en línea|online|a distancia"
             },
             {
+              "id": "b_palabrasClaveClinicas",
+              "name": "palabrasClaveClinicas",
+              "type": "string",
+              "value": "fiebre|febril|calentura|vomito|vomitos|vomita|vomitando|diarrea|tos|resfrio|resfriado|gripe|congestion|moco|mocos|sarpullido|erupcion|ronchas|granitos|manchas|alergia|dolor|duele|duelen|me duele|le duele|le duelen|medicamento|medicamentos|dosis|jarabe|antibiotico|paracetamol|ibuprofeno|que le doy|que le puedo dar|puedo darle|infeccion|garganta|deshidratado|deshidratacion|respira mal|respira rapido|colico|colicos|sangra|sangrado|se golpeo|se cayo|quemadura|picadura|intoxicacion|ictericia"
+            },
+            {
               "id": "b_palabrasClaveEmergencia",
               "name": "palabrasClaveEmergencia",
               "type": "string",

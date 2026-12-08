@@ -9,8 +9,8 @@
 // el trato y la atención (los umbrales de uso extendido). LOS RUBROS NO: la lista de la consola puede estar desajustada con la del documento comercial, y este chat tiene la suya.
 //
 // LO PROPIO DE ESTE FLUJO (las instrucciones del documento, los rubros con sus puntos clave, los cierres exactos, las frases de respaldo, los textos fijos y el modelo) viene del
-// archivo de datos `admin/scripts/datos/chat-novuchat/novuchat.json` y el constructor lo inyecta en la línea marcada de abajo (`@@datos`): debe aparecer exactamente una vez.
-const CH_DATOS = null; // @@datos
+// archivo de datos de su tenant (`admin/scripts/datos/chat-novuchat/<tenant>.json`) y el constructor lo inyecta en la declaración `const CH_DATOS` que va DELANTE de este archivo (un paquete
+// aparte del flujo, con una sola línea marcada `@@datos`): este archivo no declara `CH_DATOS`, lo usa, y por eso sigue siendo el mismo para todo flujo que lo incluya.
 
 const base = cnPrimero('Config base') || {};
 const carga = cnPrimero('Carga de entrada') || {};

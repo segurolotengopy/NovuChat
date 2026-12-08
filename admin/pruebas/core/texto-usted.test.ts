@@ -88,6 +88,8 @@ describe('utAUsted: frases de los textos fijos de agenda', () => {
 
   it('los textos fijos de la agenda mínima no conservan palabras de tuteo, salvo la lista explícita de pendientes', () => {
     const base = join(RAIZ_REPO, 'Flujos/clientes/agenda-minima/src/nodos');
+    // B4 (08/12/2026): cuatro de estos nodos son variantes declaradas de core (`sin-agente/agenda/`).
+    const rutaDe = (f: string): string => (f === 'armar-mensajes' ? join(base, `${f}.js`) : join(RAIZ_REPO, 'Flujos/src/core/sin-agente/agenda', `${f}.js`));
     // Pendientes declarados: no son texto al paciente (es una instrucción al modelo en el prompt del comercio) y la tabla no puede resolverla sin riesgo.
     // Las dos formas literales tal como aparecen en la fuente: con comillas simples dentro de otro literal, o con las comillas escapadas (\").
     const PENDIENTES = [
@@ -97,7 +99,7 @@ describe('utAUsted: frases de los textos fijos de agenda', () => {
     const quedan: string[] = [];
     let revisados = 0;
     for (const f of ['armar-mensajes', 'uso-extendido', 'comercio-no-operativo', 'config-del-negocio']) {
-      const src = readFileSync(join(base, `${f}.js`), 'utf8');
+      const src = readFileSync(rutaDe(f), 'utf8');
       for (const m of src.matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)) {
         const lit = m[1] ?? m[2] ?? m[3] ?? '';
         if (!PROHIBIDAS.test(lit)) continue;

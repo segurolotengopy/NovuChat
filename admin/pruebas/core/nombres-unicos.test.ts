@@ -59,6 +59,17 @@ export const EXCEPCIONES: Record<string, Excepcion> = {
     motivo: 'Van en nodos distintos del chat de NovuChat («Procesar respuesta» y «Estado de la conversación»), así que hoy no se pisan. Unificar en la pieza común de captación.',
     vence: VENCE_MAXIMO,
   },
+  // B4 (08/12/2026): las variantes de esqueleto de «Carga de entrada» y «Config del negocio» se repiten con otra variante de la misma pieza común. Cada flujo incluye UNA sola por nodo (las marcas `@@<modo><+paquetes>><paquete>` y su equivalente en agenda y venta mínima).
+  ...Object.fromEntries(['cnPrueba', 'cnValorDeMeta'].map((n) => [n, {
+    archivos: ['src/core/sin-agente/agenda/carga-de-entrada.js', 'src/core/sin-agente/turno/carga-de-entrada.js'],
+    motivo: 'Dos variantes de «Carga de entrada»: la de agenda mínima (corre antes de «Config base» y no filtra eventos) y la común de turno. Un flujo incluye UNA por nodo; unificarlas cambiaría la conducta (B4 no la cambia).',
+    vence: VENCE_MAXIMO,
+  }])),
+  limpiarOferta: {
+    archivos: ['src/core/captacion/config-del-negocio.js', 'src/core/sin-agente/chat/config-del-negocio.js'],
+    motivo: 'Dos variantes de «Config del negocio»: la de captación mínima (congelada) y la del chat; un flujo incluye UNA por nodo. Se unifican cuando se retire captación mínima.',
+    vence: VENCE_MAXIMO,
+  },
 };
 
 /** Los archivos `.js` bajo `dir`, a cualquier profundidad. */

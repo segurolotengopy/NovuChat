@@ -57,3 +57,7 @@ Código de Bellido **descongelado por orden expresa de Andres el 04/11/2026 solo
 - **Sin botón:** las expresiones de «Armar mensajes» que quitan el texto que nombra un botón inexistente (sin número de recepción) entienden también «toque/tóquele».
 - **Mensajes por conversación: 0.** Nodos: sin cambio. Pruebas: bloques «el trato…» y «con usted…» de `admin/pruebas/agenda-minima-flujo.test.ts`, con la referencia de tuteo `admin/pruebas/referencias/agenda-minima-textos-tuteo.json`.
 - **Tabla del core:** los huecos que tenía `UT_USTED` («Respóndeme», «me repites», «atenderte», «Disculpa,») ya están cerrados (04/12/2026, `core/ut-usted-frases-agenda`); el usted se puede encender sin más cambios aquí. Solo los campos `mensaje*` del respaldo pasan por `utAUsted` (no las palabras clave ni el nombre del negocio).
+
+## B4 (08/12/2026): variantes declaradas
+
+«Normalizar entrada», «Config del negocio», «Uso extendido», «Comercio no operativo» y «Carga de entrada» ya no viven en `src/nodos/`: son las variantes declaradas de `Flujos/src/core/sin-agente/agenda/` (sin nombres de cliente) y `construir.mjs` las incluye al final del nodo. Las listas de palabras clave del cliente (`palabrasClaveDoctor`, `palabrasClaveClinicas`) son dato de su «Config base» (`flujo.plantilla.json`). Ver `Flujos/src/core/VARIANTES.md`.
