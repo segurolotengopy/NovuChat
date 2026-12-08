@@ -116,8 +116,8 @@ describe('liPlanDeImagen con `soloPiezaUnica`', () => {
 describe('el flujo de Walisuma con `imagenesDeProducto` (sin el nodo de comparación: solo piezas únicas)', () => {
   it('el dato está, con las dos opciones, y las frases y el texto fijo son los de Andres', () => {
     expect(DATOS['imagenesDeProducto']).toEqual({ soloPiezaUnica: true, catalogoSiempre: true });
-    expect(DATOS['frases']['fotoExactaUnaPieza']).toBe('Sí, es nuestro {NOMBRE}. {DESCRIPCION}\n\nPrecio: {PRECIO}.\n\n¿Cuántas unidades desea? En el botón puede ver nuestro catálogo completo.');
-    expect(DATOS['frases']['fotoExactaVarias']).toBe('Sí, esa pieza es nuestra y la tenemos así:\n{PIEZAS}\n\nCuéntenos el color o modelo que prefiere y le ayudamos con su pedido. En el botón puede ver las fotos de cada uno.');
+    expect(DATOS['frases']['fotoExactaUnaPieza']).toBe('Sí, es nuestro {NOMBRE}. {DESCRIPCION}\n\nPrecio: {PRECIO}.\n\n¿Cuántas unidades desea?');
+    expect(DATOS['frases']['fotoExactaVarias']).toBe('Sí, esa pieza es nuestra y la tenemos así:\n{PIEZAS}\n\nCuéntenos el color o modelo que prefiere y le ayudamos con su pedido.');
     expect(DATOS['frases']['fotoExactaSugerencia']).toBe('También tenemos {NOMBRE} ({PRECIO}), que la acompaña muy bien.');
     expect(DATOS['textos']['imagenAlCatalogo']).toBe('Gracias por su imagen. En el botón puede ver nuestro catálogo con fotos, colores y precios; cuando encuentre la pieza que busca, cuéntenos cuál y le ayudamos con su pedido.');
   });

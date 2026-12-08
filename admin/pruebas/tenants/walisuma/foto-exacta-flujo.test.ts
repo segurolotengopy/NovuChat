@@ -53,7 +53,8 @@ describe('la foto exacta en el flujo: lo que el comercio asignó a esa foto, por
     const x = cuerpo(t);
     expect(x).toContain('Sí, es nuestro Llavero de lagarto. Cuero de lagarto.');
     expect(x).toMatch(/Precio: Bs 180\./);
-    expect(x).toContain('¿Cuántas unidades desea? En el botón puede ver nuestro catálogo completo.');
+    expect(x).toContain('¿Cuántas unidades desea?');
+    expect(x).not.toContain('En el botón');
     expect(x).not.toMatch(/Cód\.|WAL-/);
     expect(JSON.stringify(t.mensajes[0]?.payload)).toContain(ENLACE);
     expect(t.mensajes).toHaveLength(1); expect(t.avisos).toHaveLength(0);
@@ -64,7 +65,7 @@ describe('la foto exacta en el flujo: lo que el comercio asignó a esa foto, por
     const x = cuerpo(t);
     expect(x).toContain('Sí, esa pieza es nuestra y la tenemos así:');
     for (const n of ['Dopp kit Walnut', 'Dopp kit Black', 'Dopp kit Sage']) expect(x).toMatch(new RegExp(`• ${n}: Bs 325`));
-    expect(x).toContain('En el botón puede ver las fotos de cada uno.');
+    expect(x).not.toContain('En el botón');
     expect(JSON.stringify(t.mensajes[0]?.payload)).toContain(ENLACE);
     expect(t.mensajes).toHaveLength(1);
   });
