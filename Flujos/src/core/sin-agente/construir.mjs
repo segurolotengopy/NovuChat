@@ -152,13 +152,20 @@ export function codigoDe(p, marca, nodo) {
     if (!fuente || fuente.length < 1) throw new Error(`${nodo}: el config no declara el paquete «${medio[1]}»`);
     return fuente.join('\n') + '\n';
   }
-  // `@@comun>paquete`: los comunes del flujo y, a continuación, un archivo de core declarado como paquete, INCLUIDO tal cual
-  // (el nodo es el archivo de core: una sola fuente, sin copia). Es lo que hacen «Carga de entrada» y «Puerta del turno».
-  const nucleo = /^@@comun>([a-z][a-z0-9-]*)$/.exec(marca);
+  // `@@<modo><+paquetes>><paquete>` (B4, 08/12/2026; `modo` = `todo`, `comun` o `solo`): lo mismo que la marca de ruta (`@@todo+a+b:nodos/x.js`) pero el nodo es un ARCHIVO DE CORE declarado
+  // como paquete, INCLUIDO tal cual (una sola fuente, sin copia): librerías (solo en `todo`), comunes (salvo en `solo`), los paquetes pedidos con `+` y, al final, el paquete del nodo.
+  // `@@comun>paquete` es el caso sin paquetes pedidos y es lo que hacen «Carga de entrada» y «Puerta del turno». El nodo resultante TERMINA en el archivo de core (lo reconoce M4).
+  const nucleo = /^@@(todo|comun|solo)((?:\+[a-z][a-z0-9-]*)*)>([a-z][a-z0-9-]*)$/.exec(marca);
   if (nucleo) {
-    const fuente = Object.hasOwn(p.paquetes, nucleo[1]) ? p.paquetes[nucleo[1]] : undefined;
-    if (!fuente || fuente.length < 1) throw new Error(`${nodo}: el config no declara el paquete «${nucleo[1]}»`);
-    return [...p.comun, ...fuente].join('\n\n') + '\n';
+    const pedidos = nucleo[2] ? nucleo[2].slice(1).split('+') : [];
+    for (const pk of pedidos) if (!Object.hasOwn(p.paquetes, pk)) throw new Error(`${nodo}: el config no declara el paquete «${pk}»`);
+    const fuente = Object.hasOwn(p.paquetes, nucleo[3]) ? p.paquetes[nucleo[3]] : undefined;
+    if (!fuente || fuente.length < 1) throw new Error(`${nodo}: el config no declara el paquete «${nucleo[3]}»`);
+    const delante = [];
+    if (nucleo[1] === 'todo') delante.push(...p.librerias);
+    if (nucleo[1] !== 'solo') delante.push(...p.comun);
+    for (const pk of pedidos) delante.push(...p.paquetes[pk]);
+    return [...delante, ...fuente].join('\n\n') + '\n';
   }
   const m = MARCA.exec(marca);
   if (!m) throw new Error(`${nodo}: marca no válida: ${marca}`);

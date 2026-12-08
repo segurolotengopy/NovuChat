@@ -77,7 +77,7 @@
     },
     {
       "parameters": {
-        "jsCode": "@@comun:nodos/carga-de-entrada.js"
+        "jsCode": "@@comun>turno-carga"
       },
       "id": "carga-de-entrada",
       "name": "Carga de entrada",
@@ -136,7 +136,7 @@
     },
     {
       "parameters": {
-        "jsCode": "@@comun+sesion:nodos/config-del-negocio.js"
+        "jsCode": "@@comun+sesion+chat-datos>chat-config"
       },
       "id": "config-del-negocio",
       "name": "Config del negocio",
@@ -242,7 +242,7 @@
     },
     {
       "parameters": {
-        "jsCode": "@@todo+baja:nodos/puerta-del-turno.js"
+        "jsCode": "@@todo+baja>chat-puerta"
       },
       "id": "puerta-del-turno",
       "name": "Puerta del turno",
