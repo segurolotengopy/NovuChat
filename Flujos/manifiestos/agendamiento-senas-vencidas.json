@@ -1,0 +1,12 @@
+{
+  "flujo": "agendamiento-senas-vencidas.json",
+  "conservanMarcadores": {
+    "Config base": "REEMPLAZAR_"
+  },
+  "codigo": {
+    "Config de la seña": "core/barridos/config-de-la-sena.js",
+    "Calendarios del negocio": "core/barridos/calendarios-del-negocio.js",
+    "Vencidas": "core/barridos/vencidas.js"
+  },
+  "prompts": {}
+}

@@ -17,6 +17,7 @@ if (process.argv[1] && process.argv[1].endsWith('limpiar-cierres-de-prueba.mjs')
  *
  *   node scripts/plataforma/limpiar-cierres-de-prueba.mjs --proyecto novuchat-demo
  */
+import { COMERCIOS_NO_TOCADOS } from "./comercios-no-tocados.mjs";
 const args = process.argv.slice(2);
 const i = args.indexOf('--proyecto');
 const PROYECTO = i >= 0 ? args[i + 1] : null;
@@ -36,6 +37,7 @@ const tenants = await db.collection('tenants').get();
 console.log(`\nProyecto ${PROYECTO}\n`);
 
 for (const t of tenants.docs) {
+  if (COMERCIOS_NO_TOCADOS.some((e) => t.id.startsWith(e))) continue; // dados de baja o fuera de alcance
   const cierres = await db.collection(`tenants/${t.id}/cierres`).get();
   let borrados = 0;
   for (const d of cierres.docs) {

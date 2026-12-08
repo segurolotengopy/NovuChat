@@ -7,7 +7,7 @@
  * solo borra valores). Si el contador de ID (`LEAD-n`) queda sin filas, el flujo arranca de nuevo desde su valor inicial.
  *
  *   ENV_FILE=<.env con N8N_BASE_URL y N8N_API_KEY> SHEET_ID=<id de la hoja> \
- *   node scripts/plataforma/vaciar-hoja-crm.mjs --proyecto <id> --tenant <rroca-...>
+ *   node scripts/plataforma/vaciar-hoja-crm.mjs --proyecto <id> --tenant <comercio>
  *        [--aplicar --respaldo <ruta absoluta> --confirmo-produccion <tenant> --confirmo-hoja <últimos 6 del SHEET_ID> [--acepto-borrar-equipo]]
  *
  * SECO: lee A3:T y reporta SOLO conteos: filas con ID, filas con algo en las columnas del EQUIPO (J..M: responsable, próxima acción, valor,
@@ -34,7 +34,7 @@ const HOJA = 'Leads_CRM';
 const CON_VALOR = ['proyecto', 'tenant', 'respaldo', 'confirmo-produccion', 'confirmo-hoja'];
 const BANDERAS = ['aplicar', 'acepto-borrar-equipo'];
 
-export const USO = '  ENV_FILE=… SHEET_ID=… node scripts/plataforma/vaciar-hoja-crm.mjs --proyecto <id> --tenant <rroca-evy|rroca-emma|rroca-ruben|rroca-antonio> '
+export const USO = '  ENV_FILE=… SHEET_ID=… node scripts/plataforma/vaciar-hoja-crm.mjs --proyecto <id> --tenant <comercio> '
   + '[--aplicar --respaldo <ruta> --confirmo-produccion <tenant> --confirmo-hoja <últimos 6 del SHEET_ID> [--acepto-borrar-equipo]]';
 
 export function analizarArgumentos(argv, env = process.env, opciones = {}) {

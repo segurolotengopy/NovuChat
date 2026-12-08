@@ -103,11 +103,9 @@ describe('Inventario: qué flujos tienen manifiesto', () => {
     // «Preparar imagen»): son el mismo módulo que en reservas, inyectado, no
     // una copia. El resto de su código sigue en el JSON (FL2).
     expect(CON_MANIFIESTO).toEqual(expect.arrayContaining(['clientes/demo-b/demo-b-venta-cobro.json', 'novuchat-onboarding.json']));
-    // Los que todavía no se ensamblan, dichos con nombre: son el bloque B-2.
-    expect(SIN_MANIFIESTO).toEqual([
-      'agendamiento-seguimientos.json', 'agendamiento-senas-vencidas.json', 'bellido-agendamiento.json',
-      'latido-n8n.json',
-    ]);
+    // Los que no se ensamblan, dichos con nombre. `latido-n8n.json` queda a mano a propósito y para siempre (Andres, botón del 07/12/2026):
+    // un monitor no depende de lo que vigila. Los dos barridos de agendamiento tienen manifiesto desde esa fecha.
+    expect(SIN_MANIFIESTO).toEqual(['bellido-agendamiento.json', 'latido-n8n.json']);
   });
 
   it('el Demo B y la captación inyectan TODOS sus nodos Code (FL2), sin prompts todavía', () => {
