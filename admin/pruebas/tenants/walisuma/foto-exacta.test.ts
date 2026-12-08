@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ANA, crear, hablar, mImagen, mTexto, modelo, panelOk, textos } from './mundo';
+import { entornoDelEmulador } from '../../core/entorno-del-hijo.ts';
 import { documentoDe, medidasDeJpeg, problemaDeImagen, problemasDelMapa } from '../../../scripts/datos/cargar-fotos-de-referencia.mjs';
 
 const RAIZ = new URL('../../../../', import.meta.url);
@@ -273,7 +274,7 @@ describe('el script `cargar-fotos-de-referencia.mjs`', () => {
       mkdirSync(join(dir, 'hojas'));
       writeFileSync(join(dir, 'hojas', '1.jpg'), jpeg(1024, 1000, 5000));
       const antes = readdirSync(dir).sort();
-      const r = spawnSync(process.execPath, [new URL('admin/scripts/datos/cargar-fotos-de-referencia.mjs', RAIZ).pathname, '--tenant', 'walisuma', '--mapa', join(dir, 'mapa.json'), '--carpeta', dir], { encoding: 'utf8', env: { PATH: process.env['PATH'] ?? '' } });
+      const r = spawnSync(process.execPath, [new URL('admin/scripts/datos/cargar-fotos-de-referencia.mjs', RAIZ).pathname, '--tenant', 'walisuma', '--mapa', join(dir, 'mapa.json'), '--carpeta', dir], { encoding: 'utf8', env: entornoDelEmulador({}) });
       expect(r.status, r.stderr).toBe(0);
       expect(r.stdout).toMatch(/Seco: no se escribió nada/);
       expect(r.stdout).toMatch(/4 lista\(s\)/);
@@ -281,11 +282,11 @@ describe('el script `cargar-fotos-de-referencia.mjs`', () => {
       // Con una imagen que falta o que no cumple, no pasa.
       rmSync(join(dir, 'a-2.jpg'));
       writeFileSync(join(dir, 'a-3.jpg'), jpeg(800, 600));
-      const mal = spawnSync(process.execPath, [new URL('admin/scripts/datos/cargar-fotos-de-referencia.mjs', RAIZ).pathname, '--tenant', 'walisuma', '--mapa', join(dir, 'mapa.json'), '--carpeta', dir], { encoding: 'utf8', env: { PATH: process.env['PATH'] ?? '' } });
+      const mal = spawnSync(process.execPath, [new URL('admin/scripts/datos/cargar-fotos-de-referencia.mjs', RAIZ).pathname, '--tenant', 'walisuma', '--mapa', join(dir, 'mapa.json'), '--carpeta', dir], { encoding: 'utf8', env: entornoDelEmulador({}) });
       expect(mal.status).toBe(1);
       expect(mal.stderr).toMatch(/a-2\.jpg: no está/); expect(mal.stderr).toMatch(/a-3\.jpg: 800×600/);
       // `--aplicar` sin proyecto y bucket: mal llamado, y no intenta conectarse.
-      const sinProyecto = spawnSync(process.execPath, [new URL('admin/scripts/datos/cargar-fotos-de-referencia.mjs', RAIZ).pathname, '--tenant', 'walisuma', '--mapa', join(dir, 'mapa.json'), '--carpeta', dir, '--aplicar'], { encoding: 'utf8', env: { PATH: process.env['PATH'] ?? '' } });
+      const sinProyecto = spawnSync(process.execPath, [new URL('admin/scripts/datos/cargar-fotos-de-referencia.mjs', RAIZ).pathname, '--tenant', 'walisuma', '--mapa', join(dir, 'mapa.json'), '--carpeta', dir, '--aplicar'], { encoding: 'utf8', env: entornoDelEmulador({}) });
       expect(sinProyecto.status).toBe(2);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
