@@ -32,11 +32,11 @@ export interface Excepcion { dueno: string; vence: string; motivo: string; desde
 /** Fecha de alta del mapa: ninguna excepción vence más de 90 días después (2026-11-12 + 90 = 2027-02-10). */
 export const ALTA = '2026-11-12';
 /** Cuántas excepciones hay hoy, medidas con las pruebas el 12/11/2026 (70 tras declarar las dos variantes de venta digital el 13/11/2026 y, antes, 76 tras cerrar la de la redirección, aplicar el contrato sin agente, declarar dos expresiones de NIEGA_IA y llevar «Carga de entrada» y «Puerta del turno» a core, y 74 tras cerrar la de errorWorkflow de Q'Taco, el 13/11/2026). SOLO BAJA. 68 → 45 el 29/11/2026: retiro de los rroca-* y las doctoras (cliente dado de baja; 16 de núcleo común, 3 de errorWorkflow y 4 de capacidades). */
-export const TOPE = 42; // 07/12/2026: 47 - 5 (M4 de las dos redirecciones de Q'Taco, un Set de datos; M5 de agenda mínima y de las dos venta mínima). Antes: 45 (main, tras el retiro de los rroca-* y las doctoras, 29/11/2026) + las dos de CEAMI emparejadas con el Demo B (B3a, 29/11/2026)
+export const TOPE = 37; // 07/12/2026 (B5): 42 - 5 (errorWorkflow del Demo A, Demo B, CEAMI, agenda mínima y el chat de NovuChat, desde el manifiesto y construir.mjs). Antes: 07/12/2026: 47 - 5 (M4 de las dos redirecciones de Q'Taco, un Set de datos; M5 de agenda mínima y de las dos venta mínima). Antes: 45 (main, tras el retiro de los rroca-* y las doctoras, 29/11/2026) + las dos de CEAMI emparejadas con el Demo B (B3a, 29/11/2026)
 /** El mismo tope desglosado por regla (la suma es `TOPE`). Cada cuenta es la medida el 12/11/2026. SOLO BAJA. */
 export const TOPE_POR_REGLA: Record<Regla, number> = {
   // B3a (29/11/2026, decisión de la dueña del core): +1 en error-workflow-por-nombre (9 → 10) y +1 en ux-derivacion (4 → 5) por CEAMI, EMPAREJADA con el Demo B.
-  'nucleo-comun': 20, 'niega-ia': 1, 'error-workflow-por-nombre': 10, 'ux-derivacion': 5, 'capacidades-comunes': 6, 'flujos-origen': 0, entregas: 0, 'expresiones-n8n': 0,
+  'nucleo-comun': 20, 'niega-ia': 1, 'error-workflow-por-nombre': 5, 'ux-derivacion': 5, 'capacidades-comunes': 6, 'flujos-origen': 0, entregas: 0, 'expresiones-n8n': 0,
 };
 
 const DUENO = 'por asignar (Principal)';
@@ -101,12 +101,12 @@ export const EXCEPCIONES: Record<string, Excepcion> = {
   ], 'NIEGA_IA')),
   // errorWorkflow por nombre (`core/error-workflow-por-nombre.test.ts`): Emma, Rubén, Antonio (23/11/2026) y las dos salidas de producción de Q'Taco llevan el marcador. Quedan las demás.
   ...porRegla('error-workflow-por-nombre', 'Sin settings.errorWorkflow con el marcador de la alerta de envío incierto; se asigna al adoptar la alerta, no en la etapa 0', unNodo([
-    ...RAIZ_QUE_ATIENDEN, ...SIN_AGENTE_QUE_ATIENDEN.filter((j) => !j.includes('venta-minima.qtaco')),
+    ...RAIZ_QUE_ATIENDEN.filter((j) => !j.startsWith('demo-')), ...SIN_AGENTE_QUE_ATIENDEN.filter((j) => !j.includes('venta-minima.qtaco') && !j.includes('agenda-minima.v0') && !j.includes('chat-novuchat.novuchat')),
   ], 'settings.errorWorkflow')),
+  // 07/12/2026 (M6, B5): cerradas Demo A, Demo B (y CEAMI, que hereda su lienzo), agenda mínima y el chat de NovuChat: `errorWorkflow` desde el manifiesto / `construir.mjs`. Quedan Bellido (raíz), el onboarding, captación, Casa Bermejo y Walisuma.
   // Derivación (`core/ux-derivacion.test.ts`): flujos fuera del registro por carpeta, sin tabla de derivación. 4.
   ...porRegla('ux-derivacion', 'Flujo de la raíz de Flujos/ sin tabla de derivación propia (el registro es por carpeta de experimental/); no se arregla en la etapa 0', unNodo(RAIZ_QUE_ATIENDEN, 'tabla de derivación')),
   // CEAMI (B3a, 29/11/2026): EMPAREJADAS con las del Demo B en las dos reglas de arriba; mismo vencimiento (VENCE). `excepciones-emparejadas.test.ts`.
-  ...porRegla('error-workflow-por-nombre', MOTIVO_LIENZO_DEMO_B, unNodo([CEAMI_DEMO], 'settings.errorWorkflow')),
   ...porRegla('ux-derivacion', MOTIVO_LIENZO_DEMO_B, unNodo([CEAMI_DEMO], 'tabla de derivación')),
   // Capacidades comunes (D2; etapa 1): el contrato para flujos sin agente (`faltantesDeMediosSinAgente`) lo cumple agenda mínima (las dos doctoras, que también lo cumplían, se retiraron el 29/11/2026); el resto conserva su excepción, con lo que le falta. 6.
   ...porRegla('capacidades-comunes', 'Flujo sin agente: «¿Es audio?» bifurca además a «Guardar comprobante» (POST con el binario, sin pasar por un «Preparar …») y «Interpretar lectura» vuelve a otro destino que los terminales de la rama; el contrato sin agente no admite esa extensión de Cobros (hace falta decidir si se admite como declarada)', unNodo([

@@ -1,5 +1,6 @@
 {
   "flujo": "clientes/demo-a/demo-a-agendamiento.json",
+  "errorWorkflow": true,
   "conservanMarcadores": {
     "Config base": "REEMPLAZAR_",
     "Entrega del receptor": "REEMPLAZAR_RUTA_RECEPTOR_",

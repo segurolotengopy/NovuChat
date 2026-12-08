@@ -5,6 +5,7 @@
     "timezone": "America/La_Paz",
     "executionTimeout": 60,
     "saveManualExecutions": false,
+    "errorWorkflow": "REEMPLAZAR_ID_ERROR_WORKFLOW",
     "saveDataSuccessExecution": "none",
     "saveDataErrorExecution": "none",
     "saveExecutionProgress": false
