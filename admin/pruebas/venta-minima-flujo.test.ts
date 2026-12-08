@@ -30,6 +30,7 @@ import { describe, expect, it } from 'vitest';
 import { entornoDelEmulador } from './core/entorno-del-hijo.ts';
 import { configBase, destinos, expresion, type Flujo, type J } from './lib/flujo';
 import { crearMundo, ROLES_POR_OMISION, type Doble, type LlamadaDoble, type Mundo, type ResultadoTurno } from './lib/n8n-de-mentira';
+import { NODOS_DE_VENTA_MINIMA_EN_CORE, rutaDeNodoVM } from './lib/venta-minima-fuentes';
 import { copiarModulosComunesAlTemporal, doblesDelGuardado } from './lib/doble-guardado';
 import { crearSesion, ESPACIO, ESPACIO_PRUEBA, type SesionDeMentira } from './lib/venta-minima-sesion';
 import { NODOS_DEL_GUARDADO, NODOS_DEL_GUARDADO_SALIENTE, URL_DESCARGA_GUARDADO } from '../../Flujos/src/core/sin-agente/guardado.mjs';
@@ -1891,8 +1892,10 @@ describe('no negociable 10: prefijo, topes y áreas', () => {
     for (const t of todo) expect(t.replace(/Ver la carta/g, ''), t).not.toMatch(/\bmen[uú]\b/i);
     // Y en el código de los nodos: ningún texto al cliente manda a escribir «menú»/«menu» (los respaldos, derivaciones y la carta incluidos).
     const nodos = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/clientes/venta-minima/src/nodos');
-    for (const f of readdirSync(nodos).filter((x) => x.endsWith('.js'))) {
-      const codigo = readFileSync(join(nodos, f), 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+    // B4: los cuatro nodos que son variantes de core (`sin-agente/venta-minima/`) se revisan también.
+    const archivos = [...readdirSync(nodos).filter((x) => x.endsWith('.js')).map((f) => [f, join(nodos, f)] as const), ...NODOS_DE_VENTA_MINIMA_EN_CORE.map((n) => [`${n}.js`, rutaDeNodoVM(n, join(nodos, '..'))] as const)];
+    for (const [f, ruta] of archivos) {
+      const codigo = readFileSync(ruta, 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
       expect(codigo, f).not.toMatch(/escribe «men[uú]»|title: 'Men[uú]'/i);
       expect(codigo, f).not.toMatch(/escribe «menu» para/i);
     }

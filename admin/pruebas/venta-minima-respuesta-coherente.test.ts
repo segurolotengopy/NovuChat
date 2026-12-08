@@ -14,12 +14,16 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { rutaDeNodoVM } from './lib/venta-minima-fuentes';
 import { ejecutar, type J, type Referencias } from './lib/flujo';
 import { voz } from './lib/venta-minima-voz';
 import { asentarCupos, comprometer, consumirCupos, crearSesion, leerSesion, type SesionDeMentira } from './lib/venta-minima-sesion';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/clientes/venta-minima/src');
-const leer = (r: string): string => readFileSync(join(RAIZ, r === 'lib/avisos.js' ? '../../../src/core/sin-agente/avisos.js' : r), 'utf8');
+const leer = (r: string): string => {
+  const nodo = /^nodos\/(.+)\.js$/.exec(r);
+  return readFileSync(nodo ? rutaDeNodoVM(nodo[1]!, RAIZ) : join(RAIZ, r === 'lib/avisos.js' ? '../../../src/core/sin-agente/avisos.js' : r), 'utf8');
+};
 const LIBRERIAS = ['comun', 'pedido', 'reserva', 'promos', 'avisos', 'cobro'].map((n) => leer(`lib/${n}.js`));
 // El módulo común de Pedidos (qr-del-pedido.js) va detrás de las librerías propias, como lo arma construir.mjs.
 const PQR = readFileSync(join(RAIZ, '../../../src/modulos/pedidos/qr-del-pedido.js'), 'utf8');

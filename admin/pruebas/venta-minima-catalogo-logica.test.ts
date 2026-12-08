@@ -16,6 +16,7 @@
  *     forma válida, de otro número, de otro comercio, repetido o sin ítems no produce nada.
  * Reloj: lunes 05/10/2026 10:00 en La Paz. Teléfonos sintéticos con seis ceros.
  */
+import { rutaDeNodoVM } from './lib/venta-minima-fuentes';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -925,7 +926,7 @@ describe('una sola fuente de verdad para la validación del carrito', () => {
 
   it('el bloque de `Carga de entrada` es el CÓDIGO de `validar-carrito.js` del Demo B (copia temporal hasta que `construir.mjs` lo incluya)', () => {
     const modulo = readFileSync(join(CARPETA_VM, '../../src/modulos/catalogo-web/validar-carrito.js'), 'utf8');
-    const nodoFuente = readFileSync(join(CARPETA_VM, 'src/nodos/carga-de-entrada.js'), 'utf8');
+    const nodoFuente = readFileSync(rutaDeNodoVM('carga-de-entrada', join(CARPETA_VM, 'src')), 'utf8');
     const ini = nodoFuente.indexOf('function cdeValidarCarritoDemoB($input) {\n') + 'function cdeValidarCarritoDemoB($input) {\n'.length;
     const fin = nodoFuente.indexOf('\n}\n// <<< FIN validar-carrito.js');
     expect(ini).toBeGreaterThan('function cdeValidarCarritoDemoB($input) {\n'.length);

@@ -59,15 +59,31 @@ const ARCHIVO_DE_VENTA_DIGITAL: Record<string, string> = {
 };
 
 /**
+ * B4 (08/12/2026): las 11 variantes declaradas de ESQUELETO (`Flujos/src/core/sin-agente/<esqueleto>/`), una por nodo y esqueleto: agenda mínima (5), venta mínima (4) y chat (2).
+ * Cada una es un archivo único, sin nombres de cliente, que el constructor del flujo INCLUYE al final del nodo (`@@<modo><+paquetes>><paquete>` o su equivalente). Lista CERRADA:
+ * `nucleo-comun.test.ts` compara este mapa con el disco, y una variante nueva se declara aquí, en `VARIANTES.md` y en esa prueba.
+ */
+export const VARIANTES_DE_ESQUELETO: Record<string, string[]> = {
+  'Normalizar entrada': ['sin-agente/agenda/normalizar-entrada.js'],
+  'Config del negocio': ['sin-agente/agenda/config-del-negocio.js', 'sin-agente/venta-minima/config-del-negocio.js', 'sin-agente/chat/config-del-negocio.js'],
+  'Uso extendido': ['sin-agente/agenda/uso-extendido.js', 'sin-agente/venta-minima/uso-extendido.js'],
+  'Comercio no operativo': ['sin-agente/agenda/comercio-no-operativo.js', 'sin-agente/venta-minima/comercio-no-operativo.js'],
+  'Carga de entrada': ['sin-agente/agenda/carga-de-entrada.js', 'sin-agente/venta-minima/carga-de-entrada.js'],
+  'Puerta del turno': ['sin-agente/chat/puerta-del-turno.js'],
+};
+
+/**
  * Las variantes declaradas (lista cerrada de `VARIANTES.md`) de un nodo común, leídas de `Flujos/src/core`. «Carga de entrada» y «Puerta del
- * turno» tienen UNA cada una (`sin-agente/turno/`): el flujo que lleva otra versión es una excepción de M4 hasta que se unifique.
+ * turno» tienen la común (`sin-agente/turno/`) y las de esqueleto (`VARIANTES_DE_ESQUELETO`): el flujo que lleva otra versión es una excepción de M4.
  */
 export function variantesDeNodo(nodo: string, srcCore: string = SRC_CORE): string[] {
   const turno = ARCHIVO_DE_TURNO[nodo];
-  if (turno) return [join(srcCore, turno)].filter((r) => existsSync(r)).map((r) => readFileSync(r, 'utf8'));
+  if (turno) {
+    return [turno, ...(VARIANTES_DE_ESQUELETO[nodo] ?? [])].map((r) => join(srcCore, r)).filter((r) => existsSync(r)).map((r) => readFileSync(r, 'utf8'));
+  }
   const base = ARCHIVO_DE_NODO[nodo];
   if (!base) return [];
-  return [`${base}.js`, `venta/${base}.js`, `captacion/${base}.js`, ARCHIVO_DE_VENTA_DIGITAL[nodo]]
+  return [`${base}.js`, `venta/${base}.js`, `captacion/${base}.js`, ARCHIVO_DE_VENTA_DIGITAL[nodo], ...(VARIANTES_DE_ESQUELETO[nodo] ?? [])]
     .filter((r): r is string => typeof r === 'string')
     .map((r) => join(srcCore, r)).filter((r) => existsSync(r)).map((r) => readFileSync(r, 'utf8'));
 }
