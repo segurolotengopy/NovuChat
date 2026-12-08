@@ -1,0 +1,10 @@
+{
+  "flujo": "agendamiento-seguimientos.json",
+  "conservanMarcadores": {
+    "Config base": "REEMPLAZAR_"
+  },
+  "codigo": {
+    "Un item por solicitud": "core/barridos/un-item-por-solicitud.js"
+  },
+  "prompts": {}
+}

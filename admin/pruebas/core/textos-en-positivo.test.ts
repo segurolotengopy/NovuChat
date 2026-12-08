@@ -34,6 +34,7 @@ export const EXCEPCIONES_POSITIVO: ExcepcionPositivo[] = [
   { archivo: "Flujos/src/core/barridos/armar-alerta.js", fragmento: "Un flujo con relé se detuvo: no se sabe si un envío salió o ", porque: AVI },
   { archivo: "Flujos/src/core/barridos/armar-alerta.js", fragmento: "Revisar en n8n el flujo indicado antes de reintentar; no ree", porque: AVI },
   { archivo: "Flujos/src/core/barridos/armar-alerta.js", fragmento: "Un flujo terminó con error.\\nEl detalle no se copia aquí.", porque: AVI },
+  { archivo: "Flujos/src/core/barridos/un-item-por-solicitud.js", fragmento: "y no alcanzamos a confirmar tu cita.", porque: "pendiente B3: texto movido sin cambio desde el JSON del barrido (PR 1264); su redacción en positivo va con los textos B3. Dueño: Corrección Bermejo. Vence: 2027-01-31" },
   { archivo: "Flujos/src/core/captacion/config-del-negocio.js", fragmento: "(no hay rubros cargados: pregúntale a qué se dedica su negoc", porque: B3 },
   { archivo: "Flujos/src/core/captacion/config-del-negocio.js", fragmento: "(no hay planes cargados: no des ningún precio; ofrece que un", porque: B3 },
   { archivo: "Flujos/src/core/captacion/config-del-negocio.js", fragmento: "Las personas del equipo responden lo antes posible, sin días", porque: B3 },
