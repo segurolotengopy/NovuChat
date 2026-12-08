@@ -6,11 +6,13 @@
  *
  * Los nombres de cliente no aparecen aquí: los flujos entran por su ruta, como dato.
  */
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Flujo } from '../../lib/flujo';
 import { CARPETA_FLUJOS_DEL_REPO } from '../../lib/flujos-de-cliente';
+import { reglaDeIdentidadDelCore } from '../../../../Flujos/clientes/agenda-minima/regla-identidad.mjs';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 export const RAIZ_REPO = join(aqui, '../../../..');
@@ -87,12 +89,30 @@ export function incluyeVariante(jsCode: string, variantes: string[]): boolean {
   });
 }
 
-/** Los nodos comunes del flujo (presentes) que NO incluyen una variante declarada. Un nodo ausente no es un hallazgo. */
+/**
+ * Un nodo Set de DATOS: tipo `n8n-nodes-base.set`, sin `jsCode` y sin ninguna expresión de n8n (ningún texto que empiece por `=` ni que contenga `{{`) en sus parámetros.
+ * No hay lógica que unificar con core: lo que lleva es configuración. Una sola expresión `={{ ... }}` lo vuelve lógica y deja de cumplir.
+ */
+export function esSetDeDatos(n: { type?: string; parameters?: Record<string, unknown> }): boolean {
+  if (n.type !== 'n8n-nodes-base.set') return false;
+  const p = n.parameters ?? {};
+  if ('jsCode' in p) return false;
+  const conLogica = (v: unknown): boolean => {
+    if (typeof v === 'string') return v.startsWith('=') || v.includes('{{');
+    if (Array.isArray(v)) return v.some(conLogica);
+    if (v && typeof v === 'object') return Object.entries(v).some(([k, x]) => conLogica(k) || conLogica(x));
+    return false;
+  };
+  return !conLogica(p);
+}
+
+/** Los nodos comunes del flujo (presentes) que NO incluyen una variante declarada. Un nodo ausente no es un hallazgo; un Set de datos sin lógica tampoco. */
 export function hallazgosM4(f: Flujo, srcCore: string = SRC_CORE): string[] {
   const salida: string[] = [];
   for (const nombre of NODOS_COMUNES) {
     const n = f.nodes.find((x) => x.name === nombre);
     if (!n) continue;
+    if (esSetDeDatos(n)) continue;
     if (!incluyeVariante(String(n.parameters?.['jsCode'] ?? ''), variantesDeNodo(nombre, srcCore))) salida.push(nombre);
   }
   return salida;
@@ -242,6 +262,165 @@ export function analizarNiegaIa(f: Flujo, core: string | readonly string[], norm
 
 /** Solo la fuente. Sin `normalizada` no se comprueba que la expresión normalizada reciba texto normalizado. */
 export const fuenteDeNiegaIa = (f: Flujo, core: string | readonly string[], normalizada?: string): 'core' | 'otra' | 'ninguna' => analizarNiegaIa(f, core, normalizada).fuente;
+
+// ---------------------------------------------------------------------------
+// M5, fuentes 3 y 4 (07/12/2026): la lista de identidad del filtro común y el modelo sin salida al cliente
+// ---------------------------------------------------------------------------
+
+/**
+ * TERCERA fuente declarada de NIEGA_IA: la lista «negar ser una IA» de `core/texto/filtro-redaccion.js`, derivada al armar por
+ * `Flujos/clientes/agenda-minima/regla-identidad.mjs` (no se copia a mano). El flujo la cumple si algún nodo lleva EXACTA la línea `const NIEGA_IA_CORE = new RegExp(...)`
+ * que esa derivación produce hoy del core (si el core cambia la lista y no se regenera, deja de coincidir) y la USA: `if (algun(NIEGA_IA_CORE)) return false;`.
+ */
+export function usaNiegaIaDelFiltro(f: Flujo, declaracion: string): boolean {
+  const linea = declaracion.split('\n').find((l) => l.startsWith('const NIEGA_IA_CORE = new RegExp('));
+  if (!linea) throw new Error('regla-identidad.mjs ya no produce `const NIEGA_IA_CORE = new RegExp(...)`');
+  return f.nodes.some((n) => {
+    const codigo = sinComentarios(String(n.parameters?.['jsCode'] ?? ''));
+    return codigo.includes(linea) && codigo.includes('if (algun(NIEGA_IA_CORE)) return false;');
+  });
+}
+
+type NodoF = Flujo['nodes'][number];
+const CON_EXPRESION = /\{\{[\s\S]*?\}\}/g;
+/**
+ * El host de la url de un nodo: `null` si no hay url; `'?'` si no se puede saber (una expresión de n8n en el host, sin esquema, o que no parsea); si no, el hostname en minúsculas
+ * (parseado con `new URL`, no con una regex). Las expresiones `{{ ... }}` del camino o de la consulta se sustituyen por un marcador antes de parsear.
+ */
+export function hostDeUrl(url: unknown): string | null {
+  if (typeof url !== 'string' || url === '') return null;
+  const s = url.startsWith('=') ? url.slice(1) : url;
+  if (!/^https?:\/\//i.test(s)) return '?';
+  if ((s.split('//')[1] ?? '').split(/[/?#]/)[0]!.includes('{{')) return '?';
+  try { return new URL(s.replace(CON_EXPRESION, 'x')).hostname.toLowerCase(); } catch { return '?'; }
+}
+const esHostDe = (host: string, legitimos: string[]): boolean => legitimos.some((h) => host === h || host.endsWith(`.${h}`));
+const HOSTS_DE_MODELO = ['generativelanguage.googleapis.com', 'api.anthropic.com', 'api.openai.com'];
+/** Un nodo de modelo: langchain, o con url cuyo host es el de un modelo, o cuyo host NO se puede saber (expresión: cuenta, para no dejar pasar nada). */
+export const esNodoModelo = (n: NodoF): boolean => {
+  if (String(n.type).startsWith('@n8n/n8n-nodes-langchain.')) return true;
+  const host = hostDeUrl(n.parameters?.['url']);
+  return host !== null && (host === '?' || esHostDe(host, HOSTS_DE_MODELO));
+};
+/** Un nodo que ENVÍA al cliente: una llamada a `graph.facebook.com/.../messages` (host por `new URL`; un host con expresión o ilegible cuenta) que no es el acuse de lectura (`status: read`, el indicador de escritura). */
+export const esNodoDeEnvio = (n: NodoF): boolean => {
+  const url = n.parameters?.['url'];
+  const host = hostDeUrl(url);
+  if (host === null) return false;
+  const camino = String(url).replace(CON_EXPRESION, 'x').replace(/^=?https?:\/\/[^/?#]*/i, '');
+  const aCliente = host === '?' || (esHostDe(host, ['graph.facebook.com']) && /\/messages(?:[/?#]|$)/.test(camino));
+  return aCliente && !/status['":\s\\]+read/.test(JSON.stringify(n.parameters?.['jsonBody'] ?? ''));
+};
+
+/**
+ * Los ÚNICOS campos que el esquema de respuesta del modelo (`responseSchema`) de un flujo sin salida al cliente puede declarar: los que usan hoy las dos venta mínima de Q'Taco
+ * (extracción de pedido, reserva y clasificación de intención; datos que dictó el cliente). Lista CERRADA: cualquier campo adicional (`respuesta`, `nota`, `texto`…) falla.
+ * Agregar uno exige revisión de `seguridad`.
+ */
+export const CAMPOS_PERMITIDOS_DEL_ESQUEMA: readonly string[] = [
+  'responseSchema', 'lineas', 'items', 'producto', 'cantidad', 'forma', 'detalle', 'entrega', 'direccion', 'referencia', 'nombre', 'quiereHablar',
+  'personas', 'fecha', 'hora', 'zona', 'celebracion', 'requerimiento', 'intencion',
+];
+
+/**
+ * LISTA CERRADA POR ARCHIVO (07/12/2026, ronda 1 de seguridad): los dos JSON de venta mínima de Q'Taco, con la huella sha256 de su contenido (`JSON.stringify` del JSON leído).
+ * El recorrido completo (`alcanzaEnvioDesdeModelo`) NO los deja pasar: su salida del modelo llega a un envío tras pasar por código (`Extraer` → `Plan del turno` → … → `Enviar a WhatsApp`),
+ * y que ese código no copie prosa del modelo lo prueba `core/niega-ia.test.ts` («texto fijo de identidad»), no la forma del lienzo. Por eso la vía es una lista de DOS archivos, no una regla general:
+ * si un JSON cambia, su huella cambia y la vía se cierra hasta que `seguridad` revise y se actualice la huella aquí.
+ */
+export const HUELLAS_SIN_SALIDA_AL_CLIENTE: Readonly<Record<string, string>> = {
+  'venta-minima.qtaco.json': 'a2a3d7ad-eb884465-1fbc4511-28fe9762-d0b88fad-dbadd1b1-514e0065-6ff3ebef',
+  'venta-minima.qtaco-3727.json': 'a9eedea3-17c5a9f9-9f9cc76f-d9f9852e-f6845647-70171106-ad4297f2-5e59d68c',
+};
+
+export const huellaDeFlujo = (f: Flujo): string => createHash('sha256').update(JSON.stringify(f)).digest('hex');
+
+const nombresDeEnvio = (f: Flujo): Set<string> => new Set(f.nodes.filter(esNodoDeEnvio).map((n) => n.name));
+
+/** ¿Algún nodo de envío es ALCANZABLE aguas abajo de un nodo de modelo, por cualquier conexión y a través de cualquier nodo intermedio (Set, Code, NoOp, If…)? Recorrido completo. */
+export function alcanzaEnvioDesdeModelo(f: Flujo): boolean {
+  const envios = nombresDeEnvio(f);
+  const vistos = new Set<string>();
+  const pila = f.nodes.filter(esNodoModelo).map((n) => n.name);
+  while (pila.length) {
+    const actual = pila.pop() as string;
+    if (vistos.has(actual)) continue;
+    vistos.add(actual);
+    if (envios.has(actual) && !f.nodes.filter(esNodoModelo).some((m) => m.name === actual)) return true;
+    for (const ramas of Object.values((f.connections ?? {})[actual] ?? {}) as { node: string }[][][]) {
+      for (const rama of ramas ?? []) for (const destino of rama ?? []) pila.push(destino.node);
+    }
+  }
+  return false;
+}
+
+/** ¿Un nodo de envío nombra a un nodo de modelo en cualquiera de las formas de n8n: `$('X')`, `$("X")`, `$node["X"]`, `$node['X']`, `$node.X`, `$items("X")`? */
+export function envioLeeAlModelo(f: Flujo): boolean {
+  const modelos = f.nodes.filter(esNodoModelo).map((n) => n.name);
+  for (const n of f.nodes.filter(esNodoDeEnvio)) {
+    const texto = JSON.stringify(n.parameters ?? {}).replace(/\\"/g, '"');
+    for (const m of modelos) {
+      const e = m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (new RegExp(`\\$\\(\\s*['"]${e}['"]\\s*\\)|\\$node\\s*\\[\\s*['"]${e}['"]\\s*\\]|\\$node\\s*\\.\\s*${e}\\b|\\$items\\(\\s*['"]${e}['"]`).test(texto)) return true;
+    }
+  }
+  return false;
+}
+
+/** La FORMA del lienzo y de los cuerpos al modelo (necesaria, no suficiente): ver `modeloSinSalidaAlCliente`. */
+export function formaSinSalidaAlCliente(f: Flujo): boolean {
+  if (f.nodes.some((n) => n.type === '@n8n/n8n-nodes-langchain.agent')) return false;
+  for (const n of f.nodes) {
+    const esCode = n.type === 'n8n-nodes-base.code';
+    const codigo = sinComentarios(String(n.parameters?.['jsCode'] ?? ''));
+    // `generationConfig` solo puede vivir en el código que ARMA el cuerpo (nunca en el `jsonBody` u otro parámetro de un nodo HTTP, donde nadie lo revisa).
+    if (!esCode && JSON.stringify(n.parameters ?? {}).includes('generationConfig')) return false;
+    if (!codigo.includes('generationConfig')) continue;
+    if (!codigo.includes('responseSchema')) return false;
+    // Lista cerrada: todo campo declarado (`nombre: { type: 'X'`) debe estar permitido.
+    for (const campo of codigo.matchAll(/\b([A-Za-z_]+)\s*:\s*\{\s*type:\s*['"](?:STRING|INTEGER|NUMBER|BOOLEAN|ARRAY|OBJECT)['"]/g)) if (!CAMPOS_PERMITIDOS_DEL_ESQUEMA.includes(campo[1] as string)) return false;
+  }
+  const modelos = new Set(f.nodes.filter(esNodoModelo).map((n) => n.name));
+  const envios = nombresDeEnvio(f);
+  for (const [origen, salidas] of Object.entries(f.connections ?? {})) {
+    if (!modelos.has(origen)) continue;
+    for (const ramas of Object.values(salidas as Record<string, { node: string }[][]>)) {
+      for (const rama of ramas ?? []) for (const destino of rama ?? []) if (envios.has(destino.node)) return false;
+    }
+  }
+  return !envioLeeAlModelo(f);
+}
+
+/**
+ * CUARTA vía de M5: «el modelo no tiene salida al cliente» (07/12/2026). NO es una regla general: la salida del modelo de venta mínima SÍ alcanza un envío tras pasar por código, así que
+ * el recorrido completo no sirve para admitirla (ronda 1 de seguridad: una regla de forma deja pasar un Set, un Code `return $input.all()` o un NoOp entre el modelo y el envío).
+ * Cumple SOLO el flujo que (a) está en la lista cerrada por archivo `HUELLAS_SIN_SALIDA_AL_CLIENTE` con su huella exacta, y (b) además pasa la forma (`formaSinSalidaAlCliente`: sin agente,
+ * sin `generationConfig` fuera del código que arma el cuerpo, esquema con campos de la lista cerrada, sin conexión directa ni lectura por nombre del modelo desde un envío). Que su código no copie
+ * prosa del modelo lo prueba `core/niega-ia.test.ts` («texto fijo de identidad»).
+ */
+export function modeloSinSalidaAlCliente(f: Flujo, archivo?: string): boolean {
+  if (archivo === undefined) return false;
+  const esperado = HUELLAS_SIN_SALIDA_AL_CLIENTE[archivo.split('/').pop() as string];
+  return esperado !== undefined && esperado.replace(/-/g, '') === huellaDeFlujo(f) && formaSinSalidaAlCliente(f);
+}
+
+
+/** La declaración que el core produce hoy para la 3.ª fuente (la lee `regla-identidad.mjs`, sin ejecutar nada). */
+export const declaracionDelFiltroDeCore = (): string => reglaDeIdentidadDelCore();
+
+export type FuenteM5 = 'core' | 'filtro-de-identidad' | 'modelo-sin-salida' | 'otra' | 'ninguna';
+
+/**
+ * De dónde sale la garantía de NIEGA_IA del flujo: las dos expresiones de core (`fuenteDeNiegaIa`), la lista del filtro común (3.ª fuente) o la forma sin salida del
+ * modelo (4.ª vía). Una copia propia DISTINTA (`otra`) nunca se rescata: o es la de core, o se borra. Solo `ninguna` se evalúa contra las dos nuevas.
+ */
+export function fuenteM5(f: Flujo, declaradas: readonly string[], normalizada: string, declaracionDelFiltro: string, archivo?: string): FuenteM5 {
+  const base = fuenteDeNiegaIa(f, declaradas, normalizada);
+  if (base !== 'ninguna') return base;
+  if (usaNiegaIaDelFiltro(f, declaracionDelFiltro)) return 'filtro-de-identidad';
+  if (modeloSinSalidaAlCliente(f, archivo)) return 'modelo-sin-salida';
+  return 'ninguna';
+}
 
 // ---------------------------------------------------------------------------
 // errorWorkflow por nombre

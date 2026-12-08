@@ -11,7 +11,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Flujo } from '../../lib/flujo';
 import { CARPETA_FLUJOS_DEL_REPO } from '../../lib/flujos-de-cliente';
-import { RAIZ_REPO, atiendeCliente, expresionNiegaIaNormalizadaDeCore, expresionesNiegaIaDeCore, fuenteDeNiegaIa, hallazgosM4, idDeFlujo } from './comprobaciones';
+import { RAIZ_REPO, atiendeCliente, declaracionDelFiltroDeCore, expresionNiegaIaNormalizadaDeCore, expresionesNiegaIaDeCore, fuenteM5, hallazgosM4, idDeFlujo } from './comprobaciones';
 import { problemasDeFlujo } from './excepciones';
 
 export const CLASES = ['sin publicar', 'vivo', 'demo', 'barrido', 'congelado'] as const;
@@ -142,8 +142,8 @@ export function problemasDeMigrado(fila: Fila, ctx: Contexto = contextoReal()): 
   const m4 = problemasDeFlujo('nucleo-comun', ruta, hallazgosM4(flujo));
   p.push(...m4.map((x) => `M4: ${x}`));
   if (atiendeCliente(flujo)) {
-    const fuente = fuenteDeNiegaIa(flujo, expresionesNiegaIaDeCore(), expresionNiegaIaNormalizadaDeCore());
-    p.push(...problemasDeFlujo('niega-ia', ruta, fuente === 'core' ? [] : ['NIEGA_IA']).map((x) => `M5: ${x}`));
+    const fuente = fuenteM5(flujo, expresionesNiegaIaDeCore(), expresionNiegaIaNormalizadaDeCore(), declaracionDelFiltroDeCore(), ruta);
+    p.push(...problemasDeFlujo('niega-ia', ruta, fuente === 'otra' || fuente === 'ninguna' ? ['NIEGA_IA'] : []).map((x) => `M5: ${x}`));
   }
 
   for (const prueba of ctx.pruebas) {

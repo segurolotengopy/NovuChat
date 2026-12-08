@@ -16,6 +16,7 @@
  * la auditoría de cada comercio donde escribió. Cada comercio se procesa solo con sus propios
  * datos; `--todos` salta los dados de baja. Credenciales de gcloud (`applicationDefault`).
  */
+import { COMERCIOS_NO_TOCADOS } from './comercios-no-tocados.mjs';
 import { register } from 'node:module';
 
 const args = process.argv.slice(2);
@@ -32,6 +33,11 @@ const gris = (t) => console.log(`\x1b[0;90m${t}\x1b[0m`);
 
 if (!PROYECTO || (!TENANT && !TODOS) || (TENANT && TODOS)) {
   console.error('\n  node scripts/plataforma/rellenar-terminos-producto.mjs --proyecto <id> (--tenant <id> | --todos) [--operador <nombre>] [--aplicar]\n');
+  process.exit(2);
+}
+
+if (TENANT && COMERCIOS_NO_TOCADOS.some((e) => TENANT.startsWith(e))) {
+  console.error(`\n  ✗ ${TENANT} está en COMERCIOS_NO_TOCADOS: no se toca sin una orden expresa de Andres\n`);
   process.exit(2);
 }
 
@@ -58,7 +64,7 @@ console.log(`\n  Proyecto : ${PROYECTO}\n  Alcance  : ${TODOS ? 'todos los comer
 let codigo = 0;
 try {
   const ids = TODOS
-    ? (await db.collection('tenants').select('estado').get()).docs.filter((d) => d.get('estado') !== 'baja').map((d) => d.id).sort()
+    ? (await db.collection('tenants').select('estado').get()).docs.filter((d) => d.get('estado') !== 'baja' && !COMERCIOS_NO_TOCADOS.some((e) => d.id.startsWith(e))).map((d) => d.id).sort()
     : [TENANT];
   let total = 0;
   for (const t of ids) {
