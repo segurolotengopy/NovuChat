@@ -1858,7 +1858,7 @@ describe('la topología y las guardias del JSON versionado', () => {
       expect(js, `«${n.name}»`).not.toMatch(/\bnew URL\b|\bBuffer\b|\bcrypto\.|\brequire\(|\bprocess\.|\bfetch\(|\bsetTimeout\b|\bstructuredClone\b|\batob\(|\bbtoa\(/);
     }
   });
-  it('la retención no guarda nada (decisión de Andres del 30/10: el binario del medio quedaría guardado); executionOrder v1; zona de La Paz; sin errorWorkflow', () => {
+  it('la retención no guarda nada (decisión de Andres del 30/10: el binario del medio quedaría guardado); executionOrder v1; zona de La Paz; errorWorkflow solo en producción (M6)', () => {
     for (const f of [PRODUCCION, PRUEBA]) {
       const st = (f as J)['settings'] as J;
       expect(st['saveDataSuccessExecution']).toBe('none');
@@ -1866,7 +1866,7 @@ describe('la topología y las guardias del JSON versionado', () => {
       expect(st['saveExecutionProgress']).toBe(false);
       expect(st['executionOrder']).toBe('v1');
       expect(st['timezone']).toBe('America/La_Paz');
-      expect(st['errorWorkflow']).toBeUndefined();
+      expect(st['errorWorkflow']).toBe(f === PRODUCCION ? 'REEMPLAZAR_ID_ERROR_WORKFLOW' : undefined);
     }
   });
   it('«Esperar ráfaga» es un Wait de segundos con la espera por expresión (2,5 s; 0,1 s si el turno está cerrado) y está entre «Registrar evento» y «Armar turno»', () => {

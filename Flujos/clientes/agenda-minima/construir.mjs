@@ -57,8 +57,9 @@ const LIB = leer('src/lib/agenda.js').trimEnd();
 const COMUN = leer('src/nodos/_comun.js').trimEnd();
 const plantilla = JSON.parse(leer('flujo.plantilla.json'));
 
+const MARCADOR_ERROR_WORKFLOW = 'REEMPLAZAR_ID_ERROR_WORKFLOW';
 const VARIANTES = [
-  { archivo: 'agenda-minima.v0.json', quitar: 'Entrada de prueba', nombre: 'NovuChat Bellido — Agendamiento (Pediatría)' },
+  { archivo: 'agenda-minima.v0.json', errorWorkflow: true, quitar: 'Entrada de prueba', nombre: 'NovuChat Bellido — Agendamiento (Pediatría)' },
   { archivo: 'agenda-minima.prueba.json', quitar: 'WhatsApp Trigger', nombre: 'NovuChat — Agenda mínima (v0, prueba)' },
 ];
 
@@ -143,6 +144,9 @@ function codigoDe(marca, nodo) {
 function armar(v) {
   const flujo = JSON.parse(JSON.stringify(plantilla));
   flujo.name = v.nombre;
+  // ALERTA DE «ENVÍO INCIERTO» (M6, `settings.errorWorkflow`): solo la salida de producción lleva el marcador EXACTO, que `publicar-flujo.sh` y `preparar-import.sh` resuelven por el nombre
+  // «NovuChat — Error de envío incierto» y FALLAN si no existe. Es un ajuste: 0 nodos y 0 mensajes por conversación (corre solo cuando una ejecución falla). La variante de prueba no lo lleva.
+  if (v.errorWorkflow) flujo.settings = { ...flujo.settings, errorWorkflow: MARCADOR_ERROR_WORKFLOW };
   flujo.nodes = flujo.nodes.filter((n) => n.name !== v.quitar);
   // LA RAMA DEL miniCRM se GENERA (modulo `crm`), no se copia: 8 nodos colgados de «Armar mensajes» ADEMAS de sus conexiones previas, por debajo del envio
   // (y = 640, a la derecha de todo lo demas). Va en las DOS variantes; la de prueba lleva el id de planilla vacio y por eso no escribe en ninguna hoja.

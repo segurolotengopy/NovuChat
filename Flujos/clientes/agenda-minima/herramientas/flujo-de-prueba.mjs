@@ -37,6 +37,13 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+// M6 (07/12/2026): el candidato de producción lleva `settings.errorWorkflow` con el MARCADOR que solo `publicar-flujo.sh` / `preparar-import.sh` resuelven por nombre. Esta herramienta no lo resuelve:
+// conserva lo que ya tiene el flujo vivo (o nada), nunca sube el marcador a n8n.
+const sinMarcadorDeAlerta = (b, vivo) => {
+  const { errorWorkflow: _marcador, ...resto } = b.settings ?? {};
+  const delVivo = vivo.datos.settings?.errorWorkflow;
+  b.settings = delVivo ? { ...resto, errorWorkflow: delVivo } : resto;
+};
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(AQUI, '..', '..', '..', '..');
 // La copia principal también es el repositorio (revisión de seguridad, L2): se mira la raíz común de git.
@@ -294,6 +301,7 @@ if (bandera('sobre-bellido')) {
   }
   const ARCHIVO = resolve(opcion('flujo') ?? join(AQUI, '..', 'agenda-minima.v0.json'));
   const b = JSON.parse(readFileSync(ARCHIVO, 'utf8'));
+  sinMarcadorDeAlerta(b, vivo);
   if (b.nodes.some((n) => n.type === 'n8n-nodes-base.webhook')) morir('el candidato no puede traer un Webhook de prueba');
   const trigB = b.nodes.filter((n) => /whatsAppTrigger/i.test(n.type));
   const trigVivo = vivo.datos.nodes.filter((n) => /whatsAppTrigger/i.test(n.type));
@@ -645,6 +653,7 @@ if (SOBRE_DEMO || bandera('restaurar-respaldo')) {
   if (!env.WA_PHONE_ID) morir(`el .env no tiene WA_PHONE_ID (el phone id del ${D.etiqueta})`);
   const ARCHIVO = resolve(opcion('flujo') ?? join(AQUI, '..', 'agenda-minima.v0.json'));
   const b = JSON.parse(readFileSync(ARCHIVO, 'utf8').replace(MARCA_PHONE, env.WA_PHONE_ID));
+  sinMarcadorDeAlerta(b, vivo);
   const trigB = b.nodes.filter((n) => /whatsAppTrigger/i.test(n.type));
   const trigVivo = vivo.datos.nodes.filter((n) => /whatsAppTrigger/i.test(n.type));
   if (trigB.length !== 1 || trigVivo.length !== 1) morir(`disparadores: candidato ${trigB.length}, ${D.etiqueta} ${trigVivo.length}; hace falta exactamente uno en cada uno`);

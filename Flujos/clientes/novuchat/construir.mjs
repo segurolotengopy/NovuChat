@@ -98,6 +98,10 @@ function escribirSinSeguirEnlaces(ruta, texto, nombre) {
 // ----------------------------------------------------------------- los datos
 const esEnsayo = (archivo) => /^ensayo[\w-]*\.json$/.test(archivo);
 /** `novuchat.json` → `chat-novuchat.novuchat.json`; `ensayo.json` → `chat-novuchat.prueba.json`; `ensayo-demo-a.json` → `chat-novuchat.ensayo-demo-a.json`. */
+// ALERTA DE «ENVÍO INCIERTO» (M6, `settings.errorWorkflow`): SOLO la salida de producción lleva el marcador EXACTO, que `publicar-flujo.sh` y `preparar-import.sh` resuelven por el nombre
+// «NovuChat — Error de envío incierto» y FALLAN si no existe. Es un ajuste: 0 nodos y 0 mensajes por conversación (corre solo cuando una ejecución falla). La prueba y el ensayo no lo llevan.
+const MARCADOR_ERROR_WORKFLOW = 'REEMPLAZAR_ID_ERROR_WORKFLOW';
+const llevaErrorWorkflow = (destino) => destino === 'chat-novuchat.novuchat.json';
 export const salidaDe = (archivo) => (archivo === 'ensayo.json' ? 'chat-novuchat.prueba.json' : `chat-novuchat.${archivo.replace(/\.json$/, '')}.json`);
 export const archivosDeDatos = (dir = DATOS) => readdirSync(dir).filter((f) => f.endsWith('.json')).sort();
 
@@ -803,7 +807,8 @@ export function guardias(entrada, flujo, datos = {}, destino = '') {
   // Retención de ejecuciones, orden y zona horaria (decisión de Andres, 03/10/2026: se guardan solo las ejecuciones que fallan).
   const st = (flujo && flujo.settings) || {};
   if (st.saveDataSuccessExecution !== 'none' || st.saveDataErrorExecution !== 'none' || st.saveExecutionProgress !== false) h.push('los ajustes de retención deben ser saveDataSuccessExecution «none», saveDataErrorExecution «none» y saveExecutionProgress false (con la rama del guardado de medios el binario quedaría en la ejecución: decisión de Andres del 30/10, contrato v2 §8.1)');
-  if (st.errorWorkflow !== undefined) h.push('no lleva `errorWorkflow` (D13)');
+  // Con el destino conocido: solo la salida de producción lleva el marcador (y lo lleva). Sin destino (llamadas sueltas) se admite ausente o el marcador, nunca otro valor.
+  if (destino === '' ? (st.errorWorkflow !== undefined && st.errorWorkflow !== MARCADOR_ERROR_WORKFLOW) : (llevaErrorWorkflow(destino) ? st.errorWorkflow !== MARCADOR_ERROR_WORKFLOW : st.errorWorkflow !== undefined)) h.push(`settings.errorWorkflow ${llevaErrorWorkflow(destino) ? 'tiene que ser' : 'solo puede ser'} exactamente ${MARCADOR_ERROR_WORKFLOW} y solo en la salida de producción (se resuelve por nombre al publicar)`);
   if (st.executionOrder !== 'v1') h.push('executionOrder tiene que ser «v1» (el orden de las ramas es el del lienzo)');
   if (st.timezone !== 'America/La_Paz') h.push('timezone tiene que ser «America/La_Paz»');
   // La planilla: lecturas mínimas, y la forma de escribir de cada nodo.
@@ -889,6 +894,7 @@ export function armarTenant(proyecto, datos, archivo) {
   injertarIndicador(plantilla, { ancla: { nodo: '¿Llamar al modelo?' } });
   const texto = armarVariante({ ...proyecto, plantilla }, { archivo: salidaDe(archivo), nombre: dato(datos, 'nombreFlujo', archivo), quitar: [] });
   const flujo = JSON.parse(texto);
+  if (llevaErrorWorkflow(salidaDe(archivo))) flujo.settings = { ...flujo.settings, errorWorkflow: MARCADOR_ERROR_WORKFLOW };
   inyectar(flujo, MARCA_DATOS, 'CH_DATOS', datos.datos);
   // El miniCRM: el mapa del tenant dentro del código de los nodos y el rango/encabezados de los 4 nodos de Google.
   injertarCrm(flujo, datos.crm);

@@ -69,6 +69,8 @@
  *     `{ "quitar": "WhatsApp Trigger", "destino": "¿Es un mensaje?", "marcadorRuta": "REEMPLAZAR_RUTA_RECEPTOR_<ID>", "wabaIdEsperado": "<6-25 dígitos o REEMPLAZAR_WABA_ID_<X>>", "adaptador": "<nombre del nodo, opcional>" }`.
  *     Con `adaptador` nace un nodo Code entre «Descartar repetidos» y el destino; su código se declara en `codigo` (core/receptor/evento-como-trigger.js). Se injerta ANTES de inyectar el
  *     código (el nodo adaptador tiene que existir). Como las otras piezas: `ensamblar` la quita y la injerta canónica; `verificar` la compara byte a byte.
+ *   - `errorWorkflow` (M6, 07/12/2026): `true` fija `settings.errorWorkflow` con el marcador `REEMPLAZAR_ID_ERROR_WORKFLOW` (la alerta de «envío incierto», resuelta por NOMBRE al publicar). Sin la clave no se toca nada.
+ *     Un flujo generado desde un `lienzo` lo hereda del lienzo.
  *   - `lienzo` y `nombre` (B3a, 29/11/2026): `"lienzo": "clientes/demo-b/demo-b-venta-cobro.json"` GENERA el JSON del manifiesto desde el JSON ARMADO
  *     de otro flujo (armado en memoria con SU manifiesto), sin copiarlo a mano: quita `id`, `versionId` y `pinData`, fija `name` con `nombre`, vuelve a
  *     injertar `receptor` con los marcadores propios, inyecta `codigo` y aplica `datosDelTenant`. Admite solo `flujo`, `lienzo`, `nombre`, `tenant`,
@@ -364,6 +366,7 @@ function recorrer(j, manifiesto, raiz, visitar) {
 }
 
 /** Las claves que admite un manifiesto con `lienzo` (B3a): el resto (prompts, indicador, ráfaga) ya viene armado en el lienzo. */
+const MARCADOR_ERROR_WORKFLOW = 'REEMPLAZAR_ID_ERROR_WORKFLOW';
 export const CLAVES_CON_LIENZO = Object.freeze(['flujo', 'lienzo', 'nombre', 'tenant', 'datosDelTenant', 'receptor', 'codigo', 'conservanMarcadores', 'marcadoresPropios', 'credenciales']);
 /**
  * La forma de un nombre de credencial propio: la MISMA expresión que `FORMA_NOMBRE_CREDENCIAL` de `Flujos/clientes/casa-bermejo/construir.mjs`, y nada
@@ -525,6 +528,8 @@ export function ensamblarEnMemoria(archivoFlujo, raiz = RAIZ_FLUJOS, raizDatos =
     injertarIndicador(j, manifiesto.indicador);
   }
   if (manifiesto.rafaga) injertarRafaga(j, manifiesto.rafaga);
+  // M6 (07/12/2026): `"errorWorkflow": true` fija `settings.errorWorkflow` con el marcador que `publicar-flujo.sh` y `preparar-import.sh` resuelven por nombre. Ajuste, no nodo: 0 mensajes.
+  if (manifiesto.errorWorkflow === true) j.settings = { ...j.settings, errorWorkflow: MARCADOR_ERROR_WORKFLOW };
   return { archivo: archivoFlujo, texto: JSON.stringify(j, null, 2) + '\n', original, conManifiesto: true, inyectados, indicador: !!manifiesto.indicador, rafaga: !!manifiesto.rafaga, receptor: !!manifiesto.receptor, datosDelTenant };
 }
 
