@@ -137,11 +137,11 @@ function vdSinNegacionDeDisponibilidad(texto) {
 
 // Una negativa del modelo sin respaldo en los datos («no hacemos envíos al exterior») NO se dice: se quita y el turno deriva a recepción (dato opcional `redaccion.negativaSinRespaldo`; pieza común `ctNegativaSinRespaldo`).
 // Sin el dato, la función está apagada: { hay: false, resto: texto }.
-function vdNegativaSinRespaldo(texto) {
+function vdNegativaSinRespaldo(texto, consulta) {
   const r = vdRedaccionDelComercio();
   const t = typeof texto === 'string' ? texto : '';
   if (r.negativa === null) return { hay: false, resto: t };
-  return ctNegativaSinRespaldo(t, { norm: fvNorm, oraciones: cmOraciones, respaldos: r.negativa.respaldos });
+  return ctNegativaSinRespaldo(t, { norm: fvNorm, oraciones: cmOraciones, respaldos: r.negativa.respaldos, consulta: typeof consulta === 'string' ? consulta : '' });
 }
 
 // El filtro de la redacción del modelo: las reglas de montos, exclamaciones, costo del envío, promesas en usted y emojis son del complemento común `filtro-redaccion-opciones.js` (`cmRedaccionConOpciones`),

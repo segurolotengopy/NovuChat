@@ -28,7 +28,7 @@ estado `mudado`. Una mudanza **nunca publica**: mueve la carpeta con `git mv` y 
 | recordatorio-bellido.v1.json | experimental/recordatorio-bellido | demo | ninguno | M1 M2 M7 | por asignar (Principal) | pendiente | 64289535-4c20a3b1-19b0ab05-b8f97460-a209e62a-b87b132a-ae0d06ff-3c9bb15a |
 | venta-minima.qtaco-3727.json | clientes/venta-minima | sin publicar | construir.mjs | M4 M5 M6 (excepciones declaradas) | Rearquitectura | mudado | 3dab8032-e051102c-b69763ad-7cd91064-1c863fa5-f078ad9f-b2f902c6-02149c5e |
 | venta-minima.qtaco.json | clientes/venta-minima | vivo | construir.mjs | M4 M5 M6 (excepciones declaradas) | Rearquitectura | mudado | 96147578-7a51857d-5bcd2299-8b826cb6-b1bea414-16617095-1aae3827-a42a0197 |
-| walisuma.json | clientes/walisuma | sin publicar | construir.mjs | M4 M5 (excepción declarada) | Rearquitectura | mudado | 07bcd5dd-5e5088c7-737300dc-609407f3-86339154-c733c023-2fe4daef-f154e288 |
+| walisuma.json | clientes/walisuma | sin publicar | construir.mjs | M4 M5 (excepción declarada) | Rearquitectura | mudado | fda4305a-055612fb-0470b02b-25a7a063-a81ca8b2-1d4168fb-93769341-db91c1eb |
 
 ## Cómo se lee
 

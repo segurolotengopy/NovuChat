@@ -196,7 +196,7 @@ function vdResolverModelo(c) {
   let sinDato = false;
   if (!fuera) {
     const conAnticipo = textoMemoria !== undefined;
-    const neg = vdNegativaSinRespaldo(conAnticipo ? textoMemoria : texto);
+    const neg = vdNegativaSinRespaldo(conAnticipo ? textoMemoria : texto, p.textoCliente);
     if (neg.hay) {
       sinDato = true;
       texto = (conAnticipo ? vdTextoFijo('cobroSigueAbierto') + ' ' : '') + (neg.resto === '' ? '' : neg.resto + '\n\n') + vdFrase('consultaSinDato');
