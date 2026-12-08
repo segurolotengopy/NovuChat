@@ -11,6 +11,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { RAIZ } from './frontera.ts';
+import { entornoDelEmulador } from '../core/entorno-del-hijo.ts';
 
 const CARPETAS = ['admin/scripts'];
 const RECORRE = /collection\(\s*['"`]tenants['"`]\s*\)/;
@@ -91,16 +92,14 @@ describe('scripts que recorren tenants se saltan COMERCIOS_NO_TOCADOS', () => {
   it('NEGADO: con --tenant explícito de un comercio no tocado, los scripts se niegan antes de leer o escribir nada', () => {
     const casos: string[][] = [
       ['admin/scripts/plataforma/completar-flujos.mjs', '--proyecto', 'x', '--tenant', 'rroca-antonio'],
-      ['admin/scripts/plataforma/fijar-titular.mjs', '--proyecto', 'x', '--operador', 'a@b.co', '--tenant', 'rroca-ruben', '--uid', 'ABCDEF123'],
+      ['admin/scripts/plataforma/fijar-titular.mjs', '--proyecto', 'x', '--operador', 'operador@ejemplo.com', '--tenant', 'rroca-ruben', '--uid', 'ABCDEF123'],
       ['admin/scripts/plataforma/migrar-modulos.mjs', '--proyecto', 'x', '--tenant', 'rroca-emma'],
       ['admin/scripts/plataforma/rellenar-terminos-producto.mjs', '--proyecto', 'x', '--tenant', 'rroca-evy'],
       ['admin/scripts/modulos/agenda/contar-agendas.mjs', '--proyecto', 'x', '--tenant', 'rroca-evy', '--aplicar'],
       ['admin/scripts/modulos/productos/contar-catalogo.mjs', '--proyecto', 'x', '--tenant', 'rroca-evy', '--aplicar'],
     ];
-    const env = { ...process.env, GOOGLE_APPLICATION_CREDENTIALS: '/inexistente' };
-    delete env.FIRESTORE_EMULATOR_HOST;
     for (const [script, ...args] of casos) {
-      const r = spawnSync(process.execPath, [join(RAIZ, script), ...args], { encoding: 'utf8', env, timeout: 60000 });
+      const r = spawnSync(process.execPath, [join(RAIZ, script), ...args], { encoding: 'utf8', env: entornoDelEmulador(process.env.FIRESTORE_EMULATOR_HOST), timeout: 60000 });
       expect(r.status, `${script}: ${r.stderr}`).not.toBe(0);
       expect(r.stderr, script).toContain('COMERCIOS_NO_TOCADOS');
     }
