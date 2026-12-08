@@ -80,3 +80,30 @@ Ahora esos dos nodos tienen cuatro variantes declaradas (reservas, venta, captac
 
 Los constructores de Walisuma y Casa Bermejo apuntan el paquete `vd-normalizar-entrada` / `vd-config-del-negocio` al archivo de core; los JSON no cambian un byte.
 La copia de `experimental/venta-digital/src/nodos/` se borró en la Etapa 1a (29/11/2026): core es la única fuente de esos cuatro nodos.
+
+## Las 11 variantes declaradas de esqueleto (B4, 08/12/2026)
+
+Decisión de Andres (botón del 07/12/2026): agenda mínima, venta mínima y el chat de NovuChat dejan de tener «versiones propias» de sus nodos comunes: cada una pasa a **variante declarada de esqueleto**, un archivo único en
+`Flujos/src/core/sin-agente/<esqueleto>/`, sin nombres de cliente (todo lo del cliente entra por «Config base» o por el archivo de datos del tenant). Se cerraron las **16 excepciones `nucleo-comun`** de esos cuatro JSON
+(agenda mínima 5, Q'Taco 4, qtaco-3727 4 y el chat 3); el tope de `nucleo-comun` bajó de 20 a 4 (las de captación mínima, congelada) y el `TOPE` general de 37 a 21. Una variante es una forma alternativa de una pieza común, está
+en la lista cerrada `VARIANTES_DE_ESQUELETO` (`admin/pruebas/core/migracion/comprobaciones.ts`) y en `nucleo-comun.test.ts`, y el nodo armado TERMINA en ella (lo reconoce M4). Ninguna es una copia alterada.
+
+| Nodo | Agenda mínima (`sin-agente/agenda/`) | Venta mínima (`sin-agente/venta-minima/`) | Chat (`sin-agente/chat/`) |
+|---|---|---|---|
+| Normalizar entrada | variante (adaptador de 18 líneas) | n/a | n/a |
+| Config del negocio | variante: sin los comentarios que nombran al cliente, y sin las listas `palabrasClaveDoctor` y `palabrasClaveClinicas` en su respaldo (son un dato del cliente: viven en «Config base») | variante, sin cambiar un byte | variante de captación; la línea del dato `const CH_DATOS = null; // @@datos` va en un archivo aparte (`Flujos/clientes/novuchat/src/nodos/_datos.js`, paquete `chat-datos`), delante de la variante |
+| Uso extendido | variante, sin el comentario con el nombre del cliente | variante, sin cambiar un byte | n/a (lo hace «Puerta del turno») |
+| Comercio no operativo | variante, sin el comentario con el nombre del cliente | variante, sin cambiar un byte | n/a (lo hace «Puerta del turno») |
+| Carga de entrada | variante: corre antes de «Config base» y no filtra eventos; igualarla a la de turno cambiaría la conducta y no se hace | variante, sin cambiar un byte | **no es variante: incluye la pieza común `sin-agente/turno/carga-de-entrada.js`** |
+| Puerta del turno | n/a | n/a | variante (baja por texto) |
+
+**La marca del armador.** Los constructores incluyen una pieza de core con `@@<modo><+paquetes>><paquete>` (`codigoDe` de `Flujos/src/core/sin-agente/construir.mjs`): librerías (solo en `todo`), comunes (salvo en `solo`), los paquetes
+pedidos con `+` y, al final, el archivo de core declarado como paquete. `@@comun>paquete` es el caso sin paquetes pedidos (lo de «Carga de entrada» y «Puerta del turno» de antes). Agenda mínima y venta mínima tienen su propio
+`codigoDe` y resuelven los nombres `nodos/<archivo>.js` de la plantilla hacia core (`NODOS_EN_CORE`).
+
+**Equivalencia de la «Carga de entrada» del chat con la de turno.** La del chat descartaba con `if (corrioPrueba && !prueba) return [];` lo que llegara a «Entrada de prueba» sin `modoPrueba: true`; la de turno solo lee el `body`
+cuando ese nodo trae `modoPrueba: true`, y sin esa marca el ítem no tiene evento y el filtro lo descarta (sale la misma lista vacía). Sin «Entrega del receptor» en el chat, el resto es igual. La suite del chat lo prueba con los cuatro
+cuerpos falsos (0 mensajes, 0 llamadas).
+
+**Limitación:** los `.js` que ya se incluyen en otros flujos (Walisuma, los demos A y B, CEAMI, Casa Bermejo y Q'Taco) NO se tocan en B4 (decisión D1): sus nombres de cliente en comentarios se limpian en un PR aparte. Tampoco el texto
+de respaldo de «comercio suspendido» (C1) ni el carrito de venta mínima (C2).

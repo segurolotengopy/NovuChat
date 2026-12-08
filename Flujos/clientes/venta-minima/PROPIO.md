@@ -20,3 +20,7 @@ Pruebas: `admin/pruebas/venta-minima-*.test.ts` y `admin/pruebas/tenants/qtaco/`
 ## Propio
 
 Las librerías `src/lib/*` (pedido, reserva, cobro, promos, comun…) y los nodos `src/nodos/*` (decidir turno, plan del turno, armar mensajes…), la batería `herramientas/bateria.mjs` y sus casos. Las diferencias frente al núcleo común están declaradas como excepciones en `admin/pruebas/core/migracion/excepciones.ts` (M4 «Config del negocio», «Uso extendido», «Comercio no operativo» y «Carga de entrada»; M5 `NIEGA_IA`; error por nombre y rama de medios), con dueño y vencimiento.
+
+## B4 (08/12/2026): variantes declaradas
+
+«Config del negocio», «Uso extendido», «Comercio no operativo» y «Carga de entrada» ya no viven en `src/nodos/`: son las variantes declaradas de `Flujos/src/core/sin-agente/venta-minima/`, byte a byte las mismas que antes (los cuatro JSON no cambian), y `construir.mjs` las incluye al final del nodo. Ver `Flujos/src/core/VARIANTES.md`.
