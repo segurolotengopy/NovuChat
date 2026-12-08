@@ -118,13 +118,13 @@ describe('1. el turno se lee con tolerancia', () => {
   });
 
   it('`nombreDeMiembro` y `etiquetaPersona`: nombre, solo correo, correo raro, sin documento; nunca el uid', () => {
-    expect(nombreDeMiembro({ nombre: '  Rosa Quispe  ', correo: 'rosa@ejemplo.test' })).toBe('Rosa Quispe');
+    expect(nombreDeMiembro({ nombre: '  Rosa Quispe  ', correo: 'rosa@ejemplo.com' })).toBe('Rosa Quispe');
     expect(nombreDeMiembro({ nombre: 'x'.repeat(100) })).toHaveLength(60);
-    expect(nombreDeMiembro({ correo: 'rosa.q@ejemplo.test' })).toBe('rosa.q');
-    expect(nombreDeMiembro({ nombre: '   ', correo: 'luis@ejemplo.test' })).toBe('luis');
-    expect(nombreDeMiembro({ correo: `${'a'.repeat(80)}@ejemplo.test` })).toHaveLength(40);
+    expect(nombreDeMiembro({ correo: 'rosa.q@ejemplo.com' })).toBe('rosa.q');
+    expect(nombreDeMiembro({ nombre: '   ', correo: 'luis@ejemplo.com' })).toBe('luis');
+    expect(nombreDeMiembro({ correo: `${'a'.repeat(80)}@ejemplo.com` })).toHaveLength(40);
     expect(nombreDeMiembro({ correo: 'sin-arroba' })).toBeNull();
-    expect(nombreDeMiembro({ correo: '@ejemplo.test' })).toBeNull();
+    expect(nombreDeMiembro({ correo: '@ejemplo.com' })).toBeNull();
     expect(nombreDeMiembro({ nombre: 42, correo: 7 })).toBeNull();
     expect(nombreDeMiembro({})).toBeNull();
     expect(nombreDeMiembro(null)).toBeNull();
