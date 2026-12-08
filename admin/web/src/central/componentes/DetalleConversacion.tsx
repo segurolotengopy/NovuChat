@@ -224,6 +224,8 @@ export interface PropsDetalle {
   ejes?: Parameters<typeof contextoDeAviso>[0];
   /** H2: el uid de quien mira (para saber si la conversación la tiene «usted»); `null` sin sesión. */
   miUid: string | null;
+  /** uid → nombre de las personas del negocio (para decir quién atiende, nunca el uid). */
+  nombres: ReadonlyMap<string, string>;
   /** H2: quien mira es admin del negocio (puede devolver la conversación de otra persona). */
   esAdmin: boolean;
   /** H2: las tres callables (tomar, devolver, enviar). Las pruebas la reemplazan. */
@@ -350,7 +352,7 @@ export function DetalleConversacion(p: PropsDetalle) {
         </div>
         {/* Quién atiende, como etiqueta chica (los botones para tomar y devolver están en «Opciones»). */}
         <p role="status" data-testid="estado-turno" className={`cv-etiqueta cv-det-turno ${turno ? 'cv-etiqueta--persona' : ''}`}>
-          <TextoSeguro valor={textoEstadoTurno(turno, p.miUid)} maxLargo={80} />
+          <TextoSeguro valor={textoEstadoTurno(turno, p.miUid, p.nombres)} maxLargo={80} />
         </p>
         {necesitaHumanoDe(ficha, p.ahora) && (
           <span className="cv-etiqueta cv-etiqueta--humano">Necesita que intervenga una persona</span>
@@ -398,7 +400,7 @@ export function DetalleConversacion(p: PropsDetalle) {
             />
             <BarraTurno
               tenantId={tenantId} conversacionId={ficha.id} turno={turno} situacion={situacion}
-              acciones={acciones} miUid={p.miUid} capa={p.capa} sinEstado aviso={contextoDeAviso(p.ejes, ficha.phoneNumberId)}
+              acciones={acciones} miUid={p.miUid} nombres={p.nombres} capa={p.capa} sinEstado aviso={contextoDeAviso(p.ejes, ficha.phoneNumberId)}
             />
             {enlaceWaMe(ficha.telefono) && (
               <div className="cv-wame-bloque">
@@ -445,7 +447,7 @@ export function DetalleConversacion(p: PropsDetalle) {
             diaPrevio = x.ts;
             // Solo se rotula cuando el mensaje dice quién lo escribió (los de hoy no lo dicen: no se inventa).
             // El de una persona lleva su uid ABREVIADO («usted» si es el de quien mira), nunca entero.
-            const rotuloAutor = x.direccion === 'saliente' ? rotuloDeAutor(x.autor, x.autorUid, p.miUid) : '';
+            const rotuloAutor = x.direccion === 'saliente' ? rotuloDeAutor(x.autor, x.autorUid, p.miUid, p.nombres) : '';
             const esPersona = x.direccion === 'saliente' && x.autor === 'persona';
             const vencido = vencidoDeEnvio(x.envioCrudo, x.ts, p.ahora, x.reclamadoEn);
             return (

@@ -78,17 +78,24 @@ export function situacionDeTurno(turno: Turno | null, miUid: string | null | und
   return miUid && turno.tomadoPor === miUid ? 'mio' : 'ajeno';
 }
 
-/** El uid, abreviado: nunca se muestra entero. «usted» si es el de quien mira. */
-export function etiquetaUid(uid: string, miUid: string | null | undefined): string {
-  if (miUid && uid === miUid) return 'usted';
-  const limpio = uid.trim();
-  if (!limpio) return 'una persona';
-  return (limpio.length > 8 ? limpio.slice(0, 6) : limpio.slice(0, 4)) + '…';
+/** El nombre que se muestra de una persona del negocio, a partir de su documento de `miembros`: el `nombre` (hasta 60); si no, la parte local del correo (hasta 40); si no hay ninguno, `null`. */
+export function nombreDeMiembro(d: { nombre?: unknown; correo?: unknown } | null | undefined): string | null {
+  const nombre = typeof d?.nombre === 'string' ? d.nombre.trim() : '';
+  if (nombre) return nombre.slice(0, 60);
+  const correo = typeof d?.correo === 'string' ? d.correo.trim() : '';
+  const local = correo.includes('@') ? correo.slice(0, correo.indexOf('@')).trim() : '';
+  return local ? local.slice(0, 40) : null;
 }
 
-/** «Responde una persona (usted)» / «Responde una persona (ab12cd…)» / «Responde el asistente». */
-export function textoEstadoTurno(turno: Turno | null, miUid: string | null | undefined): string {
-  return turno ? `Responde una persona (${etiquetaUid(turno.tomadoPor, miUid)})` : 'Responde el asistente';
+/** «usted» si es quien mira; si no, el nombre de la persona o «otra persona del negocio». NUNCA el uid. */
+export function etiquetaPersona(uid: string, miUid: string | null | undefined, nombres: ReadonlyMap<string, string> = new Map()): string {
+  if (miUid && uid === miUid) return 'usted';
+  return nombres.get(uid) ?? 'otra persona del negocio';
+}
+
+/** «Responde una persona (usted)» / «Responde una persona (Nombre)» / «Responde el asistente». */
+export function textoEstadoTurno(turno: Turno | null, miUid: string | null | undefined, nombres: ReadonlyMap<string, string> = new Map()): string {
+  return turno ? `Responde una persona (${etiquetaPersona(turno.tomadoPor, miUid, nombres)})` : 'Responde el asistente';
 }
 
 /** El aviso que acompaña a «Tomar»: lo que pasa con el asistente al tomar y cuándo vuelve. */
@@ -174,6 +181,8 @@ export interface Acciones {
   /** El asistente responde y el comercio no tiene activa la intervención: se explica en vez de ofrecer «Tomar». */
   sinIntervencion: boolean;
   verTomar: boolean;
+  /** La tiene otra persona y quien mira puede gestionar e intervenir con la ventana abierta: se ofrece tomarla (envía `reemplazarA`). */
+  verTomarDeOtra: boolean;
   sinTomarPorVentana: boolean;
   /** Ventana cerrada, responde el asistente y las dos banderas: se ofrece «Retomar conversación» (plantilla). */
   verRetomar: boolean;
@@ -208,10 +217,11 @@ export function retomadaPendienteDe(
 }
 
 export function accionesDeTurno(a: EntradaAcciones): Acciones {
-  if (!a.puedeGestionar) return { sinIntervencion: false, verTomar: false, sinTomarPorVentana: false, verRetomar: false, esperandoRetomada: false, verDevolver: false, verEscribir: false, habilitados: false };
+  if (!a.puedeGestionar) return { sinIntervencion: false, verTomar: false, verTomarDeOtra: false, sinTomarPorVentana: false, verRetomar: false, esperandoRetomada: false, verDevolver: false, verEscribir: false, habilitados: false };
   return {
     sinIntervencion: a.situacion === 'asistente' && !a.puedeIntervenir,
     verTomar: a.situacion === 'asistente' && a.puedeIntervenir && a.ventanaAbierta,
+    verTomarDeOtra: a.situacion === 'ajeno' && a.puedeIntervenir && a.ventanaAbierta,
     // «Tomar» escondido por la ventana: la pantalla lo explica en vez de callar.
     sinTomarPorVentana: a.situacion === 'asistente' && a.puedeIntervenir && !a.ventanaAbierta,
     // «Retomar» (plantilla): TODAS las condiciones a la vez. El servidor las vuelve a comprobar (esto no es un permiso).
@@ -516,9 +526,9 @@ export function textoEstadoMensaje(e: EstadoMensajePersona, vencido: VencidoDeEn
   }
 }
 
-/** El rótulo de un mensaje saliente: «Persona (usted)», «Persona (ab12cd…)» o «Asistente»; `''` si no dice quién lo escribió. */
-export function rotuloDeAutor(autor: string, autorUid: string, miUid: string | null | undefined): string {
-  if (autor === 'persona') return autorUid ? `Persona (${etiquetaUid(autorUid, miUid)})` : 'Persona';
+/** El rótulo de un mensaje saliente: «Persona (usted)», «Persona (Nombre)» o «Asistente»; `''` si no dice quién lo escribió. */
+export function rotuloDeAutor(autor: string, autorUid: string, miUid: string | null | undefined, nombres: ReadonlyMap<string, string> = new Map()): string {
+  if (autor === 'persona') return autorUid ? `Persona (${etiquetaPersona(autorUid, miUid, nombres)})` : 'Persona';
   if (autor === 'asistente') return 'Asistente';
   return '';
 }
@@ -587,7 +597,7 @@ export function textoErrorRetomar(codigo: string, detalles: Record<string, unkno
 }
 
 /** El texto que ve la persona, según la acción y el código del error. Los códigos y textos son fijos. */
-export function textoErrorTurno(accion: AccionTurno, codigo: string, detalles: Record<string, unknown> = {}, mensaje = ''): string {
+export function textoErrorTurno(accion: AccionTurno, codigo: string, detalles: Record<string, unknown> = {}, mensaje = '', nombres: ReadonlyMap<string, string> = new Map()): string {
   if (accion === 'retomar') return textoErrorRetomar(codigo, detalles, mensaje);
   if (accion === 'enviar' && resultadoDesconocido(codigo)) {
     return `${TEXTO_INCIERTO}. Revise la conversación. Si vuelve a pulsar «Enviar», se reintenta este mismo envío y no se duplica.`;
@@ -604,7 +614,7 @@ export function textoErrorTurno(accion: AccionTurno, codigo: string, detalles: R
         return `Espere${n === null ? ' unos segundos' : ` ${n} ${n === 1 ? 'segundo' : 'segundos'}`}: el asistente puede estar respondiendo. Después vuelva a pulsar Enviar.`;
       }
       const otra = typeof detalles['tomadoPor'] === 'string' && detalles['tomadoPor'] !== ''
-        ? ` (${etiquetaUid(detalles['tomadoPor'], null)})` : '';
+        ? ` (${etiquetaPersona(detalles['tomadoPor'], null, nombres)})` : '';
       return accion === 'tomar'
         ? (otra ? `No se pudo tomar: ya la tiene otra persona${otra}.`
           : 'No se pudo tomar: la tiene otra persona, o la ventana de 24 h de WhatsApp está cerrada. El estado de arriba dice cuál.')
@@ -729,12 +739,14 @@ export async function ejecutarRetomar(
 // ── La capa que habla con el servidor (simulable en las pruebas) ─────────────
 
 export interface EntradaTurno { tenantId: string; conversacionId: string }
+/** `reemplazarA`: el uid de quien la pantalla vio que la tiene; si ya no coincide, el servidor responde `ocupada`. */
+export interface EntradaTomar extends EntradaTurno { reemplazarA?: string }
 export interface EntradaEnvio extends EntradaTurno { texto: string; claveIdempotencia: string }
 /** Retomar: SOLO estos tres campos (C3). Nunca un teléfono ni un texto: la plantilla y el destinatario los pone el servidor. */
 export interface EntradaRetomar extends EntradaTurno { claveIdempotencia: string }
 
 export interface CapaTurno {
-  tomar(e: EntradaTurno): Promise<unknown>;
+  tomar(e: EntradaTomar): Promise<unknown>;
   devolver(e: EntradaTurno): Promise<unknown>;
   enviar(e: EntradaEnvio): Promise<unknown>;
   retomar(e: EntradaRetomar): Promise<unknown>;
@@ -743,8 +755,9 @@ export interface CapaTurno {
 /** Las callables de Core (tomar, devolver, enviar y retomar) (región us-east1, la de `funciones`). Cada una recibe solo lo del contrato. */
 export function capaTurnoReal(funciones: Functions): CapaTurno {
   return {
-    tomar: async (e) => (await httpsCallable<EntradaTurno, unknown>(funciones, 'tomarConversacion')(
-      { tenantId: e.tenantId, conversacionId: e.conversacionId })).data,
+    tomar: async (e) => (await httpsCallable<EntradaTomar, unknown>(funciones, 'tomarConversacion')(
+      e.reemplazarA ? { tenantId: e.tenantId, conversacionId: e.conversacionId, reemplazarA: e.reemplazarA }
+        : { tenantId: e.tenantId, conversacionId: e.conversacionId })).data,
     devolver: async (e) => (await httpsCallable<EntradaTurno, unknown>(funciones, 'devolverConversacion')(
       { tenantId: e.tenantId, conversacionId: e.conversacionId })).data,
     enviar: async (e) => (await httpsCallable<EntradaEnvio, unknown>(funciones, 'enviarComoPersona')(
