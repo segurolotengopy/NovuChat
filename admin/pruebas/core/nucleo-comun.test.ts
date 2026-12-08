@@ -22,7 +22,7 @@ import { join } from 'node:path';
 import { RAIZ_FLUJOS, leerManifiesto } from '../../scripts/ensamblar-flujo.mjs';
 import type { Flujo } from '../lib/flujo';
 import { CARPETA_FLUJOS_DEL_REPO, flujosDeProduccion, flujosVersionados } from '../lib/flujos-de-cliente';
-import { NODOS_COMUNES, hallazgosM4, incluyeVariante, variantesDeNodo } from './migracion/comprobaciones';
+import { NODOS_COMUNES, esSetDeDatos, hallazgosM4, incluyeVariante, variantesDeNodo } from './migracion/comprobaciones';
 import { EXCEPCIONES, excepcionesDe, idDeFlujo, problemasDeRegla, type Excepcion } from './migracion/excepciones';
 import { codigoDe } from '../../../Flujos/src/core/sin-agente/construir.mjs';
 import { NODOS_DEL_INDICADOR, hallazgosDelIndicador, quitarIndicador, tieneAgente } from '../../../Flujos/src/core/indicador/indicador-escritura.mjs';
@@ -192,6 +192,25 @@ describe('M4: cada nodo común de un flujo incluye una variante declarada de cor
       expect(hallazgosM4(flujoCon(nodoCode(n, `const _c = 1;\n\n${unica.slice(0, -5)}X${unica.slice(-4)}`))), n).toEqual([n]);
     }
     expect(hallazgosM4(flujoCon(nodoCode('Otro nodo', 'return [];')))).toEqual([]);
+  });
+
+  it('un nodo Set de datos (solo asignaciones, sin código ni expresiones) cumple M4; una expresión `={{ ... }}` de lógica lo vuelve a hacer fallar', () => {
+    const set = (assignments: { name: string; value: unknown; type: string }[], extra: Record<string, unknown> = {}) =>
+      ({ name: 'Config del negocio', type: 'n8n-nodes-base.set', parameters: { assignments: { assignments }, ...extra } });
+    const datos = set([{ name: 'ventanaHoras', value: 24, type: 'number' }, { name: 'textoAviso', value: '¡Hola! [NUMERO]', type: 'string' }]);
+    expect(esSetDeDatos(datos as never)).toBe(true);
+    expect(hallazgosM4({ nodes: [datos], connections: {} } as unknown as Flujo)).toEqual([]);
+    // NEGADAS: una expresión de lógica, una plantilla con llaves, un jsCode o un nodo que no es Set no cumplen.
+    for (const malo of [
+      set([{ name: 'a', value: "={{ $json.x ? 'a' : 'b' }}", type: 'string' }]),
+      set([{ name: 'a', value: 'hola {{ $json.x }}', type: 'string' }]),
+      set([{ name: 'a', value: 1, type: 'number' }], { jsonOutput: '={{ $json }}' }),
+      { ...set([{ name: 'a', value: 1, type: 'number' }]), parameters: { assignments: { assignments: [] }, jsCode: 'return [];' } },
+      { ...datos, type: 'n8n-nodes-base.code' },
+    ]) {
+      expect(esSetDeDatos(malo as never)).toBe(false);
+      expect(hallazgosM4({ nodes: [malo], connections: {} } as unknown as Flujo)).toEqual(['Config del negocio']);
+    }
   });
 
   it('contraprueba: sin excepción la violación falla; con excepción pasa; una excepción de un flujo que ya cumple sobra', () => {

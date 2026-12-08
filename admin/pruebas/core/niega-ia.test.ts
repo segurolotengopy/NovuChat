@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { codigoDe, ejecutar, leerFlujo, type Flujo, type J } from '../lib/flujo';
 import { flujosDeProduccion } from '../lib/flujos-de-cliente';
-import { atiendeCliente, expresionNiegaIaDeCore, expresionNiegaIaNormalizadaDeCore, expresionesNiegaIaDeCore, fuenteDeNiegaIa } from './migracion/comprobaciones';
+import { atiendeCliente, declaracionDelFiltroDeCore, expresionNiegaIaDeCore, expresionNiegaIaNormalizadaDeCore, expresionesNiegaIaDeCore, fuenteDeNiegaIa, fuenteM5, modeloSinSalidaAlCliente, usaNiegaIaDelFiltro, alcanzaEnvioDesdeModelo, envioLeeAlModelo, esNodoDeEnvio, esNodoModelo, hostDeUrl, formaSinSalidaAlCliente, huellaDeFlujo, HUELLAS_SIN_SALIDA_AL_CLIENTE } from './migracion/comprobaciones';
 import { problemasDeRegla } from './migracion/excepciones';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
@@ -153,6 +153,7 @@ const flujoCon = (...codigos: string[]): Flujo => ({ name: 'x', nodes: codigos.m
 const CORE = expresionNiegaIaDeCore();
 const NORM = expresionNiegaIaNormalizadaDeCore();
 const DECLARADAS = expresionesNiegaIaDeCore();
+const FILTRO_DECL = declaracionDelFiltroDeCore();
 
 describe('M5: todo flujo que atiende a un cliente toma NIEGA_IA de core, o tiene excepción', () => {
   it('la expresión de core se lee del archivo y es la de las tres variantes', () => {
@@ -164,7 +165,10 @@ describe('M5: todo flujo que atiende a un cliente toma NIEGA_IA de core, o tiene
   it('cada flujo de producción que reporta el mensaje entrante: la expresión es la de core, o hay excepción; ninguna excepción sobra', () => {
     const atienden = flujosDeProduccion().filter((a) => atiendeCliente(leerFlujo(a)));
     expect(atienden.length).toBeGreaterThan(10);
-    const hoy = new Map(atienden.map((a) => [a, fuenteDeNiegaIa(leerFlujo(a), DECLARADAS, NORM) === 'core' ? [] : ['NIEGA_IA']]));
+    const hoy = new Map(atienden.map((a) => {
+      const f = fuenteM5(leerFlujo(a), DECLARADAS, NORM, FILTRO_DECL, a);
+      return [a, f === 'otra' || f === 'ninguna' ? ['NIEGA_IA'] : []] as [string, string[]];
+    }));
     expect(problemasDeRegla('niega-ia', hoy)).toEqual([]);
   });
 
@@ -325,5 +329,134 @@ describe('M5: la expresión normalizada se aplica a texto normalizado', () => {
 
   it('la regla solo vale para la expresión normalizada: la de core se aplica a texto crudo', () => {
     expect(fuente(flujoCon(`const X_NIEGA_IA = ${CORE};\nif (X_NIEGA_IA.test(respuesta)) return 1;`))).toBe('core');
+  });
+});
+
+// TERCERA fuente (07/12/2026): la lista de identidad del filtro común (`core/texto/filtro-redaccion.js`), derivada por `regla-identidad.mjs`. La lleva agenda mínima.
+describe('M5: tercera fuente, la lista de identidad del filtro común', () => {
+  const LINEA = FILTRO_DECL.split('\n').find((l) => l.startsWith('const NIEGA_IA_CORE = new RegExp('))!;
+  const USO = 'if (algun(NIEGA_IA_CORE)) return false;';
+
+  it('la declaración se lee del core y es la que llevan las dos salidas de agenda mínima', () => {
+    expect(LINEA).toContain('carne y hueso');
+    for (const a of ['clientes/agenda-minima/agenda-minima.v0.json', 'clientes/agenda-minima/agenda-minima.prueba.json']) {
+      expect(usaNiegaIaDelFiltro(leerFlujo(a), FILTRO_DECL), a).toBe(true);
+      expect(fuenteM5(leerFlujo(a), DECLARADAS, NORM, FILTRO_DECL), a).toBe('filtro-de-identidad');
+    }
+  });
+
+  it('NIEGA: la lista alterada, la declarada y sin uso, el uso sin declaración, o todo comentado, no cuentan', () => {
+    expect(usaNiegaIaDelFiltro(flujoCon(`${LINEA}\n${USO}`), FILTRO_DECL)).toBe(true);
+    expect(usaNiegaIaDelFiltro(flujoCon(`${LINEA.replace('carne y hueso', 'otra cosa')}\n${USO}`), FILTRO_DECL)).toBe(false);
+    expect(usaNiegaIaDelFiltro(flujoCon(LINEA), FILTRO_DECL)).toBe(false);
+    expect(usaNiegaIaDelFiltro(flujoCon(USO), FILTRO_DECL)).toBe(false);
+    expect(usaNiegaIaDelFiltro(flujoCon(`// ${LINEA}\n// ${USO}`), FILTRO_DECL)).toBe(false);
+    // declaración y uso en nodos distintos: no cuenta (tienen que estar en el mismo nodo)
+    expect(usaNiegaIaDelFiltro(flujoCon(LINEA, USO), FILTRO_DECL)).toBe(false);
+    expect(fuenteM5(flujoCon('return [];'), DECLARADAS, NORM, FILTRO_DECL)).not.toBe('filtro-de-identidad');
+  });
+});
+
+// CUARTA vía (07/12/2026; ronda 1 de seguridad): el modelo sin salida al cliente. NO es una regla general de forma (una forma deja pasar un Set, un Code `return $input.all()` o un NoOp entre el
+// modelo y el envío): es una LISTA CERRADA POR ARCHIVO con huella sha256, solo las dos venta mínima de Q'Taco, más una forma necesaria. Su salida SÍ alcanza un envío tras pasar por código; que ese
+// código no copie prosa lo prueba «NIEGA_IA en venta-minima: el texto fijo de identidad».
+describe('M5: el modelo sin salida al cliente (lista cerrada por archivo)', () => {
+  const nodo = (name: string, type: string, parameters: Record<string, unknown> = {}) => ({ name, type, parameters });
+  const MODELO = nodo('Extraer', 'n8n-nodes-base.httpRequest', { url: 'https://generativelanguage.googleapis.com/v1beta/models/x:generateContent', jsonBody: '={{ JSON.stringify($json.cuerpoExtraccion) }}' });
+  const URL_ENVIO = '=https://graph.facebook.com/v26.0/{{ $json.phoneNumberId }}/messages';
+  const ENVIO = nodo('Enviar a WhatsApp', 'n8n-nodes-base.httpRequest', { url: URL_ENVIO, jsonBody: '={{ JSON.stringify($json.payload) }}' });
+  const CODE = nodo('Plan del turno', 'n8n-nodes-base.code', { jsCode: 'return [];' });
+  const arma = (nodes: unknown[], conexiones: [string, string][]): Flujo => ({
+    name: 'x', nodes, connections: Object.fromEntries(conexiones.map(([a, b]) => [a, { main: [[{ node: b, type: 'main', index: 0 }]] }])),
+  }) as unknown as Flujo;
+  const VENTA = ['clientes/venta-minima/venta-minima.qtaco.json', 'clientes/venta-minima/venta-minima.qtaco-3727.json'];
+
+  it('las dos venta mínima de Q\'Taco entran por la lista cerrada con su huella y la forma; el recorrido completo SÍ alcanza un envío (por eso no es una regla general)', () => {
+    for (const a of VENTA) {
+      const f = leerFlujo(a);
+      expect(huellaDeFlujo(f), a).toBe(HUELLAS_SIN_SALIDA_AL_CLIENTE[a.split('/').pop()!]!.replace(/-/g, ''));
+      expect(formaSinSalidaAlCliente(f), a).toBe(true);
+      expect(alcanzaEnvioDesdeModelo(f), a).toBe(true);
+      expect(modeloSinSalidaAlCliente(f, a), a).toBe(true);
+      expect(fuenteM5(f, DECLARADAS, NORM, FILTRO_DECL, a), a).toBe('modelo-sin-salida');
+      // la huella es de ESE contenido: un solo cambio cierra la vía
+      expect(modeloSinSalidaAlCliente({ ...f, name: `${f.name}x` } as Flujo, a), a).toBe(false);
+    }
+  });
+
+  it('NIEGA 1, 2 y 3: modelo → Set, → Code que reenvía todo, o → NoOp, y de ahí a un envío: el recorrido completo lo alcanza y la vía no se concede', () => {
+    for (const medio of [
+      nodo('Texto', 'n8n-nodes-base.set', { assignments: { assignments: [{ name: 'texto', value: '={{ $json.candidates[0].content.parts[0].text }}', type: 'string' }] } }),
+      nodo('Pasar', 'n8n-nodes-base.code', { jsCode: 'return $input.all();' }),
+      nodo('Nada', 'n8n-nodes-base.noOp'),
+    ]) {
+      const f = arma([MODELO, medio, ENVIO], [['Extraer', medio.name], [medio.name, 'Enviar a WhatsApp']]);
+      expect(alcanzaEnvioDesdeModelo(f), medio.name).toBe(true);
+      expect(modeloSinSalidaAlCliente(f, 'venta-minima.qtaco.json'), medio.name).toBe(false);
+      expect(modeloSinSalidaAlCliente(f), medio.name).toBe(false);
+    }
+    // el recorrido no se pierde con un ciclo ni se alcanza lo que no está aguas abajo
+    expect(alcanzaEnvioDesdeModelo(arma([MODELO, CODE, ENVIO], [['Extraer', 'Plan del turno'], ['Plan del turno', 'Extraer']]))).toBe(false);
+    expect(alcanzaEnvioDesdeModelo(arma([MODELO, CODE, ENVIO], [['Plan del turno', 'Enviar a WhatsApp']]))).toBe(false);
+  });
+
+  it('NIEGA 4: un envío que nombra al modelo en cualquier forma de n8n (`$(\'X\')`, `$("X")`, `$node["X"]`, `$node[\'X\']`, `$node.X`, `$items("X")`) falla la forma', () => {
+    for (const ref of ['$(\'Extraer\').first().json.t', '$("Extraer").first().json.t', '$node["Extraer"].json.t', '$node[\'Extraer\'].json.t', '$node.Extraer.json.t', '$items("Extraer")[0].json.t']) {
+      const lee = nodo('Enviar a WhatsApp', 'n8n-nodes-base.httpRequest', { url: URL_ENVIO, jsonBody: `={{ JSON.stringify({ text: { body: ${ref} } }) }}` });
+      const f = arma([MODELO, CODE, lee], [['Extraer', 'Plan del turno']]);
+      expect(envioLeeAlModelo(f), ref).toBe(true);
+      expect(formaSinSalidaAlCliente(f), ref).toBe(false);
+    }
+    expect(formaSinSalidaAlCliente(arma([MODELO, CODE, ENVIO], [['Extraer', 'Plan del turno']]))).toBe(true);
+    // conexión directa o un agente
+    expect(formaSinSalidaAlCliente(arma([MODELO, ENVIO], [['Extraer', 'Enviar a WhatsApp']]))).toBe(false);
+    expect(formaSinSalidaAlCliente(arma([MODELO, CODE, ENVIO, nodo('AI Agent', '@n8n/n8n-nodes-langchain.agent')], []))).toBe(false);
+  });
+
+  it('NIEGA 5: `generationConfig` en el `jsonBody` de un nodo HTTP (sin esquema ni revisión), o en un cuerpo sin `responseSchema`, falla la forma', () => {
+    const http = nodo('Llamar', 'n8n-nodes-base.httpRequest', { url: 'https://generativelanguage.googleapis.com/v1beta/models/x:generateContent', jsonBody: '={{ JSON.stringify({ contents: [], generationConfig: { maxOutputTokens: 400 } }) }}' });
+    expect(formaSinSalidaAlCliente(arma([http, CODE, ENVIO], [['Llamar', 'Plan del turno']]))).toBe(false);
+    const sinEsquema = nodo('Plan', 'n8n-nodes-base.code', { jsCode: 'return { generationConfig: { maxOutputTokens: 400 } };' });
+    expect(formaSinSalidaAlCliente(arma([MODELO, sinEsquema], []))).toBe(false);
+  });
+
+  it('NIEGA 6: un campo del esquema fuera de la lista cerrada (`nota`, `respuesta`, `empatia`…) falla la forma; los permitidos pasan', () => {
+    const cuerpo = (props: string) => nodo('Plan', 'n8n-nodes-base.code', { jsCode: `return { generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { ${props} } } } };` });
+    expect(formaSinSalidaAlCliente(arma([MODELO, cuerpo("nombre: { type: 'STRING' }, fecha: { type: 'STRING' }, personas: { type: 'INTEGER' }")], []))).toBe(true);
+    for (const malo of ['nota', 'respuesta', 'empatia', 'explicacion', 'comentario']) {
+      expect(formaSinSalidaAlCliente(arma([MODELO, cuerpo(`nombre: { type: 'STRING' }, ${malo}: { type: 'STRING' }`)], [])), malo).toBe(false);
+    }
+  });
+
+  it('captación mínima (su modelo redacta) y un flujo cualquiera con la misma forma no entran; sin archivo en la lista no hay vía', () => {
+    const captacion = leerFlujo('experimental/captacion-minima/captacion-minima.novuchat.json');
+    expect(modeloSinSalidaAlCliente(captacion, 'captacion-minima.novuchat.json')).toBe(false);
+    expect(fuenteM5(captacion, DECLARADAS, NORM, FILTRO_DECL, 'captacion-minima.novuchat.json')).toBe('ninguna');
+    expect(modeloSinSalidaAlCliente(leerFlujo(VENTA[0]!))).toBe(false);
+  });
+
+  it('hosts por `new URL`: uno engañoso NO cuenta como el legítimo; una url con expresión en el host o ilegible SÍ cuenta; un subdominio legítimo cuenta', () => {
+    const h = (url: string, jsonBody = '') => nodo('N', 'n8n-nodes-base.httpRequest', { url, jsonBody });
+    for (const falso of ['https://api.openai.com.evil.test/v1', 'https://evil.test/api.openai.com', 'https://evil.test/?u=generativelanguage.googleapis.com', 'https://notapi.anthropic.com.evil.test/x']) {
+      expect(esNodoModelo(h(falso) as never), falso).toBe(false);
+    }
+    for (const bueno of ['https://api.openai.com/v1', 'https://eu.api.anthropic.com/v1', '=https://generativelanguage.googleapis.com/v1beta/models/x:generateContent']) expect(esNodoModelo(h(bueno) as never), bueno).toBe(true);
+    for (const expr of ['={{ $json.url }}', '=https://{{ $json.host }}/v1', 'no es una url', 'https://']) expect(esNodoModelo(h(expr) as never), expr).toBe(true);
+    expect(hostDeUrl('=https://graph.facebook.com/{{ $json.v }}/{{ $json.id }}/messages')).toBe('graph.facebook.com');
+    for (const falso of ['https://graph.facebook.com.evil.test/v26.0/1/messages', 'https://evil.test/graph.facebook.com/v26.0/1/messages', 'https://graph.facebook.com/v26.0/1/otra-cosa']) {
+      expect(esNodoDeEnvio(h(falso) as never), falso).toBe(false);
+    }
+    for (const envio of ['https://graph.facebook.com/v26.0/1/messages', '=https://graph.facebook.com/{{ $json.v }}/{{ $json.id }}/messages', '={{ $json.destino }}', '=https://{{ $json.h }}/x']) expect(esNodoDeEnvio(h(envio) as never), envio).toBe(true);
+    // el acuse de lectura no es un envío
+    expect(esNodoDeEnvio(h('https://graph.facebook.com/v26.0/1/messages', '{ "status": "read" }') as never)).toBe(false);
+    // un modelo en un host engañoso NO alimenta la vía: el flujo con un modelo así no tiene a ese nodo como modelo
+    const engano = nodo('Falso', 'n8n-nodes-base.httpRequest', { url: 'https://api.openai.com.evil.test/v1' });
+    expect(alcanzaEnvioDesdeModelo(arma([engano, ENVIO], [['Falso', 'Enviar a WhatsApp']]))).toBe(false);
+  });
+
+  it('una copia propia DISTINTA de la red no se rescata aunque el modelo no tenga salida', () => {
+    const f = arma([MODELO, CODE, ENVIO], [['Extraer', 'Plan del turno']]);
+    (f.nodes[1] as { parameters: Record<string, unknown> }).parameters['jsCode'] = 'const X_NIEGA_IA = /\\bhumano\\b/i; if (X_NIEGA_IA.test(t)) return [];';
+    expect(fuenteM5(f, DECLARADAS, NORM, FILTRO_DECL, 'venta-minima.qtaco.json')).toBe('otra');
   });
 });
