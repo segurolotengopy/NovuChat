@@ -396,6 +396,15 @@ service firebase.storage {
     }
 
     // =========================================================================
+    // /tenants/{tenantId}/fotosDeReferencia/** — LAS FOTOS DE REFERENCIA del comercio (módulo Pedidos, foto exacta;
+    // Andres, 07/12/2026). Son de un tercero: NADIE LEE NI ESCRIBE AQUÍ desde un cliente. Las sube el script de
+    // plataforma (SDK Admin) y las lee `compararFotoDeReferencia`.
+    // =========================================================================
+    match /tenants/{tenantId}/fotosDeReferencia/{resto=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
     // NEGACIÓN FINAL. Todo lo que no coincidió arriba queda prohibido: otros
     // caminos, otros nombres, carpetas ajenas del mismo comercio, rutas con
     // `..`. Es la red de seguridad del archivo. No borrarla.

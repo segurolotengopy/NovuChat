@@ -95,11 +95,26 @@ if (esVisual) {
     // Con un cobro real abierto, una imagen que habla de un pago (aunque el clasificador no la marcó como comprobante) NUNCA se toma por una pieza: va a recepción sin cotejar.
     const cobroAbierto = cobro.modo === 'real' && (cobro.pendiente || cobro.enRevision || cobro.vencidoHaceMin !== null);
     if (cobroAbierto && lectura.mencionaPago === true) return salir({ tipo: 'derivar', motivo: 'comprobante_sin_cotejo' });
-    const porImagen = liPlanDeImagen(lectura, vdDato('escenasDeCampana'), vendibles, { cobroAbierto: cobroAbierto, enlace: cwEnlaceCatalogo(panel) }); // escenas de campaña (dato) y, si ninguna aplica, el cruce palabra por palabra
-    if (porImagen) return salir(porImagen);
+    // LA FOTO EXACTA (07/12/2026): si el flujo trae el nodo «Comparar con fotos de referencia» y la Function reconoció la MISMA foto de una campaña o del catálogo del comercio, responde lo que el comercio asignó a esa foto
+    // (`liFotoExacta`: el documento manda, nunca el modelo) y gana a las escenas y al cruce. Con un cobro real abierto o una imagen que habla de un pago, nunca. Si el nodo existe y no trajo una salida válida (`ok` distinto de true),
+    // el turno sigue como siempre y la decisión lleva `fotoReferencia: 'sin_respuesta'`, a la vista en la ejecución. Sin el nodo en el flujo, nada cambia.
+    const enlaceCatalogo = cwEnlaceCatalogo(panel);
+    let marcaFoto = {};
+    if (!cobroAbierto && lectura.mencionaPago !== true && cnNodo('Comparar con fotos de referencia')) {
+      const compara = cnPrimero('Comparar con fotos de referencia');
+      const exacta = liFotoExacta(compara, vendibles);
+      const planExacto = exacta ? liPlanDeFotoExacta(exacta, { enlace: enlaceCatalogo }) : null;
+      if (planExacto) return salir(planExacto);
+      if (!compara || compara.ok !== true) marcaFoto = { fotoReferencia: 'sin_respuesta' };
+    }
+    // Dato `imagenesDeProducto` (opcional): `soloPiezaUnica` (una foto ajena solo responde producto con UNA pieza clara; si no, al catálogo) y `catalogoSiempre` (el botón del catálogo sale con la foto aunque ya se haya ofrecido).
+    const baseImg = cnPrimero('Config base') || {};
+    const imgDeProducto = typeof baseImg.imagenesDeProducto === 'string' && baseImg.imagenesDeProducto !== '' ? vdDato('imagenesDeProducto') : {};
+    const porImagen = liPlanDeImagen(lectura, vdDato('escenasDeCampana'), vendibles, { cobroAbierto: cobroAbierto, enlace: enlaceCatalogo, soloPiezaUnica: imgDeProducto.soloPiezaUnica === true }); // escenas de campaña (dato) y, si ninguna aplica, el cruce palabra por palabra
+    if (porImagen) return salir(porImagen, marcaFoto);
     // Sin coincidencia y con un cobro real abierto probablemente sea el comprobante (aunque la lectura falló o su texto quedó vacío): recepción, como un medio ilegible.
     if (cobroAbierto) return salir({ tipo: 'derivar', motivo: 'comprobante_sin_cotejo' });
-    if (lectura.ok) return salir({ tipo: 'derivar', motivo: 'imagen_sin_coincidencia', descripcion: lectura.descripcion });
+    if (lectura.ok) return salir({ tipo: 'derivar', motivo: 'imagen_sin_coincidencia', descripcion: lectura.descripcion }, marcaFoto);
   }
   return salir({ tipo: 'imagen_otra', documento: t.esDocumento === true });
 }

@@ -13,7 +13,10 @@ const CATALOGO_REAL: Record<string, unknown>[] = (JSON.parse(readFileSync(new UR
 const ENLACE = 'https://catalogo.example.com/walisuma';
 const panel = (extra: Record<string, unknown> = {}) => panelOk({ catalogo: CATALOGO_REAL.map((c) => ({ ...c })), catalogoWeb: { activo: true, derivar: false, enlace: ENLACE }, ...extra });
 const imagen = (o: Record<string, unknown>) => ({ categoria: 'foto', texto: '', titular_principal: '', descripcion: '', ...o });
-const turno = (clasificacion: unknown, p = panel()) => { const m = crear({ panel: p, medio: { clasificacion } as never }); return { m, t: hablar(m, ANA, mImagen({ caption: 'es de ustedes?' })) }; };
+// Con el enlace del catálogo y `imagenesDeProducto.soloPiezaUnica` (foto exacta, 07/12/2026) una escena de VARIAS piezas, o una foto sin coincidencia, va al catálogo (lo prueba `foto-exacta.test.ts`). Aquí se prueba la
+// RESOLUCIÓN de cada escena, que no depende de eso: por omisión el panel no trae el enlace (el camino de siempre); los casos del botón del catálogo piden `panel()`.
+const sinEnlace = (extra: Record<string, unknown> = {}) => panel({ catalogoWeb: { activo: false, derivar: false }, ...extra });
+const turno = (clasificacion: unknown, p = sinEnlace()) => { const m = crear({ panel: p, medio: { clasificacion } as never }); return { m, t: hablar(m, ANA, mImagen({ caption: 'es de ustedes?' })) }; };
 const cuerpo = (t: ReturnType<typeof turno>['t']) => textos(t).join(' ');
 const sinModelo = (t: ReturnType<typeof turno>['t']) => expect(t.registro.map((r) => r.nodo)).not.toContain('Conversar con el modelo');
 const precioDe = (nombre: string) => { const c = CATALOGO_REAL.find((x) => x['nombre'] === nombre); return c ? String(c['precio']) : ''; };
@@ -97,7 +100,7 @@ describe('el tapiz es una pieza única: sale por recepción, sin precio ni telé
 
 describe('la bolsa kraft es el empaque: texto fijo y botón del catálogo', () => {
   it('sale el texto de la presentación con el botón «Ver catálogo», sin precio y sin aviso', () => {
-    const { t } = turno(imagen({ descripcion: 'bolsa de papel kraft con la letra W y papel seda impreso' }));
+    const { t } = turno(imagen({ descripcion: 'bolsa de papel kraft con la letra W y papel seda impreso' }), panel());
     const x = cuerpo(t);
     expect(x).toMatch(/presentación con la que entregamos/);
     expect(JSON.stringify(t.mensajes[0]?.payload)).toContain(ENLACE); // el botón «Ver catálogo» lleva el enlace de la consola
@@ -116,7 +119,7 @@ describe('la bolsa kraft es el empaque: texto fijo y botón del catálogo', () =
 
 describe('lo que NO cambia', () => {
   it('una escena cuyas piezas no están en el catálogo pasa con recepción (aviso y botón), nunca otra pieza', () => {
-    const sin = panel({ catalogo: CATALOGO_REAL.filter((c) => !/^(Dopp kit|Sunrise)/.test(String(c['nombre']))) });
+    const sin = sinEnlace({ catalogo: CATALOGO_REAL.filter((c) => !/^(Dopp kit|Sunrise)/.test(String(c['nombre']))) });
     const { t } = turno(imagen({ descripcion: 'neceser de cuero rectangular con cierre' }), sin);
     expect(cuerpo(t)).toMatch(/no la encontramos/); expect(cuerpo(t)).not.toMatch(/Dopp|Bs \d/);
     expect(t.avisos).toHaveLength(1);

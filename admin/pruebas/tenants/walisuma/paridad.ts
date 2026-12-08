@@ -278,6 +278,9 @@ export function correrGuion(flujo: Flujo, guion: Guion): ResultadoGuion {
       const original = dobles[nombre] as Doble;
       dobles[nombre] = (ll: LlamadaDoble) => {
         const parametros = Object.fromEntries(Object.entries(ll.parametros).filter(([k]) => !PARAMETROS_OCULTOS.includes(k)));
+        // Foto exacta (07/12/2026): «Comparar con fotos de referencia» es el único nodo nuevo y no existe en la copia congelada; con el doble por omisión (`sin_referencias`) no cambia nada de lo que ve el cliente. Su llamada
+        // no entra en la red de paridad (la prueba su propia suite: `foto-exacta-flujo.test.ts`), para no correr los índices de `llamadas[n]` que declaran las diferencias.
+        if (ll.nodo === 'Comparar con fotos de referencia') return typeof original === 'function' ? original(ll) : original;
         llamadasDelTurno.push({ nodo: ll.nodo, metodo: ll.metodo, url: sinSecretos(ll.url), parametros: sinSecretos(parametros), cuerpo: sinSecretos(ll.cuerpo ?? null) } as J);
         return typeof original === 'function' ? original(ll) : original;
       };

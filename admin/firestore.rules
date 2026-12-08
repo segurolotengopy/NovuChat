@@ -469,6 +469,8 @@ service cloud.firestore {
         // `onboarding` incluido desde que la captación es un flujo genérico
         // (15/09). El propietario lee además el de captación, como antes: es
         // quien configura el de NovuChat.
+        // `fotosDeReferencia` (módulo Pedidos, foto exacta) lo ESCRIBE solo el servidor (ninguna rama de abajo lo nombra); su
+        // lectura es la general (una consulta de colección no puede excluir un documento) y solo lleva ids y marcas, sin bytes.
         allow get, list: if esMiembro(tenantId)
                          || (documento == 'onboarding' && esPropietario()
                              && tieneOnboarding(tenantId));
@@ -2077,6 +2079,12 @@ service cloud.firestore {
       // lo escribe SOLO `guardarMedio`, con el SDK Admin; si el comercio pudiera
       // borrarlo, el cupo no sería un cupo. Caduca por TTL a los 2 días.
       match /cuposDeMedios/{dia} {
+        allow read, write: if false;
+      }
+
+      // /cuposDeComparacion/{dia} — el contador diario de `compararFotoDeReferencia` (módulo Pedidos; 300 por comercio y
+      // 20 por teléfono, este último como seudónimo). Lo lee y lo escribe SOLO el servidor; caduca por TTL a los 2 días.
+      match /cuposDeComparacion/{dia} {
         allow read, write: if false;
       }
 
