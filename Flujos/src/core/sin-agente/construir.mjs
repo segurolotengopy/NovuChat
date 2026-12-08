@@ -145,7 +145,7 @@ const MARCA = /^@@(?:(todo|comun|solo)((?:\+[a-z][a-z0-9-]*)*):)?(.+)$/;
 /** El código con que se reemplaza una marca `@@…`. Lanza si la marca o la ruta no son válidas. */
 export function codigoDe(p, marca, nodo) {
   // `@@medio:<paquete>`: un módulo común de medios (`Flujos/src/core/medios/`), declarado como paquete en el config,
-  // se INCLUYE tal cual (una sola fuente por paquete, sin una edición). Es lo que hace Antonio y ahora Agenda mínima.
+  // se INCLUYE tal cual (una sola fuente por paquete, sin una edición). Es lo que hacen los flujos sin agente de cliente y ahora Agenda mínima.
   const medio = /^@@medio:([a-z][a-z0-9-]*)$/.exec(marca);
   if (medio) {
     const fuente = Object.hasOwn(p.paquetes, medio[1]) ? p.paquetes[medio[1]] : undefined;
