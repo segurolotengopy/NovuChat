@@ -164,11 +164,6 @@ function Cabecera() {
       <nav id="menu-lateral" aria-label="Menú principal" className="menu-lateral" inert={!abierto}>
         {permisos.propietario && <NavLink to="/negocios">Negocios</NavLink>}
         {permisos.propietario && <NavLink to="/bitacora">Bitácora</NavLink>}
-        {/* Con varias cuentas se ofrece volver al selector (salvo que ya se esté
-            en él o en el inicio, que lo muestra): adivinar cuál quiere ver sería
-            peor que preguntarlo. Dentro de una cuenta, «Inicio» lleva a SU tablero. */}
-        {!permisos.propietario && cuentas.length > 1 && pathname !== '/cuentas' && pathname !== '/' &&
-          <NavLink to="/cuentas">Cambiar de cuenta</NavLink>}
         {tenantId && esPersona && <NavLink to={`/negocio/${tenantId}/inicio`}>Inicio</NavLink>}
         {tenantId && esAdminDelNegocio &&
           <NavLink to={`/negocio/${tenantId}/configuracion`}>Configuración</NavLink>}
@@ -216,6 +211,12 @@ function Cabecera() {
           <NavLink to={`/negocio/${tenantId}/bitacora`}>Bitácora</NavLink>}
         {/* «Mi cuenta» y «Salir» viven al pie del menú (17/11/2026): la barra de arriba queda solo con ☰ y la marca. */}
         <div className="menu-pie">
+          {/* Con varias cuentas se ofrece volver al selector (salvo que ya se esté
+              en él o en el inicio, que lo muestra): adivinar cuál quiere ver sería
+              peor que preguntarlo. Va al pie, junto a «Mi cuenta» y «Salir»
+              (pedido de Andres, 09/12/2026): es de la sesión, no del negocio. */}
+          {!permisos.propietario && cuentas.length > 1 && pathname !== '/cuentas' && pathname !== '/' &&
+            <NavLink to="/cuentas">Cambiar de cuenta</NavLink>}
           <NavLink to="/mi-cuenta">Mi cuenta</NavLink>
           <button type="button" className="menu-salir" onClick={salir}>Salir</button>
         </div>
