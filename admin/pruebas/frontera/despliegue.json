@@ -399,7 +399,7 @@
   },
   "compararFotoDeReferencia": {
     "availableMemoryMb": 512,
-    "timeoutSeconds": 30,
+    "timeoutSeconds": 40,
     "minInstances": null,
     "maxInstances": 10,
     "ingressSettings": null,
