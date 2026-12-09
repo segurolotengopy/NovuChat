@@ -18,6 +18,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../../core/lib/firebase';
 import { useSesion } from '../../core/lib/contexto';
 import { cuentasDe, guardarUltima, leerUltima } from '../../core/lib/cuentaActiva';
+import { textoDeRefresco, type EstadoDeRefresco } from '../lib/refrescoDePermisos';
 import { ListaDeCuentas, type CuentaVista, type FichaDeCuenta } from './ListaDeCuentas';
 
 export function SelectorDeCuenta() {
@@ -45,6 +46,12 @@ export function SelectorDeCuenta() {
     return () => { vivo = false; };
   }, [clave]);
 
+  const [refresco, setRefresco] = useState<EstadoDeRefresco>('reposo');
+  const actualizar = () => {
+    setRefresco('actualizando');
+    refrescar().then(() => setRefresco('listo'), () => setRefresco('error'));
+  };
+
   const cuentas: CuentaVista[] = ids.map((id) => ({
     id,
     rol: permisos.tenants[id]!,
@@ -58,8 +65,11 @@ export function SelectorDeCuenta() {
         alElegir={(id) => guardarUltima(uid, id)} />
       <p>
         ¿Falta una cuenta?{' '}
-        <button type="button" className="enlace" onClick={() => { void refrescar(); }}>Actualizar permisos</button>
+        <button type="button" className="enlace" disabled={refresco === 'actualizando'} onClick={actualizar}>Actualizar permisos</button>
       </p>
+      {/* El botón vuelve a pedir los permisos al servidor. Si no hay cuentas nuevas la lista queda igual, y sin este
+          aviso parecía que el clic no hacía nada (reclamo de Andres, 09/12/2026). */}
+      <p role="status" aria-live="polite">{textoDeRefresco(refresco, ids.length)}</p>
     </section>
   );
 }
