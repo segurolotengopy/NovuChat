@@ -8,19 +8,16 @@
 > bitácora del mes. **Nunca contiene secretos**: solo estado, decisiones y
 > próximos pasos. (`Analisis/41` §5.5 y §9.4.)
 
-**Última actualización:** 2026-11-07, armada desde git, `docs/versiones-por-cliente.md`
+**Última actualización:** 2026-12-08 (cierre de la rearquitectura; el resto, del 2026-11-07), armada desde git, `docs/versiones-por-cliente.md`
 y la bitácora; `./scripts/estado-generado.sh` **no se corrió** (necesita nube, n8n
 y Firestore). Lo que no se pudo verificar dice «sin verificar». El detalle del día
 está en `bitacora/2026-11.md`.
 
 ## En producción
 
-- **B4 (08/12/2026, PR de variantes declaradas):** agenda mínima (Bellido) y el chat de NovuChat quedan regenerados en el repositorio y **sin publicar** (comentarios, «Carga de entrada» del chat y `palabrasClaveClinicas` en «Config base»); los JSON de venta mínima y los demás no cambian. Se publican con botón de Andres, después del ensayo.
+- **Rearquitectura cerrada (08/12/2026):** los cinco puntos del cierre están en `main` (#1258, #1260, #1261, #1264, #1266, #1267). Bellido y el chat de NovuChat se republicaron desde `main` `27a5e025` (seco posterior: coinciden) y respondieron en una prueba real por WhatsApp. Fuera del cierre: B6/B7 (Principal, antes del 10/02/2027), D1 de los `.js`, C1 y C2.
 
-- **Ensayo del chat de NovuChat en el Demo A (12/11/2026):** terminado y restaurado
-  (77 nodos, ruta sin desviar). La conversación respondió bien y el miniCRM escribió
-  una fila nueva en la hoja de prueba; falta comprobar la actualización de la fila y las
-  24 h, así que el chat de NovuChat sigue sin publicar.
+- **Chat de NovuChat:** publicado el 08/12/2026 desde `main` `27a5e025` (78 nodos).
 
 - **Walisuma (05/12/2026):** vivo = `main` `4e05ac65`, publicado a las 13:44 con el
   arreglo del reclamo de Silvana (#1241) y las fotos de campaña (#1236); batería real
