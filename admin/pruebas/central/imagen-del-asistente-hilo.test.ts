@@ -42,9 +42,14 @@ describe('el hilo', () => {
 });
 
 describe('la etiqueta del adjunto nunca llama «comprobante» a lo que mandó el negocio', () => {
-  it('lo ENTRANTE conserva «puede ser el comprobante»', () => {
-    expect(etiquetaDeAdjunto('entrante', false, 'image', false, false)).toMatch(/comprobante/);
-    expect(etiquetaDeAdjunto('entrante', false, 'document', false, false)).toMatch(/comprobante/);
+  it('lo ENTRANTE se rotula «recibido», sin suponer que es un comprobante', () => {
+    expect(etiquetaDeAdjunto('entrante', false, 'image', false, false)).toBe('🖼 Imagen recibida');
+    expect(etiquetaDeAdjunto('entrante', false, 'document', false, false)).toBe('📄 Documento recibido');
+  });
+  it('NEGANDO: ningún rótulo de adjunto, entrante o saliente, dice «comprobante»', () => {
+    for (const dir of ['entrante', 'saliente']) for (const tipo of ['image', 'document', 'audio']) for (const persona of [true, false]) {
+      expect(etiquetaDeAdjunto(dir, persona, tipo, false, false)).not.toMatch(/comprobante/i);
+    }
   });
   it('NEGANDO: una imagen o documento SALIENTE del asistente no se rotula como comprobante', () => {
     for (const guardada of [true, false]) {

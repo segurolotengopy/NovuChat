@@ -259,8 +259,8 @@ export function descargadorUnico(d: DepsDescarga) {
  * la sirva, el permiso): prometerla con una miniatura rota sería peor.
  */
 const ADJUNTOS: Record<string, string> = {
-  image: '🧾 Imagen — puede ser el comprobante',
-  document: '📄 Documento — puede ser el comprobante',
+  image: '🖼 Imagen recibida',
+  document: '📄 Documento recibido',
   audio: '🎤 Audio',
   location: '📍 Ubicación',
   order: '🛒 Pedido del catálogo',
@@ -275,9 +275,10 @@ const ADJUNTOS_DE_PERSONA: Record<string, string> = {
 };
 
 /**
- * La etiqueta de un adjunto. «puede ser el comprobante» es SOLO para lo que manda el cliente: un archivo que mandó el negocio
- * (una persona o el asistente, p. ej. su QR) nunca se rotula como comprobante (prohibición de cobros). Una imagen del asistente
- * guardada ya lleva su rótulo propio debajo y aquí no repite nada.
+ * La etiqueta de un adjunto. Lo que manda el cliente es «recibido»; lo que mandó el negocio (una persona o el asistente,
+ * p. ej. su QR) es «enviado». NINGÚN rótulo dice «comprobante»: no toda imagen lo es (en un salón es la foto de un peinado), y
+ * llamar comprobante a lo que mandó el negocio choca con la prohibición de cobros. Los comprobantes viven en Cobros. Una imagen
+ * del asistente guardada ya lleva su rótulo propio debajo y aquí no repite nada.
  */
 export function etiquetaDeAdjunto(direccion: string, esPersona: boolean, tipo: string, voz: boolean, delAsistenteGuardada: boolean): string {
   if (esPersona) return voz ? '🎤 Nota de voz enviada' : (ADJUNTOS_DE_PERSONA[tipo] ?? '');
