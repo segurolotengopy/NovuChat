@@ -3,10 +3,17 @@
  *
  * Se escribe negando: firma → 401, sin token → 401, 6 MB → 413, PNG declarado JPEG → 415, sin documento
  * no se llama al modelo, el modelo caído da `ok:false`, el tope diario da 429 sin llamar al modelo, y
- * las piezas salen del DOCUMENTO aunque el modelo diga otras. Con un `Almacen` de mentira y `fetch`
+ * las piezas salen del DOCUMENTO aunque el modelo diga otras.
+ * Ajuste del 09/12/2026: la etapa 1 da hasta 3 candidatas y la etapa 2 elige entre ellas. Con un `Almacen` de mentira y `fetch`
  * sustituido: no hay red ni Storage.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// El registro se sustituye por un espía (la Function lo importa desde su propio node_modules).
+const { info } = vi.hoisted(() => ({ info: vi.fn() }));
+vi.mock('../functions/node_modules/firebase-functions/lib/logger/index.js', async (orig) => ({
+  ...(await orig() as object), info,
+}));
 
 const PROYECTO = 'demo-novuchat-pruebas';
 process.env['FIRESTORE_EMULATOR_HOST'] = `127.0.0.1:${process.env['FIRESTORE_EMULATOR_PORT'] ?? '8231'}`;
@@ -78,64 +85,97 @@ beforeEach(async () => {
   al.fijarAlmacenDeMediosDePrueba(almacen);
   await docRef().set({ version: Date.now() + Math.random(), refs: REFS });
   await cupoRef().delete();
-  // Por omisión: la etapa 1 elige la referencia 1 y la etapa 2 (se la reconoce por su instrucción) confirma.
+  // Por omisión: la etapa 1 da la candidata 1 y la etapa 2 (se la reconoce por su instrucción) elige la referencia 1.
   fetchMock = vi.fn(async (_url: string, init: { body: string }) =>
     JSON.parse(init.body).systemInstruction.parts[0].text === fr.PROMPT_DE_CONFIRMACION
-      ? respuestaDelModelo('{"misma":true,"seguridad":"alta"}')
-      : respuestaDelModelo('{"referencia":1,"seguridad":"alta"}'));
+      ? respuestaDelModelo('{"referencia":1,"seguridad":"alta"}')
+      : respuestaDelModelo('{"candidatas":[1]}'));
   vi.stubGlobal('fetch', fetchMock);
 });
 afterEach(() => { vi.unstubAllGlobals(); });
 
-describe('leerEleccion: el modelo solo elige un número', () => {
-  it('{"referencia":3,"seguridad":"alta"} con 21 referencias da 3', () => {
-    expect(fr.leerEleccion('{"referencia":3,"seguridad":"alta"}', 21)).toBe(3);
-    expect(fr.leerEleccion(' {"referencia":21,"seguridad":"alta","x":1} ', 21)).toBe(21);
+describe('leerCandidatas: el modelo solo propone números', () => {
+  it('toma hasta 3 enteros en rango, en el orden dado', () => {
+    expect(fr.leerCandidatas('{"candidatas":[3,7,21]}', 21)).toEqual([3, 7, 21]);
+    expect(fr.leerCandidatas(' {"candidatas":[5],"x":1} ', 21)).toEqual([5]);
+    expect(fr.leerCandidatas('{"candidatas":[]}', 21)).toEqual([]);
+  });
+  it('más de 3: se usan las 3 primeras válidas', () => {
+    expect(fr.leerCandidatas('{"candidatas":[1,2,3,4,5]}', 21)).toEqual([1, 2, 3]);
+    expect(fr.leerCandidatas('{"candidatas":[0,1,99,2,2,3,4]}', 21)).toEqual([1, 2, 3]);
+  });
+  it('fuera de rango, negativos, decimales y repetidos se descartan', () => {
+    expect(fr.leerCandidatas('{"candidatas":[0,22,-1,2.5,4,4]}', 21)).toEqual([4]);
+  });
+  it('texto no numérico se descarta; texto solo de dígitos vale', () => {
+    expect(fr.leerCandidatas('{"candidatas":["tres","3a"," 3","","12345",null,true,{},[1]]}', 21)).toEqual([]);
+    expect(fr.leerCandidatas('{"candidatas":["3","07",4]}', 21)).toEqual([3, 7, 4]);
+    expect(fr.leerCandidatas('{"candidatas":["22"]}', 21)).toEqual([]);
+  });
+  it.each([
+    ['prosa con JSON', 'Candidatas {"candidatas":[1]}'],
+    ['dos objetos', '{"candidatas":[1]}{"candidatas":[2]}'],
+    ['arreglo', '[1,2]'],
+    ['candidatas no es arreglo', '{"candidatas":1}'],
+    ['campo del formato viejo', '{"referencia":1,"seguridad":"alta"}'],
+    ['vacío', ''],
+    ['no es JSON', 'uno'],
+  ])('%s da []', (_n, crudo) => { expect(fr.leerCandidatas(crudo, 21)).toEqual([]); });
+  it('un valor que no es texto da []', () => {
+    expect(fr.leerCandidatas(undefined, 21)).toEqual([]);
+    expect(fr.leerCandidatas({ candidatas: [1] }, 21)).toEqual([]);
+  });
+});
+
+describe('leerConfirmacion: la etapa 2 solo vale con una referencia en rango y seguridad alta', () => {
+  it('elige', () => {
+    expect(fr.leerConfirmacion('{"referencia":2,"seguridad":"alta"}', 3)).toBe(2);
+    expect(fr.leerConfirmacion('{"referencia":"3","seguridad":"alta","piezas":["x"]}', 3)).toBe(3);
   });
   it.each([
     ['cero', '{"referencia":0,"seguridad":"alta"}'],
-    ['fuera de rango', '{"referencia":22,"seguridad":"alta"}'],
+    ['fuera de rango', '{"referencia":4,"seguridad":"alta"}'],
     ['negativo', '{"referencia":-1,"seguridad":"alta"}'],
-    ['texto', '{"referencia":"3","seguridad":"alta"}'],
     ['decimal', '{"referencia":2.5,"seguridad":"alta"}'],
-    ['seguridad media', '{"referencia":3,"seguridad":"media"}'],
-    ['seguridad baja', '{"referencia":3,"seguridad":"baja"}'],
-    ['sin seguridad', '{"referencia":3}'],
-    ['prosa con JSON', 'La referencia es 3 {"referencia":3,"seguridad":"alta"}'],
-    ['dos objetos', '{"referencia":3,"seguridad":"alta"}{"referencia":4,"seguridad":"alta"}'],
+    ['texto no numérico', '{"referencia":"dos","seguridad":"alta"}'],
+    ['texto de dos dígitos', '{"referencia":"01","seguridad":"alta"}'],
+    ['seguridad media', '{"referencia":2,"seguridad":"media"}'],
+    ['seguridad baja', '{"referencia":2,"seguridad":"baja"}'],
+    ['sin seguridad', '{"referencia":2}'],
+    ['formato viejo', '{"misma":true,"seguridad":"alta"}'],
+    ['prosa con JSON', 'sí {"referencia":2,"seguridad":"alta"}'],
+    ['dos objetos', '{"referencia":2,"seguridad":"alta"}{"referencia":2,"seguridad":"alta"}'],
     ['vacío', ''],
-    ['arreglo', '[{"referencia":3,"seguridad":"alta"}]'],
-    ['no es JSON', 'tres'],
-  ])('%s da null', (_n, crudo) => {
-    expect(fr.leerEleccion(crudo, 21)).toBeNull();
-  });
-  it('un valor que no es texto da null', () => {
-    expect(fr.leerEleccion(undefined, 21)).toBeNull();
-    expect(fr.leerEleccion({ referencia: 3, seguridad: 'alta' }, 21)).toBeNull();
-  });
-  it('lo que diga el modelo sobre piezas se ignora: el resultado es solo el número', () => {
-    expect(fr.leerEleccion('{"referencia":3,"seguridad":"alta","piezas":["x"]}', 21)).toBe(3);
+    ['arreglo', '[2]'],
+  ])('%s da null', (_n, crudo) => { expect(fr.leerConfirmacion(crudo, 3)).toBeNull(); });
+  it('con una sola candidata, la 2 está fuera de rango', () => { expect(fr.leerConfirmacion('{"referencia":2,"seguridad":"alta"}', 1)).toBeNull(); });
+  it('lo que no es texto da null', () => {
+    expect(fr.leerConfirmacion(undefined, 3)).toBeNull();
+    expect(fr.leerConfirmacion({ referencia: 1, seguridad: 'alta' }, 3)).toBeNull();
   });
 });
 
-describe('leerConfirmacion: solo `true` estricto con seguridad alta', () => {
-  it('confirma', () => { expect(fr.leerConfirmacion('{"misma":true,"seguridad":"alta"}')).toBe(true); });
-  it.each([
-    ['falsa', '{"misma":false,"seguridad":"alta"}'], ['cadena', '{"misma":"true","seguridad":"alta"}'], ['uno', '{"misma":1,"seguridad":"alta"}'],
-    ['media', '{"misma":true,"seguridad":"media"}'], ['sin seguridad', '{"misma":true}'], ['prosa', 'sí {"misma":true,"seguridad":"alta"}'],
-    ['dos objetos', '{"misma":true,"seguridad":"alta"}{"misma":true,"seguridad":"alta"}'], ['vacío', ''], ['arreglo', '[true]'],
-  ])('%s da falso', (_n, crudo) => { expect(fr.leerConfirmacion(crudo)).toBe(false); });
-  it('lo que no es texto da falso', () => { expect(fr.leerConfirmacion(undefined)).toBe(false); expect(fr.leerConfirmacion({ misma: true, seguridad: 'alta' })).toBe(false); });
-});
-
-describe('armarCuerpo', () => {
-  it('temperatura 0, JSON, 40 tokens, las referencias numeradas y la foto al final', () => {
+describe('prompts y cuerpos', () => {
+  const FRASE = 'Responde solo JSON: {"candidatas": [los números de las 3 referencias más parecidas, de la más a la menos probable; '
+    + 'da siempre 3 salvo que ninguna se parezca en nada, y entonces la lista vacía]}.';
+  it('los dos prompts de la etapa 1 piden candidatas con el texto exacto', () => {
+    expect(fr.PROMPT.endsWith(FRASE)).toBe(true);
+    expect(fr.PROMPT_DE_HOJAS(3).endsWith(FRASE)).toBe(true);
+    expect(fr.PROMPT).not.toContain('"seguridad"');
+  });
+  it('etapa 1: temperatura 0, JSON, 60 tokens, las referencias numeradas y la foto al final', () => {
     const c = fr.armarCuerpo([{ mime: 'image/jpeg', b64: 'AA' }, { mime: 'image/jpeg', b64: 'BB' }], { mime: 'image/png', b64: 'CC' }) as any;
     expect(c.systemInstruction.parts[0].text).toBe(fr.PROMPT);
-    expect(c.generationConfig).toEqual({ temperature: 0, maxOutputTokens: 40, responseMimeType: 'application/json' });
+    expect(c.generationConfig).toEqual({ temperature: 0, maxOutputTokens: 60, responseMimeType: 'application/json' });
     const p = c.contents[0].parts;
     expect(p.map((x: any) => x.text ?? x.inline_data.data)).toEqual(['REFERENCIA 1:', 'AA', 'REFERENCIA 2:', 'BB', 'FOTO DEL CLIENTE:', 'CC']);
     expect(p[5].inline_data.mime_type).toBe('image/png');
+  });
+  it('etapa 2: 40 tokens, candidatas numeradas y la foto al final', () => {
+    const c = fr.armarCuerpoDeConfirmacion([{ mime: 'image/jpeg', b64: 'AA' }, { mime: 'image/jpeg', b64: 'BB' }], { mime: 'image/png', b64: 'CC' }) as any;
+    expect(c.systemInstruction.parts[0].text).toBe(fr.PROMPT_DE_CONFIRMACION);
+    expect(c.generationConfig).toEqual({ temperature: 0, maxOutputTokens: 40, responseMimeType: 'application/json' });
+    expect(c.contents[0].parts.map((x: any) => x.text ?? x.inline_data.data)).toEqual(['REFERENCIA 1:', 'AA', 'REFERENCIA 2:', 'BB', 'FOTO DEL CLIENTE:', 'CC']);
   });
 });
 
@@ -175,8 +215,9 @@ describe('compararFotoDeReferencia: lo que se niega', () => {
     fetchMock.mockRejectedValueOnce(new Error('timeout'));
     expect((await peticion(JPG())).cuerpo).toEqual({ ok: false, motivo: 'modelo' });
   });
-  it('el modelo con seguridad media: sin coincidencia', async () => {
-    fetchMock.mockResolvedValueOnce(respuestaDelModelo('{"referencia":1,"seguridad":"media"}'));
+  it('la etapa 2 con seguridad media: sin coincidencia', async () => {
+    fetchMock.mockImplementation(async (_u: string, init: { body: string }) => JSON.parse(init.body).systemInstruction.parts[0].text === fr.PROMPT_DE_CONFIRMACION
+      ? respuestaDelModelo('{"referencia":1,"seguridad":"media"}') : respuestaDelModelo('{"candidatas":[1]}'));
     expect((await peticion(JPG())).cuerpo).toMatchObject({ ok: true, ref: null });
   });
   it('tope por teléfono: el 21.º da 429 y no llama al modelo', async () => {
@@ -202,29 +243,68 @@ describe('compararFotoDeReferencia: lo que se niega', () => {
 
 describe('compararFotoDeReferencia: dos etapas', () => {
   const etapa = (init: { body: string }) => JSON.parse(init.body).systemInstruction.parts[0].text === fr.PROMPT_DE_CONFIRMACION ? 2 : 1;
-  it('la etapa 1 da candidata y la etapa 2 dice que no: ref null', async () => {
-    fetchMock.mockImplementation(async (_u: string, init: { body: string }) => etapa(init) === 2
-      ? respuestaDelModelo('{"misma":false,"seguridad":"alta"}') : respuestaDelModelo('{"referencia":1,"seguridad":"alta"}'));
+  /** Fija lo que responde cada etapa; el resto del intercambio no cambia. */
+  const modelo = (e1: string, e2: string | { ok: false; json: () => Promise<object> }) =>
+    fetchMock.mockImplementation(async (_u: string, init: { body: string }) => {
+      if (etapa(init) === 1) return respuestaDelModelo(e1);
+      return typeof e2 === 'string' ? respuestaDelModelo(e2) : e2;
+    });
+  const cuerpoDe = (i: number) => JSON.parse((fetchMock.mock.calls[i] as [string, { body: string }])[1].body);
+
+  it('la etapa 1 da tres candidatas y la etapa 2 elige la segunda', async () => {
+    modelo('{"candidatas":[1,2,3]}', '{"referencia":2,"seguridad":"alta"}');
     const r = await peticion(JPG());
-    expect(r.cuerpo).toMatchObject({ ok: true, ref: null });
+    expect(r.cuerpo).toMatchObject({ ok: true, ref: 'tapiz', tipo: 'a_recepcion', motivo: 'tapiz' });
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
-  it('la etapa 2 con respuesta rara: ref null', async () => {
-    for (const rara of ['no sé', '{"misma":"true","seguridad":"alta"}', '{"misma":true,"seguridad":"baja"}', '']) {
-      fetchMock.mockImplementation(async (_u: string, init: { body: string }) => etapa(init) === 2
-        ? respuestaDelModelo(rara) : respuestaDelModelo('{"referencia":1,"seguridad":"alta"}'));
-      expect((await peticion(JPG())).cuerpo, rara).toMatchObject({ ok: true, ref: null });
-    }
+  it('la elección de la etapa 2 se traduce por el orden de las candidatas, no por la lista completa', async () => {
+    modelo('{"candidatas":[3,1]}', '{"referencia":2,"seguridad":"alta"}');
+    expect((await peticion(JPG())).cuerpo).toMatchObject({ ref: 'individuales-tacana' });
+  });
+  it('números como texto de dígitos valen', async () => {
+    modelo('{"candidatas":["2"]}', '{"referencia":"1","seguridad":"alta"}');
+    expect((await peticion(JPG())).cuerpo).toMatchObject({ ref: 'tapiz' });
+  });
+  it('candidatas repetidas y más de 3: la etapa 2 recibe 3 como máximo, sin repetir', async () => {
+    modelo('{"candidatas":[1,1,2,2,3,3,4,5]}', '{"referencia":3,"seguridad":"alta"}');
+    expect((await peticion(JPG())).cuerpo).toMatchObject({ ref: 'bolsa-kraft' });
+    expect(cuerpoDe(1).contents[0].parts.map((p: any) => p.text ?? 'imagen'))
+      .toEqual(['REFERENCIA 1:', 'imagen', 'REFERENCIA 2:', 'imagen', 'REFERENCIA 3:', 'imagen', 'FOTO DEL CLIENTE:', 'imagen']);
+  });
+  it.each([
+    ['fuera de rango', '{"candidatas":[0,4,99,-1]}'],
+    ['texto no numérico', '{"candidatas":["uno","dos"]}'],
+    ['lista vacía', '{"candidatas":[]}'],
+    ['formato viejo', '{"referencia":1,"seguridad":"alta"}'],
+    ['basura', 'no sé'],
+  ])('etapa 1 con %s: sin coincidencia y NO hay etapa 2', async (_n, e1) => {
+    modelo(e1, '{"referencia":1,"seguridad":"alta"}');
+    expect((await peticion(JPG())).cuerpo).toEqual({ ok: true, ref: null, motivo: 'sin_coincidencia' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it.each([
+    ['0', '{"referencia":0,"seguridad":"alta"}'],
+    ['fuera de rango', '{"referencia":2,"seguridad":"alta"}'],
+    ['seguridad media', '{"referencia":1,"seguridad":"media"}'],
+    ['seguridad baja', '{"referencia":1,"seguridad":"baja"}'],
+    ['formato viejo', '{"misma":true,"seguridad":"alta"}'],
+    ['respuesta rara', 'no sé'],
+    ['vacía', ''],
+  ])('etapa 2 con %s (una sola candidata): sin coincidencia', async (_n, e2) => {
+    modelo('{"candidatas":[1]}', e2);
+    expect((await peticion(JPG())).cuerpo).toEqual({ ok: true, ref: null, motivo: 'sin_coincidencia' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
   it('la etapa 2 con error del modelo: ok:false', async () => {
-    fetchMock.mockImplementation(async (_u: string, init: { body: string }) => etapa(init) === 2
-      ? { ok: false, json: async () => ({}) } : respuestaDelModelo('{"referencia":1,"seguridad":"alta"}'));
+    modelo('{"candidatas":[1]}', { ok: false, json: async () => ({}) });
     expect((await peticion(JPG())).cuerpo).toEqual({ ok: false, motivo: 'modelo' });
   });
-  it('la etapa 2 recibe la candidata a tamaño completo y la foto del cliente, y nada más', async () => {
+  it('la etapa 2 recibe solo las candidatas a tamaño completo y la foto del cliente', async () => {
+    modelo('{"candidatas":[2,3]}', '{"referencia":1,"seguridad":"alta"}');
     await peticion(JPG());
-    const cuerpo = JSON.parse((fetchMock.mock.calls[1] as [string, { body: string }])[1].body);
-    expect(cuerpo.contents[0].parts.map((p: any) => p.text ?? 'imagen')).toEqual(['REFERENCIA:', 'imagen', 'FOTO DEL CLIENTE:', 'imagen']);
+    const c2 = cuerpoDe(1);
+    expect(c2.systemInstruction.parts[0].text).toBe(fr.PROMPT_DE_CONFIRMACION);
+    expect(c2.contents[0].parts.map((p: any) => p.text ?? 'imagen')).toEqual(['REFERENCIA 1:', 'imagen', 'REFERENCIA 2:', 'imagen', 'FOTO DEL CLIENTE:', 'imagen']);
   });
   it('el cupo se descuenta UNA vez por foto, con las dos etapas', async () => {
     await peticion(JPG());
@@ -237,17 +317,30 @@ describe('compararFotoDeReferencia: dos etapas', () => {
       await docRef().set({ version: Date.now() + Math.random(), refs: REFS, hojas: [{ objeto: 'hojas/1.jpg', ids: ['individuales-tacana', 'tapiz', 'bolsa-kraft'] }] });
     });
     it('la etapa 1 manda las hojas y la foto (no las referencias sueltas); la casilla global se traduce a la referencia', async () => {
-      fetchMock.mockImplementation(async (_u: string, init: { body: string }) => etapa(init) === 2
-        ? respuestaDelModelo('{"misma":true,"seguridad":"alta"}') : respuestaDelModelo('{"referencia":2,"seguridad":"alta"}'));
+      modelo('{"candidatas":[2]}', '{"referencia":1,"seguridad":"alta"}');
       const r = await peticion(JPG());
       expect(r.cuerpo).toMatchObject({ ok: true, ref: 'tapiz', tipo: 'a_recepcion', motivo: 'tapiz' });
-      const c1 = JSON.parse((fetchMock.mock.calls[0] as [string, { body: string }])[1].body);
+      const c1 = cuerpoDe(0);
       expect(c1.systemInstruction.parts[0].text).toBe(fr.PROMPT_DE_HOJAS(3));
+      expect(c1.generationConfig.maxOutputTokens).toBe(60);
       expect(c1.contents[0].parts.map((p: any) => p.text ?? 'imagen')).toEqual(['HOJA DE REFERENCIAS 1:', 'imagen', 'FOTO DEL CLIENTE:', 'imagen']);
     });
     it('una casilla fuera de rango: ref null y NO se llama a la etapa 2', async () => {
-      fetchMock.mockResolvedValue(respuestaDelModelo('{"referencia":4,"seguridad":"alta"}'));
+      fetchMock.mockResolvedValue(respuestaDelModelo('{"candidatas":[4]}'));
       expect((await peticion(JPG())).cuerpo).toMatchObject({ ok: true, ref: null });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+    it('una candidata sin imagen completa se omite y la numeración de la etapa 2 sigue a las que sí están', async () => {
+      almacen.objetos.delete(`tenants/${T}/fotosDeReferencia/individuales-tacana.jpg`);
+      modelo('{"candidatas":[1,2,3]}', '{"referencia":1,"seguridad":"alta"}');
+      expect((await peticion(JPG())).cuerpo).toMatchObject({ ok: true, ref: 'tapiz' });
+      expect(cuerpoDe(1).contents[0].parts.map((p: any) => p.text ?? 'imagen'))
+        .toEqual(['REFERENCIA 1:', 'imagen', 'REFERENCIA 2:', 'imagen', 'FOTO DEL CLIENTE:', 'imagen']);
+    });
+    it('si ninguna candidata tiene imagen completa: ok:false imagenes y no hay etapa 2', async () => {
+      almacen.objetos.delete(`tenants/${T}/fotosDeReferencia/tapiz.jpg`);
+      modelo('{"candidatas":[2]}', '{"referencia":1,"seguridad":"alta"}');
+      expect((await peticion(JPG())).cuerpo).toEqual({ ok: false, motivo: 'imagenes' });
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
     it('sin una hoja en Storage: ok:false y no se llama al modelo', async () => {
@@ -265,8 +358,10 @@ describe('compararFotoDeReferencia: dos etapas', () => {
 });
 
 describe('compararFotoDeReferencia: lo que sale', () => {
+  const modelo2 = (e1: string, e2: string) => fetchMock.mockImplementation(async (_u: string, init: { body: string }) =>
+    respuestaDelModelo(JSON.parse(init.body).systemInstruction.parts[0].text === fr.PROMPT_DE_CONFIRMACION ? e2 : e1));
   it('las piezas, la sugerencia, el motivo y el texto salen del DOCUMENTO, no del modelo', async () => {
-    fetchMock.mockResolvedValueOnce(respuestaDelModelo('{"referencia":1,"seguridad":"alta","piezas":["pieza-falsa"]}'));
+    modelo2('{"candidatas":[1]}', '{"referencia":1,"seguridad":"alta","piezas":["pieza-falsa"]}');
     const r = await peticion(JPG());
     expect(r.cuerpo).toEqual({
       ok: true, ref: 'individuales-tacana', tipo: 'piezas', piezas: ['individuales-tacana', 'posavasos-tacana'],
@@ -274,12 +369,12 @@ describe('compararFotoDeReferencia: lo que sale', () => {
     });
   });
   it('a recepción lleva su motivo y empaque su texto', async () => {
-    fetchMock.mockResolvedValueOnce(respuestaDelModelo('{"referencia":2,"seguridad":"alta"}'));
+    modelo2('{"candidatas":[2]}', '{"referencia":1,"seguridad":"alta"}');
     expect((await peticion(JPG())).cuerpo).toMatchObject({ ref: 'tapiz', tipo: 'a_recepcion', motivo: 'tapiz' });
-    fetchMock.mockResolvedValueOnce(respuestaDelModelo('{"referencia":3,"seguridad":"alta"}'));
+    modelo2('{"candidatas":[3]}', '{"referencia":1,"seguridad":"alta"}');
     expect((await peticion(JPG())).cuerpo).toMatchObject({ ref: 'bolsa-kraft', tipo: 'empaque', texto: 'bolsaKraft' });
   });
-  it('el modelo recibe las tres referencias y la foto, con la clave en la cabecera y no en la URL', async () => {
+  it('la etapa 1 recibe las tres referencias y la foto, con la clave en la cabecera y no en la URL', async () => {
     await peticion(JPG());
     const [url, init] = fetchMock.mock.calls[0] as [string, { headers: Record<string, string>; body: string }];
     expect(url).not.toContain('clave-de-prueba');
@@ -288,7 +383,39 @@ describe('compararFotoDeReferencia: lo que sale', () => {
   });
   it('una referencia sin imagen en Storage se omite y la numeración sigue a las que sí están', async () => {
     almacen.objetos.delete(`tenants/${T}/fotosDeReferencia/individuales-tacana.jpg`);
-    fetchMock.mockResolvedValueOnce(respuestaDelModelo('{"referencia":1,"seguridad":"alta"}'));
+    modelo2('{"candidatas":[1,2]}', '{"referencia":1,"seguridad":"alta"}');
     expect((await peticion(JPG())).cuerpo).toMatchObject({ ref: 'tapiz' });
+  });
+});
+
+describe('compararFotoDeReferencia: el registro', () => {
+  beforeEach(() => { info.mockClear(); });
+  const registros = () => info.mock.calls.map((c) => c[1] as Record<string, unknown>);
+
+  it('un registro por petición, con tenant, desenlace, etapa y candidatas', async () => {
+    await peticion(JPG());
+    expect(registros()).toEqual([{ tenant: T, desenlace: 'coincide', etapa: 2, candidatas: 1 }]);
+  });
+  it('sin candidatas: sin_coincidencia en la etapa 1', async () => {
+    fetchMock.mockResolvedValue(respuestaDelModelo('{"candidatas":[]}'));
+    await peticion(JPG());
+    expect(registros()).toEqual([{ tenant: T, desenlace: 'sin_coincidencia', etapa: 1, candidatas: 0 }]);
+  });
+  it('modelo caído en la etapa 1, tope y sin_referencias tras el cupo', async () => {
+    fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({}) });
+    await peticion(JPG());
+    await cupoRef().set({ n: fr.TOPE_DIARIO_POR_COMERCIO });
+    await peticion(JPG());
+    expect(registros().map((r) => [r['desenlace'], r['etapa']])).toEqual([['modelo', 1], ['tope', 1]]);
+  });
+  it('nada del registro contiene el teléfono, el id del mensaje, bytes ni el texto del modelo', async () => {
+    fetchMock.mockImplementation(async (_u: string, init: { body: string }) =>
+      respuestaDelModelo(JSON.parse(init.body).systemInstruction.parts[0].text === fr.PROMPT_DE_CONFIRMACION
+        ? '{"referencia":1,"seguridad":"alta","nota":"TEXTO-DEL-MODELO"}' : '{"candidatas":[1],"nota":"TEXTO-DEL-MODELO"}'));
+    await peticion(JPG());
+    const todo = JSON.stringify(info.mock.calls);
+    for (const prohibido of [TEL, gm.claveDeTelefono(TEL), 'wamid.x', 'TEXTO-DEL-MODELO', JPG(64).toString('base64').slice(0, 20)]) {
+      expect(todo).not.toContain(prohibido);
+    }
   });
 });
