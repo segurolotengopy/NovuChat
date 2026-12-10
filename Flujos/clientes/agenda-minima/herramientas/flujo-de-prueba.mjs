@@ -842,8 +842,10 @@ const asignaciones = base.parameters.assignments?.assignments ?? [];
 const campo = asignaciones.find((a) => a.name === 'calendarioForzado') ?? morir('no encuentro la asignación calendarioForzado en «Config base»');
 campo.value = calendarios[2];
 
-// 3. la ruta del webhook, al azar
-const ruta = `am-${randomBytes(18).toString('hex')}`;
+// 3. la ruta del webhook, al azar. NO puede tener la forma <letras>-<32+ hex> de un solo tramo:
+// el proxy de entrada la bloquea desde internet (404) porque es la de las entradas internas del receptor.
+const ruta = `am-prueba-${randomBytes(18).toString('hex')}`;
+if (/^[a-z0-9]+-[0-9a-f]{32,}$/.test(ruta)) morir('la ruta al azar tiene la forma que el proxy bloquea');
 entradas[0].parameters.path = ruta;
 entradas[0].webhookId = ruta;
 const restos = JSON.stringify(flujo).match(/REEMPLAZAR_[A-Z0-9_]+/g) ?? [];
