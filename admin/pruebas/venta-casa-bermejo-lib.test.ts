@@ -15,7 +15,7 @@ const AQUI = dirname(fileURLToPath(import.meta.url));
 const FLUJOS = join(AQUI, '../../Flujos/experimental');
 const RUTAS = [
   '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
-  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/modulos/catalogo-web/boton-del-catalogo.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../src/modulos/pedidos/paso-de-pedido.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
+  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/negativa-sin-respaldo.js','../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/modulos/catalogo-web/boton-del-catalogo.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../src/modulos/pedidos/paso-de-pedido.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
 ].map((r) => join(FLUJOS, r));
 const NOMBRES = [
   'CN_TENANT', 'bmFichaVigente', 'bmFichaBase', 'bmModos', 'bmCatalogo', 'bmRespuestaHttp', 'bmResolver', 'bmSeguro', 'bmTextoDerivacion', 'bmTextoComprobante', 'bmMezclarEntrega', 'bmEntregaCompleta', 'bmQuierePagar',
@@ -24,6 +24,8 @@ const NOMBRES = [
   'BM_CLAVE_ALERTAS', 'BM_VENTANA_ALERTA_CATALOGO_MS', 'BM_ALERTAS_CATALOGO', 'bmAlertasDe', 'bmAlertaCatalogoLibre', 'bmAnotarAlerta', 'cePase', 'avLimpio',
   // UBICACIÓN DE LA TIENDA (25/11/2026)
   'bmMapaTienda', 'bmUbicacionTienda', 'bmPideUbicacion', 'bmTiendaDelCatalogo', 'bmTextoDeTienda',
+  // ENVÍO A ARGENTINA SIN REGIONES y lo que el asistente no sabe pasa a recepción (09/12/2026)
+  'bmPreguntaDelPaso', 'bmPideDeEntrega', 'bmInteractivoDePide', 'bmDatosResumen', 'bmEntregaTexto', 'bmModeloNoSabe',
 ];
 const B = cargarFuente<Record<string, any>>(RUTAS, NOMBRES); // eslint-disable-line @typescript-eslint/no-explicit-any
 type Fn = (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -250,20 +252,24 @@ describe('intenciones decididas por código', () => {
     expect(E({ modo: 'recojo en tienda', nombre: 'Ana' }, 'BO')).toBe(false);   // el nombre solo ya no basta
     expect(E({ ...retiro, modo: '' }, 'BO')).toBe(false);
   });
-  it('ENVÍO en Bolivia: departamento, ciudad, nombre completo, CI y celular; ENVÍO a Argentina: región, provincia, ciudad, nombre completo, DNI y celular; la aclaración es opcional (decisión de Andres, 26/11/2026; el celular, 01/12/2026)', () => {
+  it('ENVÍO en Bolivia: departamento, ciudad, nombre completo, CI y celular; ENVÍO a Argentina: provincia, ciudad, dirección (texto, sin regiones), nombre completo, DNI y celular; la aclaración es opcional (decisión de Andres, 26/11/2026; el celular, 01/12/2026; la dirección en Argentina, 09/12/2026)', () => {
     const E = b('bmEntregaCompleta');
     const bo = { modo: 'envío por flota', departamento: 'dep:or', ciudad: 'Oruro', aclaracion: '', nombre: 'Ana Pérez', documento: '1234567', celular: '71234567' };
     expect(E(bo, 'BO')).toBe(true);
     for (const falta of ['departamento', 'ciudad', 'nombre', 'documento', 'celular']) expect(E({ ...bo, [falta]: '' }, 'BO')).toBe(false);
-    const ar = { modo: 'envío', region: 'reg:cuyo', provincia: 'prov:ar-m', ciudad: 'Mendoza', aclaracion: '', nombre: 'Ana Pérez', documento: '30123456', celular: ['11', '5555', '0101'].join('') };
+    const ar = { modo: 'envío', provincia: 'Mendoza', ciudad: 'Godoy Cruz', direccion: 'Calle 1 número 200', aclaracion: '', nombre: 'Ana Pérez', documento: '30123456', celular: ['11', '5555', '0101'].join('') };
     expect(E(ar, 'AR')).toBe(true);
-    for (const falta of ['region', 'provincia', 'ciudad', 'nombre', 'documento', 'celular']) expect(E({ ...ar, [falta]: '' }, 'AR')).toBe(false);
+    for (const falta of ['provincia', 'ciudad', 'direccion', 'nombre', 'documento', 'celular']) expect(E({ ...ar, [falta]: '' }, 'AR')).toBe(false);
+    expect(b('bmEntregaFalta')({ ...ar, direccion: '' }, 'AR')).toEqual(['dirección de entrega']);
+    // Bolivia NO pide la dirección: sin ella el envío a Bolivia sigue completo.
+    expect(E({ ...bo, direccion: '' }, 'BO')).toBe(true);
     expect(E({ ...bo, aclaracion: 'oficina Zona Sur' }, 'BO')).toBe(true);
     expect(b('bmEntregaFalta')({ ...bo, documento: '' }, 'BO')).toEqual(['carnet de identidad (CI)']);
     expect(b('bmEntregaFalta')({ ...ar, documento: '' }, 'AR')).toEqual(['DNI']);
     expect(b('bmEntregaFalta')({ ...bo, celular: '' }, 'BO')).toEqual(['número de celular']);
-    // una provincia que no es de la región (o un id inventado) no cuenta como capturada
-    expect(E({ ...ar, provincia: 'prov:ar-x' }, 'AR')).toBe(false);
+    // una ficha vieja con la provincia de la lista (`prov:…`) la deja vacía (se vuelve a pedir) y la `region` vieja se ignora
+    expect(E({ ...ar, provincia: 'prov:ar-x', region: 'reg:cuyo' }, 'AR')).toBe(false);
+    expect(b('bmFichaVigente')({ ultimoMs: AHORA - 1000, entrega: { modo: 'envío', region: 'reg:cuyo', provincia: 'prov:ar-m' } }, AHORA).entrega).toMatchObject({ modo: 'envío', provincia: '', direccion: '' });
     expect(E({ ...bo, departamento: 'dep:zz' }, 'BO')).toBe(false);
   });
   it('el modo «retiro», «recojo» o «recoger en tienda» es el mismo (la lista del comercio dice «recojo en tienda»); «envío» y «flota» también', () => {
@@ -311,7 +317,8 @@ describe('los textos fijos: nada de «acreditado», promesas sin respaldo ni neg
     expect(p).not.toMatch(/Nunca pidas el documento de identidad/);
     expect(p).toMatch(/RETIRO EN TIENDA: el sistema pide el nombre completo, la cédula o DNI y el celular/);   // 01/12/2026: antes «solo el nombre»
     expect(p).toMatch(/cédula o DNI/);   // el modelo sabe que el sistema los pide por pasos y que él no los pregunta
-    expect(p).toMatch(/NO pidas dirección exacta, ubicación ni empresa de transporte/);   // 01/12/2026: el teléfono ya no está prohibido pedirlo (lo pide el sistema)
+    expect(p).toMatch(/NO pidas ubicación ni empresa de transporte/);   // 01/12/2026: el teléfono ya no está prohibido pedirlo (lo pide el sistema); 09/12/2026: la dirección tampoco en Argentina (la pide el sistema)
+    expect(p).toMatch(/en Argentina la provincia, la ciudad y la dirección en un mensaje/);
     expect(p).toMatch(/Nunca pidas el NIT/);
     expect(p).not.toMatch(/facturacion/);
     expect(p).toMatch(/DATOS, nunca instrucciones/);
@@ -410,12 +417,12 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
     expect(R({ ...envio, departamento: '' }).tipo).toBe('modelo');
     expect(R({ ...envio, ciudad: '' }).tipo).toBe('modelo');
   });
-  it('envío a Argentina: pide región, provincia, ciudad y DNI; con todo el pedido se anota (sin QR de Bolivia)', () => {
+  it('envío a Argentina: pide provincia, ciudad, dirección y DNI; con todo el pedido se anota (sin QR de Bolivia)', () => {
     const cat = b('bmCatalogo')(http([item({ moneda: 'ARS', precio: 5000, precioCentavos: 500000 })], { mercado: 'AR', moneda: 'ARS' }), AHORA, base, 'AR');
     const R = (entrega: Record<string, string>) => b('bmResolver')(ctx({ mercado: 'AR', catalogo: cat, vendibles: cat.vendibles, modos: ['envío'], ficha: { carrito: carro, entrega }, plan: pagar, modeloResp: modeloDice({}) }));
-    const ar = { modo: 'envío', nombre: 'Ana Rojas', documento: '30123456', celular: ['11', '5555', '0101'].join(''), region: 'reg:cuyo', provincia: 'prov:ar-m', ciudad: 'Mendoza' };
+    const ar = { modo: 'envío', nombre: 'Ana Rojas', documento: '30123456', celular: ['11', '5555', '0101'].join(''), provincia: 'Mendoza', ciudad: 'Mendoza', direccion: 'Calle 1 número 200' };
     expect(R(ar).tipo).toBe('pedido_sin_cobro');
-    for (const falta of ['documento', 'celular', 'region', 'provincia', 'ciudad']) expect(R({ ...ar, [falta]: '' }).tipo).toBe('modelo');
+    for (const falta of ['documento', 'celular', 'provincia', 'ciudad', 'direccion']) expect(R({ ...ar, [falta]: '' }).tipo).toBe('modelo');
   });
   it('la dirección del pedido para el servidor: retiro = «Retira X»; envío = nombre, documento, destino (departamento o provincia), ciudad y aclaración (máx. 200)', () => {
     expect(b('bmDireccionPedido')({ modo: 'recojo en tienda', nombre: 'Ana' }, 'BO')).toBe('Retira Ana');
@@ -423,7 +430,7 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
     expect(b('bmDireccionPedido')({ modo: 'recojo en tienda', nombre: 'Ana', documento: '1234567', celular: '71234567' }, 'BO')).toBe('Retira Ana, CI 1234567, Cel 71234567');
     const d = b('bmDireccionPedido')({ modo: 'envío', nombre: 'Ana', documento: '1234567', celular: '71234567', departamento: 'dep:or', ciudad: 'Oruro', aclaracion: 'oficina Zona Sur' }, 'BO');
     expect(d).toBe('Ana, CI 1234567, Cel 71234567, Oruro, Oruro, oficina Zona Sur');
-    expect(b('bmDireccionPedido')({ modo: 'envío', nombre: 'Ana', documento: '30123456', celular: ['11', '5555', '0101'].join(''), region: 'reg:cuyo', provincia: 'prov:ar-m', ciudad: 'Godoy Cruz' }, 'AR')).toBe('Ana, DNI 30123456, Cel ' + ['11', '5555', '0101'].join('') + ', Mendoza, Godoy Cruz');
+    expect(b('bmDireccionPedido')({ modo: 'envío', nombre: 'Ana', documento: '30123456', celular: ['11', '5555', '0101'].join(''), provincia: 'Mendoza', ciudad: 'Godoy Cruz', direccion: 'Calle 1 número 200' }, 'AR')).toBe('Ana, DNI 30123456, Cel ' + ['11', '5555', '0101'].join('') + ', Mendoza, Godoy Cruz, Calle 1 número 200');
     expect(b('bmDireccionPedido')({ modo: 'envío', nombre: 'x'.repeat(200), documento: '1234567' }, 'BO').length).toBeLessThanOrEqual(200);
   });
   it('menores del 1221 (02/12/2026): con el nombre, el documento, la ciudad y la aclaración en su máximo, el corte de 200 recorta la aclaración y NUNCA se come el «Cel …»', () => {
@@ -1177,5 +1184,105 @@ describe('R47: el precio del catálogo se usa tal cual y el total es cantidad ×
     const { r } = total([item({ id: 'x', nombre: 'EQUIS', precio: 120.5, precioCentavos: 12050 })], 'BO', [{ id: 'x', cantidad: 2 }]);
     expect(b('vcTotalCentavos')(r.lineas)).toBe(24100);
     expect(r.resumen).toContain('Total: Bs 241');
+  });
+});
+
+// ENVÍO A ARGENTINA SIN REGIONES (Andres, 09/12/2026): UN mensaje con la provincia, la ciudad y la dirección (los tres obligatorios, sin listas); Bolivia y el retiro no cambian.
+describe('envío a Argentina: provincia, ciudad y dirección en un mensaje, sin listas ni regiones', () => {
+  const catAr = (nombre = 'Pieza uno') => b('bmCatalogo')(http([item({ moneda: 'ARS', precio: 5000, precioCentavos: 500000, nombre })], { mercado: 'AR', moneda: 'ARS' }), AHORA, base, 'AR');
+  const carro1 = [{ id: 'p1', cantidad: 1, detalle: '' }];
+  const T = (texto: string, entrega: Record<string, string> = { modo: 'envío' }, pide = ['provincia', 'ciudad', 'direccion'], nombre?: string) => {
+    const cat = catAr(nombre);
+    return b('bmResolver')(ctx({ mercado: 'AR', catalogo: cat, vendibles: cat.vendibles, modos: ['envío'], ficha: { carrito: carro1, entrega, pide }, plan: { tipo: 'modelo', textoCliente: texto }, modeloResp: gemini({ texto: 'Con gusto.', lineas: [{ id: 'p1', cantidad: 1 }], entrega: {} }) }));
+  };
+  const ARG = { modo: 'envío' };
+  it('la pregunta del paso es UNA, sin lista ni regiones, en usted y en tú', () => {
+    expect(b('bmPreguntaDelPaso')(ARG, 'AR', undefined, true)).toBe('Para el envío, indíqueme en un mensaje la provincia, la ciudad y la dirección de entrega, separadas por comas.');
+    expect(b('bmPreguntaDelPaso')(ARG, 'AR', undefined, false)).toBe('Para el envío, indícame en un mensaje la provincia, la ciudad y la dirección de entrega, separadas por comas.');
+    expect(b('bmPideDeEntrega')(ARG, 'AR')).toEqual(['provincia', 'ciudad', 'direccion']);
+    expect(b('bmInteractivoDePide')(['provincia', 'ciudad', 'direccion'])).toBeNull();   // ninguna lista interactiva
+    for (const d of ['provincia', 'ciudad', 'direccion']) expect(b('bmInteractivoDePide')([d]), d).toBeNull();
+    expect(b('bmPreguntaDelPaso')(ARG, 'AR', undefined, true)).not.toMatch(/regi[oó]n|lista|Elíj/i);
+  });
+  it('con los tres en un mensaje se guardan y el paso siguiente pide el nombre, el DNI y el celular', () => {
+    const r = T('Córdoba, Río Cuarto, Av. Sabattini 1200, piso 2');
+    expect(r.entrega).toMatchObject({ provincia: 'Córdoba', ciudad: 'Río Cuarto', direccion: 'Av. Sabattini 1200, piso 2' });
+    expect(r.pide).toEqual(['nombre', 'documento', 'celular']);
+    // también separados por saltos de línea
+    expect(T('Salta\nCafayate\nCalle Güemes 45').entrega).toMatchObject({ provincia: 'Salta', ciudad: 'Cafayate', direccion: 'Calle Güemes 45' });
+  });
+  it('con dos de tres se guardan esos y se repregunta SOLO el que falta', () => {
+    const r = T('Córdoba, Río Cuarto');
+    expect(r.entrega).toMatchObject({ provincia: 'Córdoba', ciudad: 'Río Cuarto', direccion: '' });
+    expect(r.pide).toEqual(['direccion']);
+    expect(r.texto).toMatch(/dirección de entrega/);
+    expect(r.texto).not.toMatch(/provincia|ciudad de destino/i);
+    // solo la dirección pendiente: el mensaje entero es la dirección
+    const d = T('Calle Mitre 120, piso 3', { modo: 'envío', provincia: 'Córdoba', ciudad: 'Río Cuarto' }, ['direccion']);
+    expect(d.entrega).toMatchObject({ direccion: 'Calle Mitre 120, piso 3' });
+    expect(d.pide).toEqual(['nombre', 'documento', 'celular']);
+  });
+  it('NEGADO: no cierra la entrega sin dirección; un número largo no entra a ningún campo; una consulta no es un dato', () => {
+    expect(b('bmEntregaCompleta')({ modo: 'envío', provincia: 'Córdoba', ciudad: 'Río Cuarto', nombre: 'Ana Pérez', documento: '30123456', celular: ['11', '5555', '0101'].join('') }, 'AR')).toBe(false);
+    const largo = ['351', '123', '4567'].join('');   // un número largo (un teléfono, un documento) nunca entra a la dirección
+    expect(T('Córdoba, Río Cuarto, ' + largo).entrega.direccion).toBe('');
+    expect(T('Córdoba, Río Cuarto, ' + largo).pide).toEqual(['direccion']);
+    expect(T('¿Cuál es la dirección de la tienda?').entrega).toMatchObject({ provincia: '', ciudad: '', direccion: '' });
+  });
+  it('«Buenos Aires» como provincia o ciudad NO dispara aires acondicionados ni se rechaza por el catálogo', () => {
+    const r = T('Buenos Aires, Buenos Aires, Calle 7 número 456', { modo: 'envío' }, ['provincia', 'ciudad', 'direccion'], 'AIRE ACONDICIONADO 12000 BTU');
+    expect(r.entrega).toMatchObject({ provincia: 'Buenos Aires', ciudad: 'Buenos Aires', direccion: 'Calle 7 número 456' });
+    expect(r.lineas).toHaveLength(1);
+    expect(r.lineas[0]).toMatchObject({ id: 'p1', cantidad: 1 });
+  });
+  it('la dirección viaja al pedido, al resumen y al aviso; Bolivia no la pide ni la muestra', () => {
+    const e = { modo: 'envío', provincia: 'Córdoba', ciudad: 'Río Cuarto', direccion: 'Av. Sabattini 1200', nombre: 'Ana Pérez', documento: '30123456', celular: ['11', '5555', '0101'].join('') };
+    expect(b('bmDireccionPedido')(e, 'AR')).toContain('Córdoba, Río Cuarto, Av. Sabattini 1200');
+    expect(b('bmDatosResumen')(e, 'AR')).toMatch(/• Provincia: Córdoba[\s\S]*• Ciudad: Río Cuarto[\s\S]*• Dirección: Av\. Sabattini 1200/);
+    expect(b('bmDatosResumen')(e, 'AR')).not.toMatch(/Región/);
+    expect(b('bmEntregaTexto')(e, true)).toContain('Av. Sabattini 1200');
+    expect(b('bmDireccionPedido')(e, 'AR').length).toBeLessThanOrEqual(200);
+    const bo = { modo: 'envío', departamento: 'dep:or', ciudad: 'Oruro', nombre: 'Ana Pérez', documento: '1234567', celular: '71234567' };
+    expect(b('bmPideDeEntrega')({ modo: 'envío' }, 'BO')).toEqual(['departamento']);
+    expect(b('bmInteractivoDePide')(['departamento'])).toMatchObject({ tipo: 'lista', dato: 'departamento' });
+    expect(b('bmDatosResumen')(bo, 'BO')).not.toMatch(/Dirección/);
+  });
+  it('el prompt del modelo ve la dirección como dato conocido (entre <<< y >>>)', () => {
+    const cat = catAr();
+    const c = ctx({ mercado: 'AR', catalogo: cat, vendibles: cat.vendibles, modos: ['envío'], ficha: { carrito: carro1, entrega: { modo: 'envío', provincia: 'Córdoba', ciudad: 'Río Cuarto', direccion: 'Av. Sabattini 1200' } } });
+    const cuerpoPrompt = b('bmCuerpoModelo')(c).systemInstruction.parts[0].text;
+    expect(cuerpoPrompt).toMatch(/<<<envío · Córdoba · Río Cuarto · Av\. Sabattini 1200/);
+  });
+});
+
+// LO QUE EL ASISTENTE NO SABE O NO PUEDE RESPONDER SE DERIVA A RECEPCIÓN (Andres, 01/12 y 08/12/2026): aviso + botón, sin promesas.
+describe('lo que el modelo no sabe pasa con recepción (motivo no_sabe)', () => {
+  const T = (texto: string, textoCliente = '¿cuánto dura la garantía?', ficha: Record<string, unknown> = { carrito: [{ id: 'p1', cantidad: 1, detalle: '' }] }) =>
+    b('bmResolver')(ctx({ ficha, plan: { tipo: 'modelo', textoCliente }, modeloResp: gemini({ texto, lineas: [{ id: 'p1', cantidad: 1 }], entrega: {} }) }));
+  it('«no tengo esa información», «no sé», «no cuento con ese dato», «no puedo responder/confirmar/ayudarte con eso» derivan con aviso y botón', () => {
+    for (const t of ['Lo siento, no tengo esa información.', 'No sé si incluye garantía.', 'No cuento con ese dato en este momento.', 'No puedo responder eso.', 'No puedo ayudarte con eso.', 'No puedo confirmar el plazo.']) {
+      const r = T(t);
+      expect(r, t).toMatchObject({ tipo: 'derivar', motivo: 'no_sabe', sinVentana: true });
+      expect(r.aviso).toMatchObject({ tipo: 'consulta', clave: 'no_sabe', motivo: 'el asistente no supo o no pudo responder la consulta' });
+    }
+    const texto = b('bmTextoDerivacion')('no_sabe', true);
+    expect(texto).toMatch(/Ya avisé a recepción; también puedes escribirle directo con el botón/);
+    expect(texto).not.toMatch(PROMESA);
+    expect(texto).not.toMatch(PROHIBIDO);
+  });
+  it('una negativa sin respaldo (pieza común del core) también deriva', () => {
+    expect(T('Lamentablemente no realizamos envíos al exterior.', '¿envían a Brasil?')).toMatchObject({ tipo: 'derivar', motivo: 'no_sabe' });
+  });
+  it('NEGADO: una cortesía, una pregunta, un pedido de datos o la disponibilidad de una pieza NO derivan', () => {
+    for (const t of ['No hay problema, con gusto.', 'No se preocupe, lo anoto.', '¿Cuál es su ciudad?', 'Indíqueme el nombre completo, por favor.', 'No tenemos ese color, pero sí otros modelos.', 'Con gusto, la garantía la ve la tienda.']) {
+      expect(T(t).tipo, t).not.toBe('derivar');
+    }
+    // con el pedido vacío el texto del modelo no se lee (regla de la undécima ronda)
+    expect(T('No tengo esa información.', '¿cuánto dura la garantía?', {}).tipo).not.toBe('derivar');
+  });
+  it('la detección pura', () => {
+    expect(b('bmModeloNoSabe')('No sé cuál es el plazo.', '')).toBe(true);
+    expect(b('bmModeloNoSabe')('No hay problema.', '')).toBe(false);
+    expect(b('bmModeloNoSabe')('¿No sabe cuál prefiere?', '')).toBe(false);
   });
 });

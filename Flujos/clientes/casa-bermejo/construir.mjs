@@ -88,7 +88,8 @@ export const CONFIG = {
   comun: ['../../src/modulos/venta-digital/nodos/_comun.js'],
   paquetes: {
     mensajes: ['../../src/core/sin-agente/mensajes.js'],
-    filtro: ['../../src/core/texto/filtro-redaccion.js'],
+    // Con la negativa sin respaldo (pieza común del core, 09/12/2026): lo que el modelo niega o dice no saber pasa con recepción (`bmModeloNoSabe`). «Armar mensajes» resuelve la redacción del modelo.
+    filtro: ['../../src/core/texto/filtro-redaccion.js', '../../src/core/texto/negativa-sin-respaldo.js'],
     // Pedido de baja por texto (pieza común del core): `bjPideBaja` en «Decidir turno» y `bjTextoBaja` en «Armar mensajes».
     baja: ['../../src/core/conversacion/baja.js'],
     // «Asistente virtual con IA» en todo texto que lo nombra (pieza común del core): lo usa `bmSeguro` en «Armar mensajes».

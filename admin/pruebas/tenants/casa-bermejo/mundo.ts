@@ -121,7 +121,7 @@ export const CELULAR_AR = ['11', '5555', '0101'].join('');
 export const ENTREGA = { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documento: '4412345', celular: CELULAR_BO };
 /** Un envío YA completo (sembrado): Bolivia y Argentina. */
 export const ENVIO_BO = { modo: 'Envío', departamento: 'dep:cb', ciudad: 'Cochabamba', aclaracion: 'oficina Zona Sur', nombre: 'Ana Pérez', documento: '4412345', celular: CELULAR_BO };
-export const ENVIO_AR = { modo: 'Envío', region: 'reg:centro', provincia: 'prov:ar-x', ciudad: 'Córdoba', aclaracion: 'sucursal Palermo', nombre: 'Ana Pérez', documento: '30123456', celular: CELULAR_AR };
+export const ENVIO_AR = { modo: 'Envío', provincia: 'Córdoba', ciudad: 'Río Cuarto', direccion: 'Av. Sabattini 120', nombre: 'Ana Pérez', documento: '30123456', celular: CELULAR_AR };
 export function crear(o: Opciones = {}): Mundo {
   let mundo: Mundo | undefined;
   const envio = o.envio ?? {};
@@ -191,13 +191,12 @@ export function sembrarEntrega(m: Mundo, from: string, entrega: Record<string, s
   if (entrega['nombre'] && (!/^[\p{L} .'-]{1,60}$/u.test(entrega['nombre']))) throw new Error('sembrarEntrega: el nombre no lo aceptaría el código');
   if (entrega['documento'] && !/^\d{5,13}$/.test(entrega['documento'])) throw new Error('sembrarEntrega: el CI no lo aceptaría el código');
   if (entrega['departamento'] && !/^dep:[a-z]{2}$/.test(entrega['departamento'])) throw new Error('sembrarEntrega: el departamento tiene que ser un id de la lista');
-  if (entrega['region'] && !/^reg:[a-z]+$/.test(entrega['region'])) throw new Error('sembrarEntrega: la región tiene que ser un id de la lista');
-  if (entrega['provincia'] && !/^prov:ar-[a-z]$/.test(entrega['provincia'])) throw new Error('sembrarEntrega: la provincia tiene que ser un id de la lista');
+  if (entrega['provincia'] && /^prov:|\d[\d .-]{4,}\d/.test(entrega['provincia'])) throw new Error('sembrarEntrega: la provincia es texto del cliente, sin id de lista ni número largo');
   if (entrega['celular'] && !/^\d{8,13}$/.test(entrega['celular'])) throw new Error('sembrarEntrega: el celular no lo aceptaría el código');
-  for (const k of Object.keys(entrega)) if (!['modo', 'nombre', 'documento', 'celular', 'departamento', 'region', 'provincia', 'ciudad', 'aclaracion'].includes(k)) throw new Error(`sembrarEntrega: «${k}» ya no es un dato de la entrega (no se pide: dirección, ubicación ni flota)`);
+  for (const k of Object.keys(entrega)) if (!['modo', 'nombre', 'documento', 'celular', 'departamento', 'provincia', 'ciudad', 'direccion', 'aclaracion'].includes(k)) throw new Error(`sembrarEntrega: «${k}» ya no es un dato de la entrega (no se pide: región, ubicación ni flota)`);
   const mapa = ((m.sd['casabermejo'] ??= {}) as Record<string, J>);
   const previa = (mapa[from] ?? {}) as J;
-  mapa[from] = { ultimoMs: AHORA - 1000, ...previa, entrega: { modo: '', departamento: '', region: '', provincia: '', ciudad: '', aclaracion: '', nombre: '', documento: '', celular: '', ...(previa['entrega'] as J | undefined), ...entrega } };
+  mapa[from] = { ultimoMs: AHORA - 1000, ...previa, entrega: { modo: '', departamento: '', provincia: '', ciudad: '', direccion: '', aclaracion: '', nombre: '', documento: '', celular: '', ...(previa['entrega'] as J | undefined), ...entrega } };
 }
 /** Los mundos cuyas fichas llegan con el paso de pedido (M3.4) ya mostrado; se siembra al primer turno de cada teléfono válido, no antes. */
 const PASO_SEMBRADO = new WeakSet<Mundo>();
@@ -244,13 +243,11 @@ export const mUbicacion = (): J => ({ type: 'location', location: { latitude: -1
 
 /**
  * COMPLETA LOS DATOS DEL ENVÍO por la captura real, paso a paso, con lo que el cliente tocaría o escribiría («Intermedio», 26/11/2026). Se llama DESPUÉS del toque de «Envío».
- * Bolivia (3 pasos): departamento (lista) → ciudad y aclaración (un texto) → nombre y cédula (un texto). Argentina (4 pasos): región (lista) → provincia (lista) → ciudad y aclaración → nombre y DNI. Devuelve el último turno (el resumen con «Confirmar pedido»).
+ * Bolivia (3 pasos): departamento (lista) → ciudad y aclaración (un texto) → nombre y cédula (un texto). Argentina (2 pasos, 09/12/2026): provincia, ciudad y dirección (un texto) → nombre, DNI y celular. Devuelve el último turno (el resumen con «Confirmar pedido»).
  */
 export function completarEnvio(m: Mundo, from: string, mercado: 'BO' | 'AR' = 'BO'): ResultadoTurno {
   if (mercado === 'AR') {
-    hablar(m, from, mLista('reg:centro', 'Centro'));
-    hablar(m, from, mLista('prov:ar-x', 'Córdoba'));
-    hablar(m, from, mTexto('Córdoba, sucursal Palermo'));
+    hablar(m, from, mTexto('Córdoba, Río Cuarto, Av. Sabattini 120'));
     return hablar(m, from, mTexto('Ana Pérez 30123456 ' + CELULAR_AR));
   }
   hablar(m, from, mLista('dep:cb', 'Cochabamba'));
