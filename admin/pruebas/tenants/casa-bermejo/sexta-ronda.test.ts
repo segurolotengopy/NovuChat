@@ -14,7 +14,7 @@ const AQUI = dirname(fileURLToPath(import.meta.url));
 const FLUJOS = join(AQUI, '../../../../Flujos/experimental');
 const RUTAS = [
   '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
-  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
+  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/negativa-sin-respaldo.js','../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
 ].map((r) => join(FLUJOS, r));
 const NOMBRES = ['bmMapaTienda', 'bmCiudadYAclaracion', 'bmIdPorNombreExacto', 'bmCiDelTexto', 'bmCiDelTextoDet', 'bmNombreValido', 'bmPidioDato', 'bmEntregaDeTurno', 'bmEntregaFalta', 'bmEsConsulta', 'bmPideUbicacion', 'bmPreguntaDeTienda', 'vcNorm', 'bmEsEnvio'];
 const B = cargarFuente<Record<string, any>>(RUTAS, NOMBRES); // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -103,10 +103,12 @@ describe('3. lo ya capturado no se corrige por texto suelto: solo si el asistent
     expect(E({ documento: '4.412.345', nombre: 'Ana Perez' }, ANT, 'gracias', {}).contradice).toBe(false);
     expect(E({}, ANT, 'gracias', {}).contradice).toBe(false);
   });
-  it('Argentina: la región y la provincia guardadas no cambian por texto, ni siquiera con el nombre exacto de otra', () => {
-    const ar = { ...ENVIO, nombre: 'Ana Pérez', documento: '30123456', region: 'reg:cuyo', provincia: 'prov:ar-m', ciudad: 'Mendoza' };
-    expect(E({}, ar, 'Salta', { mercado: 'AR', esperaProvincia: true }).entrega.provincia).toBeUndefined();
-    expect(E({}, ar, 'Patagonia', { mercado: 'AR', esperaRegion: true }).entrega.region).toBeUndefined();
+  it('Argentina: la provincia, la ciudad y la dirección guardadas no cambian por texto (solo «Corregir datos» las borra), aunque el código las pida', () => {
+    const ar = { ...ENVIO, nombre: 'Ana Pérez', documento: '30123456', provincia: 'Mendoza', ciudad: 'Godoy Cruz', direccion: 'Calle 1 número 200' };
+    const e = E({}, ar, 'Salta, Cafayate, Calle Güemes 45', { mercado: 'AR', esperaProvincia: true, esperaCiudad: true, esperaDireccion: true }).entrega;
+    expect(e.provincia).toBeUndefined();
+    expect(e.ciudad).toBeUndefined();
+    expect(e.direccion).toBeUndefined();
   });
 });
 
@@ -136,8 +138,8 @@ describe('5. el nombre: una cortesía suelta no es un nombre, y el de una palabr
   });
 });
 
-describe('6. el departamento, la región y la provincia SOLO salen de la lista (la flota ya no se pide: `bmFlotaDelTexto` se borró)', () => {
-  const ID = (dato: string, t: string, region?: string): string => b('bmIdPorNombreExacto')(dato, t, region) as string;
+describe('6. el departamento SOLO sale de la lista (la flota ya no se pide: `bmFlotaDelTexto` se borró)', () => {
+  const ID = (dato: string, t: string): string => b('bmIdPorNombreExacto')(dato, t) as string;
   it('NEGADO: un texto que solo CONTIENE el nombre de un departamento («vivo cerca de Cochabamba», «Cochabamba centro») no fija nada; ni siquiera con el departamento pedido', () => {
     for (const t of ['vivo cerca de Cochabamba', 'Cochabamba centro', 'a Cochabamba', 'cochabamba y santa cruz', '']) {
       expect(ID('departamento', t), t).toBe('');
@@ -152,11 +154,9 @@ describe('6. el departamento, la región y la provincia SOLO salen de la lista (
     expect(E({}, { ...ENVIO }, 'Potosi', { esperaDepartamento: true }).entrega.departamento).toBe('dep:pt');
     expect(ID('departamento', 'Santa Cruz')).toBe('dep:sc');
   });
-  it('Argentina: la provincia solo se acepta de la lista de SU región; el nombre de una de otra región no vale', () => {
-    expect(ID('provincia', 'Córdoba', 'reg:centro')).toBe('prov:ar-x');
-    expect(ID('provincia', 'Córdoba', 'reg:cuyo')).toBe('');
-    expect(ID('region', 'Cuyo')).toBe('reg:cuyo');
-    expect(ID('region', 'Cuyo y NOA')).toBe('');
+  it('Argentina (09/12/2026): ya no hay lista de regiones ni de provincias: el nombre exacto de una provincia o de una región no es un id de lista', () => {
+    expect(ID('provincia', 'Córdoba')).toBe('');
+    expect(ID('region', 'Cuyo')).toBe('');
   });
 });
 
