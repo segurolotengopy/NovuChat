@@ -18,6 +18,7 @@ import { FormularioPagoManual, type PedidoDePagoManual } from '../componentes/Fo
 import { CortePrepago } from '../componentes/CortePrepago';
 import { PagosEnRevision } from '../componentes/PagosEnRevision';
 import { TerminosProducto } from '../componentes/TerminosProducto';
+import { ReiniciarTelefono } from '../componentes/ReiniciarTelefono';
 import { AVISO_DE_DECISION, CALLABLES_TERMINOS, listaDeTerminos, type DecisionTermino, type ListaDeTerminos } from '../lib/terminos';
 import {
   esIdTenant, mensajeDeError, motivoDeRechazoPrevio, nombreEvidencia, nuevoPagoId, pagosEnRevision, pideSesionReciente,
@@ -331,6 +332,8 @@ export function CuentaNegocio() {
             )}
         </>
       )}
+
+      <ReiniciarTelefono tenantId={tenantId} />
 
       <h3>Corte de este comercio</h3>
       <CortePrepago plataforma={cuenta} alcance="comercio" ocupado={ocupado}
