@@ -486,11 +486,11 @@ describe('E. «Corregir datos»: el cliente VE lo capturado y puede borrarlo (un
   });
 });
 
-describe('1. QUEDAN FUERA (26/11/2026): dirección exacta, teléfono, ubicación compartida y empresa de transporte NO se piden ni se guardan; «dirección» y «dónde» siguen siendo consulta por su FORMA', () => {
-  it('NEGADO: con el envío completo, la ficha solo tiene los datos de la lista (modo, departamento, región, provincia, ciudad, aclaración, nombre, documento y, desde el 01/12/2026, celular): ni dirección, ni otro teléfono, ni ubicación, ni flota', () => {
+describe('1. QUEDAN FUERA (26/11/2026): teléfono propio, ubicación compartida y empresa de transporte NO se piden ni se guardan (la dirección sí, solo en Argentina, desde el 09/12/2026); «dirección» y «dónde» siguen siendo consulta por su FORMA', () => {
+  it('NEGADO: con el envío completo, la ficha solo tiene los datos de la lista (modo, departamento, provincia, ciudad, dirección —solo Argentina—, aclaración, nombre, documento y, desde el 01/12/2026, celular): ni región, ni otro teléfono, ni ubicación, ni flota', () => {
     const m = conNombreYCiPedidos({ modeloDice: modeloSano((t) => (/Ana/.test(t) ? { nombre: 'Ana Pérez' } : {})) });
     hablar(m, ANA, mTexto('Ana Pérez, 4412345'));
-    expect(Object.keys(ficha(m).entrega).sort()).toEqual(['aclaracion', 'celular', 'ciudad', 'departamento', 'documento', 'modo', 'nombre', 'provincia', 'region']);
+    expect(Object.keys(ficha(m).entrega).sort()).toEqual(['aclaracion', 'celular', 'ciudad', 'departamento', 'direccion', 'documento', 'modo', 'nombre', 'provincia']);
   });
   it('NEGADO: ningún mensaje del flujo pide una ubicación compartida, una dirección exacta, un teléfono ni la empresa de transporte (todos los pasos del envío, Bolivia y Argentina)', () => {
     for (const mercado of ['BO', 'AR'] as const) {
@@ -498,8 +498,7 @@ describe('1. QUEDAN FUERA (26/11/2026): dirección exacta, teléfono, ubicación
       const m = crear({ ...(mercado === 'AR' ? { catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [itemAr] as never) } : {}), modeloDice: modeloSano((t) => (/Ana/.test(t) ? { nombre: 'Ana Pérez' } : {})) });
       hablar(m, tel, mTexto('quiero una billetera'));
       const todos = [hablar(m, tel, mToque('entrega:envio', 'Envío'))];
-      if (mercado === 'AR') { todos.push(hablar(m, tel, mLista('reg:centro', 'Centro'))); todos.push(hablar(m, tel, mLista('prov:ar-x', 'Córdoba'))); } else todos.push(hablar(m, tel, mLista('dep:cb', 'Cochabamba')));
-      todos.push(hablar(m, tel, mTexto('Córdoba, oficina Zona Sur')));
+      if (mercado === 'AR') todos.push(hablar(m, tel, mTexto('Córdoba, Río Cuarto, Av. Sabattini 120'))); else { todos.push(hablar(m, tel, mLista('dep:cb', 'Cochabamba'))); todos.push(hablar(m, tel, mTexto('Córdoba, oficina Zona Sur'))); }
       todos.push(hablar(m, tel, mTexto('Ana Pérez 30123456 ' + ['11', '5555', '0101'].join(''))));
       const dicho = todos.map((t) => J(t.mensajes.map((x) => x.payload))).join(' ');
       expect(dicho, mercado).not.toMatch(/location_request_message|send_location|direcci[oó]n exacta|tel[eé]fono|ubicaci[oó]n compartida|enviar ubicaci[oó]n|empresa de flota|terminal/i);

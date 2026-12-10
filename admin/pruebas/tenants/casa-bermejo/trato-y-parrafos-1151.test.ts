@@ -21,7 +21,7 @@ function camino(mercado: 'BO' | 'AR', usted: boolean): string[] {
   const out: string[] = [];
   out.push(...textoDe(hablar(m, from, mTexto('quiero una billetera'))));
   out.push(...textoDe(hablar(m, from, mToque('entrega:envio', 'Envío'))));
-  const pasos = mercado === 'AR' ? [mLista('reg:centro', 'Centro'), mLista('prov:ar-x', 'Córdoba'), mTexto('Córdoba, sucursal Palermo'), mTexto('Ana Pérez 30123456 ' + ['11', '5555', '0101'].join(''))] : [mLista('dep:cb', 'Cochabamba'), mTexto('Cochabamba, oficina Zona Sur'), mTexto('Ana Pérez 4412345 71234567')];
+  const pasos = mercado === 'AR' ? [mTexto('Córdoba, Río Cuarto, Av. Sabattini 120'), mTexto('Ana Pérez 30123456 ' + ['11', '5555', '0101'].join(''))] : [mLista('dep:cb', 'Cochabamba'), mTexto('Cochabamba, oficina Zona Sur'), mTexto('Ana Pérez 4412345 71234567')];
   let r = hablar(m, from, pasos[0]!); out.push(...textoDe(r));
   for (const p of pasos.slice(1)) { r = hablar(m, from, p); out.push(...textoDe(r)); }
   const id = r.mensajes.flatMap((x) => JSON.stringify(x.payload).match(/pedido:confirmar:[A-Za-z0-9]+/g) ?? [])[0];

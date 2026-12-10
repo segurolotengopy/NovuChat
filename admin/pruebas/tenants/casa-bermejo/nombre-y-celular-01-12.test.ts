@@ -42,7 +42,7 @@ function hastaLosDatos(o: { modo: Modo; mercado?: 'BO' | 'AR'; usted?: boolean; 
   hablar(m, tel, mTexto('quiero una billetera'));
   let t = hablar(m, tel, o.modo === 'envio' ? mToque('entrega:envio', 'Envío') : mToque('entrega:retiro', 'Recojo en tienda'));
   if (o.modo === 'envio') {
-    if (ar) { hablar(m, tel, mLista('reg:centro', 'Centro')); hablar(m, tel, mLista('prov:ar-x', 'Córdoba')); t = hablar(m, tel, mTexto('Córdoba, sucursal Palermo')); } else { hablar(m, tel, mLista('dep:lp', 'La Paz')); t = hablar(m, tel, mTexto('La Paz, oficina Zona Sur')); }
+    if (ar) { t = hablar(m, tel, mTexto('Córdoba, Río Cuarto, Av. Sabattini 120')); } else { hablar(m, tel, mLista('dep:lp', 'La Paz')); t = hablar(m, tel, mTexto('La Paz, oficina Zona Sur')); }
   }
   return { m, tel, pregunta: t };
 }

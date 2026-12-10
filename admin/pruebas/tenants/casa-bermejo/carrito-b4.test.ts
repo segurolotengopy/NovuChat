@@ -159,7 +159,7 @@ describe('R13: el carrito con recojo produce el resumen y el QR REAL en el mismo
 describe('R14: el carrito con envío pregunta SOLO lo que falta y, al completarse, el QR sale solo', () => {
   const datos = (t: string): J => (/Ana/.test(t) ? { nombre: 'Ana Pérez' } : {});
   const modeloEnvio = (): ((ll: LlamadaDoble) => J) => (ll) => modelo('Listo.', { lineas: BILLETERA, entrega: datos(textoAlModelo(ll)) });
-  // DISEÑO DE ENTREGA DEL 26/11 (BM_PASOS_ENTREGA): envío BO = departamento (lista) → ciudad (+ aclaración) → nombre y cédula; AR = región → provincia → ciudad → nombre y DNI; retiro = nombre. Sin flota, dirección ni CP.
+  // DISEÑO DE ENTREGA DEL 26/11 (BM_PASOS_ENTREGA): envío BO = departamento (lista) → ciudad (+ aclaración) → nombre y cédula; AR (09/12/2026) = provincia, ciudad y dirección en un mensaje → nombre y DNI; retiro = nombre. Sin flota ni CP.
   // Adaptada del diseño anterior (pedía «nombre, CI, ciudad y flota» juntos; la `direccion` del carrito se conservaba): ahora el carrito conserva solo el MODO y el resto lo pide el código por pasos.
   it('SANO: carrito con envío y SIN departamento → la LISTA de departamentos (no el modo, no un texto libre), sin QR; luego ciudad, luego nombre y cédula, y con todo el QR sale solo', () => {
     const m = crear({ modeloDice: modeloEnvio() });
@@ -222,13 +222,13 @@ describe('R14: el carrito con envío pregunta SOLO lo que falta y, al completars
     expect(cuerpos(t0)).toMatch(/Nombre completo[\s\S]*Número de CI[\s\S]*Número de celular/);
     expect(cuerpos(t0)).not.toMatch(/departamento|c[eé]dula/i);
   });
-  it('NEGADO: carrito de ARGENTINO con envío → la lista de REGIONES (no la de departamentos de Bolivia), sin QR', () => {
+  it('NEGADO: carrito de ARGENTINO con envío → UNA pregunta de provincia, ciudad y dirección (sin listas ni regiones, ni la de departamentos de Bolivia), sin QR', () => {
     const itemAr = { ...CATALOGO[1], moneda: 'ARS', precio: 450000, precioCentavos: 45000000, stock: 10, disponible: true };
     const m = crear({ modeloDice: modeloEnvio(), catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [itemAr] as never) });
     const t = enviar(m, cuerpo({ telefono: ARGENTINO, conversacionId: `wa_${ARGENTINO}`, mercado: 'AR', moneda: 'ARS', entrega: 'envio', items: [{ id: 'billetera-cuero', nombre: 'Billetera de cuero', cantidad: 1, subtotal: 4500, precioCentavos: 45000000 }], total: 4500 }));
     expect(hayQr(t)).toBe(false);
-    expect(JSON.stringify(t.mensajes.map((x) => x.payload))).toMatch(/reg:centro/);
-    expect(JSON.stringify(t.mensajes.map((x) => x.payload))).not.toMatch(/dep:cb/);
+    expect(t.mensajes.map((x) => x.cuerpo).join('\n')).toMatch(/la provincia, la ciudad y la dirección de entrega/);
+    expect(JSON.stringify(t.mensajes.map((x) => x.payload))).not.toMatch(/dep:cb|reg:|prov:|"list"/);
   });
   it('NEGADO: si en el camino el cliente CAMBIA el pedido, el QR no sale solo (sale el resumen con «Confirmar pedido»)', () => {
     const m = crear({ modeloDice: (ll: LlamadaDoble) => modelo('Listo.', { lineas: [{ id: 'billetera-cuero', cantidad: 2 }], entrega: datos(textoAlModelo(ll)) }), entregaPrevia: { departamento: 'dep:cb', ciudad: 'Cochabamba' } });

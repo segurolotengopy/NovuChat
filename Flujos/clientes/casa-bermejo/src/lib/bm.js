@@ -14,6 +14,7 @@
 
 // La ficha de un teléfono se olvida a las 48 horas sin actividad; el mapa de fichas no pasa de 1.000 (n8n graba TODAS en cada ejecución).
 const BM_OLVIDO_MS = 48 * 60 * 60 * 1000;
+const BM_OLVIDO_SIN_CONFIRMAR_MS = 12 * 60 * 60 * 1000;
 const BM_TOPE_FICHAS = 1000;
 const BM_TOPE_IDS = 40;
 const BM_VENTANA_FUERA_DE_PAIS_MS = 24 * 60 * 60 * 1000;   // el texto fijo a un número de otro país sale a lo más una vez en 24 h
@@ -76,37 +77,25 @@ const BM_ALERTAS_CATALOGO = {
 };
 const BM_VENTANA_RECEPCION_MS = 23.5 * 60 * 60 * 1000;   // la ventana de servicio de Meta es de 24 h; margen de media hora: dentro va texto libre, fuera va plantilla
 const BM_MINUTOS_QR = 15;         // el plazo de la regla 2 del cobro: lo manda el servidor; aquí solo es una guarda para no abrir dos QR seguidos
-// LOS DATOS DE LA ENTREGA (decisión de Andres, 26/11/2026, «Intermedio»): modo, departamento (Bolivia, de la lista de 9) o región y provincia (Argentina, dos listas), ciudad (texto, tal cual) con una aclaración OPCIONAL en el mismo mensaje («oficina Zona Sur»),
-// y el nombre completo y la cédula (Bolivia) o el DNI (Argentina) de quien recoge el envío en la flota. NO se pide ni se guarda dirección exacta, teléfono, ubicación compartida ni empresa de transporte (la flota la define la tienda).
+// LOS DATOS DE LA ENTREGA (decisión de Andres, 26/11/2026, «Intermedio»): modo, departamento (Bolivia, de la lista de 9), ciudad (texto, tal cual) con una aclaración OPCIONAL en el mismo mensaje («oficina Zona Sur»),
+// y el nombre completo y la cédula (Bolivia) o el DNI (Argentina) de quien recoge el envío en la flota. ARGENTINA (09/12/2026): provincia, ciudad y dirección, LOS TRES en texto libre y en un solo mensaje, sin listas ni regiones (`provincia` y `direccion` solo se piden allí).
+// NO se pide ni se guarda ubicación compartida ni empresa de transporte (la flota la define la tienda).
 function bmEntregaBase() {
-  return { modo: '', departamento: '', region: '', provincia: '', ciudad: '', aclaracion: '', nombre: '', documento: '', celular: '' };
+  return { modo: '', departamento: '', provincia: '', ciudad: '', direccion: '', aclaracion: '', nombre: '', documento: '', celular: '' };
 }
-// Las listas cerradas. Los ids son ESTABLES y en minúscula (`[a-z0-9:_-]`: es lo que deja pasar «Normalizar entrada»). El texto libre nunca fija un departamento, una región ni una provincia.
+// La lista cerrada de Bolivia. Los ids son ESTABLES y en minúscula (`[a-z0-9:_-]`: es lo que deja pasar «Normalizar entrada»). El texto libre nunca fija un departamento.
 const BM_DEPARTAMENTOS = [['dep:lp', 'La Paz'], ['dep:cb', 'Cochabamba'], ['dep:sc', 'Santa Cruz'], ['dep:or', 'Oruro'], ['dep:pt', 'Potosí'], ['dep:ch', 'Chuquisaca'], ['dep:tj', 'Tarija'], ['dep:bn', 'Beni'], ['dep:pd', 'Pando']];
-const BM_REGIONES_AR = [['reg:centro', 'Centro'], ['reg:cuyo', 'Cuyo'], ['reg:noa', 'NOA'], ['reg:nea', 'NEA'], ['reg:patagonia', 'Patagonia']];
-// 24 jurisdicciones (23 provincias y la Ciudad Autónoma de Buenos Aires), con los códigos ISO 3166-2:AR en minúscula.
-const BM_PROVINCIAS_AR = {
-  'reg:centro': [['prov:ar-b', 'Buenos Aires'], ['prov:ar-c', 'CABA'], ['prov:ar-x', 'Córdoba'], ['prov:ar-s', 'Santa Fe'], ['prov:ar-e', 'Entre Ríos']],
-  'reg:cuyo': [['prov:ar-m', 'Mendoza'], ['prov:ar-j', 'San Juan'], ['prov:ar-d', 'San Luis'], ['prov:ar-f', 'La Rioja']],
-  'reg:noa': [['prov:ar-y', 'Jujuy'], ['prov:ar-a', 'Salta'], ['prov:ar-t', 'Tucumán'], ['prov:ar-k', 'Catamarca'], ['prov:ar-g', 'Santiago del Estero']],
-  'reg:nea': [['prov:ar-p', 'Formosa'], ['prov:ar-h', 'Chaco'], ['prov:ar-w', 'Corrientes'], ['prov:ar-n', 'Misiones']],
-  'reg:patagonia': [['prov:ar-l', 'La Pampa'], ['prov:ar-q', 'Neuquén'], ['prov:ar-r', 'Río Negro'], ['prov:ar-u', 'Chubut'], ['prov:ar-z', 'Santa Cruz'], ['prov:ar-v', 'Tierra del Fuego']],
-};
 function bmTituloDeId(id) {
-  const todas = BM_DEPARTAMENTOS.concat(BM_REGIONES_AR, ...Object.keys(BM_PROVINCIAS_AR).map((k) => BM_PROVINCIAS_AR[k]));
-  const x = todas.find((p) => p[0] === id);
+  const x = BM_DEPARTAMENTOS.find((p) => p[0] === id);
   return x ? x[1] : '';
 }
-// ¿El id es de esa lista? `dato`: departamento | region | provincia (la provincia, de la región dada).
-function bmIdDeLista(dato, id, region) {
-  if (typeof id !== 'string') return '';
-  const lista = dato === 'departamento' ? BM_DEPARTAMENTOS : (dato === 'region' ? BM_REGIONES_AR : (dato === 'provincia' ? (BM_PROVINCIAS_AR[region] || []) : []));
-  return lista.some((p) => p[0] === id) ? id : '';
+// ¿El id es de la lista? `dato`: departamento (la única lista que queda).
+function bmIdDeLista(dato, id) {
+  return dato === 'departamento' && typeof id === 'string' && BM_DEPARTAMENTOS.some((p) => p[0] === id) ? id : '';
 }
 // Las filas de la lista de un dato, en la forma de `cmLista`.
-function bmFilasDeLista(dato, region) {
-  const lista = dato === 'departamento' ? BM_DEPARTAMENTOS : (dato === 'region' ? BM_REGIONES_AR : (dato === 'provincia' ? (BM_PROVINCIAS_AR[region] || []) : []));
-  return lista.map((p) => ({ id: p[0], title: p[1] }));
+function bmFilasDeLista(dato) {
+  return dato === 'departamento' ? BM_DEPARTAMENTOS.map((p) => ({ id: p[0], title: p[1] })) : [];
 }
 function bmFichaBase() {
   return {
@@ -117,8 +106,8 @@ function bmFichaBase() {
     pide: [], lista: { cat: '', n: 0 },
   };
 }
-// QUÉ DATO PIDIÓ EL CÓDIGO en su último mensaje: `pide` ⊂ departamento, region, provincia, ciudad, nombre, documento, aclaracion. Lo escribe el CÓDIGO al armar la pregunta (`bmPideDeEntrega`), nunca se deduce del texto del modelo.
-const BM_DATOS_PEDIBLES = ['departamento', 'region', 'provincia', 'ciudad', 'nombre', 'documento', 'celular'];
+// QUÉ DATO PIDIÓ EL CÓDIGO en su último mensaje: `pide` ⊂ departamento, provincia, ciudad, direccion, nombre, documento, celular. Lo escribe el CÓDIGO al armar la pregunta (`bmPideDeEntrega`), nunca se deduce del texto del modelo.
+const BM_DATOS_PEDIBLES = ['departamento', 'provincia', 'ciudad', 'direccion', 'nombre', 'documento', 'celular'];
 // El carrito de la ficha: solo {id, cantidad, detalle}, con la forma de un id del catálogo y una cantidad entera de 1 a 50. Lo demás se descarta.
 function bmCarritoDeFicha(v) {
   return (Array.isArray(v) ? v : []).slice(0, 30).filter((l) => l && typeof l === 'object' && typeof l.id === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(l.id) && Number.isInteger(l.cantidad) && l.cantidad > 0 && l.cantidad <= 50)
@@ -135,15 +124,18 @@ function bmEntregaDeFicha(v) {
   const campo = (x, max) => (typeof x === 'string' ? cbLinea(x, max) : '');
   // El documento (CI en Bolivia, DNI en Argentina) lo pidió la propuesta para el envío (decisión de Andres, 20/11/2026): solo letras, cifras y guion, hasta 15; va al pedido y al aviso a la tienda, nunca a la memoria de la charla.
   const doc = (x) => (typeof x === 'string' ? x.replace(/[^0-9A-Za-z-]/g, '').slice(0, 15) : '');
-  const region = bmIdDeLista('region', e.region);
-  return { modo: campo(e.modo, 40), departamento: bmIdDeLista('departamento', e.departamento), region: region, provincia: bmIdDeLista('provincia', e.provincia, region), ciudad: campo(e.ciudad, 120), nombre: campo(e.nombre, 60), documento: doc(e.documento), celular: typeof e.celular === 'string' ? e.celular.replace(/\D/g, '').slice(0, 15) : '', aclaracion: campo(e.aclaracion, 120) };
+  // La provincia es texto libre; la de una ficha vieja (un id `prov:…` de la lista que se retiró el 09/12/2026) queda vacía y se vuelve a pedir; la `region` vieja se ignora.
+  const prov = campo(e.provincia, 120);
+  return { modo: campo(e.modo, 40), departamento: bmIdDeLista('departamento', e.departamento), provincia: /^prov:/.test(prov) ? '' : prov, ciudad: campo(e.ciudad, 120), direccion: campo(e.direccion, 120), nombre: campo(e.nombre, 60), documento: doc(e.documento), celular: typeof e.celular === 'string' ? e.celular.replace(/\D/g, '').slice(0, 15) : '', aclaracion: campo(e.aclaracion, 120) };
 }
 // La ficha vigente de un teléfono: si pasó el olvido, es una ficha nueva.
 function bmFichaVigente(e, ahoraMs) {
   const base = bmFichaBase();
   if (!e || typeof e !== 'object' || Array.isArray(e)) return base;
   const ultimo = Number.isFinite(e.ultimoMs) && e.ultimoMs > 0 ? e.ultimoMs : 0;
-  if (ultimo && ahoraMs - ultimo > BM_OLVIDO_MS) return base;
+  // Pedido armado SIN confirmar (sin QR emitido ni alias abierto): se olvida a las 12 h sin mensajes y el cliente vuelve a empezar (Andres, 09/12/2026).
+  const sinConfirmar = (bmCarritoDeFicha(e.carrito).length > 0 || typeof e.pedidoCatalogo === 'string' && e.pedidoCatalogo !== '') && !(Array.isArray(e.qrCarrito) && e.qrCarrito.length > 0) && !e.aliasEstado;
+  if (ultimo && ahoraMs - ultimo > (sinConfirmar ? BM_OLVIDO_SIN_CONFIRMAR_MS : BM_OLVIDO_MS)) return base;
   return {
     v: 2,
     ultimoMs: ultimo,
@@ -232,7 +224,7 @@ const BM_PROMPT_VOZ = [
   '- Solo vendes lo que figura en el CATÁLOGO, por su id. Nunca inventas modelos, precios, materiales, medidas, colores ni plazos. Si algo no figura, lo dices con honestidad y preguntas qué busca.',
   '- Puedes citar el precio de un modelo exactamente como figura en el catálogo. NUNCA calculas ni dices totales, descuentos, envíos ni impuestos: el total lo calcula el sistema.',
   '- No ofreces descuentos, el costo del envío, factura, garantías, plazos, regalos corporativos ni ventas por volumen. El RECOJO EN TIENDA y el ENVÍO sí se ofrecen: el sistema muestra los botones de entrega y tú no inventas su costo. Si el cliente pide lo que no ofreces, o pide hablar con una persona, o el modelo no está en el catálogo, pon quiereHablar en true y di solo que lo verá una persona del equipo. NUNCA pongas quiereHablar en true porque el cliente elige recojo o envío, ni porque da su nombre.',
-  '- Para armar el pedido pregunta, de a poco: qué productos y cuántos y cómo lo recibirá. RETIRO EN TIENDA: el sistema pide el nombre completo, la cédula o DNI y el celular de quien retira (nada de ciudad ni dirección). ENVÍO: el sistema pide los datos uno por uno (departamento o provincia con una lista, ciudad, una aclaración opcional, y el nombre completo, la cédula o DNI y el celular de quien recoge el envío): tú NO los pides ni los preguntas, y NO pidas dirección exacta, ubicación ni empresa de transporte (la flota la define la tienda). Tampoco calculas ni cobras el envío: el costo lo cotiza la tienda. Nunca pidas el NIT.',
+  '- Para armar el pedido pregunta, de a poco: qué productos y cuántos y cómo lo recibirá. RETIRO EN TIENDA: el sistema pide el nombre completo, la cédula o DNI y el celular de quien retira (nada de ciudad ni dirección). ENVÍO: el sistema pide los datos por pasos (en Bolivia el departamento con una lista, la ciudad y una aclaración opcional; en Argentina la provincia, la ciudad y la dirección en un mensaje; y el nombre completo, la cédula o DNI y el celular de quien recoge el envío): tú NO los pides ni los preguntas, y NO pidas ubicación ni empresa de transporte (la flota la define la tienda). Tampoco calculas ni cobras el envío: el costo lo cotiza la tienda. Nunca pidas el NIT.',
   '- NO armas listas de productos ni de categorías: cuando el cliente pide ver lo que se vende, una categoría o el catálogo, el sistema agrega la lista completa por su cuenta. Si nombras modelos sueltos, cada uno va con su NOMBRE y su PRECIO exactos del catálogo (no enumeres más de 3). Si el cliente nombra un TIPO de modelo (un aire, un refrigerador) sin precisar cuál, NO lo agregues a "lineas": pregunta cuál prefiere. Agrega a "lineas" solo el modelo que el cliente eligió.',
   '- Nombra SOLO modelos que figuren en el CATÁLOGO de abajo, con su nombre. Si el cliente pide algo que no figura (otra marca, otro tamaño, otro producto), dices con honestidad que no lo tienes y ofreces lo que sí figura; nunca nombras marcas, modelos ni tamaños que no estén en la lista. Antes de decir que un modelo no existe, revisa la lista completa y la línea COINCIDENCIAS.',
   '- No pidas ni aceptes datos de pago: {PAGO} No afirmes que el pedido está pagado, cerrado ni enviado.',

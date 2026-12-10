@@ -5,7 +5,7 @@
  * DEJAN DE APLICAR (la octava ronda original validaba ciudad, flota y los campos de Argentina con listas de palabras; el 26/11/2026 Andres decidió no adivinar texto libre y esos datos cambiaron):
  *   - BN1 «la CIUDAD suelta pasa por las exclusiones del nombre» (`bmCiudadDelTexto`, `bmDatoExcluido`, `bmDatoValido`, `bmLugarValido`): las listas negras de ciudad y de flota se BORRARON. Queda la validación mínima (no vacío, no consulta, no palabra de control, largo): aquí se prueba con `bmCiudadYAclaracion`.
  *   - BN2/BN3 «la CIUDAD y la FLOTA que propone el modelo»: el modelo ya no propone ciudad ni flota (la ciudad la escribe el cliente cuando el código la pide; la flota la define la tienda y no se pide).
- *   - I1 «Argentina: dirección, código postal y provincia»: ya no se piden (dirección exacta, CP y provincia por texto libre); la provincia sale de la lista de su región (entrega-listas.test.ts).
+ *   - I1 «Argentina: dirección, código postal y provincia»: ya no se piden (dirección exacta, CP y provincia por texto libre); desde el 09/12/2026 la dirección SÍ se pide en Argentina, junto con la provincia y la ciudad, en un mensaje (entrega-listas.test.ts).
  *   - M1 «un rótulo de otro dato no es un nombre» para «Provincia …», «Ciudad …», «Flota …», «Dirección …» y «CP …»: esos rótulos ya no son datos que se pidan; se conserva la parte de los nombres reales (Rosa, Paz, Luz, Mercedes).
  * Mensajes por conversación: ver entrega-listas.test.ts. Datos ficticios: ninguna dirección ni teléfono es real.
  */
@@ -20,7 +20,7 @@ const AQUI = dirname(fileURLToPath(import.meta.url));
 const FLUJOS = join(AQUI, '../../../../Flujos/experimental');
 const RUTAS = [
   '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
-  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
+  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/negativa-sin-respaldo.js','../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
 ].map((r) => join(FLUJOS, r));
 const NOMBRES = ['bmNombreValido', 'bmEntregaDeTurno', 'bmCiudadYAclaracion', 'bmPideDeEntrega', 'vcNorm'];
 const B = cargarFuente<Record<string, any>>(RUTAS, NOMBRES); // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -55,10 +55,11 @@ describe('BN. UN dato por paso: lo que el cliente adelanta no se guarda, y el mo
   it('el código pide, por estado, UN paso por vez (lista en pasos): departamento → ciudad → nombre y cédula', () => {
     const P = b('bmPideDeEntrega');
     expect(P({ modo: 'envío' }, 'BO')).toEqual(['departamento']);
-    expect(P({ modo: 'envío' }, 'AR')).toEqual(['region']);
-    expect(P({ modo: 'envío', region: 'reg:cuyo' }, 'AR')).toEqual(['provincia']);
-    expect(P({ modo: 'envío', region: 'reg:cuyo', provincia: 'prov:ar-m' }, 'AR')).toEqual(['ciudad']);
-    expect(P({ modo: 'envío', region: 'reg:cuyo', provincia: 'prov:ar-m', ciudad: 'Mendoza' }, 'AR')).toEqual(['nombre', 'documento', 'celular']);   // 01/12/2026: el último paso pide también el celular
+    // Argentina (09/12/2026): provincia, ciudad y dirección van juntas en un paso (sin regiones); se pide SOLO lo que falta.
+    expect(P({ modo: 'envío' }, 'AR')).toEqual(['provincia', 'ciudad', 'direccion']);
+    expect(P({ modo: 'envío', provincia: 'Mendoza' }, 'AR')).toEqual(['ciudad', 'direccion']);
+    expect(P({ modo: 'envío', provincia: 'Mendoza', ciudad: 'Godoy Cruz' }, 'AR')).toEqual(['direccion']);
+    expect(P({ modo: 'envío', provincia: 'Mendoza', ciudad: 'Godoy Cruz', direccion: 'Calle 1 número 200' }, 'AR')).toEqual(['nombre', 'documento', 'celular']);   // 01/12/2026: el último paso pide también el celular
   });
 });
 
