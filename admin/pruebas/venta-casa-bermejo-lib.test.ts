@@ -65,6 +65,21 @@ describe('la ficha por teléfono', () => {
     expect(f.carrito).toEqual([]);
     expect(JSON.stringify(f)).not.toMatch(/12345678|1234567|"ci"/);
   });
+  it('pedido armado sin confirmar: a las 12 horas sin mensajes se olvida entero; con QR emitido o alias abierto sigue el olvido de 48 h', () => {
+    const armado = { ultimoMs: AHORA - 13 * 3600_000, saludado: true, carrito: [{ id: 'p1', cantidad: 2 }], entrega: { modo: 'recojo', nombre: 'Ana' } };
+    const f = b('bmFichaVigente')(armado, AHORA);
+    expect(f.carrito).toEqual([]);
+    expect(f.saludado).toBe(false);
+    expect(f.entrega.nombre).toBe('');
+    expect(b('bmFichaVigente')({ ultimoMs: AHORA - 13 * 3600_000, pedidoCatalogo: 'cat_abc' }, AHORA).pedidoCatalogo).toBe('');
+    // NEGADO: antes de las 12 horas, el pedido armado sigue.
+    expect(b('bmFichaVigente')({ ...armado, ultimoMs: AHORA - 11 * 3600_000 }, AHORA).carrito).toHaveLength(1);
+    // NEGADO: un pedido confirmado (QR emitido) o un alias abierto no se olvida a las 12 horas.
+    expect(b('bmFichaVigente')({ ...armado, qrCarrito: [{ id: 'p1', cantidad: 2, precioCentavos: 100 }] }, AHORA).carrito).toHaveLength(1);
+    expect(b('bmFichaVigente')({ ...armado, aliasEstado: 'abierto' }, AHORA).carrito).toHaveLength(1);
+    // NEGADO: sin pedido armado, la charla se conserva hasta las 48 horas.
+    expect(b('bmFichaVigente')({ ultimoMs: AHORA - 13 * 3600_000, saludado: true }, AHORA).saludado).toBe(true);
+  });
   it('NEGADO: la entrega no guarda números largos (un CI o un NIT escrito como nombre o dirección)', () => {
     const e = b('bmMezclarEntrega')(undefined, { modo: 'envío', ciudad: 'La Paz', direccion: 'Calle 5, CI 1234567 LP', nombre: 'Ana NIT 1234' + '56789012' }, []);
     expect(JSON.stringify(e)).not.toMatch(/\d{6,}/);

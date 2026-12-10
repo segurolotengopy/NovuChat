@@ -14,6 +14,7 @@
 
 // La ficha de un teléfono se olvida a las 48 horas sin actividad; el mapa de fichas no pasa de 1.000 (n8n graba TODAS en cada ejecución).
 const BM_OLVIDO_MS = 48 * 60 * 60 * 1000;
+const BM_OLVIDO_SIN_CONFIRMAR_MS = 12 * 60 * 60 * 1000;
 const BM_TOPE_FICHAS = 1000;
 const BM_TOPE_IDS = 40;
 const BM_VENTANA_FUERA_DE_PAIS_MS = 24 * 60 * 60 * 1000;   // el texto fijo a un número de otro país sale a lo más una vez en 24 h
@@ -143,7 +144,9 @@ function bmFichaVigente(e, ahoraMs) {
   const base = bmFichaBase();
   if (!e || typeof e !== 'object' || Array.isArray(e)) return base;
   const ultimo = Number.isFinite(e.ultimoMs) && e.ultimoMs > 0 ? e.ultimoMs : 0;
-  if (ultimo && ahoraMs - ultimo > BM_OLVIDO_MS) return base;
+  // Pedido armado SIN confirmar (sin QR emitido ni alias abierto): se olvida a las 12 h sin mensajes y el cliente vuelve a empezar (Andres, 09/12/2026).
+  const sinConfirmar = (bmCarritoDeFicha(e.carrito).length > 0 || typeof e.pedidoCatalogo === 'string' && e.pedidoCatalogo !== '') && !(Array.isArray(e.qrCarrito) && e.qrCarrito.length > 0) && !e.aliasEstado;
+  if (ultimo && ahoraMs - ultimo > (sinConfirmar ? BM_OLVIDO_SIN_CONFIRMAR_MS : BM_OLVIDO_MS)) return base;
   return {
     v: 2,
     ultimoMs: ultimo,
