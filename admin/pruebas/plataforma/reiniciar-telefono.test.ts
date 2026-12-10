@@ -53,6 +53,7 @@ const codigoDe = async (p: Promise<unknown>) => { try { await p; } catch (e: any
 // --- n8n de mentira ---------------------------------------------------------------------------------------------------------------
 let flujo: Record<string, any>;
 let flujosExtra: Array<{ id: string; name: string }>;
+let alPut: (() => Promise<void>) | null = null;
 let puts = 0; let caido = false; let romperTrasPut = false; let huboPut = false; let llaveIncorrecta = false;
 const flujoSano = () => ({
   id: ID_FLUJO, name: NOMBRE, active: true, nodes: [{ name: 'Config', type: 'n8n-nodes-base.set' }], connections: {}, settings: { executionOrder: 'v1' },
@@ -68,7 +69,10 @@ function fetchFalso(url: string | URL, init?: RequestInit): Promise<unknown> {
   const ruta = u.slice(BASE.length);
   if (ruta.startsWith('/api/v1/workflows?')) return respuesta(200, { data: [{ id: ID_FLUJO, name: flujo['name'] }, ...flujosExtra] });
   if (ruta === `/api/v1/workflows/${ID_FLUJO}`) {
-    if (metodo === 'PUT') { puts += 1; huboPut = true; flujo = { ...flujo, staticData: JSON.parse(String(init?.body)).staticData }; return respuesta(200, flujo); }
+    if (metodo === 'PUT') {
+      puts += 1; huboPut = true; const nuevo = JSON.parse(String(init?.body)).staticData;
+      return (alPut ? alPut() : Promise.resolve()).then(() => { flujo = { ...flujo, staticData: nuevo }; return respuesta(200, flujo); });
+    }
     if (romperTrasPut && huboPut) return Promise.reject(new Error('n8n cayó tras el PUT'));
     return respuesta(200, structuredClone(flujo));
   }
@@ -107,7 +111,7 @@ beforeEach(async () => {
   guardados = new Map(); fallaElAlmacen = false;
   vi.stubGlobal('fetch', fetchFalso);
   fijarAlmacenDeMediosDePrueba(almacen);
-  fijarEsperaDePrueba(async () => {});
+  fijarEsperaDePrueba(async () => {}); alPut = null;
   await sembrar();
 });
 
@@ -338,7 +342,12 @@ describe('el reinicio completo', () => {
     expect([...guardados.keys()]).toEqual([ruta]);
     const resp = JSON.parse(guardados.get(ruta)!.toString('utf8'));
     expect(resp).toMatchObject({ version: 1, campo: 'reinicio-telefono-consola', tenant: T });
-    expect(resp.docs).toHaveLength(3); expect(resp.n8n.staticData.global.fichas[TEL]).toBeDefined();
+    expect(resp.docs).toHaveLength(3);
+    // El respaldo guarda SOLO lo de ese teléfono: nunca el staticData completo ni la ficha de otro teléfono.
+    expect(resp.n8n.staticData).toBeUndefined();
+    expect(resp.n8n.entradasDelTelefono).toEqual([['global.fichas', { etapa: 'menu' }]]);
+    expect(guardados.get(ruta)!.toString('utf8')).not.toContain(OTRO);
+    expect(guardados.get(ruta)!.toString('utf8')).not.toContain('"otro":7');
     expect(Date.parse(resp.expira) - Date.parse(resp.creadoEn)).toBe(7 * 24 * 60 * 60 * 1000);
     expect(resp.telHash).not.toContain(TEL);
     // Auditoría e historial, con los últimos 4 y nunca el teléfono.
@@ -350,6 +359,19 @@ describe('el reinicio completo', () => {
     // La respuesta no trae el teléfono ni ids.
     const texto = JSON.stringify(r);
     for (const prohibido of [TEL, OTRO, PN, ID_FLUJO, 'wa_']) expect(texto, prohibido).not.toContain(prohibido);
+  });
+  it('la fila de auditoría y la del historial existen «en_curso» ANTES del PUT a n8n y se actualizan al final', async () => {
+    const v = await verificar();
+    let vistas: string[] = [];
+    alPut = async () => {
+      vistas = [...(await ultimos()).map((f) => f['veredicto']), ...(await db.collection(`${CONFIG}/historial`).where('tenant', '==', T).get()).docs.map((d) => d.get('veredicto'))];
+    };
+    const r = await confirmar(v['token']);
+    // Los reinicios de otras pruebas ya quedaron cerrados: solo este tiene filas «en_curso» (una en auditoría y una en el historial).
+    expect(vistas.filter((x) => x === 'en_curso')).toHaveLength(2);
+    expect(r['veredicto']).toBe('limpio');
+    expect((await ultimos()).some((f) => f['veredicto'] === 'en_curso')).toBe(false);
+    expect((await db.collection(`${CONFIG}/historial`).where('veredicto', '==', 'en_curso').get()).size).toBe(0);
   });
   it('un comercio que conserva sus espacios (soloVentaMinima) deja los de otro espacio; los demás se limpian', async () => {
     await sembrar({ config: { soloVentaMinima: [T] } });

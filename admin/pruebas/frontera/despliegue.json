@@ -2530,7 +2530,7 @@
   },
   "reiniciarTelefono": {
     "availableMemoryMb": null,
-    "timeoutSeconds": 300,
+    "timeoutSeconds": 540,
     "minInstances": null,
     "maxInstances": 10,
     "ingressSettings": null,

@@ -46,6 +46,9 @@ const RUTA_CONFIG = 'plataforma/reinicioTelefono';
 const COLECCION_TOKENS = `${RUTA_CONFIG}/verificaciones`;
 const COLECCION_HISTORIAL = `${RUTA_CONFIG}/historial`;
 
+/** Las filas de auditoría e historial de UN reinicio, escritas «en_curso» antes de tocar nada. */
+type Filas = { aud: { update(d: object): Promise<unknown> }; hist: { update(d: object): Promise<unknown> } };
+
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
 const hashTelefono = (tel: string): string => sha(`reinicio-telefono-consola|${tel}`);
 const esObjeto = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -148,7 +151,7 @@ const huellasDe = (t: Awaited<ReturnType<typeof leerTodo>>): { fs: string; n8n: 
 
 const error = (codigo: FunctionsErrorCode, detalle: string, mensaje: string): HttpsError => new HttpsError(codigo, mensaje, { codigo: detalle });
 
-export const reiniciarTelefono = onCall({ timeoutSeconds: 300, secrets: [REINICIO_N8N_API_KEY] }, async (peticion) => {
+export const reiniciarTelefono = onCall({ timeoutSeconds: 540, secrets: [REINICIO_N8N_API_KEY] }, async (peticion) => {
   const uid = exigirPropietario(peticion);
   try { exigirSesionReciente(peticion, Date.now()); } catch {
     throw error('unauthenticated', 'sesion-vieja', 'Por seguridad, vuelva a iniciar sesión para reiniciar un teléfono.');
@@ -220,11 +223,17 @@ export const reiniciarTelefono = onCall({ timeoutSeconds: 300, secrets: [REINICI
   }
 
   /** Cierra con auditoría e historial, y devuelve solo conteos, banderas y el veredicto. */
-  const cerrar = async (veredicto: VeredictoReinicio, antes: ResultadoLimpieza['antes'], despues: ResultadoLimpieza['despues'], avisos: string[]) => {
+  const cerrar = async (veredicto: VeredictoReinicio, antes: ResultadoLimpieza['antes'], despues: ResultadoLimpieza['despues'], avisos: string[], previas?: Filas) => {
     const n8nFinal = despues.n8n;
     try {
-      await auditar(tenantId, 'reinicioTelefono', uid, { ultimos4: ult4, veredicto, n8n: n8nFinal });
-      await firestore.collection(COLECCION_HISTORIAL).add({ uid, tenant: tenantId, ultimos4: ult4, veredicto, n8n: n8nFinal, en: Timestamp.now() });
+      if (previas) {
+        // Las filas «en_curso» se escribieron ANTES de tocar nada: se actualizan con el veredicto final.
+        await previas.aud.update({ veredicto, n8n: n8nFinal });
+        await previas.hist.update({ veredicto, n8n: n8nFinal });
+      } else {
+        await auditar(tenantId, 'reinicioTelefono', uid, { ultimos4: ult4, veredicto, n8n: n8nFinal });
+        await firestore.collection(COLECCION_HISTORIAL).add({ uid, tenant: tenantId, ultimos4: ult4, veredicto, n8n: n8nFinal, en: Timestamp.now() });
+      }
     } catch (e) {
       logger.error('reiniciarTelefono: no se pudo auditar', { tenant: tenantId, ultimos4: ult4, causa: (e as { code?: unknown } | null)?.code ?? 'desconocida' });
     }
@@ -243,11 +252,27 @@ export const reiniciarTelefono = onCall({ timeoutSeconds: 300, secrets: [REINICI
     return cerrar('cambio', r0, r0, ['El estado cambió desde la verificación (hay tráfico de ese teléfono): no se escribió nada. Verifique de nuevo.']);
   }
 
-  const respaldar = async (d: DatosRespaldo) => {
+  // La fila de auditoría y la del historial nacen «en_curso» ANTES de escribir nada: si la Function muere a mitad (la espera final de n8n
+  // es larga), queda la huella de que se empezó. Si no se pueden escribir, no se toca nada.
+  let filas: Filas;
+  try {
+    const enCurso = { ultimos4: ult4, veredicto: 'en_curso', n8n: null };
+    const aud = await auditar(tenantId, 'reinicioTelefono', uid, enCurso);
+    const hist = await firestore.collection(COLECCION_HISTORIAL).add({ uid, tenant: tenantId, ...enCurso, en: Timestamp.now() });
+    filas = { aud, hist };
+  } catch (e) {
+    logger.error('reiniciarTelefono: no se pudo registrar el inicio', { tenant: tenantId, ultimos4: ult4, causa: (e as { code?: unknown } | null)?.code ?? 'desconocida' });
+    throw error('internal', 'reinicio-sin-auditoria', 'No se pudo registrar el reinicio: no se tocó nada.');
+  }
+
+  const respaldar = async (d: DatosRespaldo, extra: { entradas: unknown[] }) => {
     const ahora = Date.now();
+    // Solo lo de ESE teléfono: los documentos de Firestore y las entradas suyas en n8n. NUNCA el staticData completo (trae datos de todos los teléfonos).
+    const { n8n: n8nCompleto, ...resto } = d;
     const cuerpo = Buffer.from(JSON.stringify({
       version: 1, campo: 'reinicio-telefono-consola', tenant: tenantId, telHash, creadoEn: new Date(ahora).toISOString(),
-      expira: new Date(ahora + DIAS_RESPALDO * 24 * 60 * 60 * 1000).toISOString(), ...d,
+      expira: new Date(ahora + DIAS_RESPALDO * 24 * 60 * 60 * 1000).toISOString(), ...resto,
+      ...(n8nCompleto ? { n8n: { workflow: n8nCompleto.workflow, entradasDelTelefono: extra.entradas } } : {}),
     }));
     try {
       const r = await almacenDeMedios().guardar(`respaldos-reinicio/${tenantId}/${tokenId}.json`, cuerpo, 'application/json');
@@ -265,8 +290,8 @@ export const reiniciarTelefono = onCall({ timeoutSeconds: 300, secrets: [REINICI
     // Algo falló sin saber hasta dónde se escribió: queda registrado como ambiguo y se avisa.
     logger.error('reiniciarTelefono: fallo inesperado', { tenant: tenantId, ultimos4: ult4, causa: (e as { code?: unknown } | null)?.code ?? 'desconocida' });
     const r0 = resumen(t0);
-    await cerrar('ambiguo', r0, r0, ['Falló algo durante el reinicio: pudo hacerse en parte. Verifique el teléfono de nuevo.']);
+    await cerrar('ambiguo', r0, r0, ['Falló algo durante el reinicio: pudo hacerse en parte. Verifique el teléfono de nuevo.'], filas);
     throw error('internal', 'reinicio-fallo', 'El reinicio falló y pudo quedar a medias: verifique el teléfono de nuevo.');
   }
-  return cerrar(r.veredicto, r.antes, r.despues, r.avisos);
+  return cerrar(r.veredicto, r.antes, r.despues, r.avisos, filas);
 });

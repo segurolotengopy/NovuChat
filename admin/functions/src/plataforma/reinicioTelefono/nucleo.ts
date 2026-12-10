@@ -289,7 +289,7 @@ export async function leerTodo(cfg: CfgNucleo, db: Db, n8n: N8nNucleo | null): P
     const recogidas: unknown[] = [];
     const r = sinFicha(vivo.staticData, cfg.tel, recogidas);
     // `entradas`: solo lo que es de ESE teléfono (lo que se borraría), canonizado. Es lo que ata la confirmación a la verificación (el tráfico de otros no la rompe).
-    n = { vivo, r, huella: huellaN8n(vivo), entradas: canon({ recogidas, restos: r.restos }), prohibido: nodosProhibidos(vivo.nodes) };
+    n = { vivo, r, huella: huellaN8n(vivo), recogidas, entradas: canon({ recogidas, restos: r.restos }), prohibido: nodosProhibidos(vivo.nodes) };
   }
   return { e, s, n };
 }
@@ -359,7 +359,8 @@ export interface DatosRespaldo {
   n8n?: { workflow: string | null; staticData: Cualquiera; huellaDespues: string };
 }
 /** Quien llama guarda el respaldo. Si no se pudo, `ok: false` con el código de salida y el texto (el núcleo no escribe nada más). */
-export type Respaldar = (datos: DatosRespaldo) => Promise<{ ok: true } | { ok: false; codigo: number; texto: string }>;
+/** `extra.entradas`: solo las entradas de ESE teléfono en el staticData (para un respaldo que no deba guardar el flujo entero). El respaldo local lo ignora. */
+export type Respaldar = (datos: DatosRespaldo, extra: { entradas: unknown[] }) => Promise<{ ok: true } | { ok: false; codigo: number; texto: string }>;
 
 /**
  * Limpia el teléfono: lee, relee justo antes de escribir (si algo cambió, no escribe), respalda, escribe con precondiciones (n8n primero,
@@ -399,7 +400,7 @@ export async function limpiar(
     ...(t2.s.at.sucia ? { atencion: codificar(t2.s.at.previo) } : {}),
     ...(t2.s.turnoPersona ? { turno: codificar(t2.s.turno) } : {}),
     ...(tocaN8n ? { n8n: { workflow: cfg.workflow, staticData: t2.n.vivo.staticData ?? {}, huellaDespues: canon(t2.n.r.nuevo) } } : {}),
-  });
+  }, { entradas: tocaN8n ? t2.n.recogidas : [] });
   if (!rr.ok) { log(rr.texto); return salir(rr.codigo, 'sucio', antes, ['no se pudo guardar el respaldo: no se escribió nada']); }
 
   let hechas = 0;
