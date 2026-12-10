@@ -2915,6 +2915,22 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // /plataforma/reinicioTelefono/verificaciones/{id} — LAS VERIFICACIONES DE UN REINICIO DE TELÉFONO (consola de
+    // Plataforma, 10/12/2026): un token de un solo uso con la huella de lo leído y el hash del teléfono. Negado entero
+    // para el navegador: solo `reiniciarTelefono` (SDK Admin) crea y consume. Es una subcolección: la regla de
+    // `/plataforma/{documento}` no la cubre.
+    match /plataforma/reinicioTelefono/verificaciones/{id} {
+      allow read, write: if false;
+    }
+
+    // /plataforma/reinicioTelefono/historial/{id} — cada reinicio confirmado: quién, cuándo, de qué comercio, últimos 4
+    // dígitos, veredicto y entradas de n8n. Sin el teléfono completo ni contenido. Lo escribe solo `reiniciarTelefono`
+    // (SDK Admin); lo lee el propietario.
+    match /plataforma/reinicioTelefono/historial/{id} {
+      allow get, list: if esPropietario();
+      allow create, update, delete: if false;
+    }
+
     // =========================================================================
     // /cobrosPendientes/{pagoId} y /cobrosResueltos/{pagoId} — ÍNDICES DEL
     // COBRADOR (DISENO.md §4undecies.1). Resuelven «referencia externa →

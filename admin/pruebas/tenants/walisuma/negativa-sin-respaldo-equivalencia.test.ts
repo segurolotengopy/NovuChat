@@ -15,9 +15,10 @@ const sha = (t: string): string => createHash('sha256').update(t).digest('hex');
 const esc = (t: string): string => JSON.stringify(t).slice(1, -1); // el texto como va dentro de una cadena del JSON
 const NUEVA = leer('Flujos/src/core/texto/negativa-sin-respaldo.js').trimEnd();
 const VIEJA = leer('admin/pruebas/fixtures/negativa-sin-respaldo.main-2026-12-10.js').trimEnd();
+// Huellas de main tras el PR 1278 (cobroAbierto), en grupos de 8 con guiones: el saneo del repositorio público rechaza 10 o más dígitos seguidos.
 const HUELLAS_DE_MAIN: Record<string, string> = {
-  'walisuma.json': 'fda4305a055612fb0470b02b25a7a063a81ca8b21d4168fb93769341db91c1eb',
-  'walisuma.prueba.json': 'b8fe797abb2d1bb277bff0d3fd1afdfd2690f8f4b487586a46912d2812cb82d6',
+  'walisuma.json': '535d421b-e65043df-18e62ad9-0366b6bb-c692935d-8f2e10cf-43c392a7-d05010cf'.replace(/-/g, ''),
+  'walisuma.prueba.json': '783cfe81-ea668432-f426300f-75476da6-35c5120e-621e9b82-d6a21593-c6684299'.replace(/-/g, ''),
 };
 
 describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

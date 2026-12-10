@@ -11,6 +11,7 @@ initializeApp();
 
 export { altaTenant, reactivarTenant, asignarNumero, liberarNumero, actualizarEstadoCuenta, fijarCortePrepago, otorgarAccesoSoporte, revocarAccesoSoporte } from './plataforma/tenants.js';
 export { terminosProductoDeTenant } from './plataforma/aprobarTerminoProducto.js';
+export { reiniciarTelefono } from './plataforma/reinicioTelefono/reiniciarTelefono.js';
 export { invitarUsuario } from './central/usuarios.js';
 export { moverReclamo } from './central/reclamos/moverReclamo.js';
 export { registrarCambioConfig } from './central/registrarCambioConfig.js';

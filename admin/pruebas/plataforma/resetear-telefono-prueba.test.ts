@@ -772,7 +772,9 @@ describe('E5d. el nombre viejo es un envoltorio', () => {
 });
 
 describe('E6. el texto del script', () => {
-  const src = readFileSync(join(aqui, '..', '..', 'scripts', 'plataforma', 'resetear-telefono-prueba.mjs'), 'utf8');
+  // Las escrituras de la limpieza viven ahora en el NÚCLEO compartido con la Function de la consola: se vigila el conjunto (script + núcleo), con los mismos conteos.
+  const src = readFileSync(join(aqui, '..', '..', 'scripts', 'plataforma', 'resetear-telefono-prueba.mjs'), 'utf8')
+    + '\n' + readFileSync(join(aqui, '..', '..', 'functions', 'src', 'plataforma', 'reinicioTelefono', 'nucleo.ts'), 'utf8');
   const codigo = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   it('borra documentos de turno y crea los del respaldo; de la conversación solo toca solicitud, atención y turno; nunca contadores de facturación', () => {
     expect(codigo).not.toMatch(/\.set\(/);

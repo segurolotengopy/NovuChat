@@ -337,6 +337,9 @@ beforeEach(async () => {
     await setDoc(doc(db, 'plataforma/prepago/historial/h1'), {
       corteActivo: false, uid: 'seed', en: Timestamp.now(), motivo: 'semilla de las pruebas',
     });
+    // El reinicio de un teléfono desde la consola (10/12/2026): la ficha de verificación y el historial los escribe solo `reiniciarTelefono`.
+    await setDoc(doc(db, 'plataforma/reinicioTelefono/verificaciones/v1'), { uid: 'seed', tenant: A, usado: false });
+    await setDoc(doc(db, 'plataforma/reinicioTelefono/historial/h1'), { uid: 'seed', tenant: A, ultimos4: '0001', veredicto: 'limpio' });
     // El TCO del dia: publico, lo lee tambien el comercio para ver en cuantos
     // bolivianos se le va a cobrar antes de emitir el QR (bloque A-3).
     await setDoc(doc(db, 'plataforma/tipoCambio'), { tco: 12.6, fecha: '2026-10-15', fuente: 'BCB' });
@@ -1616,6 +1619,25 @@ describe('Configuración de plataforma', () => {
     await assertFails(updateDoc(doc(adminA(), 'plataforma/notificaciones'), {
       formsubmitDestino: 'atacante@ejemplo.com',
     }));
+  });
+
+  it('el reinicio de un teléfono: las verificaciones están cerradas a todos; el historial lo lee solo el propietario y nadie lo escribe', async () => {
+    // Son subcolecciones de `/plataforma/reinicioTelefono`: la regla de `/plataforma/{documento}` no las cubre, cada una tiene la suya.
+    for (const c of [propietario(), adminA(), operA(), propietarioConPassword()]) {
+      await assertFails(getDoc(doc(c, 'plataforma/reinicioTelefono/verificaciones/v1')));
+      await assertFails(getDocs(collection(c, 'plataforma/reinicioTelefono/verificaciones')));
+      await assertFails(setDoc(doc(c, 'plataforma/reinicioTelefono/verificaciones/v2'), { uid: 'x', usado: false }));
+      await assertFails(updateDoc(doc(c, 'plataforma/reinicioTelefono/verificaciones/v1'), { usado: false }));
+      await assertFails(setDoc(doc(c, 'plataforma/reinicioTelefono/historial/h2'), { veredicto: 'limpio' }));
+      await assertFails(updateDoc(doc(c, 'plataforma/reinicioTelefono/historial/h1'), { veredicto: 'limpio' }));
+      await assertFails(deleteDoc(doc(c, 'plataforma/reinicioTelefono/historial/h1')));
+    }
+    await assertSucceeds(getDoc(doc(propietario(), 'plataforma/reinicioTelefono/historial/h1')));
+    await assertSucceeds(getDocs(collection(propietario(), 'plataforma/reinicioTelefono/historial')));
+    for (const c of [adminA(), operA(), propietarioConPassword()]) {
+      await assertFails(getDoc(doc(c, 'plataforma/reinicioTelefono/historial/h1')));
+      await assertFails(getDocs(collection(c, 'plataforma/reinicioTelefono/historial')));
+    }
   });
 
   it('la bandera del prepago y su historial: el propietario lee, ningún comercio lee, nadie escribe', async () => {

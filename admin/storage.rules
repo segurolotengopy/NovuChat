@@ -405,6 +405,16 @@ service firebase.storage {
     }
 
     // =========================================================================
+    // respaldos-reinicio/** — LOS RESPALDOS DEL REINICIO DE UN TELÉFONO (consola de Plataforma, 10/12/2026): el
+    // estado que tenía el teléfono antes de limpiarlo (datos de personas, 7 días). NADIE LEE NI ESCRIBE AQUÍ desde un
+    // cliente: escribe `reiniciarTelefono` (SDK Admin) y se borra a los 7 días por regla de ciclo de vida del bucket
+    // (`storage-ciclo-de-vida-respaldos-reinicio.json`). Bloque explícito y no solo la negación final.
+    // =========================================================================
+    match /respaldos-reinicio/{resto=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
     // NEGACIÓN FINAL. Todo lo que no coincidió arriba queda prohibido: otros
     // caminos, otros nombres, carpetas ajenas del mismo comercio, rutas con
     // `..`. Es la red de seguridad del archivo. No borrarla.
