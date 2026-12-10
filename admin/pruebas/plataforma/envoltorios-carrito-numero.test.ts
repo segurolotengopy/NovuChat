@@ -199,6 +199,15 @@ describe('resetear-telefono.sh --quien', () => {
     }
   });
 
+  it('--quien emil resuelve su número de la fila propia de Casa Bermejo; en otro comercio no lo encuentra', () => {
+    const EMIL = n591('70009585');
+    const tablaBermejo = tabla([...filas(`${ANDRES},${SILVANA}`), `| \`REEMPLAZAR_TELEFONOS_DE_PRUEBA_CASA_BERMEJO\` | ${EMIL} |`]);
+    const r = correr(RESET, ['--tenant', 'casa-bermejo', '--quien', 'emil'], { CONFIG_LOCAL_MD: tablaBermejo, RESETEAR_SOLO_LISTA: '1' });
+    expect(r.codigo, r.salida).toBe(0);
+    expect(r.salida).not.toMatch(/\d{8,}/);
+    expect(correr(RESET, ['--tenant', 'walisuma', '--quien', 'emil'], { CONFIG_LOCAL_MD: tablaBermejo, RESETEAR_SOLO_LISTA: '1' }).codigo).toBe(1);
+  });
+
   it('NEGANDO: sin su número en la lista, o con DOS que terminan igual, no se resetea nada', () => {
     expect(reset(`${SILVANA},${n591('70000001')}`, ['--tenant', 'walisuma', '--quien', 'andres']).codigo).toBe(1);
     expect(reset(`${ANDRES},${n591('71117339')}`, ['--tenant', 'walisuma', '--quien', 'andres']).codigo).toBe(1);

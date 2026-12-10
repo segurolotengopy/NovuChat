@@ -4,7 +4,7 @@
 #
 #   ./scripts/resetear-telefono.sh --tenant <comercio> --tel <dígitos>            # seco: solo lee y dice qué limpiaría
 #   ./scripts/resetear-telefono.sh --tenant <comercio> --tel <dígitos> --aplicar --confirmo <comercio>  # limpia, con respaldo y relectura
-#   ./scripts/resetear-telefono.sh --tenant <comercio> --quien andres|silvana [--aplicar --confirmo <comercio>]   # el número sale de la lista cerrada local
+#   ./scripts/resetear-telefono.sh --tenant <comercio> --quien andres|silvana|emil [--aplicar --confirmo <comercio>]   # el número sale de la lista cerrada local
 #
 # QUÉ HACE POR USTED (Andres, 20/11/2026: «debería ser UN solo reinicio, unificado»): arma el entorno que antes había que
 # preparar a mano y llama a `admin/scripts/plataforma/resetear-telefono-prueba.mjs`, que limpia en una pasada la sesión y los cupos del
@@ -17,6 +17,8 @@
 # Vale para CUALQUIER comercio con flujo en su ficha (no hay lista fija); los demos y NovuChat se rechazan.
 # `--quien andres|silvana` (26/11/2026) en lugar de `--tel`: el número NO se escribe ni se imprime; se toma de la lista cerrada local por su
 # TERMINACIÓN (Andres …7339, Silvana …1250; solo esas cuatro cifras viven en el script) y tiene que haber EXACTAMENTE uno en la lista.
+# `--quien emil` (09/12/2026): Emil, de Casa Bermejo (…9585). Su número está solo en la fila propia de ese comercio, así que en otro
+# comercio no se encuentra y no se resetea nada.
 # Variables opcionales: CONFIG_LOCAL_MD (otra tabla), ENV_N8N (otro .env), CLOUDSDK_CONFIG.
 # RESETEAR_SOLO_LISTA=1 solo comprueba que el teléfono esté en la lista blanca (para las pruebas).
 # =============================================================================
@@ -52,10 +54,11 @@ done
 # Los demos, el ensayo y la cuenta de NovuChat no se resetean (lo repite el .mjs; acá se corta antes de leer nada).
 [[ ! "$TENANT" =~ ^(novuchat.*|ensayo|demo(-.*)?)$ ]] || { echo "✗ --tenant: los demos y NovuChat no se resetean" >&2; exit 2; }
 case "$QUIEN" in
-  "") [[ "$TEL" =~ ^[0-9]{8,15}$ ]] || { echo "✗ --tel: solo dígitos (8 a 15), o --quien andres|silvana" >&2; exit 2; } ;;
+  "") [[ "$TEL" =~ ^[0-9]{8,15}$ ]] || { echo "✗ --tel: solo dígitos (8 a 15), o --quien andres|silvana|emil" >&2; exit 2; } ;;
   andres) FIN_QUIEN="7339" ;;
   silvana) FIN_QUIEN="1250" ;;
-  *) echo "✗ --quien: andres o silvana" >&2; exit 2 ;;
+  emil) FIN_QUIEN="9585" ;;
+  *) echo "✗ --quien: andres, silvana o emil" >&2; exit 2 ;;
 esac
 
 TABLA="${CONFIG_LOCAL_MD:-$HOME/NovuChat/CONFIGURACION.local.md}"
