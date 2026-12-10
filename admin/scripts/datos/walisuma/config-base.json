@@ -278,7 +278,8 @@
       "unaExclamacion": true,
       "sinCostoDeEnvio": true,
       "promesasEnUsted": true,
-      "unEmoji": true
+      "unEmoji": true,
+      "cobroAbierto": true
     }
   },
   "frases": {

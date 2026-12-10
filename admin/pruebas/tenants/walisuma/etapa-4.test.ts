@@ -84,8 +84,16 @@ describe('lo que subió a core ya no está en `Flujos/clientes/walisuma/src`', (
 // ------------------------------------------------------------------------------------------------ 2. los datos de las opciones son estrictos
 describe('`opcionesComunes.filtroDeRedaccion`: cada opción declarada, verdadera o falsa; nunca vuelve en silencio a la conducta común', () => {
   const opciones = (base: Record<string, string>): unknown => cargar<{ wlOpciones: (p: string) => unknown }>(['wlOpciones'], base).wlOpciones('filtroDeRedaccion');
-  it('con los datos de Walisuma: las cinco opciones, todas verdaderas', () => {
-    expect(opciones(configBaseDeLosDatos())).toEqual({ montosDelCatalogo: true, unaExclamacion: true, sinCostoDeEnvio: true, promesasEnUsted: true, unEmoji: true });
+  it('con los datos de Walisuma: las seis opciones, todas verdaderas', () => {
+    expect(opciones(configBaseDeLosDatos())).toEqual({ montosDelCatalogo: true, unaExclamacion: true, sinCostoDeEnvio: true, promesasEnUsted: true, unEmoji: true, cobroAbierto: true });
+  });
+  it('NEGADO: `cobroAbierto` encendida, el texto del modelo que habla del cobro o da algo por acreditado cae; el de venta sin cobro sale; apagada, no cae por esta opción', () => {
+    const red = (d: Record<string, string>, t: string): string => cargar<{ wlRedaccion: (t: string, c: string, v: unknown[]) => string }>(['wlRedaccion'], d).wlRedaccion(t, 'quiero un chal', VENDIBLES);
+    const encendida = configBaseDeLosDatos();
+    for (const t of ['Ya recibimos su pago.', 'Puede pagar con el QR por el monto de Bs 450.']) expect(red(encendida, t), t).toBe('');
+    expect(red(encendida, 'Sí, es nuestro chal. ¿Cuántas unidades desea?')).not.toBe('');
+    const apagada = baseCon((d) => { d['opcionesComunes'].filtroDeRedaccion.cobroAbierto = false; });
+    expect(red(apagada, 'Sí, es nuestro chal. ¿Cuántas unidades desea?')).not.toBe('');
   });
   it('NEGADO: una opción que falta, que no es verdadera o falsa o que no existe lanza un error', () => {
     expect(() => opciones(baseCon((d) => { delete d['opcionesComunes'].filtroDeRedaccion.unEmoji; }))).toThrow(/unEmoji/);

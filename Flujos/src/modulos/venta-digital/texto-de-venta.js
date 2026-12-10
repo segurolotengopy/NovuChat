@@ -166,6 +166,7 @@ function vdRedaccion(texto, textoCliente, vendibles) {
     sinCostoDeEnvio: f.sinCostoDeEnvio,
     promesasEnUsted: f.promesasEnUsted,
     maxEmojis: f.unEmoji ? 1 : null,
+    cobroAbierto: f.cobroAbierto,
   });
 }
 

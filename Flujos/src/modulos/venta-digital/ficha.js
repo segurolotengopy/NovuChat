@@ -40,7 +40,7 @@ function vdCampo(clave, sub) {
   return d[sub];
 }
 // Las opciones de cada pieza común que el flujo enciende por dato (`opcionesComunes`): cada una debe estar declarada y ser verdadera o falsa.
-const VD_OPCIONES_DE = { botonDelCatalogo: ['soloTexto', 'sinAcortar'], intencionDeCatalogo: ['estrecha'], filtroDeRedaccion: ['montosDelCatalogo', 'unaExclamacion', 'sinCostoDeEnvio', 'promesasEnUsted', 'unEmoji'] };
+const VD_OPCIONES_DE = { botonDelCatalogo: ['soloTexto', 'sinAcortar'], intencionDeCatalogo: ['estrecha'], filtroDeRedaccion: ['montosDelCatalogo', 'unaExclamacion', 'sinCostoDeEnvio', 'promesasEnUsted', 'unEmoji', 'cobroAbierto'] };
 // Las opciones de una pieza (dato `opcionesComunes`): sin ellas, o con una opción ausente o que no es booleana, error. Una opción ausente NUNCA vuelve en silencio a la conducta común.
 function vdOpciones(pieza) {
   const nombres = VD_OPCIONES_DE[pieza];
