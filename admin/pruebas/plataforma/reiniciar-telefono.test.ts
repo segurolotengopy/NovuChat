@@ -65,8 +65,9 @@ function fetchFalso(url: string | URL, init?: RequestInit): Promise<unknown> {
   const u = String(url); const metodo = init?.method ?? 'GET';
   const cab = (init?.headers ?? {}) as Record<string, string>;
   if (llaveIncorrecta || cab['X-N8N-API-KEY'] !== LLAVE) return respuesta(401, {});
-  if (!u.startsWith(BASE)) return respuesta(404, {});
-  const ruta = u.slice(BASE.length);
+  const pedida = new URL(u);
+  if (pedida.origin !== new URL(BASE).origin) return respuesta(404, {});
+  const ruta = pedida.pathname + pedida.search;
   if (ruta.startsWith('/api/v1/workflows?')) return respuesta(200, { data: [{ id: ID_FLUJO, name: flujo['name'] }, ...flujosExtra] });
   if (ruta === `/api/v1/workflows/${ID_FLUJO}`) {
     if (metodo === 'PUT') {
