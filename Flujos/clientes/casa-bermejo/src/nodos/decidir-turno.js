@@ -119,7 +119,7 @@ if (esAudio ? (texto.length <= BJ_VOZ_MAX && bjPideBaja(texto)) : (!t.seleccionI
 // 2c. LA CAMPAÑA de aires (PR-3, 03/12/2026): el anuncio (Ad ID) o el texto exacto de la campaña, que `kaEsLaCampana` compara con el texto CONFIGURADO (`campanaTexto`): la respuesta sale por CÓDIGO, sin modelo ni saludo largo. Sin catálogo, como siempre: recepción.
 if (!esAudio && !t.seleccionId && kaEsLaCampana(t.campana, base.campanaTexto)) return configLista && kaModelos(vendibles, base.campanaArea, base.campanaMarca).length > 0 ? salir({ tipo: 'campana' }) : sinConfig();
 // 2d. GRUPO DE WHATSAPP (Emil, 09/12/2026): «¿tienen grupo de WhatsApp?» lo contesta el CÓDIGO con el QR y el enlace (datos `grupoEnlace`, `grupoImagen`); sin enlace, camino normal.
-if (!t.seleccionId && /^https:\/\/chat\.whatsapp\.com\//.test(String(base.grupoEnlace || '')) && /\bgrupos?\b/.test(n) && /\b(?:whats\w*|wh?ats?ap\w*|wsp|wpp|was+ap\w*|guas+ap\w*|tienen|tiene|hay)\b/.test(n)) return salir({ tipo: 'grupo' });
+if (!t.seleccionId && /^https:\/\/chat\.whatsapp\.com\//.test(String(base.grupoEnlace || '')) && /\bgrupos?\b/.test(n) && /\b(?:whats\w*|wh?ats?ap\w*|wsp|wpp|was+ap\w*|guas+ap\w*)\b/.test(n)) return salir({ tipo: 'grupo' });
 
 // 3a. Argentina, con un pedido anotado y sin un pedido nuevo a medias: el botón «Pagar» (id `pedido:alias`, el único que vale en un toque) o el texto «pagar» pide el alias al servidor (`pedirAliasArs`). No necesita el catálogo.
 if (esAr && (ficha.aliasEstado === 'pedido' || ficha.aliasEstado === 'abierto') && ficha.carrito.length === 0 && bmPideAlias(t.seleccionId, n, ficha.aliasPedidoId !== '' && ficha.aliasMontoCent > 0, texto)) return salir({ tipo: 'alias_pedir' });

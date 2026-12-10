@@ -8,11 +8,11 @@ import type { J } from '../../lib/flujo';
 import { ANA, crear, hablar, mTexto, textos } from './mundo';
 
 const ENLACE = 'https://chat.whatsapp.com/' + 'AbCdEfGhIjKlMnOp';
-const IMAGEN = 'https://casasmartbermejo.web.app/grupo-whatsapp.png';
+const IMAGEN = 'https://storage.googleapis.com/casabermejo-prod-medios/tenants/casa-bermejo/publico/medios/_whatsapp/grupo-whatsapp.png';
 const tipoDe = (p: J): string => String(p['type']);
 
 describe('grupo de WhatsApp', () => {
-  for (const frase of ['¿Tienen grupo de WhatsApp?', 'hay grupo de wsp?', 'tienen algún grupo?']) {
+  for (const frase of ['¿Tienen grupo de WhatsApp?', 'hay grupo de wsp?', 'tienen algún grupo de whatsapp?']) {
     it(`«${frase}» → UNA imagen del QR con el enlace en el pie, sin modelo`, () => {
       let llamadas = 0;
       const m = crear({ base: { grupoEnlace: ENLACE, grupoImagen: IMAGEN }, modeloDice: (() => { llamadas++; return {} as J; }) as never });
@@ -41,8 +41,10 @@ describe('NEGADO: grupo de WhatsApp', () => {
     expect(JSON.stringify(t.mensajes.map((x) => x.payload))).not.toContain('chat.whatsapp.com');
     expect(t.mensajes.some((x) => tipoDe(x.payload) === 'image')).toBe(false);
   });
-  it('una pregunta sin «grupo» no lo manda', () => {
-    const t = hablar(crear({ base: { grupoEnlace: ENLACE, grupoImagen: IMAGEN } }), ANA, mTexto('¿Tienen WhatsApp de la tienda?'));
-    expect(JSON.stringify(t.mensajes.map((x) => x.payload))).not.toContain('chat.whatsapp.com');
-  });
+  for (const frase of ['¿Tienen WhatsApp de la tienda?', '¿Tienen grupo electrógeno?', 'hay algún grupo?']) {
+    it(`«${frase}» (sin «grupo» o sin «WhatsApp») no lo manda`, () => {
+      const t = hablar(crear({ base: { grupoEnlace: ENLACE, grupoImagen: IMAGEN } }), ANA, mTexto(frase));
+      expect(JSON.stringify(t.mensajes.map((x) => x.payload))).not.toContain('chat.whatsapp.com');
+    });
+  }
 });
