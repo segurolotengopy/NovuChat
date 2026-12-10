@@ -31,8 +31,12 @@
  *   2. ELECCIÓN, solo si hay candidatas. Las candidatas a tamaño completo, numeradas, contra la foto del cliente:
  *      `{"referencia": k, "seguridad": "alta"}` o 0 (`leerConfirmacion`). Una sola reserva de cupo por foto.
  *
- * REGISTRO. Un `logger.info` por petición que llega al cupo o más allá: tenant, desenlace, etapa y cantidad de
- * candidatas. NO REGISTRA teléfono, bytes, id del mensaje ni la salida del modelo. Sin documento o sin referencias,
+ * RESPALDO (09/12/2026). Cada llamada al modelo lleva una llamada de respaldo igual: sale en paralelo si la primera no
+ * respondió a los 5 s (etapa 1) o 4 s (etapa 2), o en el acto si la primera falló; vale la primera que responda. Plazo
+ * total 15 s + 11 s. El cupo sigue siendo uno por foto.
+ *
+ * REGISTRO. Un `logger.info` por petición que llega al cupo o más allá: tenant, desenlace, etapa, cantidad de
+ * candidatas, duración `ms` y `respaldos` (0 a 2). NO REGISTRA teléfono, bytes, id del mensaje ni la salida del modelo. Sin documento o sin referencias,
  * no llama al modelo. Las imágenes de referencia viven en Storage, cerrado a todo cliente.
  */
 import { onRequest } from 'firebase-functions/v2/https';
@@ -302,6 +306,58 @@ async function llamar(cuerpo: object, plazoMs: number): Promise<string | null> {
 }
 
 /**
+ * Plazos por etapa (ms). El servicio del modelo a ratos tarda más de 12 s (cola de latencia; medido el 09/12/2026: 5 de 13
+ * fotos cortadas, que al reintentar minutos después se reconocían), mientras que lo normal es de 2 a 3,5 s. Por eso cada
+ * etapa lanza una llamada de respaldo igual si la primera no responde a tiempo. Total en el peor caso: 15 + 11 = 26 s,
+ * dentro de los 30 s del nodo HTTP del flujo. Solo las pruebas modifican este objeto.
+ */
+export const PLAZOS = {
+  etapa1: { totalMs: 15_000, respaldoMs: 5_000 },
+  etapa2: { totalMs: 11_000, respaldoMs: 4_000 },
+};
+
+/**
+ * Llama al modelo con una llamada de respaldo. A sale de inmediato; B (la misma petición) sale si A no respondió a los
+ * `respaldoMs` o si A falló antes (`null`). Vale el primer texto no nulo; si ambas fallan o se agota `plazoTotalMs`, `null`.
+ * `respaldo` dice si B salió. No deja temporizadores vivos ni promesas sin manejar.
+ */
+async function llamarConRespaldo(
+  cuerpo: object, plazoTotalMs: number, respaldoMs: number,
+): Promise<{ texto: string | null; respaldo: boolean }> {
+  const inicio = Date.now();
+  return new Promise((resolver) => {
+    let hecho = false;
+    let respaldo = false;
+    let pendientes = 0;
+    const temporizadores: ReturnType<typeof setTimeout>[] = [];
+    const terminar = (texto: string | null): void => {
+      if (hecho) return;
+      hecho = true;
+      temporizadores.forEach(clearTimeout);
+      resolver({ texto, respaldo });
+    };
+    const lanzar = (): void => {
+      pendientes++;
+      llamar(cuerpo, Math.max(1, plazoTotalMs - (Date.now() - inicio))).catch(() => null).then((t) => {
+        pendientes--;
+        if (hecho) return;
+        if (t !== null) terminar(t);
+        else if (!respaldo) lanzarRespaldo();
+        else if (pendientes === 0) terminar(null);
+      });
+    };
+    const lanzarRespaldo = (): void => {
+      if (hecho || respaldo) return;
+      respaldo = true;
+      lanzar();
+    };
+    temporizadores.push(setTimeout(lanzarRespaldo, respaldoMs));
+    temporizadores.push(setTimeout(() => terminar(null), plazoTotalMs));
+    lanzar();
+  });
+}
+
+/**
  * Binario en el cuerpo; cabeceras `X-NovuChat-Numero`, `X-NovuChat-Telefono`, `X-NovuChat-IdMeta`,
  * `Content-Type` y `X-NovuChat-Mime` (el mime real, porque el flujo manda `application/octet-stream`,
  * ver `guardarMedio`). Solo el token.
@@ -313,7 +369,7 @@ export const compararFotoDeReferencia = onRequest(
     cors: false,
     maxInstances: 10,
     memory: '512MiB',
-    timeoutSeconds: 30,
+    timeoutSeconds: 40,
   },
   async (peticion, respuesta) => {
     if (peticion.method !== 'POST') { respuesta.status(405).send('metodo'); return; }
@@ -322,6 +378,8 @@ export const compararFotoDeReferencia = onRequest(
     if (!ruta) { respuesta.status(401).send('no autorizado'); return; }
     if (ruta.estado !== 'activo' || !ID_TENANT.test(ruta.tenantId)) { respuesta.status(409).json({ estado: ruta.estado }); return; }
 
+    const inicio = Date.now();
+    let respaldos = 0;
     const telefono = String(peticion.get('X-NovuChat-Telefono') ?? '').trim();
     if (!TELEFONO.test(telefono)) { respuesta.status(400).json({ error: 'telefono' }); return; }
 
@@ -343,7 +401,14 @@ export const compararFotoDeReferencia = onRequest(
     // Un registro por petición que llega al cupo o más allá. Sin teléfono, bytes, id del mensaje ni texto del modelo.
     const tenantId = ruta.tenantId;
     const registrar = (desenlace: Desenlace, etapa: 1 | 2, candidatas: number): void => {
-      logger.info('compararFotoDeReferencia', { tenant: tenantId, desenlace, etapa, candidatas });
+      logger.info('compararFotoDeReferencia', {
+        tenant: tenantId, desenlace, etapa, candidatas, ms: Math.round(Date.now() - inicio), respaldos,
+      });
+    };
+    const consultar = async (cuerpo: object, p: { totalMs: number; respaldoMs: number }): Promise<string | null> => {
+      const r = await llamarConRespaldo(cuerpo, p.totalMs, p.respaldoMs);
+      if (r.respaldo) respaldos++;
+      return r.texto;
     };
 
     // UNA reserva por foto, no una por etapa.
@@ -362,14 +427,14 @@ export const compararFotoDeReferencia = onRequest(
       if (r && !candidatas.some((c) => c.id === r.id)) candidatas.push(r);
     };
     if (cargadas.hojas) {
-      const texto = await llamar(armarCuerpoDeHojas(cargadas.hojas.imagenes, cargadas.hojas.casillas.length, foto), 12_000);
+      const texto = await consultar(armarCuerpoDeHojas(cargadas.hojas.imagenes, cargadas.hojas.casillas.length, foto), PLAZOS.etapa1);
       if (texto === null) { registrar('modelo', 1, 0); respuesta.status(200).json({ ok: false, motivo: 'modelo' }); return; }
       for (const n of leerCandidatas(texto, cargadas.hojas.casillas.length)) {
         const id = cargadas.hojas.casillas[n - 1];
         agregar(lista.refs.find((r) => r.id === id));
       }
     } else if (cargadas.individuales && cargadas.individuales.refs.length > 0) {
-      const texto = await llamar(armarCuerpo(cargadas.individuales.imagenes, foto), 12_000);
+      const texto = await consultar(armarCuerpo(cargadas.individuales.imagenes, foto), PLAZOS.etapa1);
       if (texto === null) { registrar('modelo', 1, 0); respuesta.status(200).json({ ok: false, motivo: 'modelo' }); return; }
       for (const n of leerCandidatas(texto, cargadas.individuales.refs.length)) agregar(cargadas.individuales.refs[n - 1]);
     } else {
@@ -397,7 +462,7 @@ export const compararFotoDeReferencia = onRequest(
       registrar('imagenes', 2, 0);
       respuesta.status(200).json({ ok: false, motivo: 'imagenes' }); return;
     }
-    const eleccion = await llamar(armarCuerpoDeConfirmacion(conImagen.map((c) => c.imagen), foto), 12_000);
+    const eleccion = await consultar(armarCuerpoDeConfirmacion(conImagen.map((c) => c.imagen), foto), PLAZOS.etapa2);
     if (eleccion === null) { registrar('modelo', 2, conImagen.length); respuesta.status(200).json({ ok: false, motivo: 'modelo' }); return; }
     const k = leerConfirmacion(eleccion, conImagen.length);
     const elegida = k === null ? undefined : conImagen[k - 1]?.ref;

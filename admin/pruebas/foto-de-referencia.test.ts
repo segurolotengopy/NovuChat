@@ -206,13 +206,14 @@ describe('compararFotoDeReferencia: lo que se niega', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
   it('el modelo con error 500: ok:false', async () => {
-    fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({}) });
+    // Con respaldo, el error debe repetirse en las dos llamadas para que falle la etapa.
+    fetchMock.mockResolvedValue({ ok: false, json: async () => ({}) });
     const r = await peticion(JPG());
     expect(r.codigo).toBe(200);
     expect(r.cuerpo).toEqual({ ok: false, motivo: 'modelo' });
   });
   it('el modelo con tiempo agotado: ok:false', async () => {
-    fetchMock.mockRejectedValueOnce(new Error('timeout'));
+    fetchMock.mockRejectedValue(new Error('timeout'));
     expect((await peticion(JPG())).cuerpo).toEqual({ ok: false, motivo: 'modelo' });
   });
   it('la etapa 2 con seguridad media: sin coincidencia', async () => {
@@ -394,15 +395,16 @@ describe('compararFotoDeReferencia: el registro', () => {
 
   it('un registro por petición, con tenant, desenlace, etapa y candidatas', async () => {
     await peticion(JPG());
-    expect(registros()).toEqual([{ tenant: T, desenlace: 'coincide', etapa: 2, candidatas: 1 }]);
+    expect(registros()).toEqual([{ tenant: T, desenlace: 'coincide', etapa: 2, candidatas: 1, ms: expect.any(Number), respaldos: 0 }]);
+    expect(Number.isInteger(registros()[0]?.['ms'])).toBe(true);
   });
   it('sin candidatas: sin_coincidencia en la etapa 1', async () => {
     fetchMock.mockResolvedValue(respuestaDelModelo('{"candidatas":[]}'));
     await peticion(JPG());
-    expect(registros()).toEqual([{ tenant: T, desenlace: 'sin_coincidencia', etapa: 1, candidatas: 0 }]);
+    expect(registros()).toEqual([{ tenant: T, desenlace: 'sin_coincidencia', etapa: 1, candidatas: 0, ms: expect.any(Number), respaldos: 0 }]);
   });
   it('modelo caído en la etapa 1, tope y sin_referencias tras el cupo', async () => {
-    fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({}) });
+    fetchMock.mockResolvedValue({ ok: false, json: async () => ({}) });
     await peticion(JPG());
     await cupoRef().set({ n: fr.TOPE_DIARIO_POR_COMERCIO });
     await peticion(JPG());
@@ -415,6 +417,110 @@ describe('compararFotoDeReferencia: el registro', () => {
     await peticion(JPG());
     const todo = JSON.stringify(info.mock.calls);
     for (const prohibido of [TEL, gm.claveDeTelefono(TEL), 'wamid.x', 'TEXTO-DEL-MODELO', JPG(64).toString('base64').slice(0, 20)]) {
+      expect(todo).not.toContain(prohibido);
+    }
+  });
+});
+
+describe('compararFotoDeReferencia: llamada de respaldo', () => {
+  const original = structuredClone(fr.PLAZOS);
+  beforeEach(() => {
+    info.mockClear();
+    // Plazos cortos para no volver lentas las pruebas; la lógica es la misma.
+    fr.PLAZOS.etapa1 = { totalMs: 700, respaldoMs: 150 };
+    fr.PLAZOS.etapa2 = { totalMs: 500, respaldoMs: 120 };
+  });
+  afterEach(() => { fr.PLAZOS.etapa1 = original.etapa1; fr.PLAZOS.etapa2 = original.etapa2; });
+
+  const colgada = () => new Promise<never>(() => { /* nunca responde */ });
+  const etapaDe = (init: { body: string }) => JSON.parse(init.body).systemInstruction.parts[0].text === fr.PROMPT_DE_CONFIRMACION ? 2 : 1;
+  const respuesta = (e: 1 | 2) => respuestaDelModelo(e === 1 ? '{"candidatas":[2]}' : '{"referencia":1,"seguridad":"alta"}');
+  /** La N-ésima llamada de cada etapa (desde 1) se comporta según `comportamiento`; las demás responden bien. */
+  const conLlamadas = (comportamiento: (e: 1 | 2, n: number) => 'colgada' | 'error' | 'bien') => {
+    const vistas = { 1: 0, 2: 0 };
+    fetchMock.mockImplementation(async (_u: string, init: { body: string }) => {
+      const e = etapaDe(init) as 1 | 2;
+      const c = comportamiento(e, ++vistas[e]);
+      if (c === 'colgada') return colgada();
+      if (c === 'error') return { ok: false, json: async () => ({}) };
+      return respuesta(e);
+    });
+  };
+  const ultimoRegistro = () => info.mock.calls.at(-1)?.[1] as Record<string, unknown>;
+
+  it('sin demora no hay respaldo: 2 llamadas en total y respaldos 0', async () => {
+    await new Promise((r) => setTimeout(r, 0));
+    const r = await peticion(JPG());
+    expect(r.cuerpo).toMatchObject({ ok: true, ref: 'individuales-tacana' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(ultimoRegistro()).toMatchObject({ respaldos: 0 });
+    // Pasado el plazo del respaldo no sale ninguna llamada tardía.
+    await new Promise((res) => setTimeout(res, 250));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+  it('etapa 1 con la primera llamada colgada: vale el respaldo', async () => {
+    conLlamadas((e, n) => (e === 1 && n === 1 ? 'colgada' : 'bien'));
+    const r = await peticion(JPG());
+    expect(r.cuerpo).toMatchObject({ ok: true, ref: 'tapiz' });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(ultimoRegistro()).toMatchObject({ desenlace: 'coincide', respaldos: 1 });
+  });
+  it('primera llamada con error inmediato: el respaldo sale sin esperar el plazo', async () => {
+    fr.PLAZOS.etapa1 = { totalMs: 60_000, respaldoMs: 60_000 };
+    fr.PLAZOS.etapa2 = { totalMs: 60_000, respaldoMs: 60_000 };
+    conLlamadas((e, n) => (e === 1 && n === 1 ? 'error' : 'bien'));
+    const t0 = Date.now();
+    const r = await peticion(JPG());
+    expect(Date.now() - t0).toBeLessThan(5_000);
+    expect(r.cuerpo).toMatchObject({ ok: true, ref: 'tapiz' });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(ultimoRegistro()).toMatchObject({ respaldos: 1 });
+  });
+  it('las dos llamadas colgadas: ok:false modelo al agotarse el plazo total', async () => {
+    conLlamadas((e) => (e === 1 ? 'colgada' : 'bien'));
+    const r = await peticion(JPG());
+    expect(r.cuerpo).toEqual({ ok: false, motivo: 'modelo' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(ultimoRegistro()).toMatchObject({ desenlace: 'modelo', etapa: 1, respaldos: 1 });
+  });
+  it('las dos llamadas en error: ok:false modelo', async () => {
+    conLlamadas((e) => (e === 1 ? 'error' : 'bien'));
+    expect((await peticion(JPG())).cuerpo).toEqual({ ok: false, motivo: 'modelo' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+  it('etapa 2 colgada con respaldo que responde: coincide', async () => {
+    conLlamadas((e, n) => (e === 2 && n === 1 ? 'colgada' : 'bien'));
+    const r = await peticion(JPG());
+    expect(r.cuerpo).toMatchObject({ ok: true, ref: 'tapiz' });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(ultimoRegistro()).toMatchObject({ desenlace: 'coincide', etapa: 2, respaldos: 1 });
+  });
+  it('etapa 2 con las dos colgadas: ok:false modelo en la etapa 2', async () => {
+    conLlamadas((e) => (e === 2 ? 'colgada' : 'bien'));
+    expect((await peticion(JPG())).cuerpo).toEqual({ ok: false, motivo: 'modelo' });
+    expect(ultimoRegistro()).toMatchObject({ desenlace: 'modelo', etapa: 2, respaldos: 1 });
+  });
+  it('un respaldo en cada etapa suma respaldos 2', async () => {
+    conLlamadas((_e, n) => (n === 1 ? 'colgada' : 'bien'));
+    expect((await peticion(JPG())).cuerpo).toMatchObject({ ok: true, ref: 'tapiz' });
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(ultimoRegistro()).toMatchObject({ respaldos: 2 });
+  });
+  it('el cupo se descuenta UNA vez aunque haya respaldos', async () => {
+    conLlamadas((_e, n) => (n === 1 ? 'colgada' : 'bien'));
+    await peticion(JPG());
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect((await cupoRef().get()).get('n')).toBe(1);
+  });
+  it('el registro trae ms entero y respaldos, y nada sensible', async () => {
+    conLlamadas((e, n) => (e === 1 && n === 1 ? 'colgada' : 'bien'));
+    await peticion(JPG());
+    const reg = ultimoRegistro();
+    expect(Number.isInteger(reg['ms'])).toBe(true);
+    expect(reg['ms'] as number).toBeGreaterThanOrEqual(0);
+    expect(Object.keys(reg).sort()).toEqual(['candidatas', 'desenlace', 'etapa', 'ms', 'respaldos', 'tenant']);
+    const todo = JSON.stringify(info.mock.calls);
+    for (const prohibido of [TEL, gm.claveDeTelefono(TEL), 'wamid.x', JPG(64).toString('base64').slice(0, 20)]) {
       expect(todo).not.toContain(prohibido);
     }
   });
