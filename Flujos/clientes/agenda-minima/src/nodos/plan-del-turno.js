@@ -112,6 +112,7 @@ if (accion === 'mover_boton') return salir('mover_elegido', { leer: leer90(), pa
 // --- El servicio recien elegido en el menu: se ofrece de una (sin preguntar el dia) -------
 if (accion === 'ofrecer') {
   en.paso = 'ofreciendo_huecos';
+  en.ofertasVistas = []; // servicio nuevo desde el menú: empieza una conversación de agenda
   return salir('ofrecer', { leer: leer14(null), params: { servicio: en.servicio, franja: 'cualquiera' } });
 }
 
@@ -270,7 +271,7 @@ const pidioAlgoNuevo = x.fechaPreferida || x.horaPreferida || x.franja !== 'cual
 if (est.paso === 'ofreciendo_huecos' && (est.ultimaOferta || []).length > 0 && !pidioAlgoNuevo && (d.rechazo === true || x.masOpciones)) {
   en.rechazos = rechazosPrevios + 1;
   if (en.rechazos >= 3) {
-    en.rechazos = 0; en.paso = 'menu'; en.huecoElegido = null; en.ultimaOferta = [];
+    en.rechazos = 0; en.paso = 'menu'; en.huecoElegido = null; en.ultimaOferta = []; en.ofertasVistas = [];
     return salir('transferir', { params: { motivo: 'el paciente rechazó tres ofertas seguidas de horarios', rechazos: true } });
   }
 }

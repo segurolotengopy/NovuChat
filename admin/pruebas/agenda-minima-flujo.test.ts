@@ -1731,6 +1731,58 @@ describe('Agenda mínima v0: el flujo, de punta a punta', () => {
       expect(t.aRecepcion).toHaveLength(1);
       expect(t.enviados[0]!.cuerpo).not.toMatch(/elegir tu turno/i);
     });
+    // Ronda 1 del PR 1282: la invitación se quita SOLO si es limpio; nunca se pierde información ni queda una frase rota.
+    it('NIEGA: «Nuestra dirección es Av. Arce 123, solo toca el botón de ubicación» no se recorta (la abreviatura «Av.» no cierra oración)', () => {
+      const m = mundo({ eventos: [] });
+      m.gemini.redactar = 'Nuestra dirección es Av. Arce 123, solo toca el botón de ubicación para ver el mapa.';
+      const t = pedir(m, { intencion: 'consultar', pregunta: '¿dónde queda?' });
+      expect(t.enviados[0]!.cuerpo).toContain('Av. Arce 123');
+      expect(t.enviados[0]!.cuerpo).not.toMatch(/Av\.$/);
+    });
+    it('NIEGA: «Puedes elegir el día que prefieras; atendemos de lunes a viernes…» conserva lo que sigue al «;»', () => {
+      const m = mundo({ eventos: [] });
+      m.gemini.redactar = 'Puedes elegir el día que prefieras; atendemos de lunes a viernes de 11:00 a 18:00.';
+      const t = pedir(m, { intencion: 'consultar', pregunta: '¿qué días atienden?' });
+      expect(t.aRecepcion).toHaveLength(0);
+      expect(t.enviados[0]!.cuerpo).toBe('Atendemos de lunes a viernes de 11:00 a 18:00.');
+    });
+    it('NIEGA: «Sí, puedes escoger el horario de la tarde: atendemos de 14:00 a 18:00.» no se vacía ni pasa con recepción', () => {
+      const m = mundo({ eventos: [] });
+      m.gemini.redactar = 'Sí, puedes escoger el horario de la tarde: atendemos de 14:00 a 18:00.';
+      const t = pedir(m, { intencion: 'consultar', pregunta: '¿atienden en la tarde?' });
+      expect(t.aRecepcion).toHaveLength(0);
+      expect(t.enviados[0]!.cuerpo).toContain('atendemos de 14:00 a 18:00');
+    });
+    it('NIEGA: una condicional («Si prefieres otra fecha, puedes elegir otro día.») no queda rota', () => {
+      const m = mundo({ eventos: [] });
+      m.gemini.redactar = 'La consulta dura 30 minutos. Si prefieres otra fecha, puedes elegir otro día.';
+      const t = pedir(m, { intencion: 'consultar', pregunta: '¿cuánto dura?' });
+      expect(t.enviados[0]!.cuerpo).not.toMatch(/Si prefieres otra fecha\.(\s|$)/);
+      expect(t.enviados[0]!.cuerpo).toContain('30 minutos');
+    });
+    it('NIEGA: «…y para la cita toca el botón Agendar.» no queda rota («y para la cita.»)', () => {
+      const m = mundo({ eventos: [] });
+      m.gemini.redactar = 'El control dura 30 minutos, y para la cita toca el botón Agendar.';
+      const t = pedir(m, { intencion: 'consultar', pregunta: '¿cuánto dura?' });
+      expect(t.enviados[0]!.cuerpo).not.toMatch(/y para la cita\.$/);
+      expect(t.enviados[0]!.cuerpo).toContain('30 minutos');
+    });
+    it('NIEGA (listas): los renglones de una lista sin viñeta conservan su salto de línea', () => {
+      // Con horas: dentro de una oferta (las horas son las de los huecos).
+      for (const lista_ of ['Tenemos estos horarios:\n11:00\n11:30\n12:00', '🕚 11:00\n🕦 11:30']) {
+        const m = mundo({ eventos: [] });
+        m.gemini.redactar = lista_;
+        const t = pedir(m, {});
+        expect(t.enviados[0]!.cuerpo).toContain(lista_);
+      }
+      // Sin horas: respuesta a una pregunta.
+      for (const lista_ of ['Dirección: Av. Arce 123\nTeléfono: 777', 'Atendemos:\nControl niño sano\nVacunas y otros']) {
+        const m = mundo({ eventos: [] });
+        m.gemini.redactar = lista_;
+        const t = pedir(m, { intencion: 'consultar', pregunta: '¿qué tienen?' });
+        expect(t.enviados[0]!.cuerpo).toBe(lista_);
+      }
+    });
     // Batería de Bellido del 10/12/2026 (turnos 302, 310 y 314): saltos de línea en medio de la frase de una oferta redactada por el modelo.
     it('NIEGA (saltos): la oferta redactada no trae saltos de línea en medio de la frase', () => {
       const m = mundo({ eventos: [] });
@@ -2363,6 +2415,31 @@ describe('Agenda mínima v0: ronda 2 de la revisora', () => {
       expect(o3).toHaveLength(3);
       for (const id of o2) expect(o1).not.toContain(id);
       for (const id of o3) { expect(o1).not.toContain(id); expect(o2).not.toContain(id); }
+    });
+    it('NIEGA (ronda 1 del PR 1282): si los días siguientes solo traen horarios ya vistos, sigue día por día y ofrece el jueves; no pasa con recepción', () => {
+      // Lunes 05/10: martes y miércoles solo tienen libre 11:00 a 12:30 (tres huecos cada uno); el jueves está libre.
+      const m = mundo({ eventos: [
+        evento('m1', MARTES, '12:30', '20:00', 'Otro'), evento('x1', MIERCOLES, '12:30', '20:00', 'Otro'),
+        evento('m0', MARTES, '00:00', '11:00', 'Otro'), evento('x0', MIERCOLES, '00:00', '11:00', 'Otro'),
+      ] });
+      const o1 = idsDe(conOferta(m));
+      const o2 = idsDe(rechazar(m, 'ninguno me sirve'));
+      const o3t = rechazar(m, 'tampoco me sirven');
+      const o3 = idsDe(o3t);
+      expect(o1.every((id) => id.includes(MARTES))).toBe(true);
+      expect(o2.every((id) => id.includes(MIERCOLES))).toBe(true);
+      expect(o3.length).toBeGreaterThan(0);
+      expect(o3.every((id) => id.includes(JUEVES))).toBe(true);
+      expect(o3t.aRecepcion).toHaveLength(0);
+    });
+    it('NIEGA (ronda 1 del PR 1282): al elegir un servicio desde el menú, las ofertas vistas de antes no se arrastran', () => {
+      const m = mundo({ eventos: [] });
+      conOferta(m);
+      rechazar(m, 'ninguno me sirve');
+      expect(((m.sd['agendaMinima'] as J)[MAMA] as J)['ofertasVistas']).toHaveLength(3);
+      m.turno(texto(MAMA, 'hola'));
+      m.turno(lista(MAMA, SERV_CNS, 'Servicio'));
+      expect(((m.sd['agendaMinima'] as J)[MAMA] as J)['ofertasVistas']).toEqual([]);
     });
     it('el tercer rechazo sigue transfiriendo (con las ofertas excluidas, igual que antes)', () => {
       const m = mundo({ eventos: [] });

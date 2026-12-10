@@ -133,18 +133,29 @@ function redaccionValida(texto, huecos, aviso) {
 //  - P1: toda palabra de `nombreNegocio` que el modelo escriba con otros acentos o mayusculas («Andrés»
 //    por «Andres») vuelve a la forma de la configuracion.
 //  - El menu ya saludo: se quitan las oraciones iniciales de saludo o presentacion («¡Hola! Soy la asistente…»).
+// Parte un texto en ORACIONES COMPLETAS; las abreviaturas de trato («Av.», «Dr.», «Nro.») no cierran oración.
+function partirOraciones(texto) {
+  const ABREV = /\b(Dr|Dra|Sr|Sra|Srta|Lic|Ing|Prof|Esp|Av|Edif|Of|No|Nro)\.$/i;
+  const oraciones = [];
+  for (const t of String(texto || '').trim().split(/(?<=[.!?…])\s+/)) {
+    if (oraciones.length && ABREV.test(oraciones[oraciones.length - 1])) oraciones[oraciones.length - 1] += ' ' + t;
+    else oraciones.push(t);
+  }
+  return oraciones;
+}
 // PÁRRAFOS LIMPIOS (10/12/2026, batería de Bellido): el modelo parte a veces una frase con un salto de línea («Puedes elegir\n entre…»,
 // «12:00\n. Solo toca…»). Un salto simple dentro de un párrafo se vuelve espacio (y no deja espacio antes de la puntuación); se conservan
-// el párrafo (línea en blanco), la viñeta, el numerado y la línea que sigue a un «:». El código lo hace, no el prompt.
+// el párrafo (línea en blanco), las listas (con o sin viñeta: la línea que empieza en mayúscula, cifra o emoji conserva su salto) y la línea tras «:». El código lo hace, no el prompt.
 function parrafosLimpios(texto) {
   const BULLET = /^\s*([•*\-–]|\d+[.)])\s/;
   return String(texto || '').replace(/\r\n?/g, '\n').split(/\n[ \t]*\n+/).map((p) => {
     const lineas = p.split('\n').map((l) => l.trim()).filter((l) => l !== '');
     let r = lineas.length ? lineas[0] : '';
     for (let i = 1; i < lineas.length; i++) {
-      if (BULLET.test(lineas[i]) || /:$/.test(r) || BULLET.test(lineas[i - 1])) r += '\n' + lineas[i];
-      else if (/^[.,;:!?)]/.test(lineas[i])) r += lineas[i];
-      else r += ' ' + lineas[i];
+      // Se une solo si la línea siguiente sigue la frase (empieza en minúscula o con puntuación); cualquier otra es un renglón de lista o dato y conserva su salto.
+      if (/^[.,;:!?)]/.test(lineas[i])) r += lineas[i];
+      else if (/^\p{Ll}/u.test(lineas[i]) && !BULLET.test(lineas[i]) && !/:$/.test(r)) r += ' ' + lineas[i];
+      else r += '\n' + lineas[i];
     }
     return r.replace(/[ \t]{2,}/g, ' ');
   }).filter((p) => p !== '').join('\n\n');
@@ -152,13 +163,7 @@ function parrafosLimpios(texto) {
 function pulirRedaccion(texto) {
   // Por ORACIONES COMPLETAS, nunca por trozos (HB1: cortar en el punto de «Dr.» dejaba «Andres Bellido y estoy aquí…»
   // al principio de la oferta). Las abreviaturas de trato no cierran oración.
-  const ABREV = /\b(Dr|Dra|Sr|Sra|Srta|Lic|Ing|Prof|Esp|Av|Edif|Of|No|Nro)\.$/i;
-  const trozos = parrafosLimpios(texto).split(/(?<=[.!?…])\s+/);
-  const oraciones = [];
-  for (const t of trozos) {
-    if (oraciones.length && ABREV.test(oraciones[oraciones.length - 1])) oraciones[oraciones.length - 1] += ' ' + t;
-    else oraciones.push(t);
-  }
+  const oraciones = partirOraciones(parrafosLimpios(texto));
   // Fuera, al principio, toda oración que solo saluda o presenta: el menú ya saludó.
   const SALUDO = /^[¡!]?\s*(hola|buen[oa]s?\s+(d[ií]as|tardes|noches)|qu[eé] tal)\b/i;
   const PRESENTA = /\b(soy|somos)\s+(la|el|una|un|tu)\s+(asistente|secretaria|recepcionista)\b|\bestoy aqu[ií] para\b|\best(oy|amos) para (ayudarte|servirte)\b/i;
@@ -179,23 +184,39 @@ function pulirRedaccion(texto) {
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
 }
 // SIN INVITAR A ELEGIR SIN HORARIOS (10/12/2026, batería de Bellido, caso 7): la respuesta a una pregunta («¿cuánto dura?») no trae horarios; si el modelo
-// la cierra invitando a elegir un turno («Puedes elegir tu turno cuando gustes»), el paciente no tiene qué elegir. El código quita esa invitación
-// (la oración entera, o la cláusula si la oración trae además la respuesta). Si no queda nada, la respuesta no sirve y se transfiere.
+// la cierra invitando a elegir un turno («Puedes elegir tu turno cuando gustes»), el paciente no tiene qué elegir. El código quita SOLO la cláusula de
+// invitación, que exige el verbo ligado a su objeto («elegir tu turno/hora/horario/día/fecha/momento»). Se quita únicamente si es limpio: (a) la invitación es
+// toda la oración, o la abre y termina en «;» o «:» (queda lo que sigue), o (b) cierra la oración tras «, » o « y » de una afirmación completa. Si quitarla
+// pudiera perder información o dejar una frase rota (condicionales, números, otra cláusula detrás), la oración queda como está: mejor la invitación que perder
+// datos o mandar a recepción. Si no queda nada (la «respuesta» era solo la invitación), la respuesta no sirve y se transfiere.
 function sinInvitacionAElegir(texto) {
-  const ELEGIR = /(?:\b(?:ya\s+)?(?:puedes|puede|podr[aá]s|podr[aá]|podemos|solo|s[oó]lo|te\s+invito\s+a)\s+)?\b(?:elegir|escoger|seleccionar|eliges|elige|escoges|escoge|selecciona|toca|tocar)\b/i;
-  const OBJETO = /\b(turno|turnos|horario|horarios|hora|horas|momento|cita|fecha|bot[oó]n|botones|d[ií]a)\b/i;
-  const LIBRE = /\bcuando\s+(gustes|quieras|prefieras|puedas)\b|\bque\s+(prefieras|gustes|mejor te quede)\b/i;
+  const VERBO = /\b(?:(?:ya\s+)?(?:puedes|puede|podr[aá]s|podemos)\s+)?(?:elegir|escoger|seleccionar|elige|escoge|selecciona)\s+(?:(?:tu|su|el|la|un|una|otro|otra|otros|otras)\s+)?(?:turno|turnos|horario|horarios|hora|horas|momento|d[ií]a|fecha)\b/i;
+  const SUBORDINADA = /^[¡¿\s]*(si|cuando|para|aunque|mientras|como|porque)\b/i;
   const salida = [];
-  for (const o of String(texto || '').trim().split(/(?<=[.!?…])\s+/)) {
-    const m = ELEGIR.exec(o);
-    const l = LIBRE.exec(o);
-    const invita = (m && OBJETO.test(o)) || (l && OBJETO.test(o));
-    if (!invita) { salida.push(o); continue; }
-    const desde = Math.min(m && OBJETO.test(o) ? m.index : o.length, l ? l.index : o.length);
-    const antes = o.slice(0, desde).replace(/[\s,;¡]+(y|e|pero|además|ademas)?\s*$/i, '').trim();
-    if (antes.replace(/[^\p{L}]/gu, '').length >= 12) salida.push(antes.replace(/[.!?…]+$/, '') + '.');
+  for (const o of partirOraciones(texto)) {
+    const m = VERBO.exec(o);
+    if (!m) { salida.push(o); continue; }
+    const pre = o.slice(0, m.index);
+    const tras = o.slice(m.index + m[0].length);
+    const corte = /[;:]/.exec(tras);
+    const cola = corte ? tras.slice(0, corte.index) : tras;
+    // La cola de la cláusula (hasta «;», «:» o el fin) no puede traer otra información.
+    if (/[,\d]|\by\b/i.test(cola.replace(/[.!?…\s\p{Extended_Pictographic}\uFE0F]+$/u, ''))) { salida.push(o); continue; }
+    if (/^[¡\s\p{Extended_Pictographic}\uFE0F]*$/u.test(pre)) {
+      if (corte) {
+        const resto = tras.slice(corte.index + 1).trim();
+        if (resto) salida.push(resto.charAt(0).toUpperCase() + resto.slice(1));
+      }
+      continue;
+    }
+    const union = /(,\s*(y\s+)?|\s+y\s+)$/i;
+    if (!corte && !SUBORDINADA.test(pre) && union.test(pre) && pre.replace(/[^\p{L}]/gu, '').length >= 12) {
+      salida.push(pre.replace(union, '').trim().replace(/[.!?…]+$/, '') + '.');
+      continue;
+    }
+    salida.push(o);
   }
-  // Un emoji suelto al final no es una respuesta.
+  // Un emoji suelto no es una respuesta.
   return salida.join(' ').replace(/^[\s\p{Extended_Pictographic}\uFE0F]+$/u, '').trim();
 }
 // El menú de cuatro filas, con el cuerpo que se le pase (el saludo, una respuesta más «¿En qué más te ayudo?»,
@@ -706,9 +727,10 @@ if (estado && cnClaveValida(t.from) && plan !== 'nada') {
   const e = Object.assign(cnEstadoBase(), estado, { ultimoMensajeMs: ahora });
   e.pacientes = (e.pacientes || []).slice(0, 2).map((n) => String(n).slice(0, 80));
   e.ultimaOferta = (e.ultimaOferta || []).slice(0, 10);
+  e.ofertasVistas = (Array.isArray(e.ofertasVistas) ? e.ofertasVistas : []).map((x) => String(x).slice(0, 40)).slice(-30);
   e.primerTexto = String(e.primerTexto || '').slice(0, 300);
   e.moverTitulo = String(e.moverTitulo || '').slice(0, 120);
-  if (ofertaNoMostrada) { e.paso = 'menu'; e.ultimaOferta = []; e.huecoElegido = null; }
+  if (ofertaNoMostrada) { e.paso = 'menu'; e.ultimaOferta = []; e.ofertasVistas = []; e.huecoElegido = null; }
   estadoDespues = e;
   let sd = null;
   try { sd = $getWorkflowStaticData('global'); } catch (err) { sd = null; }
