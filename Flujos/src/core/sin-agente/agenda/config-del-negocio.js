@@ -88,7 +88,9 @@ const CAMPOS_BASE = ['nombreNegocio','descripcion','direccion','direccionMaps','
   'estiloEmojis','nivelEmojis','datosQueNoTenemos','prefijosPermitidos','palabrasClaveRecepcion','palabrasClaveDoctor',
   'palabrasClaveEmergencia','palabrasClaveClinicas','horarioAtencion','respuestaServicios','respuestaCosto',
   // La plantilla de aviso a recepcion (core `apPlantillaAviso`): solo se usa con estado APPROVED; vacias, el aviso sale como siempre.
-  'plantillaAvisoRecepcion','plantillaAvisoRecepcionEstado','plantillaAvisoRecepcionIdioma'];
+  'plantillaAvisoRecepcion','plantillaAvisoRecepcionEstado','plantillaAvisoRecepcionIdioma',
+  // Negativa sin respaldo (10/12/2026): `si` enciende la pieza comun; temas y respaldos son listas «a|b|c» de este negocio.
+  'negativaSinRespaldo','negativaSinRespaldoTemas','negativaSinRespaldoRespaldos'];
 const deBase = {};
 for (const k of CAMPOS_BASE) {
   const v = typeof base[k] === 'string' ? base[k].trim() : '';
