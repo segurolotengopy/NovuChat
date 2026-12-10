@@ -1338,6 +1338,15 @@ describe('los datos de NovuChat (admin/scripts/datos/chat-novuchat/)', () => {
     for (const x of r) { expect(x['titulo'].length).toBeLessThanOrEqual(24); expect(x['descripcion'].length).toBeGreaterThan(0); expect(x['descripcion'].length).toBeLessThanOrEqual(72); }
     expect(NOVUCHAT['modelo']).toBe('gemini-3.5-flash-lite');
   });
+  it('negativaSinRespaldo (opcional): `construir.mjs` rechaza una expresión inválida, una lista vacía o con vacíos, y lo que no es { temas, respaldos } (10/12/2026)', () => {
+    invalido((d) => { d['datos']['negativaSinRespaldo'] = { temas: ['('], respaldos: ['\\bcoexist\\w*'] }; }, /negativaSinRespaldo\.temas\[0\]/);
+    invalido((d) => { d['datos']['negativaSinRespaldo'] = { temas: ['\\bx\\b'], respaldos: [''] }; }, /negativaSinRespaldo\.respaldos\[0\]/);
+    invalido((d) => { d['datos']['negativaSinRespaldo'] = { temas: [], respaldos: ['x'] }; }, /negativaSinRespaldo\.temas/);
+    invalido((d) => { d['datos']['negativaSinRespaldo'] = []; }, /negativaSinRespaldo/);
+    const sin = clonar(CONSTRUIR.cargarDatos('novuchat.json'));
+    delete sin['datos']['negativaSinRespaldo'];
+    expect(() => CONSTRUIR.validarDatos(sin, 'novuchat.json')).not.toThrow();
+  });
   it('los cierres exactos del documento y de la decisión D2', () => {
     expect(NOVUCHAT['cierres'].rubro).toBe(CIERRE_RUBRO_EXACTO);
     expect(NOVUCHAT['cierres'].precios).toBe(CIERRE_PRECIOS);
@@ -1709,6 +1718,7 @@ describe('construir.mjs: lo versionado coincide con lo que se arma, y no escribe
     cpSync(join(aqui, '../../Flujos/src/core/texto/filtro-redaccion.js'), join(dir, 'flujos', 'src', 'core', 'texto', 'filtro-redaccion.js'));
     cpSync(join(aqui, '../../Flujos/src/core/texto/identidad.js'), join(dir, 'flujos', 'src', 'core', 'texto', 'identidad.js'));
     cpSync(join(aqui, '../../Flujos/src/core/texto/parrafos.js'), join(dir, 'flujos', 'src', 'core', 'texto', 'parrafos.js'));
+    cpSync(join(aqui, '../../Flujos/src/core/texto/negativa-sin-respaldo.js'), join(dir, 'flujos', 'src', 'core', 'texto', 'negativa-sin-respaldo.js'));
     mkdirSync(join(dir, 'flujos', 'src', 'core', 'conversacion'), { recursive: true });
     cpSync(join(aqui, '../../Flujos/src/core/conversacion/baja.js'), join(dir, 'flujos', 'src', 'core', 'conversacion', 'baja.js'));
     // El módulo crm (se INCLUYE, no se copia al flujo) y su adaptador de captación.
@@ -1787,10 +1797,11 @@ describe('lo común se incluye desde su fuente, byte a byte', () => {
       if (m[1]!.includes('+baja')) { expect(js, `«${n.name}» no trae core/conversacion/baja.js tal cual`).toContain(BAJA.trimEnd()); revisados++; }
       if (m[1]!.includes('+identidad')) { expect(js, `«${n.name}» no trae core/texto/identidad.js tal cual`).toContain(IDENTIDAD.trimEnd()); revisados++; }
       if (m[1]!.includes('+parrafos')) { expect(js, `«${n.name}» no trae core/texto/parrafos.js tal cual`).toContain(readFileSync(join(aqui, '../../Flujos/src/core/texto/parrafos.js'), 'utf8').trimEnd()); revisados++; }
+      if (m[1]!.includes('+negativa')) { expect(js, `«${n.name}» no trae core/texto/negativa-sin-respaldo.js tal cual`).toContain(readFileSync(join(aqui, '../../Flujos/src/core/texto/negativa-sin-respaldo.js'), 'utf8').trimEnd()); revisados++; }
       if (m[1]!.includes('+tipeo')) { expect(js, `«${n.name}» no trae core/texto/tipeo.js tal cual`).toContain(TIPEO.trimEnd()); revisados++; }
     }
     expect(revisados).toBeGreaterThanOrEqual(3);
-    expect(marca('Armar mensajes')).toBe('@@todo+mensajes+filtro+tipeo+sesion+baja+identidad+parrafos:nodos/armar-mensajes.js');
+    expect(marca('Armar mensajes')).toBe('@@todo+mensajes+filtro+tipeo+sesion+baja+identidad+parrafos+negativa:nodos/armar-mensajes.js');
     expect(marca('Armar turno')).toBe('@@todo+tipeo+sesion+baja:nodos/armar-turno.js');
   });
   it('la cadena de envío (enviar, respaldo en texto, reporte saliente) es la de `comun-sin-agente/src/envio.mjs`, injertada sin cambios', async () => {

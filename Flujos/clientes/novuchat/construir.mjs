@@ -59,6 +59,8 @@ export const CONFIG_BASE = {
     identidad: ['../../src/core/texto/identidad.js'],
     // Los PÁRRAFOS (Estándar 3.1, pieza común `parrafos.js`: `ctParrafos`, una idea por párrafo, máximo 2 oraciones, separados por línea en blanco): se INCLUYE byte a byte; la aplica «Armar mensajes» al texto de todo mensaje al cliente.
     parrafos: ['../../src/core/texto/parrafos.js'],
+    // La NEGATIVA SIN RESPALDO (pieza común `negativa-sin-respaldo.js`, 10/12/2026): se INCLUYE byte a byte; la aplica «Armar mensajes» a la respuesta libre del modelo, con el dato opcional `datos.negativaSinRespaldo`.
+    negativa: ['../../src/core/texto/negativa-sin-respaldo.js'],
     // El estado de la conversación en el servidor es un MÓDULO COMÚN (PR-4a0): se INCLUYE, no se copia. Sus parámetros (`SS_CONFIG`) los declara `src/nodos/_registro.js`.
     sesion: ['../../src/core/sin-agente/sesion.js'],
     // B4 (08/12/2026): tres nodos son VARIANTES DECLARADAS o piezas de core, INCLUIDAS tal cual con `@@<modo><+paquetes>><paquete>` (el nodo armado TERMINA en el archivo de core; lo reconoce M4):
@@ -456,6 +458,16 @@ export function validarDatos(datos, archivo) {
         const hallados = (typeof sw === 'string' ? fr.replace('{sitio}', sw) : fr).match(new RegExp(ENLACE.source, 'gi')) || [];
         if (hallados.length !== 1 || hallados[0].replace(/[.,;!?]+$/, '') !== sw) e('datos.textos.sitioFrase', 'con el dominio puesto, la frase tiene que contener UN solo enlace y ser exactamente sitioWeb');
       }
+    }
+  }
+
+  // --- la negativa sin respaldo (opcional): `{ temas, respaldos }`, listas de expresiones no vacías y compilables
+  if (k.negativaSinRespaldo !== undefined) {
+    const ns = k.negativaSinRespaldo;
+    if (ns === null || typeof ns !== 'object' || Array.isArray(ns)) e('datos.negativaSinRespaldo', 'tiene que ser { temas, respaldos }');
+    else for (const c of ['temas', 'respaldos']) {
+      if (!Array.isArray(ns[c]) || ns[c].length < 1) { e(`datos.negativaSinRespaldo.${c}`, 'tiene que ser una lista de expresiones'); continue; }
+      ns[c].forEach((x, i) => { try { if (typeof x !== 'string' || x.trim() === '') throw new Error('vacía'); new RegExp(x); } catch { e(`datos.negativaSinRespaldo.${c}[${i}]`, 'tiene que ser una expresión regular válida y no vacía'); } });
     }
   }
 

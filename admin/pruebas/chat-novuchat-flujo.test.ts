@@ -5015,3 +5015,58 @@ describe('Estándar 3.1: todo texto al cliente sale en párrafos (UN mensaje, 0 
     for (const f of filasDe(t.aMi[0]!)) expect(`${String(f['title'])}${String(f['description'])}`).not.toContain('\n');
   });
 });
+
+/**
+ * Negativa sin respaldo (10/12/2026): lo que el modelo NIEGA y ningún dato respalda pasa con el equipo (ruta `equipo`: aviso y botón), sin marcar `pidioEquipo`. Lo dicho con respaldo («app del celular»)
+ * y el `origen` `respaldo` no se evalúan; un turno sin negativa no cambia. El dato vive en `datos.negativaSinRespaldo` de `admin/scripts/datos/chat-novuchat/novuchat.json`.
+ * (Los textos del modelo tienen 25 palabras o más y pasan la validación del chat: una negación que la validación ya rechaza no llega a esta regla.)
+ */
+describe('negativa sin respaldo en el chat de NovuChat', () => {
+  const CIERRE = '¿Qué parte de tu negocio te gustaría automatizar primero? 😊';
+  const NIEGA = `Por ahora no ofrecemos capacitaciones presenciales para tu equipo, aunque tu panel es muy sencillo de usar y lo puedes manejar tú mismo desde tu celular todos los días. ${CIERRE}`;
+  const RESPALDADA = `Hoy no tenemos la app del celular, pero tu consola funciona desde cualquier navegador y te deja ver todas las conversaciones de tus clientes cuando quieras. ${CIERRE}`;
+  const AFIRMA = `Tu consola funciona desde cualquier navegador y te deja ver todas las conversaciones de tus clientes, además de ajustar tu asistente cuando quieras sin depender de nadie. ${CIERRE}`;
+  const DICE_EL_CLIENTE = 'Uff sí, todo el día estoy pegada al celular y a veces me dejan plantada.';
+  const turnoConModelo = (modelo: Modelo): { w: W; t: T } => {
+    const w = crear();
+    const j = jugar(w, MAMA);
+    j.texto('Hola, me das información.');
+    w.modelo.con = 'ERROR';
+    j.lista('rubro:belleza');
+    w.modelo.con = modelo;
+    return { w, t: j.texto(DICE_EL_CLIENTE) };
+  };
+  it('el dato está en novuchat.json y el JSON armado trae la pieza y la condiciona al dato', () => {
+    expect((NOVUCHAT['negativaSinRespaldo'] as J)['temas'].length).toBeGreaterThan(5);
+    const armar = PRODUCCION.nodes.find((n) => n.name === 'Armar mensajes')!.parameters['jsCode'] as string;
+    expect(armar).toContain('function ctNegativaSinRespaldo');
+    expect(armar).toMatch(/ns && negadoSinRespaldo\(\)/);
+    expect(PRODUCCION.nodes.find((n) => n.name === 'Replanificar mensajes')!.parameters['jsCode'] as string).toContain('function ctNegativaSinRespaldo');
+  });
+  it('una negación sin respaldo va a la ruta `equipo`: texto del código, botón al equipo, aviso a recepción y `pidioEquipo` sigue en falso', () => {
+    const { w, t } = turnoConModelo(dice(NIEGA));
+    expect(t.aMi).toHaveLength(1);
+    expect(t.aMi[0]!.cuerpo).not.toMatch(/capacitaci/i);
+    expect(urlDe(t.aMi[0]!)).toContain(`wa.me/${REC}`);
+    expect(t.plantillas).toHaveLength(1);
+    expect(fichaDe(w, MAMA)!.hechos['pidioEquipo']).toBe(false);
+  });
+  it('NIEGA: lo respaldado por un dato («app del celular») no deriva: sale el texto del modelo', () => {
+    const { t } = turnoConModelo(dice(RESPALDADA));
+    expect(t.aMi[0]!.cuerpo).toMatch(/app del celular/i);
+    expect(t.plantillas).toHaveLength(0);
+  });
+  it('NIEGA: un turno sin negativa no cambia', () => {
+    const { t } = turnoConModelo(dice(AFIRMA));
+    expect(t.aMi[0]!.cuerpo).toMatch(/desde cualquier navegador/);
+    expect(t.plantillas).toHaveLength(0);
+  });
+  it('NIEGA: el `origen` `respaldo` no se evalúa (modelo caído: sale el texto del dato, sin aviso de más)', () => {
+    const { t } = turnoConModelo('ERROR');
+    expect(t.plantillas).toHaveLength(0);
+  });
+  it('NIEGA: sin el dato, el flujo no corre la función (se condiciona a `datos.negativaSinRespaldo`)', () => {
+    const armar = PRODUCCION.nodes.find((n) => n.name === 'Armar mensajes')!.parameters['jsCode'] as string;
+    expect(armar).toContain("const ns = chDatos(cfg).negativaSinRespaldo;");
+  });
+});
