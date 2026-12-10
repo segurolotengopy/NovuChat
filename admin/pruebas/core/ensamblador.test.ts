@@ -192,7 +192,9 @@ describe('3. `extraer` seguido de `ensamblar` es la identidad', () => {
     // Los helpers de un nodo armado con varios módulos (p. ej. `anuncio-por-titular.js`) son compartidos y `extraer`
     // los exige presentes: se devuelven; el módulo propio del nodo es el que `extraer` tiene que recrear.
     const m = leerManifiesto(archivo) as { codigo?: Record<string, string | string[] | { archivo: string }> };
-    for (const v of Object.values(m.codigo ?? {})) {
+    for (const v0 of Object.values(m.codigo ?? {})) {
+      // (también el módulo con `{ archivo: [...] }`, como «Procesar respuesta» del Demo B: parrafos + negativa-sin-respaldo + el propio)
+      const v = typeof v0 === 'object' && v0 !== null && !Array.isArray(v0) ? (v0 as { archivo: string | string[] }).archivo : v0;
       if (!Array.isArray(v)) continue;
       for (const h of v.slice(0, -1)) {
         mkdirSync(dirname(join(carpetas(dir).src, h)), { recursive: true });
