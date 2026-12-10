@@ -112,6 +112,7 @@ if (accion === 'mover_boton') return salir('mover_elegido', { leer: leer90(), pa
 // --- El servicio recien elegido en el menu: se ofrece de una (sin preguntar el dia) -------
 if (accion === 'ofrecer') {
   en.paso = 'ofreciendo_huecos';
+  en.ofertasVistas = []; // servicio nuevo desde el menú: empieza una conversación de agenda
   return salir('ofrecer', { leer: leer14(null), params: { servicio: en.servicio, franja: 'cualquiera' } });
 }
 
@@ -270,7 +271,7 @@ const pidioAlgoNuevo = x.fechaPreferida || x.horaPreferida || x.franja !== 'cual
 if (est.paso === 'ofreciendo_huecos' && (est.ultimaOferta || []).length > 0 && !pidioAlgoNuevo && (d.rechazo === true || x.masOpciones)) {
   en.rechazos = rechazosPrevios + 1;
   if (en.rechazos >= 3) {
-    en.rechazos = 0; en.paso = 'menu'; en.huecoElegido = null; en.ultimaOferta = [];
+    en.rechazos = 0; en.paso = 'menu'; en.huecoElegido = null; en.ultimaOferta = []; en.ofertasVistas = [];
     return salir('transferir', { params: { motivo: 'el paciente rechazó tres ofertas seguidas de horarios', rechazos: true } });
   }
 }
@@ -300,7 +301,14 @@ if (fechaPref) en.ultimaFechaPedida = fechaPref;
 en.servicio = srv;
 en.paso = 'ofreciendo_huecos';
 const sinPreferencias = !fechaPref && !x.horaPreferida && x.franja === 'cualquiera' && !x.pidioHoy;
-const excluir = est.paso === 'ofreciendo_huecos' && (x.masOpciones || sinPreferencias) ? (est.ultimaOferta || []) : [];
+// OFERTAS YA VISTAS (10/12/2026, batería de Bellido, caso 10): «otra hora» excluía solo la última oferta, así que el segundo rechazo volvía a ofrecer los
+// horarios del primero. El estado lleva `ofertasVistas` (todas las ofertas de esta conversación de agenda, tope 30) y «otra hora» las excluye TODAS;
+// si ya no queda ninguna distinta, `armarOferta` sigue al día siguiente y, sin nada, transfiere. Fuera de `ofreciendo_huecos` la lista empieza vacía.
+const enOferta = est.paso === 'ofreciendo_huecos';
+const vistas = [];
+(enOferta ? (Array.isArray(est.ofertasVistas) ? est.ofertasVistas : []).concat(est.ultimaOferta || []) : []).forEach((iso) => { if (typeof iso === 'string' && vistas.indexOf(iso) < 0) vistas.push(iso); });
+en.ofertasVistas = vistas.slice(-30);
+const excluir = enOferta && (x.masOpciones || sinPreferencias) ? en.ofertasVistas : [];
 return salir('ofrecer', {
   leer: leer14(fechaPref),
   params: {
