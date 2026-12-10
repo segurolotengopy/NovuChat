@@ -22,6 +22,7 @@
     "Procesar respuesta": {
       "archivo": [
         "core/texto/parrafos.js",
+        "core/texto/negativa-sin-respaldo.js",
         "core/venta/procesar-respuesta.js"
       ],
       "saltoFinal": true

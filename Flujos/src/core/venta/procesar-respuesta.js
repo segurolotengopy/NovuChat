@@ -420,6 +420,40 @@ for (let i = 0; i < $input.all().length; i++) {
     avisos.push('venta_apagada_transferida');
   }
 
+  // --- NEGATIVA SIN RESPALDO (Andres, 08/12/2026; en venta desde el 10/12/2026) ---
+  // Las consultas se responden en afirmativo y lo que no se sabe se pasa con una persona: si el texto del modelo NIEGA un servicio que ningun dato del
+  // comercio respalda («no hacemos reservas», «por el momento no hay cupos»), la oracion se quita y el turno deriva (aviso al dueno + boton, el aviso
+  // una vez por telefono y ventana de 24 h). Va por DATO: `negativaSinRespaldo` de «Config base» (objeto o texto JSON `{ temas: [...], respaldos: [...] }`,
+  // listas de expresiones sobre texto sin tildes ni mayusculas). Sin el dato no corre y el flujo queda como estaba; con un dato invalido tampoco corre
+  // y queda el aviso `negativa_dato_invalido`. La regla vieja NIEGA_SERVICIO sigue. La pieza es core/texto/negativa-sin-respaldo.js.
+  if (ent.negativaSinRespaldo !== undefined && ent.negativaSinRespaldo !== null && String(ent.negativaSinRespaldo).trim() !== '') {
+    let datoNeg = null;
+    try {
+      const crudo = typeof ent.negativaSinRespaldo === 'string' ? JSON.parse(ent.negativaSinRespaldo) : ent.negativaSinRespaldo;
+      const lista = (v) => Array.isArray(v) && v.every((x) => typeof x === 'string' && x.trim() !== '');
+      if (crudo !== null && typeof crudo === 'object' && !Array.isArray(crudo) && lista(crudo.temas ?? []) && lista(crudo.respaldos ?? [])) {
+        const unir = (v) => (v && v.length > 0 ? new RegExp(v.map((x) => '(?:' + x + ')').join('|')) : null);
+        datoNeg = { temas: unir(crudo.temas), respaldos: unir(crudo.respaldos) };
+      }
+    } catch (e) { datoNeg = null; }
+    if (datoNeg === null) avisos.push('negativa_dato_invalido');
+    else if (!fallo && texto && !pedirCatalogo && numeroDuenoLimpio !== '') {
+      const normNeg = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const neg = ctNegativaSinRespaldo(texto, {
+        norm: normNeg,
+        oraciones: (t) => t.split(/(?<=[.!?…])\s+/).filter((o) => o.trim() !== ''),
+        respaldos: datoNeg.respaldos,
+        temas: datoNeg.temas,
+        consulta: String(ent.userInput ?? ''),
+      });
+      if (neg.hay) {
+        texto = neg.resto;
+        transferir = true;
+        avisos.push('negativa_sin_respaldo');
+      }
+    }
+  }
+
   // UNA RESPUESTA QUE ES SOLO UNA MARCA NO ESTA VACIA (politica del
   // 21/09/2026). Si el modelo escribio unicamente [ENVIAR_CATALOGO], lo que
   // quiso decir es «mira el catalogo»: el mensaje se arma igual en «Enlace del
