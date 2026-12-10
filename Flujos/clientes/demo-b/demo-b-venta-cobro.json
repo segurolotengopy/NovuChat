@@ -403,7 +403,7 @@
               "id": "b34",
               "name": "negativaSinRespaldo",
               "type": "string",
-              "value": "{\"temas\":[\"\\\\breservas?\\\\b\",\"\\\\breservamos\\\\b\",\"\\\\bmesas?\\\\b\",\"\\\\beventos?\\\\b\",\"\\\\bcatering\\\\b\",\"\\\\bfactura\\\\w*\",\"\\\\btarjetas?\\\\b\",\"\\\\befectivo\\\\b\",\"\\\\bpromocion\\\\w*\",\"\\\\bdescuentos?\\\\b\",\"\\\\bpara llevar\\\\b\",\"\\\\brecojo\\\\b\",\"\\\\bservicios?\\\\b\"],\"respaldos\":[\"agotad\\\\w*\",\"\\\\bexistencias?\\\\b\",\"\\\\bstock\\\\b\",\"\\\\bdomingos?\\\\b\",\"\\\\bhorario\\\\b\",\"\\\\bcerrad[oa]s?\\\\b\"]}"
+              "value": "{\"temas\":[\"\\\\breservas?\\\\b\",\"\\\\breservamos\\\\b\",\"\\\\bmesas?\\\\b\",\"\\\\beventos?\\\\b\",\"\\\\bcatering\\\\b\",\"\\\\bfactura\\\\w*\",\"\\\\bpromocion\\\\w*\",\"\\\\bdescuentos?\\\\b\",\"\\\\bpara llevar\\\\b\",\"\\\\brecojo\\\\b\",\"\\\\bservicios?\\\\b\"],\"respaldos\":[\"agotad\\\\w*\",\"\\\\bexistencias?\\\\b\",\"\\\\bstock\\\\b\",\"\\\\bdomingos?\\\\b\",\"\\\\bhorario\\\\b\",\"\\\\bcerrad[oa]s?\\\\b\",\"\\\\bqr\\\\b\"]}"
             }
           ]
         },

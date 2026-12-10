@@ -13,7 +13,7 @@ estado `mudado`. Una mudanza **nunca publica**: mueve la carpeta con `git mv` y 
 | demo-a-agendamiento.json | clientes/demo-a | demo | ensamblador | ninguno | Rearquitectura | mudado | 608841d9-7e0066a1-f9a21ec9-ac2a3809-fa05b41d-5d5c3c5a-98d270a6-2f912f76 |
 | ceami-demo.json | clientes/ceami-demo | demo | ensamblador | ninguno (generado desde el lienzo del Demo B, B3a) | por asignar (Principal) | pendiente | 69426776-78947f63-d2da5cb4-e7acff83-3f25e1d4-e636dc70-32b6be30-ba39af33 |
 | demo-a-recordatorios.json | . | demo | ensamblador | M1 | por asignar (Principal) | pendiente | 7d06ea44-1c362f84-bae2afe3-e7a2a521-b2c865cc-a3736245-ae83472d-22988404 |
-| demo-b-venta-cobro.json | clientes/demo-b | demo | ensamblador | ninguno | Rearquitectura | mudado | ed90918f-198667ae-761c3989-4a7dc9e2-8f9c8129-95cf6750-2aa6eed5-ec5008f1 |
+| demo-b-venta-cobro.json | clientes/demo-b | demo | ensamblador | ninguno | Rearquitectura | mudado | 16256d46-a8de3609-f939722d-66fc9d7b-a2f22cfe-422a1591-52ca6300-c4958a7b |
 | error-envio-incierto.json | . | barrido | ensamblador | M1 | por asignar (Principal) | pendiente | 2ff4b291-ed46e596-13a95489-8cccdf57-adc9df5b-079cd030-7eb163fa-0c73fe27 |
 | novuchat-onboarding.json | . | congelado | ensamblador | M1 M6 M7 | por asignar (Principal) | pendiente | e3268f2b-da2699b4-4970bbc1-4a1bfcc2-62ca42f9-54a99880-b71719df-e17f4593 |
 | salida-de-persona.json | . | barrido | ensamblador | M1 M7 | por asignar (Principal) | pendiente | b4b45eef-f326ed2f-189066a8-bce521b9-4915b95c-6e460b9a-62418d24-0f7ecafc |
@@ -21,7 +21,7 @@ estado `mudado`. Una mudanza **nunca publica**: mueve la carpeta con `git mv` y 
 | vigilancia-numero-demos.json | . | barrido | ensamblador | M1 | por asignar (Principal) | pendiente | 61960cd3-54681464-e3f0231d-d5500e9a-4958ae84-8038d63c-81b5ed09-6f51c6e4 |
 | qtaco-redireccion.qtaco.json | clientes/qtaco-redireccion | vivo | construir.mjs | M4 (excepción declarada) | Rearquitectura | mudado | fc15d011-187bf6ca-061f3cf1-bff34e5e-bc264f32-1386e9c9-a727f0d8-71cae22d |
 | qtaco-redireccion.qtaco-ruta-nueva.json | clientes/qtaco-redireccion | sin publicar | construir.mjs | M4 (excepción declarada) | Rearquitectura | mudado | f3765615-bf165adb-f4a40bf9-dd4a6f3b-e95d6594-45ddfb9d-7aad41ae-9699709a |
-| agenda-minima.v0.json | clientes/agenda-minima | vivo | construir.mjs | ninguno (M4 por variantes declaradas de esqueleto, B4) | Rearquitectura | mudado | 0f51b17b-5dba1ade-51853f77-846c0dad-8da413c5-7010c451-156d10ff-97447408 |
+| agenda-minima.v0.json | clientes/agenda-minima | vivo | construir.mjs | ninguno (M4 por variantes declaradas de esqueleto, B4) | Rearquitectura | mudado | c6f866e0-293f2e4c-04f6bcd3-27d561b6-f2ffb5c0-5243472d-9ebd79d6-d6027243 |
 | captacion-minima.novuchat.json | experimental/captacion-minima | congelado | construir.mjs | M1 M4 M5 M6 | por asignar (Principal) | pendiente | 19858c0a-750c8181-c4b7dd1d-1f8c84a0-1eb1993e-c9d491c3-555f166b-a7c44c80 |
 | casa-bermejo.json | clientes/casa-bermejo | sin publicar | construir.mjs | M4 M5 (excepción declarada) | por asignar (Principal) | mudado | 807466f0-e8a6c3e7-b5bc4195-fd8b7b93-ce08de41-1b9f5f36-8e40bc29-283f54cb |
 | chat-novuchat.novuchat.json | clientes/novuchat | vivo | construir.mjs | M6 (excepción declarada: medios); M4 por variantes declaradas de esqueleto (B4) | Rearquitectura | mudado | cfdfc830-82c07a07-38f9428b-d675b7cd-3cec6645-9d2a701f-bf92f0a0-ee51cfed |

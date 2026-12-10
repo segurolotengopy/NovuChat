@@ -478,7 +478,7 @@ switch (plan) {
     }
     if (valida && niegaSinRespaldo(redactado)) {
       if (plan === 'ofrecer') ofertaNoMostrada = true;
-      transferir('el asistente iba a negar algo que no está en sus datos; el paciente escribió: «' + cnRecorte(base.texto || t.texto || '', 200) + '»', agmT('Ese detalle te lo confirma recepción con gusto. Escríbele directo tocando el botón.'));
+      transferir('el asistente iba a negar algo que no está en sus datos; el paciente escribió: «' + cnRecorte(base.texto || t.texto || '', 200) + '»', agmT('Recepción confirma ese detalle con gusto. Escríbele directo tocando el botón.'));
       break;
     }
     // Promesa sin respaldo: la redaccion manda a recepcion y saldria sin el boton. Se cumple (aviso + boton); solo se evalua si ese texto de verdad sale (23/10).

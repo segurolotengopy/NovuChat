@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { RAIZ_REPO } from './fuente-vm';
+import { configBase, leerFlujo } from '../lib/flujo';
 
 type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const leer = (r: string): string => readFileSync(join(RAIZ_REPO, r), 'utf8');
@@ -120,4 +121,19 @@ describe('negativa sin respaldo en venta · NEGADO (no deriva)', () => {
       expect(r['avisos']).not.toContain('negativa_sin_respaldo');
     });
   }
+});
+
+describe('negativa sin respaldo en venta · el dato del Demo B (lienzo versionado)', () => {
+  const DATO_B = configBase(leerFlujo('clientes/demo-b/demo-b-venta-cobro.json'))['negativaSinRespaldo'];
+  it('el dato es válido y deriva «No hacemos reservas de mesas.»', () => {
+    expect(typeof DATO_B).toBe('string');
+    const r = procesar('No hacemos reservas de mesas.', { negativaSinRespaldo: DATO_B });
+    expect(r['transferir']).toBe(true);
+    expect(r['avisos']).toContain('negativa_sin_respaldo');
+  });
+  it('NIEGA: «No tenemos pago con tarjeta…» no deriva (el flujo sabe sus medios de pago: solo QR)', () => {
+    const r = procesar('No tenemos pago con tarjeta: el cobro es por QR. ¿Confirmas el pedido?', { negativaSinRespaldo: DATO_B });
+    expect(r['transferir']).toBe(false);
+    expect(r['avisos']).not.toContain('negativa_sin_respaldo');
+  });
 });
