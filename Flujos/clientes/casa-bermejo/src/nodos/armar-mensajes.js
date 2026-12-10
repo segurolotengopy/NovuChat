@@ -222,6 +222,11 @@ if (puerta.ruta === 'sigue') {
     msgs = conBotonAparte(cmMensaje('cliente', cmBotones(cuerpoK.slice(0, 1024), botonK), cuerpoK, cuerpoK, { tipoReporte: 'interactive', conBoton: true }), 0);
     nuevos.catalogoOfrecido = enlaceCat !== '' ? true : fichaAntes.catalogoOfrecido;
     recordar(c.plan.textoCliente, '(el sistema mostró la campaña de aires)');
+  } else if (tipoDePlan === 'grupo') {
+    // El grupo de WhatsApp (Emil, 09/12/2026): UN mensaje, la imagen del QR con el enlace en el pie (o solo el texto si no hay imagen). 0 mensajes agregados: reemplaza la respuesta.
+    const cuerpoG = conSaludo((usted ? 'Sí, tenemos grupo de WhatsApp. Únase con este enlace o escaneando el QR: ' : 'Sí, tenemos grupo de WhatsApp. Únete con este enlace o escaneando el QR: ') + base.grupoEnlace);
+    msgs = [/^https:\/\//.test(String(base.grupoImagen || '')) ? cmMensaje('cliente', Object.assign(cmBase('image'), { image: { link: base.grupoImagen, caption: cuerpoG.slice(0, 1024) } }), cuerpoG, cuerpoG, { tipoReporte: 'image' }) : texto(cuerpoG)];
+    recordar(c.plan.textoCliente, '(el sistema mandó el grupo de WhatsApp)');
   } else if (tipoDePlan === 'modelo') {
     llamadasModelo = c.plan.tipo === 'modelo' ? 1 : 0;   // el toque de «Confirmar pedido» o de un botón de entrega lo decide el código: 0 llamadas
     // Una pregunta de la tienda que vino CON otra cosa («¿dónde están ubicados? quiero una billetera»): la respuesta de la tienda va ANTEPUESTA, en este mismo mensaje (`antepone`).

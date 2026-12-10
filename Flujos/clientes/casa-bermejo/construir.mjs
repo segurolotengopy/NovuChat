@@ -88,7 +88,8 @@ export const CONFIG = {
   comun: ['../../src/modulos/venta-digital/nodos/_comun.js'],
   paquetes: {
     mensajes: ['../../src/core/sin-agente/mensajes.js'],
-    filtro: ['../../src/core/texto/filtro-redaccion.js'],
+    // Con la negativa sin respaldo (pieza común del core, 09/12/2026): lo que el modelo niega o dice no saber pasa con recepción (`bmModeloNoSabe`). «Armar mensajes» resuelve la redacción del modelo.
+    filtro: ['../../src/core/texto/filtro-redaccion.js', '../../src/core/texto/negativa-sin-respaldo.js'],
     // Pedido de baja por texto (pieza común del core): `bjPideBaja` en «Decidir turno» y `bjTextoBaja` en «Armar mensajes».
     baja: ['../../src/core/conversacion/baja.js'],
     // «Asistente virtual con IA» en todo texto que lo nombra (pieza común del core): lo usa `bmSeguro` en «Armar mensajes».
@@ -297,6 +298,11 @@ const FORMAS_LOCALES = {
   // El enlace del catálogo web del comercio (https): sale como botón «Ver catálogo».
   'configBase.enlaceCatalogo': (v) => v === '' || v.length <= 300 && /^https:\/\/[a-z0-9.-]+(\/[^\s"'\\{}]*)?$/.test(v) && !v.endsWith('/'), // sin barra final: el catálogo de NovuTienda responde 404 con ella (el host solo lo rechaza `--publicable`)
   'configBase.horarioTienda': (v) => v.length <= 200,
+  // GRUPO DE WHATSAPP del comercio (Emil, 09/12/2026): el enlace de invitación (solo chat.whatsapp.com) y la imagen del QR (https con ruta, en un anfitrión de la tienda). Vacíos = sin grupo.
+  'configBase.grupoEnlace': (v) => v === '' || /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,40}$/.test(v),
+  // La imagen vive en el almacén público de medios de la tienda (lo publica NovuTienda; el sitio web se reconstruye y la borraría).
+  // El nombre del almacén llega solo por el archivo local: aquí se valida la forma, nunca un nombre real.
+  'configBase.grupoImagen': (v) => v === '' || /^https:\/\/storage\.googleapis\.com\/[a-z0-9][a-z0-9_-]{1,61}[a-z0-9]\/[A-Za-z0-9._/-]{1,200}\.(png|jpg|jpeg)$/.test(v),
   // UBICACIÓN DE LA TIENDA (25/11/2026): el enlace de Google Maps de la tienda (dato del comercio). Solo https a Google Maps (mismos anfitriones que `enlaceDeMapaValido` de la consola); vacío = sin dato.
   'configBase.mapaTienda': (v) => v === '' || mapaGoogleValido(v),
   'configBase.nombreNegocio': (v) => v.length >= 2 && v.length <= 80,

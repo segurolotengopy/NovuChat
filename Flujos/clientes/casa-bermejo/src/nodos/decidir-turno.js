@@ -118,6 +118,8 @@ const BJ_VOZ_MAX = 160;
 if (esAudio ? (texto.length <= BJ_VOZ_MAX && bjPideBaja(texto)) : (!t.seleccionId && bjPideBaja(bmSinNotaDelSitio(t.texto)))) return salir({ tipo: 'baja', porVoz: esAudio });
 // 2c. LA CAMPAÑA de aires (PR-3, 03/12/2026): el anuncio (Ad ID) o el texto exacto de la campaña, que `kaEsLaCampana` compara con el texto CONFIGURADO (`campanaTexto`): la respuesta sale por CÓDIGO, sin modelo ni saludo largo. Sin catálogo, como siempre: recepción.
 if (!esAudio && !t.seleccionId && kaEsLaCampana(t.campana, base.campanaTexto)) return configLista && kaModelos(vendibles, base.campanaArea, base.campanaMarca).length > 0 ? salir({ tipo: 'campana' }) : sinConfig();
+// 2d. GRUPO DE WHATSAPP (Emil, 09/12/2026): «¿tienen grupo de WhatsApp?» lo contesta el CÓDIGO con el QR y el enlace (datos `grupoEnlace`, `grupoImagen`); sin enlace, camino normal.
+if (!t.seleccionId && /^https:\/\/chat\.whatsapp\.com\//.test(String(base.grupoEnlace || '')) && /\bgrupos?\b/.test(n) && /\b(?:whats\w*|wh?ats?ap\w*|wsp|wpp|was+ap\w*|guas+ap\w*)\b/.test(n)) return salir({ tipo: 'grupo' });
 
 // 3a. Argentina, con un pedido anotado y sin un pedido nuevo a medias: el botón «Pagar» (id `pedido:alias`, el único que vale en un toque) o el texto «pagar» pide el alias al servidor (`pedirAliasArs`). No necesita el catálogo.
 if (esAr && (ficha.aliasEstado === 'pedido' || ficha.aliasEstado === 'abierto') && ficha.carrito.length === 0 && bmPideAlias(t.seleccionId, n, ficha.aliasPedidoId !== '' && ficha.aliasMontoCent > 0, texto)) return salir({ tipo: 'alias_pedir' });
@@ -148,7 +150,7 @@ if (typeof t.seleccionId === 'string' && /^(?:cat|pro|mas):/i.test(t.seleccionId
 }
 // El toque de «Recojo en tienda» o «Envío»: el modo lo escribe el CÓDIGO, sin modelo. Un id `entrega:` que no es de un botón de este comercio no cambia nada (contesta con el pedido de ahora).
 if (typeof t.seleccionId === 'string' && t.seleccionId.indexOf('entrega:') === 0) return salir({ tipo: bmModoDeBoton(t.seleccionId, bmModos(base)) !== '' ? 'entrega_boton' : 'toque_viejo' });
-// El toque de una opción de LISTA (departamento, región, provincia: ids `dep:`, `reg:`, `prov:`): el código escribe el dato SIN modelo si lo había pedido; un id inventado o un dato que no se pidió no cambia nada (`toque_viejo`).
+// El toque de una opción de LISTA (departamento: ids `dep:`; `reg:` y `prov:` son listas viejas de Argentina y dan `toque_viejo`): el código escribe el dato SIN modelo si lo había pedido; un id inventado o un dato que no se pidió no cambia nada (`toque_viejo`).
 if (typeof t.seleccionId === 'string' && /^(?:dep|reg|prov):/.test(t.seleccionId)) return salir({ tipo: 'dato_entrega' });
 // El toque de «Corregir datos» (`pedido:corregir`): el código borra los datos de entrega capturados (conserva el modo) y los vuelve a pedir, SIN modelo. Un id que empieza igual pero no es el exacto no hace nada (`toque_viejo`).
 if (typeof t.seleccionId === 'string' && t.seleccionId.indexOf('pedido:corregir') === 0) return salir({ tipo: t.seleccionId === BM_ID_CORREGIR ? 'corregir' : 'toque_viejo' });

@@ -135,16 +135,18 @@ describe('(a) DECIDIDO: el nombre exacto de la opción vale solo en el paso de l
     hablar(yaPuesto, ANA, mTexto('Potosí'));
     expect(fichaDe(yaPuesto).entrega['departamento']).toBe('dep:cb');
   });
-  it('Argentina: la región escrita vale solo en su paso y la provincia solo en el suyo; el texto parcial no fija nada', () => {
+  it('Argentina (09/12/2026): la provincia, la ciudad y la dirección escritas valen solo en su paso; una orden de pago no fija nada y lo ya capturado no se pisa', () => {
     const m = crear({ modeloDice: modeloSano() as Opciones['modeloDice'], base: {}, catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [itemAr] as never) });
     hablar(m, ARGENTINO, mTexto('quiero una billetera'));
     hablar(m, ARGENTINO, mToque('entrega:envio', 'Envío'));
     const ar = (): Record<string, string> => fichaDe(m, ARGENTINO).entrega;
-    hablar(m, ARGENTINO, mTexto('Centro y pago con QR'));
-    expect(ar()['region']).toBe('');
-    hablar(m, ARGENTINO, mTexto('Centro'));
-    expect(ar()['region']).toBe('reg:centro');
+    hablar(m, ARGENTINO, mTexto('Córdoba y pago con QR'));
+    expect(ar()['provincia']).toBe('');
+    hablar(m, ARGENTINO, mTexto('Córdoba, Río Cuarto'));
+    expect(ar()).toMatchObject({ provincia: 'Córdoba', ciudad: 'Río Cuarto', direccion: '' });
+    hablar(m, ARGENTINO, mTexto('Calle Mitre 120'));
+    expect(ar()['direccion']).toBe('Calle Mitre 120');
     hablar(m, ARGENTINO, mTexto('NOA'));
-    expect(ar()['region']).toBe('reg:centro');   // fuera de su paso (ya capturada) no se pisa
+    expect(ar()).toMatchObject({ provincia: 'Córdoba', ciudad: 'Río Cuarto', direccion: 'Calle Mitre 120' });   // fuera de su paso (ya capturadas) no se pisan
   });
 });
