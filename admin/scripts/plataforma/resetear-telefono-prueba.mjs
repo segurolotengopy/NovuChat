@@ -73,7 +73,19 @@ import { fileURLToPath } from 'node:url';
 import { comprobarProyecto } from './aplicar-consola-oculta.mjs';
 // La validación ESTRICTA del respaldo (la de `resetear-ficha-flujo.mjs`): solo el scratchpad (/tmp, /var/tmp) o una carpeta ignorada por git; nunca ~/ ni carpetas personales.
 import { comprobarRespaldo, guardarRespaldo, leerRespaldoGenerico, rutaDelRespaldoSigueIgual } from './aplicar-consola-conversaciones.mjs';
-import { sinFicha, quedan, validarBaseUrl, canon, ESPERA_FINAL_MS } from './resetear-ficha-flujo.mjs';
+import { validarBaseUrl } from './resetear-ficha-flujo.mjs';
+// La lógica de limpieza (lectura, clasificación, relectura, escritura con precondiciones y verificación) vive en el NÚCLEO compartido con la
+// Function de la consola (`reinicioTelefono/nucleo.ts`): una sola copia. Este script le agrega los argumentos, la lista cerrada de teléfonos,
+// el respaldo en disco y el formato de salida.
+import * as nucleo from '../../functions/src/plataforma/reinicioTelefono/nucleo.ts';
+import {
+  COLECCIONES, ESPACIOS_SESION, CLAVES_CUPO, MAX_ESCANEO, MAX_DOCUMENTOS, LIMITE_JUSTO_PUT_MS, MS_VENTANA_ATENCION, ID_TENANT, TENANTS_RESERVADOS,
+  canon, sinFicha, nodosProhibidos, fichaConFlujo, pausaVigente, leerSolicitud, codificar, decodificar, msDe, huellaN8n,
+} from '../../functions/src/plataforma/reinicioTelefono/nucleo.ts';
+export {
+  COLECCIONES, ESPACIOS_SESION, CLAVES_CUPO, MAX_ESCANEO, MAX_DOCUMENTOS, LIMITE_JUSTO_PUT_MS, MS_VENTANA_ATENCION, ID_TENANT, TENANTS_RESERVADOS,
+  nodosProhibidos, fichaConFlujo, pausaVigente, leerSolicitud, codificar, decodificar,
+};
 
 /**
  * EL ÚNICO RESETEO PARA TODOS LOS FLUJOS (Andres, 07/11/2026: «UN solo reseteo»; reclamo del 09/11 porque Rubén y Evy se resetearon con pasos
@@ -86,29 +98,13 @@ export const FLUJO_DE_TENANT = Object.freeze({
   walisuma: 'NovuChat — Walisuma (walisuma)',
 });
 export const TENANTS_PERMITIDOS = Object.freeze(Object.keys(FLUJO_DE_TENANT));
-/** Un reseteo vale para CUALQUIER tenant con flujo en su ficha (20/11/2026, Andres: «un solo reinicio, unificado»), salvo los demos y la cuenta de NovuChat. */
-export const TENANTS_RESERVADOS = Object.freeze(['novuchat', 'ensayo', 'demo-venta', 'demo-agendamiento']);
-export const ID_TENANT = /^[a-z0-9][a-z0-9-]{2,59}$/;
+// Un reseteo vale para CUALQUIER tenant con flujo en su ficha (20/11/2026, Andres: «un solo reinicio, unificado»), salvo los demos y la cuenta de
+// NovuChat (`TENANTS_RESERVADOS`, del núcleo).
 /** El flujo vivo de un tenant: por el nombre exacto de la tabla de arriba o, si no está, el que lleva «(<tenant>)» en su nombre (convención «NovuChat — <Cliente> (<tenant>)»). */
-export const esFlujoDelTenant = (nombre, tenant) => typeof nombre === 'string' && (FLUJO_DE_TENANT[tenant] !== undefined ? nombre === FLUJO_DE_TENANT[tenant] : (nombre.startsWith('NovuChat') && nombre.includes(`(${tenant})`)));
-/** ¿La ficha tiene un flujo y no está dada de baja? Puro: `ficha` es el documento `tenants/{id}`. */
-export const fichaConFlujo = (ficha) => Boolean(ficha) && typeof ficha === 'object' && ficha.estado !== 'dado_de_baja'
-  && ((Array.isArray(ficha.flujos) && ficha.flujos.length > 0) || (Array.isArray(ficha.modulos) && ficha.modulos.length > 0));
+export const esFlujoDelTenant = (nombre, tenant) => nucleo.esFlujoDelTenant(nombre, tenant, FLUJO_DE_TENANT);
 /** Q'Taco conserva sus espacios y claves de cupo; en los demás tenants cualquier espacio o clave de ESE teléfono de la lista cerrada es estado de prueba. */
-const soloVentaMinima = (tenant) => tenant === 'qtaco';
-export const ESPACIOS_SESION = Object.freeze(['venta-minima', 'venta-minima-prueba']);
-export const CLAVES_CUPO = Object.freeze(['transferencias', 'pedidos']);
-export const COLECCIONES = Object.freeze(['sesionesDeTurno', 'cuposDeTurno']);
-export const MAX_ESCANEO = 20000;
-export const MAX_DOCUMENTOS = 200;
-/** Tope entre la última lectura de n8n y el PUT: más que eso, la ventana de carrera es demasiado grande y se aborta. */
-export const LIMITE_JUSTO_PUT_MS = 500;
+export const soloVentaMinima = (tenant) => tenant === 'qtaco';
 export const hashTel = (tel) => createHash('sha256').update(`resetear-telefono-prueba|${tel}`).digest('hex');
-/** Prohibiciones 5 y 7 de CLAUDE.md: nunca un WhatsApp Trigger ni una llamada a `/subscriptions` / `subscribed_apps` en el flujo que se reescribe. */
-export function nodosProhibidos(nodes) {
-  if (!Array.isArray(nodes)) return true;
-  return nodes.some((n) => n?.type === 'n8n-nodes-base.whatsAppTrigger' || /\/subscriptions|subscribed_apps/i.test(JSON.stringify(n ?? {})));
-}
 const ATENCION_ESTADOS = ['normal', 'operador', 'bloqueado'];
 const CAMPO = 'resetear-telefono-prueba';
 const CON_VALOR = ['proyecto', 'tenant', 'tel', 'workflow', 'respaldo', 'confirmo-produccion'];
@@ -204,134 +200,16 @@ export function analizarArgumentos(argvOriginal, env = process.env, opciones = {
  * 'resto' (posible resto: otra forma de clave del mismo teléfono, o su `phoneNumberId` no coincide: no se toca) o 'ajeno'.
  */
 export function clasificar(coleccion, id, phoneNumberId, tel, tenant = 'qtaco') {
-  const partes = String(id).split('~');
-  const exacto = `wa_${tel}`;
-    const esperadas = coleccion === 'sesionesDeTurno' ? 3 : 4;
-  if (partes.length === esperadas && partes[2] === exacto) {
-    if (typeof phoneNumberId !== 'string' || phoneNumberId !== partes[0]) return 'resto';
-    if (!soloVentaMinima(tenant)) return partes[1] ? 'borrar' : 'otro';
-    if (coleccion === 'sesionesDeTurno') return ESPACIOS_SESION.includes(partes[1]) ? 'borrar' : 'otro';
-    return CLAVES_CUPO.includes(partes[1]) ? 'borrar' : 'otro';
-  }
-  // Posibles restos = OTRA FORMA DE CLAVE del mismo teléfono: la forma exacta en un id mal formado, con «+» o con otro agregado, o el teléfono
-  // sin el código de país (los 8 o más últimos dígitos, más corto que el completo). Un teléfono distinto —aunque comparta prefijo o sufijo— es ajeno.
-  for (const seg of partes.slice(1)) {
-    if (seg === exacto) return 'resto';
-    const d = seg.replace(/\D/g, '');
-    if (d !== '' && (d === tel || (d.length >= 8 && d.length < tel.length && tel.endsWith(d)))) return 'resto';
-  }
-  return 'ajeno';
+  return nucleo.clasificar(coleccion, id, phoneNumberId, tel, soloVentaMinima(tenant));
 }
 
 const esObjeto = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const rutaColeccion = (tenant, c) => `tenants/${tenant}/${c}`;
-const sello = (t) => (t && typeof t.toDate === 'function' ? t.toDate().toISOString() : String(t ?? ''));
 
 /** Una lectura barata de cada colección (solo `phoneNumberId`) y su clasificación. No devuelve contenido. */
 export async function escanear(db, tenant, tel) {
-  const r = { borrar: [], otro: 0, resto: 0, porColeccion: {} };
-  for (const c of COLECCIONES) {
-    const s = await db.collection(rutaColeccion(tenant, c)).select('phoneNumberId').limit(MAX_ESCANEO + 1).get();
-    if (s.docs.length > MAX_ESCANEO) throw Object.assign(new Error('escaneo'), { code: 'escaneo-demasiado-grande' });
-    r.porColeccion[c] = 0;
-    for (const d of s.docs) {
-      const k = clasificar(c, d.id, d.get ? d.get('phoneNumberId') : d.data?.()?.phoneNumberId, tel, tenant);
-      if (k === 'borrar') { r.borrar.push({ coleccion: c, id: d.id, ref: d.ref, sello: sello(d.updateTime), updateTime: d.updateTime }); r.porColeccion[c] += 1; }
-      else if (k === 'otro') r.otro += 1;
-      else if (k === 'resto') r.resto += 1;
-    }
-  }
-  return r;
+  return nucleo.escanear(db, tenant, tel, soloVentaMinima(tenant));
 }
-
-export const MS_VENTANA_ATENCION = 24 * 60 * 60 * 1000; // igual que `core/conteo/atencion.ts` (ventana de facturación de 24 h)
-const msDe = (v) => {
-  if (v && typeof v.toMillis === 'function') return v.toMillis();
-  if (v && typeof v.toDate === 'function') return v.toDate().getTime();
-  if (v && typeof v.seconds === 'number') return v.seconds * 1000;
-  return null;
-};
-
-const UID_DE_PERSONA = /^[A-Za-z0-9_-]{1,128}$/;
-const INACTIVIDAD_MS = 30 * 60_000; // `turno.ts`: la persona se queda 30 min sin actividad
-const MARGEN_RELOJ_MS = 5 * 60_000;
-/**
- * ¿La pausa por persona está VIGENTE? Mismo criterio que `leerTurno` + `turnoVigente` (turno.ts): `responde: 'persona'`, `tomadoPor` con forma de uid,
- * `tomadoEn` y `actividadPersonaEn` legibles (y no del futuro lejano), y sin vencer ni por inactividad (30 min) ni por la ventana de 24 h del último
- * entrante (sin dato = cerrada). Un turno ilegible o vencido NO pausa al asistente y no se reescribe.
- */
-export function pausaVigente(turno, ultimoEntranteEn, ahoraMs) {
-  if (!esObjeto(turno) || turno.responde !== 'persona') return false;
-  if (typeof turno.tomadoPor !== 'string' || !UID_DE_PERSONA.test(turno.tomadoPor)) return false;
-  const tomado = msDe(turno.tomadoEn); const actividad = msDe(turno.actividadPersonaEn);
-  if (tomado === null || actividad === null) return false;
-  if (turno.devueltoEn !== undefined && msDe(turno.devueltoEn) === null) return false;
-  if (turno.motivoDevolucion !== undefined && !['manual', 'inactividad', 'ventana'].includes(turno.motivoDevolucion)) return false;
-  if (actividad > ahoraMs + MARGEN_RELOJ_MS || tomado > ahoraMs + MARGEN_RELOJ_MS) return false;
-  const ultimo = msDe(ultimoEntranteEn);
-  if (ultimo === null || ultimo > ahoraMs + MARGEN_RELOJ_MS) return false;
-  return ahoraMs < ultimo + MS_VENTANA_ATENCION && ahoraMs < actividad + INACTIVIDAD_MS;
-}
-
-/**
- * Lee SOLO unos campos de la conversación del teléfono (ruta derivada del teléfono y del tenant; nunca de un dato leído):
- *   · `solicitud` (cobro pendiente);
- *   · la ATENCIÓN (`core/conteo/atencion.ts`, `ingesta.ts`): `atencionDesde` (ancla de la ventana de 24 h), `mensajesVentana` (respuestas del
- *     asistente en la ventana vigente) y `atencionEstado` (`normal`/`operador`/`bloqueado`, anotado por la ingesta). Con la ventana vigente y 50 o
- *     más respuestas el asistente pasa al aviso fijo de «operador»; con 100, calla. Se calcula como el servidor: sin ancla o con la ventana vencida
- *     las respuestas valen 0;
- *   · la PAUSA POR PERSONA (`turno.responde === 'persona'`, Tomar): hace callar al asistente (`decidirPausa`, `pausa.ts`);
- *   · `bloqueada` (contacto bloqueado en la Consola): solo informativa, nunca se toca.
- */
-export async function leerSolicitud(db, tenant, tel, ahoraMs = Date.now()) {
-  const ref = db.doc(`${rutaColeccion(tenant, 'conversaciones')}/wa_${tel}`);
-  const [snap] = await db.getAll(ref, { fieldMask: ['solicitud', 'turno', 'bloqueada', 'atencionDesde', 'mensajesVentana', 'atencionEstado', 'ultimoEntranteEn'] });
-  const g = (c) => (snap.exists ? snap.get(c) : undefined);
-  const valor = g('solicitud');
-  const hay = esObjeto(valor);
-  const ancla = msDe(g('atencionDesde'));
-  const vigente = ancla !== null && ahoraMs - ancla < MS_VENTANA_ATENCION;
-  const crudoN = g('mensajesVentana');
-  const respuestas = vigente && typeof crudoN === 'number' && Number.isFinite(crudoN) ? Math.max(0, Math.trunc(crudoN)) : 0;
-  const crudoE = g('atencionEstado');
-  const estado = crudoE === 'operador' || crudoE === 'bloqueado' ? crudoE : 'normal';
-  const at = { estado, respuestas, vigente, sucia: respuestas > 0 || estado !== 'normal', previo: {
-    ...(g('atencionDesde') !== undefined ? { atencionDesde: g('atencionDesde') } : {}),
-    ...(crudoN !== undefined ? { mensajesVentana: crudoN } : {}),
-    ...(crudoE !== undefined ? { atencionEstado: crudoE } : {}),
-  } };
-  const turno = g('turno');
-  const turnoPersona = pausaVigente(turno, g('ultimoEntranteEn'), ahoraMs);
-  // Solo `true` exacto bloquea (como `estaBloqueada`, pausa.ts); cualquier otro valor raro se informa aparte y NO cuenta como bloqueo.
-  const bloqueada = g('bloqueada') === true;
-  const bloqueadaRara = g('bloqueada') !== undefined && g('bloqueada') !== null && g('bloqueada') !== false && g('bloqueada') !== true;
-  const sucia = hay || at.sucia || turnoPersona;
-  return {
-    ref, hay, valor: hay ? valor : null, at, turnoPersona, turno: turnoPersona ? turno : null, turnoCrudo: turno, bloqueada, bloqueadaRara, sucia,
-    anclaMs: ancla,
-    sello: sello(snap.updateTime), updateTime: snap.updateTime, existe: snap.exists,
-  };
-}
-
-const clave = (b) => b.map((x) => `${x.coleccion}/${x.id}@${x.sello}`).sort().join('|');
-
-/** Los documentos de `borrar` se codifican para el respaldo: las fechas de Firestore pasan a `{ __ts: ISO }` y vuelven al revertir. */
-export const codificar = (v) => {
-  if (v && typeof v.toDate === 'function') return { __ts: v.toDate().toISOString() };
-  if (v instanceof Date) return { __ts: v.toISOString() };
-  if (Array.isArray(v)) return v.map(codificar);
-  if (esObjeto(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, codificar(x)]));
-  return v;
-};
-export const decodificar = (v) => {
-  if (Array.isArray(v)) return v.map(decodificar);
-  if (esObjeto(v)) {
-    const k = Object.keys(v);
-    if (k.length === 1 && k[0] === '__ts' && typeof v.__ts === 'string' && !Number.isNaN(Date.parse(v.__ts))) return new Date(v.__ts);
-    return Object.fromEntries(Object.entries(v).map(([n, x]) => [n, decodificar(x)]));
-  }
-  return v;
-};
 
 export function leerRespaldo(ruta, { entorno, tenant, tel }) {
   const l = leerRespaldoGenerico(ruta, { limite: 64 * 1024 * 1024 });
@@ -373,54 +251,10 @@ export function leerRespaldo(ruta, { entorno, tenant, tel }) {
   return { ok: true, docs: r.docs, solicitud: r.solicitud ?? null, atencion, turno, n8n: n ?? null };
 }
 
-const esPrecondicion = (e) => e?.code === 9 || e?.code === 'failed-precondition' || e?.code === 'FAILED_PRECONDITION';
-
 export function mensajeDeInterrupcion(estado) {
   if (estado === 'antes') return '\n  ! Interrumpido por el operador antes de escribir. No se escribió nada.\n';
   if (estado === 'escrito') return '\n  ! Interrumpido entre escrituras: algunas SÍ se hicieron. Corra el seco; para deshacer, --revertir con el mismo respaldo.\n';
   return '\n  ! Interrumpido DURANTE una escritura: puede haberse hecho o no. Corra el seco para ver el estado.\n';
-}
-
-
-const huellaN8n = (f) => JSON.stringify([f.staticData, f.nodes, f.connections, f.settings, f.active]);
-
-/** UNA lectura de todo lo del teléfono: Firestore (turno, cupos, solicitud) y, si está configurado, el staticData de n8n. */
-async function leerTodo(cfg, db, n8n) {
-  const e = await escanear(db, cfg.tenant, cfg.tel);
-  const s = await leerSolicitud(db, cfg.tenant, cfg.tel);
-  let n = null;
-  if (n8n) { const vivo = await n8n.leer(); n = { vivo, r: sinFicha(vivo.staticData, cfg.tel), huella: huellaN8n(vivo), prohibido: nodosProhibidos(vivo.nodes) }; }
-  return { e, s, n };
-}
-const sucio = (t) => t.e.borrar.length + (t.s.hay ? 1 : 0) + (t.s.at.sucia ? 1 : 0) + (t.s.turnoPersona ? 1 : 0) + (t.n ? t.n.r.total : 0);
-const textoAtencion = (a) => (a.respuestas > 0 || a.estado !== 'normal' ? `${a.estado} (${a.respuestas} respuestas en la ventana)` : 'normal (0 respuestas)');
-const restosDe = (t) => t.e.resto + (t.n ? t.n.r.restos : 0);
-
-function mostrar(log, t, rotulo) {
-  log(`\n  ${rotulo}`);
-  for (const c of COLECCIONES) log(`    ${c}: ${t.e.porColeccion[c]} documento(s) del teléfono`);
-  log(`    solicitud de cobro pendiente: ${t.s.hay ? 'sí' : 'no'}`);
-  log(`    atención: ${textoAtencion(t.s.at)}`);
-  log(`    pausa por persona (Tomar) que hace callar al asistente: ${t.s.turnoPersona ? 'sí' : 'no'}`);
-  log(`    n8n (staticData del flujo): ${t.n ? `${t.n.r.total} entrada(s) del teléfono` : 'OMITIDO (sin --workflow o sin N8N_BASE_URL/N8N_API_KEY)'}`);
-  log(`  de otros espacios o claves del mismo teléfono (no se tocan): ${t.e.otro}`);
-  log(`  posibles restos (otra forma de clave, no se borran): ${restosDe(t)}`);
-  log(`  marca de la conversación que NO se toca nunca: contacto bloqueado en la Consola=${t.s.bloqueada ? 'SÍ (el asistente calla del todo)' : 'no'}`);
-  if (t.s.bloqueadaRara) log('  nota: la conversación trae un valor inesperado en `bloqueada` (no es `true`): no se interpreta como bloqueo y no se toca');
-  log('  vistosDeTurno: no se puede atar a un teléfono (id con hash); vencen a las 24 h y no impiden probar de nuevo');
-}
-
-/** La verificación de «estado limpio»: una línea con los números y un veredicto. Devuelve 0 limpio (con ⚠ si hay avisos) o 3 si algo quedó sucio. */
-function veredicto(log, t, previo) {
-  const ses = t.e.porColeccion.sesionesDeTurno; const cup = t.e.porColeccion.cuposDeTurno;
-  log(`\n  ESTADO: cobro pendiente=${t.s.hay ? 'SÍ' : 'no'} · sesiones=${ses} · cupos=${cup} · entradas en n8n=${t.n ? t.n.r.total : 'omitido'} · solicitud=${t.s.hay ? 'SÍ' : 'no'} · atención=${textoAtencion(t.s.at)} · pausa por persona=${t.s.turnoPersona ? 'SÍ' : 'no'}`);
-  if (t.s.bloqueada) { log('\n  ✗ NO ES UN TELÉFONO LIMPIO: el contacto está BLOQUEADO en la Consola (el asistente calla del todo). Este script no lo toca: desbloquéelo allí.\n'); return 3; }
-  if (sucio(t) > 0) { log('\n  ✗ NO QUEDÓ LIMPIO: lo de arriba con valor distinto de «no»/0 sigue ahí. Revise; el respaldo permite reponer.\n'); return 3; }
-  const avisos = [];
-  if (!t.n) avisos.push('el paso de n8n se OMITIÓ: no se puede afirmar que el flujo no recuerde al teléfono');
-  if (restosDe(t) > 0) avisos.push(`hay ${restosDe(t)} posibles restos (otra forma de clave): revíselos`);
-  log(avisos.length ? `\n  ⚠ ${previo}Sin entradas del teléfono en lo que este script limpia, pero: ${avisos.join('; ')}.\n` : `\n  ✓ ${previo}ESTADO LIMPIO (releído).\n`);
-  return 0;
 }
 
 
@@ -434,114 +268,26 @@ export async function ejecutar(cfg, deps) {
   return cfg.revertir ? revertir(cfg, db, FieldValue, n8n, log, marcar) : limpiar(cfg, db, FieldValue, n8n, log, marcar, ahoraFn);
 }
 
-async function limpiar(cfg, db, FieldValue, n8n, log, marcar, ahora = Date.now) {
-  const t1 = await leerTodo(cfg, db, n8n);
-  mostrar(log, t1, `${cfg.aplicar ? 'APLICAR' : 'SECO (solo lecturas)'} · ${cfg.entorno} · tenant ${cfg.tenant}`);
-  if (t1.n?.prohibido) { log('\n  ✗ El flujo de n8n tiene un WhatsApp Trigger o una llamada a /subscriptions o subscribed_apps (prohibiciones 5 y 7): este script no lo reescribe. No se escribió nada.\n'); return 3; }
-  if (sucio(t1) === 0) return veredicto(log, t1, 'Nada que borrar. ');
-  if (!cfg.aplicar) { log('\n  Seco: no se escribió nada. Agregue --aplicar --respaldo <ruta> (y --confirmo-produccion <tenant> contra producción).\n'); return 1; }
-  if (t1.e.borrar.length > MAX_DOCUMENTOS) { log(`\n  ✗ Hay más de ${MAX_DOCUMENTOS} documentos del teléfono: no es un reseteo de prueba. No se escribió nada.\n`); return 3; }
-
-  // Relectura justo antes de escribir: mismos documentos, misma hora y misma huella de n8n, o no se escribe nada.
-  const t2 = await leerTodo(cfg, db, n8n);
-  if (clave(t1.e.borrar) !== clave(t2.e.borrar) || t1.s.sucia !== t2.s.sucia || (t2.s.sucia && t1.s.sello !== t2.s.sello) || (t2.n && t1.n.huella !== t2.n.huella)) {
-    log('\n  ✗ El estado cambió entre la lectura y la escritura (hay tráfico de ese teléfono): no se escribió nada. Vuelva a correrlo.\n'); return 3;
-  }
-  const completos = t2.e.borrar.length ? await db.getAll(...t2.e.borrar.map((b) => b.ref)) : [];
-  const docs = [];
-  for (let i = 0; i < completos.length; i++) {
-    const s = completos[i]; const b = t2.e.borrar[i];
-    if (!s.exists || sello(s.updateTime) !== b.sello) { log('\n  ✗ Un documento cambió o desapareció al leerlo completo: no se escribió nada. Vuelva a correrlo.\n'); return 3; }
-    docs.push({ coleccion: b.coleccion, id: b.id, data: codificar(s.data()) });
-  }
-  const tocaN8n = t2.n !== null && t2.n.r.total > 0;
-  if (!rutaDelRespaldoSigueIgual(cfg)) { log('\n  ✗ La ruta del respaldo ya no es la que se validó (cambió un enlace o una carpeta): no se escribió nada.\n'); return 2; }
-  try {
-    guardarRespaldo(cfg.respaldo, {
-      version: 1, campo: CAMPO, entorno: cfg.entorno, tenant: cfg.tenant, telHash: hashTel(cfg.tel), creadoEn: new Date().toISOString(), docs,
-      ...(t2.s.hay ? { solicitud: codificar(t2.s.valor) } : {}),
-      // Valores anteriores de la atención (solo los campos que existían) y del turno de persona, para la reversa.
-      ...(t2.s.at.sucia ? { atencion: codificar(t2.s.at.previo) } : {}),
-      ...(t2.s.turnoPersona ? { turno: codificar(t2.s.turno) } : {}),
-      ...(tocaN8n ? { n8n: { workflow: cfg.workflow, staticData: t2.n.vivo.staticData ?? {}, huellaDespues: canon(t2.n.r.nuevo) } } : {}),
-    });
-  } catch (err) {
-    if (err?.code === 'EEXIST') { log('\n  ✗ Ya existe un archivo en esa ruta de respaldo: un respaldo nunca se pisa. No se escribe nada.\n'); return 2; }
-    throw err;
-  }
-  if (cfg.entorno === 'produccion') log('\n  AVISO DE FACTURACIÓN: sin ancla de ventana, el PRÓXIMO entrante de ese teléfono abre una atención nueva y cuenta UNA conversación más en el período (facturable y en las métricas del comercio); el contador de la ventana vuelve a 0. No se tocan los contadores acumulados.');
-  log(`\n  Respaldo ÚNICO de documentos, campo solicitud y staticData de n8n COMPLETOS (datos de personas, se destruye al cerrar la prueba): ${cfg.respaldo}`);
-
-  let hechas = 0;
-  const total = t2.e.borrar.length + (t2.s.sucia ? 1 : 0) + (tocaN8n ? 1 : 0);
-  const falla = (err, que) => {
-    marcar(hechas === 0 ? 'antes' : 'escrito');
-    const causa = esPrecondicion(err) ? `${que} cambió entre la lectura y la escritura` : `error de escritura (${err?.code ?? err?.name ?? 'desconocido'})`;
-    log(hechas === 0 ? `\n  ✗ ${causa}: no se escribió nada.\n` : `\n  ✗ ${causa}: SÍ se hicieron ${hechas} de ${total}. Corra el seco; para deshacer, --revertir con el mismo respaldo.\n`);
-    return 3;
-  };
-  // 1) n8n primero (lo más lento y lo único sin precondición atómica): si cambió o falla, Firestore queda intacto.
-  if (tocaN8n) {
-    marcar('escribiendo');
-    let enviado = false;
+/** El respaldo en disco (0600, fuera del repositorio, nunca se pisa) como `respaldar` del núcleo. Los mensajes y códigos son los de siempre. */
+function respaldarEnDisco(cfg, log) {
+  return async ({ docs, ...resto }) => {
+    if (!rutaDelRespaldoSigueIgual(cfg)) return { ok: false, codigo: 2, texto: '\n  ✗ La ruta del respaldo ya no es la que se validó (cambió un enlace o una carpeta): no se escribió nada.\n' };
     try {
-      const justo = await n8n.leer();
-      const tJusto = ahora();
-      if (huellaN8n(justo) !== t2.n.huella) { marcar('antes'); log('\n  ✗ El flujo de n8n cambió justo antes de escribir (la huella cambia con cada mensaje de cualquier cliente): no se escribió nada. Vuelva a correrlo en baja actividad.\n'); return 3; }
-      if (ahora() - tJusto > LIMITE_JUSTO_PUT_MS) { marcar('antes'); log(`\n  ✗ Pasaron más de ${LIMITE_JUSTO_PUT_MS} ms entre la última lectura de n8n y el PUT: la ventana de carrera es demasiado grande. No se escribió nada.\n`); return 3; }
-      enviado = true; // desde acá el PUT cuenta como hecho: cualquier fallo posterior es AMBIGUO
-      const http = await n8n.escribir(t2.n.vivo, t2.n.r.nuevo);
-      const despues = await n8n.leer();
-      // El PUT manda `settings ?? {}` (ver `principal`): la verificación compara con el MISMO valor.
-      const iguales = JSON.stringify(despues.nodes) === JSON.stringify(t2.n.vivo.nodes) && JSON.stringify(despues.connections) === JSON.stringify(t2.n.vivo.connections)
-        && JSON.stringify(despues.settings ?? {}) === JSON.stringify(t2.n.vivo.settings ?? {});
-      hechas += 1; marcar('escrito');
-      log(`  n8n: PUT HTTP ${http} · nodos, conexiones y ajustes iguales=${iguales} · activo=${despues.active}`);
-      if (despues.active !== t2.n.vivo.active || !iguales || canon(despues.staticData ?? {}) !== canon(t2.n.r.nuevo)) {
-        log('\n  ✗ La verificación de n8n no coincide (o el flujo cambió de estado de activación): revíselo; el respaldo permite reponer. Firestore NO se tocó.\n'); return 3;
-      }
+      guardarRespaldo(cfg.respaldo, { version: 1, campo: CAMPO, entorno: cfg.entorno, tenant: cfg.tenant, telHash: hashTel(cfg.tel), creadoEn: new Date().toISOString(), docs, ...resto });
     } catch (err) {
-      if (enviado) {
-        marcar('escribiendo');
-        log(`\n  ✗ Falló algo DESPUÉS de enviar el PUT a n8n (${err?.code ?? err?.name ?? 'desconocido'}): el PUT PUEDE haberse aplicado. Corra el seco para ver el estado real del flujo; el respaldo permite reponer. Firestore NO se tocó.\n`);
-        return 3;
-      }
-      return falla(err, 'el flujo de n8n');
+      if (err?.code === 'EEXIST') return { ok: false, codigo: 2, texto: '\n  ✗ Ya existe un archivo en esa ruta de respaldo: un respaldo nunca se pisa. No se escribe nada.\n' };
+      throw err;
     }
-  }
-  // 2) la conversación, UNA sola escritura con la precondición de la hora leída (si llegó un mensaje, no se escribe nada). Solo estos campos:
-  //    `solicitud` (cobro pendiente); la atención (`atencionEstado`=normal, `mensajesVentana`=0 y, si la ventana está vigente, sin `atencionDesde`);
-  //    y, si una persona tomó la conversación, `turno` devuelto al asistente (los tres subcampos de una devolución manual). Nada más.
-  if (t2.s.sucia) {
-    marcar('escribiendo');
-    try {
-      const campos = {};
-      if (t2.s.hay) campos.solicitud = FieldValue.delete();
-      if (t2.s.at.sucia) {
-        campos.atencionEstado = 'normal'; campos.mensajesVentana = 0;
-        if (t2.s.at.vigente) campos.atencionDesde = FieldValue.delete();
-      }
-      if (t2.s.turnoPersona) { campos['turno.responde'] = 'asistente'; campos['turno.devueltoEn'] = new Date(); campos['turno.motivoDevolucion'] = 'manual'; }
-      await t2.s.ref.update(campos, { lastUpdateTime: t2.s.updateTime });
-      hechas += 1; marcar('escrito');
-    } catch (err) { return falla(err, 'la conversación'); }
-  }
-  // 3) las sesiones y los cupos.
-  for (const b of t2.e.borrar) {
-    marcar('escribiendo');
-    try {
-      await b.ref.delete({ lastUpdateTime: b.updateTime });
-      hechas += 1; marcar('escrito');
-    } catch (err) { return falla(err, 'un documento'); }
-  }
-  // Relectura de TODO. n8n se vuelve a leer tras la espera: una ejecución que empezó antes del PUT puede reponer la ficha al terminar.
-  let t3 = await leerTodo(cfg, db, n8n);
-  // Solo los restos y la existencia de la conversación: las sesiones de otros espacios y las efímeras `vmc-…`/`vmcp-…` se mueven solas con el tráfico.
-  const intactos = t3.e.resto === t2.e.resto && t3.s.existe === t2.s.existe;
-  log(`  Hecho: ${hechas} de ${total} · el resto de la conversación y de los documentos igual=${intactos}`);
-  if (n8n?.esperar && tocaN8n) { await n8n.esperar(ESPERA_FINAL_MS); t3 = await leerTodo(cfg, db, n8n); }
-  if (!intactos) { log('\n  ✗ La verificación no coincide (¿una conversación de ese teléfono escribió justo en medio?): revise; el respaldo permite reponer.'); veredicto(log, t3, ''); return 3; }
-  return veredicto(log, t3, '');
+    if (cfg.entorno === 'produccion') log('\n  AVISO DE FACTURACIÓN: sin ancla de ventana, el PRÓXIMO entrante de ese teléfono abre una atención nueva y cuenta UNA conversación más en el período (facturable y en las métricas del comercio); el contador de la ventana vuelve a 0. No se tocan los contadores acumulados.');
+    log(`\n  Respaldo ÚNICO de documentos, campo solicitud y staticData de n8n COMPLETOS (datos de personas, se destruye al cerrar la prueba): ${cfg.respaldo}`);
+    return { ok: true };
+  };
+}
+
+/** La limpieza es la del núcleo; acá solo se le da el respaldo en disco y se devuelve el código de salida. */
+async function limpiar(cfg, db, FieldValue, n8n, log, marcar, ahora = Date.now) {
+  const r = await nucleo.limpiar({ ...cfg, soloVentaMinima: soloVentaMinima(cfg.tenant) }, db, FieldValue, n8n, log, marcar, ahora, respaldarEnDisco(cfg, log));
+  return r.codigo;
 }
 
 async function revertir(cfg, db, FieldValue, n8n, log, marcar) {
