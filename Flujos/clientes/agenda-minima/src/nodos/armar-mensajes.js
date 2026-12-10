@@ -133,11 +133,27 @@ function redaccionValida(texto, huecos, aviso) {
 //  - P1: toda palabra de `nombreNegocio` que el modelo escriba con otros acentos o mayusculas («Andrés»
 //    por «Andres») vuelve a la forma de la configuracion.
 //  - El menu ya saludo: se quitan las oraciones iniciales de saludo o presentacion («¡Hola! Soy la asistente…»).
+// PÁRRAFOS LIMPIOS (10/12/2026, batería de Bellido): el modelo parte a veces una frase con un salto de línea («Puedes elegir\n entre…»,
+// «12:00\n. Solo toca…»). Un salto simple dentro de un párrafo se vuelve espacio (y no deja espacio antes de la puntuación); se conservan
+// el párrafo (línea en blanco), la viñeta, el numerado y la línea que sigue a un «:». El código lo hace, no el prompt.
+function parrafosLimpios(texto) {
+  const BULLET = /^\s*([•*\-–]|\d+[.)])\s/;
+  return String(texto || '').replace(/\r\n?/g, '\n').split(/\n[ \t]*\n+/).map((p) => {
+    const lineas = p.split('\n').map((l) => l.trim()).filter((l) => l !== '');
+    let r = lineas.length ? lineas[0] : '';
+    for (let i = 1; i < lineas.length; i++) {
+      if (BULLET.test(lineas[i]) || /:$/.test(r) || BULLET.test(lineas[i - 1])) r += '\n' + lineas[i];
+      else if (/^[.,;:!?)]/.test(lineas[i])) r += lineas[i];
+      else r += ' ' + lineas[i];
+    }
+    return r.replace(/[ \t]{2,}/g, ' ');
+  }).filter((p) => p !== '').join('\n\n');
+}
 function pulirRedaccion(texto) {
   // Por ORACIONES COMPLETAS, nunca por trozos (HB1: cortar en el punto de «Dr.» dejaba «Andres Bellido y estoy aquí…»
   // al principio de la oferta). Las abreviaturas de trato no cierran oración.
   const ABREV = /\b(Dr|Dra|Sr|Sra|Srta|Lic|Ing|Prof|Esp|Av|Edif|Of|No|Nro)\.$/i;
-  const trozos = String(texto || '').trim().split(/(?<=[.!?…])\s+/);
+  const trozos = parrafosLimpios(texto).split(/(?<=[.!?…])\s+/);
   const oraciones = [];
   for (const t of trozos) {
     if (oraciones.length && ABREV.test(oraciones[oraciones.length - 1])) oraciones[oraciones.length - 1] += ' ' + t;
@@ -161,6 +177,26 @@ function pulirRedaccion(texto) {
     t = t.replace(/[A-Za-zÀ-ÿ]+/g, (x) => (x !== w && sinTilde(x) === sinTilde(w)) ? w : x);
   }
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+}
+// SIN INVITAR A ELEGIR SIN HORARIOS (10/12/2026, batería de Bellido, caso 7): la respuesta a una pregunta («¿cuánto dura?») no trae horarios; si el modelo
+// la cierra invitando a elegir un turno («Puedes elegir tu turno cuando gustes»), el paciente no tiene qué elegir. El código quita esa invitación
+// (la oración entera, o la cláusula si la oración trae además la respuesta). Si no queda nada, la respuesta no sirve y se transfiere.
+function sinInvitacionAElegir(texto) {
+  const ELEGIR = /(?:\b(?:ya\s+)?(?:puedes|puede|podr[aá]s|podr[aá]|podemos|solo|s[oó]lo|te\s+invito\s+a)\s+)?\b(?:elegir|escoger|seleccionar|eliges|elige|escoges|escoge|selecciona|toca|tocar)\b/i;
+  const OBJETO = /\b(turno|turnos|horario|horarios|hora|horas|momento|cita|fecha|bot[oó]n|botones|d[ií]a)\b/i;
+  const LIBRE = /\bcuando\s+(gustes|quieras|prefieras|puedas)\b|\bque\s+(prefieras|gustes|mejor te quede)\b/i;
+  const salida = [];
+  for (const o of String(texto || '').trim().split(/(?<=[.!?…])\s+/)) {
+    const m = ELEGIR.exec(o);
+    const l = LIBRE.exec(o);
+    const invita = (m && OBJETO.test(o)) || (l && OBJETO.test(o));
+    if (!invita) { salida.push(o); continue; }
+    const desde = Math.min(m && OBJETO.test(o) ? m.index : o.length, l ? l.index : o.length);
+    const antes = o.slice(0, desde).replace(/[\s,;¡]+(y|e|pero|además|ademas)?\s*$/i, '').trim();
+    if (antes.replace(/[^\p{L}]/gu, '').length >= 12) salida.push(antes.replace(/[.!?…]+$/, '') + '.');
+  }
+  // Un emoji suelto al final no es una respuesta.
+  return salida.join(' ').replace(/^[\s\p{Extended_Pictographic}\uFE0F]+$/u, '').trim();
 }
 // El menú de cuatro filas, con el cuerpo que se le pase (el saludo, una respuesta más «¿En qué más te ayudo?»,
 // o el aviso de una imagen). Un solo mensaje.
@@ -462,7 +498,9 @@ switch (plan) {
   case 'responder': {
     const o = base.oferta || { huecos: [], aviso: null, franjaLlena: false };
     const pregunta = params.pregunta || null;
-    const redactado = base.redactar ? pulirRedaccion(cnTextoDeGemini(cnPrimero('Redactar'))) : '';
+    let redactado = base.redactar ? pulirRedaccion(cnTextoDeGemini(cnPrimero('Redactar'))) : '';
+    // La respuesta a una pregunta (sin horarios) no invita a elegir un turno; con horarios (`ofrecer`) la invitación es legítima.
+    if (plan === 'responder' && redactado) redactado = sinInvitacionAElegir(redactado);
     const valida = redactado !== '' && redaccionValida(redactado, o.huecos, o.aviso);
     if (pregunta && !valida) {
       // La respuesta no esta en la configuracion (o el modelo no dio una que sirva): a una persona.

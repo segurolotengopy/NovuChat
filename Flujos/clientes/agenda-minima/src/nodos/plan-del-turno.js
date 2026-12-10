@@ -300,7 +300,14 @@ if (fechaPref) en.ultimaFechaPedida = fechaPref;
 en.servicio = srv;
 en.paso = 'ofreciendo_huecos';
 const sinPreferencias = !fechaPref && !x.horaPreferida && x.franja === 'cualquiera' && !x.pidioHoy;
-const excluir = est.paso === 'ofreciendo_huecos' && (x.masOpciones || sinPreferencias) ? (est.ultimaOferta || []) : [];
+// OFERTAS YA VISTAS (10/12/2026, batería de Bellido, caso 10): «otra hora» excluía solo la última oferta, así que el segundo rechazo volvía a ofrecer los
+// horarios del primero. El estado lleva `ofertasVistas` (todas las ofertas de esta conversación de agenda, tope 30) y «otra hora» las excluye TODAS;
+// si ya no queda ninguna distinta, `armarOferta` sigue al día siguiente y, sin nada, transfiere. Fuera de `ofreciendo_huecos` la lista empieza vacía.
+const enOferta = est.paso === 'ofreciendo_huecos';
+const vistas = [];
+(enOferta ? (Array.isArray(est.ofertasVistas) ? est.ofertasVistas : []).concat(est.ultimaOferta || []) : []).forEach((iso) => { if (typeof iso === 'string' && vistas.indexOf(iso) < 0) vistas.push(iso); });
+en.ofertasVistas = vistas.slice(-30);
+const excluir = enOferta && (x.masOpciones || sinPreferencias) ? en.ofertasVistas : [];
 return salir('ofrecer', {
   leer: leer14(fechaPref),
   params: {

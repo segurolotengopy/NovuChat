@@ -1708,6 +1708,45 @@ describe('Agenda mínima v0: el flujo, de punta a punta', () => {
       expect(t.enviados[0]!.cuerpo).toBe('Sí, los sábados atendemos de 09:00 a 12:00.');
       expect(t.aRecepcion).toHaveLength(0);
     });
+    // Batería de Bellido del 10/12/2026, caso 7: «¿cuánto dura?» se contestaba e invitaba a elegir turno sin mostrar horarios.
+    it('NIEGA (caso 7): la respuesta a una pregunta no invita a elegir un turno si no trae horarios (la oración se quita; un mensaje, sin recepción)', () => {
+      for (const redaccion of [
+        'La consulta tiene una duración de 30 minutos. ⏱️ Puedes elegir tu turno cuando gustes. 😊',
+        'La consulta dura 30 minutos. ¡Puedes elegir el momento que prefieras para avanzar! ⏱️😊',
+        'La consulta dura 30 minutos y puedes elegir tu turno cuando gustes.',
+      ]) {
+        const m = mundo({ eventos: [] });
+        m.gemini.redactar = redaccion;
+        const t = pedir(m, { intencion: 'consultar', pregunta: '¿cuánto dura?' });
+        expect(t.enviados).toHaveLength(1);
+        expect(t.enviados[0]!.cuerpo).toMatch(/30 minutos/);
+        expect(t.enviados[0]!.cuerpo).not.toMatch(/elegir|escoger|seleccionar|cuando gustes/i);
+        expect(t.aRecepcion).toHaveLength(0);
+      }
+    });
+    it('NIEGA (caso 7): si la «respuesta» es solo la invitación a elegir, no es una respuesta: pasa con recepción', () => {
+      const m = mundo({ eventos: [] });
+      m.gemini.redactar = 'Puedes elegir tu turno cuando gustes. 😊';
+      const t = pedir(m, { intencion: 'consultar', pregunta: '¿cuánto dura?' });
+      expect(t.aRecepcion).toHaveLength(1);
+      expect(t.enviados[0]!.cuerpo).not.toMatch(/elegir tu turno/i);
+    });
+    // Batería de Bellido del 10/12/2026 (turnos 302, 310 y 314): saltos de línea en medio de la frase de una oferta redactada por el modelo.
+    it('NIEGA (saltos): la oferta redactada no trae saltos de línea en medio de la frase', () => {
+      const m = mundo({ eventos: [] });
+      m.gemini.redactar = 'Estos son los horarios del martes 6 de octubre:\n\nPuedes elegir\n entre las 11:00, 11:30 o 12:00 tocando uno\n de los botones aquí abajo 🗓️✨';
+      const t = pedir(m, {});
+      expect(botonesDe(t.enviados[0]!).length).toBeGreaterThan(0);
+      expect(t.enviados[0]!.cuerpo).not.toMatch(/(?<!\n)\n(?!\n)/);
+      expect(t.enviados[0]!.cuerpo).toMatch(/Puedes elegir entre las 11:00, 11:30 o 12:00 tocando uno de los botones/);
+    });
+    it('NIEGA (saltos): un salto antes de la puntuación no deja un espacio antes del punto', () => {
+      const m = mundo({ eventos: [] });
+      m.gemini.redactar = 'Horarios del martes 6 de octubre: 11:00, 11:30 o 12:00\n. Solo toca el botón que prefieras 🗓️';
+      const t = pedir(m, {});
+      expect(t.enviados[0]!.cuerpo).not.toMatch(/\n\.|\s\.\sSolo/);
+      expect(t.enviados[0]!.cuerpo).toMatch(/12:00\. Solo toca/);
+    });
     it('una pregunta sin respuesta (SIN_RESPUESTA) pasa con recepción: aviso más botón, nunca «te aviso»', () => {
       const m = mundo({ eventos: [] });
       m.gemini.redactar = 'SIN_RESPUESTA';
@@ -2312,6 +2351,27 @@ describe('Agenda mínima v0: ronda 2 de la revisora', () => {
       expect(idsDe(c)).toHaveLength(0);
       expect(m.calendario.eventos).toHaveLength(0);
       expect(c.resumen!['resumen']).toMatchObject({ ruta: 'transferir' });
+    });
+    // Batería de Bellido del 10/12/2026, caso 10: el segundo rechazo volvía a ofrecer los horarios del primero.
+    it('NIEGA (caso 10): ningún horario ya rechazado vuelve a ofrecerse en la conversación (la oferta 3 no repite la 1 ni la 2)', () => {
+      const m = mundo({ eventos: [] });
+      const o1 = idsDe(conOferta(m));
+      const o2 = idsDe(rechazar(m, 'ninguno me sirve'));
+      const o3 = idsDe(rechazar(m, 'tampoco me sirven'));
+      expect(o1).toHaveLength(3);
+      expect(o2).toHaveLength(3);
+      expect(o3).toHaveLength(3);
+      for (const id of o2) expect(o1).not.toContain(id);
+      for (const id of o3) { expect(o1).not.toContain(id); expect(o2).not.toContain(id); }
+    });
+    it('el tercer rechazo sigue transfiriendo (con las ofertas excluidas, igual que antes)', () => {
+      const m = mundo({ eventos: [] });
+      conOferta(m);
+      rechazar(m, 'ninguno me sirve');
+      rechazar(m, 'tampoco me sirven');
+      const c = rechazar(m, 'no me sirve ninguno');
+      expect(c.aRecepcion).toHaveLength(1);
+      expect(idsDe(c)).toHaveLength(0);
     });
     it('aunque el modelo no marque «masOpciones», las tres frases de rechazo cuentan (lo decide el código)', () => {
       const m = mundo({ eventos: [] });
