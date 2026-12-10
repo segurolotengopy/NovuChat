@@ -86,9 +86,10 @@ const CASOS: Caso[] = [
   C("46", "C consulta no cambia modo", "SE", "la dirección de la tienda, 5566778", NADA),
   C("47", "C consulta no cambia modo", "SR", "hola tienen envío a Potosí 71234567", NADA),
   // D. Datos con forma de consulta
-  C("48", "D región AR por nombre exacto", "SAR", "Cuyo", { entrega: { region: "reg:cuyo" }, codigo: ["region"] }, { region: "reg:cuyo" }),
-  C("49", "D provincia antes de región", "SAR", "Mendoza", NADA),
-  C("50", "D texto que contiene una región", "SAR", "vivo en Mendoza, Cuyo", NADA),
+  // 48 a 50, adaptados el 09/12/2026 (pedido de Andres): Argentina ya no tiene regiones; provincia, ciudad y dirección se leen del texto, separadas por comas.
+  C("48", "D antigua región AR: se toma como provincia", "SAR", "Cuyo", { entrega: { provincia: "Cuyo" }, codigo: ["provincia"] }),
+  C("49", "D provincia por texto", "SAR", "Mendoza", { entrega: { provincia: "Mendoza" }, codigo: ["provincia"] }),
+  C("50", "D provincia y ciudad separadas por coma", "SAR", "vivo en Mendoza, Cuyo", { entrega: { provincia: "vivo en Mendoza", ciudad: "Cuyo" }, codigo: ["provincia", "ciudad"] }),
   C("51", "D dirección ya no se pide", "SAR", "La dirección de envío es Av Corrientes 1234", NADA),
   C("52", "D datos con cola ¿está bien?", "SE", "Juan Pérez, CI 4412345, Cochabamba ¿está bien?", { entrega: { documento: "4412345" }, codigo: ["documento"] }, { documento: "4412345" }),
   C("53", "D departamento por nombre exacto", "SE", "La Paz", { entrega: { departamento: "dep:lp" }, codigo: ["departamento"] }, { departamento: "dep:lp" }),
