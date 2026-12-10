@@ -977,7 +977,7 @@ function bmRedaccion(texto, textoCliente, vendibles, conEnlace, topeEmojis) {
 // ni invente una que no. Sin coincidencia lo dice: «ninguna».
 function bmPuntuarCoincidencias(texto, vendibles, sinTope) {
   const FUERA = new Set(['quiero', 'tienen', 'tiene', 'tienes', 'cuanto', 'cuesta', 'precio', 'para', 'con', 'los', 'las', 'del', 'que', 'por', 'hola', 'buenas', 'buenos', 'dias', 'tardes', 'noches', 'favor', 'gracias', 'como', 'cual', 'cuales', 'hay', 'esta', 'este', 'esto', 'eso', 'ese', 'sus', 'mis', 'necesito', 'busco', 'sale', 'valor', 'costo', 'comprar', 'deseo', 'quisiera', 'puedo', 'ver', 'mas', 'muy', 'son', 'ser', 'pedir', 'venden', 'vende', 'info', 'informacion']);
-  const norma = vcNorm(texto);
+  const norma = vcNorm(texto).replace(/\b(?:buenos|bs) aires\b/g, ' ').replace(/\s+/g, ' ').trim();   // «Buenos Aires» es un lugar, no un aire acondicionado
   // «9 kg» y «18 BTU» se leen también pegados («9kg», «18btu»), como están en los nombres del catálogo.
   const juntas = norma.replace(/(\d+) (kg|btu|litros|lts|l|pulgadas|w)\b/g, '$1$2');
   const pal = [...new Set(norma.split(' ').concat(juntas === norma ? [] : juntas.split(' ')))].filter((w) => (w.length >= 3 || /\d/.test(w)) && !FUERA.has(w));
@@ -2134,7 +2134,7 @@ const BM_CAT_CLAUSULA_LISTA = /[\s,;]*(?:y\s+)?(?:m[aá]nd\w*|env[ií]\w*|p[aá]
 function bmIntencionCatalogo(texto, vendibles, ficha, agotados) {
   const crudo = String(texto === undefined || texto === null ? '' : texto);
   // «Pantallas de/para la compu» (o el celular, el monitor…) NO es un televisor: ni se niega ni se muestran televisores (misma regla que `icIntencion`).
-  const n = vcNorm(crudo).replace(/\bpantallas? (?:de|del|para) (?:la |una |mi |el |un )?(?:compu\w*|computador\w*|pc|laptop\w*|notebook\w*|celular\w*|movil\w*|monitor\w*)/g, ' ').replace(/\s+/g, ' ').trim();
+  const n = vcNorm(crudo).replace(/\bpantallas? (?:de|del|para) (?:la |una |mi |el |un )?(?:compu\w*|computador\w*|pc|laptop\w*|notebook\w*|celular\w*|movil\w*|monitor\w*)/g, ' ').replace(/\b(?:buenos|bs\.?) aires\b/g, ' ').replace(/\s+/g, ' ').trim();   // «Buenos Aires» es un lugar, no los aires acondicionados (Andres, 09/12/2026)
   if (n === '' || n.length > 160 || /\d/.test(n)) return null;
   // Una palabra de rol humano o de contacto («vendedor», «atienda», «asesor»…) pide una PERSONA, no una pieza: nunca es «una pieza que no figura» (G3 de la duodécima del #1142).
   if (bmRolHumano(n)) return null;

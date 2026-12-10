@@ -68,6 +68,14 @@ describe('O1: «no figura» lo arma la pieza común, no Bermejo', () => {
     expect(t).not.toMatch(/TELEVISOR/);   // ni una lista ni una viñeta de televisores
     expect(t).not.toMatch(/lo que ofrecemos/);   // y tampoco se niega
   });
+  it('«Buenos Aires» es un lugar: NO lleva a Aires acondicionados (Andres, 09/12/2026); «aires» a secas sí', () => {
+    for (const frase of ['¿tienen envío a Buenos Aires?', '¿hacen envíos a Bs. Aires?', 'tienen todo en buenos aires?']) {
+      const t = fig(frase);
+      expect(t, frase).not.toMatch(/Estos son los productos de Aires/);
+      expect(t, frase).not.toMatch(/AIRE ACONDICIONADO/);
+    }
+    expect(fig('¿tienen aires?')).toMatch(/Estos son los productos de Aires/);
+  });
   it('«pantallas» a secas SÍ es un televisor (no se niega)', () => {
     const t = fig('¿tienen pantallas?');
     expect(t).toMatch(/Estos son los productos de Televisores/);
