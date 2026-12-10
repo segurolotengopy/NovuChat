@@ -50,6 +50,8 @@
     "ubicacionTienda": "",
     "mapaTienda": "",
     "horarioTienda": "",
-    "enlaceCatalogo": ""
+    "enlaceCatalogo": "",
+    "grupoEnlace": "",
+    "grupoImagen": ""
   }
 }

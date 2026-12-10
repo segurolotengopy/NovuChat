@@ -298,6 +298,9 @@ const FORMAS_LOCALES = {
   // El enlace del catálogo web del comercio (https): sale como botón «Ver catálogo».
   'configBase.enlaceCatalogo': (v) => v === '' || v.length <= 300 && /^https:\/\/[a-z0-9.-]+(\/[^\s"'\\{}]*)?$/.test(v) && !v.endsWith('/'), // sin barra final: el catálogo de NovuTienda responde 404 con ella (el host solo lo rechaza `--publicable`)
   'configBase.horarioTienda': (v) => v.length <= 200,
+  // GRUPO DE WHATSAPP del comercio (Emil, 09/12/2026): el enlace de invitación (solo chat.whatsapp.com) y la imagen del QR (https con ruta, en un anfitrión de la tienda). Vacíos = sin grupo.
+  'configBase.grupoEnlace': (v) => v === '' || /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,40}$/.test(v),
+  'configBase.grupoImagen': (v) => { const m = /^https:\/\/([a-z0-9.-]+)\/[A-Za-z0-9._/-]{1,200}$/.exec(v); return v === '' || (m !== null && ANFITRIONES_TIENDA.concat(['casasmartbermejo.web.app']).includes(m[1])); },
   // UBICACIÓN DE LA TIENDA (25/11/2026): el enlace de Google Maps de la tienda (dato del comercio). Solo https a Google Maps (mismos anfitriones que `enlaceDeMapaValido` de la consola); vacío = sin dato.
   'configBase.mapaTienda': (v) => v === '' || mapaGoogleValido(v),
   'configBase.nombreNegocio': (v) => v.length >= 2 && v.length <= 80,
