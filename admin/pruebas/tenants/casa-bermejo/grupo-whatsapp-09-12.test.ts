@@ -8,7 +8,7 @@ import type { J } from '../../lib/flujo';
 import { ANA, crear, hablar, mTexto, textos } from './mundo';
 
 const ENLACE = 'https://chat.whatsapp.com/' + 'AbCdEfGhIjKlMnOp';
-const IMAGEN = 'https://storage.googleapis.com/casabermejo-prod-medios/tenants/casa-bermejo/publico/medios/_whatsapp/grupo-whatsapp.png';
+const IMAGEN = 'https://storage.googleapis.com/almacen-de-ejemplo/medios/grupo-whatsapp.png';
 const tipoDe = (p: J): string => String(p['type']);
 
 describe('grupo de WhatsApp', () => {

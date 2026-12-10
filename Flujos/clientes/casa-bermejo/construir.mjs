@@ -301,7 +301,8 @@ const FORMAS_LOCALES = {
   // GRUPO DE WHATSAPP del comercio (Emil, 09/12/2026): el enlace de invitación (solo chat.whatsapp.com) y la imagen del QR (https con ruta, en un anfitrión de la tienda). Vacíos = sin grupo.
   'configBase.grupoEnlace': (v) => v === '' || /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,40}$/.test(v),
   // La imagen vive en el almacén público de medios de la tienda (lo publica NovuTienda; el sitio web se reconstruye y la borraría).
-  'configBase.grupoImagen': (v) => v === '' || /^https:\/\/storage\.googleapis\.com\/casabermejo-prod-medios\/[A-Za-z0-9._/-]{1,200}\.(png|jpg|jpeg)$/.test(v),
+  // El nombre del almacén llega solo por el archivo local: aquí se valida la forma, nunca un nombre real.
+  'configBase.grupoImagen': (v) => v === '' || /^https:\/\/storage\.googleapis\.com\/[a-z0-9][a-z0-9_-]{1,61}[a-z0-9]\/[A-Za-z0-9._/-]{1,200}\.(png|jpg|jpeg)$/.test(v),
   // UBICACIÓN DE LA TIENDA (25/11/2026): el enlace de Google Maps de la tienda (dato del comercio). Solo https a Google Maps (mismos anfitriones que `enlaceDeMapaValido` de la consola); vacío = sin dato.
   'configBase.mapaTienda': (v) => v === '' || mapaGoogleValido(v),
   'configBase.nombreNegocio': (v) => v.length >= 2 && v.length <= 80,
