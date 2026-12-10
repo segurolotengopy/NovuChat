@@ -476,7 +476,8 @@ switch (plan) {
         agmT('Esa consulta no la puedo resolver por este chat. Escríbele directo a recepción tocando el botón.'));
       break;
     }
-    if (valida && niegaSinRespaldo(redactado)) {
+    // Solo se evalua si esa redaccion de verdad sale: con aviso (sin pregunta) o fuera de rango sale el texto fijo con botones (23/10).
+    if (valida && !(plan === 'ofrecer' && o.aviso && (o.aviso === 'fuera_de_rango' || !pregunta)) && niegaSinRespaldo(redactado)) {
       if (plan === 'ofrecer') ofertaNoMostrada = true;
       transferir('el asistente iba a negar algo que no está en sus datos; el paciente escribió: «' + cnRecorte(base.texto || t.texto || '', 200) + '»', agmT('Recepción confirma ese detalle con gusto. Escríbele directo tocando el botón.'));
       break;

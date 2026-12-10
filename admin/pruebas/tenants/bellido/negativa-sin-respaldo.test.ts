@@ -14,10 +14,10 @@ const REC = '59100000001';
 const AHORA = Date.UTC(2026, 9, 5, 14);
 const HUECO = { inicio: '2026-10-06T10:00:00-04:00', etiqueta: 'Mar 10:00' };
 
-const armar = (plan: 'responder' | 'ofrecer', redactado: string, texto: string, cfgExtra: J = {}): J[] => {
+const armar = (plan: 'responder' | 'ofrecer', redactado: string, texto: string, cfgExtra: J = {}, aviso: string | null = null, conPregunta = true): J[] => {
   const cfg = { nombreNegocio: 'Consultorio', numeroRecepcionDigitos: REC, numeroDoctorDigitos: '', modoPrueba: false, phoneNumberId: '1', nivelEmojis: 'ninguno',
     negativaSinRespaldo: BASE['negativaSinRespaldo'], negativaSinRespaldoTemas: BASE['negativaSinRespaldoTemas'], negativaSinRespaldoRespaldos: BASE['negativaSinRespaldoRespaldos'], ...cfgExtra };
-  const candado = { plan, redactar: true, texto, params: plan === 'responder' ? { pregunta: texto } : { servicio: 'control_nino_sano' }, oferta: { huecos: plan === 'ofrecer' ? [HUECO] : [], aviso: null, franjaLlena: false }, estado: {} };
+  const candado = { plan, redactar: true, texto, params: plan === 'responder' || conPregunta ? { pregunta: texto } : { servicio: 'control_nino_sano' }, oferta: { huecos: plan === 'ofrecer' ? [HUECO] : [], aviso, franjaLlena: false }, estado: {} };
   const refs = { Candado: [candado], 'Interpretar entrada': [{ from: FROM, nombrePerfil: 'Ana Pérez', ahoraMs: AHORA, texto }], 'Config del negocio': [cfg], Redactar: [{ content: { parts: [{ text: redactado }] } }] };
   return ejecutar(CODIGO, [{}], refs, { $getWorkflowStaticData: () => ({}) });
 };
@@ -79,5 +79,17 @@ describe('Bellido · NEGADO (no deriva)', () => {
       expect(hayAviso(r)).toBe(false);
       expect(visible(r)).toContain('No realizamos consultas a domicilio.');
     }
+  });
+  // Ronda 1 (10/12/2026): con aviso (sin pregunta) o fuera de rango sale el texto fijo con botones, no la redacción: una negativa en la redacción que no sale no deriva.
+  it('con `fuera_de_rango`, una redacción con negativa NO deriva y la oferta conserva sus botones', () => {
+    const r = armar('ofrecer', 'No realizamos consultas a domicilio. Tengo el martes a las 10:00.', '¿Atienden a domicilio? Quiero cita', {}, 'fuera_de_rango');
+    expect(hayBoton(r)).toBe(false);
+    expect(hayAviso(r)).toBe(false);
+    expect(visible(r)).toContain('días de anticipación');
+  });
+  it('con un aviso y sin pregunta, una redacción con negativa NO deriva y no pierde su oferta', () => {
+    const r = armar('ofrecer', 'No realizamos consultas a domicilio. Tengo el martes a las 10:00.', 'Quiero cita', {}, 'franja_llena', false);
+    expect(hayBoton(r)).toBe(false);
+    expect(hayAviso(r)).toBe(false);
   });
 });

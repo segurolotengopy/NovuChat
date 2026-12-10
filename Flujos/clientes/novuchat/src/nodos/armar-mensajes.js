@@ -103,7 +103,7 @@ if (plan.ruta === 'sin_estado') {
   // Negativa sin respaldo (core `ctNegativaSinRespaldo`, dato opcional `datos.negativaSinRespaldo`): lo que el modelo niega y ningún dato respalda pasa con el equipo (ruta `equipo`: aviso y botón).
   const ns = chDatos(cfg).negativaSinRespaldo;
   const reNs = (l) => (Array.isArray(l) && l.length ? new RegExp(l.map((x) => '(?:' + x + ')').join('|')) : null);
-  const negadoSinRespaldo = () => ctNegativaSinRespaldo(res.texto, { norm: chNorm, oraciones: (x) => x.split(/(?<=[.!?…])\s+/).filter((o) => o.trim() !== ''), temas: reNs(ns.temas), respaldos: reNs(ns.respaldos), consulta: eventos.filter((e) => e.k === 'texto' || e.k === 'audio').map((e) => e.c).join(' ') }).hay;
+  const negadoSinRespaldo = () => { try { return ctNegativaSinRespaldo(res.texto, { norm: chNorm, oraciones: (x) => x.split(/(?<=[.!?…])\s+/).filter((o) => o.trim() !== ''), temas: reNs(ns.temas), respaldos: reNs(ns.respaldos), consulta: eventos.filter((e) => e.k === 'texto' || e.k === 'audio').map((e) => e.c).join(' ') }).hay; } catch (e) { return false; } };
   // `accion` del modelo: solo se ejecuta si el CÓDIGO la confirma con lo que el cliente escribió. La etiqueta del modelo no basta.
   if (plan.ruta === 'modelo' && res.accionConfirmada === 'equipo') { plan.ruta = 'equipo'; plan.hechos.pidioEquipo = true; }
   else if (plan.ruta === 'modelo' && res.accionConfirmada === 'planes') { plan.ruta = chPedirDatosAntes(antes) ? 'pedirNombre' : 'planes'; plan.hechos.pidioPlanes = true; }

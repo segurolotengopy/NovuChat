@@ -137,3 +137,44 @@ describe('negativa sin respaldo en venta · el dato del Demo B (lienzo versionad
     expect(r['avisos']).not.toContain('negativa_sin_respaldo');
   });
 });
+
+describe('negativa sin respaldo en venta · no deja pasar el cobro real de la prohibición 3 (ronda 1)', () => {
+  const DICE_SIMULADO = /(simulad|simulacr|demostraci[oó]n|\bdemo\b|no\s+cobra)/i;
+  const TEXTO = '¡Pago verificado! Es simulado; lamentablemente por ahora no hacemos entregas a domicilio.';
+  const DATO_E = { temas: ['\\bentregas?\\b', '\\bdomicilio\\b'], respaldos: ['\\bstock\\b'] };
+  for (const marca of ['', ' [PEDIDO_CONFIRMADO]']) {
+    it(`con cobroRealActivo vacío${marca === '' ? '' : ' y pedido confirmado'}, el texto final sigue diciendo «simulado»`, () => {
+      const r = procesar(TEXTO + marca, { negativaSinRespaldo: DATO_E, cobroRealActivo: '' });
+      expect(r['avisos']).toContain('negativa_sin_respaldo');
+      expect(String(r['respuesta'])).toMatch(DICE_SIMULADO);
+    });
+  }
+});
+
+describe('negativa sin respaldo en venta · dato con cuantificadores anidados (ReDoS)', () => {
+  it('«(a+)+$» es un dato inválido: no deriva y deja el aviso', () => {
+    const r = procesar('No hacemos reservas de mesas.', { negativaSinRespaldo: { temas: ['(a+)+$'], respaldos: [] } });
+    expect(r['transferir']).toBe(false);
+    expect(r['avisos']).toContain('negativa_dato_invalido');
+    const r2 = procesar('No hacemos reservas de mesas.', { negativaSinRespaldo: { temas: ['\\breservas?\\b'], respaldos: ['(\\w*)*x'] } });
+    expect(r2['avisos']).toContain('negativa_dato_invalido');
+  });
+  const ANIDADO = /\((?:[^()\\]|\\.)*[+*]\)[+*{]/;
+  const dato = (v: unknown): J => (typeof v === 'string' ? JSON.parse(v) : (v as J));
+  const versionados: Record<string, () => unknown> = {
+    'CEAMI (config-base)': () => JSON.parse(leer('admin/scripts/datos/ceami-demo/config-base.json'))['negativaSinRespaldo'],
+    'Demo B («Config base»)': () => configBase(leerFlujo('clientes/demo-b/demo-b-venta-cobro.json'))['negativaSinRespaldo'],
+    'chat de NovuChat (datos)': () => JSON.parse(leer('admin/scripts/datos/chat-novuchat/novuchat.json'))['datos']['negativaSinRespaldo'],
+  };
+  for (const [nombre, obtener] of Object.entries(versionados)) {
+    it(`${nombre}: compila y no tiene cuantificadores anidados`, () => {
+      const d = dato(obtener());
+      const patrones = [...(d['temas'] ?? []), ...(d['respaldos'] ?? [])] as string[];
+      expect(patrones.length).toBeGreaterThan(0);
+      for (const p of patrones) {
+        expect(() => new RegExp(p), p).not.toThrow();
+        expect(ANIDADO.test(p), p).toBe(false);
+      }
+    });
+  }
+});
