@@ -794,7 +794,7 @@
     "Mar 12:30",
     "Mar 13:00",
     "Mar 13:30",
-    "Recepción puede buscar contigo otra opción de horario. Toca el botón y escríbele.",
+    "Recepción puede ayudarte a buscar otra opción de horario. Toca el botón y escríbele.",
     "Escribir a recepción"
    ],
    "aOtros": [
@@ -818,9 +818,9 @@
     "Mar 13:00",
     "Mar 13:30",
     "Estos son los horarios más cercanos para control del niño sano:\n• martes 6 de octubre a las 12:30\n• martes 6 de octubre a las 13:00\n• martes 6 de octubre a las 13:30\n\nToca el horario que prefieras.\n\n• Mar 12:30\n• Mar 13:00\n• Mar 13:30\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa.",
-    "Recepción puede buscar contigo otra opción de horario. Toca el botón y escríbele.",
+    "Recepción puede ayudarte a buscar otra opción de horario. Toca el botón y escríbele.",
     "Escribir a recepción",
-    "Recepción puede buscar contigo otra opción de horario. Toca el botón y escríbele.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+    "Recepción puede ayudarte a buscar otra opción de horario. Toca el botón y escríbele.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
    ],
    "aOtros": [
     "Mamá de Ana | +59100000011 | el paciente rechazó tres ofertas seguidas de horarios"
@@ -1808,13 +1808,13 @@
  "audio_ilegible": {
   "normal": {
    "aPaciente": [
-    "Para ayudarte bien, ¿me escribes tu mensaje o me mandas otra nota de voz?"
+    "Para ayudarte bien, ¿me lo puedes escribir o mandar en otra nota de voz?"
    ],
    "aOtros": []
   },
   "respaldo": {
    "aPaciente": [
-    "Para ayudarte bien, ¿me escribes tu mensaje o me mandas otra nota de voz?"
+    "Para ayudarte bien, ¿me lo puedes escribir o mandar en otra nota de voz?"
    ],
    "aOtros": []
   }

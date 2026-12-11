@@ -497,7 +497,7 @@ switch (plan) {
   case 'audio_ilegible': {
     const cuerpo = base.audioMuyLargo
       ? agmT('Tu nota de voz es muy larga para escucharla entera. ¿Me cuentas lo esencial por escrito o en un audio más corto?')
-      : agmT('Para ayudarte bien, ¿me escribes tu mensaje o me mandas otra nota de voz?');
+      : agmT('Para ayudarte bien, ¿me lo puedes escribir o mandar en otra nota de voz?');
     agregar('paciente', mTexto(cuerpo), cuerpo, cuerpo, { tipoReporte: 'text' });
     break;
   }
@@ -670,7 +670,7 @@ switch (plan) {
   case 'transferir':
     transferir(params.motivo || 'consulta sin respuesta', params.rechazos
       // HB4: tres rechazos seguidos de ofertas.
-      ? agmT('Recepción puede buscar contigo otra opción de horario. Toca el botón y escríbele.')
+      ? agmT('Recepción puede ayudarte a buscar otra opción de horario. Toca el botón y escríbele.')
       : agmT('Recepción puede ayudarte con esa consulta. Toca el botón y escríbele.'));
     break;
 

@@ -1336,7 +1336,7 @@ describe('Agenda mínima v0: el flujo, de punta a punta', () => {
       const m = mundo({ eventos: [], desactivados: ['Transcribir audio'] });
       const t = m.turno(audio(MAMA));
       expect(t.enviados).toHaveLength(1);
-      expect(t.enviados[0]!.cuerpo).toMatch(/Para ayudarte bien, ¿me escribes tu mensaje/);
+      expect(t.enviados[0]!.cuerpo).toMatch(/Para ayudarte bien, ¿me lo puedes escribir/);
       expect(t.extraer).toHaveLength(0);
       // Una nota de voz no deja rastro escrito en la consola.
       expect(t.ingesta[0]!['texto']).toBe('(audio) el cliente envió una nota de voz');
@@ -2536,7 +2536,7 @@ describe('Agenda mínima v0: ronda 2, lo de «Armar mensajes»', () => {
     for (const dicho of ['ninguno me sirve', 'ninguno, dame otros']) { m.gemini.extraer = extraccion({ masOpciones: true }); m.turno(texto(MAMA, dicho)); }
     m.gemini.extraer = extraccion({ masOpciones: true });
     const c = m.turno(texto(MAMA, 'tampoco me sirven'));
-    expect(c.aPaciente(MAMA)[0]!.cuerpo).toMatch(/^Recepción puede buscar contigo otra opción de horario/);
+    expect(c.aPaciente(MAMA)[0]!.cuerpo).toMatch(/^Recepción puede ayudarte a buscar otra opción de horario/);
     expect(c.aRecepcion).toHaveLength(1);
   });
 });
@@ -4537,7 +4537,7 @@ const PANEL_USTED_SIN_TEXTOS: J = (() => {
   return p;
 })();
 // Las palabras que delatan el tuteo (o el voseo) en un texto de usted: las de la decisión de Andres y, como red para huecos de la tabla del core, otras formas de la segunda persona.
-const PALABRAS_DE_TUTEO = /(?<![\p{L}])(toca|tú|tu|tus|te|ti|tienes|prefieras|prefieres|puedes|escribe|escríbele|dime|tócale|quieres|necesitas|ves|eres|elige|cuentas|repites|envías|buscas|crees|disculpa)(?![\p{L}])/iu;
+const PALABRAS_DE_TUTEO = /(?<![\p{L}])(toca|tú|tu|tus|te|ti|tienes|prefieras|prefieres|puedes|escribe|escríbele|dime|tócale|quieres|necesitas|ves|eres|elige|cuentas|repites|envías|buscas|crees|disculpa|escribes|mandas|contigo)(?![\p{L}])/iu;
 const FORMAS_DE_TUTEO = /\p{L}{3,}(?:ar|er|ir)te(?![\p{L}])|\p{L}+[eéíáó]me(?![\p{L}])/iu;
 const PALABRAS_DE_USTED = /(?<![\p{L}])(usted|ustedes|tocá|toque|tenés|querés|podés|escribile|escriba)(?![\p{L}])/iu;
 const hallazgos = (textosEnviados: string[], re: RegExp): string[] => textosEnviados.filter((x) => re.test(x));
