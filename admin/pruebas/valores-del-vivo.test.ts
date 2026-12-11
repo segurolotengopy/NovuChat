@@ -71,6 +71,18 @@ describe('valores-del-vivo.py: extraccion', () => {
     expect(r.status).toBe(0);
     expect(valores).toEqual({ REEMPLAZAR_PLANILLA_PROSPECTOS_ID_X: PLANILLA, REEMPLAZAR_RUTA_RECEPTOR_X: RUTA });
   });
+  it('la ruta del carrito del catálogo valida la misma forma que la del receptor', () => {
+    const v = flujo([nodo('Carrito del catálogo', { path: 'REEMPLAZAR_RUTA_CARRITO_X' })]);
+    const ok = helper(v, flujo([nodo('Carrito del catálogo', { path: RUTA })]), ['REEMPLAZAR_RUTA_CARRITO_X']);
+    expect(ok.r.status).toBe(0);
+    expect(ok.valores).toEqual({ REEMPLAZAR_RUTA_CARRITO_X: RUTA });
+    expect(ok.out).not.toContain(RUTA);
+    for (const malo of ['a/b', 'corta']) {
+      const r = helper(v, flujo([nodo('Carrito del catálogo', { path: malo })]), ['REEMPLAZAR_RUTA_CARRITO_X']);
+      expect(r.r.status).toBe(1);
+      expect(r.valores).toEqual({});
+    }
+  });
   it('doble coincidencia: dos valores distintos del mismo marcador => falla, nombrando el marcador, sin valores', () => {
     const v = flujo([nodo('A', { a: 'REEMPLAZAR_WABA_ID_X' }), nodo('B', { b: 'REEMPLAZAR_WABA_ID_X' })]);
     const vivo = flujo([nodo('A', { a: WABA }), nodo('B', { b: '700000000007' })]);
