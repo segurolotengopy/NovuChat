@@ -77,7 +77,7 @@
     ]
   },
   "textos": {
-    "cortes": "Recibimos su mensaje, pero por este chat solo podemos leer texto, notas de voz, fotos y archivos PDF.\n\nCuéntenos por escrito o con una nota de voz en qué podemos ayudarle.",
+    "cortes": "Recibimos su mensaje. Puede escribirnos, mandarnos una nota de voz, una foto o un PDF, como prefiera.",
     "fueraDePais": "Hola, soy el asistente de atención y ventas. Por este chat atendemos pedidos de números de Bolivia.\n\nGracias por escribirnos.",
     "saludoMinimo": "Hola, soy el asistente de atención y ventas.",
     "identidad": "Soy el asistente virtual de atención y ventas de {NEGOCIO}: una inteligencia artificial. Podemos mostrarle las piezas del catálogo y armar su pedido; lo que necesite de una persona, lo pasamos a nuestra encargada.",
