@@ -61,3 +61,10 @@ Código de Bellido **descongelado por orden expresa de Andres el 04/11/2026 solo
 ## B4 (08/12/2026): variantes declaradas
 
 «Normalizar entrada», «Config del negocio», «Uso extendido», «Comercio no operativo» y «Carga de entrada» ya no viven en `src/nodos/`: son las variantes declaradas de `Flujos/src/core/sin-agente/agenda/` (sin nombres de cliente) y `construir.mjs` las incluye al final del nodo. Las listas de palabras clave del cliente (`palabrasClaveDoctor`, `palabrasClaveClinicas`) son dato de su «Config base» (`flujo.plantilla.json`). Ver `Flujos/src/core/VARIANTES.md`.
+
+## Negativa sin respaldo (10/12/2026; pieza común `Flujos/src/core/texto/negativa-sin-respaldo.js`)
+
+- **Incluida desde su fuente, nunca copiada:** `construir.mjs` (`conNegativa`) la pega byte a byte delante del código propio de «Armar mensajes».
+- **Propio de Bellido (11 líneas en `src/nodos/armar-mensajes.js`, tope `codigo-propio.json` sin subir):** `niegaSinRespaldo(texto)` y su enganche en `ofrecer` / `responder`: si la redacción válida del modelo niega algo que ningún dato respalda, el turno transfiere (aviso a recepción + botón, derivación en positivo) y la oferta de ese turno no se muestra. Una consulta de disponibilidad respondida con horarios NO deriva y conserva sus botones.
+- **Datos (en «Config base»):** `negativaSinRespaldo` (`si` la enciende), `negativaSinRespaldoTemas` y `negativaSinRespaldoRespaldos` (listas `a|b|c`); la lectura de los tres campos vive en core (`CAMPOS_BASE` de `Flujos/src/core/sin-agente/agenda/config-del-negocio.js`).
+- **Mensajes por conversación: 0 al paciente; un aviso a recepción por cada derivación.** Pruebas: `admin/pruebas/tenants/bellido/negativa-sin-respaldo.test.ts`.

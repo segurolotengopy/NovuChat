@@ -50,7 +50,7 @@ describe('(1) El cableado: +2 nodos (97 → 99), entre «¿Trae un medio?» y el
   it('el manifiesto incluye `parrafos.js` ANTES de «Procesar respuesta» y de «Mensaje a enviar», y las piezas del catálogo en el orden pedido', () => {
     const m = JSON.parse(readFileSync(join(RAIZ_REPO, 'Flujos/manifiestos/clientes/demo-b/demo-b-venta-cobro.json'), 'utf8')) as { codigo: Record<string, string | string[] | { archivo: string[] }> };
     const lista = (n: string): string[] => { const v = m.codigo[n]; return Array.isArray(v) ? v : typeof v === 'object' && v ? v.archivo : [String(v)]; };
-    expect(lista('Procesar respuesta')).toEqual(['core/texto/parrafos.js', 'core/venta/procesar-respuesta.js']);
+    expect(lista('Procesar respuesta')).toEqual(['core/texto/parrafos.js', 'core/texto/negativa-sin-respaldo.js', 'core/venta/procesar-respuesta.js']);
     expect(lista('Mensaje a enviar')).toEqual(['core/texto/parrafos.js', 'core/mensaje-a-enviar-venta.js']);
     expect(lista('Catálogo por código')).toEqual(['core/sin-agente/mensajes.js', 'modulos/productos/lista-de-catalogo.js', 'core/texto/parrafos.js',
       'modulos/productos/intencion-de-catalogo.js', 'modulos/productos/catalogo-antes-del-agente.js']);

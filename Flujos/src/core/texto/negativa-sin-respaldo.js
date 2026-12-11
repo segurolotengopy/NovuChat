@@ -1,6 +1,7 @@
 // CORE · TEXTO · NEGATIVA SIN RESPALDO (08/12/2026). `ctNegativaSinRespaldo(texto, op)`: detecta, en el texto libre del modelo, las oraciones que NIEGAN un servicio o una posibilidad («no hacemos…», «lamentablemente…», «por el momento solo…»). Función PURA para incluir byte a byte en un nodo Code de n8n (JS): sin importaciones ni globales de Node.
 // Regla (Andres, 08/12/2026): las consultas se responden en afirmativo y lo que no se sabe se pasa a recepción. El prompt no es una barrera: esta pieza lo hace cumplir en código; quien la llama quita la oración y responde con la derivación.
-// op = { norm, oraciones, respaldos, consulta }:
+// op = { norm, oraciones, respaldos, temas, consulta }:
+//   temas            → (opcional) expresión (sobre texto normalizado, sin las banderas g ni y) con los temas de servicio PROPIOS del comercio; se suma a los temas de servicio de la pieza. Sin ella, la conducta es la de siempre;
 //   consulta         → (opcional) el texto del cliente al que responde el modelo; permite reconocer la negativa suelta («Por ahora no.»);
 //   norm(texto)      → texto en minúsculas y sin tildes (el normalizador del flujo);
 //   oraciones(texto) → lista de oraciones del texto (el partidor del flujo, en el orden y con el formato del original);
@@ -27,15 +28,18 @@ function ctNegativaSinRespaldo(texto, op) {
   const t = typeof texto === 'string' ? texto : '';
   if (op === null || typeof op !== 'object' || typeof op.norm !== 'function' || typeof op.oraciones !== 'function') throw new Error('ctNegativaSinRespaldo: faltan los ayudantes norm y oraciones');
   const respaldos = op.respaldos !== null && typeof op.respaldos === 'object' && typeof op.respaldos.test === 'function' ? op.respaldos : null;
+  const temas = op.temas !== null && op.temas !== undefined ? op.temas : null;
+  if (temas !== null && (typeof temas.test !== 'function' || temas.global || temas.sticky)) throw new Error('ctNegativaSinRespaldo: temas debe ser una expresion sin las banderas g ni y');
+  const esTema = (n) => CT_TEMA_DE_SERVICIO.test(n) || (temas !== null && temas.test(n));
   const consulta = typeof op.consulta === 'string' ? op.norm(op.consulta) : '';
-  const consultaDeServicio = CT_TEMA_DE_SERVICIO.test(consulta) && !CT_PIDE_DATOS.test(consulta);
+  const consultaDeServicio = esTema(consulta) && !CT_PIDE_DATOS.test(consulta);
   const consultaNiega = consultaDeServicio && /\bno\b/.test(consulta);
   const lista = op.oraciones(t);
   const esNegativa = (o) => {
     const n = op.norm(o);
     const pregunta = /^[\s¿¡]*¿/.test(o) || /\?\s*$/.test(o);
     if (pregunta || CT_CORTESIAS_SIN_NEGATIVA.test(n) || CT_PIDE_DATOS.test(n) || (respaldos !== null && respaldos.test(n))) return false;
-    if (CT_TEMA_DE_SERVICIO.test(n) && CT_FORMAS_DE_NEGATIVA.some((re) => re.test(n))) return true;
+    if (esTema(n) && CT_FORMAS_DE_NEGATIVA.some((re) => re.test(n))) return true;
     return consultaDeServicio && (CT_NEGATIVA_SUELTA.test(n) || (consultaNiega && CT_SOLO_CONFIRMA.test(n)));
   };
   const marcas = lista.map(esNegativa);

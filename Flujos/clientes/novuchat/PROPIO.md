@@ -67,3 +67,10 @@ Pendiente: ensayo en el Demo A, reseteo de fichas por `comprometer` y `chatNovuc
 ## Mensajes por conversación
 
 0 agregados y 0 quitados por este archivo (documentación).
+
+## Negativa sin respaldo (10/12/2026; pieza común `Flujos/src/core/texto/negativa-sin-respaldo.js`)
+
+- **Incluida desde su fuente, nunca copiada:** el paquete `negativa` de `construir.mjs` (marca `+negativa`) la pega byte a byte en «Armar mensajes» y en «Replanificar mensajes».
+- **Propio del chat (5 líneas en `src/nodos/armar-mensajes.js`, tope `codigo-propio.json` sin subir):** si el modelo (`origen` `modelo`) niega algo que ningún dato respalda, la ruta pasa a `equipo` (aviso y botón al equipo), sin marcar `pidioEquipo`. El `origen` `respaldo` no se evalúa.
+- **Dato opcional** `datos.negativaSinRespaldo` en `admin/scripts/datos/chat-novuchat/novuchat.json` (`{ temas, respaldos }`, listas de expresiones; `construir.mjs` las valida). Los ensayos heredan `datos` de `novuchat.json`.
+- **Mensajes por conversación: 0 al cliente; un aviso a recepción (plantilla) por cada derivación.** Pruebas: bloque «negativa sin respaldo en el chat de NovuChat» de `admin/pruebas/chat-novuchat-flujo.test.ts` y la validación en `chat-novuchat-lib.test.ts`.
