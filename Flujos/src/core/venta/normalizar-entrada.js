@@ -181,9 +181,15 @@ for (const item of $input.all()) {
     case 'video':
     case 'contacts':
     default: {
+      // Lo que el cliente SÍ puede mandar (Andres, 10/12/2026): solo lo que este flujo lee. Los flujos con esta pieza leen
+      // nota de voz, foto y PDF; `leeAudio: false` o `leeImagenes: false` en la config los quita de la lista.
+      const mandables = (cfg.leeAudio !== false ? ['una nota de voz'] : []).concat(cfg.leeImagenes !== false ? ['una foto', 'un PDF'] : []);
+      const puedeMandar = 'escribirte' + (mandables.length
+        ? ' o mandarte ' + (mandables.length > 1 ? mandables.slice(0, -1).join(', ') + ' o ' + mandables[mandables.length - 1] : mandables[0])
+        : '');
       userInput = 'AVISO_SISTEMA: el cliente envió un mensaje de tipo "' + tipo +
-        '" que no puedes leer. Respóndele cortésmente que por ahora atiendes por texto ' +
-        'y retomá la venta donde quedó.';
+        '", un formato fuera de los que lee este chat. Respóndele con cortesía y en positivo, diciéndole lo que sí puede hacer: ' +
+        puedeMandar + ', y retoma la venta donde quedó.';
     }
   }
 

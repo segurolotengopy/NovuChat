@@ -258,6 +258,9 @@ export const NORMALIZADORES_VERIFICADOS = {
   '475bc928539bf4ccf659bc8dac370e8bdd93eedce8f669a590feb8a8270a058c': 'Normalizar entrada del Demo A / agendamiento antiguo',
   // Demo B: huella nueva desde el 28/11/2026 (el normalizador emite `seleccionId`); `rafaga-extremo.test.ts` lo vuelve a ejecutar.
   '318118ebc722dc3c61cc7a4e7dda497e9e38b93eaab7c78825911ba112ac1564': 'Normalizar entrada del Demo B',
+  // 10/12/2026: texto de rechazo en positivo (el aviso de un tipo que el flujo no lee dice lo que SÍ puede mandar el cliente); `rafaga-extremo.test.ts` los ejecuta.
+  '4f07c5f71fd3f185c7b04cfceb08ddb01e013926337ff4c2a0d5114b5a9a9415': 'Normalizar entrada del Demo A (texto de rechazo en positivo)',
+  'd704935cfe674d6a4f1604c996dcfdf2e52d954d31ad64cf024dac816808d89c': 'Normalizar entrada del Demo B (texto de rechazo en positivo)',
 };
 export const huellaDe = (codigo) => createHash('sha256').update(String(codigo)).digest('hex');
 

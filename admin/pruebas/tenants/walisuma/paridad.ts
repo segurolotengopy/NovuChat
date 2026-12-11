@@ -146,7 +146,18 @@ const PROMPT_EN_POSITIVO = (guion: string, llamada: number): DiferenciaDeclarada
   autorizadoPor: 'Andres, botón del 05/12/2026 («Código + prompt», «Usar esa redacción»)',
 }));
 const GUIONES_CON_MODELO = ['venta-completa-texto', 'envio-bajo-umbral-ubicacion', 'carrito-catalogo-web', 'cobro-cambiado-cierra', 'cobro-cambiado-servidor-no-cierra', 'qr-abierto-pide-envio', 'comprobante-por-corregir', 'comprobante-valido', 'comprobante-sin-cotejo', 'miniCRM', 'avisos', 'derivacion-por-motivo', 'baja', 'identidad', 'puerta', 'fallas', 'textos-del-pedido', 'qr-y-pedido', 'carrito-listo-largo'];
+/**
+ * TEXTO DE RECHAZO EN POSITIVO (10/12/2026; reclamo de Andres: «el texto del rechazo también está mal, porque no solamente acepta texto»). Cambia el dato `textos.cortes` (lo que ve el cliente que manda un tipo que el flujo
+ * no lee): de «…solo podemos leer texto, notas de voz, fotos y archivos PDF…» a «Recibimos su mensaje. Puede escribirnos, mandarnos una nota de voz, una foto o un PDF, como prefiera.». Un mensaje, igual que antes (0 agregados).
+ * `texto-de-rechazo-en-positivo.test.ts` lo prueba y niega las palabras prohibidas.
+ */
+const TEXTO_DE_RECHAZO = (guion: string, turno: number): DiferenciaDeclarada[] => ['ingesta[1].cuerpo.texto', 'llamadas[3].cuerpo.text.body', 'llamadas[4].cuerpo.texto', 'mensajes[0].payload.text.body'].map((campo) => ({
+  guion, turno, campo,
+  porque: 'el texto fijo de rechazo (`textos.cortes`) dice en positivo lo que el cliente sí puede mandar, sin «solo»',
+  autorizadoPor: 'Andres, por botón «Más corto», 10/12/2026 (reclamo sobre el texto de rechazo)',
+}));
 export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
+  ...TEXTO_DE_RECHAZO('medios', 9),
   ...GUIONES_CON_MODELO.flatMap((g) => PRODUCTO_BUSCADO(g, 5)), ...PRODUCTO_BUSCADO('medios', 7),
   ...GUIONES_CON_MODELO.flatMap((g) => PROMPT_EN_POSITIVO(g, 5)), ...PROMPT_EN_POSITIVO('medios', 7),
   ...RECLAMO_ENVIO('textos-del-pedido', 10),
