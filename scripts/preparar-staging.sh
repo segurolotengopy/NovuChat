@@ -37,6 +37,10 @@
 #                 externo), crea NOVUTIENDA_CONFIRMAR con valor aleatorio (la Function
 #                 falla cerrado hasta cargar el mapa real) y NOVUTIENDA_CATALOGO con `{}`
 #                 (sin ningún token), cada uno con su secretAccessor. Idempotente
+#     reinicio    SOLO sobre un staging que ya existe: amplía la condición de
+#                 desplegadorSecretos con REINICIO_ (Function `reiniciarTelefono`), crea
+#                 REINICIO_N8N_API_KEY con valor aleatorio (en staging la Function falla
+#                 cerrado: n8n responde 401) y su secretAccessor. Idempotente
 #     sitio       el SEGUNDO sitio de Hosting de staging (T-37: la página pública del
 #                 catálogo, otro origen que la consola). Va ANTES de `github`
 #     storage     el rol del agente de Storage (DESPUÉS de crear el bucket a mano)
@@ -76,8 +80,8 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 case "$FASE" in
-  apis|firestore|app|wif|cuentas|secretos|salida-persona|alertas|novutienda|sitio|storage|invocadores|github|verificar) ;;
-  *) echo "Uso: $0 <apis|firestore|app|wif|cuentas|secretos|salida-persona|alertas|novutienda|sitio|storage|invocadores|github|verificar> --proyecto <id> [--aplicar] [--sitio-catalogo <id>]" >&2; exit 2 ;;
+  apis|firestore|app|wif|cuentas|secretos|salida-persona|alertas|novutienda|reinicio|sitio|storage|invocadores|github|verificar) ;;
+  *) echo "Uso: $0 <apis|firestore|app|wif|cuentas|secretos|salida-persona|alertas|novutienda|reinicio|sitio|storage|invocadores|github|verificar> --proyecto <id> [--aplicar] [--sitio-catalogo <id>]" >&2; exit 2 ;;
 esac
 [[ "$P" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || { echo "✗ --proyecto: ID de proyecto de Google Cloud inválido" >&2; exit 2; }
 # T-37: la página pública del catálogo vive en un segundo sitio de Hosting. Su id
@@ -238,6 +242,9 @@ PREFIJO_NOVUTIENDA="NOVUTIENDA_"
 SECRETOS_NOVUTIENDA=(NOVUTIENDA_CONFIRMAR NOVUTIENDA_CATALOGO)
 # NOVUTIENDA_CATALOGO (fuente externa del catálogo web: baseUrl y bearer por comercio) nace con `{}`: ningún comercio, falla cerrado.
 SECRETO_NOVUTIENDA_CATALOGO="NOVUTIENDA_CATALOGO"
+# Reinicio de un teléfono de prueba (Function reiniciarTelefono): prefijo EXACTO REINICIO_.
+PREFIJO_REINICIO="REINICIO_"
+SECRETOS_REINICIO=(REINICIO_N8N_API_KEY)
 
 # Solo lectura. 0 = sa-deploy-staging ya tiene el binding de desplegadorSecretos con la
 # condición «secretos-de-las-functions» · 1 = NO está (la política se leyó bien) ·
@@ -354,13 +361,14 @@ fase_cuentas() {
   done
   # Secretos: rol a medida que NO lee valores ni cambia accesos, con condición
   # por prefijo (INGESTA_, GEMINI_API_KEY, COBRADOR_, SALIDA_PERSONA_, ALERTAS_).
-  # También NOVUTIENDA_ (confirmar pedidos de catálogo externo; fase `novutienda`).
+  # También NOVUTIENDA_ (confirmar pedidos de catálogo externo; fase `novutienda`) y
+  # REINICIO_ (reiniciar un teléfono de prueba; fase `reinicio`).
   if existe gc iam roles describe desplegadorSecretos; then nota "el rol desplegadorSecretos ya existe"
   else correr "crear el rol desplegadorSecretos" -- gc iam roles create desplegadorSecretos --title="Desplegador de secretos" \
       --permissions=secretmanager.secrets.get,secretmanager.versions.get,secretmanager.versions.list,secretmanager.secrets.getIamPolicy --stage=GA; fi
   # IDEMPOTENCIA: `add-iam-policy-binding` con OTRA expresión no reemplaza el binding
   # de condición que ya existe: agregaría uno paralelo. Por eso, si el binding ya
-  # está, esta fase no lo toca; ampliarlo es trabajo de las fases `salida-persona` y `alertas`,
+  # está, esta fase no lo toca; ampliarlo es trabajo de las fases `salida-persona`, `alertas`, `novutienda` y `reinicio`,
   # que lo edita en su lugar con `set-iam-policy` (con etag).
   if (( rc_b == 0 )); then
     nota "el binding con condición «secretos-de-las-functions» ya existe: no se toca (para ampliarlo, fases salida-persona y alertas)"
@@ -522,6 +530,43 @@ fase_novutienda() {
   nota "después de esta fase, el despliegue a staging ya encuentra los secretos y puede leer sus metadatos"
 }
 
+fase_reinicio() {
+  titulo "Reinicio de teléfonos: REINICIO_N8N_API_KEY en $P, sobre un staging ya creado"
+  # Mismo problema que `novutienda`: sin el prefijo REINICIO_ en la condición de desplegadorSecretos y sin el secreto,
+  # el despliegue de `reiniciarTelefono` falla con 403 en secretmanager.secrets.get. Idempotente; seco por omisión.
+  # El valor nace ALEATORIO (no mostrado): en staging la Function falla cerrado (n8n responde 401 y tampoco existe el
+  # documento plataforma/reinicioTelefono). En producción lo carga scripts/nube-reinicio.sh.
+  local num tmp rc base s
+  num="$(numero_proyecto)"
+  base="${TMPDIR:-/tmp}"
+  if [[ -n "${XDG_RUNTIME_DIR:-}" && -d "$XDG_RUNTIME_DIR" && -O "$XDG_RUNTIME_DIR" && "$(stat -c '%a' "$XDG_RUNTIME_DIR" 2>/dev/null)" == "700" ]]; then base="$XDG_RUNTIME_DIR"; fi
+  DIR_TRABAJO="$(mktemp -d "$base/preparar-staging.XXXXXX")"; chmod 700 "$DIR_TRABAJO"
+  # shellcheck disable=SC2064
+  trap "rm -rf '$DIR_TRABAJO'" EXIT
+  tmp="$DIR_TRABAJO/politica.json"
+  gc projects get-iam-policy "$P" --format=json > "$tmp"
+  if ampliar_condicion_secretos "$tmp" "$num" "$PREFIJO_REINICIO"; then rc=0; else rc=$?; fi
+  case "$rc" in
+    0) ;;
+    10)
+      if (( APLICAR )); then
+        gc projects get-iam-policy "$P" --format=json > "$DIR_TRABAJO/respaldo-politica.json"
+        chmod 600 "$DIR_TRABAJO/respaldo-politica.json"
+      fi
+      correr "ampliar la condición de desplegadorSecretos con $PREFIJO_REINICIO" -- gc_mudo projects set-iam-policy "$P" "$tmp"
+      if (( APLICAR )); then
+        rm -f "$tmp"
+        trap - EXIT
+        nota "respaldo de la política anterior (identidades y roles, sin secretos; modo 600): $DIR_TRABAJO/respaldo-politica.json"
+        nota "bórrelo (rm -rf de ese directorio) cuando 'verificar' salga en ✓"
+      fi ;;
+    *) falla "no se pudo preparar el cambio de la condición (código $rc): no se escribió nada"; exit 1 ;;
+  esac
+  if (( ! APLICAR )) || [[ "$rc" == 0 ]]; then rm -rf "$DIR_TRABAJO"; trap - EXIT; fi
+  for s in "${SECRETOS_REINICIO[@]}"; do asegurar_secreto "$s"; done
+  nota "después de esta fase, el despliegue a staging ya encuentra los secretos y puede leer sus metadatos"
+}
+
 fase_storage() {
   titulo "Agente de Storage: rol para que storage.rules pueda leer Firestore"
   local num; num="$(numero_proyecto)"
@@ -660,7 +705,7 @@ sys.exit(0 if any((b.get("condition") or {}).get("title") == "secretos-de-las-fu
                   and b.get("role") == rol
                   and miembro in b.get("members", [])
                   and cubre(b["condition"].get("expression"))
-                  for b in d.get("bindings", [])) else 1)' "$SA_DEPLOY" "projects/${P}/roles/desplegadorSecretos" "$num" INGESTA_ GEMINI_API_KEY COBRADOR_ ALERTAS_ SALIDA_PERSONA_ NOVUTIENDA_ 2>/dev/null; then binding_completo=1; fi
+                  for b in d.get("bindings", [])) else 1)' "$SA_DEPLOY" "projects/${P}/roles/desplegadorSecretos" "$num" INGESTA_ GEMINI_API_KEY COBRADOR_ ALERTAS_ SALIDA_PERSONA_ NOVUTIENDA_ REINICIO_ 2>/dev/null; then binding_completo=1; fi
   for sa_al in "${SECRETOS_ALERTAS[@]}"; do
     if existe gc secrets describe "$sa_al"; then hecho "$sa_al existe"; else falla "$sa_al no existe (fase alertas)"; fi
   done
@@ -677,8 +722,8 @@ sys.exit(0 if any((b.get("condition") or {}).get("title") == "secretos-de-las-fu
     elif [[ "$acceso" == "UNKNOWN_CONDITIONAL" && "$perm" == secretmanager.versions.list ]] && (( binding_completo )); then
       # El binding de desplegadorSecretos lleva condición IAM sobre resource.name; el Troubleshooter no la
       # evalúa sin contexto de recurso. Solo se tolera si, EN ESTA corrida, el binding existe con título
-      # «secretos-de-las-functions», rol desplegadorSecretos, miembro sa-deploy-staging y los seis prefijos
-      # (INGESTA_, GEMINI_API_KEY, COBRADOR_, ALERTAS_, SALIDA_PERSONA_, NOVUTIENDA_) en su expresión.
+      # «secretos-de-las-functions», rol desplegadorSecretos, miembro sa-deploy-staging y los siete prefijos
+      # (INGESTA_, GEMINI_API_KEY, COBRADOR_, ALERTAS_, SALIDA_PERSONA_, NOVUTIENDA_, REINICIO_) en su expresión.
       # Sin eso, o con cualquier otro valor distinto de GRANTED, es ✗.
       echo "  ${A}⚠${F} sa-deploy-staging: $perm → condición no evaluable por Policy Troubleshooter; la cubre la comprobación del binding de arriba"
     else falla "sa-deploy-staging: $perm → ${acceso:-desconocido}"; fi
