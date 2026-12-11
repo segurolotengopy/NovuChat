@@ -77,6 +77,12 @@ function avisarARecepcion(motivo) {
   else agregar('recepcion', mTexto(aviso), aviso, aviso, { tipoReporte: null });
 }
 const conEmoji = (e) => (cfg.nivelEmojis === 'ninguno' ? '' : e + ' ');
+// Negativa sin respaldo (core `ctNegativaSinRespaldo`, encendida por el dato `negativaSinRespaldo`): el modelo no niega lo que ningun dato respalda; se pasa con recepcion.
+function niegaSinRespaldo(texto) {
+  if (cfg.negativaSinRespaldo !== 'si') return false;
+  const oraciones = (x) => String(x).split(/(?<=[.!?…])(?<!\b(?:Dr|Dra|Sr|Sra|Lic|Av)\.)\s+/).filter((o) => o.trim() !== '');
+  return ctNegativaSinRespaldo(texto, { norm: cnNorm, oraciones: oraciones, temas: cnRegexDeLista(cfg.negativaSinRespaldoTemas), respaldos: cnRegexDeLista(cfg.negativaSinRespaldoRespaldos), consulta: base.texto || t.texto }).hay;
+}
 
 // ------------------------------------------------------- verificar lo que redacto el modelo
 const CLINICO = /dosis|\bmg\b|\bml\b|gotas|paracetamol|ibuprofeno|amoxicilina|antibiotic|jarabe|medicamento|pastilla|receta medica|diagnostic|sintoma|tratamiento|remedio/;
@@ -527,6 +533,12 @@ switch (plan) {
       // La respuesta no esta en la configuracion (o el modelo no dio una que sirva): a una persona.
       transferir('el paciente preguntó algo que el asistente no puede responder: «' + cnRecorte(pregunta, 200) + '»',
         agmT('Esa consulta no la puedo resolver por este chat. Escríbele directo a recepción tocando el botón.'));
+      break;
+    }
+    // Solo se evalua si esa redaccion de verdad sale: con aviso (sin pregunta) o fuera de rango sale el texto fijo con botones (23/10).
+    if (valida && !(plan === 'ofrecer' && o.aviso && (o.aviso === 'fuera_de_rango' || !pregunta)) && niegaSinRespaldo(redactado)) {
+      if (plan === 'ofrecer') ofertaNoMostrada = true;
+      transferir('el asistente iba a negar algo que no está en sus datos; el paciente escribió: «' + cnRecorte(base.texto || t.texto || '', 200) + '»', agmT('Recepción confirma ese detalle con gusto. Escríbele directo tocando el botón.'));
       break;
     }
     // Promesa sin respaldo: la redaccion manda a recepcion y saldria sin el boton. Se cumple (aviso + boton); solo se evalua si ese texto de verdad sale (23/10).

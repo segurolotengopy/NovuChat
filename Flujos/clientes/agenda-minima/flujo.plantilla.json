@@ -148,6 +148,24 @@
               "value": "es"
             },
             {
+              "id": "b_negativaSinRespaldo",
+              "name": "negativaSinRespaldo",
+              "type": "string",
+              "value": "si"
+            },
+            {
+              "id": "b_negativaSinRespaldoTemas",
+              "name": "negativaSinRespaldoTemas",
+              "type": "string",
+              "value": "domicilio|seguro|seguros|aseguradora|caja de salud|factura|tarjeta|transferencia|qr|certificado|ecografia|laboratorio|examen|examenes|especialidad|servicio|servicios"
+            },
+            {
+              "id": "b_negativaSinRespaldoRespaldos",
+              "name": "negativaSinRespaldoRespaldos",
+              "type": "string",
+              "value": "horario|horarios|domingo|sabado|feriado|turno|turnos|cita|citas|espacio|espacios|disponib|agenda|anticipacion"
+            },
+            {
               "id": "b_nombreNegocio",
               "name": "nombreNegocio",
               "type": "string",
