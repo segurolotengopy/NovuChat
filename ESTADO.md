@@ -17,6 +17,8 @@ está en `bitacora/2026-11.md`.
 
 - **Rearquitectura cerrada (08/12/2026):** los cinco puntos del cierre están en `main` (#1258, #1260, #1261, #1264, #1266, #1267). Bellido y el chat de NovuChat se republicaron desde `main` `27a5e025` (seco posterior: coinciden) y respondieron en una prueba real por WhatsApp. Fuera del cierre: B6/B7 (Principal, antes del 10/02/2027), D1 de los `.js`, C1 y C2.
 
+- **Casa Bermejo (10/12/2026):** EN PRODUCCIÓN con el catálogo de NovuTienda producción, vivo = `main` `e337f999` (PR #1277), publicado a las 22:0x. Pedido de prueba confirmado y anulado desde la consola, con el stock verificado por NovuTienda. Falta la prueba de Argentina con un +54 (reclamo del 01/12). Detalle en la bitácora del 10/12.
+
 - **Chat de NovuChat:** publicado el 08/12/2026 desde `main` `27a5e025` (78 nodos).
 
 - **Walisuma (05/12/2026):** vivo = `main` `4e05ac65`, publicado a las 13:44 con el
