@@ -508,7 +508,7 @@
     "Control de crecimiento, desde los 2 meses",
     "Vacunas y otros",
     "Te paso directo con el doctor",
-    "Ese día no atendemos. Los horarios más cercanos son:\n• lunes 12 de octubre a las 11:00\n• lunes 12 de octubre a las 11:30\n• lunes 12 de octubre a las 12:00\n\nToca el horario que prefieras.",
+    "Los horarios de atención más cercanos son:\n• lunes 12 de octubre a las 11:00\n• lunes 12 de octubre a las 11:30\n• lunes 12 de octubre a las 12:00\n\nToca el horario que prefieras.",
     "Lun 11:00",
     "Lun 11:30",
     "Lun 12:00"
@@ -529,11 +529,11 @@
     "Vacunas y otros",
     "Te paso directo con el doctor",
     "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas».",
-    "Ese día no atendemos. Los horarios más cercanos son:\n• lunes 12 de octubre a las 11:00\n• lunes 12 de octubre a las 11:30\n• lunes 12 de octubre a las 12:00\n\nToca el horario que prefieras.",
+    "Los horarios de atención más cercanos son:\n• lunes 12 de octubre a las 11:00\n• lunes 12 de octubre a las 11:30\n• lunes 12 de octubre a las 12:00\n\nToca el horario que prefieras.",
     "Lun 11:00",
     "Lun 11:30",
     "Lun 12:00",
-    "Ese día no atendemos. Los horarios más cercanos son:\n• lunes 12 de octubre a las 11:00\n• lunes 12 de octubre a las 11:30\n• lunes 12 de octubre a las 12:00\n\nToca el horario que prefieras.\n\n• Lun 11:00\n• Lun 11:30\n• Lun 12:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+    "Los horarios de atención más cercanos son:\n• lunes 12 de octubre a las 11:00\n• lunes 12 de octubre a las 11:30\n• lunes 12 de octubre a las 12:00\n\nToca el horario que prefieras.\n\n• Lun 11:00\n• Lun 11:30\n• Lun 12:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
    ],
    "aOtros": []
   }
@@ -596,7 +596,7 @@
     "Control de crecimiento, desde los 2 meses",
     "Vacunas y otros",
     "Te paso directo con el doctor",
-    "A esa hora no está disponible. Las más cercanas son:\n• viernes 9 de octubre a las 15:00\n• viernes 9 de octubre a las 15:30\n• viernes 9 de octubre a las 16:30\n\nToca el horario que prefieras.",
+    "Las horas disponibles más cercanas son:\n• viernes 9 de octubre a las 15:00\n• viernes 9 de octubre a las 15:30\n• viernes 9 de octubre a las 16:30\n\nToca el horario que prefieras.",
     "Vie 15:00",
     "Vie 15:30",
     "Vie 16:30"
@@ -617,11 +617,11 @@
     "Vacunas y otros",
     "Te paso directo con el doctor",
     "¡Hola! Soy la asistente virtual del consultorio. Elige la opción que necesitas:\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas».",
-    "A esa hora no está disponible. Las más cercanas son:\n• viernes 9 de octubre a las 15:00\n• viernes 9 de octubre a las 15:30\n• viernes 9 de octubre a las 16:30\n\nToca el horario que prefieras.",
+    "Las horas disponibles más cercanas son:\n• viernes 9 de octubre a las 15:00\n• viernes 9 de octubre a las 15:30\n• viernes 9 de octubre a las 16:30\n\nToca el horario que prefieras.",
     "Vie 15:00",
     "Vie 15:30",
     "Vie 16:30",
-    "A esa hora no está disponible. Las más cercanas son:\n• viernes 9 de octubre a las 15:00\n• viernes 9 de octubre a las 15:30\n• viernes 9 de octubre a las 16:30\n\nToca el horario que prefieras.\n\n• Vie 15:00\n• Vie 15:30\n• Vie 16:30\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+    "Las horas disponibles más cercanas son:\n• viernes 9 de octubre a las 15:00\n• viernes 9 de octubre a las 15:30\n• viernes 9 de octubre a las 16:30\n\nToca el horario que prefieras.\n\n• Vie 15:00\n• Vie 15:30\n• Vie 16:30\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
    ],
    "aOtros": []
   }
@@ -659,7 +659,7 @@
  "oferta_hueco_perdido": {
   "normal": {
    "aPaciente": [
-    "Ese horario ya no está disponible. Estos son los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.",
+    "Estos son los horarios disponibles más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.",
     "Jue 14:30",
     "Jue 15:00",
     "Jue 15:30"
@@ -668,11 +668,11 @@
   },
   "respaldo": {
    "aPaciente": [
-    "Ese horario ya no está disponible. Estos son los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.",
+    "Estos son los horarios disponibles más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.",
     "Jue 14:30",
     "Jue 15:00",
     "Jue 15:30",
-    "Ese horario ya no está disponible. Estos son los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.\n\n• Jue 14:30\n• Jue 15:00\n• Jue 15:30\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+    "Estos son los horarios disponibles más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.\n\n• Jue 14:30\n• Jue 15:00\n• Jue 15:30\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
    ],
    "aOtros": []
   }
@@ -794,7 +794,7 @@
     "Mar 12:30",
     "Mar 13:00",
     "Mar 13:30",
-    "Disculpa que ninguno de los horarios te sirva. Para buscar otra opción, escríbele directo a recepción tocando el botón.",
+    "Recepción puede buscar contigo otra opción de horario. Toca el botón y escríbele.",
     "Escribir a recepción"
    ],
    "aOtros": [
@@ -818,9 +818,9 @@
     "Mar 13:00",
     "Mar 13:30",
     "Estos son los horarios más cercanos para control del niño sano:\n• martes 6 de octubre a las 12:30\n• martes 6 de octubre a las 13:00\n• martes 6 de octubre a las 13:30\n\nToca el horario que prefieras.\n\n• Mar 12:30\n• Mar 13:00\n• Mar 13:30\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa.",
-    "Disculpa que ninguno de los horarios te sirva. Para buscar otra opción, escríbele directo a recepción tocando el botón.",
+    "Recepción puede buscar contigo otra opción de horario. Toca el botón y escríbele.",
     "Escribir a recepción",
-    "Disculpa que ninguno de los horarios te sirva. Para buscar otra opción, escríbele directo a recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+    "Recepción puede buscar contigo otra opción de horario. Toca el botón y escríbele.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
    ],
    "aOtros": [
     "Mamá de Ana | +59100000011 | el paciente rechazó tres ofertas seguidas de horarios"
@@ -941,7 +941,7 @@
     "Mar 11:00",
     "Mar 11:30",
     "Mar 12:00",
-    "✅ Listo, quedó agendada la cita de Pérez Gómez, Ana (control del niño sano): viernes 9 de octubre a las 11:00.\n\nTe esperamos en Calle Ejemplo 123, piso 1.\nMapa: https://maps.app.goo.gl/ejemplo123\n\nRecuerda que hay 10 minutos de tolerancia: pasado ese tiempo, el doctor puede reprogramar tu cita.\n\nGracias por escribirnos.\n\nNo pude cancelar tu cita anterior: escríbele directo a recepción para que la anulen.",
+    "✅ Listo, quedó agendada la cita de Pérez Gómez, Ana (control del niño sano): viernes 9 de octubre a las 11:00.\n\nTe esperamos en Calle Ejemplo 123, piso 1.\nMapa: https://maps.app.goo.gl/ejemplo123\n\nRecuerda que hay 10 minutos de tolerancia: pasado ese tiempo, el doctor puede reprogramar tu cita.\n\nGracias por escribirnos.\n\nPara anular tu cita anterior, escríbele directo a recepción.",
     "Escribir a recepción"
    ],
    "aOtros": [
@@ -955,9 +955,9 @@
     "Mar 11:30",
     "Mar 12:00",
     "Tu cita actual es el jueves 8 de octubre a las 14:00. Elige la nueva hora y la cambio: la actual se mantiene hasta que la nueva quede confirmada.\n\nEstos son los horarios más cercanos para control del niño sano:\n• martes 6 de octubre a las 11:00\n• martes 6 de octubre a las 11:30\n• martes 6 de octubre a las 12:00\n\nToca el horario que prefieras.\n\n• Mar 11:00\n• Mar 11:30\n• Mar 12:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa.",
-    "✅ Listo, quedó agendada la cita de Pérez Gómez, Ana (control del niño sano): viernes 9 de octubre a las 11:00.\n\nTe esperamos en Calle Ejemplo 123, piso 1.\nMapa: https://maps.app.goo.gl/ejemplo123\n\nRecuerda que hay 10 minutos de tolerancia: pasado ese tiempo, el doctor puede reprogramar tu cita.\n\nGracias por escribirnos.\n\nNo pude cancelar tu cita anterior: escríbele directo a recepción para que la anulen.",
+    "✅ Listo, quedó agendada la cita de Pérez Gómez, Ana (control del niño sano): viernes 9 de octubre a las 11:00.\n\nTe esperamos en Calle Ejemplo 123, piso 1.\nMapa: https://maps.app.goo.gl/ejemplo123\n\nRecuerda que hay 10 minutos de tolerancia: pasado ese tiempo, el doctor puede reprogramar tu cita.\n\nGracias por escribirnos.\n\nPara anular tu cita anterior, escríbele directo a recepción.",
     "Escribir a recepción",
-    "✅ Listo, quedó agendada la cita de Pérez Gómez, Ana (control del niño sano): viernes 9 de octubre a las 11:00.\n\nTe esperamos en Calle Ejemplo 123, piso 1.\nMapa: https://maps.app.goo.gl/ejemplo123\n\nRecuerda que hay 10 minutos de tolerancia: pasado ese tiempo, el doctor puede reprogramar tu cita.\n\nGracias por escribirnos.\n\nNo pude cancelar tu cita anterior: escríbele directo a recepción para que la anulen.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+    "✅ Listo, quedó agendada la cita de Pérez Gómez, Ana (control del niño sano): viernes 9 de octubre a las 11:00.\n\nTe esperamos en Calle Ejemplo 123, piso 1.\nMapa: https://maps.app.goo.gl/ejemplo123\n\nRecuerda que hay 10 minutos de tolerancia: pasado ese tiempo, el doctor puede reprogramar tu cita.\n\nGracias por escribirnos.\n\nPara anular tu cita anterior, escríbele directo a recepción.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
    ],
    "aOtros": [
     "Mamá de Ana | +59100000011 | reagendó y no se pudo borrar la cita anterior: quedan dos citas de este paciente"
@@ -968,7 +968,7 @@
   "normal": {
    "aPaciente": [
     "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
-    "Ese horario se ocupó justo ahora y no pude dejar tu cita. Estos son los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.",
+    "Ese horario se ocupó justo ahora. Para agendar tu cita, elige uno de los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.",
     "Jue 14:30",
     "Jue 15:00",
     "Jue 15:30"
@@ -978,11 +978,11 @@
   "respaldo": {
    "aPaciente": [
     "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
-    "Ese horario se ocupó justo ahora y no pude dejar tu cita. Estos son los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.",
+    "Ese horario se ocupó justo ahora. Para agendar tu cita, elige uno de los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.",
     "Jue 14:30",
     "Jue 15:00",
     "Jue 15:30",
-    "Ese horario se ocupó justo ahora y no pude dejar tu cita. Estos son los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.\n\n• Jue 14:30\n• Jue 15:00\n• Jue 15:30\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+    "Ese horario se ocupó justo ahora. Para agendar tu cita, elige uno de los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.\n\n• Jue 14:30\n• Jue 15:00\n• Jue 15:30\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
    ],
    "aOtros": []
   }
@@ -991,7 +991,7 @@
   "normal": {
    "aPaciente": [
     "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
-    "Ese horario se ocupó justo ahora y no pude dejar tu cita. Estos son los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.",
+    "Ese horario se ocupó justo ahora. Para agendar tu cita, elige uno de los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.",
     "Jue 14:30",
     "Jue 15:00",
     "Jue 15:30"
@@ -1001,11 +1001,11 @@
   "respaldo": {
    "aPaciente": [
     "¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.",
-    "Ese horario se ocupó justo ahora y no pude dejar tu cita. Estos son los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.",
+    "Ese horario se ocupó justo ahora. Para agendar tu cita, elige uno de los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.",
     "Jue 14:30",
     "Jue 15:00",
     "Jue 15:30",
-    "Ese horario se ocupó justo ahora y no pude dejar tu cita. Estos son los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.\n\n• Jue 14:30\n• Jue 15:00\n• Jue 15:30\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+    "Ese horario se ocupó justo ahora. Para agendar tu cita, elige uno de los más cercanos:\n• jueves 8 de octubre a las 14:30\n• jueves 8 de octubre a las 15:00\n• jueves 8 de octubre a las 15:30\n\nToca el horario que prefieras.\n\n• Jue 14:30\n• Jue 15:00\n• Jue 15:30\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
    ],
    "aOtros": []
   }
@@ -1154,7 +1154,7 @@
     "¿Cuál de tus citas quieres cancelar?\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00",
     "Cancelar Jue 14:00",
     "Cancelar Vie 11:00",
-    "No te entendí bien cuál de tus citas. Toca una, o dime el día y la hora de la que quieres cancelar:\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00",
+    "Elige cuál de tus citas. Toca una, o dime el día y la hora de la que quieres cancelar:\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00",
     "Cancelar Jue 14:00",
     "Cancelar Vie 11:00"
    ],
@@ -1166,10 +1166,10 @@
     "Cancelar Jue 14:00",
     "Cancelar Vie 11:00",
     "¿Cuál de tus citas quieres cancelar?\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00\n\n• Cancelar Jue 14:00\n• Cancelar Vie 11:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa.",
-    "No te entendí bien cuál de tus citas. Toca una, o dime el día y la hora de la que quieres cancelar:\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00",
+    "Elige cuál de tus citas. Toca una, o dime el día y la hora de la que quieres cancelar:\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00",
     "Cancelar Jue 14:00",
     "Cancelar Vie 11:00",
-    "No te entendí bien cuál de tus citas. Toca una, o dime el día y la hora de la que quieres cancelar:\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00\n\n• Cancelar Jue 14:00\n• Cancelar Vie 11:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+    "Elige cuál de tus citas. Toca una, o dime el día y la hora de la que quieres cancelar:\n• jueves 8 de octubre a las 14:00\n• viernes 9 de octubre a las 11:00\n\n• Cancelar Jue 14:00\n• Cancelar Vie 11:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
    ],
    "aOtros": []
   }
@@ -1198,7 +1198,7 @@
    "aPaciente": [
     "Esta es tu cita. Para cancelarla, toca el botón:\n• jueves 8 de octubre a las 14:00",
     "Cancelar Jue 14:00",
-    "No pude cancelar tu cita. Escríbele directo a recepción tocando el botón.",
+    "Recepción puede cancelar tu cita. Toca el botón y escríbele.",
     "Escribir a recepción"
    ],
    "aOtros": [
@@ -1210,9 +1210,9 @@
     "Esta es tu cita. Para cancelarla, toca el botón:\n• jueves 8 de octubre a las 14:00",
     "Cancelar Jue 14:00",
     "Esta es tu cita. Para cancelarla, toca el botón:\n• jueves 8 de octubre a las 14:00\n\n• Cancelar Jue 14:00\n\nSi no ves los botones, escríbele directo a recepción: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa.",
-    "No pude cancelar tu cita. Escríbele directo a recepción tocando el botón.",
+    "Recepción puede cancelar tu cita. Toca el botón y escríbele.",
     "Escribir a recepción",
-    "No pude cancelar tu cita. Escríbele directo a recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+    "Recepción puede cancelar tu cita. Toca el botón y escríbele.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
    ],
    "aOtros": [
     "Mamá de Ana | +59100000011 | no se pudo cancelar la cita en el calendario"
@@ -1222,7 +1222,7 @@
  "cancelar_sin_citas": {
   "normal": {
    "aPaciente": [
-    "No encuentro ninguna cita registrada con este número de WhatsApp. Si crees que es un error, escríbele directo a recepción tocando el botón.",
+    "Recepción puede revisar tus citas con este número de WhatsApp. Toca el botón y escríbele.",
     "Escribir a recepción"
    ],
    "aOtros": [
@@ -1231,9 +1231,9 @@
   },
   "respaldo": {
    "aPaciente": [
-    "No encuentro ninguna cita registrada con este número de WhatsApp. Si crees que es un error, escríbele directo a recepción tocando el botón.",
+    "Recepción puede revisar tus citas con este número de WhatsApp. Toca el botón y escríbele.",
     "Escribir a recepción",
-    "No encuentro ninguna cita registrada con este número de WhatsApp. Si crees que es un error, escríbele directo a recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+    "Recepción puede revisar tus citas con este número de WhatsApp. Toca el botón y escríbele.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
    ],
    "aOtros": [
     "Mamá de Ana | +59100000011 | el paciente pidió cancelar una cita y no hay ninguna a su nombre"
@@ -1433,7 +1433,7 @@
  "consulta_clinica": {
   "normal": {
    "aPaciente": [
-    "Esa consulta la debe ver el doctor y yo no puedo orientarte sobre salud. Para hacérsela, escríbele a recepción tocando el botón.",
+    "Esa consulta la debe ver el doctor. Para hacérsela, escríbele a recepción tocando el botón.",
     "Escribir a recepción"
    ],
    "aOtros": [
@@ -1442,9 +1442,9 @@
   },
   "respaldo": {
    "aPaciente": [
-    "Esa consulta la debe ver el doctor y yo no puedo orientarte sobre salud. Para hacérsela, escríbele a recepción tocando el botón.",
+    "Esa consulta la debe ver el doctor. Para hacérsela, escríbele a recepción tocando el botón.",
     "Escribir a recepción",
-    "Esa consulta la debe ver el doctor y yo no puedo orientarte sobre salud. Para hacérsela, escríbele a recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+    "Esa consulta la debe ver el doctor. Para hacérsela, escríbele a recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
    ],
    "aOtros": [
     "Mamá de Ana | +59100000011 | el paciente hizo una consulta de salud que el asistente no responde"
@@ -1454,9 +1454,9 @@
  "consulta_clinica_repetida": {
   "normal": {
    "aPaciente": [
-    "Esa consulta la debe ver el doctor y yo no puedo orientarte sobre salud. Para hacérsela, escríbele a recepción tocando el botón.",
+    "Esa consulta la debe ver el doctor. Para hacérsela, escríbele a recepción tocando el botón.",
     "Escribir a recepción",
-    "Esa consulta la debe ver el doctor y yo no puedo orientarte sobre salud. Para hacérsela, escríbele a recepción tocando el botón.",
+    "Esa consulta la debe ver el doctor. Para hacérsela, escríbele a recepción tocando el botón.",
     "Escribir a recepción"
    ],
    "aOtros": [
@@ -1465,12 +1465,12 @@
   },
   "respaldo": {
    "aPaciente": [
-    "Esa consulta la debe ver el doctor y yo no puedo orientarte sobre salud. Para hacérsela, escríbele a recepción tocando el botón.",
+    "Esa consulta la debe ver el doctor. Para hacérsela, escríbele a recepción tocando el botón.",
     "Escribir a recepción",
-    "Esa consulta la debe ver el doctor y yo no puedo orientarte sobre salud. Para hacérsela, escríbele a recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa.",
-    "Esa consulta la debe ver el doctor y yo no puedo orientarte sobre salud. Para hacérsela, escríbele a recepción tocando el botón.",
+    "Esa consulta la debe ver el doctor. Para hacérsela, escríbele a recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa.",
+    "Esa consulta la debe ver el doctor. Para hacérsela, escríbele a recepción tocando el botón.",
     "Escribir a recepción",
-    "Esa consulta la debe ver el doctor y yo no puedo orientarte sobre salud. Para hacérsela, escríbele a recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+    "Esa consulta la debe ver el doctor. Para hacérsela, escríbele a recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
    ],
    "aOtros": [
     "Mamá de Ana | +59100000011 | el paciente hizo una consulta de salud que el asistente no responde"
@@ -1682,7 +1682,7 @@
  "imagen_foto": {
   "normal": {
    "aPaciente": [
-    "Recibí tu foto. Por este chat no puedo valorarla. ¿Qué necesitas?",
+    "Recibí tu foto. Por este chat puedo ayudarte a agendar, cancelar o mover tu cita. ¿Qué necesitas?",
     "Ver opciones",
     "¿Qué necesitas?",
     "Emergencia",
@@ -1698,7 +1698,7 @@
   },
   "respaldo": {
    "aPaciente": [
-    "Recibí tu foto. Por este chat no puedo valorarla. ¿Qué necesitas?",
+    "Recibí tu foto. Por este chat puedo ayudarte a agendar, cancelar o mover tu cita. ¿Qué necesitas?",
     "Ver opciones",
     "¿Qué necesitas?",
     "Emergencia",
@@ -1709,7 +1709,7 @@
     "Control de crecimiento, desde los 2 meses",
     "Vacunas y otros",
     "Te paso directo con el doctor",
-    "Recibí tu foto. Por este chat no puedo valorarla. ¿Qué necesitas?\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas»."
+    "Recibí tu foto. Por este chat puedo ayudarte a agendar, cancelar o mover tu cita. ¿Qué necesitas?\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas»."
    ],
    "aOtros": []
   }
@@ -1717,7 +1717,7 @@
  "imagen_captura": {
   "normal": {
    "aPaciente": [
-    "Recibí tu captura: una captura de una conversación de WhatsApp. Por este chat no puedo valorarla. ¿Qué necesitas?",
+    "Recibí tu captura: una captura de una conversación de WhatsApp. Por este chat puedo ayudarte a agendar, cancelar o mover tu cita. ¿Qué necesitas?",
     "Ver opciones",
     "¿Qué necesitas?",
     "Emergencia",
@@ -1733,7 +1733,7 @@
   },
   "respaldo": {
    "aPaciente": [
-    "Recibí tu captura: una captura de una conversación de WhatsApp. Por este chat no puedo valorarla. ¿Qué necesitas?",
+    "Recibí tu captura: una captura de una conversación de WhatsApp. Por este chat puedo ayudarte a agendar, cancelar o mover tu cita. ¿Qué necesitas?",
     "Ver opciones",
     "¿Qué necesitas?",
     "Emergencia",
@@ -1744,7 +1744,7 @@
     "Control de crecimiento, desde los 2 meses",
     "Vacunas y otros",
     "Te paso directo con el doctor",
-    "Recibí tu captura: una captura de una conversación de WhatsApp. Por este chat no puedo valorarla. ¿Qué necesitas?\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas»."
+    "Recibí tu captura: una captura de una conversación de WhatsApp. Por este chat puedo ayudarte a agendar, cancelar o mover tu cita. ¿Qué necesitas?\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas»."
    ],
    "aOtros": []
   }
@@ -1808,13 +1808,13 @@
  "audio_ilegible": {
   "normal": {
    "aPaciente": [
-    "No pude escuchar bien tu nota de voz. ¿Me lo puedes escribir?"
+    "Para ayudarte bien, ¿me escribes tu mensaje o me mandas otra nota de voz?"
    ],
    "aOtros": []
   },
   "respaldo": {
    "aPaciente": [
-    "No pude escuchar bien tu nota de voz. ¿Me lo puedes escribir?"
+    "Para ayudarte bien, ¿me escribes tu mensaje o me mandas otra nota de voz?"
    ],
    "aOtros": []
   }

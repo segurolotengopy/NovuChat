@@ -317,13 +317,13 @@ function traeEncabezado(redactado, o) {
 function textoFijoDeOferta(o, srvTxt) {
   const intro = {
     dia_lleno: agmT(o.franjaLlena ? 'Ese día ya no queda espacio en esa franja. Tengo estos horarios:' : 'Ese día ya no queda espacio. Los horarios más cercanos son:'),
-    dia_cerrado: agmT('Ese día no atendemos. Los horarios más cercanos son:'),
+    dia_cerrado: agmT('Los horarios de atención más cercanos son:'),
     fecha_pasada: agmT('Esa fecha ya pasó. Estos son los próximos horarios disponibles:'),
-    hora_ocupada: agmT('A esa hora no está disponible. Las más cercanas son:'),
+    hora_ocupada: agmT('Las horas disponibles más cercanas son:'),
     hora_propia: agmT('Esa hora ya es la de tu cita actual. Estas son otras opciones:'),
-    hueco_perdido: agmT('Ese horario ya no está disponible. Estos son los más cercanos:'),
+    hueco_perdido: agmT('Estos son los horarios disponibles más cercanos:'),
     sin_dos_seguidos: agmT('Para los dos hermanos necesito dos horarios seguidos de ') + (Number(cfg.duracionPorDefectoMin) > 0 ? Number(cfg.duracionPorDefectoMin) : 30) + agmT(' minutos, y ese ya no los tiene. Estos sí:'),
-    cruce: agmT('Ese horario se ocupó justo ahora y no pude dejar tu cita. Estos son los más cercanos:'),
+    cruce: agmT('Ese horario se ocupó justo ahora. Para agendar tu cita, elige uno de los más cercanos:'),
   }[o.aviso] || (agmT('Estos son los horarios más cercanos para ') + srvTxt + ':');
   return intro + '\n' + o.huecos.map((h) => '• ' + textoDeFecha(h.inicio)).join('\n') + agmT('\n\nToca el horario que prefieras.');
 }
@@ -415,8 +415,8 @@ switch (plan) {
     // que sea SU consultorio (la descripción no lleva nombres): se dice «si buscas nuestro consultorio, estamos en…».
     const esMapa = /\b(mapa|ubicacion|direccion)\b/.test(cnNorm(ve));
     if (esMapa && cfg.direccion) menu(agmT('Recibí tu captura del mapa. Si buscas nuestro consultorio, estamos en ') + cfg.direccion + '.' + (MAPA ? '\nMapa: ' + MAPA : '') + agmT('\n¿Quieres agendar una cita o necesitas otra cosa?'));
-    else if (cat === 'foto') menu(agmT('Recibí tu foto. Por este chat no puedo valorarla. ¿Qué necesitas?'));
-    else if (cat === 'captura_de_pantalla') menu(agmT('Recibí tu captura') + (ve ? ': ' + ve : '') + agmT('. Por este chat no puedo valorarla. ¿Qué necesitas?'));
+    else if (cat === 'foto') menu(agmT('Recibí tu foto. Por este chat puedo ayudarte a agendar, cancelar o mover tu cita. ¿Qué necesitas?'));
+    else if (cat === 'captura_de_pantalla') menu(agmT('Recibí tu captura') + (ve ? ': ' + ve : '') + agmT('. Por este chat puedo ayudarte a agendar, cancelar o mover tu cita. ¿Qué necesitas?'));
     else menu(agmT('Recibí tu imagen. ¿Qué necesitas?'));
     break;
   }
@@ -476,7 +476,7 @@ switch (plan) {
     // Un aviso de salud a recepción por teléfono cada 24 h (decisión de Andres, 06/11/2026): los siguientes mensajes con síntoma solo reciben el botón.
     // El estado por teléfono vence a los 30 min, así que la hora del último aviso vive aparte, en `avisosSalud` (se poda a las 24 h).
     {
-      const cuerpoClinico = agmT('Esa consulta la debe ver el doctor y yo no puedo orientarte sobre salud. Para hacérsela, escríbele a recepción tocando el botón.');
+      const cuerpoClinico = agmT('Esa consulta la debe ver el doctor. Para hacérsela, escríbele a recepción tocando el botón.');
       let sdAviso = null;
       try { sdAviso = $getWorkflowStaticData('global'); } catch (err) { sdAviso = null; }
       const claveAviso = String(t.from || '');
@@ -497,7 +497,7 @@ switch (plan) {
   case 'audio_ilegible': {
     const cuerpo = base.audioMuyLargo
       ? agmT('Tu nota de voz es muy larga para escucharla entera. ¿Me cuentas lo esencial por escrito o en un audio más corto?')
-      : agmT('No pude escuchar bien tu nota de voz. ¿Me lo puedes escribir?');
+      : agmT('Para ayudarte bien, ¿me escribes tu mensaje o me mandas otra nota de voz?');
     agregar('paciente', mTexto(cuerpo), cuerpo, cuerpo, { tipoReporte: 'text' });
     break;
   }
@@ -586,7 +586,7 @@ switch (plan) {
     const o = base.oferta || { huecos: [] }; o.aviso = 'cruce';
     if (!o.huecos.length || !ofertaConBotones(o, textoFijoDeOferta(o, srvTxt), srv || 'control_nino_sano')) {
       transferir('la cita se cruzó con otra y se deshizo; no se pudo volver a ofrecer',
-        agmT('Ese horario se ocupó justo ahora y no pude dejar tu cita. Escríbele directo a recepción tocando el botón.'));
+        agmT('Ese horario se ocupó justo ahora. Para agendar tu cita, escríbele directo a recepción tocando el botón.'));
     }
     break;
   }
@@ -595,10 +595,10 @@ switch (plan) {
     const modo = params.modo === 'm' ? 'm' : 'c';
     const verbo = modo === 'm' ? 'Mover' : 'Cancelar';
     const filas = (base.citas || []).map((c) => ({ c: c, id: idDeBoton(modo, { id: c.id }) })).filter((x) => x.id);
-    if (!filas.length) { transferir('no se pudo listar sus citas', agmT('No pude mostrarte tus citas. Escríbele directo a recepción tocando el botón.')); break; }
+    if (!filas.length) { transferir('no se pudo listar sus citas', agmT('Recepción puede mostrarte tus citas. Toca el botón y escríbele.')); break; }
     const detalle = filas.map((x) => '• ' + textoDeFecha(x.c.inicio)).join('\n');
     const cuerpo = (params.noEntendi
-      ? agmT('No te entendí bien cuál de tus citas. ') + (filas.length === 1 ? agmT('Toca el botón, o dime el día y la hora:') : agmT('Toca una, o dime el día y la hora de la que quieres ') + (modo === 'm' ? 'mover' : 'cancelar') + ':')
+      ? agmT('Elige cuál de tus citas. ') + (filas.length === 1 ? agmT('Toca el botón, o dime el día y la hora:') : agmT('Toca una, o dime el día y la hora de la que quieres ') + (modo === 'm' ? 'mover' : 'cancelar') + ':')
       : (modo === 'm' ? agmT('¿Cuál de tus citas quieres mover?') : (filas.length === 1 ? agmT('Esta es tu cita. Para cancelarla, toca el botón:') : agmT('¿Cuál de tus citas quieres cancelar?'))))
       + '\n' + detalle;
     if (filas.length <= 3) {
@@ -613,14 +613,14 @@ switch (plan) {
 
   case 'sin_citas':
     transferir(params.motivo || 'no encontró sus citas',
-      agmT('No encuentro ninguna cita registrada con este número de WhatsApp. Si crees que es un error, escríbele directo a recepción tocando el botón.'));
+      agmT('Recepción puede revisar tus citas con este número de WhatsApp. Toca el botón y escríbele.'));
     break;
 
   case 'cancelar': {
     const b = cnPrimero('Borrar evento');
     if (!b || b.error) {
       errores.push('no se pudo borrar la cita del calendario');
-      transferir('no se pudo cancelar la cita en el calendario', agmT('No pude cancelar tu cita. Escríbele directo a recepción tocando el botón.'));
+      transferir('no se pudo cancelar la cita en el calendario', agmT('Recepción puede cancelar tu cita. Toca el botón y escríbele.'));
       break;
     }
     const c = base.cancelada || {};
@@ -654,7 +654,7 @@ switch (plan) {
     if (base.borrarId && (!b || b.error)) {
       // Reagendo, la nueva quedo, pero la anterior no se pudo borrar: se dice y pasa a recepcion.
       errores.push('no se pudo borrar la cita anterior al reagendar');
-      cuerpo += agmT('\n\nNo pude cancelar tu cita anterior: escríbele directo a recepción para que la anulen.');
+      cuerpo += agmT('\n\nPara anular tu cita anterior, escríbele directo a recepción.');
       mensajeConBoton(rec, cnRecorte(cuerpo, 1024), 'Escribir a recepción', 'Hola, escribo desde el asistente de ' + nombreNegocio + '.', 'no_contactar');
       avisarARecepcion('reagendó y no se pudo borrar la cita anterior: quedan dos citas de este paciente');
     } else {
@@ -670,7 +670,7 @@ switch (plan) {
   case 'transferir':
     transferir(params.motivo || 'consulta sin respuesta', params.rechazos
       // HB4: tres rechazos seguidos de ofertas.
-      ? agmT('Disculpa que ninguno de los horarios te sirva. Para buscar otra opción, escríbele directo a recepción tocando el botón.')
+      ? agmT('Recepción puede buscar contigo otra opción de horario. Toca el botón y escríbele.')
       : agmT('Recepción puede ayudarte con esa consulta. Toca el botón y escríbele.'));
     break;
 

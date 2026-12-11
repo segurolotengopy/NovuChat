@@ -591,7 +591,7 @@ describe('Agenda mínima v0: el flujo, de punta a punta', () => {
       const t = m.turno(boton(MAMA, idHueco(JUEVES, '14:00')));
       expect(m.calendario.eventos).toHaveLength(1);
       expect(t.bitacora).toEqual([]);
-      expect(t.enviados[0]!.cuerpo).toMatch(/ya no está disponible/);
+      expect(t.enviados[0]!.cuerpo).toMatch(/horarios disponibles más cercanos/);
       expect(botonesDe(t.enviados[0]!).map((b) => b.id)).not.toContain(idHueco(JUEVES, '14:00'));
     });
   });
@@ -1077,8 +1077,8 @@ describe('Agenda mínima v0: el flujo, de punta a punta', () => {
         // no identifica: no repite el mismo texto
         const a = m.turno(texto(MAMA, 'la de Ana'));
         const b = m.turno(texto(MAMA, 'la otra'));
-        expect(JSON.stringify(a.enviados[0])).toContain('No te entendí bien');
-        expect(JSON.stringify(b.enviados[0])).toContain('No te entendí bien');
+        expect(JSON.stringify(a.enviados[0])).toContain('Elige cuál de tus citas');
+        expect(JSON.stringify(b.enviados[0])).toContain('Elige cuál de tus citas');
         // la del jueves a las 3 de la tarde es UNA sola
         const c = m.turno(texto(MAMA, 'cancela la del jueves a las 3 de la tarde'));
         expect(c.bitacora).toEqual(['borrar:h3']);
@@ -1238,14 +1238,14 @@ describe('Agenda mínima v0: el flujo, de punta a punta', () => {
       const t = m.turno(imagen(MAMA));
       expect(t.extraer).toHaveLength(0);
       expect(t.aRecepcion).toHaveLength(0);
-      expect(t.aPaciente(MAMA)[0]!.cuerpo).toBe('Recibí tu foto. Por este chat no puedo valorarla. ¿Qué necesitas?');
+      expect(t.aPaciente(MAMA)[0]!.cuerpo).toBe('Recibí tu foto. Por este chat puedo ayudarte a agendar, cancelar o mover tu cita. ¿Qué necesitas?');
       expect(textos(t)).not.toMatch(/manchas|piel|niño con/i);
     });
     it('CAPTURA: dice qué se ve (frase neutra); no promete nada que el flujo no cumpla', () => {
       const m = mundo({ eventos: [] });
       m.gemini.lectura = { categoria: 'captura_de_pantalla', descripcion: 'una captura de una conversación de WhatsApp', texto: '' };
       const t = m.turno(imagen(MAMA));
-      expect(t.aPaciente(MAMA)[0]!.cuerpo).toBe('Recibí tu captura: una captura de una conversación de WhatsApp. Por este chat no puedo valorarla. ¿Qué necesitas?');
+      expect(t.aPaciente(MAMA)[0]!.cuerpo).toBe('Recibí tu captura: una captura de una conversación de WhatsApp. Por este chat puedo ayudarte a agendar, cancelar o mover tu cita. ¿Qué necesitas?');
       expect(textos(t)).not.toMatch(/te aviso|te llamamos|te escribirán|lo consulto/i);
     });
     it('CAPTURA DE MAPA: responde con la dirección configurada, sin «..» ni «no puedo valorarla»', () => {
@@ -1336,7 +1336,7 @@ describe('Agenda mínima v0: el flujo, de punta a punta', () => {
       const m = mundo({ eventos: [], desactivados: ['Transcribir audio'] });
       const t = m.turno(audio(MAMA));
       expect(t.enviados).toHaveLength(1);
-      expect(t.enviados[0]!.cuerpo).toMatch(/No pude escuchar bien tu nota de voz/);
+      expect(t.enviados[0]!.cuerpo).toMatch(/Para ayudarte bien, ¿me escribes tu mensaje/);
       expect(t.extraer).toHaveLength(0);
       // Una nota de voz no deja rastro escrito en la consola.
       expect(t.ingesta[0]!['texto']).toBe('(audio) el cliente envió una nota de voz');
@@ -1677,7 +1677,7 @@ describe('Agenda mínima v0: el flujo, de punta a punta', () => {
     });
     it('un domingo (cerrado) se dice y se ofrece el día siguiente con huecos; nunca un hueco en domingo', () => {
       const t = pedir(mundo({ eventos: [] }), { fechaPreferida: DOMINGO });
-      expect(t.enviados[0]!.cuerpo).toMatch(/no atendemos/);
+      expect(t.enviados[0]!.cuerpo).toMatch(/horarios de atención más cercanos/);
       const ids = botonesDe(t.enviados[0]!).map((b) => b.id);
       expect(ids.length).toBeGreaterThan(0);
       for (const id of ids) expect(id.split('|')[1]).toMatch(/^2026-10-12/);
@@ -1688,7 +1688,7 @@ describe('Agenda mínima v0: el flujo, de punta a punta', () => {
       const ocupada = pedir(mundo({ eventos: [evento('o1', VIERNES, '16:00', '16:30', 'Otro')] }), { fechaPreferida: VIERNES, horaPreferida: '16:00' });
       const ids = botonesDe(ocupada.enviados[0]!).map((b) => b.id);
       expect(ids).not.toContain(idHueco(VIERNES, '16:00'));
-      expect(ocupada.enviados[0]!.cuerpo).toMatch(/no está disponible/);
+      expect(ocupada.enviados[0]!.cuerpo).toMatch(/horas disponibles más cercanas/);
     });
     it('NADA CLÍNICO: una pregunta de dosis no se contesta: aviso a recepción más botón, sin redactar', () => {
       const m = mundo({ eventos: [] });
@@ -1893,7 +1893,7 @@ describe('Agenda mínima v0: el flujo, de punta a punta', () => {
       for (let i = 0; i < 3; i++) {
         const t = m.turno(boton(MAMA, idHueco(JUEVES, '14:00')));
         expect(t.bitacora).toEqual([]);
-        expect(t.enviados[0]!.cuerpo).toMatch(/ya no está disponible/);
+        expect(t.enviados[0]!.cuerpo).toMatch(/horarios disponibles más cercanos/);
       }
       expect(m.calendario.eventos).toHaveLength(1);
     });
@@ -2270,7 +2270,7 @@ describe('Agenda mínima v0: ronda 2 de la revisora', () => {
       const t = m.turno(texto(MAMA, 'a las 11:30 y el paciente es Juan Pérez'));
       expect(m.calendario.eventos).toHaveLength(1);
       expect(t.bitacora).toEqual([]);
-      expect(t.enviados[0]!.cuerpo).toMatch(/ya no está disponible/);
+      expect(t.enviados[0]!.cuerpo).toMatch(/horarios disponibles más cercanos/);
     });
 
     it('NIEGA: un «sí», «ya» o «dale» sigue sin agendar (regla de oro)', () => {
@@ -2307,7 +2307,7 @@ describe('Agenda mínima v0: ronda 2 de la revisora', () => {
             expect(t.ejecutados.has('Leer agenda')).toBe(true);
             const ids = idsDe(t);
             expect(ids.length).toBeGreaterThan(0);
-            expect(t.enviados[0]!.cuerpo).not.toMatch(/No encuentro ninguna cita/);
+            expect(t.enviados[0]!.cuerpo).not.toMatch(/Recepción puede revisar tus citas con este número/);
             const c = m.turno(boton(MAMA, ids[0]!));
             expect(c.bitacora).toEqual(['crear:ev-1', 'borrar:vieja']);
             expect(m.calendario.eventos.map((e) => e['id'])).toEqual(['ev-1']);
@@ -2319,7 +2319,7 @@ describe('Agenda mínima v0: ronda 2 de la revisora', () => {
             m.gemini.extraer = eleccion('cancelar');
             const t = m.turno(texto(MAMA, 'quiero cancelar mi cita'));
             expect(t.enviados).toHaveLength(1);
-            expect(t.enviados[0]!.cuerpo).not.toMatch(/No encuentro ninguna cita/);
+            expect(t.enviados[0]!.cuerpo).not.toMatch(/Recepción puede revisar tus citas con este número/);
             expect(idsDe(t)).toEqual(['c|vieja']);
             expect(t.aRecepcion).toHaveLength(0);
             const c = m.turno(boton(MAMA, 'c|vieja'));
@@ -2363,7 +2363,7 @@ describe('Agenda mínima v0: ronda 2 de la revisora', () => {
       conOferta(m);
       m.gemini.extraer = extraccion({ intencion: 'cancelar' });
       const t = m.turno(texto(MAMA, 'quiero cancelar mi cita'));
-      expect(t.enviados[0]!.cuerpo).toMatch(/No encuentro ninguna cita/);
+      expect(t.enviados[0]!.cuerpo).toMatch(/Recepción puede revisar tus citas con este número/);
       expect(t.aRecepcion).toHaveLength(1);
       expect(t.bitacora).toEqual([]);
     });
@@ -2373,7 +2373,7 @@ describe('Agenda mínima v0: ronda 2 de la revisora', () => {
       conOferta(m);
       m.gemini.extraer = extraccion({ masOpciones: true });
       const t = m.turno(texto(MAMA, 'quiero cambiar la hora por favor'));
-      expect(t.enviados[0]!.cuerpo).not.toMatch(/No encuentro ninguna cita/);
+      expect(t.enviados[0]!.cuerpo).not.toMatch(/Recepción puede revisar tus citas con este número/);
       expect(idsDe(t).every((id) => id.startsWith('h|'))).toBe(true);
     });
   });
@@ -2536,7 +2536,7 @@ describe('Agenda mínima v0: ronda 2, lo de «Armar mensajes»', () => {
     for (const dicho of ['ninguno me sirve', 'ninguno, dame otros']) { m.gemini.extraer = extraccion({ masOpciones: true }); m.turno(texto(MAMA, dicho)); }
     m.gemini.extraer = extraccion({ masOpciones: true });
     const c = m.turno(texto(MAMA, 'tampoco me sirven'));
-    expect(c.aPaciente(MAMA)[0]!.cuerpo).toMatch(/^Disculpa que ninguno de los horarios te sirva/);
+    expect(c.aPaciente(MAMA)[0]!.cuerpo).toMatch(/^Recepción puede buscar contigo otra opción de horario/);
     expect(c.aRecepcion).toHaveLength(1);
   });
 });
@@ -3479,7 +3479,7 @@ describe('Agenda mínima: pregunta de salud y medios con pie de foto', () => {
     const t = m.turno(texto(MAMA, 'Si tiene fiebre que hago?'));
     expect(t.extraer).toHaveLength(0);
     expect(t.aPaciente(MAMA)).toHaveLength(1);
-    expect(t.aPaciente(MAMA)[0]!.cuerpo).toMatch(/la debe ver el doctor.*no puedo orientarte sobre salud.*recepción/s);
+    expect(t.aPaciente(MAMA)[0]!.cuerpo).toMatch(/la debe ver el doctor.*recepción/s);
     expect(JSON.stringify(t.aPaciente(MAMA)[0])).toContain('Escribir a recepción');
     expect(t.aRecepcion.length).toBe(1);
     expect(textos(t)).not.toMatch(/paracetamol|dosis|ibuprofeno|\bmg\b|dale\b|bebe agua|suero/i);
@@ -3509,13 +3509,13 @@ describe('Agenda mínima: pregunta de salud y medios con pie de foto', () => {
     const m = mundo({ eventos: [] });
     for (const frase of ['he oído que atienden sábados', 'se enfermó de golpe ayer', 'le molesta el oído']) {
       const t = m.turno(texto(MAMA, frase));
-      expect(textos(t), frase).not.toMatch(/no puedo orientarte sobre salud/);
+      expect(textos(t), frase).not.toMatch(/Esa consulta la debe ver el doctor/);
     }
   });
   it('NIEGA: «ficha», «turno» o «cancelo» con un síntoma tampoco caen en la consulta clínica (revisión de #629)', () => {
     for (const frase of ['quiero una ficha, tiene fiebre', 'necesito un turno, tiene tos', 'no vamos a ir, tiene fiebre, cancelo', 'quiero reprogramar, tiene fiebre']) {
       const t = mundo({ eventos: [] }).turno(texto(MAMA, frase));
-      expect(textos(t), frase).not.toMatch(/no puedo orientarte sobre salud/);
+      expect(textos(t), frase).not.toMatch(/Esa consulta la debe ver el doctor/);
     }
   });
   it('NIEGA: quien pide una cita por un motivo de salud NO cae en la consulta clínica', () => {
@@ -3525,7 +3525,7 @@ describe('Agenda mínima: pregunta de salud y medios con pie de foto', () => {
   });
   it('NIEGA: una emergencia gana sobre la consulta clínica', () => {
     const t = mundo({ eventos: [] }).turno(texto(MAMA, 'tiene fiebre y convulsiona'));
-    expect(textos(t)).not.toMatch(/no puedo orientarte sobre salud/);
+    expect(textos(t)).not.toMatch(/Esa consulta la debe ver el doctor/);
     expect(JSON.stringify(t.aPaciente(MAMA))).toMatch(/AHORA/);
   });
   it('NIEGA: un apellido como «Dolores» al pedir el nombre no es una consulta de salud', () => {
@@ -3533,18 +3533,18 @@ describe('Agenda mínima: pregunta de salud y medios con pie de foto', () => {
     hastaPedirNombre(m);
     m.gemini.extraer = extraccion({ pacientes: ['Dolores Pérez Gómez'] });
     const t = m.turno(texto(MAMA, 'Dolores Pérez Gómez'));
-    expect(textos(t)).not.toMatch(/no puedo orientarte sobre salud/);
+    expect(textos(t)).not.toMatch(/Esa consulta la debe ver el doctor/);
   });
   it('NIEGA: las palabras se buscan ENTERAS: «tostadas», «Dolores» sola, «medicina general» y «¿qué hago para llegar?» no son consultas de salud', () => {
     for (const q of ['tienen tostadas', 'me llamo Dolores', '¿atienden medicina general?', '¿qué hago para llegar?', 'quiero hablar con alguien']) {
       const t = mundo({ eventos: [] }).turno(texto(MAMA, q));
-      expect(textos(t), q).not.toMatch(/no puedo orientarte sobre salud/);
+      expect(textos(t), q).not.toMatch(/Esa consulta la debe ver el doctor/);
     }
   });
   it('«calentura» (como se dice fiebre en Bolivia), «cómo controlo la fiebre» y «¿se golpeó?» SÍ pasan con recepción', () => {
     for (const q of ['mi bebé tiene calentura', 'cómo controlo la fiebre', 'se golpeó la cabeza ¿qué le hago?', 'tiene ronchas en la piel']) {
       const t = mundo({ eventos: [] }).turno(texto(MAMA, q));
-      expect(textos(t), q).toMatch(/no puedo orientarte sobre salud/);
+      expect(textos(t), q).toMatch(/Esa consulta la debe ver el doctor/);
       expect(t.extraer, q).toHaveLength(0);
     }
   });
@@ -3554,31 +3554,31 @@ describe('Agenda mínima: pregunta de salud y medios con pie de foto', () => {
     m.gemini.extraer = extraccion({ servicio: SERV_CNS, fechaPreferida: JUEVES, franja: 'tarde' });
     m.turno(lista(MAMA, SERV_CNS, 'Servicio'));
     const t = m.turno(texto(MAMA, 'mi hijo tiene fiebre ¿qué le doy?'));
-    expect(textos(t)).toMatch(/no puedo orientarte sobre salud/);
+    expect(textos(t)).toMatch(/Esa consulta la debe ver el doctor/);
     expect(t.extraer).toHaveLength(0);
   });
   it('por pie de foto y por audio transcrito se trata igual que por texto', () => {
     const porPie = mundo({ eventos: [] }).turno(conPie(MAMA, 'image', 'tiene ronchas en la espalda'));
-    expect(textos(porPie)).toMatch(/no puedo orientarte sobre salud/);
+    expect(textos(porPie)).toMatch(/Esa consulta la debe ver el doctor/);
     const m = mundo({ eventos: [] });
     m.gemini.transcripcion = 'mi hijo tiene calentura y vomita';
-    expect(textos(m.turno(audio(MAMA)))).toMatch(/no puedo orientarte sobre salud/);
+    expect(textos(m.turno(audio(MAMA)))).toMatch(/Esa consulta la debe ver el doctor/);
   });
   it('la emergencia por pie de foto sigue siendo emergencia aunque la imagen ya no se baje', () => {
     const t = mundo({ eventos: [] }).turno(conPie(MAMA, 'image', 'emergencia, no respira'));
     expect(t.ejecutados.has('Describir imagen')).toBe(false);
-    expect(textos(t)).not.toMatch(/no puedo orientarte sobre salud/);
+    expect(textos(t)).not.toMatch(/Esa consulta la debe ver el doctor/);
     expect(JSON.stringify(t.aPaciente(MAMA))).toMatch(/AHORA/);
   });
   it('la lista de «Config base» reemplaza a la de código: con otra lista, «fiebre» ya no deriva y la palabra nueva sí', () => {
     const conLista = { configBase: { palabrasClaveClinicas: 'ictericia' } };
-    expect(textos(mundo({ eventos: [], ...conLista }).turno(texto(MAMA, 'tiene fiebre')))).not.toMatch(/no puedo orientarte sobre salud/);
-    expect(textos(mundo({ eventos: [], ...conLista }).turno(texto(MAMA, 'tiene ictericia')))).toMatch(/no puedo orientarte sobre salud/);
+    expect(textos(mundo({ eventos: [], ...conLista }).turno(texto(MAMA, 'tiene fiebre')))).not.toMatch(/Esa consulta la debe ver el doctor/);
+    expect(textos(mundo({ eventos: [], ...conLista }).turno(texto(MAMA, 'tiene ictericia')))).toMatch(/Esa consulta la debe ver el doctor/);
   });
   it('NIEGA: una pregunta común («¿cuánto cuesta?», «¿dónde queda?») no se toma por consulta de salud', () => {
     for (const q of ['¿cuánto cuesta?', '¿dónde queda?', 'hola']) {
       const t = mundo({ eventos: [] }).turno(texto(MAMA, q));
-      expect(textos(t), q).not.toMatch(/no puedo orientarte sobre salud/);
+      expect(textos(t), q).not.toMatch(/Esa consulta la debe ver el doctor/);
     }
   });
 
@@ -3715,7 +3715,7 @@ describe('Agenda mínima v0: la red de la promesa de recepción no rompe lo que 
     const t = ofertaCon(MENCION, { fecha: '2026-10-11' });
     expect(t.enviados).toHaveLength(1);
     expect(botonesDe(t.enviados[0]!).length).toBeGreaterThan(0);
-    expect(t.enviados[0]!.cuerpo).toMatch(/no atendemos/);
+    expect(t.enviados[0]!.cuerpo).toMatch(/horarios de atención más cercanos/);
     expect(t.aRecepcion).toHaveLength(0);
   });
   it('hallazgo 1: fuera de rango sigue diciendo el límite, sin transferir', () => {
@@ -4275,7 +4275,7 @@ describe('Agenda mínima: la baja por texto y por voz', () => {
       hastaPedirNombre(m);
       const t = m.turno(texto(MAMA, 'mi hija tiene fiebre, no me escriban más'));
       expect(textos(t)).not.toMatch(CONFIRMA_BAJA);
-      expect(textos(t)).toMatch(/no puedo orientarte sobre salud/);
+      expect(textos(t)).toMatch(/Esa consulta la debe ver el doctor/);
       expect(eventosDe(t, 'entrante')).toEqual(['no_contactar']);
     });
     it('SALUD: en el inicio, con una cita pedida en el mismo mensaje, tampoco se confirma la baja', () => {
@@ -4473,6 +4473,24 @@ describe('Agenda mínima: el trato de los textos fijos (tuteo o usted)', () => {
       expect(textosDelCaso(c, PANEL as J, true)).toEqual(referencia[c.nombre]!.respaldo);
     });
   }
+  it('NIEGA: las ramas de oferta, cita, cancelación, foto, captura, salud, audio y recepción dicen lo que sí se puede, sin «no puedo», «no pude», «no encuentro» ni «no atendemos»', () => {
+    const fuente = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/clientes/agenda-minima/src/nodos/armar-mensajes.js'), 'utf8');
+    for (const viejo of ['no atendemos. Los horarios', 'A esa hora no está disponible', 'Ese horario ya no está disponible', 'no pude dejar tu cita', 'no puedo valorarla', 'no puedo orientarte sobre salud', 'No pude escuchar', 'No pude mostrarte', 'No encuentro ninguna cita', 'No pude cancelar', 'Disculpa que ninguno', 'No te entendí bien cuál']) {
+      expect(fuente, viejo).not.toContain(viejo);
+    }
+    const ramas = ['oferta_dia_cerrado', 'oferta_hora_ocupada', 'oferta_hueco_perdido', 'tres_rechazos_seguidos', 'reagendar_sin_poder_borrar_la_anterior', 'cruce_real', 'cruce_real_dos_hermanos', 'listar_no_entendi', 'cancelar_sin_poder_borrar', 'cancelar_sin_citas', 'consulta_clinica', 'consulta_clinica_repetida', 'imagen_foto', 'imagen_captura', 'audio_ilegible'];
+    for (const nombre of ramas) {
+      const caso = CASOS_DE_TEXTO.find((x) => x.nombre === nombre)!;
+      expect(caso, nombre).toBeDefined();
+      for (const respaldo of [false, true]) {
+        const dicho = textosDelCaso(caso, PANEL as J, respaldo).aPaciente.join('\n');
+        expect(dicho.length, nombre).toBeGreaterThan(0);
+        expect(dicho, nombre).not.toMatch(/\bno puedo\b|\bno pude\b|\bno encuentro\b|\bno atendemos\b|ya no está disponible|no te entendí/i);
+        expect(dicho, nombre).not.toMatch(/te aviso|lo consulto|te llamamos|te escribirán/i);
+      }
+    }
+    expect(textosDelCaso(CASOS_DE_TEXTO.find((x) => x.nombre === 'consulta_clinica')!, PANEL as J, false).aPaciente.join('\n')).toMatch(/la debe ver el doctor.*recepción/s);
+  });
   it('NIEGA: los textos de «consulta sin respuesta» y «sin horarios para ofrecer» no dicen «no puedo» ni «No encuentro» y ofrecen recepción', () => {
     const fuente = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/clientes/agenda-minima/src/nodos/armar-mensajes.js'), 'utf8');
     expect(fuente).not.toMatch(/Esa consulta no la puedo resolver/);
@@ -4563,7 +4581,7 @@ describe('Agenda mínima: con usted, el texto fijo sale de usted y el tuteo no c
     expect(una('pedir_tocar_un_horario', PANEL_USTED, BASE_USTED_EN_USTED)).toContain('Para agendar toque uno de los horarios de abajo');
     expect(una('crear_una_cita', PANEL_USTED, BASE_USTED_EN_USTED)).toContain('Le esperamos en Calle Ejemplo 123, piso 1.');
     expect(una('relectura_fallida', PANEL_USTED, BASE_USTED_EN_USTED)).toContain('Tuve un problema técnico y su cita quedó sin agendar. Escríbale directo a recepción tocando el botón.');
-    expect(una('cruce_real', PANEL_USTED, BASE_USTED_EN_USTED)).toContain('no pude dejar su cita');
+    expect(una('cruce_real', PANEL_USTED, BASE_USTED_EN_USTED)).toContain('Para agendar su cita, elija uno de los más cercanos');
     expect(una('baja', PANEL_USTED, BASE_USTED_EN_USTED)).toMatch(/no quiere recibir más mensajes/);
   });
   it('lo que el comercio escribió en el panel NO se toca, ni siquiera con usted (el texto del panel es suyo)', () => {
