@@ -98,7 +98,7 @@ function rcTextoSeguimiento(pedido, opts) {
   const cierre = rcTexto(o.cierre, 300);
   const fin = cierre ? '\n\n' + cierre : '';
   const p = pedido && typeof pedido === 'object' ? pedido : null;
-  if (!p) return 'No encuentro un pedido tuyo de los últimos 3 días por aquí.' + fin;
+  if (!p) return 'Busqué tu pedido entre los de los últimos 3 días y sigue sin aparecer por aquí.' + fin;
   const codigo = String(o.codigo !== undefined ? o.codigo : (p.codigo === undefined || p.codigo === null ? '' : p.codigo)).replace(/[^A-Za-z0-9]/g, '').slice(0, 12);
   const lineas = (Array.isArray(p.lineas) ? p.lineas : []).slice(0, 20).map((l) => {
     const x = l && typeof l === 'object' ? l : {};
@@ -205,5 +205,5 @@ function rcLeerIntencion(json) {
   return RC_INTENCIONES.indexOf(j.intencion) >= 0 ? j.intencion : null;
 }
 function rcTextoRechazo(rl) {
-  return rl && typeof rl.textoRechazo === 'string' && rl.textoRechazo ? rl.textoRechazo : 'Eso no lo puedo responder por aquí.';
+  return rl && typeof rl.textoRechazo === 'string' && rl.textoRechazo ? rl.textoRechazo : 'Eso queda fuera de lo que puedo responder por aquí.';
 }

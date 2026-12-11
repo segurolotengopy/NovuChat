@@ -343,10 +343,12 @@ export const CAMPOS_PERMITIDOS_DEL_ESQUEMA: readonly string[] = [
  * El recorrido completo (`alcanzaEnvioDesdeModelo`) NO los deja pasar: su salida del modelo llega a un envío tras pasar por código (`Extraer` → `Plan del turno` → … → `Enviar a WhatsApp`),
  * y que ese código no copie prosa del modelo lo prueba `core/niega-ia.test.ts` («texto fijo de identidad»), no la forma del lienzo. Por eso la vía es una lista de DOS archivos, no una regla general:
  * si un JSON cambia, su huella cambia y la vía se cierra hasta que `seguridad` revise y se actualice la huella aquí.
+ * 10/12/2026 (B3, bloque 1): huellas nuevas porque cambian cinco textos FIJOS de «Decidir turno» y «Plan del turno» (pedido no hallado, rechazo por defecto y tres de recepción),
+ * escritos en positivo; ningún camino nuevo de la salida del modelo hacia un envío.
  */
 export const HUELLAS_SIN_SALIDA_AL_CLIENTE: Readonly<Record<string, string>> = {
-  'venta-minima.qtaco.json': 'a2a3d7ad-eb884465-1fbc4511-28fe9762-d0b88fad-dbadd1b1-514e0065-6ff3ebef',
-  'venta-minima.qtaco-3727.json': 'a9eedea3-17c5a9f9-9f9cc76f-d9f9852e-f6845647-70171106-ad4297f2-5e59d68c',
+  'venta-minima.qtaco.json': '96b0cf2d-bb48968e-be90ad68-349e5708-1684859a-c844a7a3-7c39c1d9-d3705f8f',
+  'venta-minima.qtaco-3727.json': '733040ce-a6ba90d1-377c055f-6454690b-1ab4e9a8-d4b65449-f0bd194d-58e46f73',
 };
 
 export const huellaDeFlujo = (f: Flujo): string => createHash('sha256').update(JSON.stringify(f)).digest('hex');
