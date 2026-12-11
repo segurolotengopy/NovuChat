@@ -674,7 +674,7 @@ describe('ARS-2: CVU, titular y enlace', () => {
         const s = JSON.stringify(d);
         for (const prohibido of [ALIAS, CVU, CVU_SEPARADO, OTRO_CVU, TITULAR, 'mpago.la']) expect(s).not.toContain(prohibido);
         // Los últimos 4 del CVU («0001») se buscan como número suelto: dentro de una marca de tiempo aparecen por azar
-        // (falla intermitente del 11/12/2026 con 1797000130…; dueña: sesión de Casa Bermejo).
+        // (falla intermitente del 11/12/2026 con una marca de tiempo que los contenía; dueña: sesión de Casa Bermejo).
         expect(s).not.toMatch(new RegExp(`(?<!\\d)${CVU.slice(-4)}(?!\\d)`));
       }
     });
