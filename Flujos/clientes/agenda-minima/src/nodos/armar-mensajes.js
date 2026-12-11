@@ -532,7 +532,7 @@ switch (plan) {
     if (pregunta && !valida) {
       // La respuesta no esta en la configuracion (o el modelo no dio una que sirva): a una persona.
       transferir('el paciente preguntó algo que el asistente no puede responder: «' + cnRecorte(pregunta, 200) + '»',
-        agmT('Esa consulta no la puedo resolver por este chat. Escríbele directo a recepción tocando el botón.'));
+        agmT('Recepción puede ayudarte con esa consulta. Toca el botón y escríbele.'));
       break;
     }
     // Solo se evalua si esa redaccion de verdad sale: con aviso (sin pregunta) o fuera de rango sale el texto fijo con botones (23/10).
@@ -544,7 +544,7 @@ switch (plan) {
     // Promesa sin respaldo: la redaccion manda a recepcion y saldria sin el boton. Se cumple (aviso + boton); solo se evalua si ese texto de verdad sale (23/10).
     const remiteARecepcion = valida && prometeRecepcion(redactado);
     const transferirPorRemision = () => { if (plan === 'ofrecer') ofertaNoMostrada = true; transferir('la respuesta redactada remitía a recepción sin botón' + (pregunta ? '; pregunta del paciente: «' + cnRecorte(pregunta, 200) + '»' : ''),
-      agmT('Esa consulta no la puedo resolver por este chat. Escríbele directo a recepción tocando el botón.')); };
+      agmT('Recepción puede ayudarte con esa consulta. Toca el botón y escríbele.')); };
     if (plan === 'responder') {
       if (remiteARecepcion) { transferirPorRemision(); break; }
       agregar('paciente', mTexto(redactado), redactado, redactado, { tipoReporte: 'text' });
@@ -575,7 +575,7 @@ switch (plan) {
         : aviso + agmT('\n\nEstos son los horarios libres; toca el que prefieras.');
     }
     if (!ofertaConBotones(o, cuerpo, srv || (params.servicio) || 'control_nino_sano')) {
-      transferir('no se pudo armar una oferta de horarios', agmT('No encuentro horarios para ofrecerte por este chat. Escríbele directo a recepción tocando el botón.'));
+      transferir('no se pudo armar una oferta de horarios', agmT('Recepción puede indicarte los horarios disponibles. Toca el botón y escríbele.'));
     }
     break;
   }
@@ -671,7 +671,7 @@ switch (plan) {
     transferir(params.motivo || 'consulta sin respuesta', params.rechazos
       // HB4: tres rechazos seguidos de ofertas.
       ? agmT('Disculpa que ninguno de los horarios te sirva. Para buscar otra opción, escríbele directo a recepción tocando el botón.')
-      : agmT('Esa consulta no la puedo resolver por este chat. Escríbele directo a recepción tocando el botón.'));
+      : agmT('Recepción puede ayudarte con esa consulta. Toca el botón y escríbele.'));
     break;
 
   case 'error':

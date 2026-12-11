@@ -4473,6 +4473,17 @@ describe('Agenda mínima: el trato de los textos fijos (tuteo o usted)', () => {
       expect(textosDelCaso(c, PANEL as J, true)).toEqual(referencia[c.nombre]!.respaldo);
     });
   }
+  it('NIEGA: los textos de «consulta sin respuesta» y «sin horarios para ofrecer» no dicen «no puedo» ni «No encuentro» y ofrecen recepción', () => {
+    const fuente = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/clientes/agenda-minima/src/nodos/armar-mensajes.js'), 'utf8');
+    expect(fuente).not.toMatch(/Esa consulta no la puedo resolver/);
+    expect(fuente).not.toMatch(/No encuentro horarios para ofrecerte/);
+    const caso = CASOS_DE_TEXTO.find((x) => x.nombre === 'transferir_pregunta_sin_respuesta')!;
+    for (const respaldo of [false, true]) {
+      const dicho = textosDelCaso(caso, PANEL as J, respaldo).aPaciente.join('\n');
+      expect(dicho).not.toMatch(/no puedo|No encuentro/i);
+      expect(dicho).toMatch(/Recepción puede ayudarte con esa consulta\. Toca el botón y escríbele\./);
+    }
+  });
 });
 
 // ------------------------------------------------------------------------------------- con usted
