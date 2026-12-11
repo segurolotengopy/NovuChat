@@ -2745,7 +2745,7 @@ describe.each([
       for (const tipo of ['sticker', 'video', 'contacts']) {
         const s = normalizar({ type: tipo });
         expect(s).toMatchObject({ esMedioAudio: false, esMedioVisual: false });
-        expect(String(s['userInput'])).toContain('cortésmente');
+        expect(String(s['userInput'])).toContain('en positivo');
       }
     });
 

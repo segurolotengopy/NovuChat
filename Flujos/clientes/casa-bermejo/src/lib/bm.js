@@ -28,7 +28,7 @@ const BM_NIEGA_IA = /\bno (?:soy|es|eres|estas hablando con|hablas con)\b[^.!?]{
 const BM_SALUDO_MINIMO = 'Hola, soy el asistente virtual.';
 
 // Lo que el cliente ve cuando manda algo que este canal no lee (sticker, ubicación, contacto, mensaje no soportado o un medio sin id): texto cortés fijo, sin modelo, una sola invitación y ninguna promesa.
-const BM_TEXTO_CORTES = 'Recibí tu mensaje, pero por este chat solo puedo leer texto, notas de voz, fotos y archivos PDF.\n\nCuéntame por escrito o con una nota de voz en qué te puedo ayudar.';
+const BM_TEXTO_CORTES = 'Recibí tu mensaje. Puedes escribirme, mandarme una nota de voz, una foto o un PDF, como prefieras.';
 // Un número de otro país NO tiene texto propio (decisión del 20/11/2026): se atiende como Bolivia y la tienda recibe un aviso (`bmResolver`, `otro_pais`).
 
 // Cómo se presenta el asistente es DATO del comercio (`saludoConIA` de «Config base»; Andres, 01/12/2026: en Casa Bermejo el saludo dice «asistente virtual» a secas). Sin el dato (o distinto de `false`) todo «asistente virtual» sale con «con IA». Lo fija `bmContexto`. «¿Eres un bot?» siempre dice que es una IA (`BM_TEXTO_IDENTIDAD`).

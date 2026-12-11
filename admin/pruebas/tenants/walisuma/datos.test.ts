@@ -61,7 +61,10 @@ describe('Etapa 2 · los datos del comercio de Walisuma', () => {
   });
   it('control: el método de búsqueda encuentra esos textos en el código de ANTES (si no los hallara, la prueba de abajo pasaría en vacío)', () => {
     expect(TEXTOS.length).toBeGreaterThan(60);
-    const hallados = TEXTOS.filter((t) => CODIGO_CONGELADO.includes(comoLiteralSimple(t)) || CODIGO_CONGELADO.includes(t));
+    // `textos.cortes` cambió a propósito el 10/12/2026 (texto de rechazo en positivo, `paridad.ts`): se busca su redacción de ANTES, que sí está en el código congelado.
+    const NUEVO_CORTES = textosDe((DATOS['textos'] as J)['cortes'])[0];
+    const hallados = TEXTOS.filter((t) => CODIGO_CONGELADO.includes(comoLiteralSimple(t)) || CODIGO_CONGELADO.includes(t)
+      || (t === NUEVO_CORTES && CODIGO_CONGELADO.includes('Recibimos su mensaje, pero por este chat solo podemos leer')));
     expect(hallados.length / TEXTOS.length).toBeGreaterThan(0.95);
   });
   it('NEGADO: ningún texto movido queda en el código de los nodos', () => {
