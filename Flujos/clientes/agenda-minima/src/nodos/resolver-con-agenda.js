@@ -104,12 +104,20 @@ function armarOferta(o) {
   // R9: la hora que pide es la de su propia cita, y se le dice.
   if (propia !== null && o.horaPreferida && horaLocal(propia) === o.horaPreferida
     && (r.dia === fechaLocal(propia) || !o.fechaPreferida)) aviso = 'hora_propia';
-  // R2: «otra hora» no repite las mismas tres: si en ese dia no queda otra, se sigue al dia siguiente.
+  // R2: «otra hora» no repite las ya ofrecidas: si en ese dia no queda otra, se sigue DIA POR DIA (cada llamada busca el siguiente dia con huecos)
+  // hasta encontrar uno con horarios distintos, el limite de anticipacion o el fin de lo leido del calendario (AGM_MAX_DIAS_BUSQUEDA desde el inicio de la lectura).
   if (!huecos.length && r.dia && (excluir.length || propia !== null)) {
-    const r2 = llamar(sumarDias(r.dia, 1), false);
-    huecos = filtrar(r2);
-    r = r2;
-    aviso = r2.aviso === 'sin_huecos' || r2.aviso === 'fuera_de_rango' ? r2.aviso : null;
+    const hoyD = fechaLocal(ahora);
+    const finLeido = sumarDias(o.fechaPreferida && o.fechaPreferida > hoyD ? o.fechaPreferida : hoyD, AGM_MAX_DIAS_BUSQUEDA);
+    for (let k = 0; k < AGM_MAX_DIAS_BUSQUEDA && !huecos.length; k++) {
+      const sig = sumarDias(r.dia, 1);
+      if (sig >= finLeido) { aviso = 'sin_huecos'; break; }
+      const r2 = llamar(sig, false);
+      r = r2;
+      if (!r2.dia || r2.dia >= finLeido) { aviso = r2.aviso === 'fuera_de_rango' ? r2.aviso : 'sin_huecos'; break; }
+      huecos = filtrar(r2);
+      aviso = r2.aviso === 'sin_huecos' || r2.aviso === 'fuera_de_rango' ? r2.aviso : null;
+    }
   }
   huecos = huecos.slice(0, 3);
   if (!huecos.length && aviso !== 'fuera_de_rango' && aviso !== 'sin_huecos') aviso = 'sin_huecos';
@@ -118,7 +126,7 @@ function armarOferta(o) {
 function terminarOferta(oferta, pregunta, extraAviso) {
   if (extraAviso) oferta.aviso = extraAviso;
   if (!oferta.huecos.length && oferta.aviso === 'sin_huecos') {
-    en.paso = 'menu';
+    en.paso = 'menu'; en.ofertasVistas = [];
     return salir('transferir', { oferta: oferta, params: { motivo: 'no hay horarios disponibles en los próximos días' } });
   }
   en.paso = 'ofreciendo_huecos';
