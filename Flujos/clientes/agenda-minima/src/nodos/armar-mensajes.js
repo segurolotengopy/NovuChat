@@ -468,7 +468,7 @@ switch (plan) {
   case 'derivar_medio':
     transferir('el paciente envió un mensaje que este canal no lee (foto, archivo u otro)',
       agmT((t.tipo === 'document' ? 'Recibí tu archivo. ' : '')
-      + 'Por este chat solo puedo ayudarte a agendar, cancelar o mover citas. Para otra cosa, escríbele directo a recepción tocando el botón.'));
+      + 'Puedo ayudarte a agendar, cancelar o mover tu cita por escrito o con una nota de voz. Para otra cosa, toca el botón y escríbele a recepción.'));
     break;
 
   case 'consulta_clinica':
