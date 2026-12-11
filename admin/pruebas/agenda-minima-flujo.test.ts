@@ -3062,6 +3062,16 @@ describe('Agenda mínima v0: el día no se pierde, preguntas sencillas por códi
       const t = mundoConParams().turno(valorMeta({ type: 'video', video: { id: 'v1', caption: '¿dónde queda?' } }, MAMA));
       expect(ruta(t)).toBe('derivar_medio');
     });
+    it('NIEGA: el texto de derivar_medio ni dice «solo» ni «no», y ofrece la nota de voz que el flujo sí lee', () => {
+      for (const medio of [{ type: 'video', video: { id: 'v1' } }, { type: 'sticker', sticker: { id: 's1' } }]) {
+        const t = mundoConParams().turno(valorMeta(medio, MAMA));
+        expect(ruta(t)).toBe('derivar_medio');
+        const dicho = t.aPaciente(MAMA).map((e) => e.cuerpo).join('\n');
+        expect(dicho).not.toMatch(/\bsolo\b/i);
+        expect(dicho).not.toMatch(/\bno\b/i);
+        expect(dicho).toMatch(/nota de voz/);
+      }
+    });
   });
 });
 

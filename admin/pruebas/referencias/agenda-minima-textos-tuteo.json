@@ -1787,7 +1787,7 @@
  "documento": {
   "normal": {
    "aPaciente": [
-    "Recibí tu archivo. Por este chat solo puedo ayudarte a agendar, cancelar o mover citas. Para otra cosa, escríbele directo a recepción tocando el botón.",
+    "Recibí tu archivo. Puedo ayudarte a agendar, cancelar o mover tu cita por escrito o con una nota de voz. Para otra cosa, toca el botón y escríbele a recepción.",
     "Escribir a recepción"
    ],
    "aOtros": [
@@ -1796,9 +1796,9 @@
   },
   "respaldo": {
    "aPaciente": [
-    "Recibí tu archivo. Por este chat solo puedo ayudarte a agendar, cancelar o mover citas. Para otra cosa, escríbele directo a recepción tocando el botón.",
+    "Recibí tu archivo. Puedo ayudarte a agendar, cancelar o mover tu cita por escrito o con una nota de voz. Para otra cosa, toca el botón y escríbele a recepción.",
     "Escribir a recepción",
-    "Recibí tu archivo. Por este chat solo puedo ayudarte a agendar, cancelar o mover citas. Para otra cosa, escríbele directo a recepción tocando el botón.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
+    "Recibí tu archivo. Puedo ayudarte a agendar, cancelar o mover tu cita por escrito o con una nota de voz. Para otra cosa, toca el botón y escríbele a recepción.\n\nEscríbele aquí: https://wa.me/59100000001?text=Hola%2C%20escribo%20desde%20el%20asistente%20de%20Consultorio%20Ejemplo%20%E2%80%94%20Pediatr%C3%ADa."
    ],
    "aOtros": [
     "Mamá de Ana | +59100000011 | el paciente envió un mensaje que este canal no lee (foto, archivo u otro)"
