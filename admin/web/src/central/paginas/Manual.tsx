@@ -2,7 +2,9 @@ import { useEffect } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { useSesion } from '../../core/lib/contexto';
 import { rolEn } from '../../core/lib/sesion';
+import { esVisible } from '../../../../functions/src/central/consola-oculta';
 import { ContenidoDeAyuda } from '../componentes/Ayuda';
+import { useConsolaOculta } from '../componentes/ConsolaOculta';
 import { seccionesPara } from '../lib/ayuda';
 import { pestanasVisibles, useModulos } from '../lib/flujos';
 
@@ -21,16 +23,23 @@ export function Manual() {
   const { permisos } = useSesion();
   const modulos = useModulos(tenantId);
   const rol = tenantId ? rolEn(permisos, tenantId) : null;
+  // «Pagar» no se explica si la consola no se lo ofrece a este negocio (mismo criterio que el menú).
+  const ocultos = useConsolaOculta(tenantId);
   const secciones = seccionesPara({
     rol: rol === 'admin' || rol === 'oper' ? rol : null,
     propietario: permisos.propietario,
     rutasDeModulo: pestanasVisibles(modulos ?? [], { rol, propietario: permisos.propietario }).map((p) => p.ruta),
-  });
+  }).filter((s) => s.id !== 'pagar' || !tenantId || esVisible(ocultos, 'pagar'));
   const cantidad = secciones.length;
   useEffect(() => {
-    const id = decodeURIComponent(hash.replace(/^#/, ''));
+    // Un `#` mal formado (p. ej. `#%E0`) hace lanzar a `decodeURIComponent`: se ignora, el manual se ve igual.
+    let id = '';
+    try { id = decodeURIComponent(hash.replace(/^#/, '')); } catch { return; }
     if (!id) return;
-    const destino = document.getElementById(`manual-${id}`);
+    // El `#` es el id del título de la sección (`manual-<id>`): el navegador ya desplaza solo; aquí se repite para
+    // cuando la sección aparece después (módulos cargando) y se le da el foco.
+    if (!id.startsWith('manual-')) return;
+    const destino = document.getElementById(id);
     if (!destino) return;
     destino.scrollIntoView();
     destino.focus();
@@ -47,14 +56,14 @@ export function Manual() {
       <nav aria-label="Contenido del manual" className="manual-indice">
         <h3 id="manual-contenido" tabIndex={-1}>Contenido</h3>
         <ol>
-          {secciones.map((s) => <li key={s.id}><a href={`#${s.id}`}>{s.titulo}</a></li>)}
+          {secciones.map((s) => <li key={s.id}><a href={`#manual-${s.id}`}>{s.titulo}</a></li>)}
         </ol>
       </nav>
       {secciones.map((s, i) => (
         <article key={s.id} className="manual-seccion">
           <h3 id={`manual-${s.id}`} tabIndex={-1}>{i + 1}. {s.titulo}</h3>
           <ContenidoDeAyuda seccion={s} />
-          <p className="manual-volver"><a href="#contenido">Volver al contenido</a></p>
+          <p className="manual-volver"><a href="#manual-contenido">Volver al contenido</a></p>
         </article>
       ))}
     </section>

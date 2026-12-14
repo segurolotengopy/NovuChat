@@ -32,6 +32,7 @@ import { SelectorDeCuenta } from './central/componentes/SelectorDeCuenta';
 import { MiCuenta } from './central/paginas/MiCuenta';
 import { Manual } from './central/paginas/Manual';
 import { BotonAyuda, rutaDelManual } from './central/componentes/Ayuda';
+import { seccionDelInicio } from './central/lib/ayuda';
 import { Catalogo } from './modulos/productos/Catalogo';
 import { Campanas } from './modulos/campanas/Campanas';
 import { Cobro } from './modulos/cobros/Cobro';
@@ -164,7 +165,8 @@ function Cabecera() {
       {tenantId &&
         <EncabezadoComercio tenantId={tenantId} leeCuenta={esAdminDelNegocio || permisos.propietario} />}
       {/* «Ayuda» en TODAS las pantallas (13/12/2026): explica la pantalla actual y enlaza a su sección del manual. */}
-      <BotonAyuda tenantId={tenantId} />
+      <BotonAyuda tenantId={tenantId}
+        seccionDeInicio={seccionDelInicio({ propietario: permisos.propietario, cuentas: cuentas.length })} />
       {!esEscritorio && abierto && <div className="menu-velo" onClick={cerrar} aria-hidden="true" />}
       <nav id="menu-lateral" aria-label="Menú principal" className="menu-lateral" inert={!abierto}>
         {permisos.propietario && <NavLink to="/negocios">Negocios</NavLink>}

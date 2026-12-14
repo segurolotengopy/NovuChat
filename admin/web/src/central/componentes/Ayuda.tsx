@@ -65,11 +65,15 @@ export function rutaDelManual(tenantId: string | undefined): string {
  * manual de SU negocio, que es el que trae la sección.
  * En la propia página del manual no se pinta: ahí la ayuda ya está a la vista.
  */
-export function BotonAyuda({ sinManual = false, tenantId }: { sinManual?: boolean; tenantId?: string | undefined }) {
+export function BotonAyuda({ sinManual = false, tenantId, seccionDeInicio }: {
+  sinManual?: boolean; tenantId?: string | undefined;
+  /** Id de la sección para «/», que pinta pantallas distintas según quién entra (`seccionDelInicio`). */
+  seccionDeInicio?: string;
+}) {
   const { pathname } = useLocation();
   const dialogo = useRef<HTMLDialogElement>(null);
   const tramo = tramoDeTitulo(pathname);
-  const seccion = ayudaDe(tramo);
+  const seccion = ayudaDe(tramo === '' && seccionDeInicio ? seccionDeInicio : tramo);
   // Al cambiar de pantalla el panel se cierra: la ayuda abierta era de la pantalla anterior.
   // Solo si está abierto: no se llama a `close()` en vano (y hay motores de prueba sin `<dialog>` completo).
   useEffect(() => { if (dialogo.current?.open) dialogo.current.close(); }, [pathname]);
@@ -93,7 +97,7 @@ export function BotonAyuda({ sinManual = false, tenantId }: { sinManual?: boolea
           {/* Sin sesión (pantalla «Ingresar») no hay manual que abrir: se entra primero. */}
           {!sinManual && (
             <p className="ayuda-pie">
-              <Link to={`${rutaDelManual(tenantId)}#${seccion.id}`} onClick={cerrar}>Abrir el manual completo</Link>
+              <Link to={`${rutaDelManual(tenantId)}#manual-${seccion.id}`} onClick={cerrar}>Abrir el manual completo</Link>
             </p>
           )}
         </div>

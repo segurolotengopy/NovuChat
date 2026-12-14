@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { IDS_MODULOS, pestanasDe } from '../../functions/src/registro.ts';
 import { tramoDeTitulo } from '../../web/src/core/lib/tramoDeTitulo.ts';
-import { AYUDA_DEL_MANUAL, SECCIONES_DE_AYUDA, ayudaDe, seccionesPara } from '../../web/src/central/lib/ayuda.ts';
+import { AYUDA_DEL_MANUAL, SECCIONES_DE_AYUDA, ayudaDe, seccionDelInicio, seccionesPara } from '../../web/src/central/lib/ayuda.ts';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'web', 'src');
 const APP = readFileSync(join(WEB, 'App.tsx'), 'utf8');
@@ -25,12 +25,16 @@ function fuentes(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
     const ruta = join(dir, n);
     if (statSync(ruta).isDirectory()) return fuentes(ruta);
-    return /\.(tsx?|css)$/.test(n) && !ruta.endsWith(join('lib', 'ayuda.ts')) ? [ruta] : [];
+    // Fuera la propia ayuda y sus dos vistas: un rótulo no se respalda con el texto que lo cita.
+    const propia = ['lib/ayuda.ts', 'componentes/Ayuda.tsx', 'paginas/Manual.tsx'].some((f) => ruta.endsWith(join(...f.split('/'))));
+    return /\.tsx?$/.test(n) && !propia ? [ruta] : [];
   });
 }
 const CODIGO = [...fuentes(WEB), join(WEB, '..', '..', 'functions', 'src', 'registro.ts'),
   join(WEB, '..', '..', 'functions', 'src', 'central', 'reclamos.ts')]
-  .map((f) => { try { return readFileSync(f, 'utf8'); } catch { return ''; } }).join('\n');
+  .map((f) => { try { return readFileSync(f, 'utf8'); } catch { return ''; } }).join('\n')
+  // Sin comentarios: un rótulo que solo vive en un comentario no está en la pantalla.
+  .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 const todas = [...SECCIONES_DE_AYUDA, AYUDA_DEL_MANUAL];
 const textosDe = (s: (typeof todas)[number]): string[] => [
@@ -132,6 +136,31 @@ describe('ayuda · es texto para el cliente', () => {
   });
 });
 
+describe('ayuda de «/» · sigue a la pantalla que la persona tiene delante', () => {
+  it('una cuenta: el tablero; varias: el selector; ninguna: lo general; NovuChat: sus negocios', () => {
+    expect(seccionDelInicio({ propietario: false, cuentas: 1 })).toBe('inicio');
+    expect(seccionDelInicio({ propietario: false, cuentas: 3 })).toBe('cuentas');
+    expect(seccionDelInicio({ propietario: false, cuentas: 0 })).toBe('general-consola');
+    expect(seccionDelInicio({ propietario: true, cuentas: 0 })).toBe('negocios');
+  });
+
+  it('cada destino existe, y el de quien no tiene un solo negocio está en SU manual', () => {
+    for (const q of [{ propietario: false, cuentas: 1 }, { propietario: false, cuentas: 3 }, { propietario: false, cuentas: 0 }, { propietario: true, cuentas: 0 }]) {
+      expect(ayudaDe(seccionDelInicio(q))).not.toBeNull();
+    }
+    const general = seccionesPara({ rol: null, propietario: false, rutasDeModulo: [] }).map((s) => s.id);
+    expect(general).toContain('cuentas');
+    expect(general).toContain('general-consola');
+    expect(general).not.toContain('inicio');
+  });
+
+  it('el comercio no lee que entra con Google: esa puerta es de NovuChat', () => {
+    for (const s of todas.filter((x) => ['ingresar', 'mi-cuenta', 'cuentas', 'usuarios', 'general-consola', 'general-roles'].includes(x.id))) {
+      for (const t of [...textosDe(s), ...(s.elementos ?? []).map((e) => e.que)]) expect(t, s.id).not.toMatch(/google/i);
+    }
+  });
+});
+
 describe('manual · a cada quien las pantallas de su menú', () => {
   const ids = (l: Parameters<typeof seccionesPara>[0]): string[] => seccionesPara(l).map((s) => s.id);
 
@@ -174,7 +203,7 @@ describe('App.tsx · el botón en todas las pantallas y el manual en el menú', 
 
   it('«Ayuda» vive en la cabecera, fuera del menú lateral, y también en «Ingresar»', () => {
     const antesDelMenu = cabecera.slice(0, cabecera.indexOf('<nav id="menu-lateral"'));
-    expect(antesDelMenu).toContain('<BotonAyuda tenantId={tenantId} />');
+    expect(antesDelMenu).toContain('<BotonAyuda tenantId={tenantId}');
     expect(APP.slice(APP.indexOf('function Entrada'))).toContain('<BotonAyuda sinManual />');
   });
 

@@ -84,7 +84,7 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     id: 'ingresar',
     titulo: 'Ingresar',
     roles: [],
-    resumen: ['Usted entra con su correo y su contraseña, o con su cuenta de Google si su correo es de Google.'],
+    resumen: ['Usted entra con su correo y su contraseña.'],
     pasos: [
       'Abra la dirección de la consola en su navegador.',
       'Escriba su correo y su contraseña.',
@@ -262,7 +262,7 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     pasos: [
       'Elija el período con «Hoy», «7 días», «30 días» o «Entre fechas».',
       'Toque «Ver» para abrir el comprobante.',
-      'Verifique el ingreso en su banco y toque «Comprobar».',
+      'Verifique el ingreso en su banco. El administrador lo marca con «Comprobar».',
     ],
     elementos: [
       { nombre: 'Datos coinciden', que: 'El monto, la cuenta y la hora del comprobante coinciden con el cobro. «Hay una diferencia» le indica cuál dato revisar.' },
@@ -335,9 +335,10 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     pasos: [
       'En «Invitar», escriba el correo de la persona.',
       'Elija el rol: Operador o Administrador.',
-      'Toque «Enviar invitación». La persona recibe un correo para crear su contraseña.',
+      'Toque «Enviar invitación». La persona queda en la lista y entra con su propio correo y contraseña.',
     ],
     consejos: ['Dé a cada persona su propio usuario: así la consola registra quién atendió a cada cliente.'],
+    siFalla: ['Si la invitación no se envía, es porque esa persona todavía no tiene su cuenta de la consola: pídala a NovuChat desde «Reclamos».'],
   },
   {
     id: 'contactos',
@@ -436,7 +437,7 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     titulo: 'Mi cuenta',
     roles: [],
     resumen: [
-      'Muestra con qué correo ingresó. Si entra con correo y contraseña, desde aquí la cambia; si entra con Google, su contraseña la administra Google.',
+      'Muestra con qué correo ingresó y le permite cambiar su contraseña.',
     ],
     pasos: ['En «Cambiar mi contraseña», escriba la actual y dos veces la nueva.', 'Confirme el cambio.'],
   },
@@ -478,6 +479,18 @@ export const AYUDA_DEL_MANUAL: SeccionDeAyuda = {
 
 /** Tramos de ruta que comparten sección con otro. */
 const ALIAS: Record<string, string> = { '': 'inicio' };
+
+/**
+ * Qué sección explica la pantalla «/», que NO es una sola pantalla: según quién entra pinta el tablero de su negocio,
+ * el selector de cuentas, el panel de NovuChat o el aviso de cuenta sin negocio (`Tablero.tsx`). La ayuda sigue a lo
+ * que la persona tiene delante (compuerta previa del 13/12/2026: antes todos leían la ayuda del tablero).
+ */
+export function seccionDelInicio(quien: { propietario: boolean; cuentas: number }): string {
+  if (quien.propietario) return 'negocios';
+  if (quien.cuentas > 1) return 'cuentas';
+  if (quien.cuentas === 0) return 'general-consola';
+  return 'inicio';
+}
 
 /** La ayuda de una pantalla, por el tramo de su ruta (`tramoDeTitulo`). `null` si la ruta no es una pantalla con ayuda. */
 export function ayudaDe(tramo: string): SeccionDeAyuda | null {
