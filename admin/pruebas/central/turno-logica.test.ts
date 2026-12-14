@@ -17,12 +17,13 @@
  *
  * Son puras: sin navegador, sin emulador y sin red (las callables se simulan con una `CapaTurno` de mentira).
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import {
   AVISO_TOMAR, CLAVE_MAX, CLAVE_MIN, ESPERA_CAMBIO_MS, INACTIVIDAD_DEVOLUCION_MIN, MARGEN_ENVIO_MS, MAX_TEXTO_PERSONA,
   TEXTO_INCIERTO, VENTANA_META_MS, accionesDeTurno, puedeIntervenirDeFicha, AVISO_SIN_SALIDA, cambioVisible, claveDelEnvio, codigoDeError, ejecutarEnvio, esClaveValida,
   estadoDeMensaje, estadoDelTexto, etiquetaPersona, nombreDeMiembro, interpretarEnvio, motivoVentana, nuevaClave, resultadoDesconocido,
-  rotuloDeAutor, situacionDeTurno, textoContador, textoCuentaRegresiva, textoErrorTurno, textoEstadoMensaje, textoEstadoTurno,
+  rotuloDeAutor, situacionDeTurno, textoContador, textoCuentaRegresiva, textoErrorTurno, textoEsperaDeEnvio, esperaDeEnvio, ejecutarEnvio, textoEstadoMensaje, textoEstadoTurno,
   turnoDeConversacion, ventanaDeEnvio, detallesDeError, textoRechazoMeta, ventanaAbiertaParaTomar, INACTIVIDAD_DEVOLUCION_MIN,
   type Borrador, type CapaTurno,
 } from '../../web/src/central/lib/turno';
@@ -411,17 +412,19 @@ describe('5b. la espera tras un entrante se distingue del failed-precondition ge
   const GENERAL = textoErrorTurno('enviar', 'failed-precondition');
 
   it('con motivo espera y segundos válidos dice cuántos', () => {
-    expect(t({ motivo: 'espera', esperaSegundos: 20 })).toBe('Espere 20 segundos: el asistente puede estar respondiendo. Después vuelva a pulsar Enviar.');
-    expect(t({ motivo: 'espera', esperaSegundos: 1 })).toMatch(/^Espere 1 segundo:/);
+    expect(t({ motivo: 'espera', esperaSegundos: 20 })).toBe('El asistente puede estar respondiendo el último mensaje del cliente. Podrá enviar en 20 s.');
+    expect(t({ motivo: 'espera', esperaSegundos: 1 })).toMatch(/Podrá enviar en 1 s\.$/);
+    // En positivo: el texto de espera no contiene «no» como palabra.
+    for (const n of [1, 20, 44, null]) expect(textoEsperaDeEnvio(n)).not.toMatch(/(^|\s)no(\s|[.,:])/i);
   });
 
   it('sin segundos válidos (ausente, negativo, cero, NaN, texto, fracción, enorme) dice «unos segundos»', () => {
     for (const v of [undefined, -5, 0, NaN, '20', 1.5, 99999, null, Infinity]) {
       const x = t({ motivo: 'espera', esperaSegundos: v });
-      expect(x, String(v)).toMatch(/^Espere unos segundos: el asistente/);
+      expect(x, String(v)).toMatch(/^El asistente puede estar respondiendo.*Podrá enviar en unos segundos\.$/);
       expect(x).not.toBe(GENERAL);
     }
-    expect(t({ motivo: 'espera' })).toMatch(/^Espere unos segundos/);
+    expect(t({ motivo: 'espera' })).toMatch(/Podrá enviar en unos segundos/);
   });
 
   it('sin motivo, o con otro motivo, sigue el texto general; el texto del servidor nunca se muestra', () => {
@@ -436,8 +439,40 @@ describe('5b. la espera tras un entrante se distingue del failed-precondition ge
   it('tomar y devolver no cambian aunque lleguen esos detalles', () => {
     for (const a of ['tomar', 'devolver'] as const) {
       expect(t({ motivo: 'espera', esperaSegundos: 20 }, a)).toBe(t(undefined, a));
-      expect(t({ motivo: 'espera', esperaSegundos: 20 }, a)).not.toMatch(/Espere/);
+      expect(t({ motivo: 'espera', esperaSegundos: 20 }, a)).not.toMatch(/Podrá enviar/);
     }
+  });
+});
+
+describe('5c. la espera es un contador, no un error (14/12/2026)', () => {
+  it('esperaDeEnvio solo responde al failed-precondition con motivo espera', () => {
+    expect(esperaDeEnvio('failed-precondition', { motivo: 'espera', esperaSegundos: 22 })).toBe(22);
+    expect(esperaDeEnvio('failed-precondition', { motivo: 'espera' })).toBe(1);
+    expect(esperaDeEnvio('failed-precondition', { motivo: 'otra', esperaSegundos: 22 })).toBeNull();
+    expect(esperaDeEnvio('resource-exhausted', { motivo: 'espera', esperaSegundos: 22 })).toBeNull();
+  });
+
+  it('ejecutarEnvio devuelve esperaSegundos solo en esa espera, y cierra el borrador', async () => {
+    const falla = (details: Record<string, unknown>, code = 'functions/failed-precondition') => ({
+      enviar: async () => { throw Object.assign(new Error('x'), { code, details }); },
+    }) as unknown as Parameters<typeof ejecutarEnvio>[0];
+    const e = { tenantId: 't', conversacionId: 'c', texto: 'hola' };
+    const a = await ejecutarEnvio(falla({ motivo: 'espera', esperaSegundos: 22 }), e, null);
+    expect(a.salida).toMatchObject({ tipo: 'error', esperaSegundos: 22 });
+    expect(a.borrador).toBeNull();
+    const b = await ejecutarEnvio(falla({}), e, null);
+    expect(b.salida).not.toHaveProperty('esperaSegundos');
+  });
+
+  it('la pantalla deshabilita Enviar con el contador, conserva el texto y se reactiva sola', () => {
+    const c = readFileSync(new URL('../../web/src/central/componentes/EscribirComoPersona.tsx', import.meta.url), 'utf8');
+    expect(c).toContain('faltan === 0 && motivo === null');
+    expect(c).toContain('textoEsperaDeEnvio(faltan)');
+    expect(c).toContain('setEsperaHasta(null)');
+    // Con la espera NO se vacía el campo ni se muestra como error.
+    const rama = c.slice(c.indexOf('salida.esperaSegundos !== undefined'), c.indexOf("} else if (salida.tipo === 'error')"));
+    expect(rama).not.toContain('setCrudo');
+    expect(rama).not.toContain('setError');
   });
 });
 

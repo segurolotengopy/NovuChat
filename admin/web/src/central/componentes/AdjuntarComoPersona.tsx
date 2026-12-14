@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { TextoSeguro } from './TextoSeguro';
-import { TEXTO_INCIERTO, nuevaClave } from '../lib/turno';
+import { TEXTO_INCIERTO, nuevaClave, textoEsperaDeEnvio } from '../lib/turno';
 import { bytesDeBase64 } from '../lib/medios';
 import { decodificarImagen } from '../lib/decodificarImagen';
 import {
@@ -98,6 +98,9 @@ export function AdjuntarComoPersona(p: PropsAdjuntar) {
   const [urlAudio, setUrlAudio] = useState<string | null>(null);
   // Hay un envío abierto (en vuelo o sin respuesta): el archivo y el texto ya no se pueden cambiar, la clave es la misma.
   const [abierto, setAbierto] = useState(guardado !== undefined);
+  // Hasta cuándo el servidor pidió esperar (ms): «Enviar archivo» queda quieto, el archivo y el texto se conservan.
+  const [esperaHasta, setEsperaHasta] = useState<number | null>(null);
+  const [ahora, setAhora] = useState(() => Date.now());
 
   const borrador = useRef<BorradorAdjunto | null>(guardado?.borrador ?? null);
   const enCurso = useRef(false);
@@ -245,8 +248,16 @@ export function AdjuntarComoPersona(p: PropsAdjuntar) {
     botonEnviar.current?.focus();
   }
 
+  useEffect(() => {
+    if (esperaHasta === null) return;
+    const t = setInterval(() => setAhora(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [esperaHasta]);
+  const faltan = esperaHasta === null ? 0 : Math.max(0, Math.ceil((esperaHasta - ahora) / 1000));
+  useEffect(() => { if (esperaHasta !== null && faltan === 0) setEsperaHasta(null); }, [esperaHasta, faltan]);
+
   async function enviar() {
-    if (enCurso.current || !preparado) return;
+    if (enCurso.current || !preparado || faltan > 0) return;
     const ley = leyendaParaEnviar(leyenda, preparado.clase);
     if (!ley.ok) { setConfirmando(false); setError(`El texto no puede pasar de ${MAX_LEYENDA} caracteres ni llevar caracteres de control.`); return; }
     enCurso.current = true;
@@ -265,7 +276,12 @@ export function AdjuntarComoPersona(p: PropsAdjuntar) {
       if (!vivo.current) return;
       setAbierto(hecho.borrador !== null);
       const { salida } = hecho;
-      if (salida.tipo === 'error') {
+      if (salida.tipo === 'error' && salida.esperaSegundos !== undefined) {
+        // La espera no es un error: el contador baja solo; el archivo y el texto se conservan.
+        const ahoraMs = Date.now();
+        setAhora(ahoraMs);
+        setEsperaHasta(ahoraMs + salida.esperaSegundos * 1000);
+      } else if (salida.tipo === 'error') {
         setError(salida.texto);
       } else if (salida.tipo === 'fallido') {
         setError('El archivo no se envió. Puede intentarlo de nuevo.');
@@ -342,7 +358,7 @@ export function AdjuntarComoPersona(p: PropsAdjuntar) {
             </>
           )}
           <div className="cv-adjuntar-botones">
-            <button type="button" ref={botonEnviar} className="btn btn-primary cv-adjunto-boton" disabled={enviando || confirmando}
+            <button type="button" ref={botonEnviar} className="btn btn-primary cv-adjunto-boton" disabled={enviando || confirmando || faltan > 0}
                     aria-busy={enviando || undefined} aria-describedby={error ? idError : undefined} onClick={pedirConfirmacion}>
               {enviando ? 'Enviando…' : abierto ? 'Reintentar envío' : 'Enviar archivo'}
             </button>
@@ -350,6 +366,7 @@ export function AdjuntarComoPersona(p: PropsAdjuntar) {
               Descartar
             </button>
           </div>
+          {faltan > 0 && <p role="status" className="cv-redactor-aviso" data-testid="espera-envio-archivo">{textoEsperaDeEnvio(faltan)}</p>}
         </div>
       )}
 

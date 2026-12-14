@@ -2138,7 +2138,7 @@ service cloud.firestore {
                       && tenantOperativo(tenantId)
                       && conversacionValida()
                       && !request.resource.data.keys().hasAny(['turno', 'envioPersona',
-                                                               'ultimoSalientePersonaEn', 'phoneNumberId', 'ultimaRetomadaEn', 'ultimaRetomadaMensajeId',
+                                                               'ultimoSalientePersonaEn', 'ultimoEntrantePausadoEn', 'phoneNumberId', 'ultimaRetomadaEn', 'ultimaRetomadaMensajeId',
                                                                'rescate', 'riesgoEn', 'bloqueada', 'bloqueadaPor', 'bloqueadaEn',
                                                                'ultimoPedido', 'campanaRespuesta', 'campanaEnviada']);
         allow delete: if false;
@@ -2156,7 +2156,7 @@ service cloud.firestore {
         allow update: if (esIngesta(tenantId) && tenantOperativo(tenantId)
                           && conversacionValida()
                           && !request.resource.data.diff(resource.data).affectedKeys()
-                                .hasAny(['turno', 'envioPersona', 'ultimoSalientePersonaEn', 'phoneNumberId', 'ultimaRetomadaEn', 'ultimaRetomadaMensajeId',
+                                .hasAny(['turno', 'envioPersona', 'ultimoSalientePersonaEn', 'ultimoEntrantePausadoEn', 'phoneNumberId', 'ultimaRetomadaEn', 'ultimaRetomadaMensajeId',
                                          'rescate', 'riesgoEn', 'bloqueada', 'bloqueadaPor', 'bloqueadaEn',
                                          'ultimoPedido', 'campanaRespuesta', 'campanaEnviada']))
                       || (esPersonaDelNegocio(tenantId)
@@ -2248,6 +2248,11 @@ service cloud.firestore {
                  // `retomarConversacion` (SDK Admin). Se toleran acá (la conversación retomada debe poder
                  // actualizarla la ingesta) y las ramas create/update le PROHÍBEN crearlos o cambiarlos.
                  , 'ultimaRetomadaEn', 'ultimaRetomadaMensajeId'
+                 // «Este entrante fue callado» (14/12/2026): `ultimoEntrantePausadoEn` lo escribe SOLO la ingesta (SDK Admin,
+                 // que no pasa por estas reglas) junto a `ultimoEntranteEn`; `enviarComoPersona` salta su bloqueo de 45 s si
+                 // coinciden. Se tolera aquí (para actualizar una conversación que ya lo tiene) y las ramas create/update le
+                 // PROHÍBEN al token de ingesta crearlo, cambiarlo o borrarlo; la persona no lo tiene en su `soloCampos`.
+                 , 'ultimoEntrantePausadoEn'
                  // H2-3b (17/10/2026): `phoneNumberId` es la línea del último entrante del
                  // cliente. Se tolera aquí (para poder actualizar una conversación que ya lo tiene) pero las
                  // ramas create/update le PROHÍBEN al token de ingesta crearlo o cambiarlo por SDK cliente. Lo suma SOLO la ingesta (SDK Admin) en un entrante, desde la ruta autenticada, nunca
@@ -2327,6 +2332,8 @@ service cloud.firestore {
                 || d.ultimoSalientePersonaEn is timestamp)
             && (!d.keys().hasAny(['ultimaRetomadaEn'])
                 || d.ultimaRetomadaEn is timestamp)
+            && (!d.keys().hasAny(['ultimoEntrantePausadoEn'])
+                || d.ultimoEntrantePausadoEn is timestamp)
             && (!d.keys().hasAny(['ultimaRetomadaMensajeId'])
                 || (d.ultimaRetomadaMensajeId is string && d.ultimaRetomadaMensajeId.size() <= 128));
         }

@@ -131,3 +131,42 @@ describe('Retomar: lo que solo escribe el servidor', () => {
     await assertSucceeds(updateDoc(doc(ingestaA(), C1), { ultimoMensaje: 'Respuesta del cliente', ultimoEn: Timestamp.now(), mensajesTotal: 3 }));
   });
 });
+
+describe('«Este entrante fue callado»: `ultimoEntrantePausadoEn` lo escribe solo el servidor (14/12/2026)', () => {
+  const sembrarMarca = () => entorno.withSecurityRulesDisabled(async (ctx) => {
+    await updateDoc(doc(ctx.firestore(), C1), { ultimoEntrantePausadoEn: Timestamp.now() });
+  });
+
+  it('NEGATIVA: la persona (admin, operador, soporte, otro comercio) no lo crea, cambia ni borra', async () => {
+    for (const cliente of [adminA, operA, adminB, propietario]) {
+      await assertFails(updateDoc(doc(cliente(), C1), { ultimoEntrantePausadoEn: Timestamp.now() }));
+      await assertFails(updateDoc(doc(cliente(), C1), { ultimoEntrantePausadoEn: Timestamp.now(), notaInterna: 'x' }));
+    }
+    await sembrarMarca();
+    for (const cliente of [adminA, operA, adminB, propietario]) {
+      await assertFails(updateDoc(doc(cliente(), C1), { ultimoEntrantePausadoEn: Timestamp.fromMillis(1) }));
+      await assertFails(updateDoc(doc(cliente(), C1), { ultimoEntrantePausadoEn: deleteField() }));
+    }
+  });
+
+  it('NEGATIVA: el token de ingesta por SDK cliente no crea una conversación con la marca, ni la agrega, ni la cambia, ni la borra', async () => {
+    await assertFails(setDoc(doc(ingestaA(), `tenants/${A}/conversaciones/c9`), {
+      telefono: '59170000009', ultimoMensaje: 'Hola', canal: 'whatsapp', ultimoEn: Timestamp.now(), mensajesTotal: 1, ultimoEntrantePausadoEn: Timestamp.now(),
+    }));
+    await assertFails(updateDoc(doc(ingestaA(), C1), { ultimoEntrantePausadoEn: Timestamp.now() }));
+    await sembrarMarca();
+    await assertFails(updateDoc(doc(ingestaA(), C1), { ultimoEntrantePausadoEn: Timestamp.fromMillis(1) }));
+    await assertFails(updateDoc(doc(ingestaA(), C1), { ultimoEntrantePausadoEn: deleteField() }));
+  });
+
+  it('NEGATIVA: la ingesta de OTRO comercio tampoco lo escribe en este', async () => {
+    const ingestaB = () => entorno.authenticatedContext('svc-b', claims({ [B]: 'ingesta' }, false, 'custom')).firestore();
+    await assertFails(updateDoc(doc(ingestaB(), C1), { ultimoEntrantePausadoEn: Timestamp.now() }));
+  });
+
+  it('POSITIVA: una conversación que ya tiene la marca la sigue actualizando la ingesta en sus campos de siempre', async () => {
+    await sembrarMarca();
+    await assertSucceeds(updateDoc(doc(ingestaA(), C1), { ultimoMensaje: 'Respuesta del cliente', ultimoEn: Timestamp.now(), mensajesTotal: 3 }));
+  });
+});
+

@@ -273,7 +273,7 @@ describe('C. NEGATIVAS de fuente de lo nuevo', () => {
     expect(c).toContain('readOnly={enviando}');
     expect(c).toMatch(/disabled=\{!puedeEnviar\}/);
     // «Enviar» solo con algo escrito, dentro del tope, con la ventana abierta y sin otro envío en curso.
-    expect(c).toContain('const puedeEnviar = !enviando && motivo === null && texto.hayTexto && !texto.excede;');
+    expect(c).toContain('const puedeEnviar = !enviando && faltan === 0 && motivo === null && texto.hayTexto && !texto.excede;');
     expect(c).not.toMatch(/setTimeout|setInterval\([^)]*enviar|reintent\w*\s*\(/i);
     const b = codigo('web/src/central/componentes/BarraTurno.tsx');
     expect(b).toContain('if (enCurso.current || !acciones.habilitados) return;');
