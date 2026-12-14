@@ -196,9 +196,9 @@ export function Cobro() {
     setProblemas([]); setAdvertencias([]); setEstado(null); setFallo(null);
 
     const archivo = archivoRef.current?.files?.[0];
-    if (!archivo) { setProblemas([{ campo: 'imagen', texto: 'Elige la imagen de tu QR.' }]); return; }
+    if (!archivo) { setProblemas([{ campo: 'imagen', texto: 'Elija la imagen de su QR.' }]); return; }
     if (archivo.size > 12 * 1024 * 1024) {
-      setProblemas([{ campo: 'imagen', texto: 'La imagen pesa demasiado. Saca una captura en vez de una foto.' }]); return;
+      setProblemas([{ campo: 'imagen', texto: 'La imagen pesa demasiado. Saque una captura en vez de una foto.' }]); return;
     }
 
     setOcupado(true);
@@ -207,7 +207,7 @@ export function Cobro() {
       if (cargaUtil === null) {
         setProblemas([{ campo: 'imagen', texto: 'No se encontró ningún código en la imagen. Que se vea el QR '
           + 'completo, derecho y sin reflejos. Lo mejor es una captura de pantalla '
-          + 'de la aplicación de tu banco, no una foto.' }]);
+          + 'de la aplicación de su banco, no una foto.' }]);
         return;
       }
       const registrar = httpsCallable<unknown, {
@@ -226,10 +226,10 @@ export function Cobro() {
         setEstado((data.documento ?? documento) === 'agendamiento'
           ? 'QR guardado y verificado. Cuando NovuChat lo active y la seña tenga '
             + 'un importe, el asistente lo manda con el resumen de cada cita. No '
-            + 'tienes que hacer nada más, te avisamos cuando lo activemos.'
+            + 'tiene que hacer nada más, le avisamos cuando lo activemos.'
           : 'QR guardado y verificado. El asistente todavía envía el QR de '
-            + 'demostración: el cobro real no está habilitado. No tienes que hacer '
-            + 'nada más, te avisamos cuando lo activemos.');
+            + 'demostración: el cobro real no está habilitado. No tiene que hacer '
+            + 'nada más, le avisamos cuando lo activemos.');
         if (archivoRef.current) archivoRef.current.value = '';
       }
     } catch (e) {
@@ -240,13 +240,13 @@ export function Cobro() {
       // distinguen los casos que la persona PUEDE resolver de los que no.
       const codigo = (e as { code?: string }).code ?? '';
       if (codigo === 'functions/permission-denied' || codigo === 'functions/unauthenticated') {
-        setFallo('Tu sesión no tiene permiso para guardar el QR. Sal y vuelve a entrar; '
-          + 'si sigue igual, avísale a NovuChat.');
+        setFallo('Su sesión no tiene permiso para guardar el QR. Salga y vuelva a entrar; '
+          + 'si sigue igual, avise a NovuChat.');
       } else if (codigo === 'functions/internal' || codigo === '') {
-        setFallo('No se pudo contactar al servidor. Revisa tu conexión y prueba de nuevo; '
-          + 'si vuelve a pasar, avísale a NovuChat: es un problema nuestro, no tuyo.');
+        setFallo('No se pudo contactar al servidor. Revise su conexión e intente de nuevo; '
+          + 'si vuelve a pasar, avise a NovuChat: es un problema nuestro, no suyo.');
       } else {
-        setFallo(`No se pudo guardar (${codigo}). Avísale a NovuChat con ese código.`);
+        setFallo(`No se pudo guardar (${codigo}). Avise a NovuChat con ese código.`);
       }
     } finally {
       setOcupado(false);
@@ -289,7 +289,7 @@ export function Cobro() {
           un pedido. Con los dos flujos se leen los dos. */}
       {tieneVenta && (
         <p className="ayuda">
-          El asistente toma el pedido de tu catálogo de{' '}
+          El asistente toma el pedido de su catálogo de{' '}
           <Link to={`/negocio/${encodeURIComponent(tenantId)}/catalogo`}>productos</Link>,
           suma la entrega, confirma el total y envía el QR. Después del QR no da el
           pedido por confirmado hasta que el cliente manda su comprobante.
@@ -301,12 +301,12 @@ export function Cobro() {
           de la cita y retiene el horario unos minutos a la espera del
           comprobante. <strong>El comprobante lo coteja el servidor</strong>:
           revisa que el monto, la cuenta y la hora coincidan. La verificación del
-          dinero la haces tú en tu banco: el asistente le dice al cliente que los
+          dinero la hace usted en su banco: el asistente le dice al cliente que los
           datos coinciden, nunca que el pago entró.
         </p>
       )}
       {/* ------------------------------------------------------------------ */}
-      <h3>Tu QR de cobro</h3>
+      <h3>Su QR de cobro</h3>
       {/* LAS DOS PIEZAS DE ARRIBA VAN LADO A LADO cuando hay lugar. Tenían un
           `maxWidth: 38rem` escrito a mano, así que en un monitor quedaban en
           una tira angosta contra el borde izquierdo con media pantalla vacía a
@@ -328,26 +328,26 @@ export function Cobro() {
               ? <><span className="tag tag-accent">Cobrando</span>{' '}
                   {documento === 'agendamiento'
                     ? 'El asistente manda este QR con el resumen de la cita cuando la seña tiene un importe.'
-                    : 'El asistente envía este QR a tus clientes.'}</>
+                    : 'El asistente envía este QR a sus clientes.'}</>
               : <><span className="tag tag-neutral">Guardado, todavía sin cobrar</span> Está
                   verificado y listo.{' '}
                   {documento === 'agendamiento'
-                    ? 'El asistente no pide seña hasta que activemos el cobro real para tu negocio; '
-                      + 'cuando pase, te avisamos. '
+                    ? 'El asistente no pide seña hasta que activemos el cobro real para su negocio; '
+                      + 'cuando pase, le avisamos. '
                     : 'El asistente sigue enviando el QR de demostración hasta que activemos el '
-                      + 'cobro real para tu negocio; cuando pase, te avisamos. '}
-                  <strong>No hay nada que tengas que hacer.</strong></>}
+                      + 'cobro real para su negocio; cuando pase, le avisamos. '}
+                  <strong>No hay nada que tenga que hacer.</strong></>}
           </p>
           {typeof registrado.montoFijo === 'number' && (
             <p className="ayuda aviso-datos">
-              Este QR cobra siempre {registrado.montoFijo}. Si algún día vendes algo
+              Este QR cobra siempre {registrado.montoFijo}. Si algún día vende algo
               de otro precio, hay que cambiarlo.
             </p>
           )}
         </div>
       ) : (
         <p className="vacio">
-          Todavía no cargaste ningún QR propio. Sin él, el asistente puede{' '}
+          Todavía no cargó ningún QR propio. Sin él, el asistente puede{' '}
           {documento === 'agendamiento' ? 'agendar citas pero no pedir la seña'
             : 'tomar pedidos pero no cobrarlos'}.
         </p>
@@ -357,7 +357,7 @@ export function Cobro() {
       {sinReemplazo ? (
         activo && ocultos !== null && (
           <p className="ayuda">
-            Tu QR está cobrando. Para cambiarlo, comunícate con NovuChat: así el cobro no se corta mientras se reemplaza.
+            Su QR está cobrando. Para cambiarlo, comuníquese con NovuChat: así el cobro no se corta mientras se reemplaza.
           </p>
         )
       ) : (
@@ -365,26 +365,26 @@ export function Cobro() {
           <h3>{registrado ? 'Cambiar el QR' : 'Cargar mi QR'}</h3>
 
           <div className="aviso-datos ayuda">
-            <p><strong>Abre la aplicación de tu banco y mira estas cuatro cosas junto
+            <p><strong>Abra la aplicación de su banco y mire estas cuatro cosas junto
             al QR.</strong> La mayoría de los QR bolivianos vienen cifrados: nosotros
             podemos comprobar que sea un código de cobro de un banco, pero <strong>no
-            podemos ver lo que dice adentro</strong>. Lo que escribas acá es lo que
-            vamos a usar para cotejar los comprobantes de tus clientes.</p>
+            podemos ver lo que dice adentro</strong>. Lo que escriba acá es lo que
+            vamos a usar para cotejar los comprobantes de sus clientes.</p>
             <ol>
               <li><strong>Que se pueda usar muchas veces.</strong> Los bancos ofrecen
               QR «de un solo uso» para un cobro puntual. Ese no sirve: el asistente
-              se lo manda a todos tus clientes y solo el primero podría pagar.</li>
+              se lo manda a todos sus clientes y solo el primero podría pagar.</li>
               <li><strong>Sin monto fijo.</strong> Suele figurar como «Monto: Bs. 0.00»
               o «Sin especificar». Si tiene un importe grabado, le cobraría lo mismo
               a todo el mundo, sin importar el pedido.</li>
-              <li><strong>Que sea el QR para COMERCIOS, no el que la aplicación te da por
+              <li><strong>Que sea el QR para COMERCIOS, no el que la aplicación le da por
               defecto.</strong> El QR personal suele vencer el mismo día; el de comercio
-              dura mucho más, y la vigencia la eliges al generarlo. Pide la fecha más
-              lejana que te permitan: el día que vence, tus clientes dejan de poder pagar
-              y te enteras por un reclamo.</li>
+              dura mucho más, y la vigencia la elige al generarlo. Pida la fecha más
+              lejana que le permitan: el día que vence, sus clientes dejan de poder pagar
+              y usted se entera por un reclamo.</li>
               <li><strong>El número de la cuenta que recibe.</strong> Aparece como
               «Cuenta destino». Es el dato más importante de todos: es contra lo que
-              se compara el comprobante que manda tu cliente.</li>
+              se compara el comprobante que manda su cliente.</li>
             </ol>
           </div>
 
@@ -401,7 +401,7 @@ export function Cobro() {
               </label>
               <MensajeDelCampo campo="imagen" />
               <p className="ayuda">
-                Mejor una captura de pantalla de la aplicación de tu banco que una foto:
+                Mejor una captura de pantalla de la aplicación de su banco que una foto:
                 se lee siempre. La imagen no se guarda, solo el código que contiene.
               </p>
             </div>
@@ -411,14 +411,14 @@ export function Cobro() {
                 <input className="input" required maxLength={120} value={nombreCuenta}
                 id="campo-nombreCuenta" aria-invalid={problemaDe('nombreCuenta') !== null}
                 aria-describedby={problemaDe('nombreCuenta') ? 'error-nombreCuenta' : undefined}
-                placeholder="Como figura en tu banco"
+                placeholder="Como figura en su banco"
                 onChange={(e) => setNombreCuenta(e.target.value)} />
               </label>
               <MensajeDelCampo campo="nombreCuenta" />
               <p className="ayuda">
                 Tal como lo escribe el banco. Puede ser una persona o el nombre del
                 negocio; lo importante es que sea el mismo que va a aparecer en el
-                comprobante de tu cliente.
+                comprobante de su cliente.
               </p>
             </div>
 
@@ -432,7 +432,7 @@ export function Cobro() {
               </label>
               <MensajeDelCampo campo="cuentaDeclarada" />
               <p className="ayuda">
-                Es con lo que se coteja cada comprobante. Cópialo con cuidado: si
+                Es con lo que se coteja cada comprobante. Cópielo con cuidado: si
                 está mal, ningún comprobante va a coincidir.
               </p>
             </div>
@@ -453,7 +453,7 @@ export function Cobro() {
               </label>
               <MensajeDelCampo campo="venceEl" />
               <p className="ayuda">
-                Lo dice la aplicación de tu banco al generarlo. Te vamos a avisar antes
+                Lo dice la aplicación de su banco al generarlo. Le vamos a avisar antes
                 de que venza.
               </p>
             </div>
@@ -487,7 +487,7 @@ export function Cobro() {
             </label>
             <MensajeDelCampo campo="aceptaMontoFijo" />
             <p className="ayuda">
-              Marca esto solo si es literalmente cierto. Habilita los QR de monto
+              Marque esto solo si es literalmente cierto. Habilita los QR de monto
               cerrado, que en cualquier otro caso cobrarían de menos o de más.
             </p>
 

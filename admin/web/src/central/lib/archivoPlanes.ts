@@ -100,19 +100,19 @@ export async function validarArchivoPlanes(archivo: File): Promise<ArchivoValida
   if (!ext) {
     return { ok: false, motivo: 'Ese archivo no es PDF, JPG ni PNG. El asistente manda los '
       + 'planes como documento PDF o como imagen JPG o PNG: son los que WhatsApp acepta y '
-      + 'los que cualquier teléfono abre sin instalar nada. Expórtalo como PDF y súbelo de nuevo.' };
+      + 'los que cualquier teléfono abre sin instalar nada. Expórtelo como PDF y súbalo de nuevo.' };
   }
   const formato = FORMATOS[ext];
   if (archivo.size === 0) {
-    return { ok: false, motivo: 'El archivo está vacío. Revisa que sea el correcto.' };
+    return { ok: false, motivo: 'El archivo está vacío. Revise que sea el correcto.' };
   }
   if (archivo.size > formato.tope) {
     return { ok: false, motivo: formato.tipo === 'imagen'
       ? `La imagen pesa ${megas(archivo.size)} MB y WhatsApp acepta imágenes de hasta 5 MB: `
-        + 'el prospecto no la recibiría. Guárdala con menos calidad, o conviértela en PDF.'
+        + 'el prospecto no la recibiría. Guárdela con menos calidad, o conviértala en PDF.'
       : `El PDF pesa ${megas(archivo.size)} MB y el tope es 10 MB. El prospecto lo baja por `
         + 'WhatsApp, muchas veces con datos móviles, y un archivo pesado tarda o no baja. '
-        + 'Expórtalo de nuevo con las imágenes en menor calidad.' };
+        + 'Expórtelo de nuevo con las imágenes en menor calidad.' };
   }
   let cabeza: Uint8Array;
   try {
@@ -126,7 +126,7 @@ export async function validarArchivoPlanes(archivo: File): Promise<ArchivoValida
   if (!coincide) {
     return { ok: false, motivo: `El archivo termina en .${ext} pero por dentro no es un `
       + `${formato.rotulo}: puede estar dañado o haber sido renombrado. WhatsApp lo rechazaría, `
-      + `o el prospecto no lo podría abrir. Ábrelo y guárdalo de nuevo como ${formato.rotulo}.` };
+      + `o el prospecto no lo podría abrir. Ábralo y guárdelo de nuevo como ${formato.rotulo}.` };
   }
   return { ok: true, ext, formato };
 }
@@ -137,18 +137,18 @@ export function mensajeDeFallaStorage(codigo: string): string {
     case 'storage/unauthorized':
       return 'El servidor no aceptó el archivo. Lo pueden subir el administrador del negocio '
         + 'y NovuChat, y solo si el negocio tiene el flujo de captación; además tiene que ser '
-        + 'un PDF de hasta 10 MB o una imagen JPG o PNG de hasta 5 MB. Si eres el '
-        + 'administrador, sal y vuelve a entrar.';
+        + 'un PDF de hasta 10 MB o una imagen JPG o PNG de hasta 5 MB. Si es el '
+        + 'administrador, salga y vuelva a entrar.';
     case 'storage/unauthenticated':
-      return 'Tu sesión venció. Sal y vuelve a entrar.';
+      return 'Su sesión venció. Salga y vuelva a entrar.';
     case 'storage/retry-limit-exceeded':
     case 'storage/server-file-wrong-size':
-      return 'Se cortó la conexión mientras subía. Revisa tu conexión y prueba de nuevo.';
+      return 'Se cortó la conexión mientras subía. Revise su conexión e intente de nuevo.';
     case 'storage/quota-exceeded':
-      return 'El depósito de archivos llegó a su límite. Avísale a NovuChat.';
+      return 'El depósito de archivos llegó a su límite. Avise a NovuChat.';
     case 'storage/canceled':
       return 'La subida se canceló.';
     default:
-      return 'No se pudo subir el archivo. Prueba de nuevo; si sigue fallando, avísale a NovuChat.';
+      return 'No se pudo subir el archivo. Intente de nuevo; si sigue fallando, avise a NovuChat.';
   }
 }

@@ -443,7 +443,7 @@ describe('AvisoConsumo no promete la bolsa que el servidor rechazaría', () => {
   it('si no se sabe la cuenta (sin la prop o null) no nombra ninguna bolsa, ni la de 30 ni la de 300', () => {
     for (const c of [undefined, null]) {
       const html = pinta(c);
-      expect(html).toContain('Llegaste al 80 %');
+      expect(html).toContain('Llegó al 80 %');
       expect(html).not.toMatch(/bolsa|USD/);
     }
   });

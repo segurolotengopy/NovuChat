@@ -124,7 +124,7 @@ test.describe('Consola oculta', () => {
     await fijarConsolaOculta(FOGON, ['reemplazoQr']);
     await ingresar(page, USUARIOS.adminFogon);
     await page.goto(`/negocio/${FOGON}/cobro`);
-    await expect(page.getByText('Tu QR está cobrando. Para cambiarlo, comunícate con NovuChat')).toBeVisible();
+    await expect(page.getByText('Su QR está cobrando. Para cambiarlo, comuníquese con NovuChat')).toBeVisible();
     await expect(page.getByLabel('Imagen del QR')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Guardar mi QR' })).toHaveCount(0);
   });

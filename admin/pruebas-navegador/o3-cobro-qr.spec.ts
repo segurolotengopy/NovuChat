@@ -22,7 +22,7 @@ import { simularFuncion } from './ayudas/funciones';
 
 const REGISTRADO = { nombreCuenta: 'Q Taco de Prueba SRL', cuentas: ['123456789'], banco: 'Banco de Prueba', venceEl: '2027-12-31' };
 const ACTIVO = { ...REGISTRADO, activo: true, ficha: 'ficha-de-prueba', cargaUtil: 'SINTETICO-QR-DE-PRUEBA-0001' };
-const AVISO_OCULTO = 'Tu QR está cobrando. Para cambiarlo, comunícate con NovuChat: así el cobro no se corta mientras se reemplaza.';
+const AVISO_OCULTO = 'Su QR está cobrando. Para cambiarlo, comuníquese con NovuChat: así el cobro no se corta mientras se reemplaza.';
 
 const cambiar = (page: Page) => page.getByRole('heading', { name: 'Cambiar el QR' });
 const cargar = (page: Page) => page.getByRole('heading', { name: 'Cargar mi QR' });
@@ -32,7 +32,7 @@ async function abrirQr(page: Page): Promise<void> {
   await entrar(page, USUARIOS.adminFogon);
   await page.goto(`/negocio/${FOGON}/cobro`);
   await expect(page.getByRole('heading', { name: 'Configuración de QR' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Tu QR de cobro' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Su QR de cobro' })).toBeVisible();
 }
 
 test.describe('COB-02 · «Cambiar el QR» con el cobro real activo (reemplazoQr)', () => {
@@ -71,7 +71,7 @@ test.describe('COB-02 · «Cambiar el QR» con el cobro real activo (reemplazoQr
     await abrirQr(page);
     await expect(cargar(page)).toBeVisible();
     await expect(formulario(page)).toBeVisible();
-    await expect(page.getByText('Todavía no cargaste ningún QR propio')).toBeVisible();
+    await expect(page.getByText('Todavía no cargó ningún QR propio')).toBeVisible();
     await expect(page.getByText(AVISO_OCULTO)).toHaveCount(0);
   });
 

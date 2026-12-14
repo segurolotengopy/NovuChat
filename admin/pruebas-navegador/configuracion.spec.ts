@@ -34,7 +34,7 @@ test.describe('Configuración: horarios', () => {
     await page.getByLabel('Lunes, desde').fill('12:00');
     await page.getByLabel('Lunes, hasta').fill('');
     await page.getByRole('button', { name: 'Guardar' }).click();
-    await expect(resultadoDeGuardar(page)).toContainText('Revisa el horario de atención');
+    await expect(resultadoDeGuardar(page)).toContainText('Revise el horario de atención');
     await expect(resultadoDeGuardar(page)).not.toContainText('Guardado');
   });
 
@@ -42,7 +42,7 @@ test.describe('Configuración: horarios', () => {
     await page.getByLabel('Martes, desde').fill('22:00');
     await page.getByLabel('Martes, hasta').fill('12:00');
     await page.getByRole('button', { name: 'Guardar' }).click();
-    await expect(resultadoDeGuardar(page)).toContainText('Revisa el horario de atención');
+    await expect(resultadoDeGuardar(page)).toContainText('Revise el horario de atención');
   });
 });
 

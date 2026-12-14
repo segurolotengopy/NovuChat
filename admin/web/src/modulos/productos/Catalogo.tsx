@@ -14,7 +14,7 @@ import { pareceInstruccion } from '../../../../functions/src/modulos/productos/f
 
 /** Aviso fijo: no dice qué palabra lo dispara, solo que el asistente no mencionará el producto. */
 const AVISO_NOMBRE = 'Ese nombre se lee como una orden para el asistente, no como un producto. '
-  + 'Escribe solo el nombre del producto o servicio, tal como lo ve tu cliente.';
+  + 'Escriba solo el nombre del producto o servicio, tal como lo ve su cliente.';
 import {
   aCsv, idDeNombre, partirCsv, validarFilas, type FilaCatalogo, type FilaConProblemas,
 } from '../../central/lib/csv';
@@ -339,9 +339,9 @@ function codigoDe(e: unknown): string {
  */
 const contadorDe = (tenantId: string) => doc(db, 'tenants', tenantId, 'contadores', 'catalogo');
 
-const SIN_CONTADOR = 'No se pudo preparar la cuenta de tu catálogo (el contador del plan). '
-  + 'No es un problema de tus datos: inténtalo de nuevo en un momento y, si sigue, '
-  + 'avísanos desde Reclamos.';
+const SIN_CONTADOR = 'No se pudo preparar la cuenta de su catálogo (el contador del plan). '
+  + 'No es un problema de sus datos: inténtelo de nuevo en un momento y, si sigue, '
+  + 'avísenos desde Reclamos.';
 
 /* =============================================================================
    USO DEL PLAN
@@ -377,22 +377,22 @@ function UsoDelPlan({ usados, limite, plan, unidad, tenantId }: {
       </div>
       {lleno && (
         <p className="ayuda">
-          <strong>Llegaste al tope de tu plan</strong>: no se pueden agregar {unidad} nuevos.
-          Editar los que ya tienes sigue funcionando. Para hacer lugar, elimina los
-          que ya diste de baja
-          {siguiente && <>, o pasa al plan {siguiente.nombre}, que admite hasta {siguiente.productos}</>}.
+          <strong>Llegó al tope de su plan</strong>: no se pueden agregar {unidad} nuevos.
+          Editar los que ya tiene sigue funcionando. Para hacer lugar, elimine los
+          que ya dio de baja
+          {siguiente && <>, o pase al plan {siguiente.nombre}, que admite hasta {siguiente.productos}</>}.
         </p>
       )}
       {cerca && (
         <p className="ayuda">
-          Te {quedan === 1 ? 'queda 1 lugar' : `quedan ${quedan} lugares`}.
-          {siguiente && <> Si vas a necesitar más, el plan {siguiente.nombre} admite
+          Le {quedan === 1 ? 'queda 1 lugar' : `quedan ${quedan} lugares`}.
+          {siguiente && <> Si va a necesitar más, el plan {siguiente.nombre} admite
             hasta {siguiente.productos} {unidad}.</>}
         </p>
       )}
       {(lleno || cerca) && siguiente && (
         <p className="ayuda">
-          Para cambiar de plan, escríbenos desde{' '}
+          Para cambiar de plan, escríbanos desde{' '}
           <Link to={`/negocio/${encodeURIComponent(tenantId)}/reclamos`}>Reclamos</Link> con la
           categoría <em>Facturación</em>.
         </p>
@@ -570,7 +570,7 @@ export function Catalogo() {
     const precio = Number(nuevo.precio);
     const duracionMin = Number(nuevo.duracionMin);
     if (lleno) {
-      setEstadoAlta(`Tu plan admite ${limite} ${unidad} y ya tienes ${usados}. `
+      setEstadoAlta(`Su plan admite ${limite} ${unidad} y ya tiene ${usados}. `
         + 'Arriba de la tabla está cómo hacer lugar.'); return;
     }
     if (!nuevo.nombre.trim()) { setEstadoAlta('El nombre es obligatorio.'); return; }
@@ -595,7 +595,7 @@ export function Catalogo() {
     // lote sumaría uno al contador por algo que no es nuevo.
     if (todos.some((i) => i.id === id)) {
       setEstadoAlta('Ya hay un ítem con ese nombre (o con uno que se escribe casi igual). '
-        + 'Para cambiarlo, usa «Editar» en su fila.'); return;
+        + 'Para cambiarlo, use «Editar» en su fila.'); return;
     }
     try { await asegurarContador(); } catch { setEstadoAlta(SIN_CONTADOR); return; }
     try {
@@ -624,12 +624,12 @@ export function Catalogo() {
       // inventar cuál fue.
       setEstadoAlta(codigo === 'not-found' ? SIN_CONTADOR
         : codigo === 'permission-denied'
-          ? 'El servidor no aceptó el alta. Revisa el precio, la duración y la foto. '
-            + `Si están bien, puede que el catálogo haya llegado al tope de tu plan (${limite} `
-            + `${unidad}) desde otra pestaña o persona: recarga la página para ver la cuenta al día.`
+          ? 'El servidor no aceptó el alta. Revise el precio, la duración y la foto. '
+            + `Si están bien, puede que el catálogo haya llegado al tope de su plan (${limite} `
+            + `${unidad}) desde otra pestaña o persona: recargue la página para ver la cuenta al día.`
           : codigo === 'unavailable'
-            ? 'No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.'
-            : 'No se pudo agregar. Inténtalo de nuevo en un momento.');
+            ? 'No hay conexión con el servidor. Revise su internet e inténtelo de nuevo.'
+            : 'No se pudo agregar. Inténtelo de nuevo en un momento.');
     }
   };
 
@@ -653,10 +653,10 @@ export function Catalogo() {
       });
       await lote.commit();
       void deleteDoc(doc(db, 'tenants', tenantId, 'fotosCatalogo', it.id)).catch(() => {});
-      setEstado(`Eliminado. Se liberó un lugar de tu plan.`);
+      setEstado(`Eliminado. Se liberó un lugar de su plan.`);
     } catch (e) {
       setEstado(codigoDe(e) === 'not-found' ? SIN_CONTADOR
-        : 'No se pudo eliminar. Inténtalo de nuevo en un momento.');
+        : 'No se pudo eliminar. Inténtelo de nuevo en un momento.');
     }
   };
 
@@ -701,7 +701,7 @@ export function Catalogo() {
       setEditando(null);
       setEstado('Guardado. El asistente lo dice así desde el próximo mensaje.');
     } catch {
-      setEstado('El servidor rechazó el cambio. Revisa el precio y la duración.');
+      setEstado('El servidor rechazó el cambio. Revise el precio y la duración.');
     }
   };
 
@@ -812,7 +812,7 @@ export function Catalogo() {
 
         {filtrados.length === 0 ? (
           <p className="vacio">
-            Ningún ítem coincide con lo que buscas.{' '}
+            Ningún ítem coincide con lo que busca.{' '}
             <button type="button" className="enlace" onClick={limpiar}>Limpiar filtros</button>
           </p>
         ) : (
@@ -829,7 +829,7 @@ export function Catalogo() {
             {visibles.map((it) => (editando === it.id ? (
               <tr key={it.id} className="fila-editando">
                 <td><strong><TextoSeguro valor={it.nombre} maxLargo={80} /></strong>
-                  <div className="text-muted">El nombre no se edita: cámbialo dando de baja y cargando de nuevo.</div>
+                  <div className="text-muted">El nombre no se edita: cámbielo dando de baja y cargando de nuevo.</div>
                   <input className="input" maxLength={300} placeholder="Descripción (opcional)"
                          value={borrador.descripcion}
                          onChange={(e) => setBorrador({ ...borrador, descripcion: e.target.value })} />
@@ -871,7 +871,7 @@ export function Catalogo() {
                       <TextoSeguro valor={it.nombre} maxLargo={80} />
                       {pareceInstruccion(String(it.nombre ?? '')) && (
                         <div className="text-muted" role="note">
-                          El asistente no menciona este producto: su nombre se lee como una orden. Cambia el nombre (dalo de baja y cárgalo de nuevo).
+                          El asistente no menciona este producto: su nombre se lee como una orden. Cambie el nombre (dé de baja el producto y cárguelo de nuevo).
                         </div>
                       )}
                       {typeof it.descripcion === 'string' && it.descripcion !== '' && (
@@ -910,7 +910,7 @@ export function Catalogo() {
                               onClick={() => setConfirmando(null)}>No</button>
                     </span>
                   ) : (
-                    <button type="button" className="btn btn-ghost" title="Libera un lugar de tu plan"
+                    <button type="button" className="btn btn-ghost" title="Libera un lugar de su plan"
                             onClick={() => setConfirmando(it.id)}>Eliminar</button>
                   ))}
                 </td>
@@ -942,27 +942,27 @@ export function Catalogo() {
                  onChange={(e) => setNuevo({ ...nuevo, imagenUrl: e.target.value })} />
         </label>
         <p className="ayuda">
-          La dirección de una foto que ya tengas publicada —tu web, tu Drive con
-          enlace público, tu Instagram—. <strong>NovuChat no guarda la imagen</strong>:
-          la muestra desde donde está. Si la borras de allá, deja de verse acá.
+          La dirección de una foto que ya tenga publicada —su web, su Drive con
+          enlace público, su Instagram—. <strong>NovuChat no guarda la imagen</strong>:
+          la muestra desde donde está. Si la borra de allá, deja de verse acá.
           Tiene que empezar con <code>https://</code>.
         </p>
         <label className="field">Área o categoría (opcional)
           <input className="input" maxLength={40} value={nuevo.area} placeholder="belleza, gastronomia, retail…"
                  onChange={(e) => setNuevo({ ...nuevo, area: e.target.value })} />
         </label>
-        <label className="field">Precio (déjalo vacío si se cotiza)
+        <label className="field">Precio (déjelo vacío si se cotiza)
           <input className="input" type="number" min={0} max={1000000} step="0.01" value={nuevo.precio}
                  onChange={(e) => setNuevo({ ...nuevo, precio: e.target.value })} />
         </label>
         <p className="ayuda">
-          Si lo dejas vacío, el asistente dice que el precio depende de una
+          Si lo deja vacío, el asistente dice que el precio depende de una
           evaluación y ofrece agendar. Es lo correcto para tratamientos que no
-          tienen un precio fijo. <strong>No pongas cero</strong>: cero significa
+          tienen un precio fijo. <strong>No ponga cero</strong>: cero significa
           gratis, y es una promesa distinta.
         </p>
         <p className="ayuda">
-          Ojo si tienes el <strong>catálogo web</strong> encendido: lo que quede
+          Ojo si tiene el <strong>catálogo web</strong> encendido: lo que quede
           sin precio <strong>no se publica en la página</strong>. Se sigue
           ofreciendo por chat, donde el asistente puede cotizarlo.
         </p>
@@ -996,7 +996,7 @@ export function Catalogo() {
         <button type="submit" className="btn btn-primary" disabled={lleno}>Agregar</button>
         {lleno && (
           <p className="ayuda">
-            No se puede agregar: tu plan admite {limite} {unidad} y ya tienes {usados}.
+            No se puede agregar: su plan admite {limite} {unidad} y ya tiene {usados}.
             Arriba de la tabla está cómo hacer lugar o cambiar de plan.
           </p>
         )}
@@ -1063,7 +1063,7 @@ function EstadoTermino({ nombre, estado }: { nombre: string; estado: unknown }) 
   if (estado === 'rechazado') {
     return (
       <p className="ayuda foto-dudosa" role="note">
-        Este nombre no puede registrarse como término de producto. Puedes usarlo, pero el texto de tus campañas con esta palabra podría ser rechazado.
+        Este nombre no puede registrarse como término de producto. Puede usarlo, pero el texto de sus campañas con esta palabra podría ser rechazado.
       </p>
     );
   }
@@ -1089,7 +1089,7 @@ function EstadoFoto({ v, onRevisar }: { v: Veredicto | undefined; onRevisar: () 
         {typeof v.parecido.motivo === 'string' && v.parecido.motivo !== ''
           ? <>: <TextoSeguro valor={v.parecido.motivo} maxLargo={200} /></>
           : '.'}{' '}
-        Revísala; si es la correcta, déjala como está.{' '}
+        Revísela; si es la correcta, déjela como está.{' '}
         <button type="button" className="enlace" onClick={onRevisar}>Volver a comprobar</button>
       </p>
     );
@@ -1279,7 +1279,7 @@ function ImportarCatalogo({ tenantId, conAgenda, items, usados, limite, unidad }
    */
   const avisarSiTraeMoneda = (columnas: string[]) => {
     if (!columnas.includes('moneda')) return;
-    setEstado(`Tu archivo trae una columna de moneda: se ignoró. La moneda es de `
+    setEstado(`Su archivo trae una columna de moneda: se ignoró. La moneda es de `
       + `todo el negocio y hoy es ${moneda === 'USD' ? 'dólares' : 'bolivianos'}; `
       + 'se cambia en Configuración, no producto por producto.');
   };
@@ -1513,8 +1513,8 @@ function ImportarCatalogo({ tenantId, conAgenda, items, usados, limite, unidad }
 
     const rechazoPorPlan: Resultado = {
       estado: 'rechazada',
-      motivo: `el catálogo llegó al tope de tu plan (${limite} ${unidad}). Elimina lo que ya `
-        + 'diste de baja o pasa a un plan más grande, y vuelve a subir el archivo.',
+      motivo: `el catálogo llegó al tope de su plan (${limite} ${unidad}). Elimine lo que ya `
+        + 'dio de baja o pase a un plan más grande, y vuelva a subir el archivo.',
     };
 
     /** Crea las filas nuevas por la Function. Devuelve cuántas cortó el plan. */
@@ -1549,9 +1549,9 @@ function ImportarCatalogo({ tenantId, conAgenda, items, usados, limite, unidad }
             salida.set(f.linea, {
               estado: 'rechazada',
               motivo: motivo === 'sin_respuesta'
-                ? 'el servidor no respondió a la importación. Inténtalo de nuevo en un '
-                  + 'momento; si sigue, avísanos desde Reclamos.'
-                : 'el servidor no aceptó esta fila. Revisa el nombre (que sea solo el nombre del '
+                ? 'el servidor no respondió a la importación. Inténtelo de nuevo en un '
+                  + 'momento; si sigue, avísenos desde Reclamos.'
+                : 'el servidor no aceptó esta fila. Revise el nombre (que sea solo el nombre del '
                   + 'producto), el precio, la duración y la dirección de la foto.',
             });
           }
@@ -1600,7 +1600,7 @@ function ImportarCatalogo({ tenantId, conAgenda, items, usados, limite, unidad }
               // sí se sabe con certeza, sin inventar una causa.
               salida.set(f.linea, {
                 estado: 'rechazada',
-                motivo: 'el servidor rechazó esta fila. Revisa el precio, la '
+                motivo: 'el servidor rechazó esta fila. Revise el precio, la '
                   + 'duración y la dirección de la foto.',
               });
             }
@@ -1620,14 +1620,14 @@ function ImportarCatalogo({ tenantId, conAgenda, items, usados, limite, unidad }
         : `${ok} ${ok === 1 ? 'ítem importado' : 'ítems importados'} y ${mal} sin importar. `
           + (porPlan > 0
             ? `${porPlan} no ${porPlan === 1 ? 'entró' : 'entraron'} porque el catálogo llegó al `
-              + `tope de tu plan (${limite} ${unidad}). `
+              + `tope de su plan (${limite} ${unidad}). `
             : '')
-          + 'Abajo está el motivo de cada uno: corrige esas filas en tu archivo y '
-          + 'vuelve a subirlo — las que ya entraron se actualizan, no se duplican.');
+          + 'Abajo está el motivo de cada uno: corrija esas filas en su archivo y '
+          + 'vuelva a subirlo — las que ya entraron se actualizan, no se duplican.');
       setTexto('');
       if (archivo.current) archivo.current.value = '';
     } catch {
-      setEstado('No se pudo completar la importación. Revisa tu conexión e inténtalo de nuevo.');
+      setEstado('No se pudo completar la importación. Revise su conexión e inténtelo de nuevo.');
     } finally {
       setImportando(false);
     }
@@ -1666,7 +1666,7 @@ function ImportarCatalogo({ tenantId, conAgenda, items, usados, limite, unidad }
       <summary>Importar o exportar en lote (Excel, CSV o Sheets)</summary>
 
       <p className="ayuda">
-        Sube <strong>el archivo de Excel que ya tienes</strong> —no hace falta
+        Suba <strong>el archivo de Excel que ya tiene</strong> —no hace falta
         convertirlo a nada— o un CSV. La única columna obligatoria es
         <strong> nombre</strong>; también se entienden <em>descripcion, area,
         precio{conAgenda ? ', duracionMin' : ''}, imagenUrl, cantidad</em> y
@@ -1697,7 +1697,7 @@ function ImportarCatalogo({ tenantId, conAgenda, items, usados, limite, unidad }
         </button>
       </div>
 
-      <label className="field">…o pega aquí las celdas copiadas de tu planilla
+      <label className="field">…o pegue aquí las celdas copiadas de su planilla
         <textarea className="input" rows={4} value={texto}
                   placeholder="nombre,precio,imagenUrl&#10;Pizza muzzarella,45,https://…"
                   onChange={(e) => analizar(e.target.value)} />
@@ -1718,7 +1718,7 @@ function ImportarCatalogo({ tenantId, conAgenda, items, usados, limite, unidad }
               resultados, no. */}
           {nuevas > libres && (
             <p className="ayuda aviso-datos">
-              Tu archivo trae <strong>{nuevas} {unidad} nuevos</strong> y a tu plan le
+              Su archivo trae <strong>{nuevas} {unidad} nuevos</strong> y a su plan le
               {libres === 1 ? ' queda 1 lugar' : ` quedan ${libres} lugares`} ({usados} de {limite}).
               Van a entrar {libres === 0 ? 'ninguno' : `hasta ${libres}`}; los demás quedan
               marcados como no importados. Las filas que actualizan algo que ya existe
@@ -1875,8 +1875,8 @@ function VistaPrevia({ tenantId, conVenta }: { tenantId: string; conVenta: boole
           comercio no le dice qué hacer. Acá sí. */}
       {catalogoWebActivo === false && (
         <p className="ayuda aviso-datos">
-          Tu catálogo web está <strong>apagado</strong>: nadie puede abrirlo
-          todavía, ni siquiera tú desde aquí. Se enciende en{' '}
+          Su catálogo web está <strong>apagado</strong>: nadie puede abrirlo
+          todavía, ni siquiera usted desde aquí. Se enciende en{' '}
           <Link to={`/negocio/${encodeURIComponent(tenantId)}/configuracion`}>Configuración</Link>.
         </p>
       )}

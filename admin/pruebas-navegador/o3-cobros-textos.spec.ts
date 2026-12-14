@@ -194,12 +194,12 @@ test.describe('COB-08 · Configuración de QR: textos en cada estado', () => {
   async function abrirQr(page: Page): Promise<void> {
     await entrar(page, USUARIOS.adminFogon);
     await page.goto(`/negocio/${FOGON}/cobro`);
-    await expect(page.getByRole('heading', { name: 'Tu QR de cobro' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Su QR de cobro' })).toBeVisible();
   }
 
   test('sin QR, registrado sin cobrar, cobrando, cobrando con el reemplazo oculto y con monto fijo: ningún texto afirma un pago acreditado', async ({ page }) => {
     await abrirQr(page);
-    await expect(page.getByText('Todavía no cargaste ningún QR propio')).toBeVisible();
+    await expect(page.getByText('Todavía no cargó ningún QR propio')).toBeVisible();
     await barrer(page, 'QR · vacío');
 
     await fijarCobroReal(FOGON, { ...REGISTRADO, activo: false });
@@ -209,11 +209,11 @@ test.describe('COB-08 · Configuración de QR: textos en cada estado', () => {
 
     await fijarCobroReal(FOGON, ACTIVO);
     await expect(page.getByText('Cobrando', { exact: true })).toBeVisible();
-    await expect(page.getByText('El asistente envía este QR a tus clientes.')).toBeVisible();
+    await expect(page.getByText('El asistente envía este QR a sus clientes.')).toBeVisible();
     await barrer(page, 'QR · cobrando');
 
     await fijarConsolaOculta(FOGON, ['reemplazoQr']);
-    await expect(page.getByText('Tu QR está cobrando. Para cambiarlo')).toBeVisible();
+    await expect(page.getByText('Su QR está cobrando. Para cambiarlo')).toBeVisible();
     await barrer(page, 'QR · cobrando con reemplazo oculto');
     await fijarConsolaOculta(FOGON, null);
 

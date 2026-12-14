@@ -114,16 +114,16 @@ describe('A. la lectura de la lista', () => {
 
 // ===========================================================================
 describe('B. cada id oculta su control con la lista y NO sin ella', () => {
-  it('invitar: el formulario «Invitar» sale sin lista y no sale con ella; la tabla de usuarios queda', () => {
+  it('invitar: el formulario «Agregar usuario» sale sin lista y no sale con ella; la tabla de usuarios queda', () => {
     const sin = pintar(Usuarios, []);
-    expect(sin).toContain('Invitar');
-    expect(sin).toContain('Enviar invitación');
+    expect(sin).toContain('Agregar usuario');
+    expect(sin).toContain('NovuChat no envía ningún correo');
     const con = pintar(Usuarios, ['invitar']);
-    expect(con).not.toContain('Invitar');
-    expect(con).not.toContain('Enviar invitación');
+    expect(con).not.toContain('Agregar usuario');
+    expect(con).not.toContain('NovuChat no envía ningún correo');
     expect(con).toContain('Usuarios del negocio');
     // Otro comercio con otros ids ocultos (o ninguno) ve todo.
-    expect(pintar(Usuarios, ['pagar', 'horario'])).toContain('Enviar invitación');
+    expect(pintar(Usuarios, ['pagar', 'horario'])).toContain('NovuChat no envía ningún correo');
   });
 
   it('horario: la sección «Horario de atención» sale sin lista y no sale con ella; lo demás queda', () => {
@@ -138,7 +138,7 @@ describe('B. cada id oculta su control con la lista y NO sin ella', () => {
   });
 
   it('con la lista sin leer (carga) no aparece nada ocultable', () => {
-    expect(pintar(Usuarios, null)).not.toContain('Enviar invitación');
+    expect(pintar(Usuarios, null)).not.toContain('NovuChat no envía ningún correo');
     expect(pintar(Configuracion, null)).not.toContain('Horario de atención');
   });
 
@@ -237,8 +237,8 @@ describe('C2. el propietario de NovuChat ignora la lista; el administrador del c
   });
 
   it('igual con «invitar»: el propietario ve el formulario; el administrador no', () => {
-    expect(pintar(Usuarios, [...ocultosParaVisitante(['invitar'], true)!])).toContain('Enviar invitación');
-    expect(pintar(Usuarios, [...ocultosParaVisitante(['invitar'], false)!])).not.toContain('Enviar invitación');
+    expect(pintar(Usuarios, [...ocultosParaVisitante(['invitar'], true)!])).toContain('NovuChat no envía ningún correo');
+    expect(pintar(Usuarios, [...ocultosParaVisitante(['invitar'], false)!])).not.toContain('NovuChat no envía ningún correo');
   });
 
   it('el hook usa la sesión: todo lo que lee la lista (menú, páginas, ruta) pasa por ocultosParaVisitante', () => {

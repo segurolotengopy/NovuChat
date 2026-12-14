@@ -334,7 +334,7 @@ export function Configuracion() {
     evento.preventDefault();
     setEstado(null);
     if (conHorario && DIAS_SEMANA.some(([clave]) => errorDelDia(horarios[clave] ?? DIA_VACIO) !== null)) {
-      setEstado('Revisa el horario de atención: hay un día con las horas incompletas o al revés.');
+      setEstado('Revise el horario de atención: hay un día con las horas incompletas o al revés.');
       return;
     }
     // Una sola línea y hasta 40 caracteres, igual que la regla. El salto de
@@ -507,13 +507,13 @@ export function Configuracion() {
             <h3>Horario de atención (opcional)</h3>
             <p className="ayuda">
               El asistente usa este horario para responder «¿a qué hora atienden?».
-              Marca <strong>Cerrado</strong> los días que no abres; un día que dejas
-              sin datos no se menciona. Si cierras al mediodía, usa{' '}
+              Marque <strong>Cerrado</strong> los días que no abre; un día que deja
+              sin datos no se menciona. Si cierra al mediodía, use{' '}
               <strong>Agregar turno</strong> (hasta tres por día), por ejemplo de
-              09:00 a 12:00 y de 14:00 a 18:00. <strong>Es opcional</strong>: si no tienes
-              horario fijo, deja todos los días vacíos y el asistente no mencionará
+              09:00 a 12:00 y de 14:00 a 18:00. <strong>Es opcional</strong>: si no tiene
+              horario fijo, deje todos los días vacíos y el asistente no mencionará
               horarios.
-              {conAgenda && <> Si en «Agenda» no cargaste a nadie, las citas también
+              {conAgenda && <> Si en «Agenda» no cargó a nadie, las citas también
               se ofrecen dentro de este horario.</>}
             </p>
             <fieldset className="horario">
@@ -566,7 +566,7 @@ export function Configuracion() {
                     {d.ilegible !== undefined && (
                       <p role="alert" className="ayuda aviso-datos">
                         Lo que había guardado («{d.ilegible}») no tiene un formato que el
-                        asistente pueda leer. Vuelve a cargar este día; si guardas sin
+                        asistente pueda leer. Vuelva a cargar este día; si guarda sin
                         tocarlo, queda sin datos.
                       </p>
                     )}
@@ -576,7 +576,7 @@ export function Configuracion() {
             </fieldset>
             <p className="ayuda">
               Un horario que pasa la medianoche (por ejemplo, de 18:00 a 02:00) todavía
-              no se puede cargar. Por ahora, carga el cierre a las 23:45 y aclara el
+              no se puede cargar. Por ahora, cargue el cierre a las 23:45 y aclare el
               horario real en la descripción del negocio.
             </p>
           </>
@@ -589,16 +589,16 @@ export function Configuracion() {
         {grupo('Nombre del asistente (opcional)', (
           <input value={nombreAsistente} maxLength={40} placeholder="Sofía"
                  onChange={(e) => setNombreAsistente(e.target.value.replace(/[\r\n]+/g, ' '))} />
-        ), <>Es el nombre con el que se presenta en todas tus conversaciones. Si
-          lo dejas vacío, se presenta como «el asistente virtual
-          de {(datos['nombreNegocio'] ?? '').trim() || 'tu negocio'}». Ponerle
+        ), <>Es el nombre con el que se presenta en todas sus conversaciones. Si
+          lo deja vacío, se presenta como «el asistente virtual
+          de {(datos['nombreNegocio'] ?? '').trim() || 'su negocio'}». Ponerle
           nombre no lo hace pasar por una persona: el asistente siempre dice que
           es una inteligencia artificial.</>)}
         {grupo('Nombre de quien atiende (opcional)', (
           <input value={quienAtiende} maxLength={TOPE_QUIEN_ATIENDE} placeholder="Rubén"
                  onChange={(e) => setQuienAtiende(e.target.value.replace(/[\r\n]+/g, ' '))} />
-        ), <>Es quien responde a tus clientes cuando el asistente los pasa con
-          una persona, por ejemplo «Rubén te escribe en breve». Si lo dejas
+        ), <>Es quien responde a sus clientes cuando el asistente los pasa con
+          una persona, por ejemplo «Rubén le escribe en breve». Si lo deja
           vacío, los mensajes dicen «nuestro equipo». Hasta {TOPE_QUIEN_ATIENDE} caracteres
           ({quienAtiende.length}/{TOPE_QUIEN_ATIENDE}); sin enlaces, números largos
           ni referencias a bancos, pagos o a ser una persona.</>)}
@@ -608,7 +608,7 @@ export function Configuracion() {
         ])}
         <p className="ayuda">
           En Bolivia el trato cambia por región: en La Paz se usa <em>usted</em> o
-          <em> tú</em>, en Santa Cruz se vosea. Es de las cosas que tu cliente
+          <em> tú</em>, en Santa Cruz se vosea. Es de las cosas que su cliente
           nota en el primer mensaje.
         </p>
         {opcion('estiloEmojis', 'Emojis', [
@@ -647,26 +647,26 @@ export function Configuracion() {
                   onChange={(e) => setDatos({ ...datos, instruccionesExtra: e.target.value })} />
               ), <span className="text-muted">{propuesto.length} de {TOPE_INSTRUCCIONES} caracteres</span>)}
               <p className="ayuda" id="instrucciones-ayuda">
-                Acá va lo que el asistente tiene que saber de tu negocio <strong>hoy</strong>:
+                Acá va lo que el asistente tiene que saber de su negocio <strong>hoy</strong>:
                 la campaña vigente, precios y condiciones, cómo responder las dudas
-                más comunes de tus clientes y lo que <strong>no</strong> debe afirmar
+                más comunes de sus clientes y lo que <strong>no</strong> debe afirmar
                 (por ejemplo, un resultado garantizado o un precio que se da solo en
                 consulta). No cambia cómo se comporta el asistente ni sus reglas, y no
                 puede referirse a otros negocios.
               </p>
               <p className="ayuda">
-                <strong>Lo que escribas acá se revisa automáticamente antes de que el
-                asistente lo use.</strong> Si algo no corresponde, te decimos qué, y el
+                <strong>Lo que escriba acá se revisa automáticamente antes de que el
+                asistente lo use.</strong> Si algo no corresponde, le decimos qué, y el
                 asistente sigue con la versión anterior mientras tanto.
               </p>
 
               {sinGuardar && (
                 <p className="ayuda aviso-datos" role="status">
-                  Hay cambios sin guardar. Se revisan recién cuando guardes.
+                  Hay cambios sin guardar. Se revisan recién cuando guarde.
                 </p>
               )}
               {!sinGuardar && instruccionesGuardadas === '' && revision === null && (
-                <p className="ayuda">Todavía no cargaste indicaciones.</p>
+                <p className="ayuda">Todavía no cargó indicaciones.</p>
               )}
               {instruccionesGuardadas !== '' && hex !== undefined && !revisada && (
                 <p className="ayuda" role="status">
@@ -694,8 +694,8 @@ export function Configuracion() {
                   {revision.motivo !== ''
                     ? <><TextoSeguro valor={revision.motivo} maxLargo={600} />{' '}</>
                     : <>No se indicó el motivo. </>}
-                  <strong>El asistente sigue usando la versión anterior.</strong> Corrige
-                  el texto y vuelve a guardar para que se revise de nuevo.
+                  <strong>El asistente sigue usando la versión anterior.</strong> Corrija
+                  el texto y vuelva a guardar para que se revise de nuevo.
                 </p>
               )}
 
@@ -705,12 +705,12 @@ export function Configuracion() {
               {vigentes !== propuesto && (vigentes === ''
                 ? <p className="ayuda">
                     Hoy el asistente no usa ninguna indicación adicional
-                    {instruccionesGuardadas !== '' && <>: la que guardaste todavía no fue aprobada</>}.
+                    {instruccionesGuardadas !== '' && <>: la que guardó todavía no fue aprobada</>}.
                   </p>
                 : <details className="plegable">
                     <summary>Lo que el asistente usa hoy</summary>
                     <p className="ayuda">
-                      Es la última versión aprobada. Cambia cuando lo que guardes
+                      Es la última versión aprobada. Cambia cuando lo que guarde
                       arriba pase la revisión.
                     </p>
                     <p><TextoSeguro valor={vigentes} maxLargo={TOPE_INSTRUCCIONES} /></p>
@@ -866,7 +866,7 @@ function LogoDelComercio({ tenantId }: { tenantId: string }) {
     try {
       const datos = await recortar(f);
       await guardar(datos);
-      setEstado('Logo actualizado. Ya se ve en tu catálogo web.');
+      setEstado('Logo actualizado. Ya se ve en su catálogo web.');
     } catch (error) {
       // Nunca el texto crudo del SDK: la causa, en palabras del comercio.
       setEstado(mensajeDeErrorDeLogo(error));
@@ -904,8 +904,8 @@ function LogoDelComercio({ tenantId }: { tenantId: string }) {
       )}
       <p className="ayuda">
         Un PNG, un JPG o un WebP. Se recorta solo a 320 píxeles, así que no hace falta
-        que lo prepares: sube el que tengas. Se ve arriba de todo en la página
-        que abren tus clientes.
+        que lo prepare: suba el que tenga. Se ve arriba de todo en la página
+        que abren sus clientes.
       </p>
       {subiendo && <p role="status">Procesando la imagen…</p>}
       {estado && <p role="status">{estado}</p>}

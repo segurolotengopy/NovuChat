@@ -49,7 +49,7 @@ test.describe('Productos', () => {
     await fila(page, 'E2E Taco').getByRole('button', { name: 'Eliminar' }).click();
     await expect(page.getByText('¿Eliminar del todo? No se puede deshacer.')).toBeVisible();
     await page.getByRole('button', { name: 'Sí, eliminar' }).click();
-    await expect(page.getByText('Eliminado. Se liberó un lugar de tu plan.')).toBeVisible();
+    await expect(page.getByText('Eliminado. Se liberó un lugar de su plan.')).toBeVisible();
     await expect(fila(page, 'E2E Taco')).toHaveCount(0);
     await expect(page.getByText(/3 de \d+ productos/)).toBeVisible();
   });
