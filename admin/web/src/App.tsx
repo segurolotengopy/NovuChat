@@ -30,6 +30,9 @@ import { Tablero, TableroDeLaCuenta } from './central/paginas/Tablero';
 import { SoloConVariasCuentas } from './central/componentes/SoloConVariasCuentas';
 import { SelectorDeCuenta } from './central/componentes/SelectorDeCuenta';
 import { MiCuenta } from './central/paginas/MiCuenta';
+import { Manual } from './central/paginas/Manual';
+import { BotonAyuda, rutaDelManual } from './central/componentes/Ayuda';
+import { seccionDelInicio } from './central/lib/ayuda';
 import { Catalogo } from './modulos/productos/Catalogo';
 import { Campanas } from './modulos/campanas/Campanas';
 import { Cobro } from './modulos/cobros/Cobro';
@@ -88,6 +91,7 @@ const TITULOS: Record<string, string> = {
   bitacora: 'Bitácora',
   bloqueados: 'Teléfonos bloqueados',
   'mi-cuenta': 'Mi cuenta',
+  manual: 'Manual',
   configuracion: 'Configuración',
   conversaciones: 'Conversaciones',
   usuarios: 'Usuarios',
@@ -160,6 +164,9 @@ function Cabecera() {
           se pide a quien las reglas le dejan leer `cuenta/estado`: admin y propietario. */}
       {tenantId &&
         <EncabezadoComercio tenantId={tenantId} leeCuenta={esAdminDelNegocio || permisos.propietario} />}
+      {/* «Ayuda» en TODAS las pantallas (13/12/2026): explica la pantalla actual y enlaza a su sección del manual. */}
+      <BotonAyuda tenantId={tenantId}
+        seccionDeInicio={seccionDelInicio({ propietario: permisos.propietario, cuentas: cuentas.length })} />
       {!esEscritorio && abierto && <div className="menu-velo" onClick={cerrar} aria-hidden="true" />}
       <nav id="menu-lateral" aria-label="Menú principal" className="menu-lateral" inert={!abierto}>
         {permisos.propietario && <NavLink to="/negocios">Negocios</NavLink>}
@@ -217,6 +224,8 @@ function Cabecera() {
               (pedido de Andres, 09/12/2026): es de la sesión, no del negocio. */}
           {!permisos.propietario && cuentas.length > 1 && pathname !== '/cuentas' && pathname !== '/' &&
             <NavLink to="/cuentas">Cambiar de cuenta</NavLink>}
+          {/* «Manual»: la ayuda de todas las pantallas, con índice. Dentro del negocio se filtra por su menú. */}
+          <NavLink to={rutaDelManual(tenantId)}>Manual</NavLink>
           <NavLink to="/mi-cuenta">Mi cuenta</NavLink>
           <button type="button" className="menu-salir" onClick={salir}>Salir</button>
         </div>
@@ -242,7 +251,7 @@ function Entrada() {
   const { usuario, cargando } = useSesion();
   if (cargando) return <p>Cargando…</p>;
   if (usuario) return <Navigate to="/" replace />;
-  return <Ingresar />;
+  return <><div className="ayuda-de-ingreso"><BotonAyuda sinManual /></div><Ingresar /></>;
 }
 
 /**
@@ -289,6 +298,9 @@ export function App() {
             necesita poder cambiar su contraseña. */}
         <Route path="/mi-cuenta" element={
           <Proteger><><Cabecera /><MiCuenta /></></Proteger>} />
+        {/* El manual lo lee cualquiera que haya entrado, como «Mi cuenta»: es texto de ayuda. */}
+        <Route path="/manual" element={
+          <Proteger><><Cabecera /><Manual /></></Proteger>} />
         <Route path="/negocios" element={
           <Proteger requiere="propietario"><><Cabecera /><Tenants /></></Proteger>} />
         {/* PLATAFORMA: un negocio visto por NovuChat. Los tres ejes, el modelo,
@@ -354,6 +366,8 @@ export function App() {
           <Proteger requiere="adminOPropietario"><><Cabecera /><SiNoOculta id="pagar"><Pagar /></SiNoOculta></></Proteger>} />
         <Route path="/negocio/:tenantId/reclamos" element={
           <Proteger requiere="miembroTenant"><><Cabecera /><Reclamos /></></Proteger>} />
+        <Route path="/negocio/:tenantId/manual" element={
+          <Proteger requiere="miembroOPropietario"><><Cabecera /><Manual /></></Proteger>} />
         <Route path="/negocio/:tenantId/bitacora" element={
           <Proteger requiere="adminTenant"><><Cabecera /><Bitacora /></></Proteger>} />
         </Route>
