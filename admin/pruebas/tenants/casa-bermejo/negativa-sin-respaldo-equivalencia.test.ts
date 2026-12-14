@@ -19,8 +19,10 @@ const VIEJA = leer('admin/pruebas/fixtures/negativa-sin-respaldo.main-2026-12-10
 const HUELLAS_DE_MAIN: Record<string, string> = {
   // 11/12/2026: actualizadas por el PR de B3 bloque 1 (siete textos de core en positivo), que fusiona segundo.
   // 14/12/2026: actualizadas por el PR de la rama del miniCRM (8 nodos del módulo `crm`, 64 → 72 y 58 → 66), que fusiona después: el JSON sin el texto nuevo de la pieza ya no es el de main, es el de main MÁS la rama.
-  'casa-bermejo.json': 'e91ef69b-730dbcb4-4c8ce62d-36be0eed-5b6ab5b1-3f43c7c9-b9bc75bb-dc479ca6'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '2c5f88f8-28980e4f-bfc5b6eb-48106c5a-9cfdd5d2-6fdff112-ce25753a-f6e280b6'.replace(/-/g, ''),
+  // 14/12/2026: actualizadas por B3 bloque 2 (textos de instrucción al modelo de core en positivo; «Preparar imagen» y la configuración común).
+  // 14/12/2026: re-fijadas al traer main (B3 bloques 2 y 3) a la rama del miniCRM.
+  'casa-bermejo.json': '3367bfd8-745a5d27-9829dc26-aa372734-254f1d0c-b2ff9dd6-5abf759c-08742046'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '0f767054-7bc39a6b-3e6e3f10-851a4da3-3b03ad6d-581d39a7-46ae8622-8b171f56'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

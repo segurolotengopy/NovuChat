@@ -1494,7 +1494,7 @@ describe('El catálogo real llega al prompt, sea cual sea el rubro', () => {
       const t = lineas(cfg);
       expect(t).toContain('bebidas: Jugo 10 Bs');
       expect(t).not.toMatch(/Gaseosa 8/);
-      expect(t).toMatch(/SIN EXISTENCIAS por ahora \(NO se ofrecen ni se cobran[^)]*\): Gaseosa$/);
+      expect(t).toMatch(/SIN EXISTENCIAS por ahora \(quedan fuera de toda oferta y de todo cobro[^)]*\): Gaseosa$/);
       expect(t).not.toMatch(/Gaseosa[^\n]*\d+ (Bs|USD)/);
     });
     it('un catálogo sin agotados no cambia: ni línea de existencias; agotado=false y la clave ausente se ofrecen', () => {
