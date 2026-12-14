@@ -12,11 +12,21 @@
  *   clavesExigidas ({ clave: qué es }: claves que `configBase` debe declarar), reporteSaliente (el cuerpo del reporte saliente), decisionDeAvisos (la función propia que decide el aviso),
  *   anfitrionesExtra, conMarcadorExtra, libresEnPruebaExtra (listas, pueden ir vacías), publicacion { aprobadas, umbralPositivo { clave, pendiente }, planillaId (solo con `crm` encendido; prohibido con `crm: null`) },
  *   crm { rama, vaciarEnPrueba } | null, rafaga (opciones de la pieza común) | null, enmascarado { archivo, constante, marca, nodo } | null.
- *   OPCIONAL: datosDelTenant (lista de claves de `admin/scripts/datos/<tenant>/config-base.json` que se escriben en «Config base» con el lector común B0; sin ella, el armado no cambia).
+ *   OPCIONAL: datosDelTenant (lista de claves de `admin/scripts/datos/<tenant>/config-base.json` que se escriben en «Config base» con el lector común B0; sin ella, el armado no cambia y no se exige el dato `identidad`).
+ *
+ * OPCIONES NUEVAS (etapa E1 de la migración de una segunda venta digital, 14/12/2026): todas OPCIONALES y APAGADAS por omisión (ausente, `null` o `false`); apagadas, el armado es byte a byte el de antes.
+ *   catalogoExterno { anfitriones, expresionMercado } | null: el nodo «Traer catálogo» (Bearer del tenant a la plataforma de la tienda): su URL solo puede ser la base (marcador o un anfitrión EXACTO de la lista) + la ruta v1 + `expresionMercado` literal; el dato `catalogoUrl`; las credenciales `catalogo` y `catalogoPrueba`.
+ *   destinosDelAlias (true): «Cotejar en el servidor» y «Avisar al servidor» pueden llevar la expresión EXACTA de dos destinos fijos (`URL_COTEJAR_EXPR`, `URL_AVISAR_EXPR`).
+ *   verificadorInterno (URL) | null: la URL interna del verificador del receptor (constante, no secreta): es el único valor admitido en «Verificar firma con el receptor» y no puede aparecer en ningún otro nodo.
+ *   carritoEstricto (true): el dato `carritoMarcador`, la credencial del webhook del carrito igual a la de «Traer configuración» y, en `--publicable`, la ruta ya sustituida.
+ *   exigirEnCodigo [{ cuando, exige: [..], texto }]: si el código de un nodo trae `cuando`, tiene que traer también todo `exige`.
+ *   local { clavesLocales, formas } | null: `--local --datos <archivo>.local.json [--salida <directorio>]` (datos locales de producción, nunca versionados) y un `--publicable` que además corre las guardias de lo armado.
+ *   publicacion.declarado { clave, pendiente } (en vez de `umbralPositivo`): un dato de `configBase` que no puede quedar vacío; publicacion.exigirEnlaceDelCatalogo (true); publicacion.leyendaDeclarado (texto del mensaje de éxito).
  *
  * El armado conserva el orden del flujo original byte a byte: el miniCRM, el receptor, el carrito, los nodos, la cadena de envío, el reporte, los guardados, el indicador, la ráfaga y el mapa del miniCRM.
  */
-import { closeSync, constants, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { armarVariante, leerProyecto } from '../../core/sin-agente/construir.mjs';
@@ -29,7 +39,7 @@ import { hallazgosDeLaRafaga, injertarRafaga } from '../../core/rafaga/rafaga.mj
 import { textosDeHallazgos as hallazgosDeExpresionesN8n } from '../../core/sin-agente/expresiones.mjs';
 import { problemasDeReferencias } from '../../core/sin-agente/referencias.mjs';
 import { aplicarDatosDelManifiesto } from '../../core/datos/datos-del-tenant.mjs';
-import { cargaConCarrito, hallazgosDelCarrito, injertarCarrito, WEBHOOK_DEL_CARRITO } from '../catalogo-web/carrito-del-catalogo.mjs';
+import { cargaConCarrito, hallazgosDelCarrito, injertarCarrito, marcadorDeRuta, WEBHOOK_DEL_CARRITO } from '../catalogo-web/carrito-del-catalogo.mjs';
 
 const AQUI_ARMADOR = dirname(fileURLToPath(import.meta.url));
 export const ORIGEN_DEL_RECEPTOR = join(AQUI_ARMADOR, '../../core/receptor/entrada-del-receptor.plantilla.json');
@@ -69,6 +79,9 @@ const NODO_RECEPTOR = 'Entrega del receptor';
 export const NODOS_DEL_RECEPTOR = [NODO_RECEPTOR, 'Verificar firma con el receptor', '¿Firma válida?', 'Aceptar (200)', 'Rechazar (401)', 'Descartar repetidos'];
 export const ANFITRION_CONSOLA = 'us-east1-novuchat-demo.cloudfunctions.net';
 const ANFITRIONES_COMUNES = ['graph.facebook.com', 'generativelanguage.googleapis.com', ANFITRION_CONSOLA];
+/** Opción `destinosDelAlias`: las dos llamadas síncronas a la Function del servidor que hacen DOS nodos con destino fijo (Argentina): la expresión EXACTA de cada URL (dos destinos cada una, ninguna ruta sale de datos). */
+export const URL_COTEJAR_EXPR = `={{ $json.cuerpoAlias ? 'https://${ANFITRION_CONSOLA}/cotejarAliasArs' : 'https://${ANFITRION_CONSOLA}/cotejarComprobanteVenta' }}`;
+export const URL_AVISAR_EXPR = `={{ ($('Armar avisos').first().json.servidor || {}).ruta === 'pedirAliasArs' ? 'https://${ANFITRION_CONSOLA}/pedirAliasArs' : 'https://${ANFITRION_CONSOLA}/ingesta' }}`;
 
 // ----------------------------------------------------------------- lectura y escritura sin seguir enlaces simbólicos
 const noExiste = (e) => e && (e.code === 'ENOENT' || e.code === 'ENOTDIR');
@@ -92,6 +105,47 @@ function escribirSinSeguirEnlaces(ruta, texto, nombre) {
     throw e;
   }
   try { writeFileSync(fd, texto); } finally { closeSync(fd); }
+}
+/**
+ * Opción `local`. Escribe un archivo LOCAL (con la ruta del receptor, una URL de capacidad) SIEMPRE nuevo: un archivo vecino creado con `O_CREAT|O_EXCL|O_NOFOLLOW` y modo 0o600 (falla si el nombre ya existe,
+ * sin seguir enlaces) y luego `rename` sobre el destino, que reemplaza el archivo viejo —o un enlace— en vez de abrirlo. No hay comprobar-y-luego-abrir ni un modo heredado del archivo anterior.
+ * El directorio de salida lo elige quien corre el comando; este código nunca usa el directorio temporal del sistema.
+ */
+function escribirLocalNuevo(ruta, texto, nombre) {
+  const vecino = `${ruta}.${randomBytes(8).toString('hex')}.nuevo`;
+  let fd;
+  try {
+    fd = openSync(vecino, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
+  } catch (e) {
+    throw new Error(`${nombre}: no se pudo crear el archivo nuevo (${e && e.code ? e.code : 'error'})`);
+  }
+  try {
+    try { writeFileSync(fd, texto); } finally { closeSync(fd); }
+    renameSync(vecino, ruta);
+  } catch (e) {
+    try { unlinkSync(vecino); } catch { /* ya no está */ }
+    throw new Error(`${nombre}: no se pudo escribir (${e && e.code ? e.code : 'error'})`);
+  }
+}
+
+// ----------------------------------------------------------------- los datos LOCALES (opción `local`; valores reales de un ensayo o de una publicación; nunca versionados)
+/** Sufijo obligatorio del archivo de datos local y de los JSON que arma: el `.gitignore` del repo ignora `*.local.json`. */
+export const SUFIJO_LOCAL = '.local.json';
+/** El nombre del JSON local de un flujo: `x.json` → `x.local.json`, `x.prueba.json` → `x.prueba.local.json`. */
+export const nombreLocal = (archivo) => archivo.replace(/\.json$/, SUFIJO_LOCAL);
+const FORMA_NOMBRE_CREDENCIAL = /^[^\u0000-\u001f"'\\{}]{3,100}$/u;
+const PARECE_SECRETO = /^(Bearer\s|eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}|EAA[A-Za-z0-9]{10,}|AIza[0-9A-Za-z_-]{20,}|sk-[A-Za-z0-9]{10,}|ghp_|xox[a-z]-)|^[A-Za-z0-9_+/=-]{32,}$/;
+// El id de una hoja de Google es largo y alfanumérico: en la clave de la planilla solo se exime la rama genérica por largo; los prefijos de claves conocidas (Google, Meta, GitHub, JWT…) se siguen rechazando.
+const PREFIJO_DE_SECRETO = /^(Bearer\s|eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}|EAA[A-Za-z0-9]{10,}|AIza[0-9A-Za-z_-]{20,}|sk-[A-Za-z0-9]{10,}|ghp_|xox[a-z]-)/;
+const CLAVE_DE_SECRETO = /token|secret|secreto|clave|password|contrase|apikey|api_key|bearer/i;
+/** El enlace de Google Maps (misma regla que `utEnlaceDeMapaValido` (core/texto/utilidades-de-texto.js)): https a un anfitrión de Maps, ≤200, sin espacios, sin segmentos `.`/`..` ni codificados (`%2e`, `%2f`, `%5c`) y sin el recurso `/url`. Lo usan las `formas` de la opción `local`. */
+const MAPA_GOOGLE = /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|www\.google\.com\/maps|google\.com\/maps|maps\.google\.com)([/?][A-Za-z0-9._~:/?#@!$&()*+,;=%-]*)?$/;
+export function mapaGoogleValido(v) {
+  if (typeof v !== 'string' || v.length === 0 || v.length > 200 || !MAPA_GOOGLE.test(v) || /%2e|%2f|%5c/i.test(v)) return false;
+  const ruta = v.replace(/^https:\/\/[^/?#]+/, '').split(/[?#]/)[0];
+  if (ruta.split('/').some((x) => x === '.' || x === '..' || /^(?:local_)?url$/i.test(x)) || ruta.includes('//')) return false;
+  if (/^https:\/\/(?:maps\.google\.com|(?:www\.)?google\.com)(?:[/?#]|$)/.test(v) && !(ruta === '' || ruta === '/' || /^\/maps(?:\/|$)/i.test(ruta))) return false;
+  return true;
 }
 
 // ----------------------------------------------------------------- los datos
@@ -140,12 +194,25 @@ function validarManifiesto(m) {
   for (const c of ['config', 'formasConfig', 'clavesExigidas', 'publicacion']) if (!esObjeto(m[c])) throw new Error(`manifiesto incompleto: «${c}» tiene que ser un objeto`);
   for (const c of ['credenciales', 'camposObligatorios', 'anfitrionesExtra', 'conMarcadorExtra', 'libresEnPruebaExtra']) if (!Array.isArray(m[c])) throw new Error(`manifiesto incompleto: «${c}» tiene que ser una lista`);
   const p = m.publicacion;
-  if (!Array.isArray(p.aprobadas) || !p.aprobadas.length || !esObjeto(p.umbralPositivo) || !esTexto(p.umbralPositivo.clave) || !esTexto(p.umbralPositivo.pendiente)) throw new Error('manifiesto incompleto: «publicacion» necesita «aprobadas» y «umbralPositivo» {clave, pendiente}');
+  // El dato que el comercio tiene que declarar: `umbralPositivo` (un número mayor que cero) o, opción `declarado`, un texto que no puede quedar vacío; uno solo de los dos.
+  const exigido = p.umbralPositivo !== undefined ? p.umbralPositivo : p.declarado;
+  if (!Array.isArray(p.aprobadas) || !p.aprobadas.length || !esObjeto(exigido) || !esTexto(exigido.clave) || !esTexto(exigido.pendiente) || (p.umbralPositivo !== undefined && p.declarado !== undefined)) throw new Error('manifiesto incompleto: «publicacion» necesita «aprobadas» y «umbralPositivo» {clave, pendiente} (o «declarado» {clave, pendiente}, no los dos)');
+  if (p.exigirEnlaceDelCatalogo !== undefined && typeof p.exigirEnlaceDelCatalogo !== 'boolean') throw new Error('manifiesto incompleto: «publicacion.exigirEnlaceDelCatalogo» tiene que ser verdadero o falso');
+  if (p.leyendaDeclarado !== undefined && !esTexto(p.leyendaDeclarado)) throw new Error('manifiesto incompleto: «publicacion.leyendaDeclarado» tiene que ser un texto');
   // H4 (Etapa 3a): la planilla del miniCRM es obligatoria solo con el miniCRM encendido, y está prohibida con `crm: null` (una planilla sin miniCRM no se usaría y daría una guardia falsa).
   if (m.crm !== null && !esTexto(p.planillaId)) throw new Error('manifiesto incompleto: «publicacion» necesita «planillaId» con el miniCRM encendido');
   if (m.crm === null && p.planillaId !== undefined) throw new Error('manifiesto incompleto: «publicacion.planillaId» está prohibido con «crm: null» (no hay miniCRM)');
   if (m.crm !== null && (!esObjeto(m.crm) || !esObjeto(m.crm.rama) || !Array.isArray(m.crm.vaciarEnPrueba))) throw new Error('manifiesto incompleto: «crm» tiene que ser null o { rama, vaciarEnPrueba }');
   if (m.rafaga !== null && !esObjeto(m.rafaga)) throw new Error('manifiesto incompleto: «rafaga» tiene que ser null o las opciones de la pieza común');
+  // Las opciones de la etapa E1: ausentes, `null` o `false` = apagadas.
+  const ce = m.catalogoExterno;
+  if (ce != null && (!esObjeto(ce) || !Array.isArray(ce.anfitriones) || !ce.anfitriones.length || !ce.anfitriones.every((h) => /^[a-z0-9.-]+$/.test(h)) || !esTexto(ce.expresionMercado))) throw new Error('manifiesto incompleto: «catalogoExterno» tiene que ser null o { anfitriones (lista de dominios exactos), expresionMercado }');
+  for (const c of ['destinosDelAlias', 'carritoEstricto']) if (m[c] != null && typeof m[c] !== 'boolean') throw new Error(`manifiesto incompleto: «${c}» tiene que ser verdadero, falso o null`);
+  if (m.verificadorInterno != null && (!esTexto(m.verificadorInterno) || !/^http:\/\/[a-z0-9.-]+(:\d+)?\/\S*$/.test(m.verificadorInterno))) throw new Error('manifiesto incompleto: «verificadorInterno» tiene que ser null o la URL interna (http) del verificador');
+  if (m.exigirEnCodigo != null && (!Array.isArray(m.exigirEnCodigo) || !m.exigirEnCodigo.every((e) => esObjeto(e) && esTexto(e.cuando) && Array.isArray(e.exige) && e.exige.length && e.exige.every(esTexto) && esTexto(e.texto)))) throw new Error('manifiesto incompleto: «exigirEnCodigo» tiene que ser null o una lista de { cuando, exige: [..], texto }');
+  if (m.local != null) {
+    if (!esObjeto(m.local) || !Array.isArray(m.local.clavesLocales) || !m.local.clavesLocales.every(esTexto) || !esObjeto(m.local.formas) || !Object.values(m.local.formas).every((f) => typeof f === 'function')) throw new Error('manifiesto incompleto: «local» tiene que ser null o { clavesLocales (lista), formas (funciones por clave) }');
+  }
   if (m.enmascarado !== null && (!esObjeto(m.enmascarado) || !['archivo', 'constante', 'marca', 'nodo'].every((c) => esTexto(m.enmascarado[c])))) throw new Error('manifiesto incompleto: «enmascarado» tiene que ser null o { archivo, constante, marca, nodo }');
 }
 
@@ -166,6 +233,14 @@ const escaparRegex = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function crearArmadorDeVenta(manifiesto) {
   validarManifiesto(manifiesto);
   const { tenant: TENANT, nombreComercio, carpeta: CARPETA, archivoDeDatos: ARCHIVO_DE_DATOS, topeDeNodos: TOPE_DE_NODOS, formasConfig: FORMAS_CONFIG, crm: CRM, rafaga: RAFAGA, enmascarado: ENMASCARADO, publicacion: PUBLICACION } = manifiesto;
+  // Las opciones de E1: apagadas si faltan, son `null` o `false`.
+  const CATALOGO = manifiesto.catalogoExterno || null;
+  const ALIAS = manifiesto.destinosDelAlias === true;
+  const VERIFICADOR = manifiesto.verificadorInterno || null;
+  const CARRITO_ESTRICTO = manifiesto.carritoEstricto === true;
+  const EXIGIR_EN_CODIGO = manifiesto.exigirEnCodigo || [];
+  const LOCAL = manifiesto.local || null;
+  const EXIGIDO = PUBLICACION.umbralPositivo || PUBLICACION.declarado;
   const FLUJO_PRODUCCION = manifiesto.flujos.produccion;
   const FLUJO_PRUEBA = manifiesto.flujos.prueba;
   const NOMBRE_DE_DATOS = basename(ARCHIVO_DE_DATOS);
@@ -198,6 +273,9 @@ export function crearArmadorDeVenta(manifiesto) {
       if (typeof v === 'string' && !MARCADOR.test(v) && !(c === 'wabaIdEsperado' && /^\d{6,25}$/.test(v))) errores.push(`receptor.${c}: tiene que ser un marcador REEMPLAZAR_*`);
     }
     if (typeof d.pruebaRuta !== 'string' || !MARCADOR.test(d.pruebaRuta)) errores.push('pruebaRuta: tiene que ser un marcador REEMPLAZAR_*');
+    // La ruta del webhook del carrito es una URL de capacidad: en los datos versionados va SOLO su marcador (lo reemplaza `preparar-import.sh`); declararlo aquí lo hace exigible a `--publicable`.
+    if (CARRITO_ESTRICTO && d.carritoMarcador !== marcadorDeRuta(TENANT)) errores.push(`carritoMarcador: tiene que ser exactamente ${marcadorDeRuta(TENANT)}`);
+    if (CATALOGO && d.catalogoUrl !== 'REEMPLAZAR_URL_CATALOGO') errores.push('catalogoUrl: tiene que ser exactamente REEMPLAZAR_URL_CATALOGO (la dirección base de la tienda la pone quien publica y la guardia la valida contra la lista cerrada de anfitriones de la tienda)');
     const cb = d.configBase && typeof d.configBase === 'object' && !Array.isArray(d.configBase) ? d.configBase : null;
     if (!cb) errores.push('configBase: falta');
     else {
@@ -218,6 +296,77 @@ export function crearArmadorDeVenta(manifiesto) {
     }
     if (errores.length) throw new Error(`${NOMBRE_DE_DATOS}: datos no válidos: ${errores.join('; ')}`);
     return d;
+  }
+
+  // ----------------------------------------------------------------- los datos LOCALES (opción `local`)
+  const exigirLocal = () => { if (!LOCAL) throw new Error('la opción «local» está apagada en este manifiesto'); };
+  /**
+   * Lee el archivo de datos LOCAL y lo FUSIONA sobre los versionados (una clave local gana). Sirve para armar los JSON locales del ensayo o de la publicación.
+   * Rechaza (los mensajes nombran claves CONOCIDAS, nunca valores ni nombres de clave que no están en los datos versionados): un archivo que no termina en `.local.json`
+   * (el .gitignore no lo cubriría), claves que no existen en los datos versionados (en cualquier nivel), un texto libre que no está en la lista blanca (`local.formas`),
+   * cualquier clave que parezca de un secreto, cualquier valor que parezca un token (Bearer, EAA…, AIza…, JWT, cadena larga), un nombre de credencial con forma de token
+   * y cualquier valor de forma no válida (el host del catálogo y la URL del verificador, con las formas que declara el manifiesto). Un marcador que quede sin sustituir se acepta.
+   */
+  function cargarDatosLocal(ruta, versionados = ARCHIVO_DE_DATOS) {
+    exigirLocal();
+    const FORMAS_LOCALES = LOCAL.formas;
+    const CLAVES_LOCALES = new Set(LOCAL.clavesLocales);
+    const claveDePlanilla = `configBase.${PUBLICACION.planillaId}`;
+    const esMarcador = (v) => typeof v === 'string' && MARCADOR.test(v);
+    if (typeof ruta !== 'string' || !ruta.endsWith(SUFIJO_LOCAL)) throw new Error(`el archivo de datos local tiene que terminar en ${SUFIJO_LOCAL} (así lo ignora git)`);
+    const texto = leerSiExiste(ruta, 'el archivo de datos local');
+    if (texto === null) throw new Error('no existe el archivo de datos local');
+    let l;
+    try { l = JSON.parse(texto); } catch { throw new Error('el archivo de datos local: no es un JSON válido'); }
+    if (!esObjeto(l)) throw new Error('el archivo de datos local: tiene que ser un objeto');
+    const base = cargarDatos(versionados);
+    // Los únicos nombres que un mensaje puede repetir: los de los datos VERSIONADOS. Cualquier otro se informa como «clave no reconocida» (el archivo local puede traer cualquier cosa, también un secreto como nombre).
+    const conocidos = new Set([...CLAVES_LOCALES, ...Object.keys(base.credenciales), ...Object.keys(base.receptor), ...Object.keys(base.configBase)]);
+    const nombre = (camino) => camino.split('.').map((x) => (conocidos.has(x) ? x : '«clave no reconocida»')).join('.');
+    const errores = [];
+    const nivel = new Map([['', new Set(CLAVES_LOCALES)], ['credenciales', new Set(Object.keys(base.credenciales))], ['receptor', new Set(Object.keys(base.receptor))], ['configBase', new Set(Object.keys(base.configBase))]]);
+    // El id de la hoja del miniCRM (de 25 a 100 caracteres de id, 44 en Google) tiene la forma de un token por su largo, pero es un identificador y no un secreto: su forma exacta la valida FORMAS_CONFIG (como la ruta del receptor).
+    const recorrer = (v, camino) => {
+      if (esObjeto(v)) {
+        for (const [c, x] of Object.entries(v)) {
+          const cam = camino ? `${camino}.${c}` : c;
+          if (CLAVE_DE_SECRETO.test(c)) errores.push(`${nombre(cam)}: nombre de clave de un secreto (los secretos no van en este archivo)`);
+          else if (nivel.has(camino) && !nivel.get(camino).has(c)) errores.push(`${nombre(cam)}: no existe en los datos versionados`);
+          recorrer(x, cam);
+        }
+      } else if (Array.isArray(v)) errores.push(`${nombre(camino)}: no se admiten listas`);
+      else if (typeof v === 'string' && !MARCADOR.test(v) && (camino === claveDePlanilla ? PREFIJO_DE_SECRETO.test(v) : PARECE_SECRETO.test(v) && !/^(receptor\.ruta|pruebaRuta)$/.test(camino))) errores.push(`${nombre(camino)}: el valor parece un token o una clave`);
+    };
+    recorrer(l, '');
+    // Un texto libre local solo es válido si está en la lista blanca (o tiene una forma cerrada en FORMAS_CONFIG); el resto del `configBase` versionado no se cambia desde un archivo local.
+    if (esObjeto(l.configBase)) {
+      for (const c of Object.keys(l.configBase)) {
+        if (!nivel.get('configBase').has(c) || CLAVE_DE_SECRETO.test(c)) continue; // ya informado arriba
+        if (!FORMAS_CONFIG[c] && !FORMAS_LOCALES[`configBase.${c}`]) errores.push(`configBase.${nombre(c)}: ese dato no se cambia desde un archivo local`);
+      }
+    }
+    const datos = { ...base, ...l, credenciales: { ...base.credenciales, ...(esObjeto(l.credenciales) ? l.credenciales : {}) }, receptor: { ...base.receptor, ...(esObjeto(l.receptor) ? l.receptor : {}) }, configBase: { ...base.configBase, ...(esObjeto(l.configBase) ? l.configBase : {}) } };
+    for (const c of Object.keys(base.credenciales)) {
+      const v = datos.credenciales[c];
+      if (typeof v !== 'string' || (!esMarcador(v) && !FORMA_NOMBRE_CREDENCIAL.test(v))) errores.push(`credenciales.${c}: forma de nombre no válida`);
+    }
+    for (const [clave, forma] of Object.entries(FORMAS_LOCALES)) {
+      const v = clave.split('.').reduce((x, p) => (esObjeto(x) ? x[p] : undefined), datos);
+      if (v === undefined) continue;
+      if (typeof v !== 'string' || (!esMarcador(v) && !forma(v))) errores.push(`${clave}: forma no válida`);
+    }
+    for (const [c, v] of Object.entries(datos.configBase)) {
+      if (!['string', 'number', 'boolean'].includes(typeof v)) errores.push(`configBase.${nombre(c)}: solo texto, número o booleano`);
+      if (FORMAS_CONFIG[c] && !FORMAS_CONFIG[c].test(String(v))) errores.push(`configBase.${c}: forma no válida`);
+    }
+    if (errores.length) throw new Error(`datos locales no válidos: ${errores.join('; ')}`);
+    return datos;
+  }
+  /** Los marcadores que siguen sin sustituir en lo ARMADO (los dos flujos), por su nombre fijo `REEMPLAZAR_*`; solo los que existen en los datos versionados. */
+  function marcadoresDeLoArmado(flujos, versionados = ARCHIVO_DE_DATOS) {
+    const conocidos = new Set(marcasEn(cargarDatos(versionados)).map((x) => x.toUpperCase()));
+    const hallados = new Set(flujos.flatMap((f) => marcasEn(f).map((x) => x.toUpperCase())));
+    return [...hallados].filter((m) => conocidos.has(m)).sort();
   }
 
   // ----------------------------------------------------------------- la entrada verificada del receptor: INCLUIDA desde su origen
@@ -274,6 +423,16 @@ export function crearArmadorDeVenta(manifiesto) {
       const [antes, despues] = urlEncabezados('@@').split('@@');
       if (url.startsWith(antes) && url.endsWith(despues) && /^[A-Z]+\d+:[A-Z]+\d+$/.test(url.slice(antes.length, url.length - despues.length))) return true;
     }
+    // Opción `catalogoExterno`: el catálogo de la plataforma de la tienda: UNA dirección fija (la base que pone quien publica) y la ruta del contrato v1, con el mercado calculado por UNA expresión fija; nada más.
+    if (CATALOGO && nombreDelNodo === 'Traer catálogo') {
+      const m = /^=(?:(REEMPLAZAR_URL_CATALOGO)|https:\/\/([a-z0-9.-]+))\/api\/novuchat\/v1\/catalogo\?mercado=(.*)$/is.exec(url);
+      return m !== null && m[3] === CATALOGO.expresionMercado && (m[1] !== undefined || CATALOGO.anfitriones.includes(String(m[2]).toLowerCase()));
+    }
+    // Opción `verificadorInterno`: SOLO en su nodo y SOLO la constante exacta (el marcador ya pasó arriba).
+    if (VERIFICADOR && nombreDelNodo === 'Verificar firma con el receptor') return url === VERIFICADOR;
+    // Opción `destinosDelAlias`: la expresión exacta de las dos llamadas con destino fijo.
+    if (ALIAS && nombreDelNodo === 'Cotejar en el servidor' && url === URL_COTEJAR_EXPR) return true;
+    if (ALIAS && nombreDelNodo === 'Avisar al servidor' && url === URL_AVISAR_EXPR) return true;
     const m = /^=?https:\/\/([^/?#\s]*)/i.exec(url);
     if (!m || !/^[a-z0-9.-]+$/i.test(m[1])) return false;
     return ANFITRIONES.includes(m[1].toLowerCase());
@@ -306,6 +465,11 @@ export function crearArmadorDeVenta(manifiesto) {
     }
     // El GUARDADO de medios (obligatorio en todo flujo con medios): la rama común completa, en su lugar y con las credenciales correctas.
     h.push(...hallazgosDelGuardado(flujo || {}));
+    // Opción `exigirEnCodigo`: una pieza común que un nodo tiene que traer si usa cierta librería (un respaldo silencioso la dejaría sin ella sin que nadie lo vea).
+    for (const n of nodos) {
+      const codigo = typeof (n.parameters || {}).jsCode === 'string' ? n.parameters.jsCode : '';
+      for (const e of EXIGIR_EN_CODIGO) if (codigo.includes(e.cuando) && !e.exige.every((x) => codigo.includes(x))) h.push(`«${n.name}» ${e.texto}`);
+    }
     h.push(...hallazgosDelIndicador(flujo || {}, { exigir: true }));
     // La ráfaga (módulo común): los cuatro nodos canónicos, en línea entre «Puerta del turno» y «¿Bajar medio?», y «Reportar mensaje (entrante)» corriendo antes.
     if (RAFAGA) h.push(...hallazgosDeLaRafaga(flujo || {}, { exigir: true, campos: RAFAGA.campos, fuente: RAFAGA.fuente, consumidor: RAFAGA.consumidor }));
@@ -366,7 +530,29 @@ export function crearArmadorDeVenta(manifiesto) {
       if (n.name !== (variante === 'produccion' ? NODO_RECEPTOR : NODO_PRUEBA)) h.push(`el webhook «${n.name}» no corresponde a esta variante`);
     }
     // El carrito del catálogo web (módulo catalogo-web): solo en producción y con su forma exacta (POST, headerAuth de la ingesta, ruta como marcador, conectado solo a «Config base»).
-    h.push(...hallazgosDelCarrito(flujo || {}, { tenant: TENANT, credencialIngesta: opciones.credencialIngesta, variante }));
+    const hc = hallazgosDelCarrito(flujo || {}, { tenant: TENANT, credencialIngesta: opciones.credencialIngesta, variante });
+    if (!CARRITO_ESTRICTO) h.push(...hc);
+    else {
+      // Con `rutaCarritoSustituida` (solo `--publicable`, que mira un flujo YA preparado por `preparar-import.sh`) se acepta que la ruta ya no sea el marcador, siempre que tenga la forma de una ruta (nunca otra cosa); y, con la credencial ya sustituida por su nombre real, que haya una (que falte sigue siendo un hallazgo).
+      const rutaCarrito = (((flujo || {}).nodes || []).find((x) => x && x.name === WEBHOOK_DEL_CARRITO) || {}).parameters;
+      const sustituida = opciones.rutaCarritoSustituida === true && variante === 'produccion' && rutaCarrito && /^[A-Za-z0-9_-]{8,120}$/.test(String(rutaCarrito.path || '')) && !/^REEMPLAZAR_/i.test(String(rutaCarrito.path));
+      h.push(...(sustituida ? hc.filter((x) => !/ruta como marcador|marcador REEMPLAZAR_RUTA_CARRITO\S* debe aparecer/.test(x) && !(/credencial de cabecera de la ingesta/.test(x) && !/no «ninguna»/.test(x))) : hc));
+      // Con la credencial ya sustituida (`--publicable`) el filtro de arriba aceptaría CUALQUIER nombre en el webhook del carrito: la credencial del carrito tiene que ser LA MISMA que usa «Traer configuración» (la de la ingesta del comercio).
+      if (variante === 'produccion' && rutaCarrito) {
+        const credDe = (nombre) => String((((((flujo || {}).nodes || []).find((x) => x && x.name === nombre) || {}).credentials || {}).httpHeaderAuth || {}).name || '');
+        const delCarrito = credDe(WEBHOOK_DEL_CARRITO);
+        const delPanel = credDe('Traer configuración');
+        if (delCarrito === '' || delPanel === '' || delCarrito !== delPanel) h.push(`«${WEBHOOK_DEL_CARRITO}» debe usar la MISMA credencial de cabecera que «Traer configuración» (la de la ingesta del comercio), no «${delCarrito || 'ninguna'}»`);
+      }
+    }
+    // Opción `verificadorInterno`: la URL del verificador interno solo puede estar en «Verificar firma con el receptor»: ni en «Config base» ni en ningún otro nodo (ni en sus notas), en ninguna variante.
+    if (VERIFICADOR) {
+      for (const n of nodos) {
+        if (n.name === 'Verificar firma con el receptor') continue;
+        const { credentials: _cr, ...sinCred } = n;
+        if (/receptor-clientes|:8081|v1\/interno/i.test(JSON.stringify(sinCred))) h.push(`el nodo «${n.name}» menciona el verificador interno del receptor: esa URL solo va en «Verificar firma con el receptor»`);
+      }
+    }
     // Las rutas de los webhooks son URL de capacidad: nunca en las notas.
     for (const n of nodos) {
       if (/\/webhook(-test)?\/|webhook-test|\/rest\/|REEMPLAZAR_RUTA/i.test(String(n.notes || ''))) h.push(`las notas de «${n.name}» mencionan la ruta de un webhook`);
@@ -378,7 +564,8 @@ export function crearArmadorDeVenta(manifiesto) {
         if (v.onError !== undefined || v.continueOnFail !== undefined) h.push('«Verificar firma con el receptor» no puede llevar «Continue on Fail» ni `onError` (un 503 del verificador daría 401 y la entrega moriría en vez de reintentarse)');
         const cuerpo = String(p(v).jsonBody || '');
         if (!/wabaIdEsperado: "(REEMPLAZAR_[A-Z0-9_]+|\d{6,25})"/.test(cuerpo)) h.push('«Verificar firma con el receptor»: `wabaIdEsperado` tiene que ser un valor FIJO entre comillas (nunca una expresión)');
-        if (!anfitrionPermitido(String(p(v).url || ''))) h.push('«Verificar firma con el receptor» llama a un anfitrión no permitido');
+        if (VERIFICADOR) { if (!anfitrionPermitido(String(p(v).url || ''), 'Verificar firma con el receptor')) h.push('«Verificar firma con el receptor» llama a un anfitrión no permitido (solo el marcador o la URL interna exacta del verificador)'); }
+        else if (!anfitrionPermitido(String(p(v).url || ''))) h.push('«Verificar firma con el receptor» llama a un anfitrión no permitido');
       }
       const f = por('¿Firma válida?');
       if (f && (f.onError !== undefined || f.continueOnFail !== undefined)) h.push('«¿Firma válida?» no puede llevar «Continue on Fail»');
@@ -418,13 +605,13 @@ export function crearArmadorDeVenta(manifiesto) {
     const codigoAvisos = String(p(por('Armar avisos')).jsCode || '');
     if (hay('Armar avisos') && !(new RegExp(`${escaparRegex(manifiesto.decisionDeAvisos)}\\(`).test(codigoAvisos) && /apPlantillaAviso\(/.test(codigoAvisos) && /avPlantilla\(/.test(codigoAvisos))) h.push('«Armar avisos» no lleva la decisión ni la plantilla: el aviso fuera de la ventana no saldría');
     const cotejar = por('Cotejar en el servidor');
-    if (cotejar && !/cotejarComprobanteVenta$/.test(String(p(cotejar).url || ''))) h.push('«Cotejar en el servidor» no llama a cotejarComprobanteVenta');
+    if (cotejar && !/cotejarComprobanteVenta$/.test(String(p(cotejar).url || '')) && !(ALIAS && String(p(cotejar).url || '') === URL_COTEJAR_EXPR)) h.push('«Cotejar en el servidor» no llama a cotejarComprobanteVenta');
     const modelo = por('Conversar con el modelo');
     if (modelo && !/^=?https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\//.test(String(p(modelo).url || ''))) h.push('«Conversar con el modelo» no llama a Gemini');
     const avisar = por('Avisar al servidor');
     if (avisar) {
       const cuerpo = String(p(avisar).jsonBody || '');
-      if (!/ingesta$/.test(String(p(avisar).url || '')) || p(avisar).method !== 'POST') h.push('«Avisar al servidor» no hace POST a la ingesta');
+      if ((!/ingesta$/.test(String(p(avisar).url || '')) && !(ALIAS && String(p(avisar).url || '') === URL_AVISAR_EXPR)) || p(avisar).method !== 'POST') h.push('«Avisar al servidor» no hace POST a la ingesta');
       if (!/evento: 'cobro_cancelado'/.test(cuerpo) || /evento: (?!'cobro_cancelado')/.test(cuerpo)) h.push('«Avisar al servidor»: el único evento permitido es `cobro_cancelado`');
       const opc = p(avisar).options || {};
       if (opc.timeout !== 8000 || !((opc.response || {}).response || {}).fullResponse || !((opc.response || {}).response || {}).neverError) h.push('«Avisar al servidor» tiene que llevar timeout 8000, fullResponse y neverError (la respuesta decide si se emite otro QR)');
@@ -472,6 +659,15 @@ export function crearArmadorDeVenta(manifiesto) {
     const faltan = NODOS_DEL_PR3.filter((n) => !nombres.has(n));
     if (faltan.length) h.push(`es un ESQUELETO (PR-2) y no se puede publicar: faltan ${faltan.length} nodos de la conversación, el cotejo y los avisos (PR-3): ${faltan.map((n) => `«${n}»`).join(', ')}`);
     for (const m of new Set(marcasEn(flujo).map((x) => x.toUpperCase()))) h.push(`marcador sin sustituir: ${m}`);
+    // Opción `catalogoExterno`: el nodo que lleva el Bearer no puede llevar nada que lo desvíe (ni query ni cabeceras propias, ni proxy, ni certificados sin validar, ni redirecciones seguidas) y su host es uno de la lista cerrada.
+    if (CATALOGO) {
+      for (const n of nodos.filter((x) => x.name === 'Traer catálogo')) {
+        const q = n.parameters || {};
+        const o = q.options || {};
+        if (q.sendQuery || q.sendHeaders || o.proxy || o.allowUnauthorizedCerts || (o.redirect && (o.redirect.redirect || {}).followRedirects !== false)) h.push('«Traer catálogo» no puede llevar query, cabeceras propias, proxy, certificados sin validar ni redirecciones: el Bearer solo va a la URL fija');
+      }
+      for (const n of nodos.filter((x) => x.name === 'Traer catálogo')) if (!anfitrionPermitido(String((n.parameters || {}).url || ''), 'Traer catálogo')) h.push('«Traer catálogo» apunta a un host que no está en la lista de anfitriones de la tienda');
+    }
     const base = nodos.find((n) => n.name === 'Config base');
     const lista = base && base.parameters && base.parameters.assignments && base.parameters.assignments.assignments;
     const cb = Array.isArray(lista) ? Object.fromEntries(lista.map((a) => [a.name, a.value])) : (datos && datos.configBase);
@@ -479,11 +675,21 @@ export function crearArmadorDeVenta(manifiesto) {
     else {
       // «Código para las dos»: basta UNA aprobada.
       if (!PUBLICACION.aprobadas.some((c) => cb[c] === 'APPROVED')) h.push(`ni ${PUBLICACION.aprobadas.join(' ni ')} son APPROVED (Meta no aprobó ninguna plantilla del aviso de pedido)`);
-      if (!(Number(cb[PUBLICACION.umbralPositivo.clave]) > 0)) h.push(`${PUBLICACION.umbralPositivo.clave} sin declarar: ${PUBLICACION.umbralPositivo.pendiente}`);
+      // Opción `publicacion.exigirEnlaceDelCatalogo`: el botón «Ver catálogo» es obligatorio; `catalogoUrl` es otra cosa (la dirección base de la tienda para «Traer catálogo»). El JSON versionado lo lleva vacío a propósito: solo `--publicable` (flujo ya sustituido) lo exige, `--verificar` no.
+      if (PUBLICACION.exigirEnlaceDelCatalogo) {
+        if (typeof cb.enlaceCatalogo !== 'string' || !/^https:\/\/[a-z0-9.-]+(\/[^\s"'\\{}]*)?$/.test(cb.enlaceCatalogo) || cb.enlaceCatalogo.length > 300) h.push('enlace del catálogo sin valor: `enlaceCatalogo` de «Config base» está vacío o no es un https válido (el botón «Ver catálogo» es obligatorio)');
+        // Regla genérica (28/11/2026): un enlace que es solo el host (o el host con barras) apunta a la portada, no al catálogo. Una URL con ruta se acepta tal cual: no se agrega ni se quita su barra final.
+        else if (/^https:\/\/[^/]+\/*$/.test(cb.enlaceCatalogo)) h.push('el enlace del catálogo apunta a la portada, no al catálogo: `enlaceCatalogo` de «Config base» no tiene ruta');
+        // Regla derivada del comportamiento de la plataforma de la tienda (un dato del comercio, no un nombre en el código): el catálogo responde 404 con barra final. Solo se RECHAZA el valor al publicar; la URL nunca se altera.
+        else if (cb.enlaceCatalogo.endsWith('/')) h.push('el enlace del catálogo termina en barra: el catálogo responde 404 con barra final');
+      }
+      if (PUBLICACION.umbralPositivo) { if (!(Number(cb[EXIGIDO.clave]) > 0)) h.push(`${EXIGIDO.clave} sin declarar: ${EXIGIDO.pendiente}`); }
+      else if (String(cb[EXIGIDO.clave] === undefined ? '' : cb[EXIGIDO.clave]).trim() === '') h.push(`${EXIGIDO.clave} sin declarar: ${EXIGIDO.pendiente}`);
     }
     for (const n of ['Guardar comprobante']) if (!nombres.has(n)) h.push(`falta el nodo «${n}»`);
     // La planilla del miniCRM: sin id real de la hoja el flujo no guarda prospectos (el marcador ya se reporta arriba; aquí se nombra la causa).
-    if (CRM && cb && typeof cb === 'object' && !/^[A-Za-z0-9_-]{25,100}$/.test(String(cb[PUBLICACION.planillaId] || ''))) h.push(`${PUBLICACION.planillaId} sin un id real de la hoja del miniCRM (marcador o vacío): sin la planilla de ${nombreComercio} el flujo no guarda prospectos`);
+    // Solo la variante de PRODUCCIÓN la exige: la de prueba lleva el id vacío a propósito (no escribe en ninguna planilla).
+    if (CRM && !nombres.has(NODO_PRUEBA) && cb && typeof cb === 'object' && !/^[A-Za-z0-9_-]{25,100}$/.test(String(cb[PUBLICACION.planillaId] || ''))) h.push(`${PUBLICACION.planillaId} sin un id real de la hoja del miniCRM (marcador o vacío): sin la planilla de ${nombreComercio} el flujo no guarda prospectos`);
     return h;
   }
 
@@ -525,13 +731,13 @@ export function crearArmadorDeVenta(manifiesto) {
       }
       n.parameters = reemplazarTextos(n.parameters, datos, `${donde} · ${n.name}`);
       for (const c of Object.values(n.credentials || {})) {
-        const m = /^@@cred:(ingesta|graph|entradaPrueba|gemini|crm)$/.exec(String(c.name));
+        const m = (CATALOGO ? /^@@cred:(ingesta|graph|entradaPrueba|gemini|catalogo|crm)$/ : /^@@cred:(ingesta|graph|entradaPrueba|gemini|crm)$/).exec(String(c.name));
         // EXCEPCIÓN DECLARADA a «la prueba nunca usa credenciales de producción»: la variante de prueba lleva el NOMBRE de la credencial del miniCRM del tenant (el id va vacío: no resuelve nada); sin id de planilla la rama no escribe.
         // H5 (Etapa 3a): con `crm: null` una credencial `@@cred:crm` no tiene a quién resolver: se rechaza en vez de dejarla como marcador.
         if (m && m[1] === 'crm' && !CRM) throw new Error(`${donde} · ${n.name}: la credencial «@@cred:crm» necesita el miniCRM encendido (el manifiesto declara crm: null)`);
         if (m && m[1] === 'crm') { c.name = CREDENCIAL_CRM(TENANT); continue; }
         // La variante de PRUEBA nunca usa las credenciales de producción de Meta ni de Gemini.
-        const clave = prueba && m && m[1] === 'graph' ? 'graphPrueba' : (prueba && m && m[1] === 'gemini' ? 'geminiPrueba' : (m ? m[1] : ''));
+        const clave = prueba && m && m[1] === 'graph' ? 'graphPrueba' : (prueba && m && m[1] === 'gemini' ? 'geminiPrueba' : (prueba && m && m[1] === 'catalogo' ? 'catalogoPrueba' : (m ? m[1] : '')));
         if (m) c.name = dato(datos, `credenciales.${clave}`, `${donde} · ${n.name}`);
       }
       if (n.name === 'Config base') {
@@ -568,7 +774,7 @@ export function crearArmadorDeVenta(manifiesto) {
     }
     // La cadena de envío común (no se copia), con las credenciales por NOMBRE. Cuelga de «Armar mensajes»; el resumen cuelga aparte y corre al final.
     injertar(plantilla, {
-      credenciales: { graph: dato(datos, prueba ? 'credenciales.graphPrueba' : 'credenciales.graph', donde), ingesta: dato(datos, 'credenciales.ingesta', donde) },
+      credenciales: { graph: dato(datos, prueba ? 'credenciales.graphPrueba' : 'credenciales.graph', donde), ingesta: dato(datos, 'credenciales.ingesta', donde), ...(CATALOGO ? { catalogo: dato(datos, 'credenciales.catalogo', donde) } : {}) },
       ingestaUrl: `https://${ANFITRION_CONSOLA}/ingesta`,
       entrada: 'Normalizar entrada',
       desde: [6200, 300],
@@ -594,7 +800,8 @@ export function crearArmadorDeVenta(manifiesto) {
     // Los lee y escribe la pieza común `core/datos/datos-del-tenant.mjs`, igual para todo tenant; este armador no tiene lector propio.
     if (manifiesto.datosDelTenant !== undefined) aplicarDatosDelManifiesto(flujo, { flujo: v.archivo, tenant: TENANT, datosDelTenant: manifiesto.datosDelTenant });
     // D2 (Andres, 03/12/2026): el saludo de este módulo NO dice «con IA». El dato `identidad: { saludoConIA: false }` es OBLIGATORIO; con `true` (la variante todavía no existe) o sin el dato, el armado falla en voz alta.
-    verificarIdentidad(manifiesto.datosDelTenant, flujo, donde);
+    // Solo con `datosDelTenant` declarado: sin los datos del comercio por el lector común B0, el saludo lo decide el propio negocio (opción apagada = armado de siempre).
+    if (manifiesto.datosDelTenant !== undefined) verificarIdentidad(manifiesto.datosDelTenant, flujo, donde);
     // La RÁFAGA de textos (módulo común, nunca copiado): agrupa los textos seguidos del mismo teléfono para que responda UNA sola ejecución (quita n-1 mensajes por ráfaga de n, nunca agrega). Va DESPUÉS de «Reportar mensaje (entrante)» y de «Puerta del turno».
     // Se injerta sobre el flujo YA armado: la pieza valida por código que «Decidir turno» (el consumidor) lee `textoDelTurno`, y eso solo se ve con el código incluido (en la plantilla es una marca `@@`).
     if (RAFAGA) injertarRafaga(flujo, RAFAGA);
@@ -633,6 +840,30 @@ export function crearArmadorDeVenta(manifiesto) {
     });
   }
 
+  /**
+   * Opción `local`. Arma los JSON LOCALES (`<flujo>.local.json` y `<flujo>.prueba.local.json`) con los datos locales sustituidos. NUNCA toca los versionados y escribe solo
+   * con el sufijo `.local.json` (ignorado por git), con permisos 600 (siempre archivos nuevos: se reemplaza el viejo). Arma y pasa las MISMAS guardias de las DOS variantes ANTES de escribir
+   * ninguna: si una falla, no se escribe nada. Devuelve, por archivo, los nodos y (igual en los dos) los marcadores que quedaron en lo armado.
+   *   opciones: { carpeta (de dónde se lee el proyecto), salida (dónde se escribe; por defecto `carpeta`), datosLocal (ruta), versionados (ruta), tope, origenReceptor }
+   */
+  function construirLocal({ carpeta = CARPETA, salida = carpeta, datosLocal, versionados = ARCHIVO_DE_DATOS, tope, origenReceptor } = {}) {
+    const datos = cargarDatosLocal(datosLocal, versionados);
+    const proyecto = leerProyecto(carpeta, CONFIG, tope ? { tope } : {});
+    const origen = origenReceptor ?? leerReceptorDeOrigen();
+    const armados = proyecto.variantes.map((v) => {
+      const texto = armar(proyecto, datos, v, origen);
+      const variante = v.archivo === FLUJO_PRUEBA ? 'prueba' : 'produccion';
+      const armado = JSON.parse(texto);
+      const propios = [...guardias(variante, armado, { mapaCrm: datos.crm, credencialIngesta: datos.credenciales.ingesta }), ...(variante === 'produccion' ? hallazgosDelReceptor(armado, datos, origen) : [])];
+      if (propios.length) throw new Error(`${v.archivo}: ${propios.join('; ')}`);
+      return { texto, armado, archivo: nombreLocal(v.archivo) };
+    });
+    const pendientes = marcadoresDeLoArmado(armados.map((x) => x.armado), versionados);
+    // Recién aquí, con las dos variantes ya armadas y aprobadas por las guardias, se escribe. Permisos 600: llevan la ruta del receptor, que es una URL de capacidad.
+    for (const x of armados) escribirLocalNuevo(join(salida, x.archivo), x.texto, x.archivo);
+    return armados.map((x) => ({ archivo: x.archivo, nodos: x.armado.nodes.length, pendientes }));
+  }
+
   // ----------------------------------------------------------------- línea de comandos
   /** `--verificar` | `--publicable [--flujo <json>] [--datos <json>]` | sin argumentos (escribe). Termina el proceso con su código de salida. */
   function lineaDeComandos(args = process.argv.slice(2)) {
@@ -652,21 +883,50 @@ export function crearArmadorDeVenta(manifiesto) {
       };
       try {
         const flujoJson = leerJson(opcion('--flujo') || join(CARPETA, FLUJO_PRODUCCION), 'el flujo');
-        const hallazgos = guardiaDePublicacion({ flujo: flujoJson, datos: cargarDatos(opcion('--datos') || ARCHIVO_DE_DATOS) });
+        const rutaDatos = opcion('--datos');
+        // Con la opción `local`, `--datos <archivo>.local.json` lleva los valores locales, y el JSON que se publica pasa además las MISMAS guardias de lo armado: un JSON local editado a mano
+        // (otra URL del verificador, `onError`/`continueOnFail`, un `wabaIdEsperado` como expresión) no pasa. La variante sale de «Entrada de prueba» (solo la de prueba la tiene). La comparación de la entrada
+        // del receptor con su origen necesita los datos con los que se armó (`--datos <archivo>.local.json`) o el flujo versionado con los datos versionados; sin ellos solo corren las guardias.
+        const datosLocales = LOCAL !== null && rutaDatos !== undefined && rutaDatos.endsWith(SUFIJO_LOCAL);
+        const datos = datosLocales ? cargarDatosLocal(rutaDatos) : cargarDatos(rutaDatos || ARCHIVO_DE_DATOS);
+        const hallazgos = guardiaDePublicacion({ flujo: flujoJson, datos });
+        if (LOCAL) {
+          const variante = Array.isArray(flujoJson && flujoJson.nodes) && flujoJson.nodes.some((n) => n && n.name === NODO_PRUEBA) ? 'prueba' : 'produccion';
+          hallazgos.push(...guardias(variante, flujoJson, { mapaCrm: datos.crm, credencialIngesta: datos.credenciales.ingesta, rutaCarritoSustituida: true }));
+          if (variante === 'produccion' && (datosLocales || !opcion('--flujo'))) hallazgos.push(...hallazgosDelReceptor(flujoJson, datos));
+        }
         if (hallazgos.length) {
           console.error(`✗ El flujo de ${nombreComercio} NO se puede publicar todavía:`);
           for (const x of hallazgos) console.error(`  - ${x}`);
           process.exit(1);
         }
-        console.log('✓ Completo, sin marcadores REEMPLAZAR_*, con la plantilla del aviso APPROVED y el umbral de envío gratis declarado: se puede publicar (con el «sí» de Andres por acción).');
+        console.log(`✓ Completo, sin marcadores REEMPLAZAR_*, con la plantilla del aviso APPROVED y ${PUBLICACION.leyendaDeclarado || 'el umbral de envío gratis'} declarado: se puede publicar (con el «sí» de Andres por acción).`);
         process.exit(0);
       } catch (e) {
         console.error(e instanceof SyntaxError ? '✗ JSON inválido' : `✗ ${e instanceof Error ? e.message : String(e)}`);
         process.exit(1);
       }
     }
+    if (LOCAL && args.includes('--local')) {
+      // --local --datos <archivo>.local.json [--salida <directorio>]: arma los JSON locales (ignorados por git). No imprime ningún valor, solo nodos y marcadores pendientes.
+      const valorDe = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
+      const OPC = ['--datos', '--salida'];
+      const resto = args.filter((a, k) => a !== '--local' && !OPC.includes(a) && !OPC.includes(args[k - 1]));
+      const malo = (n) => args.includes(n) && (!valorDe(n) || valorDe(n).startsWith('--'));
+      if (!args.includes('--datos') || malo('--datos') || malo('--salida') || resto.length) { console.error('✗ uso: construir.mjs --local --datos <archivo>.local.json [--salida <directorio>]'); process.exit(2); }
+      try {
+        const resultado = construirLocal({ datosLocal: valorDe('--datos'), ...(valorDe('--salida') ? { salida: valorDe('--salida') } : {}) });
+        for (const r of resultado) console.log(`✓ ${r.archivo} escrito (${r.nodos} nodos, local: no se versiona)`);
+        const pend = resultado[0].pendientes;
+        console.log(pend.length ? `! Quedan ${pend.length} marcadores sin sustituir en lo armado (${pend.join(', ')}): --publicable los exigirá.` : '✓ Sin marcadores pendientes en lo armado.');
+        process.exit(0);
+      } catch (e) {
+        console.error(`✗ ${e instanceof Error ? e.message : String(e)}`);
+        process.exit(1);
+      }
+    }
     const desconocidos = args.filter((a) => a !== '--verificar');
-    if (desconocidos.length) { console.error(`✗ argumento desconocido: ${desconocidos.join(' ').slice(0, 60)}. Solo existen --verificar y --publicable; sin argumentos escribe los JSON.`); process.exit(2); }
+    if (desconocidos.length) { console.error(`✗ argumento desconocido: ${desconocidos.join(' ').slice(0, 60)}. ${LOCAL ? 'Solo existen --verificar, --publicable y --local --datos <archivo>.local.json [--salida <directorio>]' : 'Solo existen --verificar y --publicable'}; sin argumentos escribe los JSON.`); process.exit(2); }
     const verificar = args.includes('--verificar');
     try {
       let difiere = false;
@@ -683,7 +943,7 @@ export function crearArmadorDeVenta(manifiesto) {
     }
   }
 
-  return { CONFIG, cargarDatos, reemplazarTextos, leerReceptorDeOrigen, hallazgosDelReceptor, anfitrionPermitido, guardias, guardiaDePublicacion, armar, construir, lineaDeComandos };
+  return { CONFIG, cargarDatos, cargarDatosLocal, marcadoresDeLoArmado, reemplazarTextos, leerReceptorDeOrigen, hallazgosDelReceptor, anfitrionPermitido, guardias, guardiaDePublicacion, armar, construir, construirLocal, lineaDeComandos };
 }
 
 /** Quien ejecuta el archivo como programa (no importado): lo usa el construir.mjs de cada negocio. */

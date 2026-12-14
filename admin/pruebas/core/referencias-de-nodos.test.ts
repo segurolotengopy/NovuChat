@@ -68,9 +68,9 @@ describe('referencias de nodos: la función común', () => {
 
   it('los constructores la importan del core y ya no la llevan copiada', () => {
     // Hasta el 29/11/2026: rroca-ruben, rroca-emma y rroca-evy (dados de baja el 23/11). Hoy, los armadores vivos que la importan.
-    // Walisuma, desde la Etapa 1 de su migración, la toma a través del armador común de venta digital: el armador la importa del core y Walisuma usa el armador.
+    // Walisuma (Etapa 1 de su migración) y Casa Bermejo (E1, 14/12/2026) la toman a través del armador común de venta digital: el armador la importa del core y Walisuma usa el armador.
     const leer = (ruta: string): string => readFileSync(join(RAIZ, ruta), 'utf8');
-    expect(problemasDeImportacion(leer('Flujos/clientes/casa-bermejo/construir.mjs'), "from '../../src/core/sin-agente/referencias.mjs'"), 'casa-bermejo').toEqual([]);
+    expect(problemasDeImportacion(leer('Flujos/clientes/casa-bermejo/construir.mjs'), "from '../../src/modulos/venta-digital/construir-venta.mjs'"), 'casa-bermejo').toEqual([]);
     expect(problemasDeImportacion(leer('Flujos/src/modulos/venta-digital/construir-venta.mjs'), "from '../../core/sin-agente/referencias.mjs'"), 'armador de venta').toEqual([]);
     expect(problemasDeImportacion(leer('Flujos/clientes/walisuma/construir.mjs'), "from '../../src/modulos/venta-digital/construir-venta.mjs'"), 'walisuma').toEqual([]);
     const nucleo = readFileSync(join(RAIZ, 'Flujos/src/core/sin-agente/referencias.mjs'), 'utf8');
