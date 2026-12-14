@@ -188,7 +188,7 @@ function derivar(c) {
   const rubrosTexto = c.rubros.length
     ? c.rubros.map((r, i) => (i + 1) + '. ' + r.nombre +
         (r.solucion ? ' - solución: ' + r.solucion : '')).join('\n')
-    : '(no hay rubros cargados: pregúntale a qué se dedica su negocio, sin lista)';
+    : '(rubros por cargar: pregúntale a qué se dedica su negocio, sin lista)';
   const planesTexto = c.planes.length
     ? c.planes.map((p) => p.nombre + ' (USD ' + monto(p.precioUsd) + SUFIJO[p.periodo] + ')' +
         (p.incluye ? ': ' + p.incluye : '')).join('\n')

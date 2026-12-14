@@ -17,9 +17,9 @@ const NUEVA = leer('Flujos/src/core/texto/negativa-sin-respaldo.js').trimEnd();
 const VIEJA = leer('admin/pruebas/fixtures/negativa-sin-respaldo.main-2026-12-10.js').trimEnd();
 // Huellas en grupos de 8 con guiones (como migracion.md): el saneo del repositorio público rechaza 10 o más dígitos seguidos.
 const HUELLAS_DE_MAIN: Record<string, string> = {
-  // 11/12/2026: actualizadas por el PR de B3 bloque 1 (siete textos de core en positivo), que fusiona segundo.
-  'casa-bermejo.json': '4c0426dd-d0ac9987-08d04818-b323a248-5fd2fcea-9e9aaaaf-8f63b532-7d3a7ce9'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': 'b0a98321-5ea8980b-dccf94c1-811a5321-ca5ed191-c99d64b6-75602606-3742dd74'.replace(/-/g, ''),
+  // 14/12/2026: actualizadas por B3 bloque 2 (textos de instrucción al modelo de core en positivo; «Preparar imagen» y la configuración común).
+  'casa-bermejo.json': '50d57826-007025e9-cbb006f6-64ef7593-5db2976d-e65f0741-8941b745-f8a047f8'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': 'b6ad0dcf-7859a4d5-cb7c680b-0977ff63-eba96c77-34236eb7-1edfc4dc-67b27ce1'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

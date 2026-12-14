@@ -141,8 +141,8 @@ const diasProximos = (() => {
   // caracteres por turno; la barrera esta en `Comprobar reserva`, que deshace
   // una cita en el pasado. Esto solo hace que casi nunca tenga que actuar.
   const anio = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz', year: 'numeric' }).format(hoy);
-  return '\nQué día es cada fecha (año ' + anio + ', no lo calcules): ' + lista.join(' · ')
-    + '. Si te dan un día y un número que no coinciden, pregunta cuál quieren.';
+  return '\nQué día es cada fecha (año ' + anio + '; toma el día de esta lista): ' + lista.join(' · ')
+    + '. Si el día y el número que te dan difieren, pregunta cuál quieren.';
 })();
 
 // EL NOMBRE DEL ASISTENTE lo elige cada empresa en la consola y vale para todos

@@ -17,9 +17,9 @@ const NUEVA = leer('Flujos/src/core/texto/negativa-sin-respaldo.js').trimEnd();
 const VIEJA = leer('admin/pruebas/fixtures/negativa-sin-respaldo.main-2026-12-10.js').trimEnd();
 // Huellas de main tras el PR 1278 (cobroAbierto), en grupos de 8 con guiones: el saneo del repositorio público rechaza 10 o más dígitos seguidos.
 const HUELLAS_DE_MAIN: Record<string, string> = {
-  // 11/12/2026: actualizadas por el PR de B3 bloque 1 (siete textos de core en positivo), que fusiona segundo.
-  'walisuma.json': '16d587a6-04bb9074-f6b5654d-9938d3fa-12edb3d9-75facea5-3f5f4cab-da390e80'.replace(/-/g, ''),
-  'walisuma.prueba.json': 'd3e7fc65-20befa1e-8ba9c88b-6b39ff4e-14c180ef-cbe8bc99-5a4a02d5-7e31b4b6'.replace(/-/g, ''),
+  // 14/12/2026: actualizadas por B3 bloque 2 (textos de instrucción al modelo de core en positivo; «Preparar imagen» y la configuración común).
+  'walisuma.json': '83ce62a8-74a41bef-b849740c-1bbeae17-71bffaa8-52278f7b-fd3b81a2-8b601bbd'.replace(/-/g, ''),
+  'walisuma.prueba.json': 'a3f424b7-baebb6cb-436b2281-8adb44ac-0dd6b7ea-15499956-bd0acbef-ccad0358'.replace(/-/g, ''),
 };
 
 describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
