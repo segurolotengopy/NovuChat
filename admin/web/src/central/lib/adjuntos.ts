@@ -22,7 +22,7 @@ import { httpsCallable, type Functions } from 'firebase/functions';
 import { personaPuedeEnviarMediosDeFicha } from '../../../../functions/src/core/conversacion/turno';
 import {
   TEXTO_INCIERTO, codigoDeError, detallesDeError, esClaveValida, interpretarEnvio, nuevaClave, puedeIntervenirDeFicha,
-  resultadoDesconocido, textoTope, type EstadoVentanaEnvio, type ResultadoEnvio,
+  resultadoDesconocido, segundosDe, esperaDeEnvio, textoEsperaDeEnvio, textoTope, type EstadoVentanaEnvio, type ResultadoEnvio,
 } from './turno';
 import { TOPE_ORIGINAL, type ImagenDecodificada } from './decodificarImagen';
 
@@ -270,9 +270,7 @@ export function textoErrorAdjunto(codigo: string, detalles: Record<string, unkno
       return 'No se envió: el envío de archivos no está activo para su negocio, o su usuario no tiene permiso para intervenir en esta conversación.';
     case 'failed-precondition': {
       if (detalles['motivo'] === 'espera') {
-        const n = detalles['esperaSegundos'];
-        const seg = typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 3600 ? n : null;
-        return `Espere${seg === null ? ' unos segundos' : ` ${seg} ${seg === 1 ? 'segundo' : 'segundos'}`}: el asistente puede estar respondiendo. Después vuelva a pulsar «Enviar archivo».`;
+        return textoEsperaDeEnvio(segundosDe(detalles['esperaSegundos']));   // el mismo texto en positivo que el envío de texto
       }
       return 'No se envió: usted ya no tiene esta conversación, la ventana de 24 h de WhatsApp se cerró, este número todavía no admite archivos, o esa clave de envío ya se usó con otro archivo. Revise el estado de arriba.';
     }
@@ -334,7 +332,7 @@ export function capaAdjuntoReal(funciones: Functions): CapaAdjunto {
 
 export type SalidaEnvioAdjunto =
   | { tipo: ResultadoEnvio }
-  | { tipo: 'error'; codigo: string; texto: string; desconocido: boolean };
+  | { tipo: 'error'; codigo: string; texto: string; desconocido: boolean; esperaSegundos?: number };
 
 export interface ResultadoDeEnvioDeAdjunto {
   salida: SalidaEnvioAdjunto;
@@ -368,8 +366,10 @@ export async function ejecutarEnvioDeAdjunto(
   } catch (err) {
     const codigo = codigoDeError(err);
     const desconocido = resultadoDesconocido(codigo);
+    const detalles = detallesDeError(err);
+    const espera = esperaDeEnvio(codigo, detalles);
     return {
-      salida: { tipo: 'error', codigo, texto: textoErrorAdjunto(codigo, detallesDeError(err)), desconocido },
+      salida: { tipo: 'error', codigo, texto: textoErrorAdjunto(codigo, detalles), desconocido, ...(espera !== null ? { esperaSegundos: espera } : {}) },
       borrador: desconocido ? b : null, clave: b.clave,
     };
   }

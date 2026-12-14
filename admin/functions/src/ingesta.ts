@@ -27,6 +27,7 @@ import { validarRafaga, leerRafaga, tomarCupoDeRafaga } from './core/conversacio
 // campos en los MISMOS create/set de la transacción: cero lecturas ni escrituras
 // nuevas y cero mensajes. Los escribe el Core para todos los comercios, inertes.
 import { decidirPausa, persistirVencimientoDeIngesta, conPausa, estaBloqueada, camposDeRenovacion } from './core/conversacion/pausa.js';
+import { BLOQUEO_DE_CARRERA_MS } from './core/conversacion/salidaPersona.js';
 import { camposDeConversacionPorMensaje, camposDeMensajeIndexado } from './core/conversacion/derivados.js';
 import {
   HORAS_VENTANA_ATENCION, RESPUESTAS_POR_CONVERSACION, avisoDeTransicion,
@@ -1217,8 +1218,22 @@ export const ingesta = onRequest(
           ...camposDeConversacionPorMensaje(mensaje, reloj),
           ...(mensaje.direccion === 'entrante' && /^[0-9]{6,25}$/.test(ruta.phoneNumberId) ? { phoneNumberId: ruta.phoneNumberId } : {}),
         };
-        return mensaje.nombreContacto && !('nombrePalabras' in campos)
+        const conNombre: Record<string, unknown> = mensaje.nombreContacto && !('nombrePalabras' in campos)
           ? { ...campos, nombrePalabras: FieldValue.delete() } : campos;
+        // «ESTE ENTRANTE FUE CALLADO» (14/12/2026, `pausa.ts`): con pausa por persona, el instante de este entrante
+        // queda también en `ultimoEntrantePausadoEn`; `enviarComoPersona` salta su bloqueo de 45 s solo si coincide
+        // con `ultimoEntranteEn`. La marca se escribe solo si, además, el entrante ANTERIOR no deja una respuesta del
+        // asistente en vuelo: (a) no había entrante previo, (b) el previo también fue callado (su marca era igual a su
+        // `ultimoEntranteEn`) o (c) pasaron al menos 45 s (`BLOQUEO_DE_CARRERA_MS`) desde el previo. Si no, se borra: el
+        // asistente puede estar contestando el primero (A sin pausa, se toma, B se calla) y el bloqueo debe seguir.
+        // Todo sale del documento que la transacción ya leyó: 0 lecturas, 0 escrituras y 0 mensajes de más.
+        const instante = conNombre['ultimoEntranteEn'];
+        if (mensaje.direccion !== 'entrante' || instante === undefined) return conNombre;
+        const previoCallado = conversacion.get('ultimoEntrantePausadoEn');
+        const sinRespuestaEnVuelo = previoMs === undefined
+          || (previoCallado instanceof Timestamp && previoCallado.toMillis() === previoMs)
+          || (instante instanceof Timestamp && instante.toMillis() - previoMs >= BLOQUEO_DE_CARRERA_MS);
+        return { ...conNombre, ultimoEntrantePausadoEn: pausadaPorPersona && sinRespuestaEnVuelo ? instante : FieldValue.delete() };
       };
 
       const escribirMensaje = () => tx.create(refConversacion.collection('mensajes').doc(), {
