@@ -64,11 +64,11 @@ const CAMPOS: Record<string, { titulo: string; campos: Campo[]; nota?: string }>
     // QR» porque sin QR propio no hay seña que cobrar; los dos números los
     // valida la regla `configAgendamientoValida()` con los mismos topes.
     titulo: 'Seña para reservar',
-    nota: 'Cuando la seña está activa, el asistente manda tu QR con el resumen '
-      + 'de la cita y retiene el horario los minutos que digas acá, a la espera '
+    nota: 'Cuando la seña está activa, el asistente manda su QR con el resumen '
+      + 'de la cita y retiene el horario los minutos que indique acá, a la espera '
       + 'del comprobante. El comprobante lo coteja el servidor: revisa que el '
       + 'monto, la cuenta y la hora coincidan. La verificación del dinero la '
-      + 'haces tú en tu banco; el asistente nunca le dice al cliente que el '
+      + 'hace usted en su banco; el asistente nunca le dice al cliente que el '
       + 'pago entró.',
     campos: [
       { clave: 'senaImporte', etiqueta: 'Importe de la seña', tipo: 'montoEntero',
@@ -180,11 +180,11 @@ export function ConfiguracionVertical({ tenantId, vertical }: { tenantId: string
       {chocaConElQr && (
         <div role="alert" className="ayuda aviso-datos">
           <p>
-            <strong>Tu QR cobra siempre {montoDelQr} y la seña dice {importeSena}.</strong>{' '}
-            El banco le va a cobrar a tu cliente {montoDelQr}, así que el comprobante
+            <strong>Su QR cobra siempre {montoDelQr} y la seña dice {importeSena}.</strong>{' '}
+            El banco le va a cobrar a su cliente {montoDelQr}, así que el comprobante
             nunca va a coincidir con la seña y cada reserva va a terminar con una
-            persona revisándola. Pon la seña en {montoDelQr}, o genera en tu banco
-            un QR de monto abierto y vuelve a cargarlo.
+            persona revisándola. Ponga la seña en {montoDelQr}, o genere en su banco
+            un QR de monto abierto y vuelva a cargarlo.
           </p>
         </div>
       )}

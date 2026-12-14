@@ -463,8 +463,8 @@ export function TableroComercio({ tenantId, esAdmin }: { tenantId: string; esAdm
           <>
             <p className="situacion neutro">Sin horario fijo</p>
             <p className="text-muted">
-              No cargaste un horario de atención, así que el asistente responde
-              sin mencionar horarios. Si tienes uno, cárgalo en Configuración.
+              No cargó un horario de atención, así que el asistente responde
+              sin mencionar horarios. Si tiene uno, cárguelo en Configuración.
             </p>
           </>
         ) : (
@@ -473,7 +473,7 @@ export function TableroComercio({ tenantId, esAdmin }: { tenantId: string; esAdm
               {cerrado ? 'Hoy cerrado' : `Hoy abierto ${datos.horarioHoy}`}
             </p>
             <p className="text-muted">
-              Fuera de horario el asistente sigue respondiendo y avisa cuándo abres.
+              Fuera de horario el asistente sigue respondiendo y avisa cuándo abre.
             </p>
           </>
         )}
@@ -537,11 +537,11 @@ export function Tablero() {
   const ids = cuentasDe(permisos);
   if (ids.length === 0) {
     return (
-      <SinSalida titulo="Tu cuenta todavía no está asociada a ningún negocio">
+      <SinSalida titulo="Su cuenta todavía no está asociada a ningún negocio">
         <p>
           Es normal si recién la crearon: alguien de NovuChat tiene que vincularla
-          a tu negocio. Si ya te la vincularon, sal y vuelve a entrar para que se
-          actualicen tus permisos.
+          a su negocio. Si ya se la vincularon, salga y vuelva a entrar para que se
+          actualicen sus permisos.
         </p>
       </SinSalida>
     );
@@ -551,7 +551,7 @@ export function Tablero() {
   if (ids.length > 1) return <SelectorDeCuenta />;
   return (
     <section>
-      <h2>Tu negocio</h2>
+      <h2>Su negocio</h2>
       <TableroComercio tenantId={ids[0]!} esAdmin={permisos.tenants[ids[0]!] === 'admin'} />
     </section>
   );

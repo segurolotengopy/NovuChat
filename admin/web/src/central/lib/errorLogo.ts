@@ -27,20 +27,20 @@ export class ErrorDeImagen extends Error {
 }
 
 const TEXTO_POR_CAUSA: Record<CausaDeImagen, string> = {
-  ilegible: 'No pudimos leer ese archivo como imagen. Sube un PNG, JPG o WebP '
+  ilegible: 'No pudimos leer ese archivo como imagen. Suba un PNG, JPG o WebP '
     + '(no un PDF ni una captura de otro formato). Si es de WhatsApp o de un '
-    + 'PDF, guárdalo primero como imagen.',
-  pesada: 'Esa imagen es demasiado pesada. Prueba con una más pequeña o más simple.',
+    + 'PDF, guárdelo primero como imagen.',
+  pesada: 'Esa imagen es demasiado pesada. Pruebe con una más pequeña o más simple.',
   'sin-lienzo': 'El navegador no pudo procesar la imagen.',
 };
 
 export const TEXTO_SIN_PERMISO = 'No se pudo guardar el logo: solo lo cambia quien administra el '
   + 'negocio, y el negocio tiene que estar activo y con el catálogo web habilitado. '
-  + 'Si es tu caso y sigue igual, avísanos.';
-export const TEXTO_SIN_CONEXION = 'No hay conexión con el servidor. Revisa tu internet e intenta de nuevo.';
-export const TEXTO_SESION_VENCIDA = 'Tu sesión venció. Entra de nuevo e intenta otra vez.';
-export const TEXTO_TAMANO_RECHAZADO = 'El servidor rechazó el tamaño del logo. Prueba con una imagen más simple.';
-export const TEXTO_GENERICO = 'No se pudo guardar el logo. Intenta de nuevo; si sigue igual, avísanos.';
+  + 'Si es su caso y sigue igual, avísenos.';
+export const TEXTO_SIN_CONEXION = 'No hay conexión con el servidor. Revise su internet e intente de nuevo.';
+export const TEXTO_SESION_VENCIDA = 'Su sesión venció. Entre de nuevo e intente otra vez.';
+export const TEXTO_TAMANO_RECHAZADO = 'El servidor rechazó el tamaño del logo. Pruebe con una imagen más simple.';
+export const TEXTO_GENERICO = 'No se pudo guardar el logo. Intente de nuevo; si sigue igual, avísenos.';
 
 /** `error.code` si lo hay, sin el prefijo `firestore/` que a veces trae el SDK. */
 function codigoDe(error: unknown): string {

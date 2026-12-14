@@ -45,8 +45,8 @@ export function Proteger({
 const SinPermiso = () => (
   <SinSalida titulo="Sin permiso">
     <p>
-      Tu cuenta no tiene acceso a esta sección. Consulta con el administrador
-      del negocio, o prueba con la cuenta que te asignaron.
+      Su cuenta no tiene acceso a esta sección. Consulte con el administrador
+      del negocio, o pruebe con la cuenta que le asignaron.
     </p>
   </SinSalida>
 );

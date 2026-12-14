@@ -109,8 +109,8 @@ export const AVISO_TOMAR =
  * se explica por qué no ve «Tomar» ni el cuadro para escribir.
  */
 export const AVISO_PROPIETARIO =
-  'Estás viendo este negocio como propietario de NovuChat (solo lectura). '
-  + 'Para tomar o responder conversaciones, sal y entra con tu cuenta de administrador del negocio (correo y contraseña).';
+  'Está viendo este negocio como propietario de NovuChat (solo lectura). '
+  + 'Para tomar o responder conversaciones, salga y entre con su cuenta de administrador del negocio (correo y contraseña).';
 
 /**
  * ¿Se muestra el aviso? Solo al propietario efectivo (`Permisos.propietario` ya exige sesión de Google). Un admin u oper

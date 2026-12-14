@@ -278,7 +278,7 @@ export function validarFilas(
     }
     if (precio === 0) {
       advertencias.push('precio cero: el asistente lo va a ofrecer como GRATIS. '
-        + 'Si querías «a consultar», deja la celda vacía');
+        + 'Si quería «a consultar», deje la celda vacía');
     }
 
     let duracionMin = 30;
@@ -317,7 +317,7 @@ export function validarFilas(
     if (cantidadCruda !== '') {
       const leida = leerPrecio(cantidadCruda);
       if (leida === null) {
-        problemas.push('la cantidad no es un número (déjala vacía si no llevas stock)');
+        problemas.push('la cantidad no es un número (déjela vacía si no lleva stock)');
       } else if (leida < 0) {
         problemas.push('la cantidad no puede ser negativa');
       } else {
@@ -326,7 +326,7 @@ export function validarFilas(
           // No es un problema —un comercio puede querer marcar algo agotado—
           // pero sí algo que conviene que vea antes de subirlo.
           advertencias.push('cantidad cero: el asistente lo va a dar por AGOTADO. '
-            + 'Si no llevas stock de este ítem, deja la celda vacía');
+            + 'Si no lleva stock de este ítem, deje la celda vacía');
         }
       }
     }

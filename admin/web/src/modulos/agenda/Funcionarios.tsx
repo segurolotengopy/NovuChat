@@ -171,7 +171,7 @@ export function Funcionarios() {
     <section>
       <h2>Agenda</h2>
       <p className="ayuda">
-        Quién atiende qué, y con qué agenda. <strong>Si tu negocio es una sola
+        Quién atiende qué, y con qué agenda. <strong>Si su negocio es una sola
         persona no hace falta cargar a nadie</strong>: se usa el calendario del
         negocio y todo funciona igual. Cargar a las personas sirve cuando
         atienden varias, para que una cita de una no bloquee la de otra.

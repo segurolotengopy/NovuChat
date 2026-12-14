@@ -25,11 +25,11 @@ export function AvisoConsumo({ aviso, cuenta }: {
   return (
     <p className="ayuda aviso-datos aviso-consumo" role="status">
       <strong>
-        Llegaste al {aviso.porcentaje} % de las conversaciones de tu plan
+        Llegó al {aviso.porcentaje} % de las conversaciones de su plan
         ({aviso.conversaciones.toLocaleString('es-BO')} de {aviso.limite.toLocaleString('es-BO')}).
       </strong>{' '}
       {bolsa
-        ? <>Si lo pasas, puedes sumar una bolsa de {bolsa.unidades} conversaciones por
+        ? <>Si lo pasa, puede sumar una bolsa de {bolsa.unidades} conversaciones por
           USD {bolsa.precioUsd}, que no vence.</>
         : null}
     </p>

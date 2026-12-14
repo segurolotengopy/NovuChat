@@ -113,11 +113,11 @@ export function Campanas() {
     try {
       await escribir(nueva);
       setEdicion(VACIA(hoy)); setOriginal(null);
-      setEstado('Guardada. La revisamos antes de aplicarla: en unos segundos ves el resultado en la lista.');
+      setEstado('Guardada. La revisamos antes de aplicarla: en unos segundos verá el resultado en la lista.');
     } catch {
       setEstado(lleno
-        ? 'Tu plan no admite más campañas.'
-        : 'El servidor rechazó la campaña. Revisa el texto y las fechas.');
+        ? 'Su plan no admite más campañas.'
+        : 'El servidor rechazó la campaña. Revise el texto y las fechas.');
     } finally { setGuardando(false); }
   };
 
@@ -134,16 +134,16 @@ export function Campanas() {
     <section>
       <h2>Campañas</h2>
       <p className="ayuda">
-        Cuando creas un anuncio de Meta que lleva a WhatsApp, eliges el mensaje que le queda
-        escrito a la persona. <strong>Pega aquí ese mismo texto</strong>, con las fechas de la
+        Cuando crea un anuncio de Meta que lleva a WhatsApp, elige el mensaje que le queda
+        escrito a la persona. <strong>Pegue aquí ese mismo texto</strong>, con las fechas de la
         campaña. Cuando alguien llegue con ese mensaje, el asistente no le muestra el menú: le
         responde directo a lo que vino a buscar.
       </p>
       <p className="ayuda">
         No importan las mayúsculas, las tildes, los signos ni los emojis; una palabra de más o de
-        menos, sí. Si el texto es igual a una opción de tu menú, la persona entra directo a esa
+        menos, sí. Si el texto es igual a una opción de su menú, la persona entra directo a esa
         opción. Antes de aplicarla revisamos que las fechas tengan sentido y que el texto sea de lo
-        que tu negocio ofrece.
+        que su negocio ofrece.
       </p>
 
       <div className={`uso-plan${lista.length > limite ? ' uso-plan-lleno' : ''}`}>
@@ -152,18 +152,18 @@ export function Campanas() {
           {nombreDePlan(plan) && <> (plan {nombreDePlan(plan)})</>}
         </p>
         {limite === 0 && (
-          <p className="ayuda"><strong>Tu plan no incluye campañas.</strong>
+          <p className="ayuda"><strong>Su plan no incluye campañas.</strong>
             {siguiente && <> El plan {siguiente.nombre} admite hasta {siguiente.campanas} a la vez.</>}</p>
         )}
         {limite > 0 && lista.length >= limite && (
-          <p className="ayuda"><strong>Llegaste al tope de tu plan.</strong> Puedes editar o eliminar las
-            que tienes.{siguiente && <> El plan {siguiente.nombre} admite hasta {siguiente.campanas}.</>}</p>
+          <p className="ayuda"><strong>Llegó al tope de su plan.</strong> Puede editar o eliminar las
+            que tiene.{siguiente && <> El plan {siguiente.nombre} admite hasta {siguiente.campanas}.</>}</p>
         )}
         {lista.length > limite && limite > 0 && (
-          <p className="ayuda">Tienes más campañas cargadas de las que admite tu plan: las que sobran no se aplican.</p>
+          <p className="ayuda">Tiene más campañas cargadas de las que admite su plan: las que sobran no se aplican.</p>
         )}
         {siguiente && (limite === 0 || lista.length >= limite) && (
-          <p className="ayuda">Para cambiar de plan, escríbenos desde{' '}
+          <p className="ayuda">Para cambiar de plan, escríbanos desde{' '}
             <Link to={`/negocio/${encodeURIComponent(tenantId)}/reclamos`}>Reclamos</Link> con la
             categoría <em>Facturación</em>.</p>
         )}
@@ -262,7 +262,7 @@ export function Campanas() {
             <p className="ayuda">
               <TextoSeguro valor={productoElegido.nombre} maxLargo={100} />
               {productoElegido.precio !== null ? `: ${productoElegido.precio} ${productoElegido.moneda}` : ': precio a consultar'}.
-              {' '}Se toma del catálogo; para cambiarlo, edítalo en Catálogo.
+              {' '}Se toma del catálogo; para cambiarlo, edítelo en Catálogo.
             </p>
           )}
           <label>
@@ -285,7 +285,7 @@ export function Campanas() {
             <legend>Ad ID de Meta (opcional, hasta {MAX_ADIDS})</legend>
             <p className="ayuda">
               Es el número de identificación del anuncio en Meta Ads Manager. Con él reconocemos que la
-              persona vino de este anuncio aunque escriba otra cosa. Cópialo tal cual, solo números. Un
+              persona vino de este anuncio aunque escriba otra cosa. Cópielo tal cual, solo números. Un
               mismo Ad ID no puede estar en dos campañas.
             </p>
             {(edicion.adIds ?? []).map((a, i) => (
