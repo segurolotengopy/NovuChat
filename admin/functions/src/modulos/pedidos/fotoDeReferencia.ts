@@ -33,10 +33,12 @@
  *
  * RESPALDO (09/12/2026). Cada llamada al modelo lleva una llamada de respaldo igual: sale en paralelo si la primera no
  * respondió a los 5 s (etapa 1) o 4 s (etapa 2), o en el acto si la primera falló; vale la primera que responda. Plazo
- * total 15 s + 11 s. El cupo sigue siendo uno por foto.
+ * total: 18 s para la etapa 1 y lo que quede hasta 27 s para la etapa 2. Una respuesta no firme de la etapa 2 se consulta
+ * una segunda vez si queda tiempo (13/12/2026). El cupo sigue siendo uno por foto.
  *
  * REGISTRO. Un `logger.info` por petición que llega al cupo o más allá: tenant, desenlace, etapa, cantidad de
- * candidatas, duración `ms` y `respaldos` (0 a 2). NO REGISTRA teléfono, bytes, id del mensaje ni la salida del modelo. Sin documento o sin referencias,
+ * candidatas, duración `ms`, `respaldos` (0 a 3), `segundas` (0 o 1) y, si hubo etapa 2, la CLASE de su respuesta
+ * (`eleccion`: si, no, dudosa o invalida; nunca su texto). NO REGISTRA teléfono, bytes, id del mensaje ni la salida del modelo. Sin documento o sin referencias,
  * no llama al modelo. Las imágenes de referencia viven en Storage, cerrado a todo cliente.
  */
 import { onRequest } from 'firebase-functions/v2/https';
@@ -176,6 +178,29 @@ export function leerConfirmacion(crudo: unknown, k: number): number | null {
   return r;
 }
 
+/**
+ * Veredicto de la etapa 2, para decidir si vale la pena una segunda consulta. FIRME es un JSON válido con `seguridad`
+ * «alta» y `referencia` entera de 0 a `k` (0 = ninguna): sí o no con seguridad. Todo lo demás (media, baja, JSON roto,
+ * número fuera de rango) no es firme. `ref` es lo mismo que `leerConfirmacion`.
+ */
+export function veredictoDeEleccion(crudo: unknown, k: number): { ref: number | null; firme: boolean } {
+  const ref = leerConfirmacion(crudo, k);
+  if (ref !== null) return { ref, firme: true };
+  const o = objetoJson(crudo);
+  const r0 = o?.['referencia'];
+  const r = typeof r0 === 'string' && /^[0-9]$/.test(r0) ? Number(r0) : r0;
+  return { ref: null, firme: o?.['seguridad'] === 'alta' && r === 0 };
+}
+
+/** Clase de la respuesta de la etapa 2 para el registro (nunca el texto del modelo). */
+export function claseDeEleccion(crudo: unknown, k: number): 'si' | 'no' | 'dudosa' | 'invalida' {
+  const o = objetoJson(crudo);
+  if (!o) return 'invalida';
+  const v = veredictoDeEleccion(crudo, k);
+  if (v.ref !== null) return 'si';
+  return v.firme ? 'no' : 'dudosa';
+}
+
 type Desenlace = 'coincide' | 'sin_coincidencia' | 'modelo' | 'imagenes' | 'sin_referencias' | 'tope';
 
 interface Referencia {
@@ -309,11 +334,17 @@ async function llamar(cuerpo: object, plazoMs: number): Promise<string | null> {
  * Plazos por etapa (ms). El servicio del modelo a ratos tarda más de 12 s (cola de latencia; medido el 09/12/2026: 5 de 13
  * fotos cortadas, que al reintentar minutos después se reconocían), mientras que lo normal es de 2 a 3,5 s. Por eso cada
  * etapa lanza una llamada de respaldo igual si la primera no responde a tiempo. Total en el peor caso: 15 + 11 = 26 s,
- * dentro de los 30 s del nodo HTTP del flujo. Solo las pruebas modifican este objeto.
+ * dentro de los 30 s del nodo HTTP del flujo. Ajuste del 13/12/2026 (foto 42 de la batería del 10/12: la etapa 1 pasó los
+ * 15 s con respaldo; en local la misma foto tardó 13 a 14 s en 3 de 4 intentos y 2 s minutos después): la etapa 1 llega
+ * a 18 s y la etapa 2 usa lo que quede hasta `peticionMs` (27 s), con un tope de 11 s. Solo las pruebas modifican esto.
  */
 export const PLAZOS = {
-  etapa1: { totalMs: 15_000, respaldoMs: 5_000 },
+  etapa1: { totalMs: 18_000, respaldoMs: 5_000 },
   etapa2: { totalMs: 11_000, respaldoMs: 4_000 },
+  /** Tope de la petición entera, por debajo de los 30 s del nodo HTTP del flujo. La etapa 2 usa lo que quede. */
+  peticionMs: 27_000,
+  /** Menos que esto no alcanza para una llamada de la etapa 2: no se lanza. */
+  minimoEtapa2Ms: 3_000,
 };
 
 /**
@@ -380,6 +411,8 @@ export const compararFotoDeReferencia = onRequest(
 
     const inicio = Date.now();
     let respaldos = 0;
+    let segundas = 0;
+    let clase: ReturnType<typeof claseDeEleccion> | null = null;
     const telefono = String(peticion.get('X-NovuChat-Telefono') ?? '').trim();
     if (!TELEFONO.test(telefono)) { respuesta.status(400).json({ error: 'telefono' }); return; }
 
@@ -403,6 +436,7 @@ export const compararFotoDeReferencia = onRequest(
     const registrar = (desenlace: Desenlace, etapa: 1 | 2, candidatas: number): void => {
       logger.info('compararFotoDeReferencia', {
         tenant: tenantId, desenlace, etapa, candidatas, ms: Math.round(Date.now() - inicio), respaldos,
+        ...(clase ? { eleccion: clase } : {}), segundas,
       });
     };
     const consultar = async (cuerpo: object, p: { totalMs: number; respaldoMs: number }): Promise<string | null> => {
@@ -462,8 +496,22 @@ export const compararFotoDeReferencia = onRequest(
       registrar('imagenes', 2, 0);
       respuesta.status(200).json({ ok: false, motivo: 'imagenes' }); return;
     }
-    const eleccion = await consultar(armarCuerpoDeConfirmacion(conImagen.map((c) => c.imagen), foto), PLAZOS.etapa2);
+    // Etapa 2 con el tiempo que quede (hasta `peticionMs`). Si el modelo no da un veredicto firme (sí o no con seguridad
+    // «alta»), una segunda consulta igual, si queda tiempo: la foto 121 del 10/12 recibió una respuesta no firme una vez,
+    // y 12 de 12 «alta» en local. Un «no» firme no se repite: no se le da al modelo una segunda oportunidad de decir sí.
+    const cuerpo2 = armarCuerpoDeConfirmacion(conImagen.map((c) => c.imagen), foto);
+    const restante = (): number => PLAZOS.peticionMs - (Date.now() - inicio);
+    const plazo2 = (): { totalMs: number; respaldoMs: number } =>
+      ({ totalMs: Math.min(PLAZOS.etapa2.totalMs, restante()), respaldoMs: PLAZOS.etapa2.respaldoMs });
+    if (restante() < PLAZOS.minimoEtapa2Ms) { registrar('modelo', 2, conImagen.length); respuesta.status(200).json({ ok: false, motivo: 'modelo' }); return; }
+    let eleccion = await consultar(cuerpo2, plazo2());
     if (eleccion === null) { registrar('modelo', 2, conImagen.length); respuesta.status(200).json({ ok: false, motivo: 'modelo' }); return; }
+    clase = claseDeEleccion(eleccion, conImagen.length);
+    if (!veredictoDeEleccion(eleccion, conImagen.length).firme && restante() >= PLAZOS.minimoEtapa2Ms) {
+      const otra = await consultar(cuerpo2, plazo2());
+      segundas = 1;
+      if (otra !== null) { eleccion = otra; clase = claseDeEleccion(otra, conImagen.length); }
+    }
     const k = leerConfirmacion(eleccion, conImagen.length);
     const elegida = k === null ? undefined : conImagen[k - 1]?.ref;
     if (!elegida) {

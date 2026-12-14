@@ -4,7 +4,9 @@
  * Se escribe negando: firma → 401, sin token → 401, 6 MB → 413, PNG declarado JPEG → 415, sin documento
  * no se llama al modelo, el modelo caído da `ok:false`, el tope diario da 429 sin llamar al modelo, y
  * las piezas salen del DOCUMENTO aunque el modelo diga otras.
- * Ajuste del 09/12/2026: la etapa 1 da hasta 3 candidatas y la etapa 2 elige entre ellas. Con un `Almacen` de mentira y `fetch`
+ * Ajuste del 09/12/2026: la etapa 1 da hasta 3 candidatas y la etapa 2 elige entre ellas. Ajuste del 13/12/2026 (fotos 42 y
+ * 121 de la batería real): la etapa 1 llega a 18 s, la etapa 2 usa lo que quede hasta 27 s, y una respuesta NO FIRME de la
+ * etapa 2 se consulta una segunda vez; un «no» firme nunca. Con un `Almacen` de mentira y `fetch`
  * sustituido: no hay red ni Storage.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -294,7 +296,8 @@ describe('compararFotoDeReferencia: dos etapas', () => {
   ])('etapa 2 con %s (una sola candidata): sin coincidencia', async (_n, e2) => {
     modelo('{"candidatas":[1]}', e2);
     expect((await peticion(JPG())).cuerpo).toEqual({ ok: true, ref: null, motivo: 'sin_coincidencia' });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    // Un «no» firme (referencia 0, seguridad alta) se consulta una vez; cualquier otra respuesta, dos (13/12/2026).
+    expect(fetchMock).toHaveBeenCalledTimes(fr.veredictoDeEleccion(e2, 1).firme ? 2 : 3);
   });
   it('la etapa 2 con error del modelo: ok:false', async () => {
     modelo('{"candidatas":[1]}', { ok: false, json: async () => ({}) });
@@ -395,13 +398,13 @@ describe('compararFotoDeReferencia: el registro', () => {
 
   it('un registro por petición, con tenant, desenlace, etapa y candidatas', async () => {
     await peticion(JPG());
-    expect(registros()).toEqual([{ tenant: T, desenlace: 'coincide', etapa: 2, candidatas: 1, ms: expect.any(Number), respaldos: 0 }]);
+    expect(registros()).toEqual([{ tenant: T, desenlace: 'coincide', etapa: 2, candidatas: 1, ms: expect.any(Number), respaldos: 0, eleccion: 'si', segundas: 0 }]);
     expect(Number.isInteger(registros()[0]?.['ms'])).toBe(true);
   });
   it('sin candidatas: sin_coincidencia en la etapa 1', async () => {
     fetchMock.mockResolvedValue(respuestaDelModelo('{"candidatas":[]}'));
     await peticion(JPG());
-    expect(registros()).toEqual([{ tenant: T, desenlace: 'sin_coincidencia', etapa: 1, candidatas: 0, ms: expect.any(Number), respaldos: 0 }]);
+    expect(registros()).toEqual([{ tenant: T, desenlace: 'sin_coincidencia', etapa: 1, candidatas: 0, ms: expect.any(Number), respaldos: 0, segundas: 0 }]);
   });
   it('modelo caído en la etapa 1, tope y sin_referencias tras el cupo', async () => {
     fetchMock.mockResolvedValue({ ok: false, json: async () => ({}) });
@@ -518,10 +521,105 @@ describe('compararFotoDeReferencia: llamada de respaldo', () => {
     const reg = ultimoRegistro();
     expect(Number.isInteger(reg['ms'])).toBe(true);
     expect(reg['ms'] as number).toBeGreaterThanOrEqual(0);
-    expect(Object.keys(reg).sort()).toEqual(['candidatas', 'desenlace', 'etapa', 'ms', 'respaldos', 'tenant']);
+    expect(Object.keys(reg).sort()).toEqual(['candidatas', 'desenlace', 'eleccion', 'etapa', 'ms', 'respaldos', 'segundas', 'tenant']);
     const todo = JSON.stringify(info.mock.calls);
     for (const prohibido of [TEL, gm.claveDeTelefono(TEL), 'wamid.x', JPG(64).toString('base64').slice(0, 20)]) {
       expect(todo).not.toContain(prohibido);
     }
+  });
+});
+
+describe('veredictoDeEleccion y claseDeEleccion: qué es un veredicto firme', () => {
+  it.each([
+    ['{"referencia":2,"seguridad":"alta"}', { ref: 2, firme: true }, 'si'],
+    ['{"referencia":0,"seguridad":"alta"}', { ref: null, firme: true }, 'no'],
+    ['{"referencia":"0","seguridad":"alta"}', { ref: null, firme: true }, 'no'],
+    ['{"referencia":2,"seguridad":"media"}', { ref: null, firme: false }, 'dudosa'],
+    ['{"referencia":0,"seguridad":"baja"}', { ref: null, firme: false }, 'dudosa'],
+    ['{"referencia":7,"seguridad":"alta"}', { ref: null, firme: false }, 'dudosa'],
+    ['{"referencia":-1,"seguridad":"alta"}', { ref: null, firme: false }, 'dudosa'],
+    ['{"seguridad":"alta"}', { ref: null, firme: false }, 'dudosa'],
+    ['no es json', { ref: null, firme: false }, 'invalida'],
+    [null, { ref: null, firme: false }, 'invalida'],
+  ])('%s', (crudo, veredicto, clase) => {
+    expect(fr.veredictoDeEleccion(crudo, 3)).toEqual(veredicto);
+    expect(fr.claseDeEleccion(crudo, 3)).toBe(clase);
+  });
+});
+
+describe('compararFotoDeReferencia: segunda consulta de la etapa 2 y tiempo de la petición', () => {
+  const original = structuredClone(fr.PLAZOS);
+  beforeEach(() => { info.mockClear(); });
+  afterEach(() => { Object.assign(fr.PLAZOS, structuredClone(original)); });
+  const etapaDe = (init: { body: string }) => JSON.parse(init.body).systemInstruction.parts[0].text === fr.PROMPT_DE_CONFIRMACION ? 2 : 1;
+  /** La etapa 1 propone la casilla 2; la etapa 2 responde, en orden, los textos dados (el último se repite). */
+  const conEleccion = (...textos: string[]) => {
+    let n = 0;
+    fetchMock.mockImplementation(async (_u: string, init: { body: string }) => {
+      if (etapaDe(init) === 1) return respuestaDelModelo('{"candidatas":[2]}');
+      const t = textos[Math.min(n, textos.length - 1)]; n++;
+      return respuestaDelModelo(t as string);
+    });
+  };
+  const llamadasDeEtapa2 = () => fetchMock.mock.calls.filter((c: unknown[]) => etapaDe(c[1] as { body: string }) === 2).length;
+  const ultimoRegistro = () => info.mock.calls.at(-1)?.[1] as Record<string, unknown>;
+
+  it('foto 121: una respuesta dudosa y luego «alta»: coincide, con una segunda consulta', async () => {
+    conEleccion('{"referencia":1,"seguridad":"media"}', '{"referencia":1,"seguridad":"alta"}');
+    expect((await peticion(JPG())).cuerpo).toMatchObject({ ok: true, ref: 'tapiz' });
+    expect(llamadasDeEtapa2()).toBe(2);
+    expect(ultimoRegistro()).toMatchObject({ desenlace: 'coincide', segundas: 1, eleccion: 'si' });
+  });
+  it('una respuesta inválida también se consulta otra vez', async () => {
+    conEleccion('{"referencia":', '{"referencia":1,"seguridad":"alta"}');
+    expect((await peticion(JPG())).cuerpo).toMatchObject({ ok: true, ref: 'tapiz' });
+    expect(llamadasDeEtapa2()).toBe(2);
+  });
+  it('un «no» firme NO se vuelve a consultar, aunque la segunda diría que sí', async () => {
+    conEleccion('{"referencia":0,"seguridad":"alta"}', '{"referencia":1,"seguridad":"alta"}');
+    expect((await peticion(JPG())).cuerpo).toEqual({ ok: true, ref: null, motivo: 'sin_coincidencia' });
+    expect(llamadasDeEtapa2()).toBe(1);
+    expect(ultimoRegistro()).toMatchObject({ desenlace: 'sin_coincidencia', segundas: 0, eleccion: 'no' });
+  });
+  it('un «sí» firme no se vuelve a consultar', async () => {
+    conEleccion('{"referencia":1,"seguridad":"alta"}');
+    await peticion(JPG());
+    expect(llamadasDeEtapa2()).toBe(1);
+    expect(ultimoRegistro()).toMatchObject({ segundas: 0, eleccion: 'si' });
+  });
+  it('dos respuestas dudosas: sin coincidencia y nunca más de una segunda consulta', async () => {
+    conEleccion('{"referencia":1,"seguridad":"media"}');
+    expect((await peticion(JPG())).cuerpo).toEqual({ ok: true, ref: null, motivo: 'sin_coincidencia' });
+    expect(llamadasDeEtapa2()).toBe(2);
+    expect(ultimoRegistro()).toMatchObject({ segundas: 1, eleccion: 'dudosa' });
+  });
+  it('el cupo se descuenta UNA vez aunque haya segunda consulta', async () => {
+    conEleccion('{"referencia":1,"seguridad":"media"}', '{"referencia":1,"seguridad":"alta"}');
+    await peticion(JPG());
+    expect((await cupoRef().get()).get('n')).toBe(1);
+  });
+  it('sin tiempo para la etapa 2 no se la lanza: ok:false modelo en la etapa 2', async () => {
+    fr.PLAZOS.peticionMs = 0;
+    conEleccion('{"referencia":1,"seguridad":"alta"}');
+    expect((await peticion(JPG())).cuerpo).toEqual({ ok: false, motivo: 'modelo' });
+    expect(llamadasDeEtapa2()).toBe(0);
+    expect(ultimoRegistro()).toMatchObject({ desenlace: 'modelo', etapa: 2 });
+  });
+  it('sin tiempo para la segunda consulta, una dudosa queda en sin coincidencia', async () => {
+    fr.PLAZOS.minimoEtapa2Ms = 0;
+    let n = 0;
+    fetchMock.mockImplementation(async (_u: string, init: { body: string }) => {
+      if (etapaDe(init) === 1) return respuestaDelModelo('{"candidatas":[2]}');
+      n++;
+      fr.PLAZOS.minimoEtapa2Ms = 1_000_000; // después de la primera consulta ya no alcanza el tiempo
+      return respuestaDelModelo('{"referencia":1,"seguridad":"media"}');
+    });
+    expect((await peticion(JPG())).cuerpo).toEqual({ ok: true, ref: null, motivo: 'sin_coincidencia' });
+    expect(n).toBe(1);
+  });
+  it('los plazos de producción: etapa 1 hasta 18 s y la petición entera bajo los 30 s del nodo', () => {
+    expect(original.etapa1.totalMs).toBe(18_000);
+    expect(original.peticionMs).toBeLessThan(30_000);
+    expect(original.etapa1.totalMs + original.minimoEtapa2Ms).toBeLessThanOrEqual(original.peticionMs);
   });
 });
