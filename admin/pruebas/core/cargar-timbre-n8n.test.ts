@@ -2603,6 +2603,109 @@ describe('cargar-timbre-n8n.sh: --recargar (actualiza el flujo vivo, sin entrega
     });
   });
 
+  describe('--guardar-ejecuciones <hasta> (solo con --recargar): enciende el guardado de ejecuciones por un plazo', () => {
+    // Fecha-hora ISO con zona -04:00 a N horas desde ahora.
+    const enHoras = (h: number) => {
+      const d = new Date(Date.now() + h * 3600_000 - 4 * 3600_000).toISOString().slice(0, 16);
+      return `${d}-04:00`;
+    };
+    const ajustes = () => (flujos()[0].settings as Record<string, unknown>);
+    const GE = (hasta: string) => ['--guardar-ejecuciones', hasta];
+
+    it('con la opción: escribe saveData*Execution=all, conserva el resto de settings, imprime hasta cuándo y cómo apagarlo', () => {
+      prepararCargado();
+      const antes = { ...ajustes() };
+      expect(antes.saveDataSuccessExecution).toBe('none');
+      const hasta = enHoras(72);
+      const r = correr([...RE(), ...GE(hasta), ...APLICAR]);
+      expect(r.codigo).toBe(0);
+      expect(escrituras()).toEqual([`PUT /workflows/${flujos()[0].id}`]);
+      expect(ajustes().saveDataSuccessExecution).toBe('all');
+      expect(ajustes().saveDataErrorExecution).toBe('all');
+      const { saveDataSuccessExecution: _a, saveDataErrorExecution: _b, ...restoAntes } = antes;
+      const { saveDataSuccessExecution: _c, saveDataErrorExecution: _d, ...restoDespues } = ajustes();
+      expect(restoDespues).toEqual(restoAntes);
+      expect(r.salida).toContain(hasta);
+      expect(r.salida).toContain('SIN --guardar-ejecuciones');
+      for (const x of [PATH, CLAVE, API_KEY]) expect(r.salida).not.toContain(x);
+    });
+
+    it('TIMBRE_GUARDAR_EJECUCIONES heredada del entorno NO enciende nada: sin la opción se escribe none', () => {
+      prepararCargado();
+      expect(correr([...RE(), ...GE(enHoras(72)), ...APLICAR]).codigo).toBe(0);
+      expect(ajustes().saveDataSuccessExecution).toBe('all');
+      const r = correr([...RE(), ...APLICAR], { TIMBRE_GUARDAR_EJECUCIONES: '1' });
+      expect(r.codigo).toBe(0);
+      expect(ajustes().saveDataSuccessExecution).toBe('none');
+      expect(ajustes().saveDataErrorExecution).toBe('none');
+    });
+
+    it('seco con la opción: sale 1 (hay algo que hacer) y no escribe', () => {
+      prepararCargado();
+      const r = correr([...RE(), ...GE(enHoras(72))]);
+      expect(r.codigo).toBe(1);
+      expect(escrituras()).toEqual([]);
+    });
+
+    it('«nada que hacer» es correcto en ambos casos: con la opción y el vivo en all; sin la opción y el vivo en none', () => {
+      prepararCargado();
+      const hasta = enHoras(72);
+      expect(correr([...RE(), ...GE(hasta), ...APLICAR]).codigo).toBe(0);
+      rmSync(join(dir, 'llamadas'), { force: true });
+      for (const extra of [[], APLICAR]) {
+        const r = correr([...RE(), ...GE(hasta), ...extra]);
+        expect(r.codigo).toBe(0);
+        expect(r.salida).toContain('nada que hacer');
+      }
+      expect(escrituras()).toEqual([]);
+      // Sin la opción el vivo (all) difiere de 'none': hay que apagar.
+      expect(correr(RE()).codigo).toBe(1);
+    });
+
+    it('sin la opción vuelve a none (así se apaga a las 72 h)', () => {
+      prepararCargado();
+      expect(correr([...RE(), ...GE(enHoras(72)), ...APLICAR]).codigo).toBe(0);
+      rmSync(join(dir, 'llamadas'), { force: true });
+      const r = correr([...RE(), ...APLICAR]);
+      expect(r.codigo).toBe(0);
+      expect(escrituras()).toEqual([`PUT /workflows/${flujos()[0].id}`]);
+      expect(ajustes().saveDataSuccessExecution).toBe('none');
+      expect(ajustes().saveDataErrorExecution).toBe('none');
+    });
+
+    it('sin la opción, una recarga normal escribe none', () => {
+      prepararCargado(); envejecer();
+      expect(correr([...RE(), ...APLICAR]).codigo).toBe(0);
+      expect(ajustes().saveDataSuccessExecution).toBe('none');
+      expect(ajustes().saveDataErrorExecution).toBe('none');
+    });
+
+    const rechaza = (args: string[], texto?: RegExp) => {
+      prepararCargado(); envejecer();
+      const antes = leerTxt(join(dir, 'wfs.json'));
+      for (const extra of [[], APLICAR]) {
+        const r = correr([...args, ...extra]);
+        expect(r.codigo).toBe(2);
+        expect(llamadas()).toEqual([]);
+        expect(leerTxt(join(dir, 'wfs.json'))).toBe(antes);
+        if (texto) expect(r.salida).toMatch(texto);
+      }
+    };
+    it('fecha pasada: rechaza sin tocar n8n', () => rechaza([...RE(), ...GE(enHoras(-1))], /ya pasó/));
+    it('sin zona: rechaza sin tocar n8n', () => rechaza([...RE(), ...GE(enHoras(72).slice(0, 16))], /CON zona/));
+    it('a más de 7 días: rechaza sin tocar n8n', () => rechaza([...RE(), ...GE(enHoras(24 * 7 + 2))], /7 días/));
+    it('fecha imposible: rechaza sin tocar n8n', () => rechaza([...RE(), ...GE('2099-13-45T10:00-04:00')], /no es válida|7 días/));
+    it('texto que no es fecha: rechaza sin tocar n8n', () => rechaza([...RE(), ...GE('mañana')], /CON zona/));
+    it('fuera de --recargar (cargar, --activar): rechaza sin tocar n8n', () => {
+      for (const modo of [[], ['--activar']]) {
+        const r = correr([...A(), ...modo, ...GE(enHoras(72)), ...APLICAR]);
+        expect(r.codigo).toBe(2);
+        expect(r.salida).toContain('solo acompaña a --recargar');
+        expect(llamadas()).toEqual([]);
+      }
+    });
+  });
+
   describe('cerrojos (cada uno sale 2 sin una sola escritura, en seco y con --aplicar)', () => {
     it('C1 no hay flujo vivo', () => {
       const r = correr([...RE(), ...APLICAR]);
