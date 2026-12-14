@@ -459,6 +459,40 @@ describe('el bloqueo de 45 s tras un entrante sin responder', () => {
     expect(await enviar(base())).toMatchObject({ estado: 'pendiente' });
   });
 
+  it('NO se aplica si la ingesta calló ESE entrante: turno tomado segundos antes y `ultimoEntrantePausadoEn` = `ultimoEntranteEn` (14/12/2026)', async () => {
+    const entrante = ts(AHORA - 10_000);
+    await conEntrante(10_000, {
+      turno: { responde: 'persona', tomadoPor: 'u-ana', tomadoEn: ts(AHORA - 10_000 - 5000), actividadPersonaEn: ts(AHORA - 10_000 - 5000) },
+      ultimoEntrantePausadoEn: entrante,
+    });
+    expect(await enviar(base())).toMatchObject({ estado: 'pendiente' });
+  });
+
+  it('NEGATIVA: la marca de un entrante ANTERIOR (distinta de `ultimoEntranteEn`) no salta el bloqueo', async () => {
+    await conEntrante(10_000, {
+      turno: { responde: 'persona', tomadoPor: 'u-ana', tomadoEn: ts(AHORA - 15_000), actividadPersonaEn: ts(AHORA - 15_000) },
+      ultimoEntrantePausadoEn: ts(AHORA - 10_000 - 1),
+    });
+    const e = await rechazo(enviar(base()));
+    expect(e.details).toMatchObject({ motivo: 'espera' });
+    expect(await mensajes()).toHaveLength(0);
+  });
+
+  it('NEGATIVA (B1): A sin pausa, se tomó y B se calló sin marca (la ingesta no la escribe): enviar sigue con motivo espera', async () => {
+    // Estado que deja la ingesta con B pausado cuando A estaba en vuelo: turno tomado antes de B, sin `ultimoEntrantePausadoEn`.
+    await conEntrante(5000, { turno: { responde: 'persona', tomadoPor: 'u-ana', tomadoEn: ts(AHORA - 8000), actividadPersonaEn: ts(AHORA - 8000) } });
+    const e = await rechazo(enviar(base()));
+    expect(e.details).toMatchObject({ motivo: 'espera' });
+    expect(await mensajes()).toHaveLength(0);
+  });
+
+  it('NEGATIVA: sin la marca (entrante no callado: turno tomado DESPUÉS del entrante) sigue bloqueando con motivo espera', async () => {
+    await conEntrante(10_000, {
+      turno: { responde: 'persona', tomadoPor: 'u-ana', tomadoEn: ts(AHORA - 3000), actividadPersonaEn: ts(AHORA - 3000) },
+    });
+    expect((await rechazo(enviar(base()))).details).toMatchObject({ motivo: 'espera' });
+  });
+
   it('el bloqueo SIGUE si tomó hace menos de 60 s antes del entrante, o después de él', async () => {
     await conEntrante(10_000, { turno: { responde: 'persona', tomadoPor: 'u-ana', tomadoEn: ts(AHORA - 10_000 - 59_000), actividadPersonaEn: ts(AHORA - 20_000) } });
     expect((await rechazo(enviar(base()))).code).toBe('failed-precondition');

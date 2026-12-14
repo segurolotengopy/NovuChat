@@ -36,6 +36,10 @@
  *    ANTES del entrante (`turno.tomadoEn < ultimoEntranteEn - 60 s`): la ingesta ya calló al asistente y no
  *    hay carrera. Eso relaja la letra del contrato §9 (que bloqueaba siempre); se decidió en la revisión de
  *    #510. Si el modelo ya respondió y la persona envía dentro de los 45 s con un turno reciente, sigue bloqueando.
+ *    TAMPOCO se aplica si la ingesta dejó constancia de que ESE entrante fue callado por la pausa
+ *    (`ultimoEntrantePausadoEn` igual, al milisegundo, a `ultimoEntranteEn`; 14/12/2026): el turno se tomó
+ *    segundos antes, pero el asistente ya no iba a responder, y pedir espera contradecía «Tomar». Solo la
+ *    ingesta escribe esa marca. Si el asistente NO fue callado, la carrera existe y el bloqueo sigue.
  *  - LA CLAVE ESTÁ ATADA a (conversación, persona, hash del texto): reusarla con otro texto u otra
  *    persona es `failed-precondition`. La atadura a la conversación es la RUTA del documento
  *    (`conversaciones/{id}/mensajes/{clave}`): la misma clave en OTRA conversación crea un mensaje nuevo
@@ -265,7 +269,13 @@ export async function crearMensajeDePersona(
     // ANTES del entrante (más de 60 s antes), la ingesta de ese entrante ya calló al asistente y no hay carrera
     // que cubrir. Si el turno es más reciente, o casi simultáneo, el bloqueo sigue.
     const turnoAnteriorAlEntrante = turno.tomadoEn < ultimoEntrante - MARGEN_TURNO_PREVIO_MS;
-    if (!turnoAnteriorAlEntrante
+    // SEGUNDA EXCEPCIÓN (14/12/2026): la ingesta dejó constancia de que ESTE entrante fue callado por la pausa
+    // (`ultimoEntrantePausadoEn` = `ultimoEntranteEn`, mismos ms, leídos en esta misma transacción). El asistente
+    // no responde a ese mensaje, así que no hay carrera aunque el turno se tomara segundos antes. Solo la escribe
+    // la ingesta (SDK Admin); una marca de un entrante anterior no coincide y el bloqueo sigue.
+    const pausadoMs = milisegundosDeMomento(conv.get('ultimoEntrantePausadoEn'));
+    const entranteCallado = pausadoMs !== null && pausadoMs === ultimoEntrante;
+    if (!turnoAnteriorAlEntrante && !entranteCallado
         && (ultimoDePersona === null || ultimoDePersona < ultimoEntrante) && ahoraMs < ultimoEntrante + BLOQUEO_DE_CARRERA_MS) {
       throw errorDeEnvio('esperar', {
         motivo: 'espera', esperaSegundos: Math.max(1, Math.ceil((ultimoEntrante + BLOQUEO_DE_CARRERA_MS - ahoraMs) / 1000)),

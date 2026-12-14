@@ -550,7 +550,7 @@ export function detallesDeError(e: unknown): Record<string, unknown> {
 }
 
 /** Segundos de espera que manda el servidor: un entero de 1 a 3.600; lo demás no se usa. */
-function segundosDe(v: unknown): number | null {
+export function segundosDe(v: unknown): number | null {
   return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 3600 ? v : null;
 }
 
@@ -596,6 +596,19 @@ export function textoErrorRetomar(codigo: string, detalles: Record<string, unkno
   return 'No se pudo retomar la conversación. Intente de nuevo.';
 }
 
+/**
+ * La espera tras un entrante que el asistente puede estar contestando (14/12/2026). En POSITIVO (sin «no»): dice qué
+ * pasa y cuándo se podrá enviar. La pantalla lo repite cada segundo con los segundos que faltan.
+ */
+export function textoEsperaDeEnvio(segundos: number | null): string {
+  return `El asistente puede estar respondiendo el último mensaje del cliente. Podrá enviar ${segundos === null ? 'en unos segundos' : `en ${segundos} s`}.`;
+}
+
+/** Los segundos de espera de un rechazo `failed-precondition` con `motivo: 'espera'`; `null` si el error es otro. */
+export function esperaDeEnvio(codigo: string, detalles: Record<string, unknown>): number | null {
+  return codigo === 'failed-precondition' && detalles['motivo'] === 'espera' ? (segundosDe(detalles['esperaSegundos']) ?? 1) : null;
+}
+
 /** El texto que ve la persona, según la acción y el código del error. Los códigos y textos son fijos. */
 export function textoErrorTurno(accion: AccionTurno, codigo: string, detalles: Record<string, unknown> = {}, mensaje = '', nombres: ReadonlyMap<string, string> = new Map()): string {
   if (accion === 'retomar') return textoErrorRetomar(codigo, detalles, mensaje);
@@ -610,8 +623,7 @@ export function textoErrorTurno(accion: AccionTurno, codigo: string, detalles: R
       // El bloqueo de 45 s tras un mensaje entrante (contrato §9): el servidor manda `motivo: 'espera'`. Es la única
       // causa de failed-precondition que hoy trae un motivo distinguible; las demás se quedan con el texto general.
       if (accion === 'enviar' && detalles['motivo'] === 'espera') {
-        const n = segundosDe(detalles['esperaSegundos']);
-        return `Espere${n === null ? ' unos segundos' : ` ${n} ${n === 1 ? 'segundo' : 'segundos'}`}: el asistente puede estar respondiendo. Después vuelva a pulsar Enviar.`;
+        return textoEsperaDeEnvio(segundosDe(detalles['esperaSegundos']));
       }
       const otra = typeof detalles['tomadoPor'] === 'string' && detalles['tomadoPor'] !== ''
         ? ` (${etiquetaPersona(detalles['tomadoPor'], null, nombres)})` : '';
@@ -678,7 +690,7 @@ export type SalidaEnvio =
   | { tipo: 'enviado' }
   | { tipo: 'incierto' }
   | { tipo: 'fallido' }
-  | { tipo: 'error'; codigo: string; texto: string; desconocido: boolean };
+  | { tipo: 'error'; codigo: string; texto: string; desconocido: boolean; esperaSegundos?: number };
 
 export interface ResultadoDeEnvio {
   salida: SalidaEnvio;
@@ -706,8 +718,10 @@ export async function ejecutarEnvio(
   } catch (e) {
     const codigo = codigoDeError(e);
     const desconocido = resultadoDesconocido(codigo);
+    const detalles = detallesDeError(e);
+    const espera = esperaDeEnvio(codigo, detalles);
     return {
-      salida: { tipo: 'error', codigo, texto: textoErrorTurno('enviar', codigo, detallesDeError(e)), desconocido },
+      salida: { tipo: 'error', codigo, texto: textoErrorTurno('enviar', codigo, detalles), desconocido, ...(espera !== null ? { esperaSegundos: espera } : {}) },
       borrador: desconocido ? b : null, clave: b.clave,
     };
   }

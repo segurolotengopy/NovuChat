@@ -23,7 +23,16 @@
  * y al devolver la conversación no se reenvía (aceptado).
  * El riesgo residual (una ventana de 5 a 20 s entre que se lee el estado y el modelo contesta,
  * en la que la persona puede tomar la conversación) lo cubre `enviarComoPersona` (H2-3) con un
- * bloqueo de envío tras un entrante sin responder; no se resuelve acá.
+ * bloqueo de envío tras un entrante sin responder; no se resuelve acá. Excepción (14/12/2026): cuando la
+ * ingesta CALLA al asistente por este entrante, deja `ultimoEntrantePausadoEn` = el `ultimoEntranteEn` que
+ * escribe (sin pausa, el campo se borra), en la misma escritura de la conversación (0 lecturas, 0
+ * escrituras y 0 mensajes de más). `enviarComoPersona` no aplica su bloqueo de 45 s si ambos coinciden:
+ * no hay carrera con un asistente que ya fue callado. La marca se escribe solo si el entrante ANTERIOR no deja una
+ * respuesta en vuelo: no había previo, el previo también fue callado, o pasaron 45 s desde él (con A sin pausa, la toma
+ * y B callado, el asistente puede seguir contestando A y el bloqueo debe seguir).
+ * RIESGO RESIDUAL (aceptado): la ingesta confirma la marca, pero n8n corta «Reportar mensaje (entrante)» a los 4 s y
+ * la puerta del flujo usa la atención que `configuracionFlujo` leyó ANTES; si la persona toma la conversación entre esa
+ * lectura y la ingesta, el asistente aún puede contestar ese entrante aunque la marca diga que fue callado.
  *
  * EL VENCIMIENTO SE PERSISTE, SIN LECTURAS EXTRA. Si el turno vigente cae en `inactividad` o
  * `ventana`, la ingesta lo deja escrito como devuelto (`turnoEfectivo`) dentro de la transacción

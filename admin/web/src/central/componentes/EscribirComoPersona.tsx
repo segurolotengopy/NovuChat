@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  TEXTO_ESPERANDO_CLIENTE, TEXTO_INCIERTO, claveDelEnvio, esperandoRespuestaDelCliente, ejecutarEnvio, estadoDelTexto, motivoVentana, textoContador, textoCuentaRegresiva, ventanaDeEnvio,
+  TEXTO_ESPERANDO_CLIENTE, TEXTO_INCIERTO, textoEsperaDeEnvio, claveDelEnvio, esperandoRespuestaDelCliente, ejecutarEnvio, estadoDelTexto, motivoVentana, textoContador, textoCuentaRegresiva, ventanaDeEnvio,
   type Borrador, type CapaTurno,
 } from '../lib/turno';
 
@@ -53,6 +53,8 @@ export function EscribirComoPersona(p: PropsEscribir) {
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [ahora, setAhora] = useState(() => Date.now());
+  // Hasta cuándo el servidor pidió esperar (ms): el botón queda quieto, el texto se conserva y se reactiva solo.
+  const [esperaHasta, setEsperaHasta] = useState<number | null>(null);
   const borrador = useRef<Borrador | null>(guardado?.borrador ?? null);
   const enCurso = useRef(false);
   const vivo = useRef(true);
@@ -60,16 +62,18 @@ export function EscribirComoPersona(p: PropsEscribir) {
 
   // La cuenta regresiva: un tic por segundo, solo mientras haya un dato del que contar.
   useEffect(() => {
-    if (p.ultimoEntranteEn === null) return;
+    if (p.ultimoEntranteEn === null && esperaHasta === null) return;
     const t = setInterval(() => setAhora(Date.now()), 1000);
     return () => clearInterval(t);
-  }, [p.ultimoEntranteEn]);
+  }, [p.ultimoEntranteEn, esperaHasta]);
+  const faltan = esperaHasta === null ? 0 : Math.max(0, Math.ceil((esperaHasta - ahora) / 1000));
+  useEffect(() => { if (esperaHasta !== null && faltan === 0) setEsperaHasta(null); }, [esperaHasta, faltan]);
 
   const ventana = ventanaDeEnvio(p.ultimoEntranteEn, ahora);
   const texto = estadoDelTexto(crudo);
   const esperando = esperandoRespuestaDelCliente(p.retomadoEn ?? null, p.ultimoEntranteEn, ahora);
   const motivo = (esperando ? TEXTO_ESPERANDO_CLIENTE : motivoVentana(ventana)) ?? (p.habilitados ? null : 'El comercio no está activo: no se puede enviar.');
-  const puedeEnviar = !enviando && motivo === null && texto.hayTexto && !texto.excede;
+  const puedeEnviar = !enviando && faltan === 0 && motivo === null && texto.hayTexto && !texto.excede;
   const idAyuda = 'cv-redactor-ayuda';
   const idContador = 'cv-redactor-contador';
   const idError = 'cv-redactor-error';
@@ -92,7 +96,12 @@ export function EscribirComoPersona(p: PropsEscribir) {
       if (hecho.borrador) BORRADORES.set(llave, { crudo, borrador: hecho.borrador }); else BORRADORES.delete(llave);
       if (!vivo.current) return;
       const { salida } = hecho;
-      if (salida.tipo === 'error') {
+      if (salida.tipo === 'error' && salida.esperaSegundos !== undefined) {
+        // La espera no es un error: el contador baja solo y el texto escrito se conserva.
+        const ahoraMs = Date.now();
+        setAhora(ahoraMs);
+        setEsperaHasta(ahoraMs + salida.esperaSegundos * 1000);
+      } else if (salida.tipo === 'error') {
         setError(salida.texto);
       } else if (salida.tipo === 'fallido') {
         setError('El mensaje no se envió. Puede intentarlo de nuevo.');   // el texto queda en el campo
@@ -144,6 +153,7 @@ export function EscribirComoPersona(p: PropsEscribir) {
           </span>
         )}
       </div>
+      {faltan > 0 && <p role="status" className="cv-redactor-aviso" data-testid="espera-envio">{textoEsperaDeEnvio(faltan)}</p>}
       {error && <p id={idError} role="alert" className="cv-error cv-redactor-error">{error}</p>}
       {aviso && !error && <p role="status" className="cv-redactor-aviso">{aviso}</p>}
     </form>
