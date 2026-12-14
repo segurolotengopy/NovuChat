@@ -19,7 +19,7 @@ test.describe('Tablero', () => {
 
   test('muestra las cifras del comercio, lo que el asistente sabe ofrecer y el estado de la cuenta', async ({ page }) => {
     await ingresar(page, USUARIOS.adminFogon);
-    await expect(page.getByRole('heading', { name: 'Tu negocio' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Su negocio' })).toBeVisible();
     await expect(page.getByText('CONVERSACIONES', { exact: false }).first()).toBeVisible();
     await expect(page.getByText('MENSAJES DEL ASISTENTE')).toBeVisible();
     await expect(page.getByText('DERIVACIONES A OPERADOR')).toBeVisible();
@@ -61,13 +61,13 @@ test.describe('Tablero: aviso del 80 %, tope de 1500 eventos y horario (TAB-01)'
   // El aviso lleva el mes de `periodoDe()` (planes.ts), que es UTC a propósito: es el mismo que usa la ingesta al marcarlo. No es el mes boliviano (UTC−4).
   const mesActual = () => new Date().toISOString().slice(0, 7);
   const mesAnterior = () => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7); };
-  const aviso = (page: Page) => page.getByText(/Llegaste al \d+ % de las conversaciones de tu plan/);
+  const aviso = (page: Page) => page.getByText(/Llegó al \d+ % de las conversaciones de su plan/);
   const TODOS = ['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom'];
 
   test('el aviso del 80 % que marcó el servidor sale arriba de todo, con sus números y la bolsa', async ({ page }) => {
     await fijarDoc(`tenants/${FOGON}/cuenta/estado`, { avisoConsumo: { mes: mesActual(), conversaciones: 80, limite: 100 } });
     await ingresar(page, USUARIOS.adminFogon);
-    await expect(aviso(page)).toContainText('80 % de las conversaciones de tu plan (80 de 100)');
+    await expect(aviso(page)).toContainText('80 % de las conversaciones de su plan (80 de 100)');
     await expect(page.getByText(/bolsa de \d+ conversaciones por USD/)).toBeVisible();
   });
 
@@ -117,7 +117,7 @@ test.describe('Tablero: aviso del 80 %, tope de 1500 eventos y horario (TAB-01)'
     await quitarCampo(`tenants/${FOGON}/config/negocio`, 'horarios');
     await ingresar(page, USUARIOS.adminFogon);
     await expect(page.getByText('Sin horario fijo')).toBeVisible();
-    await expect(page.getByText('No cargaste un horario de atención')).toBeVisible();
+    await expect(page.getByText('No cargó un horario de atención')).toBeVisible();
     await expect(page.getByText('Hoy cerrado')).toHaveCount(0);
     await expect(page.getByText(/Hoy abierto/)).toHaveCount(0);
   });

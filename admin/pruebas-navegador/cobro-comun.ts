@@ -141,7 +141,7 @@ export function pruebasDeConfiguracionDeQr(): void {
       await abrirQr(page);
       await llenar(page, qrEnPng(TEXTO_DEL_QR));
       await page.getByRole('button', { name: 'Guardar mi QR' }).click();
-      await expect(page.getByText('Tu sesión no tiene permiso para guardar el QR')).toBeVisible();
+      await expect(page.getByText('Su sesión no tiene permiso para guardar el QR')).toBeVisible();
     });
 
     test('NEGATIVA (aislamiento): el QR de otro comercio no se ve, ni por la dirección directa', async ({ page }) => {
