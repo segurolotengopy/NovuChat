@@ -123,7 +123,8 @@ const NODO_RECEPTOR = 'Entrega del receptor';
 export const NODOS_DEL_RECEPTOR = [NODO_RECEPTOR, 'Verificar firma con el receptor', '¿Firma válida?', 'Aceptar (200)', 'Rechazar (401)', 'Descartar repetidos'];
 const ANFITRION_CONSOLA = 'us-east1-novuchat-demo.cloudfunctions.net';
 /** Los anfitriones de la plataforma de la tienda a los que «Traer catálogo» puede llevar el Bearer del tenant: dominio EXACTO, sin puerto ni comodín. Ampliarlo (la producción de NovuTienda) es un cambio revisado, no un dato que ponga quien publica. */
-export const ANFITRIONES_TIENDA = ['novutienda-sitio-stg.web.app', 'casabermejo-prod.web.app'];
+// El dominio propio de la tienda de producción (NovuTienda, 13/12/2026: mismas rutas /api, mismo Bearer y misma clave de firma) entra con y sin «www»; el .web.app de producción se queda.
+export const ANFITRIONES_TIENDA = ['novutienda-sitio-stg.web.app', 'casabermejo-prod.web.app', 'casasmartbermejo.com', 'www.casasmartbermejo.com'];
 /**
  * La URL del VERIFICADOR INTERNO del receptor de WhatsApp-Modular: una CONSTANTE (no secreta), documentada en `WhatsApp-Modular/docs/25-receptor-de-clientes.md` §B7.
  * Vive en un segundo puerto del receptor que el proxy NO publica: solo la alcanza la red interna de Docker. Es el ÚNICO valor, distinto del marcador, que se acepta para

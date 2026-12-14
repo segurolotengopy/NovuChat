@@ -236,8 +236,13 @@ describe('NEGADO: lo que un dato local no puede traer', () => {
     for (const malo of ['Cre"dencial', 'Cred{{x}}', 'Cred\\x', 'Cred\nx']) rechaza((d) => { (d['credenciales'] as J)['gemini'] = malo; }, /credenciales\.gemini: forma de nombre no válida/);
   });
   it('un host de catálogo fuera de ANFITRIONES_TIENDA, con ruta, con puerto, con credenciales o sin https', () => {
-    for (const url of ['https://otro-host.example.com', 'https://novutienda-sitio-stg.web.app/api/novuchat/v1/catalogo', 'https://novutienda-sitio-stg.web.app:8443', 'https://usuario@novutienda-sitio-stg.web.app', 'http://novutienda-sitio-stg.web.app', 'https://novutienda-sitio-stg.web.app.malo.com']) {
+    for (const url of ['https://otro-host.example.com', 'https://novutienda-sitio-stg.web.app/api/novuchat/v1/catalogo', 'https://novutienda-sitio-stg.web.app:8443', 'https://usuario@novutienda-sitio-stg.web.app', 'http://novutienda-sitio-stg.web.app', 'https://novutienda-sitio-stg.web.app.malo.com', 'https://casasmartbermejo.com/', 'https://casasmartbermejo.com/api', 'https://casasmartbermejo.com.malo.com', 'https://tienda.casasmartbermejo.com', 'http://casasmartbermejo.com']) {
       rechaza((d) => { d['catalogoUrl'] = url; }, /catalogoUrl: forma no válida/);
+    }
+  });
+  it('(contraprueba) el dominio propio de la tienda de producción, con y sin «www», SÍ se acepta como catalogoUrl', () => {
+    for (const url of ['https://casasmartbermejo.com', 'https://www.casasmartbermejo.com', 'https://casabermejo-prod.web.app']) {
+      expect(() => C.cargarDatosLocal(archivoLocal({ ...base(), catalogoUrl: url }))).not.toThrow();
     }
   });
   it('la URL del verificador interno: SOLO la constante exacta (otro host, https, otro puerto, otra ruta, con consulta, con barra final, en mayúsculas o pública, se rechazan)', () => {
