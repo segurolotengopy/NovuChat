@@ -9,26 +9,26 @@ estado `mudado`. Una mudanza **nunca publica**: mueve la carpeta con `git mv` y 
 |---|---|---|---|---|---|---|---|
 | agendamiento-seguimientos.json | . | barrido | ensamblador | M1 M7 | por asignar (Principal) | pendiente | c039d03f-88791851-87075e25-fc074372-5d27322f-3c23c47c-643a7f60-2d6abeb7 |
 | agendamiento-senas-vencidas.json | . | barrido | ensamblador | M1 M7 | por asignar (Principal) | pendiente | 1806d41f-c793a4d9-30686e10-c5517a52-1a6380b3-9fba0385-1bd22676-8f7989d2 |
-| bellido-agendamiento.json | . | congelado | ninguno | M1 M2 M6 | por asignar (Principal) | pendiente | 703074f4-fe260ca3-99265ef5-73e44406-f7c59a9c-81a20a45-ff0c8837-4de6e983 |
-| demo-a-agendamiento.json | clientes/demo-a | demo | ensamblador | ninguno | Rearquitectura | mudado | a848e029-59ba1172-a3a9652d-c1da5e9b-d98a7e79-1bb198eb-35606c3b-9b0c82a6 |
-| ceami-demo.json | clientes/ceami-demo | demo | ensamblador | ninguno (generado desde el lienzo del Demo B, B3a) | por asignar (Principal) | pendiente | 6509d915-62493c60-cdaa5934-608d91c4-8fd8ca5f-6d33119f-d8850f8f-c61e0e6d |
+| bellido-agendamiento.json | . | congelado | ninguno | M1 M2 M6 | por asignar (Principal) | pendiente | b1949958-f3f91a86-fa502ee1-54ecbbdd-edcf1435-5c0eeb89-712e9b4a-ef78bb10 |
+| demo-a-agendamiento.json | clientes/demo-a | demo | ensamblador | ninguno | Rearquitectura | mudado | b838fd2f-85cf9de5-b6d7c52a-0adef6ab-5f4904a9-1a5b1cc5-72a757f2-ac0fa907 |
+| ceami-demo.json | clientes/ceami-demo | demo | ensamblador | ninguno (generado desde el lienzo del Demo B, B3a) | por asignar (Principal) | pendiente | 13698732-b59945eb-e47e5fda-c2d757ed-068f4203-6e6109bb-05d4e7a2-bc8710e5 |
 | demo-a-recordatorios.json | . | demo | ensamblador | M1 | por asignar (Principal) | pendiente | 7d06ea44-1c362f84-bae2afe3-e7a2a521-b2c865cc-a3736245-ae83472d-22988404 |
-| demo-b-venta-cobro.json | clientes/demo-b | demo | ensamblador | ninguno | Rearquitectura | mudado | 3dae0419-e0cb295d-35516352-146355e4-e99f3045-791a3a9d-d0f8f01c-1fe5c2d2 |
+| demo-b-venta-cobro.json | clientes/demo-b | demo | ensamblador | ninguno | Rearquitectura | mudado | 1afe2672-f5ea900d-117cc81c-8884454d-6a08cead-79903f29-5dfeca5d-9b458c1f |
 | error-envio-incierto.json | . | barrido | ensamblador | M1 | por asignar (Principal) | pendiente | 2ff4b291-ed46e596-13a95489-8cccdf57-adc9df5b-079cd030-7eb163fa-0c73fe27 |
-| novuchat-onboarding.json | . | congelado | ensamblador | M1 M6 M7 | por asignar (Principal) | pendiente | 661ff53a-f032d049-e2600d0c-eb9dd0a5-702a38e6-f7b262fb-1e4a00d0-2f3562ac |
+| novuchat-onboarding.json | . | congelado | ensamblador | M1 M6 M7 | por asignar (Principal) | pendiente | 57791ce8-20918af0-7936ad52-d9cf7964-d7445ba0-b51decc9-30005aef-afd2cf91 |
 | salida-de-persona.json | . | barrido | ensamblador | M1 M7 | por asignar (Principal) | pendiente | b4b45eef-f326ed2f-189066a8-bce521b9-4915b95c-6e460b9a-62418d24-0f7ecafc |
 | latido-n8n.json | . | barrido | ninguno | M1 | por asignar (Principal) | pendiente | 2f4160a4-4f1447ee-bf929d0f-1006e97d-8cc2e711-cb09925a-7ba38cb0-4e84282f |
 | vigilancia-numero-demos.json | . | barrido | ensamblador | M1 | por asignar (Principal) | pendiente | 61960cd3-54681464-e3f0231d-d5500e9a-4958ae84-8038d63c-81b5ed09-6f51c6e4 |
 | qtaco-redireccion.qtaco.json | clientes/qtaco-redireccion | vivo | construir.mjs | M4 (excepción declarada) | Rearquitectura | mudado | fc15d011-187bf6ca-061f3cf1-bff34e5e-bc264f32-1386e9c9-a727f0d8-71cae22d |
 | qtaco-redireccion.qtaco-ruta-nueva.json | clientes/qtaco-redireccion | sin publicar | construir.mjs | M4 (excepción declarada) | Rearquitectura | mudado | f3765615-bf165adb-f4a40bf9-dd4a6f3b-e95d6594-45ddfb9d-7aad41ae-9699709a |
-| agenda-minima.v0.json | clientes/agenda-minima | vivo | construir.mjs | ninguno (M4 por variantes declaradas de esqueleto, B4) | Rearquitectura | mudado | 338ece8b-9dbe6456-2a1d5d2e-91096cca-194f3857-cc03f330-6fa265c6-2c1e4dea |
+| agenda-minima.v0.json | clientes/agenda-minima | vivo | construir.mjs | ninguno (M4 por variantes declaradas de esqueleto, B4) | Rearquitectura | mudado | 7f1a1514-8238d870-e130d183-76a1c38e-87b3086f-5aaf3633-dd5bec85-28d796b9 |
 | captacion-minima.novuchat.json | experimental/captacion-minima | congelado | construir.mjs | M1 M4 M5 M6 | por asignar (Principal) | pendiente | 49cfe46a-13789354-94251c7f-0798bc1d-5b2fb93a-7674497c-62e69364-77c04358 |
-| casa-bermejo.json | clientes/casa-bermejo | sin publicar | construir.mjs | M4 M5 (excepción declarada) | por asignar (Principal) | mudado | d84d9458-c57b266a-0fcb9ce2-1a1a89f6-86bec0aa-e5a0663c-38ca1b7e-c50ae256 |
+| casa-bermejo.json | clientes/casa-bermejo | sin publicar | construir.mjs | M4 M5 (excepción declarada) | por asignar (Principal) | mudado | aeb9819d-6a4af14b-cad4339e-ea355ac9-77456471-c0c136f9-0faf0194-16ee4c73 |
 | chat-novuchat.novuchat.json | clientes/novuchat | vivo | construir.mjs | M6 (excepción declarada: medios); M4 por variantes declaradas de esqueleto (B4) | Rearquitectura | mudado | 0614b1b9-0001f7c9-01f43b28-ff0e7ba2-0a43f9df-ee591e89-94ded601-042e456f |
 | recordatorio-bellido.v1.json | experimental/recordatorio-bellido | demo | ninguno | M1 M2 M7 | por asignar (Principal) | pendiente | 64289535-4c20a3b1-19b0ab05-b8f97460-a209e62a-b87b132a-ae0d06ff-3c9bb15a |
 | venta-minima.qtaco-3727.json | clientes/venta-minima | sin publicar | construir.mjs | M6 (excepción declarada: medios); M4 por variantes declaradas de esqueleto (B4) | Rearquitectura | mudado | f622d959-13eac9f5-b431aa0b-9c9cb3c9-3bbc052f-fd73ed17-dbcee35e-be05dcea |
 | venta-minima.qtaco.json | clientes/venta-minima | vivo | construir.mjs | M6 (excepción declarada: medios); M4 por variantes declaradas de esqueleto (B4) | Rearquitectura | mudado | fa4eed86-3fec0125-0ddeb3c8-20b3d0e6-244e324a-124ff0f5-32d81e77-3e84e1cd |
-| walisuma.json | clientes/walisuma | vivo | construir.mjs | M4 M5 (excepción declarada) | Rearquitectura | mudado | fa0c85aa-4c893d5c-ee259650-64b1a2b8-237b739f-cc58b31d-253b617a-a6a69b91 |
+| walisuma.json | clientes/walisuma | vivo | construir.mjs | M4 M5 (excepción declarada) | Rearquitectura | mudado | 38390465-2cfc866c-78028a52-7836e5d5-e1ca5ba0-40a9320e-f8a3ae70-46dbe1f1 |
 
 ## Cómo se lee
 

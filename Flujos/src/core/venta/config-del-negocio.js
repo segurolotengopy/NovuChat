@@ -341,7 +341,7 @@ for (const i of items) {
   porArea.get(a).push(`${i.nombre} ${i.precio} ${monedaDe(i.moneda)}`);
 }
 const lineaAgotados = agotados.length
-  ? 'SIN EXISTENCIAS por ahora (NO se ofrecen ni se cobran; si preguntan, dile que por ahora no hay y ofrece lo que sí hay): '
+  ? 'SIN EXISTENCIAS por ahora (quedan fuera de toda oferta y de todo cobro; si preguntan, dile que por ahora están agotados y ofrece lo que sí hay): '
     + agotados.map((i) => String(i.nombre == null ? '' : i.nombre)).join(' · ')
   : '';
 const catalogoPorArea = [Array.from(porArea.entries())
