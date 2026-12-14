@@ -333,12 +333,12 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     roles: ADMIN,
     resumen: ['Es su equipo: quién entra a la consola de su negocio y con qué rol.'],
     pasos: [
-      'En «Invitar», escriba el correo de la persona.',
+      'En «Agregar usuario», escriba el correo de la persona.',
       'Elija el rol: Operador o Administrador.',
-      'Toque «Enviar invitación». La persona queda en la lista y entra con su propio correo y contraseña.',
+      'Toque «Agregar usuario». La persona queda en la lista y entra con su propio correo y contraseña.',
     ],
     consejos: ['Dé a cada persona su propio usuario: así la consola registra quién atendió a cada cliente.'],
-    siFalla: ['Si la invitación no se envía, es porque esa persona todavía no tiene su cuenta de la consola: pídala a NovuChat desde «Reclamos».'],
+    siFalla: ['NovuChat no envía ningún correo: solo se puede agregar a quien ya tiene su cuenta de la consola. Si la persona todavía no la tiene, pídala a NovuChat desde «Reclamos».'],
   },
   {
     id: 'contactos',

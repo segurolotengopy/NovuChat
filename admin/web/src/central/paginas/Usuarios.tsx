@@ -7,6 +7,7 @@ import { TextoSeguro } from '../componentes/TextoSeguro';
 import { useConsolaOculta } from '../componentes/ConsolaOculta';
 import { esVisible } from '../../../../functions/src/central/consola-oculta';
 import { BotonGoogle } from '../componentes/BotonGoogle';
+import { AVISO_AGREGAR, textoDeAgregado, textoErrorAgregar, verificadoDe } from '../lib/agregarUsuario';
 import {
   abreviarCorreoVista, accionesDeMiembro, capaEdicionReal, clientIdGoogle, ROTULO_ESTADO, textoErrorEdicion, textoResultadoQuitar,
   type EstadoEdicion,
@@ -107,11 +108,11 @@ export function Usuarios() {
     setEstado(null);
     try {
       const invitar = httpsCallable(funciones, 'invitarUsuario');
-      await invitar({ tenantId, correo, rol });
-      setEstado('Invitación enviada.');
+      const respuesta = await invitar({ tenantId, correo, rol });
+      setEstado(textoDeAgregado(correo.trim().toLowerCase(), verificadoDe(respuesta)));
       setCorreo('');
-    } catch {
-      setEstado('No se pudo enviar la invitación.');
+    } catch (error) {
+      setEstado(textoErrorAgregar(error));
     }
   };
 
@@ -153,7 +154,8 @@ export function Usuarios() {
       </table>
 
       {puedeInvitar && <form onSubmit={invitar}>
-        <h3>Invitar</h3>
+        <h3>Agregar usuario</h3>
+        <p>{AVISO_AGREGAR}</p>
         <label>Correo
           <input type="email" required placeholder="persona@ejemplo.com" value={correo} maxLength={254}
                  onChange={(e) => setCorreo(e.target.value)} />
@@ -165,7 +167,7 @@ export function Usuarios() {
           </select>
         </label>
         {pideDegradarTitular && <p role="alert">Esa persona es la titular de la cuenta: no se la puede pasar a Operador. Lo cambia NovuChat.</p>}
-        <button type="submit">Enviar invitación</button>
+        <button type="submit">Agregar usuario</button>
       </form>}
       {estado && <p role="status">{estado}</p>}
       {avisoEdicion && <p role={avisoEdicion.error ? 'alert' : 'status'}>{avisoEdicion.texto}</p>}
