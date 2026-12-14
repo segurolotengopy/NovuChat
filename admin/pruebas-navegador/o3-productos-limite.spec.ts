@@ -122,7 +122,7 @@ test.describe('PRO-10 · Límite de productos por plan (pantalla)', () => {
     await expect(uso(page)).toContainText('Llegó al tope de su plan');
     await expect(uso(page)).toContainText('no se pueden agregar productos nuevos');
     await expect(uso(page)).toContainText('Editar los que ya tiene sigue funcionando');
-    await expect(uso(page)).toContainText('o pasa al plan Pro, que admite hasta 500');
+    await expect(uso(page)).toContainText('o pase al plan Pro, que admite hasta 500');
     await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
     await expect(agregar(page)).toBeDisabled();
     await expect(page.getByText('No se puede agregar: su plan admite 100 productos y ya tiene 100.')).toBeVisible();
@@ -179,7 +179,7 @@ test.describe('PRO-10 · Límite de productos por plan (pantalla)', () => {
     await abrir(page);
     await expect(cifra(page)).toHaveText('20 de 20 productos (plan Impulso)');
     await expect(uso(page)).toContainText('Llegó al tope de su plan');
-    await expect(uso(page)).toContainText('pasa al plan Crecimiento, que admite hasta 100');
+    await expect(uso(page)).toContainText('pase al plan Crecimiento, que admite hasta 100');
     await expect(agregar(page)).toBeDisabled();
   });
 });
