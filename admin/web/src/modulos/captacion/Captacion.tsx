@@ -525,7 +525,7 @@ export function Captacion() {
         Esto lo lee el asistente de captación de su número. A quien escribe se le
         presenta con el nombre que puso en Configuración y le pregunta si ya es
         cliente o si quiere conocer el servicio. A los clientes actuales les manda
-        el mensaje de abajo; a los nuevos les deduce el rubro, les cuenta qué les
+        el mensaje de abajo; a los nuevos les deduce el rubro, les cuenta lo que su negocio les
         ofrece, les muestra sus planes y cargos, y al tener sus datos avisa a una
         persona con la plantilla del aviso. Nada cambia hasta que toque{' '}
         <strong>Guardar</strong>.

@@ -26,7 +26,7 @@ export const TUTEO = new RegExp('(?<![\\wáéíóúñ$._-])(' + [
   // verbos en segunda persona
   'puedes', 'tienes', 'quieres', 'debes', 'necesitas', 'estás', 'eres', 'has', 'vas', 'sabes', 'haces', 'ves', 'usas',
   'dejas', 'pasas', 'ofreces', 'enteras', 'resuelves', 'eliges', 'escribes', 'tocas', 'abres', 'pongas', 'tengas',
-  'llegaste', 'diste', 'compartiste', 'podrás', 'verás', 'tendrás', 'podés', 'tenés', 'querés',
+  'llegaste', 'diste', 'compartiste', 'entraste', 'cargaste', 'guardaste', 'recuerdas', 'recuerdes', 'llevas', 'buscas', 'escribas', 'podrás', 'verás', 'tendrás', 'podés', 'tenés', 'querés',
   // imperativos de tú con enclítico
   'hazlo', 'cárgalo', 'cárgala', 'inténtalo', 'ábrelo', 'cámbialo', 'cámbiala', 'sepáralos', 'súbelo', 'súbela', 'bórralo',
   'avísanos', 'escríbenos', 'comunícate', 'fíjate', 'asegúrate',
@@ -40,6 +40,7 @@ const EXCEPCIONES: ReadonlyArray<readonly [string, string, string]> = [
   ['central/paginas/Configuracion.tsx', '<em> tú</em>', 'nombra la forma de trato «tú» que puede elegir el comercio para su asistente'],
   ['modulos/captacion/Captacion.tsx', "'Perfecto. Tu consola está", 'texto por defecto que el ASISTENTE envía al cliente actual por WhatsApp; su trato lo define el comercio'],
   ['modulos/captacion/Captacion.tsx', "'pantalla. Si necesitas ayuda", 'continuación del mismo texto por defecto que envía el asistente'],
+  ['modulos/captacion/Captacion.tsx', "'cuenta. Si no recuerdas la contraseña", 'continuación del mismo texto por defecto que envía el asistente'],
 ];
 
 function fuentes(dir: string): string[] {

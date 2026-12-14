@@ -71,7 +71,7 @@ test.describe('COB-02 · «Cambiar el QR» con el cobro real activo (reemplazoQr
     await abrirQr(page);
     await expect(cargar(page)).toBeVisible();
     await expect(formulario(page)).toBeVisible();
-    await expect(page.getByText('Todavía no cargaste ningún QR propio')).toBeVisible();
+    await expect(page.getByText('Todavía no cargó ningún QR propio')).toBeVisible();
     await expect(page.getByText(AVISO_OCULTO)).toHaveCount(0);
   });
 

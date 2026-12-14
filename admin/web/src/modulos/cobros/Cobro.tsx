@@ -347,7 +347,7 @@ export function Cobro() {
         </div>
       ) : (
         <p className="vacio">
-          Todavía no cargaste ningún QR propio. Sin él, el asistente puede{' '}
+          Todavía no cargó ningún QR propio. Sin él, el asistente puede{' '}
           {documento === 'agendamiento' ? 'agendar citas pero no pedir la seña'
             : 'tomar pedidos pero no cobrarlos'}.
         </p>

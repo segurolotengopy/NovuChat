@@ -199,7 +199,7 @@ test.describe('COB-08 · Configuración de QR: textos en cada estado', () => {
 
   test('sin QR, registrado sin cobrar, cobrando, cobrando con el reemplazo oculto y con monto fijo: ningún texto afirma un pago acreditado', async ({ page }) => {
     await abrirQr(page);
-    await expect(page.getByText('Todavía no cargaste ningún QR propio')).toBeVisible();
+    await expect(page.getByText('Todavía no cargó ningún QR propio')).toBeVisible();
     await barrer(page, 'QR · vacío');
 
     await fijarCobroReal(FOGON, { ...REGISTRADO, activo: false });

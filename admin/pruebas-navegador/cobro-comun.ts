@@ -33,7 +33,7 @@ export function pruebasDeConfiguracionDeQr(): void {
 
     test('sin QR dice que todavía no hay y ofrece cargarlo', async ({ page }) => {
       await abrirQr(page);
-      await expect(page.getByText('Todavía no cargaste ningún QR propio')).toBeVisible();
+      await expect(page.getByText('Todavía no cargó ningún QR propio')).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Cargar mi QR' })).toBeVisible();
     });
 

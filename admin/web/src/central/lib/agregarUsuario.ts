@@ -34,7 +34,7 @@ export function textoErrorAgregar(e: unknown): string {
   const codigo = e && typeof e === 'object' ? String((e as { code?: unknown }).code ?? '') : '';
   const mensaje = mensajeDeError(e, '');
   if (codigo.endsWith('failed-precondition')) {
-    // El servidor rechaza con esta misma clase al titular y a una cuenta que no es de contraseña: esos motivos se muestran tal cual.
+    // El servidor rechaza con esta misma clase al titular: ese motivo se muestra tal cual. (Una cuenta que no es de contraseña falla como error interno y cae en el respaldo.)
     return /ingresar una vez/i.test(mensaje) || mensaje === '' ? SIN_CUENTA : mensaje;
   }
   if (codigo.endsWith('permission-denied') || codigo.endsWith('unauthenticated')) {
