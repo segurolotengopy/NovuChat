@@ -270,7 +270,7 @@ describe('Estado de la conversación', () => {
   it('quien dice que ya es cliente va al agente con la indicación de soporte, sin rama propia', () => {
     const r = estado(normalizar(texto('ya soy cliente y no me llega el correo')), {})[0]!;
     expect(r['accion']).toBe('agente');
-    expect(r['mensajeDelTurno']).toMatch(/pide soporte: no le pidas datos de prospecto/);
+    expect(r['mensajeDelTurno']).toMatch(/pide soporte: deja fuera los datos de prospecto/);
     expect(r['mensajeDelTurno']).toMatch(/ofrécele hablar con un asesor/);
     expect(r['mensajeDelTurno']).not.toMatch(/Modo:/);
   });
@@ -814,7 +814,7 @@ describe('El aviso a una persona: solo se da por hecho si Meta lo aceptó', () =
     confirmar(cerrar(sd), RECHAZO_132001, sd);
     expect(sd['conversaciones'][TEL]['etapa']).toBe('cerrado');
     const e = estado(normalizar(texto('¿y cuánto sale?')), sd)[0]!;
-    expect(e['mensajeDelTurno']).toMatch(/el aviso al asesor NO salió/);
+    expect(e['mensajeDelTurno']).toMatch(/el aviso al asesor quedó sin salir/);
     const r = procesar('El plan de entrada arranca en 25 dólares al mes.', e, sd);
     expect(r['cuerpoMeta']['interactive']['action']['buttons']).toEqual(BOTON);
     const s = correr('Salida', [r])[0]!;
@@ -1674,16 +1674,16 @@ describe('Captación con la oferta de la consola (guion del 15/09)', () => {
       procesar('Gracias.\n[LEAD]{"empresa":"Inversiones AAB","contacto":"Ana"}[/LEAD]',
         turnoCon(texto('Soy Ana, de Inversiones AAB'), sd, cfg), sd);
       const sigue = turnoCon(texto('cuéntame más sobre los planes'), sd, cfg);
-      expect(sigue['mensajeDelTurno']).toMatch(/NO sabes su rubro.*\[RUBROS\] en su propia línea/s);
+      expect(sigue['mensajeDelTurno']).toMatch(/su rubro sigue pendiente.*\[RUBROS\] en su propia línea/s);
     });
 
     it('sin saber todavía la empresa, el turno NO le pide el rubro', () => {
       const primero = turnoCon(texto('hola, info'), {}, cfgCon());
-      expect(primero['mensajeDelTurno']).not.toMatch(/NO sabes su rubro/);
+      expect(primero['mensajeDelTurno']).not.toMatch(/su rubro sigue pendiente/);
       // Con el nombre de la persona y sin la empresa, tampoco: el dato del turno
       // es la empresa (un mensaje pide un dato, 27/09).
       const sd = enCurso({}, { contacto: 'Andrés Rojas' });
-      expect(turnoCon(texto('soy pediatra'), sd, cfgCon())['mensajeDelTurno']).not.toMatch(/NO sabes su rubro|\[RUBROS\]/);
+      expect(turnoCon(texto('soy pediatra'), sd, cfgCon())['mensajeDelTurno']).not.toMatch(/su rubro sigue pendiente|\[RUBROS\]/);
     });
 
     it('si el modelo no puso la marca ni preguntó nada, la referencia la agrega el código, en el mismo mensaje', () => {
@@ -1764,7 +1764,7 @@ describe('Captación con la oferta de la consola (guion del 15/09)', () => {
       deducir(sd2);
       const no = turnoCon(texto('no'), sd2, cfg);
       expect(no['leadConocido']['rubro']).toBeUndefined();
-      expect(no['mensajeDelTurno']).toMatch(/NO acertaste su rubro/);
+      expect(no['mensajeDelTurno']).toMatch(/rechazó tu deducción de su rubro/);
       expect(sd2['conversaciones'][TEL]['rubroDeducido']).toBeUndefined();
       // Y la respuesta siguiente, en palabras, sí se registra.
       procesar('¿A qué se dedica tu negocio?', no, sd2);
@@ -2060,7 +2060,7 @@ describe('Captación con la oferta de la consola (guion del 15/09)', () => {
         const e = turnoCon(texto('Consultorio Rojas'), sd, cfg);
         expect(e['leadConocido']['rubro']).toBeUndefined();
         expect(e['leadConocido']['empresa']).toBe('Consultorio Rojas');
-        expect(e['mensajeDelTurno']).toMatch(/nombre de su empresa: «Consultorio Rojas»\. YA QUEDÓ REGISTRADO.*no es su rubro/s);
+        expect(e['mensajeDelTurno']).toMatch(/nombre de su empresa: «Consultorio Rojas»\. YA QUEDÓ REGISTRADO.*distinto de su rubro/s);
         // Lo registrado por código también llega a la planilla y al CRM.
         expect(procesar('¡Gracias! ¿A qué se dedica tu consultorio?', e, sd)['guardarLead']).toBe(true);
       });
