@@ -19,6 +19,8 @@ const FLUJOS: { flujo: string; json: string; datos: string }[] = [
   { flujo: 'captacion-minima (prueba)', json: 'Flujos/experimental/captacion-minima/captacion-minima.prueba.json', datos: 'admin/scripts/datos/captacion-minima/novuchat.json' },
   { flujo: 'walisuma', json: 'Flujos/clientes/walisuma/walisuma.json', datos: 'admin/scripts/datos/walisuma/walisuma.json' },
   { flujo: 'walisuma (prueba)', json: 'Flujos/clientes/walisuma/walisuma.prueba.json', datos: 'admin/scripts/datos/walisuma/walisuma.json' },
+  { flujo: 'casa-bermejo', json: 'Flujos/clientes/casa-bermejo/casa-bermejo.json', datos: 'admin/scripts/datos/casa-bermejo/casa-bermejo.json' },
+  { flujo: 'casa-bermejo (prueba)', json: 'Flujos/clientes/casa-bermejo/casa-bermejo.prueba.json', datos: 'admin/scripts/datos/casa-bermejo/casa-bermejo.json' },
   { flujo: 'agenda-minima (Bellido)', json: 'Flujos/clientes/agenda-minima/agenda-minima.v0.json', datos: 'admin/scripts/datos/bellido/crm.json' },
   { flujo: 'agenda-minima (Bellido, prueba)', json: 'Flujos/clientes/agenda-minima/agenda-minima.prueba.json', datos: 'admin/scripts/datos/bellido/crm.json' },
 ];

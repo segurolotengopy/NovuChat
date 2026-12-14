@@ -554,7 +554,7 @@ const salida = msgs.map((m, i) => {
     // Solo lo que sale al cliente se reporta; en modo prueba, nada.
     reportar: !prueba,
     phoneNumberId: cfg.phoneNumberId, waGraphVersion: cfg.waGraphVersion || 'v26.0', from: from, sinMensajes: false,
-    plan: resumen.plan, resumen: resumen,
+    plan: resumen.plan, resumen: resumen, ...crmPlanillaDeVenta(i === 0 ? { cfg: cfg, prueba: prueba, puerta: puerta, t: t, from: from, msgs: msgs, tipoDePlan: tipoDePlan, plan: d, fichaAntes: fichaAntes, avisoSalio: salio === true, ahoraMs: ahora } : null),  // miniCRM: solo el ítem 0 lleva el prospecto (un turno con dos mensajes guarda UN solo)
   };
   if (m.reglaCobro === 2) item.reglaCobro = 2;
   if (m.referencia) item.referencia = m.referencia;

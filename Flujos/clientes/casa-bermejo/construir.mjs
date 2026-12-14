@@ -28,7 +28,7 @@
  */
 import { closeSync, constants, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { armarVariante, leerProyecto } from '../../src/core/sin-agente/construir.mjs';
 import { injertar } from '../../src/core/sin-agente/envio.mjs';
@@ -37,6 +37,9 @@ import { hallazgosDelIndicador, injertarIndicador } from '../../src/core/indicad
 import { fuentesDeLaCadenaComun, hallazgosDelGuardadoSaliente, injertarGuardadoSaliente, NODOS_DE_INGESTA_DEL_GUARDADO_SALIENTE, URL_DESCARGA_SALIENTE } from '../../src/core/sin-agente/guardado-saliente.mjs';
 import { textosDeHallazgos as hallazgosDeExpresionesN8n } from '../../src/core/sin-agente/expresiones.mjs';
 import { problemasDeReferencias } from '../../src/core/sin-agente/referencias.mjs';
+// El miniCRM (módulo `crm`, 14/12/2026): la rama de 8 nodos se GENERA con `ramaCrm` (no se copia), con el mismo armado que Walisuma; los nombres de sus nodos y de su credencial salen del módulo de venta digital.
+import { hallazgosCrm, injertarCrm, ramaCrm, rutasPaqueteCrmSenales, urlEncabezados, validarMapaCrm } from '../../src/modulos/crm/construir-crm.mjs';
+import { CREDENCIAL_CRM, NODOS_DE_CRM } from '../../src/modulos/venta-digital/construir-venta.mjs';
 // B4 (24/11/2026): el carrito del catálogo web (módulo catalogo-web, común): el webhook, su guardia y la rama que lo lee en «Carga de entrada».
 import { cargaConCarrito, hallazgosDelCarrito, injertarCarrito, marcadorDeRuta, WEBHOOK_DEL_CARRITO } from '../../src/modulos/catalogo-web/carrito-del-catalogo.mjs';
 
@@ -48,7 +51,8 @@ export const ORIGEN_DEL_RECEPTOR = join(AQUI, '../../src/core/receptor/entrada-d
 // +1 nodo (`Traer catálogo`, 57): excepción APROBADA por Andres el 12/11/2026 (docs/versiones-por-cliente.md, «Estado al 12/11/2026 (Casa Bermejo)»). Excepción declarada por Andres el 29/10/2026 para el guardado de medios, +9 nodos desde el contrato v2 del 30/10 (eran 11): docs/versiones-por-cliente.md.
 // +4: la rama del guardado de la IMAGEN SALIENTE del asistente (QR por media id; plan del 16/11/2026, bloque 2a): «Preparar guardado (saliente)», «Pedir imagen a Meta…», «Descargar imagen de Meta…» y «Guardar imagen enviada». 57 → 61: aprobación de Andres pendiente (docs/versiones-por-cliente.md).
 // +1 el webhook «Carrito del catálogo» (B4; excepción de tope aprobada por Andres, D9-a, 24/11/2026: 63 → 64): solo en la variante de producción (la de prueba queda en 58). docs/versiones-por-cliente.md.
-export const TOPE_DE_NODOS = 64; // +2 el indicador de escritura (21/11/2026, Andres)
+// +8 la rama del miniCRM (`ramaCrm`, módulo `crm`; 14/12/2026, reclamo de Andres: Casa Bermejo estaba en producción sin miniCRM, y todos los comercios lo llevan; mismo caso que Walisuma, 56 → 64): 64 → 72, declarado en docs/versiones-por-cliente.md.
+export const TOPE_DE_NODOS = 72; // +2 el indicador de escritura (21/11/2026, Andres)
 // El tenant de este flujo para el marcador de la ruta del webhook del carrito (`REEMPLAZAR_RUTA_CARRITO_CASA_BERMEJO`).
 export const TENANT = 'casa-bermejo';
 export const FLUJO_PRODUCCION = 'casa-bermejo.json';
@@ -109,6 +113,9 @@ export const CONFIG = {
     'vd-normalizar-entrada': ['../../src/core/sin-agente/venta-digital/normalizar-entrada.js'],
     'vd-puerta-del-turno': ['../../src/core/sin-agente/turno/puerta-del-turno.js'],
     'vd-resumen-del-turno': ['../../src/modulos/venta-digital/nodos/resumen-del-turno.js'],
+    // El miniCRM (módulo `crm`, comunes): lo que usa «Armar mensajes» para decidir y armar el prospecto (`crmPlanillaDeVenta`, `crmProspectoDeVenta`) y el código de los nodos de la rama (`crm.js`, el adaptador de señales y los nodos de prospecto y de decidir fila).
+    'crm-venta': ['../../src/modulos/crm/prospecto-de-venta.js', '../../src/modulos/crm/planilla-de-venta.js'],
+    ...Object.fromEntries(Object.entries(rutasPaqueteCrmSenales()).map(([k, rutas]) => [k, rutas.map((r) => relative(AQUI, r))])),
   },
   variantes: [
     { archivo: FLUJO_PRODUCCION, quitar: 'Entrada de prueba', nombre: 'se toma de los datos' },
@@ -212,6 +219,9 @@ const FORMAS_CONFIG = {
   avisoRespaldoPlantilla: /^([a-z0-9_]{1,100}|REEMPLAZAR_[A-Z0-9_]+)$/,
   avisoRespaldoEstado: /^(APPROVED|PENDING|REJECTED|PAUSED|DISABLED|IN_APPEAL|REEMPLAZAR_[A-Z0-9_]+)$/,
   avisoPlantillaIdioma: /^[a-z]{2,3}(_[A-Z]{2})?$/,
+  // La planilla del miniCRM: el id de la hoja de Google (un marcador en el repositorio público; el real llega por la tabla local o el archivo de datos local) y el nombre de su pestaña.
+  planillaProspectosId: /^(REEMPLAZAR_[A-Z0-9_]+|[A-Za-z0-9_-]{25,100})$/,
+  planillaProspectosHoja: /^[\p{L}\p{N}_ .-]{1,100}$/u,
 };
 const CARACTERES_PELIGROSOS = /["'\\{}\r\n]/;
 
@@ -248,10 +258,13 @@ export function cargarDatos(ruta = ARCHIVO_DE_DATOS) {
       if (!['string', 'number', 'boolean'].includes(typeof v)) errores.push(`configBase.${c}: solo texto, número o booleano`);
       if (FORMAS_CONFIG[c] && !FORMAS_CONFIG[c].test(String(v))) errores.push(`configBase.${c}: forma no válida`);
     }
-    for (const c of ['phoneNumberIdEsperado', 'numeroRecepcion', 'nombreNegocio']) if (cb[c] === undefined || cb[c] === '') errores.push(`configBase.${c}: falta`);
+    for (const c of ['phoneNumberIdEsperado', 'numeroRecepcion', 'nombreNegocio', 'planillaProspectosId', 'planillaProspectosHoja']) if (cb[c] === undefined || cb[c] === '') errores.push(`configBase.${c}: falta`);
     // El costo de entrega NO se inventa: viaja vacío hasta que el comercio lo declare.
     if (cb.costoDeEntrega === undefined) errores.push('configBase.costoDeEntrega: falta la clave (vacía hasta que el comercio declare el costo)');
   }
+  // El mapa de columnas del miniCRM: lo valida el MISMO validador que corre en n8n.
+  if (d.crm === undefined) errores.push('crm: falta (el mapa de columnas de la planilla)');
+  else for (const m of validarMapaCrm(d.crm)) errores.push(`crm: ${m}`);
   if (errores.length) throw new Error(`casa-bermejo.json: datos no válidos: ${errores.join('; ')}`);
   return d;
 }
@@ -263,6 +276,9 @@ export const FLUJO_PRODUCCION_LOCAL = 'casa-bermejo.local.json';
 export const FLUJO_PRUEBA_LOCAL = 'casa-bermejo.prueba.local.json';
 const FORMA_NOMBRE_CREDENCIAL = /^[^\u0000-\u001f"'\\{}]{3,100}$/u;
 const PARECE_SECRETO = /^(Bearer\s|eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}|EAA[A-Za-z0-9]{10,}|AIza[0-9A-Za-z_-]{20,}|sk-[A-Za-z0-9]{10,}|ghp_|xox[a-z]-)|^[A-Za-z0-9_+/=-]{32,}$/;
+// El id de una hoja de Google es largo y alfanumérico: en `configBase.planillaProspectosId` solo se exime la rama
+// genérica por largo; los prefijos de claves conocidas (Google, Meta, GitHub, JWT…) se siguen rechazando.
+const PREFIJO_DE_SECRETO = /^(Bearer\s|eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}|EAA[A-Za-z0-9]{10,}|AIza[0-9A-Za-z_-]{20,}|sk-[A-Za-z0-9]{10,}|ghp_|xox[a-z]-)/;
 const CLAVE_DE_SECRETO = /token|secret|secreto|clave|password|contrase|apikey|api_key|bearer/i;
 const CLAVES_LOCALES = new Set(['nombreFlujo', 'nombreFlujoPrueba', 'credenciales', 'receptor', 'catalogoUrl', 'pruebaRuta', 'configBase']);
 const esMarcador = (v) => typeof v === 'string' && MARCADOR.test(v);
@@ -330,6 +346,7 @@ export function cargarDatosLocal(ruta, versionados = ARCHIVO_DE_DATOS) {
   const nombre = (camino) => camino.split('.').map((x) => (conocidos.has(x) ? x : '«clave no reconocida»')).join('.');
   const errores = [];
   const nivel = new Map([['', new Set(CLAVES_LOCALES)], ['credenciales', new Set(Object.keys(base.credenciales))], ['receptor', new Set(Object.keys(base.receptor))], ['configBase', new Set(Object.keys(base.configBase))]]);
+  // El id de la hoja del miniCRM (de 25 a 100 caracteres de id, 44 en Google) tiene la forma de un token por su largo, pero es un identificador y no un secreto: su forma exacta la valida FORMAS_CONFIG (como la ruta del receptor).
   const recorrer = (v, camino) => {
     if (esObjeto(v)) {
       for (const [c, x] of Object.entries(v)) {
@@ -339,7 +356,7 @@ export function cargarDatosLocal(ruta, versionados = ARCHIVO_DE_DATOS) {
         recorrer(x, cam);
       }
     } else if (Array.isArray(v)) errores.push(`${nombre(camino)}: no se admiten listas`);
-    else if (typeof v === 'string' && !MARCADOR.test(v) && PARECE_SECRETO.test(v) && !/^(receptor\.ruta|pruebaRuta)$/.test(camino)) errores.push(`${nombre(camino)}: el valor parece un token o una clave`);
+    else if (typeof v === 'string' && !MARCADOR.test(v) && (camino === 'configBase.planillaProspectosId' ? PREFIJO_DE_SECRETO.test(v) : PARECE_SECRETO.test(v) && !/^(receptor\.ruta|pruebaRuta)$/.test(camino))) errores.push(`${nombre(camino)}: el valor parece un token o una clave`);
   };
   recorrer(l, '');
   // Un texto libre local solo es válido si está en la lista blanca (o tiene una forma cerrada en FORMAS_CONFIG); el resto del `configBase` versionado no se cambia desde un archivo local.
@@ -437,6 +454,11 @@ export function anfitrionPermitido(url, nombreDelNodo = '') {
   // El guardado de la imagen SALIENTE: la URL del CDN de Meta (expresión exacta del módulo común) y, solo en la vía por enlace, el MISMO enlace que se envió al cliente (sin credencial).
   if (nombreDelNodo === 'Descargar imagen de Meta (guardado saliente)' && url === URL_DESCARGA_SALIENTE) return true;
   if (nombreDelNodo === 'Descargar enlace (guardado saliente)' && url === '={{ $json.enlace }}') return true;
+  // La consulta de SOLO la fila de encabezados del miniCRM (Google Sheets API, `values.get`): la URL exacta del módulo común, con un rango A<fila>:<letra><fila>.
+  if (nombreDelNodo === 'Leer encabezados de la planilla') {
+    const [antes, despues] = urlEncabezados('@@').split('@@');
+    if (url.startsWith(antes) && url.endsWith(despues) && /^[A-Z]+\d+:[A-Z]+\d+$/.test(url.slice(antes.length, url.length - despues.length))) return true;
+  }
   // El catálogo de la plataforma de la tienda: UNA dirección fija (la base que pone quien publica) y la ruta del contrato v1, solo del mercado de Bolivia, sin nada más.
   if (nombreDelNodo === 'Traer catálogo') {
     // La dirección base (marcador o un host de la lista cerrada) + la ruta del contrato v1 + el mercado calculado por UNA expresión fija (EXPRESION_MERCADO): nada más.
@@ -461,6 +483,20 @@ export function guardias(variante, flujo, opciones = {}) {
   const p = (n) => (n && n.parameters) || {};
   const tope = opciones.tope ?? TOPE_DE_NODOS;
   if (nodos.length > tope) h.push(`tiene ${nodos.length} nodos y el tope es ${tope}: si pasa, se rehace (el tope ya incluye los 9 del guardado de medios, excepción declarada por Andres el 29/10/2026 para el guardado de medios, +9 nodos: docs/versiones-por-cliente.md)`);
+  // EL miniCRM (módulo `crm`): la rama completa, la credencial del tenant y las barreras del módulo (rangos que no llegan a la letra del diagnóstico del equipo, retención de ejecuciones en `none`).
+  for (const n of NODOS_DE_CRM) if (!nombres.has(n)) h.push(`miniCRM: falta el nodo «${n}»`);
+  const conexCrm = (flujo && flujo.connections) || {};
+  if (nombres.has('Prospecto para la planilla') && !((((conexCrm['Armar mensajes'] || {}).main || [])[0] || []).map((x) => x.node).includes('Prospecto para la planilla'))) h.push('miniCRM: «Armar mensajes» no está conectado a «Prospecto para la planilla»');
+  const prosCrm = por('Prospecto para la planilla'); const resumenCrm = por('Resumen del turno'); const armadoCrm = por('Armar mensajes');
+  if (prosCrm && resumenCrm && armadoCrm && !(prosCrm.position[1] < resumenCrm.position[1] && prosCrm.position[1] > armadoCrm.position[1])) h.push('miniCRM: «Prospecto para la planilla» tiene que ir debajo de «Armar mensajes» y encima de «Resumen del turno» en el lienzo (el resumen es la última rama)');
+  for (const n of nodos) {
+    const g = (n.credentials || {}).googleApi;
+    if (g && g.name !== CREDENCIAL_CRM(TENANT)) h.push(`miniCRM: «${n.name}» usa una credencial de Google que no es la de este negocio (${CREDENCIAL_CRM(TENANT)})`);
+  }
+  let mapaDeCrm = opciones.mapaCrm;
+  if (mapaDeCrm === undefined) { try { mapaDeCrm = JSON.parse(leerSiExiste(ARCHIVO_DE_DATOS, 'casa-bermejo.json')).crm; } catch (e) { mapaDeCrm = undefined; } }
+  if (!mapaDeCrm || !mapaDeCrm.columnas) h.push('miniCRM: faltan los datos `crm` (el mapa de columnas): sin él no se pueden comprobar los rangos de lectura');
+  else h.push(...hallazgosCrm(flujo || {}, mapaDeCrm).map((x) => `miniCRM: ${x}`));
   // El GUARDADO de medios (obligatorio en todo flujo con medios): la rama común completa, en su lugar y con las credenciales correctas.
   h.push(...hallazgosDelGuardado(flujo || {}));
   // El buscador TOLERANTE común (`palabra-tolerante.js`: erratas, plural, fonética) es OBLIGATORIO en todo nodo que use `bm-venta.js`: un respaldo silencioso dejaría al flujo sin tolerancia sin que nadie lo vea.
@@ -677,6 +713,8 @@ export function guardiaDePublicacion({ flujo, datos }) {
     if (String(cb.costoDeEntrega === undefined ? '' : cb.costoDeEntrega).trim() === '') h.push('costoDeEntrega sin declarar: el comercio todavía no dijo cuánto cuesta cada modo de entrega');
   }
   for (const n of ['Guardar comprobante']) if (!nombres.has(n)) h.push(`falta el nodo «${n}»`);
+  // La planilla del miniCRM: sin id real de la hoja el flujo no guarda prospectos (el marcador ya se reporta arriba; aquí se nombra la causa). Solo la variante de PRODUCCIÓN la exige: la de prueba lleva el id vacío a propósito (no escribe en ninguna planilla).
+  if (!nombres.has(NODO_PRUEBA) && cb && typeof cb === 'object' && !/^[A-Za-z0-9_-]{25,100}$/.test(String(cb.planillaProspectosId || ''))) h.push('planillaProspectosId sin un id real de la hoja del miniCRM (marcador o vacío): sin la planilla de Casa Bermejo el flujo no guarda prospectos');
   return h;
 }
 
@@ -695,6 +733,14 @@ export function armarCasaBermejo(proyecto, datos, v, origenReceptor = leerRecept
   const plantilla = JSON.parse(JSON.stringify(proyecto.plantilla));
   const quitar = new Set(Array.isArray(v.quitar) ? v.quitar : (v.quitar ? [v.quitar] : []));
   plantilla.nodes = plantilla.nodes.filter((n) => !quitar.has(n.name));
+  // LA RAMA DEL miniCRM se GENERA (módulo `crm`), no se copia: 8 nodos debajo de «Armar mensajes» y encima de «Resumen del turno», que sigue siendo el último. La credencial la calcula el tenant, no sale de los datos.
+  {
+    const rama = ramaCrm({ credencial: '@@cred:crm', desde: 'Armar mensajes', paquete: 'crm-decidir-senales', x: 6200, y: 600 });
+    plantilla.nodes.push(...rama.nodes);
+    Object.assign(plantilla.connections, rama.connections);
+    const previoDeArmar = (plantilla.connections['Armar mensajes'] && plantilla.connections['Armar mensajes'].main && plantilla.connections['Armar mensajes'].main[0]) || [];
+    plantilla.connections['Armar mensajes'] = { main: [[...previoDeArmar, { node: rama.entrada, type: 'main', index: 0 }]] };
+  }
   // La entrada verificada del receptor se INCLUYE (solo en producción), leída por nombre de su origen; «Descartar repetidos» sigue a «Config base».
   if (!prueba) {
     plantilla.nodes.unshift(...JSON.parse(JSON.stringify(origenReceptor.nodes)));
@@ -706,12 +752,18 @@ export function armarCasaBermejo(proyecto, datos, v, origenReceptor = leerRecept
   for (const n of plantilla.nodes) {
     n.parameters = reemplazarTextos(n.parameters, datos, `${donde} · ${n.name}`);
     for (const c of Object.values(n.credentials || {})) {
-      const m = /^@@cred:(ingesta|graph|entradaPrueba|gemini|catalogo)$/.exec(String(c.name));
+      const m = /^@@cred:(ingesta|graph|entradaPrueba|gemini|catalogo|crm)$/.exec(String(c.name));
+      // EXCEPCIÓN DECLARADA a «la prueba nunca usa credenciales de producción»: la variante de prueba lleva el NOMBRE de la credencial del miniCRM del tenant (el id va vacío: no resuelve nada); sin id de planilla la rama no escribe.
+      if (m && m[1] === 'crm') { c.name = CREDENCIAL_CRM(TENANT); continue; }
       // La variante de PRUEBA nunca usa las credenciales de producción de Meta ni de Gemini.
       const clave = prueba && m && m[1] === 'graph' ? 'graphPrueba' : (prueba && m && m[1] === 'gemini' ? 'geminiPrueba' : (prueba && m && m[1] === 'catalogo' ? 'catalogoPrueba' : (m ? m[1] : '')));
       if (m) c.name = dato(datos, `credenciales.${clave}`, `${donde} · ${n.name}`);
     }
-    if (n.name === 'Config base') n.parameters.assignments.assignments = asignaciones(datos.configBase || {});
+    if (n.name === 'Config base') {
+      n.parameters.assignments.assignments = asignaciones(datos.configBase || {});
+      // La variante de PRUEBA no escribe en ninguna planilla: el id va vacío (nunca la hoja de un cliente real).
+      if (prueba) for (const a of n.parameters.assignments.assignments) if (a.name === 'planillaProspectosId') a.value = '';
+    }
     const js = n.parameters && n.parameters.jsCode;
     // Los módulos comunes de medios se INCLUYEN desde su fuente: el código queda tal cual, sin una sola edición.
     const medio = typeof js === 'string' ? /^@@medio:([a-z0-9-]+)$/.exec(js) : null;
@@ -754,6 +806,8 @@ export function armarCasaBermejo(proyecto, datos, v, origenReceptor = leerRecept
   injertarIndicador(plantilla, { ancla: { nodo: '¿Conversar con el modelo?' } });
   const texto = armarVariante({ ...proyecto, plantilla }, { archivo: v.archivo, nombre: dato(datos, prueba ? 'nombreFlujoPrueba' : 'nombreFlujo', donde), quitar: [] });
   const flujo = JSON.parse(texto);
+  // El mapa de columnas del tenant (dato, no código) dentro de los nodos del módulo y los rangos de lectura de los nodos de Google.
+  injertarCrm(flujo, datos.crm);
   if (!sinMarcas(flujo, false)) throw new Error(`${donde}: quedó una marca @@ sin reemplazar`);
   return JSON.stringify(flujo, null, 2) + '\n';
 }
@@ -770,7 +824,7 @@ export function construir({ carpeta = AQUI, datos: rutaDatos = ARCHIVO_DE_DATOS,
     const texto = armarCasaBermejo(proyecto, datos, v, origen);
     const variante = v.archivo === FLUJO_PRUEBA ? 'prueba' : 'produccion';
     const armado = JSON.parse(texto);
-    const propios = [...guardias(variante, armado, { credencialIngesta: datos.credenciales.ingesta }), ...(variante === 'produccion' ? hallazgosDelReceptor(armado, datos, origen) : [])];
+    const propios = [...guardias(variante, armado, { mapaCrm: datos.crm, credencialIngesta: datos.credenciales.ingesta }), ...(variante === 'produccion' ? hallazgosDelReceptor(armado, datos, origen) : [])];
     if (propios.length) throw new Error(`${v.archivo}: ${propios.join('; ')}`);
     const ruta = join(carpeta, v.archivo);
     const actual = leerSiExiste(ruta, v.archivo);
@@ -779,7 +833,7 @@ export function construir({ carpeta = AQUI, datos: rutaDatos = ARCHIVO_DE_DATOS,
     if (actual !== null) {
       try {
         const j = JSON.parse(actual);
-        versionado = [...guardias(variante, j, { credencialIngesta: datos.credenciales.ingesta }), ...(variante === 'produccion' ? hallazgosDelReceptor(j, datos, origen) : [])];
+        versionado = [...guardias(variante, j, { mapaCrm: datos.crm, credencialIngesta: datos.credenciales.ingesta }), ...(variante === 'produccion' ? hallazgosDelReceptor(j, datos, origen) : [])];
       } catch (x) { versionado = ['no es un JSON válido']; }
     }
     if (!verificar) escribirSinSeguirEnlaces(ruta, texto, v.archivo);
@@ -801,7 +855,7 @@ export function construirLocal({ carpeta = AQUI, salida = carpeta, datosLocal, v
     const texto = armarCasaBermejo(proyecto, datos, v, origen);
     const variante = v.archivo === FLUJO_PRUEBA ? 'prueba' : 'produccion';
     const armado = JSON.parse(texto);
-    const propios = [...guardias(variante, armado, { credencialIngesta: datos.credenciales.ingesta }), ...(variante === 'produccion' ? hallazgosDelReceptor(armado, datos, origen) : [])];
+    const propios = [...guardias(variante, armado, { mapaCrm: datos.crm, credencialIngesta: datos.credenciales.ingesta }), ...(variante === 'produccion' ? hallazgosDelReceptor(armado, datos, origen) : [])];
     if (propios.length) throw new Error(`${v.archivo}: ${propios.join('; ')}`);
     return { texto, armado, archivo: variante === 'prueba' ? FLUJO_PRUEBA_LOCAL : FLUJO_PRODUCCION_LOCAL };
   });
@@ -838,7 +892,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       // un `wabaIdEsperado` como expresión) no pasa. La variante sale de «Entrada de prueba» (solo la de prueba la tiene). La comparación de la entrada del receptor con su origen necesita los datos
       // con los que se armó (`--datos <archivo>.local.json`) o el flujo versionado con los datos versionados; sin ellos el valor armado no se puede cotejar y solo corren las guardias.
       const variante = Array.isArray(flujoJson && flujoJson.nodes) && flujoJson.nodes.some((n) => n && n.name === NODO_PRUEBA) ? 'prueba' : 'produccion';
-      hallazgos.push(...guardias(variante, flujoJson, { credencialIngesta: datos.credenciales.ingesta, rutaCarritoSustituida: true }));
+      hallazgos.push(...guardias(variante, flujoJson, { mapaCrm: datos.crm, credencialIngesta: datos.credenciales.ingesta, rutaCarritoSustituida: true }));
       if (variante === 'produccion' && (datosLocales || !opcion('--flujo'))) hallazgos.push(...hallazgosDelReceptor(flujoJson, datos));
       if (hallazgos.length) {
         console.error('✗ El flujo de Casa Bermejo NO se puede publicar todavía:');

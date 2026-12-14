@@ -31,6 +31,8 @@ const corrida = (...args: string[]) => spawnSync(process.execPath, [join(CARPETA
 const WABA = '98765' + '43210' + '123';
 const PHONE = '12345' + '67890' + '123456';
 const RUTA = 'ruta_de_ensayo_0000';
+// Un id de hoja de Google de ensayo, con el largo del real (44 caracteres: por eso el dato local no lo trata como un token): ficticio.
+const ID_PLANILLA = ['1AbCdEfGhIjKlMnOpQrStUvWxYz', '012345', '6789_-AbCdE'].join(''); // armado por partes: el saneo del repo público rechaza 10 dígitos seguidos
 const base = (): J => ({
   credenciales: { gemini: 'Gemini — pruebas (no producción)', geminiPrueba: 'Gemini — pruebas (no producción)' },
   receptor: { wabaIdEsperado: WABA },
@@ -40,7 +42,7 @@ const base = (): J => ({
 /** Todo sustituido salvo la URL del verificador interno, que queda como marcador (solo se acepta el marcador o la constante exacta `URL_VERIFICADOR_INTERNO`). */
 const completo = (): J => {
   const d = base();
-  Object.assign(d['configBase'] as J, { enlaceCatalogo: 'https://catalogo.ejemplo.com/tienda', numeroRecepcion: '591' + '7123' + '4567', contactoAviso: '591' + '7234' + '5678', telefonosDePrueba: '591' + '7345' + '6789', costoDeEntrega: 'A convenir' });
+  Object.assign(d['configBase'] as J, { enlaceCatalogo: 'https://catalogo.ejemplo.com/tienda', numeroRecepcion: '591' + '7123' + '4567', contactoAviso: '591' + '7234' + '5678', telefonosDePrueba: '591' + '7345' + '6789', costoDeEntrega: 'A convenir', planillaProspectosId: ID_PLANILLA });
   d['credenciales'] = Object.fromEntries(['ingesta', 'graph', 'graphPrueba', 'entradaPrueba', 'gemini', 'geminiPrueba', 'catalogo', 'catalogoPrueba'].map((c) => [c, `Credencial de ensayo ${c}`]));
   d['receptor'] = { ruta: RUTA, wabaIdEsperado: WABA };
   d['pruebaRuta'] = 'prueba_ruta_0001';
@@ -72,7 +74,7 @@ describe('armar con datos locales', () => {
     const s = salidaTemporal();
     const r = armar(base(), s.dir);
     expect(r.map((x) => x.archivo)).toEqual(['casa-bermejo.local.json', 'casa-bermejo.prueba.local.json']);
-    expect(r.map((x) => x.nodos)).toEqual([64, 58]); // el MISMO tamaño que los versionados: ningún nodo ni mensaje agregado
+    expect(r.map((x) => x.nodos)).toEqual([72, 66]); // el MISMO tamaño que los versionados: ningún nodo ni mensaje agregado
     expect(hash(VERSIONADOS)).toEqual(antes);
     const prod = readFileSync(s.prod, 'utf8');
     expect(prod).toContain(WABA);
@@ -96,7 +98,7 @@ describe('armar con datos locales', () => {
     expect(corrida('--local', '--datos', archivoLocal(base()), '--salida', s.dir).status).toBe(0);
     const v = corrida('--verificar');
     expect(v.status).toBe(0);
-    expect(v.stdout).toMatch(/al día \(64 nodos\)/);
+    expect(v.stdout).toMatch(/al día \(72 nodos\)/);
   });
   it('lo local queda ignorado por git, el archivo de datos local también (se comprueba por ruta, sin escribir en la carpeta del cliente)', () => {
     for (const f of ['casa-bermejo.local.json', 'casa-bermejo.prueba.local.json', 'datos.local.json']) {
@@ -111,7 +113,7 @@ describe('armar con datos locales', () => {
     const salida = r.stdout + r.stderr;
     for (const valor of [WABA, PHONE, 'storage.googleapis.com', 'novutienda-sitio-stg']) expect(salida).not.toContain(valor);
     expect(salida).toMatch(/marcadores sin sustituir en lo armado \(REEMPLAZAR_CONTACTO_DESIGNADO_AVISO,/);
-    expect(salida).toMatch(/64 nodos/);
+    expect(salida).toMatch(/72 nodos/);
   });
   it('los marcadores pendientes se calculan sobre lo armado: un marcador sustituido ya no figura', () => {
     const s = salidaTemporal();
@@ -129,6 +131,22 @@ describe('armar con datos locales', () => {
     expect(p.status).toBe(1);
     expect(p.stderr).toMatch(/marcador sin sustituir: REEMPLAZAR_/);
     expect(p.stderr + p.stdout).not.toContain(WABA);
+  });
+  it('miniCRM: el id real de la planilla llega por el dato local SOLO a producción (la prueba lo lleva vacío) y un id mal formado se rechaza', () => {
+    const s = salidaTemporal();
+    const r = armar(completo(), s.dir);
+    expect(r.map((x) => x.nodos)).toEqual([72, 66]);
+    expect(r[0]!.pendientes).not.toContain('REEMPLAZAR_PLANILLA_PROSPECTOS_ID_CASA_BERMEJO');
+    const id = (ruta: string): unknown => {
+      const base = ((JSON.parse(readFileSync(ruta, 'utf8')) as J)['nodes'] as J[]).find((n) => n['name'] === 'Config base')!;
+      return ((((base['parameters'] as J)['assignments'] as J)['assignments']) as J[]).find((q) => q['name'] === 'planillaProspectosId')!['value'];
+    };
+    expect(id(s.prod)).toBe(ID_PLANILLA);
+    expect(id(s.prueba)).toBe('');
+    for (const malo of ['corto', 'con espacios y comillas "x" no vale para nada de nada', 'ruta/con/barras/no/vale/para/un/id/de/hoja/de/google']) {
+      const d = completo(); (d['configBase'] as J)['planillaProspectosId'] = malo;
+      expect(mensaje(() => armar(d, s.dir)), malo).toMatch(/planillaProspectosId: forma no válida/);
+    }
   });
   it('con TODO sustituido y el costo de entrega declarado, la variante de prueba pasa la guardia (la de producción, sin la URL del verificador, sigue con su marcador y bloqueada; y APPROVED se sigue exigiendo)', () => {
     const s = salidaTemporal();
@@ -231,6 +249,10 @@ describe('NEGADO: lo que un dato local no puede traer', () => {
     const m = rechaza((d) => { (d['credenciales'] as J)['ingesta'] = jwt; }, /credenciales\.ingesta: el valor parece un token/);
     expect(m).not.toContain(jwt);
     rechaza((d) => { (d['configBase'] as J)['nombreNegocio'] = 'eyJhbGci.eyJzdWIi'; }, /nombreNegocio: el valor parece un token/);
+    // planillaProspectosId acepta un id largo de hoja, pero NUNCA una clave con prefijo conocido (compuerta del miniCRM, 14/12).
+    rechaza((d) => { (d['configBase'] as J)['planillaProspectosId'] = 'AI' + 'za' + 'x'.repeat(35); }, /planillaProspectosId: el valor parece un token/);
+    rechaza((d) => { (d['configBase'] as J)['planillaProspectosId'] = 'gh' + 'p_' + 'x'.repeat(36); }, /planillaProspectosId: el valor parece un token/);
+    rechaza((d) => { (d['configBase'] as J)['planillaProspectosId'] = 'EA' + 'AB' + 'x'.repeat(40); }, /planillaProspectosId: el valor parece un token/);
   });
   it('el nombre de una credencial con comillas, llaves, barra invertida o salto de línea', () => {
     for (const malo of ['Cre"dencial', 'Cred{{x}}', 'Cred\\x', 'Cred\nx']) rechaza((d) => { (d['credenciales'] as J)['gemini'] = malo; }, /credenciales\.gemini: forma de nombre no válida/);
