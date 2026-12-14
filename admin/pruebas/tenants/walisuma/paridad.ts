@@ -26,57 +26,16 @@ import {
 } from './mundo';
 
 // ------------------------------------------------------------------------------------------------ tipos
+// Lo genérico vive en `lib/paridad.ts` (sin nada de ningún cliente); aquí se reexporta con las opciones del mundo de Walisuma.
+import { canonico, compararConDetalle as compararConDetalleComun, describirDiferencia, type Cotejo, type Diferencia, type DiferenciaDeclarada, type Huella, type ResultadoGuion, type Guion as GuionComun, type Paso as PasoComun, type PasoCarrito as PasoCarritoComun, type PasoMensaje as PasoMensajeComun } from '../../lib/paridad';
+export { canonico, describirDiferencia };
+export type { Cotejo, Diferencia, DiferenciaDeclarada, Huella, ResultadoGuion };
 /** Las opciones del mundo de un guion (todas las de `mundo.ts` menos el flujo, que lo pone `correrGuion`). */
 export type OpcionesGuion = Omit<Opciones, 'flujo'>;
-
-interface PasoBase {
-  /** Opciones que cambian DESDE este paso y siguen vigentes (como `m.dobles[...] = …` en las suites de al lado). `ahoraMs` mueve el reloj a ese instante antes del turno. */
-  opciones?: Partial<OpcionesGuion>;
-  /** Qué ejercita el paso (solo para leer una diferencia). */
-  nota?: string;
-}
-/** Un mensaje de WhatsApp que entra por el receptor. */
-export interface PasoMensaje extends PasoBase { tel: string; msg: J; wamid?: string; entrega?: string; phoneId?: string; contacto?: string }
-/** Un pedido del catálogo web que entra por el webhook «Carrito del catálogo». */
-export interface PasoCarrito extends PasoBase { carrito: J; cabeceras?: J }
-export type Paso = PasoMensaje | PasoCarrito;
-
-export interface Guion {
-  nombre: string;
-  descripcion: string;
-  opciones?: OpcionesGuion;
-  /** Monta los dobles de Google Sheets del miniCRM (con el id y la hoja de la planilla en «Config base») y captura sus escrituras. */
-  planilla?: boolean;
-  pasos: Paso[];
-}
-
-/** Lo que se compara de un turno. Todo JSON plano, con las claves ordenadas. */
-export interface Huella {
-  mensajes: J[];
-  avisos: J[];
-  ingesta: J[];
-  modelo: unknown[];
-  cotejo: unknown[];
-  guardarComprobante: unknown[];
-  crm: J[];
-  esperas: J[];
-  fallo: J | null;
-  /** TODAS las llamadas a dobles del turno, en orden: nodo, método, URL, parámetros (sin credenciales) y cuerpo. Incluye el indicador de escritura, la configuración, la ráfaga, la firma, el guardado de medios y los prompts de Gemini. */
-  llamadas: J[];
-  /** Las respuestas del webhook (`Aceptar (200)`, `Rechazar (401)`). */
-  webhook: J[];
-}
-export interface ResultadoGuion {
-  guion: string;
-  turnos: Huella[];
-  /** Los datos estáticos del flujo al final del guion (`sd` con las fichas por teléfono, `sdNodos`) y lo que recuerda «Descartar repetidos» (`repetidos`). */
-  estado: unknown;
-  /** El `plan` con que `Armar mensajes` cerró cada turno (solo para medir la cobertura del ANTES; NO se compara). */
-  planes: (string | null)[];
-}
-
-export interface Diferencia { guion: string; turno: number | 'final'; campo: string; antes: unknown; ahora: unknown }
-export interface DiferenciaDeclarada { guion: string; turno: number | 'final' | '*'; campo: string; porque: string; autorizadoPor: string }
+export type PasoMensaje = PasoMensajeComun<OpcionesGuion>;
+export type PasoCarrito = PasoCarritoComun<OpcionesGuion>;
+export type Paso = PasoComun<OpcionesGuion>;
+export type Guion = GuionComun<OpcionesGuion>;
 
 // ------------------------------------------------------------------------------------------------ la tabla de diferencias declaradas
 /**
@@ -174,59 +133,12 @@ export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
   ...NOTA_IMAGEN('derivacion-por-motivo', [15, 16]), ...NOTA_IMAGEN('medios', [4, 6, 7]), ...NOTA_IMAGEN('miniCRM', [4]), ...NOTA_IMAGEN('textos-del-pedido', [25, 26, 29]), ...NOTA_IMAGEN('venta-completa-texto', [5]),
 ];
 
-// ------------------------------------------------------------------------------------------------ canónico y diferencias
-/** Copia JSON con las claves de cada objeto en orden (normalización 1) y sin `undefined`. */
-export function canonico(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map((x) => (x === undefined ? null : canonico(x)));
-  if (v !== null && typeof v === 'object') {
-    const o = v as Record<string, unknown>;
-    return Object.fromEntries(Object.keys(o).sort().filter((k) => o[k] !== undefined).map((k) => [k, canonico(o[k])]));
-  }
-  return v === undefined ? null : v;
-}
-const AUSENTE = '(ausente)';
-function hojas(a: unknown, b: unknown, ruta: string, salida: { campo: string; antes: unknown; ahora: unknown }[]): void {
-  if (a === AUSENTE || b === AUSENTE) { salida.push({ campo: ruta, antes: a, ahora: b }); return; }
-  const objA = a !== null && typeof a === 'object'; const objB = b !== null && typeof b === 'object';
-  if (objA && objB && Array.isArray(a) === Array.isArray(b)) {
-    if (Array.isArray(a)) {
-      const largo = Math.max(a.length, (b as unknown[]).length);
-      for (let i = 0; i < largo; i++) hojas(i < a.length ? a[i] : AUSENTE, i < (b as unknown[]).length ? (b as unknown[])[i] : AUSENTE, `${ruta}[${i}]`, salida);
-    } else {
-      const ra = a as Record<string, unknown>; const rb = b as Record<string, unknown>;
-      for (const k of [...new Set([...Object.keys(ra), ...Object.keys(rb)])].sort()) hojas(k in ra ? ra[k] : AUSENTE, k in rb ? rb[k] : AUSENTE, ruta === '' ? k : `${ruta}.${k}`, salida);
-    }
-    return;
-  }
-  if (JSON.stringify(a) !== JSON.stringify(b)) salida.push({ campo: ruta, antes: a, ahora: b });
-}
-const cubre = (d: DiferenciaDeclarada, x: Diferencia): boolean =>
-  d.guion === x.guion && (d.turno === '*' || d.turno === x.turno) && (x.campo === d.campo || x.campo.startsWith(`${d.campo}.`) || x.campo.startsWith(`${d.campo}[`));
-
-export interface Cotejo { nuevas: Diferencia[]; descontadas: Diferencia[]; sinUso: DiferenciaDeclarada[] }
+// ------------------------------------------------------------------------------------------------ canónico y diferencias (el comparador es el común; aquí solo se fija la tabla de Walisuma por omisión)
 /** Todas las diferencias entre dos corridas, separando las declaradas de las nuevas y diciendo qué declaradas ya no ocurren. */
-export function compararConDetalle(antes: ResultadoGuion[], ahora: ResultadoGuion[], declaradas: DiferenciaDeclarada[] = DIFERENCIAS_DECLARADAS): Cotejo {
-  const todas: Diferencia[] = [];
-  const nombres = [...new Set([...antes.map((g) => g.guion), ...ahora.map((g) => g.guion)])];
-  for (const nombre of nombres) {
-    const a = antes.find((g) => g.guion === nombre); const b = ahora.find((g) => g.guion === nombre);
-    if (!a || !b) { todas.push({ guion: nombre, turno: 'final', campo: '(guion)', antes: a ? 'corrió' : AUSENTE, ahora: b ? 'corrió' : AUSENTE }); continue; }
-    const aislar = (turno: number | 'final', x: unknown, y: unknown): void => {
-      const sal: { campo: string; antes: unknown; ahora: unknown }[] = [];
-      hojas(x, y, '', sal);
-      for (const s of sal) todas.push({ guion: nombre, turno, ...s });
-    };
-    const largo = Math.max(a.turnos.length, b.turnos.length);
-    for (let i = 0; i < largo; i++) aislar(i + 1, a.turnos[i] ?? AUSENTE, b.turnos[i] ?? AUSENTE);
-    aislar('final', { estado: a.estado }, { estado: b.estado });
-  }
-  const descontadas = todas.filter((x) => declaradas.some((d) => cubre(d, x)));
-  return { nuevas: todas.filter((x) => !declaradas.some((d) => cubre(d, x))), descontadas, sinUso: declaradas.filter((d) => !todas.some((x) => cubre(d, x))) };
-}
+export const compararConDetalle = (antes: ResultadoGuion[], ahora: ResultadoGuion[], declaradas: DiferenciaDeclarada[] = DIFERENCIAS_DECLARADAS): Cotejo => compararConDetalleComun(antes, ahora, declaradas);
 /** La lista de diferencias NUEVAS (las no declaradas), legible: guion, turno, campo, antes, ahora. */
 export const comparar = (antes: ResultadoGuion[], ahora: ResultadoGuion[], declaradas: DiferenciaDeclarada[] = DIFERENCIAS_DECLARADAS): Diferencia[] => compararConDetalle(antes, ahora, declaradas).nuevas;
-const corto = (v: unknown): string => { const s = typeof v === 'string' ? v : JSON.stringify(v); return s.length > 160 ? `${s.slice(0, 160)}…` : s; };
-export const describirDiferencia = (d: Diferencia): string => `[${d.guion}] turno ${d.turno} · ${d.campo}\n    antes: ${corto(d.antes)}\n    ahora: ${corto(d.ahora)}`;
+
 
 // ------------------------------------------------------------------------------------------------ el miniCRM (dobles de Google Sheets)
 const AQUI = dirname(fileURLToPath(import.meta.url));
