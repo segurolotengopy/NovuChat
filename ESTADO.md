@@ -21,11 +21,10 @@ está en `bitacora/2026-11.md`.
 
 - **Chat de NovuChat:** publicado el 08/12/2026 desde `main` `27a5e025` (78 nodos).
 
-- **Walisuma (05/12/2026):** vivo = `main` `4e05ac65`, publicado a las 13:44 con el
-  arreglo del reclamo de Silvana (#1241) y las fotos de campaña (#1236); batería real
-  7 de 7. El miniCRM escribe en su hoja; falta el enlace en la Consola. Migración a la
-  nueva arquitectura: hechas las etapas 0 a 7a; siguen 7b, 7c y 8. El resto de este
-  archivo es del 07/11/2026 y está sin reescribir.
+- **Walisuma (13/12/2026): EN PRODUCCIÓN con la nueva arquitectura** (registrado por orden
+  de Andres). Vivo = `main` `d44d1212` (relectura «coincide», 76 nodos; el mismo flujo que se
+  republicó el 11/12 desde `64c117a6`). Fotos exactas: 150 de 152 en la batería real del 10/12
+  (Functions `v0.33.0`). Queda la Etapa 8 y el PR de mejoras de la comparación de fotos.
 
 - **Consola y Functions:** `v0.20.0`, desplegada el 06/11/2026. Incluye el catálogo
   web de Q'Taco (#804, #797) y el despliegue tolerante a un CRM vacío (#821).
