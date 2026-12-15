@@ -102,7 +102,8 @@ export function textoEstadoTurno(turno: Turno | null, miUid: string | null | und
 export const AVISO_TOMAR =
   'Al tomar la conversación, el asistente deja de responder a este cliente. '
   + `Si pasan ${INACTIVIDAD_DEVOLUCION_MIN} minutos sin que usted escriba, o se cierra la ventana de 24 h, `
-  + 'el asistente retoma con el siguiente mensaje del cliente.';
+  + 'el asistente retoma con el siguiente mensaje del cliente. '
+  + 'La pausa rige desde el siguiente mensaje del cliente: una respuesta que el asistente ya estaba enviando sale igual.';
 
 /**
  * Lo que se le dice a quien mira como propietario de NovuChat (sesión de Google con el claim `p`): en vez de callar,

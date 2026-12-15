@@ -1,0 +1,23 @@
+export const FUENTE_PROVEEDOR: string;
+export const ANFITRION_ANTHROPIC: string;
+export const ANFITRION_GEMINI: string;
+export const URL_ANTHROPIC: string;
+export const VERSION_ANTHROPIC: string;
+export const TIPO_CREDENCIAL_ANTHROPIC: string;
+export const TIPO_CREDENCIAL_GEMINI: string;
+export const CREDENCIAL_ANTHROPIC: string;
+export const LLAMADAS_AL_MODELO: Array<{ nodo: string; campo: string }>;
+export const ID_DE_MODELO_GEMINI: RegExp;
+export const ID_DE_MODELO_CLAUDE: RegExp;
+export const ID_DE_MODELO: RegExp;
+export const NODOS_DEL_MODELO_CLAUDE: string[];
+export function nombrePreparar(nodo: string): string;
+export function nombreAnthropic(nodo: string): string;
+export function esModeloClaude(modelo: unknown): boolean;
+export function esModeloGemini(modelo: unknown): boolean;
+export function codigoDePreparar(campo: string): string;
+export function codigoDeRespuesta(): string;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function nodosDeLaLlamada(llamada: { nodo: string; campo: string }, posicion: [number, number], opciones?: { timeout?: number; credencial?: string }): any[];
+export function injertarModeloClaude<T>(flujo: T, opciones?: { llamadas?: Array<{ nodo: string; campo: string }>; credencial?: string }): T;
+export function hallazgosDelModelo(flujo: unknown): string[];

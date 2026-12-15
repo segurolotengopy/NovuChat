@@ -124,10 +124,10 @@ function InventarioDelNegocio({ tenantId }: { tenantId: string }) {
     <section>
       <h2>Inventario</h2>
       <p className="ayuda">
-        Lo que el asistente descuenta cuando vende. <strong>Un producto sin
-        existencias cargadas se ofrece siempre</strong>: mientras no cargue un
-        número, nada cambia. Cuando llega a cero, el asistente deja de ofrecerlo
-        y dice que se acabó — no que no lo tiene.
+        Lleva las existencias de los productos que usted decide controlar.{' '}
+        <strong>Un producto sin existencias cargadas se ofrece siempre.</strong>{' '}
+        Cuando llega a cero, el asistente deja de ofrecerlo y dice que se acabó. Los pedidos
+        de su catálogo web descuentan solos; lo vendido por WhatsApp se ajusta con «Contar».
       </p>
 
       {controlados.length > 0 && (
@@ -177,8 +177,8 @@ function InventarioDelNegocio({ tenantId }: { tenantId: string }) {
       <h3>Movimientos</h3>
       {movimientos.length === 0 ? (
         <p className="vacio">
-          Sin movimientos todavía. Acá va a aparecer cada venta que descuente
-          existencias, y cada conteo o reposición que usted haga.
+          Sin movimientos todavía. Aquí aparecerán los pedidos del catálogo web que descuenten
+          existencias y cada conteo o reposición que usted haga.
         </p>
       ) : (
         <table className="table">

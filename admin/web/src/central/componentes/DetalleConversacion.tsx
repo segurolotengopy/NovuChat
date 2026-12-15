@@ -393,6 +393,11 @@ export function DetalleConversacion(p: PropsDetalle) {
               // El propietario de NovuChat mira con una ventana de soporte y no escribe: el control no se ofrece.
               ficha.noContactar && <span className="cv-etiqueta">No contactar</span>
             )}
+            {p.puedeGestionar && (
+              <p className="text-muted cv-nocontactar-ayuda">
+                El asistente sigue respondiendo cuando el cliente escribe; solo se detienen los mensajes que su negocio envía por iniciativa propia, como recordatorios y campañas.
+              </p>
+            )}
             {errorNoContactar && <span role="alert" className="cv-error">{errorNoContactar}</span>}
             {/* «Bloquear contacto» va al lado de «No contactar»: bloquear quita visibilidad, y se decide en el mismo lugar. */}
             <BloqueoContacto
