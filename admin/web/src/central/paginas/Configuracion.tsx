@@ -7,7 +7,7 @@ import { auth, db } from '../../core/lib/firebase';
 import { useFlujos } from '../lib/flujos';
 import { useConsolaOculta } from '../componentes/ConsolaOculta';
 import { esVisible } from '../../../../functions/src/central/consola-oculta';
-import { datosDeNegocio, payloadNegocio, clavesAOmitir, errorQuienAtiende, TOPE_QUIEN_ATIENDE } from '../lib/payloadNegocio';
+import { datosDeNegocio, payloadNegocio, clavesAOmitir, errorDatosObligatorios, errorQuienAtiende, TOPE_QUIEN_ATIENDE } from '../lib/payloadNegocio';
 import { useCamposDelAsistente } from '../lib/camposDelAsistente';
 import type { IdCampo } from '../../../../functions/src/central/campos-del-asistente';
 import { TextoSeguro } from '../componentes/TextoSeguro';
@@ -304,6 +304,8 @@ export function Configuracion() {
   //  - `hashGuardadas`: el sha256 del texto guardado, junto con el texto del
   //    que se calculó, para no comparar el hash de un texto con otro texto.
   const [instruccionesGuardadas, setInstruccionesGuardadas] = useState('');
+  // El número tal como está en el documento: distingue «nunca lo cargó» (se guarda sin él) de «lo vació» (se avisa).
+  const [numeroGuardado, setNumeroGuardado] = useState('');
   const [vigentes, setVigentes] = useState('');
   const [revision, setRevision] = useState<Revision | null>(null);
   const [hashGuardadas, setHashGuardadas] = useState<{ texto: string; hex: string | null } | null>(null);
@@ -316,6 +318,7 @@ export function Configuracion() {
       const v = d.data() ?? {};
       setCargadoDe(tenantId);
       setDatos(datosDeNegocio(v));
+      setNumeroGuardado(datosDeNegocio(v)['numeroRecepcion'] ?? '');
       setCatalogoWeb(v['catalogoWebActivo'] === true);
       setHorarios(leerHorarios(v['horarios']));
       setCoordenadas(leerUbicacion(v['ubicacion']));
@@ -367,6 +370,11 @@ export function Configuracion() {
     // Sin saber qué campos están ocultos, o sin los datos guardados de ESTE comercio, no se guarda.
     if (!cargada || visibles === null) {
       setEstado('Todavía se está cargando la configuración. Espere un momento y vuelva a guardar.');
+      return;
+    }
+    const errorObligatorio = errorDatosObligatorios(datos, { numeroRecepcion: numeroGuardado }, ve);
+    if (errorObligatorio !== null) {
+      setEstado(errorObligatorio);
       return;
     }
     if (conHorario && DIAS_SEMANA.some(([clave]) => errorDelDia(horarios[clave] ?? DIA_VACIO) !== null)) {
