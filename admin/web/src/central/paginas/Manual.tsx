@@ -5,7 +5,8 @@ import { rolEn } from '../../core/lib/sesion';
 import { esVisible } from '../../../../functions/src/central/consola-oculta';
 import { ContenidoDeAyuda } from '../componentes/Ayuda';
 import { useConsolaOculta } from '../componentes/ConsolaOculta';
-import { seccionesPara } from '../lib/ayuda';
+import { filtrarPorCampos, seccionesPara } from '../lib/ayuda';
+import { useCamposDelAsistente } from '../lib/camposDelAsistente';
 import { pestanasVisibles, useModulos } from '../lib/flujos';
 
 /**
@@ -25,11 +26,14 @@ export function Manual() {
   const rol = tenantId ? rolEn(permisos, tenantId) : null;
   // «Pagar» no se explica si la consola no se lo ofrece a este negocio (mismo criterio que el menú).
   const ocultos = useConsolaOculta(tenantId);
+  // Los datos que el asistente de este negocio no usa no se explican (sin ficha leída, ninguno condicionado).
+  const { visibles } = useCamposDelAsistente(tenantId);
   const secciones = seccionesPara({
     rol: rol === 'admin' || rol === 'oper' ? rol : null,
     propietario: permisos.propietario,
     rutasDeModulo: pestanasVisibles(modulos ?? [], { rol, propietario: permisos.propietario }).map((p) => p.ruta),
-  }).filter((s) => s.id !== 'pagar' || !tenantId || esVisible(ocultos, 'pagar'));
+  }).filter((s) => s.id !== 'pagar' || !tenantId || esVisible(ocultos, 'pagar'))
+    .map((s) => filtrarPorCampos(s, visibles));
   const cantidad = secciones.length;
   useEffect(() => {
     // Un `#` mal formado (p. ej. `#%E0`) hace lanzar a `decodeURIComponent`: se ignora, el manual se ve igual.

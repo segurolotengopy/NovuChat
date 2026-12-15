@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { doc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../../core/lib/firebase';
 import { CampoMonto } from './CampoMonto';
+import { useCamposDelAsistente } from '../lib/camposDelAsistente';
+import { bloquesVisibles } from './bloquesDeConfiguracion';
 
 /**
  * Configuración ESPECÍFICA DEL VERTICAL.
@@ -123,6 +125,11 @@ export function ConfiguracionVertical({ tenantId, vertical }: { tenantId: string
   const definicion = CAMPOS[vertical];
   const [datos, setDatos] = useState<Record<string, unknown>>({});
   const [estado, setEstado] = useState<string | null>(null);
+  // Solo se pintan y se guardan los campos que el asistente de este comercio usa. Un campo oculto NO se escribe
+  // (`updateDoc` deja intacto lo guardado) y mientras carga no se pinta nada (`bloquesVisibles` devuelve []).
+  const { visibles } = useCamposDelAsistente(tenantId);
+  const claves = bloquesVisibles(vertical, visibles);
+  const camposAPintar = (definicion?.campos ?? []).filter((c) => claves.includes(c.clave));
 
   useEffect(() => {
     if (!tenantId || !definicion) return;
@@ -133,7 +140,7 @@ export function ConfiguracionVertical({ tenantId, vertical }: { tenantId: string
 
   // Sin campos que mostrar no se dibuja nada. Un titulo con un boton «Guardar»
   // y ninguna casilla debajo parece una pantalla rota.
-  if (!definicion || definicion.campos.length === 0) return null;
+  if (!definicion || camposAPintar.length === 0) return null;
 
   const guardar = async (evento: React.FormEvent) => {
     evento.preventDefault();
@@ -145,7 +152,7 @@ export function ConfiguracionVertical({ tenantId, vertical }: { tenantId: string
         actualizadoPor: auth.currentUser?.uid ?? '',
         actualizadoEn: serverTimestamp(),
       };
-      for (const c of definicion.campos) {
+      for (const c of camposAPintar) {
         const v = datos[c.clave];
         cambios[c.clave] = c.tipo === 'booleano' ? valorCasilla(c, v) : valorNumero(c, v);
       }
@@ -189,7 +196,7 @@ export function ConfiguracionVertical({ tenantId, vertical }: { tenantId: string
         </div>
       )}
       <form onSubmit={guardar}>
-        {definicion.campos.map((c) => (
+        {camposAPintar.map((c) => (
           <label key={c.clave}>
             {c.etiqueta}
             {c.tipo === 'booleano' ? (

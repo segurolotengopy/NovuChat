@@ -93,7 +93,6 @@ const CAMPOS_CON_TOPE: [RegExp, string, number][] = [
   [/^Al cerrar la conversación/, 'mensajeCierre', 300],
   [/^Si algo falla temporalmente/, 'mensajeErrorTemporal', 300],
   [/^Si no se pudo confirmar una reserva/, 'mensajeReservaNoConfirmada', 300],
-  [/^Si el servicio está suspendido/, 'mensajeComercioSuspendido', 300],
   [/^Indicaciones para el asistente/, 'instruccionesExtra', 1500],
 ];
 
@@ -144,6 +143,12 @@ test.describe('Configuración: guardado completo (CFG-01 y CFG-09)', () => {
     await expect(page.getByLabel('Domingo, hasta')).toHaveValue('22:45');
     await expect(page.getByLabel(/Publicar mi catálogo como página web/)).toBeChecked();
     await expect(page.getByText('Ubicación detectada')).toBeVisible();
+  });
+
+  test('NEGATIVA: los campos que ningún asistente usa no se pintan para el comercio', async ({ page }) => {
+    await expect(page.getByLabel(/^Nombre del negocio/)).toBeVisible();
+    await expect(page.getByLabel(/^Si el servicio está suspendido/)).toHaveCount(0);
+    await expect(page.getByLabel(/^Nombre de quien atiende/)).toHaveCount(0);
   });
 
   test('CFG-01: la dirección vacía se guarda (el asistente dice que no la tiene)', async ({ page }) => {

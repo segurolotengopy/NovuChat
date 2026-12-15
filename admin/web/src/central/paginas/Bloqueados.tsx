@@ -27,7 +27,7 @@ export function Bloqueados() {
   return (
     <section>
       <h2>{rotuloBloqueados(n)}</h2>
-      <p className="text-muted">El asistente no responde a estos teléfonos. Sus mensajes se guardan y se ven en Conversaciones, pero no cuentan para el plan.</p>
+      <p className="text-muted">El asistente no responde a estos teléfonos. Sus mensajes se guardan y se ven en Conversaciones, pero no cuentan para el plan. El bloqueo rige desde el siguiente mensaje de ese teléfono.</p>
       <PanelBloqueados tenantId={tenantId} filas={filas} comercioActivo={estadoComercio === 'activo'} capa={capa} />
     </section>
   );

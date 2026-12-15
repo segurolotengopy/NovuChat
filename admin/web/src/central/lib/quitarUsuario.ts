@@ -10,8 +10,12 @@ import { mensajeDeError } from './errores';
 
 export const AVISO_AGREGAR_EXISTENTE = 'Si agrega a alguien que ya está en la lista, su rol pasa a ser el que elija.';
 
+/**
+ * «HASTA UNA HORA»: el servidor quita el rol e impide renovar la sesión, pero las reglas deciden con el token que la
+ * persona ya tiene, que vence solo (1 h). No se promete «de inmediato» mientras las reglas no miren la ficha del miembro.
+ */
 export function textoConfirmarQuitar(correo: string): string {
-  return `¿Quitar a ${correo}? Deja de entrar a la consola de este negocio de inmediato; si tenía la edición del miniCRM, también se le quita.`;
+  return `¿Quitar a ${correo}? No podrá volver a entrar a la consola de este negocio; si la tiene abierta en este momento, puede seguir usándola hasta una hora. Si tenía la edición del miniCRM, también se le quita.`;
 }
 
 /**
@@ -26,7 +30,7 @@ export function puedeQuitar(a: { miembroId: string; titular: string | null; miUi
 }
 
 export function textoDeQuitado(correo: string): string {
-  return `Listo. ${correo} ya no entra a la consola de este negocio.`;
+  return `Listo. ${correo} ya no puede volver a entrar a la consola de este negocio. Si la tiene abierta, deja de funcionarle en una hora como máximo.`;
 }
 
 export function textoErrorQuitar(e: unknown): string {

@@ -17,6 +17,9 @@
  * explica como si funcionara.
  */
 
+import { IDS_CAMPOS } from '../../../../functions/src/central/campos-del-asistente';
+import type { IdCampo } from '../../../../functions/src/central/campos-del-asistente';
+
 export type RolDeAyuda = 'admin' | 'oper';
 
 export interface ElementoDeAyuda {
@@ -26,6 +29,13 @@ export interface ElementoDeAyuda {
   que: string;
   /** Todavía no está habilitado: se muestra con la marca «Próximamente». */
   proximamente?: true;
+  /**
+   * El campo de Configuración (o de un bloque de módulo) al que se refiere. Solo se muestra si el asistente del
+   * comercio lo usa (`filtrarPorCampos`): la ayuda no afirma nada de un dato que su pantalla no ofrece.
+   */
+  campo?: IdCampo;
+  /** Una frase más que se agrega a `que` solo si el asistente del comercio usa ese campo. */
+  ademas?: { campo: IdCampo; texto: string };
 }
 
 export interface SeccionDeAyuda {
@@ -73,8 +83,8 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     roles: [],
     resumen: [
       'Cada persona de su equipo entra con su propio correo. Lo que puede hacer depende de su rol.',
-      'El administrador (dueño o encargado) hace todo: atiende conversaciones, configura el negocio, invita a su equipo, bloquea contactos y revisa el consumo y la cuenta.',
-      'El operador (quien atiende a los clientes) toma conversaciones, responde y envía archivos y notas de voz. Además ve Inicio, Consumo y Reclamos, y Pedidos y Cobros si su negocio los usa.',
+      'El administrador (dueño o encargado) hace todo: atiende conversaciones, configura el negocio, agrega a su equipo, bloquea contactos y revisa el consumo y la cuenta.',
+      'El operador (quien atiende a los clientes) toma conversaciones, responde y envía archivos y notas de voz, cuando su negocio tiene activadas esas funciones. Además ve Inicio, Consumo y Reclamos, y Pedidos y Cobros si su negocio los usa.',
     ],
     siFalla: [
       'Si una pantalla dice «Sin permiso», esa sección corresponde a otro rol. El administrador de su negocio puede revisar su rol en Usuarios.',
@@ -115,16 +125,21 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     titulo: 'Inicio',
     roles: TODOS,
     resumen: [
-      'Es la primera pantalla después de ingresar. Muestra de un vistazo cómo va su asistente: las conversaciones del mes (lo que cuenta en su plan), los mensajes enviados y recibidos, las personas atendidas y las veces que el asistente pasó un cliente a su equipo.',
-      'También muestra si su negocio está abierto hoy según el horario cargado, cuántos servicios o productos sabe ofrecer el asistente y el estado de su cuenta.',
+      'Es la primera pantalla después de ingresar. El administrador ve de un vistazo cómo va su asistente: las conversaciones del mes (lo que cuenta en su plan), los mensajes enviados y recibidos, las personas atendidas y los clientes que pasaron a su equipo por llegar al límite de respuestas del asistente.',
+      'Todos ven si su negocio está abierto hoy según el horario cargado, cuántos servicios o productos sabe ofrecer el asistente y, el administrador, el estado de su cuenta.',
     ],
     elementos: [
-      { nombre: 'Hoy', que: 'Junto con «7 días» y «30 días», cambia el período de los mensajes y las derivaciones. Las conversaciones del mes siempre van por mes.' },
+      { nombre: 'Hoy', que: 'Junto con «7 días» y «30 días», cambia el período de los mensajes y de los clientes que pasaron a su equipo. Las conversaciones del mes siempre van por mes.' },
+      { nombre: 'Pasaron a su equipo por muchas respuestas', que: 'Cuenta los clientes que llegaron al límite de respuestas del asistente en el período y quedaron para una persona de su equipo. No cuenta los casos en que usted tomó la conversación.' },
+      { nombre: 'Lo que el asistente sabe ofrecer', que: 'Cuántos servicios o productos tiene cargados. Si su asistente ofrece el catálogo de su tienda en línea, la tarjeta lo dice.' },
       { nombre: 'Ver el consumo', que: 'Abre el detalle mes a mes.' },
       { nombre: 'Ver conversaciones', que: 'Abre la lista de conversaciones.' },
       { nombre: 'Ver detalle', que: 'Abre el estado de su cuenta.' },
     ],
-    consejos: ['Una derivación es un buen aviso: el asistente detectó que ese cliente necesitaba a una persona.'],
+    consejos: [
+      'Un cliente que pasó a su equipo por muchas respuestas espera a una persona: revise «Necesita humano» en Conversaciones.',
+      'Si no cargó un horario, la tarjeta dice «Sin horario fijo».',
+    ],
   },
   {
     id: 'conversaciones',
@@ -132,37 +147,37 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     roles: TODOS,
     resumen: [
       'Aquí está cada conversación de WhatsApp de su negocio, la más reciente arriba. Usted ve lo que el asistente responde y decide cuándo atender en persona.',
-      'Cada conversación muestra el nombre del cliente, su último mensaje y la fecha. El número verde indica mensajes que nadie de su equipo leyó todavía. «Necesita humano» significa que el asistente le pasó ese cliente a su equipo. «Ventana cerrada» significa que pasaron más de 24 horas desde el último mensaje del cliente.',
+      'Cada conversación muestra el nombre del cliente, su último mensaje y la fecha. El número verde indica mensajes que nadie de su equipo leyó todavía. «Necesita humano» reúne las conversaciones que llegaron al límite de respuestas del asistente en sus 24 horas y esperan a su equipo. «Ventana cerrada» significa que pasaron más de 24 horas desde el último mensaje del cliente.',
       'WhatsApp permite escribirle libremente a un cliente durante las 24 horas siguientes a su último mensaje: esa es la ventana. La consola le muestra cuánto tiempo queda.',
     ],
     pasos: [
       'Toque una conversación para leerla completa. Los mensajes del cliente están a la izquierda y las respuestas de su negocio a la derecha.',
-      'Para atender usted: abra «⋯ Opciones» y toque «Tomar conversación». El asistente deja de responderle a ese cliente.',
+      'Para atender usted: abra «⋯ Opciones» y toque «Tomar conversación». El asistente deja de responderle a ese cliente desde el siguiente mensaje del cliente.',
       'Escriba en «Mensaje para el cliente» y toque «Enviar». Su respuesta llega por el mismo WhatsApp de su negocio.',
-      'Al terminar, abra «⋯ Opciones» y toque «Devolver al asistente».',
+      'Al terminar, responda lo pendiente, abra «⋯ Opciones» y toque «Devolver al asistente».',
     ],
     elementos: [
       { nombre: 'Todas', que: 'Junto con «El asistente atiende», «Necesita humano», «No leídas» y «Ventana por vencer», filtra la lista y muestra cuántas hay en cada grupo.' },
       { nombre: 'Buscar por teléfono, nombre o palabra', que: 'Muestra solo las conversaciones que coinciden. La tecla / lleva directo al cuadro.' },
       { nombre: '⋯ Opciones', que: 'Reúne las acciones sobre la conversación y sobre el cliente.' },
-      { nombre: 'Tomar conversación', que: 'Usted pasa a atender al cliente. Disponible mientras la ventana de 24 horas está abierta.' },
-      { nombre: 'Devolver al asistente', que: 'El asistente vuelve a atender. Si usted lo olvida, el asistente retoma solo tras 30 minutos sin que usted escriba.' },
-      { nombre: 'Adjuntar archivo', que: 'Con la conversación tomada, envía una foto o un documento.' },
-      { nombre: 'Grabar nota de voz', que: 'Con la conversación tomada, graba y envía un audio de WhatsApp.' },
-      { nombre: 'No contactar', que: 'Marca al cliente que pidió no recibir mensajes de su negocio.' },
-      { nombre: 'Bloquear contacto', que: 'El asistente deja de responder a ese teléfono. Lo hace el administrador.' },
+      { nombre: 'Tomar conversación', que: 'Usted pasa a atender al cliente. Disponible mientras la ventana de 24 horas está abierta y si su negocio tiene activada la atención por personas. La pausa del asistente rige desde el siguiente mensaje del cliente: una respuesta que el asistente ya estaba enviando sale igual.' },
+      { nombre: 'Devolver al asistente', que: 'El asistente vuelve a atender con el próximo mensaje del cliente, así que antes responda lo pendiente. Si usted lo olvida, el asistente retoma solo tras 30 minutos sin que usted escriba o al cerrarse la ventana de 24 horas.' },
+      { nombre: 'Adjuntar archivo', que: 'Con la conversación tomada, envía una foto o un documento. Aparece solo si su negocio tiene activado el envío de archivos.' },
+      { nombre: 'Grabar nota de voz', que: 'Con la conversación tomada, graba y envía un audio de WhatsApp. Aparece solo si su negocio tiene activado el envío de archivos.' },
+      { nombre: 'No contactar', que: 'Marca al cliente que pidió no recibir mensajes de su negocio. El asistente sigue respondiendo cuando el cliente escribe; solo se detienen los mensajes que su negocio envía por iniciativa propia, como recordatorios y campañas.' },
+      { nombre: 'Bloquear contacto', que: 'El asistente deja de responder a ese teléfono del todo, desde el siguiente mensaje del cliente, y no avisa a recepción. Lo hace el administrador y solo cuando ninguna persona tiene tomada la conversación.' },
       { nombre: 'Abrir en WhatsApp', que: 'Abre el chat en su propio WhatsApp. Lo que escriba ahí queda fuera de la consola: para que todo quede registrado, use «Tomar conversación».' },
       { nombre: 'Cargar mensajes anteriores', que: 'Trae los mensajes más antiguos de la conversación.' },
       { nombre: 'Ver', que: 'Abre la foto, el audio o el documento que envió el cliente. «Descargar» lo guarda en su equipo.' },
-      { nombre: 'Retomar conversación', que: 'Enviará un mensaje de plantilla para volver a escribirle a un cliente con la ventana cerrada, mostrando antes el costo.', proximamente: true },
+      { nombre: 'Retomar conversación', que: 'Con la ventana de 24 horas cerrada, envía una plantilla de WhatsApp para volver a escribirle al cliente. Antes muestra el costo aproximado y pide marcar una casilla. Aparece solo si NovuChat lo activó para su negocio.' },
     ],
     consejos: [
       'Rutina recomendada: empiece el día por «Necesita humano», siga con «Ventana por vencer» y termine con «No leídas».',
-      'Las flechas ↑ y ↓ de arriba pasan a la conversación anterior o siguiente sin volver a la lista.',
-      'Si otra persona de su equipo tomó la conversación, usted la puede leer; así el cliente recibe una sola respuesta.',
+      'Las flechas ↑ y ↓ de arriba pasan a la conversación anterior o siguiente sin volver a la lista; con el teclado, Alt+↑ y Alt+↓.',
+      'Si otra persona de su equipo tomó la conversación, usted la puede leer y, si hace falta, tomarla usted.',
     ],
     siFalla: [
-      'Si «⋯ Opciones» dice que la conversación no se puede tomar, la ventana de 24 horas está cerrada: podrá tomarla cuando el cliente vuelva a escribir.',
+      'Si no ve «Tomar conversación», puede ser que la ventana de 24 horas esté cerrada (podrá tomarla cuando el cliente vuelva a escribir) o que la atención por personas todavía no esté activada para su negocio: la pantalla se lo dice.',
       'Si un mensaje suyo queda sin enviar, la conversación se lo indica y puede intentarlo de nuevo.',
     ],
   },
@@ -171,22 +186,36 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     titulo: 'Configuración',
     roles: ADMIN,
     resumen: [
-      'Son los datos con los que el asistente responde: nombre y descripción del negocio, dirección, enlace de Google Maps, número de recepción, política de cancelación y horario de atención.',
-      'También define la voz del asistente: su nombre, el nombre de quien atiende, el trato hacia el cliente (formal, informal o impersonal), el uso de emojis y las indicaciones del momento, como la campaña vigente o las dudas frecuentes.',
+      'Son los datos de su negocio que usa su asistente. La pantalla muestra solo los que su asistente usa hoy; lo demás queda guardado.',
+      'Si algún dato no se muestra, una línea arriba del formulario lo nombra y aclara que lo guardado se conserva.',
     ],
     pasos: [
       'Complete o corrija el dato que necesita.',
       'Toque «Guardar» al pie de la pantalla.',
-      'El asistente usa el dato nuevo desde el siguiente mensaje.',
+      'El asistente lee el dato nuevo en el siguiente mensaje.',
     ],
     elementos: [
-      { nombre: 'Horario de atención (opcional)', que: 'Marque «Cerrado» los días que no abre. Con «Agregar turno» carga hasta tres turnos por día.' },
-      { nombre: 'Indicaciones para el asistente (opcional)', que: 'Hasta 1500 caracteres con lo que el asistente debe saber hoy. Se revisan automáticamente antes de usarse.' },
-      { nombre: 'Mensajes fijos', que: 'Los textos que el asistente usa al cerrar una conversación o cuando algo falla temporalmente.' },
+      { nombre: 'Nombre del negocio', que: 'Es como el asistente nombra a su negocio.', campo: 'nombreNegocio' },
+      { nombre: 'Descripción', que: 'Qué hace su negocio, en pocas líneas.', campo: 'descripcion' },
+      { nombre: 'Dirección del local', que: 'Es lo que el asistente le dice al cliente. Escríbala completa, con zona y referencias: si la deja vacía, su asistente no tendrá ese dato actualizado.', campo: 'direccion' },
+      { nombre: 'Enlace de Google Maps (opcional)', que: 'Se incluye, junto con la dirección, en las confirmaciones y cuando un cliente pregunta dónde quedan. Solo se aceptan enlaces de Google Maps.', campo: 'direccionMaps' },
+      { nombre: 'Número de recepción (sin +, solo dígitos)', que: 'El WhatsApp al que su asistente avisa a su equipo.', campo: 'numeroRecepcion' },
+      { nombre: 'ID del calendario de Google (agenda del negocio)', que: 'El calendario donde el asistente agenda las citas. Solo aparece si su negocio usa Agenda.', campo: 'calendarioId' },
+      { nombre: 'Política de cancelación', que: 'Lo que el asistente responde cuando un cliente pregunta por cancelar.', campo: 'politicaCancelacion' },
+      { nombre: 'Horario de atención (opcional)', que: 'Marque «Cerrado» los días que no abre. Con «Agregar turno» carga hasta tres turnos por día. Si no carga ninguno, el asistente no menciona horarios.', campo: 'horario' },
+      { nombre: 'Nombre del asistente (opcional)', que: 'Es el nombre con el que se presenta su asistente. Con nombre o sin él, se presenta como asistente virtual y, si le preguntan, dice con naturalidad que es una inteligencia artificial.', campo: 'nombreAsistente' },
+      { nombre: 'Nombre de quien atiende (opcional)', que: 'Ningún asistente usa hoy este dato: se conserva por si más adelante se activa.', campo: 'nombreQuienAtiende' },
+      { nombre: 'Cómo trata al cliente', que: 'El trato del asistente hacia el cliente: formal, informal o impersonal. Es lo que su cliente nota en el primer mensaje.', campo: 'tratamiento' },
+      { nombre: 'Emojis', que: 'Ninguno, pocos o varios.', campo: 'estiloEmojis' },
+      { nombre: 'Indicaciones para el asistente (opcional)', que: 'Hasta 1500 caracteres con lo que el asistente debe saber hoy, como la campaña vigente. Se revisan automáticamente antes de usarse; si algo no corresponde, la pantalla lo dice y el asistente sigue con la versión anterior.', campo: 'instruccionesExtra' },
+      { nombre: 'Al cerrar la conversación', que: 'El texto que el asistente usa al despedirse.', campo: 'mensajeCierre' },
+      { nombre: 'Si algo falla temporalmente', que: 'El texto que el asistente envía cuando tiene un problema pasajero.', campo: 'mensajeErrorTemporal' },
+      { nombre: 'Si no se pudo confirmar una reserva', que: 'El texto que el asistente envía cuando una reserva no quedó confirmada.', campo: 'mensajeReservaNoConfirmada' },
+      { nombre: 'Si el servicio está suspendido', que: 'Ningún asistente usa hoy este texto: se conserva por si más adelante se activa.', campo: 'mensajeComercioSuspendido' },
+      { nombre: 'Catálogo web', que: 'Publica su catálogo como página web con su logo y sus colores, para que el asistente mande el enlace al cliente. Solo aparece si su negocio vende.', campo: 'catalogoWeb' },
       { nombre: 'Horario que pasa la medianoche', que: 'Cargar un turno como de 18:00 a 02:00. Por ahora, cargue el cierre a las 23:45 y aclare el horario real en la descripción.', proximamente: true },
     ],
     consejos: [
-      'Escriba la dirección completa, con zona y referencias: es lo que el asistente le dice al cliente.',
       'Mantener estos datos al día es la mejor forma de que el asistente responda bien.',
     ],
     siFalla: ['Si un dato no se guarda, la pantalla indica cuál revisar. Corríjalo y toque «Guardar» otra vez.'],
@@ -196,42 +225,46 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     titulo: 'Servicios o Productos',
     roles: ADMIN,
     resumen: [
-      'Es lo que su negocio ofrece, con precio, duración y foto. El asistente ofrece exactamente lo que está aquí. La pantalla se llama Servicios, Productos o Catálogo según su negocio, y arriba indica cuántos ítems permite su plan.',
+      'Es lo que su negocio ofrece, con precio y foto. Según su asistente, es lo que ofrece por WhatsApp y en su catálogo web. La pantalla se llama Servicios, Productos o Catálogo según su negocio, y arriba indica cuántos ítems permite su plan.',
+      'Si la pantalla le avisa que su asistente todavía no ofrece desde esta lista, lo que cargue queda guardado y se usa en su catálogo web si lo tiene encendido. Si le avisa que su asistente ofrece el catálogo de su tienda en línea, los cambios de productos, precios y existencias se hacen en su tienda.',
     ],
     pasos: [
       'Para agregar: complete el formulario del pie de la pantalla y toque «Agregar».',
       'Para cambiar un ítem: toque «Editar» en su fila.',
-      'Para dejar de ofrecerlo: toque «Dar de baja». El ítem conserva su historial y puede volver a ofrecerse.',
+      'Para dejar de ofrecerlo: toque «Dar de baja». El ítem conserva su historial y puede volver a ofrecerse con «Volver a ofrecer».',
     ],
     elementos: [
-      { nombre: 'Buscar', que: 'Junto con los filtros de área, estado, foto y precio, encuentra un ítem en un catálogo largo.' },
-      { nombre: 'Ordenar por', que: 'Ordena por nombre, precio o fecha de cambio.' },
-      { nombre: 'Subir foto', que: 'Carga la foto del ítem. Se muestra entera, sin recortes.' },
+      { nombre: 'Buscar', que: 'Junto con los filtros de área, estado, foto, existencias y precio, encuentra un ítem en un catálogo largo.' },
+      { nombre: 'Ordenar por', que: 'Ordena por nombre, precio, existencias o fecha de cambio.' },
+      { nombre: 'Precio (déjelo vacío si se cotiza)', que: 'Con Agenda, si lo deja vacío el asistente dice que el precio se da en consulta. Sin Agenda, si lo deja vacío el asistente no ofrece el producto y no aparece en su catálogo web: para que se ofrezca, cargue su precio. No ponga cero: cero significa gratis.' },
+      { nombre: 'Foto (opcional)', que: 'La dirección de una foto que ya tenga publicada (su web, su Drive con enlace público, su Instagram). Se muestra en su catálogo web desde donde está; si la borra de allá, deja de verse. Tiene que empezar con https://.' },
+      { nombre: 'Subir foto', que: 'Carga la foto del ítem desde su equipo. Se muestra entera, sin recortes.' },
       { nombre: 'Importar o exportar en lote', que: 'Carga o descarga muchos ítems de una vez con una planilla.' },
       { nombre: 'Descargar el catálogo actual', que: 'Baja la planilla con su catálogo, lista para corregir y volver a subir.' },
+      { nombre: 'Cómo lo ve su cliente', que: 'Muestra su página de catálogo web como la ve el cliente, solo para mirar. No se publica lo que no tiene precio ni lo que está agotado.' },
     ],
-    consejos: ['Un precio «A consultar» hace que el asistente derive la consulta de precio a su equipo.'],
   },
   {
     id: 'campanas',
     titulo: 'Campañas',
     roles: ADMIN,
     resumen: [
-      'Cuando usted publica un anuncio de Meta que lleva a WhatsApp, el cliente llega con un mensaje ya escrito. Si carga aquí ese mismo texto con las fechas de la campaña, el asistente reconoce de dónde viene el cliente y le responde directo a lo que vino a buscar.',
-      'Arriba se indica cuántas campañas permite su plan.',
+      'Cuando usted crea un anuncio de Meta que lleva a WhatsApp, elige el mensaje que le queda escrito a la persona. Pegue aquí ese mismo texto, con las fechas de la campaña. Cuando alguien llegue con ese mensaje, el asistente reconoce de qué campaña viene.',
+      'Antes de aplicar una campaña se revisa que las fechas tengan sentido y que el texto sea de lo que su negocio ofrece. Arriba se indica cuántas campañas permite su plan.',
     ],
     pasos: [
-      'En «Nueva campaña», escriba los titulares del anuncio (de 1 a 5).',
+      'En «Nueva campaña», escriba al menos un titular del anuncio, el texto que deja el anuncio o un Ad ID. Los titulares son hasta 5.',
       'Elija el producto o servicio del anuncio, si corresponde.',
-      'Pegue el mensaje del anuncio tal como lo configuró en Meta y elija las fechas.',
-      'Toque «Agregar campaña».',
+      'Pegue el mensaje del anuncio tal como lo configuró en Meta y elija las fechas de inicio y fin.',
+      'Toque «Agregar campaña». En unos segundos verá en la lista si la revisión la aprobó.',
     ],
     elementos: [
       { nombre: 'Agregar titular', que: 'Suma una variante del título del anuncio.' },
-      { nombre: 'Agregar Ad ID', que: 'Asocia el identificador del anuncio de Meta, para reconocerlo aunque el cliente cambie el texto.' },
+      { nombre: 'Texto exacto que deja el anuncio', que: 'El mensaje que le queda escrito a la persona al tocar el anuncio.', ademas: { campo: 'campanaRespuestaDirecta', texto: ' Con ese mensaje, el asistente le responde directo a lo que vino a buscar, sin mostrarle el menú; si el texto es igual a una opción de su menú, la persona entra directo a esa opción.' } },
+      { nombre: 'Agregar Ad ID', que: 'Asocia el identificador del anuncio de Meta (solo números, de 8 a 32 dígitos), para reconocerlo aunque el cliente cambie el texto.' },
     ],
     consejos: ['Mayúsculas, tildes, signos y emojis dan igual; una palabra de más o de menos, sí cuenta.'],
-    siFalla: ['«Agregar campaña» se habilita cuando están completos los titulares, el mensaje y las fechas.'],
+    siFalla: ['Si «Agregar campaña» no se habilita, la pantalla muestra debajo qué falta: un titular, el texto o un Ad ID, y fechas válidas.'],
   },
   {
     id: 'agenda',
@@ -256,8 +289,8 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     roles: TODOS,
     porModulo: true,
     resumen: [
-      'Reúne los pagos que sus clientes hicieron con su QR y los comprobantes que enviaron. La consola coteja el monto, la cuenta y la hora del comprobante y le dice si los datos coinciden.',
-      'Quien confirma que el dinero entró es usted, mirando su cuenta bancaria: un comprobante es una imagen.',
+      'Reúne los pagos que sus clientes hicieron con su QR y los comprobantes que enviaron. El servidor coteja el monto, la cuenta y la hora del comprobante y le dice si los datos coinciden.',
+      'Quien confirma que el dinero entró es usted, mirando su cuenta bancaria: un comprobante es una imagen y se puede editar.',
     ],
     pasos: [
       'Elija el período con «Hoy», «7 días», «30 días» o «Entre fechas».',
@@ -265,7 +298,7 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
       'Verifique el ingreso en su banco. El administrador lo marca con «Comprobar».',
     ],
     elementos: [
-      { nombre: 'Datos coinciden', que: 'El monto, la cuenta y la hora del comprobante coinciden con el cobro. «Hay una diferencia» le indica cuál dato revisar.' },
+      { nombre: 'Datos coinciden', que: 'El monto, la cuenta y la hora del comprobante coinciden con el cobro; puede decir que coinciden de forma aproximada. «Hay una diferencia» le indica cuál dato revisar. No significa que el dinero haya entrado.' },
       { nombre: 'Comprobado', que: 'Una persona de su negocio vio el pago en la cuenta bancaria.' },
     ],
   },
@@ -275,15 +308,24 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     roles: ADMIN,
     porModulo: true,
     resumen: [
-      'Aquí carga el QR de cobro de su banco y los datos con los que la consola coteja los comprobantes: titular, cuenta destino y vencimiento. Con el QR cargado, el asistente puede pedir la seña de una cita o cobrar un pedido.',
+      'Aquí carga el QR de cobro de su banco y los datos con los que el servidor coteja los comprobantes (titular y cuenta destino), y la fecha de vencimiento del QR.',
+      'Un QR guardado queda en pausa hasta que NovuChat active el cobro real para su negocio. Solo entonces el asistente lo usa para pedir la seña de una cita o cobrar un pedido. El estado se ve en esta pantalla: «Guardado, todavía sin cobrar» o «Cobrando».',
     ],
     pasos: [
       'En «Cargar mi QR», suba la imagen del QR que le da la aplicación de su banco.',
       'Complete el titular y la cuenta destino tal como figuran en su banco.',
       'Toque «Guardar mi QR».',
-      'Si usa seña para reservar, defina el monto y los minutos de espera, y guarde la seña con el botón de ese bloque.',
     ],
-    consejos: ['Use un QR que se pueda cobrar muchas veces y revise su fecha de vencimiento.'],
+    elementos: [
+      { nombre: '¿Qué día vence el QR?', que: 'Lo dice la aplicación de su banco al generarlo. Antes de esa fecha, cargue aquí el QR nuevo y avise a NovuChat desde «Reclamos» para activarlo.' },
+      { nombre: 'Cambiar el QR', que: 'Guardar un QR nuevo deja el cobro en pausa hasta que NovuChat lo active: si su cobro está activo, la pantalla le pide marcar una casilla para confirmarlo. En algunos negocios el cambio lo hace NovuChat.' },
+      { nombre: 'Imagen del QR que administra NovuChat', que: 'Es una imagen de QR que NovuChat cargó para su asistente y administra. Para cambiarla, escríbanos desde «Reclamos». Aparece solo en negocios con venta.' },
+      { nombre: 'Importe de la seña', que: 'En bolivianos redondos. Con 0 no se pide seña: el asistente agenda la cita directamente. Se guarda con el botón de su propio bloque.', campo: 'sena' },
+      { nombre: 'Minutos que se retiene el horario', que: 'Entre 5 y 180. Pasado ese tiempo sin comprobante, la cita retenida se libera sola.', campo: 'sena' },
+      { nombre: 'Costo de envío', que: 'Lo que se suma al pedido cuando el cliente pide envío.', campo: 'costoDelivery' },
+      { nombre: 'Recargo de flota', que: 'Se suma al costo de envío en las zonas que lo necesitan.', campo: 'recargoFlota' },
+    ],
+    consejos: ['Use un QR que se pueda cobrar muchas veces y sin monto fijo, y revise su fecha de vencimiento.'],
   },
   {
     id: 'pedidos',
@@ -291,12 +333,12 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     roles: TODOS,
     porModulo: true,
     resumen: [
-      'Muestra lo que hay que preparar y entregar: los pedidos de su catálogo web y los que el asistente toma por WhatsApp con QR. Un pedido nuevo aparece solo, sin recargar la pantalla.',
+      'Muestra lo que hay que preparar y entregar: los pedidos de su catálogo web y los que el asistente toma por WhatsApp con QR. Las conversaciones sin QR no aparecen aquí: están en «Conversaciones». Un pedido nuevo aparece solo, sin recargar la pantalla.',
     ],
     elementos: [
-      { nombre: 'Confirmar', que: 'Marca el pedido como confirmado por su negocio.' },
-      { nombre: 'Avisar al cliente', que: 'Le envía al cliente el aviso del estado de su pedido.' },
-      { nombre: 'Anular pedido', que: 'Deja el pedido sin efecto.' },
+      { nombre: 'Confirmar', que: 'En un pedido recibido de la tienda en línea, lo confirma con la tienda. El cliente no recibe aviso por esto.' },
+      { nombre: 'Avisar al cliente', que: 'Le envía por WhatsApp el aviso de que un producto se agotó o de que el pedido se anuló, dentro de las 24 horas. Cuesta un mensaje y se puede enviar hasta 3 veces por pedido para cada tipo de aviso. Para avisar, use este botón: confirmar o anular no avisan.' },
+      { nombre: 'Anular pedido', que: 'Solo el administrador, en un pedido confirmado de la tienda en línea. La tienda recupera las existencias y no se puede deshacer. El cliente no recibe aviso.' },
     ],
   },
   {
@@ -305,12 +347,14 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     roles: ADMIN,
     porModulo: true,
     resumen: [
-      'Lleva las existencias de los productos que usted decide controlar. El asistente ofrece solo lo que tiene existencias, y cada venta las descuenta.',
+      'Lleva las existencias de los productos que usted decide controlar. Un producto sin existencias cargadas se ofrece siempre. Cuando llega a cero, el asistente deja de ofrecerlo y dice que se acabó. Los pedidos de su catálogo web descuentan solos; lo vendido por WhatsApp se ajusta con «Contar».',
     ],
     elementos: [
       { nombre: 'Existencias', que: 'Lo que queda de cada producto con control.' },
-      { nombre: 'Agotados', que: 'Los productos que el asistente dejó de ofrecer por falta de existencias.' },
-      { nombre: 'Movimientos', que: 'El historial: carga inicial, reposición, venta, merma y ajuste.' },
+      { nombre: 'Contar', que: 'Fija cuántas unidades hay en este momento, según su conteo.' },
+      { nombre: 'Reponer', que: 'Suma unidades que llegaron.' },
+      { nombre: 'Agotados', que: 'Los productos en cero, que el asistente ya no ofrece, y los que quedan pocos.' },
+      { nombre: 'Movimientos', que: 'El historial: venta, reposición, ajuste, merma y carga inicial. Sin movimientos todavía, aparecerán aquí los pedidos del catálogo web que descuenten existencias y cada conteo o reposición que usted haga.' },
     ],
   },
   {
@@ -319,13 +363,14 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     roles: ADMIN,
     porModulo: true,
     resumen: [
-      'Configura lo que el asistente presenta a un interesado: los rubros que atiende, los planes con sus cargos y las aclaraciones. Los cambios se usan desde el siguiente mensaje.',
+      'Configura lo que el asistente de captación de su número presenta a un interesado: el mensaje para quien ya es cliente, los rubros que atiende, los planes con sus cargos y las aclaraciones. El asistente lee estos datos en cada mensaje: lo que guarde se usa desde el siguiente.',
     ],
     elementos: [
       { nombre: 'Subir PDF o imagen', que: 'Carga el archivo de planes que el asistente envía.' },
-      { nombre: 'Comprobar archivo', que: 'Verifica que el archivo se pueda enviar por WhatsApp.' },
-      { nombre: 'Guardar', que: 'Guarda los cambios.' },
+      { nombre: 'Comprobar archivo', que: 'Guarda los cambios y verifica que el archivo se pueda enviar por WhatsApp.' },
+      { nombre: 'Guardar', que: 'Guarda los cambios. Nada cambia hasta que toque este botón.' },
     ],
+    consejos: ['La plantilla del aviso interno tiene que estar aprobada en Meta: si no, el aviso a su equipo no llega.'],
   },
   {
     id: 'usuarios',
@@ -338,9 +383,12 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
       'Toque «Agregar usuario». La persona queda en la lista y entra con su propio correo y contraseña.',
     ],
     elementos: [
-      { nombre: 'Quitar usuario', que: 'Toque «Sí, quitar» para confirmar. La persona deja de entrar a la consola de inmediato. No se puede quitar al titular de la cuenta ni a usted mismo.' },
+      { nombre: 'Quitar usuario', que: 'Lo ve el administrador que entró con su correo y contraseña. Toque «Sí, quitar» para confirmar: la persona no puede volver a entrar a la consola; si la tiene abierta en ese momento, puede seguir usándola hasta una hora. Si tenía la edición del miniCRM, también se le quita. No se puede quitar al titular de la cuenta ni a usted mismo.' },
     ],
-    consejos: ['Dé a cada persona su propio usuario: así la consola registra quién atendió a cada cliente.'],
+    consejos: [
+      'Dé a cada persona su propio usuario: así la consola registra quién atendió a cada cliente.',
+      'Si agrega a alguien que ya está en la lista, su rol pasa a ser el que elija. Para devolver el acceso a quien quitó, vuelva a agregarlo.',
+    ],
     siFalla: ['NovuChat no envía ningún correo: solo se puede agregar a quien ya tiene su cuenta de la consola. Si la persona todavía no la tiene, pídala a NovuChat desde «Reclamos».'],
   },
   {
@@ -348,13 +396,14 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     titulo: 'Contactos',
     roles: ADMIN,
     resumen: [
-      'Son las personas de referencia de su negocio (dueño, recepción, facturación, técnico). Sirven para que NovuChat sepa a quién escribir por facturación y avisos del servicio.',
+      'Son las personas de referencia de su negocio (dueño, recepción, facturación, técnico) para NovuChat. Su asistente no las usa: los avisos a su equipo van al «Número de recepción» de Configuración.',
     ],
     pasos: [
       'En «Agregar», complete el nombre, el rol en el negocio y el teléfono.',
-      'Marque «Es el contacto comercial» en la persona que recibe la facturación y los avisos.',
+      'Marque «Es el contacto comercial» en la persona de referencia de su negocio para NovuChat.',
       'Toque «Guardar contacto».',
     ],
+    consejos: ['«Quitar» borra el contacto de inmediato, sin pedir confirmación.'],
   },
   {
     id: 'bloqueados',
@@ -374,18 +423,18 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     roles: TODOS,
     resumen: [
       'Muestra, mes a mes, cuánto se usó su asistente.',
-      'Conversación: hasta 25 respuestas del asistente a un mismo cliente en 24 horas. Es lo que cuenta en su plan.',
+      'Conversación: hasta 25 respuestas del asistente a un mismo cliente en 24 horas. Es lo que cuenta en su plan. Si un cliente necesita más, el asistente sigue atendiéndolo y desde la respuesta 26 se cuenta otra conversación.',
       'Atención: personas distintas del mes. Un cliente que vuelve tres veces son tres conversaciones y una atención.',
       'Cierre: una cita agendada o un pedido confirmado. Le muestra si el asistente está vendiendo.',
     ],
-    elementos: [{ nombre: 'Ver el detalle', que: 'Abre el desglose del mes por tipo de mensaje.' }],
+    elementos: [{ nombre: 'Ver el detalle', que: 'Abre la lista de los últimos 50 cierres registrados: cuándo, de qué tipo y la referencia.' }],
   },
   {
     id: 'cuenta',
     titulo: 'Cuenta',
     roles: ADMIN,
     resumen: [
-      'Es el estado de su cuenta: la modalidad (demostración, prueba o producción), su plan con la mensualidad en dólares y en bolivianos al tipo de cambio oficial del día, la titularidad del número, los cambios incluidos del mes, el tope de su catálogo y el próximo vencimiento.',
+      'Es el estado de su cuenta: la modalidad (demostración, prueba o producción), su plan con la mensualidad en dólares y en bolivianos al tipo de cambio oficial del día, la titularidad del número, los cambios incluidos del mes, el tope de su catálogo, el próximo vencimiento y los límites de atención: a cuántas respuestas la conversación pasa a una persona de su equipo y a cuántas el asistente deja de responder a ese cliente hasta que pasen 24 horas desde que empezó su atención.',
     ],
     consejos: ['Para consultas sobre su facturación, use Reclamos con la categoría Facturación.'],
   },
@@ -395,14 +444,16 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     roles: ADMIN,
     resumen: [
       'Muestra su modalidad, su plan y sus pagos anteriores. Cada pago guarda el tipo de cambio con el que se calculó el importe en bolivianos.',
-      'En una cuenta en producción, desde aquí se emite el QR para pagar la mensualidad y se consulta al banco si el pago entró.',
+      'Desde aquí se emite el QR para pagar a NovuChat y se consulta al banco si el pago entró.',
     ],
     pasos: [
+      'Elija qué quiere pagar: la mensualidad de su plan, una bolsa o la instalación.',
       'Elija cuántos meses paga por adelantado, si corresponde.',
       'Toque «Emitir el QR» y páguelo desde la aplicación de su banco.',
-      'Toque «Ya pagué: consultar al banco» para confirmar el pago.',
+      'Toque «Ya pagué: consultar al banco» para ver si el banco ya lo registró. NovuChat no confirma pagos: lo confirma el banco.',
     ],
-    siFalla: ['Una cuenta en demostración o en prueba se usa sin costo: el paso a producción lo coordina NovuChat con usted.'],
+    consejos: ['El plan lo cambia NovuChat, para subir o para bajar: pídalo en Reclamos con la categoría Facturación.'],
+    siFalla: ['Una cuenta en demostración se usa sin costo y desde aquí no se paga nada: el paso a prueba o a producción lo hace NovuChat. Si hay un cobro emitido, puede consultarlo o usar «Cancelar este cobro».'],
   },
   {
     id: 'reclamos',
@@ -442,7 +493,11 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     resumen: [
       'Muestra con qué correo ingresó y le permite cambiar su contraseña.',
     ],
-    pasos: ['En «Cambiar mi contraseña», escriba la actual y dos veces la nueva.', 'Confirme el cambio.'],
+    pasos: [
+      'En «Cambiar mi contraseña», escriba la contraseña nueva y repítala en «Repetirla».',
+      'Toque «Cambiar contraseña». Si prefiere, use «Prefiero recibir un enlace por correo».',
+    ],
+    siFalla: ['Por seguridad, para cambiar la contraseña hace falta haber entrado hace poco: si la pantalla se lo pide, salga y vuelva a ingresar.'],
   },
   {
     id: 'general-celular',
@@ -465,7 +520,7 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     roles: [],
     soloPropietario: true,
     resumen: [
-      'La cuenta de un comercio vista por NovuChat: plan, modalidad, titularidad, umbrales, suspensión, pagos cargados a mano y lo que la consola le muestra al comercio.',
+      'La cuenta de un comercio vista por NovuChat: plan, modalidad, titularidad, umbrales, suspensión, pagos en revisión y cargados a mano, nombres de producto registrados, reinicio de un teléfono de prueba y el corte del comercio.',
     ],
   },
 ];
@@ -526,4 +581,30 @@ export function seccionesPara(lector: LectorDelManual): SeccionDeAyuda[] {
     if (lector.rol === null || !s.roles.includes(lector.rol)) return false;
     return !s.porModulo || lector.rutasDeModulo.includes(s.id);
   });
+}
+
+/**
+ * La sección sin lo que el asistente de este comercio no usa. Un elemento con `campo` solo queda si el campo está
+ * entre los visibles; la frase `ademas` se agrega solo si su campo está visible. Con `visibles` en `null` (todavía
+ * se lee la ficha o no hay negocio) no se afirma nada de un campo condicionado: esos elementos salen. Pura.
+ */
+export function filtrarPorCampos(seccion: SeccionDeAyuda, visibles: ReadonlySet<IdCampo> | null): SeccionDeAyuda {
+  if (!seccion.elementos) return seccion;
+  const elementos = seccion.elementos
+    .filter((e) => e.campo === undefined || (visibles !== null && visibles.has(e.campo)))
+    .map((e) => {
+      const { ademas, ...resto } = e;
+      if (!ademas) return e;
+      return visibles !== null && visibles.has(ademas.campo) ? { ...resto, que: `${e.que}${ademas.texto}` } : resto;
+    });
+  return { ...seccion, elementos };
+}
+
+/** Los `campo` de la ayuda que no existen en el manifiesto de campos del asistente (debe ser vacío). */
+export function camposInexistentes(secciones: readonly SeccionDeAyuda[]): string[] {
+  const conocidos = new Set<string>(IDS_CAMPOS);
+  return secciones.flatMap((sec) => (sec.elementos ?? [])
+    .flatMap((e) => [e.campo, e.ademas?.campo])
+    .filter((c): c is IdCampo => c !== undefined && !conocidos.has(c))
+    .map((c) => `${sec.id}: ${c}`));
 }

@@ -28,7 +28,7 @@ export const TUTEO = new RegExp('(?<![\\wáéíóúñ$._-])(' + [
   'dejas', 'pasas', 'ofreces', 'enteras', 'resuelves', 'eliges', 'escribes', 'tocas', 'abres', 'pongas', 'tengas',
   'llegaste', 'diste', 'compartiste', 'entraste', 'cargaste', 'guardaste', 'recuerdas', 'recuerdes', 'llevas', 'buscas', 'escribas', 'podrás', 'verás', 'tendrás', 'podés', 'tenés', 'querés',
   // imperativos de tú con enclítico
-  'hazlo', 'cárgalo', 'cárgala', 'inténtalo', 'ábrelo', 'cámbialo', 'cámbiala', 'sepáralos', 'súbelo', 'súbela', 'bórralo',
+  'hazlo', 'tenlo', 'ponlo', 'dilo', 'cárgalo', 'cárgala', 'inténtalo', 'ábrelo', 'cámbialo', 'cámbiala', 'sepáralos', 'súbelo', 'súbela', 'bórralo',
   'avísanos', 'escríbenos', 'comunícate', 'fíjate', 'asegúrate',
 ].join('|') + ')(?![\\wáéíóúñ_-])', 'i');
 
