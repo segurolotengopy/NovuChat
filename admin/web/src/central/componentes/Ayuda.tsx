@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { tramoDeTitulo } from '../../core/lib/tramoDeTitulo';
-import { ayudaDe } from '../lib/ayuda';
+import { ayudaDe, filtrarPorCampos } from '../lib/ayuda';
+import { useCamposDelAsistente } from '../lib/camposDelAsistente';
 import type { SeccionDeAyuda } from '../lib/ayuda';
 
 /**
@@ -73,7 +74,10 @@ export function BotonAyuda({ sinManual = false, tenantId, seccionDeInicio }: {
   const { pathname } = useLocation();
   const dialogo = useRef<HTMLDialogElement>(null);
   const tramo = tramoDeTitulo(pathname);
-  const seccion = ayudaDe(tramo === '' && seccionDeInicio ? seccionDeInicio : tramo);
+  const original = ayudaDe(tramo === '' && seccionDeInicio ? seccionDeInicio : tramo);
+  // La ayuda solo nombra los datos que el asistente de ESTE comercio usa; mientras se lee la ficha, ninguno condicionado.
+  const { visibles } = useCamposDelAsistente(tenantId);
+  const seccion = original ? filtrarPorCampos(original, visibles) : null;
   // Al cambiar de pantalla el panel se cierra: la ayuda abierta era de la pantalla anterior.
   // Solo si está abierto: no se llama a `close()` en vano (y hay motores de prueba sin `<dialog>` completo).
   useEffect(() => { if (dialogo.current?.open) dialogo.current.close(); }, [pathname]);

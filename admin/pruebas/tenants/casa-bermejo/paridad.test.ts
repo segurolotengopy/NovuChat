@@ -45,7 +45,8 @@ describe('1. la copia congelada es la que se dice', () => {
     expect(createHash('sha256').update(BYTES_CONGELADOS).digest('hex')).toBe(SHA256_CONGELADO);
     expect(ANTES_F.nodes).toHaveLength(72);
   });
-  it('el `casa-bermejo.json` del DISCO es idéntico, byte a byte, a la copia congelada (la migración no cambia el flujo vivo)', () => {
+  // Mientras haya diferencias DECLARADAS (un reclamo con botón de Andres, §5), el disco ya no es la copia congelada: la red de paridad (§3) es la que lo gobierna.
+  it.skipIf(DIFERENCIAS_DECLARADAS.length > 0)('el `casa-bermejo.json` del DISCO es idéntico, byte a byte, a la copia congelada (la migración no cambia el flujo vivo)', () => {
     const disco = readFileSync(new URL('../../../../Flujos/clientes/casa-bermejo/casa-bermejo.json', import.meta.url));
     expect(createHash('sha256').update(disco).digest('hex')).toBe(SHA256_CONGELADO);
     expect(disco.equals(BYTES_CONGELADOS)).toBe(true);
@@ -158,8 +159,9 @@ describe('4. el comparador tiene dientes (cada mutación sembrada en el AHORA lo
 });
 
 describe('5. la tabla de diferencias declaradas solo puede achicarse', () => {
-  it('hoy está vacía, y cada fila futura exige guion, turno, campo, porqué y quién la autorizó', () => {
-    expect(DIFERENCIAS_DECLARADAS).toEqual([]);
+  it('hoy tiene solo la fila del reclamo del nombre (14/12), y cada fila exige guion, turno, campo, porqué y quién la autorizó', () => {
+    expect([...new Set(DIFERENCIAS_DECLARADAS.map((d) => d.guion))]).toEqual(['nombre-pedido-sin-bucle-14-12']);
+    expect(DIFERENCIAS_DECLARADAS).toHaveLength(4);
     for (const d of DIFERENCIAS_DECLARADAS) { expect(d.porque.length).toBeGreaterThan(20); expect(d.autorizadoPor.length).toBeGreaterThan(3); expect(GUIONES.map((g) => g.nombre)).toContain(d.guion); }
   });
   it('NEGADO: una declarada que NO ocurre se delata como «sin uso» (la tabla no puede acumular filas muertas)', () => {
