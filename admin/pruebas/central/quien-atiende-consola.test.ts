@@ -49,3 +49,11 @@ describe('consola: nombre de quien atiende', () => {
     expect(motivoQuienAtiendeInvalido(valor)).toBeNull();
   });
 });
+
+describe('consola: el campo solo se pinta si el asistente lo usa', () => {
+  const pantalla = readFileSync(join(aqui, '..', '..', 'web', 'src', 'central', 'paginas', 'Configuracion.tsx'), 'utf8');
+  it('«Nombre de quien atiende» va detrás de `ve(...)` y su validación también', () => {
+    expect(pantalla).toContain("ve('nombreQuienAtiende') && grupo('Nombre de quien atiende (opcional)'");
+    expect(pantalla).toContain("ve('nombreQuienAtiende') ? errorQuienAtiende(atiende) : null");
+  });
+});

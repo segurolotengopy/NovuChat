@@ -31,6 +31,11 @@ vi.mock('../../web/src/core/lib/firebase', () => ({ db: {}, funciones: {}, auth:
 vi.mock('../../web/src/core/lib/contexto', () => ({
   useSesion: () => ({ usuario: null, permisos: { propietario: false, tenants: {}, version: 0 } }),
 }));
+// Configuración pinta según los campos de su asistente: aquí, sin dato por comercio (lo de siempre menos lo sin efecto).
+vi.mock('../../web/src/central/lib/camposDelAsistente', async () => {
+  const m = await import('../../functions/src/central/campos-del-asistente');
+  return { useCamposDelAsistente: () => ({ visibles: m.camposVisibles(null), ocultosPorVariante: [...m.CAMPOS_SIN_EFECTO] }) };
+});
 vi.mock('../../web/src/central/componentes/ConsolaOculta', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../web/src/central/componentes/ConsolaOculta')>();
   return { ...real, useConsolaOculta: () => LISTA };
