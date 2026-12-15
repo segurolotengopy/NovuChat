@@ -375,7 +375,8 @@ export function TableroComercio({ tenantId, esAdmin }: { tenantId: string; esAdm
           sinHorario: !tieneHorario(negocio.get('horarios')),
           items: items.data().count,
           agendas: agendas.data().count,
-          catalogoExterno: catalogoExternoActivo(pedidos?.data()),
+          // El servidor exige además que el comercio tenga encendido su catálogo web.
+          catalogoExterno: negocio.get('catalogoWebActivo') === true && catalogoExternoActivo(pedidos?.data()),
           estadoPago: cuenta?.get('estadoPago'),
           motivoPago: cuenta?.get('motivoVisible'),
           avisoConsumo: avisoConsumoVigente(cuenta?.data()),
