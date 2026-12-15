@@ -5139,7 +5139,8 @@ describe('la promo de temporada por el flujo: la bienvenida de la campaña, los 
       expect(c, m).not.toMatch(/asistente virtual/);
     }
     // NEGADO: «¿eres real?» y «¿hablo con una persona?» siguen siendo identidad, también en la campaña.
-    for (const m of ['¿eres real?', '¿hablo con una persona?']) expect(cuerpo(j.texto(m).aMi[0]!), m).toMatch(/asistente virtual/);
+    for (const m of ['¿eres real?', '¿hablo con una persona?', '¿es real o es un programa?', '¿es real o una grabación?', '¿es real o es chatgpt?', '¿quien responde es real?',
+      '¿es real que atiende alguien?', '¿esto es real o son mensajes automáticos?', '¿es real este chat?', 'es real?', '¿esto es real o es un bot?']) expect(cuerpo(j.texto(m).aMi[0]!), m).toMatch(/asistente virtual/);
   });
   it('NEGADO: fuera de la campaña, «Esto es real» no recibe la promo', () => {
     const w = crear({ ahoraMs: DIC });
