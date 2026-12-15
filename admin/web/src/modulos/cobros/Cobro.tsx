@@ -9,6 +9,7 @@ import { useConsolaOculta } from '../../central/componentes/ConsolaOculta';
 import { reemplazoQrOculto } from '../../../../functions/src/central/consola-oculta';
 import { ConfiguracionVertical } from '../../central/componentes/ConfiguracionModulo';
 import { TextoSeguro } from '../../central/componentes/TextoSeguro';
+import { puedeEnviar } from './cobroQr';
 
 /**
  * CONFIGURACIÓN DE QR — el QR propio del comercio, para el flujo que cobra.
@@ -108,15 +109,6 @@ async function leerCodigo(archivo: File): Promise<string | null> {
 type CampoDelFormulario = 'imagen' | 'nombreCuenta' | 'cuentaDeclarada' | 'venceEl'
   | 'confirmaReutilizable' | 'confirmaMontoAbierto' | 'aceptaMontoFijo' | 'confirmaPausa';
 interface Problema { campo: CampoDelFormulario; texto: string }
-
-/**
- * Guardar un QR nuevo con el cobro real activo lo deja en pausa (cada registro
- * vuelve a `activo:false` en el servidor). Por eso, con el cobro activo, no se
- * envía sin la casilla que lo confirma. Función pura: la prueba la ejercita.
- */
-export function puedeEnviar({ activo, confirmaPausa }: { activo: boolean; confirmaPausa: boolean }): boolean {
-  return !activo || confirmaPausa;
-}
 
 /** El rótulo con el que se nombra cada campo en el resumen de arriba. */
 const ROTULO: Record<CampoDelFormulario, string> = {

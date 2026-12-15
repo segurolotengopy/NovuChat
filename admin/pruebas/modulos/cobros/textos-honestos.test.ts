@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { puedeEnviar } from '../../../web/src/modulos/cobros/cobroQr';
 
 /**
  * Consola honesta · PR-C1 (Dinero). La pantalla de QR no puede prometer lo que
@@ -36,10 +37,6 @@ describe('textos honestos de Cobro.tsx', () => {
 });
 
 describe('puedeEnviar', () => {
-  // Se evalúa la función extraída de la fuente: Cobro.tsx importa Firebase y no se carga en la suite pura.
-  const cuerpo = /export function puedeEnviar\([^)]*\)[^{]*\{([^}]*)\}/.exec(FUENTE)?.[1] ?? '';
-  const puedeEnviar = new Function('{ activo, confirmaPausa }', cuerpo) as (a: { activo: boolean; confirmaPausa: boolean }) => boolean;
-
   it('NEGATIVA: con el cobro activo y la casilla sin marcar, no puede enviar', () => {
     expect(puedeEnviar({ activo: true, confirmaPausa: false })).toBe(false);
   });
