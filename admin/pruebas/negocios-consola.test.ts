@@ -260,10 +260,13 @@ describe('PanelEjes: los tres ejes, el modelo y los umbrales, cada uno con su co
 
   it('cada eje tiene su botón de cambio y ninguno empieza confirmando', () => {
     const html = dibujar(PanelEjes, base);
-    for (const b of ['Cambiar el plan', 'Cambiar la modalidad', 'Cambiar la titularidad', 'Cambiar el modelo', 'Fijar los umbrales']) {
+    for (const b of ['Cambiar el plan', 'Cambiar la modalidad', 'Cambiar la titularidad', 'Registrar el modelo', 'Fijar los umbrales']) {
       expect(html).toContain(b);
     }
     expect(html).not.toContain('¿Confirmar?');
+    // F-3: el modelo solo se registra, y lo dice; ya no promete cambiarlo.
+    expect(html).toContain('Solo registro: ningún asistente cambia de modelo con este botón');
+    expect(html).not.toContain('Cambiar el modelo');
     // Un valor igual al actual no es un cambio: el botón nace deshabilitado.
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Cambiar el plan<\/button>/);
   });
@@ -332,7 +335,7 @@ describe('CortePrepago: la compuerta dice lo que hace, pide motivo y confirma', 
   it('apagada: «modo observación», botón de encender deshabilitado sin motivo', () => {
     const html = dibujar(CortePrepago, { plataforma: {}, alcance: 'global', ocupado: false, onFijar: nada });
     expect(html).toContain('Corte en modo observación');
-    expect(html).toContain('todos los comercios en producción');
+    expect(html).toContain('todos los comercios en producción y en prueba vencida');
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Encender el corte<\/button>/);
   });
 
@@ -341,6 +344,22 @@ describe('CortePrepago: la compuerta dice lo que hace, pide motivo y confirma', 
     expect(html).toContain('Corte activo');
     expect(html).toContain('este comercio');
     expect(html).toContain('Apagar el corte');
+  });
+
+  it('F-2: con el corte global encendido, el del comercio dice que rige el global y no ofrece botón', () => {
+    const html = dibujar(CortePrepago, { plataforma: {}, global: { corteActivo: true }, alcance: 'comercio', ocupado: false, onFijar: nada });
+    expect(html).toContain('Rige el corte global: este comercio se corta si su mes no está cubierto, aunque su corte propio esté apagado.');
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Encender el corte<\/button>/);
+  });
+
+  it('F-2 negativa: con el global apagado (o ausente) no aparece ese texto', () => {
+    for (const global of [{ corteActivo: false }, {}, null, undefined]) {
+      const html = dibujar(CortePrepago, { plataforma: {}, global, alcance: 'comercio', ocupado: false, onFijar: nada });
+      expect(html).not.toContain('Rige el corte global');
+      expect(html).toContain('Corte en modo observación');
+    }
+    // Y la global nunca se muestra en la compuerta global misma.
+    expect(dibujar(CortePrepago, { plataforma: {}, global: { corteActivo: true }, alcance: 'global', ocupado: false, onFijar: nada })).not.toContain('Rige el corte global');
   });
 
   it('mientras carga no ofrece nada', () => {

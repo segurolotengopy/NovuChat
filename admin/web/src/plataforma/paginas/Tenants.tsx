@@ -82,7 +82,7 @@ export function Tenants() {
       // plataforma. La de un comercio se toca en su página. (Un `tenantId: ''`
       // el servidor lo rechaza, para que nadie apague la global por error.)
       await httpsCallable(funciones, CALLABLES.corte)({ alcance: 'global', corteActivo, motivo });
-      setAviso(corteActivo ? 'Corte encendido para todos los comercios en producción.' : 'Corte apagado: vuelve el modo observación.');
+      setAviso(corteActivo ? 'Corte encendido para todos los comercios en producción y en prueba vencida.' : 'Corte apagado: vuelve el modo observación.');
     } catch (e) {
       setError(mensajeDeError(e, 'No se pudo cambiar el corte.'));
     } finally {

@@ -5,6 +5,7 @@ import {
   BOLSAS_POSIBLES, MESES_POSIBLES, PRECIOS, avisoPrecioPorContrato, bolsaDe, bolsasParaPantalla, mesEscrito, planDeLaCuenta,
   planesOfrecidos, planInicial, tipoTrasCambioDeBolsas, type PlanEnVenta, type TipoBolsa,
 } from '../../central/lib/pagar';
+import { PLANES, esPlanVendible } from '../../central/lib/planes';
 import { tipoCambioVigente, type Pago } from '../../central/lib/prepago';
 import {
   ACEPTA_COMPROBANTE, MEDIOS_MANUALES, diaBolivia, vistaDelPagoManual, type MedioManual,
@@ -88,6 +89,17 @@ export function FormularioPagoManual({ cuenta, tipoCambio, ahoraMs, ocupado, onR
   const listo = vista !== null && recibidoValido && referencia.trim() !== '' && tcoFuente.trim() !== ''
     && /^\d{4}-\d{2}-\d{2}$/.test(tcoFecha) && (!exigeMotivo || motivoDiferencia.trim() !== '')
     && (medio === 'efectivo' || comprobante !== null);
+
+  // Lo que registrar el pago hace en el servidor (`pagos.ts`): una mensualidad de otro plan lo cambia; y siempre
+  // se cierra el cobro por QR pendiente de la cuenta antes de aplicar (`cerrarPendienteAntesDe`).
+  const planDeLaCuentaId = typeof cuenta?.['plan'] === 'string' ? cuenta['plan'] : null;
+  const cambiaElPlan = tipo === 'mensualidad' && plan !== planDeLaCuentaId;
+  const nombreDelPlan = (id: string | null) => (id !== null && esPlanVendible(id) ? PLANES[id].nombre : (id ?? 'sin plan'));
+  const advertencias = [
+    cambiaElPlan ? `Registrar este pago cambia el plan de la cuenta de ${nombreDelPlan(planDeLaCuentaId)} a ${nombreDelPlan(plan)}, con sus límites.` : null,
+    'Si hay un cobro por QR pendiente para este comercio, se anula.',
+    comprobante ? `Se sube «${comprobante.name}» antes de registrar.` : null,
+  ].filter((x): x is string => x !== null).join(' ');
 
   const confirmar = () => {
     if (!listo || montoRecibidoBs === null) return;
@@ -223,7 +235,7 @@ export function FormularioPagoManual({ cuenta, tipoCambio, ahoraMs, ocupado, onR
       {pendiente && vista && montoRecibidoBs !== null
         ? <Confirmacion ocupado={ocupado}
             resumen={`Registrar ${vista.descripcion}: Bs ${montoRecibidoBs} recibidos por ${medio} (lista Bs ${vista.montoBs} al ${tcoNumero})`}
-            advertencia={comprobante ? `Se sube «${comprobante.name}» antes de registrar.` : undefined}
+            advertencia={advertencias}
             onConfirmar={confirmar} onCancelar={() => setPendiente(false)} />
         : <button type="button" className="btn btn-primary" disabled={ocupado || !listo} onClick={() => setPendiente(true)}>
             Registrar el pago
