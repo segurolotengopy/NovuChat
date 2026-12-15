@@ -228,20 +228,18 @@ test.describe('ACC-06: menú y pestañas según los módulos de la ficha y el ro
     await expect.poll(() => rutaActual(page)).toBe('/');
   });
 
-  test('sin el campo `modulos` la consola cae al respaldo por `flujos` (venta): conserva Inventario y Catálogo web, y quita nada de lo demás', async ({ page }) => {
-    // Es el estado de Q'Taco ANTES de `aplicar-modulos-tenant`: por eso la matriz pedía escribir `modulos`. Si esta prueba se pone
-    // roja porque Inventario desapareció, el respaldo cambió y hay que revisar qué ve hoy cada comercio sin `modulos`.
+  // Desde el 01/11/2026 (`b67cb37a4`) `modulos` es la ÚNICA fuente: ya no hay respaldo por `flujos`, y sin el campo no se abre nada de módulo.
+  test('NEGATIVA: sin el campo `modulos` no hay pestañas de módulo, aunque la ficha tenga `flujos`', async ({ page }) => {
     await fijarModulos(FOGON, null);
     expect((await leerFicha(FOGON))['modulos']).toBeUndefined();
     await ingresar(page, USUARIOS.adminFogon);
-    await esperarMenu(page, ['Inicio', 'Conversaciones', 'Pedidos', BLOQUEADOS, 'Productos', 'Campañas', 'Inventario', 'Cobros', 'Configuración de QR', 'Configuración', 'Usuarios', 'Contactos', 'Consumo', 'Cuenta', 'Pagar', 'Reclamos', 'Bitácora']);
-    for (const nombre of ['Agenda', 'Captación', 'Negocios']) await expect(page.locator('header.cabecera').getByRole('link', { name: nombre, exact: true })).toHaveCount(0);
+    await esperarMenu(page, ['Inicio', 'Conversaciones', BLOQUEADOS, 'Catálogo', 'Campañas', 'Configuración', 'Usuarios', 'Contactos', 'Consumo', 'Cuenta', 'Pagar', 'Reclamos', 'Bitácora']);
   });
 
-  test('sin `modulos` el operador ve lo mismo que con ellos (Pedidos, Cobros, Conversaciones, Consumo, Reclamos)', async ({ page }) => {
+  test('NEGATIVA: sin `modulos` el operador ve solo lo común (Conversaciones, Consumo, Reclamos)', async ({ page }) => {
     await fijarModulos(FOGON, null);
     await ingresar(page, USUARIOS.operadorFogon);
-    await esperarMenu(page, ['Inicio', 'Conversaciones', 'Pedidos', 'Cobros', 'Consumo', 'Reclamos']);
+    await esperarMenu(page, ['Inicio', 'Conversaciones', 'Consumo', 'Reclamos']);
   });
 
   test('NEGATIVA: con `modulos` vacío no hay pestañas de módulo (Pedidos, Cobros, QR) y queda lo común', async ({ page }) => {

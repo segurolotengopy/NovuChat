@@ -37,6 +37,10 @@ describe('menú agrupado', () => {
   it('un grupo sin opciones no se pinta', () => expect(agrupar(['/negocio/x/inicio'], (x) => x).grupos).toEqual([]));
   it('la conversación abierta sigue contando como Conversaciones', () =>
     expect(claveDeRuta('/negocio/x/conversaciones/59170000008')).toBe('conversaciones'));
+  it('«Administrar negocio» cuenta como Negocios', () => {
+    expect(claveDeRuta('/negocios/x/administrar')).toBe('/negocios');
+    expect(claveDeRuta('/negocios')).toBe('/negocios');
+  });
   it('NEGATIVA: una preferencia dañada deja todos los grupos abiertos', () => {
     for (const v of [null, '', '{', '"cuenta"', '{"a":1}', '["otro"]', '[1,null]']) expect(leerCerrados(v)).toEqual([]);
     expect(leerCerrados('["cuenta","otro"]')).toEqual(['cuenta']);

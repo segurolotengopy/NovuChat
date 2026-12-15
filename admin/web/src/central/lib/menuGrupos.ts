@@ -24,9 +24,9 @@ export const GRUPOS: readonly GrupoDelMenu[] = [
   { id: 'soporte', titulo: 'Soporte', rutas: ['reclamos', 'bitacora'] },
 ];
 
-/** `/negocio/x/pedidos` → `pedidos`; `/negocios` (plataforma) → `/negocios`. */
+/** `/negocio/x/pedidos` → `pedidos`; `/negocios/x/administrar` (plataforma) → `/negocios`. */
 export function claveDeRuta(a: string): string {
-  return /^\/negocio\/[^/]+\/([^/?#]+)/.exec(a)?.[1] ?? a;
+  return /^\/negocio\/[^/]+\/([^/?#]+)/.exec(a)?.[1] ?? (/^\/negocios(?=\/)/.exec(a)?.[0] ?? a);
 }
 
 export interface MenuAgrupado<T> { sueltas: T[]; grupos: { grupo: GrupoDelMenu; opciones: T[] }[]; resto: T[] }
