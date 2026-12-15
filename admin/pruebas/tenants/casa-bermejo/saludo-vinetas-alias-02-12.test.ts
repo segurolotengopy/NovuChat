@@ -166,8 +166,8 @@ describe('M2.3 / M2.4 / M2.5 / C: dos o más modelos con precio, en viñetas; si
     turnos.push(hablar(m, ANA, { type: 'sticker', sticker: { id: 'st-1' } }));
     turnos.push(hablar(mundo({ modeloDice: modelo('Listo.', { lineas: [{ id: 'inventado', cantidad: 1 }]}) }), ANA, mTexto('quiero algo raro')));
     for (const t of turnos) expect(todo(t)).not.toMatch(/\bpieza|\bpiezas/i);
-    const fuente = readFileSync(join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/src/lib/bm.js'), 'utf8');
-    const prompt = fuente.slice(fuente.indexOf('const BM_PROMPT_VOZ = ['), fuente.indexOf("].join('\\n');", fuente.indexOf('const BM_PROMPT_VOZ = [')));
+    // E2 (15/12/2026): el prompt es el dato `promptVoz` de `config-base.json` (antes, la constante `BM_PROMPT_VOZ` de `bm.js`); se mira el mismo texto en su nueva casa.
+    const prompt = (JSON.parse(readFileSync(join(RAIZ_REPO, 'admin/scripts/datos/casa-bermejo/config-base.json'), 'utf8')) as { promptVoz: string[] }).promptVoz.join('\n');
     expect(prompt.length).toBeGreaterThan(1000);
     expect(prompt).not.toMatch(/\bpiezas?\b/i);
   });

@@ -21,8 +21,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 14/12/2026: actualizadas por el PR de la rama del miniCRM (8 nodos del módulo `crm`, 64 → 72 y 58 → 66), que fusiona después: el JSON sin el texto nuevo de la pieza ya no es el de main, es el de main MÁS la rama.
   // 14/12/2026: actualizadas por B3 bloque 2 (textos de instrucción al modelo de core en positivo; «Preparar imagen» y la configuración común).
   // 14/12/2026: re-fijadas al traer main (B3 bloques 2 y 3) a la rama del miniCRM.
-  'casa-bermejo.json': '3367bfd8-745a5d27-9829dc26-aa372734-254f1d0c-b2ff9dd6-5abf759c-08742046'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '0f767054-7bc39a6b-3e6e3f10-851a4da3-3b03ad6d-581d39a7-46ae8622-8b171f56'.replace(/-/g, ''),
+  // 15/12/2026: re-fijadas por la etapa E2 de la migración de Casa Bermejo (los datos del comercio pasan del código a `config-base.json`: cambian el código embebido y «Config base»; la equivalencia de comportamiento la prueba la red de paridad).
+  'casa-bermejo.json': '090922fb-92352af1-dc826943-b358c1f8-cb6394d6-d7af12bb-48339b2b-9db7f2d5'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '04e6c09b-fabf8d1f-4bca6833-b7f8cf3e-bff437a9-81afd741-9b330f0b-aba2b7c3'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

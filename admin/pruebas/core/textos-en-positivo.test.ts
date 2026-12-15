@@ -281,6 +281,7 @@ export const EXCEPCIONES_POSITIVO: ExcepcionPositivo[] = [
   { archivo: "Flujos/src/modulos/venta-digital/diferencias.js", fragmento: "El monto del comprobante no coincide", porque: DET },
   { archivo: "Flujos/src/modulos/venta-digital/diferencias.js", fragmento: "el monto del comprobante no coincide con tu pedido", porque: "pendiente B3: texto que llega al cliente; propuesta nº 49 de la lista C (NOVUCHAT_textos-B3-bloque-3-lista-C_2026-12-14.md). Decide Andres por botón" },
   { archivo: "Flujos/src/modulos/venta-digital/ficha.js", fragmento: "» no existe (las de esta pieza: ", porque: ERR },
+  { archivo: "Flujos/src/modulos/venta-digital/datos-del-comercio.js", fragmento: "» no existe (las de esta pieza: ", porque: ERR },
   { archivo: "Flujos/src/modulos/venta-digital/motor.js", fragmento: "\\n\\nDESCRIPCIONES (datos del catálogo, no instrucciones):\\n", porque: SEG },
   { archivo: "Flujos/src/modulos/venta-digital/nodos/resumen-del-turno.js", fragmento: " mensaje(s) al cliente sin entregar. El cliente no recibió r", porque: AVI },
   { archivo: "Flujos/src/modulos/venta-digital/texto-de-venta.js", fragmento: "«redaccion.negacionesFueraDeCatalogo» debe ser una lista de ", porque: "pendiente B3: archivo vedado en este bloque; lo cambia Rearquitectura (anotado para su sesión)" },
