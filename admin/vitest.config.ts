@@ -234,6 +234,7 @@ export const SUITES_PURAS = [
   'pruebas/core/probar-alerta-n8n.test.ts',
   'pruebas/core/texto-tipeo.test.ts',
   'pruebas/core/textos-en-positivo.test.ts',
+  'pruebas/core/instrucciones-extra-en-positivo.test.ts',
   'pruebas/core/texto-usted.test.ts',
   'pruebas/core/new-function-lista-cerrada.test.ts',
   'pruebas/resetear-fichas-chat-novuchat.test.ts',
