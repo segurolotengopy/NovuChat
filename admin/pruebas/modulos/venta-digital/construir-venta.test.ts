@@ -273,8 +273,8 @@ describe('datos y publicación salen del manifiesto', () => {
 });
 
 
-// --------------------------------------------------------------------------- E1 de Casa Bermejo (14/12/2026): opciones nuevas, APAGADAS por omisión
-// Cada opción tiene DOS pruebas: apagada (ausente, `null` o `false`) la salida es la de siempre; encendida produce lo de Casa Bermejo. Negocio de mentira: ningún nombre ni dominio de un cliente.
+// --------------------------------------------------------------------------- Etapa E1 (14/12/2026): opciones nuevas, APAGADAS por omisión
+// Cada opción tiene DOS pruebas: apagada (ausente, `null` o `false`) la salida es la de siempre; encendida produce lo del manifiesto que la usa. Negocio de mentira: ningún nombre ni dominio de un cliente.
 describe('E1: las opciones nuevas están apagadas por omisión y el manifiesto de siempre no las declara', () => {
   const NUEVAS = ['catalogoExterno', 'destinosDelAlias', 'verificadorInterno', 'carritoEstricto', 'exigirEnCodigo', 'local'];
   it('el manifiesto de mentira no declara ninguna y crea el armador; declararlas apagadas (`null`/`false`) también', () => {

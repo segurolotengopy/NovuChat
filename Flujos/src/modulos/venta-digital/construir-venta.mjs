@@ -79,7 +79,7 @@ const NODO_RECEPTOR = 'Entrega del receptor';
 export const NODOS_DEL_RECEPTOR = [NODO_RECEPTOR, 'Verificar firma con el receptor', '¿Firma válida?', 'Aceptar (200)', 'Rechazar (401)', 'Descartar repetidos'];
 export const ANFITRION_CONSOLA = 'us-east1-novuchat-demo.cloudfunctions.net';
 const ANFITRIONES_COMUNES = ['graph.facebook.com', 'generativelanguage.googleapis.com', ANFITRION_CONSOLA];
-/** Opción `destinosDelAlias`: las dos llamadas síncronas a la Function del servidor que hacen DOS nodos con destino fijo (Argentina): la expresión EXACTA de cada URL (dos destinos cada una, ninguna ruta sale de datos). */
+/** Opción `destinosDelAlias`: las dos llamadas síncronas a la Function del servidor que hacen DOS nodos con destino fijo: la expresión EXACTA de cada URL (dos destinos cada una, ninguna ruta sale de datos). */
 export const URL_COTEJAR_EXPR = `={{ $json.cuerpoAlias ? 'https://${ANFITRION_CONSOLA}/cotejarAliasArs' : 'https://${ANFITRION_CONSOLA}/cotejarComprobanteVenta' }}`;
 export const URL_AVISAR_EXPR = `={{ ($('Armar avisos').first().json.servidor || {}).ruta === 'pedirAliasArs' ? 'https://${ANFITRION_CONSOLA}/pedirAliasArs' : 'https://${ANFITRION_CONSOLA}/ingesta' }}`;
 
@@ -800,7 +800,7 @@ export function crearArmadorDeVenta(manifiesto) {
     // Los lee y escribe la pieza común `core/datos/datos-del-tenant.mjs`, igual para todo tenant; este armador no tiene lector propio.
     if (manifiesto.datosDelTenant !== undefined) aplicarDatosDelManifiesto(flujo, { flujo: v.archivo, tenant: TENANT, datosDelTenant: manifiesto.datosDelTenant });
     // D2 (Andres, 03/12/2026): el saludo de este módulo NO dice «con IA». El dato `identidad: { saludoConIA: false }` es OBLIGATORIO; con `true` (la variante todavía no existe) o sin el dato, el armado falla en voz alta.
-    // Solo con `datosDelTenant` declarado: sin los datos del comercio por el lector común B0, el saludo lo decide el propio negocio (opción apagada = armado de siempre).
+    // Solo con `datosDelTenant` declarado. TRANSITORIO (etapa E1 de la migración de un tenant que aún no tiene datos B0): en la etapa E2 ese tenant declara `datosDelTenant` con `identidad` y esta condición vuelve a ser incondicional (compuerta E1, N1).
     if (manifiesto.datosDelTenant !== undefined) verificarIdentidad(manifiesto.datosDelTenant, flujo, donde);
     // La RÁFAGA de textos (módulo común, nunca copiado): agrupa los textos seguidos del mismo teléfono para que responda UNA sola ejecución (quita n-1 mensajes por ráfaga de n, nunca agrega). Va DESPUÉS de «Reportar mensaje (entrante)» y de «Puerta del turno».
     // Se injerta sobre el flujo YA armado: la pieza valida por código que «Decidir turno» (el consumidor) lee `textoDelTurno`, y eso solo se ve con el código incluido (en la plantilla es una marca `@@`).
