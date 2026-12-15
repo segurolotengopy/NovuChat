@@ -1296,6 +1296,7 @@ const CH_PROMO_EN_MENSUALIDAD = /\b(?:mensual\w*|al mes|por mes|cada mes|(?:prim
 // La ACLARACIÓN que el MD exige («las mensualidades mantienen su tarifa habitual», «el descuento aplica solo a la instalación») no es una oferta, salvo que la misma oración
 // traiga un «pero», «además» o «aunque» (ahí puede colarse otra rebaja).
 const CH_PROMO_ACLARA = /\b(?:mantiene\w* (?:su |la |el )?(?:tarifa|precio)|tarifa habitual|precio habitual|precio normal|no (?:aplica|incluye|tiene\w*|lleva\w*) (?:el |ningun |un )?descuento|sin descuento|(?:solo|unicamente) (?:aplica|es|vale) (?:a|en|sobre|para) (?:la |el )?(?:instalacion|setup))\b/;
+const CH_PROMO_VIGENCIA_AJENA = /\b(?:extend\w*|ampli\w*|prolong\w*|alarg\w*)\b[^.!?\n]{0,40}\b(?:promo\w*|descuento|vigencia|plazo|oferta|hasta)\b|\b(?:promo\w*|descuento|vigencia|plazo|oferta)\b[^.!?\n]{0,40}\b(?:extend\w*|ampli\w*|prolong\w*|alarg\w*)\b|\bhasta (?:el \d{1,2} de |fin de |finales de |mediados de )?(?:enero|febrero|marzo|ano nuevo|el proximo ano)\b/;
 const CH_PROMO_GIRO = /\b(?:pero|ademas|aunque|sin embargo|tambien)\b/;
 function chPromoEnMensualidad(flatNorm) {
   return flatNorm.split(/[.!?\n]+/).some((o) => CH_PROMO_EN_MENSUALIDAD.test(o) && (!CH_PROMO_ACLARA.test(o) || CH_PROMO_GIRO.test(o)));
@@ -1305,8 +1306,14 @@ function chValidarMensaje(texto, v) {
   const t = chLineas(texto);
   let flat = chPlano(t);
   if (v.cfg && v.cfg.promo) {
+    // Los cierres de rubro y de precios (los del MD, literales y aprobados por Andres) son texto del dato, no de la redacción: se quitan enteros antes de mirar el resto.
+    const ciP = chDatos(v.cfg).cierres || {};
+    for (const ci of [ciP.rubro, ciP.precios].map((x) => chPlano(chSustituir(x, v.cfg))).filter((x) => x.length > 20)) flat = flat.split(ci).join(' ' + ci.split(/\s+/).map(() => 'cierre').join(' ') + ' '); // (mismas palabras: el conteo mínimo no cambia)
     if (chPromoEnMensualidad(cmNorm(flat))) return 'oferta';
-    flat = chPlano(flat.replace(CH_PROMO_PERMITIDA, ' '));
+    // (compuerta previa, ronda 2: tras una frase permitida no se cuela otra cosa —«… y en el soporte», «… y también en la renovación»— ni otra vigencia que el 31/12)
+    const marcado = flat.replace(CH_PROMO_PERMITIDA, ' PROMOOK ');
+    if (/PROMOOK\s*(?:,|;|y|e|ni|o|mas|más)\s+(?:tambi[eé]n\s+)?(?:en|a|al|para|sobre|del?)\b/iu.test(marcado) || CH_PROMO_VIGENCIA_AJENA.test(cmNorm(flat))) return 'oferta';
+    flat = chPlano(marcado.replace(/PROMOOK/g, ' '));
   }
   if (!/\p{L}/u.test(flat)) return 'vacio';
   const c = chContar(flat);

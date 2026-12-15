@@ -3088,11 +3088,22 @@ describe('la promo de temporada (`datos.promo`): vigencia, disparadores, cifras,
     const pre = 'NovuChat atiende tu WhatsApp en segundos y te ayuda a no perder ventas fuera de horario. ';
     const fin = ' ¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝';
     for (const x of ['Además tienes 50% de descuento en el primer mes del plan.', 'Y la suscripción también lleva 50% de descuento.', 'Además te damos un descuento adicional si contratas hoy mismo.',
-      'Tienes 50% de descuento en la instalación, pero también un descuento en la cuota.', 'El plan Impulso queda con rebaja por Navidad.', 'Te hago un descuento especial.']) {
+      'Tienes 50% de descuento en la instalación, pero también un descuento en la cuota.', 'El plan Impulso queda con rebaja por Navidad.', 'Te hago un descuento especial.',
+      // (ronda 2 de la compuerta)
+      'Tienes 50% de descuento en la instalación y en el soporte.', 'Tienes 50% de descuento en la instalación y en el mantenimiento.', 'Tienes 50% de descuento en la instalación y también en la renovación anual.',
+      'El descuento aplica solo a la instalación y la extendemos hasta enero.', 'La Promo Navideña sigue hasta el 15 de enero.', 'Podemos ampliar la promo unos días más.']) {
       expect(f('chValidarMensaje')(pre + x + fin, v(conPromo())), x).not.toBe('');
     }
     for (const x of ['Tienes 50% de descuento en la instalación hasta el 31 de diciembre; las mensualidades mantienen su tarifa habitual.', 'El descuento aplica solo a la instalación: los planes mantienen su precio normal.']) {
       expect(f('chValidarMensaje')(pre + x + fin, v(conPromo())), x).toBe('');
+    }
+    // LOS CIERRES LITERALES DEL MD (orgánicos y de campaña) los escribe el modelo al final: el validador los deja pasar (si no, toda respuesta caería al respaldo);
+    // y lo que se agregue fuera de ellos se sigue mirando.
+    const camp = f('chConPromoDeConversacion')(conPromo(), { ...fichaBase(), promo: true });
+    for (const c of [conPromo(), camp]) for (const k of ['rubro', 'precios']) {
+      const cierre = c.datos.cierres[k] as string;
+      expect(f('chValidarMensaje')(pre + 'Te ayuda a vender más con respuestas al instante, todos los días de la semana. ' + cierre, v(c)), `${k} ${c.promo.campana ? 'campaña' : 'orgánico'}`).toBe('');
+      expect(f('chValidarMensaje')(pre + 'Además el plan mensual tiene 50% de descuento. ' + cierre, v(c)), `${k}: con una rebaja agregada`).toBe('oferta');
     }
     // sin la promo, nada de esto cambia: «50% de descuento en la instalación» es una oferta
     expect(f('chValidarMensaje')(bien, v(cfg()))).not.toBe('');
