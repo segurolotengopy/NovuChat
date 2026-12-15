@@ -140,6 +140,11 @@ export function BarraTurno(p: PropsBarraTurno) {
           {trabajando === 'devolver' ? 'Devolviendo…' : 'Devolver al asistente'}
         </button>
       )}
+      {acciones.verDevolver && (
+        <p className="cv-turno-aviso">
+          Antes de devolver, responda lo pendiente: el asistente retoma con el próximo mensaje del cliente.
+        </p>
+      )}
 
       {error && <p id={idError} role="alert" className="cv-error cv-turno-error">{error}</p>}
     </div>

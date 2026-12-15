@@ -142,9 +142,9 @@ export function Contactos() {
               contradice el día que el comercio nos pide entrar con su usuario.
               Lo que el comercio necesita saber —para qué sirve marcarla— queda. */}
           <p className="ayuda">
-            Es la persona con la que NovuChat se comunica por <strong>facturación
-            y avisos del servicio</strong>. Marque a quien corresponda; si no
-            marca a nadie, escribimos al administrador de la cuenta.
+            Es la persona de referencia de su negocio para NovuChat. Su asistente
+            no la usa: los avisos a su equipo van al «Número de recepción» de
+            Configuración.
           </p>
         </div>
         <button type="submit">Guardar contacto</button>

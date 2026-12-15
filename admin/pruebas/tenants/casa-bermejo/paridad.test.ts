@@ -45,6 +45,11 @@ describe('1. la copia congelada es la que se dice', () => {
     expect(createHash('sha256').update(BYTES_CONGELADOS).digest('hex')).toBe(SHA256_CONGELADO);
     expect(ANTES_F.nodes).toHaveLength(72);
   });
+  it('el `casa-bermejo.json` del DISCO es idéntico, byte a byte, a la copia congelada (la migración no cambia el flujo vivo)', () => {
+    const disco = readFileSync(new URL('../../../../Flujos/clientes/casa-bermejo/casa-bermejo.json', import.meta.url));
+    expect(createHash('sha256').update(disco).digest('hex')).toBe(SHA256_CONGELADO);
+    expect(disco.equals(BYTES_CONGELADOS)).toBe(true);
+  });
   it('lleva la rama crm del miniCRM (8 nodos) y el webhook «Carrito del catálogo»', () => {
     const nombres = ANTES_F.nodes.map((n) => n.name);
     for (const n of ['Prospecto para la planilla', 'Buscar teléfono en planilla', 'Leer IDs de la planilla', 'Leer encabezados de la planilla', 'Decidir fila de la planilla', '¿Acción de la planilla?', 'Agregar fila', 'Actualizar fila', 'Carrito del catálogo']) expect(nombres, n).toContain(n);
