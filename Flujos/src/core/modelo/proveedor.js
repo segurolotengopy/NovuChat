@@ -1,7 +1,7 @@
 // PROVEEDOR DEL MODELO (módulo común, prefijo `md`): lo que traen los nodos Code que hablan con Anthropic. Sin globales de Node (el Code de n8n no tiene URL, Buffer ni crypto).
 //   mdPedido(cuerpo, modelo)  → el cuerpo de POST /v1/messages, armado desde el cuerpo con forma de Gemini (`systemInstruction`, `contents`, `generationConfig`) que el flujo ya construye.
 //   mdRespuesta(json)         → la respuesta de Anthropic con la FORMA DE GEMINI (`candidates[0].content.parts[0].text`), o `{ error }`. El código de después no cambia.
-// Salida JSON: `tools` con una sola herramienta y `tool_choice` forzado; el `responseSchema` de Gemini se convierte a JSON Schema (tipos en minúscula, `nullable` pasa a [t, 'null']).
+// Salida JSON: `tools` con una sola herramienta y `tool_choice` forzado (con la herramienta forzada, Haiku 5.5 no gasta tokens pensando); el `responseSchema` de Gemini se convierte a JSON Schema (tipos en minúscula, `nullable` pasa a [t, 'null']).
 // Errores: todo lo que no sea una respuesta completa (429, 5xx, 529, un fallo de red) sale como `{ error }` y toma el camino de respaldo de hoy. `stop_reason` max_tokens o refusal
 // sale como texto vacío: el flujo lo cuenta como «formato» y lo manda al único reintento que ya existe.
 const MD_VERSION_ANTHROPIC = '2023-06-01';
@@ -43,9 +43,10 @@ function mdPedido(cuerpo, modelo) {
   while (mensajes.length && mensajes[0].role !== 'user') mensajes.shift();
   const pedido = { model: String(modelo || ''), max_tokens: Number(g.maxOutputTokens) > 0 ? Math.floor(Number(g.maxOutputTokens)) : MD_MAX_TOKENS_POR_OMISION, messages: mensajes };
   const sistema = mdBloques(c.systemInstruction && c.systemInstruction.parts).map((x) => x.text).join('\n');
-  if (sistema) pedido.system = sistema;
-  // La temperatura solo se manda si hoy viene (Gemini admite 0 a 2; Anthropic, 0 a 1).
-  if (typeof g.temperature === 'number' && isFinite(g.temperature)) pedido.temperature = Math.min(1, Math.max(0, g.temperature));
+  // CACHÉ DE PROMPT: las instrucciones del sistema son estáticas (la fecha y el turno van en `messages`), así que llevan una marca `cache_control` de 5 minutos.
+  // Cubre la herramienta y el sistema (el orden de la caché es tools → system → messages). Debajo del mínimo del modelo no se guarda y no da error; el precio es el de siempre.
+  if (sistema) pedido.system = [{ type: 'text', text: sistema, cache_control: { type: 'ephemeral' } }];
+  // La temperatura NO se manda: los modelos Claude actuales (Haiku 5.5 incluido) rechazan con 400 todo valor distinto del de omisión.
   if (g.responseSchema && typeof g.responseSchema === 'object') {
     pedido.tools = [{ name: MD_HERRAMIENTA, description: 'Entrega la respuesta con la forma pedida.', input_schema: mdEsquema(g.responseSchema) }];
     pedido.tool_choice = { type: 'tool', name: MD_HERRAMIENTA };

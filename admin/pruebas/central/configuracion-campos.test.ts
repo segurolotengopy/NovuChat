@@ -8,8 +8,9 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { datosDeNegocio, payloadNegocio, clavesAOmitir } from '../../web/src/central/lib/payloadNegocio.ts';
+import { datosDeNegocio, errorDatosObligatorios, payloadNegocio, clavesAOmitir, TRATAMIENTO_SIN_ELEGIR } from '../../web/src/central/lib/payloadNegocio.ts';
 import { camposVisibles, IDS_CAMPOS } from '../../functions/src/central/campos-del-asistente.ts';
+import { tratamientoEfectivo, vozFija } from '../../functions/src/core/prompt/prompt.ts';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 const fuente = readFileSync(join(aqui, '..', '..', 'web', 'src', 'central', 'paginas', 'Configuracion.tsx'), 'utf8');
@@ -29,7 +30,7 @@ const entrada = (omitir?: ReadonlySet<string>) => ({
 describe('payloadNegocio con `omitir`', () => {
   it('sin `omitir` la salida es la de siempre (con el tratamiento por defecto)', () => {
     const p = payloadNegocio(entrada());
-    expect(p['tratamiento']).toBe('usted');
+    expect(p['tratamiento']).toBe('tu');
     for (const k of ['nombreAsistente', 'nombreQuienAtiende', 'horarios', 'catalogoWebActivo', 'ubicacion', 'direccionMaps', 'paleta']) {
       expect(p).toHaveProperty(k);
     }
@@ -41,13 +42,54 @@ describe('payloadNegocio con `omitir`', () => {
     expect(p['nombreNegocio']).toBe('Negocio');
     expect(p['nombreAsistente']).toBe('Sofía');
   });
-  it('NEGATIVA: omitir `tratamiento` no escribe `usted` por defecto', () => {
+  it('NEGATIVA: omitir `tratamiento` no escribe un trato por defecto', () => {
     expect(Object.keys(payloadNegocio(entrada(new Set(['tratamiento']))))).not.toContain('tratamiento');
   });
   it('NEGATIVA: `omitir` no puede quitar el sello que exige la regla', () => {
     const p = payloadNegocio(entrada(new Set(['actualizadoPor', 'actualizadoEn'])));
     expect(p['actualizadoPor']).toBe('u1');
     expect(p).toHaveProperty('actualizadoEn');
+  });
+});
+
+describe('lo que la pantalla muestra sin elegir es lo que el asistente aplica (CEAMI, 15/12/2026)', () => {
+  it('trato y emojis por defecto salen del mismo valor que usa el servidor', () => {
+    expect(TRATAMIENTO_SIN_ELEGIR).toBe(tratamientoEfectivo({}));
+    expect(datosDeNegocio({})['tratamiento']).toBe(tratamientoEfectivo({}));
+    expect(datosDeNegocio({})['estiloEmojis']).toBe(vozFija({}).nivelEmojis);
+  });
+  it('NEGATIVA: un trato ya elegido no se cambia', () => {
+    for (const t of ['usted', 'tu', 'vos', 'neutro']) expect(datosDeNegocio({ tratamiento: t })['tratamiento']).toBe(t);
+  });
+});
+
+describe('guardar sin número de recepción (CEAMI, 15/12/2026)', () => {
+  const ve = () => true;
+  const datos = (numero: string, nombre = 'Negocio') => datosDeNegocio({ nombreNegocio: nombre, numeroRecepcion: numero });
+  const payload = (numero: string) => payloadNegocio({ ...entrada(), datos: datos(numero) });
+  it('si nunca lo tuvo, se puede guardar y la clave no viaja (la regla rechaza la cadena vacía)', () => {
+    expect(errorDatosObligatorios(datos(''), { numeroRecepcion: '' }, ve)).toBeNull();
+    expect(payload('')).not.toHaveProperty('numeroRecepcion');
+    expect(payload('  ')).not.toHaveProperty('numeroRecepcion');
+  });
+  it('con número, viaja recortado', () => {
+    expect(payload(' 59170000001 ')['numeroRecepcion']).toBe('59170000001');
+  });
+  it('NEGATIVA: vaciar un número que ya estaba se avisa con su nombre, no se ignora', () => {
+    expect(errorDatosObligatorios(datos(''), { numeroRecepcion: '59170000001' }, ve)).toMatch(/número de recepción/i);
+  });
+  it('NEGATIVA: un número con formato malo y un nombre vacío se nombran', () => {
+    for (const n of ['+59170000001', '7000', '5917000000a', '1'.repeat(16)]) {
+      expect(errorDatosObligatorios(datos(n), { numeroRecepcion: '' }, ve)).toMatch(/número de recepción/i);
+    }
+    expect(errorDatosObligatorios(datos('', ' '), { numeroRecepcion: '' }, ve)).toMatch(/nombre del negocio/i);
+  });
+  it('un campo que no se ve no bloquea el guardado', () => {
+    expect(errorDatosObligatorios(datos('x', ''), { numeroRecepcion: '' }, () => false)).toBeNull();
+  });
+  it('la pantalla lo comprueba antes de mandar', () => {
+    const g = fuente.slice(fuente.indexOf('const guardar = async'), fuente.indexOf('await updateDoc'));
+    expect(g).toContain('errorDatosObligatorios(datos, { numeroRecepcion: numeroGuardado }, ve)');
   });
 });
 

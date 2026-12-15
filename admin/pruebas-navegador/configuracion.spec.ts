@@ -185,7 +185,7 @@ test.describe('Configuración: guardado completo (CFG-01 y CFG-09)', () => {
     const antes = (await leerDoc(`tenants/${FOGON}/config/negocio`))?.['nombreNegocio'];
     await page.getByLabel(/^Nombre del negocio/).fill('');
     await page.getByRole('button', { name: 'Guardar' }).click();
-    await expect(resultadoDeGuardar(page)).toContainText('El servidor rechazó el cambio');
+    await expect(resultadoDeGuardar(page)).toContainText('Falta el nombre del negocio');
     expect((await leerDoc(`tenants/${FOGON}/config/negocio`))?.['nombreNegocio']).toBe(antes);
   });
 
@@ -196,18 +196,18 @@ test.describe('Configuración: guardado completo (CFG-01 y CFG-09)', () => {
       const antes = (await leerDoc(`tenants/${FOGON}/config/negocio`))?.['numeroRecepcion'];
       await page.getByLabel(/^Número de recepción/).fill(valor);
       await page.getByRole('button', { name: 'Guardar' }).click();
-      await expect(resultadoDeGuardar(page)).toContainText('El servidor rechazó el cambio');
+      await expect(resultadoDeGuardar(page)).toContainText(valor === '' ? 'no puede quedar vacío' : 'lleva solo dígitos');
       expect((await leerDoc(`tenants/${FOGON}/config/negocio`))?.['numeroRecepcion']).toBe(antes);
     });
   }
 
-  test('NEGATIVA CFG-01: un número de recepción de 16 dígitos no se guarda (la pantalla corta a 15 y el servidor rechaza 16)', async ({ page }) => {
+  test('NEGATIVA CFG-01: un número de recepción de 16 dígitos no se guarda (la pantalla corta a 15 y avisa con 16)', async ({ page }) => {
     const antes = (await leerDoc(`tenants/${FOGON}/config/negocio`))?.['numeroRecepcion'];
     await page.getByLabel(/^Número de recepción/).fill('7'.repeat(20));
     expect((await page.getByLabel(/^Número de recepción/).inputValue()).length).toBe(15);
     await escribirSinTope(page, /^Número de recepción/, '7'.repeat(16));
     await page.getByRole('button', { name: 'Guardar' }).click();
-    await expect(resultadoDeGuardar(page)).toContainText('El servidor rechazó el cambio');
+    await expect(resultadoDeGuardar(page)).toContainText('lleva solo dígitos');
     expect((await leerDoc(`tenants/${FOGON}/config/negocio`))?.['numeroRecepcion']).toBe(antes);
   });
 

@@ -51,7 +51,7 @@ describe('conversión del pedido (Gemini → Anthropic)', () => {
   const p = M.mdPedido(CUERPO, 'claude-haiku-5-5');
   it('modelo, sistema y max_tokens vienen del cuerpo de hoy', () => {
     expect(p['model']).toBe('claude-haiku-5-5');
-    expect(p['system']).toBe('Eres Kenji.');
+    expect(p['system']).toEqual([{ type: 'text', text: 'Eres Kenji.', cache_control: { type: 'ephemeral' } }]);
     expect(p['max_tokens']).toBe(1000);
   });
   it('los turnos alternan, empiezan por el usuario, juntan los consecutivos y no mandan bloques vacíos', () => {
@@ -63,12 +63,15 @@ describe('conversión del pedido (Gemini → Anthropic)', () => {
     expect(p['tools']).toHaveLength(1);
     expect(p['tool_choice']).toEqual({ type: 'tool', name: p['tools'][0].name });
   });
-  it('la temperatura solo se manda si hoy viene (y se acota a 0..1); sin ella, no hay clave', () => {
+  it('la temperatura nunca se manda (Haiku 5.5 rechaza todo valor distinto del de omisión)', () => {
     expect('temperature' in p).toBe(false);
-    const c = clonar(CUERPO); c['generationConfig'].temperature = 1.7;
-    expect(M.mdPedido(c, 'claude-haiku-5-5')['temperature']).toBe(1);
-    c['generationConfig'].temperature = 0.2;
-    expect(M.mdPedido(c, 'claude-haiku-5-5')['temperature']).toBe(0.2);
+    for (const t of [1.7, 0.2, 0, 1]) { const c = clonar(CUERPO); c['generationConfig'].temperature = t; expect('temperature' in M.mdPedido(c, 'claude-haiku-5-5')).toBe(false); }
+  });
+  it('caché de prompt: una sola marca, en el sistema, de 5 minutos; sin sistema no hay marca', () => {
+    expect(JSON.stringify(p).match(/cache_control/g)).toHaveLength(1);
+    const c = clonar(CUERPO); delete c['systemInstruction'];
+    const q = M.mdPedido(c, 'claude-haiku-5-5');
+    expect(q['system']).toBeUndefined(); expect(JSON.stringify(q)).not.toContain('cache_control');
   });
   it('sin esquema no hay herramienta; sin maxOutputTokens hay un tope por omisión; el cuerpo no se muta', () => {
     const c = clonar(CUERPO); delete c['generationConfig'].responseSchema; delete c['generationConfig'].maxOutputTokens;

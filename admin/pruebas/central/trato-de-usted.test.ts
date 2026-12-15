@@ -35,6 +35,7 @@ export const TUTEO = new RegExp('(?<![\\wáéíóúñ$._-])(' + [
 /** [archivo que termina en, texto que la línea contiene, por qué]. Lista cerrada. */
 const EXCEPCIONES: ReadonlyArray<readonly [string, string, string]> = [
   ['central/lib/payloadNegocio.ts', "|tu jefe|", 'expresión regular que detecta «tu jefe» en lo que escribe el comercio; es un patrón, no un texto de la consola'],
+  ['central/lib/payloadNegocio.ts', "TRATAMIENTO_SIN_ELEGIR = 'tu'", 'valor interno del trato del asistente (el que aplica el servidor si nadie eligió), no un texto de la consola'],
   ['central/paginas/Configuracion.tsx', "['tu', 'De tú']", 'opción del trato del asistente con el cliente final (dato del comercio, no la voz de la consola)'],
   ['central/paginas/Configuracion.tsx', "['vos', 'De vos (Santa Cruz)']", 'opción del trato del asistente con el cliente final (dato del comercio)'],
   ['central/paginas/Configuracion.tsx', '<em> tú</em>', 'nombra la forma de trato «tú» que puede elegir el comercio para su asistente'],
