@@ -596,7 +596,8 @@ function chEsDeLaPromo(cfg, x) {
   if (!cfg || !cfg.promo) return false;
   const p = chDatos(cfg).promo || {};
   const o = x || {};
-  if (chTexto(o.campanaId) !== '' && o.campanaId === cfg.promo.id) return true;
+  // (la consola le pone a una campaña un id al azar: con `cualquierCampana`, mientras la promo está vigente, TODA campaña de la consola que reconoce el chat es la de la promo)
+  if (chTexto(o.campanaId) !== '' && (o.campanaId === cfg.promo.id || p.cualquierCampana === true)) return true;
   const frases = (l) => (Array.isArray(l) ? l : []).map(chPromoNorm).filter((y) => y.length >= 3);
   const t = chPromoNorm(o.texto);
   if (t !== '' && frases(p.disparadoresTexto).some((y) => t.includes(y))) return true;

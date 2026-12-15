@@ -393,6 +393,7 @@
       "desde": "2026-12-14T00:00:00-04:00",
       "hasta": "2026-12-31T23:59:59-04:00",
       "descuentoInstalacion": 50,
+      "cualquierCampana": true,
       "disparadoresTexto": [
         "me interesa la promo de navidad",
         "promo de navidad",

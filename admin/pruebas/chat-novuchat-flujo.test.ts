@@ -5078,7 +5078,7 @@ describe('la promo de temporada por el flujo: la bienvenida de la campaña, los 
   const DIC = Date.parse('2026-12-20T12:00:00-04:00');
   const ENE = Date.parse('2027-01-02T12:00:00-04:00');
   const AD = '12345678000000'; // (un Ad ID de ejemplo: el real vive en la consola, nunca en el repositorio)
-  const CAMP = { id: 'promo-navidad-2026', texto: '', adIds: [AD], inicio: '2026-12-14T04:00:00.000Z', fin: '2027-01-01T04:00:00.000Z' };
+  const CAMP = { id: 'k7x2-generado-por-la-consola', texto: '', adIds: [AD], inicio: '2026-12-14T04:00:00.000Z', fin: '2027-01-01T04:00:00.000Z' };
   const cuerpo = (e: Enviado): string => String(((inter(e)['body'] ?? {}) as J)['text'] ?? (e.payload['text'] as J | undefined)?.['body'] ?? '');
   it('la frase del anuncio abre con la bienvenida de la promo (cifras calculadas del panel) y la lista SIN «Captación de clientes»; UN mensaje', () => {
     const w = crear({ ahoraMs: DIC });

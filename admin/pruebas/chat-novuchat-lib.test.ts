@@ -3053,7 +3053,10 @@ describe('la promo de temporada (`datos.promo`): vigencia, disparadores, cifras,
   it('disparadores: la campaña por su id, una frase del anuncio, o DOS señales del flyer en una imagen; nunca sin la promo vigente', () => {
     const c = conPromo();
     expect(f('chEsDeLaPromo')(c, { campanaId: 'promo-navidad-2026' })).toBe(true);
-    expect(f('chEsDeLaPromo')(c, { campanaId: 'otra-campana' })).toBe(false);
+    expect(f('chEsDeLaPromo')(c, { campanaId: 'k7x2-generado-por-la-consola' }), 'con cualquierCampana, toda campaña de la consola').toBe(true);
+    const soloSuya = clonar(CFG); soloSuya['datos']['promo']['cualquierCampana'] = false;
+    expect(f('chEsDeLaPromo')(f('chConPromo')(soloSuya, DIC), { campanaId: 'otra-campana' })).toBe(false);
+    expect(f('chEsDeLaPromo')(c, { campanaId: '' })).toBe(false);
     expect(f('chEsDeLaPromo')(c, { texto: 'Hola, vi su anuncio de la promo navideña' })).toBe(true);
     expect(f('chEsDeLaPromo')(c, { texto: 'Hola, quiero el 50 %' })).toBe(true);
     expect(f('chEsDeLaPromo')(c, { texto: 'Hola, quiero información' })).toBe(false);
