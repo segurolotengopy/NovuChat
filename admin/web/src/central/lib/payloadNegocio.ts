@@ -69,7 +69,7 @@ export function errorDatosObligatorios(
       : 'El número de recepción no puede quedar vacío: ahí llegan los avisos de su asistente. Escriba el número nuevo o deje el anterior.';
   }
   return /^[0-9]{8,15}$/.test(numero) ? null
-    : 'El número de recepción lleva solo dígitos, con el código del país y sin el signo +. Por ejemplo: 59170000000.';
+    : 'El número de recepción lleva solo dígitos (de 8 a 15), con el código del país y sin el signo +. Por ejemplo: 59170000000.';
 }
 
 /** Las claves del documento que el sello exige y que `omitir` no puede quitar. */
