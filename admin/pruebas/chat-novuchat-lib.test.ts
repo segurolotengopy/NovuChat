@@ -81,7 +81,7 @@ describe('la biblioteca es autosuficiente y pura', () => {
     expect(sinComentarios).not.toMatch(/\bcc[A-Z]\w*\(|\bCC_[A-Z]/);
   });
   it('mide menos de 1.850 líneas (el viejo, 2.224) y no trae los contadores ni las listas que se dejaron fuera a propósito', () => {
-    expect(LIB.split('\n').length).toBeLessThan(1975); // (promo de temporada, 14/12/2026: +112 líneas de la capa `datos.promo`, que vence sola, con la aclaración que pide la compuerta previa) (PR-4c2: +25 líneas de recorte por bytes y de «otra ejecución responde») (tope autoimpuesto; la tabla única de botones lo devuelve a 1.800) 1.500 en la entrega original; los ajustes del 09/10 (nombre, botones por estado, complemento, empresa) lo subieron
+    expect(LIB.split('\n').length).toBeLessThan(2000); // (promo de temporada, 14/12/2026, y su PR de la fuga del validador, 15/12: +135 líneas de la capa `datos.promo`, que vence sola, con la aclaración que pide la compuerta previa) (PR-4c2: +25 líneas de recorte por bytes y de «otra ejecución responde») (tope autoimpuesto; la tabla única de botones lo devuelve a 1.800) 1.500 en la entrega original; los ajustes del 09/10 (nombre, botones por estado, complemento, empresa) lo subieron
     expect(sinComentarios).not.toMatch(/\brot\b|\bfijas\b|\bofertas\b|\bsueltas\b|\brepetidas\b|chVariante|chRotBase|CH_ROT_|CH_PASOS|chCampana|chPresentacion|chRetomar|ccPideLista/);
   });
   it('ningún nombre de persona del equipo en lo que se arma para el cliente (el patrón del filtro sí los nombra, para rechazarlos)', () => {
@@ -3012,6 +3012,12 @@ describe('la promo de temporada (`datos.promo`): vigencia, disparadores, cifras,
   it('vigente solo entre `desde` y `hasta`; antes y después la configuración es la de siempre', () => {
     expect(conPromo().promo).toEqual({ id: 'promo-navidad-2026', pct: 50 });
     expect(conPromo(ENE).promo).toBeUndefined();
+    // el borde: el 31/12 a las 23:59:59 sigue activa; 1 ms después de `hasta`, ya no
+    const HASTA = Date.parse(NOVUCHAT['promo'].hasta);
+    expect(HASTA).toBe(Date.parse('2026-12-31T23:59:59-04:00'));
+    expect(conPromo(Date.parse('2026-12-31T23:59:00-04:00')).promo).toBeDefined();
+    expect(conPromo(HASTA).promo).toBeDefined();
+    expect(conPromo(HASTA + 1).promo).toBeUndefined();
     expect(conPromo(NOV).promo).toBeUndefined();
     expect(conPromo(ENE)).toEqual(cfg());
     const sinDesde = clonar(CFG); delete sinDesde['datos']['promo']['desde'];
@@ -3091,10 +3097,20 @@ describe('la promo de temporada (`datos.promo`): vigencia, disparadores, cifras,
       'Tienes 50% de descuento en la instalación, pero también un descuento en la cuota.', 'El plan Impulso queda con rebaja por Navidad.', 'Te hago un descuento especial.',
       // (ronda 2 de la compuerta)
       'Tienes 50% de descuento en la instalación y en el soporte.', 'Tienes 50% de descuento en la instalación y en el mantenimiento.', 'Tienes 50% de descuento en la instalación y también en la renovación anual.',
-      'El descuento aplica solo a la instalación y la extendemos hasta enero.', 'La Promo Navideña sigue hasta el 15 de enero.', 'Podemos ampliar la promo unos días más.']) {
+      'El descuento aplica solo a la instalación y la extendemos hasta enero.', 'La Promo Navideña sigue hasta el 15 de enero.', 'Podemos ampliar la promo unos días más.',
+      // (PR de la fuga, 15/12: sin preposición)
+      'Tienes 50% de descuento en la instalación y el soporte.', 'Tienes 50% de descuento en la instalación y la capacitación de tu equipo.', 'Tienes 50% de descuento en la instalación, y tu dominio web.',
+      // (compuerta del PR de la fuga: el «;» con preposición o «también»)
+      'Tienes 50% de descuento en la instalación; también en el soporte.', 'Tienes 50% de descuento en la instalación; en el soporte también.']) {
       expect(f('chValidarMensaje')(pre + x + fin, v(conPromo())), x).not.toBe('');
     }
-    for (const x of ['Tienes 50% de descuento en la instalación hasta el 31 de diciembre; las mensualidades mantienen su tarifa habitual.', 'El descuento aplica solo a la instalación: los planes mantienen su precio normal.']) {
+    for (const x of ['Tienes 50% de descuento en la instalación hasta el 31 de diciembre; las mensualidades mantienen su tarifa habitual.', 'El descuento aplica solo a la instalación: los planes mantienen su precio normal.',
+      'Tienes 50% de descuento en la instalación, para quien acepte y pague hasta el 31 de diciembre.', 'Tienes 50% de descuento en la instalación estándar y a medida hasta el 31/12.', 'Tienes 50% de descuento en la instalación. Los planes mantienen su precio normal.',
+      // (compuerta del PR de la fuga: la aclaración del MD con «y» o con coma, el MD de «otros rubros», la respuesta fija del Setup y texto comercial neutro)
+      'Tienes 50% de descuento en la instalación y las mensualidades mantienen su tarifa habitual.', 'Tienes 50% de descuento en la instalación, y las mensualidades mantienen su tarifa habitual.',
+      'Tienes 50% de descuento en la instalación, las mensualidades mantienen su tarifa habitual.', 'Con la promo hasta el 31 de diciembre, el Setup a Medida tiene 50% de descuento en la instalación.',
+      'Tienes 50% de descuento en la instalación, el pago único del Setup.', 'Con la Promo Navideña, tu negocio responde al instante.', 'Con la Promo Navideña, el asistente atiende todos los días.',
+      'En esta Navidad, tu negocio puede atender 24/7.', 'Tienes 50% de descuento en la instalación y la puesta en marcha es rápida.', 'Tienes 50% de descuento en la instalación y el equipo de NovuChat te acompaña en todo.']) {
       expect(f('chValidarMensaje')(pre + x + fin, v(conPromo())), x).toBe('');
     }
     // LOS CIERRES LITERALES DEL MD (orgánicos y de campaña) los escribe el modelo al final: el validador los deja pasar (si no, toda respuesta caería al respaldo);
