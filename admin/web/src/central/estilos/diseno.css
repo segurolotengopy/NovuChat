@@ -294,7 +294,7 @@ figure { margin: 0; }
   font: inherit; font-size: var(--tipo-control);
 }
 .input:hover { border-color: var(--color-accent); }
-.input:focus-visible { border-color: var(--color-accent); outline-width: 1px; outline-offset: 0; }
+.input:focus-visible { border-color: var(--color-accent); outline-offset: 0; }
 textarea.input { min-height: 64px; padding-block: 7px; resize: vertical; }
 .field-error, .campo-error { margin-top: 5px; font-size: var(--tipo-menor); color: var(--color-error); }
 .field-pista { margin-top: 5px; font-size: var(--tipo-menor); color: var(--color-mutado); }
