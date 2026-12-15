@@ -894,7 +894,9 @@ describe('12. La clave `credenciales` (30/11/2026): con `lienzo`, las credencial
     expect(enLienzo[WHATSAPP]).toBe(15);
     expect(enCeami['httpHeaderAuth|NovuChat ingesta (ceami-demo)']).toBe(enLienzo[INGESTA]);
     expect(enCeami['whatsAppApi|WhatsApp CEAMI demo']).toBe(enLienzo[WHATSAPP]);
-    expect(enCeami['googlePalmApi|']).toBe(enLienzo['googlePalmApi|']);
+    // Con `modelo: claude-haiku-5-5` (15/12/2026) el sub-nodo Gemini del agente pasó a Anthropic; los `googleGemini` de audio e imagen siguen heredando la de Gemini.
+    expect(enCeami['googlePalmApi|']).toBe(enLienzo['googlePalmApi|']! - 1);
+    expect(enCeami['anthropicApi|Anthropic NovuChat']).toBe(1);
     // Toda credencial con nombre del generado está mapeada: no queda ninguna con un nombre del lienzo.
     const nombresLienzo = new Set(Object.keys(enLienzo).map((k) => k.split('|')[1]).filter((n) => n !== ''));
     for (const k of Object.keys(enCeami)) expect(nombresLienzo.has(k.split('|')[1]!), k).toBe(false);
@@ -904,6 +906,7 @@ describe('12. La clave `credenciales` (30/11/2026): con `lienzo`, las credencial
     for (const n of (JSON.parse(ceami) as JC).nodes) {
       const delLienzo = porNodo.get(n.name);
       if (!n.credentials) { expect(delLienzo, n.name).toBeUndefined(); continue; }
+      if (n.type === '@n8n/n8n-nodes-langchain.lmChatAnthropic') { expect(Object.keys(delLienzo ?? {}), n.name).toEqual(['googlePalmApi']); continue; }
       expect(Object.keys(n.credentials), n.name).toEqual(Object.keys(delLienzo ?? {}));
       for (const [t, c] of Object.entries(n.credentials)) {
         const l = delLienzo![t]!;

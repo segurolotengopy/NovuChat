@@ -87,9 +87,9 @@ describe('Los datos de CEAMI: solo datos, por el lector común', () => {
     // Los nombres de credencial son propios por manifiesto (clave `credenciales`, 30/11/2026): se comparan aparte.
     const sinNombresDeCredencial = (n: unknown) => JSON.stringify(n, (k, v) => (k === 'credentials' ? Object.keys(v as J) : v));
     const distintos = CEAMI.nodes.filter((n, i) => sinNombresDeCredencial(n) !== sinNombresDeCredencial(LIENZO.nodes[i])).map((n) => n.name);
-    expect(distintos).toEqual(['Entrega del receptor', 'Verificar firma con el receptor', 'Config base', 'Carrito del catálogo']);
+    expect(distintos).toEqual(['Entrega del receptor', 'Verificar firma con el receptor', 'Config base', 'Google Gemini Chat Model', 'Carrito del catálogo']);
     const nombresDeCredencial = (x: typeof CEAMI) => new Set(x.nodes.flatMap((n) => Object.values(((n as J)['credentials'] ?? {}) as Record<string, { name?: string }>).map((c) => c.name ?? '')));
-    expect([...nombresDeCredencial(CEAMI)].sort()).toEqual(['', 'NovuChat ingesta (ceami-demo)', 'WhatsApp CEAMI demo']);
+    expect([...nombresDeCredencial(CEAMI)].sort()).toEqual(['', 'Anthropic NovuChat', 'NovuChat ingesta (ceami-demo)', 'WhatsApp CEAMI demo']);
     // NIEGA: ninguna credencial del Demo B (ingesta ni WhatsApp) queda en CEAMI.
     expect([...nombresDeCredencial(LIENZO)].sort()).toEqual(['', 'Cierres NovuChat B (auto)', 'WhatsApp account 2']);
     // La ruta del carrito es PROPIA (dos flujos vivos no comparten la ruta de un webhook).
