@@ -107,6 +107,25 @@ Una excepción necesita las tres cosas, o no es una excepción:
 >   `PROPIO.md`). La excepción de F3a de la fila vieja deja de aplicar a este
 >   flujo; `novuchat-onboarding.json` queda como histórico sin fila.
 
+## Variante del asistente por comercio (14/12/2026, plan «Consola honesta», PR-H)
+
+Es el dato `tenants/{id}.variantesAsistente`, que escribe `admin/scripts/plataforma/aplicar-variantes-asistente.mjs`
+(un comercio por corrida, seco por omisión; paso en `docs/alta-cliente/RUNBOOK.md`, etapa 4). La consola pinta solo
+los campos de Configuración que esa variante usa (`docs/arquitectura/campos-del-asistente.md`). **Este PR no escribe
+ningún dato**: la columna dice qué variante corresponde y con qué evidencia; el dato se escribe aparte (H-op, con
+botón por comercio). Solo se declara lo demostrable en `Flujos/clientes/`; lo demás queda «por confirmar».
+
+| Comercio (tenant) | Variante | Evidencia |
+|---|---|---|
+| Demo A | `reservas-con-agente` | `Flujos/clientes/demo-a/demo-a-agendamiento.json` es el flujo armado de esa variante (`FLUJO_ARMADO_POR_VARIANTE`, `admin/pruebas/central/campos-del-asistente-flujos.test.ts`) |
+| Demo B | `venta-con-agente` | `Flujos/clientes/demo-b/demo-b-venta-cobro.json`, mismo mapa |
+| Dr. Bellido | `agenda-minima` | `Flujos/clientes/agenda-minima/agenda-minima.v0.json` (PROPIO.md: «es lo que corre en Bellido»), mismo mapa |
+| Q'Taco | `solo-redireccion` (vivo) y `venta-minima` (3727, sin publicar) | `Flujos/clientes/qtaco-redireccion/qtaco-redireccion.qtaco.json` es lo que corre en el número anterior (fila de arriba); `Flujos/clientes/venta-minima/venta-minima.qtaco-3727.json` es el número definitivo. El plan indica ambas juntas; antes de escribir se confirma en seco que su `consolaOculta` oculta el horario |
+| Walisuma | `venta-digital` | `Flujos/clientes/walisuma/walisuma.json`, mismo mapa |
+| Casa Bermejo | `venta-digital` | `Flujos/clientes/casa-bermejo/construir.mjs:112` arma «Config del negocio» con `core/sin-agente/venta-digital/config-del-negocio.js`; tres lecturas propias en `campos-del-asistente-propios.json` |
+| Chat de NovuChat | `chat-captacion` | `Flujos/clientes/novuchat/chat-novuchat.novuchat.json`, mismo mapa |
+| CEAMI Calacoto (demostración) | por confirmar | `Flujos/clientes/ceami-demo/PROPIO.md` dice «lienzo del Demo B más datos», pero la fila del Demo A dice que corrió por el mismo número; no se demuestra una sola variante |
+
 ## Estado al 21/11/2026 (Demo A y Demo B publicados con los ajustes de retención)
 
 Cerrado el atraso declarado de la pasada del 21/11: con `main` `0686c328` (PR #1055) los JSON de los demos llevan los ajustes de retención de ejecuciones, y se publicaron **Demo A (77 → 80 nodos)** y **Demo B (85 → 91 nodos)**, HTTP 200, activos. El seco previo ya no avisó de claves de `settings` que se borrarían, y la relectura dice «el flujo vivo coincide con el origen» (incluidos `saveDataSuccessExecution` y `saveDataErrorExecution` «none», `saveExecutionProgress` y `saveManualExecutions`). Respaldos previos en `~/CLAUDE_DESCARGAS/` (`NOVUCHAT_respaldo-demo-a-previo_2026-11-21.json` y `…demo-b…`), con vuelta atrás por `publicar-flujo.sh`. Llevan Ad ID + texto, baja por voz, guardado de imágenes enviadas y la línea de contexto de campaña del Demo B.
