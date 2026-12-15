@@ -498,10 +498,10 @@ export function TableroComercio({ tenantId, esAdmin }: { tenantId: string; esAdm
           <Dato valor={datos.items} rotulo={nombreItems} />
           {datos.agendas > 0 && <Dato valor={datos.agendas} rotulo="agendas" />}
         </div>
-        {datos.catalogoExterno && (
+        {datos.catalogoExterno && modulos.includes('catalogo-web') && (
           <p className="text-muted">Su asistente ofrece el catálogo de su tienda en línea.</p>
         )}
-        {datos.items === 0 && !datos.catalogoExterno && (
+        {datos.items === 0 && !(datos.catalogoExterno && modulos.includes('catalogo-web')) && (
           <p className="vacio">
             Sin servicios cargados, el asistente puede conversar pero no ofrecer
             nada concreto ni agendar. Es lo primero que conviene completar.
