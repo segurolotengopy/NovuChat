@@ -353,6 +353,13 @@ function bmNombreValido(valor, textoCliente, minPalabras, vendibles, conDato) {
   }
   return '';
 }
+// ¿El mensaje es una CONSULTA y no un dato? Un signo de pregunta o una palabra de consulta («dónde», «cuánto», «tienen», «precio»…), en cualquier lugar: entonces no es la respuesta al nombre pedido.
+const BM_PALABRAS_CONSULTA = new Set(['donde', 'adonde', 'cuanto', 'cuanta', 'cuantos', 'cuantas', 'cuando', 'como', 'cual', 'cuales', 'quien', 'quienes', 'porque', 'hay', 'tienen', 'tiene', 'tienes', 'precio', 'precios', 'costo', 'cuesta', 'cuestan', 'vale', 'valen', 'puedo', 'pueden', 'puede', 'hacen', 'quiero', 'quisiera', 'necesito', 'busco', 'envian', 'mandan', 'llega', 'llegan', 'ubicados', 'ubicacion', 'direccion', 'horario', 'atienden', 'abren', 'tienda', 'pedido', 'catalogo']);
+function bmPareceConsulta(t) {
+  const s = String(t === undefined || t === null ? '' : t);
+  if (/[?¿]/.test(s)) return true;
+  return vcNorm(s).split(' ').some((w) => BM_PALABRAS_CONSULTA.has(w));
+}
 // «Hola, soy Oscar»: el nombre con que el cliente se presenta, para saludarlo (se valida como cualquier nombre; NO se guarda: no es un dato de entrega).
 function bmNombreDeSaludo(texto, vendibles) {
   const m = /(?:^|[\s,.!¡])(?:soy|me llamo|mi nombre es)\s+(\p{Lu}\p{L}+)(?=[\s,.!?]|$)/u.exec(String(texto === undefined || texto === null ? '' : texto));
@@ -421,10 +428,14 @@ function bmEntregaDeTurno(nueva, antes, texto, modos, estado) {
   const dd = modo !== '' ? bmCiDelTextoDet(limpio, pidioDoc, st.mercado, a.celular !== '' || cel.valor !== '') : { valor: '', rotulado: false };
   // `conDato`: el mensaje trae un documento o un celular; solo entonces un nombre con mayúsculas mezcladas («Ana pérez») vale (`bmNombreValido`).
   const conDato = dd.valor !== '' || cel.valor !== '';
+  // RECLAMO DE ANDRES (14/12/2026; punto 4 de Silvana y ajuste 2 de la auditoría): con el CI y el celular ya guardados, el asistente pide SOLO el nombre y «Nicolas abel pintos» o «Paola monje»
+  // se rechazaban sin fin (la mezcla de mayúsculas exigía un número en el mismo mensaje). Si el código PIDIÓ el nombre y la respuesta no es una pregunta, el nombre que DEVUELVE EL MODELO vale
+  // aunque no traiga número. El nombre sigue saliendo del modelo (diseño del 25/11): sin él no se lee del texto; las listas de rechazo siguen iguales.
+  const respondeNombre = st.esperaNombre === true && !bmPareceConsulta(limpio);
   let nombre = '';
   if (pidioNombre && nombreAbierto && modo !== '') {
     const min = bmEsRetiro(modo) ? 1 : 2;
-    nombre = bmNombreValido(m.nombre, limpio, min, st.vendibles, conDato);
+    nombre = bmNombreValido(m.nombre, limpio, min, st.vendibles, conDato || respondeNombre);
     // Sin lo que devolvió el modelo, el nombre es EL RESTO del mensaje una vez quitados el celular, el tramo numérico y su rótulo (se valida igual: tramo contiguo, sin cortesías ni intenciones).
     if (nombre === '' && conDato) {
       const resto0 = limpio.replace(/\b(?:c\.?i\.?|dni|carnet(?: de identidad)?|c[eé]dula(?: de identidad)?)\b/gi, ' ').replace(dd.valor, ' ');

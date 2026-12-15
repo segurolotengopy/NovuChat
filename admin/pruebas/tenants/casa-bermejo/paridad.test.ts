@@ -153,8 +153,9 @@ describe('4. el comparador tiene dientes (cada mutación sembrada en el AHORA lo
 });
 
 describe('5. la tabla de diferencias declaradas solo puede achicarse', () => {
-  it('hoy está vacía, y cada fila futura exige guion, turno, campo, porqué y quién la autorizó', () => {
-    expect(DIFERENCIAS_DECLARADAS).toEqual([]);
+  it('hoy tiene solo la fila del reclamo del nombre (14/12), y cada fila exige guion, turno, campo, porqué y quién la autorizó', () => {
+    expect([...new Set(DIFERENCIAS_DECLARADAS.map((d) => d.guion))]).toEqual(['nombre-pedido-sin-bucle-14-12']);
+    expect(DIFERENCIAS_DECLARADAS).toHaveLength(4);
     for (const d of DIFERENCIAS_DECLARADAS) { expect(d.porque.length).toBeGreaterThan(20); expect(d.autorizadoPor.length).toBeGreaterThan(3); expect(GUIONES.map((g) => g.nombre)).toContain(d.guion); }
   });
   it('NEGADO: una declarada que NO ocurre se delata como «sin uso» (la tabla no puede acumular filas muertas)', () => {
