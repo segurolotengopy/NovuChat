@@ -44,13 +44,16 @@ const CONSTRUIR = (await import(/* @vite-ignore */ join(CARPETA, 'construir.mjs'
   construir: (o?: J) => { resultado: J[]; huerfanos: string[] }; salidaDe: (a: string) => string;
 };
 
+// El modelo es un parámetro del dato: con `claude-*` la cadena de Anthropic suma 4 nodos a los 78 de la variante Gemini.
+const NODOS = String((CONSTRUIR.cargarDatos('novuchat.json') as J)['datos'].modelo).startsWith('claude-') ? 82 : 78;
+
 describe('el armador: datos y salida del ensayo en el Demo A', () => {
-  it('arma tres salidas al día (78 nodos cada una: 76 + los 2 del indicador de escritura, 21/11/2026), con la del ensayo con el miniCRM conectado y su Trigger', () => {
+  it('arma tres salidas al día (78 nodos cada una con Gemini, 82 con Claude: 76 + los 2 del indicador de escritura, 21/11/2026, + los 4 del modelo), con la del ensayo con el miniCRM conectado y su Trigger', () => {
     const r = CONSTRUIR.construir({ verificar: true });
     expect(r.resultado.map((x) => [x.archivo, x.alDia, x.versionado, x.nodos])).toEqual([
-      ['chat-novuchat.ensayo-demo-a.json', true, [], 78],
-      ['chat-novuchat.prueba.json', true, [], 78],
-      ['chat-novuchat.novuchat.json', true, [], 78],
+      ['chat-novuchat.ensayo-demo-a.json', true, [], NODOS],
+      ['chat-novuchat.prueba.json', true, [], NODOS],
+      ['chat-novuchat.novuchat.json', true, [], NODOS],
     ]);
     expect(r.huerfanos).toEqual([]);
     expect(CONSTRUIR.salidaDe('ensayo-demo-a.json')).toBe('chat-novuchat.ensayo-demo-a.json');
@@ -317,7 +320,7 @@ describe('la herramienta con --conservar-crm (n8n de mentira)', () => {
     expect(r.codigo, r.salida).toBe(0);
     expect(puts).toHaveLength(1);
     const b = puts[0]!;
-    expect((b.nodes as J[]).length).toBe(78);
+    expect((b.nodes as J[]).length).toBe(NODOS);
     for (const n of HOJAS) expect(nodo(b, n).credentials.googleApi, n).toEqual({ id: 'c-hoja', name: CRED_ENSAYO });
     expect(baseDe(b)['planillaProspectosId']).toBe(PLANILLA);
     expect(baseDe(b)['planillaProspectosHoja']).toBe(HOJA);

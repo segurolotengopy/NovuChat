@@ -37,6 +37,19 @@ const leerFlujo = (archivo: string): Flujo => JSON.parse(readFileSync(join(CARPE
 const PRODUCCION: Flujo = leerFlujo('chat-novuchat.novuchat.json');
 const PRUEBA: Flujo = leerFlujo('chat-novuchat.prueba.json');
 const NOVUCHAT: J = (JSON.parse(readFileSync(join(DATOS, 'novuchat.json'), 'utf8')) as J)['datos'] as J;
+// El proveedor del flujo versionado sale del dato `datos.modelo` (el modelo es un parámetro: ningún id escrito a mano en las pruebas).
+const MODELO_DEL_DATO = String(NOVUCHAT['modelo']);
+const PROVEEDOR_VERSIONADO: 'gemini' | 'claude' = MODELO_DEL_DATO.startsWith('claude-') ? 'claude' : 'gemini';
+const MODELO_GEMINI = 'gemini-3.5-flash-lite'; // solo para armar en memoria la variante Gemini (no versionada)
+/** La variante con OTRO proveedor, armada en memoria (nunca versionada): el modelo es un parámetro del dato. Sirve a las pruebas que miran la forma del pedido de un proveedor y a la comparación Gemini/Claude del final. */
+function armarConModelo(archivoDeDatos: string, modelo: string): Flujo {
+  const d = cargarDatos(archivoDeDatos) as J;
+  d['datos'].modelo = modelo;
+  const proyecto = leerProyecto(CARPETA_DEL_CHAT, { ...CONFIG_BASE, variantes: [{ archivo: salidaDe(archivoDeDatos), nombre: d['nombreFlujo'] }] }, {});
+  return JSON.parse(armarTenant(proyecto, d, archivoDeDatos)) as Flujo;
+}
+const MODELO_CLAUDE = PROVEEDOR_VERSIONADO === 'claude' ? MODELO_DEL_DATO : 'claude-haiku-5-5'; // idem para la variante Claude cuando el dato es Gemini
+const NODOS_DEL_FLUJO = 78 + (PROVEEDOR_VERSIONADO === 'claude' ? 4 : 0); // la cadena de Anthropic agrega 4 nodos (`Flujos/src/core/modelo/`)
 
 // ------------------------------------------------------------------------------ datos de ejemplo
 const PID = '59100000003'; // phone_number_id del número de WhatsApp del negocio
@@ -54,6 +67,9 @@ const CIERRE_PRECIOS = '¿Te gustaría hablar con alguien de nuestro equipo para
 const digitos = (s: unknown): string => String(s ?? '').replace(/\D/g, '');
 /** El cuerpo con los párrafos (Estándar 3.1) vuelto a una línea: compara el CONTENIDO de lo que sale sin depender de dónde se partió. */
 const plano = (s: string): string => s.replace(/\s+/g, ' ').trim();
+
+const GEMINI_EN_MEMORIA: Flujo = armarConModelo('novuchat.json', MODELO_GEMINI);
+const CLAUDE_EN_MEMORIA: Flujo = armarConModelo('novuchat.json', MODELO_CLAUDE);
 
 // La consola de NovuChat de ejemplo. Trae rubros VIEJOS a propósito (los de la consola NO se usan: este chat tiene los suyos) y topes de conversaciones en `incluye` (nunca deben salir).
 const PLANES: J[] = [
@@ -157,6 +173,14 @@ function respuestaDelModelo(c: 'ERROR' | string | J): J {
   if (typeof c === 'string') return respuestaDeGemini(c);
   return respuestaDeGemini(JSON.stringify(Object.assign({}, MODELO_BASE, c)));
 }
+/** Los turnos que llegaron al modelo, con una forma única para los dos proveedores: Gemini manda `contents` ({role: user|model, parts}); Anthropic, `messages` ({role: user|assistant, content}). */
+function turnosDelPedido(cuerpo: J): J[] {
+  if (Array.isArray(cuerpo['contents'])) return cuerpo['contents'] as J[];
+  return ((cuerpo['messages'] ?? []) as J[]).map((m) => ({
+    role: m['role'] === 'assistant' ? 'model' : 'user',
+    parts: (typeof m['content'] === 'string' ? [{ text: m['content'] }] : (m['content'] as J[]).map((c) => ({ text: String(c['text'] ?? '') }))) as J[],
+  }));
+}
 const clonar = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 function efectoEnLaCelda(w: W, valor: unknown, formato: string): string {
@@ -171,7 +195,8 @@ function efectoEnLaCelda(w: W, valor: unknown, formato: string): string {
 interface OpcionesDelMundo { servidor?: ServidorDeSesion; flujo?: Flujo; proveedor?: 'gemini' | 'claude'; panel?: J | false; config?: Record<string, unknown>; ingesta?: J; ahoraMs?: number; sinEsperaDeRafaga?: boolean }
 
 let contadorDeEjecuciones = 0;
-function crear(op: OpcionesDelMundo = {}): W {
+function crear(op0: OpcionesDelMundo = {}): W {
+  const op: OpcionesDelMundo = { ...op0, proveedor: op0.proveedor ?? PROVEEDOR_VERSIONADO };
   // El n8n de mentira da SIEMPRE el mismo `$execution.id`; en n8n real cada ejecución tiene el suyo. Cada «Traer configuración» (el inicio de una ejecución) estrena un número que se suma al idCompromiso.
   let ejecucion = 0;
   const w: W = {
@@ -593,7 +618,7 @@ describe('capturas de Silvana (07/10): el chat sigue la charla', () => {
     expect(e.cuerpo.trimEnd()).toMatch(/\?\s*(\p{Extended_Pictographic}️?\s*)*$/u);
     expect(idsBotones(e)).toEqual(['equipo']);
     // el modelo recibió lo hablado antes: el pitch y «Quiero mas informació»
-    const contents = (w.modelo.llamadas[1]!.cuerpo['contents'] ?? []) as J[];
+    const contents = (turnosDelPedido(w.modelo.llamadas[1]!.cuerpo)) as J[];
     const todo = JSON.stringify(contents);
     expect(todo).toMatch(/Quiero mas informació/);
     expect(todo).toMatch(/nunca duerme/);
@@ -1533,7 +1558,7 @@ describe('audio, imagen, documento y otros tipos', () => {
     j.texto('Hola');
     w.modelo.con = dice('¡Gracias por responder! 😊 Cuéntame un poco más de tu negocio para darte la información que realmente te sirva: ¿de qué rubro es y qué es lo que más tiempo te quita hoy en WhatsApp?');
     const t = j.crudo({ type: 'button', button: { text: '', payload: '' } }, 'botón vacío');
-    const pedido = JSON.stringify((w.modelo.llamadas[0]!.cuerpo as J)['contents']);
+    const pedido = JSON.stringify(turnosDelPedido(w.modelo.llamadas[0]!.cuerpo));
     expect(pedido).toMatch(/Envió una respuesta rápida/);
     expect(pedido).not.toMatch(/Envió una imagen|Envió un documento/);
     expect(t.aMi).toHaveLength(1);
@@ -1565,7 +1590,7 @@ describe('el historial por teléfono: ninguna respuesta «olvida» lo hablado un
     j.lista('rubro:gastronomia');
     w.modelo.con = dice(PITCH);
     j.texto('Y?');
-    const contents = (w.modelo.llamadas[1]!.cuerpo['contents'] ?? []) as J[];
+    const contents = (turnosDelPedido(w.modelo.llamadas[1]!.cuerpo)) as J[];
     expect(contents.map((c) => c['role'])).toEqual(['user', 'model', 'user', 'model', 'user']);
     const texto = JSON.stringify(contents);
     expect(texto).toMatch(/Hola/);
@@ -1582,7 +1607,7 @@ describe('el historial por teléfono: ninguna respuesta «olvida» lo hablado un
     for (let i = 1; i <= 9; i++) j.texto(`Cuéntame algo más sobre el punto ${ORD[i - 1]} de tu servicio, por favor`);
     const f = fichaDe(w, MAMA)!;
     expect(f.historial.length).toBe(8);
-    const ultimo = (w.modelo.llamadas.at(-1)!.cuerpo['contents'] as J[]);
+    const ultimo = turnosDelPedido(w.modelo.llamadas.at(-1)!.cuerpo);
     const texto = JSON.stringify(ultimo);
     expect(texto).toMatch(/punto ocho/);
     expect(texto).toMatch(/Respuesta ocho del asistente/);
@@ -1835,9 +1860,9 @@ describe('la variante de prueba: «Entrada de prueba», todo al teléfono de pru
 
 describe('la topología y las guardias del JSON versionado', () => {
   const nombres = (f: Flujo): string[] => f.nodes.map((n) => n.name);
-  it('tiene 78 nodos por variante (53 de antes, +2 del indicador de escritura (21/11/2026), los 20 del estado de la conversación en el servidor: 10 del registro de eventos, 7 del compromiso del turno y 3 de la compensación): la de producción sin «Entrada de prueba», la de prueba sin «WhatsApp Trigger»', () => {
-    expect(PRODUCCION.nodes).toHaveLength(78);
-    expect(PRUEBA.nodes).toHaveLength(78);
+  it('tiene 78 nodos por variante con Gemini y 82 con Claude (los 4 de la cadena de Anthropic) (53 de antes, +2 del indicador de escritura (21/11/2026), los 20 del estado de la conversación en el servidor: 10 del registro de eventos, 7 del compromiso del turno y 3 de la compensación): la de producción sin «Entrada de prueba», la de prueba sin «WhatsApp Trigger»', () => {
+    expect(PRODUCCION.nodes).toHaveLength(NODOS_DEL_FLUJO);
+    expect(PRUEBA.nodes).toHaveLength(NODOS_DEL_FLUJO);
     expect(nombres(PRODUCCION)).not.toContain('Entrada de prueba');
     expect(nombres(PRUEBA)).not.toContain('WhatsApp Trigger');
     expect(nombres(PRODUCCION).filter((x) => !nombres(PRUEBA).includes(x))).toEqual(['WhatsApp Trigger']);
@@ -1855,7 +1880,7 @@ describe('la topología y las guardias del JSON versionado', () => {
       for (const n of f.nodes) for (const c of Object.values(n.credentials ?? {})) expect(c.id, `credencial con id en «${n.name}»`).toBe('');
     }
   });
-  it('sin agente, sin memoria de n8n, sin modelo de chat, sin suscripciones de Meta, y solo habla con Meta, Gemini y las Functions de la consola', () => {
+  it('sin agente, sin memoria de n8n, sin modelo de chat, sin suscripciones de Meta, y solo habla con Meta, el proveedor del modelo (Gemini o Anthropic) y las Functions de la consola', () => {
     for (const f of [PRODUCCION, PRUEBA]) {
       for (const n of f.nodes) {
         expect(n.type, `«${n.name}»`).not.toMatch(/langchain\.(agent|memory\w*|lmChat\w*|chain\w*)$/i);
@@ -1865,7 +1890,7 @@ describe('la topología y las guardias del JSON versionado', () => {
           if (n.name === 'Descargar medio') { expect(url).toBe('={{ $json.url }}'); continue; }
           // la descarga PROPIA del guardado de medios (módulo común): la URL de Meta solo si el tamaño que informó cabe
           if (n.name === 'Descargar medio (guardado)') { expect(url).toBe(URL_DESCARGA_GUARDADO); continue; }
-          expect(url, `«${n.name}»`).toMatch(/^=?https:\/\/(graph\.facebook\.com|generativelanguage\.googleapis\.com|us-east1-novuchat-demo\.cloudfunctions\.net)\//);
+          expect(url, `«${n.name}»`).toMatch(/^=?https:\/\/(graph\.facebook\.com|generativelanguage\.googleapis\.com|api\.anthropic\.com|us-east1-novuchat-demo\.cloudfunctions\.net)\//);
         }
       }
       expect(JSON.stringify(f)).not.toMatch(/subscriptions|subscribed_apps/i);
@@ -1921,23 +1946,32 @@ describe('la topología y las guardias del JSON versionado', () => {
     };
     visitar('WhatsApp Trigger', []);
     // los 53 de antes (44 + los 9 de la rama común del guardado de medios) y los 20 del estado de la conversación.
-    expect(alcanzables.size).toBe(78);
+    expect(alcanzables.size).toBe(NODOS_DEL_FLUJO);
   });
-  it('«Llamar al modelo» y «Reintentar el modelo» apuntan a generateContent con el modelo de los datos (gemini-3.5-flash-lite) por expresión', () => {
-    for (const nombre of ['Llamar al modelo', 'Reintentar el modelo']) {
-      const n = PRODUCCION.nodes.find((x) => x.name === nombre)!;
-      expect(n.parameters['url']).toBe('=https://generativelanguage.googleapis.com/v1beta/models/{{ $json.modelo }}:generateContent');
-      expect(n.parameters['authentication']).toBe('predefinedCredentialType');
-    }
+  it('«Llamar al modelo» y «Reintentar el modelo» llaman al proveedor del dato `modelo` y le piden el modelo de los datos', () => {
     const w = crear();
     w.modelo.con = dice(PITCH);
     const j = jugar(w, MAMA);
     j.texto('Hola');
     j.texto('Y?');
-    expect(w.modelo.llamadas[0]!.url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent');
+    if (PROVEEDOR_VERSIONADO === 'claude') {
+      for (const nombre of ['Llamar al modelo (Anthropic)', 'Reintentar el modelo (Anthropic)']) {
+        const n = PRODUCCION.nodes.find((x) => x.name === nombre)!;
+        expect(n.parameters['url']).toBe(URL_ANTHROPIC);
+      }
+      expect(w.modelo.llamadas[0]!.url).toBe(URL_ANTHROPIC);
+      expect(w.modelo.llamadas[0]!.cuerpo['model']).toBe(MODELO_DEL_DATO);
+    } else {
+      for (const nombre of ['Llamar al modelo', 'Reintentar el modelo']) {
+        const n = PRODUCCION.nodes.find((x) => x.name === nombre)!;
+        expect(n.parameters['url']).toBe('=https://generativelanguage.googleapis.com/v1beta/models/{{ $json.modelo }}:generateContent');
+        expect(n.parameters['authentication']).toBe('predefinedCredentialType');
+      }
+      expect(w.modelo.llamadas[0]!.url).toBe(`https://generativelanguage.googleapis.com/v1beta/models/${MODELO_DEL_DATO}:generateContent`);
+    }
   });
-  it('el pedido al modelo: responseSchema con los 7 campos del contrato, sin temperature ni topP, la systemInstruction idéntica entre turnos y sin texto del cliente', () => {
-    const w = crear();
+  it('el pedido a Gemini (variante en memoria): responseSchema con los 7 campos del contrato, sin temperature ni topP, la systemInstruction idéntica entre turnos y sin texto del cliente', () => {
+    const w = crear({ flujo: GEMINI_EN_MEMORIA, proveedor: 'gemini' });
     const j = jugar(w, MAMA);
     j.texto('Hola');
     w.modelo.con = dice(PITCH);
@@ -2150,7 +2184,7 @@ describe('ajustes del 09/10 (R1 a R6): la conversación real, el orden del pedid
     expect(plano(t.aMi[0]!.cuerpo).startsWith(plano(BUENA))).toBe(true); // (es la primera respuesta a la explicación: el pedido del nombre va al final, en el mismo mensaje)
     expect(w.modelo.reintentos).toHaveLength(1);
     // la causa que se le dice al modelo en el reintento
-    const reintento = JSON.stringify((w.modelo.reintentos[0]!.cuerpo as J)['contents']);
+    const reintento = JSON.stringify(turnosDelPedido(w.modelo.reintentos[0]!.cuerpo));
     expect(reintento).toMatch(/afirmaste una función \(cobros, QR, adelantos, seña o pagos\) que no está documentada/);
   });
 
@@ -5143,14 +5177,10 @@ describe('la promo de temporada por el flujo: la bienvenida de la campaña, los 
 // ================================================================================================
 // EL PROVEEDOR CLAUDE (adaptador Gemini/Claude, PR-1, 14/12/2026): el MISMO flujo construido con `modelo: claude-haiku-5-5` (los 4 nodos de más, `Flujos/src/core/modelo/`) tiene que dar los MISMOS
 // mensajes que con Gemini, para el cliente y para recepción. Se juega cada guion en los dos mundos (el modelo contesta lo mismo, con la forma de cada proveedor) y se compara lo que SALE.
-// El dato del tenant sigue en Gemini: esta variante se arma aquí, en memoria, y no se versiona.
+// El modelo es un parámetro del dato del tenant (hoy Claude): las DOS variantes (Gemini y Claude) se arman aquí, en memoria, y se comparan; el JSON versionado no interviene.
 // ================================================================================================
 describe('la variante Claude da los mismos mensajes que Gemini (0 mensajes más por conversación)', () => {
-  const datos = cargarDatos('novuchat.json') as J;
-  datos['datos'].modelo = 'claude-haiku-5-5';
-  const proyecto = leerProyecto(CARPETA_DEL_CHAT, { ...CONFIG_BASE, variantes: [{ archivo: salidaDe('novuchat.json'), nombre: datos['nombreFlujo'] }] }, {});
-  const CLAUDE: Flujo = JSON.parse(armarTenant(proyecto, datos, 'novuchat.json')) as Flujo;
-  const mundo = (p: 'gemini' | 'claude'): W => crear(p === 'claude' ? { flujo: CLAUDE, proveedor: 'claude' } : {});
+  const mundo = (p: 'gemini' | 'claude'): W => crear(p === 'claude' ? { flujo: CLAUDE_EN_MEMORIA, proveedor: 'claude' } : { flujo: GEMINI_EN_MEMORIA, proveedor: 'gemini' });
   /** Lo que ve cada destinatario, turno por turno, y lo que quedó en la ficha y en la hoja. */
   const huella = (w: W, from: string): J => JSON.parse(JSON.stringify({
     turnos: w.turnos.map((t) => t.mensajes.map((e) => ({ a: e.a, tipo: e.tipo, cuerpo: e.cuerpo, payload: e.payload }))),
@@ -5183,7 +5213,7 @@ describe('la variante Claude da los mismos mensajes que Gemini (0 mensajes más 
     const w = mundo('claude'); const j = jugar(w, MAMA);
     j.texto('Hola'); w.modelo.con = dice(PITCH); j.texto('Quiero mas informació');
     const p = w.modelo.llamadas[0]!.cuerpo;
-    expect(p['model']).toBe('claude-haiku-5-5');
+    expect(p['model']).toBe(MODELO_CLAUDE);
     expect(p['tool_choice']).toEqual({ type: 'tool', name: 'responder' });
     expect(String(p['system'][0].text)).toMatch(/NovuChat/); expect(p['system'][0].cache_control).toEqual({ type: 'ephemeral' });
     const roles = (p['messages'] as J[]).map((m) => m['role']);

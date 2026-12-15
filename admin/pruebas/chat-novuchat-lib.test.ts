@@ -1336,7 +1336,7 @@ describe('los datos de NovuChat (admin/scripts/datos/chat-novuchat/)', () => {
     const r = NOVUCHAT['rubros'] as J[];
     expect(r.map((x) => x['titulo'])).toEqual(['Salud', 'Belleza', 'Gastronomía', 'Retail', 'Educación', 'Captación de clientes', 'Otro / a medida']);
     for (const x of r) { expect(x['titulo'].length).toBeLessThanOrEqual(24); expect(x['descripcion'].length).toBeGreaterThan(0); expect(x['descripcion'].length).toBeLessThanOrEqual(72); }
-    expect(NOVUCHAT['modelo']).toBe('gemini-3.5-flash-lite');
+    expect(NOVUCHAT['modelo']).toMatch(/^(gemini|claude)-[a-z0-9.-]+$/); // el modelo es un parámetro: acá solo se exige que sea de una familia admitida
   });
   it('negativaSinRespaldo (opcional): `construir.mjs` rechaza una expresión inválida, una lista vacía o con vacíos, y lo que no es { temas, respaldos } (10/12/2026)', () => {
     invalido((d) => { d['datos']['negativaSinRespaldo'] = { temas: ['('], respaldos: ['\\bcoexist\\w*'] }; }, /negativaSinRespaldo\.temas\[0\]/);
@@ -1640,8 +1640,10 @@ describe('guardias de --verificar', { timeout: 120000 }, () => {
   it('subscriptions, un anfitrión ajeno, un agente, la memoria, un modelo de chat y un marcador REEMPLAZAR_ fuera de «Config base» se detectan', () => {
     const a = prod(); a['nodes'].find((n: J) => n.name === 'Enviar a WhatsApp').parameters.url = 'https://graph.facebook.com/v26.0/123/subscribed_apps';
     expect(CONSTRUIR.guardias('trigger', a).join(' ')).toMatch(/subscriptions|subscribed_apps/);
-    const b = prod(); b['nodes'].find((n: J) => n.name === 'Llamar al modelo').parameters.url = 'https://evil.example.com/v1/models/x:generateContent';
-    expect(CONSTRUIR.guardias('trigger', b).join(' ')).toMatch(/anfitrión fuera de la lista/);
+    // (el nodo HTTP que llama al modelo depende del proveedor del dato `modelo`: con Claude es «… (Anthropic)»; con Gemini, «Llamar al modelo» mismo)
+    const nodoDelModelo = String(NOVUCHAT['modelo']).startsWith('claude-') ? 'Llamar al modelo (Anthropic)' : 'Llamar al modelo';
+    const b = prod(); b['nodes'].find((n: J) => n.name === nodoDelModelo).parameters.url = 'https://evil.example.com/v1/models/x:generateContent';
+    expect(CONSTRUIR.guardias('trigger', b, DATOS_CRM).join(' ')).toMatch(/anfitrión fuera de la lista/);
     for (const tipo of ['@n8n/n8n-nodes-langchain.agent', '@n8n/n8n-nodes-langchain.memoryBufferWindow', '@n8n/n8n-nodes-langchain.lmChatGoogleGemini']) {
       const c = prod(); c['nodes'].push({ name: 'X', type: tipo, parameters: {} });
       expect(CONSTRUIR.guardias('trigger', c).join(' '), tipo).toMatch(/no lleva agente, memoria ni modelo de chat/);
@@ -1708,7 +1710,9 @@ describe('construir.mjs: lo versionado coincide con lo que se arma, y no escribe
     expect(r.resultado.map((x) => [x.archivo, x.alDia, x.versionado])).toEqual([['chat-novuchat.ensayo-demo-a.json', true, []], ['chat-novuchat.prueba.json', true, []], ['chat-novuchat.novuchat.json', true, []]]);
     expect(r.huerfanos).toEqual([]);
     // 53 de antes (44 + los 9 de la rama común del guardado de medios) y los 20 del estado de la conversación en el servidor (PR-4c2).
-    expect(r.resultado.map((x) => x.nodos)).toEqual([78, 78, 78]);
+    // (con un modelo `claude-*` la cadena de Anthropic agrega 4 nodos: 2 por cada llamada al modelo)
+    const nodos = String(NOVUCHAT['modelo']).startsWith('claude-') ? 82 : 78;
+    expect(r.resultado.map((x) => x.nodos)).toEqual([nodos, nodos, nodos]);
   });
   it('un dato cambiado, un archivo borrado a mano o una guardia violada a mano hacen fallar `--verificar` en una copia temporal; un JSON sin datos es un huérfano', () => {
     const dir = mkdtempSync(join(tmpdir(), 'chat-novuchat-'));
@@ -1771,11 +1775,12 @@ describe('construir.mjs: lo versionado coincide con lo que se arma, y no escribe
   it('el modelo es un parámetro de los datos: cambiarlo cambia lo que lleva «Config del negocio» y nada más', () => {
     const base = JSON.parse(readFileSync(join(CARPETA, 'chat-novuchat.novuchat.json'), 'utf8')) as J;
     const codigo = String(base['nodes'].find((n: J) => n.name === 'Config del negocio').parameters.jsCode);
-    expect(codigo).toMatch(/"modelo":"gemini-3\.5-flash-lite"/);
+    const modelo = String(NOVUCHAT['modelo']);
+    expect(codigo).toContain(`"modelo":${JSON.stringify(modelo)}`);
     expect(codigo).toMatch(/const CH_DATOS = \{/);
     expect(codigo).not.toMatch(/^const CH_DATOS = null; \/\/ @@datos$/m);
     // el nombre del modelo solo se lee de los datos: ningún nodo lo escribe a mano
-    for (const n of base['nodes'].filter((x: J) => x.type === 'n8n-nodes-base.code' && x.name !== 'Config del negocio')) expect(String(n.parameters.jsCode)).not.toMatch(/gemini-3\.5-flash-lite/);
+    for (const n of base['nodes'].filter((x: J) => x.type === 'n8n-nodes-base.code' && x.name !== 'Config del negocio')) expect(String(n.parameters.jsCode)).not.toContain(modelo);
   });
   it('los tres JSON son los únicos de la carpeta del flujo (más la plantilla y los de herramientas): ninguno sin archivo de datos', () => {
     const jsons = readdirSync(CARPETA).filter((n) => n.endsWith('.json')).sort();
