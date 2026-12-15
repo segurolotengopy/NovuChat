@@ -1,0 +1,130 @@
+/**
+ * Pedido con QR abierto (`Flujos/src/modulos/pedidos/pedido-con-qr-abierto.js`, prefijo `qa`): pieza común y pura.
+ * `qaPideVaciar` se compara contra la regla original de vaciar (copiada aquí a propósito) con una tabla amplia.
+ * Pruebas NEGADAS: «cancelar», «ya no quiero nada más» con el QR, pronombre sin QR. Datos inventados.
+ */
+import { describe, expect, it } from 'vitest';
+import { cargarFuente } from '../../core/fuente-vm';
+
+type Qa = {
+  qaPideVaciar: (n: string, nombres: string[], qr: boolean) => '' | 'pedido' | 'forzar';
+  qaTextoVaciado: (nombres: string[], usted: boolean) => string;
+  qaTextoReemplazo: (nombres: string[], usted: boolean) => string;
+  qaHablaDelPago: (n: string) => boolean;
+};
+const qa = cargarFuente<Qa>(['Flujos/src/modulos/pedidos/pedido-con-qr-abierto.js'],
+  ['qaPideVaciar', 'qaTextoVaciado', 'qaTextoReemplazo', 'qaHablaDelPago']);
+
+// Regla ORIGINAL (bm-venta.js, `piezaDelCarrito` y `ordenVaciar`), tal cual.
+function original(tOrden: string, nombres: string[]): boolean {
+  const piezaDelCarrito = nombres.some((nom) => nom.split(' ').some((w) => w.length >= 4 && new RegExp('\\b' + w + '\\b').test(tOrden)));
+  return /\b(quita\w*|elimin\w*|borr\w*|vaci\w*|anul\w*)\s+(todo|todos|el pedido|mi pedido|la compra|mi compra)\b/.test(tOrden) || /\b(cancela|cancelar|saca|sacar)\s+todo\b/.test(tOrden)
+    || /\bya no quiero (nada|ninguno|ninguna)\b/.test(tOrden) || /\bempez\w* (de nuevo|otra vez)\b|\bdesde cero\b/.test(tOrden)
+    || (piezaDelCarrito && (/\b(quita\w*|saca\w*|elimin\w*|borr\w*)\b/.test(tOrden) || (/\bya no quiero (la|el|los|las|esa|ese|esas|esos)\b/.test(tOrden) && !/\b(envio|entrega|domicilio|recojo|retiro|delivery)\b/.test(tOrden))));
+}
+const NOMBRES = ['televisor zeta 50', 'parlante bluetooth'];
+const FRASES = [
+  'quita todo', 'quitame todo', 'elimina todos', 'borra el pedido', 'vacia mi pedido', 'anula mi pedido', 'anula el pedido', 'anulen la compra',
+  'cancela todo', 'cancelar todo', 'saca todo', 'sacar todo', 'ya no quiero nada', 'ya no quiero ninguno', 'ya no quiero ninguna',
+  'empecemos de nuevo', 'empezar otra vez', 'desde cero', 'quita el televisor', 'saca el parlante', 'elimina el bluetooth', 'borra el zeta',
+  'ya no quiero el televisor', 'ya no quiero la zeta', 'ya no quiero el pedido', 'ya no quiero la entrega', 'ya no quiero el envio',
+  'ya no quiero el televisor con envio', 'quita el cargador', 'saca eso', 'cancelar el pedido', 'cancelar mi pedido', 'cancelar', 'ya no quiero nada mas',
+  'hola', 'cuanto cuesta el televisor', 'quiero otro parlante', 'ya no lo quiero', 'ya no la quiero', 'ya no los quiero', 'ya no las quiero',
+  'no lo quiero ya', 'no lo quiero mas', 'no los quiero mas', 'quita uno', 'quitame el televisor', 'ya no quiero esa', 'ya no quiero ese parlante',
+  'dejalo, ya no quiero el recojo', 'ya pague', 'como pago', 'quiero quitar el zeta', 'eliminar todo', 'borrar todos', 'vaciar la compra', 'anular mi compra',
+];
+
+describe('qaPideVaciar frente a la regla original', () => {
+  for (const nombres of [NOMBRES, [], ['zeta']]) {
+    for (const f of FRASES) {
+      it(`${JSON.stringify(nombres)} · «${f}»`, () => {
+        const antes = original(f, nombres);
+        for (const qr of [false, true]) {
+          const r = qa.qaPideVaciar(f, nombres, qr);
+          if (antes) expect(['pedido', 'forzar']).toContain(r);
+          else if (r !== '') {
+            // Solo las frases nuevas de «forzar» pasan de falso a algo.
+            expect(r).toBe('forzar');
+            expect(/\banul\w* (?:el|mi) pedido\b|\bya no quiero (?:el|mi) pedido\b|\bya no (?:lo|la|los|las) quiero\b|\bno (?:lo|la|los|las) quiero (?:ya|mas)\b/.test(f)).toBe(true);
+          }
+        }
+        // Sin QR y sin frases «forzar» propias, la respuesta es exactamente la original.
+        const sinForzar = !/\banul\w* (?:el|mi) pedido\b|\bya no quiero (?:el|mi) pedido\b/.test(f);
+        if (sinForzar) expect(qa.qaPideVaciar(f, nombres, false) !== '').toBe(antes);
+      });
+    }
+  }
+});
+
+describe('qaPideVaciar: forzar', () => {
+  it('con el QR abierto, el pronombre anula el pedido entero', () => {
+    for (const f of ['ya no lo quiero', 'ya no la quiero', 'ya no los quiero', 'ya no las quiero', 'no lo quiero ya', 'no las quiero mas']) {
+      expect(qa.qaPideVaciar(f, NOMBRES, true), f).toBe('forzar');
+    }
+  });
+  it('negada: sin QR el pronombre no fuerza (responde quizá a una oferta)', () => {
+    for (const f of ['ya no lo quiero', 'ya no las quiero', 'no lo quiero mas']) expect(qa.qaPideVaciar(f, NOMBRES, false), f).toBe('');
+  });
+  it('negada: qrAbierto distinto de true no cuenta', () => {
+    expect(qa.qaPideVaciar('ya no lo quiero', NOMBRES, undefined as unknown as boolean)).toBe('');
+  });
+  it('«anular el pedido» y «ya no quiero el pedido» fuerzan con o sin QR', () => {
+    for (const qr of [false, true]) {
+      expect(qa.qaPideVaciar('anula mi pedido', NOMBRES, qr)).toBe('forzar');
+      expect(qa.qaPideVaciar('ya no quiero el pedido', [], qr)).toBe('forzar');
+    }
+  });
+  it('negada: «cancelar» y «ya no quiero nada más» no fuerzan', () => {
+    for (const f of ['cancelar el pedido', 'cancelar', 'ya no quiero nada mas']) expect(qa.qaPideVaciar(f, NOMBRES, true) === 'forzar', f).toBe(false);
+    expect(qa.qaPideVaciar('cancelar el pedido', NOMBRES, true)).toBe('');
+  });
+  it('entradas inválidas no rompen', () => {
+    expect(qa.qaPideVaciar(undefined as unknown as string, undefined as unknown as string[], true)).toBe('');
+  });
+});
+
+describe('textos', () => {
+  const PAGO = /acreditad|verificad[oa] (el|tu|su) pago|recibimos (tu|su) pago/i;
+  it('vaciado en tuteo y en usted', () => {
+    expect(qa.qaTextoVaciado(['Televisor', 'Parlante'], false)).toBe('Quité Televisor, Parlante de tu pedido.');
+    expect(qa.qaTextoVaciado(['Televisor'], true)).toBe('Quité Televisor de su pedido.');
+    expect(qa.qaTextoVaciado([], false)).toBe('Quité todo de tu pedido.');
+  });
+  it('reemplazo en tuteo y en usted, con y sin nombres', () => {
+    expect(qa.qaTextoReemplazo(['Televisor', 'Parlante'], false)).toBe('Reemplacé tu pedido anterior (Televisor, Parlante) por el de este mensaje.');
+    expect(qa.qaTextoReemplazo(['Televisor'], true)).toBe('Reemplacé su pedido anterior (Televisor) por el de este mensaje.');
+    expect(qa.qaTextoReemplazo([], false)).toBe('Reemplacé tu pedido anterior por el de este mensaje.');
+  });
+  it('negada: ningún texto afirma un pago', () => {
+    for (const u of [false, true]) {
+      expect(PAGO.test(qa.qaTextoVaciado(['A'], u))).toBe(false);
+      expect(PAGO.test(qa.qaTextoReemplazo(['A'], u))).toBe(false);
+    }
+  });
+});
+
+describe('qaHablaDelPago', () => {
+  it('reconoce pago, QR, comprobante, transferencia, depósito, cancelar y abonar', () => {
+    for (const f of ['como pago', 'ya pague', 'mando el comprobante', 'el qr no abre', 'hice la transferencia', 'deposite ahora', 'cancelar el pedido', 'abono hoy']) {
+      expect(qa.qaHablaDelPago(f), f).toBe(true);
+    }
+  });
+  it('negada: una pregunta de envíos no habla del pago', () => {
+    for (const f of ['hacen envios a santa cruz', 'hola', '']) expect(qa.qaHablaDelPago(f), f).toBe(false);
+    expect(qa.qaHablaDelPago(undefined as unknown as string)).toBe(false);
+  });
+});
+
+describe('qaPideVaciar: lo que NO se fuerza (revisión del 15/12/2026)', () => {
+  it('negada: una negación, un «¿puedo anular…?» o un cambio de variante no vacían a la fuerza', () => {
+    for (const f of ['no anules mi pedido', 'por favor no me anules el pedido', 'puedo anular mi pedido despues', 'como anulo el pedido',
+      'ya no la quiero en rojo la quiero en negro', 'ya no lo quiero mejor dame el otro', 'ya no lo quiero con envio', 'ya no quiero el pedido quiero otro']) {
+      expect(qa.qaPideVaciar(f, NOMBRES, true), f).not.toBe('forzar');
+    }
+  });
+  it('sí se fuerza con el QR abierto: la frase sola, con cortesía, con motivo o como confirmación', () => {
+    for (const f of ['ya no lo quiero', 'ya no lo quiero gracias', 'disculpa ya no lo quiero', 'ya no los quiero me arrepenti', 'si anula mi pedido', 'quiero anular mi pedido', 'no lo quiero mas']) {
+      expect(qa.qaPideVaciar(f, NOMBRES, true), f).toBe('forzar');
+    }
+  });
+});
