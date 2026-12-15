@@ -7,6 +7,7 @@ import {
   ENVIANDO_CADUCA_MS, PENDIENTE_CADUCA_MS, TEXTO_CADUCADO, TEXTO_CADUCO, TEXTO_INCIERTO, estadoDeMensaje, vencidoDeEnvio, textoCuentaRegresiva, textoEstadoMensaje, ventanaDeEnvio,
 } from '../../web/src/central/lib/turno';
 import { ventanaDeFicha } from '../../web/src/central/lib/conversaciones';
+import { AVISO_TOMAR } from '../../web/src/central/lib/turno';
 import { ENVIANDO_MAXIMO_MS, PENDIENTE_MAXIMO_MS } from '../../functions/src/core/conversacion/salidaPersona';
 
 const T0 = 1_800_000_000_000;
@@ -86,5 +87,11 @@ describe('la cuenta regresiva sale de ultimoEntranteEn', () => {
       expect(textoEstadoMensaje('incierto', null, 'caducado')).toBe('No se pudo confirmar si llegó');
       expect(textoEstadoMensaje('pendiente', null, 'caducado')).toBe('Enviando…');
     });
+  });
+});
+
+describe('PR-D: textos honestos de operación', () => {
+  it('el aviso de Tomar dice que una respuesta en curso sale igual', () => {
+    expect(AVISO_TOMAR).toContain('una respuesta que el asistente ya estaba enviando sale igual');
   });
 });
