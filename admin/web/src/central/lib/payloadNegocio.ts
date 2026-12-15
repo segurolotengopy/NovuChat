@@ -48,6 +48,30 @@ export type EntradaPayloadNegocio = {
   uid: string;
 };
 
+/** El trato que el servidor aplica si el comercio nunca eligió uno. Lo ata `configuracion-campos.test.ts`. */
+export const TRATAMIENTO_SIN_ELEGIR = 'tu';
+
+/**
+ * POR QUÉ el servidor rechazaría los dos datos que exige, dicho con su nombre (en vez de «Revise los datos»).
+ * El número vacío se acepta SOLO si el documento no lo tenía: entonces ni se manda (la regla no admite la cadena
+ * vacía, y un comercio sin número no podía guardar NADA: CEAMI, 15/12/2026). Si lo tenía, vaciarlo se avisa.
+ */
+export function errorDatosObligatorios(
+  datos: Record<string, string>, guardados: { numeroRecepcion: string }, ve: (id: IdCampo) => boolean,
+): string | null {
+  if (ve('nombreNegocio') && (datos['nombreNegocio'] ?? '').trim() === '') {
+    return 'Falta el nombre del negocio. Escríbalo para poder guardar.';
+  }
+  if (!ve('numeroRecepcion')) return null;
+  const numero = (datos['numeroRecepcion'] ?? '').trim();
+  if (numero === '') {
+    return guardados.numeroRecepcion === '' ? null
+      : 'El número de recepción no puede quedar vacío: ahí llegan los avisos de su asistente. Escriba el número nuevo o deje el anterior.';
+  }
+  return /^[0-9]{8,15}$/.test(numero) ? null
+    : 'El número de recepción lleva solo dígitos, con el código del país y sin el signo +. Por ejemplo: 59170000000.';
+}
+
 /** Las claves del documento que el sello exige y que `omitir` no puede quitar. */
 const CLAVES_DEL_SELLO: ReadonlySet<string> = new Set(['actualizadoPor', 'actualizadoEn']);
 
@@ -100,6 +124,9 @@ export function payloadNegocio(e: EntradaPayloadNegocio): Record<string, unknown
     actualizadoPor: uid,
     actualizadoEn: serverTimestamp(),
   };
+  // Sin número no se manda la clave: la regla rechaza la cadena vacía y con ella el formulario entero.
+  const numero = (datos['numeroRecepcion'] ?? '').trim();
+  if (numero === '') delete documento['numeroRecepcion']; else documento['numeroRecepcion'] = numero;
   if (omitir) for (const k of omitir) if (!CLAVES_DEL_SELLO.has(k)) delete documento[k];
   return documento;
 }
@@ -119,7 +146,9 @@ export function datosDeNegocio(v: Record<string, unknown>): Record<string, strin
     numeroRecepcion: String(v['numeroRecepcion'] ?? ''),
     calendarioId: String(v['calendarioId'] ?? ''),
     politicaCancelacion: String(v['politicaCancelacion'] ?? ''),
-    tratamiento: String(v['tratamiento'] ?? 'usted'),
+    // El MISMO valor que aplica el servidor cuando el comercio no eligió (`tratamientoEfectivo`, prompt.ts).
+    // Con otro, la pantalla muestra un trato que el asistente no usa y «Guardar» lo cambia sin que nadie lo pida.
+    tratamiento: String(v['tratamiento'] ?? TRATAMIENTO_SIN_ELEGIR),
     estiloEmojis: String(v['estiloEmojis'] ?? 'pocos'),
     mensajeCierre: String(v['mensajeCierre'] ?? ''),
     mensajeErrorTemporal: String(v['mensajeErrorTemporal'] ?? ''),
