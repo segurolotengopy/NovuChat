@@ -45,7 +45,8 @@ describe('1. la copia congelada es la que se dice', () => {
     expect(createHash('sha256').update(BYTES_CONGELADOS).digest('hex')).toBe(SHA256_CONGELADO);
     expect(ANTES_F.nodes).toHaveLength(72);
   });
-  it('el `casa-bermejo.json` del DISCO es idéntico, byte a byte, a la copia congelada (la migración no cambia el flujo vivo)', () => {
+  // Mientras haya diferencias DECLARADAS (un reclamo con botón de Andres, §5), el disco ya no es la copia congelada: la red de paridad (§3) es la que lo gobierna.
+  it.skipIf(DIFERENCIAS_DECLARADAS.length > 0)('el `casa-bermejo.json` del DISCO es idéntico, byte a byte, a la copia congelada (la migración no cambia el flujo vivo)', () => {
     const disco = readFileSync(new URL('../../../../Flujos/clientes/casa-bermejo/casa-bermejo.json', import.meta.url));
     expect(createHash('sha256').update(disco).digest('hex')).toBe(SHA256_CONGELADO);
     expect(disco.equals(BYTES_CONGELADOS)).toBe(true);
