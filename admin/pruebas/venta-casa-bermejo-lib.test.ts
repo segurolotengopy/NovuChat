@@ -9,25 +9,25 @@ import { join } from 'node:path';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { cargarFuente } from './core/fuente-vm';
+import { cargarFuenteConDatos } from './tenants/casa-bermejo/datos-del-comercio';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const FLUJOS = join(AQUI, '../../Flujos/experimental');
 const RUTAS = [
-  '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
+  '../src/core/texto/frase.js', '../src/modulos/venta-digital/datos-del-comercio.js', '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
   '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/negativa-sin-respaldo.js','../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/modulos/catalogo-web/boton-del-catalogo.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../src/modulos/pedidos/paso-de-pedido.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
 ].map((r) => join(FLUJOS, r));
 const NOMBRES = [
   'CN_TENANT', 'bmFichaVigente', 'bmFichaBase', 'bmModos', 'bmCatalogo', 'bmRespuestaHttp', 'bmResolver', 'bmSeguro', 'bmTextoDerivacion', 'bmTextoComprobante', 'bmMezclarEntrega', 'bmEntregaCompleta', 'bmQuierePagar',
-  'bmPideIdentidad', 'bmCorporativo', 'bmPideFactura', 'bmQuiereHablar', 'vcNorm', 'bmDerivar', 'bmIdPedido', 'bmCobro', 'BM_PROMPT_VOZ', 'BM_TEXTO_IDENTIDAD', 'bmCuerpoModelo',
-  'BM_TEXTO_MODELO_SIN_REDACCION', 'bmPreguntaFija', 'bmEnlaceCatalogo', 'bmModoDeBoton', 'bmBotonesDeEntrega', 'bmOfreceBotonesDeEntrega', 'bmPideAlias', 'bmTextoDeEstado', 'cdTextoComprobanteConDiferencias', 'cdDiferenciaParaElTexto', 'BM_TEXTO_CORTES', 'BM_INTROS', 'utLimitarEmojis', 'mtMontosValidos', 'bmRedaccion', 'bmEntregaFalta', 'bmDatosTienda', 'bmParaMemoria', 'utAUsted', 'bmCoincidencias', 'bmDireccionPedido', 'bmEsRetiro', 'bmEsEnvio', 'mtFormatearMontos', 'bmTextoDeCoincidencias', 'mtConPrecios', 'bmFijarPieza', 'bmEntregaDeTurno', 'bmMontosDelSitioDifieren', 'BM_TEXTO_PRECIOS_DISTINTOS', 'vcTotalCentavos', 'bmEnmascararDocumento', 'bmEsConsulta', 'bmPideHorario', 'bmPreguntaDeTienda', 'bmTiendaTieneDato', 'bmRespuestaDeTienda', 'bmDatosResumen', 'bmLineasDelSitio', 'bmAgregarPorOrden', 'bmPideDescuento', 'bmTextoDeEstado', 'BM_TEXTO_IDENTIDAD', 'BM_TEXTO_AUDIO_LARGO', 'BM_TEXTO_AUDIO_NO_ENTENDIDO', 'BM_TEXTO_ARCHIVO_PESADO', 'BM_TEXTO_ARCHIVO_NO_ABIERTO', 'BM_TEXTO_IMAGEN', 'BM_TEXTO_COMPROBANTE_ILEGIBLE',
-  'BM_CLAVE_ALERTAS', 'BM_VENTANA_ALERTA_CATALOGO_MS', 'BM_ALERTAS_CATALOGO', 'bmAlertasDe', 'bmAlertaCatalogoLibre', 'bmAnotarAlerta', 'cePase', 'avLimpio',
+  'bmPideIdentidad', 'bmCorporativo', 'bmPideFactura', 'bmQuiereHablar', 'vcNorm', 'bmDerivar', 'bmIdPedido', 'bmCobro', 'BM_PROMPT_VOZ=bmPromptVoz()', 'BM_TEXTO_IDENTIDAD=vdTextoFijo(\'identidad\')', 'bmCuerpoModelo',
+  'BM_TEXTO_MODELO_SIN_REDACCION=vdTextoFijo(\'modeloSinRedaccion\')', 'bmPreguntaFija', 'bmEnlaceCatalogo', 'bmModoDeBoton', 'bmBotonesDeEntrega', 'bmOfreceBotonesDeEntrega', 'bmPideAlias', 'bmTextoDeEstado', 'cdTextoComprobanteConDiferencias', 'cdDiferenciaParaElTexto', 'BM_TEXTO_CORTES=vdTextoFijo(\'cortes\')', 'BM_INTROS=vdDato(\'derivacionIntros\')', 'utLimitarEmojis', 'mtMontosValidos', 'bmRedaccion', 'bmEntregaFalta', 'bmDatosTienda', 'bmParaMemoria', 'utAUsted', 'bmCoincidencias', 'bmDireccionPedido', 'bmEsRetiro', 'bmEsEnvio', 'mtFormatearMontos', 'bmTextoDeCoincidencias', 'mtConPrecios', 'bmFijarPieza', 'bmEntregaDeTurno', 'bmMontosDelSitioDifieren', 'BM_TEXTO_PRECIOS_DISTINTOS=vdTextoFijo(\'preciosDistintos\')', 'vcTotalCentavos', 'bmEnmascararDocumento', 'bmEsConsulta', 'bmPideHorario', 'bmPreguntaDeTienda', 'bmTiendaTieneDato', 'bmRespuestaDeTienda', 'bmDatosResumen', 'bmLineasDelSitio', 'bmAgregarPorOrden', 'bmPideDescuento', 'bmTextoDeEstado', 'BM_TEXTO_IDENTIDAD=vdTextoFijo(\'identidad\')', 'BM_TEXTO_AUDIO_LARGO=vdTextoFijo(\'audioLargo\')', 'BM_TEXTO_AUDIO_NO_ENTENDIDO=vdTextoFijo(\'audioNoEntendido\')', 'BM_TEXTO_ARCHIVO_PESADO=vdTextoFijo(\'archivoPesado\')', 'BM_TEXTO_ARCHIVO_NO_ABIERTO=vdTextoFijo(\'archivoNoAbierto\')', 'BM_TEXTO_IMAGEN=vdTextoFijo(\'imagen\')', 'BM_TEXTO_COMPROBANTE_ILEGIBLE=vdTextoFijo(\'comprobanteIlegible\')',
+  'BM_CLAVE_ALERTAS=bmClaveAlertas()', 'BM_VENTANA_ALERTA_CATALOGO_MS', 'BM_ALERTAS_CATALOGO=bmAlertasCatalogo()', 'bmAlertasDe', 'bmAlertaCatalogoLibre', 'bmAnotarAlerta', 'cePase', 'avLimpio',
   // UBICACIÓN DE LA TIENDA (25/11/2026)
   'bmMapaTienda', 'bmUbicacionTienda', 'bmPideUbicacion', 'bmTiendaDelCatalogo', 'bmTextoDeTienda',
   // ENVÍO A ARGENTINA SIN REGIONES y lo que el asistente no sabe pasa a recepción (09/12/2026)
   'bmPreguntaDelPaso', 'bmPideDeEntrega', 'bmInteractivoDePide', 'bmDatosResumen', 'bmEntregaTexto', 'bmModeloNoSabe',
 ];
-const B = cargarFuente<Record<string, any>>(RUTAS, NOMBRES); // eslint-disable-line @typescript-eslint/no-explicit-any
+const B = cargarFuenteConDatos<Record<string, any>>(RUTAS, NOMBRES); // eslint-disable-line @typescript-eslint/no-explicit-any
 type Fn = (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const b = (n: string): Fn => B[n] as Fn;
 

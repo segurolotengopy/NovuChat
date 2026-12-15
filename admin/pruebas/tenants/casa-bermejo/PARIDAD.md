@@ -23,3 +23,13 @@ Lo que no se simula (`GUIONES_PENDIENTES`, con su porqué): `stock_insuficiente`
 ## Cómo se usa en las etapas siguientes
 
 Cada PR de migración deja el AHORA regenerado y debe pasar esta red con 0 diferencias. Una diferencia intencional se declara en el PR y en `DIFERENCIAS_DECLARADAS` (guion, turno, campo, `porque` y `autorizadoPor`); nunca se relaja el comparador en silencio. La copia congelada no se actualiza durante la migración. Mientras el flujo del disco sea el de `main`, la afirmación «idéntico byte a byte» de la sección 1 de la prueba vale; cuando una etapa lo cambie, esa prueba pasa a declarar qué cambia (como `diferenciasConLaCopia` en Walisuma).
+
+## Cambio de la etapa E2 (15/12/2026): la sección 1 ya no exige bytes idénticos
+
+E2 mueve los textos y datos del comercio del código propio al archivo de datos (`admin/scripts/datos/casa-bermejo/config-base.json`): cambia el código embebido de los nodos y las asignaciones de «Config base», así que el `casa-bermejo.json` del disco ya no es byte a byte el de la copia congelada. La sección 1 de `paridad.test.ts` queda así, sin tocar la copia congelada ni el comparador:
+
+- **Mientras el código de Casa Bermejo embebido no cambie**, el disco es idéntico, byte a byte, a la copia congelada (se sigue comprobando su sha256).
+- **Cuando cambia** (E2 en adelante), solo se exige que el cambio sea ese y no otro: mismos nodos, mismas conexiones y mismos parámetros, salvo el `jsCode` y las asignaciones de «Config base».
+- **La barrera de que el cliente recibe lo mismo es la sección 3**: ANTES contra AHORA, 24 guiones, `DIFERENCIAS_DECLARADAS` vacía, 0 diferencias. E2 no declara ninguna diferencia.
+
+De dónde sale cada valor movido lo prueba `datos.test.ts` (ningún texto movido queda como literal en `Flujos/clientes/casa-bermejo/src/` y todos están en `config-base.json`).

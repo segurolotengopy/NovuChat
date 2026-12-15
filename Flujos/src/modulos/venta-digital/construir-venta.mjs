@@ -12,7 +12,7 @@
  *   clavesExigidas ({ clave: qué es }: claves que `configBase` debe declarar), reporteSaliente (el cuerpo del reporte saliente), decisionDeAvisos (la función propia que decide el aviso),
  *   anfitrionesExtra, conMarcadorExtra, libresEnPruebaExtra (listas, pueden ir vacías), publicacion { aprobadas, umbralPositivo { clave, pendiente }, planillaId (solo con `crm` encendido; prohibido con `crm: null`) },
  *   crm { rama, vaciarEnPrueba } | null, rafaga (opciones de la pieza común) | null, enmascarado { archivo, constante, marca, nodo } | null.
- *   OPCIONAL: datosDelTenant (lista de claves de `admin/scripts/datos/<tenant>/config-base.json` que se escriben en «Config base» con el lector común B0; sin ella, el armado no cambia y no se exige el dato `identidad`).
+ *   datosDelTenant (lista de claves de `admin/scripts/datos/<tenant>/config-base.json` que se escriben en «Config base» con el lector común B0). Debe incluir `identidad` ({ saludoConIA: false }): sin ella, o con otro valor, el armado falla en voz alta (E2, 15/12/2026: la guardia ya no es transitoria).
  *
  * OPCIONES NUEVAS (etapa E1 de la migración de una segunda venta digital, 14/12/2026): todas OPCIONALES y APAGADAS por omisión (ausente, `null` o `false`); apagadas, el armado es byte a byte el de antes.
  *   catalogoExterno { anfitriones, expresionMercado } | null: el nodo «Traer catálogo» (Bearer del tenant a la plataforma de la tienda): su URL solo puede ser la base (marcador o un anfitrión EXACTO de la lista) + la ruta v1 + `expresionMercado` literal; el dato `catalogoUrl`; las credenciales `catalogo` y `catalogoPrueba`.
@@ -800,8 +800,8 @@ export function crearArmadorDeVenta(manifiesto) {
     // Los lee y escribe la pieza común `core/datos/datos-del-tenant.mjs`, igual para todo tenant; este armador no tiene lector propio.
     if (manifiesto.datosDelTenant !== undefined) aplicarDatosDelManifiesto(flujo, { flujo: v.archivo, tenant: TENANT, datosDelTenant: manifiesto.datosDelTenant });
     // D2 (Andres, 03/12/2026): el saludo de este módulo NO dice «con IA». El dato `identidad: { saludoConIA: false }` es OBLIGATORIO; con `true` (la variante todavía no existe) o sin el dato, el armado falla en voz alta.
-    // Solo con `datosDelTenant` declarado. TRANSITORIO (etapa E1 de la migración de un tenant que aún no tiene datos B0): en la etapa E2 ese tenant declara `datosDelTenant` con `identidad` y esta condición vuelve a ser incondicional (compuerta E1, N1).
-    if (manifiesto.datosDelTenant !== undefined) verificarIdentidad(manifiesto.datosDelTenant, flujo, donde);
+    // INCONDICIONAL (E2 de Casa Bermejo, 15/12/2026; antes se omitía sin `datosDelTenant` mientras un tenant no tenía datos B0): todo tenant del armador común declara `datosDelTenant` con `identidad`.
+    verificarIdentidad(manifiesto.datosDelTenant, flujo, donde);
     // La RÁFAGA de textos (módulo común, nunca copiado): agrupa los textos seguidos del mismo teléfono para que responda UNA sola ejecución (quita n-1 mensajes por ráfaga de n, nunca agrega). Va DESPUÉS de «Reportar mensaje (entrante)» y de «Puerta del turno».
     // Se injerta sobre el flujo YA armado: la pieza valida por código que «Decidir turno» (el consumidor) lee `textoDelTurno`, y eso solo se ve con el código incluido (en la plantilla es una marca `@@`).
     if (RAFAGA) injertarRafaga(flujo, RAFAGA);

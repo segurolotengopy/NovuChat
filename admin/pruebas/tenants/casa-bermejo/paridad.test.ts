@@ -45,11 +45,22 @@ describe('1. la copia congelada es la que se dice', () => {
     expect(createHash('sha256').update(BYTES_CONGELADOS).digest('hex')).toBe(SHA256_CONGELADO);
     expect(ANTES_F.nodes).toHaveLength(72);
   });
-  // Mientras haya diferencias DECLARADAS (un reclamo con botón de Andres, §5), el disco ya no es la copia congelada: la red de paridad (§3) es la que lo gobierna.
-  it.skipIf(DIFERENCIAS_DECLARADAS.length > 0)('el `casa-bermejo.json` del DISCO es idéntico, byte a byte, a la copia congelada (la migración no cambia el flujo vivo)', () => {
+  it('el `casa-bermejo.json` del DISCO es idéntico, byte a byte, a la copia congelada MIENTRAS el código de Casa Bermejo embebido no cambie; si cambia (E2 en adelante), solo difieren el código de los nodos y los datos de «Config base»', () => {
     const disco = readFileSync(new URL('../../../../Flujos/clientes/casa-bermejo/casa-bermejo.json', import.meta.url));
-    expect(createHash('sha256').update(disco).digest('hex')).toBe(SHA256_CONGELADO);
-    expect(disco.equals(BYTES_CONGELADOS)).toBe(true);
+    if (disco.equals(BYTES_CONGELADOS)) {
+      expect(createHash('sha256').update(disco).digest('hex')).toBe(SHA256_CONGELADO);
+      return;
+    }
+    // El código embebido cambió: lo que garantiza que el cliente recibe lo mismo NO es la igualdad de bytes sino la comparación de los guiones (§3, 0 diferencias). Aquí solo se exige que el cambio sea ese y no otro:
+    // mismos nodos, mismas conexiones y mismos parámetros, salvo el `jsCode` y las asignaciones de «Config base» (los datos del tenant que se mudan del código al archivo de datos).
+    const sinCodigoNiDatos = (f: Flujo): unknown => JSON.parse(JSON.stringify({ ...f, nodes: f.nodes.map((n) => {
+      const p = { ...(n.parameters as Record<string, unknown>) };
+      delete p['jsCode'];
+      if (n.name === 'Config base') delete p['assignments'];
+      return { ...n, parameters: p };
+    }) }));
+    expect(sinCodigoNiDatos(JSON.parse(disco.toString('utf8')) as Flujo)).toEqual(sinCodigoNiDatos(ANTES_F));
+    expect(disco.equals(BYTES_CONGELADOS)).toBe(false);
   });
   it('lleva la rama crm del miniCRM (8 nodos) y el webhook «Carrito del catálogo»', () => {
     const nombres = ANTES_F.nodes.map((n) => n.name);
