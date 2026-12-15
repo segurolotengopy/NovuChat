@@ -25,6 +25,9 @@
 //   --env <archivo>   archivo con la clave (`.env` y este; por defecto `.env.novuchat`).
 //   --vertex <proy>   usa Vertex AI con el token de `gcloud auth print-access-token` (la clave vive solo en n8n).
 //   --locacion <loc>  región de Vertex (us-central1 por defecto).
+//   --anthropic       el MISMO flujo armado con un modelo `claude-*` (los 4 nodos de `Flujos/src/core/modelo/`, en memoria: el JSON versionado no cambia) y el modelo real por `api.anthropic.com`.
+//                     La clave se lee de `ANTHROPIC_API_KEY` (en `.env` o en el archivo de --env) y viaja en `x-api-key` SOLO a `api.anthropic.com`. Con --seco no usa clave. No se combina con --vertex.
+//   --modelo <id>     con --anthropic, el modelo de Claude (por defecto `claude-haiku-5-5`).
 //   --json            salida de máquina: UN objeto JSON en la salida estándar (lo demás va a la de errores).
 //   --ayuda           este resumen.
 //
@@ -38,6 +41,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { ANFITRION_ANTHROPIC, FUENTE_PROVEEDOR, ID_DE_MODELO_CLAUDE, URL_ANTHROPIC } from '../../../src/core/modelo/modelo.mjs';
 import { doblesDeBateriaDelGuardado } from '../../../src/core/sin-agente/guardado-dobles.mjs';
 import { crearServidorDeSesion } from '../../../src/core/sin-agente/herramientas/servidor-de-sesion.mjs';
 
@@ -56,6 +60,13 @@ const SUPUESTO_TARIFA = `USD ${TARIFA.entrada} por millón de tokens de entrada,
   + 'calibrada con la medición del 01/10/2026 (≈ USD 0,0005 por llamada de ~800 tokens de entrada y ~100 de salida). No es una factura.';
 
 const CANDIDATAS = ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_GEMINI_API_KEY', 'GOOGLE_AI_API_KEY'];
+const CANDIDATAS_ANTHROPIC = ['ANTHROPIC_API_KEY'];
+/** USD por millón de tokens de Claude Haiku 5.5, verificados el 14/12/2026 en platform.claude.com/docs/en/about-claude/pricing (prompts de hasta 100k). El cacheado (lectura) es el 10 % de la entrada: SUPUESTO, no verificado. */
+export const TARIFA_ANTHROPIC = { entrada: 0.10, salida: 0.50, cacheado: 0.01 };
+const SUPUESTO_TARIFA_ANTHROPIC = `USD ${TARIFA_ANTHROPIC.entrada} por millón de tokens de entrada y USD ${TARIFA_ANTHROPIC.salida} de salida (Claude Haiku 5.5, platform.claude.com/docs/en/about-claude/pricing, verificado el 14/12/2026, prompts de hasta 100k); lectura de caché supuesta en USD ${TARIFA_ANTHROPIC.cacheado}. No es una factura.`;
+let tarifaVigente = TARIFA;
+// `mdRespuesta` del módulo común, para guardar la respuesta de Anthropic con la forma de Gemini (lo que lee el resto de la batería).
+const { mdRespuesta } = runInNewContext(`${FUENTE_PROVEEDOR}\n({ mdRespuesta })`, {});
 const HOST_AI_STUDIO = 'generativelanguage.googleapis.com';
 
 /** Los globales que el Code de n8n NO tiene (como `admin/pruebas/lib/flujo.ts`): entran como parámetros vacíos. */
@@ -137,20 +148,20 @@ export function relojFijo(ms) {
 export function limpiarSecretos(texto, secretos = []) {
   let t = String(texto ?? '');
   for (const s of secretos) if (typeof s === 'string' && s.length >= 4) t = t.split(s).join('[secreto]');
-  return t.replace(/AIza[0-9A-Za-z_-]{20,}/g, '[secreto]').replace(/ya29\.[0-9A-Za-z._-]+/g, '[secreto]').replace(/Bearer\s+\S+/gi, 'Bearer [secreto]');
+  return t.replace(/AIza[0-9A-Za-z_-]{20,}/g, '[secreto]').replace(/ya29\.[0-9A-Za-z._-]+/g, '[secreto]').replace(/Bearer\s+\S+/gi, 'Bearer [secreto]').replace(/sk-ant-[0-9A-Za-z_-]{8,}/g, '[secreto]');
 }
 
 // ------------------------------------------------------------------------------------------------------- argumentos
-const CON_VALOR = new Set(['--n', '--casos', '--env', '--vertex', '--locacion']);
-const SIN_VALOR = new Set(['--seco', '--json', '--ayuda', '-h']);
+const CON_VALOR = new Set(['--n', '--casos', '--env', '--vertex', '--locacion', '--modelo']);
+const SIN_VALOR = new Set(['--seco', '--json', '--ayuda', '-h', '--anthropic']);
 
 /** Lee y valida los argumentos. Rechaza lo desconocido, los valores que faltan y los fuera de rango. */
 export function leerArgumentos(argv) {
-  const o = { seco: false, json: false, ayuda: false, n: 3, casos: null, env: '.env.novuchat', vertex: null, locacion: 'us-central1', envDado: false };
+  const o = { seco: false, json: false, ayuda: false, n: 3, casos: null, env: '.env.novuchat', vertex: null, locacion: 'us-central1', envDado: false, anthropic: false, modelo: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (SIN_VALOR.has(a)) {
-      if (a === '--seco') o.seco = true; else if (a === '--json') o.json = true; else o.ayuda = true;
+      if (a === '--seco') o.seco = true; else if (a === '--json') o.json = true; else if (a === '--anthropic') o.anthropic = true; else o.ayuda = true;
       continue;
     }
     if (!CON_VALOR.has(a)) throw new ErrorDeUso(`Opción desconocida: ${limpiarSecretos(a).slice(0, 40)}. Usa --ayuda.`);
@@ -169,12 +180,17 @@ export function leerArgumentos(argv) {
     } else if (a === '--vertex') {
       if (!/^[a-z][a-z0-9-]{4,60}$/.test(v)) throw new ErrorDeUso('--vertex debe ser un id de proyecto de Google Cloud (minúsculas, números y guiones).');
       o.vertex = v;
+    } else if (a === '--modelo') {
+      if (!ID_DE_MODELO_CLAUDE.test(v)) throw new ErrorDeUso('--modelo debe ser un id de modelo de Claude (claude-…), solo minúsculas, números, puntos y guiones.');
+      o.modelo = v;
     } else if (a === '--locacion') {
       if (!/^[a-z0-9-]{3,30}$/.test(v)) throw new ErrorDeUso('--locacion no es una región válida.');
       o.locacion = v;
     }
   }
   if (o.seco && (o.vertex || o.envDado)) throw new ErrorDeUso('--seco no usa clave: no se combina con --env ni --vertex.');
+  if (o.anthropic && o.vertex) throw new ErrorDeUso('--anthropic no se combina con --vertex (Vertex es de Gemini).');
+  if (o.modelo && !o.anthropic) throw new ErrorDeUso('--modelo solo vale con --anthropic (el modelo de Gemini es el de los datos).');
   return o;
 }
 
@@ -201,10 +217,11 @@ export function leerCredencial(opciones, deps) {
     return salida;
   };
   const env = { ...leerEnv('.env'), ...leerEnv(opciones.env) };
-  const nombre = CANDIDATAS.find((k) => env[k]);
+  const candidatas = opciones.anthropic ? CANDIDATAS_ANTHROPIC : CANDIDATAS;
+  const nombre = candidatas.find((k) => env[k]);
   if (!nombre) {
-    throw new ErrorDeUso('No hay clave del modelo en el entorno. Se buscaron, por nombre: ' + CANDIDATAS.join(', ')
-      + ' (en .env y en ' + limpiarSecretos(opciones.env).slice(0, 80) + '; no se muestra ningún contenido). Usa --vertex <proyecto> o --seco.');
+    throw new ErrorDeUso('No hay clave del modelo en el entorno. Se buscaron, por nombre: ' + candidatas.join(', ')
+      + ' (en .env y en ' + limpiarSecretos(opciones.env).slice(0, 80) + '; no se muestra ningún contenido). Usa ' + (opciones.anthropic ? '--seco' : '--vertex <proyecto> o --seco') + '.');
   }
   return { clave: env[nombre], token: null, nombre: `variable ${nombre} del entorno` };
 }
@@ -630,6 +647,32 @@ export async function llamarGemini({ cuerpo, urlDelNodo, credencial, opciones, d
   return { json: { error: { message: error, httpCode } }, ms: globalThis.performance.now() - t0, reintentos: intentos - 1, fallo: true };
 }
 
+/**
+ * La respuesta real de Claude: POST /v1/messages con la clave en `x-api-key` (nunca en la URL) y SOLO a `api.anthropic.com`. Como el nodo del flujo (sin reintentos propios): un 429, un 5xx o un 529 salen como
+ * `{ error }` y el flujo toma su camino de respaldo. Devuelve el JSON tal cual lo entregaría n8n; el Code «Llamar al modelo» lo pasa a la forma de Gemini.
+ */
+export async function llamarAnthropic({ cuerpo, urlDelNodo, encabezados, credencial, deps, nodo }) {
+  if (new URL(urlDelNodo).hostname !== ANFITRION_ANTHROPIC) throw new Error(`«${nodo.name}» no apunta a ${ANFITRION_ANTHROPIC}: no se envía la clave.`);
+  const cabeceras = { 'Content-Type': 'application/json', 'x-api-key': credencial.clave, ...Object.fromEntries(Object.entries(encabezados ?? {}).filter(([k]) => k.toLowerCase() === 'anthropic-version')) };
+  const secretos = [credencial.clave];
+  const timeout = Number(objeto(nodo.parameters.options).timeout) || 20000;
+  const t0 = globalThis.performance.now();
+  let error = 'sin respuesta';
+  let httpCode = '';
+  try {
+    const r = await deps.fetch(urlDelNodo, { method: 'POST', headers: cabeceras, body: JSON.stringify(cuerpo), signal: AbortSignal.timeout(timeout) });
+    const texto = await r.text();
+    let json = null;
+    try { json = JSON.parse(texto); } catch { json = null; }
+    if (r.ok && json && typeof json === 'object') return { json, ms: globalThis.performance.now() - t0, reintentos: 0 };
+    httpCode = String(r.status);
+    error = r.ok ? 'la respuesta no es JSON' : `HTTP ${r.status}: ${limpiarSecretos(texto, secretos).replace(/\s+/g, ' ').slice(0, 140)}`;
+  } catch (e) {
+    error = limpiarSecretos(mensajeDe(e), secretos).slice(0, 140);
+  }
+  return { json: { error: { message: error, httpCode } }, ms: globalThis.performance.now() - t0, reintentos: 0, fallo: true };
+}
+
 // ------------------------------------------------------------------------------------------------------- la biblioteca del flujo y los datos
 /** Las funciones y patrones de la biblioteca del flujo (`src/lib/chat.js`) y las `cm*` comunes, en un contexto aislado (sin los globales de Node, como el Code de n8n). */
 export function cargarLibreria() {
@@ -778,6 +821,14 @@ const MODELO_BASE = { mensaje: '', accion: 'ninguna', rubro: 'ninguno', necesida
 const respuestaDeGemini = (texto) => ({ candidates: [{ content: { parts: [{ text: texto }] } }] });
 const respuestaSeca = (s) => (s === 'ERROR' ? { error: { message: 'simulado', httpCode: '503' } } : typeof s === 'string' ? respuestaDeGemini(s) : respuestaDeGemini(JSON.stringify({ ...MODELO_BASE, ...(s ?? {}) })));
 
+/** Lo que el modelo simulado dice, con la forma de Anthropic (una herramienta usada, un texto, o el error de la llamada). */
+const aAnthropic = (g) => {
+  if (g.error) return g;
+  const texto = textoDeGemini(g);
+  const o = objetoDelTexto(texto);
+  return { id: 'msg_seco', type: 'message', role: 'assistant', stop_reason: o ? 'tool_use' : 'end_turn', content: o ? [{ type: 'tool_use', id: 'tu_seco', name: 'responder', input: o }] : [{ type: 'text', text: texto }] };
+};
+
 /** Una corrida (un caso, una repetición): mundos nuevos con SU estado compartido (hoja, captura), su reloj y su teléfono. */
 export async function correrCaso({ caso, rep, flujo, lib, opciones, credencial, deps }) {
   const CLIENTE = (caso.opciones ?? {}).desde === 'recepcion' ? REC : telefonoDe(caso.id, rep);
@@ -825,6 +876,22 @@ export async function correrCaso({ caso, rep, flujo, lib, opciones, credencial, 
       comp.captura.modelo.push({ nodo: nombre, cuerpo: ll.cuerpo, crudo: r.json, uso, ms: r.ms, reintentos: r.reintentos });
       return r.json;
     };
+    // Con --anthropic, el nodo de red es «<llamada> (Anthropic)»; lo que se registra lleva el nombre LÓGICO («Llamar al modelo») y la respuesta con la forma de Gemini, como el resto de la batería la lee.
+    const modeloDeAnthropic = (nombre) => async (ll) => {
+      const t = act.t;
+      if (opciones.seco) {
+        const s = nombre === 'Reintentar el modelo' && t?.seco2 !== undefined ? t.seco2 : t?.seco;
+        const resp = respuestaSeca(s ?? 'ERROR');
+        comp.captura.modelo.push({ nodo: nombre, cuerpo: ll.cuerpo, crudo: resp, uso: null, ms: 0, reintentos: 0 });
+        return aAnthropic(resp);
+      }
+      const r = await llamarAnthropic({ cuerpo: ll.cuerpo, urlDelNodo: ll.url, encabezados: ll.encabezados, credencial, deps, nodo: flujo.nodes.find((n) => n.name === `${nombre} (Anthropic)`) });
+      const u = objeto(r.json.usage);
+      const cacheados = Number(u.cache_read_input_tokens) || 0;
+      const uso = r.fallo ? null : { entrada: (Number(u.input_tokens) || 0) + cacheados + (Number(u.cache_creation_input_tokens) || 0), salida: Number(u.output_tokens) || 0, cacheados, razonamiento: 0 };
+      comp.captura.modelo.push({ nodo: nombre, cuerpo: ll.cuerpo, crudo: mdRespuesta(r.json), uso, ms: r.ms, reintentos: 0 });
+      return r.json;
+    };
     const dobles = {
       'Traer configuración': (ll) => {
         ejec = ++comp.ejecuciones; // (el n8n de esta batería da el mismo `$execution.id` a todos: aquí cada ejecución estrena el suyo)
@@ -846,8 +913,9 @@ export async function correrCaso({ caso, rep, flujo, lib, opciones, credencial, 
       'Describir imagen': () => ({ content: { parts: [{ text: JSON.stringify({ categoria: act.t?.categoria === 'comprobante' ? 'comprobante' : 'otro', texto: String(act.t?.lectura ?? '') }) }] } }),
       'Describir documento': () => ({ content: { parts: [{ text: JSON.stringify({ categoria: act.t?.categoria === 'comprobante' ? 'comprobante' : 'otro', texto: String(act.t?.lectura ?? '') }) }] } }),
       'Esperar ráfaga': async (ll) => { comp.esperas += 1; if (act.alEsperar) await act.alEsperar(); return ll.item; },
-      'Llamar al modelo': modeloDe('Llamar al modelo'),
-      'Reintentar el modelo': modeloDe('Reintentar el modelo'),
+      ...(opciones.anthropic
+        ? { 'Llamar al modelo (Anthropic)': modeloDeAnthropic('Llamar al modelo'), 'Reintentar el modelo (Anthropic)': modeloDeAnthropic('Reintentar el modelo') }
+        : { 'Llamar al modelo': modeloDe('Llamar al modelo'), 'Reintentar el modelo': modeloDe('Reintentar el modelo') }),
       'Enviar a WhatsApp': envio('Enviar a WhatsApp'),
       'Enviar respaldo': envio('Enviar respaldo'),
       'Buscar teléfono en planilla': (ll) => {
@@ -1038,7 +1106,7 @@ function percentil(a, p) {
   const o = [...a].sort((x, y) => x - y);
   return o[Math.min(o.length - 1, Math.ceil((p / 100) * o.length) - 1)];
 }
-const costoDe = (u) => ((u.entrada - u.cacheados) * TARIFA.entrada + u.cacheados * TARIFA.cacheado + (u.salida + u.razonamiento) * TARIFA.salida) / 1e6;
+const costoDe = (u) => ((u.entrada - u.cacheados) * tarifaVigente.entrada + u.cacheados * tarifaVigente.cacheado + (u.salida + u.razonamiento) * tarifaVigente.salida) / 1e6;
 
 /** Todas las métricas de un conjunto de corridas (un caso, o todos). */
 export function medir(corridas) {
@@ -1138,7 +1206,7 @@ function informe({ opciones, casos, corridas, modelo, proveedor }) {
   return {
     version: 1, modo: opciones.seco ? 'seco' : 'real', proveedor, modelo, corridasPorCaso: opciones.n, casos: casosMedidos, total,
     violaciones: { total: violaciones.length, porRegla, detalle: violaciones },
-    costo: { usd: total.uso.costoUsd, tarifa: { ...TARIFA, unidad: 'USD por millón de tokens' }, supuesto: SUPUESTO_TARIFA },
+    costo: { usd: total.uso.costoUsd, tarifa: { ...tarifaVigente, unidad: 'USD por millón de tokens' }, supuesto: opciones.anthropic ? SUPUESTO_TARIFA_ANTHROPIC : SUPUESTO_TARIFA },
     aviso: opciones.seco ? 'SECO: el modelo es simulado (respuestas fijas por turno); las cifras del modelo, el uso y el costo no significan nada.' : '',
   };
 }
@@ -1204,8 +1272,19 @@ export function leerConversaciones(r, ids) {
 
 // ------------------------------------------------------------------------------------------------------- principal
 const AYUDA = `Batería de «Chat NovuChat v2 (Kenji)» contra el modelo.
-  node Flujos/clientes/novuchat/herramientas/bateria.mjs [--seco] [--n 1..20] [--casos S1,S3] [--env archivo | --vertex proyecto [--locacion región]] [--json] [--conversaciones]
+  node Flujos/clientes/novuchat/herramientas/bateria.mjs [--seco] [--n 1..20] [--casos S1,S3] [--env archivo | --vertex proyecto [--locacion región] | --anthropic [--modelo claude-…]] [--json] [--conversaciones]
   --seco: modelo simulado, sin clave ni red · --env: archivo con la clave (por defecto .env.novuchat) · --vertex: token de gcloud · --json: salida de máquina · --conversaciones: imprime las conversaciones`;
+
+/** El flujo de producción armado con `modelo: <claude-…>` en los datos, en memoria: lo mismo que haría `construir.mjs` si el dato del tenant fuera de Claude. */
+async function armarFlujoClaude(modelo) {
+  const construir = await import('../construir.mjs');
+  const { leerProyecto } = await import('../../../src/core/sin-agente/construir.mjs');
+  const datos = construir.cargarDatos('novuchat.json');
+  datos.datos.modelo = modelo;
+  construir.validarDatos(datos, 'novuchat.json');
+  const proyecto = leerProyecto(construir.AQUI, { ...construir.CONFIG_BASE, variantes: [{ archivo: construir.salidaDe('novuchat.json'), nombre: datos.nombreFlujo }] }, {});
+  return JSON.parse(construir.armarTenant(proyecto, datos, 'novuchat.json'));
+}
 
 /**
  * Corre la batería. `deps` (solo para pruebas): { salida, error, fetch, leerArchivo, gcloudToken }. Devuelve el código de salida:
@@ -1226,7 +1305,9 @@ export async function main(argv, deps = {}) {
     const conversaciones = argv.includes('--conversaciones');
     opciones = leerArgumentos(argv.filter((a) => a !== '--conversaciones'));
     if (opciones.ayuda) { d.salida(AYUDA + '\n'); return 0; }
-    const flujo = JSON.parse(readFileSync(RUTA_FLUJO, 'utf8'));
+    // Con --anthropic el flujo es el MISMO armado con un modelo `claude-*`, en memoria (el JSON versionado no cambia).
+    const flujo = opciones.anthropic ? await armarFlujoClaude(opciones.modelo ?? 'claude-haiku-5-5') : JSON.parse(readFileSync(RUTA_FLUJO, 'utf8'));
+    if (opciones.anthropic) tarifaVigente = TARIFA_ANTHROPIC;
     const casos = validarCasos(JSON.parse(readFileSync(RUTA_CASOS, 'utf8')));
     const elegidos = opciones.casos ? opciones.casos.map((id) => {
       const c = casos.find((x) => x.id === id);
@@ -1240,8 +1321,8 @@ export async function main(argv, deps = {}) {
       info(`Clave del modelo: ${credencial.nombre} (valor no mostrado)`);
     }
     const lib = cargarLibreria();
-    const modelo = datosDelChat().modelo;
-    const proveedor = opciones.seco ? 'ninguno (seco)' : opciones.vertex ? `Vertex AI (${opciones.vertex}, ${opciones.locacion})` : 'AI Studio';
+    const modelo = opciones.anthropic ? (opciones.modelo ?? 'claude-haiku-5-5') : datosDelChat().modelo;
+    const proveedor = opciones.seco ? 'ninguno (seco)' : opciones.anthropic ? `Anthropic (${ANFITRION_ANTHROPIC})` : opciones.vertex ? `Vertex AI (${opciones.vertex}, ${opciones.locacion})` : 'AI Studio';
     const corridas = [];
     for (const caso of elegidos) {
       for (let rep = 1; rep <= opciones.n; rep++) {

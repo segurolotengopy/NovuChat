@@ -33,6 +33,7 @@ const TEXTO_NO_ANALIZABLE = TEXTOS_GUARDA.noAnalizable;
 import { armarVariante, leerProyecto } from '../../src/core/sin-agente/construir.mjs';
 import { hallazgosDelGuardado, injertarGuardado, URL_DESCARGA_GUARDADO } from '../../src/core/sin-agente/guardado.mjs';
 import { hallazgosDelIndicador, injertarIndicador } from '../../src/core/indicador/indicador-escritura.mjs';
+import { ANFITRION_ANTHROPIC, esModeloClaude, hallazgosDelModelo, ID_DE_MODELO, injertarModeloClaude } from '../../src/core/modelo/modelo.mjs';
 import { textosDeHallazgos as hallazgosDeExpresionesN8n } from '../../src/core/sin-agente/expresiones.mjs';
 // LA CADENA DE ENVÍO ES COMÚN (no se copia): se injerta desde `Flujos/src/core/sin-agente/envio.mjs` (enviar, respaldo en texto, reporte saliente).
 import { injertar } from '../../src/core/sin-agente/envio.mjs';
@@ -302,7 +303,7 @@ export function validarDatos(datos, archivo) {
   // --- los datos propios del chat
   const k = d.datos && typeof d.datos === 'object' && !Array.isArray(d.datos) ? d.datos : null;
   if (!k) { e('datos', 'falta'); if (errores.length) throw new Error(`${archivo}: datos no válidos: ${errores.join('; ')}`); return; }
-  if (typeof k.modelo !== 'string' || !/^gemini-[a-z0-9][a-z0-9.-]{1,38}$/.test(k.modelo)) e('datos.modelo', 'tiene que ser un id de modelo de Gemini (gemini-…), solo minúsculas, números, puntos y guiones');
+  if (typeof k.modelo !== 'string' || !ID_DE_MODELO.test(k.modelo)) e('datos.modelo', 'tiene que ser un id de modelo de Gemini (gemini-…) o de Claude (claude-…), solo minúsculas, números, puntos y guiones');
   if (typeof k.asistente !== 'string' || !/^\p{L}{2,30}$/u.test(k.asistente)) e('datos.asistente', 'tiene que ser un nombre de 2 a 30 letras');
 
   const ins = k.instrucciones && typeof k.instrucciones === 'object' ? k.instrucciones : null;
@@ -585,7 +586,7 @@ export function inyectar(flujo, marca, nombre, valor) {
 
 // ----------------------------------------------------------------- las guardias de lo armado
 const ANFITRION_CONSOLA = 'us-east1-novuchat-demo.cloudfunctions.net';
-const ANFITRIONES = ['graph.facebook.com', 'generativelanguage.googleapis.com', ANFITRION_CONSOLA];
+const ANFITRIONES = ['graph.facebook.com', 'generativelanguage.googleapis.com', ANFITRION_ANTHROPIC, ANFITRION_CONSOLA];
 // Una URL por expresión (`={{ … }}`) solo vale para la descarga del medio (la URL que devuelve Meta): las del modelo llevan el host fijo y solo el id del modelo por expresión.
 const URL_POR_EXPRESION = { 'Descargar medio': '={{ $json.url }}', 'Descargar medio (guardado)': URL_DESCARGA_GUARDADO };
 export function anfitrionPermitido(nombreDelNodo, url) {
@@ -676,6 +677,8 @@ export function guardias(entrada, flujo, datos = {}, destino = '') {
   // El GUARDADO de medios (obligatorio en todo flujo con medios): la rama común completa, en su lugar y con las credenciales correctas.
   if (nodos.length) h.push(...hallazgosDelGuardado(flujo));
   if (nodos.length) h.push(...hallazgosDelIndicador(flujo, { exigir: true }));
+  // El PROVEEDOR del modelo: la clave de uno nunca va al anfitrión del otro, y la cadena de Claude (si la hay) es la común.
+  if (nodos.length) h.push(...hallazgosDelModelo(flujo));
   // El sandbox de EXPRESIONES de n8n (07/11/2026): ninguna expresión lee prototype/__proto__/constructor ni usa Function, eval, process, require, globalThis o this.
   h.push(...hallazgosDeExpresionesN8n(flujo || {}));
   // «Entrada de prueba» nunca en producción: es el único nodo que activa el modo prueba. «WhatsApp Trigger» nunca en la prueba.
@@ -699,7 +702,7 @@ export function guardias(entrada, flujo, datos = {}, destino = '') {
   if (/subscriptions|subscribed_apps/i.test(JSON.stringify(flujo))) h.push('menciona «subscriptions» o «subscribed_apps»: ningún flujo toca las suscripciones de la app de Meta (prohibición 7)');
   // Un nodo HTTP solo habla con Meta, con Gemini y con las Functions de la consola (o con un marcador por reemplazar).
   for (const n of nodos.filter((x) => x.type === 'n8n-nodes-base.httpRequest')) {
-    if (!anfitrionPermitido(n.name, String(parametros(n).url || ''))) h.push(`el nodo «${n.name}» llama a un anfitrión fuera de la lista (graph.facebook.com, generativelanguage.googleapis.com, las Functions de la consola)`);
+    if (!anfitrionPermitido(n.name, String(parametros(n).url || ''))) h.push(`el nodo «${n.name}» llama a un anfitrión fuera de la lista (graph.facebook.com, generativelanguage.googleapis.com, api.anthropic.com, las Functions de la consola)`);
   }
   // Sin agente y sin memoria de n8n: ocultan los errores de las herramientas y pierden el contexto. El historial lo guarda y lo pasa este flujo, explícito, en cada llamada.
   for (const n of nodos) {
@@ -909,6 +912,8 @@ export function armarTenant(proyecto, datos, archivo) {
   reporta.main[0] = [{ node: '¿Meta aceptó?', type: 'main', index: 0 }];
   // El GUARDADO de medios (módulo común, nunca copiado): cuelga de «Reportar mensaje (entrante)», debajo de todo; credenciales tomadas por nombre del flujo ya armado.
   injertarGuardado(plantilla, { guardarUrl: `https://${ANFITRION_CONSOLA}/guardarMedio` });
+  // El PROVEEDOR del modelo (módulo común, nunca copiado): con un modelo `claude-*` en los datos, cada llamada a Gemini se cambia por la cadena de Anthropic (+2 nodos por llamada); con `gemini-*`, el flujo no cambia ni un byte.
+  if (esModeloClaude(datos.datos && datos.datos.modelo)) injertarModeloClaude(plantilla);
   // El INDICADOR de escritura (los tres puntos; módulo común, nunca copiado): rama lateral ANTES del modelo, con la credencial del envío por Graph, sin Continue on Fail fuera de ese nodo. Excepción a la prohibición 5 autorizada por Andres el 21/11/2026.
   injertarIndicador(plantilla, { ancla: { nodo: '¿Llamar al modelo?' } });
   const texto = armarVariante({ ...proyecto, plantilla }, { archivo: salidaDe(archivo), nombre: dato(datos, 'nombreFlujo', archivo), quitar: [] });
