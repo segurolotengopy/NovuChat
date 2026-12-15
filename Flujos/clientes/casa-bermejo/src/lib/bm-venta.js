@@ -1876,10 +1876,10 @@ function bmResolverModelo(c) {
   // Una lista vacía del modelo SIN una orden clara de vaciar el pedido no borra el carrito (el modelo a veces devuelve [] por descuido): se conserva el de la ficha.
   // ¿El cliente pide VACIAR el pedido o quitar una pieza que tiene en el carrito? Sin una orden clara, un `[]` del modelo no borra nada. «cancelar» NO cuenta: en Bolivia es pagar. «ya no quiero la entrega…» cambia el modo, no las piezas.
   const tOrden = vcNorm(p.textoCliente);
-  const vaciar = qaPideVaciar(tOrden, antes.map((l) => { const v = c.vendibles.find((x) => x.id === l.id); return v ? vcNorm(v.nombre) : ''; }), bmQrAbierto(c)), ordenVaciar = vaciar !== '';   // B3a (15/12/2026): la regla es la pieza común (`pedido-con-qr-abierto.js`); 'forzar' («ya no lo quiero» con el QR abierto, «anula mi pedido») vacía aunque el modelo repita el pedido
+  const vaciar = qaPideVaciar(tOrden, antes.map((l) => { const v = c.vendibles.find((x) => x.id === l.id); return v ? vcNorm(v.nombre) : ''; }), false), ordenVaciar = vaciar !== '';   // B3a (15/12/2026): la regla es la pieza común (`pedido-con-qr-abierto.js`); 'forzar' («anula mi pedido») vacía aunque el modelo repita el pedido. Con el QR abierto, anular el pedido entero no llega aquí: «Decidir turno» lo pasa a una persona (`qaAnulaConQr`)
   // Si el modelo repite una pieza que ya estaba SIN su detalle (la nota del cliente), el detalle se conserva: repetir el carrito no borra la nota ni cuenta como un cambio del pedido.
   const conDetalle = (ls) => ls.map((l) => { const a = antes.find((x) => x.id === l.id && x.detalle); return !l.detalle && a ? Object.assign({}, l, { detalle: a.detalle }) : l; });
-  const propuestasModelo = vaciar === 'forzar' ? [] : (Array.isArray(j.lineas) && !(j.lineas.length === 0 && antes.length > 0 && !ordenVaciar) ? conDetalle(vcLineas(j.lineas, c.vendibles).lineas) : antes);
+  const propuestasModelo = vaciar === 'forzar' && !bmQrAbierto(c) ? [] : (Array.isArray(j.lineas) && !(j.lineas.length === 0 && antes.length > 0 && !ordenVaciar) ? conDetalle(vcLineas(j.lineas, c.vendibles).lineas) : antes);
   // F3-A: el pedido no cambia sin una SEÑAL del cliente. Una línea que YA estaba solo se quita si el texto del cliente nombra alguna pieza del pedido (buscador tolerante) o pide vaciar o cancelar; si el modelo devuelve un subconjunto sin esa señal, las líneas se conservan.
   const nombraLinea = (id) => { const v = c.vendibles.find((x) => x.id === id); return !!v && (bmPuntuarCoincidencias(p.textoCliente, [v]) || []).length > 0; };
   // La señal es ESTRUCTURAL: basta con que el texto nombre CUALQUIER pieza del pedido (la que se queda o la que se va: «solo quiero el televisor», «deja solo los parlantes») o pida vaciar/quitar (`ordenVaciar`). Sin nombrar ninguna («¿dónde están ubicados?», «ok, gracias») se conservan.
@@ -1935,7 +1935,7 @@ function bmResolverModelo(c) {
   const listo = lineas.length > 0 && bmEntregaCompleta(entrega, c.mercado) && cierre;
   // Si ESTE turno el código reconoció la elección del modo de entrega o el nombre (o el pedido está listo), el «quiereHablar» del modelo no lo desvía: elegir el recojo o el envío, o dar el nombre, no es pedir una persona.
   // Lo demás (garantía, costo del envío, una pieza que no existe…) sí deriva aunque haya pedido en curso. Entonces el texto del turno lo arma `bmTextoDeEstado`, nunca la redacción del modelo («lo verá una persona del equipo»).
-  const ignoraQuiereHablar = j.quiereHablar === true && (listo || (lineas.length > 0 && comp.reconocido === true) || vaciar === 'forzar');
+  const ignoraQuiereHablar = j.quiereHablar === true && (listo || (lineas.length > 0 && comp.reconocido === true) || (vaciar === 'forzar' && !bmQrAbierto(c)));
   // Al derivar NO se pierden los datos ya capturados (el cliente no los repite): el pedido y la entrega se guardan igual (`guardaPedido`).
   // Con el pedido VACÍO la marca `quiereHablar` del modelo ya viene ignorada (ver arriba): el pedido real de una persona lo decide `bmQuiereHablar`.
   if (j.quiereHablar === true && !ignoraQuiereHablar) return Object.assign(bmDerivar(c, 'quiere_hablar'), { guardaPedido: true, lineas: lineas, entrega: entrega, nota: lineas.length === 0 ? '' : (typeof f.nota === 'string' ? f.nota : '') });
@@ -1980,7 +1980,6 @@ function bmResolverModelo(c) {
   }
   // El pedido cambió con un QR abierto pero todavía no se puede emitir otro (falta la entrega o se vació el carrito): se cierra el cobro y se avisa que el QR anterior quedó anulado.
   if (cambioConQr) {
-    if (ordenVaciar && lineas.length === 0) return Object.assign(base, { tipo: 'modelo', texto: qaTextoVaciado(bmConNombres(antes, c.vendibles).map((l) => l.nombre), !!(c.base && c.base.tratamiento === 'usted')), sinRedaccion: false, sinModelo: true, resumen: '', cancelarCobro: true, qrAnulado: true, patch: { qrHastaMs: 0, qrCarrito: [] } });   // B3a: vaciar con el QR abierto cierra el cobro; el texto es del código («Armar mensajes» agrega que el QR anterior quedó anulado)
     let texto0 = bmRedaccion(j.texto, p.textoCliente, c.vendibles, c.enlace !== undefined && c.enlace !== '', bmTopeEmojis(c.base));
     const sinRed = texto0 === '';
     if (sinRed) texto0 = bmTextoDeEstado(lineas, entrega, cierre, c, conBoton);
@@ -2014,7 +2013,7 @@ function bmResolverModelo(c) {
   const textoModelo0 = vacioSinCambio ? '' : bmRedaccion(j.texto, p.textoCliente, c.vendibles, c.enlace !== undefined && c.enlace !== '', bmTopeEmojis(c.base));
   // Lo que el modelo dice que no sabe o no puede responder pasa con recepción (aviso + botón, sin abrir la ventana de 2 h; antes que «no figura»). Con el pedido vacío el texto del modelo no se lee (regla de arriba); con un cambio del pedido o en un paso de datos manda el código.
   const libreDeVentana = !(f.derivadoMs > 0 && c.ahora - f.derivadoMs >= 0 && c.ahora - f.derivadoMs < BM_VENTANA_TRAS_DERIVAR_MS);
-  if (!vacioSinCambio && !cambio && fijada.texto === '' && (!enEntrega || comp.consulta === true) && libreDeVentana && bmModeloNoSabe(j.texto, p.textoCliente)) return Object.assign(bmDerivar(c, 'no_sabe'), { lineas: lineas, entrega: entrega, cierre: cierre, sinVentana: true });
+  if (!vacioSinCambio && !cambio && fijada.texto === '' && (!enEntrega || comp.consulta === true) && libreDeVentana && !p.datoTexto && bmModeloNoSabe(j.texto, p.textoCliente)) return Object.assign(bmDerivar(c, 'no_sabe'), { lineas: lineas, entrega: entrega, cierre: cierre, sinVentana: true });
   // F-A (#1151): con pedido en curso, el texto del modelo que niega una existencia se descarta; sin cambio del pedido en el turno responde el código («no figura» + categorías + botón) y el pedido no se toca; con cambio, sale el estado del pedido.
   const modeloNiega = lineas.length > 0 && textoModelo0 !== '' && bmNiegaExistencia(textoModelo0);
   const textoModelo = modeloNiega ? '' : textoModelo0;
@@ -2094,7 +2093,7 @@ function bmResolverModelo(c) {
       sinAvance = previo.sinAvance + 1;
     }
   } else if (sinRedaccion) texto = bmTextoDeEstado(lineas, entrega, cierre, c, conBoton);
-  if (abierto && !cambio && libreDeVentana && !procedimiento && bmEsConsulta(p.textoCliente) && !qaHablaDelPago(tOrden) && texto === bmTextoDeEstado(lineas, entrega, cierre, c, conBoton)) return Object.assign(bmDerivar(c, 'no_sabe'), { lineas: lineas, entrega: entrega, cierre: cierre, sinVentana: true });   // B3b (Andres, 15/12/2026): con el QR abierto, una pregunta que solo recibiría el recordatorio pasa con recepción (aviso + botón); el pedido y el QR quedan intactos
+  if (abierto && !cambio && libreDeVentana && !p.datoTexto && !procedimiento && bmEsConsulta(p.textoCliente) && !qaHablaDelPago(tOrden) && texto === bmTextoDeEstado(lineas, entrega, cierre, c, conBoton)) return Object.assign(bmDerivar(c, 'no_sabe'), { lineas: lineas, entrega: entrega, cierre: cierre, sinVentana: true });   // B3b (Andres, 15/12/2026): con el QR abierto, una pregunta que solo recibiría el recordatorio pasa con recepción (aviso + botón); el pedido y el QR quedan intactos
   // R54: al elegir el RETIRO en este turno, el mismo mensaje trae la dirección de la tienda (dato del comercio; sin dato, nada). Con «Confirmar pedido» la dirección va en el resumen de datos.
   if (texto !== '' && comp.entrega.modo !== undefined && bmEsRetiro(comp.entrega.modo) && !conBoton) texto = texto + bmTextoRetiroEn(c);
   return Object.assign(base, { tipo: 'modelo', precioDistinto: sitioConPreciosDistintos, texto: avisoPerdidas !== '' && texto !== '' ? avisoPerdidas + '\n\n' + texto : texto, sinRedaccion: sinRedaccion, sinPieza: sinPieza, resumen: (cambio || conBoton || avisoPerdidas !== '') && lineas.length ? vcResumen(lineas) : '', confirmable: conBoton, botonesEntrega: bmOfreceBotonesDeEntrega(lineas.length, entrega, c.mercado, c.modos, abierto), pide: texto !== '' ? pendientes : [], sinAvance: sinAvance, fallos: fallos, listaCategorias: listaCats && sinPieza, remiteCatalogo: remite, ofrecidos: ofrecidasPorTolerancia.length ? ofrecidasPorTolerancia : (lineas.length === 0 && /^Tenemos (?!productos de)/.test(texto) ? bmIdsOfrecidos(p.textoCliente, c.vendibles) : [])  });

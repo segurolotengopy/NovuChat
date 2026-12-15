@@ -12,9 +12,10 @@ type Qa = {
   qaTextoReemplazo: (nombres: string[], usted: boolean) => string;
   qaHablaDelPago: (n: string) => boolean;
   qaPagoYAnula: (n: string) => boolean;
+  qaAnulaConQr: (n: string, nombres: string[]) => boolean;
 };
 const qa = cargarFuente<Qa>(['Flujos/src/modulos/pedidos/pedido-con-qr-abierto.js'],
-  ['qaPideVaciar', 'qaTextoVaciado', 'qaTextoReemplazo', 'qaHablaDelPago', 'qaPagoYAnula']);
+  ['qaPideVaciar', 'qaTextoVaciado', 'qaTextoReemplazo', 'qaHablaDelPago', 'qaPagoYAnula', 'qaAnulaConQr']);
 
 // Regla ORIGINAL (bm-venta.js, `piezaDelCarrito` y `ordenVaciar`), tal cual.
 function original(tOrden: string, nombres: string[]): boolean {
@@ -154,5 +155,16 @@ describe('compuerta y seguridad del 15/12/2026', () => {
   });
   it('negada: sin pago de por medio', () => {
     for (const f of ['todavia no pague anula mi pedido', 'no he pagado nada anula el pedido', 'como pago ya no quiero el llavero', 'cancele mi pedido', 'cancelo con qr', 'anula mi pedido']) expect(qa.qaPagoYAnula(f), f).toBe(false);
+  });
+});
+
+describe('qaAnulaConQr: con el QR abierto, anular el pedido entero', () => {
+  const DOS = ['billetera de cuero', 'llavero de llama'];
+  it('lo reconoce sin mirar si dijo que pagó', () => {
+    for (const f of ['anula mi pedido', 'ya no lo quiero', 'ya yapee anula mi pedido', 'qr ya hecho ya no lo quiero', 'quita todo', 'anulen', 'ya no los queremos']) expect(qa.qaAnulaConQr(f, DOS), f).toBe(true);
+    expect(qa.qaAnulaConQr('ya no quiero el llavero', ['llavero de llama'])).toBe(true);
+  });
+  it('negada: quitar una de varias, no anular, pagar («cancelar»), nada más', () => {
+    for (const f of ['el llavero ya no lo quiero', 'quita la billetera', 'no anules mi pedido', 'ya no quiero nada mas gracias', 'quiero cancelar el pedido', 'como pago', 'ya pague', '']) expect(qa.qaAnulaConQr(f, DOS), f).toBe(false);
   });
 });

@@ -74,7 +74,7 @@ describe('B13 (primer caso): lo ofrecido no se empuja al pedido ante una pregunt
 });
 
 describe('compuerta del 15/12/2026: la compra y la pregunta del mismo mensaje se atienden las dos', () => {
-  for (const [frase, dato] of [['quiero una billetera, ¿hacen envíos a Tarija?', /Hacemos envíos/], ['¿Hacen envíos a Tarija? quiero una billetera', /Hacemos envíos/], ['¿es seguro? quiero comprar la billetera', /Puedes comprar con tranquilidad/], ['¿Tienen garantía las billeteras? quiero 2', /Puedes comprar con tranquilidad/]] as [string, RegExp][]) {
+  for (const [frase, dato] of [['quiero una billetera, ¿hacen envíos a Tarija?', /Hacemos envíos/], ['¿Hacen envíos a Tarija? quiero una billetera', /Hacemos envíos/], ['¿es seguro? quiero comprar la billetera', /Puedes comprar con tranquilidad/], ['¿Tienen garantía las billeteras? quiero 2', /Puedes comprar con tranquilidad/], ['me interesa la billetera, ¿envían a Oruro?', /Hacemos envíos/], ['la billetera, ¿hacen envíos?', /Hacemos envíos/], ['2 billeteras, ¿envían a Potosí?', /Hacemos envíos/], ['Hola, me gustaría la billetera de cuero, ¿tienen garantía?', /Puedes comprar con tranquilidad/]] as [string, RegExp][]) {
     it(`«${frase}»: un mensaje con el dato, y la pieza en el pedido`, () => {
       const m = crear({ modeloDice: modeloSano((t) => ({ nombre: t })) as Opciones['modeloDice'] });
       const t = hablar(m, ANA, mTexto(frase));
@@ -83,6 +83,14 @@ describe('compuerta del 15/12/2026: la compra y la pregunta del mismo mensaje se
       expect(textos(t).join(' ') + JSON.stringify(t.mensajes[0]!.payload)).toMatch(dato);
     });
   }
+  it('con un pedido en curso, «y un llavero, ¿tiene garantía?» suma el llavero y responde la garantía', () => {
+    let n = 0;
+    const m = crear({ modeloDice: (() => modelo('Listo.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }, ...(n++ === 0 ? [] : [{ id: 'llavero-llama', cantidad: 1 }])] })) as unknown as Opciones['modeloDice'] });
+    hablar(m, ANA, mTexto('quiero una billetera'));
+    const t = hablar(m, ANA, mTexto('y un llavero, ¿tiene garantía?'));
+    expect((fichaDe(m)['carrito'] as Rep[]).map((l) => l['id']).sort()).toEqual(['billetera-cuero', 'llavero-llama']);
+    expect(textos(t).join(' ') + JSON.stringify(t.mensajes[0]!.payload)).toMatch(/Puedes comprar con tranquilidad/);
+  });
   it('«Hola, el tv de 55" cuánto cuesta»: lo atiende el modelo, no la lista genérica', () => {
     const m = crear({ catalogo: CAT, modeloDice: modelo('Con gusto.') });
     expect(conModelo(hablar(m, ANA, mTexto('Hola, el tv de 55" cuánto cuesta')))).toBe(true);

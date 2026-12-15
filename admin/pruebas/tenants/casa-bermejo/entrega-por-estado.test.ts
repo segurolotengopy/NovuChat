@@ -94,7 +94,8 @@ describe('TABLA DE SONDEO (cuarta revisión + Principal): con el nombre pedido, 
       const t = hablar(adv, ANA, mTexto(frase));
       sinCambio(adv, t);
       // B9 (decisión 4 de Andres del 15/12/2026): una pregunta por el envío recibe el texto de envíos del comercio, por código y sin aviso; las demás siguen derivando con el modelo adverso.
-      if (/env[ií]o/i.test(frase)) { expect(t.avisos).toHaveLength(0); expect(t.mensajes.map((e) => e.cuerpo).join(' ')).toMatch(TEXTO_ENVIOS); } else expect(t.avisos.length).toBeGreaterThanOrEqual(1);
+      // Con una compra en el mismo mensaje («Quiero 2, …») lo atiende el modelo, que aquí deriva, y el texto de envíos va antepuesto.
+      if (/env[ií]o/i.test(frase)) { if (/^Quiero/.test(frase)) expect(t.avisos.length).toBeGreaterThanOrEqual(1); else expect(t.avisos).toHaveLength(0); expect(t.mensajes.map((e) => e.cuerpo).join(' ')).toMatch(TEXTO_ENVIOS); } else expect(t.avisos.length).toBeGreaterThanOrEqual(1);
     });
   }
   it('las consultas por la dirección, la ubicación o el horario SIN el dato cargado se derivan por código con el modelo sano también (aviso + botón, sin modelo), y el pedido en curso queda intacto', () => {
@@ -371,8 +372,8 @@ describe('FILAS 16 y 17: el ENVÍO por pasos («Intermedio», 26/11/2026): depar
         const m = conCiudadPedida({ modeloDice: modeloSano() });
         hablar(m, ANA, mTexto(frase));
         expect(ficha(m).entrega.ciudad, frase).toBe('');
-        // B19 (botón de Andres del 15/12/2026): si la frase nombra OTRO departamento que Cochabamba, se borra el departamento y vuelve la lista; si no, se repregunta la ciudad como siempre.
-        expect(ficha(m).pide, frase).toEqual(/Tarija|Oruro|La Paz|Santa Cruz|Potos|Beni|Pando|Chuquisaca/.test(frase) ? ['departamento'] : ['ciudad']);
+        // B19 (botón de Andres del 15/12/2026): solo «La Paz y pago con QR» nombra OTRO departamento como ciudad y vuelve la lista; las demás (también las que hablan de una flota) repreguntan la ciudad como siempre.
+        expect(ficha(m).pide, frase).toEqual(frase === 'La Paz y pago con QR' ? ['departamento'] : ['ciudad']);
       }
       const m = conCiudadPedida({ modeloDice: modeloSano() }, ['dep:tj', 'Tarija']);
       hablar(m, ANA, mTexto('Tarija, pago por QR'));

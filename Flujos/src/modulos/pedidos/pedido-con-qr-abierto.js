@@ -9,6 +9,13 @@
 // `nombresDelPedido` son los nombres de las piezas del pedido, normalizados de la misma forma.
 // Ningún texto afirma un pago: solo dicen qué se quitó o se reemplazó del pedido.
 
+// ¿El texto nombra alguna pieza del pedido? Singular o plural.
+function qaNombraUna(t, nombres) {
+  var palabras = String(t || '').split(' ');
+  return nombres.some(function (nom) {
+    return String(nom || '').split(' ').some(function (w) { return w.length >= 4 && palabras.some(function (x) { return x === w || x === w + 's' || x === w + 'es' || x + 's' === w || x + 'es' === w; }); });
+  });
+}
 // ¿El cliente pide vaciar el pedido o quitar una pieza que tiene? Devuelve:
 //   ''        no lo pide;
 //   'pedido'  lo pide con la regla de siempre (el código solo vacía si el modelo devuelve la lista vacía);
@@ -21,7 +28,7 @@ function qaPideVaciar(n, nombresDelPedido, qrAbierto) {
   // Forzar es vaciar sin esperar al modelo: ante una negación («no anules mi pedido»), una pregunta de si se puede o un cambio de variante («ya no la quiero en rojo»), NO se fuerza y decide la regla de siempre.
   var duda = /\b(?:no|sin) (?:me |lo |la |se )?anul|\b(?:puedo|podria|se puede|como|hasta cuando)\b.*\banul/.test(t);
   var cambia = /\bquiero (?:en|de|del|con|asi|para|a|al|tan|sino|pero|solo)\b|\bquiero\b.*\bquiero\b|\b(?:mejor|prefiero|cambi\w*|otro|otra|otros|otras|dame|deme|haz\w*|hag\w*|arma\w*|agrega\w*|pon\w*|deja\w*|solo|tienen|tiene|hay|venden)\b|\d/.test(t)
-    || (nombres.length > 1 && nombres.some(function (nom) { return String(nom || '').split(' ').some(function (w) { return w.length >= 4 && t.split(' ').some(function (x) { return x === w || x === w + 's' || x === w + 'es' || x + 's' === w || x + 'es' === w; }); }); }));   // con varias piezas y una nombrada («el llavero ya no lo quiero»), se quita esa y no el pedido entero
+    || (nombres.length > 1 && qaNombraUna(t, nombres));   // con varias piezas y una nombrada («el llavero ya no lo quiero»), se quita esa y no el pedido entero
   if (!duda && !cambia && (/\banul\w* (?:el|mi) pedido\b/.test(t) || /\bya no quiero (?:el|mi) pedido\b/.test(t))) return 'forzar';
   if (qrAbierto === true && !cambia && (/\bya no (?:lo|la|los|las) quiero\b/.test(t) || /\bno (?:lo|la|los|las) quiero (?:ya|mas)\b/.test(t))) return 'forzar';
   var piezaDelCarrito = nombres.some(function (nom) {
@@ -60,4 +67,13 @@ function qaPagoYAnula(n) {
     || /\bya (?:\w+ )?(?:pago|deposito|cancelo|abono)\b/.test(sinNegados)
     || /\b(?:hice|hicimos|hizo|realice|realizamos|realizo|mande|mandamos|mando|envie|enviamos|envio|efectue|efectuo) (?:\w+ )?(?:el |la |un |una |mi |su )?(?:pago|deposito|transferencia|qr|abono)\b/.test(sinNegados);
   return pago && /\banul\w*\b|\bcancel(?:a|en|ar|alo|ala|enlo|enla|arlo|arla)\b|\bya no (?:lo |la |los |las )?quiero\b|\bya no (?:lo |la |los |las )?queremos\b|\bno (?:lo|la|los|las) quiero\b|\bme arrepenti\b|\b(?:quit|borr|elimin|vaci)\w* (?:todo|el pedido|mi pedido)\b/.test(t);
+}
+// Con el QR ABIERTO, ¿el cliente pide anular el pedido ENTERO? Entonces lo ve SIEMPRE una persona, sin buscar si dijo que pagó (botón de Andres, 15/12/2026): una lista de formas de decir «ya pagué» nunca está completa.
+// Quitar UNA pieza de varias sigue su camino; «no anules mi pedido» y «ya no quiero nada más» no anulan, ni «cancelar el pedido» (en Bolivia es pagarlo).
+function qaAnulaConQr(n, nombresDelPedido) {
+  var t = String(n === undefined || n === null ? '' : n);
+  var nombres = Array.isArray(nombresDelPedido) ? nombresDelPedido : [];
+  if (nombres.length > 1 && qaNombraUna(t, nombres)) return false;
+  if (/\bno (?:me |lo |la |se )?(?:anul|cancel|quit|borr|elimin|vaci)\w*/.test(t) || /\bya no quiero nada mas\b/.test(t)) return false;
+  return qaPagoYAnula(t) || qaPideVaciar(t, nombres, true) !== '' || /\banul\w*\b/.test(t) || /\bya no (?:lo |la |los |las )queremos\b/.test(t);
 }

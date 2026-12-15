@@ -64,13 +64,14 @@ function qdTextoSeguimiento(lineas) {
 }
 
 function qdMotivoAviso(clave) {
+  if (clave === 'anula_con_qr') return 'el cliente pide anular un pedido con el QR ya enviado: confirma con el banco si pagó y respóndele';
   if (clave === 'pago_y_anula') return 'el cliente dice que ya pagó y pide anular o que le devuelvan: confírmalo con el banco y respóndele';
   return clave === 'seguimiento' ? 'el cliente pregunta por el estado de su pedido: revisa en qué está y respóndele' : '';
 }
-// ¿La consulta viene CON una compra o con el precio de una pieza («quiero una billetera, ¿hacen envíos?»)? Entonces el turno lo atiende el modelo y el dato del comercio va antepuesto: no se pierde ninguna de las dos.
-// `nombraPieza`: lo calcula el flujo contra su catálogo. «Quiero saber si…» y «¿puedo comprar con confianza?» no son una compra.
+// ¿La consulta viene CON una compra («quiero una billetera, ¿hacen envíos?») o NOMBRA una pieza («la billetera, ¿hacen envíos?»)? Entonces el turno lo atiende el modelo y el dato del comercio va antepuesto:
+// no se pierde ninguna de las dos (botón de Andres, 15/12/2026: lo nombrado siempre se atiende). `nombraPieza`: lo calcula el flujo contra su catálogo. «Quiero saber si…» y «¿puedo comprar con confianza?» no son una compra.
 function qdTraeCompra(n, nombraPieza) {
+  if (nombraPieza === true) return true;
   var t = String(n === undefined || n === null ? '' : n).replace(/\b(?:quiero|quisiera|necesito|queria) (?:saber|preguntar|consultar|averiguar)\b/g, ' ').replace(/\b(?:puedo|para|al|si) (?:comprar|pedir|encargar|ordenar)\b/g, ' ');
-  if (/\b(?:quiero|quisiera|necesito|busco|dame|deme|llevo|llevar|llevarme|compro|comprar|pido|pedir|encargar|reservar|agrega\w*|anade\w*|suma\w*|ponme|separa\w*)\b/.test(t)) return true;
-  return nombraPieza === true && /\b(?:precio|precios|vale|valen|stock|disponible|disponibles)\b|\bcuanto (?:cuesta|cuestan|sale|salen|esta|estan)\b(?! (?:el|un|los) envios?)/.test(t);
+  return /\b(?:quiero|quisiera|necesito|busco|dame|deme|llevo|llevar|llevarme|compro|comprar|pido|pedir|encargar|reservar|agrega\w*|anade\w*|suma\w*|ponme|separa\w*)\b/.test(t);
 }

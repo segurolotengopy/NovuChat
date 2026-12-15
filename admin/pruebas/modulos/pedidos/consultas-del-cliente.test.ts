@@ -140,8 +140,7 @@ describe('compuerta del 15/12/2026: fotos y compras en el mismo mensaje', () => 
     const t = (f: string, p = false): boolean => qd.qdTraeCompra(qd.vcNorm(f), p);
     expect(t('quiero una billetera, ¿hacen envíos a Tarija?')).toBe(true);
     expect(t('¿Tienen garantía las billeteras? quiero 2')).toBe(true);
-    expect(t('¿cuánto cuesta la billetera y hacen envíos?', true)).toBe(true);
-    for (const f of ['quiero saber si hacen envíos', '¿puedo comprar con confianza?', '¿hacen envíos a Tarija?', '¿tienen garantía?']) expect(t(f, true), f).toBe(false);
-    expect(t('¿cuánto cuesta el envío?', true)).toBe(false);
+    for (const f of ['quiero saber si hacen envíos', '¿puedo comprar con confianza?', '¿hacen envíos a Tarija?', '¿tienen garantía?', '¿cuánto cuesta el envío?']) expect(t(f), f).toBe(false);
+    for (const f of ['la billetera, ¿hacen envíos?', '¿la billetera tiene garantía?']) expect(t(f, true), f).toBe(true);
   });
 });
