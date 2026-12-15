@@ -96,8 +96,12 @@ export function FormularioPagoManual({ cuenta, tipoCambio, ahoraMs, ocupado, onR
   const cambiaElPlan = tipo === 'mensualidad' && plan !== planDeLaCuentaId;
   const nombreDelPlan = (id: string | null) => (id !== null && esPlanVendible(id) ? PLANES[id].nombre : (id ?? 'sin plan'));
   const advertencias = [
-    cambiaElPlan ? `Registrar este pago cambia el plan de la cuenta de ${nombreDelPlan(planDeLaCuentaId)} a ${nombreDelPlan(plan)}, con sus límites.` : null,
-    'Si hay un cobro por QR pendiente para este comercio, se anula.',
+    cambiaElPlan
+      ? (planDeLaCuentaId === null
+        ? `Registrar este pago fija el plan ${nombreDelPlan(plan)} en la cuenta, con sus límites.`
+        : `Registrar este pago cambia el plan de la cuenta de ${nombreDelPlan(planDeLaCuentaId)} a ${nombreDelPlan(plan)}, con sus límites.`)
+      : null,
+    'Si hay un cobro por QR pendiente para este comercio, se anula; si ese QR ya se pagó o está en revisión, este registro se rechaza.',
     comprobante ? `Se sube «${comprobante.name}» antes de registrar.` : null,
   ].filter((x): x is string => x !== null).join(' ');
 

@@ -335,7 +335,7 @@ describe('CortePrepago: la compuerta dice lo que hace, pide motivo y confirma', 
   it('apagada: «modo observación», botón de encender deshabilitado sin motivo', () => {
     const html = dibujar(CortePrepago, { plataforma: {}, alcance: 'global', ocupado: false, onFijar: nada });
     expect(html).toContain('Corte en modo observación');
-    expect(html).toContain('todos los comercios en producción y en prueba vencida');
+    expect(html).toContain('todos los comercios, salvo los de demostración');
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Encender el corte<\/button>/);
   });
 
@@ -348,8 +348,17 @@ describe('CortePrepago: la compuerta dice lo que hace, pide motivo y confirma', 
 
   it('F-2: con el corte global encendido, el del comercio dice que rige el global y no ofrece botón', () => {
     const html = dibujar(CortePrepago, { plataforma: {}, global: { corteActivo: true }, alcance: 'comercio', ocupado: false, onFijar: nada });
-    expect(html).toContain('Rige el corte global: este comercio se corta si su mes no está cubierto, aunque su corte propio esté apagado.');
+    expect(html).toContain('Rige el corte global: este comercio se corta si su mes no está cubierto o se queda sin conversaciones, aunque su corte propio esté apagado.');
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Encender el corte<\/button>/);
+  });
+
+  it('F-2: con el global encendido, un corte propio YA encendido se puede apagar (el motivo sigue habilitado)', () => {
+    const html = dibujar(CortePrepago, { plataforma: { corteActivo: true }, global: { corteActivo: true }, alcance: 'comercio', ocupado: false, onFijar: nada });
+    expect(html).toContain('Apagar el corte');
+    expect(html).not.toMatch(/<input[^>]*id="corte-motivo-comercio"[^>]*disabled=""/);
+    // Y la negativa: con el corte propio apagado, el motivo sí queda deshabilitado.
+    const apagado = dibujar(CortePrepago, { plataforma: {}, global: { corteActivo: true }, alcance: 'comercio', ocupado: false, onFijar: nada });
+    expect(apagado).toMatch(/<input[^>]*disabled=""[^>]*>/);
   });
 
   it('F-2 negativa: con el global apagado (o ausente) no aparece ese texto', () => {

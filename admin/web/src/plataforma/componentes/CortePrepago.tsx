@@ -33,7 +33,9 @@ export function CortePrepago({ plataforma, alcance, ocupado, onFijar, global }: 
   const desde = plataforma?.['actualizadoEn'] as { toMillis?: () => number } | undefined;
   const desdeMs = typeof desde?.toMillis === 'function' ? desde.toMillis() : null;
   const globalRige = alcance === 'comercio' && global?.['corteActivo'] === true;
-  const quien = alcance === 'global' ? 'todos los comercios en producción y en prueba vencida' : 'este comercio';
+  const quien = alcance === 'global' ? 'todos los comercios, salvo los de demostración' : 'este comercio';
+  // Con la global encendida no tiene efecto ENCENDER el corte propio; APAGAR uno ya encendido sí debe poderse.
+  const sinEfecto = globalRige && !activo;
 
   return (
     <div className={`aviso-datos corte-prepago ${activo ? 'corte-activo' : ''}`} role="status">
@@ -48,10 +50,10 @@ export function CortePrepago({ plataforma, alcance, ocupado, onFijar, global }: 
         </p>
       )}
       {globalRige && (
-        <p className="ayuda">Rige el corte global: este comercio se corta si su mes no está cubierto, aunque su corte propio esté apagado. Para que atienda, registre su pago o pase el comercio a demostración.</p>
+        <p className="ayuda">Rige el corte global: este comercio se corta si su mes no está cubierto o se queda sin conversaciones, aunque su corte propio esté apagado. Para que atienda, registre su pago o pase el comercio a demostración.</p>
       )}
       <label htmlFor={`corte-motivo-${alcance}`}>Motivo (queda en el historial, con quién y cuándo)</label>
-      <input id={`corte-motivo-${alcance}`} type="text" maxLength={300} value={motivo} disabled={ocupado || pendiente || globalRige}
+      <input id={`corte-motivo-${alcance}`} type="text" maxLength={300} value={motivo} disabled={ocupado || pendiente || sinEfecto}
         onChange={(e) => setMotivo(e.target.value)} placeholder="al menos 10 caracteres" />
       {pendiente
         ? <Confirmacion ocupado={ocupado}
@@ -62,7 +64,7 @@ export function CortePrepago({ plataforma, alcance, ocupado, onFijar, global }: 
             onConfirmar={() => { onFijar(!activo, motivo.trim()); setPendiente(false); setMotivo(''); }}
             onCancelar={() => setPendiente(false)} />
         : <button type="button" className={activo ? 'btn btn-secondary' : 'btn btn-peligro'}
-            disabled={ocupado || plataforma === undefined || globalRige || motivo.trim().length < 10} onClick={() => setPendiente(true)}>
+            disabled={ocupado || plataforma === undefined || sinEfecto || motivo.trim().length < 10} onClick={() => setPendiente(true)}>
             {activo ? 'Apagar el corte' : 'Encender el corte'}
           </button>}
     </div>
