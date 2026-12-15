@@ -132,8 +132,13 @@ describe('(a) DECIDIDO: el nombre exacto de la opción vale solo en el paso de l
     hablar(sinModo, ANA, mTexto('La Paz'));
     expect(fichaDe(sinModo).entrega['departamento']).toBe('');
     const yaPuesto = conCiudadPedida({ modeloDice: modeloSano() as Opciones['modeloDice'] });
-    hablar(yaPuesto, ANA, mTexto('Potosí'));
+    hablar(yaPuesto, ANA, mTexto('Mizque'));
     expect(fichaDe(yaPuesto).entrega['departamento']).toBe('dep:cb');
+    // B19 (botón de Andres del 15/12/2026): en el paso de la ciudad, el nombre de OTRO departamento ya no se toma por la ciudad: se borra el departamento y vuelve la lista (+1 mensaje solo en este caso).
+    const otro = conCiudadPedida({ modeloDice: modeloSano() as Opciones['modeloDice'] });
+    hablar(otro, ANA, mTexto('Potosí'));
+    expect(fichaDe(otro).entrega['departamento']).toBe('');
+    expect(fichaDe(otro).pide).toEqual(['departamento']);
   });
   it('Argentina (09/12/2026): la provincia, la ciudad y la dirección escritas valen solo en su paso; una orden de pago no fija nada y lo ya capturado no se pisa', () => {
     const m = crear({ modeloDice: modeloSano() as Opciones['modeloDice'], base: {}, catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [itemAr] as never) });

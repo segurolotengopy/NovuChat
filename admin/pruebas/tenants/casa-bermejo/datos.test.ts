@@ -59,8 +59,11 @@ describe('E2 · los datos del comercio de Casa Bermejo', () => {
   });
   it('control: el método de búsqueda encuentra esos textos en el código de ANTES (si no los hallara, la prueba de abajo pasaría en vacío)', () => {
     expect(TROZOS.length).toBeGreaterThan(60);
+    // B9 y B15 (decisión 4 de Andres del 15/12/2026): `textoEnvios` y `textoConfianza` son textos NUEVOS del comercio, que nunca estuvieron en el código: no se buscan en el ANTES (la prueba NEGADA de abajo sí los incluye).
+    const nuevos = trozosDe([(DATOS['textos'] as J)['textoEnvios'], (DATOS['textos'] as J)['textoConfianza']]);
+    expect(nuevos.length).toBe(2);
     const hallados = TROZOS.filter((t) => enElCodigo(CODIGO_CONGELADO, t));
-    expect(TROZOS.filter((t) => !hallados.includes(t))).toEqual([]);
+    expect(TROZOS.filter((t) => !hallados.includes(t) && !nuevos.includes(t))).toEqual([]);
   });
   it('NEGADO: ningún texto movido queda en el código propio de `src/`', () => {
     expect(TROZOS.filter((t) => enElCodigo(SRC, t))).toEqual([]);

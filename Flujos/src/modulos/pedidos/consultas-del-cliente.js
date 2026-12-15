@@ -54,7 +54,7 @@ function qdTexto(clave, base) {
   var campo = clave === 'envios' ? 'textoEnvios' : clave === 'confianza' ? 'textoConfianza' : '';
   if (campo === '' || base === null || typeof base !== 'object') return '';
   var v = typeof base[campo] === 'string' ? base[campo].replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').replace(/[ \t]+/g, ' ').trim() : '';
-  if (v === '' || v.indexOf('REEMPLAZAR_') === 0) return '';
+  if (v === '' || /^REEMPLAZAR_/.test(v)) return '';   // la forma de expresión regular: la guardia de publicación no la toma por un marcador sin sustituir
   return v.slice(0, 600);
 }
 
@@ -64,5 +64,6 @@ function qdTextoSeguimiento(lineas) {
 }
 
 function qdMotivoAviso(clave) {
+  if (clave === 'pago_y_anula') return 'el cliente dice que ya pagó y pide anular o que le devuelvan: confírmalo con el banco y respóndele';
   return clave === 'seguimiento' ? 'el cliente pregunta por el estado de su pedido: revisa en qué está y respóndele' : '';
 }

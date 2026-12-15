@@ -154,12 +154,16 @@ describe('F1 (6): antes de confirmar, el carrito pegado reemplaza TODO el armado
     expect(ids(m)).toEqual([['microondas', 1]]);
     expect(ficha(m)['aparte']).toBe(false);
   });
-  it('G7: A en armado + B: solo B, sin mención de pedido anterior', () => {
+  // G7 cambió por el botón de Andres del 15/12/2026 (B8b de la auditoría de venta, «reemplazar y decirlo en el mismo mensaje»): antes exigía «sin mención de pedido anterior».
+  // Sigue igual lo de fondo: el pedido es SOLO B (nunca se suma) y no es un «pedido nuevo» con el anterior pendiente de pago; ahora el mismo mensaje dice qué se reemplazó.
+  it('G7: A en armado + B: solo B, y el mismo mensaje dice que reemplazó el anterior (botón de Andres, 15/12/2026)', () => {
     const m = enArmado();
     const t = hablar(m, ANA, mTexto(carritoB(NOTA)));
     expect(ids(m)).toEqual([['microondas', 1]]);
     expect(ficha(m)['nota']).toBe(NOTA);
-    expect(textos(t).join(' ')).not.toMatch(/Televisor|Parlante|pedido nuevo|anterior/);
+    expect(t.mensajes).toHaveLength(1);
+    expect(textos(t).join(' ')).toMatch(/Reemplacé tu pedido anterior \(Televisor, Parlante\) por el de este mensaje\./);
+    expect(textos(t).join(' ')).not.toMatch(/pedido nuevo|pendiente de pago/);
   });
   it('la nota del armado anterior NO se hereda', () => {
     const m = nuevo();

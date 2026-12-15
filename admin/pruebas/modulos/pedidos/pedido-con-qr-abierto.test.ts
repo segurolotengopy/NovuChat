@@ -11,9 +11,10 @@ type Qa = {
   qaTextoVaciado: (nombres: string[], usted: boolean) => string;
   qaTextoReemplazo: (nombres: string[], usted: boolean) => string;
   qaHablaDelPago: (n: string) => boolean;
+  qaPagoYAnula: (n: string) => boolean;
 };
 const qa = cargarFuente<Qa>(['Flujos/src/modulos/pedidos/pedido-con-qr-abierto.js'],
-  ['qaPideVaciar', 'qaTextoVaciado', 'qaTextoReemplazo', 'qaHablaDelPago']);
+  ['qaPideVaciar', 'qaTextoVaciado', 'qaTextoReemplazo', 'qaHablaDelPago', 'qaPagoYAnula']);
 
 // Regla ORIGINAL (bm-venta.js, `piezaDelCarrito` y `ordenVaciar`), tal cual.
 function original(tOrden: string, nombres: string[]): boolean {
@@ -126,5 +127,15 @@ describe('qaPideVaciar: lo que NO se fuerza (revisión del 15/12/2026)', () => {
     for (const f of ['ya no lo quiero', 'ya no lo quiero gracias', 'disculpa ya no lo quiero', 'ya no los quiero me arrepenti', 'si anula mi pedido', 'quiero anular mi pedido', 'no lo quiero mas']) {
       expect(qa.qaPideVaciar(f, NOMBRES, true), f).toBe('forzar');
     }
+  });
+});
+
+describe('qaPagoYAnula: ya pagó y pide anular o que le devuelvan', () => {
+  it('lo reconoce', () => {
+    for (const f of ['ya pague pero ya no lo quiero', 'ya pague anula mi pedido', 'ya transferi ya no la quiero', 'hice el deposito anulen el pedido', 'ya no lo quiero devuelvanme mi dinero', 'quiero un reembolso', 'pague y me arrepenti']) expect(qa.qaPagoYAnula(f), f).toBe(true);
+  });
+  it('negada: pagar sin anular, anular sin haber pagado, devolver un producto', () => {
+    for (const f of ['ya pague', 'ya hice la transferencia', 'anula mi pedido', 'ya no lo quiero', 'todavia no pague anula mi pedido', 'no he pagado ya no lo quiero', 'se puede devolver el televisor', 'ya cancele', 'como pago', '']) expect(qa.qaPagoYAnula(f), f).toBe(false);
+    expect(qa.qaPagoYAnula(undefined as unknown as string)).toBe(false);
   });
 });

@@ -48,3 +48,13 @@ function qaTextoReemplazo(nombres, usted) {
 function qaHablaDelPago(n) {
   return /\b(?:pag\w*|qr|comprobante\w*|transfer\w*|deposit\w*|cancel\w*|abon\w*)\b/.test(String(n === undefined || n === null ? '' : n));
 }
+// El cliente dice que YA PAGÓ y pide anular o que le devuelvan: hay dinero de por medio y lo ve una persona. El pedido y el QR no se tocan.
+// «Cancelé» solo no cuenta como pago (puede ser anular); «aún no pagué» tampoco. Recibe el texto normalizado (minúsculas, sin tildes).
+function qaPagoYAnula(n) {
+  var t = String(n === undefined || n === null ? '' : n);
+  var devolver = /\b(?:devuelv\w*|devolver\w*|devolucion|reembols\w*|reintegr\w*)\b.*\b(?:dinero|plata|pago|deposito|transferencia|monto)\b|\breembolso\b/.test(t);
+  if (devolver) return true;
+  if (/\b(?:no|sin|tampoco) (?:he |lo |la |les |te |le )?(?:pag(?:ue|ado|ar)|transferi\w*|deposit(?:e|ado|ar))\b/.test(t)) return false;
+  var pago = /\b(?:pague|transferi|deposite|he pagado|he transferido|he depositado|esta pagado|hice (?:el|la|un|una|mi) (?:pago|deposito|transferencia|qr))\b/.test(t);
+  return pago && /\banul\w*\b|\bcancel(?:a|en|ar|alo|ala|enlo|enla|arlo|arla)\b|\bya no (?:lo |la |los |las )?quiero\b|\bno (?:lo|la|los|las) quiero\b|\bme arrepenti\b/.test(t);
+}
