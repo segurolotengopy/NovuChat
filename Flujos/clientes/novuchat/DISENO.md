@@ -83,7 +83,7 @@ La ficha ENTERA (un bloque opaco, ~7 KB, tope 16 KiB medido en bytes) ya no est�
 | 9 | `rubro-declina` | sí | sí | planes y equipo | Eligió rubro y además propone una función no documentada: «Ver planes» y la salida al equipo. |
 | 10 | `declina-ofrece-equipo` | no | sí | equipo | El modelo no pudo resolver y su pregunta final ofrece hablar con el equipo: se conserva esa oferta con su botón (aunque la pregunta traiga una palabra de interés). |
 | 11 | `declina` | solo con interés | sí | planes y equipo | El cliente propone una función no documentada para su rubro, o el modelo declina: nunca un callejón sin salida (con «Ver planes» solo si hay interés). |
-| 12 | `rubro` | sí | no | planes | Eligió rubro: es interés; se ofrece «Ver planes» y nada más. |
+| 12 | `rubro` | sí | solo con la promo | planes (y equipo con la promo) | Eligió rubro: es interés; se ofrece «Ver planes» y nada más (con la promo vigente, también al equipo: el cierre de la promo ofrece las dos cosas). |
 | 13 | `datos-lista` | no | no | ninguna | Dio su nombre y su negocio y no se le pide nada más: la respuesta lleva la lista de rubros (el siguiente paso), nunca un «Quedó anotado» solo. |
 | 14 | `datos-siguiente` | sí | no | planes | Dio su nombre y su negocio, ya tenía rubro y no se le pide nada más: «Ver planes» (la compuerta lo quita si ya lo pulsó o lo vio); el equipo no se ofrece junto a los planes. |
 | 15 | `sin-oferta` | no | no | ninguna | Pitch, identidad, cortesía, empresa, medio ilegible, respuesta al nombre (si además pregunta algo con interés, se contesta como ordinaria), fuera de contexto, descarte: sin botones ni invitaciones. |
