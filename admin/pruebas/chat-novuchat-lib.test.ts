@@ -3012,6 +3012,12 @@ describe('la promo de temporada (`datos.promo`): vigencia, disparadores, cifras,
   it('vigente solo entre `desde` y `hasta`; antes y después la configuración es la de siempre', () => {
     expect(conPromo().promo).toEqual({ id: 'promo-navidad-2026', pct: 50 });
     expect(conPromo(ENE).promo).toBeUndefined();
+    // el borde: el 31/12 a las 23:59:59 sigue activa; 1 ms después de `hasta`, ya no
+    const HASTA = Date.parse(NOVUCHAT['promo'].hasta);
+    expect(HASTA).toBe(Date.parse('2026-12-31T23:59:59-04:00'));
+    expect(conPromo(Date.parse('2026-12-31T23:59:00-04:00')).promo).toBeDefined();
+    expect(conPromo(HASTA).promo).toBeDefined();
+    expect(conPromo(HASTA + 1).promo).toBeUndefined();
     expect(conPromo(NOV).promo).toBeUndefined();
     expect(conPromo(ENE)).toEqual(cfg());
     const sinDesde = clonar(CFG); delete sinDesde['datos']['promo']['desde'];
@@ -3091,10 +3097,13 @@ describe('la promo de temporada (`datos.promo`): vigencia, disparadores, cifras,
       'Tienes 50% de descuento en la instalación, pero también un descuento en la cuota.', 'El plan Impulso queda con rebaja por Navidad.', 'Te hago un descuento especial.',
       // (ronda 2 de la compuerta)
       'Tienes 50% de descuento en la instalación y en el soporte.', 'Tienes 50% de descuento en la instalación y en el mantenimiento.', 'Tienes 50% de descuento en la instalación y también en la renovación anual.',
-      'El descuento aplica solo a la instalación y la extendemos hasta enero.', 'La Promo Navideña sigue hasta el 15 de enero.', 'Podemos ampliar la promo unos días más.']) {
+      'El descuento aplica solo a la instalación y la extendemos hasta enero.', 'La Promo Navideña sigue hasta el 15 de enero.', 'Podemos ampliar la promo unos días más.',
+      // (PR de la fuga, 15/12: sin preposición)
+      'Tienes 50% de descuento en la instalación y el soporte.', 'Tienes 50% de descuento en la instalación y la capacitación de tu equipo.', 'Tienes 50% de descuento en la instalación, y tu dominio web.']) {
       expect(f('chValidarMensaje')(pre + x + fin, v(conPromo())), x).not.toBe('');
     }
-    for (const x of ['Tienes 50% de descuento en la instalación hasta el 31 de diciembre; las mensualidades mantienen su tarifa habitual.', 'El descuento aplica solo a la instalación: los planes mantienen su precio normal.']) {
+    for (const x of ['Tienes 50% de descuento en la instalación hasta el 31 de diciembre; las mensualidades mantienen su tarifa habitual.', 'El descuento aplica solo a la instalación: los planes mantienen su precio normal.',
+      'Tienes 50% de descuento en la instalación, para quien acepte y pague hasta el 31 de diciembre.', 'Tienes 50% de descuento en la instalación estándar y a medida hasta el 31/12.', 'Tienes 50% de descuento en la instalación. Los planes mantienen su precio normal.']) {
       expect(f('chValidarMensaje')(pre + x + fin, v(conPromo())), x).toBe('');
     }
     // LOS CIERRES LITERALES DEL MD (orgánicos y de campaña) los escribe el modelo al final: el validador los deja pasar (si no, toda respuesta caería al respaldo);
