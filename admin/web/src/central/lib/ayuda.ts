@@ -337,6 +337,9 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
       'Elija el rol: Operador o Administrador.',
       'Toque «Agregar usuario». La persona queda en la lista y entra con su propio correo y contraseña.',
     ],
+    elementos: [
+      { nombre: 'Quitar usuario', que: 'Toque «Sí, quitar» para confirmar. La persona deja de entrar a la consola de inmediato. No se puede quitar al titular de la cuenta ni a usted mismo.' },
+    ],
     consejos: ['Dé a cada persona su propio usuario: así la consola registra quién atendió a cada cliente.'],
     siFalla: ['NovuChat no envía ningún correo: solo se puede agregar a quien ya tiene su cuenta de la consola. Si la persona todavía no la tiene, pídala a NovuChat desde «Reclamos».'],
   },
