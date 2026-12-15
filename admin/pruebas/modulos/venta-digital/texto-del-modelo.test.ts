@@ -20,7 +20,7 @@ describe('tmLimpiar', () => {
     for (const t of ['4x4', 'A7', 'S7x', 'P470', 'tv55', '17', 'Galaxy S7x y A7 con P470', 'Pantalla tv55 de 17 pulgadas', 'Total 7 unidades', 'a 7 b']) expect(tm.tmLimpiar(t), t).toBe(t);
   });
   it('NIEGA: enlaces y correos no se alteran', () => {
-    for (const t of ['https://tienda.ejemplo.test/x7z?a=m&aacute;s', 'http://a.test/env7os', 'escribe a env7os@ejemplo.test']) expect(tm.tmLimpiar(t), t).toBe(t);
+    for (const t of ['https://tienda.ejemplo.test/x7z?a=m&aacute;s', 'http://a.test/env7os', 'escribe a env7os@ejemplo.com']) expect(tm.tmLimpiar(t), t).toBe(t);
     expect(tm.tmLimpiar('m&aacute;s en https://a.test/x7z y env7os')).toBe('más en https://a.test/x7z y envíos');
   });
   it('NIEGA: entrada que no es texto → vacío', () => {
