@@ -237,6 +237,7 @@ export function Cobro() {
       setProblemas(data.problemas ?? []);
       setAdvertencias(data.advertencias ?? []);
       if (data.registrado) {
+        setConfirmaPausa(false);
         // El servidor dice en qué documento lo guardó; si no lo dice (versión
         // anterior de la función), vale lo que esta pantalla dedujo.
         setEstado((data.documento ?? documento) === 'agendamiento'
@@ -346,8 +347,8 @@ export function Cobro() {
                     : 'El asistente envía este QR a sus clientes.'}</>
               : <><span className="tag tag-neutral">Guardado, todavía sin cobrar</span> Está
                   verificado y en pausa: su asistente todavía no cobra con este QR.
-                  NovuChat activa el cobro real para su negocio y el estado cambia
-                  aquí a «Cobrando».</>}
+                  Para activarlo, avise a NovuChat desde «Reclamos»; cuando esté
+                  activo, el estado cambia aquí a «Cobrando».</>}
           </p>
           {typeof registrado.montoFijo === 'number' && (
             <p className="ayuda aviso-datos">
