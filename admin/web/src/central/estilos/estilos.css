@@ -46,7 +46,7 @@
   padding: 0 var(--respiro-lateral) var(--space-16);
 }
 /* El título de la pantalla es una franja de 40 px con su línea, de borde a borde. */
-#raiz > section > h2:first-child {
+#raiz > section > h2:first-child, #raiz > section > .titulo-con-pista:first-child:has(> h2) {
   display: flex; align-items: center; min-height: 40px;
   margin: 0 calc(-1 * var(--respiro-lateral)) var(--space-4); padding: 4px var(--respiro-lateral);
   border-bottom: 1px solid var(--color-divider);
@@ -259,6 +259,10 @@
   #raiz > section > table, #raiz > section > .table {
     display: block; overflow-x: auto; -webkit-overflow-scrolling: touch;
   }
+  /* La tabla ya se desliza: no hace falta partir «Vargas» ni un teléfono por la mitad. */
+  /* `!important`: `TextoSeguro` escribe `anywhere` en línea, que encoge la columna a un par de letras. `break-word` sigue
+     cortando un texto hostil sin espacios, pero dentro de la tabla, que es la que se desliza. */
+  #raiz > section > :is(table, .table) td > span { overflow-wrap: break-word !important; }
 }
 
 /* ── Controles de formulario ────────────────────────────────────────────
@@ -388,13 +392,13 @@
      `<select>` de una línea queda del alto de un `<textarea>`. */
   align-items: start;
 }
-#raiz > section form > :where(h2, h3, h4, hr, table, fieldset, .ancho-total) {
+#raiz > section form > :where(h2, h3, h4, hr, table, fieldset, .ancho-total, .titulo-con-pista) {
   grid-column: 1 / -1;
 }
 /* Aire ANTES de cada sección, no después. En una sola columna el salto de
    tamaño de un `<h3>` ya se ve; repartido en cuatro columnas, el título queda
    pegado a la fila de arriba y parece el rótulo del último campo. */
-#raiz > section form > :where(h2, h3, h4):not(:first-child) { margin-top: var(--space-6); }
+#raiz > section form > :where(h2, h3, h4, .titulo-con-pista):not(:first-child) { margin-top: var(--space-6); }
 /* Un párrafo suelto dentro del formulario —un aviso general, no la ayuda de un
    campo— cruza la fila. La ayuda de un campo NO va suelta: va dentro de su
    `.grupo`, porque en una cuadrícula cada hijo cae en una celda distinta y la
@@ -463,6 +467,56 @@
   font-size: var(--tipo-menor);
   color: var(--color-mutado);
 }
+/* ── La pista («?») ─────────────────────────────────────────────────────
+   Guarda la explicación de un campo detrás de un botón. El botón mide 16 px a la
+   vista pero su área tocable es de 24 px (32 px en el celular). No usa `.btn`: los
+   botones de acción miden 26 px y `botones-un-tamano.test.ts` lo vigila. El globo
+   ocupa el ancho de su contenedor (`.grupo` / `.titulo-con-pista`), así en 375 px
+   queda dentro de la pantalla y el ancho de la página no crece. */
+.grupo, .titulo-con-pista, .campo-logo { position: relative; }
+.titulo-con-pista { display: flex; align-items: center; gap: var(--space-2); }
+.titulo-con-pista > :where(h2, h3, h4) { margin: 0; min-width: 0; }
+/* En la franja del título, el globo respeta el margen lateral de la página. */
+.titulo-con-pista:has(> h2) > .pista > .pista-globo { left: var(--respiro-lateral); right: var(--respiro-lateral); }
+/* El `.pista` queda sin posición para que el globo se mida contra el contenedor, no contra el botón. */
+.grupo > .pista > .pista-boton, .campo-logo > .pista > .pista-boton { position: absolute; top: 0; right: 0; }
+.pista-boton {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; min-height: 0; padding: 0; margin: 0;
+  border: 0; background: transparent; cursor: pointer;
+}
+.pista-signo {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; border-radius: 50%;
+  border: 1px solid var(--color-borde-control);
+  background: var(--fondo-alterno); color: var(--color-mutado);
+  font-size: var(--tipo-nota); font-weight: 600; line-height: 1;
+}
+.pista-boton:hover .pista-signo,
+.pista-boton[aria-expanded="true"] .pista-signo {
+  background: var(--color-seleccion); color: var(--color-accent); border-color: var(--color-accent);
+}
+.pista-boton:focus-visible { outline: var(--anillo-foco); outline-offset: 1px; border-radius: 50%; }
+.pista-globo {
+  position: absolute; left: 0; right: 0; top: 100%; z-index: 20;
+  box-sizing: border-box; max-width: var(--ancho-lectura);
+  margin-top: var(--space-1); padding: var(--space-3);
+  border: 1px solid var(--color-borde-control); border-radius: var(--radius-md);
+  background: var(--color-surface); color: var(--color-text);
+  box-shadow: var(--shadow-flotante);
+  font-size: var(--tipo-menor); font-weight: 400; line-height: 1.5; text-align: left;
+  overflow-wrap: anywhere;
+}
+/* El nombre del botón va como texto oculto y no en `aria-label`: así el «?» no se confunde con el campo al buscarlo por su rótulo. */
+.pista-nombre { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pista-globo[hidden] { display: none; }
+.grupo > .pista > .pista-globo, .campo-logo > .pista > .pista-globo { top: 1.75rem; }
+.pista-globo p { margin: 0 0 var(--space-2); }
+.pista-globo p:last-child { margin-bottom: 0; }
+@media (max-width: 40rem), (pointer: coarse) {
+  .pista-boton { width: 32px; height: 32px; }
+}
+
 /* Aviso con consecuencia real: se marca con el color de advertencia del
    sistema, no con un gris más. */
 .aviso-datos {

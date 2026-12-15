@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { Pista } from './Pista';
 
 /**
  * EDITOR DE UNA LISTA CON TOPE: agregar, quitar y reordenar filas.
@@ -22,7 +23,7 @@ import { useId, type ReactNode } from 'react';
  */
 export function EditorLista<T>({
   titulo, filas, maximo, porqueMaximo, nueva, rotuloAgregar, rotuloFila, clave,
-  onCambio, ayuda, children,
+  onCambio, ayuda, pista, children,
 }: {
   titulo: string;
   filas: T[];
@@ -35,7 +36,10 @@ export function EditorLista<T>({
   rotuloFila: (fila: T, indice: number) => string;
   clave: (fila: T) => string;
   onCambio: (filas: T[]) => void;
+  /** Aviso que depende de los datos (un tope, un estado): se queda a la vista. */
   ayuda?: ReactNode;
+  /** Explicación FIJA de la lista: va detrás de un «?» junto al título. */
+  pista?: ReactNode;
   children: (fila: T, cambiar: (cambio: Partial<T>) => void, indice: number) => ReactNode;
 }) {
   const idPorque = useId();
@@ -57,6 +61,7 @@ export function EditorLista<T>({
         {titulo}
         <span className="lista-contador">{filas.length} de {maximo}</span>
       </legend>
+      {pista && <div className="titulo-con-pista"><Pista de={titulo}>{pista}</Pista></div>}
       {ayuda}
       {filas.length > 0 && (
         <ol className="lista-filas">

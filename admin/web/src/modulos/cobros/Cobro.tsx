@@ -9,6 +9,7 @@ import { useConsolaOculta } from '../../central/componentes/ConsolaOculta';
 import { reemplazoQrOculto } from '../../../../functions/src/central/consola-oculta';
 import { ConfiguracionVertical } from '../../central/componentes/ConfiguracionModulo';
 import { TextoSeguro } from '../../central/componentes/TextoSeguro';
+import { Pista } from '../../central/componentes/Pista';
 import { puedeEnviar } from './cobroQr';
 
 /**
@@ -404,10 +405,10 @@ export function Cobro() {
                 accept="image/png,image/jpeg,image/webp" required />
               </label>
               <MensajeDelCampo campo="imagen" />
-              <p className="ayuda">
+              <Pista de="Imagen del QR">
                 Mejor una captura de pantalla de la aplicación de su banco que una foto:
                 se lee siempre. La imagen no se guarda, solo el código que contiene.
-              </p>
+              </Pista>
             </div>
 
             <div className="grupo">
@@ -456,10 +457,10 @@ export function Cobro() {
                 onChange={(e) => setVenceEl(e.target.value)} />
               </label>
               <MensajeDelCampo campo="venceEl" />
-              <p className="ayuda">
+              <Pista de="Qué día vence el QR">
                 Lo dice la aplicación de su banco al generarlo. Antes de esa fecha,
                 cargue aquí el QR nuevo y avise a NovuChat desde «Reclamos» para activarlo.
-              </p>
+              </Pista>
             </div>
 
             <label className="field campo-casilla">

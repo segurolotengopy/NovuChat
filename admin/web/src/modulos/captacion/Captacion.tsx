@@ -13,6 +13,7 @@ import { idDeNombre } from '../../central/lib/csv';
 import { CampoMonto } from '../../central/componentes/CampoMonto';
 import { EditorLista } from '../../central/componentes/EditorLista';
 import { TextoSeguro } from '../../central/componentes/TextoSeguro';
+import { Pista } from '../../central/componentes/Pista';
 
 /**
  * CAPTACIÓN — la pestaña del flujo de captación de prospectos (`onboarding`).
@@ -520,16 +521,18 @@ export function Captacion() {
 
   return (
     <section>
-      <h2>Captación de clientes</h2>
-      <p className="ayuda">
-        Esto lo lee el asistente de captación de su número. A quien escribe se le
-        presenta con el nombre que puso en Configuración y le pregunta si ya es
-        cliente o si quiere conocer el servicio. A los clientes actuales les manda
-        el mensaje de abajo; a los nuevos les deduce el rubro, les cuenta lo que su negocio les
-        ofrece, les muestra sus planes y cargos, y al tener sus datos avisa a una
-        persona con la plantilla del aviso. Nada cambia hasta que toque{' '}
-        <strong>Guardar</strong>.
-      </p>
+      <div className="titulo-con-pista">
+        <h2>Captación de clientes</h2>
+        <Pista de="Captación de clientes">
+          Esto lo lee el asistente de captación de su número. A quien escribe se le
+          presenta con el nombre que puso en Configuración y le pregunta si ya es
+          cliente o si quiere conocer el servicio. A los clientes actuales les manda
+          el mensaje de abajo; a los nuevos les deduce el rubro, les cuenta lo que su negocio les
+          ofrece, les muestra sus planes y cargos, y al tener sus datos avisa a una
+          persona con la plantilla del aviso. Nada cambia hasta que toque{' '}
+          <strong>Guardar</strong>.
+        </Pista>
+      </div>
       <form onSubmit={(e) => { e.preventDefault(); void guardar(); }}>
         <div className="grupo">
           <label>
@@ -537,10 +540,10 @@ export function Captacion() {
             <textarea rows={4} maxLength={600} value={datos.mensajeClienteActual}
                       onChange={cambiar('mensajeClienteActual')} />
           </label>
-          <p className="ayuda">
+          <Pista de="Mensaje para quien ya es cliente">
             Se envía una sola vez, con un botón para hablar con una persona. No
             incluya contraseñas ni códigos: lo lee cualquiera que diga ser cliente.
-          </p>
+          </Pista>
           {mensajeDeEjemplo && (
             <p className="ayuda aviso-datos">
               Este es el texto de ejemplo, el que usa NovuChat con sus propios
@@ -554,10 +557,10 @@ export function Captacion() {
             Enlace para clientes actuales
             <input type="url" value={datos.enlaceConsola} onChange={cambiar('enlaceConsola')} />
           </label>
-          <p className="ayuda">
+          <Pista de="Enlace para clientes actuales">
             Adónde mandar a quien ya es cliente: su portal, su consola o su web.
             Tiene que empezar con <code>https://</code>. Puede quedar vacío.
-          </p>
+          </Pista>
         </div>
         <div className="grupo">
           <label>
@@ -565,22 +568,22 @@ export function Captacion() {
             <input type="number" min={3} max={100} step={1} value={datos.topeAviso}
                    onChange={cambiar('topeAviso')} />
           </label>
-          <p className="ayuda">
+          <Pista de="Fin del primer bloque">
             En esa respuesta el asistente ofrece hablar con un asesor, con un botón,
             y la conversación sigue. El techo de costo no se fija acá: son los
             umbrales de operador y de bloqueo de la cuenta, iguales para todos los
             flujos.
-          </p>
+          </Pista>
         </div>
         <div className="grupo">
           <label>
             Plantilla del aviso interno
             <input type="text" value={datos.plantillaAviso} onChange={cambiar('plantillaAviso')} />
           </label>
-          <p className="ayuda">
+          <Pista de="Plantilla del aviso interno">
             El nombre exacto de la plantilla aprobada en Meta. Si no está aprobada,
             el aviso no llega.
-          </p>
+          </Pista>
         </div>
 
         <h3>Rubros</h3>
@@ -596,14 +599,14 @@ export function Captacion() {
           rotuloFila={(r, i) => `Rubro ${i + 1}${r.nombre.trim() ? ` (${r.nombre.trim()})` : ''}`}
           clave={(r) => r._k}
           onCambio={(rubros) => setDatos({ ...datos, rubros })}
-          ayuda={(
-            <p className="ayuda">
+          pista={(
+            <>
               El asistente <strong>deduce el rubro por el nombre de la empresa</strong>{' '}
               del prospecto: «Clínica Dental Sonrisa» es salud. Si hay duda, le
               muestra esta lista numerada para que elija. Conviene dejar al final
               un rubro <strong>«Otro / a medida»</strong>, para quien no encaja en
               ninguno.
-            </p>
+            </>
           )}
         >
           {(r, cambiarRubro) => (
@@ -628,12 +631,14 @@ export function Captacion() {
           )}
         </EditorLista>
 
-        <h3>Planes y cargos</h3>
-        <p className="ayuda">
-          Los precios van <strong>en dólares</strong>. La pantalla no los convierte
-          a bolivianos: si cobra en bolivianos, el importe sale del tipo de cambio
-          del día del pago, no de un número fijo escrito acá.
-        </p>
+        <div className="titulo-con-pista">
+          <h3>Planes y cargos</h3>
+          <Pista de="Planes y cargos">
+            Los precios van <strong>en dólares</strong>. La pantalla no los convierte
+            a bolivianos: si cobra en bolivianos, el importe sale del tipo de cambio
+            del día del pago, no de un número fijo escrito acá.
+          </Pista>
+        </div>
         <EditorLista<Plan>
           titulo="Planes"
           filas={datos.planes}
@@ -695,12 +700,12 @@ export function Captacion() {
           rotuloFila={(c, i) => `Cargo ${i + 1}${c.nombre.trim() ? ` (${c.nombre.trim()})` : ''}`}
           clave={(c) => c._k}
           onCambio={(cargosUnicos) => setDatos({ ...datos, cargosUnicos })}
-          ayuda={(
-            <p className="ayuda">
+          pista={(
+            <>
               Lo que se paga una sola vez, como la instalación. Marque{' '}
               <strong>«Es un precio desde»</strong> si el monto final depende del
               caso: el asistente dice «desde USD 65» y no promete un precio cerrado.
-            </p>
+            </>
           )}
         >
           {(c, cambiarCargo) => (
@@ -768,12 +773,12 @@ export function Captacion() {
                    aria-invalid={archivoObligatorio && urlArchivo === ''}
                    onChange={(e) => cambiarArchivo({ url: e.target.value })} />
           </label>
-          <p className="ayuda">
+          <Pista de="Enlace público">
             Si el archivo ya está publicado —su web, un Drive con enlace público—,
             pegue el enlace <code>https://</code>. Si lo borra de allá, el
             asistente deja de poder mandarlo. Cuando sube un archivo, este campo
             se llena solo.
-          </p>
+          </Pista>
         </div>
         <div className="grupo">
           <label>
@@ -821,13 +826,13 @@ export function Captacion() {
           rotuloFila={(a, i) => `Aclaración ${i + 1}${a.tema.trim() ? ` (${a.tema.trim()})` : ''}`}
           clave={(a) => a._k}
           onCambio={(aclaraciones) => setDatos({ ...datos, aclaraciones })}
-          ayuda={(
-            <p className="ayuda">
+          pista={(
+            <>
               Conceptos de su oferta que el asistente explica{' '}
               <strong>solo si el prospecto pregunta</strong>. Por ejemplo, tema
               «Qué es una conversación» y texto «Hasta 25 respuestas del asistente
               a un mismo teléfono dentro de 24 horas. Es lo que se factura.».
-            </p>
+            </>
           )}
         >
           {(a, cambiarAclaracion) => (

@@ -20,6 +20,7 @@ import { auth, db } from '../../core/lib/firebase';
 import { TextoSeguro } from '../../central/componentes/TextoSeguro';
 import { useCamposDelAsistente } from '../../central/lib/camposDelAsistente';
 import { PLANES, PLANES_PUBLICADOS, esPlanPublicado, esPlanVendible, limiteDeCampanas, nombreDePlan } from '../../central/lib/planes';
+import { Pista } from '../../central/componentes/Pista';
 import {
   MAX_ADIDS, MAX_LARGO_TITULAR, MAX_TITULARES, TOPE_ANGULO, TOPE_TEXTO_CAMPANA, campanaParaGuardar, diaBolivia, estadoVisible, fechaLegible, hashListaEnNavegador, idNuevo,
   ilegiblesAlLeer, leerCampanas, problemaDeTitular, problemaEnPantalla, productosElegibles, sumarDias,
@@ -136,19 +137,23 @@ export function Campanas() {
 
   return (
     <section>
-      <h2>Campañas</h2>
-      <p className="ayuda">
+      <div className="titulo-con-pista">
+        <h2>Campañas</h2>
+        <Pista de="Campañas">
+      <p>
         Cuando crea un anuncio de Meta que lleva a WhatsApp, elige el mensaje que le queda
         escrito a la persona. <strong>Pegue aquí ese mismo texto</strong>, con las fechas de la
         campaña. Cuando alguien llegue con ese mensaje, el asistente reconoce de qué campaña viene.
         {respuestaDirecta && ' Y le responde directo a lo que vino a buscar, sin mostrarle el menú.'}
       </p>
-      <p className="ayuda">
+      <p>
         No importan las mayúsculas, las tildes, los signos ni los emojis; una palabra de más o de
         menos, sí. {respuestaDirecta && 'Si el texto es igual a una opción de su menú, la persona entra directo a esa opción. '}
         Antes de aplicarla revisamos que las fechas tengan sentido y que el texto sea de lo
         que su negocio ofrece.
       </p>
+        </Pista>
+      </div>
 
       <div className={`uso-plan${lista.length > limite ? ' uso-plan-lleno' : ''}`}>
         <p className="uso-plan-cifra">
@@ -226,10 +231,12 @@ export function Campanas() {
           <h3>{editando ? 'Editar campaña' : 'Nueva campaña'}</h3>
           <fieldset>
             <legend>Titulares del anuncio (de 1 a {MAX_TITULARES})</legend>
-            <p className="ayuda">
-              Son los títulos que ve la persona en Meta. El primero es el principal; los demás son
-              variantes del mismo anuncio. Sin precios: el precio se toma del producto.
-            </p>
+            <div className="titulo-con-pista">
+              <Pista de="Titulares del anuncio">
+                Son los títulos que ve la persona en Meta. El primero es el principal; los demás son
+                variantes del mismo anuncio. Sin precios: el precio se toma del producto.
+              </Pista>
+            </div>
             {titulares.map((t, i) => (
               <div key={i}>
                 <label>
@@ -287,11 +294,13 @@ export function Campanas() {
           </label>
           <fieldset>
             <legend>Ad ID de Meta (opcional, hasta {MAX_ADIDS})</legend>
-            <p className="ayuda">
-              Es el número de identificación del anuncio en Meta Ads Manager. Con él reconocemos que la
-              persona vino de este anuncio aunque escriba otra cosa. Cópielo tal cual, solo números. Un
-              mismo Ad ID no puede estar en dos campañas.
-            </p>
+            <div className="titulo-con-pista">
+              <Pista de="Ad ID de Meta">
+                Es el número de identificación del anuncio en Meta Ads Manager. Con él reconocemos que la
+                persona vino de este anuncio aunque escriba otra cosa. Cópielo tal cual, solo números. Un
+                mismo Ad ID no puede estar en dos campañas.
+              </Pista>
+            </div>
             {(edicion.adIds ?? []).map((a, i) => (
               <div key={i}>
                 <label>

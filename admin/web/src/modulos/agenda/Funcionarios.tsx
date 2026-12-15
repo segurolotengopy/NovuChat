@@ -4,6 +4,7 @@ import { useParams } from 'react-router-dom';
 import { auth, db } from '../../core/lib/firebase';
 import { TextoSeguro } from '../../central/componentes/TextoSeguro';
 import { limitesDeCuenta } from '../../central/lib/planes';
+import { Pista } from '../../central/componentes/Pista';
 import {
   claveAgenda, moverAgenda, superaElTope, type ContadorAgendas,
 } from '../../../../functions/src/modulos/agenda/agendasContadas';
@@ -169,13 +170,15 @@ export function Funcionarios() {
 
   return (
     <section>
-      <h2>Agenda</h2>
-      <p className="ayuda">
-        Quién atiende qué, y con qué agenda. <strong>Si su negocio es una sola
-        persona no hace falta cargar a nadie</strong>: se usa el calendario del
-        negocio y todo funciona igual. Cargar a las personas sirve cuando
-        atienden varias, para que una cita de una no bloquee la de otra.
-      </p>
+      <div className="titulo-con-pista">
+        <h2>Agenda</h2>
+        <Pista de="Agenda">
+          Quién atiende qué, y con qué agenda. <strong>Si su negocio es una sola
+          persona no hace falta cargar a nadie</strong>: se usa el calendario del
+          negocio y todo funciona igual. Cargar a las personas sirve cuando
+          atienden varias, para que una cita de una no bloquee la de otra.
+        </Pista>
+      </div>
       <p className="ayuda aviso-datos">
         Todos los calendarios de un negocio tienen que ser de <strong>la misma
         cuenta de Google</strong>. Un calendario de otra cuenta no falla al
@@ -234,12 +237,12 @@ export function Funcionarios() {
                    onChange={(e) => setNuevo({ ...nuevo, calendarioId: e.target.value.trim() })} />
           </label>
           {errorCalendario && <p role="alert" className="ayuda aviso-datos">{errorCalendario}</p>}
-          <p className="ayuda">
+          <Pista de="ID del calendario de Google">
             Péguelo tal cual desde Google Calendar, sin recortar. Un carácter de
             menos hace que la agenda falle <strong>en silencio</strong> y que el
             asistente termine inventando horarios. Si lo deja vacío, esta persona
             usa el calendario del comercio.
-          </p>
+          </Pista>
         </div>
         <div className="grupo">
           {/* CASILLAS, NO UN `select multiple`.
@@ -276,7 +279,7 @@ export function Funcionarios() {
               );
             })}
           </fieldset>
-          <p className="ayuda">Sin ninguna marcada, se entiende que atiende todo el catálogo.</p>
+          <Pista de="Servicios que atiende">Sin ninguna marcada, se entiende que atiende todo el catálogo.</Pista>
         </div>
         <button type="submit">Agregar funcionario</button>
       </form>

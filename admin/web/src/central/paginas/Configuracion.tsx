@@ -14,6 +14,7 @@ import { TextoSeguro } from '../componentes/TextoSeguro';
 import { PALETAS, PALETA_POR_DEFECTO, type PaletaId } from '../lib/paletas';
 import { ErrorDeImagen, mensajeDeErrorDeLogo } from '../lib/errorLogo';
 import { decodificarImagen } from '../lib/decodificarImagen';
+import { Pista } from '../componentes/Pista';
 import {
   DIAS_SEMANA, DIA_VACIO, MAX_TRAMOS, TRAMO_VACIO, errorDelDia, escribirHorarios, leerHorarios,
   type DiaHorario, type TramoHorario,
@@ -448,26 +449,33 @@ export function Configuracion() {
    * cruzada de lado a lado debajo de la fila entera. Un aviso que dice «si deja
    * este campo vacío» tiene que estar pegado al campo del que habla.
    */
-  const grupo = (etiqueta: string, control: React.ReactNode, ayuda?: React.ReactNode) => (
+  /*
+   * LA EXPLICACIÓN FIJA VA DETRÁS DEL «?» (`ayuda`); lo que depende de un dato del comercio —un contador, un estado—
+   * se queda a la vista (`aVista`). La pista es HERMANA del `<label>`, nunca hija: si no, el clic iría al campo y el
+   * nombre accesible del campo cambiaría. `idPista` conserva el `id` que un campo nombra en `aria-describedby`.
+   */
+  const grupo = (etiqueta: string, control: React.ReactNode, ayuda?: React.ReactNode,
+                 aVista?: React.ReactNode, idPista?: string) => (
     <div className="grupo">
       <label>
         {etiqueta}
         {control}
       </label>
-      {ayuda && <p className="ayuda">{ayuda}</p>}
+      {ayuda && <Pista de={etiqueta} id={idPista}>{ayuda}</Pista>}
+      {aVista && <p className="ayuda">{aVista}</p>}
     </div>
   );
 
   const opcion = (clave: string, etiqueta: string, opciones: [string, string][],
-                  ayuda?: React.ReactNode) => grupo(etiqueta, (
+                  ayuda?: React.ReactNode, aVista?: React.ReactNode) => grupo(etiqueta, (
     <select value={datos[clave] ?? ''}
             onChange={(e) => setDatos({ ...datos, [clave]: e.target.value })}>
       {opciones.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
     </select>
-  ), ayuda);
+  ), ayuda, aVista);
 
   const campo = (clave: string, etiqueta: string, ayuda?: React.ReactNode,
-                 multilinea = false) => grupo(etiqueta, multilinea
+                 multilinea = false, aVista?: React.ReactNode) => grupo(etiqueta, multilinea
     ? <textarea
         value={datos[clave] ?? ''}
         maxLength={TOPES[clave] ?? 200}
@@ -479,7 +487,7 @@ export function Configuracion() {
         placeholder={EJEMPLOS[clave]}
         inputMode={clave === 'numeroRecepcion' ? 'numeric' : undefined}
         onChange={(e) => setDatos({ ...datos, [clave]: e.target.value })} />,
-    ayuda);
+    ayuda, aVista);
 
   if (visibles === null) {
     return (
@@ -559,8 +567,10 @@ export function Configuracion() {
 
         {conHorario && (
           <>
+            <div className="titulo-con-pista">
             <h3>Horario de atención (opcional)</h3>
-            <p className="ayuda">
+            <Pista de="Horario de atención">
+            <p>
               El asistente usa este horario para responder «¿a qué hora atienden?».
               Marque <strong>Cerrado</strong> los días que no abre; un día que deja
               sin datos no se menciona. Si cierra al mediodía, use{' '}
@@ -571,6 +581,13 @@ export function Configuracion() {
               {conAgenda && <> Si en «Agenda» no cargó a nadie, las citas también
               se ofrecen dentro de este horario.</>}
             </p>
+            <p>
+              Un horario que pasa la medianoche (por ejemplo, de 18:00 a 02:00) todavía
+              no se puede cargar. Por ahora, cargue el cierre a las 23:45 y aclare el
+              horario real en la descripción del negocio.
+            </p>
+            </Pista>
+            </div>
             <fieldset className="horario">
               <legend>Días y horas</legend>
               {DIAS_SEMANA.map(([clave, nombre]) => {
@@ -629,11 +646,6 @@ export function Configuracion() {
                 );
               })}
             </fieldset>
-            <p className="ayuda">
-              Un horario que pasa la medianoche (por ejemplo, de 18:00 a 02:00) todavía
-              no se puede cargar. Por ahora, cargue el cierre a las 23:45 y aclare el
-              horario real en la descripción del negocio.
-            </p>
           </>
         )}
 
@@ -652,7 +664,7 @@ export function Configuracion() {
         {ve('nombreQuienAtiende') && grupo('Nombre de quien atiende (opcional)', (
           <input value={quienAtiende} maxLength={TOPE_QUIEN_ATIENDE} placeholder="Rubén"
                  onChange={(e) => setQuienAtiende(e.target.value.replace(/[\r\n]+/g, ' '))} />
-        ), <>Ningún asistente usa hoy este dato; se conserva por si más adelante
+        ), undefined, <>Ningún asistente usa hoy este dato; se conserva por si más adelante
           se activa. Hasta {TOPE_QUIEN_ATIENDE} caracteres
           ({quienAtiende.length}/{TOPE_QUIEN_ATIENDE}); sin enlaces, números largos
           ni referencias a bancos, pagos o a ser una persona.</>)}
@@ -660,12 +672,11 @@ export function Configuracion() {
           {opcion('tratamiento', 'Cómo trata al cliente', [
             ['usted', 'De usted'], ['tu', 'De tú'],
             ['vos', 'De vos (Santa Cruz)'], ['neutro', 'Impersonal'],
-          ])}
-          <p className="ayuda">
+          ], <>
             En Bolivia el trato cambia por región: en La Paz se usa <em>usted</em> o
             <em> tú</em>, en Santa Cruz se vosea. Es de las cosas que su cliente
             nota en el primer mensaje.
-          </p>
+          </>)}
         </>)}
         {ve('estiloEmojis') && opcion('estiloEmojis', 'Emojis', [
           ['ninguno', 'Ninguno'], ['pocos', 'Pocos'], ['muchos', 'Varios'],
@@ -701,20 +712,19 @@ export function Configuracion() {
                   aria-describedby="instrucciones-ayuda"
                   placeholder="Campaña de septiembre: limpieza dental a 150 Bs hasta el 30. Ortodoncia solo con valoración previa, que no tiene costo. Si preguntan por implantes, el precio se da en consulta."
                   onChange={(e) => setDatos({ ...datos, instruccionesExtra: e.target.value })} />
-              ), <span className="text-muted">{propuesto.length} de {TOPE_INSTRUCCIONES} caracteres</span>)}
-              <p className="ayuda" id="instrucciones-ayuda">
+              ), <>
                 Acá va lo que el asistente tiene que saber de su negocio <strong>hoy</strong>:
                 la campaña vigente, precios y condiciones, cómo responder las dudas
                 más comunes de sus clientes y lo que <strong>no</strong> debe afirmar
                 (por ejemplo, un resultado garantizado o un precio que se da solo en
                 consulta). No cambia cómo se comporta el asistente ni sus reglas, y no
                 puede referirse a otros negocios.
-              </p>
-              <p className="ayuda">
+                <br /><br />
                 <strong>Lo que escriba acá se revisa automáticamente antes de que el
                 asistente lo use.</strong> Si algo no corresponde, le decimos qué, y el
                 asistente sigue con la versión anterior mientras tanto.
-              </p>
+              </>, <span className="text-muted">{propuesto.length} de {TOPE_INSTRUCCIONES} caracteres</span>,
+              'instrucciones-ayuda')}
 
               {sinGuardar && (
                 <p className="ayuda aviso-datos" role="status">
@@ -801,7 +811,31 @@ export function Configuracion() {
             pie de la página, chico y visible.
             ================================================================== */}
         {conVenta && ve('catalogoWeb') && (<>
-          <h3>Catálogo web</h3>
+          <div className="titulo-con-pista">
+            <h3>Catálogo web</h3>
+            <Pista de="Catálogo web">
+              <p>
+                El cliente navega, elige y confirma en la página, y{' '}
+                <strong>el pedido vuelve solo a la conversación de WhatsApp</strong>:
+                no tiene que copiar ni pegar nada, y no puede cambiar los precios en el
+                camino. Cada enlace sirve para una conversación y vence a los tres días.
+              </p>
+              <p>
+                Se publica lo que esté <strong>activo y con precio</strong> en la
+                pestaña de catálogo, con su foto. Lo que esté dado de baja no aparece,
+                y <strong>lo que quedó «a consultar» tampoco</strong>: en una página
+                con botón de comprar, un ítem sin precio genera una consulta que el
+                asistente no puede cerrar.
+              </p>
+              <p>
+                Son cinco y no un selector de color libre, por dos razones. La página
+                necesita <strong>tres</strong> tonos que combinen —el botón, el botón
+                presionado y el fondo de las categorías—, y elegirlos de a uno termina
+                casi siempre en texto que no se lee sobre su fondo. Estas cinco están
+                medidas: en todas, lo escrito se lee.
+              </p>
+            </Pista>
+          </div>
           <label className="campo-casilla">
             <input type="checkbox" checked={catalogoWeb}
                    onChange={(e) => setCatalogoWeb(e.target.checked)} />
@@ -810,20 +844,6 @@ export function Configuracion() {
               mandarle el enlace a un cliente.
             </span>
           </label>
-          <p className="ayuda">
-            El cliente navega, elige y confirma en la página, y{' '}
-            <strong>el pedido vuelve solo a la conversación de WhatsApp</strong>:
-            no tiene que copiar ni pegar nada, y no puede cambiar los precios en el
-            camino. Cada enlace sirve para una conversación y vence a los tres días.
-          </p>
-          <p className="ayuda">
-            Se publica lo que esté <strong>activo y con precio</strong> en la
-            pestaña de catálogo, con su foto. Lo que esté dado de baja no aparece,
-            y <strong>lo que quedó «a consultar» tampoco</strong>: en una página
-            con botón de comprar, un ítem sin precio genera una consulta que el
-            asistente no puede cerrar.
-          </p>
-
           <LogoDelComercio tenantId={tenantId} />
 
           <fieldset className="paletas">
@@ -848,13 +868,6 @@ export function Configuracion() {
               );
             })}
           </fieldset>
-          <p className="ayuda">
-            Son cinco y no un selector de color libre, por dos razones. La página
-            necesita <strong>tres</strong> tonos que combinen —el botón, el botón
-            presionado y el fondo de las categorías—, y elegirlos de a uno termina
-            casi siempre en texto que no se lee sobre su fondo. Estas cinco están
-            medidas: en todas, lo escrito se lee.
-          </p>
         </>)}
 
         {/* «Indicaciones para el asistente» estuvo acá hasta el 2026-09-06 y
@@ -946,6 +959,11 @@ function LogoDelComercio({ tenantId }: { tenantId: string }) {
                accept="image/png,image/jpeg,image/webp"
                onChange={(e) => void alElegir(e)} disabled={subiendo} />
       </label>
+      <Pista de="Logo del negocio">
+        Un PNG, un JPG o un WebP. Se recorta solo a 320 píxeles, así que no hace falta
+        que lo prepare: suba el que tenga. Se ve arriba de todo en la página
+        que abren sus clientes.
+      </Pista>
       {logo !== '' && (
         <div className="logo-previa">
           {/* Es la imagen que el comercio acaba de elegir y ya está recortada
@@ -957,11 +975,6 @@ function LogoDelComercio({ tenantId }: { tenantId: string }) {
           </button>
         </div>
       )}
-      <p className="ayuda">
-        Un PNG, un JPG o un WebP. Se recorta solo a 320 píxeles, así que no hace falta
-        que lo prepare: suba el que tenga. Se ve arriba de todo en la página
-        que abren sus clientes.
-      </p>
       {subiendo && <p role="status">Procesando la imagen…</p>}
       {estado && <p role="status">{estado}</p>}
     </div>

@@ -19,6 +19,7 @@ import { SelectorDeCuenta } from '../componentes/SelectorDeCuenta';
 import { BotonMiniCrm } from '../componentes/BotonMiniCrm';
 import { BotonesManual } from '../componentes/BotonesManual';
 import { EdicionMiniCrm } from '../componentes/EdicionMiniCrm';
+import { Pista } from '../componentes/Pista';
 import { cuentasDe } from '../../core/lib/cuentaActiva';
 
 /**
@@ -46,12 +47,15 @@ import { cuentasDe } from '../../core/lib/cuentaActiva';
  */
 
 /** Tarjeta. Un `<article>` con título y cuerpo; el estilo lo pone la hoja. */
-function Tarjeta({ titulo, children, pie }: {
-  titulo: string; children: React.ReactNode; pie?: React.ReactNode;
+function Tarjeta({ titulo, children, pie, pista }: {
+  titulo: string; children: React.ReactNode; pie?: React.ReactNode; pista?: React.ReactNode;
 }) {
   return (
     <article className="card elev-sm">
-      <h3 className="card-kicker">{titulo}</h3>
+      {/* La explicación FIJA de la tarjeta va detrás del «?»; lo que depende de un dato se queda a la vista. */}
+      {pista
+        ? <div className="titulo-con-pista"><h3 className="card-kicker">{titulo}</h3><Pista de={titulo}>{pista}</Pista></div>
+        : <h3 className="card-kicker">{titulo}</h3>}
       <div className="tarjeta-cuerpo">{children}</div>
       {pie && <div className="tarjeta-pie">{pie}</div>}
     </article>
@@ -415,15 +419,15 @@ export function TableroComercio({ tenantId, esAdmin }: { tenantId: string; esAdm
           <Tarjeta
             titulo="Conversaciones"
             pie={<Link to={`/negocio/${encodeURIComponent(tenantId)}/consumo`}>Ver el consumo</Link>}
+            pista={<>
+              Todos los mensajes con un mismo cliente en 24 horas.{' '}
+              <strong>Es lo que se factura</strong>, y va por mes: no cambia con
+              el período de arriba.
+            </>}
           >
             <div className="datos">
               <Dato valor={conversacionesDelMes ?? 0} rotulo="este mes" />
             </div>
-            <p className="text-muted">
-              Todos los mensajes con un mismo cliente en 24 horas.{' '}
-              <strong>Es lo que se factura</strong>, y va por mes: no cambia con
-              el período de arriba.
-            </p>
           </Tarjeta>
           <Tarjeta titulo="Mensajes del asistente">
             {/* La cifra que predice la factura de Meta: desde el 01/10/2026
@@ -440,14 +444,11 @@ export function TableroComercio({ tenantId, esAdmin }: { tenantId: string; esAdm
               asistente haciendo lo correcto cuando algo lo excede, y es lo que
               el comercio quiere mirar para saber cuánto trabajo le llega.
               Contarlo como falla enseñaba a leer el tablero al revés. */}
-          <Tarjeta titulo="Pasaron a su equipo por muchas respuestas">
+          <Tarjeta titulo="Pasaron a su equipo por muchas respuestas"
+                   pista="Clientes que llegaron al límite de respuestas del asistente en el período y quedaron para una persona de su equipo.">
             <div className="datos">
               <Dato valor={actividad?.derivaciones ?? 0} rotulo="en el período" />
             </div>
-            <p className="text-muted">
-              Clientes que llegaron al límite de respuestas del asistente en el
-              período y quedaron para una persona de su equipo.
-            </p>
           </Tarjeta>
         </div>
 
@@ -468,6 +469,7 @@ export function TableroComercio({ tenantId, esAdmin }: { tenantId: string; esAdm
     <div className="cuadricula">
       {verHoy && <Tarjeta
         titulo="Hoy"
+        pista={datos.sinHorario ? undefined : 'Fuera de horario el asistente sigue respondiendo y avisa cuándo abre.'}
         pie={<Link to={`/negocio/${encodeURIComponent(tenantId)}/conversaciones`}>Ver conversaciones</Link>}
       >
         <p className="card-title"><TextoSeguro valor={datos.nombre} maxLargo={80} /></p>
@@ -483,9 +485,6 @@ export function TableroComercio({ tenantId, esAdmin }: { tenantId: string; esAdm
           <>
             <p className={`situacion ${cerrado ? 'alerta' : 'ok'}`}>
               {cerrado ? 'Hoy cerrado' : `Hoy abierto ${datos.horarioHoy}`}
-            </p>
-            <p className="text-muted">
-              Fuera de horario el asistente sigue respondiendo y avisa cuándo abre.
             </p>
           </>
         )}

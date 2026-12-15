@@ -10,6 +10,7 @@ import { notaDelCliente, ROTULO_NOTA_CLIENTE } from './notaDelCliente';
 import { contactoDelPedido } from './contacto';
 import { useSesion } from '../../core/lib/contexto';
 import { rolEn } from '../../core/lib/sesion';
+import { Pista } from '../../central/componentes/Pista';
 import {
   estaAnulado, estaAnulando, estaConfirmando, leerErrorDeAnular, leerErrorDeConfirmar, puedeAnularse, puedeConfirmarse,
   rechazoDelPedido, TEXTO_CONFIRMAR_ANULACION, type AvisoDeRechazo, type ResultadoDeError,
@@ -279,10 +280,12 @@ export function Pedidos() {
 
   return (
     <section>
-      <h2>Pedidos</h2>
-      <p className="ayuda">
-        Lo que hay que preparar y entregar, del más nuevo al más viejo.
-      </p>
+      <div className="titulo-con-pista">
+        <h2>Pedidos</h2>
+        <Pista de="Pedidos">
+          Lo que hay que preparar y entregar, del más nuevo al más viejo.
+        </Pista>
+      </div>
 
       {/* LO QUE ESTA PANTALLA TODAVÍA NO MUESTRA, DICHO ACÁ Y NO ESCONDIDO.
           Un pedido tomado por WhatsApp con QR llega con origen «whatsapp»
