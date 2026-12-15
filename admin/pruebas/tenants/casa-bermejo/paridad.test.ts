@@ -1,0 +1,164 @@
+/**
+ * LA RED DE PARIDAD DE CASA BERMEJO (etapa E0b de su migración a la nueva arquitectura; meta cerrada en `PARIDAD.md`). Modelo: `../walisuma/paridad.test.ts`.
+ *
+ * Corre cada guion contra el flujo de ANTES (copia congelada de origin/main dc756498, 14/12/2026) y contra el de AHORA (el `casa-bermejo.json` del disco), con los mismos dobles y el mismo reloj, y compara
+ * turno a turno lo que el cliente recibe, los avisos al comercio, lo que se reporta a la ingesta, las llamadas a servidores (catálogo, `pedirAliasArs`, `cotejarAliasArs`), las escrituras del miniCRM y la ficha.
+ *
+ * Esta suite dice, en este orden: (1) la copia congelada es la que se dice (sha256 fijo); (2) los guiones corren de verdad (cada uno con mensajes salientes) y ningún texto saliente dice «acreditado»;
+ * (3) ANTES contra AHORA da 0 diferencias nuevas y 0 declaradas sin uso, y la corrida es determinista; (4) el comparador tiene DIENTES: tres mutaciones sembradas en una copia en memoria del AHORA
+ * (un texto fijo, un botón y la moneda de un monto) lo hacen fallar; (5) la tabla de diferencias declaradas solo puede achicarse.
+ */
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { Flujo } from '../../lib/flujo';
+import { PRODUCCION } from './mundo';
+import {
+  DIFERENCIAS_DECLARADAS, GUIONES, GUIONES_PENDIENTES, canonico, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
+  type DiferenciaDeclarada, type ResultadoGuion,
+} from './paridad';
+
+// ------------------------------------------------------------------------------------------------ las dos copias
+const BYTES_CONGELADOS = readFileSync(new URL('../../fixtures/casa-bermejo.main-congelado-2026-12-14.json', import.meta.url));
+/** El sha256 de `Flujos/clientes/casa-bermejo/casa-bermejo.json` en origin/main dc756498 (14/12/2026, 72 nodos, con la rama crm del miniCRM). La copia congelada NO se actualiza durante la migración. */
+const SHA256_CONGELADO = '64412b1ccd9547d5b5653bd5ba5ecc3ce46fe0ab3f493a1069bdf227a4625d60';
+const ANTES_F = JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo;
+const AHORA_F: Flujo = PRODUCCION;
+
+/** Todos los textos de un valor JSON (cadenas), a cualquier profundidad. */
+const cadenas = (v: unknown, salida: string[] = []): string[] => {
+  if (typeof v === 'string') salida.push(v);
+  else if (Array.isArray(v)) v.forEach((x) => cadenas(x, salida));
+  else if (v !== null && typeof v === 'object') Object.values(v as Record<string, unknown>).forEach((x) => cadenas(x, salida));
+  return salida;
+};
+/** Lo que el cliente y el comercio LEEN: el cuerpo completo de cada mensaje y de cada aviso enviado a Meta. */
+const salientes = (r: ResultadoGuion): string[] => r.turnos.flatMap((t) => cadenas([t.mensajes, t.avisos]));
+const NUNCA_ACREDITADO = /acreditad|verificad[oa] (el|tu|su) pago|recibimos (tu|su) pago/i;
+
+let ANTES: ResultadoGuion[];
+let AHORA: ResultadoGuion[];
+beforeAll(() => { ANTES = correrTodos(ANTES_F); AHORA = correrTodos(AHORA_F); });
+
+describe('1. la copia congelada es la que se dice', () => {
+  it('su sha256 es el de origin/main dc756498 y tiene 72 nodos', () => {
+    expect(createHash('sha256').update(BYTES_CONGELADOS).digest('hex')).toBe(SHA256_CONGELADO);
+    expect(ANTES_F.nodes).toHaveLength(72);
+  });
+  it('lleva la rama crm del miniCRM (8 nodos) y el webhook «Carrito del catálogo»', () => {
+    const nombres = ANTES_F.nodes.map((n) => n.name);
+    for (const n of ['Prospecto para la planilla', 'Buscar teléfono en planilla', 'Leer IDs de la planilla', 'Leer encabezados de la planilla', 'Decidir fila de la planilla', '¿Acción de la planilla?', 'Agregar fila', 'Actualizar fila', 'Carrito del catálogo']) expect(nombres, n).toContain(n);
+  });
+});
+
+describe('2. los guiones corren de verdad', () => {
+  it('hay guiones, con nombres únicos, y ninguno figura también como pendiente', () => {
+    expect(GUIONES.length).toBeGreaterThanOrEqual(24);
+    const nombres = GUIONES.map((g) => g.nombre);
+    expect(new Set(nombres).size).toBe(nombres.length);
+    for (const p of GUIONES_PENDIENTES) { expect(p.porque.length, p.guion).toBeGreaterThan(40); expect(nombres, p.guion).not.toContain(p.guion); }
+  });
+  it('cada guion, sobre el ANTES, saca al menos un mensaje al cliente y ningún turno cae por un fallo ajeno al guion', () => {
+    for (const g of ANTES) {
+      expect(g.turnos.reduce((n, t) => n + t.mensajes.length, 0), g.guion).toBeGreaterThan(0);
+      const fallos = g.turnos.filter((t) => t.fallo !== null).map((t) => JSON.stringify(t.fallo));
+      // el único fallo esperado es el de «la red cae en el envío» (el cliente no recibe respuesta y el turno lo dice)
+      if (g.guion !== 'fallas-del-modelo') expect(fallos, g.guion).toEqual([]);
+      else expect(fallos).toHaveLength(1);
+    }
+  });
+  it('cada guion con planilla escribe en el miniCRM y los demás no', () => {
+    const crm = ANTES.find((g) => g.guion === 'miniCRM')!;
+    expect(crm.turnos.reduce((n, t) => n + t.crm.length, 0)).toBeGreaterThanOrEqual(6);
+    const nodos = new Set(crm.turnos.flatMap((t) => t.crm.map((e) => e['nodo'])));
+    expect([...nodos].sort()).toEqual(['Actualizar fila', 'Agregar fila']);
+    for (const g of ANTES.filter((x) => x.guion !== 'miniCRM')) expect(g.turnos.flatMap((t) => t.crm), g.guion).toEqual([]);
+  });
+  it('los guiones tocan los planes que anuncian (cobertura medida sobre el ANTES)', () => {
+    const planes = new Set(ANTES.flatMap((g) => g.planes));
+    for (const p of ['qr', 'qr_pendiente', 'comprobante', 'comprobante_pedir', 'derivar', 'pedido_sin_cobro', 'alias_texto', 'alias_cerrado', 'catalogo', 'ubicacion_tienda', 'grupo', 'baja', 'identidad', 'audio_fijo', 'imagen_otra', 'cortes', 'suspendido', 'uso_extendido', 'bloqueado', 'modelo']) expect(planes, p).toContain(p);
+  });
+  it('los guiones llaman a los servidores que la huella dice: eventos de la ingesta, pedirAliasArs, cotejarAliasArs y el catálogo', () => {
+    const urls = ANTES.flatMap((g) => g.turnos.flatMap((t) => t.llamadas.map((l) => String(l['url']))));
+    for (const fin of ['/pedirAliasArs', '/cotejarAliasArs']) expect(urls.some((u) => u.endsWith(fin)), fin).toBe(true);
+    expect(ANTES.flatMap((g) => g.turnos.flatMap((t) => t.llamadas.map((l) => l['nodo'])))).toEqual(expect.arrayContaining(['Traer catálogo', 'Avisar al servidor', 'Cotejar en el servidor', 'Reportar mensaje (entrante)']));
+  });
+  it('NEGADO: ningún texto que reciben el cliente o el comercio dice «acreditado», «verificado el pago» ni «recibimos tu pago» (en ningún guion, ni ANTES ni AHORA)', () => {
+    for (const lado of [ANTES, AHORA]) for (const g of lado) for (const x of salientes(g)) expect(x, g.guion).not.toMatch(NUNCA_ACREDITADO);
+  });
+  it('el comprobante que no coincide nombra TODAS las diferencias (cuenta, monto y fecha), sin pedir otro comprobante', () => {
+    const g = AHORA.find((x) => x.guion === 'venta-bo-comprobantes')!;
+    const textos = g.turnos.flatMap((t) => t.mensajes.map((m) => JSON.stringify(m['payload'])));
+    const tres = textos.find((x) => x.includes('Veo estas diferencias con tu pedido'))!;
+    expect(tres).toBeTruthy();
+    expect(tres.indexOf('la cuenta de destino no es la del QR')).toBeGreaterThanOrEqual(0);
+    expect(tres.indexOf('el comprobante dice 50 Bs')).toBeGreaterThan(tres.indexOf('la cuenta de destino no es la del QR'));
+    expect(tres.indexOf('la fecha del comprobante es anterior')).toBeGreaterThan(tres.indexOf('el comprobante dice 50 Bs'));
+    expect(tres).not.toMatch(/otro comprobante|env[ií]ame/i);
+  });
+});
+
+describe('3. ANTES contra AHORA: 0 diferencias nuevas', () => {
+  it('con todos los guiones, el flujo del disco da 0 diferencias nuevas y 0 declaradas sin uso', () => {
+    const c = compararConDetalle(ANTES, AHORA, DIFERENCIAS_DECLARADAS);
+    expect(c.nuevas.map(describirDiferencia), 'diferencias nuevas').toEqual([]);
+    expect(c.sinUso, 'declaradas que ya no ocurren').toEqual([]);
+  });
+  it('la corrida es determinista: el ANTES contra sí mismo, corrido de nuevo, da 0 diferencias', () => {
+    const otra = correrTodos(ANTES_F);
+    expect(compararConDetalle(ANTES, otra, []).nuevas.map(describirDiferencia)).toEqual([]);
+    expect(JSON.stringify(canonico(ANTES.map((g) => g.turnos)))).toBe(JSON.stringify(canonico(otra.map((g) => g.turnos))));
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ dientes
+/** Una copia en memoria del AHORA con UNA sustitución de texto en su JSON; falla si la sustitución no encuentra nada (una mutación que no muta no prueba nada). */
+function mutar(buscado: string, cambio: string): Flujo {
+  const texto = JSON.stringify(AHORA_F);
+  expect(texto.split(buscado).length - 1, `la mutación «${buscado.slice(0, 40)}» tiene dónde caer`).toBeGreaterThan(0);
+  return JSON.parse(texto.split(buscado).join(cambio)) as Flujo;
+}
+const guionesDe = (...nombres: string[]) => GUIONES.filter((g) => nombres.includes(g.nombre));
+const diferenciasDe = (mutado: Flujo, ...nombres: string[]) => {
+  const gs = guionesDe(...nombres);
+  return compararConDetalle(ANTES.filter((a) => nombres.includes(a.guion)), gs.map((g) => correrGuion(mutado, g)), []).nuevas;
+};
+
+describe('4. el comparador tiene dientes (cada mutación sembrada en el AHORA lo hace fallar)', () => {
+  it('cambiar un texto fijo saliente («Ya tienes un QR abierto por…») se detecta, en el turno y el campo del mensaje', () => {
+    const d = diferenciasDe(mutar('Ya tienes un QR abierto por', 'Ya tienes un QR vigente por'), 'entrega-recojo-y-confirmo');
+    expect(d.length).toBeGreaterThan(0);
+    expect(d.some((x) => x.campo.startsWith('mensajes[0]'))).toBe(true);
+  });
+  it('quitar el botón «Corregir datos» del resumen se detecta', () => {
+    const d = diferenciasDe(mutar(', { id: BM_ID_CORREGIR, title: BM_TITULO_CORREGIR }]), reportado', ']), reportado'), 'venta-bo-valido');
+    expect(d.length).toBeGreaterThan(0);
+    expect(d.some((x) => x.campo.includes('buttons'))).toBe(true);
+  });
+  it('cambiar la moneda de los montos («Bs» por «BOB») se detecta en el aviso al comercio', () => {
+    const d = diferenciasDe(mutar("'ARS ' : 'Bs '", "'ARS ' : 'BOB '"), 'venta-bo-valido');
+    expect(d.length).toBeGreaterThan(0);
+    expect(d.some((x) => x.campo.startsWith('avisos[0]'))).toBe(true);
+  });
+  it('y la misma mutación SÍ se descuenta si se declara (la declaración exige el porqué y quién la autorizó), pero no las demás', () => {
+    const mutado = mutar('Ya tienes un QR abierto por', 'Ya tienes un QR vigente por');
+    const g = guionesDe('entrega-recojo-y-confirmo');
+    const sin = compararConDetalle(ANTES.filter((a) => a.guion === 'entrega-recojo-y-confirmo'), g.map((x) => correrGuion(mutado, x)), []);
+    const declarada: DiferenciaDeclarada[] = sin.nuevas.map((d) => ({ guion: d.guion, turno: d.turno, campo: d.campo, porque: 'prueba de la tabla', autorizadoPor: 'la prueba' }));
+    const con = compararConDetalle(ANTES.filter((a) => a.guion === 'entrega-recojo-y-confirmo'), g.map((x) => correrGuion(mutado, x)), declarada);
+    expect(con.nuevas).toEqual([]);
+    expect(con.sinUso).toEqual([]);
+    expect(compararConDetalle(ANTES.filter((a) => a.guion === 'entrega-recojo-y-confirmo'), g.map((x) => correrGuion(mutado, x)), [{ ...declarada[0]!, guion: 'otro-guion' }]).nuevas.length).toBeGreaterThan(0);
+  });
+});
+
+describe('5. la tabla de diferencias declaradas solo puede achicarse', () => {
+  it('hoy está vacía, y cada fila futura exige guion, turno, campo, porqué y quién la autorizó', () => {
+    expect(DIFERENCIAS_DECLARADAS).toEqual([]);
+    for (const d of DIFERENCIAS_DECLARADAS) { expect(d.porque.length).toBeGreaterThan(20); expect(d.autorizadoPor.length).toBeGreaterThan(3); expect(GUIONES.map((g) => g.nombre)).toContain(d.guion); }
+  });
+  it('NEGADO: una declarada que NO ocurre se delata como «sin uso» (la tabla no puede acumular filas muertas)', () => {
+    const c = compararConDetalle(ANTES, AHORA, [{ guion: 'venta-bo-valido', turno: 1, campo: 'mensajes[0].payload.text.body', porque: 'prueba de una fila muerta de la tabla', autorizadoPor: 'la prueba' }]);
+    expect(c.sinUso).toHaveLength(1);
+  });
+});
