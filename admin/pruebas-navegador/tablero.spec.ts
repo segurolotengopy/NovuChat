@@ -9,7 +9,7 @@ import prepararDatos from './preparar-datos';
 test.describe.configure({ timeout: 90_000 });
 
 /** Las tarjetas que solo ve el administrador (títulos h3 de `Tablero.tsx`). */
-const TARJETAS_DEL_ADMINISTRADOR = ['Conversaciones', 'Mensajes del asistente', 'Derivaciones a operador', 'Cuenta'];
+const TARJETAS_DEL_ADMINISTRADOR = ['Conversaciones', 'Mensajes del asistente', 'Pasaron a su equipo por muchas respuestas', 'Cuenta'];
 const tarjeta = (page: Page, titulo: string) => page.getByRole('heading', { level: 3, name: titulo, exact: true });
 
 const TODOS_LOS_DIAS = Object.fromEntries(['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom'].map((d) => [d, '10:00-20:00']));
@@ -22,7 +22,7 @@ test.describe('Tablero', () => {
     await expect(page.getByRole('heading', { name: 'Su negocio' })).toBeVisible();
     await expect(page.getByText('CONVERSACIONES', { exact: false }).first()).toBeVisible();
     await expect(page.getByText('MENSAJES DEL ASISTENTE')).toBeVisible();
-    await expect(page.getByText('DERIVACIONES A OPERADOR')).toBeVisible();
+    await expect(page.getByText('PASARON A SU EQUIPO POR MUCHAS RESPUESTAS')).toBeVisible();
     await expect(page.getByText('LO QUE EL ASISTENTE SABE OFRECER')).toBeVisible();
     await expect(page.getByText('Al día')).toBeVisible();
     // Positiva de los localizadores que el operador NO debe cumplir (TAB-02): el administrador sí los ve.
