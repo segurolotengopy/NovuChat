@@ -77,8 +77,8 @@ trap 'unset clave N8N_API_KEY' EXIT
 # descriptor (--data-binary @<(…)) que arma quien llama. Imprime el cuerpo de la respuesta y, al final, el código HTTP.
 n8n() {
   local metodo="$1" ruta="$2"; shift 2
-  curl -q -sS --max-time 30 --max-redirs 0 --proto '=https,http' --noproxy '*' -X "$metodo" -w '\n%{http_code}' \
-    -H @- "$@" "$N8N_URL/api/v1$ruta" <<<"X-N8N-API-KEY: $N8N_API_KEY" 2> >(limpiar >&2) || printf '\n0'
+  ( umask 077; curl -q -sS --max-time 30 --max-redirs 0 --proto '=https,http' --noproxy '*' -X "$metodo" -w '\n%{http_code}' \
+    -H @- "$@" "$N8N_URL/api/v1$ruta" <<<"X-N8N-API-KEY: $N8N_API_KEY" 2> >(limpiar >&2) ) || printf '\n0'
 }
 
 # Lista de credenciales: devuelve 0 con los nombres en LISTA; 4 si la ruta no existe; 1 si falla.
