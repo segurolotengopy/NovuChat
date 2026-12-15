@@ -17,10 +17,12 @@
 function qaPideVaciar(n, nombresDelPedido, qrAbierto) {
   var t = String(n === undefined || n === null ? '' : n);
   var nombres = Array.isArray(nombresDelPedido) ? nombresDelPedido : [];
+  if (qaPagoYAnula(t)) return '';   // con señales de un pago, nada se vacía por código: lo ve una persona
   // Forzar es vaciar sin esperar al modelo: ante una negación («no anules mi pedido»), una pregunta de si se puede o un cambio de variante («ya no la quiero en rojo»), NO se fuerza y decide la regla de siempre.
   var duda = /\b(?:no|sin) (?:me |lo |la |se )?anul|\b(?:puedo|podria|se puede|como|hasta cuando)\b.*\banul/.test(t);
-  var cambia = /\bquiero (?:en|de|del|con|asi|para|a|al|tan|sino|pero|solo)\b|\bquiero\b.*\bquiero\b|\b(?:mejor|cambi\w*|otro|otra|otros|otras|dame|deme)\b/.test(t);
-  if (!duda && (/\banul\w* (?:el|mi) pedido\b/.test(t) || (!cambia && /\bya no quiero (?:el|mi) pedido\b/.test(t)))) return 'forzar';
+  var cambia = /\bquiero (?:en|de|del|con|asi|para|a|al|tan|sino|pero|solo)\b|\bquiero\b.*\bquiero\b|\b(?:mejor|prefiero|cambi\w*|otro|otra|otros|otras|dame|deme|haz\w*|hag\w*|arma\w*|agrega\w*|pon\w*|deja\w*|solo|tienen|tiene|hay|venden)\b|\d/.test(t)
+    || (nombres.length > 1 && nombres.some(function (nom) { return String(nom || '').split(' ').some(function (w) { return w.length >= 4 && t.split(' ').some(function (x) { return x === w || x === w + 's' || x === w + 'es' || x + 's' === w || x + 'es' === w; }); }); }));   // con varias piezas y una nombrada («el llavero ya no lo quiero»), se quita esa y no el pedido entero
+  if (!duda && !cambia && (/\banul\w* (?:el|mi) pedido\b/.test(t) || /\bya no quiero (?:el|mi) pedido\b/.test(t))) return 'forzar';
   if (qrAbierto === true && !cambia && (/\bya no (?:lo|la|los|las) quiero\b/.test(t) || /\bno (?:lo|la|los|las) quiero (?:ya|mas)\b/.test(t))) return 'forzar';
   var piezaDelCarrito = nombres.some(function (nom) {
     return String(nom || '').split(' ').some(function (w) { return w.length >= 4 && new RegExp('\\b' + w + '\\b').test(t); });
@@ -48,13 +50,14 @@ function qaTextoReemplazo(nombres, usted) {
 function qaHablaDelPago(n) {
   return /\b(?:pag\w*|qr|comprobante\w*|transfer\w*|deposit\w*|cancel\w*|abon\w*)\b/.test(String(n === undefined || n === null ? '' : n));
 }
-// El cliente dice que YA PAGÓ y pide anular o que le devuelvan: hay dinero de por medio y lo ve una persona. El pedido y el QR no se tocan.
-// «Cancelé» solo no cuenta como pago (puede ser anular); «aún no pagué» tampoco. Recibe el texto normalizado (minúsculas, sin tildes).
+// El cliente da señales de que YA PAGÓ y pide anular o que le devuelvan: hay dinero de por medio y lo ve una persona. El pedido y el QR no se tocan.
+// Ante la duda, persona: en Bolivia «ya cancelé» es «ya pagué». Solo «aún no pagué» y parecidas quedan fuera. Recibe el texto normalizado (minúsculas, sin tildes: «pagó» llega como «pago»).
 function qaPagoYAnula(n) {
   var t = String(n === undefined || n === null ? '' : n);
-  var devolver = /\b(?:devuelv\w*|devolver\w*|devolucion|reembols\w*|reintegr\w*)\b.*\b(?:dinero|plata|pago|deposito|transferencia|monto)\b|\breembolso\b/.test(t);
-  if (devolver) return true;
-  if (/\b(?:no|sin|tampoco) (?:he |lo |la |les |te |le )?(?:pag(?:ue|ado|ar)|transferi\w*|deposit(?:e|ado|ar))\b/.test(t)) return false;
-  var pago = /\b(?:pague|transferi|deposite|he pagado|he transferido|he depositado|esta pagado|hice (?:el|la|un|una|mi) (?:pago|deposito|transferencia|qr))\b/.test(t);
-  return pago && /\banul\w*\b|\bcancel(?:a|en|ar|alo|ala|enlo|enla|arlo|arla)\b|\bya no (?:lo |la |los |las )?quiero\b|\bno (?:lo|la|los|las) quiero\b|\bme arrepenti\b/.test(t);
+  if (/\b(?:devuelv\w*|devolver\w*|devolucion|reintegr\w*)\b.*\b(?:dinero|plata|pago|deposito|transferencia|monto)\b|\breembols\w*\b/.test(t)) return true;
+  var sinNegados = t.replace(/\b(?:no|sin|tampoco|nunca) (?:he |hemos |lo |la |les |te |le )*(?:pag\w*|transf\w*|deposit\w*|cancel\w*|abon\w*)(?: (?:nada|aun|todavia))?\b/g, ' ');
+  var pago = /\b(?:pague|pagamos|pagado|pagaron|transferi|transferimos|transferido|transfirio|transfirieron|deposite|depositamos|depositado|depositaron|cancele|cancelamos|cancelado|cancelaron|abone|abonamos|abonado|comprobante|captura)\b/.test(sinNegados)
+    || /\bya (?:\w+ )?(?:pago|deposito|cancelo|abono)\b/.test(sinNegados)
+    || /\b(?:hice|hicimos|hizo|realice|realizamos|realizo|mande|mandamos|mando|envie|enviamos|envio|efectue|efectuo) (?:\w+ )?(?:el |la |un |una |mi |su )?(?:pago|deposito|transferencia|qr|abono)\b/.test(sinNegados);
+  return pago && /\banul\w*\b|\bcancel(?:a|en|ar|alo|ala|enlo|enla|arlo|arla)\b|\bya no (?:lo |la |los |las )?quiero\b|\bya no (?:lo |la |los |las )?queremos\b|\bno (?:lo|la|los|las) quiero\b|\bme arrepenti\b|\b(?:quit|borr|elimin|vaci)\w* (?:todo|el pedido|mi pedido)\b/.test(t);
 }

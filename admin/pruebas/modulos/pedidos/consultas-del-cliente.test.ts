@@ -13,6 +13,7 @@ type Qd = {
   qdTexto: (clave: string, base: unknown) => string;
   qdTextoSeguimiento: (lineas: unknown) => string;
   qdMotivoAviso: (clave: string) => string;
+  qdTraeCompra: (n: string, nombraPieza: boolean) => boolean;
   vcNorm: (t: string) => string;
 };
 const qd = cargarFuente<Qd>(
@@ -22,7 +23,7 @@ const qd = cargarFuente<Qd>(
     'Flujos/src/core/conversacion/respuesta-coherente.js',
     'Flujos/src/modulos/pedidos/consultas-del-cliente.js',
   ],
-  ['qdPideDescuento', 'qdEsPregunta', 'qdConsulta', 'qdTexto', 'qdTextoSeguimiento', 'qdMotivoAviso', 'vcNorm'],
+  ['qdPideDescuento', 'qdEsPregunta', 'qdConsulta', 'qdTexto', 'qdTextoSeguimiento', 'qdMotivoAviso', 'qdTraeCompra', 'vcNorm'],
 );
 const c = (t: string, hay = false) => qd.qdConsulta(qd.vcNorm(t), t, hay);
 
@@ -127,5 +128,20 @@ describe('qdConsulta: confianza y plazo (revisión del 15/12/2026)', () => {
   });
   it('negada: preguntar el plazo no es confianza', () => {
     for (const f of ['¿cuándo me llega?', '¿me llega hoy?', '¿en cuántos días me llega?', '¿a qué hora me llega el parlante?']) expect(c(f), f).not.toBe('confianza');
+  });
+});
+
+describe('compuerta del 15/12/2026: fotos y compras en el mismo mensaje', () => {
+  it('negada: pedir una foto, el catálogo o la lista no es envío ni confianza', () => {
+    for (const f of ['¿me pueden enviar fotos de la billetera?', '¿me llega la foto?', '¿me pueden enviar el catálogo?', '¿me va a llegar la lista?']) expect(c(f), f).toBe('');
+  });
+  it('«¿pueden enviar a Tarija?» sigue siendo envío', () => expect(c('¿pueden enviar a Tarija?')).toBe('envios'));
+  it('qdTraeCompra reconoce la compra y el precio de una pieza; negada: «quiero saber si…»', () => {
+    const t = (f: string, p = false): boolean => qd.qdTraeCompra(qd.vcNorm(f), p);
+    expect(t('quiero una billetera, ¿hacen envíos a Tarija?')).toBe(true);
+    expect(t('¿Tienen garantía las billeteras? quiero 2')).toBe(true);
+    expect(t('¿cuánto cuesta la billetera y hacen envíos?', true)).toBe(true);
+    for (const f of ['quiero saber si hacen envíos', '¿puedo comprar con confianza?', '¿hacen envíos a Tarija?', '¿tienen garantía?']) expect(t(f, true), f).toBe(false);
+    expect(t('¿cuánto cuesta el envío?', true)).toBe(false);
   });
 });

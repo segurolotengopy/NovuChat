@@ -24,8 +24,8 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 15/12/2026: actualizadas por el reclamo del bucle del nombre (el nombre pedido que devuelve el modelo vale con mayúsculas mezcladas).
   // 15/12/2026: re-fijadas por la etapa E2 de la migración de Casa Bermejo, al traer main con ese reclamo (los datos del comercio pasan del código a `config-base.json`; la equivalencia de comportamiento la prueba la red de paridad).
   // 15/12/2026: re-fijadas por los reclamos de la auditoría de venta (piezas comunes `qa`, `du`, `mc`, `qd` y `tm`; diferencias declaradas en la paridad §5).
-  'casa-bermejo.json': 'c4c62c9f-6890c0e2-3cad50a8-f688a902-424344ad-3452ebe8-d1932f1f-51aef04d'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '144e44f6-a55a2463-4127ee6e-efaad173-69651334-9189c14a-b6fb10a0-fbad56cb'.replace(/-/g, ''),
+  'casa-bermejo.json': '119516b1-5c13e7de-85199273-3e447256-1aa1fd04-4435797a-598c7b05-b84cd7e0'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '07d7c1de-61d2e893-c834155f-f3221446-0ea9a76a-e6350400-61f1c192-d2ace6ba'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

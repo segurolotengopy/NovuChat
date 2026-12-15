@@ -139,3 +139,20 @@ describe('qaPagoYAnula: ya pagó y pide anular o que le devuelvan', () => {
     expect(qa.qaPagoYAnula(undefined as unknown as string)).toBe(false);
   });
 });
+
+describe('compuerta y seguridad del 15/12/2026', () => {
+  const DOS = ['billetera de cuero', 'llavero de llama'];
+  it('negada: nombrar UNA pieza de varias, o pedir otra cosa, no vacía el pedido entero a la fuerza', () => {
+    for (const f of ['el llavero ya no lo quiero', 'los llaveros ya no los quiero', 'anula el pedido del llavero solo quiero la billetera', 'anula mi pedido y hazme uno con 2 billeteras', 'ya no lo quiero prefiero el parlante']) expect(qa.qaPideVaciar(f, DOS, true), f).not.toBe('forzar');
+    expect(qa.qaPideVaciar('el llavero ya no lo quiero', ['llavero de llama'], true)).toBe('forzar');
+  });
+  it('con señales de un pago, anular lo ve una persona y nada se vacía por código', () => {
+    for (const f of ['ya cancele anula mi pedido', 'ya pagamos anulen el pedido', 'ya realice el pago anula mi pedido', 'ya te mande el comprobante anula mi pedido', 'mi esposo ya pago anula mi pedido', 'ya esta pagado ya no lo quiero', 'ya pague quita todo']) {
+      expect(qa.qaPagoYAnula(f), f).toBe(true);
+      expect(qa.qaPideVaciar(f, DOS, true), f).toBe('');
+    }
+  });
+  it('negada: sin pago de por medio', () => {
+    for (const f of ['todavia no pague anula mi pedido', 'no he pagado nada anula el pedido', 'como pago ya no quiero el llavero', 'cancele mi pedido', 'cancelo con qr', 'anula mi pedido']) expect(qa.qaPagoYAnula(f), f).toBe(false);
+  });
+});

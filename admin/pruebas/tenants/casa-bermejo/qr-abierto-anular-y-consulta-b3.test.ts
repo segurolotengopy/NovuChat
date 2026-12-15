@@ -152,3 +152,28 @@ describe('B3 (revisión del 15/12/2026): quien dice que YA PAGÓ y pide anular p
     });
   }
 });
+
+describe('seguridad del 15/12/2026: otras formas de decir que ya pagó', () => {
+  for (const frase of ['ya cancelé, anula mi pedido', 'ya pagamos, anulen el pedido', 'ya realicé el pago, anula mi pedido', 'ya te mandé el comprobante, anula mi pedido', 'mi esposo ya pagó, anula mi pedido']) {
+    it(`«${frase}»: un aviso, pedido y QR intactos`, () => {
+      const m = conQr(repite());
+      const antes = J(ficha(m)['carrito']);
+      const t = hablar(m, ANA, mTexto(frase));
+      expect(t.avisos).toHaveLength(1);
+      expect(eventos(t)).not.toContain('cobro_cancelado');
+      expect(J(ficha(m)['carrito'])).toBe(antes);
+      expect(ficha(m)['qrHastaMs']).toBeGreaterThan(0);
+      expect(todo(t)).not.toMatch(SIN_PAGO);
+    });
+  }
+  it('con DOS piezas y el QR abierto, «el llavero ya no lo quiero» quita solo el llavero', () => {
+    const DOS = [...BILLETERA, { id: 'llavero-llama', cantidad: 1 }];
+    let qr = false;
+    const m = crear({ modeloDice: (() => modelo('Listo.', { lineas: qr ? BILLETERA : DOS })) as unknown as Opciones['modeloDice'] });
+    m.sd['casabermejo'] = { [ANA]: { ultimoMs: m.ahora() - 1000, ultimoMensajeMs: m.ahora() - 1000, saludado: true, carrito: DOS.map((l) => ({ ...l })), entrega: { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' }, qrHastaMs: m.ahora() + 3600000, qrCarrito: DOS.map((l) => ({ ...l })) } };
+    m.dobles['Traer configuración'] = () => panelConQr(486);
+    qr = true;
+    hablar(m, ANA, mTexto('el llavero ya no lo quiero'));
+    expect((ficha(m)['carrito'] as Rep[]).map((l) => l['id'])).toEqual(['billetera-cuero']);
+  });
+});

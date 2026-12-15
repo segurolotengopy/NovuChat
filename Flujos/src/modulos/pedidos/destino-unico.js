@@ -28,3 +28,16 @@ function duLugaresNombrados(texto, lugares) {
   }
   return salida;
 }
+// Los lugares nombrados en la CIUDAD del mensaje: solo lo de antes de la primera coma, punto y coma o salto de línea. La aclaración («Montero, calle Cochabamba 45») no es un destino,
+// salvo que el tramo sea SOLO el nombre de un lugar («Santa Cruz, Potosí» son dos destinos). Una primera parte con cifras o con palabras de dirección («calle Potosí», «barrio Oruro») tampoco.
+function duLugaresDeLaCiudad(texto, lugares) {
+  var partes = String(texto === undefined || texto === null ? '' : texto).split(/[,;\n]/);
+  var parte = partes[0];
+  if (/\d/.test(parte) || /\s(?:calle|av|avda|avenida|barrio|zona|plaza|esquina|mercado|terminal|edificio|urbanizacion|oficina|agencia|sucursal|flota)\s/.test(duPlano(parte))) return [];
+  var salida = duLugaresNombrados(parte, lugares);
+  for (var i = 1; i < partes.length; i++) {
+    var solo = duLugaresNombrados(partes[i], (Array.isArray(lugares) ? lugares : []).filter(function (par) { return Array.isArray(par) && duPlano(par[1]) === duPlano(partes[i]); }));
+    if (solo.length === 1 && salida.indexOf(solo[0]) === -1) salida.push(solo[0]);
+  }
+  return salida;
+}

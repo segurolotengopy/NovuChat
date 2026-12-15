@@ -69,3 +69,14 @@ describe('B19: un solo destino por envío', () => {
     expect([e['provincia'], e['ciudad'], e['direccion']]).toEqual(['Córdoba', 'Río Cuarto', 'Av. Sabattini 120']);
   });
 });
+
+describe('compuerta del 15/12/2026: una calle con nombre de departamento no es otro destino', () => {
+  for (const [id, titulo, texto, ciudad] of [['dep:sc', 'Santa Cruz', 'Montero, calle Cochabamba 45', 'Montero'], ['dep:lp', 'La Paz', 'El Alto, Av. Santa Cruz 120', 'El Alto'], ['dep:tj', 'Tarija', 'Bermejo, barrio Oruro', 'Bermejo'], ['dep:cb', 'Cochabamba', 'Quillacollo, calle La Paz esquina Potosí', 'Quillacollo'], ['dep:sc', 'Santa Cruz', 'Santa Cruz, a la flota que sale a Potosí', 'Santa Cruz']]) {
+    it(`${id} + «${texto}» se guarda`, () => {
+      const m = conDepartamento(id!, titulo!);
+      hablar(m, ANA, mTexto(texto!));
+      expect(fichaDe(m)['entrega']['departamento']).toBe(id);
+      expect(fichaDe(m)['entrega']['ciudad']).toBe(ciudad);
+    });
+  }
+});

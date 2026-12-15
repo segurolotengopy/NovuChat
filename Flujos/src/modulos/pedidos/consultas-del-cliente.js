@@ -19,10 +19,10 @@
 
 var QD_SALUDO = /^(?:(?:hola|buenas|buenos dias|buenas tardes|buenas noches|disculpa|disculpe|oye|oiga|y|pero|ah|ok) )+/;
 var QD_INICIO_PREGUNTA = /^(?:que|cual|cuales|como|donde|cuando|cuanto|cuanta|por que|por cual|hacen|realizan|tienen|tiene|puedo|pueden|se puede|es|son|dan|ofrecen|manejan|envian|mandan)\b/;
-var QD_CONFIANZA = /\b(?:es seguro|sera seguro|es confiable|son confiables|puedo confiar|confianza|me (?:va a )?llegar?|me llegara|estafa|garantia|garantias)\b/;
+var QD_CONFIANZA = /\b(?:es seguro|sera seguro|es confiable|son confiables|puedo confiar|confianza|me va a llegar|me llegara|estafa|garantia|garantias)\b/;
 var QD_RECLAMO = /\b(?:roto|rota|rotos|rotas|falla\w*|fallo|danad\w*|defectuos\w*|devol\w*|devuelv\w*|reclam\w*|compre|compramos|recibi|no funciona|no prende|no enciende)\b/;
-var QD_ENVIO = /\b(?:envio|envios|enviar|encomienda|encomiendas|flota|flotas|transportadora|transportadoras)\b|\bpor (?:que|cual) empresa\b/;
-var QD_AJENO_AL_ENVIO = /\b(?:comprobante|captura|pago|pagar|qr|datos|foto|ubicacion|direccion|nombre|carnet|ci)\b/;
+var QD_ENVIO = /\b(?:envio|envios|enviar(?:lo|la|los|las|me|melo|mela)? (?:a|al|hasta|para)|encomienda|encomiendas|flota|flotas|transportadora|transportadoras)\b|\bpor (?:que|cual) empresa\b/;
+var QD_AJENO_AL_ENVIO = /\b(?:comprobante|captura|pago|pagar|qr|datos|fotos?|imagen|imagenes|videos?|catalogo|lista|informacion|cotizacion|link|enlace|ubicacion|direccion|nombre|carnet|ci)\b/;
 var QD_LEYENDA = /\b(?:precio final|se confirman?|confirmamos)\b/;
 
 function qdPideDescuento(n) {
@@ -43,7 +43,7 @@ function qdConsulta(n, crudo, hayPedido) {
   var pregunta = qdEsPregunta(c, t);
   // «¿cuándo me llega?» pide un plazo, no confianza: el dato del comercio no lo contesta.
   var plazo = /\b(?:cuando|cuanto|hora|horas|dia|dias|hoy|manana|semana|demora|tarda)\b/.test(t);
-  if (pregunta && QD_CONFIANZA.test(t) && !QD_RECLAMO.test(t) && !/\bllego\b/.test(t) && !(plazo && /\bllega/.test(t))) return 'confianza';
+  if (pregunta && !/\b(?:fotos?|imagen|imagenes|videos?|catalogo|lista|informacion|cotizacion|link|enlace)\b/.test(t) && QD_CONFIANZA.test(t) && !QD_RECLAMO.test(t) && !/\bllego\b/.test(t) && !(plazo && /\bllega/.test(t))) return 'confianza';
   if (QD_AJENO_AL_ENVIO.test(t) || QD_LEYENDA.test(t)) return '';
   if (pvPreguntaEnvio(t)) return 'envios';
   if (pregunta && QD_ENVIO.test(t)) return 'envios';
@@ -66,4 +66,11 @@ function qdTextoSeguimiento(lineas) {
 function qdMotivoAviso(clave) {
   if (clave === 'pago_y_anula') return 'el cliente dice que ya pagó y pide anular o que le devuelvan: confírmalo con el banco y respóndele';
   return clave === 'seguimiento' ? 'el cliente pregunta por el estado de su pedido: revisa en qué está y respóndele' : '';
+}
+// ¿La consulta viene CON una compra o con el precio de una pieza («quiero una billetera, ¿hacen envíos?»)? Entonces el turno lo atiende el modelo y el dato del comercio va antepuesto: no se pierde ninguna de las dos.
+// `nombraPieza`: lo calcula el flujo contra su catálogo. «Quiero saber si…» y «¿puedo comprar con confianza?» no son una compra.
+function qdTraeCompra(n, nombraPieza) {
+  var t = String(n === undefined || n === null ? '' : n).replace(/\b(?:quiero|quisiera|necesito|queria) (?:saber|preguntar|consultar|averiguar)\b/g, ' ').replace(/\b(?:puedo|para|al|si) (?:comprar|pedir|encargar|ordenar)\b/g, ' ');
+  if (/\b(?:quiero|quisiera|necesito|busco|dame|deme|llevo|llevar|llevarme|compro|comprar|pido|pedir|encargar|reservar|agrega\w*|anade\w*|suma\w*|ponme|separa\w*)\b/.test(t)) return true;
+  return nombraPieza === true && /\b(?:precio|precios|vale|valen|stock|disponible|disponibles)\b|\bcuanto (?:cuesta|cuestan|sale|salen|esta|estan)\b(?! (?:el|un|los) envios?)/.test(t);
 }

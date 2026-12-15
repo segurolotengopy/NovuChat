@@ -72,3 +72,19 @@ describe('B13 (primer caso): lo ofrecido no se empuja al pedido ante una pregunt
     });
   }
 });
+
+describe('compuerta del 15/12/2026: la compra y la pregunta del mismo mensaje se atienden las dos', () => {
+  for (const [frase, dato] of [['quiero una billetera, ¿hacen envíos a Tarija?', /Hacemos envíos/], ['¿Hacen envíos a Tarija? quiero una billetera', /Hacemos envíos/], ['¿es seguro? quiero comprar la billetera', /Puedes comprar con tranquilidad/], ['¿Tienen garantía las billeteras? quiero 2', /Puedes comprar con tranquilidad/]] as [string, RegExp][]) {
+    it(`«${frase}»: un mensaje con el dato, y la pieza en el pedido`, () => {
+      const m = crear({ modeloDice: modeloSano((t) => ({ nombre: t })) as Opciones['modeloDice'] });
+      const t = hablar(m, ANA, mTexto(frase));
+      expect((fichaDe(m)['carrito'] as Rep[]).map((l) => l['id'])).toEqual(['billetera-cuero']);
+      expect(t.mensajes).toHaveLength(1);
+      expect(textos(t).join(' ') + JSON.stringify(t.mensajes[0]!.payload)).toMatch(dato);
+    });
+  }
+  it('«Hola, el tv de 55" cuánto cuesta»: lo atiende el modelo, no la lista genérica', () => {
+    const m = crear({ catalogo: CAT, modeloDice: modelo('Con gusto.') });
+    expect(conModelo(hablar(m, ANA, mTexto('Hola, el tv de 55" cuánto cuesta')))).toBe(true);
+  });
+});
