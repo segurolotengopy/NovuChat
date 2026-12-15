@@ -105,9 +105,10 @@ N="$(printf '%s\n' "$SALIDA" | grep -c . || true)"
 WABA="$(jq -r '.w // empty' <<<"$SALIDA" 2>/dev/null || true)"
 URL="$(jq -r '.u // empty' <<<"$SALIDA" 2>/dev/null || true)"
 unset SALIDA
-printf '%s' "$WABA" | grep -Eq '^[0-9]{6,25}$' \
+# `[[ =~ ]]` compara la cadena ENTERA: con grep, un valor de varias líneas pasaría si una cumple.
+[[ "$WABA" =~ ^[0-9]{6,25}$ ]] \
   || fallar "✗ El wabaId no tiene forma válida (6 a 25 dígitos): no se escribe nada."
-printf '%s' "$URL" | grep -Eq '^https://[^/@]+/webhook/[0-9a-f-]{36}$' \
+[[ "$URL" =~ ^https://[^/@]+/webhook/[0-9a-f-]{36}$ ]] \
   || fallar "✗ destinationUrl no tiene la forma https://<host>/webhook/<uuid>: no se escribe nada."
 RUTA="${URL##*/webhook/}"
 

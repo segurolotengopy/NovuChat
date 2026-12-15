@@ -149,6 +149,7 @@ describe('marcador-desde-receptor.sh', () => {
     const malos: Array<Record<string, unknown>> = [
       { wabaId: '12345' },
       { wabaId: 'abc123456' },
+      { wabaId: `${WABA}\nfoo` },
       { wabaId: '1'.repeat(26) },
       { destinationUrl: `http://n8n.ejemplo.test/webhook/${UUID}` },
       { destinationUrl: `https://usuario${'@'}n8n.ejemplo.test/webhook/${UUID}` },
