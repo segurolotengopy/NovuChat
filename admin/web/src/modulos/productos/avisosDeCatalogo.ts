@@ -5,7 +5,8 @@ import type { IdCampo } from '../../../../functions/src/central/campos-del-asist
  *
  * `catalogoExternoActivo` repite la decisión del servidor (`configExternaDe` en Pedidos y
  * `catalogoWeb.ts`): `config/pedidos.catalogoExterno.activo === true` con al menos una moneda
- * válida, Y el módulo de catálogo web encendido. Sin las dos cosas, no hay tienda externa.
+ * válida, Y el catálogo web en uso (`conCatalogoWeb` = el módulo y la bandera
+ * `config/negocio.catalogoWebActivo`). Sin todo eso, no hay tienda externa.
  */
 export function catalogoExternoActivo(configPedidos: unknown, conCatalogoWeb: boolean): boolean {
   if (!conCatalogoWeb) return false;

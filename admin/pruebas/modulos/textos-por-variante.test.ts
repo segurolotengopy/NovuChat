@@ -52,6 +52,11 @@ describe('Catálogo: avisos y duración', () => {
     expect(catalogoExternoActivo(null, true)).toBe(false);
     expect(catalogoExternoActivo('x', true)).toBe(false);
   });
+  it('Catálogo exige el módulo y la bandera del comercio, como el servidor', () => {
+    const c = leer('modulos/productos/Catalogo.tsx');
+    expect(c).toContain('catalogoExternoActivo(configPedidos, conVenta && webEncendido)');
+    expect(c).toContain("setWebEncendido(d.get('catalogoWebActivo') === true)");
+  });
   it('aviso «no ofrece desde esta lista» con una variante que no lee catálogo; no con una que sí', () => {
     expect(avisosDeCatalogo(camposVisibles(['agenda-minima']), false, true).sinUso).toBe(true);
     expect(avisosDeCatalogo(camposVisibles(['venta-minima']), false, false).sinUso).toBe(false);

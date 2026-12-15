@@ -416,12 +416,20 @@ export function Catalogo() {
   const { visibles: camposAsistente } = useCamposDelAsistente(tenantId);
   /** `config/pedidos` (lo escribe el servidor; los miembros lo leen). Si falla la lectura, no hay tienda externa. */
   const [configPedidos, setConfigPedidos] = useState<unknown>(null);
+  // El servidor exige además la bandera del comercio (`config/negocio.catalogoWebActivo`).
+  const [webEncendido, setWebEncendido] = useState(false);
+  useEffect(() => {
+    setWebEncendido(false);
+    if (!tenantId || !conVenta) return;
+    return onSnapshot(doc(db, 'tenants', tenantId, 'config', 'negocio'),
+      (d) => setWebEncendido(d.get('catalogoWebActivo') === true), () => setWebEncendido(false));
+  }, [tenantId, conVenta]);
   useEffect(() => {
     if (!tenantId) return;
     return onSnapshot(doc(db, 'tenants', tenantId, 'config', 'pedidos'),
       (d) => setConfigPedidos(d.data() ?? null), () => setConfigPedidos(null));
   }, [tenantId]);
-  const avisos = avisosDeCatalogo(camposAsistente, catalogoExternoActivo(configPedidos, conVenta), conAgenda);
+  const avisos = avisosDeCatalogo(camposAsistente, catalogoExternoActivo(configPedidos, conVenta && webEncendido), conAgenda);
   // La duración de un servicio no la lee ningún asistente: solo la ve el propietario. Oculta, NO se escribe al guardar
   // y la ya cargada queda intacta (`updateDoc` / alta sin el campo; la regla pone 30 por defecto).
   const conDuracion = avisos.duracion;
