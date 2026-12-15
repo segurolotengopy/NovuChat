@@ -34,6 +34,8 @@ const cadenas = (v: unknown, salida: string[] = []): string[] => {
 };
 /** Lo que el cliente y el comercio LEEN: el cuerpo completo de cada mensaje y de cada aviso enviado a Meta. */
 const salientes = (r: ResultadoGuion): string[] => r.turnos.flatMap((t) => cadenas([t.mensajes, t.avisos]));
+/** Las claves de `datosDelTenant` del manifiesto de Casa Bermejo (E2): las únicas asignaciones nuevas admitidas en «Config base». */
+const DATOS_DEL_TENANT = ['promptVoz', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad'];
 const NUNCA_ACREDITADO = /acreditad|verificad[oa] (el|tu|su) pago|recibimos (tu|su) pago/i;
 
 let ANTES: ResultadoGuion[];
@@ -45,7 +47,8 @@ describe('1. la copia congelada es la que se dice', () => {
     expect(createHash('sha256').update(BYTES_CONGELADOS).digest('hex')).toBe(SHA256_CONGELADO);
     expect(ANTES_F.nodes).toHaveLength(72);
   });
-  it('el `casa-bermejo.json` del DISCO es idéntico, byte a byte, a la copia congelada MIENTRAS el código de Casa Bermejo embebido no cambie; si cambia (E2 en adelante), solo difieren el código de los nodos y los datos de «Config base»', () => {
+  // Byte a byte solo mientras ni el código embebido cambie (E2 en adelante) ni haya diferencias DECLARADAS (un reclamo con botón de Andres, §5); después, la red de paridad (§3) es la que gobierna.
+  it('el `casa-bermejo.json` del DISCO es idéntico, byte a byte, a la copia congelada MIENTRAS el código de Casa Bermejo embebido no cambie; si cambia, solo difieren el código de los nodos y los datos NUEVOS de «Config base»', () => {
     const disco = readFileSync(new URL('../../../../Flujos/clientes/casa-bermejo/casa-bermejo.json', import.meta.url));
     if (disco.equals(BYTES_CONGELADOS)) {
       expect(createHash('sha256').update(disco).digest('hex')).toBe(SHA256_CONGELADO);
@@ -59,7 +62,16 @@ describe('1. la copia congelada es la que se dice', () => {
       if (n.name === 'Config base') delete p['assignments'];
       return { ...n, parameters: p };
     }) }));
-    expect(sinCodigoNiDatos(JSON.parse(disco.toString('utf8')) as Flujo)).toEqual(sinCodigoNiDatos(ANTES_F));
+    const ahoraF = JSON.parse(disco.toString('utf8')) as Flujo;
+    expect(sinCodigoNiDatos(ahoraF)).toEqual(sinCodigoNiDatos(ANTES_F));
+    // «Config base»: cada asignación de ANTES sigue con el mismo nombre, tipo y valor; las únicas nuevas son los datos del tenant (`datosDelTenant` del manifiesto).
+    const asignaciones = (f: Flujo): Record<string, unknown>[] => (((f.nodes.find((n) => n.name === 'Config base')!.parameters as Record<string, unknown>)['assignments'] as Record<string, unknown>)['assignments']) as Record<string, unknown>[];
+    const sinId = (x: Record<string, unknown>): unknown => ({ name: x['name'], type: x['type'], value: x['value'] });
+    const ahoraPorNombre = new Map(asignaciones(ahoraF).map((x) => [x['name'], x]));
+    for (const x of asignaciones(ANTES_F)) expect(sinId(ahoraPorNombre.get(x['name']) ?? {}), String(x['name'])).toEqual(sinId(x));
+    const antesNombres = new Set(asignaciones(ANTES_F).map((x) => x['name']));
+    const nuevas = asignaciones(ahoraF).map((x) => String(x['name'])).filter((n) => !antesNombres.has(n)).sort();
+    expect(nuevas).toEqual([...DATOS_DEL_TENANT].sort());
     expect(disco.equals(BYTES_CONGELADOS)).toBe(false);
   });
   it('lleva la rama crm del miniCRM (8 nodos) y el webhook «Carrito del catálogo»', () => {

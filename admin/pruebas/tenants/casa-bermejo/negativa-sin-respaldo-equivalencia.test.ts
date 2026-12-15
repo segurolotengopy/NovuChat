@@ -21,7 +21,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 14/12/2026: actualizadas por el PR de la rama del miniCRM (8 nodos del módulo `crm`, 64 → 72 y 58 → 66), que fusiona después: el JSON sin el texto nuevo de la pieza ya no es el de main, es el de main MÁS la rama.
   // 14/12/2026: actualizadas por B3 bloque 2 (textos de instrucción al modelo de core en positivo; «Preparar imagen» y la configuración común).
   // 14/12/2026: re-fijadas al traer main (B3 bloques 2 y 3) a la rama del miniCRM.
-  // 15/12/2026: re-fijadas por la etapa E2 de la migración de Casa Bermejo (los datos del comercio pasan del código a `config-base.json`: cambian el código embebido y «Config base»; la equivalencia de comportamiento la prueba la red de paridad).
+  // 15/12/2026: actualizadas por el reclamo del bucle del nombre (el nombre pedido que devuelve el modelo vale con mayúsculas mezcladas).
+  // 15/12/2026: re-fijadas por la etapa E2 de la migración de Casa Bermejo, al traer main con ese reclamo (los datos del comercio pasan del código a `config-base.json`; la equivalencia de comportamiento la prueba la red de paridad).
+  // 15/12/2026: re-fijadas por los reclamos de la auditoría de venta (piezas comunes `qa`, `du`, `mc`, `qd` y `tm`; diferencias declaradas en la paridad §5).
   'casa-bermejo.json': 'c4c62c9f-6890c0e2-3cad50a8-f688a902-424344ad-3452ebe8-d1932f1f-51aef04d'.replace(/-/g, ''),
   'casa-bermejo.prueba.json': '144e44f6-a55a2463-4127ee6e-efaad173-69651334-9189c14a-b6fb10a0-fbad56cb'.replace(/-/g, ''),
 };
