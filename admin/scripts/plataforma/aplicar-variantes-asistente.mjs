@@ -15,7 +15,7 @@
  *        --tenant <id> --proyecto <id> [--aplicar] [--confirmo-produccion <tenant>]
  *
  * QUÉ HACE.
- *   · SECO (sin `--aplicar`, el modo por omisión): lee SOLO `variantesAsistente`, `variantesAsistente` y `modulos` de
+ *   · SECO (sin `--aplicar`, el modo por omisión): lee SOLO `variantesAsistente`, `consolaOculta` y `modulos` de
  *     `tenants/{id}`, imprime los tres (valor actual) y lo que cambiaría. No escribe.
  *   · `--aplicar`: exige `--respaldo` (ruta absoluta, fuera de todo repositorio, carpeta 0700, archivo 0600, nunca
  *     se pisa), guarda el valor previo (o su AUSENCIA), y escribe SOLO `variantesAsistente` con la precondición
