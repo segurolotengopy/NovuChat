@@ -457,10 +457,10 @@ export function Cobro() {
                 onChange={(e) => setVenceEl(e.target.value)} />
               </label>
               <MensajeDelCampo campo="venceEl" />
-              <Pista de="Qué día vence el QR">
+              <p className="ayuda">
                 Lo dice la aplicación de su banco al generarlo. Antes de esa fecha,
                 cargue aquí el QR nuevo y avise a NovuChat desde «Reclamos» para activarlo.
-              </Pista>
+              </p>
             </div>
 
             <label className="field campo-casilla">

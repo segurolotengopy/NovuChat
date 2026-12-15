@@ -11,6 +11,9 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
  * - Solo texto FIJO que explica qué es algo o cómo llenarlo. Las advertencias, los estados, las cantidades y todo lo
  *   que diga si el dinero entró (CLAUDE.md, prohibición 3) se quedan a la vista: un texto escondido se puede no leer.
  *
+ * El contenido va en `<span>`: el globo es texto corrido y un `<p>` adentro sería HTML inválido. Para separar párrafos
+ * está la clase `pista-parrafo`.
+ *
  * Comportamiento: abre con clic, toque, Enter o Espacio; con puntero fino también al pasar el mouse, y no se cierra al
  * llevar el mouse al globo (puede tener enlaces). Cierra con Escape (el foco vuelve al botón), al tocar afuera y al
  * abrir otra pista. El globo ocupa el ancho de su contenedor (`.grupo` o `.titulo-con-pista`, que son `position:
@@ -23,6 +26,8 @@ export function Pista({ de, id, children }: { de: string; id?: string; children:
   const raiz = useRef<HTMLSpanElement>(null);
   const boton = useRef<HTMLButtonElement>(null);
   const cierre = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // La abrió el mouse al pasar (y no un clic): el primer clic la FIJA en vez de cerrarla, y al salir el mouse se cierra.
+  const porMouse = useRef(false);
   // Un `id` explícito se conserva en el globo: hay campos que lo nombran en `aria-describedby`.
   const idAuto = useId();
   const idGlobo = id ?? idAuto;
@@ -50,37 +55,49 @@ export function Pista({ de, id, children }: { de: string; id?: string; children:
     // es una violación de accesibilidad que la línea de base no admite.
     const alTeclear = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      e.stopPropagation();
       setAbierta(false);
-      boton.current?.focus();
+      // El foco vuelve al botón solo si estaba en la pista: si la persona ya escribe en otro campo, no se la mueve.
+      if (raiz.current?.contains(document.activeElement)) { e.stopPropagation(); boton.current?.focus(); }
+    };
+    const focoAfuera = (e: FocusEvent) => {
+      if (raiz.current && !raiz.current.contains(e.target as Node)) setAbierta(false);
     };
     window.addEventListener(EVENTO_ABRIR, otraAbrio);
     document.addEventListener('pointerdown', tocoAfuera);
     document.addEventListener('keydown', alTeclear);
+    document.addEventListener('focusin', focoAfuera);
     return () => {
       window.removeEventListener(EVENTO_ABRIR, otraAbrio);
       document.removeEventListener('pointerdown', tocoAfuera);
       document.removeEventListener('keydown', alTeclear);
+      document.removeEventListener('focusin', focoAfuera);
     };
   }, [abierta, idGlobo]);
 
   useEffect(() => cancelarCierre, []);
 
   const alPasarMouse = (e: React.PointerEvent) => {
-    if (e.pointerType === 'mouse') abrir();
+    if (e.pointerType !== 'mouse') return;
+    if (!abierta) porMouse.current = true;
+    abrir();
   };
   const alSalirMouse = (e: React.PointerEvent) => {
-    if (e.pointerType !== 'mouse') return;
+    if (e.pointerType !== 'mouse' || !porMouse.current) return;
     // Un respiro, para poder cruzar del «?» al globo sin que se cierre.
     cancelarCierre();
     cierre.current = setTimeout(() => setAbierta(false), 250);
+  };
+  const alPulsar = () => {
+    if (abierta && !porMouse.current) { setAbierta(false); return; }
+    porMouse.current = false;
+    abrir();
   };
   return (
     <span className="pista" ref={raiz}
           onPointerEnter={alPasarMouse} onPointerLeave={alSalirMouse}>
       <button type="button" ref={boton} className="pista-boton"
               aria-expanded={abierta} aria-controls={idGlobo}
-              onClick={() => (abierta ? setAbierta(false) : abrir())}>
+              onClick={alPulsar}>
         <span className="pista-signo" aria-hidden="true">?</span>
         <span className="pista-nombre">Más sobre {de}</span>
       </button>

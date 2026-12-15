@@ -84,24 +84,36 @@ describe('pistas: dónde se usan', () => {
       }
     }
   });
-});
 
-describe('pistas: el componente', () => {
-  const componente = readFileSync(join(WEB, 'central/componentes/Pista.tsx'), 'utf8');
-  it('declara aria-expanded, aria-controls y botón sin envío de formulario', () => {
-    expect(componente).toContain('aria-expanded');
-    expect(componente).toContain('aria-controls');
-    expect(componente).toContain('type="button"');
-    expect(componente).toContain('<span className="pista-nombre">Más sobre {de}</span>');
+  it('lo que avisa una consecuencia sigue a la vista, fuera de toda Pista (compuerta previa del PR 1332)', () => {
+    const avisos: [string, string][] = [
+      ['central/paginas/Configuracion.tsx', 'equivocado acá hace que un cliente se presente donde no debe'],
+      ['central/paginas/Configuracion.tsx', 'Un horario que pasa la medianoche'],
+      ['central/paginas/Configuracion.tsx', 'Lo que escriba acá se revisa automáticamente'],
+      ['central/paginas/Tablero.tsx', 'Es lo que se factura'],
+      ['modulos/productos/Catalogo.tsx', '{textoPrecioVacio('],
+      ['modulos/productos/Catalogo.tsx', 'equivocado acá es una promesa'],
+      ['modulos/productos/Catalogo.tsx', '{TEXTO_FOTO}'],
+      ['modulos/agenda/Funcionarios.tsx', 'la agenda falle'],
+      ['modulos/agenda/Funcionarios.tsx', 'Sin ninguna marcada, se entiende que atiende todo'],
+      ['modulos/captacion/Captacion.tsx', 'No incluya contraseñas ni códigos'],
+      ['modulos/captacion/Captacion.tsx', 'Si no está aprobada, el aviso no llega'],
+      ['modulos/captacion/Captacion.tsx', 'Si lo borra de allá'],
+      ['modulos/captacion/Captacion.tsx', 'Los precios van <strong>en dólares</strong>'],
+      ['modulos/cobros/Cobro.tsx', 'Antes de esa fecha, cargue aquí el QR nuevo'],
+      ['modulos/inventario/Inventario.tsx', 'Un producto sin existencias cargadas se ofrece siempre'],
+    ];
+    for (const [archivo, literal] of avisos) {
+      const texto = plano(FUENTES.find((x) => x.ruta.endsWith(archivo))!.texto);
+      const ini = texto.indexOf(literal);
+      expect(ini, `${archivo}: falta «${literal}»`).toBeGreaterThan(-1);
+      const escondido = pistas(texto).some((p) => ini >= p.ini && ini < p.fin);
+      expect(escondido, `${archivo}: «${literal}» está dentro de una Pista`).toBe(false);
+    }
   });
-  it('el globo está siempre en el DOM (role="note", hidden) para que aria-describedby lo alcance', () => {
-    expect(componente).toContain('role="note"');
-    expect(componente).toContain('hidden={!abierta}');
-  });
-  it('cierra con Escape devolviendo el foco, al tocar afuera y al abrir otra', () => {
-    expect(componente).toContain("e.key !== 'Escape'");
-    expect(componente).toContain('boton.current?.focus()');
-    expect(componente).toContain("'pointerdown'");
-    expect(componente).toContain('EVENTO_ABRIR');
+
+  it('el globo es texto corrido: ninguna Pista lleva <p>, <div> ni lista', () => {
+    const malas = FUENTES.filter((f) => pistas(f.texto).some((p) => /<(p|div|ul|ol)\b/.test(p.cuerpo))).map((f) => f.ruta);
+    expect(malas).toEqual([]);
   });
 });

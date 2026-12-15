@@ -973,9 +973,9 @@ export function Catalogo() {
                    value={nuevo.imagenUrl}
                    onChange={(e) => setNuevo({ ...nuevo, imagenUrl: e.target.value })} />
           </label>
-          <Pista de="Foto">
+          <p className="ayuda">
             {TEXTO_FOTO}
-          </Pista>
+          </p>
         </div>
         <label className="field">Área o categoría (opcional)
           <input className="input" maxLength={40} value={nuevo.area} placeholder="belleza, gastronomia, retail…"
@@ -986,15 +986,13 @@ export function Catalogo() {
             <input className="input" type="number" min={0} max={1000000} step="0.01" value={nuevo.precio}
                    onChange={(e) => setNuevo({ ...nuevo, precio: e.target.value })} />
           </label>
-          <Pista de="Precio">
-            <p>
-              {textoPrecioVacio({ conAgenda, usaLista: camposAsistente !== null && !avisos.sinUso && !avisos.tiendaEnLinea, conCatalogoWeb: conVenta })}
-            </p>
-            <p>
-              El precio es lo que el asistente le va a decir al cliente. Un precio
-              equivocado acá es una promesa que el negocio no quiso hacer.
-            </p>
-          </Pista>
+          <p className="ayuda">
+            {textoPrecioVacio({ conAgenda, usaLista: camposAsistente !== null && !avisos.sinUso && !avisos.tiendaEnLinea, conCatalogoWeb: conVenta })}
+          </p>
+          <p className="ayuda">
+            El precio es lo que el asistente le va a decir al cliente. Un precio
+            equivocado acá es una promesa que el negocio no quiso hacer.
+          </p>
         </div>
         <label className="field">Moneda
           <select className="input" value={nuevo.moneda}

@@ -127,11 +127,11 @@ function InventarioDelNegocio({ tenantId }: { tenantId: string }) {
         <h2>Inventario</h2>
         <Pista de="Inventario">
           Lleva las existencias de los productos que usted decide controlar.{' '}
-          <strong>Un producto sin existencias cargadas se ofrece siempre.</strong>{' '}
           Cuando llega a cero, el asistente deja de ofrecerlo y dice que se acabó. Los pedidos
           de su catálogo web descuentan solos; lo vendido por WhatsApp se ajusta con «Contar».
         </Pista>
       </div>
+      <p className="ayuda"><strong>Un producto sin existencias cargadas se ofrece siempre.</strong></p>
 
       {controlados.length > 0 && (
         <div className="cuadricula">

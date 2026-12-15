@@ -420,14 +420,16 @@ export function TableroComercio({ tenantId, esAdmin }: { tenantId: string; esAdm
             titulo="Conversaciones"
             pie={<Link to={`/negocio/${encodeURIComponent(tenantId)}/consumo`}>Ver el consumo</Link>}
             pista={<>
-              Todos los mensajes con un mismo cliente en 24 horas.{' '}
-              <strong>Es lo que se factura</strong>, y va por mes: no cambia con
-              el período de arriba.
+              Todos los mensajes con un mismo cliente en 24 horas.
             </>}
           >
             <div className="datos">
               <Dato valor={conversacionesDelMes ?? 0} rotulo="este mes" />
             </div>
+            <p className="text-muted">
+              <strong>Es lo que se factura</strong>, y va por mes: no cambia con
+              el período de arriba.
+            </p>
           </Tarjeta>
           <Tarjeta titulo="Mensajes del asistente">
             {/* La cifra que predice la factura de Meta: desde el 01/10/2026

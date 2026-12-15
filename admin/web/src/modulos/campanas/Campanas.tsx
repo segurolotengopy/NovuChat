@@ -140,18 +140,18 @@ export function Campanas() {
       <div className="titulo-con-pista">
         <h2>Campañas</h2>
         <Pista de="Campañas">
-      <p>
+      <span className="pista-parrafo">
         Cuando crea un anuncio de Meta que lleva a WhatsApp, elige el mensaje que le queda
         escrito a la persona. <strong>Pegue aquí ese mismo texto</strong>, con las fechas de la
         campaña. Cuando alguien llegue con ese mensaje, el asistente reconoce de qué campaña viene.
         {respuestaDirecta && ' Y le responde directo a lo que vino a buscar, sin mostrarle el menú.'}
-      </p>
-      <p>
+      </span>
+      <span className="pista-parrafo">
         No importan las mayúsculas, las tildes, los signos ni los emojis; una palabra de más o de
         menos, sí. {respuestaDirecta && 'Si el texto es igual a una opción de su menú, la persona entra directo a esa opción. '}
         Antes de aplicarla revisamos que las fechas tengan sentido y que el texto sea de lo
         que su negocio ofrece.
-      </p>
+      </span>
         </Pista>
       </div>
 
@@ -229,14 +229,14 @@ export function Campanas() {
       {(editando || limite > lista.length) && (
         <form onSubmit={(e) => void guardar(e)}>
           <h3>{editando ? 'Editar campaña' : 'Nueva campaña'}</h3>
-          <fieldset>
-            <legend>Titulares del anuncio (de 1 a {MAX_TITULARES})</legend>
-            <div className="titulo-con-pista">
+          <fieldset className="con-pista">
+            <legend>
+              Titulares del anuncio (de 1 a {MAX_TITULARES})
               <Pista de="Titulares del anuncio">
                 Son los títulos que ve la persona en Meta. El primero es el principal; los demás son
                 variantes del mismo anuncio. Sin precios: el precio se toma del producto.
               </Pista>
-            </div>
+            </legend>
             {titulares.map((t, i) => (
               <div key={i}>
                 <label>
@@ -292,15 +292,15 @@ export function Campanas() {
               aria-invalid={problema?.campo === 'texto'}
               onChange={(e) => setEdicion({ ...edicion, texto: e.target.value })} />
           </label>
-          <fieldset>
-            <legend>Ad ID de Meta (opcional, hasta {MAX_ADIDS})</legend>
-            <div className="titulo-con-pista">
+          <fieldset className="con-pista">
+            <legend>
+              Ad ID de Meta (opcional, hasta {MAX_ADIDS})
               <Pista de="Ad ID de Meta">
                 Es el número de identificación del anuncio en Meta Ads Manager. Con él reconocemos que la
                 persona vino de este anuncio aunque escriba otra cosa. Cópielo tal cual, solo números. Un
                 mismo Ad ID no puede estar en dos campañas.
               </Pista>
-            </div>
+            </legend>
             {(edicion.adIds ?? []).map((a, i) => (
               <div key={i}>
                 <label>

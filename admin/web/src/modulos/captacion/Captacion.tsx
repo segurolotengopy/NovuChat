@@ -541,9 +541,11 @@ export function Captacion() {
                       onChange={cambiar('mensajeClienteActual')} />
           </label>
           <Pista de="Mensaje para quien ya es cliente">
-            Se envía una sola vez, con un botón para hablar con una persona. No
-            incluya contraseñas ni códigos: lo lee cualquiera que diga ser cliente.
+            Se envía una sola vez, con un botón para hablar con una persona.
           </Pista>
+          <p className="ayuda">
+            No incluya contraseñas ni códigos: lo lee cualquiera que diga ser cliente.
+          </p>
           {mensajeDeEjemplo && (
             <p className="ayuda aviso-datos">
               Este es el texto de ejemplo, el que usa NovuChat con sus propios
@@ -581,9 +583,9 @@ export function Captacion() {
             <input type="text" value={datos.plantillaAviso} onChange={cambiar('plantillaAviso')} />
           </label>
           <Pista de="Plantilla del aviso interno">
-            El nombre exacto de la plantilla aprobada en Meta. Si no está aprobada,
-            el aviso no llega.
+            El nombre exacto de la plantilla aprobada en Meta.
           </Pista>
+          <p className="ayuda">Si no está aprobada, el aviso no llega.</p>
         </div>
 
         <h3>Rubros</h3>
@@ -631,14 +633,12 @@ export function Captacion() {
           )}
         </EditorLista>
 
-        <div className="titulo-con-pista">
-          <h3>Planes y cargos</h3>
-          <Pista de="Planes y cargos">
-            Los precios van <strong>en dólares</strong>. La pantalla no los convierte
-            a bolivianos: si cobra en bolivianos, el importe sale del tipo de cambio
-            del día del pago, no de un número fijo escrito acá.
-          </Pista>
-        </div>
+        <h3>Planes y cargos</h3>
+        <p className="ayuda">
+          Los precios van <strong>en dólares</strong>. La pantalla no los convierte
+          a bolivianos: si cobra en bolivianos, el importe sale del tipo de cambio
+          del día del pago, no de un número fijo escrito acá.
+        </p>
         <EditorLista<Plan>
           titulo="Planes"
           filas={datos.planes}
@@ -775,10 +775,10 @@ export function Captacion() {
           </label>
           <Pista de="Enlace público">
             Si el archivo ya está publicado —su web, un Drive con enlace público—,
-            pegue el enlace <code>https://</code>. Si lo borra de allá, el
-            asistente deja de poder mandarlo. Cuando sube un archivo, este campo
+            pegue el enlace <code>https://</code>. Cuando sube un archivo, este campo
             se llena solo.
           </Pista>
+          <p className="ayuda">Si lo borra de allá, el asistente deja de poder mandarlo.</p>
         </div>
         <div className="grupo">
           <label>

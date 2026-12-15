@@ -10,7 +10,7 @@ import { abrirConfiguracion } from './ayudas/configuracion';
  */
 test.describe.configure({ timeout: 90_000 });
 
-const NOMBRE = 'Más sobre Dirección del local';
+const NOMBRE = 'Más sobre Enlace de Google Maps (opcional)';
 
 test.describe('Pistas de la consola', () => {
   test.beforeEach(async ({ page }) => {
@@ -25,7 +25,7 @@ test.describe('Pistas de la consola', () => {
     await expect(boton).toHaveAttribute('aria-expanded', 'true');
     const globo = page.locator(`#${await boton.getAttribute('aria-controls')}`);
     await expect(globo).toBeVisible();
-    await expect(globo).toContainText('Si la deja vacía');
+    await expect(globo).toContainText('Para obtenerlo');
     await page.keyboard.press('Escape');
     await expect(globo).toBeHidden();
     await expect(boton).toBeFocused();
@@ -33,7 +33,7 @@ test.describe('Pistas de la consola', () => {
 
   test('abre con el teclado (Enter) y el campo conserva su nombre accesible', async ({ page }) => {
     // La pista no está dentro del <label>: el campo se sigue encontrando por su rótulo exacto.
-    await expect(page.getByLabel('Dirección del local')).toBeVisible();
+    await expect(page.getByLabel('Enlace de Google Maps (opcional)')).toBeVisible();
     const boton = page.getByRole('button', { name: NOMBRE });
     await boton.focus();
     await page.keyboard.press('Enter');

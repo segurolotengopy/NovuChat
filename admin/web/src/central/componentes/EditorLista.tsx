@@ -60,8 +60,8 @@ export function EditorLista<T>({
       <legend>
         {titulo}
         <span className="lista-contador">{filas.length} de {maximo}</span>
+        {pista && <Pista de={titulo}>{pista}</Pista>}
       </legend>
-      {pista && <div className="titulo-con-pista"><Pista de={titulo}>{pista}</Pista></div>}
       {ayuda}
       {filas.length > 0 && (
         <ol className="lista-filas">

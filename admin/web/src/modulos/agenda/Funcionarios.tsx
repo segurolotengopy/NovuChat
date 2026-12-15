@@ -237,12 +237,12 @@ export function Funcionarios() {
                    onChange={(e) => setNuevo({ ...nuevo, calendarioId: e.target.value.trim() })} />
           </label>
           {errorCalendario && <p role="alert" className="ayuda aviso-datos">{errorCalendario}</p>}
-          <Pista de="ID del calendario de Google">
+          <p className="ayuda">
             Péguelo tal cual desde Google Calendar, sin recortar. Un carácter de
             menos hace que la agenda falle <strong>en silencio</strong> y que el
             asistente termine inventando horarios. Si lo deja vacío, esta persona
             usa el calendario del comercio.
-          </Pista>
+          </p>
         </div>
         <div className="grupo">
           {/* CASILLAS, NO UN `select multiple`.
@@ -279,7 +279,7 @@ export function Funcionarios() {
               );
             })}
           </fieldset>
-          <Pista de="Servicios que atiende">Sin ninguna marcada, se entiende que atiende todo el catálogo.</Pista>
+          <p className="ayuda">Sin ninguna marcada, se entiende que atiende todo el catálogo.</p>
         </div>
         <button type="submit">Agregar funcionario</button>
       </form>

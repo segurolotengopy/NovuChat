@@ -520,7 +520,7 @@ export function Configuracion() {
             La consola no es el lugar donde contamos nuestros incidentes.
             Lo que sí tiene que saber el comercio es qué pasa si lo deja
             vacío, y eso queda. */}
-        {ve('direccion') && campo('direccion', 'Dirección del local',
+        {ve('direccion') && campo('direccion', 'Dirección del local', undefined, false,
           <>Si la deja vacía, su asistente no tendrá ese dato actualizado.
           Conviene escribirla completa, con la zona y las referencias — un dato
           equivocado acá hace que un cliente se presente donde no debe.</>)}
@@ -570,7 +570,7 @@ export function Configuracion() {
             <div className="titulo-con-pista">
             <h3>Horario de atención (opcional)</h3>
             <Pista de="Horario de atención">
-            <p>
+            <span className="pista-parrafo">
               El asistente usa este horario para responder «¿a qué hora atienden?».
               Marque <strong>Cerrado</strong> los días que no abre; un día que deja
               sin datos no se menciona. Si cierra al mediodía, use{' '}
@@ -580,14 +580,14 @@ export function Configuracion() {
               horarios.
               {conAgenda && <> Si en «Agenda» no cargó a nadie, las citas también
               se ofrecen dentro de este horario.</>}
-            </p>
-            <p>
+            </span>
+            </Pista>
+            </div>
+            <p className="ayuda">
               Un horario que pasa la medianoche (por ejemplo, de 18:00 a 02:00) todavía
               no se puede cargar. Por ahora, cargue el cierre a las 23:45 y aclare el
               horario real en la descripción del negocio.
             </p>
-            </Pista>
-            </div>
             <fieldset className="horario">
               <legend>Días y horas</legend>
               {DIAS_SEMANA.map(([clave, nombre]) => {
@@ -719,12 +719,13 @@ export function Configuracion() {
                 (por ejemplo, un resultado garantizado o un precio que se da solo en
                 consulta). No cambia cómo se comporta el asistente ni sus reglas, y no
                 puede referirse a otros negocios.
-                <br /><br />
+              </>, <span className="text-muted">{propuesto.length} de {TOPE_INSTRUCCIONES} caracteres</span>,
+              'instrucciones-ayuda')}
+              <p className="ayuda">
                 <strong>Lo que escriba acá se revisa automáticamente antes de que el
                 asistente lo use.</strong> Si algo no corresponde, le decimos qué, y el
                 asistente sigue con la versión anterior mientras tanto.
-              </>, <span className="text-muted">{propuesto.length} de {TOPE_INSTRUCCIONES} caracteres</span>,
-              'instrucciones-ayuda')}
+              </p>
 
               {sinGuardar && (
                 <p className="ayuda aviso-datos" role="status">
@@ -814,26 +815,19 @@ export function Configuracion() {
           <div className="titulo-con-pista">
             <h3>Catálogo web</h3>
             <Pista de="Catálogo web">
-              <p>
+              <span className="pista-parrafo">
                 El cliente navega, elige y confirma en la página, y{' '}
                 <strong>el pedido vuelve solo a la conversación de WhatsApp</strong>:
                 no tiene que copiar ni pegar nada, y no puede cambiar los precios en el
                 camino. Cada enlace sirve para una conversación y vence a los tres días.
-              </p>
-              <p>
+              </span>
+              <span className="pista-parrafo">
                 Se publica lo que esté <strong>activo y con precio</strong> en la
                 pestaña de catálogo, con su foto. Lo que esté dado de baja no aparece,
                 y <strong>lo que quedó «a consultar» tampoco</strong>: en una página
                 con botón de comprar, un ítem sin precio genera una consulta que el
                 asistente no puede cerrar.
-              </p>
-              <p>
-                Son cinco y no un selector de color libre, por dos razones. La página
-                necesita <strong>tres</strong> tonos que combinen —el botón, el botón
-                presionado y el fondo de las categorías—, y elegirlos de a uno termina
-                casi siempre en texto que no se lee sobre su fondo. Estas cinco están
-                medidas: en todas, lo escrito se lee.
-              </p>
+              </span>
             </Pista>
           </div>
           <label className="campo-casilla">
@@ -847,7 +841,16 @@ export function Configuracion() {
           <LogoDelComercio tenantId={tenantId} />
 
           <fieldset className="paletas">
-            <legend>Colores de la página</legend>
+            <legend>
+              Colores de la página
+              <Pista de="Colores de la página">
+                Son cinco y no un selector de color libre, por dos razones. La página
+                necesita <strong>tres</strong> tonos que combinen —el botón, el botón
+                presionado y el fondo de las categorías—, y elegirlos de a uno termina
+                casi siempre en texto que no se lee sobre su fondo. Estas cinco están
+                medidas: en todas, lo escrito se lee.
+              </Pista>
+            </legend>
             {(Object.keys(PALETAS) as PaletaId[]).map((id) => {
               const p = PALETAS[id];
               const elegida = (datos['paleta'] ?? PALETA_POR_DEFECTO) === id;
