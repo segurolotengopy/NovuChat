@@ -9,6 +9,10 @@ import { auth, db, funciones } from '../../core/lib/firebase';
 import { httpsCallable } from 'firebase/functions';
 import { TextoSeguro } from '../../central/componentes/TextoSeguro';
 import { capacidadesDeConsola, useModulos } from '../../central/lib/flujos';
+import { useCamposDelAsistente } from '../../central/lib/camposDelAsistente';
+import {
+  AVISO_SIN_USO, AVISO_TIENDA_EN_LINEA, TEXTO_FOTO, avisosDeCatalogo, catalogoExternoActivo, textoPrecioVacio,
+} from './avisosDeCatalogo';
 import { mensajeDeFalla, prepararFoto } from './foto';
 import { pareceInstruccion } from '../../../../functions/src/modulos/productos/frasesDeInstruccion';
 
@@ -408,6 +412,19 @@ export function Catalogo() {
   const conAgenda = capacidades.conAgenda;
   // La vista previa del sitio público es de Catálogo web (`FLUJOS_DE_RUTA.venta` lo trae).
   const conVenta = capacidades.conVistaPrevia;
+  // Lo que el asistente de este comercio usa (PR-C2). `camposAsistente` es null mientras carga: sin avisos ni campos condicionados.
+  const { visibles: camposAsistente } = useCamposDelAsistente(tenantId);
+  /** `config/pedidos` (lo escribe el servidor; los miembros lo leen). Si falla la lectura, no hay tienda externa. */
+  const [configPedidos, setConfigPedidos] = useState<unknown>(null);
+  useEffect(() => {
+    if (!tenantId) return;
+    return onSnapshot(doc(db, 'tenants', tenantId, 'config', 'pedidos'),
+      (d) => setConfigPedidos(d.data() ?? null), () => setConfigPedidos(null));
+  }, [tenantId]);
+  const avisos = avisosDeCatalogo(camposAsistente, catalogoExternoActivo(configPedidos, conVenta), conAgenda);
+  // La duración de un servicio no la lee ningún asistente: solo la ve el propietario. Oculta, NO se escribe al guardar
+  // y la ya cargada queda intacta (`updateDoc` / alta sin el campo; la regla pone 30 por defecto).
+  const conDuracion = avisos.duracion;
   const [items, setItems] = useState<Item[] | null>(null);
   const [veredictos, setVeredictos] = useState<Record<string, Veredicto>>({});
   const [terminos, setTerminos] = useState<Record<string, unknown>>({});
@@ -578,7 +595,7 @@ export function Catalogo() {
     if (!sinPrecio && (!Number.isFinite(precio) || precio < 0)) {
       setEstadoAlta('El precio tiene que ser un número de cero para arriba, o quedar vacío.'); return;
     }
-    if (conAgenda && (!Number.isInteger(duracionMin) || duracionMin <= 0 || duracionMin % 15 !== 0)) {
+    if (conDuracion && (!Number.isInteger(duracionMin) || duracionMin <= 0 || duracionMin % 15 !== 0)) {
       setEstadoAlta('La duración va en múltiplos de 15 minutos.'); return;
     }
     if (!imagenValida(nuevo.imagenUrl.trim())) {
@@ -607,7 +624,7 @@ export function Catalogo() {
         // Sin precio se guarda SIN el campo, no con un cero. Un cero dice
         // «gratis», que es una promesa distinta de «te lo cotizamos».
         ...(sinPrecio ? {} : { precio, moneda: nuevo.moneda }),
-        ...(conAgenda ? { duracionMin } : {}),
+        ...(conDuracion ? { duracionMin } : {}),
         ...(nuevo.imagenUrl.trim() ? { imagenUrl: nuevo.imagenUrl.trim() } : {}),
         activo: true, ...sello(),
       });
@@ -692,7 +709,7 @@ export function Catalogo() {
         ...(sinPrecio
           ? { precio: deleteField(), moneda: deleteField() }
           : { precio, moneda: borrador.moneda }),
-        ...(conAgenda ? { duracionMin: Number(borrador.duracionMin) } : {}),
+        ...(conDuracion ? { duracionMin: Number(borrador.duracionMin) } : {}),
         ...(borrador.imagenUrl.trim()
           ? { imagenUrl: borrador.imagenUrl.trim() }
           : { imagenUrl: deleteField() }),
@@ -721,6 +738,9 @@ export function Catalogo() {
         {conAgenda ? ' servicios' : ' productos'}. Dar de baja un ítem lo saca
         de la oferta sin borrar su historial.
       </p>
+
+      {avisos.tiendaEnLinea && <p className="ayuda" role="note"><strong>{AVISO_TIENDA_EN_LINEA}</strong></p>}
+      {avisos.sinUso && !avisos.tiendaEnLinea && <p className="ayuda" role="note"><strong>{AVISO_SIN_USO}</strong></p>}
 
       <VistaPrevia tenantId={tenantId} conVenta={conVenta} />
 
@@ -820,7 +840,7 @@ export function Catalogo() {
           <thead>
             <tr>
               <th>Nombre</th><th>Área</th><th>Precio</th>
-              {conAgenda && <th>Duración</th>}
+              {conDuracion && <th>Duración</th>}
               {conStock && <th>Existencias</th>}
               <th>Estado</th><th />
             </tr>
@@ -846,7 +866,7 @@ export function Catalogo() {
                          placeholder="vacío = a consultar" value={borrador.precio}
                          onChange={(e) => setBorrador({ ...borrador, precio: e.target.value })} />
                 </td>
-                {conAgenda && (
+                {conDuracion && (
                   <td>
                     <select className="input" value={borrador.duracionMin}
                             onChange={(e) => setBorrador({ ...borrador, duracionMin: e.target.value })}>
@@ -890,7 +910,7 @@ export function Catalogo() {
                     ? <>{it.precio} <TextoSeguro valor={it.moneda ?? ''} maxLargo={3} /></>
                     : <span className="text-muted">A consultar</span>}
                 </td>
-                {conAgenda && <td>{typeof it.duracionMin === 'number' ? `${it.duracionMin} min` : '—'}</td>}
+                {conDuracion && <td>{typeof it.duracionMin === 'number' ? `${it.duracionMin} min` : '—'}</td>}
                 {conStock && <td><Existencias stock={it.stock} /></td>}
                 <td>{it.activo === true ? 'Se ofrece' : 'Dado de baja'}</td>
                 <td>
@@ -923,7 +943,7 @@ export function Catalogo() {
         </>
       )}
 
-      <ImportarCatalogo tenantId={tenantId} conAgenda={conAgenda} items={todos}
+      <ImportarCatalogo tenantId={tenantId} conDuracion={conDuracion} items={todos}
                         usados={usados} limite={limite} unidad={unidad} />
 
       <h3>Agregar</h3>
@@ -942,10 +962,7 @@ export function Catalogo() {
                  onChange={(e) => setNuevo({ ...nuevo, imagenUrl: e.target.value })} />
         </label>
         <p className="ayuda">
-          La dirección de una foto que ya tenga publicada —su web, su Drive con
-          enlace público, su Instagram—. <strong>NovuChat no guarda la imagen</strong>:
-          la muestra desde donde está. Si la borra de allá, deja de verse acá.
-          Tiene que empezar con <code>https://</code>.
+          {TEXTO_FOTO}
         </p>
         <label className="field">Área o categoría (opcional)
           <input className="input" maxLength={40} value={nuevo.area} placeholder="belleza, gastronomia, retail…"
@@ -956,15 +973,7 @@ export function Catalogo() {
                  onChange={(e) => setNuevo({ ...nuevo, precio: e.target.value })} />
         </label>
         <p className="ayuda">
-          Si lo deja vacío, el asistente dice que el precio depende de una
-          evaluación y ofrece agendar. Es lo correcto para tratamientos que no
-          tienen un precio fijo. <strong>No ponga cero</strong>: cero significa
-          gratis, y es una promesa distinta.
-        </p>
-        <p className="ayuda">
-          Ojo si tiene el <strong>catálogo web</strong> encendido: lo que quede
-          sin precio <strong>no se publica en la página</strong>. Se sigue
-          ofreciendo por chat, donde el asistente puede cotizarlo.
+          {textoPrecioVacio({ conAgenda, usaLista: camposAsistente !== null && !avisos.sinUso && !avisos.tiendaEnLinea, conCatalogoWeb: conVenta })}
         </p>
         <label className="field">Moneda
           <select className="input" value={nuevo.moneda}
@@ -973,7 +982,7 @@ export function Catalogo() {
             <option value="USD">USD</option>
           </select>
         </label>
-        {conAgenda && (
+        {conDuracion && (
           <>
             <label className="field">Duración
               <select className="input" value={nuevo.duracionMin}
@@ -1213,8 +1222,8 @@ function Miniatura({ url }: { url: unknown }) {
  * que no menciona sería una trampa. Para sacar algo del catálogo está «Dar de
  * baja», que además conserva el historial.
  */
-function ImportarCatalogo({ tenantId, conAgenda, items, usados, limite, unidad }: {
-  tenantId: string; conAgenda: boolean; items: Item[];
+function ImportarCatalogo({ tenantId, conDuracion, items, usados, limite, unidad }: {
+  tenantId: string; conDuracion: boolean; items: Item[];
   /** Cuenta del plan, para avisar ANTES de importar si no entra todo. */
   usados: number; limite: number; unidad: string;
 }) {
@@ -1265,7 +1274,7 @@ function ImportarCatalogo({ tenantId, conAgenda, items, usados, limite, unidad }
     setResultados(null);
     setFotosDelArchivo(new Map());
     setTexto(contenido);
-    const r = validarFilas(partirCsv(contenido), conAgenda, moneda);
+    const r = validarFilas(partirCsv(contenido), conDuracion, moneda);
     setPrevia(r);
     avisarSiTraeMoneda(r.columnas);
   };
@@ -1310,7 +1319,7 @@ function ImportarCatalogo({ tenantId, conAgenda, items, usados, limite, unidad }
       const { filas, imagenes, fotos } = await leerXlsxConAviso(
         new Uint8Array(await f.arrayBuffer()));
       setTexto('');
-      const r = validarFilas(filas, conAgenda, moneda);
+      const r = validarFilas(filas, conDuracion, moneda);
       setPrevia(r);
       // El índice de la fila leída es `linea - 1`. La traducción se hace acá,
       // una vez, y no en cada uso: equivocarse pone la foto en el producto de
@@ -1366,7 +1375,7 @@ function ImportarCatalogo({ tenantId, conAgenda, items, usados, limite, unidad }
                 ? { precio: deleteField(), moneda: deleteField() }
                 : { precio: fila.precio, moneda: fila.moneda })
               : {}),
-            ...(conAgenda && tiene('duracionmin') ? { duracionMin: fila.duracionMin } : {}),
+            ...(conDuracion && tiene('duracionmin') ? { duracionMin: fila.duracionMin } : {}),
             ...(tiene('imagenurl') ? { imagenUrl: fila.imagenUrl || deleteField() } : {}),
             ...(tiene('activo') ? { activo: fila.activo } : {}),
       ...sello,
@@ -1493,7 +1502,7 @@ function ImportarCatalogo({ tenantId, conAgenda, items, usados, limite, unidad }
       ...(fila.descripcion ? { descripcion: fila.descripcion } : {}),
       ...(fila.area ? { area: fila.area } : {}),
       ...(tiene('precio') && fila.precio !== null ? { precio: fila.precio, moneda: fila.moneda } : {}),
-      ...(conAgenda ? { duracionMin: fila.duracionMin } : {}),
+      ...(conDuracion ? { duracionMin: fila.duracionMin } : {}),
       ...(fila.imagenUrl ? { imagenUrl: fila.imagenUrl } : {}),
       activo: fila.activo,
     });
@@ -1669,7 +1678,7 @@ function ImportarCatalogo({ tenantId, conAgenda, items, usados, limite, unidad }
         Suba <strong>el archivo de Excel que ya tiene</strong> —no hace falta
         convertirlo a nada— o un CSV. La única columna obligatoria es
         <strong> nombre</strong>; también se entienden <em>descripcion, area,
-        precio{conAgenda ? ', duracionMin' : ''}, imagenUrl, cantidad</em> y
+        precio{conDuracion ? ', duracionMin' : ''}, imagenUrl, cantidad</em> y
         <em> activo</em>. <strong>Las fotos pegadas dentro del Excel se importan</strong>:
         cada una va al producto de la fila donde está pegada. En <em>cantidad</em>, <strong>dejar la celda vacía
         significa que ese ítem no lleva stock</strong> y se puede vender siempre;
