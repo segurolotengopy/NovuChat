@@ -93,6 +93,8 @@
 .cv-etiqueta--humano { background: var(--fondo-error); color: var(--color-error); }
 .cv-etiqueta--persona { background: var(--fondo-ok); color: var(--color-ok); }
 .cv-etiqueta--vence { background: var(--fondo-aviso); color: var(--color-aviso); }
+/* Ventana cerrada: borde punteado y sin fondo. No se atenúa: bajaría el contraste del texto. */
+.cv-etiqueta--cerrada { background: transparent; border: 1px dashed var(--color-mutado); }
 
 /* ── Detalle ───────────────────────────────────────────────────────────── */
 /* El detalle SE DESPLAZA entero (reclamo de Andres, 17/11/2026): cabecera, turno, redactor y adjuntos son `flex: none` y el hilo conserva un mínimo
