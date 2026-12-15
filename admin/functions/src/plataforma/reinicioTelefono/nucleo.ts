@@ -23,7 +23,7 @@ type Cualquiera = any;
 
 export const ESPERA_FINAL_MS = 150_000; // más que la ejecución más larga del flujo
 export const ID_TENANT = /^[a-z0-9][a-z0-9-]{2,59}$/;
-/** Los demos y la cuenta de NovuChat nunca se reinician. */
+/** Los demos y la cuenta de NovuChat nunca se reinician desde la consola; el script de prueba admite solo el chat de captación «novuchat» (15/12/2026). */
 export const TENANTS_RESERVADOS: readonly string[] = Object.freeze(['novuchat', 'ensayo', 'demo-venta', 'demo-agendamiento']);
 export const ESPACIOS_SESION: readonly string[] = Object.freeze(['venta-minima', 'venta-minima-prueba']);
 export const CLAVES_CUPO: readonly string[] = Object.freeze(['transferencias', 'pedidos']);

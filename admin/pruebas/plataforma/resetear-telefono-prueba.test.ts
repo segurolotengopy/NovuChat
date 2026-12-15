@@ -42,7 +42,7 @@ describe('E1. argumentos y salvaguardas', () => {
     for (const x of [TEL, OTRO, '59100000003']) expect(t).not.toContain(x);
   });
   it('NEGADO: otro tenant, sin tenant, proyecto fuera de la lista blanca', () => {
-    expect(problemas(m.analizarArgumentos(['--proyecto', PROY, '--tenant', 'novuchat', '--tel', TEL], ENV))).toContain('reservado');
+    expect(problemas(m.analizarArgumentos(['--proyecto', PROY, '--tenant', 'novuchat-prueba', '--tel', TEL], ENV))).toContain('reservado');
     expect(problemas(m.analizarArgumentos(['--proyecto', PROY, '--tel', TEL], ENV))).toContain('--tenant');
     expect(problemas(m.analizarArgumentos(['--proyecto', 'otro-proyecto', '--tenant', 'qtaco', '--tel', TEL], ENV))).toContain('lista blanca');
   });
@@ -795,9 +795,18 @@ describe('E9. UN solo reseteo para todos los flujos (09/11/2026)', () => {
   const TENANTS = ['qtaco', 'bellido', 'walisuma'];
   it('admite CUALQUIER tenant con id válido (sin lista fija) y rechaza los reservados y los mal formados', () => {
     for (const t of [...TENANTS, 'platinum', 'casa-bermejo', 'tienda-nueva']) expect(m.analizarArgumentos(['--proyecto', PROY, '--tenant', t, '--tel', TEL], ENV).ok, t).toBe(true);
-    for (const t of ['novuchat', 'ensayo', 'demo-venta', 'demo-agendamiento', 'demo-a', 'demo-b', 'novuchat-prueba', 'RROCA-RUBEN', 'a', '../x']) {
+    for (const t of ['ensayo', 'demo-venta', 'demo-agendamiento', 'demo-a', 'demo-b', 'novuchat-prueba', 'RROCA-RUBEN', 'a', '../x']) {
       expect(problemas(m.analizarArgumentos(['--proyecto', PROY, '--tenant', t, '--tel', TEL], ENV)), t).toContain('--tenant');
     }
+  });
+  it('la cuenta de NovuChat: SOLO «novuchat» exacto (su chat de captación) se admite, con su flujo por nombre fijo; las demás formas, no (15/12/2026)', () => {
+    expect(m.analizarArgumentos(['--proyecto', PROY, '--tenant', 'novuchat', '--tel', TEL], ENV).ok).toBe(true);
+    expect(m.RESERVADO_CON_REINICIO).toBe('novuchat');
+    expect(m.esFlujoDelTenant('NovuChat — Captación de clientes (onboarding)', 'novuchat')).toBe(true);
+    expect(m.esFlujoDelTenant('NovuChat — Captación mínima (novuchat)', 'novuchat')).toBe(false);
+    for (const t of ['novuchat-prueba', 'novuchat2', 'novuchat-ensayo']) expect(problemas(m.analizarArgumentos(['--proyecto', PROY, '--tenant', t, '--tel', TEL], ENV)), t).toContain('--tenant');
+    // NEGADO: un teléfono fuera de la lista cerrada no se reinicia tampoco en el chat de NovuChat.
+    expect(problemas(m.analizarArgumentos(['--proyecto', PROY, '--tenant', 'novuchat', '--tel', '59170000000'], ENV))).toMatch(/lista|TELEFONOS_PRUEBA/);
   });
   it('el flujo de n8n de un tenant sin nombre fijo es el que lleva «(<tenant>)»; con nombre fijo, solo ese nombre', () => {
     expect(m.esFlujoDelTenant('NovuChat — Casa Bermejo (casa-bermejo)', 'casa-bermejo')).toBe(true);
