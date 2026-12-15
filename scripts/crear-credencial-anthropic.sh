@@ -61,24 +61,24 @@ leer_var() {
   if [[ ${#v} -ge 2 && ( ( "${v:0:1}" == '"' && "${v: -1}" == '"' ) || ( "${v:0:1}" == "'" && "${v: -1}" == "'" ) ) ]]; then v="${v:1:${#v}-2}"; fi
   printf '%s' "$v"
 }
-N8N_KEY="$(leer_var N8N_API_KEY)"; N8N_URL="$(leer_var N8N_BASE_URL)"; N8N_URL="${N8N_URL%/}"
-[[ -n "$N8N_KEY" && -n "$N8N_URL" ]] || { echo "✗ el archivo --env no trae N8N_API_KEY y N8N_BASE_URL" >&2; exit 1; }
-[[ "$N8N_KEY" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "✗ N8N_API_KEY tiene caracteres no permitidos" >&2; exit 1; }
+llave="$(leer_var N8N_API_KEY)"; N8N_URL="$(leer_var N8N_BASE_URL)"; N8N_URL="${N8N_URL%/}"
+[[ -n "$llave" && -n "$N8N_URL" ]] || { echo "✗ el archivo --env no trae N8N_API_KEY y N8N_BASE_URL" >&2; exit 1; }
+[[ "$llave" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "✗ N8N_API_KEY tiene caracteres no permitidos" >&2; exit 1; }
+N8N_API_KEY="$llave"; unset llave
 if [[ "$N8N_URL" =~ ^https://[^/@]+(/.*)?$ || "$N8N_URL" =~ ^http://(127\.0\.0\.1|localhost)(:[0-9]+)?$ ]]; then :; else
   echo "✗ N8N_BASE_URL tiene que ser https (solo 127.0.0.1 o localhost sin cifrar) y sin credenciales en la URL: no se envía la llave" >&2; exit 1
 fi
 
 limpiar() { sed -E 's/sk-ant-[A-Za-z0-9_-]*/sk-ant-***/g'; }
 clave=""
-trap 'unset clave N8N_KEY' EXIT
+trap 'unset clave N8N_API_KEY' EXIT
 
-# curl con la llave de n8n por un descriptor (-K), no por argumentos; el cuerpo, si hay, por stdin.
-# Imprime el cuerpo de la respuesta y, en la última línea, el código HTTP.
+# curl con la llave de n8n por la entrada estándar (-H @-), nunca por argumentos; el cuerpo, si hay, por un
+# descriptor (--data-binary @<(…)) que arma quien llama. Imprime el cuerpo de la respuesta y, al final, el código HTTP.
 n8n() {
   local metodo="$1" ruta="$2"; shift 2
   curl -q -sS --max-time 30 --max-redirs 0 --proto '=https,http' --noproxy '*' -X "$metodo" -w '\n%{http_code}' \
-    -K <(printf 'header = "X-N8N-API-KEY: %s"\nheader = "Content-Type: application/json"\n' "$N8N_KEY") \
-    "$@" "$N8N_URL/api/v1$ruta" 2> >(limpiar >&2) || printf '\n0'
+    -H @- "$@" "$N8N_URL/api/v1$ruta" <<<"X-N8N-API-KEY: $N8N_API_KEY" 2> >(limpiar >&2) || printf '\n0'
 }
 
 # Lista de credenciales: devuelve 0 con los nombres en LISTA; 4 si la ruta no existe; 1 si falla.
@@ -87,7 +87,7 @@ listar() {
   local cursor="" salida codigo cuerpo paginas=0 ruta
   while :; do
     ruta="/credentials?limit=100"; [[ -z "$cursor" ]] || ruta+="&cursor=$cursor"
-    salida="$(n8n GET "$ruta" </dev/null)"; codigo="${salida##*$'\n'}"; cuerpo="${salida%$'\n'*}"
+    salida="$(n8n GET "$ruta")"; codigo="${salida##*$'\n'}"; cuerpo="${salida%$'\n'*}"
     case "$codigo" in
       200) ;;
       404|405) return 4 ;;
@@ -132,7 +132,7 @@ fi
 cuerpo="$(printf '%s' "$clave" | jq -Rn --arg nombre "$NOMBRE" \
   '{name: $nombre, type: "anthropicApi", data: {apiKey: input, url: "https://api.anthropic.com", header: false, headerName: "", headerValue: ""}}')"
 set +e
-salida="$(printf '%s' "$cuerpo" | n8n POST /credentials --data-binary @-)"
+salida="$(n8n POST /credentials -H 'Content-Type: application/json' --data-binary @<(printf '%s' "$cuerpo"))"
 set -e
 unset cuerpo
 codigo="${salida##*$'\n'}"; resp="${salida%$'\n'*}"

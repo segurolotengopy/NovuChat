@@ -18,6 +18,7 @@ import { chmodSync, existsSync, statSync, symlinkSync, mkdirSync, mkdtempSync, r
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { entornoDelEmulador } from './entorno-del-hijo.ts';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const RAIZ = join(AQUI, '..', '..', '..');
@@ -31,19 +32,19 @@ const NOMBRE = 'Anthropic NovuChat';
 const CURL_FALSO = `#!/usr/bin/env bash
 d="$FAKE_DIR"; n=$(( $(ls "$d"/llamada-*.args 2>/dev/null | wc -l) + 1 ))
 printf '%s\\n' "$@" > "$d/llamada-$n.args"
-metodo=GET; url=""; cfg=""; stdin=0
+metodo=GET; url=""; cfg=""; stdin=0; cuerpo=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -X) metodo="$2"; shift 2 ;;
-    -K) cfg="$2"; shift 2 ;;
-    --data-binary) stdin=1; shift 2 ;;
+    -H) if [[ "$2" == @- ]]; then cfg=-; fi; shift 2 ;;
+    --data-binary) cuerpo="$2"; stdin=1; shift 2 ;;
     -w|--max-time|--noproxy) shift 2 ;;
     -*) shift ;;
     *) url="$1"; shift ;;
   esac
 done
-[[ -n "$cfg" ]] && cat "$cfg" > "$d/llamada-$n.cfg"
-[[ $stdin -eq 1 ]] && cat > "$d/llamada-$n.body"
+[[ -n "$cfg" ]] && cat > "$d/llamada-$n.cfg"
+[[ $stdin -eq 1 ]] && cat "\${cuerpo#@}" > "$d/llamada-$n.body"
 printf '%s %s\\n' "$metodo" "$url" > "$d/llamada-$n.linea"
 if [[ "$metodo" == POST && "$(cat "$d/post.code" 2>/dev/null || echo 201)" != 2* ]]; then
   printf '%s\\n%s' "$(cat "$d/llamada-$n.body")" "$(cat "$d/post.code")"
@@ -77,7 +78,7 @@ afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 function correr(args: string[], entrada = '') {
   const r = spawnSync('bash', [SCRIPT, ...args], {
     input: entrada, encoding: 'utf8', cwd: dir,
-    env: { PATH: `${join(dir, 'bin')}:${process.env.PATH ?? ''}`, HOME: home, FAKE_DIR: fake },
+    env: entornoDelEmulador(undefined, { PATH: `${join(dir, 'bin')}:${process.env.PATH ?? ''}`, HOME: home, FAKE_DIR: fake }),
   });
   return { codigo: r.status, salida: (r.stdout ?? '') + (r.stderr ?? ''), stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
 }
