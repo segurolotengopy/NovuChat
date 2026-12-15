@@ -40,7 +40,9 @@ const NUNCA_ACREDITADO = /acreditad|verificad[oa] (el|tu|su) pago|recibimos (tu|
 
 let ANTES: ResultadoGuion[];
 let AHORA: ResultadoGuion[];
-beforeAll(() => { ANTES = correrTodos(ANTES_F); AHORA = correrTodos(AHORA_F); });
+/** 40 guiones contra dos flujos: unos 45 s en una máquina cargada (medido el 15/12/2026: 21,3 s el congelado y 21,9 s el del disco). El límite general (30 s por preparación, 20 s por prueba) no alcanza. */
+const TIEMPO_MS = 180_000;
+beforeAll(() => { ANTES = correrTodos(ANTES_F); AHORA = correrTodos(AHORA_F); }, TIEMPO_MS);
 
 describe('1. la copia congelada es la que se dice', () => {
   it('su sha256 es el de origin/main dc756498 y tiene 72 nodos', () => {
@@ -137,7 +139,7 @@ describe('3. ANTES contra AHORA: 0 diferencias nuevas', () => {
     const otra = correrTodos(ANTES_F);
     expect(compararConDetalle(ANTES, otra, []).nuevas.map(describirDiferencia)).toEqual([]);
     expect(JSON.stringify(canonico(ANTES.map((g) => g.turnos)))).toBe(JSON.stringify(canonico(otra.map((g) => g.turnos))));
-  });
+  }, TIEMPO_MS);
 });
 
 // ------------------------------------------------------------------------------------------------ dientes
