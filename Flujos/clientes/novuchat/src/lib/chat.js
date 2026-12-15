@@ -1297,12 +1297,27 @@ const CH_PROMO_EN_MENSUALIDAD = /\b(?:mensual\w*|al mes|por mes|cada mes|(?:prim
 // traiga un «pero», «además» o «aunque» (ahí puede colarse otra rebaja).
 const CH_PROMO_ACLARA = /\b(?:mantiene\w* (?:su |la |el )?(?:tarifa|precio)|tarifa habitual|precio habitual|precio normal|no (?:aplica|incluye|tiene\w*|lleva\w*) (?:el |ningun |un )?descuento|sin descuento|(?:solo|unicamente) (?:aplica|es|vale) (?:a|en|sobre|para) (?:la |el )?(?:instalacion|setup))\b/;
 const CH_PROMO_VIGENCIA_AJENA = /\b(?:extend\w*|ampli\w*|prolong\w*|alarg\w*)\b[^.!?\n]{0,40}\b(?:promo\w*|descuento|vigencia|plazo|oferta|hasta)\b|\b(?:promo\w*|descuento|vigencia|plazo|oferta)\b[^.!?\n]{0,40}\b(?:extend\w*|ampli\w*|prolong\w*|alarg\w*)\b|\bhasta (?:el \d{1,2} de |fin de |finales de |mediados de )?(?:enero|febrero|marzo|ano nuevo|el proximo ano)\b/;
-// (el «;» abre otra cláusula —la aclaración del MD: «…; las mensualidades mantienen su tarifa»— y no cuenta como «y»)
-const CH_PROMO_TRAS_FRASE = /PROMOOK(?!\s*,?\s*(?:hasta|antes|para quien)\b)\s*(?:,\s*(?:(?:y|e|ni|o|mas|más)\s+)?|(?:y|e|ni|o|mas|más)\s+)(?:tambi[eé]n\s+)?(?:(?:en|a|al|para|sobre|del?)\b|(?:el|la|los|las|lo|tu|tus|su|sus|un|una|unos|unas|nuestro|nuestra|nuestros|nuestras)\s+\p{L}{3,})/iu;
+// TRAS UNA FRASE DE LA PROMO no se cuela otra cosa (compuerta previa del PR #1316 y del PR de la fuga, 15/12):
+// (a) cualquier frase permitida seguida de «, ; y e…» (o «también») más una PREPOSICIÓN —«… y en el soporte», «…; también en el soporte»—, como en el #1316;
+// (b) la frase de ALCANCE («50% de descuento en la instalación…», «el descuento aplica solo a…») seguida de «, / y / e» más un artículo o posesivo y un sustantivo que cierra
+//     la oración —«… y el soporte.», «… y la capacitación de tu equipo.»—; NO si esa cláusula aclara («las mensualidades mantienen su tarifa»), trae un verbo (es otra
+//     oración: «y la puesta en marcha es rápida») o nombra al propio Setup («, el pago único del Setup»). En todos los casos, salvo «hasta», «antes» o «para quien».
+const CH_PROMO_TRAS_FRASE = /PROMO(?:OK|ALC)(?!\s*[,;]?\s*(?:hasta|antes|para quien|PROMOOK)\b)\s*(?:[,;]\s*(?:(?:y|e|ni|o|mas|más)\s+)?|(?:y|e|ni|o|mas|más)\s+)(?:tambi[eé]n\s+)?(?:en|a|al|para|sobre|del?)\b/iu;
+const CH_PROMO_TRAS_ALCANCE = /PROMOALC(?!\s*,?\s*(?:hasta|antes|para quien|PROMOOK)\b)\s*(?:,\s*(?:(?:y|e)\s+)?|(?:y|e)\s+)(?:tambi[eé]n\s+)?((?:el|la|los|las|lo|tu|tus|su|sus|un|una|unos|unas|nuestro|nuestra|nuestros|nuestras)\s+[^.!?;]*)/giu;
+const CH_PROMO_VERBO = /\b(?:es|son|esta|estan|era|sera|seran|queda\w*|sigue\w*|tiene\w*|incluye\w*|funciona\w*|atiende\w*|responde\w*|acompana\w*|ayuda\w*|puede\w*|podra\w*|va|van|te \w+|se \w+|lo \w+|la \w+ (?:es|son))\b/;
+const CH_PROMO_AUTOREF = /\b(?:pago unico|setup|instalacion|configuracion|conexion oficial)\b/;
+function chPromoTrasAlcance(marcado) {
+  for (const m of marcado.matchAll(CH_PROMO_TRAS_ALCANCE)) {
+    const seg = cmNorm(m[1] || '');
+    if (!CH_PROMO_ACLARA.test(seg) && !CH_PROMO_VERBO.test(seg) && !CH_PROMO_AUTOREF.test(seg)) return true;
+  }
+  return false;
+}
 const CH_PROMO_GIRO = /\b(?:pero|ademas|aunque|sin embargo|tambien)\b/;
 function chPromoEnMensualidad(flatNorm) {
   return flatNorm.split(/[.!?\n]+/).some((o) => CH_PROMO_EN_MENSUALIDAD.test(o) && (!CH_PROMO_ACLARA.test(o) || CH_PROMO_GIRO.test(o)));
 }
+const CH_PROMO_ALCANCE = /(?<![\p{L}\p{N}])(?:(?:el |este |dicho )?descuento (?:aplica|es|vale) (?:solo|[uú]nicamente) (?:a|en|sobre|para) (?:la |el )?(?:instalaci[oó]n|setup)|(?:(?:un|el)\s+)?(?:50\s*%|50\s+por\s+ciento)\s+de\s+descuento\s+(?:en|sobre)\s+(?:la\s+|el\s+|tu\s+|su\s+)?(?:instalaci[oó]n|setup)(?:\s+(?:est[aá]ndar(?:\s+y\s+(?:la\s+)?a\s+medida)?|a\s+medida))?|(?:un|el)\s+descuento\s+del?\s+50\s*%\s+(?:en|sobre)\s+(?:la\s+|el\s+|tu\s+|su\s+)?(?:instalaci[oó]n|setup)(?:\s+(?:est[aá]ndar(?:\s+y\s+(?:la\s+)?a\s+medida)?|a\s+medida))?)(?![\p{L}\p{N}])/giu;
 const CH_PROMO_PERMITIDA = /(?<![\p{L}\p{N}])(?:promo(?:ci[oó]n)?(?:es)? navide[nñ]a|(?:el |este |dicho )?descuento (?:aplica|es|vale) (?:solo|[uú]nicamente) (?:a|en|sobre|para) (?:la |el )?(?:instalaci[oó]n|setup)|promo(?:ci[oó]n)? de navidad|(?:(?:un|el)\s+)?(?:50\s*%|50\s+por\s+ciento)\s+de\s+descuento\s+(?:en|sobre)\s+(?:la\s+|el\s+|tu\s+|su\s+)?(?:instalaci[oó]n|setup)(?:\s+(?:est[aá]ndar(?:\s+y\s+(?:la\s+)?a\s+medida)?|a\s+medida))?|(?:un|el)\s+descuento\s+del?\s+50\s*%\s+(?:en|sobre)\s+(?:la\s+|el\s+|tu\s+|su\s+)?(?:instalaci[oó]n|setup)(?:\s+(?:est[aá]ndar(?:\s+y\s+(?:la\s+)?a\s+medida)?|a\s+medida))?|(?:hasta el|antes del|al) 31 de diciembre|31\s*\/\s*12|navidad|navide[nñ]a)(?![\p{L}\p{N}])/giu;
 function chValidarMensaje(texto, v) {
   const t = chLineas(texto);
@@ -1313,10 +1328,10 @@ function chValidarMensaje(texto, v) {
     for (const ci of [ciP.rubro, ciP.precios].map((x) => chPlano(chSustituir(x, v.cfg))).filter((x) => x.length > 20)) flat = flat.split(ci).join(' ' + ci.split(/\s+/).map(() => 'cierre').join(' ') + ' '); // (mismas palabras: el conteo mínimo no cambia)
     if (chPromoEnMensualidad(cmNorm(flat))) return 'oferta';
     // (compuerta previa, ronda 2: tras una frase permitida no se cuela otra cosa —«… y en el soporte», «… y también en la renovación»— ni otra vigencia que el 31/12)
-    const marcado = flat.replace(CH_PROMO_PERMITIDA, ' PROMOOK ');
+    const marcado = flat.replace(CH_PROMO_ALCANCE, ' PROMOALC ').replace(CH_PROMO_PERMITIDA, ' PROMOOK ');
     // (PR de la fuga, 15/12: también sin preposición —«… y el soporte», «… y la capacitación»—; salvo lo que el MD dice tras la frase: fin de oración, «hasta», «antes», «para quien»)
-    if (CH_PROMO_TRAS_FRASE.test(marcado) || CH_PROMO_VIGENCIA_AJENA.test(cmNorm(flat))) return 'oferta';
-    flat = chPlano(marcado.replace(/PROMOOK/g, ' '));
+    if (CH_PROMO_TRAS_FRASE.test(marcado) || chPromoTrasAlcance(marcado) || CH_PROMO_VIGENCIA_AJENA.test(cmNorm(flat))) return 'oferta';
+    flat = chPlano(marcado.replace(/PROMOOK|PROMOALC/g, ' '));
   }
   if (!/\p{L}/u.test(flat)) return 'vacio';
   const c = chContar(flat);

@@ -3099,11 +3099,18 @@ describe('la promo de temporada (`datos.promo`): vigencia, disparadores, cifras,
       'Tienes 50% de descuento en la instalación y en el soporte.', 'Tienes 50% de descuento en la instalación y en el mantenimiento.', 'Tienes 50% de descuento en la instalación y también en la renovación anual.',
       'El descuento aplica solo a la instalación y la extendemos hasta enero.', 'La Promo Navideña sigue hasta el 15 de enero.', 'Podemos ampliar la promo unos días más.',
       // (PR de la fuga, 15/12: sin preposición)
-      'Tienes 50% de descuento en la instalación y el soporte.', 'Tienes 50% de descuento en la instalación y la capacitación de tu equipo.', 'Tienes 50% de descuento en la instalación, y tu dominio web.']) {
+      'Tienes 50% de descuento en la instalación y el soporte.', 'Tienes 50% de descuento en la instalación y la capacitación de tu equipo.', 'Tienes 50% de descuento en la instalación, y tu dominio web.',
+      // (compuerta del PR de la fuga: el «;» con preposición o «también»)
+      'Tienes 50% de descuento en la instalación; también en el soporte.', 'Tienes 50% de descuento en la instalación; en el soporte también.']) {
       expect(f('chValidarMensaje')(pre + x + fin, v(conPromo())), x).not.toBe('');
     }
     for (const x of ['Tienes 50% de descuento en la instalación hasta el 31 de diciembre; las mensualidades mantienen su tarifa habitual.', 'El descuento aplica solo a la instalación: los planes mantienen su precio normal.',
-      'Tienes 50% de descuento en la instalación, para quien acepte y pague hasta el 31 de diciembre.', 'Tienes 50% de descuento en la instalación estándar y a medida hasta el 31/12.', 'Tienes 50% de descuento en la instalación. Los planes mantienen su precio normal.']) {
+      'Tienes 50% de descuento en la instalación, para quien acepte y pague hasta el 31 de diciembre.', 'Tienes 50% de descuento en la instalación estándar y a medida hasta el 31/12.', 'Tienes 50% de descuento en la instalación. Los planes mantienen su precio normal.',
+      // (compuerta del PR de la fuga: la aclaración del MD con «y» o con coma, el MD de «otros rubros», la respuesta fija del Setup y texto comercial neutro)
+      'Tienes 50% de descuento en la instalación y las mensualidades mantienen su tarifa habitual.', 'Tienes 50% de descuento en la instalación, y las mensualidades mantienen su tarifa habitual.',
+      'Tienes 50% de descuento en la instalación, las mensualidades mantienen su tarifa habitual.', 'Con la promo hasta el 31 de diciembre, el Setup a Medida tiene 50% de descuento en la instalación.',
+      'Tienes 50% de descuento en la instalación, el pago único del Setup.', 'Con la Promo Navideña, tu negocio responde al instante.', 'Con la Promo Navideña, el asistente atiende todos los días.',
+      'En esta Navidad, tu negocio puede atender 24/7.', 'Tienes 50% de descuento en la instalación y la puesta en marcha es rápida.', 'Tienes 50% de descuento en la instalación y el equipo de NovuChat te acompaña en todo.']) {
       expect(f('chValidarMensaje')(pre + x + fin, v(conPromo())), x).toBe('');
     }
     // LOS CIERRES LITERALES DEL MD (orgánicos y de campaña) los escribe el modelo al final: el validador los deja pasar (si no, toda respuesta caería al respaldo);
