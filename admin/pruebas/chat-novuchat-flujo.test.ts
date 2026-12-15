@@ -5185,7 +5185,7 @@ describe('la variante Claude da los mismos mensajes que Gemini (0 mensajes más 
     const p = w.modelo.llamadas[0]!.cuerpo;
     expect(p['model']).toBe('claude-haiku-5-5');
     expect(p['tool_choice']).toEqual({ type: 'tool', name: 'responder' });
-    expect(String(p['system'])).toMatch(/NovuChat/);
+    expect(String(p['system'][0].text)).toMatch(/NovuChat/); expect(p['system'][0].cache_control).toEqual({ type: 'ephemeral' });
     const roles = (p['messages'] as J[]).map((m) => m['role']);
     expect(roles[0]).toBe('user'); expect(roles.every((r, i) => i === 0 || r !== roles[i - 1])).toBe(true);
     expect(JSON.stringify(p)).toMatch(/Quiero mas informació/);
