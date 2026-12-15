@@ -212,6 +212,7 @@ const HOJA = 'Hoja de prueba';
 const NOMBRE_DEMO_A = 'NovuChat Demo A — Agendamiento (Belleza y Salud)';
 const CREDENCIALES: { id: string; name: string; type: string }[] = [
   { id: 'c-gem', name: 'Google Gemini(PaLM) Api account', type: 'googlePalmApi' },
+  { id: 'c-ant', name: 'Anthropic NovuChat', type: 'anthropicApi' },
   { id: 'c-cal', name: 'Google Calendar account', type: 'googleCalendarOAuth2Api' },
   { id: 'c-hdr', name: 'Cierres NovuChat A (auto)', type: 'httpHeaderAuth' },
   { id: 'c-wa', name: 'WhatsApp account', type: 'whatsAppApi' },
@@ -321,6 +322,8 @@ describe('la herramienta con --conservar-crm (n8n de mentira)', () => {
     expect(puts).toHaveLength(1);
     const b = puts[0]!;
     expect((b.nodes as J[]).length).toBe(NODOS);
+    // el chat con Claude: las dos llamadas a Anthropic llevan la credencial «Anthropic NovuChat» por su nombre (id de la lista de n8n)
+    for (const n of ['Llamar al modelo (Anthropic)', 'Reintentar el modelo (Anthropic)']) expect(nodo(b, n).credentials.anthropicApi, n).toEqual({ id: 'c-ant', name: 'Anthropic NovuChat' });
     for (const n of HOJAS) expect(nodo(b, n).credentials.googleApi, n).toEqual({ id: 'c-hoja', name: CRED_ENSAYO });
     expect(baseDe(b)['planillaProspectosId']).toBe(PLANILLA);
     expect(baseDe(b)['planillaProspectosHoja']).toBe(HOJA);

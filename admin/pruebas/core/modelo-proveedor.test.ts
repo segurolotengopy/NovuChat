@@ -17,7 +17,7 @@ import { describe, expect, it } from 'vitest';
 import { ejecutar } from '../lib/flujo';
 import {
   CREDENCIAL_ANTHROPIC, FUENTE_PROVEEDOR, ID_DE_MODELO, LLAMADAS_AL_MODELO, NODOS_DEL_MODELO_CLAUDE, URL_ANTHROPIC, codigoDePreparar, codigoDeRespuesta,
-  esModeloClaude, hallazgosDelModelo, injertarModeloClaude, nombreAnthropic, nombrePreparar,
+  esModeloClaude, esNodoModeloAnthropic, hallazgosDelModelo, injertarModeloClaude, nombreAnthropic, nombrePreparar,
 } from '../../../Flujos/src/core/modelo/modelo.mjs';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -161,8 +161,9 @@ describe('paridad de lectura: chLeerModelo da lo mismo con los dos proveedores',
 });
 
 // ------------------------------------------------------------------------------ el injerto
-const VERSIONADO = JSON.parse(readFileSync(join(RAIZ, 'Flujos/clientes/novuchat/chat-novuchat.novuchat.json'), 'utf8')) as J;
-// El chat con dato Gemini es el versionado; con dato Claude, el mismo flujo con la cadena injertada (lo que arma `construir.mjs`: `chat-novuchat-modelo.test.ts` lo compara).
+// La base es la PLANTILLA del chat (siempre con las llamadas HTTP a Gemini): el JSON versionado ya lleva la cadena de Claude desde que el dato `modelo` del tenant es de Claude (15/12/2026).
+const VERSIONADO = JSON.parse(readFileSync(join(RAIZ, 'Flujos/clientes/novuchat/flujo.plantilla.json'), 'utf8')) as J;
+// El chat con dato Gemini es la base; con dato Claude, el mismo flujo con la cadena injertada (lo que arma `construir.mjs`: `chat-novuchat-modelo.test.ts` lo compara).
 const GEMINI = clonar(VERSIONADO);
 const CLAUDE = injertarModeloClaude(clonar(VERSIONADO));
 const nodo = (f: J, n: string): J => (f['nodes'] as J[]).find((x) => x['name'] === n) as J;
@@ -242,7 +243,7 @@ describe('la guardia: la clave de un proveedor no va al anfitrión del otro', ()
   it('anthropicApi hacia Gemini, googlePalmApi hacia Anthropic y anthropicApi hacia Graph se rechazan', () => {
     expect(mal((f) => { nodo(f, 'Reintentar el modelo (Anthropic)')['parameters'].url = 'https://generativelanguage.googleapis.com/v1beta/models/x:generateContent'; }).join('\n')).toMatch(/solo va a api\.anthropic\.com|URL fija|anthropicApi hacia/);
     expect(mal((f) => { const n = nodo(f, 'Llamar al modelo (Anthropic)'); n['credentials'] = { googlePalmApi: { id: '', name: 'x' } }; n['parameters'].nodeCredentialType = 'googlePalmApi'; }).join('\n')).toMatch(/otro proveedor/);
-    expect(mal((f) => { nodo(f, 'Enviar a WhatsApp')['credentials'] = { ...nodo(f, 'Enviar a WhatsApp')['credentials'], anthropicApi: { id: '', name: 'x' } }; }).join('\n')).toMatch(/solo va a api\.anthropic\.com/);
+    expect(mal((f) => { nodo(f, 'Obtener URL del medio (general)')['credentials'] = { ...nodo(f, 'Obtener URL del medio (general)')['credentials'], anthropicApi: { id: '', name: 'x' } }; }).join('\n')).toMatch(/solo va a api\.anthropic\.com/);
     const gem = clonar(GEMINI); nodo(gem, 'Llamar al modelo')['credentials'] = { anthropicApi: { id: '', name: 'x' } };
     expect(hallazgosDelModelo(gem).join('\n')).toMatch(/solo va a api\.anthropic\.com/);
   });
@@ -257,3 +258,21 @@ describe('la guardia: la clave de un proveedor no va al anfitrión del otro', ()
   });
 });
 
+
+describe('las guardias de entrega no toman la llamada a Anthropic por un envío de WhatsApp (15/12/2026)', () => {
+  const llamada = (): J => ({ name: 'Llamar al modelo (Anthropic)', type: 'n8n-nodes-base.httpRequest', parameters: { method: 'POST', url: URL_ANTHROPIC } });
+  it('se reconoce por nombre, tipo, método y URL exacta', () => {
+    expect(esNodoModeloAnthropic(llamada())).toBe(true);
+    expect(esNodoModeloAnthropic({ ...llamada(), name: 'Reintentar el modelo (Anthropic)' })).toBe(true);
+  });
+  it('NIEGA: un envío a Graph con ese nombre, otra URL, otro método u otro nombre siguen siendo envíos', () => {
+    const graph = clonar(llamada()); graph['parameters'].url = 'https://graph.facebook.com/v26.0/123/messages';
+    expect(esNodoModeloAnthropic(graph)).toBe(false);
+    const parecida = clonar(llamada()); parecida['parameters'].url = URL_ANTHROPIC + '/../x/messages';
+    expect(esNodoModeloAnthropic(parecida)).toBe(false);
+    const get = clonar(llamada()); get['parameters'].method = 'GET';
+    expect(esNodoModeloAnthropic(get)).toBe(false);
+    expect(esNodoModeloAnthropic({ ...llamada(), name: 'Enviar a WhatsApp' })).toBe(false);
+    expect(esNodoModeloAnthropic(null)).toBe(false);
+  });
+});

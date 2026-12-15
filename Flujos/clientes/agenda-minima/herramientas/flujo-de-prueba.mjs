@@ -179,6 +179,7 @@ const NO_PERMITIDOS = /bellido|platinum|q'?taco|captaci|segurolo|otp|aab1|whatsa
 const CRED_DEMO_A = {
   googlePalmApi: 'Google Gemini(PaLM) Api account',     // producción: Andres la autorizó para las pruebas del 30/09
   googleCalendarOAuth2Api: 'Google Calendar account',
+  anthropicApi: 'Anthropic NovuChat',                    // el chat de NovuChat usa Claude Haiku 5.5 (15/12/2026): solo el NOMBRE, sin id
   // por NOMBRE de origen (L1): configuración, ingesta y cierre cuentan en «ensayo». La segunda entrada deja pasar un JSON
   // que ya nombra la del Demo A (el ensayo de Venta mínima, `venta-minima.ensayo-demo-a.json`): se mapea a sí misma.
   httpHeaderAuth: { 'NovuChat ingesta (Bellido)': 'Cierres NovuChat A (auto)', 'Cierres NovuChat A (auto)': 'Cierres NovuChat A (auto)' },
@@ -716,7 +717,8 @@ if (SOBRE_DEMO || bandera('restaurar-respaldo')) {
       if (repetidos.includes(nombre)) morir(`hay más de una credencial llamada «${nombre}» en n8n: no se elige por nombre`);
       const c = porNombre.get(nombre) ?? morir(`no existe en n8n la credencial «${nombre}»`);
       if (c.type !== tipo) morir(`«${nombre}» es de tipo ${c.type}, no ${tipo}`);
-      if (!delDemoA.has(c.id)) morir(`«${nombre}» no es una credencial que el ${D.etiqueta} vivo ya use`);
+      // (el chat de NovuChat con Claude: el Demo A vivo todavía no usa la de Anthropic; se acepta SOLO la de tipo anthropicApi con este nombre exacto, ya resuelta por nombre único en la lista de n8n)
+      if (!delDemoA.has(c.id) && !(tipo === 'anthropicApi' && nombre === CRED_DEMO_A.anthropicApi)) morir(`«${nombre}» no es una credencial que el ${D.etiqueta} vivo ya use`);
       n.credentials[tipo] = { id: c.id, name: c.name };
       tabla.push(`  ${n.name}: ${tipo} → «${c.name}»`);
     }

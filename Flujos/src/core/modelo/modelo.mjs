@@ -50,6 +50,16 @@ export const nombrePreparar = (nodo) => `Preparar pedido (${nodo})`;
 export const nombreAnthropic = (nodo) => `${nodo} (Anthropic)`;
 export const NODOS_DEL_MODELO_CLAUDE = LLAMADAS_AL_MODELO.flatMap((l) => [nombrePreparar(l.nodo), nombreAnthropic(l.nodo)]);
 
+/**
+ * ¿Es este nodo la llamada al modelo de Anthropic? Es un POST a `…/v1/messages` que NO entrega ningún mensaje al cliente (pide una respuesta al modelo), pero el nombre de la ruta
+ * coincide con el de Graph y las guardias de entrega (`core/entregas.test.ts`) lo tomarían por un envío. Se reconoce por NOMBRE, TIPO, MÉTODO y URL EXACTA: un envío a Graph, o
+ * cualquier otra URL, con ese nombre sigue siendo un envío. Su fallo no queda tragado: el Code siguiente (con el nombre del nodo original) lo lee y toma el camino de respaldo.
+ */
+export function esNodoModeloAnthropic(n) {
+  const p = (n && n.parameters) || {};
+  return !!n && n.type === 'n8n-nodes-base.httpRequest' && LLAMADAS_AL_MODELO.some((l) => n.name === nombreAnthropic(l.nodo))
+    && String(p.method || '').toUpperCase() === 'POST' && p.url === URL_ANTHROPIC;
+}
 export const esModeloClaude = (modelo) => ID_DE_MODELO_CLAUDE.test(String(modelo || ''));
 export const esModeloGemini = (modelo) => ID_DE_MODELO_GEMINI.test(String(modelo || ''));
 

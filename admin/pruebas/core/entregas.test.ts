@@ -59,6 +59,7 @@ import { type Flujo, type Nodo, CARPETA_FLUJOS } from '../lib/flujo.ts';
 import { flujosVersionados } from '../lib/flujos-de-cliente.ts';
 import { problemasDeRegla, EXCEPCIONES as EXCEPCIONES_DE_LA_MIGRACION } from './migracion/excepciones.ts';
 import { esNodoIndicador } from '../../../Flujos/src/core/indicador/indicador-escritura.mjs';
+import { esNodoModeloAnthropic } from '../../../Flujos/src/core/modelo/modelo.mjs';
 
 // ---------------------------------------------------------------------------
 // Descubrimiento
@@ -285,6 +286,8 @@ export function esEnvio(n: Nodo): boolean {
   // El indicador de escritura (21/11/2026) es un POST a `/messages` con `status: read` y `typing_indicator`: NO entrega ningún mensaje (no cuesta, no tiene
   // respaldo ni id que verificar). La excepción es por NOMBRE Y FORMA (`esNodoIndicador`): un envío de verdad con ese nombre sigue siendo un envío.
   if (esNodoIndicador(n)) return false;
+  // La llamada al modelo de Anthropic (`POST …/v1/messages`, 15/12/2026) tampoco entrega nada: se reconoce por nombre, método y URL exacta (`esNodoModeloAnthropic`).
+  if (esNodoModeloAnthropic(n)) return false;
   if (tipo(n) === 'httpRequest') return String(p['method'] ?? '').toUpperCase() === 'POST' && String(p['url'] ?? '').includes('/messages');
   if (tipo(n) === 'whatsApp') {
     if (String(p['resource'] ?? 'message') !== 'message') return false;

@@ -170,6 +170,7 @@ const MODELO_BASE: J = { mensaje: '', accion: 'ninguna', rubro: 'ninguno', neces
 const respuestaDeGemini = (texto: string): J => ({ candidates: [{ content: { parts: [{ text: texto }] } }] });
 function respuestaDelModelo(c: 'ERROR' | string | J): J {
   if (c === 'ERROR') return { error: { message: 'The service is currently unavailable.', httpCode: '503' } };
+  if (typeof c === 'object' && c['error']) return c; // un error ya armado (el ítem de error del nodo HTTP: `{ error: { message, httpCode } }`)
   if (typeof c === 'string') return respuestaDeGemini(c);
   return respuestaDeGemini(JSON.stringify(Object.assign({}, MODELO_BASE, c)));
 }
@@ -5220,6 +5221,19 @@ describe('la variante Claude da los mismos mensajes que Gemini (0 mensajes más 
     expect(roles[0]).toBe('user'); expect(roles.every((r, i) => i === 0 || r !== roles[i - 1])).toBe(true);
     expect(JSON.stringify(p)).toMatch(/Quiero mas informació/);
     expect(w.malFormado).toEqual([]);
+  });
+  it('con Anthropic caído (429, 500 o 529) el cliente recibe el MISMO respaldo que con Gemini (el pitch fijo del código) y sin reintento (el reintento es solo para un formato malo)', () => {
+    for (const httpCode of ['429', '500', '529']) {
+      const w = mundo('claude'); const j = jugar(w, MAMA);
+      j.texto('Hola'); w.modelo.con = { error: { message: `HTTP ${httpCode}: servicio no disponible`, httpCode } };
+      const t = j.texto('Quiero mas informació');
+      expect(w.modelo.llamadas, httpCode).toHaveLength(1); expect(w.modelo.reintentos, httpCode).toHaveLength(0);
+      expect(t.aMi, httpCode).toHaveLength(1);
+      expect(t.aMi[0]!.cuerpo, httpCode).toMatch(/nunca duerme/);
+      const g = mundo('gemini'); const k = jugar(g, MAMA); k.texto('Hola'); g.modelo.con = 'ERROR'; k.texto('Quiero mas informació');
+      expect(huella(w, MAMA), httpCode).toEqual(huella(g, MAMA));
+      expect(w.malFormado).toEqual([]);
+    }
   });
   it('el tope de tokens (max_tokens) cuenta como «formato»: UN reintento y, si vuelve a pasar, el texto de respaldo (nunca un mensaje cortado)', () => {
     const w = mundo('claude'); const j = jugar(w, MAMA);

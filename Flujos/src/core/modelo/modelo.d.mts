@@ -13,6 +13,7 @@ export const ID_DE_MODELO: RegExp;
 export const NODOS_DEL_MODELO_CLAUDE: string[];
 export function nombrePreparar(nodo: string): string;
 export function nombreAnthropic(nodo: string): string;
+export function esNodoModeloAnthropic(n: unknown): boolean;
 export function esModeloClaude(modelo: unknown): boolean;
 export function esModeloGemini(modelo: unknown): boolean;
 export function codigoDePreparar(campo: string): string;
