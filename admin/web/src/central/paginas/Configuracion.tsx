@@ -513,8 +513,7 @@ export function Configuracion() {
             Lo que sí tiene que saber el comercio es qué pasa si lo deja
             vacío, y eso queda. */}
         {ve('direccion') && campo('direccion', 'Dirección del local',
-          <>Si lo deja vacío, el asistente <strong>dice que no tiene el dato y que
-          lo consulta con recepción</strong>: nunca inventa una dirección.
+          <>Si la deja vacía, su asistente no tendrá ese dato actualizado.
           Conviene escribirla completa, con la zona y las referencias — un dato
           equivocado acá hace que un cliente se presente donde no debe.</>)}
 

@@ -23,9 +23,13 @@ describe('puedeQuitar', () => {
 
 describe('textos', () => {
   it('quitado y confirmación', () => {
-    expect(textoDeQuitado('ana@ejemplo.com')).toBe('Listo. ana@ejemplo.com ya no entra a la consola de este negocio.');
+    expect(textoDeQuitado('ana@ejemplo.com')).toBe(
+      'Listo. ana@ejemplo.com ya no puede volver a entrar a la consola de este negocio. Si la tiene abierta, deja de funcionarle en una hora como máximo.');
     expect(textoConfirmarQuitar('ana@ejemplo.com')).toBe(
-      '¿Quitar a ana@ejemplo.com? Deja de entrar a la consola de este negocio de inmediato; si tenía la edición del miniCRM, también se le quita.');
+      '¿Quitar a ana@ejemplo.com? No podrá volver a entrar a la consola de este negocio; si la tiene abierta en este momento, puede seguir usándola hasta una hora. Si tenía la edición del miniCRM, también se le quita.');
+  });
+  it('NEGATIVA: no promete un corte inmediato (las reglas deciden con el token, que vence en una hora)', () => {
+    expect(textoConfirmarQuitar('a@b.c') + textoDeQuitado('a@b.c')).not.toMatch(/inmediat/i);
   });
   it('cada código de error', () => {
     expect(textoErrorQuitar({ code: 'functions/failed-precondition', message: 'El titular no se quita.' })).toBe('El titular no se quita.');

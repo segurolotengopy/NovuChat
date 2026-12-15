@@ -525,7 +525,7 @@ export function Cobro() {
           )}
           {advertencias.length > 0 && (
             <div role="status" className="ayuda aviso-datos">
-              <p><strong>Tenlo en cuenta:</strong></p>
+              <p><strong>Tenga en cuenta:</strong></p>
               <ul>{advertencias.map((a) => <li key={a}>{a}</li>)}</ul>
             </div>
           )}
