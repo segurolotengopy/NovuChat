@@ -81,7 +81,7 @@ describe('la biblioteca es autosuficiente y pura', () => {
     expect(sinComentarios).not.toMatch(/\bcc[A-Z]\w*\(|\bCC_[A-Z]/);
   });
   it('mide menos de 1.850 líneas (el viejo, 2.224) y no trae los contadores ni las listas que se dejaron fuera a propósito', () => {
-    expect(LIB.split('\n').length).toBeLessThan(1960); // (promo de temporada, 14/12/2026: +105 líneas de la capa `datos.promo`, que vence sola) (PR-4c2: +25 líneas de recorte por bytes y de «otra ejecución responde») (tope autoimpuesto; la tabla única de botones lo devuelve a 1.800) 1.500 en la entrega original; los ajustes del 09/10 (nombre, botones por estado, complemento, empresa) lo subieron
+    expect(LIB.split('\n').length).toBeLessThan(1975); // (promo de temporada, 14/12/2026: +112 líneas de la capa `datos.promo`, que vence sola, con la aclaración que pide la compuerta previa) (PR-4c2: +25 líneas de recorte por bytes y de «otra ejecución responde») (tope autoimpuesto; la tabla única de botones lo devuelve a 1.800) 1.500 en la entrega original; los ajustes del 09/10 (nombre, botones por estado, complemento, empresa) lo subieron
     expect(sinComentarios).not.toMatch(/\brot\b|\bfijas\b|\bofertas\b|\bsueltas\b|\brepetidas\b|chVariante|chRotBase|CH_ROT_|CH_PASOS|chCampana|chPresentacion|chRetomar|ccPideLista/);
   });
   it('ningún nombre de persona del equipo en lo que se arma para el cliente (el patrón del filtro sí los nombra, para rechazarlos)', () => {
@@ -3058,7 +3058,8 @@ describe('la promo de temporada (`datos.promo`): vigencia, disparadores, cifras,
     expect(f('chEsDeLaPromo')(f('chConPromo')(soloSuya, DIC), { campanaId: 'otra-campana' })).toBe(false);
     expect(f('chEsDeLaPromo')(c, { campanaId: '' })).toBe(false);
     expect(f('chEsDeLaPromo')(c, { texto: 'Hola, vi su anuncio de la promo navideña' })).toBe(true);
-    expect(f('chEsDeLaPromo')(c, { texto: 'Hola, quiero el 50 %' })).toBe(true);
+    expect(f('chEsDeLaPromo')(c, { texto: 'Hola, quiero el 50 % de descuento' })).toBe(true);
+    expect(f('chEsDeLaPromo')(c, { texto: '¿Puedo pagar el 50% al inicio?' }), '«50%» suelto no es la promo').toBe(false);
     expect(f('chEsDeLaPromo')(c, { texto: 'Hola, quiero información' })).toBe(false);
     expect(f('chEsDeLaPromo')(c, { lectura: 'PROMO NAVIDEÑA hasta el 31/12 50% DE DESCUENTO en la instalación' })).toBe(true);
     expect(f('chEsDeLaPromo')(c, { lectura: 'Comprobante de transferencia Bs 32,50' }), 'una sola señal no es el flyer').toBe(false);
@@ -3083,5 +3084,17 @@ describe('la promo de temporada (`datos.promo`): vigencia, disparadores, cifras,
     expect(f('chValidarMensaje')(bien, v(conPromo()))).toBe('');
     const mal = 'NovuChat atiende tu WhatsApp en segundos y te ayuda a no perder ventas fuera de horario. Además los planes mensuales tienen 50% de descuento este mes. ¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝';
     expect(f('chValidarMensaje')(mal, v(conPromo()))).toBe('oferta');
+    // (compuerta previa del PR #1316: los tres que se colaban, más variantes; y la aclaración del MD, que sí pasa)
+    const pre = 'NovuChat atiende tu WhatsApp en segundos y te ayuda a no perder ventas fuera de horario. ';
+    const fin = ' ¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝';
+    for (const x of ['Además tienes 50% de descuento en el primer mes del plan.', 'Y la suscripción también lleva 50% de descuento.', 'Además te damos un descuento adicional si contratas hoy mismo.',
+      'Tienes 50% de descuento en la instalación, pero también un descuento en la cuota.', 'El plan Impulso queda con rebaja por Navidad.', 'Te hago un descuento especial.']) {
+      expect(f('chValidarMensaje')(pre + x + fin, v(conPromo())), x).not.toBe('');
+    }
+    for (const x of ['Tienes 50% de descuento en la instalación hasta el 31 de diciembre; las mensualidades mantienen su tarifa habitual.', 'El descuento aplica solo a la instalación: los planes mantienen su precio normal.']) {
+      expect(f('chValidarMensaje')(pre + x + fin, v(conPromo())), x).toBe('');
+    }
+    // sin la promo, nada de esto cambia: «50% de descuento en la instalación» es una oferta
+    expect(f('chValidarMensaje')(bien, v(cfg()))).not.toBe('');
   });
 });

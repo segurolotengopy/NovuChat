@@ -605,7 +605,7 @@ function chEsDeLaPromo(cfg, x) {
   return lec !== '' && frases(p.disparadoresImagen).filter((y) => lec.includes(y)).length >= 2;
 }
 // «Quiero contratar ya», «¿cómo reservo?»: con la promo vigente, va directo al equipo (pidiendo nombre y negocio si faltan).
-const CH_PROMO_CONTRATAR = /\b(?:quiero contratar|quiero contratarlo|contratar ya|como (?:reservo|contrato|lo contrato|pago|hago para contratar|aprovecho)|quiero (?:reservar|aprovechar|asegurar) (?:el |la |mi )?(?:descuento|promo|promocion)|quiero (?:el|la) (?:descuento|promo|promocion))\b/;
+const CH_PROMO_CONTRATAR = /\b(?:quiero contratar|quiero contratarlo|contratar ya|como (?:reservo|contrato|lo contrato|hago para contratar|aprovecho)|quiero (?:reservar|aprovechar|asegurar) (?:el |la |mi )?(?:descuento|promo|promocion)|quiero (?:el|la) (?:descuento|promo|promocion))\b/;
 function chPromoContratar(t) { const n = chNorm(t); return CH_PROMO_CONTRATAR.test(n) && !/\b(?:no|todavia no|aun no) (?:quiero|voy a|pienso) (?:contratar|reservar|aprovechar)/.test(n); }
 // Las cifras de la promo, calculadas por el código (nunca escritas en el dato): { estandar, estandarPromo, medida, medidaPromo, mensual } en texto, o null si falta alguna.
 function chCifrasPromo(cfg) {
@@ -1035,7 +1035,7 @@ function chInstrucciones(cfg) {
   const rubros = (d.rubros || []).map((r) => '- ' + r.id + ': ' + r.nombre + (Array.isArray(r.puntosClave) && r.puntosClave.length ? '\n  PUNTOS CLAVE: ' + r.puntosClave.map((p) => chLinea(p && typeof p === 'object' ? p.texto : p, 200)).join('; ') : '')).join('\n');
   const trato = cfg && cfg.trato === 'usted' ? 'Trata al cliente de usted.' : 'Trata al cliente de tú (tuteo, nunca voseo).';
   return [
-    sub(i.rol), sub(i.tono), trato, '', sub(i.promo), sub(i.reglasPromo), '',
+    sub(i.rol), sub(i.tono), trato, '', ...(chTexto(i.promo) !== '' || chTexto(i.reglasPromo) !== '' ? [sub(i.promo), sub(i.reglasPromo), ''] : []),
     sub(i.rubros), sub(i.cierreRubro), '', 'RUBROS DE LA LISTA (usa el id en el campo «rubro»):', rubros, '',
     sub(i.otros), '', sub(i.precios), 'PRECIOS PERMITIDOS (los únicos números que puedes escribir, y solo hablando de precios):', chPreciosParaElModelo(cfg), '',
     sub(i.limites), '', sub(i.restricciones), '', sub(i.ambiguedad), '', sub(i.abierta), '',
@@ -1290,13 +1290,22 @@ const CH_COEXISTE_MODELO = new RegExp(['\\bcoexist\\w*', '\\b(?:numero|whatsapp|
 //   v = { cfg, contexto, precios, permitidas, textoCliente, textos, rubroId, planesOk, equipoOk }
 // LA PROMO (vigente) en la redacción del modelo: puede nombrarla («Promo Navideña», «50 % de descuento en la instalación», «hasta el 31 de diciembre»), nunca con montos ni
 // sobre la mensualidad, y nunca como regalo, gratuidad ni rebaja de otra cosa: esas siguen bloqueadas. Lo permitido se QUITA antes de las demás reglas (cifras, ofertas, plazos, marcas).
-const CH_PROMO_EN_MENSUALIDAD = /\b(?:mensual\w*|al mes|por mes|cada mes|plan(?:es)? (?:impulso|crecimiento|pro)\b)[^.!?\n]{0,60}(?:descuento|\d+\s*%|promo)|(?:descuento|\d+\s*%)[^.!?\n]{0,40}\b(?:en|de|sobre) (?:la |las |el |los |tu |su )?(?:mensualidad\w*|plan(?:es)? mensual\w*|cuota\w* mensual\w*)/;
-const CH_PROMO_PERMITIDA = /(?<![\p{L}\p{N}])(?:promo(?:ci[oó]n)?(?:es)? navide[nñ]a|promo(?:ci[oó]n)? de navidad|50\s*%(?:\s+de\s+descuento)?|50\s+por\s+ciento|descuentos?|(?:hasta el|antes del|al) 31 de diciembre|31\s*\/\s*12|navidad|navide[nñ]a)(?![\p{L}\p{N}])/giu;
+// (compuerta previa del PR #1316: «descuento» suelto NO se quita: solo las frases COMPLETAS de la promo; un descuento junto a la mensualidad, el plan, un mes, la suscripción
+// o la cuota se rechaza, también al revés de orden)
+const CH_PROMO_EN_MENSUALIDAD = /\b(?:mensual\w*|al mes|por mes|cada mes|(?:primer|segundo|tercer|ultimo) mes|meses|suscripcion\w*|cuotas?|plan(?:es)?)\b[^.!?\n]{0,60}(?:descuento|\d+\s*%|promo|rebaja|gratis)|(?:descuento|\d+\s*%|rebaja)[^.!?\n]{0,60}\b(?:mensual\w*|al mes|por mes|cada mes|(?:primer|segundo|tercer|ultimo) mes|meses|suscripcion\w*|cuotas?|plan(?:es)?)\b/;
+// La ACLARACIÓN que el MD exige («las mensualidades mantienen su tarifa habitual», «el descuento aplica solo a la instalación») no es una oferta, salvo que la misma oración
+// traiga un «pero», «además» o «aunque» (ahí puede colarse otra rebaja).
+const CH_PROMO_ACLARA = /\b(?:mantiene\w* (?:su |la |el )?(?:tarifa|precio)|tarifa habitual|precio habitual|precio normal|no (?:aplica|incluye|tiene\w*|lleva\w*) (?:el |ningun |un )?descuento|sin descuento|(?:solo|unicamente) (?:aplica|es|vale) (?:a|en|sobre|para) (?:la |el )?(?:instalacion|setup))\b/;
+const CH_PROMO_GIRO = /\b(?:pero|ademas|aunque|sin embargo|tambien)\b/;
+function chPromoEnMensualidad(flatNorm) {
+  return flatNorm.split(/[.!?\n]+/).some((o) => CH_PROMO_EN_MENSUALIDAD.test(o) && (!CH_PROMO_ACLARA.test(o) || CH_PROMO_GIRO.test(o)));
+}
+const CH_PROMO_PERMITIDA = /(?<![\p{L}\p{N}])(?:promo(?:ci[oó]n)?(?:es)? navide[nñ]a|(?:el |este |dicho )?descuento (?:aplica|es|vale) (?:solo|[uú]nicamente) (?:a|en|sobre|para) (?:la |el )?(?:instalaci[oó]n|setup)|promo(?:ci[oó]n)? de navidad|(?:(?:un|el)\s+)?(?:50\s*%|50\s+por\s+ciento)\s+de\s+descuento\s+(?:en|sobre)\s+(?:la\s+|el\s+|tu\s+|su\s+)?(?:instalaci[oó]n|setup)(?:\s+(?:est[aá]ndar|a\s+medida))?|(?:un|el)\s+descuento\s+del?\s+50\s*%\s+(?:en|sobre)\s+(?:la\s+|el\s+|tu\s+|su\s+)?(?:instalaci[oó]n|setup)(?:\s+(?:est[aá]ndar|a\s+medida))?|(?:hasta el|antes del|al) 31 de diciembre|31\s*\/\s*12|navidad|navide[nñ]a)(?![\p{L}\p{N}])/giu;
 function chValidarMensaje(texto, v) {
   const t = chLineas(texto);
   let flat = chPlano(t);
   if (v.cfg && v.cfg.promo) {
-    if (CH_PROMO_EN_MENSUALIDAD.test(cmNorm(flat))) return 'oferta';
+    if (chPromoEnMensualidad(cmNorm(flat))) return 'oferta';
     flat = chPlano(flat.replace(CH_PROMO_PERMITIDA, ' '));
   }
   if (!/\p{L}/u.test(flat)) return 'vacio';
@@ -1335,7 +1344,7 @@ function chValidarMensaje(texto, v) {
   if (CH_CIFRA_DE_CONSUMO.test(n)) return 'consumo';
   if (CH_ACREDITA_MODELO.test(n)) return 'banco';
   const d = chDatos(v.cfg);
-  const propios = ['USD', 'Promo', 'Navideña', 'Navidad', 'Setup', 'BCB', v.cfg.nombreNegocio, v.cfg.nombreAsistente, d.asistente].concat((Array.isArray(v.cfg.planes) ? v.cfg.planes : []).map((x) => x && x.nombre))
+  const propios = ['USD'].concat(v.cfg.promo ? ['Promo', 'Navideña', 'Navidad', 'Setup', 'BCB'] : []).concat([v.cfg.nombreNegocio, v.cfg.nombreAsistente, d.asistente]).concat((Array.isArray(v.cfg.planes) ? v.cfg.planes : []).map((x) => x && x.nombre))
     .concat((d.rubros || []).map((r) => r.nombre + ' ' + r.titulo)).concat((Array.isArray(v.textos) ? v.textos : []).map((x) => (chTexto(x).match(/\p{Lu}[\p{L}]+/gu) || []).join(' ')))
     .filter((x) => typeof x === 'string' && x !== '').join(' ').split(/\s+/);
   if (chSistemaAjeno(flat, propios, true)) return 'sistema';
