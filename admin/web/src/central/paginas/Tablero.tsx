@@ -325,6 +325,8 @@ export function catalogoExternoActivo(cfg: Record<string, unknown> | undefined):
 export function TableroComercio({ tenantId, esAdmin }: { tenantId: string; esAdmin: boolean }) {
   const modulos = useModulos(tenantId) ?? [];
   const nombreItems = capacidadesDeConsola(modulos).etiquetaCatalogo.toLowerCase();
+  // El mismo módulo que exige el servidor para atender con la tienda en línea; lo decide la fachada.
+  const conCatalogoWeb = capacidadesDeConsola(modulos).conVistaPrevia;
   // La tarjeta «Hoy» no se pinta si NovuChat la ocultó (el horario lo dice el
   // asistente desde su configuración, no esta pantalla). Mientras carga, tampoco.
   const ocultos = useConsolaOculta(tenantId);
@@ -498,10 +500,10 @@ export function TableroComercio({ tenantId, esAdmin }: { tenantId: string; esAdm
           <Dato valor={datos.items} rotulo={nombreItems} />
           {datos.agendas > 0 && <Dato valor={datos.agendas} rotulo="agendas" />}
         </div>
-        {datos.catalogoExterno && modulos.includes('catalogo-web') && (
+        {datos.catalogoExterno && conCatalogoWeb && (
           <p className="text-muted">Su asistente ofrece el catálogo de su tienda en línea.</p>
         )}
-        {datos.items === 0 && !(datos.catalogoExterno && modulos.includes('catalogo-web')) && (
+        {datos.items === 0 && !(datos.catalogoExterno && conCatalogoWeb) && (
           <p className="vacio">
             Sin servicios cargados, el asistente puede conversar pero no ofrecer
             nada concreto ni agendar. Es lo primero que conviene completar.
