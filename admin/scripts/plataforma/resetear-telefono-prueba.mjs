@@ -119,7 +119,7 @@ export const USO = '  node scripts/plataforma/resetear-telefono-prueba.mjs --pro
   + '[--aplicar --respaldo <ruta> --confirmo-produccion <tenant>]\n'
   + '  node scripts/plataforma/resetear-telefono-prueba.mjs --revertir --respaldo <ruta> --proyecto <id> --tenant qtaco --tel <dígitos> '
   + '[--aplicar --confirmo-produccion <tenant>]\n'
-  + `  (con TELEFONOS_PRUEBA, GCP_PROJECT_ID_STAGING y GCP_PROJECT_ID_PROD en el entorno; cualquier tenant con flujo en su ficha, salvo ${TENANTS_RESERVADOS.join(', ')})`;
+  + `  (con TELEFONOS_PRUEBA, GCP_PROJECT_ID_STAGING y GCP_PROJECT_ID_PROD en el entorno; cualquier tenant con flujo en su ficha, salvo ${TENANTS_RESERVADOS.filter((t) => t !== RESERVADO_CON_REINICIO).join(', ')}; de la cuenta de NovuChat, solo su chat: --tenant novuchat)`;
 
 export function analizarArgumentos(argvOriginal, env = process.env, opciones = {}) {
   const problemas = [];
