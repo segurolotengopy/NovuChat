@@ -150,6 +150,7 @@ cita sigue resolviéndose.
   §12.5, §12.10) son de la revisora y no se editan desde acá.
 - `docs/arquitectura/consola-oculta.md`: la lista `consolaOculta` por comercio
   (presentación, no límite), el script que la escribe y qué oculta cada id.
+- `docs/arquitectura/campos-del-asistente.md` (14/12/2026): `variantesAsistente` por comercio y la fuente única campo × variante, atada al código de `Flujos/` por una prueba de huellas.
 - `docs/arquitectura/conversaciones.md` (16/10/2026): H1 de Conversaciones tal como
   está en `main` (búsqueda por palabra, no leídos, ventana de 24 h, índices, bandera,
   relleno y reversión) y, al final, el resumen de H2 que apunta a su contrato.

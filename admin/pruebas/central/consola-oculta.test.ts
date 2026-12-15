@@ -27,6 +27,10 @@ import {
 // --- Sustitutos de las pantallas: sin red, sin router real, con una lista fija. -------------------
 let LISTA: readonly string[] | null = null;
 vi.mock('../../web/src/core/lib/firebase', () => ({ db: {}, funciones: {}, auth: { currentUser: null } }));
+// Usuarios lee la sesión (para decidir «Quitar usuario»): aquí, sin sesión y sin permisos.
+vi.mock('../../web/src/core/lib/contexto', () => ({
+  useSesion: () => ({ usuario: null, permisos: { propietario: false, tenants: {}, version: 0 } }),
+}));
 vi.mock('../../web/src/central/componentes/ConsolaOculta', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../web/src/central/componentes/ConsolaOculta')>();
   return { ...real, useConsolaOculta: () => LISTA };
