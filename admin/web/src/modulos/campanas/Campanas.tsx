@@ -18,6 +18,7 @@ import { collection, doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from 
 import { Link, useParams } from 'react-router-dom';
 import { auth, db } from '../../core/lib/firebase';
 import { TextoSeguro } from '../../central/componentes/TextoSeguro';
+import { useCamposDelAsistente } from '../../central/lib/camposDelAsistente';
 import { PLANES, PLANES_PUBLICADOS, esPlanPublicado, esPlanVendible, limiteDeCampanas, nombreDePlan } from '../../central/lib/planes';
 import {
   MAX_ADIDS, MAX_LARGO_TITULAR, MAX_TITULARES, TOPE_ANGULO, TOPE_TEXTO_CAMPANA, campanaParaGuardar, diaBolivia, estadoVisible, fechaLegible, hashListaEnNavegador, idNuevo,
@@ -50,6 +51,9 @@ function leerRevisiones(valor: unknown): { hash: string; porCampana: Record<stri
 
 export function Campanas() {
   const { tenantId = '' } = useParams();
+  // La frase de «respuesta directa» solo se dice si el asistente de este comercio la cumple (null = carga: no se dice).
+  const { visibles } = useCamposDelAsistente(tenantId);
+  const respuestaDirecta = visibles !== null && visibles.has('campanaRespuestaDirecta');
   const hoy = diaBolivia();
   const [existe, setExiste] = useState(false);
   const [lista, setLista] = useState<Campana[]>([]);
@@ -136,13 +140,13 @@ export function Campanas() {
       <p className="ayuda">
         Cuando crea un anuncio de Meta que lleva a WhatsApp, elige el mensaje que le queda
         escrito a la persona. <strong>Pegue aquí ese mismo texto</strong>, con las fechas de la
-        campaña. Cuando alguien llegue con ese mensaje, el asistente no le muestra el menú: le
-        responde directo a lo que vino a buscar.
+        campaña. Cuando alguien llegue con ese mensaje, el asistente reconoce de qué campaña viene.
+        {respuestaDirecta && ' Y le responde directo a lo que vino a buscar, sin mostrarle el menú.'}
       </p>
       <p className="ayuda">
         No importan las mayúsculas, las tildes, los signos ni los emojis; una palabra de más o de
-        menos, sí. Si el texto es igual a una opción de su menú, la persona entra directo a esa
-        opción. Antes de aplicarla revisamos que las fechas tengan sentido y que el texto sea de lo
+        menos, sí. {respuestaDirecta && 'Si el texto es igual a una opción de su menú, la persona entra directo a esa opción. '}
+        Antes de aplicarla revisamos que las fechas tengan sentido y que el texto sea de lo
         que su negocio ofrece.
       </p>
 

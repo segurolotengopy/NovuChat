@@ -9,13 +9,19 @@
  *     datos exigidos y condiciones de publicación.
  * Mensajes por conversación: 0 (es un armador de archivos; no envía nada).
  */
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo .mjs sin tipos
-import { crearArmadorDeVenta } from '../../../../Flujos/src/modulos/venta-digital/construir-venta.mjs';
+import { crearArmadorDeVenta, nombreLocal, SUFIJO_LOCAL, URL_AVISAR_EXPR, URL_COTEJAR_EXPR } from '../../../../Flujos/src/modulos/venta-digital/construir-venta.mjs';
+// @ts-expect-error módulo .mjs sin tipos
+import { WEBHOOK_DEL_CARRITO } from '../../../../Flujos/src/modulos/catalogo-web/carrito-del-catalogo.mjs';
+import { entornoDelEmulador } from '../../core/entorno-del-hijo.ts';
 import { hallazgosDeLaRafaga } from '../../../../Flujos/src/core/rafaga/rafaga.mjs';
+
+import { fileURLToPath } from 'node:url';
 
 type M = Record<string, unknown>;
 const RAFAGA = { ancla: { nodo: 'Puerta del turno', salida: 0, destino: '¿Bajar medio?' }, fuente: 'Normalizar entrada', campos: { texto: 'texto' }, consumidor: 'Decidir turno', puerta: "$('Puerta del turno').first().json.ruta === 'sigue'", posicion: [0, 0] };
@@ -263,6 +269,241 @@ describe('datos y publicación salen del manifiesto', () => {
   it('guardiaDePublicacion: un marcador REEMPLAZAR_ en cualquier parte del flujo se reporta, sin mostrar valores', () => {
     const h = armador().guardiaDePublicacion({ flujo: { nodes: [nodo('X', { parameters: { a: 'REEMPLAZAR_UNA_RUTA' } })] }, datos: {} }) as string[];
     expect(h).toContain('marcador sin sustituir: REEMPLAZAR_UNA_RUTA');
+  });
+});
+
+
+// --------------------------------------------------------------------------- Etapa E1 (14/12/2026): opciones nuevas, APAGADAS por omisión
+// Cada opción tiene DOS pruebas: apagada (ausente, `null` o `false`) la salida es la de siempre; encendida produce lo del manifiesto que la usa. Negocio de mentira: ningún nombre ni dominio de un cliente.
+describe('E1: las opciones nuevas están apagadas por omisión y el manifiesto de siempre no las declara', () => {
+  const NUEVAS = ['catalogoExterno', 'destinosDelAlias', 'verificadorInterno', 'carritoEstricto', 'exigirEnCodigo', 'local'];
+  it('el manifiesto de mentira no declara ninguna y crea el armador; declararlas apagadas (`null`/`false`) también', () => {
+    for (const c of NUEVAS) expect((manifiesto() as M)[c], c).toBeUndefined();
+    expect(() => armador()).not.toThrow();
+    expect(() => armador({ catalogoExterno: null, destinosDelAlias: false, verificadorInterno: null, carritoEstricto: false, exigirEnCodigo: null, local: null })).not.toThrow();
+  });
+  it('NEGADO: cada opción con la forma equivocada lanza `manifiesto incompleto`', () => {
+    const malos: [string, unknown][] = [
+      ['catalogoExterno', {}], ['catalogoExterno', { anfitriones: [], expresionMercado: 'x' }], ['catalogoExterno', { anfitriones: ['Mal Host'], expresionMercado: 'x' }], ['catalogoExterno', { anfitriones: ['a.test'] }], ['catalogoExterno', 'si'],
+      ['destinosDelAlias', 'si'], ['carritoEstricto', 1],
+      ['verificadorInterno', 'https://x.test/v'], ['verificadorInterno', ''], ['verificadorInterno', 5],
+      ['exigirEnCodigo', {}], ['exigirEnCodigo', [{ cuando: 'a', exige: [], texto: 't' }]], ['exigirEnCodigo', [{ cuando: 'a', exige: ['b'] }]],
+      ['local', {}], ['local', { clavesLocales: [], formas: { x: 'no es función' } }], ['local', { clavesLocales: 'x', formas: {} }],
+    ];
+    for (const [c, v] of malos) expect(() => armador({ [c]: v }), `${c}=${JSON.stringify(v)}`).toThrow(/manifiesto incompleto/);
+  });
+  it('`publicacion`: `umbralPositivo` o `declarado`, uno solo; `exigirEnlaceDelCatalogo` y `leyendaDeclarado` con su forma', () => {
+    const pub = manifiesto().publicacion as M;
+    const { umbralPositivo: _u, ...sinUmbral } = pub;
+    const declarado = { clave: 'costo', pendiente: 'el comercio no dijo el costo' };
+    expect(() => crearArmadorDeVenta(manifiesto({ publicacion: { ...sinUmbral, declarado } }))).not.toThrow();
+    expect(() => crearArmadorDeVenta(manifiesto({ publicacion: { ...pub, declarado } }))).toThrow(/no los dos/);
+    expect(() => crearArmadorDeVenta(manifiesto({ publicacion: sinUmbral }))).toThrow(/manifiesto incompleto/);
+    expect(() => crearArmadorDeVenta(manifiesto({ publicacion: { ...sinUmbral, declarado: { clave: 'costo' } } }))).toThrow(/manifiesto incompleto/);
+    expect(() => crearArmadorDeVenta(manifiesto({ publicacion: { ...pub, exigirEnlaceDelCatalogo: 'si' } }))).toThrow(/exigirEnlaceDelCatalogo/);
+    expect(() => crearArmadorDeVenta(manifiesto({ publicacion: { ...pub, leyendaDeclarado: '' } }))).toThrow(/leyendaDeclarado/);
+  });
+});
+
+describe('E1: `catalogoExterno` (el nodo «Traer catálogo» y su guardia literal)', () => {
+  const HOST = 'tienda.ejemplo.test';
+  const EXPR = "{{ ((d) => d.length < 10 ? 'X' : 'BO')(String($('Normalizar entrada').first().json.from || '')) }}";
+  const RUTA = '/api/novuchat/v1/catalogo?mercado=';
+  const con = () => armador({ catalogoExterno: { anfitriones: [HOST], expresionMercado: EXPR } });
+  const url = (h: string, expr = EXPR) => `=https://${h}${RUTA}${expr}`;
+  it('apagada: «Traer catálogo» se juzga como un nodo HTTP más (la lista de anfitriones comunes) y nada de la tienda cambia', () => {
+    const a = armador();
+    expect(a.anfitrionPermitido(url(HOST), 'Traer catálogo')).toBe(false);
+    expect(a.anfitrionPermitido('=REEMPLAZAR_URL_CATALOGO' + RUTA + EXPR, 'Traer catálogo')).toBe(false);
+    // el nodo con un proxy no es un hallazgo de publicación (la opción apagada no lo mira)
+    const flujo = { nodes: [nodo('Traer catálogo', { parameters: { url: url('otro.test'), options: { proxy: 'http://p' } } })] };
+    expect((a.guardiaDePublicacion({ flujo, datos: {} }) as string[]).join(' ')).not.toMatch(/Traer catálogo/);
+  });
+  it('encendida: solo la base (marcador o un anfitrión EXACTO) + la ruta v1 + la expresión LITERAL; todo lo demás se rechaza', () => {
+    const a = con();
+    expect(a.anfitrionPermitido(url(HOST), 'Traer catálogo')).toBe(true);
+    expect(a.anfitrionPermitido('=REEMPLAZAR_URL_CATALOGO' + RUTA + EXPR, 'Traer catálogo')).toBe(true);
+    for (const malo of [url('otro.ejemplo.test'), url(HOST + ':8443'), url(HOST + '.evil.test'), url('x.' + HOST), url(HOST, "{{ 'AR' }}"), url(HOST, EXPR + ' '), `=http://${HOST}${RUTA}${EXPR}`, `=https://${HOST}/api/novuchat/v1/inventario?mercado=${EXPR}`]) expect(a.anfitrionPermitido(malo, 'Traer catálogo'), malo).toBe(false);
+    // la misma URL en OTRO nodo no entra: solo vale para «Traer catálogo»
+    expect(a.anfitrionPermitido(url(HOST), 'Otro nodo')).toBe(false);
+  });
+  it('encendida: la guardia de publicación exige que el Bearer no se desvíe (query, cabeceras, proxy, certificados, redirecciones) y que el host sea el de la lista', () => {
+    const flujo = (parameters: M) => ({ nodes: [nodo('Traer catálogo', { parameters })] });
+    const dice = (p: M) => (con().guardiaDePublicacion({ flujo: flujo(p), datos: {} }) as string[]).join(' ');
+    expect(dice({ url: url(HOST) })).not.toMatch(/Traer catálogo/);
+    expect(dice({ url: url(HOST), sendQuery: true })).toMatch(/no puede llevar query, cabeceras propias, proxy/);
+    expect(dice({ url: url(HOST), sendHeaders: true })).toMatch(/no puede llevar query/);
+    expect(dice({ url: url(HOST), options: { proxy: 'http://p' } })).toMatch(/no puede llevar query/);
+    expect(dice({ url: url(HOST), options: { allowUnauthorizedCerts: true } })).toMatch(/no puede llevar query/);
+    expect(dice({ url: url(HOST), options: { redirect: { redirect: { followRedirects: true } } } })).toMatch(/no puede llevar query/);
+    expect(dice({ url: url(HOST), options: { redirect: { redirect: { followRedirects: false } } } })).not.toMatch(/no puede llevar query/);
+    expect(dice({ url: url('otro.test') })).toMatch(/«Traer catálogo» apunta a un host que no está en la lista de anfitriones de la tienda/);
+  });
+  it('`cargarDatos` exige `catalogoUrl` = marcador solo con la opción encendida', () => {
+    const d = datosValidos();
+    expect(() => armador({ crm: null }).cargarDatos(d)).not.toThrow();
+    expect(() => armador({ crm: null, catalogoExterno: { anfitriones: [HOST], expresionMercado: EXPR } }).cargarDatos(d)).toThrow(/catalogoUrl: tiene que ser exactamente REEMPLAZAR_URL_CATALOGO/);
+    expect(() => armador({ crm: null, catalogoExterno: { anfitriones: [HOST], expresionMercado: EXPR } }).cargarDatos(datosValidos((x) => { x.catalogoUrl = 'REEMPLAZAR_URL_CATALOGO'; }))).not.toThrow();
+  });
+});
+
+describe('E1: `destinosDelAlias` (las dos llamadas con destino fijo)', () => {
+  const flujo = { nodes: [nodo('Cotejar en el servidor', { type: 'n8n-nodes-base.httpRequest', parameters: { url: URL_COTEJAR_EXPR } }), nodo('Avisar al servidor', { type: 'n8n-nodes-base.httpRequest', parameters: { url: URL_AVISAR_EXPR, method: 'POST', jsonBody: "evento: 'cobro_cancelado'" } })], connections: {} };
+  it('las expresiones solo nombran dos destinos fijos de la consola y ningún dato del flujo en la ruta', () => {
+    expect(URL_COTEJAR_EXPR).toMatch(/^=\{\{ \$json\.cuerpoAlias \? 'https:\/\/[a-z0-9.-]+\/cotejarAliasArs' : 'https:\/\/[a-z0-9.-]+\/cotejarComprobanteVenta' \}\}$/);
+    expect(URL_AVISAR_EXPR).toMatch(/pedirAliasArs' : 'https:\/\/[a-z0-9.-]+\/ingesta' \}\}$/);
+  });
+  it('apagada: esa expresión no es un destino válido (ni el anfitrión ni la guardia de los nodos la aceptan)', () => {
+    const a = armador();
+    expect(a.anfitrionPermitido(URL_COTEJAR_EXPR, 'Cotejar en el servidor')).toBe(false);
+    expect(a.anfitrionPermitido(URL_AVISAR_EXPR, 'Avisar al servidor')).toBe(false);
+    const h = (a.guardias('prueba', flujo) as string[]).join(' ');
+    expect(h).toMatch(/«Cotejar en el servidor» no llama a cotejarComprobanteVenta/);
+    expect(h).toMatch(/«Avisar al servidor» no hace POST a la ingesta/);
+  });
+  it('encendida: la expresión EXACTA de cada nodo pasa; cualquier variante, o la misma en otro nodo, no', () => {
+    const a = armador({ destinosDelAlias: true });
+    expect(a.anfitrionPermitido(URL_COTEJAR_EXPR, 'Cotejar en el servidor')).toBe(true);
+    expect(a.anfitrionPermitido(URL_AVISAR_EXPR, 'Avisar al servidor')).toBe(true);
+    expect(a.anfitrionPermitido(URL_COTEJAR_EXPR, 'Avisar al servidor')).toBe(false);
+    expect(a.anfitrionPermitido(URL_COTEJAR_EXPR.replace('cotejarAliasArs', 'otraRuta'), 'Cotejar en el servidor')).toBe(false);
+    const h = (a.guardias('prueba', flujo) as string[]).join(' ');
+    expect(h).not.toMatch(/«Cotejar en el servidor» no llama a cotejarComprobanteVenta/);
+    expect(h).not.toMatch(/«Avisar al servidor» no hace POST a la ingesta/);
+  });
+});
+
+describe('E1: `verificadorInterno` (la URL interna del receptor, solo en su nodo)', () => {
+  const INTERNA = 'http://receptor.interno.test:8081/v1/interno/verificar';
+  const verificar = (u: string) => ({ nodes: [nodo('Verificar firma con el receptor', { type: 'n8n-nodes-base.httpRequest', parameters: { url: u, jsonBody: 'wabaIdEsperado: "REEMPLAZAR_WABA"' } })], connections: {} });
+  it('apagada: la URL interna no se admite en ningún nodo, y mencionarla en otro nodo no es hallazgo', () => {
+    const a = armador();
+    expect(a.anfitrionPermitido(INTERNA, 'Verificar firma con el receptor')).toBe(false);
+    expect((a.guardias('produccion', verificar(INTERNA)) as string[]).join(' ')).toMatch(/«Verificar firma con el receptor» llama a un anfitrión no permitido(?! \()/);
+    const otro = { nodes: [nodo('Otro', { parameters: { a: 'receptor-clientes' } })], connections: {} };
+    expect((a.guardias('produccion', otro) as string[]).join(' ')).not.toMatch(/menciona el verificador interno/);
+  });
+  it('encendida: solo la constante EXACTA, y solo en «Verificar firma con el receptor»; en cualquier otro nodo es hallazgo', () => {
+    const a = armador({ verificadorInterno: INTERNA });
+    expect(a.anfitrionPermitido(INTERNA, 'Verificar firma con el receptor')).toBe(true);
+    expect(a.anfitrionPermitido('REEMPLAZAR_URL', 'Verificar firma con el receptor')).toBe(true);
+    for (const malo of [INTERNA + '/', INTERNA.replace('http:', 'https:'), INTERNA.replace(':8081', ':8082'), INTERNA.replace('verificar', 'otra'), INTERNA + '?x=1', INTERNA.toUpperCase()]) expect(a.anfitrionPermitido(malo, 'Verificar firma con el receptor'), malo).toBe(false);
+    expect(a.anfitrionPermitido(INTERNA, 'Otro nodo')).toBe(false);
+    expect((a.guardias('produccion', verificar(INTERNA)) as string[]).join(' ')).not.toMatch(/llama a un anfitrión no permitido/);
+    expect((a.guardias('produccion', verificar(INTERNA.replace('http:', 'https:'))) as string[]).join(' ')).toMatch(/solo el marcador o la URL interna exacta del verificador/);
+    const otro = { nodes: [nodo('Otro', { parameters: { a: 'receptor-clientes' } })], connections: {} };
+    expect((a.guardias('prueba', otro) as string[]).join(' ')).toMatch(/el nodo «Otro» menciona el verificador interno del receptor/);
+  });
+});
+
+describe('E1: `carritoEstricto` (el dato del carrito y su credencial única)', () => {
+  const carrito = (cred: string) => ({ nodes: [nodo(WEBHOOK_DEL_CARRITO, { type: 'n8n-nodes-base.webhook', parameters: { path: 'REEMPLAZAR_RUTA_CARRITO_COMERCIO_DE_PRUEBA' }, credentials: { httpHeaderAuth: { name: cred } } }), nodo('Traer configuración', { credentials: { httpHeaderAuth: { name: 'la de la ingesta' } } })], connections: {} });
+  it('apagada: `cargarDatos` no exige `carritoMarcador` y la credencial del carrito no se compara con la de «Traer configuración»', () => {
+    expect(() => armador({ crm: null }).cargarDatos(datosValidos())).not.toThrow();
+    expect((armador().guardias('produccion', carrito('otra')) as string[]).join(' ')).not.toMatch(/MISMA credencial/);
+  });
+  it('encendida: `carritoMarcador` tiene que ser exactamente el marcador del tenant', () => {
+    const a = armador({ crm: null, carritoEstricto: true });
+    expect(() => a.cargarDatos(datosValidos())).toThrow(/carritoMarcador: tiene que ser exactamente REEMPLAZAR_RUTA_CARRITO_COMERCIO_DE_PRUEBA/);
+    expect(() => a.cargarDatos(datosValidos((d) => { d.carritoMarcador = 'REEMPLAZAR_RUTA_CARRITO_OTRO'; }))).toThrow(/carritoMarcador/);
+    expect(() => a.cargarDatos(datosValidos((d) => { d.carritoMarcador = 'REEMPLAZAR_RUTA_CARRITO_COMERCIO_DE_PRUEBA'; }))).not.toThrow();
+  });
+  it('encendida: el webhook del carrito tiene que usar LA MISMA credencial que «Traer configuración» (también con la ruta ya sustituida)', () => {
+    const a = armador({ carritoEstricto: true });
+    expect((a.guardias('produccion', carrito('otra')) as string[]).join(' ')).toMatch(/«Carrito del catálogo» debe usar la MISMA credencial de cabecera que «Traer configuración»/);
+    expect((a.guardias('produccion', carrito('la de la ingesta')) as string[]).join(' ')).not.toMatch(/MISMA credencial/);
+    expect((a.guardias('produccion', carrito('otra'), { rutaCarritoSustituida: true }) as string[]).join(' ')).toMatch(/MISMA credencial/);
+  });
+});
+
+describe('E1: `exigirEnCodigo` (una pieza común que un nodo tiene que traer)', () => {
+  const REGLA = { cuando: 'function usaLibreria', exige: ['function piezaA(', 'function piezaB('], texto: 'usa la librería pero no trae las piezas comunes: son obligatorias' };
+  const flujo = (codigo: string) => ({ nodes: [nodo('Nodo X', { parameters: { jsCode: codigo } })], connections: {} });
+  it('apagada: usar la librería sin las piezas no es hallazgo', () => {
+    expect((armador().guardias('prueba', flujo('function usaLibreria() {}')) as string[]).join(' ')).not.toMatch(/piezas comunes/);
+  });
+  it('encendida: sin todas las piezas es hallazgo y nombra el nodo; con todas, o sin la librería, no', () => {
+    const a = armador({ exigirEnCodigo: [REGLA] });
+    const dice = (c: string) => (a.guardias('prueba', flujo(c)) as string[]).join(' ');
+    expect(dice('function usaLibreria() {}')).toMatch(/«Nodo X» usa la librería pero no trae las piezas comunes: son obligatorias/);
+    expect(dice('function usaLibreria() {} function piezaA() {}')).toMatch(/«Nodo X» usa la librería/);
+    expect(dice('function usaLibreria() {} function piezaA() {} function piezaB() {}')).not.toMatch(/piezas comunes/);
+    expect(dice('function otra() {}')).not.toMatch(/piezas comunes/);
+  });
+});
+
+describe('E1: `local` (`--local --datos <archivo>.local.json`)', () => {
+  const FORMAS = { 'configBase.telefono': (v: string) => /^\d{8,12}$/.test(v) };
+  const CLAVES = ['nombreFlujo', 'nombreFlujoPrueba', 'credenciales', 'receptor', 'pruebaRuta', 'configBase'];
+  const local = () => armador({ crm: null, local: { clavesLocales: CLAVES, formas: FORMAS } });
+  const archivoLocal = (d: unknown, sufijo = SUFIJO_LOCAL): string => { const r = join(tmp(), `l-${Math.random().toString(36).slice(2)}${sufijo}`); writeFileSync(r, JSON.stringify(d)); return r; };
+  it('los nombres locales salen del nombre del flujo', () => {
+    expect(SUFIJO_LOCAL).toBe('.local.json');
+    expect(nombreLocal('x.json')).toBe('x.local.json');
+    expect(nombreLocal('x.prueba.json')).toBe('x.prueba.local.json');
+  });
+  it('apagada: `cargarDatosLocal` y `construirLocal` lanzan; `--local` es un argumento desconocido (sale 2) y `--publicable` no corre las guardias de lo armado', () => {
+    expect(() => armador({ crm: null }).cargarDatosLocal(archivoLocal({}), datosValidos())).toThrow(/«local» está apagada/);
+    expect(() => armador({ crm: null }).construirLocal({ datosLocal: archivoLocal({}) })).toThrow(/«local» está apagada/);
+    const AQUI = fileURLToPath(new URL('.', import.meta.url));
+    const r = spawnSync(process.execPath, [join(AQUI, '../../../../Flujos/clientes/walisuma/construir.mjs'), '--local', '--datos', 'x.local.json'], { encoding: 'utf8', env: entornoDelEmulador({}) });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toMatch(/argumento desconocido: --local --datos x\.local\.json\. Solo existen --verificar y --publicable; sin argumentos escribe los JSON\./);
+  });
+  it('encendida: fusiona sobre los versionados (una clave local gana) y nombra el campo de lo que rechaza', () => {
+    const a = local();
+    const v = datosValidos();
+    const d = a.cargarDatosLocal(archivoLocal({ nombreFlujo: 'Mi flujo', credenciales: { ingesta: 'Credencial real de ingesta' }, configBase: { telefono: '59170000001' } }), v);
+    expect(d.nombreFlujo).toBe('Mi flujo');
+    expect(d.credenciales).toMatchObject({ ingesta: 'Credencial real de ingesta', graph: 'REEMPLAZAR_CRED_GRAPH' });
+    expect(d.configBase).toMatchObject({ telefono: '59170000001', umbral: 100 });
+    expect(() => a.cargarDatosLocal(archivoLocal({}, '.json'), v)).toThrow(/tiene que terminar en \.local\.json/);
+    expect(() => a.cargarDatosLocal(join(tmp(), 'no-existe.local.json'), v)).toThrow(/no existe el archivo de datos local/);
+    expect(() => a.cargarDatosLocal(archivoLocal({ otra_cosa: 1 }), v)).toThrow(/«clave no reconocida»: no existe en los datos versionados/);
+    expect(() => a.cargarDatosLocal(archivoLocal({ configBase: { apiKey: 'x' } }), v)).toThrow(/nombre de clave de un secreto/);
+    expect(() => a.cargarDatosLocal(archivoLocal({ credenciales: { graph: 'EAAabcdefghijklmnop' } }), v)).toThrow(/el valor parece un token o una clave/);
+    expect(() => a.cargarDatosLocal(archivoLocal({ configBase: { telefono: 'abc' } }), v)).toThrow(/configBase\.telefono: forma no válida/);
+    expect(() => a.cargarDatosLocal(archivoLocal({ configBase: { modelo: 'm-2' } }), v)).not.toThrow(); // `modelo` tiene forma cerrada en `formasConfig` del manifiesto
+    expect(() => a.cargarDatosLocal(archivoLocal({ configBase: { modelo: 'otro' } }), v)).toThrow(/configBase\.modelo: forma no válida/);
+    expect(() => a.cargarDatosLocal(archivoLocal({ configBase: { texto_libre: 'hola' } }), v)).toThrow(/no existe en los datos versionados/);
+  });
+  it('encendida: un texto libre que no está en la lista blanca (`formas`) ni en `formasConfig` no se cambia por un archivo local', () => {
+    const v = datosValidos((d) => { d.configBase.mensaje = 'texto'; });
+    expect(() => local().cargarDatosLocal(archivoLocal({ configBase: { mensaje: 'otro texto' } }), v)).toThrow(/configBase\.mensaje: ese dato no se cambia desde un archivo local/);
+  });
+  it('encendida: `marcadoresDeLoArmado` solo devuelve marcadores que existen en los datos versionados', () => {
+    const v = datosValidos();
+    const flujo = { nodes: [nodo('A', { parameters: { a: 'REEMPLAZAR_TEL', b: 'REEMPLAZAR_AJENO' } })] };
+    expect(local().marcadoresDeLoArmado([flujo], v)).toEqual(['REEMPLAZAR_TEL']);
+  });
+});
+
+describe('E1: `publicacion.declarado`, `exigirEnlaceDelCatalogo` y `leyendaDeclarado`', () => {
+  const sinUmbral = (): M => { const { umbralPositivo: _u, ...r } = (manifiesto().publicacion as M); return r; };
+  const pub = (extra: M) => ({ ...sinUmbral(), declarado: { clave: 'costo', pendiente: 'el comercio no dijo el costo' }, ...extra });
+  const flujo = (cb: M) => ({ nodes: [nodo('Config base', { parameters: { assignments: { assignments: Object.entries(cb).map(([name, value]) => ({ name, value })) } } }), ...NODOS_PR3.map((n) => nodo(n)), nodo('Guardar comprobante')] });
+  const bien = { plantillaA: 'APPROVED', costo: 'A convenir', planillaId: 'a'.repeat(30) };
+  it('`declarado`: un texto vacío o ausente es hallazgo; con texto, no (y un `umbralPositivo` de 0 sí lo es: el de siempre)', () => {
+    const a = armador({ publicacion: pub({}) });
+    expect(a.guardiaDePublicacion({ flujo: flujo(bien), datos: {} })).toEqual([]);
+    expect(a.guardiaDePublicacion({ flujo: flujo({ ...bien, costo: '  ' }), datos: {} })).toEqual(['costo sin declarar: el comercio no dijo el costo']);
+    expect(a.guardiaDePublicacion({ flujo: flujo({ plantillaA: 'APPROVED', planillaId: 'a'.repeat(30) }), datos: {} })).toEqual(['costo sin declarar: el comercio no dijo el costo']);
+    expect(armador().guardiaDePublicacion({ flujo: flujo({ ...bien, umbral: 0 }), datos: {} })).toEqual(['umbral sin declarar: el comercio no dijo el monto']);
+  });
+  it('`exigirEnlaceDelCatalogo`: apagada no mira `enlaceCatalogo`; encendida exige un https con ruta y sin barra final', () => {
+    const dice = (a: ReturnType<typeof armador>, enlace?: string) => (a.guardiaDePublicacion({ flujo: flujo({ ...bien, ...(enlace === undefined ? {} : { enlaceCatalogo: enlace }) }), datos: {} }) as string[]).join(' | ');
+    expect(dice(armador({ publicacion: pub({}) }))).toBe('');
+    const a = armador({ publicacion: pub({ exigirEnlaceDelCatalogo: true }) });
+    expect(dice(a)).toMatch(/enlace del catálogo sin valor/);
+    expect(dice(a, 'http://x.test/catalogo')).toMatch(/enlace del catálogo sin valor/);
+    expect(dice(a, 'https://x.test')).toMatch(/apunta a la portada/);
+    expect(dice(a, 'https://x.test/catalogo/')).toMatch(/termina en barra/);
+    expect(dice(a, 'https://x.test/catalogo')).toBe('');
+  });
+  it('la planilla solo se exige a la variante de PRODUCCIÓN (la de prueba la lleva vacía a propósito)', () => {
+    const conPrueba = { nodes: [...flujo({ plantillaA: 'APPROVED', umbral: 100 }).nodes, nodo('Entrada de prueba')] };
+    expect(armador().guardiaDePublicacion({ flujo: conPrueba, datos: {} })).toEqual([]);
+    expect((armador().guardiaDePublicacion({ flujo: flujo({ plantillaA: 'APPROVED', umbral: 100 }), datos: {} }) as string[]).join(' ')).toMatch(/planillaId sin un id real/);
   });
 });
 
