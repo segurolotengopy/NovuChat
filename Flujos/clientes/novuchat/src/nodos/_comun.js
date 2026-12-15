@@ -33,8 +33,19 @@ function cnTodos(nombre) {
     return [];
   }
 }
+// La configuración del turno, con la capa de la PROMO de temporada si está vigente (`chConPromo`, datos.promo): vencida, es la de siempre.
 function cnCfg() {
-  return cnPrimero('Config del negocio') || {};
+  const c = cnPrimero('Config del negocio') || {};
+  // (el reloj del TURNO: el que fijó «Interpretar entrada»; ese nodo, que corre antes, usa el del servidor)
+  const t = cnPrimero('Interpretar entrada');
+  const ahora = t && Number.isFinite(Number(t.ahoraMs)) && Number(t.ahoraMs) > 0 ? Number(t.ahoraMs) : Date.now();
+  return typeof chConPromo === 'function' ? chConPromo(c, ahora) : c;
+}
+// La de una conversación: si llegó por la campaña (la ficha o un evento de este turno), con los cierres de la campaña.
+function cnCfgDeConversacion(cfg, ficha, eventos) {
+  if (typeof chConPromoDeConversacion !== 'function' || !cfg || !cfg.promo) return cfg;
+  const deLaCampana = (ficha && ficha.promo === true) || (Array.isArray(eventos) ? eventos : []).some((e) => e && e.promo === true);
+  return chConPromoDeConversacion(cfg, { promo: deLaCampana });
 }
 function cnDigitos(v) {
   return String(v === undefined || v === null ? '' : v).replace(/\D/g, '');

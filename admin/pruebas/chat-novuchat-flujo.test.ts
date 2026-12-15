@@ -370,7 +370,9 @@ function propiedades(w: W, t: T, from: string, entrada: string, tiposSinBotones:
     expect(c, `${que}: «menos de un minuto»`).not.toMatch(/menos de un minuto/i);
     expect(c.length, `${que}: cuerpo > 1.024`).toBeLessThanOrEqual(1024);
     // Ningún dígito en lo que sale salvo «24/7», «24 horas» y las cifras del mensaje de planes (65, 125, 25) que arma el código.
-    const sinPermitidos = c.replace(/\b(?:los\s+)?7\s+d[ií]as(?:\s+(?:de|a)\s+la\s+semana)?\b(?!\s+(?:de\s+prueba|gratis|gratuit\w*|libres?|sin\s+costo|de\s+garant\w*|extra))/gi, ' ').replace(/\b24\s*\/\s*7\b|\b24\s+horas\b/gi, ' ').replace(/USD (65|125|25)\b/g, ' ');
+    const sinPermitidos = c.replace(/\b(?:los\s+)?7\s+d[ií]as(?:\s+(?:de|a)\s+la\s+semana)?\b(?!\s+(?:de\s+prueba|gratis|gratuit\w*|libres?|sin\s+costo|de\s+garant\w*|extra))/gi, ' ').replace(/\b24\s*\/\s*7\b|\b24\s+horas\b/gi, ' ').replace(/USD (65|125|25)\b/g, ' ')
+      // (la PROMO de temporada, 14/12/2026: sus cifras las calcula el código desde la consola —50 %, 32,50, 62,50— y su vigencia «31 de diciembre» / «31/12»)
+      .replace(/USD (32,50|62,50)(?![\d,])|\b50\s*%|\b31 de diciembre\b|\b31\s*\/\s*12\b/g, ' ');
     // (el complemento de los planes trae a propósito los tamaños de agendas y de catálogo; ver `complementoPlanes`)
     // (el respaldo en texto del aviso de la falla a RECEPCIÓN lleva el teléfono del cliente a propósito, para que sepan a quién atender)
     if (e.a === REC && c === 'Aviso a recepción: no se pudo guardar el chat; se le ofreció recepción. Cliente: ' + from + '.') { /* teléfono del cliente, solo a recepción y con este texto exacto */ }
@@ -5068,5 +5070,52 @@ describe('negativa sin respaldo en el chat de NovuChat', () => {
   it('NIEGA: sin el dato, el flujo no corre la función (se condiciona a `datos.negativaSinRespaldo`)', () => {
     const armar = PRODUCCION.nodes.find((n) => n.name === 'Armar mensajes')!.parameters['jsCode'] as string;
     expect(armar).toContain("const ns = chDatos(cfg).negativaSinRespaldo;");
+  });
+});
+
+// ------------------------------------------------------------------------------ LA PROMO NAVIDEÑA 2026 por el flujo versionado (Andres, 14/12/2026)
+describe('la promo de temporada por el flujo: la bienvenida de la campaña, los precios con la promo y su vencimiento', () => {
+  const DIC = Date.parse('2026-12-20T12:00:00-04:00');
+  const ENE = Date.parse('2027-01-02T12:00:00-04:00');
+  const AD = '12345678000000'; // (un Ad ID de ejemplo: el real vive en la consola, nunca en el repositorio)
+  const CAMP = { id: 'promo-navidad-2026', texto: '', adIds: [AD], inicio: '2026-12-14T04:00:00.000Z', fin: '2027-01-01T04:00:00.000Z' };
+  const cuerpo = (e: Enviado): string => String(((inter(e)['body'] ?? {}) as J)['text'] ?? (e.payload['text'] as J | undefined)?.['body'] ?? '');
+  it('la frase del anuncio abre con la bienvenida de la promo (cifras calculadas del panel) y la lista SIN «Captación de clientes»; UN mensaje', () => {
+    const w = crear({ ahoraMs: DIC });
+    const t = jugar(w, MAMA).texto('Hola, vi su anuncio de la promo navideña');
+    expect(t.aMi).toHaveLength(1);
+    expect(tipoInter(t.aMi[0]!)).toBe('list');
+    expect(cuerpo(t.aMi[0]!)).toMatch(/USD 32,50/);
+    expect(cuerpo(t.aMi[0]!)).toMatch(/USD 62,50/);
+    expect(filasDe(t.aMi[0]!).map((f) => f['title'])).not.toContain('Captación de clientes');
+    expect(fichaDe(w, MAMA)?.['promo']).toBe(true);
+  });
+  it('el anuncio (referral con el Ad ID de la campaña de la consola) también abre con la bienvenida de la promo, aunque el texto sea «Hola»', () => {
+    const w = crear({ ahoraMs: DIC, panel: panel({ campanas: [CAMP] }) });
+    const t = jugar(w, OTRA, { referral: { source_id: AD, source_type: 'ad', source_url: 'https://fb.me/ejemplo' } }).texto('Hola');
+    expect(cuerpo(t.aMi[0]!)).toMatch(/USD 32,50/);
+    expect(fichaDe(w, OTRA)?.['promo']).toBe(true);
+  });
+  it('la IMAGEN del flyer (sin pie) abre con la bienvenida de la promo «recibí la imagen»; UN mensaje', () => {
+    const w = crear({ ahoraMs: DIC });
+    w.medio.categoria = 'otro';
+    w.medio.texto = 'PROMO NAVIDEÑA hasta el 31/12 50% DE DESCUENTO en la instalación Estándar USD 32,50';
+    const t = jugar(w, MAMA).imagen();
+    expect(t.aMi).toHaveLength(1);
+    expect(cuerpo(t.aMi[0]!)).toMatch(/recib[ií] la imagen/);
+    expect(cuerpo(t.aMi[0]!)).toMatch(/USD 32,50/);
+    expect(fichaDe(w, MAMA)?.['promo']).toBe(true);
+  });
+  it('un «Hola» sin anuncio no es de la campaña: la lista de siempre, sin cifras de la promo', () => {
+    const w = crear({ ahoraMs: DIC });
+    const t = jugar(w, TERCERA).texto('Hola');
+    expect(cuerpo(t.aMi[0]!)).not.toMatch(/32,50/);
+    expect(fichaDe(w, TERCERA)?.['promo']).toBe(false);
+  });
+  it('vencida (enero de 2027): un «Hola» recibe el saludo de siempre, con «Captación de clientes» y sin cifras de la promo', () => {
+    const w = crear({ ahoraMs: ENE });
+    const t = jugar(w, MAMA).texto('Hola');
+    expect(cuerpo(t.aMi[0]!)).not.toMatch(/32,50/);
+    expect(filasDe(t.aMi[0]!).map((f) => f['title'])).toContain('Captación de clientes');
   });
 });

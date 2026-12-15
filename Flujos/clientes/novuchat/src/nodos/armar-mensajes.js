@@ -12,7 +12,7 @@
 // plantilla, «Confirmar envío» lo deshace con un compromiso compensatorio).
 // ESTE MISMO CÓDIGO corre en «Armar mensajes» (pasada 1: la ficha de «Armar turno») y en «Replanificar mensajes» (pasada 2: la ficha GANADORA del primer `conflicto_version`, con el mismo
 // resultado del modelo, sin llamarlo otra vez). Si otra ejecución ya respondió estos eventos o llegó uno más nuevo, la pasada 2 no responde (la más nueva responde por todos).
-const cfg = cnCfg();
+let cfg = cnCfg();
 const t = cnPrimero('Interpretar entrada') || {};
 const from = String(t.from || '');
 const ahora = Number(t.ahoraMs) || Date.now();
@@ -35,6 +35,7 @@ if (pasada === 2) {
   base = r1.ganador;
 }
 const antes = chFichaVigente(base, ahora);
+cfg = cnCfgDeConversacion(cfg, antes, eventosTurno);
 if (pasada === 2 && eventosTurno.length) {
   // El ganador cambió la ficha. Si otra ejecución ya respondió estos eventos o hay uno más nuevo, responde ella; esta no (`chOtraEjecucionResponde`).
   if (chOtraEjecucionResponde(antes, eventosTurno.map((e) => e.seq))) return [];
@@ -112,7 +113,7 @@ if (plan.ruta === 'sin_estado') {
   // R5: los botones salen según lo ya hecho. Tras el traspaso, la lista de rubros (invita a otro negocio); si el cliente elige un rubro, empieza OTRO ciclo (`ciclo`).
   const ciclo = antes.equipoAhora === true && plan.ruta === 'modelo' && !!(plan.rubroElegido || (res.contexto === 'rubro' && res.rubroId));
   // Los botones y las ofertas los decide la TABLA (`CH_TABLA`, una vez por turno): «Ver planes» con interés y nunca tras pulsarlo; «Hablar con el equipo» cuando hace falta o se acabaron las preguntas y nunca tras pulsarlo.
-  const dec = chBotonesDe(chSituacion({ plan: Object.assign({}, plan, { sinPlanes: plan.ruta === 'planes' && !chFrasesDePrecios(cfg, plan.aMedida === true).length && !chArchivoDePlanes(cfg) }), res: res, eventos: eventos, ficha: antes }));
+  const dec = chBotonesDe(chSituacion({ plan: Object.assign({}, plan, { sinPlanes: plan.ruta === 'planes' && !chFrasesDePrecios(cfg, plan.aMedida === true).length && !chArchivoDePlanes(cfg) }), res: res, eventos: eventos, ficha: antes, promo: !!cfg.promo }));
   fila = dec.fila;
   // La lista de rubros sale tras el traspaso (invita a otro negocio) y cuando el cliente acaba de dar su nombre y su negocio sin que se le pida nada más (invita a elegir rubro).
   const trasTraspaso = antes.equipoAhora === true && !ciclo;
@@ -121,7 +122,7 @@ if (plan.ruta === 'sin_estado') {
   let anexo = '';
   // El mensaje del turno. La ficha que se guarda dice lo que salió (historial) y lo que el cliente dijo.
   let m;
-  if (plan.ruta === 'lista') m = chLista(cfg, plan.pitch === true, plan.listaPedida === true);
+  if (plan.ruta === 'lista') m = chLista(cfg, plan.pitch === true, plan.listaPedida === true, { promo: plan.promo === true, imagen: plan.promoImagen === true });
   else if (plan.ruta === 'planes') {
     // R6: los planes ya se mostraron y piden más: hechos nuevos del complemento, nunca el mismo texto ni la misma imagen (salvo que pregunten por el tope de un plan).
     if (antes.planesMostrados === true && plan.tope !== true) { m = chMensajeComplemento(cfg, { vez: antes.complementos, lista: est.lista, ficha: antes, equipo: dec.equipo }); complemento = true; }
