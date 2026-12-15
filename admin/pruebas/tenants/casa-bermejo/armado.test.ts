@@ -321,7 +321,7 @@ describe('versionado, no publicable y datos', () => {
     ponerBase(flujoListo, 'enlaceCatalogo', 'https://catalogo.ejemplo.com/tienda');
     expect(C.guardiaDePublicacion({ flujo: flujoListo, datos: DATOS })).toEqual([]);
     const otroHost = JSON.parse(JSON.stringify(flujoListo).replace('novutienda-sitio-stg.web.app', 'otro.ejemplo')) as Flujo;
-    expect(C.guardiaDePublicacion({ flujo: otroHost, datos: DATOS }).join(' ')).toMatch(/ANFITRIONES_TIENDA/);
+    expect(C.guardiaDePublicacion({ flujo: otroHost, datos: DATOS }).join(' ')).toMatch(/no está en la lista de anfitriones de la tienda/);
     const conMarcador = clonar(flujoListo); (nodo(conMarcador, 'Traer configuración')['parameters'] as J)['x'] = 'REEMPLAZAR_ALGO';
     expect(C.guardiaDePublicacion({ flujo: conMarcador, datos: DATOS }).join(' ')).toMatch(/REEMPLAZAR_ALGO/);
     const sinAprobar = clonar(flujoListo);

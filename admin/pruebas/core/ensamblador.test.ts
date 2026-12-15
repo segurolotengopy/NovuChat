@@ -973,7 +973,8 @@ describe('12. La clave `credenciales` (30/11/2026): con `lienzo`, las credencial
   });
 
   it('la forma del nombre propio es la de `construir.mjs` (`FORMA_NOMBRE_CREDENCIAL` y `PARECE_SECRETO`): las dos expresiones no divergen', () => {
-    const construir = readFileSync(join(RAIZ_FLUJOS, 'clientes/casa-bermejo/construir.mjs'), 'utf8');
+    // Desde la E1 de Casa Bermejo (14/12/2026) las dos expresiones viven en el armador común de venta digital (opción `local`), no en el construir.mjs del cliente.
+    const construir = readFileSync(join(RAIZ_FLUJOS, 'src/modulos/venta-digital/construir-venta.mjs'), 'utf8');
     const ensamblador = readFileSync(SCRIPT, 'utf8');
     for (const nombre of ['FORMA_NOMBRE_CREDENCIAL', 'PARECE_SECRETO']) {
       const de = (t: string) => new RegExp(`const ${nombre} = (/.+/u?);`).exec(t)?.[1];
