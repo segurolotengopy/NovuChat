@@ -115,13 +115,16 @@ test.describe('COB-02 · «Cambiar el QR» con el cobro real activo (reemplazoQr
     await expect(page.getByText(AVISO_OCULTO)).toHaveCount(0);
   });
 
-  async function llenarYEnviar(page: Page): Promise<void> {
+  async function llenarYEnviar(page: Page, confirmaPausa = true): Promise<void> {
     await page.getByLabel('Imagen del QR').setInputFiles({ name: 'qr.png', mimeType: 'image/png', buffer: qrEnPng('SINTETICO-QR-DE-PRUEBA-0002') });
     await page.getByLabel('¿A nombre de quién está la cuenta?').fill('Q Taco de Prueba SRL');
     await page.getByLabel('Número de la cuenta que recibe el dinero').fill('123456789');
     await page.getByLabel('¿Qué día vence el QR?').fill('2027-12-31');
     await page.getByLabel(/Miré en mi banco y confirmo/).check();
     await page.getByLabel(/NO tiene un importe fijo grabado/).check();
+    // Con el cobro activo, guardar lo deja en pausa: la casilla es obligatoria (solo existe con el cobro activo).
+    const pausa = page.getByLabel(/el cobro real queda en pausa/);
+    if (confirmaPausa && (await pausa.count()) > 0) await pausa.check();
     await formulario(page).click();
   }
 
@@ -139,13 +142,20 @@ test.describe('COB-02 · «Cambiar el QR» con el cobro real activo (reemplazoQr
     await expect(page.getByText('Cobrando', { exact: true })).toHaveCount(0);
   });
 
-  test('DEFECTO COB-02 / R7: con el cobro real activo, la pantalla debería advertir ANTES de enviar que cambiar el QR corta el cobro', async ({ page }) => {
-    // Hoy FALLA: no hay advertencia ni confirmación (la prueba hermana de arriba lo recorre). Cuando se corrija (o NovuChat oculte el
-    // reemplazo con `reemplazoQr`, caso cubierto arriba), esta prueba se pone roja y se quita la marca.
-    test.fail(true, 'COB-02 / R7 (matriz): cambiar el QR con el cobro real activo no advierte antes que se corta el cobro');
+  test('COB-02 / R7: con el cobro real activo, la pantalla advierte ANTES de enviar que guardar un QR nuevo deja el cobro en pausa', async ({ page }) => {
     await fijarCobroReal(FOGON, ACTIVO);
     await abrirQr(page);
     await expect(cambiar(page)).toBeVisible();
-    await expect(page.getByText(/apagar(á)? el cobro|se corta(rá)? el cobro|dejar[aá] de cobrar|cortar el cobro/i).first()).toBeVisible({ timeout: 3_000 });
+    await expect(page.getByText(/el cobro real queda en pausa/)).toBeVisible();
+  });
+
+  test('NEGATIVA: con el cobro real activo y la casilla de pausa sin marcar, no se llama al servidor y se pide marcarla', async ({ page }) => {
+    const { llamadas } = await simularFuncion(page, 'registrarQrDeCobro', { resultado: { registrado: true, problemas: [], advertencias: [], documento: 'venta' } });
+    await fijarCobroReal(FOGON, ACTIVO);
+    await abrirQr(page);
+    await llenarYEnviar(page, false);
+    await expect(page.getByText('Marque la casilla para confirmar que el cobro queda en pausa.').first()).toBeVisible();
+    expect(llamadas).toHaveLength(0);
+  });
   });
 });

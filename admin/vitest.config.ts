@@ -300,6 +300,7 @@ export const SUITES_PURAS = [
   'pruebas/central/prepago.test.ts',
   'pruebas/modulos/cobros/qr.test.ts',
   'pruebas/modulos/cobros/visor-consola.test.ts',
+  'pruebas/modulos/cobros/textos-honestos.test.ts',
   'pruebas/modulos/cobros/comprobantes-recibidos.test.ts',
   'pruebas/plataforma/region-y-cuenta.test.ts',
   'pruebas/plataforma/crm-cuenta-servicio.test.ts',
