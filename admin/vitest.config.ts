@@ -76,6 +76,8 @@ export const SUITES_PURAS = [
   'pruebas/captacion-minima-bateria.test.ts',
   'pruebas/chat-novuchat-lib.test.ts',
   'pruebas/chat-novuchat-flujo.test.ts',
+  'pruebas/chat-novuchat-modelo.test.ts',
+  'pruebas/core/modelo-proveedor.test.ts',
   'pruebas/chat-novuchat-bateria.test.ts',
   'pruebas/comun-sin-agente-sesion.test.ts',
   'pruebas/core/origen-chat-congelado.test.ts',
