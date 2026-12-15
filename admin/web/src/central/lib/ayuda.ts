@@ -383,7 +383,7 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
       'Toque «Agregar usuario». La persona queda en la lista y entra con su propio correo y contraseña.',
     ],
     elementos: [
-      { nombre: 'Quitar usuario', que: 'Lo ve el administrador que entró con su correo y contraseña. Toque «Sí, quitar» para confirmar: la persona deja de entrar a la consola de inmediato y, si tenía la edición del miniCRM, también se le quita. No se puede quitar al titular de la cuenta ni a usted mismo.' },
+      { nombre: 'Quitar usuario', que: 'Lo ve el administrador que entró con su correo y contraseña. Toque «Sí, quitar» para confirmar: la persona no puede volver a entrar a la consola; si la tiene abierta en ese momento, puede seguir usándola hasta una hora. Si tenía la edición del miniCRM, también se le quita. No se puede quitar al titular de la cuenta ni a usted mismo.' },
     ],
     consejos: [
       'Dé a cada persona su propio usuario: así la consola registra quién atendió a cada cliente.',
