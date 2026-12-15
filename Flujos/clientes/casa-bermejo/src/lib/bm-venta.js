@@ -594,7 +594,6 @@ function bmMontosDelSitioDifieren(texto, vendibles) {
   if (total) { trae = true; if (centavos(total[1]) !== sumaVivos) difiere = true; }
   return trae ? difiere : null;
 }
-const BM_TEXTO_PRECIOS_DISTINTOS = 'Los precios de ese mensaje no coinciden con los del catálogo de hoy: vale el total real del resumen.';
 // LA SECUENCIA DE PASOS DE LA ENTREGA, COMO DATO (Principal, 26/11/2026). Es una lista ORDENADA de pasos y cada paso es la lista de datos que se piden JUNTOS en un mismo mensaje; la lógica (`bmPasoActual`, `bmPideDeEntrega`, `bmEntregaFalta`, `bmPreguntaDelPaso`) solo la recorre.
 // Juntar dos pasos (nombre y cédula en uno) o cambiar el orden es cambiar esta tabla; reemplazar los pasos por un formulario de WhatsApp (Flows, a estudio) también. Lo que Andres decidió (26/11/2026):
 //   RECOJO: nombre, documento y celular de quien retira (1 paso; 01/12/2026).   ENVÍO (Bolivia, 3 pasos): departamento (lista de 9) → UN mensaje con la ciudad y, si quiere, una aclaración → UN mensaje con el nombre completo, la cédula y el celular de quien recoge el envío en la flota.
@@ -969,16 +968,28 @@ function bmTopeEmojis(base) {
   const v = crudo === undefined || crudo === null || String(crudo).trim() === '' ? NaN : Number(crudo);
   return Number.isInteger(v) && v >= 0 && v <= 9 ? v : 2;
 }
+// El dato `redaccion` del comercio, validado (sin él, o con una forma rara, error en voz alta): `maximo` (entero de 100 a 4096: caracteres de la redacción del modelo), `maxOraciones` (entero de 1 a 20)
+// y `piezasQueParecenPago` (palabras del catálogo que el filtro de datos de pago tomaría por una billetera digital: lista de 3 a 30 letras minúsculas).
+function bmRedaccionDelComercio() {
+  const d = vdDato('redaccion');
+  if (d === null || typeof d !== 'object' || Array.isArray(d)) throw new Error('Falta el dato «redaccion» (objeto) en los datos del comercio');
+  if (!Number.isInteger(d.maximo) || d.maximo < 100 || d.maximo > 4096) throw new Error('«redaccion.maximo» debe ser un entero de 100 a 4096 en los datos del comercio');
+  if (!Number.isInteger(d.maxOraciones) || d.maxOraciones < 1 || d.maxOraciones > 20) throw new Error('«redaccion.maxOraciones» debe ser un entero de 1 a 20 en los datos del comercio');
+  const lista = d.piezasQueParecenPago;
+  if (!Array.isArray(lista) || lista.some((p) => typeof p !== 'string' || !/^[a-zñáéíóú]{3,30}$/.test(p))) throw new Error('«redaccion.piezasQueParecenPago» debe ser una lista de palabras en minúsculas (de 3 a 30 letras) en los datos del comercio');
+  return { maximo: d.maximo, maxOraciones: d.maxOraciones, lista: lista };
+}
 function bmRedaccion(texto, textoCliente, vendibles, conEnlace, topeEmojis) {
+  const r = bmRedaccionDelComercio();
   const crudo = typeof texto === 'string' ? mtNombrarIds(texto.trim(), vendibles) : '';
   if (crudo === '' || bmPideDatoProhibido(crudo)) return '';
   const opciones = {
-    maximo: 900, permitirMontos: true, sinDatosDePago: true, sinAfirmarCompra: true, sinPromesasDeAviso: true, avisoRespaldado: false,
-    quienPromete: ['recepcion', 'el equipo', 'una persona', 'la tienda'], textoDelCliente: textoCliente, prohibidos: [BM_PROHIBIDOS_VOZ], maxOraciones: 8,
+    maximo: r.maximo, permitirMontos: true, sinDatosDePago: true, sinAfirmarCompra: true, sinPromesasDeAviso: true, avisoRespaldado: false,
+    quienPromete: ['recepcion', 'el equipo', 'una persona', 'la tienda'], textoDelCliente: textoCliente, prohibidos: [BM_PROHIBIDOS_VOZ], maxOraciones: r.maxOraciones,
   };
   const pulido = cmPulirRedaccion(crudo, opciones);
   // Un producto llamado «billetera» no debe confundirse con una billetera digital: la palabra se enmascara SOLO para esta revisión (el texto que sale es el pulido). La billetera digital sí queda prohibida.
-  if (pulido === '' || BM_AFIRMA_PRECIOS.test(vcNorm(pulido)) || (conEnlace !== true && BM_PROMETE_ENLACE.test(vcNorm(pulido))) || BM_PORCENTAJE.test(pulido) || BM_PROHIBIDOS_VOZ.test(vcNorm(pulido)) || cmMotivoDeRechazo(pulido.replace(/billeteras?(?! (?:digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)\b)/gi, 'pieza'), opciones) !== '') return '';
+  if (pulido === '' || BM_AFIRMA_PRECIOS.test(vcNorm(pulido)) || (conEnlace !== true && BM_PROMETE_ENLACE.test(vcNorm(pulido))) || BM_PORCENTAJE.test(pulido) || BM_PROHIBIDOS_VOZ.test(vcNorm(pulido)) || cmMotivoDeRechazo(pulido.replace(r.lista.length === 0 ? /(?!)/g : new RegExp('(?:' + r.lista.join('|') + ')s?(?! (?:digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)\\b)', 'gi'), 'pieza'), opciones) !== '') return '';
   if (!mtMontosValidos(pulido, vendibles)) return '';
   return mtFormatearMontos(mtConPrecios(utLimitarEmojis(pulido, topeEmojis), vendibles), vendibles);
 }
@@ -1320,7 +1331,7 @@ function bmPromptTurno(c) {
   const carrito = vcLineas(f.carrito, c.vendibles).lineas;
   const e = f.entrega;
   const faltan = bmEntregaFalta(e, c.mercado);
-  return BM_PROMPT_VOZ.replace('{NEGOCIO}', bmNombreNegocio(c.cfg)).replace('{PAIS}', c.mercado === 'AR' ? 'Argentina' : 'Bolivia').replace('{PAGO}', c.mercado === 'AR' ? 'el pago por transferencia lo coordina recepción: nunca prometas un QR, un alias ni datos de pago' : 'el pago se hace con un QR que envía el sistema cuando el cliente confirma').replace('{EMOJIS}', String(bmTopeEmojis(c.base))).replace('{TRATO}', c.base &&c.base.tratamiento === 'usted' ? 'usted' : 'tuteo')
+  return bmPromptVoz().replace('{NEGOCIO}', bmNombreNegocio(c.cfg)).replace('{PAIS}', c.mercado === 'AR' ? 'Argentina' : 'Bolivia').replace('{PAGO}', c.mercado === 'AR' ? 'el pago por transferencia lo coordina recepción: nunca prometas un QR, un alias ni datos de pago' : 'el pago se hace con un QR que envía el sistema cuando el cliente confirma').replace('{EMOJIS}', String(bmTopeEmojis(c.base))).replace('{TRATO}', c.base &&c.base.tratamiento === 'usted' ? 'usted' : 'tuteo')
     + '\n\nAHORA: ' + utFechaLaPaz(c.ahora) + '.'
     + (c.modos.length ? '\nMODOS DE ENTREGA que el negocio ofrece: ' + c.modos.join(', ') + '.' : '\nMODOS DE ENTREGA: aún no están definidos; recibe lo que el cliente prefiera sin prometer nada.')
     + '\n' + bmDatosTienda(c.base, c.cfg, c.respCatalogo)
@@ -1388,59 +1399,39 @@ function bmContexto() {
 }
 // La plantilla del aviso es del módulo común Pedidos: `apPlantillaAviso` (Flujos/src/modulos/pedidos/aviso-plantilla.js), la misma de Walisuma.
 // Los motivos de un aviso de consulta, como los lee el comercio.
-const BM_MOTIVOS_AVISO = {
-  otro_pais: 'cliente de un número de otro país: se le atiende como Bolivia; revisa si corresponde',
-  modelo_caido: 'el asistente tuvo un inconveniente técnico con la consulta del cliente',
-  sin_configuracion: 'el asistente no pudo leer el catálogo o la configuración',
-  quiere_hablar: 'pidió hablar con una persona o hizo una consulta que el asistente no resuelve',
-  no_sabe: 'el asistente no supo o no pudo responder la consulta',
-  sin_avance: 'escribió varios mensajes seguidos y el asistente no logró saber qué pieza busca (o la pieza que pidió no se pudo agregar)',
-  corporativo: 'consulta por volumen o regalos corporativos',
-  factura: 'pidió factura',
-  comprobante_sin_cobro: 'envió un comprobante sin un pedido con QR abierto',
-  pago_con_problema: 'envió la captura de un pago que parece no haberse completado',
-  comprobante_sin_cotejo: 'comprobante recibido que no se pudo cotejar',
-  comprobante_ya_visto: 'el cliente envió otra vez un comprobante que ya estaba registrado',
-  monto_invalido: 'el monto del pedido no se pudo calcular',
-  carrito_sin_piezas: 'el cliente confirmó un pedido en el catálogo web, pero ninguna de sus piezas se vende hoy: revisa el pedido en la consola',
-  atencion_humana: 'uso extendido: se le dijo que una persona continúa la conversación',
-  alias_vencido: 'el plazo del pago por alias venció (o el comprobante es de antes del pedido)',
-  alias_en_revision: 'el pago por alias quedó en revisión: revisa el comprobante a mano',
-  alias_problema: 'no se pudo abrir o comparar el pago por alias del pedido',
-  comprobante_sin_alias: 'envió un comprobante sin un pago por alias abierto',
-  // UBICACIÓN DE LA TIENDA (25/11/2026)
-  ubicacion_sin_dato: 'el cliente pregunta dónde queda la tienda y el asistente no tiene cargada la dirección ni el mapa: pásale la dirección o el enlace de Google Maps',
-  horario_sin_dato: 'el cliente pregunta el horario de la tienda y el asistente no lo tiene cargado: pásale el horario (en NovuTienda o en los horarios de la consola)',
-  alias_ok: 'pago por alias: el comprobante llegó y los datos coinciden con el pedido; revisa tu cuenta antes de entregar',
-};
+// Los motivos de un aviso de consulta son el dato `motivosAviso`: un motivo que no figura dice «consulta»; sin el dato, error en voz alta.
+function bmMotivoDeAviso(clave) {
+  const d = vdDato('motivosAviso');
+  return Object.prototype.hasOwnProperty.call(d, clave) ? vdCampo('motivosAviso', clave) : 'consulta';
+}
 function bmAvisoConsulta(c, clave) {
   const f = c.ficha;
   // El aviso de «sin avance» tiene su propio reloj: no tapa un aviso real posterior (factura, volumen, persona) ni lo tapa uno de ellos.
   const marca = clave === 'sin_avance' ? f.avisoSinAvanceMs : f.avisoConsultaMs;
   const repetido = marca > 0 && c.ahora - marca >= 0 && c.ahora - marca < BM_VENTANA_CONSULTA_MS;
-  return { tipo: 'consulta', clave: clave, motivo: Object.prototype.hasOwnProperty.call(BM_MOTIVOS_AVISO, clave) ? BM_MOTIVOS_AVISO[clave] : 'consulta', mensaje: bmParaMemoria(c.plan.textoCliente).slice(0, 160), repetido: repetido };
+  return { tipo: 'consulta', clave: clave, motivo: bmMotivoDeAviso(clave), mensaje: bmParaMemoria(c.plan.textoCliente).slice(0, 160), repetido: repetido };
 }
 function bmDerivar(c, motivo) {
   return { tipo: 'derivar', motivo: motivo, aviso: bmAvisoConsulta(c, motivo) };
 }
 // El tope de las alertas del catálogo por defecto (puras). `bmAlertasDe` lee solo las causas conocidas con una marca válida; `bmAnotarAlerta` escribe la clave hermana y no toca el mapa de fichas.
 function bmAlertasDe(sd) {
-  const o = sd && typeof sd === 'object' ? sd[BM_CLAVE_ALERTAS] : null;
+  const o = sd && typeof sd === 'object' ? sd[bmClaveAlertas()] : null;
   const r = {};
   if (!o || typeof o !== 'object' || Array.isArray(o)) return r;
-  for (const k of Object.keys(BM_ALERTAS_CATALOGO)) {
+  for (const k of Object.keys(bmAlertasCatalogo())) {
     if (Object.prototype.hasOwnProperty.call(o, k) && Number.isSafeInteger(o[k]) && o[k] > 0) r[k] = o[k];
   }
   return r;
 }
 function bmAlertaCatalogoLibre(alertas, motivo, ahoraMs) {
-  if (typeof motivo !== 'string' || !Object.prototype.hasOwnProperty.call(BM_ALERTAS_CATALOGO, motivo)) return false;
+  if (typeof motivo !== 'string' || !Object.prototype.hasOwnProperty.call(bmAlertasCatalogo(), motivo)) return false;
   const u = alertas && typeof alertas === 'object' ? alertas[motivo] : 0;
   return !(u > 0 && ahoraMs - u >= 0 && ahoraMs - u < BM_VENTANA_ALERTA_CATALOGO_MS);
 }
 function bmAnotarAlerta(sd, motivo, ahoraMs) {
-  if (!sd || typeof sd !== 'object' || typeof motivo !== 'string' || !Object.prototype.hasOwnProperty.call(BM_ALERTAS_CATALOGO, motivo) || !Number.isSafeInteger(ahoraMs) || ahoraMs <= 0) return;
-  sd[BM_CLAVE_ALERTAS] = Object.assign(bmAlertasDe(sd), { [motivo]: ahoraMs });
+  if (!sd || typeof sd !== 'object' || typeof motivo !== 'string' || !Object.prototype.hasOwnProperty.call(bmAlertasCatalogo(), motivo) || !Number.isSafeInteger(ahoraMs) || ahoraMs <= 0) return;
+  sd[bmClaveAlertas()] = Object.assign(bmAlertasDe(sd), { [motivo]: ahoraMs });
 }
 // Las líneas con su nombre del catálogo (el nombre no se guarda en la ficha).
 function bmConNombres(lineas, vendibles) {
@@ -1509,11 +1500,18 @@ function bmNotaDelAviso(nota) {
   const n = bmLimpiarNota(nota, 500);
   return n === '' ? '' : 'Nota escrita por el cliente (no es un estado de pago): ' + n;
 }
+// Las letras con que empieza la referencia interna del pedido (dato `codigosDelPedido.referencia`: de 2 a 6 mayúsculas); sin ellas, error en voz alta.
+function bmReferenciaDelPedido() {
+  const d = vdDato('codigosDelPedido');
+  const r = d !== null && typeof d === 'object' ? d.referencia : undefined;
+  if (typeof r !== 'string' || !/^[A-Z]{2,6}$/.test(r)) throw new Error('Falta «codigosDelPedido.referencia» (de 2 a 6 letras mayúsculas) en los datos del comercio');
+  return r;
+}
 function bmIdPedido(ahoraMs, n, from) {
   let h = 0x811c9dc5;
   for (const ch of String(from || '')) { h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; }
   const sello = ('0000' + h.toString(36).toUpperCase()).slice(-4);
-  return 'BM' + Math.floor(Number(ahoraMs) || 0).toString(36).toUpperCase() + sello + String(Math.max(0, Math.floor(Number(n) || 0)));
+  return bmReferenciaDelPedido() + Math.floor(Number(ahoraMs) || 0).toString(36).toUpperCase() + sello + String(Math.max(0, Math.floor(Number(n) || 0)));
 }
 
 function bmResolverComprobante(c) {
@@ -1645,7 +1643,7 @@ function bmResolverComprobanteAlias(c) {
 
 // Cuando la redacción del modelo no pasa la revisión, el texto de reemplazo sigue el estado del pedido (no un «cuénteme más» fuera de lugar): lo que falta de la entrega, o la confirmación.
 function bmTextoDeEstado(lineas, entrega, cierre, c, conBoton) {
-  if (!lineas.length) return BM_TEXTO_MODELO_SIN_REDACCION;   // solo lo usa una prueba de respaldo: `bmResolverModelo` ya no llega aquí sin piezas (ver `bmSinRedaccionSinPiezas`)
+  if (!lineas.length) return vdTextoFijo('modeloSinRedaccion');   // solo lo usa una prueba de respaldo: `bmResolverModelo` ya no llega aquí sin piezas (ver `bmSinRedaccionSinPiezas`)
   const faltan = bmEntregaFalta(entrega, c.mercado);
   const usted = !!(c.base && c.base.tratamiento === 'usted');
   if (faltan.length === 1 && faltan[0] === 'modo de entrega') return (usted ? '¿Cómo prefiere recibir su pedido: ' : '¿Cómo prefieres recibir tu pedido: ') + (c.modos.length ? c.modos.join(' o ') : 'retiro en tienda o envío') + '?';
@@ -1750,7 +1748,7 @@ function bmPiezasConTopesDelFlujo(piezas, vendibles, car) {
   const distintos = quitaTotal ? piezas.distintos.filter((d) => d !== '_total') : piezas.distintos;
   return { lineas: final, noEntraron: noEntraron, distintos: distintos, recortes: recortes };
 }
-const BM_TEXTO_PRECIOS_CAMBIARON = 'Algún precio de tu pedido cambió respecto de la página: vale el total real del resumen.';   // en tuteo; «Armar mensajes» lo pasa a «usted» (`bmSeguro`) cuando el comercio trata de usted
+// El texto de `preciosCambiaron` (dato `textos`) está en tuteo; «Armar mensajes» lo pasa a «usted» (`bmSeguro`) cuando el comercio trata de usted.
 function bmResolverCarrito(c) {
   const f = c.ficha;
   const car = cbEsObjeto(c.plan.carrito) ? c.plan.carrito : {};
@@ -1786,7 +1784,7 @@ function bmResolverCarrito(c) {
     if (sinNada.length) partes.push('No pude incluir: ' + sinNada.join(', ') + ' (ya no está disponible o no alcanza la cantidad).');
     if (recortadas.length) partes.push(recortadas.map((rc) => rc.nombre + ': solo pude incluir ' + rc.incluidas + '.').join(' '));
     if (piezas.noEntraron.length) { /* ya dicho */ } else if (Number(car.descartados) > 0) partes.push('Algún modelo del pedido no entró porque ya no está disponible.');
-    if (piezas.distintos.length) partes.push(BM_TEXTO_PRECIOS_CAMBIARON);
+    if (piezas.distintos.length) partes.push(vdTextoFijo('preciosCambiaron'));
     partes.push(bmTextoDeEstado(r.lineas, r.entrega, false, c, r.confirmable === true));
     if (aparte) partes.splice(1, 0, bmAvisoPedidoAparte(f, c.vendibles));   // F1: pedido nuevo; el anterior sigue pendiente de pago
     r.texto = partes.join(' ');
@@ -2068,13 +2066,13 @@ function bmResolverModelo(c) {
   // Negar una pieza que el catálogo sí tiene («solo disponemos de la de 9 kg» cuando hay de 9, 15 y 17 kg): el texto lo arma el código con las piezas que coinciden.
   if (texto !== '' && /\b(solo|unicamente)\s+(disponemos|tenemos|contamos|hay|ofrecemos)\b/.test(vcNorm(texto))) { const coinc = bmTextoDeCoincidencias(p.textoCliente, c.vendibles, 1, c.base && c.base.tratamiento === 'usted'); if (coinc !== '') texto = coinc; }
   // El mensaje pegado del sitio con montos DISTINTOS a los del catálogo vivo: se cobra siempre el vivo y se avisa en el mismo mensaje (el resumen trae el total real).
-  if (sitioConPreciosDistintos) texto = BM_TEXTO_PRECIOS_DISTINTOS + ' ' + texto;
+  if (sitioConPreciosDistintos) texto = vdTextoFijo('preciosDistintos') + ' ' + texto;
   // B2: lo que el mensaje del sitio decía y no entró («… y N productos más», una pieza sin precio) se dice en el mismo mensaje.
   if (fijada.delSitio === true) { const avisoSitio = bmAvisoDelSitio(p.textoCliente, c.vendibles, !!(c.base && c.base.tratamiento === 'usted'), p.textoNota); if (avisoSitio !== '') texto = (texto !== '' ? texto + '\n\n' : '') + avisoSitio; }
   // F1: un carrito del sitio sobre un pedido ya confirmado es un pedido NUEVO: el mismo mensaje lo dice y nombra el monto del anterior, que sigue pendiente de pago.
   if (fijada.delSitio === true && pedidoAparte) texto = bmAvisoPedidoAparte(f, c.vendibles) + (texto !== '' ? '\n\n' + texto : '');
   // R59: el modelo afirmó «precios actualizados» (u otra constancia que el sistema no respalda): `bmRedaccion` descartó su texto; sale el fijo que sí se cumple (los precios se leen del catálogo en cada turno).
-  if (texto === '' && !vacioSinCambio && typeof j.texto === 'string' && BM_AFIRMA_PRECIOS.test(vcNorm(j.texto))) texto = BM_TEXTO_PRECIOS_VIVOS;
+  if (texto === '' && !vacioSinCambio && typeof j.texto === 'string' && BM_AFIRMA_PRECIOS.test(vcNorm(j.texto))) texto = vdTextoFijo('preciosVivos');
   // R58 / I-4 «Solo escribe el código»: en la ventana tras derivar y sin cambio del pedido el texto del modelo NO sale nunca; con el pedido vacío tampoco sale ninguna otra respuesta del catálogo (coincidencias, «No pude agregar…»): solo lo que el código ya contesta (`fijada.texto`) o el texto fijo.
   // Con piezas en el pedido, el texto de estado del código (`bmTextoDeEstado`) sigue siendo del código y sale.
   if (trasDerivar && texto !== '' && (texto === textoModelo || (lineas.length === 0 && texto !== fijada.texto))) { texto = bmTextoTrasDerivar(c); fallos = 0; }

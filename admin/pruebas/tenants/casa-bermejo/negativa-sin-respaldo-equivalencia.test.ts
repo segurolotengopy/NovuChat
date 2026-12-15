@@ -22,8 +22,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 14/12/2026: actualizadas por B3 bloque 2 (textos de instrucción al modelo de core en positivo; «Preparar imagen» y la configuración común).
   // 14/12/2026: re-fijadas al traer main (B3 bloques 2 y 3) a la rama del miniCRM.
   // 15/12/2026: actualizadas por el reclamo del bucle del nombre (el nombre pedido que devuelve el modelo vale con mayúsculas mezcladas).
-  'casa-bermejo.json': 'eb0800f0-cb23ea06-816f4ecd-d0d5775f-cc74e712-e60adc07-66f41af2-a0816c7c'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': 'e575845c-f3535b3d-5c7982c2-6d0e12f9-b397a354-4b710452-a647a898-e1c75309'.replace(/-/g, ''),
+  // 15/12/2026: re-fijadas por la etapa E2 de la migración de Casa Bermejo, al traer main con ese reclamo (los datos del comercio pasan del código a `config-base.json`; la equivalencia de comportamiento la prueba la red de paridad).
+  'casa-bermejo.json': '27e90eef-c1b2f7fc-85efbaf1-e3bfdd59-bf35643d-8cc44594-326efc52-3210b98f'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '71efd059-15ab7f4e-ed7a285e-4c03d963-b9ed6655-786160bd-86821a42-eb66a596'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

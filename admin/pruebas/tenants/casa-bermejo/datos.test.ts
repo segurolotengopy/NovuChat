@@ -1,0 +1,172 @@
+/**
+ * Etapa E2 de la migración de Casa Bermejo (15/12/2026; modelo: `../walisuma/datos.test.ts`): los datos del comercio viven en `admin/scripts/datos/casa-bermejo/config-base.json`, los lee el lector común B0 y el código
+ * propio los toma de «Config base» al correr con los accesores comunes (`vdTextoFijo`, `vdIntro`, `vdCampo`, `vdDato`, `vdFrase`); ningún texto movido queda como constante en `Flujos/clientes/casa-bermejo/src/`.
+ * Que el cliente reciba LO MISMO que antes lo prueba la red de paridad (`paridad.test.ts`, 0 diferencias); esta suite prueba DE DÓNDE sale cada valor y que un dato que falta no llega al cliente.
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import vm from 'node:vm';
+import { describe, expect, it } from 'vitest';
+import type { Flujo, J } from '../../lib/flujo';
+import { leerDatosDelTenant } from '../../../../Flujos/src/core/datos/datos-del-tenant.mjs';
+import { verificarIdentidad } from '../../../../Flujos/src/modulos/venta-digital/construir-venta.mjs';
+import { leerFuentes } from '../../core/fuente-vm';
+import { ANA, CARPETA, PRODUCCION, PRUEBA, crear, hablar, mSticker, mTexto } from './mundo';
+
+const RAIZ_DATOS = join(CARPETA, '../../../admin/scripts/datos');
+const FUENTE_MANIFIESTO = readFileSync(join(CARPETA, 'construir.mjs'), 'utf8');
+const CLAVES = (/datosDelTenant: \[([^\]]*)\]/.exec(FUENTE_MANIFIESTO)?.[1] ?? '').split(',').map((c) => c.trim().replace(/^'|'$/g, '')).filter(Boolean);
+const DATOS = leerDatosDelTenant({ tenant: 'casa-bermejo', claves: CLAVES, raizDatos: RAIZ_DATOS }) as Record<string, unknown>;
+
+/** El código propio de Casa Bermejo (`src/`), sin los comentarios: lo que se ejecuta. Un `//` dentro de una cadena (`https://`) no cuenta: va pegado a un `:`. */
+const sinComentarios = (c: string): string => c.split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '$1')).join('\n');
+const ARCHIVOS_SRC = [...['bm.js', 'bm-venta.js'].map((f) => join(CARPETA, 'src/lib', f)), ...readdirSync(join(CARPETA, 'src/nodos')).filter((f) => f.endsWith('.js')).map((f) => join(CARPETA, 'src/nodos', f))];
+const SRC = sinComentarios(ARCHIVOS_SRC.map((f) => readFileSync(f, 'utf8')).join('\n'));
+const CONGELADO = JSON.parse(readFileSync(new URL('../../fixtures/casa-bermejo.main-congelado-2026-12-14.json', import.meta.url), 'utf8')) as Flujo;
+const CODIGO_CONGELADO = CONGELADO.nodes.map((n) => String((n.parameters as J)['jsCode'] ?? '')).join('\n');
+
+const MARCADOR = /\{[A-Z][A-Z0-9_]*\}/g;
+/** Cómo se ve un texto dentro de un literal de comillas simples del código: barra, comilla y salto de línea, escapados. Solo se usa para BUSCAR. */
+const comoLiteral = (t: string): string => t.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n');
+/**
+ * Los trozos de un texto del dato (cortado en sus marcadores `{X}` y en sus saltos de línea) de al menos 30 caracteres: lo que el código de ANTES escribía literalmente. El código de ANTES armaba cuatro frases cortadas ANTES del punto, de « de » o de «: »
+ * (`... con tu pedido` + ` de ` + total + `.`): el trozo se busca sin ese cierre. Con 30 y no menos, «Soy el asistente virtual de » (27) no cuenta: es también el comienzo de otro saludo que sigue en el código y no se mueve en esta etapa.
+ */
+function trozosDe(v: unknown, sinCierre = false): string[] {
+  if (typeof v === 'string') return v.split(MARCADOR).flatMap((p) => p.split('\n')).map((p) => (sinCierre ? p.replace(/[\s.:]+$/, '').replace(/ de$/, '') : p)).filter((p) => p.length >= 30);
+  if (Array.isArray(v)) return v.flatMap((x) => trozosDe(x, sinCierre));
+  if (v !== null && typeof v === 'object') return Object.values(v as J).flatMap((x) => trozosDe(x, sinCierre));
+  return [];
+}
+/** Los datos que son TEXTO del comercio (la voz, los textos, las intros, los motivos, las alertas y las frases). */
+const CLAVES_DE_TEXTO = ['promptVoz', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo'];
+const TROZOS = [...new Set([...trozosDe(Object.fromEntries(CLAVES_DE_TEXTO.map((k) => [k, DATOS[k]]))), ...trozosDe(DATOS['frases'], true)])];
+const enElCodigo = (codigo: string, t: string): boolean => codigo.includes(comoLiteral(t)) || codigo.includes(t);
+
+describe('E2 · los datos del comercio de Casa Bermejo', () => {
+  it('el manifiesto declara las claves y el archivo trae exactamente esas (el lector común las valida: sin teléfonos, sin marcadores, sin claves reservadas)', () => {
+    expect(CLAVES).toEqual(['promptVoz', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad']);
+    expect(Object.keys(DATOS)).toEqual(CLAVES);
+  });
+  it('«Config base» de los dos flujos lleva cada clave, como texto JSON del dato', () => {
+    for (const flujo of [PRODUCCION, PRUEBA]) {
+      for (const c of CLAVES) {
+        const a = (((flujo.nodes.find((n) => n.name === 'Config base')!.parameters as J)['assignments'] as J)['assignments'] as { id: string; name: string; value: string }[]).find((x) => x.name === c);
+        expect(a?.value, c).toBe(JSON.stringify(DATOS[c]));
+        expect(a?.id, c).toBe(`dt-${c}`);
+      }
+    }
+  });
+  it('control: el método de búsqueda encuentra esos textos en el código de ANTES (si no los hallara, la prueba de abajo pasaría en vacío)', () => {
+    expect(TROZOS.length).toBeGreaterThan(60);
+    const hallados = TROZOS.filter((t) => enElCodigo(CODIGO_CONGELADO, t));
+    expect(TROZOS.filter((t) => !hallados.includes(t))).toEqual([]);
+  });
+  it('NEGADO: ningún texto movido queda en el código propio de `src/`', () => {
+    expect(TROZOS.filter((t) => enElCodigo(SRC, t))).toEqual([]);
+  });
+  it('NEGADO: los departamentos, la clave de la ficha, el prefijo de la referencia y los topes de la redacción ya no son literales de `src/`', () => {
+    for (const [id, titulo] of DATOS['departamentos'] as string[][]) { expect(SRC, id).not.toContain(`'${id}'`); expect(SRC, titulo).not.toContain(`'${titulo}'`); }
+    expect(SRC).not.toMatch(/'casabermejo'|'casabermejoAlertas'/);
+    expect(SRC).not.toMatch(/return 'BM' \+/);
+    expect(SRC).not.toMatch(/maximo: 900|maxOraciones: 8/);
+    expect(SRC).not.toMatch(/\bBM_(?:TEXTO_\w+|SALUDO_MINIMO|INTROS|MOTIVOS_AVISO|PROMPT_VOZ|ALERTAS_CATALOGO|DEPARTAMENTOS|CLAVE_ALERTAS)\b/);
+  });
+  it('los valores sueltos que se mudaron están en el archivo de datos', () => {
+    expect(DATOS['ficha']).toEqual({ claveFicha: 'casabermejo', aceptaUbicacion: false });
+    expect(DATOS['codigosDelPedido']).toEqual({ referencia: 'BM' });
+    expect(DATOS['redaccion']).toEqual({ maximo: 900, maxOraciones: 8, piezasQueParecenPago: ['billetera'] });
+  });
+  it('el código falla en voz alta sin el dato (nunca un texto vacío al cliente)', () => {
+    expect(SRC).toMatch(/Falta el dato «/);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ un dato que falta nunca llega al cliente como «undefined»
+/** Cada lectura de un dato del comercio que hace `src/`: `vdTextoFijo('x')`, `vdIntro('x')`, `vdCampo('clave', 'sub')`, `vdFrase('x')` y `vdDato('clave')`. */
+function lecturasDe(codigo: string): { tipo: string; clave: string; sub?: string }[] {
+  const salida: { tipo: string; clave: string; sub?: string }[] = [];
+  for (const m of codigo.matchAll(/\bvdTextoFijo\('(\w+)'\)/g)) salida.push({ tipo: 'texto', clave: m[1] as string });
+  for (const m of codigo.matchAll(/\bvdIntro\('(\w+)'\)/g)) salida.push({ tipo: 'intro', clave: m[1] as string });
+  for (const m of codigo.matchAll(/\bvdFrase\('(\w+)'/g)) salida.push({ tipo: 'frase', clave: m[1] as string });
+  for (const m of codigo.matchAll(/\bvdDato\('(\w+)'\)/g)) salida.push({ tipo: 'dato', clave: m[1] as string });
+  return salida;
+}
+function lecturasSinDato(lecturas: ReturnType<typeof lecturasDe>, datos: Record<string, unknown>): string[] {
+  const lleno = (v: unknown): boolean => typeof v === 'string' && v.trim() !== '';
+  return lecturas.filter((l) => {
+    if (l.tipo === 'texto') return !lleno(((datos['textos'] ?? {}) as J)[l.clave]);
+    if (l.tipo === 'intro') return !lleno(((datos['derivacionIntros'] ?? {}) as J)[l.clave]);
+    if (l.tipo === 'frase') return !lleno(((datos['frases'] ?? {}) as J)[l.clave]);
+    return datos[l.clave] === undefined;
+  }).map((l) => `${l.tipo}:${l.clave}`);
+}
+describe('E2 · un dato que falte no produce «undefined» hacia el cliente', () => {
+  const LECTURAS = lecturasDe(SRC);
+  it('cada lectura de `src/` tiene su dato en config-base.json y no está vacío', () => {
+    expect(LECTURAS.length).toBeGreaterThan(30);
+    expect(new Set(LECTURAS.map((l) => l.tipo))).toEqual(new Set(['texto', 'intro', 'frase', 'dato']));
+    expect(lecturasSinDato(LECTURAS, DATOS)).toEqual([]);
+  });
+  it('NEGADO: quitar un dato, vaciarlo o dejarlo en espacios lo delata', () => {
+    const copia = (): Record<string, any> => JSON.parse(JSON.stringify(DATOS)) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const a = copia(); delete a['textos'].cortes;
+    expect(lecturasSinDato(LECTURAS, a)).toContain('texto:cortes');
+    const b = copia(); b['derivacionIntros'].monto_invalido = '   ';
+    expect(lecturasSinDato(LECTURAS, b)).toContain('intro:monto_invalido');
+    const c = copia(); c['frases'].derivacionSalio = '';
+    expect(lecturasSinDato(LECTURAS, c)).toContain('frase:derivacionSalio');
+    const d = copia(); delete d['departamentos'];
+    expect(lecturasSinDato(LECTURAS, d)).toContain('dato:departamentos');
+  });
+  /** Los accesores comunes en un contexto vacío, con `cnPrimero('Config base')` que devuelve lo dado. */
+  const cargar = (base: Record<string, string> | null): Record<string, (...a: unknown[]) => unknown> =>
+    vm.runInNewContext(`function cnPrimero(n) { return n === 'Config base' ? __CONFIG_BASE__ : null; }\n${leerFuentes([join(CARPETA, '../../src/core/texto/frase.js'), join(CARPETA, '../../src/modulos/venta-digital/datos-del-comercio.js')])}\n({ vdTextoFijo, vdIntro, vdCampo, vdFrase });`,
+      Object.assign(Object.create(null) as Record<string, unknown>, { __CONFIG_BASE__: base })) as Record<string, (...a: unknown[]) => unknown>;
+  const configBase = (): Record<string, string> => Object.fromEntries(CLAVES.map((c) => [c, JSON.stringify(DATOS[c])]));
+  it('en ejecución: con los datos, los accesores devuelven el dato; sin «Config base» o con una clave vacía, lanzan error', () => {
+    const ok = cargar(configBase());
+    expect(ok['vdTextoFijo']!('cortes')).toBe((DATOS['textos'] as J)['cortes']);
+    expect(ok['vdIntro']!('quiere_hablar')).toBe((DATOS['derivacionIntros'] as J)['quiere_hablar']);
+    expect(ok['vdCampo']!('ficha', 'claveFicha')).toBe('casabermejo');
+    expect(ok['vdFrase']!('derivacionSalio', { INTRO: 'X.' })).toBe('X. Ya avisé a recepción; también puedes escribirle directo con el botón.');
+    const sin = cargar(null);
+    expect(() => sin['vdTextoFijo']!('cortes')).toThrow(/Falta el dato «textos»/);
+    expect(() => sin['vdFrase']!('derivacionSalio', { INTRO: 'X.' })).toThrow(/Falta el dato/);
+    const textos = { ...(DATOS['textos'] as J), cortes: '   ' };
+    expect(() => cargar({ ...configBase(), textos: JSON.stringify(textos) })['vdTextoFijo']!('cortes')).toThrow(/vacío/);
+    expect(() => cargar({ ...configBase(), textos: '' })['vdTextoFijo']!('cortes')).toThrow(/Falta el dato «textos»/);
+    expect(() => cargar({ ...configBase(), frases: JSON.stringify({}) })['vdFrase']!('derivacionSalio', { INTRO: 'X.' })).toThrow(/Falta la frase/);
+  });
+  it('en el flujo: un texto fijo sin su dato hace fallar el turno en voz alta; con el dato, sale (un sticker recibe el texto cortés)', () => {
+    const bien = hablar(crear(), ANA, mSticker());
+    expect(bien.fallo).toBeNull();
+    expect(bien.mensajes.map((m) => m.cuerpo).join('\n')).toContain((DATOS['textos'] as J)['cortes'] as string);
+    const mal = hablar(crear({ base: { textos: '' } }), ANA, mSticker(), { toleraFallo: true });
+    expect(mal.fallo?.mensaje ?? '').toMatch(/Falta el dato «textos»/);
+    expect(mal.mensajes).toHaveLength(0);
+  });
+  it('en el flujo: sin los departamentos el turno que arma la ficha falla en voz alta (no se inventa una lista)', () => {
+    const mal = hablar(crear({ base: { departamentos: '' } }), ANA, mTexto('hola'), { toleraFallo: true });
+    expect(mal.fallo?.mensaje ?? '').toMatch(/Falta el dato «departamentos»/);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ la identidad es obligatoria y coincide con lo que el flujo hace hoy
+describe('E2 · la guardia de identidad ya no es transitoria', () => {
+  const configBase = (valor: string | null): Flujo => ({ nodes: [{ name: 'Config base', parameters: { assignments: { assignments: valor === null ? [] : [{ name: 'identidad', value: valor }] } } }], connections: {} }) as unknown as Flujo;
+  it('el armado de Casa Bermejo declara `identidad` con `saludoConIA: false` y los dos flujos la traen', () => {
+    expect(DATOS['identidad']).toEqual({ saludoConIA: false });
+    for (const f of [PRODUCCION, PRUEBA]) expect(() => verificarIdentidad(CLAVES, f, 'casa-bermejo')).not.toThrow();
+  });
+  it('NEGADO: sin `datosDelTenant` (la condición vieja lo dejaba pasar), sin la clave, sin el dato en «Config base» o con `saludoConIA: true`, falla en voz alta', () => {
+    expect(() => verificarIdentidad(undefined, PRODUCCION, 'x')).toThrow(/falta el dato obligatorio «identidad»/);
+    expect(() => verificarIdentidad(CLAVES.filter((c) => c !== 'identidad'), PRODUCCION, 'x')).toThrow(/falta el dato obligatorio «identidad»/);
+    expect(() => verificarIdentidad(CLAVES, configBase(null), 'x')).toThrow(/saludoConIA/);
+    expect(() => verificarIdentidad(CLAVES, configBase(JSON.stringify({ saludoConIA: true })), 'x')).toThrow(/saludoConIA/);
+  });
+  it('coincide con lo que hace hoy: el dato de la presentación `saludoConIA` de «Config base» (el que lee el código) también es `false`', () => {
+    const datos = JSON.parse(readFileSync(join(RAIZ_DATOS, 'casa-bermejo/casa-bermejo.json'), 'utf8')) as { configBase: J };
+    expect(datos.configBase['saludoConIA']).toBe(false);
+  });
+});
