@@ -37,10 +37,17 @@ export type Guion = GuionComun<OpcionesGuion>;
 
 // ------------------------------------------------------------------------------------------------ la tabla de diferencias declaradas
 /**
- * Las diferencias INTENCIONALES entre ANTES y AHORA. Hoy: ninguna. Cada diferencia futura es una fila con el guion, el turno (`'*'` = todos; `'final'` = el estado), el `campo` (la ruta de la huella;
+ * Las diferencias INTENCIONALES entre ANTES y AHORA. Hoy: una, el reclamo del nombre del 14/12. Cada diferencia futura es una fila con el guion, el turno (`'*'` = todos; `'final'` = el estado), el `campo` (la ruta de la huella;
  * también vale el prefijo), el `porque` y quién la autorizó (`autorizadoPor`). `compararConDetalle` las descuenta; una prueba falla si una declarada YA NO ocurre, así que la tabla solo puede achicarse.
  */
-export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [];
+export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
+  // Reclamo de Andres (14/12/2026): el bucle del nombre completo. ANTES, con el CI y el celular ya dados, «Mario luis quispe» volvía a pedir el nombre; AHORA se guarda y sale el resumen
+  // (turno 4: ingesta, llamadas y mensajes; y el estado final). Una diferencia, cuatro filas por los cuatro campos que toca; solo este guion, que existe para eso.
+  { guion: 'nombre-pedido-sin-bucle-14-12', turno: 4, campo: 'ingesta', porque: 'reclamo, botón de Andres 14/12: el nombre pedido que devuelve el modelo se acepta en minúsculas o con mayúsculas mezcladas sin número en el mismo mensaje', autorizadoPor: 'Andres, botón del 14/12/2026 («Diagnóstico + datos + bucle»)' },
+  { guion: 'nombre-pedido-sin-bucle-14-12', turno: 4, campo: 'llamadas', porque: 'reclamo, botón de Andres 14/12: el nombre pedido que devuelve el modelo se acepta en minúsculas o con mayúsculas mezcladas sin número en el mismo mensaje', autorizadoPor: 'Andres, botón del 14/12/2026 («Diagnóstico + datos + bucle»)' },
+  { guion: 'nombre-pedido-sin-bucle-14-12', turno: 4, campo: 'mensajes', porque: 'reclamo, botón de Andres 14/12: el nombre pedido que devuelve el modelo se acepta en minúsculas o con mayúsculas mezcladas sin número en el mismo mensaje', autorizadoPor: 'Andres, botón del 14/12/2026 («Diagnóstico + datos + bucle»)' },
+  { guion: 'nombre-pedido-sin-bucle-14-12', turno: 'final', campo: 'estado', porque: 'reclamo, botón de Andres 14/12: el nombre pedido que devuelve el modelo se acepta en minúsculas o con mayúsculas mezcladas sin número en el mismo mensaje', autorizadoPor: 'Andres, botón del 14/12/2026 («Diagnóstico + datos + bucle»)' },
+];
 
 // ------------------------------------------------------------------------------------------------ el miniCRM (dobles de Google Sheets)
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -207,6 +214,8 @@ const porTexto = (reglas: [RegExp, J | string][], defecto: J | string = modelo('
 };
 const BIL = [{ id: 'billetera-cuero', cantidad: 1 }];
 /** El modelo sano de la venta: agrega la billetera y, ante un nombre con cifras de CI, lo devuelve como nombre (la captura real de la entrega la valida el código). */
+// Reclamo del 14/12: el modelo devuelve el nombre tal como lo escribió el cliente («Mario luis quispe»), con el CI y el celular ya guardados.
+const modeloNombreMinusculas = porTexto([[/^Mario luis quispe$/, modelo('Listo.', { lineas: BIL, entrega: { nombre: 'Mario luis quispe' } })], [/billetera|pagar/i, modelo('Con gusto, lo anoto.', { lineas: BIL })]], modelo('Con gusto, lo anoto.', { lineas: BIL }));
 const modeloVenta = porTexto([[/^Ana P[eé]rez/, modelo('Listo.', { lineas: BIL, entrega: { nombre: 'Ana Pérez' } })], [/billetera|pagar/i, modelo('Con gusto, lo anoto.', { lineas: BIL })]], modelo('Con gusto, lo anoto.', { lineas: BIL }));
 const IMG = (n: number, extra: J = {}): J => mImagen({ id: `media-comprobante-${n}`, caption: '', ...extra });
 const cotejo = (estado: string, extra: J = {}): { statusCode: number; body: J } => ({ statusCode: 200, body: { estado, ...extra } });
@@ -396,6 +405,17 @@ const GUIONES_BASE: Guion[] = [
       msg(BETO, 'Confirmo'),
       toque(BETO, '@CONFIRMAR', 'Confirmar pedido'),
       toque(BETO, '@CONFIRMAR', 'Confirmar pedido', { nota: 'el mismo botón otra vez' }),
+    ],
+  },
+  {
+    nombre: 'nombre-pedido-sin-bucle-14-12',
+    descripcion: 'reclamo de Andres (14/12): con el CI y el celular ya dados, el nombre en minúsculas o mezclado («Mario luis quispe») se acepta a la primera',
+    opciones: { modeloDice: modeloNombreMinusculas },
+    pasos: [
+      msg(tel(91), 'quiero una billetera'),
+      toque(tel(91), 'entrega:retiro', 'Recojo en tienda'),
+      msg(tel(91), '5512345 ' + CELULAR_BO, { nota: 'CI y celular sin nombre: el asistente pide solo el nombre' }),
+      msg(tel(91), 'Mario luis quispe', { nota: 'ANTES: vuelve a pedir el nombre; AHORA: lo guarda y sale el resumen' }),
     ],
   },
   {

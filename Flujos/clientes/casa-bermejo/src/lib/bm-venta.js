@@ -419,12 +419,12 @@ function bmEntregaDeTurno(nueva, antes, texto, modos, estado) {
   if (a.celular !== '' && a.documento === '' && pidioDoc && cel.valor !== '' && cel.rotulado === false && cel.valor !== a.celular) cel = { valor: '', rotulado: false, resto: crudo };
   const limpio = cel.resto;
   const dd = modo !== '' ? bmCiDelTextoDet(limpio, pidioDoc, st.mercado, a.celular !== '' || cel.valor !== '') : { valor: '', rotulado: false };
-  // `conDato`: el mensaje trae un documento o un celular; solo entonces un nombre con mayúsculas mezcladas («Ana pérez») vale (`bmNombreValido`).
-  const conDato = dd.valor !== '' || cel.valor !== '';
+  // `conDato` (el mensaje trae un documento o un celular) o `respondeNombre` (el código PIDIÓ el nombre y no es consulta; reclamo de Andres 14/12/2026, bucle del nombre): solo entonces el nombre del modelo con mayúsculas mezcladas («Ana pérez») vale (`bmNombreValido`).
+  const conDato = dd.valor !== '' || cel.valor !== ''; const respondeNombre = st.esperaNombre === true && !bmEsConsulta(limpio);
   let nombre = '';
   if (pidioNombre && nombreAbierto && modo !== '') {
     const min = bmEsRetiro(modo) ? 1 : 2;
-    nombre = bmNombreValido(m.nombre, limpio, min, st.vendibles, conDato);
+    nombre = bmNombreValido(m.nombre, limpio, min, st.vendibles, conDato || respondeNombre);
     // Sin lo que devolvió el modelo, el nombre es EL RESTO del mensaje una vez quitados el celular, el tramo numérico y su rótulo (se valida igual: tramo contiguo, sin cortesías ni intenciones).
     if (nombre === '' && conDato) {
       const resto0 = limpio.replace(/\b(?:c\.?i\.?|dni|carnet(?: de identidad)?|c[eé]dula(?: de identidad)?)\b/gi, ' ').replace(dd.valor, ' ');
