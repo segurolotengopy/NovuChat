@@ -20,7 +20,8 @@ const declara = (n: Nodo) => {
 };
 
 describe('los nodos del modelo Gemini declaran googlePalmApi con id vacío', () => {
-  for (const ruta of ['Flujos/clientes/demo-b/demo-b-venta-cobro.json', 'Flujos/clientes/ceami-demo/ceami-demo.json']) {
+  // CEAMI pasó a Claude Haiku 5.5 el 15/12/2026 (clave `modelo` del manifiesto): su sub-nodo declara anthropicApi con id vacío (ver `modelo-del-agente.test.ts`).
+  for (const ruta of ['Flujos/clientes/demo-b/demo-b-venta-cobro.json']) {
     it(ruta, () => {
       const nodos = (JSON.parse(readFileSync(join(RAIZ, ruta), 'utf8')) as { nodes: Nodo[] }).nodes;
       const m = modelos(nodos);

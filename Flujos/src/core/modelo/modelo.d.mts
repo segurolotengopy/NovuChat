@@ -21,3 +21,8 @@ export function codigoDeRespuesta(): string;
 export function nodosDeLaLlamada(llamada: { nodo: string; campo: string }, posicion: [number, number], opciones?: { timeout?: number; credencial?: string }): any[];
 export function injertarModeloClaude<T>(flujo: T, opciones?: { llamadas?: Array<{ nodo: string; campo: string }>; credencial?: string }): T;
 export function hallazgosDelModelo(flujo: unknown): string[];
+export const TIPO_LM_GEMINI: string;
+export const TIPO_LM_ANTHROPIC: string;
+export const TIPO_AGENTE: string;
+export const VERSION_LM_ANTHROPIC: number;
+export function injertarModeloDelAgente(flujo: unknown, modelo?: string | null, opciones?: { credencial?: string }): number;
