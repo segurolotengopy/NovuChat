@@ -387,7 +387,7 @@ describe('la batería FALLA si se revierte lo que importa (se estropea el flujo 
   it('INVARIANTES globales en el flujo: si el texto deja de acomodarse a los botones se dice `texto_sin_boton`; si el rubro ofrece también al equipo, `boton_antes_de_tiempo`; --seco da cero violaciones y el informe cuenta los turnos revisados', async () => {
     const f1 = estropear('est && est.lista === true ? chLineas(texto) : chRedondear(texto, ids, cfg)', 'chLineas(texto)');
     expect(await violacionesCon(f1, 'B1')).toContain('texto_sin_boton');
-    const f2 = estropear("planes: true, equipo: false, nota: 'Eligió rubro", "planes: true, equipo: true, nota: 'Eligió rubro");
+    const f2 = estropear("planes: true, equipo: 'promo', nota: 'Eligió rubro", "planes: true, equipo: true, nota: 'Eligió rubro");
     expect(await violacionesCon(f2, 'S1')).toContain('boton_antes_de_tiempo');
     const r = await correr(['--seco', '--n', '1', '--json'], sinRed);
     const inf = JSON.parse(r.salida) as J;

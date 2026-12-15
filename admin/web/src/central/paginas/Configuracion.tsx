@@ -7,7 +7,9 @@ import { auth, db } from '../../core/lib/firebase';
 import { useFlujos } from '../lib/flujos';
 import { useConsolaOculta } from '../componentes/ConsolaOculta';
 import { esVisible } from '../../../../functions/src/central/consola-oculta';
-import { datosDeNegocio, payloadNegocio, errorQuienAtiende, TOPE_QUIEN_ATIENDE } from '../lib/payloadNegocio';
+import { datosDeNegocio, payloadNegocio, clavesAOmitir, errorQuienAtiende, TOPE_QUIEN_ATIENDE } from '../lib/payloadNegocio';
+import { useCamposDelAsistente } from '../lib/camposDelAsistente';
+import type { IdCampo } from '../../../../functions/src/central/campos-del-asistente';
 import { TextoSeguro } from '../componentes/TextoSeguro';
 import { PALETAS, PALETA_POR_DEFECTO, type PaletaId } from '../lib/paletas';
 import { ErrorDeImagen, mensajeDeErrorDeLogo } from '../lib/errorLogo';
@@ -53,6 +55,22 @@ const EJEMPLOS: Record<string, string> = {
   mensajeErrorTemporal: 'Disculpe, tuvimos un problema. ¿Puede intentar en unos minutos?',
   mensajeReservaNoConfirmada: 'No pude confirmar la reserva. Le escribe recepción en un momento.',
   mensajeComercioSuspendido: 'Por ahora no estamos atendiendo por este medio.',
+};
+
+/**
+ * Los rótulos con que la línea «Su asistente no usa hoy estos datos» nombra lo
+ * oculto: los de la pantalla. Solo los campos que esta pantalla pinta.
+ */
+const ROTULOS_OCULTABLES: Partial<Record<IdCampo, string>> = {
+  nombreNegocio: 'Nombre del negocio', descripcion: 'Descripción', direccion: 'Dirección del local',
+  direccionMaps: 'Enlace de Google Maps', numeroRecepcion: 'Número de recepción',
+  calendarioId: 'ID del calendario de Google', politicaCancelacion: 'Política de cancelación',
+  horario: 'Horario de atención', nombreAsistente: 'Nombre del asistente',
+  nombreQuienAtiende: 'Nombre de quien atiende', tratamiento: 'Cómo trata al cliente',
+  estiloEmojis: 'Emojis', instruccionesExtra: 'Indicaciones para el asistente',
+  mensajeCierre: 'Al cerrar la conversación', mensajeErrorTemporal: 'Si algo falla temporalmente',
+  mensajeReservaNoConfirmada: 'Si no se pudo confirmar una reserva',
+  mensajeComercioSuspendido: 'Si el servicio está suspendido', catalogoWeb: 'Catálogo web',
 };
 
 const TOPES: Record<string, number> = {
@@ -233,7 +251,13 @@ export function Configuracion() {
   // guardado NO toca `horarios` ni lo valida: lo que haya en el documento queda
   // como está. Solo presentación: las reglas siguen siendo las mismas.
   const ocultos = useConsolaOculta(tenantId);
-  const conHorario = esVisible(ocultos, 'horario');
+  // QUÉ CAMPOS USA EL ASISTENTE DE ESTE COMERCIO (`tenants/{id}.variantesAsistente`).
+  // `visibles` es `null` mientras carga: mientras tanto NO se pinta el formulario
+  // ni se deja guardar, porque lo que se manda depende de lo que se ve. Sin el dato
+  // por comercio, es lo de siempre menos los campos que ningún asistente lee.
+  const { visibles, ocultosPorVariante } = useCamposDelAsistente(tenantId);
+  const ve = (id: IdCampo) => visibles?.has(id) === true;
+  const conHorario = esVisible(ocultos, 'horario') && ve('horario');
   const conAgenda = flujos.includes('agendamiento');
   const conVenta = flujos.includes('venta');
   // El catálogo web es una capacidad de VENTA y solo de venta (DISENO.md
@@ -333,6 +357,11 @@ export function Configuracion() {
   const guardar = async (evento: React.FormEvent) => {
     evento.preventDefault();
     setEstado(null);
+    // Sin saber qué campos están ocultos no se sabe qué se debe omitir: no se guarda.
+    if (visibles === null) {
+      setEstado('Todavía se está cargando la configuración. Espere un momento y vuelva a guardar.');
+      return;
+    }
     if (conHorario && DIAS_SEMANA.some(([clave]) => errorDelDia(horarios[clave] ?? DIA_VACIO) !== null)) {
       setEstado('Revise el horario de atención: hay un día con las horas incompletas o al revés.');
       return;
@@ -340,12 +369,12 @@ export function Configuracion() {
     // Una sola línea y hasta 40 caracteres, igual que la regla. El salto de
     // línea no llega desde un `<input>`, pero sí pegando texto: se aplana.
     const nombre = nombreAsistente.replace(/[\r\n]+/g, ' ').trim();
-    if (nombre.length > 40) {
+    if (ve('nombreAsistente') && nombre.length > 40) {
       setEstado('El nombre del asistente puede tener hasta 40 caracteres.');
       return;
     }
     const atiende = quienAtiende.replace(/[\r\n]+/g, ' ').trim();
-    const errorAtiende = errorQuienAtiende(atiende);
+    const errorAtiende = ve('nombreQuienAtiende') ? errorQuienAtiende(atiende) : null;
     if (errorAtiende !== null) {
       setEstado(errorAtiende);
       return;
@@ -354,7 +383,8 @@ export function Configuracion() {
     // del campo ya lo frena en el navegador; esto es para decir POR QUÉ, en vez
     // de un «el servidor rechazó el cambio».
     const direccionMaps = (datos['direccionMaps'] ?? '').trim();
-    if (direccionMaps !== '' && !ENLACE_DE_MAPA.test(direccionMaps)) {
+    const conMaps = ve('direccionMaps');
+    if (conMaps && direccionMaps !== '' && !ENLACE_DE_MAPA.test(direccionMaps)) {
       setEstado('El enlace del mapa tiene que ser el que da Google Maps al tocar Compartir → Copiar enlace (empieza con https://maps.app.goo.gl/ o https://www.google.com/maps/). No se aceptan enlaces a otros sitios: el asistente se lo manda a sus clientes.');
       return;
     }
@@ -363,11 +393,11 @@ export function Configuracion() {
     // lo hace una Function acotada a los dominios de Google (`mapa.ts`).
     const { error: errorCoordenadas } = leerCoordenadas(coordenadas);
     let { ubicacion } = leerCoordenadas(coordenadas);
-    if (errorCoordenadas !== null) {
+    if (conMaps && errorCoordenadas !== null) {
       setEstado(errorCoordenadas);
       return;
     }
-    if (direccionMaps !== '' && !ubicacion) {
+    if (conMaps && direccionMaps !== '' && !ubicacion) {
       try {
         const resolver = httpsCallable<{ url: string }, {
           ubicacion: { lat: number; lng: number } | null; motivo: string | null;
@@ -390,6 +420,8 @@ export function Configuracion() {
         datos, direccionMaps, ubicacion, teniaUbicacion, nombre, teniaNombreAsistente,
         quienAtiende: atiende, teniaQuienAtiende,
         horarios: conHorario ? escribirHorarios(horarios) : undefined, catalogoWeb, uid: auth.currentUser?.uid ?? '',
+        // Lo que el asistente no usa no se manda: lo guardado queda intacto.
+        omitir: clavesAOmitir(visibles),
       }));
       setEstado((datos['instruccionesExtra'] ?? '') !== instruccionesGuardadas
         ? 'Guardado. Las indicaciones para el asistente se revisan en unos segundos; esta pantalla se actualiza sola.'
@@ -442,12 +474,29 @@ export function Configuracion() {
         onChange={(e) => setDatos({ ...datos, [clave]: e.target.value })} />,
     ayuda);
 
+  if (visibles === null) {
+    return (
+      <section>
+        <h2>Configuración del negocio</h2>
+        <p role="status">Cargando la configuración…</p>
+      </section>
+    );
+  }
+  const nombresOcultos = ocultosPorVariante
+    .map((id) => ROTULOS_OCULTABLES[id]).filter((r): r is string => r !== undefined);
+
   return (
     <section>
       <h2>Configuración del negocio</h2>
+      {nombresOcultos.length > 0 && (
+        <p className="ayuda" role="note">
+          Su asistente no usa hoy estos datos: {nombresOcultos.join(', ')}. Lo que
+          tenía guardado se conserva.
+        </p>
+      )}
       <form onSubmit={guardar}>
-        {campo('nombreNegocio', 'Nombre del negocio')}
-        {campo('descripcion', 'Descripción', undefined, true)}
+        {ve('nombreNegocio') && campo('nombreNegocio', 'Nombre del negocio')}
+        {ve('descripcion') && campo('descripcion', 'Descripción', undefined, true)}
 
         {/* ESTE TEXTO LO LEE EL CLIENTE, NO NOSOTROS. Antes decía «el 28 de
             agosto, sin este campo, el asistente inventó una dirección»: es
@@ -456,7 +505,7 @@ export function Configuracion() {
             La consola no es el lugar donde contamos nuestros incidentes.
             Lo que sí tiene que saber el comercio es qué pasa si lo deja
             vacío, y eso queda. */}
-        {campo('direccion', 'Dirección del local',
+        {ve('direccion') && campo('direccion', 'Dirección del local',
           <>Si lo deja vacío, el asistente <strong>dice que no tiene el dato y que
           lo consulta con recepción</strong>: nunca inventa una dirección.
           Conviene escribirla completa, con la zona y las referencias — un dato
@@ -465,29 +514,29 @@ export function Configuracion() {
         {/* EL ENLACE Y EL PIN, DEBAJO DE LA DIRECCIÓN. El enlace va en el MISMO
             mensaje que la confirmación de la cita: no cuesta un mensaje más.
             El pin sí (uno, y solo cuando el cliente lo pide), y se le dice. */}
-        {grupo('Enlace de Google Maps (opcional)', (
+        {ve('direccionMaps') && grupo('Enlace de Google Maps (opcional)', (
           <input value={datos['direccionMaps'] ?? ''} maxLength={TOPES['direccionMaps']}
                  placeholder={EJEMPLOS['direccionMaps']} inputMode="url"
                  pattern="https://(maps\.app\.goo\.gl|goo\.gl/maps|www\.google\.com/maps|google\.com/maps|maps\.google\.com)([/?].*)?"
                  title="El enlace que da Google Maps al tocar Compartir → Copiar enlace"
                  onChange={(e) => setDatos({ ...datos, direccionMaps: e.target.value })} />
-        ), <>Se incluye, junto con la dirección, <strong>en la confirmación de cada
-          cita</strong> y cuando un cliente pregunta dónde quedan. Para obtenerlo:
-          busque su local en Google Maps, toque <strong>Compartir → Copiar
-          enlace</strong> y péguelo acá. Solo se aceptan enlaces de Google Maps.</>)}
+        ), <>Se incluye, junto con la dirección, en las confirmaciones y cuando un
+          cliente pregunta dónde quedan. Para obtenerlo: busque su local en Google
+          Maps, toque <strong>Compartir → Copiar enlace</strong> y péguelo aquí.
+          Solo se aceptan enlaces de Google Maps.</>)}
         {/* LAS COORDENADAS NO SE PIDEN. Salían en dos campos, con la
             instrucción de hacer clic derecho en Google Maps y copiar números:
             nadie iba a hacerlo (Andres, 19/09/2026), y sin coordenadas al
             cliente le llega el enlace, que en Android muere con «Invalid
             Dynamic Link». Se sacan del mismo enlace que el comercio ya pegó. */}
-        {coordenadas.lat !== '' && (
+        {ve('direccionMaps') && coordenadas.lat !== '' && (
           <p className="ayuda" role="status">
             <strong>Ubicación detectada</strong> del enlace: el asistente puede
             mandar el pin de WhatsApp cuando un cliente pregunte dónde quedan.
             Es un mensaje más, y solo sale si lo piden.
           </p>
         )}
-        {coordenadas.lat === '' && (datos['direccionMaps'] ?? '') !== '' && (
+        {ve('direccionMaps') && coordenadas.lat === '' && (datos['direccionMaps'] ?? '') !== '' && (
           <p className="ayuda" role="status">
             De ese enlace no se pudieron sacar las coordenadas. Vuelva a
             copiarlo desde <strong>Compartir → Copiar enlace</strong> en Google
@@ -495,12 +544,12 @@ export function Configuracion() {
           </p>
         )}
 
-        {campo('numeroRecepcion', 'Número de recepción (sin +, solo dígitos)')}
+        {ve('numeroRecepcion') && campo('numeroRecepcion', 'Número de recepción (sin +, solo dígitos)')}
         {/* El calendario del negocio vive en el documento común por historia
             (el flujo de citas lo lee de acá), pero solo tiene sentido con
             reservas: a un restaurante no se le pide una agenda. */}
-        {conAgenda && campo('calendarioId', 'ID del calendario de Google (agenda del negocio)')}
-        {campo('politicaCancelacion', 'Política de cancelación', undefined, true)}
+        {conAgenda && ve('calendarioId') && campo('calendarioId', 'ID del calendario de Google (agenda del negocio)')}
+        {ve('politicaCancelacion') && campo('politicaCancelacion', 'Política de cancelación', undefined, true)}
 
         {conHorario && (
           <>
@@ -582,36 +631,37 @@ export function Configuracion() {
           </>
         )}
 
-        <h3>Voz del asistente</h3>
+        {(ve('nombreAsistente') || ve('nombreQuienAtiende') || ve('tratamiento') || ve('estiloEmojis')) && <h3>Voz del asistente</h3>}
         {/* CAPA COMÚN: el nombre vale para TODOS los flujos del negocio
             (reservas, pedidos, captación), por eso vive acá y no en la pestaña
             de un flujo. NovuChat usa «Kenji». */}
-        {grupo('Nombre del asistente (opcional)', (
+        {ve('nombreAsistente') && grupo('Nombre del asistente (opcional)', (
           <input value={nombreAsistente} maxLength={40} placeholder="Sofía"
                  onChange={(e) => setNombreAsistente(e.target.value.replace(/[\r\n]+/g, ' '))} />
-        ), <>Es el nombre con el que se presenta en todas sus conversaciones. Si
+        ), <>Es el nombre con el que se presenta su asistente. Si
           lo deja vacío, se presenta como «el asistente virtual
           de {(datos['nombreNegocio'] ?? '').trim() || 'su negocio'}». Ponerle
           nombre no lo hace pasar por una persona: el asistente siempre dice que
           es una inteligencia artificial.</>)}
-        {grupo('Nombre de quien atiende (opcional)', (
+        {ve('nombreQuienAtiende') && grupo('Nombre de quien atiende (opcional)', (
           <input value={quienAtiende} maxLength={TOPE_QUIEN_ATIENDE} placeholder="Rubén"
                  onChange={(e) => setQuienAtiende(e.target.value.replace(/[\r\n]+/g, ' '))} />
-        ), <>Es quien responde a sus clientes cuando el asistente los pasa con
-          una persona, por ejemplo «Rubén le escribe en breve». Si lo deja
-          vacío, los mensajes dicen «nuestro equipo». Hasta {TOPE_QUIEN_ATIENDE} caracteres
+        ), <>Ningún asistente usa hoy este dato; se conserva por si más adelante
+          se activa. Hasta {TOPE_QUIEN_ATIENDE} caracteres
           ({quienAtiende.length}/{TOPE_QUIEN_ATIENDE}); sin enlaces, números largos
           ni referencias a bancos, pagos o a ser una persona.</>)}
-        {opcion('tratamiento', 'Cómo trata al cliente', [
-          ['usted', 'De usted'], ['tu', 'De tú'],
-          ['vos', 'De vos (Santa Cruz)'], ['neutro', 'Impersonal'],
-        ])}
-        <p className="ayuda">
-          En Bolivia el trato cambia por región: en La Paz se usa <em>usted</em> o
-          <em> tú</em>, en Santa Cruz se vosea. Es de las cosas que su cliente
-          nota en el primer mensaje.
-        </p>
-        {opcion('estiloEmojis', 'Emojis', [
+        {ve('tratamiento') && (<>
+          {opcion('tratamiento', 'Cómo trata al cliente', [
+            ['usted', 'De usted'], ['tu', 'De tú'],
+            ['vos', 'De vos (Santa Cruz)'], ['neutro', 'Impersonal'],
+          ])}
+          <p className="ayuda">
+            En Bolivia el trato cambia por región: en La Paz se usa <em>usted</em> o
+            <em> tú</em>, en Santa Cruz se vosea. Es de las cosas que su cliente
+            nota en el primer mensaje.
+          </p>
+        </>)}
+        {ve('estiloEmojis') && opcion('estiloEmojis', 'Emojis', [
           ['ninguno', 'Ninguno'], ['pocos', 'Pocos'], ['muchos', 'Varios'],
         ])}
 
@@ -628,7 +678,7 @@ export function Configuracion() {
             21rem, y el estado de la revisión tiene que quedar pegado al
             texto del que habla.
             ================================================================== */}
-        <div className="ancho-total">
+        {ve('instruccionesExtra') && <div className="ancho-total">
           <h3>Comportamiento del asistente</h3>
           {(() => {
             const propuesto = datos['instruccionesExtra'] ?? '';
@@ -718,13 +768,13 @@ export function Configuracion() {
               )}
             </>);
           })()}
-        </div>
+        </div>}
 
-        <h3>Mensajes fijos</h3>
-        {campo('mensajeCierre', 'Al cerrar la conversación', undefined, true)}
-        {campo('mensajeErrorTemporal', 'Si algo falla temporalmente', undefined, true)}
-        {campo('mensajeReservaNoConfirmada', 'Si no se pudo confirmar una reserva', undefined, true)}
-        {campo('mensajeComercioSuspendido', 'Si el servicio está suspendido',
+        {(ve('mensajeCierre') || ve('mensajeErrorTemporal') || ve('mensajeReservaNoConfirmada') || ve('mensajeComercioSuspendido')) && <h3>Mensajes fijos</h3>}
+        {ve('mensajeCierre') && campo('mensajeCierre', 'Al cerrar la conversación', undefined, true)}
+        {ve('mensajeErrorTemporal') && campo('mensajeErrorTemporal', 'Si algo falla temporalmente', undefined, true)}
+        {ve('mensajeReservaNoConfirmada') && campo('mensajeReservaNoConfirmada', 'Si no se pudo confirmar una reserva', undefined, true)}
+        {ve('mensajeComercioSuspendido') && campo('mensajeComercioSuspendido', 'Si el servicio está suspendido',
           <>Solo se puede escribir mientras el servicio está activo. Conviene
           dejarlo preparado.</>, true)}
 
@@ -744,7 +794,7 @@ export function Configuracion() {
             duda en el momento de pagar es una venta perdida. NovuChat va en el
             pie de la página, chico y visible.
             ================================================================== */}
-        {conVenta && (<>
+        {conVenta && ve('catalogoWeb') && (<>
           <h3>Catálogo web</h3>
           <label className="campo-casilla">
             <input type="checkbox" checked={catalogoWeb}
@@ -765,8 +815,7 @@ export function Configuracion() {
             pestaña de catálogo, con su foto. Lo que esté dado de baja no aparece,
             y <strong>lo que quedó «a consultar» tampoco</strong>: en una página
             con botón de comprar, un ítem sin precio genera una consulta que el
-            asistente no puede cerrar. Esos se siguen ofreciendo por chat, que es
-            donde se pueden cotizar.
+            asistente no puede cerrar.
           </p>
 
           <LogoDelComercio tenantId={tenantId} />
