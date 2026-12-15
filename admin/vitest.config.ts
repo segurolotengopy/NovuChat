@@ -208,6 +208,7 @@ export const SUITES_PURAS = [
   'pruebas/central/campos-del-asistente.test.ts',
   'pruebas/central/campos-del-asistente-flujos.test.ts',
   'pruebas/plataforma/aplicar-consola-oculta.test.ts',
+  'pruebas/plataforma/aplicar-variantes-asistente.test.ts',
   'pruebas/plataforma/habilitar-productos.test.ts',
   'pruebas/plataforma/resetear-ficha-flujo.test.ts',
   'pruebas/plataforma/resetear-telefono-prueba.test.ts',
