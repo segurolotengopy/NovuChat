@@ -138,7 +138,7 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     ],
     consejos: [
       'Un cliente que pasó a su equipo por muchas respuestas espera a una persona: revise «Necesita humano» en Conversaciones.',
-      'Si no cargó un horario, la tarjeta dice «Sin horario fijo» y el asistente no menciona horarios.',
+      'Si no cargó un horario, la tarjeta dice «Sin horario fijo».',
     ],
   },
   {
@@ -192,18 +192,18 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     pasos: [
       'Complete o corrija el dato que necesita.',
       'Toque «Guardar» al pie de la pantalla.',
-      'El asistente lee el dato nuevo en el siguiente mensaje. Las indicaciones para el asistente se revisan antes de usarse.',
+      'El asistente lee el dato nuevo en el siguiente mensaje.',
     ],
     elementos: [
       { nombre: 'Nombre del negocio', que: 'Es como el asistente nombra a su negocio.', campo: 'nombreNegocio' },
       { nombre: 'Descripción', que: 'Qué hace su negocio, en pocas líneas.', campo: 'descripcion' },
-      { nombre: 'Dirección del local', que: 'Es lo que el asistente le dice al cliente. Si la deja vacía, dice que no tiene el dato y que lo consulta con recepción: nunca inventa una dirección.', campo: 'direccion' },
+      { nombre: 'Dirección del local', que: 'Es lo que el asistente le dice al cliente. Escríbala completa, con zona y referencias: si la deja vacía, su asistente no tendrá ese dato actualizado.', campo: 'direccion' },
       { nombre: 'Enlace de Google Maps (opcional)', que: 'Se incluye, junto con la dirección, en las confirmaciones y cuando un cliente pregunta dónde quedan. Solo se aceptan enlaces de Google Maps.', campo: 'direccionMaps' },
       { nombre: 'Número de recepción (sin +, solo dígitos)', que: 'El WhatsApp al que su asistente avisa a su equipo.', campo: 'numeroRecepcion' },
       { nombre: 'ID del calendario de Google (agenda del negocio)', que: 'El calendario donde el asistente agenda las citas. Solo aparece si su negocio usa Agenda.', campo: 'calendarioId' },
       { nombre: 'Política de cancelación', que: 'Lo que el asistente responde cuando un cliente pregunta por cancelar.', campo: 'politicaCancelacion' },
       { nombre: 'Horario de atención (opcional)', que: 'Marque «Cerrado» los días que no abre. Con «Agregar turno» carga hasta tres turnos por día. Si no carga ninguno, el asistente no menciona horarios.', campo: 'horario' },
-      { nombre: 'Nombre del asistente (opcional)', que: 'Es el nombre con el que se presenta su asistente. Con nombre o sin él, siempre dice que es una inteligencia artificial.', campo: 'nombreAsistente' },
+      { nombre: 'Nombre del asistente (opcional)', que: 'Es el nombre con el que se presenta su asistente. Con nombre o sin él, se presenta como asistente virtual y, si le preguntan, dice con naturalidad que es una inteligencia artificial.', campo: 'nombreAsistente' },
       { nombre: 'Nombre de quien atiende (opcional)', que: 'Ningún asistente usa hoy este dato: se conserva por si más adelante se activa.', campo: 'nombreQuienAtiende' },
       { nombre: 'Cómo trata al cliente', que: 'El trato del asistente hacia el cliente: formal, informal o impersonal. Es lo que su cliente nota en el primer mensaje.', campo: 'tratamiento' },
       { nombre: 'Emojis', que: 'Ninguno, pocos o varios.', campo: 'estiloEmojis' },
@@ -216,7 +216,6 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
       { nombre: 'Horario que pasa la medianoche', que: 'Cargar un turno como de 18:00 a 02:00. Por ahora, cargue el cierre a las 23:45 y aclare el horario real en la descripción.', proximamente: true },
     ],
     consejos: [
-      'Escriba la dirección completa, con zona y referencias: es lo que el asistente le dice al cliente.',
       'Mantener estos datos al día es la mejor forma de que el asistente responda bien.',
     ],
     siFalla: ['Si un dato no se guarda, la pantalla indica cuál revisar. Corríjalo y toque «Guardar» otra vez.'],
@@ -309,20 +308,19 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     roles: ADMIN,
     porModulo: true,
     resumen: [
-      'Aquí carga el QR de cobro de su banco y los datos con los que el servidor coteja los comprobantes: titular, cuenta destino y vencimiento.',
+      'Aquí carga el QR de cobro de su banco y los datos con los que el servidor coteja los comprobantes (titular y cuenta destino), y la fecha de vencimiento del QR.',
       'Un QR guardado queda en pausa hasta que NovuChat active el cobro real para su negocio. Solo entonces el asistente lo usa para pedir la seña de una cita o cobrar un pedido. El estado se ve en esta pantalla: «Guardado, todavía sin cobrar» o «Cobrando».',
     ],
     pasos: [
       'En «Cargar mi QR», suba la imagen del QR que le da la aplicación de su banco.',
       'Complete el titular y la cuenta destino tal como figuran en su banco.',
       'Toque «Guardar mi QR».',
-      'Si usa seña para reservar, defina el importe y los minutos de espera, y guárdela con el botón de ese bloque.',
     ],
     elementos: [
       { nombre: '¿Qué día vence el QR?', que: 'Lo dice la aplicación de su banco al generarlo. Antes de esa fecha, cargue aquí el QR nuevo y avise a NovuChat desde «Reclamos» para activarlo.' },
       { nombre: 'Cambiar el QR', que: 'Guardar un QR nuevo deja el cobro en pausa hasta que NovuChat lo active: si su cobro está activo, la pantalla le pide marcar una casilla para confirmarlo. En algunos negocios el cambio lo hace NovuChat.' },
       { nombre: 'Imagen del QR que administra NovuChat', que: 'Es una imagen de QR que NovuChat cargó para su asistente y administra. Para cambiarla, escríbanos desde «Reclamos». Aparece solo en negocios con venta.' },
-      { nombre: 'Importe de la seña', que: 'En bolivianos redondos. Con 0 no se pide seña: el asistente agenda la cita directamente.', campo: 'sena' },
+      { nombre: 'Importe de la seña', que: 'En bolivianos redondos. Con 0 no se pide seña: el asistente agenda la cita directamente. Se guarda con el botón de su propio bloque.', campo: 'sena' },
       { nombre: 'Minutos que se retiene el horario', que: 'Entre 5 y 180. Pasado ese tiempo sin comprobante, la cita retenida se libera sola.', campo: 'sena' },
       { nombre: 'Costo de envío', que: 'Lo que se suma al pedido cuando el cliente pide envío.', campo: 'costoDelivery' },
       { nombre: 'Recargo de flota', que: 'Se suma al costo de envío en las zonas que lo necesitan.', campo: 'recargoFlota' },
@@ -339,7 +337,7 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     ],
     elementos: [
       { nombre: 'Confirmar', que: 'En un pedido recibido de la tienda en línea, lo confirma con la tienda. El cliente no recibe aviso por esto.' },
-      { nombre: 'Avisar al cliente', que: 'Le envía por WhatsApp el aviso de que un producto se agotó o de que el pedido se anuló, dentro de las 24 horas. Cuesta un mensaje y se puede enviar hasta 3 veces por pedido. Para avisar, use este botón: confirmar o anular no avisan.' },
+      { nombre: 'Avisar al cliente', que: 'Le envía por WhatsApp el aviso de que un producto se agotó o de que el pedido se anuló, dentro de las 24 horas. Cuesta un mensaje y se puede enviar hasta 3 veces por pedido para cada tipo de aviso. Para avisar, use este botón: confirmar o anular no avisan.' },
       { nombre: 'Anular pedido', que: 'Solo el administrador, en un pedido confirmado de la tienda en línea. La tienda recupera las existencias y no se puede deshacer. El cliente no recibe aviso.' },
     ],
   },
@@ -436,7 +434,7 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     titulo: 'Cuenta',
     roles: ADMIN,
     resumen: [
-      'Es el estado de su cuenta: la modalidad (demostración, prueba o producción), su plan con la mensualidad en dólares y en bolivianos al tipo de cambio oficial del día, la titularidad del número, los cambios incluidos del mes, el tope de su catálogo, el próximo vencimiento y los límites de atención: a cuántas respuestas la conversación pasa a una persona de su equipo y a cuántas el asistente deja de responder a ese cliente hasta el día siguiente.',
+      'Es el estado de su cuenta: la modalidad (demostración, prueba o producción), su plan con la mensualidad en dólares y en bolivianos al tipo de cambio oficial del día, la titularidad del número, los cambios incluidos del mes, el tope de su catálogo, el próximo vencimiento y los límites de atención: a cuántas respuestas la conversación pasa a una persona de su equipo y a cuántas el asistente deja de responder a ese cliente hasta que pasen 24 horas desde que empezó su atención.',
     ],
     consejos: ['Para consultas sobre su facturación, use Reclamos con la categoría Facturación.'],
   },
@@ -522,7 +520,7 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     roles: [],
     soloPropietario: true,
     resumen: [
-      'La cuenta de un comercio vista por NovuChat: plan, modalidad, titularidad, umbrales, suspensión, pagos cargados a mano y lo que la consola le muestra al comercio.',
+      'La cuenta de un comercio vista por NovuChat: plan, modalidad, titularidad, umbrales, suspensión, pagos en revisión y cargados a mano, nombres de producto registrados, reinicio de un teléfono de prueba y el corte del comercio.',
     ],
   },
 ];
