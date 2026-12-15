@@ -46,7 +46,7 @@ export const FLUJO_ARMADO_POR_VARIANTE: Record<IdVariante, string> = {
   'reservas-con-agente': 'clientes/demo-a/demo-a-agendamiento.json',
   'venta-con-agente': 'clientes/demo-b/demo-b-venta-cobro.json',
   'agenda-minima': 'clientes/agenda-minima/agenda-minima.v0.json',
-  'venta-minima': 'clientes/venta-minima/venta-minima.qtaco.json',
+  'venta-minima': 'clientes/venta-minima/venta-minima.qtaco-3727.json',
   'venta-digital': 'clientes/walisuma/walisuma.json',
   'chat-captacion': 'clientes/novuchat/chat-novuchat.novuchat.json',
   'solo-redireccion': 'clientes/qtaco-redireccion/qtaco-redireccion.qtaco.json',
