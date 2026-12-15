@@ -202,6 +202,7 @@ export const SUITES_PURAS = [
   'pruebas/citas-a-calendario.test.ts',
   'pruebas/central/cobrador-doble.test.ts',
   'pruebas/central/comportamiento-pantalla.test.ts',
+  'pruebas/central/configuracion-campos.test.ts',
   'pruebas/central/consola-pagar.test.ts',
   'pruebas/central/consola-oculta.test.ts',
   'pruebas/central/campos-del-asistente.test.ts',
