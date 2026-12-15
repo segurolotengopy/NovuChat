@@ -36,7 +36,7 @@ while [[ $# -gt 0 ]]; do
     --tambien-env) [[ $# -ge 2 ]] || { echo "✗ --tambien-env necesita un valor" >&2; exit 2; }; TAMBIEN="$2"; shift 2 ;;
     --aplicar)     APLICAR=1; shift ;;
     -h|--help)     sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *) echo "Opción desconocida: ${1%%=*}" >&2; exit 2 ;;
+    *) echo "Opción desconocida" >&2; exit 2 ;;
   esac
 done
 
@@ -49,6 +49,7 @@ ENV_FILE="$(absoluta "$ENV_FILE")"
 
 if [[ -n "$TAMBIEN" ]]; then
   TAMBIEN="$(absoluta "$TAMBIEN")"
+  [[ ! -L "$TAMBIEN" ]] || { echo "✗ --tambien-env no puede ser un enlace simbólico" >&2; exit 2; }
   [[ "$(basename "$TAMBIEN")" == .env* ]] || { echo "✗ --tambien-env tiene que llamarse .env*" >&2; exit 2; }
   git check-ignore -q -- "$TAMBIEN" || { echo "✗ --tambien-env no está ignorado por git: no se escribe una clave ahí" >&2; exit 2; }
 fi
@@ -62,10 +63,10 @@ leer_var() {
 }
 N8N_KEY="$(leer_var N8N_API_KEY)"; N8N_URL="$(leer_var N8N_BASE_URL)"; N8N_URL="${N8N_URL%/}"
 [[ -n "$N8N_KEY" && -n "$N8N_URL" ]] || { echo "✗ el archivo --env no trae N8N_API_KEY y N8N_BASE_URL" >&2; exit 1; }
-case "$N8N_URL" in
-  https://*|http://127.0.0.1|http://127.0.0.1:*|http://localhost|http://localhost:*) ;;
-  *) echo "✗ N8N_BASE_URL tiene que ser https (solo 127.0.0.1 o localhost sin cifrar): no se envía la llave" >&2; exit 1 ;;
-esac
+[[ "$N8N_KEY" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "✗ N8N_API_KEY tiene caracteres no permitidos" >&2; exit 1; }
+if [[ "$N8N_URL" =~ ^https://[^/@]+(/.*)?$ || "$N8N_URL" =~ ^http://(127\.0\.0\.1|localhost)(:[0-9]+)?$ ]]; then :; else
+  echo "✗ N8N_BASE_URL tiene que ser https (solo 127.0.0.1 o localhost sin cifrar) y sin credenciales en la URL: no se envía la llave" >&2; exit 1
+fi
 
 limpiar() { sed -E 's/sk-ant-[A-Za-z0-9_-]*/sk-ant-***/g'; }
 clave=""
@@ -75,7 +76,7 @@ trap 'unset clave N8N_KEY' EXIT
 # Imprime el cuerpo de la respuesta y, en la última línea, el código HTTP.
 n8n() {
   local metodo="$1" ruta="$2"; shift 2
-  curl -sS --max-time 30 --noproxy '*' -X "$metodo" -w '\n%{http_code}' \
+  curl -q -sS --max-time 30 --max-redirs 0 --proto '=https,http' --noproxy '*' -X "$metodo" -w '\n%{http_code}' \
     -K <(printf 'header = "X-N8N-API-KEY: %s"\nheader = "Content-Type: application/json"\n' "$N8N_KEY") \
     "$@" "$N8N_URL/api/v1$ruta" 2> >(limpiar >&2) || printf '\n0'
 }
@@ -92,8 +93,9 @@ listar() {
       404|405) return 4 ;;
       *) echo "  ✗ n8n no devolvió la lista de credenciales (HTTP $codigo)" >&2; return 1 ;;
     esac
+    printf '%s' "$cuerpo" | jq -e '.data | type == "array"' >/dev/null 2>&1 || { echo "  ✗ n8n devolvió una lista de credenciales ilegible: no se concluye nada" >&2; return 1; }
     LISTA+="$(printf '%s' "${cuerpo}" | jq -r '.data[]?.name' 2>/dev/null || true)"$'\n'
-    cursor="$(printf '%s' "$cuerpo" | jq -r '.nextCursor // empty' 2>/dev/null || true)"
+    cursor="$(printf '%s' "$cuerpo" | jq -r '(.nextCursor // empty) | @uri' 2>/dev/null || true)"
     paginas=$((paginas + 1))
     [[ -n "$cursor" && $paginas -lt 50 ]] || return 0
   done
@@ -149,6 +151,7 @@ if [[ -n "$TAMBIEN" ]]; then
     ( umask 077
       if [[ -s "$TAMBIEN" && -n "$(tail -c1 "$TAMBIEN")" ]]; then printf '\n' >> "$TAMBIEN"; fi
       printf 'ANTHROPIC_API_KEY=%s\n' "$clave" >> "$TAMBIEN" )
+    chmod 600 "$TAMBIEN"
     echo "  ✓ ANTHROPIC_API_KEY agregada a $(basename "$TAMBIEN")"
   fi
 fi

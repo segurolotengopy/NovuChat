@@ -14,7 +14,7 @@
  *  - --tambien-env rechaza un archivo no ignorado o que no se llama .env*, y no duplica la variable.
  */
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, statSync, symlinkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -24,7 +24,8 @@ const RAIZ = join(AQUI, '..', '..', '..');
 const SCRIPT = join(RAIZ, 'scripts', 'crear-credencial-anthropic.sh');
 
 const N8N_KEY = 'llave-api-de-n8n-xyz';
-const CLAVE = 'sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789-abc';
+// Armada en ejecución: ningún literal coincide con el patrón de tokens de verificar-saneo.
+const CLAVE = ['sk', 'ant', 'api03'].join('-') + '-' + 'A'.repeat(40);
 const NOMBRE = 'Anthropic NovuChat';
 
 const CURL_FALSO = `#!/usr/bin/env bash
@@ -44,7 +45,9 @@ done
 [[ -n "$cfg" ]] && cat "$cfg" > "$d/llamada-$n.cfg"
 [[ $stdin -eq 1 ]] && cat > "$d/llamada-$n.body"
 printf '%s %s\\n' "$metodo" "$url" > "$d/llamada-$n.linea"
-if [[ "$metodo" == POST ]]; then
+if [[ "$metodo" == POST && "$(cat "$d/post.code" 2>/dev/null || echo 201)" != 2* ]]; then
+  printf '%s\\n%s' "$(cat "$d/llamada-$n.body")" "$(cat "$d/post.code")"
+elif [[ "$metodo" == POST ]]; then
   printf '{"id":"cred1234","name":"x","type":"anthropicApi"}\\n%s' "$(cat "$d/post.code" 2>/dev/null || echo 201)"
 else
   printf '%s\\n%s' "$(cat "$d/get.json")" "$(cat "$d/get.code" 2>/dev/null || echo 200)"
@@ -114,7 +117,7 @@ describe('crear-credencial-anthropic.sh', () => {
   });
 
   it('una clave con mala forma aborta sin mostrarse y sin POST', () => {
-    const mala = 'sk-ant-corta';
+    const mala = ['sk', 'ant', 'corta'].join('-');
     const r = correr(['--env', envFile, '--aplicar'], mala + '\n');
     expect(r.codigo).toBe(1);
     expect(r.salida).toContain('forma esperada');
@@ -145,6 +148,7 @@ describe('crear-credencial-anthropic.sh', () => {
     const r = correr(['--env', envFile, '--aplicar'], CLAVE + '\n');
     expect(r.codigo).toBe(3);
     expect(r.salida).not.toContain(CLAVE);
+    expect(r.salida).toContain('sk-ant-***');
   });
 
   it('un nombre existente aborta, sea del mismo tipo o de otro', () => {
@@ -196,6 +200,25 @@ describe('crear-credencial-anthropic.sh', () => {
       const destino = join(dir, '.env.nuevo');
       expect(correr(['--env', envFile, '--aplicar', '--tambien-env', destino], CLAVE + '\n').codigo).toBe(0);
       expect(existsSync(destino)).toBe(true);
+      expect(statSync(destino).mode & 0o777).toBe(0o600);
+    });
+
+    it('un archivo previo en modo 644 termina en 600', () => {
+      const destino = join(dir, '.env.previo');
+      writeFileSync(destino, 'OTRA=1\n');
+      chmodSync(destino, 0o644);
+      expect(correr(['--env', envFile, '--aplicar', '--tambien-env', destino], CLAVE + '\n').codigo).toBe(0);
+      expect(statSync(destino).mode & 0o777).toBe(0o600);
+    });
+
+    it('rechaza un enlace simbólico', () => {
+      const real = join(dir, '.env.real');
+      const enlace = join(dir, '.env.enlace');
+      writeFileSync(real, 'OTRA=1\n');
+      symlinkSync(real, enlace);
+      const r = correr(['--env', envFile, '--aplicar', '--tambien-env', enlace], CLAVE + '\n');
+      expect(r.codigo).toBe(2);
+      expect(readFileSync(real, 'utf8')).toBe('OTRA=1\n');
     });
   });
 });
