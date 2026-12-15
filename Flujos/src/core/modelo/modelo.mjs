@@ -109,7 +109,7 @@ export function injertarModeloClaude(flujo, opciones = {}) {
   for (const l of llamadas) {
     const original = por(flujo, l.nodo);
     if (!original) throw new Error(`modelo: el flujo no tiene «${l.nodo}»`);
-    if (original.type !== 'n8n-nodes-base.httpRequest' || !new RegExp(`^=?https://${ANFITRION_GEMINI.replace(/\./g, '\\.')}/`).test(String((original.parameters || {}).url || ''))) {
+    if (original.type !== 'n8n-nodes-base.httpRequest' || !/^=?https:\/\/generativelanguage\.googleapis\.com\//.test(String((original.parameters || {}).url || ''))) {
       throw new Error(`modelo: «${l.nodo}» no es la llamada HTTP a Gemini (ya se cambió, o el flujo no es de los que la tienen)`);
     }
     if (por(flujo, nombrePreparar(l.nodo)) || por(flujo, nombreAnthropic(l.nodo))) throw new Error(`modelo: el flujo ya tiene la cadena de Claude de «${l.nodo}»`);

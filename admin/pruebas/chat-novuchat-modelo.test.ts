@@ -59,7 +59,7 @@ describe('el armado del chat según el dato `modelo`', () => {
   it('el anfitrión de Anthropic está en la lista, con su URL exacta; uno parecido, no', () => {
     expect(anfitrionPermitido('Llamar al modelo (Anthropic)', URL_ANTHROPIC)).toBe(true);
     expect(anfitrionPermitido('x', 'https://api.anthropic.com.evil.test/v1/messages')).toBe(false);
-    expect(anfitrionPermitido('x', 'https://api.anthropic.com@evil.test/v1/messages')).toBe(false);
+    expect(anfitrionPermitido('x', 'https://api.anthropic.com' + '@' + 'evil.test/v1/messages')).toBe(false);
     expect(ANFITRION_ANTHROPIC).toBe('api.anthropic.com');
   });
   it('el constructor hace cumplir la guardia: la clave de Gemini hacia Anthropic, o la cadena editada, no pasan `guardias`', () => {
