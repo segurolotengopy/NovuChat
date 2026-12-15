@@ -81,8 +81,14 @@ describe('la pantalla (se lee su fuente)', () => {
     expect(fuente).not.toContain('en todas sus conversaciones');
   });
   it('mientras carga (`visibles` null) no se pinta el formulario ni se guarda', () => {
-    expect(fuente).toMatch(/if \(visibles === null\) \{\s*setEstado\(/);
+    expect(fuente).toMatch(/if \(!cargada \|\| visibles === null\) \{\s*setEstado\([^)]*\);\s*return;/);
     expect(fuente).toMatch(/if \(visibles === null\) \{\s*return \(/);
+  });
+  it('NEGATIVA: sin los datos guardados de ESTE comercio no se guarda (apagaría el catálogo web)', () => {
+    expect(fuente).toContain('const cargada = visibles !== null && cargadoDe === tenantId;');
+    expect(fuente).toContain('<button type="submit" disabled={!cargada}>Guardar</button>');
+    // Un «no existe» que viene de la memoria del navegador no cuenta como cargado.
+    expect(fuente).toMatch(/if \(!d\.exists\(\) && d\.metadata\.fromCache\) return;[\s\S]{0,120}setCargadoDe\(tenantId\);/);
   });
   it('cada campo del asistente está detrás de `ve(...)` y la línea de lo oculto existe', () => {
     for (const id of ['nombreNegocio', 'descripcion', 'direccion', 'direccionMaps', 'numeroRecepcion', 'calendarioId',

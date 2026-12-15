@@ -292,6 +292,10 @@ export function Configuracion() {
   const [quienAtiende, setQuienAtiende] = useState('');
   const [teniaQuienAtiende, setTeniaQuienAtiende] = useState(false);
   const [estado, setEstado] = useState<string | null>(null);
+  // DE QUÉ COMERCIO SON LOS DATOS DE LA PANTALLA. Hasta que llega `config/negocio` del comercio actual, los
+  // campos están vacíos (o son del comercio anterior): guardar entonces apagaría el catálogo web y pisaría textos.
+  const [cargadoDe, setCargadoDe] = useState<string | null>(null);
+  const cargada = visibles !== null && cargadoDe === tenantId;
   // COMPORTAMIENTO DEL ASISTENTE. Lo propuesto se edita en `datos` (y se
   // guarda con el resto); lo que sigue es del servidor y NO entra en `datos`:
   //  - `instruccionesGuardadas`: el propuesto tal como está en el documento,
@@ -307,7 +311,10 @@ export function Configuracion() {
   useEffect(() => {
     if (!tenantId) return;
     return onSnapshot(doc(db, 'tenants', tenantId, 'config', 'negocio'), (d) => {
+      // Sin conexión, el primer aviso puede venir de la memoria del navegador y decir «no existe»: no es un dato.
+      if (!d.exists() && d.metadata.fromCache) return;
       const v = d.data() ?? {};
+      setCargadoDe(tenantId);
       setDatos(datosDeNegocio(v));
       setCatalogoWeb(v['catalogoWebActivo'] === true);
       setHorarios(leerHorarios(v['horarios']));
@@ -357,8 +364,8 @@ export function Configuracion() {
   const guardar = async (evento: React.FormEvent) => {
     evento.preventDefault();
     setEstado(null);
-    // Sin saber qué campos están ocultos no se sabe qué se debe omitir: no se guarda.
-    if (visibles === null) {
+    // Sin saber qué campos están ocultos, o sin los datos guardados de ESTE comercio, no se guarda.
+    if (!cargada || visibles === null) {
       setEstado('Todavía se está cargando la configuración. Espere un momento y vuelva a guardar.');
       return;
     }
@@ -854,7 +861,7 @@ export function Configuracion() {
         {/* «Indicaciones para el asistente» estuvo acá hasta el 2026-09-06 y
             volvió el 17/09 como «Comportamiento del asistente», arriba de los
             mensajes fijos: ahora el flujo la lee y el servidor la revisa. */}
-        <button type="submit">Guardar</button>
+        <button type="submit" disabled={!cargada}>Guardar</button>
       </form>
       {estado && <p role="status">{estado}</p>}
     </section>
