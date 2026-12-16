@@ -14,7 +14,10 @@ import { cargarFuenteConDatos } from '../datos-del-comercio';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const GOLDEN = join(AQUI, 'c.golden.json');
-const DATOS = JSON.parse(readFileSync(join(AQUI, 'c.datos.json'), 'utf8')) as { frases: Record<string, string>; catalogoExterno: { sinonimos: Record<string, string> } };
+// El fragmento c.datos.json ya está unido en `config-base.json` (E4, integración): se leen de allí SOLO las claves de la pieza.
+const BASE = JSON.parse(readFileSync(join(AQUI, '../../../../scripts/datos/casa-bermejo/config-base.json'), 'utf8')) as { frases: Record<string, string>; catalogoExterno: { sinonimos: Record<string, string> } };
+const CLAVES = ['coincidenciasTenemosUna', 'coincidenciasPiezaUna', 'coincidenciasTenemosVarias', 'coincidenciasVineta', 'coincidenciasMasTu', 'coincidenciasMasUsted', 'coincidenciasUnaTu', 'coincidenciasUnaUsted', 'coincidenciasVariasTu', 'coincidenciasVariasUsted', 'preguntaCualTu', 'preguntaCualUsted', 'preguntaFijaTu', 'preguntaFijaUsted', 'catalogoCategorias', 'catalogoCategoriasMas', 'catalogoCategoriasUnion'];
+const DATOS = { frases: Object.fromEntries(CLAVES.map((k) => [k, BASE.frases[k] as string])), catalogoExterno: { sinonimos: BASE.catalogoExterno.sinonimos } };
 const GRABAR = process.env['GRABAR_E4'] === '1';
 
 type Fn = (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any

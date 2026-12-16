@@ -352,7 +352,7 @@ if (puerta.ruta === 'sigue') {
       // F2: una pieza que el catálogo tiene pero hoy no se vende se dice AGOTADA con su nombre del catálogo (sin precio y sin ninguna promesa de aviso o de fecha); «no figura» queda solo para lo que no existe.
       const agotado = typeof d.agotado === 'string' ? d.agotado.replace(/["«»]/g, '').slice(0, 80).trim() : '';
       const introSinPieza = agotado !== '' ? '"' + agotado + '" está agotado por ahora; estas son las categorías que tenemos.' : noFiguraCat;
-      const lista0 = mensajeCategorias(conSaludo(introSinPieza !== '' ? introSinPieza : bmPreguntaFija(c)).trim(), 0);
+      const lista0 = mensajeCategorias(conSaludo(introSinPieza !== '' ? introSinPieza : bmIcx.preguntaFija(c)).trim(), 0);
       msgs = lista0 === null ? [botonOLista(introSinPieza)] : conBotonAparte(lista0, 0);
     } else if (vista === 'toque_viejo') {
       msgs = [botonOLista('Esa opción ya no está disponible.')];
@@ -393,7 +393,7 @@ if (puerta.ruta === 'sigue') {
       nuevos.lista = { cat: '', n: 0 };
     }
     if (nuevos.lista !== undefined) ev.lista = fichaAntes.lista;
-    if (msgs.length === 1 && msgs[0] === null) msgs = [texto(conSaludo(bmPreguntaFija(c)))];
+    if (msgs.length === 1 && msgs[0] === null) msgs = [texto(conSaludo(bmIcx.preguntaFija(c)))];
     hist('(el sistema mostró el catálogo)');
     nuevos.catalogoOfrecido = enlaceCat !== '' ? true : fichaAntes.catalogoOfrecido;
   } else if (tipoDePlan === 'qr') {

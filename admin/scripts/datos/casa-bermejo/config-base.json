@@ -172,7 +172,24 @@
     "aliasNoMuestraAlias": "el comprobante no muestra el alias al que debías transferir ({ALIAS})",
     "aliasNoMuestraAliasSinAlias": "el comprobante no muestra el alias al que debías transferir",
     "avisoAliasOk": "pago por alias: el comprobante llegó y los datos coinciden con el pedido ({PEDIDO}); revisa tu cuenta",
-    "avisoAliasOkSinPedido": "pago por alias: el comprobante llegó y los datos coinciden con el pedido; revisa tu cuenta"
+    "avisoAliasOkSinPedido": "pago por alias: el comprobante llegó y los datos coinciden con el pedido; revisa tu cuenta",
+    "coincidenciasTenemosUna": "Tenemos {PIEZAS}.",
+    "coincidenciasPiezaUna": "{NOMBRE} a {MONTO}",
+    "coincidenciasTenemosVarias": "Tenemos estos modelos:\n{LINEAS}\n\n{CIERRE}",
+    "coincidenciasVineta": "• {NOMBRE} — {MONTO}",
+    "coincidenciasMasTu": "Hay más modelos relacionados con tu consulta.",
+    "coincidenciasMasUsted": "Hay más modelos relacionados con su consulta.",
+    "coincidenciasUnaTu": "¿Te interesa?",
+    "coincidenciasUnaUsted": "¿Le interesa?",
+    "coincidenciasVariasTu": "¿Cuál te interesa?",
+    "coincidenciasVariasUsted": "¿Cuál le interesa?",
+    "preguntaCualTu": "¿Cuál de ellas te interesa?",
+    "preguntaCualUsted": "¿Cuál de ellas le interesa?",
+    "preguntaFijaTu": "¿Qué producto buscas?",
+    "preguntaFijaUsted": "¿Qué producto busca?",
+    "catalogoCategorias": "Tenemos productos de {CATEGORIAS}. {PREGUNTA}",
+    "catalogoCategoriasMas": "Tenemos productos de {CATEGORIAS} y otras categorías. {PREGUNTA}",
+    "catalogoCategoriasUnion": "{PRIMERAS} y {ULTIMA}"
   },
   "ficha": {
     "claveFicha": "casabermejo",
@@ -190,5 +207,41 @@
   },
   "identidad": {
     "saludoConIA": false
+  },
+  "catalogoExterno": {
+    "sinonimos": {
+      "tele": "televisor",
+      "teles": "televisor",
+      "tv": "televisor",
+      "tvs": "televisor",
+      "television": "televisor",
+      "televisiones": "televisor",
+      "pantalla": "televisor",
+      "pantallas": "televisor",
+      "refri": "heladera",
+      "refris": "heladera",
+      "refrigerador": "heladera",
+      "refrigeradora": "heladera",
+      "refrigeradores": "heladera",
+      "refrigeradoras": "heladera",
+      "nevera": "heladera",
+      "neveras": "heladera",
+      "lavarropas": "lavadora",
+      "lavarropa": "lavadora",
+      "microonda": "microondas",
+      "micro": "microondas",
+      "micros": "microondas",
+      "altavoz": "parlante",
+      "altavoces": "parlante",
+      "bocina": "parlante",
+      "bocinas": "parlante",
+      "bafle": "parlante",
+      "bafles": "parlante",
+      "congelador": "freezer",
+      "congeladores": "freezer",
+      "aire": "aire",
+      "aires": "aire",
+      "split": "aire"
+    }
   }
 }
