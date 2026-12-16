@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { SitioCatalogo } from './SitioCatalogo';
-import '../../../central/estilos/diseno.css';
+import './base.css';
 import './catalogo.css';
 
 /**
@@ -11,9 +11,9 @@ import './catalogo.css';
  * necesita ser liviana, a cambio de nada.
  *
  * NO SE IMPORTA `estilos.css`: es la hoja de la consola —tablas, menú, tablero—
- * y acá no se usa ni una de sus clases. Sí se importa `diseno.css`, que trae la
- * tipografía y los tokens: el catálogo lleva la marca del comercio, pero la
- * estructura es la misma que el resto del producto.
+ * y acá no se usa ni una de sus clases. Tampoco `diseno.css`: la consola tiene
+ * su propio sistema desde el 15/12/2026. `base.css` trae la tipografía y los
+ * tokens del catálogo, y un cambio de la consola no altera esta página.
  */
 export function montarCatalogo(raiz: HTMLElement): void {
   const ficha = window.location.pathname.slice('/c/'.length);

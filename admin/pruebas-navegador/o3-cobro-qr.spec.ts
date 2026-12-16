@@ -157,5 +157,4 @@ test.describe('COB-02 · «Cambiar el QR» con el cobro real activo (reemplazoQr
     await expect(page.getByText('Marque la casilla para confirmar que el cobro queda en pausa.').first()).toBeVisible();
     expect(llamadas).toHaveLength(0);
   });
-  });
 });

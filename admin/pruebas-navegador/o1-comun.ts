@@ -157,7 +157,8 @@ export async function escribirComoUsuario(correo: string, ruta: string, campos: 
 
 /** Los rótulos de los enlaces del menú, en orden (sin «Mi cuenta» y «Salir», que van aparte, en el pie: `nav > a`). */
 export function enlacesDelMenu(page: Page) {
-  return page.locator('header.cabecera nav > a');
+  // Los enlaces del negocio van dentro de sus grupos (`GruposDelMenu`); el pie (Manual, Mi cuenta) no cuenta.
+  return page.locator('header.cabecera nav :is(.menu-suelta, .menu-grupo-opciones) > a');
 }
 
 /** «Teléfonos bloqueados (N)»: solo el administrador del negocio; el número cambia, por eso va como expresión. */

@@ -1,7 +1,7 @@
 /* =============================================================================
    CATÁLOGO PÚBLICO — la hoja del sitio que ve el cliente final
    =============================================================================
-   Se apoya en los tokens de `diseno.css` (tipografía, espaciado, escala de
+   Se apoya en los tokens de `base.css` (tipografía, espaciado, escala de
    grises) y CAMBIA UNA SOLA COSA: el acento pasa a ser el color del comercio,
    por la propiedad `--marca`. Si el comercio no cargó ninguno, `--marca` cae en
    el acento del sistema y la página queda sobria en vez de rota.

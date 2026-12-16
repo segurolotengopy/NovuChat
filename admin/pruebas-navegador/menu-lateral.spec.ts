@@ -123,3 +123,34 @@ test.describe('Menú lateral en el teléfono (375 px)', () => {
     await expect(page.locator('.menu-velo')).toHaveCount(0);
   });
 });
+
+test.describe('Menú agrupado (15/12/2026)', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+  const grupo = (page: Page, nombre: string) => menu(page).getByRole('button', { name: nombre, exact: true });
+
+  test('los grupos empiezan abiertos; el que se cierra se recuerda y se reabre al entrar a una de sus pantallas', async ({ page }) => {
+    await abrirInicio(page);
+    for (const n of ['Atención', 'Oferta', 'Cobros', 'Negocio', 'Cuenta', 'Soporte']) await expect(grupo(page, n)).toHaveAttribute('aria-expanded', 'true');
+    const pagar = menu(page).getByRole('link', { name: 'Pagar', exact: true });
+    await expect(pagar).toBeVisible();
+    await grupo(page, 'Cuenta').click();
+    await expect(grupo(page, 'Cuenta')).toHaveAttribute('aria-expanded', 'false');
+    await expect(pagar).toBeHidden();
+    await page.reload();
+    await expect(grupo(page, 'Cuenta')).toHaveAttribute('aria-expanded', 'false');
+    await page.goto(page.url().replace(/\/inicio$/, '/consumo'));
+    await expect(grupo(page, 'Cuenta')).toHaveAttribute('aria-expanded', 'true');
+    await expect(menu(page).getByRole('link', { name: 'Consumo', exact: true })).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('con el teclado: el título del grupo se alcanza con Tab y se abre y cierra con Enter', async ({ page }) => {
+    await abrirInicio(page);
+    await menu(page).getByRole('link', { name: 'Inicio', exact: true }).focus();
+    await page.keyboard.press('Tab');
+    await expect(grupo(page, 'Atención')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(menu(page).getByRole('link', { name: 'Conversaciones', exact: true })).toBeHidden();
+    await page.keyboard.press('Enter');
+    await expect(menu(page).getByRole('link', { name: 'Conversaciones', exact: true })).toBeVisible();
+  });
+});

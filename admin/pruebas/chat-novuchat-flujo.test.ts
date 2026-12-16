@@ -5126,6 +5126,27 @@ describe('la promo de temporada por el flujo: la bienvenida de la campaña, los 
     expect(cuerpo(t.aMi[0]!)).toMatch(/USD 32,50/);
     expect(fichaDe(w, MAMA)?.['promo']).toBe(true);
   });
+  it('«Esto es real» y «¿Es verdad lo del 50%?» en la campaña preguntan por la PROMO: respuesta fija de la promo, no la de identidad (reclamo del 15/12/2026, cliente real del anuncio)', () => {
+    const w = crear({ ahoraMs: DIC, panel: panel({ campanas: [CAMP] }) });
+    const j = jugar(w, OTRA, { referral: { source_id: AD, source_type: 'ad', source_url: 'https://fb.me/ejemplo' } });
+    j.texto('Me interesa la promo de Navidad de Novuchat');
+    for (const m of ['Esto es real', '¿Es verdad lo del 50%?', 'en serio?', '¿No es una estafa?']) {
+      const t = j.texto(m);
+      expect(t.aMi.length, m).toBeGreaterThan(0);
+      const c = cuerpo(t.aMi[0]!);
+      expect(c, m).toMatch(/Promo Navideña/);
+      expect(c, m).toMatch(/31 de diciembre/);
+      expect(c, m).not.toMatch(/asistente virtual/);
+    }
+    // NEGADO: «¿eres real?» y «¿hablo con una persona?» siguen siendo identidad, también en la campaña.
+    for (const m of ['¿eres real?', '¿hablo con una persona?', '¿es real o es un programa?', '¿es real o una grabación?', '¿es real o es chatgpt?', '¿quien responde es real?',
+      '¿es real que atiende alguien?', '¿esto es real o son mensajes automáticos?', '¿es real este chat?', 'es real?', '¿esto es real o es un bot?']) expect(cuerpo(j.texto(m).aMi[0]!), m).toMatch(/asistente virtual/);
+  });
+  it('NEGADO: fuera de la campaña, «Esto es real» no recibe la promo', () => {
+    const w = crear({ ahoraMs: DIC });
+    const j = jugar(w, TERCERA); j.texto('Hola');
+    expect(cuerpo(j.texto('Esto es real').aMi[0]!)).not.toMatch(/Promo Navideña/);
+  });
   it('un «Hola» sin anuncio no es de la campaña: la lista de siempre, sin cifras de la promo', () => {
     const w = crear({ ahoraMs: DIC });
     const t = jugar(w, TERCERA).texto('Hola');

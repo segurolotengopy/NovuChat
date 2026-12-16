@@ -111,7 +111,6 @@ test.describe('PED-06: pedidos en el teléfono del local', () => {
   });
 
   test('el enlace «Abrir en Maps» se puede tocar con el dedo (alto táctil)', async ({ page }) => {
-    test.fail(true, 'PED-03/PED-06 (criterio de producto: el repartidor usa el teléfono con una mano y las manos ocupadas): el enlace «Abrir en Maps» es texto en línea de 16 px de alto y se pide 24 px como mínimo. Cambio de estilo de la consola, no de la Operadora. Pruebas hermanas SIN test.fail que cubren el mismo elemento: «el cocinero (operador) ve la misma tarjeta en el teléfono» (el enlace se ve, sin desborde) y, en o2-pedidos-ubicacion.spec.ts, la del href exacto.');
     await abrirPedidos(page);
     const b = await page.getByRole('link', { name: 'Abrir en Maps' }).boundingBox();
     expect(b?.height ?? 0, 'alto del enlace «Abrir en Maps»').toBeGreaterThanOrEqual(24);

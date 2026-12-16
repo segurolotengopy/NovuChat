@@ -1,6 +1,6 @@
 # Flujo de CEAMI Calacoto, demostración (`Flujos/clientes/ceami-demo/`)
 
-**Sin código propio.** Armado por manifiesto: lienzo del Demo B más datos.
+**Sin código propio.** Armado por manifiesto: lienzo del Demo B más datos. **Modelo (15/12/2026):** clave `modelo: "claude-haiku-5-5"` del manifiesto; el sub-nodo Gemini del AI Agent pasa a `lmChatAnthropic` (credencial «Anthropic NovuChat», sin temperatura; pieza `core/modelo` `injertarModeloDelAgente`). Los `googleGemini` de audio e imagen siguen con Gemini.
 
 ## Qué hay aquí
 

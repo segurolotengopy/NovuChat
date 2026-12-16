@@ -176,3 +176,42 @@ export function hallazgosDelModelo(flujo) {
   }
   return h;
 }
+
+export const TIPO_LM_GEMINI = '@n8n/n8n-nodes-langchain.lmChatGoogleGemini';
+export const TIPO_LM_ANTHROPIC = '@n8n/n8n-nodes-langchain.lmChatAnthropic';
+export const TIPO_AGENTE = '@n8n/n8n-nodes-langchain.agent';
+/** typeVersion de `lmChatAnthropic` en n8n 2.36.5 (npm @n8n/n8n-nodes-langchain@2.36.5, `defaultVersion` 1.5): `model` es un resourceLocator y las opciones no llevan temperatura. */
+export const VERSION_LM_ANTHROPIC = 1.5;
+
+/**
+ * Flujos con AGENTE de n8n: cambia cada sub-nodo `lmChatGoogleGemini` conectado a un agente (`ai_languageModel`) por un `lmChatAnthropic` si `modelo` es `claude-*`.
+ * El nodo nuevo conserva id, nombre, posición, reintentos y conexión; usa la credencial `anthropicApi` y NO lleva temperatura (los modelos nuevos de Claude la rechazan con 400).
+ * Conserva el tope de tokens de salida de Gemini (`maxOutputTokens` -> `maxTokensToSample`). Con `gemini-*` (o sin modelo) devuelve el flujo SIN tocarlo. Los nodos
+ * `googleGemini` de audio o imagen no se tocan: Claude no transcribe audio. Devuelve la cantidad de nodos cambiados en `flujo` (se muta); lanza si el modelo no es un id válido.
+ */
+export function injertarModeloDelAgente(flujo, modelo, opciones = {}) {
+  if (modelo === undefined || modelo === null || esModeloGemini(modelo)) return 0;
+  if (!esModeloClaude(modelo)) throw new Error(`modelo: «${modelo}» no es un id de modelo de Claude (claude-…) ni de Gemini (gemini-…)`);
+  const credencial = opciones.credencial || CREDENCIAL_ANTHROPIC;
+  const conAgente = new Set();
+  for (const [origen, salidas] of Object.entries((flujo && flujo.connections) || {})) {
+    for (const lista of ((salidas && salidas.ai_languageModel) || [])) {
+      for (const e of (lista || [])) { const d = por(flujo, e.node); if (d && d.type === TIPO_AGENTE) conAgente.add(origen); }
+    }
+  }
+  let cambiados = 0;
+  for (const nombre of conAgente) {
+    const n = por(flujo, nombre);
+    if (!n || n.type !== TIPO_LM_GEMINI) continue;
+    const tope = ((n.parameters || {}).options || {}).maxOutputTokens;
+    const nuevo = {
+      id: n.id, name: n.name, type: TIPO_LM_ANTHROPIC, typeVersion: VERSION_LM_ANTHROPIC, position: n.position,
+      credentials: { [TIPO_CREDENCIAL_ANTHROPIC]: { id: '', name: credencial } },
+      parameters: { model: { __rl: true, mode: 'id', value: modelo }, options: Number(tope) > 0 ? { maxTokensToSample: Number(tope) } : {} },
+    };
+    for (const k of ['retryOnFail', 'maxTries', 'waitBetweenTries', 'onError', 'alwaysOutputData', 'notes']) if (n[k] !== undefined) nuevo[k] = n[k];
+    flujo.nodes.splice(flujo.nodes.indexOf(n), 1, nuevo);
+    cambiados++;
+  }
+  return cambiados;
+}
