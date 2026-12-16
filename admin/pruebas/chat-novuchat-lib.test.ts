@@ -2248,6 +2248,10 @@ describe('el sitio web: lo anexa el código, con tope, antes de la pregunta fina
     // NEGADO: nunca «…mejor, Si quieres ver…» (el sitio entre la coma y la pregunta).
     expect(ins('Hola. ' + pd).texto).not.toMatch(/mejor, Si quieres/);
     expect(ins('Hola. ' + pd).texto).toBe('Hola. ' + FRASE + ' ' + pd);
+    // Un emoji seguido de espacio cierra la frase («Claro 😊 ¿Te muestro…?», como en main); «Sr.» no; y sin inicio de frase previo el sitio va ANTES: el mensaje sigue terminando en la pregunta.
+    expect(ins('Claro 😊 ¿Te muestro los planes?').texto).toBe('Claro 😊 ' + FRASE + ' ¿Te muestro los planes?');
+    expect(ins('Hola Sr. Pérez, ¿te ayudo?').texto).toBe(FRASE + ' Hola Sr. Pérez, ¿te ayudo?');
+    expect(ins('Hola, para orientarte, ¿de qué rubro eres?').texto).toBe(FRASE + ' Hola, para orientarte, ¿de qué rubro eres?');
   });
   it('chInsertarSitio: tope de 2 por ventana (saneado como los demás contadores), reinicio con la ventana, y solo si CABE (con la reserva de la lista); nunca recorta el mensaje', () => {
     const ins = (t: string, ficha: J, reserva = 0): J => f('chInsertarSitio')(CFG, ficha, t, reserva);

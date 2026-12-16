@@ -5205,7 +5205,7 @@ describe('la promo de temporada por el flujo: la bienvenida de la campaña, los 
     }
   });
   it('con la promo vigente, «¿Tienes alguna promoción por navidad?» recibe la respuesta de la promo también en una conversación ORGÁNICA (reclamo del 16/12/2026: «ese dato no lo tengo»)', () => {
-    for (const q of ['Tienes alguna promoción por navidad?', '¿Hay alguna oferta?', '¿tienen promos?']) {
+    for (const q of ['Tienes alguna promoción por navidad?', '¿Hay alguna oferta?', '¿tienen promos?', '¿hay alguna promo para mi negocio?', '¿Qué promoción de navidad tienen?']) {
       const w = crear({ ahoraMs: DIC });
       const j = jugar(w, MAMA);
       j.texto('Hola');
@@ -5213,6 +5213,17 @@ describe('la promo de temporada por el flujo: la bienvenida de la campaña, los 
       expect(todo, q).toMatch(/Promo Navideña/);
       expect(todo, q).toMatch(/31 de diciembre/);
       expect(todo, q).not.toMatch(/no lo tengo/);
+    }
+  });
+  it('NEGADO (compuerta previa del 16/12): las preguntas por el PRODUCTO o por SU negocio con «ofertas» o «promociones» no reciben la promo', () => {
+    for (const q of ['¿puedo cargar ofertas en el catálogo?', '¿el bot puede mostrar promociones?', '¿se pueden configurar promociones en el catálogo?', '¿tienen campañas de ofertas por whatsapp?',
+      '¿sirve para difundir ofertas?', '¿puedo hacer promociones con el asistente?', '¿el asistente avisa de mis promos?', '¿cómo funcionan las campañas de promociones?',
+      'vendo ropa y hago promos en navidad', 'mi tienda tiene ofertas cada semana', '¿hacen promociones para mis clientes?', 'quiero promocionar mi negocio']) {
+      const w = crear({ ahoraMs: DIC });
+      const j = jugar(w, MAMA);
+      j.texto('Hola');
+      const todo = j.texto(q).aMi.map((m) => cuerpo(m)).join(' ');
+      expect(todo, q).not.toMatch(/Hasta el 31 de diciembre tenemos la Promo Navideña/);
     }
   });
   it('NEGADO: vencida la promo, «¿tienes alguna promoción?» no la ofrece; y «mis clientes piden promociones» habla de SU negocio, no pide la promo', () => {

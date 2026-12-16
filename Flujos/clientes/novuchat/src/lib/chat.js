@@ -113,8 +113,11 @@ function chPreguntaCostoMeta(t) {
 const CH_DESCUENTO_MARCA = /(^| )(descuentos?|rebajas?|rebajar|mas barato|mas economico|precio especial|precio exacto|precio final|en bolivianos|en bs|negociar)( |$)/;
 function chPideDescuento(t) { const n = chNorm(t); return CH_DESCUENTO_MARCA.test(n) && !CH_LADO_DEL_CLIENTE.test(n); }
 // Con la promo vigente, «¿tienes alguna promoción por navidad?», «¿hay ofertas?» preguntan por la promo (reclamo de Andres, 16/12/2026: un cliente orgánico recibió «ese dato no lo tengo»).
-const CH_PROMO_MARCA = /(^| )(promos?|promocion(es)?|oferta(s)?)( |$)/;
-function chPreguntaPorPromo(t) { const n = chNorm(t); return CH_PROMO_MARCA.test(n) && !CH_LADO_DEL_CLIENTE.test(n); }
+// Solo una pregunta DIRIGIDA a NovuChat («¿tienen / hay alguna promo?», «promoción por Navidad»); lo que pregunta por el producto o por SU negocio («¿puedo cargar ofertas en el
+// catálogo?», «mi tienda tiene ofertas») no cuenta (compuerta previa del 16/12/2026).
+const CH_PROMO_MARCA = /\b(?:tienen|tienes|tiene|hay|habra|existe|ofrecen)(?: (?:alguna|algun|algunas|algunos|una|un|la|el|las|los))? (?:promos?|promocion(?:es)?|oferta(?:s)?)\b|\b(?:alguna|algun) (?:promo|promocion|oferta)\b|\b(?:promos?|promocion(?:es)?|oferta(?:s)?) (?:de|por|para) (?:navidad|fin de ano|fiestas)\b/;
+const CH_PROMO_NO = /\b(?:puedo|puede|pueden|podria|podemos|se puede|bot|asistente|catalogo|campanas?|mis|mi (?:tienda|negocio|local|empresa|restaurante) (?:tiene|hace)|hago|hacer|hacen|configurar|cargar|difundir|enviar|mostrar|avisa|avisar|vendo|promocionar)\b/;
+function chPreguntaPorPromo(t) { const n = chNorm(t); return CH_PROMO_MARCA.test(n) && !CH_PROMO_NO.test(n) && !CH_LADO_DEL_CLIENTE.test(n); }
 // §17 (ronda 2): errores de concordancia que el modelo comete al pasar a «tú» una frase impersonal del documento («no se pierden pedidos» → «no se pierdes pedidos»). Es una red ESTRECHA: «se» + un verbo conjugado en «tú» o «yo» (de una lista cerrada), «no se tú/usted», y «tu comercio/negocio… no pierden» (el sujeto es el cliente y el verbo quedó en plural). «No se pierden pedidos» (sujeto «los pedidos») pasa.
 const CH_VERBOS_EN_TU = 'pierdes|pierdas|pierdo|sumas|tomas|agendas|cobras|muestras|registras|envias|recibes|manejas|atiendes|ahorras|cierras|vendes|pasas|organizas|calificas|coordinas|respondes|revisas|anotas|conectas|llenas|ganas|pierdan';
 const CH_CONCORDANCIA_MALA = new RegExp('(^| )se (' + CH_VERBOS_EN_TU + ')( |$)|(^| )no se (tu|usted)( |$)|(^| )(tu|usted) (no )?(pierden|pierdan)( |$)|(^| )tu (comercio|negocio|tienda|local|restaurante|clinica|empresa|institucion|colegio|consultorio) (no )?(pierden|pierdan)( |$)');
@@ -1704,10 +1707,9 @@ function chInsertarSitio(cfg, f, texto, reserva) {
   if (i < 0 || !/\?\s*[\p{Extended_Pictographic}\uFE0F\s]*$/u.test(cola)) return { texto: (base + ' ' + frase).trim(), puso: true };
   // El sitio va ANTES de la frase que contiene la pregunta, no a mitad de ella («Por cierto, para dejarlo anotado, ¿cómo te llamas…?»: 16/12/2026).
   let k = 0;
-  for (const m of base.slice(0, i + 1).matchAll(/(?:[.!?…](?=[\s\p{Extended_Pictographic}])|\n)[\s\p{Extended_Pictographic}\uFE0F]*(?=\S)/gu)) k = m.index + m[0].length;
+  for (const m of base.slice(0, i + 1).matchAll(/(?:(?<!\b(?:Sr|Sra|Srta|Dr|Dra|Lic|Ing|p|ej))[.!?…](?=[\s\p{Extended_Pictographic}*_~])|\p{Extended_Pictographic}\uFE0F?(?=\s)|\n)[\s\p{Extended_Pictographic}\uFE0F*_~]*(?=\S)/gu)) k = m.index + m[0].length;
   const antes = base.slice(0, k);
   const pregunta = base.slice(k);
-  if (antes.trim() === '' && k === 0 && i > 0) return { texto: (base + ' ' + frase).trim(), puso: true };
   const sep = /\n\s*$/.test(antes) ? '\n\n' : ' ';
   return { texto: (antes.trimEnd() + (antes.trim() === '' ? '' : sep) + frase + sep + pregunta).trim(), puso: true };
 }
