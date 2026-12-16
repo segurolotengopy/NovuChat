@@ -62,7 +62,7 @@ if (fallos.length > 0 && todos.length === 0) {
   const detalle = String(fallos[0].error || 'sin detalle').slice(0, 160);
   const configurado = String(cfgCampo('mensajeReservaNoConfirmada') || '').trim();
   const aviso = configurado
-    || 'Disculpa, en este momento no puedo confirmar tu cita en la agenda. Te paso con recepcion para que lo resuelva contigo ahora mismo.';
+    || 'Disculpa, tu cita está pendiente de confirmación en la agenda: te paso con recepción para que la resuelva contigo ahora mismo.';
   return [{ json: { ...item,
     respuesta: aviso,
     reservaVerificada: false,
@@ -105,7 +105,7 @@ const citaCreadaNoEncontrada = idsCreados.size > 0
 if (item.agendarSinEvento === true && idsCreados.size === 0) {
   const configurado = String(cfgCampo('mensajeReservaNoConfirmada') || '').trim();
   const aviso = configurado
-    || 'Disculpa, en este momento no puedo confirmar tu cita en la agenda. Te paso con recepcion para que lo resuelva contigo ahora mismo.';
+    || 'Disculpa, tu cita está pendiente de confirmación en la agenda: te paso con recepción para que la resuelva contigo ahora mismo.';
   return [{ json: { ...item,
     respuesta: aviso,
     reservaVerificada: false,
@@ -208,8 +208,8 @@ const diaHora = (iso) => {
 // Lo unico que se le dice al paciente cuando el candado no puede asegurar nada:
 // no se confirma; recepcion revisa y confirma (aviso y boton).
 const NO_SE_CONFIRMA = usarUsted
-  ? 'Todavía no le puedo confirmar la cita: recepción revisa la agenda y le confirma el horario por este chat.'
-  : 'Todavía no te puedo confirmar la cita: recepción revisa la agenda y te confirma el horario por este chat.';
+  ? 'Su cita queda pendiente de confirmación: recepción revisa la agenda y le confirma el horario por este chat.'
+  : 'Tu cita queda pendiente de confirmación: recepción revisa la agenda y te confirma el horario por este chat.';
 const motivoSinIds = () => {
   const horarios = Array.from(new Set([
     ...(Array.isArray(item.agendarInicios) ? item.agendarInicios : []),
@@ -576,8 +576,8 @@ if (ceden.length) {
   // junta con un «¿Te la agendo?» (revision de f0c6957).
   const aRecepcionPorNombre = item.sinNombreRepetido === true && sinNom.length > 0;
   const preguntaSinConfirmar = aRecepcionPorNombre
-    ? (usted ? 'No logro dejar la reserva a su nombre por este chat: le paso con recepción para terminarla.'
-      : 'No logro dejar la reserva a tu nombre por este chat: te paso con recepción para terminarla.')
+    ? (usted ? 'La reserva a su nombre la termina recepción por este chat: le paso con recepción.'
+      : 'La reserva a tu nombre la termina recepción por este chat: te paso con recepción.')
     : [
     sinConf.length ? (opciones
       ? `¿Cuál de estas horas del ${opciones.dia} ${usted ? 'prefiere' : 'prefieres'}: ${opciones.horas}?`
@@ -617,16 +617,16 @@ if (ceden.length) {
       // confirmar o el nombre se preguntan como siempre; solo las demas «no pudieron quedar».
       const otras = ceden.filter((e) => !['sin_confirmar', 'sin_nombre'].includes(causaDe[String(e.id)]));
       return [`La cita de ${sobreviven.map(describir).join(' y ')} quedó agendada.`,
-        otras.length ? `La de ${otras.map(describir).join(' y ')} no pudo quedar: ${porQueDe(new Set(otras.map((e) => causaDe[String(e.id)] || 'cruce')))}.` : '',
+        otras.length ? `La de ${otras.map(describir).join(' y ')} quedó sin agendar: ${porQueDe(new Set(otras.map((e) => causaDe[String(e.id)] || 'cruce')))}.` : '',
         sinConf.length || sinNom.length ? preguntaSinConfirmar : '',
         otras.length ? (usted ? 'Le paso este pedido a recepción para darle otro horario enseguida.'
           : 'Le paso este pedido a recepción para darte otro horario enseguida.') : ''].filter(Boolean).join(' ');
     })()
     : (configurado
-    || `Disculpa, tengo que corregirte algo: la cita de ${caidas} no quedo, `
+    || `Disculpa, tengo que corregirte algo: la cita de ${caidas} quedó sin agendar, `
      + `porque ${porQue}. `
-     + (sobreviven.length > 0 ? 'El resto de lo que agendamos si esta bien. ' : '')
-     + 'Le paso este pedido a recepcion para darte otro horario enseguida.');
+     + (sobreviven.length > 0 ? 'El resto de lo que agendamos sí está bien. ' : '')
+     + 'Le paso este pedido a recepción para darte otro horario enseguida.');
 
   // QUIEN Y CUANDO, para el reintento (2026-09-17). Cuando la cita nueva cede,
   // el flujo ya no manda el texto fijo de una: le da al modelo UN turno mas
@@ -830,8 +830,8 @@ if (hecho) {
   const oraciones = String(item.respuesta || '').split(/(?<=[.!?:])\s+/)
     .filter((o) => !/se[ñn]a|\bQR\b|comprobante|RESERVADO por|adelanto que pag|queda a (tu|su) favor/i.test(o));
   // Sin «queda reservada»: el modelo ya lo dijo con fecha y hora (21/09/2026).
-  const aplicada = usted ? 'Su adelanto de la cita anterior se aplica a esta: no paga otra seña.'
-    : 'Tu adelanto de la cita anterior se aplica a esta: no pagas otra seña.';
+  const aplicada = usted ? 'Su adelanto de la cita anterior se aplica a esta: la seña de esta cita ya está cubierta.'
+    : 'Tu adelanto de la cita anterior se aplica a esta: la seña de esta cita ya está cubierta.';
   return [{ json: { ...item, reservaVerificada: true, eventoId: laPropia.id, citaCreadaNoEncontrada,
     respuesta: (oraciones.join(' ').trim() + '\n\n' + aplicada).trim(),
     aplicarAdelanto: true,

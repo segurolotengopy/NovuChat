@@ -105,7 +105,7 @@ for (let i = 0; i < items.length; i++) {
   } else {
     const porQue = codigo === 409 ? String(cuerpo.error || 'sin pago pendiente')
       : (Number.isFinite(codigo) && codigo > 0 ? `el panel contestó ${codigo}` : 'el panel no contestó');
-    respuesta = 'Recibí tu comprobante, pero no pude cotejarlo. '
+    respuesta = 'Recibí tu comprobante y todavía falta cotejarlo. '
       + (puedeEscribir ? `Para revisarlo, escríbele directo a ${negocio}.` : `Quien lo revisa es ${negocio}.`);
     motivo = `comprobante recibido sin poder cotejar (${porQue}); revisarlo a mano`;
   }

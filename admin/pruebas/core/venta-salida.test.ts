@@ -489,8 +489,8 @@ describe('(6b) Meta rechaza el QR: el cliente no queda en silencio (03/10/2026, 
     expect(salida['conBoton']).toBe(true);
     expect((salida['cuerpoBoton'] as J)['to']).toBe(CLIENTE);
     // Un solo texto: el pie con el rótulo de simulacro (prohibición 3) + la frase de que la imagen no salió.
-    expect(String(salida['respuesta'])).toBe(ROTULO + '\n\nNo pude enviarte la imagen del QR.');
-    expect(String(salida['respuesta'])).toContain('No pude enviarte la imagen del QR.');
+    expect(String(salida['respuesta'])).toBe(ROTULO + '\n\nEl QR todavía no llegó a este chat.');
+    expect(String(salida['respuesta'])).toContain('El QR todavía no llegó a este chat.');
     // Dos ramas: el cliente (arriba) y el aviso al dueño (abajo); ni una más.
     expect(destinos(f, 'QR no enviado')).toEqual(['Mensaje a enviar', 'Avisar al dueño']);
     expect(y('Mensaje a enviar')).toBeLessThan(y('Avisar al dueño'));
@@ -511,7 +511,7 @@ describe('(6b) Meta rechaza el QR: el cliente no queda en silencio (03/10/2026, 
     const salida = enviar(s, { numeroDueno: '', nombreNegocio: 'Un Negocio' });
     expect(salida['conBoton']).toBe(false);
     expect(String(salida['textoParaTexto'])).not.toMatch(/bot[oó]n|wa\.me/);
-    expect(String(salida['textoParaTexto'])).toContain('No pude enviarte la imagen del QR.');
+    expect(String(salida['textoParaTexto'])).toContain('El QR todavía no llegó a este chat.');
   });
 
   it('el fallo del REENVÍO lee el preparador que corrió, y el reporte del QR bueno también', () => {
@@ -519,7 +519,7 @@ describe('(6b) Meta rechaza el QR: el cliente no queda en silencio (03/10/2026, 
     const s = ejecutar(codigoDe(f, 'QR no enviado'), [rechazo],
       { 'Preparar reenvío del QR': [reenvio], 'Config del negocio': [{ rotuloDemo: ROTULO }] })[0] ?? {};
     expect(s['from']).toBe(CLIENTE);
-    expect(String(s['respuesta'])).toBe(ROTULO + '\n\nNo pude enviarte la imagen del QR.');
+    expect(String(s['respuesta'])).toBe(ROTULO + '\n\nEl QR todavía no llegó a este chat.');
     expect(enviar(s)['conBoton']).toBe(true);
     // «Reportar QR (saliente)» en un reenvío: el pie y el teléfono son del reenvío, sin `qr_enviado`.
     const cuerpo = JSON.parse(String(expresion(nodo(f, 'Reportar QR (saliente)').parameters['jsonBody'],
@@ -572,9 +572,9 @@ describe('(6b) Meta rechaza el QR: el cliente no queda en silencio (03/10/2026, 
       const s = ejecutar(codigoDe(f, 'QR no enviado'), [rechazo], { [preparador]: [prep], 'Config del negocio': [cfg] })[0] ?? {};
       const texto = String(s['respuesta']);
       expect(texto, modo).not.toMatch(/escane|comprobante|este es el qr|aqu[ií] tienes|guard[aá]|mand[aá]/i);
-      expect(texto, modo).toContain('No pude enviarte la imagen del QR.');
+      expect(texto, modo).toContain('El QR todavía no llegó a este chat.');
       if (modo.includes('simulado')) expect(texto, modo).toContain(ROTULO);
-      else expect(texto, modo).toBe('No pude enviarte la imagen del QR.');
+      else expect(texto, modo).toBe('El QR todavía no llegó a este chat.');
       expect(enviar(s)['conBoton'], modo).toBe(true);
     }
   });
@@ -651,7 +651,7 @@ describe('(6b) Meta rechaza el QR: el cliente no queda en silencio (03/10/2026, 
     expect(sim['from']).toBe(CLIENTE);
     const real = ejecutar(codigoDe(f, 'QR no enviado'), [rechazo],
       { 'Normalizar entrada': [ENT], 'Config del negocio': [{ rotuloDemo: ROTULO, cobroRealActivo: 'si' }] })[0] ?? {};
-    expect(String(real['respuesta'])).toBe('No pude enviarte la imagen del QR.');
+    expect(String(real['respuesta'])).toBe('El QR todavía no llegó a este chat.');
   });
 
   it('[PEDIDO_CONFIRMADO] con el QR fallido: el aviso del pedido NO dice que el resumen se envió al cliente', () => {

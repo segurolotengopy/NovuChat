@@ -31,9 +31,9 @@ const MI_ACCIONES = ['responder', 'recepcion', 'cobro'];
 const MI_CONVERSACION_MS = 24 * 60 * 60 * 1000;
 const MI_TOPE_NUMEROS = 2000;
 const MI_TITULO_SECCION = 'Opciones';
-const MI_TOQUE_VIEJO = 'Esa opción ya no está en el menú. Elige una de estas.';
+const MI_TOQUE_VIEJO = 'Esa opción salió del menú. Elige una de estas.';
 const MI_TEXTO_RECEPCION = 'Te paso con una persona del equipo. Toca el botón para escribirle directo.';
-const MI_TEXTO_SIN_COBRO = 'Por este chat no puedo mostrarte el cobro ahora. Toca el botón para escribirle directo a una persona del equipo.';
+const MI_TEXTO_SIN_COBRO = 'Para ver el cobro, toca el botón y escríbele directo a una persona del equipo.';
 
 // «SOLO SE OFRECE LO QUE SE CUMPLE» (B3a, 29/11/2026): el texto de una fila `recepcion` sale ANTES de que se intente el aviso, y el aviso sale
 // UNA vez por telefono cada 24 h; en el segundo toque (o si Meta lo rechaza) no hay aviso. Por eso ese texto NUNCA anuncia que se aviso a nadie
