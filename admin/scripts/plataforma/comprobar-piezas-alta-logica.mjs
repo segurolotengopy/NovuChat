@@ -16,7 +16,7 @@
  */
 
 export const ESTADOS = Object.freeze(['ok', 'falta', 'no-aplica', 'sin-comprobar']);
-const TIPOS = ['hecho-verdadero', 'hecho-minimo', 'flujo-nodo'];
+const TIPOS = ['hecho-verdadero', 'hecho-igual', 'hecho-minimo', 'flujo-nodo'];
 const FUENTES = ['tenant', 'config', 'planilla', 'flujo-vivo', 'registro-modulos'];
 
 /** Valida la forma del archivo de piezas. Devuelve la lista de problemas (vacía = válido). */
@@ -34,7 +34,7 @@ export function validarPiezas(datos, { idsModulos = null } = {}) {
     if (!Array.isArray(pieza.fuente) || pieza.fuente.length === 0 || pieza.fuente.some((f) => !FUENTES.includes(f))) p.push(`${id}: «fuente» vacía o fuera de ${FUENTES.join(', ')}`);
     const a = pieza.aplicaSi;
     const claves = a && typeof a === 'object' ? Object.keys(a) : [];
-    if (claves.length !== 1 || !['siempre', 'modulo', 'crmActivo'].includes(claves[0])) p.push(`${id}: «aplicaSi» debe ser siempre, modulo o crmActivo`);
+    if (claves.length !== 1 || !['siempre', 'modulo', 'crmActivo', 'sinExclusion'].includes(claves[0])) p.push(`${id}: «aplicaSi» debe ser siempre, modulo, crmActivo o sinExclusion`);
     else if (claves[0] === 'modulo' && idsModulos && !idsModulos.includes(a.modulo)) p.push(`${id}: el módulo «${a.modulo}» no existe en el registro de módulos`);
     if (!Array.isArray(pieza.comprobaciones) || pieza.comprobaciones.length === 0) { p.push(`${id}: sin comprobaciones`); continue; }
     for (const c of pieza.comprobaciones) {
@@ -44,6 +44,7 @@ export function validarPiezas(datos, { idsModulos = null } = {}) {
         if (!Array.isArray(c.alternativas) || c.alternativas.length === 0) p.push(`${id}: flujo-nodo sin alternativas`);
         else for (const r of c.alternativas) { try { new RegExp(r); } catch { p.push(`${id}: expresión inválida`); } }
       } else if (typeof c.ruta !== 'string' || !/^[a-zA-Z]+\.[a-zA-Z]+$/.test(c.ruta)) p.push(`${id}: ruta de hecho inválida`);
+      if (c.tipo === 'hecho-igual' && typeof c.valor !== 'string') p.push(`${id}: hecho-igual sin «valor»`);
       if (c.tipo === 'hecho-minimo' && !Number.isInteger(c.minimo)) p.push(`${id}: hecho-minimo sin «minimo» entero`);
     }
   }
@@ -64,6 +65,8 @@ export function aplica(pieza, hechos) {
     const m = hechos?.tenant?.modulos;
     return Array.isArray(m) ? m.includes(a.modulo) : undefined;
   }
+  // Exclusión declarada: el hecho en `false` EXPLÍCITO saca la pieza (no aplica). Ausente o `true`, la pieza aplica.
+  if ('sinExclusion' in a) return hecho(hechos, a.sinExclusion) === false ? false : true;
   // miniCRM: activo por defecto (ausente = encendido); solo `activo: false` lo apaga.
   return hechos?.crm?.activo !== false;
 }
@@ -78,6 +81,7 @@ export function comprobar(c, hechos) {
   const v = hecho(hechos, c.ruta);
   if (v === undefined || v === null) return undefined;
   if (c.tipo === 'hecho-verdadero') return v === true;
+  if (c.tipo === 'hecho-igual') return v === c.valor;
   return typeof v === 'number' && v >= c.minimo;
 }
 
@@ -89,12 +93,12 @@ export function evaluarComercio(datos, hechos) {
   }
   for (const p of datos.piezas) {
     const ap = aplica(p, hechos);
-    if (ap === false) { piezas.push({ id: p.id, nombre: p.nombre, estado: 'no-aplica', detalle: [] }); continue; }
+    if (ap === false) { piezas.push({ id: p.id, nombre: p.nombre, estado: 'no-aplica', detalle: 'sinExclusion' in p.aplicaSi ? ['exclusión declarada en la ficha (false explícito)'] : [] }); continue; }
     if (ap === undefined) { piezas.push({ id: p.id, nombre: p.nombre, estado: 'sin-comprobar', detalle: ['no se pudo saber si aplica'] }); continue; }
     const rs = p.comprobaciones.map((c) => ({ c, r: comprobar(c, hechos) }));
     const falla = rs.filter((x) => x.r === false);
     const sin = rs.filter((x) => x.r === undefined);
-    const nombre = (c) => (c.tipo === 'flujo-nodo' ? `flujo vivo: nodo ${c.alternativas.join(' | ')}` : `${c.ruta}${c.tipo === 'hecho-minimo' ? ` >= ${c.minimo}` : ''}`);
+    const nombre = (c) => (c.tipo === 'flujo-nodo' ? `flujo vivo: nodo ${c.alternativas.join(' | ')}` : `${c.ruta}${c.tipo === 'hecho-minimo' ? ` >= ${c.minimo}` : ''}${c.tipo === 'hecho-igual' ? ` = ${c.valor}` : ''}`);
     // Una falla confirmada manda sobre lo que no se pudo leer: la pieza falta igual.
     if (falla.length) piezas.push({ id: p.id, nombre: p.nombre, estado: 'falta', detalle: falla.map((x) => `falta (${x.c.fuente}): ${nombre(x.c)}`) });
     else if (sin.length) piezas.push({ id: p.id, nombre: p.nombre, estado: 'sin-comprobar', detalle: sin.map((x) => `sin leer (${x.c.fuente}): ${nombre(x.c)}`) });
@@ -128,4 +132,24 @@ export function formatear(tenant, resultado) {
   const r = resultado.resumen;
   l.push(`\n  ${r.ok} ok, ${r.falta} faltan, ${r['no-aplica']} no aplican, ${r['sin-comprobar']} sin comprobar\n`);
   return l.join('\n');
+}
+
+const delimitado = (texto, id, borde = '[^a-z0-9-]') => new RegExp(`(^|${borde})${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|${borde})`).test(texto);
+const babosa = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-');
+
+/**
+ * ¿El flujo vivo leído es de este tenant? Sí si el nombre del flujo termina en «(tenant)»; sin ese paréntesis, si el tenant aparece como palabra completa en el nombre del flujo (tal cual o
+ * en forma de babosa) o en los nodos «Config del negocio» o «Config base». Sin esto, un `--env` equivocado daría «ok» con
+ * el flujo de otro comercio.
+ */
+export function flujoEsDelTenant(flujo, tenant) {
+  if (!flujo || typeof tenant !== 'string' || tenant === '') return false;
+  // Los flujos de cliente llevan su tenant entre paréntesis al final del nombre: si está, es la palabra final (otro tenant = ajeno).
+  const entreParentesis = typeof flujo.name === 'string' ? /\(([a-z0-9-]+)\)\s*$/i.exec(flujo.name) : null;
+  if (entreParentesis) return entreParentesis[1].toLowerCase() === tenant;
+  if (typeof flujo.name === 'string' && (delimitado(flujo.name.toLowerCase(), tenant) || delimitado(babosa(flujo.name), tenant, '[^a-z0-9]'))) return true;
+  const nodos = Array.isArray(flujo.nodes) ? flujo.nodes : [];
+  return nodos.some((n) => ['Config del negocio', 'Config base'].includes(n?.name) && (() => {
+    try { return delimitado(JSON.stringify(n.parameters ?? {}).toLowerCase(), tenant); } catch { return false; }
+  })());
 }

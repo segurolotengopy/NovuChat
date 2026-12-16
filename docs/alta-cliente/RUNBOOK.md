@@ -41,7 +41,7 @@ Este es el ORDEN entre las etapas de abajo; cada etapa sigue siendo el detalle d
 | 4 · Plataforma | Comercio, administrador, número y alias | `plataforma`, con confirmación | `fase: plataforma` |
 | 5 · Flujo | JSON del flujo, pruebas, importación | `flujos-n8n`, con confirmación | `fase: flujo` |
 | 6 · Aceptación | Dos teléfonos, suite completa | persona | — |
-| 6b · Piezas del alta | `comprobar-piezas-alta.mjs` (solo lectura) contra `docs/alta-cliente/piezas-del-alta.json`: **el alta no se da por terminada si falla** | `plataforma` | `fase: plataforma` y `fase: flujo`, al cerrar |
+| 6b · Piezas del alta | `comprobar-piezas-alta.mjs` (solo lectura) contra `docs/alta-cliente/piezas-del-alta.json`: **el alta no se da por terminada si falla** | `plataforma` | `fase: flujo`, al cierre, después de publicar el flujo |
 | 7 · Pase | Solo si cambió código de la consola | skill `pase-a-produccion` | — |
 
 **Regla de ejecución:** los agentes pueden ejecutar lo que escribe en
@@ -460,7 +460,7 @@ node admin/scripts/plataforma/comprobar-piezas-alta.mjs --entorno produccion --t
 ```
 
 - **Salida 0:** ninguna pieza falta ni quedó sin comprobar: el alta puede darse por terminada (junto con la aceptación de la etapa 6). **1:** falta una pieza (el informe la nombra): se corrige y se vuelve a correr. **3:** algo no se pudo leer: tampoco es verde. **2:** uso o salvaguarda.
-- Se corre al cerrar las etapas «plataforma» y «flujo» y de nuevo antes de declarar terminado el alta; el resultado va a `CLIENTES/<NOMBRE>/estado.md` (qué piezas, sin valores).
+- Se corre al cierre, DESPUÉS de publicar el flujo (etapa 5), y de nuevo antes de declarar terminado el alta; con `--env` comprueba que el flujo vivo es del `--tenant` (si no, sale con 2 sin dar nada por bueno); el resultado va a `CLIENTES/<NOMBRE>/estado.md` (qué piezas, sin valores).
 - No imprime valores, ids ni URL. Un comprobante de que el script no escribe: lo verifica `admin/pruebas/plataforma/comprobar-piezas-alta.test.ts`.
 - Una pieza nueva (o un nombre de nodo nuevo de un flujo nuevo) se agrega al archivo de datos con su prueba negada; no se relaja una comprobación para que el alta pase.
 

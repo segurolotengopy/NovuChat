@@ -69,10 +69,7 @@ const PROMPTS = {
       + 'no existe) y asignar-numero.mjs --listar y en seco con el siguiente alias libre. Muestre las salidas. '
       + 'Si son las esperadas, repita con --aplicar: el control pedirá confirmación a la persona; si la niega, '
       + 'deténgase y devuelva los comandos listos. Nunca lea el valor de un secreto. El enlace de contraseña '
-      + 'queda en CLIENTES/<CLIENTE>/.enlaces/: informe la ruta que imprime el script y nunca abra ese archivo.'
-      + ' Al terminar, corra la compuerta de cierre: node admin/scripts/plataforma/comprobar-piezas-alta.mjs '
-      + '(solo lectura; piezas en docs/alta-cliente/piezas-del-alta.json). Informe su salida real; si no es 0, '
-      + 'el alta NO está terminada.' },
+      + 'queda en CLIENTES/<CLIENTE>/.enlaces/: informe la ruta que imprime el script y nunca abra ese archivo.' },
   ],
   flujo: [
     { tipo: 'flujos-n8n', texto: `${DATOS} Etapa 5 del runbook. Revise qué cambió en origin/main en Flujos/ y en `
@@ -82,8 +79,10 @@ const PROMPTS = {
       + 'no usar la nueva arquitectura solo con el botón de Andres «NO VOY A USAR LA NUEVA ARQUITECTURA»), con su '
       + 'suite, corra las pruebas con un puerto de emulador propio y verificar-saneo.sh, y deje el comando de '
       + `preparar-import.sh con .env.${CLIENTE.toLowerCase()}. No publique en n8n sin la confirmación del control. `
-      + 'Tras publicar, deje listo para la compuerta de cierre el comando de comprobar-piezas-alta.mjs con --env del flujo '
-      + '(piezas en docs/alta-cliente/piezas-del-alta.json): el alta no se da por terminada si falla.' },
+      + 'COMPUERTA DE CIERRE, solo DESPUÉS de publicar el flujo (con la publicación confirmada, nunca antes: antes las '
+      + 'piezas del flujo salen sin comprobar): corra node admin/scripts/plataforma/comprobar-piezas-alta.mjs con --env '
+      + `.env.${CLIENTE.toLowerCase()} (solo lectura; piezas en docs/alta-cliente/piezas-del-alta.json) e informe su salida real. `
+      + 'Si no es 0, el alta NO está terminada.' },
   ],
 }
 

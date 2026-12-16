@@ -23,9 +23,9 @@ const DATOS = JSON.parse(readFileSync(join(RAIZ, 'docs/alta-cliente/piezas-del-a
 
 /** Copia simulada del Demo B con TODAS las piezas: ventas, cobros, miniCRM, mapa, usuarios y el flujo con sus nodos. */
 const demoB = () => ({
-  tenant: { existe: true, modulos: ['productos', 'cobros', 'pedidos', 'crm'], guardarMedios: true, personaPuedeEscribir: true, personaPuedeEnviarMedios: true },
+  tenant: { existe: true, modulos: ['productos', 'cobros', 'pedidos', 'crm'], guardarMedios: true, consolaConversaciones: 'nueva', personaPuedeEscribir: true, personaPuedeEnviarMedios: true },
   crm: { activo: true, enlaceValido: true },
-  negocio: { ubicacionTexto: true, mapaHttps: true },
+  negocio: { direccionConMapa: true },
   cobros: { qrRegistrado: true },
   catalogo: { cantidad: 12 },
   miembros: { admins: 1 },
@@ -73,10 +73,10 @@ describe('P3 · prueba negada: quitar cada pieza falla y la nombra', () => {
     'catalogo': (h) => { h.catalogo.cantidad = 0; },
     'listas-y-botones': (h) => { h.flujo = h.flujo.filter((n) => n !== 'Responder con botón'); },
     'qr': (h) => { h.cobros.qrRegistrado = false; },
-    'direccion-con-mapa': (h) => { h.negocio.mapaHttps = false; },
+    'direccion-con-mapa': (h) => { h.negocio.direccionConMapa = false; },
     'aviso-a-recepcion': (h) => { h.flujo = h.flujo.filter((n) => n !== 'Avisar al dueño'); },
     'tomar': (h) => { h.tenant.personaPuedeEscribir = false; },
-    'medios': (h) => { h.tenant.guardarMedios = false; },
+    'medios': (h) => { (h.tenant as { guardarMedios: unknown }).guardarMedios = 'ausente'; },
     'usuarios': (h) => { h.miembros.admins = 0; },
   };
   it('hay una prueba negada por cada pieza del archivo', () => {
@@ -92,6 +92,13 @@ describe('P3 · prueba negada: quitar cada pieza falla y la nombra', () => {
       expect(L.formatear('x', r)).toContain(`[${id}]: falta`);
     });
   }
+  it('«Tomar» también exige consolaConversaciones === «nueva» (negada)', () => {
+    for (const v of ['antigua', 'ausente', true]) {
+      const h = demoB(); (h.tenant as { consolaConversaciones: unknown }).consolaConversaciones = v;
+      expect(estados(h)['tomar'], String(v)).toBe('falta');
+      expect(L.formatear('x', L.evaluarComercio(DATOS, h))).toContain('consolaConversaciones = nueva');
+    }
+  });
   it('el miniCRM también falla si falta su nodo en el flujo vivo (el caso del Demo B real sin planilla)', () => {
     const h = demoB(); h.flujo = h.flujo.filter((n) => n !== 'Buscar teléfono en planilla');
     expect(estados(h)['minicrm']).toBe('falta');
@@ -99,6 +106,27 @@ describe('P3 · prueba negada: quitar cada pieza falla y la nombra', () => {
   it('un comercio inexistente falla en todas', () => {
     const h = { ...demoB(), tenant: { existe: false } };
     expect(L.evaluarComercio(DATOS, h).resumen.falta).toBe(9);
+  });
+});
+
+describe('P3b · medios: tres casos, sin nombres de comercio', () => {
+  const con = (v: unknown) => { const h = demoB(); (h.tenant as { guardarMedios: unknown }).guardarMedios = v; return h; };
+  it('true es ok', () => { expect(estados(con(true))['medios']).toBe('ok'); });
+  it('false explícito es «no aplica» (exclusión declarada) y no hace fallar el alta', () => {
+    const h = con(false); h.flujo = h.flujo.filter((n) => n !== 'Guardar medio');
+    expect(estados(h)['medios']).toBe('no-aplica');
+    const r = L.evaluarComercio(DATOS, h);
+    expect(r.piezas.find((p: { id: string }) => p.id === 'medios').detalle.join()).toMatch(/exclusión declarada/);
+    expect(L.codigoDeSalida([r])).toBe(0);
+  });
+  it('la bandera ausente es «falta»', () => {
+    const h = con('ausente'); expect(estados(h)['medios']).toBe('falta');
+    expect(L.codigoDeSalida([L.evaluarComercio(DATOS, h)])).toBe(1);
+  });
+  it('ni el JSON ni el código nombran comercios', () => {
+    for (const r of ['docs/alta-cliente/piezas-del-alta.json', 'admin/scripts/plataforma/comprobar-piezas-alta.mjs', 'admin/scripts/plataforma/comprobar-piezas-alta-logica.mjs']) {
+      expect(readFileSync(join(RAIZ, r), 'utf8'), r).not.toMatch(/bellido|walisuma|bermejo|qtaco|rroca/i);
+    }
   });
 });
 
@@ -150,14 +178,14 @@ function baseEnMemoria(docs: Record<string, Record<string, unknown>>, cuentas: R
 describe('P5 · el lector arma los hechos', () => {
   const T = 'tenants/mi-comercio';
   const docs = {
-    [T]: { modulos: ['productos', 'cobros', 'crm'], guardarMedios: true, personaPuedeEscribir: true, personaPuedeEnviarMedios: true },
+    [T]: { modulos: ['productos', 'cobros', 'crm'], guardarMedios: true, consolaConversaciones: 'nueva', personaPuedeEscribir: true, personaPuedeEnviarMedios: true },
     [`${T}/enlaces/minicrm`]: { enlaceHoja: 'https://docs.google.com/spreadsheets/d/abcdefghijklmnopqrstu' },
     [`${T}/config/negocio`]: { ubicacionTienda: 'Calle 1', mapaTienda: 'https://maps.example/xyz' },
     [`${T}/config/venta`]: { mediaIdQr: 'valor-secreto-no-imprimir' },
   };
   it('lee los hechos y, con la lista de nodos, el Demo simulado completo pasa de punta a punta', async () => {
     const db = baseEnMemoria(docs, { [`${T}/catalogo`]: 3, [`${T}/miembros`]: 1 });
-    const h = await S.leerHechos(db, 'mi-comercio', { leerFlujo: async () => ({ nodes: demoB().flujo.map((name) => ({ name })) }) });
+    const h = await S.leerHechos(db, 'mi-comercio', { leerFlujo: async () => ({ name: 'Asistente (mi-comercio)', nodes: demoB().flujo.map((name) => ({ name })) }) });
     expect(h.catalogo.cantidad).toBe(3);
     expect(h.cobros.qrRegistrado).toBe(true);
     expect(h.crm.enlaceValido).toBe(true);
@@ -173,8 +201,32 @@ describe('P5 · el lector arma los hechos', () => {
     const sin = await S.leerHechos(db, 'mi-comercio');
     expect(sin.flujo).toBeNull();
     expect(await S.ejecutar({ tenant: 'x', piezas: join(RAIZ, 'docs/alta-cliente/piezas-del-alta.json') }, { hechos: sin, log: () => {} })).toBe(3);
-    const falta = await S.leerHechos(db, 'mi-comercio', { leerFlujo: async () => ({ nodes: [{ name: 'Guardar medio' }] }) });
+    const falta = await S.leerHechos(db, 'mi-comercio', { leerFlujo: async () => ({ name: 'Asistente (mi-comercio)', nodes: [{ name: 'Guardar medio' }] }) });
     expect(await S.ejecutar({ tenant: 'x', piezas: join(RAIZ, 'docs/alta-cliente/piezas-del-alta.json') }, { hechos: falta, log: () => {} })).toBe(1);
+  });
+  it('dirección con mapa: basta el par del core (direccion + direccionMaps), basta el de venta digital, y un par a medias no vale', async () => {
+    const hechosCon = async (negocio: Record<string, unknown>) => (await S.leerHechos(baseEnMemoria({ ...docs, [`${T}/config/negocio`]: negocio }, {}), 'mi-comercio')).negocio.direccionConMapa;
+    expect(await hechosCon({ direccion: 'Av. Uno 1', direccionMaps: 'https://maps.example/a' })).toBe(true);
+    expect(await hechosCon({ ubicacionTienda: 'Calle 1', mapaTienda: 'https://maps.example/b' })).toBe(true);
+    expect(await hechosCon({ direccion: 'Av. Uno 1' })).toBe(false);
+    expect(await hechosCon({ direccion: 'Av. Uno 1', mapaTienda: 'https://maps.example/b' })).toBe(false);
+    expect(await hechosCon({ direccion: 'Av. Uno 1', direccionMaps: 'http://maps.example/a' })).toBe(false);
+  });
+  it('--env: un flujo vivo de OTRO comercio sale con 2 y no da nada por comprobado', async () => {
+    const db = baseEnMemoria(docs, { [`${T}/catalogo`]: 3, [`${T}/miembros`]: 1 });
+    const nodos = demoB().flujo.map((name) => ({ name }));
+    const ajeno = await S.leerHechos(db, 'mi-comercio', { leerFlujo: async () => ({ name: 'Asistente de otro-negocio (otro-negocio)', nodes: nodos }) });
+    expect(ajeno.flujoAjeno).toBe(true);
+    expect(ajeno.flujo).toBeNull();
+    const salida: string[] = [];
+    expect(await S.ejecutar({ tenant: 'mi-comercio', piezas: join(RAIZ, 'docs/alta-cliente/piezas-del-alta.json') }, { hechos: ajeno, log: (x: string) => salida.push(x) })).toBe(2);
+    expect(salida.join('')).not.toContain('[minicrm]');
+    for (const name of ['Asistente (mi-comercio)', 'NovuChat Mi Comercio — Venta']) {
+      expect((await S.leerHechos(db, 'mi-comercio', { leerFlujo: async () => ({ name, nodes: nodos }) })).flujoAjeno, name).toBe(false);
+    }
+    const porConfig = { name: 'Sin nombre', nodes: [...nodos, { name: 'Config base', parameters: { tenantId: 'mi-comercio' } }] };
+    expect((await S.leerHechos(db, 'mi-comercio', { leerFlujo: async () => porConfig })).flujoAjeno).toBe(false);
+    expect(L.flujoEsDelTenant({ name: 'x (mi-comercio-2)', nodes: [] }, 'mi-comercio')).toBe(false);
   });
   it('una lectura que falla deja el hecho sin comprobar, no en verde', async () => {
     const roto = { doc: (ruta: string) => ({ ruta, collection: () => ({ where: () => ({}), count: () => { throw new Error('x'); } }) }), getAll: async () => { throw new Error('x'); } };

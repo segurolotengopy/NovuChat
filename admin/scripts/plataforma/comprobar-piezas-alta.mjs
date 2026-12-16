@@ -11,10 +11,10 @@
  *
  * QUÉ LEE (nada se escribe: el archivo no importa ni llama a set, update, delete, create ni batch).
  *   · Firestore: la ficha del comercio (módulos y banderas, con máscara de campos), `config/crm.activo`, `enlaces/minicrm`
- *     (solo si el enlace es válido), `config/negocio` (si hay ubicación y si el mapa es https), `config/venta` y
+ *     (solo si el enlace es válido), `config/negocio` (si hay un par dirección + mapa https, del core o de venta digital), `config/venta` y
  *     `config/agendamiento` (si hay QR registrado), y dos conteos (productos y administradores). Los VALORES nunca se imprimen.
  *   · n8n (solo con `--env`): UN GET del flujo vivo con `leerFlujoVivo` (el mismo de `leer-config-base-vivo.mjs`); de él solo
- *     se usan los NOMBRES de los nodos. Sin `--env`, las piezas que dependen del flujo quedan «sin comprobar».
+ *     se usan los NOMBRES de los nodos, y antes se comprueba que el flujo es de ese `--tenant` (si no, sale con 2). Sin `--env`, las piezas que dependen del flujo quedan «sin comprobar».
  *
  * SALIDA. 0: ninguna pieza falta y ninguna quedó sin comprobar. 1: falta alguna pieza. 2: uso o salvaguarda (nada leído).
  * 3: error de lectura, o piezas sin comprobar y ninguna falta (lo no comprobado no es verde).
@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url';
 import { comprobarProyecto } from './aplicar-consola-oculta.mjs';
 import { esEnlaceDeHoja } from '../../functions/src/central/enlace-minicrm.ts';
 import { IDS_MODULOS } from '../../functions/src/registro.ts';
-import { validarPiezas, evaluarComercio, codigoDeSalida, formatear } from './comprobar-piezas-alta-logica.mjs';
+import { validarPiezas, evaluarComercio, codigoDeSalida, formatear, flujoEsDelTenant } from './comprobar-piezas-alta-logica.mjs';
 
 const ID_TENANT = /^[a-z0-9][a-z0-9-]{2,59}$/;
 const RESERVADO = /^(novuchat.*|ensayo|demo(-.*)?)$/;
@@ -87,10 +87,10 @@ export async function leerHechos(db, tenant, { leerFlujo = null } = {}) {
   const t = db.doc(`tenants/${tenant}`);
   const doc = (ruta, campos) => intentar(async () => (await db.getAll(db.doc(ruta), { fieldMask: campos }))[0]);
   const [ficha, crm, enlace, negocio, venta, agenda] = await Promise.all([
-    doc(`tenants/${tenant}`, ['modulos', 'guardarMedios', 'personaPuedeEscribir', 'personaPuedeEnviarMedios']),
+    doc(`tenants/${tenant}`, ['modulos', 'guardarMedios', 'personaPuedeEscribir', 'personaPuedeEnviarMedios', 'consolaConversaciones']),
     doc(`tenants/${tenant}/config/crm`, ['activo']),
     doc(`tenants/${tenant}/enlaces/minicrm`, ['enlaceHoja']),
-    doc(`tenants/${tenant}/config/negocio`, ['ubicacionTienda', 'mapaTienda']),
+    doc(`tenants/${tenant}/config/negocio`, ['direccion', 'direccionMaps', 'ubicacionTienda', 'mapaTienda']),
     doc(`tenants/${tenant}/config/venta`, ['mediaIdQr']),
     doc(`tenants/${tenant}/config/agendamiento`, ['mediaIdQr']),
   ]);
@@ -99,30 +99,40 @@ export async function leerHechos(db, tenant, { leerFlujo = null } = {}) {
     cuenta(() => t.collection('catalogo')),
     cuenta(() => t.collection('miembros').where('rol', '==', 'admin').where('estado', '==', 'activo')),
   ]);
-  const texto = (d, c) => (d?.exists ? typeof d.get(c) === 'string' && d.get(c).trim() !== '' : d === undefined ? undefined : false);
+  const texto = (d, c) => d.exists && typeof d.get(c) === 'string' && d.get(c).trim() !== '';
+  const mapa = (d, c) => d.exists && typeof d.get(c) === 'string' && /^https:\/\/[^\s/][^\s]*$/.test(d.get(c));
+  // Dos pares válidos: el del core (direccion + direccionMaps) y el de venta digital (ubicacionTienda + mapaTienda). Basta uno.
+  const direccionConMapa = negocio === undefined ? undefined
+    : (texto(negocio, 'direccion') && mapa(negocio, 'direccionMaps')) || (texto(negocio, 'ubicacionTienda') && mapa(negocio, 'mapaTienda'));
+  // guardarMedios: true, false EXPLÍCITO (exclusión declarada) o 'ausente' (que cuenta como falta).
+  const bandera = (v) => (v === true ? true : v === false ? false : 'ausente');
   const qr = venta === undefined && agenda === undefined ? undefined
     : [venta, agenda].some((d) => d?.exists && typeof d.get('mediaIdQr') === 'string' && d.get('mediaIdQr') !== '');
   let flujo = null;
+  let flujoAjeno = false;
   if (leerFlujo) {
-    try { flujo = ((await leerFlujo())?.nodes ?? []).map((n) => n?.name).filter((n) => typeof n === 'string'); } catch { flujo = null; }
+    try {
+      const vivo = await leerFlujo();
+      if (flujoEsDelTenant(vivo, tenant)) flujo = (vivo?.nodes ?? []).map((n) => n?.name).filter((n) => typeof n === 'string');
+      else flujoAjeno = true;
+    } catch { flujo = null; }
   }
   return {
     tenant: ficha === undefined ? { existe: undefined } : {
       existe: ficha.exists,
       modulos: ficha.exists && Array.isArray(ficha.get('modulos')) ? ficha.get('modulos') : [],
-      guardarMedios: ficha.exists ? ficha.get('guardarMedios') === true : false,
+      guardarMedios: ficha.exists ? bandera(ficha.get('guardarMedios')) : 'ausente',
+      consolaConversaciones: ficha.exists ? (ficha.get('consolaConversaciones') ?? 'ausente') : 'ausente',
       personaPuedeEscribir: ficha.exists ? ficha.get('personaPuedeEscribir') === true : false,
       personaPuedeEnviarMedios: ficha.exists ? ficha.get('personaPuedeEnviarMedios') === true : false,
     },
     crm: { activo: crm?.exists ? crm.get('activo') : undefined, enlaceValido: enlace === undefined ? undefined : enlace.exists && esEnlaceDeHoja(enlace.get('enlaceHoja')) },
-    negocio: {
-      ubicacionTexto: texto(negocio, 'ubicacionTienda'),
-      mapaHttps: negocio === undefined ? undefined : negocio.exists && typeof negocio.get('mapaTienda') === 'string' && /^https:\/\/[^\s/][^\s]*$/.test(negocio.get('mapaTienda')),
-    },
+    negocio: { direccionConMapa },
     cobros: { qrRegistrado: qr },
     catalogo: { cantidad: productos },
     miembros: { admins },
     flujo,
+    flujoAjeno,
   };
 }
 
@@ -131,6 +141,7 @@ export async function ejecutar(cfg, { hechos, log = console.log }) {
   try { datos = JSON.parse(readFileSync(cfg.piezas, 'utf8')); } catch { log('\n  ✗ No se pudo leer el archivo de piezas.\n'); return 2; }
   const problemas = validarPiezas(datos, { idsModulos: IDS_MODULOS });
   if (problemas.length) { log(`\n  ✗ El archivo de piezas es inválido:\n    - ${problemas.join('\n    - ')}\n`); return 2; }
+  if (hechos?.flujoAjeno === true) { log('\n  ✗ El flujo vivo leído con --env NO es de este --tenant (ni su nombre ni «Config del negocio» lo nombran): no se da nada por comprobado. Revise el --env.\n'); return 2; }
   const resultado = evaluarComercio(datos, hechos);
   log(formatear(cfg.tenant, resultado));
   return codigoDeSalida([resultado]);

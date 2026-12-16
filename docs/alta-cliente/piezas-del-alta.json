@@ -116,16 +116,11 @@
       "fuente": [
         "config"
       ],
-      "comoSeComprueba": "config/negocio tiene la ubicación en texto y un enlace https al mapa (solo presencia y forma).",
+      "comoSeComprueba": "config/negocio tiene un par completo de dirección con mapa: la dirección del core (direccion y direccionMaps) o la de venta digital (ubicacionTienda y mapaTienda); con cualquiera de los dos pares basta. El mapa debe ser un enlace https. Solo presencia y forma.",
       "comprobaciones": [
         {
           "tipo": "hecho-verdadero",
-          "ruta": "negocio.ubicacionTexto",
-          "fuente": "config"
-        },
-        {
-          "tipo": "hecho-verdadero",
-          "ruta": "negocio.mapaHttps",
+          "ruta": "negocio.direccionConMapa",
           "fuente": "config"
         }
       ]
@@ -161,11 +156,17 @@
       "fuente": [
         "tenant"
       ],
-      "comoSeComprueba": "La ficha del comercio tiene personaPuedeEscribir en true (exacto).",
+      "comoSeComprueba": "La ficha tiene personaPuedeEscribir en true y consolaConversaciones en «nueva» (exactos).",
       "comprobaciones": [
         {
           "tipo": "hecho-verdadero",
           "ruta": "tenant.personaPuedeEscribir",
+          "fuente": "tenant"
+        },
+        {
+          "tipo": "hecho-igual",
+          "ruta": "tenant.consolaConversaciones",
+          "valor": "nueva",
           "fuente": "tenant"
         }
       ]
@@ -174,13 +175,13 @@
       "id": "medios",
       "nombre": "Medios (adjuntos y guardado)",
       "aplicaSi": {
-        "siempre": true
+        "sinExclusion": "tenant.guardarMedios"
       },
       "fuente": [
         "tenant",
         "flujo-vivo"
       ],
-      "comoSeComprueba": "La ficha tiene guardarMedios y personaPuedeEnviarMedios en true, y el flujo vivo tiene el nodo que guarda el medio.",
+      "comoSeComprueba": "Si la ficha excluye el guardado a propósito (guardarMedios en false explícito) la pieza es «no aplica (exclusión declarada)». Si no: guardarMedios y personaPuedeEnviarMedios en true, y el flujo vivo tiene el nodo que guarda el medio. La bandera ausente es «falta».",
       "comprobaciones": [
         {
           "tipo": "hecho-verdadero",

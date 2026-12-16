@@ -26,7 +26,7 @@ voseo, claro y breve.
   agente) y el comando o la pantalla exactos.
 - **Consolidar:** incorporar a `estado.md` lo que devuelven `meta-whatsapp`,
   `plataforma` y `flujos-n8n`, con la evidencia que dieron.
-- **Compuerta de cierre:** el alta NO se da por terminada si falla
+- **Compuerta de cierre (después de publicar el flujo, no antes):** el alta NO se da por terminada si falla
   `node admin/scripts/plataforma/comprobar-piezas-alta.mjs --entorno produccion --tenant <id> --env <.env del flujo>`
   (solo lectura; lista en `docs/alta-cliente/piezas-del-alta.json`; ver RUNBOOK §6b). Usted no lo corre contra
   producción: pide a `plataforma` que lo corra (con confirmación) y anota en `estado.md` la salida real, pieza por
