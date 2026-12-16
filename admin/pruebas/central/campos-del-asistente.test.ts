@@ -36,6 +36,12 @@ describe('camposVisibles', () => {
     expect(v.has('nombreAsistente')).toBe(true);
     expect(v.has('catalogo')).toBe(false);
   });
+  it('guion propio: lo mismo que venta-con-agente menos trato, emojis e Indicaciones', () => {
+    const con = camposVisibles(['venta-con-agente']);
+    const propio = camposVisibles(['venta-con-agente-guion-propio']);
+    expect([...con].filter((c) => !propio.has(c)).sort()).toEqual(['estiloEmojis', 'instruccionesExtra', 'tratamiento']);
+    expect([...propio].filter((c) => !con.has(c))).toEqual([]);
+  });
   it('solo-redireccion: ninguno', () => expect(camposVisibles(['solo-redireccion']).size).toBe(0));
 });
 

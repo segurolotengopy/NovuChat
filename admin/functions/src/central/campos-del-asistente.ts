@@ -26,7 +26,7 @@
 
 /** Las variantes cerradas del asistente. Agregar una es un cambio de código, con su prueba. */
 export const IDS_VARIANTES = [
-  'reservas-con-agente', 'venta-con-agente', 'agenda-minima', 'venta-minima',
+  'reservas-con-agente', 'venta-con-agente', 'venta-con-agente-guion-propio', 'agenda-minima', 'venta-minima',
   'venta-digital', 'chat-captacion', 'solo-redireccion',
 ] as const;
 export type IdVariante = (typeof IDS_VARIANTES)[number];
@@ -41,6 +41,21 @@ export const IDS_CAMPOS = [
 ] as const;
 export type IdCampo = (typeof IDS_CAMPOS)[number];
 
+/**
+ * GUION PROPIO: el armado trae la personalidad del asistente escrita por dentro
+ * (`instruccionesExtra` de «Config base»). Ahí estos tres campos no hacen lo que
+ * prometen: el trato y los emojis del guion le ganan a los de la consola, y unas
+ * Indicaciones escritas en la consola REEMPLAZAN el guion entero (identidad, tono
+ * y reglas). La consola no los ofrece (prueba real por WhatsApp del 16/12/2026).
+ */
+export const CAMPOS_DEL_GUION: readonly IdCampo[] = ['tratamiento', 'estiloEmojis', 'instruccionesExtra'];
+
+const CAMPOS_VENTA_CON_AGENTE: readonly IdCampo[] = [
+  'nombreNegocio', 'direccion', 'numeroRecepcion', 'horario', 'nombreAsistente', 'tratamiento',
+  'estiloEmojis', 'instruccionesExtra', 'catalogoWeb', 'costoDelivery', 'recargoFlota', 'catalogo',
+  'campanaRespuestaDirecta',
+];
+
 /** Lo que cada variante USA. */
 export const CAMPOS_POR_VARIANTE: Record<IdVariante, readonly IdCampo[]> = {
   'reservas-con-agente': [
@@ -49,11 +64,8 @@ export const CAMPOS_POR_VARIANTE: Record<IdVariante, readonly IdCampo[]> = {
     'instruccionesExtra', 'mensajeCierre', 'mensajeErrorTemporal', 'mensajeReservaNoConfirmada',
     'sena', 'catalogo',
   ],
-  'venta-con-agente': [
-    'nombreNegocio', 'direccion', 'numeroRecepcion', 'horario', 'nombreAsistente', 'tratamiento',
-    'estiloEmojis', 'instruccionesExtra', 'catalogoWeb', 'costoDelivery', 'recargoFlota', 'catalogo',
-    'campanaRespuestaDirecta',
-  ],
+  'venta-con-agente': CAMPOS_VENTA_CON_AGENTE,
+  'venta-con-agente-guion-propio': CAMPOS_VENTA_CON_AGENTE.filter((c) => !CAMPOS_DEL_GUION.includes(c)),
   'agenda-minima': [
     'nombreNegocio', 'descripcion', 'direccion', 'direccionMaps', 'numeroRecepcion', 'calendarioId',
     'politicaCancelacion', 'horario', 'tratamiento', 'estiloEmojis', 'instruccionesExtra',
