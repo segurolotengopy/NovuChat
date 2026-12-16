@@ -259,5 +259,40 @@
     "enlacesAjenos": [
       "wegic"
     ]
+  },
+  "nombreYDocumento": {
+    "rotulos": [
+      {
+        "patron": "c\\.?i\\.?",
+        "palabras": [
+          "ci"
+        ]
+      },
+      {
+        "patron": "dni",
+        "palabras": [
+          "dni"
+        ]
+      },
+      {
+        "patron": "carnet(?: de identidad)?",
+        "palabras": [
+          "carnet"
+        ],
+        "tambienIgnora": [
+          "identidad"
+        ]
+      },
+      {
+        "patron": "cedula",
+        "palabras": [
+          "cedula"
+        ]
+      }
+    ],
+    "calificadoresNumero": [
+      "nit",
+      "bs"
+    ]
   }
 }

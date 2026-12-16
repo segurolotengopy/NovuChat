@@ -7,25 +7,35 @@
  * `bmQuiereHablar`, `qdPideDescuento`, `bmPuntuarCoincidencias`, `bmFraseDeModo`) y con los datos de `a2.datos.json` (los rótulos del documento y las palabras de «no documento»: lo propio del tenant), tiene
  * que dar la misma salida, caso por caso. Además, valores LITERALES escritos a mano. Mensajes por conversación: 0. Datos ficticios: ningún nombre, documento ni teléfono es real.
  *
- * Para grabar de nuevo: `GRABAR_E4=1 FIRESTORE_EMULATOR_HOST=127.0.0.1:1 npx vitest run --project emulador pruebas/tenants/casa-bermejo/e4/a2-equivalencia.test.ts` (desde `admin/`).
+ * (E4, integración) El código viejo ya no existe en el flujo (las `bm*` quedaron como envolturas de la pieza): el golden NO se puede volver a grabar desde aquí; se grabó con el código de `origin/main 8ef54c7ba`.
+ * Para grabar de nuevo (histórico): `GRABAR_E4=1 FIRESTORE_EMULATOR_HOST=127.0.0.1:1 npx vitest run --project emulador pruebas/tenants/casa-bermejo/e4/a2-equivalencia.test.ts` (desde `admin/`).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { cargarFuenteConDatos } from '../datos-del-comercio';
+import { RUTAS_COMUNES_E3 } from '../librerias-comunes-e3';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const FLUJOS = join(AQUI, '../../../../../Flujos');
 const GOLDEN = join(AQUI, 'a2.golden.json');
-const DATOS = JSON.parse(readFileSync(join(AQUI, 'a2.datos.json'), 'utf8')) as { nombreYDocumento: Record<string, unknown> };
+// E4 (integración): los datos de la pieza viven ya en la «Config base» del comercio (`nombreYDocumento`), no en un fragmento aparte.
+const DATOS = { nombreYDocumento: (JSON.parse(readFileSync(join(AQUI, '../../../../scripts/datos/casa-bermejo/config-base.json'), 'utf8')) as Record<string, unknown>)['nombreYDocumento'] as Record<string, unknown> };
 
-const RUTAS = [
+function armarRutas(base: string[]): string[] {
+  const i = base.findIndex((r) => r.endsWith('/casa-bermejo/src/lib/bm.js'));
+  const ya = new Set(base);
+  return [...base.slice(0, i), ...RUTAS_COMUNES_E3.filter((r) => !ya.has(r)), ...base.slice(i)];
+}
+const RUTAS_BASE = [
   'src/modulos/venta-digital/cobro.js', 'src/modulos/venta-digital/diferencias.js', 'src/modulos/pedidos/comprobante-diferencias.js', 'src/modulos/venta-digital/avisos.js', 'src/modulos/venta-digital/conversacion.js', 'src/modulos/venta-digital/carrito.js', 'src/modulos/venta-digital/catalogo-externo.js',
   'src/core/sin-agente/mensajes.js', 'src/core/texto/filtro-redaccion.js', 'src/core/texto/negativa-sin-respaldo.js', 'src/core/texto/filtro-redaccion-opciones.js', 'src/modulos/venta-digital/texto-del-modelo.js', 'src/core/texto/identidad.js', 'src/modulos/pedidos/confirmar-pedido.js', 'src/modulos/productos/palabra-tolerante.js', 'src/core/texto/utilidades-de-texto.js', 'src/core/texto/celular.js', 'src/modulos/venta-digital/montos-del-texto.js', 'src/modulos/pedidos/pedido-con-qr-abierto.js', 'src/modulos/pedidos/destino-unico.js', 'src/modulos/catalogo-web/moneda-del-carrito.js', 'src/modulos/pedidos/envio.js', 'src/core/conversacion/respuesta-coherente.js', 'src/modulos/pedidos/consultas-del-cliente.js',
   'src/core/texto/nombre-y-documento.js', 'clientes/casa-bermejo/src/lib/bm.js', 'clientes/casa-bermejo/src/lib/bm-venta.js', 'src/modulos/venta-digital/nodos/_comun.js',
   'src/core/texto/frase.js', 'src/modulos/venta-digital/datos-del-comercio.js',
 ].map((r) => join(FLUJOS, r));
+// E4: las piezas comunes del manifiesto (E3 y E4) van antes de `bm.js`, sin repetir las que la lista ya trae.
+const RUTAS = armarRutas(RUTAS_BASE);
 
 /** La función de la API → la `bm*` que reemplaza. */
 const BM: Record<string, string> = {
@@ -45,13 +55,12 @@ const EXPR_ND = `ND=(function (T) {
 // Los léxicos de core contra los de `bm-venta.js`, y la pieza de catálogo que arma el `coincide` de cada llamada.
 const EXPR_LEX = `LEXF=((ND) => ({
   core: { NO_NOMBRE: Array.from(ND_NO_NOMBRE), ENTRADAS: ND_NOMBRE_ENTRADAS, COLAS: ND_NOMBRE_COLAS, PARTICULAS: Array.from(ND_NOMBRE_PARTICULAS), FUERTE: Array.from(ND.fuerte), COMUN: Array.from(ND_NO_NOMBRE_COMUN), INICIO: Array.from(ND_NO_NOMBRE_INICIO), IGNORABLES: Array.from(ND.ignorables) },
-  bm: { NO_NOMBRE: Array.from(BM_NO_NOMBRE), ENTRADAS: BM_NOMBRE_ENTRADAS, COLAS: BM_NOMBRE_COLAS, PARTICULAS: Array.from(BM_NOMBRE_PARTICULAS), FUERTE: Array.from(BM_NO_NOMBRE_FUERTE), COMUN: Array.from(BM_NO_NOMBRE_COMUN), INICIO: Array.from(BM_NO_NOMBRE_INICIO) },
-  califica: ND_RE_CALIFICA_NUMERO.source, califica_bm: BM_RE_CALIFICA_NUMERO.source,
+  califica: ND_RE_CALIFICA_NUMERO.source,
 }))`;
 type Fn = (...a: unknown[]) => unknown;
-const M = cargarFuenteConDatos<Record<string, any>>(RUTAS, [...Object.values(BM), 'bmPuntuarCoincidencias', 'bmFraseDeModo', 'BM_NO_NOMBRE', 'BM_NOMBRE_ENTRADAS', 'BM_NOMBRE_COLAS', 'BM_NOMBRE_PARTICULAS', 'BM_NO_NOMBRE_FUERTE', 'BM_NO_NOMBRE_COMUN', 'BM_NO_NOMBRE_INICIO', 'BM_RE_CALIFICA_NUMERO', EXPR_ND, EXPR_LEX]); // eslint-disable-line @typescript-eslint/no-explicit-any
+const M = cargarFuenteConDatos<Record<string, any>>(RUTAS, ['bmPuntuarCoincidencias=bmCz.puntuar', 'bmFraseDeModo', EXPR_ND, EXPR_LEX]); // eslint-disable-line @typescript-eslint/no-explicit-any
 const ND = M['ND'] as Record<string, Fn>;
-const LEX = (M['LEXF'] as Fn)(ND) as { core: Record<string, unknown>; bm: Record<string, unknown>; califica: string; califica_bm: string };
+const LEX = (M['LEXF'] as Fn)(ND) as { core: Record<string, unknown>; califica: string };
 
 /** El `coincide` de A1: ¿hay coincidencias del catálogo para `t`? (lo que hacía `bmNombreRechazado` con `vendibles`). */
 const coincideCatalogo = (vendibles: unknown) => (t: unknown): boolean => {
@@ -137,12 +146,14 @@ const roundtrip = (x: unknown): unknown[] => JSON.parse(JSON.stringify(x, (_k, v
 
 type Golden = { base: string; lexicos: unknown; casos: { fn: string; args: unknown[]; out: unknown }[] };
 function grabar(): void {
+  throw new Error('El golden de A2 ya no se puede regrabar: las bm* originales fueron reemplazadas por envolturas de la pieza (se grabó con origin/main 8ef54c7ba).');
+  // eslint-disable-next-line no-unreachable
   const casos = corpus().map((cs) => {
     const args = roundtrip(cs.args);   // lo que se graba es lo que se reproduce: un `undefined` suelto queda `null`
     return { fn: cs.fn, args, out: salidaDe(M[BM[cs.fn]!] as Fn, args) };
   });
   const lineas = casos.map((x) => '    ' + JSON.stringify(x));
-  writeFileSync(GOLDEN, '{\n  "base": "origin/main 8ef54c7ba (bm-venta.js 2291 líneas)",\n  "lexicos": ' + JSON.stringify(LEX.bm) + ',\n  "casos": [\n' + lineas.join(',\n') + '\n  ]\n}\n');
+  writeFileSync(GOLDEN, '{\n  "base": "origin/main 8ef54c7ba (bm-venta.js 2291 líneas)",\n  "lexicos": ' + 'null' + ',\n  "casos": [\n' + lineas.join(',\n') + '\n  ]\n}\n');
 }
 if (process.env['GRABAR_E4'] === '1') grabar();
 const G = JSON.parse(readFileSync(GOLDEN, 'utf8')) as Golden;

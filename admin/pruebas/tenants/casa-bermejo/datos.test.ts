@@ -45,7 +45,7 @@ const enElCodigo = (codigo: string, t: string): boolean => codigo.includes(comoL
 
 describe('E2 · los datos del comercio de Casa Bermejo', () => {
   it('el manifiesto declara las claves y el archivo trae exactamente esas (el lector común las valida: sin teléfonos, sin marcadores, sin claves reservadas)', () => {
-    expect(CLAVES).toEqual(['promptVoz', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno']);
+    expect(CLAVES).toEqual(['promptVoz', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento']);
     expect(Object.keys(DATOS)).toEqual(CLAVES);
   });
   it('«Config base» de los dos flujos lleva cada clave, como texto JSON del dato', () => {

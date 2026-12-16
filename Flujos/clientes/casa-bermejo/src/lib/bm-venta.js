@@ -156,57 +156,20 @@ function bmModoDicho(texto, lista, enDatos) {
   const clases = new Set(tramos.map((x) => bmFraseDeModo(x, true)).filter((x) => x !== ''));
   return clases.size === 1 ? bmModoDeLista(Array.from(clases)[0], lista) : '';
 }
-// El nombre que devolvió el modelo, validado POR CÓDIGO: solo letras, espacios, apóstrofo, punto y guion (sin cifras), 60 caracteres o menos, 1 a 5 palabras (con `minPalabras`), y cada palabra figura en lo que escribió el cliente.
-// Una CORTESÍA o una respuesta suelta no es un nombre («Gracias», «Perfecto», «Listo», «Ok»…): lista corta, y además un nombre de UNA palabra tiene que ir con mayúscula inicial en lo que escribió el cliente.
-const BM_NO_NOMBRE = new Set(['gracias', 'perfecto', 'listo', 'lista', 'ok', 'okay', 'bueno', 'buena', 'claro', 'si', 'no', 'hola', 'buenas', 'buenos', 'dias', 'tardes', 'noches', 'bien', 'genial', 'excelente', 'entendido', 'entiendo', 'correcto', 'dale', 'nada', 'muchas', 'mil', 'favor', 'porfa', 'adios', 'chau', 'saludos', 'ya', 'aqui', 'aca', 'ahi', 'ninguno', 'ninguna']);
-// SÉPTIMA RONDA: el nombre NO se acepta porque «las palabras figuren en el texto» (un modelo que toma la consulta como dato la devuelve entera y siempre figura). Se acepta solo si es un TRAMO CONTIGUO de una frase del cliente (separada por coma, punto o signo) y lo que queda fuera de ese tramo
-// está vacío o es una ENTRADA conocida («soy», «me llamo», «mi nombre es», «a nombre de», un saludo). Se RECHAZA si coincide con el catálogo, si dispara una intención (pagar, persona, humano, vendedor, efectivo, tarjeta, transferencia, QR…), si es una cortesía, si es una frase de mayúsculas y minúsculas mezcladas («Otro color», «Juan puede recoger»)
-// o si empieza o termina en una partícula («de La Paz»).
-const BM_NOMBRE_ENTRADAS = ['mi nombre es', 'el nombre es', 'a nombre de', 'me llamo', 'buenos dias', 'buenas tardes', 'buenas noches', 'buen dia', 'soy', 'nombre', 'hola', 'buenas'];
-const BM_NOMBRE_COLAS = ['por favor', 'porfa', 'gracias'];
-const BM_NOMBRE_PARTICULAS = new Set(['de', 'del', 'la', 'las', 'los', 'el', 'y', 'e', 'da', 'di', 'van', 'von', 'san', 'santa', 'en', 'a', 'con', 'para', 'por']);
-// Palabras que, EN CUALQUIER LUGAR del texto, lo vuelven «no es un nombre» (intención, consulta o cortesía de despedida): ningún nombre de persona de esta lista.
-const BM_NO_NOMBRE_FUERTE = new Set(['pagar', 'pago', 'pagos', 'persona', 'personas', 'humano', 'humana', 'vendedor', 'vendedora', 'asesor', 'asesora', 'efectivo', 'tarjeta', 'transferencia', 'qr', 'deposito', 'descuento', 'rebaja', 'envio', 'envios', 'recoger', 'recojo', 'retiro', 'retirar', 'puede', 'pueden', 'tienen', 'tienes', 'tenes', 'tiene', 'hay', 'quiero', 'quisiera', 'necesito', 'otro', 'otra', 'otros', 'otras', 'color', 'colores', 'talla', 'tamano', 'modelo', 'precio', 'precios', 'stock', 'horario', 'gracias', 'chau', 'adios', 'espera', 'esperame', 'momento', 'cancelo', 'cancelar', 'nada', 'todo', 'ninguno', 'ninguna', 'ci', 'dni', 'carnet', 'cedula']);   // las últimas: rótulos del documento («CI 4412345» no es un nombre)
-// Palabras de FRASE que un nombre en minúsculas o con mayúsculas mezcladas no lleva (verbos de dar un dato, muletillas, asentimientos, parentescos, momentos). Solo valen para ese caso: un nombre con inicial mayúscula en todas sus palabras se rige por las listas de arriba, como siempre.
-const BM_NO_NOMBRE_COMUN = new Set(['ya', 'te', 'me', 'se', 'le', 'lo', 'nos', 'mi', 'mis', 'su', 'sus', 'tu', 'tus', 'que', 'es', 'esta', 'estan', 'son', 'soy', 'paso', 'pasa', 'pase', 'pasar', 'mando', 'manda', 'mande', 'mandar', 'envio', 'envia', 'envie', 'enviar', 'recoge', 'recogen', 'recogera', 'retira', 'retiran', 'bien', 'listo', 'lista', 'ok', 'okey', 'okay', 'dale', 'claro', 'gracias', 'vale', 'perfecto', 'si', 'no', 'hola', 'buenas', 'buenos', 'manana', 'tarde', 'noche', 'hoy', 'ahora', 'esposo', 'esposa', 'hermano', 'hermana', 'hijo', 'hija', 'mama', 'papa', 'madre', 'padre', 'amigo', 'amiga', 'primo', 'prima', 'tio', 'tia', 'vecino', 'vecina', 'jefe', 'dato', 'datos', 'numero', 'celular', 'cel', 'telefono']);
-// La PRIMERA palabra de un nombre nunca es un deíctico, un demostrativo, un verbo de entrega ni un imperativo común («Ahí va», «Ese sería», «Apunta nomás», «Anote»): regla por palabra completa, no lista de frases («Esteban», «Clara», «Lola» valen).
-const BM_NO_NOMBRE_INICIO = new Set(['ahi', 'aqui', 'aca', 'alla', 'ese', 'esa', 'eso', 'este', 'esta', 'esto', 'va', 'van', 'sera', 'seria', 'apunta', 'apunte', 'anota', 'anote', 'toma', 'tome', 'mira', 'mire', 'pon', 'ponga', 'ya', 'ok', 'listo', 'dale', 'bien', 'claro', 'gracias', 'te', 'le', 'lo', 'mi', 'es', 'son']);
-function bmQuitarEntradas(tokens, entradas, alFinal) {
-  const w = tokens.slice();
-  const lista = entradas.slice().sort((a, b) => b.split(' ').length - a.split(' ').length);
-  for (;;) {
-    const e = lista.find((x) => { const k = x.split(' ').length; return w.length >= k && (alFinal ? w.slice(w.length - k) : w.slice(0, k)).join(' ') === x; });
-    if (e === undefined) return w;
-    w.splice(alFinal ? w.length - e.split(' ').length : 0, e.split(' ').length);
-  }
-}
-// ¿Es una PALABRA DE CONTROL (cortesía suelta, orden de pagar, pedir una persona, pedir un descuento) y no un dato? Es la validación mínima de todo texto libre que se guarda TAL CUAL (ciudad, aclaración): no vacío, ni control, ni consulta (la consulta se descarta antes), de largo razonable.
-function bmEsControl(t) {
-  const n = vcNorm(t);
-  const ws = n.split(' ').filter((w) => w !== '');
-  if (ws.length === 0) return true;
-  if (ws.every((w) => BM_NO_NOMBRE.has(w))) return true;
-  if (ws.some((w) => w === 'gracias' || w === 'chau' || w === 'adios' || w === 'porfa')) return true;   // una cortesía o una despedida en cualquier lugar
-  return bmQuierePagar(n) || bmQuiereHablar(n) || qdPideDescuento(n);
-}
-// El nombre NO es: una cortesía, una intención ni una pieza del catálogo (estas listas valen SOLO para el nombre).
-function bmNombreRechazado(t, vendibles) {
-  const n = vcNorm(t);
-  const ws = n.split(' ').filter((w) => w !== '');
-  if (bmEsControl(t) || ws.some((w) => BM_NO_NOMBRE_FUERTE.has(w))) return true;
-  if (Array.isArray(vendibles) && vendibles.length > 0) { const co = bmCz.puntuar(t, vendibles); if (Array.isArray(co) && co.length > 0) return true; }
-  return false;
-}
-// El texto libre que se guarda TAL CUAL (la ciudad, la aclaración): una línea, con al menos una letra, de 2 a `max` caracteres, que no sea una palabra de control ni la elección del modo.
-// No hay listas de ciudades ni de flotas: lo que el cliente escribe cuando el código se lo pidió es lo que se guarda.
-function bmTextoLibreValido(texto, max, esCiudad) {
-  const t = cbLinea(String(texto === undefined || texto === null ? '' : texto), 1500).replace(/\s+/g, ' ').trim();
-  if (t.length < 2 || t.length > max || !/\p{L}/u.test(t)) return '';
-  // Un número largo (un documento, un teléfono, un NIT) no se guarda en un texto libre.
-  if (/\d[\d .-]{4,}\d/.test(t)) return '';
-  if (bmEsControl(t) || (esCiudad !== false && bmFraseDeModo(t, true) !== '')) return '';   // la frase de modo («envío», «retiro») solo descarta una CIUDAD: en la aclaración del envío es el contenido
-  return t;
-}
+// NOMBRE Y DOCUMENTO (E4, pieza A2 de core `nombre-y-documento.js`, `nd*`): la validación del nombre, del documento y del texto libre es de la pieza común; aquí solo se le entregan las intenciones del flujo
+// (pagar, pedir una persona, pedir un descuento), la cola de confirmación y los datos del comercio (`nombreYDocumento`: los rótulos del documento y las palabras de «no documento»). Se crea en el primer uso.
+let bmNdInst = null;
+const bmNd = new Proxy({}, { get: (_, k) => { if (bmNdInst === null) bmNdInst = ndCrear({ norm: (t) => vcNorm(t), linea: (t, max) => cbLinea(t, max), sinConfirmacion: (t) => bmSinConfirmacion(t),
+  intenciones: [(n) => bmQuierePagar(n), (n) => bmQuiereHablar(n), (n) => qdPideDescuento(n)], rotulos: vdDato('nombreYDocumento').rotulos, calificadoresNumero: vdDato('nombreYDocumento').calificadoresNumero }); return bmNdInst[k]; } });
+// El `coincide` de la pieza: ¿hay coincidencias de `t` con el catálogo `vendibles`? (sin catálogo, nunca).
+function bmCoincideCon(vendibles) { return (t) => { if (!Array.isArray(vendibles) || vendibles.length === 0) return false; const co = bmCz.puntuar(t, vendibles); return Array.isArray(co) && co.length > 0; }; }
+function bmEsControl(t) { return bmNd.esControl(t); }
+function bmNombreRechazado(t, vendibles) { return bmNd.nombreRechazado(t, bmCoincideCon(vendibles)); }
+function bmTextoLibreValido(texto, max, esCiudad) { return bmNd.textoLibreValido(texto, max, esCiudad, (t) => bmFraseDeModo(t, true) !== ''); }
+function bmNombreValido(valor, textoCliente, minPalabras, vendibles, conDato) { return bmNd.nombreValido(valor, textoCliente, minPalabras, bmCoincideCon(vendibles), conDato); }
+function bmNombreDeSaludo(texto, vendibles) { return bmNd.nombreDeSaludo(texto, bmCoincideCon(vendibles)); }
+function bmCiDelTextoDet(texto, aceptaSuelto, mercado, celularListo) { return bmNd.documentoDelTexto(texto, aceptaSuelto, mercado, celularListo); }
+function bmCiDelTexto(texto, aceptaSuelto) { return bmCiDelTextoDet(texto, aceptaSuelto).valor; }
 // LA CIUDAD Y LA ACLARACIÓN OPCIONAL de UN mismo mensaje (decisión de Andres, «Intermedio», 26/11/2026). La aclaración es lo que viene DESPUÉS de la ciudad, separado por coma, punto y coma o salto de línea, o desde la primera palabra «oficina», «agencia» o «sucursal».
 // Si hay separador o «oficina/agencia/sucursal» y ANTES no queda una ciudad válida («oficina Zona Sur», «, agencia Centro»), NO se guarda ciudad ni aclaración y el código repregunta la ciudad. Sin separador, todo el texto va como ciudad (el resumen la muestra con «Corregir datos»).
 // Antes de guardar, el texto pasa por las intenciones que el flujo YA detecta (las del nombre: `bmNombreRechazado`: cancelar, pedir una persona o un vendedor, formas de pago, piezas del catálogo, cortesías de despedida…) y por la palabra del modo de entrega (flota, terminal, encomienda, domicilio…, `BM_NUCLEO_ENVIO`); una ciudad no lleva cifras. El resto se acepta.
@@ -247,82 +210,6 @@ function bmProvinciaCiudadDireccion(texto, pide, vendibles) {
   });
   return salida;
 }
-// El NOMBRE que devolvió el modelo, validado POR CÓDIGO: solo un TRAMO CONTIGUO de una frase del cliente (lo demás de esa frase es vacío o una ENTRADA conocida: «soy», «me llamo»…), solo letras, espacios, apóstrofo, punto y guion (sin cifras),
-// 60 caracteres o menos, 1 a 5 palabras (`minPalabras` 1 basta para el retiro; el envío pide 2 o más), sin cortesías, intenciones ni piezas del catálogo, sin partículas en los extremos y con mayúscula inicial (una palabra sola siempre).
-function bmNombreValido(valor, textoCliente, minPalabras, vendibles, conDato) {
-  const min = minPalabras === 1 ? 1 : 2;
-  const t0 = String(valor === undefined || valor === null ? '' : valor).replace(/\s+/g, ' ').trim();
-  // Una palabra con punto interno («juan.perez.com») no es un nombre: WhatsApp la volvería enlace en el aviso al comercio («Juan P. Gómez» sigue valiendo).
-  if (t0 === '' || t0.length > 60 || /[^\p{L} .'-]|\.\p{L}/u.test(t0)) return '';
-  let crudas = t0.split(' ');
-  const ini = crudas.length - bmQuitarEntradas(crudas.map((x) => vcNorm(x)), BM_NOMBRE_ENTRADAS, false).length;
-  crudas = crudas.slice(ini);
-  const fin = crudas.length - bmQuitarEntradas(crudas.map((x) => vcNorm(x)), BM_NOMBRE_COLAS, true).length;
-  crudas = crudas.slice(0, crudas.length - fin);
-  const t = crudas.join(' ');
-  if (t === '' || crudas.length < min || crudas.length > 5 || (crudas.length === 1 && crudas[0].length < 3)) return '';
-  const normales = vcNorm(t).split(' ').filter((w) => w !== '');
-  if (normales.length === 0) return '';
-  // Regla por PRIMERA palabra (no lista de frases): un deíctico, un verbo de entrega o un imperativo («ahí va», «anote», «ese sería») no empieza un nombre; se compara la palabra completa («Esteban», «Clara» valen).
-  if (BM_NOMBRE_PARTICULAS.has(normales[0]) || BM_NOMBRE_PARTICULAS.has(normales[normales.length - 1]) || BM_NO_NOMBRE_INICIO.has(normales[0])) return '';
-  // Una palabra TODA en mayúsculas junto a otras con mayúscula inicial y minúsculas («Ana Pérez ABCDEF») es una clave o un documento con letras, no parte del nombre.
-  const gritadas = crudas.filter((w) => w.length >= 2 && w === w.toUpperCase() && w !== w.toLowerCase());
-  // Si el mensaje ya trae el documento con cifras, un apellido en mayúsculas («Ana PÉREZ 4412345») es parte del nombre.
-  if (gritadas.length > 0 && gritadas.length < crudas.length && !/\d{5,}/.test(String(textoCliente === undefined || textoCliente === null ? '' : textoCliente).replace(/[.\s-]/g, ''))) return '';
-  if (bmNombreRechazado(t, vendibles)) return '';
-  // Un TRAMO CONTIGUO de una frase del cliente, con lo demás de esa frase vacío o conocido.
-  const frases = bmSinConfirmacion(textoCliente).split(/[,;!?¿\n]+|(?<=\p{L}{2})\.(?:\s+|$)/u).map((x) => x.trim()).filter((x) => x !== '');
-  const palabrasV = crudas.map((x) => vcNorm(x));
-  for (const fr of frases) {
-    const ws = fr.split(/\s+/).filter((x) => x !== '');
-    const nws = ws.map((x) => vcNorm(x));
-    // Lo que el CÓDIGO ya lee como otro dato en la misma frase (el rótulo del documento y su cifra) no cuenta como «lo que queda fuera» del nombre.
-    const ign = new Set(['ci', 'dni', 'carnet', 'identidad', 'cedula']);
-    const libre = (lista) => lista.join(' ').split(' ').filter((x) => x !== '' && !/^\d+$/.test(x) && !ign.has(x));
-    for (let i = 0; i + crudas.length <= ws.length; i++) {
-      if (!palabrasV.every((p, j) => nws[i + j] === p)) continue;
-      const antes = bmQuitarEntradas(libre(nws.slice(0, i)), BM_NOMBRE_ENTRADAS, false);
-      const despues = bmQuitarEntradas(libre(nws.slice(i + crudas.length)), BM_NOMBRE_COLAS, false);
-      if (antes.length > 0 || despues.length > 0) continue;
-      // Mayúsculas: un nombre de UNA palabra lleva mayúscula inicial. Uno de varias vale con todas las palabras con inicial mayúscula o todas en minúscula, como siempre. La MEZCLA («Ana pérez»; 01/12/2026) solo vale cuando el mensaje trae un documento o un celular (`conDato`):
-      // sin ese dato, «Vale perfecto» o «Lo recoge mi hermano» serían nombres. Y minúsculas o mezcla no admiten palabras de frase (`BM_NO_NOMBRE_COMUN`: verbos, muletillas, parentescos): «ya te paso», «está bien».
-      const tramo = ws.slice(i, i + crudas.length);
-      const cap = (x) => x.charAt(0) !== x.charAt(0).toLowerCase();
-      const importantes = tramo.filter((x) => !BM_NOMBRE_PARTICULAS.has(vcNorm(x)));
-      const todasCap = importantes.every(cap);
-      const ningunaCap = importantes.every((x) => !cap(x));
-      if (crudas.length === 1 ? !todasCap : !(todasCap || ningunaCap || conDato === true)) continue;
-      if (crudas.length > 1 && !todasCap && normales.some((w) => BM_NO_NOMBRE_COMUN.has(w))) continue;
-      return t;
-    }
-  }
-  return '';
-}
-// «Hola, soy Oscar»: el nombre con que el cliente se presenta, para saludarlo (se valida como cualquier nombre; NO se guarda: no es un dato de entrega).
-function bmNombreDeSaludo(texto, vendibles) {
-  const m = /(?:^|[\s,.!¡])(?:soy|me llamo|mi nombre es)\s+(\p{Lu}\p{L}+)(?=[\s,.!?]|$)/u.exec(String(texto === undefined || texto === null ? '' : texto));
-  const n = m ? bmNombreValido(m[1], texto, 1, vendibles) : '';
-  return n !== '' ? utCapitalizarNombre(n) : '';
-}
-const BM_RE_CALIFICA_NUMERO =/\b(?:tel[eé]fono|tel|celular|cel|whatsapp|nit|bs|monto|cuenta|total|precio|pedido|c[oó]digo|orden|n[uú]mero|nro|referencia|ref|operaci[oó]n|factura|comprobante)\b\D{0,15}\d/i;
-// El CI (o DNI): una cifra de 5 a 13 dígitos; nunca un celular (8 dígitos que empiezan con 6 o 7) sin la palabra «CI»; nunca con «teléfono», «NIT», «Bs»… antes.
-// Devuelve { valor, rotulado }: `rotulado` es que el cliente lo escribió con su rótulo («CI 4412345», «el DNI es…»). Una cifra SIN rótulo solo vale si el asistente pidió el CI (`aceptaSuelto`): «10500» o «591712345» sin rótulo y sin pregunta no son un CI,
-// y una cifra sin rótulo NUNCA cuenta como «reconocido» (no desvía un `quiereHablar` del modelo).
-// `celularListo`: el celular ya está (guardado o leído en este mismo turno): entonces un número de 8 dígitos con forma de celular que sobra es el documento (un CI de 8 cifras que empieza con 6 o 7 no queda en bucle).
-function bmCiDelTextoDet(texto, aceptaSuelto, mercado, celularListo) {
-  const crudo = String(texto === undefined || texto === null ? '' : texto);
-  const largo = (s) => { const d = s.replace(/\D/g, ''); return d.length >= 5 && d.length <= 13; };
-  // El documento puede traer letras: una extensión delante («LP4412345») o un complemento detrás («4412345-1A»). Se guarda COMPLETO, tal cual; el largo (5 a 13) se cuenta sobre las cifras.
-  const rotulado = /\b(?:c\.?i\.?|dni|carnet(?: de identidad)?|cedula)\b\D{0,15}?((?:[A-Za-z]{1,3}-?)?\d[\d.-]{3,14}\d(?:-?[A-Za-z]{1,2})?)(?![\dA-Za-z])/i.exec(crudo);
-  if (rotulado && largo(rotulado[1])) return { valor: rotulado[1], rotulado: true };
-  if (aceptaSuelto !== true || BM_RE_CALIFICA_NUMERO.test(crudo)) return { valor: '', rotulado: false };
-  // Una pieza del mensaje (separada por espacios) con forma de documento: [letras] cifras [-complemento].
-  const re = /(?<![\dA-Za-z.-])(?:[A-Za-z]{1,3}-?)?\d[\d.-]{3,14}\d(?:-?[A-Za-z]{1,2})?(?![\dA-Za-z.-])/g;
-  let m;
-  while ((m = re.exec(crudo)) !== null) { if (largo(m[0]) && (/[A-Za-z]/.test(m[0]) || mercado === 'AR' || celularListo === true || !/^[67]\d{7}$/.test(m[0].replace(/\D/g, '')))) return { valor: m[0], rotulado: false }; }
-  return { valor: '', rotulado: false };
-}
-function bmCiDelTexto(texto, aceptaSuelto) { return bmCiDelTextoDet(texto, aceptaSuelto).valor; }
 // UN DEPARTAMENTO SOLO SALE DE LA LISTA. Único atajo: si el asistente la pidió (`pide`) y el mensaje ENTERO es el nombre exacto de una opción de esa lista (sin tildes ni mayúsculas), vale como si la hubiera tocado
 // (es el respaldo cuando el cliente no ve la lista). Un texto libre que solo CONTIENE el nombre («vivo cerca de Cochabamba») nunca fija nada. Devuelve el id o ''.
 function bmIdPorNombreExacto(dato, texto) { return bmCz.idPorNombreExacto(bmFilasDeLista(dato), texto); }
@@ -369,10 +256,10 @@ function bmEntregaDeTurno(nueva, antes, texto, modos, estado) {
     if (nombre === '' && conDato) {
       const resto0 = limpio.replace(/\b(?:c\.?i\.?|dni|carnet(?: de identidad)?|c[eé]dula(?: de identidad)?)\b/gi, ' ').replace(dd.valor, ' ');
       const resto = resto0.replace(/[\s,;:.-]+/g, ' ').trim();
-      // Aquí el resto pasa por las MISMAS listas del validador (cortesías, asentimientos, intenciones y `BM_NO_NOMBRE_COMUN`): «Ya te paso», «Está bien», «Listo, gracias» no son nombres aunque acompañen un dato.
+      // Aquí el resto pasa por las MISMAS listas del validador (cortesías, asentimientos, intenciones y `ND_NO_NOMBRE_COMUN`): «Ya te paso», «Está bien», «Listo, gracias» no son nombres aunque acompañen un dato.
       nombre = /\p{L}\.\p{L}/u.test(resto0) ? '' : bmNombreValido(resto, resto, min, st.vendibles, true);   // con punto interno («juan.perez.com») no hay nombre
       // Lo que sobra de una frase («mi carnet es 1234567» deja «mi es») no es un nombre: una palabra de esa frase lo descarta (las minúsculas ya no: «ana pérez» vale).
-      if (nombre !== '' && nombre.split(' ').some((w) => /^(?:mi|mis|es|son|su|tu|nro|numero|num)$/.test(vcNorm(w)) || BM_NO_NOMBRE_COMUN.has(vcNorm(w)))) nombre = '';
+      if (nombre !== '' && nombre.split(' ').some((w) => /^(?:mi|mis|es|son|su|tu|nro|numero|num)$/.test(vcNorm(w)) || ND_NO_NOMBRE_COMUN.has(vcNorm(w)))) nombre = '';
     }
   }
   if (nombre !== '' && utCapitalizarNombre(nombre) !== a.nombre) n.nombre = utCapitalizarNombre(nombre);
