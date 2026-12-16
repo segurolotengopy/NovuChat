@@ -80,8 +80,8 @@ const PROMPTS = {
       + 'suite, corra las pruebas con un puerto de emulador propio y verificar-saneo.sh, y deje el comando de '
       + `preparar-import.sh con .env.${CLIENTE.toLowerCase()}. No publique en n8n sin la confirmación del control. `
       + 'COMPUERTA DE CIERRE, solo DESPUÉS de publicar el flujo (con la publicación confirmada, nunca antes: antes las '
-      + 'piezas del flujo salen sin comprobar): corra node admin/scripts/plataforma/comprobar-piezas-alta.mjs con --env '
-      + `.env.${CLIENTE.toLowerCase()} (solo lectura; piezas en docs/alta-cliente/piezas-del-alta.json) e informe su salida real. `
+      + 'piezas del flujo salen sin comprobar): corra ./scripts/comprobar-piezas-alta.sh --tenant <tenant> --entorno produccion con --env '
+      + `(ruta absoluta de .env.${CLIENTE.toLowerCase()}) (solo lectura; piezas en docs/alta-cliente/piezas-del-alta.json) e informe su salida real. `
       + 'Si no es 0, el alta NO está terminada.' },
   ],
 }

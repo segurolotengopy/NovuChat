@@ -12,6 +12,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { RAIZ } from '../frontera/frontera.ts';
 import { IDS_MODULOS } from '../../functions/src/registro.ts';
 // @ts-expect-error módulo .mjs sin tipos
@@ -259,12 +260,30 @@ describe('P5b · argumentos y salvaguarda (negando primero)', () => {
   });
 });
 
+describe('P5c · el envoltorio scripts/comprobar-piezas-alta.sh', () => {
+  const ENV = join(RAIZ, 'scripts', 'comprobar-piezas-alta.sh');
+  const texto = readFileSync(ENV, 'utf8');
+  it('sigue el patrón de los envoltorios de lectura y no admite escribir', () => {
+    expect(texto.startsWith('#!/bin/bash -p')).toBe(true);
+    expect(texto).toContain('resolver_proyecto "$ENTORNO"');
+    expect(texto).toMatch(/\|\s*\{\s*trap '' INT;\s*filtrar_valores/);
+    expect(texto).toContain('xtrace');
+    expect(texto).not.toMatch(/--aplicar\)/);
+  });
+  it('NEGANDO: rechaza con 2, sin leer nada, un tenant reservado, un entorno raro, --aplicar y un --env no absoluto', () => {
+    const casos = [['--tenant', 'demo-b', '--entorno', 'produccion'], ['--tenant', 'mi-comercio', '--entorno', 'otro'], ['--tenant', 'mi-comercio', '--entorno', 'produccion', '--aplicar'],
+      ['--tenant', 'mi-comercio', '--entorno', 'produccion', '--env', '.env.x'], ['--tenant', 'mi-comercio', '--tenant', 'otro-comercio', '--entorno', 'produccion']];
+    for (const a of casos) expect(spawnSync(ENV, a, { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: process.env.HOME } }).status, a.join(' ')).toBe(2);
+  });
+});
+
 describe('P6 · el alta lo exige', () => {
   const leer = (r: string) => readFileSync(join(RAIZ, r), 'utf8');
   it('el RUNBOOK, el agente alta-cliente y el workflow nombran el script y la regla de no terminar si falla', () => {
     for (const r of ['docs/alta-cliente/RUNBOOK.md', '.claude/agents/alta-cliente.md', '.claude/workflows/alta-cliente.js']) {
       const t = leer(r);
       expect(t, r).toContain('comprobar-piezas-alta');
+      expect(t, r).not.toContain('node admin/scripts/plataforma/comprobar-piezas-alta.mjs');
       expect(t, r).toContain('piezas-del-alta.json');
     }
   });

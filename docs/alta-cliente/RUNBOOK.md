@@ -456,7 +456,8 @@ responda. Anotar cuántos mensajes salió cada prueba.
 
 ```
 # Solo lectura. Sin --env solo se leen las piezas de Firestore; las del flujo quedan «sin comprobar» (salida 3, no es verde).
-node admin/scripts/plataforma/comprobar-piezas-alta.mjs --entorno produccion --tenant <id> --env <.env del flujo del cliente>
+./scripts/comprobar-piezas-alta.sh --tenant <id> --entorno produccion --env <ruta absoluta del .env del flujo del cliente>
+# El envoltorio resuelve el proyecto dentro del proceso (nadie lo pega ni lo ve) y no admite --aplicar.
 ```
 
 - **Salida 0:** ninguna pieza falta ni quedó sin comprobar: el alta puede darse por terminada (junto con la aceptación de la etapa 6). **1:** falta una pieza (el informe la nombra): se corrige y se vuelve a correr. **3:** algo no se pudo leer: tampoco es verde. **2:** uso o salvaguarda.
