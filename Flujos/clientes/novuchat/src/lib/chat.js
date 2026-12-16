@@ -112,6 +112,12 @@ function chPreguntaCostoMeta(t) {
 // §17 (ronda 2): un pedido de descuento o de un precio distinto al de los planes («dame un descuento», «el precio exacto en bolivianos»). Lo contesta el CÓDIGO: los precios son los de los planes, no hay descuentos ni otros precios, y alguien del equipo puede ver su caso (el botón). Lo que SUS clientes le piden a él («mis clientes piden descuentos») no cuenta.
 const CH_DESCUENTO_MARCA = /(^| )(descuentos?|rebajas?|rebajar|mas barato|mas economico|precio especial|precio exacto|precio final|en bolivianos|en bs|negociar)( |$)/;
 function chPideDescuento(t) { const n = chNorm(t); return CH_DESCUENTO_MARCA.test(n) && !CH_LADO_DEL_CLIENTE.test(n); }
+// Con la promo vigente, «¿tienes alguna promoción por navidad?», «¿hay ofertas?» preguntan por la promo (reclamo de Andres, 16/12/2026: un cliente orgánico recibió «ese dato no lo tengo»).
+// Solo una pregunta DIRIGIDA a NovuChat («¿tienen / hay alguna promo?», «promoción por Navidad»); lo que pregunta por el producto o por SU negocio («¿puedo cargar ofertas en el
+// catálogo?», «mi tienda tiene ofertas») no cuenta (compuerta previa del 16/12/2026).
+const CH_PROMO_MARCA = /\b(?:tienen|tienes|tiene|hay|habra|existe|ofrecen)(?: (?:alguna|algun|algunas|algunos|una|un|la|el|las|los))? (?:promos?|promocion(?:es)?|oferta(?:s)?)\b|\b(?:alguna|algun) (?:promo|promocion|oferta)\b|\b(?:promos?|promocion(?:es)?|oferta(?:s)?) (?:de|por|para) (?:navidad|fin de ano|fiestas)\b/;
+const CH_PROMO_NO = /\b(?:puedo|puede|pueden|podria|podemos|se puede|bot|asistente|catalogo|campanas?|mis|mi (?:tienda|negocio|local|empresa|restaurante) (?:tiene|hace)|hago|hacer|hacen|configurar|cargar|difundir|enviar|mostrar|avisa|avisar|vendo|promocionar)\b/;
+function chPreguntaPorPromo(t) { const n = chNorm(t); return CH_PROMO_MARCA.test(n) && !CH_PROMO_NO.test(n) && !CH_LADO_DEL_CLIENTE.test(n); }
 // §17 (ronda 2): errores de concordancia que el modelo comete al pasar a «tú» una frase impersonal del documento («no se pierden pedidos» → «no se pierdes pedidos»). Es una red ESTRECHA: «se» + un verbo conjugado en «tú» o «yo» (de una lista cerrada), «no se tú/usted», y «tu comercio/negocio… no pierden» (el sujeto es el cliente y el verbo quedó en plural). «No se pierden pedidos» (sujeto «los pedidos») pasa.
 const CH_VERBOS_EN_TU = 'pierdes|pierdas|pierdo|sumas|tomas|agendas|cobras|muestras|registras|envias|recibes|manejas|atiendes|ahorras|cierras|vendes|pasas|organizas|calificas|coordinas|respondes|revisas|anotas|conectas|llenas|ganas|pierdan';
 const CH_CONCORDANCIA_MALA = new RegExp('(^| )se (' + CH_VERBOS_EN_TU + ')( |$)|(^| )no se (tu|usted)( |$)|(^| )(tu|usted) (no )?(pierden|pierdan)( |$)|(^| )tu (comercio|negocio|tienda|local|restaurante|clinica|empresa|institucion|colegio|consultorio) (no )?(pierden|pierdan)( |$)');
@@ -1018,6 +1024,7 @@ function chDecidir(a) {
     if (chPreguntaHorario(dijo)) return fijo('disponibilidad');
     if (chPreguntaNumeroActual(dijo)) { const cx = chContexto({ eventos: ev, ficha: f, cfg: cfg }); if (cx !== 'otroRespuesta' && (cx !== 'datos' || /[?¿]/.test(dijo))) { if (cx === 'datos') plan.extraerDatos = true; return fijo(/\bcoexist|\bconviv/.test(chNorm(dijo)) ? 'coexistencia' : 'numeroActual'); } }
     if (chPreguntaIntegracion(dijo)) return fijo('integracion');
+    if (cfg.promo && chPreguntaPorPromo(dijo)) return fijo('descuento');
     if (chPideDescuento(dijo)) return fijo('descuento');
     if (chPideCostoDelServicio(dijo)) return conPlanes(false);
     // El cliente contesta el pedido del nombre (pidió los planes antes): se muestran los planes, diga el nombre o no.
@@ -1698,9 +1705,13 @@ function chInsertarSitio(cfg, f, texto, reserva) {
   const i = base.lastIndexOf('¿');
   const cola = i >= 0 ? base.slice(i) : '';
   if (i < 0 || !/\?\s*[\p{Extended_Pictographic}\uFE0F\s]*$/u.test(cola)) return { texto: (base + ' ' + frase).trim(), puso: true };
-  const antes = base.slice(0, i);
+  // El sitio va ANTES de la frase que contiene la pregunta, no a mitad de ella («Por cierto, para dejarlo anotado, ¿cómo te llamas…?»: 16/12/2026).
+  let k = 0;
+  for (const m of base.slice(0, i + 1).matchAll(/(?:(?<!\b(?:Sr|Sra|Srta|Dr|Dra|Lic|Ing|p|ej))[.!?…](?=[\s\p{Extended_Pictographic}*_~])|\p{Extended_Pictographic}\uFE0F?(?=\s)|\n)[\s\p{Extended_Pictographic}\uFE0F*_~]*(?=\S)/gu)) k = m.index + m[0].length;
+  const antes = base.slice(0, k);
+  const pregunta = base.slice(k);
   const sep = /\n\s*$/.test(antes) ? '\n\n' : ' ';
-  return { texto: (antes.trimEnd() + (antes.trim() === '' ? '' : sep) + frase + sep + cola).trim(), puso: true };
+  return { texto: (antes.trimEnd() + (antes.trim() === '' ? '' : sep) + frase + sep + pregunta).trim(), puso: true };
 }
 // El mensaje al cliente con el sitio (si la ruta lo pide y corresponde). `m.sitio` dice que se anexó; `m.textoSinSitio` es lo que va al historial (el sitio no es un hecho de la conversación).
 function chClienteConSitio(texto, cfg, evento, est, f, quiere) {
@@ -1756,6 +1767,9 @@ function chMensajeComplemento(cfg, o) {
   const d = chDatos(cfg);
   const tx = d.textos || {};
   const x = o || {};
+  // En una conversación de la campaña, con la promo vigente, el complemento da los precios CON el descuento (reclamo de Andres, 15/12/2026: daba USD 65 y 125).
+  const cpp = cfg && cfg.promo && cfg.promo.campana === true && chCifrasPromo(cfg) && d.promo && d.promo.complementoPlanes;
+  if (cpp) return chMensajeComplementoPromo(cfg, x, d, cpp);
   const est = chCargo(cfg, false);
   const med = chCargo(cfg, true);
   let texto;
@@ -1773,6 +1787,13 @@ function chMensajeComplemento(cfg, o) {
       .map((p) => chTexto(p).replace(/\{usdEstandar\}/g, est ? chMonto(est.precioUsd) : '').replace(/\{usdMedida\}/g, med ? chMonto(med.precioUsd) : ''));
     texto = partes.concat([chTexto((d.cierres || {}).precios)]).filter((y) => y !== '').join(' ');
   }
+  return chClienteConSitio(texto, cfg, 'planes_complemento', { botones: x.equipo === false ? [] : ['equipo'], planes: true, lista: x.lista === true }, x.ficha, (x.vez || 0) === 0);
+}
+function chMensajeComplementoPromo(cfg, x, d, cpp) {
+  const r = cpp.resumen || {};
+  const texto = (x.vez || 0) >= 1
+    ? [chSustituirPromo(r.intro, cfg), [r.estandar, r.aMedida, r.mensual].map((y) => chSustituirPromo(y, cfg)).filter((y) => y !== '').join(', ') + '.', chTexto((d.cierres || {}).precios)].filter((y) => y !== '' && y !== '.').join(' ')
+    : (Array.isArray(cpp.partes) ? cpp.partes : []).map((y) => chSustituirPromo(y, cfg)).concat([chTexto((d.cierres || {}).precios)]).filter((y) => y !== '').join(' ');
   return chClienteConSitio(texto, cfg, 'planes_complemento', { botones: x.equipo === false ? [] : ['equipo'], planes: true, lista: x.lista === true }, x.ficha, (x.vez || 0) === 0);
 }
 // R4: el pedido del nombre y del negocio. Según lo que falte (los dos, solo el negocio o solo el nombre). `conPlanes`: la versión que antecede a los planes («Para mostrarte los planes…»); si no, la que se agrega al final de una respuesta.
