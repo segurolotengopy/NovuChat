@@ -230,8 +230,24 @@ El prompt de voz, los textos fijos, las intros de derivación, los motivos de av
 - **Tope de código propio:** 3.496 líneas (bajó de 3.501).
 - **Fuera de este bloque:** ubicación compartida, comprobante en foto, duplicados e `instruccionesExtra`.
 
+## E3 (16/12/2026): lo idéntico pasa a piezas comunes (decisión de Andres: «E3 solo lo idéntico»)
+
+Plan: `NOVUCHAT_bermejo-E3-plan_2026-12-16.md`. Se incluyen desde su fuente, justo antes de `bm.js`: `niega-ia-normalizado.js`, `ficha-venta.js`, `derivacion-texto.js`, `panel-de-cobro-y-comprobante.js`, `entrega.js`, `pedido-de-venta.js` y el complemento nuevo `pedido-de-venta-opciones.js` (`pedIdPedidoConOpciones`, apagado = `pedIdPedido`). Paridad: 0 diferencias, sin filas nuevas en `DIFERENCIAS_DECLARADAS`. 0 mensajes, 0 nodos agregados.
+
+- **Reemplazado (idéntico):** `BM_OLVIDO_MS`, `BM_TOPE_FICHAS`, `BM_TOPE_IDS`, `BM_VENTANA_FUERA_DE_PAIS_MS` y `bmYaVisto`, `bmRecordarIds`, `bmBarrer`, `ultimosIds` (a `FV_*`/`fv*`); `CN_TENANT` (a `fvCrearTenant`; se borra `bmEsRiesgo`); `BM_NIEGA_IA` (a `NIEGA_IA_NORMALIZADO`); `bmPanelDe`, `bmMediaId`, `bmCobro`, `bmCobroCerrado` (a `pnl*`); `bmModos` (sobre `peModos`, con su respaldo); `BM_ESQUEMA_RESPUESTA` (derivado de `FV_ESQUEMA_RESPUESTA`); `bmRedaccion` (sobre `cmRedaccionConOpciones`, solo `prepararRevision`); `bmConNombres` (a `pedConNombres`); `bmIdPedido` (envoltura de `pedIdPedidoConOpciones`); `bmTextoDerivacion` y `bmIntro` (a `cvTextoDerivacion`).
+- **NO equivalente, pasa a otra etapa (no se tocó):**
+  - E4a: `bmEntregaBase`, `bmMezclarEntrega`, `bmEsEnvio`, `bmEsRetiro` (otros campos y expresiones).
+  - E4b: `bmTextoDeLinea`, `bmLineasPedido` (otro contrato que `pqrLineas`).
+  - E4e: `bmTextoComprobante` («Pedido confirmado», `{DIFERENCIAS}`, `comprobante-diferencias.js`).
+  - E4f: las intenciones `bmQuierePagar`, `bmPideIdentidad`, `bmCorporativo`, `bmPideFactura`, `bmQuiereHablar`, y `BM_RE_NO_SABE`.
+  - E5: `bmPromptTurno`, `bmCuerpoModelo`, `bmParaMemoria`, `bmContexto`, `bmDerivar` (reloj propio de `sin_avance`), `bmFichaVigente`, `bmFichaBase`, `bmCarrito*`, `bmEntregaDeFicha`, `bmPiezasConTopesDelFlujo`, `bmLineasParaHuella`, `bmCarritoVigente` (topes 30/50 frente a 50/99: se conservan 30/50, decisión D2).
+  - E6: `BM_RECUERDOS`, `BM_LARGO_RECUERDO`, `BM_VENTANA_CONSULTA_MS`, `BM_VENTANA_RECEPCION_MS`, `BM_MINUTOS_QR`, `bmNombreNegocio` (mismo valor, pero la fuente común no se puede incluir sin redeclarar `vdDato`).
+- **Tope de código propio:** 3.423 líneas medidas (bajó de 3.496).
+- **Aviso a Rearquitectura:** la cabecera de `core/texto/niega-ia-normalizado.js` queda desactualizada (dice que solo Walisuma la incluye); la corrige la sesión dueña.
+- **Defecto previo anotado (dueño: la migración, E5):** Walisuma tiene `PED_TOPES` 50/99 y el servidor corta en 30/50 (`pedidoDelQr.ts`).
+
 ## Bloque 2 (16/12/2026; botón de Andres del 16/12)
 - **En las piezas comunes:** `qdSinTipeo` (errores de tipeo frecuentes, solo para reconocer la consulta), `qdPreguntaPago` y `qdTextoPago` (`pedidos/consultas-del-cliente.js`); `qaPideVaciar` ya no vacía ante «no anules» o «¿puedo anular?».
 - **Propio:** «Decidir turno» contesta la pregunta del pago con un pedido en curso por la ruta `dato`, sin modelo y conservando el paso; un medio que el comercio no tiene cargado pasa con recepción también en los pasos de datos; «quiero X, lo recojo en tienda» ya elige el modo (una pregunta no elige); «Retira en:» va en su propio párrafo.
 - **Compuerta previa (16/12):** tres regresiones halladas y corregidas: una compra con la pregunta del pago conserva la compra (el texto va antepuesto); pedir el QR no es preguntar cómo se paga; «No, anula mi pedido» vacía.
-- **Mensajes por conversación:** 0. Tope de código propio: 3.496, sin cambio.
+- **Mensajes por conversación:** 0. Tope de código propio: sin cambio (3.423 tras E3).

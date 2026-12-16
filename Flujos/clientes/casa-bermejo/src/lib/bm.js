@@ -2,7 +2,7 @@
 // BM (prefijo `bm`): lo PROPIO del flujo de venta de un comercio con catálogo externo (tenant `casa-bermejo`)
 // =============================================================================
 // Se pega DELANTE de `_comun.js` (de `venta-digital/src/nodos/`) y del código de cada nodo, DESPUÉS de la base común de las ventas digitales (`venta-digital/src/`: `cobro.js`, `avisos.js`, `conversacion.js`, `carrito.js` y
-// `catalogo-externo.js`, prefijos `cb`, `av`, `vd`, `vc` y `ce`). Aquí queda lo PROPIO del comercio (la ficha, la lista de entrega y cómo se leen sus datos) y el objeto `CN_TENANT` con el que los nodos comunes leen lo que es del tenant (la clave de su ficha y cómo se lee la ficha).
+// `catalogo-externo.js`, prefijos `cb`, `av`, `vd`, `vc` y `ce`) y de las piezas comunes de E3 (`niega-ia-normalizado.js`, `ficha-venta.js` `fv`, `derivacion-texto.js` `cv`, `panel-de-cobro-y-comprobante.js` `pnl`, `entrega.js` `pe`, `pedido-de-venta.js` y su complemento `ped`). Aquí queda lo PROPIO del comercio (la ficha, la lista de entrega y cómo se leen sus datos) y el objeto `CN_TENANT` con el que los nodos comunes leen lo que es del tenant (la clave de su ficha y cómo se lee la ficha).
 // DATOS DEL COMERCIO (E2, 15/12/2026): el prompt, los textos fijos, las intros, los motivos de aviso, las alertas del catálogo, los departamentos, las frases, la ficha, la referencia del pedido y los topes de la redacción son DATOS
 // (`admin/scripts/datos/casa-bermejo/config-base.json`, en «Config base»); este código los lee con los accesores comunes de `venta-digital/datos-del-comercio.js` (`vdTextoFijo`, `vdIntro`, `vdCampo`, `vdDato`, `vdFrase`) y falla en voz alta si falta uno.
 // JavaScript plano: sin `require`, `URL`, `Buffer` ni `crypto`, y nada de red.
@@ -14,19 +14,14 @@
 //   - un texto fijo del flujo nunca dice «acreditado», «verificado» ni «recibimos tu pago», y nunca niega ser una IA (`bmSeguro`);
 //   - la clave de la ficha de un teléfono es SIEMPRE `messages[0].from` (la fija el nodo «Normalizar entrada»); dos teléfonos nunca comparten ficha.
 
-// La ficha de un teléfono se olvida a las 48 horas sin actividad; el mapa de fichas no pasa de 1.000 (n8n graba TODAS en cada ejecución).
-const BM_OLVIDO_MS = 48 * 60 * 60 * 1000;
+// La ficha de un teléfono se olvida a las 48 horas sin actividad (`FV_OLVIDO_MS`, de `ficha-venta.js`); el mapa de fichas no pasa de 1.000 y se recuerdan 40 ids (`FV_TOPE_FICHAS`, `FV_TOPE_IDS`).
 const BM_OLVIDO_SIN_CONFIRMAR_MS = 12 * 60 * 60 * 1000;
-const BM_TOPE_FICHAS = 1000;
-const BM_TOPE_IDS = 40;
-const BM_VENTANA_FUERA_DE_PAIS_MS = 24 * 60 * 60 * 1000;   // el texto fijo a un número de otro país sale a lo más una vez en 24 h
 const BM_MODELO = 'gemini-3.5-flash-lite';
 // El comercio de ESTE flujo: un carrito del catálogo web de otro `tenantId` no se contesta (B4, K1).
 const BM_TENANT_ID = 'casa-bermejo';
 // El mercado sale del prefijo del remitente (`ceMercadoDePrefijo`: 591 → BO, 54 → AR); otro país no tiene mercado.
 
-// NIEGA_IA (prohibición 4 de CLAUDE.md): ningún texto que ve el cliente puede negar que es una IA. COPIA DECLARADA de la expresión de `rroca-antonio` (`RA_NIEGA_IA`; HUECO en PROPIO.md: no hay fuente común), idéntica salvo el nombre; una prueba de Walisuma la compara con la de Walisuma. Se aplica al texto NORMALIZADO (`vcNorm`).
-const BM_NIEGA_IA = /\bno (?:soy|es|eres|estas hablando con|hablas con)\b[^.!?]{0,20}\b(?:ia|inteligencia|bot|chatbot|robot|maquina|programa|asistente|virtual)\b|\bpersona (?:real|de verdad)\b|\bcarne y hueso\b|\bno (?:contesta|responde|atiende|hay) (?:ningun\w* )?(?:ia|inteligencia|bot|robot|maquina)\b|\bnada de (?:robots?|bots?|maquinas?)\b|\bhumano\b|\bpersonalmente\b|\bconmigo (?:hablas|conversas)\b|\bequipo humano\b|\b(?:soy|es) (?:una )?persona\b|\balguien real\b|\bhuman[oa]s?\b|\b(?:personas?|gente) (?:real(?:es)?|de verdad)\b|\b(?:persona|gente|alguien|humano|equipo|ejecutiv\w*|asesor\w*) (?:real|de verdad)\b|\bde verdad\b[^.!?]{0,20}\b(?:persona|gente|humano)\w*|\bno (?:contesta|responde|atiende|hay|habla) (?:(?:un|una|el|la|ningun\w*) )?(?:ia|inteligencia|bot|chatbot|robot|maquina|programa)\b|\bno es (?:un )?(?:mensaje |chat )?automatic\w*|\b(?:es|soy) (?:una? )?(?:chica|chico|mujer|hombre|senorita|joven)\b/;
+// NIEGA_IA (prohibición 4 de CLAUDE.md): ningún texto que ve el cliente puede negar que es una IA. Usa `NIEGA_IA_NORMALIZADO` (pieza común `niega-ia-normalizado.js`, E3) sobre el texto NORMALIZADO (`vcNorm`).
 
 // Lo que el cliente ve cuando manda algo que este canal no lee (sticker, ubicación, contacto, mensaje no soportado o un medio sin id): texto cortés fijo, sin modelo, una sola invitación y ninguna promesa.
 // Un número de otro país NO tiene texto propio (decisión del 20/11/2026): se atiende como Bolivia y la tienda recibe un aviso (`bmResolver`, `otro_pais`).
@@ -37,7 +32,7 @@ let BM_SALUDO_CON_IA = true;
 function bmSeguro(texto, usted) {
   const crudo = String(texto === undefined || texto === null ? '' : texto);
   const t = usted === true ? utAUsted(crudo) : crudo;
-  if (BM_NIEGA_IA.test(vcNorm(t))) return ctConIA(vdTextoFijo('saludoMinimo'));
+  if (NIEGA_IA_NORMALIZADO.test(vcNorm(t))) return ctConIA(vdTextoFijo('saludoMinimo'));
   if (CB_PROHIBIDAS.test(cbCanon(t))) return ctConIA(vdTextoFijo('saludoMinimo'));
   return BM_SALUDO_CON_IA ? ctConIA(t) : t;   // pieza común `identidad.js`, 0 mensajes
 }
@@ -45,11 +40,7 @@ function bmSeguro(texto, usted) {
 // pero mostrarla dentro del mensaje haría que `bmSeguro` reemplazara el mensaje ENTERO por el saludo mínimo: ahí se muestra un aviso en su lugar.
 function bmNotaMostrable(nota) {
   const t = String(nota === undefined || nota === null ? '' : nota);
-  return !BM_NIEGA_IA.test(vcNorm(t)) && !CB_PROHIBIDAS.test(cbCanon(t));
-}
-// Violencia o miedo: no es parte del servicio de este negocio. El gancho existe porque los nodos comunes lo piden; aquí no marca nada.
-function bmEsRiesgo() {
-  return false;
+  return !NIEGA_IA_NORMALIZADO.test(vcNorm(t)) && !CB_PROHIBIDAS.test(cbCanon(t));
 }
 
 // -----------------------------------------------------------------------------
@@ -65,7 +56,7 @@ const BM_VENTANA_CONSULTA_MS = 30 * 60 * 1000;
 // D-A «Categorías, luego recepción» (Andres, 28/11/2026): con el pedido vacío el 1.er mensaje vago (el saludo vago cuenta) recibe la pregunta fija, el 2.º seguido sin avance las categorías y el 3.º pasa con recepción (aviso + botón). El 2.º nunca deriva.
 const BM_TURNOS_SIN_AVANCE = 3;
 const BM_FALLOS_PARA_RECEPCION = 2;   // el mismo fallo real («No pude agregar esa pieza…») dos veces seguidas
-// El tope del aviso de un DEFECTO del catálogo (global, no por teléfono): a lo más una vez por causa cada 6 h. Vive en una clave HERMANA del mapa de fichas, porque `bmBarrer` barre el mapa.
+// El tope del aviso de un DEFECTO del catálogo (global, no por teléfono): a lo más una vez por causa cada 6 h. Vive en una clave HERMANA del mapa de fichas, porque `fvBarrer` barre el mapa.
 function bmClaveAlertas() { return CN_TENANT.claveFicha + 'Alertas'; }   // la de la ficha más «Alertas» (dato `ficha.claveFicha`)
 const BM_VENTANA_ALERTA_CATALOGO_MS = 6 * 60 * 60 * 1000;
 // Las causas de un DEFECTO del catálogo y qué hacer en cada una (dato `alertasCatalogo`): el aviso a recepción dice la causa. Sin el dato, o con una causa vacía, error en voz alta.
@@ -139,11 +130,11 @@ function bmFichaVigente(e, ahoraMs) {
   const ultimo = Number.isFinite(e.ultimoMs) && e.ultimoMs > 0 ? e.ultimoMs : 0;
   // Pedido armado SIN confirmar (sin QR emitido ni alias abierto): se olvida a las 12 h sin mensajes y el cliente vuelve a empezar (Andres, 09/12/2026).
   const sinConfirmar = (bmCarritoDeFicha(e.carrito).length > 0 || typeof e.pedidoCatalogo === 'string' && e.pedidoCatalogo !== '') && !(Array.isArray(e.qrCarrito) && e.qrCarrito.length > 0) && !e.aliasEstado;
-  if (ultimo && ahoraMs - ultimo > (sinConfirmar ? BM_OLVIDO_SIN_CONFIRMAR_MS : BM_OLVIDO_MS)) return base;
+  if (ultimo && ahoraMs - ultimo > (sinConfirmar ? BM_OLVIDO_SIN_CONFIRMAR_MS : FV_OLVIDO_MS)) return base;
   return {
     v: 2,
     ultimoMs: ultimo,
-    ultimosIds: (Array.isArray(e.ultimosIds) ? e.ultimosIds : []).filter((x) => typeof x === 'string' && x !== '' && x.length <= 200).slice(-BM_TOPE_IDS),
+    ultimosIds: fvIdsDeFicha(e.ultimosIds),
     turnos: Number.isFinite(e.turnos) && e.turnos > 0 ? Math.floor(e.turnos) : 0,
     saludado: e.saludado === true,
     fueraDePaisMs: utNumero(e.fueraDePaisMs),
@@ -187,30 +178,6 @@ function bmFichaVigente(e, ahoraMs) {
     lista: e.lista && typeof e.lista === 'object' && typeof e.lista.cat === 'string' && /^[a-z0-9-]{1,40}$/.test(e.lista.cat) ? { cat: e.lista.cat, n: utNumero(e.lista.n, 1000) } : { cat: '', n: 0 },
   };
 }
-function bmYaVisto(ficha, id) {
-  const x = utTexto(id);
-  return x !== '' && !!ficha && typeof ficha === 'object' && Array.isArray(ficha.ultimosIds) && ficha.ultimosIds.includes(x);
-}
-function bmRecordarIds(f, ids) {
-  const x = (Array.isArray(f.ultimosIds) ? f.ultimosIds : []).slice();
-  for (const id of ids) if (typeof id === 'string' && id !== '' && id.length <= 200 && !x.includes(id)) x.push(id);
-  f.ultimosIds = x.slice(-BM_TOPE_IDS);
-  return f;
-}
-// Barre el mapa: fuera las de más de 48 h (o sin hora) y, si pasan del tope, las más viejas.
-function bmBarrer(mapa, ahoraMs) {
-  if (!mapa || typeof mapa !== 'object') return mapa;
-  for (const k of Object.keys(mapa)) {
-    const u = mapa[k] && Number.isFinite(mapa[k].ultimoMs) ? mapa[k].ultimoMs : 0;
-    if (!(u > 0) || ahoraMs - u > BM_OLVIDO_MS) delete mapa[k];
-  }
-  const claves = Object.keys(mapa);
-  if (claves.length > BM_TOPE_FICHAS) {
-    claves.sort((a, b) => mapa[a].ultimoMs - mapa[b].ultimoMs);
-    for (const k of claves.slice(0, claves.length - BM_TOPE_FICHAS)) delete mapa[k];
-  }
-  return mapa;
-}
 
 // -----------------------------------------------------------------------------
 // EL PROMPT del modelo (B3b). La voz (tratamiento y tono) la decide el comercio; el modelo conversa y propone el pedido, y el CÓDIGO calcula.
@@ -240,10 +207,6 @@ function bmNombreNegocio(cfg) {
 //   - `bajaUsted`: la confirmación de la baja con tratamiento de usted (el neutro de `bjTextoBaja` tutea); es el `propio` que se le pasa cuando el comercio trata de usted.
 //   - `modeloSinRedaccion`: sin piezas y sin texto del modelo NO se niega el catálogo («No encuentro eso en nuestro catálogo» era falso cuando el modelo solo usaba un verbo fuera de la lista; Estándar 1.1). Se pide la pieza.
 //   - `preciosVivos` (R59): los precios se leen del catálogo en CADA turno; esto es lo único que se afirma de ellos.
-// La intro de un motivo (dato `derivacionIntros`): un motivo que no figura usa la de `quiere_hablar`; si falta o está vacía, error en voz alta.
-function bmIntro(motivo) {
-  return Object.prototype.hasOwnProperty.call(vdDato('derivacionIntros'), motivo) ? vdIntro(motivo) : vdIntro('quiere_hablar');
-}
 // La derivación: la introducción del motivo + (aviso salió) «Ya avisé a recepción; también puedes escribirle directo con el botón» / (no salió) «No pude avisar a recepción; escríbele directo con el botón».
 // `salio`: true (hay un `wamid` real), false (no salió) o 'repetido' (ya se avisó hace menos de 30 minutos por el mismo motivo).
 // El comprobante de Argentina, tal como lo lee el modelo (B9): se suman `alias` y `operacion` a los seis campos de `cbLectura`, que NO se toca (la leen otros clientes y Bolivia manda esos seis). Mismo patrón: solo claves propias, texto corto, sin controles.
@@ -267,10 +230,19 @@ function bmTextoDerivacion(motivo, salio) {
   if (motivo === 'alias_cerrado') return vdIntro('alias_cerrado');
   // Argentina: si el aviso no salió, recepción no sabe del pedido; el cliente no queda esperando una coordinación que no se activó.
   if (motivo === 'pedido_ar' && salio !== true && salio !== 'repetido') return vdTextoFijo('pedidoArSinAviso');
-  const intro = bmIntro(motivo);
-  if (salio === true) return vdFrase('derivacionSalio', { INTRO: intro });
-  if (salio === 'repetido') return vdFrase('derivacionRepetido', { INTRO: intro });
-  return vdFrase('derivacionNoSalio', { INTRO: intro });
+  // La intro de un motivo (dato `derivacionIntros`): un motivo que no figura usa la de `quiere_hablar`; si falta o está vacía, error en voz alta. Pieza común `derivacion-texto.js`.
+  return cvTextoDerivacion(motivo, salio, '', {
+    intros: vdDato('derivacionIntros'),
+    introPorMotivo: vdIntro,
+    introPorOmision: () => vdIntro('quiere_hablar'),
+    motivoConDescripcion: null,
+    que: { pedido: () => '', factura: () => '', consulta: () => '' },
+    frases: {
+      salio: (intro) => vdFrase('derivacionSalio', { INTRO: intro }),
+      repetido: (intro) => vdFrase('derivacionRepetido', { INTRO: intro }),
+      noSalio: (intro) => vdFrase('derivacionNoSalio', { INTRO: intro }),
+    },
+  });
 }
 // El texto de un comprobante según el resultado del cotejo (`cbResultadoVenta`). «Llegó y los datos coinciden» NO es una acreditación bancaria: quien confirma que entró el dinero es el banco, y el negocio.
 function bmTextoComprobante(resultado, diferencia, totalTexto, salio, usted) {
@@ -295,17 +267,5 @@ function bmTextoComprobante(resultado, diferencia, totalTexto, salio, usted) {
 // EL PARÁMETRO DEL TENANT para los nodos comunes de `venta-digital/src/nodos/` (`_comun.js` lo lee por este nombre).
 // -----------------------------------------------------------------------------
 // La clave de la ficha y si el pin de WhatsApp es una conversación son el dato `ficha` (`claveFicha`, `aceptaUbicacion`); se leen al correr, no al cargar la librería.
-const CN_TENANT = {
-  get claveFicha() {
-    const k = vdDato('ficha').claveFicha;
-    if (typeof k !== 'string' || !/^[a-z][a-z0-9-]{1,40}$/.test(k)) throw new Error('Falta la clave de la ficha («ficha.claveFicha») en los datos del comercio');
-    return k;
-  },
-  get aceptaUbicacion() { return vdDato('ficha').aceptaUbicacion === true; },
-  ventanaFueraDePaisMs: BM_VENTANA_FUERA_DE_PAIS_MS,
-  fichaVigente: bmFichaVigente,
-  yaVisto: bmYaVisto,
-  lineaCliente: utLineaDeTexto,
-  norm: vcNorm,
-  esRiesgo: bmEsRiesgo,
-};
+// Armado con la pieza común `fvCrearTenant` (`ficha-venta.js`, E3); aquí no hay un gancho de riesgo (violencia o miedo no es parte del servicio de este negocio): `() => false`.
+const CN_TENANT = fvCrearTenant(() => vdDato('ficha'), bmFichaVigente, () => false);

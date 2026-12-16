@@ -16,7 +16,7 @@
 // «Resumen del turno» devuelve a la ficha lo que no salió. NIT y CI no se guardan en ningún lado.
 const c = bmContexto();
 c.modeloResp = cnPrimero('Conversar con el modelo');
-c.cancelo = cnNodo('Avisar al servidor') ? bmCobroCerrado(cnPrimero('Avisar al servidor')) : undefined;
+c.cancelo = cnNodo('Avisar al servidor') ? pnlCobroCerrado(cnPrimero('Avisar al servidor')) : undefined;
 // La respuesta de `pedirAliasArs` (Argentina) sale del mismo nodo; si no corrió, es `{}` y el turno pasa con recepción (nunca queda sin definir).
 c.aliasPedir = cnNodo('Avisar al servidor') ? (cnPrimero('Avisar al servidor') || {}) : {};
 const d = bmResolver(c);
@@ -398,7 +398,7 @@ if (puerta.ruta === 'sigue') {
     nuevos.catalogoOfrecido = enlaceCat !== '' ? true : fichaAntes.catalogoOfrecido;
   } else if (tipoDePlan === 'qr') {
     // Nunca un QR sin monto del carrito, sin id de medio o sin un id de pedido válido: se pasa con recepción (sin decir que se avisó: aquí no hay aviso).
-    const lineas = bmConNombres(d.lineas, c.vendibles);
+    const lineas = pedConNombres(d.lineas, c.vendibles);
     if (!Number.isSafeInteger(d.total) || d.total <= 0 || d.monto !== d.total / 100 || !/^[A-Za-z0-9_-]{5,100}$/.test(String(d.mediaId || '')) || !/^[A-Za-z0-9]{3,40}$/.test(String(d.pedidoId || ''))) {
       tipoDePlan = 'derivar';
       msgs = [conRecepcion(conSaludo(vdIntro('monto_invalido') + ' Escríbele a recepción con el botón.'))];
@@ -431,7 +431,7 @@ if (puerta.ruta === 'sigue') {
     msgs = [texto(conSaludo(antepone('Ya tienes un QR abierto por ' + vcMonto(d.total) + '. Cuando pagues, envíame la foto del comprobante por este chat.')))];
     nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle })); nuevos.nota = notaFicha(d); ev.nota = fichaAntes.nota; nuevos.entrega = d.entrega; ev.carrito = fichaAntes.carrito; ev.entrega = fichaAntes.entrega;
   } else if (tipoDePlan === 'pedido_sin_cobro') {
-    const lineas = bmConNombres(d.lineas, c.vendibles);
+    const lineas = pedConNombres(d.lineas, c.vendibles);
     Object.assign(nuevos, d.patch); for (const k of Object.keys(d.patch)) ev[k] = fichaAntes[k];
     // Argentina: el pedido se crea en el servidor con `pedido_sin_cobro` (sin QR, sin monto): mismas líneas de forma cerrada y la entrega. Solo viaja si el envío fue aceptado (lo decide el reporte saliente).
     // Bolivia sin QR configurado no lo emite (el evento es de Argentina). El contador sube para que dos pedidos seguidos no repitan la referencia.
@@ -527,13 +527,13 @@ if (puerta.ruta === 'sigue') {
 const fichas = cnMapaDeFichas(true);
 if (fichas.sd) {
   const ficha = CN_TENANT.fichaVigente(cnFichaDe(fichas.mapa, from), ahora);
-  bmRecordarIds(ficha, [t.mensajeId]);
+  fvRecordarIds(ficha, [t.mensajeId]);
   ficha.ultimoMs = ahora;
   ficha.turnos = Math.min(ficha.turnos + 1, 100000);
   if (msgs.length) ficha.saludado = true;
   for (const k of Object.keys(nuevos)) ficha[k] = nuevos[k];
   fichas.mapa[from] = CN_TENANT.fichaVigente(ficha, ahora);
-  bmBarrer(fichas.mapa, ahora);
+  fvBarrer(fichas.mapa, ahora);
   // El tope de la alerta del catálogo se consume solo con un `wamid` REAL: una corrida de prueba sin envío de verdad no lo gasta.
   if (salio === true && cnTodos('Enviar aviso').some(entregado) && typeof av.alertaCatalogo === 'string' && av.alertaCatalogo !== '') bmAnotarAlerta(fichas.sd, av.alertaCatalogo, ahora);
 }

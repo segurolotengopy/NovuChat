@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import type { J } from '../../lib/flujo';
 import type { ResultadoTurno } from '../../lib/n8n-de-mentira';
 import { cargarFuente } from '../../core/fuente-vm';
+import { RUTAS_COMUNES_E3 } from './librerias-comunes-e3';
 import { ANA, CARPETA, catalogoOk, crear, hablar, modelo, mLista, mTexto, mAudio, mDocumento, mImagen, mSticker, mUbicacion } from './mundo';
 import { ENLACE_CATALOGO, electro } from './catalogo-electro';
 
@@ -148,7 +149,7 @@ describe('O3: todo texto fijo sale bien en los DOS tratamientos (prueba por prop
   }
   // PROPIEDAD ESTÁTICA: todo literal de texto de «Armar mensajes» que esté en tuteo tiene que CONVERTIRSE limpio con `utAUsted` (o estar escrito en las dos formas con `usted ?`); así ningún texto fijo que los escenarios no alcanzan (QR anulado, «¿Cómo prefieres recibir…?») sale tuteado en «usted».
   it('todo literal de «Armar mensajes» con tuteo se convierte limpio a «usted»', () => {
-    const B = cargarFuente<Record<string, (t: string) => string>>([join(RAIZ, 'Flujos/src/core/texto/utilidades-de-texto.js'), join(RAIZ, 'Flujos/src/modulos/venta-digital/carrito.js'), join(RAIZ, 'Flujos/src/modulos/venta-digital/montos-del-texto.js'), join(CARPETA, 'src/lib/bm.js')], ['utAUsted']);
+    const B = cargarFuente<Record<string, (t: string) => string>>([join(RAIZ, 'Flujos/src/core/texto/utilidades-de-texto.js'), join(RAIZ, 'Flujos/src/modulos/venta-digital/carrito.js'), join(RAIZ, 'Flujos/src/modulos/venta-digital/montos-del-texto.js'), ...RUTAS_COMUNES_E3, join(CARPETA, 'src/lib/bm.js')], ['utAUsted']);
     const src = fuente('Flujos/clientes/casa-bermejo/src/nodos/armar-mensajes.js').split('\n').filter((l) => !/^\s*\/\//.test(l) && !/\busted\b/.test(l)).join('\n');   // una línea que decide por `usted` ya trae las dos formas escritas (la cubren los escenarios)
     const literales = [...src.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map((x) => x[1]!).filter((x) => /[a-záéíóú]{3,}\s+[a-záéíóú]{2,}/i.test(x) && TUTEO.test(x));
     expect(literales.length, 'la propiedad no encontró ningún literal con tuteo: ¿cambió el fuente?').toBeGreaterThan(0);
@@ -156,7 +157,7 @@ describe('O3: todo texto fijo sale bien en los DOS tratamientos (prueba por prop
     expect(sinConvertir).toEqual([]);
   });
   it('el conversor a «usted» cubre los imperativos de las listas (propiedad directa sobre utAUsted)', () => {
-    const B = cargarFuente<Record<string, (t: string) => string>>([join(RAIZ, 'Flujos/src/core/texto/utilidades-de-texto.js'), join(RAIZ, 'Flujos/src/modulos/venta-digital/carrito.js'), join(RAIZ, 'Flujos/src/modulos/venta-digital/montos-del-texto.js'), join(CARPETA, 'src/lib/bm.js')], ['utAUsted']);
+    const B = cargarFuente<Record<string, (t: string) => string>>([join(RAIZ, 'Flujos/src/core/texto/utilidades-de-texto.js'), join(RAIZ, 'Flujos/src/modulos/venta-digital/carrito.js'), join(RAIZ, 'Flujos/src/modulos/venta-digital/montos-del-texto.js'), ...RUTAS_COMUNES_E3, join(CARPETA, 'src/lib/bm.js')], ['utAUsted']);
     const casos = ['Elige uno para agregarlo a tu pedido.', 'Toca «Ver más» para seguir.', 'Mira todo el catálogo: https://x.test', 'Pídeme el resto por categoría.', 'Míralos en el catálogo.', 'Dime cuál buscas y te lo muestro.', 'Escríbeme qué buscas y te ayudo.'];
     for (const c of casos) expect(B['utAUsted']!(c), c).not.toMatch(TUTEO);
   });

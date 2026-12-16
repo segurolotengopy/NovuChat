@@ -354,9 +354,25 @@ jobs:
 
   # ---------------------------------------------------------------------------
   # Fase 1 — calidad: lint + pruebas con cobertura mínima + reglas Firestore.
+  #
+  # EN CUATRO PARTES (16/12/2026). El paso del emulador corria las ~786
+  # suites en serie (fileParallelism: false: cada suite limpia Firestore) y
+  # tardaba 41-63 min en main. Ahora `calidad` es una matriz de 4 shards
+  # (`vitest run --shard=i/4`): cada parte corre en su propio runner con su
+  # propio emulador, y la union de las 4 es exactamente el mismo conjunto de
+  # suites (mismo script, misma vitest.config.ts, mismo filtro). Los pasos que
+  # no dependen del shard (lint, tipos, cobertura, Storage) corren SOLO en la
+  # parte 1, una vez, como antes. Los controles baratos y previos a instalar
+  # (prohibiciones, negacion final, deuda de la frontera) corren en las 4: son
+  # segundos y asi cada parte falla rapido por si sola.
+  #
+  # El id del job sigue siendo `calidad`: `needs.calidad.result` (compuerta-pr
+  # y los jobs de construir/desplegar) agrega las 4 partes y es `failure` si
+  # una falla. El nombre de cada parte es `calidad (i/4)`; el status check
+  # `calidad` que exige el ruleset de main lo emite `calidad-agregada`, abajo.
   # ---------------------------------------------------------------------------
   calidad:
-    name: calidad
+    name: calidad (${{ matrix.shard }}/4)
     needs: preparar
     # Se omite si el componente no existe todavia, o si este evento no toca
     # nada de lo que leen las pruebas (pruebas_cambio, no admin_cambio).
@@ -365,7 +381,16 @@ jobs:
       needs.preparar.outputs.hay_componente == 'true'
       && needs.preparar.outputs.pruebas_cambio == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 90  # 29/11: el paso del emulador tarda ~50 min en main; 60 lo cortaba
+    # 29/11: con una sola parte el emulador tardaba ~50 min y 60 lo cortaba.
+    # Con 4 partes se espera ~1/4; se conserva el margen hasta medir varias
+    # corridas, porque el reparto es por archivo y no por duracion.
+    timeout-minutes: 90
+    strategy:
+      # Las 4 partes terminan aunque una falle: el log muestra TODOS los
+      # fallos de una vez, no solo los de la primera parte que cayo.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: ${{ needs.preparar.outputs.hay_componente == 'true' && 'admin' || '.' }}
@@ -493,6 +518,7 @@ jobs:
         run: ${{ needs.preparar.outputs.instalar }}
 
       - name: Lint
+        if: matrix.shard == 1
         # En un workspace pnpm el script `lint` vive en los paquetes (web/),
         # no en la raiz: `pnpm -r` lo alcanza, `npm run` desde la raiz no.
         env:
@@ -503,6 +529,7 @@ jobs:
           else npm run lint --if-present; fi
 
       - name: Verificacion de tipos (si existe el script)
+        if: matrix.shard == 1
         env:
           PM: ${{ needs.preparar.outputs.pm }}
         run: |
@@ -518,6 +545,7 @@ jobs:
       # exigirse solo con agregar el script `test` en admin/package.json.
       # ---------------------------------------------------------------------
       - name: ¿Hay pruebas unitarias con cobertura?
+        if: matrix.shard == 1
         id: cobertura
         run: |
           set -euo pipefail
@@ -530,7 +558,7 @@ jobs:
           fi
 
       - name: Pruebas unitarias con cobertura (Vitest)
-        if: steps.cobertura.outputs.hay == 'true'
+        if: matrix.shard == 1 && steps.cobertura.outputs.hay == 'true'
         # json-summary es lo que lee el umbral; text es para el log.
         run: >-
           npm test --
@@ -538,7 +566,7 @@ jobs:
           --coverage.reporter=text --coverage.reporter=json-summary
 
       - name: Umbral de cobertura (COVERAGE_MIN=${{ env.COVERAGE_MIN }} %)
-        if: steps.cobertura.outputs.hay == 'true'
+        if: matrix.shard == 1 && steps.cobertura.outputs.hay == 'true'
         run: |
           set -euo pipefail
           archivo=coverage/coverage-summary.json
@@ -583,14 +611,19 @@ jobs:
         # pruebas/correr.sh. No inicia sesion: el emulador es 100 % local.
         run: npx --yes firebase-tools@${{ env.FIREBASE_TOOLS_VERSION }} setup:emulators:firestore
 
-      - name: Pruebas de reglas de Firestore (emulador)
+      - name: Pruebas de reglas de Firestore (emulador, parte ${{ matrix.shard }}/4)
         if: needs.preparar.outputs.script_reglas != ''
         env:
           PM: ${{ needs.preparar.outputs.pm }}
           SCRIPT: ${{ needs.preparar.outputs.script_reglas }}
+          SHARD: ${{ matrix.shard }}/4
         run: |
           set -euo pipefail
-          "$PM" run "$SCRIPT"
+          # El script del proyecto (pruebas/correr.sh) pasa sus argumentos a
+          # `vitest run`. pnpm los reenvia tal cual; npm necesita `--` (con
+          # pnpm, `--` llegaria literal a vitest).
+          if [[ "$PM" == "npm" ]]; then "$PM" run "$SCRIPT" -- --shard="$SHARD"
+          else "$PM" run "$SCRIPT" --shard="$SHARD"; fi
 
       # ---------------------------------------------------------------------
       # CONTROL 3b — Pruebas de las reglas de Storage (storage.rules).
@@ -609,7 +642,8 @@ jobs:
       # impedir.
       # ---------------------------------------------------------------------
       - name: Pruebas de reglas de Storage (emuladores Firestore + Storage)
-        if: needs.preparar.outputs.script_reglas != ''
+        # Una sola vez (parte 1): su suite es corta y no se reparte.
+        if: matrix.shard == 1 && needs.preparar.outputs.script_reglas != ''
         # TIEMPO LÍMITE PROPIO. Si el emulador se cuelga al arrancar (ya pasó
         # en local, el 15/09), sin esto el paso se come el tiempo del job
         # entero antes de fallar. En local la suite tarda ~10 s con los
@@ -629,6 +663,48 @@ jobs:
             exit 1
           fi
           "$PM" run pruebas:reglas:storage
+
+  # ---------------------------------------------------------------------------
+  # calidad-agregada: emite el status check `calidad` que exige el ruleset de
+  # main (junto con compuerta-pr). Las partes de la matriz se llaman
+  # `calidad (i/4)` y ninguna emite `calidad`; sin este job el ruleset
+  # esperaria para siempre un check que nadie reporta. Mismo criterio que
+  # compuerta-pr: exito si las 4 partes pasaron; omitido solo por los dos
+  # motivos legitimos (sin componente o sin cambios que lean las pruebas);
+  # cualquier otro resultado bloquea.
+  # ---------------------------------------------------------------------------
+  calidad-agregada:
+    name: calidad
+    needs: [preparar, calidad]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Verificar las 4 partes de calidad
+        env:
+          R_PREPARAR: ${{ needs.preparar.result }}
+          R_CALIDAD: ${{ needs.calidad.result }}
+          HAY_COMPONENTE: ${{ needs.preparar.outputs.hay_componente }}
+          HUBO_CAMBIO: ${{ needs.preparar.outputs.pruebas_cambio }}
+        run: |
+          set -euo pipefail
+          echo "preparar=$R_PREPARAR | calidad (4 partes)=$R_CALIDAD (componente=$HAY_COMPONENTE, cambio=$HUBO_CAMBIO)"
+          if [[ "$R_PREPARAR" != "success" ]]; then
+            echo "::error::calidad bloqueada: preparar termino en $R_PREPARAR"; exit 1
+          fi
+          if [[ "$R_CALIDAD" == "success" ]]; then
+            echo "calidad: las 4 partes pasaron"; exit 0
+          fi
+          if [[ "$R_CALIDAD" == "skipped" ]]; then
+            if [[ "$HAY_COMPONENTE" != "true" || "$HUBO_CAMBIO" == "false" ]]; then
+              echo "::notice::calidad omitida por un motivo legitimo (componente=$HAY_COMPONENTE, cambio=$HUBO_CAMBIO)"
+              exit 0
+            fi
+            echo "::error::calidad se omitio sin motivo valido"; exit 1
+          fi
+          echo "::error::calidad bloqueada: alguna parte termino en $R_CALIDAD"
+          exit 1
 
   # ---------------------------------------------------------------------------
   # Fase 2 — seguridad-estatica: reusable OSS (todos los modos).

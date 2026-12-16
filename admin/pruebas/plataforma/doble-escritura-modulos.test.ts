@@ -76,6 +76,11 @@ const asignar = (tenantId: string, numero = NUM) => correr(asignarNumero, { tena
 beforeEach(async () => {
   for (const t of [MIGRADA, SIN_LISTA, CADENA, CERRADA, NULA, ALTA, 'ensayo']) await db.recursiveDelete(db.doc(`tenants/${t}`));
   for (const n of [NUM, NUM_S, NUM_C, NUM_P]) await db.doc(`rutasWhatsApp/${n}`).delete();
+  // Los alias que usa esta suite pueden estar tomados por rutas que otra suite dejó en el emulador
+  // (despacho-sesion.test.ts deja `cliente18` en …0712). Con `calidad` en 4 partes el orden de las
+  // suites cambia y el script respondía «El alias cliente18 ya lo usa…» (CI del PR #1342, 16/12/2026).
+  const aliasDeLaSuite = ['cliente18', 'cliente19', 'cliente20', 'cliente21'];
+  for (const d of (await db.collection('rutasWhatsApp').where('aliasSecreto', 'in', aliasDeLaSuite).get()).docs) await d.ref.delete();
   await db.doc(`tenants/${MIGRADA}`).set({ nombre: 'M', estado: 'activo', vertical: 'agendamiento', flujos: ['agendamiento'], modulos: ['productos', 'campanas', 'cobros', 'agenda'] });
   await db.doc(`tenants/${SIN_LISTA}`).set({ nombre: 'S', estado: 'activo', vertical: 'agendamiento', flujos: ['agendamiento'] });
   // «venta» sin inventario a propósito (como un comercio con un módulo cerrado a mano).
