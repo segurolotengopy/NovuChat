@@ -86,13 +86,14 @@ const intentar = async (f) => { try { return await f(); } catch { return undefin
 export async function leerHechos(db, tenant, { leerFlujo = null } = {}) {
   const t = db.doc(`tenants/${tenant}`);
   const doc = (ruta, campos) => intentar(async () => (await db.getAll(db.doc(ruta), { fieldMask: campos }))[0]);
-  const [ficha, crm, enlace, negocio, venta, agenda] = await Promise.all([
+  const [ficha, crm, enlace, negocio, venta, agenda, pedidos] = await Promise.all([
     doc(`tenants/${tenant}`, ['modulos', 'guardarMedios', 'personaPuedeEscribir', 'personaPuedeEnviarMedios', 'consolaConversaciones']),
     doc(`tenants/${tenant}/config/crm`, ['activo']),
     doc(`tenants/${tenant}/enlaces/minicrm`, ['enlaceHoja']),
     doc(`tenants/${tenant}/config/negocio`, ['direccion', 'direccionMaps', 'ubicacionTienda', 'mapaTienda']),
     doc(`tenants/${tenant}/config/venta`, ['mediaIdQr']),
     doc(`tenants/${tenant}/config/agendamiento`, ['mediaIdQr']),
+    doc(`tenants/${tenant}/config/pedidos`, ['catalogoExterno']),
   ]);
   const cuenta = (armar) => intentar(async () => (await armar().count().get()).data().count);
   const [productos, admins] = await Promise.all([
@@ -129,7 +130,8 @@ export async function leerHechos(db, tenant, { leerFlujo = null } = {}) {
     crm: { activo: crm?.exists ? crm.get('activo') : undefined, enlaceValido: enlace === undefined ? undefined : enlace.exists && esEnlaceDeHoja(enlace.get('enlaceHoja')) },
     negocio: { direccionConMapa },
     cobros: { qrRegistrado: qr },
-    catalogo: { cantidad: productos },
+    // Catálogo externo: solo el booleano `catalogoExterno.activo`; nada más del documento.
+    catalogo: { cantidad: productos, externoActivo: pedidos === undefined ? undefined : pedidos.exists && pedidos.get('catalogoExterno')?.activo === true },
     miembros: { admins },
     flujo,
     flujoAjeno,

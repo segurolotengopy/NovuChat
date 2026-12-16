@@ -47,20 +47,32 @@
         "config",
         "flujo-vivo"
       ],
-      "comoSeComprueba": "Con el módulo Productos encendido, el comercio tiene al menos un producto cargado y su flujo vivo lo ofrece (nodo del catálogo).",
+      "comoSeComprueba": "Con el módulo Productos encendido: el comercio tiene al menos un producto cargado, o su catálogo externo está encendido (config/pedidos.catalogoExterno.activo en true; solo ese booleano), y su flujo vivo lo ofrece (nodo del catálogo).",
       "comprobaciones": [
         {
-          "tipo": "hecho-minimo",
-          "ruta": "catalogo.cantidad",
-          "minimo": 1,
-          "fuente": "config"
+          "tipo": "alguno",
+          "fuente": "config",
+          "opciones": [
+            {
+              "tipo": "hecho-minimo",
+              "ruta": "catalogo.cantidad",
+              "minimo": 1,
+              "fuente": "config"
+            },
+            {
+              "tipo": "hecho-verdadero",
+              "ruta": "catalogo.externoActivo",
+              "fuente": "config"
+            }
+          ]
         },
         {
           "tipo": "flujo-nodo",
           "alternativas": [
             "^Catálogo por código$",
             "^Enlace del catálogo$",
-            "^Traer catálogo$"
+            "^Traer catálogo$",
+          "^Carrito del catálogo$"
           ],
           "fuente": "flujo-vivo"
         }

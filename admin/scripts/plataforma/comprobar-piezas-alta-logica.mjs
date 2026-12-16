@@ -16,7 +16,7 @@
  */
 
 export const ESTADOS = Object.freeze(['ok', 'falta', 'no-aplica', 'sin-comprobar']);
-const TIPOS = ['hecho-verdadero', 'hecho-igual', 'hecho-minimo', 'flujo-nodo'];
+const TIPOS = ['hecho-verdadero', 'hecho-igual', 'hecho-minimo', 'flujo-nodo', 'alguno'];
 const FUENTES = ['tenant', 'config', 'planilla', 'flujo-vivo', 'registro-modulos'];
 
 /** Valida la forma del archivo de piezas. Devuelve la lista de problemas (vacía = válido). */
@@ -40,7 +40,10 @@ export function validarPiezas(datos, { idsModulos = null } = {}) {
     for (const c of pieza.comprobaciones) {
       if (!TIPOS.includes(c?.tipo)) { p.push(`${id}: tipo de comprobación desconocido`); continue; }
       if (!FUENTES.includes(c.fuente)) p.push(`${id}: comprobación con fuente inválida`);
-      if (c.tipo === 'flujo-nodo') {
+      if (c.tipo === 'alguno') {
+        if (!Array.isArray(c.opciones) || c.opciones.length < 2) p.push(`${id}: «alguno» necesita al menos dos opciones`);
+        else p.push(...validarPiezas({ piezas: [{ ...pieza, id: `${id}/alguno`, comprobaciones: c.opciones }] }, { idsModulos }).filter((x) => !x.includes('id repetido')));
+      } else if (c.tipo === 'flujo-nodo') {
         if (!Array.isArray(c.alternativas) || c.alternativas.length === 0) p.push(`${id}: flujo-nodo sin alternativas`);
         else for (const r of c.alternativas) { try { new RegExp(r); } catch { p.push(`${id}: expresión inválida`); } }
       } else if (typeof c.ruta !== 'string' || !/^[a-zA-Z]+\.[a-zA-Z]+$/.test(c.ruta)) p.push(`${id}: ruta de hecho inválida`);
@@ -73,6 +76,10 @@ export function aplica(pieza, hechos) {
 
 /** Una comprobación: `true`, `false` o `undefined` (la fuente no se pudo leer). */
 export function comprobar(c, hechos) {
+  if (c.tipo === 'alguno') {
+    const rs = c.opciones.map((o) => comprobar(o, hechos));
+    return rs.some((r) => r === true) ? true : rs.some((r) => r === undefined) ? undefined : false;
+  }
   if (c.tipo === 'flujo-nodo') {
     const nodos = hechos?.flujo;
     if (!Array.isArray(nodos)) return undefined;
@@ -98,7 +105,7 @@ export function evaluarComercio(datos, hechos) {
     const rs = p.comprobaciones.map((c) => ({ c, r: comprobar(c, hechos) }));
     const falla = rs.filter((x) => x.r === false);
     const sin = rs.filter((x) => x.r === undefined);
-    const nombre = (c) => (c.tipo === 'flujo-nodo' ? `flujo vivo: nodo ${c.alternativas.join(' | ')}` : `${c.ruta}${c.tipo === 'hecho-minimo' ? ` >= ${c.minimo}` : ''}${c.tipo === 'hecho-igual' ? ` = ${c.valor}` : ''}`);
+    const nombre = (c) => (c.tipo === 'alguno' ? c.opciones.map(nombre).join(' o ') : c.tipo === 'flujo-nodo' ? `flujo vivo: nodo ${c.alternativas.join(' | ')}` : `${c.ruta}${c.tipo === 'hecho-minimo' ? ` >= ${c.minimo}` : ''}${c.tipo === 'hecho-igual' ? ` = ${c.valor}` : ''}`);
     // Una falla confirmada manda sobre lo que no se pudo leer: la pieza falta igual.
     if (falla.length) piezas.push({ id: p.id, nombre: p.nombre, estado: 'falta', detalle: falla.map((x) => `falta (${x.c.fuente}): ${nombre(x.c)}`) });
     else if (sin.length) piezas.push({ id: p.id, nombre: p.nombre, estado: 'sin-comprobar', detalle: sin.map((x) => `sin leer (${x.c.fuente}): ${nombre(x.c)}`) });

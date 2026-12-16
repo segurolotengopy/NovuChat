@@ -28,7 +28,7 @@ const demoB = () => ({
   crm: { activo: true, enlaceValido: true },
   negocio: { direccionConMapa: true },
   cobros: { qrRegistrado: true },
-  catalogo: { cantidad: 12 },
+  catalogo: { cantidad: 12, externoActivo: false },
   miembros: { admins: 1 },
   flujo: ['Buscar teléfono en planilla', 'Catálogo por código', 'Responder con botón', 'Avisar al dueño', 'Guardar medio', 'Otro nodo'],
 });
@@ -71,7 +71,7 @@ describe('P2 · el Demo B simulado completo pasa', () => {
 describe('P3 · prueba negada: quitar cada pieza falla y la nombra', () => {
   const quitar: Record<string, (h: ReturnType<typeof demoB>) => void> = {
     'minicrm': (h) => { h.crm.enlaceValido = false; },
-    'catalogo': (h) => { h.catalogo.cantidad = 0; },
+    'catalogo': (h) => { h.catalogo.cantidad = 0; h.catalogo.externoActivo = false; },
     'listas-y-botones': (h) => { h.flujo = h.flujo.filter((n) => n !== 'Responder con botón'); },
     'qr': (h) => { h.cobros.qrRegistrado = false; },
     'direccion-con-mapa': (h) => { h.negocio.direccionConMapa = false; },
@@ -107,6 +107,32 @@ describe('P3 · prueba negada: quitar cada pieza falla y la nombra', () => {
   it('un comercio inexistente falla en todas', () => {
     const h = { ...demoB(), tenant: { existe: false } };
     expect(L.evaluarComercio(DATOS, h).resumen.falta).toBe(9);
+  });
+});
+
+describe('P3a · catálogo externo', () => {
+  it('con el externo encendido y la colección vacía, el catálogo es ok', () => {
+    const h = demoB(); h.catalogo.cantidad = 0; h.catalogo.externoActivo = true;
+    expect(estados(h)['catalogo']).toBe('ok');
+  });
+  it('NEGANDO: externo apagado y catálogo vacío es «falta»; y no se lee si no se pudo leer', () => {
+    const h = demoB(); h.catalogo.cantidad = 0; h.catalogo.externoActivo = false;
+    expect(estados(h)['catalogo']).toBe('falta');
+    expect(L.formatear('x', L.evaluarComercio(DATOS, h))).toContain('catalogo.externoActivo');
+    (h.catalogo as { externoActivo?: boolean }).externoActivo = undefined;
+    expect(estados(h)['catalogo']).toBe('sin-comprobar');
+  });
+  it('flujos modulares: el webhook «Carrito del catálogo» (catálogo conectado a WhatsApp) cuenta; sin ningún nodo del catálogo, falta', () => {
+    const base = ['Buscar teléfono en planilla', 'Responder con botón', 'Avisar al dueño', 'Guardar medio'];
+    expect(estados({ ...demoB(), flujo: [...base, 'Carrito del catálogo'] })['catalogo']).toBe('ok');
+    expect(estados({ ...demoB(), flujo: base })['catalogo']).toBe('falta');
+  });
+  it('el lector toma solo el booleano activo de config/pedidos', async () => {
+    const T = 'tenants/mi-comercio';
+    const mk = (pedidos?: Record<string, unknown>) => baseEnMemoria({ [T]: { modulos: [] }, ...(pedidos ? { [`${T}/config/pedidos`]: pedidos } : {}) }, {});
+    expect((await S.leerHechos(mk({ catalogoExterno: { activo: true, monedas: ['BOB'] } }), 'mi-comercio')).catalogo.externoActivo).toBe(true);
+    expect((await S.leerHechos(mk({ catalogoExterno: { activo: false } }), 'mi-comercio')).catalogo.externoActivo).toBe(false);
+    expect((await S.leerHechos(mk(), 'mi-comercio')).catalogo.externoActivo).toBe(false);
   });
 });
 
