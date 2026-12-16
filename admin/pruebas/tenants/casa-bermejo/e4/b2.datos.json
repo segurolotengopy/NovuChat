@@ -1,0 +1,17 @@
+{
+  "frases": {
+    "avisoSitioUnoTu": "Un modelo de tu mensaje{REF} no se pudo incluir porque no tiene precio o no está disponible.",
+    "avisoSitioUnoUsted": "Un modelo de su mensaje{REF} no se pudo incluir porque no tiene precio o no está disponible.",
+    "avisoSitioVariosTu": "{N} modelos de tu mensaje{REF} no se pudieron incluir porque no tienen precio o no están disponibles.",
+    "avisoSitioVariosUsted": "{N} modelos de su mensaje{REF} no se pudieron incluir porque no tienen precio o no están disponibles.",
+    "avisoSitioMasUnoTu": "Tu mensaje decía que faltaba 1 producto más que no llegó completo: dime cuáles son para sumarlos.",
+    "avisoSitioMasUnoUsted": "Su mensaje decía que faltaba 1 producto más que no llegó completo: dígame cuáles son para sumarlos.",
+    "avisoSitioMasVariosTu": "Tu mensaje decía que faltaban {N} productos más que no llegaron completos: dime cuáles son para sumarlos.",
+    "avisoSitioMasVariosUsted": "Su mensaje decía que faltaban {N} productos más que no llegaron completos: dígame cuáles son para sumarlos.",
+    "avisoSitioNotaLargaTu": "Tu nota era muy larga: quedó anotada solo hasta los primeros 500 caracteres y el resto no se guardó.",
+    "avisoSitioNotaLargaUsted": "Su nota era muy larga: quedó anotada solo hasta los primeros 500 caracteres y el resto no se guardó.",
+    "avisoSitioReferencia": " ({NOMBRES})",
+    "avisoSitioReferenciaOtras": " ({NOMBRES} y otras)",
+    "notaDelAviso": "Nota escrita por el cliente (no es un estado de pago): {NOTA}"
+  }
+}
