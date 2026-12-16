@@ -106,10 +106,19 @@ export function sinFicha(staticData: Cualquiera, tel: string, recoger?: unknown[
 /** Cuántas entradas del teléfono quedan (mismo criterio exacto que el borrado; no es una búsqueda de subcadena). */
 export const quedan = (staticData: Cualquiera, tel: string): number => sinFicha(staticData, tel).total;
 
+/**
+ * La única excepción al WhatsApp Trigger (Andres, botón del 15/12/2026): el chat de captación de NovuChat (tenant `novuchat`) recibe por
+ * un trigger con la credencial de SU app, no de AAB1-WA-Prod (la prohibición 7 es sobre AAB1). Vale solo para ese tenant y solo si TODO
+ * trigger del flujo lleva esa credencial; una llamada a `/subscriptions` o `subscribed_apps` sigue prohibida siempre.
+ */
+export const TRIGGER_PROPIO = { tenant: 'novuchat', credencial: 'WhatsApp Trigger NovuChat' } as const;
+
 /** Prohibiciones 5 y 7 de CLAUDE.md: nunca un WhatsApp Trigger ni una llamada a `/subscriptions` / `subscribed_apps` en el flujo que se reescribe. */
-export function nodosProhibidos(nodes: unknown): boolean {
+export function nodosProhibidos(nodes: unknown, tenant?: string): boolean {
   if (!Array.isArray(nodes)) return true;
-  return nodes.some((n: Cualquiera) => n?.type === 'n8n-nodes-base.whatsAppTrigger' || /\/subscriptions|subscribed_apps/i.test(JSON.stringify(n ?? {})));
+  const triggerPermitido = (n: Cualquiera): boolean => tenant === TRIGGER_PROPIO.tenant
+    && Object.keys(n?.credentials ?? {}).length === 1 && n?.credentials?.whatsAppTriggerApi?.name === TRIGGER_PROPIO.credencial;
+  return nodes.some((n: Cualquiera) => (n?.type === 'n8n-nodes-base.whatsAppTrigger' && !triggerPermitido(n)) || /\/subscriptions|subscribed_apps/i.test(JSON.stringify(n ?? {})));
 }
 
 export const huellaN8n = (f: Cualquiera): string => JSON.stringify([f.staticData, f.nodes, f.connections, f.settings, f.active]);
@@ -289,7 +298,7 @@ export async function leerTodo(cfg: CfgNucleo, db: Db, n8n: N8nNucleo | null): P
     const recogidas: unknown[] = [];
     const r = sinFicha(vivo.staticData, cfg.tel, recogidas);
     // `entradas`: solo lo que es de ESE teléfono (lo que se borraría), canonizado. Es lo que ata la confirmación a la verificación (el tráfico de otros no la rompe).
-    n = { vivo, r, huella: huellaN8n(vivo), recogidas, entradas: canon({ recogidas, restos: r.restos }), prohibido: nodosProhibidos(vivo.nodes) };
+    n = { vivo, r, huella: huellaN8n(vivo), recogidas, entradas: canon({ recogidas, restos: r.restos }), prohibido: nodosProhibidos(vivo.nodes, cfg.tenant) };
   }
   return { e, s, n };
 }

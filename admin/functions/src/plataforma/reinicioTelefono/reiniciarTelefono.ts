@@ -121,7 +121,7 @@ async function resolverN8n(cfg: Configuracion, tenantId: string): Promise<typeof
       })).status,
     };
     const vivo = await n8n.leer();
-    if (nodosProhibidos(vivo['nodes'])) return SIN_N8N;
+    if (nodosProhibidos(vivo['nodes'], tenantId)) return SIN_N8N;
     return { n8n, workflow: id };
   } catch (e) {
     logger.warn('reiniciarTelefono: n8n omitido', { tenant: tenantId, causa: (e as { code?: unknown } | null)?.code ?? 'desconocida' });
