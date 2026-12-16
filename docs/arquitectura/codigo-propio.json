@@ -6,7 +6,7 @@
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"
   },
   "casa-bermejo": {
-    "lineasMax": 3501,
+    "lineasMax": 3496,
     "declaracion": "NO USA LA NUEVA ARQUITECTURA",
     "motivo": "excepción existente al 29/11/2026; a migrar a piezas comunes; incluye el PR 1172 de la batería del 29/11, autorizado por botón y ya fusionado (3.572 líneas en main al 29/11; 3.501 tras la etapa E2 de su migración, 15/12/2026)",
     "autorizadoPor": "SIN botón explícito de Andres; excepción de hecho detectada el 2026-11-29; no ampliar; a migrar"

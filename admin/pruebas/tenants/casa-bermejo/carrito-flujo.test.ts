@@ -156,16 +156,19 @@ describe('del pedido al QR', () => {
     expect(fichas(m)[ANA].carrito).toEqual([{ id: BIL, cantidad: 2, detalle: '' }]);
     expect(fichas(m)[ANA].qrCarrito[0].cantidad).toBe(2);
   });
-  it('NEGADO: si vacía el pedido con un QR abierto, se cierra el cobro y se le dice que el QR anterior quedó anulado (sin QR nuevo)', () => {
+  // Cambió por el segundo botón de Andres del 15/12/2026 («Usar reglas simples»): con el QR abierto, anular el pedido entero lo ve SIEMPRE una persona; antes el código cerraba el cobro solo.
+  it('NEGADO: si pide vaciar el pedido con un QR abierto, pasa con una persona: el cobro NO se cierra, el pedido y el QR quedan intactos y no sale otro QR', () => {
     const m = crear({ entregaPrevia: ENTREGA, modeloDice: (ll) => pide(/vacío|quita todo/.test(ultimo(ll)) ? [] : [{ id: BIL, cantidad: 1 }], {}) });
     hablar(m, ANA, mTexto('una billetera'));
     hablar(m, ANA, mTexto('quiero pagar'));
     m.dobles['Traer configuración'] = () => panelConQr(450);
     const t = hablar(m, ANA, mTexto('quita todo, mejor no'));
-    expect(t.llamadas.ingesta.find((x) => x['evento'] === 'cobro_cancelado')).toBeTruthy();
+    expect(t.llamadas.ingesta.find((x) => x['evento'] === 'cobro_cancelado')).toBeUndefined();
     expect(t.mensajes.every((x) => x.tipo !== 'image')).toBe(true);
-    expect(textos(t).join(' ')).toMatch(/QR anterior quedó anulado/);
-    expect(fichas(m)[ANA].qrHastaMs).toBe(0);
+    expect(t.avisos).toHaveLength(1);
+    expect(textos(t).join(' ')).not.toMatch(/anulado/);
+    expect(fichas(m)[ANA].qrHastaMs).toBeGreaterThan(0);
+    expect(fichas(m)[ANA].carrito).toHaveLength(1);
   });
   it('NEGADO: si el servidor no pudo cerrar el cobro, NO se emite otro QR: se pasa con recepción con el botón y sin decir que se avisó', () => {
     const m = crear({ entregaPrevia: ENTREGA, cancelar: 'cae', modeloDice: (ll) => pide([{ id: BIL, cantidad: /mejor dos/.test(ultimo(ll)) ? 2 : 1 }], {}) });

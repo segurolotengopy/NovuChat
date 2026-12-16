@@ -1,7 +1,8 @@
 /**
  * LA VENTANA DE 2 H SOLO LA ABREN EL PEDIDO DE UNA PERSONA Y LOS ERRORES REALES (hallazgo I2 de la revisión formal del PR #1142; decisión de Andres, 28/11/2026: «Sigue vendiendo»).
- * Medio de pago no cargado, factura, descuento y pedido corporativo AVISAN a recepción igual que antes (el mismo aviso y el botón, el mismo número de mensajes), pero NO abren la ventana:
+ * Medio de pago no cargado, factura y descuento AVISAN a recepción igual que antes (el mismo aviso y el botón, el mismo número de mensajes), pero NO abren la ventana:
  * si después el cliente escribe «una billetera», el asistente lo atiende normal. «Quiero hablar con una persona» y los errores reales (catálogo o modelo caído) sí la abren. Se prueba NEGANDO.
+ * El pedido CORPORATIVO salió de esta lista por el botón de Andres del 15/12/2026 (B13 de la auditoría de venta, «deja de vender 2 horas»): ahora abre la ventana como las demás derivaciones.
  */
 import { describe, expect, it } from 'vitest';
 import type { J } from '../../lib/flujo';
@@ -21,10 +22,9 @@ const MOTIVOS: Array<[string, string]> = [
   ['pregunta por un medio de pago no cargado', '¿aceptan tarjeta?'],
   ['pide factura', 'necesito factura por favor'],
   ['pide descuento', '¿me hacen descuento?'],
-  ['pedido corporativo', 'quiero un regalo corporativo'],
 ];
 
-describe('I2: factura, descuento, corporativo y medio de pago avisan pero NO abren la ventana', () => {
+describe('I2: factura, descuento y medio de pago avisan pero NO abren la ventana', () => {
   for (const [nombre, frase] of MOTIVOS) {
     it(`NEGADO: ${nombre} («${frase}») → aviso con botón, sin ventana; después «una billetera» se atiende normal`, () => {
       const m = mundo();
@@ -45,6 +45,14 @@ describe('I2: factura, descuento, corporativo y medio de pago avisan pero NO abr
     const m = mundo();
     const t1 = hablar(m, ANA, mTexto('quiero hablar con una persona'));
     expect(t1.avisos.length).toBe(1);
+    expect(ficha(m).derivadoMs ?? 0).toBeGreaterThan(0);
+    expect(textos(hablar(m, ANA, mTexto('una billetera'))).join(' ')).toBe(F);
+  });
+  it('B13 (botón de Andres, 15/12/2026): el pedido corporativo avisa con botón y SÍ abre la ventana; dentro de ella «una billetera» sigue callado', () => {
+    const m = mundo();
+    const t1 = hablar(m, ANA, mTexto('quiero un regalo corporativo'));
+    expect(t1.avisos.length).toBe(1);
+    expect(JSON.stringify(t1.mensajes.map((x) => x.payload))).toContain('cta_url');
     expect(ficha(m).derivadoMs ?? 0).toBeGreaterThan(0);
     expect(textos(hablar(m, ANA, mTexto('una billetera'))).join(' ')).toBe(F);
   });
