@@ -6,7 +6,7 @@ script). PR-A del bloque «Consola honesta»: **inerte**, no cambia ninguna pant
 ## Diseño
 
 1. **Fuente única** `admin/functions/src/central/campos-del-asistente.ts` (puro, sin
-   `import`): `IDS_VARIANTES` (siete), `IDS_CAMPOS`, `CAMPOS_POR_VARIANTE` (lo que cada
+   `import`): `IDS_VARIANTES` (ocho), `IDS_CAMPOS`, `CAMPOS_POR_VARIANTE` (lo que cada
    variante USA), `CAMPOS_SIN_EFECTO` (derivado: lo que ninguna usa), `variantesDeFicha`,
    `camposVisibles`, `validarListaVariantes`.
 2. **Un dato por comercio**, `tenants/{id}.variantesAsistente: string[]`, escrito por un
@@ -41,6 +41,19 @@ script). PR-A del bloque «Consola honesta»: **inerte**, no cambia ninguna pant
 
 Sin otras diferencias: `catalogo` de venta-digital sí se lee, en `Flujos/src/modulos/pedidos/pedido-de-venta.js:16-17`
 (`pedVendibles`), llamado desde `decidir-turno.js:33`.
+
+## Guion propio (16/12/2026)
+
+`venta-con-agente-guion-propio` es `venta-con-agente` menos `tratamiento`, `estiloEmojis` e `instruccionesExtra`
+(`CAMPOS_DEL_GUION`). Vale para un armado cuyo `instruccionesExtra` de «Config base»
+fija el trato o los emojis.
+Prueba real del 16/12/2026: con «usted» y «ninguno» guardados desde la consola, el asistente siguió con «tú» y emojis,
+porque el guion lo dice por dentro. Y `core/venta/config-del-negocio.js` pone `deLaConsola` encima de la base: unas
+Indicaciones escritas en la consola reemplazan el guion entero. La prueba de flujos falla si el armado de referencia
+de una variante fija la voz en su guion y la variante ofrece esos campos.
+
+Pendiente, sin cambiar aquí: reservas-con-agente y agenda-minima también traen indicaciones en «Config base» (sin fijar
+la voz), y unas Indicaciones escritas en la consola las reemplazan igual.
 
 ## Excepciones y conducta (no detectables por huella)
 
