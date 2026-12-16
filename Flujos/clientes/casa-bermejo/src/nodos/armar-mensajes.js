@@ -121,7 +121,7 @@ const pideHA = c.plan.tipo !== 'ubicacion_tienda' && c.plan.horario === true;
 const uAntes = [(pideUA || pideHA) && bmTi.tieneDato(uTienda, pideUA, pideHA) ? bmTi.respuesta(uTienda, pideUA, pideHA, true) : '', typeof c.plan.datoTexto === 'string' ? c.plan.datoTexto.slice(0, 900) : ''].filter((x) => x !== '').join('\n\n');   // B9, B15 y B20 (15/12/2026): el dato del comercio (envíos, confianza) o lo que el código sabe del pedido va antepuesto en el MISMO mensaje
 const antepone = (cuerpo) => (uAntes !== '' ? uAntes + '\n\n' + cuerpo : cuerpo);
 // La NOTA del cliente (una por pedido, hasta 500 caracteres): va UNA sola vez, debajo del resumen y rotulada. Las piezas y el total tienen prioridad: la nota ocupa lo que sobra del cuerpo (1.024 en un mensaje con botones) y, si no cabe entera, termina en «…» (nunca oculta una pieza).
-const notaDe = (d) => (typeof d.nota === 'string' && d.nota !== '' ? 'Nota del cliente: ' + (bmNotaMostrable(d.nota) ? d.nota : (usted ? '(queda anotada con su pedido)' : '(queda anotada con tu pedido)')) : '');
+const notaDe = (d) => (typeof d.nota === 'string' && d.nota !== '' ? 'Nota del cliente: ' + (bmNs.notaMostrable(d.nota) ? d.nota : (usted ? '(queda anotada con su pedido)' : '(queda anotada con tu pedido)')) : '');
 // Decisión de Andres (27/11/2026, D-1): si la nota no cabe, se recorta y termina en el aviso literal; el resumen que acompaña al QR (4.096) la lleva ENTERA. Con menos espacio que el aviso más unas pocas letras, no se muestra (las piezas, el total y el botón van primero).
 const AVISO_NOTA = '… (completa en el resumen del pago)';
 // DECISIÓN DE ANDRES (27/11/2026, «Oculta al cliente, clara a la tienda»): una nota con palabras de pago («pago acreditado», «el anticipo ya está pagado») NO se repite al cliente en NINGÚN mensaje (ni en el de «Confirmar pedido» ni junto al QR): ve «queda anotada con su/tu pedido» en el trato del comercio;
@@ -412,7 +412,7 @@ if (puerta.ruta === 'sigue') {
       imagen.evento = 'qr_enviado'; imagen.reglaCobro = 2; imagen.referencia = String(d.pedidoId); imagen.monto = d.monto;
       // Para que el servidor cree el pedido `wa_<referencia>`: el catálogo es externo (NovuTienda) y el servidor no puede recalcularlo, así que viajan el precio y el nombre del CATÁLOGO, calculados aquí.
       // Líneas con la forma CERRADA del catálogo externo (`bmLineasPedido`): id, nombre, cantidad, precio y moneda salen del carrito del código, nunca del modelo.
-      { const ls = bmLineasPedido(d.lineas, from); if (ls) { imagen.lineas = ls; { const nt = bmNotaParaServidor(d.nota, 'qr_enviado', ls); if (nt !== '') imagen.nota = nt; } imagen.entrega = pqrEntrega({ entrega: d.entrega.modo, direccion: bmDireccionPedido(d.entrega, ceMercadoDePrefijo(from) || 'BO') }); { const ct = pcContacto(bmEntregaDeFicha(d.entrega).nombre, bmEntregaDeFicha(d.entrega).celular); if (ct) imagen.entrega.contacto = ct; } } }
+      { const ls = bmLineasPedido(d.lineas, from); if (ls) { imagen.lineas = ls; { const nt = bmNs.notaParaServidor(d.nota, 'qr_enviado', ls); if (nt !== '') imagen.nota = nt; } imagen.entrega = pqrEntrega({ entrega: d.entrega.modo, direccion: bmDireccionPedido(d.entrega, ceMercadoDePrefijo(from) || 'BO') }); { const ct = pcContacto(bmEntregaDeFicha(d.entrega).nombre, bmEntregaDeFicha(d.entrega).celular); if (ct) imagen.entrega.contacto = ct; } } }
       // K2: el pedido del checkout web que este QR reemplaza (solo un `cat_…` con su forma); la ficha lo suelta una vez emitido el QR.
       if (/^cat_[A-Za-z0-9_-]{1,56}$/.test(String(d.reemplaza || '')) && imagen.lineas) imagen.reemplaza = String(d.reemplaza);
       // F1: hay un pedido confirmado ANTERIOR que sigue abierto: el servidor (S1) no lo marca «reemplazado». Solo viaja con `true`.
@@ -450,7 +450,7 @@ if (puerta.ruta === 'sigue') {
     } else msgs = [conRecepcion(conSaludo(cabeza + bmTextoDerivacion(d.mercado === 'AR' ? 'pedido_ar' : 'pedido_sin_cobro', salio)))];
     if (ls !== null) {
       msgs[0].evento = 'pedido_sin_cobro'; msgs[0].referencia = String(d.pedidoId); msgs[0].lineas = ls;
-      { const nt = bmNotaParaServidor(d.nota, 'pedido_sin_cobro', ls); if (nt !== '') msgs[0].nota = nt; }
+      { const nt = bmNs.notaParaServidor(d.nota, 'pedido_sin_cobro', ls); if (nt !== '') msgs[0].nota = nt; }
       msgs[0].entrega = pqrEntrega({ entrega: d.entrega.modo, direccion: bmDireccionPedido(d.entrega, ceMercadoDePrefijo(from) || 'BO') });
       { const ct = pcContacto(bmEntregaDeFicha(d.entrega).nombre, bmEntregaDeFicha(d.entrega).celular); if (ct) msgs[0].entrega.contacto = ct; }
       nuevos.pedidos = fichaAntes.pedidos + 1; ev.pedidos = fichaAntes.pedidos;

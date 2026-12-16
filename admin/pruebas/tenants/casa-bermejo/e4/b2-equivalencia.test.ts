@@ -18,15 +18,18 @@ const COMUNES = [
   'Flujos/src/modulos/pedidos/paso-de-pedido.js', 'Flujos/src/core/texto/frase.js', 'Flujos/src/modulos/venta-digital/datos-del-comercio.js', 'Flujos/src/modulos/pedidos/pedido-con-qr-abierto.js', 'Flujos/src/modulos/pedidos/destino-unico.js',
   'Flujos/src/modulos/catalogo-web/moneda-del-carrito.js', 'Flujos/src/modulos/pedidos/envio.js', 'Flujos/src/core/conversacion/respuesta-coherente.js', 'Flujos/src/modulos/pedidos/consultas-del-cliente.js',
 ];
-const BM = 'Flujos/clientes/casa-bermejo/src/lib/bm.js';
+const BM = 'Flujos/clientes/casa-bermejo/src/lib/bm.js'; // solo al grabar el golden (las bm* ya no existen: ese modo no vuelve a servir)
+const NIEGA = 'Flujos/src/core/texto/niega-ia-normalizado.js'; // la red NIEGA_IA común (E3); el flujo la inyecta a la pieza
 const BM_VENTA = 'Flujos/clientes/casa-bermejo/src/lib/bm-venta.js';
 const NS = 'Flujos/src/modulos/catalogo-web/nota-del-sitio.js';
 const GOLDEN = new URL('./b2.golden.json', import.meta.url);
-const DATOS = new URL('./b2.datos.json', import.meta.url);
+// El fragmento b2.datos.json ya está unido en `config-base.json` (E4, integración): se leen de allí SOLO las claves de la pieza.
+const DATOS = new URL('../../../../scripts/datos/casa-bermejo/config-base.json', import.meta.url);
+const CLAVES = ['avisoSitioUnoTu', 'avisoSitioUnoUsted', 'avisoSitioVariosTu', 'avisoSitioVariosUsted', 'avisoSitioMasUnoTu', 'avisoSitioMasUnoUsted', 'avisoSitioMasVariosTu', 'avisoSitioMasVariosUsted', 'avisoSitioNotaLargaTu', 'avisoSitioNotaLargaUsted', 'avisoSitioReferencia', 'avisoSitioReferenciaOtras', 'notaDelAviso'];
 
 type Ns = Record<string, (...a: any[]) => any>;
-const frases = (JSON.parse(readFileSync(DATOS, 'utf8')) as { frases: Record<string, string> }).frases;
-const v = cargarFuenteConDatos<{ nsCrear: (d: unknown) => Ns; ctFrase: (p: string, x: Record<string, unknown>) => string; BM_NIEGA_IA: RegExp }>([...COMUNES, BM, NS], ['nsCrear', 'ctFrase', 'BM_NIEGA_IA']);
+const frases = Object.fromEntries(CLAVES.map((k) => [k, (JSON.parse(readFileSync(DATOS, 'utf8')) as { frases: Record<string, string> }).frases[k] as string]));
+const v = cargarFuenteConDatos<{ nsCrear: (d: unknown) => Ns; ctFrase: (p: string, x: Record<string, unknown>) => string; BM_NIEGA_IA: RegExp }>([...COMUNES, NIEGA, NS], ['nsCrear', 'ctFrase', 'BM_NIEGA_IA=NIEGA_IA_NORMALIZADO']);
 const frase = (c: string, x?: Record<string, unknown>): string => {
   const p = frases[c];
   if (typeof p !== 'string') throw new Error(`falta la frase ${c}`);

@@ -103,7 +103,7 @@ if (esAudio) {
 } else {
   return salir({ tipo: 'otro' });
 }
-const texto = bmSinNotaDelSitio(textoCrudo);
+const texto = bmNs.sinNotaDelSitio(textoCrudo);
 textoDelTurno = texto;
 const n = vcNorm(texto);
 // «?», «...», «👍» solos SON texto y son vagos (octava y décima ronda): siguen el camino de cualquier otro mensaje vago (la pregunta fija, el contador de la ficha con el pedido vacío); «solo puedo leer texto» queda para los stickers y los medios no legibles.
@@ -115,7 +115,7 @@ if (n === '' && (texto.trim() === '' || t.categoria !== 'conversacion' || t.sele
 // TOPE (decisión de Andres, segunda pasada 16/11/2026): solo una transcripción CORTA (hasta `BJ_VOZ_MAX` caracteres) es una baja; un audio largo sigue su camino normal.
 const BJ_VOZ_MAX = 160;
 // La baja REAL (fuera de la nota) sigue dando de baja; una frase de baja DENTRO de la nota («no me llamen, toquen el timbre») no (hallazgo H1). Misma fuente `t.texto`, sin la nota.
-if (esAudio ? (texto.length <= BJ_VOZ_MAX && bjPideBaja(texto)) : (!t.seleccionId && bjPideBaja(bmSinNotaDelSitio(t.texto)))) return salir({ tipo: 'baja', porVoz: esAudio });
+if (esAudio ? (texto.length <= BJ_VOZ_MAX && bjPideBaja(texto)) : (!t.seleccionId && bjPideBaja(bmNs.sinNotaDelSitio(t.texto)))) return salir({ tipo: 'baja', porVoz: esAudio });
 // 2c. LA CAMPAÑA de aires (PR-3, 03/12/2026): el anuncio (Ad ID) o el texto exacto de la campaña, que `kaEsLaCampana` compara con el texto CONFIGURADO (`campanaTexto`): la respuesta sale por CÓDIGO, sin modelo ni saludo largo. Sin catálogo, como siempre: recepción.
 if (!esAudio && !t.seleccionId && kaEsLaCampana(t.campana, base.campanaTexto)) return configLista && kaModelos(vendibles, base.campanaArea, base.campanaMarca).length > 0 ? salir({ tipo: 'campana' }) : sinConfig();
 // 2d. GRUPO DE WHATSAPP (Emil, 09/12/2026): «¿tienen grupo de WhatsApp?» lo contesta el CÓDIGO con el QR y el enlace (datos `grupoEnlace`, `grupoImagen`); sin enlace, camino normal.
@@ -171,14 +171,14 @@ if (Array.isArray(ficha.carrito) && ficha.carrito.length > 0 && cfEsConfirmacion
 if (cfEsToqueDeConfirmar(t.seleccionId)) return salir({ tipo: 'toque_viejo' });
 // 4d. El CATÁLOGO por código: una consulta de lista, categoría, enlace o «¿tienen X?» la contesta el código con el catálogo vivo, SIN modelo (el modelo no arma listas). Con una pregunta de la tienda en el mismo mensaje sigue el camino de siempre.
 // Un pedido CON una cláusula de lista («quiero la heladera y mándenme la lista de aires») sigue al modelo solo con el pedido y el código adjunta la lista en el MISMO mensaje (`plan.adjunto`).
-const intencion = !t.seleccionId && !pideTienda ? bmIcx.intencion(texto, vendibles, ficha, bmAgotados(cnPrimero('Traer catálogo'), vendibles)) : null;
+const intencion = !t.seleccionId && !pideTienda ? bmIcx.intencion(texto, vendibles, ficha, cxAgotados(cnPrimero('Traer catálogo'), vendibles)) : null;
 if (intencion && intencion.resto === '') return salir({ tipo: 'catalogo', vista: intencion.vista, cats: intencion.cats, faltan: intencion.faltan, agotado: typeof intencion.agotado === 'string' ? intencion.agotado : '', continuar: intencion.continuar });
 if (intencion) textoDelTurno = intencion.resto;
 // 5. La conversación libre: una sola llamada al modelo.
 // La pregunta de la tienda CON otra cosa: sin el dato, recepción (aviso + botón); con él, el modelo ve SOLO el resto y «Armar mensajes» antepone la respuesta de la tienda al texto normal del turno (el mismo mensaje).
 if (pideTienda && !bmTi.tieneDato(dTienda, pTienda.ubicacion, pTienda.horario)) return salir({ tipo: 'derivar', motivo: motivoSinDato });
 if (pideTienda) textoDelTurno = pTienda.resto;
-const qd = !t.seleccionId && bmLineasDelSitio(textoDelTurno, vendibles).length === 0 && !bmPreguntaProcedimiento(textoDelTurno) ? qdConsulta(vcNorm(textoDelTurno.replace(BM_LEYENDA_SITIO, ' ')), textoDelTurno.replace(BM_LEYENDA_SITIO, ' '), ficha.pedidos > 0 || ficha.qrCarrito.length > 0 || ficha.aliasPedidoId !== '') : ''; if (qd === 'seguimiento') return salir({ tipo: 'derivar', motivo: 'seguimiento', sinVentana: true, datoTexto: qdTextoSeguimiento(pedConNombres(ficha.qrCarrito, vendibles)) }); const qdCompra = qd !== '' && qdTraeCompra(vcNorm(textoDelTurno), (bmCz.puntuar(textoDelTurno, vendibles) || []).length > 0), qdAntes = qdCompra ? { datoTexto: qdTexto(qd, vdDato('textos')) } : {}; if (qd !== '' && !qdCompra) return qdTexto(qd, vdDato('textos')) !== '' ? salir({ tipo: 'dato', dato: qd, datoTexto: qdTexto(qd, vdDato('textos')), ubicacion: pTienda.ubicacion, horario: pTienda.horario }) : salir({ tipo: 'derivar', motivo: 'quiere_hablar', sinVentana: true });   // B9, B15 y B20 (15/12/2026, pieza común `consultas-del-cliente.js`): envíos y confianza con el TEXTO del comercio (sin modelo); «¿cómo va mi pedido?» dice lo que el código sabe y pasa con recepción. Sin el dato: recepción
+const qd = !t.seleccionId && bmNs.lineasDelSitio(textoDelTurno, vendibles).length === 0 && !bmPreguntaProcedimiento(textoDelTurno) ? qdConsulta(vcNorm(textoDelTurno.replace(NS_LEYENDA_SITIO, ' ')), textoDelTurno.replace(NS_LEYENDA_SITIO, ' '), ficha.pedidos > 0 || ficha.qrCarrito.length > 0 || ficha.aliasPedidoId !== '') : ''; if (qd === 'seguimiento') return salir({ tipo: 'derivar', motivo: 'seguimiento', sinVentana: true, datoTexto: qdTextoSeguimiento(pedConNombres(ficha.qrCarrito, vendibles)) }); const qdCompra = qd !== '' && qdTraeCompra(vcNorm(textoDelTurno), (bmCz.puntuar(textoDelTurno, vendibles) || []).length > 0), qdAntes = qdCompra ? { datoTexto: qdTexto(qd, vdDato('textos')) } : {}; if (qd !== '' && !qdCompra) return qdTexto(qd, vdDato('textos')) !== '' ? salir({ tipo: 'dato', dato: qd, datoTexto: qdTexto(qd, vdDato('textos')), ubicacion: pTienda.ubicacion, horario: pTienda.horario }) : salir({ tipo: 'derivar', motivo: 'quiere_hablar', sinVentana: true });   // B9, B15 y B20 (15/12/2026, pieza común `consultas-del-cliente.js`): envíos y confianza con el TEXTO del comercio (sin modelo); «¿cómo va mi pedido?» dice lo que el código sabe y pasa con recepción. Sin el dato: recepción
 const contexto = { cfg: cfg, base: base, plan: { textoCliente: textoDelTurno }, ficha: ficha, vendibles: vendibles, modos: bmModos(base), ahora: ahora, mercado: (ceMercadoDePrefijo(from) || 'BO'), respCatalogo: tiendaResp };
 // `textoNota`: el texto CRUDO del mensaje (la entrada común borra «<>&»): solo para leer la línea «Nota:» del mensaje pegado, que se limpia después con `bmLimpiarNota`. Nunca va al modelo.
 // Es el ÚNICO camino por el que la nota llega a «Armar mensajes» (el texto del turno, `plan.textoCliente`, va SIN ella); en una nota de voz es su transcripción cruda.

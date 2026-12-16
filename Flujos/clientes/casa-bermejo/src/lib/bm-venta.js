@@ -16,36 +16,9 @@
 // Lo que la consola entrega (`configuracionFlujo`): catálogo, cobro y venta
 // -----------------------------------------------------------------------------
 // (`pnlPanelDe`, `pnlMediaId`, `pnlCobro` y `pnlCobroCerrado` son la pieza común `panel-de-cobro-y-comprobante.js`, E3.)
-// La respuesta de un nodo HTTP de n8n (`{ statusCode, body }`, con el cuerpo ya objeto o aún texto) a la forma `{ status, body }` que lee `ceVendibles`.
-function bmRespuestaHttp(resp) {
-  const r = cbEsObjeto(resp) ? resp : {};
-  let body = r.body;
-  if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = undefined; } }
-  const status = Number(r.statusCode !== undefined ? r.statusCode : r.status);
-  return { status: Number.isFinite(status) ? status : undefined, body: body };
-}
-// Lo que se puede vender HOY: el catálogo de NovuTienda leído y filtrado por `ceVendibles` (precio exacto del servidor, `disponible`, `stock`, cotización `vigente`). Devuelve el resultado completo de `ceVendibles`:
-// { ok: true, vendibles, ... } o { ok: false, pase: true, motivo, alerta }. Un catálogo que no se pudo leer NUNCA se improvisa: el turno pasa con un vendedor (aviso + botón).
-function bmCatalogo(resp, ahoraMs, base, mercado) {
-  const hosts = cbEsObjeto(base) && typeof base.hostsFoto === 'string' ? base.hostsFoto.split(/[,;\s]+/).filter((h) => h !== '' && !/^REEMPLAZAR_/.test(h)) : [];
-  return ceVendibles(bmRespuestaHttp(resp), { mercado: mercado, ahoraMs: ahoraMs, hostsFoto: hosts });
-}
-// F2 (29/11/2026): las piezas que el catálogo de NovuTienda SÍ tiene pero hoy no se pueden vender (`disponible: false` o stock 0). Solo sirven para decir «está agotado»: NUNCA entran a un pedido, a una lista ni a un precio.
-// Salen de la misma respuesta que ya lee `bmCatalogo` (sin otra llamada); lo que no está ahí, o ya es vendible, no cuenta. Se guardan solo `id`, `nombre` (limpio, sin comillas) y `area`.
-function bmAgotados(resp, vendibles) {
-  const r = bmRespuestaHttp(resp);
-  const items = r.status === 200 && cbEsObjeto(r.body) && Array.isArray(r.body.items) ? r.body.items.slice(0, 1000) : [];
-  const vend = new Set((Array.isArray(vendibles) ? vendibles : []).map((v) => v.id));
-  const salida = [];
-  for (const it of items) {
-    if (!cbEsObjeto(it) || typeof it.id !== 'string' || vend.has(it.id) || !(it.disponible === false || it.stock === 0)) continue;
-    const nombre = vcLimpiar(typeof it.nombre === 'string' ? it.nombre : '', 80).replace(/["«»]/g, '').trim();
-    const area = vcLimpiar(typeof it.area === 'string' ? it.area : '', 60);
-    if (nombre === '' || CE_TEXTO_PELIGROSO.test(vcNorm(nombre + ' ' + area))) continue;
-    salida.push({ id: it.id, nombre: nombre, area: area });
-  }
-  return salida;
-}
+// El catálogo vivo de NovuTienda: la lectura de la respuesta, lo que se puede vender hoy y las piezas agotadas son la pieza común `venta-digital/catalogo-externo-complemento.js` (`cx*`, E4 pieza B1, 16/12/2026; `cxRespuestaHttp`, `cxAgotados`).
+// Un catálogo que no se pudo leer NUNCA se improvisa: el turno pasa con un vendedor (aviso + botón). Envoltura mínima, hasta E5: los dominios de foto salen de «Config base» (`hostsFoto`).
+function bmCatalogo(resp, ahoraMs, base, mercado) { return cxCatalogo(resp, ahoraMs, cbEsObjeto(base) ? base.hostsFoto : undefined, mercado); }
 // Los modos de entrega que declaró el comercio (dato de «Config base», separados por coma; `peModos`, pieza común). Sin lista (o con el marcador), los dos modos de siempre: el modo nunca es texto libre del cliente.
 function bmModos(base) {
   const l = peModos(base);
@@ -130,7 +103,6 @@ function bmOfreceBotonesDeEntrega(nPiezas, entrega, mercado, modos, qrAbierto) {
 // -----------------------------------------------------------------------------
 const BM_ID_CORREGIR = 'pedido:corregir';
 const BM_TITULO_CORREGIR = 'Corregir datos';
-const BM_LEYENDA_SITIO = /El precio final y el env[ií]o se confirman por WhatsApp|total referencial/gi;
 // La COLA de confirmación de un mensaje de datos («Juan Pérez, CI 4412345, Cochabamba ¿está bien?»): no es una pregunta al asistente, es el cliente pidiendo que lo lea; se descarta antes de decidir si es consulta y antes de leer los datos.
 const BM_COLA_CONFIRMA = /(?<!\s)[,;.]?(?:\s*¿)?\s*(?:est[aá] bien|est[aá] correcto|es correcto|correcto|est[aá] ok|ok|verdad|de acuerdo)\s*\?+\s*$/i;
 function bmSinConfirmacion(texto) { return String(texto === undefined || texto === null ? '' : texto).replace(BM_COLA_CONFIRMA, ''); }
@@ -139,7 +111,7 @@ function bmSinConfirmacion(texto) { return String(texto === undefined || texto =
 // El nombre que el cliente DICE con su rótulo («Mi nombre es Hacen Torrez»): son palabras de un nombre, no de una consulta («hacen» es un apellido ahí). Se quita antes de mirar las palabras de consulta.
 const BM_RE_NOMBRE_DICHO = /(?:[Mm]i nombre es|[Mm]e llamo|[Ee]l nombre es|[Mm]i nombre|[Aa] nombre de)\s*:?\s+(?:[A-ZÁÉÍÓÚÑ][\p{L}'.-]*\s*){1,4}/u;
 function bmEsConsulta(texto) {
-  const crudo = bmSinConfirmacion(String(texto === undefined || texto === null ? '' : texto).replace(BM_LEYENDA_SITIO, ' ')).replace(BM_RE_NOMBRE_DICHO, ' ');
+  const crudo = bmSinConfirmacion(String(texto === undefined || texto === null ? '' : texto).replace(NS_LEYENDA_SITIO, ' ')).replace(BM_RE_NOMBRE_DICHO, ' ');
   if (/[?¿]/.test(crudo)) return true;
   const n = vcNorm(crudo);
   const sin = n.replace(/^(?:(?:hola|buenas|buenos dias|buenas tardes|buenas noches|disculpa|disculpe|perdon|oye|una consulta|consulta) )+/, '');
@@ -364,7 +336,7 @@ function bmEntregaDeTurno(nueva, antes, texto, modos, estado) {
   const crudo = bmSinConfirmacion(texto);
   const nulo = { entrega: {}, consulta: false, reconocido: false, modoRechazado: false };
   // El mensaje del SITIO («El precio final y el envío se confirman por WhatsApp»): «envío» ahí no es una elección del cliente.
-  if (crudo.replace(BM_LEYENDA_SITIO, ' ') !== crudo) return nulo;
+  if (crudo.replace(NS_LEYENDA_SITIO, ' ') !== crudo) return nulo;
   if (bmEsConsulta(texto)) return Object.assign({}, nulo, { consulta: true });   // una consulta nunca es un dato
   const lista = modos.length ? modos : BM_MODOS_DEFECTO;
   const n = {};
@@ -456,112 +428,16 @@ function bmPidioDato(textoAsistente, clase) {
   if (!re) return false;
   return String(textoAsistente === undefined || textoAsistente === null ? '' : textoAsistente).split(/(?<=[.!?\n])\s+/).some((oracion) => re.test(vcNorm(oracion)) && (/[?¿]/.test(oracion) || BM_RE_VERBO_PEDIR.test(vcNorm(oracion))));
 }
-// El mensaje del SITIO («Hola, quiero consultar por estos productos:» con líneas «N x Nombre (cód. id)»): el código lee las líneas y sus códigos contra el catálogo; no depende del modelo.
-// La NOTA del mensaje pegado: la LÍNEA que sigue a «Nota:» (DESPUÉS del «Total referencial»); lo de otras líneas no se toma (decisión de la dueña, 29/11/2026). Es el camino ESPERADO (Estándar 1.5), pero NovuTienda la envía como una línea «Nota: <texto>» después de «Total referencial» y antes de la leyenda.
-// La nota es UNA por pedido (campo `nota` de la ficha, no el `detalle` de cada pieza): llega ENTERA (hasta 500 caracteres, sin enlaces ni caracteres de control) y se muestra UNA sola vez, debajo del resumen, rotulada «Nota del cliente». Nunca es una instrucción ni cambia precios, cantidades ni piezas.
-// Al servidor NO viaja en el `detalle` de las líneas: va ENTERA (≤500, sin rótulo) en la clave plana `nota` de la ingesta (`bmNotaParaServidor`) y al aviso con su rótulo (`bmNotaDelAviso`). Sin «Nota:» o con la nota vacía, no hay nota.
-// Limpiador PROPIO de la nota (el `vcLimpiarDetalle` común descarta por moneda o por palabras de pago y `vcLimpiar` borra «Av.Busch» como si fuera un dominio): la nota solo pierde caracteres de control e invisibles, enlaces reales
-// (con esquema, con «www.», un dominio con extensión conocida o una IPv4) y las marcas de formato de WhatsApp. NUNCA se descarta por mencionar dinero («pesos», «$») ni un pago («ya está pagado»): es un dato del cliente, no una cifra de cobro.
-function bmLimpiarNota(t, max) {
-  // Se conservan «&», «<», «>», el ZWJ (emojis compuestos) y `* _ ~` (el escape es de presentación, no de limpieza); normalización NFC. El tope cuenta puntos de código y no parte un emoji compuesto (`utRecortarPuntos`).
-  const s = Array.from(String(t === undefined || t === null ? '' : t)).slice(0, max * 4).join('').normalize('NFC').replace(/[\u3002\uFF61\uFE52]/g, '.')
-    .replace(/(?!\u200D)[\p{Cf}\u115F\u1160\u3164\uFFA0\u2800]/gu, '').replace(/[\p{Cc}\p{Cs}\p{Co}\p{Zl}\p{Zp}]/gu, ' ')
-    .replace(/(?:https?|ftp):\/\/\S*|www\.\S*/gi, ' ')
-    .replace(/(?<![\p{L}\p{N}-])(?:[\p{L}\p{N}-]{1,63}\.){1,4}(?:com|net|org|info|biz|edu|gov|io|app|dev|co|bo|ar|xyz|site|online|shop|store|link|tv|cc|top|club)(?![\p{L}\p{N}])\S*/giu, ' ')
-    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b\S*/g, ' ')
-    .replace(/`/g, ' ').replace(/\s+/g, ' ').trim();
-  return utRecortarPuntos(s, max);
+// EL MENSAJE PEGADO DEL SITIO (formato de NovuTienda): la nota del cliente, lo que el sitio dijo y no entró, las líneas y los montos son la pieza común `catalogo-web/nota-del-sitio.js` (`ns*`, E4 pieza B2, 16/12/2026).
+// Las frases del aviso (`avisoSitio*`, `notaDelAviso`) son DATO del comercio en `frases`; la red NIEGA_IA se inyecta (`NIEGA_IA_NORMALIZADO`). Dos instancias, una por trato (la pieza lee el trato de `d.usted()`).
+// Las dos instancias de la nota del sitio (tuteo y usted) se crean en el primer uso, no al cargar: la pieza valida sus dependencias al crearse.
+function bmNsPerezosa(usted) {
+  let o = null;
+  return new Proxy({}, { get: (_, k) => { if (o === null) o = nsCrear({ frase: (clave, valores) => vdFrase(clave, valores), usted: () => usted, niegaIa: NIEGA_IA_NORMALIZADO }); return o[k]; } });
 }
-// ¿La nota del mensaje pegado pasa de 500 puntos de código (ya limpia)? Entonces se recorta Y SE AVISA al cliente en el mismo mensaje (D-1 «Recortar y avisar», 0 mensajes más): nunca se corta en silencio.
-function bmNotaDelSitioRecortada(texto) { return Array.from(bmNotaDelSitio(texto, 2000)).length > 500; }
-// REGLA ESTRUCTURAL (F3 de la compuerta del #1142): en un carrito del sitio, la nota empieza en el PRIMER marcador («nota|especificación|observación(es):») después del bloque de productos y total, y TODO lo que sigue hasta el final del mensaje es texto del cliente:
-// los marcadores posteriores («Nota: no me llamen. Observación: …», una segunda línea «Nota:») son parte de ese texto, nunca un nuevo comienzo. Devuelve dónde empieza el marcador y dónde su texto, o null si el mensaje no es un carrito o no trae marcador.
-// Un producto cuyo NOMBRE contiene «Nota:» queda antes del ancla y no cuenta.
-function bmMarcadorDeNota(texto) {
-  const t = String(texto || '');
-  // La nota va DESPUÉS del «Total referencial»; sin total, después de la última línea de producto. Sin ancla, no hay nota.
-  let ancla = t.search(/total referencial/i);
-  if (ancla < 0) { const r = /\(\s*c[oó]d\.?\s*:?\s*[A-Za-z0-9][A-Za-z0-9_-]{0,99}\s*\)/g; let u; let fin = -1; while ((u = r.exec(t)) !== null) fin = u.index + u[0].length; ancla = fin; }
-  if (ancla < 0) return null;
-  const re = /(?:^|[\s.;])(?:nota|especificaci[oó]n|observaci[oó]n(?:es)?)\s*:\s*/gi;
-  let m;
-  while ((m = re.exec(t)) !== null) { if (m.index >= ancla) return { inicio: m.index, cuerpo: m.index + m[0].length }; }
-  return null;
-}
-function bmNotaDelSitio(texto, tope) {
-  const t = String(texto || '');
-  const marca = bmMarcadorDeNota(t);
-  if (!marca) return '';
-  let cola = t.slice(marca.cuerpo).replace(/https?:\/\/\S+/gi, ' ').replace(/www\.\S+/gi, ' ').replace(/\d{1,3}\s*[xX×]\s*(?:(?!\(\s*c[oó]d)[\s\S]){1,125}?\(\s*c[oó]d\.?.*$/, ' ');
-  // La nota es UNA línea y termina antes de la leyenda final de NovuTienda («El precio final y el envío se confirman por WhatsApp»): nunca la arrastra (los saltos de línea pueden haberse vuelto espacios, por eso también se corta por el texto de la leyenda).
-  cola = cola.split(/\r?\n/)[0].replace(/\s*El precio final y el env[ií]o se confirman por WhatsApp.*$/i, ' ');
-  // La nota entera: sin cortar en la primera frase ni en «;». Sin marcas de formato de WhatsApp, enlaces ni controles; NO se descarta por mencionar dinero ni un pago (`bmLimpiarNota`).
-  return bmLimpiarNota(cola, tope > 0 ? tope : 500);
-}
-// El mensaje pegado SIN la nota: se corta en el PRIMER marcador y se descarta TODO hasta el final (es lo único que leen los detectores y el modelo). Sin carrito o sin marcador, el texto tal cual.
-function bmSinNotaDelSitio(texto) {
-  const t = String(texto || '');
-  const marca = bmMarcadorDeNota(t);
-  return marca ? t.slice(0, marca.inicio) : t;
-}
-function bmLineasDelSitio(texto, vendibles) {
-  const ids = new Set((Array.isArray(vendibles) ? vendibles : []).map((v) => v.id));
-  const salida = [];
-  // Los saltos de línea ya se perdieron (`cbLinea` los vuelve espacios): se leen «N x nombre (cód. id)» seguidos.
-  const re = /(?:^|[\s:])(\d{1,3})\s*[xX×]\s*(?:(?!\(\s*c[oó]d)[\s\S]){1,125}?\(\s*c[oó]d\.?\s*:?\s*([A-Za-z0-9][A-Za-z0-9_-]{0,99})\s*\)/g;
-  let m;
-  while ((m = re.exec(String(texto || ''))) !== null && salida.length < 30) {
-    const cantidad = Math.min(Number(m[1]), 50);
-    if (cantidad >= 1 && ids.has(m[2]) && !salida.some((l) => l.id === m[2])) salida.push({ id: m[2], cantidad: cantidad, detalle: '' });
-  }
-  return salida;
-}
-// LO QUE EL MENSAJE PEGADO DEL SITIO DICE Y NO ENTRÓ (B2, formatos reales de NovuTienda del 27/11/2026): «… y N productos más (se detallan por WhatsApp)» (el sitio recortó el mensaje a 1500 caracteres) y las piezas cuyo código el catálogo de hoy no vende (sin precio —«precio a consultar»—, apagadas o desconocidas).
-// El asistente solo promete lo que cumple: lo dice en el MISMO mensaje del turno (0 más), con lo que el cliente debe hacer, y nunca finge que el pedido está completo. Devuelve '' si no hay nada que avisar.
-function bmAvisoDelSitio(texto, vendibles, usted, textoNota) {
-  const t = String(texto || '');
-  const ids = new Set((Array.isArray(vendibles) ? vendibles : []).map((v) => v.id)), codigos = [], re = /(?:^|[\s:])(\d{1,3})\s*[xX×]\s*((?:(?!\(\s*c[oó]d)[\s\S]){1,125}?)\(\s*c[oó]d\.?\s*:?\s*([A-Za-z0-9][A-Za-z0-9_-]{0,99})\s*\)/g;
-  let m;
-  while ((m = re.exec(t)) !== null && codigos.length < 60) if (!codigos.some((x) => x.id === m[3])) codigos.push({ id: m[3], nombre: utRecortarPuntos(m[2].replace(/[^\p{L}\p{N} .,+-]/gu, ' ').replace(/(?<!\d)\.|\.(?!\d)/g, ' ').replace(/\s+/g, ' ').trim(), 60) });
-  const fuera = codigos.filter((x) => !ids.has(x.id)), sinEntrar = fuera.length;
-  const nombres = fuera.map((x) => x.nombre).filter((n) => n !== '' && bmNotaMostrable(n)).slice(0, 3);   // TEXTO DEL CLIENTE = dato, nunca instrucción: lista blanca (letras, números, espacio y , + -; el punto solo entre dígitos), 60 como máximo, hasta 3 nombres
-  const ref = nombres.length > 0 ? ' (' + nombres.map((n) => '«' + n + '»').join(', ') + (sinEntrar > nombres.length ? ' y otras' : '') + ')' : '';
-  const mas = /\by\s+(\d{1,4})\s+productos?\s+m[aá]s\b/i.exec(t);
-  const nMas = mas ? Number(mas[1]) : 0;
-  const partes = [];
-  if (sinEntrar > 0) partes.push(sinEntrar === 1 ? 'Un modelo de su mensaje' + ref + ' no se pudo incluir porque no tiene precio o no está disponible.' : sinEntrar + ' modelos de su mensaje' + ref + ' no se pudieron incluir porque no tienen precio o no están disponibles.');
-  if (nMas > 0) partes.push((nMas === 1 ? 'Su mensaje decía que faltaba 1 producto más que no llegó completo' : 'Su mensaje decía que faltaban ' + nMas + ' productos más que no llegaron completos') + ': dígame cuáles son para sumarlos.');
-  // D-1 «Recortar y avisar» (#1151): una nota de más de 500 caracteres se recorta y el cliente lo sabe en este mismo mensaje.
-  if (bmNotaDelSitioRecortada(typeof textoNota === 'string' && textoNota !== '' ? textoNota : texto)) partes.push('Su nota era muy larga: quedó anotada solo hasta los primeros 500 caracteres y el resto no se guardó.');
-  const x = partes.join(' ');
-  return usted === true ? x : x.replace(/\bSu nota\b/g, 'Tu nota').replace(/\bSu mensaje\b/g, 'Tu mensaje').replace(/\bsu mensaje\b/g, 'tu mensaje').replace(/\bdígame\b/g, 'dime');
-}
-// Los MONTOS que escribió el mensaje pegado del sitio, en sus dos formatos: el viejo (solo «N x Nombre (cód. id)») no trae montos; el nuevo trae «(cód. id): Bs 4.465 c/u, subtotal Bs 4.465» por línea y «Total referencial: Bs 9.870» al final (en pesos, «ARS …»).
-// Los montos del mensaje NUNCA se cobran: el precio y el total son siempre los del catálogo vivo. Esta función solo dice si el mensaje los trae DISTINTOS (true), iguales (false) o no los trae (null), para avisarlo y mostrar el total real.
-const BM_RE_LINEA_SITIO_MONTO = /(?:^|[\s:])(\d{1,3})\s*[xX×]\s*(?:(?!\(\s*c[oó]d)[\s\S]){1,125}?\(\s*c[oó]d\.?\s*:?\s*([A-Za-z0-9][A-Za-z0-9_-]{0,99})\s*\)\s*:?\s*(?:Bs\.?|ARS|\$)\s*(\d[\d.,]*)\s*c\/u(?:\s*,?\s*subtotal\s*:?\s*(?:Bs\.?|ARS|\$)\s*(\d[\d.,]*))?/gi;
-const BM_RE_TOTAL_SITIO = /total referencial\s*:?\s*(?:Bs\.?|ARS|\$)\s*(\d[\d.,]*)/i;
-function bmMontosDelSitioDifieren(texto, vendibles) {
-  const t = String(texto || '');
-  const vivos = new Map((Array.isArray(vendibles) ? vendibles : []).map((v) => [v.id, v.precioCentavos]));
-  const centavos = (x) => mtCentavos(String(x).replace(/[.,]+$/, ''));
-  let trae = false;
-  let difiere = false;
-  let sumaVivos = 0;
-  let m;
-  const re = new RegExp(BM_RE_LINEA_SITIO_MONTO.source, 'gi');
-  while ((m = re.exec(t)) !== null) {
-    trae = true;
-    const cantidad = Math.min(Number(m[1]), 50);
-    const vivo = vivos.get(m[2]);
-    if (vivo === undefined) { sumaVivos += m[4] !== undefined ? centavos(m[4]) : cantidad * centavos(m[3]); continue; }   // un código que el catálogo no tiene: no se cobra ni cuenta como diferencia; el total del mensaje lo incluye (el aviso nombra la pieza)
-    sumaVivos += cantidad * vivo;
-    if (centavos(m[3]) !== vivo) difiere = true;
-    if (m[4] !== undefined && centavos(m[4]) !== cantidad * vivo) difiere = true;
-  }
-  const total = BM_RE_TOTAL_SITIO.exec(t);
-  if (total) { trae = true; if (centavos(total[1]) !== sumaVivos) difiere = true; }
-  return trae ? difiere : null;
-}
+const bmNs = bmNsPerezosa(false);
+const bmNsUsted = bmNsPerezosa(true);
+function bmAvisoDelSitio(texto, vendibles, usted, textoNota) { return (usted === true ? bmNsUsted : bmNs).avisoDelSitio(texto, vendibles, textoNota); }
 // LA SECUENCIA DE PASOS DE LA ENTREGA, COMO DATO (Principal, 26/11/2026). Es una lista ORDENADA de pasos y cada paso es la lista de datos que se piden JUNTOS en un mismo mensaje; la lógica (`bmPasoActual`, `bmPideDeEntrega`, `bmEntregaFalta`, `bmPreguntaDelPaso`) solo la recorre.
 // Juntar dos pasos (nombre y cédula en uno) o cambiar el orden es cambiar esta tabla; reemplazar los pasos por un formulario de WhatsApp (Flows, a estudio) también. Lo que Andres decidió (26/11/2026):
 //   RECOJO: nombre, documento y celular de quien retira (1 paso; 01/12/2026).   ENVÍO (Bolivia, 3 pasos): departamento (lista de 9) → UN mensaje con la ciudad y, si quiere, una aclaración → UN mensaje con el nombre completo, la cédula y el celular de quien recoge el envío en la flota.
@@ -767,14 +643,8 @@ function bmQuiereHablar(n) {
 // EL ENLACE DEL CATÁLOGO (B2, 27/11/2026; la «D7» del 24/11 queda DEROGADA por Andres: el catálogo devuelve el pedido al chat para pagar y el enlace sale SIEMPRE que el cliente lo pida, también con un pedido o un QR en curso).
 // Sale del DATO del comercio `enlaceCatalogo` de «Config base» (https validado por la pieza común `cwUrlValida`; NUNCA una dirección fija en el código). De respaldo, el `catalogoWeb.enlace` que manda la consola para ESTA conversación.
 // El dato tiene que apuntar al catálogo simple (solo productos, descripciones y precios), no a la portada del sitio: el código no puede distinguirlo, lo garantiza quien carga el dato. El sitio Wegic nunca se ofrece (no es del comercio).
-const BM_ENLACE_AJENO = /wegic/i;
-function bmEnlaceCatalogo(base, panel) {
-  const url = (v) => { const u = cwUrlValida(v); return u !== '' && !BM_ENLACE_AJENO.test(u) ? u : ''; };
-  const dato = url(base && typeof base === 'object' ? base.enlaceCatalogo : '');
-  if (dato !== '') return dato;
-  const w = panel && panel.ok && cbEsObjeto(panel.cuerpo.catalogoWeb) ? panel.cuerpo.catalogoWeb : null;
-  return w && w.activo === true ? url(w.enlace) : '';
-}
+// Los enlaces ajenos que nunca se ofrecen (p. ej. un sitio que no es del comercio) son DATO del comercio (`catalogoExterno.enlacesAjenos`); el resto lo decide la pieza común `cxEnlaceCatalogo`.
+function bmEnlaceCatalogo(base, panel) { return cxEnlaceCatalogo(base && typeof base === 'object' ? base.enlaceCatalogo : '', panel, vdDato('catalogoExterno').enlacesAjenos); }
 // Un texto del modelo que promete un enlace, una página o un botón que el código no pone: se descarta (sale el texto del código).
 const BM_PROMETE_ENLACE = /\b(enlace|enlaces|link|links|pagina web|sitio web|pagina|catalogo web|ver catalogo|boton|botones)\b/;
 // B2 (Estándar 1.1): con catálogo, NUNCA se niega el catálogo ni se dice «no encuentro eso» a secas. El texto del modelo que lo hace se descarta (sale la ruta sin pieza: coincidencias o categorías con el botón). Se prueba sobre el texto normalizado.
@@ -1043,25 +913,10 @@ function bmAvisoConsulta(c, clave) {
 function bmDerivar(c, motivo) {
   return { tipo: 'derivar', motivo: motivo, aviso: bmAvisoConsulta(c, motivo) };
 }
-// El tope de las alertas del catálogo por defecto (puras). `bmAlertasDe` lee solo las causas conocidas con una marca válida; `bmAnotarAlerta` escribe la clave hermana y no toca el mapa de fichas.
-function bmAlertasDe(sd) {
-  const o = sd && typeof sd === 'object' ? sd[bmClaveAlertas()] : null;
-  const r = {};
-  if (!o || typeof o !== 'object' || Array.isArray(o)) return r;
-  for (const k of Object.keys(bmAlertasCatalogo())) {
-    if (Object.prototype.hasOwnProperty.call(o, k) && Number.isSafeInteger(o[k]) && o[k] > 0) r[k] = o[k];
-  }
-  return r;
-}
-function bmAlertaCatalogoLibre(alertas, motivo, ahoraMs) {
-  if (typeof motivo !== 'string' || !Object.prototype.hasOwnProperty.call(bmAlertasCatalogo(), motivo)) return false;
-  const u = alertas && typeof alertas === 'object' ? alertas[motivo] : 0;
-  return !(u > 0 && ahoraMs - u >= 0 && ahoraMs - u < BM_VENTANA_ALERTA_CATALOGO_MS);
-}
-function bmAnotarAlerta(sd, motivo, ahoraMs) {
-  if (!sd || typeof sd !== 'object' || typeof motivo !== 'string' || !Object.prototype.hasOwnProperty.call(bmAlertasCatalogo(), motivo) || !Number.isSafeInteger(ahoraMs) || ahoraMs <= 0) return;
-  sd[bmClaveAlertas()] = Object.assign(bmAlertasDe(sd), { [motivo]: ahoraMs });
-}
+// El tope de las alertas del catálogo (a lo más un aviso por causa cada 6 h): la pieza común `cx*` (`cxAlertasDe`, `cxAlertaLibre`, `cxAnotarAlerta`); aquí solo se le pasan la clave de la ficha y las causas del comercio (dato `alertasCatalogo`).
+function bmAlertasDe(sd) { return cxAlertasDe(sd, CN_TENANT.claveFicha, bmAlertasCatalogo()); }
+function bmAlertaCatalogoLibre(alertas, motivo, ahoraMs) { return cxAlertaLibre(alertas, motivo, ahoraMs, bmAlertasCatalogo()); }
+function bmAnotarAlerta(sd, motivo, ahoraMs) { return cxAnotarAlerta(sd, CN_TENANT.claveFicha, motivo, ahoraMs, bmAlertasCatalogo()); }
 // Las líneas con su nombre del catálogo (el nombre no se guarda en la ficha).
 // (`pedConNombres`, pieza común de `pedido-de-venta.js`, E3.)
 // LAS LÍNEAS DEL PEDIDO PARA EL SERVIDOR (catálogo externo, `pedidos.md` «Pedido de catálogo externo»). Forma CERRADA, sin una clave más:
@@ -1114,18 +969,7 @@ function bmLineasPedido(lineas, from) {
   return salida;
 }
 // El id del pedido lleva un hash corto del teléfono (4 caracteres, no el número): dos teléfonos con su primer pedido en el mismo milisegundo no comparten id.
-// La NOTA hacia el servidor (contrato de Auxiliar 2): la clave `nota` (texto plano, SIN rótulo, hasta 500, una vez por pedido) va en el MISMO cuerpo plano de la ingesta que `lineas`, `entrega` y `facturacion`, solo con los eventos `qr_enviado` y `pedido_sin_cobro` y con líneas no vacías;
-// sin nota, la clave no viaja. La Consola pone el rótulo. ORDEN DE DESPLIEGUE: primero el servidor (que acepta `nota`), después publicar este flujo.
-function bmNotaParaServidor(nota, evento, lineas) {
-  if (evento !== 'qr_enviado' && evento !== 'pedido_sin_cobro') return '';
-  if (!Array.isArray(lineas) || lineas.length === 0) return '';
-  return bmLimpiarNota(nota, 500);
-}
-// El texto de la nota en el AVISO a recepción (decisión de Andres, 27/11/2026): entera (≤500), sin enlaces, rotulada para que nadie la tome por un estado de pago. Sin nota, ''.
-function bmNotaDelAviso(nota) {
-  const n = bmLimpiarNota(nota, 500);
-  return n === '' ? '' : 'Nota escrita por el cliente (no es un estado de pago): ' + n;
-}
+// La nota hacia el servidor (`bmNs.notaParaServidor`) y en el aviso a recepción (`bmNs.notaDelAviso`) son de la pieza común `nota-del-sitio.js` (E4, B2).
 // Las letras con que empieza la referencia interna del pedido (dato `codigosDelPedido.referencia`: de 2 a 6 mayúsculas); sin ellas, error en voz alta.
 function bmReferenciaDelPedido() {
   const d = vdDato('codigosDelPedido');
@@ -1143,7 +987,7 @@ function bmResolverComprobante(c) {
   const lineas = pedConNombres(f.qrCarrito, c.vendibles);
   const total = lineas.length ? vcTotalCentavos(lineas) : (c.cobro.monto !== null ? Math.round(c.cobro.monto * 100) : null);
   const totalTexto = total !== null && total > 0 ? vcMonto(total) : '';
-  const pedido = (cotejo) => ({ tipo: 'pedido', clave: 'pedido', lineas: lineas, total: total, entrega: f.entrega, cotejo: cotejo, repetido: false, nota: bmLimpiarNota(f.nota, 500) });
+  const pedido = (cotejo) => ({ tipo: 'pedido', clave: 'pedido', lineas: lineas, total: total, entrega: f.entrega, cotejo: cotejo, repetido: false, nota: bmNs.limpiarNota(f.nota, 500) });
   // TODAS las diferencias (el destinatario primero, luego el monto y la fecha), no solo la primera: una lista cuando hay varias, un texto cuando hay una.
   const cuerpoCotejo = cnNodo('Cotejar en el servidor') ? cbCuerpoDe(cnPrimero('Cotejar en el servidor')).cuerpo : {};
   const d = { resultado: r.resultado, diferencia: cdDiferenciaParaElTexto(cuerpoCotejo, r, 'BOB'), totalTexto: totalTexto, aviso: null };
@@ -1383,7 +1227,7 @@ function bmResolverModelo(c) {
   const perdidas = f.carrito.filter((l) => !c.vendibles.some((v) => v.id === l.id));
   let avisoPerdidas = '';
   if (perdidas.length) {
-    const ag = c.respCatalogo ? bmAgotados(c.respCatalogo, c.vendibles) : [];
+    const ag = c.respCatalogo ? cxAgotados(c.respCatalogo, c.vendibles) : [];
     const nombres = perdidas.map((l) => { const a = ag.find((x) => x.id === l.id); return a ? '"' + a.nombre + '"' : ''; }).filter((x) => x !== '');
     avisoPerdidas = nombres.length ? nombres.join(', ') + (nombres.length === 1 ? ' ya no está disponible y quedó fuera de tu pedido.' : ' ya no están disponibles y quedaron fuera de tu pedido.') : 'Un modelo de tu pedido ya no está disponible y quedó fuera.';
   }
@@ -1439,7 +1283,7 @@ function bmResolverModelo(c) {
   const propuestas = sinSenal.length ? vcLineas([...new Map([...antes.map((l) => [l.id, { id: l.id, cantidad: l.cantidad, detalle: l.detalle || '' }]), ...propuestasModelo.map((l) => [l.id, l])]).values()], c.vendibles).lineas : propuestasModelo;
   let fijada = bmCz.fijarPieza(p.textoCliente, antes, propuestas, c.vendibles);
   // El mensaje del sitio trae los códigos: esas líneas entran tal cual (con su cantidad) y el texto lo arma el código.
-  const delSitio = bmLineasDelSitio(p.textoCliente, c.vendibles);
+  const delSitio = bmNs.lineasDelSitio(p.textoCliente, c.vendibles);
   // F1: el armado que el cliente arma AHORA no es el del QR que ya se emitió (un carrito del sitio sobre un pedido ya confirmado, marca `ficha.aparte` en los turnos siguientes). El pedido viejo NO se toca: ni se cancela su cobro, ni se cambian sus líneas,
   // ni se reusa su pedidoId o su `qrCarrito` (el cotejo sigue contra el pedido al que el comprobante pertenece). El armado nuevo vuelve a pedir confirmación; nunca QR directo.
   const pedidoAparte = f.qrCarrito.length > 0 && (delSitio.length > 0 || f.aparte === true);
@@ -1491,7 +1335,7 @@ function bmResolverModelo(c) {
   // Un número de otro país se atiende como Bolivia y se avisa UNA vez a la tienda (1 mensaje por caso): el aviso sale si aún no se le avisó de este teléfono.
   const avisoPais = c.t && c.t.fueraDePais === true && f.avisoPaisMs === 0 ? bmAvisoConsulta(c, 'otro_pais') : null;
   // La nota del cliente (una por pedido): la del mensaje pegado de este turno o la que ya estaba en la ficha; con el pedido vacío no hay nota.
-  const notaDelSitio = delSitio.length ? bmNotaDelSitio(typeof p.textoNota === 'string' && p.textoNota !== '' ? p.textoNota : p.textoCliente) : '';
+  const notaDelSitio = delSitio.length ? bmNs.notaDelSitio(typeof p.textoNota === 'string' && p.textoNota !== '' ? p.textoNota : p.textoCliente) : '';
   const nota = lineas.length === 0 ? '' : (delSitio.length ? notaDelSitio : (typeof f.nota === 'string' ? f.nota : ''));   // F1: con un carrito del sitio la nota es la de ESE carrito (o ninguna), nunca la del pedido anterior
   const base = { lineas: lineas, nota: nota, entrega: entrega, cierre: cierre, cambio: cambio, aviso: avisoPais, cancelarCobro: false, aparte: pedidoAparte };
   // Un QR abierto cuyo pedido ya no es el del cliente: SE CIERRA el cobro (aunque no diga «pagar») para que no pague un carrito viejo.
@@ -1516,7 +1360,7 @@ function bmResolverModelo(c) {
     // Argentina: el cobro por alias lo hace un servidor que aún no existe (B4b). Hasta entonces el pedido queda anotado y el pago lo coordina recepción (aviso + botón); nunca se emite un QR de Bolivia a un cliente de Argentina.
     if (c.mercado !== 'BO' || c.cobro.modo !== 'real') {
       // Sin QR de cobro real: el pedido queda anotado y lo coordina recepción (aviso + botón). El aviso lo manda «Armar avisos» con «sin comprobante aún».
-      return Object.assign(base, { tipo: 'pedido_sin_cobro', mercado: c.mercado === 'BO' ? 'BO' : 'AR', pedidoId: bmIdPedido(c.ahora, f.pedidos + 1, c.from), total: total, resumen: vcResumen(lineas), cierre: false, aviso: { tipo: 'pedido', clave: 'pedido', lineas: lineas, total: total, entrega: entrega, cotejo: 'sin comprobante aún', repetido: false, nota: bmLimpiarNota(nota, 500) }, patch: { carrito: [], nota: '', entrega: bmEntregaBase(), cierre: false, qrCarrito: [], mostrados: [], pedidoCatalogo: '' } });
+      return Object.assign(base, { tipo: 'pedido_sin_cobro', mercado: c.mercado === 'BO' ? 'BO' : 'AR', pedidoId: bmIdPedido(c.ahora, f.pedidos + 1, c.from), total: total, resumen: vcResumen(lineas), cierre: false, aviso: { tipo: 'pedido', clave: 'pedido', lineas: lineas, total: total, entrega: entrega, cotejo: 'sin comprobante aún', repetido: false, nota: bmNs.limpiarNota(nota, 500) }, patch: { carrito: [], nota: '', entrega: bmEntregaBase(), cierre: false, qrCarrito: [], mostrados: [], pedidoCatalogo: '' } });
     }
     if (abierto && !cambioConQr) return Object.assign(base, { tipo: 'qr_pendiente', total: total });
     return Object.assign(base, {
@@ -1535,7 +1379,7 @@ function bmResolverModelo(c) {
   }
   // Conversación: el texto del modelo, revisado; si no pasa, el fijo. El resumen del pedido (calculado por el código) acompaña cada cambio.
   // Si el código quitó una línea que el modelo propuso, su texto («agregué…») ya no es cierto: el texto lo arma el código (las opciones o el estado del pedido).
-  const sitioConPreciosDistintos = fijada.delSitio === true && bmMontosDelSitioDifieren(p.textoCliente, c.vendibles) === true;
+  const sitioConPreciosDistintos = fijada.delSitio === true && bmNs.montosDifieren(p.textoCliente, c.vendibles) === true;
   // DECISIÓN DE ANDRES (26/11/2026): en los pasos de DATOS de la entrega (departamento, provincia, ciudad, dirección y aclaración, nombre y documento, nombre del retiro) y en el RESUMEN con «Confirmar pedido», el mensaje lo escribe SOLO EL CÓDIGO (la pregunta fija del paso o el resumen); el texto del modelo no se envía.
   // Se decide por ESTADO (qué falta de la entrega, o si el pedido está listo), nunca por palabras. Fuera de esos pasos el modelo conversa como siempre. La red `bmPideDatoProhibido` queda como secundaria fuera de la entrega.
   const pendientes = lineas.length > 0 && !abierto && !conBoton ? bmPideDeEntrega(entrega, c.mercado) : [];

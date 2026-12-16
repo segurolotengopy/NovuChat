@@ -36,12 +36,6 @@ function bmSeguro(texto, usted) {
   if (CB_PROHIBIDAS.test(cbCanon(t))) return ctConIA(vdTextoFijo('saludoMinimo'));
   return BM_SALUDO_CON_IA ? ctConIA(t) : t;   // pieza común `identidad.js`, 0 mensajes
 }
-// ¿La nota del cliente puede MOSTRARSE tal cual en un mensaje del flujo? Una nota que cae en la red de NIEGA_IA o de palabras de cobro («el anticipo ya está pagado») no se borra ni se descarta (queda entera en la ficha y viaja con el pedido),
-// pero mostrarla dentro del mensaje haría que `bmSeguro` reemplazara el mensaje ENTERO por el saludo mínimo: ahí se muestra un aviso en su lugar.
-function bmNotaMostrable(nota) {
-  const t = String(nota === undefined || nota === null ? '' : nota);
-  return !NIEGA_IA_NORMALIZADO.test(vcNorm(t)) && !CB_PROHIBIDAS.test(cbCanon(t));
-}
 
 // -----------------------------------------------------------------------------
 // LA FICHA por teléfono (`staticData.global.casabermejo[<messages[0].from>]`), 48 horas. NUNCA guarda un NIT ni un CI (el documento de facturación no tiene dónde vivir aquí).
@@ -57,14 +51,9 @@ const BM_VENTANA_CONSULTA_MS = 30 * 60 * 1000;
 const BM_TURNOS_SIN_AVANCE = 3;
 const BM_FALLOS_PARA_RECEPCION = 2;   // el mismo fallo real («No pude agregar esa pieza…») dos veces seguidas
 // El tope del aviso de un DEFECTO del catálogo (global, no por teléfono): a lo más una vez por causa cada 6 h. Vive en una clave HERMANA del mapa de fichas, porque `fvBarrer` barre el mapa.
-function bmClaveAlertas() { return CN_TENANT.claveFicha + 'Alertas'; }   // la de la ficha más «Alertas» (dato `ficha.claveFicha`)
-const BM_VENTANA_ALERTA_CATALOGO_MS = 6 * 60 * 60 * 1000;
+function bmClaveAlertas() { return cxClaveAlertas(CN_TENANT.claveFicha); }   // la de la ficha más «Alertas» (dato `ficha.claveFicha`); la pieza común `cx*` la arma
 // Las causas de un DEFECTO del catálogo y qué hacer en cada una (dato `alertasCatalogo`): el aviso a recepción dice la causa. Sin el dato, o con una causa vacía, error en voz alta.
-function bmAlertasCatalogo() {
-  const d = vdDato('alertasCatalogo');
-  if (d === null || typeof d !== 'object' || Array.isArray(d) || Object.keys(d).length === 0 || Object.keys(d).some((k) => typeof d[k] !== 'string' || d[k].trim() === '')) throw new Error('Falta el dato «alertasCatalogo» (causa y texto, ninguno vacío) en los datos del comercio');
-  return d;
-}
+function bmAlertasCatalogo() { return cxCausas(vdDato('alertasCatalogo')); }   // un objeto no vacío con un texto no vacío por causa; la pieza común lo valida y falla en voz alta
 const BM_VENTANA_RECEPCION_MS = 23.5 * 60 * 60 * 1000;   // la ventana de servicio de Meta es de 24 h; margen de media hora: dentro va texto libre, fuera va plantilla
 const BM_MINUTOS_QR = 15;         // el plazo de la regla 2 del cobro: lo manda el servidor; aquí solo es una guarda para no abrir dos QR seguidos
 // LOS DATOS DE LA ENTREGA (decisión de Andres, 26/11/2026, «Intermedio»): modo, departamento (Bolivia, de la lista de 9), ciudad (texto, tal cual) con una aclaración OPCIONAL en el mismo mensaje («oficina Zona Sur»),

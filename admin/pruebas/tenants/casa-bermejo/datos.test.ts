@@ -62,8 +62,11 @@ describe('E2 · los datos del comercio de Casa Bermejo', () => {
     // B9 y B15 (decisión 4 de Andres del 15/12/2026): `textoEnvios` y `textoConfianza` son textos NUEVOS del comercio, que nunca estuvieron en el código: no se buscan en el ANTES (la prueba NEGADA de abajo sí los incluye).
     const nuevos = trozosDe([(DATOS['textos'] as J)['textoEnvios'], (DATOS['textos'] as J)['textoConfianza']]);
     expect(nuevos.length).toBe(2);
+    // E4 (pieza B2): los avisos del sitio («avisoSitio*») se armaban en el código de E3 por partes y con el nombre de la pieza en medio; el texto entero no estaba como literal en el código congelado de E2. Se declaran aquí, por clave, y la prueba NEGADA de abajo exige igual que no queden en `src/`.
+    const frasesE4 = DATOS['frases'] as Record<string, string>;
+    const deE4 = trozosDe(Object.keys(frasesE4).filter((k) => k.startsWith('avisoSitio')).map((k) => frasesE4[k]), true);
     const hallados = TROZOS.filter((t) => enElCodigo(CODIGO_CONGELADO, t));
-    expect(TROZOS.filter((t) => !hallados.includes(t) && !nuevos.includes(t))).toEqual([]);
+    expect(TROZOS.filter((t) => !hallados.includes(t) && !nuevos.includes(t) && !deE4.includes(t))).toEqual([]);
   });
   it('NEGADO: ningún texto movido queda en el código propio de `src/`', () => {
     expect(TROZOS.filter((t) => enElCodigo(SRC, t))).toEqual([]);

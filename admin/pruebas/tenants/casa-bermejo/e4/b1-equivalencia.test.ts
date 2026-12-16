@@ -15,18 +15,19 @@ const R = 'Flujos/src/';
 const RUTAS = [
   `${R}modulos/venta-digital/cobro.js`, `${R}modulos/venta-digital/diferencias.js`, `${R}modulos/pedidos/comprobante-diferencias.js`, `${R}modulos/venta-digital/avisos.js`, `${R}modulos/venta-digital/conversacion.js`, `${R}modulos/venta-digital/carrito.js`, `${R}modulos/venta-digital/catalogo-externo.js`,
   `${R}core/sin-agente/mensajes.js`, `${R}core/texto/filtro-redaccion.js`, `${R}core/texto/negativa-sin-respaldo.js`, `${R}core/texto/filtro-redaccion-opciones.js`, `${R}modulos/venta-digital/texto-del-modelo.js`, `${R}core/texto/identidad.js`, `${R}modulos/pedidos/confirmar-pedido.js`, `${R}modulos/productos/palabra-tolerante.js`, `${R}core/texto/utilidades-de-texto.js`, `${R}core/texto/celular.js`, `${R}modulos/venta-digital/montos-del-texto.js`, `${R}modulos/pedidos/pedido-con-qr-abierto.js`, `${R}modulos/pedidos/destino-unico.js`, `${R}modulos/catalogo-web/moneda-del-carrito.js`, `${R}modulos/pedidos/envio.js`, `${R}core/conversacion/respuesta-coherente.js`, `${R}modulos/pedidos/consultas-del-cliente.js`,
-  'Flujos/clientes/casa-bermejo/src/lib/bm.js', 'Flujos/clientes/casa-bermejo/src/lib/bm-venta.js', `${R}modulos/venta-digital/nodos/_comun.js`,
+  `${R}modulos/venta-digital/nodos/_comun.js`, // (E4, integración: las bm* ya no existen; el golden se grabó con ellas y en el CI solo se lee)
   `${R}core/texto/frase.js`, `${R}modulos/venta-digital/datos-del-comercio.js`,
   `${R}modulos/catalogo-web/boton-del-catalogo.js`, `${R}modulos/venta-digital/catalogo-externo-complemento.js`,
 ];
 type Fn = (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
-const NOMBRES = ['bmRespuestaHttp', 'bmCatalogo', 'bmAgotados', 'bmEnlaceCatalogo', 'bmAlertasDe', 'bmAlertaCatalogoLibre', 'bmAnotarAlerta', 'bmClaveAlertas', 'BM_VENTANA_ALERTA_CATALOGO_MS',
+const NOMBRES = [
   'cxRespuestaHttp', 'cxCatalogo', 'cxAgotados', 'cxEnlaceCatalogo', 'cxAlertasDe', 'cxAlertaLibre', 'cxAnotarAlerta', 'cxClaveAlertas', 'CX_VENTANA_ALERTA_MS'];
 const M = cargarFuenteConDatos<Record<string, unknown>>(RUTAS, NOMBRES);
-const f = (n: string): Fn => M[n] as Fn;
+const f = (n: string): Fn => { if (!(n in M)) throw new Error(`«${n}» ya no existe: era una bm* de Casa Bermejo, solo se cargaba al grabar el golden`); return M[n] as Fn; };
 
 const GOLDEN = new URL('./b1.golden.json', import.meta.url);
-const DATOS = JSON.parse(readFileSync(new URL('./b1.datos.json', import.meta.url), 'utf8')) as { catalogoExterno: { enlacesAjenos: string[] } };
+// El fragmento b1.datos.json ya está unido en `config-base.json` (E4, integración).
+const DATOS = JSON.parse(readFileSync(new URL('../../../../scripts/datos/casa-bermejo/config-base.json', import.meta.url), 'utf8')) as { catalogoExterno: { enlacesAjenos: string[] } };
 const CONFIG = configBaseDeLosDatos();
 const CAUSAS = JSON.parse(CONFIG['alertasCatalogo']!) as Record<string, string>;
 const CLAVE = (JSON.parse(CONFIG['ficha']!) as { claveFicha: string }).claveFicha;

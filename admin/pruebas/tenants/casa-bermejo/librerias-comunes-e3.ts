@@ -25,6 +25,8 @@ export const RUTAS_RELATIVAS_E4: string[] = [
   '../src/modulos/cobros/alias-ars.js',
   '../src/modulos/productos/coincidencias.js',
   '../src/modulos/productos/intencion-de-catalogo-externa.js',
+  '../src/modulos/venta-digital/catalogo-externo-complemento.js',
+  '../src/modulos/catalogo-web/nota-del-sitio.js',
 ];
 export const RUTAS_RELATIVAS_E3: string[] = [...RUTAS_RELATIVAS_E4, ...RUTAS_PROPIAS_E3];
 
