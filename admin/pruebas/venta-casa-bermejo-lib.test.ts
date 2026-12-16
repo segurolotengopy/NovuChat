@@ -333,7 +333,7 @@ describe('alerta del catálogo por defecto', () => {
   const TEXTOS = Object.entries(B['BM_ALERTAS_CATALOGO'] as Record<string, string>);
   it('las causas con aviso son exactamente los motivos de lectura del catálogo marcados como defecto', () => {
     expect(Object.keys(B['BM_ALERTAS_CATALOGO']).sort()).toEqual(MOTIVOS_DE_LECTURA.filter((m) => b('cePase')(m).alerta === true).sort());
-    expect(B['BM_VENTANA_ALERTA_CATALOGO_MS=CX_VENTANA_ALERTA_MS']).toBe(SEIS_H);
+    expect(B['BM_VENTANA_ALERTA_CATALOGO_MS']).toBe(SEIS_H);
   });
   it('NEGADO: lo transitorio, lo normal y lo que no es lectura del catálogo no están libres', () => {
     for (const m of ['interno', 'limite', 'sin_cotizacion', 'cotizacion_vencida', 'sin_catalogo', 'mercado_desconocido', 'pedido_rechazado', '__proto__', 'constructor', 'toString', '', 7, null, undefined]) expect(b('bmAlertaCatalogoLibre')({}, m, AHORA)).toBe(false);

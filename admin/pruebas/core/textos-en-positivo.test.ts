@@ -269,6 +269,13 @@ export const EXCEPCIONES_POSITIVO: ExcepcionPositivo[] = [
   { archivo: "Flujos/src/modulos/pedidos/comprobante-diferencias.js", fragmento: "No pude avisar a recepción; escríbele directo con el botón.", porque: "pendiente B3: archivo vedado en este bloque; lo cambia Rearquitectura (anotado para su sesión)" },
   { archivo: "Flujos/src/modulos/pedidos/factura.js", fragmento: "El dato «codigosDelPedido.prefijo» falta o no es válido en l", porque: ERR },
   { archivo: "Flujos/src/modulos/productos/intencion-de-catalogo.js", fragmento: "Esa opción ya no está vigente.", porque: "pendiente B3: texto que llega al cliente; propuesta nº 47 de la lista C (NOVUCHAT_textos-B3-bloque-3-lista-C_2026-12-14.md). Decide Andres por botón" },
+  // E4 de la migración de Casa Bermejo (16/12/2026): piezas comunes nuevas; ninguna de estas cadenas llega al cliente.
+  { archivo: "Flujos/src/core/texto/nombre-y-documento.js", fragmento: "ndCrear: d.intenciones debe ser una lista, no vacía", porque: ERR },
+  { archivo: "Flujos/src/core/texto/nombre-y-documento.js", fragmento: "ndCrear: d.rotulos debe ser una lista no vacía", porque: ERR },
+  { archivo: "Flujos/src/modulos/pedidos/entrega-por-pasos.js", fragmento: "buenas noches|ok|listo|bueno|no mejor|mejor|entonces", porque: DET },
+  { archivo: "Flujos/src/modulos/productos/coincidencias.js", fragmento: "ninguna (el catálogo no tiene lo que nombra: dilo y ofrece lo que sí figura)", porque: MOD },
+  { archivo: "Flujos/src/modulos/productos/intencion-de-catalogo-externa.js", fragmento: "debe ser un texto no vacío", porque: ERR },
+  { archivo: "Flujos/src/modulos/venta-digital/catalogo-externo-complemento.js", fragmento: "debe ser un arreglo de textos no vacíos", porque: ERR },
   { archivo: "Flujos/src/modulos/venta-digital/catalogo-externo.js", fragmento: "En este momento no puedo darte esa información. Te paso con ", porque: "pendiente B3: texto que llega al cliente; propuesta nº 48 de la lista C (NOVUCHAT_textos-B3-bloque-3-lista-C_2026-12-14.md). Decide Andres por botón" },
   { archivo: "Flujos/src/modulos/venta-digital/cobro.js", fragmento: "PRUEBA · COBRO SIMULADO: este QR es de demostración, no cobr", porque: SEG },
   { archivo: "Flujos/src/modulos/venta-digital/cobro.js", fragmento: "El comprobante no muestra a qué cuenta", porque: DET },
