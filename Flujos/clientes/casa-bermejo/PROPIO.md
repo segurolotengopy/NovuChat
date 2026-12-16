@@ -242,5 +242,6 @@ Plan: `NOVUCHAT_bermejo-E3-plan_2026-12-16.md`. Se incluyen desde su fuente, jus
   - E4f: las intenciones `bmQuierePagar`, `bmPideIdentidad`, `bmCorporativo`, `bmPideFactura`, `bmQuiereHablar`, y `BM_RE_NO_SABE`.
   - E5: `bmPromptTurno`, `bmCuerpoModelo`, `bmParaMemoria`, `bmContexto`, `bmDerivar` (reloj propio de `sin_avance`), `bmFichaVigente`, `bmFichaBase`, `bmCarrito*`, `bmEntregaDeFicha`, `bmPiezasConTopesDelFlujo`, `bmLineasParaHuella`, `bmCarritoVigente` (topes 30/50 frente a 50/99: se conservan 30/50, decisión D2).
   - E6: `BM_RECUERDOS`, `BM_LARGO_RECUERDO`, `BM_VENTANA_CONSULTA_MS`, `BM_VENTANA_RECEPCION_MS`, `BM_MINUTOS_QR`, `bmNombreNegocio` (mismo valor, pero la fuente común no se puede incluir sin redeclarar `vdDato`).
+- **Tope de código propio:** 3.423 líneas medidas (bajó de 3.496).
 - **Aviso a Rearquitectura:** la cabecera de `core/texto/niega-ia-normalizado.js` queda desactualizada (dice que solo Walisuma la incluye); la corrige la sesión dueña.
 - **Defecto previo anotado (dueño: la migración, E5):** Walisuma tiene `PED_TOPES` 50/99 y el servidor corta en 30/50 (`pedidoDelQr.ts`).
