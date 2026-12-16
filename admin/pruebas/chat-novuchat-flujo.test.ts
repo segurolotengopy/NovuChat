@@ -5177,6 +5177,54 @@ describe('la promo de temporada por el flujo: la bienvenida de la campaña, los 
     for (const m of ['¿eres real?', '¿hablo con una persona?', '¿es real o es un programa?', '¿es real o una grabación?', '¿es real o es chatgpt?', '¿quien responde es real?',
       '¿es real que atiende alguien?', '¿esto es real o son mensajes automáticos?', '¿es real este chat?', 'es real?', '¿esto es real o es un bot?']) expect(cuerpo(j.texto(m).aMi[0]!), m).toMatch(/asistente virtual/);
   });
+  it('en la campaña, «¿Cuánto cuesta?» con nombre y negocio da los precios CON el descuento, no USD 65 y 125 (reclamo del 15/12/2026, prueba real con Haiku)', () => {
+    const w = crear({ ahoraMs: DIC, panel: panel({ campanas: [CAMP] }) });
+    sembrar(w, OTRA, { nombre: 'Andres', empresa: 'Moda Andina', promo: true, planesMostrados: true, ultimoMs: DIC - 5 * MIN, historial: [{ r: 'u', t: 'Hola, vi su anuncio de la Promo Navideña' }, { r: 'a', t: 'detalle de la promo' }] });
+    const j = jugar(w, OTRA);
+    const t = j.texto('¿Cuánto cuesta?');
+    const todo = t.aMi.map((m) => cuerpo(m)).join(' ');
+    expect(todo).toMatch(/Te cuento un poco más de los planes/);
+    expect(todo).toMatch(/\*USD 32,50\*/);
+    expect(todo).toMatch(/\*desde USD 62,50\*/);
+    expect(todo).toMatch(/31 de diciembre/);
+    expect(todo).not.toMatch(/Setup estándar es de USD 65/);
+    // La segunda vez, el resumen también lleva el descuento.
+    const todo2 = j.texto('¿Cuánto cuesta?').aMi.map((m) => cuerpo(m)).join(' ');
+    expect(todo2).toMatch(/En resumen/);
+    expect(todo2).toMatch(/USD 32,50/);
+    expect(todo2).not.toMatch(/Setup estándar USD 65/);
+  });
+  it('NEGADO: fuera de la campaña (promo vigente, conversación orgánica) y con la promo vencida, el complemento de planes no cambia (USD 65 y desde USD 125)', () => {
+    for (const [ahora, promo] of [[DIC, false], [DIC + 40 * 24 * 60 * MIN, true]] as const) {
+      const w = crear({ ahoraMs: ahora, panel: panel({ campanas: [CAMP] }) });
+      sembrar(w, MAMA, { nombre: 'Ana', empresa: 'Moda Andina', promo, planesMostrados: true, ultimoMs: ahora - 5 * MIN, historial: [{ r: 'u', t: 'hola' }, { r: 'a', t: 'planes' }] });
+      const todo = jugar(w, MAMA).texto('¿Cuánto cuesta?').aMi.map((m) => cuerpo(m)).join(' ');
+      expect(todo, String(promo)).toMatch(/Te cuento un poco más de los planes/);
+      expect(todo, String(promo)).toMatch(/Setup estándar es de USD 65/);
+      expect(todo, String(promo)).not.toMatch(/32,50|62,50/);
+    }
+  });
+  it('con la promo vigente, «¿Tienes alguna promoción por navidad?» recibe la respuesta de la promo también en una conversación ORGÁNICA (reclamo del 16/12/2026: «ese dato no lo tengo»)', () => {
+    for (const q of ['Tienes alguna promoción por navidad?', '¿Hay alguna oferta?', '¿tienen promos?']) {
+      const w = crear({ ahoraMs: DIC });
+      const j = jugar(w, MAMA);
+      j.texto('Hola');
+      const todo = j.texto(q).aMi.map((m) => cuerpo(m)).join(' ');
+      expect(todo, q).toMatch(/Promo Navideña/);
+      expect(todo, q).toMatch(/31 de diciembre/);
+      expect(todo, q).not.toMatch(/no lo tengo/);
+    }
+  });
+  it('NEGADO: vencida la promo, «¿tienes alguna promoción?» no la ofrece; y «mis clientes piden promociones» habla de SU negocio, no pide la promo', () => {
+    const w = crear({ ahoraMs: DIC + 40 * 24 * 60 * MIN });
+    const j = jugar(w, MAMA);
+    j.texto('Hola');
+    expect(j.texto('Tienes alguna promoción por navidad?').aMi.map((m) => cuerpo(m)).join(' ')).not.toMatch(/Promo Navideña|50%/);
+    const w2 = crear({ ahoraMs: DIC });
+    const j2 = jugar(w2, MAMA);
+    j2.texto('Hola');
+    expect(j2.texto('mis clientes piden promociones').aMi.map((m) => cuerpo(m)).join(' ')).not.toMatch(/Hasta el 31 de diciembre tenemos la Promo Navideña/);
+  });
   it('NEGADO: fuera de la campaña, «Esto es real» no recibe la promo', () => {
     const w = crear({ ahoraMs: DIC });
     const j = jugar(w, TERCERA); j.texto('Hola');

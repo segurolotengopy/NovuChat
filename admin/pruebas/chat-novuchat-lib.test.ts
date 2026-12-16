@@ -2239,6 +2239,16 @@ describe('el sitio web: lo anexa el código, con tope, antes de la pregunta fina
     expect(ins('Respuesta larga con contenido.\n\n¿Cómo te llamas y cómo se llama tu negocio? 😊').texto).toBe('Respuesta larga con contenido.\n\n' + FRASE + '\n\n¿Cómo te llamas y cómo se llama tu negocio? 😊');
     expect(ins(r.texto).puso).toBe(false); // no se duplica
   });
+  it('chInsertarSitio: con la pregunta a mitad de frase («Por cierto, para dejarlo anotado, ¿cómo te llamas…?»), el sitio va ANTES de esa frase, no la parte (16/12/2026); un decimal no es fin de frase', () => {
+    const ins = (t: string): J => f('chInsertarSitio')(CFG, fichaCon(), t, 0);
+    const pd = 'Por cierto, para dejarlo anotado y orientarte mejor, ¿cómo te llamas y cómo se llama tu negocio? 😊';
+    expect(ins('Ese dato no lo tengo.\n\n¿Te gustaría hablar con alguien de nuestro equipo?\n\n' + pd).texto)
+      .toBe('Ese dato no lo tengo.\n\n¿Te gustaría hablar con alguien de nuestro equipo?\n\n' + FRASE + '\n\n' + pd);
+    expect(ins('Cuesta USD 32.50 al mes. ¿Te gustaría verlo?').texto).toBe('Cuesta USD 32.50 al mes. ' + FRASE + ' ¿Te gustaría verlo?');
+    // NEGADO: nunca «…mejor, Si quieres ver…» (el sitio entre la coma y la pregunta).
+    expect(ins('Hola. ' + pd).texto).not.toMatch(/mejor, Si quieres/);
+    expect(ins('Hola. ' + pd).texto).toBe('Hola. ' + FRASE + ' ' + pd);
+  });
   it('chInsertarSitio: tope de 2 por ventana (saneado como los demás contadores), reinicio con la ventana, y solo si CABE (con la reserva de la lista); nunca recorta el mensaje', () => {
     const ins = (t: string, ficha: J, reserva = 0): J => f('chInsertarSitio')(CFG, ficha, t, reserva);
     expect(ins('Hola. ' + PREG, fichaCon({ sitiosVentana: 1 })).puso).toBe(true);

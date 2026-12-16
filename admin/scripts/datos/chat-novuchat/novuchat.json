@@ -459,6 +459,20 @@
         "planesIntro": "¡Claro! 🎄 Este es el detalle con nuestra Promo Navideña:",
         "planesIntroRepite": "¡Con gusto te lo comparto otra vez! 🎄"
       },
+      "complementoPlanes": {
+        "nota": "En una conversación de la campaña, el complemento de planes da los precios CON el descuento; las cifras las calcula el código (reclamo de Andres, 15/12/2026).",
+        "resumen": {
+          "intro": "En resumen 🎄:",
+          "estandar": "Setup estándar USD {estandarPromo} con la Promo Navideña (antes USD {estandar})",
+          "aMedida": "Setup a medida desde USD {medidaPromo} (antes desde USD {medida})",
+          "mensual": "planes mensuales desde USD {mensual}, sin descuento"
+        },
+        "partes": [
+          "Te cuento un poco más de los planes 😊: es un servicio prepago mensual, con precios en USD que se cobran en bolivianos al tipo de cambio oficial del BCB.",
+          "Los planes se diferencian por cuántas agendas manejas (Impulso 1, Crecimiento hasta 5, Pro hasta 10) y por el tamaño del catálogo de productos (hasta 20, 100 y 500); Pro suma soporte prioritario y todos incluyen la consola web.",
+          "Con la Promo Navideña 🎄, el Setup estándar baja de USD {estandar} a *USD {estandarPromo}* ({pct}% OFF), pago único (configuración llave en mano y conexión a Meta); el Setup a medida, de desde USD {medida} a *desde USD {medidaPromo}*, es para integraciones con ERP, CRM y sistemas propios. La mensualidad no tiene descuento, y la promo vale para quien acepte y pague la instalación hasta el 31 de diciembre."
+        ]
+      },
       "precios": {
         "promoLineas": [
           "Instalación Estándar: de ~USD {estandar}~ ➡️ *USD {estandarPromo}* ({pct}% OFF), pago único: configuración llave en mano y conexión oficial a Meta.",
