@@ -126,7 +126,7 @@ botón por comercio). Solo se declara lo demostrable en `Flujos/clientes/`; lo d
 | Walisuma | `venta-digital` | `Flujos/clientes/walisuma/walisuma.json`, mismo mapa |
 | Casa Bermejo | `venta-digital` | `Flujos/clientes/casa-bermejo/construir.mjs:112` arma «Config del negocio» con `core/sin-agente/venta-digital/config-del-negocio.js`; tres lecturas propias en `campos-del-asistente-propios.json` |
 | Chat de NovuChat | `chat-captacion` | `Flujos/clientes/novuchat/chat-novuchat.novuchat.json`, mismo mapa |
-| CEAMI Calacoto (demostración) | por confirmar | `Flujos/clientes/ceami-demo/PROPIO.md` dice «lienzo del Demo B más datos», pero la fila del Demo A dice que corrió por el mismo número; no se demuestra una sola variante |
+| CEAMI Calacoto (demostración) | `venta-con-agente-guion-propio` (anotada el 16/12/2026 con botón de Andres) | `Flujos/clientes/ceami-demo/ceami-demo.json` usa el core de venta y su `instruccionesExtra` fija el trato y los emojis; mismo mapa. Si el guion dejara de fijarlos, pasa a `venta-con-agente` |
 
 ## Estado al 21/11/2026 (Demo A y Demo B publicados con los ajustes de retención)
 
