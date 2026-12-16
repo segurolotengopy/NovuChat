@@ -245,12 +245,51 @@ del proyecto de producción. Lo que hay:
     intentos (toda Function iniciada en cualquier intento necesita su «Successful» en alguno: un «Skipped (No changes
     detected)» posterior NO la salva), y R1, R2, R4 y R6 sobre el último intento. Tras el tercer intento sigue exigiendo
     «Deploy complete!», todas las Functions confirmadas y «release complete» de cada sitio, o el job falla. El paso
-    `desplegar` tiene su propio `timeout-minutes: 20`, menor que el del job (44 en staging, 51 en producción: 28 − 4 + 20 y 35 − 4 + 20), para que
-    un exceso falle el paso y no cancele el job (con `!cancelled()` el health check y el rollback siguen corriendo).
+    `desplegar` tiene su propio `timeout-minutes`, menor que el del job (desde el 16/12/2026: 30, con el job en 54 en staging y 61 en
+    producción: 28 − 4 + 30 y 35 − 4 + 30), para que un exceso falle el paso y no cancele el job (con `!cancelled()` el health check y el
+    rollback siguen corriendo).
     NO verificado: si firebase-tools omite por mismo hash una Function cuya actualización anterior falló (no pude leer su
-    código fuente); el registro acumulado cubre ese peor caso de todos modos. Si el número de Functions crece mucho más,
-    el siguiente paso es desplegar por tandas con `--only functions:…`. Pruebas: `W2b` en
+    código fuente); el registro acumulado cubre ese peor caso de todos modos. Ese siguiente paso, desplegar por tandas,
+    se tomó el 16/12/2026 (punto siguiente). Pruebas: `W2b` en
     `admin/pruebas/despliegue-compuerta.test.ts` y las `C16` a `C20` de la compuerta.
+  - **Despliegue por tandas (16/12/2026).** Con **92 Functions** en `us-east1` el despliegue del 16/12 quedó a medias en staging y en
+    producción (corrida del despliegue, intento 1: cuota más «unexpected state», fatal en producción; 12 Functions sin confirmar y Hosting sin
+    publicar). firebase-tools 15.28.1 actualiza con concurrencia fija de 40, sin opción para cambiarla, y cada cupo cubre la escritura y su
+    espera; repetir el despliegue completo no alcanza. **Diseño** (`scripts/desplegar-por-tandas.sh`, el mismo para staging y producción;
+    `desplegar-dev`, la simulación y el rollback no cambian):
+    1. `scripts/listar-functions.cjs functions/lib/index.js` saca la lista del código compilado (cada exportación con `__endpoint`, el
+       mismo criterio que `admin/pruebas/frontera/despliegue.json`). Falla, antes de escribir nada, ante un grupo, un id fuera de
+       `^[A-Za-z][A-Za-z0-9_]*$` (firebase-tools empareja el selector también como prefijo partido por `-` y `.`) o una lista vacía.
+    2. **Control previo de retiradas**, de solo lectura: `firebase functions:list --json`, filtrado por el codebase `admin`. Si la nube
+       tiene una Function que no está en el código y `FIREBASE_DEPLOY_FORCE` está vacía, falla antes de escribir nada y la nombra. Si la
+       lectura falla o su JSON no se entiende, avisa con `::warning::` que el control no corrió y sigue. Formato verificado en el código
+       de firebase-tools 15.28.1 (y 15.27.0): `lib/bin/cli.js` no imprime registros con `--json`, `lib/command.js` escribe
+       `{"status":"success","result":[…]}`, `lib/commands/functions-list.js` devuelve los endpoints y `lib/gcp/cloudfunctionsv2.js` toma
+       `codebase` de la etiqueta `firebase-functions-codebase`.
+    3. **Pase 0**: lo de `SOLO` que no es `functions` ni `hosting*` (reglas, índices, Storage). **Tandas**: `TAMANO_TANDA: '40'`,
+       balanceadas (92 → 3 tandas de 31 o menos), `--only functions:admin:a,functions:admin:b,…`, con una espera previa de
+       max(0, 65 − segundos desde el inicio de la tanda anterior). **Pase final**: `functions` y `hosting*` tal como vienen en `SOLO`;
+       las Functions salen «Skipped» y Hosting se publica al final, solo si todo lo anterior terminó. Sin `functions` en `SOLO`, un solo
+       pase, igual que antes.
+    4. Cada pase reusa el bucle de la cuota (hasta 3 intentos, 70 s, compuerta y registro acumulado propio). «unexpected state» sigue
+       fatal en producción y con su excepción solo en staging. Si falla un pase anterior al final: `completo=false` y
+       `hosting_publicado=ninguno` (Hosting no se tocó, el rollback no corre y post-despliegue dice «Hosting no se publicó»); si falla el
+       final, vale lo que diga su compuerta. `candidatas` junta las de todos los pases y se escribe una vez.
+    5. **R8** en la compuerta, solo en el pase final (`FUNCTIONS_ESPERADAS` y `REGISTRO_TANDAS`): falla si una Function de la lista no
+       tiene «Successful» ni «Skipped» en las tandas, si el pase final crea o actualiza una que no estaba en la lista, o si lo que el
+       pase final descubre no coincide con la lista. Si el final vuelve a actualizar una que sí estaba, solo `::warning::`.
+    6. **Topes**: el paso pasa de 20 a 30 minutos y el job de 44 a 54 (staging) y de 51 a 61 (producción). El peor caso completo (tres
+       intentos en cada pase) no cabe: el tope del paso lo corta, el paso falla y el health check y el rollback siguen corriendo.
+    **Corrección sobre el borrado:** sin `--force`, una Function retirada del código NO queda olvidada en la nube: en modo no
+    interactivo firebase-tools **aborta el despliegue entero** (`promptForFunctionDeletion`, `lib/deploy/functions/prompts.js`, 15.28.1)
+    con «Aborting because deletion cannot proceed in non-interactive mode». Con tandas, ese aborto llegaría recién en el pase final, con
+    todas las Functions ya actualizadas y Hosting sin publicar; por eso el control previo. Con `--force` el pase final la borra.
+    **NO verificado:** (1) si un 429 de cuota cuenta él mismo como escritura para la cuota; (2) si el hash que firebase-tools calcula
+    (código empaquetado, variables y secretos; `cache/applyHash.js`) coincide entre `--only functions:admin:…` y el despliegue completo:
+    leído el código, no depende de `--only`, y las Functions nombradas en `--only` nunca se omiten (`targetedByOnly`, `planner.js`), pero
+    no se probó contra la nube; si no coincide, el pase final las vuelve a actualizar todas juntas (R8 lo avisa) y la cuota vuelve a
+    jugar; (3) si las tandas eliminan «unexpected state». Pruebas: `L1` a `L3`, `T1` a `T5`, `R8`, `W1`, `W2`, `W2b`, `W4b` y `W9` en
+    `admin/pruebas/despliegue-compuerta.test.ts`.
   - **«This deployment is in an unexpected state» (26/11/2026; criterio conservador, la decisión final es del botón de fusión de Andres).**
     firebase-tools (v15.28.1, `fabricator.ts`, `updateV2Function`) imprime «Updated function is not associated with a service. This deployment
     is in an unexpected state - please re-deploy your functions» cuando la API devuelve la actualización SIN el nombre del servicio. No es fatal
