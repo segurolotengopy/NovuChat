@@ -11,9 +11,9 @@ estado `mudado`. Una mudanza **nunca publica**: mueve la carpeta con `git mv` y 
 | agendamiento-senas-vencidas.json | . | barrido | ensamblador | M1 M7 | por asignar (Principal) | pendiente | 1806d41f-c793a4d9-30686e10-c5517a52-1a6380b3-9fba0385-1bd22676-8f7989d2 |
 | bellido-agendamiento.json | . | congelado | ninguno | M1 M2 M6 | por asignar (Principal) | pendiente | e4af433d-29efb80a-0b77b158-3011acf3-be8d94d9-10cf7dd4-899f65a7-186181c4 |
 | demo-a-agendamiento.json | clientes/demo-a | demo | ensamblador | ninguno | Rearquitectura | mudado | e6bba181-d1b839ff-e34061f7-6ca13627-240c4662-4796a2e0-7b7b903c-e72de455 |
-| ceami-demo.json | clientes/ceami-demo | demo | ensamblador | ninguno (generado desde el lienzo del Demo B, B3a) | por asignar (Principal) | pendiente | bdc6c995-b4c4ed92-a0b627f6-00bbee00-fe1b0a0a-9c957d57-997e51a6-dff220ec |
+| ceami-demo.json | clientes/ceami-demo | demo | ensamblador | ninguno (generado desde el lienzo del Demo B, B3a) | por asignar (Principal) | pendiente | debe0a4d-dd247560-f34e7a5f-87b7212e-17d8a206-e8272f1d-ff5e160b-e2249c84 |
 | demo-a-recordatorios.json | . | demo | ensamblador | M1 | por asignar (Principal) | pendiente | 7d06ea44-1c362f84-bae2afe3-e7a2a521-b2c865cc-a3736245-ae83472d-22988404 |
-| demo-b-venta-cobro.json | clientes/demo-b | demo | ensamblador | ninguno | Rearquitectura | mudado | 51e5c000-ebee0f5d-bb8b92bb-ddc86951-a1ed7703-d6cdc801-17019bf9-9af93c50 |
+| demo-b-venta-cobro.json | clientes/demo-b | demo | ensamblador | ninguno | Rearquitectura | mudado | 59a48e88-f54d5662-2196b090-3992a043-4ea5066a-a9369409-59321fc9-86bc0f5b |
 | error-envio-incierto.json | . | barrido | ensamblador | M1 | por asignar (Principal) | pendiente | 2ff4b291-ed46e596-13a95489-8cccdf57-adc9df5b-079cd030-7eb163fa-0c73fe27 |
 | novuchat-onboarding.json | . | congelado | ensamblador | M1 M6 M7 | por asignar (Principal) | pendiente | 09764ec8-3b4b0f50-dbe58316-ea362d32-10b919ad-f1cbaa6e-54eab4ac-12de473b |
 | salida-de-persona.json | . | barrido | ensamblador | M1 M7 | por asignar (Principal) | pendiente | b4b45eef-f326ed2f-189066a8-bce521b9-4915b95c-6e460b9a-62418d24-0f7ecafc |

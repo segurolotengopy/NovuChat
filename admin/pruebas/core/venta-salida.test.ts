@@ -511,7 +511,9 @@ describe('(6b) Meta rechaza el QR: el cliente no queda en silencio (03/10/2026, 
     const salida = enviar(s, { numeroDueno: '', nombreNegocio: 'Un Negocio' });
     expect(salida['conBoton']).toBe(false);
     expect(String(salida['textoParaTexto'])).not.toMatch(/bot[oó]n|wa\.me/);
-    expect(String(salida['textoParaTexto'])).toContain('El QR de tu pedido lo coordina una persona del negocio: te paso con ella.');
+    expect(String(salida['textoParaTexto'])).toContain('La imagen del QR de tu pedido quedó sin enviarse.');
+    // Sin número no hay a quién pasar: el texto no ofrece el traspaso (solo se ofrece lo que se cumple).
+    expect(String(salida['textoParaTexto'])).not.toMatch(/te paso|una persona/i);
   });
 
   it('el fallo del REENVÍO lee el preparador que corrió, y el reporte del QR bueno también', () => {
