@@ -33,3 +33,13 @@ E2 mueve los textos y datos del comercio del código propio al archivo de datos 
 - **La barrera de que el cliente recibe lo mismo es la sección 3**: ANTES contra AHORA, 24 guiones, `DIFERENCIAS_DECLARADAS` vacía, 0 diferencias. E2 no declara ninguna diferencia.
 
 De dónde sale cada valor movido lo prueba `datos.test.ts` (ningún texto movido queda como literal en `Flujos/clientes/casa-bermejo/src/` y todos están en `config-base.json`).
+
+## Etapa E3: meta cerrada (16/12/2026)
+
+Qué hace E3: reemplaza en `Flujos/clientes/casa-bermejo/src/` cada pieza `bm*` que tiene un equivalente común EXACTO (o exacto con parámetros), e incluye la pieza común desde su fuente. Decisión de Andres (16/12/2026, por botón): «E3 solo lo idéntico», y los topes 30/50 del carrito no se tocan.
+
+1. La paridad (sección 3) da 0 diferencias y `DIFERENCIAS_DECLARADAS` sigue vacía. Una sustitución que da diferencias se revierte y pasa a E4/E5; el comparador no se cambia.
+2. 0 mensajes y 0 nodos agregados o quitados; todos los JSON de flujos que no son de Casa Bermejo quedan idénticos.
+3. En `Flujos/src` solo se agrega `modulos/pedidos/pedido-de-venta-opciones.js` (con su prueba); ninguna otra pieza común se edita.
+4. `lineasMax` de Casa Bermejo baja al valor medido.
+5. Lo que NO es equivalente (ficha vigente y base, carrito, entrega base, intenciones, prompt, cuerpo del modelo, memoria, comprobante, líneas del pedido y topes, `bmDerivar`) queda en `PROPIO.md` con su etapa de destino (E4/E5/E6).
