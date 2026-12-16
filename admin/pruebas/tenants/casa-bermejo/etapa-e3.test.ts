@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { cargarFuenteConDatos } from './datos-del-comercio';
-import { RUTAS_COMUNES_E3, RUTAS_RELATIVAS_E3 } from './librerias-comunes-e3';
+import { RUTAS_COMUNES_E3, RUTAS_PROPIAS_E3 } from './librerias-comunes-e3';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const CARPETA = join(AQUI, '../../../../Flujos/clientes/casa-bermejo');
@@ -33,7 +33,7 @@ describe('E3 · el orden de las rutas del manifiesto', () => {
     const lista = CONFIG.librerias;
     const i = lista.indexOf('src/lib/bm.js');
     expect(i).toBeGreaterThan(7);
-    expect(lista.slice(i - 7, i)).toEqual(RUTAS_RELATIVAS_E3.map((r) => r.replace('../src/', '../../src/')));
+    expect(lista.slice(i - 7, i)).toEqual(RUTAS_PROPIAS_E3.map((r) => r.replace('../src/', '../../src/')));
     expect(lista[i + 1]).toBe('src/lib/bm-venta.js');
   });
   it('negada: ANTES no tenía las rutas de E3 y declaraba su propio id de pedido', () => {

@@ -115,10 +115,10 @@ const saludo = nombreSaludo !== '' ? '¡Hola, ' + nombreSaludo + '! Soy el asist
 const conSaludo = (cuerpo) => (fichaAntes.saludado ? cuerpo : saludo + '\n\n' + cuerpo);
 // Una pregunta de la tienda que vino CON otra cosa («¿dónde están ubicados? ¿eres un bot?», «… quiero pagar»): la respuesta de la tienda (del dato del comercio, por código) va ANTEPUESTA en el mismo mensaje de cualquier respuesta del turno (0 mensajes agregados).
 // `Decidir turno` solo marca la pregunta (`plan.ubicacion`, `plan.horario`) cuando hay dato; aquí se vuelve a comprobar: sin dato no se antepone nada, jamás una dirección ni un horario inventados.
-const uTienda = bmUbicacionTienda(c.base, cnPrimero('Traer catálogo'), cfg);
+const uTienda = bmTi.ubicacion(c.base, cnPrimero('Traer catálogo'), cfg);
 const pideUA = c.plan.tipo !== 'ubicacion_tienda' && c.plan.ubicacion === true;
 const pideHA = c.plan.tipo !== 'ubicacion_tienda' && c.plan.horario === true;
-const uAntes = [(pideUA || pideHA) && bmTiendaTieneDato(uTienda, pideUA, pideHA) ? bmRespuestaDeTienda(uTienda, pideUA, pideHA, true) : '', typeof c.plan.datoTexto === 'string' ? c.plan.datoTexto.slice(0, 900) : ''].filter((x) => x !== '').join('\n\n');   // B9, B15 y B20 (15/12/2026): el dato del comercio (envíos, confianza) o lo que el código sabe del pedido va antepuesto en el MISMO mensaje
+const uAntes = [(pideUA || pideHA) && bmTi.tieneDato(uTienda, pideUA, pideHA) ? bmTi.respuesta(uTienda, pideUA, pideHA, true) : '', typeof c.plan.datoTexto === 'string' ? c.plan.datoTexto.slice(0, 900) : ''].filter((x) => x !== '').join('\n\n');   // B9, B15 y B20 (15/12/2026): el dato del comercio (envíos, confianza) o lo que el código sabe del pedido va antepuesto en el MISMO mensaje
 const antepone = (cuerpo) => (uAntes !== '' ? uAntes + '\n\n' + cuerpo : cuerpo);
 // La NOTA del cliente (una por pedido, hasta 500 caracteres): va UNA sola vez, debajo del resumen y rotulada. Las piezas y el total tienen prioridad: la nota ocupa lo que sobra del cuerpo (1.024 en un mensaje con botones) y, si no cabe entera, termina en «…» (nunca oculta una pieza).
 const notaDe = (d) => (typeof d.nota === 'string' && d.nota !== '' ? 'Nota del cliente: ' + (bmNotaMostrable(d.nota) ? d.nota : (usted ? '(queda anotada con su pedido)' : '(queda anotada con tu pedido)')) : '');
@@ -186,17 +186,17 @@ if (puerta.ruta === 'sigue') {
     msgs = [texto(bjTextoBaja(c.base && c.base.tratamiento === 'usted' ? vdTextoFijo('bajaUsted') : undefined), d.porVoz === true ? { evento: 'no_contactar' } : undefined)];
   // UBICACIÓN Y HORARIO DE LA TIENDA (25/11/2026): la dirección en texto, el enlace de Maps como botón «Ver ubicación» y el horario: UN mensaje, todo del dato del comercio (nada inventado). Un `cmEnlace` solo deja pasar https.
   } else if (tipoDePlan === 'ubicacion_tienda') {
-    const u = bmUbicacionTienda(c.base, cnPrimero('Traer catálogo'), cfg);
+    const u = bmTi.ubicacion(c.base, cnPrimero('Traer catálogo'), cfg);
     const pideU = c.plan.ubicacion === true || (c.plan.ubicacion === undefined && c.plan.horario !== true);
     const pideH = c.plan.horario === true;
-    if (!bmTiendaTieneDato(u, pideU, pideH)) {
+    if (!bmTi.tieneDato(u, pideU, pideH)) {
       // No debería pasar (Decidir turno ya derivó sin dato): jamás una dirección ni un horario inventados; pasa con recepción.
       tipoDePlan = 'derivar';
       msgs = [conRecepcion(conSaludo(bmTextoDerivacion(pideU && !u.hayDato ? 'ubicacion_sin_dato' : 'horario_sin_dato', false)))];
     } else if (pideU && u.mapa !== '') {
-      const cuerpoUb = bmSeguro(conSaludo(bmRespuestaDeTienda(u, pideU, pideH, false)), usted);
+      const cuerpoUb = bmSeguro(conSaludo(bmTi.respuesta(u, pideU, pideH, false)), usted);
       msgs = [cmMensaje('cliente', cmEnlace(cuerpoUb, 'Ver ubicación', u.mapa), cuerpoUb, cuerpoUb + '\n\n' + u.mapa, { tipoReporte: 'interactive', conBoton: true })];
-    } else msgs = [texto(conSaludo(bmRespuestaDeTienda(u, pideU, pideH, false)))];
+    } else msgs = [texto(conSaludo(bmTi.respuesta(u, pideU, pideH, false)))];
   } else if (tipoDePlan === 'identidad') {
     msgs = [texto(antepone(vdTextoFijo('identidad').replace('{NEGOCIO}', negocio)))];
   } else if (tipoDePlan === 'audio_fijo') {

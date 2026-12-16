@@ -18,7 +18,7 @@ type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-expli
 type Fn = (...a: any[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const GOLDEN = join(AQUI, 'd.golden.json');
-const FRASES = (JSON.parse(readFileSync(join(AQUI, 'd.datos.json'), 'utf8')) as { frases: Record<string, string> }).frases;
+const FRASES = (JSON.parse(readFileSync(join(AQUI, '../../../../scripts/datos/casa-bermejo/config-base.json'), 'utf8')) as { frases: Record<string, string> }).frases; // el fragmento d.datos.json ya está unido en config-base.json
 
 /** Lo que la rejilla necesita de cualquiera de las dos implementaciones, con la misma forma. */
 interface Api {
