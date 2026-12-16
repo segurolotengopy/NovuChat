@@ -225,7 +225,7 @@ describe('(4) Con datos: saludo más lista, toques y acciones', () => {
     const r = w.mundo.turno(toqueFila('mi:ya-no-existe', 'Vieja'));
     expect(w.agente).toHaveLength(0);
     expect(tipoDe(r)).toEqual(['list']);
-    expect((r.mensajes[0]!.payload['interactive'] as J)['body']['text']).toMatch(/ya no está en el menú/);
+    expect((r.mensajes[0]!.payload['interactive'] as J)['body']['text']).toMatch(/salió del menú/);
   });
   it('NIEGA: el toque de OTRA pieza (una fila del catálogo) no lo toma el menú', () => {
     const w = conMenu();

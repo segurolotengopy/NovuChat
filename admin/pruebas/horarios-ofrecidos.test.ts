@@ -1132,8 +1132,8 @@ describe.each(FLUJOS)('%s · horarios ofrecidos, confirmación y lo ya ofrecido 
       const { c: msg } = turno('17.30', 'Listo.', [consulta(LUNES), agendo(a), agendo(b), agendo(c)], [a, b, c, almuerzo(LUNES)], estado);
       const t = String(msg['respuesta']);
       expect(t).toContain('La cita de Mateo a las 17:30 quedó agendada.');
-      expect(t).toContain('La de Ana a las 18:00 no pudo quedar: ese horario esta fuera de nuestro horario de atencion');
-      expect(t).not.toContain('Luca a las 16:00 no pudo quedar');
+      expect(t).toContain('La de Ana a las 18:00 quedó sin agendar: ese horario esta fuera de nuestro horario de atencion');
+      expect(t).not.toContain('Luca a las 16:00 quedó sin agendar');
       expect(t).toContain('¿Te la agendo?');
       // El título lo escribe el modelo: con vocabulario de cobro, se dice solo la hora.
       const e2: J = { agendaPorTelefono: { [TEL]: { ofrecidos: { [LUNES.iso]: [1050] }, ultima: { fecha: LUNES.iso, mins: [1050], desde: Date.now() },
@@ -1151,7 +1151,7 @@ describe.each(FLUJOS)('%s · horarios ofrecidos, confirmación y lo ya ofrecido 
       const { c } = turno('17.30 consecutivos', 'Quedaron agendadas.', [consulta(LUNES), agendo(a), agendo(b)], [a, b, almuerzo(LUNES)], estado);
       const t = String(c['respuesta']);
       expect(t).toContain('La cita de Mateo a las 17:30 quedó agendada.');
-      expect(t).toContain('La de Luca a las 18:00 no pudo quedar');
+      expect(t).toContain('La de Luca a las 18:00 quedó sin agendar');
       expect(t).not.toContain('no pude dejar tu cita registrada');
       expect(c['reservaVerificada']).toBe(true);
       // Negativa: si no quedó ninguna, sigue el texto configurado por el negocio.

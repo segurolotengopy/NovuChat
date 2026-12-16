@@ -55,7 +55,12 @@ const simulado = previo.qrEsReal === undefined
   ? String(cfg.cobroRealActivo || '') !== 'si'
   : previo.qrEsReal !== true;
 const rotulo = simulado ? String(cfg.rotuloDemo || '').trim() : '';
-const respuestaAlCliente = (rotulo ? rotulo + '\n\n' : '') + 'No pude enviarte la imagen del QR.';
+// Con numero del negocio hay aviso y boton: se ofrece pasar con una persona.
+// Sin numero no hay a quien pasar: solo se dice lo que paso, sin ofrecer nada.
+const hayNumero = String(previo.numeroDueno || cfg.numeroDueno || '').replace(/\D/g, '') !== '';
+const respuestaAlCliente = (rotulo ? rotulo + '\n\n' : '') + (hayNumero
+  ? 'El QR de tu pedido lo coordina una persona del negocio: te paso con ella.'
+  : 'La imagen del QR de tu pedido quedó sin enviarse.');
 const total = String(previo.cobroTotal || '').trim();
 
 return [{ json: {
