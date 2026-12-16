@@ -5,6 +5,7 @@ import { Navigate, useParams } from 'react-router-dom';
 import { db, funciones } from '../../core/lib/firebase';
 import { TextoSeguro } from '../../central/componentes/TextoSeguro';
 import { capacidadesDeConsola, useModulos } from '../../central/lib/flujos';
+import { Pista } from '../../central/componentes/Pista';
 
 /**
  * =============================================================================
@@ -122,13 +123,15 @@ function InventarioDelNegocio({ tenantId }: { tenantId: string }) {
 
   return (
     <section>
-      <h2>Inventario</h2>
-      <p className="ayuda">
-        Lleva las existencias de los productos que usted decide controlar.{' '}
-        <strong>Un producto sin existencias cargadas se ofrece siempre.</strong>{' '}
-        Cuando llega a cero, el asistente deja de ofrecerlo y dice que se acabó. Los pedidos
-        de su catálogo web descuentan solos; lo vendido por WhatsApp se ajusta con «Contar».
-      </p>
+      <div className="titulo-con-pista">
+        <h2>Inventario</h2>
+        <Pista de="Inventario">
+          Lleva las existencias de los productos que usted decide controlar.{' '}
+          Cuando llega a cero, el asistente deja de ofrecerlo y dice que se acabó. Los pedidos
+          de su catálogo web descuentan solos; lo vendido por WhatsApp se ajusta con «Contar».
+        </Pista>
+      </div>
+      <p className="ayuda"><strong>Un producto sin existencias cargadas se ofrece siempre.</strong></p>
 
       {controlados.length > 0 && (
         <div className="cuadricula">

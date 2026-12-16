@@ -4,6 +4,7 @@ import { useParams } from 'react-router-dom';
 import { auth, db } from '../../core/lib/firebase';
 import { TextoSeguro } from '../../central/componentes/TextoSeguro';
 import { limitesDeCuenta } from '../../central/lib/planes';
+import { Pista } from '../../central/componentes/Pista';
 import {
   claveAgenda, moverAgenda, superaElTope, type ContadorAgendas,
 } from '../../../../functions/src/modulos/agenda/agendasContadas';
@@ -169,13 +170,15 @@ export function Funcionarios() {
 
   return (
     <section>
-      <h2>Agenda</h2>
-      <p className="ayuda">
-        Quién atiende qué, y con qué agenda. <strong>Si su negocio es una sola
-        persona no hace falta cargar a nadie</strong>: se usa el calendario del
-        negocio y todo funciona igual. Cargar a las personas sirve cuando
-        atienden varias, para que una cita de una no bloquee la de otra.
-      </p>
+      <div className="titulo-con-pista">
+        <h2>Agenda</h2>
+        <Pista de="Agenda">
+          Quién atiende qué, y con qué agenda. <strong>Si su negocio es una sola
+          persona no hace falta cargar a nadie</strong>: se usa el calendario del
+          negocio y todo funciona igual. Cargar a las personas sirve cuando
+          atienden varias, para que una cita de una no bloquee la de otra.
+        </Pista>
+      </div>
       <p className="ayuda aviso-datos">
         Todos los calendarios de un negocio tienen que ser de <strong>la misma
         cuenta de Google</strong>. Un calendario de otra cuenta no falla al

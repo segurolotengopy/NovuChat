@@ -52,6 +52,8 @@ export const SUITES_PURAS = [
   'pruebas/central/cuenta-activa.test.ts',
   'pruebas/central/menu-lateral.test.ts',
   'pruebas/central/menu-grupos.test.ts',
+  'pruebas/central/pistas.test.ts',
+  'pruebas/central/pista-comportamiento.test.ts',
   'pruebas/central/ayuda.test.ts',
   'pruebas/central/agregar-usuario.test.ts',
   'pruebas/central/quitar-usuario-pantalla.test.ts',

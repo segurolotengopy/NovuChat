@@ -23,6 +23,7 @@ import {
   aCsv, idDeNombre, partirCsv, validarFilas, type FilaCatalogo, type FilaConProblemas,
 } from '../../central/lib/csv';
 import { leerXlsxConAviso } from './xlsx';
+import { Pista } from '../../central/componentes/Pista';
 
 /**
  * CATÁLOGO — servicios o productos con precio. Común a todos los flujos.
@@ -739,13 +740,15 @@ export function Catalogo() {
 
   return (
     <section>
-      <h2>{titulo}</h2>
-      <p className="ayuda">
-        Lo que el asistente puede ofrecer y a qué precio. <strong>Si no está acá,
-        el asistente dice que no lo tiene</strong>: no inventa ni precios ni
-        {conAgenda ? ' servicios' : ' productos'}. Dar de baja un ítem lo saca
-        de la oferta sin borrar su historial.
-      </p>
+      <div className="titulo-con-pista">
+        <h2>{titulo}</h2>
+        <Pista de={titulo}>
+          Lo que el asistente puede ofrecer y a qué precio. <strong>Si no está acá,
+          el asistente dice que no lo tiene</strong>: no inventa ni precios ni
+          {conAgenda ? ' servicios' : ' productos'}. Dar de baja un ítem lo saca
+          de la oferta sin borrar su historial.
+        </Pista>
+      </div>
 
       {avisos.tiendaEnLinea && <p className="ayuda" role="note"><strong>{AVISO_TIENDA_EN_LINEA}</strong></p>}
       {avisos.sinUso && !avisos.tiendaEnLinea && <p className="ayuda" role="note"><strong>{AVISO_SIN_USO}</strong></p>}
@@ -964,25 +967,33 @@ export function Catalogo() {
           <input className="input" maxLength={300} value={nuevo.descripcion}
                  onChange={(e) => setNuevo({ ...nuevo, descripcion: e.target.value })} />
         </label>
-        <label className="field">Foto (opcional)
-          <input className="input" maxLength={500} placeholder="https://…"
-                 value={nuevo.imagenUrl}
-                 onChange={(e) => setNuevo({ ...nuevo, imagenUrl: e.target.value })} />
-        </label>
-        <p className="ayuda">
-          {TEXTO_FOTO}
-        </p>
+        <div className="grupo">
+          <label className="field">Foto (opcional)
+            <input className="input" maxLength={500} placeholder="https://…"
+                   value={nuevo.imagenUrl}
+                   onChange={(e) => setNuevo({ ...nuevo, imagenUrl: e.target.value })} />
+          </label>
+          <p className="ayuda">
+            {TEXTO_FOTO}
+          </p>
+        </div>
         <label className="field">Área o categoría (opcional)
           <input className="input" maxLength={40} value={nuevo.area} placeholder="belleza, gastronomia, retail…"
                  onChange={(e) => setNuevo({ ...nuevo, area: e.target.value })} />
         </label>
-        <label className="field">Precio (déjelo vacío si se cotiza)
-          <input className="input" type="number" min={0} max={1000000} step="0.01" value={nuevo.precio}
-                 onChange={(e) => setNuevo({ ...nuevo, precio: e.target.value })} />
-        </label>
-        <p className="ayuda">
-          {textoPrecioVacio({ conAgenda, usaLista: camposAsistente !== null && !avisos.sinUso && !avisos.tiendaEnLinea, conCatalogoWeb: conVenta })}
-        </p>
+        <div className="grupo">
+          <label className="field">Precio (déjelo vacío si se cotiza)
+            <input className="input" type="number" min={0} max={1000000} step="0.01" value={nuevo.precio}
+                   onChange={(e) => setNuevo({ ...nuevo, precio: e.target.value })} />
+          </label>
+          <p className="ayuda">
+            {textoPrecioVacio({ conAgenda, usaLista: camposAsistente !== null && !avisos.sinUso && !avisos.tiendaEnLinea, conCatalogoWeb: conVenta })}
+          </p>
+          <p className="ayuda">
+            El precio es lo que el asistente le va a decir al cliente. Un precio
+            equivocado acá es una promesa que el negocio no quiso hacer.
+          </p>
+        </div>
         <label className="field">Moneda
           <select className="input" value={nuevo.moneda}
                   onChange={(e) => setNuevo({ ...nuevo, moneda: e.target.value })}>
@@ -992,22 +1003,20 @@ export function Catalogo() {
         </label>
         {conDuracion && (
           <>
-            <label className="field">Duración
-              <select className="input" value={nuevo.duracionMin}
-                      onChange={(e) => setNuevo({ ...nuevo, duracionMin: e.target.value })}>
-                {DURACIONES.map((m) => <option key={m} value={m}>{m} min</option>)}
-              </select>
-            </label>
-            <p className="ayuda">
-              Va en bloques de 15 minutos porque la agenda se ofrece así. Con un
-              servicio de 50 minutos quedan huecos de 10 que no se pueden vender.
-            </p>
+            <div className="grupo">
+              <label className="field">Duración
+                <select className="input" value={nuevo.duracionMin}
+                        onChange={(e) => setNuevo({ ...nuevo, duracionMin: e.target.value })}>
+                  {DURACIONES.map((m) => <option key={m} value={m}>{m} min</option>)}
+                </select>
+              </label>
+              <Pista de="Duración">
+                Va en bloques de 15 minutos porque la agenda se ofrece así. Con un
+                servicio de 50 minutos quedan huecos de 10 que no se pueden vender.
+              </Pista>
+            </div>
           </>
         )}
-        <p className="ayuda">
-          El precio es lo que el asistente le va a decir al cliente. Un precio
-          equivocado acá es una promesa que el negocio no quiso hacer.
-        </p>
         {/* Deshabilitado EN EL TOPE, con el porqué al lado: un botón gris sin
             explicación se lee como que la consola se colgó. */}
         <button type="submit" className="btn btn-primary" disabled={lleno}>Agregar</button>
@@ -1880,12 +1889,14 @@ function VistaPrevia({ tenantId, conVenta }: { tenantId: string; conVenta: boole
 
   return (
     <div className="vista-previa">
-      <h3>Cómo lo ve su cliente</h3>
-      <p className="ayuda">
-        Es la página de verdad, con los mismos filtros: <strong>lo que no tiene
-        precio y lo que está agotado no se publica</strong>. Desde acá no se
-        pueden hacer pedidos — es solo para mirar.
-      </p>
+      <div className="titulo-con-pista">
+        <h3>Cómo lo ve su cliente</h3>
+        <Pista de="Cómo lo ve su cliente">
+          Es la página de verdad, con los mismos filtros: <strong>lo que no tiene
+          precio y lo que está agotado no se publica</strong>. Desde acá no se
+          pueden hacer pedidos — es solo para mirar.
+        </Pista>
+      </div>
       {/* AVISO ANTES DE ABRIR, y no una vista previa que se explica sola. Si el
           catálogo está apagado, el marco muestra el mensaje que vería un
           CLIENTE —«este negocio todavía no publicó su catálogo»—, que al
