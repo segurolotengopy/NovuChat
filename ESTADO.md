@@ -8,7 +8,7 @@
 > bitácora del mes. **Nunca contiene secretos**: solo estado, decisiones y
 > próximos pasos. (`Analisis/41` §5.5 y §9.4.)
 
-**Última actualización:** 2026-12-14 (consola; cierre de la rearquitectura, del 2026-12-08; el resto, del 2026-11-07), armada desde git, `docs/versiones-por-cliente.md`
+**Última actualización:** 2026-12-16 (consola; cierre de la rearquitectura, del 2026-12-08; el resto, del 2026-11-07), armada desde git, `docs/versiones-por-cliente.md`
 y la bitácora; `./scripts/estado-generado.sh` **no se corrió** (necesita nube, n8n
 y Firestore). Lo que no se pudo verificar dice «sin verificar». El detalle del día
 está en `bitacora/2026-11.md`.
@@ -26,11 +26,12 @@ está en `bitacora/2026-11.md`.
   republicó el 11/12 desde `64c117a6`). Fotos exactas: 150 de 152 en la batería real del 10/12
   (Functions `v0.33.0`). Queda la Etapa 8 y el PR de mejoras de la comparación de fotos.
 
-- **Consola y Functions:** `v0.34.0`, en producción desde el 14/12/2026 (la armó la
-  Principal). Incluye el botón «Ayuda» en cada pantalla y el «Manual» en el menú
-  (PR #1296), verificados en producción en la cuenta de demostración. Siguen, por
-  botón de Andres del 14/12: «Enviar invitación» de Usuarios (no envía correo) y el
-  trato de usted en toda la consola. Detalle en `bitacora/2026-12.md`.
+- **Consola y Functions:** `v0.38.0`, en producción desde el 16/12/2026 (12:5x, segundo
+  intento: el primero quedó a medias por la cuota de escrituras de Cloud Functions). Configuración
+  muestra solo los campos que el asistente de cada comercio usa (los 8 comercios tienen anotado su
+  tipo), guarda aunque falte el número de recepción, el menú va agrupado y las explicaciones van
+  detrás de un «?». **Falta** la prueba por WhatsApp de que un cambio de Configuración llega al
+  asistente (reclamo del 14/12, abierto). Detalle en `bitacora/2026-12.md`.
 - **miniCRM:** no cambia nada para los 12 comercios existentes (ninguno tiene
   `config/crm` ni `enlaces/minicrm`). La edición por Gmail sigue apagada sin
   `GOOGLE_OAUTH_CLIENT_ID`; encenderla toca el `.env`, la compuerta `diff` y su
