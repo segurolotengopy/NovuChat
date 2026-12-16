@@ -6,7 +6,7 @@
  *     sin el bloque, la salida es idéntica a la de hoy;
  *   · `nodo-prospecto`: toma la señal de la respuesta de la ingesta (`campanaSaliente.resultado`), no de lo que dijo el cliente;
  *   · `nodo-releer-antes-de-agregar`: descarta los items `campana` (ya los emitió «Decidir fila»).
- * Mensajes por conversación: 0 (escribir en la hoja no envía WhatsApp). Nodos del chat: 78 (+0).
+ * Mensajes por conversación: 0 (escribir en la hoja no envía WhatsApp). Nodos del chat: 78 (+0), sin los 4 de la cadena de Anthropic del core.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -15,6 +15,7 @@ import { compileFunction } from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GLOBALES_FUERA_DEL_SANDBOX } from '../../lib/flujo.ts';
 // @ts-expect-error módulo .mjs sin tipos
+import { NODOS_DEL_MODELO_CLAUDE } from '../../../../Flujos/src/core/modelo/modelo.mjs';
 import { inyectarMapa, validarMapaCrm } from '../../../../Flujos/src/modulos/crm/construir-crm.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -94,9 +95,9 @@ describe('el bloque `crm.campanaSaliente`: contrato y validador', () => {
     expect(con.crmEncabezadosEsperados(MAPA_CON)).toEqual(sin.crmEncabezadosEsperados(MAPA_SIN));
     expect(con.crmEncabezadosEsperados(MAPA_CON)).toEqual(TITULOS);
     expect(con.crmEncabezadosCola(MAPA_CON)).toEqual([...sin.crmEncabezadosCola(MAPA_SIN), 'Campaña: fecha de envío', P, Q, 'Campaña: nombre']);
-    // El flujo ARMADO del chat: 78 nodos (+0), el rango de lectura sigue en A3:J y el mapa inyectado lleva el bloque.
+    // El flujo ARMADO del chat: 78 nodos (+0, sin los 4 del modelo de Claude), el rango de lectura sigue en A3:J y el mapa inyectado lleva el bloque.
     const armado = JSON.parse(readFileSync(join(RAIZ, 'Flujos', 'clientes', 'novuchat', 'chat-novuchat.novuchat.json'), 'utf8')) as { nodes: Array<{ name: string; parameters: { jsCode?: string; options?: { dataLocationOnSheet?: { values: { range: string } } } } }> };
-    expect(armado.nodes).toHaveLength(78);
+    expect(armado.nodes.filter((n) => !NODOS_DEL_MODELO_CLAUDE.includes(n.name))).toHaveLength(78); // (sin los 4 de la cadena de Anthropic del core)
     expect(armado.nodes.find((n) => n.name === 'Buscar teléfono en planilla')?.parameters.options?.dataLocationOnSheet?.values.range).toBe('A3:J');
     expect(armado.nodes.find((n) => n.name === 'Releer teléfono antes de agregar')?.parameters.options?.dataLocationOnSheet?.values.range).toBe('A3:J');
     const conMapa = armado.nodes.filter((n) => (n.parameters.jsCode ?? '').includes('const CRM_MAPA = {'));

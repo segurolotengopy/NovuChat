@@ -913,7 +913,7 @@ export async function correrCaso({ caso, rep, flujo, lib, opciones, credencial, 
       'Describir imagen': () => ({ content: { parts: [{ text: JSON.stringify({ categoria: act.t?.categoria === 'comprobante' ? 'comprobante' : 'otro', texto: String(act.t?.lectura ?? '') }) }] } }),
       'Describir documento': () => ({ content: { parts: [{ text: JSON.stringify({ categoria: act.t?.categoria === 'comprobante' ? 'comprobante' : 'otro', texto: String(act.t?.lectura ?? '') }) }] } }),
       'Esperar ráfaga': async (ll) => { comp.esperas += 1; if (act.alEsperar) await act.alEsperar(); return ll.item; },
-      ...(opciones.anthropic
+      ...(opciones.anthropic || flujo.nodes.some((n) => n.name === 'Llamar al modelo (Anthropic)')
         ? { 'Llamar al modelo (Anthropic)': modeloDeAnthropic('Llamar al modelo'), 'Reintentar el modelo (Anthropic)': modeloDeAnthropic('Reintentar el modelo') }
         : { 'Llamar al modelo': modeloDe('Llamar al modelo'), 'Reintentar el modelo': modeloDe('Reintentar el modelo') }),
       'Enviar a WhatsApp': envio('Enviar a WhatsApp'),
@@ -1307,6 +1307,11 @@ export async function main(argv, deps = {}) {
     if (opciones.ayuda) { d.salida(AYUDA + '\n'); return 0; }
     // Con --anthropic el flujo es el MISMO armado con un modelo `claude-*`, en memoria (el JSON versionado no cambia).
     const flujo = opciones.anthropic ? await armarFlujoClaude(opciones.modelo ?? 'claude-haiku-5-5') : JSON.parse(readFileSync(RUTA_FLUJO, 'utf8'));
+    // Sin --anthropic, el flujo es el versionado: si el dato `modelo` del tenant es de Claude (15/12/2026), el versionado ya lleva la cadena de Anthropic y la corrida usa sus dobles, su clave y su tarifa.
+    if (!opciones.anthropic && flujo.nodes.some((n) => n.name === 'Llamar al modelo (Anthropic)')) {
+      if (opciones.vertex) throw new ErrorDeUso('El modelo del tenant es de Claude: --vertex es de Gemini. Usa --seco o la clave de Anthropic.');
+      opciones = { ...opciones, anthropic: true, modelo: datosDelChat().modelo };
+    }
     if (opciones.anthropic) tarifaVigente = TARIFA_ANTHROPIC;
     const casos = validarCasos(JSON.parse(readFileSync(RUTA_CASOS, 'utf8')));
     const elegidos = opciones.casos ? opciones.casos.map((id) => {
