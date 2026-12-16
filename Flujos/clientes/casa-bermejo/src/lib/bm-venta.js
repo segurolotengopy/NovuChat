@@ -150,18 +150,6 @@ function bmQuiereHablar(n) {
 // El dato tiene que apuntar al catálogo simple (solo productos, descripciones y precios), no a la portada del sitio: el código no puede distinguirlo, lo garantiza quien carga el dato. El sitio Wegic nunca se ofrece (no es del comercio).
 // Los enlaces ajenos que nunca se ofrecen (p. ej. un sitio que no es del comercio) son DATO del comercio (`catalogoExterno.enlacesAjenos`); el resto lo decide la pieza común `cxEnlaceCatalogo`.
 function bmEnlaceCatalogo(base, panel) { return cxEnlaceCatalogo(base && typeof base === 'object' ? base.enlaceCatalogo : '', panel, vdDato('catalogoExterno').enlacesAjenos); }
-// Un texto del modelo que promete un enlace, una página o un botón que el código no pone: se descarta (sale el texto del código).
-const BM_PROMETE_ENLACE = /\b(enlace|enlaces|link|links|pagina web|sitio web|pagina|catalogo web|ver catalogo|boton|botones)\b/;
-// B2 (Estándar 1.1): con catálogo, NUNCA se niega el catálogo ni se dice «no encuentro eso» a secas. El texto del modelo que lo hace se descarta (sale la ruta sin pieza: coincidencias o categorías con el botón). Se prueba sobre el texto normalizado.
-const BM_NIEGA_CATALOGO = /\bno (?:lo |la |los |las )?(?:encuentro|encontre|encontramos)\b[^.!?\n]{0,40}\b(?:catalogo|eso|esa|ese|nada)\b|\bno (?:tenemos|tengo|contamos con|disponemos de|manejamos|hay) (?:un |ningun |el )?catalogo\b|\bno puedo (?:mostrar|mostrarle|mostrarte|compartir|enviar|pasar)\w*\b[^.!?\n]{0,30}\bcatalogo\b|\bno cuento con (?:un |ningun |el )?catalogo\b/;
-function bmNiegaCatalogo(texto) { return BM_NIEGA_CATALOGO.test(vcNorm(texto)); }
-// F-A (#1151), LA RED: con un pedido en curso, un texto del modelo que NIEGA una existencia («No tenemos bicicletas, pero…», «no contamos con…», «no hay…») no llega al cliente con ninguna forma de la pregunta: sale la pieza común «no figura…» con las categorías y el botón.
-// («no hay» solo cuenta si no es «no hay problema / inconveniente / duda»: eso no niega nada.) La barrera principal es estructural (la consulta la resuelve el código antes del modelo); esta red cubre las formas que el código no reconoce.
-const BM_NIEGA_EXISTENCIA = /\bno (?:lo |la |los |las )?(?:tenemos|tengo|contamos|cuento|disponemos|manejamos|vendemos|ofrecemos|trabajamos|existe|existen|encuentro|encontre|encontramos)\b|\bno hay (?!(?:ningun )?(?:problema|inconveniente|duda|apuro|prisa|drama|necesidad|de que preocuparse)\b)/;
-function bmNiegaExistencia(texto) { return BM_NIEGA_EXISTENCIA.test(vcNorm(texto)); }
-// R59 (25/11/2026): el asistente no AFIRMA «precios actualizados» (ni «verifiqué los precios»): el precio se lee del catálogo vivo en cada turno y el sistema no le da al modelo cómo saber qué se actualizó. Se prueba sobre el texto normalizado.
-// El imperativo («verifica que el monto…», «verifique el total») le pide algo al CLIENTE: no afirma que los precios estén verificados (falso positivo de la ronda 2).
-const BM_AFIRMA_PRECIOS = /\b(?:actualiz\w+|actualic\w+|(?!verific(?:a|que|quen)\b)verific\w+)\b[^.!?]{0,40}\b(?:precios?|catalogo|montos?|costos?)\b|\b(?:precios?|catalogo|montos?|costos?)\b[^.!?]{0,40}\b(?:actualiz\w+|verific\w+|vigentes|al dia|confirmad\w+)\b/;
 // R58 / I-4 «Solo escribe el código» (decisión de Andres, 27/11/2026; reemplaza la lista blanca de la cuarta ronda, que ninguna lista de frases podía cerrar).
 // EXCEPCIÓN EXPRESA (D-B, Andres, 28/11/2026): el pase a recepción originado SOLO en falta de avance (motivo `sin_avance`) NO abre esta ventana; si después el cliente pide algo concreto, se atiende normal. La ventana queda para cuando el cliente pidió una persona o hubo un error.
 // PROPIEDAD: durante la ventana de 2 h tras pasar con recepción, sin cambio del pedido en el turno, NINGÚN texto redactado por el modelo sale (sea cortesía, oferta, afirmación o pregunta). Responde solo el código:
@@ -184,90 +172,22 @@ function bmSinContador(f, mensajeMs) {
   // Tras un comprobante cotejado el contador no corre durante 30 min; después, normal.
   return !!f && ((f.comprobanteMs > 0 && Math.abs(mensajeMs - f.comprobanteMs) <= BM_CADUCA_SIN_AVANCE_MS) || f.aliasEstado === 'pedido' || f.aliasEstado === 'abierto' || f.aliasEstado === 'fin');
 }
-// ¿El texto del modelo AFIRMA como HECHO que algo quedó en el pedido o en poder del cliente? Se usa cuando el pedido NO cambió en el turno (entonces ninguna afirmación así es cierta). Se decide por HECHO, no por una lista de verbos de «agregar»:
-// la lista de abajo es solo la RED SECUNDARIA (verbos en pasado y de estado); la decisión principal es que el código no agregó nada (bmResolverModelo: líneas propuestas que no entraron, y toda oración que da algo por agregado).
-// Se mira el texto con sus tildes: «agregué» (hecho) no es «agregue» (pedido: «¿desea que agregue…?»). Con procedimiento (el cliente preguntó CÓMO se hace un pedido) las formas en presente de la explicación («la agrego a tu pedido») no cuentan.
-const BM_RE_HECHO_PASADO = /(?<!\p{L})(?:agregu[eé]|a[nñ]ad[ií]|sum[eé]|inclu[ií]|anot[eé]|separ[eé]|reserv[eé]|apart[eé]|puse|dej[eé]|guard[eé]|incorpor[eé]|cargu[eé]|registr[eé]|coloqu[eé]|adjunt[eé]|ingres[eé]|apunt[eé]|agregamos|a[nñ]adimos|sumamos|incluimos|anotamos|separamos|reservamos|pusimos|dejamos|guardamos|incorporamos|registramos|cargamos)(?!\p{L})/u;
-const BM_RE_HECHO_PRESENTE = /(?<!\p{L})(?:agrego|a[nñ]ado|sumo|incluyo|anoto|pongo|separo|reservo|dejo|guardo|incorporo)(?!\p{L})/u;
-// Solo se borra «que + verbo» (subjuntivo: «¿desea que agregue…?»); «que te agregué» (con pronombre) sí se mira: es una afirmación.
-function bmAfirmaAgregado(texto, procedimiento) {
-  const t = String(texto || '').toLowerCase().replace(/\bque (?!(?:te|le|se|me|lo|la|les|nos) )\w+/g, ' ');
-  return BM_RE_HECHO_PASADO.test(t) || (procedimiento !== true && BM_RE_HECHO_PRESENTE.test(t));
-}
-// Una oración que da algo por HECHO o en poder del cliente, sin verbo de «agregar»: «va el licor de coca», «cuenta con el licor», «a tu orden», «Listo, …», «ya está en tu pedido», «ya lo tienes en tu carrito».
-const BM_RE_DA_POR_HECHO = /^(?:(?:ok|claro|perfecto|excelente|muy bien) )?(?:listo|hecho)\b|\b(?:va|van) (?:el|la|los|las|un|una)\b|^(?:ya )?cuentas? con\b|\bya cuentas? con\b|\bpuedes? contar con (?:el|la|los|las)\b|(?<!\b(?:quedo|estoy|estamos|seguimos|quedamos|siempre) )\ba (?:tu|su) orden\b|\bya (?:esta|estan|lo tienes?|la tienes?|los tienes?|las tienes?|lo tiene|la tiene|los tiene|las tiene)\b[^.!?]{0,30}\b(?:pedido|carrito|compra|lista)\b/;
-function bmDaPorHecho(texto) {
-  return String(texto || '').split(/(?<=[.!?\n])\s*/).some((crudo) => BM_RE_DA_POR_HECHO.test(vcNorm(crudo)));
-}
-// Una oración que habla del ESTADO del pedido («va en tu pedido», «ya va con tu compra», «lo tienes listo», «quedó en tu carrito»): cualquier mención al pedido, al carrito o a la compra con un verbo de estado o con «listo».
-const BM_RE_MENCION_PEDIDO = /\b(?:pedido|carrito|compra)\b/;
-const BM_RE_ESTADO_PEDIDO = /\b(?:va|van|vas|ira|iran|esta|estan|queda\w*|quedo|tienes?|tiene|lleva\w*|incluid\w*|agregad\w*|anadid\w*|sumad\w*|anotad\w*|separad\w*|reservad\w*|list[oa]s?|ya)\b/;
-const BM_RE_LISTO_DE_PEDIDO = /\b(?:lo|la|los|las) tienes? list[oa]s?\b|\b(?:esta|estan|queda|quedo|quedaron) list[oa]s?\b|\blist[oa]s? (?:en|con|para) (?:tu|su)\b/;
-// Red secundaria por HECHO (Estándar 5.9): solo se usa cuando en el turno NO entró ninguna pieza. Con el pedido VACÍO ninguna mención así es cierta. Con piezas que ya estaban antes del turno, hablar de una de ELLAS es legítimo (no se agregó, ya estaba);
-// lo que no sale es una oración que nombra una pieza del catálogo que NO estaba en el pedido.
-function bmMencionaPedidoSinHecho(texto, antes, vendibles) {
-  const previos = new Set((Array.isArray(antes) ? antes : []).map((l) => l.id));
-  return String(texto || '').split(/(?<=[.!?\n])\s*/).some((crudo) => {
-    const o = vcNorm(crudo);
-    const habla = (BM_RE_MENCION_PEDIDO.test(o) && BM_RE_ESTADO_PEDIDO.test(o)) || BM_RE_LISTO_DE_PEDIDO.test(o);
-    if (!habla) return false;
-    if (previos.size === 0) return true;
-    return bmCz.idsCoincidencias(crudo, vendibles).some((x) => !previos.has(x));
-  });
-}
-// ¿El cliente pregunta CÓMO se hace un pedido, se compra o se paga? La explicación del procedimiento sale (no es una afirmación de lo agregado).
-function bmPreguntaProcedimiento(textoCliente) {
-  return /\bcomo (?:hago|hacer|puedo|se hace|se puede|compro|comprar|pago|pagar|pido|pedir|realizo|realizar|ordeno|ordenar|reservo|reservar|funciona|es el proceso|es el procedimiento)\b|\bque (?:debo|tengo que|necesito) hacer para (?:comprar|pedir|pagar|ordenar)\b|\bproceso de (?:compra|pedido|pago)\b/.test(vcNorm(textoCliente));
-}
 // Cuánto dura «recién pasó con recepción» para R58.
 const BM_VENTANA_TRAS_DERIVAR_MS = 2 * 60 * 60 * 1000;
-// El texto fijo de la ventana tras derivar, en el trato del comercio (tú o usted).
-function bmTextoTrasDerivar(c) {
-  return c && c.base && c.base.tratamiento === 'usted' ? 'Con gusto. Si necesita algo más, escríbame.' : 'Con gusto. Si necesitas algo más, escríbeme.';
-}
-// El procedimiento de compra y de pago, texto FIJO del código (I-1): no afirma nada agregado, no pide «pagar» y no repite ninguna frase de acreditación.
-// Se arma por lo que el comercio TIENE cargado (Estándar 6.1): el modo de cobro (QR real en Bolivia; transferencia a un alias en Argentina; sin cobro cargado, lo coordina recepción) y sus modos de entrega. Sin QR nunca se nombra el QR.
-function bmTextoProcedimiento(c) {
-  const usted = !!(c && c.base && c.base.tratamiento === 'usted');
-  const modos = c && Array.isArray(c.modos) ? c.modos : vdDato('entregaPorPasos').modosPorOmision;
-  const hayRetiro = modos.some((m) => bmEsRetiro(m));
-  const hayEnvio = modos.some((m) => bmEsEnvio(m));
-  let entrega;
-  if (hayRetiro && hayEnvio) entrega = usted ? 'si la retira o la recibe por envío' : 'si la retiras o la recibes por envío';
-  else if (hayRetiro) entrega = usted ? 'que la retira en tienda' : 'que la retiras en tienda';
-  else if (hayEnvio) entrega = usted ? 'que la recibe por envío' : 'que la recibes por envío';
-  else entrega = (usted ? 'cómo la recibe (' : 'cómo la recibes (') + modos.join(' o ') + ')';
-  let pago;
-  if (c && c.mercado === 'AR') pago = usted ? 'al confirmar le indico cómo pagar' : 'al confirmar te indico cómo pagar';   // sin nombrar el alias: con el alias apagado el pago pasa con recepción y esa promesa no se cumpliría
-  else if (c && c.cobro && c.cobro.modo === 'real') pago = usted ? 'el pago se hace con un QR que le envío en ese momento' : 'el pago se hace con un QR que te envío en ese momento';
-  else pago = usted ? 'el pago lo coordina recepción y le doy el botón para escribirle' : 'el pago lo coordina recepción y te doy el botón para escribirle';
-  return usted
-    ? 'Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica ' + entrega + ' y toca «Confirmar pedido»; ' + pago + '.'
-    : 'Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas ' + entrega + ' y tocas «Confirmar pedido»; ' + pago + '.';
-}
-// Una pregunta por un MEDIO de pago («¿se puede pagar con tarjeta?», «¿aceptan efectivo?»). Solo se afirma el medio que el comercio tiene cargado (QR real en Bolivia; transferencia o alias en Argentina): cualquier otro pasa con recepción (aviso + botón).
-// Devuelve null si no es una pregunta de medio de pago, 'cargado' si todos los medios nombrados son el cargado, 'otro' si alguno no lo es.
-function bmPreguntaMedioPago(textoCliente, c) {
-  const n = vcNorm(textoCliente);
-  if (!/\b(?:pag\w+|aceptan|acepta|reciben|recibe|se puede|puedo|manejan)\b/.test(n)) return null;
-  const medios = n.match(/\b(?:tarjeta|tarjetas|efectivo|contra ?entrega|contraentrega|cheque|credito|debito|cuotas|paypal|tigo money|mercado ?pago|transferencia|transferencias|deposito|qr|alias)\b/g);
-  if (!medios) return null;
-  const cargado = c && c.mercado === 'AR' ? /^(?:transferencias?|alias)$/ : (c && c.cobro && c.cobro.modo === 'real' ? /^qr$/ : /^$/);
-  return medios.every((m) => cargado.test(m)) ? 'cargado' : 'otro';
-}
+// DETECTORES DE LA RESPUESTA DEL MODELO (E4, pieza F `modulos/venta-digital/detectores-de-venta.js`, `dv*`): lo que el CÓDIGO mira en el texto del modelo (afirma lo agregado, da por hecho, niega el catálogo o una existencia, afirma precios, promete un
+// enlace, pide un dato que no se pide) y los textos fijos del procedimiento y de la ventana tras derivar (frases `procedimiento*` y `trasDerivar*` del comercio) son de la pieza común. Las `bm*` de abajo son envolturas de una línea: se retiran en E5.
+const bmDv = dvCrear({ frase: (clave, valores) => vdFrase(clave, valores), esRetiro: (m) => bmEsRetiro(m), esEnvio: (m) => bmEsEnvio(m), modosPorOmision: () => vdDato('entregaPorPasos').modosPorOmision });
+function bmAfirmaAgregado(texto, procedimiento) { return dvAfirmaAgregado(texto, procedimiento); }
+function bmDaPorHecho(texto) { return dvDaPorHecho(texto, vcNorm); }
+function bmMencionaPedidoSinHecho(texto, antes, vendibles) { return dvMencionaPedidoSinHecho(texto, antes, (o) => bmCz.idsCoincidencias(o, vendibles), vcNorm); }
+function bmNiegaCatalogo(texto) { return dvNiegaCatalogo(texto, vcNorm); }
+function bmNiegaExistencia(texto) { return dvNiegaExistencia(texto, vcNorm); }
+function bmPreguntaProcedimiento(textoCliente) { return dvPreguntaProcedimiento(textoCliente, vcNorm); }
+function bmPreguntaMedioPago(textoCliente, c) { return dvPreguntaMedioPago(textoCliente, c, vcNorm); }
+function bmTextoTrasDerivar(c) { return bmDv.textoTrasDerivar(c); }
+function bmTextoProcedimiento(c) { return bmDv.textoProcedimiento(c); }
+function bmPideDatoProhibido(texto) { return dvPideDatoProhibido(texto, vcNorm); }
 const BM_PROHIBIDOS_VOZ = /billeteras? (digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)|oferta por tiempo limitado|por tiempo limitado|tiempo limitado|ultimas? (unidades|piezas)|ultima (unidad|pieza)|solo quedan|nos quedan|quedan \d|stock|ultimo dia|no te lo pierdas|aprovecha|experiencia incomparable|descuento|rebaja|promocion|gratis|sin costo|envio incluido|2x1|por ciento/;
-// Un porcentaje escrito con el signo («10%»): se mira en el texto SIN normalizar.
-const BM_PORCENTAJE = /\d\s?%/;
-// El texto del modelo, revisado: devuelve el texto listo o '' (entonces sale el fijo). Las promesas de aviso NUNCA se permiten aquí: el aviso a recepción lo anuncia el código, no el modelo.
-// FILTRO EN CÓDIGO (el prompt no es barrera): el texto del modelo NO puede PEDIRLE al cliente su dirección, su teléfono, su ubicación ni la flota o empresa de transporte (la flota la define la tienda y esos datos no se piden).
-// Se mira por ORACIÓN: la oración nombra el dato Y lo pide (con «?» o con un verbo de pedir). Describir («nuestra dirección es…») no es pedir. Si alguna oración lo pide, el texto entero no sale: sale la pregunta del paso vigente.
-const BM_RE_DATO_NO_SE_PIDE = /\b(?:su direccion|tu direccion|direccion exacta|direccion de (?:entrega|envio|domicilio|su casa|tu casa)|domicilio|telefono|numero de contacto|numero de telefono|whatsapp de contacto|su ubicacion|tu ubicacion|ubicacion exacta|ubicacion actual|flota|flotas|transporte|empresa de transporte|encomienda|terminal de buses)\b/;
-function bmPideDatoProhibido(texto) {
-  return String(texto === undefined || texto === null ? '' : texto).split(/(?<=[.!?\n])\s+/).some((oracion) => {
-    const n = vcNorm(oracion);
-    return BM_RE_DATO_NO_SE_PIDE.test(n) && (/[?¿]/.test(oracion) || EP_RE_VERBO_PEDIR.test(n) || /\b(?:comparta\w*|mande\w*|pase\w*)\b/.test(n));
-  });
-}
 // `conEnlace`: el comercio tiene un enlace de catálogo válido y el CÓDIGO lo pone (botón o línea al final) en cualquier turno que lo mencione; entonces mencionarlo no descarta el texto. Sin enlace, prometerlo sigue descartándolo («solo se ofrece lo que se cumple»).
 // Tope de 900 caracteres y 8 oraciones: las LISTAS no las escribe el modelo (las arma el código, `bmIntencionCatalogo`), el modelo conversa.
 // El tope de emojis por mensaje es DATO del comercio (`topeEmojis` de «Config base», 4 para Casa Bermejo desde el 01/12/2026); sin dato, el de la pieza común (2).
@@ -297,7 +217,7 @@ function bmRedaccion(texto, textoCliente, vendibles, conEnlace, topeEmojis) {
   };
   // Pulir y el filtro común (pieza común `cmRedaccionConOpciones`, E3): un producto llamado «billetera» no debe confundirse con una billetera digital: la palabra se enmascara SOLO para esa revisión (el texto que sale es el pulido). La billetera digital sí queda prohibida.
   const pulido = cmRedaccionConOpciones(crudo, opciones, { prepararRevision: (p) => p.replace(r.lista.length === 0 ? /(?!)/g : new RegExp('(?:' + r.lista.join('|') + ')s?(?! (?:digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)\\b)', 'gi'), 'pieza') });
-  if (pulido === '' || BM_AFIRMA_PRECIOS.test(vcNorm(pulido)) || (conEnlace !== true && BM_PROMETE_ENLACE.test(vcNorm(pulido))) || BM_PORCENTAJE.test(pulido) || BM_PROHIBIDOS_VOZ.test(vcNorm(pulido))) return '';
+  if (pulido === '' || dvRevisar(pulido, { conEnlace: conEnlace, norm: vcNorm }) !== '' || BM_PROHIBIDOS_VOZ.test(vcNorm(pulido))) return '';
   if (!mtMontosValidos(pulido, vendibles)) return '';
   return mtFormatearMontos(mtConPrecios(utLimitarEmojis(pulido, topeEmojis), vendibles), vendibles);
 }
@@ -955,7 +875,7 @@ function bmResolverModelo(c) {
   // F1: un carrito del sitio sobre un pedido ya confirmado es un pedido NUEVO: el mismo mensaje lo dice y nombra el monto del anterior, que sigue pendiente de pago.
   if (fijada.delSitio === true && pedidoAparte) texto = bmAvisoPedidoAparte(f, c.vendibles) + (texto !== '' ? '\n\n' + texto : ''); else if (fijada.delSitio === true && antes.length > 0 && !vcMismoCarrito(antes, lineas)) texto = qaTextoReemplazo(pedConNombres(antes, c.vendibles).map((l) => l.nombre), !!(c.base && c.base.tratamiento === 'usted')) + (texto !== '' ? '\n\n' + texto : '');   // B8b (Andres, 15/12/2026): el carrito del sitio REEMPLAZA el armado y el mismo mensaje lo dice (cambia la aserción G7 del 29/11)
   // R59: el modelo afirmó «precios actualizados» (u otra constancia que el sistema no respalda): `bmRedaccion` descartó su texto; sale el fijo que sí se cumple (los precios se leen del catálogo en cada turno).
-  if (texto === '' && !vacioSinCambio && typeof j.texto === 'string' && BM_AFIRMA_PRECIOS.test(vcNorm(j.texto))) texto = vdTextoFijo('preciosVivos');
+  if (texto === '' && !vacioSinCambio && typeof j.texto === 'string' && dvAfirmaPrecios(j.texto, vcNorm)) texto = vdTextoFijo('preciosVivos');
   // R58 / I-4 «Solo escribe el código»: en la ventana tras derivar y sin cambio del pedido el texto del modelo NO sale nunca; con el pedido vacío tampoco sale ninguna otra respuesta del catálogo (coincidencias, «No pude agregar…»): solo lo que el código ya contesta (`fijada.texto`) o el texto fijo.
   // Con piezas en el pedido, el texto de estado del código (`bmTextoDeEstado`) sigue siendo del código y sale.
   if (trasDerivar && texto !== '' && (texto === textoModelo || (lineas.length === 0 && texto !== fijada.texto))) { texto = bmTextoTrasDerivar(c); fallos = 0; }

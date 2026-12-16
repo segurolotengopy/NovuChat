@@ -18,7 +18,9 @@ import { cargarFuenteConDatos } from '../datos-del-comercio';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const GOLDEN = join(AQUI, 'f.golden.json');
-const DATOS = JSON.parse(readFileSync(join(AQUI, 'f.datos.json'), 'utf8')) as { frases: Record<string, string> };
+// E4 (integración): las frases de la pieza viven ya en la «Config base» del comercio (`procedimiento*` y `trasDerivar*`), no en un fragmento aparte.
+const CONFIG = JSON.parse(readFileSync(join(AQUI, '../../../../scripts/datos/casa-bermejo/config-base.json'), 'utf8')) as { frases: Record<string, string> };
+const DATOS = { frases: Object.fromEntries(Object.entries(CONFIG.frases).filter(([k]) => k.startsWith('procedimiento') || k.startsWith('trasDerivar'))) as Record<string, string> };
 const src = (r: string): string => join(RAIZ_REPO, 'Flujos', r);
 // Las MISMAS rutas de `septima-ronda.test.ts` (el viejo se carga con todo lo que `bm-venta.js` necesita).
 const RUTAS_VIEJAS = [

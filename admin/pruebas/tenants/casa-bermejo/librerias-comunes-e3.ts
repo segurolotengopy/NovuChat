@@ -29,6 +29,7 @@ export const RUTAS_RELATIVAS_E4: string[] = [
   '../src/modulos/catalogo-web/nota-del-sitio.js',
   '../src/core/texto/nombre-y-documento.js',
   '../src/modulos/pedidos/entrega-por-pasos.js',
+  '../src/modulos/venta-digital/detectores-de-venta.js',
 ];
 export const RUTAS_RELATIVAS_E3: string[] = [...RUTAS_RELATIVAS_E4, ...RUTAS_PROPIAS_E3];
 
