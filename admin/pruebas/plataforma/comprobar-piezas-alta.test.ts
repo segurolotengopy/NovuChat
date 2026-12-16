@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { RAIZ } from '../frontera/frontera.ts';
+import { entornoDelEmulador } from '../core/entorno-del-hijo.ts';
 import { IDS_MODULOS } from '../../functions/src/registro.ts';
 // @ts-expect-error módulo .mjs sin tipos
 import * as L from '../../scripts/plataforma/comprobar-piezas-alta-logica.mjs';
@@ -299,7 +300,7 @@ describe('P5c · el envoltorio scripts/comprobar-piezas-alta.sh', () => {
   it('NEGANDO: rechaza con 2, sin leer nada, un tenant reservado, un entorno raro, --aplicar y un --env no absoluto', () => {
     const casos = [['--tenant', 'demo-b', '--entorno', 'produccion'], ['--tenant', 'mi-comercio', '--entorno', 'otro'], ['--tenant', 'mi-comercio', '--entorno', 'produccion', '--aplicar'],
       ['--tenant', 'mi-comercio', '--entorno', 'produccion', '--env', '.env.x'], ['--tenant', 'mi-comercio', '--tenant', 'otro-comercio', '--entorno', 'produccion']];
-    for (const a of casos) expect(spawnSync(ENV, a, { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: process.env.HOME } }).status, a.join(' ')).toBe(2);
+    for (const a of casos) expect(spawnSync(ENV, a, { encoding: 'utf8', env: entornoDelEmulador(undefined) }).status, a.join(' ')).toBe(2);
   });
 });
 
