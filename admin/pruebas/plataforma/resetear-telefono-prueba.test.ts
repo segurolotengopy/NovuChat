@@ -854,3 +854,37 @@ describe('E9. UN solo reseteo para todos los flujos (09/11/2026)', () => {
     }
   });
 });
+
+describe('E10. el WhatsApp Trigger propio del chat de NovuChat (botón de Andres, 15/12/2026)', async () => {
+  const { nodosProhibidos, TRIGGER_PROPIO } = await import('../../functions/src/plataforma/reinicioTelefono/nucleo.ts');
+  const trigger = (cred: Record<string, unknown>) => ({ name: 'WhatsApp Trigger', type: 'n8n-nodes-base.whatsAppTrigger', parameters: { updates: ['messages'] }, credentials: cred });
+  const propia = { whatsAppTriggerApi: { id: 'x', name: TRIGGER_PROPIO.credencial } };
+  const codigo = { name: 'Armar turno', type: 'n8n-nodes-base.code', parameters: { jsCode: 'return [];' } };
+
+  it('el chat de captación (tenant novuchat) con SU credencial se puede reiniciar', () => {
+    expect(TRIGGER_PROPIO).toEqual({ tenant: 'novuchat', credencial: 'WhatsApp Trigger NovuChat' });
+    expect(nodosProhibidos([trigger(propia), codigo], 'novuchat')).toBe(false);
+  });
+  it('NIEGA: la misma credencial en otro tenant, o sin tenant', () => {
+    expect(nodosProhibidos([trigger(propia)], 'qtaco')).toBe(true);
+    expect(nodosProhibidos([trigger(propia)])).toBe(true);
+    expect(nodosProhibidos([trigger(propia)], 'novuchat-demo')).toBe(true);
+  });
+  it('NIEGA: el tenant novuchat con otra credencial (AAB1 u otra), sin credencial o con una de más', () => {
+    expect(nodosProhibidos([trigger({ whatsAppTriggerApi: { id: 'y', name: 'AAB1-WA-Prod' } })], 'novuchat')).toBe(true);
+    expect(nodosProhibidos([trigger({})], 'novuchat')).toBe(true);
+    expect(nodosProhibidos([trigger({ ...propia, httpHeaderAuth: { id: 'z', name: 'otra' } })], 'novuchat')).toBe(true);
+  });
+  it('NIEGA: un segundo trigger ajeno junto al propio', () => {
+    expect(nodosProhibidos([trigger(propia), trigger({ whatsAppTriggerApi: { id: 'y', name: 'WhatsApp OAuth account' } })], 'novuchat')).toBe(true);
+  });
+  it('NIEGA: /subscriptions o subscribed_apps siguen prohibidos aun con el trigger propio', () => {
+    expect(nodosProhibidos([trigger(propia), { ...codigo, parameters: { url: 'https://graph.facebook.com/v21.0/1/subscriptions' } }], 'novuchat')).toBe(true);
+    expect(nodosProhibidos([trigger(propia), { ...codigo, parameters: { url: 'https://graph.facebook.com/v21.0/1/subscribed_apps' } }], 'novuchat')).toBe(true);
+  });
+  it('el flujo versionado del chat cumple la excepción (un solo trigger, con su credencial)', () => {
+    const f = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../Flujos/clientes/novuchat/chat-novuchat.novuchat.json'), 'utf8'));
+    expect(nodosProhibidos(f.nodes, 'novuchat')).toBe(false);
+    expect(nodosProhibidos(f.nodes, 'otro')).toBe(true);
+  });
+});

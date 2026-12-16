@@ -335,9 +335,9 @@ async function revertir(cfg, db, FieldValue, n8n, log, marcar) {
       vivoN8n = await n8n.leer();
       // El respaldo solo puede diferir de lo que dejó el reseteo en lo del teléfono: si no, el archivo no es de este reseteo y no se repone.
       const coherente = canon(sinFicha(decodificar(l.n8n.staticData), cfg.tel).nuevo) === l.n8n.huellaDespues;
-      n8nRepone = coherente && canon(vivoN8n.staticData ?? {}) === l.n8n.huellaDespues && !nodosProhibidos(vivoN8n.nodes);
+      n8nRepone = coherente && canon(vivoN8n.staticData ?? {}) === l.n8n.huellaDespues && !nodosProhibidos(vivoN8n.nodes, cfg.tenant);
       if (!coherente) n8nNota = 'el respaldo de n8n NO es coherente con lo que dejó el reseteo (difiere en algo ajeno al teléfono): NO se repone';
-      else if (nodosProhibidos(vivoN8n.nodes)) n8nNota = 'el flujo tiene un WhatsApp Trigger o llamadas a /subscriptions (prohibiciones 5 y 7): NO se repone';
+      else if (nodosProhibidos(vivoN8n.nodes, cfg.tenant)) n8nNota = 'el flujo tiene un WhatsApp Trigger o llamadas a /subscriptions (prohibiciones 5 y 7): NO se repone';
       else if (!n8nRepone) n8nNota = 'el flujo cambió desde el reseteo: NO se repone (se pisarían cambios posteriores)';
     }
   }
