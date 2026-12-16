@@ -23,8 +23,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 14/12/2026: re-fijadas al traer main (B3 bloques 2 y 3) a la rama del miniCRM.
   // 15/12/2026: actualizadas por el reclamo del bucle del nombre (el nombre pedido que devuelve el modelo vale con mayúsculas mezcladas).
   // 15/12/2026: re-fijadas por la etapa E2 de la migración de Casa Bermejo, al traer main con ese reclamo (los datos del comercio pasan del código a `config-base.json`; la equivalencia de comportamiento la prueba la red de paridad).
-  'casa-bermejo.json': '27e90eef-c1b2f7fc-85efbaf1-e3bfdd59-bf35643d-8cc44594-326efc52-3210b98f'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '71efd059-15ab7f4e-ed7a285e-4c03d963-b9ed6655-786160bd-86821a42-eb66a596'.replace(/-/g, ''),
+  // 15/12/2026: re-fijadas por los reclamos de la auditoría de venta (piezas comunes `qa`, `du`, `mc`, `qd` y `tm`; diferencias declaradas en la paridad §5).
+  'casa-bermejo.json': '3fe59425-4d42414e-ac39cada-b2f90121-e25e4f4d-659e7a42-4ad48ce3-3e88273e'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '6f8d56e0-5a069e07-82f64001-221f4df8-1f2b73b6-887b0059-772f09e4-c03a7c7c'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

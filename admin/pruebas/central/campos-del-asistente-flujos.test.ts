@@ -19,7 +19,7 @@ import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  CAMPOS_POR_VARIANTE, IDS_CAMPOS, IDS_VARIANTES,
+  CAMPOS_DEL_GUION, CAMPOS_POR_VARIANTE, IDS_CAMPOS, IDS_VARIANTES,
 } from '../../functions/src/central/campos-del-asistente';
 import type { IdCampo, IdVariante } from '../../functions/src/central/campos-del-asistente';
 
@@ -30,6 +30,7 @@ const FLUJOS = join(RAIZ, 'Flujos');
 export const FUENTES_POR_VARIANTE: Record<IdVariante, readonly string[]> = {
   'reservas-con-agente': ['src/core/config-del-negocio.js'],
   'venta-con-agente': ['src/core/venta/config-del-negocio.js'],
+  'venta-con-agente-guion-propio': ['src/core/venta/config-del-negocio.js'],
   'agenda-minima': ['src/core/sin-agente/agenda/config-del-negocio.js', 'clientes/agenda-minima/src/**'],
   'venta-minima': ['src/core/sin-agente/venta-minima/config-del-negocio.js', 'clientes/venta-minima/src/**'],
   'venta-digital': ['src/core/sin-agente/venta-digital/config-del-negocio.js', 'src/modulos/venta-digital/**'],
@@ -45,6 +46,7 @@ export const FUENTES_POR_VARIANTE: Record<IdVariante, readonly string[]> = {
 export const FLUJO_ARMADO_POR_VARIANTE: Record<IdVariante, string> = {
   'reservas-con-agente': 'clientes/demo-a/demo-a-agendamiento.json',
   'venta-con-agente': 'clientes/demo-b/demo-b-venta-cobro.json',
+  'venta-con-agente-guion-propio': 'clientes/ceami-demo/ceami-demo.json',
   'agenda-minima': 'clientes/agenda-minima/agenda-minima.v0.json',
   'venta-minima': 'clientes/venta-minima/venta-minima.qtaco-3727.json',
   'venta-digital': 'clientes/walisuma/walisuma.json',
@@ -80,11 +82,16 @@ export const HUELLAS: Partial<Record<IdCampo, RegExp>> = {
 };
 
 /** Huella presente y campo no declarado, aceptado a propósito. Lista cerrada, con motivo. */
-export const EXCEPCIONES: readonly { variante: IdVariante; campo: IdCampo; motivo: string }[] =
-  (['reservas-con-agente', 'agenda-minima', 'venta-minima', 'venta-digital'] as IdVariante[]).map((variante) => ({
+export const EXCEPCIONES: readonly { variante: IdVariante; campo: IdCampo; motivo: string }[] = [
+  ...CAMPOS_DEL_GUION.map((campo) => ({
+    variante: 'venta-con-agente-guion-propio' as IdVariante, campo,
+    motivo: 'el código lo lee, pero el guion de «Config base» le gana (trato, emojis) o se pierde entero si se escribe (Indicaciones)',
+  })),
+  ...(['reservas-con-agente', 'agenda-minima', 'venta-minima', 'venta-digital'] as IdVariante[]).map((variante) => ({
     variante, campo: 'mensajeComercioSuspendido' as IdCampo,
     motivo: 'solo viaja en la respuesta 200; con el comercio suspendido el servidor responde 409 con su propio texto (ingesta.ts:1911-1917)',
-  }));
+  })),
+];
 
 export interface EntradaComprobador {
   readonly campos: Record<IdVariante, readonly IdCampo[]>;
@@ -130,6 +137,15 @@ export function codigoDeFlujo(json: string): string[] {
   const nodos = (JSON.parse(json) as { nodes?: { parameters?: { jsCode?: unknown } }[] }).nodes ?? [];
   return nodos.map((n) => n.parameters?.jsCode).filter((c): c is string => typeof c === 'string');
 }
+/** Un guion que decide cómo se habla: el trato («trata de tú/usted/vos», «tutea») o los emojis. */
+const FIJA_LA_VOZ = /\btrat[ae] (?:siempre )?de [«"]?(?:tú|usted|vos)|\btute[ae]|\bemojis?\b/i;
+/** El guion escrito en el armado: `instruccionesExtra` de «Config base» (cadena vacía si no hay). */
+export function guionDeFlujo(json: string): string {
+  type Nodo = { name?: string; parameters?: { assignments?: { assignments?: { name?: string; value?: unknown }[] } } };
+  const base = ((JSON.parse(json) as { nodes?: Nodo[] }).nodes ?? []).find((n) => n.name === 'Config base');
+  const v = base?.parameters?.assignments?.assignments?.find((a) => a.name === 'instruccionesExtra')?.value;
+  return typeof v === 'string' ? v.trim() : '';
+}
 const textosDe = (v: IdVariante) => [
   ...FUENTES_POR_VARIANTE[v].flatMap(archivos).map(texto),
   ...codigoDeFlujo(texto(join(FLUJOS, FLUJO_ARMADO_POR_VARIANTE[v]))),
@@ -139,6 +155,19 @@ describe('campos del asistente × código de Flujos (huellas)', () => {
   it('el manifiesto coincide con el código de cada variante', () => {
     const fuentes = Object.fromEntries(IDS_VARIANTES.map((v) => [v, textosDe(v)])) as Record<IdVariante, string[]>;
     expect(comprobarHuellas({ campos: CAMPOS_POR_VARIANTE, fuentes, huellas: HUELLAS, excepciones: EXCEPCIONES })).toEqual([]);
+  });
+
+  it('un guion de «Config base» que fija trato o emojis obliga a no ofrecer los campos del guion', () => {
+    for (const v of IDS_VARIANTES) {
+      const fija = FIJA_LA_VOZ.test(guionDeFlujo(texto(join(FLUJOS, FLUJO_ARMADO_POR_VARIANTE[v]))));
+      const ofrecidos = CAMPOS_DEL_GUION.filter((c) => CAMPOS_POR_VARIANTE[v].includes(c));
+      if (fija) expect(ofrecidos, `${v}: su guion fija la voz`).toEqual([]);
+      if (v === 'venta-con-agente-guion-propio') expect(fija, 'el flujo de referencia ya no fija la voz').toBe(true);
+    }
+  });
+  it('el detector del guion: reconoce una voz fija y deja pasar indicaciones sin voz', () => {
+    for (const g of ['trata de «tú» a la familia', 'Trata siempre de usted', 'tutea al cliente', 'emojis con moderación']) expect(FIJA_LA_VOZ.test(g), g).toBe(true);
+    for (const g of ['', 'PAGOS: en el local, con QR.', 'Se trata de una consulta corta']) expect(FIJA_LA_VOZ.test(g), g).toBe(false);
   });
 
   it('toda variante tiene fuentes y flujo armado que existen y traen código', () => {

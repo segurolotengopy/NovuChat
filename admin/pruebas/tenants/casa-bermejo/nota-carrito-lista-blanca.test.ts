@@ -164,11 +164,12 @@ describe('I-1 «Regla estricta»: con el pedido vacío el texto del modelo sale 
   });
   it('falso positivo (N-2): con un QR abierto, «La billetera que está en su pedido tiene garantía de un mes.» SALE (el pedido tiene piezas)', () => {
     const frase = 'La billetera que está en su pedido tiene garantía de un mes.';
-    const m = crear({ catalogo: catalogoOk({}, REAL as never), entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' }, modeloDice: (ll: LlamadaDoble) => (/garant/.test(textoAlModelo(ll)) ? modelo(frase, { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] }) : modelo('Con gusto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] })) });
+    const m = crear({ catalogo: catalogoOk({}, REAL as never), entregaPrevia: { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' }, modeloDice: (ll: LlamadaDoble) => (/resistente/.test(textoAlModelo(ll)) ? modelo(frase, { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] }) : modelo('Con gusto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] })) });
     hablar(m, ANA, mTexto('quiero una billetera'));
     expect(hayQr(hablar(m, ANA, mTexto('quiero pagar')))).toBe(true);
     m.dobles['Traer configuración'] = () => panelConQr(450);
-    expect(textos(hablar(m, ANA, mTexto('¿tiene garantía?'))).join(' ')).toContain('tiene garantía de un mes');
+    // B15 (decisión 4 de Andres del 15/12/2026): «¿tiene garantía?» lo contesta el texto del comercio; el vehículo de N-2 pasa a otra pregunta sobre la pieza del pedido.
+    expect(textos(hablar(m, ANA, mTexto('¿la billetera es resistente?'))).join(' ')).toContain('tiene garantía de un mes');
   });
 });
 

@@ -155,7 +155,9 @@ const CASOS: Caso[] = [
   C("105", "M flota del modelo", "SE2", "Ok perfecto", NADA),
   C("106", "M nombre completo en envío", "SEN", "Ana Pérez", { entrega: { nombre: "Ana Pérez" } }, { nombre: "Ana Pérez" }),
   C("107", "M ciudad suelta", "SE2", "Cochabamba", { entrega: { ciudad: "Cochabamba" }, codigo: ["ciudad"] }, { ciudad: "Cochabamba" }),
-  C("108", "M ciudad con aclaración", "SE2", "Santa Cruz, oficina Zona Sur", { entrega: { ciudad: "Santa Cruz", aclaracion: "oficina Zona Sur" }, codigo: ["ciudad", "aclaracion"] }, { ciudad: "Santa Cruz", aclaracion: "oficina Zona Sur" }),
+  // 108 cambió por el botón de Andres del 15/12/2026 («Volver a preguntar»): el estado SE2 ya trae Cochabamba, y «Santa Cruz» es OTRO departamento: no se guarda un envío contradictorio, se vacía el destino y vuelve la lista.
+  C("108", "M ciudad de otro departamento", "SE2", "Santa Cruz, oficina Zona Sur", { entrega: { departamento: "", ciudad: "", aclaracion: "" }, confirma: false }, { ciudad: "Santa Cruz", aclaracion: "oficina Zona Sur" }),
+  C("108b", "M ciudad con aclaración", "SE2", "Quillacollo, oficina Zona Sur", { entrega: { ciudad: "Quillacollo", aclaracion: "oficina Zona Sur" }, codigo: ["ciudad", "aclaracion"] }, { ciudad: "Quillacollo", aclaracion: "oficina Zona Sur" }),
   C("109", "M ciudad suelta", "SE2", "Perfecto", NADA),
   C("110", "M ciudad suelta", "SE2", "Gracias", NADA),
 ];

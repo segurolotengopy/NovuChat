@@ -57,7 +57,10 @@ const conEnvio = (o: Opciones): Mund => {
   return m;
 };
 /** El envío con el departamento ya elegido por la lista y el código pidiendo la ciudad. */
-const conCiudadPedida = (o: Opciones): Mund => { const m = conEnvio(o); hablar(m, ANA, mLista('dep:cb', 'Cochabamba')); return m; };
+/** B19 (botón de Andres del 15/12/2026): la ciudad de OTRO departamento vuelve a la lista; por eso cada caso puede elegir el departamento de su ciudad (por defecto, Cochabamba). */
+const conCiudadPedida = (o: Opciones, dep: readonly [string, string] = ['dep:cb', 'Cochabamba']): Mund => { const m = conEnvio(o); hablar(m, ANA, mLista(dep[0], dep[1])); return m; };
+/** Los textos del comercio para envíos y confianza (B9 y B15; decisión 4 de Andres del 15/12/2026: se usan los textos del cliente). */
+const TEXTO_ENVIOS = /Hacemos envíos a diferentes puntos de Bolivia y Argentina/;
 /** El envío con departamento y ciudad ya dados: el código pide el nombre y la cédula (01/12/2026: y el celular, que aquí ya está en la ficha para que estas pruebas sigan probando el paso del nombre y la cédula). */
 const conNombreYCiPedidos = (o: Opciones): Mund => {
   const m = conCiudadPedida(o);
@@ -90,7 +93,9 @@ describe('TABLA DE SONDEO (cuarta revisión + Principal): con el nombre pedido, 
       const adv = conNombrePedido(modeloDe('adverso'));
       const t = hablar(adv, ANA, mTexto(frase));
       sinCambio(adv, t);
-      expect(t.avisos.length).toBeGreaterThanOrEqual(1);
+      // B9 (decisión 4 de Andres del 15/12/2026): una pregunta por el envío recibe el texto de envíos del comercio, por código y sin aviso; las demás siguen derivando con el modelo adverso.
+      // Con una compra en el mismo mensaje («Quiero 2, …») lo atiende el modelo, que aquí deriva, y el texto de envíos va antepuesto.
+      if (/env[ií]o/i.test(frase)) { if (/^Quiero/.test(frase)) expect(t.avisos.length).toBeGreaterThanOrEqual(1); else expect(t.avisos).toHaveLength(0); expect(t.mensajes.map((e) => e.cuerpo).join(' ')).toMatch(TEXTO_ENVIOS); } else expect(t.avisos.length).toBeGreaterThanOrEqual(1);
     });
   }
   it('las consultas por la dirección, la ubicación o el horario SIN el dato cargado se derivan por código con el modelo sano también (aviso + botón, sin modelo), y el pedido en curso queda intacto', () => {
@@ -123,7 +128,9 @@ describe('FILAS 11 y 12: una CONSULTA que nombra «envío» o «tienda» NO elig
       const m = conNombrePedido(modeloDe(k));
       const t = hablar(m, ANA, mTexto('Hola, tienen envío a Tarija 70012345'));
       sinCambio(m, t);
-      if (k === 'adverso') expect(t.avisos.length).toBeGreaterThanOrEqual(1);
+      // B9 (decisión 4 de Andres del 15/12/2026): «¿tienen envío a…?» recibe el texto de envíos del comercio, con cualquier modelo y sin aviso.
+      expect(t.mensajes.map((e) => e.cuerpo).join(' ')).toMatch(TEXTO_ENVIOS);
+      expect(t.avisos).toHaveLength(0);
     });
     it(`FILA 12 (${k}): con el envío elegido, «La dirección de la tienda, 4412345» no pasa a Retiro ni captura el CI (el modelo adverso deriva)`, () => {
       const m = conEnvio(modeloDe(k));
@@ -328,16 +335,17 @@ describe('FILAS 16 y 17: el ENVÍO por pasos («Intermedio», 26/11/2026): depar
     });
   });
   describe('el paso de la CIUDAD y la aclaración opcional: un mensaje, con o sin aclaración; si no se puede separar con seguridad, todo es la ciudad', () => {
-    for (const [texto, ciudad, aclaracion] of [
-      ['Cochabamba', 'Cochabamba', ''],
-      ['Santa Cruz, oficina Zona Sur', 'Santa Cruz', 'oficina Zona Sur'],
-      ['Tarija; agencia Centro', 'Tarija', 'agencia Centro'],
-      ['Oruro\nsucursal Terminal', 'Oruro', 'sucursal Terminal'],
-      ['Sucre oficina Calle Ravelo', 'Sucre', 'oficina Calle Ravelo'],
-      ['Villa Tunari frente a la plaza', 'Villa Tunari frente a la plaza', ''],
+    // B19 (botón de Andres del 15/12/2026): cada ciudad se prueba con SU departamento elegido de la lista (la de otro departamento vuelve a la lista: `destino-unico-b19.test.ts`).
+    for (const [texto, ciudad, aclaracion, dep] of [
+      ['Cochabamba', 'Cochabamba', '', ['dep:cb', 'Cochabamba']],
+      ['Santa Cruz, oficina Zona Sur', 'Santa Cruz', 'oficina Zona Sur', ['dep:sc', 'Santa Cruz']],
+      ['Tarija; agencia Centro', 'Tarija', 'agencia Centro', ['dep:tj', 'Tarija']],
+      ['Oruro\nsucursal Terminal', 'Oruro', 'sucursal Terminal', ['dep:or', 'Oruro']],
+      ['Sucre oficina Calle Ravelo', 'Sucre', 'oficina Calle Ravelo', ['dep:ch', 'Chuquisaca']],
+      ['Villa Tunari frente a la plaza', 'Villa Tunari frente a la plaza', '', ['dep:cb', 'Cochabamba']],
     ] as const) {
       it(`«${texto.replace(/\n/g, '⏎')}» → ciudad «${ciudad}» y aclaración «${aclaracion}»`, () => {
-        const m = conCiudadPedida({ modeloDice: modeloSano() });
+        const m = conCiudadPedida({ modeloDice: modeloSano() }, dep);
         hablar(m, ANA, mTexto(texto));
         expect(ficha(m).entrega).toMatchObject({ ciudad, aclaracion });
         expect(ficha(m).pide).toEqual(['nombre', 'documento', 'celular']);   // 01/12/2026: el último paso pide los tres datos
@@ -364,9 +372,10 @@ describe('FILAS 16 y 17: el ENVÍO por pasos («Intermedio», 26/11/2026): depar
         const m = conCiudadPedida({ modeloDice: modeloSano() });
         hablar(m, ANA, mTexto(frase));
         expect(ficha(m).entrega.ciudad, frase).toBe('');
-        expect(ficha(m).pide, frase).toEqual(['ciudad']);
+        // B19 (botón de Andres del 15/12/2026): solo «La Paz y pago con QR» nombra OTRO departamento como ciudad y vuelve la lista; las demás (también las que hablan de una flota) repreguntan la ciudad como siempre.
+        expect(ficha(m).pide, frase).toEqual(frase === 'La Paz y pago con QR' ? ['departamento'] : ['ciudad']);
       }
-      const m = conCiudadPedida({ modeloDice: modeloSano() });
+      const m = conCiudadPedida({ modeloDice: modeloSano() }, ['dep:tj', 'Tarija']);
       hablar(m, ANA, mTexto('Tarija, pago por QR'));
       expect(ficha(m).entrega).toMatchObject({ ciudad: 'Tarija', aclaracion: '' });   // la forma de pago no queda de aclaración
       const s = conCiudadPedida({ modeloDice: modeloSano() });

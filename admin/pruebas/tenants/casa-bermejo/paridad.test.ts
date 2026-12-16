@@ -40,7 +40,9 @@ const NUNCA_ACREDITADO = /acreditad|verificad[oa] (el|tu|su) pago|recibimos (tu|
 
 let ANTES: ResultadoGuion[];
 let AHORA: ResultadoGuion[];
-beforeAll(() => { ANTES = correrTodos(ANTES_F); AHORA = correrTodos(AHORA_F); });
+/** 40 guiones contra dos flujos: unos 45 s en una máquina cargada (medido el 15/12/2026: 21,3 s el congelado y 21,9 s el del disco). El límite general (30 s por preparación, 20 s por prueba) no alcanza. */
+const TIEMPO_MS = 180_000;
+beforeAll(() => { ANTES = correrTodos(ANTES_F); AHORA = correrTodos(AHORA_F); }, TIEMPO_MS);
 
 describe('1. la copia congelada es la que se dice', () => {
   it('su sha256 es el de origin/main dc756498 y tiene 72 nodos', () => {
@@ -137,7 +139,7 @@ describe('3. ANTES contra AHORA: 0 diferencias nuevas', () => {
     const otra = correrTodos(ANTES_F);
     expect(compararConDetalle(ANTES, otra, []).nuevas.map(describirDiferencia)).toEqual([]);
     expect(JSON.stringify(canonico(ANTES.map((g) => g.turnos)))).toBe(JSON.stringify(canonico(otra.map((g) => g.turnos))));
-  });
+  }, TIEMPO_MS);
 });
 
 // ------------------------------------------------------------------------------------------------ dientes
@@ -182,9 +184,12 @@ describe('4. el comparador tiene dientes (cada mutación sembrada en el AHORA lo
 });
 
 describe('5. la tabla de diferencias declaradas solo puede achicarse', () => {
-  it('hoy tiene solo la fila del reclamo del nombre (14/12), y cada fila exige guion, turno, campo, porqué y quién la autorizó', () => {
-    expect([...new Set(DIFERENCIAS_DECLARADAS.map((d) => d.guion))]).toEqual(['nombre-pedido-sin-bucle-14-12']);
-    expect(DIFERENCIAS_DECLARADAS).toHaveLength(4);
+  it('hoy tiene la fila del reclamo del nombre (14/12) y las de los reclamos de la auditoría (15/12), y cada fila exige guion, turno, campo, porqué y quién la autorizó', () => {
+    // Reclamos de la auditoría (botones e instrucción de Andres del 15/12/2026): un guion nuevo por punto, más «derivacion-por-motivo» (B13, segundo caso: el corporativo abre la ventana; decisión directa del 15/12).
+    expect([...new Set(DIFERENCIAS_DECLARADAS.map((d) => d.guion))].sort()).toEqual(['consultas-confianza-b15', 'consultas-envios-b9', 'corporativo-abre-ventana-b13', 'derivacion-por-motivo', 'destino-unico-b19', 'especificaciones-b11', 'estado-del-pedido-b20', 'moneda-del-carrito-b18', 'nombre-pedido-sin-bucle-14-12', 'pregunta-en-datos-b4', 'qr-abierto-anular-b3a', 'qr-abierto-consulta-b3b', 'recojo-limpia-destino-b8a', 'sitio-reemplaza-armado-b8b', 'texto-del-modelo-b5-b6', 'varios-productos-b10']);
+    expect(DIFERENCIAS_DECLARADAS).toHaveLength(4 + 80);
+    // De los guiones que ya existían, solo «derivacion-por-motivo» cambia, y solo en el estado final (derivadoMs).
+    expect(DIFERENCIAS_DECLARADAS.filter((d) => d.guion === 'derivacion-por-motivo').map((d) => `${d.turno}·${d.campo}`)).toEqual(['final·estado']);
     for (const d of DIFERENCIAS_DECLARADAS) { expect(d.porque.length).toBeGreaterThan(20); expect(d.autorizadoPor.length).toBeGreaterThan(3); expect(GUIONES.map((g) => g.nombre)).toContain(d.guion); }
   });
   it('NEGADO: una declarada que NO ocurre se delata como «sin uso» (la tabla no puede acumular filas muertas)', () => {

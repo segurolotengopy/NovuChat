@@ -40,7 +40,9 @@
     "comprobanteIlegible": "No pude leer bien tu comprobante.\n\n¿Me envías una foto más nítida, con el monto, la fecha y la cuenta de destino a la vista?",
     "preciosDistintos": "Los precios de ese mensaje no coinciden con los del catálogo de hoy: vale el total real del resumen.",
     "preciosCambiaron": "Algún precio de tu pedido cambió respecto de la página: vale el total real del resumen.",
-    "pedidoArSinAviso": "Anoté tu pedido en pesos argentinos, pero no pude avisar a recepción. Escríbele directo con el botón para coordinar el pago; no transfieras todavía."
+    "pedidoArSinAviso": "Anoté tu pedido en pesos argentinos, pero no pude avisar a recepción. Escríbele directo con el botón para coordinar el pago; no transfieras todavía.",
+    "textoEnvios": "Hacemos envíos a diferentes puntos de Bolivia y Argentina 🚚 En Bolivia los coordinamos por flotas y transportadoras, y en Argentina por empresas de encomienda. El costo y el tiempo del envío se cotizan según la localidad y el producto.",
+    "textoConfianza": "Puedes comprar con tranquilidad 😊 Somos importadores directos y trabajamos con marcas reconocidas. Nuestros productos cuentan con garantía según las condiciones de cada marca y modelo, y nuestro equipo te acompaña ante cualquier inconveniente. Tenemos nuestra tienda en Bermejo."
   },
   "derivacionIntros": {
     "modelo_caido": "Tuve un inconveniente para atender tu consulta en este momento.",

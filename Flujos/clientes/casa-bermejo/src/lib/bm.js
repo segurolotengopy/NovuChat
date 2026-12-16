@@ -130,7 +130,7 @@ function bmEntregaDeFicha(v) {
   const doc = (x) => (typeof x === 'string' ? x.replace(/[^0-9A-Za-z-]/g, '').slice(0, 15) : '');
   // La provincia es texto libre; la de una ficha vieja (un id `prov:…` de la lista que se retiró el 09/12/2026) queda vacía y se vuelve a pedir; la `region` vieja se ignora.
   const prov = campo(e.provincia, 120);
-  return { modo: campo(e.modo, 40), departamento: bmIdDeLista('departamento', e.departamento), provincia: /^prov:/.test(prov) ? '' : prov, ciudad: campo(e.ciudad, 120), direccion: campo(e.direccion, 120), nombre: campo(e.nombre, 60), documento: doc(e.documento), celular: typeof e.celular === 'string' ? e.celular.replace(/\D/g, '').slice(0, 15) : '', aclaracion: campo(e.aclaracion, 120) };
+  const modo = campo(e.modo, 40), ret = modo !== '' && bmEsRetiro(modo); return { modo: modo, departamento: ret ? '' : bmIdDeLista('departamento', e.departamento), provincia: ret || /^prov:/.test(prov) ? '' : prov, ciudad: ret ? '' : campo(e.ciudad, 120), direccion: ret ? '' : campo(e.direccion, 120), nombre: campo(e.nombre, 60), documento: doc(e.documento), celular: typeof e.celular === 'string' ? e.celular.replace(/\D/g, '').slice(0, 15) : '', aclaracion: ret ? '' : campo(e.aclaracion, 120) };   // B8a (15/12/2026): con el RECOJO no queda destino de envío (departamento, provincia, ciudad, dirección, aclaración): ni el prompt ni una comparación lo arrastran
 }
 // La ficha vigente de un teléfono: si pasó el olvido, es una ficha nueva.
 function bmFichaVigente(e, ahoraMs) {
