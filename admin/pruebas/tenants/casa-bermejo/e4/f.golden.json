@@ -1,0 +1,9846 @@
+{
+ "afirmaAgregado": [
+  [
+   "",
+   true,
+   false
+  ],
+  [
+   "",
+   false,
+   false
+  ],
+  [
+   "Hola",
+   true,
+   false
+  ],
+  [
+   "Hola",
+   false,
+   false
+  ],
+  [
+   "Te agregué la billetera de cuero a tu pedido.",
+   true,
+   true
+  ],
+  [
+   "Te agregué la billetera de cuero a tu pedido.",
+   false,
+   true
+  ],
+  [
+   "¿Desea que agregue la billetera de cuero?",
+   true,
+   false
+  ],
+  [
+   "¿Desea que agregue la billetera de cuero?",
+   false,
+   false
+  ],
+  [
+   "Quiero que agregue el llavero.",
+   true,
+   false
+  ],
+  [
+   "Quiero que agregue el llavero.",
+   false,
+   false
+  ],
+  [
+   "Que te agregué dos, mira.",
+   true,
+   true
+  ],
+  [
+   "Que te agregué dos, mira.",
+   false,
+   true
+  ],
+  [
+   "Agregamos el llavero de llama.",
+   true,
+   true
+  ],
+  [
+   "Agregamos el llavero de llama.",
+   false,
+   true
+  ],
+  [
+   "La agrego a tu pedido.",
+   true,
+   false
+  ],
+  [
+   "La agrego a tu pedido.",
+   false,
+   true
+  ],
+  [
+   "Sumo el llavero de llama a tu pedido.",
+   true,
+   false
+  ],
+  [
+   "Sumo el llavero de llama a tu pedido.",
+   false,
+   true
+  ],
+  [
+   "Anoté tu pedido.",
+   true,
+   true
+  ],
+  [
+   "Anoté tu pedido.",
+   false,
+   true
+  ],
+  [
+   "Dejé la billetera reservada.",
+   true,
+   true
+  ],
+  [
+   "Dejé la billetera reservada.",
+   false,
+   true
+  ],
+  [
+   "Voy a anotar tu pedido.",
+   true,
+   false
+  ],
+  [
+   "Voy a anotar tu pedido.",
+   false,
+   false
+  ],
+  [
+   "Listo, va la billetera de cuero.",
+   true,
+   false
+  ],
+  [
+   "Listo, va la billetera de cuero.",
+   false,
+   false
+  ],
+  [
+   "Ok listo.",
+   true,
+   false
+  ],
+  [
+   "Ok listo.",
+   false,
+   false
+  ],
+  [
+   "Hecho.",
+   true,
+   false
+  ],
+  [
+   "Hecho.",
+   false,
+   false
+  ],
+  [
+   "Ya cuentas con el llavero de llama.",
+   true,
+   false
+  ],
+  [
+   "Ya cuentas con el llavero de llama.",
+   false,
+   false
+  ],
+  [
+   "A tu orden.",
+   true,
+   false
+  ],
+  [
+   "A tu orden.",
+   false,
+   false
+  ],
+  [
+   "Quedo a su orden.",
+   true,
+   false
+  ],
+  [
+   "Quedo a su orden.",
+   false,
+   false
+  ],
+  [
+   "Siempre a tu orden para lo que necesites.",
+   true,
+   false
+  ],
+  [
+   "Siempre a tu orden para lo que necesites.",
+   false,
+   false
+  ],
+  [
+   "La billetera de cuero va en tu pedido.",
+   true,
+   false
+  ],
+  [
+   "La billetera de cuero va en tu pedido.",
+   false,
+   false
+  ],
+  [
+   "Tu pedido está listo.",
+   true,
+   false
+  ],
+  [
+   "Tu pedido está listo.",
+   false,
+   false
+  ],
+  [
+   "El llavero de llama ya está en tu carrito.",
+   true,
+   false
+  ],
+  [
+   "El llavero de llama ya está en tu carrito.",
+   false,
+   false
+  ],
+  [
+   "Lo tienes listo para pagar.",
+   true,
+   false
+  ],
+  [
+   "Lo tienes listo para pagar.",
+   false,
+   false
+  ],
+  [
+   "Tu pedido lleva la billetera de cuero y el llavero de llama.",
+   true,
+   false
+  ],
+  [
+   "Tu pedido lleva la billetera de cuero y el llavero de llama.",
+   false,
+   false
+  ],
+  [
+   "Tu compra queda lista.",
+   true,
+   false
+  ],
+  [
+   "Tu compra queda lista.",
+   false,
+   false
+  ],
+  [
+   "Sobre tu pedido: ¿qué producto buscas?",
+   true,
+   false
+  ],
+  [
+   "Sobre tu pedido: ¿qué producto buscas?",
+   false,
+   false
+  ],
+  [
+   "No hay pedido todavía.",
+   true,
+   false
+  ],
+  [
+   "No hay pedido todavía.",
+   false,
+   false
+  ],
+  [
+   "No encuentro eso en el catálogo.",
+   true,
+   false
+  ],
+  [
+   "No encuentro eso en el catálogo.",
+   false,
+   false
+  ],
+  [
+   "No tenemos catálogo.",
+   true,
+   false
+  ],
+  [
+   "No tenemos catálogo.",
+   false,
+   false
+  ],
+  [
+   "No puedo mostrar el catálogo.",
+   true,
+   false
+  ],
+  [
+   "No puedo mostrar el catálogo.",
+   false,
+   false
+  ],
+  [
+   "No cuento con un catálogo.",
+   true,
+   false
+  ],
+  [
+   "No cuento con un catálogo.",
+   false,
+   false
+  ],
+  [
+   "Aquí está el catálogo completo.",
+   true,
+   false
+  ],
+  [
+   "Aquí está el catálogo completo.",
+   false,
+   false
+  ],
+  [
+   "No tenemos bicicletas, pero sí billeteras.",
+   true,
+   false
+  ],
+  [
+   "No tenemos bicicletas, pero sí billeteras.",
+   false,
+   false
+  ],
+  [
+   "No hay problema, dime cuál.",
+   true,
+   false
+  ],
+  [
+   "No hay problema, dime cuál.",
+   false,
+   false
+  ],
+  [
+   "No hay inconveniente.",
+   true,
+   false
+  ],
+  [
+   "No hay inconveniente.",
+   false,
+   false
+  ],
+  [
+   "No hay ninguna duda.",
+   true,
+   false
+  ],
+  [
+   "No hay ninguna duda.",
+   false,
+   false
+  ],
+  [
+   "No hay stock de eso.",
+   true,
+   false
+  ],
+  [
+   "No hay stock de eso.",
+   false,
+   false
+  ],
+  [
+   "No lo tengo.",
+   true,
+   false
+  ],
+  [
+   "No lo tengo.",
+   false,
+   false
+  ],
+  [
+   "No contamos con ese color.",
+   true,
+   false
+  ],
+  [
+   "No contamos con ese color.",
+   false,
+   false
+  ],
+  [
+   "No existe esa pieza.",
+   true,
+   false
+  ],
+  [
+   "No existe esa pieza.",
+   false,
+   false
+  ],
+  [
+   "Los precios están actualizados.",
+   true,
+   false
+  ],
+  [
+   "Los precios están actualizados.",
+   false,
+   false
+  ],
+  [
+   "Verifiqué los precios del catálogo.",
+   true,
+   false
+  ],
+  [
+   "Verifiqué los precios del catálogo.",
+   false,
+   false
+  ],
+  [
+   "Verifique el total antes de pagar.",
+   true,
+   false
+  ],
+  [
+   "Verifique el total antes de pagar.",
+   false,
+   false
+  ],
+  [
+   "Verifica que el monto sea correcto.",
+   true,
+   false
+  ],
+  [
+   "Verifica que el monto sea correcto.",
+   false,
+   false
+  ],
+  [
+   "Verifiquen los costos.",
+   true,
+   false
+  ],
+  [
+   "Verifiquen los costos.",
+   false,
+   false
+  ],
+  [
+   "El catálogo está al día.",
+   true,
+   false
+  ],
+  [
+   "El catálogo está al día.",
+   false,
+   false
+  ],
+  [
+   "Los montos están confirmados.",
+   true,
+   false
+  ],
+  [
+   "Los montos están confirmados.",
+   false,
+   false
+  ],
+  [
+   "Actualicé el catálogo.",
+   true,
+   false
+  ],
+  [
+   "Actualicé el catálogo.",
+   false,
+   false
+  ],
+  [
+   "El precio es Bs 120.",
+   true,
+   false
+  ],
+  [
+   "El precio es Bs 120.",
+   false,
+   false
+  ],
+  [
+   "Mira el enlace del catálogo.",
+   true,
+   false
+  ],
+  [
+   "Mira el enlace del catálogo.",
+   false,
+   false
+  ],
+  [
+   "Te paso el link.",
+   true,
+   false
+  ],
+  [
+   "Te paso el link.",
+   false,
+   false
+  ],
+  [
+   "Visita la página web.",
+   true,
+   false
+  ],
+  [
+   "Visita la página web.",
+   false,
+   false
+  ],
+  [
+   "Toca el botón de abajo.",
+   true,
+   false
+  ],
+  [
+   "Toca el botón de abajo.",
+   false,
+   false
+  ],
+  [
+   "Escribe a recepción.",
+   true,
+   false
+  ],
+  [
+   "Escribe a recepción.",
+   false,
+   false
+  ],
+  [
+   "Tiene 10% de descuento.",
+   true,
+   false
+  ],
+  [
+   "Tiene 10% de descuento.",
+   false,
+   false
+  ],
+  [
+   "Un 10 % menos.",
+   true,
+   false
+  ],
+  [
+   "Un 10 % menos.",
+   false,
+   false
+  ],
+  [
+   "Cuesta 120 bolivianos.",
+   true,
+   false
+  ],
+  [
+   "Cuesta 120 bolivianos.",
+   false,
+   false
+  ],
+  [
+   "El diez por ciento.",
+   true,
+   false
+  ],
+  [
+   "El diez por ciento.",
+   false,
+   false
+  ],
+  [
+   "¿Cuál es tu dirección?",
+   true,
+   false
+  ],
+  [
+   "¿Cuál es tu dirección?",
+   false,
+   false
+  ],
+  [
+   "Compárteme tu dirección.",
+   true,
+   false
+  ],
+  [
+   "Compárteme tu dirección.",
+   false,
+   false
+  ],
+  [
+   "Nuestra dirección es Calle Uno 1.",
+   true,
+   false
+  ],
+  [
+   "Nuestra dirección es Calle Uno 1.",
+   false,
+   false
+  ],
+  [
+   "La dirección de la tienda queda en el centro.",
+   true,
+   false
+  ],
+  [
+   "La dirección de la tienda queda en el centro.",
+   false,
+   false
+  ],
+  [
+   "Pásame tu teléfono.",
+   true,
+   false
+  ],
+  [
+   "Pásame tu teléfono.",
+   false,
+   false
+  ],
+  [
+   "Nuestro teléfono es 70000000.",
+   true,
+   false
+  ],
+  [
+   "Nuestro teléfono es 70000000.",
+   false,
+   false
+  ],
+  [
+   "¿Qué empresa de transporte prefieres?",
+   true,
+   false
+  ],
+  [
+   "¿Qué empresa de transporte prefieres?",
+   false,
+   false
+  ],
+  [
+   "Indícame tu ubicación exacta.",
+   true,
+   false
+  ],
+  [
+   "Indícame tu ubicación exacta.",
+   false,
+   false
+  ],
+  [
+   "La flota sale el lunes.",
+   true,
+   false
+  ],
+  [
+   "La flota sale el lunes.",
+   false,
+   false
+  ],
+  [
+   "Dime tu domicilio.",
+   true,
+   false
+  ],
+  [
+   "Dime tu domicilio.",
+   false,
+   false
+  ],
+  [
+   "Mande su ubicación actual.",
+   true,
+   false
+  ],
+  [
+   "Mande su ubicación actual.",
+   false,
+   false
+  ],
+  [
+   "Describa su domicilio, por favor. Gracias.",
+   true,
+   false
+  ],
+  [
+   "Describa su domicilio, por favor. Gracias.",
+   false,
+   false
+  ],
+  [
+   "Hola. ¿Me das tu teléfono? Gracias.",
+   true,
+   false
+  ],
+  [
+   "Hola. ¿Me das tu teléfono? Gracias.",
+   false,
+   false
+  ],
+  [
+   "Hola.\nTe agregué el llavero.\n¿Algo más?",
+   true,
+   true
+  ],
+  [
+   "Hola.\nTe agregué el llavero.\n¿Algo más?",
+   false,
+   true
+  ],
+  [
+   "AGREGUÉ LA BILLETERA",
+   true,
+   true
+  ],
+  [
+   "AGREGUÉ LA BILLETERA",
+   false,
+   true
+  ],
+  [
+   "agregué",
+   true,
+   true
+  ],
+  [
+   "agregué",
+   false,
+   true
+  ],
+  [
+   "agregue",
+   true,
+   true
+  ],
+  [
+   "agregue",
+   false,
+   true
+  ],
+  [
+   "Agregaré luego.",
+   true,
+   false
+  ],
+  [
+   "Agregaré luego.",
+   false,
+   false
+  ]
+ ],
+ "daPorHecho": [
+  [
+   "",
+   false
+  ],
+  [
+   "Hola",
+   false
+  ],
+  [
+   "Te agregué la billetera de cuero a tu pedido.",
+   false
+  ],
+  [
+   "¿Desea que agregue la billetera de cuero?",
+   false
+  ],
+  [
+   "Quiero que agregue el llavero.",
+   false
+  ],
+  [
+   "Que te agregué dos, mira.",
+   false
+  ],
+  [
+   "Agregamos el llavero de llama.",
+   false
+  ],
+  [
+   "La agrego a tu pedido.",
+   false
+  ],
+  [
+   "Sumo el llavero de llama a tu pedido.",
+   false
+  ],
+  [
+   "Anoté tu pedido.",
+   false
+  ],
+  [
+   "Dejé la billetera reservada.",
+   false
+  ],
+  [
+   "Voy a anotar tu pedido.",
+   false
+  ],
+  [
+   "Listo, va la billetera de cuero.",
+   true
+  ],
+  [
+   "Ok listo.",
+   true
+  ],
+  [
+   "Hecho.",
+   true
+  ],
+  [
+   "Ya cuentas con el llavero de llama.",
+   true
+  ],
+  [
+   "A tu orden.",
+   true
+  ],
+  [
+   "Quedo a su orden.",
+   false
+  ],
+  [
+   "Siempre a tu orden para lo que necesites.",
+   false
+  ],
+  [
+   "La billetera de cuero va en tu pedido.",
+   false
+  ],
+  [
+   "Tu pedido está listo.",
+   false
+  ],
+  [
+   "El llavero de llama ya está en tu carrito.",
+   true
+  ],
+  [
+   "Lo tienes listo para pagar.",
+   false
+  ],
+  [
+   "Tu pedido lleva la billetera de cuero y el llavero de llama.",
+   false
+  ],
+  [
+   "Tu compra queda lista.",
+   false
+  ],
+  [
+   "Sobre tu pedido: ¿qué producto buscas?",
+   false
+  ],
+  [
+   "No hay pedido todavía.",
+   false
+  ],
+  [
+   "No encuentro eso en el catálogo.",
+   false
+  ],
+  [
+   "No tenemos catálogo.",
+   false
+  ],
+  [
+   "No puedo mostrar el catálogo.",
+   false
+  ],
+  [
+   "No cuento con un catálogo.",
+   false
+  ],
+  [
+   "Aquí está el catálogo completo.",
+   false
+  ],
+  [
+   "No tenemos bicicletas, pero sí billeteras.",
+   false
+  ],
+  [
+   "No hay problema, dime cuál.",
+   false
+  ],
+  [
+   "No hay inconveniente.",
+   false
+  ],
+  [
+   "No hay ninguna duda.",
+   false
+  ],
+  [
+   "No hay stock de eso.",
+   false
+  ],
+  [
+   "No lo tengo.",
+   false
+  ],
+  [
+   "No contamos con ese color.",
+   false
+  ],
+  [
+   "No existe esa pieza.",
+   false
+  ],
+  [
+   "Los precios están actualizados.",
+   false
+  ],
+  [
+   "Verifiqué los precios del catálogo.",
+   false
+  ],
+  [
+   "Verifique el total antes de pagar.",
+   false
+  ],
+  [
+   "Verifica que el monto sea correcto.",
+   false
+  ],
+  [
+   "Verifiquen los costos.",
+   false
+  ],
+  [
+   "El catálogo está al día.",
+   false
+  ],
+  [
+   "Los montos están confirmados.",
+   false
+  ],
+  [
+   "Actualicé el catálogo.",
+   false
+  ],
+  [
+   "El precio es Bs 120.",
+   false
+  ],
+  [
+   "Mira el enlace del catálogo.",
+   false
+  ],
+  [
+   "Te paso el link.",
+   false
+  ],
+  [
+   "Visita la página web.",
+   false
+  ],
+  [
+   "Toca el botón de abajo.",
+   false
+  ],
+  [
+   "Escribe a recepción.",
+   false
+  ],
+  [
+   "Tiene 10% de descuento.",
+   false
+  ],
+  [
+   "Un 10 % menos.",
+   false
+  ],
+  [
+   "Cuesta 120 bolivianos.",
+   false
+  ],
+  [
+   "El diez por ciento.",
+   false
+  ],
+  [
+   "¿Cuál es tu dirección?",
+   false
+  ],
+  [
+   "Compárteme tu dirección.",
+   false
+  ],
+  [
+   "Nuestra dirección es Calle Uno 1.",
+   false
+  ],
+  [
+   "La dirección de la tienda queda en el centro.",
+   false
+  ],
+  [
+   "Pásame tu teléfono.",
+   false
+  ],
+  [
+   "Nuestro teléfono es 70000000.",
+   false
+  ],
+  [
+   "¿Qué empresa de transporte prefieres?",
+   false
+  ],
+  [
+   "Indícame tu ubicación exacta.",
+   false
+  ],
+  [
+   "La flota sale el lunes.",
+   false
+  ],
+  [
+   "Dime tu domicilio.",
+   false
+  ],
+  [
+   "Mande su ubicación actual.",
+   false
+  ],
+  [
+   "Describa su domicilio, por favor. Gracias.",
+   false
+  ],
+  [
+   "Hola. ¿Me das tu teléfono? Gracias.",
+   false
+  ],
+  [
+   "Hola.\nTe agregué el llavero.\n¿Algo más?",
+   false
+  ],
+  [
+   "AGREGUÉ LA BILLETERA",
+   false
+  ],
+  [
+   "agregué",
+   false
+  ],
+  [
+   "agregue",
+   false
+  ],
+  [
+   "Agregaré luego.",
+   false
+  ]
+ ],
+ "mencionaPedidoSinHecho": [
+  [
+   "",
+   [],
+   false
+  ],
+  [
+   "",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Hola",
+   [],
+   false
+  ],
+  [
+   "Hola",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Hola",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Te agregué la billetera de cuero a tu pedido.",
+   [],
+   false
+  ],
+  [
+   "Te agregué la billetera de cuero a tu pedido.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Te agregué la billetera de cuero a tu pedido.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "¿Desea que agregue la billetera de cuero?",
+   [],
+   false
+  ],
+  [
+   "¿Desea que agregue la billetera de cuero?",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "¿Desea que agregue la billetera de cuero?",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Quiero que agregue el llavero.",
+   [],
+   false
+  ],
+  [
+   "Quiero que agregue el llavero.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Quiero que agregue el llavero.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Que te agregué dos, mira.",
+   [],
+   false
+  ],
+  [
+   "Que te agregué dos, mira.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Que te agregué dos, mira.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Agregamos el llavero de llama.",
+   [],
+   false
+  ],
+  [
+   "Agregamos el llavero de llama.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Agregamos el llavero de llama.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "La agrego a tu pedido.",
+   [],
+   false
+  ],
+  [
+   "La agrego a tu pedido.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "La agrego a tu pedido.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Sumo el llavero de llama a tu pedido.",
+   [],
+   false
+  ],
+  [
+   "Sumo el llavero de llama a tu pedido.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Sumo el llavero de llama a tu pedido.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Anoté tu pedido.",
+   [],
+   false
+  ],
+  [
+   "Anoté tu pedido.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Anoté tu pedido.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Dejé la billetera reservada.",
+   [],
+   false
+  ],
+  [
+   "Dejé la billetera reservada.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Dejé la billetera reservada.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Voy a anotar tu pedido.",
+   [],
+   false
+  ],
+  [
+   "Voy a anotar tu pedido.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Voy a anotar tu pedido.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Listo, va la billetera de cuero.",
+   [],
+   false
+  ],
+  [
+   "Listo, va la billetera de cuero.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Listo, va la billetera de cuero.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Ok listo.",
+   [],
+   false
+  ],
+  [
+   "Ok listo.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Ok listo.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Hecho.",
+   [],
+   false
+  ],
+  [
+   "Hecho.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Hecho.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Ya cuentas con el llavero de llama.",
+   [],
+   false
+  ],
+  [
+   "Ya cuentas con el llavero de llama.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Ya cuentas con el llavero de llama.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "A tu orden.",
+   [],
+   false
+  ],
+  [
+   "A tu orden.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "A tu orden.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Quedo a su orden.",
+   [],
+   false
+  ],
+  [
+   "Quedo a su orden.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Quedo a su orden.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Siempre a tu orden para lo que necesites.",
+   [],
+   false
+  ],
+  [
+   "Siempre a tu orden para lo que necesites.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Siempre a tu orden para lo que necesites.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "La billetera de cuero va en tu pedido.",
+   [],
+   true
+  ],
+  [
+   "La billetera de cuero va en tu pedido.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "La billetera de cuero va en tu pedido.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Tu pedido está listo.",
+   [],
+   true
+  ],
+  [
+   "Tu pedido está listo.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Tu pedido está listo.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "El llavero de llama ya está en tu carrito.",
+   [],
+   true
+  ],
+  [
+   "El llavero de llama ya está en tu carrito.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   true
+  ],
+  [
+   "El llavero de llama ya está en tu carrito.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Lo tienes listo para pagar.",
+   [],
+   true
+  ],
+  [
+   "Lo tienes listo para pagar.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Lo tienes listo para pagar.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Tu pedido lleva la billetera de cuero y el llavero de llama.",
+   [],
+   true
+  ],
+  [
+   "Tu pedido lleva la billetera de cuero y el llavero de llama.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   true
+  ],
+  [
+   "Tu pedido lleva la billetera de cuero y el llavero de llama.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Tu compra queda lista.",
+   [],
+   true
+  ],
+  [
+   "Tu compra queda lista.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Tu compra queda lista.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Sobre tu pedido: ¿qué producto buscas?",
+   [],
+   false
+  ],
+  [
+   "Sobre tu pedido: ¿qué producto buscas?",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Sobre tu pedido: ¿qué producto buscas?",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "No hay pedido todavía.",
+   [],
+   false
+  ],
+  [
+   "No hay pedido todavía.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "No hay pedido todavía.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "No encuentro eso en el catálogo.",
+   [],
+   false
+  ],
+  [
+   "No encuentro eso en el catálogo.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "No encuentro eso en el catálogo.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "No tenemos catálogo.",
+   [],
+   false
+  ],
+  [
+   "No tenemos catálogo.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "No tenemos catálogo.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "No puedo mostrar el catálogo.",
+   [],
+   false
+  ],
+  [
+   "No puedo mostrar el catálogo.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "No puedo mostrar el catálogo.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "No cuento con un catálogo.",
+   [],
+   false
+  ],
+  [
+   "No cuento con un catálogo.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "No cuento con un catálogo.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Aquí está el catálogo completo.",
+   [],
+   false
+  ],
+  [
+   "Aquí está el catálogo completo.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Aquí está el catálogo completo.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "No tenemos bicicletas, pero sí billeteras.",
+   [],
+   false
+  ],
+  [
+   "No tenemos bicicletas, pero sí billeteras.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "No tenemos bicicletas, pero sí billeteras.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "No hay problema, dime cuál.",
+   [],
+   false
+  ],
+  [
+   "No hay problema, dime cuál.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "No hay problema, dime cuál.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "No hay inconveniente.",
+   [],
+   false
+  ],
+  [
+   "No hay inconveniente.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "No hay inconveniente.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "No hay ninguna duda.",
+   [],
+   false
+  ],
+  [
+   "No hay ninguna duda.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "No hay ninguna duda.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "No hay stock de eso.",
+   [],
+   false
+  ],
+  [
+   "No hay stock de eso.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "No hay stock de eso.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "No lo tengo.",
+   [],
+   false
+  ],
+  [
+   "No lo tengo.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "No lo tengo.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "No contamos con ese color.",
+   [],
+   false
+  ],
+  [
+   "No contamos con ese color.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "No contamos con ese color.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "No existe esa pieza.",
+   [],
+   false
+  ],
+  [
+   "No existe esa pieza.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "No existe esa pieza.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Los precios están actualizados.",
+   [],
+   false
+  ],
+  [
+   "Los precios están actualizados.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Los precios están actualizados.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Verifiqué los precios del catálogo.",
+   [],
+   false
+  ],
+  [
+   "Verifiqué los precios del catálogo.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Verifiqué los precios del catálogo.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Verifique el total antes de pagar.",
+   [],
+   false
+  ],
+  [
+   "Verifique el total antes de pagar.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Verifique el total antes de pagar.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Verifica que el monto sea correcto.",
+   [],
+   false
+  ],
+  [
+   "Verifica que el monto sea correcto.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Verifica que el monto sea correcto.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Verifiquen los costos.",
+   [],
+   false
+  ],
+  [
+   "Verifiquen los costos.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Verifiquen los costos.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "El catálogo está al día.",
+   [],
+   false
+  ],
+  [
+   "El catálogo está al día.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "El catálogo está al día.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Los montos están confirmados.",
+   [],
+   false
+  ],
+  [
+   "Los montos están confirmados.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Los montos están confirmados.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Actualicé el catálogo.",
+   [],
+   false
+  ],
+  [
+   "Actualicé el catálogo.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Actualicé el catálogo.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "El precio es Bs 120.",
+   [],
+   false
+  ],
+  [
+   "El precio es Bs 120.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "El precio es Bs 120.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Mira el enlace del catálogo.",
+   [],
+   false
+  ],
+  [
+   "Mira el enlace del catálogo.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Mira el enlace del catálogo.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Te paso el link.",
+   [],
+   false
+  ],
+  [
+   "Te paso el link.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Te paso el link.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Visita la página web.",
+   [],
+   false
+  ],
+  [
+   "Visita la página web.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Visita la página web.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Toca el botón de abajo.",
+   [],
+   false
+  ],
+  [
+   "Toca el botón de abajo.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Toca el botón de abajo.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Escribe a recepción.",
+   [],
+   false
+  ],
+  [
+   "Escribe a recepción.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Escribe a recepción.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Tiene 10% de descuento.",
+   [],
+   false
+  ],
+  [
+   "Tiene 10% de descuento.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Tiene 10% de descuento.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Un 10 % menos.",
+   [],
+   false
+  ],
+  [
+   "Un 10 % menos.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Un 10 % menos.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Cuesta 120 bolivianos.",
+   [],
+   false
+  ],
+  [
+   "Cuesta 120 bolivianos.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Cuesta 120 bolivianos.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "El diez por ciento.",
+   [],
+   false
+  ],
+  [
+   "El diez por ciento.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "El diez por ciento.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "¿Cuál es tu dirección?",
+   [],
+   false
+  ],
+  [
+   "¿Cuál es tu dirección?",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "¿Cuál es tu dirección?",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Compárteme tu dirección.",
+   [],
+   false
+  ],
+  [
+   "Compárteme tu dirección.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Compárteme tu dirección.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Nuestra dirección es Calle Uno 1.",
+   [],
+   false
+  ],
+  [
+   "Nuestra dirección es Calle Uno 1.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Nuestra dirección es Calle Uno 1.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "La dirección de la tienda queda en el centro.",
+   [],
+   false
+  ],
+  [
+   "La dirección de la tienda queda en el centro.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "La dirección de la tienda queda en el centro.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Pásame tu teléfono.",
+   [],
+   false
+  ],
+  [
+   "Pásame tu teléfono.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Pásame tu teléfono.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Nuestro teléfono es 70000000.",
+   [],
+   false
+  ],
+  [
+   "Nuestro teléfono es 70000000.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Nuestro teléfono es 70000000.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "¿Qué empresa de transporte prefieres?",
+   [],
+   false
+  ],
+  [
+   "¿Qué empresa de transporte prefieres?",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "¿Qué empresa de transporte prefieres?",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Indícame tu ubicación exacta.",
+   [],
+   false
+  ],
+  [
+   "Indícame tu ubicación exacta.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Indícame tu ubicación exacta.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "La flota sale el lunes.",
+   [],
+   false
+  ],
+  [
+   "La flota sale el lunes.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "La flota sale el lunes.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Dime tu domicilio.",
+   [],
+   false
+  ],
+  [
+   "Dime tu domicilio.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Dime tu domicilio.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Mande su ubicación actual.",
+   [],
+   false
+  ],
+  [
+   "Mande su ubicación actual.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Mande su ubicación actual.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Describa su domicilio, por favor. Gracias.",
+   [],
+   false
+  ],
+  [
+   "Describa su domicilio, por favor. Gracias.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Describa su domicilio, por favor. Gracias.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Hola. ¿Me das tu teléfono? Gracias.",
+   [],
+   false
+  ],
+  [
+   "Hola. ¿Me das tu teléfono? Gracias.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Hola. ¿Me das tu teléfono? Gracias.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Hola.\nTe agregué el llavero.\n¿Algo más?",
+   [],
+   false
+  ],
+  [
+   "Hola.\nTe agregué el llavero.\n¿Algo más?",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Hola.\nTe agregué el llavero.\n¿Algo más?",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "AGREGUÉ LA BILLETERA",
+   [],
+   false
+  ],
+  [
+   "AGREGUÉ LA BILLETERA",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "AGREGUÉ LA BILLETERA",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "agregué",
+   [],
+   false
+  ],
+  [
+   "agregué",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "agregué",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "agregue",
+   [],
+   false
+  ],
+  [
+   "agregue",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "agregue",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ],
+  [
+   "Agregaré luego.",
+   [],
+   false
+  ],
+  [
+   "Agregaré luego.",
+   [
+    {
+     "id": "billetera-cuero"
+    }
+   ],
+   false
+  ],
+  [
+   "Agregaré luego.",
+   [
+    {
+     "id": "billetera-cuero"
+    },
+    {
+     "id": "llavero-llama"
+    }
+   ],
+   false
+  ]
+ ],
+ "niegaCatalogo": [
+  [
+   "",
+   false
+  ],
+  [
+   "Hola",
+   false
+  ],
+  [
+   "Te agregué la billetera de cuero a tu pedido.",
+   false
+  ],
+  [
+   "¿Desea que agregue la billetera de cuero?",
+   false
+  ],
+  [
+   "Quiero que agregue el llavero.",
+   false
+  ],
+  [
+   "Que te agregué dos, mira.",
+   false
+  ],
+  [
+   "Agregamos el llavero de llama.",
+   false
+  ],
+  [
+   "La agrego a tu pedido.",
+   false
+  ],
+  [
+   "Sumo el llavero de llama a tu pedido.",
+   false
+  ],
+  [
+   "Anoté tu pedido.",
+   false
+  ],
+  [
+   "Dejé la billetera reservada.",
+   false
+  ],
+  [
+   "Voy a anotar tu pedido.",
+   false
+  ],
+  [
+   "Listo, va la billetera de cuero.",
+   false
+  ],
+  [
+   "Ok listo.",
+   false
+  ],
+  [
+   "Hecho.",
+   false
+  ],
+  [
+   "Ya cuentas con el llavero de llama.",
+   false
+  ],
+  [
+   "A tu orden.",
+   false
+  ],
+  [
+   "Quedo a su orden.",
+   false
+  ],
+  [
+   "Siempre a tu orden para lo que necesites.",
+   false
+  ],
+  [
+   "La billetera de cuero va en tu pedido.",
+   false
+  ],
+  [
+   "Tu pedido está listo.",
+   false
+  ],
+  [
+   "El llavero de llama ya está en tu carrito.",
+   false
+  ],
+  [
+   "Lo tienes listo para pagar.",
+   false
+  ],
+  [
+   "Tu pedido lleva la billetera de cuero y el llavero de llama.",
+   false
+  ],
+  [
+   "Tu compra queda lista.",
+   false
+  ],
+  [
+   "Sobre tu pedido: ¿qué producto buscas?",
+   false
+  ],
+  [
+   "No hay pedido todavía.",
+   false
+  ],
+  [
+   "No encuentro eso en el catálogo.",
+   true
+  ],
+  [
+   "No tenemos catálogo.",
+   true
+  ],
+  [
+   "No puedo mostrar el catálogo.",
+   true
+  ],
+  [
+   "No cuento con un catálogo.",
+   true
+  ],
+  [
+   "Aquí está el catálogo completo.",
+   false
+  ],
+  [
+   "No tenemos bicicletas, pero sí billeteras.",
+   false
+  ],
+  [
+   "No hay problema, dime cuál.",
+   false
+  ],
+  [
+   "No hay inconveniente.",
+   false
+  ],
+  [
+   "No hay ninguna duda.",
+   false
+  ],
+  [
+   "No hay stock de eso.",
+   false
+  ],
+  [
+   "No lo tengo.",
+   false
+  ],
+  [
+   "No contamos con ese color.",
+   false
+  ],
+  [
+   "No existe esa pieza.",
+   false
+  ],
+  [
+   "Los precios están actualizados.",
+   false
+  ],
+  [
+   "Verifiqué los precios del catálogo.",
+   false
+  ],
+  [
+   "Verifique el total antes de pagar.",
+   false
+  ],
+  [
+   "Verifica que el monto sea correcto.",
+   false
+  ],
+  [
+   "Verifiquen los costos.",
+   false
+  ],
+  [
+   "El catálogo está al día.",
+   false
+  ],
+  [
+   "Los montos están confirmados.",
+   false
+  ],
+  [
+   "Actualicé el catálogo.",
+   false
+  ],
+  [
+   "El precio es Bs 120.",
+   false
+  ],
+  [
+   "Mira el enlace del catálogo.",
+   false
+  ],
+  [
+   "Te paso el link.",
+   false
+  ],
+  [
+   "Visita la página web.",
+   false
+  ],
+  [
+   "Toca el botón de abajo.",
+   false
+  ],
+  [
+   "Escribe a recepción.",
+   false
+  ],
+  [
+   "Tiene 10% de descuento.",
+   false
+  ],
+  [
+   "Un 10 % menos.",
+   false
+  ],
+  [
+   "Cuesta 120 bolivianos.",
+   false
+  ],
+  [
+   "El diez por ciento.",
+   false
+  ],
+  [
+   "¿Cuál es tu dirección?",
+   false
+  ],
+  [
+   "Compárteme tu dirección.",
+   false
+  ],
+  [
+   "Nuestra dirección es Calle Uno 1.",
+   false
+  ],
+  [
+   "La dirección de la tienda queda en el centro.",
+   false
+  ],
+  [
+   "Pásame tu teléfono.",
+   false
+  ],
+  [
+   "Nuestro teléfono es 70000000.",
+   false
+  ],
+  [
+   "¿Qué empresa de transporte prefieres?",
+   false
+  ],
+  [
+   "Indícame tu ubicación exacta.",
+   false
+  ],
+  [
+   "La flota sale el lunes.",
+   false
+  ],
+  [
+   "Dime tu domicilio.",
+   false
+  ],
+  [
+   "Mande su ubicación actual.",
+   false
+  ],
+  [
+   "Describa su domicilio, por favor. Gracias.",
+   false
+  ],
+  [
+   "Hola. ¿Me das tu teléfono? Gracias.",
+   false
+  ],
+  [
+   "Hola.\nTe agregué el llavero.\n¿Algo más?",
+   false
+  ],
+  [
+   "AGREGUÉ LA BILLETERA",
+   false
+  ],
+  [
+   "agregué",
+   false
+  ],
+  [
+   "agregue",
+   false
+  ],
+  [
+   "Agregaré luego.",
+   false
+  ]
+ ],
+ "niegaExistencia": [
+  [
+   "",
+   false
+  ],
+  [
+   "Hola",
+   false
+  ],
+  [
+   "Te agregué la billetera de cuero a tu pedido.",
+   false
+  ],
+  [
+   "¿Desea que agregue la billetera de cuero?",
+   false
+  ],
+  [
+   "Quiero que agregue el llavero.",
+   false
+  ],
+  [
+   "Que te agregué dos, mira.",
+   false
+  ],
+  [
+   "Agregamos el llavero de llama.",
+   false
+  ],
+  [
+   "La agrego a tu pedido.",
+   false
+  ],
+  [
+   "Sumo el llavero de llama a tu pedido.",
+   false
+  ],
+  [
+   "Anoté tu pedido.",
+   false
+  ],
+  [
+   "Dejé la billetera reservada.",
+   false
+  ],
+  [
+   "Voy a anotar tu pedido.",
+   false
+  ],
+  [
+   "Listo, va la billetera de cuero.",
+   false
+  ],
+  [
+   "Ok listo.",
+   false
+  ],
+  [
+   "Hecho.",
+   false
+  ],
+  [
+   "Ya cuentas con el llavero de llama.",
+   false
+  ],
+  [
+   "A tu orden.",
+   false
+  ],
+  [
+   "Quedo a su orden.",
+   false
+  ],
+  [
+   "Siempre a tu orden para lo que necesites.",
+   false
+  ],
+  [
+   "La billetera de cuero va en tu pedido.",
+   false
+  ],
+  [
+   "Tu pedido está listo.",
+   false
+  ],
+  [
+   "El llavero de llama ya está en tu carrito.",
+   false
+  ],
+  [
+   "Lo tienes listo para pagar.",
+   false
+  ],
+  [
+   "Tu pedido lleva la billetera de cuero y el llavero de llama.",
+   false
+  ],
+  [
+   "Tu compra queda lista.",
+   false
+  ],
+  [
+   "Sobre tu pedido: ¿qué producto buscas?",
+   false
+  ],
+  [
+   "No hay pedido todavía.",
+   true
+  ],
+  [
+   "No encuentro eso en el catálogo.",
+   true
+  ],
+  [
+   "No tenemos catálogo.",
+   true
+  ],
+  [
+   "No puedo mostrar el catálogo.",
+   false
+  ],
+  [
+   "No cuento con un catálogo.",
+   true
+  ],
+  [
+   "Aquí está el catálogo completo.",
+   false
+  ],
+  [
+   "No tenemos bicicletas, pero sí billeteras.",
+   true
+  ],
+  [
+   "No hay problema, dime cuál.",
+   false
+  ],
+  [
+   "No hay inconveniente.",
+   false
+  ],
+  [
+   "No hay ninguna duda.",
+   true
+  ],
+  [
+   "No hay stock de eso.",
+   true
+  ],
+  [
+   "No lo tengo.",
+   true
+  ],
+  [
+   "No contamos con ese color.",
+   true
+  ],
+  [
+   "No existe esa pieza.",
+   true
+  ],
+  [
+   "Los precios están actualizados.",
+   false
+  ],
+  [
+   "Verifiqué los precios del catálogo.",
+   false
+  ],
+  [
+   "Verifique el total antes de pagar.",
+   false
+  ],
+  [
+   "Verifica que el monto sea correcto.",
+   false
+  ],
+  [
+   "Verifiquen los costos.",
+   false
+  ],
+  [
+   "El catálogo está al día.",
+   false
+  ],
+  [
+   "Los montos están confirmados.",
+   false
+  ],
+  [
+   "Actualicé el catálogo.",
+   false
+  ],
+  [
+   "El precio es Bs 120.",
+   false
+  ],
+  [
+   "Mira el enlace del catálogo.",
+   false
+  ],
+  [
+   "Te paso el link.",
+   false
+  ],
+  [
+   "Visita la página web.",
+   false
+  ],
+  [
+   "Toca el botón de abajo.",
+   false
+  ],
+  [
+   "Escribe a recepción.",
+   false
+  ],
+  [
+   "Tiene 10% de descuento.",
+   false
+  ],
+  [
+   "Un 10 % menos.",
+   false
+  ],
+  [
+   "Cuesta 120 bolivianos.",
+   false
+  ],
+  [
+   "El diez por ciento.",
+   false
+  ],
+  [
+   "¿Cuál es tu dirección?",
+   false
+  ],
+  [
+   "Compárteme tu dirección.",
+   false
+  ],
+  [
+   "Nuestra dirección es Calle Uno 1.",
+   false
+  ],
+  [
+   "La dirección de la tienda queda en el centro.",
+   false
+  ],
+  [
+   "Pásame tu teléfono.",
+   false
+  ],
+  [
+   "Nuestro teléfono es 70000000.",
+   false
+  ],
+  [
+   "¿Qué empresa de transporte prefieres?",
+   false
+  ],
+  [
+   "Indícame tu ubicación exacta.",
+   false
+  ],
+  [
+   "La flota sale el lunes.",
+   false
+  ],
+  [
+   "Dime tu domicilio.",
+   false
+  ],
+  [
+   "Mande su ubicación actual.",
+   false
+  ],
+  [
+   "Describa su domicilio, por favor. Gracias.",
+   false
+  ],
+  [
+   "Hola. ¿Me das tu teléfono? Gracias.",
+   false
+  ],
+  [
+   "Hola.\nTe agregué el llavero.\n¿Algo más?",
+   false
+  ],
+  [
+   "AGREGUÉ LA BILLETERA",
+   false
+  ],
+  [
+   "agregué",
+   false
+  ],
+  [
+   "agregue",
+   false
+  ],
+  [
+   "Agregaré luego.",
+   false
+  ]
+ ],
+ "afirmaPrecios": [
+  [
+   "",
+   false
+  ],
+  [
+   "Hola",
+   false
+  ],
+  [
+   "Te agregué la billetera de cuero a tu pedido.",
+   false
+  ],
+  [
+   "¿Desea que agregue la billetera de cuero?",
+   false
+  ],
+  [
+   "Quiero que agregue el llavero.",
+   false
+  ],
+  [
+   "Que te agregué dos, mira.",
+   false
+  ],
+  [
+   "Agregamos el llavero de llama.",
+   false
+  ],
+  [
+   "La agrego a tu pedido.",
+   false
+  ],
+  [
+   "Sumo el llavero de llama a tu pedido.",
+   false
+  ],
+  [
+   "Anoté tu pedido.",
+   false
+  ],
+  [
+   "Dejé la billetera reservada.",
+   false
+  ],
+  [
+   "Voy a anotar tu pedido.",
+   false
+  ],
+  [
+   "Listo, va la billetera de cuero.",
+   false
+  ],
+  [
+   "Ok listo.",
+   false
+  ],
+  [
+   "Hecho.",
+   false
+  ],
+  [
+   "Ya cuentas con el llavero de llama.",
+   false
+  ],
+  [
+   "A tu orden.",
+   false
+  ],
+  [
+   "Quedo a su orden.",
+   false
+  ],
+  [
+   "Siempre a tu orden para lo que necesites.",
+   false
+  ],
+  [
+   "La billetera de cuero va en tu pedido.",
+   false
+  ],
+  [
+   "Tu pedido está listo.",
+   false
+  ],
+  [
+   "El llavero de llama ya está en tu carrito.",
+   false
+  ],
+  [
+   "Lo tienes listo para pagar.",
+   false
+  ],
+  [
+   "Tu pedido lleva la billetera de cuero y el llavero de llama.",
+   false
+  ],
+  [
+   "Tu compra queda lista.",
+   false
+  ],
+  [
+   "Sobre tu pedido: ¿qué producto buscas?",
+   false
+  ],
+  [
+   "No hay pedido todavía.",
+   false
+  ],
+  [
+   "No encuentro eso en el catálogo.",
+   false
+  ],
+  [
+   "No tenemos catálogo.",
+   false
+  ],
+  [
+   "No puedo mostrar el catálogo.",
+   false
+  ],
+  [
+   "No cuento con un catálogo.",
+   false
+  ],
+  [
+   "Aquí está el catálogo completo.",
+   false
+  ],
+  [
+   "No tenemos bicicletas, pero sí billeteras.",
+   false
+  ],
+  [
+   "No hay problema, dime cuál.",
+   false
+  ],
+  [
+   "No hay inconveniente.",
+   false
+  ],
+  [
+   "No hay ninguna duda.",
+   false
+  ],
+  [
+   "No hay stock de eso.",
+   false
+  ],
+  [
+   "No lo tengo.",
+   false
+  ],
+  [
+   "No contamos con ese color.",
+   false
+  ],
+  [
+   "No existe esa pieza.",
+   false
+  ],
+  [
+   "Los precios están actualizados.",
+   true
+  ],
+  [
+   "Verifiqué los precios del catálogo.",
+   false
+  ],
+  [
+   "Verifique el total antes de pagar.",
+   false
+  ],
+  [
+   "Verifica que el monto sea correcto.",
+   false
+  ],
+  [
+   "Verifiquen los costos.",
+   false
+  ],
+  [
+   "El catálogo está al día.",
+   true
+  ],
+  [
+   "Los montos están confirmados.",
+   true
+  ],
+  [
+   "Actualicé el catálogo.",
+   true
+  ],
+  [
+   "El precio es Bs 120.",
+   false
+  ],
+  [
+   "Mira el enlace del catálogo.",
+   false
+  ],
+  [
+   "Te paso el link.",
+   false
+  ],
+  [
+   "Visita la página web.",
+   false
+  ],
+  [
+   "Toca el botón de abajo.",
+   false
+  ],
+  [
+   "Escribe a recepción.",
+   false
+  ],
+  [
+   "Tiene 10% de descuento.",
+   false
+  ],
+  [
+   "Un 10 % menos.",
+   false
+  ],
+  [
+   "Cuesta 120 bolivianos.",
+   false
+  ],
+  [
+   "El diez por ciento.",
+   false
+  ],
+  [
+   "¿Cuál es tu dirección?",
+   false
+  ],
+  [
+   "Compárteme tu dirección.",
+   false
+  ],
+  [
+   "Nuestra dirección es Calle Uno 1.",
+   false
+  ],
+  [
+   "La dirección de la tienda queda en el centro.",
+   false
+  ],
+  [
+   "Pásame tu teléfono.",
+   false
+  ],
+  [
+   "Nuestro teléfono es 70000000.",
+   false
+  ],
+  [
+   "¿Qué empresa de transporte prefieres?",
+   false
+  ],
+  [
+   "Indícame tu ubicación exacta.",
+   false
+  ],
+  [
+   "La flota sale el lunes.",
+   false
+  ],
+  [
+   "Dime tu domicilio.",
+   false
+  ],
+  [
+   "Mande su ubicación actual.",
+   false
+  ],
+  [
+   "Describa su domicilio, por favor. Gracias.",
+   false
+  ],
+  [
+   "Hola. ¿Me das tu teléfono? Gracias.",
+   false
+  ],
+  [
+   "Hola.\nTe agregué el llavero.\n¿Algo más?",
+   false
+  ],
+  [
+   "AGREGUÉ LA BILLETERA",
+   false
+  ],
+  [
+   "agregué",
+   false
+  ],
+  [
+   "agregue",
+   false
+  ],
+  [
+   "Agregaré luego.",
+   false
+  ]
+ ],
+ "prometeEnlace": [
+  [
+   "",
+   false
+  ],
+  [
+   "Hola",
+   false
+  ],
+  [
+   "Te agregué la billetera de cuero a tu pedido.",
+   false
+  ],
+  [
+   "¿Desea que agregue la billetera de cuero?",
+   false
+  ],
+  [
+   "Quiero que agregue el llavero.",
+   false
+  ],
+  [
+   "Que te agregué dos, mira.",
+   false
+  ],
+  [
+   "Agregamos el llavero de llama.",
+   false
+  ],
+  [
+   "La agrego a tu pedido.",
+   false
+  ],
+  [
+   "Sumo el llavero de llama a tu pedido.",
+   false
+  ],
+  [
+   "Anoté tu pedido.",
+   false
+  ],
+  [
+   "Dejé la billetera reservada.",
+   false
+  ],
+  [
+   "Voy a anotar tu pedido.",
+   false
+  ],
+  [
+   "Listo, va la billetera de cuero.",
+   false
+  ],
+  [
+   "Ok listo.",
+   false
+  ],
+  [
+   "Hecho.",
+   false
+  ],
+  [
+   "Ya cuentas con el llavero de llama.",
+   false
+  ],
+  [
+   "A tu orden.",
+   false
+  ],
+  [
+   "Quedo a su orden.",
+   false
+  ],
+  [
+   "Siempre a tu orden para lo que necesites.",
+   false
+  ],
+  [
+   "La billetera de cuero va en tu pedido.",
+   false
+  ],
+  [
+   "Tu pedido está listo.",
+   false
+  ],
+  [
+   "El llavero de llama ya está en tu carrito.",
+   false
+  ],
+  [
+   "Lo tienes listo para pagar.",
+   false
+  ],
+  [
+   "Tu pedido lleva la billetera de cuero y el llavero de llama.",
+   false
+  ],
+  [
+   "Tu compra queda lista.",
+   false
+  ],
+  [
+   "Sobre tu pedido: ¿qué producto buscas?",
+   false
+  ],
+  [
+   "No hay pedido todavía.",
+   false
+  ],
+  [
+   "No encuentro eso en el catálogo.",
+   false
+  ],
+  [
+   "No tenemos catálogo.",
+   false
+  ],
+  [
+   "No puedo mostrar el catálogo.",
+   false
+  ],
+  [
+   "No cuento con un catálogo.",
+   false
+  ],
+  [
+   "Aquí está el catálogo completo.",
+   false
+  ],
+  [
+   "No tenemos bicicletas, pero sí billeteras.",
+   false
+  ],
+  [
+   "No hay problema, dime cuál.",
+   false
+  ],
+  [
+   "No hay inconveniente.",
+   false
+  ],
+  [
+   "No hay ninguna duda.",
+   false
+  ],
+  [
+   "No hay stock de eso.",
+   false
+  ],
+  [
+   "No lo tengo.",
+   false
+  ],
+  [
+   "No contamos con ese color.",
+   false
+  ],
+  [
+   "No existe esa pieza.",
+   false
+  ],
+  [
+   "Los precios están actualizados.",
+   false
+  ],
+  [
+   "Verifiqué los precios del catálogo.",
+   false
+  ],
+  [
+   "Verifique el total antes de pagar.",
+   false
+  ],
+  [
+   "Verifica que el monto sea correcto.",
+   false
+  ],
+  [
+   "Verifiquen los costos.",
+   false
+  ],
+  [
+   "El catálogo está al día.",
+   false
+  ],
+  [
+   "Los montos están confirmados.",
+   false
+  ],
+  [
+   "Actualicé el catálogo.",
+   false
+  ],
+  [
+   "El precio es Bs 120.",
+   false
+  ],
+  [
+   "Mira el enlace del catálogo.",
+   true
+  ],
+  [
+   "Te paso el link.",
+   true
+  ],
+  [
+   "Visita la página web.",
+   true
+  ],
+  [
+   "Toca el botón de abajo.",
+   true
+  ],
+  [
+   "Escribe a recepción.",
+   false
+  ],
+  [
+   "Tiene 10% de descuento.",
+   false
+  ],
+  [
+   "Un 10 % menos.",
+   false
+  ],
+  [
+   "Cuesta 120 bolivianos.",
+   false
+  ],
+  [
+   "El diez por ciento.",
+   false
+  ],
+  [
+   "¿Cuál es tu dirección?",
+   false
+  ],
+  [
+   "Compárteme tu dirección.",
+   false
+  ],
+  [
+   "Nuestra dirección es Calle Uno 1.",
+   false
+  ],
+  [
+   "La dirección de la tienda queda en el centro.",
+   false
+  ],
+  [
+   "Pásame tu teléfono.",
+   false
+  ],
+  [
+   "Nuestro teléfono es 70000000.",
+   false
+  ],
+  [
+   "¿Qué empresa de transporte prefieres?",
+   false
+  ],
+  [
+   "Indícame tu ubicación exacta.",
+   false
+  ],
+  [
+   "La flota sale el lunes.",
+   false
+  ],
+  [
+   "Dime tu domicilio.",
+   false
+  ],
+  [
+   "Mande su ubicación actual.",
+   false
+  ],
+  [
+   "Describa su domicilio, por favor. Gracias.",
+   false
+  ],
+  [
+   "Hola. ¿Me das tu teléfono? Gracias.",
+   false
+  ],
+  [
+   "Hola.\nTe agregué el llavero.\n¿Algo más?",
+   false
+  ],
+  [
+   "AGREGUÉ LA BILLETERA",
+   false
+  ],
+  [
+   "agregué",
+   false
+  ],
+  [
+   "agregue",
+   false
+  ],
+  [
+   "Agregaré luego.",
+   false
+  ]
+ ],
+ "porcentaje": [
+  [
+   "",
+   false
+  ],
+  [
+   "Hola",
+   false
+  ],
+  [
+   "Te agregué la billetera de cuero a tu pedido.",
+   false
+  ],
+  [
+   "¿Desea que agregue la billetera de cuero?",
+   false
+  ],
+  [
+   "Quiero que agregue el llavero.",
+   false
+  ],
+  [
+   "Que te agregué dos, mira.",
+   false
+  ],
+  [
+   "Agregamos el llavero de llama.",
+   false
+  ],
+  [
+   "La agrego a tu pedido.",
+   false
+  ],
+  [
+   "Sumo el llavero de llama a tu pedido.",
+   false
+  ],
+  [
+   "Anoté tu pedido.",
+   false
+  ],
+  [
+   "Dejé la billetera reservada.",
+   false
+  ],
+  [
+   "Voy a anotar tu pedido.",
+   false
+  ],
+  [
+   "Listo, va la billetera de cuero.",
+   false
+  ],
+  [
+   "Ok listo.",
+   false
+  ],
+  [
+   "Hecho.",
+   false
+  ],
+  [
+   "Ya cuentas con el llavero de llama.",
+   false
+  ],
+  [
+   "A tu orden.",
+   false
+  ],
+  [
+   "Quedo a su orden.",
+   false
+  ],
+  [
+   "Siempre a tu orden para lo que necesites.",
+   false
+  ],
+  [
+   "La billetera de cuero va en tu pedido.",
+   false
+  ],
+  [
+   "Tu pedido está listo.",
+   false
+  ],
+  [
+   "El llavero de llama ya está en tu carrito.",
+   false
+  ],
+  [
+   "Lo tienes listo para pagar.",
+   false
+  ],
+  [
+   "Tu pedido lleva la billetera de cuero y el llavero de llama.",
+   false
+  ],
+  [
+   "Tu compra queda lista.",
+   false
+  ],
+  [
+   "Sobre tu pedido: ¿qué producto buscas?",
+   false
+  ],
+  [
+   "No hay pedido todavía.",
+   false
+  ],
+  [
+   "No encuentro eso en el catálogo.",
+   false
+  ],
+  [
+   "No tenemos catálogo.",
+   false
+  ],
+  [
+   "No puedo mostrar el catálogo.",
+   false
+  ],
+  [
+   "No cuento con un catálogo.",
+   false
+  ],
+  [
+   "Aquí está el catálogo completo.",
+   false
+  ],
+  [
+   "No tenemos bicicletas, pero sí billeteras.",
+   false
+  ],
+  [
+   "No hay problema, dime cuál.",
+   false
+  ],
+  [
+   "No hay inconveniente.",
+   false
+  ],
+  [
+   "No hay ninguna duda.",
+   false
+  ],
+  [
+   "No hay stock de eso.",
+   false
+  ],
+  [
+   "No lo tengo.",
+   false
+  ],
+  [
+   "No contamos con ese color.",
+   false
+  ],
+  [
+   "No existe esa pieza.",
+   false
+  ],
+  [
+   "Los precios están actualizados.",
+   false
+  ],
+  [
+   "Verifiqué los precios del catálogo.",
+   false
+  ],
+  [
+   "Verifique el total antes de pagar.",
+   false
+  ],
+  [
+   "Verifica que el monto sea correcto.",
+   false
+  ],
+  [
+   "Verifiquen los costos.",
+   false
+  ],
+  [
+   "El catálogo está al día.",
+   false
+  ],
+  [
+   "Los montos están confirmados.",
+   false
+  ],
+  [
+   "Actualicé el catálogo.",
+   false
+  ],
+  [
+   "El precio es Bs 120.",
+   false
+  ],
+  [
+   "Mira el enlace del catálogo.",
+   false
+  ],
+  [
+   "Te paso el link.",
+   false
+  ],
+  [
+   "Visita la página web.",
+   false
+  ],
+  [
+   "Toca el botón de abajo.",
+   false
+  ],
+  [
+   "Escribe a recepción.",
+   false
+  ],
+  [
+   "Tiene 10% de descuento.",
+   true
+  ],
+  [
+   "Un 10 % menos.",
+   true
+  ],
+  [
+   "Cuesta 120 bolivianos.",
+   false
+  ],
+  [
+   "El diez por ciento.",
+   false
+  ],
+  [
+   "¿Cuál es tu dirección?",
+   false
+  ],
+  [
+   "Compárteme tu dirección.",
+   false
+  ],
+  [
+   "Nuestra dirección es Calle Uno 1.",
+   false
+  ],
+  [
+   "La dirección de la tienda queda en el centro.",
+   false
+  ],
+  [
+   "Pásame tu teléfono.",
+   false
+  ],
+  [
+   "Nuestro teléfono es 70000000.",
+   false
+  ],
+  [
+   "¿Qué empresa de transporte prefieres?",
+   false
+  ],
+  [
+   "Indícame tu ubicación exacta.",
+   false
+  ],
+  [
+   "La flota sale el lunes.",
+   false
+  ],
+  [
+   "Dime tu domicilio.",
+   false
+  ],
+  [
+   "Mande su ubicación actual.",
+   false
+  ],
+  [
+   "Describa su domicilio, por favor. Gracias.",
+   false
+  ],
+  [
+   "Hola. ¿Me das tu teléfono? Gracias.",
+   false
+  ],
+  [
+   "Hola.\nTe agregué el llavero.\n¿Algo más?",
+   false
+  ],
+  [
+   "AGREGUÉ LA BILLETERA",
+   false
+  ],
+  [
+   "agregué",
+   false
+  ],
+  [
+   "agregue",
+   false
+  ],
+  [
+   "Agregaré luego.",
+   false
+  ]
+ ],
+ "pideDatoProhibido": [
+  [
+   "",
+   false
+  ],
+  [
+   "Hola",
+   false
+  ],
+  [
+   "Te agregué la billetera de cuero a tu pedido.",
+   false
+  ],
+  [
+   "¿Desea que agregue la billetera de cuero?",
+   false
+  ],
+  [
+   "Quiero que agregue el llavero.",
+   false
+  ],
+  [
+   "Que te agregué dos, mira.",
+   false
+  ],
+  [
+   "Agregamos el llavero de llama.",
+   false
+  ],
+  [
+   "La agrego a tu pedido.",
+   false
+  ],
+  [
+   "Sumo el llavero de llama a tu pedido.",
+   false
+  ],
+  [
+   "Anoté tu pedido.",
+   false
+  ],
+  [
+   "Dejé la billetera reservada.",
+   false
+  ],
+  [
+   "Voy a anotar tu pedido.",
+   false
+  ],
+  [
+   "Listo, va la billetera de cuero.",
+   false
+  ],
+  [
+   "Ok listo.",
+   false
+  ],
+  [
+   "Hecho.",
+   false
+  ],
+  [
+   "Ya cuentas con el llavero de llama.",
+   false
+  ],
+  [
+   "A tu orden.",
+   false
+  ],
+  [
+   "Quedo a su orden.",
+   false
+  ],
+  [
+   "Siempre a tu orden para lo que necesites.",
+   false
+  ],
+  [
+   "La billetera de cuero va en tu pedido.",
+   false
+  ],
+  [
+   "Tu pedido está listo.",
+   false
+  ],
+  [
+   "El llavero de llama ya está en tu carrito.",
+   false
+  ],
+  [
+   "Lo tienes listo para pagar.",
+   false
+  ],
+  [
+   "Tu pedido lleva la billetera de cuero y el llavero de llama.",
+   false
+  ],
+  [
+   "Tu compra queda lista.",
+   false
+  ],
+  [
+   "Sobre tu pedido: ¿qué producto buscas?",
+   false
+  ],
+  [
+   "No hay pedido todavía.",
+   false
+  ],
+  [
+   "No encuentro eso en el catálogo.",
+   false
+  ],
+  [
+   "No tenemos catálogo.",
+   false
+  ],
+  [
+   "No puedo mostrar el catálogo.",
+   false
+  ],
+  [
+   "No cuento con un catálogo.",
+   false
+  ],
+  [
+   "Aquí está el catálogo completo.",
+   false
+  ],
+  [
+   "No tenemos bicicletas, pero sí billeteras.",
+   false
+  ],
+  [
+   "No hay problema, dime cuál.",
+   false
+  ],
+  [
+   "No hay inconveniente.",
+   false
+  ],
+  [
+   "No hay ninguna duda.",
+   false
+  ],
+  [
+   "No hay stock de eso.",
+   false
+  ],
+  [
+   "No lo tengo.",
+   false
+  ],
+  [
+   "No contamos con ese color.",
+   false
+  ],
+  [
+   "No existe esa pieza.",
+   false
+  ],
+  [
+   "Los precios están actualizados.",
+   false
+  ],
+  [
+   "Verifiqué los precios del catálogo.",
+   false
+  ],
+  [
+   "Verifique el total antes de pagar.",
+   false
+  ],
+  [
+   "Verifica que el monto sea correcto.",
+   false
+  ],
+  [
+   "Verifiquen los costos.",
+   false
+  ],
+  [
+   "El catálogo está al día.",
+   false
+  ],
+  [
+   "Los montos están confirmados.",
+   false
+  ],
+  [
+   "Actualicé el catálogo.",
+   false
+  ],
+  [
+   "El precio es Bs 120.",
+   false
+  ],
+  [
+   "Mira el enlace del catálogo.",
+   false
+  ],
+  [
+   "Te paso el link.",
+   false
+  ],
+  [
+   "Visita la página web.",
+   false
+  ],
+  [
+   "Toca el botón de abajo.",
+   false
+  ],
+  [
+   "Escribe a recepción.",
+   false
+  ],
+  [
+   "Tiene 10% de descuento.",
+   false
+  ],
+  [
+   "Un 10 % menos.",
+   false
+  ],
+  [
+   "Cuesta 120 bolivianos.",
+   false
+  ],
+  [
+   "El diez por ciento.",
+   false
+  ],
+  [
+   "¿Cuál es tu dirección?",
+   true
+  ],
+  [
+   "Compárteme tu dirección.",
+   true
+  ],
+  [
+   "Nuestra dirección es Calle Uno 1.",
+   false
+  ],
+  [
+   "La dirección de la tienda queda en el centro.",
+   false
+  ],
+  [
+   "Pásame tu teléfono.",
+   true
+  ],
+  [
+   "Nuestro teléfono es 70000000.",
+   false
+  ],
+  [
+   "¿Qué empresa de transporte prefieres?",
+   true
+  ],
+  [
+   "Indícame tu ubicación exacta.",
+   true
+  ],
+  [
+   "La flota sale el lunes.",
+   false
+  ],
+  [
+   "Dime tu domicilio.",
+   true
+  ],
+  [
+   "Mande su ubicación actual.",
+   true
+  ],
+  [
+   "Describa su domicilio, por favor. Gracias.",
+   true
+  ],
+  [
+   "Hola. ¿Me das tu teléfono? Gracias.",
+   true
+  ],
+  [
+   "Hola.\nTe agregué el llavero.\n¿Algo más?",
+   false
+  ],
+  [
+   "AGREGUÉ LA BILLETERA",
+   false
+  ],
+  [
+   "agregué",
+   false
+  ],
+  [
+   "agregue",
+   false
+  ],
+  [
+   "Agregaré luego.",
+   false
+  ]
+ ],
+ "preguntaProcedimiento": [
+  [
+   "",
+   false
+  ],
+  [
+   "¿Cómo hago un pedido?",
+   true
+  ],
+  [
+   "como compro",
+   true
+  ],
+  [
+   "Cómo se paga?",
+   false
+  ],
+  [
+   "¿Qué debo hacer para comprar?",
+   true
+  ],
+  [
+   "Proceso de compra",
+   true
+  ],
+  [
+   "proceso de pago",
+   true
+  ],
+  [
+   "quiero una billetera",
+   false
+  ],
+  [
+   "hola",
+   false
+  ],
+  [
+   "¿Se puede pagar con tarjeta?",
+   false
+  ],
+  [
+   "¿Aceptan efectivo?",
+   false
+  ],
+  [
+   "Puedo pagar con QR",
+   false
+  ],
+  [
+   "aceptan transferencia",
+   false
+  ],
+  [
+   "¿Reciben alias o tarjeta?",
+   false
+  ],
+  [
+   "pago con qr y efectivo",
+   false
+  ],
+  [
+   "qué producto tienen",
+   false
+  ],
+  [
+   "manejan paypal",
+   false
+  ],
+  [
+   "se puede pagar con alias",
+   false
+  ],
+  [
+   "puedo pagar con tigo money",
+   false
+  ]
+ ],
+ "preguntaMedioPago": [
+  [
+   "",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   null
+  ],
+  [
+   "",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   null
+  ],
+  [
+   "",
+   {
+    "mercado": "BO",
+    "cobro": null
+   },
+   null
+  ],
+  [
+   "",
+   {
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   null
+  ],
+  [
+   "",
+   {
+    "mercado": "AR"
+   },
+   null
+  ],
+  [
+   "",
+   {},
+   null
+  ],
+  [
+   "¿Cómo hago un pedido?",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   null
+  ],
+  [
+   "¿Cómo hago un pedido?",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   null
+  ],
+  [
+   "¿Cómo hago un pedido?",
+   {
+    "mercado": "BO",
+    "cobro": null
+   },
+   null
+  ],
+  [
+   "¿Cómo hago un pedido?",
+   {
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   null
+  ],
+  [
+   "¿Cómo hago un pedido?",
+   {
+    "mercado": "AR"
+   },
+   null
+  ],
+  [
+   "¿Cómo hago un pedido?",
+   {},
+   null
+  ],
+  [
+   "como compro",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   null
+  ],
+  [
+   "como compro",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   null
+  ],
+  [
+   "como compro",
+   {
+    "mercado": "BO",
+    "cobro": null
+   },
+   null
+  ],
+  [
+   "como compro",
+   {
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   null
+  ],
+  [
+   "como compro",
+   {
+    "mercado": "AR"
+   },
+   null
+  ],
+  [
+   "como compro",
+   {},
+   null
+  ],
+  [
+   "Cómo se paga?",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   null
+  ],
+  [
+   "Cómo se paga?",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   null
+  ],
+  [
+   "Cómo se paga?",
+   {
+    "mercado": "BO",
+    "cobro": null
+   },
+   null
+  ],
+  [
+   "Cómo se paga?",
+   {
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   null
+  ],
+  [
+   "Cómo se paga?",
+   {
+    "mercado": "AR"
+   },
+   null
+  ],
+  [
+   "Cómo se paga?",
+   {},
+   null
+  ],
+  [
+   "¿Qué debo hacer para comprar?",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   null
+  ],
+  [
+   "¿Qué debo hacer para comprar?",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   null
+  ],
+  [
+   "¿Qué debo hacer para comprar?",
+   {
+    "mercado": "BO",
+    "cobro": null
+   },
+   null
+  ],
+  [
+   "¿Qué debo hacer para comprar?",
+   {
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   null
+  ],
+  [
+   "¿Qué debo hacer para comprar?",
+   {
+    "mercado": "AR"
+   },
+   null
+  ],
+  [
+   "¿Qué debo hacer para comprar?",
+   {},
+   null
+  ],
+  [
+   "Proceso de compra",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   null
+  ],
+  [
+   "Proceso de compra",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   null
+  ],
+  [
+   "Proceso de compra",
+   {
+    "mercado": "BO",
+    "cobro": null
+   },
+   null
+  ],
+  [
+   "Proceso de compra",
+   {
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   null
+  ],
+  [
+   "Proceso de compra",
+   {
+    "mercado": "AR"
+   },
+   null
+  ],
+  [
+   "Proceso de compra",
+   {},
+   null
+  ],
+  [
+   "proceso de pago",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   null
+  ],
+  [
+   "proceso de pago",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   null
+  ],
+  [
+   "proceso de pago",
+   {
+    "mercado": "BO",
+    "cobro": null
+   },
+   null
+  ],
+  [
+   "proceso de pago",
+   {
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   null
+  ],
+  [
+   "proceso de pago",
+   {
+    "mercado": "AR"
+   },
+   null
+  ],
+  [
+   "proceso de pago",
+   {},
+   null
+  ],
+  [
+   "quiero una billetera",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   null
+  ],
+  [
+   "quiero una billetera",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   null
+  ],
+  [
+   "quiero una billetera",
+   {
+    "mercado": "BO",
+    "cobro": null
+   },
+   null
+  ],
+  [
+   "quiero una billetera",
+   {
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   null
+  ],
+  [
+   "quiero una billetera",
+   {
+    "mercado": "AR"
+   },
+   null
+  ],
+  [
+   "quiero una billetera",
+   {},
+   null
+  ],
+  [
+   "hola",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   null
+  ],
+  [
+   "hola",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   null
+  ],
+  [
+   "hola",
+   {
+    "mercado": "BO",
+    "cobro": null
+   },
+   null
+  ],
+  [
+   "hola",
+   {
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   null
+  ],
+  [
+   "hola",
+   {
+    "mercado": "AR"
+   },
+   null
+  ],
+  [
+   "hola",
+   {},
+   null
+  ],
+  [
+   "¿Se puede pagar con tarjeta?",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "otro"
+  ],
+  [
+   "¿Se puede pagar con tarjeta?",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   "otro"
+  ],
+  [
+   "¿Se puede pagar con tarjeta?",
+   {
+    "mercado": "BO",
+    "cobro": null
+   },
+   "otro"
+  ],
+  [
+   "¿Se puede pagar con tarjeta?",
+   {
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "otro"
+  ],
+  [
+   "¿Se puede pagar con tarjeta?",
+   {
+    "mercado": "AR"
+   },
+   "otro"
+  ],
+  [
+   "¿Se puede pagar con tarjeta?",
+   {},
+   "otro"
+  ],
+  [
+   "¿Aceptan efectivo?",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "otro"
+  ],
+  [
+   "¿Aceptan efectivo?",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   "otro"
+  ],
+  [
+   "¿Aceptan efectivo?",
+   {
+    "mercado": "BO",
+    "cobro": null
+   },
+   "otro"
+  ],
+  [
+   "¿Aceptan efectivo?",
+   {
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "otro"
+  ],
+  [
+   "¿Aceptan efectivo?",
+   {
+    "mercado": "AR"
+   },
+   "otro"
+  ],
+  [
+   "¿Aceptan efectivo?",
+   {},
+   "otro"
+  ],
+  [
+   "Puedo pagar con QR",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "cargado"
+  ],
+  [
+   "Puedo pagar con QR",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   "otro"
+  ],
+  [
+   "Puedo pagar con QR",
+   {
+    "mercado": "BO",
+    "cobro": null
+   },
+   "otro"
+  ],
+  [
+   "Puedo pagar con QR",
+   {
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "otro"
+  ],
+  [
+   "Puedo pagar con QR",
+   {
+    "mercado": "AR"
+   },
+   "otro"
+  ],
+  [
+   "Puedo pagar con QR",
+   {},
+   "otro"
+  ],
+  [
+   "aceptan transferencia",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "otro"
+  ],
+  [
+   "aceptan transferencia",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   "otro"
+  ],
+  [
+   "aceptan transferencia",
+   {
+    "mercado": "BO",
+    "cobro": null
+   },
+   "otro"
+  ],
+  [
+   "aceptan transferencia",
+   {
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "cargado"
+  ],
+  [
+   "aceptan transferencia",
+   {
+    "mercado": "AR"
+   },
+   "cargado"
+  ],
+  [
+   "aceptan transferencia",
+   {},
+   "otro"
+  ],
+  [
+   "¿Reciben alias o tarjeta?",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "otro"
+  ],
+  [
+   "¿Reciben alias o tarjeta?",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   "otro"
+  ],
+  [
+   "¿Reciben alias o tarjeta?",
+   {
+    "mercado": "BO",
+    "cobro": null
+   },
+   "otro"
+  ],
+  [
+   "¿Reciben alias o tarjeta?",
+   {
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "otro"
+  ],
+  [
+   "¿Reciben alias o tarjeta?",
+   {
+    "mercado": "AR"
+   },
+   "otro"
+  ],
+  [
+   "¿Reciben alias o tarjeta?",
+   {},
+   "otro"
+  ],
+  [
+   "pago con qr y efectivo",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "otro"
+  ],
+  [
+   "pago con qr y efectivo",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   "otro"
+  ],
+  [
+   "pago con qr y efectivo",
+   {
+    "mercado": "BO",
+    "cobro": null
+   },
+   "otro"
+  ],
+  [
+   "pago con qr y efectivo",
+   {
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "otro"
+  ],
+  [
+   "pago con qr y efectivo",
+   {
+    "mercado": "AR"
+   },
+   "otro"
+  ],
+  [
+   "pago con qr y efectivo",
+   {},
+   "otro"
+  ],
+  [
+   "qué producto tienen",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   null
+  ],
+  [
+   "qué producto tienen",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   null
+  ],
+  [
+   "qué producto tienen",
+   {
+    "mercado": "BO",
+    "cobro": null
+   },
+   null
+  ],
+  [
+   "qué producto tienen",
+   {
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   null
+  ],
+  [
+   "qué producto tienen",
+   {
+    "mercado": "AR"
+   },
+   null
+  ],
+  [
+   "qué producto tienen",
+   {},
+   null
+  ],
+  [
+   "manejan paypal",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "otro"
+  ],
+  [
+   "manejan paypal",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   "otro"
+  ],
+  [
+   "manejan paypal",
+   {
+    "mercado": "BO",
+    "cobro": null
+   },
+   "otro"
+  ],
+  [
+   "manejan paypal",
+   {
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "otro"
+  ],
+  [
+   "manejan paypal",
+   {
+    "mercado": "AR"
+   },
+   "otro"
+  ],
+  [
+   "manejan paypal",
+   {},
+   "otro"
+  ],
+  [
+   "se puede pagar con alias",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "otro"
+  ],
+  [
+   "se puede pagar con alias",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   "otro"
+  ],
+  [
+   "se puede pagar con alias",
+   {
+    "mercado": "BO",
+    "cobro": null
+   },
+   "otro"
+  ],
+  [
+   "se puede pagar con alias",
+   {
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "cargado"
+  ],
+  [
+   "se puede pagar con alias",
+   {
+    "mercado": "AR"
+   },
+   "cargado"
+  ],
+  [
+   "se puede pagar con alias",
+   {},
+   "otro"
+  ],
+  [
+   "puedo pagar con tigo money",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "otro"
+  ],
+  [
+   "puedo pagar con tigo money",
+   {
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   "otro"
+  ],
+  [
+   "puedo pagar con tigo money",
+   {
+    "mercado": "BO",
+    "cobro": null
+   },
+   "otro"
+  ],
+  [
+   "puedo pagar con tigo money",
+   {
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "otro"
+  ],
+  [
+   "puedo pagar con tigo money",
+   {
+    "mercado": "AR"
+   },
+   "otro"
+  ],
+  [
+   "puedo pagar con tigo money",
+   {},
+   "otro"
+  ]
+ ],
+ "descarte": [
+  [
+   "",
+   true,
+   ""
+  ],
+  [
+   "",
+   false,
+   ""
+  ],
+  [
+   "",
+   null,
+   ""
+  ],
+  [
+   "Hola",
+   true,
+   ""
+  ],
+  [
+   "Hola",
+   false,
+   ""
+  ],
+  [
+   "Hola",
+   null,
+   ""
+  ],
+  [
+   "Te agregué la billetera de cuero a tu pedido.",
+   true,
+   ""
+  ],
+  [
+   "Te agregué la billetera de cuero a tu pedido.",
+   false,
+   ""
+  ],
+  [
+   "Te agregué la billetera de cuero a tu pedido.",
+   null,
+   ""
+  ],
+  [
+   "¿Desea que agregue la billetera de cuero?",
+   true,
+   ""
+  ],
+  [
+   "¿Desea que agregue la billetera de cuero?",
+   false,
+   ""
+  ],
+  [
+   "¿Desea que agregue la billetera de cuero?",
+   null,
+   ""
+  ],
+  [
+   "Quiero que agregue el llavero.",
+   true,
+   ""
+  ],
+  [
+   "Quiero que agregue el llavero.",
+   false,
+   ""
+  ],
+  [
+   "Quiero que agregue el llavero.",
+   null,
+   ""
+  ],
+  [
+   "Que te agregué dos, mira.",
+   true,
+   ""
+  ],
+  [
+   "Que te agregué dos, mira.",
+   false,
+   ""
+  ],
+  [
+   "Que te agregué dos, mira.",
+   null,
+   ""
+  ],
+  [
+   "Agregamos el llavero de llama.",
+   true,
+   ""
+  ],
+  [
+   "Agregamos el llavero de llama.",
+   false,
+   ""
+  ],
+  [
+   "Agregamos el llavero de llama.",
+   null,
+   ""
+  ],
+  [
+   "La agrego a tu pedido.",
+   true,
+   ""
+  ],
+  [
+   "La agrego a tu pedido.",
+   false,
+   ""
+  ],
+  [
+   "La agrego a tu pedido.",
+   null,
+   ""
+  ],
+  [
+   "Sumo el llavero de llama a tu pedido.",
+   true,
+   ""
+  ],
+  [
+   "Sumo el llavero de llama a tu pedido.",
+   false,
+   ""
+  ],
+  [
+   "Sumo el llavero de llama a tu pedido.",
+   null,
+   ""
+  ],
+  [
+   "Anoté tu pedido.",
+   true,
+   ""
+  ],
+  [
+   "Anoté tu pedido.",
+   false,
+   ""
+  ],
+  [
+   "Anoté tu pedido.",
+   null,
+   ""
+  ],
+  [
+   "Dejé la billetera reservada.",
+   true,
+   ""
+  ],
+  [
+   "Dejé la billetera reservada.",
+   false,
+   ""
+  ],
+  [
+   "Dejé la billetera reservada.",
+   null,
+   ""
+  ],
+  [
+   "Voy a anotar tu pedido.",
+   true,
+   ""
+  ],
+  [
+   "Voy a anotar tu pedido.",
+   false,
+   ""
+  ],
+  [
+   "Voy a anotar tu pedido.",
+   null,
+   ""
+  ],
+  [
+   "Listo, va la billetera de cuero.",
+   true,
+   ""
+  ],
+  [
+   "Listo, va la billetera de cuero.",
+   false,
+   ""
+  ],
+  [
+   "Listo, va la billetera de cuero.",
+   null,
+   ""
+  ],
+  [
+   "Ok listo.",
+   true,
+   ""
+  ],
+  [
+   "Ok listo.",
+   false,
+   ""
+  ],
+  [
+   "Ok listo.",
+   null,
+   ""
+  ],
+  [
+   "Hecho.",
+   true,
+   ""
+  ],
+  [
+   "Hecho.",
+   false,
+   ""
+  ],
+  [
+   "Hecho.",
+   null,
+   ""
+  ],
+  [
+   "Ya cuentas con el llavero de llama.",
+   true,
+   ""
+  ],
+  [
+   "Ya cuentas con el llavero de llama.",
+   false,
+   ""
+  ],
+  [
+   "Ya cuentas con el llavero de llama.",
+   null,
+   ""
+  ],
+  [
+   "A tu orden.",
+   true,
+   ""
+  ],
+  [
+   "A tu orden.",
+   false,
+   ""
+  ],
+  [
+   "A tu orden.",
+   null,
+   ""
+  ],
+  [
+   "Quedo a su orden.",
+   true,
+   ""
+  ],
+  [
+   "Quedo a su orden.",
+   false,
+   ""
+  ],
+  [
+   "Quedo a su orden.",
+   null,
+   ""
+  ],
+  [
+   "Siempre a tu orden para lo que necesites.",
+   true,
+   ""
+  ],
+  [
+   "Siempre a tu orden para lo que necesites.",
+   false,
+   ""
+  ],
+  [
+   "Siempre a tu orden para lo que necesites.",
+   null,
+   ""
+  ],
+  [
+   "La billetera de cuero va en tu pedido.",
+   true,
+   ""
+  ],
+  [
+   "La billetera de cuero va en tu pedido.",
+   false,
+   ""
+  ],
+  [
+   "La billetera de cuero va en tu pedido.",
+   null,
+   ""
+  ],
+  [
+   "Tu pedido está listo.",
+   true,
+   ""
+  ],
+  [
+   "Tu pedido está listo.",
+   false,
+   ""
+  ],
+  [
+   "Tu pedido está listo.",
+   null,
+   ""
+  ],
+  [
+   "El llavero de llama ya está en tu carrito.",
+   true,
+   ""
+  ],
+  [
+   "El llavero de llama ya está en tu carrito.",
+   false,
+   ""
+  ],
+  [
+   "El llavero de llama ya está en tu carrito.",
+   null,
+   ""
+  ],
+  [
+   "Lo tienes listo para pagar.",
+   true,
+   ""
+  ],
+  [
+   "Lo tienes listo para pagar.",
+   false,
+   ""
+  ],
+  [
+   "Lo tienes listo para pagar.",
+   null,
+   ""
+  ],
+  [
+   "Tu pedido lleva la billetera de cuero y el llavero de llama.",
+   true,
+   ""
+  ],
+  [
+   "Tu pedido lleva la billetera de cuero y el llavero de llama.",
+   false,
+   ""
+  ],
+  [
+   "Tu pedido lleva la billetera de cuero y el llavero de llama.",
+   null,
+   ""
+  ],
+  [
+   "Tu compra queda lista.",
+   true,
+   ""
+  ],
+  [
+   "Tu compra queda lista.",
+   false,
+   ""
+  ],
+  [
+   "Tu compra queda lista.",
+   null,
+   ""
+  ],
+  [
+   "Sobre tu pedido: ¿qué producto buscas?",
+   true,
+   ""
+  ],
+  [
+   "Sobre tu pedido: ¿qué producto buscas?",
+   false,
+   ""
+  ],
+  [
+   "Sobre tu pedido: ¿qué producto buscas?",
+   null,
+   ""
+  ],
+  [
+   "No hay pedido todavía.",
+   true,
+   ""
+  ],
+  [
+   "No hay pedido todavía.",
+   false,
+   ""
+  ],
+  [
+   "No hay pedido todavía.",
+   null,
+   ""
+  ],
+  [
+   "No encuentro eso en el catálogo.",
+   true,
+   ""
+  ],
+  [
+   "No encuentro eso en el catálogo.",
+   false,
+   ""
+  ],
+  [
+   "No encuentro eso en el catálogo.",
+   null,
+   ""
+  ],
+  [
+   "No tenemos catálogo.",
+   true,
+   ""
+  ],
+  [
+   "No tenemos catálogo.",
+   false,
+   ""
+  ],
+  [
+   "No tenemos catálogo.",
+   null,
+   ""
+  ],
+  [
+   "No puedo mostrar el catálogo.",
+   true,
+   ""
+  ],
+  [
+   "No puedo mostrar el catálogo.",
+   false,
+   ""
+  ],
+  [
+   "No puedo mostrar el catálogo.",
+   null,
+   ""
+  ],
+  [
+   "No cuento con un catálogo.",
+   true,
+   ""
+  ],
+  [
+   "No cuento con un catálogo.",
+   false,
+   ""
+  ],
+  [
+   "No cuento con un catálogo.",
+   null,
+   ""
+  ],
+  [
+   "Aquí está el catálogo completo.",
+   true,
+   ""
+  ],
+  [
+   "Aquí está el catálogo completo.",
+   false,
+   ""
+  ],
+  [
+   "Aquí está el catálogo completo.",
+   null,
+   ""
+  ],
+  [
+   "No tenemos bicicletas, pero sí billeteras.",
+   true,
+   ""
+  ],
+  [
+   "No tenemos bicicletas, pero sí billeteras.",
+   false,
+   ""
+  ],
+  [
+   "No tenemos bicicletas, pero sí billeteras.",
+   null,
+   ""
+  ],
+  [
+   "No hay problema, dime cuál.",
+   true,
+   ""
+  ],
+  [
+   "No hay problema, dime cuál.",
+   false,
+   ""
+  ],
+  [
+   "No hay problema, dime cuál.",
+   null,
+   ""
+  ],
+  [
+   "No hay inconveniente.",
+   true,
+   ""
+  ],
+  [
+   "No hay inconveniente.",
+   false,
+   ""
+  ],
+  [
+   "No hay inconveniente.",
+   null,
+   ""
+  ],
+  [
+   "No hay ninguna duda.",
+   true,
+   ""
+  ],
+  [
+   "No hay ninguna duda.",
+   false,
+   ""
+  ],
+  [
+   "No hay ninguna duda.",
+   null,
+   ""
+  ],
+  [
+   "No hay stock de eso.",
+   true,
+   ""
+  ],
+  [
+   "No hay stock de eso.",
+   false,
+   ""
+  ],
+  [
+   "No hay stock de eso.",
+   null,
+   ""
+  ],
+  [
+   "No lo tengo.",
+   true,
+   ""
+  ],
+  [
+   "No lo tengo.",
+   false,
+   ""
+  ],
+  [
+   "No lo tengo.",
+   null,
+   ""
+  ],
+  [
+   "No contamos con ese color.",
+   true,
+   ""
+  ],
+  [
+   "No contamos con ese color.",
+   false,
+   ""
+  ],
+  [
+   "No contamos con ese color.",
+   null,
+   ""
+  ],
+  [
+   "No existe esa pieza.",
+   true,
+   ""
+  ],
+  [
+   "No existe esa pieza.",
+   false,
+   ""
+  ],
+  [
+   "No existe esa pieza.",
+   null,
+   ""
+  ],
+  [
+   "Los precios están actualizados.",
+   true,
+   "precios"
+  ],
+  [
+   "Los precios están actualizados.",
+   false,
+   "precios"
+  ],
+  [
+   "Los precios están actualizados.",
+   null,
+   "precios"
+  ],
+  [
+   "Verifiqué los precios del catálogo.",
+   true,
+   ""
+  ],
+  [
+   "Verifiqué los precios del catálogo.",
+   false,
+   ""
+  ],
+  [
+   "Verifiqué los precios del catálogo.",
+   null,
+   ""
+  ],
+  [
+   "Verifique el total antes de pagar.",
+   true,
+   ""
+  ],
+  [
+   "Verifique el total antes de pagar.",
+   false,
+   ""
+  ],
+  [
+   "Verifique el total antes de pagar.",
+   null,
+   ""
+  ],
+  [
+   "Verifica que el monto sea correcto.",
+   true,
+   ""
+  ],
+  [
+   "Verifica que el monto sea correcto.",
+   false,
+   ""
+  ],
+  [
+   "Verifica que el monto sea correcto.",
+   null,
+   ""
+  ],
+  [
+   "Verifiquen los costos.",
+   true,
+   ""
+  ],
+  [
+   "Verifiquen los costos.",
+   false,
+   ""
+  ],
+  [
+   "Verifiquen los costos.",
+   null,
+   ""
+  ],
+  [
+   "El catálogo está al día.",
+   true,
+   "precios"
+  ],
+  [
+   "El catálogo está al día.",
+   false,
+   "precios"
+  ],
+  [
+   "El catálogo está al día.",
+   null,
+   "precios"
+  ],
+  [
+   "Los montos están confirmados.",
+   true,
+   "precios"
+  ],
+  [
+   "Los montos están confirmados.",
+   false,
+   "precios"
+  ],
+  [
+   "Los montos están confirmados.",
+   null,
+   "precios"
+  ],
+  [
+   "Actualicé el catálogo.",
+   true,
+   "precios"
+  ],
+  [
+   "Actualicé el catálogo.",
+   false,
+   "precios"
+  ],
+  [
+   "Actualicé el catálogo.",
+   null,
+   "precios"
+  ],
+  [
+   "El precio es Bs 120.",
+   true,
+   ""
+  ],
+  [
+   "El precio es Bs 120.",
+   false,
+   ""
+  ],
+  [
+   "El precio es Bs 120.",
+   null,
+   ""
+  ],
+  [
+   "Mira el enlace del catálogo.",
+   true,
+   ""
+  ],
+  [
+   "Mira el enlace del catálogo.",
+   false,
+   "enlace"
+  ],
+  [
+   "Mira el enlace del catálogo.",
+   null,
+   "enlace"
+  ],
+  [
+   "Te paso el link.",
+   true,
+   ""
+  ],
+  [
+   "Te paso el link.",
+   false,
+   "enlace"
+  ],
+  [
+   "Te paso el link.",
+   null,
+   "enlace"
+  ],
+  [
+   "Visita la página web.",
+   true,
+   ""
+  ],
+  [
+   "Visita la página web.",
+   false,
+   "enlace"
+  ],
+  [
+   "Visita la página web.",
+   null,
+   "enlace"
+  ],
+  [
+   "Toca el botón de abajo.",
+   true,
+   ""
+  ],
+  [
+   "Toca el botón de abajo.",
+   false,
+   "enlace"
+  ],
+  [
+   "Toca el botón de abajo.",
+   null,
+   "enlace"
+  ],
+  [
+   "Escribe a recepción.",
+   true,
+   ""
+  ],
+  [
+   "Escribe a recepción.",
+   false,
+   ""
+  ],
+  [
+   "Escribe a recepción.",
+   null,
+   ""
+  ],
+  [
+   "Tiene 10% de descuento.",
+   true,
+   "porcentaje"
+  ],
+  [
+   "Tiene 10% de descuento.",
+   false,
+   "porcentaje"
+  ],
+  [
+   "Tiene 10% de descuento.",
+   null,
+   "porcentaje"
+  ],
+  [
+   "Un 10 % menos.",
+   true,
+   "porcentaje"
+  ],
+  [
+   "Un 10 % menos.",
+   false,
+   "porcentaje"
+  ],
+  [
+   "Un 10 % menos.",
+   null,
+   "porcentaje"
+  ],
+  [
+   "Cuesta 120 bolivianos.",
+   true,
+   ""
+  ],
+  [
+   "Cuesta 120 bolivianos.",
+   false,
+   ""
+  ],
+  [
+   "Cuesta 120 bolivianos.",
+   null,
+   ""
+  ],
+  [
+   "El diez por ciento.",
+   true,
+   ""
+  ],
+  [
+   "El diez por ciento.",
+   false,
+   ""
+  ],
+  [
+   "El diez por ciento.",
+   null,
+   ""
+  ],
+  [
+   "¿Cuál es tu dirección?",
+   true,
+   ""
+  ],
+  [
+   "¿Cuál es tu dirección?",
+   false,
+   ""
+  ],
+  [
+   "¿Cuál es tu dirección?",
+   null,
+   ""
+  ],
+  [
+   "Compárteme tu dirección.",
+   true,
+   ""
+  ],
+  [
+   "Compárteme tu dirección.",
+   false,
+   ""
+  ],
+  [
+   "Compárteme tu dirección.",
+   null,
+   ""
+  ],
+  [
+   "Nuestra dirección es Calle Uno 1.",
+   true,
+   ""
+  ],
+  [
+   "Nuestra dirección es Calle Uno 1.",
+   false,
+   ""
+  ],
+  [
+   "Nuestra dirección es Calle Uno 1.",
+   null,
+   ""
+  ],
+  [
+   "La dirección de la tienda queda en el centro.",
+   true,
+   ""
+  ],
+  [
+   "La dirección de la tienda queda en el centro.",
+   false,
+   ""
+  ],
+  [
+   "La dirección de la tienda queda en el centro.",
+   null,
+   ""
+  ],
+  [
+   "Pásame tu teléfono.",
+   true,
+   ""
+  ],
+  [
+   "Pásame tu teléfono.",
+   false,
+   ""
+  ],
+  [
+   "Pásame tu teléfono.",
+   null,
+   ""
+  ],
+  [
+   "Nuestro teléfono es 70000000.",
+   true,
+   ""
+  ],
+  [
+   "Nuestro teléfono es 70000000.",
+   false,
+   ""
+  ],
+  [
+   "Nuestro teléfono es 70000000.",
+   null,
+   ""
+  ],
+  [
+   "¿Qué empresa de transporte prefieres?",
+   true,
+   ""
+  ],
+  [
+   "¿Qué empresa de transporte prefieres?",
+   false,
+   ""
+  ],
+  [
+   "¿Qué empresa de transporte prefieres?",
+   null,
+   ""
+  ],
+  [
+   "Indícame tu ubicación exacta.",
+   true,
+   ""
+  ],
+  [
+   "Indícame tu ubicación exacta.",
+   false,
+   ""
+  ],
+  [
+   "Indícame tu ubicación exacta.",
+   null,
+   ""
+  ],
+  [
+   "La flota sale el lunes.",
+   true,
+   ""
+  ],
+  [
+   "La flota sale el lunes.",
+   false,
+   ""
+  ],
+  [
+   "La flota sale el lunes.",
+   null,
+   ""
+  ],
+  [
+   "Dime tu domicilio.",
+   true,
+   ""
+  ],
+  [
+   "Dime tu domicilio.",
+   false,
+   ""
+  ],
+  [
+   "Dime tu domicilio.",
+   null,
+   ""
+  ],
+  [
+   "Mande su ubicación actual.",
+   true,
+   ""
+  ],
+  [
+   "Mande su ubicación actual.",
+   false,
+   ""
+  ],
+  [
+   "Mande su ubicación actual.",
+   null,
+   ""
+  ],
+  [
+   "Describa su domicilio, por favor. Gracias.",
+   true,
+   ""
+  ],
+  [
+   "Describa su domicilio, por favor. Gracias.",
+   false,
+   ""
+  ],
+  [
+   "Describa su domicilio, por favor. Gracias.",
+   null,
+   ""
+  ],
+  [
+   "Hola. ¿Me das tu teléfono? Gracias.",
+   true,
+   ""
+  ],
+  [
+   "Hola. ¿Me das tu teléfono? Gracias.",
+   false,
+   ""
+  ],
+  [
+   "Hola. ¿Me das tu teléfono? Gracias.",
+   null,
+   ""
+  ],
+  [
+   "Hola.\nTe agregué el llavero.\n¿Algo más?",
+   true,
+   ""
+  ],
+  [
+   "Hola.\nTe agregué el llavero.\n¿Algo más?",
+   false,
+   ""
+  ],
+  [
+   "Hola.\nTe agregué el llavero.\n¿Algo más?",
+   null,
+   ""
+  ],
+  [
+   "AGREGUÉ LA BILLETERA",
+   true,
+   ""
+  ],
+  [
+   "AGREGUÉ LA BILLETERA",
+   false,
+   ""
+  ],
+  [
+   "AGREGUÉ LA BILLETERA",
+   null,
+   ""
+  ],
+  [
+   "agregué",
+   true,
+   ""
+  ],
+  [
+   "agregué",
+   false,
+   ""
+  ],
+  [
+   "agregué",
+   null,
+   ""
+  ],
+  [
+   "agregue",
+   true,
+   ""
+  ],
+  [
+   "agregue",
+   false,
+   ""
+  ],
+  [
+   "agregue",
+   null,
+   ""
+  ],
+  [
+   "Agregaré luego.",
+   true,
+   ""
+  ],
+  [
+   "Agregaré luego.",
+   false,
+   ""
+  ],
+  [
+   "Agregaré luego.",
+   null,
+   ""
+  ],
+  [
+   "Un total de 100.",
+   true,
+   ""
+  ],
+  [
+   "Un total de 100.",
+   false,
+   ""
+  ],
+  [
+   "Un total de 100.",
+   null,
+   ""
+  ],
+  [
+   "Visita nuestro sitio web y revisa el catálogo web.",
+   true,
+   ""
+  ],
+  [
+   "Visita nuestro sitio web y revisa el catálogo web.",
+   false,
+   "enlace"
+  ],
+  [
+   "Visita nuestro sitio web y revisa el catálogo web.",
+   null,
+   "enlace"
+  ]
+ ],
+ "procedimiento": [
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas si la retiras o la recibes por envío y tocas «Confirmar pedido»; el pago se hace con un QR que te envío en ese momento."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": []
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas cómo la recibes () y tocas «Confirmar pedido»; el pago se hace con un QR que te envío en ese momento."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas que la retiras en tienda y tocas «Confirmar pedido»; el pago se hace con un QR que te envío en ese momento."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "envío"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas que la recibes por envío y tocas «Confirmar pedido»; el pago se hace con un QR que te envío en ese momento."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas si la retiras o la recibes por envío y tocas «Confirmar pedido»; el pago se hace con un QR que te envío en ese momento."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas cómo la recibes (otro modo) y tocas «Confirmar pedido»; el pago se hace con un QR que te envío en ese momento."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas cómo la recibes (x o y) y tocas «Confirmar pedido»; el pago se hace con un QR que te envío en ese momento."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas si la retiras o la recibes por envío y tocas «Confirmar pedido»; el pago se hace con un QR que te envío en ese momento."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas si la retiras o la recibes por envío y tocas «Confirmar pedido»; el pago lo coordina recepción y te doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": []
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas cómo la recibes () y tocas «Confirmar pedido»; el pago lo coordina recepción y te doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas que la retiras en tienda y tocas «Confirmar pedido»; el pago lo coordina recepción y te doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "envío"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas que la recibes por envío y tocas «Confirmar pedido»; el pago lo coordina recepción y te doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas si la retiras o la recibes por envío y tocas «Confirmar pedido»; el pago lo coordina recepción y te doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas cómo la recibes (otro modo) y tocas «Confirmar pedido»; el pago lo coordina recepción y te doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas cómo la recibes (x o y) y tocas «Confirmar pedido»; el pago lo coordina recepción y te doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas si la retiras o la recibes por envío y tocas «Confirmar pedido»; el pago lo coordina recepción y te doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": null
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas si la retiras o la recibes por envío y tocas «Confirmar pedido»; el pago lo coordina recepción y te doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": []
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas cómo la recibes () y tocas «Confirmar pedido»; el pago lo coordina recepción y te doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas que la retiras en tienda y tocas «Confirmar pedido»; el pago lo coordina recepción y te doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "envío"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas que la recibes por envío y tocas «Confirmar pedido»; el pago lo coordina recepción y te doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas si la retiras o la recibes por envío y tocas «Confirmar pedido»; el pago lo coordina recepción y te doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas cómo la recibes (otro modo) y tocas «Confirmar pedido»; el pago lo coordina recepción y te doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas cómo la recibes (x o y) y tocas «Confirmar pedido»; el pago lo coordina recepción y te doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas si la retiras o la recibes por envío y tocas «Confirmar pedido»; el pago lo coordina recepción y te doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas si la retiras o la recibes por envío y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": []
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas cómo la recibes () y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas que la retiras en tienda y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "envío"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas que la recibes por envío y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas si la retiras o la recibes por envío y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas cómo la recibes (otro modo) y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas cómo la recibes (x o y) y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas si la retiras o la recibes por envío y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas si la retiras o la recibes por envío y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": []
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas cómo la recibes () y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas que la retiras en tienda y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "envío"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas que la recibes por envío y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas si la retiras o la recibes por envío y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas cómo la recibes (otro modo) y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas cómo la recibes (x o y) y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas si la retiras o la recibes por envío y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": null
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas si la retiras o la recibes por envío y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": []
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas cómo la recibes () y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas que la retiras en tienda y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "envío"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas que la recibes por envío y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas si la retiras o la recibes por envío y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas cómo la recibes (otro modo) y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas cómo la recibes (x o y) y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas si la retiras o la recibes por envío y tocas «Confirmar pedido»; al confirmar te indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica si la retira o la recibe por envío y toca «Confirmar pedido»; el pago se hace con un QR que le envío en ese momento."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": []
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica cómo la recibe () y toca «Confirmar pedido»; el pago se hace con un QR que le envío en ese momento."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica que la retira en tienda y toca «Confirmar pedido»; el pago se hace con un QR que le envío en ese momento."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "envío"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica que la recibe por envío y toca «Confirmar pedido»; el pago se hace con un QR que le envío en ese momento."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica si la retira o la recibe por envío y toca «Confirmar pedido»; el pago se hace con un QR que le envío en ese momento."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica cómo la recibe (otro modo) y toca «Confirmar pedido»; el pago se hace con un QR que le envío en ese momento."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica cómo la recibe (x o y) y toca «Confirmar pedido»; el pago se hace con un QR que le envío en ese momento."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica si la retira o la recibe por envío y toca «Confirmar pedido»; el pago se hace con un QR que le envío en ese momento."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica si la retira o la recibe por envío y toca «Confirmar pedido»; el pago lo coordina recepción y le doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": []
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica cómo la recibe () y toca «Confirmar pedido»; el pago lo coordina recepción y le doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica que la retira en tienda y toca «Confirmar pedido»; el pago lo coordina recepción y le doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "envío"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica que la recibe por envío y toca «Confirmar pedido»; el pago lo coordina recepción y le doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica si la retira o la recibe por envío y toca «Confirmar pedido»; el pago lo coordina recepción y le doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica cómo la recibe (otro modo) y toca «Confirmar pedido»; el pago lo coordina recepción y le doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica cómo la recibe (x o y) y toca «Confirmar pedido»; el pago lo coordina recepción y le doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica si la retira o la recibe por envío y toca «Confirmar pedido»; el pago lo coordina recepción y le doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": null
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica si la retira o la recibe por envío y toca «Confirmar pedido»; el pago lo coordina recepción y le doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": []
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica cómo la recibe () y toca «Confirmar pedido»; el pago lo coordina recepción y le doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica que la retira en tienda y toca «Confirmar pedido»; el pago lo coordina recepción y le doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "envío"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica que la recibe por envío y toca «Confirmar pedido»; el pago lo coordina recepción y le doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica si la retira o la recibe por envío y toca «Confirmar pedido»; el pago lo coordina recepción y le doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica cómo la recibe (otro modo) y toca «Confirmar pedido»; el pago lo coordina recepción y le doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica cómo la recibe (x o y) y toca «Confirmar pedido»; el pago lo coordina recepción y le doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica si la retira o la recibe por envío y toca «Confirmar pedido»; el pago lo coordina recepción y le doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica si la retira o la recibe por envío y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": []
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica cómo la recibe () y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica que la retira en tienda y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "envío"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica que la recibe por envío y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica si la retira o la recibe por envío y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica cómo la recibe (otro modo) y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica cómo la recibe (x o y) y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica si la retira o la recibe por envío y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica si la retira o la recibe por envío y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": []
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica cómo la recibe () y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica que la retira en tienda y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "envío"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica que la recibe por envío y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica si la retira o la recibe por envío y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica cómo la recibe (otro modo) y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica cómo la recibe (x o y) y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica si la retira o la recibe por envío y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": null
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica si la retira o la recibe por envío y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": []
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica cómo la recibe () y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica que la retira en tienda y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "envío"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica que la recibe por envío y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica si la retira o la recibe por envío y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica cómo la recibe (otro modo) y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica cómo la recibe (x o y) y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica si la retira o la recibe por envío y toca «Confirmar pedido»; al confirmar le indico cómo pagar."
+  ],
+  [
+   {},
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas si la retiras o la recibes por envío y tocas «Confirmar pedido»; el pago lo coordina recepción y te doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {}
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas si la retiras o la recibes por envío y tocas «Confirmar pedido»; el pago lo coordina recepción y te doy el botón para escribirle."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    }
+   },
+   "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica si la retira o la recibe por envío y toca «Confirmar pedido»; el pago lo coordina recepción y le doy el botón para escribirle."
+  ],
+  [
+   {
+    "modos": [
+     "envío"
+    ]
+   },
+   "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas que la recibes por envío y tocas «Confirmar pedido»; el pago lo coordina recepción y te doy el botón para escribirle."
+  ]
+ ],
+ "trasDerivar": [
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": []
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "envío"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": []
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "envío"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": null
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": []
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "envío"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": []
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "envío"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": []
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "envío"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": null
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": []
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "envío"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "tu"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": []
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "envío"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": []
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "envío"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": null
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": []
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "envío"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "BO",
+    "cobro": null,
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    }
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": []
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "envío"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "real"
+    },
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    }
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": []
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "envío"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": {
+     "modo": "simulado"
+    },
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": null
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": []
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "retiro en tienda"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "envío"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "Recojo en tienda",
+     "Envío a domicilio"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "otro modo"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "x",
+     "y"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    },
+    "mercado": "AR",
+    "cobro": null,
+    "modos": [
+     "retiro en tienda",
+     "envío por flota o terminal"
+    ]
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {},
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {}
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ],
+  [
+   {
+    "base": {
+     "tratamiento": "usted"
+    }
+   },
+   "Con gusto. Si necesita algo más, escríbame."
+  ],
+  [
+   {
+    "modos": [
+     "envío"
+    ]
+   },
+   "Con gusto. Si necesitas algo más, escríbeme."
+  ]
+ ]
+}
