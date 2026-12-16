@@ -741,15 +741,8 @@ function bmQuierePagar(n, crudo) {
   if (BM_CONFIRMO_A_SECAS.test(t)) return true;
   return /\b(pagar|pagare|pagamos|(?:mandame|enviame|envia|manda|dame|pasame|quiero|necesito) (?:ya )?el qr|confirmo (el|mi|la) (pedido|compra)|confirmar (el|mi) pedido|cerrar (el|mi) pedido|cerremos (el|mi) pedido|me los? llevo|lo llevo|los llevo|proceder? (con )?(el|mi|la) (pedido|pago|compra))\b/.test(t);
 }
-// El botón «Pagar» de Argentina (alias): su id exacto. Un toque con otro id nunca pide el alias, aunque su título diga «Pagar».
-const BM_ID_PAGAR_ALIAS = 'pedido:alias';
-// «Confirmo» a secas solo pide el alias con el pedido ya completo (`completoAntes`), igual que el cierre de Bolivia; «pagar» y el botón no lo necesitan.
-function bmPideAlias(seleccionId, n, completoAntes, crudo) {
-  if (seleccionId) return seleccionId === BM_ID_PAGAR_ALIAS;
-  if (bmEsPregunta(crudo)) return false;
-  if (BM_CONFIRMO_A_SECAS.test(String(n || ''))) return completoAntes === true;
-  return bmQuierePagar(n, crudo);
-}
+// «Confirmo» a secas solo pide el alias con el pedido ya completo (`completoAntes`), igual que el cierre de Bolivia; «pagar» y el botón no lo necesitan. La decisión es de la pieza `aaPideAlias`; aquí solo las tres decisiones del flujo.
+function bmPideAlias(seleccionId, n, completoAntes, crudo) { return aaPideAlias(seleccionId, n, completoAntes, crudo, { esPregunta: bmEsPregunta, quierePagar: bmQuierePagar, confirmoASecas: (t) => BM_CONFIRMO_A_SECAS.test(t) }); }
 function bmPideIdentidad(n) {
   return /\b(eres|sos|es|seras)\s+(un |una )?(bot|robot|ia|inteligencia artificial|maquina|programa|persona|humano|humana|real)\b|\b(hablo|estoy hablando|hablando) con (un |una )?(bot|robot|ia|persona|humano|humana|maquina)\b|\bpersona real\b|\bes un bot\b|\bquien eres\b|\bcon quien hablo\b/.test(String(n || ''));
 }
@@ -1327,103 +1320,24 @@ function bmResolverComprobante(c) {
 }
 
 // -----------------------------------------------------------------------------
-// ARGENTINA: EL COBRO POR ALIAS (B9). Contratos del módulo Cobros (`pedirAliasArs`, `cotejarAliasArs`), códigos FIJOS; cada código tiene su frase fija.
-// Todo lo que vuelve del servidor es DATO NO CONFIABLE: se valida con listas cerradas y formas estrictas, y ante cualquier otra cosa el turno pasa con recepción.
-// `ok` significa que el comprobante llegó y que sus datos coinciden con el pedido: NUNCA «pago acreditado» ni «verificado» (prohibición 3): que la plata entró lo confirma el banco, y el negocio.
-// El `telefono` de los cuerpos sale de `messages[0].from` (`from`), jamás del modelo ni del texto del cliente.
+// ARGENTINA: EL COBRO POR ALIAS (B9), desde la pieza común `cobros/alias-ars.js` (`aa*`, E4 pieza E, 16/12/2026). La decisión es de la pieza (los contratos `pedirAliasArs` y `cotejarAliasArs`, sus listas cerradas y frases del dato `frases`: `alias*`, `avisoAliasOk*`);
+// aquí solo queda la ENVOLTURA, hasta E5: convierte la decisión `derivar` en la derivación del flujo (`bmDerivar`) y el aviso planeado en el aviso de consulta (`bmAvisoConsulta`).
+// `ok` significa que el comprobante llegó y que sus datos coinciden con el pedido: NUNCA «pago acreditado» ni «verificado» (prohibición 3).
 // -----------------------------------------------------------------------------
-const BM_ALIAS_RE = /^[A-Za-z0-9._-]{6,30}$/;
-const BM_TELEFONO_RE = /^[0-9]{8,15}$/;
-const BM_ID_META_RE = /^[A-Za-z0-9._=:+-]{1,120}$/;
-const BM_PEDIDO_ALIAS_RE = /^wa_[A-Za-z0-9_-]{1,60}$/;
-const BM_CODIGOS_COTEJO_ALIAS = ['ok', 'monto_distinto', 'alias_distinto', 'vencido', 'repetido', 'ilegible', 'en_revision'];
-function bmCuerpoPedirAlias(pedidoId, from) {
-  if (!BM_PEDIDO_ALIAS_RE.test(String(pedidoId || '')) || !BM_TELEFONO_RE.test(String(from || ''))) return null;
-  return { v: 1, pedidoId: String(pedidoId), telefono: String(from) };
-}
-function bmCuerpoCotejarAlias(pedidoId, from, idMeta, legible, leido) {
-  if (!BM_PEDIDO_ALIAS_RE.test(String(pedidoId || '')) || !BM_TELEFONO_RE.test(String(from || '')) || !BM_ID_META_RE.test(String(idMeta || ''))) return null;
-  const l = cbEsObjeto(leido) ? leido : {};
-  const monto = typeof l.monto === 'number' && Number.isFinite(l.monto) ? l.monto : String(l.monto === undefined || l.monto === null ? '' : l.monto);
-  return { v: 1, pedidoId: String(pedidoId), telefono: String(from), idMeta: String(idMeta), legible: legible === true,
-    leido: { monto: monto, alias: String(l.alias || ''), fecha: String(l.fecha || ''), hora: String(l.hora || ''), operacion: String(l.operacion || '') } };
-}
-// La respuesta de `pedirAliasArs` a un tipo cerrado: abierto (con alias, monto y vencimiento válidos), ok (ya coincide), vencido, en_revision, cerrado (409: el cobro por alias está apagado) o problema (todo lo demás).
-// La expresión de «¿Hay avisos?» (construir.mjs, EXPRESION_AVISO_ALIAS) repite esta decisión para saber si hay que avisar; una prueba las compara.
-function bmAliasPedirResultado(resp) {
-  const c = cbCuerpoDe(resp);
-  const b = c.cuerpo;
-  if (c.codigo === 200) {
-    if (b.estado === 'ok') return { tipo: 'ok' };
-    if (b.estado === 'vencido') return { tipo: 'vencido' };
-    if (b.estado === 'en_revision') return { tipo: 'en_revision' };
-    if (b.estado === 'abierto') {
-      const vence = typeof b.venceEn === 'string' ? Date.parse(b.venceEn) : NaN;
-      if (typeof b.alias === 'string' && BM_ALIAS_RE.test(b.alias) && Number.isSafeInteger(b.montoCentavos) && b.montoCentavos > 0 && b.montoCentavos % 100 === 0 && Number.isFinite(vence)) {
-        // El titular y el enlace de pago (opcionales; los devuelve el servidor, DATO NO CONFIABLE): el titular solo letras, espacios, punto, apóstrofo y guion (3 a 60); el enlace solo https (`cwUrlValida`). Sin ellos, el mensaje sale como siempre.
-        const titular = typeof b.titular === 'string' ? b.titular.trim() : '';
-        return { tipo: 'abierto', alias: b.alias, montoCentavos: b.montoCentavos, venceMs: vence, titular: /^[\p{L} .'-]{3,60}$/u.test(titular) && !/\.\p{L}/u.test(titular) ? titular : '', enlace: cwUrlValida(b.enlace) };
-      }
-    }
-    return { tipo: 'problema' };
-  }
-  if (c.codigo === 409 && b.error === 'cerrado') return { tipo: 'cerrado' };
-  return { tipo: 'problema' };
-}
-// La respuesta de `cotejarAliasArs`: { codigo, montoLeidoCentavos }. Solo un 200 con un código de la lista; lo demás (409, 400, caída, cuerpo ilegible) es `sin_cotejo`.
-function bmAliasCotejoResultado(resp) {
-  const c = cbCuerpoDe(resp);
-  const cod = c.cuerpo.codigo;
-  if (c.codigo !== 200 || typeof cod !== 'string' || BM_CODIGOS_COTEJO_ALIAS.indexOf(cod) < 0) return { codigo: 'sin_cotejo', montoLeidoCentavos: null };
-  const m = c.cuerpo.montoLeidoCentavos;
-  return { codigo: cod, montoLeidoCentavos: cod === 'monto_distinto' && Number.isSafeInteger(m) && m > 0 ? m : null };
+const bmAa = aaCrear({ frase: (clave, valores) => vdFrase(clave, valores), monto: (centavos, moneda) => vcMonto(centavos, moneda), textoDeAlias: (o, usted) => ttTextoDeAlias(o, usted) });
+function bmDeAlias(c, r) {
+  if (r.tipo === 'derivar') return Object.assign(bmDerivar(c, r.motivo), r.extras);
+  if (r.tipo === 'alias_pedir') return { tipo: r.tipo, aviso: bmAvisoConsulta(c, r.avisoMotivo), avisoSi: r.avisoSi, servidor: r.servidor, cancelarCobro: r.cancelarCobro };
+  if (r.tipo === 'comprobante') return Object.assign({}, r, { aviso: Object.assign(bmAvisoConsulta(c, r.aviso.clave), { repetido: r.aviso.repetido, motivo: r.aviso.motivo }) });
+  return r;
 }
 // «pagar» en Argentina con un pedido anotado: se pide el alias al servidor. El mensaje es de ESTE turno; la llamada la hace «Avisar al servidor» con `servidor` de «Armar avisos».
 function bmResolverAliasPedir(c) {
-  const f = c.ficha;
-  const cuerpo = bmCuerpoPedirAlias(f.aliasPedidoId, c.from);
-  if (!cuerpo) return Object.assign(bmDerivar(c, 'alias_problema'), { patch: { aliasEstado: 'fin' } });
-  // Antes de la llamada (así lo ve «Armar avisos»): se pide, y el aviso queda planeado SOLO para las salidas que transfieren (`avisoSi`).
-  if (c.aliasPedir === undefined) {
-    return { tipo: 'alias_pedir', aviso: bmAvisoConsulta(c, 'alias_problema'), avisoSi: 'pedir_fallo', servidor: { ruta: 'pedirAliasArs', cuerpo: cuerpo }, cancelarCobro: false };
-  }
-  const r = bmAliasPedirResultado(c.aliasPedir);
-  const fin = { aliasEstado: 'fin' };
-  if (r.tipo === 'abierto') {
-    const minutos = Math.max(1, Math.min(30, Math.ceil((r.venceMs - c.ahora) / 60000)));
-    const texto = ttTextoDeAlias({ monto: vcMonto(r.montoCentavos, 'ARS'), alias: r.alias, titular: r.titular, enlace: r.enlace, minutos: minutos }, !!(c.base && c.base.tratamiento === 'usted'));   // en el trato del comercio; con titular y enlace cuando el servidor los trae
-    return { tipo: 'alias_texto', texto: texto, aviso: null, avisoSi: 'pedir_fallo', patch: { aliasEstado: 'abierto', aliasVenceMs: r.venceMs, aliasMontoCent: r.montoCentavos, aliasAr: r.alias } };
-  }
-  if (r.tipo === 'ok') return { tipo: 'alias_texto', texto: 'Tu comprobante ya llegó y los datos coinciden con tu pedido. Recepción lo revisa en su cuenta.', aviso: null, avisoSi: 'pedir_fallo', patch: fin };
-  if (r.tipo === 'cerrado') return { tipo: 'alias_cerrado', aviso: null, avisoSi: 'pedir_fallo' };
-  if (r.tipo === 'vencido') return Object.assign(bmDerivar(c, 'alias_vencido'), { avisoSi: 'pedir_fallo', patch: fin });
-  if (r.tipo === 'en_revision') return Object.assign(bmDerivar(c, 'alias_en_revision'), { avisoSi: 'pedir_fallo', patch: fin });
-  return Object.assign(bmDerivar(c, 'alias_problema'), { avisoSi: 'pedir_fallo', patch: fin });
+  return bmDeAlias(c, bmAa.decidirPedido({ pedidoId: c.ficha.aliasPedidoId, from: c.from, aliasPedir: c.aliasPedir, ahora: c.ahora, usted: !!(c.base && c.base.tratamiento === 'usted') }));
 }
 // El comprobante de Argentina, ya cotejado por el servidor (`cotejarAliasArs`) en el nodo «Cotejar en el servidor».
 function bmResolverComprobanteAlias(c) {
-  const f = c.ficha;
-  const r = cnNodo('Cotejar en el servidor') ? bmAliasCotejoResultado(cnPrimero('Cotejar en el servidor')) : { codigo: 'sin_cotejo', montoLeidoCentavos: null };
-  const fin = { aliasEstado: 'fin', comprobanteMs: c.ahora };
-  const pedido = f.aliasMontoCent > 0 ? vcMonto(f.aliasMontoCent, 'ARS') : '';
-  if (r.codigo === 'ok') {
-    const aviso = bmAvisoConsulta(c, 'alias_ok');
-    aviso.repetido = false; // el aviso del pago NO se calla por la ventana de las consultas: el servidor ya garantiza que llega una sola vez por cobro
-    aviso.motivo = 'pago por alias: el comprobante llegó y los datos coinciden con el pedido' + (pedido ? ' (' + pedido + ')' : '') + '; revisa tu cuenta';
-    return { tipo: 'comprobante', resultado: 'cuadra', diferencia: '', totalTexto: pedido, aviso: aviso, patch: fin };
-  }
-  if (r.codigo === 'monto_distinto') {
-    const dif = r.montoLeidoCentavos !== null ? 'el comprobante dice ' + vcMonto(r.montoLeidoCentavos, 'ARS') + (pedido ? ' y tu pedido es de ' + pedido : '') : 'el monto no coincide con el de tu pedido' + (pedido ? ' (' + pedido + ')' : '');
-    return { tipo: 'comprobante_pedir', resultado: 'reintentar', diferencia: dif, totalTexto: pedido, aviso: null, patch: {} };
-  }
-  if (r.codigo === 'alias_distinto') {
-    return { tipo: 'comprobante_pedir', resultado: 'reintentar', diferencia: 'el comprobante no muestra el alias al que debías transferir' + (f.aliasAr ? ' (' + f.aliasAr + ')' : ''), totalTexto: pedido, aviso: null, patch: {} };
-  }
-  if (r.codigo === 'ilegible') return { tipo: 'comprobante_pedir', resultado: 'ilegible', diferencia: '', totalTexto: pedido, aviso: null, patch: {} };
-  if (r.codigo === 'repetido') return Object.assign(bmDerivar(c, 'comprobante_ya_visto'), { patch: {} });
-  if (r.codigo === 'vencido') return Object.assign(bmDerivar(c, 'alias_vencido'), { patch: fin });
-  if (r.codigo === 'en_revision') return Object.assign(bmDerivar(c, 'alias_en_revision'), { patch: fin });
-  return Object.assign(bmDerivar(c, 'comprobante_sin_cotejo'), { patch: fin });
+  return bmDeAlias(c, bmAa.decidirComprobante({ respCotejo: cnNodo('Cotejar en el servidor') ? cnPrimero('Cotejar en el servidor') : null, aliasMontoCent: c.ficha.aliasMontoCent, aliasAr: c.ficha.aliasAr, ahora: c.ahora }));
 }
 
 // Cuando la redacción del modelo no pasa la revisión, el texto de reemplazo sigue el estado del pedido (no un «cuénteme más» fuera de lugar): lo que falta de la entrega, o la confirmación.

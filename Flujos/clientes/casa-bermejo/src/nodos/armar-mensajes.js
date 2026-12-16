@@ -446,7 +446,7 @@ if (puerta.ruta === 'sigue') {
       const colaAl = salio === 'repetido' ? ' Recepción ya recibió tu aviso anterior.' : ' Ya avisé a recepción.';
       const cuerpoAl = bmSeguro(conSaludo(cabeza + vdIntro('pedido_ar_alias') + '\n\n' + colaAl.trim()), usted);
       const respaldoAl = conRecepcion(conSaludo(cabeza + bmTextoDerivacion('pedido_ar', salio))).respaldo;
-      msgs = [cmMensaje('cliente', cmBotones(cuerpoAl, [{ id: BM_ID_PAGAR_ALIAS, title: 'Pagar' }]), cuerpoAl, respaldoAl, { tipoReporte: 'interactive', conBoton: true })];
+      msgs = [cmMensaje('cliente', cmBotones(cuerpoAl, [{ id: AA_ID_PAGAR, title: 'Pagar' }]), cuerpoAl, respaldoAl, { tipoReporte: 'interactive', conBoton: true })];
     } else msgs = [conRecepcion(conSaludo(cabeza + bmTextoDerivacion(d.mercado === 'AR' ? 'pedido_ar' : 'pedido_sin_cobro', salio)))];
     if (ls !== null) {
       msgs[0].evento = 'pedido_sin_cobro'; msgs[0].referencia = String(d.pedidoId); msgs[0].lineas = ls;

@@ -14,9 +14,12 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cargarFuente } from '../../../core/fuente-vm';
 import { cargarFuenteConDatos } from '../datos-del-comercio';
+import { RUTAS_PROPIAS_E3 } from '../librerias-comunes-e3';
 
 const GOLDEN = new URL('./e.golden.json', import.meta.url);
-const DATOS = new URL('./e.datos.json', import.meta.url);
+// El fragmento e.datos.json ya está unido en `config-base.json` (E4, integración): la prueba lee de allí SOLO las claves de la pieza.
+const DATOS = new URL('../../../../scripts/datos/casa-bermejo/config-base.json', import.meta.url);
+const CLAVES = ['aliasCoincide', 'aliasMontoDistintoLeido', 'aliasMontoDistintoLeidoSinPedido', 'aliasMontoDistinto', 'aliasMontoDistintoSinPedido', 'aliasNoMuestraAlias', 'aliasNoMuestraAliasSinAlias', 'avisoAliasOk', 'avisoAliasOkSinPedido'];
 const GRABAR = process.env['GRABAR_E4'] === '1';
 type Fn = (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Rep = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -27,7 +30,7 @@ const A = cargarFuente<Record<string, any>>([ // eslint-disable-line @typescript
   'Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/catalogo-web/boton-del-catalogo.js', 'Flujos/src/modulos/venta-digital/carrito.js', 'Flujos/src/core/texto/frase.js', 'Flujos/src/core/texto/textos-de-tienda.js', 'Flujos/src/modulos/cobros/alias-ars.js',
 ], ['aaCuerpoPedir', 'aaCuerpoCotejar', 'aaResultadoPedir', 'aaResultadoCotejo', 'aaLectura', 'aaPideAlias', 'aaCrear', 'AA_ID_PAGAR', 'AA_CODIGOS_COTEJO', 'ctFrase', 'vcMonto', 'ttTextoDeAlias', 'CB_PROHIBIDAS']);
 const a = (n: string): Fn => A[n] as Fn;
-const FRASES = (JSON.parse(readFileSync(DATOS, 'utf8')) as { frases: Record<string, string> }).frases;
+const FRASES = Object.fromEntries(CLAVES.map((k) => [k, (JSON.parse(readFileSync(DATOS, 'utf8')) as { frases: Record<string, string> }).frases[k] as string]));
 const d = {
   frase: (clave: string, valores: Rep): string => a('ctFrase')(FRASES[clave], valores) as string,
   monto: (c: number, m: string): string => a('vcMonto')(c, m) as string,
@@ -291,7 +294,7 @@ describe('E4 · E: valores literales, escritos a mano', () => {
 describe('E4 · E: NEGADO, la prohibición 3: nunca «acreditado», «verificado» ni «recibimos tu pago»', () => {
   // Bermejo no tiene `vdSeguro`: su filtro de salida es `bmSeguro` (bm.js:37). Se carga con los datos del comercio; la pieza no lo copia.
   const S = cargarFuenteConDatos<Record<string, any>>([ // eslint-disable-line @typescript-eslint/no-explicit-any
-    'Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/venta-digital/montos-del-texto.js', 'Flujos/src/modulos/venta-digital/carrito.js', 'Flujos/src/core/texto/utilidades-de-texto.js', 'Flujos/src/core/texto/identidad.js', 'Flujos/src/core/texto/frase.js', 'Flujos/src/modulos/venta-digital/datos-del-comercio.js', 'Flujos/clientes/casa-bermejo/src/lib/bm.js',
+    'Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/venta-digital/montos-del-texto.js', 'Flujos/src/modulos/venta-digital/carrito.js', 'Flujos/src/core/texto/utilidades-de-texto.js', 'Flujos/src/core/texto/identidad.js', 'Flujos/src/core/texto/frase.js', 'Flujos/src/modulos/venta-digital/datos-del-comercio.js', ...RUTAS_PROPIAS_E3.map((r) => r.replace('../src/', 'Flujos/src/')), 'Flujos/clientes/casa-bermejo/src/lib/bm.js',
   ], ['bmSeguro', 'CB_PROHIBIDAS', 'cbCanon']);
   const seguro = S['bmSeguro'] as Fn;
   const minimo = seguro('El pago fue acreditado, gracias por su pago.') as string;

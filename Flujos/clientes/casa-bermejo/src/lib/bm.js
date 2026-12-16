@@ -209,23 +209,6 @@ function bmNombreNegocio(cfg) {
 //   - `preciosVivos` (R59): los precios se leen del catálogo en CADA turno; esto es lo único que se afirma de ellos.
 // La derivación: la introducción del motivo + (aviso salió) «Ya avisé a recepción; también puedes escribirle directo con el botón» / (no salió) «No pude avisar a recepción; escríbele directo con el botón».
 // `salio`: true (hay un `wamid` real), false (no salió) o 'repetido' (ya se avisó hace menos de 30 minutos por el mismo motivo).
-// El comprobante de Argentina, tal como lo lee el modelo (B9): se suman `alias` y `operacion` a los seis campos de `cbLectura`, que NO se toca (la leen otros clientes y Bolivia manda esos seis). Mismo patrón: solo claves propias, texto corto, sin controles.
-// Sin `alias`, se usa `cuentaDestino` (el destino que figura en el comprobante); el servidor compara el alias EXACTO, así que un destino que no es el alias da `alias_distinto`, nunca un `ok` falso.
-function bmLecturaAlias(respGemini) {
-  const objeto = cbObjetoUnico(cbTextoDeGemini(respGemini)) || {};
-  const base = cbLectura(respGemini);
-  const alias = cbCampoLeido(objeto, 'alias', 60);
-  return {
-    legible: base.legible,
-    leido: {
-      monto: base.leido.monto,
-      alias: String(alias) !== '' ? alias : base.leido.cuentaDestino,
-      fecha: base.leido.fecha,
-      hora: base.leido.hora,
-      operacion: cbCampoLeido(objeto, 'operacion', 60),
-    },
-  };
-}
 function bmTextoDerivacion(motivo, salio) {
   if (motivo === 'alias_cerrado') return vdIntro('alias_cerrado');
   // Argentina: si el aviso no salió, recepción no sabe del pedido; el cliente no queda esperando una coordinación que no se activó.

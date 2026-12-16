@@ -22,6 +22,7 @@ export const RUTAS_PROPIAS_E3: string[] = [
  */
 export const RUTAS_RELATIVAS_E4: string[] = [
   '../src/modulos/pedidos/tienda-del-catalogo.js',
+  '../src/modulos/cobros/alias-ars.js',
 ];
 export const RUTAS_RELATIVAS_E3: string[] = [...RUTAS_RELATIVAS_E4, ...RUTAS_PROPIAS_E3];
 

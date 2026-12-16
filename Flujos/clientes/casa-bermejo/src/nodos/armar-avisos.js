@@ -19,7 +19,7 @@ const cancelarCobro = d.cancelarCobro === true;
 // La llamada al servidor de este turno (la hace «Avisar al servidor»): cerrar el cobro abierto (`cobro_cancelado`, Bolivia) o pedir el alias (`pedirAliasArs`, Argentina). `servidor` solo lo arma el CÓDIGO.
 const servidor = d.servidor && typeof d.servidor === 'object' && d.servidor.ruta === 'pedirAliasArs' && d.servidor.cuerpo && typeof d.servidor.cuerpo === 'object' ? d.servidor : null;
 const llamarServidor = cancelarCobro || servidor !== null;
-// `avisoSi`: el aviso de este turno solo sale si la respuesta del servidor transfiere (lo decide «¿Hay avisos?» con la misma regla que `bmAliasPedirResultado`).
+// `avisoSi`: el aviso de este turno solo sale si la respuesta del servidor transfiere (lo decide «¿Hay avisos?» con la misma regla que `aaResultadoPedir`).
 const avisoSi = d.avisoSi === 'pedir_fallo' ? 'pedir_fallo' : '';
 const sin = (extra) => [{ json: Object.assign({ sinAviso: true, plan: d.tipo || '', planeado: false, repetido: false, clave: clave, motivoFallo: '', alertaCatalogo: '', cancelarCobro: cancelarCobro, llamarServidor: llamarServidor, servidor: servidor, avisoSi: avisoSi }, extra || {}) }];
 let aviso = d.aviso && typeof d.aviso === 'object' ? d.aviso : null;
