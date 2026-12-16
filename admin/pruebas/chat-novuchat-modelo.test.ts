@@ -26,21 +26,27 @@ const armar = (modelo: string): J => {
   const proyecto = leerProyecto(CARPETA_NOVUCHAT, { ...CONFIG_BASE, variantes: [{ archivo: salidaDe('novuchat.json'), nombre: d['nombreFlujo'] }] }, {});
   return JSON.parse(armarTenant(proyecto, d, 'novuchat.json')) as J;
 };
-const GEMINI = armar('gemini-3.5-flash-lite');
-const CLAUDE = armar('claude-haiku-5-5');
+// El modelo es un parámetro: el del dato del tenant es el versionado; las dos variantes (Gemini y Claude) se arman en memoria con un id de cada familia.
+const MODELO_DEL_DATO = String((cargarDatos('novuchat.json') as J)['datos'].modelo);
+const MODELO_GEMINI = 'gemini-3.5-flash-lite';
+const MODELO_CLAUDE = MODELO_DEL_DATO.startsWith('claude-') ? MODELO_DEL_DATO : 'claude-haiku-5-5';
+const GEMINI = armar(MODELO_GEMINI);
+const CLAUDE = armar(MODELO_CLAUDE);
 const VERSIONADO = JSON.parse(readFileSync(join(RAIZ, 'Flujos/clientes/novuchat/chat-novuchat.novuchat.json'), 'utf8')) as J;
 
 describe('el armado del chat según el dato `modelo`', () => {
-  it('con gemini-* el flujo es el versionado, ni un byte distinto, y no trae nodos de Anthropic', () => {
-    expect(JSON.stringify(GEMINI)).toBe(JSON.stringify(VERSIONADO));
+  it('el flujo versionado es el que arma el dato `modelo` del tenant, ni un byte distinto', () => {
+    expect(JSON.stringify(armar(MODELO_DEL_DATO))).toBe(JSON.stringify(VERSIONADO));
+  });
+  it('con gemini-* el flujo no trae nodos ni URL de Anthropic', () => {
     expect(GEMINI['nodes'].some((n: J) => NODOS_DEL_MODELO_CLAUDE.includes(n['name']))).toBe(false);
     expect(JSON.stringify(GEMINI)).not.toContain('api.anthropic.com');
   });
-  it('con claude-* es el versionado con la cadena injertada (+4 nodos), y solo cambia el id del modelo inyectado en los datos', () => {
+  it('con claude-* es el de Gemini con la cadena injertada (+4 nodos), y solo cambia el id del modelo inyectado en los datos', () => {
     expect(CLAUDE['nodes'].length).toBe(GEMINI['nodes'].length + 4);
-    const esperado = injertarModeloClaude(clonar(VERSIONADO));
+    const esperado = injertarModeloClaude(clonar(GEMINI));
     // (los datos del tenant van inyectados en el código de varios nodos y llevan el id del modelo; el resto, igual, nodo por nodo y en el mismo orden)
-    const sinId = (x: unknown): string => JSON.stringify(x).split('claude-haiku-5-5').join('gemini-3.5-flash-lite');
+    const sinId = (x: unknown): string => JSON.stringify(x).split(MODELO_CLAUDE).join(MODELO_GEMINI);
     expect(sinId(CLAUDE['nodes'])).toBe(sinId(esperado['nodes']));
     expect(sinId(CLAUDE['settings'])).toBe(sinId(esperado['settings']));
     // (las conexiones, sin importar el orden de las claves)
@@ -48,8 +54,8 @@ describe('el armado del chat según el dato `modelo`', () => {
     expect(JSON.stringify(canon(CLAUDE['connections']))).toBe(JSON.stringify(canon(esperado['connections'])));
   });
   it('lo que arma pasa las guardias del constructor (también las del indicador de escritura y las del modelo)', () => {
-    expect(guardias('produccion', CLAUDE, datosClaude('claude-haiku-5-5'), 'chat-novuchat.novuchat.json')).toEqual([]);
-    expect(guardias('produccion', GEMINI, datosClaude('gemini-3.5-flash-lite'), 'chat-novuchat.novuchat.json')).toEqual([]);
+    expect(guardias('produccion', CLAUDE, datosClaude(MODELO_CLAUDE), 'chat-novuchat.novuchat.json')).toEqual([]);
+    expect(guardias('produccion', GEMINI, datosClaude(MODELO_GEMINI), 'chat-novuchat.novuchat.json')).toEqual([]);
     expect(hallazgosDelModelo(CLAUDE)).toEqual([]);
   });
   it('el dato `modelo`: uno de Claude pasa, uno de otra familia se rechaza con el nombre del campo', () => {
