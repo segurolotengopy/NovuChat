@@ -55,7 +55,7 @@ const simulado = previo.qrEsReal === undefined
   ? String(cfg.cobroRealActivo || '') !== 'si'
   : previo.qrEsReal !== true;
 const rotulo = simulado ? String(cfg.rotuloDemo || '').trim() : '';
-const respuestaAlCliente = (rotulo ? rotulo + '\n\n' : '') + 'El QR todavía no llegó a este chat.';
+const respuestaAlCliente = (rotulo ? rotulo + '\n\n' : '') + 'El QR de tu pedido lo coordina una persona del negocio: te paso con ella.';
 const total = String(previo.cobroTotal || '').trim();
 
 return [{ json: {

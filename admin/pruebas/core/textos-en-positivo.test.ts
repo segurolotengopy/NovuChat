@@ -233,7 +233,6 @@ export const EXCEPCIONES_POSITIVO: ExcepcionPositivo[] = [
   { archivo: "Flujos/src/modulos/crm/crm.js", fragmento: " no es un texto valido (1 a 60 caracteres, sin empezar por =", porque: ERR },
   { archivo: "Flujos/src/modulos/crm/crm.js", fragmento: " no es un motivo", porque: ERR },
   { archivo: "Flujos/src/modulos/crm/crm.js", fragmento: " no es un texto valido", porque: ERR },
-  { archivo: "Flujos/src/modulos/cobros/venta/qr-no-enviado.js", fragmento: "El QR todavía no llegó a este chat.", porque: "redacción exacta decidida por Andres (botón 16/12/2026, B3 lista C grupo 1, ítem 44): «todavía no llegó» nombra un estado transitorio, no una negativa; la barrera lo detecta por «no». Pendiente de confirmar con Andres si se prefiere otra redacción sin «no»" },
   { archivo: "Flujos/src/modulos/crm/crm.js", fragmento: "el mapa no es un objeto", porque: ERR },
   { archivo: "Flujos/src/modulos/crm/crm.js", fragmento: "prefijoId no es valido", porque: ERR },
   { archivo: "Flujos/src/modulos/crm/crm.js", fragmento: ": la letra no es valida", porque: ERR },
