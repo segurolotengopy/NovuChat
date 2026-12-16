@@ -11,7 +11,7 @@
 **Última actualización:** 2026-12-16 (consola; cierre de la rearquitectura, del 2026-12-08; el resto, del 2026-11-07), armada desde git, `docs/versiones-por-cliente.md`
 y la bitácora; `./scripts/estado-generado.sh` **no se corrió** (necesita nube, n8n
 y Firestore). Lo que no se pudo verificar dice «sin verificar». El detalle del día
-está en `bitacora/2026-11.md`.
+está en `bitacora/2026-12.md`.
 
 ## En producción
 
@@ -30,8 +30,8 @@ está en `bitacora/2026-11.md`.
   intento: el primero quedó a medias por la cuota de escrituras de Cloud Functions). Configuración
   muestra solo los campos que el asistente de cada comercio usa (los 8 comercios tienen anotado su
   tipo), guarda aunque falte el número de recepción, el menú va agrupado y las explicaciones van
-  detrás de un «?». **Falta** la prueba por WhatsApp de que un cambio de Configuración llega al
-  asistente (reclamo del 14/12, abierto). Detalle en `bitacora/2026-12.md`.
+  detrás de un «?». Probado por WhatsApp en CEAMI (16/12): la dirección y el horario
+  cambiados en la consola llegan al asistente. Detalle en `bitacora/2026-12.md`.
 - **miniCRM:** no cambia nada para los 12 comercios existentes (ninguno tiene
   `config/crm` ni `enlaces/minicrm`). La edición por Gmail sigue apagada sin
   `GOOGLE_OAUTH_CLIENT_ID`; encenderla toca el `.env`, la compuerta `diff` y su
