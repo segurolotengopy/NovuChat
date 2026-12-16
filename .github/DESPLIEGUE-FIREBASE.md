@@ -280,6 +280,19 @@ del proyecto de producción. Lo que hay:
        pase final descubre no coincide con la lista. Si el final vuelve a actualizar una que sí estaba, solo `::warning::`.
     6. **Topes**: el paso pasa de 20 a 30 minutos y el job de 44 a 54 (staging) y de 51 a 61 (producción). El peor caso completo (tres
        intentos en cada pase) no cabe: el tope del paso lo corta, el paso falla y el health check y el rollback siguen corriendo.
+    7. **Cuándo hay tandas.** Las Functions nombradas en `--only` nunca se omiten por hash (`targetedByOnly`, `planner.js`): cada
+       despliegue por tandas reescribe las 92 (~10 min más). Por eso `preparar` calcula `functions_cambio` con la misma base que
+       `admin_cambio` (la última corrida exitosa de main): es `true` si el diff toca `admin/functions/`, `admin/pnpm-lock.yaml`,
+       `admin/package.json`, `admin/scripts/lockfile-functions.sh`, `admin/firebase.json` o `.github/workflows/` (que escribe
+       `functions/.env`), y en todo camino sin diff fiable (tag, dispatch, sin base). Staging y producción la reciben como
+       `FUNCTIONS_CAMBIARON`; **solo el valor exacto `false`** hace un único pase completo, igual que antes (todo `SOLO`, misma compuerta
+       y reintentos, sin control previo), que omite por hash las Functions sin cambios (~45 s). Vacío o cualquier otro valor: tandas.
+       Una **etiqueta** siempre va por tandas. **Repetir un job** («Re-run failed jobs») también: el valor sale de `preparar`, y si fue
+       `true` las tandas reescriben las 92 de nuevo; es más lento, pero se recupera. Límite: un cambio en una variable de GitHub que
+       entra al `.env` (`SITIO_PUBLICO`) no aparece en el diff; ese pase único actualiza todas juntas por hash y la cuota vuelve a
+       jugar, como antes de las tandas (el bucle de reintentos y la compuerta siguen).
+    8. La espera entre tandas se mide desde el inicio del **último** intento de la tanda anterior: tras un reintento por cuota, la
+       tanda siguiente no sale pegada al intento que acaba de escribir.
     **Corrección sobre el borrado:** sin `--force`, una Function retirada del código NO queda olvidada en la nube: en modo no
     interactivo firebase-tools **aborta el despliegue entero** (`promptForFunctionDeletion`, `lib/deploy/functions/prompts.js`, 15.28.1)
     con «Aborting because deletion cannot proceed in non-interactive mode». Con tandas, ese aborto llegaría recién en el pase final, con

@@ -12,10 +12,13 @@
 #   0.     lo de SOLO que no es `functions` ni `hosting*` (reglas, índices, Storage);
 #   tandas hasta TAMANO_TANDA Functions cada una, balanceadas (92 con 40 = 3 tandas de 31 o menos):
 #          --only functions:admin:a,functions:admin:b,…; antes de cada una se espera max(0, 65 − segundos desde el inicio
-#          de la anterior);
+#          del ÚLTIMO intento de la anterior);
 #   final  `functions` y `hosting*` tal como vienen en SOLO: las Functions ya actualizadas salen «Skipped» y Hosting se
 #          publica al final, solo si todo lo anterior terminó. La compuerta aplica además R8 (cobertura de las tandas).
-# Si SOLO no trae el elemento `functions`, un solo pase con SOLO, igual que antes de las tandas.
+# Si SOLO no trae el elemento `functions`, o FUNCTIONS_CAMBIARON es exactamente «false» (preparar: el diff no toca el paquete
+# ni el .env de las Functions), un solo pase con SOLO, igual que antes de las tandas: sin --only por Function, firebase-tools
+# omite por hash las que no cambiaron (las nombradas en --only nunca se omiten: `targetedByOnly`, planner.js). Vacío o
+# cualquier otro valor: tandas, que reescriben las 92 (más lento, pero ante la duda se recupera).
 #
 # CADA PASE es el bucle de siempre: hasta 3 intentos, 70 s de espera (ESPERA_REINTENTO_CUOTA) solo si la compuerta declara
 # el fallo reintentable, y un registro acumulado PROPIO del pase. «unexpected state» sigue fatal en producción y con su
@@ -32,7 +35,7 @@
 #
 # ENTRADAS (entorno): PROYECTO, SOLO, MENSAJE (--message), TAMANO_TANDA (si SOLO trae functions), FORZAR («--force» o
 #   vacío), SITIO_CONSOLA, SITIO_CATALOGO, RUNNER_TEMP, GITHUB_OUTPUT. Se corre desde admin/ (lee functions/lib/index.js).
-#   ESPERA_REINTENTO_CUOTA y ESPERA_ENTRE_TANDAS (70 y 65) solo las cambian las pruebas.
+#   FUNCTIONS_CAMBIARON (salida functions_cambio de preparar). ESPERA_REINTENTO_CUOTA y ESPERA_ENTRE_TANDAS (70 y 65) solo las cambian las pruebas.
 # SALIDAS ($GITHUB_OUTPUT): firebase_corrio, completo, hosting_publicado, functions_pendientes y candidatas (la unión de
 #   todos los pases, escrita una sola vez). Si falla un pase anterior al final: completo=false y hosting_publicado=ninguno
 #   (Hosting no se tocó: el rollback no corre); si falla el final, lo que diga su compuerta.
@@ -56,6 +59,7 @@ SALIDA_PASE="$RUNNER_TEMP/compuerta-salida-pase"
 REGISTRO_TANDAS="$RUNNER_TEMP/firebase-deploy-tandas.log"
 candidatas=""
 resultado=0
+inicio_intento=0 # SECONDS al empezar el último intento de `firebase deploy` (la espera entre tandas se mide desde ahí)
 
 terminar() {
   candidatas="$(tr ',' '\n' <<< "$candidatas" | awk 'NF && !visto[$0]++' | paste -sd, -)"
@@ -74,6 +78,7 @@ pase() {
     if [[ "$tipo" == final ]]; then
       echo "hosting_publicado=desconocido" >> "$GITHUB_OUTPUT"
     fi
+    inicio_intento=$SECONDS
     set +e
     firebase deploy --only "$solo_pase" --project "$PROYECTO" --non-interactive ${FORZAR:+--force} \
       --message "$MENSAJE" 2>&1 | tee "$REGISTRO"
@@ -109,7 +114,7 @@ IFS=',' read -r -a ELEMENTOS <<< "${SOLO//[[:space:]]/}"
 con_functions=no
 for x in "${ELEMENTOS[@]}"; do [[ "$x" == functions ]] && con_functions=si; done
 
-if [[ "$con_functions" == no ]]; then
+if [[ "$con_functions" == no || "${FUNCTIONS_CAMBIARON:-}" == false ]]; then
   echo "firebase_corrio=true" >> "$GITHUB_OUTPUT"
   pase "$SOLO" final
   terminar "$resultado"
@@ -175,16 +180,14 @@ if (( ${#previo[@]} > 0 )); then
   (( resultado == 0 )) || terminar "$resultado"
 fi
 : > "$REGISTRO_TANDAS"
-inicio=""
 for i in "${!TANDAS[@]}"; do
-  if [[ -n "$inicio" ]]; then
-    espera=$(( ${ESPERA_ENTRE_TANDAS:-65} - (SECONDS - inicio) ))
+  if (( i > 0 )); then
+    espera=$(( ${ESPERA_ENTRE_TANDAS:-65} - (SECONDS - inicio_intento) ))
     if (( espera > 0 )); then
       echo "Se esperan $espera s para no pasar de 60 escrituras por minuto en la región."
       sleep "$espera"
     fi
   fi
-  inicio=$SECONDS
   echo "Tanda $((i + 1)) de ${#TANDAS[@]}."
   pase "${TANDAS[i]}" tanda
   (( resultado == 0 )) || terminar "$resultado"

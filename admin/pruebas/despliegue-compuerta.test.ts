@@ -1256,3 +1256,85 @@ describe('despliegue por tandas (16/12/2026)', () => {
     }
   });
 });
+
+describe('las tandas solo cuando cambia el paquete de las Functions (16/12/2026)', () => {
+  it('F1: FUNCTIONS_CAMBIARON=false hace UN pase completo sin leer la nube; vacío o true, tandas', () => {
+    const una = correrTandas({ ids: ['fnA', 'fnB'], extra: { FUNCTIONS_CAMBIARON: 'false' } });
+    expect(una.status, una.salida).toBe(0);
+    expect(una.onlys).toEqual([SOLO_COMPLETO]);
+    expect(una.llamadas.some((l) => l.startsWith('functions:list'))).toBe(false);
+    expect(una.salidas).toMatchObject({ firebase_corrio: 'true', completo: 'true', hosting_publicado: 'todos' });
+    for (const valor of ['', 'true', 'False', 'no']) {
+      const r = correrTandas({ ids: ['fnA', 'fnB'], extra: { FUNCTIONS_CAMBIARON: valor } });
+      expect(r.status, `${valor}: ${r.salida}`).toBe(0);
+      expect(r.onlys.filter((o) => o.startsWith('functions:admin:')), valor).toEqual(['functions:admin:fnA,functions:admin:fnB']);
+      expect(r.llamadas.some((l) => l.startsWith('functions:list')), valor).toBe(true);
+    }
+  });
+
+  it('F2: la espera entre tandas se mide desde el ÚLTIMO intento de la anterior, no desde el primero', () => {
+    const ids = Array.from({ length: 50 }, (_, i) => `fn${i}`);
+    // La primera tanda choca con la cuota y se repite tras 2 s: medida desde su primer intento, ya no habría espera.
+    const cuota = 'i  functions: updating Node.js 22 (2nd Gen) function admin:fn0(us-east1)...\n'
+      + '⚠  functions: Got "Quota Exceeded" error while trying to update projects/p/locations/us-east1/functions/fn0. Waiting to retry...\n';
+    const r = correrTandas({ ids, resp: { 'tanda-1.txt': cuota }, extra: { ESPERA_REINTENTO_CUOTA: '2', ESPERA_ENTRE_TANDAS: '2' } });
+    expect(r.status, r.salida).toBe(0);
+    expect(r.onlys.filter((o) => o.startsWith('functions:admin:')).length).toBe(3);
+    expect(r.salida).toMatch(/Se esperan [12] s/);
+  });
+
+  const ci = readFileSync(join(RAIZ, '.github/workflows/ci-node-firebase.yml'), 'utf8');
+  const pasoCambios = (() => {
+    const p = ci.slice(ci.indexOf('- name: Detectar cambios en el componente'), ci.indexOf('- name: Habilitar corepack'));
+    return p.slice(p.indexOf('run: |\n') + 'run: |\n'.length).split('\n').map((l) => l.replace(/^ {10}/, '')).join('\n');
+  })();
+  /** Corre el paso real «Detectar cambios» en un repositorio de mentira: base con admin/, cabeza que toca `ruta`. */
+  const detectar = (ruta: string, extra: Record<string, string>) => {
+    const repo = mkdtempSync(join(tmp, 'repo-'));
+    const git = (...a: string[]) => spawnSync('git', ['-c', 'user.name=prueba', '-c', 'user.email=prueba', '-c', 'commit.gpgsign=false', ...a],
+      { cwd: repo, encoding: 'utf8' }).stdout.trim();
+    git('init', '-q');
+    for (const f of ['admin/web/src/a.ts', 'admin/functions/src/b.ts', 'Flujos/c.json']) {
+      mkdirSync(dirname(join(repo, f)), { recursive: true });
+      writeFileSync(join(repo, f), '1\n');
+    }
+    git('add', '.'); git('commit', '-qm', 'base');
+    const base = git('rev-parse', 'HEAD');
+    mkdirSync(dirname(join(repo, ruta)), { recursive: true });
+    writeFileSync(join(repo, ruta), '2\n');
+    git('add', '.'); git('commit', '-qm', 'cambio');
+    const salida = archivo('');
+    const r = spawnSync('bash', ['-c', pasoCambios], {
+      cwd: repo, encoding: 'utf8',
+      env: entornoDelEmulador(undefined, {
+        RUTA: 'admin', EVENTO: 'pull_request', BASE_PR: base, GITHUB_SHA: git('rev-parse', 'HEAD'),
+        GITHUB_REF: 'refs/pull/1/merge', GITHUB_OUTPUT: salida, ...extra }),
+    });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    return leerSalidas(salida);
+  };
+
+  it('F3: functions_cambio es true en un tag, sin base y al tocar admin/functions; false si solo cambia admin/web', () => {
+    expect(detectar('admin/functions/src/b.ts', {})['functions_cambio']).toBe('true');
+    expect(detectar('admin/pnpm-lock.yaml', {})['functions_cambio']).toBe('true');
+    expect(detectar('.github/workflows/x.yml', {})['functions_cambio']).toBe('true');
+    const web = detectar('admin/web/src/a.ts', {});
+    expect(web['functions_cambio']).toBe('false');
+    expect(web['admin_cambio']).toBe('true');
+    expect(detectar('admin/web/src/a.ts', { GITHUB_REF: 'refs/tags/v1.0.0', EVENTO: 'push' })['functions_cambio']).toBe('true');
+    expect(detectar('admin/web/src/a.ts', { EVENTO: 'workflow_dispatch' })['functions_cambio']).toBe('true');
+    expect(detectar('admin/web/src/a.ts', { BASE_PR: '' })['functions_cambio']).toBe('true');
+  });
+
+  it('F4: preparar declara functions_cambio, y staging y producción la reciben con preparar en needs', () => {
+    expect(ci).toContain('functions_cambio: ${{ steps.cambios.outputs.functions_cambio }}');
+    for (const nombre of ['desplegar-staging', 'desplegar-produccion']) {
+      const i = ci.indexOf(`\n  ${nombre}:\n`);
+      const resto = ci.slice(i + 1);
+      const j = resto.slice(0, resto.slice(1).search(/\n {2}[a-z][a-z-]*:\n/) + 1);
+      expect(/\n {4}needs: \[([^\]]*)\]/.exec(j)?.[1]?.split(',').map((x) => x.trim()), nombre).toContain('preparar');
+      const m = j.indexOf('id: desplegar');
+      expect(j.slice(m, j.indexOf('      - name:', m)), nombre).toContain('FUNCTIONS_CAMBIARON: ${{ needs.preparar.outputs.functions_cambio }}');
+    }
+  });
+});

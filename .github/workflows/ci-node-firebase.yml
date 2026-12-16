@@ -149,6 +149,12 @@ jobs:
       # desplegar. Un PR que solo toca Flujos/ no despliega nada, pero sus
       # pruebas (los JSON, Flujos/src, la frontera) tienen que correr.
       pruebas_cambio: ${{ steps.cambios.outputs.pruebas_cambio }}
+      # true si este evento toca lo que entra al paquete o al .env de las Cloud
+      # Functions (o es un tag / dispatch / sin base fiable). Solo «false»
+      # apaga el despliegue por tandas en staging y producción: ahí basta un
+      # pase completo, que omite por hash las Functions sin cambios
+      # (scripts/desplegar-por-tandas.sh).
+      functions_cambio: ${{ steps.cambios.outputs.functions_cambio }}
       # nombre del script de pruebas de reglas de Firestore, vacio si no hay
       script_reglas: ${{ steps.pm.outputs.script_reglas }}
       # true si existe RUTA_COMPONENTE/package.json (el sitio admin/ ya aterrizo)
@@ -228,6 +234,10 @@ jobs:
           ESTA_CORRIDA: ${{ github.run_id }}
         run: |
           set -euo pipefail
+          # functions_cambio empieza en true: todo camino que sale antes del diff
+          # (tag, dispatch, sin base fiable) despliega las Functions por tandas.
+          # Solo el diff, abajo, la vuelve false (la ultima linea manda).
+          echo "functions_cambio=true" >> "$GITHUB_OUTPUT"
           # Un tag o un workflow_dispatch son ordenes explicitas de publicar:
           # no se filtran nunca, aunque el diff no toque el componente.
           if [[ "$EVENTO" == "workflow_dispatch" ]] || [[ "$GITHUB_REF" == refs/tags/v* ]]; then
@@ -333,6 +343,19 @@ jobs:
           else
             echo "pruebas_cambio=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Nada de lo que leen las pruebas cambio: se omite calidad."
+          fi
+          # Lo que cambia el paquete de las Cloud Functions o su .env: el codigo
+          # (functions/), las dependencias (el package-lock de functions/ sale de
+          # pnpm-lock.yaml con scripts/lockfile-functions.sh), firebase.json
+          # (predeploy, codebase, ignore) y el pipeline (escribe functions/.env).
+          # Si no cambio, staging y produccion despliegan en un solo pase, que
+          # omite por hash las 92 Functions; si cambio, por tandas (cuota).
+          if grep -qE "^(${RUTA}/functions/|${RUTA}/pnpm-lock\.yaml$|${RUTA}/package\.json$|${RUTA}/scripts/lockfile-functions\.sh$|${RUTA}/firebase\.json$|\.github/workflows/)" <<< "$archivos"; then
+            echo "functions_cambio=true" >> "$GITHUB_OUTPUT"
+            echo "Cambio el paquete de las Cloud Functions: se despliegan por tandas."
+          else
+            echo "functions_cambio=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Sin cambios en el paquete de las Cloud Functions: un solo pase de despliegue."
           fi
 
       - name: Habilitar corepack (pnpm/yarn)
@@ -1322,7 +1345,7 @@ jobs:
   # ---------------------------------------------------------------------------
   desplegar-staging:
     name: desplegar-staging
-    needs: [calidad, seguridad-estatica, construir-staging]
+    needs: [preparar, calidad, seguridad-estatica, construir-staging]
     if: >-
       github.event_name == 'push' && github.ref == 'refs/heads/main'
       && vars.GCP_PROJECT_ID_STAGING != ''
@@ -1597,6 +1620,8 @@ jobs:
           AVISO_SERVICIO_NO_FATAL: '1'
           # Functions por tanda de `firebase deploy --only functions:admin:…` (scripts/desplegar-por-tandas.sh).
           TAMANO_TANDA: '40'
+          # Solo «false» (preparar: el paquete de las Functions no cambio) hace un solo pase completo; vacio o true, tandas.
+          FUNCTIONS_CAMBIARON: ${{ needs.preparar.outputs.functions_cambio }}
         run: |
           set -euo pipefail
           # Los parámetros de las Functions (`defineString`) se leen de
@@ -1888,7 +1913,7 @@ jobs:
   # ---------------------------------------------------------------------------
   desplegar-produccion:
     name: desplegar-produccion
-    needs: [calidad, seguridad-estatica, construir]
+    needs: [preparar, calidad, seguridad-estatica, construir]
     if: >-
       (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         && !contains(github.ref_name, '-') && vars.MODO != 'B0')
@@ -2120,6 +2145,8 @@ jobs:
           BUCKET_STORAGE: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
           # Functions por tanda de `firebase deploy --only functions:admin:…` (scripts/desplegar-por-tandas.sh).
           TAMANO_TANDA: '40'
+          # Solo «false» (preparar: el paquete de las Functions no cambio) hace un solo pase completo; vacio o true, tandas.
+          FUNCTIONS_CAMBIARON: ${{ needs.preparar.outputs.functions_cambio }}
         run: |
           set -euo pipefail
           # Los parámetros de las Functions (`defineString`) se leen de
