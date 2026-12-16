@@ -95,7 +95,7 @@ describe('E3 · bmRedaccion es igual a la vieja (un caso aceptado y un rechazo p
     ['aceptado', 'Con gusto, la pieza uno cuesta Bs 120.', true],
     ['vacío', '', false],
     ['solo espacios', '   ', false],
-    ['dato prohibido (cuenta de pago)', 'Transfiere a la cuenta 1234567890 del banco.', false],
+    ['dato prohibido (cuenta de pago)', 'Transfiere a la cuenta 123456789 del banco.', false],
     ['afirma precios actualizados', 'Todos los precios están actualizados al día.', false],
     ['promete enlace', 'Te envío el enlace de pago ahora mismo.', false],
     ['porcentaje', 'Tiene 20% de descuento en la pieza uno.', false],

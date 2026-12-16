@@ -1,4 +1,4 @@
-// Complemento de `pedido-de-venta.js` (prefijo `ped`): el id del pedido con las opciones que pide Casa Bermejo. Va DESPUÉS de `pedido-de-venta.js`; no lo edita.
+// Complemento de `pedido-de-venta.js` (prefijo `ped`): el id del pedido con sello por teléfono (opcional). Va DESPUÉS de `pedido-de-venta.js`; no lo edita.
 // `selloDe` (texto): agrega un sello de 4 caracteres, derivado del teléfono, para que dos clientes que piden en el mismo milisegundo no obtengan el mismo id.
 // Sin opciones (o sin `selloDe`) es EXACTAMENTE `pedIdPedido`.
 function pedIdPedidoConOpciones(ahoraMs, n, prefijo, opciones) {
