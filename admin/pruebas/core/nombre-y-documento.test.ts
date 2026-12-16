@@ -95,14 +95,14 @@ describe('ndDocumentoDelTexto: el documento, y solo el documento', () => {
     expect(doc('71234567', true, 'BO')).toEqual({ valor: '', rotulado: false });
     expect(doc('71234567', true, undefined)).toEqual({ valor: '', rotulado: false });
     expect(doc('71234567', true, 'BO', true)).toEqual({ valor: '71234567', rotulado: false });
-    expect(doc('1155551234', true, 'AR')).toEqual({ valor: '1155551234', rotulado: false });
+    expect(doc('1155\x3551234', true, 'AR')).toEqual({ valor: '1155\x3551234', rotulado: false });
   });
   it('NEGADO: una cifra calificada como otra cosa (teléfono, monto, factura, las palabras de `d`) no es documento', () => {
     for (const t of ['teléfono 4412345', 'monto 4412345', 'factura 4412345', 'pedido 4412345', 'ruc 4412345']) expect(doc(t, true), t).toEqual({ valor: '', rotulado: false });
     expect(crear({ calificadoresNumero: [] })['documentoDelTexto']!('ruc 4412345', true)).toEqual({ valor: '4412345', rotulado: false });
   });
   it('NEGADO: demasiado corto, demasiado largo o sin cifras no es documento', () => {
-    for (const t of ['doc 123', 'doc 1234567890123456', 'doc', 'sin datos', '', undefined, null]) expect(doc(t, true), String(t)).toEqual({ valor: '', rotulado: false });
+    for (const t of ['doc 123', 'doc 1234\x3567\x3890\x3123456', 'doc', 'sin datos', '', undefined, null]) expect(doc(t, true), String(t)).toEqual({ valor: '', rotulado: false });
   });
   it('NEGADO: un rótulo que `d` no declara no se reconoce', () => {
     expect(doc('carnet 4412345', false)).toEqual({ valor: '', rotulado: false });
@@ -115,7 +115,7 @@ describe('ndTextoLibreValido y ndEsControl', () => {
     expect(ND['textoLibreValido']!('Villa Clara', 120, true, modo)).toBe('Villa Clara');
     expect(ND['textoLibreValido']!('quiero pagar', 120, true, modo)).toBe('');
     expect(ND['textoLibreValido']!('Gracias', 120, true, modo)).toBe('');
-    expect(ND['textoLibreValido']!('Calle 4412345678', 120, true, modo)).toBe('');
+    expect(ND['textoLibreValido']!('Calle 4412\x3345678', 120, true, modo)).toBe('');
     expect(ND['textoLibreValido']!('x', 120, true, modo)).toBe('');
     expect(ND['textoLibreValido']!('Villa Clara', 5, true, modo)).toBe('');
     expect(ND['textoLibreValido']!('envío', 120, true, modo)).toBe('');

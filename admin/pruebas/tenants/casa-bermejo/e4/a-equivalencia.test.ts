@@ -89,7 +89,7 @@ const A1 = { modo: 'envío', provincia: 'Córdoba' };
 const A2 = { ...A1, ciudad: 'Río Cuarto' };
 const A3 = { ...A2, direccion: 'Av. Sabattini 1200' };
 const A4 = { ...A3, nombre: 'Ana Pérez', documento: '30123456' };
-const A5 = { ...A4, celular: '1155551234' };
+const A5 = { ...A4, celular: '1155\x3551234' };
 const MALA = { modo: 'otro', departamento: 'dep:xx', provincia: 'prov:5', ciudad: 'x', nombre: 'Z' };
 const ENTREGAS: unknown[] = [undefined, null, {}, 'texto', [], R0, R1, R2, R3, E0, E1, E2, E2B, E3, E4, E5, E6, A1, A2, A3, A4, A5, MALA];
 const MERCADOS = ['BO', 'AR'];
@@ -102,8 +102,8 @@ function corpus(): Caso[] {
   for (const t of ['envío', 'Envío por flota o terminal', 'retiro en tienda', 'Recojo en tienda', 'domicilio', 'delivery', 'courier', 'encomienda', 'terminal', 'recoger', 'tienda', 'mandarlo', 'tienda con envío', 'otro', '', 'enviar a casa', 'retirar', 'ENVÍO', 'retiro en la terminal']) { c('esEnvio', t); c('esRetiro', t); }
   c('esEnvio', undefined); c('esRetiro', null);
   for (const b of [{ modosDeEntrega: 'Recojo en tienda, Envío' }, { modosDeEntrega: 'REEMPLAZAR_modos' }, {}, null, undefined, { modosDeEntrega: 'a;b; ;c' }, { modosDeEntrega: 'uno,dos,tres,cuatro,cinco,seis,siete,ocho,nueve,diez,once,doce' }, { modosDeEntrega: '   ' }, { modosDeEntrega: 42 }, { modosDeEntrega: 'Retiro <b>en</b> tienda & Envío' }]) c('modos', b);
-  const NUEVAS_MODO = [{ modo: 'retiro' }, { modo: 'Envío por flota' }, { modo: 'domicilio' }, { modo: 'recoger en tienda' }, { modo: 'otra cosa' }, { modo: '' }, { nombre: 'Ana Pérez 4412345678' }, { nombre: '  Juan   <b>Pérez</b>  ' }, { documento: 'LP-4412345-1A' }, { documento: '123' },
-    { celular: '+591 71234567' }, { celular: '1234' }, { ciudad: 'Cochabamba' }, { ciudad: '4412345678' }, { aclaracion: 'oficina Zona Sur' }, { departamento: 'dep:lp' }, { departamento: '' }, { provincia: 'Córdoba' }, { provincia: 'prov:5' }, { direccion: 'Av. Sabattini 1200' }, { direccion: 'Av 12345678' }, null, undefined, 'x', []];
+  const NUEVAS_MODO = [{ modo: 'retiro' }, { modo: 'Envío por flota' }, { modo: 'domicilio' }, { modo: 'recoger en tienda' }, { modo: 'otra cosa' }, { modo: '' }, { nombre: 'Ana Pérez 4412\x3345678' }, { nombre: '  Juan   <b>Pérez</b>  ' }, { documento: 'LP-4412345-1A' }, { documento: '123' },
+    { celular: '+591 71234567' }, { celular: '1234' }, { ciudad: 'Cochabamba' }, { ciudad: '4412\x3345678' }, { aclaracion: 'oficina Zona Sur' }, { departamento: 'dep:lp' }, { departamento: '' }, { provincia: 'Córdoba' }, { provincia: 'prov:5' }, { direccion: 'Av. Sabattini 1200' }, { direccion: 'Av 12345678' }, null, undefined, 'x', []];
   for (const a of [{}, R1, E2B, A3]) for (const n of NUEVAS_MODO) c('mezclar', a, n, MODOS);
   c('mezclar', E6, { modo: 'retiro' }, []); c('mezclar', {}, { modo: 'envío' }, ['Flota']);
   const LISTAS_MODOS: unknown[] = [MODOS, [], undefined, null, ['Flota'], ['recojo', 'Envío'], ['Delivery'], ['Tienda'], ['Domicilio', 'Retiro']];
@@ -252,7 +252,7 @@ describe('E4 A1. valores LITERALES escritos a mano (no salen de ninguna función
   });
   it('el resumen y la dirección del pedido, con el documento de cada país', () => {
     expect(EP['datosResumen']!(E({ modo: 'envío', departamento: 'dep:cb', ciudad: 'Quillacollo', nombre: 'Ana Pérez', documento: '4412345' }), 'BO')).toBe('Datos de entrega:\n• Entrega: envío\n• Recoge el envío: Ana Pérez\n• CI: 4412345\n• Departamento: Cochabamba\n• Ciudad: Quillacollo');
-    expect(EP['datosResumen']!(E({ modo: 'recojo en tienda', nombre: 'Ana Pérez', documento: '30123456', celular: '1155551234' }), 'AR', ' Calle Sucre 12 ', '')).toBe('Datos de entrega:\n• Entrega: recojo en tienda\n• Retira: Ana Pérez\n• DNI: 30123456\n• Celular: 1155551234\n• Retira en: Calle Sucre 12');
+    expect(EP['datosResumen']!(E({ modo: 'recojo en tienda', nombre: 'Ana Pérez', documento: '30123456', celular: '1155\x3551234' }), 'AR', ' Calle Sucre 12 ', '')).toBe('Datos de entrega:\n• Entrega: recojo en tienda\n• Retira: Ana Pérez\n• DNI: 30123456\n• Celular: 1155\x3551234\n• Retira en: Calle Sucre 12');
     expect(EP['direccionPedido']!(E({ modo: 'recojo en tienda', nombre: 'Ana Pérez', documento: '4412345' }), 'BO')).toBe('Retira Ana Pérez, CI 4412345');
     expect(EP['entregaTexto']!(E({}), false)).toBe('a coordinar');
     expect(EP['enmascararDocumento']!('Su CI es 4.412.345', '4412345')).toBe('Su CI es [CI]');

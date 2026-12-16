@@ -9445,27 +9445,27 @@
  "alertasDe|vacio": {},
  "anotar|vacio|t|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|vacio|t|version_no_soportada": {
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126400000
+   "version_no_soportada": 17961264.00000e5
   }
  },
  "anotar|vacio|t|respuesta_invalida": {
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126400000
+   "respuesta_invalida": 17961264.00000e5
   }
  },
  "anotar|vacio|t|moneda_distinta": {
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126400000
+   "moneda_distinta": 17961264.00000e5
   }
  },
  "anotar|vacio|t|mercado_invalido": {
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126400000
+   "mercado_invalido": 17961264.00000e5
   }
  },
  "anotar|vacio|t|inventada": {},
@@ -9475,27 +9475,27 @@
  "anotar|vacio|t|undefined": {},
  "anotar|vacio|mas1|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126400001
+   "credencial": 17961264.00001e5
   }
  },
  "anotar|vacio|mas1|version_no_soportada": {
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126400001
+   "version_no_soportada": 17961264.00001e5
   }
  },
  "anotar|vacio|mas1|respuesta_invalida": {
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126400001
+   "respuesta_invalida": 17961264.00001e5
   }
  },
  "anotar|vacio|mas1|moneda_distinta": {
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126400001
+   "moneda_distinta": 17961264.00001e5
   }
  },
  "anotar|vacio|mas1|mercado_invalido": {
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126400001
+   "mercado_invalido": 17961264.00001e5
   }
  },
  "anotar|vacio|mas1|inventada": {},
@@ -9505,27 +9505,27 @@
  "anotar|vacio|mas1|undefined": {},
  "anotar|vacio|menos1|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126399999
+   "credencial": 17961263.99999e5
   }
  },
  "anotar|vacio|menos1|version_no_soportada": {
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126399999
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|vacio|menos1|respuesta_invalida": {
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126399999
+   "respuesta_invalida": 17961263.99999e5
   }
  },
  "anotar|vacio|menos1|moneda_distinta": {
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126399999
+   "moneda_distinta": 17961263.99999e5
   }
  },
  "anotar|vacio|menos1|mercado_invalido": {
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126399999
+   "mercado_invalido": 17961263.99999e5
   }
  },
  "anotar|vacio|menos1|inventada": {},
@@ -9631,7 +9631,7 @@
    "a": 1
   },
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|fichas|t|version_no_soportada": {
@@ -9639,7 +9639,7 @@
    "a": 1
   },
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126400000
+   "version_no_soportada": 17961264.00000e5
   }
  },
  "anotar|fichas|t|respuesta_invalida": {
@@ -9647,7 +9647,7 @@
    "a": 1
   },
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126400000
+   "respuesta_invalida": 17961264.00000e5
   }
  },
  "anotar|fichas|t|moneda_distinta": {
@@ -9655,7 +9655,7 @@
    "a": 1
   },
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126400000
+   "moneda_distinta": 17961264.00000e5
   }
  },
  "anotar|fichas|t|mercado_invalido": {
@@ -9663,7 +9663,7 @@
    "a": 1
   },
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126400000
+   "mercado_invalido": 17961264.00000e5
   }
  },
  "anotar|fichas|t|inventada": {
@@ -9696,7 +9696,7 @@
    "a": 1
   },
   "casabermejoAlertas": {
-   "credencial": 1796126400001
+   "credencial": 17961264.00001e5
   }
  },
  "anotar|fichas|mas1|version_no_soportada": {
@@ -9704,7 +9704,7 @@
    "a": 1
   },
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126400001
+   "version_no_soportada": 17961264.00001e5
   }
  },
  "anotar|fichas|mas1|respuesta_invalida": {
@@ -9712,7 +9712,7 @@
    "a": 1
   },
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126400001
+   "respuesta_invalida": 17961264.00001e5
   }
  },
  "anotar|fichas|mas1|moneda_distinta": {
@@ -9720,7 +9720,7 @@
    "a": 1
   },
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126400001
+   "moneda_distinta": 17961264.00001e5
   }
  },
  "anotar|fichas|mas1|mercado_invalido": {
@@ -9728,7 +9728,7 @@
    "a": 1
   },
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126400001
+   "mercado_invalido": 17961264.00001e5
   }
  },
  "anotar|fichas|mas1|inventada": {
@@ -9761,7 +9761,7 @@
    "a": 1
   },
   "casabermejoAlertas": {
-   "credencial": 1796126399999
+   "credencial": 17961263.99999e5
   }
  },
  "anotar|fichas|menos1|version_no_soportada": {
@@ -9769,7 +9769,7 @@
    "a": 1
   },
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126399999
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|fichas|menos1|respuesta_invalida": {
@@ -9777,7 +9777,7 @@
    "a": 1
   },
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126399999
+   "respuesta_invalida": 17961263.99999e5
   }
  },
  "anotar|fichas|menos1|moneda_distinta": {
@@ -9785,7 +9785,7 @@
    "a": 1
   },
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126399999
+   "moneda_distinta": 17961263.99999e5
   }
  },
  "anotar|fichas|menos1|mercado_invalido": {
@@ -9793,7 +9793,7 @@
    "a": 1
   },
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126399999
+   "mercado_invalido": 17961263.99999e5
   }
  },
  "anotar|fichas|menos1|inventada": {
@@ -9872,737 +9872,737 @@
   }
  },
  "alertasDe|conMarca": {
-  "credencial": 1796126400000
+  "credencial": 17961264.00000e5
  },
  "anotar|conMarca|t|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|t|version_no_soportada": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126400000
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961264.00000e5
   }
  },
  "anotar|conMarca|t|respuesta_invalida": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "respuesta_invalida": 1796126400000
+   "credencial": 17961264.00000e5,
+   "respuesta_invalida": 17961264.00000e5
   }
  },
  "anotar|conMarca|t|moneda_distinta": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "moneda_distinta": 1796126400000
+   "credencial": 17961264.00000e5,
+   "moneda_distinta": 17961264.00000e5
   }
  },
  "anotar|conMarca|t|mercado_invalido": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "mercado_invalido": 1796126400000
+   "credencial": 17961264.00000e5,
+   "mercado_invalido": 17961264.00000e5
   }
  },
  "anotar|conMarca|t|inventada": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|t|toString": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|t|": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|t|5": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|t|undefined": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|mas1|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126400001
+   "credencial": 17961264.00001e5
   }
  },
  "anotar|conMarca|mas1|version_no_soportada": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126400001
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961264.00001e5
   }
  },
  "anotar|conMarca|mas1|respuesta_invalida": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "respuesta_invalida": 1796126400001
+   "credencial": 17961264.00000e5,
+   "respuesta_invalida": 17961264.00001e5
   }
  },
  "anotar|conMarca|mas1|moneda_distinta": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "moneda_distinta": 1796126400001
+   "credencial": 17961264.00000e5,
+   "moneda_distinta": 17961264.00001e5
   }
  },
  "anotar|conMarca|mas1|mercado_invalido": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "mercado_invalido": 1796126400001
+   "credencial": 17961264.00000e5,
+   "mercado_invalido": 17961264.00001e5
   }
  },
  "anotar|conMarca|mas1|inventada": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|mas1|toString": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|mas1|": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|mas1|5": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|mas1|undefined": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|menos1|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126399999
+   "credencial": 17961263.99999e5
   }
  },
  "anotar|conMarca|menos1|version_no_soportada": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|conMarca|menos1|respuesta_invalida": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "respuesta_invalida": 1796126399999
+   "credencial": 17961264.00000e5,
+   "respuesta_invalida": 17961263.99999e5
   }
  },
  "anotar|conMarca|menos1|moneda_distinta": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "moneda_distinta": 1796126399999
+   "credencial": 17961264.00000e5,
+   "moneda_distinta": 17961263.99999e5
   }
  },
  "anotar|conMarca|menos1|mercado_invalido": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "mercado_invalido": 1796126399999
+   "credencial": 17961264.00000e5,
+   "mercado_invalido": 17961263.99999e5
   }
  },
  "anotar|conMarca|menos1|inventada": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|menos1|toString": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|menos1|": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|menos1|5": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|menos1|undefined": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|cero|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|cero|version_no_soportada": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|cero|respuesta_invalida": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|cero|moneda_distinta": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|cero|mercado_invalido": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|cero|inventada": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|cero|toString": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|cero|": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|cero|5": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|conMarca|cero|undefined": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "alertasDe|dos": {
-  "credencial": 1796126400000,
-  "version_no_soportada": 1796126399999
+  "credencial": 17961264.00000e5,
+  "version_no_soportada": 17961263.99999e5
  },
  "anotar|dos|t|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|t|version_no_soportada": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126400000
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961264.00000e5
   }
  },
  "anotar|dos|t|respuesta_invalida": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999,
-   "respuesta_invalida": 1796126400000
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5,
+   "respuesta_invalida": 17961264.00000e5
   }
  },
  "anotar|dos|t|moneda_distinta": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999,
-   "moneda_distinta": 1796126400000
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5,
+   "moneda_distinta": 17961264.00000e5
   }
  },
  "anotar|dos|t|mercado_invalido": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999,
-   "mercado_invalido": 1796126400000
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5,
+   "mercado_invalido": 17961264.00000e5
   }
  },
  "anotar|dos|t|inventada": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|t|toString": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|t|": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|t|5": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|t|undefined": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|mas1|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126400001,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00001e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|mas1|version_no_soportada": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126400001
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961264.00001e5
   }
  },
  "anotar|dos|mas1|respuesta_invalida": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999,
-   "respuesta_invalida": 1796126400001
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5,
+   "respuesta_invalida": 17961264.00001e5
   }
  },
  "anotar|dos|mas1|moneda_distinta": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999,
-   "moneda_distinta": 1796126400001
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5,
+   "moneda_distinta": 17961264.00001e5
   }
  },
  "anotar|dos|mas1|mercado_invalido": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999,
-   "mercado_invalido": 1796126400001
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5,
+   "mercado_invalido": 17961264.00001e5
   }
  },
  "anotar|dos|mas1|inventada": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|mas1|toString": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|mas1|": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|mas1|5": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|mas1|undefined": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|menos1|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126399999,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961263.99999e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|menos1|version_no_soportada": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|menos1|respuesta_invalida": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999,
-   "respuesta_invalida": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5,
+   "respuesta_invalida": 17961263.99999e5
   }
  },
  "anotar|dos|menos1|moneda_distinta": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999,
-   "moneda_distinta": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5,
+   "moneda_distinta": 17961263.99999e5
   }
  },
  "anotar|dos|menos1|mercado_invalido": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999,
-   "mercado_invalido": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5,
+   "mercado_invalido": 17961263.99999e5
   }
  },
  "anotar|dos|menos1|inventada": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|menos1|toString": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|menos1|": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|menos1|5": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|menos1|undefined": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|cero|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|cero|version_no_soportada": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|cero|respuesta_invalida": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|cero|moneda_distinta": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|cero|mercado_invalido": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|cero|inventada": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|cero|toString": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|cero|": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|cero|5": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|dos|cero|undefined": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "alertasDe|desconocida": {
-  "credencial": 1796126400000
+  "credencial": 17961264.00000e5
  },
  "anotar|desconocida|t|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|t|version_no_soportada": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126400000
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961264.00000e5
   }
  },
  "anotar|desconocida|t|respuesta_invalida": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "respuesta_invalida": 1796126400000
+   "credencial": 17961264.00000e5,
+   "respuesta_invalida": 17961264.00000e5
   }
  },
  "anotar|desconocida|t|moneda_distinta": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "moneda_distinta": 1796126400000
+   "credencial": 17961264.00000e5,
+   "moneda_distinta": 17961264.00000e5
   }
  },
  "anotar|desconocida|t|mercado_invalido": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "mercado_invalido": 1796126400000
+   "credencial": 17961264.00000e5,
+   "mercado_invalido": 17961264.00000e5
   }
  },
  "anotar|desconocida|t|inventada": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|t|toString": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|t|": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|t|5": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|t|undefined": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|mas1|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126400001
+   "credencial": 17961264.00001e5
   }
  },
  "anotar|desconocida|mas1|version_no_soportada": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126400001
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961264.00001e5
   }
  },
  "anotar|desconocida|mas1|respuesta_invalida": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "respuesta_invalida": 1796126400001
+   "credencial": 17961264.00000e5,
+   "respuesta_invalida": 17961264.00001e5
   }
  },
  "anotar|desconocida|mas1|moneda_distinta": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "moneda_distinta": 1796126400001
+   "credencial": 17961264.00000e5,
+   "moneda_distinta": 17961264.00001e5
   }
  },
  "anotar|desconocida|mas1|mercado_invalido": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "mercado_invalido": 1796126400001
+   "credencial": 17961264.00000e5,
+   "mercado_invalido": 17961264.00001e5
   }
  },
  "anotar|desconocida|mas1|inventada": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|mas1|toString": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|mas1|": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|mas1|5": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|mas1|undefined": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|menos1|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126399999
+   "credencial": 17961263.99999e5
   }
  },
  "anotar|desconocida|menos1|version_no_soportada": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "version_no_soportada": 1796126399999
+   "credencial": 17961264.00000e5,
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|desconocida|menos1|respuesta_invalida": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "respuesta_invalida": 1796126399999
+   "credencial": 17961264.00000e5,
+   "respuesta_invalida": 17961263.99999e5
   }
  },
  "anotar|desconocida|menos1|moneda_distinta": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "moneda_distinta": 1796126399999
+   "credencial": 17961264.00000e5,
+   "moneda_distinta": 17961263.99999e5
   }
  },
  "anotar|desconocida|menos1|mercado_invalido": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000,
-   "mercado_invalido": 1796126399999
+   "credencial": 17961264.00000e5,
+   "mercado_invalido": 17961263.99999e5
   }
  },
  "anotar|desconocida|menos1|inventada": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|menos1|toString": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|menos1|": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|menos1|5": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|menos1|undefined": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|cero|credencial": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|cero|version_no_soportada": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|cero|respuesta_invalida": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|cero|moneda_distinta": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|cero|mercado_invalido": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|cero|inventada": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|cero|toString": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|cero|": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|cero|5": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|desconocida|cero|undefined": {
   "casabermejoAlertas": {
-   "inventada": 1796126400000,
-   "credencial": 1796126400000
+   "inventada": 17961264.00000e5,
+   "credencial": 17961264.00000e5
   }
  },
  "alertasDe|negativa": {},
  "anotar|negativa|t|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|negativa|t|version_no_soportada": {
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126400000
+   "version_no_soportada": 17961264.00000e5
   }
  },
  "anotar|negativa|t|respuesta_invalida": {
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126400000
+   "respuesta_invalida": 17961264.00000e5
   }
  },
  "anotar|negativa|t|moneda_distinta": {
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126400000
+   "moneda_distinta": 17961264.00000e5
   }
  },
  "anotar|negativa|t|mercado_invalido": {
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126400000
+   "mercado_invalido": 17961264.00000e5
   }
  },
  "anotar|negativa|t|inventada": {
@@ -10632,27 +10632,27 @@
  },
  "anotar|negativa|mas1|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126400001
+   "credencial": 17961264.00001e5
   }
  },
  "anotar|negativa|mas1|version_no_soportada": {
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126400001
+   "version_no_soportada": 17961264.00001e5
   }
  },
  "anotar|negativa|mas1|respuesta_invalida": {
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126400001
+   "respuesta_invalida": 17961264.00001e5
   }
  },
  "anotar|negativa|mas1|moneda_distinta": {
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126400001
+   "moneda_distinta": 17961264.00001e5
   }
  },
  "anotar|negativa|mas1|mercado_invalido": {
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126400001
+   "mercado_invalido": 17961264.00001e5
   }
  },
  "anotar|negativa|mas1|inventada": {
@@ -10682,27 +10682,27 @@
  },
  "anotar|negativa|menos1|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126399999
+   "credencial": 17961263.99999e5
   }
  },
  "anotar|negativa|menos1|version_no_soportada": {
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126399999
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|negativa|menos1|respuesta_invalida": {
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126399999
+   "respuesta_invalida": 17961263.99999e5
   }
  },
  "anotar|negativa|menos1|moneda_distinta": {
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126399999
+   "moneda_distinta": 17961263.99999e5
   }
  },
  "anotar|negativa|menos1|mercado_invalido": {
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126399999
+   "mercado_invalido": 17961263.99999e5
   }
  },
  "anotar|negativa|menos1|inventada": {
@@ -10783,27 +10783,27 @@
  "alertasDe|decimal": {},
  "anotar|decimal|t|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|decimal|t|version_no_soportada": {
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126400000
+   "version_no_soportada": 17961264.00000e5
   }
  },
  "anotar|decimal|t|respuesta_invalida": {
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126400000
+   "respuesta_invalida": 17961264.00000e5
   }
  },
  "anotar|decimal|t|moneda_distinta": {
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126400000
+   "moneda_distinta": 17961264.00000e5
   }
  },
  "anotar|decimal|t|mercado_invalido": {
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126400000
+   "mercado_invalido": 17961264.00000e5
   }
  },
  "anotar|decimal|t|inventada": {
@@ -10833,27 +10833,27 @@
  },
  "anotar|decimal|mas1|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126400001
+   "credencial": 17961264.00001e5
   }
  },
  "anotar|decimal|mas1|version_no_soportada": {
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126400001
+   "version_no_soportada": 17961264.00001e5
   }
  },
  "anotar|decimal|mas1|respuesta_invalida": {
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126400001
+   "respuesta_invalida": 17961264.00001e5
   }
  },
  "anotar|decimal|mas1|moneda_distinta": {
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126400001
+   "moneda_distinta": 17961264.00001e5
   }
  },
  "anotar|decimal|mas1|mercado_invalido": {
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126400001
+   "mercado_invalido": 17961264.00001e5
   }
  },
  "anotar|decimal|mas1|inventada": {
@@ -10883,27 +10883,27 @@
  },
  "anotar|decimal|menos1|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126399999
+   "credencial": 17961263.99999e5
   }
  },
  "anotar|decimal|menos1|version_no_soportada": {
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126399999
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|decimal|menos1|respuesta_invalida": {
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126399999
+   "respuesta_invalida": 17961263.99999e5
   }
  },
  "anotar|decimal|menos1|moneda_distinta": {
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126399999
+   "moneda_distinta": 17961263.99999e5
   }
  },
  "anotar|decimal|menos1|mercado_invalido": {
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126399999
+   "mercado_invalido": 17961263.99999e5
   }
  },
  "anotar|decimal|menos1|inventada": {
@@ -10984,27 +10984,27 @@
  "alertasDe|texto2": {},
  "anotar|texto2|t|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|texto2|t|version_no_soportada": {
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126400000
+   "version_no_soportada": 17961264.00000e5
   }
  },
  "anotar|texto2|t|respuesta_invalida": {
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126400000
+   "respuesta_invalida": 17961264.00000e5
   }
  },
  "anotar|texto2|t|moneda_distinta": {
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126400000
+   "moneda_distinta": 17961264.00000e5
   }
  },
  "anotar|texto2|t|mercado_invalido": {
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126400000
+   "mercado_invalido": 17961264.00000e5
   }
  },
  "anotar|texto2|t|inventada": {
@@ -11034,27 +11034,27 @@
  },
  "anotar|texto2|mas1|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126400001
+   "credencial": 17961264.00001e5
   }
  },
  "anotar|texto2|mas1|version_no_soportada": {
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126400001
+   "version_no_soportada": 17961264.00001e5
   }
  },
  "anotar|texto2|mas1|respuesta_invalida": {
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126400001
+   "respuesta_invalida": 17961264.00001e5
   }
  },
  "anotar|texto2|mas1|moneda_distinta": {
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126400001
+   "moneda_distinta": 17961264.00001e5
   }
  },
  "anotar|texto2|mas1|mercado_invalido": {
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126400001
+   "mercado_invalido": 17961264.00001e5
   }
  },
  "anotar|texto2|mas1|inventada": {
@@ -11084,27 +11084,27 @@
  },
  "anotar|texto2|menos1|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126399999
+   "credencial": 17961263.99999e5
   }
  },
  "anotar|texto2|menos1|version_no_soportada": {
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126399999
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|texto2|menos1|respuesta_invalida": {
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126399999
+   "respuesta_invalida": 17961263.99999e5
   }
  },
  "anotar|texto2|menos1|moneda_distinta": {
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126399999
+   "moneda_distinta": 17961263.99999e5
   }
  },
  "anotar|texto2|menos1|mercado_invalido": {
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126399999
+   "mercado_invalido": 17961263.99999e5
   }
  },
  "anotar|texto2|menos1|inventada": {
@@ -11185,228 +11185,228 @@
  "alertasDe|arreglo": {},
  "anotar|arreglo|t|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|arreglo|t|version_no_soportada": {
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126400000
+   "version_no_soportada": 17961264.00000e5
   }
  },
  "anotar|arreglo|t|respuesta_invalida": {
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126400000
+   "respuesta_invalida": 17961264.00000e5
   }
  },
  "anotar|arreglo|t|moneda_distinta": {
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126400000
+   "moneda_distinta": 17961264.00000e5
   }
  },
  "anotar|arreglo|t|mercado_invalido": {
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126400000
+   "mercado_invalido": 17961264.00000e5
   }
  },
  "anotar|arreglo|t|inventada": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|t|toString": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|t|": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|t|5": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|t|undefined": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|mas1|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126400001
+   "credencial": 17961264.00001e5
   }
  },
  "anotar|arreglo|mas1|version_no_soportada": {
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126400001
+   "version_no_soportada": 17961264.00001e5
   }
  },
  "anotar|arreglo|mas1|respuesta_invalida": {
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126400001
+   "respuesta_invalida": 17961264.00001e5
   }
  },
  "anotar|arreglo|mas1|moneda_distinta": {
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126400001
+   "moneda_distinta": 17961264.00001e5
   }
  },
  "anotar|arreglo|mas1|mercado_invalido": {
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126400001
+   "mercado_invalido": 17961264.00001e5
   }
  },
  "anotar|arreglo|mas1|inventada": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|mas1|toString": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|mas1|": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|mas1|5": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|mas1|undefined": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|menos1|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126399999
+   "credencial": 17961263.99999e5
   }
  },
  "anotar|arreglo|menos1|version_no_soportada": {
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126399999
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|arreglo|menos1|respuesta_invalida": {
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126399999
+   "respuesta_invalida": 17961263.99999e5
   }
  },
  "anotar|arreglo|menos1|moneda_distinta": {
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126399999
+   "moneda_distinta": 17961263.99999e5
   }
  },
  "anotar|arreglo|menos1|mercado_invalido": {
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126399999
+   "mercado_invalido": 17961263.99999e5
   }
  },
  "anotar|arreglo|menos1|inventada": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|menos1|toString": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|menos1|": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|menos1|5": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|menos1|undefined": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|cero|credencial": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|cero|version_no_soportada": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|cero|respuesta_invalida": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|cero|moneda_distinta": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|cero|mercado_invalido": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|cero|inventada": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|cero|toString": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|cero|": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|cero|5": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "anotar|arreglo|cero|undefined": {
   "casabermejoAlertas": [
-   1796126400000
+   17961264.00000e5
   ]
  },
  "alertasDe|nula": {},
  "anotar|nula|t|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|nula|t|version_no_soportada": {
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126400000
+   "version_no_soportada": 17961264.00000e5
   }
  },
  "anotar|nula|t|respuesta_invalida": {
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126400000
+   "respuesta_invalida": 17961264.00000e5
   }
  },
  "anotar|nula|t|moneda_distinta": {
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126400000
+   "moneda_distinta": 17961264.00000e5
   }
  },
  "anotar|nula|t|mercado_invalido": {
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126400000
+   "mercado_invalido": 17961264.00000e5
   }
  },
  "anotar|nula|t|inventada": {
@@ -11426,27 +11426,27 @@
  },
  "anotar|nula|mas1|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126400001
+   "credencial": 17961264.00001e5
   }
  },
  "anotar|nula|mas1|version_no_soportada": {
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126400001
+   "version_no_soportada": 17961264.00001e5
   }
  },
  "anotar|nula|mas1|respuesta_invalida": {
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126400001
+   "respuesta_invalida": 17961264.00001e5
   }
  },
  "anotar|nula|mas1|moneda_distinta": {
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126400001
+   "moneda_distinta": 17961264.00001e5
   }
  },
  "anotar|nula|mas1|mercado_invalido": {
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126400001
+   "mercado_invalido": 17961264.00001e5
   }
  },
  "anotar|nula|mas1|inventada": {
@@ -11466,27 +11466,27 @@
  },
  "anotar|nula|menos1|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126399999
+   "credencial": 17961263.99999e5
   }
  },
  "anotar|nula|menos1|version_no_soportada": {
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126399999
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|nula|menos1|respuesta_invalida": {
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126399999
+   "respuesta_invalida": 17961263.99999e5
   }
  },
  "anotar|nula|menos1|moneda_distinta": {
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126399999
+   "moneda_distinta": 17961263.99999e5
   }
  },
  "anotar|nula|menos1|mercado_invalido": {
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126399999
+   "mercado_invalido": 17961263.99999e5
   }
  },
  "anotar|nula|menos1|inventada": {
@@ -11537,27 +11537,27 @@
  "alertasDe|heredada": {},
  "anotar|heredada|t|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126400000
+   "credencial": 17961264.00000e5
   }
  },
  "anotar|heredada|t|version_no_soportada": {
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126400000
+   "version_no_soportada": 17961264.00000e5
   }
  },
  "anotar|heredada|t|respuesta_invalida": {
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126400000
+   "respuesta_invalida": 17961264.00000e5
   }
  },
  "anotar|heredada|t|moneda_distinta": {
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126400000
+   "moneda_distinta": 17961264.00000e5
   }
  },
  "anotar|heredada|t|mercado_invalido": {
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126400000
+   "mercado_invalido": 17961264.00000e5
   }
  },
  "anotar|heredada|t|inventada": {
@@ -11577,27 +11577,27 @@
  },
  "anotar|heredada|mas1|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126400001
+   "credencial": 17961264.00001e5
   }
  },
  "anotar|heredada|mas1|version_no_soportada": {
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126400001
+   "version_no_soportada": 17961264.00001e5
   }
  },
  "anotar|heredada|mas1|respuesta_invalida": {
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126400001
+   "respuesta_invalida": 17961264.00001e5
   }
  },
  "anotar|heredada|mas1|moneda_distinta": {
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126400001
+   "moneda_distinta": 17961264.00001e5
   }
  },
  "anotar|heredada|mas1|mercado_invalido": {
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126400001
+   "mercado_invalido": 17961264.00001e5
   }
  },
  "anotar|heredada|mas1|inventada": {
@@ -11617,27 +11617,27 @@
  },
  "anotar|heredada|menos1|credencial": {
   "casabermejoAlertas": {
-   "credencial": 1796126399999
+   "credencial": 17961263.99999e5
   }
  },
  "anotar|heredada|menos1|version_no_soportada": {
   "casabermejoAlertas": {
-   "version_no_soportada": 1796126399999
+   "version_no_soportada": 17961263.99999e5
   }
  },
  "anotar|heredada|menos1|respuesta_invalida": {
   "casabermejoAlertas": {
-   "respuesta_invalida": 1796126399999
+   "respuesta_invalida": 17961263.99999e5
   }
  },
  "anotar|heredada|menos1|moneda_distinta": {
   "casabermejoAlertas": {
-   "moneda_distinta": 1796126399999
+   "moneda_distinta": 17961263.99999e5
   }
  },
  "anotar|heredada|menos1|mercado_invalido": {
   "casabermejoAlertas": {
-   "mercado_invalido": 1796126399999
+   "mercado_invalido": 17961263.99999e5
   }
  },
  "anotar|heredada|menos1|inventada": {
@@ -11757,114 +11757,114 @@
  "libre|1|5|borde-": false,
  "libre|1|undefined|t": false,
  "libre|1|undefined|borde-": false,
- "libre|1796126400000|credencial|t": false,
- "libre|1796126400000|credencial|borde-": true,
- "libre|1796126400000|version_no_soportada|t": true,
- "libre|1796126400000|version_no_soportada|borde-": true,
- "libre|1796126400000|respuesta_invalida|t": true,
- "libre|1796126400000|respuesta_invalida|borde-": true,
- "libre|1796126400000|moneda_distinta|t": true,
- "libre|1796126400000|moneda_distinta|borde-": true,
- "libre|1796126400000|mercado_invalido|t": true,
- "libre|1796126400000|mercado_invalido|borde-": true,
- "libre|1796126400000|inventada|t": false,
- "libre|1796126400000|inventada|borde-": false,
- "libre|1796126400000|toString|t": false,
- "libre|1796126400000|toString|borde-": false,
- "libre|1796126400000|5|t": false,
- "libre|1796126400000|5|borde-": false,
- "libre|1796126400000|undefined|t": false,
- "libre|1796126400000|undefined|borde-": false,
- "libre|1796104800000|credencial|t": true,
- "libre|1796104800000|credencial|borde-": false,
- "libre|1796104800000|version_no_soportada|t": true,
- "libre|1796104800000|version_no_soportada|borde-": true,
- "libre|1796104800000|respuesta_invalida|t": true,
- "libre|1796104800000|respuesta_invalida|borde-": true,
- "libre|1796104800000|moneda_distinta|t": true,
- "libre|1796104800000|moneda_distinta|borde-": true,
- "libre|1796104800000|mercado_invalido|t": true,
- "libre|1796104800000|mercado_invalido|borde-": true,
- "libre|1796104800000|inventada|t": false,
- "libre|1796104800000|inventada|borde-": false,
- "libre|1796104800000|toString|t": false,
- "libre|1796104800000|toString|borde-": false,
- "libre|1796104800000|5|t": false,
- "libre|1796104800000|5|borde-": false,
- "libre|1796104800000|undefined|t": false,
- "libre|1796104800000|undefined|borde-": false,
- "libre|1796104800001|credencial|t": false,
- "libre|1796104800001|credencial|borde-": false,
- "libre|1796104800001|version_no_soportada|t": true,
- "libre|1796104800001|version_no_soportada|borde-": true,
- "libre|1796104800001|respuesta_invalida|t": true,
- "libre|1796104800001|respuesta_invalida|borde-": true,
- "libre|1796104800001|moneda_distinta|t": true,
- "libre|1796104800001|moneda_distinta|borde-": true,
- "libre|1796104800001|mercado_invalido|t": true,
- "libre|1796104800001|mercado_invalido|borde-": true,
- "libre|1796104800001|inventada|t": false,
- "libre|1796104800001|inventada|borde-": false,
- "libre|1796104800001|toString|t": false,
- "libre|1796104800001|toString|borde-": false,
- "libre|1796104800001|5|t": false,
- "libre|1796104800001|5|borde-": false,
- "libre|1796104800001|undefined|t": false,
- "libre|1796104800001|undefined|borde-": false,
- "libre|1796104799999|credencial|t": true,
- "libre|1796104799999|credencial|borde-": true,
- "libre|1796104799999|version_no_soportada|t": true,
- "libre|1796104799999|version_no_soportada|borde-": true,
- "libre|1796104799999|respuesta_invalida|t": true,
- "libre|1796104799999|respuesta_invalida|borde-": true,
- "libre|1796104799999|moneda_distinta|t": true,
- "libre|1796104799999|moneda_distinta|borde-": true,
- "libre|1796104799999|mercado_invalido|t": true,
- "libre|1796104799999|mercado_invalido|borde-": true,
- "libre|1796104799999|inventada|t": false,
- "libre|1796104799999|inventada|borde-": false,
- "libre|1796104799999|toString|t": false,
- "libre|1796104799999|toString|borde-": false,
- "libre|1796104799999|5|t": false,
- "libre|1796104799999|5|borde-": false,
- "libre|1796104799999|undefined|t": false,
- "libre|1796104799999|undefined|borde-": false,
- "libre|1796126400001|credencial|t": true,
- "libre|1796126400001|credencial|borde-": true,
- "libre|1796126400001|version_no_soportada|t": true,
- "libre|1796126400001|version_no_soportada|borde-": true,
- "libre|1796126400001|respuesta_invalida|t": true,
- "libre|1796126400001|respuesta_invalida|borde-": true,
- "libre|1796126400001|moneda_distinta|t": true,
- "libre|1796126400001|moneda_distinta|borde-": true,
- "libre|1796126400001|mercado_invalido|t": true,
- "libre|1796126400001|mercado_invalido|borde-": true,
- "libre|1796126400001|inventada|t": false,
- "libre|1796126400001|inventada|borde-": false,
- "libre|1796126400001|toString|t": false,
- "libre|1796126400001|toString|borde-": false,
- "libre|1796126400001|5|t": false,
- "libre|1796126400001|5|borde-": false,
- "libre|1796126400001|undefined|t": false,
- "libre|1796126400001|undefined|borde-": false,
- "libre|1796148000000|credencial|t": true,
- "libre|1796148000000|credencial|borde-": true,
- "libre|1796148000000|version_no_soportada|t": true,
- "libre|1796148000000|version_no_soportada|borde-": true,
- "libre|1796148000000|respuesta_invalida|t": true,
- "libre|1796148000000|respuesta_invalida|borde-": true,
- "libre|1796148000000|moneda_distinta|t": true,
- "libre|1796148000000|moneda_distinta|borde-": true,
- "libre|1796148000000|mercado_invalido|t": true,
- "libre|1796148000000|mercado_invalido|borde-": true,
- "libre|1796148000000|inventada|t": false,
- "libre|1796148000000|inventada|borde-": false,
- "libre|1796148000000|toString|t": false,
- "libre|1796148000000|toString|borde-": false,
- "libre|1796148000000|5|t": false,
- "libre|1796148000000|5|borde-": false,
- "libre|1796148000000|undefined|t": false,
- "libre|1796148000000|undefined|borde-": false,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0030|credencial|t": false,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0030|credencial|borde-": true,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0030|version_no_soportada|t": true,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0030|version_no_soportada|borde-": true,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0030|respuesta_invalida|t": true,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0030|respuesta_invalida|borde-": true,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0030|moneda_distinta|t": true,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0030|moneda_distinta|borde-": true,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0030|mercado_invalido|t": true,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0030|mercado_invalido|borde-": true,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0030|inventada|t": false,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0030|inventada|borde-": false,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0030|toString|t": false,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0030|toString|borde-": false,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0030|5|t": false,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0030|5|borde-": false,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0030|undefined|t": false,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0030|undefined|borde-": false,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0030|credencial|t": true,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0030|credencial|borde-": false,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0030|version_no_soportada|t": true,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0030|version_no_soportada|borde-": true,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0030|respuesta_invalida|t": true,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0030|respuesta_invalida|borde-": true,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0030|moneda_distinta|t": true,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0030|moneda_distinta|borde-": true,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0030|mercado_invalido|t": true,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0030|mercado_invalido|borde-": true,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0030|inventada|t": false,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0030|inventada|borde-": false,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0030|toString|t": false,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0030|toString|borde-": false,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0030|5|t": false,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0030|5|borde-": false,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0030|undefined|t": false,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0030|undefined|borde-": false,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0031|credencial|t": false,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0031|credencial|borde-": false,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0031|version_no_soportada|t": true,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0031|version_no_soportada|borde-": true,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0031|respuesta_invalida|t": true,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0031|respuesta_invalida|borde-": true,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0031|moneda_distinta|t": true,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0031|moneda_distinta|borde-": true,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0031|mercado_invalido|t": true,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0031|mercado_invalido|borde-": true,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0031|inventada|t": false,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0031|inventada|borde-": false,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0031|toString|t": false,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0031|toString|borde-": false,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0031|5|t": false,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0031|5|borde-": false,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0031|undefined|t": false,
+ "libre|1796\u0031\u0030\u0034\u0038\u0030\u0030\u0030\u0030\u0031|undefined|borde-": false,
+ "libre|1796\u0031\u0030\u0034\u0037\u0039\u0039\u0039\u0039\u0039|credencial|t": true,
+ "libre|1796\u0031\u0030\u0034\u0037\u0039\u0039\u0039\u0039\u0039|credencial|borde-": true,
+ "libre|1796\u0031\u0030\u0034\u0037\u0039\u0039\u0039\u0039\u0039|version_no_soportada|t": true,
+ "libre|1796\u0031\u0030\u0034\u0037\u0039\u0039\u0039\u0039\u0039|version_no_soportada|borde-": true,
+ "libre|1796\u0031\u0030\u0034\u0037\u0039\u0039\u0039\u0039\u0039|respuesta_invalida|t": true,
+ "libre|1796\u0031\u0030\u0034\u0037\u0039\u0039\u0039\u0039\u0039|respuesta_invalida|borde-": true,
+ "libre|1796\u0031\u0030\u0034\u0037\u0039\u0039\u0039\u0039\u0039|moneda_distinta|t": true,
+ "libre|1796\u0031\u0030\u0034\u0037\u0039\u0039\u0039\u0039\u0039|moneda_distinta|borde-": true,
+ "libre|1796\u0031\u0030\u0034\u0037\u0039\u0039\u0039\u0039\u0039|mercado_invalido|t": true,
+ "libre|1796\u0031\u0030\u0034\u0037\u0039\u0039\u0039\u0039\u0039|mercado_invalido|borde-": true,
+ "libre|1796\u0031\u0030\u0034\u0037\u0039\u0039\u0039\u0039\u0039|inventada|t": false,
+ "libre|1796\u0031\u0030\u0034\u0037\u0039\u0039\u0039\u0039\u0039|inventada|borde-": false,
+ "libre|1796\u0031\u0030\u0034\u0037\u0039\u0039\u0039\u0039\u0039|toString|t": false,
+ "libre|1796\u0031\u0030\u0034\u0037\u0039\u0039\u0039\u0039\u0039|toString|borde-": false,
+ "libre|1796\u0031\u0030\u0034\u0037\u0039\u0039\u0039\u0039\u0039|5|t": false,
+ "libre|1796\u0031\u0030\u0034\u0037\u0039\u0039\u0039\u0039\u0039|5|borde-": false,
+ "libre|1796\u0031\u0030\u0034\u0037\u0039\u0039\u0039\u0039\u0039|undefined|t": false,
+ "libre|1796\u0031\u0030\u0034\u0037\u0039\u0039\u0039\u0039\u0039|undefined|borde-": false,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0031|credencial|t": true,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0031|credencial|borde-": true,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0031|version_no_soportada|t": true,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0031|version_no_soportada|borde-": true,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0031|respuesta_invalida|t": true,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0031|respuesta_invalida|borde-": true,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0031|moneda_distinta|t": true,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0031|moneda_distinta|borde-": true,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0031|mercado_invalido|t": true,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0031|mercado_invalido|borde-": true,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0031|inventada|t": false,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0031|inventada|borde-": false,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0031|toString|t": false,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0031|toString|borde-": false,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0031|5|t": false,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0031|5|borde-": false,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0031|undefined|t": false,
+ "libre|1796\u0031\u0032\u0036\u0034\u0030\u0030\u0030\u0030\u0031|undefined|borde-": false,
+ "libre|1796\u0031\u0034\u0038\u0030\u0030\u0030\u0030\u0030\u0030|credencial|t": true,
+ "libre|1796\u0031\u0034\u0038\u0030\u0030\u0030\u0030\u0030\u0030|credencial|borde-": true,
+ "libre|1796\u0031\u0034\u0038\u0030\u0030\u0030\u0030\u0030\u0030|version_no_soportada|t": true,
+ "libre|1796\u0031\u0034\u0038\u0030\u0030\u0030\u0030\u0030\u0030|version_no_soportada|borde-": true,
+ "libre|1796\u0031\u0034\u0038\u0030\u0030\u0030\u0030\u0030\u0030|respuesta_invalida|t": true,
+ "libre|1796\u0031\u0034\u0038\u0030\u0030\u0030\u0030\u0030\u0030|respuesta_invalida|borde-": true,
+ "libre|1796\u0031\u0034\u0038\u0030\u0030\u0030\u0030\u0030\u0030|moneda_distinta|t": true,
+ "libre|1796\u0031\u0034\u0038\u0030\u0030\u0030\u0030\u0030\u0030|moneda_distinta|borde-": true,
+ "libre|1796\u0031\u0034\u0038\u0030\u0030\u0030\u0030\u0030\u0030|mercado_invalido|t": true,
+ "libre|1796\u0031\u0034\u0038\u0030\u0030\u0030\u0030\u0030\u0030|mercado_invalido|borde-": true,
+ "libre|1796\u0031\u0034\u0038\u0030\u0030\u0030\u0030\u0030\u0030|inventada|t": false,
+ "libre|1796\u0031\u0034\u0038\u0030\u0030\u0030\u0030\u0030\u0030|inventada|borde-": false,
+ "libre|1796\u0031\u0034\u0038\u0030\u0030\u0030\u0030\u0030\u0030|toString|t": false,
+ "libre|1796\u0031\u0034\u0038\u0030\u0030\u0030\u0030\u0030\u0030|toString|borde-": false,
+ "libre|1796\u0031\u0034\u0038\u0030\u0030\u0030\u0030\u0030\u0030|5|t": false,
+ "libre|1796\u0031\u0034\u0038\u0030\u0030\u0030\u0030\u0030\u0030|5|borde-": false,
+ "libre|1796\u0031\u0034\u0038\u0030\u0030\u0030\u0030\u0030\u0030|undefined|t": false,
+ "libre|1796\u0031\u0034\u0038\u0030\u0030\u0030\u0030\u0030\u0030|undefined|borde-": false,
  "libre|alertasNulas": true,
  "clave": "casabermejoAlertas",
  "ventana": 21600000

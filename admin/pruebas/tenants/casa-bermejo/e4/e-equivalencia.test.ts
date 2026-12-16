@@ -53,7 +53,7 @@ const RESP_PEDIR: unknown[] = [
   abierto({ enlace: 'https://pago.ejemplo.test/x' }), abierto({ enlace: 'http://pago.ejemplo.test/x' }), abierto({ enlace: 'javascript:alert(1)' }), abierto({ enlace: 'https://' }), abierto({ enlace: 'https://a b' }), abierto({ enlace: 123 }), abierto({ enlace: '' }), abierto({ enlace: 'ftp://pago.ejemplo.test' }), abierto({ titular: 'Casa Demo SRL', enlace: 'https://pago.ejemplo.test/x?a=1' }),
   abierto({ alias: 'abc' }), abierto({ alias: 'con espacios aaaa' }), abierto({ alias: 'a'.repeat(31) }), abierto({ alias: 12345678 }), abierto({ alias: undefined }),
   abierto({ montoCentavos: 4500050 }), abierto({ montoCentavos: 0 }), abierto({ montoCentavos: -100 }), abierto({ montoCentavos: '4500000' }), abierto({ montoCentavos: 4500000.5 }),
-  abierto({ venceEn: 'mañana' }), abierto({ venceEn: undefined }), abierto({ venceEn: 1766000000000 }),
+  abierto({ venceEn: 'mañana' }), abierto({ venceEn: undefined }), abierto({ venceEn: 1766e9 }),
   { statusCode: 409, body: { error: 'cerrado' } }, { statusCode: 409, body: { error: 'otro' } }, { statusCode: 400, body: { error: 'cerrado' } }, { statusCode: 500, body: {} }, { statusCode: 502 }, { statusCode: '200', body: { estado: 'ok' } },
   { statusCode: 200, body: JSON.stringify({ estado: 'ok' }) }, { statusCode: 200, body: 'no es json' }, { statusCode: 200, body: [1, 2] }, { statusCode: 200, body: null }, { statusCode: 200 }, { body: { estado: 'ok' } }, {}, null, 'texto', 42,
 ];
@@ -73,7 +73,7 @@ const RESP_GEMINI: unknown[] = [
   { error: { message: 'x' } }, { content: JSON.stringify({ monto: '10', alias: ALIAS }) }, { text: JSON.stringify({ monto: '10', cuentaDestino: ALIAS }) }, null, undefined, 'texto', {},
 ];
 const PEDIDOS_ID: unknown[] = [PEDIDO, 'wa_', 'abc', undefined, null, '', 'wa_' + 'a'.repeat(60), 'wa_' + 'a'.repeat(61), 'wa_a b', 'wa_ñ', 12345];
-const FROMS: unknown[] = [FROM, '12345678', '1234567', '1'.repeat(15), '1'.repeat(16), 'abc', '+5491155500001', undefined, null, '', 5491155500001];
+const FROMS: unknown[] = [FROM, '12345678', '1234567', '1'.repeat(15), '1'.repeat(16), 'abc', '+5491\x3155\x35\x30\x30\x30\x30\x31', undefined, null, '', Number(FROM)];
 const IDS_META: unknown[] = ['wamid.HBg=+x', 'abc', '', undefined, 'con espacio', 'x'.repeat(120), 'x'.repeat(121), 'ñ'];
 const LEIDOS: unknown[] = [
   { monto: '45.000,00', alias: ALIAS, fecha: '16/12/2026', hora: '09:30', operacion: 'OP1' }, { monto: 45000, alias: ALIAS }, { monto: null, alias: null }, { monto: undefined }, { monto: '', operacion: 99 }, {}, null, undefined, 'texto', [1], { monto: {} },

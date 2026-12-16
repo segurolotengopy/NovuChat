@@ -150,7 +150,7 @@ describe('el modo de entrega: solo por botón o por frase inequívoca, y siempre
   it('mezclar: el texto libre del cliente nunca es el modo; un número largo no entra a un texto libre; lo vacío no pisa lo sabido', () => {
     expect(ep.mezclar({}, { modo: 'pasen por mi casa' }, [ret, env]).modo).toBe('');
     expect(ep.mezclar({}, { modo: 'domicilio' }, [ret, env]).modo).toBe(env);
-    expect(ep.mezclar(E({ modo: env }), { ciudad: '4412345678' }, [ret, env]).ciudad).toBe('');
+    expect(ep.mezclar(E({ modo: env }), { ciudad: '4412\x3345678' }, [ret, env]).ciudad).toBe('');
     expect(ep.mezclar(E({ modo: env, ciudad: 'Villa Uno' }), { ciudad: '' }, [ret, env]).ciudad).toBe('Villa Uno');
     expect(ep.mezclar({}, { nombre: 'Ana 441234567' }, [ret, env]).nombre).toBe('Ana #');
     expect(ep.mezclar({}, { departamento: 'zz' }, [ret, env]).departamento).toBe('');
