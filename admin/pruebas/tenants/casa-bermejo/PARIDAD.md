@@ -43,3 +43,14 @@ Qué hace E3: reemplaza en `Flujos/clientes/casa-bermejo/src/` cada pieza `bm*` 
 3. En `Flujos/src` solo se agrega `modulos/pedidos/pedido-de-venta-opciones.js` (con su prueba); ninguna otra pieza común se edita.
 4. `lineasMax` de Casa Bermejo baja al valor medido.
 5. Lo que NO es equivalente (ficha vigente y base, carrito, entrega base, intenciones, prompt, cuerpo del modelo, memoria, comprobante, líneas del pedido y topes, `bmDerivar`) queda en `PROPIO.md` con su etapa de destino (E4/E5/E6).
+
+## Etapa E4: meta cerrada (16/12/2026)
+
+Qué hace E4: integra en el flujo de Casa Bermejo las ocho piezas comunes nuevas, una por paso y en este orden (D `tienda-del-catalogo.js`, E `alias-ars.js`, C `coincidencias.js` e `intencion-de-catalogo-externa.js`, B1 `catalogo-externo-complemento.js`, B2 `nota-del-sitio.js`, A2 `nombre-y-documento.js`, A1 `entrega-por-pasos.js`, F `detectores-de-venta.js`), y reemplaza las `bm*` cubiertas por envolturas de una línea.
+
+1. La paridad (sección 3) da 0 diferencias en cada paso y `DIFERENCIAS_DECLARADAS` no suma filas. No se cambió el comparador. Solo se tocó `paridad.test.ts` en dos lugares que NO son el comparador: la lista de claves de `datosDelTenant` (ganó `catalogoExterno`, `nombreYDocumento` y `entregaPorPasos`) y el texto que busca la mutación «quitar el botón Corregir datos» (el código ahora dice `EP_ID_CORREGIR` y el título sale del dato).
+2. 0 mensajes y 0 nodos agregados o quitados (72 y 66); los JSON de los demás flujos quedan idénticos.
+3. En `Flujos/src` solo se AGREGAN las nueve piezas (más sus pruebas); ninguna pieza existente se edita (no se tocó `texto-de-venta.js` ni `comprobante-diferencias.js`).
+4. Cada pieza tiene su prueba de equivalencia contra un golden grabado con las `bm*` de `origin/main` 8ef54c7ba (`e4/*.golden.json`): en CI solo se LEE. Como las `bm*` originales ya no existen, el golden de A1 y A2 no se puede regrabar desde el código vivo (la prueba lo dice en voz alta); el de B1 y B2 tampoco.
+5. `lineasMax` de Casa Bermejo baja de 3.423 a 2.090 (medido con la definición de `codigo-propio.test.ts`).
+6. Los datos de las piezas viven en `admin/scripts/datos/casa-bermejo/config-base.json` (los fragmentos `e4/*.datos.json` se borraron al unirlos).

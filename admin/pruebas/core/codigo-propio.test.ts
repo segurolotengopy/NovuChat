@@ -46,7 +46,7 @@ const DECLARACION = 'NO USA LA NUEVA ARQUITECTURA';
  */
 const EXCEPCIONES_DE_HECHO: Readonly<Record<string, number>> = {
   'agenda-minima': 3246,
-  'casa-bermejo': 3423,
+  'casa-bermejo': 2090,
   'novuchat': 3067,
   'qtaco-redireccion': 63,
   'rroca-antonio': 2695,
