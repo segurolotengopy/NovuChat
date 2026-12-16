@@ -229,3 +229,9 @@ El prompt de voz, los textos fijos, las intros de derivación, los motivos de av
 - **Mensajes por conversación:** 0 al cliente, salvo la lista de departamentos de B19 (+1 solo cuando nombra otro departamento); al comercio, el aviso de siempre (hasta 1 cada 30 minutos por cliente).
 - **Tope de código propio:** 3.496 líneas (bajó de 3.501).
 - **Fuera de este bloque:** ubicación compartida, comprobante en foto, duplicados e `instruccionesExtra`.
+
+## Bloque 2 (16/12/2026; botón de Andres del 16/12)
+- **En las piezas comunes:** `qdSinTipeo` (errores de tipeo frecuentes, solo para reconocer la consulta), `qdPreguntaPago` y `qdTextoPago` (`pedidos/consultas-del-cliente.js`); `qaPideVaciar` ya no vacía ante «no anules» o «¿puedo anular?».
+- **Propio:** «Decidir turno» contesta la pregunta del pago con un pedido en curso por la ruta `dato`, sin modelo y conservando el paso; un medio que el comercio no tiene cargado pasa con recepción también en los pasos de datos; «quiero X, lo recojo en tienda» ya elige el modo (una pregunta no elige); «Retira en:» va en su propio párrafo.
+- **Compuerta previa (16/12):** tres regresiones halladas y corregidas: una compra con la pregunta del pago conserva la compra (el texto va antepuesto); pedir el QR no es preguntar cómo se paga; «No, anula mi pedido» vacía.
+- **Mensajes por conversación:** 0. Tope de código propio: 3.496, sin cambio.

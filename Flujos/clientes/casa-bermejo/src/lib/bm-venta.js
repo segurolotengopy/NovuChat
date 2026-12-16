@@ -205,7 +205,7 @@ function bmModoDeLista(clase, lista) {
 function bmModoDicho(texto, lista, enDatos) {
   // El mensaje ENTERO es la elección, con o sin destino («envíenlo a Cochabamba», «quiero que me lo envíen a Sucre»): el destino NO se lee del texto: lo pide el código en su paso (departamento por la lista, ciudad aparte).
   const entera = bmModoDeLista(bmFraseDeModo(texto, false) || bmFraseDeModo(texto, true), lista);
-  if (entera !== '' || enDatos !== true) return entera;
+  if (entera !== '' || (enDatos !== true && (/[?¿]/.test(String(texto)) || !/\b(?:quiero|quisiera|comprar|compro|llevo|llevar|dame|deme|pedir)\b[^,;]*[,;]/i.test(String(texto))))) return entera;   // Sin que se haya pedido el modo, solo una COMPRA lo trae («quiero 1 parlante, lo recojo en tienda», 16/12/2026); una pregunta no elige
   const tramos = String(texto === undefined || texto === null ? '' : texto).split(/[,;]/).map((x) => x.trim()).filter((x) => x !== '');
   if (tramos.length < 2) return '';
   const clases = new Set(tramos.map((x) => bmFraseDeModo(x, true)).filter((x) => x !== ''));
@@ -1148,7 +1148,7 @@ function bmDatosTienda(base, cfg, respCatalogo) {
 // R54: «Retira en: <dirección>» con el dato del comercio (el mismo de `bmUbicacionTienda`); sin dirección cargada, nada (jamás una inventada).
 function bmTextoRetiroEn(c) {
   const u = bmUbicacionTienda(c.base, c.respCatalogo, c.cfg);
-  return u.direccion !== '' ? ' Retira en: ' + (/[.!?]$/.test(u.direccion) ? u.direccion : u.direccion + '.') : '';
+  return u.direccion !== '' ? '\n\nRetira en: ' + (/[.!?]$/.test(u.direccion) ? u.direccion : u.direccion + '.') : '';
 }
 // UBICACIÓN DE LA TIENDA (25/11/2026) ----------------------------------------------------------------------------------------------------------------------------------
 // «¿Dónde están ubicados?» lo contesta el CÓDIGO, sin modelo y en UN solo mensaje (0 agregados). FUENTE PRINCIPAL: el campo `tienda` de la respuesta de NovuTienda (`Traer catálogo`: nombre, direccion, enlaceMapa, coordenadas, horario);
@@ -2023,7 +2023,7 @@ function bmResolverModelo(c) {
   // Estándar 6.1: una pregunta por un medio de pago que el comercio no tiene cargado («¿aceptan efectivo?», «¿se puede pagar con tarjeta?») no la contesta el modelo ni «Aún no tengo claro»: pasa con recepción (aviso + botón).
   const medioPago = bmPreguntaMedioPago(p.textoCliente, c);
   const procedimiento = bmPreguntaProcedimiento(p.textoCliente) || medioPago === 'cargado';
-  const pasaPorMedio = medioPago === 'otro' && !cambio && fijada.texto === '' && !enEntrega && libreDeVentana;
+  const pasaPorMedio = medioPago === 'otro' && !cambio && fijada.texto === '' && (!enEntrega || comp.consulta === true) && libreDeVentana;
   if (pasaPorMedio) return Object.assign(bmDerivar(c, 'quiere_hablar'), { lineas: lineas, entrega: entrega, cierre: cierre, sinVentana: true });   // avisa igual, pero no abre la ventana de 2 h (Andres, 28/11/2026)
   const afirmaDeMas = bloqueaVacio || (sinSenal.length > 0 && !cambio) || typeof j.texto === 'string' && ((propuestaInvalida && /\b(?:agreg\w+|anad\w+|sume|sumamos|incluy\w+|anote|anotamos|puse|pusimos|inclui|separe\w*|reserv\w+|apart\w+|quedo en|esta en (?:tu|su) (?:pedido|carrito)|tienes? en (?:tu|su) (?:pedido|carrito))\b/.test(vcNorm(j.texto))) || (!entro && (bmAfirmaAgregado(j.texto, procedimiento) || (!procedimiento && bmMencionaPedidoSinHecho(j.texto, antes, c.vendibles)))) || (!cambio && (propuestaNoAgregada || bmDaPorHecho(j.texto))));
   let texto = (afirmaDeMas || enEntrega || ignoraQuiereHablar || comp.modoRechazado === true || comp.contradice === true || fijada.delSitio === true || fijada.ordenada === true || (fijada.quitada === true && fijada.texto === '')) ? (fijada.texto !== '' && !ignoraQuiereHablar && comp.modoRechazado !== true && comp.contradice !== true && fijada.delSitio !== true && fijada.ordenada !== true ? fijada.texto : bmTextoDeEstado(lineas, entrega, cierre, c, conBoton)) : (fijada.texto !== '' ? fijada.texto : textoModelo);
