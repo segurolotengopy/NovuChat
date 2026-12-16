@@ -218,6 +218,7 @@ export const SUITES_PURAS = [
   'pruebas/plataforma/aplicar-consola-conversaciones.test.ts',
   'pruebas/plataforma/aplicar-catalogo-externo.test.ts',
   'pruebas/plataforma/aplicar-alias-ars.test.ts',
+  'pruebas/plataforma/comprobar-piezas-alta.test.ts',
   'pruebas/plataforma/catalogo-externo-envoltorio.test.ts',
   'pruebas/plataforma/rellenar-conversaciones.test.ts',
   'pruebas/plataforma/planilla-u-a-x-bellido.test.ts',

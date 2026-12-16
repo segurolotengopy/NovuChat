@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import vm from 'node:vm';
 import { join } from 'node:path';
 import { cargarFuente, RAIZ_REPO } from '../../core/fuente-vm';
+import { RUTAS_COMUNES_E3 } from './librerias-comunes-e3';
 import type { LlamadaDoble } from '../../lib/n8n-de-mentira';
 import { ANA, CATALOGO, COMPROBANTE, ENTREGA, PRODUCCION, completarEnvio, PRUEBA, catalogoOk, crear, hablar, mImagen, mTexto, mToque, modelo, textoAlModelo, textos, type Opciones } from './mundo';
 
@@ -326,6 +327,7 @@ describe('piezas puras y guardias', () => {
     join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital/cobro.js'),
     join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital/catalogo-externo.js'),
     join(RAIZ_REPO, 'Flujos/src/modulos/catalogo-web/boton-del-catalogo.js'),
+    ...RUTAS_COMUNES_E3,
     join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/src/lib/bm-venta.js'),
   ], ['bmAliasPedirResultado', 'bmCuerpoPedirAlias', 'bmCuerpoCotejarAlias']);
   it('los cuerpos rechazan teléfonos, pedidos e idMeta mal formados (null: no se llama)', () => {
