@@ -41,6 +41,7 @@ Este es el ORDEN entre las etapas de abajo; cada etapa sigue siendo el detalle d
 | 4 · Plataforma | Comercio, administrador, número y alias | `plataforma`, con confirmación | `fase: plataforma` |
 | 5 · Flujo | JSON del flujo, pruebas, importación | `flujos-n8n`, con confirmación | `fase: flujo` |
 | 6 · Aceptación | Dos teléfonos, suite completa | persona | — |
+| 6b · Piezas del alta | `comprobar-piezas-alta.mjs` (solo lectura) contra `docs/alta-cliente/piezas-del-alta.json`: **el alta no se da por terminada si falla** | `plataforma` | `fase: plataforma` y `fase: flujo`, al cerrar |
 | 7 · Pase | Solo si cambió código de la consola | skill `pase-a-produccion` | — |
 
 **Regla de ejecución:** los agentes pueden ejecutar lo que escribe en
@@ -448,6 +449,22 @@ responda. Anotar cuántos mensajes salió cada prueba.
 - `--quien` evita escribir el número: lo toma de la lista cerrada de la tabla local (filas `REEMPLAZAR_TELEFONOS_DE_PRUEBA` y `REEMPLAZAR_TELEFONOS_DE_PRUEBA_<COMERCIO>`, separados por comas) por su terminación, y exige que haya **exactamente uno**; si no hay ninguno o hay dos, no hace nada. Para otra persona se usa `--tel <dígitos>`, que también debe estar en esa lista. `--tel` y `--quien` son excluyentes.
 - Un teléfono que no está en la lista no se resetea; los demos, el ensayo y la cuenta de NovuChat se rechazan. El respaldo queda en una carpeta temporal fuera del repositorio: se borra al cerrar la prueba.
 
+
+## 6b · Las piezas del alta (compuerta de cierre, desde el 16/12/2026)
+
+**El alta de un comercio NO se da por terminada si este comprobador falla.** Origen: varias altas se dieron por terminadas sin miniCRM, catálogo o botones (informe de los 203 reclamos, 14/12/2026, mejora 1). La lista de piezas es un archivo de datos, `docs/alta-cliente/piezas-del-alta.json`: miniCRM en su carpeta, catálogo, listas con botones, QR, dirección con mapa, aviso a recepción, «Tomar», medios y usuarios; cada una dice cómo se comprueba y de qué fuente (Firestore, flujo vivo de n8n, registro de módulos o planilla). Una pieza de un módulo que el comercio no tiene encendido sale «no aplica», no «falta».
+
+```
+# Solo lectura. Sin --env solo se leen las piezas de Firestore; las del flujo quedan «sin comprobar» (salida 3, no es verde).
+node admin/scripts/plataforma/comprobar-piezas-alta.mjs --entorno produccion --tenant <id> --env <.env del flujo del cliente>
+```
+
+- **Salida 0:** ninguna pieza falta ni quedó sin comprobar: el alta puede darse por terminada (junto con la aceptación de la etapa 6). **1:** falta una pieza (el informe la nombra): se corrige y se vuelve a correr. **3:** algo no se pudo leer: tampoco es verde. **2:** uso o salvaguarda.
+- Se corre al cerrar las etapas «plataforma» y «flujo» y de nuevo antes de declarar terminado el alta; el resultado va a `CLIENTES/<NOMBRE>/estado.md` (qué piezas, sin valores).
+- No imprime valores, ids ni URL. Un comprobante de que el script no escribe: lo verifica `admin/pruebas/plataforma/comprobar-piezas-alta.test.ts`.
+- Una pieza nueva (o un nombre de nodo nuevo de un flujo nuevo) se agrega al archivo de datos con su prueba negada; no se relaja una comprobación para que el alta pase.
+
+---
 
 ## 7 · Pase a producción (solo si cambió la consola)
 

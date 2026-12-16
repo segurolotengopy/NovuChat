@@ -1,0 +1,225 @@
+{
+  "version": 1,
+  "origen": "Informe de los 203 reclamos (14/12/2026), mejora 1: varias altas se dieron por terminadas sin miniCRM, catálogo o botones.",
+  "descripcion": "Las piezas que todo comercio debe tener para dar su alta por terminada. La lee admin/scripts/plataforma/comprobar-piezas-alta.mjs (solo lectura). Una pieza cuyo módulo el comercio no tiene encendido es «no aplica», no «falta». Una pieza que no se pudo leer es «sin comprobar» y tampoco es verde. Sin datos, ids, teléfonos ni URL de comercios.",
+  "fuentes": {
+    "tenant": "documento tenants/{id} en Firestore (módulos y banderas de la ficha)",
+    "config": "documentos tenants/{id}/config/* y colecciones del comercio en Firestore (solo presencia, nunca el valor)",
+    "planilla": "tenants/{id}/enlaces/minicrm (la planilla del miniCRM en su carpeta)",
+    "flujo-vivo": "el flujo publicado en n8n, leído con el .env del cliente (los nombres de sus nodos)",
+    "registro-modulos": "admin/functions/src/registro.ts (qué módulos existen y cuáles tiene encendidos el comercio)"
+  },
+  "piezas": [
+    {
+      "id": "minicrm",
+      "nombre": "miniCRM en su carpeta",
+      "aplicaSi": {
+        "crmActivo": true
+      },
+      "fuente": [
+        "planilla",
+        "flujo-vivo"
+      ],
+      "comoSeComprueba": "El comercio tiene guardado el enlace válido de su planilla (enlaces/minicrm) y su flujo vivo trae el nodo que busca el teléfono en la planilla.",
+      "comprobaciones": [
+        {
+          "tipo": "hecho-verdadero",
+          "ruta": "crm.enlaceValido",
+          "fuente": "planilla"
+        },
+        {
+          "tipo": "flujo-nodo",
+          "alternativas": [
+            "^Buscar teléfono en planilla$"
+          ],
+          "fuente": "flujo-vivo"
+        }
+      ]
+    },
+    {
+      "id": "catalogo",
+      "nombre": "Catálogo",
+      "aplicaSi": {
+        "modulo": "productos"
+      },
+      "fuente": [
+        "registro-modulos",
+        "config",
+        "flujo-vivo"
+      ],
+      "comoSeComprueba": "Con el módulo Productos encendido, el comercio tiene al menos un producto cargado y su flujo vivo lo ofrece (nodo del catálogo).",
+      "comprobaciones": [
+        {
+          "tipo": "hecho-minimo",
+          "ruta": "catalogo.cantidad",
+          "minimo": 1,
+          "fuente": "config"
+        },
+        {
+          "tipo": "flujo-nodo",
+          "alternativas": [
+            "^Catálogo por código$",
+            "^Enlace del catálogo$",
+            "^Traer catálogo$"
+          ],
+          "fuente": "flujo-vivo"
+        }
+      ]
+    },
+    {
+      "id": "listas-y-botones",
+      "nombre": "Listas con botones",
+      "aplicaSi": {
+        "siempre": true
+      },
+      "fuente": [
+        "flujo-vivo"
+      ],
+      "comoSeComprueba": "El flujo vivo tiene un nodo que arma o envía mensajes con botones o listas.",
+      "comprobaciones": [
+        {
+          "tipo": "flujo-nodo",
+          "alternativas": [
+            "^Responder con botón$",
+            "^Armar mensajes$",
+            "^Mensaje a enviar$"
+          ],
+          "fuente": "flujo-vivo"
+        }
+      ]
+    },
+    {
+      "id": "qr",
+      "nombre": "QR de cobro",
+      "aplicaSi": {
+        "modulo": "cobros"
+      },
+      "fuente": [
+        "registro-modulos",
+        "config"
+      ],
+      "comoSeComprueba": "Con el módulo Cobros encendido, hay un QR registrado en la configuración del servidor (solo su presencia).",
+      "comprobaciones": [
+        {
+          "tipo": "hecho-verdadero",
+          "ruta": "cobros.qrRegistrado",
+          "fuente": "config"
+        }
+      ]
+    },
+    {
+      "id": "direccion-con-mapa",
+      "nombre": "Dirección con mapa",
+      "aplicaSi": {
+        "siempre": true
+      },
+      "fuente": [
+        "config"
+      ],
+      "comoSeComprueba": "config/negocio tiene la ubicación en texto y un enlace https al mapa (solo presencia y forma).",
+      "comprobaciones": [
+        {
+          "tipo": "hecho-verdadero",
+          "ruta": "negocio.ubicacionTexto",
+          "fuente": "config"
+        },
+        {
+          "tipo": "hecho-verdadero",
+          "ruta": "negocio.mapaHttps",
+          "fuente": "config"
+        }
+      ]
+    },
+    {
+      "id": "aviso-a-recepcion",
+      "nombre": "Aviso a recepción",
+      "aplicaSi": {
+        "siempre": true
+      },
+      "fuente": [
+        "flujo-vivo"
+      ],
+      "comoSeComprueba": "El flujo vivo tiene el nodo que avisa al negocio.",
+      "comprobaciones": [
+        {
+          "tipo": "flujo-nodo",
+          "alternativas": [
+            "^Avisar a recepción$",
+            "^Avisar al dueño$",
+            "^Enviar aviso$"
+          ],
+          "fuente": "flujo-vivo"
+        }
+      ]
+    },
+    {
+      "id": "tomar",
+      "nombre": "Tomar la conversación",
+      "aplicaSi": {
+        "siempre": true
+      },
+      "fuente": [
+        "tenant"
+      ],
+      "comoSeComprueba": "La ficha del comercio tiene personaPuedeEscribir en true (exacto).",
+      "comprobaciones": [
+        {
+          "tipo": "hecho-verdadero",
+          "ruta": "tenant.personaPuedeEscribir",
+          "fuente": "tenant"
+        }
+      ]
+    },
+    {
+      "id": "medios",
+      "nombre": "Medios (adjuntos y guardado)",
+      "aplicaSi": {
+        "siempre": true
+      },
+      "fuente": [
+        "tenant",
+        "flujo-vivo"
+      ],
+      "comoSeComprueba": "La ficha tiene guardarMedios y personaPuedeEnviarMedios en true, y el flujo vivo tiene el nodo que guarda el medio.",
+      "comprobaciones": [
+        {
+          "tipo": "hecho-verdadero",
+          "ruta": "tenant.guardarMedios",
+          "fuente": "tenant"
+        },
+        {
+          "tipo": "hecho-verdadero",
+          "ruta": "tenant.personaPuedeEnviarMedios",
+          "fuente": "tenant"
+        },
+        {
+          "tipo": "flujo-nodo",
+          "alternativas": [
+            "^Guardar medio$",
+            "^Guardar imagen enviada$"
+          ],
+          "fuente": "flujo-vivo"
+        }
+      ]
+    },
+    {
+      "id": "usuarios",
+      "nombre": "Usuarios",
+      "aplicaSi": {
+        "siempre": true
+      },
+      "fuente": [
+        "config"
+      ],
+      "comoSeComprueba": "El comercio tiene al menos un administrador activo en su lista de miembros.",
+      "comprobaciones": [
+        {
+          "tipo": "hecho-minimo",
+          "ruta": "miembros.admins",
+          "minimo": 1,
+          "fuente": "config"
+        }
+      ]
+    }
+  ]
+}

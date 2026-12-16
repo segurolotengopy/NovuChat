@@ -69,7 +69,10 @@ const PROMPTS = {
       + 'no existe) y asignar-numero.mjs --listar y en seco con el siguiente alias libre. Muestre las salidas. '
       + 'Si son las esperadas, repita con --aplicar: el control pedirá confirmación a la persona; si la niega, '
       + 'deténgase y devuelva los comandos listos. Nunca lea el valor de un secreto. El enlace de contraseña '
-      + 'queda en CLIENTES/<CLIENTE>/.enlaces/: informe la ruta que imprime el script y nunca abra ese archivo.' },
+      + 'queda en CLIENTES/<CLIENTE>/.enlaces/: informe la ruta que imprime el script y nunca abra ese archivo.'
+      + ' Al terminar, corra la compuerta de cierre: node admin/scripts/plataforma/comprobar-piezas-alta.mjs '
+      + '(solo lectura; piezas en docs/alta-cliente/piezas-del-alta.json). Informe su salida real; si no es 0, '
+      + 'el alta NO está terminada.' },
   ],
   flujo: [
     { tipo: 'flujos-n8n', texto: `${DATOS} Etapa 5 del runbook. Revise qué cambió en origin/main en Flujos/ y en `
@@ -78,7 +81,9 @@ const PROMPTS = {
       + 'subirlo a core o a un módulo; código propio solo si el cliente lo requiere, declarado con su motivo en docs/arquitectura/codigo-propio.json; '
       + 'no usar la nueva arquitectura solo con el botón de Andres «NO VOY A USAR LA NUEVA ARQUITECTURA»), con su '
       + 'suite, corra las pruebas con un puerto de emulador propio y verificar-saneo.sh, y deje el comando de '
-      + `preparar-import.sh con .env.${CLIENTE.toLowerCase()}. No publique en n8n sin la confirmación del control.` },
+      + `preparar-import.sh con .env.${CLIENTE.toLowerCase()}. No publique en n8n sin la confirmación del control. `
+      + 'Tras publicar, deje listo para la compuerta de cierre el comando de comprobar-piezas-alta.mjs con --env del flujo '
+      + '(piezas en docs/alta-cliente/piezas-del-alta.json): el alta no se da por terminada si falla.' },
   ],
 }
 
@@ -89,7 +94,8 @@ const resultados = await pipeline(PROMPTS[FASE], (p) =>
 phase('Consolidar')
 const estado = await agent(
   `${DATOS} Consolide en ${CARPETA}/estado.md el resultado de la etapa «${FASE}». Anote la evidencia que dieron `
-  + 'los agentes, lo no verificado, lo que queda para la persona y cualquier falla nueva respecto del runbook. '
+  + 'los agentes, lo no verificado, lo que queda para la persona y cualquier falla nueva respecto del runbook. El alta NO queda terminada si la compuerta de cierre '
+  + '(comprobar-piezas-alta.mjs, RUNBOOK §6b) no dio salida 0: anote cada pieza que falta o quedó sin comprobar. '
   + `Resultados de los agentes:\n\n${resultados.filter(Boolean).join('\n\n---\n\n')}`,
   { agentType: 'alta-cliente', schema: ESTADO, label: `consolidar ${CLIENTE}` })
 
