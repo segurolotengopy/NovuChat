@@ -1,0 +1,22 @@
+{
+  "frases": {
+    "procedimientoTu": "Dime qué modelo te interesa y, cuando lo elijas, lo sumo a tu pedido. Luego me indicas {ENTREGA} y tocas «Confirmar pedido»; {PAGO}.",
+    "procedimientoUsted": "Dígame qué modelo le interesa y, cuando lo elija, lo sumo a su pedido. Luego me indica {ENTREGA} y toca «Confirmar pedido»; {PAGO}.",
+    "procedimientoEntregaAmbosTu": "si la retiras o la recibes por envío",
+    "procedimientoEntregaAmbosUsted": "si la retira o la recibe por envío",
+    "procedimientoEntregaRetiroTu": "que la retiras en tienda",
+    "procedimientoEntregaRetiroUsted": "que la retira en tienda",
+    "procedimientoEntregaEnvioTu": "que la recibes por envío",
+    "procedimientoEntregaEnvioUsted": "que la recibe por envío",
+    "procedimientoEntregaOtroTu": "cómo la recibes ({MODOS})",
+    "procedimientoEntregaOtroUsted": "cómo la recibe ({MODOS})",
+    "procedimientoPagoArgentinaTu": "al confirmar te indico cómo pagar",
+    "procedimientoPagoArgentinaUsted": "al confirmar le indico cómo pagar",
+    "procedimientoPagoQrTu": "el pago se hace con un QR que te envío en ese momento",
+    "procedimientoPagoQrUsted": "el pago se hace con un QR que le envío en ese momento",
+    "procedimientoPagoRecepcionTu": "el pago lo coordina recepción y te doy el botón para escribirle",
+    "procedimientoPagoRecepcionUsted": "el pago lo coordina recepción y le doy el botón para escribirle",
+    "trasDerivarTu": "Con gusto. Si necesitas algo más, escríbeme.",
+    "trasDerivarUsted": "Con gusto. Si necesita algo más, escríbame."
+  }
+}
