@@ -13,18 +13,28 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { cargarFuenteConDatos } from '../datos-del-comercio';
+import { RUTAS_COMUNES_E3 } from '../librerias-comunes-e3';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const FLUJOS = join(AQUI, '../../../../../Flujos');
 const GOLDEN = join(AQUI, 'a.golden.json');
-const DATOS = JSON.parse(readFileSync(join(AQUI, 'a.datos.json'), 'utf8')) as { entregaPorPasos: Record<string, unknown> & { listas: { departamento: Record<string, string> } }; frases: Record<string, string> };
+// E4 (integración): los datos de la pieza viven ya en la «Config base» del comercio (`entregaPorPasos` y las frases `entrega*`), no en un fragmento aparte.
+const CONFIG = JSON.parse(readFileSync(join(AQUI, '../../../../scripts/datos/casa-bermejo/config-base.json'), 'utf8')) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const DATOS = { entregaPorPasos: CONFIG['entregaPorPasos'] as Record<string, unknown> & { listas: { departamento: Record<string, string> } }, frases: Object.fromEntries(Object.entries(CONFIG['frases'] as Record<string, string>).filter(([k]) => k.startsWith('entrega'))) as Record<string, string> };
 
-const RUTAS = [
+function armarRutas(base: string[]): string[] {
+  const i = base.findIndex((r) => r.endsWith('/casa-bermejo/src/lib/bm.js'));
+  const ya = new Set(base);
+  return [...base.slice(0, i), ...RUTAS_COMUNES_E3.filter((r) => !ya.has(r)), ...base.slice(i)];
+}
+const RUTAS_BASE = [
   'src/modulos/venta-digital/cobro.js', 'src/modulos/venta-digital/diferencias.js', 'src/modulos/pedidos/comprobante-diferencias.js', 'src/modulos/venta-digital/avisos.js', 'src/modulos/venta-digital/conversacion.js', 'src/modulos/venta-digital/carrito.js', 'src/modulos/venta-digital/catalogo-externo.js',
   'src/core/sin-agente/mensajes.js', 'src/core/texto/filtro-redaccion.js', 'src/core/texto/negativa-sin-respaldo.js', 'src/core/texto/filtro-redaccion-opciones.js', 'src/modulos/venta-digital/texto-del-modelo.js', 'src/core/texto/identidad.js', 'src/modulos/pedidos/confirmar-pedido.js', 'src/modulos/productos/palabra-tolerante.js', 'src/core/texto/utilidades-de-texto.js', 'src/core/texto/celular.js', 'src/modulos/venta-digital/montos-del-texto.js', 'src/modulos/pedidos/pedido-con-qr-abierto.js', 'src/modulos/pedidos/destino-unico.js', 'src/modulos/catalogo-web/moneda-del-carrito.js', 'src/modulos/pedidos/envio.js', 'src/core/conversacion/respuesta-coherente.js', 'src/modulos/pedidos/consultas-del-cliente.js',
   'src/modulos/pedidos/entrega-por-pasos.js', 'clientes/casa-bermejo/src/lib/bm.js', 'clientes/casa-bermejo/src/lib/bm-venta.js', 'src/modulos/venta-digital/nodos/_comun.js',
   'src/core/texto/frase.js', 'src/modulos/venta-digital/datos-del-comercio.js',
 ].map((r) => join(FLUJOS, r));
+// E4: las piezas comunes del manifiesto (E3 y E4) van antes de `bm.js`, sin repetir las que la lista ya trae.
+const RUTAS = armarRutas(RUTAS_BASE);
 
 /** La función de A1 → la `bm*` que reemplaza. */
 const BM: Record<string, string> = {
@@ -39,18 +49,17 @@ const FUNCIONES = Object.keys(BM);
 const lit = (x: unknown): string => JSON.stringify(x);
 // La fábrica de dependencias, con las `bm*` REALES como dependencias y los textos de `a.datos.json` (los datos entran como literales JSON: son datos de la prueba, no del cliente).
 const EXPR_EP = `EP=(function (F, T, LISTA) {
-  globalThis.ND_NO_NOMBRE_COMUN = BM_NO_NOMBRE_COMUN; globalThis.ND_NO_NOMBRE_FUERTE = BM_NO_NOMBRE_FUERTE;
   return epCrear({
     norm: vcNorm, linea: cbLinea, frase: (c, v) => ctFrase(ctPlantilla(F, c), v === undefined ? {} : v), usted: () => true,
     pasos: () => T.pasos, listas: () => ({ departamento: Object.assign({}, LISTA, { filas: vdDato('departamentos') }) }), modosPorOmision: () => T.modosPorOmision, titulos: () => T.titulos, etiquetas: () => T.etiquetas,
-    leyendaSitio: BM_LEYENDA_SITIO, entregaDeFichaBase: bmEntregaDeFicha, paraMemoria: bmParaMemoria,
-    nombreValido: bmNombreValido, documentoDelTexto: bmCiDelTextoDet, textoLibreValido: bmTextoLibreValido, esControl: bmEsControl, puntuarCoincidencias: bmPuntuarCoincidencias,
+    leyendaSitio: NS_LEYENDA_SITIO, fuerte: bmNd.fuerte, entregaDeFichaBase: bmEntregaDeFicha, paraMemoria: bmParaMemoria,
+    nombreValido: bmNombreValido, documentoDelTexto: bmCiDelTextoDet, textoLibreValido: bmTextoLibreValido, esControl: bmEsControl, puntuarCoincidencias: (t, v, s) => bmCz.puntuar(t, v, s),
   });
 })(${lit(DATOS.frases)}, ${lit(DATOS.entregaPorPasos)}, ${lit(DATOS.entregaPorPasos.listas.departamento)})`;
 const EXPR_CONST_EP = 'EPC=({ ID_RETIRO: EP_ID_RETIRO, ID_ENVIO: EP_ID_ENVIO, ID_CORREGIR: EP_ID_CORREGIR, RE_VERBO_PEDIR: EP_RE_VERBO_PEDIR.source })';
-const EXPR_CONST_BM = 'BMC=({ ID_RETIRO: BM_ID_ENTREGA_RETIRO, ID_ENVIO: BM_ID_ENTREGA_ENVIO, ID_CORREGIR: BM_ID_CORREGIR, RE_VERBO_PEDIR: BM_RE_VERBO_PEDIR.source, TITULO_CORREGIR: BM_TITULO_CORREGIR, MODOS_DEFECTO: BM_MODOS_DEFECTO, PASOS: BM_PASOS_ENTREGA })';
+const EXPR_CONST_BM_HISTORICO = 'BMC=({ ID_RETIRO: BM_ID_ENTREGA_RETIRO, ID_ENVIO: BM_ID_ENTREGA_ENVIO, ID_CORREGIR: BM_ID_CORREGIR, RE_VERBO_PEDIR: BM_RE_VERBO_PEDIR.source, TITULO_CORREGIR: BM_TITULO_CORREGIR, MODOS_DEFECTO: BM_MODOS_DEFECTO, PASOS: BM_PASOS_ENTREGA })';
 type Fn = (...a: unknown[]) => unknown;
-const M = cargarFuenteConDatos<Record<string, any>>(RUTAS, [...Object.values(BM), EXPR_EP, EXPR_CONST_EP, EXPR_CONST_BM]); // eslint-disable-line @typescript-eslint/no-explicit-any
+const M = cargarFuenteConDatos<Record<string, any>>(RUTAS, [EXPR_EP, EXPR_CONST_EP]); // eslint-disable-line @typescript-eslint/no-explicit-any
 const EP = M['EP'] as Record<string, Fn>;
 
 type Caso = { fn: string; args: unknown[]; out?: unknown };
@@ -184,13 +193,15 @@ const roundtrip = (x: unknown): unknown[] => JSON.parse(JSON.stringify(x, (_k, v
 
 type Golden = { base: string; constantes: unknown; casos: { fn: string; args: unknown[]; out: unknown }[] };
 function grabar(): void {
+  throw new Error('El golden de A1 ya no se puede regrabar: las bm* originales fueron reemplazadas por envolturas de la pieza (se grabó con origin/main 8ef54c7ba).');
+  // eslint-disable-next-line no-unreachable
   const casos = corpus().map((cs) => {
     const args = roundtrip(cs.args);   // lo que se graba es lo que se reproduce: un `undefined` suelto queda `null`
     // Un `usted` omitido se graba como argumento que falta (no como `null`): así la prueba reproduce «sin trato» tal cual.
     return { fn: cs.fn, args, out: salidaDe(M[BM[cs.fn]!] as Fn, args) };
   });
   const lineas = casos.map((x) => '    ' + JSON.stringify(x));
-  writeFileSync(GOLDEN, '{\n  "base": "origin/main 8ef54c7ba (bm-venta.js 2291 líneas, bm.js 311)",\n  "constantes": ' + JSON.stringify(M['BMC']) + ',\n  "casos": [\n' + lineas.join(',\n') + '\n  ]\n}\n');
+  writeFileSync(GOLDEN, '{\n  "base": "origin/main 8ef54c7ba (bm-venta.js 2291 líneas, bm.js 311)",\n  "constantes": ' + 'null' + ',\n  "casos": [\n' + lineas.join(',\n') + '\n  ]\n}\n');
 }
 if (process.env['GRABAR_E4'] === '1') grabar();
 const G = JSON.parse(readFileSync(GOLDEN, 'utf8')) as Golden;

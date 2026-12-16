@@ -35,7 +35,7 @@ const cadenas = (v: unknown, salida: string[] = []): string[] => {
 /** Lo que el cliente y el comercio LEEN: el cuerpo completo de cada mensaje y de cada aviso enviado a Meta. */
 const salientes = (r: ResultadoGuion): string[] => r.turnos.flatMap((t) => cadenas([t.mensajes, t.avisos]));
 /** Las claves de `datosDelTenant` del manifiesto de Casa Bermejo (E2): las únicas asignaciones nuevas admitidas en «Config base». */
-const DATOS_DEL_TENANT = ['promptVoz', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento'];
+const DATOS_DEL_TENANT = ['promptVoz', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos'];
 const NUNCA_ACREDITADO = /acreditad|verificad[oa] (el|tu|su) pago|recibimos (tu|su) pago/i;
 
 let ANTES: ResultadoGuion[];
@@ -162,7 +162,7 @@ describe('4. el comparador tiene dientes (cada mutación sembrada en el AHORA lo
     expect(d.some((x) => x.campo.startsWith('mensajes[0]'))).toBe(true);
   });
   it('quitar el botón «Corregir datos» del resumen se detecta', () => {
-    const d = diferenciasDe(mutar(', { id: BM_ID_CORREGIR, title: BM_TITULO_CORREGIR }]), reportado', ']), reportado'), 'venta-bo-valido');
+    const d = diferenciasDe(mutar(", { id: EP_ID_CORREGIR, title: vdDato('entregaPorPasos').titulos.corregir }]), reportado", ']), reportado'), 'venta-bo-valido');
     expect(d.length).toBeGreaterThan(0);
     expect(d.some((x) => x.campo.includes('buttons'))).toBe(true);
   });

@@ -40,6 +40,7 @@
 //   textoLibreValido(texto, max, esCiudad)       → '' o el texto (envuelve `ndTextoLibreValido(texto, max, esCiudad, coincide)` con `coincide = (t) => ep.fraseDeModo(t, true) !== ''`, que el integrador resuelve con la `ep` ya creada).
 //   esControl(texto)                             → ¿palabra de control (cortesía, pagar, pedir una persona, pedir un descuento)? (envuelve `ndEsControl` con quierePagar, quiereHablar y pideDescuento).
 //   puntuarCoincidencias(texto, vendibles, sinTope) → arreglo de coincidencias con el catálogo (de C-1 o de E3a); la pieza solo mira si trae alguna.
+//   fuerte                                       → (opcional) el `Set` de palabras fuertes de A2 (`nd.fuerte`: las de core más los rótulos del documento del comercio); sin él se usa `ND_NO_NOMBRE_FUERTE` de core.
 //   quiereHablar y quierePagar NO los usa esta pieza (solo la envoltura de `esControl`).
 // =============================================================================
 const EP_ID_RETIRO = 'entrega:retiro';
@@ -310,7 +311,7 @@ function epCrear(d) {
   // El nombre NO es: una cortesía, una intención ni una pieza del catálogo. Las listas de palabras son del core (`ND_NO_NOMBRE_FUERTE`); aquí se une con «palabra de control» y con el catálogo.
   function nombreRechazado(t, vendibles) {
     const ws = norm(t).split(' ').filter((w) => w !== '');
-    if (d.esControl(t) || ws.some((w) => ND_NO_NOMBRE_FUERTE.has(w))) return true;
+    if (d.esControl(t) || ws.some((w) => (d.fuerte !== undefined ? d.fuerte : ND_NO_NOMBRE_FUERTE).has(w))) return true;
     if (Array.isArray(vendibles) && vendibles.length > 0) { const co = d.puntuarCoincidencias(t, vendibles); if (Array.isArray(co) && co.length > 0) return true; }
     return false;
   }

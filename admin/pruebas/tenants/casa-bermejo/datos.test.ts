@@ -45,7 +45,7 @@ const enElCodigo = (codigo: string, t: string): boolean => codigo.includes(comoL
 
 describe('E2 · los datos del comercio de Casa Bermejo', () => {
   it('el manifiesto declara las claves y el archivo trae exactamente esas (el lector común las valida: sin teléfonos, sin marcadores, sin claves reservadas)', () => {
-    expect(CLAVES).toEqual(['promptVoz', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento']);
+    expect(CLAVES).toEqual(['promptVoz', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos']);
     expect(Object.keys(DATOS)).toEqual(CLAVES);
   });
   it('«Config base» de los dos flujos lleva cada clave, como texto JSON del dato', () => {
@@ -62,9 +62,9 @@ describe('E2 · los datos del comercio de Casa Bermejo', () => {
     // B9 y B15 (decisión 4 de Andres del 15/12/2026): `textoEnvios` y `textoConfianza` son textos NUEVOS del comercio, que nunca estuvieron en el código: no se buscan en el ANTES (la prueba NEGADA de abajo sí los incluye).
     const nuevos = trozosDe([(DATOS['textos'] as J)['textoEnvios'], (DATOS['textos'] as J)['textoConfianza']]);
     expect(nuevos.length).toBe(2);
-    // E4 (pieza B2): los avisos del sitio («avisoSitio*») se armaban en el código de E3 por partes y con el nombre de la pieza en medio; el texto entero no estaba como literal en el código congelado de E2. Se declaran aquí, por clave, y la prueba NEGADA de abajo exige igual que no queden en `src/`.
+    // E4 (pieza B2): los avisos del sitio («avisoSitio*») y las preguntas de la entrega («entregaPregunta*») se armaban en el código de E3 por partes y con el nombre de la pieza en medio; el texto entero no estaba como literal en el código congelado de E2. Se declaran aquí, por clave, y la prueba NEGADA de abajo exige igual que no queden en `src/`.
     const frasesE4 = DATOS['frases'] as Record<string, string>;
-    const deE4 = trozosDe(Object.keys(frasesE4).filter((k) => k.startsWith('avisoSitio')).map((k) => frasesE4[k]), true);
+    const deE4 = trozosDe(Object.keys(frasesE4).filter((k) => k.startsWith('avisoSitio') || k.startsWith('entregaPregunta')).map((k) => frasesE4[k]), true);
     const hallados = TROZOS.filter((t) => enElCodigo(CODIGO_CONGELADO, t));
     expect(TROZOS.filter((t) => !hallados.includes(t) && !nuevos.includes(t) && !deE4.includes(t))).toEqual([]);
   });

@@ -153,7 +153,7 @@ if (typeof t.seleccionId === 'string' && t.seleccionId.indexOf('entrega:') === 0
 // El toque de una opción de LISTA (departamento: ids `dep:`; `reg:` y `prov:` son listas viejas de Argentina y dan `toque_viejo`): el código escribe el dato SIN modelo si lo había pedido; un id inventado o un dato que no se pidió no cambia nada (`toque_viejo`).
 if (typeof t.seleccionId === 'string' && /^(?:dep|reg|prov):/.test(t.seleccionId)) return salir({ tipo: 'dato_entrega' });
 // El toque de «Corregir datos» (`pedido:corregir`): el código borra los datos de entrega capturados (conserva el modo) y los vuelve a pedir, SIN modelo. Un id que empieza igual pero no es el exacto no hace nada (`toque_viejo`).
-if (typeof t.seleccionId === 'string' && t.seleccionId.indexOf('pedido:corregir') === 0) return salir({ tipo: t.seleccionId === BM_ID_CORREGIR ? 'corregir' : 'toque_viejo' });
+if (typeof t.seleccionId === 'string' && t.seleccionId.indexOf('pedido:corregir') === 0) return salir({ tipo: t.seleccionId === EP_ID_CORREGIR ? 'corregir' : 'toque_viejo' });
 // Si la pregunta de la tienda viene con una de estas, la respuesta de la tienda va antepuesta en el mismo mensaje (`conTienda`); la identidad sin dato de tienda pasa con recepción (la tienda pregunta quedaría sin contestar).
 // La identidad («¿eres un bot?») se decide SIN el texto de la nota del pedido pegado: una nota que menciona la IA no vuelve el mensaje entero una pregunta de identidad.
 // Los detectores de intención (persona, empresa, factura, descuento) leen `n`, que ya va sin la nota: la nota es texto del cliente PARA el comercio, no una orden al asistente (hallazgo I1, revisión formal del PR #1142).

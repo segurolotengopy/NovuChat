@@ -69,18 +69,10 @@ function bmDepartamentos() {
   if (!Array.isArray(d) || d.length === 0 || d.some((p) => !Array.isArray(p) || p.length !== 2 || typeof p[0] !== 'string' || !/^[a-z0-9:_-]+$/.test(p[0]) || typeof p[1] !== 'string' || p[1].trim() === '')) throw new Error('Falta el dato «departamentos» (lista de [id, título]) en los datos del comercio');
   return d;
 }
-function bmTituloDeId(id) {
-  const x = bmDepartamentos().find((p) => p[0] === id);
-  return x ? x[1] : '';
-}
-// ¿El id es de la lista? `dato`: departamento (la única lista que queda).
-function bmIdDeLista(dato, id) {
-  return dato === 'departamento' && typeof id === 'string' && bmDepartamentos().some((p) => p[0] === id) ? id : '';
-}
-// Las filas de la lista de un dato, en la forma de `cmLista`.
-function bmFilasDeLista(dato) {
-  return dato === 'departamento' ? bmDepartamentos().map((p) => ({ id: p[0], title: p[1] })) : [];
-}
+// La lista cerrada de departamentos la maneja la pieza `entrega-por-pasos.js` (`bmEp`, en bm-venta.js): envolturas de una línea, se retiran en E5.
+function bmTituloDeId(id) { return bmEp.tituloDeId(id); }
+function bmIdDeLista(dato, id) { return bmEp.idDeLista(dato, id); }
+function bmFilasDeLista(dato) { return bmEp.filasDeLista(dato); }
 function bmFichaBase() {
   return {
     v: 2, ultimoMs: 0, ultimosIds: [], turnos: 0, saludado: false, fueraDePaisMs: 0, avisoPaisMs: 0,

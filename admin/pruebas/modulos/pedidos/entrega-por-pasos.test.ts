@@ -15,7 +15,9 @@ const AQUI = dirname(fileURLToPath(import.meta.url));
 const RAIZ = join(AQUI, '../../../..');
 const PIEZA = 'Flujos/src/modulos/pedidos/entrega-por-pasos.js';
 const FUENTES = ['Flujos/src/core/texto/frase.js', 'Flujos/src/core/texto/celular.js', 'Flujos/src/core/texto/utilidades-de-texto.js', 'Flujos/src/modulos/pedidos/destino-unico.js', PIEZA];
-const DATOS = JSON.parse(readFileSync(join(AQUI, '../../tenants/casa-bermejo/e4/a.datos.json'), 'utf8')) as { entregaPorPasos: Record<string, unknown>; frases: Record<string, string> };
+// Los datos de ejemplo de la pieza son los de Casa Bermejo (E4: viven ya en su «Config base»: `entregaPorPasos` y las frases `entrega*`).
+const CONFIG_BERMEJO = JSON.parse(readFileSync(join(AQUI, '../../../scripts/datos/casa-bermejo/config-base.json'), 'utf8')) as { entregaPorPasos: Record<string, unknown>; frases: Record<string, string> };
+const DATOS = { entregaPorPasos: CONFIG_BERMEJO.entregaPorPasos, frases: Object.fromEntries(Object.entries(CONFIG_BERMEJO.frases).filter(([k]) => k.startsWith('entrega'))) as Record<string, string> };
 
 /** Cada frase del dato, reducida a «clave» + sus marcadores: el texto real no entra a esta prueba. */
 const FRASES_NEUTRAS = Object.fromEntries(Object.entries(DATOS.frases).map(([k, v]) => [k, '«' + k + '»' + (v.match(/\{[A-Z][A-Z0-9_]*\}/g) ?? []).map((m) => ' ' + m).join('')]));
