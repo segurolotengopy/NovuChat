@@ -25,10 +25,10 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 15/12/2026: re-fijadas por la etapa E2 de la migración de Casa Bermejo, al traer main con ese reclamo (los datos del comercio pasan del código a `config-base.json`; la equivalencia de comportamiento la prueba la red de paridad).
   // 15/12/2026: re-fijadas por los reclamos de la auditoría de venta (piezas comunes `qa`, `du`, `mc`, `qd` y `tm`; diferencias declaradas en la paridad §5).
   // 16/12/2026: re-fijadas por la etapa E3 de la migración de Casa Bermejo (lo idéntico de `bm*` pasa a piezas comunes; la equivalencia de comportamiento la prueba `paridad.test.ts`, 0 diferencias), y de nuevo en su ronda 1 de compuerta (comentario de la pieza común).
-  // 16/12/2026 (ronda 1 del PR 1350): re-fijadas al traer main y sacar lo propio del comercio de la pieza D a dato.
+  // 16/12/2026 (ronda 1 del PR 1350, y de nuevo al traer el bloque 2 de main): re-fijadas al traer main y sacar lo propio del comercio de la pieza D a dato.
   // 16/12/2026: re-fijadas por la etapa E4 de la migración de Casa Bermejo (integra las piezas comunes D, E, C, B1, B2, A2, A1 y F; el texto de la pieza de negativa no cambia: solo cambia el código propio que la rodea y la equivalencia la prueba `paridad.test.ts`, 0 diferencias nuevas).
-  'casa-bermejo.json': '262d4ba2-f9cf16b3-42bd6387-26cf05d1-5a01da0e-4e7b3aac-a62475bd-28befff4'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '2233cf90-f1cedc83-110d3da9-80389f41-34bf27d0-11d6fecc-767991c6-5e5d3e85'.replace(/-/g, ''),
+  'casa-bermejo.json': '4f10bb6b-fa4893f7-e4a454fc-9a3904f4-69245b8e-5138c9c6-8849caca-73961597'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '33c55aae-ff0ee279-8dc150fc-b4f6fe3b-13e789dd-04eca602-8ea242fc-bed53bcf'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

@@ -126,10 +126,10 @@ function tiCrear(d) {
     const hor = u.horario !== '' ? d.frase('promptTiendaHorario', { DATO: dato(u.horario) }) : d.frase('promptTiendaSinHorario', {});
     return d.frase('promptTienda', { UBICACION: ub, HORARIO: hor });
   };
-  // «Retira en: <dirección>» con el dato del comercio; sin dirección cargada, nada (jamás una inventada). El espacio inicial lo pone el código: la frase no lo lleva.
+  // «Retira en: <dirección>» con el dato del comercio; sin dirección cargada, nada (jamás una inventada). El párrafo aparte (línea en blanco) lo pone el código: la frase no lo lleva (16/12/2026).
   const retiroEn = (c) => {
     const u = ubicacion(c.base, c.respCatalogo, c.cfg);
-    return u.direccion !== '' ? ' ' + d.frase('tiendaRetiraEn', { DIRECCION: punto(u.direccion) }) : '';
+    return u.direccion !== '' ? '\n\n' + d.frase('tiendaRetiraEn', { DIRECCION: punto(u.direccion) }) : '';
   };
   // El cliente pregunta DÓNDE queda la tienda (texto normalizado `n`; `crudo` es el texto original, solo para ver un «dirección:» de datos). Estructural y a propósito estrecho; nunca con cifras ni palabras de envío, pedido o pago.
   const pideUbicacion = (n, crudo, enCurso) => {

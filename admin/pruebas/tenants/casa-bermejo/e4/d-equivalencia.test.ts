@@ -138,8 +138,8 @@ describe('E4 · D: valores literales, escritos a mano (el golden dice «igual»,
     expect(T.respuesta(u, false, true, false)).toBe('Nuestro horario: 8 a 12.');
     expect(T.respuesta({ ...u, direccion: 'Calle Uno 10!' }, true, false, true)).toContain('Nos ubicamos en: Calle Uno 10!\n\n');
   });
-  it('«Retira en» lleva su espacio inicial y un punto final; sin dirección, nada', () => {
-    expect(T.retiroEn({ base: { ubicacionTienda: 'Av. Dos 20' }, respCatalogo: null, cfg: {} })).toBe(' Retira en: Av. Dos 20.');
+  it('«Retira en» va en su párrafo (línea en blanco antes) y lleva un punto final; sin dirección, nada', () => {
+    expect(T.retiroEn({ base: { ubicacionTienda: 'Av. Dos 20' }, respCatalogo: null, cfg: {} })).toBe('\n\nRetira en: Av. Dos 20.');
     expect(T.retiroEn({ base: { mapaTienda: MAPA }, respCatalogo: null, cfg: {} })).toBe('');
   });
   it('el prompt: dirección entre <<< >>>, mapa sin dirección, y lo que falta dicho sin inventar', () => {

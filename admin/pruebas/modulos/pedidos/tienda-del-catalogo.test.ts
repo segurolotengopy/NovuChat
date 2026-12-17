@@ -87,8 +87,8 @@ describe('el respaldo va subcampo por subcampo', () => {
   it('el dato sospechoso del catálogo no tapa al del tenant', () => {
     expect(T['ubicacion'](base, ok({ direccion: 'https://ajeno.example' }), {}).direccion).toBe('Av. Dos 20');
   });
-  it('«Retiro en» solo con dirección cargada; el espacio inicial lo pone el código', () => {
-    expect(T['retiroEn']({ base, respCatalogo: null, cfg: {} })).toBe(' Retiro en: Av. Dos 20.');
+  it('«Retiro en» solo con dirección cargada; el párrafo aparte (línea en blanco) lo pone el código', () => {
+    expect(T['retiroEn']({ base, respCatalogo: null, cfg: {} })).toBe('\n\nRetiro en: Av. Dos 20.');
     expect(T['retiroEn']({ base: { mapaTienda: MAPA }, respCatalogo: null, cfg: {} })).toBe('');
   });
 });

@@ -13,6 +13,8 @@
 //   qdPideDescuento(n)                -> el mensaje normalizado pide un descuento o una rebaja
 //   qdEsPregunta(crudo, n)            -> el mensaje es una pregunta (signo o inicio interrogativo, tras un saludo)
 //   qdConsulta(n, crudo, hayPedido)   -> 'seguimiento' | 'confianza' | 'envios' | ''
+//   qdPreguntaPago(n)                 -> pregunta cómo se paga o si aceptan un medio (el texto lo arma el flujo según lo que el comercio tiene cargado)
+//   qdTextoPago(medio, usted)         -> cómo se paga: 'transferencia', 'qr' o, sin cobro cargado, lo coordina recepción. Nunca afirma un pago ni da un alias
 //   qdTexto(clave, base)              -> el texto del comercio para 'envios' o 'confianza' ('' si falta o es un marcador)
 //   qdTextoSeguimiento(lineas)        -> lo que el código sabe del pedido ('' si no hay líneas)
 //   qdMotivoAviso(clave)              -> el motivo del aviso al comercio ('' si la clave no avisa)
@@ -25,18 +27,36 @@ var QD_ENVIO = /\b(?:envio|envios|enviar(?:lo|la|los|las|me|melo|mela)? (?:a|al|
 var QD_AJENO_AL_ENVIO = /\b(?:comprobante|captura|pago|pagar|qr|datos|fotos?|imagen|imagenes|videos?|catalogo|lista|informacion|cotizacion|link|enlace|ubicacion|direccion|nombre|carnet|ci)\b/;
 var QD_LEYENDA = /\b(?:precio final|se confirman?|confirmamos)\b/;
 
+// Errores de tipeo frecuentes en estas preguntas («asén envío a…», «hasen embios»): se corrigen SOLO para reconocer la consulta; nunca cambian lo que se guarda ni lo que ve el modelo.
+function qdSinTipeo(n) {
+  return String(n === undefined || n === null ? '' : n).replace(/\b(?:asen|hasen|acen|azen|hazen)\b/g, 'hacen').replace(/\b(?:realisan|reali[sz]an)\b/g, 'realizan').replace(/\b(?:tinen|tienn?en|tiennen)\b/g, 'tienen')
+    .replace(/\b(?:embi|enbi|emvi)(o|os|an|ar|arme|arlo|arla)\b/g, 'envi$1').replace(/\bgaranti[sz]a\b/g, 'garantia');
+}
+function qdPreguntaPago(n) {
+  var t = qdSinTipeo(n).replace(QD_SALUDO, '');
+  if (t === '' || t.length > 120 || /\b(?:ya|pague|pagamos|pagado|transferi|deposite|comprobante|captura|factura|para pagar)\b/.test(t)) return false;
+  if (/\b(?:mand\w*|pas\w*|envi\w*|dame|deme)\b.*\bqr\b/.test(t)) return false;   // pedir el QR («que me pases el QR») es pagar, no preguntar cómo
+  return /\b(?:como|cual|cuales|donde|cuando|a que cuenta)\b.*\b(?:pago|pagos|pagar|se paga|pagaria|cobran)\b/.test(t) || /\b(?:forma|formas|medio|medios|metodo|metodos|opciones|tema) (?:de|del) pago\b/.test(t)
+    || /\b(?:acepta|aceptan|reciben|recibe)\b.*\b(?:transferencia|transferencias|qr|alias|deposito)\b/.test(t) || /\b(?:puedo|se puede|puede) pagar\b/.test(t);
+}
+function qdTextoPago(medio, usted) {
+  var su = usted === true ? 'su' : 'tu', te = usted === true ? 'le' : 'te';
+  if (medio === 'transferencia') return 'El pago es por transferencia: al confirmar ' + su + ' pedido ' + te + ' explico cómo seguir.';
+  if (medio === 'qr') return 'El pago se hace con un QR que ' + te + ' envío al confirmar ' + su + ' pedido.';
+  return 'El pago lo coordina recepción al confirmar ' + su + ' pedido.';
+}
 function qdPideDescuento(n) {
   return /\b(descuento|descuentos|rebaja|rebajas|regateo|regatear|mejor precio|precio especial|me lo deja en)\b/.test(String(n || ''));
 }
 
 function qdEsPregunta(crudo, n) {
   if (/[?¿]/.test(String(crudo === undefined || crudo === null ? '' : crudo))) return true;
-  var t = String(n === undefined || n === null ? '' : n).replace(QD_SALUDO, '');
+  var t = qdSinTipeo(n).replace(QD_SALUDO, '');
   return QD_INICIO_PREGUNTA.test(t);
 }
 
 function qdConsulta(n, crudo, hayPedido) {
-  var t = String(n === undefined || n === null ? '' : n);
+  var t = qdSinTipeo(n);
   var c = String(crudo === undefined || crudo === null ? '' : crudo);
   if (t === '' || t.length > 200) return '';
   if (rcEsSeguimiento(c, hayPedido === true)) return 'seguimiento';

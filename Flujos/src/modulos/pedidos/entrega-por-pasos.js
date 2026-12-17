@@ -303,7 +303,7 @@ function epCrear(d) {
   function modoDicho(texto, lista, enDatos) {
     // El mensaje ENTERO es la elección, con o sin destino («envíenlo a Cochabamba»): el destino NO se lee del texto: lo pide el código en su paso (departamento por la lista, ciudad aparte).
     const entera = modoDeLista(fraseDeModo(texto, false) || fraseDeModo(texto, true), lista);
-    if (entera !== '' || enDatos !== true) return entera;
+    if (entera !== '' || (enDatos !== true && (/[?¿]/.test(String(texto)) || !/\b(?:quiero|quisiera|comprar|compro|llevo|llevar|dame|deme|pedir)\b[^,;]*[,;]/i.test(String(texto))))) return entera;   // Sin que se haya pedido el modo, solo una COMPRA lo trae («quiero 1 parlante, lo recojo en tienda», 16/12/2026); una pregunta no elige
     const tramos = crudoDe(texto).split(/[,;]/).map((x) => x.trim()).filter((x) => x !== '');
     if (tramos.length < 2) return '';
     const clases = new Set(tramos.map((x) => fraseDeModo(x, true)).filter((x) => x !== ''));
