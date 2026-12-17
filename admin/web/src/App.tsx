@@ -5,6 +5,9 @@ import { rolEn } from './core/lib/sesion';
 import { cuentasDe, guardarUltima } from './core/lib/cuentaActiva';
 import { Proteger } from './core/componentes/Proteger';
 import { Marca } from './central/componentes/Marca';
+import { BotonMenu } from './central/componentes/BotonMenu';
+import { GruposDelMenu } from './central/componentes/GruposDelMenu';
+import { useMenuLateral } from './central/lib/useMenuLateral';
 import { EncabezadoComercio } from './central/componentes/EncabezadoComercio';
 import { SiNoOculta, useConsolaOculta } from './central/componentes/ConsolaOculta';
 import { esVisible } from '../../functions/src/central/consola-oculta';
@@ -16,6 +19,9 @@ import { Conversaciones } from './central/paginas/Conversaciones';
 import { Consumo } from './central/paginas/Consumo';
 import { Usuarios } from './central/paginas/Usuarios';
 import { Contactos } from './central/paginas/Contactos';
+import { Bloqueados } from './central/paginas/Bloqueados';
+import { useCantidadBloqueados } from './central/lib/useBloqueados';
+import { rotuloBloqueados } from './central/lib/bloqueo';
 import { EstadoCuenta } from './central/paginas/EstadoCuenta';
 import { Pagar } from './central/paginas/Pagar';
 import { Reclamos } from './central/paginas/Reclamos';
@@ -25,6 +31,9 @@ import { Tablero, TableroDeLaCuenta } from './central/paginas/Tablero';
 import { SoloConVariasCuentas } from './central/componentes/SoloConVariasCuentas';
 import { SelectorDeCuenta } from './central/componentes/SelectorDeCuenta';
 import { MiCuenta } from './central/paginas/MiCuenta';
+import { Manual } from './central/paginas/Manual';
+import { BotonAyuda, rutaDelManual } from './central/componentes/Ayuda';
+import { seccionDelInicio } from './central/lib/ayuda';
 import { Catalogo } from './modulos/productos/Catalogo';
 import { Campanas } from './modulos/campanas/Campanas';
 import { Cobro } from './modulos/cobros/Cobro';
@@ -81,7 +90,9 @@ const TITULOS: Record<string, string> = {
   negocios: 'Negocios',
   administrar: 'Administrar negocio',
   bitacora: 'Bitácora',
+  bloqueados: 'Teléfonos bloqueados',
   'mi-cuenta': 'Mi cuenta',
+  manual: 'Manual',
   configuracion: 'Configuración',
   conversaciones: 'Conversaciones',
   usuarios: 'Usuarios',
@@ -123,17 +134,20 @@ function Cabecera() {
   // Mientras carga (`null`) no se pinta «Pagar»: no aparece y desaparece.
   const ocultos = useConsolaOculta(tenantId);
   useTituloDePagina(modulos);
+  const { abierto, alternar, cerrar, botonRef, esEscritorio } = useMenuLateral(pathname);
   // Recuerda la última cuenta usada: solo una preferencia para destacarla en el
   // selector; la autorización la decide el servidor en cada petición.
   const miembroDeLaRuta = tenantDeLaRuta !== undefined && cuentas.includes(tenantDeLaRuta);
   useEffect(() => {
     if (uid && tenantDeLaRuta && miembroDeLaRuta) guardarUltima(uid, tenantDeLaRuta);
   }, [uid, tenantDeLaRuta, miembroDeLaRuta]);
-  if (!usuario) return null;
-
   const rol = tenantId ? rolEn(permisos, tenantId) : null;
   const esAdminDelNegocio = rol === 'admin';
   const esPersona = rol === 'admin' || rol === 'oper';
+  // «Teléfonos bloqueados (N)»: solo el administrador del negocio (no el propietario de NovuChat), como la lista de siempre.
+  const veBloqueados = esAdminDelNegocio && !permisos.propietario;
+  const bloqueados = useCantidadBloqueados(tenantId, veBloqueados, pathname);
+  if (!usuario) return null;
 
   return (
     /* La cabecera es PEGAJOSA y su contenido va dentro de `.contenedor`, igual
@@ -144,15 +158,22 @@ function Cabecera() {
        una encima de la otra. */
     <header className="cabecera">
       <div className="contenedor nav">
+      <BotonMenu abierto={abierto} alAlternar={alternar} botonRef={botonRef} />
       <Marca />
-      <nav>
+      {/* El comercio que se está mirando y si es PRUEBA o PRODUCCIÓN, en LA MISMA línea que la marca (17/11/2026,
+          pedido de Andres: antes tenía una franja propia debajo). Si el nombre es largo se recorta con «…»; el chip solo
+          se pide a quien las reglas le dejan leer `cuenta/estado`: admin y propietario. */}
+      {tenantId &&
+        <EncabezadoComercio tenantId={tenantId} leeCuenta={esAdminDelNegocio || permisos.propietario} />}
+      {/* «Ayuda» en TODAS las pantallas (13/12/2026): explica la pantalla actual y enlaza a su sección del manual. */}
+      <BotonAyuda tenantId={tenantId}
+        seccionDeInicio={seccionDelInicio({ propietario: permisos.propietario, cuentas: cuentas.length })} />
+      {!esEscritorio && abierto && <div className="menu-velo" onClick={cerrar} aria-hidden="true" />}
+      <nav id="menu-lateral" aria-label="Menú principal" className="menu-lateral" inert={!abierto}>
+        {/* Los enlaces y sus condiciones se deciden AQUÍ; `GruposDelMenu` solo los reparte por grupo (`menuGrupos.ts`). */}
+        <GruposDelMenu pathname={pathname}>
         {permisos.propietario && <NavLink to="/negocios">Negocios</NavLink>}
         {permisos.propietario && <NavLink to="/bitacora">Bitácora</NavLink>}
-        {/* Con varias cuentas se ofrece volver al selector (salvo que ya se esté
-            en él o en el inicio, que lo muestra): adivinar cuál quiere ver sería
-            peor que preguntarlo. Dentro de una cuenta, «Inicio» lleva a SU tablero. */}
-        {!permisos.propietario && cuentas.length > 1 && pathname !== '/cuentas' && pathname !== '/' &&
-          <NavLink to="/cuentas">Cambiar de cuenta</NavLink>}
         {tenantId && esPersona && <NavLink to={`/negocio/${tenantId}/inicio`}>Inicio</NavLink>}
         {tenantId && esAdminDelNegocio &&
           <NavLink to={`/negocio/${tenantId}/configuracion`}>Configuración</NavLink>}
@@ -182,6 +203,8 @@ function Cabecera() {
           <NavLink to={`/negocio/${tenantId}/usuarios`}>Usuarios</NavLink>}
         {tenantId && esAdminDelNegocio &&
           <NavLink to={`/negocio/${tenantId}/contactos`}>Contactos</NavLink>}
+        {tenantId && veBloqueados &&
+          <NavLink to={`/negocio/${tenantId}/bloqueados`}>{rotuloBloqueados(bloqueados)}</NavLink>}
         {tenantId && (esPersona || permisos.propietario) &&
           <NavLink to={`/negocio/${tenantId}/consumo`}>Consumo</NavLink>}
         {tenantId && esAdminDelNegocio &&
@@ -196,17 +219,22 @@ function Cabecera() {
           <NavLink to={`/negocio/${tenantId}/reclamos`}>Reclamos</NavLink>}
         {tenantId && esAdminDelNegocio &&
           <NavLink to={`/negocio/${tenantId}/bitacora`}>Bitácora</NavLink>}
+        </GruposDelMenu>
+        {/* «Mi cuenta» y «Salir» viven al pie del menú (17/11/2026): la barra de arriba queda solo con ☰ y la marca. */}
+        <div className="menu-pie">
+          {/* Con varias cuentas se ofrece volver al selector (salvo que ya se esté
+              en él o en el inicio, que lo muestra): adivinar cuál quiere ver sería
+              peor que preguntarlo. Va al pie, junto a «Mi cuenta» y «Salir»
+              (pedido de Andres, 09/12/2026): es de la sesión, no del negocio. */}
+          {!permisos.propietario && cuentas.length > 1 && pathname !== '/cuentas' && pathname !== '/' &&
+            <NavLink to="/cuentas">Cambiar de cuenta</NavLink>}
+          {/* «Manual»: la ayuda de todas las pantallas, con índice. Dentro del negocio se filtra por su menú. */}
+          <NavLink to={rutaDelManual(tenantId)}>Manual</NavLink>
+          <NavLink to="/mi-cuenta">Mi cuenta</NavLink>
+          <button type="button" className="menu-salir" onClick={salir}>Salir</button>
+        </div>
       </nav>
-      <NavLink to="/mi-cuenta">Mi cuenta</NavLink>
-      <button type="button" className="btn btn-secondary" onClick={salir}>Salir</button>
       </div>
-      {/* El comercio que se está mirando y si es PRUEBA o PRODUCCIÓN. Va en
-          una franja propia debajo del menú y no al lado de la marca: la fila
-          de arriba ya lleva hasta trece enlaces, y el nombre de un negocio
-          largo los empujaba fuera de la pantalla. El chip solo se pide a quien
-          las reglas le dejan leer `cuenta/estado`: admin y propietario. */}
-      {tenantId &&
-        <EncabezadoComercio tenantId={tenantId} leeCuenta={esAdminDelNegocio || permisos.propietario} />}
     </header>
   );
 }
@@ -227,7 +255,7 @@ function Entrada() {
   const { usuario, cargando } = useSesion();
   if (cargando) return <p>Cargando…</p>;
   if (usuario) return <Navigate to="/" replace />;
-  return <Ingresar />;
+  return <><div className="ayuda-de-ingreso"><BotonAyuda sinManual /></div><Ingresar /></>;
 }
 
 /**
@@ -274,6 +302,9 @@ export function App() {
             necesita poder cambiar su contraseña. */}
         <Route path="/mi-cuenta" element={
           <Proteger><><Cabecera /><MiCuenta /></></Proteger>} />
+        {/* El manual lo lee cualquiera que haya entrado, como «Mi cuenta»: es texto de ayuda. */}
+        <Route path="/manual" element={
+          <Proteger><><Cabecera /><Manual /></></Proteger>} />
         <Route path="/negocios" element={
           <Proteger requiere="propietario"><><Cabecera /><Tenants /></></Proteger>} />
         {/* PLATAFORMA: un negocio visto por NovuChat. Los tres ejes, el modelo,
@@ -295,6 +326,8 @@ export function App() {
           <Proteger requiere="adminTenant"><><Cabecera /><Usuarios /></></Proteger>} />
         <Route path="/negocio/:tenantId/contactos" element={
           <Proteger requiere="adminTenant"><><Cabecera /><Contactos /></></Proteger>} />
+        <Route path="/negocio/:tenantId/bloqueados" element={
+          <Proteger requiere="adminTenant"><><Cabecera /><Bloqueados /></></Proteger>} />
         {/* Pestañas de FLUJO. Se pintan solo si el negocio tiene ese flujo, y
             las reglas rechazan la escritura si no lo tiene: la ruta existe
             siempre, la puerta la cierra el servidor. */}
@@ -337,6 +370,8 @@ export function App() {
           <Proteger requiere="adminOPropietario"><><Cabecera /><SiNoOculta id="pagar"><Pagar /></SiNoOculta></></Proteger>} />
         <Route path="/negocio/:tenantId/reclamos" element={
           <Proteger requiere="miembroTenant"><><Cabecera /><Reclamos /></></Proteger>} />
+        <Route path="/negocio/:tenantId/manual" element={
+          <Proteger requiere="miembroOPropietario"><><Cabecera /><Manual /></></Proteger>} />
         <Route path="/negocio/:tenantId/bitacora" element={
           <Proteger requiere="adminTenant"><><Cabecera /><Bitacora /></></Proteger>} />
         </Route>

@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { codigoDe, ejecutar, leerFlujo } from './lib/flujo';
 
-const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/experimental/agenda-minima');
+const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/clientes/agenda-minima');
 const COMUN = readFileSync(join(RAIZ, 'src/nodos/_comun.js'), 'utf8');
 const FUENTE_CNNORM = /function cnNorm\(t\) \{[\s\S]*?\n\}\n/.exec(COMUN)?.[0] ?? '';
 
@@ -39,7 +39,9 @@ describe('cnNorm de agenda-minima', () => {
   it('el fuente lleva escapes, sin caracteres invisibles crudos', () => {
     expect(FUENTE_CNNORM).toContain('\\p{Default_Ignorable_Code_Point}');
     expect(FUENTE_CNNORM).toContain('\\p{Cf}');
-    for (const t of [COMUN, ...['agenda-minima.v0.json', 'agenda-minima.prueba.json'].map((j) => readFileSync(join(RAIZ, j), 'utf8'))]) {
+    // La pieza común del core `utilidades-de-texto.js` (el trato, 04/12/2026) va incluida byte a byte y trae un selector de variación crudo DENTRO de una expresión de emoji (`utLimitarEmojis`, que este flujo no usa): no es un invisible que evada una regla de Bellido, así que se aparta antes de mirar.
+    const CORE_DE_TEXTO = JSON.stringify(readFileSync(join(RAIZ, '../../src/core/texto/utilidades-de-texto.js'), 'utf8').trimEnd()).slice(1, -1);
+    for (const t of [COMUN, ...['agenda-minima.v0.json', 'agenda-minima.prueba.json'].map((j) => readFileSync(join(RAIZ, j), 'utf8').split(CORE_DE_TEXTO).join(''))]) {
       expect(/[\p{Default_Ignorable_Code_Point}\p{Cf}\u2800]/u.test(t)).toBe(false);
     }
     expect(/[\u{e0000}-\u{e007f}]/u.test(COMUN)).toBe(false);
@@ -87,7 +89,7 @@ describe('cnNorm de agenda-minima', () => {
 
   it('los JSON versionados llevan el cnNorm del fuente', () => {
     for (const j of ['agenda-minima.v0.json', 'agenda-minima.prueba.json']) {
-      const f = leerFlujo(`experimental/agenda-minima/${j}`);
+      const f = leerFlujo(`clientes/agenda-minima/${j}`);
       const conNorm = f.nodes.filter((n) => typeof n.parameters?.jsCode === 'string' && n.parameters.jsCode.includes('function cnNorm'));
       expect(conNorm.length).toBeGreaterThan(0);
       for (const n of conNorm) expect(codigoDe(f, n.name)).toContain(FUENTE_CNNORM.trimEnd());

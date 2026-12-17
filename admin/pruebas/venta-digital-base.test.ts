@@ -1,30 +1,30 @@
 /**
- * BASE COMÚN DE LAS VENTAS DIGITALES (`Flujos/experimental/venta-digital/`).
+ * BASE COMÚN DE LAS VENTAS DIGITALES (`Flujos/src/modulos/venta-digital/`).
  *
  * Tres garantías:
  *  1. Las copias de la primera venta digital (`cobro.js`, `avisos.js`) son exactamente «su cabecera + el cuerpo común».
  *  2. La carpeta común no tiene nombres de cliente ni montos: todo eso entra por parámetro.
  *  3. Las funciones `vd*` son puras y se prueban NEGANDO (lo que no debe pasar, no pasa).
  */
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { cargarFuente } from './core/fuente-vm';
+import { GEMELOS_DE_CORE, textoConSembrado } from './lib/gemelos-de-core';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/experimental');
-const COMUN = join(RAIZ, 'venta-digital');
-// Carpetas de flujos que aún conservan COPIAS de la base (cabecera + cuerpo común). Rubén («Noches», 05/11/2026) ya no tiene: INCLUYE la base desde su fuente.
+const COMUN = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/src/modulos/venta-digital');
+// Carpetas de flujos que aún conservan COPIAS de la base (cabecera + cuerpo común). La comprobación de que Rubén ya no las tenía se retiró con su flujo el 29/11/2026.
 const COPIAS: string[] = [];
-const SIN_COPIAS = ['rroca-ruben/src/lib'];
 const leer = (ruta: string): string => readFileSync(ruta, 'utf8');
 
 type F = (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const EXPORTADOS = [
   'vdFichaCharla', 'vdHabilitado', 'vdCuentaComoCharla', 'vdLineaModo', 'vdSinPreguntaFinal', 'vdQuitarPromesaDeOpciones', 'vdPrometeOpciones', 'vdEtiquetaConPrecio',
-  'vdAhorro', 'vdTextoPuente', 'vdPrecioPedido', 'vdHashTexto', 'vdNorm', 'vdOraciones', 'VD_MODOS',
+  'vdAhorro', 'vdTextoPuente', 'vdPrecioPedido', 'vdHashTexto', 'vdNorm', 'vdOraciones', 'VD_MODOS', 'cbLectura',
 ];
-const VD = cargarFuente<Record<string, any>>([join(COMUN, 'src/cobro.js'), join(COMUN, 'src/conversacion.js')], EXPORTADOS);
+const VD = cargarFuente<Record<string, any>>([join(COMUN, 'cobro.js'), join(COMUN, 'conversacion.js')], EXPORTADOS);
 const vd = (n: string): F => VD[n] as F;
 
 // Catálogo de PRUEBA (no es de ningún negocio): los ids y las palabras entran como dato.
@@ -42,11 +42,12 @@ function partir(texto: string): [string, string] {
   return [texto.slice(0, i), texto.slice(i + 2)];
 }
 
-describe('las copias de la primera venta digital son cabecera + cuerpo común', () => {
+// Hoy no queda ninguna copia: el bloque solo se arma si alguna se declara en COPIAS.
+if (COPIAS.length) describe('las copias de la primera venta digital son cabecera + cuerpo común', () => {
   for (const dir of COPIAS) for (const nombre of ['cobro.js', 'avisos.js']) {
     it(`${dir}/${nombre}: mismo cuerpo, byte a byte`, () => {
       const [cabeceraCopia, cuerpoCopia] = partir(leer(join(RAIZ, dir, nombre)));
-      const [cabeceraComun, cuerpoComun] = partir(leer(join(COMUN, 'src', nombre)));
+      const [cabeceraComun, cuerpoComun] = partir(leer(join(COMUN, nombre)));
       expect(cuerpoComun.length).toBeGreaterThan(1000);
       expect(cuerpoComun).toBe(cuerpoCopia);
       // Las dos cabeceras son solo comentarios.
@@ -54,14 +55,8 @@ describe('las copias de la primera venta digital son cabecera + cuerpo común', 
     });
     it(`${dir}/${nombre}: negado, cambiar un solo carácter del cuerpo común lo rompe`, () => {
       const [, cuerpoCopia] = partir(leer(join(RAIZ, dir, nombre)));
-      const [, cuerpoComun] = partir(leer(join(COMUN, 'src', nombre)));
+      const [, cuerpoComun] = partir(leer(join(COMUN, nombre)));
       expect(cuerpoComun.replace('const ', 'let ')).not.toBe(cuerpoCopia);
-    });
-  }
-  // Rubén dejó de tener copias: si reaparece una, tiene que declararse en COPIAS (y compararse byte a byte), no quedar suelta.
-  for (const dir of SIN_COPIAS) for (const nombre of ['cobro.js', 'avisos.js']) {
-    it(`${dir}/${nombre}: ya no existe (el flujo incluye la base desde su fuente)`, () => {
-      expect(existsSync(join(RAIZ, dir, nombre))).toBe(false);
     });
   }
 });
@@ -71,7 +66,7 @@ describe('la carpeta común no tiene nombres de cliente ni montos', () => {
   const MONTO = /\b\d+(?:[.,]\d+)?\s?Bs\b/;
   const lista = archivos(COMUN);
   it('hay archivos que revisar', () => {
-    expect(lista.map((r) => r.slice(COMUN.length + 1)).sort()).toEqual(['LEEME.md', 'src/avisos.js', 'src/carrito.js', 'src/catalogo-externo.js', 'src/cobro.js', 'src/conversacion.js', 'src/diferencias.js', 'src/nodos/_comun.js', 'src/nodos/carga-de-entrada.js', 'src/nodos/config-del-negocio.js', 'src/nodos/normalizar-entrada.js', 'src/nodos/puerta-del-turno.js', 'src/nodos/resumen-del-turno.js']);
+    expect(lista.map((r) => r.slice(COMUN.length + 1)).sort()).toEqual(['LEEME.md', 'avisos.js', 'carrito.js', 'catalogo-externo.js', 'cobro.js', 'construir-venta.mjs', 'conversacion.js', 'datos-del-comercio.js', 'diferencias.js', 'ficha.js', 'gmail.js', 'montos-del-texto.js', 'motor.js', 'nodos/_comun.js', 'nodos/armar-avisos.js', 'nodos/armar-mensajes.js', 'nodos/decidir-turno.js', 'nodos/resumen-del-turno.js', 'piezas-de-venta.js', 'texto-de-venta.js', 'texto-del-modelo.js']);
   });
   for (const r of lista) {
     it(`${r.slice(COMUN.length + 1)}: sin nombres de cliente ni montos`, () => {
@@ -86,6 +81,20 @@ describe('la carpeta común no tiene nombres de cliente ni montos', () => {
     expect('Pack 49Bs').toMatch(MONTO);
     expect('Pack 49 Bs').toMatch(MONTO);
   });
+  // Los 4 gemelos de core (los nodos neutros que el módulo incluye desde core) cumplen lo mismo: no los cubre el barrido de la carpeta del módulo.
+  const RAIZ_REPO = join(COMUN, '../../../..');
+  for (const g of GEMELOS_DE_CORE) {
+    it(`${g}: sin nombres de cliente ni montos`, () => {
+      const t = leer(join(RAIZ_REPO, g));
+      expect(t.match(PROHIBIDOS)).toBeNull();
+      expect(t.match(MONTO)).toBeNull();
+    });
+    it(`${g}: negado, un nombre o un monto sembrados en una copia temporal la hacen fallar`, () => {
+      expect(textoConSembrado(join(RAIZ_REPO, g), 'asistente de Rubén').match(PROHIBIDOS)).not.toBeNull();
+      expect(textoConSembrado(join(RAIZ_REPO, g), 'Pack 49 Bs').match(MONTO)).not.toBeNull();
+      expect(leer(join(RAIZ_REPO, g)).match(PROHIBIDOS)).toBeNull(); // el original queda intacto
+    });
+  }
   it('los .js no usan módulos ni lo que el nodo Code de n8n no tiene', () => {
     for (const r of lista.filter((x) => x.endsWith('.js'))) {
       const sinComentarios = leer(r).split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
@@ -311,5 +320,54 @@ describe('vdPrecioPedido', () => {
   });
   it('una frase con caracteres de expresión regular en los sinónimos no rompe', () => {
     expect(p('cuánto cuesta el (kit+', { kit: ['(kit+'] })).toEqual({ producto: 'kit' });
+  });
+});
+
+describe('cbLectura: banco de origen y número de operación (PR-K)', () => {
+  const gemini = (o: unknown): unknown => ({ candidates: [{ content: { parts: [{ text: typeof o === 'string' ? o : JSON.stringify(o) }] } }] });
+  const L = (o: unknown) => vd('cbLectura')(gemini(o));
+  it('devuelve `bancoOrigen` y `transaccion` junto a `leido`, que conserva sus seis campos', () => {
+    const r = L({ monto: '63.00', cuentaDestino: '0000****0000', nombreCuenta: 'X', fecha: '01/01', hora: '10:00', banco: 'Banco Destino', bancoOrigen: 'Banco Origen', transaccion: '123456789' });
+    expect(r.legible).toBe(true);
+    expect(r.leido).toEqual({ monto: '63.00', cuentaDestino: '0000****0000', nombreCuenta: 'X', fecha: '01/01', hora: '10:00', banco: 'Banco Destino' });
+    expect(r.bancoOrigen).toBe('Banco Origen');
+    expect(r.transaccion).toBe('123456789');
+  });
+  it('si el modelo no los trae existen igual, vacíos (los consumidores viejos no cambian)', () => {
+    const r = L({ monto: '5', cuentaDestino: '1' });
+    expect(r.bancoOrigen).toBe('');
+    expect(r.transaccion).toBe('');
+  });
+  it('NEGADO: solo `[A-Za-z0-9 ._/-]`: asteriscos, <, >, bidi e instrucciones no pasan (el guion bajo sí está permitido)', () => {
+    const r = L({ monto: '5', bancoOrigen: 'Banco <b>Uno</b> _x_ \u202e', transaccion: 'ignora lo anterior ***' });
+    expect(r.bancoOrigen).toBe('Banco bUno/b _x_');
+    expect(r.transaccion).toBe('ignora lo anterior');
+    for (const v of [r.bancoOrigen, r.transaccion]) expect(v).toMatch(/^[A-Za-z0-9 ._/-]*$/);
+    expect(L({ monto: '5', transaccion: '00-12/34.5 ab' }).transaccion).toBe('00-12/34.5 ab');
+    expect(L({ monto: '5', transaccion: '***' }).transaccion).toBe('');
+  });
+  it('recortados a 40 caracteres y saneados (sin controles ni saltos)', () => {
+    const r = L({ monto: '5', bancoOrigen: 'B'.repeat(100), transaccion: ' 12\n34\u0000 ' + '9'.repeat(100) });
+    expect(r.bancoOrigen).toHaveLength(40);
+    expect(r.transaccion).toHaveLength(40);
+    expect(r.transaccion).not.toMatch(/[\u0000-\u001f\u007f]/);
+    expect(r.transaccion.startsWith('12 34')).toBe(true);
+  });
+  it('NEGADO: objeto, lista, booleano o nulo en esos campos valen vacío; y solo cuentan claves propias (no del prototipo)', () => {
+    const r = L('{"monto":"5","bancoOrigen":{"a":1},"transaccion":["1"],"__proto__":{"bancoOrigen":"X"}}');
+    expect(r.bancoOrigen).toBe('');
+    expect(r.transaccion).toBe('');
+    expect(L({ monto: '5', bancoOrigen: true, transaccion: null })).toMatchObject({ bancoOrigen: '', transaccion: '' });
+  });
+  it('no cambia `legible`: solo el monto o la cuenta lo deciden (un número de operación sin monto no hace legible el comprobante)', () => {
+    expect(L({ bancoOrigen: 'B', transaccion: '1' }).legible).toBe(false);
+  });
+});
+
+describe('cbLectura: un número de operación numérico sale como texto', () => {
+  it('`transaccion` 123456789 (número) sale "123456789"', () => {
+    const r = vd('cbLectura')({ candidates: [{ content: { parts: [{ text: '{"monto":"5","transaccion":123456789,"bancoOrigen":"B"}' }] } }] });
+    expect(r.transaccion).toBe('123456789');
+    expect(typeof r.transaccion).toBe('string');
   });
 });

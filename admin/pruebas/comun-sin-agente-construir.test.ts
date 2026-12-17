@@ -1,5 +1,5 @@
 /**
- * EL ARMADOR GENÉRICO (`Flujos/experimental/comun-sin-agente/construir.mjs`).
+ * EL ARMADOR GENÉRICO (`Flujos/src/core/sin-agente/construir.mjs`).
  *
  * Tres cosas se prueban, cada regla con su caso negativo:
  *  1. EQUIVALENCIA: con el config que describe a «Agenda mínima», el armador genérico produce, byte por byte,
@@ -10,7 +10,7 @@
  *     repetir ids o nombres de nodo, quitar un nodo que no existe, o escribir en el modo `--verificar`.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,15 +18,19 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { entornoDelEmulador } from './core/entorno-del-hijo.ts';
 import {
   armarVariante, codigoDe, construir, leerProyecto, type ConfigDeConstruccion,
-} from '../../Flujos/experimental/comun-sin-agente/construir.mjs';
-import { injertarGuardado } from '../../Flujos/experimental/comun-sin-agente/src/guardado.mjs';
-import { injertarCrm, ramaCrm, rutasPaqueteCrmSenales } from '../../Flujos/experimental/comun-sin-agente/construir-crm.mjs';
+} from '../../Flujos/src/core/sin-agente/construir.mjs';
+import { injertarGuardado } from '../../Flujos/src/core/sin-agente/guardado.mjs';
+import { injertarCrm, ramaCrm, rutasPaqueteCrmSenales } from '../../Flujos/src/modulos/crm/construir-crm.mjs';
 
+// @ts-expect-error módulo .mjs sin tipos
+import { reglaDeIdentidadDelCore } from '../../Flujos/clientes/agenda-minima/regla-identidad.mjs';
+import { injertarIndicador } from '../../Flujos/src/core/indicador/indicador-escritura.mjs';
+import { injertarRafaga } from '../../Flujos/src/core/rafaga/rafaga.mjs';
 const aqui = dirname(fileURLToPath(import.meta.url));
 // Los proyectos de juguete viven en una carpeta temporal: el tope de lectura de las pruebas es esa carpeta.
 const TOPE = tmpdir();
-const COMUN = join(aqui, '../../Flujos/experimental/comun-sin-agente');
-const AGENDA = join(aqui, '../../Flujos/experimental/agenda-minima');
+const COMUN = join(aqui, '../../Flujos/src/core/sin-agente');
+const AGENDA = join(aqui, '../../Flujos/clientes/agenda-minima');
 
 // --- EL CONFIG DE «AGENDA MÍNIMA», escrito aquí: su carpeta no se toca -------------------------------
 const CONFIG_AGENDA: ConfigDeConstruccion = {
@@ -41,19 +45,52 @@ const CONFIG_AGENDA: ConfigDeConstruccion = {
     'm-no-aceptado': ['../../src/core/medios/medio-no-aceptado.js'],
   },
   variantes: [
-    { archivo: 'agenda-minima.v0.json', quitar: 'Entrada de prueba', nombre: 'NovuChat — Agenda mínima (v0)' },
+    { archivo: 'agenda-minima.v0.json', quitar: 'Entrada de prueba', nombre: 'NovuChat Bellido — Agendamiento (Pediatría)' },
     { archivo: 'agenda-minima.prueba.json', quitar: 'WhatsApp Trigger', nombre: 'NovuChat — Agenda mínima (v0, prueba)' },
   ],
 };
 
 describe('el armador genérico produce los JSON de Agenda mínima, byte por byte', () => {
   const p = leerProyecto(AGENDA, CONFIG_AGENDA);
-  // `agenda-minima/construir.mjs` injerta DESPUÉS la rama común del guardado de medios (`comun-sin-agente/src/guardado.mjs`): se injerta igual aquí.
+  // B4 (08/12/2026): cinco nodos de Agenda mínima viven en core como variantes declaradas (`sin-agente/agenda/`); la plantilla sigue diciendo `nodos/<archivo>.js`.
+  const EN_CORE = new Set(['normalizar-entrada', 'config-del-negocio', 'uso-extendido', 'comercio-no-operativo', 'carga-de-entrada']);
+  const deCore = (archivo: string): string => join(COMUN, 'agenda', archivo);
+  const leerNodoDeLaCarpeta = p.leerNodo;
+  p.leerNodo = (ruta, nodo) => {
+    const m = /^nodos\/([a-z-]+)\.js$/.exec(ruta);
+    return m && EN_CORE.has(m[1]!) ? readFileSync(deCore(`${m[1]}.js`), 'utf8').trimEnd() : leerNodoDeLaCarpeta(ruta, nodo);
+  };
+  // `agenda-minima/construir.mjs` injerta DESPUÉS la rama común del guardado de medios (`src/core/sin-agente/guardado.mjs`): se injerta igual aquí.
   // Y la rama del miniCRM (módulo `crm`, 04/11/2026), que `construir.mjs` de Agenda mínima genera ANTES del guardado: se arma aquí por su cuenta.
   const mapaCrm = (JSON.parse(readFileSync(join(aqui, '../scripts/datos/bellido/crm.json'), 'utf8')) as { crm: unknown }).crm;
   const paquetesCrm = rutasPaqueteCrmSenales() as Record<string, string[]>;
   const conGuardado = (texto: string): string => {
     const flujo = JSON.parse(texto);
+    // `agenda-minima/construir.mjs` pone `NIEGA_IA_CORE` (la regla de identidad del core, derivada) justo DELANTE del código propio de «Armar mensajes»: se hace igual aquí.
+    // La BAJA común (`core/conversacion/baja.js`, 17/11/2026) va incluida byte a byte DELANTE del código propio de «Decidir turno» y de «Armar mensajes» (antes de la regla de identidad), y la expresión de «Reportar mensaje (entrante)» es la literal de la pieza.
+    const baja = readFileSync(join(aqui, '../../Flujos/src/core/conversacion/baja.js'), 'utf8').trimEnd();
+    const conBaja = (nombre: string, archivo: string, regla = ''): void => {
+      const nodo = flujo.nodes.find((n: { name: string }) => n.name === nombre) as { parameters: { jsCode: string } };
+      const propio = readFileSync(join(AGENDA, archivo), 'utf8').trimEnd();
+      nodo.parameters.jsCode = `${nodo.parameters.jsCode.slice(0, nodo.parameters.jsCode.length - propio.length - 1)}${baja}\n\n${regla}${propio}\n`;
+    };
+    // El TRATO de los textos fijos (04/12/2026): `core/texto/utilidades-de-texto.js` va incluido byte a byte DELANTE del código propio de «Config del negocio», «Comercio no operativo» y «Armar mensajes» (antes de la baja).
+    const utilidades = readFileSync(join(aqui, '../../Flujos/src/core/texto/utilidades-de-texto.js'), 'utf8').trimEnd();
+    for (const [nombre, archivo] of [['Config del negocio', 'config-del-negocio.js'], ['Comercio no operativo', 'comercio-no-operativo.js'], ['Armar mensajes', 'armar-mensajes.js']] as const) {
+      const nodo = flujo.nodes.find((n: { name: string }) => n.name === nombre) as { parameters: { jsCode: string } };
+      const propio = readFileSync(EN_CORE.has(archivo.replace(/\.js$/, '')) ? deCore(archivo) : join(AGENDA, 'src/nodos', archivo), 'utf8').trimEnd();
+      nodo.parameters.jsCode = `${nodo.parameters.jsCode.slice(0, nodo.parameters.jsCode.length - propio.length - 1)}${utilidades}\n\n${propio}\n`;
+    }
+    conBaja('Decidir turno', 'src/nodos/decidir-turno.js');
+    // El aviso a recepción con el cliente (`core/conversacion/aviso-recepcion.js`, 22/11/2026) va incluido byte a byte DELANTE de la regla de identidad y del código propio de «Armar mensajes».
+    const avisoRecepcion = readFileSync(join(aqui, '../../Flujos/src/core/conversacion/aviso-recepcion.js'), 'utf8').trimEnd();
+    // La negativa sin respaldo (`core/texto/negativa-sin-respaldo.js`, 10/12/2026) va incluida byte a byte DESPUÉS del aviso a recepción y DELANTE de la regla de identidad.
+    const negativa = readFileSync(join(aqui, '../../Flujos/src/core/texto/negativa-sin-respaldo.js'), 'utf8').trimEnd();
+    conBaja('Armar mensajes', 'src/nodos/armar-mensajes.js', `${avisoRecepcion}\n\n${negativa}\n\n${reglaDeIdentidadDelCore() as string}\n\n`);
+    const expresion = /^const BJ_BAJA = (\/.+\/i);$/m.exec(baja)![1]!;
+    const plegado = /^function bjPlegar\(texto\) \{\n {2}return String\(texto === undefined \|\| texto === null \? '' : texto\)(\..+);\n\}$/m.exec(baja)![1]!;
+    const reporte = flujo.nodes.find((n: { name: string }) => n.name === 'Reportar mensaje (entrante)') as { parameters: { jsonBody: string } };
+    reporte.parameters.jsonBody = reporte.parameters.jsonBody.replace(/evento: \/.+\/i\.test\(String\(t\.texto \|\| ''\)\) \? 'no_contactar' : undefined/, () => `evento: ${expresion}.test(String(t.texto || '')${plegado}) ? 'no_contactar' : undefined`);
     const rama = ramaCrm({ credencial: '@@cred:crm', desde: 'Armar mensajes', paquete: 'crm-decidir-senales', x: 9080, y: 640 });
     for (const n of rama.nodes as Array<{ parameters: { jsCode?: string }; credentials?: Record<string, { name: string }> }>) {
       const m = /^@@medio:(.+)$/.exec(String(n.parameters.jsCode ?? ''));
@@ -66,7 +103,10 @@ describe('el armador genérico produce los JSON de Agenda mínima, byte por byte
     if (!flujo.nodes.some((n: { name: string }) => n.name === 'WhatsApp Trigger')) { // la variante de prueba: el id de planilla va vacío
       for (const a of flujo.nodes.find((n: { name: string }) => n.name === 'Config base').parameters.assignments.assignments) if (a.name === 'planillaProspectosId') a.value = '';
     }
+    if (flujo.nodes.some((n: { name: string }) => n.name === 'WhatsApp Trigger')) flujo.settings = { ...flujo.settings, errorWorkflow: 'REEMPLAZAR_ID_ERROR_WORKFLOW' }; // M6 (07/12/2026): solo la salida de producción lleva la alerta de envío incierto
     injertarGuardado(flujo, { guardarUrl: 'https://us-east1-novuchat-demo.cloudfunctions.net/guardarMedio' });
+    injertarIndicador(flujo, { ancla: { nodo: '¿Extraer?' } }); // el indicador de escritura (21/11/2026), como lo arma el constructor
+    injertarRafaga(flujo, { ancla: { nodo: '¿Atención normal?', salida: 0, destino: '¿Bajar medio?' }, fuente: 'Interpretar entrada', consumidor: 'Decidir turno', campos: { texto: 'texto' }, posicion: [2360, 380] }); // la ráfaga (25/11/2026), como la arma el constructor
     injertarCrm(flujo, mapaCrm);
     return `${JSON.stringify(flujo, null, 2)}\n`;
   };
@@ -80,10 +120,21 @@ describe('el armador genérico produce los JSON de Agenda mínima, byte por byte
     expect(otro).not.toBe(readFileSync(join(AGENDA, 'agenda-minima.v0.json'), 'utf8'));
   });
   it('construir(…, {verificar:true}) sobre Agenda mínima no escribe nada (y, sin la rama del guardado que injerta su constructor, no está al día)', () => {
-    const antes = CONFIG_AGENDA.variantes.map((v) => readFileSync(join(AGENDA, v.archivo), 'utf8'));
-    const r = construir(AGENDA, { verificar: true, config: CONFIG_AGENDA });
+    // B4: los cinco nodos de core se ponen en `src/nodos/` de una COPIA en un temporal (la carpeta real ya no los tiene); el repositorio no se toca.
+    const raiz = mkdtempSync(join(tmpdir(), 'comun-sin-agente-agenda-'));
+    temporales.push(raiz);
+    const copia = join(raiz, 'Flujos/clientes/agenda-minima');
+    mkdirSync(copia, { recursive: true });
+    cpSync(AGENDA, copia, { recursive: true, filter: (src) => !src.endsWith('.local.json') });
+    for (const n of EN_CORE) cpSync(deCore(`${n}.js`), join(copia, 'src/nodos', `${n}.js`));
+    for (const m of ['preparar-transcripcion.js', 'anuncio-por-titular.js', 'preparar-imagen.js', 'medio-no-aceptado.js']) {
+      mkdirSync(join(raiz, 'Flujos/src/core/medios'), { recursive: true });
+      cpSync(join(COMUN, '../medios', m), join(raiz, 'Flujos/src/core/medios', m));
+    }
+    const antes = CONFIG_AGENDA.variantes.map((v) => readFileSync(join(copia, v.archivo), 'utf8'));
+    const r = construir(copia, { verificar: true, config: CONFIG_AGENDA, tope: raiz });
     expect(r.every((x) => x.existia && !x.alDia)).toBe(true);
-    expect(CONFIG_AGENDA.variantes.map((v) => readFileSync(join(AGENDA, v.archivo), 'utf8'))).toEqual(antes);
+    expect(CONFIG_AGENDA.variantes.map((v) => readFileSync(join(copia, v.archivo), 'utf8'))).toEqual(antes);
   });
 });
 
@@ -176,6 +227,12 @@ describe('lo que el armador NUNCA hace', () => {
   it('NIEGA: un paquete que el config no declara', () => {
     const dir = proyecto();
     expect(() => codigoDe(leerProyecto(dir, null, { tope: TOPE }), '@@solo+inexistente:nodos/nodo-uno.js', 'N')).toThrow(/no declara el paquete/);
+  });
+  it('NIEGA: un nombre heredado de Object («constructor») no cuenta como paquete declarado', () => {
+    const p = leerProyecto(proyecto(), null, { tope: TOPE });
+    for (const marca of ['@@todo+constructor:nodos/nodo-uno.js', '@@medio:constructor', '@@comun>constructor']) {
+      expect(() => codigoDe(p, marca, 'N'), marca).toThrow(/no declara el paquete «constructor»/);
+    }
   });
   it('NIEGA: un paquete (o librería, o común) fuera de la raíz permitida', () => {
     for (const extra of [

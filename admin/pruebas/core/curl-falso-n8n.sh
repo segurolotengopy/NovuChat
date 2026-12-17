@@ -35,12 +35,13 @@ FLUJO_POR_DEFECTO='{"id":"7","name":"Flujo de prueba","active":false,"nodes":[],
 LISTA_VACIA='{"data":[]}'
 ruta="${url#*/api/v1}"; ruta="${ruta%%\?*}"
 case "$metodo $ruta" in
-  "POST /workflows/"*/activate)   cuerpo='{"id":"7","name":"Flujo de prueba","active":true}' ;;
+  "POST /workflows/"*/activate)   cuerpo='{"id":"7","name":"Flujo de prueba","active":true}'; codigo="${CODIGO_ACTIVAR:-200}" ;;
   "POST /workflows/"*/deactivate) cuerpo='{"id":"7","name":"Flujo de prueba","active":false}' ;;
   "POST /workflows")              cuerpo='{"id":"99","name":"Flujo de prueba","active":false,"nodes":[]}' ;;
   "PUT /workflows/"*)             cuerpo="${RESPUESTA_FLUJO:-$FLUJO_POR_DEFECTO}" ;;
   "GET /workflows/"*)             cuerpo="${RESPUESTA_FLUJO:-$FLUJO_POR_DEFECTO}" ;;
   "GET /credentials")             cuerpo="${RESPUESTA_CREDENCIALES:-$LISTA_VACIA}"; codigo="${CODIGO_CREDENCIALES:-200}" ;;
+  "GET /workflows")               cuerpo="${RESPUESTA_LISTA_FLUJOS-$LISTA_VACIA}"; codigo="${CODIGO_LISTA_FLUJOS:-200}" ;;
   "GET /executions")              cuerpo="${RESPUESTA_EJECUCIONES:-$LISTA_VACIA}" ;;
   "GET /executions/"*)            cuerpo='{"id":"1","status":"error","data":{"resultData":{"runData":{}}}}' ;;
   *)                              cuerpo="$LISTA_VACIA" ;;

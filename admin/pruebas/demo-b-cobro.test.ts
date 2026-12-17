@@ -33,11 +33,13 @@
  * prueba en verde mientras el flujo se rompe.
  */
 import { describe, expect, it } from 'vitest';
+import { NODOS_DEL_GUARDADO, NODOS_DEL_GUARDADO_SALIENTE } from '../../Flujos/src/core/sin-agente/guardado.mjs';
+import { esNodoIndicador } from '../../Flujos/src/core/indicador/indicador-escritura.mjs';
 import {
   type J, codigoDe, configBase, destinos, ejecutar, entradas, expresion, leerFlujo, nodo, plantilla,
 } from './lib/flujo.ts';
 
-const f = leerFlujo('demo-b-venta-cobro.json');
+const f = leerFlujo('clientes/demo-b/demo-b-venta-cobro.json');
 const y = (nombre: string) => nodo(f, nombre).position?.[1] ?? Number.NaN;
 
 /** Nada de lo que sale al cliente puede afirmar que un pago entró. */
@@ -238,7 +240,7 @@ describe('(2) La red de la prohibición 3 cambia con el modo', () => {
     // Si las dos se separan, un vertical corrige y el otro no, y nadie lo nota
     // hasta que un cliente lee «pago acreditado» sobre un QR de verdad.
     const b = codigoDe(f, 'Procesar respuesta');
-    const a = codigoDe(leerFlujo('platinum-agendamiento.json'), 'Procesar respuesta');
+    const a = codigoDe(leerFlujo('clientes/demo-a/demo-a-agendamiento.json'), 'Procesar respuesta');
     const regex = /const AFIRMA_COBRO = (\/.+\/i);/;
     expect(regex.exec(b)?.[1]).toBe(regex.exec(a)?.[1]);
     expect(b).toContain('y ellos confirman el pago.');
@@ -483,8 +485,13 @@ describe('(5) El comprobante: quién lo desvía y quién NO', () => {
     expect(destinos(f, 'Leer comprobante (imagen)')).toEqual(['Interpretar lectura']);
     // Y la rama falsa de la compuerta es la que lleva al modelo: desde el
     // 28/09/2026 pasando por «¿Trae un medio?», que sin medio va derecho.
-    expect(destinos(f, '¿Es un comprobante?', 1)).toEqual(['¿Trae un medio?']);
-    expect(destinos(f, '¿Trae un medio?', 1)).toEqual(['AI Agent NovuChat']);
+    // Desde el 29/11/2026 (B2) pasa antes por «Menú por código», que sin el dato `menu` devuelve el item tal cual (ningún agente).
+    expect(destinos(f, '¿Es un comprobante?', 1)).toEqual(['Menú por código']);
+    expect(destinos(f, 'Menú por código')).toEqual(['¿Trae un medio?']);
+    // Desde el 28/11/2026 (Estándar de venta) el texto pasa antes por «Catálogo por código»: responde el código o, con la salida falsa, el agente.
+    expect(destinos(f, '¿Trae un medio?', 1)).toEqual(['Catálogo por código']);
+    expect(destinos(f, 'Catálogo por código')).toEqual(['¿Responde el código?']);
+    expect(destinos(f, '¿Responde el código?', 1)).toEqual(['AI Agent NovuChat']);
   });
 });
 
@@ -536,6 +543,19 @@ describe('(6) Lo que se le dice al cliente según el cotejo: ninguno afirma un p
     expect(pasa('¿Avisar del cobro?', { ...s, numeroDueno: '59170000009' })).toBe(false);
   });
 
+  it('NO CUADRA con VARIAS diferencias: las nombra TODAS (destinatario primero) con frases fijas, sin copiar lo leído; una frase desconocida sale genérica (07/11/2026)', () => {
+    const s = responder({ statusCode: 200, body: { resultado: 'no_cuadra', importe: 597, diferencias: [
+      'El comprobante dice 350 y el pedido es de 597.',
+      'El depósito fue a la cuenta 987654321, que no es la del QR.',
+      'El depósito figura a «PERSONA AJENA SA» y la cuenta es de «UN NEGOCIO».',
+      'Algo nuevo que dice PERSONA AJENA y la cuenta 987654321.',
+    ] } }, previo());
+    const r = String(s['respuesta']);
+    expect(r).toMatch(/Hay varios datos que no me coinciden \(la cuenta de destino no es la del QR, el nombre del destinatario no coincide con el de la cuenta, el comprobante dice 350 y tu pedido es de 597 y otro dato del comprobante\)/);
+    expect(r).not.toMatch(/987654321|PERSONA AJENA|UN NEGOCIO/);
+    expect(r).not.toMatch(AFIRMA_PAGO);
+    expect(String(s['motivoTransferencia'])).toContain('PERSONA AJENA');
+  });
   it('NO CUADRA e ILEGIBLE: lo revisa una persona, y el aviso SALE de verdad', () => {
     for (const [resultado, marca] of [['no_cuadra', /no me coincide/i], ['ilegible', /no pude leerlo/i]] as const) {
       const s = responder({ statusCode: 200, body: { resultado,
@@ -756,7 +776,12 @@ describe('(9) El orden del lienzo y el costo en mensajes', () => {
       const host = /^=?https:\/\/([^/?#{]+)/i.exec(url)?.[1]?.toLowerCase() ?? '';
       return host === HOST_META || host.endsWith(`.${HOST_META}`);
     };
-    const porGraph = f.nodes.filter((n) => n.type === 'n8n-nodes-base.httpRequest'
+    // La rama común del GUARDADO de medios (11/11/2026) habla con Graph para BAJAR el medio del cliente («Pedir el medio a Meta», «Descargar medio») y para su
+    // aviso de falla, que solo sale si el medio no se pudo guardar: no es un mensaje por conversación (0 agregados), por eso se la deja fuera de este conteo.
+    // La rama del guardado de la imagen SALIENTE (16/11/2026) tampoco: solo hace GET de la imagen que ya se envió y la sube a `guardarMedio`; no manda ningún mensaje.
+    const porGraph = f.nodes.filter((n) => n.type === 'n8n-nodes-base.httpRequest' && !(NODOS_DEL_GUARDADO as string[]).includes(n.name) && !(NODOS_DEL_GUARDADO_SALIENTE as string[]).includes(n.name)
+      // El indicador de escritura (21/11/2026) es `status: read` + `typing_indicator`: NO es un mensaje (0 agregados por conversación); `esNodoIndicador` mira nombre Y forma.
+      && !esNodoIndicador(n)
       && vaAMeta(String(n.parameters['url'] ?? ''))).map((n) => n.name);
     // F3a (02/10/2026): el segundo HTTP a Graph es el botón de «pasar con una
     // persona», que lleva el MISMO texto en un interactivo: reemplaza al texto

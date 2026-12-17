@@ -194,26 +194,26 @@ test.describe('COB-08 · Configuración de QR: textos en cada estado', () => {
   async function abrirQr(page: Page): Promise<void> {
     await entrar(page, USUARIOS.adminFogon);
     await page.goto(`/negocio/${FOGON}/cobro`);
-    await expect(page.getByRole('heading', { name: 'Tu QR de cobro' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Su QR de cobro' })).toBeVisible();
   }
 
   test('sin QR, registrado sin cobrar, cobrando, cobrando con el reemplazo oculto y con monto fijo: ningún texto afirma un pago acreditado', async ({ page }) => {
     await abrirQr(page);
-    await expect(page.getByText('Todavía no cargaste ningún QR propio')).toBeVisible();
+    await expect(page.getByText('Todavía no cargó ningún QR propio')).toBeVisible();
     await barrer(page, 'QR · vacío');
 
     await fijarCobroReal(FOGON, { ...REGISTRADO, activo: false });
     await expect(page.getByText('Guardado, todavía sin cobrar')).toBeVisible();
-    await expect(page.getByText('El asistente sigue enviando el QR de demostración')).toBeVisible();
+    await expect(page.getByText('Está verificado y en pausa: su asistente todavía no cobra con este QR.')).toBeVisible();
     await barrer(page, 'QR · registrado sin cobrar');
 
     await fijarCobroReal(FOGON, ACTIVO);
     await expect(page.getByText('Cobrando', { exact: true })).toBeVisible();
-    await expect(page.getByText('El asistente envía este QR a tus clientes.')).toBeVisible();
+    await expect(page.getByText('El asistente envía este QR a sus clientes.')).toBeVisible();
     await barrer(page, 'QR · cobrando');
 
     await fijarConsolaOculta(FOGON, ['reemplazoQr']);
-    await expect(page.getByText('Tu QR está cobrando. Para cambiarlo')).toBeVisible();
+    await expect(page.getByText('Su QR está cobrando. Para cambiarlo')).toBeVisible();
     await barrer(page, 'QR · cobrando con reemplazo oculto');
     await fijarConsolaOculta(FOGON, null);
 
@@ -247,28 +247,25 @@ test.describe('COB-08 · Configuración de QR: textos en cada estado', () => {
     await llenar();
     await page.getByRole('button', { name: 'Guardar mi QR' }).click();
     await expect(page.getByText('QR guardado y verificado')).toBeVisible();
-    await expect(page.getByText('El asistente todavía envía el QR de demostración')).toBeVisible();
+    await expect(page.getByText('Queda en pausa hasta que NovuChat active el cobro real para su negocio.')).toBeVisible();
     await expect(page.getByText('El QR vence en menos de 180 días.')).toBeVisible();
     await barrer(page, 'QR · guardado con advertencias');
   });
 
-  test('prueba hermana: con el cobro real activo y SIN QR de demostración, la pantalla dice «Cobrando» y que no hay QR de demostración', async ({ page }) => {
+  test('prueba hermana: con el cobro real activo y SIN QR de demostración, la pantalla dice «Cobrando» y que no hay imagen de QR cargada por NovuChat', async ({ page }) => {
     await fijarCobroReal(FOGON, ACTIVO);
     await fijarQrDeDemostracion(FOGON, false);
     await abrirQr(page);
     await expect(page.getByText('Cobrando', { exact: true })).toBeVisible();
-    await expect(page.getByText('No hay ningún QR de demostración cargado.')).toBeVisible();
+    await expect(page.getByText('Todavía no hay una imagen de QR cargada por NovuChat.')).toBeVisible();
     await barrer(page, 'QR · cobro real sin demostración');
   });
 
-  test('DEFECTO prohibición 3 (modos excluyentes): con un QR de demostración cargado Y el cobro real activo, la pantalla no debería decir a la vez «Cobrando» y «Hay un QR de demostración cargado»', async ({ page }) => {
-    // Hoy FALLA: dice las dos cosas. Los dos modos nunca conviven en un negocio (CLAUDE.md, prohibición 3); la exclusión hoy la hace
-    // solo el script que activa el cobro real. Cuando la pantalla lo marque o lo oculte, se pone roja y se quita la marca.
-    test.fail(true, 'prohibición 3 (CLAUDE.md): cobro simulado y real a la vez se muestran sin marca alguna en Configuración de QR');
+  test('prohibición 3 (modos excluyentes): con una imagen de QR cargada por NovuChat Y el cobro real activo, la pantalla no habla de QR de demostración ni de simulacro', async ({ page }) => {
     await fijarCobroReal(FOGON, ACTIVO);
     await fijarQrDeDemostracion(FOGON, true);
     await abrirQr(page);
     await expect(page.getByText('Cobrando', { exact: true })).toBeVisible();
-    await expect(page.getByText('Hay un QR de demostración cargado.')).toHaveCount(0, { timeout: 3_000 });
+    await expect(page.getByText(/demostración|simulacro|simulado/i)).toHaveCount(0, { timeout: 3_000 });
   });
 });

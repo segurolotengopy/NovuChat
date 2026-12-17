@@ -5,6 +5,7 @@ import { Navigate, useParams } from 'react-router-dom';
 import { db, funciones } from '../../core/lib/firebase';
 import { TextoSeguro } from '../../central/componentes/TextoSeguro';
 import { capacidadesDeConsola, useModulos } from '../../central/lib/flujos';
+import { Pista } from '../../central/componentes/Pista';
 
 /**
  * =============================================================================
@@ -122,13 +123,15 @@ function InventarioDelNegocio({ tenantId }: { tenantId: string }) {
 
   return (
     <section>
-      <h2>Inventario</h2>
-      <p className="ayuda">
-        Lo que el asistente descuenta cuando vende. <strong>Un producto sin
-        existencias cargadas se ofrece siempre</strong>: mientras no cargue un
-        número, nada cambia. Cuando llega a cero, el asistente deja de ofrecerlo
-        y dice que se acabó — no que no lo tiene.
-      </p>
+      <div className="titulo-con-pista">
+        <h2>Inventario</h2>
+        <Pista de="Inventario">
+          Lleva las existencias de los productos que usted decide controlar.{' '}
+          Cuando llega a cero, el asistente deja de ofrecerlo y dice que se acabó. Los pedidos
+          de su catálogo web descuentan solos; lo vendido por WhatsApp se ajusta con «Contar».
+        </Pista>
+      </div>
+      <p className="ayuda"><strong>Un producto sin existencias cargadas se ofrece siempre.</strong></p>
 
       {controlados.length > 0 && (
         <div className="cuadricula">
@@ -177,8 +180,8 @@ function InventarioDelNegocio({ tenantId }: { tenantId: string }) {
       <h3>Movimientos</h3>
       {movimientos.length === 0 ? (
         <p className="vacio">
-          Sin movimientos todavía. Acá va a aparecer cada venta que descuente
-          existencias, y cada conteo o reposición que usted haga.
+          Sin movimientos todavía. Aquí aparecerán los pedidos del catálogo web que descuenten
+          existencias y cada conteo o reposición que usted haga.
         </p>
       ) : (
         <table className="table">
@@ -249,7 +252,7 @@ function FilaStock({ item, ocupado, onMover, onDejar }: {
       <td>
         <input inputMode="numeric" placeholder="hay…" value={contar} disabled={ocupado}
                onChange={(e) => setContar(e.target.value)} />
-        <button type="button" className="btn btn-secondary btn-chico" disabled={ocupado}
+        <button type="button" className="btn btn-secondary" disabled={ocupado}
                 onClick={() => void enviar('fijarEn', contar, () => setContar(''))}>
           Contar
         </button>
@@ -258,14 +261,14 @@ function FilaStock({ item, ocupado, onMover, onDejar }: {
         <input inputMode="numeric" placeholder="entraron…" value={reponer}
                disabled={ocupado || !controla}
                onChange={(e) => setReponer(e.target.value)} />
-        <button type="button" className="btn btn-secondary btn-chico" disabled={ocupado || !controla}
+        <button type="button" className="btn btn-secondary" disabled={ocupado || !controla}
                 onClick={() => void enviar('sumar', reponer, () => setReponer(''))}>
           Reponer
         </button>
       </td>
       <td>
         {controla && (
-          <button type="button" className="btn btn-ghost btn-chico"
+          <button type="button" className="btn btn-ghost"
                   onClick={() => void onDejar(item.id)}>
             Dejar de controlar
           </button>

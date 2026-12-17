@@ -16,7 +16,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { RAIZ_FLUJOS, leerManifiesto } from '../../scripts/ensamblar-flujo.mjs';
 import { entornoDelEmulador } from './entorno-del-hijo.ts';
 
@@ -48,7 +48,7 @@ function nodosConMarcadorNoDeclarado(flujo: Flujo, declarados: string[]): string
 
 const leer = (f: string): Flujo => JSON.parse(readFileSync(join(RAIZ_FLUJOS, f), 'utf8')) as Flujo;
 const declaradosDe = (f: string): string[] => {
-  if (f.includes('/') || !existsSync(join(RAIZ_FLUJOS, 'manifiestos', f))) return [];
+  if (f.startsWith('experimental/') || !existsSync(join(RAIZ_FLUJOS, 'manifiestos', f))) return [];
   const m = leerManifiesto(f) as { conservanMarcadores?: Record<string, string> } | null;
   return Object.keys(m?.conservanMarcadores ?? {});
 };
@@ -56,8 +56,11 @@ const declaradosDe = (f: string): string[] => {
 const ARCHIVOS = jsonDeFlujos();
 
 describe('Higiene de los flujos: ningún id de credencial', () => {
-  it('el inventario incluye los 10 flujos y los de experimental/', () => {
-    expect(ARCHIVOS.filter((f) => !f.includes('/')).length).toBe(10);
+  it('el inventario incluye los 9 flujos de la raíz, los de los Demo A y B en clientes/ y los de experimental/', () => {
+    // Mudanza del Demo A (25/11/2026): el agendamiento salió de la raíz (11 → 10) y se sigue revisando desde clientes/demo-a/; los recordatorios siguen en la raíz.
+    // Mudanza del Demo B (25/11/2026): la venta con cobro salió de la raíz (10 → 9) y se sigue revisando desde clientes/demo-b/.
+    expect(ARCHIVOS.filter((f) => !f.includes('/')).length).toBe(9);
+    expect(ARCHIVOS).toEqual(expect.arrayContaining(['clientes/demo-a/demo-a-agendamiento.json', 'clientes/demo-b/demo-b-venta-cobro.json', 'demo-a-recordatorios.json']));
     expect(ARCHIVOS.some((f) => f.startsWith('experimental/'))).toBe(true);
   });
 
@@ -76,8 +79,10 @@ describe('Higiene de los flujos: ningún id de credencial', () => {
 });
 
 describe('Higiene de los flujos: REEMPLAZAR_ solo si el manifiesto lo declara', () => {
-  // Los de experimental/ son bancos de prueba con sus propios nodos de entrada.
-  for (const f of ARCHIVOS.filter((x) => !x.includes('/'))) {
+  // Los de experimental/ son bancos de prueba con sus propios nodos de entrada. Los demos mudados a clientes/ (25/11/2026)
+  // se siguen revisando aquí, como cuando estaban en la raíz.
+  const DEMOS_MUDADOS = ['clientes/demo-a/demo-a-agendamiento.json', 'clientes/demo-b/demo-b-venta-cobro.json'];
+  for (const f of ARCHIVOS.filter((x) => !x.includes('/') || DEMOS_MUDADOS.includes(x))) {
     it(`${f}: todo marcador fuera de Config base está declarado`, () => {
       const hallados = nodosConMarcadorNoDeclarado(leer(f), declaradosDe(f));
       expect(hallados, `${f}: marcador no declarado en ${hallados.join(', ')}`).toEqual([]);
@@ -85,7 +90,7 @@ describe('Higiene de los flujos: REEMPLAZAR_ solo si el manifiesto lo declara', 
   }
 
   it('el carrito del Demo B y «¿Es un mensaje?» de la captación están declarados', () => {
-    expect(declaradosDe('demo-b-venta-cobro.json')).toContain('Carrito del catálogo');
+    expect(declaradosDe('clientes/demo-b/demo-b-venta-cobro.json')).toContain('Carrito del catálogo');
     expect(declaradosDe('novuchat-onboarding.json')).toContain('¿Es un mensaje?');
   });
 
@@ -116,7 +121,7 @@ describe('verificar-saneo.sh: un JSON adversarial no da verde', () => {
     temporales.push(dir);
     mkdirSync(join(dir, 'scripts')); mkdirSync(join(dir, 'Flujos'));
     copyFileSync(SCRIPT, join(dir, 'scripts', 'verificar-saneo.sh'));
-    for (const [n, c] of Object.entries(flujos)) writeFileSync(join(dir, 'Flujos', n), c);
+    for (const [n, c] of Object.entries(flujos)) { mkdirSync(dirname(join(dir, 'Flujos', n)), { recursive: true }); writeFileSync(join(dir, 'Flujos', n), c); }
     execFileSync('git', ['init', '-q'], { cwd: dir });
     const r = spawnSync('bash', ['scripts/verificar-saneo.sh', '--patrones'], { cwd: dir, encoding: 'utf8', env: entornoDelEmulador(undefined) });
     return { codigo: r.status, salida: `${r.stdout}${r.stderr}` };
@@ -143,6 +148,23 @@ describe('verificar-saneo.sh: un JSON adversarial no da verde', () => {
       { name: 'Nodo con id', credentials: { httpHeaderAuth: { id: 'abc', name: 'N' } } }] }) });
     expect(r.codigo).toBe(1);
     expect(r.salida).toMatch(/Nodo con id/);
+  });
+  // Subcarpetas (24/11/2026, revisión de Principal del #1103): un flujo mudado a `clientes/<t>/` CON manifiesto sigue pasando por el chequeo.
+  const conSuelto = JSON.stringify({ nodes: [{ name: 'Config base', parameters: { v: 'REEMPLAZAR_X' } }, { name: 'Nodo suelto', parameters: { v: 'REEMPLAZAR_Y' } }] });
+  const manifiesto = (flujo: string, declarados: Record<string, string>) => JSON.stringify({ flujo, conservanMarcadores: { 'Config base': 'REEMPLAZAR_', ...declarados }, codigo: {}, prompts: {} });
+  it('NEGANDO: un flujo de subcarpeta con manifiesto y un marcador sin declarar es hallazgo y se nombra', () => {
+    const r = sanear({ 'clientes/demo/x.json': conSuelto, 'manifiestos/clientes/demo/x.json': manifiesto('clientes/demo/x.json', {}) });
+    expect(r.codigo).toBe(1);
+    expect(r.salida).toMatch(/clientes\/demo\/x\.json: nodo «Nodo suelto»/);
+  });
+  it('un flujo de subcarpeta con manifiesto que declara el marcador sale limpio', () => {
+    const r = sanear({ 'clientes/demo/x.json': conSuelto, 'manifiestos/clientes/demo/x.json': manifiesto('clientes/demo/x.json', { 'Nodo suelto': 'REEMPLAZAR_' }) });
+    expect(r.salida).not.toMatch(/no declarado/);
+    expect(r.codigo).toBe(0);
+  });
+  it('un flujo de subcarpeta SIN manifiesto (lo arma su construir.mjs) queda fuera de este chequeo, como antes', () => {
+    const r = sanear({ 'clientes/otro/y.json': conSuelto });
+    expect(r.salida).not.toMatch(/no declarado/);
   });
   it('un nodo «Config base propio» con marcador no queda exento (igualdad exacta)', () => {
     const r = sanear({ 'a.json': JSON.stringify({ nodes: [{ name: 'Config base', parameters: { v: 'REEMPLAZAR_X' } },

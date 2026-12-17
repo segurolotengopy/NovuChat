@@ -114,6 +114,58 @@ describe('la ingesta y el pedido wa_', () => {
     expect(await estadoDe('wa_ped-i-7')).toBe('cancelado');
   });
 
+  describe('aparte: «pedido nuevo, el viejo sigue» (decisión de Andres, 29/11)', () => {
+    const NUEVO = { idMeta: 'wamid.ap', monto: 10, lineas: [{ id: 'taco', cantidad: 1 }], entrega: 'retiro' };
+    const primero = async (ref: string) => {
+      const t = tel();
+      await reportar({ telefono: t, evento: 'qr_enviado', referencia: ref, idMeta: `wamid.${ref}`, monto: 20, lineas: LINEAS, entrega: 'retiro' });
+      return t;
+    };
+
+    it('con aparte: true el anterior sigue `recibido` y el nuevo existe con sus líneas; la solicitud vigente es la del nuevo', async () => {
+      const t = await primero('ped-ap-1');
+      const r = await reportar({ telefono: t, evento: 'qr_enviado', referencia: 'ped-ap-2', ...NUEVO, aparte: true });
+      expect(r.codigo).toBe(200);
+      expect(await estadoDe('wa_ped-ap-1')).toBe('recibido');
+      const nuevo = await db.doc(`tenants/${T}/pedidos/wa_ped-ap-2`).get();
+      expect(nuevo.get('estado')).toBe('recibido');
+      expect(nuevo.get('items')).toHaveLength(1);
+      const conv = (await db.doc(`tenants/${T}/conversaciones/wa_${t}`).get()).data() as Record<string, any>;
+      expect(conv['solicitud']).toMatchObject({ etapa: 'qr_enviado', evento: { id: 'ped-ap-2' } });
+    });
+
+    it('sin la clave el anterior pasa a `reemplazado`, como siempre', async () => {
+      const t = await primero('ped-ap-3');
+      await reportar({ telefono: t, evento: 'qr_enviado', referencia: 'ped-ap-4', ...NUEVO });
+      expect(await estadoDe('wa_ped-ap-3')).toBe('reemplazado');
+      expect(await estadoDe('wa_ped-ap-4')).toBe('recibido');
+    });
+
+    it('negado: "true", 1, false, null y "si" no activan aparte (se comportan como sin la clave)', async () => {
+      let i = 0;
+      for (const valor of ['true', 1, false, null, 'si', [true], { a: true }]) {
+        i += 1;
+        const t = await primero(`ped-ap-v${i}a`);
+        await reportar({ telefono: t, evento: 'qr_enviado', referencia: `ped-ap-v${i}b`, ...NUEVO, aparte: valor });
+        expect(await estadoDe(`wa_ped-ap-v${i}a`), `aparte=${JSON.stringify(valor)}`).toBe('reemplazado');
+        expect(await estadoDe(`wa_ped-ap-v${i}b`)).toBe('recibido');
+      }
+    });
+
+    it('negado: aparte solo vale con qr_enviado (con cobro_cancelado el vigente se cancela igual)', async () => {
+      const t = await primero('ped-ap-5');
+      await reportar({ telefono: t, evento: 'cobro_cancelado', direccion: 'entrante', tipo: 'text', texto: 'cancelar', aparte: true });
+      expect(await estadoDe('wa_ped-ap-5')).toBe('cancelado');
+    });
+
+    it('aparte: true sin pedido anterior no rompe nada: crea el pedido y responde 200', async () => {
+      const t = tel();
+      const r = await reportar({ telefono: t, evento: 'qr_enviado', referencia: 'ped-ap-6', ...NUEVO, aparte: true });
+      expect(r.codigo).toBe(200);
+      expect(await estadoDe('wa_ped-ap-6')).toBe('recibido');
+    });
+  });
+
   it('la referencia anterior de OTRA conversación no se cierra', async () => {
     const a = tel(); const b = tel();
     await reportar({ telefono: a, evento: 'qr_enviado', referencia: 'ped-i-8', idMeta: 'wamid.i8', monto: 20, lineas: LINEAS, entrega: 'retiro' });

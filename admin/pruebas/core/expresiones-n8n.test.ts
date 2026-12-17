@@ -1,7 +1,7 @@
 /**
  * GUARDIA PERMANENTE: EL SANDBOX DE EXPRESIONES DE n8n 2.36.5 (07/11/2026).
  *
- * Causa: dos imágenes de clientes de Q'Taco no dejaron ninguna ejecución. La expresión del IF «¿Es comprobante?» usaba
+ * Causa: dos imágenes de clientes de un comercio no dejaron ninguna ejecución. La expresión del IF «¿Es comprobante?» usaba
  * `Object.prototype.hasOwnProperty` y n8n la rechazó («Cannot access "prototype" due to security concerns»): la ejecución murió sin registro.
  *
  * Qué protege, NEGANDO primero:
@@ -18,18 +18,24 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { hallazgosDeExpresiones, REGLAS_DE_EXPRESION } from '../../../Flujos/experimental/comun-sin-agente/src/expresiones.mjs';
+import { hallazgosDeExpresiones, REGLAS_DE_EXPRESION } from '../../../Flujos/src/core/sin-agente/expresiones.mjs';
 import { crearMundo } from '../lib/n8n-de-mentira';
 import type { Flujo, J } from '../lib/flujo';
+import { flujosDeProduccion } from '../lib/flujos-de-cliente';
+import { idDeFlujo } from './migracion/comprobaciones';
+import { problemasDeRegla } from './migracion/excepciones';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const RAIZ = join(AQUI, '../../..');
 const versionados = (patron: string): string[] =>
   execFileSync('git', ['ls-files', patron], { cwd: RAIZ, encoding: 'utf8' }).split('\n').filter(Boolean);
+// `git ls-files 'Flujos/*.json'`: el `*` de git entra en subcarpetas, así que cubre la raíz, `clientes/`, `experimental/` Y LAS
+// PLANTILLAS (`*.plantilla.json`, que la lista única `flujosVersionados()` descarta a propósito). Revisión de Principal del #1103:
+// cambiar esto por la lista única sacaba 13 plantillas con nodos reales de la guardia.
 const flujos = versionados('Flujos/*.json')
   .map((ruta) => { try { return { ruta, flujo: JSON.parse(readFileSync(join(RAIZ, ruta), 'utf8')) as Flujo }; } catch { return null; } })
   .filter((x): x is { ruta: string; flujo: Flujo } => !!x && Array.isArray(x.flujo.nodes));
-const QTACO = JSON.parse(readFileSync(join(RAIZ, 'Flujos/experimental/venta-minima/venta-minima.qtaco.json'), 'utf8')) as Flujo;
+const QTACO = JSON.parse(readFileSync(join(RAIZ, 'Flujos/clientes/venta-minima/venta-minima.qtaco.json'), 'utf8')) as Flujo;
 const copia = (): Flujo => JSON.parse(JSON.stringify(QTACO)) as Flujo;
 const flujoCon = (expresion: string): Flujo => ({
   name: 'x', settings: { executionOrder: 'v1' }, connections: { Inicio: { main: [[{ node: 'Usar', type: 'main', index: 0 }]] } },
@@ -43,8 +49,12 @@ const condicionDe = (f: Flujo): J => ((f.nodes.find((n) => n.name === '¿Es comp
 describe('ningún flujo versionado tiene una expresión que el sandbox de n8n rechaza', () => {
   it('se revisan los flujos de verdad (no una lista vacía)', () => {
     expect(flujos.length).toBeGreaterThan(30);
-    expect(flujos.some((x) => x.ruta.startsWith('Flujos/experimental/venta-minima/'))).toBe(true);
-    expect(flujos.some((x) => x.ruta.startsWith('Flujos/experimental/rroca-ruben/'))).toBe(true);
+    expect(flujos.some((x) => x.ruta.startsWith('Flujos/clientes/venta-minima/'))).toBe(true);
+    expect(flujos.some((x) => x.ruta.startsWith('Flujos/clientes/casa-bermejo/'))).toBe(true);
+    // Las plantillas con nodos también (revisión del #1103): al menos la de la entrada del receptor y una de cliente.
+    expect(flujos.some((x) => x.ruta === 'Flujos/src/core/receptor/entrada-del-receptor.plantilla.json')).toBe(true);
+    // 10 → 8 el 29/11/2026: salieron las plantillas de los rroca-*.
+    expect(flujos.filter((x) => x.ruta.endsWith('.plantilla.json')).length).toBeGreaterThanOrEqual(8);
   });
   for (const { ruta, flujo } of flujos) {
     it(ruta, () => {
@@ -126,14 +136,57 @@ describe('NEGANDO: las reglas reconocen cada construcción en una copia de un fl
   });
 });
 
-describe('todos los armadores de Flujos/experimental aplican la guardia en su --verificar', () => {
-  const armadores = versionados('Flujos/experimental/*/construir.mjs').filter((r) => !r.startsWith('Flujos/experimental/comun-sin-agente/'));
-  it('hay armadores que revisar', () => expect(armadores.length).toBeGreaterThanOrEqual(12));
+describe('todos los armadores de Flujos/experimental y Flujos/clientes aplican la guardia en su --verificar', () => {
+  // Migración (etapa 0): un flujo puede vivir en una carpeta o en la otra (la mudanza no cambia qué flujo es). Los armadores que hoy no aplican la
+  // guardia son excepciones de `migracion/excepciones.ts` (regla `expresiones-n8n`, con dueño y vencimiento); si uno la aplica, la excepción sobra.
+  const todos = [...versionados('Flujos/experimental/*/construir.mjs'), ...versionados('Flujos/clientes/*/construir.mjs')];
+  const importaLaGuardia = (texto: string): boolean => /from '(\.\.\/)+(src\/)?core\/sin-agente\/expresiones\.mjs'/.test(texto);
+  const aplicaDirecto = (r: string): boolean => { const t = readFileSync(join(RAIZ, r), 'utf8'); return importaLaGuardia(t) && /hallazgosDeExpresionesN8n\(flujo/.test(t); };
+  // El armador COMÚN de las ventas digitales (módulo `venta-digital`): el construir.mjs de un negocio que solo declara su manifiesto lo importa y hereda su guardia.
+  const ARMADOR_COMUN = 'Flujos/src/modulos/venta-digital/construir-venta.mjs';
+  const importaElArmadorComun = (texto: string): boolean => /from '(\.\.\/)+src\/modulos\/venta-digital\/construir-venta\.mjs'/.test(texto) && /crearArmadorDeVenta\(/.test(texto);
+  const aplicaLaGuardia = (r: string): boolean => aplicaDirecto(r) || (importaElArmadorComun(readFileSync(join(RAIZ, r), 'utf8')) && aplicaDirecto(ARMADOR_COMUN));
+  // El flujo de producción representante de cada armador (el primero de su carpeta), que es el que nombran las excepciones.
+  const representante = (r: string): string => {
+    const carpeta = idDeFlujo(r.replace(/^Flujos\//, '').replace(/construir\.mjs$/, ''));
+    return flujosDeProduccion().find((f) => idDeFlujo(f).startsWith(carpeta)) ?? r;
+  };
+  const hoy = new Map(todos.map((r) => [representante(r), aplicaLaGuardia(r) ? [] : ['construir.mjs']]));
+  const armadores = todos.filter(aplicaLaGuardia);
+  // 12 → 7 el 29/11/2026: se retiraron los armadores de los rroca-*, las doctoras, rescate-22h y la batería de Evy (cliente dado de baja el 23/11).
+  it('hay armadores que revisar (la suma de las dos carpetas)', () => expect(armadores.length).toBeGreaterThanOrEqual(7));
+  it('los armadores sin guardia son exactamente las excepciones declaradas (ni una más, ni una que sobre)', () => {
+    expect(problemasDeRegla('expresiones-n8n', hoy)).toEqual([]);
+  });
+  it('contraprueba: un armador sin guardia y sin excepción falla; con excepción pasa; si ya la aplica, la excepción sobra', () => {
+    const exc = { 'a.json#expresiones-n8n#construir.mjs': { dueno: 'x', vence: '2027-01-31', motivo: 'm', desde: '2026-11-12' } };
+    expect(problemasDeRegla('expresiones-n8n', new Map([['a.json', ['construir.mjs']]]), {})).toHaveLength(1);
+    expect(problemasDeRegla('expresiones-n8n', new Map([['a.json', ['construir.mjs']]]), exc)).toEqual([]);
+    expect(problemasDeRegla('expresiones-n8n', new Map([['a.json', []]]), exc)).toEqual([expect.stringContaining('SOBRA')]);
+  });
+  it('contraprueba: acepta la importación desde core/sin-agente (desde experimental o desde clientes) y rechaza otra', () => {
+    expect(importaLaGuardia("import { x } from '../../src/core/sin-agente/expresiones.mjs';")).toBe(true);
+    expect(importaLaGuardia("import { x } from '../../../src/core/sin-agente/expresiones.mjs';")).toBe(true);
+    expect(importaLaGuardia("import { x } from '../../core/sin-agente/expresiones.mjs';")).toBe(true); // el armador común vive dentro de `Flujos/src/`
+    expect(importaLaGuardia("import { x } from '../otro/src/expresiones.mjs';")).toBe(false);
+  });
+  it('contraprueba: acepta importar el armador común de las ventas digitales y rechaza otra ruta o un import sin usarlo', () => {
+    expect(importaElArmadorComun("import { crearArmadorDeVenta } from '../../src/modulos/venta-digital/construir-venta.mjs';\ncrearArmadorDeVenta({});")).toBe(true);
+    expect(importaElArmadorComun("import { crearArmadorDeVenta } from '../otro/construir-venta.mjs';\ncrearArmadorDeVenta({});")).toBe(false);
+    expect(importaElArmadorComun("import { x } from '../../src/modulos/venta-digital/construir-venta.mjs';")).toBe(false);
+  });
+  it('el armador común aplica la guardia por sí mismo (de él la heredan los negocios que lo importan)', () => {
+    expect(aplicaDirecto(ARMADOR_COMUN)).toBe(true);
+  });
   for (const r of armadores) {
     it(r, () => {
       const texto = readFileSync(join(RAIZ, r), 'utf8');
-      expect(texto).toContain("from '../comun-sin-agente/src/expresiones.mjs'");
-      expect(texto).toMatch(/hallazgosDeExpresionesN8n\(flujo/);
+      if (aplicaDirecto(r)) {
+        expect(importaLaGuardia(texto)).toBe(true);
+        expect(texto).toMatch(/hallazgosDeExpresionesN8n\(flujo/);
+      } else {
+        expect(importaElArmadorComun(texto)).toBe(true);
+      }
     });
   }
 });

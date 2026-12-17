@@ -18,23 +18,37 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { rutaDeNodoVM } from './lib/venta-minima-fuentes';
 import { ejecutar, type J, type Referencias } from './lib/flujo';
 import { asentarCupos, comprometer, consumirCupos, crearSesion, leerSesion, type SesionDeMentira } from './lib/venta-minima-sesion';
 
-const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/experimental/venta-minima/src');
-const leer = (r: string): string => readFileSync(join(RAIZ, r), 'utf8');
+const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/clientes/venta-minima/src');
+const leer = (r: string): string => {
+  const nodo = /^nodos\/(.+)\.js$/.exec(r);
+  return readFileSync(nodo ? rutaDeNodoVM(nodo[1]!, RAIZ) : join(RAIZ, r === 'lib/avisos.js' ? '../../../src/core/sin-agente/avisos.js' : r), 'utf8');
+};
 const LIBRERIAS = ['comun', 'pedido', 'reserva', 'promos', 'avisos', 'cobro'].map((n) => leer(`lib/${n}.js`));
 // El módulo común de Pedidos (qr-del-pedido.js) va detrás de las librerías propias, como lo arma construir.mjs.
 const PQR = readFileSync(join(RAIZ, '../../../src/modulos/pedidos/qr-del-pedido.js'), 'utf8');
 // El estado de la conversación en el servidor (PR-4a): el módulo común `sesion` lo incluyen los nodos que lo usan, como arma construir.mjs.
-const SESION = readFileSync(join(RAIZ, '../../comun-sin-agente/src/sesion.js'), 'utf8');
+const SESION = readFileSync(join(RAIZ, '../../../src/core/sin-agente/sesion.js'), 'utf8');
 // Y el reconocedor de anuncios por titular (core/medios), también incluido por construir.mjs.
 const APT = readFileSync(join(RAIZ, '../../../src/core/medios/anuncio-por-titular.js'), 'utf8');
 const LIBS = [...LIBRERIAS, PQR, APT].join('\n');
+// La respuesta coherente (core): la pieza `rc*` SOLA, DESPUÉS de las librerías y ANTES del nodo (la marca `+coherente` de construir.mjs).
+const COHERENTE = ['core/conversacion/respuesta-coherente.js'].map((r) => readFileSync(join(RAIZ, '../../../src', r), 'utf8')).join('\n');
+const CON_COHERENTE = ['decidir-turno', 'plan-del-turno'];
+// La UX común (core, 16/11/2026): `+baja` (la baja por texto: «Decidir turno» y «Plan del turno») y `+texto` (identidad «con IA» y párrafos: «Armar mensajes»), tal como las incluye construir.mjs.
+const BAJA = readFileSync(join(RAIZ, '../../../src/core/conversacion/baja.js'), 'utf8');
+const TEXTO = ['core/texto/identidad.js', 'core/texto/parrafos.js'].map((r) => readFileSync(join(RAIZ, '../../../src', r), 'utf8')).join('\n');
+// El catálogo común (`+catalogo`): los constructores `cm*` y las piezas de catálogo (lista, intención y botón), detrás de la baja y antes del nodo, tal como las incluye construir.mjs.
+const CATALOGO_COMUN = ['core/sin-agente/mensajes.js', 'modulos/productos/lista-de-catalogo.js', 'modulos/productos/intencion-de-catalogo.js', 'modulos/catalogo-web/boton-del-catalogo.js', 'modulos/productos/palabra-tolerante.js']
+  .map((r) => readFileSync(join(RAIZ, '../../../src', r), 'utf8')).join('\n');
+const CON_TEXTO = ['armar-mensajes'];
 const CODIGO: Record<string, string> = {};
 const CON_SESION = ['config-del-negocio', 'armar-avisos', 'armar-mensajes', 'soltar-mensajes'];
 for (const n of ['carga-de-entrada', 'config-del-negocio', 'interpretar-entrada', 'interpretar-lectura', 'decidir-turno', 'plan-del-turno', 'armar-avisos', 'armar-mensajes', 'soltar-mensajes', 'sin-estado']) {
-  CODIGO[n] = `${LIBS}\n${CON_SESION.includes(n) ? `${SESION}\n` : ''}${leer(`nodos/${n}.js`)}`;
+  CODIGO[n] = `${LIBS}\n${CON_SESION.includes(n) ? `${SESION}\n` : ''}${CON_COHERENTE.includes(n) ? `${COHERENTE}\n${BAJA}\n${CATALOGO_COMUN}\n` : ''}${CON_TEXTO.includes(n) ? `${TEXTO}\n` : ''}${leer(`nodos/${n}.js`)}`;
 }
 
 const AHORA = Date.UTC(2026, 9, 5, 14); // lunes 05/10/2026, 10:00 en La Paz
@@ -276,7 +290,7 @@ describe('R1: un panel sin las claves de modalidad acepta delivery y recojo (fal
     expect(resumen.cfg).toMatchObject({ aceptaDelivery: true, aceptaRetiroEnLocal: true });
     expect(estadoDe(m)['paso']).toBe('pedido_confirmar');
     expect(botonesDe(clientes(resumen)[0]!)).toEqual(['p|confirmar', 'p|cambiar', 'm|menu']);
-    expect(cuerpos(resumen)[0]).toContain('Total de la comida: 55 Bs.');
+    expect(cuerpos(resumen)[0]).toContain('Total de la comida: Bs 55.');
     const s = turno(m, { boton: 'p|confirmar' });
     expect(s.p['ruta']).toBe('pedido:sin_qr');
     expect(s.armados.length).toBeGreaterThan(0);
@@ -367,7 +381,7 @@ describe('R4: el texto del cliente no traba el mensaje entero', () => {
     const msg = clientes(s)[0]!;
     expect(botonesDe(msg)).toEqual(['p|confirmar', 'p|cambiar', 'm|menu']);
     expect(cuerpoDe(msg)).toContain('Obrajes');
-    expect(cuerpoDe(msg)).toContain('Total de la comida: 55 Bs.');
+    expect(cuerpoDe(msg)).toContain('Total de la comida: Bs 55.');
     expect(cuerpoDe(msg).normalize('NFKC')).not.toMatch(PROHIBIDAS);
     // Y el pedido sigue: confirmar y que el aviso al restaurante no traiga la frase.
     const c = turno(m, { boton: 'p|confirmar' });
@@ -408,7 +422,7 @@ describe('R5: un pedido largo no pierde el total ni los botones', () => {
     expect(ultimo['payload'].type).toBe('interactive');
     expect(botonesDe(ultimo)).toEqual(['p|confirmar', 'p|cambiar', 'm|menu']);
     expect(cuerpoDe(ultimo).length).toBeLessThanOrEqual(1024);
-    expect(cuerpoDe(ultimo)).toMatch(/^Total de la comida: \d+(,\d+)? Bs\./);
+    expect(cuerpoDe(ultimo)).toMatch(/^Total de la comida: Bs \d+(,\d+)?\./);
     expect(cuerpoDe(ultimo)).toContain('El delivery no está incluido');
     // Las líneas llegaron enteras en los textos previos, sin recortes.
     const detalle = ms.slice(0, -1).map(cuerpoDe).join('\n');
@@ -628,7 +642,7 @@ describe('S4: «Reenviar QR» sí reenvía el QR, sin reabrir el cobro', () => {
     expect(reenviado).toMatchObject({ referencia: primero['referencia'], monto: 55 });
     expect(reenviado['evento']).toBeUndefined();
     expect(errores(r).filter((e) => e.startsWith('qr_rechazado'))).toEqual([]);
-    expect(cuerpoDe(reenviado)).toContain('Total a pagar con este QR: 55 Bs');
+    expect(cuerpoDe(reenviado)).toContain('Total a pagar con este QR: Bs 55');
     expect(estadoDe(m)['paso']).toBe('esperando_comprobante');
   });
 
@@ -688,7 +702,7 @@ describe('comprobante: cuadra, no cuadra e ilegible, de punta a punta', () => {
     expect(normal).toMatch(/Los datos coinciden con tu pedido #\w+ \(1 × Orden de 3 tacos de birria, recojo en el local\)\./);
     for (const nombre of ['Orden de 3 tacos de birria (prueba)', 'Tacos Simulados de birria']) {
       const s = conNombre(nombre);
-      expect(s, nombre).toMatch(/Gracias por enviar tu comprobante\. Los datos coinciden con tu pedido #\w+\. Ya lo pas[ée] a nuestro equipo/);
+      expect(s, nombre).toMatch(/Gracias por enviar tu comprobante\.\s+Los datos coinciden con tu pedido #\w+\.\s+Ya lo pas[ée] a nuestro equipo/);
       expect(s, nombre).not.toMatch(/prueba|simulad/i);
     }
   });
@@ -1269,7 +1283,7 @@ describe('I2: el texto del cliente con puntuación o marcas no traba el resumen 
       expect(estadoDe(m)['paso'], t).toBe('pedido_confirmar');
       const msg = clientes(r)[0]!;
       expect(botonesDe(msg), t).toEqual(['p|confirmar', 'p|cambiar', 'm|menu']);
-      expect(cuerpoDe(msg), t).toContain('Total de la comida: 55 Bs.');
+      expect(cuerpoDe(msg), t).toContain('Total de la comida: Bs 55.');
       expect(cuerpoDe(msg).normalize('NFKC'), t).not.toMatch(PROHIBIDAS);
       expect(normaliza(cuerpoDe(msg)), t).not.toMatch(PROHIBIDAS);
       const c = turno(m, { boton: 'p|confirmar' });
@@ -1335,7 +1349,7 @@ describe('I5: un pedido largo agrega A LO SUMO un mensaje (dos en total, con el 
     const ultimo = ms[1]!;
     expect(ultimo['payload'].type).toBe('interactive');
     expect(botonesDe(ultimo)).toEqual(['p|confirmar', 'p|cambiar', 'm|menu']);
-    expect(cuerpoDe(ultimo)).toMatch(/^Total de la comida: 735 Bs\./);
+    expect(cuerpoDe(ultimo)).toMatch(/^Total de la comida: Bs 735\./);
     expect(cuerpoDe(ultimo)).toContain('El delivery no está incluido');
     expect(cuerpoDe(ultimo).length).toBeLessThanOrEqual(1024);
   });
@@ -1657,7 +1671,7 @@ describe('cobro SIMULADO: QR de prueba, cualquier foto como comprobante, aviso d
     const c = turno(m, { boton: 'p|confirmar' });
     expect(c.cfg['cobro']).toMatchObject({ activo: true, modo: 'real', qrUrl: QR });
     expect(clientes(c)[0]!['payload']).toMatchObject({ type: 'image', image: { link: QR } });
-    expect(cuerpoDe(clientes(c)[0]!)).toContain('Total a pagar con este QR: 55 Bs');
+    expect(cuerpoDe(clientes(c)[0]!)).toContain('Total a pagar con este QR: Bs 55');
     // (el titular de la cuenta del fixture se llama «Titular de Prueba SRL»: «prueba» sola no es un rótulo; el del simulado es «PRUEBA ·»)
     expect(cuerpoDe(clientes(c)[0]!)).not.toMatch(/simulad|demostraci|PRUEBA ·/i);
     expect(c.p['ruta']).toBe('pedido:qr');
@@ -1736,7 +1750,7 @@ describe('QR REAL VENCIDO (07/10): no se ofrece un QR que la imagen no va a serv
       expect(c.p['ruta'], vence).toBe('pedido:qr');
       expect(clientes(c)[0]!, vence).toMatchObject({ evento: 'qr_enviado', monto: 55 });
       expect(clientes(c)[0]!['payload']).toMatchObject({ type: 'image', image: { link: QR } });
-      expect(cuerpoDe(clientes(c)[0]!)).toContain('Total a pagar con este QR: 55 Bs');
+      expect(cuerpoDe(clientes(c)[0]!)).toContain('Total a pagar con este QR: Bs 55');
       expect(estadoDe(m)['paso']).toBe('esperando_comprobante');
     }
   });

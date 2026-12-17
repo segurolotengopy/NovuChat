@@ -761,3 +761,68 @@ bytes quedan en la base de n8n fuera del plazo y del borrado de arriba. Ninguna
 bandera se enciende antes de que la purga esté desplegada y probada.
 
 **Costo en mensajes por conversación: 0** (guardar no envía nada).
+
+### Imágenes que ENVÍA el asistente (16/11/2026, bloque 2a: la rama de los flujos)
+
+Pedido de Andres para el control de calidad. `guardarMedio` (bloque 1) acepta una imagen
+SALIENTE del asistente (mismo `idMeta` registrado por «Reportar mensaje (saliente)», tipo
+`image`, hasta 30 minutos) con `origen: 'asistente'`. Los flujos la mandan con una rama común
+(`Flujos/src/core/sin-agente/guardado-saliente.mjs` + `Flujos/src/core/medios/guardado-saliente-preparar.js`),
+colgada de «Reportar mensaje (saliente)» y debajo de todo el lienzo, por una de dos vías: **enlace**
+(QR de cobro por `imagenDeCobro?f=…`: se baja el mismo enlace, sin credencial) o **media id**
+(QR de Rubén, Antonio, Walisuma, Casa Bermejo y Demo B: Graph con la credencial de envío que el
+flujo ya usa). Solo guarda una imagen que Meta aceptó (nunca un texto, un botón, ni la imagen de
+encabezado de un interactivo); sin reintentos ni aviso: la bandera `guardarMedios` y los topes los
+decide el servidor. **0 mensajes de WhatsApp**; por imagen, ≈4 escrituras de Firestore y 1 objeto de
+Storage. Un QR guardado es lo que se ENVIÓ, nunca prueba de pago (CLAUDE.md, prohibición 3): la rama
+no escribe en cobros, pedidos ni conteo. Evy y Emma (sus imágenes de catálogo no se reportan hoy a la
+ingesta) y las imágenes de encabezado de un interactivo (chat de NovuChat, captación) quedan para el bloque 2b.
+
+### Saliente de imagen SIN CONTEO en la ingesta (16/11/2026, bloque 2b, servidor)
+
+Para Evy y Emma (fotos de catálogo por media id), decidido por Andres. El reporte `POST` de la ingesta
+acepta `sinConteo: true` **solo** con `direccion === 'saliente'` y `tipo === 'image'`; cualquier otra
+combinación, o un valor que no sea exactamente el booleano `true` (`'true'`, `1`, `null`), se ignora y el
+mensaje se cuenta como siempre (ante la duda, se cuenta). Con `sinConteo` válido la ingesta SOLO escribe el
+mensaje en el hilo (`idMeta` incluido, para la consola y `guardarMedio`) y devuelve el estado de atención sin
+escribirlo. NO toca: `mensajesTotal`, `respuestasDelPeriodo`, `mensajesVentana`, `periodoContado`,
+`atencionEstado`, métricas del mes (conversaciones, bloques adicionales, mensajes), ventana, corte, bolsa,
+aviso de umbral ni de consumo, `ultimoMensaje`/`ultimoEn`, origen, `solicitud` ni el pedido; tampoco crea la
+conversación si no existe, ni escribe el renglón `ingesta_mensaje` (que es lo que se agrupa para costo) ni la
+bitácora de mensaje. Prueba: `admin/pruebas/ingesta-sin-conteo.test.ts`. Es una puerta de servidor: el flujo
+que la use la declara; 0 mensajes de WhatsApp.
+
+## Filtro común de redacción en `Flujos/src/core/texto/` (08/11/2026)
+
+`Flujos/src/core/texto/filtro-redaccion.js` (`cmMotivoDeRechazo`, `cmPulirRedaccion`, `cmRevisarRedaccion`…) es la **única fuente** del filtro de lo que redacta el modelo. **Origen histórico:** nació en `Flujos/experimental/comun-sin-agente/src/` (hoy `Flujos/src/core/sin-agente/`) y de ahí conserva el prefijo `cm` de sus funciones (no se renombra: los consumidores y las suites lo usan). El core no puede depender de experimental, por eso subió. Los 10 constructores que lo usan (captacion-minima, casa-bermejo, chat-novuchat, doctoras, rescate-22h, rroca-antonio, rroca-emma, rroca-evy, rroca-ruben, walisuma) declaran `raiz: ../..` (= `Flujos/`) y lo piden con `../../src/core/texto/filtro-redaccion.js`; sus salidas quedan idénticas byte a byte. Suites: `admin/pruebas/core/texto-filtro-redaccion*.test.ts`. Pendiente con dueño: las copias por cliente (`bm-venta.js`, `ev.js`, `wl-venta.js`, `chat.js`) las retira cada sesión de cliente al adoptar; la adopción en Q'Taco (`venta-minima`) va en el PR B. Costo: 0 mensajes por conversación, 0 nodos.
+
+## Venta común: existencias y moneda en el prompt, y el hueco del cobro por chat (24/11/2026)
+
+`Flujos/src/core/venta/config-del-negocio.js` es la única fuente del catálogo que llega al prompt de los flujos que lo incluyen (hoy, solo el Demo B). **Lo agotado no se ofrece:** un ítem con `agotado: true` (que marca el gancho de Inventario solo en ítems con control de existencias y en cero) sale del catálogo con precio y queda en una línea «SIN EXISTENCIAS por ahora», sin precio; sus nombres viajan además en `agotadosNombres` (texto JSON). **La moneda del ítem manda** (BOB/Bs → «Bs», USD → «USD»); la del negocio solo si el ítem no trae una. Pruebas: `admin/pruebas/demo-b-catalogo.test.ts`. 0 mensajes por conversación.
+
+**Red secundaria en `Procesar respuesta`** (`candado_agotado`): si el turno trae `[ENVIAR_QR]` o `[PEDIDO_CONFIRMADO]` y el texto nombra un ítem agotado (comparación sin tildes ni mayúsculas, palabras en singular, nombre completo o sin el paréntesis), no sale el QR ni se confirma el pedido y se pasa con recepción (aviso + botón, política del 21/09). Es una red por **texto**, no un candado por hecho. La comparación es por palabras con variantes de número («leches»/«leche», «nueces»/«nuez»); un agotado que coincide dentro de un nombre disponible más largo («Coca» agotada, «Coca Zero» disponible; `disponiblesNombres`) no bloquea. **Lado seguro, a propósito:** «la gaseosa no hay; te cobro el jugo [ENVIAR_QR]» también se bloquea (nombra un agotado junto a una marca de cobro) y pasa con recepción; fijado por prueba.
+
+**HUECO DE FONDO, sin resolver (anotado a pedido de Principal):** el cobro por chat del Demo B no tiene lista de ítems. `Preparar QR de cobro` toma `cobroTotal` del texto del modelo (el monto mayor de su respuesta) y el servidor coteja el comprobante contra ese total; nada en código sabe qué productos componen el pedido. Por eso un modelo que ignore el prompt puede cobrar algo agotado, y la red de arriba solo lo atrapa si lo nombra. El arreglo de fondo (el pedido como estructura validada por el servidor, igual que el carrito del catálogo web, que ya descarta lo agotado en `catalogoWeb.ts` con `hayParaVender`) es trabajo aparte. El carrito web **sí** está cubierto en el servidor.
+
+## Cola de «Salida de persona»: el autor `sistema` (B1, 30/11/2026)
+
+La cola (`mensajes/{clave}` con `estadoEnvio`: pendiente, enviando, aceptado, rechazado, incierto; la reclama el flujo n8n «Salida de persona» y la confirma) admite tres autores: `persona`, `campana` (solo plantilla) y **`sistema`**, un aviso del servidor al cliente (p. ej. «tu pedido tiene un producto agotado»). La regla vive en `esMensajeDeCola` (`core/conversacion/salidaPersona.ts`) y la usan el reclamo y la confirmación.
+
+- **Solo `tipo: 'text'` y solo dentro de la ventana de 24 h** (mismo margen de 60 s que el envío de persona). Un `sistema` con plantilla, adjunto o autor desconocido no sale. Un `pendiente` de más de 2 minutos caduca sin contar, como cualquiera.
+- **Se cuenta con `sumarMensajePersona`** (`mensajesPersona` del mes) al confirmarse `aceptado` o `incierto`; sin contador nuevo.
+- **El flujo n8n no cambia:** lee `to`, `texto`, `tipo` y `canal` del reclamo, nunca el autor (verificado en `Flujos/src/core/salida-persona/planificar-lote.js`).
+- **Quién lo crea:** solo `encolarMensajeDelSistema(db, { tenantId, conversacionId, texto, clave }, opciones?)` (`core/conversacion/encolarMensajeDelSistema.ts`), con el SDK Admin. `admin/firestore.rules` prohíbe `autor` a todo cliente (prueba negada en `pruebas/core/encolar-mensaje-del-sistema.test.ts`). Devuelve `{ ok:true, mensajeId, repetido, timbre }` o `{ ok:false, motivo, mensaje }` sin lanzar; `fuera_de_ventana` trae el texto para el operador. Crea con `tx.create` bajo la clave del llamador (idempotente: la misma clave y texto no duplica ni vuelve a tocar el timbre; otro texto es `clave_usada`), valida texto de 1 a 1.000 caracteres, no toma el turno ni toca los topes de persona, y toca el timbre después. El módulo que lo use audita (sin texto ni teléfono) y declara su +1 mensaje por conversación; el cambio de core en sí agrega 0.
+- **Pendiente (D3):** fuera de la ventana, la plantilla fija de Meta (de utilidad) todavía no existe; hasta que Meta la apruebe, fuera de ventana se informa y no se envía nada. Cuando exista, `sistema` admitirá `tipo: 'plantilla'` con esa plantilla fija, no libre.
+
+## Proveedor del modelo de la conversación: Gemini o Claude (adaptador, PR-1, 14/12/2026)
+
+`Flujos/src/core/modelo/` (`proveedor.js`, `modelo.mjs`, `modelo.d.mts`; prefijo `md`). **No cambia ninguna conducta:** el dato `modelo` del tenant sigue en `gemini-3.5-flash-lite` y el JSON del chat solo difiere en la regex de validación de `Config del negocio`, que ahora acepta `claude-*`.
+
+- **El proveedor se elige AL CONSTRUIR el flujo**, según `datos.modelo`. Con `gemini-*` el flujo queda byte a byte como antes. Con `claude-*`, `injertarModeloClaude` cambia cada llamada HTTP a Gemini («Llamar al modelo», «Reintentar el modelo») por una cadena: Code «Preparar pedido (…)» → HTTP «… (Anthropic)» (`POST https://api.anthropic.com/v1/messages`) → Code con el **nombre del nodo original**, que devuelve la respuesta con la forma de Gemini (`candidates[0].content.parts[0].text`) o `{error}`. Por eso las referencias por nombre y el código de después no cambian. Costo: +2 nodos por llamada (+4 en el chat); **0 mensajes por conversación**.
+- **Salida JSON:** `tools` con una sola herramienta y `tool_choice` forzado; el `responseSchema` pasa a JSON Schema (`nullable` → `[t, 'null']`). `max_tokens` = `maxOutputTokens` de hoy; la temperatura solo si hoy viene.
+- **Errores:** 429, 5xx, 529 y fallos de red salen como `{error}` y toman el camino de respaldo de hoy (pasar con recepción, con botón). `stop_reason` `max_tokens` o `refusal` sale como texto vacío: cuenta como «formato» y lleva al único reintento que ya existe.
+- **Credencial:** tipo `anthropicApi`, siempre por NOMBRE («Anthropic NovuChat», id vacío). Verificado en `@n8n/n8n-nodes-langchain@2.36.5`: su `authenticate` fija solo `x-api-key`; `anthropic-version` está únicamente en su `test`, así que el nodo HTTP manda esa cabecera él mismo (`2023-06-01`).
+- **Guardia** (`hallazgosDelModelo`, en `guardias` de `construir.mjs`): la clave de un proveedor nunca va al anfitrión del otro (`anthropicApi` solo a `api.anthropic.com`, `googlePalmApi` solo a `generativelanguage.googleapis.com`), y la cadena de Claude, si existe, es la común (código, conexiones, URL fija, cabecera, Continue on Fail). `api.anthropic.com` se agregó a la lista de anfitriones.
+- **Imágenes, audio y comprobante siguen en Gemini** (no pasan por estos nodos).
+- **Pruebas:** `admin/pruebas/core/modelo-proveedor.test.ts` (conversión, esquema, errores, injerto, guardia, paridad de `chLeerModelo`, batería); la variante Claude de `chat-novuchat-flujo.test.ts` (los mismos mensajes que con Gemini). `bateria.mjs --anthropic [--modelo claude-…]` corre el mismo flujo armado con Claude contra `api.anthropic.com` (clave `ANTHROPIC_API_KEY`; con `--seco` no usa clave).
+- **Lo que falta (otros PR):** crear la credencial (script sin mostrar la clave), el piloto con el dato del tenant, los flujos con agente (sub-nodo `lmChatAnthropic` desde el manifiesto) y agregar `claude-haiku-5-5` a `MODELOS` de la consola. Los validadores de Bermejo/Walisuma (venta digital) no se tocan: Bermejo está congelado.

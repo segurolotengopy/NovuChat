@@ -109,6 +109,24 @@ seguridad:
       creado: "2026-10-01"
       vence: "2026-12-30"
   # ---------------------------------------------------------------------------
+  # ACTIVA (04/12/2026): falso positivo de Gitleaks en el PR #1236 (fotos de
+  # campaña de Walisuma). La regla generic-api-key tomó por clave un código de
+  # pieza del catálogo (un tapiz con sus medidas) en la lista de piezas de una
+  # escena. No hay secreto: es un identificador público del catálogo. El commit
+  # ya está en la historia publicada del PR y no se reescribe; por eso se exime
+  # SOLO esa huella. Se retira al vencer (el commit ya no entra en el rango de
+  # ningún PR).
+  # ---------------------------------------------------------------------------
+    - id: e4622503f3213e4b12b31854ad57baa7fa23b9f0:admin/scripts/datos/walisuma/config-base.json:generic-api-key:415
+      herramienta: gitleaks
+      justificacion: >-
+        Falso positivo: generic-api-key marco un codigo de pieza del catalogo de
+        Walisuma (un tapiz con sus medidas) en la escena de campana de tapices;
+        no es un secreto. Huella unica, sin eximir ninguna otra linea ni forma.
+      aprobado_por: Andres Alberdi
+      creado: "2026-12-04"
+      vence: "2027-03-04"
+  # ---------------------------------------------------------------------------
   # RIESGO ACEPTADO (31/10/2026), no es una excepcion de escaner: el esquema no
   # admite herramienta «manual» (precedente: EXC-QTACO-EJEC-ERROR).
   #   id:            CRM-SA-KEY

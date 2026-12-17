@@ -28,7 +28,7 @@ import {
   nodo, plantilla,
 } from './lib/flujo.ts';
 
-const f = leerFlujo('demo-b-venta-cobro.json');
+const f = leerFlujo('clientes/demo-b/demo-b-venta-cobro.json');
 const AGENTE = 'AI Agent NovuChat';
 const y = (nombre: string) => nodo(f, nombre).position?.[1] ?? Number.NaN;
 
@@ -217,9 +217,14 @@ describe('2. EL COMPROBANTE NO CAMBIA: la rama de medios no intercepta ningún p
 // ===========================================================================
 describe('3. El cableado: el agente recibe TEXTO, nunca un binario', () => {
   it('¿comprobante?[no] → ¿trae un medio? → URL → descarga → ¿audio? → (transcribir | clasificar) → agente', () => {
-    expect(destinos(f, '¿Es un comprobante?', 1)).toEqual(['¿Trae un medio?']);
+    // Desde el 29/11/2026 (B2) pasa antes por «Menú por código», que sin el dato `menu` devuelve el item tal cual.
+    expect(destinos(f, '¿Es un comprobante?', 1)).toEqual(['Menú por código']);
+    expect(destinos(f, 'Menú por código')).toEqual(['¿Trae un medio?']);
     expect(destinos(f, '¿Trae un medio?', 0)).toEqual(['Obtener URL del medio (general)']);
-    expect(destinos(f, '¿Trae un medio?', 1)).toEqual([AGENTE]);
+    // Desde el 28/11/2026 (Estándar de venta) el texto pasa antes por «Catálogo por código»; solo la salida falsa de «¿Responde el código?» llega al agente.
+    expect(destinos(f, '¿Trae un medio?', 1)).toEqual(['Catálogo por código']);
+    expect(destinos(f, 'Catálogo por código')).toEqual(['¿Responde el código?']);
+    expect(destinos(f, '¿Responde el código?', 1)).toEqual([AGENTE]);
     expect(destinos(f, 'Obtener URL del medio (general)')).toEqual(['¿Tamaño aceptable?']);
     expect(destinos(f, '¿Tamaño aceptable?', 0)).toEqual(['Descargar medio']);
     expect(destinos(f, '¿Tamaño aceptable?', 1)).toEqual(['Medio no aceptado']);
@@ -236,11 +241,11 @@ describe('3. El cableado: el agente recibe TEXTO, nunca un binario', () => {
     expect(destinos(f, 'Filtrar categoría')).toEqual(['Preparar imagen']);
     expect(destinos(f, 'Preparar imagen')).toEqual([AGENTE]);
     expect(entradas(f, AGENTE).sort())
-      .toEqual(['Medio no aceptado', 'Preparar imagen', 'Preparar transcripción', '¿Trae un medio?'].sort());
+      .toEqual(['Medio no aceptado', 'Preparar imagen', 'Preparar transcripción', '¿Responde el código?'].sort());
     for (const n of CON_BINARIO) expect(destinos(f, n), n).not.toContain(AGENTE);
   });
 
-  it('un texto no entra a la rama: va derecho al agente', () => {
+  it('un texto no entra a la rama: sigue por «Catálogo por código» y, si no responde el código, al agente', () => {
     const s = normalizar(fusionar(real()), TEXTO);
     expect(pasa('¿Es un comprobante?', s)).toBe(false);
     expect(pasa('¿Trae un medio?', s)).toBe(false);
@@ -268,10 +273,10 @@ describe('3. El cableado: el agente recibe TEXTO, nunca un binario', () => {
 
 // ===========================================================================
 describe('4. Los dos «Preparar …» son el MISMO módulo que en reservas, y en este flujo tienen sentido', () => {
-  const manifiesto = JSON.parse(readFileSync(join(CARPETA_FLUJOS, 'manifiestos/demo-b-venta-cobro.json'), 'utf8')) as
+  const manifiesto = JSON.parse(readFileSync(join(CARPETA_FLUJOS, 'manifiestos/clientes/demo-b/demo-b-venta-cobro.json'), 'utf8')) as
     { codigo: Record<string, string> };
   it('el manifiesto los inyecta desde el mismo archivo que el Demo A y Platinum', () => {
-    const a = JSON.parse(readFileSync(join(CARPETA_FLUJOS, 'manifiestos/demo-a-agendamiento.json'), 'utf8')) as
+    const a = JSON.parse(readFileSync(join(CARPETA_FLUJOS, 'manifiestos/clientes/demo-a/demo-a-agendamiento.json'), 'utf8')) as
       { codigo: Record<string, string> };
     for (const n of ['Preparar transcripción', 'Preparar imagen']) {
       expect(manifiesto.codigo[n]).toEqual(a.codigo[n]);

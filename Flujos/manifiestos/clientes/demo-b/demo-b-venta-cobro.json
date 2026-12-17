@@ -1,0 +1,131 @@
+{
+  "flujo": "clientes/demo-b/demo-b-venta-cobro.json",
+  "errorWorkflow": true,
+  "conservanMarcadores": {
+    "Config base": "REEMPLAZAR_",
+    "Carrito del catálogo": "REEMPLAZAR_",
+    "Entrega del receptor": "REEMPLAZAR_RUTA_RECEPTOR_",
+    "Verificar firma con el receptor": "REEMPLAZAR_"
+  },
+  "receptor": {
+    "quitar": "WhatsApp Trigger",
+    "destino": "¿Es un mensaje?",
+    "marcadorRuta": "REEMPLAZAR_RUTA_RECEPTOR_DEMO_B",
+    "wabaIdEsperado": "REEMPLAZAR_WABA_ID_DEMO_B",
+    "adaptador": "Evento del receptor"
+  },
+  "codigo": {
+    "Normalizar entrada": {
+      "archivo": "core/venta/normalizar-entrada.js",
+      "saltoFinal": true
+    },
+    "Procesar respuesta": {
+      "archivo": [
+        "core/texto/parrafos.js",
+        "core/texto/negativa-sin-respaldo.js",
+        "core/venta/procesar-respuesta.js"
+      ],
+      "saltoFinal": true
+    },
+    "Enlace del catálogo": [
+      "core/sin-agente/mensajes.js",
+      "modulos/productos/lista-de-catalogo.js",
+      "core/texto/parrafos.js",
+      "modulos/productos/intencion-de-catalogo.js",
+      "modulos/catalogo-web/boton-del-catalogo.js",
+      "modulos/catalogo-web/enlace-del-catalogo.js"
+    ],
+    "¿Hay comprobante?": {
+      "archivo": "modulos/cobros/hay-comprobante.js",
+      "saltoFinal": true
+    },
+    "Texto enviado": "core/venta/texto-enviado.js",
+    "Config del negocio": {
+      "archivo": [
+        "core/sin-agente/avisos.js",
+        "core/venta/config-del-negocio.js"
+      ],
+      "saltoFinal": true
+    },
+    "Comercio no operativo": {
+      "archivo": "core/venta/comercio-no-operativo.js",
+      "saltoFinal": true
+    },
+    "Uso extendido": {
+      "archivo": "core/venta/uso-extendido.js",
+      "saltoFinal": true
+    },
+    "Validar carrito": "modulos/catalogo-web/validar-carrito.js",
+    "Mensaje del carrito": "modulos/catalogo-web/mensaje-del-carrito.js",
+    "Preparar QR de cobro": {
+      "archivo": "modulos/cobros/preparar-qr-de-cobro.js",
+      "saltoFinal": true
+    },
+    "QR no enviado": {
+      "archivo": "modulos/cobros/venta/qr-no-enviado.js",
+      "saltoFinal": true
+    },
+    "Preparar reenvío del QR": {
+      "archivo": "modulos/cobros/venta/preparar-reenvio-del-qr.js",
+      "saltoFinal": true
+    },
+    "Interpretar lectura": {
+      "archivo": "modulos/cobros/venta/interpretar-lectura.js",
+      "saltoFinal": true
+    },
+    "Respuesta del cobro": {
+      "archivo": "modulos/cobros/respuesta-del-cobro.js",
+      "saltoFinal": true
+    },
+    "Preparar transcripción": "core/medios/preparar-transcripcion.js",
+    "Preparar imagen": [
+      "core/medios/anuncio-por-titular.js",
+      "core/medios/preparar-imagen.js"
+    ],
+    "Filtrar categoría": "modulos/productos/filtrar-categoria.js",
+    "Catálogo por código": [
+      "core/sin-agente/mensajes.js",
+      "modulos/productos/lista-de-catalogo.js",
+      "core/texto/parrafos.js",
+      "modulos/productos/intencion-de-catalogo.js",
+      "modulos/productos/catalogo-antes-del-agente.js"
+    ],
+    "Menú por código": [
+      "core/sin-agente/mensajes.js",
+      "core/texto/parrafos.js",
+      "core/conversacion/aviso-recepcion.js",
+      "core/sin-agente/avisos.js",
+      "modulos/cobros/cobro-de-demostracion.js",
+      "modulos/menu-interactivo/menu-por-codigo.js"
+    ],
+    "Medio no aceptado": "core/medios/medio-no-aceptado.js",
+    "Mensaje a enviar": [
+      "core/texto/parrafos.js",
+      "core/mensaje-a-enviar-venta.js"
+    ],
+    "Aviso de transferencia": "core/aviso-de-transferencia-venta.js",
+    "Marcar aviso de transferencia": "core/marcar-aviso-de-transferencia-venta.js",
+    "Verificar aviso al dueño": "core/verificar-aviso-al-dueno-venta.js",
+    "Evento del receptor": "core/receptor/evento-como-trigger.js"
+  },
+  "prompts": {},
+  "indicador": {
+    "ancla": {
+      "nodo": "¿Atención normal?",
+      "salida": 0
+    },
+    "normalizador": "Normalizar entrada"
+  },
+  "rafaga": {
+    "ancla": {
+      "nodo": "¿Atención normal?",
+      "salida": 0,
+      "destino": "¿Es un comprobante?"
+    },
+    "normalizador": "Normalizar entrada",
+    "campos": {
+      "texto": "userInput"
+    },
+    "consumidor": "AI Agent NovuChat"
+  }
+}

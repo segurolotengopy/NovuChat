@@ -92,7 +92,7 @@ export function Ingresar() {
         await sendEmailVerification(credencial.user);
         setAviso(
           'Su correo todavía no está verificado. Le enviamos el enlace de nuevo: ' +
-          'ábrelo y vuelve a ingresar. Hasta entonces el panel no te mostrará datos.',
+          'ábralo y vuelva a ingresar. Hasta entonces el panel no le mostrará datos.',
         );
       }
     } catch {
@@ -170,8 +170,8 @@ export function Ingresar() {
           Olvidé mi contraseña
         </button>
         <p className="text-muted">
-          Las contraseñas tienen al menos {MINIMO_CONTRASENA} caracteres. Verifica
-          tu correo antes del primer ingreso.
+          Las contraseñas tienen al menos {MINIMO_CONTRASENA} caracteres. Verifique
+          su correo antes del primer ingreso.
         </p>
       </form>
 
@@ -187,7 +187,7 @@ export function Ingresar() {
       ) : (
         <button type="button" className="enlace-interno"
                 onClick={() => { setModo('novuchat'); setError(null); setAviso(null); }}>
-          Soy propietario de NovuChat (Google)
+          Acceso especial
         </button>
       )}
 

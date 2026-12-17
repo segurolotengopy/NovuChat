@@ -177,16 +177,16 @@ test.describe('PED-02: la tarjeta del pedido', () => {
     await expect(tarjeta.locator('.pedido-total')).toHaveText(/165\s*Bs/);
   });
 
-  test('un retiro muestra «Retira en el local»; sin dirección, referencia ni nota no hay líneas de más, y si las trae la consola las muestra', async ({ page }) => {
+  test('un retiro muestra «Recojo en tienda»; sin dirección, referencia ni nota no hay líneas de más, y si las trae la consola las muestra', async ({ page }) => {
     await sembrarPedido(FOGON, { id: 't2', total: 58, entrega: 'retiro', items: [{ nombre: 'Nachos', cantidad: 1 }] });
     await sembrarPedido(FOGON, { id: 't2b', total: 59, entrega: 'retiro', direccion: 'Calle del retiro 7', referencia: 'Pasa a las seis', items: [{ nombre: 'Alitas', cantidad: 1 }] });
     await abrirComoAdmin(page);
     const con = page.locator('li.pedido').filter({ hasText: 'Alitas' });
-    await expect(con).toContainText('Retira en el local');
+    await expect(con).toContainText('Recojo en tienda');
     await expect(con).toContainText('Calle del retiro 7');
     await expect(con).toContainText('Referencia: Pasa a las seis');
     const sin = page.locator('li.pedido').filter({ hasText: 'Nachos' });
-    await expect(sin).toContainText('Retira en el local');
+    await expect(sin).toContainText('Recojo en tienda');
     await expect(sin.locator('p.pedido-direccion')).toHaveCount(0);
     await expect(sin.locator('p.pedido-nota')).toHaveCount(0);
   });
@@ -266,7 +266,6 @@ test.describe('PED-02: la tarjeta del pedido', () => {
   });
 
   test('la cabecera del administrador cabe en 1280 px: el botón «Salir» queda a la vista', async ({ page }) => {
-    test.fail(true, 'Hallazgo fuera de Pedidos (cabecera de toda la consola): con las 14 pestañas del administrador de Fogon, a 1280 px el menú llega a 1654 px y «Salir» queda fuera de la pantalla (desplazamiento lateral de 374 px). Prueba hermana SIN test.fail: «el operador ve Pedidos y Conversaciones…» (el operador, con menos pestañas, no se sale) y el viewport móvil de o2-pedidos-movil.spec.ts.');
     await abrirComoAdmin(page);
     const salir = await page.getByRole('button', { name: 'Salir' }).boundingBox();
     expect(salir && salir.x + salir.width, 'borde derecho del botón Salir').toBeLessThanOrEqual(1280);

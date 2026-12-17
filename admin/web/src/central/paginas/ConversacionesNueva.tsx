@@ -7,22 +7,24 @@ import {
 import { httpsCallable } from 'firebase/functions';
 import { db, funciones } from '../../core/lib/firebase';
 import { useSesion } from '../../core/lib/contexto';
-import { useEstadoComercio, usePersonaPuedeIntervenir } from '../componentes/ConsolaConversaciones';
+import { useEstadoComercio, usePersonaPuedeEnviarMedios, usePersonaPuedeIntervenir, usePersonaPuedeRetomar } from '../componentes/ConsolaConversaciones';
 import { rolEn } from '../../core/lib/sesion';
 import { ListaConversaciones, type Renglon } from '../componentes/ListaConversaciones';
 import { DetalleConversacion } from '../componentes/DetalleConversacion';
 import {
   CAMPOS_FECHA, CONTADORES_CADA_MS, CONTADORES_MINIMO_MS, CONTADORES_VACIOS, PAGINA_LISTA, PAGINACION_INICIAL,
   REBOTE_MARCA_LEIDA_MS, RESUSCRIBIR_FILTROS_MS, alAceptarPagina, alSnapshot, alSuscribir, aplicarFiltro, buscarPorNombre,
-  buscarPorTelefono, clasificarConsulta, consultaDeBloqueadas, consultaDeFiltro, consultaDeIds, consultaDeNombre, consultasDeTelefono,
+  buscarPorTelefono, clasificarConsulta, consultaDeFiltro, consultaDeIds, consultaDeNombre, consultasDeTelefono,
   cursorInvalidado, debeMarcarLeida, esIdConversacion, esIdMensaje, fichaDeDocumento, filtroConReloj, mensajeContiene, mezclarLista,
   marcaBloqueada, palabraParaIndice, consultaDePersona, contadorAsistente, prefijosValidos, puedeGestionarConversaciones, respuestaVigente, rutaConversaciones,
   textoErrorBusqueda, unirFichas, vecina, PREFIJOS_PAIS_DEFECTO, MAX_DIGITOS_TELEFONO,
   type Consulta, type ConsultaPlana, type Contadores, type Ficha, type Filtro, type Paginacion,
 } from '../lib/conversaciones';
 import { capaTurnoReal } from '../lib/turno';
-import { capaBloqueoReal, filaBloqueada, type FilaBloqueada } from '../lib/bloqueo';
-import { PanelBloqueados } from '../componentes/PanelBloqueados';
+import { useNombresDeMiembros } from '../lib/nombresDeMiembros';
+import { useEjesDeCuenta } from '../lib/lecturas';
+import { capaAdjuntoReal } from '../lib/adjuntos';
+import { capaBloqueoReal } from '../lib/bloqueo';
 import '../estilos/conversaciones.css';
 
 /**
@@ -42,7 +44,7 @@ import '../estilos/conversaciones.css';
  * leída: `{ noLeidos: 0, sinLeer: false }`, que las reglas solo aceptan hacia cero
  * y solo de una persona del negocio (admin u oper). Todo lo demás pasa por el servidor:
  * `buscarConversaciones` (la búsqueda por palabra) y, desde H2, `tomarConversacion`,
- * `devolverConversacion` y `enviarComoPersona` (`lib/turno.ts`; el campo `turno` y los mensajes de
+ * `devolverConversacion`, `enviarComoPersona` y `retomarConversacion` (`lib/turno.ts`; el campo `turno` y los mensajes de
  * una persona los escribe SOLO el servidor). Ningún `fetch`, ningún almacenamiento del navegador.
  *
  * QUÉ LEE (todo bajo `/tenants/{t}`, la ruta decide qué se puede leer; no hay un
@@ -306,20 +308,6 @@ function useConversacionAbierta(tenantId: string, conversacionId: string | undef
   return abierta;
 }
 
-/** Los contactos bloqueados, en vivo (solo si `activo`, o sea, el administrador). `null` = todavía no llegó. Sin orden en la consulta. */
-function useBloqueados(tenantId: string, activo: boolean): FilaBloqueada[] | 'error' | null {
-  const [filas, setFilas] = useState<FilaBloqueada[] | 'error' | null>(null);
-  useEffect(() => {
-    if (!tenantId || !activo) { setFilas(null); return; }
-    return onSnapshot(
-      consultaFirestore(tenantId, consultaDeBloqueadas()),
-      (s) => setFilas(s.docs.flatMap((d) => { const f = filaBloqueada(d.id, d.data()); return f ? [f] : []; })),
-      () => setFilas('error'),
-    );
-  }, [tenantId, activo]);
-  return filas;
-}
-
 // ── Búsqueda ─────────────────────────────────────────────────────────────────
 
 interface Hallazgo { ficha: Ficha; mensajeId: string; fragmento: string; ts: number }
@@ -358,8 +346,10 @@ function ConversacionesDe({ tenantId }: { tenantId: string }) {
   const { permisos, usuario } = useSesion();
   const rol = rolEn(permisos, tenantId);
   const miUid = usuario?.uid ?? null;
+  const nombres = useNombresDeMiembros(tenantId);
   // Las tres callables de H2 (tomar, devolver, enviar): una sola capa, que las pruebas pueden reemplazar.
   const capa = useMemo(() => capaTurnoReal(funciones), []);
+  const capaAdjunto = useMemo(() => capaAdjuntoReal(funciones), []);
   const capaBloqueo = useMemo(() => capaBloqueoReal(funciones), []);
   const visible = usePestanaVisible();
 
@@ -401,6 +391,11 @@ function ConversacionesDe({ tenantId }: { tenantId: string }) {
   // intentar hasta que crezca: es decir, hasta que haya algo nuevo que marcar.
   const estadoComercio = useEstadoComercio(tenantId);
   const puedeIntervenir = usePersonaPuedeIntervenir(tenantId);
+  const puedeRetomar = usePersonaPuedeRetomar(tenantId);
+  // La titularidad solo se pide si Retomar está activo (el aviso de costo depende de quién paga Meta). La callable es de
+  // admin: para un operador llega como `null` y el aviso no afirma quién paga.
+  const lecturaEjes = useEjesDeCuenta(puedeRetomar ? tenantId : '');
+  const puedeEnviarMedios = usePersonaPuedeEnviarMedios(tenantId);
   const fallidas = useRef<Map<string, number>>(new Map());
   const marcar = fichaAbierta !== null && debeMarcarLeida({
     rol, propietario: permisos.propietario, comercioActivo: estadoComercio === 'activo', visible,
@@ -419,8 +414,6 @@ function ConversacionesDe({ tenantId }: { tenantId: string }) {
     return () => clearTimeout(t);
   }, [marcar, idAMarcar, noLeidosAbierta, tenantId]);
   const puedeGestionar = puedeGestionarConversaciones(rol, permisos.propietario);
-  const esAdminDelNegocio = rol === 'admin' && !permisos.propietario;
-  const bloqueados = useBloqueados(tenantId, esAdminDelNegocio);
 
   // ── Búsqueda ───────────────────────────────────────────────────────────────
   const cons: Consulta = useMemo(() => clasificarConsulta(consultaEstable), [consultaEstable]);
@@ -678,9 +671,6 @@ function ConversacionesDe({ tenantId }: { tenantId: string }) {
   return (
     <section className={`cv${conversacionId ? ' cv--chat' : ''}`} ref={raizRef}>
       {lista.error && <p role="alert" className="cv-error">{lista.error}</p>}
-      {esAdminDelNegocio && (
-        <PanelBloqueados tenantId={tenantId} filas={bloqueados} comercioActivo={estadoComercio === 'activo'} capa={capaBloqueo} />
-      )}
       <div className="cv-cuerpo">
         <ListaConversaciones
           consulta={consulta} onConsulta={setConsulta} buscadorRef={buscadorRef}
@@ -699,7 +689,9 @@ function ConversacionesDe({ tenantId }: { tenantId: string }) {
             onAnterior={vecina(claves, claveActiva, -1) ? () => irA(-1) : null}
             onSiguiente={vecina(claves, claveActiva, 1) ? () => irA(1) : null}
             posicion={posicion} puedeGestionar={puedeGestionar} esPropietario={permisos.propietario} comercioActivo={estadoComercio === 'activo'} puedeIntervenir={puedeIntervenir}
-            miUid={miUid} esAdmin={rol === 'admin' && !permisos.propietario} capa={capa} capaBloqueo={capaBloqueo}
+            puedeRetomar={puedeRetomar} ejes={lecturaEjes.ejes ?? undefined}
+            miUid={miUid} nombres={nombres} esAdmin={rol === 'admin' && !permisos.propietario} capa={capa} capaBloqueo={capaBloqueo}
+            puedeEnviarMedios={puedeEnviarMedios} capaAdjunto={capaAdjunto}
           />
         ) : (
           <div className="cv-detalle cv-detalle--vacio">

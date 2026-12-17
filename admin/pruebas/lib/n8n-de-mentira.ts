@@ -101,7 +101,8 @@
 import vm from 'node:vm';
 import { ejecutar, GLOBALES_FUERA_DEL_SANDBOX, type Flujo, type J, type Nodo, type Referencias } from './flujo';
 
-import { rechazoDeExpresion } from '../../../Flujos/experimental/comun-sin-agente/src/expresiones.mjs';
+import { rechazoDeExpresion } from '../../../Flujos/src/core/sin-agente/expresiones.mjs';
+import { esNodoIndicador } from '../../../Flujos/src/core/indicador/indicador-escritura.mjs';
 
 // ----------------------------------------------------------------------------- tipos públicos
 
@@ -374,6 +375,10 @@ const ROLES_DE_ENVIO: Rol[] = ['mensajes', 'avisos'];
 const ROLES_DE_LLAMADA: Rol[] = ['ingesta', 'cierre', 'cotejo', 'extraer'];
 const ENTRADAS_CONOCIDAS = ['WhatsApp Trigger', 'Entrada de prueba', 'Entrega del receptor'];
 
+type FuncionDeCode = (...a: unknown[]) => { json: J; pairedItem?: { item: number } }[];
+/** Funciones de Code ya compiladas, por (parámetros, código): se comparten entre mundos del mismo archivo de pruebas. */
+const FUNCIONES_COMPILADAS = new Map<string, FuncionDeCode>();
+
 export function crearMundo(op: OpcionesMundo): Mundo {
   const flujo = clonar(op.flujo);
   const nodos = new Map<string, Nodo>(flujo.nodes.map((n) => [n.name, n]));
@@ -455,7 +460,12 @@ export function crearMundo(op: OpcionesMundo): Mundo {
   function globalesDe(it: Item | null): J {
     return {
       $json: it?.json ?? {},
+      // `$binary` (los metadatos del binario del ítem actual): el arnés no simula binarios, así que va vacío (como un ítem sin archivo).
+      $binary: {},
       Date: relojFijo(ahoraMs),
+      // `$now` mínimo (Luxon): `setZone`/`setLocale` devuelven el mismo objeto y `toFormat` el instante congelado en ISO. Alcanza para el texto del agente
+      // (fecha en el prompt); no calcula zonas ni formatos. Lo agregó la suite de ráfagas del Demo B para ejecutar el nodo `AI Agent`.
+      $now: (() => { const o: J = { setZone: () => o, setLocale: () => o, toFormat: () => new Date(ahoraMs).toISOString(), toMillis: () => ahoraMs, toISO: () => new Date(ahoraMs).toISOString() }; return o; })(),
       $getWorkflowStaticData: (tipo?: string) => (tipo === 'node' ? (sdNodos['__expresion__'] ??= {}) : sd),
       $workflow: { id: idDeFlujo, name: flujo.name, active: true },
       $execution: { id: idEjecucion, mode: 'production' },
@@ -750,6 +760,16 @@ export function crearMundo(op: OpcionesMundo): Mundo {
       first: (rama?: number, corrida?: number) => ({ json: elegirItems(n, rama, corrida)[0] ?? {} }),
       all: (rama?: number, corrida?: number) => elegirItems(n, rama, corrida).map((json) => ({ json })),
       item: { json: elegirItems(n)[0] ?? {} },
+      // `$('Nodo').itemMatching(i)`: el ítem de ese nodo emparejado con el ítem `i` de la ENTRADA de este Code (como lo resuelve n8n en modo «todos los ítems»).
+      itemMatching: (indice: number) => {
+        const origen = items[indice];
+        if (origen === undefined) throw new Error(`itemMatching: la entrada de «${nombre}» no tiene el ítem ${String(indice)}`);
+        const caminado = caminarEmparejamiento(origen, n);
+        if (caminado !== undefined) return { json: clonar(caminado.json) };
+        const par = origen.linaje[n];
+        if (par !== undefined) return { json: clonar(par) };
+        throw new Error(`sin ítem emparejado con «${n}» (itemMatching ${String(indice)}; n8n: «Paired item data unavailable»)`);
+      },
       isExecuted: n in refs,
     });
     const globales: Record<string, unknown> = {
@@ -761,7 +781,15 @@ export function crearMundo(op: OpcionesMundo): Mundo {
     };
     const propios = Object.keys(globales);
     const vacios = GLOBALES_FUERA_DEL_SANDBOX.filter((g) => !propios.includes(g));
-    const fn = vm.compileFunction(codigo, ['$input', '$', ...vacios, ...propios]) as (...a: unknown[]) => { json: J; pairedItem?: { item: number } }[];
+    // La función compilada se reutiliza: depende solo del código y de los nombres de sus parámetros, y cada llamada abre su propio ámbito.
+    // Compilar cientos de KB de librerías en CADA ejecución de cada nodo llenaba el heap del worker (OOM del CI en la suite de venta mínima).
+    const parametros = ['$input', '$', ...vacios, ...propios];
+    const clave = `${parametros.join(',')}\u0000${codigo}`;
+    let fn = FUNCIONES_COMPILADAS.get(clave);
+    if (!fn) {
+      fn = vm.compileFunction(codigo, parametros) as FuncionDeCode;
+      FUNCIONES_COMPILADAS.set(clave, fn);
+    }
     return fn(entrada, $, ...vacios.map(() => undefined), ...propios.map((k) => globales[k]));
   }
 
@@ -943,7 +971,11 @@ export function crearMundo(op: OpcionesMundo): Mundo {
         case 'wait': salidas = ejecutarEspera(n, items); break;
         // Stop and Error (errorMessage): la ejecución termina en error con el mensaje evaluado; ningún `onError` la esconde.
         case 'stopAndError': throw new FalloDeNodo(n.name, new Error(String(evaluar(n.parameters['errorMessage'], items[0] ?? null))));
-        default: throw new SinDoble(n.name, n.type);
+        default:
+          // El indicador de escritura (21/11/2026, `Flujos/src/core/indicador/`) es una llamada a Meta SIN efecto en el turno (rama lateral y hoja, no entrega
+          // ningún mensaje): sin doble declarado, la prueba lo deja pasar. Un doble declarado (`dobles['Indicador de escritura']`) manda, como en cualquier nodo.
+          if (esNodoIndicador(n)) { salidas = [items.map((it, i) => pasa(n, it, i))]; break; }
+          throw new SinDoble(n.name, n.type);
       }
     }
     const primera = salidas[0];

@@ -1,6 +1,8 @@
 /**
  * =============================================================================
  * GUARDAR UN MEDIO ENTRANTE (imagen, audio, video, documento) — 90 días, con bandera
+ * (EXCEPCIÓN, 16/11/2026: también se guarda una IMAGEN SALIENTE del asistente, con `origen:'asistente'`, para el control
+ * de calidad en la consola; nunca texto, audio, documento ni lo enviado por una persona. Comparte los topes con lo entrante.)
  * =============================================================================
  *
  * DECISIONES DE ANDRES (20, 22 y 23/10/2026):
@@ -15,9 +17,9 @@
  *  - TOPES DIARIOS (aprobados por Andres el 30/10/2026; bloque «TOPES» de abajo): por comercio
  *    3.000 medios y 3 GiB; por teléfono 100 medios y 500 MiB. Pasado un tope, se deja constancia
  *    en el contador a lo sumo 50 veces por día; después, ni eso.
- *  - La bandera `guardarMedios` de la ficha se enciende SOLO con el anexo
- *    aceptado y el «sí» de Andres (D3): APAGADA por defecto, y con ella
- *    apagada esta Function no guarda NADA (409).
+ *  - La bandera `guardarMedios` de la ficha (`core/conversacion/juego.ts`, `JUEGO_DE_FICHA`) la escribe el alta de
+ *    TODO comercio, sin anexo (decisión de Andres, 11/11/2026; reemplaza al D3 de «apagada por defecto»). Con ella
+ *    ausente o distinta de `true` esta Function no guarda NADA (409).
  *  - Nadie lee el medio por Storage ni por URL: la lectura (PR-2) será una
  *    callable auditada que devuelve BYTES, con tope (D4: soporte no ve medios).
  *
@@ -55,6 +57,7 @@ import { createHash } from 'node:crypto';
 import { onRequest } from 'firebase-functions/v2/https';
 import { FieldPath, FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore';
 import { REGION } from '../region.js';
+import { guardadoEncendido } from '../conversacion/juego.js';
 import { SECRETOS_POR_ALIAS, rutaAutenticada } from '../seguridad/firma.js';
 import {
   CARPETA_DE_DIA, DIAS_DE_RETENCION, DIA_MS, ID_TENANT, almacenDeMedios, diaDeLaPaz, idMetaCrudo, nombreDeObjeto, type Almacen,
@@ -236,7 +239,7 @@ export async function guardarMedioDe(
 
   const db = deps.db ?? getFirestore();
 
-  // Solo se guarda lo que corresponde a un mensaje ENTRANTE reciente del mismo tipo (un sticker
+  // Solo se guarda lo que corresponde a un mensaje ENTRANTE reciente del mismo tipo (o, SOLO imagen, uno SALIENTE del asistente) (un sticker
   // registrado como `sticker` corresponde a `image`: `TIPOS_DE_MENSAJE`).
   let candidatos: FirebaseFirestore.QuerySnapshot;
   try {
@@ -248,10 +251,20 @@ export async function guardarMedioDe(
   }
   const mensaje = candidatos.docs.find((d) => {
     const ts = milis(d.get('ts'));
+    const vigente = ts !== null && ahoraMs - ts <= VENTANA_DEL_MENSAJE_MS && ts <= ahoraMs + 5 * 60_000;
+    // IMAGEN SALIENTE DEL ASISTENTE (plan 16/11/2026, control de calidad): la única excepción a «entrante».
+    // Solo `image` (nunca texto, audio, documento ni video), y no la que mandó una PERSONA desde la
+    // consola (`autor: 'persona'` o `medio.origen: 'enviado'`: esa tiene su propio camino y su propio
+    // metadato, `mediosEnviados`). El tipo del mensaje debe ser exactamente `image` (ni sticker).
+    const delAsistente = d.get('direccion') === 'saliente' && tipo === 'image' && String(d.get('tipo')) === 'image'
+      && d.get('autor') !== 'persona' && d.get('medio.origen') !== 'enviado';
+    if (delAsistente) return vigente;
     return d.get('direccion') === 'entrante' && TIPOS_DE_MENSAJE[tipo].includes(String(d.get('tipo')))
       && ts !== null && ahoraMs - ts <= VENTANA_DEL_MENSAJE_MS && ts <= ahoraMs + 5 * 60_000;
   });
   if (!mensaje) return { codigo: 409, cuerpo: { error: 'sin_mensaje' } };
+  // `origen: 'asistente'` SOLO para lo que el asistente envió; lo entrante queda sin el campo, como siempre.
+  const delAsistenteMarca = mensaje.get('direccion') === 'saliente' ? { origen: 'asistente' as const } : {};
 
   const refMedio = db.doc(`tenants/${e.tenantId}/mediosRecibidos/${nombreDeObjeto(idMeta)}`);
   const dia = diaDeLaPaz(ahoraMs);
@@ -337,7 +350,7 @@ export async function guardarMedioDe(
       return { t: 'anotado' };
     }
     tx.create(refMedio, {
-      idMeta, conversacionId: `wa_${e.telefono}`, tipo, categoria: tipo, mime: medio.mime, ext: medio.ext, estado: 'pendiente',
+      idMeta, conversacionId: `wa_${e.telefono}`, tipo, categoria: tipo, mime: medio.mime, ext: medio.ext, estado: 'pendiente', ...delAsistenteMarca,
       tamano, ruta: rutaDeMedio(e.tenantId, dia, idMeta, medio.ext), en: Timestamp.fromMillis(ahoraMs),
       // Un pendiente huérfano caduca solo por el TTL en un día.
       vence: Timestamp.fromMillis(ahoraMs + DIA_MS),
@@ -380,9 +393,9 @@ export async function guardarMedioDe(
     await db.runTransaction(async (tx) => {
       tx.update(refMedio, {
         estado: 'guardado', sha256: createHash('sha256').update(e.bytes).digest('hex'), vence,
-        ruta, ext: firma.ext, mime: firma.mime, tamano, categoria: tipo,
+        ruta, ext: firma.ext, mime: firma.mime, tamano, categoria: tipo, ...delAsistenteMarca,
       });
-      tx.update(mensaje.ref, { medio: { estado: 'guardado', mime: firma.mime, tamano, vence } });
+      tx.update(mensaje.ref, { medio: { estado: 'guardado', mime: firma.mime, tamano, vence, ...delAsistenteMarca } });
     });
     return { codigo: 200, cuerpo: { ruta, repetido: false } };
   } catch (error) {
@@ -444,7 +457,7 @@ export const guardarMedio = onRequest(
     // LA BANDERA. Apagada (o ausente) por defecto: nada se guarda. Se lee de la ficha, que ningún
     // navegador escribe (`allow create, update, delete: if false`): solo el script de plataforma.
     const ficha = ID_TENANT.test(ruta.tenantId) ? await getFirestore().doc(`tenants/${ruta.tenantId}`).get() : null;
-    if (!ficha || !ficha.exists || ficha.get('guardarMedios') !== true) {
+    if (!ficha || !ficha.exists || !guardadoEncendido({ guardarMedios: ficha.get('guardarMedios') })) {
       respuesta.status(409).json({ error: 'guardado_apagado' }); return;
     }
 

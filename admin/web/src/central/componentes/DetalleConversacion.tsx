@@ -10,13 +10,14 @@ import { BarraTurno } from './BarraTurno';
 import { BloqueoContacto } from './BloqueoContacto';
 import { accionesDeBloqueo, accionesSinBloqueadas, type CapaBloqueo } from '../lib/bloqueo';
 import { VisorMedio } from './VisorMedio';
-import { accionDeMedio, enlaceWaMe, textoAnotado, AVISO_WA_ME, TEXTO_VENCIDO, TEXTO_PENDIENTE, medioDeDatos, type MedioDeMensaje } from '../lib/medios';
-import { EscribirComoPersona } from './EscribirComoPersona';
+import { accionDeMedio, enlaceWaMe, textoAnotado, AVISO_WA_ME, TEXTO_VENCIDO, TEXTO_VENCIDO_ENVIADO, TEXTO_IMAGEN_DEL_ASISTENTE, etiquetaDeAdjunto, TEXTO_PENDIENTE, medioDeDatos, type MedioDeMensaje } from '../lib/medios';
+import { PiezasDePersona } from './PiezasDePersona';
+import { verAdjuntar, type CapaAdjunto } from '../lib/adjuntos';
 import {
   etiquetaDia, horaCorta, iniciales, mismoDia, necesitaHumanoDe, textoRestante, turnoDeFicha, ventanaDeFicha, type Ficha,
 } from '../lib/conversaciones';
 import {
-  AVISO_PROPIETARIO, accionesDeTurno, estadoDeMensaje, mostrarAvisoPropietario, rotuloDeAutor, situacionDeTurno, textoEstadoMensaje, textoRechazoMeta, vencidoDeEnvio, ventanaAbiertaParaTomar,
+  AVISO_PROPIETARIO, ROTULO_PLANTILLA, accionesDeTurno, contextoDeAviso, esPlantilla, estadoDeMensaje, retomadoEnDe, mostrarAvisoPropietario, rotuloDeAutor, situacionDeTurno, textoEstadoMensaje, textoEstadoTurno, textoRechazoMeta, vencidoDeEnvio, ventanaAbiertaParaTomar, ventanaDeEnvio,
   type CapaTurno, type EstadoMensajePersona,
 } from '../lib/turno';
 
@@ -66,21 +67,7 @@ interface Msg {
   snap: QueryDocumentSnapshot;
 }
 
-/**
- * LO QUE LLEGÓ Y NO ERA TEXTO. El comprobante de pago es lo más importante de
- * una conversación de venta; la imagen no se muestra (NovuChat no la guarda,
- * vive en Meta), pero el mensaje se marca como adjunto para que se encuentre.
- * Mostrar la imagen son tres cosas más (guardar el `media id`, una función que
- * la sirva, el permiso): prometerla con una miniatura rota sería peor.
- */
-const ADJUNTOS: Record<string, string> = {
-  image: '🧾 Imagen — puede ser el comprobante',
-  document: '📄 Documento — puede ser el comprobante',
-  audio: '🎤 Audio',
-  location: '📍 Ubicación',
-  order: '🛒 Pedido del catálogo',
-  interactive: '👆 Respuesta a una lista o botón',
-};
+
 
 function aMensaje(d: QueryDocumentSnapshot): Msg {
   const x = d.data();
@@ -231,14 +218,24 @@ export interface PropsDetalle {
   comercioActivo: boolean;
   /** El comercio tiene activa la intervención (`usePersonaPuedeIntervenir`); falso mientras carga o si falla. */
   puedeIntervenir: boolean;
+  /** Retomar: las dos banderas de la ficha (`usePersonaPuedeRetomar`); falso mientras carga o si falla. */
+  puedeRetomar?: boolean;
+  /** Retomar: la respuesta de `ejesDeCuenta` (tarifa y números), para el aviso de costo; ausente = no consta. */
+  ejes?: Parameters<typeof contextoDeAviso>[0];
   /** H2: el uid de quien mira (para saber si la conversación la tiene «usted»); `null` sin sesión. */
   miUid: string | null;
+  /** uid → nombre de las personas del negocio (para decir quién atiende, nunca el uid). */
+  nombres: ReadonlyMap<string, string>;
   /** H2: quien mira es admin del negocio (puede devolver la conversación de otra persona). */
   esAdmin: boolean;
   /** H2: las tres callables (tomar, devolver, enviar). Las pruebas la reemplazan. */
   capa: CapaTurno;
   /** Bloquear contacto: las dos callables. */
   capaBloqueo: CapaBloqueo;
+  /** Medios B4: el comercio puede enviar archivos (`usePersonaPuedeEnviarMedios`); falso mientras carga o si falla. */
+  puedeEnviarMedios: boolean;
+  /** Medios B4: la callable de adjuntos. Las pruebas la reemplazan. */
+  capaAdjunto: CapaAdjunto;
 }
 
 export function DetalleConversacion(p: PropsDetalle) {
@@ -321,10 +318,25 @@ export function DetalleConversacion(p: PropsDetalle) {
   const acciones = accionesSinBloqueadas(accionesDeTurno({
     situacion, puedeGestionar: p.puedeGestionar, esAdmin: p.esAdmin, comercioActivo: p.comercioActivo, puedeIntervenir: p.puedeIntervenir,
     ventanaAbierta: ventanaAbiertaParaTomar(ficha.ultimoEntranteEn, p.ahora),
+    puedeRetomar: p.puedeRetomar === true, ventanaConDato: ficha.ultimoEntranteEn !== null,
+    noContactar: ficha.noContactar, bloqueada: ficha.bloqueada,
+    ultimaRetomadaEn: ficha.ultimaRetomadaEn, ultimoEntranteEn: ficha.ultimoEntranteEn, ahora: p.ahora, retomadaIlegible: ficha.ultimaRetomadaIlegible,
   }), ficha.bloqueada);
+  // Se retomó con una plantilla (`turno.retomadoEn`, lo escribe el servidor): con la ventana cerrada se espera al cliente.
+  const retomadoEn = retomadoEnDe(ficha.turno);
   const accionesBloqueo = accionesDeBloqueo({
     puedeGestionar: p.puedeGestionar, esAdmin: p.esAdmin, comercioActivo: p.comercioActivo, bloqueada: ficha.bloqueada, situacion,
   });
+
+  // Los botones de adjuntar existen solo con las cuatro condiciones. Si se veían y dejan de verse por la ventana o por el
+  // turno, se explica (el archivo preparado se pierde con ellos).
+  const ventanaEnvio = ventanaDeEnvio(ficha.ultimoEntranteEn, p.ahora).estado;
+  const puedeAdjuntar = verAdjuntar({ verEscribir: acciones.verEscribir, puedeEnviarMedios: p.puedeEnviarMedios, ventana: ventanaEnvio, habilitados: acciones.habilitados });
+  const vioAdjuntar = useRef(false);
+  if (puedeAdjuntar) vioAdjuntar.current = true;
+
+  // La cuenta regresiva de la ventana vive en el campo de escribir (una sola vez): la pastilla de la cabecera se omite cuando está.
+  const ventanaEnRedactor = acciones.verEscribir && ventanaEnvio === 'abierta';
 
   let diaPrevio = 0;
   return (
@@ -336,27 +348,23 @@ export function DetalleConversacion(p: PropsDetalle) {
         <div className="cv-avatar" aria-hidden="true">{iniciales(ficha.nombre)}</div>
         <div className="cv-det-titulo">
           <strong><TextoSeguro valor={ficha.nombre || ficha.telefono} maxLargo={60} /></strong>
-          <span className="text-muted">
-            +<TextoSeguro valor={ficha.telefono} maxLargo={15} />
-            {enlaceWaMe(ficha.telefono) && (
-              <>
-                {' '}
-                <a href={enlaceWaMe(ficha.telefono)!} target="_blank" rel="noopener noreferrer"
-                   className="cv-wame" title={AVISO_WA_ME} data-testid="enlace-wame">Abrir en WhatsApp</a>
-              </>
-            )}
-          </span>
-          {enlaceWaMe(ficha.telefono) && (
-            <span className="text-muted cv-wame-aviso" data-testid="aviso-wame">{AVISO_WA_ME}</span>
-          )}
+          <span className="text-muted">+<TextoSeguro valor={ficha.telefono} maxLargo={15} /></span>
         </div>
+        {/* Quién atiende, como etiqueta chica (los botones para tomar y devolver están en «Opciones»). */}
+        <p role="status" data-testid="estado-turno" className={`cv-etiqueta cv-det-turno ${turno ? 'cv-etiqueta--persona' : ''}`}>
+          <TextoSeguro valor={textoEstadoTurno(turno, p.miUid, p.nombres)} maxLargo={80} />
+        </p>
+        {necesitaHumanoDe(ficha, p.ahora) && (
+          <span className="cv-etiqueta cv-etiqueta--humano">Necesita que intervenga una persona</span>
+        )}
         {/* Sin dato (una conversación de antes de H1): no se pinta pastilla, porque «cerrada» sería falso. */}
         {ficha.ultimoEntranteEn === null && (
           // Misma regla que el campo de escribir: sin `ultimoEntranteEn` no se sabe, y se dice.
           <span className="cv-pastilla cv-pastilla--cerrada" title="No consta cuándo escribió el cliente por última vez">Ventana: sin dato</span>
         )}
         {ficha.ultimoEntranteEn !== null && v.estado !== 'sin-dato' && (
-          <span className={`cv-pastilla cv-pastilla--${v.estado}`} title="Ventana de 24 h de WhatsApp: desde el último mensaje del cliente">
+          <span className={`cv-pastilla cv-pastilla--${v.estado}`} hidden={ventanaEnRedactor}
+            title="Ventana de 24 h de WhatsApp: desde el último mensaje del cliente">
             {v.estado === 'cerrada' ? 'Ventana cerrada' : `Ventana: ${textoRestante(v.restanteMs)}`}
           </span>
         )}
@@ -367,38 +375,56 @@ export function DetalleConversacion(p: PropsDetalle) {
             disabled={!p.onSiguiente} aria-label="Conversación siguiente (Alt+↓)" title="Siguiente (Alt+↓)">↓</button>
           <span className="text-muted cv-pos">{p.posicion}</span>
         </div>
+        {/* Todo lo que rodea al hilo va aquí. Es un <details>: plegado sigue en el DOM, y en el celular funciona igual. */}
+        <details className="cv-opciones">
+          <summary className="btn btn-secondary">⋯ Opciones</summary>
+          <div className="cv-opciones-panel">
+            {mostrarAvisoPropietario(p.esPropietario === true) && (
+              <p className="cv-aviso-linea" role="note">{AVISO_PROPIETARIO}</p>
+            )}
+            {p.puedeGestionar ? (
+              <label className="cv-nocontactar">
+                <input type="checkbox" checked={ficha.noContactar} disabled={!p.comercioActivo}
+                  title={p.comercioActivo ? undefined : 'El comercio no está activo: no se puede cambiar.'}
+                  onChange={(e) => void cambiarNoContactar(e.target.checked)} />
+                {' '}No contactar
+              </label>
+            ) : (
+              // El propietario de NovuChat mira con una ventana de soporte y no escribe: el control no se ofrece.
+              ficha.noContactar && <span className="cv-etiqueta">No contactar</span>
+            )}
+            {p.puedeGestionar && (
+              <p className="text-muted cv-nocontactar-ayuda">
+                El asistente sigue respondiendo cuando el cliente escribe; solo se detienen los mensajes que su negocio envía por iniciativa propia, como recordatorios y campañas.
+              </p>
+            )}
+            {errorNoContactar && <span role="alert" className="cv-error">{errorNoContactar}</span>}
+            {/* «Bloquear contacto» va al lado de «No contactar»: bloquear quita visibilidad, y se decide en el mismo lugar. */}
+            <BloqueoContacto
+              tenantId={tenantId} conversacionId={ficha.id} bloqueada={ficha.bloqueada} acciones={accionesBloqueo} capa={p.capaBloqueo}
+            />
+            <BarraTurno
+              tenantId={tenantId} conversacionId={ficha.id} turno={turno} situacion={situacion}
+              acciones={acciones} miUid={p.miUid} nombres={p.nombres} capa={p.capa} sinEstado aviso={contextoDeAviso(p.ejes, ficha.phoneNumberId)}
+            />
+            {enlaceWaMe(ficha.telefono) && (
+              <div className="cv-wame-bloque">
+                <a href={enlaceWaMe(ficha.telefono)!} target="_blank" rel="noopener noreferrer"
+                   className="cv-wame btn btn-secondary" title={AVISO_WA_ME} data-testid="enlace-wame">Abrir en WhatsApp</a>
+                <span className="text-muted cv-wame-aviso" data-testid="aviso-wame">{AVISO_WA_ME}</span>
+              </div>
+            )}
+            <PiezasDePersona
+              zona="opciones"
+              tenantId={tenantId} conversacionId={ficha.id} nombreContacto={ficha.nombre} telefono={ficha.telefono}
+              ultimoEntranteEn={ficha.ultimoEntranteEn} miUid={p.miUid}
+              verEscribir={acciones.verEscribir} habilitados={acciones.habilitados} retomadoEn={retomadoEn} puedeAdjuntar={puedeAdjuntar}
+              avisoSinArchivos={!puedeAdjuntar && vioAdjuntar.current && p.puedeEnviarMedios && (ventanaEnvio !== 'abierta' || !acciones.verEscribir)}
+              capa={p.capa} capaAdjunto={p.capaAdjunto}
+            />
+          </div>
+        </details>
       </header>
-
-      <div className="cv-det-sub">
-        {necesitaHumanoDe(ficha, p.ahora) && (
-          <span className="cv-etiqueta cv-etiqueta--humano">Necesita que intervenga una persona</span>
-        )}
-        {p.puedeGestionar ? (
-          <label className="cv-nocontactar">
-            <input type="checkbox" checked={ficha.noContactar} disabled={!p.comercioActivo}
-              title={p.comercioActivo ? undefined : 'El comercio no está activo: no se puede cambiar.'}
-              onChange={(e) => void cambiarNoContactar(e.target.checked)} />
-            {' '}No contactar
-          </label>
-        ) : (
-          // El propietario de NovuChat mira con una ventana de soporte y no escribe: el control no se ofrece.
-          ficha.noContactar && <span className="cv-etiqueta">No contactar</span>
-        )}
-        {errorNoContactar && <span role="alert" className="cv-error">{errorNoContactar}</span>}
-        {/* «Bloquear contacto» va al lado de «No contactar»: bloquear quita visibilidad, y se decide en el mismo lugar. */}
-        <BloqueoContacto
-          tenantId={tenantId} conversacionId={ficha.id} bloqueada={ficha.bloqueada} acciones={accionesBloqueo} capa={p.capaBloqueo}
-        />
-      </div>
-
-      {mostrarAvisoPropietario(p.esPropietario === true) && (
-        <p className="cv-aviso-linea" role="note">{AVISO_PROPIETARIO}</p>
-      )}
-
-      <BarraTurno
-        tenantId={tenantId} conversacionId={ficha.id} turno={turno} situacion={situacion}
-        acciones={acciones} miUid={p.miUid} capa={p.capa}
-      />
 
       {m.saltoFallido && (
         <p className="cv-aviso-linea" role="status">
@@ -426,7 +452,7 @@ export function DetalleConversacion(p: PropsDetalle) {
             diaPrevio = x.ts;
             // Solo se rotula cuando el mensaje dice quién lo escribió (los de hoy no lo dicen: no se inventa).
             // El de una persona lleva su uid ABREVIADO («usted» si es el de quien mira), nunca entero.
-            const rotuloAutor = x.direccion === 'saliente' ? rotuloDeAutor(x.autor, x.autorUid, p.miUid) : '';
+            const rotuloAutor = x.direccion === 'saliente' ? rotuloDeAutor(x.autor, x.autorUid, p.miUid, p.nombres) : '';
             const esPersona = x.direccion === 'saliente' && x.autor === 'persona';
             const vencido = vencidoDeEnvio(x.envioCrudo, x.ts, p.ahora, x.reclamadoEn);
             return (
@@ -435,12 +461,25 @@ export function DetalleConversacion(p: PropsDetalle) {
                 <div data-mid={x.id}
                   className={`cv-burbuja cv-burbuja--${x.direccion}${esPersona ? ' cv-burbuja--persona' : ''}${x.id === mensajeId && m.modoSalto ? ' cv-burbuja--buscada' : ''}`}>
                   {rotuloAutor && <span className="cv-autor"><TextoSeguro valor={rotuloAutor} maxLargo={40} /></span>}
-                  {ADJUNTOS[x.tipo] && <span className="adjunto">{ADJUNTOS[x.tipo]}</span>}
-                  <TextoSeguro valor={x.texto} />
-                  {accionDeMedio(x.medio, p.ahora) === 'ver' && x.idMeta && x.medio && (
+                  {etiquetaDeAdjunto(x.direccion, esPersona, x.tipo, x.medio?.voz === true, x.medio?.origen === 'asistente') && (
+                    <span className="adjunto">{etiquetaDeAdjunto(x.direccion, esPersona, x.tipo, x.medio?.voz === true, x.medio?.origen === 'asistente')}</span>
+                  )}
+                  {esPlantilla(x.tipo)
+                    ? <span className="cv-plantilla" data-testid="plantilla-retomar">{ROTULO_PLANTILLA}</span>
+                    : <TextoSeguro valor={x.texto} />}
+                  {x.medio?.origen === 'asistente' && <span className="cv-medio-texto">{TEXTO_IMAGEN_DEL_ASISTENTE}</span>}
+                  {x.medio?.origen === 'enviado' && x.medio.nombre && (
+                    <span className="cv-medio-texto"><TextoSeguro valor={x.medio.nombre} maxLargo={240} /></span>
+                  )}
+                  {accionDeMedio(x.medio, p.ahora) === 'ver' && x.medio?.origen === 'enviado' && (
+                    <VisorMedio tenantId={tenantId} conversacionId={ficha.id} idMeta="" mensajeId={x.id} medio={x.medio} />
+                  )}
+                  {accionDeMedio(x.medio, p.ahora) === 'ver' && x.medio?.origen !== 'enviado' && x.idMeta && x.medio && (
                     <VisorMedio tenantId={tenantId} conversacionId={ficha.id} idMeta={x.idMeta} medio={x.medio} />
                   )}
-                  {accionDeMedio(x.medio, p.ahora) === 'vencido' && <span className="cv-medio-texto">{TEXTO_VENCIDO}</span>}
+                  {accionDeMedio(x.medio, p.ahora) === 'vencido' && (
+                    <span className="cv-medio-texto">{x.medio?.origen === 'enviado' ? TEXTO_VENCIDO_ENVIADO : TEXTO_VENCIDO}</span>
+                  )}
                   {accionDeMedio(x.medio, p.ahora) === 'pendiente' && <span className="cv-medio-texto">{TEXTO_PENDIENTE}</span>}
                   {accionDeMedio(x.medio, p.ahora) === 'anotado' && x.medio && (
                     <span className="cv-medio-texto">{textoAnotado(x.medio.mime)}</span>
@@ -469,12 +508,13 @@ export function DetalleConversacion(p: PropsDetalle) {
         </div>
       </div>
 
-      {acciones.verEscribir && (
-        <EscribirComoPersona
-          key={ficha.id} tenantId={tenantId} conversacionId={ficha.id}
-          ultimoEntranteEn={ficha.ultimoEntranteEn} habilitados={acciones.habilitados} capa={p.capa} miUid={p.miUid}
-        />
-      )}
+      <PiezasDePersona
+        zona="barra" tenantId={tenantId} conversacionId={ficha.id} nombreContacto={ficha.nombre} telefono={ficha.telefono}
+        ultimoEntranteEn={ficha.ultimoEntranteEn} miUid={p.miUid}
+        verEscribir={acciones.verEscribir} habilitados={acciones.habilitados} retomadoEn={retomadoEn} puedeAdjuntar={puedeAdjuntar}
+        avisoSinArchivos={!puedeAdjuntar && vioAdjuntar.current && p.puedeEnviarMedios && (ventanaEnvio !== 'abierta' || !acciones.verEscribir)}
+        capa={p.capa} capaAdjunto={p.capaAdjunto}
+      />
     </div>
   );
 }

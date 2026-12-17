@@ -77,7 +77,9 @@ overrides:
   # >=7.3.7. Es herramienta de desarrollo (servidor de vite y vitest), no entra
   # en el artefacto de producción. El salto 7.3.6 -> 7.3.7 es de PARCHE y queda
   # dentro del rango ^7.0.0 de la consola; tilde para no salir de 7.3.x.
-  vite: ~7.3.7
+  # GHSA-p4f5-76q4-ffq7 (CRITICAL, 16/12/2026): ejecución de código en un servidor de
+  # desarrollo de vite expuesto a la red; corregido en 7.3.8. Tampoco entra a producción.
+  vite: ~7.3.8
   # Avisos ALTOS del 24/10/2026 (pnpm audit --audit-level high y Trivy fs).
   # Cada override se acota a la rama mayor que ya resolvía el lockfile y fija la
   # versión corregida más baja; todas caben en el rango que declara su
@@ -102,6 +104,45 @@ overrides:
   # zod — GHSA-mrhx-c7xc-m3w5 (4.5.4 -> 4.6.x). Solo firebase-tools (^4.0.0) y
   # su SDK de MCP (^3.25 || ^4.0); salto MENOR dentro de la rama 4, solo CLI.
   zod: ~4.6.6
+  # Avisos del 01/12/2026 que Trivy fs bloquea sobre este lockfile.
+  #
+  # cross-spawn — CVE-2026-137199, CRITICAL; corregido en 7.1.0 (y 6.0.7).
+  # Llega solo como transitiva de herramientas (firebase-tools, eslint y sus
+  # dependientes), todas dentro de la rama 7 con ^7.0.x, así que 7.1.x cabe en
+  # el rango que declaran. Tilde: la rama menor más baja que cierra el aviso.
+  # react-router (CVE-2026-139995 y CVE-2026-139996, HIGH; corregido en 7.18.5)
+  # no va aquí: es dependencia directa de la consola y se sube en
+  # web/package.json (react-router-dom ^7.18.5).
+  cross-spawn: ~7.1.0
+  # websocket-driver — cinco avisos del 01/12/2026 (uno CRITICAL, cuatro HIGH:
+  # GHSA-v36f-rjg3-3v46, GHSA-c4gv-fww2-jp3r, GHSA-9g4r-f5gq-qjrr,
+  # GHSA-7487-9gcw-9w8w y GHSA-v674-7268-hvqh), corregidos entre 0.8.0 y 0.8.1.
+  # Es lo que bloquea `pnpm audit --prod`: llega por faye-websocket <-
+  # @firebase/database <- firebase (consola) y firebase-admin (Functions, de
+  # PRODUCCIÓN). faye-websocket declara >=0.5.1, así que 0.8.x cabe en su
+  # rango. El artefacto de las Functions resuelve su propio package-lock con
+  # npm (scripts/lockfile-functions.sh) y ese rango ya le da la corregida; el
+  # override alinea lo que se prueba y se audita con lo que corre.
+  # 06/12/2026: dos avisos HIGH nuevos (GHSA-mxfr-rg9v-vp3c, caída del servidor
+  # provocada por el cliente; GHSA-pgmr-8h6h-x8vv, agotamiento de memoria),
+  # corregidos en 0.8.3; el piso sube de 0.8.1 a 0.8.3.
+  websocket-driver: ~0.8.3
+  # ws — GHSA-37g9-w4hg-h9qr (HIGH), corregido en 8.23.0. Solo firebase-tools
+  # (devDependency: CLI y emuladores), que declara ^8.21.1: salto MENOR dentro
+  # de su rango.
+  ws: ~8.23.0
+  # tar — CVE-2026-140252 (HIGH, Trivy) y dieciséis avisos altos más de
+  # `pnpm audit` del 02/12/2026, corregidos entre 8.0.0 y 8.0.2 (la rama 7 solo
+  # cierra uno, en 7.5.24). Es un salto MAYOR forzado, y se acepta porque nada
+  # de lo que este proyecto ejecuta pasa por tar: firebase-tools lo usa solo en
+  # el despliegue de App Hosting (lib/deploy/apphosting/util.js; aquí se
+  # despliega Hosting y Functions) y node-gyp solo al compilar re2, que tiene la
+  # compilación bloqueada en allowBuilds. Son herramientas de desarrollo; no
+  # entra en el artefacto de producción. tar 8 pide Node >= 22, el del CI.
+  # Versión EXACTA y no la última: 8.0.5 salió el mismo 02/12; 8.0.4 es del
+  # 30/11 y ya cierra todos los avisos. Alternativa descartada: una excepción en
+  # .devsecops.yml para diecisiete avisos.
+  tar: 8.0.4
 
 packages:
   - web

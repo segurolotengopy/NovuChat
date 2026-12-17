@@ -24,14 +24,12 @@ const flujo = leerFlujo;
 
 /** Los tres flujos, con el nombre de su nodo de fusión y su política ante silencio. */
 const FLUJOS = [
-  { archivo: 'demo-a-agendamiento.json', fusion: 'Config del negocio', base: 'Config base', cortaSinRespuesta: false },
-  { archivo: 'demo-b-venta-cobro.json', fusion: 'Config del negocio', base: 'Config base', cortaSinRespuesta: false },
+  { archivo: 'clientes/demo-a/demo-a-agendamiento.json', fusion: 'Config del negocio', base: 'Config base', cortaSinRespuesta: false },
+  { archivo: 'clientes/demo-b/demo-b-venta-cobro.json', fusion: 'Config del negocio', base: 'Config base', cortaSinRespuesta: false },
   { archivo: 'demo-a-recordatorios.json', fusion: 'Config del recordatorio', base: 'Config base del recordatorio', cortaSinRespuesta: true },
   // El flujo de captación de NovuChat: si se suspende el tenant `novuchat`, deja
   // de atender igual que el de cualquier cliente.
   { archivo: 'novuchat-onboarding.json', fusion: 'Config del negocio', base: 'Config base', cortaSinRespuesta: false },
-  // Reservas de Clínica Platinum: mismo nodo de fusión que el Demo A.
-  { archivo: 'platinum-agendamiento.json', fusion: 'Config del negocio', base: 'Config base', cortaSinRespuesta: false },
   // Reservas del Dr. Bellido: mismo nodo de fusión que el Demo A.
   { archivo: 'bellido-agendamiento.json', fusion: 'Config del negocio', base: 'Config base', cortaSinRespuesta: false },
 ] as const;
@@ -115,10 +113,9 @@ describe.each(FLUJOS)('$archivo', ({ archivo, fusion, base, cortaSinRespuesta })
 
 describe('La compuerta que aplica el estado', () => {
   it.each([
-    ['demo-a-agendamiento.json'],
-    ['demo-b-venta-cobro.json'],
+    ['clientes/demo-a/demo-a-agendamiento.json'],
+    ['clientes/demo-b/demo-b-venta-cobro.json'],
     ['novuchat-onboarding.json'],
-    ['platinum-agendamiento.json'],
   ])('%s corta ANTES del agente', (archivo) => {
     // El Demo B no tenía ninguna compuerta: atendía siempre, cobrara o no el
     // negocio. Cortar antes del agente además evita gastar tokens.
@@ -135,8 +132,7 @@ describe('La compuerta que aplica el estado', () => {
   });
 
   it.each([
-    ['demo-a-agendamiento.json'],
-    ['platinum-agendamiento.json'],
+    ['clientes/demo-a/demo-a-agendamiento.json'],
   ])('%s: el aviso neutro sale por el punto único de salida y se reporta DESPUÉS de enviarlo', (archivo) => {
     // Desde el 17/09/2026 la consola registra lo que el cliente recibió: el
     // aviso de comercio no operativo también pasa por «Mensaje a enviar» y el
@@ -164,7 +160,7 @@ describe('La compuerta que aplica el estado', () => {
     // armó lo que salió. Antes el aviso neutro no se reportaba nunca, porque
     // el reporte colgaba de «Procesar respuesta» y en este camino el agente
     // ni siquiera corre.
-    const conexiones = flujo('demo-b-venta-cobro.json').connections;
+    const conexiones = flujo('clientes/demo-b/demo-b-venta-cobro.json').connections;
     const destinos = (n: string) => (conexiones[n]?.main?.[0] ?? []).map((x) => x.node);
     // F3a (02/10/2026): el aviso entra por el embudo «Mensaje a enviar», que solo
     // decide si lleva botón; el aviso neutro no lo lleva.

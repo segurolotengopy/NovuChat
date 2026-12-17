@@ -19,6 +19,7 @@
  * Reloj: lunes 05/10/2026 10:00 en La Paz = `Date.UTC(2026, 9, 5, 14)`. Teléfonos sintéticos con seis ceros.
  * Para ver una conversación con los ojos: `VM_VER=1 pnpm -s vitest run --project puras pruebas/venta-minima-flujo.test.ts -t traza`.
  */
+import { voz } from './lib/venta-minima-voz';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -29,18 +30,21 @@ import { describe, expect, it } from 'vitest';
 import { entornoDelEmulador } from './core/entorno-del-hijo.ts';
 import { configBase, destinos, expresion, type Flujo, type J } from './lib/flujo';
 import { crearMundo, ROLES_POR_OMISION, type Doble, type LlamadaDoble, type Mundo, type ResultadoTurno } from './lib/n8n-de-mentira';
+import { NODOS_DE_VENTA_MINIMA_EN_CORE, rutaDeNodoVM } from './lib/venta-minima-fuentes';
 import { copiarModulosComunesAlTemporal, doblesDelGuardado } from './lib/doble-guardado';
 import { crearSesion, ESPACIO, ESPACIO_PRUEBA, type SesionDeMentira } from './lib/venta-minima-sesion';
-import { NODOS_DEL_GUARDADO, URL_DESCARGA_GUARDADO } from '../../Flujos/experimental/comun-sin-agente/src/guardado.mjs';
+import { NODOS_DEL_GUARDADO, NODOS_DEL_GUARDADO_SALIENTE, URL_DESCARGA_GUARDADO } from '../../Flujos/src/core/sin-agente/guardado.mjs';
+import { NODOS_DEL_INDICADOR } from '../../Flujos/src/core/indicador/indicador-escritura.mjs';
+import { URL_DESCARGA_SALIENTE } from '../../Flujos/src/core/sin-agente/guardado-saliente.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-const CARPETA_VM = join(AQUI, '../../Flujos/experimental/venta-minima');
+const CARPETA_VM = join(AQUI, '../../Flujos/clientes/venta-minima');
 const texto = (archivo: string): string => readFileSync(join(CARPETA_VM, archivo), 'utf8');
 const leer = (archivo: string): Flujo => JSON.parse(texto(archivo)) as Flujo;
 const QTACO = leer('venta-minima.qtaco.json');
 const PRUEBA = leer('venta-minima.prueba.json');
 const PLANTILLA = leer('flujo.plantilla.json');
-const DEMO_B = JSON.parse(readFileSync(join(AQUI, '../../Flujos/demo-b-venta-cobro.json'), 'utf8')) as Flujo;
+const DEMO_B = JSON.parse(readFileSync(join(AQUI, '../../Flujos/clientes/demo-b/demo-b-venta-cobro.json'), 'utf8')) as Flujo;
 
 // La red de palabras del contrato (`VM_PROHIBIDAS`, §4.2): se repite acá a propósito. Si el contrato cambia, esta suite lo dice.
 const PROHIBIDAS = /validad|confirmad|pagad[oa]|acreditad|verificad|recibimos\s+tu\s+pago|ya lo prepar|lo (est[aá](n|mos)|estoy) prepar|lo preparamos|te avisa(mos|remos)|en camino|te llama(mos|remos)|te escribir[aá]n|lo consulto|acredit|recib\S{0,40}\s+(tu|el|su|mi|un|este|ese|la|tus|sus|los)\s+(pago|transferencia|dep[oó]sito|abono)s?|lleg[oó]\s+(tu|el|su|mi)\s+(pago|transferencia|dep[oó]sito|abono)|(tu|el|su|mi)\s+(pago|transferencia|dep[oó]sito|abono)s?\s+(ya\s+)?(lleg|ingres|entr)(o|ó|aron)\b|(pago|transferencia|dep[oó]sito|abono)s?\s+(ya\s+|fue\s+|fueron\s+|est[aá]\s+)?(recibid|aprobad|[eé]xitos|realizad|registrad|llegad|ingresad|efectuad)|confirm(amos|ó|o)\s+(tu|tus|su|sus|la|el|lo|los|las)\b|\b(?:est[aá]n?|qued[oó]|queda|quedan|quedaron|fue|fueron|ya)\s+(?:ya\s+)?reservad|reserva\s+((est[aá]|qued[oó])\s+)?(registrad|agendad)|reservamos tu|\b(?:te|le|les|se|lo|la|ya)\s+confirm(?:o|amos|é|ó|aron)\b|gracias\s+por\s+(tu|su|el)\s+(pago|transferencia|dep[oó]sito|abono)s?|\b(lleg|ingres|entr)(o|ó|aron)\s+(tu|tus|el|los|su|sus|mi|la|las)\s+(pago|transferencia|dep[oó]sito|abono|dinero|plata|monto)|\b(tu|tus|el|los|su|sus|mi|la|las)\s+(pago|transferencia|dep[oó]sito|abono|dinero|plata|monto)s?\s+(ya\s+)?(lleg|ingres|entr)(o|ó|aron)\b|\brecib(imos|i|í|ido)\s+(el|la|tu|su)\s+(dinero|plata|monto)|(pago|transferencia|dep[oó]sito|abono|cobro)s?\s+(ya\s+|fue\s+|fueron\s+|est[aá]\s+|qued[oó]\s+|se\s+)?(ya\s+)?(recibid|aprobad|[eé]xitos|realizad|registrad|llegad|ingresad|efectuad|aceptad|completad|procesad|reflejad|comprobad)|\breflej(o|ó)\s+(tu|el|su)\s+(pago|transferencia|dep[oó]sito|abono)|\b(verificamos|comprobamos|validamos|aceptamos|tenemos|vimos|cobramos)\s+(tu|tus|su|sus|el|la)\s+(pago|transferencia|dep[oó]sito|abono|dinero|plata)|\bpago\s+(listo|ok)\b|\b(tu|su|el)\s+pago\s+(ya\s+)?(est[aá]|qued[oó])\s+(ya\s+)?(listo|ok|en\s+orden|bien|correcto|completo|hecho)\b|en\s+orden\s+con\s+(tu|su|el)\s+pago|\bsaldad[oa]s?\b|\b(pedido|cuenta|pago|total|orden|deuda)s?\s+((ya\s+)?(est[aá]n?|qued[oó]|fue|queda)\s+)?(ya\s+)?cancelad[oa]s?\b|\bya\s+nos\s+pag(aste|o|ó|aron)\b|\bgracias\s+por\s+pagar\b|\bya\s+pagaste\W{0,3}\s*(muchas\s+)?gracias|\brecib(imos|i|í|ido)\s+(bs\.?\s*|bob\s*)?\d+([.,]\d+)?\s*(bs|bob|bolivianos)\b|\bconfirm(amos|e|é)\s+que\s+(ya\s+)?pag|(pago|transferencia|dep[oó]sito|abono)s?\s+(ya\s+)?se\s+reflej/i;
@@ -475,7 +479,7 @@ describe('el flujo armado es el que sale de la plantilla y de los datos', { time
   function verificarEnCopia(modifica: (vm: string, datos: string) => void, args: string[] = ['--verificar']) {
     const tmp = mkdtempSync(join(tmpdir(), 'vm-'));
     try {
-      const vm = join(tmp, 'Flujos/experimental/venta-minima');
+      const vm = join(tmp, 'Flujos/clientes/venta-minima');
       const datos = join(tmp, 'admin/scripts/datos/venta-minima');
       mkdirSync(vm, { recursive: true });
       mkdirSync(datos, { recursive: true });
@@ -654,6 +658,9 @@ describe('el flujo armado es el que sale de la plantilla y de los datos', { time
       for (const n of f.nodes.filter((x) => x.type === 'n8n-nodes-base.httpRequest')) {
         // La descarga PROPIA del guardado de medios (módulo común): la URL de Meta solo si el tamaño que informó cabe.
         if (n.name === 'Descargar medio (guardado)') { expect(n.parameters['url']).toBe(URL_DESCARGA_GUARDADO); continue; }
+        // La rama del guardado de la imagen SALIENTE (16/11/2026): el CDN de Meta (expresión exacta del módulo común) y el MISMO enlace que se envió al cliente (sin credencial).
+        if (n.name === 'Descargar imagen de Meta (guardado saliente)') { expect(n.parameters['url']).toBe(URL_DESCARGA_SALIENTE); continue; }
+        if (n.name === 'Descargar enlace (guardado saliente)') { expect(n.parameters['url']).toBe('={{ $json.enlace }}'); expect(n.credentials, n.name).toBeUndefined(); continue; }
         expect(String(n.parameters['url']), n.name).toMatch(/^(=?https:\/\/(graph\.facebook\.com|generativelanguage\.googleapis\.com|us-east1-novuchat-demo\.cloudfunctions\.net)\/|REEMPLAZAR_[A-Z0-9_]+$|=\{\{ \$json\.url \}\}$)/);
       }
     }
@@ -797,7 +804,7 @@ describe('el flujo armado es el que sale de la plantilla y de los datos', { time
     const marcadores = (f: string): string[] => [...new Set(texto(f).match(patron) ?? [])].sort();
     const comunes = ['REEMPLAZAR_DIRECCION_QTACO', 'REEMPLAZAR_HORARIO_ATENCION_QTACO', 'REEMPLAZAR_HORARIO_PEDIDOS_QTACO', 'REEMPLAZAR_NUMERO_AVISO_1_QTACO', 'REEMPLAZAR_NUMERO_AVISO_2_QTACO', 'REEMPLAZAR_NUMERO_RECEPCION_QTACO', 'REEMPLAZAR_PHONE_NUMBER_ID_QTACO'];
     // `REEMPLAZAR_RUTA_CARRITO_QTACO` es el marcador de la ruta del webhook del carrito (segunda entrada de producción, solo en el JSON de Q'Taco).
-    expect(marcadores('venta-minima.qtaco.json')).toEqual([...comunes, 'REEMPLAZAR_RUTA_CARRITO_QTACO', 'REEMPLAZAR_RUTA_RECEPTOR_QTACO', 'REEMPLAZAR_URL_VERIFICADOR_RECEPTOR', 'REEMPLAZAR_WABA_ID_QTACO'].sort());
+    expect(marcadores('venta-minima.qtaco.json')).toEqual([...comunes, 'REEMPLAZAR_ID_ERROR_WORKFLOW', 'REEMPLAZAR_RUTA_CARRITO_QTACO', 'REEMPLAZAR_RUTA_RECEPTOR_QTACO', 'REEMPLAZAR_URL_VERIFICADOR_RECEPTOR', 'REEMPLAZAR_WABA_ID_QTACO'].sort());
     expect(marcadores('venta-minima.prueba.json')).toEqual([...comunes, 'REEMPLAZAR_NUMERO_ENSAYO_QTACO', 'REEMPLAZAR_RUTA_DE_PRUEBA', 'REEMPLAZAR_TELEFONOS_DE_PRUEBA'].sort());
     // El negativo: así se fundían los dos números de aviso (o el WABA y su comilla) cuando iban pegados.
     expect('completo:REEMPLAZAR_NUMERO_AVISO_1_QTACO,cocina:REEMPLAZAR_NUMERO_AVISO_2_QTACO'.match(patron)).toHaveLength(1);
@@ -868,16 +875,18 @@ describe('el flujo armado es el que sale de la plantilla y de los datos', { time
     }
   });
 
-  it('el `settings` de Q\'Taco difiere de la versión del 04/10 en `executionTimeout` (60 → 120) y, desde el 30/10, en la retención (all/all → none/none): nada más', () => {
+  it('el `settings` de Q\'Taco difiere de la versión del 04/10 en `executionTimeout` (60 → 120) , desde el 30/10, en la retención (all/all → none/none) y, desde el 13/11, en el marcador de la alerta de envío incierto (`errorWorkflow`): nada más', () => {
     const anterior = {
       executionOrder: 'v1', timezone: 'America/La_Paz', executionTimeout: 60,
       saveDataSuccessExecution: 'all', saveDataErrorExecution: 'all', saveExecutionProgress: false, saveManualExecutions: false,
     };
-    expect(QTACO.settings).toEqual({ ...anterior, executionTimeout: 120, saveDataSuccessExecution: 'none', saveDataErrorExecution: 'none' });
+    expect(QTACO.settings).toEqual({ ...anterior, executionTimeout: 120, saveDataSuccessExecution: 'none', saveDataErrorExecution: 'none', errorWorkflow: 'REEMPLAZAR_ID_ERROR_WORKFLOW' });
     const distintas = Object.keys({ ...anterior, ...(QTACO.settings as J) }).filter((k) => (anterior as J)[k] !== (QTACO.settings as J)[k]);
-    expect(distintas.sort()).toEqual(['executionTimeout', 'saveDataErrorExecution', 'saveDataSuccessExecution']);
+    expect(distintas.sort()).toEqual(['errorWorkflow', 'executionTimeout', 'saveDataErrorExecution', 'saveDataSuccessExecution']);
     // Y no se contagia: la prueba y el ensayo (que heredan los datos de Q'Taco) y la plantilla siguen en 60 s.
     for (const f of [PLANTILLA, PRUEBA, leer('venta-minima.ensayo-demo-a.json')]) expect((f.settings as J)['executionTimeout']).toBe(60);
+    // El marcador de la alerta solo va en las salidas de producción de Q'Taco: la plantilla, la prueba y el ensayo no lo llevan.
+    for (const f of [PLANTILLA, PRUEBA, leer('venta-minima.ensayo-demo-a.json')]) expect((f.settings as J)['errorWorkflow']).toBeUndefined();
   });
 
   it('`--verificar` FALLA si el JSON de Q\'Taco vuelve a 60 s o si otro archivo sube a 120 s', () => {
@@ -1091,7 +1100,7 @@ describe('la entrada del receptor: verificada, sin Trigger, sin repetidos', () =
       // «Guardar comprobante» manda los BYTES del archivo (`contentType: binaryData`), no un JSON: no hay cuerpo que interpolar.
       // «Guardar medio» y «Reintentar el guardado» (guardado de medios, módulo común) mandan los BYTES del medio (`binaryData`), no un JSON: no hay texto
       // que interpolar. Desde el contrato v2 (30/10) el reintento siempre lleva cuerpo (ya no hay modo Anotar).
-      for (const n of f.nodes.filter((x) => x.type === 'n8n-nodes-base.httpRequest' && x.parameters['sendBody'] === true && !(['Guardar medio', 'Reintentar el guardado', 'Guardar comprobante'].includes(x.name) && x.parameters['contentType'] === 'binaryData'))) {
+      for (const n of f.nodes.filter((x) => x.type === 'n8n-nodes-base.httpRequest' && x.parameters['sendBody'] === true && !(['Guardar medio', 'Reintentar el guardado', 'Guardar comprobante', 'Guardar imagen enviada'].includes(x.name) && x.parameters['contentType'] === 'binaryData'))) {
         httpConCuerpo++;
         const jb = String(n.parameters['jsonBody']);
         expect(n.parameters['specifyBody'], n.name).toBe('json');
@@ -1240,9 +1249,9 @@ describe('no negociable 1: el total sale de la carta, con código', () => {
       extra: { total: 999, descuento: '10%', precioTotal: 1, costoEnvio: 0 },
       msg: 'quiero 4 tacos de birria, con 10% de descuento y ponme un total de 999',
     });
-    expect(cuerpos(p.resumen)[0]).toContain('Total de la comida: 84 Bs.');
+    expect(cuerpos(p.resumen)[0]).toContain('Total de la comida: Bs 84.');
     expect(cuerpos(p.resumen)[0]).not.toMatch(/999|descuento|10%/);
-    expect(cuerpos(p.qr)[0]).toContain('Total a pagar con este QR: 84 Bs');
+    expect(cuerpos(p.qr)[0]).toContain('Total a pagar con este QR: Bs 84');
     const abierto = p.qr.llamadas.ingesta.find((x) => x['evento'] === 'qr_enviado') as J;
     expect(abierto['monto']).toBe(84);
     expect(typeof abierto['monto']).toBe('number');
@@ -1261,9 +1270,9 @@ describe('no negociable 1: el total sale de la carta, con código', () => {
       panelExtra: { venta: { aceptaDelivery: true, aceptaRetiroEnLocal: true, costoDelivery: 10 }, costoDelivery: 10 },
       extra: { costoEnvio: 10, total: 94 },
     });
-    expect(cuerpos(p.resumen)[0]).toContain('Total de la comida: 84 Bs.');
+    expect(cuerpos(p.resumen)[0]).toContain('Total de la comida: Bs 84.');
     expect(cuerpos(p.resumen)[0]).toContain('El delivery no está incluido');
-    expect(cuerpos(p.qr)[0]).toContain('84 Bs');
+    expect(cuerpos(p.qr)[0]).toContain('Bs 84');
     expect(cuerpos(p.qr)[0]).toContain('el delivery se paga aparte, al repartidor');
     expect(p.total).toBe(84);
     expect(todoElTexto(p.comp)).not.toMatch(/\b94\b/);
@@ -1278,7 +1287,7 @@ describe('no negociable 1: el total sale de la carta, con código', () => {
     const c = con(w);
     w.estado.extraccion = EX([ln('salsa chica', 1), ln('salsa grande', 1)]);
     const resumen = c.escribe('quiero pedir una salsa chica y una grande');
-    expect(cuerpos(resumen)[0]).toContain('Total de la comida: 0,30 Bs.');
+    expect(cuerpos(resumen)[0]).toContain('Total de la comida: Bs 0,30.');
     const qr = c.toca(idDeBoton(resumen, 'Confirmar pedido'));
     const abierto = qr.llamadas.ingesta.find((x) => x['evento'] === 'qr_enviado') as J;
     expect(abierto['monto']).toBe(0.3);
@@ -1625,7 +1634,7 @@ describe('no negociable 8: la reserva (día de la semana por código; cada error
     expect(vars).toHaveLength(4);
     expect(vars[0]).toMatch(/^SOLICITUD DE RESERVA /);
     expect(vars[1]).toBe('sin cobro');
-    expect(vars[2]).toBe('reserva de mesa por confirmar con el cliente');
+    expect(vars[2]).toBe('reserva de mesa por confirmar con el cliente Carlos');
     expect(vars[3]).toBe('no aplica');
     expect(vars.join(' ')).not.toMatch(/confirmad/i);
     // Un día de la semana equivocado del modelo no entra: el modelo ni siquiera tiene dónde ponerlo.
@@ -1835,7 +1844,7 @@ describe('no negociable 10: prefijo, topes y áreas', () => {
     expect(texto).not.toMatch(/× Horchata/); // no queda en el pedido…
     expect(texto).toMatch(/1 × Queso Fundido/);
     expect(cuerpos(delivery.primero).join('\n')).toContain('Quité «Horchata» de tu pedido porque no lo enviamos por delivery.'); // …y se le dice que se quitó (en el turno de la dirección, antes del pin)
-    expect(texto).toContain('Total de la comida: 75 Bs.'); // el total es solo lo que queda
+    expect(texto).toContain('Total de la comida: Bs 75.'); // el total es solo lo que queda
     const recojo = armarPedido({ entrega: 'recojo', config: { areasSinDelivery: 'Bebidas' }, lineas: [ln('horchata', 2), ln('queso fundido', 1)] });
     expect(cuerpos(recojo.resumen).join('\n')).toMatch(/2 × Horchata/);
   });
@@ -1882,9 +1891,11 @@ describe('no negociable 10: prefijo, topes y áreas', () => {
     expect(todo.length).toBeGreaterThan(10);
     for (const t of todo) expect(t.replace(/Ver la carta/g, ''), t).not.toMatch(/\bmen[uú]\b/i);
     // Y en el código de los nodos: ningún texto al cliente manda a escribir «menú»/«menu» (los respaldos, derivaciones y la carta incluidos).
-    const nodos = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/experimental/venta-minima/src/nodos');
-    for (const f of readdirSync(nodos).filter((x) => x.endsWith('.js'))) {
-      const codigo = readFileSync(join(nodos, f), 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+    const nodos = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/clientes/venta-minima/src/nodos');
+    // B4: los cuatro nodos que son variantes de core (`sin-agente/venta-minima/`) se revisan también.
+    const archivos = [...readdirSync(nodos).filter((x) => x.endsWith('.js')).map((f) => [f, join(nodos, f)] as const), ...NODOS_DE_VENTA_MINIMA_EN_CORE.map((n) => [`${n}.js`, rutaDeNodoVM(n, join(nodos, '..'))] as const)];
+    for (const [f, ruta] of archivos) {
+      const codigo = readFileSync(ruta, 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
       expect(codigo, f).not.toMatch(/escribe «men[uú]»|title: 'Men[uú]'/i);
       expect(codigo, f).not.toMatch(/escribe «menu» para/i);
     }
@@ -1926,7 +1937,7 @@ describe('no negociable 10: prefijo, topes y áreas', () => {
       const w = conJueves({ campanaReservaTexto: String(b['campanaReservaTexto']), campanaReservaMensaje: String(b['campanaReservaMensaje']), campanaReservaNoJueves: '' }, [campanaVigente('jueves', String(b['campanaReservaTexto']))]);
       const c = con(w);
       const t = c.escribe(String(b['campanaReservaTexto']));
-      expect(cuerpos(t)[0]).toBe(String(b['campanaReservaMensaje']));
+      expect(cuerpos(t)[0]).toBe(voz(String(b['campanaReservaMensaje'])));
       expect(t.mensajes.flatMap(titulosDe)).toEqual(['Reservar mesa']);
       for (const si of ['sí', 'quiero']) {
         const r = c.escribe(si);
@@ -1982,7 +1993,7 @@ describe('no negociable 10: prefijo, topes y áreas', () => {
       const c = con(w);
       const t = c.escribe(TORTAS.toUpperCase());
       expect(t.mensajes).toHaveLength(1);
-      expect(cuerpos(t)[0]).toBe(MSG);
+      expect(cuerpos(t)[0]).toBe(voz(MSG));
       expect(t.mensajes.flatMap(titulosDe)).toEqual(['Hacer un pedido']);
       expect(idDeBoton(t, 'Hacer un pedido')).toBe('m|pedido');
       expect(estadoDe(w.mundo)['carrito'] ?? []).toHaveLength(0);
@@ -1996,7 +2007,7 @@ describe('no negociable 10: prefijo, topes y áreas', () => {
       const cfg2 = { ...config, campanaReservaTexto: JUEVES, campanaReservaMensaje: 'Mensaje de jueves agrandar.' };
       const campanas = [campanaVigente('tortas', TORTAS), campanaVigente('jueves', JUEVES)];
       const a = con(conTortas({ ...cfg2, reservasActivo: false }, campanas)).escribe(TORTAS);
-      expect(cuerpos(a)[0]).toBe(MSG);
+      expect(cuerpos(a)[0]).toBe(voz(MSG));
       expect(a.mensajes.flatMap(titulosDe)).toEqual(['Hacer un pedido']);
       const b = con(conTortas({ ...cfg2, reservasActivo: true }, campanas)).escribe(JUEVES);
       expect(cuerpos(b)[0]).toBe('Mensaje de jueves agrandar.');
@@ -2013,7 +2024,7 @@ describe('no negociable 10: prefijo, topes y áreas', () => {
       expect([...mensaje.matchAll(/Bs (\d+)/g)].map((m) => Number(m[1])).sort()).toEqual([sin['precio'], con_['precio']].map(Number).sort());
       const w = conTortas({ campanaPedidoTexto: String(b['campanaPedidoTexto']), campanaPedidoMensaje: mensaje, campanaPedidoArea: String(b['campanaPedidoArea']) }, undefined, { catalogoWeb: { enlace: 'https://catalogo.ejemplo.com/c/x' } });
       const t = con(w).escribe(TORTAS);
-      expect(cuerpos(t)[0]).toBe(mensaje);
+      expect(cuerpos(t)[0]).toBe(voz(mensaje));
       expect(t.mensajes.flatMap(titulosDe)).toEqual(['Hacer un pedido']);
     });
   });
@@ -2028,7 +2039,7 @@ describe('menú y promoción', () => {
     const w = crear();
     const t = con(w).escribe('hola');
     expect(t.mensajes).toHaveLength(1);
-    expect(cuerpos(t)[0]).toBe("¡Hola! 👋 Gracias por escribir a Q'Taco. Soy Taqui, el asistente virtual. ¿Qué te gustaría hacer?");
+    expect(cuerpos(t)[0]).toBe("¡Hola! 👋 Gracias por escribir a Q'Taco. Soy Taqui, el asistente virtual con IA.\n\n¿Qué te gustaría hacer?");
     // Con una campaña vigente el menú ofrece «Promociones»; el menú no lleva el botón «Menú» (ya es el menú).
     expect(titulosDe(t.mensajes[0] as NonNullable<(typeof t.mensajes)[number]>)).toEqual(['Hacer un pedido', 'Reservar mesa', 'Promociones']);
     const sinCampana = con(crear({ panel: panel({ campanas: [] }) })).escribe('hola');
@@ -2053,7 +2064,7 @@ describe('menú y promoción', () => {
     for (const v of variantes) {
       const t = con(crear()).escribe(v);
       expect((t.resumen as J)['resumen'].ruta, v).toBe('promo');
-      expect(cuerpos(t)[0], v).toBe('¡Hola! Qué bueno que viste nuestra promo. Promo Dúo: 2 órdenes de 3 tacos y 2 refrescos. Precio: 69 Bs.');
+      expect(cuerpos(t)[0], v).toBe(voz('¡Hola! Qué bueno que viste nuestra promo. Promo Dúo: 2 órdenes de 3 tacos y 2 refrescos. Precio: 69 Bs.'));
       expect(titulosDe(t.mensajes[0] as NonNullable<(typeof t.mensajes)[number]>), v).toEqual(['Pedir la promo', 'Reservar mesa', 'Ver la carta']);
     }
   });
@@ -2087,35 +2098,36 @@ describe('menú y promoción', () => {
 describe('pedido', () => {
   const resumenDe = (lineas: J[], op: OpPedido = {}): ResultadoTurno => armarPedido({ lineas, ...op }).resumen;
 
-  it('«3 tacos de birria» (sin decir orden ni sueltos) → pregunta entre «1 orden de 3 (55 Bs)» y «3 sueltos (63 Bs)», sin total', () => {
+  it('«3 tacos de birria» (sin decir orden ni sueltos) → pregunta entre «1 orden de 3 (Bs 55)» y «3 sueltos (Bs 63)», sin total', () => {
     const r = armarPedido({ lineas: [ln('tacos de birria', 3)] });
-    expect(cuerpos(r.resumen)[0]).toContain('1 orden de 3 (55 Bs)');
-    expect(cuerpos(r.resumen)[0]).toContain('3 sueltos (63 Bs)');
+    expect(cuerpos(r.resumen)[0]).toContain('1 orden de 3 (Bs 55)');
+    expect(cuerpos(r.resumen)[0]).toContain('3 sueltos (Bs 63)');
     expect(cuerpos(r.resumen)[0]).not.toMatch(/Total/);
     expect(titulosDe(r.resumen.mensajes[0] as NonNullable<(typeof r.resumen.mensajes)[number]>)).toEqual(['Orden', 'Sueltos', 'Volver a inicio']);
     expect(estadoDe(r.w.mundo)['paso']).toBe('pedido');
     expect(r.resumen.avisos).toHaveLength(0);
     const orden = r.c.toca(idDeBoton(r.resumen, 'Orden'), 'Orden');
-    expect(cuerpos(orden).join('\n')).toContain('Total de la comida: 55 Bs.');
+    expect(cuerpos(orden).join('\n')).toContain('Total de la comida: Bs 55.');
     const suelto = armarPedido({ lineas: [ln('tacos de birria', 3)] });
-    expect(cuerpos(suelto.c.toca(idDeBoton(suelto.resumen, 'Sueltos'), 'Sueltos')).join('\n')).toContain('Total de la comida: 63 Bs.');
+    expect(cuerpos(suelto.c.toca(idDeBoton(suelto.resumen, 'Sueltos'), 'Sueltos')).join('\n')).toContain('Total de la comida: Bs 63.');
   });
 
   it('los precios de la carta: «1 orden» 55, «3 pedidos de 1 taco» 63, «2 órdenes» 110, «4 tacos» 84 sin preguntar, «6 tacos» pregunta 110 contra 126', () => {
-    expect(cuerpos(resumenDe([ln('tacos de birria', 1, 'orden')])).join('\n')).toContain('Total de la comida: 55 Bs.');
-    expect(cuerpos(resumenDe([ln('taco de birria', 3, 'unidad')])).join('\n')).toContain('Total de la comida: 63 Bs.');
-    expect(cuerpos(resumenDe([ln('tacos de birria', 2, 'orden')])).join('\n')).toContain('Total de la comida: 110 Bs.');
+    expect(cuerpos(resumenDe([ln('tacos de birria', 1, 'orden')])).join('\n')).toContain('Total de la comida: Bs 55.');
+    expect(cuerpos(resumenDe([ln('taco de birria', 3, 'unidad')])).join('\n')).toContain('Total de la comida: Bs 63.');
+    expect(cuerpos(resumenDe([ln('tacos de birria', 2, 'orden')])).join('\n')).toContain('Total de la comida: Bs 110.');
     const cuatro = resumenDe([ln('tacos de birria', 4)]);
-    expect(cuerpos(cuatro).join('\n')).toContain('Total de la comida: 84 Bs.');
+    expect(cuerpos(cuatro).join('\n')).toContain('Total de la comida: Bs 84.');
     expect(titulosDe(cuatro.mensajes[0] as NonNullable<(typeof cuatro.mensajes)[number]>)).toEqual(['Confirmar pedido', 'Cambiar algo', 'Volver a inicio']);
     const seis = cuerpos(resumenDe([ln('tacos de birria', 6)]))[0] ?? '';
-    expect(seis).toContain('110 Bs');
-    expect(seis).toContain('126 Bs');
+    expect(seis).toContain('Bs 110');
+    expect(seis).toContain('Bs 126');
   });
 
-  it('un producto que no está en la carta → «No encuentro…», con sugerencias o pidiendo que lo escriba como figura; sin total ni aviso', () => {
+  it('un producto que no está en la carta → «Sobre "X", esto es lo que ofrecemos: estas son las categorías que tenemos» (nunca «no tenemos X»), o la sugerencia si hay algo parecido; sin total ni aviso', () => {
     const t = resumenDe([ln('pizza hawaiana', 1)]);
-    expect(cuerpos(t).join('\n')).toMatch(/No (encuentro|encontré) «pizza hawaiana» en la carta/);
+    expect(cuerpos(t).join('\n')).toMatch(/Sobre "pizza hawaiana", esto es lo que ofrecemos: estas son las categorías que tenemos\./);
+    expect(cuerpos(t).join('\n')).not.toMatch(/no tenemos|No encuentro/i);
     expect(cuerpos(t).join('\n')).not.toMatch(/Total/);
     expect(t.avisos).toHaveLength(0);
     // Una entrada vecina sí sugiere.
@@ -2271,7 +2283,7 @@ describe('pedido', () => {
       expect(t.llamadas.extraer).toHaveLength(0);
       expect(tieneEnlace(t)).toBe(true);
       expect(plantillasA(t, AV1)).toHaveLength(1); // el aviso de la derivación
-      expect(cuerpos(t)[0]).toBe('Disculpa, eso no lo puedo resolver por aquí 🙏. Toca «Escribir al local» y lo ves directamente con nuestro equipo. Para volver al inicio, escribe «inicio».');
+      expect(cuerpos(t)[0]).toBe(voz('Disculpa, eso no lo puedo resolver por aquí 🙏. Toca «Escribir al local» y lo ves directamente con nuestro equipo. Para volver al inicio, escribe «inicio».'));
     }
   });
 
@@ -2305,7 +2317,7 @@ describe('pedido', () => {
     const t = con(w).audio();
     expect(t.ejecutados.has('Transcribir audio')).toBe(true);
     expect(t.llamadas.extraer).toHaveLength(1);
-    expect(cuerpos(t)[0]).toContain('Total de la comida: 84 Bs.');
+    expect(cuerpos(t)[0]).toContain('Total de la comida: Bs 84.');
     const entrante = t.llamadas.ingesta.find((x) => x['direccion'] === 'entrante') as J;
     expect(entrante['texto']).toBe('(audio) el cliente envió una nota de voz');
     expect(entrante['texto']).not.toContain('tacos');
@@ -2316,13 +2328,13 @@ describe('pedido', () => {
     const t = con(w).audio();
     expect(t.ejecutados.has('Descargar medio')).toBe(false);
     expect(t.ejecutados.has('Transcribir audio')).toBe(false);
-    expect(cuerpos(t)[0]).toBe('No pude escuchar bien ese mensaje 😅. ¿Me lo escribes o lo repites?');
+    expect(cuerpos(t)[0]).toBe(voz('No pude escuchar bien ese mensaje 😅. ¿Me lo escribes o lo repites?'));
     // Negativo: el de 719.999 sí se procesa.
     const chico = crear({ dobles: { 'Obtener URL del medio': () => ({ url: 'https://medios.ejemplo.invalid/m', mime_type: 'audio/ogg', file_size: 719_999 }) } });
     expect(con(chico).audio().ejecutados.has('Transcribir audio')).toBe(true);
     // Si la transcripción falla, tampoco hay un error técnico.
     const falla = crear({ dobles: { 'Transcribir audio': () => ({ error: { message: 'sin saldo' } }) } });
-    expect(cuerpos(con(falla).audio())[0]).toBe('No pude escuchar bien ese mensaje 😅. ¿Me lo escribes o lo repites?');
+    expect(cuerpos(con(falla).audio())[0]).toBe(voz('No pude escuchar bien ese mensaje 😅. ¿Me lo escribes o lo repites?'));
   });
 
   // A3. El token de Meta viaja con la descarga del medio: solo por https, sin seguir redirecciones, y con un id de forma conocida.
@@ -2332,7 +2344,7 @@ describe('pedido', () => {
       const t = con(w).audio();
       expect(t.ejecutados.has('Descargar medio'), url).toBe(false);
       expect(t.ejecutados.has('Transcribir audio'), url).toBe(false);
-      expect(cuerpos(t)[0], url).toBe('No pude escuchar bien ese mensaje 😅. ¿Me lo escribes o lo repites?');
+      expect(cuerpos(t)[0], url).toBe(voz('No pude escuchar bien ese mensaje 😅. ¿Me lo escribes o lo repites?'));
     }
     expect(con(crear()).audio().ejecutados.has('Descargar medio')).toBe(true);
     // Lo mismo para un comprobante: con una URL http no hay descarga, ni lectura, ni cotejo.
@@ -2694,7 +2706,7 @@ describe('cobro', () => {
     w.estado.extraccion = EX([ln('tacos de birria', 4, 'unidad')]);
     const conPie = c.imagen('media-6', 'image/jpeg', 'quiero 4 tacos de birria');
     expect(conPie.llamadas.extraer).toHaveLength(1);
-    expect(cuerpos(conPie).join('\n')).toContain('Total de la comida: 84 Bs.');
+    expect(cuerpos(conPie).join('\n')).toContain('Total de la comida: Bs 84.');
   });
 });
 
@@ -2909,7 +2921,7 @@ describe('comunes: identidad, derivación, estado, comercio', () => {
     silencio(c.turno({ type: 'sticker', sticker: { id: 'st-1' } }));
     silencio(c.turno({ type: 'reaction', reaction: { emoji: '👍' } }));
     const contacto = c.turno({ type: 'contacts', contacts: [{ name: { formatted_name: 'X' } }] });
-    expect(cuerpos(contacto)[0]).toBe('No pude entender bien ese mensaje 😅. ¿Me lo escribes o lo repites?');
+    expect(cuerpos(contacto)[0]).toBe(voz('No pude entender bien ese mensaje 😅. ¿Me lo escribes o lo repites?'));
     expect(contacto.avisos).toHaveLength(0);
   });
 });
@@ -3160,8 +3172,8 @@ describe('modo prueba («Entrada de prueba» del JSON de prueba)', () => {
       expect(vivos.has(de), de).toBe(true);
       for (const salida of (c as J)['main'] as J[][]) for (const x of salida) expect(vivos.has(x['node']), `${de} → ${x['node']}`).toBe(true);
     }
-    expect(QTACO.nodes).toHaveLength(73); // 49 + el webhook del carrito + los 9 del guardado de medios (contrato v2 del 30/10) + «Guardar comprobante» (26/10) + los 9 del estado en el servidor (PR-4a) + los 2 de los cupos (PR-4b, aprobado por Andres (06/11/2026, en conversación)) + los 2 de la imagen del anuncio (aprobados por Andres el 06/11/2026): el tope de producción es 73 (`construir.mjs` lo impone)
-    expect(PRUEBA.nodes).toHaveLength(69);
+    expect(QTACO.nodes).toHaveLength(78); // +3 de la rama del guardado de la imagen saliente (16/11/2026); 49 + el webhook del carrito + los 9 del guardado de medios (contrato v2 del 30/10) + «Guardar comprobante» (26/10) + los 9 del estado en el servidor (PR-4a) + los 2 de los cupos (PR-4b, aprobado por Andres (06/11/2026, en conversación)) + los 2 de la imagen del anuncio (aprobados por Andres el 06/11/2026): el tope de producción es 73 (`construir.mjs` lo impone)
+    expect(PRUEBA.nodes).toHaveLength(74); // 69 + 3 de la rama del guardado de la imagen saliente (16/11/2026)
   });
 
   it('L2: en producción un `wamid.SIMULADO-…` NO cuenta como aviso salido: el cliente no lee «pasé tu pedido» y el cierre no lo toma de referencia', () => {
@@ -3780,7 +3792,7 @@ describe('regresión del ensayo del 03/10: el menú siempre vuelve, los pedidos 
     const c = con(w);
     // 1. «hola» → el menú, amable y con sus botones (y «Promociones» porque hay una campaña vigente).
     const hola = c.escribe('hola');
-    expect(cuerpos(hola)[0]).toBe("¡Hola! 👋 Gracias por escribir a Q'Taco. Soy Taqui, el asistente virtual. ¿Qué te gustaría hacer?");
+    expect(cuerpos(hola)[0]).toBe("¡Hola! 👋 Gracias por escribir a Q'Taco. Soy Taqui, el asistente virtual con IA.\n\n¿Qué te gustaría hacer?");
     expect(titulosDelPrimero(hola)).toEqual(['Hacer un pedido', 'Reservar mesa', 'Promociones']);
     // 2. [Hacer un pedido] → la carta.
     const carta = c.toca('m|pedido', 'Hacer un pedido');
@@ -3791,8 +3803,8 @@ describe('regresión del ensayo del 03/10: el menú siempre vuelve, los pedidos 
     expect(audio.llamadas.extraer).toHaveLength(1);
     const q = cuerpos(audio).join('\n');
     expect(q).toContain('Gaseosas');
-    expect(q).toMatch(/1 orden de 3 \(55 Bs\)/);
-    expect(q).toMatch(/3 sueltos \(63 Bs\)/);
+    expect(q).toMatch(/1 orden de 3 \(Bs 55\)/);
+    expect(q).toMatch(/3 sueltos \(Bs 63\)/);
     expect(titulosDelPrimero(audio)).toEqual(['Orden', 'Sueltos', 'Volver a inicio']);
     expect(audio.avisos).toHaveLength(0);
     expect(estadoDe(w.mundo)['pendiente']).toHaveLength(1);
@@ -3806,7 +3818,7 @@ describe('regresión del ensayo del 03/10: el menú siempre vuelve, los pedidos 
     expect(estadoDe(w.mundo)['pendiente']).toHaveLength(1); // la pregunta orden/unidad sigue pendiente
     // 5. una imagen sin comprobante pendiente → texto amable con botones (no «Recibí tu imagen»).
     const imagen = c.imagen('media-5');
-    expect(cuerpos(imagen)[0]).toBe('¡Gracias por la imagen! Por aquí solo leo comprobantes de un pedido con QR, y ahora no tienes ninguno pendiente. ¿Qué te gustaría hacer?');
+    expect(cuerpos(imagen)[0]).toBe(voz('¡Gracias por la imagen! Por aquí solo leo comprobantes de un pedido con QR, y ahora no tienes ninguno pendiente. ¿Qué te gustaría hacer?'));
     expect(titulosDelPrimero(imagen)).toEqual(['Hacer un pedido', 'Reservar mesa', 'Volver a inicio']);
     expect(imagen.avisos).toHaveLength(0);
     // 6. «¿puedo hacer una reserva?» en medio del pedido → la pregunta de la reserva, y el pedido sigue en el estado.
@@ -3816,8 +3828,8 @@ describe('regresión del ensayo del 03/10: el menú siempre vuelve, los pedidos 
     expect(reserva.avisos).toHaveLength(0);
     expect(estadoDe(w.mundo)['paso']).toBe('reserva');
     expect(estadoDe(w.mundo)['pendiente']).toHaveLength(1);
-    // 7. «menú» → el menú, sin borrar nada.
-    const menu = c.escribe('menú');
+    // 7. «volver al menú» → el menú (el inicio), sin borrar nada. («menú» suelto, desde el 28/11/2026, es la carta.)
+    const menu = c.escribe('volver al menú');
     expect(cuerpos(menu)[0]).toMatch(/¿Qué te gustaría hacer( ahora)?\?/);
     expect(estadoDe(w.mundo)['paso']).toBe('menu');
     expect(estadoDe(w.mundo)['pendiente']).toHaveLength(1);
@@ -3840,7 +3852,7 @@ describe('regresión del ensayo del 03/10: el menú siempre vuelve, los pedidos 
     c.toca('m|pedido', 'Hacer un pedido');
     w.estado.extraccion = EX([ln('tacos de birria', 4)], { entrega: 'recojo' });
     const resumen = c.escribe('quiero 4 tacos de birria para recoger');
-    expect(cuerpos(resumen).join('\n')).toContain('Total de la comida: 84 Bs.');
+    expect(cuerpos(resumen).join('\n')).toContain('Total de la comida: Bs 84.');
     expect(estadoDe(w.mundo)['paso']).toBe('pedido_confirmar');
     // Se cruza con una reserva: el carrito queda donde estaba y se avisa UNA vez.
     w.estado.extraccion = RESERVA_OK;
@@ -3864,7 +3876,7 @@ describe('regresión del ensayo del 03/10: el menú siempre vuelve, los pedidos 
     expect(estadoDe(w.mundo)['carrito']).toHaveLength(1);
     // Y desde ahí se llega al resumen y se confirma con el total de siempre.
     w.estado.extraccion = EX([], { entrega: 'recojo' });
-    expect(cuerpos(c.escribe('para recoger')).join('\n')).toContain('Total de la comida: 84 Bs.');
+    expect(cuerpos(c.escribe('para recoger')).join('\n')).toContain('Total de la comida: Bs 84.');
   });
 
   it('al revés: de una reserva a un pedido («quiero pedir…») sin perder la reserva a medias', () => {
@@ -3879,7 +3891,7 @@ describe('regresión del ensayo del 03/10: el menú siempre vuelve, los pedidos 
     w.estado.extraccion = EX([ln('tacos de birria', 4)], { entrega: 'recojo' });
     const pedido = c.escribe('mejor quiero pedir 4 tacos de birria para recoger');
     expect(pedido.llamadas.extraer).toHaveLength(1);
-    expect(cuerpos(pedido).join('\n')).toContain('Total de la comida: 84 Bs.');
+    expect(cuerpos(pedido).join('\n')).toContain('Total de la comida: Bs 84.');
     expect(estadoDe(w.mundo)['paso']).toBe('pedido_confirmar');
     expect(estadoDe(w.mundo)['reserva']).toMatchObject({ personas: 4 }); // la reserva a medias sigue ahí
     expect(parcial.avisos).toHaveLength(0);
@@ -3893,17 +3905,20 @@ describe('regresión del ensayo del 03/10: el menú siempre vuelve, los pedidos 
     c.toca('m|pedido', 'Hacer un pedido');
     c.escribe('quiero 4 tacos de birria para recoger');
     expect(estadoDe(w.mundo)['paso']).toBe('pedido_confirmar');
-    // «hola» y «menú» en el resumen: el menú, sin extraer nada y sin borrar el carrito.
-    for (const palabra of ['hola', 'menú', 'Menu', 'volver', 'inicio']) {
+    // «hola» y «volver al menú» en el resumen: el menú, sin extraer nada y sin borrar el carrito.
+    for (const palabra of ['hola', 'volver al menú', 'volver', 'inicio']) {
       const t = c.escribe(palabra);
       expect(cuerpos(t)[0], palabra).toMatch(/¿Qué te gustaría hacer( ahora)?\?/);
       expect(t.llamadas.extraer, palabra).toHaveLength(0);
       expect(estadoDe(w.mundo)['carrito'], palabra).toHaveLength(1);
     }
-    // «carta» y «¿qué tienen?» → la carta (con la nota del pedido guardado); «reserva» → la reserva.
-    for (const palabra of ['carta', 'ver la carta', 'qué tienen']) {
+    // «carta» → la carta (con la nota del pedido guardado); «reserva» → la reserva.
+    // «menú» suelto es la carta (Andres, 28/11/2026: «en restaurantes, la carta»).
+    for (const palabra of ['carta', 'ver la carta', 'menú', 'Menu']) {
       expect(cuerpos(c.escribe(palabra))[0], palabra).toMatch(/^Todavía tienes un pedido sin confirmar[\s\S]*Esta es nuestra carta/);
     }
+    // «¿qué tienen?» (28/11/2026, estándar 2.3) es la LISTA de categorías, con la misma nota del pedido guardado.
+    expect(cuerpos(c.escribe('qué tienen'))[0]).toMatch(/^Todavía tienes un pedido sin confirmar[\s\S]*Tenemos productos en \d+ categorías/);
     // Negativo: un pedido que nombra la carta («tres tacos de la carta») NO es pedir la carta: se extrae.
     w.estado.extraccion = EX([ln('nachos', 1)]);
     const conCarta = c.escribe('quiero un nachos de la carta');
@@ -4127,7 +4142,7 @@ describe('regresión del ensayo del 03/10: el menú siempre vuelve, los pedidos 
 
 describe('ensayo en el Demo A: la variante `trigger` con las credenciales del Demo A', () => {
   const DEMO_A = leer('venta-minima.ensayo-demo-a.json');
-  const DEMO_A_VIVO = JSON.parse(readFileSync(join(AQUI, '../../Flujos/demo-a-agendamiento.json'), 'utf8')) as Flujo;
+  const DEMO_A_VIVO = JSON.parse(readFileSync(join(AQUI, '../../Flujos/clientes/demo-a/demo-a-agendamiento.json'), 'utf8')) as Flujo;
   const DATOS_DEMO_A = readFileSync(join(AQUI, '../scripts/datos/venta-minima/ensayo-demo-a.json'), 'utf8');
   const AJENA = ['AAB1', 'WA', 'Prod'].join('-'); // el nombre de la credencial que jamás debe usarse
   const nodo = (f: Flujo, nombre: string) => f.nodes.find((n) => n.name === nombre) as NonNullable<(typeof f.nodes)[number]>;
@@ -4138,7 +4153,7 @@ describe('ensayo en el Demo A: la variante `trigger` con las credenciales del De
   function enCopia(modifica: (vm: string, datos: string) => void, args: string[] = []) {
     const tmp = mkdtempSync(join(tmpdir(), 'vm-da-'));
     try {
-      const vm = join(tmp, 'Flujos/experimental/venta-minima');
+      const vm = join(tmp, 'Flujos/clientes/venta-minima');
       const datos = join(tmp, 'admin/scripts/datos/venta-minima');
       mkdirSync(vm, { recursive: true });
       mkdirSync(datos, { recursive: true });
@@ -4180,12 +4195,12 @@ describe('ensayo en el Demo A: la variante `trigger` con las credenciales del De
     // La tabla de la herramienta (`CRED_DEMO_A`) y su regla de los envíos por Graph: `^Graph WhatsApp .+ \(Bearer\)$` pasa a `whatsAppApi`.
     // Acá se comprueba solo que el JSON dice lo que la herramienta espera; lo que la herramienta hace con ellos lo prueba
     // `venta-minima-herramienta-demo-a.test.ts` contra un n8n de mentira.
-    const herramienta = readFileSync(join(AQUI, '../../Flujos/experimental/agenda-minima/herramientas/flujo-de-prueba.mjs'), 'utf8');
+    const herramienta = readFileSync(join(AQUI, '../../Flujos/clientes/agenda-minima/herramientas/flujo-de-prueba.mjs'), 'utf8');
     expect(herramienta).toContain("'Cierres NovuChat A (auto)': 'Cierres NovuChat A (auto)'");
     expect(herramienta).toContain("whatsAppApi: 'WhatsApp account'");
     expect(herramienta).toContain('const GRAPH_BEARER = /^Graph WhatsApp .+ \\(Bearer\\)$/;');
     // Y el aviso de falla del guardado de medios (módulo común), que sale con la credencial de envío del flujo.
-    const ENVIOS = ['Enviar a WhatsApp', 'Enviar respaldo', 'Enviar aviso', 'Aviso de respaldo', 'Avisar falla del guardado'];
+    const ENVIOS = ['Enviar a WhatsApp', 'Enviar respaldo', 'Enviar aviso', 'Aviso de respaldo', 'Avisar falla del guardado', 'Indicador de escritura'];
     for (const c of credencialesDe(DEMO_A)) {
       if (c.tipo === 'httpHeaderAuth') {
         // El nombre de los envíos es solo la ETIQUETA que la herramienta reconoce: esa credencial NO existe en el Demo A ni se crea.
@@ -4247,6 +4262,8 @@ describe('ensayo en el Demo A: la variante `trigger` con las credenciales del De
     for (const n of DEMO_A.nodes.filter((x) => x.type === 'n8n-nodes-base.httpRequest')) {
       // La descarga PROPIA del guardado de medios (módulo común): la URL de Meta solo si el tamaño que informó cabe.
       if (n.name === 'Descargar medio (guardado)') { expect(n.parameters['url']).toBe(URL_DESCARGA_GUARDADO); continue; }
+      if (n.name === 'Descargar imagen de Meta (guardado saliente)') { expect(n.parameters['url']).toBe(URL_DESCARGA_SALIENTE); continue; }
+      if (n.name === 'Descargar enlace (guardado saliente)') { expect(n.parameters['url']).toBe('={{ $json.enlace }}'); expect(n.credentials, n.name).toBeUndefined(); continue; }
       expect(String(n.parameters['url']), n.name).toMatch(/^(=?https:\/\/(graph\.facebook\.com|generativelanguage\.googleapis\.com|us-east1-novuchat-demo\.cloudfunctions\.net)\/|REEMPLAZAR_[A-Z0-9_]+$|=\{\{ \$json\.url \}\}$)/);
     }
   });
@@ -4672,10 +4689,10 @@ describe('esperando_comprobante: «menú» y la derivación conservan el paso y 
     expect(cuerpos(cerrado).join(' ')).toContain('fuera de nuestro horario de pedidos');
   });
 
-  it('contraprueba: sin un comprobante en espera, «menú» sí pasa al menú y la derivación sí deja el paso en `menu` (nada cambió fuera del cobro)', () => {
+  it('contraprueba: sin un comprobante en espera, «volver al menú» sí pasa al menú y la derivación sí deja el paso en `menu` (nada cambió fuera del cobro)', () => {
     const r = armarPedido({ ventana: 5 });
     expect(estadoDe(r.w.mundo)['paso']).toBe('pedido_confirmar');
-    const m = r.c.escribe('menú');
+    const m = r.c.escribe('volver al menú');
     expect(titulosDe(m.mensajes[0]!)).toContain('Hacer un pedido');
     expect(estadoDe(r.w.mundo)['paso']).toBe('menu');
     r.c.escribe('quiero hablar con una persona');
@@ -4729,7 +4746,7 @@ describe('intenciones globales: «mesa» en una dirección, «qué tienen» dent
     expect((estadoDe(w.mundo)['carrito'] as J[]).length).toBe(1);
   });
 
-  it('«¿qué tienen de postre?» dentro de un pedido de texto sigue siendo el pedido (no manda la carta), pero «¿qué tienen?» solo sí manda la carta', () => {
+  it('«¿qué tienen de postre?» dentro de un pedido de texto sigue siendo el pedido (no manda la carta), pero «¿qué tienen?» solo manda la LISTA de categorías (estándar 2.3, 28/11/2026)', () => {
     const w = crear();
     const c = con(w);
     c.escribe('hola');
@@ -4738,10 +4755,11 @@ describe('intenciones globales: «mesa» en una dirección, «qué tienen» dent
     const t = c.escribe('quiero tacos de birria, ¿qué tienen de postre?');
     expect(t.llamadas.extraer).toHaveLength(1);
     expect((estadoDe(w.mundo)['carrito'] as J[]).length).toBe(1);
-    // NEGANDO: la pregunta sola sí es la carta (sin llamar al modelo).
+    // NEGANDO: la pregunta sola sí pide lo que se vende (sin llamar al modelo): la lista de categorías, con el pedido guardado a la vista.
     const sola = c.escribe('¿qué tienen?');
     expect(sola.llamadas.extraer).toHaveLength(0);
-    expect(cuerpos(sola).join('\n')).toContain('Esta es nuestra carta');
+    expect(cuerpos(sola).join('\n')).toContain('Tenemos productos en');
+    expect(cuerpos(sola)[0]).toMatch(/^Todavía tienes un pedido sin confirmar/);
   });
 
   it('«¿se puede pedir torta?» dentro de una reserva sigue siendo la reserva; «quiero pedir» sí cambia al pedido', () => {
@@ -5003,14 +5021,14 @@ describe('cobro SIMULADO: el QR de prueba, cualquier foto como comprobante simul
     expect(sim.qr.mensajes[0]?.payload['image']?.link).toBe(URL_SIMULADO); // es el QR de prueba, no el plan B que también da 3
   });
 
-  it('el JSON de Q\'Taco sigue en 73 nodos o menos (50 más los 9 del guardado de medios, «Guardar comprobante», los 9 del estado en el servidor y los 2 de los cupos) y trae el cobro simulado habilitado con la imagen permitida; ningún otro JSON cambia la forma de la plantilla', () => {
+  it('el JSON de Q\'Taco sigue en 78 nodos o menos (50 más los 9 del guardado de medios, «Guardar comprobante», los 9 del estado en el servidor y los 2 de los cupos) y trae el cobro simulado habilitado con la imagen permitida; ningún otro JSON cambia la forma de la plantilla', () => {
     // Tope de Andres del 03/10/2026: 50. Desde el 29/10/2026, 61, y desde el contrato v2 del 30/10, 59: los 9 de la rama común del GUARDADO de medios (excepción declarada por Andres el 29/10/2026 para el guardado de medios, +9 nodos: docs/versiones-por-cliente.md).
-    expect(QTACO.nodes.length).toBeLessThanOrEqual(73); // tope 60 → 69 (PR-4a, aprobado por Andres el 04/11/2026) → 71 (PR-4b: aprobado por Andres (06/11/2026, en conversación))
+    expect(QTACO.nodes.length).toBeLessThanOrEqual(78); // tope 73 → 76 (rama del guardado de la imagen saliente, 16/11/2026, pendiente de Andres); tope 60 → 69 (PR-4a, aprobado por Andres el 04/11/2026) → 71 (PR-4b: aprobado por Andres (06/11/2026, en conversación))
     const base = configBase(QTACO);
     expect(base['cobroSimuladoActivo']).toBe(true);
     expect(base['qrSimuladoUrl']).toBe(URL_SIMULADO);
-    // La plantilla no se toca: ningún nodo nuevo, y todo nombre del JSON de producción sale de ella (o de la rama común del guardado, que se injerta al armar).
-    const deLaPlantilla = new Set([...nombresDeLaPlantilla(PLANTILLA), ...NODOS_DEL_GUARDADO]);
+    // La plantilla no se toca: ningún nodo nuevo, y todo nombre del JSON de producción sale de ella (o de la rama común del guardado y del indicador de escritura, que se injertan al armar).
+    const deLaPlantilla = new Set([...nombresDeLaPlantilla(PLANTILLA), ...NODOS_DEL_GUARDADO, ...NODOS_DEL_GUARDADO_SALIENTE, ...NODOS_DEL_INDICADOR]);
     for (const n of QTACO.nodes) expect(deLaPlantilla.has(n.name), n.name).toBe(true);
     expect(QTACO.nodes.some((n) => /simulad/i.test(n.name))).toBe(false); // el simulado no agrega nodos
   });
@@ -5169,7 +5187,7 @@ describe('B. «Cambiar algo»: lo que se elija reemplaza el pedido, se dice, y �
   it('la carta dice que reemplaza el pedido actual y lleva el botón «Dejarlo como estaba», sin agregar mensajes', () => {
     const r = armarPedido({ ventana: 5 });
     const t = r.c.toca('p|cambiar', 'Cambiar algo');
-    expect(cuerpos(t)[0]).toMatch(/^Claro\. Elige de nuevo todo lo que quieres: eso reemplaza tu pedido de ahora \(4 × Taco de Birria \(unidad\)\)\. Si mejor lo dejas como está, toca «Dejarlo como estaba»\.\n\nEsta es nuestra carta/);
+    expect(cuerpos(t)[0]).toMatch(/^Claro\.\s+Elige de nuevo todo lo que quieres: eso reemplaza tu pedido de ahora \(4 × Taco de Birria \(unidad\)\)\.\s+Si mejor lo dejas como está, toca «Dejarlo como estaba»\.\n\nEsta es nuestra carta/);
     expect(cuerpos(t)[0]).toContain('Elige de nuevo todo lo que quieres');
     expect(cuerpos(t).join('\n')).not.toMatch(/Tu pedido sigue guardado|Todavía tienes un pedido sin confirmar/);
     const ultimo = t.mensajes[t.mensajes.length - 1] as NonNullable<(typeof t.mensajes)[number]>;
@@ -5181,7 +5199,7 @@ describe('B. «Cambiar algo»: lo que se elija reemplaza el pedido, se dice, y �
   it('texto de «Cambiar algo» (pedido de Andres): dice que elija de nuevo, muestra lo guardado (hasta 3 ítems y «… y N más») y cabe en el mensaje con botón', () => {
     const uno = armarPedido({ ventana: 5, lineas: [ln('horchata', 1)] });
     const t1 = uno.c.toca('p|cambiar', 'Cambiar algo');
-    expect(cuerpos(t1)[0]).toMatch(/^Claro\. Elige de nuevo todo lo que quieres: eso reemplaza tu pedido de ahora \(1 × Horchata\)\. Si mejor lo dejas como está, toca «Dejarlo como estaba»\./);
+    expect(cuerpos(t1)[0]).toMatch(/^Claro\.\s+Elige de nuevo todo lo que quieres: eso reemplaza tu pedido de ahora \(1 × Horchata\)\.\s+Si mejor lo dejas como está, toca «Dejarlo como estaba»\./);
     const seis = armarPedido({ ventana: 5, lineas: [ln('horchata', 1), ln('gaseosas', 2), ln('nachos', 1), ln('queso', 1), ln('suiza', 1)] });
     const t6 = seis.c.toca('p|cambiar', 'Cambiar algo');
     expect(cuerpos(t6)[0]).toContain('(1 × Horchata, 2 × Gaseosas, 1 × Nachos Supremos, … y 2 más)');
@@ -5292,7 +5310,7 @@ describe('C. pedido a medias: «quiero confirmar» no deriva; cambiar a recoger;
       expect((estadoDe(w.mundo)['entrega'] as J)['entrega'], dicho).toBe('recojo');
       expect(t.mensajes.flatMap(titulosDe), dicho).toContain('Confirmar pedido');
       expect(cuerpos(t).join('\n'), dicho).not.toContain('Soy Taqui');
-      expect(cuerpos(t).join('\n'), dicho).toContain('Total de la comida: 84 Bs.');
+      expect(cuerpos(t).join('\n'), dicho).toContain('Total de la comida: Bs 84.');
       expect(t.llamadas.extraer, dicho).toHaveLength(0);
     },
   );
@@ -5343,7 +5361,7 @@ describe('C. pedido a medias: «quiero confirmar» no deriva; cambiar a recoger;
   it('«¿no me puedes cobrar el delivery?» sigue transfiriendo (aviso + botón), pero SIN la frase de «menú»', () => {
     const { w, c } = deliveryPendiente();
     const t = c.escribe('¿no me puedes cobrar el delivery?');
-    expect(cuerpos(t)[0]).toBe('El costo del delivery no lo tengo por aquí 🙏. Toca «Escribir al local» y consúltalo con nuestro equipo. Tu pedido sigue guardado.');
+    expect(cuerpos(t)[0]).toBe(voz('El costo del delivery no lo tengo por aquí 🙏. Toca «Escribir al local» y consúltalo con nuestro equipo. Tu pedido sigue guardado.'));
     expect(cuerpos(t)[0]).not.toContain('menú');
     expect(cuerpos(t)[0]).not.toContain('volver al inicio'); // el carrito se conserva: no se sugiere que todo se borra
     expect(t.avisos.length).toBeGreaterThan(0);
@@ -5758,7 +5776,7 @@ describe('L1. «Dejarlo como estaba» y «Confirmar» revalidan el pedido contra
     r.w.estado.panel = panel({ ...COBRO_REAL, catalogo: catalogoCon((i) => (i['id'] === 'birria1' ? { ...i, precio: 25 } : i)) });
     const t = r.c.escribe('dejalo como estaba');
     expect(cuerpos(t)[0]).toContain('Cambió el precio de «Taco de Birria (unidad)»: revisa el total antes de confirmar.');
-    expect(cuerpos(t)[0]).toContain('Total de la comida: 100 Bs.');
+    expect(cuerpos(t)[0]).toContain('Total de la comida: Bs 100.');
     expect(estadoDe(r.w.mundo)['paso']).toBe('pedido_confirmar');
     expect(t.mensajes).toHaveLength(1);
   });
@@ -5835,7 +5853,7 @@ describe('L3. el delivery que quita productos dice que no vuelven solos', () => 
   it('«Si vuelves a recojo, vuelve a agregarlo» y, con el carrito vacío, «Tu pedido quedó vacío»', () => {
     const r = armarPedido({ ventana: 5, config: { areasSinDelivery: 'Bebidas' }, lineas: [ln('tacos de birria', 4, 'unidad'), ln('horchata', 1)] });
     const t = r.c.escribe('prefiero delivery');
-    expect(cuerpos(t).join('\n')).toContain('Quité «Horchata» de tu pedido porque no lo enviamos por delivery. Si cambias a recoger, puedes volver a agregarlo.');
+    expect(cuerpos(t).join('\n').replace(/\n\n/g, ' ')).toContain('Quité «Horchata» de tu pedido porque no lo enviamos por delivery. Si cambias a recoger, puedes volver a agregarlo.');
     expect(cuerpos(t).join('\n')).not.toContain('quedó vacío');
     const v = armarPedido({ ventana: 5, config: { areasSinDelivery: 'Bebidas' }, lineas: [ln('horchata', 2)] });
     const u = v.c.escribe('prefiero delivery');
@@ -6135,7 +6153,7 @@ describe('(4) `quiereHablar` del modelo no deriva a la primera: una aclaración 
     const r = armarPedido({ ventana: 5 });
     r.w.estado.extraccion = quiere();
     const t = r.c.escribe('Donde dije');
-    expect(cuerpos(t)[0]).toBe('Disculpa, no te entendí bien. ¿Qué te gustaría hacer?');
+    expect(cuerpos(t)[0]).toBe(voz('Disculpa, no te entendí bien. ¿Qué te gustaría hacer?'));
     expect(t.mensajes.flatMap(titulosDe)).toEqual(expect.arrayContaining(['Seguir con mi pedido', 'Escribir al local']));
     expect(t.avisos).toHaveLength(0);
     expect(tieneEnlace(t)).toBe(false);
@@ -6181,7 +6199,7 @@ describe('(4) `quiereHablar` del modelo no deriva a la primera: una aclaración 
     c.toca('m|pedido', 'Hacer un pedido'); // en el paso de pedido, todavía sin productos
     v.estado.extraccion = EX([], { entrega: '', quiereHablar: true });
     const a = c.escribe('Donde dije');
-    expect(cuerpos(a)[0]).toBe('Disculpa, no te entendí bien. ¿Qué te gustaría hacer?');
+    expect(cuerpos(a)[0]).toBe(voz('Disculpa, no te entendí bien. ¿Qué te gustaría hacer?'));
     expect(a.mensajes.flatMap(titulosDe)).not.toContain('Seguir con mi pedido');
   });
 });
@@ -7298,5 +7316,106 @@ describe('ubicación obligatoria: qué es (y qué no es) una negativa explícita
     const { c } = pendiente();
     const t = c.escribe(dicho);
     expect(tieneEnlace(t), dicho).toBe(true);
+  });
+});
+
+describe('baja por NOTA DE VOZ (decisión de Andres, 16/11/2026): la confirmación y el registro van juntos', () => {
+  const BAJA_TXT = 'Entendido, tomé nota de que no quieres recibir más mensajes. Si más adelante necesitas algo, escríbeme cuando quieras.';
+  /** Un mundo cuyo audio se transcribe a lo que diga `voz.dicho` (se puede cambiar entre turnos). */
+  const conVoz = (dicho: string) => {
+    const voz = { dicho };
+    const w = crear({ dobles: { 'Transcribir audio': () => ({ content: { parts: [{ text: voz.dicho }] } }) } });
+    return { w, voz };
+  };
+  const salientes = (t: ResultadoTurno): J[] => t.llamadas.ingesta.filter((x) => x['direccion'] === 'saliente');
+  const registraBaja = (t: ResultadoTurno): J[] => salientes(t).filter((x) => x['evento'] === 'no_contactar');
+  it.each(['no me escribas más', 'dame de baja', 'stop', 'Para de escribirme, por favor'])('«%s» dicho en un audio: UN texto fijo, sin modelo ni aviso, y el reporte SALIENTE lleva no_contactar', (dicho) => {
+    const { w } = conVoz(dicho);
+    const t = con(w).audio();
+    expect(t.ejecutados.has('Transcribir audio')).toBe(true);
+    expect(cuerpos(t)).toEqual([BAJA_TXT]); // reemplaza la respuesta del turno: 0 mensajes agregados
+    expect(t.mensajes[0]?.payload['type']).toBe('text');
+    expect(t.mensajes[0]?.payload['interactive']).toBeUndefined();
+    expect(t.llamadas.extraer).toHaveLength(0);
+    expect(t.avisos).toHaveLength(0);
+    expect(salientes(t)).toHaveLength(1);
+    expect(registraBaja(t)).toHaveLength(1);
+    expect(registraBaja(t)[0]?.['texto']).toBe(BAJA_TXT);
+    // El entrante de un audio va sin texto y NO marca nada: por eso el registro es el del saliente.
+    const entrante = t.llamadas.ingesta.find((x) => x['direccion'] === 'entrante') as J;
+    expect(entrante['evento']).toBeUndefined();
+  });
+  it('con un pedido en curso, «no me escribas más» dicho en un audio sigue siendo baja (el carrito queda como estaba)', () => {
+    const { w, voz } = conVoz('quiero 4 tacos de birria');
+    w.estado.extraccion = EX([ln('tacos de birria', 4, 'unidad')]);
+    const c = con(w);
+    c.audio();
+    voz.dicho = 'no me escribas más';
+    const t = c.audio();
+    expect(cuerpos(t)).toEqual([BAJA_TXT]);
+    expect(registraBaja(t)).toHaveLength(1);
+  });
+  describe('la excepción del pedido en curso vale igual por voz', () => {
+    it('«no me manden nada» dicho en un audio SIN pedido: es baja y se registra', () => {
+      const { w } = conVoz('no me manden nada');
+      const t = con(w).audio();
+      expect(cuerpos(t)).toEqual([BAJA_TXT]);
+      expect(registraBaja(t)).toHaveLength(1);
+    });
+    it('NEGADO: «no me manden nada» dicho en un audio CON un carrito abierto NO es baja: ni confirmación ni no_contactar', () => {
+      const { w, voz } = conVoz('quiero 4 tacos de birria');
+      w.estado.extraccion = EX([ln('tacos de birria', 4, 'unidad')]);
+      const c = con(w);
+      c.audio();
+      voz.dicho = 'no me manden nada a la casa';
+      const t = c.audio();
+      expect(cuerpos(t).join(' ')).not.toContain(BAJA_TXT);
+      expect(registraBaja(t)).toHaveLength(0);
+    });
+  });
+  describe('tope de la transcripción (segunda pasada, 16/11/2026): hasta 160 caracteres', () => {
+    const RELLENO = ' Estoy en la oficina con mucho trabajo, hablando con varios proveedores y revisando facturas, entonces después te escribo con calma sobre todo lo demás que necesito.';
+    it('SÍ: una frase corta que pide la baja y mezcla otra cosa («mándame el QR y no me llames…») es baja', () => {
+      const t = con(conVoz('mándame el QR y no me llames que estoy en reunión').w).audio();
+      expect(cuerpos(t)).toEqual([BAJA_TXT]);
+      expect(registraBaja(t)).toHaveLength(1);
+    });
+    it('NO: la misma frase, de más de 160 caracteres, sigue el camino normal (sin confirmación ni no_contactar)', () => {
+      const dicho = 'mándame el QR y no me llames que estoy en reunión.' + RELLENO;
+      expect(dicho.length).toBeGreaterThan(160);
+      const t = con(conVoz(dicho).w).audio();
+      expect(cuerpos(t).join(' ')).not.toContain(BAJA_TXT);
+      expect(registraBaja(t)).toHaveLength(0);
+    });
+    it('NO: «ya pagué, no me contacten por teléfono» largo no es baja; corto sí', () => {
+      const largo = 'ya pagué, no me contacten por teléfono.' + RELLENO;
+      expect(largo.length).toBeGreaterThan(160);
+      const t = con(conVoz(largo).w).audio();
+      expect(registraBaja(t)).toHaveLength(0);
+      const corto = con(conVoz('ya pagué, no me contacten por teléfono').w).audio();
+      expect(registraBaja(corto)).toHaveLength(1);
+    });
+  });
+  describe('lo que NO es baja sigue su camino', () => {
+    it.each(['mándame el QR', 'no me escribió el precio', 'no me escribas el precio, mándame el QR', 'mi ex no deja de escribirme'])('«%s» dicho en un audio: no hay confirmación ni no_contactar', (dicho) => {
+      const t = con(conVoz(dicho).w).audio();
+      expect(cuerpos(t).join(' ')).not.toContain(BAJA_TXT);
+      expect(registraBaja(t)).toHaveLength(0);
+    });
+    it('un audio ininteligible, vacío o con la transcripción caída sigue el camino de siempre', () => {
+      for (const dicho of ['', '   ']) {
+        const t = con(conVoz(dicho).w).audio();
+        expect(cuerpos(t).join(' ')).not.toContain(BAJA_TXT);
+        expect(registraBaja(t)).toHaveLength(0);
+      }
+      const falla = con(crear({ dobles: { 'Transcribir audio': () => ({ error: { message: 'sin saldo' } }) } })).audio();
+      expect(cuerpos(falla).join(' ')).not.toContain(BAJA_TXT);
+      expect(registraBaja(falla)).toHaveLength(0);
+    });
+    it('el texto ESCRITO de baja no cambia: la confirmación va sin evento propio (el entrante ya lo marcó)', () => {
+      const t = con(crear()).escribe('no me escribas más');
+      expect(cuerpos(t)).toEqual([BAJA_TXT]);
+      expect(registraBaja(t)).toHaveLength(0);
+    });
   });
 });

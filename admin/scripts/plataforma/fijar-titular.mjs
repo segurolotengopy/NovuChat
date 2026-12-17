@@ -30,6 +30,7 @@
  *
  * Salida: 0 si hizo (o si el seco terminó bien), 1 si no pudo, 2 si la llamada está mal.
  */
+import { COMERCIOS_NO_TOCADOS } from './comercios-no-tocados.mjs';
 import { fijarTitular, adminsActivos } from './titular-cuenta.mjs';
 
 const args = process.argv.slice(2);
@@ -46,6 +47,7 @@ const problemas = [];
 if (!PROYECTO) problemas.push('falta --proyecto');
 if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(OPERADOR)) problemas.push('--operador <correo> es obligatorio: es quien queda en la auditoría');
 if (TENANT && !/^[a-z0-9][a-z0-9-]{2,59}$/.test(TENANT)) problemas.push('--tenant inválido');
+if (TENANT && COMERCIOS_NO_TOCADOS.some((e) => TENANT.startsWith(e))) problemas.push('--tenant está en COMERCIOS_NO_TOCADOS: no se toca sin una orden expresa de Andres');
 if (TENANT && QUITAR && UID) problemas.push('--quitar no lleva --uid');
 if (TENANT && !QUITAR && !UID) problemas.push('falta --uid (o --quitar)');
 if (!TENANT && (QUITAR || UID || APLICAR)) problemas.push('--uid, --quitar y --aplicar necesitan --tenant');
@@ -70,6 +72,7 @@ console.log(`  Modo     : ${APLICAR ? 'APLICAR' : 'seco (no escribe)'}\n`);
 if (!TENANT) {
   const fichas = await db.collection('tenants').get();
   for (const f of fichas.docs) {
+    if (COMERCIOS_NO_TOCADOS.some((e) => f.id.startsWith(e))) continue; // dados de baja o fuera de alcance
     const admins = await adminsActivos({ db, auth, tenant: f.id });
     console.log(`  ${f.id} · titular ${corto(f.get('titularCuentaUid'))} · administradores activos: `
       + (admins.length ? admins.map((a) => `${corto(a.uid)}${a.claimAdmin ? '' : ' (sin claim admin)'}`).join(', ') : 'ninguno'));

@@ -1,5 +1,5 @@
 /**
- * ADAPTADOR DE UN CATÁLOGO EXTERNO (`Flujos/experimental/venta-digital/src/catalogo-externo.js`, bloque B2): las pruebas de contrato del catálogo v1 y de la confirmación de pedido.
+ * ADAPTADOR DE UN CATÁLOGO EXTERNO (`Flujos/src/modulos/venta-digital/catalogo-externo.js`, bloque B2): las pruebas de contrato del catálogo v1 y de la confirmación de pedido.
  *
  * Se prueba NEGANDO: ante cualquier problema se pasa con un vendedor; nunca se mezclan monedas ni mercados; el modelo no pone precios; lo no disponible no se ofrece; y ninguna frase promete algo que el flujo no cumple ni afirma un pago.
  * Los fixtures son respuestas mínimas escritas aquí con la forma del contrato v1 (ningún dato es de un negocio).
@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { cargarFuente } from './core/fuente-vm';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-const SRC = join(AQUI, '../../Flujos/experimental/venta-digital/src');
+const SRC = join(AQUI, '../../Flujos/src/modulos/venta-digital');
 const EXPORTADOS = ['vcVendibles', 'vcLineas', 'vcTotalCentavos', 'vcResumen', 'ceMercadoDePrefijo', 'ceVendibles', 'ceTextoPase', 'ceRespuestaConfirmar'];
 const F = cargarFuente<Record<string, any>>([join(SRC, 'carrito.js'), join(SRC, 'catalogo-externo.js')], EXPORTADOS); // eslint-disable-line @typescript-eslint/no-explicit-any
 type Fn = (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -96,7 +96,7 @@ describe('contrato 7: todo error pasa con un vendedor, con una frase fija que no
     ['400', { status: 400, body: { error: 'mercado_invalido' } }, 'mercado_invalido', true],
     ['503 sin cotización', { status: 503, body: { error: 'sin_cotizacion' } }, 'sin_cotizacion', false],
     ['500', { status: 500, body: {} }, 'interno', false],
-    ['404', { status: 404, body: {} }, 'interno', false],
+    ['404', { status: 404, body: {} }, 'version_no_soportada', true],
     ['tiempo agotado (sin status)', { status: undefined, body: undefined }, 'interno', false],
     ['cuerpo que no es objeto', { status: 200, body: 'texto' }, 'respuesta_invalida', true],
     ['sin items', { status: 200, body: { version: 1 } }, 'respuesta_invalida', true],

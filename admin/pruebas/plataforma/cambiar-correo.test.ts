@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { entornoDelEmulador } from '../core/entorno-del-hijo.ts';
-import { enmascarar, planearCambioCorreo } from '../../scripts/plataforma/cambiar-correo-logica.mjs';
+import { enmascarar, esExcluido, planearCambioCorreo } from '../../scripts/plataforma/cambiar-correo-logica.mjs';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 const RUTA = join(aqui, '..', '..', 'scripts', 'plataforma', 'cambiar-correo.mjs');
@@ -16,10 +16,10 @@ const SCRIPT = readFileSync(RUTA, 'utf8');
 const sinComentarios = (f: string) => f.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const correo = (u: string) => [u, 'ejemplo.test'].join('@');
 
-const USUARIO = { uid: 'u1', email: correo('viejo'), proveedores: ['password'], ultimoIngreso: null, claims: { 'rroca-antonio': 'admin', 'rroca-emma': 'admin' } };
+const USUARIO = { uid: 'u1', email: correo('viejo'), proveedores: ['password'], ultimoIngreso: null, claims: { 'tienda-alfa': 'admin', 'tienda-beta': 'admin' } };
 const MIEMBROS = [
-  { tenant: 'rroca-antonio', existe: true, correo: correo('viejo') },
-  { tenant: 'rroca-emma', existe: true, correo: correo('viejo') },
+  { tenant: 'tienda-alfa', existe: true, correo: correo('viejo') },
+  { tenant: 'tienda-beta', existe: true, correo: correo('viejo') },
 ];
 const planear = (o: Record<string, unknown> = {}) =>
   planearCambioCorreo({ usuario: USUARIO, nuevo: correo('nuevo'), miembros: MIEMBROS, ...o } as never) as Record<string, any>;
@@ -29,7 +29,7 @@ describe('cambiar-correo: lo que sí hace', () => {
     const p = planear();
     expect(p.error).toBeUndefined();
     expect(p.haceAuth).toBe(true);
-    expect(p.miembros).toEqual(['rroca-antonio', 'rroca-emma']);
+    expect(p.miembros).toEqual(['tienda-alfa', 'tienda-beta']);
     expect(p.uid).toBe('u1');
   });
   it('normaliza el correo nuevo a minúsculas', () => {
@@ -38,7 +38,7 @@ describe('cambiar-correo: lo que sí hace', () => {
   it('reanuda: si Auth ya tiene el correo nuevo, solo completa las membresías pendientes', () => {
     const p = planear({ usuario: { ...USUARIO, email: correo('nuevo'), ultimoIngreso: 'ayer' }, miembros: [MIEMBROS[0], { ...MIEMBROS[1], correo: correo('nuevo') }] });
     expect(p.haceAuth).toBe(false);
-    expect(p.miembros).toEqual(['rroca-antonio']);
+    expect(p.miembros).toEqual(['tienda-alfa']);
   });
   it('sin cambios si todo ya está así', () => {
     const p = planear({ usuario: { ...USUARIO, email: correo('nuevo') }, miembros: MIEMBROS.map((m) => ({ ...m, correo: correo('nuevo') })) });
@@ -61,15 +61,15 @@ describe('cambiar-correo: lo que NO debe hacer', () => {
   it('NEGACIÓN: rechaza una cuenta con Google u otro proveedor', () => {
     expect(planear({ usuario: { ...USUARIO, proveedores: ['google.com', 'password'] } }).error).toContain('proveedor');
   });
-  it('NEGACIÓN: no toca cuentas con acceso a Bellido o Platinum', () => {
-    for (const t of ['bellido', 'platinum2']) {
+  it('NEGACIÓN: no toca cuentas con acceso a Platinum (Bellido ya no está excluido, 21/11/2026)', () => {
+    for (const t of ['platinum', 'platinum2']) {
       const u = { ...USUARIO, claims: { ...USUARIO.claims, [t]: 'admin' } };
       expect(planear({ usuario: u, miembros: [...MIEMBROS, { tenant: t, existe: true, correo: correo('viejo') }] }).error).toContain('no se toca');
     }
   });
   it('NEGACIÓN: rechaza una cuenta sin comercios o con una membresía que falta', () => {
     expect(planear({ usuario: { ...USUARIO, claims: {} } }).error).toContain('ningún comercio');
-    expect(planear({ miembros: [MIEMBROS[0]] }).error).toContain('falta la membresía en rroca-emma');
+    expect(planear({ miembros: [MIEMBROS[0]] }).error).toContain('falta la membresía en tienda-beta');
   });
   it('NEGACIÓN: una cuenta inexistente se rechaza', () => {
     expect(planear({ usuario: null }).error).toContain('no existe');
@@ -77,6 +77,15 @@ describe('cambiar-correo: lo que NO debe hacer', () => {
   it('el correo se enmascara', () => {
     expect(enmascarar(correo('viejo'))).not.toContain('viejo');
     expect(enmascarar(undefined)).toBe('(sin correo)');
+  });
+});
+
+describe('cambiar-correo: esExcluido (lista común de comercios no tocados)', () => {
+  it('excluye Platinum (y ya no Bellido) por «contiene», sin distinguir mayúsculas', () => {
+    expect(esExcluido('bellido-x')).toBe(false);   // 21/11/2026: Bellido es un comercio más
+    expect(esExcluido('platinum-x')).toBe(true);
+    expect(esExcluido('Platinum')).toBe(true);
+    expect(esExcluido('qtaco')).toBe(false);
   });
 });
 
@@ -93,9 +102,9 @@ describe('cambiar-correo: el texto del script', () => {
     expect(planear({ usuario: { ...USUARIO, deshabilitada: true } }).error).toContain('deshabilitada');
     expect(planear({ usuario: { ...USUARIO, conSegundoFactor: true } }).error).toContain('segundo factor');
   });
-  it('NEGACIÓN: Bellido y Platinum se excluyen aunque no estén al principio del nombre', () => {
-    const u = { ...USUARIO, claims: { 'clinica-bellido': 'admin' } };
-    expect(planear({ usuario: u, miembros: [{ tenant: 'clinica-bellido', existe: true, correo: correo('viejo') }] }).error).toContain('no se toca');
+  it('NEGACIÓN: Platinum se excluye aunque no esté al principio del nombre', () => {
+    const u = { ...USUARIO, claims: { 'clinica-platinum': 'admin' } };
+    expect(planear({ usuario: u, miembros: [{ tenant: 'clinica-platinum', existe: true, correo: correo('viejo') }] }).error).toContain('no se toca');
   });
   it('invalida la contraseña anterior y revoca sesiones también al reanudar', () => {
     expect(s).toMatch(/password: randomBytes/);
@@ -116,14 +125,14 @@ describe('cambiar-correo: el texto del script', () => {
     for (const l of logs) expect(l).toMatch(/enmascarar/);
   });
   it('los comercios excluidos salen con código 2 antes de abrir Firebase', () => {
-    for (const tenant of ['bellido', 'platinum-x']) {
+    for (const tenant of ['platinum', 'platinum-x']) {
       const r = spawnSync('node', [RUTA, '--proyecto', 'p', '--operador', correo('operador'), '--tenant', tenant, '--a', correo('nuevo')], { encoding: 'utf8', env: entornoDelEmulador() });
       expect(r.status).toBe(2);
       expect(r.stderr).toContain('no se toca desde este script');
     }
   });
   it('exige --a o --revertir, uno solo', () => {
-    const r = spawnSync('node', [RUTA, '--proyecto', 'p', '--operador', correo('operador'), '--tenant', 'rroca-antonio'], { encoding: 'utf8', env: entornoDelEmulador() });
+    const r = spawnSync('node', [RUTA, '--proyecto', 'p', '--operador', correo('operador'), '--tenant', 'tienda-alfa'], { encoding: 'utf8', env: entornoDelEmulador() });
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('--revertir');
   });

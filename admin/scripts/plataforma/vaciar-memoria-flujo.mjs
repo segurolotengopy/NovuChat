@@ -25,6 +25,9 @@ import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { comprobarRespaldo, guardarRespaldo } from './aplicar-consola-conversaciones.mjs';
 
+// AVISO (20/11/2026): el reinicio de un teléfono de prueba es UNO solo.
+if (process.argv[1] && process.argv[1].endsWith('vaciar-memoria-flujo.mjs')) console.error('\n  ! Para REINICIAR un teléfono de prueba use `./scripts/resetear-telefono.sh --tenant <comercio> --tel <dígitos> [--aplicar]`: es el único reinicio (servidor, cobro pendiente, atención, pausa y n8n, con lista blanca y relectura). Este script sigue existiendo para su uso propio.\n');
+
 export const CLAVES = Object.freeze(['rroca', 'ruben']);
 export const ESPERA_FINAL_MS = 150_000;
 /** Claves hermanas que solo se borran con --con-topes (por clave). */
@@ -176,6 +179,9 @@ async function principal() {
 function seEjecutaDirecto() {
   try { return Boolean(process.argv[1]) && fileURLToPath(import.meta.url) === realpathSync(process.argv[1]); } catch { return false; }
 }
+export const AVISO_UNICO = '\n  ! Hay UN solo reseteo de un teléfono de prueba (Andres, 07/11/2026): `node scripts/plataforma/resetear-telefono-prueba.mjs --proyecto <id> --tenant <tenant> --tel <dígitos>` limpia ficha de n8n, sesiones, cupos, cobro/QR pendiente, atención y pausa Tomar, y dice ESTADO LIMPIO. Este script ya no se usa para eso.\n';
 if (seEjecutaDirecto()) {
+  // El modo masivo (--todas-las-fichas) no es el reseteo de un teléfono y sigue; solo --sufijos (por teléfono) pasa al único.
+  if (process.argv.includes('--sufijos')) { console.error(AVISO_UNICO); process.exit(2); }
   try { await principal(); } catch (e) { console.error(`\n  ✗ error de ejecución: ${e?.code ?? e?.name ?? 'desconocido'}\n`); process.exit(3); }
 }

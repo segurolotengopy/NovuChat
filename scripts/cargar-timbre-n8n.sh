@@ -27,9 +27,46 @@
 #   ./scripts/cargar-timbre-n8n.sh --alias <alias> --activar [--aplicar --confirmo produccion]
 #       ACTIVAR, paso aparte: el flujo debe existir con credenciales completas. Al
 #       activarlo empieza el barrido de cada minuto (llama a reclamarSalidaPersona).
+#   ./scripts/cargar-timbre-n8n.sh --alias <alias> --recargar [--cred-... | --credenciales-del-vivo] [--rele-inerte --canal-graph] [--aplicar --confirmo produccion]
+#       RECARGAR: actualiza el flujo VIVO «NovuChat — Salida de persona (<alias>)» con la versión nueva de
+#       Flujos/salida-de-persona.json, SIN archivo de entrega, SIN Secret Manager y SIN tocar credenciales ni claves (nunca
+#       POST/PATCH a /credentials). NUNCA elige una ruta: copia el path del Timbre del flujo vivo y la relectura debe conservarlo.
+#       Seco por omisión: sale 1 si hay algo que hacer, 0 si no («nada que hacer»), 2 si se niega. Repone phoneNumberId y credenciales
+#       por la misma tabla y atadura al alias que cargar (un alias real exige el mapa --cred-*; con relé inerte, repita
+#       --rele-inerte --canal-graph), resuelve errorWorkflow por nombre, conserva activo/inactivo, respalda el flujo vivo antes de
+#       escribir (el path va como sha256), relee y compara. ABORTA con 2 sin escribir nada si:
+#         · no hay flujo vivo, o falta la credencial del timbre o está repetida;
+#         · el flujo vivo no se llama exactamente así, su id no es el de la lista, o hay duplicados por nombre;
+#         · no hay exactamente un nodo «Timbre» de tipo webhook, o su path no tiene forma de capacidad o es un marcador;
+#         · el Timbre no exige headerAuth, no lleva EXACTAMENTE la credencial del timbre de este alias o su webhookId no es el estable;
+#         · otro flujo usa el mismo path o cita la credencial del timbre;
+#         · falta el mapa (alias real), las credenciales no están atadas al número, hay cruce relé/envío o falta/repite la alerta;
+#         · el flujo vivo está ACTIVO y su borrador difiere de la versión publicada (cambios sin publicar que se pisarían).
+#       Idempotente: con el flujo ya igual a la versión nueva (nodo por nodo, conexiones y ajustes) dice «nada que hacer» y sale 0.
+#       --guardar-ejecuciones <hasta> (solo con --recargar): enciende el guardado de ejecuciones DEL FLUJO DE ESE ALIAS para poder ver la
+#       causa de un fallo: el flujo que se escribe lleva settings.saveDataSuccessExecution='all' y saveDataErrorExecution='all' (el resto
+#       de settings, igual). <hasta> es una fecha-hora ISO CON zona (p. ej. 2026-12-17T12:00-04:00 o ...Z), en el futuro y a no más de
+#       7 días; si no, rechaza con 2 sin tocar n8n. El script imprime hasta cuándo debe quedar encendido; NO lo apaga solo: para apagarlo
+#       se corre --recargar SIN la opción (vuelve a 'none', que es lo que trae Flujos/salida-de-persona.json). La relectura y el
+#       «nada que hacer» comparan contra los ajustes esperados de cada caso (con o sin la opción).
+#       --credenciales-del-vivo (solo con --recargar; no se combina con --cred-*): en lugar de los tres nombres, toma de ESE flujo vivo
+#       (ya validado como propio) el nombre y el tipo de la credencial de cada rol (ingesta: Reclamar, Leer adjunto, Confirmar; envío:
+#       Enviar por Graph, Subir a Meta, Enviar adjunto por Graph; relé: Enviar por el relé), por id contra la lista viva, e imprime los
+#       NOMBRES tomados (no son secretos). Después aplica la misma validación y atadura al alias que --cred-*, sin relajar nada. Aborta
+#       con 2 sin escribir si un rol no tiene credencial o si dos nodos del mismo rol citan credenciales distintas. Con el relé del vivo
+#       en `http://relay-inerte.invalid` exige repetir --rele-inerte --canal-graph y acepta la credencial que el vivo ya cita en el relé.
 #   ./scripts/cargar-timbre-n8n.sh --alias <alias> --quitar [--aplicar --confirmo produccion]
 #       RESTAURACIÓN: desactiva y borra el flujo del alias y borra la credencial del
 #       timbre de ese alias (nunca las de ingesta, AAB1 ni WhatsApp). Respalda antes.
+#   ./scripts/cargar-timbre-n8n.sh --alias <alias> --crear-rele-inerte [--aplicar --confirmo produccion]
+#       CREAR SOLO la credencial del relé de un cliente REAL que aún no tiene una (decisión de Principal,
+#       21/11/2026; «Decisión pendiente», opción b, de docs/produccion/timbre-salida-de-persona-clientes-reales.md):
+#       «Relé inerte (<alias>)», httpHeaderAuth, `Authorization: Bearer INERTE-NO-ENVIAR` (valor fijo, ningún
+#       secreto). Es lo que `--cred-rele` nombra junto con `--rele-inerte --canal-graph` antes del traslado al relé.
+#       Seco: solo lee (GET) y dice si existe; sale 1 si hay que crearla, 0 si ya está. Con --aplicar la crea, la anota
+#       en el registro de lo creado por este script ($XDG_RUNTIME_DIR) y relee. No pisa ni toca ninguna otra
+#       credencial: si el nombre ya existe con otro tipo, o hay duplicados, aborta sin escribir. No lee gcloud ni
+#       WA_TOKEN: de --env solo lee N8N_BASE_URL y N8N_API_KEY. Sirve para cualquier alias que no sea de ensayo.
 #   ./scripts/cargar-timbre-n8n.sh --alias <alias> --crear-credenciales [--aplicar --confirmo produccion]
 #       CREAR LAS TRES CREDENCIALES PREVIAS que el flujo exige por nombre exacto y tipo y que
 #       ningún otro script crea (paso 0 del ensayo, antes de cargar el timbre):
@@ -63,8 +100,8 @@
 # existen en n8n con otros nombres. Estas tres opciones dicen el NOMBRE REAL de cada rol, y el flujo se
 # carga con ellas en lugar de las de ensayo (cargar, --activar y --quitar; el timbre sigue siendo
 # `Salida de persona (timbre <alias>)`, que crea este script):
-#     --cred-ingesta <nombre>  rol ingesta, httpHeaderAuth (Reclamar y Confirmar)
-#     --cred-envio   <nombre>  rol envío por Graph, whatsAppApi o httpHeaderAuth (Enviar por Graph; el script ajusta el nodo al tipo hallado)
+#     --cred-ingesta <nombre>  rol ingesta, httpHeaderAuth (Reclamar, Leer adjunto y Confirmar)
+#     --cred-envio   <nombre>  rol envío por Graph, whatsAppApi o httpHeaderAuth (Enviar por Graph, Subir a Meta y Enviar adjunto por Graph; el script ajusta el nodo al tipo hallado)
 #     --cred-rele    <nombre>  rol relé, httpHeaderAuth (Enviar por el relé)
 # Van LAS TRES o ninguna. El nombre se busca por nombre Y tipo exactos y tiene que haber exactamente una;
 # si falta o está repetida se aborta sin escribir. No se crea ni se modifica ninguna de las tres (no hay
@@ -131,8 +168,8 @@
 # y no admite --flujo. El respaldo no lleva la ruta ni la clave del timbre (el path va como
 # <capacidad> con su sha256); sí lleva ids, nombres, phoneNumberId y URL del relé.
 set -euo pipefail
-# Las variables TIMBRE_CRED_* las FIJA este script a partir del mapa (--cred-*); una heredada del entorno no vale.
-unset TIMBRE_CRED_INGESTA TIMBRE_CRED_ENVIO TIMBRE_CRED_RELE
+# Las variables TIMBRE_CRED_* y TIMBRE_GUARDAR_EJECUCIONES las FIJA este script (mapa --cred-* y --guardar-ejecuciones); una heredada del entorno no vale.
+unset TIMBRE_CRED_INGESTA TIMBRE_CRED_ENVIO TIMBRE_CRED_RELE TIMBRE_GUARDAR_EJECUCIONES
 ESTE="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$ESTE")/.." || exit 1
 
@@ -151,8 +188,9 @@ ALIAS_ENSAYO="demoA demoB"
 # Lista negra de nombres de credencial del otro sistema, ya normalizados: la usan este shell y lib.py.
 export TIMBRE_RE_AJENO='segurolotengo|aab1wa|waprod|whatsappmodular|receptor|otp'
 # Nombres REALES de las credenciales existentes de un cliente (vacíos = los de ensayo, derivados del alias).
-CRED_INGESTA=""; CRED_ENVIO=""; CRED_RELE=""; CRED_DADAS=0
-fijar_modo() { [[ "$MODO" == cargar ]] || { echo "✗ Un solo modo a la vez (--activar, --quitar, --crear-credenciales o --quitar-credenciales)" >&2; exit 2; }; MODO="$1"; }
+CRED_INGESTA=""; CRED_ENVIO=""; CRED_RELE=""; CRED_DADAS=0; CRED_DEL_VIVO=0
+GUARDAR_HASTA=""
+fijar_modo() { [[ "$MODO" == cargar ]] || { echo "✗ Un solo modo a la vez (--activar, --recargar, --quitar, --crear-credenciales, --crear-rele-inerte o --quitar-credenciales)" >&2; exit 2; }; MODO="$1"; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --alias)       [[ $# -ge 2 ]] || { echo "✗ --alias necesita el alias" >&2; exit 2; }; ALIAS="$2"; shift 2 ;;
@@ -160,12 +198,16 @@ while [[ $# -gt 0 ]]; do
     --flujo)       [[ $# -ge 2 ]] || { echo "✗ --flujo necesita un archivo" >&2; exit 2; }; FLUJO="$2"; shift 2 ;;
     --tabla-demo-a) SINSUFIJO=1; shift ;;
     --activar)     fijar_modo activar; shift ;;
+    --recargar)    fijar_modo recargar; shift ;;
     --quitar)      fijar_modo quitar; shift ;;
     --crear-credenciales)   fijar_modo crear-cred; shift ;;
+    --crear-rele-inerte)    fijar_modo crear-rele; shift ;;
     --quitar-credenciales)  fijar_modo quitar-cred; shift ;;
     --cred-ingesta) [[ $# -ge 2 ]] || { echo "✗ --cred-ingesta necesita el nombre de la credencial" >&2; exit 2; }; CRED_INGESTA="$2"; CRED_DADAS=$((CRED_DADAS + 1)); shift 2 ;;
     --cred-envio)  [[ $# -ge 2 ]] || { echo "✗ --cred-envio necesita el nombre de la credencial" >&2; exit 2; }; CRED_ENVIO="$2"; CRED_DADAS=$((CRED_DADAS + 1)); shift 2 ;;
     --cred-rele)   [[ $# -ge 2 ]] || { echo "✗ --cred-rele necesita el nombre de la credencial" >&2; exit 2; }; CRED_RELE="$2"; CRED_DADAS=$((CRED_DADAS + 1)); shift 2 ;;
+    --credenciales-del-vivo) CRED_DEL_VIVO=1; shift ;;
+    --guardar-ejecuciones) [[ $# -ge 2 ]] || { echo "✗ --guardar-ejecuciones necesita la fecha-hora límite (ISO con zona)" >&2; exit 2; }; GUARDAR_HASTA="$2"; shift 2 ;;
     --rele-inerte) RELE_INERTE=1; shift ;;
     --canal-graph) CANAL_GRAPH=1; shift ;;
     --proyecto)    [[ $# -ge 2 ]] || { echo "✗ --proyecto necesita un id" >&2; exit 2; }; PROYECTO="$2"; PROYECTO_EXPLICITO=1; shift 2 ;;
@@ -186,14 +228,16 @@ if [[ "$MODO" == crear-cred || "$MODO" == quitar-cred ]]; then
     *) echo "✗ El alias «${ALIAS}» no es un alias de ensayo (${ALIAS_ENSAYO}): --crear-credenciales y --quitar-credenciales son solo para el ensayo. Un alias de cliente real tiene credenciales vivas y usa --cred-ingesta, --cred-envio y --cred-rele. No se tocó n8n." >&2; exit 2 ;;
   esac
 fi
-# Credenciales existentes por nombre real: las tres o ninguna, nombres válidos y distintos.
-if (( CRED_DADAS > 0 )); then
-  if (( CRED_DADAS != 3 )) || [[ -z "$CRED_INGESTA" || -z "$CRED_ENVIO" || -z "$CRED_RELE" ]]; then
-    echo "✗ Las credenciales existentes se indican las TRES (--cred-ingesta, --cred-envio y --cred-rele), una vez cada una y con nombre: falta un rol, está repetido o vacío. No se tocó n8n." >&2; exit 2
+if [[ "$MODO" == crear-rele ]]; then
+  case " $ALIAS_ENSAYO " in
+    *" $ALIAS "*) echo "✗ El alias «${ALIAS}» es de ensayo: ahí --crear-credenciales ya crea «AAB1 envío · ${ALIAS}» con valor inerte. --crear-rele-inerte es para un cliente real. No se tocó n8n." >&2; exit 2 ;;
+  esac
+  if (( CRED_DADAS > 0 || RELE_INERTE || CANAL_GRAPH || SINSUFIJO )); then
+    echo "✗ --crear-rele-inerte va solo (con --alias, --env y, para escribir, --aplicar --confirmo produccion): no se combina con --cred-*, --rele-inerte, --canal-graph ni --tabla-demo-a. No se tocó n8n." >&2; exit 2
   fi
-  if [[ "$MODO" == crear-cred || "$MODO" == quitar-cred ]]; then
-    echo "✗ --cred-ingesta, --cred-envio y --cred-rele usan credenciales EXISTENTES: no se combinan con --crear-credenciales ni --quitar-credenciales. No se tocó n8n." >&2; exit 2
-  fi
+fi
+# Validación del mapa de tres nombres (la misma para --cred-* y para --credenciales-del-vivo).
+validar_mapa() {
   for _nom in "$CRED_INGESTA" "$CRED_ENVIO" "$CRED_RELE"; do
     if [[ ${#_nom} -gt 100 || "$_nom" =~ [[:cntrl:]] || "$_nom" =~ ^[[:space:]] || "$_nom" =~ [[:space:]]$ ]]; then
       echo "✗ Un nombre de credencial no es válido (hasta 100 caracteres, sin caracteres de control ni espacios en los extremos). No se tocó n8n." >&2; exit 2
@@ -205,6 +249,35 @@ if (( CRED_DADAS > 0 )); then
   if [[ "$CRED_INGESTA" == "$CRED_ENVIO" || "$CRED_INGESTA" == "$CRED_RELE" || "$CRED_ENVIO" == "$CRED_RELE" ]]; then
     echo "✗ Los tres roles (ingesta, envío y relé) tienen que nombrar credenciales DISTINTAS: el nodo que manda a Meta o al relé nunca lleva la de ingesta. No se tocó n8n." >&2; exit 2
   fi
+}
+# --guardar-ejecuciones: solo con --recargar, fecha-hora ISO con zona, futura y a no más de 7 días. Antes de cualquier llamada a n8n.
+if [[ -n "$GUARDAR_HASTA" ]]; then
+  if [[ "$MODO" != recargar ]]; then echo "✗ --guardar-ejecuciones solo acompaña a --recargar. No se tocó n8n." >&2; exit 2; fi
+  if ! [[ "$GUARDAR_HASTA" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2})?(Z|[+-][0-9]{2}:[0-9]{2})$ ]]; then
+    echo "✗ --guardar-ejecuciones necesita una fecha-hora ISO CON zona (p. ej. 2026-12-17T12:00-04:00). No se tocó n8n." >&2; exit 2
+  fi
+  _ahora="$(date +%s)"
+  if ! _hasta_s="$(date -d "$GUARDAR_HASTA" +%s 2>/dev/null)" || [[ ! "$_hasta_s" =~ ^[0-9]+$ ]]; then
+    echo "✗ --guardar-ejecuciones: la fecha-hora no es válida. No se tocó n8n." >&2; exit 2
+  fi
+  if (( _hasta_s <= _ahora )); then echo "✗ --guardar-ejecuciones: la fecha-hora ya pasó (tiene que estar en el futuro). No se tocó n8n." >&2; exit 2; fi
+  if (( _hasta_s - _ahora > 7 * 86400 )); then echo "✗ --guardar-ejecuciones: no puede pasar de 7 días desde ahora. No se tocó n8n." >&2; exit 2; fi
+  export TIMBRE_GUARDAR_EJECUCIONES=1
+fi
+if (( CRED_DEL_VIVO )); then
+  if [[ "$MODO" != recargar ]]; then echo "✗ --credenciales-del-vivo solo acompaña a --recargar. No se tocó n8n." >&2; exit 2; fi
+  if (( CRED_DADAS > 0 )); then echo "✗ --credenciales-del-vivo no se combina con --cred-ingesta, --cred-envio ni --cred-rele: o los nombres salen del flujo vivo o los da usted. No se tocó n8n." >&2; exit 2; fi
+  if (( SINSUFIJO )); then echo "✗ --tabla-demo-a no se combina con las credenciales existentes: la atadura al alias exige la fila del teléfono de ESE alias. No se tocó n8n." >&2; exit 2; fi
+fi
+# Credenciales existentes por nombre real: las tres o ninguna, nombres válidos y distintos.
+if (( CRED_DADAS > 0 )); then
+  if (( CRED_DADAS != 3 )) || [[ -z "$CRED_INGESTA" || -z "$CRED_ENVIO" || -z "$CRED_RELE" ]]; then
+    echo "✗ Las credenciales existentes se indican las TRES (--cred-ingesta, --cred-envio y --cred-rele), una vez cada una y con nombre: falta un rol, está repetido o vacío. No se tocó n8n." >&2; exit 2
+  fi
+  if [[ "$MODO" == crear-cred || "$MODO" == quitar-cred ]]; then
+    echo "✗ --cred-ingesta, --cred-envio y --cred-rele usan credenciales EXISTENTES: no se combinan con --crear-credenciales ni --quitar-credenciales. No se tocó n8n." >&2; exit 2
+  fi
+  validar_mapa
   if (( SINSUFIJO )); then
     echo "✗ --tabla-demo-a no se combina con las credenciales existentes: la atadura al alias exige la fila del teléfono de ESE alias. No se tocó n8n." >&2; exit 2
   fi
@@ -212,13 +285,13 @@ if (( CRED_DADAS > 0 )); then
 fi
 # Un alias que no es de ensayo (cliente real) carga y activa SOLO con el mapa de credenciales existentes: sin él se
 # buscarían las de ensayo por el alias, que no están atadas a su número, y la atadura (vincular_al_alias) no correría.
-if (( CRED_DADAS == 0 )) && [[ "$MODO" == cargar || "$MODO" == activar ]]; then
+if (( CRED_DADAS == 0 && ! CRED_DEL_VIVO )) && [[ "$MODO" == cargar || "$MODO" == activar || "$MODO" == recargar ]]; then
   case " $ALIAS_ENSAYO " in
     *" $ALIAS "*) ;;
     *) echo "✗ El alias «${ALIAS}» no es un alias de ensayo (${ALIAS_ENSAYO}): un cliente real se carga y se activa con --cred-ingesta, --cred-envio y --cred-rele (credenciales existentes, atadas a su número). No se tocó n8n." >&2; exit 2 ;;
   esac
 fi
-if (( RELE_INERTE )) && [[ "$MODO" != cargar ]]; then echo "✗ --rele-inerte solo se usa al cargar el flujo (modo por omisión)" >&2; exit 2; fi
+if (( RELE_INERTE )) && [[ "$MODO" != cargar && "$MODO" != recargar ]]; then echo "✗ --rele-inerte solo se usa al cargar o recargar el flujo" >&2; exit 2; fi
 if (( RELE_INERTE && ! CANAL_GRAPH )); then
   echo "✗ --rele-inerte exige --canal-graph: afirme que rutasWhatsApp/{numero}.canalSalida del alias NO es «rele» (el script no puede leerla). No se escribió nada." >&2; exit 2
 fi
@@ -315,6 +388,7 @@ def nombres_de_ensayo(alias):
         "ingesta": "NovuChat ingesta (%s)" % alias,
         "rele": "AAB1 envío · %s" % alias,
         "graph": "WhatsApp %s (envío)" % alias,
+        "releInerte": "Relé inerte (%s)" % alias,
         "flujo": "%s (%s)" % (NOMBRE_BASE, alias),
     }
 
@@ -465,6 +539,12 @@ def ajustar_envio(nodo, tipo):
 
 URL_GRAPH = "=https://graph.facebook.com/"
 URL_RELE = "={{ $('Config base').first().json.releBaseUrl }}"
+# Nodos que hablan con Graph (mensaje de texto, subida del adjunto y envío del adjunto): mismo rol, misma credencial.
+NODOS_GRAPH = ("Enviar por Graph", "Subir a Meta", "Enviar adjunto por Graph")
+# La URL EXACTA de cada uno (revisión de `seguridad` de B3): con el prefijo solo, el token de negocio podía ir a otro
+# extremo de Graph (`/settings`, `/phone_numbers`). Solo `/messages` y `/media` del número de `Config base`.
+_BASE_GRAPH = "=https://graph.facebook.com/{{ $('Config base').first().json.waGraphVersion }}/{{ $('Config base').first().json.phoneNumberId }}"
+URL_EXACTA_GRAPH = {"Enviar por Graph": _BASE_GRAPH + "/messages", "Subir a Meta": _BASE_GRAPH + "/media", "Enviar adjunto por Graph": _BASE_GRAPH + "/messages"}
 
 
 def sin_tildes(s):
@@ -481,14 +561,14 @@ def revisar_cruce_rele_envio(wfs, indice, n, propio):
     if "graph" in nom or "bearer" in nom:
         errores.append("la credencial del rol relé tiene nombre de Graph o de Bearer: no se usa como relé")
     for rol, tipos, nodo_ajeno, msg in (
-            ("rele", ("httpHeaderAuth",), "Enviar por Graph", "la credencial del rol relé la cita un nodo «Enviar por Graph»"),
-            ("graph", TIPOS_ENVIO, "Enviar por el relé", "la credencial del rol envío la cita un nodo «Enviar por el relé»")):
+            ("rele", ("httpHeaderAuth",), NODOS_GRAPH, "la credencial del rol relé la cita un nodo de Graph («Enviar por Graph», «Subir a Meta» o «Enviar adjunto por Graph»)"),
+            ("graph", TIPOS_ENVIO, ("Enviar por el relé",), "la credencial del rol envío la cita un nodo «Enviar por el relé»")):
         ids = {c.get("id") for t in tipos for c in indice.get((t, n[rol]), [])}
         for w in wfs:
             if w.get("name") == propio:
                 continue
             for nodo in w.get("nodes") or []:
-                if nodo.get("name") != nodo_ajeno:
+                if nodo.get("name") not in nodo_ajeno:
                     continue
                 for ctipo, ref in (nodo.get("credentials") or {}).items():
                     if isinstance(ref, dict) and ((ref.get("id") and ref.get("id") in ids) or (ctipo in tipos and ref.get("name") == n[rol])):
@@ -505,7 +585,10 @@ def revisar_roles(nodos, alias):
         "Reclamar": ("httpHeaderAuth", n["ingesta"]),
         "Confirmar": ("httpHeaderAuth", n["ingesta"]),
         "Enviar por el relé": ("httpHeaderAuth", n["rele"]),
+        "Leer adjunto": ("httpHeaderAuth", n["ingesta"]),
         "Enviar por Graph": (None, n["graph"]),  # whatsAppApi o httpHeaderAuth (TIPOS_ENVIO)
+        "Subir a Meta": (None, n["graph"]),
+        "Enviar adjunto por Graph": (None, n["graph"]),
     }
     por_nombre = {x.get("name"): x for x in nodos}
     if len({n["ingesta"], n["rele"], n["graph"]}) != 3:
@@ -526,7 +609,11 @@ def revisar_roles(nodos, alias):
                 continue
         if set(c) != {tipo} or (c[tipo] or {}).get("name") != cred:
             errores.append("%s debe llevar exactamente la credencial %s «%s»" % (nom, tipo, cred))
-    for nom, previo in (("Enviar por Graph", URL_GRAPH), ("Enviar por el relé", URL_RELE)):
+    for nom in NODOS_GRAPH:
+        x = por_nombre.get(nom)
+        if x is not None and str((x.get("parameters") or {}).get("url", "")) != URL_EXACTA_GRAPH[nom]:
+            errores.append("%s tiene una URL que no es la de la plantilla: el Bearer podría ir a otro host o a otro extremo de Graph" % nom)
+    for nom, previo in (("Enviar por el relé", URL_RELE),):
         x = por_nombre.get(nom)
         if x is not None and not str((x.get("parameters") or {}).get("url", "")).startswith(previo):
             errores.append("%s tiene una URL que no es la de la plantilla: el Bearer podría ir a otro host" % nom)
@@ -545,7 +632,7 @@ def revisar_roles(nodos, alias):
         p = json.dumps(nodo.get("parameters") or {})
         if "httprequest" in tipo and re.search(r"subscriptions|subscribed_apps|/register|message_templates", p, re.I):
             errores.append("%s llama a subscriptions/subscribed_apps/register/message_templates: eso es de otra sesión" % nodo.get("name"))
-        manda = nodo.get("name") in ("Enviar por el relé", "Enviar por Graph") or "graph.facebook.com" in p or "releBaseUrl" in p
+        manda = nodo.get("name") in ("Enviar por el relé",) + NODOS_GRAPH or "graph.facebook.com" in p or "releBaseUrl" in p
         for tp, ref in (nodo.get("credentials") or {}).items():
             nom = (ref or {}).get("name", "")
             if RE_AJENO.search(normalizar(nom)):
@@ -698,12 +785,15 @@ class Indeterminado(Exception):
 MSG_INDETERMINADO = "una credencial la cita un flujo cuyo número no se puede leer"
 
 
-def vincular_al_alias(wfs, indice, n, phone):
+def vincular_al_alias(wfs, indice, n, phone, propio_vivo=False):
     """Ata las credenciales de ingesta y de envío al número del alias, sin otra llamada a n8n.
     Cada una tiene que estar citada (por id, o por nombre Y tipo) por al menos un flujo ACTIVO, distinto del propio
     del alias, cuyo número (el que dicen sus nodos Set) sea el de la tabla local; y ningún flujo (activo o no) que
     la cite puede tener un número distinto del alias, aunque también tenga el del alias. Un flujo (activo o no) que
     la cita y en el que no se encuentra NINGÚN número es INDETERMINADO (Indeterminado): no se adivina de quién es.
+    `propio_vivo` (SOLO al recargar): el flujo vivo del propio alias cuenta como un citante MÁS si ya cita esa credencial, está
+    activo y su único número es el del alias. Al recargar no se estrena ninguna credencial: se repite la que ese flujo ya usa
+    (una credencial distinta de la viva no la cita ningún flujo, así que la atadura sigue exigiendo otro flujo que la corrobore).
     Devuelve [(rol, vinculada)] sin nombres ni valores."""
     resultado = []
     for rol, tipo, etiqueta in (("ingesta", "httpHeaderAuth", "ingesta"), ("graph", tipo_envio(indice, n), "envío")):
@@ -711,10 +801,14 @@ def vincular_al_alias(wfs, indice, n, phone):
         ids = {c.get("id") for c in indice.get((tipo, nom), [])}
         propios, ajenos = 0, 0
         for w in wfs:
-            if w.get("name") == n["flujo"]:
+            if w.get("name") == n["flujo"] and not propio_vivo:
                 continue
             nodos = w.get("nodes") or []
-            cita = any(isinstance(ref, dict) and ((ref.get("id") and ref.get("id") in ids) or (ctipo == tipo and ref.get("name") == nom))
+            propio = w.get("name") == n["flujo"]
+            # El flujo propio cita SOLO por id: el `name` guardado en un nodo queda viejo si la credencial se renombra, y no debe
+            # servir para corroborar otra credencial que hoy lleva ese nombre (se estrenaría una credencial).
+            cita = any(isinstance(ref, dict) and ((ref.get("id") and ref.get("id") in ids)
+                                                   or (not propio and ctipo == tipo and ref.get("name") == nom))
                        for nodo in nodos for ctipo, ref in (nodo.get("credentials") or {}).items())
             if not cita:
                 continue
@@ -729,10 +823,10 @@ def vincular_al_alias(wfs, indice, n, phone):
     return resultado
 
 
-def exigir_atadura(wfs, indice, n, phone):
+def exigir_atadura(wfs, indice, n, phone, propio_vivo=False):
     """vincular_al_alias que ABORTA (sin escribir) si algún rol da «no» o si un flujo es indeterminado."""
     try:
-        vinculos = vincular_al_alias(wfs, indice, n, phone)
+        vinculos = vincular_al_alias(wfs, indice, n, phone, propio_vivo)
     except Indeterminado as e:
         salir(4, "    " + str(e) + ": no se escribe nada")
     if any(not ok for _, ok in vinculos):
@@ -752,9 +846,43 @@ def cmd_atar(wfs_f, creds_f, tabla_f, alias):
         print("    credencial de %s vinculada al alias: %s" % (r, "sí" if ok else "no"))
 
 
-def cmd_plan(flujo_f, wfs_f, creds_f, tabla_f, path_f, alias, timbre_id, cuerpo_out, plan_out):
+MARCADOR_EW = "REEMPLAZAR_ID_ERROR_WORKFLOW"
+
+
+def resolver_alerta(flujo, wfs_f):
+    """settings.errorWorkflow: el id del flujo de alertas, resuelto POR NOMBRE con la misma pieza que usan publicar-flujo.sh
+    y preparar-import.sh (scripts/lib/resolver-error-workflow.py), contra la lista de flujos que ya se descargó entera.
+    Si el flujo de alertas no existe, está repetido o el marcador aparece fuera de settings, aborta sin escribir en n8n.
+    El id resuelto no se imprime: solo vive en el cuerpo que se envía."""
+    import subprocess, tempfile
+    with tempfile.TemporaryDirectory(dir=os.path.dirname(os.path.abspath(wfs_f))) as t:
+        entrada, salida = os.path.join(t, "entrada.json"), os.path.join(t, "salida.json")
+        with open(entrada, "w", encoding="utf-8") as f:
+            json.dump(flujo, f, ensure_ascii=False)
+        h = subprocess.run([sys.executable or "python3", "-I", os.path.join("scripts", "lib", "resolver-error-workflow.py"), entrada, wfs_f, salida],
+                           capture_output=True, text=True)
+        if h.returncode != 0:
+            salir(4, (h.stderr or h.stdout).strip())
+        print(h.stdout.rstrip())  # «+ resuelto por nombre» o «= coincide»: nunca el id
+        return cargar(salida)
+
+
+def cmd_plan(flujo_f, wfs_f, creds_f, tabla_f, path_f, alias, timbre_id, cuerpo_out, plan_out, modo="cargar"):
     n = nombres(alias)
     flujo = cargar(flujo_f)
+    # Se resuelve (marcador) o se comprueba (id concreto) y se aborta antes de escribir si no es el de la alerta; el marcador
+    # fuera de settings también pasa por el helper, que lo rechaza. El segundo plan (tras escribir la credencial) reutiliza el id ya
+    # resuelto, guardado en el directorio de trabajo (modo 600, se borra al salir), en vez de resolver otra vez.
+    ajustes = flujo.get("settings") if isinstance(flujo.get("settings"), dict) else {}
+    ew = ajustes.get("errorWorkflow")
+    if MARCADOR_EW in json.dumps(flujo, ensure_ascii=False) or (isinstance(ew, str) and ew):
+        cache = os.path.join(os.path.dirname(os.path.abspath(wfs_f)), "alerta-resuelta")
+        if ew == MARCADOR_EW and os.path.exists(cache) and MARCADOR_EW not in json.dumps({k: v for k, v in flujo.items() if k != "settings"}):
+            flujo["settings"]["errorWorkflow"] = open(cache, encoding="utf-8").read().strip()
+        else:
+            flujo = resolver_alerta(flujo, wfs_f)
+            if ew == MARCADOR_EW:
+                escribir_600(cache, flujo["settings"]["errorWorkflow"])
     t = cargar(tabla_f)
     path = open(path_f, encoding="utf-8").read()
     reemplazos = {"REEMPLAZAR_ALIAS": alias, "REEMPLAZAR_RUTA_TIMBRE": path,
@@ -785,7 +913,7 @@ def cmd_plan(flujo_f, wfs_f, creds_f, tabla_f, path_f, alias, timbre_id, cuerpo_
     # que existe con ese nombre. Solo con credenciales EXISTENTES (mapa): en ensayo la crea este script, whatsAppApi.
     if credenciales_existentes():
         for nodo in flujo["nodes"]:
-            if nodo.get("name") == "Enviar por Graph":
+            if nodo.get("name") in NODOS_GRAPH:
                 ajustar_envio(nodo, tipo_envio(indice, n))
     errores = []
     for nodo in flujo["nodes"]:
@@ -816,7 +944,7 @@ def cmd_plan(flujo_f, wfs_f, creds_f, tabla_f, path_f, alias, timbre_id, cuerpo_
         cruce = revisar_cruce_rele_envio(wfs, indice, n, n["flujo"])
         if cruce:
             salir(4, "\n".join("    " + e for e in cruce) + "\n    no se escribe nada")
-    vinculos = exigir_atadura(wfs, indice, n, t["phone"]) if credenciales_existentes() else []
+    vinculos = exigir_atadura(wfs, indice, n, t["phone"], propio_vivo=(modo == "recargar")) if credenciales_existentes() else []
     w, c = buscar(wfs, creds, alias)
     if len(w) > 1 or len(c) > 1:
         salir(4, "hay duplicados del flujo o de la credencial del timbre: no se elige uno")
@@ -826,13 +954,19 @@ def cmd_plan(flujo_f, wfs_f, creds_f, tabla_f, path_f, alias, timbre_id, cuerpo_
     for nodo in flujo["nodes"]:
         if nodo.get("name") == "Timbre":
             nodo["webhookId"] = webhook_id(alias)  # estable por alias: no depende de guardar desde el editor
+    ajustes_out = dict(flujo.get("settings") or {})
+    if modo == "recargar" and os.environ.get("TIMBRE_GUARDAR_EJECUCIONES") == "1":
+        # --guardar-ejecuciones: solo estas dos claves; el resto de settings no cambia. Sin la opción vale lo que trae el JSON ('none').
+        ajustes_out["saveDataSuccessExecution"] = "all"
+        ajustes_out["saveDataErrorExecution"] = "all"
     cuerpo = {"name": n["flujo"], "nodes": flujo["nodes"], "connections": flujo["connections"],
-              "settings": flujo.get("settings", {})}
+              "settings": ajustes_out}
     escribir_600(cuerpo_out, json.dumps(cuerpo, ensure_ascii=False))
     escribir_600(plan_out, json.dumps({
         "wfId": w[0]["id"] if w else "", "wfActivo": bool(w[0].get("active")) if w else False,
         "timbreId": c[0]["id"] if c else ""}))
-    print("flujo «%s»: %s · credencial del timbre: %s" % (n["flujo"], "se actualiza" if w else "se crea", "se actualiza" if c else "se crea"))
+    print("flujo «%s»: %s · credencial del timbre: %s" % (n["flujo"], "se actualiza" if w else "se crea",
+          "se conserva (no se toca)" if modo == "recargar" else ("se actualiza" if c else "se crea")))
     for nodo in flujo["nodes"]:
         for tipo, ref in (nodo.get("credentials") or {}).items():
             print("    %s <- «%s» (por nombre y tipo %s)" % (nodo["name"], ref["name"], tipo))
@@ -896,6 +1030,149 @@ def cmd_verificar(wf_f, path_f, alias, activo_esperado, creds_f="-"):
     print("coincide con lo esperado (%d nodos)" % len(wf.get("nodes", [])))
 
 
+def cmd_vivo_timbre(vivo_f, creds_f, wfs_f, alias, timbre_id, path_out):
+    """--recargar: la ruta del Timbre se COPIA del flujo vivo, nunca se elige. Cerrojos (cada uno aborta con 4 sin escribir;
+    la falta o repetición de la credencial del timbre y los duplicados por nombre los dispara antes el `buscar` genérico, «estado
+    ambiguo»; aquí solo se confirma que la credencial viva sea la del timbre de este alias):
+    el flujo vivo es exactamente «Salida de persona (<alias>)» y su id es el de la lista; hay UN nodo
+    Timbre de tipo webhook; su path tiene la forma de una capacidad y no es un marcador; exige headerAuth; su credencial es
+    exactamente la del timbre de ESTE alias; su webhookId es el estable del alias; y ningún otro flujo usa ese path ni cita la
+    credencial del timbre. El path va solo al archivo de salida (modo 600): no se imprime."""
+    vivo, wfs, creds = cargar(vivo_f), cargar(wfs_f)["data"], cargar(creds_f)["data"]
+    n = nombres(alias)
+    if not isinstance(vivo, dict) or vivo.get("name") != n["flujo"]:
+        salir(4, "el flujo vivo no es «%s» (el nombre no es exacto): no se recarga" % n["flujo"])
+    mismos = [w for w in wfs if w.get("name") == n["flujo"]]
+    if len(mismos) != 1 or mismos[0].get("id") != vivo.get("id"):
+        salir(4, "el flujo vivo no es el único con el nombre «%s» en la lista de n8n (id o duplicados): no se recarga" % n["flujo"])
+    if not [c for c in creds if c.get("id") == timbre_id and c.get("name") == n["timbre"] and c.get("type") == "httpHeaderAuth"]:
+        salir(4, "la credencial del timbre de este alias no está en la lista viva de n8n")
+    timbres = [x for x in (vivo.get("nodes") or []) if x.get("name") == "Timbre"]
+    if len(timbres) != 1 or timbres[0].get("type") != "n8n-nodes-base.webhook":
+        salir(4, "el flujo vivo no tiene exactamente un nodo «Timbre» de tipo webhook: no se recarga")
+    t = timbres[0]
+    ps = t.get("parameters") or {}
+    path = ps.get("path")
+    if not (isinstance(path, str) and RE_CAP.match(path)) or "REEMPLAZAR" in path:
+        salir(4, "el path del Timbre vivo no tiene la forma de una capacidad (o es un marcador sin reponer): no se recarga")
+    if ps.get("authentication") != "headerAuth":
+        salir(4, "el Timbre vivo no exige authentication=headerAuth: quedaría abierto; no se recarga")
+    if t.get("credentials") != {"httpHeaderAuth": {"id": timbre_id, "name": n["timbre"]}}:
+        salir(4, "el Timbre vivo no lleva exactamente la credencial del timbre de este alias: no se recarga")
+    if t.get("webhookId") != webhook_id(alias):
+        salir(4, "el webhookId del Timbre vivo no es el estable del alias: no se recarga")
+    for w in wfs:
+        if w.get("id") == vivo.get("id"):
+            continue
+        for nodo in w.get("nodes") or []:
+            if isinstance(nodo.get("parameters"), dict) and nodo["parameters"].get("path") == path:
+                salir(4, "otro flujo usa la misma ruta del timbre: no se recarga")
+            for ctipo, ref in (nodo.get("credentials") or {}).items():
+                if isinstance(ref, dict) and (ref.get("id") == timbre_id or (ctipo == "httpHeaderAuth" and ref.get("name") == n["timbre"])):
+                    salir(4, "otro flujo cita la credencial del timbre de este alias: no se recarga")
+    escribir_600(path_out, path)
+    print("flujo vivo del alias: es el de este alias, su Timbre cumple los cerrojos y su ruta se CONSERVA (no se imprime)")
+
+
+def cmd_del_vivo(vivo_f, creds_f, rele_inerte, mapa_out):
+    """--recargar --credenciales-del-vivo: el NOMBRE y el TIPO de la credencial que usa cada rol en el flujo VIVO (ya validado como
+    propio por vivo_timbre): ingesta (Reclamar, Leer adjunto, Confirmar), envío (Enviar por Graph, Subir a Meta, Enviar adjunto
+    por Graph) y relé (Enviar por el relé). El nombre sale de la lista viva de credenciales POR ID (el `name` guardado en el nodo
+    puede estar viejo). Aborta sin escribir si un rol no tiene credencial, si dos nodos del rol citan credenciales distintas o si
+    la credencial no existe una sola vez con ese tipo. Con el relé del vivo inerte exige --rele-inerte --canal-graph. Imprime
+    los nombres (no son secretos); nunca ids, rutas ni claves. Los nombres van a `mapa_out` (JSON, modo 600) para el shell."""
+    vivo, creds = cargar(vivo_f), cargar(creds_f)["data"]
+    por_nodo = {}
+    for x in vivo.get("nodes") or []:
+        por_nodo.setdefault(x.get("name"), []).append(x)
+    roles = (("ingesta", "ingesta", ("Reclamar", "Leer adjunto", "Confirmar"), ("httpHeaderAuth",)),
+             ("graph", "envío", NODOS_GRAPH, TIPOS_ENVIO),
+             ("rele", "relé", ("Enviar por el relé",), ("httpHeaderAuth",)))
+    mapa, errores = {}, []
+    for clave, etiqueta, nombres_nodo, tipos in roles:
+        citadas, hubo = set(), False
+        for nom in nombres_nodo:
+            for nodo in por_nodo.get(nom, []):
+                hubo = True
+                c = nodo.get("credentials") or {}
+                if len(c) != 1:
+                    errores.append("el nodo «%s» (rol %s) no cita exactamente una credencial" % (nom, etiqueta))
+                    continue
+                tipo, ref = next(iter(c.items()))
+                if tipo not in tipos or not isinstance(ref, dict) or not (ref.get("id") or ref.get("name")):
+                    errores.append("el nodo «%s» (rol %s) cita una credencial de tipo o forma que ese rol no admite" % (nom, etiqueta))
+                    continue
+                if ref.get("id"):
+                    hay = [x for x in creds if x.get("id") == ref["id"] and x.get("type") == tipo]
+                else:
+                    hay = [x for x in creds if x.get("name") == ref.get("name") and x.get("type") == tipo]
+                if len(hay) != 1:
+                    errores.append("el nodo «%s» (rol %s) cita una credencial que no existe una sola vez en la lista viva de n8n" % (nom, etiqueta))
+                    continue
+                citadas.add((hay[0]["id"], hay[0]["name"], tipo))
+        if not hubo:
+            errores.append("el flujo vivo no tiene ningún nodo del rol %s (%s): no hay credencial que tomar" % (etiqueta, ", ".join(nombres_nodo)))
+        elif len(citadas) > 1:
+            errores.append("el rol %s cita credenciales DISTINTAS en sus nodos (%s): no se elige una" % (etiqueta, ", ".join(nombres_nodo)))
+        elif len(citadas) == 1:
+            mapa[clave] = next(iter(citadas))
+    if errores:
+        salir(4, "\n".join("    " + e for e in errores) + "\n    no se escribe nada")
+    if _rele_de(vivo) == RELE_INERTE and rele_inerte != "1":
+        salir(4, "    el relé del flujo vivo es el INERTE (http://relay-inerte.invalid): repita con --rele-inerte --canal-graph\n    no se escribe nada")
+    escribir_600(mapa_out, json.dumps({k: v[1] for k, v in mapa.items()}, ensure_ascii=False))
+    print("credenciales tomadas del flujo vivo (solo nombres; ni ids, ni rutas ni claves):")
+    for clave, etiqueta in (("ingesta", "ingesta"), ("graph", "envío"), ("rele", "relé")):
+        print("    %s: «%s» (%s)" % (etiqueta, mapa[clave][1], mapa[clave][2]))
+
+
+def cmd_igual(cuerpo_f, vivo_f):
+    """Imprime «igual» o «distinto»: nodo por nodo y por nombre (type, typeVersion, parameters, credentials, webhookId), más
+    connections y SOLO las claves de settings que trae el cuerpo (n8n añade las suyas). Posiciones e ids de nodo no cuentan."""
+    c, v = cargar(cuerpo_f), cargar(vivo_f)
+    campos = ("type", "typeVersion", "parameters", "credentials", "webhookId")
+    nc = {x.get("name"): x for x in c.get("nodes") or []}
+    nv = {x.get("name"): x for x in v.get("nodes") or []}
+    ig = set(nc) == set(nv) and len(nc) == len(c.get("nodes") or []) and len(nv) == len(v.get("nodes") or [])
+    if ig:
+        ig = all(all(nc[k].get(f) == nv[k].get(f) for f in campos) for k in nc)
+    if ig:
+        ig = (c.get("connections") or {}) == (v.get("connections") or {})
+    if ig:
+        sc, sv = c.get("settings") or {}, v.get("settings") or {}
+        ig = all(k in sv and sv[k] == val for k, val in sc.items())
+        # En el otro sentido: una clave que el vivo trae y el cuerpo ya NO (p. ej. errorWorkflow, saveDataErrorExecution o
+        # saveExecutionProgress quitadas del JSON) es una diferencia y hay que escribirla. Solo se ignoran estos valores POR
+        # DEFECTO de n8n (clave y valor exactos); NO verificado contra n8n real cuáles añade al guardar: lista mínima a ajustar.
+        ig = ig and all(k in sc or (k, val) in DEFECTOS_N8N for k, val in sv.items())
+    print("igual" if ig else "distinto")
+
+
+DEFECTOS_N8N = {("availableInMCP", False), ("binaryMode", "separate")}
+
+
+def _rele_de(flujo):
+    """El valor de `releBaseUrl` del nodo Set «Config base» (assignments o values.string), o None si no hay exactamente uno."""
+    hallados = []
+    for nodo in flujo.get("nodes") or []:
+        if nodo.get("name") != "Config base":
+            continue
+        ps = nodo.get("parameters") or {}
+        a = ps.get("assignments")
+        lista = (a.get("assignments") if isinstance(a, dict) else None) or []
+        v = ps.get("values")
+        lista = list(lista) + ((v.get("string") if isinstance(v, dict) else None) or [])
+        hallados += [i.get("value") for i in lista if isinstance(i, dict) and i.get("name") == "releBaseUrl"]
+    return hallados[0] if len(hallados) == 1 and isinstance(hallados[0], str) else None
+
+
+def cmd_rele_igual(cuerpo_f, vivo_f):
+    """--recargar: la URL del relé que se va a escribir tiene que ser la del flujo vivo (nunca cambia el relé de pasada).
+    Imprime «igual» o «distinto» (también si falta en alguno: falla cerrado); no imprime ninguna URL."""
+    a, b = _rele_de(cargar(cuerpo_f)), _rele_de(cargar(vivo_f))
+    print("igual" if a is not None and a == b else "distinto")
+
+
 # --- Las tres credenciales previas (--crear-credenciales / --quitar-credenciales) -------------
 VALOR_RELE_INERTE = "Bearer INERTE-NO-ENVIAR"
 CRED_TIPOS = (("ingesta", "httpHeaderAuth"), ("rele", "httpHeaderAuth"), ("graph", "whatsAppApi"))
@@ -939,7 +1216,7 @@ def leer_registro(ruta, alias):
 
 def cmd_cred_registrar(ruta, alias, clave, ident):
     """Anota que este script creó la credencial `clave` del alias con ese id (el registro vive en $XDG_RUNTIME_DIR)."""
-    if clave not in dict(CRED_TIPOS) or not id_valido(ident):
+    if (clave not in dict(CRED_TIPOS) and clave != "releInerte") or not id_valido(ident):
         salir(4, "registro con clave o id inválidos")
     c = leer_registro(ruta, alias)
     c[clave] = ident
@@ -1021,6 +1298,8 @@ def cmd_cred_cuerpo(clave, archivo_env, alias):
         cuerpo = {"name": n["ingesta"], "type": "httpHeaderAuth", "data": {"name": "Authorization", "value": "Bearer " + v}}
     elif clave == "rele":
         cuerpo = {"name": n["rele"], "type": "httpHeaderAuth", "data": {"name": "Authorization", "value": VALOR_RELE_INERTE}}
+    elif clave == "releInerte":
+        cuerpo = {"name": n["releInerte"], "type": "httpHeaderAuth", "data": {"name": "Authorization", "value": VALOR_RELE_INERTE}}
     elif clave == "graph":
         tok, waba = valor_de_env(archivo_env, "WA_TOKEN"), valor_de_env(archivo_env, "WABA_ID")
         if not (RE_WA_TOKEN.match(tok) and RE_WABA.match(waba)):
@@ -1029,6 +1308,24 @@ def cmd_cred_cuerpo(clave, archivo_env, alias):
     else:
         sys.exit(1)
     sys.stdout.write(json.dumps(cuerpo))
+
+
+def cmd_rele_inerte_estado(creds_f, alias, plan_out, registro):
+    """Solo la credencial «Relé inerte (alias)»: cuántas hay con ese nombre Y tipo. Duplicados u otro tipo con el mismo nombre -> aborta."""
+    creds = cargar(creds_f)["data"]
+    nom = nombres_de_ensayo(alias)["releInerte"]
+    mismas = [c for c in creds if c.get("name") == nom and c.get("type") == "httpHeaderAuth"]
+    otras = [c for c in creds if c.get("name") == nom and c.get("type") != "httpHeaderAuth"]
+    if len(mismas) > 1:
+        salir(4, "hay %d credenciales httpHeaderAuth llamadas «%s» (tiene que haber a lo sumo una)" % (len(mismas), nom))
+    if otras:
+        salir(4, "«%s» ya existe pero de OTRO tipo (se esperaba httpHeaderAuth): no se pisa" % nom)
+    if mismas and not id_valido(mismas[0].get("id")):
+        salir(4, "n8n devolvió un id con forma inesperada para «%s»" % nom)
+    ident = mismas[0]["id"] if mismas else ""
+    escribir_600(plan_out, json.dumps({"releInerte": ident}))
+    propia = ident != "" and leer_registro(registro, alias).get("releInerte") == ident
+    print("  «%s»: %s" % (nom, ("existe (la creó este script)" if propia else "existe (no consta que la creara este script)") if mismas else "no existe"))
 
 
 def cmd_cred_verificar(creds_f, alias, esperado):
@@ -1050,8 +1347,9 @@ PY
 py() { python3 -I "$WORK/lib.py" "$@"; }
 # Lista negra de nombres de credencial (CLAUDE.md, prohibiciones 5 y 7), con la MISMA normalización y la MISMA lista que usa el cerrojo
 # de roles de Python (normalizar() de lib.py). FALLA CERRADO: 0 = limpio, 3 = ajeno; cualquier otro código (un fallo de Python) aborta.
-if (( CRED_DADAS > 0 )); then
-  for _nom in "$CRED_INGESTA" "$CRED_ENVIO" "$CRED_RELE"; do
+revisar_ajenos() { # <nombres...>: lista negra, falla cerrado
+  local _nom _cod
+  for _nom in "$@"; do
     _cod=0; py ajeno "$_nom" >/dev/null 2>&1 || _cod=$?
     case "$_cod" in
       0) ;;
@@ -1059,7 +1357,9 @@ if (( CRED_DADAS > 0 )); then
       *) echo "✗ Error al revisar los nombres de las credenciales (no se pudo comprobar la lista negra): se aborta. No se tocó n8n." >&2; exit 2 ;;
     esac
   done
-fi
+}
+if (( CRED_DADAS > 0 )); then revisar_ajenos "$CRED_INGESTA" "$CRED_ENVIO" "$CRED_RELE"; fi
+if [[ "$MODO" == crear-rele ]]; then revisar_ajenos "Relé inerte (${ALIAS})"; fi
 
 # --- n8n por la API: la clave va por stdin (-H @-), nunca por argumentos ---------------
 CODIGO=000
@@ -1115,6 +1415,35 @@ py buscar "$WORK/flujos.json" "$WORK/credenciales.json" "$ALIAS" "$WORK/plan.jso
 WF_ID="$(py campo "$WORK/plan.json" wfId)"; WF_ACTIVO="$(py campo "$WORK/plan.json" wfActivo)"; TIMBRE_ID="$(py campo "$WORK/plan.json" timbreId)"
 if py respaldar "$WORK/flujos.json" "$WORK/credenciales.json" "$ALIAS" "$WORK/respaldo-vivo.json"; then :; else falla "no pude armar el respaldo"; exit 3; fi
 (( ! APLICAR )) || CONSERVAR=1
+
+# ======================================================================== RELÉ INERTE DE UN CLIENTE REAL
+if [[ "$MODO" == crear-rele ]]; then
+  REGISTRO="/nonexistent/sin-registro"
+  if [[ "$BASE_TMP" == "${XDG_RUNTIME_DIR:-}" ]]; then REGISTRO="${XDG_RUNTIME_DIR}/novuchat-credenciales-creadas-${ALIAS}.json"; fi
+  echo "Relé inerte del alias"
+  if ! SAL="$(py rele_inerte_estado "$WORK/credenciales.json" "$ALIAS" "$WORK/rele-plan.json" "$REGISTRO")"; then
+    falla "el estado de la credencial impide seguir (nada escrito):"; echo "$SAL" >&2; exit 2
+  fi
+  echo "$SAL"
+  ID_REL="$(py campo "$WORK/rele-plan.json" releInerte)"
+  if [[ -n "$ID_REL" ]]; then echo; ok "la credencial del relé ya existe: nada que hacer (no se sobrescribe)"; exit 0; fi
+  hacer "crear «Relé inerte (${ALIAS})» (Header Auth con valor INERTE fijo; sin ningún secreto)"
+  if (( ! APLICAR )); then echo; echo "Diagnóstico: 1 paso pendiente; no se escribió nada. Con --aplicar --confirmo produccion se hace lo marcado «(haría)»."; exit 1; fi
+  echo "Escritura"
+  CUERPO="$(py cred_cuerpo releInerte "$ENV_FILE" "$ALIAS" </dev/null || true)"
+  [[ -n "$CUERPO" ]] || { falla "el cuerpo de la credencial salió vacío: no se envía nada"; exit 3; }
+  api POST "/credentials" <(printf '%s' "$CUERPO"); CUERPO=""
+  exigir '200|201' "no pude crear la credencial del relé inerte" || exit 3
+  NUEVO="$(py id "$WORK/rta.json")" || { falla "n8n creó la credencial pero no devolvió su id"; exit 3; }
+  py cred_registrar "$REGISTRO" "$ALIAS" releInerte "$NUEVO" || nota "no pude anotarla en el registro (la credencial YA se creó): consta solo en n8n"
+  ok "«Relé inerte (${ALIAS})» creada con valor INERTE"
+  leer_estado
+  SAL="$(py rele_inerte_estado "$WORK/credenciales.json" "$ALIAS" "$WORK/rele-plan.json" "$REGISTRO")" || { falla "al releer no quedó exactamente una: ${SAL}"; exit 3; }
+  [[ -n "$(py campo "$WORK/rele-plan.json" releInerte)" ]] || { falla "al releer, la credencial no aparece"; exit 3; }
+  ok "relectura: existe una vez, con su tipo"
+  nota "el valor no se puede leer por la API; es el fijo Bearer INERTE-NO-ENVIAR. Úsela como --cred-rele junto con --rele-inerte --canal-graph"
+  exit 0
+fi
 
 # ======================================================================== CREDENCIALES PREVIAS
 if [[ "$MODO" == crear-cred || "$MODO" == quitar-cred ]]; then
@@ -1322,6 +1651,98 @@ if [[ "$MODO" == quitar ]]; then
     || { falla "al releer, algo del alias SIGUE en n8n"; exit 3; }
   ok "relectura: no queda flujo ni credencial del timbre de ${ALIAS}"
   nota "respaldo previo (sin la ruta ni la clave del timbre; modo 600): ${WORK}/respaldo-vivo.json"
+  exit 0
+fi
+
+# ======================================================================== RECARGAR
+# Actualiza el flujo VIVO con la versión nueva del JSON, SIN entrega, SIN Secret Manager y SIN tocar credenciales (ni POST ni
+# PATCH a /credentials). NUNCA elige una ruta: copia el path del Timbre del flujo vivo y la relectura debe conservarlo.
+if [[ "$MODO" == recargar ]]; then
+  fallar_r() { falla "$1"; nota "respaldo previo (sin la ruta ni la clave del timbre; modo 600): ${WORK}/respaldo-vivo.json"; exit 3; }
+  echo "Flujo vivo"
+  [[ -n "$WF_ID" ]] || { falla "el flujo del alias no existe: no hay nada que recargar (se carga con la entrega, sin --recargar). No se escribió nada."; exit 2; }
+  [[ -n "$TIMBRE_ID" ]] || { falla "la credencial del timbre no existe o está repetida: no se recarga. No se escribió nada."; exit 2; }
+  api GET "/workflows/${WF_ID}"; exigir 200 "no pude leer el flujo vivo" || exit 3
+  cp "$WORK/rta.json" "$WORK/vivo.json"
+  if ! SAL="$(py vivo_timbre "$WORK/vivo.json" "$WORK/credenciales.json" "$WORK/flujos.json" "$ALIAS" "$TIMBRE_ID" "$WORK/path")"; then
+    falla "el flujo vivo no se puede recargar (no se escribió nada):"; echo "$SAL" >&2; exit 2
+  fi
+  echo "$SAL"
+  if (( CRED_DEL_VIVO )); then
+    echo "Credenciales del flujo vivo"
+    if ! SAL="$(py del_vivo "$WORK/vivo.json" "$WORK/credenciales.json" "$RELE_INERTE" "$WORK/mapa-vivo.json")"; then
+      falla "no se pueden tomar las credenciales del flujo vivo (no se escribió nada):"; echo "$SAL" >&2; exit 2
+    fi
+    echo "$SAL"
+    CRED_INGESTA="$(py campo "$WORK/mapa-vivo.json" ingesta)"; CRED_ENVIO="$(py campo "$WORK/mapa-vivo.json" graph)"; CRED_RELE="$(py campo "$WORK/mapa-vivo.json" rele)"
+    [[ -n "$CRED_INGESTA" && -n "$CRED_ENVIO" && -n "$CRED_RELE" ]] || { falla "no pude leer el mapa tomado del flujo vivo: no se escribió nada"; exit 2; }
+    validar_mapa
+    revisar_ajenos "$CRED_INGESTA" "$CRED_ENVIO" "$CRED_RELE"
+    export TIMBRE_CRED_INGESTA="$CRED_INGESTA" TIMBRE_CRED_ENVIO="$CRED_ENVIO" TIMBRE_CRED_RELE="$CRED_RELE"
+  fi
+  PUB="$(py publicada "$WORK/vivo.json")" || { falla "no puedo saber qué versión corre (n8n no mandó versionId/activeVersionId de un flujo activo): falla cerrado, no se escribió nada"; exit 2; }
+  if [[ "$WF_ACTIVO" == true && "$PUB" != si ]]; then
+    falla "el flujo vivo está ACTIVO y su borrador difiere de la versión publicada (versionId distinto de activeVersionId): hay cambios sin publicar que una recarga pisaría. Revíselos en n8n o use --activar. No se escribió nada."; exit 2
+  fi
+  echo "Tabla y plan"
+  LOCAL="${CONFIG_LOCAL_MD:-CONFIGURACION.local.md}"
+  if ! SAL="$(py tabla "$LOCAL" "$ALIAS" "$SINSUFIJO" "$WORK/tabla.json" "$RELE_INERTE")"; then falla "${SAL}"; exit 2; fi
+  ok "tabla: phoneNumberId (y relé) presentes y con forma válida (no se imprimen)"
+  if ! SAL="$(py plan "$FLUJO" "$WORK/flujos.json" "$WORK/credenciales.json" "$WORK/tabla.json" "$WORK/path" "$ALIAS" "$TIMBRE_ID" "$WORK/cuerpo-flujo.json" "$WORK/plan.json" recargar)"; then
+    falla "el plan se aborta (no se escribió nada):"; echo "$SAL" >&2; exit 2
+  fi
+  echo "$SAL"
+  if [[ -n "$GUARDAR_HASTA" ]]; then
+    nota "guardado de ejecuciones: con --aplicar queda ENCENDIDO ('all') hasta ${GUARDAR_HASTA}; el flujo guardará todas sus ejecuciones (exitosas y con error)"
+    nota "NO se apaga solo: pasada esa hora, corra --recargar con los mismos argumentos y SIN --guardar-ejecuciones (vuelve a 'none')"
+  fi
+  RELE_IGUAL="$(py rele_igual "$WORK/cuerpo-flujo.json" "$WORK/vivo.json")" || { falla "no pude comparar la URL del relé del flujo vivo con la que se escribiría"; exit 3; }
+  if [[ "$RELE_IGUAL" != igual ]]; then
+    falla "la URL del relé que se escribiría NO es la del flujo vivo (¿falta o sobra --rele-inerte --canal-graph, o cambió la fila del relé de la tabla?): --recargar no cambia el relé de pasada. No se escribió nada."; exit 2
+  fi
+  ok "la URL del relé coincide con la del flujo vivo (no se imprime)"
+  IGUAL="$(py igual "$WORK/cuerpo-flujo.json" "$WORK/vivo.json")" || { falla "no pude comparar el flujo vivo con la versión nueva"; exit 3; }
+  if [[ "$IGUAL" == igual ]]; then
+    ok "el flujo vivo ya es igual a la versión nueva: nada que hacer"
+    echo; echo "Diagnóstico: no falta nada."; exit 0
+  fi
+  hacer "actualizar el flujo vivo del alias con la versión nueva (PUT; la ruta del timbre se conserva; credenciales y claves no se tocan)"
+  [[ "$WF_ACTIVO" != true ]] || hacer "publicar la última versión (el flujo está activo y conserva ese estado)"
+  if (( ! APLICAR )); then
+    echo; echo "Diagnóstico: 1 paso pendiente; no se escribió nada. Con --aplicar --confirmo produccion se hace lo marcado «(haría)»."
+    exit 1
+  fi
+  # Carrera: si alguien guardó el flujo en n8n desde la primera lectura, la recarga lo pisaría sin saberlo.
+  VERSION_LEIDA="$(py campo "$WORK/vivo.json" versionId)"
+  api GET "/workflows/${WF_ID}"; exigir 200 "no pude releer el flujo vivo antes de escribir" || exit 3
+  if [[ "$(py campo "$WORK/rta.json" versionId)" != "$VERSION_LEIDA" ]]; then
+    falla "el flujo vivo cambió en n8n mientras se preparaba la recarga (versionId distinto): no se escribió nada; vuelva a correr --recargar"; exit 2
+  fi
+  echo "Escritura"
+  api PUT "/workflows/${WF_ID}" "$WORK/cuerpo-flujo.json"; exigir '200|201' "no pude actualizar el flujo" || fallar_r "falló la actualización del flujo"
+  ok "flujo actualizado"
+  echo "Comprobación (relectura)"
+  api GET "/workflows/${WF_ID}"; exigir 200 "no pude releer el flujo" || fallar_r "falló la relectura"
+  cp "$WORK/rta.json" "$WORK/vivo.json"
+  ESPERADO="false"; [[ "$WF_ACTIVO" != true ]] || ESPERADO="true-borrador"
+  leer_estado
+  if ! SAL="$(py verificar "$WORK/vivo.json" "$WORK/path" "$ALIAS" "$ESPERADO" "$WORK/credenciales.json")"; then fallar_r "el borrador guardado NO coincide y NO se publicó, pero el cambio YA se subió a n8n: un Publish manual desde el editor lo publicaría roto; no lo publique, corrija y vuelva a correr --recargar (o restaure el respaldo):
+${SAL}"; fi
+  if [[ "$ESPERADO" == true-borrador ]]; then
+    PUB="$(py publicada "$WORK/vivo.json")" || fallar_r "no puedo saber qué versión corre (n8n no mandó versionId/activeVersionId)"
+    if [[ "$PUB" == no ]]; then
+      nota "borrador verificado; la versión publicada va atrás: se publica la última"
+      api POST "/workflows/${WF_ID}/activate"; exigir '200|201' "no pude publicar la última versión" || fallar_r "falló la publicación"
+      api GET "/workflows/${WF_ID}"; exigir 200 "no pude releer el flujo" || fallar_r "falló la relectura"
+      cp "$WORK/rta.json" "$WORK/vivo.json"
+    fi
+    if ! SAL="$(py verificar "$WORK/vivo.json" "$WORK/path" "$ALIAS" true "$WORK/credenciales.json")"; then fallar_r "tras publicar, la relectura NO coincide:
+${SAL}"; fi
+  fi
+  ok "$SAL"
+  [[ "$(py igual "$WORK/cuerpo-flujo.json" "$WORK/vivo.json")" == igual ]] || fallar_r "al releer, el flujo vivo NO es igual a la versión enviada"
+  ok "relectura: el flujo vivo es igual a la versión nueva y conserva la ruta del timbre"
+  nota "respaldo previo (sin la ruta ni la clave del timbre; modo 600): ${WORK}/respaldo-vivo.json (bórrelo cuando termine)"
   exit 0
 fi
 

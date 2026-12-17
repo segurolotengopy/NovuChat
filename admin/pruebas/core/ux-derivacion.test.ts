@@ -2,14 +2,17 @@
  * INVARIANTE GLOBAL «respuesta resuelta ⇒ sin botón de derivación» (22/10/2026): infraestructura (PR D1 de core). Las tablas por flujo las escribe Cartera (D2 a D5).
  * Pruebas NEGADAS de la regla, del vigilante, de la cobertura estática y del registro de flujos conversacionales.
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { J } from '../lib/flujo';
+import { leerFlujo, type J } from '../lib/flujo';
+import { flujosDeProduccion } from '../lib/flujos-de-cliente';
+import { atiendeCliente } from './migracion/comprobaciones';
+import { problemasDeRegla } from './migracion/excepciones';
 import type { Mundo, ResultadoTurno } from '../lib/n8n-de-mentira';
 import { coberturaDePlanes, esBotonDeDerivacion, planesDelCodigo, vigilarDerivacion, violacionesDeDerivacion, type TablaDePlanes } from './ux/derivacion';
-import { EXCEPCIONES, flujosConversacionales, problemasDelRegistro } from './ux/flujos-derivacion';
+import { EXCEPCIONES, flujosConversacionales, flujosFueraDelRegistro, flujosMudadosDelRegistro, MUDADOS, problemasDeMudados, problemasDelRegistro } from './ux/flujos-derivacion';
 
 const ctaUrl = (url: string, texto = 'Escribir'): J => ({ interactive: { type: 'cta_url', body: { text: 'Hola' }, action: { name: 'cta_url', parameters: { display_text: texto, url } } } });
 const WA = { tipo: 'interactive', cuerpo: 'Te paso con una persona', payload: ctaUrl('https://wa.me/59170000000?text=Hola') };
@@ -122,7 +125,7 @@ describe('cobertura estática de planes (armar-mensajes.js)', () => {
 describe('registro de flujos conversacionales', () => {
   it('descubre del disco los flujos de Flujos/experimental y todos tienen tabla o excepción', () => {
     const flujos = flujosConversacionales();
-    expect(flujos).toEqual(expect.arrayContaining(['rroca-antonio', 'rroca-ruben', 'venta-minima', 'chat-novuchat', 'doctoras', 'agenda-minima']));
+    expect(flujos).toEqual(expect.arrayContaining(['venta-minima', 'chat-novuchat', 'agenda-minima']));
     expect(flujos).not.toContain('comun-sin-agente');
     expect(problemasDelRegistro()).toEqual([]);
   });
@@ -137,5 +140,76 @@ describe('registro de flujos conversacionales', () => {
     expect(problemasDelRegistro(['a'], { a: { desde: '2026-10-23', porque: 'x'.repeat(30) } }, () => true)).toEqual(['a: ya tiene tabla; la excepción sobra']);
     expect(problemasDelRegistro(['a'], { a: { desde: '2026-10-23', porque: 'ok' }, b: { desde: '2026-10-23', porque: 'ok' } }, () => false)).toEqual(['b: excepción de un flujo que no existe']);
     expect(problemasDelRegistro(['a'], { a: { desde: 'ayer', porque: ' ' } }, () => false)).toEqual(['a: la excepción necesita fecha (AAAA-MM-DD) y porqué']);
+  });
+});
+
+// Migración (etapa 0, 12/11/2026): la lista única. El registro de arriba es por carpeta de `experimental/`; los flujos de producción que atienden a
+// un cliente y quedan fuera de él (los de la raíz de `Flujos/` y los de `Flujos/clientes/`) tienen su tabla de derivación o una excepción con vencimiento.
+describe('derivación, lista única: los flujos fuera del registro por carpeta', () => {
+  const atiende = (ruta: string): boolean => atiendeCliente(leerFlujo(ruta));
+  const fuera = flujosFueraDelRegistro(flujosDeProduccion(), atiende);
+
+  it('todo flujo de producción que atiende a un cliente tiene tabla, está en el registro por carpeta, o tiene excepción; ninguna sobra', () => {
+    expect(flujosDeProduccion().filter(atiende).length).toBeGreaterThan(10);
+    const hoy = new Map(flujosDeProduccion().filter(atiende).map((a) => [a, fuera.some((x) => x.flujo === a && !x.tabla) ? ['tabla de derivación'] : []]));
+    expect(problemasDeRegla('ux-derivacion', hoy)).toEqual([]);
+  });
+
+  it('contraprueba: los de la raíz que atienden quedan fuera del registro; los de experimental/ con plantilla no', () => {
+    const lista = ['demo-a-agendamiento.json', 'experimental/rroca-ruben/rroca-ruben.json', 'clientes/x/x.json'];
+    expect(flujosFueraDelRegistro(lista, () => true, ['rroca-ruben'], () => false)).toEqual([
+      { flujo: 'demo-a-agendamiento.json', tabla: false }, { flujo: 'clientes/x/x.json', tabla: false },
+    ]);
+    expect(flujosFueraDelRegistro(lista, () => true, ['rroca-ruben'], (c) => c === 'x').map((x) => x.tabla)).toEqual([false, true]);
+    expect(flujosFueraDelRegistro(lista, () => false, [], () => false)).toEqual([]);
+  });
+
+  it('contraprueba: sin tabla y sin excepción falla; con excepción pasa; la excepción de un flujo con tabla sobra', () => {
+    const exc = { 'a.json#ux-derivacion#tabla de derivación': { dueno: 'x', vence: '2027-01-31', motivo: 'm', desde: '2026-11-12' } };
+    expect(problemasDeRegla('ux-derivacion', new Map([['a.json', ['tabla de derivación']]]), {})).toHaveLength(1);
+    expect(problemasDeRegla('ux-derivacion', new Map([['a.json', ['tabla de derivación']]]), exc)).toEqual([]);
+    expect(problemasDeRegla('ux-derivacion', new Map([['a.json', []]]), exc)).toEqual([expect.stringContaining('SOBRA')]);
+  });
+});
+
+describe('un flujo mudado a clientes/ con otro nombre de carpeta sigue en el registro por su JSON', () => {
+  const ruta = 'clientes/novuchat/chat-novuchat.novuchat.json';
+  it('con su nombre en el registro no cae en la lista única; sin él, sí (contraprueba)', () => {
+    expect(flujosFueraDelRegistro([ruta], () => true, ['chat-novuchat'], () => false)).toEqual([]);
+    expect(flujosFueraDelRegistro([ruta], () => true, [], () => false)).toEqual([{ flujo: ruta, tabla: false }]);
+    expect(flujosFueraDelRegistro(['clientes/nuevo/venta-minima.nuevo.json'], () => true, ['venta-minima'], () => false)).toHaveLength(1);
+    expect(flujosFueraDelRegistro(['clientes/nuevo/chat-novuchat.novuchat.json'], () => true, ['chat-novuchat'], () => false)).toEqual([]);
+    expect(flujosFueraDelRegistro(['clientes/novuchat/otro.json'], () => true, ['chat-novuchat'], () => false)).toHaveLength(1);
+  });
+  it('flujosMudadosDelRegistro solo toma carpetas con plantilla cuyo JSON está en el registro', () => {
+    const t = mkdtempSync(join(tmpdir(), 'mudados-'));
+    try {
+      mkdirSync(join(t, 'novuchat')); mkdirSync(join(t, 'nuevo'));
+      for (const [d, j] of [['novuchat', 'chat-novuchat.novuchat.json'], ['nuevo', 'nuevo.json']] as const) {
+        writeFileSync(join(t, d, 'flujo.plantilla.json'), '{}'); writeFileSync(join(t, d, j), '{}');
+      }
+      const ex = { 'chat-novuchat': { desde: '2026-10-23', porque: 'p' }, nuevo: { desde: '2026-10-23', porque: 'p' } };
+      expect(flujosMudadosDelRegistro(ex, t, { 'chat-novuchat.novuchat.json': 'chat-novuchat' })).toEqual(['chat-novuchat']);
+      expect(flujosMudadosDelRegistro({}, t, { 'chat-novuchat.novuchat.json': 'chat-novuchat' })).toEqual([]);
+      expect(flujosMudadosDelRegistro(ex, t, {})).toEqual([]);
+    } finally { rmSync(t, { recursive: true, force: true }); }
+  });
+});
+
+describe('la lista cerrada de mudados es verdadera', () => {
+  it('cada entrada tiene su JSON en el disco y su valor es del registro', () => {
+    expect(problemasDeMudados()).toEqual([]);
+    expect(Object.keys(MUDADOS).length).toBeGreaterThan(0);
+  });
+  it('contraprueba: una entrada inventada falla por JSON y por valor', () => {
+    const con = (m: Record<string, string>, re: RegExp): boolean => problemasDeMudados(m).some((x) => re.test(x));
+    expect(con({ 'fantasma.fantasma.json': 'fantasma' }, /no existe en/)).toBe(true);
+    expect(con({ 'fantasma.fantasma.json': 'fantasma' }, /no es carpeta de experimental/)).toBe(true);
+    // Un valor ajeno falla por valor (con independencia de dónde esté hoy el JSON) y por nombre.
+    expect(con({ 'chat-novuchat.novuchat.json': 'fantasma' }, /no es carpeta de experimental/)).toBe(true);
+    expect(con({ 'chat-novuchat.novuchat.json': 'fantasma' }, /no empieza por/)).toBe(true);
+    // Un JSON que no empieza por el valor del registro falla aunque ambos existan.
+    expect(con({ 'chat-novuchat.novuchat.json': 'venta-minima' }, /no empieza por/)).toBe(true);
+    expect(con({ 'chat-novuchat.novuchat.json': 'chat-novuchat' }, /no empieza por/)).toBe(false);
   });
 });

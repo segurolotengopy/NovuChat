@@ -14,6 +14,122 @@ const lista = entrada && entrada.json && Array.isArray(entrada.json.mensajes) ? 
 const releBase = String(cfg.releBaseUrl ?? '').trim();
 const releListo = /^http:\/\/[A-Za-z0-9._-]+(:[0-9]{2,5})?$/.test(releBase);
 
+// ADJUNTOS (B3): un mensaje con `tipo` image|audio|document se planifica aparte. Se valida la
+// FORMA del reclamo (el servidor ya la valida; esto es el cinturon) y sale con `ruta: 'adjunto'`
+// y `cuerpoAdjunto` SIN el id de Meta: el id lo pone `Preparar envío del adjunto` tras la subida.
+// NUNCA hay `link`: el medio se sube a Meta con `/media` y se envia por `id`.
+const MIMES = {
+  image: { 'image/jpeg': 'jpg', 'image/png': 'png' },
+  audio: { 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/aac': 'aac' },
+  document: {
+    'application/pdf': 'pdf',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
+    'text/plain': 'txt',
+  },
+};
+const TOPES = { image: 5 * 1024 * 1024, audio: 16 * 1024 * 1024, document: 16 * 1024 * 1024 };
+// Lo MISMO que el servidor quita del nombre al guardarlo (`sanearNombre`): controles y marcas
+// invisibles o bidireccionales, mas las barras. Un nombre que el servidor acepto nunca se rechaza aqui.
+const NOMBRE_MALO = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb/\\]/;
+let adjuntosEnLote = 0;
+
+function planAdjunto(p, tipo, mensajeId, conversacionId, to, canal, claveRele, texto) {
+  const a = p.adjunto;
+  let sinEnvio = '';
+  let reintentable = false;
+  if (!mensajeId || !conversacionId) sinEnvio = 'NV-RECLAMO';
+  else if (!Object.prototype.hasOwnProperty.call(MIMES, tipo)) sinEnvio = 'NV-TIPO';
+  else if (canal !== 'graph') sinEnvio = 'NV-ADJUNTO-CANAL';
+  else if (!/^[0-9]{8,15}$/.test(to)) sinEnvio = 'NV-DESTINO';
+  else {
+    let forma = false;
+    if (a === null || typeof a !== 'object' || Array.isArray(a)) forma = true;
+    else if (typeof a.mime !== 'string' || !Object.prototype.hasOwnProperty.call(MIMES[tipo], a.mime)) forma = true;
+    else if (texto !== '') forma = true;
+    else if (!Number.isInteger(a.tamano) || a.tamano < 1 || a.tamano > TOPES[tipo]) forma = true;
+    else if (typeof a.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(a.sha256)) forma = true;
+    else if (typeof a.voz !== 'boolean' || (a.voz === true && a.mime !== 'audio/ogg')) forma = true;
+    else if (a.leyenda !== undefined && (typeof a.leyenda !== 'string' || tipo === 'audio' || a.leyenda.trim() === '' || a.leyenda.length > 1000)) forma = true;
+    else if (a.nombre !== undefined && (typeof a.nombre !== 'string' || tipo !== 'document' || a.nombre.length < 1 || [...a.nombre].length > 240 || NOMBRE_MALO.test(a.nombre))) forma = true;
+    if (forma) sinEnvio = 'NV-ADJUNTO-FORMA';
+    else if (adjuntosEnLote >= 1) { sinEnvio = 'NV-ADJUNTO-LOTE'; reintentable = true; }
+    else adjuntosEnLote += 1;
+  }
+  const base = { mensajeId, conversacionId, canal, claveRele, sinEnvio, reintentable, ruta: sinEnvio ? 'ninguna' : 'adjunto', tipo };
+  if (sinEnvio) return { json: { ...base, adjunto: null, cuerpoAdjunto: null } };
+  const medio = {};
+  if (a.leyenda !== undefined) medio.caption = a.leyenda;
+  if (tipo === 'document' && a.nombre !== undefined) medio.filename = a.nombre;
+  if (tipo === 'audio' && a.voz === true) medio.voice = true;
+  return { json: {
+    ...base,
+    adjunto: { mime: a.mime, ext: MIMES[tipo][a.mime], tamano: a.tamano, sha256: a.sha256 },
+    cuerpoAdjunto: { messaging_product: 'whatsapp', to, type: tipo, [tipo]: medio },
+  }};
+}
+
+// PLANTILLA (Retomar, C5/C6): un mensaje `tipo: 'plantilla'` se valida aparte. La forma mala
+// (nombre, idioma, parametros, destino o canal) sale con `NV-PLANTILLA-FORMA` y se confirma como
+// rechazado; nunca se envia a ciegas. El cuerpo es el oficial de `/messages` (type template), el MISMO
+// por el rele y por Graph.
+function esTextoDeParametro(t) {
+  // 60 caracteres REALES (puntos de código), como el servidor (parametroDePlantillaValido): un emoji cuenta 1.
+  return typeof t === 'string' && t.trim().length >= 1 && Array.from(t).length <= 60 && !/[\n\r\t]/.test(t) && !/ {4}/.test(t);
+}
+// BOTONES DE RESPUESTA RAPIDA (campaña saliente, PR-A): `plantilla.botones` = [{indice: 0|1, payload}], de 1 a 2, indice
+// unico y payload de 1 a 128 caracteres [A-Za-z0-9:_-]. Sin `botones` el mensaje es un Retomar (1 a 10 parametros, como siempre);
+// con `botones` es una campaña: 0 a 10 parametros. El componente `body` solo va si hay parametros.
+// Forma del cuerpo, segun la documentacion oficial de la Cloud API de WhatsApp (Meta for Developers): Cloud API > Guides >
+// Send messages > «Send message templates», seccion de plantillas con botones de respuesta rapida (quick-reply):
+//   components: [{ type: 'button', sub_type: 'quick_reply', index: '0', parameters: [{ type: 'payload', payload: '<texto>' }] }]
+// `index` va como TEXTO ('0' o '1'): es la posicion del boton en la plantilla. El rele (WM-30xx) no lleva botones: por ese
+// canal una plantilla con botones se rechaza con NV-PLANTILLA-FORMA, nunca se envia a medias.
+function botonesValidos(b) {
+  if (!Array.isArray(b) || b.length < 1 || b.length > 2) return false;
+  const vistos = new Set();
+  for (const x of b) {
+    if (x === null || typeof x !== 'object' || Array.isArray(x)) return false;
+    if (Object.keys(x).some((k) => k !== 'indice' && k !== 'payload')) return false;
+    if (x.indice !== 0 && x.indice !== 1) return false;
+    if (typeof x.payload !== 'string' || !/^[A-Za-z0-9:_-]{1,128}$/.test(x.payload)) return false;
+    if (vistos.has(x.indice)) return false;
+    vistos.add(x.indice);
+  }
+  return true;
+}
+function planPlantilla(p, mensajeId, conversacionId, to, canal, claveRele) {
+  const pl = p.plantilla;
+  let sinEnvio = '';
+  let reintentable = false;
+  if (!mensajeId || !conversacionId) sinEnvio = 'NV-RECLAMO';
+  else if (p.texto !== undefined && p.texto !== '') sinEnvio = 'NV-PLANTILLA-FORMA'; // C5: texto ''
+  else if (canal !== 'rele' && canal !== 'graph') sinEnvio = 'NV-PLANTILLA-FORMA';
+  else if (!/^[0-9]{8,15}$/.test(to)) sinEnvio = 'NV-PLANTILLA-FORMA';
+  else if (pl === null || typeof pl !== 'object' || Array.isArray(pl)) sinEnvio = 'NV-PLANTILLA-FORMA';
+  else if (typeof pl.nombre !== 'string' || !/^[a-z0-9_]{1,100}$/.test(pl.nombre)) sinEnvio = 'NV-PLANTILLA-FORMA';
+  else if (typeof pl.idioma !== 'string' || !/^[a-z]{2,3}(_[A-Z]{2})?$/.test(pl.idioma)) sinEnvio = 'NV-PLANTILLA-FORMA';
+  else if (pl.botones !== undefined && (canal !== 'graph' || !botonesValidos(pl.botones))) sinEnvio = 'NV-PLANTILLA-FORMA';
+  else if (!Array.isArray(pl.parametros) || pl.parametros.length < (pl.botones !== undefined ? 0 : 1) || pl.parametros.length > 10 || !pl.parametros.every(esTextoDeParametro)) sinEnvio = 'NV-PLANTILLA-FORMA';
+  else if (canal === 'rele' && !/^[A-Za-z0-9_.:-]{16,128}$/.test(claveRele)) sinEnvio = 'NV-CLAVE';
+  else if (canal === 'rele' && !releListo) { sinEnvio = 'NV-RELE-CONFIG'; reintentable = true; }
+  const base = { mensajeId, conversacionId, canal, claveRele, sinEnvio, reintentable, ruta: sinEnvio ? 'ninguna' : canal, tipo: 'plantilla' };
+  if (sinEnvio) return { json: base };
+  const components = [];
+  if (pl.parametros.length > 0) components.push({ type: 'body', parameters: pl.parametros.map((t) => ({ type: 'text', text: t })) });
+  if (pl.botones !== undefined) {
+    for (const b of pl.botones) components.push({ type: 'button', sub_type: 'quick_reply', index: String(b.indice), parameters: [{ type: 'payload', payload: b.payload }] });
+  }
+  return { json: {
+    ...base,
+    cuerpoEnvio: {
+      messaging_product: 'whatsapp', to, type: 'template',
+      template: { name: pl.nombre, language: { code: pl.idioma }, components },
+    },
+  }};
+}
+
 const salida = [];
 for (const m of lista) {
   const p = (m && typeof m === 'object') ? m : {};
@@ -23,6 +139,9 @@ for (const m of lista) {
   const to = String(p.to ?? '');
   const canal = String(p.canal ?? '');
   const claveRele = String(p.claveRele ?? '');
+  const tipo = p.tipo === undefined ? 'text' : String(p.tipo);
+  if (tipo === 'plantilla') { salida.push(planPlantilla(p, mensajeId, conversacionId, to, canal, claveRele)); continue; }
+  if (tipo !== 'text') { salida.push(planAdjunto(p, tipo, mensajeId, conversacionId, to, canal, claveRele, texto)); continue; }
 
   let sinEnvio = '';
   let reintentable = false;

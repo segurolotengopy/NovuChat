@@ -104,6 +104,7 @@ def n(): return len(cred) + len(wf) + 1 + int(leer("contador.json", 0))
 if partes[0] == "credentials":
     if metodo == "GET": responder(200, {"data": [{k: v for k, v in c.items() if k != "_data"} for c in cred]})
     if metodo == "POST":
+        if os.path.exists(os.path.join(E, "falla-post-credencial")): responder(500, {"message": "boom"})
         nuevo = {"id": "c%d" % n(), "name": cuerpo["name"], "type": cuerpo["type"], "_data": cuerpo["data"]}
         cred.append(nuevo); guardar("creds.json", cred); guardar("contador.json", n())
         responder(200, {"id": nuevo["id"], "name": nuevo["name"], "type": nuevo["type"]})
@@ -112,14 +113,24 @@ if partes[0] == "credentials":
     if metodo == "PATCH": c["_data"] = cuerpo["data"]; guardar("creds.json", cred); responder(200, {"id": c["id"]})
     if metodo == "DELETE": cred.remove(c); guardar("creds.json", cred); responder(200, {"id": c["id"]})
 if partes[0] == "workflows":
-    if len(partes) == 1 and metodo == "GET": responder(200, {"data": wf})
+    if len(partes) == 1 and metodo == "GET":
+        # El flujo de alertas vive en la instancia pero NO en wfs.json (los casos miran flujos()[0]). Archivos: "sin-alerta" y "alerta-repetida".
+        _al = [] if os.path.exists(os.path.join(E, "sin-alerta")) else [{"id": "alertaId1", "name": "NovuChat \u2014 Error de env\u00edo incierto", "active": True}]
+        if _al and os.path.exists(os.path.join(E, "alerta-repetida")): _al.append(dict(_al[0], id="alertaId2"))
+        responder(200, {"data": wf + _al})
     if len(partes) == 1 and metodo == "POST":
         if set(cuerpo) - {"name", "nodes", "connections", "settings"}: responder(400, {"message": "additional properties"})
         nuevo = dict(cuerpo, id="w%d" % n(), active=False, versionId="ver%d" % n(), activeVersionId=None); wf.append(nuevo); guardar("wfs.json", wf); guardar("contador.json", n())
         responder(200, nuevo)
     w = next((x for x in wf if x["id"] == partes[1]), None)
     if w is None: responder(404)
-    if len(partes) == 2 and metodo == "GET": responder(200, w)
+    if len(partes) == 2 and metodo == "GET":
+        if os.path.exists(os.path.join(E, "get-renombrado")): responder(200, dict(w, name=w["name"] + " X"))
+        if os.path.exists(os.path.join(E, "get-otro-id")): responder(200, dict(w, id="wzzz"))
+        if os.path.exists(os.path.join(E, "carrera")):
+            # Alguien guarda el flujo en n8n justo después de esta lectura: la siguiente ve otro versionId.
+            previo = dict(w); w["versionId"] = "vcarrera%d" % n(); guardar("wfs.json", wf); guardar("contador.json", n()); responder(200, previo)
+        responder(200, w)
     if len(partes) == 2 and metodo == "PUT":
         if set(cuerpo) - {"name", "nodes", "connections", "settings"}: responder(400, {"message": "additional properties"})
         # n8n 2.x: borrador y publicada se separan; el PUT de un flujo activo NO publica la nueva versión
@@ -368,7 +379,11 @@ describe('cargar-timbre-n8n.sh: cargar --aplicar', () => {
     expect(porNombre('Enviar por el relé').credentials?.httpHeaderAuth).toEqual({ id: 'r1', name: `AAB1 envío · ${ALIAS}` });
     expect(porNombre('Enviar por Graph').credentials?.whatsAppApi).toEqual({ id: 'g1', name: `WhatsApp ${ALIAS} (envío)` });
     expect(porNombre('Timbre').credentials?.httpHeaderAuth).toEqual({ id: t!.id, name: t!.name });
-    for (const n of ['Enviar por el relé', 'Enviar por Graph']) {
+    // B3: los nodos del adjunto. Leer lleva la ingesta; subir y enviar el adjunto, la de envío.
+    expect(porNombre('Leer adjunto').credentials?.httpHeaderAuth).toEqual({ id: ing.id, name: ing.name });
+    expect(porNombre('Subir a Meta').credentials?.whatsAppApi).toEqual({ id: 'g1', name: `WhatsApp ${ALIAS} (envío)` });
+    expect(porNombre('Enviar adjunto por Graph').credentials?.whatsAppApi).toEqual({ id: 'g1', name: `WhatsApp ${ALIAS} (envío)` });
+    for (const n of ['Enviar por el relé', 'Enviar por Graph', 'Subir a Meta', 'Enviar adjunto por Graph']) {
       expect(JSON.stringify(porNombre(n).credentials)).not.toContain('ingesta');
       expect(JSON.stringify(porNombre(n).credentials)).not.toContain(ing.id + '"');
     }
@@ -710,9 +725,36 @@ describe('cargar-timbre-n8n.sh: endurecimiento (ronda de revisión)', () => {
     expect(r.salida).toContain('headerAuth');
   });
 
-  it.each(['Reclamar', 'Confirmar', 'Enviar por el relé', 'Enviar por Graph', 'Timbre'])('el nodo %s sin credencial: aborta', (nodo) => {
+  it.each(['Reclamar', 'Confirmar', 'Enviar por el relé', 'Enviar por Graph', 'Leer adjunto', 'Subir a Meta', 'Enviar adjunto por Graph', 'Timbre'])('el nodo %s sin credencial: aborta', (nodo) => {
     const r = variante((f) => { delete f.nodes.find((n) => n.name === nodo)!.credentials; }, 'b.json');
     expect(r.codigo).toBe(2);
+  });
+
+  it('la credencial de ingesta en «Subir a Meta» o en «Enviar adjunto por Graph»: aborta (el Bearer de ingesta no va a Meta)', () => {
+    for (const nodo of ['Subir a Meta', 'Enviar adjunto por Graph']) {
+      const r = variante((f) => {
+        f.nodes.find((n) => n.name === nodo)!.credentials = { httpHeaderAuth: { id: '', name: `NovuChat ingesta (${ALIAS})` } };
+      }, 'i.json');
+      expect(r.codigo, nodo).toBe(2);
+    }
+  });
+
+  it('«Leer adjunto» con la credencial de envío o «Subir a Meta» con otro host: aborta', () => {
+    const a = variante((f) => { f.nodes.find((n) => n.name === 'Leer adjunto')!.credentials = { httpHeaderAuth: { id: '', name: `AAB1 envío · ${ALIAS}` } }; }, 'l.json');
+    expect(a.codigo).toBe(2);
+    const b = variante((f) => { f.nodes.find((n) => n.name === 'Subir a Meta')!.parameters.url = '=https://otro-host.example/v26.0/1/media'; }, 'h.json');
+    expect(b.codigo).toBe(2);
+    expect(b.salida).toMatch(/otro host|URL/);
+    // Mismo host, otro extremo de Graph: el token de negocio solo va a `/messages` y a `/media` (revisión de `seguridad`).
+    const base = "=https://graph.facebook.com/{{ $('Config base').first().json.waGraphVersion }}/{{ $('Config base').first().json.phoneNumberId }}";
+    for (const [nodo, url] of [
+      ['Subir a Meta', `${base}/settings`], ['Subir a Meta', `${base}/messages`], ['Subir a Meta', '=https://graph.facebook.com/{{ $json.ruta }}/media'],
+      ['Enviar adjunto por Graph', `${base}/media`], ['Enviar adjunto por Graph', `${base}/phone_numbers`], ['Enviar por Graph', `${base}/media`],
+    ] as const) {
+      const c = variante((f) => { f.nodes.find((n) => n.name === nodo)!.parameters.url = url; }, 'e.json');
+      expect(c.codigo, `${nodo} -> ${url}`).toBe(2);
+      expect(c.salida, `${nodo} -> ${url}`).toMatch(/otro extremo de Graph/);
+    }
   });
 
   it.each(['subscribed_apps', 'subscriptions', 'register', 'message_templates'])('un nodo HTTP que llama a %s: aborta', (ruta) => {
@@ -809,16 +851,16 @@ describe('cargar-timbre-n8n.sh: segunda mini-ronda', () => {
     const f = JSON.parse(leerTxt(FLUJO_REAL)) as { nodes: Nodo[] };
     f.nodes.push({ name: 'Nota', type: 'n8n-nodes-base.stickyNote', parameters: { content: 'ruta REEMPLAZAR_RUTA_TIMBRE y REEMPLAZAR_PHONE_NUMBER_ID' } });
     writeFileSync(join(dir, 'f.json'), JSON.stringify(f));
-    writeFileSync(join(dir, 'l.json'), JSON.stringify({ data: [] }));
+    writeFileSync(join(dir, 'l.json'), JSON.stringify({ data: [{ id: 'alertaId1', name: 'NovuChat — Error de envío incierto' }] }));
     writeFileSync(join(dir, 'c.json'), JSON.stringify({ data: creds() }));
     writeFileSync(join(dir, 't.json'), JSON.stringify({ phone: PHONE, rele: RELE }));
     writeFileSync(join(dir, 'p.txt'), PATH);
     const r = spawnSync('python3', ['-I', lib, 'plan', join(dir, 'f.json'), join(dir, 'l.json'), join(dir, 'c.json'), join(dir, 't.json'), join(dir, 'p.txt'), ALIAS, '', join(dir, 'cuerpo.json'), join(dir, 'plan.json')], {
-      encoding: 'utf8',
+      encoding: 'utf8', cwd: RAIZ, // el script corre en la raíz del repo (resuelve scripts/lib/ con ruta relativa)
       // la lista negra la fija el shell (una sola fuente): se toma del propio script
       env: { TIMBRE_RE_AJENO: /export TIMBRE_RE_AJENO='([^']+)'/.exec(fuente)![1] },
     });
-    expect(r.status).toBe(0);
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
     const cuerpo = JSON.parse(leerTxt(join(dir, 'cuerpo.json'))) as { nodes: Array<{ name: string; parameters: Record<string, unknown> }> };
     expect(cuerpo.nodes.find((n) => n.name === 'Nota')!.parameters.content).toBe('ruta <marcador> y <marcador>');
     expect(JSON.stringify(cuerpo.nodes.find((n) => n.name === 'Nota'))).not.toContain(PATH);
@@ -1443,6 +1485,16 @@ describe('cargar-timbre-n8n.sh: clientes reales con credenciales EXISTENTES (--c
       expect(g.parameters?.url).toBe(plantilla.parameters.url);
       expect(g.parameters?.jsonBody).toBe(plantilla.parameters.jsonBody);
       expect(g.parameters?.options).toEqual(plantilla.parameters.options);
+      // B3: los tres nodos de Graph se ajustan igual; «Leer adjunto» sigue con la ingesta.
+      for (const n of ['Subir a Meta', 'Enviar adjunto por Graph']) {
+        const x = propio().nodes.find((y) => y.name === n)!;
+        expect(x.credentials, n).toEqual({ httpHeaderAuth: { id: 'qg', name: NOM.envio } });
+        expect(x.parameters?.authentication, n).toBe('genericCredentialType');
+        expect(x.parameters?.genericAuthType, n).toBe('httpHeaderAuth');
+        expect(x.parameters, n).not.toHaveProperty('nodeCredentialType');
+      }
+      expect(Object.keys(propio().nodes.find((y) => y.name === 'Leer adjunto')!.credentials ?? {})).toEqual(['httpHeaderAuth']);
+      expect(propio().nodes.find((y) => y.name === 'Leer adjunto')!.credentials?.httpHeaderAuth?.name).toBe(NOM.ingesta);
     });
 
     it('envío whatsAppApi: se acepta y el nodo queda como la plantilla (sin cambio de comportamiento)', () => {
@@ -1502,6 +1554,11 @@ describe('cargar-timbre-n8n.sh: clientes reales con credenciales EXISTENTES (--c
         vivoConNodos([nodoVivo('Enviar por Graph', 'httpHeaderAuth', 'qr', NOM.rele)]);
         rechaza();
       });
+      it.each(['Subir a Meta', 'Enviar adjunto por Graph'])('relé citado por un nodo «%s» de otro flujo: rechazado', (nodo) => {
+        conEnvioComo('httpHeaderAuth');
+        vivoConNodos([nodoVivo(nodo, 'httpHeaderAuth', 'qr', NOM.rele)]);
+        rechaza();
+      });
       it('envío citado por un nodo «Enviar por el relé» de otro flujo: rechazado', () => {
         conEnvioComo('httpHeaderAuth');
         vivoConNodos([nodoVivo('Enviar por el relé', 'httpHeaderAuth', 'qg', NOM.envio)]);
@@ -1514,7 +1571,7 @@ describe('cargar-timbre-n8n.sh: clientes reales con credenciales EXISTENTES (--c
         writeFileSync(ruta, JSON.stringify(f));
         return ruta;
       };
-      it.each(['Enviar por Graph', 'Enviar por el relé'])('URL editada a otro host en «%s»: rechazado', (nodo) => {
+      it.each(['Enviar por Graph', 'Subir a Meta', 'Enviar adjunto por Graph', 'Enviar por el relé'])('URL editada a otro host en «%s»: rechazado', (nodo) => {
         conEnvioComo('httpHeaderAuth');
         rechaza([...AR(), ...MAPA, '--flujo', conUrl(nodo, '=https://otro-host.example/v1/messages')]);
       });
@@ -1943,6 +2000,245 @@ print("\\n".join(errs))`;
     });
   });
 
+  describe('--recargar con el mapa de credenciales existentes', () => {
+    const cargado = () => { expect(correr([...AR(), ...MAPA, ...INERTE, ...APLICAR]).codigo).toBe(0); };
+    const viejo = () => {
+      const f = flujos(); f[f.findIndex((x) => x.name === propio().name)].nodes.find((n) => n.name === 'Reclamar')!.parameters.zzViejo = 1;
+      writeFileSync(join(dir, 'wfs.json'), JSON.stringify(f));
+    };
+    const sinEscrituras = (r: { codigo: number | null }, antes: string) => {
+      expect(r.codigo).toBe(2);
+      expect(escrituras()).toEqual([]);
+      expect(leerTxt(join(dir, 'wfs.json'))).toBe(antes);
+    };
+
+    it('con el mapa y el relé inerte: recarga con un solo PUT, sin tocar credenciales', () => {
+      cargado(); viejo();
+      rmSync(join(dir, 'llamadas'), { force: true });
+      const credsAntes = JSON.stringify(creds());
+      const r = correr([...AR(), '--recargar', ...MAPA, ...INERTE, ...APLICAR]);
+      expect(r.codigo).toBe(0);
+      expect(escrituras()).toEqual([`PUT /workflows/${propio().id}`]);
+      expect(JSON.stringify(creds())).toBe(credsAntes);
+      expect(propio().nodes.find((n) => n.name === 'Reclamar')!.parameters.zzViejo).toBeUndefined();
+    });
+
+    it('C10 negada: un alias real sin el mapa --cred-*: sale 2 sin tocar n8n', () => {
+      cargado();
+      rmSync(join(dir, 'llamadas'), { force: true });
+      const r = correr([...AR(), '--recargar', ...APLICAR]);
+      expect(r.codigo).toBe(2);
+      expect(r.salida).toContain('un cliente real');
+      expect(llamadas()).toEqual([]);
+    });
+
+    it('C11 negada: la ingesta del mapa la cita un flujo de otro número: sale 2 sin escribir', () => {
+      cargado(); viejo();
+      writeFileSync(join(dir, 'wfs.json'), JSON.stringify([...flujos(), flujoVivo('wa', 'Venta de otro comercio', [nodoVivo('Ingesta', 'httpHeaderAuth', 'qi', NOM.ingesta)], '555000111')]));
+      const antes = leerTxt(join(dir, 'wfs.json'));
+      rmSync(join(dir, 'llamadas'), { force: true });
+      const r = correr([...AR(), '--recargar', ...MAPA, ...INERTE, ...APLICAR]);
+      sinEscrituras(r, antes);
+      expect(r.salida).toContain('no están atadas al número de este alias');
+    });
+
+    // Q'Taco (cliente04, 16/11/2026): ningún OTRO flujo cita sus credenciales, solo el «Salida de persona» del propio alias. Al recargar no se
+    // estrena credencial alguna: el flujo vivo que ya las usa, activo y con SOLO el número del alias, las ata.
+    describe('el flujo vivo del propio alias ata las credenciales que ya usa (solo al recargar)', () => {
+      const soloElPropio = (cambio?: (f: ReturnType<typeof propio>) => void) => {
+        const f = propio(); f.active = true; Object.assign(f, { activeVersionId: f.versionId }); cambio?.(f);
+        writeFileSync(join(dir, 'wfs.json'), JSON.stringify([f]));      // ningún flujo de venta cita las credenciales
+      };
+      it('recarga con un solo PUT cuando ningún otro flujo las cita', () => {
+        cargado(); viejo(); soloElPropio();
+        rmSync(join(dir, 'llamadas'), { force: true });
+        const r = correr([...AR(), '--recargar', ...MAPA, ...INERTE, ...APLICAR]);
+        expect(r.codigo, r.salida.replace(/\x1b\[[0-9;]*m/g, '').slice(-500)).toBe(0);
+        expect(r.salida).toContain('credencial de ingesta vinculada al alias: sí');
+        expect(escrituras()[0]).toBe(`PUT /workflows/${propio().id}`);   // el PUT y la publicación del flujo activo
+        expect(escrituras().some((e) => e.includes('/credentials'))).toBe(false);
+      });
+      it('NEGANDO: el flujo propio INACTIVO no ata nada: sale 2 sin escribir', () => {
+        cargado(); viejo(); soloElPropio((f) => { f.active = false; });
+        const antes = leerTxt(join(dir, 'wfs.json'));
+        rmSync(join(dir, 'llamadas'), { force: true });
+        const r = correr([...AR(), '--recargar', ...MAPA, ...INERTE, ...APLICAR]);
+        sinEscrituras(r, antes);
+        expect(r.salida).toContain('no están atadas al número de este alias');
+      });
+      it('NEGANDO: el flujo propio con OTRO número además del suyo no ata nada: sale 2 sin escribir', () => {
+        cargado(); viejo(); soloElPropio((f) => { f.nodes.push({ ...configBase('555000111'), name: 'Config de otro' }); });
+        const antes = leerTxt(join(dir, 'wfs.json'));
+        rmSync(join(dir, 'llamadas'), { force: true });
+        const r = correr([...AR(), '--recargar', ...MAPA, ...INERTE, ...APLICAR]);
+        sinEscrituras(r, antes);
+      });
+      it('NEGANDO: el flujo propio cita la credencial solo por un NOMBRE viejo (otro id): no ata nada, sale 2 sin escribir', () => {
+        cargado(); viejo();
+        soloElPropio((f) => {
+          for (const nodo of f.nodes.filter((z) => z.name !== 'Timbre')) {     // el Timbre conserva su credencial: otro cerrojo cortaría antes
+            for (const ref of Object.values(nodo.credentials ?? {}) as Array<{ id: string; name: string }>) ref.id = 'id-de-otra-credencial';
+          }
+        });
+        const antes = leerTxt(join(dir, 'wfs.json'));
+        rmSync(join(dir, 'llamadas'), { force: true });
+        const r = correr([...AR(), '--recargar', ...MAPA, ...INERTE, ...APLICAR]);
+        sinEscrituras(r, antes);
+        expect(r.salida).toContain('no están atadas al número de este alias');
+      });
+      it('NEGANDO: el flujo propio SIN número legible que cita la credencial es indeterminado: aborta sin escribir', () => {
+        cargado(); viejo();
+        soloElPropio((f) => { f.nodes = f.nodes.filter((nodo) => nodo.type !== 'n8n-nodes-base.set'); });
+        const antes = leerTxt(join(dir, 'wfs.json'));
+        rmSync(join(dir, 'llamadas'), { force: true });
+        const r = correr([...AR(), '--recargar', ...MAPA, ...INERTE, ...APLICAR]);
+        sinEscrituras(r, antes);
+        expect(r.salida).toContain('una credencial la cita un flujo cuyo número no se puede leer');
+      });
+      it('NEGANDO: al CARGAR (no recargar) el propio flujo no cuenta: sigue exigiendo otro flujo', () => {
+        cargado(); soloElPropio();
+        const r = correr([...AR(), '--activar', ...MAPA, ...APLICAR]);
+        expect(r.codigo).toBe(2);
+        expect(r.salida).toContain('no están atadas al número de este alias');
+      });
+    });
+
+    // --credenciales-del-vivo: los nombres salen del flujo vivo del alias, no de --cred-*.
+    describe('--credenciales-del-vivo (los nombres salen del flujo vivo)', () => {
+      const VIVO = ['--credenciales-del-vivo'];
+      const retocar = (cambio: (f: ReturnType<typeof propio>) => void) => {
+        const f = flujos(); cambio(f[f.findIndex((x) => x.name === propio().name)]);
+        writeFileSync(join(dir, 'wfs.json'), JSON.stringify(f));
+      };
+      const nodoDe = (f: ReturnType<typeof propio>, nombre: string) => f.nodes.find((n) => n.name === nombre)!;
+
+      it('vivo completo: toma los nombres, los imprime en seco y con --aplicar recarga con un solo PUT sin tocar credenciales', () => {
+        cargado(); viejo();
+        rmSync(join(dir, 'llamadas'), { force: true });
+        const seco = correr([...AR(), '--recargar', ...VIVO, ...INERTE]);
+        expect(seco.codigo, seco.salida.slice(-600)).toBe(1);
+        expect(seco.salida).toContain(NOM.ingesta);
+        expect(seco.salida).toContain(NOM.envio);
+        expect(seco.salida).toContain(NOM.rele);
+        expect(seco.salida).not.toContain(PATH);
+        expect(seco.salida).not.toContain(CLAVE);
+        expect(escrituras()).toEqual([]);
+        const credsAntes = JSON.stringify(creds());
+        const r = correr([...AR(), '--recargar', ...VIVO, ...INERTE, ...APLICAR]);
+        expect(r.codigo, r.salida.slice(-600)).toBe(0);
+        expect(escrituras()).toEqual([`PUT /workflows/${propio().id}`]);
+        expect(JSON.stringify(creds())).toBe(credsAntes);
+        expect(propio().nodes.find((n) => n.name === 'Reclamar')!.parameters.zzViejo).toBeUndefined();
+      });
+
+      it('NEGANDO: el nombre sale de la lista viva por id, no del nombre viejo guardado en el nodo', () => {
+        cargado(); viejo();
+        retocar((f) => { for (const n of f.nodes) for (const ref of Object.values(n.credentials ?? {}) as Array<{ id: string; name: string }>) { if (ref.id === 'qi') ref.name = 'nombre viejo'; } });
+        const r = correr([...AR(), '--recargar', ...VIVO, ...INERTE]);
+        expect(r.salida).toContain(NOM.ingesta);
+        expect(r.salida).not.toContain('nombre viejo');
+      });
+
+      it('rol vacío (el relé no tiene credencial): sale 2 sin escribir y dice qué falta', () => {
+        cargado(); viejo();
+        retocar((f) => { nodoDe(f, 'Enviar por el relé').credentials = {}; });
+        const antes = leerTxt(join(dir, 'wfs.json'));
+        rmSync(join(dir, 'llamadas'), { force: true });
+        for (const extra of [[], APLICAR]) {
+          const r = correr([...AR(), '--recargar', ...VIVO, ...INERTE, ...extra]);
+          sinEscrituras(r, antes);
+          expect(r.salida).toContain('rol relé');
+        }
+      });
+
+      it('rol sin ningún nodo en el vivo (ingesta): sale 2 sin escribir', () => {
+        cargado(); viejo();
+        retocar((f) => { f.nodes = f.nodes.filter((n) => !['Reclamar', 'Leer adjunto', 'Confirmar'].includes(n.name)); });
+        const antes = leerTxt(join(dir, 'wfs.json'));
+        rmSync(join(dir, 'llamadas'), { force: true });
+        const r = correr([...AR(), '--recargar', ...VIVO, ...INERTE, ...APLICAR]);
+        sinEscrituras(r, antes);
+        expect(r.salida).toContain('rol ingesta');
+      });
+
+      it('nombres distintos en el mismo rol (dos nodos de envío con credenciales distintas): sale 2 sin escribir', () => {
+        cargado(); viejo();
+        writeFileSync(join(dir, 'creds.json'), JSON.stringify([...creds(), { id: 'qg2', name: 'Otro envío', type: 'whatsAppApi' }]));
+        retocar((f) => { nodoDe(f, 'Subir a Meta').credentials = { whatsAppApi: { id: 'qg2', name: 'Otro envío' } }; });
+        const antes = leerTxt(join(dir, 'wfs.json'));
+        rmSync(join(dir, 'llamadas'), { force: true });
+        for (const extra of [[], APLICAR]) {
+          const r = correr([...AR(), '--recargar', ...VIVO, ...INERTE, ...extra]);
+          sinEscrituras(r, antes);
+          expect(r.salida).toContain('DISTINTAS');
+        }
+      });
+
+      it('combinado con --cred-*: sale 2 sin tocar n8n', () => {
+        cargado();
+        rmSync(join(dir, 'llamadas'), { force: true });
+        const r = correr([...AR(), '--recargar', ...VIVO, ...MAPA, ...INERTE, ...APLICAR]);
+        expect(r.codigo).toBe(2);
+        expect(r.salida).toContain('no se combina con --cred-ingesta');
+        expect(llamadas()).toEqual([]);
+      });
+
+      it('solo acompaña a --recargar', () => {
+        cargado();
+        rmSync(join(dir, 'llamadas'), { force: true });
+        const r = correr([...AR(), ...VIVO, ...INERTE]);
+        expect(r.codigo).toBe(2);
+        expect(llamadas()).toEqual([]);
+      });
+
+      it('relé inerte: el vivo apunta a relay-inerte.invalid y sin --rele-inerte --canal-graph aborta con 2 sin escribir', () => {
+        cargado(); viejo();
+        const antes = leerTxt(join(dir, 'wfs.json'));
+        rmSync(join(dir, 'llamadas'), { force: true });
+        const r = correr([...AR(), '--recargar', ...VIVO, ...APLICAR]);
+        sinEscrituras(r, antes);
+        expect(r.salida).toContain('--rele-inerte --canal-graph');
+      });
+
+      it('relé inerte: acepta la credencial que el vivo ya cita en el relé aunque no se llame «Relé inerte (<alias>)»', () => {
+        cargado(); viejo();
+        expect(NOM.rele).not.toBe(`Relé inerte (${REAL})`);
+        const r = correr([...AR(), '--recargar', ...VIVO, ...INERTE, ...APLICAR]);
+        expect(r.codigo, r.salida.slice(-600)).toBe(0);
+        expect(r.salida).toContain(NOM.rele);
+      });
+
+      it('NEGANDO: no relaja la atadura: la ingesta citada por un flujo de otro número aborta con 2 sin escribir', () => {
+        cargado(); viejo();
+        writeFileSync(join(dir, 'wfs.json'), JSON.stringify([...flujos(), flujoVivo('wa', 'Venta de otro comercio', [nodoVivo('Ingesta', 'httpHeaderAuth', 'qi', NOM.ingesta)], '555000111')]));
+        const antes = leerTxt(join(dir, 'wfs.json'));
+        rmSync(join(dir, 'llamadas'), { force: true });
+        const r = correr([...AR(), '--recargar', ...VIVO, ...INERTE, ...APLICAR]);
+        sinEscrituras(r, antes);
+        expect(r.salida).toContain('no están atadas al número de este alias');
+      });
+
+      it('NEGANDO: no relaja la lista negra: una credencial de AAB1 en el vivo aborta con 2', () => {
+        cargado(); viejo();
+        writeFileSync(join(dir, 'creds.json'), JSON.stringify(creds().map((c) => (c.id === 'qi' ? { ...c, name: 'AAB1-WA-Prod ingesta' } : c))));
+        const antes = leerTxt(join(dir, 'wfs.json'));
+        rmSync(join(dir, 'llamadas'), { force: true });
+        const r = correr([...AR(), '--recargar', ...VIVO, ...INERTE, ...APLICAR]);
+        sinEscrituras(r, antes);
+      });
+    });
+
+    it('C12 negada: el envío del mapa lo cita un nodo «Enviar por el relé» de otro flujo: sale 2 sin escribir', () => {
+      cargado(); viejo();
+      writeFileSync(join(dir, 'wfs.json'), JSON.stringify([...flujos(), flujoVivo('wc', 'Cruce', [nodoVivo('Enviar por el relé', 'whatsAppApi', 'qg', NOM.envio)], PHONE)]));
+      const antes = leerTxt(join(dir, 'wfs.json'));
+      rmSync(join(dir, 'llamadas'), { force: true });
+      const r = correr([...AR(), '--recargar', ...MAPA, ...INERTE, ...APLICAR]);
+      sinEscrituras(r, antes);
+      expect(r.salida).toContain('«Enviar por el relé»');
+    });
+  });
+
   it('--help documenta las tres opciones y el relé inerte', () => {
     const r = correr(['--help']);
     expect(r.codigo).toBe(0);
@@ -2022,5 +2318,571 @@ describe('cargar-timbre-n8n.sh: la lista de flujos (grande y lenta)', () => {
     expect(e.length).toBeGreaterThan(0);
     expect(e.filter((l) => l === 'POST /workflows').length).toBe(1);
     expect(e.filter((l) => l === 'POST /credentials').length).toBe(1);
+  });
+});
+
+describe('cargar-timbre-n8n.sh: settings.errorWorkflow se resuelve por NOMBRE (flujo de alertas)', () => {
+  const MARCADOR = 'REEMPLAZAR_ID_ERROR_WORKFLOW';
+  const ID_ALERTA = 'alertaId1';
+
+  it('el JSON versionado lleva el marcador exacto', () => {
+    expect(JSON.parse(leerTxt(FLUJO_REAL)).settings.errorWorkflow).toBe(MARCADOR);
+  });
+
+  it('resuelto: el flujo enviado lleva el id de la alerta, ningún marcador, y el id no se imprime', () => {
+    const r = correr([...A(), ...APLICAR]);
+    expect(r.codigo).toBe(0);
+    const f = flujos();
+    expect((f[0] as unknown as { settings: Record<string, unknown> }).settings.errorWorkflow).toBe(ID_ALERTA);
+    expect(JSON.stringify(f[0])).not.toContain('REEMPLAZAR_');
+    expect(r.salida).not.toContain(ID_ALERTA);
+  });
+
+  it('seco: resuelve la alerta por nombre (lo dice el plan), no escribe y no imprime el id', () => {
+    const r = correr(A());
+    expect(r.codigo).toBe(1);
+    expect(r.salida).toContain('settings.errorWorkflow resuelto por nombre');
+    expect(r.salida).not.toContain(ID_ALERTA);
+    expect(escrituras()).toEqual([]);
+  });
+
+  it('NEGATIVA: sin flujo de alertas en n8n, aborta y no escribe nada (ni la credencial)', () => {
+    writeFileSync(join(dir, 'sin-alerta'), '');
+    const r = correr([...A(), ...APLICAR]);
+    expect(r.codigo).not.toBe(0);
+    expect(r.salida).toContain('Error de envío incierto');
+    expect(flujos()).toEqual([]);
+    expect(escrituras()).toEqual([]);
+  });
+
+  it('NEGATIVA: el nombre de la alerta repetido es ambiguo: aborta sin elegir ni escribir el flujo', () => {
+    writeFileSync(join(dir, 'alerta-repetida'), '');
+    const r = correr([...A(), ...APLICAR]);
+    expect(r.codigo).not.toBe(0);
+    expect(r.salida).toMatch(/2 flujos llamados/);
+    expect(flujos()).toEqual([]);
+    expect(escrituras()).toEqual([]);
+  });
+
+  it('NEGATIVA: otro marcador desconocido sigue abortando (el plan sale 4 y el script 2, como antes; no lo tapa la resolución de la alerta)', () => {
+    const j = JSON.parse(leerTxt(FLUJO_REAL));
+    j.nodes[0].notes = 'x';
+    j.nodes.find((n: { parameters?: Record<string, unknown> }) => n.parameters)!.parameters!.campoNuevo = 'REEMPLAZAR_MARCADOR_DESCONOCIDO';
+    const ruta = join(dir, 'flujo-raro.json');
+    writeFileSync(ruta, JSON.stringify(j));
+    const r = correr([...A(), '--flujo', ruta]);
+    expect(r.codigo).toBe(2);
+    expect(r.salida).toContain('quedan marcadores sin reponer');
+    expect(r.salida).toContain('REEMPLAZAR_MARCADOR_DESCONOCIDO');
+    expect(escrituras()).toEqual([]);
+    expect(r.salida).not.toContain(ID_ALERTA);
+  });
+
+  const conFlujo = (cambia: (j: any) => void) => {
+    const j = JSON.parse(leerTxt(FLUJO_REAL));
+    cambia(j);
+    const ruta = join(dir, 'flujo-modificado.json');
+    writeFileSync(ruta, JSON.stringify(j));
+    return ruta;
+  };
+  const enUnNodo = (j: any) => { j.nodes.find((n: { parameters?: Record<string, unknown> }) => n.parameters)!.parameters.campoNuevo = MARCADOR; };
+
+  it('NEGATIVA: el marcador de la alerta FUERA de settings (en un nodo), con el de settings: aborta sin escribir', () => {
+    const r = correr([...A(), '--flujo', conFlujo(enUnNodo)]);
+    expect(r.codigo).not.toBe(0);
+    expect(r.salida).toContain('fuera de settings.errorWorkflow');
+    expect(escrituras()).toEqual([]);
+  });
+
+  it('NEGATIVA: el marcador de la alerta fuera de settings y SIN el de settings: aborta sin escribir', () => {
+    const r = correr([...A(), '--flujo', conFlujo((j) => { enUnNodo(j); delete j.settings.errorWorkflow; })]);
+    expect(r.codigo).not.toBe(0);
+    expect(escrituras()).toEqual([]);
+  });
+
+  it('un id concreto en settings.errorWorkflow se compara con el de la alerta: el bueno pasa, uno ajeno aborta sin escribir', () => {
+    const bueno = correr([...A(), '--flujo', conFlujo((j) => { j.settings.errorWorkflow = ID_ALERTA; })]);
+    expect(bueno.codigo).toBe(1);
+    expect(bueno.salida).toContain('coincide');
+    expect(escrituras()).toEqual([]);
+    const ajeno = correr([...A(), '--flujo', conFlujo((j) => { j.settings.errorWorkflow = 'idDeOtroN8n'; })]);
+    expect(ajeno.codigo).not.toBe(0);
+    expect(ajeno.salida).toContain('no es el id del flujo');
+    expect(ajeno.salida).not.toContain('idDeOtroN8n');
+    expect(escrituras()).toEqual([]);
+  });
+
+  it('la alerta se resuelve una sola vez por carga: el segundo plan reutiliza el id (el cuerpo final lo lleva)', () => {
+    const r = correr([...A(), ...APLICAR]);
+    expect(r.codigo).toBe(0);
+    expect(r.salida.match(/settings\.errorWorkflow resuelto por nombre/g)?.length ?? 0).toBeLessThanOrEqual(2);
+    expect((flujos()[0] as unknown as { settings: Record<string, unknown> }).settings.errorWorkflow).toBe(ID_ALERTA);
+  });
+});
+
+describe('cargar-timbre-n8n.sh: --recargar (actualiza el flujo vivo, sin entrega ni credenciales)', () => {
+  const RE = () => [...A(), '--recargar'];
+  const prepararCargado = () => { expect(correr([...A(), ...APLICAR]).codigo).toBe(0); rmSync(join(dir, 'llamadas'), { force: true }); };
+  const guardarFlujos = (f: Flujo[]) => writeFileSync(join(dir, 'wfs.json'), JSON.stringify(f));
+  // Simula la versión vieja del flujo: un parámetro de más en un nodo.
+  const envejecer = () => { const f = flujos(); f[0].nodes.find((n) => n.name === 'Reclamar')!.parameters.zzViejo = 1; guardarFlujos(f); };
+  const timbre = (f: Flujo) => f.nodes.find((n) => n.name === 'Timbre') as unknown as Nodo & { webhookId?: string };
+  const alterar = (fn: (f: Flujo) => void) => { const f = flujos(); fn(f[0]); guardarFlujos(f); };
+  const activoPublicado = () => alterar((f) => { f.active = true; f.activeVersionId = f.versionId; });
+  const otroFlujo = (nodes: unknown[]): Flujo => ({ id: 'wotro2', name: 'Otro flujo cualquiera', active: false, nodes, connections: {}, settings: {} } as unknown as Flujo);
+  const NO_ESCRIBE = (r: { codigo: number | null; salida: string }, antes: string) => {
+    expect(r.codigo).toBe(2);
+    expect(escrituras()).toEqual([]);
+    expect(leerTxt(join(dir, 'wfs.json'))).toBe(antes);
+    expect(r.salida).not.toContain('flujo actualizado');
+  };
+  /** Prepara el cargado, aplica la alteración, y comprueba que --recargar (seco y con --aplicar) sale 2 sin una sola escritura. */
+  const niega = (alteracion: () => void, texto?: RegExp) => {
+    prepararCargado(); alteracion();
+    const antes = leerTxt(join(dir, 'wfs.json')), credsAntes = JSON.stringify(creds());
+    for (const extra of [[], APLICAR]) {
+      const r = correr([...RE(), ...extra]);
+      NO_ESCRIBE(r, antes);
+      if (texto) expect(r.salida).toMatch(texto);
+    }
+    expect(JSON.stringify(creds())).toBe(credsAntes);
+  };
+
+  it('seco: sin archivo de entrega, sale 1 («haría» un PUT), solo lee y no imprime valores', () => {
+    prepararCargado(); envejecer();
+    expect(existe(entregaRuta())).toBe(false);
+    const r = correr(RE());
+    expect(r.codigo).toBe(1);
+    expect(r.salida).toContain('(haría)');
+    expect(r.salida).toContain('se conserva (no se toca)');
+    expect(escrituras()).toEqual([]);
+  });
+
+  it('--aplicar: un solo PUT al flujo vivo, nunca /credentials, conserva el path y el estado inactivo', () => {
+    prepararCargado(); envejecer();
+    const id = flujos()[0].id, credsAntes = JSON.stringify(creds()), webhookAntes = timbre(flujos()[0]).webhookId;
+    const r = correr([...RE(), ...APLICAR]);
+    expect(r.codigo).toBe(0);
+    expect(escrituras()).toEqual([`PUT /workflows/${id}`]);
+    expect(llamadas().some((l) => l.includes('/credentials') && !l.startsWith('GET '))).toBe(false);
+    expect(JSON.stringify(creds())).toBe(credsAntes);
+    const f = flujos()[0];
+    expect(timbre(f).parameters.path).toBe(PATH);
+    expect(timbre(f).webhookId).toBe(webhookAntes);
+    expect(f.active).toBe(false);
+    expect(f.nodes.find((n) => n.name === 'Reclamar')!.parameters.zzViejo).toBeUndefined();
+    expect(existe(entregaRuta())).toBe(false);
+  });
+
+  it('idempotente: la segunda corrida dice «nada que hacer», sale 0 y no escribe (seco y --aplicar)', () => {
+    prepararCargado(); envejecer();
+    expect(correr([...RE(), ...APLICAR]).codigo).toBe(0);
+    rmSync(join(dir, 'llamadas'), { force: true });
+    for (const extra of [[], APLICAR]) {
+      const r = correr([...RE(), ...extra]);
+      expect(r.codigo).toBe(0);
+      expect(r.salida).toContain('nada que hacer');
+    }
+    expect(escrituras()).toEqual([]);
+  });
+
+  it('flujo ACTIVO y publicado: PUT y publica (activate), conserva el path y queda activo con la última versión', () => {
+    prepararCargado(); activoPublicado(); envejecer();
+    const r = correr([...RE(), ...APLICAR]);
+    expect(r.codigo).toBe(0);
+    const id = flujos()[0].id;
+    expect(escrituras()).toEqual([`PUT /workflows/${id}`, `POST /workflows/${id}/activate`]);
+    const f = flujos()[0];
+    expect(f.active).toBe(true);
+    expect(f.activeVersionId).toBe(f.versionId);
+    expect(timbre(f).parameters.path).toBe(PATH);
+  });
+
+  it('con un n8n que publica al guardar: no hay activate', () => {
+    prepararCargado(); activoPublicado(); envejecer();
+    writeFileSync(join(dir, 'publica-al-guardar'), '');
+    expect(correr([...RE(), ...APLICAR]).codigo).toBe(0);
+    expect(llamadas().filter((l) => /activate$/.test(l))).toEqual([]);
+    expect(flujos()[0].activeVersionId).toBe(flujos()[0].versionId);
+  });
+
+  it('un n8n que guarda un borrador roto: sale 3 y NO publica', () => {
+    prepararCargado(); activoPublicado(); envejecer();
+    writeFileSync(join(dir, 'corrompe-borrador'), '');
+    const r = correr([...RE(), ...APLICAR]);
+    expect(r.codigo).toBe(3);
+    expect(r.salida).toContain('NO coincide');
+    expect(llamadas().filter((l) => /activate$/.test(l))).toEqual([]);
+  });
+
+  it('ni la salida ni el respaldo muestran secretos: el path del respaldo va como sha256', () => {
+    prepararCargado(); envejecer();
+    const r = correr([...RE(), ...APLICAR]);
+    expect(r.codigo).toBe(0);
+    const m = /respaldo previo[^:]*: (\S+respaldo-vivo\.json)/.exec(r.salida);
+    expect(m).not.toBeNull();
+    const t = leerTxt(m![1]);
+    // El respaldo lleva por diseño el phoneNumberId y la URL del relé (ver la cabecera del script); lo demás no.
+    for (const x of [PATH, CLAVE, API_KEY, INGESTA, WA_TOKEN, WABA_ID]) expect(t).not.toContain(x);
+    expect(t).toContain('<capacidad>');
+    expect(t).toContain(createHash('sha256').update(PATH).digest('hex'));
+  });
+
+  it('--recargar no se combina con otro modo', () => {
+    prepararCargado();
+    const r = correr([...RE(), '--activar']);
+    expect(r.codigo).toBe(2);
+    expect(llamadas()).toEqual([]);
+  });
+
+  describe('el relé, los ajustes, la carrera y la recuperación', () => {
+    const INERTE = ['--rele-inerte', '--canal-graph'];
+    const MSG_RELE = /URL del relé que se escribiría NO es la del flujo vivo/;
+    it('relé: el vivo es inerte y la corrida no pide --rele-inerte: sale 2 sin escribir (seco y --aplicar)', () => {
+      expect(correr([...A(), ...INERTE, ...APLICAR]).codigo).toBe(0);
+      rmSync(join(dir, 'llamadas'), { force: true });
+      const antes = leerTxt(join(dir, 'wfs.json'));
+      for (const extra of [[], APLICAR]) { const r = correr([...RE(), ...extra]); NO_ESCRIBE(r, antes); expect(r.salida).toMatch(MSG_RELE); }
+    });
+    it('relé: el vivo trae el relé real y la corrida pide --rele-inerte: sale 2 sin escribir (seco y --aplicar)', () => {
+      prepararCargado();
+      const antes = leerTxt(join(dir, 'wfs.json'));
+      for (const extra of [[], APLICAR]) { const r = correr([...RE(), ...INERTE, ...extra]); NO_ESCRIBE(r, antes); expect(r.salida).toMatch(MSG_RELE); }
+    });
+    it('relé: vivo inerte y corrida con --rele-inerte: recarga con un solo PUT', () => {
+      expect(correr([...A(), ...INERTE, ...APLICAR]).codigo).toBe(0);
+      envejecer(); rmSync(join(dir, 'llamadas'), { force: true });
+      expect(correr([...RE(), ...INERTE, ...APLICAR]).codigo).toBe(0);
+      expect(escrituras()).toEqual([`PUT /workflows/${flujos()[0].id}`]);
+    });
+
+    const flujoSinClave = (clave: string) => {
+      const j = JSON.parse(leerTxt(FLUJO_REAL)); delete j.settings[clave];
+      const ruta = join(dir, 'sin-clave.json'); writeFileSync(ruta, JSON.stringify(j)); return ruta;
+    };
+    it.each(['errorWorkflow', 'saveDataErrorExecution', 'saveExecutionProgress'])('ajustes: si el JSON nuevo QUITA «%s», el vivo se considera distinto (hay algo que hacer: sale 1)', (clave) => {
+      prepararCargado();
+      const r = correr([...RE(), '--flujo', flujoSinClave(clave)]);
+      expect(r.codigo).toBe(1);
+      expect(r.salida).not.toContain('nada que hacer');
+    });
+    it('ajustes: un valor por defecto que n8n añade al vivo (availableInMCP=false) no cuenta como diferencia', () => {
+      prepararCargado();
+      alterar((f) => { (f.settings as Record<string, unknown>).availableInMCP = false; });
+      const r = correr(RE());
+      expect(r.codigo).toBe(0);
+      expect(r.salida).toContain('nada que hacer');
+    });
+    it('ajustes: una clave extra del vivo que no es un valor por defecto conocido sí es diferencia', () => {
+      prepararCargado();
+      alterar((f) => { (f.settings as Record<string, unknown>).claveAjena = 'x'; });
+      expect(correr(RE()).codigo).toBe(1);
+    });
+
+    it('carrera: si el flujo cambió en n8n entre la primera lectura y el PUT, sale 2 sin escribir', () => {
+      prepararCargado(); envejecer();
+      writeFileSync(join(dir, 'carrera'), '');
+      const r = correr([...RE(), ...APLICAR]);
+      expect(r.codigo).toBe(2);
+      expect(r.salida).toContain('cambió en n8n');
+      expect(escrituras()).toEqual([]);
+    });
+
+    it('recuperación: PUT bien y el activate no arregla (3); la siguiente recarga cae en C14 (2) y remite a --activar, que publica', () => {
+      prepararCargado(); activoPublicado(); envejecer();
+      writeFileSync(join(dir, 'activar-no-arregla'), '');
+      expect(correr([...RE(), ...APLICAR]).codigo).toBe(3);
+      rmSync(join(dir, 'activar-no-arregla'));
+      rmSync(join(dir, 'llamadas'), { force: true });
+      const r = correr([...RE(), ...APLICAR]);
+      expect(r.codigo).toBe(2);
+      expect(r.salida).toContain('--activar');
+      expect(escrituras()).toEqual([]);
+      expect(correr([...A(), '--activar', ...APLICAR]).codigo).toBe(0);
+      expect(flujos()[0].activeVersionId).toBe(flujos()[0].versionId);
+    });
+  });
+
+  describe('--guardar-ejecuciones <hasta> (solo con --recargar): enciende el guardado de ejecuciones por un plazo', () => {
+    // Fecha-hora ISO con zona -04:00 a N horas desde ahora.
+    const enHoras = (h: number) => {
+      const d = new Date(Date.now() + h * 3600_000 - 4 * 3600_000).toISOString().slice(0, 16);
+      return `${d}-04:00`;
+    };
+    const ajustes = () => (flujos()[0].settings as Record<string, unknown>);
+    const GE = (hasta: string) => ['--guardar-ejecuciones', hasta];
+
+    it('con la opción: escribe saveData*Execution=all, conserva el resto de settings, imprime hasta cuándo y cómo apagarlo', () => {
+      prepararCargado();
+      const antes = { ...ajustes() };
+      expect(antes.saveDataSuccessExecution).toBe('none');
+      const hasta = enHoras(72);
+      const r = correr([...RE(), ...GE(hasta), ...APLICAR]);
+      expect(r.codigo).toBe(0);
+      expect(escrituras()).toEqual([`PUT /workflows/${flujos()[0].id}`]);
+      expect(ajustes().saveDataSuccessExecution).toBe('all');
+      expect(ajustes().saveDataErrorExecution).toBe('all');
+      const { saveDataSuccessExecution: _a, saveDataErrorExecution: _b, ...restoAntes } = antes;
+      const { saveDataSuccessExecution: _c, saveDataErrorExecution: _d, ...restoDespues } = ajustes();
+      expect(restoDespues).toEqual(restoAntes);
+      expect(r.salida).toContain(hasta);
+      expect(r.salida).toContain('SIN --guardar-ejecuciones');
+      for (const x of [PATH, CLAVE, API_KEY]) expect(r.salida).not.toContain(x);
+    });
+
+    it('TIMBRE_GUARDAR_EJECUCIONES heredada del entorno NO enciende nada: sin la opción se escribe none', () => {
+      prepararCargado();
+      expect(correr([...RE(), ...GE(enHoras(72)), ...APLICAR]).codigo).toBe(0);
+      expect(ajustes().saveDataSuccessExecution).toBe('all');
+      const r = correr([...RE(), ...APLICAR], { TIMBRE_GUARDAR_EJECUCIONES: '1' });
+      expect(r.codigo).toBe(0);
+      expect(ajustes().saveDataSuccessExecution).toBe('none');
+      expect(ajustes().saveDataErrorExecution).toBe('none');
+    });
+
+    it('seco con la opción: sale 1 (hay algo que hacer) y no escribe', () => {
+      prepararCargado();
+      const r = correr([...RE(), ...GE(enHoras(72))]);
+      expect(r.codigo).toBe(1);
+      expect(escrituras()).toEqual([]);
+    });
+
+    it('«nada que hacer» es correcto en ambos casos: con la opción y el vivo en all; sin la opción y el vivo en none', () => {
+      prepararCargado();
+      const hasta = enHoras(72);
+      expect(correr([...RE(), ...GE(hasta), ...APLICAR]).codigo).toBe(0);
+      rmSync(join(dir, 'llamadas'), { force: true });
+      for (const extra of [[], APLICAR]) {
+        const r = correr([...RE(), ...GE(hasta), ...extra]);
+        expect(r.codigo).toBe(0);
+        expect(r.salida).toContain('nada que hacer');
+      }
+      expect(escrituras()).toEqual([]);
+      // Sin la opción el vivo (all) difiere de 'none': hay que apagar.
+      expect(correr(RE()).codigo).toBe(1);
+    });
+
+    it('sin la opción vuelve a none (así se apaga a las 72 h)', () => {
+      prepararCargado();
+      expect(correr([...RE(), ...GE(enHoras(72)), ...APLICAR]).codigo).toBe(0);
+      rmSync(join(dir, 'llamadas'), { force: true });
+      const r = correr([...RE(), ...APLICAR]);
+      expect(r.codigo).toBe(0);
+      expect(escrituras()).toEqual([`PUT /workflows/${flujos()[0].id}`]);
+      expect(ajustes().saveDataSuccessExecution).toBe('none');
+      expect(ajustes().saveDataErrorExecution).toBe('none');
+    });
+
+    it('sin la opción, una recarga normal escribe none', () => {
+      prepararCargado(); envejecer();
+      expect(correr([...RE(), ...APLICAR]).codigo).toBe(0);
+      expect(ajustes().saveDataSuccessExecution).toBe('none');
+      expect(ajustes().saveDataErrorExecution).toBe('none');
+    });
+
+    const rechaza = (args: string[], texto?: RegExp) => {
+      prepararCargado(); envejecer();
+      const antes = leerTxt(join(dir, 'wfs.json'));
+      for (const extra of [[], APLICAR]) {
+        const r = correr([...args, ...extra]);
+        expect(r.codigo).toBe(2);
+        expect(llamadas()).toEqual([]);
+        expect(leerTxt(join(dir, 'wfs.json'))).toBe(antes);
+        if (texto) expect(r.salida).toMatch(texto);
+      }
+    };
+    it('fecha pasada: rechaza sin tocar n8n', () => rechaza([...RE(), ...GE(enHoras(-1))], /ya pasó/));
+    it('sin zona: rechaza sin tocar n8n', () => rechaza([...RE(), ...GE(enHoras(72).slice(0, 16))], /CON zona/));
+    it('a más de 7 días: rechaza sin tocar n8n', () => rechaza([...RE(), ...GE(enHoras(24 * 7 + 2))], /7 días/));
+    it('fecha imposible: rechaza sin tocar n8n', () => rechaza([...RE(), ...GE('2099-13-45T10:00-04:00')], /no es válida|7 días/));
+    it('texto que no es fecha: rechaza sin tocar n8n', () => rechaza([...RE(), ...GE('mañana')], /CON zona/));
+    it('fuera de --recargar (cargar, --activar): rechaza sin tocar n8n', () => {
+      for (const modo of [[], ['--activar']]) {
+        const r = correr([...A(), ...modo, ...GE(enHoras(72)), ...APLICAR]);
+        expect(r.codigo).toBe(2);
+        expect(r.salida).toContain('solo acompaña a --recargar');
+        expect(llamadas()).toEqual([]);
+      }
+    });
+  });
+
+  describe('cerrojos (cada uno sale 2 sin una sola escritura, en seco y con --aplicar)', () => {
+    it('C1 no hay flujo vivo', () => {
+      const r = correr([...RE(), ...APLICAR]);
+      expect(r.codigo).toBe(2);
+      expect(escrituras()).toEqual([]);
+      expect(flujos()).toEqual([]);
+    });
+
+    it('C2 falta la credencial del timbre', () => niega(() => writeFileSync(join(dir, 'creds.json'), JSON.stringify(creds().filter((c) => !c.name.startsWith('Salida de persona (timbre')))), /credencial del timbre no existe/));
+    it('C2 la credencial del timbre está repetida', () => niega(() => writeFileSync(join(dir, 'creds.json'), JSON.stringify([...creds(), { id: 'tdup', name: `Salida de persona (timbre ${ALIAS})`, type: 'httpHeaderAuth' }])), /estado ambiguo/));
+
+    it('C3 el flujo vivo, leído por su id, no se llama exactamente así', () => niega(() => writeFileSync(join(dir, 'get-renombrado'), ''), /nombre no es exacto|no es «/));
+    it('C3 el flujo vivo, leído por su id, trae otro id', () => niega(() => writeFileSync(join(dir, 'get-otro-id'), ''), /único con el nombre/));
+    it('C3 hay dos flujos con el mismo nombre', () => niega(() => guardarFlujos([...flujos(), { ...flujos()[0], id: 'wdup' }]), /estado ambiguo/));
+
+    it('C4 el flujo vivo no tiene nodo Timbre', () => niega(() => alterar((f) => { f.nodes = f.nodes.filter((n) => n.name !== 'Timbre'); }), /exactamente un nodo/));
+    it('C4 el nodo Timbre no es de tipo webhook', () => niega(() => alterar((f) => { timbre(f).type = 'n8n-nodes-base.noOp'; }), /exactamente un nodo/));
+    it('C4 hay dos nodos Timbre', () => niega(() => alterar((f) => { f.nodes.push({ ...timbre(f), parameters: { ...timbre(f).parameters, path: `${PATH}x` } }); }), /exactamente un nodo/));
+
+    it('C5 el path no tiene forma de capacidad', () => niega(() => alterar((f) => { timbre(f).parameters.path = 'corto'; }), /forma de una capacidad/));
+    it('C5 el path es un marcador sin reponer', () => niega(() => alterar((f) => { timbre(f).parameters.path = 'REEMPLAZAR_RUTA_TIMBRE'; }), /forma de una capacidad/));
+
+    it('C6 el Timbre no exige headerAuth', () => niega(() => alterar((f) => { timbre(f).parameters.authentication = 'none'; }), /headerAuth/));
+
+    it('C7 el Timbre lleva el id de otra credencial', () => niega(() => alterar((f) => { timbre(f).credentials = { httpHeaderAuth: { id: 'o1', name: `Salida de persona (timbre ${ALIAS})` } }; }), /exactamente la credencial del timbre/));
+    it('C7 el Timbre lleva el nombre de otra credencial', () => niega(() => alterar((f) => { const c = timbre(f).credentials!.httpHeaderAuth; timbre(f).credentials = { httpHeaderAuth: { id: c.id, name: 'NovuChat ingesta (otro)' } }; }), /exactamente la credencial del timbre/));
+    it('C7 el Timbre lleva una credencial de más', () => niega(() => alterar((f) => { timbre(f).credentials = { ...timbre(f).credentials, whatsAppApi: { id: 'g1', name: `WhatsApp ${ALIAS} (envío)` } }; }), /exactamente la credencial del timbre/));
+
+    it('C8 el webhookId del Timbre no es el estable del alias', () => niega(() => alterar((f) => { timbre(f).webhookId = '00000000-0000-0000-0000-000000000000'; }), /webhookId/));
+
+    it('C9 otro flujo usa la misma ruta del timbre', () => niega(() => guardarFlujos([...flujos(), otroFlujo([{ name: 'X', type: 'n8n-nodes-base.webhook', parameters: { path: PATH } }])]), /misma ruta/));
+    it('C9 otro flujo cita la credencial del timbre', () => niega(() => {
+      const c = creds().find((x) => x.name.startsWith('Salida de persona (timbre'))!;
+      guardarFlujos([...flujos(), otroFlujo([{ name: 'X', type: 'n8n-nodes-base.httpRequest', parameters: {}, credentials: { httpHeaderAuth: { id: c.id, name: c.name } } }])]);
+    }, /cita la credencial del timbre/));
+
+    it('C13 sin flujo de alertas: no escribe', () => niega(() => writeFileSync(join(dir, 'sin-alerta'), ''), /Error de envío incierto/));
+    it('C13 el flujo de alertas repetido: no escribe', () => niega(() => writeFileSync(join(dir, 'alerta-repetida'), ''), /flujos llamados/));
+
+    it('C14 flujo activo con borrador distinto de la publicada: no escribe (falla cerrado)', () => niega(() => {
+      alterar((f) => { f.active = true; f.activeVersionId = 'vieja'; });
+    }, /sin publicar|difiere de la versi/));
+    it('C14 flujo activo y n8n sin versionId/activeVersionId: no escribe (falla cerrado)', () => niega(() => {
+      activoPublicado(); writeFileSync(join(dir, 'sin-versiones'), '');
+    }, /no puedo saber qué versión corre/));
+  });
+});
+
+describe('cargar-timbre-n8n.sh: --crear-rele-inerte (solo la credencial del relé de un cliente real)', () => {
+  const REAL = 'cliente04';
+  const NOMBRE = `Relé inerte (${REAL})`;
+  const R = () => ['--alias', REAL, '--env', envFile, '--crear-rele-inerte'];
+  const registroRuta = () => join(runtime, `novuchat-credenciales-creadas-${REAL}.json`);
+  const propias = () => creds().filter((c) => c.name === NOMBRE);
+
+  it('seco: dice que no existe, solo lee (GET) y sale 1', () => {
+    const r = correr(R());
+    expect(r.codigo).toBe(1);
+    expect(r.salida).toContain(NOMBRE);
+    expect(r.salida).toContain('no existe');
+    expect(r.salida).toContain('(haría)');
+    expect(escrituras()).toEqual([]);
+    expect(propias()).toEqual([]);
+    expect(existe(registroRuta())).toBe(false);
+  });
+
+  it('--aplicar crea UNA httpHeaderAuth con el valor inerte fijo, la anota como suya y relee; no toca las demás', () => {
+    const antes = creds();
+    const r = correr([...R(), ...APLICAR]);
+    expect(r.codigo).toBe(0);
+    expect(escrituras()).toEqual(['POST /credentials']);
+    const nuevas = propias();
+    expect(nuevas).toHaveLength(1);
+    expect(nuevas[0]?.type).toBe('httpHeaderAuth');
+    expect(nuevas[0]?._data).toEqual({ name: 'Authorization', value: 'Bearer INERTE-NO-ENVIAR' });
+    for (const c of antes) expect(creds().find((x) => x.id === c.id)).toEqual(c);
+    expect(creds()).toHaveLength(antes.length + 1);
+    expect(modoDe(registroRuta())).toBe(0o600);
+    expect(JSON.parse(leerTxt(registroRuta()))).toEqual({ alias: REAL, creadas: { releInerte: nuevas[0]?.id } });
+    expect(r.salida).toContain('relectura');
+  });
+
+  it('no lee gcloud ni WA_TOKEN ni la entrega: de --env solo la dirección y la clave de n8n', () => {
+    writeFileSync(envFile, `N8N_BASE_URL=${BASE}\nN8N_API_KEY=${API_KEY}\nWA_TOKEN="${WA_TOKEN}"\nWABA_ID=${WABA_ID}\n`, { mode: 0o600 });
+    chmodSync(envFile, 0o600);
+    const r = correr([...R(), ...APLICAR]);
+    expect(r.codigo).toBe(0);
+    expect(existe(join(dir, 'gcloud-llamadas'))).toBe(false);
+    expect(JSON.stringify(creds())).not.toContain(WA_TOKEN);
+    expect(existe(entregaRuta())).toBe(true);
+  });
+
+  it('es idempotente: con la credencial ya creada dice «nada que hacer», sale 0 y no escribe de nuevo', () => {
+    expect(correr([...R(), ...APLICAR]).codigo).toBe(0);
+    const una = propias()[0];
+    const r = correr([...R(), ...APLICAR]);
+    expect(r.codigo).toBe(0);
+    expect(r.salida).toContain('nada que hacer');
+    expect(escrituras()).toEqual(['POST /credentials']);
+    expect(propias()).toEqual([una]);
+    const s = correr(R());
+    expect(s.codigo).toBe(0);
+    expect(s.salida).toContain('la creó este script');
+  });
+
+  it('una credencial con ese nombre pero de otro tipo: aborta con 2 sin escribir (no se pisa)', () => {
+    instancia([{ id: 'x1', name: NOMBRE, type: 'whatsAppApi' }]);
+    for (const extra of [[], APLICAR]) {
+      const r = correr([...R(), ...extra]);
+      expect(r.codigo).toBe(2);
+      expect(r.salida).toContain('OTRO tipo');
+    }
+    expect(escrituras()).toEqual([]);
+  });
+
+  it('duplicados con ese nombre: aborta con 2 sin escribir', () => {
+    instancia([{ id: 'd1', name: NOMBRE, type: 'httpHeaderAuth' }, { id: 'd2', name: NOMBRE, type: 'httpHeaderAuth' }]);
+    const r = correr([...R(), ...APLICAR]);
+    expect(r.codigo).toBe(2);
+    expect(escrituras()).toEqual([]);
+  });
+
+  it('un alias de ensayo se niega (ahí --crear-credenciales ya crea la suya): 2 y ni una llamada', () => {
+    for (const a of ['demoA', 'demoB']) {
+      const r = correr(['--alias', a, '--env', envFile, '--crear-rele-inerte']);
+      expect(r.codigo).toBe(2);
+      expect(r.salida).toContain('de ensayo');
+    }
+    expect(llamadas()).toEqual([]);
+  });
+
+  it.each([
+    ['con --cred-rele', ['--cred-ingesta', 'a', '--cred-envio', 'b', '--cred-rele', 'c']],
+    ['con --rele-inerte --canal-graph', ['--rele-inerte', '--canal-graph']],
+    ['con --tabla-demo-a', ['--tabla-demo-a']],
+    ['con otro modo (--activar)', ['--activar']],
+    ['con --crear-credenciales', ['--crear-credenciales']],
+  ])('no se combina %s: 2 y ni una llamada', (_t, extra) => {
+    const r = correr([...R(), ...extra]);
+    expect(r.codigo).toBe(2);
+    expect(llamadas()).toEqual([]);
+  });
+
+  it('un alias con nombre de otro sistema (lista negra) se niega: 2 y ni una llamada', () => {
+    for (const a of ['receptor1', 'otpX']) {
+      const r = correr(['--alias', a, '--env', envFile, '--crear-rele-inerte']);
+      expect(r.codigo).toBe(2);
+      expect(llamadas()).toEqual([]);
+    }
+  });
+
+  it('si el POST falla (500): sale 3, no crea nada y no deja registro', () => {
+    writeFileSync(join(dir, 'falla-post-credencial'), '');
+    const r = correr([...R(), ...APLICAR]);
+    expect(r.codigo).toBe(3);
+    expect(propias()).toEqual([]);
+    expect(existe(registroRuta())).toBe(false);
+  });
+
+  it('una credencial con ese nombre que no creó el script: el seco no escribe y lo dice', () => {
+    instancia([{ id: 'x9', name: NOMBRE, type: 'httpHeaderAuth' }]);
+    const r = correr(R());
+    expect(r.codigo).toBe(0);
+    expect(r.salida).toContain('no consta que la creara este script');
+    expect(escrituras()).toEqual([]);
+  });
+
+  it('--aplicar sin --confirmo produccion se niega sin llamar a n8n', () => {
+    const r = correr([...R(), '--aplicar']);
+    expect(r.codigo).toBe(2);
+    expect(llamadas()).toEqual([]);
+  });
+
+  it('un --env con permisos de más se niega con --aplicar', () => {
+    chmodSync(envFile, 0o644);
+    const r = correr([...R(), ...APLICAR]);
+    expect(r.codigo).toBe(2);
+    expect(llamadas()).toEqual([]);
   });
 });

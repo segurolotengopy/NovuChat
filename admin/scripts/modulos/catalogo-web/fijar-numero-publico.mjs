@@ -46,25 +46,45 @@
  * ruta (sin el campo la página no ofrece «Volver al chat»), con los mismos
  * negados que fijar. Es excluyente con `--numero`. Deja `actualizadoPor` = el
  * operador y una entrada de auditoría `quitar_numero_publico` con el valor
- * anterior y los últimos cuatro de la línea. Si ya no hay campo, dice «Ya estaba
- * así» y no escribe ni audita. No toca el alias, la WABA ni el webhook.
+ * anterior y los últimos cuatro de la línea, y deja `numeroPublicoAuto: false` para que la
+ * plataforma NO vuelva a fijarlo sola desde Meta (`configuracionFlujo`); fijar a mano borra esa marca.
+ * Si ya no hay campo y la marca ya está, dice «Ya estaba así» y no escribe ni audita. No toca el alias, la WABA ni el webhook.
  *
  * `--operador` es obligatorio (la misma validación que `asignar-numero.mjs`): es
  * quien queda como `actualizadoPor` de la ruta y como `uid` de la auditoría.
  *
- * Dos avisos operativos:
- *   - `asignarNumero` (la callable) REEMPLAZA el documento de la ruta y borraría
- *     este campo; `asignar-numero.mjs` escribe con merge y lo conserva. Con un
- *     número nuevo (`--reemplaza`) la ruta es otra: hay que volver a fijarlo.
+ * Tres avisos operativos:
+ *   - EL PRIMERO QUE ESCRIBE GANA, y no se compara con Meta: desde el 27/11/2026 la plataforma
+ *     también fija el número sola (`configuracionFlujo`, con `lineaVisible` del flujo) si la ruta no lo
+ *     tiene ni fue quitado a mano; este script, al fijar a mano, lo sobrescribe y borra la marca.
+ *   - `asignarNumero` (la callable) escribe con merge y CONSERVA `numeroPublico` y `numeroPublicoAuto`.
+ *     Lo que borra TODO es `liberarNumero` (borra el documento de la ruta): un número reasignado nace sin
+ *     nada del dueño anterior, así que pierde también la marca y, si no tiene número, la plataforma lo
+ *     vuelve a fijar sola con el primer mensaje.
+ *   - `--quitar` solo alcanza la línea de `waPhoneNumberId` del comercio.
  */
 const args = process.argv.slice(2);
 const opcion = (n) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : undefined; };
 const APLICAR = args.includes('--aplicar');
 const QUITAR = args.includes('--quitar');
-const PROYECTO = (opcion('proyecto') ?? '').trim();
+// `--proyecto-env <NOMBRE>`: el id del proyecto sale de una variable de entorno del proceso (no queda en la línea de comandos).
+const NOMBRE_PROYECTO_ENV = (opcion('proyecto-env') ?? '').trim();
+if (NOMBRE_PROYECTO_ENV && !/^[A-Z][A-Z0-9_]{2,40}$/.test(NOMBRE_PROYECTO_ENV)) { console.error('  ✗ --proyecto-env: nombre de variable inválido'); process.exit(2); }
+const PROYECTO = (NOMBRE_PROYECTO_ENV ? String(process.env[NOMBRE_PROYECTO_ENV] ?? '') : (opcion('proyecto') ?? '')).trim();
 const TENANT = (opcion('tenant') ?? '').trim();
-const NUMERO = (opcion('numero') ?? '').trim();
-const OPERADOR = (opcion('operador') ?? '').trim().toLowerCase();
+// SIN VALORES EN LA LÍNEA DE COMANDOS (26/11/2026; lo usa `scripts/fijar-numero-publico-comercio.sh`): `--numero-env <NOMBRE>` y
+// `--operador-env <NOMBRE>` toman el número público y el correo de variables de entorno del proceso. Con `--numero-env` el número
+// público tampoco se imprime entero (solo sus últimas cuatro cifras).
+const nombreEnv = (o) => {
+  const n = (opcion(o) ?? '').trim();
+  if (n === '') return '';
+  if (!/^[A-Z][A-Z0-9_]{2,40}$/.test(n)) { console.error(`  ✗ --${o}: nombre de variable inválido`); process.exit(2); }
+  return String(process.env[n] ?? '').trim();
+};
+const OCULTAR_NUMERO = args.includes('--numero-env');
+const NUMERO = args.includes('--numero-env') ? nombreEnv('numero-env') : (opcion('numero') ?? '').trim();
+const OPERADOR = (args.includes('--operador-env') ? nombreEnv('operador-env') : (opcion('operador') ?? '')).trim().toLowerCase();
+const verNum = (v) => (OCULTAR_NUMERO && v !== '' ? ult4(v) : v);
 
 const rojo = (t) => console.error(`\x1b[1;31m${t}\x1b[0m`);
 const verde = (t) => console.log(`\x1b[1;32m${t}\x1b[0m`);
@@ -84,7 +104,7 @@ if (!ID_TENANT.test(TENANT)) problemas.push('--tenant no es un identificador vá
 if (!CORREO.test(OPERADOR)) problemas.push('--operador <correo> es obligatorio: es quien queda en la auditoría');
 if (QUITAR) {
   // Excluyente con `--numero`: o se fija, o se quita; nunca las dos cosas.
-  if (args.includes('--numero')) problemas.push('--quitar y --numero son excluyentes');
+  if (args.includes('--numero') || args.includes('--numero-env')) problemas.push('--quitar y --numero son excluyentes');
 } else if (!NUMERO_PUBLICO.test(NUMERO)) {
   problemas.push('--numero tiene que ser solo dígitos, de 8 a 15, con el prefijo del país '
     + '(sin +, sin espacios, sin cero inicial)');
@@ -134,12 +154,18 @@ try {
       phoneNumberId,
       antes: typeof antes === 'string' ? antes : '',
       // Quitar: ya está si el campo no existe (aunque hubiera basura, se quita).
-      igual: QUITAR ? antes === undefined : antes === NUMERO,
+      // Quitar también exige la marca `numeroPublicoAuto: false`: sin ella la plataforma volvería a fijarlo sola.
+      // Fijar a mano exige que no quede la marca.
+      igual: QUITAR
+        ? antes === undefined && ruta.get('numeroPublicoAuto') === false
+        : antes === NUMERO && ruta.get('numeroPublicoAuto') === undefined,
     };
     if (!APLICAR || resumen.igual) return resumen;
 
     tx.update(refRuta, {
       numeroPublico: QUITAR ? FieldValue.delete() : NUMERO,
+      // Quitar a mano apaga el fijado automático desde Meta; fijar a mano borra esa marca.
+      numeroPublicoAuto: QUITAR ? false : FieldValue.delete(),
       actualizadoPor: OPERADOR,
       actualizadoEn: Timestamp.now(),
     });
@@ -162,11 +188,11 @@ if (plan[NEGADO]) {
 }
 
 console.log();
-console.log(`  Proyecto : ${PROYECTO}`);
+console.log(`  Proyecto : ${NOMBRE_PROYECTO_ENV ? '(del entorno)' : PROYECTO}`);
 console.log(`  Comercio : ${TENANT}  ·  línea ${ult4(plan.phoneNumberId)}`);
-console.log(`  Operador : ${OPERADOR}`);
-console.log(`  Antes    : ${plan.antes === '' ? '(sin número público)' : plan.antes}`);
-console.log(`  Después  : ${QUITAR ? '(sin número público)' : NUMERO}`);
+console.log(`  Operador : ${args.includes('--operador-env') ? '(del entorno)' : OPERADOR}`);
+console.log(`  Antes    : ${plan.antes === '' ? '(sin número público)' : (QUITAR ? ult4(plan.antes) : verNum(plan.antes))}`);
+console.log(`  Después  : ${QUITAR ? '(sin número público)' : verNum(NUMERO)}`);
 console.log();
 
 if (plan.igual) {

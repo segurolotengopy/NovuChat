@@ -130,12 +130,26 @@ for (let i = 0; i < $input.all().length; i++) {
   const fallo = item.json.error !== undefined
     || (item.json.output === undefined && item.json.text === undefined);
   const bruto = fallo ? '' : String(item.json.output ?? item.json.text ?? '').trim();
-  const enviarQr = /\[ENVIAR_QR\]/i.test(bruto);
-  const pedidoConfirmado = /\[PEDIDO_CONFIRMADO\]/i.test(bruto);
+  let enviarQr = /\[ENVIAR_QR\]/i.test(bruto);
+  let pedidoConfirmado = /\[PEDIDO_CONFIRMADO\]/i.test(bruto);
+  // VENTA APAGADA POR DATO (B3a, 29/11/2026; diseño de la dueña del core). Un negocio que NO vende por chat (CEAMI: un jardín infantil) lo dice con
+  // el dato `ventaApagada: true` de «Config base»; por defecto es falso y el Demo B no cambia. El prompt no es una barrera: con el dato encendido,
+  // [ENVIAR_QR], [REENVIAR_QR] y [PEDIDO_CONFIRMADO] se QUITAN y se IGNORAN (no sale QR, ni confirmación, ni `textoPagoSimulado` por el camino del
+  // agente); el cobro de demostración, si lo hay, va solo por el código del menú. Y la promesa que acompañaba a la marca («te envío el QR») pasa por
+  // el filtro de promesas sin respaldo de más abajo: se quita, y si no queda nada, se pasa con una persona (aviso + botón).
+  const ventaApagada = ent.ventaApagada === true || String(ent.ventaApagada ?? '').trim().toLowerCase() === 'true';
+  const marcaDeVentaIgnorada = ventaApagada && (enviarQr || pedidoConfirmado || /\[REENVIAR_QR\]/i.test(bruto));
+  if (ventaApagada) { enviarQr = false; pedidoConfirmado = false; }
+  // MENÚ INTERACTIVO POR DATOS (CEAMI, 29/11/2026): con el dato `menu`, el cobro de demostración lo lleva el código («Menú por código») y
+  // una confirmación de pago SIMULADO solo cabe con un QR de demostración PENDIENTE (`cobroPendiente === 'si'`). Sin él la marca se ignora:
+  // no sale `textoPagoSimulado` («Pago verificado (SIMULADO…)») ni el aviso del pedido. Sin `menu` nada cambia (el Demo B queda igual).
+  const sinQrDeDemo = pedidoConfirmado && ent.menu !== undefined && ent.menu !== null && String(ent.menu).trim() !== ''
+    && String(ent.cobroPendiente || '') !== 'si';
+  if (sinQrDeDemo) pedidoConfirmado = false;
   // [TRANSFERIR]: el modelo pide pasar con una persona del negocio. La marca la
   // convierte el codigo en aviso al dueno (una vez por telefono y ventana de
   // 24 h) y en un boton para escribirle directo, dentro del mismo mensaje.
-  const pideTransferir = /\[TRANSFERIR\]/i.test(bruto);
+  let pideTransferir = /\[TRANSFERIR\]/i.test(bruto);
   const numeroDuenoLimpio = String(ent.numeroDueno ?? '').replace(/\D/g, '');
   // [ENVIAR_CATALOGO]: el agente pide derivar al catalogo web propio. La marca
   // se obedece SIEMPRE, aunque la configuracion diga que esta apagado: quien
@@ -147,7 +161,7 @@ for (let i = 0; i < $input.all().length; i++) {
   // ella el modelo INVENTA (Platinum, 20/09/2026: «el sistema automatico de
   // pagos por QR no esta disponible», que era mentira). Solo vale si hay un QR
   // pendiente de verdad; si no lo hay, la marca se ignora y el turno sigue.
-  const reenviarQr = /\[REENVIAR_QR\]/i.test(bruto)
+  const reenviarQr = !ventaApagada && /\[REENVIAR_QR\]/i.test(bruto)
     && String(ent.cobroPendiente || '') === 'si';
 
   // Quita las marcas conocidas y cualquier otra marca en corchetes que el
@@ -163,10 +177,102 @@ for (let i = 0; i < $input.all().length; i++) {
 
   const avisos = [];
   if (fallo) avisos.push('fallo_modelo');
+  if (sinQrDeDemo) avisos.push('confirmacion_sin_qr_de_demo');
+  if (marcaDeVentaIgnorada) avisos.push('venta_apagada');
   // Sin numero del dueno no hay a quien transferir ni boton que dar: la marca
   // se ignora, se deja constancia y el texto no promete nada (filtro PROMESA).
   let transferir = pideTransferir && numeroDuenoLimpio !== '';
   if (pideTransferir && !transferir) avisos.push('transferencia_sin_numero');
+
+  // --- CANDADO DE EXISTENCIAS: RED SECUNDARIA (24/11/2026) --------------------
+  // El Demo B ofrecio una gaseosa con existencias 0. `Config del negocio` ya saca lo agotado del catalogo del prompt (`agotadosNombres`,
+  // texto JSON con los nombres que el servidor marco `agotado`), pero el modelo puede nombrar uno igual. Si en el mismo turno sale
+  // [ENVIAR_QR] o [PEDIDO_CONFIRMADO] y el texto NOMBRA un item agotado, no sale el QR ni se confirma el pedido: se pasa con una persona
+  // (politica del 21/09: aviso + boton). Es una red SECUNDARIA y por TEXTO: el cobro por chat sigue tomando el total del texto del modelo
+  // (`Preparar QR de cobro`), no de una lista de items; ese hueco de fondo esta anotado en docs/arquitectura/ y no se resuelve aca.
+  // Comparacion por PALABRAS, normalizada: sin tildes ni mayusculas ni signos. Dos palabras son la misma si comparten alguna variante de
+  // numero (tal cual, sin «s», sin «es», «-ces» -> «z»): «leches»/«leche», «nueces»/«nuez», «gaseosas»/«gaseosa». El nombre del item se busca
+  // como secuencia contigua de palabras, completo o sin lo que va entre parentesis; una palabra corta («Té») se compara entera, nunca como
+  // pedazo de otra. Un agotado que coincide DENTRO de un nombre disponible mas largo presente en el texto («Coca» agotada y «Coca Zero»
+  // disponible) no cuenta. Lo contrario es el lado seguro y se deja asi: «la gaseosa no hay; te cobro el jugo [ENVIAR_QR]» tambien se bloquea.
+  let agotadosNombres = [];
+  try { agotadosNombres = JSON.parse(String(ent.agotadosNombres || '[]')); } catch (e) { agotadosNombres = []; }
+  let disponiblesNombres = [];
+  try { disponiblesNombres = JSON.parse(String(ent.disponiblesNombres || '[]')); } catch (e) { disponiblesNombres = []; }
+  const palabrasDe = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9ñ]+/).filter((w) => w !== '');
+  const variantes = (w) => {
+    const v = new Set([w]);
+    if (w.length > 2 && /s$/.test(w)) v.add(w.slice(0, -1));
+    if (w.length > 3 && /es$/.test(w)) v.add(w.slice(0, -2));
+    if (w.length > 4 && /ces$/.test(w)) v.add(w.slice(0, -3) + 'z');
+    return v;
+  };
+  const mismaPalabra = (a, b) => { const va = variantes(a); for (const x of variantes(b)) if (va.has(x)) return true; return false; };
+  const formasDe = (n) => [palabrasDe(n), palabrasDe(String(n ?? '').replace(/\([^)]*\)/g, ' '))].filter((q) => q.length > 0);
+  // Todos los tramos [desde, hasta) del texto donde aparece alguno de los nombres.
+  const tramosDe = (hay, nombres) => {
+    const r = [];
+    for (const n of (Array.isArray(nombres) ? nombres : [])) {
+      for (const q of formasDe(n)) {
+        if (q.join('').length < 2) continue;
+        for (let k = 0; k + q.length <= hay.length; k++) {
+          if (q.every((w, m) => mismaPalabra(w, hay[k + m]))) r.push([k, k + q.length]);
+        }
+      }
+    }
+    return r;
+  };
+  const nombraAgotado = (t) => {
+    const hay = palabrasDe(t);
+    const disp = tramosDe(hay, disponiblesNombres);
+    return tramosDe(hay, agotadosNombres).some(([a, b]) => !disp.some(([c, d]) => c <= a && b <= d && (d - c) > (b - a)));
+  };
+  if ((enviarQr || pedidoConfirmado) && !fallo && nombraAgotado(texto)) {
+    enviarQr = false;
+    pedidoConfirmado = false;
+    pideTransferir = true;
+    transferir = numeroDuenoLimpio !== '';
+    avisos.push('candado_agotado');
+    const quienAtiende = String(ent.nombreNegocio ?? '').trim() || 'el negocio';
+    texto = transferir
+      ? 'Disculpa, uno de los productos de tu pedido no está disponible por ahora, así que todavía no te envío el QR de pago. Toca el botón y escríbele directo a ' + quienAtiende + ' para revisar tu pedido.'
+      : 'Disculpa, uno de los productos de tu pedido no está disponible por ahora, así que todavía no te envío el QR de pago. Dime qué prefieres cambiar y lo revisamos.';
+  }
+
+  // --- CANDADO DE MONEDA: UN PEDIDO MIXTO NO SE COBRA (27/11/2026, revision del #1136) ----------------------------------------------------------
+  // Un catalogo puede tener precios en monedas distintas (cada item trae la suya). El modelo NO convierte ni suma monedas distintas (lo dice el prompt),
+  // pero el prompt no es una barrera: si el turno que va a COBRAR ([ENVIAR_QR] o [PEDIDO_CONFIRMADO]) cotiza dos o mas monedas en su texto, no sale
+  // el QR ni la confirmacion --el total seria una suma de monedas distintas-- y se pasa con una persona (politica del 21/09: aviso + boton), con un texto
+  // fijo SIN cifras. Es el hermano del candado de existencias: mismo camino de salida, mismo costo (0 mensajes al cliente: cambia un texto por otro;
+  // +1 aviso al negocio solo en este caso). «Cotiza» = una cifra pegada al nombre de la moneda («350 Bs», «USD 50», «$20», «U$S 20», «USD: 20», «*USD* 20», «20 (USD)», «20 dls»; hasta 3 separadores `:*()` o espacios entre cifra y moneda): nombrar monedas sin cifra
+  // («aceptamos bolivianos o dolares») no cuenta. Las cifras se acotan a 15 caracteres para que un texto enorme no cueste tiempo cuadratico.
+  const MONEDAS_COTIZADAS = [
+    ['BS', 'bs\\.?|\\$b|bob|bolivianos?'], ['USD', 'usd|us\\$|u\\$s|u\\$d|\\$us|\\$(?!b)|dls|us\\s?d[oó]lar(?:es)?|d[oó]lar(?:es)?|dlrs?'],
+    // «peso(s)» seguido de una cifra y una unidad de medida («peso 2 kg») es un peso fisico, no la moneda.
+    ['ARS', 'ars|\\$ars|pesos?(?!\\s{0,2}\\d[\\d.,]{0,14}\\s{0,2}(?:kgs?|grs?|g|lbs?|mg|ml|lts?|l|cm|mm|m)(?![\\p{L}]))'], ['EUR', 'eur|euros?|€'],
+    ['BRL', 'brl|r\\$'], ['PEN', 'pen|soles?'], ['CLP', 'clp'], ['MXN', 'mxn'], ['GBP', 'gbp'], ['PYG', 'pyg'], ['UYU', 'uyu'], ['CHF', 'chf'],
+  ];
+  const monedasCotizadas = (t) => {
+    const hay = new Set();
+    for (const [codigo, palabras] of MONEDAS_COTIZADAS) {
+      const re = new RegExp('(?:\\d[\\d.,]{0,14}[:*()\\s]{0,3}(?:' + palabras + ')(?![\\p{L}])|(?<![\\p{L}])(?:' + palabras + ')[:*()\\s]{0,3}\\d)', 'iu');
+      if (re.test(t)) hay.add(codigo);
+    }
+    return hay;
+  };
+  if ((enviarQr || pedidoConfirmado) && !fallo && monedasCotizadas(texto).size >= 2) {
+    enviarQr = false;
+    pedidoConfirmado = false;
+    pideTransferir = true;
+    transferir = numeroDuenoLimpio !== '';
+    avisos.push('candado_moneda');
+    // El texto fijo NO lleva cifras: un nombre con digitos («Tienda 24/7») se reemplaza por «el negocio».
+    const nombreM = String(ent.nombreNegocio ?? '').trim();
+    const quienAtiendeM = nombreM !== '' && !/\d/.test(nombreM) ? nombreM : 'el negocio';
+    texto = transferir
+      ? 'Disculpa, tu pedido tiene productos con precios en monedas distintas, así que todavía no te envío el QR de pago. Toca el botón y escríbele directo a ' + quienAtiendeM + ' para revisar tu pedido.'
+      : 'Disculpa, tu pedido tiene productos con precios en monedas distintas, así que todavía no te envío el QR de pago. Dime qué prefieres cambiar y lo revisamos.';
+  }
 
   // ¿EL TEXTO VA EN EL PIE DE LA IMAGEN, O APARTE? (23/09/2026)
   //
@@ -182,6 +288,42 @@ for (let i = 0; i < $input.all().length; i++) {
   // el total del cliente. Nunca se trunca lo que el cliente tiene que leer.
   const TOPE_TEXTO_EN_PIE = 700;
 
+  // --- NEGATIVA SIN RESPALDO (Andres, 08/12/2026; en venta desde el 10/12/2026) ---
+  // Las consultas se responden en afirmativo y lo que no se sabe se pasa con una persona: si el texto del modelo NIEGA un servicio que ningun dato del
+  // comercio respalda («no hacemos reservas», «por el momento no hay cupos»), la oracion se quita y el turno deriva (aviso al dueno + boton, el aviso
+  // una vez por telefono y ventana de 24 h). Va por DATO: `negativaSinRespaldo` de «Config base» (objeto o texto JSON `{ temas: [...], respaldos: [...] }`,
+  // listas de expresiones sobre texto sin tildes ni mayusculas). Sin el dato no corre y el flujo queda como estaba; con un dato invalido tampoco corre
+  // y queda el aviso `negativa_dato_invalido`. La regla vieja NIEGA_SERVICIO sigue. La pieza es core/texto/negativa-sin-respaldo.js. Va ANTES de las redes de la prohibicion 3, que deciden sobre el texto final.
+  if (ent.negativaSinRespaldo !== undefined && ent.negativaSinRespaldo !== null && String(ent.negativaSinRespaldo).trim() !== '') {
+    let datoNeg = null;
+    try {
+      const crudo = typeof ent.negativaSinRespaldo === 'string' ? JSON.parse(ent.negativaSinRespaldo) : ent.negativaSinRespaldo;
+      // Un patron con cuantificadores anidados («(a+)+$») es un riesgo de ReDoS: dato invalido.
+      const anidado = /\((?:[^()\\]|\\.)*[+*]\)[+*{]/;
+      const lista = (v) => Array.isArray(v) && v.every((x) => typeof x === 'string' && x.trim() !== '' && !anidado.test(x));
+      if (crudo !== null && typeof crudo === 'object' && !Array.isArray(crudo) && lista(crudo.temas ?? []) && lista(crudo.respaldos ?? [])) {
+        const unir = (v) => (v && v.length > 0 ? new RegExp(v.map((x) => '(?:' + x + ')').join('|')) : null);
+        datoNeg = { temas: unir(crudo.temas), respaldos: unir(crudo.respaldos) };
+      }
+    } catch (e) { datoNeg = null; }
+    if (datoNeg === null) avisos.push('negativa_dato_invalido');
+    else if (!fallo && texto && !pedirCatalogo && numeroDuenoLimpio !== '') {
+      const normNeg = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const neg = ctNegativaSinRespaldo(texto, {
+        norm: normNeg,
+        oraciones: (t) => t.split(/(?<=[.!?…])\s+/).filter((o) => o.trim() !== ''),
+        respaldos: datoNeg.respaldos,
+        temas: datoNeg.temas,
+        consulta: String(ent.userInput ?? ''),
+      });
+      if (neg.hay) {
+        texto = neg.resto;
+        transferir = true;
+        avisos.push('negativa_sin_respaldo');
+      }
+    }
+  }
+
   // --- Prohibición 4: el agente no niega ser una IA ---------------------
   if (NIEGA_IA.test(texto)) {
     // Si la empresa le puso nombre al asistente (consola, 15/09/2026), la
@@ -191,6 +333,24 @@ for (let i = 0; i < $input.all().length; i++) {
     texto = texto.replace(new RegExp(NIEGA_IA.source, 'gi'), () => 'sí, soy ' + (quien ? quien + ', ' : '')
       + 'un asistente virtual con inteligencia artificial');
     avisos.push('correccion_ia');
+  }
+
+  // --- VENTA APAGADA: NI CONFIRMACIÓN SIMULADA NI AFIRMACIÓN DE PAGO POR EL AGENTE (B3a) ---
+  // Sin venta no hay cobro que rotular: lo que afirme un pago (o el `textoPagoSimulado` copiado del prompt viejo) se QUITA en vez de rotularse.
+  // Solo con el dato encendido; sin él, este bloque no corre y la prohibición 3 de abajo queda como estaba.
+  let ventaQuitada = false;
+  if (ventaApagada && !fallo && texto) {
+    const simuladoLiteral = String(ent.textoPagoSimulado ?? '').trim();
+    if (simuladoLiteral !== '' && texto.includes(simuladoLiteral)) { texto = texto.split(simuladoLiteral).join(' ').trim(); ventaQuitada = true; }
+    const lineasVenta = texto.split('\n').map((linea) => {
+      const tr = trocearPago(linea);
+      const dejar = tr.filter((o) => !afirmaPagoOracion(o));
+      if (dejar.length < tr.length) ventaQuitada = true;
+      return dejar.length < tr.length ? dejar.join(' ').trim() : linea;
+    });
+    texto = lineasVenta.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    if (afirmaPago(texto)) { texto = ''; ventaQuitada = true; }
+    if (ventaQuitada) avisos.push('venta_apagada_pago_quitado');
   }
 
   // --- Prohibición 3: DOS MODOS EXCLUYENTES, DOS REDES DISTINTAS --------
@@ -276,14 +436,24 @@ for (let i = 0; i < $input.all().length; i++) {
   // boton, ver `Mensaje a enviar`): una promesa de consultar o de avisar despues
   // no la cumple nadie, asi que se quita la oracion. Las preguntas no prometen
   // nada y quedan.
-  const PROMESA = /(consult|averigu|pregunt|verific|revis|coordin)[a-záéíóúñ]*\s+(lo\s+|eso\s+)?(con|a)\s+(recepci|la\s+cl[ií]nica|el\s+equipo|el\s+personal|(el|la)\s+(doctor|doctora|dr|dra)(?![a-záéíóúñ])|administraci|caja|alguien|una\s+persona|la\s+empresa|el\s+negocio|mis\s+compa)|(te|le)\s+(avis|escrib|llam|contact|confirm|mand|env[ií]|respond)[a-záéíóúñ]*\s+(?:por\s+(?:aqu[ií]|ac[aá]|este\s+chat|whatsapp)\s+)?(luego|despu[eé]s|m[aá]s\s+tarde|ma[ñn]ana|en\s+cuanto|apenas|pronto|en\s+un\s+rato|en\s+breve|a\s+la\s+brevedad|cuando(?![a-záéíóúñ])(?!\s+(?:me|nos)\s+(?:digas|confirmes|env[ií]es|mandes|escribas|pases)))|(te|le)\s+(avisar|escribir|llamar|contactar|confirmar|responder)([eé]|[aá]n?)(?![a-záéíóúñ])|voy\s+a\s+(consultar|averiguar|preguntar|avisar|escribir|llamar|contactar|confirmar)/i;
+  const PROMESA = /(consult|averigu|pregunt|verific|revis|coordin)[a-záéíóúñ]*\s+(lo\s+|eso\s+)?(con|a)\s+(recepci|la\s+cl[ií]nica|el\s+equipo|el\s+personal|(el|la)\s+(doctor|doctora|dr|dra)(?![a-záéíóúñ])|administraci|caja|alguien|una\s+persona|la\s+empresa|el\s+negocio|mis\s+compa)|(te|le)\s+(avis|escrib|llam|contact|confirm|mand|env[ií]|respond)[a-záéíóúñ]*\s+(?:por\s+(?:aqu[ií]|ac[aá]|este\s+chat|whatsapp)\s+)?(luego|despu[eé]s|m[aá]s\s+tarde|ma[ñn]ana|en\s+cuanto|apenas|pronto|en\s+un\s+rato|en\s+breve|a\s+la\s+brevedad|cuando(?![a-záéíóúñ])(?!\s+(?:me|nos)\s+(?:digas|confirmes|env[ií]es|mandes|escribas|pases)))|(te|le)\s+(avisar|escribir|llamar|contactar|confirmar|responder)([eé]|[aá]n?|emos)(?![a-záéíóúñ])|nos\s+(?:comunicar|contactar)(?:emos|[eé]|[aá]n?)\s+con(?:tigo|\s+usted)(?![a-záéíóúñ])|nos\s+pondremos\s+en\s+contacto(?![a-záéíóúñ])|ya\s+estamos\s+al\s+tanto\s+de\s+(?:tu|su)\s+(?:env[ií]o|pago|comprobante)(?![a-záéíóúñ])|(?:agendamos|reservamos|inscribimos)\s+(?:tu|su)\s+(?:visita|cita|lugar)(?![a-záéíóúñ])|voy\s+a\s+(consultar|averiguar|preguntar|avisar|escribir|llamar|contactar|confirmar)/i;
   // El mismo troceo que el del filtro de avisos (por coma, «y», raya o punto y coma
   // ante «ya le avisé», «le informo»…): una promesa pegada a un monto no se lleva el monto.
   const oraciones = texto.replace(/\s{2,}/g, ' ').split(/(?<=[.!?…])\s+|;\s+|,\s*(?=(?:ya\s+)?(?:(?:le|les)\s+)?(?:avis|notifiqu|inform|comuniqu))|\s+y\s+(?=(?:ya\s+)?(?:(?:le|les)\s+)?(?:avis|notifiqu|inform|comuniqu))|\s+[—–-]\s+(?=(?:ya\s+)?(?:(?:le|les)\s+)?(?:avis|notifiqu|inform|comuniqu))/iu);
-  const sinPromesas = oraciones.filter((o) => /\?\s*$/.test(o.trim()) || !PROMESA.test(o));
+  // Con la VENTA APAGADA (B3a), prometer u ofrecer el QR, un cobro o un pedido es también una promesa sin respaldo: el flujo no la cumple
+  // (las marcas se ignoran). Se quita la oración, también si es pregunta («¿Te envío el QR?» ofrece algo que no existe).
+  const PROMETE_VENTA = /(?<![\p{L}])(?:qr|c[oó]digo\s+de\s+pago|(?:enlace|link)\s+de\s+pago|total\s+a\s+pagar|(?:te|le)\s+(?:cobro|cobramos|cobrar[eé])|pedido\s+(?:confirmado|registrado|anotado|listo)|(?:confirmo|confirmamos|tomo|anoto|registro)\s+(?:tu|su|el)\s+pedido)(?![\p{L}])/iu;
+  const sinPromesas = oraciones.filter((o) => (ventaApagada && PROMETE_VENTA.test(o) ? false : (/\?\s*$/.test(o.trim()) || !PROMESA.test(o))));
   if (sinPromesas.length < oraciones.length) {
     texto = sinPromesas[0] === oraciones[0] ? sinPromesas.join(' ').trim() : mayus(sinPromesas.join(' ').trim());
     avisos.push('promesa_quitada');
+    if (ventaApagada && oraciones.some((o) => PROMETE_VENTA.test(o))) ventaQuitada = true;
+  }
+  // Si con la venta apagada no quedó nada que decir, lo único que se cumple es pasar con una persona (aviso + botón, política del 21/09/2026).
+  if (ventaApagada && ventaQuitada && !texto && !fallo && numeroDuenoLimpio !== '') {
+    pideTransferir = true;
+    transferir = true;
+    avisos.push('venta_apagada_transferida');
   }
 
   // UNA RESPUESTA QUE ES SOLO UNA MARCA NO ESTA VACIA (politica del
@@ -381,10 +551,10 @@ for (let i = 0; i < $input.all().length; i++) {
       ? 'Para hablar con una persona de ' + negocio + ', toca el botón y escríbele directo.'
       : avisarDueno
         ? 'Para que te atienda una persona de ' + negocio + ', toca el botón y escríbele directo.'
-        : 'Ya le avisé a ' + negocio + '; si prefieres no esperar, toca el botón y escríbele directo.';
+        : 'Ya le avisé a ' + negocio + '. Si quieres hablar ahora mismo, toca el botón y escríbele directo.';
     avisos.push('transferencia_sin_texto');
   } else if (!texto) {
-    texto = 'Disculpa, no pude generar la respuesta. ¿Me lo repites?';
+    texto = 'Disculpa, tuve un problema al responder. ¿Me lo repites?';
     avisos.push('respuesta_vacia');
     respuestaVacia = true;
   }
@@ -402,6 +572,9 @@ for (let i = 0; i < $input.all().length; i++) {
   // Se decide con el texto YA saneado: es el que va a viajar.
   // Con transferencia el texto sale por `Mensaje a enviar`, que es quien le
   // pone el boton: no puede viajar en el pie de la imagen.
+  // PARRAFOS (Estandar 3.1): pieza comun `ctParrafos`, incluida por el manifiesto. Va al final: parte
+  // por oraciones sin tocar enlaces, listas ni precios; el candado de moneda y los rotulos ya corrieron.
+  texto = ctParrafos(texto);
   const textoEnElQr = enviarQr && !transferir && texto.length <= TOPE_TEXTO_EN_PIE;
 
   out.push({ json: {

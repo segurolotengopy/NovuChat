@@ -1,5 +1,5 @@
 /**
- * CARRITO COMÚN CON MONEDA (`Flujos/experimental/venta-digital/src/carrito.js`, bloque B1 del flujo de un comercio con ventas en BOB y ARS).
+ * CARRITO COMÚN CON MONEDA (`Flujos/src/modulos/venta-digital/carrito.js`, bloque B1 del flujo de un comercio con ventas en BOB y ARS).
  *
  * Se prueba NEGANDO: nunca se mezclan monedas, una cifra nunca se escribe sin moneda conocida, el stock no se supera, lo no disponible no se ofrece, y sin los campos nuevos el resultado es idéntico al de siempre (Walisuma no cambia).
  * Catálogos mínimos escritos aquí; ninguno es de un negocio.
@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { cargarFuente } from './core/fuente-vm';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-const ARCHIVO = join(AQUI, '../../Flujos/experimental/venta-digital/src/carrito.js');
+const ARCHIVO = join(AQUI, '../../Flujos/src/modulos/venta-digital/carrito.js');
 const EXPORTADOS = ['vcIndice', 'vcVendibles', 'vcLineas', 'vcMonto', 'vcResumen', 'vcTotalCentavos', 'vcLineaAviso', 'vcMismoCarrito'];
 const VC = cargarFuente<Record<string, any>>([ARCHIVO], EXPORTADOS); // eslint-disable-line @typescript-eslint/no-explicit-any
 type F = (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any

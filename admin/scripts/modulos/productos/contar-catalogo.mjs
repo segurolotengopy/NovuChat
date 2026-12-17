@@ -40,6 +40,7 @@
 // también mueve el contador, en la misma transacción en la que carga el
 // catálogo) y con `importarCatalogo`. Tener el criterio dos veces es pedir que
 // un día uno cuente los activos y el otro los documentos.
+import { COMERCIOS_NO_TOCADOS } from '../../plataforma/comercios-no-tocados.mjs';
 const { contadorAlDia, contarProductos, escribirContador, limiteDe } =
   await import('./contador-catalogo.mjs');
 
@@ -48,6 +49,7 @@ const opcion = (n) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i
 const APLICAR = args.includes('--aplicar');
 const PROYECTO = opcion('proyecto');
 const TENANT = (opcion('tenant') ?? '').toLowerCase();
+if (TENANT && COMERCIOS_NO_TOCADOS.some((e) => TENANT.startsWith(e))) { console.error('  ✗ Ese comercio está en COMERCIOS_NO_TOCADOS: no se toca sin una orden expresa de Andres.'); process.exit(1); }
 const ID_TENANT = /^[a-z0-9][a-z0-9-]{2,59}$/;
 
 if (!PROYECTO) {
@@ -77,7 +79,7 @@ if (TENANT) {
   }
   ids = [TENANT];
 } else {
-  ids = (await db.collection('tenants').select().get()).docs.map((d) => d.id);
+  ids = (await db.collection('tenants').select().get()).docs.map((d) => d.id).filter((id) => !COMERCIOS_NO_TOCADOS.some((e) => id.startsWith(e)));
 }
 
 const escritos = [];

@@ -8,24 +8,48 @@
 > bitácora del mes. **Nunca contiene secretos**: solo estado, decisiones y
 > próximos pasos. (`Analisis/41` §5.5 y §9.4.)
 
-**Última actualización:** 2026-11-07, armada desde git, `docs/versiones-por-cliente.md`
+**Última actualización:** 2026-12-16 (consola; cierre de la rearquitectura, del 2026-12-08; el resto, del 2026-11-07), armada desde git, `docs/versiones-por-cliente.md`
 y la bitácora; `./scripts/estado-generado.sh` **no se corrió** (necesita nube, n8n
 y Firestore). Lo que no se pudo verificar dice «sin verificar». El detalle del día
-está en `bitacora/2026-11.md`.
+está en `bitacora/2026-12.md`.
 
 ## En producción
 
-- **Consola y Functions:** `v0.20.0`, desplegada el 06/11/2026. Incluye el catálogo
-  web de Q'Taco (#804, #797) y el despliegue tolerante a un CRM vacío (#821).
-  Resultado del despliegue en Actions: sin verificar.
+- **Rearquitectura cerrada (08/12/2026):** los cinco puntos del cierre están en `main` (#1258, #1260, #1261, #1264, #1266, #1267). Bellido y el chat de NovuChat se republicaron desde `main` `27a5e025` (seco posterior: coinciden) y respondieron en una prueba real por WhatsApp. Fuera del cierre: B6/B7 (Principal, antes del 10/02/2027), D1 de los `.js`, C1 y C2.
+
+- **Casa Bermejo (10/12/2026):** EN PRODUCCIÓN con el catálogo de NovuTienda producción, vivo = `main` `e337f999` (PR #1277), publicado a las 22:0x. Pedido de prueba confirmado y anulado desde la consola, con el stock verificado por NovuTienda. Falta la prueba de Argentina con un +54 (reclamo del 01/12). Detalle en la bitácora del 10/12.
+
+- **Chat de NovuChat:** publicado el 08/12/2026 desde `main` `27a5e025` (78 nodos).
+
+- **Walisuma (13/12/2026): EN PRODUCCIÓN con la nueva arquitectura** (registrado por orden
+  de Andres). Vivo = `main` `d44d1212` (relectura «coincide», 76 nodos; el mismo flujo que se
+  republicó el 11/12 desde `64c117a6`). Fotos exactas: 150 de 152 en la batería real del 10/12
+  (Functions `v0.33.0`). Queda la Etapa 8 y el PR de mejoras de la comparación de fotos.
+
+- **Consola y Functions:** `v0.38.0`, en producción desde el 16/12/2026 (12:5x, segundo
+  intento: el primero quedó a medias por la cuota de escrituras de Cloud Functions). Configuración
+  muestra solo los campos que el asistente de cada comercio usa (los 8 comercios tienen anotado su
+  tipo), guarda aunque falte el número de recepción, el menú va agrupado y las explicaciones van
+  detrás de un «?». Probado por WhatsApp en CEAMI (16/12): la dirección y el horario
+  cambiados en la consola llegan al asistente. Detalle en `bitacora/2026-12.md`.
 - **miniCRM:** no cambia nada para los 12 comercios existentes (ninguno tiene
   `config/crm` ni `enlaces/minicrm`). La edición por Gmail sigue apagada sin
   `GOOGLE_OAUTH_CLIENT_ID`; encenderla toca el `.env`, la compuerta `diff` y su
   prueba (`docs/arquitectura/modulos/crm.md`).
 - **Flujos de n8n:** la tabla viva es `docs/versiones-por-cliente.md`. Q'Taco corre
   «Venta mínima v0»; PR-4a y PR-4b (#814, con el Auxiliar 3) están versionados y
-  sin publicar. El Demo A sigue con el flujo de Q'Taco del ensayo hasta que el
-  Auxiliar 1 lo restaure (sin verificar).
+  sin publicar. El Demo A está apagado desde el 01/12/2026 (ver más abajo).
+- **CEAMI, Demo A y Demo B (03/12/2026):** CEAMI (`ceami-demo`, 106 nodos) está
+  publicado desde `main` `45f030d1` (02/12, 16:18) y entra por el receptor en la
+  línea que era del Demo B; falta probar comprobante como foto, «Otra consulta» y
+  Baby Gym/Talleres. El Demo A está **apagado desde el 01/12** (excepción declarada;
+  pendiente un PR con la entrada del receptor para mudarlo a una línea nueva). El
+  Demo B vivo está atrasado respecto del versionado y no se republica hasta tener
+  entrada del receptor y línea (excepción declarada). Detalle en
+  `docs/versiones-por-cliente.md` y `bitacora/2026-12.md`.
+- **Clínica Platinum:** dada de baja el 11/11/2026 (reclamo 58). No es cliente ni
+  demo; sus tres flujos de n8n quedaron apagados (lo informó la sesión Principal,
+  sin verificar desde acá). Quitar su nombre del código va en un PR aparte.
 - **Copia base `~/NovuChat`:** atrasada 2.694 commits; da falsos atrasos en
   `estado-de-versiones.sh`. Desde un worktree al día, el Demo A solo difiere
   en «Preparar imagen» y los settings del flujo, y así lo declara
@@ -44,7 +68,7 @@ está en `bitacora/2026-11.md`.
 
 ## Lo próximo
 
-1. Restaurar el Demo A (Auxiliar 1) y publicar Q'Taco PR-4a/4b con ensayo previo.
+1. PR con la entrada del receptor para el Demo A (mudarlo a una línea nueva) y publicar Q'Taco PR-4a/4b con ensayo previo.
 2. 20/11/2026: una persona renueva la llave de la API de n8n «NovuChat» (vence el
    27/11; la «Principal» no vence).
 3. `migrar-ejes` ya no es pendiente: se aplicó el 07/11/2026 con el «sí» de

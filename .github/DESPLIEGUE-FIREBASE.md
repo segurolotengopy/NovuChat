@@ -19,9 +19,20 @@ dos proyectos nuevos, `novuchat-admin-dev` y `novuchat-admin-prod`. **La
 consola no vive en ninguno de los dos**, y ninguno aparece en la cuenta dueña
 del proyecto de producción. Lo que hay:
 
-- **Producción** es el proyecto `${GCP_PROJECT_ID}` de `CONFIGURACION.local.md`,
-  el mismo de `admin/.firebaserc`, con la consola en `consola.novuchat.site`.
-  Donde abajo diga `novuchat-admin-prod`, léase ese.
+- **Producción** es el proyecto `novuchat-demo` (corrección del 2026-11-11):
+  es el valor de `vars.GCP_PROJECT_ID_PROD` (`docs/produccion/acta-v0.5.0.md`,
+  fila 17), el `PROYECTO` por omisión de `scripts/rotar-ingesta.sh` y el de las
+  URL de las Functions (`us-east1-novuchat-demo.cloudfunctions.net`), con la
+  consola en `consola.novuchat.site`. Es el mismo proyecto de la clave `prod`
+  de `admin/.firebaserc` (archivo ignorado por git; la plantilla es
+  `admin/.firebaserc.ejemplo`). **No es `${GCP_PROJECT_ID}`**: ese marcador de
+  `CONFIGURACION.local.md` es el proyecto de los demos (Calendar y Gemini), sin
+  Firestore (`bitacora/2026-09.md`, hallazgo del 15/09). Los scripts de
+  `scripts/nube-*.sh` toman el proyecto del `quota_project_id` de las
+  credenciales, no de ese marcador. Donde abajo diga `novuchat-admin-prod`,
+  léase `novuchat-demo`; y `novuchat-admin-dev` no existe: **staging** es
+  `${GCP_PROJECT_ID_STAGING}` (`docs/staging/DISENO.md`) y `dev` no tiene
+  proyecto.
 - **Storage de las Functions (2026-10-09):** `scripts/nube-prepago.sh` da a `sa-functions` solo `roles/storage.objectViewer` y `objectCreator` sobre el bucket de la consola. La purga de comprobantes (`purgarComprobantes`) necesita además borrar objetos; según el informe de la sesión Principal del 09/10/2026, esa sesión dio `roles/storage.objectUser` a `sa-functions` en staging (paso 5) y en producción (paso 7), con autorización de Andres. **No hay rastro versionado de eso**: se comprueba con `gcloud storage buckets get-iam-policy` sobre cada bucket. El visor de comprobantes (`verComprobante`) solo lee y no necesita IAM nuevo **de Storage** (sí el invocador, abajo).
 - **Invocador de `verComprobante`, `buscarConversaciones`, las cinco de H2-1 y H2-3, `guardarMedio` (H3; HTTP, la llama n8n con el token del número) y `reclamarRescates` (`scripts/nube-visor.sh`):** una callable nueva puede quedar sin `roles/run.invoker` para `allUsers` y responder un 403 de Google, en HTML, antes de correr su código. Es el mismo paso que `scripts/nube-catalogo.sh` hace para el catálogo. `allUsers` solo deja que la petición llegue: la barrera es el token, dentro del código (App Check en producción, sesión, rol en ese comercio, tope y lo demás de cada callable).
   - **Servicios:** el script atiende una lista cerrada, y `--servicio` es obligatorio: `vercomprobante`, `buscarconversaciones`, `enviarcomopersona` (callable `enviarComoPersona`), `tomarconversacion` y `devolverconversacion` (callables `tomarConversacion` y `devolverConversacion`, H2-1), `bloquearcontacto` y `desbloquearcontacto` (callables `bloquearContacto` y `desbloquearContacto`, Bloquear contacto, 31/10/2026; misma sonda que tomar y devolver), `reclamarsalidapersona` y `confirmarsalidapersona` y `reclamarrescates` (Functions HTTP que llama el flujo n8n con la credencial de la ingesta; la última es el rescate de 22 h del módulo Pedidos). Las HTTP no tienen sesión ni App Check: su barrera es esa credencial, dentro del código; sin ella contestan `401` con el texto «no autorizado», y el script lo toma como «nuestro código» (un 2xx, 400 o 404 sin credencial es «abierto» y se revierte). Cualquier otro nombre, incluido el de la Function en camelCase, sale con 2.
@@ -198,17 +209,135 @@ del proyecto de producción. Lo que hay:
     con el marcador `PENDIENTE-DE-CARGAR`, ambos por tubería, sin imprimir; 3: `secretAccessor`
     para `sa-functions`, secreto por secreto). Después, `--cargar-resend <archivo>` carga la clave
     real (que Andres crea en el panel de Resend y deja en un archivo de modo 600 dentro de
-    `$XDG_RUNTIME_DIR`; el script no la muestra y borra el archivo) y `--entregar-hmac` deja la
-    clave HMAC en otro archivo de modo 600 para el cargador de credenciales de n8n (nadie lo lee). **`--entregar-hmac --aplicar` está BLOQUEADO hasta que exista ese cargador** (hoy no existe; no se construye en el PR de la alerta): solo se corre en seco.
+    `$XDG_RUNTIME_DIR`; el script no la muestra y borra el archivo). La clave HMAC no se entrega a ningún archivo: la credencial de n8n la carga `scripts/cargar-alerta-n8n.sh --credencial` llevando `ALERTAS_HMAC` por tubería a la API de n8n (`--entregar-hmac` se retiró).
     **Una versión agregada después de desplegar no la ve ninguna instancia hasta el próximo
-    despliegue.** Orden: pasos 1 a 3 → `--cargar-resend` → `--entregar-hmac` → desplegar la
+    despliegue.** Orden: pasos 1 a 3 → `--cargar-resend` → desplegar la
     etiqueta → **`--invocador`** (paso aparte: delega en `nube-visor.sh --servicio alertaoperativa`,
     que da `run.invoker` a `allUsers` solo sobre ese servicio y comprueba que sin firma contesta
-    401 «no autorizado»). La vuelta atrás de la condición es `--revertir-iam`. Staging:
+    401 «no autorizado»). Después de `--invocador`: `scripts/cargar-alerta-n8n.sh --credencial` y luego `--flujo` (seco primero; con `--aplicar --confirmo produccion`). La vuelta atrás de la condición es `--revertir-iam`. Staging:
     **Staging, ANTES de fusionar** (fusionar a `main` despliega a staging la Function y la tarea programada, y sin la condición de IAM ni los secretos el despliegue falla con 403): `scripts/preparar-staging.sh alertas` en seco y luego con `--aplicar`, y `verificar`. La configuración del correo (`dominioAvisos`,
     `destinatario`, `enlaceHosts`, `enlaceRepos`, `avisosDenegar`, `topeDiario`) vive en el documento
     `plataforma/alertas` de Firestore, no en el `.env` (el de producción es de dos nombres); se escribe con
     `admin/scripts/plataforma/alertas-config.mjs` (seco por omisión, con respaldo y reversa).
+  - **Cuota de escrituras de Cloud Functions (25/11/2026).** La API de Cloud Functions admite
+    **60 escrituras por 60 segundos por región** en 2.ª generación (80 por 100 s por proyecto en 1.ª),
+    **1 por Function**, y **no se puede aumentar** (https://firebase.google.com/docs/functions/quotas;
+    la página no muestra fecha de actualización). Desplegamos **86 Functions** en una sola región (`us-east1`)
+    y firebase-tools las actualiza juntas, así que el despliegue completo pasa del límite: el 25/11 el despliegue
+    a staging recibió 14 «Got "Quota Exceeded"… Waiting to retry», confirmó 79 Functions y terminó
+    a los 3 min 43 s sin «Deploy complete!» (7 sin confirmar y Hosting sin publicar); la compuerta lo detectó.
+    **Arreglo:** en `desplegar-staging` y `desplegar-produccion`, si la compuerta falla y declara el fallo
+    REINTENTABLE, se espera 70 s (`ESPERA_REINTENTO_CUOTA`) y se repite `firebase deploy`, hasta 3 intentos.
+    Es reintentable cuando, en el ÚLTIMO intento, quedan Functions pendientes, hubo AL MENOS una señal
+    `Got "Quota Exceeded"` y NINGUNA pendiente tiene un fallo que no sea de cuota. Una pendiente sin ninguna línea cuenta como
+    «no intentada» (caso real del 25/11: firebase-tools se rindió a los ~3 min con 5 Functions que ni intentó, y la primera
+    versión de esta regla, que exigía la línea de cuota en CADA pendiente, nunca reintentaba; el registro real, saneado, es la
+    fixture `cuota-real-25-11.registro.txt`). No se repite ante errores de compilación o de arranque, «unexpected state»,
+    «Functions deploy had errors», un fallo propio de una pendiente, ni si falla solo Hosting. `desplegar-staging` ya tiene
+    `concurrency: deploy-staging` sin cancelar (las corridas de main se serializan; si hay una en curso y varias en espera, solo
+    la última espera), así que dos despliegues a staging no se pisan la cuota a la vez.
+    **Límites conocidos de la regla (revisión del 26/11/2026, no se cambian ahora):** (1) un fallo REAL que firebase-tools solo
+    anuncia con «failed to update function X» (sin un «Deploy error» propio) se repetiría hasta 3 veces junto con una señal de
+    cuota ajena; cuesta tiempo (hasta 2 intentos más) y no da un falso verde, porque la cobertura se mide sobre el acumulado y la
+    compuerta final falla; (2) las caídas por cuota que terminan en «This deployment is in an unexpected state» NO se reintentan,
+    por diseño: ese estado pide revisar a mano, no repetir.
+    **La compuerta no se relaja:** mide la cobertura de Functions y de Hosting sobre el registro ACUMULADO de todos los
+    intentos (toda Function iniciada en cualquier intento necesita su «Successful» en alguno: un «Skipped (No changes
+    detected)» posterior NO la salva), y R1, R2, R4 y R6 sobre el último intento. Tras el tercer intento sigue exigiendo
+    «Deploy complete!», todas las Functions confirmadas y «release complete» de cada sitio, o el job falla. El paso
+    `desplegar` tiene su propio `timeout-minutes`, menor que el del job (desde el 16/12/2026: 30, con el job en 54 en staging y 61 en
+    producción: 28 − 4 + 30 y 35 − 4 + 30), para que un exceso falle el paso y no cancele el job (con `!cancelled()` el health check y el
+    rollback siguen corriendo).
+    NO verificado: si firebase-tools omite por mismo hash una Function cuya actualización anterior falló (no pude leer su
+    código fuente); el registro acumulado cubre ese peor caso de todos modos. Ese siguiente paso, desplegar por tandas,
+    se tomó el 16/12/2026 (punto siguiente). Pruebas: `W2b` en
+    `admin/pruebas/despliegue-compuerta.test.ts` y las `C16` a `C20` de la compuerta.
+  - **Despliegue por tandas (16/12/2026).** Con **92 Functions** en `us-east1` el despliegue del 16/12 quedó a medias en staging y en
+    producción (corrida del despliegue, intento 1: cuota más «unexpected state», fatal en producción; 12 Functions sin confirmar y Hosting sin
+    publicar). firebase-tools 15.28.1 actualiza con concurrencia fija de 40, sin opción para cambiarla, y cada cupo cubre la escritura y su
+    espera; repetir el despliegue completo no alcanza. **Diseño** (`scripts/desplegar-por-tandas.sh`, el mismo para staging y producción;
+    `desplegar-dev`, la simulación y el rollback no cambian):
+    1. `scripts/listar-functions.cjs functions/lib/index.js` saca la lista del código compilado (cada exportación con `__endpoint`, el
+       mismo criterio que `admin/pruebas/frontera/despliegue.json`). Falla, antes de escribir nada, ante un grupo, un id fuera de
+       `^[A-Za-z][A-Za-z0-9_]*$` (firebase-tools empareja el selector también como prefijo partido por `-` y `.`) o una lista vacía.
+    2. **Control previo de retiradas**, de solo lectura: `firebase functions:list --json`, filtrado por el codebase `admin`. Si la nube
+       tiene una Function que no está en el código y `FIREBASE_DEPLOY_FORCE` está vacía, falla antes de escribir nada y la nombra. Si la
+       lectura falla o su JSON no se entiende, avisa con `::warning::` que el control no corrió y sigue. Formato verificado en el código
+       de firebase-tools 15.28.1 (y 15.27.0): `lib/bin/cli.js` no imprime registros con `--json`, `lib/command.js` escribe
+       `{"status":"success","result":[…]}`, `lib/commands/functions-list.js` devuelve los endpoints y `lib/gcp/cloudfunctionsv2.js` toma
+       `codebase` de la etiqueta `firebase-functions-codebase`.
+    3. **Pase 0**: lo de `SOLO` que no es `functions` ni `hosting*` (reglas, índices, Storage). **Tandas**: `TAMANO_TANDA: '40'`,
+       balanceadas (92 → 3 tandas de 31 o menos), `--only functions:admin:a,functions:admin:b,…`, con una espera previa de
+       max(0, 65 − segundos desde el inicio de la tanda anterior). **Pase final**: `functions` y `hosting*` tal como vienen en `SOLO`;
+       las Functions salen «Skipped» y Hosting se publica al final, solo si todo lo anterior terminó. Sin `functions` en `SOLO`, un solo
+       pase, igual que antes.
+    4. Cada pase reusa el bucle de la cuota (hasta 3 intentos, 70 s, compuerta y registro acumulado propio). «unexpected state» sigue
+       fatal en producción y con su excepción solo en staging. Si falla un pase anterior al final: `completo=false` y
+       `hosting_publicado=ninguno` (Hosting no se tocó, el rollback no corre y post-despliegue dice «Hosting no se publicó»); si falla el
+       final, vale lo que diga su compuerta. `candidatas` junta las de todos los pases y se escribe una vez.
+    5. **R8** en la compuerta, solo en el pase final (`FUNCTIONS_ESPERADAS` y `REGISTRO_TANDAS`): falla si una Function de la lista no
+       tiene «Successful» ni «Skipped» en las tandas, si el pase final crea o actualiza una que no estaba en la lista, o si lo que el
+       pase final descubre no coincide con la lista. Si el final vuelve a actualizar una que sí estaba, solo `::warning::`.
+    6. **Topes**: el paso pasa de 20 a 30 minutos y el job de 44 a 54 (staging) y de 51 a 61 (producción). El peor caso completo (tres
+       intentos en cada pase) no cabe: el tope del paso lo corta, el paso falla y el health check y el rollback siguen corriendo.
+    7. **Cuándo hay tandas.** Las Functions nombradas en `--only` nunca se omiten por hash (`targetedByOnly`, `planner.js`): cada
+       despliegue por tandas reescribe las 92 (~10 min más). Por eso `preparar` calcula `functions_cambio` con la misma base que
+       `admin_cambio` (la última corrida exitosa de main): es `true` si el diff toca `admin/functions/`, `admin/pnpm-lock.yaml`,
+       `admin/package.json`, `admin/scripts/lockfile-functions.sh`, `admin/firebase.json` o `.github/workflows/` (que escribe
+       `functions/.env`), y en todo camino sin diff fiable (tag, dispatch, sin base). Staging y producción la reciben como
+       `FUNCTIONS_CAMBIARON`; **solo el valor exacto `false`** hace un único pase completo, igual que antes (todo `SOLO`, misma compuerta
+       y reintentos, sin control previo), que omite por hash las Functions sin cambios (~45 s). Vacío o cualquier otro valor: tandas.
+       Una **etiqueta** siempre va por tandas. **Repetir un job** («Re-run failed jobs») también: el valor sale de `preparar`, y si fue
+       `true` las tandas reescriben las 92 de nuevo; es más lento, pero se recupera. Límite: un cambio en una variable de GitHub que
+       entra al `.env` (`SITIO_PUBLICO`) no aparece en el diff; ese pase único actualiza todas juntas por hash y la cuota vuelve a
+       jugar, como antes de las tandas (el bucle de reintentos y la compuerta siguen).
+    8. La espera entre tandas se mide desde el inicio del **último** intento de la tanda anterior: tras un reintento por cuota, la
+       tanda siguiente no sale pegada al intento que acaba de escribir.
+    **Corrección sobre el borrado:** sin `--force`, una Function retirada del código NO queda olvidada en la nube: en modo no
+    interactivo firebase-tools **aborta el despliegue entero** (`promptForFunctionDeletion`, `lib/deploy/functions/prompts.js`, 15.28.1)
+    con «Aborting because deletion cannot proceed in non-interactive mode». Con tandas, ese aborto llegaría recién en el pase final, con
+    todas las Functions ya actualizadas y Hosting sin publicar; por eso el control previo. Con `--force` el pase final la borra.
+    **NO verificado:** (1) si un 429 de cuota cuenta él mismo como escritura para la cuota; (2) si el hash que firebase-tools calcula
+    (código empaquetado, variables y secretos; `cache/applyHash.js`) coincide entre `--only functions:admin:…` y el despliegue completo:
+    leído el código, no depende de `--only`, y las Functions nombradas en `--only` nunca se omiten (`targetedByOnly`, `planner.js`), pero
+    no se probó contra la nube; si no coincide, el pase final las vuelve a actualizar todas juntas (R8 lo avisa) y la cuota vuelve a
+    jugar; (3) si las tandas eliminan «unexpected state». Pruebas: `L1` a `L3`, `T1` a `T5`, `R8`, `W1`, `W2`, `W2b`, `W4b` y `W9` en
+    `admin/pruebas/despliegue-compuerta.test.ts`.
+  - **«This deployment is in an unexpected state» (26/11/2026; criterio conservador, la decisión final es del botón de fusión de Andres).**
+    firebase-tools (v15.28.1, `fabricator.ts`, `updateV2Function`) imprime «Updated function is not associated with a service. This deployment
+    is in an unexpected state - please re-deploy your functions» cuando la API devuelve la actualización SIN el nombre del servicio. No es fatal
+    para el CLI (la operación sale «Successful update operation»), pero **omite solo el paso del invoker (IAM) de esa Function**; el aviso no la
+    nombra. El 26/11 pasó 4 veces en un despliegue completo a staging (87 actualizaciones, todas «Successful», Hosting publicado, cero
+    creaciones) y la compuerta lo tumbó. **Regla vigente (R4):** el aviso es **FATAL por omisión y en PRODUCCIÓN** (el job de producción no define
+    `AVISO_SERVICIO_NO_FATAL`). **Solo en STAGING** (`AVISO_SERVICIO_NO_FATAL=1`) baja a `::warning::` si se cumplen TODAS: no hay ningún otro
+    motivo (despliegue completo y limpio sobre el registro acumulado), `FIREBASE_TOOLS_VERSION` es **exactamente** la verificada (vacía, ausente o
+    distinta = fatal) y no hubo **ninguna forma de creación** (sin distinguir mayúsculas y en todo el acumulado: «functions: creat…»,
+    «Successful create operation», «failed to create function», «while trying to create»). Los anclajes son de **línea entera**: «Deploy complete!»
+    del propio proceso, «release complete» de cada sitio, y toda Function iniciada (aunque tenga espacios o un resto de spinner tras «...») tiene su
+    «Successful» en el ÚLTIMO intento (el de un intento anterior no la tapa). **Verificación automática:** el warning entrega las Functions
+    candidatas (`candidatas` en la salida del paso; el aviso no nombra la Function, así que son TODAS las confirmadas del último intento desde el primer aviso; si hay aviso y ninguna candidata, la compuerta falla) y el paso siguiente de
+    staging corre `scripts/verificar-invocadores-candidatas.sh`, que lee (solo lectura) el IAM del servicio de cada una y **falla el job** si alguna
+    no tiene `roles/run.invoker` o no se puede leer. **Límites declarados:** (a) una actualización sin servicio asociado conserva el IAM ANTERIOR:
+    un cambio de invoker pedido en el código no se aplicó y solo se detecta si deja el servicio sin invocador; (b) firebase-tools, al recrear una
+    Function por dentro (`deleteAndRecreate`), imprime «updating»: una recreación así es indistinguible de una actualización en el registro y no se
+    detecta como creación (por eso es solo staging y con la verificación del invoker); (c) el invocador de una Function PROGRAMADA (schedule) no es
+    `allUsers` sino la cuenta de servicio del planificador: la verificación acepta cualquier miembro con `roles/run.invoker`, no exige `allUsers`;
+    (c bis) una Function de EVENTOS (Firestore, por Eventarc) no lleva invocador en su servicio: firebase-tools no se lo pone y el permiso de
+    Eventarc es de proyecto; por eso, solo cuando el servicio no trae invocador, el verificador lee `gcloud functions describe <función> --gen2`
+    (solo lectura) y la da por buena si tiene `eventTrigger` con su `eventType`; si esa lectura falla, el job falla diciendo que no pudo leer el disparador. **A una Function de eventos nunca se le concede `allUsers`** (quedaría abierta a peticiones HTTP falsificadas): el «cómo verificar a mano» de abajo vale solo para las HTTP de la lista cerrada de `nube-visor.sh`. El IAM vivo
+    de esas Functions en staging no se leyó al escribir esto: lo confirma la primera corrida de staging que traiga el aviso;
+    (d) **al subir `FIREBASE_TOOLS_VERSION`** hay que volver a verificar estos textos contra `fabricator.ts` de la versión nueva y actualizar
+    `VERSION_VERIFICADA` de la compuerta. **Cómo verificar el invoker a mano:** `./scripts/nube-visor.sh --servicio <s> --entorno <staging|produccion>`
+    (seco: lee la política IAM y dice «ya concedido: allUsers tiene roles/run.invoker»; sin `--aplicar` no escribe; si falta, con
+    `--aplicar --confirmo <entorno>` lo concede y prueba que el endpoint conteste nuestro código y no el 403 de Google) para su lista cerrada;
+    para el catálogo, `nube-catalogo.sh`; para cualquier otra, `gcloud run services get-iam-policy <servicio en minúsculas> --region us-east1
+    --project <proyecto del entorno>` (siempre con `--project`). Fixture: `unexpected-state-completo-26-11.registro.txt`; pruebas `C6`, `C23`, `C24`,
+    `W7` y `W8`.
+  - **Todo secreto nuevo que una Function declare debe existir en STAGING ANTES de fusionar** (lección del 25/11/2026:
+    `NOVUTIENDA_CATALOGO` se creó en producción pero no en staging y `desplegar-staging` falló desde #1096 con
+    «In non-interactive mode but have no value for the secret»). Se crea con `scripts/preparar-staging.sh <fase>`
+    (`novutienda` crea `NOVUTIENDA_CONFIRMAR` y `NOVUTIENDA_CATALOGO`, este con `{}` y sin ningún token), en seco y
+    luego con `--aplicar`. El PR que agrega el `defineSecret` declara en su descripción que el secreto ya existe en staging.
   - **Ampliar la reserva de clientes** (más de 20) exige un paso **a mano**:
     dar `secretAccessor` sobre cada secreto nuevo a la cuenta de las Functions,
     **`sa-functions`**, secreto por secreto.
@@ -666,7 +795,7 @@ conviene cargarlos en el Environment `production`, no a nivel repositorio.
 | `GCP_WIF_PROVIDER` | `projects/<NUM>/locations/global/workloadIdentityPools/github/providers/novuchat` | `<NUM>` es el número de proyecto del punto 1.1 |
 | `GCP_SA_DEPLOY_DEV` | `sa-deploy-dev@novuchat-admin-dev.iam.gserviceaccount.com` | punto 2.2 |
 | `GCP_SA_DEPLOY_STAGING` | igual que el de dev si comparten proyecto | punto 2.2 |
-| `GCP_SA_DEPLOY_PROD` | `sa-deploy-prod@novuchat-admin-prod.iam.gserviceaccount.com` | punto 2.2, en el Environment `production` |
+| `GCP_SA_DEPLOY_PROD` | (verificar en la consola de IAM) | punto 2.2, en el Environment `production` |
 | `GITLEAKS_LICENSE` | opcional; vacío en cuentas personales | gitleaks.io |
 | `RELEASE_TOKEN` | opcional; PAT fine-grained con `contents:write` | solo si quiere que el tag de `release.yml` dispare los `ci-*` |
 
@@ -689,10 +818,10 @@ conviene cargarlos en el Environment `production`, no a nivel repositorio.
 | `TAG_FIRMADO_REQUERIDO` | `false` | |
 | `GCP_PROJECT_ID_DEV` | `novuchat-admin-dev` | |
 | `GCP_PROJECT_ID_STAGING` | `novuchat-admin-dev` | mismo proyecto que dev |
-| `GCP_PROJECT_ID_PROD` | `novuchat-admin-prod` | |
+| `GCP_PROJECT_ID_PROD` | `novuchat-demo` | valor real; ver «Estado real» |
 | `DEV_URL` | `https://novuchat-admin-dev.web.app` | |
 | `STAGING_URL` | igual que `DEV_URL` | |
-| `PROD_URL` | `https://novuchat-admin-prod.web.app` | |
+| `PROD_URL` | `https://consola.novuchat.site` | valor real |
 | `FIREBASE_DEPLOY_ONLY_DEV` | `hosting,firestore:rules,firestore:indexes` | agregar `,functions` **solo con Blaze** |
 | `FIREBASE_DEPLOY_ONLY` | `hosting,firestore:rules,firestore:indexes,functions,storage` | staging y producción. `storage` **solo después** de crear el bucket por defecto y conceder el rol del agente de Storage: ver `docs/seguridad/reglas-storage.md` §Despliegue |
 | `FIREBASE_SITE_ID` | no crear salvo sitio de Hosting con nombre propio | por omisión usa `GCP_PROJECT_ID_PROD` |

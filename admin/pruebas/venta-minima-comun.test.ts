@@ -1,7 +1,7 @@
 /**
  * LO COMÚN DE «VENTA MÍNIMA v0» (T1): `src/lib/comun.js` y los cinco nodos de entrada y
  * configuración (`Carga de entrada`, `Config del negocio`, `Interpretar entrada`,
- * `Uso extendido`, `Comercio no operativo`), en `Flujos/experimental/venta-minima/`.
+ * `Uso extendido`, `Comercio no operativo`), en `Flujos/clientes/venta-minima/`.
  *
  * Todas las pruebas son puras y negando: cada caso trae su opuesto. El código se corre con
  * `ejecutar` de `./lib/flujo` (el mismo ayudante que las demás suites de flujos), que le quita
@@ -26,14 +26,15 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { rutaDeNodoVM } from './lib/venta-minima-fuentes';
 import { ejecutar, type J, type Referencias } from './lib/flujo';
 
-const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/experimental/venta-minima/src');
+const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/clientes/venta-minima/src');
 const COMUN = readFileSync(join(RAIZ, 'lib/comun.js'), 'utf8');
 const NODOS = ['carga-de-entrada', 'config-del-negocio', 'interpretar-entrada', 'uso-extendido', 'comercio-no-operativo'] as const;
-const FUENTE_NODO = (n: (typeof NODOS)[number]): string => readFileSync(join(RAIZ, `nodos/${n}.js`), 'utf8');
+const FUENTE_NODO = (n: (typeof NODOS)[number]): string => readFileSync(rutaDeNodoVM(n, RAIZ), 'utf8');
 // El estado de la conversación en el servidor (PR-4a): `Config del negocio` incluye el módulo común `sesion`, como arma construir.mjs.
-const SESION = readFileSync(join(RAIZ, '../../comun-sin-agente/src/sesion.js'), 'utf8');
+const SESION = readFileSync(join(RAIZ, '../../../src/core/sin-agente/sesion.js'), 'utf8');
 
 // --- El mundo de las pruebas ------------------------------------------------------------------
 // Lunes 05/10/2026, 10:00 en La Paz (UTC-4 fijo).
@@ -863,7 +864,7 @@ describe('Interpretar entrada', () => {
     });
     expect(Object.keys(t).sort()).toEqual([
       // 07/11/2026: `clasificarAntes` y `anuncioImagen` (el arte de una campaña con un QR pendiente, punto B).
-      'ahoraMs', 'anuncioImagen', 'boton', 'clasificarAntes', 'comprobanteCruzado', 'comprobanteSimulado', 'esAudio', 'esComprobante', 'esPosibleAnuncio', 'from', 'mediaId', 'mensajeId', 'mimeType', 'nombrePerfil', 'origen',
+      'adId', 'ahoraMs', 'anuncio', 'anuncioImagen', 'boton', 'campana', 'campanaId', 'campanaPor', 'clasificarAntes', 'comprobanteCruzado', 'comprobanteSimulado', 'esAudio', 'esComprobante', 'esPosibleAnuncio', 'from', 'mediaId', 'mensajeId', 'mimeType', 'nombrePerfil', 'origen',
       'phoneNumberId', 'prueba', 'referral', 'texto', 'textoReporte', 'tipo', 'ubicacion',
     ]);
   });

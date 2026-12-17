@@ -13,8 +13,8 @@ import { describe, expect, it } from 'vitest';
 import { configBase, ejecutar, type Flujo } from './lib/flujo';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-const VM = join(AQUI, '../../Flujos/experimental/venta-minima');
-const FUENTE = readFileSync(join(VM, 'src/lib/avisos.js'), 'utf8');
+const VM = join(AQUI, '../../Flujos/clientes/venta-minima');
+const FUENTE = readFileSync(join(VM, '../../src/core/sin-agente/avisos.js'), 'utf8');
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = Record<string, any>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -325,9 +325,10 @@ describe("los datos de Q'Taco: el 3727 las enciende; el vivo y los demás client
     // el código solo las usa con APPROVED exacto: con el dato real del 3727 el aviso es el de siempre (por líneas), y con su propia config de prueba (VINETAS) la viñeta sigue cubierta en el resto de la suite
     for (const k of ['plantillaPedidoMapaEstado', 'plantillaPedidoListaEstado', 'plantillaReservaListaEstado']) expect(c[k], k).not.toBe('APPROVED');
   });
-  it('el flujo vivo de Q\'Taco, la prueba, el ensayo y los derivados (Emma, Evy, doctoras) no traen ninguna clave nueva', () => {
+  // Los derivados (Emma, Evy, doctoras) salieron el 29/11/2026 con el cliente (dado de baja el 23/11).
+  it('el flujo vivo de Q\'Taco, la prueba y el ensayo no traen ninguna clave nueva', () => {
     let revisados = 0;
-    const otros = ['venta-minima.qtaco.json', 'venta-minima.prueba.json', 'venta-minima.ensayo-demo-a.json', '../rroca-emma/rroca-emma.json', '../rroca-evy/rroca-evy.json', '../doctoras/doctoras.rroca-emma.json', '../doctoras/doctoras.rroca-evy.json'];
+    const otros = ['venta-minima.qtaco.json', 'venta-minima.prueba.json', 'venta-minima.ensayo-demo-a.json'];
     for (const f of otros) {
       const f0 = JSON.parse(readFileSync(join(VM, f), 'utf8')) as Flujo;
       const nodo = f0.nodes.find((n) => n.name === 'Config base');
@@ -339,7 +340,7 @@ describe("los datos de Q'Taco: el 3727 las enciende; el vivo y los demás client
     }
     expect(revisados).toBe(otros.length);
   });
-  it('el 3727 sigue con 81 nodos (ninguno agregado)', () => {
-    expect((JSON.parse(readFileSync(join(VM, 'venta-minima.qtaco-3727.json'), 'utf8')) as Flujo).nodes).toHaveLength(81);
+  it('el 3727 tiene 86 nodos (los 81 de antes más los 3 de la rama del guardado de la imagen saliente y los 2 del indicador de escritura; el resto, ninguno agregado)', () => {
+    expect((JSON.parse(readFileSync(join(VM, 'venta-minima.qtaco-3727.json'), 'utf8')) as Flujo).nodes).toHaveLength(86);
   });
 });

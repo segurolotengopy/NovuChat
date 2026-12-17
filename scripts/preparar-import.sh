@@ -12,7 +12,7 @@
 # La salida por pantalla informa NOMBRES de marcador y estado, nunca valores.
 #
 #   ./scripts/preparar-import.sh                                  # Demo A
-#   ./scripts/preparar-import.sh Flujos/demo-b-venta-cobro.json   # Demo B
+#   ./scripts/preparar-import.sh Flujos/clientes/demo-b/demo-b-venta-cobro.json   # Demo B
 #   ./scripts/preparar-import.sh Flujos/novuchat-onboarding.json .env.novuchat
 #
 # EL SEGUNDO ARGUMENTO ES EL ENTORNO, y para un flujo que no es el Demo A hay
@@ -24,7 +24,18 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 
-FLUJO="${1:-Flujos/demo-a-agendamiento.json}"
+# --valores-del-vivo: los marcadores que la tabla NO resuelve se toman del flujo VIVO (N8N_WORKFLOW_ID del
+# segundo argumento, que pasa a ser obligatorio). La tabla manda siempre; el vivo solo completa. Ver
+# scripts/lib/valores-del-vivo.py. Es la forma de publicar desde main un flujo cuyos valores ya estan en n8n.
+VALORES_DEL_VIVO=0
+ARGS=()
+for a in "$@"; do
+  if [[ "$a" == "--valores-del-vivo" ]]; then VALORES_DEL_VIVO=1; else ARGS+=("$a"); fi
+done
+set -- "${ARGS[@]+"${ARGS[@]}"}"
+if [[ $VALORES_DEL_VIVO -eq 1 && -z "${2:-}" ]]; then echo "✗ --valores-del-vivo exige el .env del flujo como segundo argumento"; exit 1; fi
+
+FLUJO="${1:-Flujos/clientes/demo-a/demo-a-agendamiento.json}"
 # La tabla de marcadores. Se puede apuntar a otra con CONFIG_LOCAL_MD, y lo
 # unico que la usa asi es la suite: sin eso, la guarda de los dos disparadores
 # -la que evita que el webhook del carrito le pise la ruta a Meta- solo se
@@ -36,7 +47,7 @@ ENV_FILE="${2:-.env}"
 [[ -f "$LOCAL" ]] || { echo "✗ No existe $LOCAL — sin el no hay valores"; exit 1; }
 [[ -f "$ENV_FILE" ]] || { echo "✗ No existe $ENV_FILE"; exit 1; }
 
-FLUJO="$FLUJO" LOCAL="$LOCAL" ENV_FILE="$ENV_FILE" python3 - <<'PY'
+FLUJO="$FLUJO" LOCAL="$LOCAL" ENV_FILE="$ENV_FILE" VALORES_DEL_VIVO="$VALORES_DEL_VIVO" python3 - <<'PY'
 import json, os, re, sys
 
 flujo, local, env_file = os.environ["FLUJO"], os.environ["LOCAL"], os.environ["ENV_FILE"]
@@ -121,6 +132,17 @@ for linea in open(local, encoding="utf-8"):
         pendientes.add(clave)
     else:
         tabla[clave] = valor
+
+# EL ID DE UN CHEQUEO EXTERNO (latido de n8n) SE VALIDA TAMBIEN AL REPONER, no solo
+# al guardarlo con marcador-local.sh: la tabla se puede editar a mano, y el
+# marcador va PEGADO a la ruta del servicio de ping (host fijo, luego el marcador).
+# Un valor con «/fail», «/pause» o una consulta cambiaria lo que el ping significa,
+# y otro id apuntaria a otro chequeo. Solo un UUID en minusculas; el valor no se
+# muestra.
+for clave, valor in tabla.items():
+    if "ID_PING" in clave and not re.fullmatch(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', valor):
+        print(f"{ROJO}✗ ABORTADO: {clave} no tiene forma de id de chequeo (UUID en minusculas). No se escribio nada.{FIN}")
+        sys.exit(1)
 
 # DEL MAS LARGO AL MAS CORTO, y no alfabetico. `texto.replace()` cambia TODAS
 # las apariciones, asi que reemplazar primero REEMPLAZAR_CALENDARIO_BELLEZA
@@ -212,7 +234,81 @@ if MARCADOR_RELE in texto:
         texto = re.sub(re.escape(MARCADOR_RELE) + r'(?![A-Za-z0-9_])', lambda _m: crudo, texto)
         print(f"  {VERDE}+{FIN} {MARCADOR_RELE} {GRIS}(de RELE_URL_INTERNA; no se muestra){FIN}")
 
-presentes = sorted(set(re.findall(r'REEMPLAZAR_[A-Z][^"\\\s]*', texto)))
+# --- 2c. settings.errorWorkflow: el id del flujo de alertas, resuelto POR NOMBRE ------------
+# El marcador REEMPLAZAR_ID_ERROR_WORKFLOW no tiene fila en la tabla: el id lo asigna n8n. Se busca
+# «NovuChat — Error de envío incierto» en el n8n del entorno (N8N_BASE_URL y N8N_API_KEY del
+# `.env`; la clave viaja por la entrada estándar de curl, nunca en argv) y se escribe su id. Solo
+# LEE. Si el flujo no existe, hay más de uno o n8n no contesta, el script FALLA sin escribir la
+# salida: nunca deja el marcador ni produce un archivo publicable a medias.
+MARCADOR_EW = "REEMPLAZAR_ID_ERROR_WORKFLOW"
+if MARCADOR_EW in texto:
+    import subprocess, tempfile
+    if not (env.get("N8N_BASE_URL") or "").strip() or not (env.get("N8N_API_KEY") or "").strip():
+        print(f"{ROJO}✗ ABORTADO: {MARCADOR_EW} se resuelve contra n8n y {env_file} no trae N8N_BASE_URL y N8N_API_KEY.{FIN}")
+        sys.exit(1)
+    with tempfile.TemporaryDirectory() as tdir:
+        entrada, resuelto = os.path.join(tdir, "flujo.json"), os.path.join(tdir, "resuelto.json")
+        open(entrada, "w", encoding="utf-8").write(texto)
+        # La consulta la hace el helper (la clave viaja por la entrada estándar de curl, nunca en argv).
+        h = subprocess.run([sys.executable, os.path.join("scripts", "lib", "resolver-error-workflow.py"), "--n8n", entrada, resuelto],
+                           capture_output=True, text=True,
+                           env=dict(os.environ, N8N_BASE_URL=env["N8N_BASE_URL"].strip(), N8N_API_KEY=env["N8N_API_KEY"].strip()))
+        if h.returncode != 0:
+            print(f"{ROJO}{(h.stderr or h.stdout).strip()}{FIN}")
+            sys.exit(1)
+        print(h.stdout.rstrip())
+        texto = open(resuelto, encoding="utf-8").read()
+
+# --- 2d. --valores-del-vivo: lo que la tabla no resuelve se toma del flujo vivo ---------------------------------
+# La tabla gana. Un marcador pegado a una ruta («REEMPLAZAR_URL_CATALOGO/api/...») se nombra por su base en mayusculas.
+# Solo escribe el `.local.json`; NUNCA imprime un valor. Lo que no se resuelve queda como marcador y el script falla.
+motivos_vivo, del_vivo = {}, {}
+if os.environ.get("VALORES_DEL_VIVO") == "1":
+    import subprocess, tempfile
+    base_de = lambda mk: re.match(r'REEMPLAZAR_[A-Z][A-Z0-9_]*', mk).group(0)
+    entradas = set(re.findall(r'REEMPLAZAR_[A-Z][^"\\\s:|,;]*', texto))
+    # EL VIVO GANA a la tabla en estos dos, aunque este vacio: nunca se publican telefonos de prueba ni la etapa de prueba en
+    # produccion (decision del 22/11/2026). Un marcador «pendiente» de la tabla tampoco tiene valor y se toma del vivo.
+    VIVO_GANA = ("REEMPLAZAR_TELEFONOS_DE_PRUEBA", "REEMPLAZAR_ETAPA_PRUEBA")
+    # Un marcador que es el valor ENTERO de un campo de la Config (nodo Set) tambien se pide al vivo aunque la tabla tenga fila: si el
+    # vivo lo tiene lleno, gana el vivo (la tabla puede traer el valor de OTRO comercio, p. ej. filas compartidas); si no lo
+    # resuelve, se usa la tabla como siempre.
+    en_config = set()
+    for _n in d["nodes"]:
+        _a = (_n.get("parameters") or {}).get("assignments")
+        if isinstance(_a, dict):
+            for _c in (_a.get("assignments") or []):
+                if isinstance(_c.get("value"), str) and re.fullmatch(r'REEMPLAZAR_[A-Z][A-Z0-9_]*', _c["value"]):
+                    en_config.add(_c["value"])
+    pedidos = sorted({base_de(e) for e in entradas
+                      if (e not in tabla or base_de(e) in VIVO_GANA or e in en_config) and e not in (MARCADOR_RELE, MARCADOR_EW)})
+    if pedidos:
+        with tempfile.TemporaryDirectory() as tdir:
+            salida_v = os.path.join(tdir, "valores.json")
+            h = subprocess.run([sys.executable, os.path.join("scripts", "lib", "valores-del-vivo.py"), "--flujo", flujo,
+                                "--marcadores", ",".join(pedidos), "--salida", salida_v, "--n8n"],
+                               capture_output=True, text=True,
+                               env=dict(os.environ, N8N_BASE_URL=(env.get("N8N_BASE_URL") or "").strip(),
+                                        N8N_API_KEY=(env.get("N8N_API_KEY") or "").strip(),
+                                        N8N_WORKFLOW_ID=(env.get("N8N_WORKFLOW_ID") or "").strip()))
+            if not os.path.exists(salida_v):
+                print(f"{ROJO}{(h.stderr or h.stdout).strip()}{FIN}")
+                sys.exit(1)
+            del_vivo = json.load(open(salida_v, encoding="utf-8"))
+            for linea in h.stdout.splitlines():
+                nombre, _, estado = linea.partition("\t")
+                if nombre not in del_vivo:
+                    motivos_vivo[nombre] = estado
+        for mk in pedidos:
+            if mk in VIVO_GANA and mk not in del_vivo:
+                tabla.pop(mk, None)   # sin valor del vivo, el de la tabla tampoco se usa: el marcador queda y el script falla
+        for mk, val in del_vivo.items():
+            esc = json.dumps(val, ensure_ascii=False)[1:-1]
+            texto = re.sub(re.escape(mk) + r'(?![A-Za-z0-9_])', lambda _m: esc, texto)
+
+# Los separadores `: | , ;` terminan un marcador: un dato compuesto («REEMPLAZAR_A:x|REEMPLAZAR_B:y», p. ej. los anuncios
+# de Walisuma) trae VARIOS marcadores, y leerlo como uno solo lo dejaba sin valor aunque cada fila existiera en la tabla.
+presentes = sorted(set(re.findall(r'REEMPLAZAR_[A-Z][^"\\\s:|,;]*', texto)))
 puestos, sin_valor = [], []
 # COINCIDENCIA EXACTA, nunca por prefijo. Antes se aceptaba una fila cuyo
 # nombre fuera el comienzo del marcador, y el 2026-09-15 el respaldo de NovuChat
@@ -230,14 +326,21 @@ for marcador in sorted(presentes, key=len, reverse=True):
         sin_valor.append(marcador)
 
 json.loads(texto)                      # no escribir un JSON roto
-open(salida, "w", encoding="utf-8").write(texto)
+# Modo 600: el archivo lleva valores reales (y, si hubo, el id del flujo de alertas); aunque ya existiera con otro modo.
+_fd = os.open(salida, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+os.fchmod(_fd, 0o600)
+with os.fdopen(_fd, "w", encoding="utf-8") as _f:
+    _f.write(texto)
 
 print(f"Origen : {flujo}")
 print(f"Salida : {salida}\n")
 print(" ", webhook)
 for c in sorted(set(puestos)):  print(f"  {VERDE}+{FIN} {c}")
+for c in sorted(del_vivo):      print(f"  {VERDE}+{FIN} {c} {GRIS}(resuelto del vivo; no se muestra){FIN}")
 for c in sorted(set(sin_valor)):
     nota = "sin valor en la tabla" if c not in pendientes else "marcado como pendiente"
+    base_c = re.match(r'REEMPLAZAR_[A-Z][A-Z0-9_]*', c).group(0)
+    if base_c in motivos_vivo: nota += f"; {motivos_vivo[base_c]}"
     print(f"  {ROJO}✗{FIN} {c} {ROJO}— {nota}{FIN}")
 
 print()

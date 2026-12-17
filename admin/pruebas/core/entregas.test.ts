@@ -56,6 +56,10 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Flujo, type Nodo, CARPETA_FLUJOS } from '../lib/flujo.ts';
+import { flujosVersionados } from '../lib/flujos-de-cliente.ts';
+import { problemasDeRegla, EXCEPCIONES as EXCEPCIONES_DE_LA_MIGRACION } from './migracion/excepciones.ts';
+import { esNodoIndicador } from '../../../Flujos/src/core/indicador/indicador-escritura.mjs';
+import { esNodoModeloAnthropic } from '../../../Flujos/src/core/modelo/modelo.mjs';
 
 // ---------------------------------------------------------------------------
 // Descubrimiento
@@ -63,7 +67,8 @@ import { type Flujo, type Nodo, CARPETA_FLUJOS } from '../lib/flujo.ts';
 
 const EXCLUIDO = /\.(local|plantilla|prueba)\.json$/;
 
-// Los JSON de Flujos/ y de Flujos/experimental/<carpeta>/, sin locales, plantillas ni de prueba.
+// Los JSON de Flujos/, de Flujos/experimental/<carpeta>/ y (desde la etapa 0 de la migración, 12/11/2026) de Flujos/clientes/, sin locales, plantillas ni de prueba.
+// Es la UNIÓN de la lista de antes (que incluye los `*.ensayo-demo-a.json`) y la lista única de `lib/flujos-de-cliente.ts`: no se quita nada, se suma `clientes/`.
 export function flujos(): string[] {
   const arriba = readdirSync(CARPETA_FLUJOS).filter((a) => a.endsWith('.json') && !EXCLUIDO.test(a));
   const exp = join(CARPETA_FLUJOS, 'experimental');
@@ -71,7 +76,8 @@ export function flujos(): string[] {
     ? readdirSync(exp, { withFileTypes: true }).filter((e) => e.isDirectory()).flatMap((d) =>
       readdirSync(join(exp, d.name)).filter((a) => a.endsWith('.json') && !EXCLUIDO.test(a)).map((a) => `experimental/${d.name}/${a}`))
     : [];
-  return [...arriba, ...dentro].sort();
+  const clientes = flujosVersionados(CARPETA_FLUJOS).filter((a) => a.startsWith('clientes/') && !EXCLUIDO.test(a));
+  return [...new Set([...arriba, ...dentro, ...clientes])].sort();
 }
 
 const leer = (archivo: string): Flujo => JSON.parse(readFileSync(join(CARPETA_FLUJOS, archivo), 'utf8')) as Flujo;
@@ -277,12 +283,34 @@ export type Clase = 'texto' | 'imagen' | 'boton' | 'plantilla' | 'ubicacion' | '
  */
 export function esEnvio(n: Nodo): boolean {
   const p = n.parameters ?? {};
+  // El indicador de escritura (21/11/2026) es un POST a `/messages` con `status: read` y `typing_indicator`: NO entrega ningún mensaje (no cuesta, no tiene
+  // respaldo ni id que verificar). La excepción es por NOMBRE Y FORMA (`esNodoIndicador`): un envío de verdad con ese nombre sigue siendo un envío.
+  if (esNodoIndicador(n)) return false;
+  // La llamada al modelo de Anthropic (`POST …/v1/messages`, 15/12/2026) tampoco entrega nada: se reconoce por nombre, método y URL exacta (`esNodoModeloAnthropic`).
+  if (esNodoModeloAnthropic(n)) return false;
   if (tipo(n) === 'httpRequest') return String(p['method'] ?? '').toUpperCase() === 'POST' && String(p['url'] ?? '').includes('/messages');
   if (tipo(n) === 'whatsApp') {
     if (String(p['resource'] ?? 'message') !== 'message') return false;
     return ['send', 'sendTemplate', 'sendAndWait'].includes(String(p['operation'] ?? 'sendTemplate'));
   }
   return false;
+}
+
+/**
+ * Una SUBIDA de medio a Meta (B3 de «Envío de medios por consola»): HTTP POST multipart a `…/{phoneNumberId}/media`. Deja
+ * un archivo en Meta y devuelve su `id`; NO le entrega nada a nadie (el mensaje sale después, por un envío a `/messages`
+ * que sí pasa por todas las reglas). Es estricta a propósito: solo el nodo HTTP común (nunca una herramienta del agente),
+ * con el cuerpo multipart y la URL EXACTA de la plantilla: versión y número literales o las dos expresiones de `Config base`,
+ * y `/media` al final. Ninguna otra expresión en la ruta (revisión de `seguridad` de B3: un `{{ $json.ruta }}` con `#` o `?`
+ * adentro dejaría `/media` como fragmento y el POST iría a `/messages` o a `/subscribed_apps`). Cualquier otra escritura
+ * en Graph sigue en la regla 7.
+ */
+const URL_DE_SUBIDA = /^=?https:\/\/graph\.facebook\.com\/(v\d{1,3}\.\d{1,2}|\{\{ \$\('Config base'\)\.first\(\)\.json\.waGraphVersion \}\})\/([0-9]{8,20}|\{\{ \$\('Config base'\)\.first\(\)\.json\.phoneNumberId \}\})\/media$/;
+export function esSubidaDeMedio(n: Nodo): boolean {
+  const p = n.parameters ?? {};
+  return n.type === 'n8n-nodes-base.httpRequest' && String(p['method'] ?? '').toUpperCase() === 'POST'
+    && String(p['contentType'] ?? '') === 'multipart-form-data'
+    && URL_DE_SUBIDA.test(String(p['url'] ?? ''));
 }
 
 /**
@@ -605,11 +633,12 @@ export function violaciones(f: Flujo): Violacion[] {
   }
 
   // 7. Un nodo que habla con Graph y que esta suite no sabe clasificar como envío: una puerta lateral que ninguna
-  // regla vería (sondas I, K y L). Las lecturas (GET) son de medios y perfil: no envían.
+  // regla vería (sondas I, K y L). Las lecturas (GET) son de medios y perfil: no envían. Una subida de medio
+  // (`esSubidaDeMedio`) tampoco: deja un archivo en Meta, no un mensaje.
   for (const n of f.nodes) {
     const url = String((n.parameters ?? {})['url'] ?? '');
     const metodo = String((n.parameters ?? {})['method'] ?? 'GET').toUpperCase();
-    if (url.includes('graph.facebook') && metodo !== 'GET' && !esEnvio(n)) {
+    if (url.includes('graph.facebook') && metodo !== 'GET' && !esEnvio(n) && !esSubidaDeMedio(n) && !esNodoIndicador(n)) {
       v.push({ regla: 7, nodo: n.name, detalle: `«${n.name}» (${n.type}, ${metodo}) escribe en Graph y esta suite no lo clasifica como envío` });
     }
   }
@@ -627,7 +656,7 @@ export interface Excepcion { porque: string; vence: string }
  * La fecha de alta del mapa: ninguna excepción vence más de 90 días después (2026-10-03 + 90 = 2027-01-01). */
 export const ALTA_DE_EXCEPCIONES = '2026-10-03';
 /** ATENCIÓN: cambiar este tope exige pasar por el agente `seguridad`. Cuántas excepciones hay hoy. SOLO BAJA: una excepción nueva exige bajar otra, o un PR que cambie este tope y lo justifique. */
-export const TOPE_DE_EXCEPCIONES = 45; // 49 menos las 2 de Venta mínima (PR-7) y las 2 del Demo B (PR-4, #391)
+export const TOPE_DE_EXCEPCIONES = 33; // 49 menos las 2 de Venta mínima (PR-7) y las 2 del Demo B (PR-4, #391), menos las 12 de Platinum, baja del 11/11/2026
 
 /**
  * `archivo#regla#nodo` → { por qué; qué PR la cierra, y hasta cuándo vale }. EMPIEZA con cada
@@ -686,132 +715,84 @@ export const EXCEPCIONES: Record<string, Excepcion> = {
     porque: 'flujo A de Bellido, descartado el 01/10 (corre B); D9: la cierra PR-6, que deja a B como único flujo de Bellido y retira o declara este JSON',
     vence: '2027-01-01',
   },
-  'demo-a-agendamiento.json#1#Enviar ubicación': {
+  'clientes/demo-a/demo-a-agendamiento.json#1#Enviar ubicación': {
     porque: '«Enviar contacto/ubicación» (continueErrorOutput) con la salida de error sin conectar: el texto dice «toca el botón» y no hay botón; la cierra PR-5 (Demo A)',
     vence: '2027-01-01',
   },
-  'demo-a-agendamiento.json#2#Enviar ubicación': {
+  'clientes/demo-a/demo-a-agendamiento.json#2#Enviar ubicación': {
     porque: 'el fallo del envío no llega al cliente (el aviso o nada, sin texto de respaldo con botón); la cierra PR-5 (Demo A)',
     vence: '2027-01-01',
   },
-  'demo-a-agendamiento.json#1#Enviar contacto': {
+  'clientes/demo-a/demo-a-agendamiento.json#1#Enviar contacto': {
     porque: '«Enviar contacto/ubicación» (continueErrorOutput) con la salida de error sin conectar: el texto dice «toca el botón» y no hay botón; la cierra PR-5 (Demo A)',
     vence: '2027-01-01',
   },
-  'demo-a-agendamiento.json#2#Enviar contacto': {
+  'clientes/demo-a/demo-a-agendamiento.json#2#Enviar contacto': {
     porque: 'el fallo del envío no llega al cliente (el aviso o nada, sin texto de respaldo con botón); la cierra PR-5 (Demo A)',
     vence: '2027-01-01',
   },
-  'demo-a-agendamiento.json#2#Enviar QR de la seña': {
+  'clientes/demo-a/demo-a-agendamiento.json#2#Enviar QR de la seña': {
     porque: 'el fallo del envío no llega al cliente (el aviso o nada, sin texto de respaldo con botón); la cierra PR-5 (Demo A)',
     vence: '2027-01-01',
   },
-  'demo-a-agendamiento.json#3#Reportar ubicación (saliente)::Enviar ubicación': {
+  'clientes/demo-a/demo-a-agendamiento.json#3#Reportar ubicación (saliente)::Enviar ubicación': {
     porque: 'el reporte saliente cuelga del envío sin puerta que lea el id; la cierra PR-5 (Demo A)',
     vence: '2027-01-01',
   },
-  'demo-a-agendamiento.json#3#Reportar contacto (saliente)::Enviar contacto': {
+  'clientes/demo-a/demo-a-agendamiento.json#3#Reportar contacto (saliente)::Enviar contacto': {
     porque: 'el reporte saliente cuelga del envío sin puerta que lea el id; la cierra PR-5 (Demo A)',
     vence: '2027-01-01',
   },
-  'demo-a-agendamiento.json#5#Procesar respuesta::aviso': {
+  'clientes/demo-a/demo-a-agendamiento.json#5#Procesar respuesta::aviso': {
     porque: '«Un humano tomará el chat» sale antes de que el aviso a recepción salga y no depende de él (R4); la cierra PR-5 (Demo A)',
     vence: '2027-01-01',
   },
-  'demo-a-agendamiento.json#6#AI Agent (Sofía)::a-continuacion-llega': {
+  'clientes/demo-a/demo-a-agendamiento.json#6#AI Agent (Sofía)::a-continuacion-llega': {
     porque: 'el prompt promete un mecanismo (QR, contacto, aviso) sin respaldo de entrega; la cierra PR-5 (Demo A)',
     vence: '2027-01-01',
   },
-  'demo-a-agendamiento.json#6#AI Agent (Sofía)::avisa-que-un-humano': {
+  'clientes/demo-a/demo-a-agendamiento.json#6#AI Agent (Sofía)::avisa-que-un-humano': {
     porque: 'el prompt promete un mecanismo (QR, contacto, aviso) sin respaldo de entrega; la cierra PR-5 (Demo A)',
     vence: '2027-01-01',
   },
-  'demo-a-agendamiento.json#6#AI Agent (Sofía)::le-pasas-el-contacto': {
+  'clientes/demo-a/demo-a-agendamiento.json#6#AI Agent (Sofía)::le-pasas-el-contacto': {
     porque: 'el prompt promete un mecanismo (QR, contacto, aviso) sin respaldo de entrega; la cierra PR-5 (Demo A)',
     vence: '2027-01-01',
   },
-  'demo-a-agendamiento.json#6#AI Agent (Sofía)::se-lo-mandas-de-nuevo': {
+  'clientes/demo-a/demo-a-agendamiento.json#6#AI Agent (Sofía)::se-lo-mandas-de-nuevo': {
     porque: 'el prompt promete un mecanismo (QR, contacto, aviso) sin respaldo de entrega; la cierra PR-5 (Demo A)',
     vence: '2027-01-01',
   },
-  'experimental/agenda-minima/agenda-minima.v0.json#1#Enviar a WhatsApp': {
+  'clientes/agenda-minima/agenda-minima.v0.json#1#Enviar a WhatsApp': {
     porque: 'Bellido B (agenda mínima): ¿Falló el envío? mira solo $json.error, el respaldo no tiene último recurso (error visible) y el reporte saliente no verifica el id; la cierra PR-6 (Bellido B, ventana 2 a 3)',
     vence: '2027-01-01',
   },
-  'experimental/agenda-minima/agenda-minima.v0.json#1#Enviar respaldo': {
+  'clientes/agenda-minima/agenda-minima.v0.json#1#Enviar respaldo': {
     porque: 'Bellido B (agenda mínima): ¿Falló el envío? mira solo $json.error, el respaldo no tiene último recurso (error visible) y el reporte saliente no verifica el id; la cierra PR-6 (Bellido B, ventana 2 a 3)',
     vence: '2027-01-01',
   },
-  'experimental/agenda-minima/agenda-minima.v0.json#2#Enviar respaldo': {
+  'clientes/agenda-minima/agenda-minima.v0.json#2#Enviar respaldo': {
     porque: 'Bellido B (agenda mínima): ¿Falló el envío? mira solo $json.error, el respaldo no tiene último recurso (error visible) y el reporte saliente no verifica el id; la cierra PR-6 (Bellido B, ventana 2 a 3)',
     vence: '2027-01-01',
   },
-  'experimental/agenda-minima/agenda-minima.v0.json#3#Reportar mensaje (saliente)::Enviar respaldo': {
+  'clientes/agenda-minima/agenda-minima.v0.json#3#Reportar mensaje (saliente)::Enviar respaldo': {
     porque: 'Bellido B (agenda mínima): ¿Falló el envío? mira solo $json.error, el respaldo no tiene último recurso (error visible) y el reporte saliente no verifica el id; la cierra PR-6 (Bellido B, ventana 2 a 3)',
     vence: '2027-01-01',
   },
-  'experimental/agenda-minima/agenda-minima.v0.json#3#Reportar mensaje (saliente)::Enviar a WhatsApp': {
+  'clientes/agenda-minima/agenda-minima.v0.json#3#Reportar mensaje (saliente)::Enviar a WhatsApp': {
     porque: 'Bellido B (agenda mínima): ¿Falló el envío? mira solo $json.error, el respaldo no tiene último recurso (error visible) y el reporte saliente no verifica el id; la cierra PR-6 (Bellido B, ventana 2 a 3)',
     vence: '2027-01-01',
   },
-  'experimental/agenda-minima/agenda-minima.v0.json#5#Config del negocio::aviso': {
+  'clientes/agenda-minima/agenda-minima.v0.json#5#Config del negocio::aviso': {
     porque: 'Bellido B: «Ya le avisé al doctor» sale en la misma tanda que la plantilla de emergencia y no depende de que salga (gravedad alta, emergencia clínica); D4 con el doctor; la cierra PR-6 (Bellido B, ventana 2 a 3)',
     vence: '2027-01-01',
   },
-  'experimental/agenda-minima/agenda-minima.v0.json#5#Armar mensajes::aviso': {
+  'clientes/agenda-minima/agenda-minima.v0.json#5#Armar mensajes::aviso': {
     porque: 'Bellido B: «Ya le avisé al doctor» sale en la misma tanda que la plantilla de emergencia y no depende de que salga (gravedad alta, emergencia clínica); D4 con el doctor; la cierra PR-6 (Bellido B, ventana 2 a 3)',
     vence: '2027-01-01',
   },
   'novuchat-onboarding.json#5#Traspaso a un asesor::aviso': {
     porque: 'captación: «Ya le pasé tus datos» sale antes del aviso a NovuChat y no depende de él (R4); la cierra PR-8 (captación R4, después del traspaso)',
-    vence: '2027-01-01',
-  },
-  'platinum-agendamiento.json#1#Enviar ubicación': {
-    porque: 'Platinum es un demo con JSON desalineado de Demo A; D8: excepción declarada hasta que PR-5 o F3b lo reconstruya sobre el core',
-    vence: '2027-01-01',
-  },
-  'platinum-agendamiento.json#2#Enviar ubicación': {
-    porque: 'Platinum es un demo con JSON desalineado de Demo A; D8: excepción declarada hasta que PR-5 o F3b lo reconstruya sobre el core',
-    vence: '2027-01-01',
-  },
-  'platinum-agendamiento.json#1#Enviar contacto': {
-    porque: 'Platinum es un demo con JSON desalineado de Demo A; D8: excepción declarada hasta que PR-5 o F3b lo reconstruya sobre el core',
-    vence: '2027-01-01',
-  },
-  'platinum-agendamiento.json#2#Enviar contacto': {
-    porque: 'Platinum es un demo con JSON desalineado de Demo A; D8: excepción declarada hasta que PR-5 o F3b lo reconstruya sobre el core',
-    vence: '2027-01-01',
-  },
-  'platinum-agendamiento.json#2#Enviar QR de la seña': {
-    porque: 'Platinum es un demo con JSON desalineado de Demo A; D8: excepción declarada hasta que PR-5 o F3b lo reconstruya sobre el core',
-    vence: '2027-01-01',
-  },
-  'platinum-agendamiento.json#3#Reportar ubicación (saliente)::Enviar ubicación': {
-    porque: 'Platinum es un demo con JSON desalineado de Demo A; D8: excepción declarada hasta que PR-5 o F3b lo reconstruya sobre el core',
-    vence: '2027-01-01',
-  },
-  'platinum-agendamiento.json#3#Reportar contacto (saliente)::Enviar contacto': {
-    porque: 'Platinum es un demo con JSON desalineado de Demo A; D8: excepción declarada hasta que PR-5 o F3b lo reconstruya sobre el core',
-    vence: '2027-01-01',
-  },
-  'platinum-agendamiento.json#5#Procesar respuesta::aviso': {
-    porque: 'Platinum es un demo con JSON desalineado de Demo A; D8: excepción declarada hasta que PR-5 o F3b lo reconstruya sobre el core',
-    vence: '2027-01-01',
-  },
-  'platinum-agendamiento.json#6#AI Agent (Sofía)::a-continuacion-llega': {
-    porque: 'Platinum es un demo con JSON desalineado de Demo A; D8: excepción declarada hasta que PR-5 o F3b lo reconstruya sobre el core',
-    vence: '2027-01-01',
-  },
-  'platinum-agendamiento.json#6#AI Agent (Sofía)::avisa-que-un-humano': {
-    porque: 'Platinum es un demo con JSON desalineado de Demo A; D8: excepción declarada hasta que PR-5 o F3b lo reconstruya sobre el core',
-    vence: '2027-01-01',
-  },
-  'platinum-agendamiento.json#6#AI Agent (Sofía)::le-pasas-el-contacto': {
-    porque: 'Platinum es un demo con JSON desalineado de Demo A; D8: excepción declarada hasta que PR-5 o F3b lo reconstruya sobre el core',
-    vence: '2027-01-01',
-  },
-  'platinum-agendamiento.json#6#AI Agent (Sofía)::se-lo-mandas-de-nuevo': {
-    porque: 'Platinum es un demo con JSON desalineado de Demo A; D8: excepción declarada hasta que PR-5 o F3b lo reconstruya sobre el core',
     vence: '2027-01-01',
   },
 };
@@ -859,14 +840,18 @@ const ARCHIVOS = flujos();
 const FLUJOS = new Map(ARCHIVOS.map((a) => [a, leer(a)]));
 const HOY = new Map([...FLUJOS].map(([a, f]) => [a, violaciones(f)]));
 const existeNodo = (archivo: string, nodo: string): boolean => !!FLUJOS.get(archivo)?.nodes.some((n) => n.name === nodo);
+const esDeClientes = (archivo: string): boolean => archivo.startsWith('clientes/');
+/** El «nodo» de una violación en las excepciones de la migración: `regla N:<nodo>` (la regla de esta suite va en el nodo; la regla de la clave es `entregas`). */
+const nodoEnLaMigracion = (x: Violacion): string => `regla ${x.regla}:${x.nodo}`;
+const enLaMigracion = (archivo: string, x: Violacion): boolean => `${archivo}#entregas#${nodoEnLaMigracion(x)}` in EXCEPCIONES_DE_LA_MIGRACION;
 
 describe('Entregas: los flujos del disco', () => {
   it('se descubren del disco: los 8 de Flujos/ y los de experimental/, sin locales, plantillas ni de prueba', () => {
     expect(ARCHIVOS.filter((a) => !a.includes('/')).length).toBeGreaterThanOrEqual(8);
     expect(ARCHIVOS).toEqual(expect.arrayContaining([
-      'bellido-agendamiento.json', 'demo-a-agendamiento.json', 'demo-b-venta-cobro.json', 'novuchat-onboarding.json',
-      'platinum-agendamiento.json', 'agendamiento-seguimientos.json', 'demo-a-recordatorios.json',
-      'experimental/agenda-minima/agenda-minima.v0.json', 'experimental/venta-minima/venta-minima.qtaco.json',
+      'bellido-agendamiento.json', 'clientes/demo-a/demo-a-agendamiento.json', 'clientes/demo-b/demo-b-venta-cobro.json', 'novuchat-onboarding.json',
+      'agendamiento-seguimientos.json', 'demo-a-recordatorios.json',
+      'clientes/agenda-minima/agenda-minima.v0.json', 'clientes/venta-minima/venta-minima.qtaco.json',
     ]));
     for (const a of ARCHIVOS) expect(a, a).not.toMatch(EXCLUIDO);
   });
@@ -875,12 +860,21 @@ describe('Entregas: los flujos del disco', () => {
     for (const a of ['agendamiento-seguimientos.json', 'agendamiento-senas-vencidas.json', 'demo-a-recordatorios.json']) {
       expect(esProgramado(FLUJOS.get(a) as Flujo), a).toBe(true);
     }
-    for (const a of ['demo-b-venta-cobro.json', 'novuchat-onboarding.json']) expect(esProgramado(FLUJOS.get(a) as Flujo), a).toBe(false);
+    for (const a of ['clientes/demo-b/demo-b-venta-cobro.json', 'novuchat-onboarding.json']) expect(esProgramado(FLUJOS.get(a) as Flujo), a).toBe(false);
   });
 
   it.each(ARCHIVOS)('%s: no tiene violaciones fuera de las excepciones declaradas', (archivo) => {
-    const sin = (HOY.get(archivo) ?? []).filter((x) => !(clave(archivo, x.regla, x.nodo) in EXCEPCIONES));
+    const sin = (HOY.get(archivo) ?? []).filter((x) => !(clave(archivo, x.regla, x.nodo) in EXCEPCIONES) && !(esDeClientes(archivo) && enLaMigracion(archivo, x)));
     expect(sin.map((x) => `regla ${x.regla}: ${x.detalle}`), `${archivo}:\n  - ${sin.map((x) => x.detalle).join('\n  - ')}`).toEqual([]);
+  });
+
+  // Los flujos de `Flujos/clientes/` entraron a esta suite con la etapa 0 de la migración (12/11/2026): sus violaciones de hoy NO se agregan al mapa de
+  // arriba (con su tope y su PR) sino a `migracion/excepciones.ts`, regla `entregas`, nodo `regla N:<nodo>`, con dueño y vencimiento.
+  it('los flujos de clientes/: sus violaciones están en las excepciones de la migración, y ninguna de esas excepciones sobra', () => {
+    const clientes = ARCHIVOS.filter(esDeClientes);
+    expect(clientes.length).toBeGreaterThan(0);
+    const hoy = new Map(clientes.map((a) => [a, (HOY.get(a) ?? []).filter((x) => !(clave(a, x.regla, x.nodo) in EXCEPCIONES)).map((x) => nodoEnLaMigracion(x))]));
+    expect(problemasDeRegla('entregas', hoy)).toEqual([]);
   });
 
   it('ninguna excepción está vencida, nombra algo que no existe, carece de PR o de fecha, o pasó su fecha', () => {
@@ -1215,6 +1209,32 @@ describe('Entregas: contrapruebas (cada una falla nombrando el nodo)', () => {
     // Un POST a Graph cuya URL no dice `/messages` (armada con una expresión) no se puede clasificar: falla.
     const raro = mem([tool('n8n-nodes-base.httpRequest', { method: 'POST', url: "=https://graph.facebook.com/v26.0/{{ $json.phoneNumberId }}/{{ $json.ruta }}" })], []);
     expect(reglasDe(raro)).toEqual(['7:Herramienta']);
+    // Una subida de medio (POST multipart a `/media`) no es un envío ni una puerta lateral; lo que se le parece, sí.
+    const MEDIA = "=https://graph.facebook.com/{{ $('Config base').first().json.waGraphVersion }}/{{ $('Config base').first().json.phoneNumberId }}/media";
+    expect(esSubidaDeMedio(tool('n8n-nodes-base.httpRequest', { method: 'POST', url: `https://graph.facebook.com/v26.0/${'1'.repeat(15)}/media`, contentType: 'multipart-form-data' }))).toBe(true);
+    const subida = { method: 'POST', url: MEDIA, contentType: 'multipart-form-data' };
+    expect(esSubidaDeMedio(tool('n8n-nodes-base.httpRequest', subida))).toBe(true);
+    expect(esEnvio(tool('n8n-nodes-base.httpRequest', subida))).toBe(false);
+    expect(reglasDe(mem([tool('n8n-nodes-base.httpRequest', subida)], []))).toEqual([]);
+    for (const casi of [
+      { ...subida, contentType: 'json' }, // sin multipart
+      { method: 'POST', url: MEDIA }, // sin tipo de cuerpo
+      { ...subida, url: `${MEDIA}/{{ $json.ruta }}` }, // algo detrás de /media
+      { ...subida, url: `${MEDIA}?x={{ $json.q }}` },
+      { ...subida, url: '=https://graph.facebook.com/v26.0/{{ $json.appId }}/subscriptions' },
+      { ...subida, url: '=https://graph.facebook.com/{{ $json.ruta }}/media' }, // la ruta la decide un dato: `v26.0/1/messages#`
+      { ...subida, url: '=https://graph.facebook.com/{{ $json.v }}/{{ $json.x }}/media' },
+      { ...subida, url: "=https://graph.facebook.com/v26.0/{{ $('Config base').first().json.phoneNumberId }}/{{ $json.x }}/media" },
+      { ...subida, url: '=https://graph.facebook.com.evil.example/v26.0/1/media' }, // otro host
+      { ...subida, method: 'DELETE' },
+    ]) expect(reglasDe(mem([tool('n8n-nodes-base.httpRequest', casi)], [])), JSON.stringify(casi)).toEqual(['7:Herramienta']);
+    // Con `/messages` en la URL ya es un envío: no es una subida y lo ven las reglas de los envíos, no la 7.
+    const disfrazado = tool('n8n-nodes-base.httpRequest', { ...subida, url: '=https://graph.facebook.com/v26.0/1/messages#/media' });
+    expect(esSubidaDeMedio(disfrazado)).toBe(false);
+    expect(esEnvio(disfrazado)).toBe(true);
+    expect(reglasDe(mem([disfrazado], []))).not.toEqual([]);
+    // Una herramienta del agente nunca sube medios por su cuenta.
+    expect(reglasDe(mem([tool('n8n-nodes-base.httpRequestTool', subida)], []))).toEqual(['7:Herramienta']);
     // Las lecturas (GET) no envían.
     expect(reglasDe(mem([tool('n8n-nodes-base.httpRequest', { url: 'https://graph.facebook.com/v26.0/123' })], []))).toEqual([]);
   });
@@ -1241,14 +1261,14 @@ describe('Entregas: contrapruebas (cada una falla nombrando el nodo)', () => {
   it('el control positivo de Venta mínima es la réplica del diseño OBJETIVO (con «Entrega fallida»); Q\'Taco (PR-7) YA tiene el último recurso en error visible y no tiene ninguna violación', () => {
     expect(reglasDe(ventaMinima())).toEqual([]);
     // Q'Taco y su ensayo en el Demo A: «Resumen del turno» lanza el error cuando el respaldo en texto también falla, así que `Enviar respaldo` cumple la regla 2.
-    for (const a of ['experimental/venta-minima/venta-minima.qtaco.json', 'experimental/venta-minima/venta-minima.ensayo-demo-a.json']) {
+    for (const a of ['clientes/venta-minima/venta-minima.qtaco.json', 'clientes/venta-minima/venta-minima.ensayo-demo-a.json']) {
       expect((HOY.get(a) ?? []).map((x) => `${x.regla}#${x.nodo}`), a).toEqual([]);
       expect(Object.keys(EXCEPCIONES).filter((k) => k.startsWith(`${a}#`)), `${a}: sin excepciones`).toEqual([]);
     }
   });
 
   it('contraprueba del control de Q\'Taco: si «Resumen del turno» dejara de lanzar el error, `Enviar respaldo` vuelve a violar la regla 2 (la regla sí lo ve)', () => {
-    for (const a of ['experimental/venta-minima/venta-minima.qtaco.json', 'experimental/venta-minima/venta-minima.ensayo-demo-a.json']) {
+    for (const a of ['clientes/venta-minima/venta-minima.qtaco.json', 'clientes/venta-minima/venta-minima.ensayo-demo-a.json']) {
       const roto = leer(a);
       const resumen = roto.nodes.find((n) => n.name === 'Resumen del turno') as Nodo;
       resumen.parameters['jsCode'] = String(resumen.parameters['jsCode']).replace(/throw new Error\(/g, 'console.log(');
@@ -1323,7 +1343,7 @@ describe('Entregas: segunda revisión (polaridad del IF, IF v2, ventana de leeWa
 /*
  * DECLARADO (revisión de `seguridad` del #379): `EXCLUIDO` deja fuera los `*.prueba.json` (agenda-minima y
  * venta-minima) de las reglas, por la especificación del plan. Pero esos JSON SÍ se importan a n8n para ensayar con
- * teléfonos reales (`docs/ensayo/LEEME.md`, `Flujos/experimental/venta-minima/DISENO.md`: «se importa únicamente para
+ * teléfonos reales (`docs/ensayo/LEEME.md`, `Flujos/clientes/venta-minima/DISENO.md`: «se importa únicamente para
  * ensayar, y se desactiva y se borra al terminar»). Por eso cada violación de un `*.prueba.json` tiene que tener su
  * equivalente (`regla#nodo`) en las violaciones o las excepciones de su familia (los demás JSON de su carpeta):
  * un ensayo no puede probar un camino de envío que el flujo de verdad no tiene.
@@ -1350,10 +1370,11 @@ describe('Entregas: los *.prueba.json (se importan a n8n para ensayos con teléf
   it('existen, y cada violación de un ensayo tiene su equivalente en la familia', () => {
     expect(pruebas.length).toBeGreaterThan(0);
     for (const a of pruebas) expect(violacionesSinEquivalente(leer(a), familiaDe(a)), a).toEqual([]);
-  });
+    // Tiempo límite explícito de 90 s (antes el de 20 s por defecto): recorre todos los ensayos y, con la suite completa bajo carga, agotaba 20 s.
+  }, 90_000);
 
   it('contraprueba: sin `onError` en «Enviar a WhatsApp» de venta-minima.prueba.json, el ensayo ya no coincide con su familia', () => {
-    const a = 'experimental/venta-minima/venta-minima.prueba.json';
+    const a = 'clientes/venta-minima/venta-minima.prueba.json';
     const roto = leer(a);
     const envio = roto.nodes.find((n) => n.name === 'Enviar a WhatsApp') as Nodo;
     delete envio.onError;

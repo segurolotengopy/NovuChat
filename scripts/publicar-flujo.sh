@@ -11,27 +11,34 @@
 #
 # Por defecto SOLO LEE E INFORMA. Escribe unicamente con --aplicar, y antes
 # guarda un respaldo del flujo vivo en Flujos/respaldo-<id>-<fecha>.local.json
+# DE LA CARPETA PRINCIPAL del proyecto, no del worktree (scripts/lib/dir-respaldos.sh).
 #
 #   ./scripts/publicar-flujo.sh              # diagnostico, no toca nada
 #   ./scripts/publicar-flujo.sh --aplicar    # actualiza el flujo
 #   ./scripts/publicar-flujo.sh --env .env.novuchat --reiniciar-estado [--aplicar]
 #       borra el estado por telefono que guarda n8n (etapa, bienvenida, aviso)
-#   ./scripts/publicar-flujo.sh --flujo Flujos/demo-b-venta-cobro.json --aplicar
-#   ./scripts/publicar-flujo.sh --env .env.platinum-seguimientos --encender [--aplicar]
+#   ./scripts/publicar-flujo.sh --flujo Flujos/clientes/demo-b/demo-b-venta-cobro.json --aplicar
+#   ./scripts/publicar-flujo.sh --env .env.<cliente>-seguimientos --encender [--aplicar]
 #       ENCIENDE (o --apagar) un flujo QUE YA EXISTE, el de N8N_WORKFLOW_ID.
 #       No toca el contenido. Muestra el nombre antes de escribir, porque el id
 #       sale de un .env y encender el flujo equivocado le escribe a clientes.
-#   ./scripts/publicar-flujo.sh --env .env.platinum --flujo Flujos/agendamiento-senas-vencidas.json \
-#       --crear [--activar] [--env-nuevo .env.platinum-senas] [--aplicar]
+#   ./scripts/publicar-flujo.sh --env .env.<cliente> --flujo Flujos/agendamiento-senas-vencidas.json \
+#       --crear [--activar] [--env-nuevo .env.<cliente>-senas] [--aplicar]
 #       CREA un flujo nuevo (POST) tomando las credenciales POR NOMBRE de la
 #       instancia y, si el nombre no existe, POR TIPO del flujo de referencia
 #       (el N8N_WORKFLOW_ID de --env). Con --activar lo publica; con --env-nuevo
 #       escribe un .env igual al de --env con el id nuevo, sin mostrar valores.
 #       Se niega si ya hay un flujo con ese nombre (--forzar lo permite).
+#   ./scripts/publicar-flujo.sh --env .env.<referencia> --flujo <json> --ubicar [--env-nuevo .env.<nuevo>] [--aplicar]
+#       SOLO LECTURA: busca en n8n el flujo cuyo nombre es EXACTAMENTE el `name` del JSON (filtro `name` de la
+#       API, limit pequeno y paginacion por nextCursor; MAX_N8N_LECTURA) e imprime nombre, nodos, activo e id.
+#       Cero o mas de una coincidencia: aborta. Con --aplicar y --env-nuevo escribe ese .env (copia del de
+#       referencia con el id hallado, 0600, sin ruta de webhook), y se niega si ya existe. Nunca escribe en n8n;
+#       no se combina con --crear, --encender, --apagar ni --reiniciar-estado.
 #
 # EL FLUJO DE RUBEN (tenant rroca-ruben) TIENE UNA GUARDIA PROPIA (PR-5): con --aplicar
 # se NIEGA si el archivo trae un marcador REEMPLAZAR_* o si una plantilla de aviso no
-# esta APPROVED (Flujos/experimental/rroca-ruben/construir.mjs --publicable), y despues
+# esta APPROVED (Flujos/clientes/rroca-ruben/construir.mjs --publicable), y despues
 # pide confirmacion explicita (escribir PUBLICAR RUBEN; sin terminal, solo con
 # --confirmo-ruben; la guardia exige además --anuncios <N>, la cantidad de anuncios VIGENTES que la Consola entrega, leída en seco). En seco informa lo que falta, sin abortar. La guardia estricta es del
 # flujo CONVERSACIONAL («NovuChat — Venta digital de Rubén…» o rroca-ruben[.prueba][.local].json);
@@ -45,13 +52,13 @@
 # confirmacion explicita (escribir PUBLICAR DOCTORAS; sin terminal, solo con --confirmo-doctoras).
 # --forzar no salta nada de esto; --apagar nunca pide confirmacion.
 #
-# EL FLUJO NUEVO DE EVY (tenant rroca-evy, Flujos/experimental/rroca-evy/) TIENE SU GUARDIA, ADITIVA: se reconoce por su CONTENIDO (un nodo «Armar previos»), no por el nombre, porque conserva
-# el nombre y el id vivo del flujo viejo de las doctoras. Con --aplicar (y con ello --crear o --encender) se NIEGA si `Flujos/experimental/rroca-evy/construir.mjs --publicable` no aprueba el
+# EL FLUJO NUEVO DE EVY (tenant rroca-evy, Flujos/clientes/rroca-evy/) TIENE SU GUARDIA, ADITIVA: se reconoce por su CONTENIDO (un nodo «Armar previos»), no por el nombre, porque conserva
+# el nombre y el id vivo del flujo viejo de las doctoras. Con --aplicar (y con ello --crear o --encender) se NIEGA si `Flujos/clientes/rroca-evy/construir.mjs --publicable` no aprueba el
 # archivo (o el flujo VIVO al encenderlo) y pide escribir PUBLICAR EVY (o --confirmo-evy sin terminal). `--etapa-prueba` pide la etapa prueba. El flujo viejo de Evy y el de Emma siguen
 # con la guardia de las doctoras, sin cambios.
 #
-# EL FLUJO NUEVO DE EMMA (tenant rroca-emma, Flujos/experimental/rroca-emma/) TIENE SU GUARDIA, ADITIVA: se reconoce por su CONTENIDO (nodo «Armar previos» y «Config base» con tenantId rroca-emma). Con --aplicar se NIEGA si
-# `Flujos/experimental/rroca-emma/construir.mjs --publicable` no lo aprueba y pide PUBLICAR EMMA (o --confirmo-emma). SOLO puede reemplazar al flujo vivo de Emma; al de Evy o al de otro cliente, nunca, ni con --forzar.
+# EL FLUJO NUEVO DE EMMA (tenant rroca-emma, Flujos/clientes/rroca-emma/) TIENE SU GUARDIA, ADITIVA: se reconoce por su CONTENIDO (nodo «Armar previos» y «Config base» con tenantId rroca-emma). Con --aplicar se NIEGA si
+# `Flujos/clientes/rroca-emma/construir.mjs --publicable` no lo aprueba y pide PUBLICAR EMMA (o --confirmo-emma). SOLO puede reemplazar al flujo vivo de Emma; al de Evy o al de otro cliente, nunca, ni con --forzar.
 #
 # EL ARCHIVO Y EL FLUJO VIVO TIENEN QUE SER EL MISMO FLUJO, y el script lo
 # comprueba por el nombre antes de escribir: el id sale de `--env` y el archivo
@@ -67,16 +74,24 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 
-FLUJO="Flujos/demo-a-agendamiento.json"
+# Los respaldos previos a publicar van a la carpeta principal del proyecto, no al worktree.
+# shellcheck source=lib/dir-respaldos.sh
+source scripts/lib/dir-respaldos.sh
+DIR_RESPALDOS="$(dir_respaldos)"
+export DIR_RESPALDOS
+
+FLUJO="Flujos/clientes/demo-a/demo-a-agendamiento.json"
 APLICAR=0
 FORZAR=0
 REINICIAR=0
+BORRAR=0
 CREAR=0
 ACTIVAR=0
 ENCENDER=0
 APAGAR=0
 ENV_NUEVO=""
 ENV_FILE=".env"
+CRED_TIPO_NUEVO=0
 CONFIRMO_RUBEN=0
 ANUNCIOS=""
 CONFIRMO_ANTONIO=0
@@ -84,6 +99,7 @@ CONFIRMO_DOCTORAS=0
 CONFIRMO_EVY=0
 CONFIRMO_EMMA=0
 ETAPA_PRUEBA=0
+UBICAR=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -91,13 +107,16 @@ while [[ $# -gt 0 ]]; do
     --flujo=*) FLUJO="${1#*=}"; shift ;;
     --aplicar) APLICAR=1; shift ;;
     --reiniciar-estado) REINICIAR=1; shift ;;
+    --borrar) BORRAR=1; shift ;;
     --crear)   CREAR=1; shift ;;
     --activar) ACTIVAR=1; shift ;;
+    --ubicar)  UBICAR=1; shift ;;
     --encender) ENCENDER=1; shift ;;
     --apagar)   ENCENDER=0; APAGAR=1; shift ;;
     --env-nuevo) ENV_NUEVO="${2:?--env-nuevo necesita una ruta}"; shift 2 ;;
     --env-nuevo=*) ENV_NUEVO="${1#*=}"; shift ;;
     --forzar)  FORZAR=1; shift ;;
+    --credencial-tipo-nuevo) CRED_TIPO_NUEVO=1; shift ;;
     --confirmo-ruben) CONFIRMO_RUBEN=1; shift ;;
     --anuncios) ANUNCIOS="${2:?--anuncios necesita la cantidad de anuncios vigentes que la Consola entrega}"; shift 2 ;;
     --confirmo-antonio) CONFIRMO_ANTONIO=1; shift ;;
@@ -107,7 +126,7 @@ while [[ $# -gt 0 ]]; do
     --etapa-prueba) ETAPA_PRUEBA=1; shift ;;
     --env)     ENV_FILE="${2:?--env necesita un archivo}"; shift 2 ;;
     --env=*)   ENV_FILE="${1#*=}"; shift ;;
-    -h|--help) sed -n '2,41p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,47p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Opcion desconocida: $1" >&2; exit 2 ;;
   esac
 done
@@ -115,6 +134,103 @@ done
 if [[ $ETAPA_PRUEBA -eq 1 && ( $CREAR -eq 1 || $ACTIVAR -eq 1 || $APAGAR -eq 1 ) ]]; then
   echo "✗ --etapa-prueba va con --encender o con la actualización en su lugar (--aplicar), nunca con --crear, --activar ni --apagar." >&2; exit 2
 fi
+
+# El .env nuevo (--crear --env-nuevo y --ubicar --env-nuevo): copia del de --env con el id dado y SIN las claves propias de UN flujo
+# (N8N_WORKFLOW_ID, N8N_WEBHOOK_PATH, N8N_WEBHOOK_URL: el nuevo no hereda la ruta de webhook del flujo de referencia). No muestra ningun valor.
+escribir_env_nuevo() {
+  # Con --forzar el archivo puede existir: la umask no le cambia el modo, y la
+  # redireccion lo trunca y le escribe los secretos con el modo que tenia. Se
+  # cierra antes (revision de seguridad del PR #279).
+  [[ -e "$ENV_NUEVO" ]] && chmod 600 "$ENV_NUEVO"
+  ( umask 077
+    { grep -v -E '^(N8N_WORKFLOW_ID|N8N_WEBHOOK_PATH|N8N_WEBHOOK_URL)=' "$ENV_FILE"
+      echo "N8N_WORKFLOW_ID=$1"; } > "$ENV_NUEVO" )
+  chmod 600 "$ENV_NUEVO"
+}
+
+# --- --ubicar: SOLO LECTURA. Busca el flujo vivo cuyo nombre es EXACTAMENTE el del JSON ---
+if [[ $UBICAR -eq 1 ]]; then
+  if [[ $CREAR -eq 1 || $ENCENDER -eq 1 || $APAGAR -eq 1 || $REINICIAR -eq 1 || $BORRAR -eq 1 || $ACTIVAR -eq 1 || $FORZAR -eq 1 ]]; then
+    echo "✗ --ubicar es de solo lectura y no se combina con --crear, --activar, --encender, --apagar, --reiniciar-estado, --borrar ni --forzar." >&2; exit 2
+  fi
+  [[ -f "$ENV_FILE" ]] || { echo "✗ Falta $ENV_FILE" >&2; exit 1; }
+  [[ -f "$FLUJO" ]] || { echo "✗ No existe $FLUJO" >&2; exit 1; }
+  set -a
+  # shellcheck disable=SC1090  # ruta variable: la elige --env
+  . "./$ENV_FILE"
+  set +a
+  : "${N8N_API_KEY:?Falta N8N_API_KEY en el .env de referencia}"
+  : "${N8N_BASE_URL:?Falta N8N_BASE_URL en el .env de referencia}"
+  UB_TMP="$(mktemp -d)"
+  trap 'rm -rf "$UB_TMP"' EXIT
+  UB_NOMBRE="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["name"])' "$FLUJO")" \
+    || { echo "✗ $FLUJO no trae un «name» legible." >&2; exit 1; }
+  [[ -n "$UB_NOMBRE" ]] || { echo "✗ $FLUJO trae un «name» vacio." >&2; exit 1; }
+  UB_FILTRO="$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$UB_NOMBRE")"
+  UB_URL_BASE="${N8N_BASE_URL%/}/api/v1/workflows?limit=${UBICAR_LIMITE:-20}&name=${UB_FILTRO}"
+  UB_CURSOR=""; UB_PAGINAS=0; : > "$UB_TMP/hallados.jsonl"
+  while :; do
+    UB_PAGINAS=$((UB_PAGINAS + 1))
+    if [[ $UB_PAGINAS -gt 50 ]]; then echo "✗ Mas de 50 paginas de resultados: se corta (algo anda mal con el cursor)." >&2; exit 1; fi
+    UB_URL="$UB_URL_BASE"
+    [[ -n "$UB_CURSOR" ]] && UB_URL="${UB_URL}&cursor=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$UB_CURSOR")"
+    UB_RC=0
+    UB_COD=$(curl -s --max-time "${MAX_N8N_LECTURA:-120}" -o "$UB_TMP/pagina.json" -w '%{http_code}' \
+             -H @- "$UB_URL" <<<"X-N8N-API-KEY: ${N8N_API_KEY}") || UB_RC=$?
+    [[ $UB_RC -eq 0 ]] || { echo "✗ No se pudo leer la lista de flujos (curl salio con el codigo $UB_RC)." >&2; exit 1; }
+    if [[ "$UB_COD" != "200" ]]; then
+      printf '✗ No se pudo leer la lista de flujos: HTTP %s\n' "$UB_COD" >&2
+      [[ "$UB_COD" == "401" ]] && echo "   La clave de API no es valida o caduco." >&2
+      exit 1
+    fi
+    UB_CURSOR="$(UB_NOMBRE="$UB_NOMBRE" python3 - "$UB_TMP/pagina.json" "$UB_TMP/hallados.jsonl" <<'PY'
+import json, os, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+with open(sys.argv[2], "a", encoding="utf-8") as f:
+    for w in d.get("data", []):
+        if w.get("name") == os.environ["UB_NOMBRE"]:
+            f.write(json.dumps({"id": str(w.get("id", "")), "name": w["name"], "active": bool(w.get("active")), "nodos": len(w.get("nodes", []))}) + "\n")
+print(d.get("nextCursor") or "")
+PY
+)" || { echo "✗ La respuesta de n8n no es un JSON de lista de flujos." >&2; exit 1; }
+    [[ -n "$UB_CURSOR" ]] || break
+  done
+  UB_N="$(wc -l < "$UB_TMP/hallados.jsonl" | tr -d ' ')"
+  if [[ "$UB_N" -eq 0 ]]; then echo "✗ Ningun flujo vivo se llama exactamente «$UB_NOMBRE»." >&2; exit 1; fi
+  if [[ "$UB_N" -gt 1 ]]; then
+    echo "✗ Hay $UB_N flujos vivos con el nombre exacto «$UB_NOMBRE»; no se elige ninguno (ids, nodos, activo):" >&2
+    python3 -c 'import json,sys
+for l in open(sys.argv[1]):
+    w=json.loads(l); print("   %s  %s nodos  activo=%s" % (w["id"], w["nodos"], "si" if w["active"] else "no"), file=sys.stderr)' "$UB_TMP/hallados.jsonl"
+    exit 1
+  fi
+  UB_ID="$(python3 -c 'import json,sys; print(json.loads(open(sys.argv[1]).readline())["id"])' "$UB_TMP/hallados.jsonl")"
+  [[ -n "$UB_ID" && -z "${UB_ID//[A-Za-z0-9]/}" ]] || { echo "✗ El id devuelto por n8n no es valido." >&2; exit 1; }
+  python3 -c 'import json,sys
+w=json.loads(open(sys.argv[1]).readline())
+print("✓ Flujo hallado: «%s»\n  id: %s\n  nodos: %s\n  activo: %s" % (w["name"], w["id"], w["nodos"], "si" if w["active"] else "no"))' "$UB_TMP/hallados.jsonl"
+  if [[ -n "$ENV_NUEVO" ]]; then
+    if [[ -e "$ENV_NUEVO" ]]; then echo "  ✗ Ya existe $ENV_NUEVO: no se pisa." >&2; exit 1; fi
+    if [[ $APLICAR -eq 1 ]]; then
+      escribir_env_nuevo "$UB_ID"
+      echo "  ✓ $ENV_NUEVO escrito con el id hallado (sin ruta de webhook: se dejo vacia; si el flujo recibe webhook, hay que ponerla aparte)."
+    else
+      echo "  Seco: se escribiria $ENV_NUEVO con N8N_WORKFLOW_ID=$UB_ID y sin ruta de webhook. Agregue --aplicar."
+    fi
+  fi
+  exit 0
+fi
+
+# --- EL ENSAYO DEL CHAT DE NOVUCHAT NUNCA SE PUBLICA AQUI ---------------------
+# `chat-novuchat.ensayo-demo-a[.local].json` lleva credenciales y marcadores del
+# ensayo en el Demo A (hoja de PRUEBA): solo lo pone `flujo-de-prueba.mjs
+# --sobre-demo-a --conservar-crm`, con respaldo y vuelta atras. Publicarlo como
+# flujo de un cliente dejaria un flujo vivo apuntando a la hoja de prueba.
+case "$(basename "$FLUJO")" in
+  chat-novuchat.ensayo-demo-a*.json)
+    echo "✗ NEGADO: $(basename "$FLUJO") es el ensayo del chat en el Demo A y no se publica con publicar-flujo.sh (usa flujo-de-prueba.mjs --sobre-demo-a --conservar-crm; docs/ensayo/LEEME.md §11)." >&2
+    exit 2 ;;
+esac
 
 # Si existe el archivo preparado (con los valores reales ya puestos por
 # preparar-import.sh), se usa ESE y no el versionado. Empujar el versionado
@@ -145,7 +261,7 @@ ruben_guardia() {  # $1 = motivo (texto), $2 = JSON a revisar, $3 = estricto | c
     return 0
   fi
   echo "Flujo de Rubén (rroca-ruben): se revisa la guardia de publicación ($1)."
-  if node Flujos/experimental/rroca-ruben/construir.mjs --publicable ${ANUNCIOS:+--anuncios "$ANUNCIOS"} --flujo "$2"; then
+  if node Flujos/clientes/rroca-ruben/construir.mjs --publicable ${ANUNCIOS:+--anuncios "$ANUNCIOS"} --flujo "$2"; then
     GUARDIA_OK=1
   else
     GUARDIA_OK=0
@@ -212,7 +328,7 @@ antonio_guardia() {  # $1 = motivo (texto), $2 = JSON a revisar, $3 = estricto |
     return 0
   fi
   echo "Flujo de Antonio (rroca-antonio): se revisa la guardia de publicación ($1)."
-  if node Flujos/experimental/rroca-antonio/construir.mjs --publicable --flujo "$2"; then
+  if node Flujos/clientes/rroca-antonio/construir.mjs --publicable --flujo "$2"; then
     GUARDIA_ANTONIO_OK=1
   else
     GUARDIA_ANTONIO_OK=0
@@ -341,16 +457,16 @@ if [[ $ENCENDER -eq 0 && $APAGAR -eq 0 && -f "$FLUJO" ]]; then
   fi
 fi
 
-# --- LA GUARDIA DEL FLUJO NUEVO DE EVY (tenant rroca-evy, Flujos/experimental/rroca-evy/) ---
+# --- LA GUARDIA DEL FLUJO NUEVO DE EVY (tenant rroca-evy, Flujos/clientes/rroca-evy/) ---
 # Aditiva: no cambia nada para los demas flujos. Se reconoce por el CONTENIDO (un nodo «Armar previos») y no por el nombre. Con --aplicar (y con ello --crear o --encender) exige que
-# `Flujos/experimental/rroca-evy/construir.mjs --publicable --flujo <json> --etapa <e>` apruebe el flujo, y la confirmacion explicita (PUBLICAR EVY, o --confirmo-evy sin terminal).
+# `Flujos/clientes/rroca-evy/construir.mjs --publicable --flujo <json> --etapa <e>` apruebe el flujo, y la confirmacion explicita (PUBLICAR EVY, o --confirmo-evy sin terminal).
 # --forzar NO salta nada de esto; `--apagar` nunca pide confirmacion. Etapas: `crear` (--crear sin --activar ni --encender), `prueba` (--etapa-prueba) y `encender` (la completa).
 evy_guardia() {  # $1 = motivo (texto), $2 = JSON a revisar
   local etapa=encender
   [[ $CREAR -eq 1 && $ACTIVAR -eq 0 && $ENCENDER -eq 0 ]] && etapa=crear
   [[ $ETAPA_PRUEBA -eq 1 ]] && etapa=prueba
   echo "Flujo nuevo de Evy (rroca-evy): se revisa la guardia de publicación ($1; etapa $etapa)."
-  if node Flujos/experimental/rroca-evy/construir.mjs --publicable --flujo "$2" --etapa "$etapa"; then
+  if node Flujos/clientes/rroca-evy/construir.mjs --publicable --flujo "$2" --etapa "$etapa"; then
     GUARDIA_EVY_OK=1
   else
     GUARDIA_EVY_OK=0
@@ -392,9 +508,9 @@ evy_confirmar() {
     fi
   fi
 }
-# --- LA GUARDIA DEL FLUJO NUEVO DE EMMA (tenant rroca-emma, Flujos/experimental/rroca-emma/) ---
+# --- LA GUARDIA DEL FLUJO NUEVO DE EMMA (tenant rroca-emma, Flujos/clientes/rroca-emma/) ---
 # Misma forma que la de Evy y ADITIVA. Se reconoce por el CONTENIDO: el nodo «Armar previos» Y un «Config base» cuyo tenantId es rroca-emma (el nombre no cuenta: se puede renombrar). Con --aplicar exige
-# `Flujos/experimental/rroca-emma/construir.mjs --publicable --flujo <json> --etapa <e>` y la confirmacion explicita (PUBLICAR EMMA, o --confirmo-emma sin terminal). --forzar NO salta nada de esto.
+# `Flujos/clientes/rroca-emma/construir.mjs --publicable --flujo <json> --etapa <e>` y la confirmacion explicita (PUBLICAR EMMA, o --confirmo-emma sin terminal). --forzar NO salta nada de esto.
 # El flujo nuevo de Emma SOLO puede reemplazar al flujo vivo de Emma (el nuevo o el viejo de las doctoras); el de Evy y el de otro cliente, nunca, ni con --forzar; y el de Evy nunca puede pisar el de Emma.
 tenant_nuevo() {  # $1 = archivo JSON ; imprime el tenantId de «Config base» SOLO si el flujo tiene el nodo «Armar previos» (flujos nuevos de clinica); nada en otro caso
   python3 - "$1" <<'PY' 2>/dev/null || true
@@ -462,7 +578,7 @@ emma_guardia() {  # $1 = motivo (texto), $2 = JSON a revisar
   [[ $CREAR -eq 1 && $ACTIVAR -eq 0 && $ENCENDER -eq 0 ]] && etapa=crear
   [[ $ETAPA_PRUEBA -eq 1 ]] && etapa=prueba
   echo "Flujo nuevo de Emma (rroca-emma): se revisa la guardia de publicación ($1; etapa $etapa)."
-  if node Flujos/experimental/rroca-emma/construir.mjs --publicable --flujo "$2" --etapa "$etapa"; then
+  if node Flujos/clientes/rroca-emma/construir.mjs --publicable --flujo "$2" --etapa "$etapa"; then
     GUARDIA_EMMA_OK=1
   else
     GUARDIA_EMMA_OK=0
@@ -526,9 +642,42 @@ API="${N8N_BASE_URL%/}/api/v1"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
+# curl que devuelve SOLO el codigo HTTP en la salida. Si curl falla (sale con codigo distinto de 0), devuelve
+# 000 y dice el codigo de salida por stderr: antes se hacia `curl -w '%{http_code}' || echo 000`, y un curl que
+# imprimia 200 y salia con error (p. ej. 18, transferencia parcial) producia «200000» (2026-11-20).
+# Tiempos maximos. Un flujo de cliente con catalogo y textos pesa ~1,8 MB (Casa Bermejo): con 30 s la lectura
+# salia con el codigo 28 (tiempo agotado) por la lentitud del enlace, no por un error del servidor.
+MAX_N8N_LECTURA="${MAX_N8N_LECTURA:-120}"
+MAX_N8N_ESCRITURA="${MAX_N8N_ESCRITURA:-180}"
+n8n_curl() {
+  local codigo rc=0
+  codigo=$(curl "$@") || rc=$?
+  if [[ $rc -ne 0 ]]; then
+    echo "   (curl salio con el codigo $rc)" >&2
+    printf '000'
+  else
+    printf '%s' "$codigo"
+  fi
+}
+
+# --- 0. borrar un flujo TEMPORAL de pruebas (--borrar) ---------------------------
+# Un banco de pruebas (flujo temporal, p. ej. `.env.walisuma-banco`) puede crecer tanto que leerlo por la API tarda mas de 30 s y ni apagarlo ni actualizarlo
+# funcionan. Esto lo desactiva y lo borra SIN leerlo. Salvaguardas: solo para un env que se llame `.env.<algo>-banco` (nunca el flujo de un cliente ni un demo),
+# solo con --aplicar, y relee que ya no exista. Sin --aplicar solo dice que haria.
+if [[ $BORRAR -eq 1 ]]; then
+  [[ "$ENV_FILE" =~ ^\.env\.[a-z0-9-]+-banco$ ]] || { echo "✗ --borrar solo vale para un entorno de banco de pruebas (.env.<nombre>-banco): no se borra el flujo de un cliente" >&2; exit 2; }
+  [[ -z "${N8N_WORKFLOW_ID//[A-Za-z0-9]/}" && -n "$N8N_WORKFLOW_ID" ]] || { echo "✗ N8N_WORKFLOW_ID invalido" >&2; exit 2; }
+  if [[ $APLICAR -ne 1 ]]; then echo "  Seco: se desactivaria y borraria el flujo del banco ($ENV_FILE). Agregue --aplicar."; exit 0; fi
+  curl -s --max-time 60 -o /dev/null -X POST -H @- "${API}/workflows/${N8N_WORKFLOW_ID}/deactivate" <<<"X-N8N-API-KEY: ${N8N_API_KEY}" || true
+  COD=$(n8n_curl -s --max-time 60 -o /dev/null -w '%{http_code}' -X DELETE -H @- "${API}/workflows/${N8N_WORKFLOW_ID}" <<<"X-N8N-API-KEY: ${N8N_API_KEY}")
+  COD2=$(n8n_curl -s --max-time 60 -o /dev/null -w '%{http_code}' -H @- "${API}/workflows/${N8N_WORKFLOW_ID}" <<<"X-N8N-API-KEY: ${N8N_API_KEY}")
+  if [[ "$COD" == "200" && "$COD2" == "404" ]]; then printf '\033[1;32m✓ Flujo del banco borrado (DELETE %s) y releido: ya no existe (%s)\033[0m\n' "$COD" "$COD2"; exit 0; fi
+  printf '\033[1;31m✗ No se pudo confirmar el borrado (DELETE %s, relectura %s)\033[0m\n' "$COD" "$COD2" >&2; exit 1
+fi
+
 # --- 1. leer el flujo vivo ----------------------------------------------------
-COD=$(curl -s --max-time 30 -o "$TMP/vivo.json" -w '%{http_code}' \
-      -H @- "${API}/workflows/${N8N_WORKFLOW_ID}" <<<"X-N8N-API-KEY: ${N8N_API_KEY}" || echo 000)
+COD=$(n8n_curl -s --max-time "$MAX_N8N_LECTURA" -o "$TMP/vivo.json" -w '%{http_code}' \
+      -H @- "${API}/workflows/${N8N_WORKFLOW_ID}" <<<"X-N8N-API-KEY: ${N8N_API_KEY}")
 
 if [[ "$COD" != "200" ]]; then
   printf '\033[1;31m✗ No se pudo leer el flujo: HTTP %s\033[0m\n' "$COD"
@@ -660,8 +809,8 @@ if [[ $ENCENDER -eq 1 || $APAGAR -eq 1 ]]; then
     printf '\033[0;90m  Seco: no se escribio nada. Agregue --aplicar.\033[0m\n\n'
     exit 0
   fi
-  COD=$(curl -s --max-time 30 -o "$TMP/estado.json" -w '%{http_code}' -X POST \
-        -H @- "${API}/workflows/${N8N_WORKFLOW_ID}/${RUTA}" <<<"X-N8N-API-KEY: ${N8N_API_KEY}" || echo 000)
+  COD=$(n8n_curl -s --max-time "$MAX_N8N_LECTURA" -o "$TMP/estado.json" -w '%{http_code}' -X POST \
+        -H @- "${API}/workflows/${N8N_WORKFLOW_ID}/${RUTA}" <<<"X-N8N-API-KEY: ${N8N_API_KEY}")
   if [[ "$COD" != "200" ]]; then
     printf '\033[1;31m✗ HTTP %s al %s el flujo\033[0m\n' "$COD" "$QUE"
     head -c 300 "$TMP/estado.json" 2>/dev/null || true
@@ -672,13 +821,46 @@ if [[ $ENCENDER -eq 1 || $APAGAR -eq 1 ]]; then
   exit 0
 fi
 
+# --- 1a. settings.errorWorkflow: el id del flujo de alertas se resuelve POR NOMBRE ------
+# El JSON versionado de un flujo con relé lleva el marcador REEMPLAZAR_ID_ERROR_WORKFLOW
+# (el id lo asigna n8n y nunca se versiona; docs/produccion/error-workflow-envio-incierto.md).
+# Se busca «NovuChat — Error de envío incierto» en el n8n DESTINO y se escribe su id en una
+# copia temporal. Si no existe, si hay más de uno o la lista no llegó completa, FALLA: ni se
+# deja el marcador ni se publica. Solo LEE (GET /workflows).
+FLUJO_ORIGINAL="$FLUJO"
+export FLUJO_MOSTRAR="$FLUJO_ORIGINAL"   # la ruta que se muestra en «Origen» (no la copia temporal)
+export EW_RESUELTO=0                      # 1 = el marcador se resolvió en ESTA corrida
+# Se resuelve (marcador) o se comprueba (id concreto, p. ej. un .local.json de otro n8n) cuando
+# el archivo trae settings.errorWorkflow.
+TIENE_EW=0
+if [[ $REINICIAR -eq 0 && -f "$FLUJO" ]]; then
+  TIENE_EW="$(python3 -c "
+import json,sys
+try:
+    d=json.load(open(sys.argv[1],encoding='utf-8'))
+    print(1 if isinstance(d,dict) and isinstance(d.get('settings'),dict) and 'errorWorkflow' in d['settings'] else 0)
+except Exception:
+    print(0)" "$FLUJO" 2>/dev/null || echo 0)"
+fi
+if [[ "$TIENE_EW" == "1" ]] || { [[ $REINICIAR -eq 0 && -f "$FLUJO" ]] && grep -q 'REEMPLAZAR_ID_ERROR_WORKFLOW' "$FLUJO"; }; then
+  EW_COD=$(n8n_curl -s --max-time "$MAX_N8N_LECTURA" -o "$TMP/lista-errorworkflow.json" -w '%{http_code}' \
+       -H @- "${API}/workflows?limit=250" <<<"X-N8N-API-KEY: ${N8N_API_KEY}")
+  if [[ "$EW_COD" != "200" ]]; then
+    printf '\033[1;31m✗ ABORTADO: n8n no entregó la lista de flujos (HTTP %s); sin ella no se resuelve ni se comprueba el flujo de alertas.\033[0m\n' "$EW_COD" >&2
+    exit 1
+  fi
+  grep -q 'REEMPLAZAR_ID_ERROR_WORKFLOW' "$FLUJO" && EW_RESUELTO=1
+  python3 scripts/lib/resolver-error-workflow.py "$FLUJO" "$TMP/lista-errorworkflow.json" "$TMP/flujo-errorworkflow.json" || exit 1
+  FLUJO="$TMP/flujo-errorworkflow.json"
+fi
+
 # --- 1b. las credenciales de la instancia: nombre, tipo e id, nunca valores ----
 # Sirven para asignar a cada nodo la credencial que el JSON versionado NOMBRA.
 # Si la API no las lista, se sigue como antes (heredando del flujo vivo).
 # El codigo HTTP se guarda: con --aplicar, una lista que no llego (403, 5xx) o
 # que llego partida (nextCursor) no es base para decidir credenciales.
-CRED_COD=$(curl -s --max-time 30 -o "$TMP/credenciales.json" -w '%{http_code}' \
-     -H @- "${API}/credentials?limit=250" <<<"X-N8N-API-KEY: ${N8N_API_KEY}" || echo 000)
+CRED_COD=$(n8n_curl -s --max-time "$MAX_N8N_LECTURA" -o "$TMP/credenciales.json" -w '%{http_code}' \
+     -H @- "${API}/credentials?limit=250" <<<"X-N8N-API-KEY: ${N8N_API_KEY}")
 
 # --- crear un flujo NUEVO ------------------------------------------------------
 # Hasta el 17/09/2026 un flujo nuevo solo entraba por la interfaz: importar el
@@ -819,9 +1001,9 @@ if not aplicar:
 PY
   [[ $APLICAR -eq 1 ]] || exit 0
 
-  COD=$(curl -s --max-time 60 -o "$TMP/rta.json" -w '%{http_code}' -X POST \
+  COD=$(n8n_curl -s --max-time "$MAX_N8N_ESCRITURA" -o "$TMP/rta.json" -w '%{http_code}' -X POST \
         -H @- -H "Content-Type: application/json" \
-        --data-binary @"$TMP/cuerpo.json" "${API}/workflows" <<<"X-N8N-API-KEY: ${N8N_API_KEY}" || echo 000)
+        --data-binary @"$TMP/cuerpo.json" "${API}/workflows" <<<"X-N8N-API-KEY: ${N8N_API_KEY}")
   if [[ "$COD" != "200" && "$COD" != "201" ]]; then
     printf '\033[1;31m✗ No se pudo crear: HTTP %s\033[0m\n' "$COD"
     head -c 500 "$TMP/rta.json" 2>/dev/null || true; echo
@@ -832,14 +1014,15 @@ PY
   [[ -n "$NUEVO_ID" ]] || { echo "  La respuesta no trajo id."; exit 1; }
 
   if [[ $ACTIVAR -eq 1 ]]; then
-    COD=$(curl -s --max-time 60 -o "$TMP/act.json" -w '%{http_code}' -X POST \
-          -H @- "${API}/workflows/${NUEVO_ID}/activate" <<<"X-N8N-API-KEY: ${N8N_API_KEY}" || echo 000)
+    COD=$(n8n_curl -s --max-time "$MAX_N8N_ESCRITURA" -o "$TMP/act.json" -w '%{http_code}' -X POST \
+          -H @- "${API}/workflows/${NUEVO_ID}/activate" <<<"X-N8N-API-KEY: ${N8N_API_KEY}")
     if [[ "$COD" == "200" ]]; then
       printf '\033[1;32m✓ Flujo activado (publicado).\033[0m\n'
     else
       printf '\033[1;31m✗ Creado pero NO activado: HTTP %s\033[0m\n' "$COD"
       head -c 500 "$TMP/act.json" 2>/dev/null || true; echo
-      exit 1
+      # El flujo YA existe: el .env nuevo se escribe igual (abajo) y recien despues se sale con 1.
+      ACTIVACION_FALLO=1
     fi
   fi
 
@@ -850,16 +1033,19 @@ PY
       echo "  ✗ Ya existe $ENV_NUEVO: no se pisa (use --forzar). Ponga a mano N8N_WORKFLOW_ID=$NUEVO_ID"
       exit 1
     fi
-    # Con --forzar el archivo puede existir: la umask no le cambia el modo, y la
-    # redireccion lo trunca y le escribe los secretos con el modo que tenia. Se
-    # cierra antes (revision de seguridad del PR #279).
-    [[ -e "$ENV_NUEVO" ]] && chmod 600 "$ENV_NUEVO"
-    ( umask 077
-      { grep -v -E '^(N8N_WORKFLOW_ID|N8N_WEBHOOK_PATH|N8N_WEBHOOK_URL)=' "$ENV_FILE"
-        echo "N8N_WORKFLOW_ID=$NUEVO_ID"; } > "$ENV_NUEVO" )
-    chmod 600 "$ENV_NUEVO"
+    escribir_env_nuevo "$NUEVO_ID"
     echo "  ✓ $ENV_NUEVO escrito con el id nuevo (sin ruta de webhook: el flujo es programado)."
-    echo "    De ahora en mas: ./scripts/publicar-flujo.sh --env $ENV_NUEVO --flujo $FLUJO"
+    echo "    De ahora en mas: ./scripts/publicar-flujo.sh --env $ENV_NUEVO --flujo $FLUJO_ORIGINAL"
+  fi
+  if [[ "${ACTIVACION_FALLO:-0}" -eq 1 ]]; then
+    echo "  ! El flujo quedó CREADO y APAGADO (id $NUEVO_ID); la activación falló. Corrija la causa y reintente:"
+    if [[ -n "$ENV_NUEVO" ]]; then
+      echo "    ./scripts/publicar-flujo.sh --env $ENV_NUEVO --flujo $FLUJO_ORIGINAL --aplicar"
+      echo "    ./scripts/publicar-flujo.sh --env $ENV_NUEVO --flujo $FLUJO_ORIGINAL --encender --aplicar"
+    else
+      echo "    (sin --env-nuevo no hay .env para reintentar: ponga N8N_WORKFLOW_ID=$NUEVO_ID en un .env propio)"
+    fi
+    exit 1
   fi
   exit 0
 fi
@@ -878,6 +1064,7 @@ fi
 # Solo toca `staticData`: los nodos, las conexiones y los ajustes se reescriben
 # TAL CUAL estan publicados, no desde el archivo. Guarda antes una copia.
 if [[ $REINICIAR -eq 1 ]]; then
+  echo "  ! --reiniciar-estado borra el estado de n8n de TODOS los teléfonos del flujo. Para reiniciar UN teléfono de prueba use ./scripts/resetear-telefono.sh --tenant <comercio> --tel <dígitos>." >&2
   APLICAR="$APLICAR" TMP="$TMP" python3 - <<'PY'
 import json, os, datetime
 tmp = os.environ["TMP"]
@@ -892,7 +1079,7 @@ if os.environ["APLICAR"] != "1":
     print("\nDiagnostico solamente. Nada se escribio. Para borrarlo: --reiniciar-estado --aplicar")
     raise SystemExit(0)
 sello = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-respaldo = f"Flujos/respaldo-estado-{vivo.get('id','sinid')}-{sello}.local.json"
+respaldo = os.path.join(os.environ["DIR_RESPALDOS"], f"respaldo-estado-{vivo.get('id','sinid')}-{sello}.local.json")
 fd = os.open(respaldo, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
 os.fchmod(fd, 0o600)
 with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -908,9 +1095,9 @@ cuerpo = {
 open(f"{tmp}/cuerpo.json", "w", encoding="utf-8").write(json.dumps(cuerpo, ensure_ascii=False))
 PY
   [[ $APLICAR -eq 1 ]] || exit 0
-  COD=$(curl -s --max-time 60 -o "$TMP/rta.json" -w '%{http_code}' -X PUT \
+  COD=$(n8n_curl -s --max-time "$MAX_N8N_ESCRITURA" -o "$TMP/rta.json" -w '%{http_code}' -X PUT \
         -H @- -H "Content-Type: application/json" \
-        --data-binary @"$TMP/cuerpo.json" "${API}/workflows/${N8N_WORKFLOW_ID}" <<<"X-N8N-API-KEY: ${N8N_API_KEY}" || echo 000)
+        --data-binary @"$TMP/cuerpo.json" "${API}/workflows/${N8N_WORKFLOW_ID}" <<<"X-N8N-API-KEY: ${N8N_API_KEY}")
   if [[ "$COD" == "200" ]]; then
     RESTAN=$(curl -s --max-time 30 -H @- "${API}/workflows/${N8N_WORKFLOW_ID}" <<<"X-N8N-API-KEY: ${N8N_API_KEY}" \
       | python3 -c 'import json,sys; d=json.load(sys.stdin); print(len(((d.get("staticData") or {}).get("global") or {}).get("conversaciones") or {}))')
@@ -923,8 +1110,8 @@ PY
   exit 0
 fi
 
-APLICAR="$APLICAR" FORZAR="$FORZAR" ENV_FILE="$ENV_FILE" FLUJO="$FLUJO" TMP="$TMP" CRED_COD="$CRED_COD" python3 - <<'PY'
-import json, os, sys, datetime
+CRED_TIPO_NUEVO="$CRED_TIPO_NUEVO" APLICAR="$APLICAR" FORZAR="$FORZAR" ENV_FILE="$ENV_FILE" FLUJO="$FLUJO" TMP="$TMP" CRED_COD="$CRED_COD" python3 - <<'PY'
+import json, os, re, sys, datetime
 
 aplicar  = os.environ["APLICAR"] == "1"
 forzar   = os.environ["FORZAR"] == "1"
@@ -942,12 +1129,12 @@ print(f"Flujo vivo : {vivo.get('name')}")
 if webhooks:
     print(f"  webhook  : /webhook/{webhooks[0]}/webhook")
 print(f"  activo   : {vivo.get('active')}   nodos: {len(vivo.get('nodes', []))}")
-print(f"Origen     : {flujo}   nodos: {len(nuevo['nodes'])}\n")
+print(f"Origen     : {os.environ.get('FLUJO_MOSTRAR') or flujo}   nodos: {len(nuevo['nodes'])}\n")
 
 # --- CERROJO: el archivo y el flujo vivo tienen que ser EL MISMO flujo --------
 # El id del flujo sale de N8N_WORKFLOW_ID, que vive en `.env`, y el archivo se
 # elige con --flujo. Son dos fuentes distintas, asi que nada impedia pedir
-# `--flujo Flujos/demo-b-venta-cobro.json` contra el `.env` del Demo A y
+# `--flujo Flujos/clientes/demo-b/demo-b-venta-cobro.json` contra el `.env` del Demo A y
 # ESCRIBIR EL DEMO B ENCIMA DEL DEMO A. El diagnostico lo mostraba —«nodo del
 # flujo vivo que ya no existe: agendar_cita», veinte veces— pero en una lista de
 # cuarenta lineas de color, arriba del todo, y con --aplicar no habria hecho
@@ -980,6 +1167,24 @@ for v in vivo.get("nodes", []):
         if ref.get("id"):
             cred_por_tipo.setdefault(tipo, ref)
 
+TIPO_Y_CALIFICADORES = {"novuchat", "ingesta", "whatsapp", "graph", "header", "auth", "api", "credencial", "cuenta",
+             "de", "del", "la", "el", "y", "token", "meta", "cloud", "google", "sheets", "gemini", "palm", "account", "oauth",
+             "dra", "dr", "crm", "minicrm", "calendar", "calendario", "catalogo",
+             # calificadores tolerados (no nombran a un comercio)
+             "bearer", "envio", "auto", "prueba", "pruebas", "no", "produccion"}
+def _identifica(nombre):
+    import unicodedata
+    plano = unicodedata.normalize("NFD", nombre or "").encode("ascii", "ignore").decode().lower()
+    return {t for t in re.findall(r"[a-z]+\d*|\d+", plano) if t not in TIPO_Y_CALIFICADORES}
+def _cruza(a, b):
+    return bool(_identifica(a) ^ _identifica(b))
+# Lo que una credencial HACE (su proposito), para elegir la del propio comercio cuando la nombrada es de otro.
+PROPOSITO = {"ingesta", "graph", "whatsapp", "meta", "gemini", "sheets", "crm", "minicrm", "calendar", "calendario", "catalogo", "cierres"}
+def _proposito(nombre):
+    import unicodedata
+    plano = unicodedata.normalize("NFD", nombre or "").encode("ascii", "ignore").decode().lower()
+    return {t for t in re.findall(r"[a-z]+", plano) if t in PROPOSITO}
+conservadas = []
 heredadas_por_tipo = []
 declaradas = {n["name"]: dict(n.get("credentials") or {}) for n in nuevo["nodes"]}
 for n in nuevo["nodes"]:
@@ -1030,6 +1235,11 @@ if isinstance(lista_cred, list):
             halladas = indice.get((tipo, nombre), [])
             if len(halladas) == 1:
                 actual = (n.get("credentials") or {}).get(tipo) or {}
+                if n["name"] in por_nombre and actual.get("id") and actual.get("id") != halladas[0].get("id") \
+                        and _cruza(actual.get("name") or "", nombre):
+                    # La nombrada es de OTRO comercio: el nodo conserva la que ya tiene en el vivo (la del propio comercio).
+                    conservadas.append((n["name"], actual.get("name") or "", nombre))
+                    continue
                 if actual.get("id") != halladas[0].get("id"):
                     corregidas.append((n["name"], actual.get("name") or "ninguna", nombre))
                 n.setdefault("credentials", {})[tipo] = {"id": halladas[0]["id"], "name": nombre}
@@ -1055,6 +1265,113 @@ for nodo, nombre, _tipo in faltantes:
     print(f"  {R}✗{FIN} {nodo}: la credencial «{nombre}» no existe en n8n (creela con ese nombre exacto); queda la del flujo vivo")
 for nodo, nombre, cuantas, _tipo in ambiguas:
     print(f"  {R}✗{FIN} {nodo}: hay {cuantas} credenciales llamadas «{nombre}»; queda la del flujo vivo")
+
+# El nodo NUEVO «Indicador de escritura» usa la credencial de envio del PROPIO comercio: la que ya quedo resuelta en el
+# origen para el nodo «Enviar a WhatsApp» (mismo tipo), no la del vivo ni un nombre declarado.
+for n in nuevo["nodes"]:
+    if n["name"] != "Indicador de escritura" or n["name"] not in nuevos:
+        continue
+    envio = next((x for x in nuevo["nodes"] if x["name"] == "Enviar a WhatsApp"), {})
+    for tipo, ref in (n.get("credentials") or {}).items():
+        propia = (envio.get("credentials") or {}).get(tipo)
+        if propia and propia.get("id"):
+            n["credentials"][tipo] = dict(propia)
+            print(f"  {V}+{FIN} {n['name']}: credencial de envio del propio comercio (la ya resuelta de «Enviar a WhatsApp»)")
+
+# UNA CORRECCION NUNCA CRUZA COMERCIOS (22/11/2026). Si el nodo vivo YA tiene una credencial y la «correccion» la cambia por
+# otra cuyo nombre identifica a OTRO comercio o alias, no es una correccion: es meterle al comercio la credencial de otro
+# (el seco de Casa Bermejo lo hizo hacia Walisuma: ingesta cliente10 -> cliente09, Graph Casa Bermejo -> Graph Walisuma).
+# Se compara por DIFERENCIA SIMETRICA de las palabras que identifican (todo lo que no es del TIPO de credencial ni un
+# calificador tolerado): si alguno de los dos nombres tiene una palabra que el otro no tiene, cruza (evy -> emma,
+# Ruben -> Antonio, Bellido -> Walisuma, «Cierres A» -> «Cierres B»). Tambien un nodo NUEVO se compara contra las
+# credenciales del vivo del mismo tipo. Limite conocido: «WhatsApp Q'Taco (envio)» -> «QTaco 3727 (envio)» se marca como
+# cruce (son numeros distintos). Con --aplicar aborta; el seco la senala.
+cruzan = []
+for nodo, antes, despues in corregidas:
+    if antes == "ninguna" or nodo in nuevos:   # sin credencial viva que cruzar: se trata como nodo nuevo (se mira abajo)
+        continue
+    if _cruza(antes, despues):
+        cruzan.append((nodo, antes, despues))
+nombres_vivo = {}
+for v in vivo.get("nodes", []):
+    for tipo, ref in (v.get("credentials") or {}).items():
+        if (ref or {}).get("name"):
+            nombres_vivo.setdefault(tipo, set()).add(ref["name"])
+refs_vivo = {}
+for v in vivo.get("nodes", []):
+    for tipo, ref in (v.get("credentials") or {}).items():
+        if (ref or {}).get("id"):
+            refs_vivo.setdefault(tipo, {})[ref["id"]] = ref
+tipos_nuevos = []
+for n in nuevo["nodes"]:
+    for tipo, ref in (n.get("credentials") or {}).items():
+        # Un nodo NUEVO, o uno existente SIN credencial de ese tipo en el vivo («ninguna»), se trata igual.
+        sin_cred_viva = not ((((por_nombre.get(n["name"]) or {}).get("credentials") or {}).get(tipo) or {}).get("id"))
+        if n["name"] not in nuevos and not sin_cred_viva:
+            continue
+        nombre, delvivo = (ref or {}).get("name"), sorted(nombres_vivo.get(tipo, ()))
+        if tipo not in refs_vivo:
+            tipos_nuevos.append((n["name"], tipo))   # el vivo no tiene ninguna credencial de este tipo: no hay propia con que comparar
+            continue
+        if nombre and delvivo and all(_cruza(x, nombre) for x in delvivo):
+            # Una unica candidata del propio comercio con el mismo proposito (la que ya usa el vivo en otros nodos). Sin
+            # proposito reconocible no se elige ninguna.
+            prop = _proposito(nombre)
+            cands = [r for r in refs_vivo.get(tipo, {}).values() if prop and _proposito(r.get("name")) == prop]
+            if len(cands) == 1:
+                n["credentials"][tipo] = {"id": cands[0]["id"], "name": cands[0]["name"]}
+                conservadas.append((n["name"], cands[0]["name"], nombre))
+            else:
+                cruzan.append((n["name"], delvivo[0], nombre))
+for nodo, propia, otra in conservadas:
+    print(f"  {V}+{FIN} {nodo}: credencial del PROPIO comercio «{propia}» (la nombrada «{otra}» es de otro comercio)")
+for nodo, antes, despues in cruzan:
+    print(f"  {R}✗{FIN} {nodo}: la correccion CRUZA comercios (vivo «{antes}» -> «{despues}»)")
+if cruzan and aplicar:
+    print(f"\n{R}✗ ABORTADO antes de escribir: una credencial corregida pertenece a OTRO comercio o alias que la del flujo vivo.{FIN}")
+    print(f"{G}  Corrija el nombre de la credencial en el JSON versionado (o en la tabla local) y reintente.{FIN}")
+    sys.exit(1)
+if cruzan:
+    print(f"  {A}!{FIN} con --aplicar se abortaria: {len(cruzan)} credencial(es) corregida(s) cruzan comercios")
+for nodo, tipo in tipos_nuevos:
+    print(f"  {A}!{FIN} {nodo}: el vivo no tiene ninguna credencial de tipo {tipo}; no se puede comprobar que sea del propio comercio")
+if tipos_nuevos and aplicar and os.environ.get("CRED_TIPO_NUEVO") != "1":
+    print(f"\n{R}✗ ABORTADO antes de escribir: nodos con un tipo de credencial que el flujo vivo no tiene.{FIN}")
+    print(f"{G}  Si es lo que se quiere (un servicio nuevo), repita con --credencial-tipo-nuevo.{FIN}")
+    sys.exit(1)
+if tipos_nuevos and not aplicar:
+    print(f"  {A}!{FIN} con --aplicar se abortaria sin --credencial-tipo-nuevo: {len(tipos_nuevos)} nodo(s) con un tipo de credencial que el vivo no tiene")
+
+# LA CONFIG VIVA NO SE PISA CON UN VACIO, SOLO EN LISTA PERMITIDA (22/11/2026). Los datos que el COMERCIO carga (costo de entrega,
+# enlace del catalogo, ubicacion y horario de la tienda, hosts de fotos, plantillas de respaldo del aviso) el versionado los deja
+# vacios: si el origen trae uno vacio y el vivo lo tiene lleno, se conserva el del vivo. SOLO en el nodo de Config y SOLO esas
+# claves: las demas (senaActiva, senaPendiente, qrUrl, instruccionesExtra, calendarioForzado, telefonosExcluidos, los de PRUEBA...)
+# las decide el repositorio, y vaciarlas a proposito tiene que poder hacerse (prohibicion 3: cobros). Nunca se conserva un valor
+# del vivo que empiece con «=» (una expresion). Se informan clave y longitud, nunca el valor.
+NODOS_DE_CONFIG = {"Config base", "Config del negocio"}
+CLAVES_DEL_COMERCIO = {"costoDeEntrega", "enlaceCatalogo", "ubicacionTienda", "mapaTienda", "horarioTienda", "hostsFoto"}
+def _del_comercio(clave):
+    return clave in CLAVES_DEL_COMERCIO or str(clave).startswith("avisoRespaldo")
+conservados_cfg = []
+for n in nuevo["nodes"]:
+    par = por_nombre.get(n["name"])
+    if not par or n["name"] not in NODOS_DE_CONFIG:
+        continue
+    an = (n.get("parameters") or {}).get("assignments")
+    av = (par.get("parameters") or {}).get("assignments")
+    if not (isinstance(an, dict) and isinstance(av, dict)):
+        continue
+    vivos_cfg = {c.get("name"): c.get("value") for c in (av.get("assignments") or [])}
+    for c in (an.get("assignments") or []):
+        v = vivos_cfg.get(c.get("name"))
+        if not _del_comercio(c.get("name")):
+            continue
+        if isinstance(v, str) and v.strip() and not v.lstrip().startswith("=") \
+                and isinstance(c.get("value"), str) and not c["value"].strip():
+            c["value"] = v
+            conservados_cfg.append((n["name"], c["name"], len(v)))
+for nodo, clave, largo in conservados_cfg:
+    print(f"  {V}+{FIN} {nodo} · {clave}: el origen lo trae vacio y el vivo lo tiene lleno ({largo} car.): se conserva el del vivo")
 
 # Con --aplicar, un nodo cuya credencial NO se pudo resolver por nombre y que
 # la recibio por TIPO (relleno desde otra del mismo tipo: no es la del flujo
@@ -1287,7 +1604,7 @@ for nodo_, prop in props_dif:
 for nodo_, clave in solo_vivo:
     estructura.append((nodo_, f"parametro presente solo en el vivo, --aplicar lo borraria: {clave}"))
 sv_, sn_ = vivo.get("settings") or {}, nuevo.get("settings") or {}
-claves_set = sorted(k for k in sn_ if sv_.get(k) != sn_.get(k))
+claves_set = sorted(k for k in sn_ if sv_.get(k) != sn_.get(k) and not (k == "errorWorkflow" and k in sv_ and os.environ.get("EW_RESUELTO") != "1"))  # errorWorkflow: ver «1a» (estricto si el marcador se resolvio en esta corrida; si no, puede diferir en el valor)
 if claves_set:
     estructura.append(("(settings del flujo)", "claves distintas: " + ", ".join(claves_set)))
 # Claves de settings que solo tiene el vivo: --aplicar las borraria. Se ignora
@@ -1353,7 +1670,7 @@ if marcas:
 # nunca ocurrio. Modo 600: el flujo vivo trae la configuracion real del negocio.
 if aplicar:
     sello = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    respaldo = f"Flujos/respaldo-{vivo.get('id','sinid')}-{sello}.local.json"
+    respaldo = os.path.join(os.environ["DIR_RESPALDOS"], f"respaldo-{vivo.get('id','sinid')}-{sello}.local.json")
     fd = os.open(respaldo, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     os.fchmod(fd, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -1371,9 +1688,9 @@ PY
 [[ $APLICAR -eq 1 ]] || exit 0
 
 # --- 2. escribir de vuelta ----------------------------------------------------
-COD=$(curl -s --max-time 60 -o "$TMP/rta.json" -w '%{http_code}' -X PUT \
+COD=$(n8n_curl -s --max-time "$MAX_N8N_ESCRITURA" -o "$TMP/rta.json" -w '%{http_code}' -X PUT \
       -H @- -H "Content-Type: application/json" \
-      --data-binary @"$TMP/cuerpo.json" "${API}/workflows/${N8N_WORKFLOW_ID}" <<<"X-N8N-API-KEY: ${N8N_API_KEY}" || echo 000)
+      --data-binary @"$TMP/cuerpo.json" "${API}/workflows/${N8N_WORKFLOW_ID}" <<<"X-N8N-API-KEY: ${N8N_API_KEY}")
 
 if [[ "$COD" == "200" ]]; then
   printf '\033[1;32m✓ Flujo actualizado en su lugar (HTTP 200).\033[0m\n'

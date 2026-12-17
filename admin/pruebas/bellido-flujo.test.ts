@@ -7,7 +7,7 @@
  * memoria por teléfono, umbrales del servidor, candado contra la doble reserva,
  * orden v1 del lienzo—, y esta suite existe para que no cambie sin que se note.
  *
- * COMO EN `platinum-flujo.test.ts` y `flujos-umbrales.test.ts`, el código y las
+ * COMO EN `reservas-flujo.test.ts` y `flujos-umbrales.test.ts`, el código y las
  * expresiones se extraen del JSON VERSIONADO y se ejecutan: si alguien edita un
  * nodo en n8n y exporta, la prueba corre el código nuevo. Copiar la lógica acá
  * dejaría la suite en verde mientras el flujo se rompe.
@@ -42,6 +42,9 @@
  * Los umbrales, el prefijo cacheable y el estado del comercio se prueban además
  * en las suites comunes, cuando el archivo se agregue a sus listas de flujos.
  */
+import { quitarIndicador } from '../../Flujos/src/core/indicador/indicador-escritura.mjs';
+import { quitarRafaga } from '../../Flujos/src/core/rafaga/rafaga.mjs';
+import { quitarReceptor } from '../../Flujos/src/core/receptor/receptor.mjs';
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -67,8 +70,36 @@ const VACIO: Flujo = { name: '', settings: {}, nodes: [], connections: {} };
 const TEXTO = HAY_JSON ? readFileSync(RUTA, 'utf8') : '';
 const flujo = HAY_JSON ? (JSON.parse(TEXTO) as Flujo) : VACIO;
 const demoA = JSON.parse(
-  readFileSync(join(aqui, '../../Flujos/demo-a-agendamiento.json'), 'utf8'),
+  readFileSync(join(aqui, '../../Flujos/clientes/demo-a/demo-a-agendamiento.json'), 'utf8'),
 ) as Flujo;
+// El indicador de escritura (21/11/2026) es pieza común del Demo A, y Bellido A está congelado (no lo lleva): se lo quita del Demo A antes de compararlos.
+quitarIndicador(demoA);
+// Ráfagas (25/11/2026): el Demo A lleva la pieza común (4 nodos) y dos cambios que la acompañan: el prompt del turno lee `textoDelTurno` y «Retomar respuesta»
+// rehace el turno con el texto agrupado. Bellido A está congelado: no lleva nada de eso (lo adopta su propia sesión). Se quita del Demo A antes de compararlos.
+quitarRafaga(demoA);
+{
+  const agente = demoA.nodes.find((n) => n.name === 'AI Agent (Sofía)');
+  if (agente) agente.parameters['text'] = String(agente.parameters['text']).replace("{{ $json.textoDelTurno || ($('Agrupar ráfaga').isExecuted ? $('Agrupar ráfaga').first().json.textoDelTurno : '') || $json.userInput }}", '{{ $json.userInput }}');
+  const retomar = demoA.nodes.find((n) => n.name === 'Retomar respuesta');
+  if (retomar) retomar.parameters['jsCode'] = String(retomar.parameters['jsCode']).replace(/\/\/ Si «Agrupar ráfaga» unió[^\n]*\n\/\/ [^\n]*\n\/\/ [^\n]*\n/, '').replace(/try \{\n  const agrupado[\s\S]*?\} catch \(e\) \{ \/\* sin la pieza[^\n]*\n/, '');
+}
+// Entrada por el receptor (03/12/2026): el Demo A versionado deja su WhatsApp Trigger y entra por «Entrega del receptor» (6 nodos + el adaptador «Evento del receptor»),
+// sin publicar. Bellido A está congelado y conserva su WhatsApp Trigger: se quita la entrada del receptor del Demo A y se repone el Trigger literal, con su conexión,
+// igual que el indicador y la ráfaga arriba.
+{
+  const manifiesto = JSON.parse(readFileSync(join(aqui, '../../Flujos/manifiestos/clientes/demo-a/demo-a-agendamiento.json'), 'utf8')) as { receptor: Record<string, string> };
+  quitarReceptor(demoA, manifiesto.receptor);
+  demoA.nodes.unshift({ id: 'trigger-whatsapp', name: 'WhatsApp Trigger', type: 'n8n-nodes-base.whatsAppTrigger', typeVersion: 1, position: [-300, 300], parameters: { updates: ['messages'] } });
+  demoA.connections['WhatsApp Trigger'] = { main: [[{ node: '¿Es un mensaje?', type: 'main', index: 0 }]] };
+}
+// La rama del guardado de la imagen SALIENTE del asistente (16/11/2026, bloque 2a) es del Demo A: el flujo A de Bellido está descartado desde el 01/10 (corre
+// Agenda mínima, que no manda QR) y Andres ordenó no tocarlo, así que NO la lleva. Se la quita del Demo A antes de compararlos, con su empalme al reporte del QR.
+{
+  const rama = ['Preparar guardado (saliente)', '¿Por enlace? (guardado saliente)', 'Descargar enlace (guardado saliente)', 'Pedir imagen a Meta (guardado saliente)', 'Descargar imagen de Meta (guardado saliente)', 'Guardar imagen enviada'];
+  demoA.nodes = demoA.nodes.filter((n) => !rama.includes(n.name));
+  for (const r of rama) delete demoA.connections[r];
+  if (demoA.connections['Reportar QR (saliente)']) delete demoA.connections['Reportar QR (saliente)'];
+}
 
 const AGENTE = 'AI Agent (Sofía)';
 
@@ -94,7 +125,7 @@ const x = (nombre: string) => nodo(flujo, nombre).position[0];
 /**
  * Ejecuta un nodo Code; `$(nombre)` devuelve los items de `referencias[nombre]`.
  * `isExecuted` es como en n8n: un nodo que no está en el contexto no corrió
- * (mismo simulador que `platinum-flujo.test.ts` y `onboarding-flujo.test.ts`).
+ * (mismo simulador que `reservas-flujo.test.ts` y `onboarding-flujo.test.ts`).
  */
 function ejecutar(codigoJs: string, items: J[], referencias: Record<string, J[]> = {}): J[] {
   const entrada = { all: () => items.map((json) => ({ json })), first: () => ({ json: items[0] }) };
@@ -180,6 +211,10 @@ describe.skipIf(!HAY_JSON)('(a) Es el Demo A vigente, nodo por nodo, salvo los c
     // Excepción declarada en capacidades-comunes.test.ts y docs/versiones-por-cliente.md (22/10/2026): Bellido
     // conserva el «Preparar imagen» anterior a la descripción de imágenes, por orden de Andres de no tocarlo.
     'Preparar imagen',
+    // Excepción declarada en docs/versiones-por-cliente.md (PR de la agenda con seña, 07/11/2026): el módulo común
+    // `respuesta-de-la-sena.js` ahora nombra TODAS las diferencias del comprobante; el texto de Bellido vive en su propio JSON
+    // (no sale de un manifiesto) y lo adopta su sesión. Cierra: esa adopción.
+    'Respuesta de la seña',
   ];
   /** Los nodos que llevan credencial propia del cliente, con id vacío. */
   const CREDENCIALES_PROPIAS = [
@@ -243,7 +278,9 @@ describe.skipIf(!HAY_JSON)('(a) Es el Demo A vigente, nodo por nodo, salvo los c
   });
 
   it('las conexiones del Demo A se conservan, salvo los dos empalmes declarados; los settings son los mismos', () => {
-    expect(flujo.settings).toEqual(demoA.settings);
+    // El Demo A lleva además `errorWorkflow` (M6, 07/12/2026); el flujo de Bellido de la raíz, todavía no.
+    const { errorWorkflow: _alerta, ...ajustesDemoA } = demoA.settings as Record<string, unknown>;
+    expect(flujo.settings).toEqual(ajustesDemoA);
     // Empalme 1: la rama verdadera de «¿Atención normal?» ya no va directo al
     // agente sino al estado de la conversación (y de ahí, sin modelo, al agente).
     // Empalme 2: del envío cuelga además la compuerta del segundo mensaje.
@@ -1070,7 +1107,7 @@ describe.skipIf(!HAY_JSON)('(j) Menú inicial, contacto directo, emergencia y de
         const ayer = { id: 'vieja', texto: 'Promo de agosto', inicio: '2026-08-01T00:00:00-04:00', fin: new Date(Date.now() - HORA).toISOString() };
         const futura = { id: 'futura', texto: 'Promo de diciembre', inicio: new Date(Date.now() + 48 * HORA).toISOString(), fin: new Date(Date.now() + 96 * HORA).toISOString() };
         const activas = JSON.parse(conCampanas([vigente(TEXTO, 'buena'), ayer, futura, { id: 'rota', texto: '' }]));
-        expect(activas).toEqual([{ id: 'buena', texto: TEXTO }]);
+        expect(activas).toEqual([{ id: 'buena', texto: TEXTO, adIds: [] }]);
         const caido = ejecutar(codigo(flujo, 'Config del negocio'), [{ statusCode: 503, body: {} }], { 'Config base': [configBase(flujo)] })[0]!;
         expect(caido['campanasActivas'] ?? '').toBe('');
       });
@@ -1078,7 +1115,7 @@ describe.skipIf(!HAY_JSON)('(j) Menú inicial, contacto directo, emergencia y de
       it('el texto de la campaña se reconoce sin mayúsculas, tildes, signos ni emojis; una palabra de más ya no', () => {
         const activas = conCampanas([vigente(TEXTO, 'bebe')]);
         for (const escrito of [TEXTO, 'hola quiero agendar el control de mi bebe', '  HOLA,  QUIERO AGENDAR EL CONTROL DE MI BEBÉ!!  ']) {
-          expect(entra({ type: 'text', text: { body: escrito } }, activas)['campana'], escrito).toEqual({ id: 'bebe', texto: TEXTO });
+          expect(entra({ type: 'text', text: { body: escrito } }, activas)['campana'], escrito).toEqual({ id: 'bebe', texto: TEXTO, por: 'texto' });
         }
         for (const escrito of ['Hola, quiero agendar el control de mi bebé mañana', 'quiero agendar el control de mi bebé']) {
           expect(entra({ type: 'text', text: { body: escrito } }, activas)['campana'], escrito).toBeNull();
@@ -1112,6 +1149,31 @@ describe.skipIf(!HAY_JSON)('(j) Menú inicial, contacto directo, emergencia y de
         expect(r2['accion']).toBe('agente');
         expect(String(r2['contextoTurno'])).toContain('Ya te presentaste');
         expect(String(r2['contextoTurno'])).not.toContain('Llegó por una campaña');
+      });
+
+      it('Ad ID (17/11/2026): una campaña solo por Ad ID (sin texto) NO salta el menú ni marca la bienvenida; Bellido no cambia', () => {
+        const AD = '100000000000001';
+        const solo = { ...vigente('x', 'solo'), texto: '', adIds: [AD] };
+        const sd: J = {};
+        const e = entra({ type: 'text', text: { body: 'hola' }, referral: { source_type: 'ad', source_id: AD } }, conCampanas([solo]));
+        expect(e['campana']).toMatchObject({ id: 'solo', texto: '', por: 'adId' }); // Normalizar la reconoce; el Estado de Bellido no la cuenta (texto vacío)
+        const r = turno({ userInput: e['userInput'], campana: e['campana'] }, sd);
+        expect(r['accion']).not.toBe('agente');
+        expect(String(r['contextoTurno'] ?? '')).not.toContain('campaña');
+        expect(sd['conversaciones']?.[TELEFONO]?.['menu']).not.toBe(true);
+      });
+
+      it('Ad ID (17/11/2026): una campaña CON texto reconocida por Ad ID salta el menú como la del texto y dice que llegó desde un anuncio', () => {
+        const AD = '100000000000001';
+        const sd: J = {};
+        const e = entra({ type: 'text', text: { body: 'hola' }, referral: { source_type: 'ad', source_id: AD } }, conCampanas([{ ...vigente(TEXTO, 'cb'), adIds: [AD] }]));
+        expect(e['campana']).toMatchObject({ id: 'cb', por: 'adId' });
+        const r = turno({ userInput: e['userInput'], campana: e['campana'] }, sd);
+        expect(r['accion']).toBe('agente');
+        expect(String(r['contextoTurno'])).toContain('preséntate en una línea');
+        expect(String(r['contextoTurno'])).toContain('llegó desde un anuncio de la campaña «' + TEXTO);
+        expect(String(r['contextoTurno'])).not.toContain('su mensaje es el texto de la campaña');
+        expect(sd['conversaciones'][TELEFONO]['menu']).toBe(true);
       });
 
       it('si el texto de la campaña ES una opción del menú, entra directo a esa rama', () => {

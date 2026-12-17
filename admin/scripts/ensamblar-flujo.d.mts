@@ -15,6 +15,12 @@ export interface Manifiesto {
   codigo?: Record<string, EntradaDeModulo>;
   /** Agente → archivos bajo `Flujos/prompts/` por campo. */
   prompts?: Record<string, { systemMessage?: EntradaDeModulo; text?: EntradaDeModulo }>;
+  /** El indicador de escritura (los tres puntos), pieza común de `Flujos/src/core/indicador/`: dónde cuelga y qué nodo normaliza el entrante. */
+  indicador?: { ancla: { nodo: string; salida?: number }; normalizador?: string };
+  /** `true` fija `settings.errorWorkflow` con el marcador de la alerta de envío incierto (se resuelve por nombre al publicar). */
+  errorWorkflow?: boolean;
+  /** La ráfaga (agrupar textos seguidos), pieza común de `Flujos/src/core/rafaga/`: entre qué nodos va y qué nodo normaliza el entrante. */
+  rafaga?: { ancla: { nodo: string; salida?: number; destino: string }; normalizador?: string; fuente?: string; consumidor?: string | string[] | null; campos?: { tipo?: string; mensajeId?: string; from?: string; phoneNumberId?: string; texto?: string }; puerta?: string; config?: string; configBase?: string; traerConfiguracion?: string };
 }
 
 export interface Ensamblado {
@@ -25,6 +31,10 @@ export interface Ensamblado {
   conManifiesto: boolean;
   /** Los puntos de inyección aplicados, como `codigo/<nodo>` o `prompts/<nodo>.<campo>`. */
   inyectados?: string[];
+  /** El manifiesto pide el indicador de escritura (pieza común, no es un punto de inyección). */
+  indicador?: boolean;
+  /** El manifiesto pide la ráfaga (pieza común, no es un punto de inyección). */
+  rafaga?: boolean;
 }
 
 export interface Verificacion {
@@ -41,6 +51,9 @@ export const TIPO_AGENTE: string;
 export function carpetas(raiz?: string): { flujos: string; src: string; prompts: string; manifiestos: string };
 export function slug(nombre: string): string;
 export function listarFlujos(raiz?: string): string[];
+export function listarFlujosConManifiestoEnSubcarpetas(raiz?: string): string[];
+export function rutaRelativaAFlujos(arg: string, raiz?: string): string;
+export function rutaDentroDe(base: string, rel: string): string;
 export function rutaDeManifiesto(archivoFlujo: string, raiz?: string): string;
 export function leerManifiesto(archivoFlujo: string, raiz?: string): Manifiesto | null;
 export function ensamblarEnMemoria(archivoFlujo: string, raiz?: string): Ensamblado;

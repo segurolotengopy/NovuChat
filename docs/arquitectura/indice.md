@@ -16,10 +16,10 @@
 | `plataforma.md` | Lo que ve NovuChat como operador: Negocios, alta, baja, suspensión, ejes |
 | `modulos.md` | La zona de módulos y el esquema del manifiesto |
 | `modulos/<m>.md` | Un manifiesto en prosa por módulo: productos, agenda, pedidos, cobros, inventario, campanas, catalogo-web, captacion, menu-interactivo |
-| `tenants.md` | Datos de un cliente, nunca código; y la regla del flujo propio de cada cliente (`Flujos/clientes/<tenant>/` más el núcleo común obligatorio) |
+| `tenants.md` | Datos de un cliente, nunca código; y la regla del flujo de cada cliente (`Flujos/clientes/<tenant>/` más el núcleo común obligatorio); desde el 29/11/2026 se reutiliza al máximo y el código propio, si el cliente lo requiere, se declara con su motivo y su tope |
 | `submodulos.md` | Lo general sube a core o a un módulo común, lo específico es dato del tenant, y el sub-módulo del anfitrión: declaración, manifiesto, consumo y seguridad (la prueba `submodulos.test.ts` aún no existe) |
 | `coordinador.md` | El coordinador de turno: las dos llamadas y los ganchos |
-| `registro.md` | El registro de módulos, la frontera de zonas, cómo se mueven archivos entre zonas y la política de capas que reemplaza |
+| `registro.md` | El registro de módulos, la frontera de zonas, cómo se mueven archivos entre zonas y la política de capas que reemplaza; la lista cerrada de carpetas de `Flujos/` con `experimental/` (enmienda C1) |
 | `limites.md` | La tabla de límites comerciales y dónde se hace cumplir cada uno (copia del §7 de la base comercial) |
 | `agentes.md` | Los agentes por zona: la zona de escritura efectiva de cada uno y en qué difiere de `Analisis/41` §8.1 |
 | `zona-de-escritura.md` | El gancho de Claude Code que limita a cada agente a su zona: de dónde lee la zona, qué rechaza y qué no cubre |
@@ -150,6 +150,7 @@ cita sigue resolviéndose.
   §12.5, §12.10) son de la revisora y no se editan desde acá.
 - `docs/arquitectura/consola-oculta.md`: la lista `consolaOculta` por comercio
   (presentación, no límite), el script que la escribe y qué oculta cada id.
+- `docs/arquitectura/campos-del-asistente.md` (14/12/2026): `variantesAsistente` por comercio y la fuente única campo × variante, atada al código de `Flujos/` por una prueba de huellas.
 - `docs/arquitectura/conversaciones.md` (16/10/2026): H1 de Conversaciones tal como
   está en `main` (búsqueda por palabra, no leídos, ventana de 24 h, índices, bandera,
   relleno y reversión) y, al final, el resumen de H2 que apunta a su contrato.
@@ -158,3 +159,7 @@ cita sigue resolviéndose.
   Andres sobre guardar los medios entrantes 90 días, los 6 PR del plan y la
   advertencia previa a la bandera. Enmienda la regla 2 de §4terdecies; no mueve
   ninguna sección de `admin/DISENO.md`.
+- `docs/arquitectura/rafagas.md` (25/11/2026): agrupar los textos seguidos de un mismo
+  teléfono en una sola respuesta (pieza común del core, cuatro nodos por flujo, falla abierto,
+  quita n-1 mensajes por ráfaga). PR A: la pieza y la clave `rafaga` del ensamblador; ningún
+  flujo la declara todavía.

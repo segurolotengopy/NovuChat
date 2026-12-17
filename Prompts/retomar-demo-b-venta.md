@@ -29,7 +29,7 @@ después (PR #177 a #181) y dejaron el Demo B al día.
 
 ### 2.1 El nodo que debía olvidar un turno BORRA LA MEMORIA ENTERA
 
-**Dónde:** `Olvidar turno fallido`, en `Flujos/demo-a-agendamiento.json`,
+**Dónde:** `Olvidar turno fallido`, en `Flujos/clientes/demo-a/demo-a-agendamiento.json`,
 `platinum-agendamiento.json` y `bellido-agendamiento.json`.
 
 **Qué pasa:** declara `"deleteMode": "lastMessages"`, y en n8n 2.36.5 los únicos
@@ -49,7 +49,7 @@ que manda la memoria `parametros-de-nodos-n8n-desde-npm`. Con prueba que lo fije
 
 ### 2.2 El Demo B ya NO acepta cualquier imagen como comprobante
 
-**Dónde:** `Normalizar entrada` de `Flujos/demo-b-venta-cobro.json`, y la compuerta
+**Dónde:** `Normalizar entrada` de `Flujos/clientes/demo-b/demo-b-venta-cobro.json`, y la compuerta
 `¿Hay comprobante?`.
 
 **Qué pasa:** desde el port del cobro, una imagen solo se trata como comprobante si el

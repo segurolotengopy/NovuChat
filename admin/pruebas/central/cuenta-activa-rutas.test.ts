@@ -125,6 +125,12 @@ describe('App.tsx: el cableado', () => {
     expect(app).toContain("pathname !== '/cuentas' && pathname !== '/'");
     expect(app).toContain('/inicio`}>Inicio</NavLink>');
     expect(app).not.toContain('Mis negocios');
+    // Al pie del menú, junto a «Mi cuenta» y «Salir», y antes de ellos (pedido de Andres, 09/12/2026).
+    const pie = app.indexOf('className="menu-pie"');
+    expect(pie).toBeGreaterThan(-1);
+    expect(app.indexOf('Cambiar de cuenta</NavLink>')).toBeGreaterThan(pie);
+    expect(app.indexOf('Cambiar de cuenta</NavLink>')).toBeLessThan(app.indexOf('<NavLink to="/mi-cuenta">'));
+    expect(app.split('Cambiar de cuenta</NavLink>').length).toBe(2);
     expect(app).toContain('guardarUltima(uid, tenantDeLaRuta)');
   });
 });

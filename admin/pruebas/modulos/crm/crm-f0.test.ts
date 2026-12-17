@@ -13,7 +13,7 @@ import { compileFunction } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { GLOBALES_FUERA_DEL_SANDBOX } from '../../lib/flujo.ts';
 // @ts-expect-error módulo .mjs sin tipos
-import { hallazgosCrm, injertarCrm, inyectarMapa, MARCA_MAPA, NODO_ENCABEZADOS, ramaCrm, rangoEncabezados, rutasPaqueteCrmSenales, urlEncabezados } from '../../../../Flujos/experimental/comun-sin-agente/construir-crm.mjs';
+import { hallazgosCrm, injertarCrm, inyectarMapa, MARCA_MAPA, NODO_ENCABEZADOS, ramaCrm, rangoEncabezados, rutasPaqueteCrmSenales, urlEncabezados } from '../../../../Flujos/src/modulos/crm/construir-crm.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const RAIZ = join(AQUI, '..', '..', '..', '..');
@@ -272,7 +272,7 @@ describe('ramaCrm: 8 nodos generados', () => {
 describe('los flujos que ya llevan miniCRM siguen cumpliendo', () => {
   const casos: Array<[string, string, string]> = [
     ['captacion-minima', 'captacion-minima.novuchat.json', 'captacion-minima/novuchat.json'],
-    ['chat-novuchat', 'chat-novuchat.novuchat.json', 'chat-novuchat/novuchat.json'],
+    ['../clientes/novuchat', 'chat-novuchat.novuchat.json', 'chat-novuchat/novuchat.json'],
   ];
   it.each(casos)('%s: sin hallazgos de rango ni de retención', (dir, json, datos) => {
     const flujo = JSON.parse(readFileSync(join(RAIZ, 'Flujos', 'experimental', dir, json), 'utf8'));

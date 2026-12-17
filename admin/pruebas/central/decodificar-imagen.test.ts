@@ -85,7 +85,7 @@ describe('decodificarImagen', () => {
       crearBitmap: async () => { throw new Error('x'); }, nuevoLector: lectorQue('ok'), nuevaImagen: imagenQue('error'),
     }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ErrorDeImagen);
-    expect(mensajeDeErrorDeLogo(error)).toMatch(/^No pudimos leer ese archivo como imagen\. Sube un PNG, JPG o WebP/);
+    expect(mensajeDeErrorDeLogo(error)).toMatch(/^No pudimos leer ese archivo como imagen\. Suba un PNG, JPG o WebP/);
   });
 
   it('ambos fallan (el lector falla): ErrorDeImagen', async () => {

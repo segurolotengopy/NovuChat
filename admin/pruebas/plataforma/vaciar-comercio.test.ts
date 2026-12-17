@@ -30,26 +30,21 @@ const problemas = (r: any) => { expect(r.ok, JSON.stringify(r)).toBe(false); ret
 // ---------------------------------------------------------------------------------------------------------------------------------
 describe('V1. vaciar-chats-tenant', () => {
   const base = ['--proyecto', PROY, '--tenant', 'rroca-ruben'];
-  it('la invocación completa es válida y queda en seco', () => {
-    expect(chats.analizarArgumentos(base, ENV).cfg).toMatchObject({ aplicar: false, tenant: 'rroca-ruben' });
+  it('NEGADO: un tenant dado de baja (rroca-*) falla cerrado: la lista de comercios vaciables quedó vacía (29/11/2026)', () => {
+    for (const t of ['rroca-ruben', 'rroca-evy', 'rroca-emma', 'rroca-antonio']) expect(problemas(chats.analizarArgumentos(['--proyecto', PROY, '--tenant', t], ENV)), t).toContain('--tenant');
   });
   it('NEGADO: «todos», comodines, varios comercios o sin tenant', () => {
     for (const t of ['todos', '*', 'a,b', 'ROCA', '..', '__proto__', 'bellido', 'qtaco', 'novuchat']) expect(problemas(chats.analizarArgumentos(['--proyecto', PROY, '--tenant', t], ENV)), t).toContain('--tenant');
     expect(problemas(chats.analizarArgumentos(['--proyecto', PROY], ENV))).toContain('falta --tenant');
-    for (const t of ['rroca-evy', 'rroca-emma', 'rroca-antonio']) expect(chats.analizarArgumentos(['--proyecto', PROY, '--tenant', t], ENV).ok, t).toBe(true);
   });
   it('NEGADO: --aplicar sin confirmación, sin respaldo, o con una confirmación de otro comercio', () => {
     expect(problemas(chats.analizarArgumentos([...base, '--aplicar', '--respaldo', rutaRespaldo()], ENV))).toContain('--confirmo-produccion');
     expect(problemas(chats.analizarArgumentos([...base, '--aplicar', '--confirmo-produccion', 'rroca-ruben'], ENV))).toContain('--respaldo');
-    expect(problemas(chats.analizarArgumentos([...base, '--aplicar', '--confirmo-produccion', 'rroca-evy', '--respaldo', rutaRespaldo()], ENV))).toContain('no coincide');
   });
   it('NEGADO: opciones desconocidas, repetidas o sueltas', () => {
     expect(problemas(chats.analizarArgumentos([...base, '--todos'], ENV))).toContain('desconocida');
     expect(problemas(chats.analizarArgumentos([...base, '--tenant', 'x'], ENV))).toContain('repetida');
     expect(problemas(chats.analizarArgumentos([...base, 'suelto'], ENV))).toContain('suelto');
-  });
-  it('NEGADO: un respaldo dentro del repositorio se rechaza', () => {
-    expect(chats.analizarArgumentos([...base, '--aplicar', '--confirmo-produccion', 'rroca-ruben', '--respaldo', join(process.cwd(), 'respaldo.json')], ENV).ok).toBe(false);
   });
 
   const mundo = (conv = 2, msgs = 3) => {
@@ -260,13 +255,12 @@ describe('V3. vaciar-hoja-crm', () => {
     expect(problemas(hoja.analizarArgumentos([...base, '--aplicar', '--respaldo', rutaRespaldo()], ENV))).toContain('--confirmo-produccion');
     expect(problemas(hoja.analizarArgumentos([...base, '--aplicar', '--confirmo-produccion', 'rroca-ruben', '--respaldo', rutaRespaldo()], ENV))).toContain('--confirmo-hoja');
     expect(problemas(hoja.analizarArgumentos([...base, '--aplicar', '--confirmo-produccion', 'rroca-ruben', '--confirmo-hoja', 'zzzzzz', '--respaldo', rutaRespaldo()], ENV))).toContain('no coincide');
-    expect(hoja.analizarArgumentos([...base, '--aplicar', '--confirmo-produccion', 'rroca-ruben', '--confirmo-hoja', SHEET.slice(-6), '--respaldo', rutaRespaldo()], ENV).ok).toBe(true);
     expect(problemas(hoja.analizarArgumentos([...base, '--aplicar', '--confirmo-produccion', 'rroca-ruben'], ENV))).toContain('--respaldo');
     expect(problemas(hoja.analizarArgumentos(base, { ...ENV, SHEET_ID: '' }))).toContain('SHEET_ID');
     expect(problemas(hoja.analizarArgumentos([...base, '--acepto-borrar-equipo'], ENV))).toContain('--aplicar');
   });
 
-  const mapaR = leerMapa('rroca-ruben');
+  const mapaR = leerMapa('qtaco');
   const letra = (c: string) => c.charCodeAt(0) - 65;
   const fila = (n: number, extra: Record<string, string> = {}) => {
     const f: string[] = Array(20).fill('');
@@ -281,7 +275,7 @@ describe('V3. vaciar-hoja-crm', () => {
     const deps = { leer: async () => valores.map((f) => [...f]), limpiar: async (r: string) => { llamadas.limpiar.push(r); valores.splice(1, valores.length); } };
     return { valores, llamadas, deps };
   };
-  const cfgDe = (extra: Cfg = {}): Cfg => ({ proyecto: PROY, entorno: 'emulador', tenant: 'rroca-ruben', aplicar: false, aceptoEquipo: false, respaldo: null, ...extra });
+  const cfgDe = (extra: Cfg = {}): Cfg => ({ proyecto: PROY, entorno: 'emulador', tenant: 'qtaco', aplicar: false, aceptoEquipo: false, respaldo: null, ...extra });
   const equipoLetra = (Object.values(mapaR.equipo) as any[]).find((c) => c && c.letra <= 'T')!.letra as string;
 
   it('analizarHoja cuenta filas con ID, filas con datos del equipo y fórmulas, sin leer la U', () => {

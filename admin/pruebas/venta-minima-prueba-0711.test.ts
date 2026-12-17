@@ -9,6 +9,7 @@
  *   F. El aviso de una derivación se lee como lo que es con la plantilla de pedido (sus variables).
  * (B, el arte de una campaña con un QR pendiente, está en `venta-minima-anuncio-campanas.test.ts`.)
  */
+import { voz } from './lib/venta-minima-voz';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,11 +18,11 @@ import { configBase, ejecutar, type Flujo, type J } from './lib/flujo';
 import { crearMundo, type Doble, type Mundo, type ResultadoTurno } from './lib/n8n-de-mentira';
 import { doblesDelGuardado } from './lib/doble-guardado';
 import { editarJson, verificarEnCopia } from './lib/venta-minima-mundo';
-import { hallazgosDeExpresiones } from '../../Flujos/experimental/comun-sin-agente/src/expresiones.mjs';
+import { hallazgosDeExpresiones } from '../../Flujos/src/core/sin-agente/expresiones.mjs';
 import { crearSesion, type SesionDeMentira } from './lib/venta-minima-sesion';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-const CARPETA_VM = join(AQUI, '../../Flujos/experimental/venta-minima');
+const CARPETA_VM = join(AQUI, '../../Flujos/clientes/venta-minima');
 const QTACO = JSON.parse(readFileSync(join(CARPETA_VM, 'venta-minima.qtaco.json'), 'utf8')) as Flujo;
 const DATOS = configBase(QTACO);
 
@@ -253,22 +254,22 @@ describe('C. La promo escrita con variaciones se reconoce por código (y un pedi
   const B_TEXTOS = ['Quiero la promo de jueves +2', 'quiero la promo jueves', 'jueves de más 2', 'jueves +2', 'JUEVES MAS 2', 'la promo del jueves', 'quiero la promo de jueves de 2 mas', 'Promoción de los jueves', 'jueves de 2 mas'];
   const A_TEXTOS = ['Quiero la promo tortas', 'Quiero la promo tortaa', 'promo tortas', 'la promo de tortas', 'quiero la promo tortas mexicanas', 'Promoción de tortas', 'promo torta mexicana', 'PROMO DE LAS TORTAS', 'oferta de tortas', 'tortas de la promo'];
   it('B (Jueves de +2): cada variación muestra el mensaje de la campaña B', () => {
-    for (const texto of B_TEXTOS) expect(cuerpos(conversacion(crear()).escribe(texto))[0], texto).toBe(B);
+    for (const texto of B_TEXTOS) expect(cuerpos(conversacion(crear()).escribe(texto))[0], texto).toBe(voz(B));
   });
   it('B es de RESERVA: a las 23:00, con los pedidos cerrados, «Quiero la promo de jueves +2» muestra la campaña, no «fuera de horario» (el caso del 07/11)', () => {
     const t = conversacion(crear({ ahoraMs: JUEVES_23 })).escribe('Quiero la promo de jueves +2');
-    expect(cuerpos(t)[0]).toBe(B);
+    expect(cuerpos(t)[0]).toBe(voz(B));
     expect(cuerpos(t).join(' ')).not.toMatch(/fuera de nuestro horario/);
     expect(titulos(t)).toContain('Reservar mesa');
   });
   it('A (Tortas mexicanas): cada variación, con mayúsculas, tildes o una letra de más o de menos, muestra el mensaje de la campaña A', () => {
-    for (const texto of A_TEXTOS) expect(cuerpos(conversacion(crear()).escribe(texto))[0], texto).toBe(A);
+    for (const texto of A_TEXTOS) expect(cuerpos(conversacion(crear()).escribe(texto))[0], texto).toBe(voz(A));
   });
   it('también desde el menú (después de «hola»): «Quiero la promo tortaa» ya no devuelve «¿Qué te gustaría hacer ahora?»', () => {
     const c = conversacion(crear());
     c.escribe('hola');
-    expect(cuerpos(c.escribe('Quiero la promo tortaa'))[0]).toBe(A);
-    expect(cuerpos(c.escribe('promo de jueves +2'))[0]).toBe(B);
+    expect(cuerpos(c.escribe('Quiero la promo tortaa'))[0]).toBe(voz(A));
+    expect(cuerpos(c.escribe('promo de jueves +2'))[0]).toBe(voz(B));
   });
   it('NEGANDO (falsos positivos): un pedido de carta, un horario, una mesa para 2 o la promo que no está pegada a la palabra NO activan nada', () => {
     const NEG = ['quiero una torta mexicana con queso', 'quiero 2 tortas mexicanas con queso', 'quiero tortas', 'qué tienen de tortas', 'tengo reserva el jueves de 2 a 4',
@@ -436,10 +437,9 @@ describe('El sandbox de EXPRESIONES de n8n no deja leer prototype/__proto__/cons
     for (const n of f.nodes) recorrer(n.parameters ?? {}, n.name);
     return h;
   };
-  it('ninguna expresión de las cuatro salidas armadas, de la plantilla ni de los derivados que comparten nodos (Emma, Evy, doctoras) lee esas propiedades', () => {
-    const archivos = ['flujo.plantilla.json', 'venta-minima.qtaco.json', 'venta-minima.qtaco-3727.json', 'venta-minima.prueba.json', 'venta-minima.ensayo-demo-a.json',
-      '../rroca-emma/rroca-emma.json', '../rroca-emma/rroca-emma.prueba.json', '../rroca-evy/rroca-evy.json', '../rroca-evy/rroca-evy.prueba.json',
-      '../doctoras/doctoras.rroca-emma.json', '../doctoras/doctoras.rroca-emma.prueba.json', '../doctoras/doctoras.rroca-evy.json', '../doctoras/doctoras.rroca-evy.prueba.json'];
+  // Los derivados que compartían nodos (Emma, Evy, doctoras) salieron el 29/11/2026 con el cliente (dado de baja el 23/11).
+  it('ninguna expresión de las cuatro salidas armadas ni de la plantilla lee esas propiedades', () => {
+    const archivos = ['flujo.plantilla.json', 'venta-minima.qtaco.json', 'venta-minima.qtaco-3727.json', 'venta-minima.prueba.json', 'venta-minima.ensayo-demo-a.json'];
     for (const a of archivos) {
       const f = JSON.parse(readFileSync(join(CARPETA_VM, a), 'utf8')) as Flujo;
       expect(expresionesProhibidas(f), a).toEqual([]);

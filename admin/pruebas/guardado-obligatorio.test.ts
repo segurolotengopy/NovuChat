@@ -1,6 +1,6 @@
 /**
  * EL GUARDADO DE MEDIOS ES OBLIGATORIO (contrato M1↔M2 del 29/10/2026, §4; contrato v2 «guardar y descargar TODO» del 30/10, §4, §7.6 y §8.1): TODO flujo versionado que maneja medios lleva la rama común
- * `Flujos/experimental/comun-sin-agente/src/guardado.mjs`, en su lugar y con las credenciales correctas.
+ * `Flujos/src/core/sin-agente/guardado.mjs`, en su lugar y con las credenciales correctas.
  *
  * Se recorre `Flujos/` ENTERO (no una lista escrita a mano): un flujo nuevo con medios que no traiga la rama hace fallar esta prueba sin que
  * nadie se acuerde de agregarlo. Las únicas excepciones son las de `EXCEPCIONES`, cada una con su porqué, y se comprueba que sigan existiendo
@@ -17,36 +17,18 @@
  *   - `saveDataSuccessExecution` y `saveDataErrorExecution` «none» y `saveExecutionProgress` false (el binario quedaría en la ejecución guardada).
  * Y se prueba NEGANDO: cada regla tiene su mutación que la rompe.
  */
-import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { codigoLeeBinario, hallazgosDelGuardado, manejaMedios, NODOS_DEL_GUARDADO } from '../../Flujos/experimental/comun-sin-agente/src/guardado.mjs';
+import { codigoLeeBinario, hallazgosDelGuardado, manejaMedios, NODOS_DEL_GUARDADO } from '../../Flujos/src/core/sin-agente/guardado.mjs';
 import type { Flujo, J } from './lib/flujo';
+import { flujosVersionados } from './lib/flujos-de-cliente';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 const FLUJOS = join(aqui, '../../Flujos');
 
-/** Los JSON de flujo versionados: todo `*.json` bajo `Flujos/` que tenga `nodes` y `connections` (no plantillas, ni copias locales, ni datos). */
-function flujosVersionados(): string[] {
-  const salida: string[] = [];
-  const recorrer = (dir: string): void => {
-    // El tipo sale de la misma lectura del directorio (sin comprobar y después leer: CodeQL js/file-system-race); el JSON se lee una vez, con try/catch.
-    for (const entrada of readdirSync(dir, { withFileTypes: true })) {
-      const nombre = entrada.name;
-      if (nombre === 'node_modules' || nombre.startsWith('.')) continue;
-      const ruta = join(dir, nombre);
-      if (entrada.isDirectory()) { recorrer(ruta); continue; }
-      if (!entrada.isFile()) continue;
-      if (!nombre.endsWith('.json') || nombre.endsWith('.plantilla.json') || nombre.endsWith('.local.json')) continue;
-      let j: J;
-      try { j = JSON.parse(readFileSync(ruta, 'utf8')) as J; } catch { continue; }
-      if (Array.isArray(j['nodes']) && j['connections'] && typeof j['connections'] === 'object') salida.push(relative(FLUJOS, ruta));
-    }
-  };
-  recorrer(FLUJOS);
-  return salida.sort();
-}
+// Los JSON de flujo versionados (todo `*.json` de `Flujos/` con `nodes` y `connections`) los descubre `lib/flujos-de-cliente.ts`.
 const leer = (archivo: string): Flujo => JSON.parse(readFileSync(join(FLUJOS, archivo), 'utf8')) as Flujo;
 
 /**
@@ -54,11 +36,13 @@ const leer = (archivo: string): Flujo => JSON.parse(readFileSync(join(FLUJOS, ar
  * ensamblador desde `Flujos/manifiestos/` (otro mecanismo, sin `injertar`), y el flujo de Bellido hasta su commit aparte.
  */
 export const EXCEPCIONES: Record<string, string> = {
-  'demo-a-agendamiento.json': 'Demo A: número de ensayo sin pacientes, armado por el ensamblador; lo cierra pasarlo a la base común',
-  'demo-b-venta-cobro.json': 'Demo B: demo sin clientes, armado por el ensamblador; lo cierra pasarlo a la base común',
+  'clientes/demo-a/demo-a-agendamiento.json': 'Demo A: número de ensayo sin pacientes, armado por el ensamblador; lo cierra pasarlo a la base común',
   'novuchat-onboarding.json': 'histórico: el chat de NovuChat corre chat-novuchat (que sí lo trae); queda sin fila en versiones-por-cliente',
-  'platinum-agendamiento.json': 'histórico del ensamblador, sin cliente; lo cierra retirarlo',
   'bellido-agendamiento.json': 'flujo A de Bellido, descartado desde el 01/10 (corre agenda-minima); Andres ordenó no tocarlo',
+  // B3 de «envío de medios por consola»: «Subir a Meta» es un POST a `/{número}/media` (SUBE el adjunto que la persona mandó desde la consola), y
+  // `manejaMedios` lo toma por un pedido de medio. No baja nada de un cliente: el archivo ya lo guardó el servidor (`mediosEnviados`, 30 días) y el
+  // flujo no reporta entrantes. La cierra que `manejaMedios` distinga la subida de la bajada. Su retención de ejecuciones se decide aparte (PR #927).
+  'salida-de-persona.json': 'salida de persona: sube a Meta el adjunto de la consola (POST /media), no baja medios de clientes; el servidor ya lo guardó',
 };
 
 /**
@@ -67,12 +51,15 @@ export const EXCEPCIONES: Record<string, string> = {
  */
 export const exigeGuardado = (f: Flujo): boolean => manejaMedios(f) || f.nodes.some((n) => n.name === 'Reportar mensaje (entrante)');
 
+/** Los únicos flujos cuya ancla es una hoja HERMANA de la rama que responde (Demo B: «Normalizar entrada» alimenta a las dos). Lista cerrada. */
+export const ANCLA_HERMANA = ['clientes/demo-b/demo-b-venta-cobro.json', 'clientes/ceami-demo/ceami-demo.json'];
+
 /** Revisa una lista de flujos y devuelve, por archivo, lo que falla. La usa la prueba sobre el repositorio y la prueba negada. */
 export function revisar(lista: { archivo: string; flujo: Flujo }[], excepciones: Record<string, string>): Record<string, string[]> {
   const fallas: Record<string, string[]> = {};
   for (const { archivo, flujo } of lista) {
     if (!exigeGuardado(flujo) || excepciones[archivo] !== undefined) continue;
-    const h = hallazgosDelGuardado(flujo, { exigir: true }) as string[];
+    const h = hallazgosDelGuardado(flujo, { exigir: true, hermana: ANCLA_HERMANA.includes(archivo) }) as string[];
     if (h.length) fallas[archivo] = h;
   }
   return fallas;
@@ -88,16 +75,15 @@ describe('guardado obligatorio: todo flujo versionado con medios lleva la rama c
     expect(CON_MEDIOS.length).toBeGreaterThan(15);
     // Los de cada cliente que guarda medios, por nombre: si uno se renombra o deja de bajar medios, esto lo dice.
     for (const a of [
-      'experimental/rroca-evy/rroca-evy.json', 'experimental/rroca-emma/rroca-emma.json', 'experimental/rroca-ruben/rroca-ruben.json',
-      'experimental/rroca-antonio/rroca-antonio.json', 'experimental/venta-minima/venta-minima.qtaco.json', 'experimental/venta-minima/venta-minima.ensayo-demo-a.json',
-      'experimental/venta-minima/venta-minima.prueba.json', 'experimental/doctoras/doctoras.rroca-evy.json', 'experimental/doctoras/doctoras.rroca-emma.json',
-      'experimental/chat-novuchat/chat-novuchat.novuchat.json', 'experimental/captacion-minima/captacion-minima.novuchat.json',
-      'experimental/agenda-minima/agenda-minima.v0.json', 'experimental/agenda-minima/agenda-minima.prueba.json',
+      'clientes/casa-bermejo/casa-bermejo.json', 'clientes/walisuma/walisuma.json', 'clientes/venta-minima/venta-minima.qtaco.json', 'clientes/venta-minima/venta-minima.ensayo-demo-a.json',
+      'clientes/venta-minima/venta-minima.prueba.json',
+      'clientes/novuchat/chat-novuchat.novuchat.json', 'experimental/captacion-minima/captacion-minima.novuchat.json',
+      'clientes/agenda-minima/agenda-minima.v0.json', 'clientes/agenda-minima/agenda-minima.prueba.json',
     ]) expect(CUBIERTOS, a).toContain(a);
   });
 
   it.each(CUBIERTOS)('%s lleva el guardado completo, en su lugar y con las credenciales correctas', (archivo) => {
-    expect(hallazgosDelGuardado(leer(archivo), { exigir: true })).toEqual([]);
+    expect(hallazgosDelGuardado(leer(archivo), { exigir: true, hermana: ANCLA_HERMANA.includes(archivo) })).toEqual([]);
   });
 
   // EL BINARIO DEL MEDIO queda en los datos de la ejecución de n8n si la ejecución se guarda. Tabla CERRADA de la retención de cada flujo cubierto:
@@ -106,20 +92,18 @@ describe('guardado obligatorio: todo flujo versionado con medios lleva la rama c
   // fijaba (valía el de la instancia). Cambiar una fila obliga a cambiar esta prueba y decirlo en el PR.
   const NADA: [string, string, boolean] = ['none', 'none', false];
   const RETENCION: Record<string, [string | undefined, string | undefined, boolean | undefined]> = Object.fromEntries([
-    'experimental/rroca-evy/rroca-evy.json', 'experimental/rroca-evy/rroca-evy.prueba.json', 'experimental/rroca-evy/rroca-evy.ensayo-demo-a.json',
-    'experimental/rroca-emma/rroca-emma.json', 'experimental/rroca-emma/rroca-emma.prueba.json',
-    'experimental/doctoras/doctoras.rroca-evy.json', 'experimental/doctoras/doctoras.rroca-evy.prueba.json',
-    'experimental/doctoras/doctoras.rroca-emma.json', 'experimental/doctoras/doctoras.rroca-emma.prueba.json',
-    'experimental/rroca-ruben/rroca-ruben.json', 'experimental/rroca-ruben/rroca-ruben.prueba.json', 'experimental/rroca-ruben/rroca-ruben.ensayo-demo-a.json',
-    'experimental/rroca-antonio/rroca-antonio.json', 'experimental/rroca-antonio/rroca-antonio.prueba.json',
-    'experimental/venta-minima/venta-minima.qtaco.json', 'experimental/venta-minima/venta-minima.qtaco-3727.json', 'experimental/venta-minima/venta-minima.prueba.json',
-    'experimental/venta-minima/venta-minima.ensayo-demo-a.json',
-    'experimental/chat-novuchat/chat-novuchat.novuchat.json', 'experimental/chat-novuchat/chat-novuchat.prueba.json',
+    'clientes/venta-minima/venta-minima.qtaco.json', 'clientes/venta-minima/venta-minima.qtaco-3727.json', 'clientes/venta-minima/venta-minima.prueba.json',
+    'clientes/venta-minima/venta-minima.ensayo-demo-a.json',
+    'clientes/novuchat/chat-novuchat.novuchat.json', 'clientes/novuchat/chat-novuchat.prueba.json', 'clientes/novuchat/chat-novuchat.ensayo-demo-a.json',
     'experimental/captacion-minima/captacion-minima.novuchat.json', 'experimental/captacion-minima/captacion-minima.prueba.json',
-    'experimental/agenda-minima/agenda-minima.v0.json', 'experimental/agenda-minima/agenda-minima.prueba.json',
+    'clientes/agenda-minima/agenda-minima.v0.json', 'clientes/agenda-minima/agenda-minima.prueba.json',
     // Walisuma (#713, 30/10): main la traía con «none»/«all»; pasa a «none» como todos.
-    'experimental/walisuma/walisuma.json', 'experimental/walisuma/walisuma.prueba.json',
-    'experimental/casa-bermejo/casa-bermejo.json', 'experimental/casa-bermejo/casa-bermejo.prueba.json',
+    'clientes/walisuma/walisuma.json', 'clientes/walisuma/walisuma.prueba.json',
+    'clientes/casa-bermejo/casa-bermejo.json', 'clientes/casa-bermejo/casa-bermejo.prueba.json',
+    // Demo B (11/11/2026): la rama común injertada en el JSON versionado; deja de ser excepción.
+    'clientes/demo-b/demo-b-venta-cobro.json',
+    // CEAMI (B3a, 29/11/2026): generado desde el lienzo del Demo B, con su misma rama y retención.
+    'clientes/ceami-demo/ceami-demo.json',
   ].map((a) => [a, NADA]));
   it('la retención de ejecuciones de cada flujo cubierto es la de la tabla cerrada: nada guardado (el binario del medio quedaría en la ejecución)', () => {
     expect(Object.keys(RETENCION).sort()).toEqual([...CUBIERTOS].sort());
@@ -157,7 +141,8 @@ describe('guardado obligatorio: todo flujo versionado con medios lleva la rama c
 /** Escapa TODO lo que es especial en una expresión regular (barra invertida incluida). */
 const escaparRegex = (t: string): string => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const copia = (f: Flujo): Flujo => JSON.parse(JSON.stringify(f)) as Flujo;
-const BASE = 'experimental/rroca-antonio/rroca-antonio.json';
+// La base de las mutaciones: un flujo vivo con la rama (hasta el 29/11/2026 era el de Antonio, dado de baja el 23/11).
+const BASE = 'clientes/casa-bermejo/casa-bermejo.json';
 const conBase = (cambio: (f: Flujo) => void): string => { const f = copia(leer(BASE)); cambio(f); return (hallazgosDelGuardado(f) as string[]).join(' | '); };
 const nodoDe = (f: Flujo, n: string) => f.nodes.find((x) => x.name === n)!;
 
@@ -302,5 +287,26 @@ describe('guardado obligatorio, NEGANDO: cada regla tiene la mutación que la ro
   });
   it('la descarga hacia otro anfitrión que el CDN de Meta', () => {
     expect(conBase((f) => { (nodoDe(f, 'Descargar medio (guardado)').parameters as J)['url'] = '={{ $json.url }}'; })).toMatch(/llama a otro anfitrión/);
+  });
+});
+
+describe('guardado obligatorio, forma HERMANA (Demo B): la ancla es una hoja y la rama que responde cuelga del mismo padre', () => {
+  const DEMO_B = 'clientes/demo-b/demo-b-venta-cobro.json';
+  it('el Demo B trae la rama y pasa la revisión', () => {
+    const f = leer(DEMO_B);
+    expect(f.nodes.some((n) => n.name === 'Preparar guardado')).toBe(true);
+    expect(hallazgosDelGuardado(f, { exigir: true, hermana: true })).toEqual([]);
+    // Sin declararla como hermana, el Demo B NO pasa: la forma común exige que la ancla siga hacia la rama que responde.
+    expect((hallazgosDelGuardado(f, { exigir: true }) as string[]).join(' | ')).toMatch(/no sigue hacia la rama que responde/);
+  });
+  it('NEGANDO: si la ancla es hoja y NO hay rama que responda al lado, falla', () => {
+    const f = copia(leer(DEMO_B));
+    f.connections['Normalizar entrada']!['main'] = (f.connections['Normalizar entrada']!['main'] ?? []).map((s) => (s ?? []).filter((c) => c.node === 'Reportar mensaje (entrante)'));
+    expect((hallazgosDelGuardado(f, { exigir: true, hermana: true }) as string[]).join(' | ')).toMatch(/no sigue hacia la rama que responde/);
+  });
+  it('NEGANDO: la rama del guardado va debajo de la rama que responde (si sube, falla)', () => {
+    const f = copia(leer(DEMO_B));
+    nodoDe(f, 'Preparar guardado').position = [0, 0];
+    expect((hallazgosDelGuardado(f, { exigir: true, hermana: true }) as string[]).join(' | ')).toMatch(/DEBAJO de/);
   });
 });

@@ -309,11 +309,9 @@ describe('tomar: exige `personaPuedeEscribir === true` (salida publicada), antes
     }
   });
 
-  it('Bellido con ambas banderas: denegado', async () => {
+  it('Bellido con ambas banderas: PUEDE tomar (orden de Andres, 08/11/2026: se levantó la exclusión del 09/10)', async () => {
     await ficha('bellido'); await conversacion('bellido', CONV1);
-    expect(cm(await rechazo(tomar({ tenantId: 'bellido', conversacionId: CONV1 }, oper('bellido'))))).toEqual({ code: 'permission-denied', message: FIJOS.noHabilitado });
-    expect((await leerConv('bellido', CONV1))['turno']).toBeUndefined();
-    expect(await hayEscrituras()).toEqual({ tope: 0, aud: 0 });
+    expect(await turnoDe({ tenantId: 'bellido', conversacionId: CONV1 }, oper('bellido'))).toMatchObject({ responde: 'persona' });
   });
 
   it('la bandera de A no habilita a B', async () => {
@@ -502,14 +500,13 @@ for (const [clave, nombre] of Object.entries(NOMBRES) as Array<[keyof typeof NOM
       }
     });
 
-    it('Bellido: rechazo AUNQUE tenga la bandera `nueva` (por el id, contenido en el id y por el nombre de la ficha)', async () => {
-      expect(cm(await rechazaHabilitacion('bellido'))).toEqual({ code: 'permission-denied', message: FIJOS.noHabilitado });
-      expect(cm(await rechazaHabilitacion('consultorio-bellido'))).toEqual({ code: 'permission-denied', message: FIJOS.noHabilitado });
-      expect(cm(await rechazaHabilitacion('tienda-clasica', { nombre: 'Consultorio Béllido' }))).toEqual({ code: 'permission-denied', message: FIJOS.noHabilitado });
+    it('Bellido YA NO se rechaza por su id ni por su nombre (orden de Andres, 08/11/2026); sin la bandera `nueva` sigue rechazado como cualquiera', async () => {
+      expect(cm(await rechazaHabilitacion('bellido', { consolaConversaciones: 'clasica' }))).toEqual({ code: 'permission-denied', message: FIJOS.noHabilitado });
+      expect(cm(await rechazaHabilitacion('consultorio-bellido', { consolaConversaciones: 'clasica' }))).toEqual({ code: 'permission-denied', message: FIJOS.noHabilitado });
     });
 
     it('un rechazo por habilitación no deja turno, auditoría NI cupo gastado: la ficha se lee ANTES del tope', async () => {
-      await rechazaHabilitacion('bellido');
+      await rechazaHabilitacion('bellido', { consolaConversaciones: 'clasica' });
       await rechazaHabilitacion('tienda-clasica', { consolaConversaciones: 'clasica' });
       expect((await leerConv('bellido', CONV1))['turno']).toBeUndefined();
       expect(await hayEscrituras()).toEqual({ tope: 0, aud: 0 });
@@ -703,6 +700,91 @@ describe('tomar: dos personas, la misma persona, y los vencimientos', () => {
         expect((await leerConv(A, CONV1))['turno']).toEqual({ responde: 'persona', tomadoPor: 'u-bruno', tomadoEn: ts(AHORA), actividadPersonaEn: ts(AHORA) });
       });
     }
+  });
+});
+
+// ===========================================================================
+describe('tomar con `reemplazarA`: tomar la conversación que tiene otra persona (08/12/2026)', () => {
+  const base = { tenantId: A, conversacionId: CONV1 };
+  const conAna = { ...base, reemplazarA: 'u-ana' };
+  beforeEach(async () => { await db.doc(`tenants/${A}/conversaciones/${CONV1}`).update({ turno: turnoGuardado() }); });
+  const intacto = async () => {
+    expect((await leerConv(A, CONV1))['turno']).toEqual(turnoGuardado());
+    expect(await hayEscrituras()).toMatchObject({ aud: 0 });
+  };
+
+  for (const [nombre, quien, uid] of [['un operador', oper(A, 'u-bruno'), 'u-bruno'], ['un administrador', admin(A), `u-admin-${A}`]] as const) {
+    it(`${nombre} con el uid correcto la toma y la auditoría trae tomadoPorAnterior`, async () => {
+      expect(await turnoDe(conAna, quien)).toEqual({ responde: 'persona', tomadoPor: uid, tomadoEn: AHORA, actividadPersonaEn: AHORA });
+      expect((await leerConv(A, CONV1))['turno']).toEqual({ responde: 'persona', tomadoPor: uid, tomadoEn: ts(AHORA), actividadPersonaEn: ts(AHORA) });
+      expect(await auditorias(A)).toEqual([{
+        accion: 'conversacion_tomada', uid, en: ts(AHORA), rol: uid === 'u-bruno' ? 'oper' : 'admin', telefono4: '0001', resultado: 'ok',
+        previo: 'tomado', tomadoPorAnterior: 'u-ana',
+      }]);
+    });
+  }
+
+  it('sin el campo sigue el `ocupada` de siempre, sin cambios ni auditoría', async () => {
+    expect(await rechazo(tomar(base, oper(A, 'u-bruno')))).toMatchObject({ code: 'failed-precondition', message: FIJOS.ocupada, details: { tomadoPor: 'u-ana' } });
+    await intacto();
+  });
+
+  it('`reemplazarA` distinto de quien la tiene: `ocupada` con el uid real, sin cambios ni auditoría', async () => {
+    expect(await rechazo(tomar({ ...base, reemplazarA: 'u-carla' }, oper(A, 'u-bruno')))).toMatchObject({ code: 'failed-precondition', message: FIJOS.ocupada, details: { tomadoPor: 'u-ana' } });
+    await intacto();
+  });
+
+  it('mal formado (no es texto, vacío, con ruta, demasiado largo): invalid-argument y sin cambios', async () => {
+    for (const v of [7, {}, ['u-ana'], '', 'a/b', 'u ana', 'x'.repeat(129)]) {
+      expect(cm(await rechazo(tomar({ ...base, reemplazarA: v }, oper(A, 'u-bruno')))), String(v)).toEqual({ code: 'invalid-argument', message: FIJOS.invalida });
+    }
+    await intacto();
+  });
+
+  it('el propietario y el soporte con el campo: permission-denied', async () => {
+    await db.doc(`tenants/${A}/accesosSoporte/u-propietario`).set({ expira: ts(AHORA + HORA) });
+    expect(cm(await rechazo(tomar(conAna, propietario())))).toEqual({ code: 'permission-denied', message: FIJOS.sinPermiso });
+    expect(cm(await rechazo(tomar(conAna, actor('u-sop', { t: { [A]: 'soporte' } }))))).toEqual({ code: 'permission-denied', message: FIJOS.sinPermiso });
+    await intacto();
+  });
+
+  it('comercio no activo: rechazado y sin cambios', async () => {
+    await ficha('tienda-susp', { estado: 'suspendido' });
+    await conversacion('tienda-susp', CONV1, { turno: turnoGuardado() });
+    expect(cm(await rechazo(tomar({ tenantId: 'tienda-susp', conversacionId: CONV1, reemplazarA: 'u-ana' }, oper('tienda-susp', 'u-bruno'))))).toEqual({ code: 'permission-denied', message: FIJOS.sinPermiso });
+    expect((await leerConv('tienda-susp', CONV1))['turno']).toEqual(turnoGuardado());
+  });
+
+  it('ventana de 24 h cerrada: `ventanaCerrada`', async () => {
+    await db.doc(`tenants/${A}/conversaciones/${CONV1}`).update({ ultimoEntranteEn: ts(AHORA - 25 * HORA) });
+    expect(cm(await rechazo(tomar(conAna, oper(A, 'u-bruno'))))).toEqual({ code: 'failed-precondition', message: FIJOS.ventanaCerrada });
+    expect((await auditorias(A)).filter((x) => x['accion'] === 'conversacion_tomada')).toEqual([]);
+  });
+
+  it('contacto bloqueado: `contactoBloqueado` y sin cambios', async () => {
+    await db.doc(`tenants/${A}/conversaciones/${CONV1}`).update({ bloqueada: true });
+    expect(await rechazo(tomar(conAna, oper(A, 'u-bruno')))).toMatchObject({ code: 'failed-precondition', message: 'Este contacto está bloqueado. Desbloquéelo para atenderlo.' });
+    expect((await leerConv(A, CONV1))['turno']).toEqual(turnoGuardado());
+    expect(await hayEscrituras()).toMatchObject({ aud: 0 });
+  });
+
+  it('sin salida publicada: `sinSalida` y sin cambios', async () => {
+    await ficha(A, { personaPuedeEscribir: false });
+    expect(cm(await rechazo(tomar(conAna, oper(A, 'u-bruno'))))).toEqual({ code: 'permission-denied', message: FIJOS.sinSalida });
+    await intacto();
+  });
+
+  it('después de la toma, quien la tenía recibe `ocupada` al enviar como persona', async () => {
+    await tomar(conAna, oper(A, 'u-bruno'));
+    // La transacción REAL del envío (la callable exige además Auth y el canal, que no son de esta prueba).
+    const { crearMensajeDePersona } = await import('../../functions/src/core/conversacion/enviarComoPersona.ts');
+    const e = await rechazo(crearMensajeDePersona(
+      { db, tenantId: A, conversacionId: CONV1, uid: 'u-ana', rol: 'oper', ahoraMs: AHORA, ref: db.doc(`tenants/${A}/conversaciones/${CONV1}`) },
+      { clase: 'texto', texto: 'Hola', clave: 'clave-de-prueba-0001', huella: 'h' },
+      { phoneNumberId: '1000000701', alias: 'alias-de-prueba' }, { porConversacion: 100, porDia: 1000, porMinuto: 100 }));
+    expect(e.code).toBe('failed-precondition');
+    expect(e.message).toBe(FIJOS.ocupada);
+    expect((await db.collection(`tenants/${A}/conversaciones/${CONV1}/mensajes`).get()).size).toBe(0);
   });
 });
 

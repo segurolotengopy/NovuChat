@@ -41,8 +41,15 @@ describe('Usuarios.tsx y el titular de la cuenta', () => {
     for (const c of casos) expect(web(c)).toBe(servidor(c));
     expect(web({ titularCuentaUid: ' TA ' })).toBe('TA');
   });
-  it('NEGATIVA: no hay botón Quitar ni llamada a quitarUsuario (va con el rediseño)', () => {
-    expect(fuente).not.toContain('quitarUsuario');
+  it('el rótulo del operador dice lo que hace (atiende conversaciones) y ya no dice «solo lee»', () => {
+    const opcion = /<option value="oper">([^<]*)<\/option>/.exec(fuente)?.[1] ?? '';
+    expect(opcion).toContain('Operador — atiende conversaciones: las toma, responde y envía archivos; no edita la configuración');
+    expect(opcion.toLowerCase()).not.toContain('solo lee');
+    expect(fuente.toLowerCase()).not.toContain('solo lee');
+  });
+  it('el botón «Quitar usuario» existe y no se ofrece sin pasar por puedeQuitar (que excluye al titular)', () => {
+    expect(fuente).toContain('quitarUsuario');
+    expect(fuente).toContain('puedeQuitar(');
     expect(fuente).not.toMatch(/>\s*Quitar\s*</);
   });
   it('NEGATIVA: el navegador no importa nada de firebase-admin ni de titular.ts', () => {

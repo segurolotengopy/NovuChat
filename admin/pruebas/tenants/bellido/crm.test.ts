@@ -13,7 +13,7 @@ import { compileFunction, runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error módulo .mjs sin tipos
-import { hallazgosCrm, inyectarMapa, validarMapaCrm } from '../../../../Flujos/experimental/comun-sin-agente/construir-crm.mjs';
+import { hallazgosCrm, inyectarMapa, validarMapaCrm } from '../../../../Flujos/src/modulos/crm/construir-crm.mjs';
 
 type J = Record<string, unknown>;
 interface Nodo { name: string; type: string; position: [number, number]; parameters: J; credentials?: J }
@@ -22,7 +22,7 @@ interface Flujo { nodes: Nodo[]; connections: Record<string, { main: Array<Array
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const leer = (r: string): string => readFileSync(join(RAIZ, r), 'utf8');
 const leerJson = <T = J>(r: string): T => JSON.parse(leer(r)) as T;
-const AM = 'Flujos/experimental/agenda-minima';
+const AM = 'Flujos/clientes/agenda-minima';
 const PRODUCCION = leerJson<Flujo>(`${AM}/agenda-minima.v0.json`);
 const PRUEBA = leerJson<Flujo>(`${AM}/agenda-minima.prueba.json`);
 const MAPA = leerJson<{ crm: J }>('admin/scripts/datos/bellido/crm.json').crm;
@@ -35,12 +35,12 @@ describe('datos: el mapa de columnas de Bellido', () => {
   it('es válido para el MISMO validador que corre en n8n', () => {
     expect(validarMapaCrm(MAPA)).toEqual([]);
   });
-  it('es la plantilla de Evy MÁS las tres columnas nuevas (U, V, W) con el diagnóstico del equipo movido a la X, y con su propia nota', () => {
-    const evy = leerJson<{ crm: J }>('admin/scripts/datos/rroca-evy/rroca-evy.json').crm;
+  it('es la plantilla de agenda (fixture; antes el mapa de Evy) MÁS las tres columnas nuevas (U, V, W) con el diagnóstico del equipo movido a la X, y con su propia nota y el título de O que usa el equipo de Bellido', () => {
+    const plantilla = leerJson<{ crm: J }>('admin/pruebas/fixtures/crm-plantilla-agenda.json').crm;
     const sin = (m: J): J => { const c = copia(m); delete c['_nota']; return c; };
-    const esperado = sin(evy);
+    const esperado = sin(plantilla);
     Object.assign(esperado['columnas'] as J, {
-      servicioElegido: { letra: 'U', titulo: 'Servicio elegido' }, agendo: { letra: 'V', titulo: 'Agendó' }, fechaCita: { letra: 'W', titulo: 'Fecha y hora de la cita' },
+      quePidio: { letra: 'O', titulo: 'Qué pidió (Nombre Niño)' }, servicioElegido: { letra: 'U', titulo: 'Servicio elegido' }, agendo: { letra: 'V', titulo: 'Agendó' }, fechaCita: { letra: 'W', titulo: 'Fecha y hora de la cita' },
     });
     (esperado['equipo'] as J)['diagnostico'] = { letra: 'X', titulo: 'Diagnóstico del equipo' };
     expect(sin(MAPA)).toEqual(esperado);
@@ -57,8 +57,8 @@ describe('datos: el mapa de columnas de Bellido', () => {
 
 describe.each(VARIANTES)('rama del miniCRM (%s)', (_n, f) => {
   const por = (n: string): Nodo => f.nodes.find((x) => x.name === n)!;
-  it('71 nodos, y los 8 de la rama están', () => {
-    expect(f.nodes).toHaveLength(71);
+  it('77 nodos (71 + los 2 del indicador de escritura, 21/11/2026, + los 4 de la ráfaga, 25/11/2026), y los 8 de la rama están', () => {
+    expect(f.nodes).toHaveLength(77);
     for (const n of NODOS_DE_CRM) expect(f.nodes.some((x) => x.name === n), n).toBe(true);
   });
   it('«Armar mensajes» sigue conectado a «¿Enviar de verdad?» y además a «Prospecto para la planilla»', () => {

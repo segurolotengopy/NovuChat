@@ -208,9 +208,26 @@ PERMITIDOS='(00000000-0000-0000-0000-000000000000|1234567890123456|gemini-code-[
 # siguen disparando la regla.
 LINEAS_EXCLUIDAS='(uses: *[^ ]+@[0-9a-f]{40}|integrity: *sha[0-9]+-|resolved: *"?https://registry\.)'
 
+# Un MARCADOR no vuelve inocente la linea entera (incidente del 29/11/2026, PR #1181): un id real de 16 digitos escrito
+# al lado de `REEMPLAZAR_WABA_ID_<X>` paso sin aviso, porque `REEMPLAZAR` esta en PERMITIDOS y el filtro descarta la
+# LINEA completa. Ahora se BORRA de la linea solo la PALABRA `REEMPLAZAR` y se vuelve a aplicar la regla al resto, con
+# PERMITIDOS sin `REEMPLAZAR`: lo que va pegado al marcador (`REEMPLAZAR_WABA_ID_<id real>`, `REEMPLAZAR_TOKEN_EAA…`)
+# se sigue evaluando. El resto de PERMITIDOS sigue valiendo por linea, como antes (seguimiento declarado en el PR #1185:
+# hacerlo por coincidencia exige limpiar fixtures de pruebas).
+PERMITIDOS_SIN_MARCADOR="${PERMITIDOS/|REEMPLAZAR|/|}"
+sin_permitidos() { # $1 = ERE de la regla; lee «archivo:linea:contenido» de grep -n por stdin
+  local ere="$1" linea contenido resto
+  while IFS= read -r linea; do
+    contenido="${linea#*:}"; contenido="${contenido#*:}"
+    resto="$(sed -E 's/REEMPLAZAR/ /g' <<<"$contenido")"
+    if grep -qE -- "$ere" <<<"$resto" && ! grep -qE -- "$PERMITIDOS_SIN_MARCADOR" <<<"$resto"; then printf '%s\n' "$linea"; fi
+  done
+  return 0
+}
+
 regla() { # $1 = nombre, $2 = ERE
   local nombre="$1" ere="$2" res
-  res="$(buscar_regex "$ere" | grep -vE "$LINEAS_EXCLUIDAS" | grep -vE "$PERMITIDOS" || true)"
+  res="$(buscar_regex "$ere" | grep -vE "$LINEAS_EXCLUIDAS" | sin_permitidos "$ere" || true)"
   if [[ -n "$res" ]]; then
     rojo "  ✗ ${nombre}"
     printf '%s\n' "$res" | sed 's/^/      /' | cut -c1-160
@@ -226,8 +243,8 @@ modo_patrones() {
   # IPv4 publica: se descartan privadas, loopback, enlace local y multicast.
   local ipv4_priv='(^|[^0-9])(0|10|127|169\.254|192\.168|172\.(1[6-9]|2[0-9]|3[01])|22[4-9]|23[0-9]|24[0-9]|25[0-5])\.'
   local res
-  res="$(buscar_regex '(^|[^0-9.])([0-9]{1,3}\.){3}[0-9]{1,3}([^0-9.]|$)' \
-        | grep -vE "$LINEAS_EXCLUIDAS" | grep -vE "$PERMITIDOS" | grep -vE "$ipv4_priv" || true)"
+  local ipv4='(^|[^0-9.])([0-9]{1,3}\.){3}[0-9]{1,3}([^0-9.]|$)'
+  res="$(buscar_regex "$ipv4" | grep -vE "$LINEAS_EXCLUIDAS" | sin_permitidos "$ipv4" | grep -vE "$ipv4_priv" || true)"
   if [[ -n "$res" ]]; then
     rojo "  ✗ direccion IPv4 publica"
     printf '%s\n' "$res" | sed 's/^/      /' | cut -c1-160
@@ -280,6 +297,11 @@ modo_patrones() {
     # negocio (sin credenciales, URL ni Config) y publicar-flujo.sh aborta ante
     # cualquier REEMPLAZAR_ que quede en el JSON; una prueba lo garantiza.
     case "$json" in Flujos/error-envio-incierto.json) continue ;; esac
+    # Excepcion declarada: fragmento de core (los 6 nodos de la entrada del
+    # receptor), sin nodo `Config del negocio`; sus marcadores son @@dato:...@@.
+    # `receptor-entrada.test.ts` garantiza que no trae ruta, URL real ni
+    # «Continue on Fail». Solo este archivo.
+    case "$json" in Flujos/src/core/receptor/entrada-del-receptor.plantilla.json) continue ;; esac
     grep -q 'REEMPLAZAR_' "$json" || faltan+=("$json")
   done
   if [[ ${#faltan[@]} -gt 0 ]]; then
@@ -331,17 +353,25 @@ PY
   # Un REEMPLAZAR_ fuera de «Config base» y fuera de un jsCode (donde solo
   # aparece dentro de una expresion regular) existe unicamente si el manifiesto
   # del flujo lo declara en conservanMarcadores (Flujos/LEEME-flujos.md §0.a).
+  # Alcance (24/11/2026, revision de Principal del #1103): los JSON de la raiz
+  # de Flujos/ y TODO flujo de una subcarpeta que tenga manifiesto
+  # (Flujos/manifiestos/<ruta>): al mudar un flujo con manifiesto a clientes/<t>/
+  # no deja de pasar por aqui. Los de subcarpeta SIN manifiesto los arma su
+  # construir.mjs (no tienen donde declarar) y quedan fuera, como antes.
   local sin_declarar
   sin_declarar="$(python3 - "${ARCHIVOS[@]}" <<'PY'
 import json, os, sys
 for ruta in sys.argv[1:]:
-    if not (ruta.startswith("Flujos/") and ruta.endswith(".json")) or "/" in ruta[len("Flujos/"):]:
+    if not (ruta.startswith("Flujos/") and ruta.endswith(".json")):
+        continue
+    rel = ruta[len("Flujos/"):]
+    man = os.path.join("Flujos", "manifiestos", rel)
+    if "/" in rel and (rel.startswith(("manifiestos/", "src/", "prompts/")) or not os.path.isfile(man)):
         continue
     try:
         datos = json.load(open(ruta, encoding="utf-8"))
         nodos = datos["nodes"]
         assert isinstance(nodos, list)
-        man = os.path.join("Flujos", "manifiestos", os.path.basename(ruta))
         declarados = set()
         if os.path.isfile(man):
             cm = json.load(open(man, encoding="utf-8")).get("conservanMarcadores") or {}

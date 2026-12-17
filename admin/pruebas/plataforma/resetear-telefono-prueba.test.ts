@@ -6,7 +6,9 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { chmodSync, closeSync, fstatSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { entornoDelEmulador } from '../core/entorno-del-hijo.ts';
 
 type Cfg = Record<string, any>;
 const m = await import('../../scripts/plataforma/resetear-telefono-prueba.mjs') as any;
@@ -40,7 +42,7 @@ describe('E1. argumentos y salvaguardas', () => {
     for (const x of [TEL, OTRO, '59100000003']) expect(t).not.toContain(x);
   });
   it('NEGADO: otro tenant, sin tenant, proyecto fuera de la lista blanca', () => {
-    expect(problemas(m.analizarArgumentos(['--proyecto', PROY, '--tenant', 'otro-comercio', '--tel', TEL], ENV))).toContain('lista cerrada');
+    expect(problemas(m.analizarArgumentos(['--proyecto', PROY, '--tenant', 'novuchat-prueba', '--tel', TEL], ENV))).toContain('reservado');
     expect(problemas(m.analizarArgumentos(['--proyecto', PROY, '--tel', TEL], ENV))).toContain('--tenant');
     expect(problemas(m.analizarArgumentos(['--proyecto', 'otro-proyecto', '--tenant', 'qtaco', '--tel', TEL], ENV))).toContain('lista blanca');
   });
@@ -770,7 +772,9 @@ describe('E5d. el nombre viejo es un envoltorio', () => {
 });
 
 describe('E6. el texto del script', () => {
-  const src = readFileSync(join(aqui, '..', '..', 'scripts', 'plataforma', 'resetear-telefono-prueba.mjs'), 'utf8');
+  // Las escrituras de la limpieza viven ahora en el NÚCLEO compartido con la Function de la consola: se vigila el conjunto (script + núcleo), con los mismos conteos.
+  const src = readFileSync(join(aqui, '..', '..', 'scripts', 'plataforma', 'resetear-telefono-prueba.mjs'), 'utf8')
+    + '\n' + readFileSync(join(aqui, '..', '..', 'functions', 'src', 'plataforma', 'reinicioTelefono', 'nucleo.ts'), 'utf8');
   const codigo = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   it('borra documentos de turno y crea los del respaldo; de la conversación solo toca solicitud, atención y turno; nunca contadores de facturación', () => {
     expect(codigo).not.toMatch(/\.set\(/);
@@ -784,5 +788,103 @@ describe('E6. el texto del script', () => {
   });
   it('no trae teléfonos ni ids reales', () => {
     expect(src).not.toMatch(/\b591\d{8}\b/);
+  });
+});
+
+describe('E9. UN solo reseteo para todos los flujos (09/11/2026)', () => {
+  const TENANTS = ['qtaco', 'bellido', 'walisuma'];
+  it('admite CUALQUIER tenant con id válido (sin lista fija) y rechaza los reservados y los mal formados', () => {
+    for (const t of [...TENANTS, 'platinum', 'casa-bermejo', 'tienda-nueva']) expect(m.analizarArgumentos(['--proyecto', PROY, '--tenant', t, '--tel', TEL], ENV).ok, t).toBe(true);
+    for (const t of ['ensayo', 'demo-venta', 'demo-agendamiento', 'demo-a', 'demo-b', 'novuchat-prueba', 'RROCA-RUBEN', 'a', '../x']) {
+      expect(problemas(m.analizarArgumentos(['--proyecto', PROY, '--tenant', t, '--tel', TEL], ENV)), t).toContain('--tenant');
+    }
+  });
+  it('la cuenta de NovuChat: SOLO «novuchat» exacto (su chat de captación) se admite, con su flujo por nombre fijo; las demás formas, no (15/12/2026)', () => {
+    expect(m.analizarArgumentos(['--proyecto', PROY, '--tenant', 'novuchat', '--tel', TEL], ENV).ok).toBe(true);
+    expect(m.RESERVADO_CON_REINICIO).toBe('novuchat');
+    expect(m.esFlujoDelTenant('NovuChat — Captación de clientes (onboarding)', 'novuchat')).toBe(true);
+    expect(m.esFlujoDelTenant('NovuChat — Captación mínima (novuchat)', 'novuchat')).toBe(false);
+    for (const t of ['novuchat-prueba', 'novuchat2', 'novuchat-ensayo']) expect(problemas(m.analizarArgumentos(['--proyecto', PROY, '--tenant', t, '--tel', TEL], ENV)), t).toContain('--tenant');
+    // NEGADO: un teléfono fuera de la lista cerrada no se reinicia tampoco en el chat de NovuChat.
+    expect(problemas(m.analizarArgumentos(['--proyecto', PROY, '--tenant', 'novuchat', '--tel', '59170000000'], ENV))).toMatch(/lista|TELEFONOS_PRUEBA/);
+  });
+  it('el flujo de n8n de un tenant sin nombre fijo es el que lleva «(<tenant>)»; con nombre fijo, solo ese nombre', () => {
+    expect(m.esFlujoDelTenant('NovuChat — Casa Bermejo (casa-bermejo)', 'casa-bermejo')).toBe(true);
+    expect(m.esFlujoDelTenant('NovuChat — Casa Bermejo (casa-bermejo)', 'walisuma')).toBe(false);
+    expect(m.esFlujoDelTenant('NovuChat — Walisuma (walisuma)', 'walisuma')).toBe(true);
+    expect(m.esFlujoDelTenant("NovuChat — Venta mínima (v0) — Q'Taco", 'qtaco')).toBe(true);
+    expect(m.esFlujoDelTenant('Otro flujo (qtaco)', 'qtaco')).toBe(false);
+    expect(m.esFlujoDelTenant('Flujo ajeno (casa-bermejo)', 'casa-bermejo')).toBe(false);
+    expect(m.esFlujoDelTenant(undefined, 'qtaco')).toBe(false);
+  });
+  it('NEGADO: sin ficha, dada de baja o sin flujo, no hay reseteo', () => {
+    expect(m.fichaConFlujo(undefined)).toBe(false);
+    expect(m.fichaConFlujo({ estado: 'dado_de_baja', flujos: ['venta'] })).toBe(false);
+    expect(m.fichaConFlujo({ flujos: [], modulos: [] })).toBe(false);
+    expect(m.fichaConFlujo({ flujos: ['venta'] })).toBe(true);
+    expect(m.fichaConFlujo({ modulos: ['productos'] })).toBe(true);
+  });
+  it('cada tenant tiene el nombre exacto de su flujo y ninguno se repite', () => {
+    const nombres = TENANTS.map((t) => m.FLUJO_DE_TENANT[t]);
+    expect(nombres.every((n: unknown) => typeof n === 'string' && (n as string).length > 10)).toBe(true);
+    expect(new Set(nombres).size).toBe(TENANTS.length);
+  });
+  it('en un tenant de Rubén, cualquier espacio y clave de SU teléfono se borra; el de otro teléfono nunca', () => {
+    expect(m.clasificar('sesionesDeTurno', `${PN}~agenda-minima~wa_${TEL}`, PN, TEL, 'rroca-ruben')).toBe('borrar');
+    expect(m.clasificar('cuposDeTurno', `${PN}~cobros~wa_${TEL}~2026-11`, PN, TEL, 'rroca-ruben')).toBe('borrar');
+    expect(m.clasificar('sesionesDeTurno', `${PN}~agenda-minima~wa_${OTRO}`, PN, TEL, 'rroca-ruben')).toBe('ajeno');
+    expect(m.clasificar('sesionesDeTurno', `${PN}~agenda-minima~wa_${VECINO}`, PN, TEL, 'rroca-ruben')).toBe('ajeno');
+    expect(m.clasificar('sesionesDeTurno', `otro~agenda-minima~wa_${TEL}`, PN, TEL, 'rroca-ruben')).toBe('resto');
+  });
+  it('NEGADO: Q\'Taco conserva su criterio estricto (otro espacio no se toca)', () => {
+    expect(m.clasificar('sesionesDeTurno', `${PN}~chat~wa_${TEL}`, PN, TEL, 'qtaco')).toBe('otro');
+    expect(m.clasificar('sesionesDeTurno', `${PN}~chat~wa_${TEL}`, PN, TEL)).toBe('otro');
+  });
+  it('NEGADO: los scripts parciales no resetean: avisan «use el único» y salen con 2', async () => {
+    const HOST = `127.0.0.1:${process.env['FIRESTORE_EMULATOR_PORT'] ?? '8231'}`;
+    const corre = (script: string, ...args: string[]) => {
+      const r = spawnSync(process.execPath, [join(aqui, '../../scripts/plataforma', script), ...args], { encoding: 'utf8', env: entornoDelEmulador(HOST), timeout: 60_000 });
+      return { code: r.status, err: `${r.stderr ?? ''}${r.stdout ?? ''}` };
+    };
+    for (const [s, a] of [['resetear-ficha-flujo.mjs', []], ['soltar-sena-pendiente.mjs', []], ['vaciar-memoria-flujo.mjs', ['--sufijos', '12345678']]] as const) {
+      const r = corre(s, ...a);
+      expect(r.code, s).toBe(2);
+      expect(r.err, s).toContain('UN solo reseteo');
+      expect(r.err, s).toContain('resetear-telefono-prueba.mjs');
+    }
+  });
+});
+
+describe('E10. el WhatsApp Trigger propio del chat de NovuChat (botón de Andres, 15/12/2026)', async () => {
+  const { nodosProhibidos, TRIGGER_PROPIO } = await import('../../functions/src/plataforma/reinicioTelefono/nucleo.ts');
+  const trigger = (cred: Record<string, unknown>) => ({ name: 'WhatsApp Trigger', type: 'n8n-nodes-base.whatsAppTrigger', parameters: { updates: ['messages'] }, credentials: cred });
+  const propia = { whatsAppTriggerApi: { id: 'x', name: TRIGGER_PROPIO.credencial } };
+  const codigo = { name: 'Armar turno', type: 'n8n-nodes-base.code', parameters: { jsCode: 'return [];' } };
+
+  it('el chat de captación (tenant novuchat) con SU credencial se puede reiniciar', () => {
+    expect(TRIGGER_PROPIO).toEqual({ tenant: 'novuchat', credencial: 'WhatsApp Trigger NovuChat' });
+    expect(nodosProhibidos([trigger(propia), codigo], 'novuchat')).toBe(false);
+  });
+  it('NIEGA: la misma credencial en otro tenant, o sin tenant', () => {
+    expect(nodosProhibidos([trigger(propia)], 'qtaco')).toBe(true);
+    expect(nodosProhibidos([trigger(propia)])).toBe(true);
+    expect(nodosProhibidos([trigger(propia)], 'novuchat-demo')).toBe(true);
+  });
+  it('NIEGA: el tenant novuchat con otra credencial (AAB1 u otra), sin credencial o con una de más', () => {
+    expect(nodosProhibidos([trigger({ whatsAppTriggerApi: { id: 'y', name: 'AAB1-WA-Prod' } })], 'novuchat')).toBe(true);
+    expect(nodosProhibidos([trigger({})], 'novuchat')).toBe(true);
+    expect(nodosProhibidos([trigger({ ...propia, httpHeaderAuth: { id: 'z', name: 'otra' } })], 'novuchat')).toBe(true);
+  });
+  it('NIEGA: un segundo trigger ajeno junto al propio', () => {
+    expect(nodosProhibidos([trigger(propia), trigger({ whatsAppTriggerApi: { id: 'y', name: 'WhatsApp OAuth account' } })], 'novuchat')).toBe(true);
+  });
+  it('NIEGA: /subscriptions o subscribed_apps siguen prohibidos aun con el trigger propio', () => {
+    expect(nodosProhibidos([trigger(propia), { ...codigo, parameters: { url: 'https://graph.facebook.com/v21.0/1/subscriptions' } }], 'novuchat')).toBe(true);
+    expect(nodosProhibidos([trigger(propia), { ...codigo, parameters: { url: 'https://graph.facebook.com/v21.0/1/subscribed_apps' } }], 'novuchat')).toBe(true);
+  });
+  it('el flujo versionado del chat cumple la excepción (un solo trigger, con su credencial)', () => {
+    const f = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../Flujos/clientes/novuchat/chat-novuchat.novuchat.json'), 'utf8'));
+    expect(nodosProhibidos(f.nodes, 'novuchat')).toBe(false);
+    expect(nodosProhibidos(f.nodes, 'otro')).toBe(true);
   });
 });

@@ -469,6 +469,8 @@ service cloud.firestore {
         // `onboarding` incluido desde que la captación es un flujo genérico
         // (15/09). El propietario lee además el de captación, como antes: es
         // quien configura el de NovuChat.
+        // `fotosDeReferencia` (módulo Pedidos, foto exacta) lo ESCRIBE solo el servidor (ninguna rama de abajo lo nombra); su
+        // lectura es la general (una consulta de colección no puede excluir un documento) y solo lleva ids y marcas, sin bytes.
         allow get, list: if esMiembro(tenantId)
                          || (documento == 'onboarding' && esPropietario()
                              && tieneOnboarding(tenantId));
@@ -565,8 +567,8 @@ service cloud.firestore {
                 .get(cuenta.get('plan', ''), 0);
         }
 
-        // LA FORMA MÍNIMA DE UNA CAMPAÑA: un mapa de cuatro a siete claves (las
-        // cuatro de siempre más `titulares`, `productoId` y `angulo`, opcionales)
+        // LA FORMA MÍNIMA DE UNA CAMPAÑA: un mapa de cuatro a ocho claves (las
+        // cuatro de siempre más `titulares`, `productoId`, `angulo` y `adIds`, opcionales)
         // con un texto de hasta 300 caracteres. Nada más, y a propósito: una petición tiene
         // un tope de 1.000 expresiones evaluadas, y validar campo por campo diez
         // campañas lo agotaba desde la quinta (claves) o la séptima (formato);
@@ -574,13 +576,15 @@ service cloud.firestore {
         // orden de las fechas, que no sean pasadas ni muy futuras, los
         // duplicados y el contenido los decide el SERVIDOR (`campanas.ts`) antes
         // de aplicar: una campaña mal escrita queda cargada y NUNCA viaja al
-        // flujo. EL ÁNGULO (<= 300) TAMPOCO SE MIRA ACÁ: medido en el emulador, con
+        // flujo. LOS AD ID (`adIds`, de 1 a 5 cadenas de 8 a 32 dígitos, sin repetir entre
+        // campañas) TAMPOCO SE MIRAN ACÁ, por el mismo tope de expresiones: la forma fina,
+        // el tope de 5 y los repetidos los decide `revisarSinModelo`. EL ÁNGULO (<= 300) TAMPOCO SE MIRA ACÁ: medido en el emulador, con
         // diez campañas de siete claves ese chequeo agota el tope; lo decide el
         // servidor (`revisarSinModelo`) y lo verifica el revisor de seguridad.
         // Lo que la regla sí tiene que hacer cumplir, que es el tope del
         // plan, lo hace con el tamaño de la lista.
         function unaCampanaValida(c) {
-          return c is map && c.size() >= 4 && c.size() <= 7 && c.get('texto', '').size() <= 300;
+          return c is map && c.size() >= 4 && c.size() <= 8 && c.get('texto', '').size() <= 300;
         }
 
         function campanaValida(lista, i) {
@@ -1217,8 +1221,13 @@ service cloud.firestore {
       // escribe el servidor (Admin SDK, `scripts/plataforma/crm-enlace.mjs`).
       // Es una URL de Google Sheets, nunca un secreto.
       // -----------------------------------------------------------------------
+      //
+      // Manuales de uso (10/11/2026): `manual-operador` lo lee cualquier persona del
+      // comercio (admin u operador); `manual-admin` SOLO el admin. Mismas garantías.
       match /enlaces/{documento} {
         allow get: if documento == 'minicrm' && esAdmin(tenantId);
+        allow get: if documento == 'manual-operador' && esPersonaDelNegocio(tenantId);
+        allow get: if documento == 'manual-admin' && esAdmin(tenantId);
         allow create, update, delete: if false;
       }
 
@@ -1567,9 +1576,16 @@ service cloud.firestore {
       // QUIÉN LO LEE: los mismos que pueden leer conversaciones. Un pedido dice
       // qué compró una persona identificable por su conversación; es
       // exactamente el mismo dato personal y no merece una puerta más ancha.
-      // Por eso también el teléfono va ENMASCARADO: el completo ya está en la
-      // conversación, y repetirlo acá sería duplicar un dato personal sin
-      // ninguna razón.
+      // Por eso también el teléfono de WhatsApp (el de la conversación) va
+      // ENMASCARADO: el completo ya está en la conversación, y repetirlo acá
+      // sería duplicar un dato personal sin ninguna razón.
+      //
+      // CONTACTO (`contacto {nombre, celular}`, pedidos de WhatsApp): es otro
+      // dato. El celular de contacto lo dio el cliente para la entrega o el
+      // recojo y se guarda COMPLETO dentro del pedido (decisión de Andres,
+      // 04/12/2026): el comercio lo necesita para avisar o llamar. Lo lee la
+      // misma puerta de arriba; las reglas no cambian. Entra en el alcance de
+      // la baja y supresión de datos del cliente.
       // -----------------------------------------------------------------------
       match /pedidos/{pedidoId} {
         allow get, list: if puedeLeerConversaciones(tenantId);
@@ -2024,6 +2040,25 @@ service cloud.firestore {
       }
 
       // -----------------------------------------------------------------------
+      // /cobrosAlias/{pedidoId} y /comprobantesAlias/{huella} — el cobro por ALIAS en pesos
+      // argentinos (Casa Bermejo, B4b). Los escribe SOLO el servidor (`pedirAliasArs` y
+      // `cotejarAliasArs`, con el SDK Admin y en transacción); nadie los crea, corrige ni
+      // borra desde el navegador (el TTL `vence` los retira). `cobrosAlias` es un cobro por
+      // pedido (`wa_<ref>`): monto en centavos, el alias del comercio, vigencia y el estado
+      // (`abierto`, `coincide`, `en_revision`, `vencido`); no lleva teléfono ni nada leído de
+      // la imagen. `comprobantesAlias` guarda solo el HASH de cada comprobante aceptado, para
+      // que no cobre dos veces ni a dos pedidos. Los lee quien puede leer conversaciones.
+      // -----------------------------------------------------------------------
+      match /cobrosAlias/{pedidoId} {
+        allow get, list: if puedeLeerConversaciones(tenantId);
+        allow create, update, delete: if false;
+      }
+      match /comprobantesAlias/{huella} {
+        allow get, list: if puedeLeerConversaciones(tenantId);
+        allow create, update, delete: if false;
+      }
+
+      // -----------------------------------------------------------------------
       // /mediosRecibidos/{objeto} — los medios ENTRANTES (imagen, audio, video y documentos) que
       // `guardarMedio` guardó 90 días (Core; Andres, 20 a 23/10/2026). Los escribe
       // SOLO el servidor, en la misma transacción que marca el mensaje. Lo lee
@@ -2044,6 +2079,39 @@ service cloud.firestore {
       // lo escribe SOLO `guardarMedio`, con el SDK Admin; si el comercio pudiera
       // borrarlo, el cupo no sería un cupo. Caduca por TTL a los 2 días.
       match /cuposDeMedios/{dia} {
+        allow read, write: if false;
+      }
+
+      // /cuposDeComparacion/{dia} — el contador diario de `compararFotoDeReferencia` (módulo Pedidos; 300 por comercio y
+      // 20 por teléfono, este último como seudónimo). Lo lee y lo escribe SOLO el servidor; caduca por TTL a los 2 días.
+      match /cuposDeComparacion/{dia} {
+        allow read, write: if false;
+      }
+
+      // /bajas/{wa_tel} — quien tocó «No, gracias» en la campaña saliente (Core, PR-A, 26/11/2026): { canal, origen, campanaId, desde }.
+      // La escribe SOLO la ingesta (SDK Admin), en la misma transacción que el mensaje, y la lee solo el servidor al armar la lista
+      // de una campaña. Ni el administrador, ni el operador, ni el token de ingesta, ni otro comercio la leen ni la escriben.
+      match /bajas/{id} {
+        allow read, write: if false;
+      }
+
+      // /campanasSalientes/{campanaId} (+ /destinatarios/{wa_tel}) — la cola propia de la campaña saliente del chat (Core, PR-C,
+      // 27/11/2026): la campaña (estado, tanda, conteos) y un destinatario por contacto. La escribe SOLO el servidor (Admin SDK:
+      // los scripts de NovuChat, `reclamarSalidaPersona` y `confirmarSalidaPersona`). Ni el administrador, ni el operador, ni el
+      // token de ingesta, ni otro comercio la leen ni la escriben.
+      match /campanasSalientes/{campanaId} {
+        allow read, write: if false;
+        match /destinatarios/{destinatarioId} {
+          allow read, write: if false;
+        }
+      }
+
+      // /mediosEnviados/{objeto} — el metadato de los ADJUNTOS que una persona envió desde la consola (Core, «Envío de
+      // medios por consola», B2; Andres 10/11/2026: 30 días). Lo escribe SOLO `enviarAdjuntoComoPersona` (SDK Admin), en la
+      // misma transacción que el mensaje; lo leen SOLO `verMedio` y `leerAdjuntoPersona`, también con el SDK Admin. Nadie del
+      // navegador lo lee ni lo escribe: lleva la conversación (`wa_<teléfono>`), la ruta de Storage y el sha256. El bit
+      // que el hilo muestra del adjunto está en el mensaje (`medio`). Caduca por TTL sobre `vence` (30 días).
+      match /mediosEnviados/{objeto} {
         allow read, write: if false;
       }
 
@@ -2070,8 +2138,9 @@ service cloud.firestore {
                       && tenantOperativo(tenantId)
                       && conversacionValida()
                       && !request.resource.data.keys().hasAny(['turno', 'envioPersona',
-                                                               'ultimoSalientePersonaEn', 'phoneNumberId',
-                                                               'rescate', 'riesgoEn', 'bloqueada', 'bloqueadaPor', 'bloqueadaEn']);
+                                                               'ultimoSalientePersonaEn', 'ultimoEntrantePausadoEn', 'phoneNumberId', 'ultimaRetomadaEn', 'ultimaRetomadaMensajeId',
+                                                               'rescate', 'riesgoEn', 'bloqueada', 'bloqueadaPor', 'bloqueadaEn',
+                                                               'ultimoPedido', 'campanaRespuesta', 'campanaEnviada']);
         allow delete: if false;
 
         // Dos ramas de actualización disjuntas:
@@ -2087,8 +2156,9 @@ service cloud.firestore {
         allow update: if (esIngesta(tenantId) && tenantOperativo(tenantId)
                           && conversacionValida()
                           && !request.resource.data.diff(resource.data).affectedKeys()
-                                .hasAny(['turno', 'envioPersona', 'ultimoSalientePersonaEn', 'phoneNumberId',
-                                         'rescate', 'riesgoEn', 'bloqueada', 'bloqueadaPor', 'bloqueadaEn']))
+                                .hasAny(['turno', 'envioPersona', 'ultimoSalientePersonaEn', 'ultimoEntrantePausadoEn', 'phoneNumberId', 'ultimaRetomadaEn', 'ultimaRetomadaMensajeId',
+                                         'rescate', 'riesgoEn', 'bloqueada', 'bloqueadaPor', 'bloqueadaEn',
+                                         'ultimoPedido', 'campanaRespuesta', 'campanaEnviada']))
                       || (esPersonaDelNegocio(tenantId)
                           && tenantOperativo(tenantId)
                           // `noContactar` es la lista de no molestar (bloque 4): una
@@ -2174,6 +2244,15 @@ service cloud.firestore {
                  // que ya los tiene) y las ramas `create`/`update` de arriba le PROHÍBEN crearlos
                  // o cambiarlos (`affectedKeys`).
                  , 'turno', 'envioPersona', 'ultimoSalientePersonaEn'
+                 // Plan «Retomar» (23/11/2026): `ultimaRetomadaEn` y `turno.retomadoEn` los escribe SOLO
+                 // `retomarConversacion` (SDK Admin). Se toleran acá (la conversación retomada debe poder
+                 // actualizarla la ingesta) y las ramas create/update le PROHÍBEN crearlos o cambiarlos.
+                 , 'ultimaRetomadaEn', 'ultimaRetomadaMensajeId'
+                 // «Este entrante fue callado» (14/12/2026): `ultimoEntrantePausadoEn` lo escribe SOLO la ingesta (SDK Admin,
+                 // que no pasa por estas reglas) junto a `ultimoEntranteEn`; `enviarComoPersona` salta su bloqueo de 45 s si
+                 // coinciden. Se tolera aquí (para actualizar una conversación que ya lo tiene) y las ramas create/update le
+                 // PROHÍBEN al token de ingesta crearlo, cambiarlo o borrarlo; la persona no lo tiene en su `soloCampos`.
+                 , 'ultimoEntrantePausadoEn'
                  // H2-3b (17/10/2026): `phoneNumberId` es la línea del último entrante del
                  // cliente. Se tolera aquí (para poder actualizar una conversación que ya lo tiene) pero las
                  // ramas create/update le PROHÍBEN al token de ingesta crearlo o cambiarlo por SDK cliente. Lo suma SOLO la ingesta (SDK Admin) en un entrante, desde la ruta autenticada, nunca
@@ -2199,7 +2278,24 @@ service cloud.firestore {
                  // los tiene; las ramas create/update de arriba le PROHÍBEN al token de ingesta crearlos o
                  // cambiarlos, y la persona del negocio no los tiene en su `soloCampos`: un navegador no
                  // bloquea ni desbloquea por aquí (el servidor además exige administrador).
-                 , 'bloqueada', 'bloqueadaPor', 'bloqueadaEn'])
+                 , 'bloqueada', 'bloqueadaPor', 'bloqueadaEn'
+                 // LA FACTURA DEL ÚLTIMO PEDIDO (PR-F, Walisuma, 19/11/2026): `ultimoPedido` = { codigo,
+                 // cierreId, factura: pedida|dada|sin, desdeMs, venceMs, facturaEnMs }, SIN razón social ni
+                 // NIT. Lo escriben SOLO `cotejarComprobanteVenta` (al cerrar con código) y la ingesta (evento
+                 // `factura_dada`/`factura_sin`), con el SDK Admin. Se tolera aquí (como `turno`) para que una
+                 // conversación que ya lo tiene no falle la validación; las ramas create/update de arriba le
+                 // PROHÍBEN al token de ingesta crearlo o cambiarlo, y la persona del negocio no lo tiene en su
+                 // `soloCampos`: nadie lo falsifica desde un SDK cliente.
+                 , 'ultimoPedido'
+                 // LA RESPUESTA A LA CAMPAÑA SALIENTE (PR-A, 26/11/2026): `campanaRespuesta` = { campanaId, respuesta: si|no, en }
+                 // la escribe SOLO la ingesta (SDK Admin, evento `campana_respuesta`) en la misma transacción que crea la baja. Se tolera
+                 // aquí para que una conversación que ya lo tiene no falle la validación; las ramas create/update de arriba le PROHÍBEN
+                 // al token de ingesta crearlo o cambiarlo, y la persona del negocio no lo tiene en su `soloCampos`.
+                 , 'campanaRespuesta'
+                 // LA CAMPAÑA ENVIADA (PR-B, 27/11/2026): `campanaEnviada` = { idMeta, campanaId, en } la escribe SOLO `confirmarSalida`
+                 // (SDK Admin) al aceptar la plantilla de campaña; con ella la ingesta decide si un «No» o «Sí» responde a la última
+                 // campaña. Mismo trato que `campanaRespuesta`: se tolera aquí y se prohíbe al token de ingesta arriba.
+                 , 'campanaEnviada'])
             && (!d.keys().hasAny(['solicitud'])
                 || (d.solicitud is map
                     // `horarios` es la etapa del bloque 4: el asistente ofreció
@@ -2233,7 +2329,13 @@ service cloud.firestore {
             && (!d.keys().hasAny(['envioPersona'])
                 || (d.envioPersona is map && d.envioPersona.get('n', -1) is int))
             && (!d.keys().hasAny(['ultimoSalientePersonaEn'])
-                || d.ultimoSalientePersonaEn is timestamp);
+                || d.ultimoSalientePersonaEn is timestamp)
+            && (!d.keys().hasAny(['ultimaRetomadaEn'])
+                || d.ultimaRetomadaEn is timestamp)
+            && (!d.keys().hasAny(['ultimoEntrantePausadoEn'])
+                || d.ultimoEntrantePausadoEn is timestamp)
+            && (!d.keys().hasAny(['ultimaRetomadaMensajeId'])
+                || (d.ultimaRetomadaMensajeId is string && d.ultimaRetomadaMensajeId.size() <= 128));
         }
 
         // Tipo y tope de los derivados de H1: ni siquiera el principal de ingesta
@@ -2269,7 +2371,8 @@ service cloud.firestore {
             || (d.turno is map
                 && d.turno.keys().hasOnly(['responde', 'tomadoPor', 'tomadoEn',
                                            'actividadPersonaEn', 'devueltoEn',
-                                           'motivoDevolucion'])
+                                           'motivoDevolucion', 'retomadoEn'])
+                && (!d.turno.keys().hasAny(['retomadoEn']) || d.turno.retomadoEn is timestamp)
                 && d.turno.get('responde', '') in ['persona', 'asistente']
                 && cadena(d.turno.get('tomadoPor', null), 128)
                 && d.turno.get('motivoDevolucion', 'manual') in ['manual', 'inactividad', 'ventana']);
@@ -2342,12 +2445,12 @@ service cloud.firestore {
         allow create: if esIngesta(tenantId)
                       && tenantOperativo(tenantId)
                       && metricaValida()
-                      && !request.resource.data.keys().hasAny(['mensajesPersona']);
+                      && !request.resource.data.keys().hasAny(['mensajesPersona', 'plantillasPersona']);
         allow update: if esIngesta(tenantId)
                       && tenantOperativo(tenantId)
                       && metricaValida()
                       && !request.resource.data.diff(resource.data).affectedKeys()
-                            .hasAny(['mensajesPersona']);
+                            .hasAny(['mensajesPersona', 'plantillasPersona']);
         allow delete: if false;
 
         // Lista blanca también acá: si el principal de ingesta quedara
@@ -2406,9 +2509,12 @@ service cloud.firestore {
             // la consola (cuentan en los 1.000 gratis del mes, no en el bloque de
             // 25 ni en los umbrales). Enteros no negativos; los suma el servidor
             // (SDK Admin) o el principal de ingesta, nunca una persona.
-            'mensajesPersona'
+            'mensajesPersona',
+            // Plan «Retomar» (23/11/2026): `plantillasPersona`, igual que `mensajesPersona`: lo suma solo el servidor.
+            'plantillasPersona'
           ]) && entrantesPorTipoValido()
-            && contadorEntero('mensajesPersona');
+            && contadorEntero('mensajesPersona')
+            && contadorEntero('plantillasPersona');
         }
 
         function contadorEntero(campo) {
@@ -2816,6 +2922,22 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // /plataforma/reinicioTelefono/verificaciones/{id} — LAS VERIFICACIONES DE UN REINICIO DE TELÉFONO (consola de
+    // Plataforma, 10/12/2026): un token de un solo uso con la huella de lo leído y el hash del teléfono. Negado entero
+    // para el navegador: solo `reiniciarTelefono` (SDK Admin) crea y consume. Es una subcolección: la regla de
+    // `/plataforma/{documento}` no la cubre.
+    match /plataforma/reinicioTelefono/verificaciones/{id} {
+      allow read, write: if false;
+    }
+
+    // /plataforma/reinicioTelefono/historial/{id} — cada reinicio confirmado: quién, cuándo, de qué comercio, últimos 4
+    // dígitos, veredicto y entradas de n8n. Sin el teléfono completo ni contenido. Lo escribe solo `reiniciarTelefono`
+    // (SDK Admin); lo lee el propietario.
+    match /plataforma/reinicioTelefono/historial/{id} {
+      allow get, list: if esPropietario();
+      allow create, update, delete: if false;
+    }
+
     // =========================================================================
     // /cobrosPendientes/{pagoId} y /cobrosResueltos/{pagoId} — ÍNDICES DEL
     // COBRADOR (DISENO.md §4undecies.1). Resuelven «referencia externa →
@@ -2888,6 +3010,9 @@ service cloud.firestore {
     // Documento: { tenantId, flujo, wabaId, estado, titularidad, asignadoEn,
     // asignadoPor } y, escritas por otras piezas, propiedades de la LÍNEA:
     // aliasSecreto, numeroPublico, webhookCarrito.
+    // `numeroPublico` lo escribe, además del script de fijado a mano, la Function `configuracionFlujo`
+    // (SDK Admin), UNA sola vez por línea, la primera vez que llega un mensaje verificado; nunca pisa uno
+    // fijado ni uno quitado a mano (`numeroPublicoAuto: false`).
     // =========================================================================
     // NOTA H2-3: la credencial de ingesta de un número (HMAC o token, `firma.ts`) ahora TAMBIÉN
     // autoriza `reclamarSalidaPersona` y `confirmarSalidaPersona`, y con ella el flujo lee el texto y

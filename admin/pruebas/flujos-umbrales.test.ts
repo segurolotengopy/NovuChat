@@ -30,6 +30,7 @@ import {
   MENSAJE_USO_EXTENDIDO, avisoDeTransicion, estadoDeAtencion, umbralesDeAtencion,
 } from '../functions/src/core/conteo/atencion.ts';
 import { contadoresDelMensaje } from '../functions/src/ingesta.ts';
+import { NODOS_DEL_INDICADOR } from '../../Flujos/src/core/indicador/indicador-escritura.mjs';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 
@@ -55,7 +56,8 @@ function nodo(f: Flujo, nombre: string): Nodo {
 }
 
 const destinos = (f: Flujo, desde: string, salida = 0) =>
-  (f.connections[desde]?.main?.[salida] ?? []).map((x) => x.node);
+  // El indicador de escritura (21/11/2026) es una rama LATERAL sin salida: no es un eslabón de la cadena hacia el agente ni cambia a quién llega el turno.
+  (f.connections[desde]?.main?.[salida] ?? []).map((x) => x.node).filter((n) => !NODOS_DEL_INDICADOR.includes(n));
 
 /** Quién entra a un nodo, por cualquier salida. */
 const origenes = (f: Flujo, hacia: string) => Object.entries(f.connections)
@@ -153,7 +155,7 @@ const activo = (atencion: unknown) => ({
  */
 const FLUJOS = [
   {
-    archivo: 'demo-a-agendamiento.json', agente: 'AI Agent (Sofía)',
+    archivo: 'clientes/demo-a/demo-a-agendamiento.json', agente: 'AI Agent (Sofía)',
     compuertaAviso: '¿Transferir a humano?', campoAviso: 'transferir', envioAviso: 'Avisar a recepción',
     campoTexto: 'motivoTransferencia', salidaAlCliente: 'Mensaje a enviar',
     primeroTrasElEnvio: 'Reportar mensaje (saliente)',
@@ -161,7 +163,7 @@ const FLUJOS = [
     entradasAlAgente: ['¿Trae un medio?', 'Preparar transcripción', 'Preparar imagen'],
   },
   {
-    archivo: 'demo-b-venta-cobro.json', agente: 'AI Agent NovuChat',
+    archivo: 'clientes/demo-b/demo-b-venta-cobro.json', agente: 'AI Agent NovuChat',
     compuertaAviso: '¿Avisar uso extendido?', campoAviso: 'avisar', envioAviso: 'Avisar al dueño',
     campoTexto: 'textoAviso', salidaAlCliente: null, primeroTrasElEnvio: 'Texto enviado',
     // Desde el 23/09/2026 la venta también desvía el comprobante ANTES del
@@ -169,20 +171,12 @@ const FLUJOS = [
     // y el modelo hay un eslabón, igual que en los tres de reservas. Desde el
     // 28/09/2026, también la rama de medios entrantes (capacidad general): el
     // agente recibe el mensaje o el medio ya convertido en TEXTO.
-    antesDelAgente: ['¿Es un comprobante?', '¿Trae un medio?'],
+    // Desde el 28/11/2026 (Estándar de venta) hay DOS eslabones más antes del modelo: «Catálogo por código» y «¿Responde el código?», que
+    // responde por código el listado, la categoría, el saludo y el toque de una lista, y solo con su salida falsa llega al agente.
+    antesDelAgente: ['¿Es un comprobante?', '¿Trae un medio?', 'Catálogo por código', '¿Responde el código?'],
     // «Medio no aceptado»: el aviso de un medio demasiado grande, que nunca se
     // bajó (revisión de seguridad del PR #256, M2). También es texto.
-    entradasAlAgente: ['¿Trae un medio?', 'Preparar transcripción', 'Preparar imagen', 'Medio no aceptado'],
-  },
-  // El flujo de reservas de Clínica Platinum es el Demo A con los datos del
-  // cliente: obedece los umbrales por los mismos nodos.
-  {
-    archivo: 'platinum-agendamiento.json', agente: 'AI Agent (Sofía)',
-    compuertaAviso: '¿Transferir a humano?', campoAviso: 'transferir', envioAviso: 'Avisar a recepción',
-    campoTexto: 'motivoTransferencia', salidaAlCliente: 'Mensaje a enviar',
-    primeroTrasElEnvio: 'Reportar mensaje (saliente)',
-    antesDelAgente: ['¿Es un comprobante?', '¿Trae un medio?'],
-    entradasAlAgente: ['¿Trae un medio?', 'Preparar transcripción', 'Preparar imagen'],
+    entradasAlAgente: ['¿Responde el código?', 'Preparar transcripción', 'Preparar imagen', 'Medio no aceptado'],
   },
   // Reservas del consultorio del Dr. Bellido: también es el Demo A con los datos
   // del cliente, y obedece los umbrales por los mismos nodos. Desde el 18/09
@@ -275,8 +269,18 @@ describe.each(FLUJOS)('$archivo', (entrada) => {
       const antes = ('antesDelAgente' in entrada ? entrada.antesDelAgente : null) as readonly string[] | null;
       if (antes) {
         const cadena = [...antes, agente];
-        expect(destinos(f, '¿Atención normal?', 0)).toEqual([cadena[0]]);
-        expect(origenes(f, cadena[0]!)).toEqual(['¿Atención normal?']);
+        if (destinos(f, '¿Atención normal?', 0)[0] === '¿Esperar ráfaga?') {
+          // Con la pieza de ráfagas EN LÍNEA (25/11/2026): «¿Atención normal?» -> «¿Esperar ráfaga?» -> («Agrupar ráfaga») -> primer eslabón.
+          // La cadena sigue arrancando en la rama verdadera; solo se intercala la pieza, y no hay otra entrada al primer eslabón.
+          expect(destinos(f, '¿Atención normal?', 0)).toEqual(['¿Esperar ráfaga?']);
+          expect(destinos(f, '¿Esperar ráfaga?', 1)).toEqual([cadena[0]]);
+          expect(destinos(f, 'Agrupar ráfaga', 0)).toEqual([cadena[0]]);
+          expect(origenes(f, cadena[0]!).sort()).toEqual(['Agrupar ráfaga', '¿Esperar ráfaga?']);
+          expect(origenes(f, '¿Esperar ráfaga?')).toEqual(['¿Atención normal?']);
+        } else {
+          expect(destinos(f, '¿Atención normal?', 0)).toEqual([cadena[0]]);
+          expect(origenes(f, cadena[0]!)).toEqual(['¿Atención normal?']);
+        }
         for (let i = 0; i < cadena.length - 1; i++) {
           expect(alcanzables(f, cadena[i]!).has(cadena[i + 1]!), `${cadena[i]} → ${cadena[i + 1]}`).toBe(true);
         }
@@ -377,7 +381,7 @@ describe.each(FLUJOS)('$archivo', (entrada) => {
       // Demo B (F3a, 02/10/2026): el embudo único es «Mensaje a enviar», que desde
       // ahora decide si el mensaje lleva botón; el envío sigue más abajo.
       expect(destinos(f, '¿Responder uso extendido?', 0)).toEqual([
-        salidaAlCliente ?? (archivo === 'demo-b-venta-cobro.json' ? 'Mensaje a enviar' : 'Responder al cliente')]);
+        salidaAlCliente ?? (archivo === 'clientes/demo-b/demo-b-venta-cobro.json' ? 'Mensaje a enviar' : 'Responder al cliente')]);
       if (salidaAlCliente) expect(destinos(f, salidaAlCliente)).toEqual(['Responder al cliente']);
       // Del envío cuelgan, PRIMERO, el reporte del texto —o el nodo que lo
       // alimenta— y, DEBAJO, lo que cada flujo agregue: la compuerta del pin
@@ -418,7 +422,7 @@ describe.each(FLUJOS)('$archivo', (entrada) => {
       const s = cadena({ estado: 'operador', avisarRecepcion: 'operador', respuestasEnVentana: 50 });
       expect(s).toMatchObject({ from: '59170000001', nombrePerfil: 'Ana', responder: true, [campoAviso]: true });
       expect(s['respuesta']).toBe(MENSAJE_USO_EXTENDIDO);
-      if (archivo === 'demo-b-venta-cobro.json') {
+      if (archivo === 'clientes/demo-b/demo-b-venta-cobro.json') {
         // `Responder al cliente` y `Avisar al dueño` de B leen estos dos del item.
         expect(s['phoneNumberId']).toBe('1000000001');
         expect(String(s['numeroDueno'] ?? '')).not.toBe('');
@@ -496,7 +500,7 @@ describe.each(FLUJOS)('$archivo', (entrada) => {
 });
 
 describe('demo-b-venta-cobro.json: «Avisar al dueño» sirve a los dos avisos', () => {
-  const f = flujo('demo-b-venta-cobro.json');
+  const f = flujo('clientes/demo-b/demo-b-venta-cobro.json');
   const texto = nodo(f, 'Avisar al dueño').parameters['textBody'];
 
   it('con `textoAviso` manda el aviso de uso extendido', () => {

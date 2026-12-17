@@ -27,9 +27,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { entornoDelEmulador } from './core/entorno-del-hijo.ts';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
-const HERRAMIENTA = join(aqui, '../../Flujos/experimental/agenda-minima/herramientas/flujo-de-prueba.mjs');
-const VENTA = join(aqui, '../../Flujos/experimental/venta-minima/venta-minima.ensayo-demo-a.json');
-const DEMO_A = join(aqui, '../../Flujos/demo-a-agendamiento.json');
+const HERRAMIENTA = join(aqui, '../../Flujos/clientes/agenda-minima/herramientas/flujo-de-prueba.mjs');
+const VENTA = join(aqui, '../../Flujos/clientes/venta-minima/venta-minima.ensayo-demo-a.json');
+// El flujo VIVO del Demo A tiene el WhatsApp Trigger (la herramienta lo reutiliza tal cual). El JSON versionado desde el 03/12/2026 entra por el receptor (sin Trigger) y
+// todavía no está publicado: el vivo de referencia es la copia congelada de `main` previa a la entrada por el receptor (con su Trigger).
+const DEMO_A = join(aqui, 'fixtures/demo-a-agendamiento.main-congelado-2026-12-03.json');
 const ejecutar = promisify(execFile);
 const PHONE_ID = '100000000000042'; // el del Demo A, sintético
 const RESTAURANTE = '59100000021'; // el teléfono del restaurante en el ensayo, sintético
@@ -423,12 +425,12 @@ describe('endurecimientos de la revisión de seguridad (todos niegan sin escribi
 // El ensayo en el Demo A no escribe en ninguna planilla: los 8 nodos del miniCRM SALEN del candidato (71 → 63), con sus conexiones; ninguna credencial de Bellido llega al Demo A.
 // Motivo (07/11/2026): n8n 2.36.5 no publica nodos con credencial requerida vacía («Missing required credential: googleApi»).
 describe('Agenda mínima v0 (71 nodos, con miniCRM) sobre el Demo A: el ensayo quita la rama del miniCRM', () => {
-  const V0 = join(aqui, '../../Flujos/experimental/agenda-minima/agenda-minima.v0.json');
+  const V0 = join(aqui, '../../Flujos/clientes/agenda-minima/agenda-minima.v0.json');
   // Se repite a propósito (construir.mjs corre al importarse); la prueba compara con el candidato real.
   const NODOS_CRM = ['Prospecto para la planilla', 'Buscar teléfono en planilla', 'Leer IDs de la planilla', 'Leer encabezados de la planilla', 'Decidir fila de la planilla', '¿Acción de la planilla?', 'Agregar fila', 'Actualizar fila'];
-  it('el candidato (para Bellido) tiene 71 nodos, los 8 del miniCRM y su credencial', () => {
+  it('el candidato (para Bellido) tiene 77 nodos (71 + los 2 del indicador de escritura, 21/11/2026, + los 4 de la ráfaga, 25/11/2026), los 8 del miniCRM y su credencial', () => {
     const w = leerJson(V0);
-    expect(w.nodes).toHaveLength(71);
+    expect(w.nodes).toHaveLength(77);
     for (const n of NODOS_CRM) expect((w.nodes as J[]).some((x) => x.name === n), n).toBe(true);
     expect(JSON.stringify(w)).toContain('Google Sheets miniCRM (crm-bellido)');
   });
@@ -439,15 +441,15 @@ describe('Agenda mínima v0 (71 nodos, con miniCRM) sobre el Demo A: el ensayo q
     expect(mundo.puts).toHaveLength(0);
     expect(r.salida).toContain('Nodos quitados del candidato: 8');
     expect(r.salida).toMatch(/no escribe en ninguna planilla/);
-    expect(r.salida).toMatch(/63 nodos/);
+    expect(r.salida).toMatch(/69 nodos/);
     expect(r.salida).toMatch(/En seco: no se escribió nada en n8n/);
   });
-  it('con --aplicar simulado: 63 nodos, sin los 8 del miniCRM, sin credencial de Bellido, ninguna credencial vacía y conexiones sin nodos ausentes', async () => {
+  it('con --aplicar simulado: 69 nodos, sin los 8 del miniCRM, sin credencial de Bellido, ninguna credencial vacía y conexiones sin nodos ausentes', async () => {
     nuevo();
     const r = await correr(['--sobre-demo-a', '--respaldo', respaldoNuevo(), '--flujo', V0, '--aplicar', '--autorizo-gemini-produccion']);
     expect(r.codigo, r.salida).toBe(0);
     const p = mundo.puts[0]!;
-    expect(p.nodes).toHaveLength(63);
+    expect(p.nodes).toHaveLength(69);
     const nombresDeNodos = new Set((p.nodes as J[]).map((n) => String(n.name)));
     for (const n of NODOS_CRM) expect(nombresDeNodos.has(n), n).toBe(false);
     const creds = (p.nodes as J[]).flatMap((n) => Object.values(n.credentials ?? {}) as J[]);

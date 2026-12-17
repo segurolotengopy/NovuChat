@@ -17,12 +17,13 @@
  *
  * Son puras: sin navegador, sin emulador y sin red (las callables se simulan con una `CapaTurno` de mentira).
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import {
   AVISO_TOMAR, CLAVE_MAX, CLAVE_MIN, ESPERA_CAMBIO_MS, INACTIVIDAD_DEVOLUCION_MIN, MARGEN_ENVIO_MS, MAX_TEXTO_PERSONA,
   TEXTO_INCIERTO, VENTANA_META_MS, accionesDeTurno, puedeIntervenirDeFicha, AVISO_SIN_SALIDA, cambioVisible, claveDelEnvio, codigoDeError, ejecutarEnvio, esClaveValida,
-  estadoDeMensaje, estadoDelTexto, etiquetaUid, interpretarEnvio, motivoVentana, nuevaClave, resultadoDesconocido,
-  rotuloDeAutor, situacionDeTurno, textoContador, textoCuentaRegresiva, textoErrorTurno, textoEstadoMensaje, textoEstadoTurno,
+  estadoDeMensaje, estadoDelTexto, etiquetaPersona, nombreDeMiembro, interpretarEnvio, motivoVentana, nuevaClave, resultadoDesconocido,
+  rotuloDeAutor, situacionDeTurno, textoContador, textoCuentaRegresiva, textoErrorTurno, textoEsperaDeEnvio, esperaDeEnvio, ejecutarEnvio, textoEstadoMensaje, textoEstadoTurno,
   turnoDeConversacion, ventanaDeEnvio, detallesDeError, textoRechazoMeta, ventanaAbiertaParaTomar, INACTIVIDAD_DEVOLUCION_MIN,
   type Borrador, type CapaTurno,
 } from '../../web/src/central/lib/turno';
@@ -96,12 +97,45 @@ describe('1. el turno se lee con tolerancia', () => {
     const ajeno = turnoDeDocumento({ responde: 'persona', tomadoPor: OTRA });
     expect(textoEstadoTurno(null, YO)).toBe('Responde el asistente');
     expect(textoEstadoTurno(mio, YO)).toBe('Responde una persona (usted)');
-    expect(textoEstadoTurno(ajeno, YO)).toBe(`Responde una persona (${OTRA.slice(0, 6)}…)`);
-    expect(textoEstadoTurno(ajeno, YO)).not.toContain(OTRA);
-    expect(textoEstadoTurno(ajeno, null)).not.toContain(OTRA);
-    expect(etiquetaUid('abc', null)).toBe('abc…');
-    expect(etiquetaUid('abcdefgh', null)).toBe('abcd…');
-    expect(etiquetaUid('   ', null)).toBe('una persona');
+    const nombres = new Map([[OTRA, 'Rosa Quispe']]);
+    expect(textoEstadoTurno(ajeno, YO, nombres)).toBe('Responde una persona (Rosa Quispe)');
+    expect(textoEstadoTurno(ajeno, YO, new Map())).toBe('Responde una persona (otra persona del negocio)');
+    expect(textoEstadoTurno(ajeno, YO)).toBe('Responde una persona (otra persona del negocio)');   // sin mapa no revienta
+    for (const texto of [textoEstadoTurno(ajeno, YO), textoEstadoTurno(ajeno, null), textoEstadoTurno(ajeno, YO, new Map())]) {
+      expect(texto).not.toContain(OTRA);
+      expect(texto).not.toContain(OTRA.slice(0, 4));
+    }
+  });
+
+  it('`verTomarDeOtra`: solo en una conversación ajena, con gestión, intervención y ventana abierta', () => {
+    const e = { situacion: 'ajeno', puedeGestionar: true, esAdmin: false, comercioActivo: true, puedeIntervenir: true, ventanaAbierta: true } as const;
+    expect(accionesDeTurno(e).verTomarDeOtra).toBe(true);
+    expect(accionesDeTurno({ ...e, esAdmin: true }).verTomarDeOtra).toBe(true);
+    expect(accionesDeTurno({ ...e, puedeGestionar: false }).verTomarDeOtra).toBe(false);
+    expect(accionesDeTurno({ ...e, ventanaAbierta: false }).verTomarDeOtra).toBe(false);
+    expect(accionesDeTurno({ ...e, puedeIntervenir: false }).verTomarDeOtra).toBe(false);
+    expect(accionesDeTurno({ ...e, situacion: 'mio' }).verTomarDeOtra).toBe(false);
+    expect(accionesDeTurno({ ...e, situacion: 'asistente' }).verTomarDeOtra).toBe(false);
+  });
+
+  it('`nombreDeMiembro` y `etiquetaPersona`: nombre, solo correo, correo raro, sin documento; nunca el uid', () => {
+    expect(nombreDeMiembro({ nombre: '  Rosa Quispe  ', correo: 'rosa@ejemplo.com' })).toBe('Rosa Quispe');
+    expect(nombreDeMiembro({ nombre: 'x'.repeat(100) })).toHaveLength(60);
+    expect(nombreDeMiembro({ correo: 'rosa.q@ejemplo.com' })).toBe('rosa.q');
+    expect(nombreDeMiembro({ nombre: '   ', correo: 'luis@ejemplo.com' })).toBe('luis');
+    expect(nombreDeMiembro({ correo: `${'a'.repeat(80)}@ejemplo.com` })).toHaveLength(40);
+    expect(nombreDeMiembro({ correo: 'sin-arroba' })).toBeNull();
+    expect(nombreDeMiembro({ correo: '@ejemplo.com' })).toBeNull();
+    expect(nombreDeMiembro({ nombre: 42, correo: 7 })).toBeNull();
+    expect(nombreDeMiembro({})).toBeNull();
+    expect(nombreDeMiembro(null)).toBeNull();
+    expect(nombreDeMiembro(undefined)).toBeNull();
+    const nombres = new Map([[OTRA, 'Rosa Quispe']]);
+    expect(etiquetaPersona(YO, YO, nombres)).toBe('usted');
+    expect(etiquetaPersona(OTRA, YO, nombres)).toBe('Rosa Quispe');
+    expect(etiquetaPersona('uid-desconocido-123', YO, nombres)).toBe('otra persona del negocio');
+    expect(etiquetaPersona('uid-desconocido-123', YO, nombres)).not.toContain('uid-');
+    expect(etiquetaPersona(OTRA, null, new Map())).toBe('otra persona del negocio');
   });
 
   it('sin sesión (miUid vacío), una persona nunca es «mía»', () => {
@@ -128,12 +162,12 @@ describe('2. quién ve qué', () => {
   it('admin y oper del negocio ven «Tomar» cuando responde el asistente', () => {
     for (const rol of ['admin', 'oper']) {
       const a = ver('asistente', rol);
-      expect(a).toEqual({ sinIntervencion: false, verTomar: true, sinTomarPorVentana: false, verDevolver: false, verEscribir: false, habilitados: true });
+      expect(a).toEqual({ sinIntervencion: false, verTomar: true, verTomarDeOtra: false, sinTomarPorVentana: false, verRetomar: false, esperandoRetomada: false, verDevolver: false, verEscribir: false, habilitados: true });
     }
   });
 
   it('NEGATIVA: el propietario de NovuChat, el soporte (sin rol), la ingesta y quien no tiene rol NO ven ningún botón ni el campo', () => {
-    const nadie = { sinIntervencion: false, verTomar: false, sinTomarPorVentana: false, verDevolver: false, verEscribir: false, habilitados: false };
+    const nadie = { sinIntervencion: false, verTomar: false, verTomarDeOtra: false, sinTomarPorVentana: false, verRetomar: false, esperandoRetomada: false, verDevolver: false, verEscribir: false, habilitados: false };
     for (const situacion of ['asistente', 'mio', 'ajeno'] as const) {
       expect(ver(situacion, 'admin', true), `propietario ${situacion}`).toEqual(nadie);
       expect(ver(situacion, null), `sin rol ${situacion}`).toEqual(nadie);
@@ -143,10 +177,10 @@ describe('2. quién ve qué', () => {
   });
 
   it('«Devolver» y el campo de escribir: quien la tiene; un admin puede devolver la de otra, un oper no; nadie escribe en la de otra', () => {
-    expect(ver('mio', 'oper')).toEqual({ sinIntervencion: false, verTomar: false, sinTomarPorVentana: false, verDevolver: true, verEscribir: true, habilitados: true });
-    expect(ver('mio', 'admin')).toEqual({ sinIntervencion: false, verTomar: false, sinTomarPorVentana: false, verDevolver: true, verEscribir: true, habilitados: true });
-    expect(ver('ajeno', 'admin')).toEqual({ sinIntervencion: false, verTomar: false, sinTomarPorVentana: false, verDevolver: true, verEscribir: false, habilitados: true });
-    expect(ver('ajeno', 'oper')).toEqual({ sinIntervencion: false, verTomar: false, sinTomarPorVentana: false, verDevolver: false, verEscribir: false, habilitados: true });
+    expect(ver('mio', 'oper')).toEqual({ sinIntervencion: false, verTomar: false, verTomarDeOtra: false, sinTomarPorVentana: false, verRetomar: false, esperandoRetomada: false, verDevolver: true, verEscribir: true, habilitados: true });
+    expect(ver('mio', 'admin')).toEqual({ sinIntervencion: false, verTomar: false, verTomarDeOtra: false, sinTomarPorVentana: false, verRetomar: false, esperandoRetomada: false, verDevolver: true, verEscribir: true, habilitados: true });
+    expect(ver('ajeno', 'admin')).toEqual({ sinIntervencion: false, verTomar: false, verTomarDeOtra: true, sinTomarPorVentana: false, verRetomar: false, esperandoRetomada: false, verDevolver: true, verEscribir: false, habilitados: true });
+    expect(ver('ajeno', 'oper')).toEqual({ sinIntervencion: false, verTomar: false, verTomarDeOtra: true, sinTomarPorVentana: false, verRetomar: false, esperandoRetomada: false, verDevolver: false, verEscribir: false, habilitados: true });
     expect(ver('asistente', 'oper').verEscribir).toBe(false);          // sin tomar no hay campo
   });
 
@@ -164,7 +198,7 @@ describe('2. quién ve qué', () => {
   it('SIN `puedeIntervenir` (salida no publicada): no hay «Tomar» ni campo de escribir, se explica; «Devolver» se conserva', () => {
     const e = { puedeGestionar: true, esAdmin: true, comercioActivo: true, ventanaAbierta: true, puedeIntervenir: false } as const;
     expect(accionesDeTurno({ ...e, situacion: 'asistente' })).toEqual({
-      sinIntervencion: true, verTomar: false, sinTomarPorVentana: false, verDevolver: false, verEscribir: false, habilitados: true,
+      sinIntervencion: true, verTomar: false, verTomarDeOtra: false, sinTomarPorVentana: false, verRetomar: false, esperandoRetomada: false, verDevolver: false, verEscribir: false, habilitados: true,
     });
     // una conversación ya tomada antes de perder la bandera: se puede devolver, no escribir
     expect(accionesDeTurno({ ...e, situacion: 'mio' })).toMatchObject({ verDevolver: true, verEscribir: false, verTomar: false });
@@ -378,17 +412,19 @@ describe('5b. la espera tras un entrante se distingue del failed-precondition ge
   const GENERAL = textoErrorTurno('enviar', 'failed-precondition');
 
   it('con motivo espera y segundos válidos dice cuántos', () => {
-    expect(t({ motivo: 'espera', esperaSegundos: 20 })).toBe('Espere 20 segundos: el asistente puede estar respondiendo. Después vuelva a pulsar Enviar.');
-    expect(t({ motivo: 'espera', esperaSegundos: 1 })).toMatch(/^Espere 1 segundo:/);
+    expect(t({ motivo: 'espera', esperaSegundos: 20 })).toBe('El asistente puede estar respondiendo el último mensaje del cliente. Podrá enviar en 20 s.');
+    expect(t({ motivo: 'espera', esperaSegundos: 1 })).toMatch(/Podrá enviar en 1 s\.$/);
+    // En positivo: el texto de espera no contiene «no» como palabra.
+    for (const n of [1, 20, 44, null]) expect(textoEsperaDeEnvio(n)).not.toMatch(/(^|\s)no(\s|[.,:])/i);
   });
 
   it('sin segundos válidos (ausente, negativo, cero, NaN, texto, fracción, enorme) dice «unos segundos»', () => {
     for (const v of [undefined, -5, 0, NaN, '20', 1.5, 99999, null, Infinity]) {
       const x = t({ motivo: 'espera', esperaSegundos: v });
-      expect(x, String(v)).toMatch(/^Espere unos segundos: el asistente/);
+      expect(x, String(v)).toMatch(/^El asistente puede estar respondiendo.*Podrá enviar en unos segundos\.$/);
       expect(x).not.toBe(GENERAL);
     }
-    expect(t({ motivo: 'espera' })).toMatch(/^Espere unos segundos/);
+    expect(t({ motivo: 'espera' })).toMatch(/Podrá enviar en unos segundos/);
   });
 
   it('sin motivo, o con otro motivo, sigue el texto general; el texto del servidor nunca se muestra', () => {
@@ -403,8 +439,40 @@ describe('5b. la espera tras un entrante se distingue del failed-precondition ge
   it('tomar y devolver no cambian aunque lleguen esos detalles', () => {
     for (const a of ['tomar', 'devolver'] as const) {
       expect(t({ motivo: 'espera', esperaSegundos: 20 }, a)).toBe(t(undefined, a));
-      expect(t({ motivo: 'espera', esperaSegundos: 20 }, a)).not.toMatch(/Espere/);
+      expect(t({ motivo: 'espera', esperaSegundos: 20 }, a)).not.toMatch(/Podrá enviar/);
     }
+  });
+});
+
+describe('5c. la espera es un contador, no un error (14/12/2026)', () => {
+  it('esperaDeEnvio solo responde al failed-precondition con motivo espera', () => {
+    expect(esperaDeEnvio('failed-precondition', { motivo: 'espera', esperaSegundos: 22 })).toBe(22);
+    expect(esperaDeEnvio('failed-precondition', { motivo: 'espera' })).toBe(1);
+    expect(esperaDeEnvio('failed-precondition', { motivo: 'otra', esperaSegundos: 22 })).toBeNull();
+    expect(esperaDeEnvio('resource-exhausted', { motivo: 'espera', esperaSegundos: 22 })).toBeNull();
+  });
+
+  it('ejecutarEnvio devuelve esperaSegundos solo en esa espera, y cierra el borrador', async () => {
+    const falla = (details: Record<string, unknown>, code = 'functions/failed-precondition') => ({
+      enviar: async () => { throw Object.assign(new Error('x'), { code, details }); },
+    }) as unknown as Parameters<typeof ejecutarEnvio>[0];
+    const e = { tenantId: 't', conversacionId: 'c', texto: 'hola' };
+    const a = await ejecutarEnvio(falla({ motivo: 'espera', esperaSegundos: 22 }), e, null);
+    expect(a.salida).toMatchObject({ tipo: 'error', esperaSegundos: 22 });
+    expect(a.borrador).toBeNull();
+    const b = await ejecutarEnvio(falla({}), e, null);
+    expect(b.salida).not.toHaveProperty('esperaSegundos');
+  });
+
+  it('la pantalla deshabilita Enviar con el contador, conserva el texto y se reactiva sola', () => {
+    const c = readFileSync(new URL('../../web/src/central/componentes/EscribirComoPersona.tsx', import.meta.url), 'utf8');
+    expect(c).toContain('faltan === 0 && motivo === null');
+    expect(c).toContain('textoEsperaDeEnvio(faltan)');
+    expect(c).toContain('setEsperaHasta(null)');
+    // Con la espera NO se vacía el campo ni se muestra como error.
+    const rama = c.slice(c.indexOf('salida.esperaSegundos !== undefined'), c.indexOf("} else if (salida.tipo === 'error')"));
+    expect(rama).not.toContain('setCrudo');
+    expect(rama).not.toContain('setError');
   });
 });
 
@@ -429,8 +497,10 @@ describe('5. los errores salen de `e.code`, nunca de `e.message`', () => {
   });
 
   it('«ya la tiene otra persona» al tomar (con `details.tomadoPor`, abreviado); sin el detalle, un texto que también nombra la ventana', () => {
-    expect(textoErrorTurno('tomar', 'failed-precondition', { tomadoPor: OTRA })).toBe(`No se pudo tomar: ya la tiene otra persona (${OTRA.slice(0, 6)}…).`);
+    expect(textoErrorTurno('tomar', 'failed-precondition', { tomadoPor: OTRA })).toBe('No se pudo tomar: ya la tiene otra persona (otra persona del negocio).');
+    expect(textoErrorTurno('tomar', 'failed-precondition', { tomadoPor: OTRA }, '', new Map([[OTRA, 'Rosa Quispe']]))).toBe('No se pudo tomar: ya la tiene otra persona (Rosa Quispe).');
     expect(textoErrorTurno('tomar', 'failed-precondition', { tomadoPor: OTRA })).not.toContain(OTRA);
+    expect(textoErrorTurno('tomar', 'failed-precondition', { tomadoPor: OTRA })).not.toContain(OTRA.slice(0, 4));
     expect(textoErrorTurno('tomar', 'failed-precondition')).toMatch(/otra persona, o la ventana de 24 h/);
     expect(textoErrorTurno('tomar', 'failed-precondition', { tomadoPor: 5 })).toMatch(/ventana de 24 h/);
     expect(textoErrorTurno('enviar', 'failed-precondition')).toMatch(/ventana de 24 h/);
@@ -531,8 +601,11 @@ describe('6. el estado del mensaje saliente de una persona', () => {
 
   it('el rótulo de quien escribió: «Persona (usted)», «Persona (ab12cd…)», «Asistente»; sin autor, nada', () => {
     expect(rotuloDeAutor('persona', YO, YO)).toBe('Persona (usted)');
-    expect(rotuloDeAutor('persona', OTRA, YO)).toBe(`Persona (${OTRA.slice(0, 6)}…)`);
+    expect(rotuloDeAutor('persona', OTRA, YO, new Map([[OTRA, 'Rosa Quispe']]))).toBe('Persona (Rosa Quispe)');
+    expect(rotuloDeAutor('persona', OTRA, YO, new Map())).toBe('Persona (otra persona del negocio)');
+    expect(rotuloDeAutor('persona', OTRA, YO)).toBe('Persona (otra persona del negocio)');   // sin mapa nunca revienta
     expect(rotuloDeAutor('persona', OTRA, YO)).not.toContain(OTRA);
+    expect(rotuloDeAutor('persona', OTRA, YO)).not.toContain(OTRA.slice(0, 4));
     expect(rotuloDeAutor('persona', '', YO)).toBe('Persona');
     expect(rotuloDeAutor('asistente', '', YO)).toBe('Asistente');
     expect(rotuloDeAutor('', '', YO)).toBe('');

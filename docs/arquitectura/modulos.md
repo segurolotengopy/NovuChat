@@ -11,7 +11,7 @@ puede combinar.** Lo cambia NovuChat, un módulo a la vez, con una versión.
 
 Los módulos: Productos, Agenda, Pedidos, Cobros, Inventario, Campañas,
 Catálogo web, Captación, Menú interactivo, miniCRM (`crm`, no común, sin lista de módulos: activo por
-defecto, apagable por tenant).
+defecto, apagable por tenant). Y Venta digital (`venta-digital`): solo de flujos, el armador y el motor de la venta sin agente.
 
 **La prueba de ubicación** (`Analisis/41` §1.3): es módulo lo que «se enciende
 o apaga por tenant, o tiene un límite por plan».
@@ -69,6 +69,7 @@ es hoy.
 | Captación | `modulos/captacion.md` | — | — |
 | Menú interactivo | `modulos/menu-interactivo.md` | — | — |
 | miniCRM | `modulos/crm.md` | — | — |
+| Venta digital | `modulos/venta-digital.md` | Productos, Cobros, Pedidos, Catálogo web, miniCRM | — |
 
 Lo que **no** es módulo aunque se parezca: medios entrantes (core); tipo de
 cambio, saneo, firma, dibujo de QR, cotejo de texto (servicios: tipo de cambio y
@@ -89,8 +90,8 @@ código.
 
 | Gancho | Cuándo corre | Quién lo usa hoy, aunque no se llame así |
 |---|---|---|
-| `antesDelTurno(contexto)` | Al armar el contexto | Campañas (recorta al tope), Captación (rubros y planes), Catálogo (resumen al prompt) |
+| `antesDelTurno(contexto)` | Al armar el contexto | Campañas (recorta al tope), Captación (rubros y planes), Catálogo (resumen al prompt), miniCRM (`crm: { activo }` al flujo) |
 | `despuesDelTurno(reporte)` | Al recibir el reporte | Seña (retención), Inventario (descuento), Cobros (cotejo), Campañas |
 | `alCierre(cierre)` | Con `registrarCierre` | Agenda (cita), Pedidos (venta) |
-| `alCambiarConfig(doc)` | Disparador de Firestore | Comportamiento, Campañas (verificación) |
-| `programado(cron)` | Tareas | Agenda (recordatorios, seguimientos, señas vencidas), Cobros del prepago |
+| `alCambiarConfig(doc)` | Disparador de Firestore | Comportamiento, Campañas (verificación), miniCRM (revoca editores al apagar) |
+| `programado(cron)` | Tareas | Agenda (recordatorios, seguimientos, señas vencidas), Cobros del prepago, miniCRM (reconciliación de editores) |

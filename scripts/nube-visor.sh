@@ -11,11 +11,21 @@
 #   reclamarrescates        → `reclamarRescates` (HTTP; la llama el flujo n8n de rescate de 22 h con la
 #                              credencial de la ingesta del número, módulo Pedidos)
 #   guardarmedio            → `guardarMedio` (HTTP; la llama el flujo n8n con el token del número, Core, H3)
+#   enviaradjuntocomopersona → `enviarAdjuntoComoPersona` (callable; la persona envía un archivo desde la consola, Core,
+#                              «Envío de medios por consola» B2)
+#   leeradjuntopersona      → `leerAdjuntoPersona` (HTTP; la llama el flujo n8n «Salida de persona» con la credencial de
+#                              la ingesta del número, para recibir los bytes del archivo, Core, B2)
 #   vermedio                → `verMedio` (callable; el visor de medios en Conversaciones, Core, M3)
 #   bloquearcontacto        → `bloquearContacto` (callable; el asistente deja de responderle a un contacto, Core)
 #   desbloquearcontacto     → `desbloquearContacto` (callable; revierte el bloqueo, Core)
+#   retomarconversacion     → `retomarConversacion` (callable; la persona reabre una conversación con la ventana
+#                              cerrada con la plantilla de utilidad, Core, «Retomar» R0; además exige la bandera
+#                              `personaPuedeRetomar` del comercio)
 #   alertaoperativa         → `alertaOperativa` (HTTP; la llama el errorWorkflow de n8n con la firma HMAC propia de
 #                              las alertas; sin firma contesta 401 «no autorizado», Plataforma)
+#   pediraliasars           → `pedirAliasArs` (HTTP; la llama el flujo n8n del comercio con el token del número,
+#                              módulo Cobros, cobro por alias en pesos argentinos; sin credencial contesta 401)
+#   cotejaraliasars         → `cotejarAliasArs` (HTTP; ídem, para cotejar el comprobante de la transferencia)
 #
 # POR QUÉ EXISTE. Una Function HTTP o callable nueva no nace invocable si su
 # creación no salió limpia: sin `roles/run.invoker` para `allUsers`, Google
@@ -33,7 +43,7 @@
 # `NOT_FOUND` o `RESOURCE_EXHAUSTED`, sin sesión, quiere decir que el código
 # atendió a un anónimo («abierto»).
 #
-# LAS CUATRO HTTP (`reclamarsalidapersona`, `confirmarsalidapersona`, `reclamarrescates`, `guardarmedio`) NO son
+# LAS HTTP DEL FLUJO N8N (`reclamarsalidapersona`, `confirmarsalidapersona`, `leeradjuntopersona`, `reclamarrescates`, `guardarmedio`, `pediraliasars`, `cotejaraliasars`) NO son
 # callables: no hay sesión de Firebase ni App Check; la barrera es la credencial
 # de la ingesta del número (`rutaAutenticada`, secreto por alias), que el código
 # exige ANTES de mirar la entrada. Sin ella contestan `401` con el texto «no
@@ -99,15 +109,27 @@ readonly SERVICIO_RESCATES="reclamarrescates"
 readonly FUNCION_RESCATES="reclamarRescates"
 readonly SERVICIO_GUARDAR="guardarmedio"
 readonly FUNCION_GUARDAR="guardarMedio"
+readonly SERVICIO_ADJUNTO="enviaradjuntocomopersona"
+readonly FUNCION_ADJUNTO="enviarAdjuntoComoPersona"
+readonly SERVICIO_LEER_ADJUNTO="leeradjuntopersona"
+readonly FUNCION_LEER_ADJUNTO="leerAdjuntoPersona"
 readonly SERVICIO_MEDIO="vermedio"
 readonly FUNCION_MEDIO="verMedio"
 readonly SERVICIO_BLOQUEAR="bloquearcontacto"
 readonly FUNCION_BLOQUEAR="bloquearContacto"
 readonly SERVICIO_DESBLOQUEAR="desbloquearcontacto"
 readonly FUNCION_DESBLOQUEAR="desbloquearContacto"
+readonly SERVICIO_RETOMAR="retomarconversacion"
+readonly FUNCION_RETOMAR="retomarConversacion"
 readonly SERVICIO_ALERTAS="alertaoperativa"
 readonly FUNCION_ALERTAS="alertaOperativa"
-readonly LISTA_SERVICIOS="${SERVICIO_VISOR}|${SERVICIO_BUSCADOR}|${SERVICIO_ENVIAR}|${SERVICIO_TOMAR}|${SERVICIO_DEVOLVER}|${SERVICIO_RECLAMAR}|${SERVICIO_CONFIRMAR}|${SERVICIO_GUARDAR}|${SERVICIO_MEDIO}|${SERVICIO_BLOQUEAR}|${SERVICIO_DESBLOQUEAR}|${SERVICIO_RESCATES}|${SERVICIO_ALERTAS}"
+readonly SERVICIO_ALIAS_PEDIR="pediraliasars"
+readonly FUNCION_ALIAS_PEDIR="pedirAliasArs"
+readonly SERVICIO_ALIAS_COTEJAR="cotejaraliasars"
+readonly FUNCION_ALIAS_COTEJAR="cotejarAliasArs"
+readonly SERVICIO_REINICIO="reiniciartelefono"
+readonly FUNCION_REINICIO="reiniciarTelefono"
+readonly LISTA_SERVICIOS="${SERVICIO_VISOR}|${SERVICIO_BUSCADOR}|${SERVICIO_ENVIAR}|${SERVICIO_ADJUNTO}|${SERVICIO_TOMAR}|${SERVICIO_DEVOLVER}|${SERVICIO_RECLAMAR}|${SERVICIO_CONFIRMAR}|${SERVICIO_GUARDAR}|${SERVICIO_LEER_ADJUNTO}|${SERVICIO_MEDIO}|${SERVICIO_BLOQUEAR}|${SERVICIO_DESBLOQUEAR}|${SERVICIO_RETOMAR}|${SERVICIO_RESCATES}|${SERVICIO_ALERTAS}|${SERVICIO_ALIAS_PEDIR}|${SERVICIO_ALIAS_COTEJAR}|${SERVICIO_REINICIO}"
 readonly ROL="roles/run.invoker"
 readonly MIEMBRO="allUsers"
 readonly REPO="segurolotengopy/NovuChat"
@@ -140,16 +162,22 @@ case "$PEDIDO" in
   "$SERVICIO_VISOR")     SERVICIO="$SERVICIO_VISOR";     FUNCION="$FUNCION_VISOR";     TIPO="callable" ;;
   "$SERVICIO_BUSCADOR")  SERVICIO="$SERVICIO_BUSCADOR";  FUNCION="$FUNCION_BUSCADOR";  TIPO="callable" ;;
   "$SERVICIO_ENVIAR")    SERVICIO="$SERVICIO_ENVIAR";    FUNCION="$FUNCION_ENVIAR";    TIPO="callable" ;;
+  "$SERVICIO_ADJUNTO")   SERVICIO="$SERVICIO_ADJUNTO";   FUNCION="$FUNCION_ADJUNTO";   TIPO="callable" ;;
   "$SERVICIO_TOMAR")     SERVICIO="$SERVICIO_TOMAR";     FUNCION="$FUNCION_TOMAR";     TIPO="callable" ;;
   "$SERVICIO_DEVOLVER")  SERVICIO="$SERVICIO_DEVOLVER";  FUNCION="$FUNCION_DEVOLVER";  TIPO="callable" ;;
   "$SERVICIO_RECLAMAR")  SERVICIO="$SERVICIO_RECLAMAR";  FUNCION="$FUNCION_RECLAMAR";  TIPO="http" ;;
   "$SERVICIO_CONFIRMAR") SERVICIO="$SERVICIO_CONFIRMAR"; FUNCION="$FUNCION_CONFIRMAR"; TIPO="http" ;;
   "$SERVICIO_RESCATES")  SERVICIO="$SERVICIO_RESCATES";  FUNCION="$FUNCION_RESCATES";  TIPO="http" ;;
   "$SERVICIO_GUARDAR")   SERVICIO="$SERVICIO_GUARDAR";   FUNCION="$FUNCION_GUARDAR";   TIPO="http" ;;
+  "$SERVICIO_LEER_ADJUNTO") SERVICIO="$SERVICIO_LEER_ADJUNTO"; FUNCION="$FUNCION_LEER_ADJUNTO"; TIPO="http" ;;
   "$SERVICIO_MEDIO")     SERVICIO="$SERVICIO_MEDIO";     FUNCION="$FUNCION_MEDIO";     TIPO="callable" ;;
   "$SERVICIO_BLOQUEAR")  SERVICIO="$SERVICIO_BLOQUEAR";  FUNCION="$FUNCION_BLOQUEAR";  TIPO="callable" ;;
   "$SERVICIO_DESBLOQUEAR") SERVICIO="$SERVICIO_DESBLOQUEAR"; FUNCION="$FUNCION_DESBLOQUEAR"; TIPO="callable" ;;
+  "$SERVICIO_RETOMAR")   SERVICIO="$SERVICIO_RETOMAR";   FUNCION="$FUNCION_RETOMAR";   TIPO="callable" ;;
   "$SERVICIO_ALERTAS")   SERVICIO="$SERVICIO_ALERTAS";   FUNCION="$FUNCION_ALERTAS";   TIPO="http" ;;
+  "$SERVICIO_ALIAS_PEDIR")   SERVICIO="$SERVICIO_ALIAS_PEDIR";   FUNCION="$FUNCION_ALIAS_PEDIR";   TIPO="http" ;;
+  "$SERVICIO_ALIAS_COTEJAR") SERVICIO="$SERVICIO_ALIAS_COTEJAR"; FUNCION="$FUNCION_ALIAS_COTEJAR"; TIPO="http" ;;
+  "$SERVICIO_REINICIO")  SERVICIO="$SERVICIO_REINICIO";  FUNCION="$FUNCION_REINICIO";  TIPO="callable" ;;
   "") echo "✗ Falta --servicio ${LISTA_SERVICIOS} (no hay servicio por omisión)" >&2; exit 2 ;;
   *)  echo "✗ --servicio tiene que ser uno de ${LISTA_SERVICIOS}, escrito así (lista cerrada)" >&2; exit 2 ;;
 esac
@@ -355,6 +383,7 @@ if [[ "$TIPO" == http ]]; then
   case "$SERVICIO" in
     "$SERVICIO_RESCATES") QUE_DEJA="El flujo n8n de rescate de 22 h ya no puede llamar a" ;;
     "$SERVICIO_ALERTAS")  QUE_DEJA="El errorWorkflow de n8n ya no puede avisar a" ;;
+    "$SERVICIO_ALIAS_PEDIR"|"$SERVICIO_ALIAS_COTEJAR") QUE_DEJA="El flujo n8n del cobro por alias ya no puede llamar a" ;;
     *)                    QUE_DEJA="El flujo n8n «Salida de persona» ya no puede llamar a" ;;
   esac
   BARRERA="la credencial de ingesta del número"

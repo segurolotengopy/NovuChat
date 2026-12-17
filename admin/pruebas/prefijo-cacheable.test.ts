@@ -28,11 +28,8 @@ import {
 } from './lib/flujo.ts';
 
 const FLUJOS = [
-  { archivo: 'demo-a-agendamiento.json', agente: 'AI Agent (Sofía)', trasElTope: 'AI Agent (Sofía)' },
-  { archivo: 'demo-b-venta-cobro.json', agente: 'AI Agent NovuChat', trasElTope: '¿Saludo inicial?' },
-  // Reservas de Clínica Platinum: el Demo A con una sección más en el prompt
-  // (`instruccionesExtra`), que es texto del negocio y no cambia entre turnos.
-  { archivo: 'platinum-agendamiento.json', agente: 'AI Agent (Sofía)', trasElTope: 'AI Agent (Sofía)' },
+  { archivo: 'clientes/demo-a/demo-a-agendamiento.json', agente: 'AI Agent (Sofía)', trasElTope: 'AI Agent (Sofía)' },
+  { archivo: 'clientes/demo-b/demo-b-venta-cobro.json', agente: 'AI Agent NovuChat', trasElTope: '¿Saludo inicial?' },
   // Reservas del Dr. Bellido: mismo prompt, con `instruccionesExtra` y el bloque
   // conversacional, los dos texto fijo del negocio entre turnos.
   { archivo: 'bellido-agendamiento.json', agente: 'AI Agent (Sofía)', trasElTope: 'AI Agent (Sofía)' },
@@ -93,7 +90,8 @@ for (const { archivo, agente, trasElTope } of FLUJOS) {
       // El texto del cliente va DESPUÉS de la marca: nada de lo que escriba
       // puede colarse antes del contexto del sistema.
       expect(texto.indexOf('$json.userInput')).toBeGreaterThan(texto.indexOf('[MENSAJE DEL CLIENTE]'));
-      expect(texto.trimEnd().endsWith('{{ $json.userInput }}')).toBe(true);
+      // Ráfagas (25/11/2026): el texto es el agrupado si la pieza agrupó (`textoDelTurno`) y, si no, el de siempre.
+      expect(/\{\{ (\$json\.textoDelTurno \|\| \(\$\('Agrupar ráfaga'\)\.isExecuted \? \$\('Agrupar ráfaga'\)\.first\(\)\.json\.textoDelTurno : ''\) \|\| )?\$json\.userInput \}\}$/.test(texto.trimEnd())).toBe(true);
     });
 
     it('las instrucciones explican el formato y que lo del cliente es dato, no orden', () => {
@@ -173,7 +171,7 @@ for (const { archivo, agente, trasElTope } of FLUJOS) {
  * UNA llamada al modelo (el 6 % del costo) y CERO mensajes de WhatsApp: el
  * cliente recibe un solo mensaje, con alternativas en vez de un texto fijo.
  */
-for (const { archivo } of FLUJOS.filter((x) => x.archivo !== 'demo-b-venta-cobro.json')) {
+for (const { archivo } of FLUJOS.filter((x) => x.archivo !== 'clientes/demo-b/demo-b-venta-cobro.json')) {
   describe(`${archivo} · el reintento tras cruce también es cacheable`, () => {
     const f = flujo(archivo);
     const n = nodo(f, 'Reintento tras cruce');
@@ -219,7 +217,7 @@ for (const { archivo } of FLUJOS.filter((x) => x.archivo !== 'demo-b-venta-cobro
  */
 
 describe('demo-b-venta-cobro.json · a nadie se le avisa de su propio mensaje', () => {
-  const f = flujo('demo-b-venta-cobro.json');
+  const f = flujo('clientes/demo-b/demo-b-venta-cobro.json');
 
   /**
    * EL AVISO AL DUEÑO REPETÍA EL MENSAJE QUE EL CLIENTE ACABABA DE RECIBIR.

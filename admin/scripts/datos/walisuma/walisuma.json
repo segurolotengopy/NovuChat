@@ -20,16 +20,131 @@
     "phoneNumberIdEsperado": "REEMPLAZAR_PHONE_NUMBER_ID_WALISUMA",
     "numeroRecepcion": "REEMPLAZAR_NUMERO_RECEPCION_WALISUMA",
     "contactoAviso": "REEMPLAZAR_CONTACTO_DESIGNADO_AVISO",
-    "nombreNegocio": "REEMPLAZAR_NOMBRE_DEL_NEGOCIO",
-    "mensajeComercioSuspendido": "En este momento no podemos atenderte por este medio. Gracias por escribirnos.",
-    "prefijosPermitidos": "591",
+    "nombreNegocio": "Walisuma",
+    "mensajeComercioSuspendido": "En este momento no podemos atenderle por este medio. Gracias por escribirnos.",
+    "prefijosPermitidos": "1,2,3,4,5,6,7,8,9",
     "telefonosDePrueba": "REEMPLAZAR_TELEFONOS_DE_PRUEBA",
     "modelo": "gemini-3.5-flash-lite",
     "temperatura": 0.4,
-    "modosDeEntrega": "REEMPLAZAR_MODOS_DE_ENTREGA",
-    "costoDeEntrega": "",
-    "avisoPedidoPlantilla": "pedido_registrado",
-    "avisoPedidoEstado": "REEMPLAZAR_ESTADO_DE_LA_PLANTILLA",
-    "avisoPlantillaIdioma": "es"
+    "modosDeEntrega": "Envío en La Paz, Envío en Santa Cruz, Envío nacional, Recojo en tienda",
+    "envioGratisDesdeBs": 500,
+    "tiendaLaPaz": "Calle Claudio Aliaga #1231, San Miguel, Zona Sur",
+    "tiendaSantaCruz": "Av. Marcelo Terceros esq. Flamboyanos (frente al ex Jardín de Asia)",
+    "tiendaLaPazCoordenadas": "-16.542254,-68.0799787",
+    "tiendaSantaCruzCoordenadas": "-17.7648323,-63.1992316",
+    "horarioTiendas": "de lunes a viernes de 10:00 a 19:00",
+    "horarioDias": "1,2,3,4,5",
+    "horarioApertura": "10:00",
+    "horarioCierre": "19:00",
+    "avisoPedidoPlantilla": "aviso_pedido_equipo",
+    "avisoPedidoEstado": "APPROVED",
+    "avisoRespaldoPlantilla": "pedido_registrado",
+    "avisoRespaldoEstado": "APPROVED",
+    "avisoPlantillaIdioma": "es",
+    "saludoBotonDerivacion": "Hola Walisuma, necesito asistencia con una consulta",
+    "anunciosMeta": "REEMPLAZAR_ANUNCIO_LPZ_REEL_LO_QUE_ENCUENTRAS:general|REEMPLAZAR_ANUNCIO_LPZ_LLAVERO_DE_LAGARTO:llavero-de-lagarto|REEMPLAZAR_ANUNCIO_LPZ_BOLSO_DE_CUERO:bolso-gamma,laptop-gamma,porta-laptop-petite-flora,maletin-007|REEMPLAZAR_ANUNCIO_LPZ_PORTA_TARJETAS:porta-tarjetas-clasico-negro,porta-tarjetas-clasico-marron,porta-tarjetas-clasico-caramelo,porta-tarjetas-tipo-vi-lagarto,porta-tarjetas-tipo-vi-iguana,porta-tarjetas-tipo-vi-paiche|REEMPLAZAR_ANUNCIO_LPZ_NECESER_DE_CUERO:dopp-kit-walnut,dopp-kit-black,dopp-kit-sage,necesser-moon,sunrise-makeup-pouch|REEMPLAZAR_ANUNCIO_SCZ_REEL_LO_QUE_ENCUENTRAS:general|REEMPLAZAR_ANUNCIO_SCZ_LLAVERO_DE_LAGARTO:llavero-de-lagarto|REEMPLAZAR_ANUNCIO_SCZ_BOLSO_DE_CUERO:bolso-gamma,laptop-gamma,porta-laptop-petite-flora,maletin-007|REEMPLAZAR_ANUNCIO_SCZ_NECESER_DE_CUERO:dopp-kit-walnut,dopp-kit-black,dopp-kit-sage,necesser-moon,sunrise-makeup-pouch|REEMPLAZAR_ANUNCIO_SCZ_PORTA_TARJETAS:porta-tarjetas-clasico-negro,porta-tarjetas-clasico-marron,porta-tarjetas-clasico-caramelo,porta-tarjetas-tipo-vi-lagarto,porta-tarjetas-tipo-vi-iguana,porta-tarjetas-tipo-vi-paiche|REEMPLAZAR_ANUNCIO_LPZ_REEL_ORIGEN:general|REEMPLAZAR_ANUNCIO_LPZ_REEL_ORIGINALIDAD_A_MANO:general|REEMPLAZAR_ANUNCIO_SCZ_REEL_ORIGINALIDAD_A_MANO:general|REEMPLAZAR_ANUNCIO_SCZ_REEL_ORIGEN:general",
+    "planillaProspectosId": "REEMPLAZAR_PLANILLA_PROSPECTOS_ID_WALISUMA",
+    "planillaProspectosHoja": "Leads_CRM"
+  },
+  "crm": {
+    "_nota": "Mapa de columnas de la planilla miniCRM de Walisuma (plantilla NOVUCHAT_miniCRM_IA, copia en el Drive de NovuChat; hoja Leads_CRM, encabezados en la fila 3). A..I y N..T las escribe el bot; J..M y U son del equipo (el bot no las toca ni lee la U). Los titulos tienen que coincidir letra por letra con la copia viva de la planilla (verificarlo antes del ensayo).",
+    "filaEncabezados": 3,
+    "prefijoId": "LEAD-",
+    "primerId": 1001,
+    "columnas": {
+      "id": {
+        "letra": "A",
+        "titulo": "ID Lead"
+      },
+      "fecha": {
+        "letra": "B",
+        "titulo": "Fecha Registro"
+      },
+      "nombre": {
+        "letra": "C",
+        "titulo": "Nombre y Apellido"
+      },
+      "empresa": {
+        "letra": "D",
+        "titulo": "Empresa / Cliente"
+      },
+      "telefono": {
+        "letra": "E",
+        "titulo": "Teléfono WhatsApp"
+      },
+      "etapaInicial": {
+        "letra": "F",
+        "titulo": "Etapa Funnel"
+      },
+      "origen": {
+        "letra": "G",
+        "titulo": "Origen / Canal"
+      },
+      "calificacion": {
+        "letra": "H",
+        "titulo": "Calificación IA"
+      },
+      "resumen": {
+        "letra": "I",
+        "titulo": "Resumen Chatbot IA"
+      },
+      "clasificacion": {
+        "letra": "N",
+        "titulo": "Clasificación"
+      },
+      "quePidio": {
+        "letra": "O",
+        "titulo": "Qué pidió"
+      },
+      "diaPreferido": {
+        "letra": "P",
+        "titulo": "Día preferido"
+      },
+      "horarioPreferido": {
+        "letra": "Q",
+        "titulo": "Horario preferido"
+      },
+      "derivacion": {
+        "letra": "R",
+        "titulo": "Derivación a recepción"
+      },
+      "ultimaInteraccion": {
+        "letra": "S",
+        "titulo": "Última interacción"
+      },
+      "ventana24h": {
+        "letra": "T",
+        "titulo": "Se cierra la ventana de 24 h"
+      }
+    },
+    "equipo": {
+      "valor": {
+        "letra": "J",
+        "titulo": "Valor Estimado ($)"
+      },
+      "responsable": {
+        "letra": "K",
+        "titulo": "Responsable Comercial"
+      },
+      "estado": {
+        "letra": "L",
+        "titulo": "Estado Comercial"
+      },
+      "proximaAccion": {
+        "letra": "M",
+        "titulo": "Próxima Acción / Fecha"
+      },
+      "diagnostico": {
+        "letra": "U",
+        "titulo": "Diagnóstico del equipo"
+      }
+    },
+    "extrasDelEquipo": {},
+    "alCrear": {
+      "etapaInicial": "1. Nuevo Lead",
+      "origen": "Chatbot WhatsApp IA",
+      "origenAnuncio": "Campaña Meta Ads",
+      "estado": "Activo"
+    }
   }
 }

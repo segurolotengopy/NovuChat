@@ -98,12 +98,27 @@ const ajustarEmojis = (texto, nivel) => {
   }
   return texto;
 };
+// LA IDENTIDAD «DE VENTAS» ES UN DATO (B3a, 29/11/2026; diseño de la dueña del core). El prompt dice «Eres NovuChat, <identidad> de <negocio>».
+// Por defecto, el texto de siempre («el asistente virtual de ventas»: el Demo B no cambia). Un negocio que no vende (CEAMI) la cambia con el dato
+// `identidadDelAsistente` de «Config base». Se valida AQUI y no en el prompt: una sola linea de hasta 80, sin corchetes, llaves, comillas angulares,
+// `$` ni acento grave (no puede imitar un bloque del sistema ni una expresion), CONSERVA «asistente virtual» (prohibicion 4: nunca se presenta
+// como persona) y no trae ninguna frase de la red COMUN de palabras prohibidas: `avProhibidas()`, `avCanon()` y `avNorm()` de
+// `core/sin-agente/avisos.js` (core, pegada antes por el manifiesto; la lista tiene UNA sola definicion y aqui no se copia). Si algo no cumple,
+// o si la red no esta pegada, sale el texto de siempre: el dato nunca rompe la identidad.
+const IDENTIDAD_DE_RESPALDO = 'el asistente virtual de ventas';
+const identidadDelAsistente = (v) => {
+  if (typeof v !== 'string' || typeof avProhibidas !== 'function' || typeof avCanon !== 'function' || typeof avNorm !== 'function') return IDENTIDAD_DE_RESPALDO;
+  const t = v.replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim();
+  const red = avProhibidas();
+  if (t === '' || t.length > 80 || /[\[\]{}<>«»$\x60]/.test(t) || !/asistente virtual/i.test(t) || red.test(avCanon(t)) || red.test(avNorm(t))) return IDENTIDAD_DE_RESPALDO;
+  return t;
+};
 const conPresentacion = (cfg) => {
   const nombre = util(cfg.nombreAsistente);
   let texto = String(base.textoBienvenida ?? '');
   // Funcion y no cadena de reemplazo: un `$&` dentro del nombre no se expande.
   if (nombre) texto = texto.replace(/\bSoy el asistente virtual\b/, () => `Soy ${nombre}, el asistente virtual`);
-  return { ...cfg, textoBienvenida: ajustarEmojis(texto, cfg.nivelEmojis) };
+  return { ...cfg, identidadDelAsistente: identidadDelAsistente(cfg.identidadDelAsistente), textoBienvenida: ajustarEmojis(texto, cfg.nivelEmojis) };
 };
 
 // EL MODO DE COBRO CUANDO NO SE SABE NADA. Se escribe una vez y se usa en los
@@ -172,6 +187,10 @@ if (codigo === 409) {
     panelDice: 'no operativo',
     // Sin configuracion no hay cobro real posible: modo SIMULADO, con rotulos.
     ...COBRO_SIMULADO_DE_RESPALDO,
+    // Sin panel no hay catalogo que mostrar por codigo: ese camino va al agente.
+    vendiblesCatalogo: '[]',
+    monedasCatalogo: 0,
+    catalogoCompleto: false,
   }) }];
 }
 
@@ -186,6 +205,10 @@ if (!contesto) {
     codigoDelPanel: Number.isFinite(codigo) ? codigo : 0,
     // Idem: el panel no contesto, asi que el modo es SIMULADO y con rotulos.
     ...COBRO_SIMULADO_DE_RESPALDO,
+    // Sin panel no hay catalogo que mostrar por codigo: ese camino va al agente.
+    vendiblesCatalogo: '[]',
+    monedasCatalogo: 0,
+    catalogoCompleto: false,
   }) }];
 }
 
@@ -276,9 +299,23 @@ const elPendiente = {
 //
 // UN ITEM SIN PRECIO no entra: no se puede cobrar lo que no tiene precio, asi
 // que simplemente no se ofrece, igual que un item dado de baja.
-const items = (Array.isArray(r.catalogo) ? r.catalogo : [])
+const conPrecio = (Array.isArray(r.catalogo) ? r.catalogo : [])
   .filter((i) => i && typeof i.precio === 'number');
+// LO AGOTADO NO SE OFRECE (reclamo del 24/11/2026: el asistente ofrecio una gaseosa con existencias 0). El servidor marca
+// `agotado: true` (gancho de Inventario) solo en los items CON control de existencias y en cero; aqui ese item sale del catalogo
+// con precio y queda en una linea aparte, sin precio, para que el asistente pueda decir «por ahora no hay» si preguntan.
+const items = conPrecio.filter((i) => i.agotado !== true);
+const agotados = conPrecio.filter((i) => i.agotado === true);
 const moneda = util(op.moneda) === 'USD' ? 'USD' : (util(base.moneda) || 'Bs');
+// LA MONEDA DEL ITEM MANDA SIEMPRE (la del negocio solo si el item no trae una): antes solo valia si era USD, y un item en BOB de un
+// negocio en USD salia como «USD». BOB y Bs se escriben «Bs»; otro codigo de 3 letras se respeta; cualquier otra cosa («dolares bolivianos») cae a la del negocio.
+const monedaDe = (m) => {
+  const t = util(m);
+  if (t === undefined) return moneda;
+  const u = t.toUpperCase();
+  if (u === 'BOB' || u === 'BS') return 'Bs';
+  return /^[A-Z]{3}$/.test(u) ? u : moneda;
+};
 
 // Sin tildes y en minusculas, para poder comparar un area contra un vocabulario
 // sin repetir cada palabra con y sin acento. `normalize` es del lenguaje, no de
@@ -301,10 +338,14 @@ const porArea = new Map();
 for (const i of items) {
   const a = areaDe(i);
   if (!porArea.has(a)) porArea.set(a, []);
-  porArea.get(a).push(`${i.nombre} ${i.precio} ${i.moneda === 'USD' ? 'USD' : moneda}`);
+  porArea.get(a).push(`${i.nombre} ${i.precio} ${monedaDe(i.moneda)}`);
 }
-const catalogoPorArea = Array.from(porArea.entries())
-  .map(([area, l]) => `${area}: ${l.join(' · ')}`).join('\n');
+const lineaAgotados = agotados.length
+  ? 'SIN EXISTENCIAS por ahora (quedan fuera de toda oferta y de todo cobro; si preguntan, dile que por ahora están agotados y ofrece lo que sí hay): '
+    + agotados.map((i) => String(i.nombre == null ? '' : i.nombre)).join(' · ')
+  : '';
+const catalogoPorArea = [Array.from(porArea.entries())
+  .map(([area, l]) => `${area}: ${l.join(' · ')}`).join('\n'), lineaAgotados].filter((x) => x !== '').join('\n');
 const areasDelCatalogo = Array.from(porArea.keys()).join(', ');
 
 // --- QUE REGLAS DE VENTA CORRESPONDEN A ESTE CATALOGO -----------------------
@@ -354,7 +395,7 @@ const resumenDeCatalogo = (v) => {
   if (!total) return undefined;
   const areas = Array.isArray(v.areas)
     ? v.areas.filter((a) => typeof a === 'string' && a.trim() !== '') : [];
-  const mon = v.moneda === 'USD' ? 'USD' : moneda;
+  const mon = monedaDe(v.moneda);
   const partes = [total + ' productos'];
   if (areas.length) partes.push('en ' + areas.join(', '));
   if (typeof v.precioMin === 'number' && typeof v.precioMax === 'number') {
@@ -396,6 +437,8 @@ const deLaConsola = soloLlenos({
   estiloEmojis: util((r.voz ?? {}).emojis),
   nombreAsistente: nombreDelAsistente((r.voz ?? {}).nombreAsistente),
   nivelEmojis: NIVELES_EMOJIS.includes((r.voz ?? {}).nivelEmojis) ? r.voz.nivelEmojis : undefined,
+  // INTERRUPTOR DE LA RAFAGA (25/11/2026): el servidor agrega `rafagaApagada: true` SOLO si el comercio la apago; la lee «¿Esperar ráfaga?».
+  rafagaApagada: r.rafagaApagada === true ? true : undefined,
   // LA DIRECCION Y LO QUE FALTA. Se agrego el 2026-09-07 despues de ver al
   // asistente inventarse una: «Nuestra tienda esta ubicada en la zona central
   // de La Paz», con el campo vacio en el panel. Es EL MISMO incidente del 28 de
@@ -427,7 +470,21 @@ const estadoComercio = util(r.estadoComercio) === 'activo' ? 'operativo'
 const delCatalogo = {
   moneda,
   catalogoPorArea,
+  // Nombres de lo agotado (texto JSON): `Procesar respuesta` los usa como red secundaria para no mandar el QR de un pedido que nombra uno.
+  disponiblesNombres: JSON.stringify(items.map((i) => String(i.nombre == null ? '' : i.nombre).slice(0, 80)).slice(0, 200)),
+  agotadosNombres: JSON.stringify(agotados.map((i) => String(i.nombre == null ? '' : i.nombre).slice(0, 80)).slice(0, 50)),
   areasDelCatalogo,
+  // LO QUE EL CODIGO PUEDE LISTAR SIN EL MODELO (28/11/2026): los MISMOS items que van al prompt (sin agotados ni piezas sin precio),
+  // con el precio en centavos. `monedasCatalogo` dice cuantas monedas distintas hay (con mas de una no se arma lista) y
+  // `catalogoCompleto` es falso cuando el catalogo es grande y solo viene el resumen.
+  vendiblesCatalogo: JSON.stringify(items.map((i) => ({
+    id: String(i.id == null ? '' : i.id).slice(0, 80),
+    nombre: String(i.nombre == null ? '' : i.nombre).slice(0, 80),
+    area: areaDe(i),
+    precioCentavos: Math.round(i.precio * 100),
+  }))),
+  monedasCatalogo: new Set(items.map((i) => monedaDe(i.moneda))).size,
+  catalogoCompleto: !r.catalogoResumen,
   claseGastronomia,
   claseVariantes,
 };
@@ -437,16 +494,19 @@ const delCatalogo = {
 // aplicadas y vigentes con el tope del plan cumplido; aca se vuelve a mirar la
 // vigencia contra el reloj. Viaja como texto JSON y `Normalizar entrada` compara
 // el texto. Sin `campanas` o con el panel caido no hay campañas.
+// Los Ad ID de la campana (`referral.source_id` de Meta, cadena numerica): hasta 5, solo digitos de 8 a 32. El servidor ya los valido; aqui se vuelven a mirar.
+const adIdsDe = (k) => (Array.isArray(k.adIds) ? k.adIds.map((a) => String(a)).filter((a) => /^[0-9]{8,32}$/.test(a)).slice(0, 5) : []);
 const campanasActivas = JSON.stringify((Array.isArray(r.campanas) ? r.campanas : [])
-  .filter((k) => k && typeof k.texto === 'string' && k.texto.trim() !== '' && k.texto.length <= 300)
-  .filter((k) => {
+  .map((k) => (k && typeof k === 'object' ? { k, texto: typeof k.texto === 'string' && k.texto.trim() !== '' && k.texto.length <= 300 ? k.texto.trim() : '', adIds: adIdsDe(k) } : null))
+  .filter((x) => x && (x.texto !== '' || x.adIds.length > 0))
+  .filter(({ k }) => {
     const desde = Date.parse(String(k.inicio || ''));
     const hasta = Date.parse(String(k.fin || ''));
     const ahora = Date.now();
     return Number.isFinite(desde) && Number.isFinite(hasta) && desde <= ahora && ahora < hasta;
   })
   .slice(0, 10)
-  .map((k) => ({ id: String(k.id || '').slice(0, 60), texto: k.texto.trim() })));
+  .map((x) => ({ id: String(x.k.id || '').slice(0, 60), texto: x.texto, adIds: x.adIds })));
 
 return [{ json: conPresentacion({
   ...base,

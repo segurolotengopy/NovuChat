@@ -128,9 +128,21 @@ Cartera lee en el paso P0. Ejemplos de forma, sin valor real: `NovuChat ingesta
 | 2 | `nube-salida-persona.sh --agregar-alias <ALIAS>` en seco, luego `--aplicar --confirmo produccion`: crea ruta y clave en `SALIDA_PERSONA_RUTAS` y deja la **entrega** en `$XDG_RUNTIME_DIR` | Rearquitectura | **Sí** (Secret Manager) | Una por acción |
 | 3 | `cargar-timbre-n8n.sh ... --aplicar --confirmo produccion`: crea la credencial del timbre y el flujo **inactivo** y borra la entrega | Cartera | **Sí** (n8n) | Una por acción |
 | 4 | Redespliegue de `enviarComoPersona` (el secreto queda fijo por versión) | Rearquitectura | **Sí** (despliegue) | Una por acción |
-| 5 | `cargar-timbre-n8n.sh ... --activar --aplicar --confirmo produccion`: empieza el barrido de cada minuto | Cartera | **Sí** (n8n) | Una por acción |
+| 5 | `cargar-timbre-n8n.sh ... --activar --aplicar --confirmo produccion`: empieza el barrido de cada 15 s | Cartera | **Sí** (n8n) | Una por acción |
+| Recarga | `cargar-timbre-n8n.sh --alias <ALIAS> --cred-ingesta <NOMBRE_INGESTA> --cred-envio <NOMBRE_ENVIO> --cred-rele <NOMBRE_RELE> [--rele-inerte --canal-graph] --recargar` en seco y luego `--aplicar --confirmo produccion`: actualiza el flujo **vivo** con la versión nueva de `Flujos/salida-de-persona.json`, **sin entrega**, sin Secret Manager y sin tocar credenciales ni claves; conserva la ruta del timbre del flujo vivo y su estado activo/inactivo. Sale 2 sin escribir si el flujo vivo no es el de ese alias o su Timbre no es el esperado, y también si está activo con cambios sin publicar | Cartera | **Sí** (n8n) | Una por acción |
 | 6 | Bandera `consolaConversaciones` y roles (paquete de encendido de «Tomar») | Cartera | **Sí** (Firestore, Auth) | Una por acción |
-| R | Reversión: `--quitar --aplicar`; `nube-salida-persona.sh --quitar-alias <ALIAS> --aplicar` y redespliegue; bandera a `clasica` | Cartera / Rearquitectura | **Sí** | Una por acción |
+| R | Reversión: `--quitar --aplicar` (o, tras una recarga, revertir el JSON versionado y volver a correr `--recargar`); `nube-salida-persona.sh --quitar-alias <ALIAS> --aplicar` y redespliegue; bandera a `clasica` | Cartera / Rearquitectura | **Sí** | Una por acción |
+
+**Recarga de todos los alias con un solo procedimiento: `--credenciales-del-vivo`.** Los nombres de las credenciales no siguen ninguna convención entre comercios («NovuChat ingesta (Q'Taco)», «WhatsApp QTaco 3727 (envio)», «Graph WhatsApp Dra. Emma (Bearer)»…) y varios alias se cargaron con relé inerte sin credencial propia de relé. En lugar de adivinarlos, `--recargar --credenciales-del-vivo` (sin `--cred-*`; no se combinan) los toma del flujo **vivo** del alias, ya validado como propio: ingesta en «Reclamar», «Leer adjunto» y «Confirmar»; envío en «Enviar por Graph», «Subir a Meta» y «Enviar adjunto por Graph»; relé en «Enviar por el relé». El nombre y el tipo salen de la lista viva de credenciales **por id** (el nombre guardado en el nodo puede estar viejo) y el seco los **imprime** (los nombres no son secretos; ids, rutas y claves no se imprimen). Después se aplica exactamente la misma validación y atadura al número del alias que con `--cred-*`: no se relaja ningún cerrojo. Sale 2 sin escribir si un rol no tiene credencial en el vivo o si dos nodos del mismo rol citan credenciales distintas, y lo dice. Si el relé del vivo es `http://relay-inerte.invalid`, hay que repetir `--rele-inerte --canal-graph` (como hoy) y se acepta la credencial que el vivo ya cita en «Enviar por el relé», aunque no se llame «Relé inerte (<ALIAS>)».
+
+Procedimiento para recargar todos los alias (lo ejecuta Claude, uno por vez, con el botón de Andres por acción):
+
+1. Por cada `<ALIAS>`: seco con `cargar-timbre-n8n.sh --alias <ALIAS> --recargar --credenciales-del-vivo [--rele-inerte --canal-graph]`. Si el relé del alias es inerte y no se pasaron las banderas, aborta con 2 y lo dice: se repite con ellas. Sale 1 si hay algo que hacer, 0 si ya está igual, 2 si se niega.
+2. Se revisan los nombres impresos contra el comercio del alias.
+3. Con el seco en 1, la misma orden con `--aplicar --confirmo produccion`.
+4. Un alias que sale 2 por «rol sin credencial» o «credenciales distintas en un rol» no se fuerza: se corrige primero el flujo vivo (con la sesión dueña) o se usa `--cred-*` con los nombres confirmados.
+
+**El respaldo de `--recargar` NO se restaura tal cual:** lleva `path="<capacidad>"` (la ruta del timbre no se respalda). Para volver atrás se revierte el JSON versionado y se vuelve a correr `--recargar`, que copia la ruta del flujo vivo. `--recargar` tampoco cambia el relé de pasada: aborta con 2 si la URL del relé que escribiría no es la del flujo vivo (repita o quite `--rele-inerte --canal-graph` según cómo se cargó).
 
 **Los pasos 2 y 3 van en la MISMA sesión** y con el mismo `$XDG_RUNTIME_DIR`: la
 entrega (ruta y clave del timbre) no se deja pendiente ni la lee nadie; el paso 3 la
@@ -172,27 +184,31 @@ Se corre primero cada uno **sin** `--aplicar` y se lee entero.
 - No imprime la clave del timbre, la ruta, el `phoneNumberId` ni la URL del relé.
 - No activa el flujo al cargarlo (`--activar` es un paso aparte) y no activa ningún
   WhatsApp Trigger.
-- Un `SALIDA_PERSONA_RUTAS` sin el alias del cliente deja los envíos de persona en
-  `pendiente` y caducan; el asistente sigue normal.
+- Un `SALIDA_PERSONA_RUTAS` sin el alias del cliente no tiene timbre, pero el flujo de ese número
+  igual reclama por el barrido (cada 15 s): el ensayo V1 del 21/11 aceptó 3 de 3 mensajes
+  (reclamados entre 44 y 54 s). Sin flujo publicado para el número, el `pendiente` caduca a los 2 minutos;
+  el asistente sigue normal.
 
 ## Después del traslado (~07/11, primer cliente real)
 
 El relé deja de ser inerte cuando la sesión de WhatsApp-Modular emite la clave real
 (con «sí» de Andres) y `rutasWhatsApp/{numero}.canalSalida` pasa a `rele`. Ese día
 se actualiza **el valor** de la credencial del relé (no su nombre) y se recarga el
-flujo **sin** `--rele-inerte`, con la fila del relé en la tabla. Ningún script
+flujo con `--recargar` **sin** `--rele-inerte`, con la fila del relé en la tabla. Ningún script
 escribe hoy `canalSalida`: lo prepara Cartera aparte, y antes del corte se devuelven
 las conversaciones tomadas.
 
 ## Decisión pendiente
 
-**¿Quién crea la credencial inerte del relé de cada cliente real, si no existe?**
-Este cambio no crea credenciales (decisión de Principal). Si `cliente04` o
-`cliente05` no tienen una `httpHeaderAuth` con valor inerte para el relé, hace falta
-una de estas dos salidas, que decide Principal: (a) crearla a mano en el panel de
-n8n con un valor inerte, o (b) agregar al script un modo acotado que cree solo esa
-con un valor inerte fijo (sin ningún secreto) y la registre como creada por él. Sin
-una de las dos, el paso 1 aborta nombrando el rol que falta.
+**Resuelta (Principal, 21/11/2026): opción (b).** Si un cliente real no tiene una `httpHeaderAuth` inerte para
+el relé, la crea `cargar-timbre-n8n.sh --alias <ALIAS> --env <archivo> --crear-rele-inerte`: SOLO esa credencial,
+con nombre fijo `Relé inerte (<ALIAS>)` y valor fijo `Bearer INERTE-NO-ENVIAR` (ningún secreto). Seco por omisión
+(solo lee y dice si existe; sale 1 si falta, 0 si ya está); con `--aplicar --confirmo produccion` la crea, la anota
+en el registro de lo creado por el script y relee. No pisa nada: otro tipo con ese nombre o duplicados abortan sin
+escribir. De `--env` solo lee `N8N_BASE_URL` y `N8N_API_KEY` (ni gcloud ni `WA_TOKEN`). Después se usa como
+`--cred-rele "Relé inerte (<ALIAS>)" --rele-inerte --canal-graph`. No sirve para los alias de ensayo (ahí
+`--crear-credenciales` ya crea la suya) ni se combina con otro modo. Reversión: borrar esa credencial en n8n
+(nada la cita hasta que se carga el flujo del alias).
 
 **Sospecha abierta: token real en el rol relé.** Hoy, con `--rele-inerte` la URL del
 relé del flujo es inerte y la credencial del relé no viaja a ningún lado útil. Pero si

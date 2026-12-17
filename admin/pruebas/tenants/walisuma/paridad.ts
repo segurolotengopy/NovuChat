@@ -1,0 +1,703 @@
+/**
+ * LA RED DE PARIDAD DE WALISUMA (Etapa 0 de la migración a la nueva arquitectura; meta cerrada en `PARIDAD.md`). Módulo compartido por `paridad*.test.ts` (no es una suite).
+ *
+ * Corre el MISMO guion contra dos flujos (ANTES: copia congelada de origin/main al 29/11/2026; AHORA: el JSON versionado) con los mismos dobles y el mismo reloj, y de cada turno
+ * saca una HUELLA canónica y serializable: lo que el cliente recibe (el cuerpo completo enviado a Meta), los avisos al comercio, lo que se reporta a la ingesta, la llamada al modelo,
+ * el cotejo y el guardado del comprobante, las escrituras del miniCRM, las esperas y el fallo; y al final del guion, el estado guardado por teléfono (datos estáticos del flujo).
+ *
+ * NORMALIZACIONES (solo lo que no es determinista por construcción; todo lo demás se compara tal cual):
+ *   1. El ORDEN DE LAS CLAVES de los objetos se ordena (`canonico`): el orden de claves de un JSON no cambia lo que Meta recibe ni lo que el servidor lee. El orden de las LISTAS se respeta.
+ *   2. Los ids de mensaje y de entrega entrantes (`wamid`, `x-aab1-delivery-id`) se fijan por paso (`wamid.PAR…`, `entrega.PAR…`): el mundo los numera con un contador global que depende de
+ *      cuántas suites corrieron antes en el mismo proceso. Son la ENTRADA, no la salida: ANTES y AHORA reciben exactamente los mismos.
+ *   3. De la huella se DESCARTAN las credenciales: las cabeceras (`headerParameters`, `sendHeaders`), los campos de autenticación del nodo y cualquier `Bearer …` o `access_token=…` que aparezca en un texto se reemplazan por «[oculto]».
+ *      Los parámetros `jsonBody`/`bodyParameters` no se repiten en `llamadas` (ya van como `cuerpo`).
+ *   Nada más: el reloj ya es fijo (`ahoraMs`), el modelo simulado es una función del texto, y los demás identificadores salen del flujo.
+ *
+ * El modelo simulado de un guion depende del TEXTO del cliente (o del historial que recibe), nunca de un contador compartido entre los dos flujos.
+ */
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Flujo, J } from '../../lib/flujo';
+import type { Doble, LlamadaDoble, Mundo, ResultadoTurno } from '../../lib/n8n-de-mentira';
+import {
+  ANA, BETO, CATALOGO, COMPROBANTE, ENTREGA, ENVIO, EXTRANJERO, PID, REC, SUSPENDIDO, cotejoEnRevision, cotejoMontoDistinto, cotejoValidoConCodigo, crear, entrega, mAudio, mDocumento, mImagen, mSticker, mTexto, modelo,
+  panelConQr, panelOk, panelSinCobro, valorMeta, type Opciones,
+} from './mundo';
+
+// ------------------------------------------------------------------------------------------------ tipos
+// Lo genérico vive en `lib/paridad.ts` (sin nada de ningún cliente); aquí se reexporta con las opciones del mundo de Walisuma.
+import { canonico, compararConDetalle as compararConDetalleComun, describirDiferencia, type Cotejo, type Diferencia, type DiferenciaDeclarada, type Huella, type ResultadoGuion, type Guion as GuionComun, type Paso as PasoComun, type PasoCarrito as PasoCarritoComun, type PasoMensaje as PasoMensajeComun } from '../../lib/paridad';
+export { canonico, describirDiferencia };
+export type { Cotejo, Diferencia, DiferenciaDeclarada, Huella, ResultadoGuion };
+/** Las opciones del mundo de un guion (todas las de `mundo.ts` menos el flujo, que lo pone `correrGuion`). */
+export type OpcionesGuion = Omit<Opciones, 'flujo'>;
+export type PasoMensaje = PasoMensajeComun<OpcionesGuion>;
+export type PasoCarrito = PasoCarritoComun<OpcionesGuion>;
+export type Paso = PasoComun<OpcionesGuion>;
+export type Guion = GuionComun<OpcionesGuion>;
+
+// ------------------------------------------------------------------------------------------------ la tabla de diferencias declaradas
+/**
+ * Las diferencias INTENCIONALES entre ANTES y AHORA. Hoy: el cambio de P2 (Etapa 5) y el del PR del QR (03/12/2026). Cada fila nombra el guion, el turno (`'*'` = todos; `'final'` = el estado), el `campo` (la ruta de la huella;
+ * también vale el prefijo: `mensajes[0]` cubre todo lo de adentro), el porqué y quién lo autorizó. `comparar` las descuenta; una prueba falla si una declarada YA NO ocurre, así que la tabla solo puede achicarse.
+ */
+/**
+ * ETAPA 5, P2 (decisión de Andres, 02/12/2026): el carrito del catálogo web ADOPTA la regla común de `pedido-del-carrito.js`. De sus tres cambios, los guiones muestran UNO: el nombre de lo que no entró sale del catálogo vivo y no de la carga
+ * («Pieza fantasma», un id que el catálogo no conoce, pasa a «una pieza»). Es el ÚNICO texto que cambia: `etapa-5.test.ts` comprueba que el ANTES, con ese nombre cambiado, es igual al AHORA letra por letra. Los otros dos cambios (los topes de
+ * 50 renglones y 99 unidades, y el precio o el total distinto = «listo para confirmar» en vez del QR) no ocurren en ningún guion y se prueban en `etapa-5.test.ts`, cada uno con su contraprueba negada.
+ */
+const P2 = (guion: string, turno: number, campos: string[]): DiferenciaDeclarada[] => campos.map((campo) => ({
+  guion, turno, campo,
+  porque: 'P2: el nombre de la pieza que no entró sale del catálogo, nunca de la carga; un id que el catálogo no conoce se nombra «una pieza» (regla común `pcLineasDelCarrito`)',
+  autorizadoPor: 'Andres, por botón, 02/12/2026 (P2)',
+}));
+const CAMPOS_DEL_TEXTO = (i: number, j: number): string[] => [`ingesta[${i}].cuerpo.texto`, `llamadas[${j}].cuerpo.interactive.body.text`, `llamadas[${j + 1}].cuerpo.texto`, 'mensajes[0].payload.interactive.body.text'];
+/**
+ * PR DEL QR (decisión de Andres por botón, 02/12/2026, «Recortar: QR aparte»): con el cobro REAL abierto, (a) el prompt del modelo suma UNA instrucción (dato `textos.promptCobroAbierto`: nunca nombrar el QR) y (b) si la entrega cambió en el turno, el CÓDIGO
+ * antepone la frase fija del comercio (dato `textos.cobroSigueAbierto`) al texto del modelo, en el MISMO mensaje. El filtro de datos de pago NO se afloja. `qr-cobro-abierto.test.ts` comprueba que el ANTES, con la instrucción y la frase añadidas, es igual al AHORA letra por letra.
+ */
+const QR_PROMPT = (guion: string, turno: number): DiferenciaDeclarada[] => ['llamadas[5].cuerpo.systemInstruction.parts[0].text', 'modelo[0].systemInstruction.parts[0].text'].map((campo) => ({
+  guion, turno, campo,
+  porque: 'PR del QR: con un cobro real abierto el prompt suma la instrucción de no nombrar el QR (dato `promptCobroAbierto`)',
+  autorizadoPor: 'Andres, por botón, 02/12/2026 («Recortar: QR aparte»)',
+}));
+const QR_FRASE = (guion: string, turno: number): DiferenciaDeclarada[] => ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body'].map((campo) => ({
+  guion, turno, campo,
+  porque: 'PR del QR: con el cobro abierto y la entrega cambiada, el código antepone la frase fija «Su QR sigue abierto…» (dato `cobroSigueAbierto`) en el mismo mensaje',
+  autorizadoPor: 'Andres, por botón, 02/12/2026 («Recortar: QR aparte»)',
+}));
+/**
+ * FOTOS DE CAMPAÑA (cambio de conducta DECLARADO, decisión de Andres por botón, 03/12/2026: «Como dato + visión»): el prompt del nodo «Describir imagen» suma, al final, la nota del Paso 2 del anexo
+ * (describir con precisión el objeto y su contexto si la imagen NO es un comprobante). Es una sola diferencia, en la llamada de visión (`llamadas[6]`); las reglas y los campos del comprobante no cambian
+ * (`fotos-de-campana.test.ts` lo prueba: el texto de antes es un prefijo exacto del de ahora).
+ */
+const NOTA_IMAGEN = (guion: string, turnos: number[]): DiferenciaDeclarada[] => turnos.map((turno) => ({
+  guion, turno, campo: 'llamadas[6].parametros.text',
+  porque: 'fotos de campaña: el prompt de «Describir imagen» suma la nota del Paso 2 del anexo (nombrar el objeto y su contexto si no es un comprobante); las reglas del comprobante no cambian',
+  autorizadoPor: 'Andres, por botón, 03/12/2026 («Como dato + visión» y «Construir ya, publicar luego»)',
+}));
+/**
+ * RECLAMO DE SILVANA (04/12/2026; Andres ordenó arreglarlo). Cambio de conducta DECLARADO, con 0 mensajes por conversación agregados o quitados: la política de envío («Sobre el envío: …») ya no se agrega cuando el cliente
+ * no pregunta por el envío (guion `textos-del-pedido`, turno 10). `reclamo-silvana.test.ts` lo prueba con sus casos negados. «Fuera de catálogo» no altera ningún guion (solo dispara con verbos de existencia o búsqueda).
+ */
+const RECLAMO_ENVIO = (guion: string, turno: number): DiferenciaDeclarada[] => ['ingesta[1].cuerpo.texto', 'llamadas[6].cuerpo.text.body', 'llamadas[7].cuerpo.texto', 'mensajes[0].payload.text.body'].map((campo) => ({
+  guion, turno, campo,
+  porque: 'reclamo de Silvana: elegir el modo de entrega ya no agrega «Sobre el envío…»; la política sale solo cuando preguntan por el envío (`pvPreguntaEnvio`)',
+  autorizadoPor: 'Andres, orden en el chat, 04/12/2026 (reclamo de Silvana)',
+}));
+/**
+ * PRODUCTO BUSCADO (reclamo de Silvana, compuerta ronda 2, 04/12/2026): el modelo EXTRAE y el código VERIFICA si el producto por el que preguntan está en el catálogo. Cambia SOLO la llamada al modelo de conversación: el prompt suma el campo
+ * `productoBuscado` (dato `promptVoz`) y el esquema de la respuesta suma ese campo, obligatorio. No cambia ningún mensaje al cliente ni ningún aviso; las pruebas de la conducta son de `reclamo-silvana.test.ts`.
+ */
+const PRODUCTO_BUSCADO = (guion: string, llamada: number): DiferenciaDeclarada[] => [`llamadas[${llamada}].cuerpo.generationConfig.responseSchema`, `llamadas[${llamada}].cuerpo.systemInstruction.parts[0].text`, 'modelo[0].generationConfig.responseSchema', 'modelo[0].systemInstruction.parts[0].text'].map((campo) => ({
+  guion, turno: '*' as const, campo,
+  porque: 'reclamo de Silvana (ronda 2): la llamada al modelo suma el campo `productoBuscado` (prompt y esquema de la respuesta); el código lo verifica contra el catálogo',
+  autorizadoPor: 'Andres, orden en el chat, 04/12/2026 (reclamo de Silvana; método «el modelo extrae y el código verifica»)',
+}));
+/**
+ * PROMPT EN POSITIVO (05/12/2026): el `promptVoz` cambia una instrucción («Si algo no figura, ofreces con gusto las piezas del catálogo más cercanas y preguntas qué busca, sin decir que no lo tienen»). Cambia SOLO la instrucción
+ * de sistema de la llamada al modelo de conversación; el filtro de código (`vdSinNegacionDeDisponibilidad`) solo actúa en el turno «fuera de catálogo» y no cambia ningún guion. Pruebas: `reclamo-silvana.test.ts`, bloque (c).
+ */
+const PROMPT_EN_POSITIVO = (guion: string, llamada: number): DiferenciaDeclarada[] => [`llamadas[${llamada}].cuerpo.systemInstruction.parts[0].text`, 'modelo[0].systemInstruction.parts[0].text'].map((campo) => ({
+  guion, turno: '*' as const, campo,
+  porque: 'el prompt de la voz pide ofrecer con gusto las piezas más cercanas cuando algo no figura, sin decir que no lo tienen (respuestas en positivo fuera de catálogo)',
+  autorizadoPor: 'Andres, botón del 05/12/2026 («Código + prompt», «Usar esa redacción»)',
+}));
+const GUIONES_CON_MODELO = ['venta-completa-texto', 'envio-bajo-umbral-ubicacion', 'carrito-catalogo-web', 'cobro-cambiado-cierra', 'cobro-cambiado-servidor-no-cierra', 'qr-abierto-pide-envio', 'comprobante-por-corregir', 'comprobante-valido', 'comprobante-sin-cotejo', 'miniCRM', 'avisos', 'derivacion-por-motivo', 'baja', 'identidad', 'puerta', 'fallas', 'textos-del-pedido', 'qr-y-pedido', 'carrito-listo-largo'];
+/**
+ * TEXTO DE RECHAZO EN POSITIVO (10/12/2026; reclamo de Andres: «el texto del rechazo también está mal, porque no solamente acepta texto»). Cambia el dato `textos.cortes` (lo que ve el cliente que manda un tipo que el flujo
+ * no lee): de «…solo podemos leer texto, notas de voz, fotos y archivos PDF…» a «Recibimos su mensaje. Puede escribirnos, mandarnos una nota de voz, una foto o un PDF, como prefiera.». Un mensaje, igual que antes (0 agregados).
+ * `texto-de-rechazo-en-positivo.test.ts` lo prueba y niega las palabras prohibidas.
+ */
+const TEXTO_DE_RECHAZO = (guion: string, turno: number): DiferenciaDeclarada[] => ['ingesta[1].cuerpo.texto', 'llamadas[3].cuerpo.text.body', 'llamadas[4].cuerpo.texto', 'mensajes[0].payload.text.body'].map((campo) => ({
+  guion, turno, campo,
+  porque: 'el texto fijo de rechazo (`textos.cortes`) dice en positivo lo que el cliente sí puede mandar, sin «solo»',
+  autorizadoPor: 'Andres, por botón «Más corto», 10/12/2026 (reclamo sobre el texto de rechazo)',
+}));
+export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
+  ...TEXTO_DE_RECHAZO('medios', 9),
+  ...GUIONES_CON_MODELO.flatMap((g) => PRODUCTO_BUSCADO(g, 5)), ...PRODUCTO_BUSCADO('medios', 7),
+  ...GUIONES_CON_MODELO.flatMap((g) => PROMPT_EN_POSITIVO(g, 5)), ...PROMPT_EN_POSITIVO('medios', 7),
+  ...RECLAMO_ENVIO('textos-del-pedido', 10),
+  ...QR_PROMPT('envio-bajo-umbral-ubicacion', 4),
+  ...QR_PROMPT('cobro-cambiado-cierra', 3), ...QR_PROMPT('cobro-cambiado-cierra', 4), ...QR_PROMPT('cobro-cambiado-cierra', 5),
+  ...QR_PROMPT('cobro-cambiado-servidor-no-cierra', 3),
+  ...QR_PROMPT('textos-del-pedido', 22), ...QR_PROMPT('qr-y-pedido', 7),
+  ...[3, 4, 5].flatMap((t) => [...QR_PROMPT('qr-abierto-pide-envio', t), ...QR_FRASE('qr-abierto-pide-envio', t)]),
+  ...P2('carrito-catalogo-web', 6, CAMPOS_DEL_TEXTO(1, 2)),
+  ...P2('carrito-listo-largo', 2, CAMPOS_DEL_TEXTO(0, 1)),
+  ...P2('carrito-listo-largo', 4, CAMPOS_DEL_TEXTO(0, 1)),
+  ...P2('carrito-listo-largo', 6, CAMPOS_DEL_TEXTO(1, 2)),
+  ...NOTA_IMAGEN('comprobante-por-corregir', [3, 4, 5, 6, 7, 8]), ...NOTA_IMAGEN('comprobante-sin-cotejo', [3, 4, 5]), ...NOTA_IMAGEN('comprobante-sin-pedido', [1, 2]), ...NOTA_IMAGEN('comprobante-valido', [3]),
+  ...NOTA_IMAGEN('derivacion-por-motivo', [15, 16]), ...NOTA_IMAGEN('medios', [4, 6, 7]), ...NOTA_IMAGEN('miniCRM', [4]), ...NOTA_IMAGEN('textos-del-pedido', [25, 26, 29]), ...NOTA_IMAGEN('venta-completa-texto', [5]),
+];
+
+// ------------------------------------------------------------------------------------------------ canónico y diferencias (el comparador es el común; aquí solo se fija la tabla de Walisuma por omisión)
+/** Todas las diferencias entre dos corridas, separando las declaradas de las nuevas y diciendo qué declaradas ya no ocurren. */
+export const compararConDetalle = (antes: ResultadoGuion[], ahora: ResultadoGuion[], declaradas: DiferenciaDeclarada[] = DIFERENCIAS_DECLARADAS): Cotejo => compararConDetalleComun(antes, ahora, declaradas);
+/** La lista de diferencias NUEVAS (las no declaradas), legible: guion, turno, campo, antes, ahora. */
+export const comparar = (antes: ResultadoGuion[], ahora: ResultadoGuion[], declaradas: DiferenciaDeclarada[] = DIFERENCIAS_DECLARADAS): Diferencia[] => compararConDetalle(antes, ahora, declaradas).nuevas;
+
+
+// ------------------------------------------------------------------------------------------------ el miniCRM (dobles de Google Sheets)
+const AQUI = dirname(fileURLToPath(import.meta.url));
+const RAIZ = join(AQUI, '../../../..');
+export const ID_PLANILLA = 'PlanillaDePruebaDeWalisumaParaElMiniCrm01';
+type Col = { letra: string; titulo: string };
+/** Los títulos de la fila 3 de la planilla, de la A a la T, del dato del tenant (los mismos que usa `crm.test.ts`). */
+const TITULOS_PLANILLA: string[] = (() => {
+  const mapa = (JSON.parse(readFileSync(join(RAIZ, 'admin/scripts/datos/walisuma/walisuma.json'), 'utf8')) as J)['crm'] as J;
+  const todas: Col[] = [...Object.values(mapa['columnas'] as Record<string, Col>), ...Object.values(mapa['equipo'] as Record<string, Col>)];
+  return todas.filter((c) => c.letra <= 'T').sort((a, b) => a.letra.localeCompare(b.letra)).map((c) => c.titulo);
+})();
+interface Planilla { dobles: Record<string, Doble>; escrituras: J[] }
+/**
+ * Una planilla de mentira. La búsqueda por teléfono NO devuelve lo que el flujo agregó (el arnés no filtra como Google): solo una fila que ya existía para el teléfono BETO, para que su
+ * primer turno ACTUALICE; los demás teléfonos son filas nuevas («Agregar fila»). Cada escritura se anota en `escrituras` (de a un turno).
+ */
+function planilla(): Planilla {
+  const p: Planilla = { dobles: {}, escrituras: [] };
+  // La fila ya escrita lleva TODAS las columnas de la fila 3 (el flujo se niega a escribir si los encabezados leídos no son exactamente los esperados).
+  const previa: J = { ...Object.fromEntries(TITULOS_PLANILLA.map((t) => [t, ''])), row_number: 7, 'ID Lead': 'LEAD-0900', 'Fecha Registro': '2026-10-01', 'Teléfono WhatsApp': BETO, 'Clasificación': 'Frío', 'Estado Comercial': 'Sin seguimiento', 'Origen / Canal': 'Chatbot WhatsApp IA' };
+  p.dobles['Buscar teléfono en planilla'] = (ll) => (String(ll.item['telefono'] ?? ll.item['from'] ?? '') === BETO ? [{ ...previa }] : []);
+  p.dobles['Leer IDs de la planilla'] = () => [{ row_number: 4, 'ID Lead': 'LEAD-1010' }];
+  p.dobles['Leer encabezados de la planilla'] = () => [{ values: [TITULOS_PLANILLA] }];
+  p.dobles['Agregar fila'] = (ll) => { p.escrituras.push({ nodo: 'Agregar fila', fila: ll.item }); return {}; };
+  p.dobles['Actualizar fila'] = (ll) => { p.escrituras.push({ nodo: 'Actualizar fila', fila: ll.item }); return {}; };
+  return p;
+}
+
+// ------------------------------------------------------------------------------------------------ correr un guion
+const esCarrito = (p: Paso): p is PasoCarrito => 'carrito' in p;
+const slug = (s: string): string => s.replace(/[^a-z0-9]+/gi, '-');
+
+/** Cambia valores de «Config base» en un mundo ya armado (como lo hace `crearMundo` con `configBase`; sirve para variar un dato de un paso a otro). */
+function ponerBase(mundo: Mundo, base: Record<string, unknown>): void {
+  const set = mundo.flujo.nodes.find((n) => n.name === 'Config base');
+  const lista = (((set?.parameters as J | undefined)?.['assignments'] as J | undefined)?.['assignments'] as J[] | undefined) ?? [];
+  for (const [nombre, valor] of Object.entries(base)) {
+    const a = lista.find((x) => x['name'] === nombre);
+    if (a) a['value'] = valor;
+    else lista.push({ id: `cb_${nombre}`, name: nombre, type: typeof valor === 'number' ? 'number' : typeof valor === 'boolean' ? 'boolean' : 'string', value: valor });
+  }
+}
+const BASE_PLANILLA = { planillaProspectosId: ID_PLANILLA, planillaProspectosHoja: 'Leads_CRM' };
+
+const PARAMETROS_OCULTOS = ['headerParameters', 'sendHeaders', 'authentication', 'genericAuthType', 'nodeCredentialType', 'jsonBody', 'bodyParameters'];
+const sinSecretos = (v: unknown): unknown => {
+  if (typeof v === 'string') return v.replace(/Bearer\s+\S+/gi, 'Bearer [oculto]').replace(/(access_token|token)=[^&\s"']+/gi, '$1=[oculto]');
+  if (Array.isArray(v)) return v.map(sinSecretos);
+  if (v !== null && typeof v === 'object') return Object.fromEntries(Object.entries(v as J).map(([k, x]) => [k, sinSecretos(x)]));
+  return v;
+};
+
+export function correrGuion(flujo: Flujo, guion: Guion): ResultadoGuion {
+  const crm = guion.planilla ? planilla() : null;
+  /** Las llamadas a dobles del turno en curso (todas, en orden). */
+  const llamadasDelTurno: J[] = [];
+  const envolver = (dobles: Record<string, Doble>): void => {
+    for (const nombre of Object.keys(dobles)) {
+      const original = dobles[nombre] as Doble;
+      dobles[nombre] = (ll: LlamadaDoble) => {
+        const parametros = Object.fromEntries(Object.entries(ll.parametros).filter(([k]) => !PARAMETROS_OCULTOS.includes(k)));
+        // Foto exacta (07/12/2026): «Comparar con fotos de referencia» es el único nodo nuevo y no existe en la copia congelada; con el doble por omisión (`sin_referencias`) no cambia nada de lo que ve el cliente. Su llamada
+        // no entra en la red de paridad (la prueba su propia suite: `foto-exacta-flujo.test.ts`), para no correr los índices de `llamadas[n]` que declaran las diferencias.
+        if (ll.nodo === 'Comparar con fotos de referencia') return typeof original === 'function' ? original(ll) : original;
+        llamadasDelTurno.push({ nodo: ll.nodo, metodo: ll.metodo, url: sinSecretos(ll.url), parametros: sinSecretos(parametros), cuerpo: sinSecretos(ll.cuerpo ?? null) } as J);
+        return typeof original === 'function' ? original(ll) : original;
+      };
+    }
+  };
+  let vigentes: OpcionesGuion = { ...(guion.opciones ?? {}), ...(crm ? { base: { ...BASE_PLANILLA, ...(guion.opciones?.base ?? {}) } } : {}) };
+  const montar = (o: OpcionesGuion): Mundo => { const m = crear({ ...o, flujo }); if (crm) Object.assign(m.dobles, crm.dobles);
+    // El indicador de escritura es una llamada a Meta sin efecto en el turno (rama lateral y hoja): el arnés la deja pasar sin doble. Aquí lleva un doble vacío solo para que su cuerpo entre en la huella.
+    if (!m.dobles['Indicador de escritura'] && flujo.nodes.some((n) => n.name === 'Indicador de escritura')) m.dobles['Indicador de escritura'] = () => ({});
+    envolver(m.dobles);
+    return m;
+  };
+  const mundo = montar(vigentes);
+  const turnos: Huella[] = [];
+  const planes: (string | null)[] = [];
+  let n = 0;
+  for (const paso of guion.pasos) {
+    n++;
+    let reloj: number | undefined;
+    if (paso.opciones) {
+      const { base, ahoraMs, ...resto } = paso.opciones;
+      reloj = ahoraMs;
+      vigentes = { ...vigentes, ...resto, ...(base ? { base: { ...(vigentes.base ?? {}), ...base } } : {}) };
+      if (Object.keys(resto).length > 0) Object.assign(mundo.dobles, montar(vigentes).dobles); // los dobles de las opciones nuevas; los del miniCRM vuelven a montarse con el mismo registro
+      if (base) ponerBase(mundo, base);
+    }
+    if (reloj !== undefined) mundo.avanzar((reloj - mundo.ahora()) / 60_000);
+    const opcionesTurno = { tolerarFallo: true, ...(reloj !== undefined ? { avanzarMin: 0 } : {}) };
+    crm && (crm.escrituras.length = 0);
+    llamadasDelTurno.length = 0;
+    let t: ResultadoTurno;
+    if (esCarrito(paso)) {
+      const cabeceras = paso.cabeceras ?? { 'x-novuchat-numero': PID, 'x-novuchat-timestamp': String(mundo.ahora()), 'x-novuchat-signature': `sha256=${'0'.repeat(64)}` };
+      t = mundo.turno({ headers: cabeceras, body: paso.carrito }, { ...opcionesTurno, via: 'Carrito del catálogo' });
+    } else {
+      const id = `${slug(guion.nombre)}.${n}`;
+      t = mundo.turno(entrega(valorMeta(paso.msg, paso.tel, { wamid: paso.wamid ?? `wamid.PAR.${id}`, phoneId: paso.phoneId, contacto: paso.contacto }), paso.entrega ?? `entrega.PAR.${id}`), opcionesTurno);
+    }
+    turnos.push(huellaDe(t, crm?.escrituras ?? [], llamadasDelTurno));
+    planes.push(((t.porNodo['Armar mensajes'] ?? [])[0]?.['plan'] as string | undefined) ?? null);
+  }
+  const repetidos = Object.fromEntries([...mundo.repetidos.entries()].map(([nodo, vistos]) => [nodo, [...vistos].sort()]));
+  return { guion: guion.nombre, turnos, estado: canonico({ sd: mundo.sd, sdNodos: mundo.sdNodos, repetidos }), planes };
+}
+
+function huellaDe(t: ResultadoTurno, escrituras: J[], llamadas: J[]): Huella {
+  const reg = (nodo: string): unknown[] => t.registro.filter((r) => r.nodo === nodo).map((r) => canonico(r.cuerpo ?? null));
+  const envio = (e: ResultadoTurno['mensajes'][number]): J => ({ nodo: e.nodo, a: e.a, respaldo: e.respaldo, ok: e.ok, payload: canonico(e.payload) });
+  return canonico({
+    mensajes: t.mensajes.map(envio),
+    avisos: t.avisos.map(envio),
+    ingesta: t.registro.filter((r) => r.rol === 'ingesta').map((r) => ({ nodo: r.nodo, ok: r.ok, cuerpo: r.cuerpo ?? null })),
+    modelo: reg('Conversar con el modelo'),
+    cotejo: reg('Cotejar en el servidor'),
+    guardarComprobante: reg('Guardar comprobante'),
+    crm: escrituras.map((e) => ({ ...e })),
+    esperas: t.esperas.map((e) => ({ nodo: e.nodo, segundos: e.segundos })),
+    fallo: t.fallo ? { nodo: t.fallo.nodo, mensaje: t.fallo.mensaje } : null,
+    llamadas: llamadas.map((l) => ({ ...l })),
+    webhook: t.respuestasWebhook.map((r) => ({ nodo: r.nodo, codigo: r.codigo, respondWith: r.respondWith, cuerpo: r.cuerpo ?? null })),
+  }) as Huella;
+}
+
+export const correrTodos = (flujo: Flujo, guiones: Guion[] = GUIONES): ResultadoGuion[] => guiones.map((g) => correrGuion(flujo, g));
+
+// ------------------------------------------------------------------------------------------------ utilidades de los guiones
+const msg = (tel: string, texto: string, op: Partial<PasoMensaje> = {}): PasoMensaje => ({ tel, msg: mTexto(texto), ...op });
+const med = (tel: string, m: J, op: Partial<PasoMensaje> = {}): PasoMensaje => ({ tel, msg: m, ...op });
+/** El último texto que escribió el cliente, tal como lo recibe el modelo. */
+const ultimo = (ll: LlamadaDoble): string => { const c = ((ll.cuerpo?.['contents'] ?? []) as { parts: { text: string }[] }[]); return c[c.length - 1]?.parts[0]?.text ?? ''; };
+/** Un modelo simulado que es función del TEXTO del cliente: la primera regla cuyo patrón coincide; si ninguna, `defecto`. Nunca depende de cuántas veces se lo llamó. */
+const porTexto = (reglas: [RegExp, J | string][], defecto: J | string = modelo('Con gusto. ¿Qué pieza le interesa?')) => (ll: LlamadaDoble): J | string => {
+  const t = ultimo(ll);
+  for (const [re, r] of reglas) if (re.test(t)) return r;
+  return defecto;
+};
+const BIL = [{ id: 'billetera-cuero', cantidad: 1 }];
+const tel = (n: number): string => `591000000${String(n).padStart(2, '0')}`;
+const UBICACION: J = { type: 'location', location: { latitude: -16.5, longitude: -68.12, name: 'Casa', address: 'Calacoto' } };
+const COMPROBANTE_W = { ...COMPROBANTE, bancoOrigen: 'Banco Union', transaccion: 'OP-778899' };
+const imagenDe = (o: J): J => ({ categoria: 'publicidad', texto: '', titular_principal: '', descripcion: '', ...o });
+/** El pedido de una billetera con recojo y el QR emitido (dos turnos); el turno del QR es el 2.º. */
+const modeloVenta = porTexto([[/recojo|pagar/i, modelo('Con gusto, lo anoto.', { lineas: BIL, entrega: ENTREGA })], [/billetera/i, modelo('Con gusto, lo anoto.', { lineas: BIL })]]);
+const preludioQr = (t: string = ANA): Paso[] => [msg(t, 'quiero una billetera'), msg(t, 'quiero pagar: recojo en tienda')];
+const IMG = (n: number, extra: J = {}): J => mImagen({ id: `media-comprobante-${n}`, caption: '', ...extra });
+/** Etapa 3b (01/12/2026): los mapas de las dos tiendas y un catálogo largo (24 piezas de nombre largo y precio bajo, para que el resumen no quepa en un mensaje con botón). */
+const MAPAS_3B = { tiendaLaPazCoordenadas: '-16.542254,-68.0799787', tiendaSantaCruzCoordenadas: '-17.7648323,-63.1992316' };
+const CAT_LARGO_3B = Array.from({ length: 24 }, (_, i) => { const n = String(i + 1).padStart(2, '0'); return { id: `pieza-${n}`, nombre: `Manta tejida a mano de lana de alpaca, diseño ${n}`, descripcion: 'Tejida a mano.', area: 'Hogar y oficina · Mantas', precio: 5 + i, moneda: 'BOB', activo: true }; });
+
+// ------------------------------------------------------------------------------------------------ los guiones
+export const GUIONES: Guion[] = [
+  {
+    nombre: 'venta-completa-texto',
+    descripcion: 'saludo, pedido de una billetera, recojo con el QR, comprobante válido (Pedido confirmado) y los datos de factura',
+    opciones: { modeloDice: modeloVenta, medio: { clasificacion: COMPROBANTE_W }, cotejo: cotejoValidoConCodigo(450) },
+    pasos: [
+      msg(ANA, 'hola'),
+      msg(ANA, 'quiero una billetera'),
+      msg(ANA, 'quiero factura a nombre de Ana, NIT 77665544', { nota: 'factura antes de pagar: texto fijo, el NIT no llega al modelo' }),
+      msg(ANA, 'recojo en tienda, a nombre de Ana Pérez, 71234567', { nota: 'pedido y entrega completos: sale el QR' }),
+      med(ANA, IMG(1), { opciones: { panel: panelConQr(450) }, nota: 'el comprobante cierra el pedido' }),
+      msg(ANA, 'Razón social: Mariana Quiroga, NIT: 482910301', { opciones: { panel: panelOk() }, nota: 'la factura viaja solo en el aviso' }),
+      msg(ANA, 'gracias'),
+    ],
+  },
+  {
+    nombre: 'envio-bajo-umbral-ubicacion',
+    descripcion: 'envío en La Paz bajo Bs 500: pide el pin, sale el QR solo por las piezas y UN aviso a cotizar el envío',
+    opciones: { modeloDice: porTexto([[/llaveros|pagar/i, modelo('Con gusto, lo anoto.', { lineas: [{ id: 'llavero-llama', cantidad: 3 }], entrega: ENVIO })]]) },
+    pasos: [
+      msg(ANA, 'quiero tres llaveros, envío a Av. Arce 2345, Sopocachi'),
+      msg(ANA, 'quiero pagar'),
+      med(ANA, UBICACION, { nota: 'el pin llega: sale el QR y el aviso a cotizar' }),
+      msg(ANA, 'gracias, ¿a qué hora cierran?'),
+    ],
+  },
+  {
+    nombre: 'carrito-catalogo-web',
+    descripcion: 'el pedido del catálogo web (retiro), los datos que faltan, el QR y los carritos que no se contestan',
+    opciones: {
+      panel: panelOk({ catalogo: [
+        { id: 'billetera-clasica', nombre: 'Billetera clásica', area: 'Accesorios · Billeteras', precio: 450, moneda: 'BOB', activo: true },
+        { id: 'bufanda-dennis', nombre: 'Bufanda Dennis', area: 'Accesorios · Bufandas y chales', precio: 880, moneda: 'BOB', activo: true },
+      ] }),
+      modeloDice: modelo('Gracias.', { lineas: [{ id: 'billetera-clasica', cantidad: 1 }, { id: 'bufanda-dennis', cantidad: 1 }], entrega: { modo: 'Recojo en tienda', ciudad: 'La Paz', nombre: 'Silvana Pérez', telefono: '70661250' } }),
+    },
+    pasos: ((): Paso[] => {
+      const cuerpo = (op: J = {}): J => ({
+        tipo: 'carrito', tenantId: 'walisuma', telefono: ANA, accion: 'responder', pedidoId: 'cat_a1', conversacionId: `wa_${ANA}`, ventanaAbierta: true,
+        items: [{ id: 'billetera-clasica', nombre: 'Billetera clásica', cantidad: 1, subtotal: 450 }, { id: 'bufanda-dennis', nombre: 'Bufanda Dennis', cantidad: 1, subtotal: 880 }],
+        total: 1330, moneda: 'Bs', entrega: 'retiro', costoEnvio: 0, direccion: '', nota: 'Bufanda roja', descartados: [], ...op,
+      });
+      return [
+        { carrito: cuerpo(), nota: 'el pedido del catálogo: el resumen y lo que falta' },
+        msg(ANA, 'Silvana Pérez, La Paz, 70661250'),
+        { carrito: cuerpo(), nota: 'el mismo pedidoId no se procesa dos veces' },
+        { carrito: cuerpo({ pedidoId: 'cat_b2', ventanaAbierta: false, accion: 'plantilla_carrito_espera' }), nota: 'ventana cerrada: ningún texto libre' },
+        { carrito: cuerpo({ pedidoId: 'cat_c3', tenantId: 'otro-comercio' }), nota: 'carrito de otro comercio' },
+        { carrito: cuerpo({ pedidoId: 'cat_d4', items: [{ id: 'billetera-clasica', nombre: 'Billetera clásica', cantidad: 1, subtotal: 450 }, { id: 'pieza-fantasma', nombre: 'Pieza fantasma', cantidad: 2, subtotal: 100 }], total: 550 }), nota: 'pieza que no se vende' },
+      ];
+    })(),
+  },
+  {
+    nombre: 'cobro-cambiado-cierra',
+    descripcion: 'con el QR abierto el cliente cambia el pedido: se avisa al servidor (cobro_cancelado) y sale OTRO QR; luego vacía el pedido',
+    opciones: { modeloDice: porTexto([[/quita todo/i, modelo('Entendido.', { lineas: [], entrega: ENTREGA })], [/mejor dos|pagar ya/i, modelo('Con gusto.', { lineas: [{ id: 'billetera-cuero', cantidad: 2 }], entrega: ENTREGA })], [/recojo|pagar/i, modelo('Con gusto.', { lineas: BIL, entrega: ENTREGA })], [/billetera/i, modelo('Con gusto.', { lineas: BIL })]]) },
+    pasos: [
+      msg(ANA, 'una billetera'),
+      msg(ANA, 'quiero pagar, recojo en tienda'),
+      msg(ANA, 'mejor dos', { opciones: { panel: panelConQr(450) }, nota: 'cambio SIN decir pagar con el QR abierto' }),
+      msg(ANA, 'quiero pagar ya', { opciones: { panel: panelConQr(900) }, nota: 'mismo carrito y QR abierto: solo el recordatorio' }),
+      msg(ANA, 'quita todo, mejor no', { nota: 'vacía el pedido: el QR anterior queda anulado' }),
+    ],
+  },
+  {
+    nombre: 'cobro-cambiado-servidor-no-cierra',
+    descripcion: 'con el QR abierto el cliente cambia el pedido y el servidor no puede cerrar el cobro: no sale otro QR, pasa con recepción y dice que no pague con el anterior',
+    opciones: { cancelar: 'cae', modeloDice: porTexto([[/mejor dos/i, modelo('Con gusto.', { lineas: [{ id: 'billetera-cuero', cantidad: 2 }], entrega: ENTREGA })], [/recojo|pagar/i, modelo('Con gusto.', { lineas: BIL, entrega: ENTREGA })], [/billetera/i, modelo('Con gusto.', { lineas: BIL })]]) },
+    pasos: [
+      msg(ANA, 'una billetera'),
+      msg(ANA, 'quiero pagar, recojo en tienda'),
+      msg(ANA, 'mejor dos, quiero pagar', { opciones: { panel: panelConQr(450) } }),
+    ],
+  },
+  {
+    nombre: 'qr-abierto-pide-envio',
+    descripcion: 'PR del QR (03/12/2026): con el QR ya enviado el cliente pide cambiar a envío. El modelo NO nombra el QR (el prompt se lo prohíbe con el cobro abierto) y el CÓDIGO antepone la frase fija del comercio, en el mismo mensaje, mientras la entrega cambia (envío, nombre y teléfono); si el modelo lo nombrara igual, el filtro de datos de pago lo rechaza (no se afloja) y sale la frase más el respaldo',
+    opciones: {
+      modeloDice: porTexto([
+        [/por favor/i, modelo('Con gusto. Su QR sigue abierto por el mismo monto de las piezas. ¿me indica la dirección exacta?', { lineas: BIL, entrega: { ...ENVIO, direccion: '', nombre: 'Juan Perez Mamani', telefono: '71234567' } })],
+        [/Juan Perez/i, modelo('Gracias, Juan. ¿me indica la dirección exacta?', { lineas: BIL, entrega: { ...ENVIO, direccion: '', nombre: 'Juan Perez Mamani', telefono: '71234567' } })],
+        [/cambiar a envío/i, modelo('Con gusto, lo pasamos a envío. ¿me indica su nombre completo, su teléfono y la dirección exacta?', { lineas: BIL, entrega: { ...ENVIO, direccion: '', nombre: '', telefono: '' } })],
+        [/recojo|pagar/i, modelo('Con gusto, lo anoto.', { lineas: BIL, entrega: ENTREGA })],
+        [/billetera/i, modelo('Con gusto, lo anoto.', { lineas: BIL })],
+      ]),
+    },
+    pasos: [
+      msg(ANA, 'quiero una billetera'),
+      msg(ANA, 'quiero pagar, recojo en tienda', { nota: 'el QR sale' }),
+      msg(ANA, 'mejor quiero cambiar a envío', { opciones: { panel: panelConQr(450) }, nota: 'con el QR abierto pide envío: frase fija + la petición de datos del modelo, sin respaldo' }),
+      msg(ANA, 'Juan Perez Mamani, celular 71234567', { opciones: { panel: panelConQr(450) }, nota: 'nombre y teléfono: se toman los datos, sin respaldo; falta la dirección' }),
+      msg(ANA, 'quiero cambiar a envío, por favor', { opciones: { panel: panelConQr(450) }, nota: 'el modelo desobedece y nombra el QR: el filtro lo rechaza; sale la frase fija más el respaldo' }),
+    ],
+  },
+  {
+    nombre: 'comprobante-por-corregir',
+    descripcion: 'con el QR abierto: aproximado, monto distinto 1.º y 2.º intento, ilegible, ya visto y el 3.er intento (en revisión)',
+    opciones: { modeloDice: modeloVenta, medio: { clasificacion: COMPROBANTE } },
+    pasos: [
+      ...preludioQr(),
+      med(ANA, IMG(1), { opciones: { panel: panelConQr(450), cotejo: { statusCode: 200, body: { estado: 'aproximado', importe: 450, montoLeido: 445, avisarComercio: true } } }, nota: 'aproximado' }),
+      med(ANA, IMG(2), { opciones: { cotejo: cotejoMontoDistinto(400, 450, 1) }, nota: 'monto distinto, 1.er intento' }),
+      med(ANA, IMG(3), { opciones: { cotejo: cotejoMontoDistinto(410, 450, 2) }, nota: 'monto distinto, 2.º intento' }),
+      med(ANA, IMG(4), { opciones: { cotejo: { statusCode: 200, body: { estado: 'reintentar', motivo: 'ilegible', importe: 450 } } }, nota: 'ilegible' }),
+      med(ANA, IMG(5), { opciones: { cotejo: { statusCode: 200, body: { estado: 'ya_resuelto' } } }, nota: 'ya visto' }),
+      med(ANA, IMG(6), { opciones: { cotejo: cotejoEnRevision(420, 450) }, nota: 'monto distinto, 3.er intento: en revisión' }),
+    ],
+  },
+  {
+    nombre: 'comprobante-valido',
+    descripcion: 'comprobante válido con la plantilla principal del aviso (10 variables), la factura que se vuelve a pedir, «sin factura» y un NIT después de decirlo',
+    opciones: { modeloDice: modeloVenta, medio: { clasificacion: COMPROBANTE_W }, cotejo: cotejoValidoConCodigo(450) },
+    pasos: [
+      ...preludioQr(),
+      med(ANA, IMG(1), { opciones: { panel: panelConQr(450) }, nota: 'válido: Pedido confirmado' }),
+      msg(ANA, 'sí quiero factura', { opciones: { panel: panelOk() }, nota: 'vuelve a pedir los datos, sin aviso ni botón' }),
+      msg(ANA, 'a mi nombre nomás', { nota: 'sin factura: S/N y NIT 0, no se insiste' }),
+      msg(ANA, 'mejor sí, NIT 482910301', { nota: 'ya dijo «sin factura»: pasa con nuestra encargada' }),
+    ],
+  },
+  {
+    nombre: 'comprobante-sin-cotejo',
+    descripcion: 'el cotejo del servidor cae: el comprobante pasa con recepción (aviso y botón) y diez imágenes seguidas dan UN solo aviso',
+    opciones: { modeloDice: modeloVenta, medio: { clasificacion: COMPROBANTE }, cotejo: 'cae' },
+    pasos: [
+      ...preludioQr(),
+      med(ANA, IMG(1), { opciones: { panel: panelConQr(450) } }),
+      med(ANA, IMG(2)),
+      med(ANA, IMG(3), { opciones: { guardado: { statusCode: 503, body: {} } }, nota: 'ni el guardado ni el cotejo' }),
+    ],
+  },
+  {
+    nombre: 'comprobante-sin-pedido',
+    descripcion: 'un comprobante sin pedido con QR abierto no se coteja: recepción (aviso y botón); con el cobro real abierto, una foto que no es pieza va como comprobante sin cotejar',
+    opciones: { medio: { clasificacion: COMPROBANTE } },
+    pasos: [
+      med(ANA, IMG(1)),
+      med(BETO, IMG(2), { opciones: { medio: { clasificacion: imagenDe({ categoria: 'foto', descripcion: 'una captura con cifras' }) }, panel: panelConQr(100) }, nota: 'foto con cobro abierto' }),
+    ],
+  },
+  {
+    nombre: 'miniCRM',
+    descripcion: 'con la planilla del miniCRM: una fila al empezar, el QR (dos mensajes y UN solo prospecto), el comprobante y la baja actualizan la fila',
+    planilla: true,
+    opciones: { modeloDice: modeloVenta, medio: { clasificacion: COMPROBANTE }, cotejo: cotejoValidoConCodigo(450) },
+    pasos: [
+      msg(ANA, 'hola'),
+      msg(ANA, 'quiero una billetera'),
+      msg(ANA, 'quiero pagar: recojo en tienda'),
+      med(ANA, IMG(1), { opciones: { panel: panelConQr(450) } }),
+      msg(BETO, 'quiero hablar con una persona', { opciones: { panel: panelOk() } }),
+      msg(BETO, 'no me escribas más'),
+      msg(EXTRANJERO, 'hola', { opciones: { base: { prefijosPermitidos: '591' } }, nota: 'otro país: no guarda' }),
+    ],
+  },
+  {
+    nombre: 'avisos',
+    descripcion: 'el aviso al comercio: plantilla principal, plantilla de respaldo, rechazo de Meta de una plantilla, sin plantilla ni ventana, texto libre con la ventana abierta y su rechazo',
+    pasos: [
+      msg(ANA, 'quiero hablar con una persona', { nota: 'plantilla principal (aviso_pedido_equipo)' }),
+      msg(BETO, 'quiero hablar con una persona', { opciones: { base: { avisoPedidoEstado: 'PENDING' } }, nota: 'respaldo (pedido_registrado)' }),
+      msg(tel(50), 'quiero hablar con una persona', { opciones: { base: { avisoPedidoEstado: 'APPROVED' }, aviso: 'error' }, nota: 'Meta rechaza la plantilla' }),
+      msg(tel(55), 'quiero hablar con una persona', { opciones: { aviso: 'acepta', base: { avisoPedidoEstado: 'PENDING', avisoRespaldoEstado: 'PENDING' } }, nota: 'sin plantilla aprobada ni ventana: no hay aviso' }),
+      msg(REC, 'hola', { opciones: { base: { avisoPedidoEstado: 'APPROVED', avisoRespaldoEstado: 'APPROVED' } }, nota: 'recepción escribe: se abre su ventana' }),
+      msg(tel(51), 'quiero hablar con una persona', { nota: 'texto libre' }),
+      msg(tel(52), 'quiero hablar con una persona', { opciones: { aviso: 'error' }, nota: 'Meta rechaza el texto libre' }),
+      msg(tel(53), 'quiero hablar con una persona', { opciones: { aviso: 'lanza' }, nota: 'la red del aviso cae' }),
+      msg(tel(51), 'quiero regalos corporativos para mi empresa', { opciones: { aviso: 'acepta' }, nota: 'segundo aviso dentro de 30 minutos: no sale otro' }),
+    ],
+  },
+  {
+    nombre: 'derivacion-por-motivo',
+    descripcion: 'pasar con nuestra encargada por cada motivo que el flujo puede provocar: cambio, personalización, volumen, pieza sin precio, factura, sin cobro, modelo caído, sin catálogo y pago con problema',
+    opciones: { modeloDice: porTexto([[/algo especial/i, modelo('Lo ve una persona.', { quiereHablar: true })], [/sin cobro|pagar/i, modelo('Con gusto.', { lineas: BIL, entrega: ENTREGA })]]) },
+    pasos: [
+      msg(tel(11), 'quiero hablar con una persona'),
+      msg(tel(12), 'me regalaron una bufanda la semana pasada y quisiera cambiarla por otro color'),
+      msg(tel(13), '¿pueden grabar el logo de nuestra empresa en las billeteras?'),
+      msg(tel(14), 'necesito regalos corporativos para mi empresa'),
+      msg(tel(15), 'quiero 300 bufandas'),
+      msg(tel(16), 'quiero el tapiz mujer río 66 x 31'),
+      msg(tel(17), '¿cuánto cuestan los tapices?'),
+      msg(tel(18), 'quiero algo especial hecho a medida'),
+      msg(tel(20), 'una billetera sin cobro', { opciones: { panel: panelSinCobro() }, nota: 'sin QR de cobro real: el pedido queda anotado' }),
+      msg(tel(20), 'quiero pagar', { nota: 'sin QR de cobro real: recepción coordina el pago' }),
+      msg(tel(21), 'quiero una billetera', { opciones: { panel: panelOk(), modeloDice: 'cae' }, nota: 'el modelo cae' }),
+      msg(tel(22), 'quiero una billetera', { opciones: { modeloDice: null }, nota: 'el modelo no devuelve texto' }),
+      msg(tel(23), 'quiero una billetera', { opciones: { modeloDice: 'lo siento, no sé' }, nota: 'el modelo no devuelve JSON' }),
+      msg(tel(24), 'hola', { opciones: { panel: 'cae', modeloDice: undefined }, nota: 'sin catálogo' }),
+      med(tel(25), mImagen({ id: 'media-pago-1' }), { opciones: { panel: panelOk(), medio: { clasificacion: imagenDe({ categoria: 'pago_con_problema', texto: 'Pago rechazado' }) } }, nota: 'pago con problema' }),
+      med(tel(26), mImagen({ id: 'media-foto-1' }), { opciones: { medio: { clasificacion: imagenDe({ categoria: 'foto', texto: 'Sillón de cuero', descripcion: 'un sillón de cuero en una sala' }) } }, nota: 'imagen sin coincidencia con el catálogo' }),
+    ],
+  },
+  {
+    nombre: 'baja',
+    descripcion: 'la baja por texto sola, dentro de una ráfaga, por nota de voz, y al volver a escribir se atiende como siempre',
+    opciones: {
+      dobles: { 'Consultar ráfaga': ((): Doble => {
+        // El servidor de la ráfaga: lo escrito por el teléfono, relativo al mensaje pedido (hasta 5 antes, el propio y hasta 3 después).
+        const hilo = [{ idMeta: 'wamid.PAR.baja.r1', tipo: 'text', texto: 'dame de baja', ms: 1_000_000 }, { idMeta: 'wamid.PAR.baja.r2', tipo: 'text', texto: 'gracias', ms: 1_000_600 }];
+        return (ll) => {
+          const id = String((((ll.cuerpo as J | undefined)?.['rafaga'] ?? {}) as J)['idMeta']);
+          const i = hilo.findIndex((f) => f.idMeta === id);
+          return { rafaga: { v: 1, fragmentos: i < 0 ? [] : hilo.slice(Math.max(0, i - 5), i + 4) } };
+        };
+      })() },
+    },
+    pasos: [
+      msg(ANA, 'no me escribas más', { nota: 'baja sola' }),
+      msg(ANA, 'hola, quiero una billetera', { nota: 'al volver: se atiende' }),
+      msg(BETO, 'dame de baja', { wamid: 'wamid.PAR.baja.r1', nota: 'ráfaga: el primer texto calla' }),
+      msg(BETO, 'gracias', { wamid: 'wamid.PAR.baja.r2', nota: 'ráfaga: responde UNA vez, con la baja' }),
+      med(tel(31), mAudio(), { opciones: { medio: { transcripcion: 'dame de baja' } }, nota: 'baja por nota de voz' }),
+      med(tel(32), mAudio(), { opciones: { medio: { transcripcion: 'mándame el QR y no me llames que estoy en reunión' } }, nota: 'frase corta con «no me llames»' }),
+      msg(tel(33), 'no me escribas el precio, mándame el QR', { nota: 'no es baja' }),
+    ],
+  },
+  {
+    nombre: 'identidad',
+    descripcion: '«¿eres un bot?» en sus variantes recibe el texto fijo que dice que es una IA; las preguntas parecidas siguen a la conversación',
+    opciones: { modeloDice: modelo('Soy Carla, del equipo de ventas.') },
+    pasos: [
+      msg(ANA, '¿Es usted un robot?'),
+      msg(BETO, '¿Me atiende una persona?'),
+      msg(tel(41), 'erez un bot'),
+      msg(tel(42), '¿es cuero real?', { nota: 'control: sigue al modelo, que se presenta como persona y no sale' }),
+      msg(tel(43), 'hola', { nota: 'el saludo fijo' }),
+    ],
+  },
+  {
+    nombre: 'medios',
+    descripcion: 'audio (entendido, ilegible, largo), imagen de anuncio de una pieza, foto de otra cosa, documento, sticker, medio pesado, ubicación y anuncio de Meta',
+    opciones: { modeloDice: modelo('Con gusto. ¿Qué pieza le interesa?'), medio: { transcripcion: 'hola, quiero una manta' } },
+    pasos: [
+      med(ANA, mAudio(), { nota: 'audio entendido' }),
+      med(BETO, mAudio({ id: 'media-aud-2' }), { opciones: { medio: { transcripcion: null } }, nota: 'audio ilegible' }),
+      med(tel(61), mAudio({ id: 'media-aud-3' }), { opciones: { medio: { bytes: 20_000_000 } }, nota: 'nota de voz larga' }),
+      med(tel(62), mImagen({ id: 'media-img-1', caption: 'tienes estos?' }), { opciones: { medio: { clasificacion: imagenDe({ texto: 'Bufandas de vicuña' , titular_principal: 'Bufandas de vicuña', descripcion: 'un anuncio' }) } }, nota: 'foto de una pieza del catálogo' }),
+      med(tel(70), mImagen({ id: 'media-img-0' }), { opciones: { medio: { bytes: 20_000_000 } }, nota: 'imagen pesada (plan archivo)' }),
+      med(tel(63), mImagen({ id: 'media-img-2' }), { opciones: { medio: { bytes: 100_000, clasificacion: imagenDe({ categoria: 'otro', texto: '' }) } }, nota: 'imagen que no es nada' }),
+      med(tel(64), mImagen({ id: 'media-img-3' }), { opciones: { panel: panelOk({ anuncios: [{ id: 'inv', titulares: ['Bufandas de vicuña para este invierno'], angulo: 'Abrigo con historia', producto: { id: 'bufanda-vicuna', nombre: 'Bufanda de vicuña', precio: 7795, agotado: false } }] }), medio: { clasificacion: imagenDe({ texto: 'Bufandas de vicuña para este invierno', titular_principal: 'Bufandas de vicuña para este invierno' }) } }, nota: 'anuncio de una campaña vigente' }),
+      med(tel(65), mDocumento(), { opciones: { medio: { clasificacion: { categoria: 'otro', texto: '' } } }, nota: 'documento (el flujo lo trata como imagen_otra)' }),
+      med(tel(66), mSticker(), { nota: 'sticker' }),
+      med(tel(67), UBICACION, { nota: 'ubicación sin pedido' }),
+      med(tel(68), { ...mTexto('Hola, precio por favor'), referral: { source_id: '100000000001', source_type: 'ad', headline: 'Llavero', body: 'x' } }, { opciones: { base: { anunciosMeta: '100000000001:billetera-cuero,llavero-llama|100000000002:general' } }, nota: 'anuncio de Meta por source_id' }),
+      med(tel(69), { type: 'reaction', reaction: { message_id: 'wamid.X', emoji: '👍' } }, { nota: 'tipo de mensaje no leído: texto cortés' }),
+    ],
+  },
+  {
+    nombre: 'puerta',
+    descripcion: 'comercio suspendido, número de otro país, uso extendido (operador) y pausa por Tomar',
+    pasos: [
+      msg(ANA, 'hola', { opciones: { panel: { statusCode: 409, body: { mensajeCortesia: SUSPENDIDO } } }, nota: 'suspendido' }),
+      med(BETO, mImagen({ id: 'media-img-s' }), { nota: 'suspendido, con medio' }),
+      msg(EXTRANJERO, 'hola', { opciones: { panel: panelOk(), base: { prefijosPermitidos: '591' } }, nota: 'fuera de país' }),
+      msg(tel(71), 'hola', { opciones: { ingesta: { atencion: { estado: 'operador', avisarRecepcion: 'operador' } } }, nota: 'uso extendido: aviso fijo y botón' }),
+      msg(tel(71), '¿hay alguien?', { nota: 'segundo turno en operador: un solo aviso' }),
+      med(tel(72), mAudio(), { opciones: { ingesta: { atencion: { estado: 'bloqueado', avisarRecepcion: '' } } }, nota: 'pausa por Tomar: audio' }),
+      msg(tel(72), 'quiero una billetera y quiero pagar', { nota: 'pausa por Tomar: texto' }),
+      msg(tel(73), 'hola', { opciones: { ingesta: undefined, panel: panelOk({ atencion: { estado: 'bloqueado' } }) }, nota: 'pausa por Tomar que viene del panel' }),
+      msg(tel(74), 'hola', { opciones: { panel: panelOk() }, wamid: 'wamid.PAR.puerta.dup', entrega: 'entrega.PAR.puerta.dup', nota: 'control: con la atención normal sí contesta' }),
+      msg(tel(74), 'hola', { wamid: 'wamid.PAR.puerta.dup', entrega: 'entrega.PAR.puerta.dup2', nota: 'el mismo mensaje entregado otra vez: se descarta' }),
+      msg(tel(74), 'hola otra vez', { entrega: 'entrega.PAR.puerta.dup', nota: 'la misma entrega repetida: se descarta' }),
+    ],
+  },
+  {
+    nombre: 'fallas',
+    descripcion: 'el modelo cae, no devuelve JSON, promete sin respaldo, dice un total inventado o afirma un pago; el envío a Meta falla',
+    pasos: [
+      msg(ANA, 'quiero una billetera', { opciones: { modeloDice: 'cae' } }),
+      msg(BETO, 'quiero una billetera', { opciones: { modeloDice: 'lo siento, no sé' } }),
+      msg(tel(81), '¿tienen más modelos?', { opciones: { modeloDice: modelo('Te aviso luego cuando tengamos novedades.') } }),
+      msg(tel(82), '¿tienen más modelos?', { opciones: { modeloDice: modelo('Un asesor se comunicará contigo.') } }),
+      msg(tel(83), 'hola', { opciones: { modeloDice: modelo('Tu pago fue acreditado, gracias.') } }),
+      msg(tel(84), 'hola', { opciones: { modeloDice: modelo('Son Bs 1 en total, un precio especial.', { lineas: BIL }) } }),
+      msg(tel(85), 'hola', { opciones: { modeloDice: modelo('Soy Carla, del equipo de ventas.') }, nota: 'negación implícita de ser una IA' }),
+      msg(tel(86), 'hola', { opciones: { modeloDice: modelo('Con gusto le ayudamos.'), envio: { 'Enviar a WhatsApp': 'error' } }, nota: 'Meta rechaza el envío' }),
+      msg(tel(87), 'hola', { opciones: { envio: { 'Enviar a WhatsApp': 'lanza' } }, nota: 'la red del envío cae' }),
+      msg(tel(88), 'hola', { opciones: { envio: { 'Enviar a WhatsApp': 'acepta', 'Enviar respaldo': 'acepta' } }, nota: 'control: el envío vuelve' }),
+    ],
+  },
+  // ---------------------------------------------------------------------------------------------- Etapa 3b (01/12/2026): los guiones de las frases con marcadores
+  {
+    nombre: 'textos-del-pedido',
+    descripcion: 'las frases del pedido y del envío: la política con y sin umbral, la ubicación de las tiendas (con y sin dirección), lo que falta para cerrar, el pedido sin cobro (recojo con horario y mapa, envío a cotizar y envío gratis), el QR ya abierto y la entrega a coordinar del catálogo web',
+    opciones: {
+      base: { ...MAPAS_3B, horarioTiendas: 'Lunes a sábado, 10:00 a 19:00' },
+      modeloDice: porTexto([
+        [/billetera, recojo sin tienda/i, modelo('Con gusto, lo anoto.', { lineas: BIL, entrega: { modo: 'Recojo en tienda', nombre: 'Ana Pérez', telefono: '71234567' } })],
+        [/envío en La Paz, a nombre/i, modelo('Con gusto, lo anoto.', { lineas: BIL, entrega: { modo: 'Envío en La Paz', ciudad: 'La Paz', nombre: 'Ana Pérez' } })],
+        [/tres llaveros/i, modelo('Con gusto, lo anoto.', { lineas: [{ id: 'llavero-llama', cantidad: 3 }], entrega: ENVIO })],
+        [/una bufanda/i, modelo('Con gusto, lo anoto.', { lineas: [{ id: 'bufanda-vicuna', cantidad: 1 }], entrega: ENVIO })],
+        [/recojo|pagar/i, modelo('Con gusto, lo anoto.', { lineas: BIL, entrega: ENTREGA })],
+        [/billetera/i, modelo('Con gusto, lo anoto.', { lineas: BIL })],
+      ]),
+    },
+    pasos: [
+      msg(tel(80), 'cuánto cuesta el envío', { nota: 'política de envío con umbral' }),
+      msg(tel(80), 'y el envío tiene costo?', { opciones: { base: { envioGratisDesdeBs: 0 } }, nota: 'política de envío sin umbral declarado' }),
+      msg(tel(81), '¿dónde queda la tienda de La Paz?', { opciones: { base: { envioGratisDesdeBs: 500 } }, nota: 'la tienda con su dirección y su mapa' }),
+      msg(tel(82), '¿dónde quedan sus tiendas?', { nota: 'las dos tiendas, cada una con su mapa' }),
+      msg(tel(83), '¿dónde queda la tienda de La Paz?', { opciones: { base: { tiendaLaPaz: '' } }, nota: 'la tienda sin dirección: solo el mapa' }),
+      msg(tel(84), 'quiero una billetera', { opciones: { base: { tiendaLaPaz: 'Calle Claudio Aliaga 1231, San Miguel' } }, nota: 'el pedido sin entrega: el prompt dice todo lo que falta' }),
+      msg(tel(84), 'billetera, recojo sin tienda', { nota: 'recojo sin tienda: falta la tienda' }),
+      msg(tel(84), 'ok', { nota: 'sigue faltando la tienda (el prompt la nombra)' }),
+      msg(tel(85), 'quiero una billetera'),
+      msg(tel(85), 'envío en La Paz, a nombre de Ana Pérez', { nota: 'envío sin teléfono ni dirección exacta' }),
+      msg(tel(85), 'ok', { nota: 'el prompt pide el teléfono y la dirección' }),
+      msg(tel(86), 'quiero una billetera', { opciones: { panel: panelSinCobro() }, nota: 'sin QR de cobro real' }),
+      msg(tel(86), 'quiero pagar: recojo en tienda', { nota: 'pedido sin cobro: recojo con horario y mapa' }),
+      msg(tel(87), 'quiero tres llaveros', { nota: 'envío bajo el umbral sin cobro: a cotizar' }),
+      msg(tel(87), 'quiero pagar, tres llaveros', { nota: 'pedido sin cobro con envío a cotizar' }),
+      msg(tel(88), 'quiero una bufanda', { nota: 'envío sobre el umbral' }),
+      msg(tel(88), 'quiero pagar, una bufanda', { nota: 'pedido sin cobro con envío gratis' }),
+      msg(tel(95), 'quiero tres llaveros', { opciones: { base: { envioGratisDesdeBs: 0 } }, nota: 'sin umbral declarado' }),
+      msg(tel(95), 'quiero pagar, tres llaveros', { nota: 'pedido sin cobro con envío y sin umbral declarado: el aviso dice «el umbral»' }),
+      msg(tel(89), 'quiero una billetera', { opciones: { panel: panelOk(), base: { envioGratisDesdeBs: 500 } } }),
+      msg(tel(89), 'quiero pagar: recojo en tienda', { nota: 'el QR sale' }),
+      msg(tel(89), 'quiero pagar ya', { opciones: { panel: panelConQr(450) }, nota: 'el QR ya está abierto: el recordatorio' }),
+      {
+        carrito: {
+          tipo: 'carrito', tenantId: 'walisuma', telefono: ANA, accion: 'responder', pedidoId: 'cat_t1', conversacionId: `wa_${ANA}`, ventanaAbierta: true,
+          items: [{ id: 'billetera-cuero', nombre: 'Billetera de cuero', cantidad: 1, subtotal: 450 }], total: 450, moneda: 'Bs', entrega: 'retiro', costoEnvio: 0, direccion: '', nota: '', descartados: [],
+        },
+        opciones: { panel: panelOk(), base: { modosDeEntrega: 'Envío en La Paz, Envío en Santa Cruz' } },
+        nota: 'el carrito del catálogo sin modo de recojo declarado: la entrega queda «a coordinar»',
+      },
+      {
+        carrito: {
+          tipo: 'carrito', tenantId: 'walisuma', telefono: BETO, accion: 'responder', pedidoId: 'cat_t2', conversacionId: `wa_${BETO}`, ventanaAbierta: true,
+          items: [{ id: 'billetera-cuero', nombre: 'Billetera de cuero', cantidad: 1, subtotal: 450 }], total: 450, moneda: 'Bs', entrega: 'envio', costoEnvio: 0, direccion: 'Calle 5 s/n, zona sur', nota: '', descartados: [],
+        },
+        nota: 'el carrito de un envío sin ciudad conocida: se pide «la ciudad del envío»',
+      },
+      med(tel(96), IMG(5), { opciones: { panel: panelOk({ cobro: { activo: true, qr: { url: 'https://qr.example.com/q.png' }, pendiente: true, pedido: 'WL9', regla: 2 } }), medio: { clasificacion: COMPROBANTE_W }, cotejo: cotejoValidoConCodigo(450) }, nota: 'comprobante válido sin total conocido: «Pedido confirmado» sin el monto' }),
+      med(tel(97), IMG(6), { opciones: { cotejo: { statusCode: 200, body: { estado: 'reintentar', motivo: 'monto_distinto' } } }, nota: 'monto distinto sin los montos del servidor ni total: «no coincide con su pedido»' }),
+      msg(tel(98), 'quiero una billetera', { opciones: { panel: panelOk(), base: { modosDeEntrega: 'Envío en La Paz, Envío en Santa Cruz, Envío nacional, Recojo en tienda' } } }),
+      msg(tel(98), 'quiero pagar: recojo en tienda', { nota: 'el QR sale' }),
+      med(tel(98), IMG(7), { opciones: { panel: panelConQr(450), cotejo: { statusCode: 200, body: { estado: 'reintentar', motivo: 'monto_distinto', importe: 450 } } }, nota: 'monto distinto sin el leído, con el total del pedido: «no coincide con su pedido de Bs 450»' }),
+    ],
+  },
+  {
+    nombre: 'qr-y-pedido',
+    descripcion: 'el resumen y el QR: envío gratis, recojo en La Paz y en Santa Cruz con horario y mapa, envío a cotizar, el pedido que cambia con un QR abierto y la lista de piezas que no cabe en el mensaje',
+    opciones: {
+      base: { ...MAPAS_3B, horarioTiendas: 'Lunes a sábado, 10:00 a 19:00' },
+      modeloDice: porTexto([
+        [/quiero todo/i, modelo('Con gusto, lo anoto.', { lineas: CAT_LARGO_3B.map((x) => ({ id: x.id, cantidad: 1 })), entrega: ENVIO })],
+        [/mejor cuatro llaveros/i, modelo('Con gusto.', { lineas: [{ id: 'llavero-llama', cantidad: 4 }], entrega: ENVIO })],
+        [/llaveros/i, modelo('Con gusto, lo anoto.', { lineas: [{ id: 'llavero-llama', cantidad: 3 }], entrega: ENVIO })],
+        [/una bufanda/i, modelo('Con gusto, lo anoto.', { lineas: [{ id: 'bufanda-vicuna', cantidad: 1 }], entrega: ENVIO })],
+        [/santa cruz/i, modelo('Con gusto, lo anoto.', { lineas: BIL, entrega: { ...ENTREGA, ciudad: 'Santa Cruz' } })],
+        [/recojo|pagar/i, modelo('Con gusto, lo anoto.', { lineas: BIL, entrega: ENTREGA })],
+      ]),
+    },
+    pasos: [
+      msg(tel(90), 'quiero una bufanda', { nota: 'envío sobre el umbral sin ubicación: se pide el pin' }),
+      med(tel(90), UBICACION, { nota: 'el pin llega: el QR con el envío sin costo' }),
+      msg(tel(91), 'quiero una billetera, recojo en La Paz', { nota: 'recojo en La Paz: dirección, horario y mapa' }),
+      msg(tel(92), 'quiero una billetera, recojo en santa cruz', { nota: 'recojo en Santa Cruz' }),
+      msg(tel(93), 'quiero tres llaveros', { nota: 'envío bajo el umbral sin ubicación' }),
+      med(tel(93), UBICACION, { nota: 'el pin llega: el QR solo por las piezas y el aviso a cotizar' }),
+      msg(tel(93), 'mejor cuatro llaveros', { opciones: { panel: panelConQr(106.5) }, nota: 'el pedido cambia con el QR abierto: se anula y sale otro' }),
+      msg(tel(94), 'quiero todo', { opciones: { panel: panelOk({ catalogo: CAT_LARGO_3B.map((c) => ({ ...c })) }) }, nota: 'muchas piezas bajo el umbral: el pin' }),
+      med(tel(94), UBICACION, { nota: 'el resumen no cabe: «… y N más»' }),
+      msg(tel(99), 'quiero una billetera, recojo en La Paz', { opciones: { panel: panelOk(), envio: { 'Enviar a WhatsApp': 'error' } }, nota: 'Meta rechaza el envío del QR: sale el texto de respaldo' }),
+      msg(tel(99), 'gracias', { opciones: { envio: { 'Enviar a WhatsApp': 'acepta' } }, nota: 'control: el envío vuelve' }),
+    ],
+  },
+  {
+    nombre: 'carrito-listo-largo',
+    descripcion: 'el pedido del catálogo web «listo para confirmar» con piezas que no entraron: la nota, la dirección, el recorte a 1.024 caracteres, el QR anterior anulado y las piezas que el servidor descartó',
+    opciones: {
+      panel: panelOk({ catalogo: CAT_LARGO_3B.map((c) => ({ ...c })) }),
+      modeloDice: porTexto([
+        [/mi nombre/i, modelo('Gracias.', { lineas: [], entrega: { nombre: 'Silvana Pérez', telefono: '70661250' } })],
+        [/recojo|pagar/i, modelo('Con gusto.', { lineas: [{ id: 'pieza-01', cantidad: 1 }], entrega: ENTREGA })],
+        [/pieza/i, modelo('Con gusto.', { lineas: [{ id: 'pieza-01', cantidad: 1 }] })],
+      ]),
+    },
+    pasos: ((): Paso[] => {
+      const items = (n: number): J[] => CAT_LARGO_3B.slice(0, n).map((x, i) => ({ id: x.id, nombre: x.nombre, cantidad: (i % 3) + 1, subtotal: x.precio * ((i % 3) + 1) }));
+      const cuerpo = (op: J = {}, tel_: string = ANA): J => ({
+        tipo: 'carrito', tenantId: 'walisuma', telefono: tel_, accion: 'responder', pedidoId: 'cat_l1', conversacionId: `wa_${tel_}`, ventanaAbierta: true,
+        items: [...items(14), { id: 'pieza-fantasma', nombre: 'Pieza fantasma', cantidad: 2, subtotal: 100 }], total: 1000, moneda: 'Bs',
+        entrega: 'envio', costoEnvio: 0, direccion: 'Av. Arce 2345, Sopocachi', referencia: 'edificio azul, tercer piso', ubicacion: { lat: -16.5106, lng: -68.1267 },
+        nota: 'Por favor, envuélvanlo para regalo y no dejen la caja en portería; toco el timbre del departamento tres, piso dos. Gracias de antemano por la atención.', descartados: [], ...op,
+      });
+      return [
+        msg(ANA, 'mi nombre es Silvana Pérez', { nota: 'el nombre y el teléfono ya están en la ficha' }),
+        { carrito: cuerpo(), nota: 'el carrito con una pieza que no se vende: «listo para confirmar», con la nota y el recorte' },
+        { carrito: cuerpo({ pedidoId: 'cat_l2', items: items(3), descartados: ['pieza-20', 'pieza-21'] }), nota: 'el servidor descartó piezas: listo para confirmar sin QR' },
+        { carrito: cuerpo({ pedidoId: 'cat_l3', nota: 'Pago acreditado por transferencia', items: [...items(2), { id: 'pieza-fantasma', nombre: 'Pieza fantasma', cantidad: 1, subtotal: 50 }] }), nota: 'la nota del cliente cae en la red de palabras prohibidas: sale sin la nota' },
+        msg(BETO, 'quiero pagar: recojo en tienda', { opciones: { panel: panelOk({ catalogo: CAT_LARGO_3B.map((c) => ({ ...c })) }) }, nota: 'el QR sale solo' }),
+        { carrito: cuerpo({ pedidoId: 'cat_l4', entrega: 'retiro', direccion: '', referencia: '', ubicacion: undefined, items: [...items(2), { id: 'pieza-fantasma', nombre: 'Pieza fantasma', cantidad: 1, subtotal: 50 }] }, BETO), opciones: { panel: panelConQr(Number(CAT_LARGO_3B[0]?.precio ?? 0), { catalogo: CAT_LARGO_3B.map((c) => ({ ...c })) }) }, nota: 'con un QR abierto el pedido cambia: el QR anterior queda anulado' },
+      ];
+    })(),
+  },
+];
+
+/**
+ * LO QUE NO SE PUDO PROVOCAR con el arnés actual (no se inventa): cada uno con su porqué. Una prueba exige que todo plan de `derivacion.ts` esté cubierto por algún turno del ANTES o figure aquí.
+ */
+export const GUIONES_PENDIENTES: { que: string; porque: string }[] = [
+  { que: 'plan:nada', porque: 'ninguna entrada del arnés lo produce: el mensaje repetido, la entrega repetida, el carrito sin ventana y el tipo no leído terminan antes de «Armar mensajes» o con el plan «sigue»; el plan «nada» exigiría una decisión del turno sin respuesta que hoy no existe.' },
+];
+

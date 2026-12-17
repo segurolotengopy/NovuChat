@@ -17,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CAMPOS_DEL_BOT, CAMPOS_DEL_EQUIPO, neutralizarTexto } from '../../../functions/src/modulos/crm/columnas.js';
 import { GLOBALES_FUERA_DEL_SANDBOX } from '../../lib/flujo.ts';
 // @ts-expect-error módulo .mjs sin tipos
-import { injertarCrm, inyectarMapa, MARCA_MAPA, paquetesCrm, validarMapaCrm } from '../../../../Flujos/experimental/comun-sin-agente/construir-crm.mjs';
+import { injertarCrm, inyectarMapa, MARCA_MAPA, paquetesCrm, validarMapaCrm } from '../../../../Flujos/src/modulos/crm/construir-crm.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const FLUJOS = join(AQUI, '..', '..', '..', '..', 'Flujos', 'src', 'modulos');
@@ -75,7 +75,9 @@ afterEach(() => { vi.useRealTimers(); });
 function nuevo(prospectos: J[], busqueda: Item[], ids: Item[]) {
   const pros = prospectos.map((json) => ({ json }));
   return {
-    oraculo: correr(ORACULO, ids, { 'Prospecto para la planilla': pros, 'Buscar teléfono en planilla': busqueda }),
+    // DELTA DECLARADO (08/11/2026, una fila por conversación): el oráculo es la FOTO del comportamiento previo, con la regla de 48 h. Aquí `nuevoContacto` ya no decide, así que
+    // al oráculo se le da `nuevoContacto: false`; la regla nueva la prueba `oraculo/decidir-fila-conversacion.js` (abajo) y `crm-conversacion.ts`.
+    oraculo: correr(ORACULO, ids, { 'Prospecto para la planilla': pros.map(({ json }) => ({ json: { ...json, nuevoContacto: false } })), 'Buscar teléfono en planilla': busqueda }),
     modulo: M.crmDecidirFila({ prospectos: pros, busqueda, lecturaIds: ids, mapa: clonar(MAPA), adaptador, ahoraMs: Date.now() }),
     nodo: correr([conMapa(CRM), ADAPTADOR, NODO_DECIDIR].join('\n'), ids, { 'Prospecto para la planilla': pros, 'Buscar teléfono en planilla': busqueda }),
   };
@@ -302,7 +304,7 @@ describe('el código que corre en n8n', () => {
     expect(textos).not.toMatch(/\brequire\(|\bnew URL\(|\bBuffer\.|\bcrypto\./);
   });
   it('el módulo común no nombra clientes (el vocabulario de captación vive solo en el adaptador)', () => {
-    const comun = `${CRM}\n${NODO_PROSPECTO}\n${NODO_DECIDIR}\n${readFileSync(join(AQUI, '..', '..', '..', '..', 'Flujos', 'experimental', 'comun-sin-agente', 'construir-crm.mjs'), 'utf8')}`;
+    const comun = `${CRM}\n${NODO_PROSPECTO}\n${NODO_DECIDIR}\n${readFileSync(join(AQUI, '..', '..', '..', '..', 'Flujos', 'src', 'modulos', 'crm', 'construir-crm.mjs'), 'utf8')}`;
     expect(comun).not.toMatch(/novuchat|q'?taco|bellido|ruben|rubén|antonio|walisuma|\bevy\b|\bemma\b/i);
     expect(comun).not.toMatch(/Chatbot WhatsApp|Campaña Meta|Nuevo Lead|Leads_CRM|Descalificado|Rubro/);
   });
@@ -335,5 +337,63 @@ describe('el código que corre en n8n', () => {
     expect((nodo('Actualizar fila') as { options: { locationDefine: { values: J } } }).options.locationDefine.values).toEqual({ headerRow: 3, firstDataRow: 4 });
     for (const n of r.nodes.slice(0, 2)) expect(((n.parameters as J).jsCode as string)).not.toContain('@@crm-mapa');
     expect(() => injertarCrm({ nodes: [] }, MAPA)).toThrow();
+  });
+});
+
+// ------------------------------------------------------------------------------ campaña saliente (PR-B, 26/11/2026)
+// `alCrear.origenCampanaSaliente` y `alCrear.etapaCampanaSaliente` son OPCIONALES y valen solo al CREAR la fila y solo si `p.campanaSaliente === true`. Sin esas claves el módulo queda
+// exactamente igual. Mensajes por conversación: 0.
+const clonarCs = <T,>(o: T): T => JSON.parse(JSON.stringify(o));
+const MAPA_CS = clonarCs(MAPA) as J & { alCrear: J };
+const CON_CLAVES_CS = { ...clonarCs(MAPA_CS), alCrear: { ...MAPA_CS.alCrear, origenCampanaSaliente: 'Campaña retomar', etapaCampanaSaliente: '2. Contactado / Calificado' } };
+const AHORA_CS = Date.UTC(2026, 10, 26, 15, 0, 0);
+const TEL_CS = ['59', '17', '000', '030'].join('');
+const moduloCs = (mapa: J) => compileFunction(`${inyectarMapa(leer('crm/crm.js'), mapa)}\n${leer('crm/adaptador-senales.js')}\nreturn { crmDecidirFila, CRM_ADAPTADOR };`, [])();
+const decidirCs = (mapa: J, p: J, busqueda: J[] = []): J => {
+  const M = moduloCs(mapa);
+  return M.crmDecidirFila({ prospectos: [{ json: p }], busqueda: busqueda.map((j) => ({ json: j })), lecturaIds: [{ json: { row_number: 4, 'ID Lead': 'L-7' } }], mapa: clonarCs(mapa), adaptador: M.CRM_ADAPTADOR, ahoraMs: AHORA_CS })[0].json;
+};
+const P_CS = { telefono: TEL_CS, nombre: 'Ana', senales: { pidioUbicacion: true } };
+
+describe('miniCRM: origen y etapa de la campaña saliente', () => {
+  it('SIN las claves nuevas el resultado es idéntico, con o sin `campanaSaliente` (el oráculo no cambia)', () => {
+    const sin = decidirCs(MAPA_CS, P_CS);
+    expect(sin['accionPlanilla']).toBe('agregar');
+    expect(decidirCs(MAPA_CS, { ...P_CS, campanaSaliente: true })).toEqual(sin);
+    expect(sin['Origen / Canal']).toBe('Chatbot WhatsApp IA');
+    expect(sin['Etapa Funnel']).toBe('1. Nuevo Lead');
+  });
+  it('CON las claves y `campanaSaliente: true`, la fila NUEVA lleva el origen y la etapa de la campaña', () => {
+    const f = decidirCs(CON_CLAVES_CS, { ...P_CS, campanaSaliente: true });
+    expect(f['accionPlanilla']).toBe('agregar');
+    expect(f['Origen / Canal']).toBe('Campaña retomar');
+    expect(f['Etapa Funnel']).toBe('2. Contactado / Calificado');
+  });
+  it('NEGADO: con las claves pero sin `campanaSaliente` (o distinto de true) la fila es la de siempre', () => {
+    for (const p of [P_CS, { ...P_CS, campanaSaliente: false }, { ...P_CS, campanaSaliente: 'true' }, { ...P_CS, campanaSaliente: 1 }]) {
+      const f = decidirCs(CON_CLAVES_CS, p);
+      expect(f['Origen / Canal']).toBe('Chatbot WhatsApp IA');
+      expect(f['Etapa Funnel']).toBe('1. Nuevo Lead');
+    }
+    expect(decidirCs(CON_CLAVES_CS, { ...P_CS, anuncio: true })['Origen / Canal']).toBe('Campaña Meta Ads');
+  });
+  it('NEGADO: una fila que ya existe no se toca (ni «Origen / Canal» ni «Etapa Funnel») aunque `campanaSaliente` sea true; y la prueba SÍ detecta el toque', () => {
+    const existente = { row_number: 4, 'ID Lead': 'LEAD-1001', 'Teléfono WhatsApp': "'" + TEL_CS, 'Nombre y Apellido': 'Ana', 'Origen / Canal': 'Chatbot WhatsApp IA', 'Etapa Funnel': '3. Propuesta', 'Calificación IA': 'Baja', 'Resumen Chatbot IA': 'x', 'Empresa / Cliente': '', 'Fecha Registro': '', Rubro: '', 'Estado Comercial': 'Activo' };
+    const r = decidirCs(CON_CLAVES_CS, { ...P_CS, campanaSaliente: true }, [existente]);
+    expect(r['accionPlanilla']).not.toBe('agregar'); // encontró la fila: no crea otra
+    expect(r).not.toHaveProperty('Origen / Canal');
+    expect(r).not.toHaveProperty('Etapa Funnel');
+    // control: si la fila no existiera, SÍ escribiría esos dos nombres (así la negación de arriba falla si el módulo llegara a tocarlos)
+    const nueva = decidirCs(CON_CLAVES_CS, { ...P_CS, campanaSaliente: true });
+    expect(nueva).toHaveProperty('Origen / Canal', 'Campaña retomar');
+    expect(nueva).toHaveProperty('Etapa Funnel', '2. Contactado / Calificado');
+  });
+  it('el validador del mapa: las dos claves van juntas, son texto válido y son opcionales', () => {
+    expect(validarMapaCrm(MAPA_CS)).toEqual([]);
+    expect(validarMapaCrm(CON_CLAVES_CS)).toEqual([]);
+    const soloUna = { ...clonarCs(MAPA_CS), alCrear: { ...MAPA_CS.alCrear, origenCampanaSaliente: 'Campaña retomar' } };
+    expect(validarMapaCrm(soloUna).join(' ')).toMatch(/van juntos o ninguno/);
+    const mala = { ...clonarCs(MAPA_CS), alCrear: { ...MAPA_CS.alCrear, origenCampanaSaliente: '=cmd', etapaCampanaSaliente: '2. Contactado' } };
+    expect(validarMapaCrm(mala).join(' ')).toMatch(/origenCampanaSaliente no es un texto valido/);
   });
 });

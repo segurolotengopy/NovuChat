@@ -34,7 +34,7 @@
  * otro. El secreto del alias no cambia, así que n8n no toca su credencial de
  * ingesta. Queda en la auditoría qué número reemplazó a cuál.
  *
- *   node scripts/plataforma/asignar-numero.mjs --proyecto <id> --tenant platinum \
+ *   node scripts/plataforma/asignar-numero.mjs --proyecto <id> --tenant <tenant> \
  *     --numero <nuevo> --waba <waba nueva> --flujo agendamiento --alias cliente02 \
  *     --reemplaza <viejo>
  *
@@ -285,5 +285,8 @@ console.log(`\n  ${ok ? '✓' : '✗'} Verificación: ruta → ${ruta.get('tenan
   + ` · titularidad ${ruta.get('titularidad')} · flujos ${JSON.stringify(ficha.get('flujos'))}\n`);
 console.log('  Siguiente: el valor del secreto va a la credencial de cabecera de n8n');
 console.log(`  (Name: Authorization · Value: Bearer <valor>), nunca al repositorio:`);
-console.log(`    gcloud secrets versions access latest --secret=${secreto} --project ${PROYECTO}\n`);
+console.log(`    gcloud secrets versions access latest --secret=${secreto} --project <proyecto>`);
+console.log('\n  Después, para dejar encendido TODO el juego de conversación del comercio (consola nueva, guardado de medios,');
+console.log('  Tomar y adjuntos de la persona) con una sola corrida: `node scripts/plataforma/encender-conversacion.mjs --tenant <id>`');
+console.log('  (seco por omisión; ver el encabezado del script y docs/produccion/timbre-salida-de-persona-clientes-reales.md).\n');
 if (!ok) process.exit(1);

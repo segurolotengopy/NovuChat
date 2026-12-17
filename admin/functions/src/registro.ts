@@ -50,7 +50,7 @@
  */
 export const IDS_MODULOS = [
   'productos', 'cobros', 'agenda', 'inventario', 'pedidos', 'catalogo-web',
-  'campanas', 'captacion', 'menu-interactivo', 'crm',
+  'campanas', 'captacion', 'menu-interactivo', 'crm', 'venta-digital',
 ] as const;
 export type IdModulo = (typeof IDS_MODULOS)[number];
 
@@ -132,7 +132,7 @@ export interface Manifiesto {
   readonly herramientas: readonly string[];
   /** Functions exportadas por `index.ts` que son de este módulo. */
   readonly functions: readonly string[];
-  /** Flujos programados de n8n (`Flujos/<nombre>.json`) que son de este módulo. */
+  /** Flujos programados de n8n (ruta relativa a `Flujos/`) que son de este módulo. */
   readonly flujosProgramados: readonly string[];
   readonly ganchos: readonly Gancho[];
   /**
@@ -201,7 +201,7 @@ export const REGISTRO = [
       { documento: 'config/agendamiento', campos: [], camposDelServidor: ['cobroReal'], compartidoCon: ['agenda'] },
     ],
     camposEnNegocio: [],
-    colecciones: ['comprobantesRecibidos'],
+    colecciones: ['comprobantesRecibidos', 'cobrosAlias', 'comprobantesAlias'],
     coleccionesRaiz: ['topesDelVisor'],  // contador por uid del visor de comprobantes (solo el servidor)
     // Las imágenes de comprobantes de venta (regla 2); las reglas niegan todo acceso.
     almacenamiento: ['comprobantes'],
@@ -212,7 +212,7 @@ export const REGISTRO = [
     ],
     tablero: [],
     herramientas: [],
-    functions: ['registrarQrDeCobro', 'imagenDeCobro', 'cotejarComprobanteVenta', 'guardarComprobante', 'purgarComprobantes', 'verComprobante'],
+    functions: ['registrarQrDeCobro', 'imagenDeCobro', 'cotejarComprobanteVenta', 'pedirAliasArs', 'cotejarAliasArs', 'guardarComprobante', 'purgarComprobantes', 'verComprobante'],
     flujosProgramados: [],
     // Corregido respecto del diseño (que decía solo `despuesDelTurno`):
     // `configuracionFlujo` arma el cobro con `cobroParaElFlujo` (antes del
@@ -315,9 +315,12 @@ export const REGISTRO = [
       },
     ],
     camposEnNegocio: [],
-    colecciones: ['pedidos'],
+    // `cuposDeComparacion`: contador diario de `compararFotoDeReferencia` (solo el servidor). Las fotos de referencia
+    // viven en Storage (`fotosDeReferencia/`, cerrado a todo cliente) y su mapa en `config/fotosDeReferencia`, que
+    // solo escribe el servidor (script de plataforma): por eso no figura entre los documentos de `configuracion`.
+    colecciones: ['pedidos', 'cuposDeComparacion'],
     coleccionesRaiz: [],
-    almacenamiento: [],
+    almacenamiento: ['fotosDeReferencia'],
     limites: [],
     pestanas: [{ ruta: 'pedidos', titulo: 'Pedidos', roles: ['admin', 'oper'], orden: 20 }],
     tablero: [],
@@ -325,7 +328,10 @@ export const REGISTRO = [
     // (i) resuelto: `checkoutCatalogo` es la única Function que escribe
     // `pedidos` desde el carrito; hoy vive en `catalogoWeb.ts`, que F2 parte.
     // `reclamarRescates`: rescate de 22 h (decide y marca; el envío es de un flujo de n8n).
-    functions: ['checkoutCatalogo', 'reclamarRescates'],
+    // `confirmarPedidoExterno`: «Confirmar» de un pedido de catálogo externo (llamada firmada a NovuTienda, B5b).
+    // `anularPedidoExterno`: «Anular pedido» de un pedido externo confirmado (llamada firmada a NovuTienda; solo el administrador).
+    // `avisarAgotadoAlCliente` / `avisarAnulacionAlCliente`: botón del operador que encola un texto del autor `sistema` (Core); el +1 por aviso es condicional y se declara en el PR (D8), por eso `mensajes` sigue en 0.
+    functions: ['checkoutCatalogo', 'reclamarRescates', 'confirmarPedidoExterno', 'anularPedidoExterno', 'avisarAgotadoAlCliente', 'avisarAnulacionAlCliente', 'compararFotoDeReferencia'],
     flujosProgramados: [],
     ganchos: ['despuesDelTurno', 'alCierre'],
     mensajes: 0,
@@ -466,6 +472,36 @@ export const REGISTRO = [
     herramientas: [],
     functions: ['registrarEditorCrm', 'quitarEditorCrm', 'consultarMiEdicionCrm', 'revocarEditoresAlApagarCrm', 'reconciliarEditoresCrm'],
     flujosProgramados: [],
+    // `antesDelTurno`: `configuracionFlujo` lee `config/crm` una vez por turno y `crmParaElFlujo`
+    // (`modulos/crm/crm.ts`, puerto de `ganchos.ts`) devuelve `crm: { activo }` solo si `activo` es booleano;
+    // si no, la respuesta de siempre.
+    // `alCambiarConfig`: `revocarEditoresAlApagarCrm` (`onDocumentWritten` sobre `config/crm`) revoca a los editores al apagar.
+    // `programado`: `reconciliarEditoresCrm` (`onSchedule`, cada hora) reintenta las revocaciones pendientes.
+    // Declarativo (G-4): no cambia la conducta. Revocar al quitar usuario o cerrar el negocio lo arma
+    // `ganchos.ts` por inyección; no es gancho del registro.
+    ganchos: ['antesDelTurno', 'alCambiarConfig', 'programado'],
+    mensajes: 0,
+  },
+  {
+    // Venta digital sin agente (29/11/2026, decisión de la dueña del core): el armador y el motor de la venta
+    // en la que el código decide el turno y el modelo solo conversa. Es SOLO de flujos (`Flujos/src/modulos/venta-digital/`):
+    // no tiene Functions, documentos, colecciones, pestañas ni límites. El manifiesto declara lo que usa de otros
+    // módulos para que `fronteras` lo vea. No se enciende para ningún tenant con este alta: 0 cambios de conducta.
+    modulo: 'venta-digital',
+    nombre: 'Venta digital',
+    version: 1,
+    dependeDe: ['productos', 'cobros', 'pedidos', 'catalogo-web', 'crm'],
+    configuracion: [],
+    camposEnNegocio: [],
+    colecciones: [],
+    coleccionesRaiz: [],
+    almacenamiento: [],
+    limites: [],
+    pestanas: [],
+    tablero: [],
+    herramientas: [],
+    functions: [],
+    flujosProgramados: [],
     ganchos: [],
     mensajes: 0,
   },
@@ -489,7 +525,8 @@ export const REGISTRO = [
  */
 export const COLECCIONES_CERRADAS_DEL_CORE = {
   raiz: ['topesDeBusqueda', 'topesDeTurno', 'topesDeMedios'],
-  tenant: ['salida', 'cuposDeMedios'],
+  // `campanasSalientes` (+ `destinatarios`): la cola propia de la campaña saliente del chat (PR-C, 27/11/2026). Solo el servidor.
+  tenant: ['salida', 'cuposDeMedios', 'mediosEnviados', 'bajas', 'campanasSalientes', 'campanasSalientes/destinatarios'],
 } as const;
 
 /**
@@ -506,6 +543,34 @@ export const COLECCIONES_CERRADAS_DEL_CORE = {
  */
 export const DOCUMENTOS_DE_ENLACES_SOLO_SERVIDOR = {
   minicrm: { modulo: 'crm', campos: ['enlaceHoja'], lectura: 'admin' },
+  // Manuales de uso (10/11/2026): el del operador lo lee toda persona del comercio; el del admin, solo el admin.
+  'manual-operador': { modulo: 'crm', campos: ['enlace'], lectura: 'persona' },
+  'manual-admin': { modulo: 'crm', campos: ['enlace'], lectura: 'admin' },
+} as const;
+
+/**
+ * DOCUMENTOS DE `config/` DEL CORE QUE SOLO ESCRIBE EL SERVIDOR (12/11/2026, «respuesta coherente», PR B / P2).
+ *
+ * `config/respuestaLibre`: el dato por tenant de la respuesta libre del asistente (acuse, texto de seguimiento, texto de
+ * rechazo, textos de humor y de queja; el modelo solo clasifica la intención). `activo` es false por defecto: sin el documento, o con `activo` distinto de
+ * `true`, `configuracionFlujo` no entrega nada y la respuesta queda idéntica a la de siempre. Lo escribe NovuChat con
+ * `scripts/plataforma/respuesta-libre.mjs`; la consola no lo edita. Lo lee todo miembro por la regla general de `config/`,
+ * pero NINGUNA rama de create, update o delete de `firestore.rules` lo nombra: queda cerrado por omisión, y
+ * `registro.test.ts` y `respuesta-libre-reglas.test.ts` lo prueban. Costo: 0 mensajes; +1 lectura por turno de ingesta.
+ */
+export const DOCUMENTOS_DE_CONFIG_DEL_CORE_SOLO_SERVIDOR = {
+  respuestaLibre: {
+    camposDelServidor: ['activo', 'acuse', 'textoSeguimiento', 'textoRechazo', 'textoHumor', 'textoQueja'],
+  },
+  /**
+   * `config/campanaSaliente` (PR-C, 27/11/2026): los topes de la campaña saliente del chat (por tanda, por día, por reclamo,
+   * ventana, umbrales de pausa). Dependen de la calidad del número, no de lo que se vende: por eso viven en Core y no en el plan.
+   * Lo escribe NovuChat con `scripts/plataforma/campana-saliente-config.mjs`; sin el documento, o ilegible, la campaña no sale.
+   * `telefonosDePrueba` (lista opcional, hasta 5) también la lee el servidor (`leerTelefonosDePrueba`) para la excepción de la prueba.
+   */
+  campanaSaliente: {
+    camposDelServidor: ['porTanda', 'porDia', 'porReclamo', 'ventanaDias', 'pausaErroresPct', 'pausaMinimoEnviados', 'pausaNoPct', 'telefonosDePrueba'],
+  },
 } as const;
 
 export const esModulo = (v: unknown): v is IdModulo =>

@@ -17,7 +17,9 @@ import { avisoConsumoVigente, type AvisoConsumoVista as Aviso } from '../lib/pla
 import { AvisoConsumo } from '../componentes/AvisoConsumo';
 import { SelectorDeCuenta } from '../componentes/SelectorDeCuenta';
 import { BotonMiniCrm } from '../componentes/BotonMiniCrm';
+import { BotonesManual } from '../componentes/BotonesManual';
 import { EdicionMiniCrm } from '../componentes/EdicionMiniCrm';
+import { Pista } from '../componentes/Pista';
 import { cuentasDe } from '../../core/lib/cuentaActiva';
 
 /**
@@ -45,12 +47,15 @@ import { cuentasDe } from '../../core/lib/cuentaActiva';
  */
 
 /** Tarjeta. Un `<article>` con título y cuerpo; el estilo lo pone la hoja. */
-function Tarjeta({ titulo, children, pie }: {
-  titulo: string; children: React.ReactNode; pie?: React.ReactNode;
+function Tarjeta({ titulo, children, pie, pista }: {
+  titulo: string; children: React.ReactNode; pie?: React.ReactNode; pista?: React.ReactNode;
 }) {
   return (
     <article className="card elev-sm">
-      <h3 className="card-kicker">{titulo}</h3>
+      {/* La explicación FIJA de la tarjeta va detrás del «?»; lo que depende de un dato se queda a la vista. */}
+      {pista
+        ? <div className="titulo-con-pista"><h3 className="card-kicker">{titulo}</h3><Pista de={titulo}>{pista}</Pista></div>
+        : <h3 className="card-kicker">{titulo}</h3>}
       <div className="tarjeta-cuerpo">{children}</div>
       {pie && <div className="tarjeta-pie">{pie}</div>}
     </article>
@@ -273,7 +278,7 @@ function useActividad(tenantId: string, periodo: Periodo, activo: boolean): Acti
             entrantes += 1; if (casilla) casilla.entrantes += 1;
           } else if (tipo === 'mensaje_saliente') {
             salientes += 1; if (casilla) casilla.salientes += 1;
-          } else if (tipo === 'transferencia_humano') {
+          } else if (tipo === 'derivacion_operador') {
             derivaciones += 1;
           }
         }
@@ -306,17 +311,26 @@ function SelectorDePeriodo({ valor, onCambio }:
 // -----------------------------------------------------------------------------
 interface ResumenNegocio {
   nombre: unknown; descripcion: unknown; horarioHoy: string; sinHorario: boolean;
-  items: number; agendas: number; estadoPago: unknown; motivoPago: unknown;
+  items: number; agendas: number; catalogoExterno: boolean; estadoPago: unknown; motivoPago: unknown;
   /** Aviso del 80 % de ESTE mes, si el servidor lo marcó. Solo el administrador. */
   avisoConsumo: Aviso | null;
   /** `cuenta/estado` crudo, para la tarifa del aviso. */
   cuentaCruda: Record<string, unknown> | null;
 }
 
+/** Misma regla que el servidor (`configExternaDe`): activo === true y al menos una moneda válida. */
+export function catalogoExternoActivo(cfg: Record<string, unknown> | undefined): boolean {
+  const ce = cfg?.['catalogoExterno'] as Record<string, unknown> | undefined;
+  return typeof ce === 'object' && ce !== null && ce['activo'] === true
+    && Array.isArray(ce['monedas']) && ce['monedas'].some((m) => m === 'BOB' || m === 'ARS');
+}
+
 /** El tablero de UNA cuenta. */
 export function TableroComercio({ tenantId, esAdmin }: { tenantId: string; esAdmin: boolean }) {
   const modulos = useModulos(tenantId) ?? [];
   const nombreItems = capacidadesDeConsola(modulos).etiquetaCatalogo.toLowerCase();
+  // El mismo módulo que exige el servidor para atender con la tienda en línea; lo decide la fachada.
+  const conCatalogoWeb = capacidadesDeConsola(modulos).conVistaPrevia;
   // La tarjeta «Hoy» no se pinta si NovuChat la ocultó (el horario lo dice el
   // asistente desde su configuración, no esta pantalla). Mientras carga, tampoco.
   const ocultos = useConsolaOculta(tenantId);
@@ -350,10 +364,11 @@ export function TableroComercio({ tenantId, esAdmin }: { tenantId: string; esAdm
         // `getCountFromServer` en vez de traer los documentos: para contar el
         // catálogo no hace falta descargarlo, y en un comercio con cientos de
         // ítems la diferencia se nota en un celular con datos móviles.
-        const [negocio, items, agendas, cuenta] = await Promise.all([
+        const [negocio, items, agendas, pedidos, cuenta] = await Promise.all([
           getDoc(doc(db, `tenants/${tenantId}/config/negocio`)),
           getCountFromServer(collection(db, `tenants/${tenantId}/catalogo`)),
           getCountFromServer(collection(db, `tenants/${tenantId}/funcionarios`)),
+          getDoc(doc(db, `tenants/${tenantId}/config/pedidos`)).catch(() => null),
           esAdmin ? getDoc(doc(db, `tenants/${tenantId}/cuenta/estado`)) : Promise.resolve(null),
         ]);
         if (!vivo) return;
@@ -364,6 +379,8 @@ export function TableroComercio({ tenantId, esAdmin }: { tenantId: string; esAdm
           sinHorario: !tieneHorario(negocio.get('horarios')),
           items: items.data().count,
           agendas: agendas.data().count,
+          // El servidor exige además que el comercio tenga encendido su catálogo web.
+          catalogoExterno: negocio.get('catalogoWebActivo') === true && catalogoExternoActivo(pedidos?.data()),
           estadoPago: cuenta?.get('estadoPago'),
           motivoPago: cuenta?.get('motivoVisible'),
           avisoConsumo: avisoConsumoVigente(cuenta?.data()),
@@ -388,6 +405,7 @@ export function TableroComercio({ tenantId, esAdmin }: { tenantId: string; esAdm
         descubrirlo en la factura. */}
     {esAdmin && datos.avisoConsumo && <AvisoConsumo aviso={datos.avisoConsumo} cuenta={datos.cuentaCruda} />}
     <BotonMiniCrm tenantId={tenantId} esAdmin={esAdmin} />
+    <BotonesManual tenantId={tenantId} esAdmin={esAdmin} />
     <EdicionMiniCrm tenantId={tenantId} esAdmin={esAdmin} />
     {esAdmin && (
       <>
@@ -401,12 +419,14 @@ export function TableroComercio({ tenantId, esAdmin }: { tenantId: string; esAdm
           <Tarjeta
             titulo="Conversaciones"
             pie={<Link to={`/negocio/${encodeURIComponent(tenantId)}/consumo`}>Ver el consumo</Link>}
+            pista={<>
+              Todos los mensajes con un mismo cliente en 24 horas.
+            </>}
           >
             <div className="datos">
               <Dato valor={conversacionesDelMes ?? 0} rotulo="este mes" />
             </div>
             <p className="text-muted">
-              Todos los mensajes con un mismo cliente en 24 horas.{' '}
               <strong>Es lo que se factura</strong>, y va por mes: no cambia con
               el período de arriba.
             </p>
@@ -426,14 +446,11 @@ export function TableroComercio({ tenantId, esAdmin }: { tenantId: string; esAdm
               asistente haciendo lo correcto cuando algo lo excede, y es lo que
               el comercio quiere mirar para saber cuánto trabajo le llega.
               Contarlo como falla enseñaba a leer el tablero al revés. */}
-          <Tarjeta titulo="Derivaciones a operador">
+          <Tarjeta titulo="Pasaron a su equipo por muchas respuestas"
+                   pista="Clientes que llegaron al límite de respuestas del asistente en el período y quedaron para una persona de su equipo.">
             <div className="datos">
               <Dato valor={actividad?.derivaciones ?? 0} rotulo="en el período" />
             </div>
-            <p className="text-muted">
-              Veces que el asistente pasó el chat a una persona del negocio. No
-              es una falla: es cuando decide que algo lo excede.
-            </p>
           </Tarjeta>
         </div>
 
@@ -454,6 +471,7 @@ export function TableroComercio({ tenantId, esAdmin }: { tenantId: string; esAdm
     <div className="cuadricula">
       {verHoy && <Tarjeta
         titulo="Hoy"
+        pista={datos.sinHorario ? undefined : 'Fuera de horario el asistente sigue respondiendo y avisa cuándo abre.'}
         pie={<Link to={`/negocio/${encodeURIComponent(tenantId)}/conversaciones`}>Ver conversaciones</Link>}
       >
         <p className="card-title"><TextoSeguro valor={datos.nombre} maxLargo={80} /></p>
@@ -461,17 +479,14 @@ export function TableroComercio({ tenantId, esAdmin }: { tenantId: string; esAdm
           <>
             <p className="situacion neutro">Sin horario fijo</p>
             <p className="text-muted">
-              No cargaste un horario de atención, así que el asistente responde
-              sin mencionar horarios. Si tienes uno, cárgalo en Configuración.
+              No cargó un horario de atención, así que el asistente responde
+              sin mencionar horarios. Si tiene uno, cárguelo en Configuración.
             </p>
           </>
         ) : (
           <>
             <p className={`situacion ${cerrado ? 'alerta' : 'ok'}`}>
               {cerrado ? 'Hoy cerrado' : `Hoy abierto ${datos.horarioHoy}`}
-            </p>
-            <p className="text-muted">
-              Fuera de horario el asistente sigue respondiendo y avisa cuándo abres.
             </p>
           </>
         )}
@@ -487,7 +502,10 @@ export function TableroComercio({ tenantId, esAdmin }: { tenantId: string; esAdm
           <Dato valor={datos.items} rotulo={nombreItems} />
           {datos.agendas > 0 && <Dato valor={datos.agendas} rotulo="agendas" />}
         </div>
-        {datos.items === 0 && (
+        {datos.catalogoExterno && conCatalogoWeb && (
+          <p className="text-muted">Su asistente ofrece el catálogo de su tienda en línea.</p>
+        )}
+        {datos.items === 0 && !(datos.catalogoExterno && conCatalogoWeb) && (
           <p className="vacio">
             Sin servicios cargados, el asistente puede conversar pero no ofrecer
             nada concreto ni agendar. Es lo primero que conviene completar.
@@ -535,11 +553,11 @@ export function Tablero() {
   const ids = cuentasDe(permisos);
   if (ids.length === 0) {
     return (
-      <SinSalida titulo="Tu cuenta todavía no está asociada a ningún negocio">
+      <SinSalida titulo="Su cuenta todavía no está asociada a ningún negocio">
         <p>
           Es normal si recién la crearon: alguien de NovuChat tiene que vincularla
-          a tu negocio. Si ya te la vincularon, sal y vuelve a entrar para que se
-          actualicen tus permisos.
+          a su negocio. Si ya se la vincularon, salga y vuelva a entrar para que se
+          actualicen sus permisos.
         </p>
       </SinSalida>
     );
@@ -549,7 +567,7 @@ export function Tablero() {
   if (ids.length > 1) return <SelectorDeCuenta />;
   return (
     <section>
-      <h2>Tu negocio</h2>
+      <h2>Su negocio</h2>
       <TableroComercio tenantId={ids[0]!} esAdmin={permisos.tenants[ids[0]!] === 'admin'} />
     </section>
   );

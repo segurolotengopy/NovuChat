@@ -37,7 +37,7 @@ export function SinSalida({
       {children}
       {usuario?.email && (
         <p>
-          Entraste como <strong>{usuario.email}</strong>.
+          Entró como <strong>{usuario.email}</strong>.
         </p>
       )}
       <button type="button" onClick={salir}>

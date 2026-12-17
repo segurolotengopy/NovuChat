@@ -18,7 +18,7 @@ describe('el error del modelo, la pieza sin precio y el volumen pasan con recepc
     ['300 piezas', {}, 'quiero 300 piezas'],
     ['pide factura', {}, 'necesito factura con mi NIT'],
     ['pide hablar con una persona', {}, 'quiero hablar con una persona'],
-    ['el modelo marca quiereHablar', { modeloDice: modelo('Lo ve una persona.', { quiereHablar: true }) }, 'quiero algo especial hecho a medida'],
+    ['el cliente pide una persona (detector por código)', { modeloDice: modelo('Hola.') }, 'necesito atención humana'],
   ];
   for (const [nombre, o, texto] of casos) {
     it(`${nombre}: exactamente UN mensaje, con el botón de recepción, y UN aviso al comercio`, () => {
@@ -63,7 +63,7 @@ describe('«ya avisé» solo con un wamid real', () => {
     expect(BOTON(t)).toBe(true);
   });
   it('NEGADO: sin plantilla aprobada (y fuera de la ventana del comercio) no hay aviso y no se dice que se avisó', () => {
-    const t = deriva({ base: { avisoPedidoEstado: 'PENDING' } }, 'quiero hablar con una persona');
+    const t = deriva({ base: { avisoPedidoEstado: 'PENDING', avisoRespaldoEstado: 'PENDING' } }, 'quiero hablar con una persona');
     expect(t.avisos).toHaveLength(0);
     expect(t.mensajes[0]?.cuerpo).not.toMatch(/Ya avisé/);
     expect(BOTON(t)).toBe(true);
@@ -93,7 +93,7 @@ describe('el modelo no promete lo que no se cumple', () => {
   });
   it('sin QR de cobro real, el pedido queda anotado y recepción lo coordina: aviso con «sin comprobante aún» y el botón', async () => {
     const { panelSinCobro, ENTREGA } = await import('./mundo');
-    const m = crear({ panel: panelSinCobro(), modeloDice: modelo('Con gusto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }], entrega: ENTREGA }) });
+    const m = crear({ entregaPrevia: ENTREGA, panel: panelSinCobro(), modeloDice: modelo('Con gusto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] }) });
     hablar(m, ANA, mTexto('una billetera'));
     const t = hablar(m, ANA, mTexto('quiero pagar'));
     expect(t.mensajes.every((x) => x.tipo !== 'image')).toBe(true);

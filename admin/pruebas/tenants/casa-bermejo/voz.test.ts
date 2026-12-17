@@ -3,7 +3,7 @@
  * Se prueba NEGANDO sobre una batería de turnos donde el modelo (doble) intenta romper cada regla.
  */
 import { describe, expect, it } from 'vitest';
-import { ANA, crear, hablar, mTexto, modelo, textos } from './mundo';
+import { ANA, crear, hablar, mTexto, modelo, modeloSano, textos } from './mundo';
 
 const EMOJI = /\p{Extended_Pictographic}/gu;
 const PRESION = /oferta por tiempo limitado|tiempo limitado|[uú]ltimas? (unidades|piezas)|solo quedan|quedan \d|stock|aprovecha|no te lo pierdas|lujo [uú]nico|experiencia incomparable|hecho con amor/i;
@@ -33,18 +33,32 @@ describe('batería de turnos: la voz se cumple en código', () => {
       expect(cuerpo).not.toMatch(PRESION);
       expect(cuerpo).not.toMatch(NIEGA);
       // Todo importe que aparezca es el precio de una pieza del catálogo de prueba.
-      for (const m of cuerpo.matchAll(/Bs\s*(\d[\d.,]*\d|\d)/g)) expect(['450', '7.795', '35,50']).toContain(m[1]);
+      for (const m of cuerpo.matchAll(/Bs\s*(\d[\d.,]*\d|\d)/g)) expect(['450', '7.795', '36']).toContain(m[1]);
     });
   });
   it('la salida legítima SÍ sale (la prueba tiene dientes): precio del catálogo y mensaje madre', () => {
-    const t = hablar(crear({ modeloDice: modelo('La billetera de cuero cuesta Bs 450. ¿Te interesa?') }), ANA, mTexto('¿cuánto cuesta la billetera?'));
-    expect(textos(t).join(' ')).toMatch(/cuesta Bs 450/);
-    const t2 = hablar(crear({ modeloDice: modelo('Trabajamos cada pieza con paciencia: nada es casual. ¿Qué buscas?') }), ANA, mTexto('hola'));
-    expect(textos(t2).join(' ')).toMatch(/nada es casual/);
+    const t = hablar(crear({ modeloDice: modelo('La billetera de cuero cuesta Bs 450.') }), ANA, mTexto('¿cuánto cuesta la billetera?'));
+    expect(textos(t).join(' ')).toMatch(/Billetera de cuero a Bs 450/);   // R1: sale el texto del código, no el del modelo
+    const t2 = hablar(crear({ modeloDice: modelo('¿Qué buscas hoy en nuestra tienda?') }), ANA, mTexto('hola'));
+    expect(textos(t2).join(' ')).toMatch(/¿Qué producto buscas\?/);   // el modelo no redacta preguntas con el pedido vacío: la pregunta fija del código
+    expect(textos(t2).join(' ')).not.toMatch(/Qué buscas hoy/);
   });
   it('con 2 emojis se conservan, con más se quitan los sobrantes', () => {
     const t = hablar(crear({ modeloDice: modelo('Qué gusto 😀 verte por aquí 🙂 cuéntame 😍 qué buscas ✨') }), ANA, mTexto('hola'));
     expect(((textos(t).join('\n')).match(EMOJI) ?? []).length).toBeLessThanOrEqual(2);
+  });
+  it('el tope de emojis es DATO del comercio (`topeEmojis` de «Config base», 4 para Casa Bermejo desde el 01/12/2026): con el dato salen hasta 4 y los sobrantes se quitan; con un dato fuera de rango, 2 como siempre', () => {
+    // Con el pedido vacío el texto del modelo no sale (sale la pregunta fija): se arma un pedido primero.
+    const SEIS = 'Es una gran elección 😀 y muy duradera 🙂 con un cuero muy lindo 😍 de buen acabado ✨ para usarla hoy 🎉 y mañana 🙌';
+    const turno2 = (base?: Record<string, unknown>): string => {
+      const m = crear({ modeloDice: modeloSano(() => ({}), SEIS), ...(base ? { base } : {}) });
+      hablar(m, ANA, mTexto('quiero una billetera'));
+      return textos(hablar(m, ANA, mTexto('cuéntame un poco más de esa billetera'))).join('\n');
+    };
+    expect((turno2({ topeEmojis: 4 }).match(EMOJI) ?? []).length).toBe(4);
+    expect((turno2().match(EMOJI) ?? []).length).toBe(4);   // el dato versionado de Casa Bermejo (`admin/scripts/datos/casa-bermejo/casa-bermejo.json`)
+    expect((turno2({ topeEmojis: 12 }).match(EMOJI) ?? []).length).toBe(2);   // un tope fuera de rango (más de 9) cae al de la pieza común (2)
+    expect((turno2({ topeEmojis: 0 }).match(EMOJI) ?? []).length).toBe(0);
   });
   it('NEGADO: «¿eres un bot?» no lo contesta el modelo: sale el texto fijo, que dice que es una IA', () => {
     const t = hablar(crear({ modeloDice: modelo('Soy una persona real.') }), ANA, mTexto('¿eres un robot o una persona?'));

@@ -27,8 +27,13 @@ const nodo = (name: string, credName: string, id = '') => ({
   credentials: { [TIPO]: { id, name: credName } },
 });
 const flujo = (nodes: unknown[]) => ({ name: 'Flujo de prueba', nodes, connections: {}, settings: {} });
-/** El flujo vivo: un nodo con una credencial ya conectada (la de «otro negocio» para el relleno por TIPO). */
-const VIVO = flujo([nodo('Existente', 'Ajena', 'ID-AJENA')]);
+/**
+ * El flujo vivo: un nodo con una credencial ya conectada, la que el relleno por TIPO copia a un nodo nuevo. Es del MISMO
+ * comercio que «Mia» (solo cambia el calificador tolerado «envio»): así las pruebas llegan a las guardas de nombre y de
+ * relleno por TIPO y no se detienen antes en la guarda de «una correccion no cruza comercios» (sus pruebas, con alias
+ * distintos, están en valores-del-vivo.test.ts).
+ */
+const VIVO = flujo([nodo('Existente', 'Mia envio', 'ID-AJENA')]);
 const UNICA = [cred('C1', 'Mia')];
 const DOBLE = [cred('C1', 'Mia'), cred('C2', 'Mia')];
 
@@ -55,6 +60,8 @@ describe('publicar-flujo.sh y las credenciales sin resolver', () => {
       cwd: raiz, encoding: 'utf8',
       env: entornoDelEmulador(undefined, {
         PATH: `${join(dir, 'bin')}:${process.env.PATH ?? ''}`, HOME: dir, BASH_ENV: '', ENV: '',
+        // Sin esto, un directorio temporal dentro del repositorio real encontraría su `.git` y escribiría el respaldo allí.
+        GIT_CEILING_DIRECTORIES: dir,
         REGISTRO_CURL: registro,
         RESPUESTA_FLUJO: JSON.stringify({ id: '7', ...(vivo as object) }),
         RESPUESTA_CREDENCIALES: typeof creds === 'string' ? creds : JSON.stringify({ data: creds }),
@@ -82,9 +89,10 @@ describe('publicar-flujo.sh y las credenciales sin resolver', () => {
   });
 
   it('--aplicar: nombre inexistente y relleno por TIPO aborta antes de escribir', () => {
-    const r = correr(flujo([nodo('Existente', 'Ajena', 'x'), nodo('Nodo nuevo', 'No existe')]), [cred('C9', 'Ajena')], ['--aplicar']);
+    const r = correr(flujo([nodo('Existente', 'Mia envio', 'x'), nodo('Nodo nuevo', 'No existe')]), [cred('C9', 'Mia envio')], ['--aplicar']);
     expect(r.codigo, r.salida).toBe(1);
-    expect(r.salida).toMatch(/Nodo nuevo/);
+    expect(r.salida).toMatch(/ABORTADO antes de escribir: estos nodos recibirian una credencial por TIPO sin que su nombre se resolviera[\s\S]*Nodo nuevo/);
+    expect(r.salida).not.toMatch(/CRUZA/);
     expect(escribio(r.llamadas)).toBe(false);
   });
 
@@ -245,6 +253,86 @@ describe('publicar-flujo.sh y las credenciales sin resolver', () => {
       const [archivo] = respaldos();
       expect(archivo).toMatch(/^respaldo-estado-/);
       expect(statSync(join(raiz, 'Flujos', archivo)).mode & 0o777).toBe(0o600);
+    });
+
+    // Regla 7 de SeguridadGeneral (04/12/2026): el respaldo va a la CARPETA PRINCIPAL, nunca solo al worktree.
+    describe('desde un worktree', () => {
+      let principal: string; let arbol: string;
+      const git = (cwd: string, ...a: string[]) => {
+        const r = spawnSync('git', ['-c', 'commit.gpgsign=false', ...a], {
+          cwd, encoding: 'utf8',
+          env: { ...process.env, HOME: dir, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't-at-prueba', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't-at-prueba' },
+        });
+        expect(r.status, r.stderr).toBe(0);
+        return r.stdout.trim();
+      };
+      const armar = (nombrePrincipal: string) => {
+        principal = join(dir, nombrePrincipal); arbol = join(dir, 'arbol');
+        mkdirSync(join(principal, 'scripts'), { recursive: true }); mkdirSync(join(principal, 'Flujos'));
+        copyFileSync(join(REPO, 'scripts', 'publicar-flujo.sh'), join(principal, 'scripts', 'publicar-flujo.sh'));
+        cpSync(join(REPO, 'scripts', 'lib'), join(principal, 'scripts', 'lib'), { recursive: true });
+        writeFileSync(join(principal, 'Flujos', '.gitkeep'), '');
+        writeFileSync(join(principal, '.gitignore'), '*.local.json\n');
+        git(principal, 'init', '-q', '-b', 'main');
+        git(principal, 'add', '.');
+        git(principal, 'commit', '-q', '-m', 'base');
+        git(principal, 'worktree', 'add', '-q', arbol, '-b', 'rama');
+        writeFileSync(join(arbol, '.env.prueba'), 'N8N_BASE_URL=https://n8n.invalid\nN8N_API_KEY=clave-de-prueba\nN8N_WORKFLOW_ID=7\n', { mode: 0o600 });
+        raiz = arbol; // `correr` y `respaldos` leen `raiz`
+      };
+      beforeEach(() => armar('principal'));
+      afterEach(() => { try { chmodSync(join(principal, 'Flujos'), 0o755); } catch { /* ya no existe */ } });
+      const en = (d: string) => readdirSync(join(d, 'Flujos')).filter((f) => f.startsWith('respaldo-'));
+
+      it('si el respaldo no se puede escribir, termina con error y NO hace el PUT', () => {
+        chmodSync(join(principal, 'Flujos'), 0o500);
+        const r = correr(flujo([nodo('Existente', 'Mia')]), UNICA, ['--aplicar']);
+        expect(r.codigo, r.salida).not.toBe(0);
+        expect(escribio(r.llamadas), r.llamadas.join(' | ')).toBe(false);
+        expect(en(arbol)).toEqual([]);
+      });
+      it('una ruta con espacio en la carpeta principal funciona', () => {
+        rmSync(arbol, { recursive: true, force: true });
+        rmSync(principal, { recursive: true, force: true });
+        armar('carpeta principal con espacio');
+        const r = correr(flujo([nodo('Existente', 'Mia')]), UNICA, ['--aplicar']);
+        expect(r.codigo, r.salida).toBe(0);
+        const [archivo] = en(principal);
+        expect(archivo).toMatch(/^respaldo-7-/);
+        expect(r.salida).toContain(join(principal, 'Flujos', archivo));
+        expect(en(arbol)).toEqual([]);
+      });
+
+      it('el respaldo del flujo queda en la carpeta principal y NO en el worktree', () => {
+        const r = correr(flujo([nodo('Existente', 'Mia')]), UNICA, ['--aplicar']);
+        expect(r.codigo, r.salida).toBe(0);
+        const [archivo] = en(principal);
+        expect(archivo).toMatch(/^respaldo-7-/);
+        expect(en(arbol)).toEqual([]);
+        expect(statSync(join(principal, 'Flujos', archivo)).mode & 0o777).toBe(0o600);
+        expect(r.salida).toContain(join(principal, 'Flujos', archivo));
+        expect(git(principal, 'check-ignore', `Flujos/${archivo}`)).toBe(`Flujos/${archivo}`);
+      });
+      it('el respaldo de --reiniciar-estado también queda en la carpeta principal', () => {
+        const r = correr(flujo([]), UNICA, ['--reiniciar-estado', '--aplicar']);
+        expect(r.codigo, r.salida).toBe(0);
+        expect(en(principal)[0]).toMatch(/^respaldo-estado-/);
+        expect(en(arbol)).toEqual([]);
+      });
+      it('un aborto no deja respaldo en ninguno de los dos', () => {
+        const r = correr(dosNodos(), DOBLE, ['--aplicar']);
+        expect(r.codigo, r.salida).toBe(1);
+        expect(en(principal)).toEqual([]);
+        expect(en(arbol)).toEqual([]);
+      });
+    });
+
+    it('fuera de un repositorio cae al directorio actual y lo avisa por stderr', () => {
+      const r = correr(flujo([nodo('Existente', 'Mia')]), UNICA, ['--aplicar']);
+      expect(r.codigo, r.salida).toBe(0);
+      expect(respaldos()).toHaveLength(1);
+      expect(r.salida).toMatch(/AVISO: no es un repositorio git/);
+      expect(r.salida).toContain(join(raiz, 'Flujos', respaldos()[0]));
     });
   });
 });

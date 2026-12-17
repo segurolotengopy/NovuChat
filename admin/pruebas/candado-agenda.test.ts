@@ -28,7 +28,7 @@ import { ejecutar as ejecutarNodo } from './lib/flujo';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 const flujo = JSON.parse(
-  readFileSync(join(aqui, '../../Flujos/demo-a-agendamiento.json'), 'utf8'),
+  readFileSync(join(aqui, '../../Flujos/clientes/demo-a/demo-a-agendamiento.json'), 'utf8'),
 ) as { nodes: { name: string; parameters: { jsCode?: string } }[] };
 
 const codigo = flujo.nodes.find((n) => n.name === 'Comprobar reserva')?.parameters.jsCode;
@@ -91,7 +91,7 @@ function comprobarTodo(
   // La regla prohíbe la ejecución dinámica de código, y tiene toda la razón
   // donde importa: en producción, con datos de terceros. Acá no hay nada de
   // eso. Lo que se ejecuta es un archivo NUESTRO, versionado en el repositorio
-  // —`Flujos/demo-a-agendamiento.json`—, dentro de una prueba que no corre en
+  // —`Flujos/clientes/demo-a/demo-a-agendamiento.json`—, dentro de una prueba que no corre en
   // ningún servidor. La alternativa sería copiar la lógica del candado a este
   // archivo, y entonces la prueba comprobaría la copia: quedaría en verde para
   // siempre mientras el flujo se rompe en silencio. Eso es peor.
@@ -496,14 +496,14 @@ describe('Duplicadas: mismo título Y misma hora, no solo el título (26/09/2026
 describe('Calendarios a revisar: solo el que recibió la cita', () => {
   const CAL_DR1 = 'cccc000000cccc@group.calendar.google.com';
   const CAL_DR2 = 'dddd000000dddd@group.calendar.google.com';
-  /** La forma de Platinum: dos odontólogos con agenda propia; la del negocio es la 1. */
-  const PLATINUM: Record<string, unknown> = {
+  /** Dos funcionarios con agenda propia; la del negocio es la 1. (Es la forma que tuvo el caso de la clínica del 20/09.) */
+  const DOS_AGENDAS: Record<string, unknown> = {
     mensajeReservaNoConfirmada: '',
     calendarioId: CAL_DR1,
     calendariosPorServicio: JSON.stringify({ 'blanqueamiento dental profesional': CAL_DR1, 'valoracion clinica': CAL_DR1 }),
     funcionarios: JSON.stringify([
-      { nombre: 'Dr. Christyan Sandoval', servicios: ['blanqueamiento dental profesional', 'valoracion clinica'], calendario: CAL_DR1 },
-      { nombre: 'Dr. Juan Pérez', servicios: ['blanqueamiento dental profesional', 'valoracion clinica'], calendario: CAL_DR2 },
+      { nombre: 'Dr. Uno', servicios: ['blanqueamiento dental profesional', 'valoracion clinica'], calendario: CAL_DR1 },
+      { nombre: 'Dr. Dos', servicios: ['blanqueamiento dental profesional', 'valoracion clinica'], calendario: CAL_DR2 },
     ]),
   };
   const creado = (id: string, calendario: string, inicio = '2026-09-07T10:00:00-04:00', fin = '2026-09-07T10:30:00-04:00') =>
@@ -520,7 +520,7 @@ describe('Calendarios a revisar: solo el que recibió la cita', () => {
   });
 
   it('una cita en el calendario 2 → UN item, el 2', () => {
-    const { calendarios, items } = calendariosARevisar(previaCon([creado('c1', CAL_DR2)]), PLATINUM);
+    const { calendarios, items } = calendariosARevisar(previaCon([creado('c1', CAL_DR2)]), DOS_AGENDAS);
     expect(calendarios).toEqual([CAL_DR2]);
     expect(items[0]?.['revisionAcotada']).toBe(true);
     // El item conserva lo que venía de `Procesar respuesta`.
@@ -530,18 +530,18 @@ describe('Calendarios a revisar: solo el que recibió la cita', () => {
   it('dos citas en calendarios distintos → dos items, uno por calendario', () => {
     const { calendarios } = calendariosARevisar(
       previaCon([creado('c1', CAL_DR1), creado('c2', CAL_DR2, '2026-09-07T11:00:00-04:00', '2026-09-07T11:30:00-04:00')]),
-      PLATINUM);
+      DOS_AGENDAS);
     expect([...calendarios].sort()).toEqual([CAL_DR1, CAL_DR2].sort());
   });
 
   it('dos citas en el MISMO calendario → un solo item: una llamada, no dos', () => {
     const { calendarios } = calendariosARevisar(
       previaCon([creado('c1', CAL_DR2), creado('c2', CAL_DR2, '2026-09-07T11:00:00-04:00', '2026-09-07T11:30:00-04:00')]),
-      PLATINUM);
+      DOS_AGENDAS);
     expect(calendarios).toEqual([CAL_DR2]);
   });
 
-  it('RESPALDO: sin `eventosCreados` se revisan TODOS, como antes (los 2 de Platinum)', () => {
+  it('RESPALDO: sin `eventosCreados` se revisan TODOS, como antes (los 2 calendarios)', () => {
     // La verificación pudo abrirse por el texto del modelo, o por `isExecuted`
     // sin observación: no se sabe dónde quedó la cita, se mira en todos lados.
     for (const previa of [
@@ -552,7 +552,7 @@ describe('Calendarios a revisar: solo el que recibió la cita', () => {
       previaCon('no es una lista'),                        // de otro tipo
       previaCon([null, undefined, 'x']),                   // basura
     ]) {
-      const { calendarios, items } = calendariosARevisar(previa, PLATINUM);
+      const { calendarios, items } = calendariosARevisar(previa, DOS_AGENDAS);
       expect([...calendarios].sort(), JSON.stringify(previa['eventosCreados'])).toEqual([CAL_DR1, CAL_DR2].sort());
       expect(items.every((i) => i['revisionAcotada'] === false)).toBe(true);
     }
@@ -565,7 +565,7 @@ describe('Calendarios a revisar: solo el que recibió la cita', () => {
 
   it('el calendario del evento se revisa aunque NO figure en la configuración: es donde la herramienta escribió', () => {
     const OTRO = 'eeee000000eeee@group.calendar.google.com';
-    const { calendarios } = calendariosARevisar(previaCon([creado('c1', OTRO)]), PLATINUM);
+    const { calendarios } = calendariosARevisar(previaCon([creado('c1', OTRO)]), DOS_AGENDAS);
     expect(calendarios).toEqual([OTRO]);
   });
 
@@ -574,7 +574,7 @@ describe('Calendarios a revisar: solo el que recibió la cita', () => {
     // número de agendas del negocio deja de pesar en el turno que agenda.
     const equipo = Array.from({ length: 7 }, (_, i) =>
       ({ nombre: `Dr. ${i + 1}`, servicios: ['valoracion clinica'], calendario: `odonto${i + 1}000000@group.calendar.google.com` }));
-    const clinica = { ...PLATINUM, calendarioId: equipo[0]!.calendario,
+    const clinica = { ...DOS_AGENDAS, calendarioId: equipo[0]!.calendario,
       calendariosPorServicio: JSON.stringify({ 'valoracion clinica': equipo[0]!.calendario }),
       funcionarios: JSON.stringify(equipo) };
     expect(calendariosARevisar(PREVIA, clinica).calendarios).toHaveLength(7);
@@ -594,19 +594,19 @@ describe('Calendarios a revisar: solo el que recibió la cita', () => {
       '2026-09-07T10:00:00-04:00', '2026-09-07T11:00:00-04:00', '2026-09-05T12:00:00.000Z');
     const previa = previaCon([creado('ev-nuevo', CAL_DR1)]);
 
-    const { calendarios } = calendariosARevisar(previa, PLATINUM);
+    const { calendarios } = calendariosARevisar(previa, DOS_AGENDAS);
     expect(calendarios).toEqual([CAL_DR1]);
     const traidos = traidosDe(calendarios, [yaEstaba, nueva, enLaOtraAgenda]);
     expect(traidos.map((e) => e.id)).toEqual(['existente', 'ev-nuevo']);   // la otra agenda ni se consulta
 
-    const items = comprobarTodo(traidos, AHORA, PLATINUM, previa);
+    const items = comprobarTodo(traidos, AHORA, DOS_AGENDAS, previa);
     expect(items).toHaveLength(1);
     expect(items[0]?.['citaSolapada']).toBe(true);
     expect(items[0]?.['eventoABorrar']).toBe('ev-nuevo');
     expect(items[0]?.['calendarioDelBorrado']).toBe(CAL_DR1);
     expect(items[0]?.['reservaVerificada']).toBe(false);
     expect((items[0]?.['citasCaidas'] as { persona: string; hora: string }[])[0])
-      .toMatchObject({ persona: 'Dr. Christyan Sandoval', hora: '10:00' });
+      .toMatchObject({ persona: 'Dr. Uno', hora: '10:00' });
   });
 
   it('dos odontólogos DISTINTOS a la misma hora → no es cruce, y la agenda del otro ni se consulta', () => {
@@ -616,12 +616,12 @@ describe('Calendarios a revisar: solo el que recibió la cita', () => {
       '2026-09-07T10:00:00-04:00', '2026-09-07T10:30:00-04:00', '2026-09-06T19:00:00.000Z');
     const previa = previaCon([creado('ev-nuevo', CAL_DR2)]);
 
-    const { calendarios } = calendariosARevisar(previa, PLATINUM);
+    const { calendarios } = calendariosARevisar(previa, DOS_AGENDAS);
     expect(calendarios).toEqual([CAL_DR2]);
     const traidos = traidosDe(calendarios, [delDr1, nuevaDr2]);
     expect(traidos.map((e) => e.id)).toEqual(['ev-nuevo']);
 
-    const r = comprobarTodo(traidos, AHORA, PLATINUM, previa)[0] ?? {};
+    const r = comprobarTodo(traidos, AHORA, DOS_AGENDAS, previa)[0] ?? {};
     expect(r['citaSolapada']).toBeUndefined();
     expect(r['reservaVerificada']).toBe(true);
     expect(r['eventoId']).toBe('ev-nuevo');
@@ -635,10 +635,10 @@ describe('Calendarios a revisar: solo el que recibió la cita', () => {
       '2026-09-07T10:00:00-04:00', '2026-09-07T11:00:00-04:00', '2026-09-05T12:00:00.000Z');
     const nueva = ev('n', 'Cita Paciente — valoración', CAL_DR2,
       '2026-09-07T10:00:00-04:00', '2026-09-07T10:30:00-04:00', '2026-09-06T20:15:30.000Z');
-    const { calendarios } = calendariosARevisar(PREVIA, PLATINUM);
+    const { calendarios } = calendariosARevisar(PREVIA, DOS_AGENDAS);
     const traidos = traidosDe(calendarios, [yaEstaba, nueva]);
     expect(traidos).toHaveLength(2);
-    const r = comprobarTodo(traidos, AHORA, PLATINUM, PREVIA)[0] ?? {};
+    const r = comprobarTodo(traidos, AHORA, DOS_AGENDAS, PREVIA)[0] ?? {};
     expect(r['citaSolapada']).toBe(true);
     expect(r['eventoABorrar']).toBe('n');
   });
@@ -660,7 +660,7 @@ describe('Calendarios a revisar: solo el que recibió la cita', () => {
  * excepción a `devsecops.js-eval-prohibido` que el resto del archivo.
  */
 describe('Candado de horario: no se agenda cuando el negocio no atiende', () => {
-  // El horario real de Clínica Platinum, tal como está hoy en producción.
+  // El horario de la clínica del incidente del 20/09/2026 (cliente ya dado de baja), como dato de ejemplo.
   const HORARIO = {
     lun: '09:00-19:00', mar: '09:00-19:00', mie: '09:00-19:00', jue: '09:00-19:00',
     vie: '09:00-19:00', sab: '09:00-13:00', dom: 'cerrado',
@@ -668,7 +668,7 @@ describe('Candado de horario: no se agenda cuando el negocio no atiende', () => 
   const CON_HORARIO = {
     mensajeReservaNoConfirmada: '',
     funcionarios: JSON.stringify([
-      { nombre: 'Dr. Sandoval', servicios: [], calendario: CAL_JOSE, horario: HORARIO },
+      { nombre: 'Dr. Uno', servicios: [], calendario: CAL_JOSE, horario: HORARIO },
     ]),
   };
   /** Una cita creada recién, sola en la agenda: lo único que la puede tumbar es el horario. */
@@ -720,7 +720,7 @@ describe('Candado de horario: no se agenda cuando el negocio no atiende', () => 
     const partido = {
       mensajeReservaNoConfirmada: '',
       funcionarios: JSON.stringify([{
-        nombre: 'Dr. Sandoval', servicios: [], calendario: CAL_JOSE,
+        nombre: 'Dr. Uno', servicios: [], calendario: CAL_JOSE,
         horario: { ...HORARIO, lun: '09:00-12:00, 14:00-19:00' },
       }]),
     };
@@ -736,7 +736,7 @@ describe('Candado de horario: no se agenda cuando el negocio no atiende', () => 
     const dosPersonas = {
       mensajeReservaNoConfirmada: '',
       funcionarios: JSON.stringify([
-        { nombre: 'Dr. Sandoval', servicios: [], calendario: CAL_JOSE, horario: HORARIO },
+        { nombre: 'Dr. Uno', servicios: [], calendario: CAL_JOSE, horario: HORARIO },
         { nombre: 'Dra. Guardia', servicios: [], calendario: CAL_MARIA,
           horario: { ...HORARIO, dom: '09:00-13:00' } },
       ]),
@@ -753,7 +753,7 @@ describe('Candado de horario: no se agenda cuando el negocio no atiende', () => 
     // cliente una cita buena.
     const sinDato = {
       mensajeReservaNoConfirmada: '',
-      funcionarios: JSON.stringify([{ nombre: 'Dr. Sandoval', servicios: [], calendario: CAL_JOSE }]),
+      funcionarios: JSON.stringify([{ nombre: 'Dr. Uno', servicios: [], calendario: CAL_JOSE }]),
     };
     const r = soloEsta('2026-09-27T10:00:00-04:00', '2026-09-27T11:00:00-04:00', sinDato)[0] ?? {};
     expect(r['citaSolapada']).toBeUndefined();
@@ -763,7 +763,7 @@ describe('Candado de horario: no se agenda cuando el negocio no atiende', () => 
     const raro = {
       mensajeReservaNoConfirmada: '',
       funcionarios: JSON.stringify([{
-        nombre: 'Dr. Sandoval', servicios: [], calendario: CAL_JOSE,
+        nombre: 'Dr. Uno', servicios: [], calendario: CAL_JOSE,
         horario: { ...HORARIO, dom: 'a convenir' },
       }]),
     };
@@ -788,15 +788,15 @@ describe('Candado de horario: no se agenda cuando el negocio no atiende', () => 
   it('la causa llega a `citasCaidas`, que es lo que lee el reintento', () => {
     const r = soloEsta('2026-09-27T10:00:00-04:00', '2026-09-27T11:00:00-04:00')[0] ?? {};
     const caidas = r['citasCaidas'] as { causa: string; persona: string }[];
-    expect(caidas[0]).toMatchObject({ causa: 'cerrado', persona: 'Dr. Sandoval' });
+    expect(caidas[0]).toMatchObject({ causa: 'cerrado', persona: 'Dr. Uno' });
   });
 
-  it('los tres flujos llevan el MISMO candado de horario', () => {
+  it('los dos flujos llevan el MISMO candado de horario', () => {
     // Un cliente con el candado viejo es un defecto que nadie nota hasta que
     // agenda un domingo (CLAUDE.md: se aplica a todos o a ninguno).
-    for (const cliente of ['demo-a', 'platinum', 'bellido']) {
+    for (const cliente of ['demo-a', 'bellido']) {
       const otro = JSON.parse(readFileSync(
-        join(aqui, `../../Flujos/${cliente}-agendamiento.json`), 'utf8'),
+        join(aqui, `../../Flujos/${cliente === 'demo-a' ? 'clientes/demo-a/' : ''}${cliente}-agendamiento.json`), 'utf8'),
       ) as { nodes: { name: string; parameters: { jsCode?: string } }[] };
       const suyo = otro.nodes.find((n) => n.name === 'Comprobar reserva')?.parameters.jsCode;
       expect(suyo, cliente).toBe(codigo);
@@ -831,7 +831,7 @@ describe('El aviso no le dice al cliente que quedó algo cuando no quedó nada',
       eventosCreados: [{ id: 'choca' }, { id: 'buena' }] })[0] ?? {};
     // Dice CUAL quedó y cual no (29/09, #8588), en vez de «el resto esta bien» a secas.
     expect(String(r['respuesta'])).toContain('La cita de Sil a las 11:00 quedó agendada.');
-    expect(String(r['respuesta'])).toContain('La de Sil a las 09:00 no pudo quedar');
+    expect(String(r['respuesta'])).toContain('La de Sil a las 09:00 quedó sin agendar');
     expect(String(r['respuesta'])).toContain('recepción');
     expect(r['reservaVerificada']).toBe(true);
   });
@@ -905,7 +905,7 @@ describe('Bloqueos repetidos: una restricción, no cincuenta eventos', () => {
   const CONFIG: Record<string, unknown> = {
     mensajeReservaNoConfirmada: '',
     calendarioId: CAL_OTRO,
-    funcionarios: JSON.stringify([{ nombre: 'Dr. Sandoval', servicios: [], calendario: CAL_JOSE }]),
+    funcionarios: JSON.stringify([{ nombre: 'Dr. Uno', servicios: [], calendario: CAL_JOSE }]),
   };
   const creadoEn = (id: string, calendario: string, inicio: string, fin: string) =>
     ({ id, calendario, inicio, fin, titulo: `Cita ${id}` });
@@ -950,8 +950,8 @@ describe('Bloqueos repetidos: una restricción, no cincuenta eventos', () => {
     expect(dias).toBeGreaterThan(80);
   });
 
-  it('el nodo que consulta usa esa ventana, en los tres flujos', () => {
-    for (const archivo of ['demo-a-agendamiento.json', 'platinum-agendamiento.json', 'bellido-agendamiento.json']) {
+  it('el nodo que consulta usa esa ventana, en los dos flujos', () => {
+    for (const archivo of ['clientes/demo-a/demo-a-agendamiento.json', 'bellido-agendamiento.json']) {
       const f = JSON.parse(readFileSync(join(aqui, '../../Flujos/', archivo), 'utf8')) as
         { nodes: { name: string; parameters: { timeMin?: string; timeMax?: string; options?: Record<string, unknown> } }[] };
       const nodo = f.nodes.find((n) => n.name === 'Verificar en el calendario')!;
@@ -1024,10 +1024,10 @@ describe('Olvidar turno fallido: borra DOS mensajes, no la memoria entera', () =
   // Un parámetro mal nombrado no da error en n8n: el nodo corre con el valor
   // por defecto o con la rama «else». Por eso se fija acá.
   const VALIDOS = ['lastN', 'all'];
-  for (const cliente of ['demo-a', 'platinum', 'bellido']) {
+  for (const cliente of ['demo-a', 'bellido']) {
     it(`${cliente}: deleteMode es lastN con lastMessagesCount 2, y los dos son valores que el nodo conoce`, () => {
       const otro = JSON.parse(readFileSync(
-        join(aqui, `../../Flujos/${cliente}-agendamiento.json`), 'utf8'),
+        join(aqui, `../../Flujos/${cliente === 'demo-a' ? 'clientes/demo-a/' : ''}${cliente}-agendamiento.json`), 'utf8'),
       ) as { nodes: { name: string; type: string; typeVersion: number; parameters: Record<string, unknown> }[] };
       const m = otro.nodes.find((n) => n.name === 'Olvidar turno fallido');
       expect(m, cliente).toBeDefined();
@@ -1039,18 +1039,17 @@ describe('Olvidar turno fallido: borra DOS mensajes, no la memoria entera', () =
   }
 });
 
-describe('cancelar_cita: la misma herramienta en los tres flujos', () => {
+describe('cancelar_cita: la misma herramienta en los dos flujos', () => {
   // Un flujo con la compuerta vieja cancelaría la cita que el modelo elija
   // (#6091): la expresión tiene que ser letra por letra la misma.
   const expr = (cliente: string) => {
-    const j = JSON.parse(readFileSync(join(aqui, `../../Flujos/${cliente}-agendamiento.json`), 'utf8')) as
+    const j = JSON.parse(readFileSync(join(aqui, `../../Flujos/${cliente === 'demo-a' ? 'clientes/demo-a/' : ''}${cliente}-agendamiento.json`), 'utf8')) as
       { nodes: { name: string; parameters: Record<string, unknown> }[] };
     return String(j.nodes.find((n) => n.name === 'cancelar_cita')?.parameters['eventId']);
   };
-  it('demo-a, platinum y bellido llevan la misma expresión, con el pendiente por teléfono', () => {
+  it('demo-a y bellido llevan la misma expresión, con el pendiente por teléfono', () => {
     const a = expr('demo-a');
     expect(a).toContain('cancelacionPendienteId');
-    expect(expr('platinum')).toBe(a);
     expect(expr('bellido')).toBe(a);
   });
 });
@@ -1196,7 +1195,7 @@ describe('MEDIUM · una llamada a agendar_cita sin id vuelve a mirar toda la ven
     // El 07/09/2026 fue lunes: el motivo dice qué revisar.
     expect(String(items[0]!['motivoTransferencia'])).toBe('posible cruce: agendar_cita no devolvió el id; revisar la agenda de '
       + 'lunes 7 09:00 y lunes 7 11:00. No se borró ninguna cita ajena y al cliente no se le confirmó nada: confirmarle el horario');
-    expect(String(items[0]!['respuesta'])).toBe('Todavía no te puedo confirmar la cita: recepción revisa la agenda y te confirma el horario por este chat.');
+    expect(String(items[0]!['respuesta'])).toBe('Tu cita queda pendiente de confirmación: recepción revisa la agenda y te confirma el horario por este chat.');
     expect(String(items[0]!['respuesta'])).not.toMatch(/OTRA|Lucas/);
   });
 
@@ -1290,7 +1289,7 @@ describe('LOW 2 y LOW 3 · el primer nombre, sin palabras de relleno y sin bucle
     const creado = ev('ev-n', 'Cita Pedro — consulta', CAL_JOSE, inicio, `${MANANA}T10:30:00-04:00`, new Date().toISOString());
     const c = comprobarTodo([creado], new Date(), { mensajeReservaNoConfirmada: '' }, segunda)[0]!;
     expect(c['causaDeLaCaida']).toBe('sin_nombre');
-    expect(String(c['respuesta'])).toBe('No logro dejar la reserva a tu nombre por este chat: te paso con recepción para terminarla.');
+    expect(String(c['respuesta'])).toBe('La reserva a tu nombre la termina recepción por este chat: te paso con recepción.');
     // Un aviso por turno: no desde el item que cede, sino desde el reintento.
     expect(c['transferir']).toBe(false);
     expect(String(c['avisoDelTurno'])).toContain('dos veces seguidas');
@@ -1332,7 +1331,7 @@ describe('«Solo lo dijo»: la respuesta es honesta y nunca confirma (Andres, 27
   it.each([['Listo, tu cita quedó agendada para mañana a las 10:00.'], ['Perfecto, tu cita está confirmada.']])(
     'sin hora elegida ni evidencia: «%s» ⇒ «No veo esa reserva…» (nunca «no agendé nada»)', (dijo) => {
       const r = procesar(dijo, 'ok', {});
-      expect(r['respuesta']).toBe('No veo esa reserva en este chat: ¿me confirmas el día para revisarla?');
+      expect(r['respuesta']).toBe('Para encontrar tu reserva, ¿me confirmas el día?');
       expect(r['avisos']).toContain('afirmo_sin_agendar');
       expect(String(r['respuesta'])).not.toMatch(CONFIRMA);
     });
@@ -1376,7 +1375,7 @@ describe('Segunda revisión de f0c6957: sin ids parciales, un aviso por turno, s
     const [h1, h2] = hermanas();
     const items = comprobarTodo([vieja11, propia11, h1!, h2!], AHORA, { mensajeReservaNoConfirmada: '' }, conIds({ agendarPasosSinId: 1 }));
     expect(items.map((i) => i['eventoABorrar'])).toEqual(['ev-a']);            // solo la del turno
-    expect(items[0]!['respuesta']).toBe('Todavía no te puedo confirmar la cita: recepción revisa la agenda y te confirma el horario por este chat.');
+    expect(items[0]!['respuesta']).toBe('Tu cita queda pendiente de confirmación: recepción revisa la agenda y te confirma el horario por este chat.');
     expect(items[0]!['transferir']).toBe(false);                                // desde acá no
     expect(String(items[0]!['avisoDelTurno'])).toContain('posible cruce');
     const r = retomarCon(items[0]!);
@@ -1420,7 +1419,7 @@ describe('Segunda revisión de f0c6957: sin ids parciales, un aviso por turno, s
       eventosCreados: [{ id: 'ev-a' }, { id: 'ev-b' }], agendaSinConfirmar: ['ev-b'], agendaSinNombre: ['ev-a'], sinNombreRepetido: true };
     const items = comprobarTodo([a, b], AHORA, { mensajeReservaNoConfirmada: '' }, previa);
     expect(items).toHaveLength(2);
-    expect(items[0]!['respuesta']).toBe('No logro dejar la reserva a tu nombre por este chat: te paso con recepción para terminarla.');
+    expect(items[0]!['respuesta']).toBe('La reserva a tu nombre la termina recepción por este chat: te paso con recepción.');
     expect(String(items[0]!['respuesta'])).not.toContain('¿Te la agendo?');
     expect(items.filter((i) => i['transferir'] === true)).toHaveLength(0);     // ningún item transfiere por su cuenta
     const rei = ejecutarNodo(codigoReintento, [{ output: 'x' }], { 'Retomar respuesta': [{ ...items[0]!, from: '59170000001',
@@ -1500,7 +1499,7 @@ describe('Tercera revisión (f962cef): la respuesta honesta no niega citas que e
     const dijo = 'Sí, tu cita está confirmada.';
     expect(procesar(dijo, '¿mi cita está confirmada?', conCreada())['respuesta']).toBe(dijo);
     const sinNada = procesar(dijo, '¿mi cita está confirmada?', {});
-    expect(sinNada['respuesta']).toBe('No veo esa reserva en este chat: ¿me confirmas el día para revisarla?');
+    expect(sinNada['respuesta']).toBe('Para encontrar tu reserva, ¿me confirmas el día?');
     expect(String(sinNada['respuesta'])).not.toMatch(/no agend/i);
   });
 
@@ -1563,7 +1562,7 @@ describe('Tercera revisión (f962cef): la respuesta honesta no niega citas que e
 
   it('LOW: sin confirmar + borrado fallido + sin ids fiables ⇒ NO_SE_CONFIRMA, sin cierre, y el aviso del turno en el motivo', () => {
     const codigoRetomar = String(flujo.nodes.find((n) => n.name === 'Retomar respuesta')?.parameters.jsCode ?? '');
-    const base = { respuesta: 'Todavía no te puedo confirmar la cita: recepción revisa la agenda y te confirma el horario por este chat.',
+    const base = { respuesta: 'Tu cita queda pendiente de confirmación: recepción revisa la agenda y te confirma el horario por este chat.',
       citasCaidas: [{ hora: '10:00', causa: 'sin_confirmar' }], sinIdsFiables: true, avisoDelTurno: 'posible cruce: revisar', motivoCruce: 'm' };
     const r = ejecutarNodo(codigoRetomar, [{ error: 'Google 403' }], { 'Comprobar reserva': [base], 'Normalizar entrada': [{ userInput: 'x' }],
       'Procesar respuesta': [{ respuesta: 'Listo, quedó agendada.' }] })[0]!;

@@ -34,11 +34,12 @@ import {
   type J, GLOBALES_FUERA_DEL_SANDBOX, codigoDe, configBase, destinos, ejecutar, entradas,
   expresion, leerFlujo, nodo, plantilla,
 } from './lib/flujo.ts';
+import { NODOS_DEL_GUARDADO, NODOS_DEL_GUARDADO_SALIENTE } from '../../Flujos/src/core/sin-agente/guardado.mjs';
 import { entornoDelEmulador } from './core/entorno-del-hijo.ts';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 
-const f = leerFlujo('demo-b-venta-cobro.json');
+const f = leerFlujo('clientes/demo-b/demo-b-venta-cobro.json');
 const y = (nombre: string) => nodo(f, nombre).position?.[1] ?? Number.NaN;
 
 /** La configuración que `Normalizar entrada` deja en el item de cada turno. */
@@ -64,6 +65,14 @@ const turnoDeCatalogo = (salidaDelModelo: string, respuestaHttp: J): J => {
   expect(previo['pedirCatalogo']).toBe(true);
   return enlazar(respuestaHttp, previo);
 };
+
+/**
+ * DESDE EL 28/11/2026 el enlace del catálogo sale como botón «Ver catálogo» (`cta_url`) DENTRO del mismo mensaje (Estándar de venta 1.2),
+ * ya no pegado en el texto: `respuesta` lleva la invitación («Toca el botón») y la dirección viaja en el botón y en el texto de respaldo
+ * (el que sale si Meta rechaza el interactivo). Sigue siendo UN solo mensaje.
+ */
+const botonDe = (s: J): string => String(s['mensajeCodigo']?.payload?.interactive?.action?.parameters?.url ?? '');
+const respaldoDe = (s: J): string => String(s['mensajeCodigo']?.respaldo ?? '');
 
 const OK = (extra: J = {}): J => ({
   statusCode: 200,
@@ -194,7 +203,8 @@ describe('CUÁNTOS MENSAJES CUESTA: exactamente los mismos que antes', () => {
     expect(mensajes(item)).toBe(1);
     const salida = enlazar(OK(), item);
     expect(String(salida['respuesta'])).toContain('Te comparto lo que tenemos.');
-    expect(String(salida['respuesta'])).toContain('https://novuchat-demo.web.app/c/');
+    expect(botonDe(salida)).toBe('https://novuchat-demo.web.app/c/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    expect(respaldoDe(salida)).toContain('https://novuchat-demo.web.app/c/');
   });
 
   it('un turno normal manda UN mensaje, como siempre', () => {
@@ -274,7 +284,8 @@ describe('«Enlace del catálogo»: el camino feliz', () => {
     const s = enlazar(OK(), previo);
     const texto = String(s['respuesta']);
     expect(texto).toContain('Mira todo lo que tenemos.');
-    expect(texto).toContain('https://novuchat-demo.web.app/c/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    expect(botonDe(s)).toBe('https://novuchat-demo.web.app/c/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    expect(respaldoDe(s)).toContain('https://novuchat-demo.web.app/c/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     expect(texto).toContain('12 productos');
     // Y sigue la conversación por donde este flujo sí puede seguirla.
     expect(texto).toMatch(/escríbeme por acá/i);
@@ -296,7 +307,8 @@ describe('«Enlace del catálogo»: el camino feliz', () => {
     const s = enlazar(OK({ catalogoGrande: true, items: 312 }), previo);
     const texto = String(s['respuesta']);
     expect(texto).toMatch(/más productos de los que puedo escribirte/i);
-    expect(texto).toContain('el detalle completo, con precios, está en este enlace');
+    expect(texto).toContain('el detalle completo, con precios, está en el catálogo. Toca el botón.');
+    expect(botonDe(s)).toContain('https://novuchat-demo.web.app/c/');
     expect(texto).toContain('312 en total');
     expect(s['catalogoGrande']).toBe(true);
     expect(s['avisos']).toContain('catalogo_enlace_grande');
@@ -317,23 +329,25 @@ describe('«Enlace del catálogo»: lo que el agente ya dijo no se dice dos vece
   const previo = (respuesta: string): J => ({ ...CONFIG, respuesta, pedirCatalogo: true, avisos: [] });
 
   it('si el agente ya anunció la página, el nodo agrega la dirección y NADA más', () => {
-    const texto = String(enlazar(OK(), previo(YA_ANUNCIA))['respuesta']);
+    const s = enlazar(OK(), previo(YA_ANUNCIA));
+    const texto = String(s['respuesta']);
     expect(texto).toContain(YA_ANUNCIA);
-    expect(texto).toContain('https://novuchat-demo.web.app/c/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    expect(botonDe(s)).toBe('https://novuchat-demo.web.app/c/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     // La frase que se repetía, y cualquier otra forma de decir lo mismo.
     expect(texto).not.toMatch(/Acá puedes verlo todo/);
     expect(texto).not.toMatch(/elegir con calma/);
     // La dirección no queda pegada al párrafo anterior ni arranca con un salto
     // suelto: el bloque del enlace es la dirección y nada más.
     expect(texto).not.toMatch(/\n\n\n/);
-    expect(texto.split('\n\n')).toContain('https://novuchat-demo.web.app/c/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    expect(respaldoDe(s).split('\n\n')).toContain('https://novuchat-demo.web.app/c/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     expect(enlazar(OK(), previo(YA_ANUNCIA))['avisos']).toContain('catalogo_invitacion_no_repetida');
   });
 
   it('si el agente NO la anunció, la línea que la presenta sigue saliendo', () => {
-    const texto = String(enlazar(OK(), previo('Tenemos abrigos, cuero y accesorios.'))['respuesta']);
-    expect(texto).toContain('Acá puedes verlo todo (12 productos) y elegir con calma:');
-    expect(texto).toContain('https://novuchat-demo.web.app/c/');
+    const s = enlazar(OK(), previo('Tenemos abrigos, cuero y accesorios.'));
+    const texto = String(s['respuesta']);
+    expect(texto).toContain('Acá puedes verlo todo (12 productos) y elegir con calma. Toca el botón.');
+    expect(botonDe(s)).toContain('https://novuchat-demo.web.app/c/');
     expect(enlazar(OK(), previo('Tenemos abrigos.'))['avisos'])
       .not.toContain('catalogo_invitacion_no_repetida');
   });
@@ -341,10 +355,13 @@ describe('«Enlace del catálogo»: lo que el agente ya dijo no se dice dos vece
   it('con el catálogo GRANDE, de la línea queda lo único que el agente no sabe: cuántos son', () => {
     // El dato de que hay más de los que puede escribir lo aporta el sistema, y
     // el agente no lo tiene: se conserva el número, no la frase entera.
-    const texto = String(enlazar(OK({ catalogoGrande: true, items: 312 }), previo(YA_ANUNCIA))['respuesta']);
-    expect(texto).toContain('Son 312 productos en total:');
+    const s = enlazar(OK({ catalogoGrande: true, items: 312 }), previo(YA_ANUNCIA));
+    const texto = String(s['respuesta']);
+    // El botón va aparte del texto: la frase no puede quedar con dos puntos colgando («en total:» sin nada después).
+    expect(texto).toContain('Son 312 productos en total. Toca el botón.');
+    expect(texto).not.toMatch(/:\s*$/m);
     expect(texto).not.toMatch(/más productos de los que puedo escribirte/);
-    expect(texto).toContain('https://novuchat-demo.web.app/c/');
+    expect(botonDe(s)).toContain('https://novuchat-demo.web.app/c/');
   });
 
   it('el cierre tampoco se repite cuando el agente ya invitó a escribir de vuelta', () => {
@@ -363,7 +380,8 @@ describe('«Enlace del catálogo»: lo que el agente ya dijo no se dice dos vece
     for (const t of [YA_ANUNCIA, 'Acá te dejo el menú.', 'Te comparto el catálogo.',
       'Mira nuestro catálogo web.', 'Tenemos abrigos y cuero.']) {
       const s = enlazar(OK(), previo(t));
-      expect(String(s['respuesta']), t).toContain('https://novuchat-demo.web.app/c/');
+      expect(botonDe(s), t).toContain('https://novuchat-demo.web.app/c/');
+      expect(respaldoDe(s), t).toContain('https://novuchat-demo.web.app/c/');
       expect(s['avisos'], t).toContain('catalogo_enlace');
       // Y sigue siendo UN mensaje: el texto del agente no se parte.
       expect(String(s['respuesta']), t).toContain(t);
@@ -652,7 +670,9 @@ describe('El prompt: cuándo se manda el enlace, y cuándo no', () => {
     // conversación. La secuencia es: invitar al catálogo → pedido → pago.
     expect(CON).toContain('PRIMERO SE INVITA AL CATÁLOGO; EL PEDIDO Y EL PAGO VIENEN DESPUÉS');
     expect(CON).toMatch(/NO VUELQUES LA LISTA DE PRODUCTOS/);
-    expect(CON).toMatch(/NOMBRES DE LAS ÁREAS del catálogo, solos, sin productos ni precios/);
+    // Desde el 28/11/2026 las áreas las arma el CÓDIGO («Catálogo por código», lista tocable): el prompt ya no manda armarlas con la marca.
+    expect(CON).toMatch(/NI ARMES LAS ÁREAS: el sistema muestra por su cuenta las categorías y los productos en una lista tocable/);
+    expect(CON).not.toMatch(/NOMBRES DE LAS ÁREAS del catálogo, solos/);
     expect(CON).toMatch(/Ante un saludo, un «hola»/);
     expect(CON).toMatch(/Recién cuando el cliente vuelva con lo que eligió/);
     // Y la página se manda también cuando el cliente apenas saluda.
@@ -678,7 +698,9 @@ describe('El prompt: cuándo se manda el enlace, y cuándo no', () => {
 
   it('con el catálogo web apagado, el prompt no ofrece ninguna página', () => {
     expect(SIN).toMatch(/NO tiene catálogo web/);
-    expect(SIN).toContain('No existe ninguna lista tocable ni botón: todo se hace escribiendo.');
+    // Desde el 28/11/2026 las listas tocables existen (las arma el código): el prompt ya no afirma que no hay ninguna.
+    expect(SIN).not.toContain('No existe ninguna lista tocable ni botón');
+    expect(SIN).toMatch(/no existe ninguna página ni botón de catálogo/);
     expect(SIN).toMatch(/nunca ofrezcas un enlace ni una página/i);
     // Y la regla 1 vuelve a mandar enumerar el menú en el mismo mensaje.
     expect(SIN).toContain('ENUMÉRASELO TÚ en el mismo mensaje');
@@ -760,7 +782,8 @@ describe('El carrito: el cableado de la rama nueva', () => {
       'Config del carrito', 'Mensaje del carrito', '¿Avisar del carrito?',
       'Recordar pedido', 'Memoria del carrito'];
     const maxDelMensaje = Math.max(...f.nodes
-      .filter((n) => !abajo.includes(n.name)).map((n) => n.position?.[1] ?? 0));
+      // La rama del GUARDADO (11/11/2026) y la de la imagen SALIENTE (16/11/2026) también van debajo de todo y corren después de la respuesta: no son ramas del mensaje.
+      .filter((n) => !abajo.includes(n.name) && !(NODOS_DEL_GUARDADO as string[]).includes(n.name) && !(NODOS_DEL_GUARDADO_SALIENTE as string[]).includes(n.name)).map((n) => n.position?.[1] ?? 0));
     for (const n of abajo) expect(y(n), n).toBeGreaterThan(maxDelMensaje);
     // Y el abanico del agente sigue en el mismo orden.
     const ys = destinos(f, 'Procesar respuesta').map(y);
@@ -905,8 +928,13 @@ describe('El disparador del carrito', () => {
     // y ahí `preparar-import.sh` escribe el UUID que Meta tiene registrado.
     expect(String(w.parameters['path'])).toMatch(/^REEMPLAZAR_[A-Z_]+$/);
     expect(w.webhookId).toBeUndefined();
-    const meta = nodo(f, 'WhatsApp Trigger');
-    expect((meta.parameters as J)['path']).toBeUndefined();
+    // Desde el 29/11/2026 el Demo B no tiene el WhatsApp Trigger: la entrada de WhatsApp es el webhook «Entrega del receptor», que también lleva ruta propia (un marcador
+    // distinto: la del carrito es del comercio y la del receptor es de la línea), y ninguno de los dos usa el `webhookId` de Meta.
+    expect(f.nodes.some((n) => n.type === 'n8n-nodes-base.whatsAppTrigger')).toBe(false);
+    const entrega = nodo(f, 'Entrega del receptor');
+    expect(String((entrega.parameters as J)['path'])).toMatch(/^REEMPLAZAR_RUTA_RECEPTOR_[A-Z0-9_]+$/);
+    expect(String((entrega.parameters as J)['path'])).not.toBe(String(w.parameters['path']));
+    expect(entrega.webhookId).toBeUndefined();
   });
 });
 
@@ -1160,6 +1188,59 @@ describe('«Mensaje del carrito»: uno solo, y solo cuando se puede', () => {
     expect(retiro).not.toMatch(/Envío:/);
   });
 
+  it('una moneda «otra» (EUR, GBP…) PASA CON RECEPCIÓN: UN mensaje fijo sin cifras, con el pedido de botón (transferir), y a la memoria no entra ningún monto', () => {
+    const otra = armar({ moneda: 'otra' });
+    expect(otra['responder']).toBe(true);
+    expect(otra['transferir']).toBe(true);
+    const r = String(otra['respuesta']);
+    expect(r).not.toBe('');
+    expect(r).toContain('Escríbele directo al negocio');
+    expect(r).not.toMatch(/\d|Total|otra\b/); // ni cifras, ni «Total», ni la palabra «otra»
+    expect(String(otra['memoriaCliente'])).not.toMatch(/\d|Total/);
+    expect(String(otra['memoriaAsistente'])).toBe(r);
+    expect(otra['plantilla']).toMatchObject({ parametros: ['', expect.any(String), ''] });
+    // USD, ARS y Bs siguen siendo un pedido normal (sin transferir).
+    for (const m of ['Bs', 'ARS', 'USD']) {
+      const n = armar({ moneda: m });
+      expect(n['responder'], m).toBe(true);
+      expect(n['transferir'], m).toBe(false);
+      expect(String(n['respuesta']), m).toContain('Total:');
+    }
+  });
+
+  it('sin NINGÚN renglón válido no se escribe «Total» ni entra un total a la memoria: pasa con recepción; un inválido después del 12.º no cuenta como «y 1 producto más»', () => {
+    const sinValidas = armar({ items: [{ nombre: 'Cero', cantidad: 0, subtotal: 900 }], itemsTotal: 1, total: 900, descartados: 0 });
+    expect(sinValidas['transferir']).toBe(true);
+    expect(String(sinValidas['respuesta'])).not.toMatch(/Total|900|\d/);
+    expect(String(sinValidas['memoriaCliente'])).not.toMatch(/Total|900/);
+    expect(String(sinValidas['memoriaAsistente'])).not.toMatch(/Total|900/);
+    // 13 renglones: los 12 primeros válidos y el 13.º con cantidad 0 → «hay 1 producto que no pude incluir», NO «y 1 producto más».
+    const doce = Array.from({ length: 12 }, (_, k) => ({ nombre: 'P' + k, cantidad: 1, subtotal: 10 }));
+    const m = armar({ items: [...doce, { nombre: 'Cero', cantidad: 0, subtotal: 5 }], itemsTotal: 13, total: 120, descartados: 0 });
+    const r = String(m['respuesta']);
+    expect(r).not.toMatch(/y 1 producto más/);
+    expect(r).toContain('Hay 1 producto que no pude incluir');
+    expect(m['transferir']).toBe(false);
+    // Y un VÁLIDO después del 12.º sí cuenta como «y 1 producto más».
+    const v = armar({ items: [...doce, { nombre: 'Trece', cantidad: 2, subtotal: 5 }], itemsTotal: 13, total: 125, descartados: 0 });
+    expect(String(v['respuesta'])).toContain('y 1 producto más');
+  });
+
+  it('cantidad 0, negativa o fraccionaria NO se escribe como línea («0×») y suma a lo que no entró; una entrega ausente pregunta en vez de dar por hecho «recoger»', () => {
+    const s = armar({ items: [
+      { nombre: 'Cero', cantidad: 0, subtotal: 0 }, { nombre: 'Menos', cantidad: -1, subtotal: 5 },
+      { nombre: 'Media', cantidad: 1.5, subtotal: 5 }, { nombre: 'Buena', cantidad: 2, subtotal: 20 },
+    ], itemsTotal: 4, descartados: 0, entrega: '', direccion: '', costoEnvio: 0 });
+    const r = String(s['respuesta']);
+    expect(r).toContain('2× Buena');
+    expect(r).not.toMatch(/0× Cero|-1× Menos|1\.5× Media/);
+    expect(r).toContain('Hay 3 productos que no pude incluir');
+    expect(r).not.toContain('pasas a recoger.');
+    expect(r).toContain('envío a domicilio o pasas a recoger');
+    expect(String(s['memoriaCliente'])).not.toContain('Paso a recoger.');
+    expect(String(s['memoriaCliente'])).toContain('3 productos no entraron');
+  });
+
   it('lo que no entró también se recuerda, para que el asistente pueda retomarlo', () => {
     expect(String(armar({ descartados: 1 })['memoriaCliente'])).toContain('1 producto no entró en el pedido.');
     expect(String(armar({ descartados: 3 })['memoriaCliente'])).toContain('3 productos no entraron en el pedido.');
@@ -1254,10 +1335,12 @@ describe('`preparar-import.sh` no le pisa a Meta la ruta del webhook', () => {
   });
 
   it('el flujo versionado del Demo B pasa esa guarda: su webhook tiene ruta propia', () => {
-    const disparadores = f.nodes.filter((n) => /trigger|webhook/i.test(n.type));
-    expect(disparadores).toHaveLength(2);
+    // `respondToWebhook` (Aceptar/Rechazar de la entrada del receptor) contiene «webhook» pero no es un disparador.
+    const disparadores = f.nodes.filter((n) => /trigger|webhook/i.test(n.type) && !/respondtowebhook/i.test(n.type));
+    expect(disparadores.map((n) => n.name).sort()).toEqual(['Carrito del catálogo', 'Entrega del receptor']);
+    // Los dos tienen ruta propia: ninguno toma el UUID de Meta (y ya no hay WhatsApp Trigger, que era el único sin ruta propia).
     const sinRuta = disparadores.filter((n) => !String((n.parameters as J)['path'] ?? '').trim());
-    expect(sinRuta.map((n) => n.name)).toEqual(['WhatsApp Trigger']);
+    expect(sinRuta).toEqual([]);
   });
 });
 
@@ -1353,6 +1436,20 @@ describe('El catálogo real llega al prompt, sea cual sea el rubro', () => {
     expect(p).not.toContain('Hamburguesa doble');
   });
 
+  it('con la venta encendida (Demo B) las reglas de venta siguen tal cual; las del negocio que informa solo llegan con `ventaApagada` (02/12/2026)', () => {
+    const p = prompt(fusionar(panel({ catalogo: [] })));
+    expect(p).toContain('OFRECE TODO JUNTO en un mismo mensaje: lo que se puede pedir con sus precios,');
+    expect(p).toContain('REGLAS DEL PEDIDO:');
+    expect(p).toContain('3. MODALIDAD DE ENTREGA');
+    expect(p).not.toContain('CÓMO ATIENDES EN ESTE NEGOCIO');
+    expect(p).not.toContain('EL PRECIO, SOLO CUANDO LO PREGUNTAN');
+    const apagada = prompt({ ...fusionar(panel({ catalogo: [] })), ventaApagada: true });
+    expect(apagada).not.toContain('con sus precios');
+    expect(apagada).not.toContain('REGLAS DEL PEDIDO');
+    expect(apagada).not.toContain('NO HAY CATÁLOGO CARGADO');
+    expect(apagada).toContain('EL PRECIO, SOLO CUANDO LO PREGUNTAN');
+  });
+
   it('sin panel —o con el panel caído— sí vale el respaldo, que es de lo que es', () => {
     for (const r of [{}, { statusCode: 502, body: 'bad gateway' }]) {
       const cfg = fusionar(r);
@@ -1385,6 +1482,208 @@ describe('El catálogo real llega al prompt, sea cual sea el rubro', () => {
   it('un ítem sin área cae en un grupo neutro, pero se sigue ofreciendo', () => {
     const cfg = fusionar(panel({ catalogo: [{ nombre: 'Sales Spa', precio: 7, moneda: 'USD' }] }));
     expect(String(cfg['catalogoPorArea'])).toBe('Otros: Sales Spa 7 USD');
+  });
+
+  describe('lo agotado no se ofrece y la moneda del ítem manda (reclamo del 24/11/2026: gaseosa con existencias 0 «a 8 USD»)', () => {
+    const lineas = (cfg: J): string => String(cfg['catalogoPorArea']);
+    it('un ítem con agotado=true NO sale con precio en el catálogo del prompt: queda solo en la línea «sin existencias»', () => {
+      const cfg = fusionar(panel({ catalogo: [
+        { nombre: 'Gaseosa', precio: 8, moneda: 'BOB', area: 'bebidas', agotado: true },
+        { nombre: 'Jugo', precio: 10, moneda: 'BOB', area: 'bebidas' },
+      ] }));
+      const t = lineas(cfg);
+      expect(t).toContain('bebidas: Jugo 10 Bs');
+      expect(t).not.toMatch(/Gaseosa 8/);
+      expect(t).toMatch(/SIN EXISTENCIAS por ahora \(quedan fuera de toda oferta y de todo cobro[^)]*\): Gaseosa$/);
+      expect(t).not.toMatch(/Gaseosa[^\n]*\d+ (Bs|USD)/);
+    });
+    it('un catálogo sin agotados no cambia: ni línea de existencias; agotado=false y la clave ausente se ofrecen', () => {
+      const cfg = fusionar(panel({ catalogo: [
+        { nombre: 'Café', precio: 12, area: 'bebidas', agotado: false }, { nombre: 'Té', precio: 9, area: 'bebidas' },
+      ] }));
+      expect(lineas(cfg)).toBe('bebidas: Café 12 Bs · Té 9 Bs');
+    });
+    it('si TODO está agotado el catálogo con precio queda vacío y solo hay la línea de existencias', () => {
+      const t = lineas(fusionar(panel({ catalogo: [{ nombre: 'Gaseosa', precio: 8, area: 'bebidas', agotado: true }] })));
+      expect(t).toMatch(/^SIN EXISTENCIAS por ahora/);
+      expect(t).not.toMatch(/\d+ (Bs|USD)/);
+    });
+    it('la moneda del ítem manda: BOB en un negocio en USD sale en Bs, y USD en un negocio en bolivianos sale en USD', () => {
+      const enUsd = fusionar(panel({ operacion: { moneda: 'USD' }, catalogo: [
+        { nombre: 'Gaseosa', precio: 8, moneda: 'BOB', area: 'a' }, { nombre: 'Parlante', precio: 220, moneda: 'USD', area: 'a' },
+        { nombre: 'Sin moneda', precio: 5, area: 'a' },
+      ] }));
+      expect(lineas(enUsd)).toBe('a: Gaseosa 8 Bs · Parlante 220 USD · Sin moneda 5 USD');
+      const enBs = fusionar(panel({ catalogo: [{ nombre: 'Ruana', precio: 300, moneda: 'USD', area: 'a' }, { nombre: 'Café', precio: 12, moneda: 'Bs', area: 'a' }, { nombre: 'Otro', precio: 3, area: 'a' }] }));
+      expect(lineas(enBs)).toBe('a: Ruana 300 USD · Café 12 Bs · Otro 3 Bs');
+    });
+    it('el prompt que llega al modelo trae la línea de existencias y ningún precio del agotado', () => {
+      const cfg = fusionar(panel({ operacion: { moneda: 'USD' }, catalogo: [
+        { nombre: 'Gaseosa', precio: 8, moneda: 'BOB', area: 'bebidas', agotado: true }, { nombre: 'Parlante', precio: 220, moneda: 'USD', area: 'tech' },
+      ] }));
+      const p = prompt(cfg);
+      expect(p).toContain('Parlante 220 USD');
+      expect(p).toContain('SIN EXISTENCIAS por ahora');
+      expect(p).not.toMatch(/Gaseosa \d/);
+    });
+  });
+
+  describe('moneda única, candado de moneda y total del QR (27/11/2026, revisión del #1136)', () => {
+    const turno = (salida: string, extra: J = {}): J =>
+      ejecutar(codigoDe(f, 'Procesar respuesta'), [{ output: salida }],
+        { 'Normalizar entrada': [{ ...CONFIG, nombreNegocio: 'Un Negocio', ...extra }] }, { $getWorkflowStaticData: () => ({}) })[0] ?? {};
+    it('NEGADO: un [ENVIAR_QR] que cotiza dos monedas no manda el QR y pasa con recepción (aviso + botón), con texto fijo SIN cifras', () => {
+      for (const t of ['Ruana 50 USD + envío 7 Bs. Total 57. [ENVIAR_QR]', 'Total: 350 Bs (unos 50 USD). [ENVIAR_QR]', 'USD 50 y Bs. 350 [ENVIAR_QR]', 'Son 100 bolivianos y 20 dólares. [ENVIAR_QR]', '300 BOB más 10 euros. [ENVIAR_QR]', '5 € y 9 US$ [ENVIAR_QR]']) {
+        const r = turno(t);
+        expect(r['enviarQr'], t).toBe(false);
+        expect(r['pedidoConfirmado'], t).toBe(false);
+        expect(r['transferir'], t).toBe(true);
+        expect(r['textoEnElQr'], t).toBe(false);
+        expect(r['avisos'], t).toContain('candado_moneda');
+        expect(String(r['respuesta']), t).toMatch(/monedas distintas.*botón/s);
+        expect(String(r['respuesta']), t).not.toMatch(/\d|\bBs\b|USD|dólar/i);
+      }
+    });
+    it('NEGADO (revisión de seguridad): el candado detecta las formas comunes de escribir el monto en otra moneda ($20, U$S 20, USD: 20, 20 (USD), *USD* 20, 20 dls, 20 US dólares, tres espacios)', () => {
+      for (const otra of ['polera $20', 'polera U$S 20', 'polera USD: 20', 'polera 20 (USD)', 'polera *USD* 20', 'polera 20 dls', 'polera 20 US dólares', 'polera 20   USD', 'polera 20 $us']) {
+        const t = `Pizza 50 Bs + ${otra}. Total 70. [ENVIAR_QR]`;
+        const r = turno(t);
+        expect(r['enviarQr'], t).toBe(false);
+        expect(r['transferir'], t).toBe(true);
+        expect(r['avisos'], t).toContain('candado_moneda');
+      }
+    });
+    it('NEGADO: el texto fijo del candado no lleva cifras ni siquiera si el nombre del negocio las trae («Tienda 24/7»)', () => {
+      const r = turno('Pizza 50 Bs + sticker 1 dólar. [ENVIAR_QR]', { nombreNegocio: 'Tienda 24/7' });
+      expect(r['avisos']).toContain('candado_moneda');
+      expect(String(r['respuesta'])).not.toMatch(/\d/);
+    });
+    it('NEGADO (revisión de Rearquitectura): «dólar» en singular y las variantes cortas también cuentan ($1 dólar, 20 dolar, US dólar 20, 20 dlrs, R$ 20, 10 soles)', () => {
+      for (const otra of ['sticker 1 dólar', 'sticker 20 dolar', 'sticker US dólar 20', 'sticker 20 dlrs', 'sticker R$ 20', 'sticker 10 soles']) {
+        const t = `Pizza 50 Bs + ${otra}. Total 70. [ENVIAR_QR]`;
+        const r = turno(t);
+        expect(r['enviarQr'], t).toBe(false);
+        expect(r['avisos'], t).toContain('candado_moneda');
+      }
+    });
+    it('NO se bloquea el cobro normal en Bs aunque nombre un peso físico o use «$b» (boliviano): «peso 2 kg», «$b 350», «Bs. 350»', () => {
+      for (const t of ['Mochila (peso 2 kg) 350 Bs. Total 350 Bs. [ENVIAR_QR]', 'Mochila peso 2 kg: $b 350. [ENVIAR_QR]', 'Mochila 350 Bs. Total Bs. 350 [ENVIAR_QR]', 'Jobs 300 Bs. [ENVIAR_QR]']) {
+        const r = turno(t);
+        expect(r['enviarQr'], t).toBe(true);
+        expect(r['avisos'], t).not.toContain('candado_moneda');
+      }
+    });
+    it('LÍMITE DECLARADO (decisión de Andres, 27/11/2026: «solo si el pedido mezcla»): un turno de cobro que nombra UNA sola moneda sí sale aunque el catálogo mezcle monedas; el candado no adivina monedas de turnos anteriores', () => {
+      const r = turno('Total: 70 Bs. [ENVIAR_QR]');
+      expect(r['enviarQr']).toBe(true);
+    });
+    it('NEGADO: [PEDIDO_CONFIRMADO] con dos monedas tampoco confirma el pedido', () => {
+      const r = turno('Listo: 2 × 100 Bs y 1 × 20 USD. [PEDIDO_CONFIRMADO]');
+      expect(r['pedidoConfirmado']).toBe(false);
+      expect(r['transferir']).toBe(true);
+      expect(r['avisos']).toContain('candado_moneda');
+    });
+    it('sin número del dueño no hay botón: el QR igual no sale y el texto no promete nada', () => {
+      const r = turno('100 Bs y 20 USD [ENVIAR_QR]', { numeroDueno: '' });
+      expect(r['enviarQr']).toBe(false);
+      expect(r['transferir']).toBe(false);
+      expect(String(r['respuesta'])).not.toMatch(/botón/);
+    });
+    it('NO se bloquea lo que no es un pedido mixto: una sola moneda, monedas nombradas sin cifra, o un turno que no cobra', () => {
+      const uno = turno('Ruana 300 Bs + envío 7 Bs. Total 307 Bs. [ENVIAR_QR]');
+      expect(uno['enviarQr']).toBe(true); expect(uno['avisos']).not.toContain('candado_moneda');
+      const sinCifra = turno('Aceptamos pagos en bolivianos o en dólares. Total 307 Bs. [ENVIAR_QR]');
+      expect(sinCifra['enviarQr']).toBe(true); expect(sinCifra['avisos']).not.toContain('candado_moneda');
+      const sinCobrar = turno('Los precios son 300 Bs y 50 USD según el producto.');
+      expect(sinCobrar['avisos']).not.toContain('candado_moneda');
+      expect(sinCobrar['transferir']).toBe(false);
+    });
+    const reenvio = (moneda: string): string =>
+      String(ejecutar(codigoDe(f, 'Preparar reenvío del QR'), [{ from: '59170000001' }],
+        { 'Config del negocio': [{ moneda, cobroMonto: '597', rotuloDemo: 'r', captionQr: 'c', cobroRealActivo: 'si' }] })[0]?.['captionQr']);
+    it('el reenvío escribe «Bs» si llega BOB, bs, «Bs.» o vacío, y respeta otra moneda', () => {
+      for (const m of ['BOB', 'bob', 'bs', 'Bs.', 'Bs', '']) { expect(reenvio(m), m).toContain('por 597 Bs.'); expect(reenvio(m), m).not.toMatch(/BOB|bob/); }
+      expect(reenvio('USD')).toContain('por 597 USD.');
+    });
+  });
+
+  describe('candado de existencias en «Procesar respuesta» (red secundaria, 24/11/2026)', () => {
+    const AGOT = JSON.stringify(['Gaseosa (normal o zero)', 'Parlante bluetooth']);
+    const conEstado = (salida: string, cfg: J): J =>
+      ejecutar(codigoDe(f, 'Procesar respuesta'), [{ output: salida }], { 'Normalizar entrada': [{ ...CONFIG, ...cfg }] }, { $getWorkflowStaticData: () => ({}) })[0] ?? {};
+    const turno = (salida: string, extra: J = {}): J => conEstado(salida, { agotadosNombres: AGOT, nombreNegocio: 'Un Negocio', ...extra });
+    it('Config del negocio entrega los nombres agotados como texto JSON, sin precio', () => {
+      const cfg = fusionar(panel({ catalogo: [{ nombre: 'Gaseosa', precio: 8, agotado: true, area: 'b' }, { nombre: 'Jugo', precio: 5, area: 'b' }] }));
+      expect(JSON.parse(String(cfg['agotadosNombres']))).toEqual(['Gaseosa']);
+      expect(JSON.parse(String(fusionar(panel({ catalogo: [] }))['agotadosNombres']))).toEqual([]);
+    });
+    it('NEGADO: [ENVIAR_QR] con un ítem agotado en el texto no manda el QR y pasa con recepción (aviso + botón), aunque el nombre venga en plural, con otras tildes o mayúsculas', () => {
+      for (const t of ['Tu pedido: 2 gaseosas. Total 16 Bs. [ENVIAR_QR]', 'GASEOSA x1 = 8 Bs [ENVIAR_QR]', 'Un parlante bluetooth, total 220 [ENVIAR_QR]', 'Gaseosa (normal o zero) 8 Bs [ENVIAR_QR]']) {
+        const r = turno(t);
+        expect(r['enviarQr'], t).toBe(false);
+        expect(r['pedidoConfirmado'], t).toBe(false);
+        expect(r['transferir'], t).toBe(true);
+        expect(r['textoEnElQr'], t).toBe(false);
+        expect(r['avisos'], t).toContain('candado_agotado');
+        expect(String(r['respuesta']), t).toMatch(/no está disponible por ahora.*botón/s);
+        expect(String(r['respuesta']), t).not.toMatch(/\d+ ?Bs|Gaseosa|parlante/i);
+      }
+    });
+    it('NEGADO: [PEDIDO_CONFIRMADO] con un agotado tampoco confirma el pedido', () => {
+      const r = turno('Listo, gaseosa y jugo. [PEDIDO_CONFIRMADO]');
+      expect(r['pedidoConfirmado']).toBe(false);
+      expect(r['transferir']).toBe(true);
+    });
+    it('sin número del dueño no hay botón: el QR igual no sale y el texto no promete nada', () => {
+      const r = turno('Gaseosa 8 Bs [ENVIAR_QR]', { numeroDueno: '' });
+      expect(r['enviarQr']).toBe(false);
+      expect(r['transferir']).toBe(false);
+      expect(String(r['respuesta'])).not.toMatch(/botón/);
+    });
+    it('FALSO POSITIVO evitado: «Coca» agotada no bloquea el cobro de «1 Coca Zero» (disponible, nombre más largo)', () => {
+      const cfg = { agotadosNombres: JSON.stringify(['Coca']), disponiblesNombres: JSON.stringify(['Coca Zero', 'Jugo']) };
+      const ok = turno('Tu pedido: 1 Coca Zero. Total 8 Bs. [ENVIAR_QR]', cfg);
+      expect(ok['enviarQr']).toBe(true); expect(ok['avisos']).not.toContain('candado_agotado');
+      const mal = turno('Tu pedido: 1 Coca y 1 Coca Zero. Total 16 Bs. [ENVIAR_QR]', cfg);
+      expect(mal['enviarQr']).toBe(false); expect(mal['avisos']).toContain('candado_agotado');
+      expect(turno('Tu pedido: 1 Coca. Total 8 Bs. [ENVIAR_QR]', cfg)['enviarQr']).toBe(false);
+    });
+    it('plurales irregulares: «leches» → Leche, «nueces» → Nuez, «lápices» → Lápiz; y no confunde palabras distintas', () => {
+      for (const [nombre, texto] of [['Leche', '2 leches, total 10 [ENVIAR_QR]'], ['Nuez', 'Pedido: nueces 20 Bs [ENVIAR_QR]'], ['Lápiz', '3 lápices [ENVIAR_QR]'], ['Gaseosa', 'una gaseosa [ENVIAR_QR]']]) {
+        const r = turno(texto, { agotadosNombres: JSON.stringify([nombre]), disponiblesNombres: '[]' });
+        expect(r['enviarQr'], texto).toBe(false);
+      }
+      const otro = turno('Tu pedido: 1 pan. Total 3 Bs. [ENVIAR_QR]', { agotadosNombres: JSON.stringify(['Pa', 'Leche']), disponiblesNombres: '[]' });
+      expect(otro['enviarQr']).toBe(true);
+    });
+    it('nombres cortos («Té») se comparan por palabra entera: bloquea «1 té» y no «1 tés» de otra palabra ni «tetera»', () => {
+      const cfg = { agotadosNombres: JSON.stringify(['Té']), disponiblesNombres: '[]' };
+      expect(turno('Tu pedido: 1 té. Total 5 Bs. [ENVIAR_QR]', cfg)['enviarQr']).toBe(false);
+      expect(turno('Tu pedido: 1 tetera. Total 50 Bs. [ENVIAR_QR]', cfg)['enviarQr']).toBe(true);
+      expect(turno('Tu pedido: 1 jugo de tomate. Total 5 Bs. [ENVIAR_QR]', cfg)['enviarQr']).toBe(true);
+    });
+    it('LADO SEGURO (documentado): «la gaseosa no hay; te cobro el jugo» + [ENVIAR_QR] también se bloquea y pasa con recepción', () => {
+      const r = turno('La gaseosa no hay; te cobro el jugo, total 10 Bs. [ENVIAR_QR]');
+      expect(r['enviarQr']).toBe(false); expect(r['transferir']).toBe(true); expect(r['avisos']).toContain('candado_agotado');
+    });
+    it('Config del negocio entrega también los nombres disponibles; una moneda que no es un código de 3 letras cae a la del negocio', () => {
+      const cfg = fusionar(panel({ catalogo: [{ nombre: 'Coca Zero', precio: 8, area: 'b', moneda: 'dólares bolivianos' }, { nombre: 'Coca', precio: 8, area: 'b', agotado: true }] }));
+      expect(JSON.parse(String(cfg['disponiblesNombres']))).toEqual(['Coca Zero']);
+      expect(String(cfg['catalogoPorArea'])).toContain('Coca Zero 8 Bs');
+      expect(String(cfg['catalogoPorArea'])).not.toMatch(/DÓLARES|dólares/i);
+    });
+    it('un pedido SIN ítems agotados sigue igual: el QR sale', () => {
+      const r = turno('Tu pedido: 1 jugo. Total 10 Bs. [ENVIAR_QR]');
+      expect(r['enviarQr']).toBe(true);
+      expect(r['avisos']).not.toContain('candado_agotado');
+      const sinLista = conEstado('Gaseosa 8 Bs [ENVIAR_QR]', {});
+      expect(sinLista['enviarQr']).toBe(true);
+    });
+    it('un agotado nombrado SIN marca de cobro no se bloquea (el catálogo ya no lo ofrece; no se corta una conversación)', () => {
+      const r = turno('La gaseosa por ahora no la tenemos.');
+      expect(r['avisos']).not.toContain('candado_agotado');
+      expect(String(r['respuesta'])).toContain('gaseosa');
+    });
   });
 
   describe('las reglas de venta salen del catálogo, no del rubro cableado', () => {
@@ -1493,7 +1792,8 @@ describe('El enlace del catálogo sale, y sale sin ningún global de Node', () =
     }, previo);
     expect(s['catalogoUrl']).toBe(URL_REAL);
     expect(s['catalogoMotivo']).toBe('ok');
-    expect(String(s['respuesta'])).toContain(URL_REAL);
+    expect(botonDe(s)).toBe(URL_REAL);
+    expect(respaldoDe(s)).toContain(URL_REAL);
     expect(String(s['respuesta'])).toContain('10 productos');
     expect(s['avisos']).toContain('catalogo_enlace');
     // Lo que salió en producción y no tiene que volver a salir.

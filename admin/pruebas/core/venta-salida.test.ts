@@ -21,6 +21,7 @@
  * botón va dentro), +1 al dueño por teléfono y 24 h, +1 al cliente en el turno
  * en que el modelo falla (antes: silencio).
  */
+import { esNodoIndicador } from '../../../Flujos/src/core/indicador/indicador-escritura.mjs';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -31,7 +32,7 @@ import {
 } from '../lib/flujo.ts';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
-const f = leerFlujo('demo-b-venta-cobro.json');
+const f = leerFlujo('clientes/demo-b/demo-b-venta-cobro.json');
 const y = (n: string) => nodo(f, n).position?.[1] ?? Number.NaN;
 
 const DUENO = '59170000009';
@@ -89,12 +90,15 @@ describe('(1) Un embudo único de salida al cliente', () => {
     expect(destinos(f, '¿Con botón?', 1)).toEqual(['Responder al cliente']);
   });
 
-  it('conteo de emisores declarado: texto, botón, aviso al dueño y la imagen del QR (excepción por nombre)', () => {
+  it('conteo de emisores declarado: texto, botón, aviso al dueño, la imagen del QR (excepción por nombre) y el aviso de falla del guardado', () => {
     const envian = f.nodes.filter((n) => (n.type === 'n8n-nodes-base.whatsApp' && n.parameters['operation'] === 'send')
-      || (n.type === 'n8n-nodes-base.httpRequest' && /^=?https:\/\/graph\.facebook\.com\//.test(String(n.parameters['url'] ?? ''))
+      || (n.type === 'n8n-nodes-base.httpRequest' && !esNodoIndicador(n) /* el indicador de escritura (`status: read`, 21/11/2026) no manda un mensaje */ && /^=?https:\/\/graph\.facebook\.com\//.test(String(n.parameters['url'] ?? ''))
         && String(n.parameters['url']).endsWith('/messages')))
       .map((n) => n.name).sort();
-    expect(envian).toEqual(['Avisar al dueño', 'Avisar al dueño (transferencia)', 'Enviar QR de cobro', 'Responder al cliente', 'Responder con botón']);
+    // «Avisar falla del guardado» (11/11/2026, rama común del guardado de medios) es el 5.º emisor y NO le escribe al cliente: es un texto a la RECEPCIÓN del negocio
+    // («No se pudo guardar un archivo de una conversación (motivo). Revísala en la Consola.», sin datos del cliente), solo si un medio falló al guardarse (413, 415,
+    // 429 o 5xx ya reintentado), solo con la ventana de la recepción abierta y a lo más UNO por día y por comercio. En una conversación normal agrega 0 mensajes.
+    expect(envian).toEqual(['Avisar al dueño', 'Avisar al dueño (transferencia)', 'Avisar falla del guardado', 'Enviar QR de cobro', 'Responder al cliente', 'Responder con botón']);
     // «Enviar QR de cobro» queda fuera del embudo: es la imagen con su pie.
     expect(entradas(f, 'Enviar QR de cobro').sort()).toEqual(['Preparar QR de cobro', 'Preparar reenvío del QR']);
   });
@@ -235,7 +239,7 @@ describe('(2) [TRANSFERIR]: un mensaje con botón y un aviso al dueño por venta
     expect(primero['respuesta']).toBe('Para que te atienda una persona de Un Negocio, toca el botón y escríbele directo.');
     marcar(sd, ahora, primero);
     const repetido = turno({ output: '[TRANSFERIR]' }, {}, sd, ahora);
-    expect(repetido['respuesta']).toBe('Ya le avisé a Un Negocio; si prefieres no esperar, toca el botón y escríbele directo.');
+    expect(repetido['respuesta']).toBe('Ya le avisé a Un Negocio. Si quieres hablar ahora mismo, toca el botón y escríbele directo.');
     expect(repetido['respuesta']).not.toMatch(/^Le aviso/);
     // «Ya le avisé» solo sale con la ventana marcada, y la marca exige el id de Meta.
     const dueno = turno({ output: '[TRANSFERIR]' }, { from: DUENO });
@@ -353,7 +357,7 @@ describe('(3) El modelo falla: el cliente recibe algo, y con botón', () => {
 
   it('un fallo sin número del negocio: texto sin invitar a tocar un botón que no existe', () => {
     const p = turno(FALLA, { numeroDueno: '' });
-    expect(p['respuesta']).toBe('Disculpa, tuve un problema para responderte. ¿Me lo repites?');
+    expect(p['respuesta']).toBe('Disculpa, tuve un problema para responderte.\n\n¿Me lo repites?'); // párrafos separados (Estándar 3.1, 28/11/2026)
     expect(p['respuesta']).not.toMatch(/bot[oó]n/i);
     expect(enviar(p, { numeroDueno: '' })['conBoton']).toBe(false);
   });
@@ -381,12 +385,12 @@ describe('(4) Contrapruebas: lo normal no se toca', () => {
     const m = enviar(p);
     expect(m['conBoton']).toBe(false);
     expect(m['cuerpoBoton']).toBeUndefined();
-    expect(m['textoParaTexto']).toBe('La hamburguesa doble cuesta 35 Bs. ¿Te la anoto?');
+    expect(m['textoParaTexto']).toBe('La hamburguesa doble cuesta 35 Bs.\n\n¿Te la anoto?'); // párrafos separados (Estándar 3.1, 28/11/2026)
   });
 
   it('una promesa sin respaldo (sin [TRANSFERIR]) se quita: no hay botón que la cumpla', () => {
     const p = turno({ output: 'No tengo la dirección cargada. Lo consulto con el negocio y te aviso más tarde. ¿Quieres ver el catálogo?' });
-    expect(p['respuesta']).toBe('No tengo la dirección cargada. ¿Quieres ver el catálogo?');
+    expect(p['respuesta']).toBe('No tengo la dirección cargada.\n\n¿Quieres ver el catálogo?'); // párrafos separados (Estándar 3.1, 28/11/2026)
     expect(p['avisos']).toContain('promesa_quitada');
     expect(enviar(p)['conBoton']).toBe(false);
   });
@@ -485,8 +489,8 @@ describe('(6b) Meta rechaza el QR: el cliente no queda en silencio (03/10/2026, 
     expect(salida['conBoton']).toBe(true);
     expect((salida['cuerpoBoton'] as J)['to']).toBe(CLIENTE);
     // Un solo texto: el pie con el rótulo de simulacro (prohibición 3) + la frase de que la imagen no salió.
-    expect(String(salida['respuesta'])).toBe(ROTULO + '\n\nNo pude enviarte la imagen del QR.');
-    expect(String(salida['respuesta'])).toContain('No pude enviarte la imagen del QR.');
+    expect(String(salida['respuesta'])).toBe(ROTULO + '\n\nEl QR de tu pedido lo coordina una persona del negocio: te paso con ella.');
+    expect(String(salida['respuesta'])).toContain('El QR de tu pedido lo coordina una persona del negocio: te paso con ella.');
     // Dos ramas: el cliente (arriba) y el aviso al dueño (abajo); ni una más.
     expect(destinos(f, 'QR no enviado')).toEqual(['Mensaje a enviar', 'Avisar al dueño']);
     expect(y('Mensaje a enviar')).toBeLessThan(y('Avisar al dueño'));
@@ -507,7 +511,9 @@ describe('(6b) Meta rechaza el QR: el cliente no queda en silencio (03/10/2026, 
     const salida = enviar(s, { numeroDueno: '', nombreNegocio: 'Un Negocio' });
     expect(salida['conBoton']).toBe(false);
     expect(String(salida['textoParaTexto'])).not.toMatch(/bot[oó]n|wa\.me/);
-    expect(String(salida['textoParaTexto'])).toContain('No pude enviarte la imagen del QR.');
+    expect(String(salida['textoParaTexto'])).toContain('La imagen del QR de tu pedido quedó sin enviarse.');
+    // Sin número no hay a quién pasar: el texto no ofrece el traspaso (solo se ofrece lo que se cumple).
+    expect(String(salida['textoParaTexto'])).not.toMatch(/te paso|una persona/i);
   });
 
   it('el fallo del REENVÍO lee el preparador que corrió, y el reporte del QR bueno también', () => {
@@ -515,7 +521,7 @@ describe('(6b) Meta rechaza el QR: el cliente no queda en silencio (03/10/2026, 
     const s = ejecutar(codigoDe(f, 'QR no enviado'), [rechazo],
       { 'Preparar reenvío del QR': [reenvio], 'Config del negocio': [{ rotuloDemo: ROTULO }] })[0] ?? {};
     expect(s['from']).toBe(CLIENTE);
-    expect(String(s['respuesta'])).toBe(ROTULO + '\n\nNo pude enviarte la imagen del QR.');
+    expect(String(s['respuesta'])).toBe(ROTULO + '\n\nEl QR de tu pedido lo coordina una persona del negocio: te paso con ella.');
     expect(enviar(s)['conBoton']).toBe(true);
     // «Reportar QR (saliente)» en un reenvío: el pie y el teléfono son del reenvío, sin `qr_enviado`.
     const cuerpo = JSON.parse(String(expresion(nodo(f, 'Reportar QR (saliente)').parameters['jsonBody'],
@@ -568,9 +574,9 @@ describe('(6b) Meta rechaza el QR: el cliente no queda en silencio (03/10/2026, 
       const s = ejecutar(codigoDe(f, 'QR no enviado'), [rechazo], { [preparador]: [prep], 'Config del negocio': [cfg] })[0] ?? {};
       const texto = String(s['respuesta']);
       expect(texto, modo).not.toMatch(/escane|comprobante|este es el qr|aqu[ií] tienes|guard[aá]|mand[aá]/i);
-      expect(texto, modo).toContain('No pude enviarte la imagen del QR.');
+      expect(texto, modo).toContain('El QR de tu pedido lo coordina una persona del negocio: te paso con ella.');
       if (modo.includes('simulado')) expect(texto, modo).toContain(ROTULO);
-      else expect(texto, modo).toBe('No pude enviarte la imagen del QR.');
+      else expect(texto, modo).toBe('El QR de tu pedido lo coordina una persona del negocio: te paso con ella.');
       expect(enviar(s)['conBoton'], modo).toBe(true);
     }
   });
@@ -647,7 +653,7 @@ describe('(6b) Meta rechaza el QR: el cliente no queda en silencio (03/10/2026, 
     expect(sim['from']).toBe(CLIENTE);
     const real = ejecutar(codigoDe(f, 'QR no enviado'), [rechazo],
       { 'Normalizar entrada': [ENT], 'Config del negocio': [{ rotuloDemo: ROTULO, cobroRealActivo: 'si' }] })[0] ?? {};
-    expect(String(real['respuesta'])).toBe('No pude enviarte la imagen del QR.');
+    expect(String(real['respuesta'])).toBe('El QR de tu pedido lo coordina una persona del negocio: te paso con ella.');
   });
 
   it('[PEDIDO_CONFIRMADO] con el QR fallido: el aviso del pedido NO dice que el resumen se envió al cliente', () => {
@@ -710,5 +716,27 @@ describe('(7) El prompt: solo promete pasar con una persona si hay a quién', ()
     }
     // Y la promesa de verdad sí se quita.
     expect(turno({ output: 'Hola. Mañana te avisaré cuando esté. [TRANSFERIR]' })['avisos']).toContain('promesa_quitada');
+  });
+
+  it('B2: el filtro de promesas sin respaldo quita también las formas «-emos», «nos comunicaremos», «ya estamos al tanto» y «agendamos tu cita»; las preguntas quedan', () => {
+    const quita = [
+      'Hola. Te escribiremos mañana.', 'Hola. Te llamaremos en breve.', 'Hola. Le avisaremos pronto.',
+      'Hola. Nos comunicaremos contigo.', 'Hola. Nos contactaremos con usted.', 'Hola. Nos pondremos en contacto.',
+      'Hola. Ya estamos al tanto de tu envío.', 'Hola. Ya estamos al tanto de su pago.',
+      'Hola. Ya estamos al tanto de tu comprobante.', 'Hola. Agendamos tu visita.', 'Hola. Reservamos tu lugar.',
+      'Hola. Inscribimos su cita.',
+    ];
+    for (const o of quita) {
+      const p = turno({ output: o + ' [TRANSFERIR]' });
+      expect(p['avisos'], o).toContain('promesa_quitada');
+      expect(String(p['respuesta']), o).not.toMatch(/escribiremos|llamaremos|avisaremos|comunicaremos|contactaremos|pondremos|al tanto|Agendamos|Reservamos|Inscribimos/);
+    }
+    // Negadas: la pregunta no promete nada, y una frase legítima no se toca.
+    for (const o of ['Hola. ¿Te escribimos mañana?', 'Hola. ¿Nos comunicamos contigo por aquí?', 'Hola. ¿Reservamos tu lugar?',
+      'Hola. Puedes tocar el botón para escribirle directo al negocio.', 'Hola. Tu pedido está en camino.']) {
+      const p = turno({ output: o + ' [TRANSFERIR]' });
+      expect(p['avisos'], o).not.toContain('promesa_quitada');
+      expect(String(p['respuesta']), o).toContain(o.replace('Hola. ', ''));
+    }
   });
 });

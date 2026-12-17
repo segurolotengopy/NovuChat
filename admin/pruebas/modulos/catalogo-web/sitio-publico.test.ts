@@ -250,10 +250,9 @@ describe('el paquete público no puede arrastrar la consola ni el SDK de Firebas
   it('no alcanza ningún archivo de la consola, de sesión ni de otros módulos', () => {
     const permitidos = [
       /^web\/src\/modulos\/catalogo-web\/publico\//,
-      // Tipografía y tokens de diseño, y las paletas (funciones puras): lo
-      // único común que la página usa. Si hace falta algo más de `central/`,
+      // Las paletas (funciones puras): lo único común que la página usa. La hoja
+      // de la consola NO: su tipografía y sus tokens son propios (`base.css`). Si hace falta algo más de `central/`,
       // que se decida mirándolo, no que se cuele.
-      /^web\/src\/central\/estilos\/diseno\.css$/,
       /^web\/src\/central\/lib\/paletas\.ts$/,
     ];
     const fuera = relativos.filter((r) => !permitidos.some((p) => p.test(r)));
@@ -391,7 +390,9 @@ describe('el despliegue publica los dos sitios y se niega a juntarlos', () => {
     it(`${desplegar}: resuelve los destinos ANTES de publicar`, () => {
       const j = job(desplegar);
       expect(j.indexOf('target:apply hosting catalogo')).toBeGreaterThan(-1);
-      expect(j.indexOf('target:apply hosting catalogo')).toBeLessThan(j.lastIndexOf('firebase deploy --only "$SOLO"'));
+      // Publica el script de las tandas (16/12/2026), que es quien llama a `firebase deploy`.
+      expect(j.indexOf('target:apply hosting catalogo'))
+        .toBeLessThan(j.indexOf('bash "$GITHUB_WORKSPACE/scripts/desplegar-por-tandas.sh"'));
     });
   }
 
@@ -779,6 +780,15 @@ describe('pedido: referencias para llegar, aviso del delivery y ejemplo de la no
     expect(html).not.toContain('alguna referencia');
   });
 
+  it('R6: con las dos opciones aceptadas la página ofrece «Recojo en tienda» y «Envío» como BOTONES (también con fuente externa: sin costo ni mínimo)', () => {
+    const html = pintar({ aceptaRetiroEnLocal: true, aceptaDelivery: true, costoDelivery: null, pedidoMinimo: null });
+    const botones = [...html.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)].map((m) => (m[1] as string).trim());
+    expect(botones).toContain('Recojo en tienda');
+    expect(botones.some((b) => /^Envío/.test(b))).toBe(true);
+    expect(botones.some((b) => b.includes('(+'))).toBe(false); // sin costo de envío inventado
+    expect(html).not.toContain('Retiro en el local'); // el nombre viejo ya no sale en ningún lado
+  });
+
   it('NEGANDO: con retiro elegido no hay campo de referencias, ni dirección, ni aviso', () => {
     const html = pintar({ aceptaRetiroEnLocal: true, aceptaDelivery: true });
     expect(html).not.toContain('Referencias para llegar');
@@ -805,7 +815,7 @@ describe('pedido: referencias para llegar, aviso del delivery y ejemplo de la no
 
   it('el cuadro de notas trae el ejemplo nuevo y ya no el del timbre', () => {
     const html = pintar({});
-    expect(html).toContain('placeholder="Sin cebolla, tipo de carne, tipo de gaseosa…"');
+    expect(html).toContain('placeholder="Ingresa las especificaciones u opciones que elijas sobre tu compra"');
     expect(html).not.toContain('timbre');
   });
 
@@ -848,9 +858,9 @@ describe('ubicación compartida: política de permisos y página', () => {
     expect(valorDe(catalogo as Sitio, '**', 'Permissions-Policy')).toBe(POLITICA);
   });
 
-  it('NEGANDO: la consola conserva `geolocation=()` (la ubicación no es de la consola)', () => {
+  it('NEGANDO: la consola conserva `geolocation=()`; el micrófono solo para sí misma (notas de voz)', () => {
     expect(valorDe(consola as Sitio, '**', 'Permissions-Policy'))
-      .toBe('geolocation=(), camera=(), microphone=(), payment=(), usb=()');
+      .toBe('geolocation=(), camera=(), microphone=(self), payment=(), usb=()');
   });
 
   it('NEGANDO: ningún otro bloque del catálogo define `Permissions-Policy` (dos bloques con la misma clave se pisan)', () => {

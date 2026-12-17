@@ -337,6 +337,9 @@ beforeEach(async () => {
     await setDoc(doc(db, 'plataforma/prepago/historial/h1'), {
       corteActivo: false, uid: 'seed', en: Timestamp.now(), motivo: 'semilla de las pruebas',
     });
+    // El reinicio de un teléfono desde la consola (10/12/2026): la ficha de verificación y el historial los escribe solo `reiniciarTelefono`.
+    await setDoc(doc(db, 'plataforma/reinicioTelefono/verificaciones/v1'), { uid: 'seed', tenant: A, usado: false });
+    await setDoc(doc(db, 'plataforma/reinicioTelefono/historial/h1'), { uid: 'seed', tenant: A, ultimos4: '0001', veredicto: 'limpio' });
     // El TCO del dia: publico, lo lee tambien el comercio para ver en cuantos
     // bolivianos se le va a cobrar antes de emitir el QR (bloque A-3).
     await setDoc(doc(db, 'plataforma/tipoCambio'), { tco: 12.6, fecha: '2026-10-15', fuente: 'BCB' });
@@ -1512,6 +1515,18 @@ describe('Reclamos', () => {
       { ...reclamo('u-admin-a'), correoNotificado: true }));
   });
 
+  it('venceEn lo escribe solo el servidor: el comercio no lo crea ni lo actualiza (P-07)', async () => {
+    const vence = new Date(Date.now() + 4 * 3_600_000);
+    // Ni propio ni ajeno, ni siquiera con el resto del reclamo válido.
+    await assertFails(setDoc(doc(adminA(), `tenants/${A}/reclamos/r8`),
+      { ...reclamo('u-admin-a'), venceEn: vence }));
+    await assertFails(setDoc(doc(operA(), `tenants/${A}/reclamos/r8`),
+      { ...reclamo('u-oper-a'), venceEn: vence }));
+    // Tampoco se puede fijar después, ni por el comercio ni por el propietario desde el navegador.
+    await assertFails(updateDoc(doc(adminA(), `tenants/${A}/reclamos/r1`), { venceEn: vence }));
+    await assertFails(updateDoc(doc(propietario(), `tenants/${A}/reclamos/r1`), { venceEn: vence }));
+  });
+
   it('no se puede reclamar en nombre de otra persona', async () => {
     await assertFails(setDoc(doc(adminA(), `tenants/${A}/reclamos/r6`), reclamo('u-oper-a')));
   });
@@ -1604,6 +1619,25 @@ describe('Configuración de plataforma', () => {
     await assertFails(updateDoc(doc(adminA(), 'plataforma/notificaciones'), {
       formsubmitDestino: 'atacante@ejemplo.com',
     }));
+  });
+
+  it('el reinicio de un teléfono: las verificaciones están cerradas a todos; el historial lo lee solo el propietario y nadie lo escribe', async () => {
+    // Son subcolecciones de `/plataforma/reinicioTelefono`: la regla de `/plataforma/{documento}` no las cubre, cada una tiene la suya.
+    for (const c of [propietario(), adminA(), operA(), propietarioConPassword()]) {
+      await assertFails(getDoc(doc(c, 'plataforma/reinicioTelefono/verificaciones/v1')));
+      await assertFails(getDocs(collection(c, 'plataforma/reinicioTelefono/verificaciones')));
+      await assertFails(setDoc(doc(c, 'plataforma/reinicioTelefono/verificaciones/v2'), { uid: 'x', usado: false }));
+      await assertFails(updateDoc(doc(c, 'plataforma/reinicioTelefono/verificaciones/v1'), { usado: false }));
+      await assertFails(setDoc(doc(c, 'plataforma/reinicioTelefono/historial/h2'), { veredicto: 'limpio' }));
+      await assertFails(updateDoc(doc(c, 'plataforma/reinicioTelefono/historial/h1'), { veredicto: 'limpio' }));
+      await assertFails(deleteDoc(doc(c, 'plataforma/reinicioTelefono/historial/h1')));
+    }
+    await assertSucceeds(getDoc(doc(propietario(), 'plataforma/reinicioTelefono/historial/h1')));
+    await assertSucceeds(getDocs(collection(propietario(), 'plataforma/reinicioTelefono/historial')));
+    for (const c of [adminA(), operA(), propietarioConPassword()]) {
+      await assertFails(getDoc(doc(c, 'plataforma/reinicioTelefono/historial/h1')));
+      await assertFails(getDocs(collection(c, 'plataforma/reinicioTelefono/historial')));
+    }
   });
 
   it('la bandera del prepago y su historial: el propietario lee, ningún comercio lee, nadie escribe', async () => {
@@ -4206,6 +4240,14 @@ describe('H2-R: intervención de una persona, cerrada al navegador', () => {
       await setDoc(doc(db, 'topesDeBusqueda/u-admin-a'), { hora: '2026-10-16T10', n: 1 });
       await setDoc(doc(db, 'topesDeMedios/u-admin-a'), { hora: '2026-10-23T10', n: 1 });
       await setDoc(doc(db, `tenants/${A}/cuposDeMedios/2026-10-23`), { n: 1, bytes: 10, vence: Timestamp.now() });
+      await setDoc(doc(db, `tenants/${A}/mediosEnviados/objeto-de-prueba`), { estado: 'guardado', vence: Timestamp.now() });
+      await setDoc(doc(db, `tenants/${A}/bajas/wa_59170000001`), { canal: 'whatsapp', origen: 'boton_campana', campanaId: 'camp-prueba', desde: Timestamp.now() });
+      await setDoc(doc(db, `topesDeEnvio/a_${A}`), { dia: '2026-11-11', n: 1, bytes: 10, actualizadoEn: Timestamp.now() });
+      // La campaña saliente del chat (PR-C): la campaña, su destinatario, el contador diario y las cifras (solo las escribe el servidor).
+      await setDoc(doc(db, `topesDeEnvio/c_${A}`), { dia: '2026-11-27', nDia: 1, actualizadoEn: Timestamp.now() });
+      await setDoc(doc(db, `tenants/${A}/campanasSalientes/camp-prueba`), { estado: 'enCurso', phoneNumberId: '1000', materializados: 0 });
+      await setDoc(doc(db, `tenants/${A}/campanasSalientes/camp-prueba/destinatarios/wa_59170000001`), { estado: 'pendiente' });
+      await setDoc(doc(db, `tenants/${A}/config/campanaSaliente`), { porTanda: 45, porDia: 200, porReclamo: 3, ventanaDias: 60, pausaErroresPct: 10, pausaMinimoEnviados: 10, pausaNoPct: 25, telefonosDePrueba: ['59170000001'] });
       await setDoc(doc(db, `tenants/${A}/salida/clave-0000000000001`), {
         estado: 'pendiente', creadoEn: Timestamp.now(), actualizadoEn: Timestamp.now(),
       });
@@ -4221,7 +4263,14 @@ describe('H2-R: intervención de una persona, cerrada al navegador', () => {
       'topesDeBusqueda/u-admin-a', 'topesDeBusqueda/u-nuevo',
       'topesDeMedios/u-admin-a', 'topesDeMedios/u-nuevo',
       `tenants/${A}/cuposDeMedios/2026-10-23`, `tenants/${A}/cuposDeMedios/2026-10-24`,
+      `tenants/${A}/mediosEnviados/objeto-de-prueba`, `tenants/${A}/mediosEnviados/objeto-nuevo`,
+      `topesDeEnvio/a_${A}`, 'topesDeEnvio/a_nuevo-comercio',
+      `tenants/${A}/bajas/wa_59170000001`, `tenants/${A}/bajas/wa_59170000002`,
       `tenants/${A}/salida/clave-0000000000001`, `tenants/${A}/salida/clave-nueva-0000001`,
+      // La campaña saliente del chat (PR-C): `campanasSalientes/` y `campanasSalientes/destinatarios/`, y su contador diario.
+      `tenants/${A}/campanasSalientes/camp-prueba`, `tenants/${A}/campanasSalientes/camp-nueva`,
+      `tenants/${A}/campanasSalientes/camp-prueba/destinatarios/wa_59170000001`, `tenants/${A}/campanasSalientes/camp-prueba/destinatarios/wa_59170000002`,
+      `topesDeEnvio/c_${A}`, 'topesDeEnvio/c_nuevo-comercio',
     ];
     const quienes: Array<[string, () => ReturnType<typeof adminA>]> = [
       ['administrador', adminA], ['operador', operA], ['administrador de otro comercio', adminB],
@@ -4250,7 +4299,44 @@ describe('H2-R: intervención de una persona, cerrada al navegador', () => {
       await assertFails(getDocs(collection(adminA(), 'topesDeBusqueda')));
       await assertFails(getDocs(collection(adminA(), 'topesDeMedios')));
       await assertFails(getDocs(collection(adminA(), `tenants/${A}/cuposDeMedios`)));
+      await assertFails(getDocs(collection(adminA(), `tenants/${A}/mediosEnviados`)));
+      await assertFails(getDocs(collection(propietarioConSoporte(), `tenants/${A}/mediosEnviados`)));
+      await assertFails(getDocs(collection(adminA(), 'topesDeEnvio')));
+      await assertFails(getDocs(collection(adminA(), `tenants/${A}/bajas`)));
+      await assertFails(getDocs(collection(operA(), `tenants/${A}/bajas`)));
+      await assertFails(getDocs(collection(ingestaA(), `tenants/${A}/bajas`)));
       await assertFails(getDocs(collectionGroup(adminA(), 'salida')));
+      // PR-C: ni la lista de campañas ni la de destinatarios, ni por el grupo de colecciones.
+      for (const [nombre, cliente] of quienes) {
+        await assertFails(getDocs(collection(cliente(), `tenants/${A}/campanasSalientes`)), `${nombre} lista campanasSalientes`);
+        await assertFails(getDocs(collection(cliente(), `tenants/${A}/campanasSalientes/camp-prueba/destinatarios`)), `${nombre} lista destinatarios`);
+        await assertFails(getDocs(collectionGroup(cliente(), 'destinatarios')), `${nombre} lista el grupo destinatarios`);
+      }
+    });
+
+    it('config/campanaSaliente (los topes de la campaña): se lee, pero NADIE la crea, actualiza ni borra desde un cliente', async () => {
+      await sembrarCerradas();
+      const cifras = { porTanda: 45, porDia: 200, porReclamo: 3, ventanaDias: 60, pausaErroresPct: 10, pausaMinimoEnviados: 10, pausaNoPct: 25 };
+      for (const [nombre, cliente] of quienes) {
+        await assertFails(setDoc(doc(cliente(), `tenants/${A}/config/campanaSaliente`), cifras), `${nombre} sobrescribe config/campanaSaliente`);
+        await assertFails(updateDoc(doc(cliente(), `tenants/${A}/config/campanaSaliente`), { porDia: 100000 }), `${nombre} actualiza config/campanaSaliente`);
+        await assertFails(deleteDoc(doc(cliente(), `tenants/${A}/config/campanaSaliente`)), `${nombre} borra config/campanaSaliente`);
+        await assertFails(setDoc(doc(cliente(), `tenants/${B}/config/campanaSaliente`), cifras), `${nombre} crea config/campanaSaliente en B`);
+      }
+    });
+
+    it('la excepción de la prueba no se puede armar desde un cliente: ni la lista `telefonosDePrueba` ni una campaña `prueba: true` se escriben', async () => {
+      await sembrarCerradas();
+      // Lo que SÍ pasa, declarado en `campanas.md`: un miembro del comercio puede LEER el documento (y con él la lista); otro comercio no.
+      await assertSucceeds(getDoc(doc(adminA(), `tenants/${A}/config/campanaSaliente`)));
+      await assertFails(getDoc(doc(adminB(), `tenants/${A}/config/campanaSaliente`)));
+      for (const [nombre, cliente] of quienes) {
+        await assertFails(updateDoc(doc(cliente(), `tenants/${A}/config/campanaSaliente`), { telefonosDePrueba: ['59170000002'] }), `${nombre} cambia la lista de prueba`);
+        await assertFails(setDoc(doc(cliente(), `tenants/${A}/config/campanaSaliente`), { telefonosDePrueba: ['59170000002'] }, { merge: true }), `${nombre} fusiona la lista de prueba`);
+        await assertFails(setDoc(doc(cliente(), `tenants/${A}/campanasSalientes/camp-nueva`), { estado: 'enCurso', prueba: true, phoneNumberId: '1000' }), `${nombre} crea una campaña de prueba`);
+        await assertFails(updateDoc(doc(cliente(), `tenants/${A}/campanasSalientes/camp-prueba`), { prueba: true }), `${nombre} marca prueba: true`);
+        await assertFails(setDoc(doc(cliente(), `tenants/${A}/campanasSalientes/camp-prueba/destinatarios/wa_59170000009`), { estado: 'pendiente' }), `${nombre} agrega un destinatario`);
+      }
     });
 
     it('otro comercio no lee ni escribe la salida de A', async () => {
@@ -4338,6 +4424,40 @@ describe('H2-R: intervención de una persona, cerrada al navegador', () => {
       await assertSucceeds(updateDoc(doc(operA(), c1()), { noContactar: false }));
       await assertFails(updateDoc(doc(operA(), c1()), { noContactar: false, riesgoEn: deleteField() }));
       await assertFails(updateDoc(doc(adminB(), c1()), { riesgoEn }));
+    });
+
+    it('campanaRespuesta: ni la ingesta por SDK cliente ni una persona del negocio la crean, cambian ni borran', async () => {
+      const campanaRespuesta = { campanaId: 'camp-prueba', respuesta: 'no', en: Timestamp.now() };
+      const base = { telefono: '59170000009', ultimoMensaje: 'Hola', canal: 'whatsapp', ultimoEn: Timestamp.now(), mensajesTotal: 1 };
+      await assertFails(setDoc(doc(ingestaA(), `tenants/${A}/conversaciones/c-camp`), { ...base, campanaRespuesta }));
+      await assertSucceeds(setDoc(doc(ingestaA(), `tenants/${A}/conversaciones/c-camp`), base));
+      for (const fs of [ingestaA(), operA(), adminA(), adminB()]) {
+        await assertFails(updateDoc(doc(fs, c1()), { campanaRespuesta }));
+      }
+      await entorno.withSecurityRulesDisabled(async (ctx) => { await updateDoc(doc(ctx.firestore(), c1()), { campanaRespuesta }); });
+      for (const fs of [ingestaA(), operA(), adminA()]) {
+        await assertFails(updateDoc(doc(fs, c1()), { campanaRespuesta: deleteField() }));
+        await assertFails(updateDoc(doc(fs, c1()), { 'campanaRespuesta.respuesta': 'si' }));
+      }
+      // Control positivo: la ingesta sigue actualizando el resumen de una conversación que ya la tiene.
+      await assertSucceeds(updateDoc(doc(ingestaA(), c1()), { ultimoMensaje: 'Otro', mensajesTotal: 3 }));
+    });
+
+    it('campanaEnviada: ni la ingesta por SDK cliente ni una persona del negocio la crean, cambian ni borran', async () => {
+      const campanaEnviada = { idMeta: 'wamid.PLANTILLA1', campanaId: 'camp-prueba', en: Timestamp.now() };
+      const base = { telefono: '59170000008', ultimoMensaje: 'Hola', canal: 'whatsapp', ultimoEn: Timestamp.now(), mensajesTotal: 1 };
+      await assertFails(setDoc(doc(ingestaA(), `tenants/${A}/conversaciones/c-camp-env`), { ...base, campanaEnviada }));
+      await assertSucceeds(setDoc(doc(ingestaA(), `tenants/${A}/conversaciones/c-camp-env`), base));
+      for (const fs of [ingestaA(), operA(), adminA(), adminB()]) {
+        await assertFails(updateDoc(doc(fs, c1()), { campanaEnviada }));
+      }
+      await entorno.withSecurityRulesDisabled(async (ctx) => { await updateDoc(doc(ctx.firestore(), c1()), { campanaEnviada }); });
+      for (const fs of [ingestaA(), operA(), adminA()]) {
+        await assertFails(updateDoc(doc(fs, c1()), { campanaEnviada: deleteField() }));
+        await assertFails(updateDoc(doc(fs, c1()), { 'campanaEnviada.idMeta': 'otro' }));
+      }
+      // Control positivo: con la marca puesta, la ingesta sigue actualizando el resumen.
+      await assertSucceeds(updateDoc(doc(ingestaA(), c1()), { ultimoMensaje: 'Otro', mensajesTotal: 3 }));
     });
 
     it('otro comercio no escribe el turno de A', async () => {

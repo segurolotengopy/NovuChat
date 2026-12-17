@@ -45,7 +45,7 @@
  */
 import { createHash, createHmac } from 'node:crypto';
 import { defineSecret } from 'firebase-functions/params';
-import { FieldValue, type Firestore, type Transaction } from 'firebase-admin/firestore';
+import { FieldValue, type DocumentSnapshot, type Firestore, type Transaction } from 'firebase-admin/firestore';
 
 // ---------------------------------------------------------------------------
 // CONSTANTES (con nombre: ninguna cifra suelta en el código que las usa)
@@ -65,11 +65,13 @@ export const BLOQUEO_DE_CARRERA_MS = 45_000;
 export const ENVIANDO_MAXIMO_MS = 2 * 60_000;
 /**
  * Un `pendiente` más viejo que esto, o cuya ventana de Meta ya se cerró, no se entrega: pasa a `rechazado`
- * con el código `caducado` (reintentable), sin contar. Un mensaje que esperó minutos por un timbre perdido
+ * con el código `caducado` (reintentable salvo en una plantilla, que se vuelve a pedir con un Retomar nuevo), sin contar. Un mensaje que esperó minutos por un timbre perdido
  * ya no es lo que la persona quiso decir, y fuera de la ventana Meta lo rechazaría.
  */
 export const PENDIENTE_MAXIMO_MS = 2 * 60_000;
 export const CODIGO_CADUCADO = 'caducado';
+/** El código de un `pendiente` de campaña: la campaña tiene su cola propia (`salidaCampana.ts`) y un `pendiente` suyo nunca sale. */
+export const CODIGO_FUERA_DE_COLA = 'fueraDeCola';
 /** Cuántos mensajes entrega un reclamo, como máximo. */
 export const MAXIMO_POR_RECLAMO = 10;
 /** Cuánto espera la Function al webhook del timbre (el flujo responde de inmediato). */
@@ -90,6 +92,53 @@ export const canalDeSalidaDe = (ruta: Record<string, unknown> | null | undefined
 
 /** El código de un rechazo: el de Meta (131047…) o el del relé (WM-30xx), como texto corto. */
 export const CODIGO_DE_ENVIO = /^[A-Za-z0-9_.-]{1,40}$/;
+/** El nombre y el idioma de una plantilla de Meta (C1 del plan «Retomar»). */
+export const NOMBRE_DE_PLANTILLA = /^[a-z0-9_]{1,100}$/;
+export const IDIOMA_DE_PLANTILLA = /^[a-z]{2,3}(_[A-Z]{2})?$/;
+/** Un parámetro de plantilla: 1 a 60 caracteres, sin saltos de línea ni tabulaciones, sin cuatro espacios seguidos (restricción de Meta). */
+export const PARAMETRO_MAXIMO = 60;
+export const parametroDePlantillaValido = (v: unknown): v is string =>
+  typeof v === 'string' && v.length >= 1 && Array.from(v).length <= PARAMETRO_MAXIMO && !/[\n\r\t]/.test(v) && !/ {4}/.test(v);
+/** Cuántos parámetros lleva una plantilla, como máximo (Retomar usa 1). */
+export const PARAMETROS_MAXIMOS = 10;
+
+/**
+ * Los autores que pueden tener un mensaje `tipo: 'plantilla'` en la cadena de salida: la persona (Retomar) y la campaña
+ * saliente del chat (PR-A, 26/11/2026). Un texto o un adjunto siguen siendo solo de `persona`.
+ */
+export const AUTORES_DE_PLANTILLA = ['persona', 'campana'] as const;
+export type AutorDePlantilla = (typeof AUTORES_DE_PLANTILLA)[number];
+export const esAutorDePlantilla = (v: unknown): v is AutorDePlantilla =>
+  typeof v === 'string' && (AUTORES_DE_PLANTILLA as readonly string[]).includes(v);
+/**
+ * Los autores que pueden estar en la cola de «Salida de persona»: la persona, la campaña (solo plantilla) y el SISTEMA
+ * (B1, 30/11/2026: un aviso del servidor al cliente, p. ej. el de un pedido agotado). El sistema es SOLO `tipo: 'text'`
+ * (la plantilla fija de Meta para fuera de ventana, D3, queda pendiente); lo crea únicamente la Function con el SDK Admin
+ * (`encolarMensajeDelSistema`): las reglas de Firestore prohíben `autor` a cualquier cliente.
+ */
+export const AUTORES_DE_COLA = ['persona', 'campana', 'sistema'] as const;
+export type AutorDeCola = (typeof AUTORES_DE_COLA)[number];
+/** ¿Este autor y este tipo forman un mensaje que la cola puede entregar y confirmar? */
+export const esMensajeDeCola = (autor: unknown, tipo: unknown): boolean =>
+  autor === 'sistema' ? tipo === 'text'
+    : esAutorDePlantilla(autor) && !(autor === 'campana' && tipo !== 'plantilla');
+/** El payload de una respuesta rápida: 1 a 128 caracteres, sin espacios (Meta devuelve este texto al tocarla). */
+export const PAYLOAD_DE_BOTON = /^[A-Za-z0-9:_-]{1,128}$/;
+/** Cuántos botones de respuesta rápida lleva una plantilla de campaña, como máximo. */
+export const BOTONES_MAXIMOS = 2;
+export interface BotonDePlantilla { indice: 0 | 1; payload: string }
+/**
+ * ¿Una lista de botones bien formada? De 1 a 2, `indice` 0 o 1 sin repetir, `payload` que cumple `PAYLOAD_DE_BOTON`.
+ * El que valida un mensaje de campaña (reclamo) y el que arma el flujo repiten esta misma regla.
+ */
+export const botonesDePlantillaValidos = (v: unknown): v is BotonDePlantilla[] =>
+  Array.isArray(v) && v.length >= 1 && v.length <= BOTONES_MAXIMOS
+  && v.every((b) => typeof b === 'object' && b !== null && !Array.isArray(b)
+    && Object.keys(b).every((k) => k === 'indice' || k === 'payload')
+    && ((b as { indice?: unknown }).indice === 0 || (b as { indice?: unknown }).indice === 1)
+    && typeof (b as { payload?: unknown }).payload === 'string' && PAYLOAD_DE_BOTON.test((b as { payload: string }).payload))
+  && new Set(v.map((b) => (b as BotonDePlantilla).indice)).size === v.length;
+
 /** El id que Meta devuelve al aceptar un mensaje. */
 export const ID_META = /^[A-Za-z0-9_.=:+/-]{1,120}$/;
 
@@ -111,6 +160,22 @@ const sha256 = (...partes: string[]): string => {
  */
 export const huellaDeEnvio = (conversacionId: string, uid: string, texto: string): string =>
   sha256('huella', conversacionId, uid, texto);
+
+/**
+ * La huella de un ADJUNTO: ata la clave a (conversación, persona, sha256 de los bytes que se GUARDAN, tipo,
+ * leyenda, nombre saneado). Reusar la clave con otros bytes, otra leyenda u otro nombre es `failed-precondition`;
+ * con lo mismo devuelve lo guardado, sin volver a subir. Distinta por construcción de la del texto (prefijo propio).
+ * Se guarda el hash, no la leyenda ni el nombre.
+ */
+export const huellaDeAdjunto = (
+  conversacionId: string, uid: string, sha256Bytes: string, tipo: string, leyenda: string, nombre: string,
+): string => sha256('huella-adjunto', conversacionId, uid, sha256Bytes, tipo, leyenda, nombre);
+
+/**
+ * La huella de RETOMAR: ata la clave a (conversación, persona). Prefijo propio (`huella-retomar`): distinta por
+ * construcción de la del texto y la del adjunto. No lleva texto porque el mensaje no tiene texto libre: es la plantilla.
+ */
+export const huellaDeRetomar = (conversacionId: string, uid: string): string => sha256('huella-retomar', conversacionId, uid);
 
 /**
  * La Idempotency-Key del relé: 48 hex del hash de (comercio, conversación, clave). Estable para el mismo
@@ -201,4 +266,59 @@ export const tocarTimbre: TocarTimbre = async (alias, phoneNumberId, ahoraMs) =>
 export function sumarMensajePersona(tx: Transaction, db: Firestore, tenantId: string, ahoraMs: number, n: 1 | -1): void {
   const periodo = new Date(ahoraMs).toISOString().slice(0, 7);
   tx.set(db.doc(`tenants/${tenantId}/metricas/${periodo}`), { mensajesPersona: FieldValue.increment(n) }, { merge: true });
+}
+
+/**
+ * El conteo aparte de las PLANTILLAS de persona (C8 del plan «Retomar»): `plantillasPersona` del mes, con el mismo criterio
+ * que `sumarMensajePersona` (suma con `aceptado` e `incierto`; resta una vez si un `incierto` pasa a `rechazado`). Contador
+ * separado porque Meta cobra la plantilla con otra tarifa que el texto dentro de la ventana.
+ */
+export function sumarPlantillaPersona(tx: Transaction, db: Firestore, tenantId: string, ahoraMs: number, n: 1 | -1): void {
+  const periodo = new Date(ahoraMs).toISOString().slice(0, 7);
+  tx.set(db.doc(`tenants/${tenantId}/metricas/${periodo}`), { plantillasPersona: FieldValue.increment(n) }, { merge: true });
+}
+
+/**
+ * El conteo de las plantillas de CAMPAÑA, en `plantillasCampana` del mes: campo distinto de `plantillasPersona` (Retomar),
+ * porque Meta cobra una de utilidad de campaña y una de Retomar por separado y no deben mezclarse. Mismo criterio de conteo.
+ */
+export function sumarPlantillaCampana(tx: Transaction, db: Firestore, tenantId: string, ahoraMs: number, n: 1 | -1): void {
+  const periodo = new Date(ahoraMs).toISOString().slice(0, 7);
+  tx.set(db.doc(`tenants/${tenantId}/metricas/${periodo}`), { plantillasCampana: FieldValue.increment(n) }, { merge: true });
+}
+
+// ---------------------------------------------------------------------------
+// UN RECHAZO DE PLANTILLA LIBERA LO QUE EL RETOMAR RESERVÓ
+// ---------------------------------------------------------------------------
+
+/** El contador de topes de Retomar de un comercio (el mismo que cuenta `retomarConversacion`). */
+export const refTopesDeRetomar = (db: Firestore, tenantId: string) => db.doc(`topesDeEnvio/r_${tenantId}`);
+
+const contadorValido = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+
+/**
+ * Un mensaje `tipo: 'plantilla'` que termina `rechazado` NO salió: no debe seguir bloqueando la conversación 7 días
+ * (`retomadaPendiente`) ni gastando cupo. En la MISMA transacción que lo marca `rechazado`:
+ *  (a) se borra `ultimaRetomadaEn` (y `ultimaRetomadaMensajeId`) de la conversación SOLO si ese Retomar es el de este
+ *      mensaje (`ultimaRetomadaMensajeId === mensaje.id`): una retomada posterior no se toca;
+ *  (b) se devuelve una unidad al día y al mes de `topesDeEnvio/r_{comercio}` EN QUE SE CONTÓ (guardados en el mensaje como
+ *      `cupoRetomarDia` y `cupoRetomarMes`, no los de hoy), sin bajar de 0. Si el contador ya cambió de día o de mes, ese
+ *      cupo ya se reinició y no hay nada que devolver.
+ * Un `aceptado` o un `incierto` NO llaman a esto (el incierto pudo salir). Es idempotente por construcción: el estado
+ * `rechazado` es terminal y esta función solo corre en la transición hacia él.
+ * Las lecturas (`conv`, `topes`) las hace quien llama ANTES de cualquier escritura de la transacción.
+ */
+export function liberarRetomada(tx: Transaction, mensaje: DocumentSnapshot, conv: DocumentSnapshot, topes: DocumentSnapshot): void {
+  if (conv.exists && conv.get('ultimaRetomadaMensajeId') === mensaje.id) {
+    tx.update(conv.ref, { ultimaRetomadaEn: FieldValue.delete(), ultimaRetomadaMensajeId: FieldValue.delete() });
+  }
+  if (!topes.exists) return;
+  const dia: unknown = mensaje.get('cupoRetomarDia');
+  const mes: unknown = mensaje.get('cupoRetomarMes');
+  const cambios: Record<string, unknown> = {};
+  const nDia: unknown = topes.get('nDia');
+  const nMes: unknown = topes.get('nMes');
+  if (typeof dia === 'string' && topes.get('dia') === dia && contadorValido(nDia)) cambios['nDia'] = Math.max(0, nDia - 1);
+  if (typeof mes === 'string' && topes.get('mes') === mes && contadorValido(nMes)) cambios['nMes'] = Math.max(0, nMes - 1);
+  if (Object.keys(cambios).length > 0) tx.update(topes.ref, cambios);
 }

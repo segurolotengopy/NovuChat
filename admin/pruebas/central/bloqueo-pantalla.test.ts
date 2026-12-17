@@ -78,8 +78,13 @@ describe('una conversación bloqueada', () => {
   it('NEGATIVA: no ofrece Tomar ni escribir ni los avisos de intervención; Devolver se conserva', () => {
     expect(tomable.verTomar).toBe(true);
     const a = accionesSinBloqueadas({ ...tomable, verDevolver: true }, true);
-    expect(a).toMatchObject({ verTomar: false, verEscribir: false, sinTomarPorVentana: false, sinIntervencion: false, verDevolver: true });
+    expect(a).toMatchObject({ verTomar: false, verTomarDeOtra: false, verEscribir: false, sinTomarPorVentana: false, sinIntervencion: false, verDevolver: true });
     expect(accionesSinBloqueadas(tomable, false)).toBe(tomable);
+  });
+  it('NEGATIVA: con el contacto bloqueado tampoco se ofrece tomar la conversación de otra persona', () => {
+    const deOtra = { ...tomable, verTomar: false, verTomarDeOtra: true };
+    expect(accionesSinBloqueadas(deOtra, false).verTomarDeOtra).toBe(true);
+    expect(accionesSinBloqueadas(deOtra, true).verTomarDeOtra).toBe(false);
   });
   it('un operador ve el marcador pero NO el botón de desbloquear', () => {
     const html = pintar({ bloqueada: true, esAdmin: false });
@@ -92,7 +97,7 @@ describe('una conversación bloqueada', () => {
   });
 });
 
-describe('la lista «Bloqueados (N)»', () => {
+describe('la lista «Teléfonos bloqueados (N)»', () => {
   const t = (ms: number) => ({ toMillis: () => ms });
   it('lee solo los bloqueados, ordena en el cliente (más reciente primero, sin fecha al final)', () => {
     const filas = [
@@ -109,21 +114,35 @@ describe('la lista «Bloqueados (N)»', () => {
     expect(consultaDeBloqueadas()).toEqual({ restricciones: [{ campo: 'bloqueada', op: '==', valor: true }], orden: [], limite: LIMITE_BLOQUEADAS });
   });
   it('rótulo con número, y sin número mientras no llegó (no se inventa un cero)', () => {
-    expect(rotuloBloqueados(3)).toBe('Bloqueados (3)');
-    expect(rotuloBloqueados(null)).toBe('Bloqueados');
+    expect(rotuloBloqueados(3)).toBe('Teléfonos bloqueados (3)');
+    expect(rotuloBloqueados(null)).toBe('Teléfonos bloqueados');
   });
   it('fecha en hora de Bolivia', () => {
     expect(textoFechaBloqueo(Date.UTC(2026, 9, 31, 18, 5))).toBe('31/10/2026 14:05');
     expect(textoFechaBloqueo(null)).toBe('sin fecha');
   });
-  it('el panel pinta el rótulo con N y no expone filas hasta abrirse; sin sesión de admin no se monta (la página lo condiciona)', () => {
+  it('el panel pinta la lista (con «Desbloquear» por fila), sin botón propio: es una pantalla del menú', () => {
     const filas = [{ id: 'wa_59100000001', telefono: '59100000001', nombre: '', bloqueadaEn: 1000 }];
     const html = renderToStaticMarkup(createElement(PanelBloqueados, { tenantId: 'comercio-x', filas, comercioActivo: true, capa: CAPA }));
-    expect(html).toContain('Bloqueados (1)');
-    expect(html).not.toContain('fila-bloqueada');
+    expect(html).toContain('fila-bloqueada');
+    expect(html).toContain('Desbloquear');
+    expect(html).not.toContain('aria-expanded');
+    expect(html).not.toContain('Bloqueados (');
+  });
+  it('NEGATIVA: ya no hay botón «Bloqueados» con línea propia sobre Conversaciones; es una opción del menú, solo del administrador del negocio', () => {
     const pagina = readFileSync(join(ADMIN, 'web/src/central/paginas/ConversacionesNueva.tsx'), 'utf8');
-    expect(pagina).toMatch(/esAdminDelNegocio && \(\s*<PanelBloqueados/);
-    expect(pagina).toContain("rol === 'admin' && !permisos.propietario");
+    expect(pagina).not.toContain('PanelBloqueados');
+    expect(pagina).not.toContain('useBloqueados');
+    const app = readFileSync(join(ADMIN, 'web/src/App.tsx'), 'utf8');
+    expect(app).toContain('const veBloqueados = esAdminDelNegocio && !permisos.propietario;');
+    expect(app).toMatch(/tenantId && veBloqueados &&\s*<NavLink to=\{`\/negocio\/\$\{tenantId\}\/bloqueados`\}>\{rotuloBloqueados\(/);
+    expect(app).toContain('useCantidadBloqueados(tenantId, veBloqueados, pathname)');
+    expect(app).not.toContain('useBloqueados(');
+    const pantalla = readFileSync(join(ADMIN, 'web/src/central/paginas/Bloqueados.tsx'), 'utf8');
+    expect(pantalla).toContain('const permitido = !permisos.propietario;');
+    expect(pantalla).toContain('useBloqueados(tenantId, permitido)');
+    expect(pantalla).toMatch(/!permitido\) return <Navigate/);
+    expect(app).toMatch(/path="\/negocio\/:tenantId\/bloqueados" element=\{\s*<Proteger requiere="adminTenant"><><Cabecera \/><Bloqueados \/>/);
   });
 });
 
@@ -146,9 +165,9 @@ describe('errores y fuente', () => {
 });
 
 describe('posición de «Bloquear contacto»', () => {
-  it('va en la misma fila que «No contactar» (cv-det-sub), justo después, y no suelto debajo de la barra de turno', () => {
+  it('va en el menú «Opciones» (cv-opciones), justo después de «No contactar», y antes de la barra de turno', () => {
     const c = readFileSync(join(ADMIN, 'web/src/central/componentes/DetalleConversacion.tsx'), 'utf8');
-    const sub = c.indexOf('className="cv-det-sub"');
+    const sub = c.indexOf('className="cv-opciones"');
     const noContactar = c.indexOf('className="cv-nocontactar"');
     const bloqueo = c.indexOf('<BloqueoContacto');
     const barra = c.indexOf('<BarraTurno');

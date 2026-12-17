@@ -29,6 +29,11 @@ número de ensayo), `--cliente` y `--flujo`; **no** recibe `--numero`. Hoy
 `ensayo-flujo.sh --restaurar` repone el JSON del Demo A. Para un flujo de venta
 mínima no sirve `ensayo-flujo.sh` (ver §6).
 
+**Desde el 10/11/2026 el Demo B es el segundo número de ensayo** (decisión de
+Andres, para probar dos cosas a la vez): los tres scripts reciben el demo de
+destino y, sin esa opción, todo lo de este documento sigue igual sobre el Demo A.
+El camino del Demo B, con lo que cambia y lo que **no** cubre, está en el §12.
+
 **Mientras dura el ensayo, el Demo A no sirve para una demo comercial.** Se
 anota en `ESTADO.md` y se restaura apenas termina.
 
@@ -63,7 +68,7 @@ fusiona** hasta que el ensayo sale bien.
 siempre: `CLOUDSDK_CONFIG=$HOME/.config/gcloud-novuchat-prod`):
 
     node scripts/plataforma/ensayo.mjs --proyecto <proyecto> --numero <phone id del Demo A> --preparar \
-      --cliente platinum --archivo scripts/datos/negocio-platinum.json \
+      --cliente <id> --archivo scripts/datos/negocio-<id>.json \
       --local ~/NovuChat/CONFIGURACION.local.md            # seco: se lee entero
     ... --aplicar
 
@@ -74,7 +79,7 @@ número no es de un comercio con plan `demostracion`.
 
 **2. El flujo** (desde `~/NovuChat`, donde están los `.env`):
 
-    ./scripts/ensayo-flujo.sh --cliente PLATINUM --flujo <worktree>/Flujos/platinum-agendamiento.json   # seco
+    ./scripts/ensayo-flujo.sh --cliente <CLIENTE> --flujo <worktree>/Flujos/<cliente>-agendamiento.json   # seco
     ... --aplicar
 
 El diagnóstico en seco se lee entero. Lo que tiene que decir:
@@ -120,7 +125,7 @@ Y borrar de las agendas del demo las citas de la prueba.
   recepción del cliente, restaura solo al comercio de origen).
 - `scripts/ensayo-flujo.sh` — n8n. Sus dos cerrojos (credenciales del Demo A
   nodo por nodo y marcadores del ensayo) se probaron en seco el 21/09: con
-  el flujo de ejemplo `platinum-agendamiento.json` se genera con las credenciales del Demo A en 29 nodos; con
+  el flujo de ejemplo de entonces (`platinum-agendamiento.json`, retirado el 11/11/2026) se genera con las credenciales del Demo A en 29 nodos; con
   Bellido se niega por sus 6 nodos propios.
 - `scripts/marcador-local.sh --copiar-de` — las filas del ensayo, sin mostrar
   valores.
@@ -133,7 +138,7 @@ Y borrar de las agendas del demo las citas de la prueba.
 > en que está pidiendo, y el botón «Escribir al local» abre un chat con su propio teléfono. El
 > `WhatsApp Trigger` del flujo es **el del Demo A, copiado tal cual** del flujo vivo: la
 > credencial de la app NovuChat-Demo-A, nunca la de AAB1-WA-Prod (`CLAUDE.md` prohibición 7).
-> Diseño de la variante: `Flujos/experimental/venta-minima/DISENO.md`, «La variante de ensayo en
+> Diseño de la variante: `Flujos/clientes/venta-minima/DISENO.md`, «La variante de ensayo en
 > el Demo A».
 
 **El interruptor de un solo teléfono (`avisarAlPropioNumero`).** En producción el flujo nunca
@@ -160,7 +165,7 @@ completa las credenciales por tipo, deja al Demo A sin credencial en 12 nodos
 (Google Calendar y Gemini en el agente, `consultar_disponibilidad`, `agendar_cita`,
 `Responder al cliente`, `Avisar a recepción`; hallazgo de la revisión del PR #375).
 Eso es un defecto aparte de `ensayo-flujo.sh`, que este procedimiento no toca. Acá
-se usa `Flujos/experimental/agenda-minima/herramientas/flujo-de-prueba.mjs`
+se usa `Flujos/clientes/agenda-minima/herramientas/flujo-de-prueba.mjs`
 (`--sobre-demo-a`), que:
 
 - copia el Trigger del Demo A vivo tal cual (id, `webhookId`, parámetros y credencial);
@@ -211,7 +216,7 @@ sin declarar. Se retira al restaurar.
 **C. Un árbol al día, no `~/NovuChat`.** Los scripts se corren desde un **worktree
 nacido de `origin/main`** (`.claude/worktrees/<nombre>/`), con la suite en verde,
 `pnpm install --frozen-lockfile` en `admin/` (nunca `npm`) y
-`node Flujos/experimental/venta-minima/construir.mjs --verificar` en 0. La copia
+`node Flujos/clientes/venta-minima/construir.mjs --verificar` en 0. La copia
 principal puede estar cientos de commits atrás y sin `ensayo.mjs` ni los abortos de
 `publicar-flujo.sh`. El worktree no trae los `.env`, así que se enlazan (están ignorados
 por git; `publicar-flujo.sh` hace `. "./$ENV_FILE"` desde la raíz del repositorio):
@@ -253,7 +258,7 @@ repositorio.** Ese teléfono tiene que estar registrado en la app del Demo A.
 **2. Preparar el import** (reemplaza los dos marcadores):
 
     CONFIG_LOCAL_MD=~/NovuChat/CONFIGURACION.local.md ./scripts/preparar-import.sh \
-      <worktree>/Flujos/experimental/venta-minima/venta-minima.ensayo-demo-a.json .env
+      <worktree>/Flujos/clientes/venta-minima/venta-minima.ensayo-demo-a.json .env
 
 Se lee entero: los dos marcadores resueltos y ninguno sin resolver. Deja
 `venta-minima.ensayo-demo-a.local.json` junto al original (ignorado por git, y
@@ -279,9 +284,9 @@ del Demo A es `agendamiento`, no carga `config/venta`.
 **4. El flujo: `flujo-de-prueba.mjs --sobre-demo-a`.** Con el respaldo y el estado en el
 scratchpad (fuera del repositorio; la herramienta se niega si no):
 
-    node Flujos/experimental/agenda-minima/herramientas/flujo-de-prueba.mjs --env <worktree>/.env \
+    node Flujos/clientes/agenda-minima/herramientas/flujo-de-prueba.mjs --env <worktree>/.env \
       --estado <scratchpad>/estado-ensayo.json --sobre-demo-a --respaldo <scratchpad>/respaldo-demo-a.json \
-      --flujo <worktree>/Flujos/experimental/venta-minima/venta-minima.ensayo-demo-a.local.json   # seco
+      --flujo <worktree>/Flujos/clientes/venta-minima/venta-minima.ensayo-demo-a.local.json   # seco
     ... --aplicar --autorizo-gemini-produccion
 
 El seco se lee entero. Tiene que decir: «Demo A vivo» con el nombre del Demo A y `activo=True`;
@@ -317,7 +322,7 @@ en seco primero y su `--aplicar` con el «sí» de Andres:
 
 1. **El flujo: solo el respaldo exacto.**
 
-       node Flujos/experimental/agenda-minima/herramientas/flujo-de-prueba.mjs --env <worktree>/.env \
+       node Flujos/clientes/agenda-minima/herramientas/flujo-de-prueba.mjs --env <worktree>/.env \
          --estado <scratchpad>/estado-ensayo.json --restaurar-respaldo --respaldo <scratchpad>/respaldo-demo-a.json   # seco
        ... --aplicar
 
@@ -338,7 +343,7 @@ en seco primero y su `--aplicar` con el «sí» de Andres:
 4. **Limpieza OBLIGATORIA antes de cerrar la sesión, aunque el ensayo haya fallado o se haya
    cortado a medias.** Lo que queda lleva teléfonos, nombres y direcciones de quien probó, y
    ids. Se listan y se borran: `ls Flujos/respaldo-*.local.json Flujos/respaldo-estado-*.local.json`
-   en el worktree y el `.local.json` del paso 2; y en el scratchpad el respaldo del Demo A, su
+   en la carpeta principal (`publicar-flujo.sh` escribe ahí sus respaldos, no en el worktree) y el `.local.json` del paso 2; y en el scratchpad el respaldo del Demo A, su
    `.aplicado.json`, el estado (`estado-ensayo.json`) y la copia del borrador. **Excepción
    a propósito:** si el ensayo falló y el Demo A **no** se pudo restaurar, el respaldo del Demo A es la única
    vuelta atrás exacta: se conserva hasta restaurar, y se borra apenas el Demo A vuelve. Retirar las filas de
@@ -409,7 +414,8 @@ tiene modalidad no se desvía; sin `--aplicar` no se escribe nada; no se imprime
 ### Regla de coordinación: el Demo A es UN solo recurso, con turnos
 
 Mientras un ensayo desvía su ruta o cambia su flujo, **ningún otro ensayo ni demo comercial lo
-usa**. Turnos acordados: el **domingo 18/10, de 09:40 a 11:30**, el ensayo de H2-F; el ensayo de
+usa**. Un segundo ensayo simultáneo va en el **Demo B** (§12), con su propio comercio de ensayo; nunca
+dos sobre el mismo demo. Turnos acordados: el **domingo 18/10, de 09:40 a 11:30**, el ensayo de H2-F; el ensayo de
 venta va **después**, solo cuando el anterior terminó su doble restauración y `--estado` lo
 confirma. Dos ensayos a la vez dejarían la ruta con el `ensayoDe` del primero.
 
@@ -497,7 +503,7 @@ niega si el `.env` no es del usuario o tiene permisos de más.
     #    número de versión del secreto al desplegar, así que la versión nueva no se ve hasta entonces:
     #    se despliega con la próxima etiqueta v* (la crea Andres: scripts/etiquetar-version.sh vX.Y.Z
     #    --commit <sha>; el CI despliega) o, en staging, con el push a main.
-    # 4. Activar (paso aparte: empieza el barrido de cada minuto)
+    # 4. Activar (paso aparte: empieza el barrido de cada 15 s)
     ./scripts/cargar-timbre-n8n.sh --alias demoA --env .env --activar                          # seco
     ./scripts/cargar-timbre-n8n.sh --alias demoA --env .env --activar --aplicar --confirmo produccion
 
@@ -552,11 +558,11 @@ el respaldo (`rm -rf` de su directorio).
 > **Un solo teléfono, el de la persona de prueba, hace de cliente y de Rubén.** Escribe a la línea del
 > Demo A y el flujo de Rubén le contesta desde el n8n del Demo A; el aviso a Rubén y el botón
 > «Escribir a Rubén» le llegan **al mismo chat**. Nada de esto toca el número, el flujo ni la
-> configuración de Rubén. Diseño de la variante: `Flujos/experimental/rroca-ruben/DISENO.md`, «La
+> configuración de Rubén. Diseño de la variante: `Flujos/clientes/rroca-ruben/DISENO.md`, «La
 > variante de ensayo en el Demo A». Es el mismo mecanismo del §6 (Venta mínima) con otro JSON; la
 > herramienta `flujo-de-prueba.mjs` **no se modifica**.
 
-**Las piezas.** `Flujos/experimental/rroca-ruben/rroca-ruben.ensayo-demo-a.json` (51 nodos), que sale de
+**Las piezas.** `Flujos/clientes/rroca-ruben/rroca-ruben.ensayo-demo-a.json` (51 nodos), que sale de
 `construir.mjs` con los datos `admin/scripts/datos/rroca-ruben/ensayo-demo-a.json` (hereda de
 `rroca-ruben.json`). Pruebas: `admin/pruebas/tenants/rroca-ruben/ensayo-demo-a.test.ts` y
 `ensayo-demo-a-herramienta.test.ts` (la herramienta real contra un n8n de mentira).
@@ -610,12 +616,12 @@ el flujo deriva («QR no disponible») y esa rama es lo que se prueba.
 0. **Antes de empezar:** el §6 «Antes de empezar» A a D (autorizaciones, anotar el ensayo en `ESTADO.md` y
    **una fila para el Demo A en `docs/versiones-por-cliente.md`** —«corre Rubén en ensayo», con su porqué y
    su cierre; se retira al restaurar—, árbol al día en un worktree, línea de base de la suscripción de
-   Meta). Más: `node Flujos/experimental/rroca-ruben/construir.mjs --verificar` en 0, el teléfono de quien
+   Meta). Más: `node Flujos/clientes/rroca-ruben/construir.mjs --verificar` en 0, el teléfono de quien
    prueba **registrado en la app del Demo A** (prohibición 6) y la tabla local con los dos marcadores:
    `REEMPLAZAR_PHONE_NUMBER_ID` (el del Demo A) y `REEMPLAZAR_NUMERO_AVISO_ENSAYO` (el teléfono de quien
    prueba, con prefijo 591; sin mostrar el valor, **nunca en un archivo del repositorio**).
 1. **Preparar el import:** `CONFIG_LOCAL_MD=~/NovuChat/CONFIGURACION.local.md ./scripts/preparar-import.sh
-   <worktree>/Flujos/experimental/rroca-ruben/rroca-ruben.ensayo-demo-a.json .env` (los dos marcadores
+   <worktree>/Flujos/clientes/rroca-ruben/rroca-ruben.ensayo-demo-a.json .env` (los dos marcadores
    resueltos y ninguno sin resolver; deja `rroca-ruben.ensayo-demo-a.local.json`, ignorado por git: se
    borra al terminar).
 2. **La plataforma:** `ensayo.mjs --preparar --cliente ruben --flujo venta --archivo <copia de
@@ -659,11 +665,11 @@ el flujo deriva («QR no disponible») y esa rama es lo que se prueba.
 > **Un solo teléfono, el de la persona de prueba, hace de cliente y de recepción.** Escribe a la línea del
 > Demo A y el flujo de Evy le contesta desde el n8n del Demo A; el aviso a recepción y el botón «Escribir a
 > recepción» le llegan **al mismo chat**. Nada de esto toca el número, el flujo ni la configuración de
-> Evy. Diseño de la variante: `Flujos/experimental/rroca-evy/DISENO.md`, «La variante de ensayo en el
+> Evy. Diseño de la variante: `Flujos/clientes/rroca-evy/DISENO.md`, «La variante de ensayo en el
 > Demo A». Es el mismo mecanismo del §9 (Rubén) con otro JSON; la herramienta `flujo-de-prueba.mjs`
 > **no se modifica**.
 
-**Las piezas.** `Flujos/experimental/rroca-evy/rroca-evy.ensayo-demo-a.json` (40 nodos), que sale de
+**Las piezas.** `Flujos/clientes/rroca-evy/rroca-evy.ensayo-demo-a.json` (40 nodos), que sale de
 `construir.mjs` con los datos `admin/scripts/datos/rroca-evy/ensayo-demo-a.json` (hereda de
 `rroca-evy.json`). Pruebas: `admin/pruebas/tenants/rroca-evy/ensayo-demo-a.test.ts` y
 `ensayo-demo-a-herramienta.test.ts` (la herramienta real contra un n8n de mentira).
@@ -712,13 +718,13 @@ debe leer el panel de `ensayo` (ver el informe de la sesión que lo construyó).
 0. **Antes de empezar:** el §6 «Antes de empezar» A a D (autorizaciones, anotar el ensayo en `ESTADO.md` y
    **una fila para el Demo A en `docs/versiones-por-cliente.md`** —«corre Evy en ensayo», con su porqué y
    su cierre; se retira al restaurar—, árbol al día en un worktree, línea de base de la suscripción de
-   Meta). Más: `node Flujos/experimental/rroca-evy/construir.mjs --verificar` en 0 (cubre las tres
+   Meta). Más: `node Flujos/clientes/rroca-evy/construir.mjs --verificar` en 0 (cubre las tres
    variantes), el teléfono de quien prueba **registrado en la app del Demo A** (prohibición 6) y la tabla
    local con los dos marcadores: `REEMPLAZAR_PHONE_NUMBER_ID` (el del Demo A) y
    `REEMPLAZAR_NUMERO_AVISO_ENSAYO` (el teléfono de quien prueba, con prefijo 591; sin mostrar el valor,
    **nunca en un archivo del repositorio**).
 1. **Preparar el import:** `CONFIG_LOCAL_MD=~/NovuChat/CONFIGURACION.local.md ./scripts/preparar-import.sh
-   <worktree>/Flujos/experimental/rroca-evy/rroca-evy.ensayo-demo-a.json .env` (los dos marcadores
+   <worktree>/Flujos/clientes/rroca-evy/rroca-evy.ensayo-demo-a.json .env` (los dos marcadores
    resueltos y ninguno sin resolver; deja `rroca-evy.ensayo-demo-a.local.json`, ignorado por git: se
    borra al terminar).
 2. **La plataforma:** `ensayo.mjs --preparar --cliente evy --archivo <copia de negocio-rroca-evy.json en
@@ -755,3 +761,278 @@ debe leer el panel de `ensayo` (ver el informe de la sesión que lo construyó).
 | **El panel de la Consola de Evy** (dirección, horario, mapa) | Falla cerrado: se ignora el panel de `ensayo` (ver «La Consola») |
 | **Los nombres de credencial en la instancia, la credencial del Trigger vivo y la ruta de Meta** | No se pueden probar sin n8n ni Meta reales: el seco real y los pasos 0 y 3 |
 | **Que la herramienta vigile el nombre de la credencial de Gemini/WhatsApp** | La herramienta las resuelve por tipo; el nombre lo vigila `construir.mjs` |
+
+## 11 · Ensayar el chat de NovuChat (Kenji) en el Demo A, con el miniCRM de fila por conversación de 24 h
+
+> **Un solo teléfono, el de la persona de prueba, hace de prospecto.** Escribe a la línea del Demo A y el
+> chat de NovuChat (Kenji) le contesta desde el n8n del Demo A. A diferencia de los §6, §9 y §10, **el
+> miniCRM queda conectado**, pero escribe en una **HOJA DE PRUEBA** con su propia credencial; la hoja real
+> de prospectos de NovuChat nunca se toca. Diseño: `Flujos/clientes/novuchat/DISENO.md`.
+
+**Costo y alcance.** El ensayo agrega **0 mensajes por conversación** y **0 nodos**: la salida
+`chat-novuchat.ensayo-demo-a.json` tiene los mismos 76 nodos y las mismas conexiones que
+`chat-novuchat.novuchat.json`; solo cambian los valores de «Config base» (marcadores del ensayo) y los
+nombres de credencial. Los JSON de producción y de prueba **no cambian** (se comprueba byte a byte con
+`node Flujos/clientes/novuchat/construir.mjs --verificar`).
+
+**Las piezas.**
+
+- Datos: `admin/scripts/datos/chat-novuchat/ensayo-demo-a.json` (hereda de `novuchat.json`). Solo
+  marcadores: `REEMPLAZAR_PHONE_NUMBER_ID` (el del Demo A), `REEMPLAZAR_NUMERO_AVISO_ENSAYO` (el teléfono de
+  quien prueba), `REEMPLAZAR_PLANILLA_ENSAYO_ID` y `REEMPLAZAR_PLANILLA_ENSAYO_HOJA` (la hoja de prueba), y la
+  credencial de hoja «Google Sheets miniCRM (crm-ensayo-chat)». El valor real de cada marcador vive solo en la tabla
+  local; no aparece en el repositorio.
+- Guardas de `construir.mjs`: el ensayo **falla** si trae un marcador de producción
+  (`REEMPLAZAR_PLANILLA_PROSPECTOS_*`, `REEMPLAZAR_PHONE_NUMBER_ID_*`, `REEMPLAZAR_NUMERO_RECEPCION_*`), un id
+  literal o la credencial de hoja de producción; y a la inversa, ningún otro archivo de datos (ni lo
+  heredado) ni ninguna otra salida puede llevar los marcadores o la credencial del ensayo. Lo mismo vale
+  para el JSON versionado en `--verificar`.
+- Herramienta: `flujo-de-prueba.mjs --sobre-demo-a` con la bandera nueva **`--conservar-crm`**. Sin la
+  bandera el comportamiento de siempre **no cambia** (Bellido, Agenda mínima, Venta mínima, Rubén, Evy:
+  se quita la rama del CRM y la planilla queda vacía). Con ella: los nodos de Google Sheets se quedan; su
+  única credencial posible es «Google Sheets miniCRM (crm-ensayo-chat)» (por nombre exacto, tipo `googleApi` y
+  exactamente una en n8n); el id y la hoja tienen que llegar ya resueltos (si no, se niega); no queda
+  ningún marcador; y `--aplicar` exige además `--autorizo-hoja-de-prueba` (escribe filas en una hoja de
+  Google: autorización por ensayo). Además se niega si el id de la hoja es igual al de producción (lo compara
+  con `PLANILLA_PROSPECTOS_ID_NOVUCHAT` del `.env` o del entorno; **sin esa variable se niega siempre**, en
+  seco y con `--aplicar`: la repone Claude en el `.env` del ensayo sin mostrar el valor), si `phoneNumberIdEsperado` no es el `WA_PHONE_ID` del Demo A y si la
+  credencial «(crm-ensayo-chat)» comparte id con «Google Sheets NovuChat (cuenta de servicio)». La ingesta ya se mapea a «Cierres NovuChat A (auto)» y los envíos por
+  Graph a la predefinida `whatsAppApi`, igual que en el §6.
+- Pruebas: `admin/pruebas/chat-novuchat-ensayo-demo-a.test.ts` (armador, guardas y la herramienta real
+  contra un n8n de mentira) y las suites de `chat-novuchat-*` y `crm-*`.
+
+### Autorizaciones de Andres, en el chat, para ESTE ensayo
+
+1. **La credencial de Gemini de producción en el Demo A**, por ensayo (`--autorizo-gemini-produccion`;
+   unos 0,0005 USD por llamada; un audio, un documento o una imagen suman otra).
+2. **Escribir filas en la hoja de PRUEBA** (`--autorizo-hoja-de-prueba`).
+3. **Que el Demo A deje de servir para una demo comercial** mientras dure, y la ventana. Un ensayo a la
+   vez (regla de coordinación del §7).
+4. **Las dos cosas que Andres tiene que tener hechas antes** (las crea Claude con su «sí»; no existen hoy
+   en este repositorio): una hoja de cálculo de PRUEBA con el mismo mapa de columnas que la de prospectos
+   (`datos.crm` de `novuchat.json`), y la credencial `Google Sheets miniCRM (crm-ensayo-chat)` (cuenta de servicio con
+   acceso **solo** a esa hoja, jamás a la de prospectos reales).
+5. Cada `--aplicar` de abajo, uno por uno, después de leer entero su seco.
+
+### Orden (cada paso en seco primero; `--aplicar` con el «sí» de Andres)
+
+0. **Antes de empezar:** el §6 «Antes de empezar» A a D (anotar el ensayo en `ESTADO.md` y una fila para el
+   Demo A en `docs/versiones-por-cliente.md`: «corre el chat de NovuChat en ensayo», con su porqué y su
+   cierre; árbol al día en un worktree; línea de base de la suscripción de Meta). Más:
+   `node Flujos/clientes/novuchat/construir.mjs --verificar` en 0; el teléfono de quien prueba
+   registrado en la app del Demo A; y la tabla local con los cuatro marcadores del ensayo, sin mostrar sus
+   valores (`./scripts/marcador-local.sh --verificar REEMPLAZAR_PLANILLA_ENSAYO_ID`, y lo mismo con
+   `REEMPLAZAR_PLANILLA_ENSAYO_HOJA`, `REEMPLAZAR_NUMERO_AVISO_ENSAYO` y `REEMPLAZAR_PHONE_NUMBER_ID`).
+1. **Preparar el import** (reemplaza los cuatro marcadores; ninguno puede quedar sin resolver):
+
+       CONFIG_LOCAL_MD=~/NovuChat/CONFIGURACION.local.md ./scripts/preparar-import.sh \
+         <worktree>/Flujos/clientes/novuchat/chat-novuchat.ensayo-demo-a.json .env
+
+   Deja `chat-novuchat.ensayo-demo-a.local.json` (ignorado por git y no huérfano para `construir.mjs`): se
+   borra al terminar. **Aviso:** mientras ese `.local.json` exista en la carpeta del flujo, la prueba
+   `chat-novuchat-lib.test.ts` («los tres JSON son los únicos de la carpeta…», hoy cerca de la línea 1731)
+   **falla** a propósito: no corra la suite completa con él presente y bórrelo apenas termine.
+   `publicar-flujo.sh` **rechaza** (exit 2) este archivo y su `.local.json`: el ensayo solo lo pone la
+   herramienta del paso 3.
+2. **La plataforma.** `node admin/scripts/plataforma/ensayo.mjs --proyecto <proyecto> --numero <phone id del
+   Demo A> --estado` (solo lectura) para ver a qué comercio apunta hoy la ruta. Luego `--preparar`, en seco y después con
+   `--aplicar` y el «sí» de Andres:
+
+       node admin/scripts/plataforma/ensayo.mjs --proyecto <proyecto> --numero <phone id del Demo A> --preparar \
+         --cliente novuchat --flujo onboarding --archivo admin/scripts/datos/captacion-novuchat.json [--aplicar]
+
+   Con `--flujo onboarding` el archivo es el de **captación** (no un archivo de negocio): lo carga
+   `cargar-captacion.mjs` en `tenants/ensayo`; la ruta del Demo A lleva `flujo: 'onboarding'` mientras dura y
+   `--restaurar` lo devuelve (`ensayoFlujoDe`); el vaciado suma `config/onboarding`, solo bajo `tenants/ensayo`.
+   Pruebas negando: `admin/pruebas/ensayo.test.ts`, «--flujo onboarding».
+3. **El flujo, en seco** (guarda el respaldo del vivo y no escribe en n8n):
+
+       node Flujos/clientes/agenda-minima/herramientas/flujo-de-prueba.mjs --env <worktree>/.env \
+         --estado <scratchpad>/estado-ensayo.json --sobre-demo-a --conservar-crm \
+         --respaldo <scratchpad>/respaldo-demo-a.json \
+         --flujo <worktree>/Flujos/clientes/novuchat/chat-novuchat.ensayo-demo-a.local.json
+
+   El seco tiene que decir: «Demo A vivo» con `activo=True`; `WhatsApp Trigger: el del Demo A, tal cual
+   («…»)` (si no, **detenerse**); «miniCRM CONSERVADO»; los cuatro nodos de Google (`Buscar teléfono en
+   planilla`, `Leer IDs de la planilla`, `Agregar fila`, `Actualizar fila`) con
+   `googleApi → «Google Sheets miniCRM (crm-ensayo-chat)»`; los nodos de Graph con «PARÁMETROS CAMBIADOS … →
+   predefinedCredentialType/whatsAppApi»; Gemini con «Google Gemini(PaLM) Api account»; y «Marcadores que
+   quedan … —». Con el «sí» de Andres, el mismo comando más
+   `--aplicar --autorizo-gemini-produccion --autorizo-hoja-de-prueba`. Repetir las dos lecturas de Meta
+   después del primer `--aplicar` (§6 paso 4).
+4. **Las pruebas, con UN solo teléfono**, mirando la hoja de prueba: un saludo (fila nueva), otro mensaje en
+   la misma conversación (la fila se actualiza, no se duplica), y, **pasadas 24 horas de la última fila de
+   ese teléfono**, un mensaje nuevo (tiene que crear una **fila nueva**: contacto nuevo a las 24 h). Para no
+   esperar un día se puede retroceder a mano la fecha de la fila de prueba en la hoja de prueba. El flujo no
+   guarda ejecuciones (retención `none`): vale lo que el teléfono recibió y lo que quedó en la hoja.
+5. **La restauración completa, siempre, salga bien o mal, en este orden** (§6 paso 6 y §7, «Doble
+   restauración»): (1) el flujo, `flujo-de-prueba.mjs --restaurar-respaldo` (la restauración no usa
+   `--conservar-crm`); (2) el estado por teléfono, `publicar-flujo.sh --reiniciar-estado`; (3) la ruta, `ensayo.mjs
+   --restaurar`; (4) `ensayo.mjs --estado` tiene que decir `Desviada  : no`. Después, la limpieza
+   obligatoria del §6 paso 6.4 (respaldos, estado, el `.local.json`) y retirar las filas de `ESTADO.md` y de
+   `docs/versiones-por-cliente.md`. La hoja de prueba se vacía o se archiva; nunca se mezcla con la real.
+
+### Pasos del ensayo de la fila por conversación (reclamo 62, 12/11/2026)
+
+Se hacen DENTRO del paso 3 de arriba (con el flujo cargado y la hoja de PRUEBA **limpia**: solo la fila 3 de encabezados, sin
+filas de datos; la limpia Claude con el «sí» de Andres, nunca la hoja real). Cada uno dice qué se hace y qué hay que ver en la hoja;
+si algo no coincide, se detiene el ensayo y se restaura (paso 5). Los teléfonos A y B son dos teléfonos DISTINTOS registrados en la app del Demo A
+(B solo hace falta para el paso C); en ninguno se anota el número en el chat ni en un archivo.
+
+| Paso | Qué hace quien prueba | Qué tiene que verse en la hoja de prueba |
+|---|---|---|
+| **A. Primer mensaje** | Desde A: «hola» (el chat responde con la lista de rubros) | **1 fila** nueva (ID `LEAD-1001`, «Fecha Registro» con hora), origen «Chatbot WhatsApp IA», nombre del PERFIL de A, sin rubro |
+| **A2. Segundo mensaje, misma conversación** | Desde A, dentro de la hora: elegir un rubro en la lista y luego dar «mi nombre y mi negocio» (por ejemplo «Ana, Panadería Luna») | **Sigue 1 fila**: la misma, con el rubro, el nombre **que dio A** (no el del perfil), la empresa, y la calificación y el resumen actualizados. El chat NO responde solo «Quedó anotado»: trae la lista de rubros o «Ver planes» |
+| **A3. Un tercer mensaje con la ficha perdida** | (opcional, lo hace Claude con el «sí» de Andres) resetear la ficha de A con `scripts/resetear-fichas-chat-novuchat.py` y escribir «hola» | **Sigue 1 fila** y el nombre sigue siendo el que dio A (el perfil no lo pisa) |
+| **B. Teléfono con una fila vieja** | Claude agrega **a mano, con el «sí» de Andres**, una fila de ayuda en la hoja de prueba con el teléfono de B y «Fecha Registro» de hace 3 días; luego, desde B: «hola» | **2 filas** para el teléfono de B: la vieja **intacta** (misma fecha, mismo nombre y resumen) y una **NUEVA** con la fecha y hora de hoy. Un segundo mensaje de B actualiza la NUEVA, nunca la vieja |
+| **C. Ráfaga** | Desde A (o B), tres toques o mensajes seguidos en menos de 3 segundos | **1 sola fila** por conversación (no 2 ni 3) y **un solo** mensaje de respuesta |
+| **D. «listado»** | Desde A, a mitad de la conversación: «me das tu listado?» | El chat muestra la lista de rubros (opciones tocables), no «ese dato no lo tengo» |
+
+Costo del ensayo: **0 mensajes de plantilla** (todo ocurre dentro de la ventana de 24 h de cada teléfono); +1 lectura de Google Sheets por
+conversación nueva (la relectura antes de agregar) y las lecturas/escrituras de siempre. Limitación honesta: **no se puede forzar** una carrera
+real entre dos ejecuciones con un solo teléfono; el paso C la acerca (ráfaga) pero la ventana entre la relectura y el «Agregar fila» (cientos de
+milisegundos) solo se prueba en la suite con una hoja simulada (`chat-novuchat-flujo.test.ts`, «NIEGA la carrera de lectura→escritura»).
+
+### Lo que este ensayo NO prueba ni garantiza
+
+| Qué | Por qué |
+|---|---|
+| **La entrada verificada del receptor** | Aquí la entrada es el Trigger del Demo A; se prueba con la suite y en el número de NovuChat |
+| **La plantilla de aviso (`solicitud_contacto`) fuera de la ventana** | Es de la WABA de NovuChat; el Demo A no la tiene. Con un solo teléfono la ventana siempre está abierta |
+| **Que el aviso a recepción salga al mismo teléfono** | Este flujo no tiene el interruptor `avisarAlPropioNumero` (es de otros flujos) y el aviso al propio número puede descartarse: a confirmar en el seco y en la primera prueba |
+| **La hoja real de prospectos** | A propósito: es otra hoja y otra credencial; el ensayo nunca la ve |
+| **Que la credencial y la hoja de prueba existan, y que la hoja tenga el mapa de columnas** | No se pueden comprobar sin n8n ni Google reales: el seco real y la primera conversación |
+| **Los nombres de credencial en la instancia, la credencial del Trigger vivo y la ruta de Meta** | El seco real y los pasos 0 y 3 |
+
+## 12 · El Demo B como segundo número de ensayo (dos ensayos a la vez)
+
+> Decisión de Andres, 10/11/2026: con el Demo A ocupado por un ensayo, un segundo ensayo va
+> sobre el **Demo B**. Es el mismo procedimiento de los §3 a §11, con el demo de destino dicho
+> en cada script. **Sin la opción nada cambia**: todo lo anterior sigue siendo el Demo A.
+> Cada `--aplicar` lo corre Claude con el «sí» de Andres, después de leer entero su seco.
+
+> Uso sin ver el id: en lugar de `--numero <phone id>`, `--numero-marcador REEMPLAZAR_PHONE_NUMBER_ID_<ALIAS> --local <CONFIGURACION.local.md>` (excluyentes; sirve a `--estado`, `--preparar` y `--restaurar`; no imprime el valor).
+
+### Qué cambia con el Demo B
+
+| Pieza | Demo A (por defecto) | Demo B |
+|---|---|---|
+| Entorno de n8n | `.env` | `.env.demo-b` |
+| Flujo vivo que se pisa y se restaura | `Flujos/clientes/demo-a/demo-a-agendamiento.json` | `Flujos/clientes/demo-b/demo-b-venta-cobro.json` |
+| `flujo-de-prueba.mjs` | `--sobre-demo-a` | `--sobre-demo-b` |
+| `ensayo-flujo.sh` | (sin opción) o `--demo a` | `--demo b` |
+| `ensayo.mjs` | (sin opción) o `--demo a` → comercio `ensayo` | `--demo b` → comercio **`ensayo-b`** |
+| Trigger | el del Demo A vivo, tal cual | el del Demo B vivo, tal cual (`WhatsApp OAuth account 2`) |
+| Ingesta, configuración y cierres | `Cierres NovuChat A (auto)` | `Cierres NovuChat B (auto)` |
+| Envíos y medios | `WhatsApp account` | `WhatsApp account 2` |
+| Gemini | `Google Gemini(PaLM) Api account` | la misma (una sola en la instancia; misma autorización por ensayo) |
+| Google Calendar | `Google Calendar account` | **no tiene** |
+| Marcador del phone id | `REEMPLAZAR_PHONE_NUMBER_ID` | `REEMPLAZAR_PHONE_NUMBER_ID_B` |
+
+Los nombres de credencial del Demo B se leyeron del flujo vivo el 10/11/2026 con
+`credenciales-flujo.sh --env .env.demo-b` (solo lectura).
+
+**Por qué un segundo comercio (`ensayo-b`) y no el mismo `ensayo` con dos rutas.** La
+configuración que lee el flujo (`config/negocio`, `config/venta`, catálogo) es **una por
+comercio**, y cada `--preparar` **vacía** el comercio antes de cargar. Con las dos rutas en
+`ensayo`, el segundo `--preparar` borraría la configuración bajo el flujo del primero, los dos
+números responderían con el mismo negocio y las conversaciones y los conteos de los dos ensayos
+quedarían mezclados. `ensayo-b` es de modalidad demostración, sin cargo, igual que `ensayo`, y
+**se crea recién con el primer `--preparar --demo b --aplicar`** (escritura en producción: con
+el «sí» de Andres). Costo: un comercio más en Plataforma → Negocios y en los barridos comunes.
+
+### Los cerrojos nuevos (probados negando)
+
+- **`ensayo.mjs`** (`admin/pruebas/ensayo-demo-b.test.ts`): `--demo` solo admite `a` o `b`; una
+  ruta que está en el ensayo de un demo no se prepara ni se restaura con el `--demo` del otro; y
+  `--preparar` **se niega si otro número ya está desviado al mismo comercio de ensayo**. Este
+  último vale también sin `--demo` y es el único cambio de conducta sobre el Demo A: antes,
+  olvidar `--demo b` con el Demo A en ensayo habría vaciado `ensayo` bajo el ensayo en curso.
+- **`ensayo-flujo.sh`** (`admin/pruebas/ensayo-flujo-demo.test.ts`): `--demo b` con el entorno
+  del Demo A (o al revés) se niega antes de leer nada; el flujo vivo del entorno tiene que
+  llamarse como el JSON de ese demo; ninguna credencial que sea solo del otro demo puede quedar;
+  `--restaurar --demo b` republica `clientes/demo-b/demo-b-venta-cobro.json`, nunca el del Demo A.
+- **`flujo-de-prueba.mjs`** (`admin/pruebas/herramienta-sobre-demo-b.test.ts`):
+  `--sobre-demo-b` exige que «Demo B» sean palabras del nombre del flujo vivo (y que no diga
+  «Demo A»), que el Trigger vivo traiga `WhatsApp OAuth account 2` y que toda credencial
+  asignada sea una que el Demo B vivo ya usa; las etiquetas del Demo A que traen las variantes
+  `*.ensayo-demo-a.json` se traducen a las del Demo B y ninguna del Demo A puede quedar.
+  `--sobre-demo-a` contra el Demo B vivo se niega igual que antes (por nombre).
+
+### Orden (cada paso en seco primero; `--aplicar` con el «sí» de Andres)
+
+0. **Antes de empezar**, lo del §6 (A a D) con el Demo B: autorización de Gemini de producción
+   para este ensayo; que el Demo B deje de servir para una demo comercial (y su catálogo web
+   deja de recibir carritos, ver abajo); la fila del Demo B en `ESTADO.md` y en
+   `docs/versiones-por-cliente.md`; un worktree al día con `.env.demo-b` enlazado
+   (`ln -s ~/NovuChat/.env.demo-b <worktree>/.env.demo-b`); y la línea de base, solo lectura:
+
+       ./scripts/verificar-meta.sh --env .env.demo-b
+       ./scripts/credenciales-flujo.sh --env .env.demo-b
+       ./scripts/webhook-meta.sh --ver-meta --env-cliente .env.demo-b
+
+   El teléfono de quien prueba tiene que estar **registrado en la app del Demo B** (hasta 5
+   destinatarios; `CLAUDE.md` prohibición 6): la lista del Demo A no vale para el Demo B.
+1. **Preparar el import** con el entorno del Demo B, desde una **copia de la variante en el
+   scratchpad** que cambia una sola cosa: el marcador `REEMPLAZAR_PHONE_NUMBER_ID` (que en la
+   tabla local es el del Demo A) pasa a `REEMPLAZAR_PHONE_NUMBER_ID_B` (el del Demo B, ya está
+   en la tabla). Si no, `--sobre-demo-b` se niega: el phone id del candidato no sería el del
+   `.env.demo-b`.
+
+       CONFIG_LOCAL_MD=~/NovuChat/CONFIGURACION.local.md ./scripts/preparar-import.sh <copia de la variante>.json .env.demo-b
+
+2. **La plataforma:**
+
+       node scripts/plataforma/ensayo.mjs --proyecto <proyecto> --numero <phone id del Demo B> --demo b --preparar \
+         --cliente <cliente> --archivo <archivo> --local ~/NovuChat/CONFIGURACION.local.md [--flujo venta|agendamiento]   # seco
+       ... --aplicar
+
+   La ruta del Demo B es de `venta`: sin `--flujo`, el ensayo es de venta; con otro flujo, la
+   ruta lo lleva mientras dura y `--restaurar` lo devuelve (§7).
+3. **El flujo:**
+
+       node Flujos/clientes/agenda-minima/herramientas/flujo-de-prueba.mjs --env <worktree>/.env.demo-b \
+         --estado <scratchpad>/estado-ensayo-b.json --sobre-demo-b --respaldo <scratchpad>/respaldo-demo-b.json \
+         --flujo <variante>.local.json   # seco
+       ... --aplicar --autorizo-gemini-produccion
+
+   El seco tiene que decir «Demo B vivo» con `activo=True`, `WhatsApp Trigger: el del Demo B, tal
+   cual («WhatsApp OAuth account 2»)`, cada credencial con su nombre del Demo B, **ninguna del
+   Demo A**, y la línea del Webhook del carrito que deja de responder. Después del `--aplicar`,
+   repetir las lecturas del paso 0 y el cotejo de los 4 caracteres del `webhookId` (§6, D).
+4. **Las pruebas**, con el teléfono registrado en la app del Demo B.
+5. **Restauración, siempre**, en este orden: `flujo-de-prueba.mjs --restaurar-respaldo` con
+   `--env .env.demo-b` y el respaldo del Demo B; `publicar-flujo.sh --env .env.demo-b
+   --reiniciar-estado`; `ensayo.mjs --demo b --restaurar`; `ensayo.mjs --demo b --estado` (tiene
+   que decir `Desviada  : no`). Limpieza y filas como en el §6, paso 6.4.
+
+Para un cliente **de venta y cobro derivado del Demo B** (mismos nodos) vale el camino corto
+del §3 con `ensayo-flujo.sh --demo b --cliente <C> --flujo <json>` y, para volver,
+`ensayo-flujo.sh --restaurar --demo b`.
+
+### Lo que el camino del Demo B NO cubre
+
+| Qué | Por qué | Qué hacer |
+|---|---|---|
+| **Flujos con agenda** (Bellido, Agenda mínima, Demo A) | El Demo B no tiene credencial de Google Calendar; los dos scripts se niegan | Se ensayan en el Demo A |
+| **El carrito del catálogo web del Demo B** | `flujo-de-prueba.mjs` reemplaza el flujo entero y el Webhook «Carrito del catálogo» sale con él | Vuelve con `--restaurar-respaldo`; mientras tanto el Demo B no sirve para mostrar el catálogo web |
+| **Variantes de ensayo propias del Demo B** | Las versionadas (`*.ensayo-demo-a.json`) se hicieron para el Demo A: traen su marcador de phone id y sus etiquetas de credencial. La herramienta traduce las etiquetas y se niega si el phone id no es el del `.env.demo-b`, pero **no genera** una variante `ensayo-demo-b` | La copia del paso 1. Una variante versionada por `construir.mjs` de cada flujo queda pendiente |
+| **`--conservar-crm` (§11) sobre el Demo B** | La bandera se admite con `--sobre-demo-b`, pero la hoja y la credencial de prueba son **una sola**: dos ensayos con miniCRM a la vez escribirían en la misma hoja | Un solo ensayo con miniCRM por vez |
+| **Los otros scripts que nombran `ensayo`** (`cobro-ensayo-ruben.mjs`, el reseteo de teléfono de prueba, `activar-cobro-real.mjs` sobre el ensayo) | Tienen `ensayo` escrito y no conocen `ensayo-b` | El QR de cobro y el reseteo de un ensayo en el Demo B quedan fuera hasta parametrizarlos |
+| **`ensayo-flujo.sh --restaurar`** en cualquiera de los dos demos | Sigue con el defecto del §6: completa credenciales por tipo | Volver siempre con `--restaurar-respaldo` cuando se entró con `flujo-de-prueba.mjs` |
+| **Plantillas, receptor verificado, flujos programados, latencia real** | Igual que en el Demo A (§4, §6) | En el cliente |
+| **Que las credenciales, el Trigger y la ruta de Meta del Demo B estén como dice la tabla** | Las suites corren contra un n8n de mentira; nada de esto se probó contra n8n ni un teléfono | El seco real y las lecturas de los pasos 0 y 3 |
+
+
+### Nota: `respuesta-libre.mjs --proyecto prod` (sin los ids en el entorno)
+
+`node scripts/plataforma/respuesta-libre.mjs --proyecto prod --tenant <id> --datos <nombre>` toma el proyecto de producción del
+`quota_project_id` de `application_default_credentials.json` dentro de `CLOUDSDK_CONFIG` (por omisión
+`~/.config/gcloud-novuchat-prod`); `quota_project_id` es el proyecto de las credenciales (el de facturación), que aquí es
+producción. El id nunca se imprime y un `demo-*` se rechaza. El script exporta `CLOUDSDK_CONFIG` y `GOOGLE_APPLICATION_CREDENTIALS` (al mismo archivo, que es el que lee Firestore) y se
+niega (salida 2) si `GOOGLE_APPLICATION_CREDENTIALS` está puesto, para que la identidad y el proyecto salgan del mismo archivo.
+
+Diferencia con `scripts/nube-salida-persona.sh`: aquel toma el proyecto de las mismas credenciales pero, con `--aplicar`, exige
+además `GCP_PROJECT_ID_PROD` en el entorno. Aquí esa doble llave se sustituye por `--confirmo-produccion <tenant>` (igual a
+`--tenant`) más `--respaldo`, porque los agentes no pueden leer esos ids; si `GCP_PROJECT_ID_PROD`/`GCP_PROJECT_ID_STAGING`
+están puestos, deben ser coherentes (PROD igual, STAGING distinto). Misma lista blanca (`comprobarProyecto`) que un id literal.

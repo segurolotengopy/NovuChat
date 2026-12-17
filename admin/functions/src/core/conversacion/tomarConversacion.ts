@@ -8,8 +8,10 @@
  * `turnoVigente`) hasta que ella la devuelve, pasan 30 minutos sin actividad suya, o se cierra la
  * ventana de 24 horas de Meta.
  *
- * ENTRADA   `{tenantId, conversacionId}` (`conversacionId` = `wa_<teléfono>`). El servidor ignora
+ * ENTRADA   `{tenantId, conversacionId, reemplazarA?}` (`conversacionId` = `wa_<teléfono>`). El servidor ignora
  *           cualquier otra clave y NUNCA recibe una ruta: la arma bajo el comercio pedido.
+ *           `reemplazarA` (opcional, 08/12/2026): uid de quien la pantalla vio que la tiene. Con forma de uid
+ *           de persona o `invalid-argument`. Ver «TOMAR LA QUE TIENE OTRA PERSONA».
  * SALIDA    `{turno}`: `{responde, tomadoPor, tomadoEn, actividadPersonaEn, devueltoEn?,
  *           motivoDevolucion?}` con los tiempos en milisegundos desde 1970.
  *
@@ -31,6 +33,15 @@
  *    se revisa.
  *  - Tope por usuario: 60 por hora y 300 por día (`turnoServidor.ts`).
  *
+ * TOMAR LA QUE TIENE OTRA PERSONA (08/12/2026, decisión de Andres: el operador ve quién la atiende y puede
+ * tomarla). Sin `reemplazarA` nada cambia: la toma vigente de otra persona es `ocupada`. Con él, la
+ * transacción compara y cambia: si el turno VIGENTE es de otra persona y `turno.tomadoPor === reemplazarA`,
+ * escribe el turno nuevo a nombre de quien llama y audita `conversacion_tomada` con
+ * `{previo:'tomado', tomadoPorAnterior}`. Si no coincide (otra persona la tomó mientras la pantalla seguía
+ * vieja), `ocupada` con el uid real, sin escribir ni auditar. Valen igual: rol admin u oper del comercio
+ * (el soporte y el propietario siguen fuera), comercio activo y habilitado, salida publicada, ventana de
+ * 24 h, contacto no bloqueado y topes. `devolverConversacion` NO cambia: el operador no devuelve la ajena.
+ *
  * NO HACE: no escribe `necesitaHumano` (es del evento `transferido`, en otro PR), no marca la
  * conversación como leída, no toca `atencionEstado`, el conteo de 25, `mensajesVentana` ni los
  * umbrales. Cero mensajes por conversación.
@@ -49,10 +60,10 @@ import {
   type ContextoDeTurno, type SalidaDeTurno,
 } from './turnoServidor.js';
 import { estaBloqueada } from './pausa.js';
-import { personaPuedeEscribirDeFicha, turnoEfectivo, ventanaDeMetaAbierta, type Turno } from './turno.js';
+import { personaPuedeEscribirDeFicha, turnoEfectivo, ventanaDeMetaAbierta, UID_DE_PERSONA, type Turno } from './turno.js';
 
 /** La transacción de la toma (exportada para las pruebas). */
-export async function tomar(c: ContextoDeTurno): Promise<SalidaDeTurno> {
+export async function tomar(c: ContextoDeTurno, reemplazarA?: string): Promise<SalidaDeTurno> {
   const r = await c.db.runTransaction<SalidaDeTurno & { cerrada?: true }>(async (tx) => {
     // La bandera de salida se lee DENTRO de la transacción (además de la lectura previa de `atenderTurno`): si
     // se apaga entre las dos, la toma no se escribe. Antes de cualquier escritura.
@@ -61,12 +72,16 @@ export async function tomar(c: ContextoDeTurno): Promise<SalidaDeTurno> {
     if (!snap || !snap.exists) throw errorDeTurno('noExiste');
     // Un contacto bloqueado no se toma (31/10/2026): primero se desbloquea. Antes de cualquier escritura.
     if (estaBloqueada(snap.get('bloqueada'))) throw errorDeTurno('contactoBloqueado');
+    let anterior: string | undefined;
     const ultimoEntranteEn: unknown = snap.get('ultimoEntranteEn');
     const { veredicto, turno } = turnoEfectivo(snap.get('turno'), { ultimoEntranteEn }, c.ahoraMs);
 
     if (veredicto.motivo === 'tomado' && turno !== null) {
       if (turno.tomadoPor === c.uid) return { turno }; // idempotente: ya es suya
-      throw errorDeTurno('ocupada', { tomadoPor: turno.tomadoPor });
+      if (reemplazarA === undefined || turno.tomadoPor !== reemplazarA) throw errorDeTurno('ocupada', { tomadoPor: turno.tomadoPor });
+      // Comparar y cambiar: la pantalla vio a `reemplazarA` y sigue siendo quien la tiene. Se sigue con la
+      // comprobación de la ventana y se escribe más abajo, en la misma transacción.
+      anterior = turno.tomadoPor;
     }
     if (!ventanaDeMetaAbierta(ultimoEntranteEn, c.ahoraMs)) {
       // Con la ventana cerrada no se toma, pero un turno ajeno ya vencido se deja devuelto: el error
@@ -77,7 +92,7 @@ export async function tomar(c: ContextoDeTurno): Promise<SalidaDeTurno> {
 
     const nuevo: Turno = { responde: 'persona', tomadoPor: c.uid, tomadoEn: c.ahoraMs, actividadPersonaEn: c.ahoraMs };
     tx.update(c.ref, { turno: turnoAFirestore(nuevo) });
-    auditarEnTransaccion(tx, c, 'conversacion_tomada', { previo: veredicto.motivo });
+    auditarEnTransaccion(tx, c, 'conversacion_tomada', { previo: veredicto.motivo, ...(anterior !== undefined ? { tomadoPorAnterior: anterior } : {}) });
     return { turno: nuevo };
   });
   if (r.cerrada) throw errorDeTurno('ventanaCerrada');
@@ -85,4 +100,9 @@ export async function tomar(c: ContextoDeTurno): Promise<SalidaDeTurno> {
 }
 
 export const tomarConversacion = onCall(opcionesDeTurno(process.env), (p: CallableRequest) =>
-  atenderTurno('tomarConversacion', p, tomar));
+  atenderTurno('tomarConversacion', p, (c) => {
+    const bruto: unknown = (p.data as Record<string, unknown> | null | undefined)?.['reemplazarA'];
+    if (bruto === undefined || bruto === null) return tomar(c);
+    if (typeof bruto !== 'string' || !UID_DE_PERSONA.test(bruto)) throw errorDeTurno('solicitudInvalida');
+    return tomar(c, bruto);
+  }));

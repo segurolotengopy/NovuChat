@@ -8,7 +8,7 @@
  * comprueba por comercio y dice SÍ o NO por cada eslabón, sin mostrar nunca un valor.
  *
  *   node scripts/plataforma/verificar-salida-persona.mjs --proyecto <id> --alias <clienteNN> --tenant <id> \
- *        [--env <archivo>] [--probar-timbre] \
+ *        [--env <archivo>] [--probar-timbre] [--medios] [--plantillas] \
  *        [--encender [--aplicar --respaldo <ruta> --confirmo-produccion <tenant>]]
  *
  * CHEQUEOS (cada uno: OK / FALLA / NO SE PUDO, con una línea de porqué sin datos sensibles):
@@ -17,9 +17,19 @@
  *   3  las cinco Functions ACTIVE
  *   4a flujo n8n activo y publicado  4b credenciales por rol y tipo  4c ingesta distinta de envío
  *   4d el timbre coincide con la ruta del secreto  4e phoneNumberId del flujo = id de la ruta
- *   5a ejecuciones recientes sin error  5b sin 401 de reclamarSalidaPersona (10 min)
+ *   5a ejecuciones recientes sin error (un flujo que no guarda ejecuciones da NO SE PUDO con ese motivo)
+ *   5b sin 401 de reclamarSalidaPersona (10 min)
+ *   4f el flujo publicado lleva la rama de adjuntos (cabecera `X-NovuChat-Adjuntos: 1` en `Reclamar` y los
+ *      nodos `Leer adjunto` y `Subir a Meta` conectados). SIEMPRE se evalúa y se informa; solo con `--medios`
+ *      su fallo hace fallar el veredicto (un comercio puede tener texto sin adjuntos). Con `--medios`, 1b
+ *      informa además `personaPuedeEnviarMedios` de hoy. Antes de encender esa bandera
+ *      (`aplicar-persona-puede-enviar-medios.mjs`), correr con `--medios`.
  *   6  (solo con --probar-timbre) clave equivocada => 403
- * Los chequeos 1 a 4 son OBLIGATORIOS para `--encender`; 5 y 6 informan.
+ *   4g la salida publicada admite plantillas (Retomar: cabecera `x-novuchat-plantillas: 1` en `Reclamar`). SIEMPRE se
+ *      evalúa y se informa; solo con `--plantillas` su fallo hace fallar el veredicto. Antes de encender
+ *      `personaPuedeRetomar` (`aplicar-persona-puede-retomar.mjs`), correr con `--plantillas`.
+ *
+ * Los chequeos 1 a 4e son OBLIGATORIOS para `--encender`; 4f, 4g, 5 y 6 informan.
  *
  * SOLO LECTURA. Cero escrituras en Firestore, n8n y Secret Manager. Las únicas llamadas con efecto son
  * (a) `--probar-timbre`: UN POST sin datos con la clave EQUIVOCADA (nunca la correcta: podría disparar un
@@ -31,7 +41,7 @@
  * una parte de ellas: todos los mensajes son texto fijo.
  *
  * SALIDA. 0: todo OK (y, con --encender, el seco o la escritura terminaron bien). 1: hay FALLAs.
- * 2: uso o salvaguarda (Bellido, proyecto fuera de la lista blanca). 3: error de ejecución, o no se pudo
+ * 2: uso o salvaguarda (comercio excluido, proyecto fuera de la lista blanca). 3: error de ejecución, o no se pudo
  * verificar algo (NO SE PUDO) y nada falló. Un NO SE PUDO nunca cuenta como OK.
  *
  * COSTO. Lecturas: 1 consulta + 1 documento de Firestore, 2 a 3 llamadas a gcloud, 3 a 5 GET a n8n.
@@ -42,7 +52,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { esTenantExcluido, nombreExcluido, ID_TENANT } from './aplicar-consola-conversaciones.mjs';
+import { esTenantExcluidoDeBandera as esTenantExcluido, nombreExcluidoDeBandera as nombreExcluido, ID_TENANT } from './aplicar-consola-conversaciones.mjs';   // 08/11/2026 y 21/11/2026: Bellido ya no está excluido
 import { comprobarProyecto } from './aplicar-consola-oculta.mjs';
 
 export const OK = 'OK';
@@ -59,10 +69,10 @@ const ESPERA_MS = 30_000;
 // La lista de flujos pesa decenas de MB y tarda hasta minutos según la carga de la VM.
 const ESPERA_LISTA_MS = 300_000;
 const CON_VALOR = ['proyecto', 'alias', 'tenant', 'env', 'respaldo', 'confirmo-produccion'];
-const BANDERAS = ['probar-timbre', 'encender', 'aplicar'];
+const BANDERAS = ['probar-timbre', 'encender', 'aplicar', 'medios', 'plantillas', 'sin-redespliegue'];
 
 export const USO = '  node scripts/plataforma/verificar-salida-persona.mjs --proyecto <id> --alias <clienteNN> --tenant <id> [--env <archivo>] '
-  + '[--probar-timbre] [--encender [--aplicar --respaldo <ruta> --confirmo-produccion <tenant>]]';
+  + '[--probar-timbre] [--medios] [--plantillas] [--sin-redespliegue] [--encender [--aplicar --respaldo <ruta> --confirmo-produccion <tenant>]]';
 
 export const nombreDelFlujo = (alias) => `NovuChat — Salida de persona (${alias})`;
 const sha = (s) => createHash('sha256').update(String(s)).digest('hex');
@@ -95,6 +105,9 @@ export function analizarArgumentos(argv, env = process.env) {
   const encender = banderas.includes('encender');
   const aplicar = banderas.includes('aplicar');
   const probarTimbre = banderas.includes('probar-timbre');
+  const medios = banderas.includes('medios');
+  const plantillas = banderas.includes('plantillas');
+  const sinRedespliegue = banderas.includes('sin-redespliegue');
   const { proyecto, alias, tenant, respaldo } = valores;
   const confirmo = valores['confirmo-produccion'];
 
@@ -108,7 +121,7 @@ export function analizarArgumentos(argv, env = process.env) {
   if (tenant === undefined) problemas.push('falta --tenant');
   else if (tenant.includes(',')) problemas.push('--tenant admite UN solo comercio por corrida (sin comas)');
   else if (!ID_TENANT.test(tenant)) problemas.push('--tenant inválido (minúsculas, dígitos y guiones, de 3 a 60)');
-  else if (esTenantExcluido(tenant, env)) problemas.push('este comercio está EXCLUIDO (Bellido no se toca)');
+  else if (esTenantExcluido(tenant, env)) problemas.push('este comercio está EXCLUIDO (NOVUCHAT_TENANTS_EXCLUIDOS)');
 
   if (aplicar && !encender) problemas.push('--aplicar solo acompaña a --encender');
   if (!encender && (respaldo !== undefined || confirmo !== undefined)) problemas.push('--respaldo y --confirmo-produccion solo acompañan a --encender --aplicar');
@@ -120,7 +133,7 @@ export function analizarArgumentos(argv, env = process.env) {
   if (problemas.length) return { ok: false, problemas };
   return {
     ok: true,
-    cfg: { proyecto, entorno: proy.entorno, alias, tenant, envArchivo: valores['env'] ?? null, probarTimbre, encender, aplicar, respaldo: respaldo ?? null, confirmo: confirmo ?? null },
+    cfg: { proyecto, entorno: proy.entorno, alias, tenant, envArchivo: valores['env'] ?? null, probarTimbre, medios, plantillas, sinRedespliegue, encender, aplicar, respaldo: respaldo ?? null, confirmo: confirmo ?? null },
   };
 }
 
@@ -203,10 +216,13 @@ export async function chequeoFirestore(cfg, db, env = process.env) {
   const fallas = [];
   if (f.estado !== 'activo') fallas.push('el comercio no está activo');
   if (f.consolaConversaciones !== 'nueva') fallas.push('consolaConversaciones no es "nueva"');
-  if (esTenantExcluido(cfg.tenant, env) || nombreExcluido(f.nombre, env)) fallas.push('comercio EXCLUIDO (Bellido)');
+  if (esTenantExcluido(cfg.tenant, env) || nombreExcluido(f.nombre, env)) fallas.push('comercio EXCLUIDO (NOVUCHAT_TENANTS_EXCLUIDOS)');
+  const medios = cfg.medios === true
+    ? `; personaPuedeEnviarMedios hoy: ${hay(f, 'personaPuedeEnviarMedios') ? (typeof f.personaPuedeEnviarMedios === 'boolean' ? String(f.personaPuedeEnviarMedios) : 'no booleano') : 'ausente'}`
+    : '';
   const actual = hay(f, 'personaPuedeEscribir') ? (typeof f.personaPuedeEscribir === 'boolean' ? String(f.personaPuedeEscribir) : 'no booleano') : 'ausente';
   if (fallas.length) salida.resultados.push(res('1b', 'Ficha del comercio', FALLA, fallas.join('; ')));
-  else salida.resultados.push(res('1b', 'Ficha del comercio', OK, `activo, consola nueva, no excluido; personaPuedeEscribir hoy: ${actual}`));
+  else salida.resultados.push(res('1b', 'Ficha del comercio', OK, `activo, consola nueva, no excluido; personaPuedeEscribir hoy: ${actual}${medios}`));
   return salida;
 }
 
@@ -242,11 +258,12 @@ export function chequeoFunciones(cfg, deps) {
   return salida;
 }
 
+const MOTIVO_SIN_ALIAS = 'el secreto no tiene la clave del alias';
 function entradaDelAlias(texto, alias) {
   let m;
   try { m = JSON.parse(texto); } catch { return { ok: false, motivo: 'el secreto no es JSON' }; }
   if (m === null || typeof m !== 'object' || Array.isArray(m)) return { ok: false, motivo: 'el secreto no es un objeto' };
-  if (!hay(m, alias)) return { ok: false, motivo: 'el secreto no tiene la clave del alias' };
+  if (!hay(m, alias)) return { ok: false, motivo: MOTIVO_SIN_ALIAS };
   const e = m[alias];
   if (e === null || typeof e !== 'object') return { ok: false, motivo: 'la entrada del alias no es un objeto' };
   return { ok: true, ruta: e.ruta, clave: e.clave };
@@ -262,7 +279,16 @@ export function chequeoSecreto(cfg, deps, versionFijada, base) {
   const leer = (version) => ejecutarGcloud(deps, ['secrets', 'versions', 'access', version, '--secret', SECRETO, '--project', cfg.proyecto]);
   const fijada = leer(versionFijada);
   if (!fijada.ok) { salida.resultado = noSePudo('2', 'Secreto del timbre', 'no pude leer la versión fijada del secreto'); return salida; }
-  const e = entradaDelAlias(fijada.stdout, cfg.alias);
+  let e = entradaDelAlias(fijada.stdout, cfg.alias);
+  // D1 (Andres, 21/11/2026): sin redespliegue, la versión fijada de la Function todavía no trae el alias nuevo. Con
+  // `--sin-redespliegue`, y SOLO por esa causa, se acepta el alias presente en `latest`: el timbre llega con la próxima
+  // etiqueta y mientras tanto entra el barrido del flujo. Cualquier otra falla del secreto sigue siendo FALLA.
+  let soloEnLatest = false;
+  if (!e.ok && cfg.sinRedespliegue === true && versionFijada !== 'latest' && e.motivo === MOTIVO_SIN_ALIAS) {
+    const ult = leer('latest');
+    const u = ult.ok ? entradaDelAlias(ult.stdout, cfg.alias) : { ok: false };
+    if (u.ok) { e = u; soloEnLatest = true; }
+  }
   if (!e.ok) { salida.resultado = res('2', 'Secreto del timbre', FALLA, e.motivo); return salida; }
   const fallas = [];
   let url = null;
@@ -275,7 +301,8 @@ export function chequeoSecreto(cfg, deps, versionFijada, base) {
   salida.ruta = url.toString();
   const avisos = [];
   if (hostOk === null) avisos.push('no se pudo comparar el host (falta N8N_BASE_URL válido)');
-  if (versionFijada !== 'latest') {
+  if (soloEnLatest) avisos.push('AVISO: el timbre llega con la próxima etiqueta; mientras tanto, el barrido (el alias está en latest, no en la versión fijada de la Function)');
+  else if (versionFijada !== 'latest') {
     const ultima = leer('latest');
     if (!ultima.ok) avisos.push('no pude leer latest para compararla');
     else {
@@ -304,7 +331,7 @@ const credDe = (nodo) => {
 /** 4a a 4e, 5a. `n8n(ruta)` devuelve `{ status, json }` (solo GET). */
 export async function chequeoN8n(cfg, n8n, rutaDelSecreto, phoneId, ahora = Date.now()) {
   const R = [];
-  const todos = (motivo) => ['4a', '4b', '4c', '4d', '4e', '5a'].map((id) => noSePudo(id, TITULOS_N8N[id], motivo));
+  const todos = (motivo) => ['4a', '4b', '4c', '4d', '4e', '4f', '4g', '5a'].map((id) => noSePudo(id, TITULOS_N8N[id], motivo));
   let lista = [];
   let cursor = null;
   try {
@@ -323,7 +350,7 @@ export async function chequeoN8n(cfg, n8n, rutaDelSecreto, phoneId, ahora = Date
   const coinciden = lista.filter((w) => w?.name === nombre);
   if (coinciden.length !== 1) {
     const m = coinciden.length === 0 ? 'no existe el flujo de este alias' : 'hay más de un flujo con ese nombre';
-    return { resultados: [res('4a', TITULOS_N8N['4a'], FALLA, m), ...['4b', '4c', '4d', '4e'].map((id) => noSePudo(id, TITULOS_N8N[id], 'sin flujo que revisar')), noSePudo('5a', TITULOS_N8N['5a'], 'sin flujo que revisar')], flujoId: null };
+    return { resultados: [res('4a', TITULOS_N8N['4a'], FALLA, m), ...['4b', '4c', '4d', '4e', '4f', '4g'].map((id) => noSePudo(id, TITULOS_N8N[id], 'sin flujo que revisar')), noSePudo('5a', TITULOS_N8N['5a'], 'sin flujo que revisar')], flujoId: null };
   }
   let w;
   try {
@@ -388,6 +415,12 @@ export async function chequeoN8n(cfg, n8n, rutaDelSecreto, phoneId, ahora = Date
   else if (typeof idFlujo !== 'string' || idFlujo === '' || /REEMPLAZAR/.test(idFlujo)) R.push(res('4e', TITULOS_N8N['4e'], FALLA, 'Config base no tiene un phoneNumberId real'));
   else R.push(idFlujo === phoneId ? res('4e', TITULOS_N8N['4e'], OK, 'el phoneNumberId del flujo coincide con la ruta')
     : res('4e', TITULOS_N8N['4e'], FALLA, 'el phoneNumberId del flujo NO coincide con la ruta'));
+  // 4f
+  if (f4a.some((m) => /versión publicada|borrador/.test(m))) R.push(noSePudo('4f', TITULOS_N8N['4f'], 'el borrador no es lo publicado (ver 4a)'));
+  else R.push(chequeoAdjuntos(nodos, w.connections, cfg.medios === true));
+  // 4g
+  if (f4a.some((m) => /versión publicada|borrador/.test(m))) R.push(noSePudo('4g', TITULOS_N8N['4g'], 'el borrador no es lo publicado (ver 4a)'));
+  else R.push(chequeoPlantillas(nodos, cfg.plantillas === true));
   // 5a
   try {
     const r = await n8n(`/executions?workflowId=${encodeURIComponent(String(coinciden[0].id))}&limit=50`);
@@ -395,7 +428,11 @@ export async function chequeoN8n(cfg, n8n, rutaDelSecreto, phoneId, ahora = Date
     else {
       const recientes = r.json.data.filter((x) => { const t = Date.parse(x?.startedAt ?? ''); return Number.isFinite(t) && ahora - t <= VENTANA_EJECUCIONES_MS; });
       const malas = recientes.filter((x) => x.status === 'error' || x.status === 'crashed').length;
-      if (recientes.length === 0) R.push(noSePudo('5a', TITULOS_N8N['5a'], 'no hay ejecuciones en la última hora (el barrido corre cada minuto)'));
+      // Un flujo con éxitos y fallas en «none» (D-B3-1, 13/11/2026) no deja ejecución que listar: no es que el barrido esté detenido.
+      const sinRegistro = w?.settings?.saveDataSuccessExecution === 'none' && w?.settings?.saveDataErrorExecution === 'none';
+      if (recientes.length === 0) R.push(noSePudo('5a', TITULOS_N8N['5a'], sinRegistro
+        ? 'el flujo no guarda ejecuciones (ajustes «none»): una falla se busca en el registro del contenedor de n8n y en el estado del mensaje'
+        : 'no hay ejecuciones en la última hora (el barrido corre cada minuto)'));
       else R.push(malas ? res('5a', TITULOS_N8N['5a'], FALLA, `${malas} de ${recientes.length} ejecuciones de la última hora terminaron en error`)
         : res('5a', TITULOS_N8N['5a'], OK, `${recientes.length} ejecuciones en la última hora, ninguna con error`));
     }
@@ -405,9 +442,95 @@ export async function chequeoN8n(cfg, n8n, rutaDelSecreto, phoneId, ahora = Date
   return { resultados: R, flujoId: coinciden[0].id };
 }
 
+const CABECERA_ADJUNTOS = 'X-NovuChat-Adjuntos';
+const NODO_REPARTO = 'Por canal';
+const NODOS_FINALES = ['Resultado del envío', 'Confirmar'];
+const nota4f = ' (informativo: sin --medios no cuenta para el veredicto)';
+
+/** Nodos alcanzables desde `origen` recorriendo `connections` SOLO por nodos que existen y no están desactivados. */
+function alcanzables(nodos, conexiones, origen) {
+  const vivos = new Set(nodos.filter((n) => typeof n?.name === 'string' && n.disabled !== true).map((n) => n.name));
+  const vistos = [];
+  if (!vivos.has(origen) || conexiones === null || typeof conexiones !== 'object') return vistos;
+  const cola = [origen];
+  while (cola.length) {
+    const actual = cola.shift();
+    if (!hay(conexiones, actual)) continue;
+    for (const rama of conexiones[actual]?.main ?? []) {
+      for (const c of Array.isArray(rama) ? rama : []) {
+        if (typeof c?.node === 'string' && vivos.has(c.node) && !vistos.includes(c.node)) { vistos.push(c.node); cola.push(c.node); }
+      }
+    }
+  }
+  return vistos;
+}
+
+/**
+ * 4f. Puro. Informativo salvo que se pida `--medios`: sin esa opción su fallo no cambia el veredicto.
+ * Exige: `Reclamar` activo con `sendHeaders === true` y `X-NovuChat-Adjuntos: 1`; `Leer adjunto` y `Subir a Meta` activos;
+ * y la cadena real: `Leer adjunto` alcanzable desde `Por canal`, `Subir a Meta` alcanzable desde `Leer adjunto` y,
+ * desde `Subir a Meta`, el envío y la confirmación (`Resultado del envío` o `Confirmar`), todo por nodos existentes y activos.
+ */
+export function chequeoAdjuntos(nodos, conexiones, medios) {
+  const f = [];
+  const reclamar = nodoPor(nodos, 'Reclamar');
+  if (!reclamar) f.push('falta el nodo Reclamar');
+  else {
+    if (reclamar.disabled === true) f.push('el nodo Reclamar está desactivado');
+    if (reclamar.parameters?.sendHeaders !== true) f.push('Reclamar no envía cabeceras (sendHeaders no es true)');
+    const cab = reclamar.parameters?.headerParameters?.parameters;
+    const h = Array.isArray(cab) ? cab.find((x) => String(x?.name ?? '').toLowerCase() === CABECERA_ADJUNTOS.toLowerCase()) : undefined;
+    if (!h) f.push(`Reclamar no manda la cabecera ${CABECERA_ADJUNTOS}`);
+    else if (String(h.value) !== '1') f.push(`la cabecera ${CABECERA_ADJUNTOS} de Reclamar no vale 1`);
+  }
+  for (const nom of [NODO_REPARTO, 'Leer adjunto', 'Subir a Meta']) {
+    const n = nodoPor(nodos, nom);
+    if (!n) f.push(`falta el nodo ${nom}`);
+    else if (n.disabled === true) f.push(`el nodo ${nom} está desactivado`);
+  }
+  if (!f.length) {
+    if (!alcanzables(nodos, conexiones, NODO_REPARTO).includes('Leer adjunto')) f.push(`Leer adjunto no es alcanzable desde ${NODO_REPARTO}`);
+    else {
+      const desdeLeer = alcanzables(nodos, conexiones, 'Leer adjunto');
+      if (!desdeLeer.includes('Subir a Meta')) f.push('Subir a Meta no es alcanzable desde Leer adjunto');
+      else if (!NODOS_FINALES.some((x) => alcanzables(nodos, conexiones, 'Subir a Meta').includes(x))) f.push('la salida de Subir a Meta no llega al envío ni a la confirmación');
+    }
+  }
+  const t = TITULOS_N8N['4f'];
+  const extra = { obligatorio: false, informativo: !medios };
+  return f.length ? res('4f', t, FALLA, f.join('; '), extra)
+    : res('4f', t, OK, `Reclamar manda ${CABECERA_ADJUNTOS}: 1 y la cadena ${NODO_REPARTO} → Leer adjunto → Subir a Meta → confirmación está conectada y activa`, extra);
+}
+
+const CABECERA_PLANTILLAS = 'x-novuchat-plantillas';
+const nota4g = ' (informativo: sin --plantillas no cuenta para el veredicto)';
+
+/**
+ * 4g. Puro. Informativo salvo que se pida `--plantillas` (Retomar): la salida publicada admite plantillas si `Reclamar`
+ * está activo y manda la cabecera `x-novuchat-plantillas: 1` (contrato C5). Sin ella el servidor nunca entrega una
+ * plantilla a ese flujo (queda pendiente y caduca), así que `personaPuedeRetomar` no debe encenderse.
+ */
+export function chequeoPlantillas(nodos, plantillas) {
+  const f = [];
+  const reclamar = nodoPor(nodos, 'Reclamar');
+  if (!reclamar) f.push('falta el nodo Reclamar');
+  else {
+    if (reclamar.disabled === true) f.push('el nodo Reclamar está desactivado');
+    if (reclamar.parameters?.sendHeaders !== true) f.push('Reclamar no envía cabeceras (sendHeaders no es true)');
+    const cab = reclamar.parameters?.headerParameters?.parameters;
+    const h = Array.isArray(cab) ? cab.find((x) => String(x?.name ?? '').toLowerCase() === CABECERA_PLANTILLAS) : undefined;
+    if (!h) f.push(`Reclamar no manda la cabecera ${CABECERA_PLANTILLAS}`);
+    else if (String(h.value) !== '1') f.push(`la cabecera ${CABECERA_PLANTILLAS} de Reclamar no vale 1`);
+  }
+  const t = TITULOS_N8N['4g'];
+  const extra = { obligatorio: false, informativo: !plantillas };
+  return f.length ? res('4g', t, FALLA, f.join('; '), extra)
+    : res('4g', t, OK, `Reclamar manda ${CABECERA_PLANTILLAS}: 1; la salida publicada admite plantillas`, extra);
+}
+
 const TITULOS_N8N = {
   '4a': 'Flujo n8n activo y publicado', '4b': 'Credenciales por rol y tipo', '4c': 'Ingesta distinta de envío',
-  '4d': 'Timbre = ruta del secreto', '4e': 'phoneNumberId del flujo = ruta', '5a': 'Ejecuciones recientes sin error',
+  '4d': 'Timbre = ruta del secreto', '4e': 'phoneNumberId del flujo = ruta', '4f': 'El flujo publicado lleva la rama de adjuntos', '4g': 'El flujo publicado admite plantillas (Retomar)', '5a': 'Ejecuciones recientes sin error',
 };
 
 /** 5b. Solo conteos. Primero las solicitudes TOTALES (el barrido corre cada minuto): con 0 el filtro no sirve. */
@@ -453,7 +576,7 @@ export async function chequeoTimbre(rutaDelSecreto, post) {
 export async function verificar(cfg, deps) {
   const log = deps.log ?? ((t) => console.log(t));
   const env = deps.env ?? process.env;
-  if (esTenantExcluido(cfg.tenant, env)) { log('\n  ✗ Este comercio está EXCLUIDO (Bellido no se toca).\n'); return 2; }
+  if (esTenantExcluido(cfg.tenant, env)) { log('\n  ✗ Este comercio está EXCLUIDO (NOVUCHAT_TENANTS_EXCLUIDOS).\n'); return 2; }
   log(`\n  VERIFICAR SALIDA DE PERSONA (solo lectura) · ${cfg.entorno} · alias ${cfg.alias} · tenant ${cfg.tenant}\n`);
 
   const R = [];
@@ -465,9 +588,9 @@ export async function verificar(cfg, deps) {
 
   let rN8n;
   if (!deps.n8nEntorno?.base || !deps.n8nEntorno?.clave) {
-    rN8n = { resultados: ['4a', '4b', '4c', '4d', '4e', '5a'].map((id) => noSePudo(id, TITULOS_N8N[id], 'faltan N8N_BASE_URL o N8N_API_KEY válidas')) };
+    rN8n = { resultados: ['4a', '4b', '4c', '4d', '4e', '4f', '4g', '5a'].map((id) => noSePudo(id, TITULOS_N8N[id], 'faltan N8N_BASE_URL o N8N_API_KEY válidas')) };
   } else if (sec.hostAjeno === true || (sec.ruta !== null && new URL(sec.ruta).host !== new URL(deps.n8nEntorno.base).host)) {
-    rN8n = { resultados: ['4a', '4b', '4c', '4d', '4e', '5a'].map((id) => noSePudo(id, TITULOS_N8N[id], 'el host de N8N_BASE_URL no es el de la ruta del secreto: no se envía la clave de la API')) };
+    rN8n = { resultados: ['4a', '4b', '4c', '4d', '4e', '4f', '4g', '5a'].map((id) => noSePudo(id, TITULOS_N8N[id], 'el host de N8N_BASE_URL no es el de la ruta del secreto: no se envía la clave de la API')) };
   } else {
     rN8n = await chequeoN8n(cfg, deps.n8n, sec.ruta, fs.phoneId, deps.ahora ?? Date.now());
   }
@@ -475,15 +598,23 @@ export async function verificar(cfg, deps) {
   R.push(chequeoLogs(cfg, deps));
   if (cfg.probarTimbre) R.push(await chequeoTimbre(sec.ruta, deps.postTimbre));
 
+  for (const r of R) {
+    if (r.id !== '4f' && r.id !== '4g') continue;
+    const pedido = r.id === '4f' ? cfg.medios === true : cfg.plantillas === true;
+    r.obligatorio = false; r.informativo = !pedido;
+    if (r.informativo && r.estado !== OK && !r.motivo.includes('informativo')) r.motivo += r.id === '4f' ? nota4f : nota4g;
+  }   // también si quedó en NO SE PUDO
   R.sort((a, b) => (a.id < b.id ? -1 : 1));
   for (const r of R) {
     log(`  [${r.estado.padEnd(10)}] ${r.id.padEnd(3)} ${r.titulo}: ${r.motivo}`);
     if (r.aviso) log(`                   aviso: ${r.aviso}`);
   }
-  const hayFallas = R.some((r) => r.estado === FALLA);
-  const hayNoPudo = R.some((r) => r.estado === NO_SE_PUDO);
-  const obligatoriosOk = R.filter((r) => r.obligatorio).every((r) => r.estado === OK);
-  log(`\n  Resumen: ${R.filter((r) => r.estado === OK).length} OK, ${R.filter((r) => r.estado === FALLA).length} FALLA, ${R.filter((r) => r.estado === NO_SE_PUDO).length} NO SE PUDO.`);
+  // Lo informativo (4f sin --medios) se muestra pero no entra en el veredicto ni en el resumen.
+  const V = R.filter((r) => r.informativo !== true);
+  const hayFallas = V.some((r) => r.estado === FALLA);
+  const hayNoPudo = V.some((r) => r.estado === NO_SE_PUDO);
+  const obligatoriosOk = V.filter((r) => r.obligatorio).every((r) => r.estado === OK);
+  log(`\n  Resumen: ${V.filter((r) => r.estado === OK).length} OK, ${V.filter((r) => r.estado === FALLA).length} FALLA, ${V.filter((r) => r.estado === NO_SE_PUDO).length} NO SE PUDO.`);
   let codigo = hayFallas ? 1 : hayNoPudo ? 3 : 0;
 
   if (cfg.encender) {
@@ -492,6 +623,7 @@ export async function verificar(cfg, deps) {
       return codigo === 0 ? 1 : codigo;
     }
     log(`  --encender: los chequeos obligatorios están en OK; se invoca aplicar-persona-puede-escribir ${cfg.aplicar ? 'CON --aplicar' : 'EN SECO'}.\n`);
+    if (cfg.medios) log('  nota: --encender solo enciende personaPuedeEscribir; 4f (adjuntos) no es obligatorio para eso. Su resultado cuenta en el código de salida, no en esta invocación. personaPuedeEnviarMedios se enciende aparte (aplicar-persona-puede-enviar-medios.mjs).');
     const args = ['--proyecto', cfg.proyecto, '--tenant', cfg.tenant, '--valor', 'true'];
     if (cfg.aplicar) args.push('--aplicar', '--respaldo', cfg.respaldo, ...(cfg.confirmo ? ['--confirmo-produccion', cfg.confirmo] : []));
     const c = deps.encender(args);

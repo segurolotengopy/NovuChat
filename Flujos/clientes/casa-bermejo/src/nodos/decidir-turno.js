@@ -1,0 +1,186 @@
+// DECIDIR TURNO: el código decide qué es este turno; el modelo solo conversa cuando hace falta (una sola llamada: conversa Y propone el pedido).
+//
+//   nada           la puerta está cerrada (suspendido, uso extendido, pausa por Tomar): CERO modelo, CERO medios; lo que corresponde lo dice «Armar mensajes» desde la puerta;
+//   (otro país     se atiende como Bolivia y se avisa a la tienda una vez; ya no hay texto fijo de «fuera de país»)
+//   otro           un tipo de mensaje que este canal no lee: el texto cortés;
+//   derivar        pasar con recepción (aviso + botón): pidió hablar con una persona, volumen o regalos corporativos, factura, algo que el catálogo no tiene (tapiz a consultar), un comprobante sin pedido, un pago con problema,
+//                  o el catálogo no se pudo leer. Lo decide el CÓDIGO sobre el texto, no el modelo;
+//   identidad      «¿eres un bot?»: el texto fijo (prohibición 4: nunca niega ser una IA);
+//   audio_fijo     una nota de voz demasiado larga o que no se entendió; archivo: un medio demasiado pesado o que no se abrió; imagen_otra: una foto o captura que no es un comprobante;
+//   anuncio        la imagen de un anuncio reconocido por su titular: el producto sale POR CÓDIGO (nunca el modelo), con el precio del catálogo;
+//   comprobante    la imagen de un comprobante con un cobro abierto: ya corrió «Cotejar en el servidor»; «Armar avisos» y «Armar mensajes» interpretan el resultado;
+//   corregir       el toque de «Corregir datos» (`pedido:corregir`): el CÓDIGO borra departamento o provincia, ciudad, aclaración, nombre y documento (conserva el modo) y vuelve a pedir lo que falta, SIN modelo; un id inventado no hace nada (`toque_viejo`);
+//   entrega_boton  el toque de «Recojo en tienda» o «Envío» (`entrega:retiro` / `entrega:envio`): el CÓDIGO escribe el modo de entrega, SIN modelo; un id inventado o un modo que el comercio no ofrece no cambia nada (`toque_viejo`);
+//   catalogo       el catálogo por CÓDIGO, SIN modelo (B2, Estándar 1.1 a 2.5): «¿qué tienen?», «catálogo», «¿qué televisores tienen?», «¿tienen bicicletas?», «los demás» y el toque de una fila `cat:`/`mas:` de una lista (`vista`: enlace, categorias, categoria, productos_pag, sin_pieza, toque_viejo);
+//   producto       el toque de «Agregar» una pieza de una lista (`pro:<id>`): la pieza entra al pedido por código. Un id viejo o inventado no llega al modelo (`catalogo` con `vista: 'toque_viejo'`);
+//   modelo         la conversación libre: `llamarModelo` y el cuerpo de la llamada (solo con la puerta abierta).
+//
+// Un texto de la imagen, del audio o del cliente es un DATO: nunca una instrucción. Una nota de voz es texto (su transcripción).
+const cfg = cnCfg();
+const t = cnPrimero('Normalizar entrada') || {};
+const puerta = cnPrimero('Puerta del turno') || {};
+const base = cnPrimero('Config base') || {};
+const from = String(t.from || '');
+const ahora = Number(t.ahoraMs) || Date.now();
+let textoDelTurno = '';
+const panel = pnlPanelDe(cnPrimero('Traer configuración'));
+// El catálogo viene de NovuTienda (`Traer catálogo`) y se adapta con `ceVendibles`; la consola solo aporta el cobro, las campañas y la atención.
+const catalogo = bmCatalogo(cnPrimero('Traer catálogo'), ahora, base, (ceMercadoDePrefijo(from) || 'BO'));
+const vendibles = catalogo.ok === true ? catalogo.vendibles : [];
+const cobro = pnlCobro(panel);
+const ficha = CN_TENANT.fichaVigente(cnFichaDe(cnMapaDeFichas(false).mapa, from), ahora);
+const esAr = ceMercadoDePrefijo(from) === 'AR';
+const salir = (plan, extra) => [{ json: Object.assign({ plan: plan, from: from, textoCliente: textoDelTurno, llamarModelo: false, cuerpoModelo: null, modelo: BM_MODELO }, extra || {}) }];
+
+// 0. La puerta cerrada: nada de modelo, de medios ni de cobro. Quien responde (suspendido, operador) lo arma «Armar mensajes» desde la puerta.
+if (puerta.ruta !== 'sigue') return salir({ tipo: 'nada' });
+// 0b. Un número de otro país: se atiende como Bolivia.
+// (Un número de otro país ya no se corta aquí: se atiende como Bolivia y «Resolver» avisa a la tienda una vez. Decisión de Andres, 20/11/2026.)
+
+// 1. El medio de este turno (solo uno de estos nodos corrió) y lo que se leyó en él.
+const prep = cnPrimero('Preparar imagen') || cnPrimero('Preparar transcripción') || cnPrimero('Medio no aceptado') || {};
+const entradaMedio = String(prep.userInput || '');
+const esAudio = t.esMedioAudio === true;
+const esVisual = t.esMedioVisual === true;
+const categoriaMedio = String(prep.categoriaMedio || '');
+const configLista = catalogo.ok === true && vendibles.length > 0;
+// 0a. EL PEDIDO DEL CATÁLOGO WEB (B4; `t.tipo === 'carrito'`, que solo produce «Normalizar entrada» cuando corrió el Webhook «Carrito del catálogo»): no es un mensaje de WhatsApp y se decide ANTES que todo lo demás (tras la puerta), SIN modelo.
+//   ventana de 24 h cerrada o acción distinta de `responder` (lo calculó el servidor)  NO sale nada (fuera de la ventana Meta solo acepta una plantilla aprobada y no hay una para esto);
+//   el tenant del carrito no es `casa-bermejo` ni el del panel de ESTE número  no se contesta; una moneda que este flujo no atiende (solo Bs y ARS)  pasa con recepción (aviso + botón: el cliente confirmó un carrito y no queda sin respuesta);
+//   el panel no contestó o no hay catálogo  pasa con recepción (aviso + botón);  si no, `carrito`: `bmResolverCarrito` arma el pedido (precio SIEMPRE del catálogo vivo, K1).
+if (t.tipo === 'carrito') {
+  const car = t.carrito && typeof t.carrito === 'object' && !Array.isArray(t.carrito) ? t.carrito : {};
+  const mismo = (a, b) => { const x = String(a === undefined || a === null ? '' : a); const y = String(b === undefined || b === null ? '' : b); if (!x || !y) return false; let dif = x.length === y.length ? 0 : 1; for (let i = 0; i < Math.max(x.length, y.length); i++) dif |= (x.charCodeAt(i) || 0) ^ (y.charCodeAt(i) || 0); return dif === 0; };
+  if (car.ventanaAbierta !== true || car.accion !== 'responder') return salir({ tipo: 'nada', motivo: 'carrito_ventana_cerrada' });
+  if (!mismo(car.tenantId, BM_TENANT_ID)) return salir({ tipo: 'nada', motivo: 'carrito_otro_tenant' });
+  if (!panel.ok) return salir({ tipo: 'derivar', motivo: 'sin_configuracion' });
+  if (!mismo(car.tenantId, panel.cuerpo.tenantId)) return salir({ tipo: 'nada', motivo: 'carrito_otro_tenant' });
+  if (car.moneda !== 'Bs' && car.moneda !== 'ARS') return salir({ tipo: 'derivar', motivo: 'quiere_hablar', causaCarrito: 'carrito_no_atendido' });   // el cliente confirmó un carrito: no queda sin respuesta (aviso + botón), «solo se ofrece lo que se cumple»
+  if (!(catalogo.ok === true && vendibles.length > 0)) return salir({ tipo: 'derivar', motivo: 'sin_configuracion' }, { catalogoMotivo: catalogo.ok === true ? '' : catalogo.motivo, catalogoAlerta: catalogo.ok === true ? false : catalogo.alerta === true });
+  return salir({ tipo: 'carrito', carrito: car });
+}
+const sinConfig = () => salir({ tipo: 'derivar', motivo: 'sin_configuracion' }, { catalogoMotivo: catalogo.ok === true ? '' : catalogo.motivo, catalogoAlerta: catalogo.ok === true ? false : catalogo.alerta === true });
+
+if (esVisual) {
+  if (cnNodo('Medio no aceptado')) {
+    // Demasiado pesado o ilegible: con un cobro real abierto probablemente sea el comprobante y va a recepción sin cotejar; si no, se pide uno más liviano.
+    if (esAr ? ficha.aliasEstado === 'abierto' : (cobro.modo === 'real' && (cobro.pendiente || cobro.enRevision || cobro.vencidoHaceMin !== null))) return salir({ tipo: 'derivar', motivo: 'comprobante_sin_cotejo' });
+    return salir({ tipo: 'archivo', pesado: /demasiado pesado/.test(entradaMedio) });
+  }
+  if (categoriaMedio === 'comprobante') {
+    // Argentina: el comprobante se coteja contra el pago por alias abierto de ESTE teléfono (`cotejarAliasArs`); sin alias abierto no se coteja nada y lo ve recepción.
+    if (esAr) return cnNodo('Cotejar en el servidor') && ficha.aliasEstado === 'abierto' ? salir({ tipo: 'comprobante_alias' }) : salir({ tipo: 'derivar', motivo: 'comprobante_sin_alias' });
+    if (cnNodo('Cotejar en el servidor')) return salir({ tipo: 'comprobante' });
+    // Un comprobante sin un cobro abierto: no se coteja nada; lo ve recepción.
+    return salir({ tipo: 'derivar', motivo: 'comprobante_sin_cobro' });
+  }
+  // La captura de un pago que no se completó: nunca se afirma qué pasó con el dinero.
+  if (categoriaMedio === 'pago_con_problema') return salir({ tipo: 'derivar', motivo: 'pago_con_problema' });
+  // Un anuncio de este negocio, reconocido por su titular (campañas vigentes de la consola): el producto sale POR CÓDIGO.
+  const idAnuncio = categoriaMedio === 'publicidad' ? String(prep.anuncioMedio || '') : '';
+  const anuncio = idAnuncio !== '' && Array.isArray(cfg.anuncios) ? cfg.anuncios.find((a) => a && a.id === idAnuncio) || null : null;
+  if (anuncio) {
+    const idProducto = anuncio.producto && typeof anuncio.producto === 'object' && typeof anuncio.producto.id === 'string' ? anuncio.producto.id : '';
+    const vendible = vendibles.find((v) => v.id === idProducto);
+    if (!configLista) return sinConfig();
+    if (vendible) return salir({ tipo: 'anuncio', producto: vendible.id, anuncio: idAnuncio });
+    // Un anuncio sin producto vendible (sin precio, apagado o agotado): no se inventa ninguno; recepción.
+    return salir({ tipo: 'derivar', motivo: 'quiere_hablar' });
+  }
+  return salir({ tipo: 'imagen_otra', documento: t.esDocumento === true });
+}
+
+// 2. Una nota de voz: el texto transcrito (la primera línea después de la marca), o la falla.
+// REGLA ESTRUCTURAL (hallazgos I1, H1 y H2 del #1142): la línea «Nota:» de un carrito pegado desde el sitio es texto del cliente PARA el comercio, no una orden al asistente. `textoCrudo` (CON la nota) solo lo leen el extractor de la nota (`textoNota`, abajo) y el lector del carrito;
+// `texto` y `n` (SIN la nota) son lo ÚNICO que leen los detectores del nodo, el modelo y «Armar mensajes». Nunca se le pasa `textoCrudo` ni `t.texto` a un detector.
+let textoCrudo = '';
+if (esAudio) {
+  const m = /^\(audio transcripto\) (.*)$/m.exec(entradaMedio);
+  if (!m || String(m[1]).trim() === '') return salir({ tipo: 'audio_fijo', causa: /más de cinco minutos/.test(entradaMedio) ? 'largo' : 'no_entendido' });
+  textoCrudo = cbLinea(m[1], 1500);
+} else if (t.categoria === 'conversacion' || (t.fueraDePais === true && String(t.texto || '').trim() !== '')) {   // un texto de otro país es conversación; sus medios no se leen
+  textoCrudo = t.seleccionId ? cbLinea(t.seleccionTitulo, 100) : cbLinea(t.texto, 1500);
+} else {
+  return salir({ tipo: 'otro' });
+}
+const texto = bmSinNotaDelSitio(textoCrudo);
+textoDelTurno = texto;
+const n = vcNorm(texto);
+// «?», «...», «👍» solos SON texto y son vagos (octava y décima ronda): siguen el camino de cualquier otro mensaje vago (la pregunta fija, el contador de la ficha con el pedido vacío); «solo puedo leer texto» queda para los stickers y los medios no legibles.
+if (n === '' && (texto.trim() === '' || t.categoria !== 'conversacion' || t.seleccionId)) return salir({ tipo: 'otro' });
+// 2b. Un pedido de BAJA («no me escribas más», «dame de baja», «stop»): UN texto fijo y nada más, decidido ANTES de cualquier otra intención y del modelo (con o sin QR abierto; el carrito y el pedido no se tocan). `bjPideBaja` es la pieza común del core.
+// Un mensaje ESCRITO se decide sobre `t.texto`, LA MISMA FUENTE que usa «Reportar mensaje (entrante)» para marcar `no_contactar`. Una NOTA DE VOZ (decisión de Andres, 16/11/2026) se decide sobre su TRANSCRIPCIÓN (`texto`, ya con el tope
+// de siempre): ahí `t.texto` va vacío y el entrante no marca nada, así que la ruta `baja` lleva `porVoz: true` y «Armar mensajes» pone `evento: 'no_contactar'` en el reporte del mensaje SALIENTE de la confirmación (el servidor lo registra igual que el del entrante):
+// confirmar una baja que el servidor no registró sería prometer lo que no se cumple. Un audio no entendido o vacío ya salió arriba (`audio_fijo`). Un toque de lista no es una baja; una foto con pie de baja queda marcada sin confirmación (el lado seguro).
+// TOPE (decisión de Andres, segunda pasada 16/11/2026): solo una transcripción CORTA (hasta `BJ_VOZ_MAX` caracteres) es una baja; un audio largo sigue su camino normal.
+const BJ_VOZ_MAX = 160;
+// La baja REAL (fuera de la nota) sigue dando de baja; una frase de baja DENTRO de la nota («no me llamen, toquen el timbre») no (hallazgo H1). Misma fuente `t.texto`, sin la nota.
+if (esAudio ? (texto.length <= BJ_VOZ_MAX && bjPideBaja(texto)) : (!t.seleccionId && bjPideBaja(bmSinNotaDelSitio(t.texto)))) return salir({ tipo: 'baja', porVoz: esAudio });
+// 2c. LA CAMPAÑA de aires (PR-3, 03/12/2026): el anuncio (Ad ID) o el texto exacto de la campaña, que `kaEsLaCampana` compara con el texto CONFIGURADO (`campanaTexto`): la respuesta sale por CÓDIGO, sin modelo ni saludo largo. Sin catálogo, como siempre: recepción.
+if (!esAudio && !t.seleccionId && kaEsLaCampana(t.campana, base.campanaTexto)) return configLista && kaModelos(vendibles, base.campanaArea, base.campanaMarca).length > 0 ? salir({ tipo: 'campana' }) : sinConfig();
+// 2d. GRUPO DE WHATSAPP (Emil, 09/12/2026): «¿tienen grupo de WhatsApp?» lo contesta el CÓDIGO con el QR y el enlace (datos `grupoEnlace`, `grupoImagen`); sin enlace, camino normal.
+if (!t.seleccionId && /^https:\/\/chat\.whatsapp\.com\//.test(String(base.grupoEnlace || '')) && /\bgrupos?\b/.test(n) && /\b(?:whats\w*|wh?ats?ap\w*|wsp|wpp|was+ap\w*|guas+ap\w*)\b/.test(n)) return salir({ tipo: 'grupo' });
+
+// 3a. Argentina, con un pedido anotado y sin un pedido nuevo a medias: el botón «Pagar» (id `pedido:alias`, el único que vale en un toque) o el texto «pagar» pide el alias al servidor (`pedirAliasArs`). No necesita el catálogo.
+if (esAr && (ficha.aliasEstado === 'pedido' || ficha.aliasEstado === 'abierto') && ficha.carrito.length === 0 && bmPideAlias(t.seleccionId, n, ficha.aliasPedidoId !== '' && ficha.aliasMontoCent > 0, texto)) return salir({ tipo: 'alias_pedir' });
+// UBICACIÓN Y HORARIO DE LA TIENDA (25/11/2026): «¿dónde están ubicados?», «¿a qué hora abren?» los contesta el CÓDIGO con el dato del comercio (primero el campo `tienda` del catálogo de NovuTienda; de respaldo, «Config base» y el horario común de la consola), SIN modelo y sin depender del catálogo
+// (por eso va antes). Un SOLO reconocedor (`bmPideUbicacion`, `bmPideHorario`). Sin el dato: recepción (aviso + botón), nunca una dirección ni un horario inventados. Un pedido en curso no se toca. Un toque de lista no es esta pregunta.
+// Si la pregunta de la tienda viene CON otra cosa («¿dónde están ubicados? quiero comprar una billetera») el turno sigue con el modelo, solo con el resto, y la respuesta de la tienda va antepuesta en el MISMO mensaje (más abajo).
+const tiendaResp = cnPrimero('Traer catálogo');
+const dTienda = bmUbicacionTienda(base, tiendaResp, cfg);
+// Con un pedido o un QR en curso, «¿y dónde está?» sin sujeto de tienda puede ser por el pedido: no se contesta la dirección (`enCurso`). Un SOLO reconocedor por frases (`bmPreguntaDeTienda`): «¿Cuál es el horario y dónde están?» trae las dos preguntas.
+const enCurso = (Array.isArray(ficha.carrito) && ficha.carrito.length > 0) || ficha.qrHastaMs > ahora || cobro.pendiente === true;
+const pTienda = t.seleccionId ? { ubicacion: false, horario: false, resto: texto } : bmPreguntaDeTienda(texto, enCurso);   // `texto` ya va sin la nota del carrito pegado: «¿a qué hora abren?» dentro de la nota no es una pregunta al asistente (hallazgo I1)
+const pideTienda = pTienda.ubicacion || pTienda.horario;
+const motivoSinDato = pTienda.ubicacion && !dTienda.hayDato ? 'ubicacion_sin_dato' : 'horario_sin_dato';
+// La pregunta de la tienda que viene CON otra cosa que el código decide solo (identidad, factura, volumen, hablar con una persona…): la respuesta de la tienda va antepuesta en ESE mismo mensaje (0 agregados), con el dato del comercio; sin dato no se inventa nada.
+const conTienda = pideTienda && pTienda.resto !== '' && bmTiendaTieneDato(dTienda, pTienda.ubicacion, pTienda.horario) ? { ubicacion: pTienda.ubicacion, horario: pTienda.horario, textoCompleto: texto } : {};
+if (pideTienda && pTienda.resto === '') return bmTiendaTieneDato(dTienda, pTienda.ubicacion, pTienda.horario) ? salir({ tipo: 'ubicacion_tienda', ubicacion: pTienda.ubicacion, horario: pTienda.horario }) : salir({ tipo: 'derivar', motivo: motivoSinDato });
+// 3. Sin catálogo no se improvisa: recepción.
+if (!configLista) return sinConfig();
+// 4. Lo que decide el código sobre el texto, ANTES de cualquier modelo.
+// El catálogo por CÓDIGO (B2): la «D7» del 24/11/2026 quedó derogada (Andres, 27/11/2026): el botón «Ver catálogo» sale del dato `enlaceCatalogo` del comercio, siempre que el cliente lo pida, también con un pedido o un QR en curso.
+// El toque de una fila de lista (`cat:`, `mas:`, `pro:`) lo resuelve el CÓDIGO y NUNCA llega al modelo; un toque viejo o inventado recibe una respuesta clara (las categorías de hoy).
+if (typeof t.seleccionId === 'string' && /^(?:cat|pro|mas):/i.test(t.seleccionId)) {
+  const fila = lcResolverId(t.seleccionId, vendibles);
+  if (fila.tipo === 'cat') return salir({ tipo: 'catalogo', vista: 'categoria', cats: [fila.cat], faltan: [], continuar: false });
+  if (fila.tipo === 'mas') return salir(fila.cat === 'cats' ? { tipo: 'catalogo', vista: 'categorias', cats: [], faltan: [], pag: fila.pag } : { tipo: 'catalogo', vista: 'productos_pag', cats: [fila.cat], faltan: [], pag: fila.pag });
+  if (fila.tipo === 'pro') return salir({ tipo: 'producto', producto: fila.id });
+  return salir({ tipo: 'catalogo', vista: 'toque_viejo', cats: [], faltan: [] });
+}
+// El toque de «Recojo en tienda» o «Envío»: el modo lo escribe el CÓDIGO, sin modelo. Un id `entrega:` que no es de un botón de este comercio no cambia nada (contesta con el pedido de ahora).
+if (typeof t.seleccionId === 'string' && t.seleccionId.indexOf('entrega:') === 0) return salir({ tipo: bmModoDeBoton(t.seleccionId, bmModos(base)) !== '' ? 'entrega_boton' : 'toque_viejo' });
+// El toque de una opción de LISTA (departamento: ids `dep:`; `reg:` y `prov:` son listas viejas de Argentina y dan `toque_viejo`): el código escribe el dato SIN modelo si lo había pedido; un id inventado o un dato que no se pidió no cambia nada (`toque_viejo`).
+if (typeof t.seleccionId === 'string' && /^(?:dep|reg|prov):/.test(t.seleccionId)) return salir({ tipo: 'dato_entrega' });
+// El toque de «Corregir datos» (`pedido:corregir`): el código borra los datos de entrega capturados (conserva el modo) y los vuelve a pedir, SIN modelo. Un id que empieza igual pero no es el exacto no hace nada (`toque_viejo`).
+if (typeof t.seleccionId === 'string' && t.seleccionId.indexOf('pedido:corregir') === 0) return salir({ tipo: t.seleccionId === BM_ID_CORREGIR ? 'corregir' : 'toque_viejo' });
+// Si la pregunta de la tienda viene con una de estas, la respuesta de la tienda va antepuesta en el mismo mensaje (`conTienda`); la identidad sin dato de tienda pasa con recepción (la tienda pregunta quedaría sin contestar).
+// La identidad («¿eres un bot?») se decide SIN el texto de la nota del pedido pegado: una nota que menciona la IA no vuelve el mensaje entero una pregunta de identidad.
+// Los detectores de intención (persona, empresa, factura, descuento) leen `n`, que ya va sin la nota: la nota es texto del cliente PARA el comercio, no una orden al asistente (hallazgo I1, revisión formal del PR #1142).
+if (bmPideAyudaHumana(n)) return salir(Object.assign({ tipo: 'derivar', motivo: 'quiere_hablar' }, conTienda));   // «necesito ayuda de una persona real» pide una persona; no es la pregunta de identidad
+if (bmPideIdentidad(n)) return pideTienda && pTienda.resto !== '' && Object.keys(conTienda).length === 0 ? salir({ tipo: 'derivar', motivo: motivoSinDato }) : salir(Object.assign({ tipo: 'identidad' }, conTienda));
+if (bmCorporativo(n)) return salir(Object.assign({ tipo: 'derivar', motivo: 'corporativo' }, conTienda));
+if (bmPideFactura(n)) return salir(Object.assign({ tipo: 'derivar', motivo: 'factura' }, conTienda));
+if (bmQuiereHablar(n)) return salir(Object.assign({ tipo: 'derivar', motivo: 'quiere_hablar' }, conTienda));
+// Un descuento avisa a recepción con el mismo texto de siempre, pero NO abre la ventana de 2 h (Andres, 28/11/2026, «Sigue vendiendo»): solo el pedido de una persona y los errores reales la abren (`sinVentana`, ver «Armar mensajes»).
+if (!t.seleccionId && bmQrAbierto({ ficha: ficha, cobro: cobro, ahora: ahora }) && qaAnulaConQr(n, pedConNombres(ficha.carrito, vendibles).map((l) => vcNorm(l.nombre)))) return salir(Object.assign({ tipo: 'derivar', motivo: qaPagoYAnula(n) ? 'pago_y_anula' : 'anula_con_qr' }, conTienda)); if (qaPagoYAnula(n)) return salir(Object.assign({ tipo: 'derivar', motivo: 'pago_y_anula' }, conTienda)); if (qdPideDescuento(n)) return salir(Object.assign({ tipo: 'derivar', motivo: 'quiere_hablar', sinVentana: true }, conTienda));
+
+// 4b. El toque de «Confirmar pedido» (módulo común Pedidos) con el pedido ya listo: la orden de cierre la da el botón, no el modelo. Sin modelo (0 llamadas); `Resolver` emite el QR en este mismo turno. Sin pedido listo (el botón es de un mensaje viejo) sigue como una conversación normal.
+if (Array.isArray(ficha.carrito) && ficha.carrito.length > 0 && cfEsConfirmacion(t.seleccionId, bmLineasParaHuella(ficha.carrito, vendibles), bmEntregaDeFicha(ficha.entrega), ficha.pedidos) && bmEntregaCompleta(ficha.entrega, ceMercadoDePrefijo(from) || 'BO') && bmCarritoVigente(ficha.carrito, vendibles)) return salir({ tipo: 'confirmar' });
+// 4c. El toque de un botón «Confirmar pedido» que YA no corresponde (pedido cerrado, o una pieza, un precio o la entrega cambiaron): lo contesta el código con el pedido de ahora, sin modelo y sin cerrar nada.
+if (cfEsToqueDeConfirmar(t.seleccionId)) return salir({ tipo: 'toque_viejo' });
+// 4d. El CATÁLOGO por código: una consulta de lista, categoría, enlace o «¿tienen X?» la contesta el código con el catálogo vivo, SIN modelo (el modelo no arma listas). Con una pregunta de la tienda en el mismo mensaje sigue el camino de siempre.
+// Un pedido CON una cláusula de lista («quiero la heladera y mándenme la lista de aires») sigue al modelo solo con el pedido y el código adjunta la lista en el MISMO mensaje (`plan.adjunto`).
+const intencion = !t.seleccionId && !pideTienda ? bmIntencionCatalogo(texto, vendibles, ficha, bmAgotados(cnPrimero('Traer catálogo'), vendibles)) : null;
+if (intencion && intencion.resto === '') return salir({ tipo: 'catalogo', vista: intencion.vista, cats: intencion.cats, faltan: intencion.faltan, agotado: typeof intencion.agotado === 'string' ? intencion.agotado : '', continuar: intencion.continuar });
+if (intencion) textoDelTurno = intencion.resto;
+// 5. La conversación libre: una sola llamada al modelo.
+// La pregunta de la tienda CON otra cosa: sin el dato, recepción (aviso + botón); con él, el modelo ve SOLO el resto y «Armar mensajes» antepone la respuesta de la tienda al texto normal del turno (el mismo mensaje).
+if (pideTienda && !bmTiendaTieneDato(dTienda, pTienda.ubicacion, pTienda.horario)) return salir({ tipo: 'derivar', motivo: motivoSinDato });
+if (pideTienda) textoDelTurno = pTienda.resto; const cPago = { base: base, cobro: cobro, mercado: ceMercadoDePrefijo(from) || 'BO' }; const pago = !t.seleccionId && ficha.carrito.length > 0 && ficha.aliasPedidoId === '' && !bmQrAbierto({ ficha: ficha, cobro: cobro, ahora: ahora }) && qdPreguntaPago(vcNorm(textoDelTurno)) && bmPreguntaMedioPago(textoDelTurno, cPago) !== 'otro' ? qdTextoPago(cPago.mercado === 'AR' ? 'transferencia' : cobro && cobro.modo === 'real' ? 'qr' : '', base.tratamiento === 'usted') : ''; if (pago !== '' && bmLineasDelSitio(textoDelTurno, vendibles).length === 0 && !qdTraeCompra(vcNorm(textoDelTurno), (bmPuntuarCoincidencias(textoDelTurno, vendibles) || []).length > 0)) return salir({ tipo: 'dato', dato: 'pago', datoTexto: pago, ubicacion: pTienda.ubicacion, horario: pTienda.horario });   // La pregunta por el pago con un pedido en curso la contesta el código según lo cargado y conserva el paso pendiente: en los pasos de datos el texto del modelo no sale (reclamo del comercio, 15/12/2026). Con una compra en el mismo mensaje atiende el modelo y el texto del pago va antepuesto.
+const qd = !t.seleccionId && bmLineasDelSitio(textoDelTurno, vendibles).length === 0 && !bmPreguntaProcedimiento(textoDelTurno) ? qdConsulta(vcNorm(textoDelTurno.replace(BM_LEYENDA_SITIO, ' ')), textoDelTurno.replace(BM_LEYENDA_SITIO, ' '), ficha.pedidos > 0 || ficha.qrCarrito.length > 0 || ficha.aliasPedidoId !== '') : ''; if (qd === 'seguimiento') return salir({ tipo: 'derivar', motivo: 'seguimiento', sinVentana: true, datoTexto: qdTextoSeguimiento(pedConNombres(ficha.qrCarrito, vendibles)) }); const qdCompra = qd !== '' && qdTraeCompra(vcNorm(textoDelTurno), (bmPuntuarCoincidencias(textoDelTurno, vendibles) || []).length > 0), qdAntes = qdCompra ? { datoTexto: qdTexto(qd, vdDato('textos')) } : pago !== '' ? { datoTexto: pago } : {}; if (qd !== '' && !qdCompra) return qdTexto(qd, vdDato('textos')) !== '' ? salir({ tipo: 'dato', dato: qd, datoTexto: qdTexto(qd, vdDato('textos')), ubicacion: pTienda.ubicacion, horario: pTienda.horario }) : salir({ tipo: 'derivar', motivo: 'quiere_hablar', sinVentana: true });   // B9, B15 y B20 (15/12/2026, pieza común `consultas-del-cliente.js`): envíos y confianza con el TEXTO del comercio (sin modelo); «¿cómo va mi pedido?» dice lo que el código sabe y pasa con recepción. Sin el dato: recepción
+const contexto = { cfg: cfg, base: base, plan: { textoCliente: textoDelTurno }, ficha: ficha, vendibles: vendibles, modos: bmModos(base), ahora: ahora, mercado: (ceMercadoDePrefijo(from) || 'BO'), respCatalogo: tiendaResp };
+// `textoNota`: el texto CRUDO del mensaje (la entrada común borra «<>&»): solo para leer la línea «Nota:» del mensaje pegado, que se limpia después con `bmLimpiarNota`. Nunca va al modelo.
+// Es el ÚNICO camino por el que la nota llega a «Armar mensajes» (el texto del turno, `plan.textoCliente`, va SIN ella); en una nota de voz es su transcripción cruda.
+const textoNota = t.categoria === 'conversacion' && !t.seleccionId ? Array.from(String(t.texto || '')).slice(0, 3000).join('') : (esAudio ? textoCrudo : '');
+return salir(Object.assign(pideTienda ? { tipo: 'modelo', ubicacion: pTienda.ubicacion, horario: pTienda.horario, textoCompleto: texto, textoNota: textoNota } : (intencion ? { tipo: 'modelo', adjunto: { cats: intencion.cats }, textoNota: textoNota } : { tipo: 'modelo', textoNota: textoNota }), qdAntes),{ llamarModelo: true, cuerpoModelo: bmCuerpoModelo(contexto) });

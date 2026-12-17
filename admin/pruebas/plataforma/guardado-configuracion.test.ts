@@ -222,6 +222,26 @@ describe('el guardado completo de Configuración, como lo hace la consola', () =
     expect(NEGATIVAS.length).toBe(defectos.length * 2);
   });
 
+  it('un comercio recién creado, sin número de recepción, puede guardar; con la cadena vacía se rechaza (CEAMI, 15/12/2026)', async () => {
+    const e = await iniciar(AHORA);
+    const fs = e.authenticatedContext(UID, {
+      nc: { t: { q: 'admin' }, v: 1 }, firebase: { sign_in_provider: 'password', identities: {} }, email_verified: true,
+    }).firestore();
+    // Lo que deja el alta: cinco claves, sin número, trato ni emojis.
+    const alta = { nombreNegocio: 'Recién creado', zonaHoraria: 'America/La_Paz', moneda: 'BOB', actualizadoPor: 'u-x', actualizadoEn: TS };
+    await e.clearFirestore();
+    await e.withSecurityRulesDisabled(async (cx) => {
+      await setDoc(doc(cx.firestore(), 'tenants/q'), FICHAS.venta);
+      await setDoc(doc(cx.firestore(), 'tenants/q/config/negocio'), alta);
+    });
+    const ref = doc(fs, 'tenants/q/config/negocio');
+    const payload = payloadDeLaConsola(alta, UID);
+    expect(payload).not.toHaveProperty('numeroRecepcion');
+    // NEGATIVA: lo que mandaba la pantalla antes. El mismo guardado sin ese defecto pasa, abajo.
+    await expect(updateDoc(ref, { ...payload, numeroRecepcion: '' })).rejects.toThrow();
+    await expect(updateDoc(ref, payload)).resolves.toBeUndefined();
+  });
+
   it('control: los guardados usan siete días de verdad y el payload es el de la consola', () => {
     expect(Object.keys(horarioDe(7))).toHaveLength(7);
     const almacenado = documentoAlmacenado('tope', { dias: 7 });

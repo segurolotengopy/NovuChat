@@ -34,6 +34,7 @@
  * DECISIÓN C: Q'Taco se queda en `meta_incluido` hasta el traslado de su número (~07/11): no se
  * nombra ahora. Nunca imprime un número completo: solo sus últimos cuatro dígitos.
  */
+import { COMERCIOS_NO_TOCADOS } from './comercios-no-tocados.mjs';
 import { registerHooks } from 'node:module';
 
 const args = process.argv.slice(2);
@@ -91,14 +92,14 @@ for (const r of rutasSnap.docs) {
   if (!rutasPorTenant.has(t)) rutasPorTenant.set(t, []);
   rutasPorTenant.get(t).push(r);
 }
-const fichas = new Map(tenantsSnap.docs.map((d) => [d.id, d]));
+const fichas = new Map(tenantsSnap.docs.filter((d) => !COMERCIOS_NO_TOCADOS.some((e) => d.id.startsWith(e))).map((d) => [d.id, d]));
 
 console.log(`\n  Tarifa por comercio · proyecto ${PROYECTO} · ${APLICAR ? 'APLICAR' : 'seco'} · operador ${OPERADOR}`);
 console.log(`  Tenants en Firestore: ${tenantsSnap.size} · se ${NOMBRADOS.length ? `proponen ${NOMBRADOS.length} nombrados a ${TARIFA}` : 'listan, sin proponer nada'}\n`);
 
 // --- el inventario: cada tenant, con todo lo que decide la tarifa o depende de ella ---------------
 const cuentas = new Map();
-for (const ficha of [...tenantsSnap.docs].sort((a, b) => a.id.localeCompare(b.id))) {
+for (const ficha of [...tenantsSnap.docs].filter((d) => fichas.has(d.id)).sort((a, b) => a.id.localeCompare(b.id))) {
   const c = await db.doc(`tenants/${ficha.id}/cuenta/estado`).get();
   cuentas.set(ficha.id, c);
   const d = c.data() ?? {};

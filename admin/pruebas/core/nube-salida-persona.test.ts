@@ -19,7 +19,7 @@
  *  - NINGÚN valor (ruta, clave, mapa) ni id de proyecto aparece en la salida, y la
  *    entrega es un archivo de modo 600 que el script no imprime.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, closeSync, fstatSync, openSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -245,6 +245,23 @@ describe('nube-salida-persona.sh: uso y salvaguardas (ni una llamada a gcloud)',
     expect(correr(['--quitar-alias', 'a1', ...APLICAR]).codigo).toBe(0);
   });
 
+  it('el cerrojo del mapa: con otra corrida tomándolo, --agregar-alias y --quitar-alias --aplicar salen 4 sin escribir; el seco no lo necesita', async () => {
+    secreto({});
+    const cerrojo = join(runtime, 'nube-salida-persona.cerrojo');
+    const duenio = spawn('flock', [cerrojo, 'sleep', '30'], { stdio: 'ignore' });
+    try {
+      await new Promise((r) => setTimeout(r, 400));
+      const a = correr(['--agregar-alias', 'nuevo', ...APLICAR]);
+      expect(a.codigo).toBe(4);
+      expect(a.salida).toContain('tiene el mapa de alias tomado');
+      expect(correr(['--quitar-alias', 'a1', ...APLICAR]).codigo).toBe(4);
+      expect(llamadas()).toEqual([]);
+      expect(correr(['--agregar-alias', 'nuevo']).codigo).toBe(1);
+    } finally {
+      duenio.kill();
+    }
+  });
+
   it('GCP_PROJECT_ID_PROD distinto del de las credenciales: sale 2', () => {
     expect(correr([], { GCP_PROJECT_ID_PROD: 'otro-proyecto-xyz' }).codigo).toBe(2);
     expect(llamadas()).toEqual([]);
@@ -410,6 +427,34 @@ describe('nube-salida-persona.sh: --agregar-alias y --quitar-alias', () => {
     expect(escrituras()).toEqual([]);
     expect(existe(join(runtime, 'novuchat-salida-persona-nuevo.json'))).toBe(false);
     expect(mapa()).toEqual(previo);
+  });
+
+  it('--env: la dirección de n8n sale del archivo (solo esa variable), sin imprimirse ni exportar la clave', () => {
+    secreto(previo);
+    writeFileSync(join(dir, 'repo', '.env.cliente-x'), `N8N_API_KEY=clave-de-api-que-no-debe-salir\nN8N_BASE_URL="${BASE_N8N}"\n`);
+    const r = correr(['--agregar-alias', 'nuevo', '--env', '.env.cliente-x'], { N8N_BASE_URL: '' });
+    expect(r.codigo).toBe(1);
+    expect(r.salida).not.toContain(BASE_N8N);
+    expect(r.salida).not.toContain('clave-de-api-que-no-debe-salir');
+    expect(escrituras()).toEqual([]);
+  });
+
+  it.each([
+    ['con una ruta', '../.env'],
+    ['absoluto', '/etc/passwd'],
+    ['con otro nombre', 'config.txt'],
+    ['inexistente', '.env.no-existe'],
+  ])('--env %s: sale 2 sin tocar gcloud', (_n, archivo) => {
+    const r = correr(['--agregar-alias', 'nuevo', '--env', archivo], { N8N_BASE_URL: '' });
+    expect(r.codigo).toBe(2);
+    expect(llamadas()).toEqual([]);
+  });
+
+  it('--env sin N8N_BASE_URL en el archivo: sale 2', () => {
+    writeFileSync(join(dir, 'repo', '.env.vacio'), 'OTRA=1\n');
+    const r = correr(['--agregar-alias', 'nuevo', '--env', '.env.vacio'], { N8N_BASE_URL: '' });
+    expect(r.codigo).toBe(2);
+    expect(llamadas()).toEqual([]);
   });
 
   it('agregar: fusiona con lo existente, guarda una versión nueva y entrega un archivo 600 que no se imprime', () => {

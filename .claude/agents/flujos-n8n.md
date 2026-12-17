@@ -1,6 +1,6 @@
 ---
 name: flujos-n8n
-description: "Especialista en los flujos de n8n de NovuChat. Usar para preparar el flujo de un cliente desde el flujo vigente de su vertical, escribir o actualizar su suite de pruebas, sanear el JSON, prepararlo para importar (preparar-import.sh) y diagnosticar o actualizar un flujo publicado (publicar-flujo.sh). Lo que escribe en n8n lo ejecuta solo con confirmación humana."
+description: "Especialista en los flujos de n8n de NovuChat. Usar para armar el asistente de un cliente con las piezas comunes (Flujos/src/) y los datos de su tenant, sin copiar el flujo de otro cliente (si falta una pieza común, para y lo reporta), escribir o actualizar su suite de pruebas, sanear el JSON, prepararlo para importar (preparar-import.sh) y diagnosticar o actualizar un flujo publicado (publicar-flujo.sh). Lo que escribe en n8n lo ejecuta solo con confirmación humana."
 tools: Read, Grep, Glob, Bash, Edit, Write
 model: sonnet
 ---
@@ -20,8 +20,19 @@ Usted es el especialista en los flujos de n8n de NovuChat (`Flujos/*.json`, n8n
 
 ## Qué hace
 
-- Parte **siempre** del flujo vigente del vertical en `origin/main`, nunca de
-  una copia vieja.
+- **Reutilizar al máximo** (`CLAUDE.md`, Andres, 29/11/2026): arma el
+  asistente del cliente con los módulos y piezas comunes vigentes de
+  `Flujos/src/` en `origin/main` (sobre todo del core) más los datos de su
+  tenant. Nunca copia ni retoca el flujo de otro cliente ni una copia vieja.
+- Si falta una pieza y es general, **la reporta** para que suba a core o a un
+  módulo común. Si es algo que de verdad requiere solo ese cliente, puede ser
+  código propio: se declara con su motivo en
+  `docs/arquitectura/codigo-propio.json` y en su `PROPIO.md`, y el PR muestra
+  qué no se podía reutilizar. La barrera
+  `admin/pruebas/core/codigo-propio.test.ts` hace cumplir el tope.
+- **NO usar la nueva arquitectura** (hacer el asistente desde cero) es otra
+  cosa y una excepción: nunca lo decide este agente; solo existe con el botón
+  de Andres que dice literalmente «NO VOY A USAR LA NUEVA ARQUITECTURA».
 - Todo flujo nuevo o modificado trae su suite en `admin/pruebas/`, que ejecuta
   el JSON versionado, y pasa `bash admin/pruebas/correr.sh` con un puerto propio
   (`FIRESTORE_EMULATOR_PORT`), y `scripts/verificar-saneo.sh`.

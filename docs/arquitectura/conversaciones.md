@@ -52,6 +52,23 @@ calculado por `camposDeConversacionPorMensaje`
 | `ultimoEntranteEn`, `ventanaVenceEn` | **solo un entrante** | el instante y ese instante más 24 h (`VENTANA_HORAS`); los dos nacen del mismo `ahoraMs` |
 | `noLeidos`, `sinLeer` | **solo un entrante** | `increment(1)` y `true` |
 
+### `atencion.conversacionDesde` y `conversacionNueva` en la respuesta de la ingesta
+
+Campos **aditivos** del objeto `atencion` de la respuesta 200 de `ingesta`. Los lee el miniCRM
+(`Flujos/src/modulos/crm/`) para crear su fila cuando la conversación empieza. `estadoDeAtencion` mira lo
+guardado ANTES del mensaje, así que en el que abre la conversación `ventanaVenceEn` sale `null`; estos
+dos campos describen la conversación YA aplicado el mensaje (`conversacionDelMensaje`, `core/conteo/atencion.ts`,
+sobre la decisión de `contadoresDelMensaje`, sin reglas nuevas).
+
+- `conversacionDesde`: ISO UTC con `Z` y sin fracciones; el ancla de la ventana de 24 h después de contar el
+  mensaje. `null` si no abre ni pertenece a una conversación cobrada (cortesía con ventana vencida, contacto
+  bloqueado, corte aplicado, saliente que no abre bloque).
+- `conversacionNueva`: `true` solo si el mensaje abrió la ventana o un bloque nuevo (respuesta 26, 51…, con el
+  desde fijo de la ventana).
+- En la apertura, `conversacionDesde` sale de `ahoraMs` y el ancla guardada (`atencionDesde`, `serverTimestamp()`) puede diferir en menos de 1 s: el CRM debe tolerarlo: crea la fila cuando `conversacionNueva` es `true` y reconoce la fila de la conversación comparando el ancla con tolerancia de 5 minutos (nunca por igualdad de instantes); una ráfaga con espera acepta además la fila mínima hasta 2 minutos después de la apertura (ver `docs/arquitectura/modulos/crm.md`).
+- `ventanaVenceEn` no cambia, ni el cobro ni los conteos. Pruebas: `pruebas/conversacion-desde.test.ts` (puras),
+  y las aserciones de bloqueado y corte en `bloquear-contacto-ingesta.test.ts` y `prepago-ingesta.test.ts` (emulador).
+
 Reglas que hay detrás, cada una con prueba que la niega
 (`admin/pruebas/core/conversacion-derivados.test.ts`,
 `admin/pruebas/core/ingesta-conversaciones.test.ts`):
@@ -399,6 +416,17 @@ documento no lo duplica. En una línea por tema:
 - **Callables** (Core, `us-east1`): `tomarConversacion`, `devolverConversacion` y
   `enviarComoPersona`; las tres exigen en el servidor que el comercio tenga
   `consolaConversaciones === 'nueva'` y que no sea Bellido.
+- **Tomar la que tiene otra persona (08/12/2026, decisión de Andres: el operador ve
+  quién la atiende y puede tomarla)**: `tomarConversacion` acepta el campo opcional
+  `reemplazarA` (uid de quien la pantalla vio que la tiene; forma de uid de persona o
+  `invalid-argument`). La transacción compara y cambia: si el turno vigente es de otra
+  persona y `tomadoPor === reemplazarA`, escribe el turno nuevo a nombre de quien llama y
+  audita `conversacion_tomada` con `{previo: 'tomado', tomadoPorAnterior}`. Si no coincide
+  (otra persona la tomó entre tanto) o no viene el campo, sigue el `ocupada` de siempre,
+  sin escribir ni auditar. Valen igual: administrador u operador del comercio (el soporte
+  y el propietario siguen fuera), comercio activo y habilitado, salida publicada, ventana
+  de 24 h, contacto no bloqueado y topes. `devolverConversacion` no cambia. Quien la tenía
+  recibe `ocupada` al enviar. Cero mensajes de WhatsApp.
 - **Salida publicada (25/10/2026)**: además, **tomar** y **escribir como persona**
   exigen `tenants/{id}.personaPuedeEscribir === true` (booleano exacto; ausente,
   `false` o `'true'` = denegado, con el mensaje fijo «Esta función todavía no está
@@ -414,6 +442,19 @@ documento no lo duplica. En una línea por tema:
   `scripts/plataforma/aplicar-persona-puede-escribir.mjs` (seco por omisión,
   respaldo, solo si `consolaConversaciones === 'nueva'`, nunca Bellido); ningún
   navegador la escribe (`firestore.rules` no admite escribir `tenants/{id}`).
+- **`personaPuedeEnviarMedios`** (`=== true` exacto): la segunda bandera, para enviar ADJUNTOS como
+  persona (`enviarAdjuntoComoPersona`, `leerAdjuntoPersona`). **Exige la primera**: el servidor pide las dos
+  (`turno.ts`) y el script solo la enciende si `personaPuedeEscribir === true`, la consola es `nueva` y el
+  comercio está activo; apagarla no exige nada. La escribe NovuChat con
+  `scripts/plataforma/aplicar-persona-puede-enviar-medios.mjs` (seco por omisión, respaldo, auditoría
+  `persona_puede_enviar_medios_cambiada` en el mismo lote); antes de encenderla, el flujo «Salida de persona»
+  del número debe llevar la rama de adjuntos (`verificar-salida-persona.mjs --medios`, comprobación 4f).
+  **Retención en n8n (decisión D-B3-1 de Andres, 13/11/2026):** `Flujos/salida-de-persona.json` no guarda
+  ninguna ejecución (`saveDataSuccessExecution` y `saveDataErrorExecution` «none», `saveExecutionProgress`
+  false), igual que los medios entrantes: una fallida dejaría en n8n el binario y la leyenda. Se pierde
+  diagnóstico: la comprobación 5a del verificador ya no ve las fallas (dirá que no hay ejecuciones); una
+  falla se busca en el registro del contenedor de n8n y en el estado del mensaje en Firestore; el aviso sale
+  por `settings.errorWorkflow` (flujo de alertas, resuelto por nombre al cargar).
 - **Pausa**: con `turno.responde === 'persona'`, la ingesta y `configuracionFlujo`
   devuelven `atencion: { estado: 'bloqueado' }` y aviso vacío, sin escribir
   `bloqueado` en `atencionEstado`.
@@ -484,6 +525,35 @@ El asistente deja de responderle del todo a un contacto, y se puede revertir. C�
   marcador y «Desbloquear contacto», y no ofrece Tomar ni escribir; «Bloqueados (N)» lista teléfono y
   fecha con «Desbloquear» por fila, consulta `bloqueada == true` de un campo, ordenada en el cliente,
   sin índice nuevo. Costo en mensajes por conversación: 0 (solo quita).
+
+## 14. Retomar (plan del 23/11/2026; R0 a R4 y D-R1)
+
+Pasadas las 24 h del último mensaje del cliente, Meta solo deja escribirle con una plantilla aprobada.
+«Retomar» deja que una persona del comercio (administrador u operador, nunca el soporte) reabra la
+conversación con la plantilla de UTILIDAD registrada para su número. Cada envío cuesta 0,0113 USD
+(`docs/base-comercial.md`).
+
+- **Core** (`core/conversacion/retomarConversacion.ts`, R1): valida, toma el turno a nombre de la persona
+  (`turno.retomadoEn`) y deja un mensaje `pendiente` de tipo `plantilla`; lo envía el flujo «Salida de
+  persona» del número, por el mismo camino que el texto. No envía a Meta ni crea plantillas: la plantilla
+  la crea y aprueba la sesión de WAM, y se registra por número en `rutasWhatsApp/{n}.plantillas.retomar`.
+- **Central** (`central/cuenta/enviarComoPersona.ts`): inyecta los topes de `limitesDeRetomar` del plan
+  (7 días entre retomadas por conversación, 20 por día, 100 por mes; por minuto, el de la persona) y la
+  tarifa. `index.ts` la exporta (R0).
+- **Consola** (R3): el modal exige marcar la casilla del costo antes de llamar a la callable.
+- **Plataforma** (R4): `aplicar-persona-puede-retomar.mjs` enciende la bandera por comercio y
+  `registrar-plantilla.mjs` registra la plantilla aprobada; los dos, en seco por omisión.
+- **Ingesta** (D-R1): el primer entrante después de Retomar renueva `turno.actividadPersonaEn` una sola
+  vez, así la persona tiene sus 30 minutos desde la respuesta del cliente y no desde la retomada.
+- **Banderas**: hacen falta `personaPuedeEscribir === true` y `personaPuedeRetomar === true` (booleano
+  exacto). Sin la segunda, la callable responde «no habilitado» sin escribir nada ni tocar el timbre.
+- **Puesta en producción**: la Function queda desplegada pero **apagada**, porque ningún comercio
+  tiene la bandera. El orden es: ensayo en staging, republicar «Salida de persona» por número,
+  registrar la plantilla cuando WAM la informe aprobada, invocador público (`scripts/nube-visor.sh`
+  todavía no lista esta Function: se agrega en un PR aparte; sin invocador, Cloud Run responde 403) y, por último, encender la bandera por comercio con el botón de Andres.
+- **Pruebas**: `pruebas/core/retomar-conversacion.test.ts` (incluida la de la Function que exporta
+  `index.ts`, que nace apagada), `retomar-reglas.test.ts`, `pausa-ingesta.test.ts` (D-R1),
+  `pruebas/central/retomar-costo.test.ts` y `pruebas/central/turno-pantalla.test.ts`.
 
 ## Lo que este documento no afirma
 

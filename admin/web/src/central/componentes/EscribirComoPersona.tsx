@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  TEXTO_INCIERTO, claveDelEnvio, ejecutarEnvio, estadoDelTexto, motivoVentana, textoContador, textoCuentaRegresiva, ventanaDeEnvio,
+  TEXTO_ESPERANDO_CLIENTE, TEXTO_INCIERTO, textoEsperaDeEnvio, claveDelEnvio, esperandoRespuestaDelCliente, ejecutarEnvio, estadoDelTexto, motivoVentana, textoContador, textoCuentaRegresiva, ventanaDeEnvio,
   type Borrador, type CapaTurno,
 } from '../lib/turno';
 
@@ -42,6 +42,8 @@ export interface PropsEscribir {
   /** Los controles se ven, ¿se pueden usar? (falso con el comercio no activo). */
   habilitados: boolean;
   capa: CapaTurno;
+  /** `turno.retomadoEn` (ms): se retomó con una plantilla; con la ventana cerrada y sin respuesta, se dice que se espera al cliente. */
+  retomadoEn?: number | null;
 }
 
 export function EscribirComoPersona(p: PropsEscribir) {
@@ -51,6 +53,8 @@ export function EscribirComoPersona(p: PropsEscribir) {
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [ahora, setAhora] = useState(() => Date.now());
+  // Hasta cuándo el servidor pidió esperar (ms): el botón queda quieto, el texto se conserva y se reactiva solo.
+  const [esperaHasta, setEsperaHasta] = useState<number | null>(null);
   const borrador = useRef<Borrador | null>(guardado?.borrador ?? null);
   const enCurso = useRef(false);
   const vivo = useRef(true);
@@ -58,15 +62,18 @@ export function EscribirComoPersona(p: PropsEscribir) {
 
   // La cuenta regresiva: un tic por segundo, solo mientras haya un dato del que contar.
   useEffect(() => {
-    if (p.ultimoEntranteEn === null) return;
+    if (p.ultimoEntranteEn === null && esperaHasta === null) return;
     const t = setInterval(() => setAhora(Date.now()), 1000);
     return () => clearInterval(t);
-  }, [p.ultimoEntranteEn]);
+  }, [p.ultimoEntranteEn, esperaHasta]);
+  const faltan = esperaHasta === null ? 0 : Math.max(0, Math.ceil((esperaHasta - ahora) / 1000));
+  useEffect(() => { if (esperaHasta !== null && faltan === 0) setEsperaHasta(null); }, [esperaHasta, faltan]);
 
   const ventana = ventanaDeEnvio(p.ultimoEntranteEn, ahora);
   const texto = estadoDelTexto(crudo);
-  const motivo = motivoVentana(ventana) ?? (p.habilitados ? null : 'El comercio no está activo: no se puede enviar.');
-  const puedeEnviar = !enviando && motivo === null && texto.hayTexto && !texto.excede;
+  const esperando = esperandoRespuestaDelCliente(p.retomadoEn ?? null, p.ultimoEntranteEn, ahora);
+  const motivo = (esperando ? TEXTO_ESPERANDO_CLIENTE : motivoVentana(ventana)) ?? (p.habilitados ? null : 'El comercio no está activo: no se puede enviar.');
+  const puedeEnviar = !enviando && faltan === 0 && motivo === null && texto.hayTexto && !texto.excede;
   const idAyuda = 'cv-redactor-ayuda';
   const idContador = 'cv-redactor-contador';
   const idError = 'cv-redactor-error';
@@ -89,7 +96,12 @@ export function EscribirComoPersona(p: PropsEscribir) {
       if (hecho.borrador) BORRADORES.set(llave, { crudo, borrador: hecho.borrador }); else BORRADORES.delete(llave);
       if (!vivo.current) return;
       const { salida } = hecho;
-      if (salida.tipo === 'error') {
+      if (salida.tipo === 'error' && salida.esperaSegundos !== undefined) {
+        // La espera no es un error: el contador baja solo y el texto escrito se conserva.
+        const ahoraMs = Date.now();
+        setAhora(ahoraMs);
+        setEsperaHasta(ahoraMs + salida.esperaSegundos * 1000);
+      } else if (salida.tipo === 'error') {
         setError(salida.texto);
       } else if (salida.tipo === 'fallido') {
         setError('El mensaje no se envió. Puede intentarlo de nuevo.');   // el texto queda en el campo
@@ -110,35 +122,38 @@ export function EscribirComoPersona(p: PropsEscribir) {
 
   return (
     <form className="cv-redactor" data-testid="redactor" onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
-      {ventana.estado === 'abierta' && (
-        <p className={`cv-redactor-ventana${ventana.restanteMs <= 3_600_000 ? ' cv-redactor-ventana--poco' : ''}`}
-          role="timer" aria-live="off" aria-label="Tiempo que queda de la ventana de 24 horas de WhatsApp">
-          Ventana de WhatsApp: <time data-testid="cuenta-regresiva">{textoCuentaRegresiva(ventana.restanteMs)}</time>
-        </p>
-      )}
       {motivo && <p id={idAyuda} className="cv-redactor-motivo" role="status">{motivo}</p>}
 
       <label htmlFor="cv-redactor-texto" className="cv-redactor-rotulo">Mensaje para el cliente</label>
-      <textarea
-        id="cv-redactor-texto" className="cv-redactor-campo" rows={3} value={crudo}
-        onChange={(e) => { setCrudo(e.target.value); if (aviso) setAviso(null); if (error) setError(null); }}
-        onKeyDown={(e) => {
-          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); void enviar(); }
-        }}
-        disabled={motivo !== null} readOnly={enviando}
-        aria-invalid={invalido ? true : undefined}
-        aria-describedby={[motivo ? idAyuda : '', idContador, error ? idError : ''].filter(Boolean).join(' ')}
-        placeholder="Escriba su respuesta. Ctrl+Enter envía."
-        autoComplete="off" spellCheck
-      />
-      <div className="cv-redactor-pie">
-        <span id={idContador} className={texto.excede ? 'cv-error' : 'text-muted'}>
-          {textoContador(texto.largo)}{texto.excede ? ' — se pasó del máximo' : ''}
-        </span>
+      <div className="cv-redactor-fila">
+        <textarea
+          id="cv-redactor-texto" className="cv-redactor-campo" rows={2} value={crudo}
+          onChange={(e) => { setCrudo(e.target.value); if (aviso) setAviso(null); if (error) setError(null); }}
+          onKeyDown={(e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); void enviar(); }
+          }}
+          disabled={motivo !== null} readOnly={enviando}
+          aria-invalid={invalido ? true : undefined}
+          aria-describedby={[motivo ? idAyuda : '', idContador, error ? idError : ''].filter(Boolean).join(' ')}
+          placeholder="Escriba su respuesta. Ctrl+Enter envía."
+          autoComplete="off" spellCheck
+        />
         <button type="submit" className="btn btn-primary" disabled={!puedeEnviar} aria-busy={enviando || undefined}>
           {enviando ? 'Enviando…' : 'Enviar'}
         </button>
       </div>
+      <div className="cv-redactor-pie">
+        <span id={idContador} className={texto.excede ? 'cv-error' : 'text-muted'}>
+          {textoContador(texto.largo)}{texto.excede ? ' — se pasó del máximo' : ''}
+        </span>
+        {ventana.estado === 'abierta' && (
+          <span className={`cv-redactor-ventana${ventana.restanteMs <= 3_600_000 ? ' cv-redactor-ventana--poco' : ''}`}
+            role="timer" aria-live="off" aria-label="Tiempo que queda de la ventana de 24 horas de WhatsApp">
+            Ventana de WhatsApp: <time data-testid="cuenta-regresiva">{textoCuentaRegresiva(ventana.restanteMs)}</time>
+          </span>
+        )}
+      </div>
+      {faltan > 0 && <p role="status" className="cv-redactor-aviso" data-testid="espera-envio">{textoEsperaDeEnvio(faltan)}</p>}
       {error && <p id={idError} role="alert" className="cv-error cv-redactor-error">{error}</p>}
       {aviso && !error && <p role="status" className="cv-redactor-aviso">{aviso}</p>}
     </form>

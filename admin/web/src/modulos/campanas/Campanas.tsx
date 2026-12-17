@@ -18,9 +18,11 @@ import { collection, doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from 
 import { Link, useParams } from 'react-router-dom';
 import { auth, db } from '../../core/lib/firebase';
 import { TextoSeguro } from '../../central/componentes/TextoSeguro';
+import { useCamposDelAsistente } from '../../central/lib/camposDelAsistente';
 import { PLANES, PLANES_PUBLICADOS, esPlanPublicado, esPlanVendible, limiteDeCampanas, nombreDePlan } from '../../central/lib/planes';
+import { Pista } from '../../central/componentes/Pista';
 import {
-  MAX_LARGO_TITULAR, MAX_TITULARES, TOPE_ANGULO, TOPE_TEXTO_CAMPANA, campanaParaGuardar, diaBolivia, estadoVisible, fechaLegible, hashListaEnNavegador, idNuevo,
+  MAX_ADIDS, MAX_LARGO_TITULAR, MAX_TITULARES, TOPE_ANGULO, TOPE_TEXTO_CAMPANA, campanaParaGuardar, diaBolivia, estadoVisible, fechaLegible, hashListaEnNavegador, idNuevo,
   ilegiblesAlLeer, leerCampanas, problemaDeTitular, problemaEnPantalla, productosElegibles, sumarDias,
   type Campana, type ProductoElegible, type RevisionDeCampana,
 } from './campanas';
@@ -50,6 +52,9 @@ function leerRevisiones(valor: unknown): { hash: string; porCampana: Record<stri
 
 export function Campanas() {
   const { tenantId = '' } = useParams();
+  // La frase de «respuesta directa» solo se dice si el asistente de este comercio la cumple (null = carga: no se dice).
+  const { visibles } = useCamposDelAsistente(tenantId);
+  const respuestaDirecta = visibles !== null && visibles.has('campanaRespuestaDirecta');
   const hoy = diaBolivia();
   const [existe, setExiste] = useState(false);
   const [lista, setLista] = useState<Campana[]>([]);
@@ -113,11 +118,11 @@ export function Campanas() {
     try {
       await escribir(nueva);
       setEdicion(VACIA(hoy)); setOriginal(null);
-      setEstado('Guardada. La revisamos antes de aplicarla: en unos segundos ves el resultado en la lista.');
+      setEstado('Guardada. La revisamos antes de aplicarla: en unos segundos verá el resultado en la lista.');
     } catch {
       setEstado(lleno
-        ? 'Tu plan no admite más campañas.'
-        : 'El servidor rechazó la campaña. Revisa el texto y las fechas.');
+        ? 'Su plan no admite más campañas.'
+        : 'El servidor rechazó la campaña. Revise el texto y las fechas.');
     } finally { setGuardando(false); }
   };
 
@@ -132,19 +137,23 @@ export function Campanas() {
 
   return (
     <section>
-      <h2>Campañas</h2>
-      <p className="ayuda">
-        Cuando creas un anuncio de Meta que lleva a WhatsApp, eliges el mensaje que le queda
-        escrito a la persona. <strong>Pega aquí ese mismo texto</strong>, con las fechas de la
-        campaña. Cuando alguien llegue con ese mensaje, el asistente no le muestra el menú: le
-        responde directo a lo que vino a buscar.
-      </p>
-      <p className="ayuda">
+      <div className="titulo-con-pista">
+        <h2>Campañas</h2>
+        <Pista de="Campañas">
+      <span className="pista-parrafo">
+        Cuando crea un anuncio de Meta que lleva a WhatsApp, elige el mensaje que le queda
+        escrito a la persona. <strong>Pegue aquí ese mismo texto</strong>, con las fechas de la
+        campaña. Cuando alguien llegue con ese mensaje, el asistente reconoce de qué campaña viene.
+        {respuestaDirecta && ' Y le responde directo a lo que vino a buscar, sin mostrarle el menú.'}
+      </span>
+      <span className="pista-parrafo">
         No importan las mayúsculas, las tildes, los signos ni los emojis; una palabra de más o de
-        menos, sí. Si el texto es igual a una opción de tu menú, la persona entra directo a esa
-        opción. Antes de aplicarla revisamos que las fechas tengan sentido y que el texto sea de lo
-        que tu negocio ofrece.
-      </p>
+        menos, sí. {respuestaDirecta && 'Si el texto es igual a una opción de su menú, la persona entra directo a esa opción. '}
+        Antes de aplicarla revisamos que las fechas tengan sentido y que el texto sea de lo
+        que su negocio ofrece.
+      </span>
+        </Pista>
+      </div>
 
       <div className={`uso-plan${lista.length > limite ? ' uso-plan-lleno' : ''}`}>
         <p className="uso-plan-cifra">
@@ -152,18 +161,18 @@ export function Campanas() {
           {nombreDePlan(plan) && <> (plan {nombreDePlan(plan)})</>}
         </p>
         {limite === 0 && (
-          <p className="ayuda"><strong>Tu plan no incluye campañas.</strong>
+          <p className="ayuda"><strong>Su plan no incluye campañas.</strong>
             {siguiente && <> El plan {siguiente.nombre} admite hasta {siguiente.campanas} a la vez.</>}</p>
         )}
         {limite > 0 && lista.length >= limite && (
-          <p className="ayuda"><strong>Llegaste al tope de tu plan.</strong> Puedes editar o eliminar las
-            que tienes.{siguiente && <> El plan {siguiente.nombre} admite hasta {siguiente.campanas}.</>}</p>
+          <p className="ayuda"><strong>Llegó al tope de su plan.</strong> Puede editar o eliminar las
+            que tiene.{siguiente && <> El plan {siguiente.nombre} admite hasta {siguiente.campanas}.</>}</p>
         )}
         {lista.length > limite && limite > 0 && (
-          <p className="ayuda">Tienes más campañas cargadas de las que admite tu plan: las que sobran no se aplican.</p>
+          <p className="ayuda">Tiene más campañas cargadas de las que admite su plan: las que sobran no se aplican.</p>
         )}
         {siguiente && (limite === 0 || lista.length >= limite) && (
-          <p className="ayuda">Para cambiar de plan, escríbenos desde{' '}
+          <p className="ayuda">Para cambiar de plan, escríbanos desde{' '}
             <Link to={`/negocio/${encodeURIComponent(tenantId)}/reclamos`}>Reclamos</Link> con la
             categoría <em>Facturación</em>.</p>
         )}
@@ -192,6 +201,9 @@ export function Campanas() {
                       </div>
                     ))}
                     {c.texto !== '' && <div><TextoSeguro valor={c.texto} maxLargo={TOPE_TEXTO_CAMPANA} /></div>}
+                    {(c.adIds ?? []).length > 0 && (
+                      <div className="ayuda">Ad ID: <TextoSeguro valor={(c.adIds ?? []).join(', ')} maxLargo={200} /></div>
+                    )}
                     {c.productoId && (
                       <div className="ayuda">Producto: {productos.find((x) => x.id === c.productoId)?.nombre
                         ? <TextoSeguro valor={productos.find((x) => x.id === c.productoId)?.nombre ?? ''} maxLargo={100} /> : 'no disponible'}</div>
@@ -217,12 +229,14 @@ export function Campanas() {
       {(editando || limite > lista.length) && (
         <form onSubmit={(e) => void guardar(e)}>
           <h3>{editando ? 'Editar campaña' : 'Nueva campaña'}</h3>
-          <fieldset>
-            <legend>Titulares del anuncio (de 1 a {MAX_TITULARES})</legend>
-            <p className="ayuda">
-              Son los títulos que ve la persona en Meta. El primero es el principal; los demás son
-              variantes del mismo anuncio. Sin precios: el precio se toma del producto.
-            </p>
+          <fieldset className="con-pista">
+            <legend>
+              Titulares del anuncio (de 1 a {MAX_TITULARES})
+              <Pista de="Titulares del anuncio">
+                Son los títulos que ve la persona en Meta. El primero es el principal; los demás son
+                variantes del mismo anuncio. Sin precios: el precio se toma del producto.
+              </Pista>
+            </legend>
             {titulares.map((t, i) => (
               <div key={i}>
                 <label>
@@ -259,7 +273,7 @@ export function Campanas() {
             <p className="ayuda">
               <TextoSeguro valor={productoElegido.nombre} maxLargo={100} />
               {productoElegido.precio !== null ? `: ${productoElegido.precio} ${productoElegido.moneda}` : ': precio a consultar'}.
-              {' '}Se toma del catálogo; para cambiarlo, edítalo en Catálogo.
+              {' '}Se toma del catálogo; para cambiarlo, edítelo en Catálogo.
             </p>
           )}
           <label>
@@ -273,11 +287,38 @@ export function Campanas() {
             no puede negar que es un asistente virtual ni afirmar pagos.
           </p>
           <label>
-            Texto exacto que deja el anuncio {titulares.some((x) => x.trim() !== '') ? '(opcional si hay titulares)' : ''}
+            Texto exacto que deja el anuncio {titulares.some((x) => x.trim() !== '') || (edicion.adIds ?? []).some((x) => x.trim() !== '') ? '(opcional si hay titulares o Ad ID)' : ''}
             <textarea value={edicion.texto} maxLength={TOPE_TEXTO_CAMPANA} rows={3}
               aria-invalid={problema?.campo === 'texto'}
               onChange={(e) => setEdicion({ ...edicion, texto: e.target.value })} />
           </label>
+          <fieldset className="con-pista">
+            <legend>
+              Ad ID de Meta (opcional, hasta {MAX_ADIDS})
+              <Pista de="Ad ID de Meta">
+                Es el número de identificación del anuncio en Meta Ads Manager. Con él reconocemos que la
+                persona vino de este anuncio aunque escriba otra cosa. Cópielo tal cual, solo números. Un
+                mismo Ad ID no puede estar en dos campañas.
+              </Pista>
+            </legend>
+            {(edicion.adIds ?? []).map((a, i) => (
+              <div key={i}>
+                <label>
+                  {`Ad ID ${i + 1}`}
+                  <input type="text" inputMode="numeric" value={a} maxLength={32}
+                    aria-invalid={problema?.campo === 'adIds'}
+                    onChange={(e) => setEdicion({ ...edicion, adIds: (edicion.adIds ?? []).map((x, j) => (j === i ? e.target.value : x)) })} />
+                </label>{' '}
+                <button type="button" aria-label={`Quitar el Ad ID ${i + 1}`}
+                  onClick={() => setEdicion({ ...edicion, adIds: (edicion.adIds ?? []).filter((_, j) => j !== i) })}>Quitar</button>
+              </div>
+            ))}
+            {(edicion.adIds ?? []).length < MAX_ADIDS && (
+              <button type="button" onClick={() => setEdicion({ ...edicion, adIds: [...(edicion.adIds ?? []), ''] })}>
+                Agregar Ad ID
+              </button>
+            )}
+          </fieldset>
           <label>
             Desde
             <input type="date" value={edicion.inicio} min={editando && original ? (original.inicio < hoy ? original.inicio : hoy) : hoy}
@@ -290,7 +331,7 @@ export function Campanas() {
               aria-invalid={problema?.campo === 'fin'}
               onChange={(e) => setEdicion({ ...edicion, fin: e.target.value })} />
           </label>
-          {problema && (edicion.texto.trim() !== '' || problema.campo !== 'titulares' || titulares.length > 0) && (
+          {problema && (edicion.texto.trim() !== '' || problema.campo !== 'titulares' || titulares.length > 0 || (edicion.adIds ?? []).length > 0) && (
             <p className="ayuda alerta" role="alert">{problema.texto}</p>
           )}
           <button type="submit" disabled={guardando || problema !== null}>

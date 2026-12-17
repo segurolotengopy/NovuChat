@@ -1,5 +1,5 @@
 /**
- * CARRITO COMÚN DE LAS VENTAS DIGITALES (`Flujos/experimental/venta-digital/src/carrito.js`, prefijo `vc`).
+ * CARRITO COMÚN DE LAS VENTAS DIGITALES (`Flujos/src/modulos/venta-digital/carrito.js`, prefijo `vc`).
  *
  * Se prueba NEGANDO: lo que el modelo no debe lograr (fijar un precio, un total o un descuento; agregar un ítem que no se vende; pasar un enlace o invisibles en el detalle) no pasa.
  * La prueba vive aquí y no en `admin/pruebas/` porque la zona de escritura de esta sesión es `admin/pruebas/tenants/walisuma/`.
@@ -13,7 +13,7 @@ import { cargarFuente } from '../../core/fuente-vm';
 import { idDeItem } from '../../../functions/src/modulos/productos/limiteCatalogo.ts';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-const ARCHIVO = join(AQUI, '../../../../Flujos/experimental/venta-digital/src/carrito.js');
+const ARCHIVO = join(AQUI, '../../../../Flujos/src/modulos/venta-digital/carrito.js');
 const FUENTE = readFileSync(ARCHIVO, 'utf8');
 const EXPORTADOS = ['vcVendibles', 'vcIndice', 'vcSeleccion', 'vcLineas', 'vcTotalCentavos', 'vcMonto', 'vcResumen', 'vcLineaAviso', 'vcMismoCarrito'];
 const VC = cargarFuente<Record<string, any>>([ARCHIVO], EXPORTADOS); // eslint-disable-line @typescript-eslint/no-explicit-any

@@ -23,16 +23,37 @@
  * y al devolver la conversación no se reenvía (aceptado).
  * El riesgo residual (una ventana de 5 a 20 s entre que se lee el estado y el modelo contesta,
  * en la que la persona puede tomar la conversación) lo cubre `enviarComoPersona` (H2-3) con un
- * bloqueo de envío tras un entrante sin responder; no se resuelve acá.
+ * bloqueo de envío tras un entrante sin responder; no se resuelve acá. Excepción (14/12/2026): cuando la
+ * ingesta CALLA al asistente por este entrante, deja `ultimoEntrantePausadoEn` = el `ultimoEntranteEn` que
+ * escribe (sin pausa, el campo se borra), en la misma escritura de la conversación (0 lecturas, 0
+ * escrituras y 0 mensajes de más). `enviarComoPersona` no aplica su bloqueo de 45 s si ambos coinciden:
+ * no hay carrera con un asistente que ya fue callado. La marca se escribe solo si el entrante ANTERIOR no deja una
+ * respuesta en vuelo: no había previo, el previo también fue callado, o pasaron 45 s desde él (con A sin pausa, la toma
+ * y B callado, el asistente puede seguir contestando A y el bloqueo debe seguir).
+ * RIESGO RESIDUAL (aceptado): la ingesta confirma la marca, pero n8n corta «Reportar mensaje (entrante)» a los 4 s y
+ * la puerta del flujo usa la atención que `configuracionFlujo` leyó ANTES; si la persona toma la conversación entre esa
+ * lectura y la ingesta, el asistente aún puede contestar ese entrante aunque la marca diga que fue callado.
  *
  * EL VENCIMIENTO SE PERSISTE, SIN LECTURAS EXTRA. Si el turno vigente cae en `inactividad` o
  * `ventana`, la ingesta lo deja escrito como devuelto (`turnoEfectivo`) dentro de la transacción
  * que ya tiene, y lo audita (mismo criterio que `persistirVencimiento` de H2-1: acción
  * `conversacion_devuelta`, solo `telefono4`, nunca el teléfono ni el id de la conversación).
  * La conversación ya se leyó; esto no agrega ninguna lectura ni ningún mensaje.
+ *
+ * EL PRIMER ENTRANTE TRAS RETOMAR RENUEVA LA ACTIVIDAD (D-R1 ampliada, Principal, 24/11/2026). Retomar
+ * toma el turno con `actividadPersonaEn = retomadoEn`. Si el cliente responde a la plantilla a los 25 min,
+ * a la persona le quedarían 5 min para contestar antes de que vuelva el asistente. Por eso el PRIMER
+ * entrante después de `retomadoEn` (`retomadoEn >= ultimoEntranteEn` de antes de este mensaje), con el
+ * turno todavía de la persona (`tomado`), deja `turno.actividadPersonaEn` = ahora: la persona tiene sus 30
+ * min completos desde que el cliente respondió. Va en la MISMA escritura de la conversación que la
+ * ingesta ya hace (`set` con `merge`, mapa anidado): 0 lecturas, 0 escrituras y 0 mensajes de más. Una vez
+ * que renovó, `ultimoEntranteEn` supera a `retomadoEn` y ya no se renueva nada más (la actividad la mueve
+ * solo la persona, como siempre); con `retomadoEn` adelantado respecto del reloj de la ingesta, la hace el
+ * primer entrante cuyo reloj pasó la retomada (ver `decidirPausa`). Un turno vencido, devuelto, ilegible o un contacto bloqueado
+ * no renueva.
  */
-import { type DocumentReference, type Firestore, type Transaction } from 'firebase-admin/firestore';
-import { leerTurno, turnoEfectivo, type Turno, type Veredicto } from './turno.js';
+import { Timestamp, type DocumentReference, type Firestore, type Transaction } from 'firebase-admin/firestore';
+import { leerTurno, milisegundosDeMomento, turnoEfectivo, type Turno, type Veredicto } from './turno.js';
 import { escribirDevolucion } from './turnoServidor.js';
 
 /**
@@ -50,6 +71,10 @@ export interface DecisionDePausa {
   veredicto: Veredicto;
   /** El turno ya devuelto por vencimiento, solo si hay que PERSISTIRLO; si no, `null`. */
   porPersistir: Turno | null;
+  /** D-R1: primer entrante tras `retomadoEn` con el turno de la persona vigente: renovar `actividadPersonaEn`. */
+  renovarActividad: boolean;
+  /** Con `renovarActividad`, el valor a escribir: `max(ahora, actividadPersonaEn)` (la actividad nunca retrocede). */
+  actividadRenovadaEn: number | null;
 }
 
 /** Decide la pausa con el campo `turno` y el `ultimoEntranteEn` de ANTES del mensaje que llega. */
@@ -60,7 +85,29 @@ export function decidirPausa(turno: unknown, ultimoEntranteEn: unknown, ahoraMs:
   // Sin `venceEnMs` (turno sin `ultimoEntranteEn`: dato anómalo) no se persiste nada.
   const porPersistir = vencio && veredicto.venceEnMs !== undefined && efectivo !== null && lectura.estado === 'ok' && lectura.turno.responde === 'persona'
     ? efectivo : null;
-  return { pausada: veredicto.responde === 'persona', veredicto, porPersistir };
+  const ultimoMs = milisegundosDeMomento(ultimoEntranteEn);
+  // `ahoraMs >= retomadoEn`: con el reloj de la ingesta (tomado antes de la transacción, fijo al reintentar)
+  // ANTERIOR a la retomada, renovar haría retroceder la actividad, así que ese entrante no renueva. Eso NO impide
+  // que renueve el siguiente: si `retomadoEn` va adelantado (hasta ~5 min de desfase entre relojes), este entrante
+  // deja `ultimoEntranteEn` < `retomadoEn` y renueva el primero cuyo reloj pase la retomada. Sigue siendo UNA
+  // renovación; en el borde de igualdad al milisegundo (`ahoraMs === retomadoEn`, que la prueba de igualdad
+  // inclusiva fija a propósito) pueden ser dos, sin otro efecto que mover la actividad hacia adelante
+  // (revisiones del 25/11/2026).
+  const t = lectura.estado === 'ok' ? lectura.turno : null;
+  const renovarActividad = veredicto.motivo === 'tomado' && t !== null && t.responde === 'persona'
+    && t.retomadoEn !== undefined && ultimoMs !== null && t.retomadoEn >= ultimoMs && ahoraMs >= t.retomadoEn;
+  const actividadRenovadaEn = renovarActividad && t !== null ? Math.max(ahoraMs, t.actividadPersonaEn) : null;
+  return { pausada: veredicto.responde === 'persona', veredicto, porPersistir, renovarActividad, actividadRenovadaEn };
+}
+
+/**
+ * Los campos que la ingesta SUMA a la escritura de la conversación que ya hace (`set` con `merge`): con
+ * `renovarActividad`, solo `turno.actividadPersonaEn` (mapa anidado: el resto del turno no se toca). Sin
+ * decisión o sin renovación, nada.
+ */
+export function camposDeRenovacion(decision: DecisionDePausa | null, ahoraMs: number): Record<string, unknown> {
+  if (decision === null || !decision.renovarActividad || decision.actividadRenovadaEn === null) return {};
+  return { turno: { actividadPersonaEn: Timestamp.fromMillis(Math.max(ahoraMs, decision.actividadRenovadaEn)) } };
 }
 
 /**

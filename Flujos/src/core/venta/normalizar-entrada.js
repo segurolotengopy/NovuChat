@@ -19,6 +19,7 @@ for (const item of $input.all()) {
   const tipo = msg.type ?? 'desconocido';
   let userInput = '';
   let esSaludo = false;
+  let seleccionId = '';
 
   // --- EL COMPROBANTE DE UN COBRO --------------------------------------
   //
@@ -120,11 +121,14 @@ for (const item of $input.all()) {
       break;
     }
     case 'interactive': {
-      // Ya no se mandan listas tocables -- se quitaron el 2026-09-07 por
-      // decision de Andres: solo texto -- pero una seleccion puede llegar igual
-      // si el cliente toca una lista vieja que sigue en su chat. Se trata como
-      // lo que es: el cliente diciendo el nombre de algo.
+      // Las listas tocables volvieron (Andres, 28/11/2026: reemplazan la decision
+      // de «solo texto» del 07/09/2026). El toque llega con el id de la fila o
+      // del boton (`seleccionId`, abajo) para que el codigo lo resuelva sin el
+      // modelo; si ese nodo no existe en el flujo, o la lista es vieja, el texto
+      // sigue yendo al agente como lo que es: el cliente diciendo el nombre de algo.
       const sel = msg.interactive?.list_reply ?? msg.interactive?.button_reply;
+      const idSel = String(sel?.id ?? '');
+      seleccionId = /^[a-z0-9:_-]{1,200}$/.test(idSel) ? idSel : '';
       userInput = 'El cliente seleccionó: ' + (sel?.title ?? '') +
         '. Tomalo como si te lo hubiera escrito.';
       break;
@@ -177,11 +181,28 @@ for (const item of $input.all()) {
     case 'video':
     case 'contacts':
     default: {
+      // Lo que el cliente SÍ puede mandar (Andres, 10/12/2026): solo lo que este flujo lee. Los flujos con esta pieza leen
+      // nota de voz, foto y PDF; `leeAudio: false` o `leeImagenes: false` en la config los quita de la lista.
+      const mandables = (cfg.leeAudio !== false ? ['una nota de voz'] : []).concat(cfg.leeImagenes !== false ? ['una foto', 'un PDF'] : []);
+      const puedeMandar = 'escribirte' + (mandables.length
+        ? ' o mandarte ' + (mandables.length > 1 ? mandables.slice(0, -1).join(', ') + ' o ' + mandables[mandables.length - 1] : mandables[0])
+        : '');
       userInput = 'AVISO_SISTEMA: el cliente envió un mensaje de tipo "' + tipo +
-        '" que no puedes leer. Respóndele cortésmente que por ahora atiendes por texto ' +
-        'y retomá la venta donde quedó.';
+        '", un formato fuera de los que lee este chat. Respóndele con cortesía y en positivo, diciéndole lo que sí puede hacer: ' +
+        puedeMandar + ', y retoma la venta donde quedó.';
     }
   }
+
+  const plano = (t, max) => String(t ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ')
+    .replace(/\s+/g, ' ').trim().slice(0, max);
+  // El anuncio de Meta (`referral`): titular, fuente, ID del anuncio y clic; dato, no orden.
+  const ref = msg.referral && typeof msg.referral === 'object' && !Array.isArray(msg.referral) ? msg.referral : null;
+  const anuncio = ref ? {
+    titular: plano(ref.headline, 120),
+    fuente: plano(ref.source_type, 20),
+    idAnuncio: plano(ref.source_id, 40),
+    ctwaClid: plano(ref.ctwa_clid, 200),
+  } : null;
 
   // --- LA CAMPAÑA POR TEXTO (Andres, 02/10/2026, D4) -------------------------
   // Misma deteccion que `core/normalizar-entrada.js` (reservas): el servidor manda
@@ -196,11 +217,20 @@ for (const item of $input.all()) {
   let campanas = [];
   try { campanas = JSON.parse(String(cfg.campanasActivas || '[]')); } catch (e) { campanas = []; }
   const escrito = tipo === 'text' ? palabras(msg.text?.body) : '';
-  const laCampana = escrito === '' || !Array.isArray(campanas) ? null
-    : (campanas.find((c) => c && typeof c.texto === 'string' && palabras(c.texto) === escrito) || null);
-  const plano = (t, max) => String(t ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ')
-    .replace(/\s+/g, ' ').trim().slice(0, max);
-  const campana = laCampana ? { id: plano(laCampana.id, 60), texto: plano(laCampana.texto, 300).replace(/[\[\]]/g, "") } : null;
+  const idDelAnuncio = anuncio ? anuncio.idAnuncio : '';
+  let laCampana = null;
+  let campanaPor = '';
+  if (Array.isArray(campanas)) {
+    if (idDelAnuncio !== '') {
+      laCampana = campanas.find((c) => c && Array.isArray(c.adIds) && c.adIds.some((a) => String(a) === idDelAnuncio)) || null;
+      if (laCampana) campanaPor = 'adId';
+    }
+    if (!laCampana && escrito !== '') {
+      laCampana = campanas.find((c) => c && typeof c.texto === 'string' && palabras(c.texto) === escrito) || null;
+      if (laCampana) campanaPor = 'texto';
+    }
+  }
+  const campana = laCampana ? { id: plano(laCampana.id, 60), texto: plano(laCampana.texto, 300).replace(/[\[\]]/g, ""), por: campanaPor } : null;
 
   const contacto = Array.isArray(src.contacts) ? src.contacts[0] : undefined;
 
@@ -223,8 +253,13 @@ for (const item of $input.all()) {
     userInput,
     tipo,
     origen,
+    anuncio,
     campana,
+    adId: idDelAnuncio,
+    campanaId: campana ? campana.id : '',
+    campanaPor: campana ? campana.por : '',
     esSaludo,
+    seleccionId,
     esComprobante,
     pagoDeclarado,
     mediaId,

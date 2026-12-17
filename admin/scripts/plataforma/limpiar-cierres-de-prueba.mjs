@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// AVISO (20/11/2026): el reinicio de un teléfono de prueba es UNO solo.
+if (process.argv[1] && process.argv[1].endsWith('limpiar-cierres-de-prueba.mjs')) console.error('\n  ! Para REINICIAR un teléfono de prueba use `./scripts/resetear-telefono.sh --tenant <comercio> --tel <dígitos> [--aplicar]`: es el único reinicio (servidor, cobro pendiente, atención, pausa y n8n, con lista blanca y relectura). Este script sigue existiendo para su uso propio.\n');
 /**
  * Borra los cierres cuya referencia empieza con `verificacion_`, `prueba_`,
  * `diag_`, `tok_` o `cruz_`, y recalcula el contador del período.
@@ -15,6 +17,7 @@
  *
  *   node scripts/plataforma/limpiar-cierres-de-prueba.mjs --proyecto novuchat-demo
  */
+import { COMERCIOS_NO_TOCADOS } from "./comercios-no-tocados.mjs";
 const args = process.argv.slice(2);
 const i = args.indexOf('--proyecto');
 const PROYECTO = i >= 0 ? args[i + 1] : null;
@@ -34,6 +37,7 @@ const tenants = await db.collection('tenants').get();
 console.log(`\nProyecto ${PROYECTO}\n`);
 
 for (const t of tenants.docs) {
+  if (COMERCIOS_NO_TOCADOS.some((e) => t.id.startsWith(e))) continue; // dados de baja o fuera de alcance
   const cierres = await db.collection(`tenants/${t.id}/cierres`).get();
   let borrados = 0;
   for (const d of cierres.docs) {

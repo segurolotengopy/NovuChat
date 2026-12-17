@@ -31,12 +31,13 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../../web/src/core/lib/firebase', () => ({ db: {} }));
 
 import {
-  COLECCIONES_CERRADAS_DEL_CORE, DOCUMENTOS_DE_ENLACES_SOLO_SERVIDOR, IDS_FLUJOS, IDS_MODULOS, MODULOS_COMUNES_HOY, FLUJOS_DE_RUTA, REGISTRO, carpetasDe, documentoDeCobro,
+  COLECCIONES_CERRADAS_DEL_CORE, DOCUMENTOS_DE_CONFIG_DEL_CORE_SOLO_SERVIDOR, DOCUMENTOS_DE_ENLACES_SOLO_SERVIDOR, IDS_FLUJOS, IDS_MODULOS, MODULOS_COMUNES_HOY, FLUJOS_DE_RUTA, REGISTRO, carpetasDe, documentoDeCobro,
   documentoDeFlujo, esFlujo, esModulo, etiquetaDeCatalogo, flujosDeFicha, manifiestoDe, modulosDeFicha, modulosDeFlujos, pestanasDe, tieneModulo,
   type FichaConCapacidades, type IdFlujo, type IdModulo, type Manifiesto, type Pestana,
 } from '../../functions/src/registro.ts';
 import { VERTICALES_CONOCIDOS, documentoDeVertical } from '../../functions/src/core/prompt/prompt.ts';
 import { PLANES } from '../../functions/src/central/cuenta/planes.ts';
+import { flujosVersionados } from '../lib/flujos-de-cliente.ts';
 import { zonaDeCodigo } from '../frontera/frontera.ts';
 
 process.env['GCLOUD_PROJECT'] ??= 'demo-test';
@@ -315,7 +316,7 @@ describe('1. estructura del registro', () => {
   });
 
   it('los flujos programados existen en Flujos/', () => {
-    const hay = new Set(readdirSync(join(RAIZ, 'Flujos')));
+    const hay = new Set([...readdirSync(join(RAIZ, 'Flujos')), ...flujosVersionados()]);
     for (const f of MANIFIESTOS.flatMap((m) => m.flujosProgramados)) expect(hay.has(f), f).toBe(true);
   });
 
@@ -350,9 +351,14 @@ describe('1. estructura del registro', () => {
       'agendamiento', 'seguimientos', 'senas', 'vencidas', 'demo', 'recordatorios', 'venta', 'cobro',
       'novuchat', 'onboarding', 'captacion', 'negocio', 'resto', 'json', 'salida', 'persona',
       'error', 'envio', 'incierto',
+      // Flujos comunes del monitor externo (sin cliente): palabras de uso general.
+      'latido', 'vigilancia', 'numero', 'demos',
+      // Desde que la lista recorre las subcarpetas (#1103): partes genéricas de los nombres de flujos de clientes/ y experimental/.
+      // Los nombres de cliente de esas carpetas (los que sí hay que buscar) entran ahora y antes no.
+      'agenda', 'minima', 'chat', 'prueba', 'recordatorio', 'rescate', 'ruta', 'nueva', 'ensayo', 'redireccion',
     ]);
     const nombres = new Set(
-      [...readdirSync(join(RAIZ, 'Flujos')), ...readdirSync(join(RAIZ, 'admin/scripts/datos'))]
+      [...flujosVersionados().map((x) => x.split('/').pop() as string), ...readdirSync(join(RAIZ, 'admin/scripts/datos'))]
         .filter((n) => n.endsWith('.json'))
         .flatMap((n) => n.replace(/\.json$/, '').split(/[-_.]/))
         .filter((t) => t.length >= 4 && !/^\d+$/.test(t) && !GENERICAS.has(t)),
@@ -760,7 +766,7 @@ describe('5. límites: el registro contra planes.ts y las reglas', () => {
 describe('6. herramientas: el registro contra los nodos de Flujos/*.json', () => {
   it('cada nodo-herramienta de un flujo es de exactamente un módulo, y al revés', () => {
     const enFlujos = new Set<string>();
-    for (const n of readdirSync(join(RAIZ, 'Flujos')).filter((x) => x.endsWith('.json'))) {
+    for (const n of flujosVersionados()) {
       const flujo = JSON.parse(leer(`Flujos/${n}`)) as { nodes?: { name: string; type: string }[] };
       for (const nodo of flujo.nodes ?? []) if (/tool/i.test(nodo.type)) enFlujos.add(nodo.name);
     }
@@ -1198,11 +1204,13 @@ describe('documentos de enlaces solo del servidor y de lectura admin (03/11/2026
     for (const n of nombres) {
       const bloque = /match \/enlaces\/\{documento\} \{[^}]*\}/.exec(REGLAS)?.[0] ?? '';
       expect(bloque, `${n}: no hay match /enlaces`).not.toBe('');
-      expect(bloque, `${n}: sin lectura de admin`).toMatch(new RegExp(`allow get: if documento == '${n}' && esAdmin\\(tenantId\\);`));
+      const d0 = DOCUMENTOS_DE_ENLACES_SOLO_SERVIDOR[n as keyof typeof DOCUMENTOS_DE_ENLACES_SOLO_SERVIDOR];
+      const quien = d0.lectura === 'admin' ? 'esAdmin' : 'esPersonaDelNegocio';
+      expect(bloque, `${n}: sin su lectura (${quien})`).toMatch(new RegExp(`allow get: if documento == '${n}' && ${quien}\\(tenantId\\);`));
       expect(bloque, `${n}: sin escritura cerrada`).toMatch(/allow create, update, delete: if false;/);
       expect(bloque, `${n}: ninguna regla de lectura aparte`).not.toMatch(/allow (read|list)/);
       const lecturas = [...bloque.matchAll(new RegExp(`documento == '${n}'[^;]*;`, 'g'))].map((m) => m[0]);
-      for (const l of lecturas) expect(l, `${n}: ${l}`).not.toMatch(/esOperador|esPropietario|esMiembro|esPersonaDelNegocio/);
+      for (const l of lecturas) expect(l, `${n}: ${l}`).not.toMatch(d0.lectura === 'admin' ? /esOperador|esPropietario|esMiembro|esPersonaDelNegocio/ : /esOperador|esPropietario|esMiembro/);
     }
   });
   it('no están en la lista blanca de ningún módulo (el comercio no escribe ninguno de sus campos)', () => {
@@ -1216,5 +1224,81 @@ describe('documentos de enlaces solo del servidor y de lectura admin (03/11/2026
       expect(MANIFIESTOS.map((m) => m.modulo as string), n).toContain(d.modulo);
       expect(PRUEBAS_CRM, `${n}: sin prueba negativa`).toContain(`enlaces/${n}`);
     }
+  });
+});
+
+describe('documentos de config del core que solo escribe el servidor (12/11/2026, respuestaLibre)', () => {
+  const nombres = Object.keys(DOCUMENTOS_DE_CONFIG_DEL_CORE_SOLO_SERVIDOR);
+  /** La suite de reglas que prueba, negando, cada documento (una por documento). */
+  const PRUEBA_DE: Record<string, string> = {
+    respuestaLibre: 'admin/pruebas/core/respuesta-libre-reglas.test.ts',
+    campanaSaliente: 'admin/pruebas/reglas.test.ts',
+  };
+
+  it('declara respuestaLibre con sus seis campos y campanaSaliente (PR-C) con sus siete cifras y la lista `telefonosDePrueba`', () => {
+    expect(nombres).toEqual(['respuestaLibre', 'campanaSaliente']);
+    expect([...DOCUMENTOS_DE_CONFIG_DEL_CORE_SOLO_SERVIDOR.respuestaLibre.camposDelServidor]).toEqual(
+      ['activo', 'acuse', 'textoSeguimiento', 'textoRechazo', 'textoHumor', 'textoQueja'],
+    );
+    expect([...DOCUMENTOS_DE_CONFIG_DEL_CORE_SOLO_SERVIDOR.campanaSaliente.camposDelServidor]).toEqual(
+      ['porTanda', 'porDia', 'porReclamo', 'ventanaDias', 'pausaErroresPct', 'pausaMinimoEnviados', 'pausaNoPct', 'telefonosDePrueba'],
+    );
+    expect(Object.keys(PRUEBA_DE)).toEqual(nombres);
+  });
+  it('campanaSaliente: los campos que declara son exactamente los que lee `leerConfigCampana` (el registro y el servidor no se desfasan)', async () => {
+    const { leerConfigCampana, leerTelefonosDePrueba } = await import('../../functions/src/core/conversacion/salidaCampana.ts');
+    const declarados = [...DOCUMENTOS_DE_CONFIG_DEL_CORE_SOLO_SERVIDOR.campanaSaliente.camposDelServidor];
+    // La lista de prueba la lee `leerTelefonosDePrueba` (no forma parte de las cifras de `leerConfigCampana`): se declara y se comprueba aparte.
+    expect(declarados).toContain('telefonosDePrueba');
+    expect(leerTelefonosDePrueba({ telefonosDePrueba: ['59170000001'] })).toEqual(['59170000001']);
+    const cifrasDeclaradas = declarados.filter((k) => k !== 'telefonosDePrueba');
+    const cifras = Object.fromEntries(cifrasDeclaradas.map((k) => [k, 5]));
+    expect(leerConfigCampana(cifras)).not.toBeNull();
+    for (const k of cifrasDeclaradas) expect(leerConfigCampana({ ...cifras, [k]: undefined }), `sin ${k}`).toBeNull();
+  });
+  it('campanasSalientes y su subcolección destinatarios están entre las colecciones cerradas del core (match explícito `if false` y prueba negativa; ver arriba)', () => {
+    expect(COLECCIONES_CERRADAS_DEL_CORE.tenant).toEqual(expect.arrayContaining(['campanasSalientes', 'campanasSalientes/destinatarios']));
+  });
+  it('NEGADO: ninguna regla de las reglas (escritura ni lectura aparte) nombra el documento', () => {
+    for (const n of nombres) expect(REGLAS, `${n}: alguna regla lo nombra`).not.toContain(n);
+  });
+  it('NEGADO: ningún módulo lo tiene en su lista blanca de configuración', () => {
+    for (const m of MANIFIESTOS) for (const c of m.configuracion) {
+      for (const n of nombres) expect(c.documento, `${m.modulo}`).not.toBe(`config/${n}`);
+    }
+  });
+  it('la lectura es la regla general de config (todo miembro) y hay una sola regla de escritura de config sin comodín', () => {
+    const bloque = /match \/config\/\{documento\} \{/.exec(REGLAS);
+    expect(bloque, 'no hay match /config/{documento}').not.toBeNull();
+    expect(REGLAS).toMatch(/allow get, list: if esMiembro\(tenantId\)/);
+  });
+  it('cada uno tiene su prueba negativa en el emulador («sin módulo no puede»: nadie crea, actualiza ni borra)', () => {
+    for (const n of nombres) {
+      const prueba = leer(PRUEBA_DE[n] as string);
+      expect(prueba, `${n}: sin prueba de reglas`).toContain(`config/${n}`);
+      for (const verbo of ['setDoc', 'updateDoc', 'deleteDoc']) expect(prueba, `${n}: ${verbo}`).toContain(verbo);
+    }
+  });
+});
+
+describe('foto exacta del módulo Pedidos (07/12/2026): lo que el registro declara y las reglas niegan', () => {
+  const pedidos = manifiestoDe('pedidos');
+  it('Pedidos declara la Function, el contador y la carpeta de Storage, y la Function la exporta index.ts', () => {
+    expect(pedidos.functions).toContain('compararFotoDeReferencia');
+    expect(pedidos.colecciones).toContain('cuposDeComparacion');
+    expect(pedidos.almacenamiento).toContain('fotosDeReferencia');
+    expect(typeof indice['compararFotoDeReferencia']).toBe('function');
+    for (const m of MANIFIESTOS) if (m.modulo !== 'pedidos') expect(m.functions, m.modulo).not.toContain('compararFotoDeReferencia');
+  });
+  it('NEGADO: el documento `config/fotosDeReferencia` no figura entre los de configuración que el comercio edita ni en ninguna regla de escritura', () => {
+    for (const m of MANIFIESTOS) for (const c of m.configuracion) expect(c.documento, m.modulo).not.toBe('config/fotosDeReferencia');
+    expect(REGLAS, 'una rama de las reglas nombra el documento: dejaría de ser solo del servidor').not.toContain('fotosDeReferencia');
+  });
+  it('NEGADO: el contador `cuposDeComparacion` y la carpeta de Storage están cerrados a todo cliente', () => {
+    const cupos = bloqueMatch(TENANTS!.cuerpo, 'cuposDeComparacion');
+    expect(cupos, 'sin match explícito').not.toBeNull();
+    expect(sinAnidados(cupos!.cuerpo)).toMatch(/allow\s+read\s*,\s*write\s*:\s*if\s+false\s*;/);
+    const carpeta = /match \/tenants\/\{tenantId\}\/fotosDeReferencia\/\{resto=\*\*\} \{\s*allow read, write: if false;\s*\}/;
+    expect(STORAGE, 'la carpeta no está cerrada').toMatch(carpeta);
   });
 });
