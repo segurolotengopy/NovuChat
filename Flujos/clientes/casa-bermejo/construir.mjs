@@ -33,7 +33,7 @@ export const ARCHIVO_DE_DATOS = join(AQUI, '../../../admin/scripts/datos/casa-be
 // +4: la rama del guardado de la IMAGEN SALIENTE del asistente (QR por media id; plan del 16/11/2026, bloque 2a): «Preparar guardado (saliente)», «Pedir imagen a Meta…», «Descargar imagen de Meta…» y «Guardar imagen enviada». 57 → 61: aprobación de Andres pendiente (docs/versiones-por-cliente.md).
 // +1 el webhook «Carrito del catálogo» (B4; excepción de tope aprobada por Andres, D9-a, 24/11/2026: 63 → 64): solo en la variante de producción (la de prueba queda en 58). docs/versiones-por-cliente.md.
 // +8 la rama del miniCRM (`ramaCrm`, módulo `crm`; 14/12/2026, reclamo de Andres: Casa Bermejo estaba en producción sin miniCRM, y todos los comercios lo llevan; mismo caso que Walisuma, 56 → 64): 64 → 72, declarado en docs/versiones-por-cliente.md.
-export const TOPE_DE_NODOS = 72; // +2 el indicador de escritura (21/11/2026, Andres)
+export const TOPE_DE_NODOS = 73; // +1 «Esperar la otra fila» del miniCRM común (16/12/2026);  +2 el indicador de escritura (21/11/2026, Andres)
 // El tenant de este flujo para el marcador de la ruta del webhook del carrito (`REEMPLAZAR_RUTA_CARRITO_CASA_BERMEJO`).
 export const TENANT = 'casa-bermejo';
 export const FLUJO_PRODUCCION = 'casa-bermejo.json';

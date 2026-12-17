@@ -47,10 +47,10 @@ const ARCHIVO_DE_DATOS_CRM = join(AQUI, '../../../admin/scripts/datos/bellido/cr
 const CREDENCIAL_CRM = (tenant) => `Google Sheets miniCRM (crm-${tenant})`;
 const TENANT_CRM = 'bellido';
 /** Los 8 nodos de la rama del miniCRM (el modulo `crm` los genera). */
-const NODOS_DE_CRM = ['Prospecto para la planilla', 'Buscar teléfono en planilla', 'Leer IDs de la planilla', 'Leer encabezados de la planilla', 'Decidir fila de la planilla', '¿Acción de la planilla?', 'Agregar fila', 'Actualizar fila'];
+const NODOS_DE_CRM = ['Prospecto para la planilla', 'Esperar la otra fila', 'Buscar teléfono en planilla', 'Leer IDs de la planilla', 'Leer encabezados de la planilla', 'Decidir fila de la planilla', '¿Acción de la planilla?', 'Agregar fila', 'Actualizar fila'];
 const verificar = process.argv.includes('--verificar');
 /** Tope de nodos de Bellido. 73 (71 + 2 del indicador de escritura, 21/11/2026) + 4 de la ráfaga: autorizado por Andres el 25/11/2026 («Sí, +4 nodos por flujo»). */
-const TOPE_DE_NODOS = 77;
+const TOPE_DE_NODOS = 78; // +1 «Esperar la otra fila» del miniCRM común (16/12/2026)
 
 const leer = (ruta) => readFileSync(join(AQUI, ruta), 'utf8');
 // Cinco nodos de este flujo son VARIANTES DECLARADAS de core (`Flujos/src/core/sin-agente/agenda/`, B4, 08/12/2026): el archivo vive en core, sin nombres de cliente, y el nodo armado TERMINA en él (lo reconoce M4).

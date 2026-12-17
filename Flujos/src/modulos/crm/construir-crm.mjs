@@ -103,11 +103,18 @@ export function injertarCrm(flujo, mapa) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
-// ramaCrm: LA RAMA SE GENERA, NO SE COPIA (PR-F0). 8 nodos que cuelgan de «Armar mensajes» por debajo del envio al cliente:
-//   Prospecto para la planilla > Buscar telefono > Leer IDs > Leer encabezados > Decidir fila > ¿accion? (Switch) > Agregar fila | Actualizar fila.
+// ramaCrm: LA RAMA SE GENERA, NO SE COPIA (PR-F0). 9 nodos que cuelgan de «Armar mensajes» por debajo del envio al cliente:
+//   Prospecto para la planilla > Esperar la otra fila > Buscar telefono > Leer IDs > Leer encabezados > Decidir fila > ¿accion? (Switch) > Agregar fila | Actualizar fila.
 // Las lecturas leen lo minimo (A..ultima letra del bot): nunca la letra de `equipo.diagnostico`. La credencial llega por parametro (`@@cred:...`), nunca de datos.
 // MENSAJES: ninguno.
 const NODO_SWITCH = '¿Acción de la planilla?';
+// UNA FILA POR CONVERSACION TAMBIEN CON DOS MENSAJES SEGUIDOS (16/12/2026, dos contactos con la fila repetida). Cada mensaje corre su ejecucion; si las dos leian la hoja antes
+// de que la otra escribiera, las dos agregaban. Sheets no tiene candado, pero el servidor si sabe quien abrio: solo UN mensaje recibe `atencion.conversacionNueva` true. Quien NO abrio
+// una conversacion de hace menos de 2 minutos espera 8 s ANTES de leer: para entonces la fila del que abrio ya esta, y la actualiza. Si no esta (la otra ejecucion fallo o filtro el
+// mensaje), la crea como siempre: nunca falta una fila. Los demas turnos esperan 1 s. El cliente no espera: la rama corre despues del envio. LIMITE: si la ejecucion que abrio tarda
+// mas de 8 s de mas que esta, todavia puede repetirse. MENSAJES: ninguno.
+export const NODO_ESPERA = 'Esperar la otra fila';
+export const ESPERA_OTRA_FILA = "={{ (() => { try { const r = $('Reportar mensaje (entrante)').first().json || {}; let c = r.body === undefined ? r : r.body; if (typeof c === 'string') c = JSON.parse(c); const desde = Number($json.conversacionDesdeMs); const edad = Date.now() - desde; return desde > 0 && edad <= 120000 && !(c && c.atencion && c.atencion.conversacionNueva === true) ? 8 : 1; } catch (e) { return 1; } })() }}";
 const DOC = { __rl: true, mode: 'id', value: "={{ $('Config del negocio').first().json.planillaProspectosId }}" };
 const HOJA = { __rl: true, mode: 'name', value: "={{ $('Config del negocio').first().json.planillaProspectosHoja }}" };
 const FORMATO_LECTURA = { values: { general: 'FORMATTED_VALUE', date: 'FORMATTED_STRING' } };
@@ -124,6 +131,8 @@ export function ramaCrm({ desde = 'Armar mensajes', credencial, paquete = 'crm-d
   const nodes = [
     { id: 'prospecto-para-la-planilla', name: 'Prospecto para la planilla', type: 'n8n-nodes-base.code', typeVersion: 2, position: [x, y], parameters: { jsCode: '@@medio:crm-prospecto' },
       notes: 'Deja pasar solo al prospecto que «Armar mensajes» decidio guardar. Sin ninguno, Google ni se consulta.' },
+    { id: 'esperar-la-otra-fila', name: NODO_ESPERA, type: 'n8n-nodes-base.wait', typeVersion: 1.1, position: [x + 120, y], parameters: { resume: 'timeInterval', amount: ESPERA_OTRA_FILA, unit: 'seconds' },
+      notes: 'Dos mensajes seguidos al abrir la conversacion: el que no la abrio espera 8 s y encuentra la fila del otro. Los demas, 1 s. Va despues del envio: el cliente no espera.' },
     lectura('buscar-telefono-en-planilla', 'Buscar teléfono en planilla', [x + 240, y], 'A3:J', {
       filtros: { filtersUI: { values: [{ lookupColumn: 'Teléfono WhatsApp', lookupValue: '={{ $json.telefono }}' }, { lookupColumn: 'Teléfono WhatsApp', lookupValue: "={{ '+' + $json.telefono }}" }] }, combineFilters: 'OR' },
       opciones: { returnFirstMatch: false } }, 'Solo las filas de este telefono y solo hasta la ultima columna del bot; nunca las del equipo.'),
@@ -156,7 +165,8 @@ export function ramaCrm({ desde = 'Armar mensajes', credencial, paquete = 'crm-d
     while (conexiones[de].main.length <= salida) conexiones[de].main.push([]);
     conexiones[de].main[salida].push({ node: a, type: 'main', index: 0 });
   };
-  unir('Prospecto para la planilla', 'Buscar teléfono en planilla');
+  unir('Prospecto para la planilla', NODO_ESPERA);
+  unir(NODO_ESPERA, 'Buscar teléfono en planilla');
   unir('Buscar teléfono en planilla', 'Leer IDs de la planilla');
   unir('Leer IDs de la planilla', NODO_ENCABEZADOS);
   unir(NODO_ENCABEZADOS, 'Decidir fila de la planilla');
@@ -190,6 +200,12 @@ export function hallazgosCrm(flujo, mapa) {
   const decidir = nodos.find((x) => x.name === 'Decidir fila de la planilla');
   const conSenales = decidir && typeof (decidir.parameters || {}).jsCode === 'string' && decidir.parameters.jsCode.includes('const CRM_ADAPTADOR');
   const enc = nodos.find((x) => x.name === NODO_ENCABEZADOS);
+  if (conSenales) { // la espera que evita la fila repetida: con su expresion exacta y entre el prospecto y la primera lectura
+    const espera = nodos.find((x) => x.name === NODO_ESPERA);
+    const va = (de, hacia) => ((((flujo.connections || {})[de] || {}).main || [])[0] || []).some((d) => d.node === hacia);
+    if (!espera || (espera.parameters || {}).amount !== ESPERA_OTRA_FILA || !va('Prospecto para la planilla', NODO_ESPERA) || !va(NODO_ESPERA, 'Buscar teléfono en planilla') || va('Prospecto para la planilla', 'Buscar teléfono en planilla'))
+      h.push(`falta «${NODO_ESPERA}» entre «Prospecto para la planilla» y «Buscar teléfono en planilla»: dos mensajes seguidos repiten la fila`);
+  }
   if (conSenales && !enc) h.push(`el paquete de senales exige el nodo «${NODO_ENCABEZADOS}»`);
   if (decidir && !/\$\('Leer IDs de la planilla'\)\.all\(\)/.test(String((decidir.parameters || {}).jsCode ?? ''))) h.push('«Decidir fila de la planilla» tiene que leer los IDs por nombre ($(\'Leer IDs de la planilla\')), no por $input');
   if (enc) {

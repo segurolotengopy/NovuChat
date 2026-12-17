@@ -115,7 +115,7 @@ const PUENTES_FUERA_DE_PRUEBA = { '¿Avisar de verdad?': 0 };
 // +10: el miniCRM de Q'Taco 3727 (módulo `crm`, `ramaCrm`: 8 nodos) y la IMAGEN de las campañas (2 nodos), de 71 a 81 (Andres, 06/11/2026: «D2 = tope de nodos aprobado»). 81 = 69 + 2 (cupos) + 2 (imagen) + 8 (miniCRM).
 // El miniCRM solo lo lleva `venta-minima.qtaco-3727.json` (dato `crm`); reconciliado en la integración: el 3727 queda en 81 (el tope, sin margen), qtaco en 73. Ver DISENO.md y docs/versiones-por-cliente.md.
 // +3: la rama del guardado de la IMAGEN SALIENTE del asistente (QR por enlace; plan del 16/11/2026, bloque 2a): «Preparar guardado (saliente)», «Descargar enlace (guardado saliente)» y «Guardar imagen enviada». 84 = 81 + 3 (qtaco 76); declarado en docs/versiones-por-cliente.md, pendiente de aprobación de Andres.
-const TOPE_DE_NODOS = 86; // +2 el indicador de escritura (21/11/2026, Andres)
+const TOPE_DE_NODOS = 87; // +1 «Esperar la otra fila» del miniCRM común (16/12/2026);  +2 el indicador de escritura (21/11/2026, Andres)
 
 // LA SEGUNDA ENTRADA DE PRODUCCIÓN: el carrito del catálogo web (como el del Demo B). Un solo webhook, con este nombre exacto,
 // su credencial de cabecera (la de la ingesta), `responseMode: onReceived` y la ruta como marcador (una URL de capacidad que
@@ -349,7 +349,7 @@ function armar(datos, archivo) {
 // EL miniCRM DE Q'TACO (módulo `crm`). SOLO con el dato `crm` (hoy `qtaco-3727.json`); sin él no hay un solo nodo de planilla y «Armar mensajes» no calcula nada.
 // La rama de 8 nodos la genera `ramaCrm` (no se copia); el mapa de columnas es DATO del tenant y lo valida el mismo `crmValidarMapa` que corre en n8n. MENSAJES: 0.
 // =====================================================================================================
-const NODOS_DE_CRM = ['Prospecto para la planilla', 'Buscar teléfono en planilla', 'Leer IDs de la planilla', 'Leer encabezados de la planilla', 'Decidir fila de la planilla', '¿Acción de la planilla?', 'Agregar fila', 'Actualizar fila'];
+const NODOS_DE_CRM = ['Prospecto para la planilla', 'Esperar la otra fila', 'Buscar teléfono en planilla', 'Leer IDs de la planilla', 'Leer encabezados de la planilla', 'Decidir fila de la planilla', '¿Acción de la planilla?', 'Agregar fila', 'Actualizar fila'];
 const PAQUETES_CRM = (() => {
   const r = rutasPaqueteCrmSenales();
   const lee = (rutas) => rutas.map((x) => readFileSync(x, 'utf8').trimEnd());

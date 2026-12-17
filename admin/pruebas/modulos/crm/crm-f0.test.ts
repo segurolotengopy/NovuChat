@@ -179,10 +179,10 @@ describe('el nodo «Decidir fila» con el paquete de señales', () => {
   it('usa CRM_ADAPTADOR: la calificación sale de las señales', () => expect(correr({ ...base, [NODO_ENCABEZADOS]: [filaEnc()] })[0].json[T.calif]).toBe('Alta'));
 });
 
-describe('ramaCrm: 8 nodos generados', () => {
+describe('ramaCrm: 9 nodos generados', () => {
   const rama = ramaCrm({ credencial: '@@cred:crm' });
-  it('son 8, con nombres únicos, y cada conexión apunta a un nodo de la rama', () => {
-    expect(rama.nodes).toHaveLength(8);
+  it('son 9, con nombres únicos, y cada conexión apunta a un nodo de la rama', () => {
+    expect(rama.nodes).toHaveLength(9);
     const nombres = rama.nodes.map((n: { name: string }) => n.name);
     expect(new Set(nombres).size).toBe(8);
     for (const [de, c] of Object.entries(rama.connections as Record<string, { main: Array<Array<{ node: string }>> }>)) {

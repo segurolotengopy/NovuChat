@@ -43,8 +43,8 @@ import { cargaConCarrito, hallazgosDelCarrito, injertarCarrito, marcadorDeRuta, 
 
 const AQUI_ARMADOR = dirname(fileURLToPath(import.meta.url));
 export const ORIGEN_DEL_RECEPTOR = join(AQUI_ARMADOR, '../../core/receptor/entrada-del-receptor.plantilla.json');
-/** Los 8 nodos de la rama del miniCRM (el módulo `crm` los genera). */
-export const NODOS_DE_CRM = ['Prospecto para la planilla', 'Buscar teléfono en planilla', 'Leer IDs de la planilla', 'Leer encabezados de la planilla', 'Decidir fila de la planilla', '¿Acción de la planilla?', 'Agregar fila', 'Actualizar fila'];
+/** Los 9 nodos de la rama del miniCRM (el módulo `crm` los genera). */
+export const NODOS_DE_CRM = ['Prospecto para la planilla', 'Esperar la otra fila', 'Buscar teléfono en planilla', 'Leer IDs de la planilla', 'Leer encabezados de la planilla', 'Decidir fila de la planilla', '¿Acción de la planilla?', 'Agregar fila', 'Actualizar fila'];
 export const CREDENCIAL_CRM = (tenant) => `Google Sheets miniCRM (crm-${tenant})`;
 
 /** Los nodos que completa el PR-3 (conversación, cotejo del comprobante, derivación y avisos). Con ellos el flujo llega a 47. `--publicable` los exige. */
@@ -701,7 +701,7 @@ export function crearArmadorDeVenta(manifiesto) {
     const plantilla = JSON.parse(JSON.stringify(proyecto.plantilla));
     const quitar = new Set(Array.isArray(v.quitar) ? v.quitar : (v.quitar ? [v.quitar] : []));
     plantilla.nodes = plantilla.nodes.filter((n) => !quitar.has(n.name));
-    // LA RAMA DEL miniCRM se GENERA (módulo `crm`), no se copia: 8 nodos debajo de «Armar mensajes» y encima de «Resumen del turno», que sigue siendo el último. La credencial la calcula el tenant, no sale de los datos.
+    // LA RAMA DEL miniCRM se GENERA (módulo `crm`), no se copia: 9 nodos debajo de «Armar mensajes» y encima de «Resumen del turno», que sigue siendo el último. La credencial la calcula el tenant, no sale de los datos.
     if (CRM) {
       const rama = ramaCrm(CRM.rama);
       plantilla.nodes.push(...rama.nodes);
