@@ -257,4 +257,4 @@ Plan: `NOVUCHAT_bermejo-E4-plan-paralelo_2026-12-16.md`. Se incluyen desde su fu
 - **Pendiente (dueño: Rearquitectura/E5):** `DV_RE_VERBO_PEDIR` (F) copia a `EP_RE_VERBO_PEDIR` (A1): unificarlos exige un parámetro nuevo en F, no es trivial y no cambia la conducta (hoy `bmPideDatoProhibido` usa la copia de F). Se anota, no se toca.
 - **Defectos previos anotados, sin tocar (E4 conserva la conducta):** (a) el aviso de alias nombra una sola diferencia (dueño: Cobros); (b) la pregunta «¿cuál es su…?» sale en tuteo en un caso de A1; (c) «Verifiqué los precios» no lo detecta el filtro de precios (F); (d) `cxEnlaceCatalogo` con `panel.cuerpo` nulo devuelve vacío en lugar de lanzar (B1: más seguro que antes; la paridad no lo ve).
 - **Revisión de seguridad:** las piezas E (alias, cobro) y A2 (nombre y documento) piden revisión formal del agente `seguridad`; no se invocó aquí, la hace el revisor. El comprobante sigue nombrando todas las diferencias y nada dice «acreditado», «pago verificado» ni «recibimos tu pago».
-- **Tope de código propio:** 2.090 líneas medidas (bajó de 3.423).
+- **Tope de código propio:** 2.092 líneas medidas (bajó de 3.423).

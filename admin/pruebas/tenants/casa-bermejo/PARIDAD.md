@@ -52,5 +52,5 @@ Qué hace E4: integra en el flujo de Casa Bermejo las nueve piezas comunes nueva
 2. 0 mensajes y 0 nodos agregados o quitados (72 y 66); los JSON de los demás flujos quedan idénticos.
 3. En `Flujos/src` solo se AGREGAN las nueve piezas (más sus pruebas); ninguna pieza existente se edita (no se tocó `texto-de-venta.js` ni `comprobante-diferencias.js`).
 4. Cada pieza tiene su prueba de equivalencia contra un golden grabado con las `bm*` de `origin/main` 8ef54c7ba (`e4/*.golden.json`): en CI solo se LEE. Como las `bm*` originales ya no existen, el golden de A1 y A2 no se puede regrabar desde el código vivo (la prueba lo dice en voz alta); el de B1 y B2 tampoco.
-5. `lineasMax` de Casa Bermejo baja de 3.423 a 2.090 (medido con la definición de `codigo-propio.test.ts`).
+5. `lineasMax` de Casa Bermejo baja de 3.423 a 2.092 (medido con la definición de `codigo-propio.test.ts`).
 6. Los datos de las piezas viven en `admin/scripts/datos/casa-bermejo/config-base.json` (los fragmentos `e4/*.datos.json` se borraron al unirlos).
