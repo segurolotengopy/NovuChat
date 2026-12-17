@@ -16,13 +16,14 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { rutaDeNodoVM } from './lib/venta-minima-fuentes';
 import { ejecutar, type J } from './lib/flujo';
 import { editarJson, leer, nodoDe, verificarEnCopia } from './lib/venta-minima-mundo';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/clientes/venta-minima/src');
 const COMUN = readFileSync(join(RAIZ, 'lib/comun.js'), 'utf8');
 const SESION = readFileSync(join(RAIZ, '../../../src/core/sin-agente/sesion.js'), 'utf8');
-const nodoFuente = (n: string): string => readFileSync(join(RAIZ, `nodos/${n}.js`), 'utf8');
+const nodoFuente = (n: string): string => readFileSync(rutaDeNodoVM(n, RAIZ), 'utf8');
 
 const AHORA = Date.UTC(2026, 9, 5, 14);
 const MIN = 60_000;

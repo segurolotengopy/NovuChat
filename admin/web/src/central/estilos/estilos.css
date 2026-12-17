@@ -29,48 +29,35 @@
    -------------------------------------------------------------------------- */
 
 /* ── Armazón de página ──────────────────────────────────────────────────
-
-   UNA CONSOLA NO ES UNA LANDING, Y ESTE ES EL PUNTO DONDE SE SEPARAN.
-
-   `novuchat.site` corta en 1180px, y con razón: una web es texto corrido y una
-   línea de más de 75 caracteres se lee mal. La consola es otra cosa —tablas de
-   pedidos, cuadrículas de tarjetas, hilos de conversación— y ahí el ancho es
-   INFORMACIÓN: cada columna que entra es una columna que el negocio no tiene
-   que ir a buscar de costado. Con el corte en 1180 sobre un monitor de 1700,
-   las tarjetas del tablero quedaban apretadas en el medio con medio metro de
-   crema vacía al costado.
-
-   Así que acá el ancho es fluido y el tope está muy arriba (1920px, para que
-   una pantalla ultra ancha no deje filas de tabla de dos metros que obligan a
-   barrer la cabeza). Lo que SÍ conserva un tope de lectura es el texto: los
-   párrafos de ayuda por `--ancho-lectura` y los campos de formulario por su
-   propio `max-width`. Ensanchar la página no ensancha la prosa.
-
-   El respiro lateral crece con la pantalla en vez de ser un número fijo: 17.6px
-   en un celular, hasta 64px en un monitor. Un margen de 17px sobre 1900px de
-   ancho se ve como un error de maquetación.
+   El ancho es fluido, con un tope muy arriba (1920px): en una consola cada
+   columna que entra es información. Lo que SÍ conserva un tope de lectura es el
+   texto (`--ancho-lectura`) y los campos, por su propio `max-width`.
 
    `#raiz > section` y no `section` a secas: las páginas devuelven una sección
-   al tope, pero adentro hay OTRAS secciones —el bloque «Acceso del equipo» del
-   ingreso, por ejemplo— que no son páginas y no deben llevar el margen ni el
-   respiro de una. Con el selector suelto, ese bloque se llevaba 64px de aire
-   abajo y se despegaba del formulario al que pertenece.
-
-   `#raiz` es el nodo de montaje de `index.html`, y las páginas cuelgan
-   DIRECTAMENTE de él porque las rutas las envuelven en fragmentos, que no
-   crean nodos. Verificado contra la consola desplegada. Si alguna vez una ruta
-   mete un `<div>` de por medio, la página pierde su caja y se nota al toque:
-   el contenido se va contra el borde izquierdo. */
+   al tope, pero adentro hay OTRAS secciones que no son páginas y no deben
+   llevar el margen de una. `#raiz` es el nodo de montaje de `index.html`. */
 :root {
   --ancho-consola: 1920px;
-  --respiro-lateral: clamp(var(--space-4), 3.5vw, var(--space-16));
+  --respiro-lateral: var(--space-8);
 }
 #raiz > section {
   max-width: var(--ancho-consola);
   margin-inline: auto;
-  padding: var(--space-8) var(--respiro-lateral) var(--space-16);
+  padding: 0 var(--respiro-lateral) var(--space-16);
 }
-#raiz > section > h2:first-child { margin-bottom: var(--space-6); }
+/* El título de la pantalla es una franja de 40 px con su línea, de borde a borde. */
+#raiz > section > h2:first-child, #raiz > section > .titulo-con-pista:first-child:has(> h2) {
+  display: flex; align-items: center; min-height: 40px;
+  margin: 0 calc(-1 * var(--respiro-lateral)) var(--space-4); padding: 4px var(--respiro-lateral);
+  border-bottom: 1px solid var(--color-divider);
+}
+/* Aire entre bloques: un subtítulo o un párrafo no va pegado a la tabla, el formulario o el aviso de arriba. */
+#raiz > section > h3:not(:first-child) { margin-top: var(--space-6); }
+#raiz > section > :is(form, table, .vacio, .aviso-datos) + :not(h3) { margin-top: var(--space-4); }
+/* Inicio no cuelga una sección: sus bloques van sueltos en `#raiz` y quedaban contra los bordes. */
+#raiz > :is(.cuadricula, .periodos, .tarjeta, .vacio, .aviso-datos, .card, .edicion-crm, .text-muted, .situacion) { margin-inline: var(--respiro-lateral); }
+#raiz > .periodos { margin-top: var(--space-4); }
+:is(#raiz, #raiz > section) > .tarjeta { margin-bottom: var(--space-4); }
 /* La cabecera comparte el ancho y el respiro del contenido. Si no, el nombre
    de arriba a la izquierda no queda alineado con el título de la pantalla y se
    lee como dos páginas superpuestas. */
@@ -82,7 +69,8 @@
 /* En un celular el aire de arriba y de abajo también sobra: lo que se quiere
    ahí es que entre contenido en la primera pantalla. */
 @media (max-width: 40rem) {
-  #raiz > section { padding-top: var(--space-6); padding-bottom: var(--space-10); }
+  :root { --respiro-lateral: var(--space-4); }
+  #raiz > section { padding-bottom: var(--space-10); }
 }
 
 /* ── Cabecera y menú lateral ────────────────────────────────────────────
@@ -91,22 +79,20 @@
    pantalla; ahora viven en una barra izquierda que se abre con el sándwich
    (pedido de Andres), en escritorio y en celular.
 
-   El `<nav>` va DENTRO del `<header>` a propósito: `.cabecera` lleva
-   `backdrop-filter`, y eso vuelve a la cabecera el bloque contenedor de todo
-   descendiente `position: fixed`, que dejaría de ser fijo. Por eso el panel es
-   `absolute` bajo la cabecera (`top: 100%`, justo bajo la barra de una línea)
+   El `<nav>` va DENTRO del `<header>`: el panel es `absolute` bajo la cabecera
+   (`top: 100%`)
    y su alto se calcula con la altura REAL de la cabecera, que mide
    `useMenuLateral.ts` y publica en `--alto-cabecera-real`. */
 :root { --ancho-menu: 15rem; }
 .cabecera .boton-menu {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 44px; height: 44px; padding: 0; flex: none;
-  border: 0; border-radius: var(--radius-md); background: transparent;
+  width: var(--alto-barra); height: var(--alto-barra); padding: 0; flex: none;
+  border: 0; border-radius: var(--radius-control); background: transparent;
   color: var(--color-text); cursor: pointer;
 }
 /* Sin opciones no hay menú que abrir (lo decide `useMenuLateral.ts`). */
 [data-menu-lateral="vacio"] .cabecera .boton-menu { display: none; }
-.cabecera .boton-menu:hover { background: color-mix(in srgb, var(--color-accent) 8%, transparent); }
+.cabecera .boton-menu:hover { background: var(--fondo-alterno); }
 .cabecera .boton-menu:focus-visible,
 .cabecera .menu-lateral a:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 
@@ -136,16 +122,39 @@
   [data-menu-lateral="abierto"] .cabecera .menu-lateral { transition: none; }
 }
 
+/* GRUPOS DEL MENÚ (15/12/2026): icono y nombre del grupo, y debajo sus opciones alineadas con el nombre.
+   `flex: none`: en una pantalla baja el panel se desplaza, no se aplastan las opciones. */
+.cabecera .menu-grupo, .cabecera .menu-suelta, .cabecera .menu-lateral > a { flex: none; }
+.cabecera .menu-grupo-titulo {
+  display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--alto-opcion);
+  padding: 2px var(--space-4); border: 0; border-radius: 0; background: transparent; color: var(--color-text);
+  font: inherit; font-size: var(--tipo-control); font-weight: 500; text-align: start; cursor: pointer;
+}
+.cabecera .menu-grupo-titulo:hover { background: var(--fondo-alterno); }
+.cabecera .menu-grupo-titulo:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+.cabecera .menu-grupo-titulo.es-actual { color: var(--color-accent); }
+.cabecera .menu-icono, .cabecera .menu-flecha {
+  width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
+  stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round;
+}
+.cabecera .menu-flecha { width: 12px; height: 12px; margin-inline-start: auto; color: var(--color-mutado); }
+.cabecera .menu-grupo-titulo[aria-expanded="true"] .menu-flecha { transform: rotate(90deg); }
+.cabecera .menu-lateral .menu-grupo-opciones a:not(.btn), .cabecera .menu-lateral .menu-suelta a:not(.btn) {
+  padding-inline-start: calc(var(--space-4) + 16px + var(--space-3) - 2px);
+}
+.cabecera .menu-suelta { position: relative; }
+.cabecera .menu-suelta .menu-icono { position: absolute; inset-inline-start: var(--space-4); top: 50%; transform: translateY(-50%); pointer-events: none; }
+
 /* PIE DEL MENÚ: «Mi cuenta» y «Salir» (17/11/2026; antes iban sueltos en la barra de arriba). `margin-top: auto`
    los baja al fondo del panel; «Salir» es un botón que se ve como una opción más del menú. */
 .cabecera .menu-pie { position: sticky; bottom: calc(-1 * var(--space-2)); margin-top: auto; padding-top: var(--space-2); background: var(--color-bg); border-top: 1px solid var(--color-divider); display: flex; flex-direction: column; }
 .cabecera .menu-salir {
-  display: flex; align-items: center; justify-content: flex-start; min-height: 44px; width: 100%;
-  padding: var(--space-1) var(--space-4); border: 0; border-inline-start: 3px solid transparent; border-radius: 0;
-  background: transparent; color: color-mix(in srgb, var(--color-text) 72%, transparent);
-  font: inherit; font-size: 15px; text-align: start; cursor: pointer;
+  display: flex; align-items: center; justify-content: flex-start; min-height: var(--alto-opcion); width: 100%;
+  padding: 2px var(--space-4); border: 0; border-inline-start: 2px solid transparent; border-radius: 0;
+  background: transparent; color: var(--color-text);
+  font: inherit; font-size: var(--tipo-control); text-align: start; cursor: pointer;
 }
-.cabecera .menu-salir:hover { color: var(--color-text); background: color-mix(in srgb, var(--color-accent) 8%, transparent); }
+.cabecera .menu-salir:hover { color: var(--color-text); background: var(--fondo-alterno); }
 .cabecera .menu-salir:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 
 /* DÓNDE ESTOY PARADO.
@@ -157,15 +166,12 @@
 /* `:not(.btn)` no es decorativo: el sistema trae `.nav a:not(.btn)` con
    `color: inherit`, que pesa más que un selector pelado y le ganaba a este color. */
 .cabecera .menu-lateral a:not(.btn), .cabecera > .contenedor > a:not(.btn) {
-  /* Los enlaces en reposo van apagados y el activo a color pleno. En el tema
-     claro el acento es la pizarra `#2f3a44`, casi el mismo tono que el texto:
-     sin este contraste el «activo» se apoyaría solo en la barra. */
-  color: color-mix(in srgb, var(--color-text) 72%, transparent);
+  color: var(--color-text);
 }
 .cabecera .menu-lateral a:not(.btn) {
-  display: flex; align-items: center; min-height: 44px;
-  padding: var(--space-1) var(--space-4);
-  border-inline-start: 3px solid transparent;
+  display: flex; align-items: center; min-height: var(--alto-opcion);
+  padding: 2px var(--space-4);
+  border-inline-start: 2px solid transparent;
 }
 .cabecera > .contenedor > a:not(.btn) {
   padding-block: var(--space-1);
@@ -173,13 +179,12 @@
 }
 .cabecera .menu-lateral a:not(.btn):hover,
 .cabecera > .contenedor > a:not(.btn):hover { color: var(--color-text); }
+.cabecera .menu-lateral a:not(.btn):not([aria-current="page"]):hover { background: var(--fondo-alterno); }
 .cabecera a:not(.btn)[aria-current="page"] {
   color: var(--color-accent);
 }
-.cabecera .menu-lateral a:not(.btn)[aria-current="page"] { border-inline-start-color: var(--color-accent); }
+.cabecera .menu-lateral a:not(.btn)[aria-current="page"] { border-inline-start-color: var(--color-accent); background: var(--color-seleccion); font-weight: 500; }
 .cabecera > .contenedor > a:not(.btn)[aria-current="page"] { border-bottom-color: var(--color-accent); }
-/* NO cambia el grosor de la letra a propósito: Archivo salta de 400 a 800 y el
-   enlace activo se ensancharía, corriendo de lugar a los demás. */
 
 /* ESCRITORIO: con el menú abierto, el RELLENO izquierdo de `#raiz` le hace
    lugar y la cabecera lo deshace con un margen negativo para seguir a todo lo
@@ -237,27 +242,14 @@
   padding-inline-start: var(--space-3); border-inline-start: 1px solid var(--color-divider);
 }
 .franja-comercio-nombre {
-  font-size: 14px; font-weight: 600;
-  color: color-mix(in srgb, var(--color-text) 85%, transparent);
+  font-size: var(--tipo-menor); font-weight: 500;
+  color: var(--color-text);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap !important;
 }
 .franja-comercio .tag { flex: none; }
-.franja-comercio .tag { padding: 2px 10px; font-size: 11px; letter-spacing: .06em; font-weight: 600; }
-/* Los colores salen de los tokens de estado, que el tema oscuro redefine: en
-   claro y en oscuro el chip es un tinte del color sobre el fondo, con el texto
-   del tema encima, igual que `.tag-aviso`. PRODUCCIÓN en el verde de «ok»;
-   PRUEBA en el ámbar de aviso, porque lo que se toca ahí no llega a clientes
-   que pagan y conviene que se note. */
-.tag-modo-produccion {
-  background: color-mix(in srgb, var(--color-ok) 16%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-ok) 55%, transparent);
-  color: var(--color-text);
-}
-.tag-modo-prueba {
-  background: color-mix(in srgb, var(--color-aviso) 16%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-aviso) 55%, transparent);
-  color: var(--color-text);
-}
+/* PRODUCCIÓN en el verde de «ok»; PRUEBA en el ámbar de aviso, para que se note. */
+.tag-modo-produccion { background: var(--fondo-ok); color: var(--color-ok); }
+.tag-modo-prueba { background: var(--fondo-aviso); color: var(--color-aviso); }
 
 /* Una tabla de seis columnas no entra en un celular. Antes desbordaba la
    página entera: se arrastraba TODO de costado, con el formulario y el título
@@ -267,6 +259,10 @@
   #raiz > section > table, #raiz > section > .table {
     display: block; overflow-x: auto; -webkit-overflow-scrolling: touch;
   }
+  /* La tabla ya se desliza: no hace falta partir «Vargas» ni un teléfono por la mitad. */
+  /* `!important`: `TextoSeguro` escribe `anywhere` en línea, que encoge la columna a un par de letras. `break-word` sigue
+     cortando un texto hostil sin espacios, pero dentro de la tabla, que es la que se desliza. */
+  #raiz > section > :is(table, .table) td span { overflow-wrap: break-word !important; }
 }
 
 /* ── Controles de formulario ────────────────────────────────────────────
@@ -290,27 +286,27 @@
   /* Tope de lectura para los formularios que NO están en cuadrícula. Dentro de
      una celda, quien acota es la celda y este número no llega a aplicar. */
   max-width: 34rem;
-  min-height: 48px;
-  padding: 10px 14px;
+  min-height: var(--alto-control);
+  padding: 4px 9px;
   border: 1px solid var(--color-borde-control);
-  border-radius: var(--radius-pildora);
+  border-radius: var(--radius-control);
   background: var(--color-surface);
   color: var(--color-text);
   caret-color: var(--color-accent);
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: var(--tipo-control);
   line-height: 1.4;
 }
 :where(input, select, textarea):hover { border-color: var(--color-accent); }
 :where(input, select, textarea):focus-visible { border-color: var(--color-accent); }
-:where(textarea) { min-height: 96px; border-radius: var(--radius-md); resize: vertical; }
+:where(textarea) { min-height: 64px; padding-block: 7px; resize: vertical; }
 /* Las casillas y los radios no son cajas de texto: se les devuelve su tamaño
    natural, que la regla de arriba les había quitado. */
 :where(input[type="checkbox"], input[type="radio"]) {
   width: auto; min-height: 0; padding: 0; display: inline-block;
   accent-color: var(--color-accent);
 }
-:where(input[type="file"]) { padding: 10px 14px; border-radius: var(--radius-md); }
+:where(input[type="file"]) { padding: 4px 9px; }
 :where(input[type="color"]) { width: 56px; padding: 4px; }
 
 /* ── El ancho del campo dice qué se espera adentro ──────────────────────
@@ -340,7 +336,7 @@
    así que nunca puede llevar información que haga falta después. Lo que el
    campo significa vive en su rótulo; acá va cómo se ve una respuesta buena. */
 :where(input, textarea)::placeholder {
-  color: color-mix(in srgb, var(--color-text) 45%, transparent);
+  color: var(--color-mutado);
   opacity: 1;   /* Firefox lo baja a .54 por su cuenta y queda ilegible. */
 }
 
@@ -352,11 +348,11 @@
    conviven los dos. */
 .con-moneda { display: inline-flex; align-items: center; position: relative; }
 .con-moneda .moneda {
-  position: absolute; left: 14px;
-  font-size: 14px; pointer-events: none;
-  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  position: absolute; left: 9px;
+  font-size: var(--tipo-menor); pointer-events: none;
+  color: var(--color-mutado);
 }
-.con-moneda input { padding-left: 44px; }
+.con-moneda input { padding-left: 36px; }
 
 /* La etiqueta envuelve al control: `<label>Texto <input/></label>`. El texto
    toma el tamaño chico del sistema y el control recupera el suyo, porque si no
@@ -364,8 +360,8 @@
 :where(form label, .campo) {
   display: block;
   margin: 0 0 var(--space-4);
-  font-size: 13px;
-  color: color-mix(in srgb, var(--color-text) 80%, transparent);
+  font-size: var(--tipo-menor);
+  color: var(--color-mutado);
 }
 :where(form label) > :where(input, select, textarea) { margin-top: 5px; color: var(--color-text); }
 
@@ -391,18 +387,18 @@
 #raiz > section form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
-  gap: 0 var(--space-8);
+  gap: 0 var(--space-4);
   /* Sin esto las celdas de una fila se estiran a la altura de la más alta y un
      `<select>` de una línea queda del alto de un `<textarea>`. */
   align-items: start;
 }
-#raiz > section form > :where(h2, h3, h4, hr, table, fieldset, .ancho-total) {
+#raiz > section form > :where(h2, h3, h4, hr, table, fieldset, .ancho-total, .titulo-con-pista) {
   grid-column: 1 / -1;
 }
 /* Aire ANTES de cada sección, no después. En una sola columna el salto de
    tamaño de un `<h3>` ya se ve; repartido en cuatro columnas, el título queda
    pegado a la fila de arriba y parece el rótulo del último campo. */
-#raiz > section form > :where(h2, h3, h4):not(:first-child) { margin-top: var(--space-6); }
+#raiz > section form > :where(h2, h3, h4, .titulo-con-pista):not(:first-child) { margin-top: var(--space-6); }
 /* Un párrafo suelto dentro del formulario —un aviso general, no la ayuda de un
    campo— cruza la fila. La ayuda de un campo NO va suelta: va dentro de su
    `.grupo`, porque en una cuadrícula cada hijo cae en una celda distinta y la
@@ -437,46 +433,108 @@
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: var(--accion-alto); padding: var(--accion-relleno);
   border: 1px solid var(--color-borde-control);
-  border-radius: var(--radius-pildora);
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--color-text);
-  font-family: var(--font-heading); font-size: var(--accion-fuente); font-weight: var(--font-heading-weight);
+  font-family: var(--font-heading); font-size: var(--accion-fuente); font-weight: 500;
   line-height: 1.2; cursor: pointer;
   transition: background-color .16s, color .16s;
 }
-:where(button):hover { background: color-mix(in srgb, var(--color-text) 7%, transparent); }
+:where(button):hover { background: var(--fondo-alterno); }
 :where(button):disabled { opacity: .45; cursor: not-allowed; }
 :where(button[type="submit"]) {
   margin-top: var(--space-4);
   border-color: transparent;
-  background: var(--color-accent); color: var(--color-on-accent);
+  background: var(--color-principal); color: var(--color-on-principal);
 }
-:where(button[type="submit"]):hover { background: var(--color-accent-600); }
+:where(button[type="submit"]):hover { background: var(--color-principal-encima); }
 
-:where(table) { width: 100%; border-collapse: collapse; font-size: 15px; }
+:where(table) { width: 100%; border: 1px solid var(--color-divider); border-radius: var(--radius-md); border-collapse: separate; border-spacing: 0; font-size: var(--tipo-control); }
 :where(th) {
-  padding: var(--space-2); text-align: left;
-  border-bottom: 2px solid var(--color-divider);
-  color: color-mix(in srgb, var(--color-text) 78%, transparent);
-  font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
+  height: 30px; padding: 4px var(--space-3); text-align: left;
+  border-bottom: 1px solid var(--color-divider); background: var(--fondo-alterno);
+  color: var(--color-mutado); font-size: var(--tipo-nota); font-weight: 500;
 }
-:where(td) { padding: var(--space-2); border-bottom: 1px solid color-mix(in srgb, var(--color-text) 8%, transparent); }
+:where(td) { padding: 7px var(--space-3); border-bottom: 1px solid var(--color-divider); }
+:where(tbody tr:last-child) > :where(td, th) { border-bottom: 0; }
+:where(tbody tr:hover) > :where(td) { background: var(--fondo-alterno); }
 
 /* ── Textos de ayuda ────────────────────────────────────────────────────
    La consola explica mucho a propósito: quien la usa es el dueño de una PyME,
    no un operador entrenado. */
 .ayuda {
   max-width: var(--ancho-lectura);
-  font-size: 14px;
-  color: color-mix(in srgb, var(--color-text) 75%, transparent);
+  font-size: var(--tipo-menor);
+  color: var(--color-mutado);
 }
+/* ── La pista («?») ─────────────────────────────────────────────────────
+   Guarda la explicación de un campo detrás de un botón. El botón mide 16 px a la
+   vista pero su área tocable es de 24 px (32 px en el celular). No usa `.btn`: los
+   botones de acción miden 26 px y `botones-un-tamano.test.ts` lo vigila. El globo
+   ocupa el ancho de su contenedor (`.grupo` / `.titulo-con-pista`), así en 375 px
+   queda dentro de la pantalla y el ancho de la página no crece. */
+.grupo, .titulo-con-pista, .campo-logo { position: relative; }
+.titulo-con-pista { display: flex; align-items: center; gap: var(--space-2); }
+.titulo-con-pista > :where(h2, h3, h4) { margin: 0; min-width: 0; }
+/* En la franja del título, el globo respeta el margen lateral de la página. */
+.titulo-con-pista:has(> h2) > .pista > .pista-globo { left: var(--respiro-lateral); right: var(--respiro-lateral); }
+/* El `.pista` queda sin posición para que el globo se mida contra el contenedor, no contra el botón. */
+.grupo > .pista > .pista-boton, .campo-logo > .pista > .pista-boton { position: absolute; top: 0; right: 0; }
+.pista-boton {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; min-height: 0; padding: 0; margin: 0;
+  border: 0; background: transparent; cursor: pointer;
+}
+.pista-signo {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; border-radius: 50%;
+  border: 1px solid var(--color-borde-control);
+  background: var(--fondo-alterno); color: var(--color-mutado);
+  font-size: var(--tipo-nota); font-weight: 600; line-height: 1;
+}
+.pista-boton:hover .pista-signo,
+.pista-boton[aria-expanded="true"] .pista-signo {
+  background: var(--color-seleccion); color: var(--color-accent); border-color: var(--color-accent);
+}
+.pista-boton:focus-visible { outline: var(--anillo-foco); outline-offset: 1px; border-radius: 50%; }
+.pista-globo {
+  position: absolute; left: 0; right: 0; top: 100%; z-index: 20;
+  box-sizing: border-box; max-width: var(--ancho-lectura);
+  margin-top: var(--space-1); padding: var(--space-3);
+  border: 1px solid var(--color-borde-control); border-radius: var(--radius-md);
+  background: var(--color-surface); color: var(--color-text);
+  box-shadow: var(--shadow-flotante);
+  font-size: var(--tipo-menor); font-weight: 400; line-height: 1.5; text-align: left;
+  overflow-wrap: anywhere;
+}
+/* El nombre del botón va como texto oculto y no en `aria-label`: así el «?» no se confunde con el campo al buscarlo por su rótulo. */
+.pista-nombre { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pista-globo[hidden] { display: none; }
+.grupo > .pista > .pista-globo, .campo-logo > .pista > .pista-globo { top: 1.75rem; }
+/* Dentro de un `<legend>`: el botón va en la línea del título y el globo se mide contra el recuadro. */
+.con-pista, .lista-editable, .paletas { position: relative; }
+.con-pista {
+  margin: 0 0 var(--space-4); padding: var(--space-2) var(--space-4) var(--space-4);
+  border: 1px solid var(--color-divider); border-radius: var(--radius-md);
+}
+.con-pista > legend { padding: 0 var(--space-2); font-size: var(--tipo-control); }
+legend > .pista > .pista-boton { margin-left: var(--space-1); vertical-align: middle; }
+legend > .pista > .pista-globo { top: var(--space-4); left: var(--space-3); right: var(--space-3); }
+/* El «?» de un campo que ocupa la fila queda pegado a su campo, que mide como mucho el ancho de un control. */
+.ancho-total > .grupo:has(> .pista) { max-width: 34rem; }
+.pista-parrafo { display: block; }
+.pista-parrafo + .pista-parrafo { margin-top: var(--space-2); }
+@media (max-width: 40rem), (pointer: coarse) {
+  .pista-boton { width: 32px; height: 32px; }
+}
+
 /* Aviso con consecuencia real: se marca con el color de advertencia del
    sistema, no con un gris más. */
 .aviso-datos {
   border-left: 3px solid var(--color-aviso);
   padding: var(--space-2) var(--space-3);
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  background: color-mix(in srgb, var(--color-aviso) 8%, transparent);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  background: var(--fondo-aviso);
   color: var(--color-text);
 }
 
@@ -484,39 +542,31 @@
    deliberadamente visible: existe para incomodar hasta que sobre. */
 .pendiente {
   display: inline-block; margin-left: var(--space-2);
-  padding: 2px 10px; border-radius: var(--radius-pildora);
-  font-size: 11px; letter-spacing: .04em; text-transform: uppercase;
-  background: color-mix(in srgb, var(--color-aviso) 18%, transparent);
+  padding: 2px 10px; border-radius: var(--radius-control);
+  font-size: var(--tipo-nota); letter-spacing: .04em; text-transform: uppercase;
+  background: var(--fondo-aviso);
   border: 1px solid color-mix(in srgb, var(--color-aviso) 50%, transparent);
   color: var(--color-text);
 }
 
-/* ── Tablero ────────────────────────────────────────────────────────────
-   Las tarjetas del tablero son las del sistema: superficie blanca, radio
-   grande y sombra corta. Antes eran un borde gris de 1px sobre el mismo fondo,
-   que es lo que las hacía ver como una hoja de cálculo. */
+/* ── Tablero ── cajas de 1 px, como las del resto de la consola. */
 .cuadricula {
   display: grid;
   /* auto-fit + minmax: una columna en el celular, las que entren en el
      escritorio, sin una sola consulta de medios. El mínimo es 17rem porque por
      debajo de eso el número grande y su rótulo se parten en dos líneas. */
   grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-  gap: var(--space-4);
-  margin-bottom: var(--space-8);
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
 }
 .tarjeta {
   display: flex; flex-direction: column; gap: var(--space-2);
-  /* El relleno acompaña al ancho de la pantalla: 17.6px en un celular, donde
-     cada píxel de contenido cuenta, y 26.4px de un monitor en adelante. */
-  padding: clamp(var(--space-4), 2.2vw, var(--space-6));
-  border-radius: var(--radius-lg);
+  padding: var(--space-3);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-md);
   background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
 }
-.tarjeta h3 {
-  margin: 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
-  color: color-mix(in srgb, var(--color-text) 70%, transparent);
-}
+.tarjeta h3 { margin: 0; font-size: var(--tipo-nota); font-weight: 500; letter-spacing: .05em; text-transform: uppercase; color: var(--color-mutado); }
 .tarjeta h3:empty { display: none; }
 .tarjeta-cuerpo { flex: 1; display: flex; flex-direction: column; gap: var(--space-2); }
 .tarjeta-cuerpo > :first-child { margin-top: 0; }
@@ -527,44 +577,43 @@
 .dato { display: flex; flex-direction: column; }
 .dato strong {
   font-family: var(--font-heading); font-weight: var(--font-heading-weight);
-  font-size: 2.2rem; line-height: 1.05; letter-spacing: -.02em;
+  font-size: var(--tipo-cifra); line-height: 1.2; letter-spacing: -.02em;
   font-variant-numeric: tabular-nums;
 }
-.dato span { font-size: 13px; color: color-mix(in srgb, var(--color-text) 72%, transparent); }
-@media (max-width: 40rem) { .dato strong { font-size: 1.8rem; } }
+.dato span { font-size: var(--tipo-menor); color: var(--color-mutado); }
 
-.titulo-negocio { font-family: var(--font-heading); font-weight: var(--font-heading-weight); font-size: 20px; margin: 0; }
+.titulo-negocio { font-family: var(--font-heading); font-weight: var(--font-heading-weight); font-size: var(--tipo-h2); margin: 0; }
 
 /* El estado vacío EXPLICA. Un vacío mudo se lee como algo roto. */
 .vacio {
   margin: 0; padding: var(--space-6);
   border: 1px dashed var(--color-borde-control);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--fondo-alterno);
-  color: color-mix(in srgb, var(--color-text) 78%, transparent);
+  color: var(--color-mutado);
 }
 
 /* ── Estados ────────────────────────────────────────────────────────────
    Los tres colores salen de los tokens con nombre (`--color-ok`, `--color-error`),
    así que el tema oscuro los cambia sin tocar nada de acá. */
 .etiqueta {
-  display: inline-block; padding: 3px 12px; border-radius: var(--radius-pildora);
-  font-size: 12px; border: 1px solid var(--color-borde-control);
+  display: inline-block; padding: 1px 7px; border-radius: var(--radius-sm);
+  font-size: var(--tipo-nota); font-weight: 500; background: var(--fondo-hundido); color: var(--color-mutado);
 }
-.etiqueta.ok { background: color-mix(in srgb, var(--color-ok) 14%, transparent); border-color: color-mix(in srgb, var(--color-ok) 45%, transparent); }
-.etiqueta.alerta { background: color-mix(in srgb, var(--color-error) 12%, transparent); border-color: color-mix(in srgb, var(--color-error) 45%, transparent); }
+.etiqueta.ok { background: var(--fondo-ok); color: var(--color-ok); }
+.etiqueta.alerta { background: var(--fondo-error); color: var(--color-error); }
 .situacion {
   /* `align-self` y no solo `inline-block`: la situación vive dentro de una
      tarjeta que es `flex` en columna, y ahí un `inline-block` se estira hasta
      el ancho completo. Se veía como una banda, no como una pastilla. */
   display: inline-block; align-self: start; width: fit-content;
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-pildora); font-size: 18px;
+  padding: 3px 10px;
+  border-radius: var(--radius-sm); font-size: var(--tipo-h3);
   font-family: var(--font-heading); font-weight: var(--font-heading-weight);
 }
-.situacion.ok { background: color-mix(in srgb, var(--color-ok) 14%, transparent); color: var(--verde-texto); }
-.situacion.alerta { background: color-mix(in srgb, var(--color-error) 12%, transparent); color: var(--color-error); }
-tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent); }
+.situacion.ok { background: var(--fondo-ok); color: var(--color-ok); }
+.situacion.alerta { background: var(--fondo-error); color: var(--color-error); }
+tr.alerta td { background: var(--fondo-error); }
 
 /* ── Conversaciones ─────────────────────────────────────────────────────
    Burbujas: la entrante en la superficie del sistema, la saliente en el verde
@@ -577,7 +626,7 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
    botones, y el resultado fue peor: una lista de teléfonos y frases sueltas,
    sin nada que dijera dónde empieza y termina cada conversación. Lo vio Andres
    el 09/09 («se han perdido los recuadros»). Ahora son fichas de verdad
-   —superficie propia, borde y sombra corta— y la abierta se marca con el
+   —superficie propia y borde— y la abierta se marca con el
    acento, no solo con un fondo apenas distinto. */
 .lista-hilos button {
   display: grid; width: 100%; text-align: left; justify-items: start;
@@ -585,20 +634,19 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
   background: var(--color-surface);
   border: 1px solid var(--color-divider);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
   font-family: var(--font-body); font-weight: 400;
 }
 .lista-hilos button:hover { border-color: var(--color-accent); background: var(--color-surface); }
 .lista-hilos button[aria-current="true"] {
   border-color: var(--color-accent);
-  box-shadow: inset 3px 0 0 var(--color-accent), var(--shadow-sm);
+  box-shadow: inset 2px 0 0 var(--color-accent);
 }
 /* La frase de vista previa, en una línea: sin esto un mensaje largo hace crecer
    la ficha y la lista deja de poder recorrerse de un vistazo. */
 .lista-hilos button > :last-child {
   display: block; max-width: 100%;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: 13px; color: color-mix(in srgb, var(--color-text) 72%, transparent);
+  font-size: var(--tipo-menor); color: var(--color-mutado);
 }
 
 /* Marca de adjunto dentro de una burbuja. Va ARRIBA del texto y no al lado:
@@ -606,31 +654,30 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
    largo. */
 .adjunto {
   display: inline-block; margin-bottom: 4px;
-  padding: 2px 10px; border-radius: var(--radius-pildora);
+  padding: 2px 10px; border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-  font-size: 12px;
+  font-size: var(--tipo-nota);
 }
 /* La columna del hilo: la cabecera con «No contactar» y, debajo, los mensajes. */
 .hilo-columna { display: grid; gap: var(--space-3); align-content: start; }
 .hilo-cabecera { padding: var(--space-2) var(--space-3); border: 1px solid var(--color-divider); border-radius: var(--radius-md); background: var(--color-surface); }
-.hilo-cabecera label { display: flex; flex-direction: row; align-items: center; gap: var(--space-2); margin: 0; font-size: 15px; color: var(--color-text); }
-.hilo-cabecera p { margin: var(--space-1) 0 0; font-size: 13px; max-width: 42rem; }
+.hilo-cabecera label { display: flex; flex-direction: row; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--tipo-control); color: var(--color-text); }
+.hilo-cabecera p { margin: var(--space-1) 0 0; font-size: var(--tipo-menor); max-width: 42rem; }
 .hilo { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
 .hilo li { max-width: 42rem; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
 .hilo .entrante { background: var(--color-surface); border: 1px solid var(--color-divider); justify-self: start; }
 .hilo .saliente { background: var(--color-accent-2-100); color: var(--color-accent-2-900); justify-self: end; }
 [data-tema="oscuro"] .hilo .saliente { background: var(--color-accent-100); color: var(--color-text); }
-.hilo time { display: block; font-size: 12px; opacity: .65; }
+.hilo time { display: block; font-size: var(--tipo-nota); color: var(--color-mutado); }
 
 /* ── Filtros y pestañas ─────────────────────────────────────────────── */
 .filtros { display: flex; gap: var(--space-4); flex-wrap: wrap; align-items: end; margin-bottom: var(--space-6); }
 .filtros label { margin: 0; }
 .filtros input, .filtros select { width: auto; min-width: 10rem; }
 .pestanas { display: flex; gap: var(--space-2); flex-wrap: wrap; margin: 0 0 var(--space-6); }
-.pestanas button[aria-pressed="true"] {
-  background: var(--color-accent); color: var(--color-on-accent); border-color: transparent;
+.pestanas button[aria-pressed="true"], .pestanas button[aria-pressed="true"]:hover {
+  background: var(--color-seleccion); color: var(--color-accent); border-color: var(--color-accent);
 }
-.pestanas button[aria-pressed="true"]:hover { background: var(--color-accent-600); }
 
 /* Enlace disfrazado de botón: se usa donde la acción es de texto, dentro de
    una frase. Se le quita todo lo de botón que la regla de elemento le puso. */
@@ -651,14 +698,14 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
 /* La marca del ingreso es la PRIMERA pantalla que ve un cliente. Llevaba solo
    el nombre en texto; ahora trae el isotipo, centrado (el `margin-right: auto`
    de `.nav-brand` sirve en la cabecera y acá lo corría a la izquierda). */
-.marca-ingreso { margin: 0 0 var(--space-1); justify-content: center; font-size: 34px; }
+.marca-ingreso { margin: 0 0 var(--space-1); justify-content: center; font-size: var(--tipo-cifra); }
 .marca-ingreso svg { color: var(--pizarra); }
 [data-tema="oscuro"] .marca-ingreso svg { color: var(--color-text); }
 .enlace-interno {
   margin-top: var(--space-10);
   min-height: 0; padding: var(--space-1); border: 0; background: none;
-  font-family: var(--font-body); font-size: 13px; font-weight: 400; letter-spacing: .04em;
-  color: color-mix(in srgb, var(--color-text) 55%, transparent);
+  font-family: var(--font-body); font-size: var(--tipo-menor); font-weight: 400; letter-spacing: .04em;
+  color: var(--color-mutado);
   text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
 }
 .enlace-interno:hover { background: none; color: var(--color-text); }
@@ -679,7 +726,7 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
 .campo-casilla input { width: auto; margin-top: .25rem; }
 /* Fila del catálogo en edición: se distingue de las demás para que se vea
    dónde está uno cuando la tabla es larga. */
-.fila-editando { background: color-mix(in srgb, var(--color-accent) 7%, transparent); }
+.fila-editando { background: var(--fondo-alterno); }
 .fila-editando .input { width: 100%; min-width: 6rem; }
 
 /* -----------------------------------------------------------------------------
@@ -698,7 +745,7 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
 .miniatura-rota {
   display: grid; place-content: center;
   font-size: .6rem; text-transform: uppercase; letter-spacing: .04em;
-  color: color-mix(in srgb, var(--color-text) 45%, transparent);
+  color: var(--color-mutado);
   border-style: dashed;
 }
 
@@ -716,9 +763,9 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
 .importador input[type="file"] { padding: .3rem; }
 
 .alerta-importar {
-  border-left: 3px solid #c62828; padding-left: .75rem;
+  border-left: 3px solid var(--color-error); padding-left: .75rem;
 }
-.alerta-texto { color: #c62828; }
+.alerta-texto { color: var(--color-error); }
 
 /* -----------------------------------------------------------------------------
    MARCA DEL CATÁLOGO WEB. El selector de color va al lado de su valor en texto:
@@ -731,7 +778,7 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
 }
 .enlace-catalogo {
   display: inline-block; margin-top: .5rem; font-family: ui-monospace, monospace;
-  font-size: .85rem; word-break: break-all;
+  font-size: var(--tipo-menor); word-break: break-all;
 }
 
 /* Veredicto de la foto de un ítem. Dos avisos que NO son lo mismo y por eso no
@@ -743,7 +790,7 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
   margin: var(--space-1) 0 0;
   padding-left: var(--space-2);
   border-left: 3px solid currentColor;
-  font-size: 13px;
+  font-size: var(--tipo-menor);
 }
 .foto-mal { color: var(--color-error); }
 .foto-dudosa { color: var(--color-aviso); }
@@ -758,7 +805,7 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
    del que después se deducen los otros dos a sus espaldas.
    -------------------------------------------------------------------------- */
 .paletas { border: 1px solid var(--borde); border-radius: var(--radio); padding: .75rem 1rem; margin: 1rem 0; }
-.paletas legend { font-size: .85rem; padding: 0 .4rem; opacity: .8; }
+.paletas legend { font-size: var(--tipo-menor); padding: 0 .4rem; }
 
 .paleta {
   display: flex; align-items: center; gap: .75rem; margin: 0;
@@ -773,7 +820,7 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
 .paleta-muestra span { display: block; width: 26px; height: 26px; }
 
 .paleta-texto { display: flex; flex-direction: column; line-height: 1.25; }
-.paleta-texto .text-muted { font-size: .78rem; }
+.paleta-texto .text-muted { font-size: var(--tipo-nota); }
 
 .campo-logo { margin: 1rem 0; }
 .campo-logo input[type="file"] { padding: .3rem; }
@@ -804,28 +851,23 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
 
 /* El resultado de una importación: el ✓ se distingue del rojo de un rechazo
    sin depender solo del color, porque el símbolo va delante. */
-.ok-texto { color: #2e7d32; }
-.fila-editando :where(input, select) { min-width: 6rem; max-width: none; min-height: 38px; padding: 6px 12px; }
+.ok-texto { color: var(--color-ok); }
+.fila-editando :where(input, select) { min-width: 6rem; max-width: none; min-height: var(--alto-control); padding: 4px 9px; }
 
 @keyframes latido { 0%, 100% { opacity: .55 } 50% { opacity: 1 } }
 
 /* ── Gráficos ───────────────────────────────────────────────────────────
-   LAS DOS SERIES NO SE ELIGIERON A OJO. Son un par categórico validado contra
-   la superficie de la tarjeta: banda de luminosidad, piso de croma, separación
-   para daltonismo y contraste. Los tonos de oscuro NO son los de claro
-   «aclarados» —así es como se rompen las paletas en oscuro— sino los dos
-   escalones que pasan las mismas comprobaciones contra el fondo oscuro.
-
-   El verde queda para el asistente: es el color de la acción en esta marca, y
-   además es la serie que cuesta plata (cada mensaje que envía el asistente se
-   cobra desde el 01/10/2026). El azul, para lo que escribe el cliente. */
+   Gris para lo que escribe el cliente y verde para el asistente (la serie que
+   cuesta plata). El diseño usa el gris de los bordes; acá va dos escalones más
+   oscuro para que la barra llegue a 3:1 contra el fondo (WCAG 1.4.11). Se
+   distinguen también por luminosidad, y hay leyenda y vista de tabla. */
 :root {
-  --serie-entrantes: #1c7ed6;
-  --serie-salientes: #0b855c;
+  --serie-entrantes: #87919b;
+  --serie-salientes: #086e4c;
 }
 [data-tema="oscuro"] {
-  --serie-entrantes: #3d82ea;
-  --serie-salientes: #0ea975;
+  --serie-entrantes: #7b858f;
+  --serie-salientes: #35e2a0;
 }
 
 .grafico { margin: 0; }
@@ -835,9 +877,9 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
 }
 .grafico-titulo {
   font-family: var(--font-heading); font-weight: var(--font-heading-weight);
-  font-size: 15px; margin-right: auto;
+  font-size: var(--tipo-control); margin-right: auto;
 }
-.leyenda { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); font-size: 13px; }
+.leyenda { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); font-size: var(--tipo-menor); }
 .llave { display: inline-flex; align-items: center; gap: 6px; }
 /* La marca de color va AL LADO del texto, nunca pintando el texto: el rótulo
    lleva tinta de texto y el color lo carga el cuadradito. */
@@ -845,7 +887,8 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
 .marca-entrantes { background: var(--serie-entrantes); }
 .marca-salientes { background: var(--serie-salientes); }
 
-.grafico-lienzo { position: relative; }
+/* El dibujo escala con su ancho: con tope, para que no ocupe media pantalla. */
+.grafico-lienzo { position: relative; max-width: 60rem; }
 .grafico svg { width: 100%; height: auto; display: block; overflow: visible; }
 .barra { transition: opacity .12s; }
 .barra-entrantes { fill: var(--serie-entrantes); }
@@ -856,14 +899,15 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
 /* La grilla acompaña y no compite: si se ve más que los datos, sobra. */
 .grafico-guia { stroke: var(--color-divider); stroke-width: 1; }
 .grafico-eje {
-  font-size: 10px; font-family: var(--font-body);
-  fill: color-mix(in srgb, var(--color-text) 65%, transparent);
+  font-size: var(--tipo-nota); font-family: var(--font-body);
+  fill: var(--color-mutado);
 }
-.grafico-detalle { margin: var(--space-1) 0 0; font-size: 13px; }
+.grafico-detalle { margin: var(--space-1) 0 0; font-size: var(--tipo-menor); }
 
 /* El selector de período va en UNA fila encima de los gráficos, no en un menú:
    es el control que más se toca en esta pantalla. */
-.periodos { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
+.periodos { display: flex; width: fit-content; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
+.periodos.seg { gap: 0; }
 
 /* Casillero: varias casillas como UN campo. Reemplaza al `select multiple`, que
    obliga a adivinar que se elige con Ctrl y borra la selección con un clic
@@ -880,8 +924,8 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
 }
 .casillero legend {
   padding: 0 var(--space-2);
-  font-size: 13px;
-  color: color-mix(in srgb, var(--color-text) 80%, transparent);
+  font-size: var(--tipo-menor);
+  color: var(--color-mutado);
 }
 .casillero .campo-casilla { margin-bottom: var(--space-2); break-inside: avoid; }
 
@@ -901,8 +945,8 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
 }
 .horario legend {
   padding: 0 var(--space-2);
-  font-size: 13px;
-  color: color-mix(in srgb, var(--color-text) 80%, transparent);
+  font-size: var(--tipo-menor);
+  color: var(--color-mutado);
 }
 .horario-dia {
   display: grid;
@@ -910,7 +954,7 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
   align-items: center;
   gap: var(--space-2) var(--space-3);
   padding: var(--space-2) 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--color-text) 8%, transparent);
+  border-bottom: 1px solid var(--color-divider);
 }
 .horario-dia:last-of-type { border-bottom: 0; }
 .horario-dia .campo-casilla { align-items: center; margin: 0; }
@@ -957,13 +1001,15 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
 .pedido-cabecera { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3); }
 .pedido-total {
   margin-left: auto; font-family: var(--font-heading);
-  font-weight: var(--font-heading-weight); font-size: 18px;
+  font-weight: var(--font-heading-weight); font-size: var(--tipo-h3);
 }
 /* La entrega, grande: al que prepara le importa más que el monto. */
-.pedido-entrega { margin: 0; font-size: 16px; font-weight: 600; }
-.pedido-direccion { margin: 0; font-size: 15px; }
+.pedido-entrega { margin: 0; font-size: var(--tipo-cuerpo); font-weight: 600; }
+.pedido-direccion { margin: 0; font-size: var(--tipo-control); }
+/* «Abrir en Maps» se toca con el dedo: el enlace ocupa 24 px de alto como mínimo. */
+.pedido a { display: inline-flex; align-items: center; min-height: 24px; }
 .pedido-items { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-2); }
-.pedido-items li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); font-size: 16px; }
+.pedido-items li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); font-size: var(--tipo-cuerpo); }
 .pedido-cantidad {
   min-width: 2.2rem; font-family: var(--font-heading);
   font-weight: var(--font-heading-weight); font-variant-numeric: tabular-nums;
@@ -971,32 +1017,29 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
 /* EL DETALLE DEL CLIENTE ES LO QUE MÁS SE EQUIVOCA: va destacado, no en gris.
    «Sin cebolla» perdido en un tono claro es un plato que vuelve. */
 .pedido-detalle {
-  padding: 1px 10px; border-radius: var(--radius-pildora);
-  background: color-mix(in srgb, var(--color-aviso) 18%, transparent);
-  font-style: normal; font-size: 14px;
+  padding: 1px 10px; border-radius: var(--radius-control);
+  background: var(--fondo-aviso);
+  font-style: normal; font-size: var(--tipo-menor);
 }
 .pedido-nota {
   margin: var(--space-2) 0 0; padding-left: var(--space-2);
-  border-left: 3px solid var(--color-borde-control); font-size: 15px;
+  border-left: 3px solid var(--color-borde-control); font-size: var(--tipo-control);
 }
 
 /* Nota escrita por el cliente en «Pedidos»: texto plano, con sus saltos de línea,
    sin desbordar. El rótulo va en negrita (no solo color). */
 .pedido-nota-cliente {
   margin: var(--space-2) 0 0; padding-left: var(--space-2);
-  border-left: 3px solid var(--color-borde-control); font-size: 15px;
+  border-left: 3px solid var(--color-borde-control); font-size: var(--tipo-control);
 }
 .pedido-nota-cliente p { margin: 0; }
-.pedido-nota-cliente-rotulo { font-weight: 700; }
+.pedido-nota-cliente-rotulo { font-weight: 600; }
 .pedido-nota-cliente-texto { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* «Sin horario fijo» en el tablero: no es una alerta ni un «abierto». El
    horario es opcional, y pintar de rojo a quien no tiene uno lo castiga por
    una decisión válida. */
-.situacion.neutro {
-  background: color-mix(in srgb, var(--color-text) 8%, transparent);
-  color: var(--color-text);
-}
+.situacion.neutro { background: var(--fondo-hundido); color: var(--color-text); }
 
 /* ── Editor de listas (Captación: rubros, planes, cargos, aclaraciones) ──
    Cada fila es una FICHA con sus campos en cuadrícula y las acciones —subir,
@@ -1014,12 +1057,12 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
 .lista-editable > legend {
   padding: 0 var(--space-2);
   font-family: var(--font-heading); font-weight: var(--font-heading-weight);
-  font-size: 15px;
+  font-size: var(--tipo-control);
 }
 .lista-contador {
   margin-left: var(--space-2);
-  font-family: var(--font-body); font-weight: 400; font-size: 13px;
-  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  font-family: var(--font-body); font-weight: 400; font-size: var(--tipo-menor);
+  color: var(--color-mutado);
   font-variant-numeric: tabular-nums;
 }
 .lista-filas { list-style: none; margin: var(--space-3) 0; padding: 0; display: grid; gap: var(--space-3); }
@@ -1040,7 +1083,7 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
 .lista-fila-campos label { margin-bottom: var(--space-2); }
 .lista-fila-acciones { display: flex; flex-direction: column; gap: var(--space-1); }
 /* «USD» es más ancho que «Bs»: sin esto el número se monta sobre la moneda. */
-.lista-fila .con-moneda input { padding-left: 52px; }
+.lista-fila .con-moneda input { padding-left: 42px; }
 @media (max-width: 34rem) {
   .lista-fila { grid-template-columns: 1fr; }
   .lista-fila-acciones { flex-direction: row; }
@@ -1063,8 +1106,8 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
 .uso-plan-cifra { font-variant-numeric: tabular-nums; }
 .uso-plan-barra {
   height: 8px; margin: var(--space-2) 0;
-  border-radius: var(--radius-pildora);
-  background: color-mix(in srgb, var(--color-text) 10%, transparent);
+  border-radius: var(--radius-control);
+  background: var(--fondo-hundido);
   overflow: hidden;
 }
 .uso-plan-barra > span {
@@ -1090,12 +1133,12 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
   gap: var(--space-2) var(--space-4); margin-bottom: var(--space-3);
 }
 .catalogo-contador {
-  margin: 0; font-size: 14px; font-variant-numeric: tabular-nums;
-  color: color-mix(in srgb, var(--color-text) 78%, transparent);
+  margin: 0; font-size: var(--tipo-menor); font-variant-numeric: tabular-nums;
+  color: var(--color-mutado);
 }
 .paginador {
   display: flex; align-items: center; gap: var(--space-3);
-  margin: var(--space-3) 0; font-size: 14px; font-variant-numeric: tabular-nums;
+  margin: var(--space-3) 0; font-size: var(--tipo-menor); font-variant-numeric: tabular-nums;
 }
 .catalogo-barra .paginador { margin: 0; }
 
@@ -1103,7 +1146,7 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
    pregunta, no como dos botones más. */
 .confirmar-baja {
   display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
-  font-size: 13px; color: var(--color-error);
+  font-size: var(--tipo-menor); color: var(--color-error);
 }
 
 /* Aviso de consumo del 80 %: el del sistema (`.aviso-datos`) con un poco más
@@ -1111,12 +1154,7 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
 .aviso-consumo { margin: 0 0 var(--space-6); max-width: var(--ancho-lectura); }
 
 /* Marca del 80 % en la cartera del propietario. */
-.tag-aviso {
-  background: color-mix(in srgb, var(--color-aviso) 18%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-aviso) 50%, transparent);
-  color: var(--color-text);
-  font-variant-numeric: tabular-nums;
-}
+.tag-aviso { background: var(--fondo-aviso); color: var(--color-aviso); font-variant-numeric: tabular-nums; }
 
 /* Los tres ejes de la cuenta (Cuenta, Pagar y Negocios) y los cambios del mes. */
 .ejes-cuenta th { white-space: nowrap; vertical-align: top; }
@@ -1133,3 +1171,56 @@ tr.alerta td { background: color-mix(in srgb, var(--color-error) 7%, transparent
 .edicion-crm p, .edicion-crm-google p { margin: 0 0 var(--space-2); overflow-wrap: anywhere; }
 .edicion-crm-google { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); margin: var(--space-2) 0; }
 td .btn { margin: var(--space-1) var(--space-1) 0 0; }
+
+/* ── Ayuda y Manual (13/12/2026) ────────────────────────────────────────
+   «Ayuda» va en la barra, a la derecha, en TODAS las pantallas (`componentes/Ayuda.tsx`). Con el comercio en la barra
+   (`.franja-comercio` ya empuja con su margen) queda pegado a él; sin comercio se empuja solo. 44 px de alto: el dedo.
+   En un celular angosto queda el signo; la palabra sigue para el lector de pantalla. */
+.boton-ayuda {
+  flex: none; display: inline-flex; align-items: center; gap: var(--space-2);
+  min-height: var(--alto-barra); margin-inline-start: auto; padding: 0 var(--space-3);
+  border: 1px solid var(--color-borde-control); border-radius: var(--radius-control);
+  background: transparent; color: inherit; font: inherit; font-size: var(--tipo-menor); cursor: pointer;
+}
+.franja-comercio + .boton-ayuda { margin-inline-start: 0; }
+.boton-ayuda:hover { background: var(--fondo-alterno); }
+.boton-ayuda:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+/* En «Ingresar» no hay barra: el botón va suelto, arriba a la derecha. */
+.ayuda-de-ingreso { display: flex; justify-content: flex-end; padding: var(--space-3) var(--respiro-lateral) 0; }
+.boton-ayuda-signo { font-weight: 600; }
+@media (max-width: 30rem) {
+  .boton-ayuda { padding: 0; width: 44px; justify-content: center; }
+  .boton-ayuda-texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* El panel: un <dialog> nativo, a la derecha en escritorio y a pantalla completa en el celular. */
+.ayuda-panel {
+  margin: 0 0 0 auto; padding: 0; border: 0; width: min(28rem, 100vw); max-width: 100vw;
+  height: 100dvh; max-height: 100dvh; background: var(--color-surface); color: var(--color-text);
+  border-inline-start: 1px solid var(--color-divider); box-shadow: var(--shadow-flotante);
+}
+.ayuda-panel::backdrop { background: rgb(0 0 0 / .35); }
+.ayuda-caja { display: flex; flex-direction: column; gap: var(--space-3); min-height: 100%; padding: var(--space-4) var(--space-6) var(--space-8); }
+.ayuda-encabezado { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-2); background: var(--color-surface); border-bottom: 1px solid var(--color-divider); }
+.ayuda-encabezado h3 { margin: 0; font-size: var(--tipo-h3); }
+.ayuda-cerrar { min-height: var(--alto-barra); }
+.ayuda-pie { margin-top: auto; padding-top: var(--space-4); border-top: 1px solid var(--color-divider); }
+.ayuda-cuerpo h4 { margin: var(--space-4) 0 var(--space-2); font-size: var(--tipo-control); }
+.ayuda-cuerpo p, .ayuda-cuerpo li, .ayuda-cuerpo dd { line-height: 1.55; }
+.ayuda-cuerpo ol, .ayuda-cuerpo ul { padding-inline-start: 1.3rem; display: grid; gap: var(--space-1); }
+.ayuda-cuerpo dl { margin: 0; display: grid; gap: var(--space-2); }
+.ayuda-elemento dt { font-weight: 600; }
+.ayuda-elemento dd { margin: 0; color: var(--color-mutado); }
+.ayuda-proximamente {
+  display: inline-block; margin-inline: var(--space-2); padding: 1px 8px; border-radius: var(--radius-sm);
+  border: 1px solid var(--color-borde-control); font-size: var(--tipo-nota); font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+}
+/* La página del manual: columna de lectura, no el ancho entero de la consola. */
+.manual { max-width: 52rem; }
+.manual-indice { margin-block: var(--space-6); padding: var(--space-4) var(--space-6); border: 1px solid var(--color-divider); border-radius: var(--radius-md); background: var(--color-surface); }
+.manual-indice h3 { margin-top: 0; }
+.manual-indice ol { margin: 0; padding-inline-start: 1.5rem; columns: 2 14rem; }
+.manual-indice a { display: inline-block; padding-block: 6px; }
+.manual-seccion { padding-block: var(--space-6); border-top: 1px solid var(--color-divider); }
+.manual-seccion h3 { scroll-margin-top: calc(var(--alto-cabecera-real, 64px) + var(--space-4)); }
+.manual-seccion h3:focus { outline: none; }
+.manual-volver { font-size: var(--tipo-menor); }

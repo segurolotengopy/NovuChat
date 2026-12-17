@@ -69,10 +69,12 @@
  *     `{ "quitar": "WhatsApp Trigger", "destino": "¿Es un mensaje?", "marcadorRuta": "REEMPLAZAR_RUTA_RECEPTOR_<ID>", "wabaIdEsperado": "<6-25 dígitos o REEMPLAZAR_WABA_ID_<X>>", "adaptador": "<nombre del nodo, opcional>" }`.
  *     Con `adaptador` nace un nodo Code entre «Descartar repetidos» y el destino; su código se declara en `codigo` (core/receptor/evento-como-trigger.js). Se injerta ANTES de inyectar el
  *     código (el nodo adaptador tiene que existir). Como las otras piezas: `ensamblar` la quita y la injerta canónica; `verificar` la compara byte a byte.
+ *   - `errorWorkflow` (M6, 07/12/2026): `true` fija `settings.errorWorkflow` con el marcador `REEMPLAZAR_ID_ERROR_WORKFLOW` (la alerta de «envío incierto», resuelta por NOMBRE al publicar). Sin la clave no se toca nada.
+ *     Un flujo generado desde un `lienzo` lo hereda del lienzo.
  *   - `lienzo` y `nombre` (B3a, 29/11/2026): `"lienzo": "clientes/demo-b/demo-b-venta-cobro.json"` GENERA el JSON del manifiesto desde el JSON ARMADO
  *     de otro flujo (armado en memoria con SU manifiesto), sin copiarlo a mano: quita `id`, `versionId` y `pinData`, fija `name` con `nombre`, vuelve a
  *     injertar `receptor` con los marcadores propios, inyecta `codigo` y aplica `datosDelTenant`. Admite solo `flujo`, `lienzo`, `nombre`, `tenant`,
- *     `datosDelTenant`, `receptor`, `codigo`, `conservanMarcadores`, `marcadoresPropios` y `credenciales`. `verificar` regenera y compara byte a byte;
+ *     `datosDelTenant`, `receptor`, `codigo`, `conservanMarcadores`, `marcadoresPropios`, `credenciales` y `modelo` (id `claude-*`: sub-nodo Gemini de un agente -> Anthropic). `verificar` regenera y compara byte a byte;
  *     `extraer` no aplica (se extrae el lienzo).
  *   - `credenciales` (30/11/2026, solo con `lienzo`): `{ "<tipo>|<nombre en el lienzo>": "<nombre propio>" }`. Cambia solo `credentials[tipo].name`
  *     (nunca escribe `id`; un id en el lienzo falla), es OBLIGATORIO para toda credencial con nombre del lienzo y el nombre propio tiene la forma de
@@ -108,6 +110,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { injertarIndicador, quitarIndicador } from '../../Flujos/src/core/indicador/indicador-escritura.mjs';
 import { injertarRafaga, quitarRafaga } from '../../Flujos/src/core/rafaga/rafaga.mjs';
+import { injertarModeloDelAgente } from '../../Flujos/src/core/modelo/modelo.mjs';
 import { injertarReceptor } from '../../Flujos/src/core/receptor/receptor.mjs';
 // B0 (29/11/2026): los datos del tenant en «Config base». El lector es uno solo y común; aquí solo se lo llama.
 import { RAIZ_DATOS, aplicarDatosDelManifiesto } from '../../Flujos/src/core/datos/datos-del-tenant.mjs';
@@ -364,7 +367,8 @@ function recorrer(j, manifiesto, raiz, visitar) {
 }
 
 /** Las claves que admite un manifiesto con `lienzo` (B3a): el resto (prompts, indicador, ráfaga) ya viene armado en el lienzo. */
-export const CLAVES_CON_LIENZO = Object.freeze(['flujo', 'lienzo', 'nombre', 'tenant', 'datosDelTenant', 'receptor', 'codigo', 'conservanMarcadores', 'marcadoresPropios', 'credenciales']);
+const MARCADOR_ERROR_WORKFLOW = 'REEMPLAZAR_ID_ERROR_WORKFLOW';
+export const CLAVES_CON_LIENZO = Object.freeze(['flujo', 'lienzo', 'nombre', 'tenant', 'datosDelTenant', 'receptor', 'codigo', 'conservanMarcadores', 'marcadoresPropios', 'credenciales', 'modelo']);
 /**
  * La forma de un nombre de credencial propio: la MISMA expresión que `FORMA_NOMBRE_CREDENCIAL` de `Flujos/clientes/casa-bermejo/construir.mjs`, y nada
  * con forma de token (la misma `PARECE_SECRETO`). No se importa de ahí: el ensamblador es de todos y no depende del flujo de un cliente; la prueba
@@ -470,6 +474,11 @@ function ensamblarDesdeLienzo(archivoFlujo, manifiesto, rutaJson, raiz, raizDato
   const datosDelTenant = aplicarDatosDelManifiesto(j, manifiesto, raizDatos);
   // Las credenciales con nombre, propias por manifiesto (30/11/2026): obligatorio con `lienzo`; sin `lienzo` no se llega aquí (nada cambia).
   const credencialesCambiadas = aplicarCredenciales(j, manifiesto.credenciales, donde);
+  // `modelo` (15/12/2026, solo con `lienzo`): con un id `claude-*`, cada sub-nodo de Gemini de un AI Agent pasa a `lmChatAnthropic` (pieza común `core/modelo`); `gemini-*` no cambia nada.
+  if (manifiesto.modelo !== undefined) {
+    if (typeof manifiesto.modelo !== 'string' || !/^(?:gemini|claude)-[a-z0-9][a-z0-9.-]{1,38}$/.test(manifiesto.modelo)) throw new Error(`${donde}: \`modelo\` es un id de modelo (claude-… o gemini-…)`);
+    injertarModeloDelAgente(j, manifiesto.modelo);
+  }
   let texto = JSON.stringify(j, null, 2) + '\n';
   // `marcadoresPropios` ({ "REEMPLAZAR_DEL_LIENZO": "REEMPLAZAR_PROPIO" }): un marcador del lienzo que es de la LÍNEA o de la ruta (p. ej. la del
   // carrito: dos flujos vivos no pueden compartir la ruta de un webhook) se renombra por uno propio. Token completo; el del lienzo tiene que estar.
@@ -525,6 +534,8 @@ export function ensamblarEnMemoria(archivoFlujo, raiz = RAIZ_FLUJOS, raizDatos =
     injertarIndicador(j, manifiesto.indicador);
   }
   if (manifiesto.rafaga) injertarRafaga(j, manifiesto.rafaga);
+  // M6 (07/12/2026): `"errorWorkflow": true` fija `settings.errorWorkflow` con el marcador que `publicar-flujo.sh` y `preparar-import.sh` resuelven por nombre. Ajuste, no nodo: 0 mensajes.
+  if (manifiesto.errorWorkflow === true) j.settings = { ...j.settings, errorWorkflow: MARCADOR_ERROR_WORKFLOW };
   return { archivo: archivoFlujo, texto: JSON.stringify(j, null, 2) + '\n', original, conManifiesto: true, inyectados, indicador: !!manifiesto.indicador, rafaga: !!manifiesto.rafaga, receptor: !!manifiesto.receptor, datosDelTenant };
 }
 

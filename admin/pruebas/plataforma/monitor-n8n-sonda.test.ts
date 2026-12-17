@@ -311,35 +311,27 @@ describe('monitor-n8n.yml', () => {
     expect(sinComentarios).toMatch(/timeout-minutes: \d+/);
   });
 
-  it('el host y la URL de ping solo entran como secretos, nunca escritos ni interpolados en un `run`', () => {
+  it('el host solo entra como secreto, nunca escrito ni interpolado en un `run`; no usa Healthchecks', () => {
     expect(sinComentarios).toContain('secrets.MONITOR_N8N_URL');
-    expect(sinComentarios).toContain('secrets.MONITOR_N8N_PING_URL');
-    expect(yml).not.toMatch(/duckdns|hc-ping\.com\/[0-9a-f]{8}-/);
+    expect(yml).not.toMatch(/duckdns/);
+    // Decisión del 04/12/2026: la sonda ya no avisa a Healthchecks.
+    expect(yml).not.toContain('MONITOR_N8N_PING_URL');
+    expect(sinComentarios).not.toContain('hc-ping');
+    expect(sinComentarios).not.toContain('Healthchecks');
     // Dentro de un bloque `run:` no hay ninguna expresión ${{ }}: todo llega por `env`.
     const bloques = sinComentarios.split(/\n\s+run: /).slice(1).map((b) => b.split(/\n {6}- name: /)[0]);
     expect(bloques.length).toBeGreaterThan(0);
     for (const b of bloques) expect(b).not.toContain('${{');
   });
 
-  it('el simulacro sondea un host .invalid y no avisa a Healthchecks', () => {
+  it('el simulacro sondea un host .invalid', () => {
     expect(sinComentarios).toContain('https://no-existe.invalid/healthz/readiness');
-    const aviso = sinComentarios.split('- name: Avisar a Healthchecks')[1].split('- name: ')[0];
-    expect(aviso).toContain("inputs.simulacro != 'host_inexistente'");
-    expect(aviso).toContain('^https://hc-ping\\.com/');
   });
 
-  it('a Healthchecks le llega «bien» solo si la sonda acertó; si no, el código de salida o /fail', () => {
-    const aviso = sinComentarios.split('- name: Avisar a Healthchecks')[1].split('- name: ')[0];
-    expect(aviso).toContain('RESULTADO: ${{ steps.sonda.outcome }}');
-    expect(aviso).toContain('SALIDA: ${{ steps.sonda.outputs.salida }}');
-    expect(aviso).toContain('if [ "$RESULTADO" = "success" ]; then DESTINO="$PING_URL"');
-    expect(aviso).toContain('DESTINO="$PING_URL/$SALIDA"');
-    expect(aviso).toContain('else DESTINO="$PING_URL/fail"');
-    // Un 404 o un 429 del servicio de ping no pasa por éxito.
-    expect(aviso).toMatch(/curl [^\n]*--fail /);
-    // El paso de la sonda entrega su código de salida y falla con él.
+  it('sigue fallando la corrida cuando la sonda falla: el paso no traga el código de salida', () => {
     const sonda = sinComentarios.split('- name: Sondear la ruta de salud')[1].split('- name: ')[0];
-    expect(sonda).toContain('echo "salida=$rc" >> "$GITHUB_OUTPUT"');
-    expect(sonda).toContain('exit "$rc"');
+    expect(sonda).toContain('run: bash scripts/monitor/sondear-n8n.sh sondear');
+    expect(sonda).not.toMatch(/\|\| *(true|rc=|:)|continue-on-error/);
+    expect(sinComentarios).not.toContain('continue-on-error');
   });
 });

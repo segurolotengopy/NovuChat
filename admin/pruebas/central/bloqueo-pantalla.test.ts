@@ -78,8 +78,13 @@ describe('una conversación bloqueada', () => {
   it('NEGATIVA: no ofrece Tomar ni escribir ni los avisos de intervención; Devolver se conserva', () => {
     expect(tomable.verTomar).toBe(true);
     const a = accionesSinBloqueadas({ ...tomable, verDevolver: true }, true);
-    expect(a).toMatchObject({ verTomar: false, verEscribir: false, sinTomarPorVentana: false, sinIntervencion: false, verDevolver: true });
+    expect(a).toMatchObject({ verTomar: false, verTomarDeOtra: false, verEscribir: false, sinTomarPorVentana: false, sinIntervencion: false, verDevolver: true });
     expect(accionesSinBloqueadas(tomable, false)).toBe(tomable);
+  });
+  it('NEGATIVA: con el contacto bloqueado tampoco se ofrece tomar la conversación de otra persona', () => {
+    const deOtra = { ...tomable, verTomar: false, verTomarDeOtra: true };
+    expect(accionesSinBloqueadas(deOtra, false).verTomarDeOtra).toBe(true);
+    expect(accionesSinBloqueadas(deOtra, true).verTomarDeOtra).toBe(false);
   });
   it('un operador ve el marcador pero NO el botón de desbloquear', () => {
     const html = pintar({ bloqueada: true, esAdmin: false });

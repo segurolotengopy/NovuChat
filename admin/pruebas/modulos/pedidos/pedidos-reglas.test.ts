@@ -101,4 +101,14 @@ describe('el navegador NO escribe estados ni rechazos de pedidos', () => {
     const d = await assertSucceeds(getDoc(doc(adminA(), ruta(A, 'wa_ext-4'))));
     expect(d.get('ultimoRechazo')?.motivo).toBe('stock_insuficiente');
   });
+
+  it('negada: quien no puede leer conversaciones (otro comercio, sin sesión) no lee un pedido con `contacto`, ni uno ni la lista', async () => {
+    await entorno.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), ruta(A, 'wa_ext-5')), { origen: 'whatsapp', estado: 'recibido', entrega: 'retiro', contacto: { nombre: 'Cliente Prueba', celular: '71234567' } });
+    });
+    await assertFails(getDoc(doc(adminB(), ruta(A, 'wa_ext-5'))));
+    await assertFails(getDoc(doc(entorno.unauthenticatedContext().firestore(), ruta(A, 'wa_ext-5'))));
+    const d = await assertSucceeds(getDoc(doc(adminA(), ruta(A, 'wa_ext-5'))));
+    expect(d.get('contacto')).toEqual({ nombre: 'Cliente Prueba', celular: '71234567' });
+  });
 });

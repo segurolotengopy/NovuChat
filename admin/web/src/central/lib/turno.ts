@@ -78,32 +78,40 @@ export function situacionDeTurno(turno: Turno | null, miUid: string | null | und
   return miUid && turno.tomadoPor === miUid ? 'mio' : 'ajeno';
 }
 
-/** El uid, abreviado: nunca se muestra entero. «usted» si es el de quien mira. */
-export function etiquetaUid(uid: string, miUid: string | null | undefined): string {
-  if (miUid && uid === miUid) return 'usted';
-  const limpio = uid.trim();
-  if (!limpio) return 'una persona';
-  return (limpio.length > 8 ? limpio.slice(0, 6) : limpio.slice(0, 4)) + '…';
+/** El nombre que se muestra de una persona del negocio, a partir de su documento de `miembros`: el `nombre` (hasta 60); si no, la parte local del correo (hasta 40); si no hay ninguno, `null`. */
+export function nombreDeMiembro(d: { nombre?: unknown; correo?: unknown } | null | undefined): string | null {
+  const nombre = typeof d?.nombre === 'string' ? d.nombre.trim() : '';
+  if (nombre) return nombre.slice(0, 60);
+  const correo = typeof d?.correo === 'string' ? d.correo.trim() : '';
+  const local = correo.includes('@') ? correo.slice(0, correo.indexOf('@')).trim() : '';
+  return local ? local.slice(0, 40) : null;
 }
 
-/** «Responde una persona (usted)» / «Responde una persona (ab12cd…)» / «Responde el asistente». */
-export function textoEstadoTurno(turno: Turno | null, miUid: string | null | undefined): string {
-  return turno ? `Responde una persona (${etiquetaUid(turno.tomadoPor, miUid)})` : 'Responde el asistente';
+/** «usted» si es quien mira; si no, el nombre de la persona o «otra persona del negocio». NUNCA el uid. */
+export function etiquetaPersona(uid: string, miUid: string | null | undefined, nombres: ReadonlyMap<string, string> = new Map()): string {
+  if (miUid && uid === miUid) return 'usted';
+  return nombres.get(uid) ?? 'otra persona del negocio';
+}
+
+/** «Responde una persona (usted)» / «Responde una persona (Nombre)» / «Responde el asistente». */
+export function textoEstadoTurno(turno: Turno | null, miUid: string | null | undefined, nombres: ReadonlyMap<string, string> = new Map()): string {
+  return turno ? `Responde una persona (${etiquetaPersona(turno.tomadoPor, miUid, nombres)})` : 'Responde el asistente';
 }
 
 /** El aviso que acompaña a «Tomar»: lo que pasa con el asistente al tomar y cuándo vuelve. */
 export const AVISO_TOMAR =
   'Al tomar la conversación, el asistente deja de responder a este cliente. '
   + `Si pasan ${INACTIVIDAD_DEVOLUCION_MIN} minutos sin que usted escriba, o se cierra la ventana de 24 h, `
-  + 'el asistente retoma con el siguiente mensaje del cliente.';
+  + 'el asistente retoma con el siguiente mensaje del cliente. '
+  + 'La pausa rige desde el siguiente mensaje del cliente: una respuesta que el asistente ya estaba enviando sale igual.';
 
 /**
  * Lo que se le dice a quien mira como propietario de NovuChat (sesión de Google con el claim `p`): en vez de callar,
  * se explica por qué no ve «Tomar» ni el cuadro para escribir.
  */
 export const AVISO_PROPIETARIO =
-  'Estás viendo este negocio como propietario de NovuChat (solo lectura). '
-  + 'Para tomar o responder conversaciones, sal y entra con tu cuenta de administrador del negocio (correo y contraseña).';
+  'Está viendo este negocio como propietario de NovuChat (solo lectura). '
+  + 'Para tomar o responder conversaciones, salga y entre con su cuenta de administrador del negocio (correo y contraseña).';
 
 /**
  * ¿Se muestra el aviso? Solo al propietario efectivo (`Permisos.propietario` ya exige sesión de Google). Un admin u oper
@@ -174,6 +182,8 @@ export interface Acciones {
   /** El asistente responde y el comercio no tiene activa la intervención: se explica en vez de ofrecer «Tomar». */
   sinIntervencion: boolean;
   verTomar: boolean;
+  /** La tiene otra persona y quien mira puede gestionar e intervenir con la ventana abierta: se ofrece tomarla (envía `reemplazarA`). */
+  verTomarDeOtra: boolean;
   sinTomarPorVentana: boolean;
   /** Ventana cerrada, responde el asistente y las dos banderas: se ofrece «Retomar conversación» (plantilla). */
   verRetomar: boolean;
@@ -208,10 +218,11 @@ export function retomadaPendienteDe(
 }
 
 export function accionesDeTurno(a: EntradaAcciones): Acciones {
-  if (!a.puedeGestionar) return { sinIntervencion: false, verTomar: false, sinTomarPorVentana: false, verRetomar: false, esperandoRetomada: false, verDevolver: false, verEscribir: false, habilitados: false };
+  if (!a.puedeGestionar) return { sinIntervencion: false, verTomar: false, verTomarDeOtra: false, sinTomarPorVentana: false, verRetomar: false, esperandoRetomada: false, verDevolver: false, verEscribir: false, habilitados: false };
   return {
     sinIntervencion: a.situacion === 'asistente' && !a.puedeIntervenir,
     verTomar: a.situacion === 'asistente' && a.puedeIntervenir && a.ventanaAbierta,
+    verTomarDeOtra: a.situacion === 'ajeno' && a.puedeIntervenir && a.ventanaAbierta,
     // «Tomar» escondido por la ventana: la pantalla lo explica en vez de callar.
     sinTomarPorVentana: a.situacion === 'asistente' && a.puedeIntervenir && !a.ventanaAbierta,
     // «Retomar» (plantilla): TODAS las condiciones a la vez. El servidor las vuelve a comprobar (esto no es un permiso).
@@ -516,9 +527,9 @@ export function textoEstadoMensaje(e: EstadoMensajePersona, vencido: VencidoDeEn
   }
 }
 
-/** El rótulo de un mensaje saliente: «Persona (usted)», «Persona (ab12cd…)» o «Asistente»; `''` si no dice quién lo escribió. */
-export function rotuloDeAutor(autor: string, autorUid: string, miUid: string | null | undefined): string {
-  if (autor === 'persona') return autorUid ? `Persona (${etiquetaUid(autorUid, miUid)})` : 'Persona';
+/** El rótulo de un mensaje saliente: «Persona (usted)», «Persona (Nombre)» o «Asistente»; `''` si no dice quién lo escribió. */
+export function rotuloDeAutor(autor: string, autorUid: string, miUid: string | null | undefined, nombres: ReadonlyMap<string, string> = new Map()): string {
+  if (autor === 'persona') return autorUid ? `Persona (${etiquetaPersona(autorUid, miUid, nombres)})` : 'Persona';
   if (autor === 'asistente') return 'Asistente';
   return '';
 }
@@ -540,7 +551,7 @@ export function detallesDeError(e: unknown): Record<string, unknown> {
 }
 
 /** Segundos de espera que manda el servidor: un entero de 1 a 3.600; lo demás no se usa. */
-function segundosDe(v: unknown): number | null {
+export function segundosDe(v: unknown): number | null {
   return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 3600 ? v : null;
 }
 
@@ -586,8 +597,21 @@ export function textoErrorRetomar(codigo: string, detalles: Record<string, unkno
   return 'No se pudo retomar la conversación. Intente de nuevo.';
 }
 
+/**
+ * La espera tras un entrante que el asistente puede estar contestando (14/12/2026). En POSITIVO (sin «no»): dice qué
+ * pasa y cuándo se podrá enviar. La pantalla lo repite cada segundo con los segundos que faltan.
+ */
+export function textoEsperaDeEnvio(segundos: number | null): string {
+  return `El asistente puede estar respondiendo el último mensaje del cliente. Podrá enviar ${segundos === null ? 'en unos segundos' : `en ${segundos} s`}.`;
+}
+
+/** Los segundos de espera de un rechazo `failed-precondition` con `motivo: 'espera'`; `null` si el error es otro. */
+export function esperaDeEnvio(codigo: string, detalles: Record<string, unknown>): number | null {
+  return codigo === 'failed-precondition' && detalles['motivo'] === 'espera' ? (segundosDe(detalles['esperaSegundos']) ?? 1) : null;
+}
+
 /** El texto que ve la persona, según la acción y el código del error. Los códigos y textos son fijos. */
-export function textoErrorTurno(accion: AccionTurno, codigo: string, detalles: Record<string, unknown> = {}, mensaje = ''): string {
+export function textoErrorTurno(accion: AccionTurno, codigo: string, detalles: Record<string, unknown> = {}, mensaje = '', nombres: ReadonlyMap<string, string> = new Map()): string {
   if (accion === 'retomar') return textoErrorRetomar(codigo, detalles, mensaje);
   if (accion === 'enviar' && resultadoDesconocido(codigo)) {
     return `${TEXTO_INCIERTO}. Revise la conversación. Si vuelve a pulsar «Enviar», se reintenta este mismo envío y no se duplica.`;
@@ -600,11 +624,10 @@ export function textoErrorTurno(accion: AccionTurno, codigo: string, detalles: R
       // El bloqueo de 45 s tras un mensaje entrante (contrato §9): el servidor manda `motivo: 'espera'`. Es la única
       // causa de failed-precondition que hoy trae un motivo distinguible; las demás se quedan con el texto general.
       if (accion === 'enviar' && detalles['motivo'] === 'espera') {
-        const n = segundosDe(detalles['esperaSegundos']);
-        return `Espere${n === null ? ' unos segundos' : ` ${n} ${n === 1 ? 'segundo' : 'segundos'}`}: el asistente puede estar respondiendo. Después vuelva a pulsar Enviar.`;
+        return textoEsperaDeEnvio(segundosDe(detalles['esperaSegundos']));
       }
       const otra = typeof detalles['tomadoPor'] === 'string' && detalles['tomadoPor'] !== ''
-        ? ` (${etiquetaUid(detalles['tomadoPor'], null)})` : '';
+        ? ` (${etiquetaPersona(detalles['tomadoPor'], null, nombres)})` : '';
       return accion === 'tomar'
         ? (otra ? `No se pudo tomar: ya la tiene otra persona${otra}.`
           : 'No se pudo tomar: la tiene otra persona, o la ventana de 24 h de WhatsApp está cerrada. El estado de arriba dice cuál.')
@@ -668,7 +691,7 @@ export type SalidaEnvio =
   | { tipo: 'enviado' }
   | { tipo: 'incierto' }
   | { tipo: 'fallido' }
-  | { tipo: 'error'; codigo: string; texto: string; desconocido: boolean };
+  | { tipo: 'error'; codigo: string; texto: string; desconocido: boolean; esperaSegundos?: number };
 
 export interface ResultadoDeEnvio {
   salida: SalidaEnvio;
@@ -696,8 +719,10 @@ export async function ejecutarEnvio(
   } catch (e) {
     const codigo = codigoDeError(e);
     const desconocido = resultadoDesconocido(codigo);
+    const detalles = detallesDeError(e);
+    const espera = esperaDeEnvio(codigo, detalles);
     return {
-      salida: { tipo: 'error', codigo, texto: textoErrorTurno('enviar', codigo, detallesDeError(e)), desconocido },
+      salida: { tipo: 'error', codigo, texto: textoErrorTurno('enviar', codigo, detalles), desconocido, ...(espera !== null ? { esperaSegundos: espera } : {}) },
       borrador: desconocido ? b : null, clave: b.clave,
     };
   }
@@ -729,12 +754,14 @@ export async function ejecutarRetomar(
 // ── La capa que habla con el servidor (simulable en las pruebas) ─────────────
 
 export interface EntradaTurno { tenantId: string; conversacionId: string }
+/** `reemplazarA`: el uid de quien la pantalla vio que la tiene; si ya no coincide, el servidor responde `ocupada`. */
+export interface EntradaTomar extends EntradaTurno { reemplazarA?: string }
 export interface EntradaEnvio extends EntradaTurno { texto: string; claveIdempotencia: string }
 /** Retomar: SOLO estos tres campos (C3). Nunca un teléfono ni un texto: la plantilla y el destinatario los pone el servidor. */
 export interface EntradaRetomar extends EntradaTurno { claveIdempotencia: string }
 
 export interface CapaTurno {
-  tomar(e: EntradaTurno): Promise<unknown>;
+  tomar(e: EntradaTomar): Promise<unknown>;
   devolver(e: EntradaTurno): Promise<unknown>;
   enviar(e: EntradaEnvio): Promise<unknown>;
   retomar(e: EntradaRetomar): Promise<unknown>;
@@ -743,8 +770,9 @@ export interface CapaTurno {
 /** Las callables de Core (tomar, devolver, enviar y retomar) (región us-east1, la de `funciones`). Cada una recibe solo lo del contrato. */
 export function capaTurnoReal(funciones: Functions): CapaTurno {
   return {
-    tomar: async (e) => (await httpsCallable<EntradaTurno, unknown>(funciones, 'tomarConversacion')(
-      { tenantId: e.tenantId, conversacionId: e.conversacionId })).data,
+    tomar: async (e) => (await httpsCallable<EntradaTomar, unknown>(funciones, 'tomarConversacion')(
+      e.reemplazarA ? { tenantId: e.tenantId, conversacionId: e.conversacionId, reemplazarA: e.reemplazarA }
+        : { tenantId: e.tenantId, conversacionId: e.conversacionId })).data,
     devolver: async (e) => (await httpsCallable<EntradaTurno, unknown>(funciones, 'devolverConversacion')(
       { tenantId: e.tenantId, conversacionId: e.conversacionId })).data,
     enviar: async (e) => (await httpsCallable<EntradaEnvio, unknown>(funciones, 'enviarComoPersona')(

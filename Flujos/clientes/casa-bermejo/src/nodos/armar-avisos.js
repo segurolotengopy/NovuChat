@@ -7,7 +7,7 @@
 //     Una consulta (derivación) usa la misma plantilla: {{1}} el motivo, {{2}} «—», {{3}} «sin pedido», {{4}} «sin comprobante aún».
 //   - Quién avisa: el pedido con su comprobante (cuando llega y se coteja) o el pedido sin cobro; una derivación a recepción (volumen, factura, pieza sin precio, error, comprobante sin cobro…); y el estado «operador» (el
 //     texto de la puerta promete que una persona continúa). La pausa por Tomar (`bloqueado`) NO avisa: cero envíos. A lo más UNA consulta por teléfono cada 30 minutos.
-//   - Un DEFECTO del catálogo (`catalogoAlerta`) cambia el motivo de ESA derivación por la causa y qué hacer (`BM_ALERTAS_CATALOGO`), una vez por causa cada 6 h; el tope se anota en «Armar mensajes» solo si el aviso salió.
+//   - Un DEFECTO del catálogo (`catalogoAlerta`) cambia el motivo de ESA derivación por la causa y qué hacer (dato `alertasCatalogo`), una vez por causa cada 6 h; el tope se anota en «Armar mensajes» solo si el aviso salió.
 //   - Esta etapa decide lo mismo que «Armar mensajes» (`bmResolver`): el aviso se arma ANTES de saber si salió. También decide si hay que cerrar el cobro abierto (`cancelarCobro`) ANTES de emitir otro QR.
 // Todo texto pasa por `avLimpio` (sin enlaces, sin llaves, sin palabras prohibidas, con tope). NUNCA reenvía la imagen del comprobante ni dice «pago acreditado»; no lleva NIT ni CI. En modo prueba el aviso va al teléfono de prueba.
 const c = bmContexto();
@@ -31,7 +31,7 @@ if (aviso.repetido === true) return sin({ repetido: true });
 const dt = cnPrimero('Decidir turno') || {};
 const alertaCatalogo = aviso.tipo === 'consulta' && aviso.clave === 'sin_configuracion' && dt.catalogoAlerta === true && typeof dt.catalogoMotivo === 'string'
   && bmAlertaCatalogoLibre(bmAlertasDe(cnMapaDeFichas(false).sd), dt.catalogoMotivo, c.ahora) ? dt.catalogoMotivo : '';
-if (alertaCatalogo) aviso = Object.assign({}, aviso, { motivo: BM_ALERTAS_CATALOGO[alertaCatalogo] });
+if (alertaCatalogo) aviso = Object.assign({}, aviso, { motivo: bmAlertasCatalogo()[alertaCatalogo] });
 // Un catálogo que no se pudo leer SIEMPRE deja su causa técnica en el aviso a recepción (aunque no merezca alerta ni haya pasado la ventana de 6 h): sin ejecuciones guardadas (retención «none»), es la única huella de por qué falló.
 else if (aviso.tipo === 'consulta' && aviso.clave === 'sin_configuracion' && typeof dt.catalogoMotivo === 'string' && /^[a-z_]{1,40}$/.test(dt.catalogoMotivo)) {
   // La lee recepción, no un técnico: la causa va en palabras simples y el código, breve, al final entre corchetes. Nunca la URL, la clave ni el cuerpo de la respuesta.
@@ -53,10 +53,10 @@ if (!destinatarios.length) return sin({ motivoFallo: 'sin_destinatario' });
 const nombre = avPrimerNombre(c.t.nombrePerfil) || 'sin nombre';
 const cliente = nombre + ' (+' + c.from + ')';
 const esPedido = aviso.tipo === 'pedido';
-const lineas = esPedido ? bmConNombres(aviso.lineas, c.vendibles) : [];
+const lineas = esPedido ? pedConNombres(aviso.lineas, c.vendibles) : [];
 const itemsTexto = esPedido ? vcLineaAviso(lineas) : avLimpio(aviso.motivo, 200) || 'consulta';
 const totalTexto = esPedido && Number.isSafeInteger(aviso.total) && aviso.total > 0 ? vcMonto(aviso.total, Array.isArray(aviso.lineas) && aviso.lineas[0] ? aviso.lineas[0].moneda : undefined) : '—';
-const entregaTexto = esPedido ? bmEntregaTexto(aviso.entrega) : 'sin pedido';
+const entregaTexto = esPedido ? bmEntregaTexto(aviso.entrega, true) : 'sin pedido';   // el aviso lleva también el celular de quien recoge (01/12/2026)
 const cotejoTexto = esPedido ? avLimpio(aviso.cotejo, 80) || 'sin comprobante aún' : 'sin comprobante aún';
 // El nombre y el WhatsApp del cliente VIAJAN SIEMPRE (reclamo de Andres, 22/11/2026): la plantilla de 10 variables los tiene propios; la de respaldo (4) los lleva empaquetados en {{3}}.
 const mensaje0 = !esPedido && aviso.mensaje ? avLimpio(String(aviso.mensaje).replace(/[«»]/g, ' '), 160) : '';

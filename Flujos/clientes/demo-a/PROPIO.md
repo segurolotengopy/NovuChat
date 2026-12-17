@@ -31,6 +31,10 @@ El agendamiento lleva la pieza común de ráfagas (`Flujos/src/core/rafaga/`, cl
 - **`rafagaApagada` se propaga (#1135).** `Config del negocio` (core) copia `rafagaApagada` de la respuesta de `configuracionFlujo` (solo con `true` exacto y respuesta 200), así que la bandera por comercio apaga la pieza; la prueba de este flujo lo fija. Además se apaga por flujo (`rafagaActiva`).
 - **Riesgos residuales** (declarados en `docs/arquitectura/rafagas.md` y fijados en la suite): 7 o más textos seguidos a menos de 1,5 s dejan sin respuesta a los más viejos; una consulta caída de la ejecución anterior duplica un texto (lado seguro); una consulta caída de quien debía responder pierde los textos que otros callaron.
 
+## Entrada por el receptor (86 → 92)
+
+Desde el 03/12/2026 el JSON versionado no tiene WhatsApp Trigger: entra por la entrada verificada del receptor, con el patrón del Demo B (c43a3ebb). La clave `receptor` del manifiesto quita el «WhatsApp Trigger» e injerta «Entrega del receptor» → «Verificar firma con el receptor» (sin «Continue on Fail», `wabaIdEsperado` fijo) → «Descartar repetidos», más el adaptador común «Evento del receptor» (`core/receptor/evento-como-trigger.js`) que entrega a «¿Es un mensaje?» el mismo `$json` del Trigger. **−1 +7 = 92 nodos; 0 mensajes por conversación** (ninguno de los 7 envía). La ruta y el waba son marcadores (`REEMPLAZAR_RUTA_RECEPTOR_DEMO_A`, `REEMPLAZAR_WABA_ID_DEMO_A`). Sin publicar: el vivo sigue con su Trigger. Pruebas: `admin/pruebas/core/receptor.test.ts` (sección E) y `admin/pruebas/demo-a-receptor.test.ts`; la copia congelada del vivo previo es `admin/pruebas/fixtures/demo-a-agendamiento.main-congelado-2026-12-03.json`.
+
 ## Lo propio y lo común
 
 No hay piezas propias de un cliente: ambos flujos son el núcleo común (`Flujos/src/core/` y módulos) inyectado por el ensamblador. Los datos del negocio (nombre, horarios, calendarios) son del tenant, no de esta carpeta.

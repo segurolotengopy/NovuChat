@@ -39,7 +39,7 @@ describe('I-1 preguntas del modelo con el pedido vacío (Estándar 5.9)', () => 
         const m = conv(frase, lineas);
         const t = textos(hablar(m, ANA, mTexto('necesito información de las piezas'))).join(' ');
         expect(t).not.toContain(frase.replace(/[¿?]/g, ''));
-        expect(t).toMatch(/¿Qué producto buscas\?|No pude agregar esa pieza al pedido/);
+        expect(t).toMatch(/¿Qué producto buscas\?|No pude agregar ese modelo al pedido/);
         expect(ficha(m).carrito).toEqual([]);
       }
     });
@@ -52,7 +52,7 @@ describe('I-1 preguntas del modelo con el pedido vacío (Estándar 5.9)', () => 
       for (const lineas of [[], [{ id: 'licor-de-coca', cantidad: 1 }], [{ id: 'lavadora-9kg-X', cantidad: 1 }]]) {
         const t = sale(frase, lineas);
         expect(t).not.toContain(frase.slice(1, -1));
-        expect(t).toMatch(/¿Qué producto buscas\?|No pude agregar esa pieza al pedido/);
+        expect(t).toMatch(/¿Qué producto buscas\?|No pude agregar ese modelo al pedido/);
       }
     });
   }
@@ -67,7 +67,7 @@ describe('I-1 preguntas del modelo con el pedido vacío (Estándar 5.9)', () => 
       const lineas = elige(r, [[], [{ id: 'licor-de-coca', cantidad: 1 }], [{ id: 'billetera-cuero-X', cantidad: 1 }]]);
       const t = sale(frase, lineas);
       expect(t, `caso ${i}, semilla ${SEMILLA}: «${frase}»`).not.toContain(frase.slice(1, -1));
-      expect(t, `caso ${i}, semilla ${SEMILLA}: «${frase}»`).toMatch(/¿Qué producto buscas\?|No pude agregar esa pieza al pedido/);
+      expect(t, `caso ${i}, semilla ${SEMILLA}: «${frase}»`).toMatch(/¿Qué producto buscas\?|No pude agregar ese modelo al pedido/);
     }
   });
   it('la pregunta fija sale en el trato del comercio (tú y usted)', () => {

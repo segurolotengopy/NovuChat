@@ -326,14 +326,14 @@ test.describe('PRO-01 · Productos: lista, búsqueda, filtros, orden y paginaci�
   test('NEGATIVA: un valor de filtro que existe en la URL pero no en los datos dice «Nada coincide» (no se ignora)', async ({ page }) => {
     await abrir(page, '?area=area-que-no-existe');
     await expect(contador(page)).toHaveText('Nada coincide con la búsqueda. (hay 79 en total)');
-    await expect(page.getByText('Ningún ítem coincide con lo que buscas.')).toBeVisible();
+    await expect(page.getByText('Ningún ítem coincide con lo que busca.')).toBeVisible();
   });
 
   test('«Nada coincide» ofrece «Limpiar filtros» en dos lugares y cualquiera devuelve los 79 con la URL limpia', async ({ page }) => {
     await abrir(page);
     await control(page, 'Buscar').fill('zzzzzz');
     await expect(contador(page)).toHaveText('Nada coincide con la búsqueda. (hay 79 en total)');
-    await expect(page.getByText('Ningún ítem coincide con lo que buscas.')).toBeVisible();
+    await expect(page.getByText('Ningún ítem coincide con lo que busca.')).toBeVisible();
     await expect(filas(page)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Limpiar filtros' })).toHaveCount(2);
 

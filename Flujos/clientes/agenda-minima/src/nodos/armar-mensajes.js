@@ -1,7 +1,6 @@
 // ARMAR MENSAJES: todo lo que sale por WhatsApp se arma ACA, con codigo, y sale un item
 // por mensaje: {para, payload, texto, respaldo, tipoReporte, ...}. Tambien es el UNICO
 // lugar donde se escribe el estado por telefono (`staticData`), al final del turno.
-//
 // LO QUE NUNCA HACE:
 //   - confirmar una cita que el calendario no creo (la confirmacion la arma el codigo
 //     con el dia y la hora del evento; el modelo no interviene);
@@ -11,7 +10,6 @@
 //     en esos casos se descarta la redaccion y se usa un texto fijo armado por codigo;
 //   - ofrecer algo distinto de pasar con recepcion (aviso a recepcion MAS un boton que abre
 //     su chat) cuando no sabe responder o algo falla.
-//
 // MODO PRUEBA: todo mensaje va a `telefonoDePrueba`, sea cual sea el destinatario, con el
 // prefijo «[a recepción]» o «[al doctor]» cuando corresponde.
 const base = cnPrimero('Candado') || cnPrimero('Comercio no operativo') || cnPrimero('Uso extendido') || {};
@@ -55,10 +53,10 @@ function agregar(para, payload, texto, respaldo, extra) {
 function mensajeConBoton(numero, cuerpo, botonTexto, saludo, evento) {
   if (numero && numero !== desdeDigitos) {
     const url = urlWa(numero, saludo);
-    agregar('paciente', mEnlace(cuerpo, botonTexto, url), cuerpo, cuerpo + '\n\nEscríbele aquí: ' + url, { tipoReporte: 'interactive', evento: evento });
+    agregar('paciente', mEnlace(cuerpo, botonTexto, url), cuerpo, cuerpo + agmT('\n\nEscríbele aquí: ') + url, { tipoReporte: 'interactive', evento: evento });
   } else {
     // Sin número (o el número es el del propio paciente): no hay botón, y el texto no lo nombra.
-    const sinBoton = String(cuerpo || '').replace(/\s*Si prefieres hablar con una persona del consultorio, toca el bot[oó]n[^.!?]*[.!?]?/gi, '').replace(/\s*T[oó]ca(le)? el bot[oó]n[^.!?]*[.!?]?/gi, '')
+    const sinBoton = String(cuerpo || '').replace(/\s*Si prefieres? hablar con una persona del consultorio, to(?:ca|que) el bot[oó]n[^.!?]*[.!?]?/gi, '').replace(/\s*T[oó](ca|que)(le)? el bot[oó]n[^.!?]*[.!?]?/gi, '')
       .replace(/\s*tocando el bot[oó]n/gi, '').replace(/\s+([.,])/g, '$1').trim() || 'Eso lo coordina recepción.';
     agregar('paciente', mTexto(sinBoton), sinBoton, sinBoton, { tipoReporte: 'text', evento: evento });
   }
@@ -72,14 +70,19 @@ function avisarARecepcion(motivo) {
   if (!rec || rec === desdeDigitos) return; // un aviso nunca va al propio numero
   const aviso = '🔔 NovuChat (' + nombreNegocio + '): el cliente ' + (t.nombrePerfil || '') + ' (' + String(t.from || '') + ') necesita atención humana. Motivo: '
     + (motivo || 'no especificado') + '. Tomar el chat.';
-  // AVISO CON PLANTILLA (22/11/2026, reclamo de Andres): Meta acepta un texto fuera de la ventana de 24 h con 200 y lo rechaza despues (131047, webhook de estados), asi que se ELIGE antes de enviar.
-  // Ventana de recepcion abierta (23 h 30 min desde su ultimo mensaje, `sd.av.ventana`): el texto de siempre. Cerrada o desconocida y plantilla `plantillaAvisoRecepcion` APPROVED: la plantilla
-  // ({{1}} nombre, {{2}} telefono, {{3}} motivo; selector del core `apElegirPlantilla`). Sin APPROVED, todo identico a antes. 1 plantilla por aviso solo con la ventana cerrada.
+  // AVISO CON PLANTILLA (22/11/2026, reclamo de Andres): Meta acepta un texto fuera de la ventana de 24 h con 200 y lo rechaza despues (131047), asi que se ELIGE antes de enviar: ventana de recepcion abierta
+  // (23 h 30 min desde su ultimo mensaje, `sd.av.ventana`) = el texto de siempre; cerrada o desconocida y `plantillaAvisoRecepcion` APPROVED = la plantilla ({{1}} nombre, {{2}} telefono, {{3}} motivo; core `apElegirPlantilla`). Sin APPROVED, identico a antes.
   const plantilla = apElegirPlantilla(cfg, sdAv, rec, ahora, t.nombrePerfil, t.from, motivo || 'no especificado');
   if (plantilla) agregar('recepcion', plantilla, aviso, aviso, { tipoReporte: null });
   else agregar('recepcion', mTexto(aviso), aviso, aviso, { tipoReporte: null });
 }
 const conEmoji = (e) => (cfg.nivelEmojis === 'ninguno' ? '' : e + ' ');
+// Negativa sin respaldo (core `ctNegativaSinRespaldo`, encendida por el dato `negativaSinRespaldo`): el modelo no niega lo que ningun dato respalda; se pasa con recepcion.
+function niegaSinRespaldo(texto) {
+  if (cfg.negativaSinRespaldo !== 'si') return false;
+  const oraciones = (x) => String(x).split(/(?<=[.!?…])(?<!\b(?:Dr|Dra|Sr|Sra|Lic|Av)\.)\s+/).filter((o) => o.trim() !== '');
+  return ctNegativaSinRespaldo(texto, { norm: cnNorm, oraciones: oraciones, temas: cnRegexDeLista(cfg.negativaSinRespaldoTemas), respaldos: cnRegexDeLista(cfg.negativaSinRespaldoRespaldos), consulta: base.texto || t.texto }).hay;
+}
 
 // ------------------------------------------------------- verificar lo que redacto el modelo
 const CLINICO = /dosis|\bmg\b|\bml\b|gotas|paracetamol|ibuprofeno|amoxicilina|antibiotic|jarabe|medicamento|pastilla|receta medica|diagnostic|sintoma|tratamiento|remedio/;
@@ -133,22 +136,40 @@ function redaccionValida(texto, huecos, aviso) {
   return clavesDeHora(s).every((k) => permitidas[k] === true);
 }
 // Pulido de la redaccion, en codigo (prueba real del 30/09 en n8n):
-//  - P1: el modelo escribio «Andrés» con acento aunque la configuracion dice «Andres». Toda
-//    palabra de `nombreNegocio` que el modelo escriba con otros acentos o mayusculas vuelve
-//    a la forma de la configuracion.
-//  - El menu ya saludo: la oferta no vuelve a decir «¡Hola! Soy la asistente…». Se quitan
-//    las oraciones iniciales de saludo o presentacion.
-function pulirRedaccion(texto) {
-  // Se trabaja por ORACIONES COMPLETAS, nunca por trozos (hallazgo HB1 de la ronda 1: cortar
-  // en el punto de «Dr.» dejaba «Andres Bellido y estoy aquí…» al principio de la oferta).
-  // Las abreviaturas de trato no cierran oración.
+//  - P1: toda palabra de `nombreNegocio` que el modelo escriba con otros acentos o mayusculas («Andrés»
+//    por «Andres») vuelve a la forma de la configuracion.
+//  - El menu ya saludo: se quitan las oraciones iniciales de saludo o presentacion («¡Hola! Soy la asistente…»).
+// Parte un texto en ORACIONES COMPLETAS; las abreviaturas de trato («Av.», «Dr.», «Nro.») no cierran oración.
+function partirOraciones(texto) {
   const ABREV = /\b(Dr|Dra|Sr|Sra|Srta|Lic|Ing|Prof|Esp|Av|Edif|Of|No|Nro)\.$/i;
-  const trozos = String(texto || '').trim().split(/(?<=[.!?…])\s+/);
   const oraciones = [];
-  for (const t of trozos) {
+  for (const t of String(texto || '').trim().split(/(?<=[.!?…])\s+/)) {
     if (oraciones.length && ABREV.test(oraciones[oraciones.length - 1])) oraciones[oraciones.length - 1] += ' ' + t;
     else oraciones.push(t);
   }
+  return oraciones;
+}
+// PÁRRAFOS LIMPIOS (10/12/2026, batería de Bellido): el modelo parte a veces una frase con un salto de línea («Puedes elegir\n entre…»,
+// «12:00\n. Solo toca…»). Un salto simple dentro de un párrafo se vuelve espacio (y no deja espacio antes de la puntuación); se conservan
+// el párrafo (línea en blanco), las listas (con o sin viñeta: la línea que empieza en mayúscula, cifra o emoji conserva su salto) y la línea tras «:». El código lo hace, no el prompt.
+function parrafosLimpios(texto) {
+  const BULLET = /^\s*([•*\-–]|\d+[.)])\s/;
+  return String(texto || '').replace(/\r\n?/g, '\n').split(/\n[ \t]*\n+/).map((p) => {
+    const lineas = p.split('\n').map((l) => l.trim()).filter((l) => l !== '');
+    let r = lineas.length ? lineas[0] : '';
+    for (let i = 1; i < lineas.length; i++) {
+      // Se une solo si la línea siguiente sigue la frase (empieza en minúscula o con puntuación); cualquier otra es un renglón de lista o dato y conserva su salto.
+      if (/^[.,;:!?)]/.test(lineas[i])) r += lineas[i];
+      else if (/^\p{Ll}/u.test(lineas[i]) && !BULLET.test(lineas[i]) && !/:$/.test(r)) r += ' ' + lineas[i];
+      else r += '\n' + lineas[i];
+    }
+    return r.replace(/[ \t]{2,}/g, ' ');
+  }).filter((p) => p !== '').join('\n\n');
+}
+function pulirRedaccion(texto) {
+  // Por ORACIONES COMPLETAS, nunca por trozos (HB1: cortar en el punto de «Dr.» dejaba «Andres Bellido y estoy aquí…»
+  // al principio de la oferta). Las abreviaturas de trato no cierran oración.
+  const oraciones = partirOraciones(parrafosLimpios(texto));
   // Fuera, al principio, toda oración que solo saluda o presenta: el menú ya saludó.
   const SALUDO = /^[¡!]?\s*(hola|buen[oa]s?\s+(d[ií]as|tardes|noches)|qu[eé] tal)\b/i;
   const PRESENTA = /\b(soy|somos)\s+(la|el|una|un|tu)\s+(asistente|secretaria|recepcionista)\b|\bestoy aqu[ií] para\b|\best(oy|amos) para (ayudarte|servirte)\b/i;
@@ -168,18 +189,54 @@ function pulirRedaccion(texto) {
   }
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
 }
+// SIN INVITAR A ELEGIR SIN HORARIOS (10/12/2026, batería de Bellido, caso 7): la respuesta a una pregunta («¿cuánto dura?») no trae horarios; si el modelo
+// la cierra invitando a elegir un turno («Puedes elegir tu turno cuando gustes»), el paciente no tiene qué elegir. El código quita SOLO la cláusula de
+// invitación, que exige el verbo ligado a su objeto («elegir tu turno/hora/horario/día/fecha/momento»). Se quita únicamente si es limpio: (a) la invitación es
+// toda la oración, o la abre y termina en «;» o «:» (queda lo que sigue), o (b) cierra la oración tras «, » o « y » de una afirmación completa. Si quitarla
+// pudiera perder información o dejar una frase rota (condicionales, números, otra cláusula detrás), la oración queda como está: mejor la invitación que perder
+// datos o mandar a recepción. Si no queda nada (la «respuesta» era solo la invitación), la respuesta no sirve y se transfiere.
+function sinInvitacionAElegir(texto) {
+  const VERBO = /\b(?:(?:ya\s+)?(?:puedes|puede|podr[aá]s|podemos)\s+)?(?:elegir|escoger|seleccionar|elige|escoge|selecciona)\s+(?:(?:tu|su|el|la|un|una|otro|otra|otros|otras)\s+)?(?:turno|turnos|horario|horarios|hora|horas|momento|d[ií]a|fecha)\b/i;
+  const SUBORDINADA = /^[¡¿\s]*(si|cuando|para|aunque|mientras|como|porque)\b/i;
+  const salida = [];
+  for (const o of partirOraciones(texto)) {
+    const m = VERBO.exec(o);
+    if (!m) { salida.push(o); continue; }
+    const pre = o.slice(0, m.index);
+    const tras = o.slice(m.index + m[0].length);
+    const corte = /[;:]/.exec(tras);
+    const cola = corte ? tras.slice(0, corte.index) : tras;
+    // La cola de la cláusula (hasta «;», «:» o el fin) no puede traer otra información.
+    if (/[,\d]|\by\b/i.test(cola.replace(/[.!?…\s\p{Extended_Pictographic}\uFE0F]+$/u, ''))) { salida.push(o); continue; }
+    if (/^[¡\s\p{Extended_Pictographic}\uFE0F]*$/u.test(pre)) {
+      if (corte) {
+        const resto = tras.slice(corte.index + 1).trim();
+        if (resto) salida.push(resto.charAt(0).toUpperCase() + resto.slice(1));
+      }
+      continue;
+    }
+    const union = /(,\s*(y\s+)?|\s+y\s+)$/i;
+    if (!corte && !SUBORDINADA.test(pre) && union.test(pre) && pre.replace(/[^\p{L}]/gu, '').length >= 12) {
+      salida.push(pre.replace(union, '').trim().replace(/[.!?…]+$/, '') + '.');
+      continue;
+    }
+    salida.push(o);
+  }
+  // Un emoji suelto no es una respuesta.
+  return salida.join(' ').replace(/^[\s\p{Extended_Pictographic}\uFE0F]+$/u, '').trim();
+}
 // El menú de cuatro filas, con el cuerpo que se le pase (el saludo, una respuesta más «¿En qué más te ayudo?»,
 // o el aviso de una imagen). Un solo mensaje.
 function menu(cuerpo) {
   const c = cnRecorte(String(cuerpo || ''), 1024);
   const filas = [
-    { id: 'emergencia', title: 'Emergencia', description: 'Te comunico ahora con una persona' },
+    { id: 'emergencia', title: 'Emergencia', description: agmT('Te comunico ahora con una persona') },
     { id: 'control_recien_nacido', title: 'Recién nacido', description: 'Control del recién nacido o menor de 2 meses' },
     { id: 'control_nino_sano', title: 'Control niño sano', description: 'Control de crecimiento, desde los 2 meses' },
-    { id: 'vacunas_otros', title: 'Vacunas y otros', description: 'Te paso directo con el doctor' },
+    { id: 'vacunas_otros', title: 'Vacunas y otros', description: agmT('Te paso directo con el doctor') },
   ];
-  agregar('paciente', mLista(c, 'Ver opciones', '¿Qué necesitas?', filas), c,
-    c + '\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas».', { tipoReporte: 'interactive' });
+  agregar('paciente', mLista(c, 'Ver opciones', agmT('¿Qué necesitas?'), filas), c,
+    c + agmT('\n\nRespóndeme «emergencia», «recién nacido», «niño sano» o «vacunas».'), { tipoReporte: 'interactive' });
 }
 // Las respuestas a las preguntas sencillas salen de la configuración; sin texto configurado, null (transfiere).
 // Enlaces que salen de la CONFIGURACIÓN (nunca del código común): el mapa (`direccionMaps`, que `Config del negocio`
@@ -191,18 +248,18 @@ function respuestaFija(clave) {
   if (clave === 'identidad_foto') {
     const nombre = String(cfg.nombreNegocio || '').split(/\s+[—–-]\s+/)[0].trim();
     const de = /^dra\b/i.test(nombre) ? 'de la ' : (/^dr\b/i.test(nombre) ? 'del ' : 'de ');
-    return 'No puedo reconocer personas en las fotos' + (INSTAGRAM && nombre ? ', pero en las redes ' + de + nombre + ' puedes verlo: ' + INSTAGRAM + '.' : '.')
-      + ' ¿Te ayudo a agendar una cita o necesitas otra cosa?';
+    return agmT('No puedo reconocer personas en las fotos') + (INSTAGRAM && nombre ? agmT(', pero en las redes ') + de + nombre + agmT(' puedes verlo: ') + INSTAGRAM + '.' : '.')
+      + agmT(' ¿Te ayudo a agendar una cita o necesitas otra cosa?');
   }
   if (clave === 'servicios') return String(cfg.respuestaServicios || '').trim() || null;
   if (clave === 'costo') return String(cfg.respuestaCosto || '').trim() || null;
   if (clave === 'direccion') {
     if (!cfg.direccion) return null;
-    return 'Estamos en ' + cfg.direccion + '.' + (MAPA ? '\nMapa: ' + MAPA : '');
+    return agmT('Estamos en ') + cfg.direccion + '.' + (MAPA ? '\nMapa: ' + MAPA : '');
   }
   if (clave === 'horario') {
     const h = String(cfg.horarioAtencion || '').trim();
-    if (h && !h.startsWith('REEMPLAZAR_')) return 'Nuestro horario de atención: ' + h + '.';
+    if (h && !h.startsWith('REEMPLAZAR_')) return agmT('Nuestro horario de atención: ') + h + '.';
     // El horario día por día solo si vino del PANEL: el del respaldo es ficticio (revisión de seguridad).
     if (!(cfg.configDeLaConsola === true && cfg.horarioDelPanel === true)) return null;
     const DIAS = [['lun', 'lunes'], ['mar', 'martes'], ['mie', 'miércoles'], ['jue', 'jueves'], ['vie', 'viernes'], ['sab', 'sábado'], ['dom', 'domingo']];
@@ -215,14 +272,13 @@ function respuestaFija(clave) {
       lineas.push({ orden: DIAS.indexOf(dia), texto: (dia ? dia[1] : diaDeLaSemana(fecha)) + ': ' + (tramos.length ? tramos.map((x) => x.desde + ' a ' + x.hasta).join(' y ') : 'cerrado') });
     }
     lineas.sort((a, b) => a.orden - b.orden);
-    return 'Nuestro horario de atención:\n' + lineas.map((l) => l.texto).join('\n');
+    return agmT('Nuestro horario de atención:\n') + lineas.map((l) => l.texto).join('\n');
   }
   return null;
 }
-// RED DE LA CLASE «promesa de recepcion sin boton» (23/10): si lo que el modelo redacto manda al paciente
-// a recepcion, al consultorio o al doctor, o dice «necesita verse», y la respuesta saldria como texto plano
-// (sin el boton que abre el chat), es una promesa sin respaldo. No es una lista de sintomas: es lo que el
-// TEXTO ofrece. Palabras enteras y normalizado con `cnNorm`.
+// RED DE LA CLASE «promesa de recepcion sin boton» (23/10): si lo que el modelo redacto manda al paciente a recepcion,
+// al consultorio o al doctor, o dice «necesita verse», y saldria como texto plano (sin el boton que abre el chat),
+// es una promesa sin respaldo. Es lo que el TEXTO ofrece, no una lista de sintomas. Palabras enteras, con `cnNorm`.
 const MENCION_DE_RECEPCION = /\brecepcion\b|\bnecesita(n)? verse\b|(?<!\b(se|me|te|lo|le|nos) )\b(comunic(ate|arte|arse|ese)|escrib(e|ele|enos|ir|irle)|llam(a|ale|anos|ar|e|es)|contact(a|ale|anos|ar))\b[^.!?\n]{0,25}\b(con|al|a)\s+(el |la |los |las |tu |su |nuestro |nuestra )?(consultorio|doctor|doctora|dr|dra|pediatra)\b/;
 function prometeRecepcion(texto) {
   const s = String(texto || '').normalize('NFKC');
@@ -240,7 +296,7 @@ function encabezadoDeOferta(o, srvTxt) {
     const p = fechas[0].split('-').map(Number);
     dia = ' el ' + diaDeLaSemana(fechas[0]) + ' ' + p[2] + ' de ' + AGM_MESES[p[1] - 1];
   }
-  return 'Estos son los horarios disponibles para ' + srvTxt + dia + ':';
+  return agmT('Estos son los horarios disponibles para ') + srvTxt + dia + ':';
 }
 function traeEncabezado(redactado, o) {
   const n = cnNorm(redactado);
@@ -260,16 +316,16 @@ function traeEncabezado(redactado, o) {
 // Los textos fijos, armados con los huecos reales, para cuando la redaccion no sirve.
 function textoFijoDeOferta(o, srvTxt) {
   const intro = {
-    dia_lleno: o.franjaLlena ? 'Ese día ya no queda espacio en esa franja. Tengo estos horarios:' : 'Ese día ya no queda espacio. Los horarios más cercanos son:',
-    dia_cerrado: 'Ese día no atendemos. Los horarios más cercanos son:',
-    fecha_pasada: 'Esa fecha ya pasó. Estos son los próximos horarios disponibles:',
-    hora_ocupada: 'A esa hora no está disponible. Las más cercanas son:',
-    hora_propia: 'Esa hora ya es la de tu cita actual. Estas son otras opciones:',
-    hueco_perdido: 'Ese horario ya no está disponible. Estos son los más cercanos:',
-    sin_dos_seguidos: 'Para los dos hermanos necesito dos horarios seguidos de ' + (Number(cfg.duracionPorDefectoMin) > 0 ? Number(cfg.duracionPorDefectoMin) : 30) + ' minutos, y ese ya no los tiene. Estos sí:',
-    cruce: 'Ese horario se ocupó justo ahora y no pude dejar tu cita. Estos son los más cercanos:',
-  }[o.aviso] || ('Estos son los horarios más cercanos para ' + srvTxt + ':');
-  return intro + '\n' + o.huecos.map((h) => '• ' + textoDeFecha(h.inicio)).join('\n') + '\n\nToca el horario que prefieras.';
+    dia_lleno: agmT(o.franjaLlena ? 'Ese día ya no queda espacio en esa franja. Tengo estos horarios:' : 'Ese día ya no queda espacio. Los horarios más cercanos son:'),
+    dia_cerrado: agmT('Los horarios de atención más cercanos son:'),
+    fecha_pasada: agmT('Esa fecha ya pasó. Estos son los próximos horarios disponibles:'),
+    hora_ocupada: agmT('Las horas disponibles más cercanas son:'),
+    hora_propia: agmT('Esa hora ya es la de tu cita actual. Estas son otras opciones:'),
+    hueco_perdido: agmT('Estos son los horarios disponibles más cercanos:'),
+    sin_dos_seguidos: agmT('Para los dos hermanos necesito dos horarios seguidos de ') + (Number(cfg.duracionPorDefectoMin) > 0 ? Number(cfg.duracionPorDefectoMin) : 30) + agmT(' minutos, y ese ya no los tiene. Estos sí:'),
+    cruce: agmT('Ese horario se ocupó justo ahora. Para agendar tu cita, elige uno de los más cercanos:'),
+  }[o.aviso] || (agmT('Estos son los horarios más cercanos para ') + srvTxt + ':');
+  return intro + '\n' + o.huecos.map((h) => '• ' + textoDeFecha(h.inicio)).join('\n') + agmT('\n\nToca el horario que prefieras.');
 }
 function botonesDeHuecos(huecos, servicio) {
   const out = [];
@@ -281,12 +337,12 @@ function botonesDeHuecos(huecos, servicio) {
 }
 function respaldoDeBotones(cuerpo, botones) {
   const lista = botones.map((b) => '• ' + b.title).join('\n');
-  return cuerpo + (lista ? '\n\n' + lista : '') + (rec ? '\n\nSi no ves los botones, escríbele directo a recepción: ' + urlWa(rec, 'Hola, escribo desde el asistente de ' + nombreNegocio + '.') : '');
+  return cuerpo + (lista ? '\n\n' + lista : '') + (rec ? agmT('\n\nSi no ves los botones, escríbele directo a recepción: ') + urlWa(rec, 'Hola, escribo desde el asistente de ' + nombreNegocio + '.') : '');
 }
 
 // ================================================================== segun el plan
 const srv = base.estado && base.estado.servicio ? base.estado.servicio : (base.params && base.params.servicio) || null;
-const srvTxt = CN_NOMBRE_SERVICIO[srv] || 'tu consulta';
+const srvTxt = CN_NOMBRE_SERVICIO[srv] || agmT('tu consulta');
 const params = base.params || {};
 let deshacerFallo = false;
 let ofertaNoMostrada = false; // se transfirio desde una oferta: el estado no puede quedar «ofreciendo_huecos»
@@ -314,13 +370,13 @@ switch (plan) {
   // La BAJA (pieza común del core `baja.js`): UN texto fijo, sin saludo, sin botón y sin aviso; ni el menú ni el modelo. 0 mensajes agregados: reemplaza la respuesta del turno. Si fue una nota de voz, el entrante
   // iba sin texto y no marcó nada: el `no_contactar` viaja en el reporte de ESTE mensaje saliente (confirmar sin registrar está prohibido). No toca citas.
   case 'baja': {
-    const textoBaja = bjTextoBaja(undefined);
+    const textoBaja = agmT(bjTextoBaja(undefined));
     agregar('paciente', mTexto(textoBaja), textoBaja, textoBaja, { tipoReporte: 'text', evento: base.porVoz === true ? 'no_contactar' : undefined });
     break;
   }
 
   case 'menu': {
-    menu(params.preguntaServicio === true ? '¿Para qué servicio es la cita? Elige una opción:' : (String(cfg.mensajeMenu || '').trim() || '¿Qué necesitas hoy?'));
+    menu(params.preguntaServicio === true ? agmT('¿Para qué servicio es la cita? Elige una opción:') : (String(cfg.mensajeMenu || '').trim() || agmT('¿Qué necesitas hoy?')));
     break;
   }
 
@@ -330,20 +386,20 @@ switch (plan) {
     // seguir o pasar con recepción (el botón); si no hay número de recepción distinto del paciente, el botón se omite y el texto no lo nombra (`mensajeConBoton`). 0 mensajes agregados: reemplaza el que redactaba el modelo.
     if (params.clave === 'identidad_ia') {
       const de = String(cfg.nombreNegocio || '').split(/\s+[—–-]\s+/)[0].trim();
-      const quien = 'Soy la asistente virtual' + (de ? ' de ' + de : '') + ', una inteligencia artificial (IA). Puedo ayudarte a agendar, cancelar o mover una cita y responder dudas sencillas. ¿Seguimos?';
+      const quien = 'Soy la asistente virtual' + (de ? ' de ' + de : '') + agmT(', una inteligencia artificial (IA). Puedo ayudarte a agendar, cancelar o mover una cita y responder dudas sencillas. ¿Seguimos?');
       if (params.conMenu) { menu(quien); break; }   // primer mensaje: sale con el menú, como las demás respuestas fijas (sigue siendo UN mensaje)
       // La oferta de recepción es su propia frase: solo existe si hay botón (número de recepción distinto del paciente).
-      mensajeConBoton(rec, quien + ' Si prefieres hablar con una persona del consultorio, toca el botón y le escribes directo.',
+      mensajeConBoton(rec, quien + agmT(' Si prefieres hablar con una persona del consultorio, toca el botón y le escribes directo.'),
         'Escribir a recepción', 'Hola, escribo desde el asistente de ' + nombreNegocio + '.');
       break;
     }
     const r = respuestaFija(params.clave);
     if (!r) {
       transferir('el paciente preguntó algo que el asistente no tiene en la configuración (' + String(params.clave || '') + ')',
-        'Eso te lo responde recepción. Escríbele directo tocando el botón.');
+        agmT('Eso te lo responde recepción. Escríbele directo tocando el botón.'));
       break;
     }
-    if (params.conMenu) menu(r + '\n\n¿En qué más te ayudo?');
+    if (params.conMenu) menu(r + agmT('\n\n¿En qué más te ayudo?'));
     else agregar('paciente', mTexto(r), r, r, { tipoReporte: 'text' });
     break;
   }
@@ -358,10 +414,10 @@ switch (plan) {
     // Una captura de MAPA o de ubicación: no se valora, se responde con lo que el negocio configuró (dirección y mapa). No se afirma
     // que sea SU consultorio (la descripción no lleva nombres): se dice «si buscas nuestro consultorio, estamos en…».
     const esMapa = /\b(mapa|ubicacion|direccion)\b/.test(cnNorm(ve));
-    if (esMapa && cfg.direccion) menu('Recibí tu captura del mapa. Si buscas nuestro consultorio, estamos en ' + cfg.direccion + '.' + (MAPA ? '\nMapa: ' + MAPA : '') + '\n¿Quieres agendar una cita o necesitas otra cosa?');
-    else if (cat === 'foto') menu('Recibí tu foto. Por este chat no puedo valorarla. ¿Qué necesitas?');
-    else if (cat === 'captura_de_pantalla') menu('Recibí tu captura' + (ve ? ': ' + ve : '') + '. Por este chat no puedo valorarla. ¿Qué necesitas?');
-    else menu('Recibí tu imagen. ¿Qué necesitas?');
+    if (esMapa && cfg.direccion) menu(agmT('Recibí tu captura del mapa. Si buscas nuestro consultorio, estamos en ') + cfg.direccion + '.' + (MAPA ? '\nMapa: ' + MAPA : '') + agmT('\n¿Quieres agendar una cita o necesitas otra cosa?'));
+    else if (cat === 'foto') menu(agmT('Recibí tu foto. Por este chat puedo ayudarte a agendar, cancelar o mover tu cita. ¿Qué necesitas?'));
+    else if (cat === 'captura_de_pantalla') menu(agmT('Recibí tu captura') + (ve ? ': ' + ve : '') + agmT('. Por este chat puedo ayudarte a agendar, cancelar o mover tu cita. ¿Qué necesitas?'));
+    else menu(agmT('Recibí tu imagen. ¿Qué necesitas?'));
     break;
   }
 
@@ -369,12 +425,12 @@ switch (plan) {
     // P3: solo el boton a recepcion y «ya le avise al doctor», con el texto de la configuracion.
     // Sin el 168 y sin consejos. El mensaje al paciente es el mismo salga como salga el aviso.
     let cuerpo = String(cfg.mensajeEmergencia || '').trim();
-    if (!cuerpo || /\b168\b/.test(cuerpo)) cuerpo = 'Comunícate AHORA con recepción tocando el botón. Ya le avisé al doctor.';
+    if (!cuerpo || /\b168\b/.test(cuerpo)) cuerpo = agmT('Comunícate AHORA con recepción tocando el botón. Ya le avisé al doctor.');
     const hayDoctor = !!doc && doc !== desdeDigitos;
     if (!hayDoctor) {
       // Sin número del doctor no se afirma un aviso que no sale (revisión de seguridad): se quita la
       // frase y el aviso va a recepción, marcado EMERGENCIA.
-      cuerpo = cuerpo.replace(/\s*ya le avis[eé] al doctor\.?/i, '').trim() || 'Comunícate AHORA con recepción tocando el botón.';
+      cuerpo = cuerpo.replace(/\s*ya le avis[eé] al doctor\.?/i, '').trim() || agmT('Comunícate AHORA con recepción tocando el botón.');
     }
     mensajeConBoton(rec, cuerpo, 'Escribir a recepción', 'EMERGENCIA: escribo desde el asistente de ' + nombreNegocio + '.');
     if (!hayDoctor) avisarARecepcion('EMERGENCIA: el paciente pidió ayuda urgente y el asistente no tiene el número del doctor para avisarle');
@@ -402,7 +458,7 @@ switch (plan) {
     const aDoctor = plan === 'contacto_doctor';
     const numero = aDoctor ? doc : rec;
     const cuerpo = String(aDoctor ? cfg.mensajeContactoDoctor : cfg.mensajeContactoRecepcion || '').trim()
-      || 'Para eso te atiende una persona del consultorio. Tócale el botón y le escribes directo.';
+      || agmT('Para eso te atiende una persona del consultorio. Tócale el botón y le escribes directo.');
     if (!numero || numero === desdeDigitos) avisarARecepcion(aDoctor ? 'el paciente pidió hablar con el doctor (vacunas u otros) y el asistente no tiene el número del doctor' : 'el paciente pidió hablar con recepción');
     mensajeConBoton(numero, cuerpo, aDoctor ? 'Escribir al doctor' : 'Escribir a recepción',
       aDoctor ? 'Hola doctor, escribo desde su asistente virtual.' : 'Hola, escribo desde el asistente de ' + nombreNegocio + '.');
@@ -411,8 +467,8 @@ switch (plan) {
 
   case 'derivar_medio':
     transferir('el paciente envió un mensaje que este canal no lee (foto, archivo u otro)',
-      (t.tipo === 'document' ? 'Recibí tu archivo. ' : '')
-      + 'Por este chat solo puedo ayudarte a agendar, cancelar o mover citas. Para otra cosa, escríbele directo a recepción tocando el botón.');
+      agmT((t.tipo === 'document' ? 'Recibí tu archivo. ' : '')
+      + 'Puedo ayudarte a agendar, cancelar o mover tu cita por escrito o con una nota de voz. Para otra cosa, toca el botón y escríbele a recepción.'));
     break;
 
   case 'consulta_clinica':
@@ -420,7 +476,7 @@ switch (plan) {
     // Un aviso de salud a recepción por teléfono cada 24 h (decisión de Andres, 06/11/2026): los siguientes mensajes con síntoma solo reciben el botón.
     // El estado por teléfono vence a los 30 min, así que la hora del último aviso vive aparte, en `avisosSalud` (se poda a las 24 h).
     {
-      const cuerpoClinico = 'Esa consulta la debe ver el doctor y yo no puedo orientarte sobre salud. Para hacérsela, escríbele a recepción tocando el botón.';
+      const cuerpoClinico = agmT('Esa consulta la debe ver el doctor. Para hacérsela, escríbele a recepción tocando el botón.');
       let sdAviso = null;
       try { sdAviso = $getWorkflowStaticData('global'); } catch (err) { sdAviso = null; }
       const claveAviso = String(t.from || '');
@@ -440,15 +496,15 @@ switch (plan) {
 
   case 'audio_ilegible': {
     const cuerpo = base.audioMuyLargo
-      ? 'Tu nota de voz es muy larga para escucharla entera. ¿Me cuentas lo esencial por escrito o en un audio más corto?'
-      : 'No pude escuchar bien tu nota de voz. ¿Me lo puedes escribir?';
+      ? agmT('Tu nota de voz es muy larga para escucharla entera. ¿Me cuentas lo esencial por escrito o en un audio más corto?')
+      : agmT('Para ayudarte bien, ¿me lo puedes escribir o mandar en otra nota de voz?');
     agregar('paciente', mTexto(cuerpo), cuerpo, cuerpo, { tipoReporte: 'text' });
     break;
   }
 
   case 'pedir_boton': {
     const ult = ((base.estadoPrevio && base.estadoPrevio.ultimaOferta) || []).map((iso) => ({ inicio: iso, etiqueta: etiquetaDeHueco(iso) }));
-    const cuerpo = 'Para agendar toca uno de los horarios de abajo; escribir «sí» o «ya» no alcanza. Si ninguno te sirve, dime qué día y a qué hora prefieres.';
+    const cuerpo = agmT('Para agendar toca uno de los horarios de abajo; escribir «sí» o «ya» no alcanza. Si ninguno te sirve, dime qué día y a qué hora prefieres.');
     if (!ofertaConBotones({ huecos: ult }, cuerpo, srv || 'control_nino_sano')) {
       agregar('paciente', mTexto(cuerpo), cuerpo, cuerpo, { tipoReporte: 'text' });
     }
@@ -457,10 +513,10 @@ switch (plan) {
 
   case 'pedir_nombre': {
     const cuerpo = params.dos
-      ? 'Escribe el nombre completo de los dos niños, con sus apellidos.'
+      ? agmT('Escribe el nombre completo de los dos niños, con sus apellidos.')
       : (params.faltaApellido
-        ? 'Necesito el nombre y el apellido para dejar la cita. ¿Cómo se llama el niño o la niña, con sus apellidos?'
-        : '¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.');
+        ? agmT('Necesito el nombre y el apellido para dejar la cita. ¿Cómo se llama el niño o la niña, con sus apellidos?')
+        : agmT('¿Cómo se llama el niño o la niña? Escribe nombre y apellidos. Si son dos hermanos, escribe los dos nombres.'));
     agregar('paciente', mTexto(cuerpo), cuerpo, cuerpo, { tipoReporte: 'text' });
     break;
   }
@@ -469,19 +525,26 @@ switch (plan) {
   case 'responder': {
     const o = base.oferta || { huecos: [], aviso: null, franjaLlena: false };
     const pregunta = params.pregunta || null;
-    const redactado = base.redactar ? pulirRedaccion(cnTextoDeGemini(cnPrimero('Redactar'))) : '';
+    let redactado = base.redactar ? pulirRedaccion(cnTextoDeGemini(cnPrimero('Redactar'))) : '';
+    // La respuesta a una pregunta (sin horarios) no invita a elegir un turno; con horarios (`ofrecer`) la invitación es legítima.
+    if (plan === 'responder' && redactado) redactado = sinInvitacionAElegir(redactado);
     const valida = redactado !== '' && redaccionValida(redactado, o.huecos, o.aviso);
     if (pregunta && !valida) {
       // La respuesta no esta en la configuracion (o el modelo no dio una que sirva): a una persona.
       transferir('el paciente preguntó algo que el asistente no puede responder: «' + cnRecorte(pregunta, 200) + '»',
-        'Esa consulta no la puedo resolver por este chat. Escríbele directo a recepción tocando el botón.');
+        agmT('Recepción puede ayudarte con esa consulta. Toca el botón y escríbele.'));
       break;
     }
-    // Promesa sin respaldo: la redaccion manda a recepcion y saldria sin el boton. Se cumple (aviso + boton).
-    // Solo se evalua si ese texto de verdad sale (23/10).
+    // Solo se evalua si esa redaccion de verdad sale: con aviso (sin pregunta) o fuera de rango sale el texto fijo con botones (23/10).
+    if (valida && !(plan === 'ofrecer' && o.aviso && (o.aviso === 'fuera_de_rango' || !pregunta)) && niegaSinRespaldo(redactado)) {
+      if (plan === 'ofrecer') ofertaNoMostrada = true;
+      transferir('el asistente iba a negar algo que no está en sus datos; el paciente escribió: «' + cnRecorte(base.texto || t.texto || '', 200) + '»', agmT('Recepción confirma ese detalle con gusto. Escríbele directo tocando el botón.'));
+      break;
+    }
+    // Promesa sin respaldo: la redaccion manda a recepcion y saldria sin el boton. Se cumple (aviso + boton); solo se evalua si ese texto de verdad sale (23/10).
     const remiteARecepcion = valida && prometeRecepcion(redactado);
     const transferirPorRemision = () => { if (plan === 'ofrecer') ofertaNoMostrada = true; transferir('la respuesta redactada remitía a recepción sin botón' + (pregunta ? '; pregunta del paciente: «' + cnRecorte(pregunta, 200) + '»' : ''),
-      'Esa consulta no la puedo resolver por este chat. Escríbele directo a recepción tocando el botón.'); };
+      agmT('Recepción puede ayudarte con esa consulta. Toca el botón y escríbele.')); };
     if (plan === 'responder') {
       if (remiteARecepcion) { transferirPorRemision(); break; }
       agregar('paciente', mTexto(redactado), redactado, redactado, { tipoReporte: 'text' });
@@ -489,7 +552,7 @@ switch (plan) {
     }
     if (o.aviso === 'fuera_de_rango') {
       const dias = Number(cfg.anticipacionMaximaDias) || 60;
-      const cuerpo = 'Solo agendamos con hasta ' + dias + ' días de anticipación. ¿Para qué otra fecha te sirve?';
+      const cuerpo = agmT('Solo agendamos con hasta ') + dias + agmT(' días de anticipación. ¿Para qué otra fecha te sirve?');
       agregar('paciente', mTexto(cuerpo), cuerpo, cuerpo, { tipoReporte: 'text' });
       break;
     }
@@ -506,24 +569,24 @@ switch (plan) {
     // HB3: al mover, el paciente ve cuál es su cita actual y que no la pierde (incidente #7659).
     const mov = base.estado && base.estado.moverId && base.estado.moverInicio ? base.estado : null;
     if (mov) {
-      const aviso = 'Tu cita actual es el ' + textoDeFecha(mov.moverInicio) + '. Elige la nueva hora y la cambio: '
+      const aviso = agmT('Tu cita actual es el ') + textoDeFecha(mov.moverInicio) + agmT('. Elige la nueva hora y la cambio: ')
         + 'la actual se mantiene hasta que la nueva quede confirmada.';
       cuerpo = (aviso + '\n\n' + cuerpo).length <= 1000 ? aviso + '\n\n' + cuerpo
-        : aviso + '\n\nEstos son los horarios libres; toca el que prefieras.';
+        : aviso + agmT('\n\nEstos son los horarios libres; toca el que prefieras.');
     }
     if (!ofertaConBotones(o, cuerpo, srv || (params.servicio) || 'control_nino_sano')) {
-      transferir('no se pudo armar una oferta de horarios', 'No encuentro horarios para ofrecerte por este chat. Escríbele directo a recepción tocando el botón.');
+      transferir('no se pudo armar una oferta de horarios', agmT('Recepción puede indicarte los horarios disponibles. Toca el botón y escríbele.'));
     }
     break;
   }
 
   case 'cruce': {
-    // El candado deshizo la cita propia: se dice y se ofrece de nuevo con lo que se ve ahora.
-    const o = base.oferta || { huecos: [] };
-    o.aviso = 'cruce';
+    // El candado deshizo la cita propia: con cruce real se ofrece de nuevo; sin él (relectura fallida o evento no visible) no se sabe por que y no se dice «se ocupo».
+    if (base.sinComprobar && !(base.cruzaCon || []).length) { ofertaNoMostrada = true; transferir('la cita se deshizo porque no se pudo comprobar en el calendario (' + errores.join('; ') + ')', agmT('Tuve un problema técnico y tu cita quedó sin agendar. Escríbele directo a recepción tocando el botón.')); break; }
+    const o = base.oferta || { huecos: [] }; o.aviso = 'cruce';
     if (!o.huecos.length || !ofertaConBotones(o, textoFijoDeOferta(o, srvTxt), srv || 'control_nino_sano')) {
       transferir('la cita se cruzó con otra y se deshizo; no se pudo volver a ofrecer',
-        'Ese horario se ocupó justo ahora y no pude dejar tu cita. Escríbele directo a recepción tocando el botón.');
+        agmT('Ese horario se ocupó justo ahora. Para agendar tu cita, escríbele directo a recepción tocando el botón.'));
     }
     break;
   }
@@ -532,43 +595,43 @@ switch (plan) {
     const modo = params.modo === 'm' ? 'm' : 'c';
     const verbo = modo === 'm' ? 'Mover' : 'Cancelar';
     const filas = (base.citas || []).map((c) => ({ c: c, id: idDeBoton(modo, { id: c.id }) })).filter((x) => x.id);
-    if (!filas.length) { transferir('no se pudo listar sus citas', 'No pude mostrarte tus citas. Escríbele directo a recepción tocando el botón.'); break; }
+    if (!filas.length) { transferir('no se pudo listar sus citas', agmT('Recepción puede mostrarte tus citas. Toca el botón y escríbele.')); break; }
     const detalle = filas.map((x) => '• ' + textoDeFecha(x.c.inicio)).join('\n');
     const cuerpo = (params.noEntendi
-      ? 'No te entendí bien cuál de tus citas. ' + (filas.length === 1 ? 'Toca el botón, o dime el día y la hora:' : 'Toca una, o dime el día y la hora de la que quieres ' + (modo === 'm' ? 'mover' : 'cancelar') + ':')
-      : (modo === 'm' ? '¿Cuál de tus citas quieres mover?' : (filas.length === 1 ? 'Esta es tu cita. Para cancelarla, toca el botón:' : '¿Cuál de tus citas quieres cancelar?')))
+      ? agmT('Elige cuál de tus citas. ') + (filas.length === 1 ? agmT('Toca el botón, o dime el día y la hora:') : agmT('Toca una, o dime el día y la hora de la que quieres ') + (modo === 'm' ? 'mover' : 'cancelar') + ':')
+      : (modo === 'm' ? agmT('¿Cuál de tus citas quieres mover?') : (filas.length === 1 ? agmT('Esta es tu cita. Para cancelarla, toca el botón:') : agmT('¿Cuál de tus citas quieres cancelar?'))))
       + '\n' + detalle;
     if (filas.length <= 3) {
       const botones = filas.map((x) => ({ id: x.id, title: verbo + ' ' + x.c.etiqueta }));
       agregar('paciente', mBotones(cuerpo, botones), cuerpo, respaldoDeBotones(cuerpo, botones), { tipoReporte: 'interactive' });
     } else {
       const lista = filas.map((x) => ({ id: x.id, title: verbo + ' ' + x.c.etiqueta, description: x.c.titulo }));
-      agregar('paciente', mLista(cuerpo, 'Ver mis citas', 'Tus citas', lista), cuerpo, cuerpo, { tipoReporte: 'interactive' });
+      agregar('paciente', mLista(cuerpo, 'Ver mis citas', agmT('Tus citas'), lista), cuerpo, cuerpo, { tipoReporte: 'interactive' });
     }
     break;
   }
 
   case 'sin_citas':
     transferir(params.motivo || 'no encontró sus citas',
-      'No encuentro ninguna cita registrada con este número de WhatsApp. Si crees que es un error, escríbele directo a recepción tocando el botón.');
+      agmT('Recepción puede revisar tus citas con este número de WhatsApp. Toca el botón y escríbele.'));
     break;
 
   case 'cancelar': {
     const b = cnPrimero('Borrar evento');
     if (!b || b.error) {
       errores.push('no se pudo borrar la cita del calendario');
-      transferir('no se pudo cancelar la cita en el calendario', 'No pude cancelar tu cita. Escríbele directo a recepción tocando el botón.');
+      transferir('no se pudo cancelar la cita en el calendario', agmT('Recepción puede cancelar tu cita. Toca el botón y escríbele.'));
       break;
     }
     const c = base.cancelada || {};
-    const cuerpo = conEmoji('✅') + 'Listo, cancelé tu cita del ' + textoDeFecha(c.inicio) + '.';
+    const cuerpo = conEmoji('✅') + agmT('Listo, cancelé tu cita del ') + textoDeFecha(c.inicio) + '.';
     agregar('paciente', mTexto(cuerpo), cuerpo, cuerpo, { tipoReporte: 'text' });
     break;
   }
 
   case 'crear': {
     if (!base.creada) { // no deberia pasar: `Candado` cambia el plan si no se creo
-      transferir('no se pudo crear la cita', String(cfg.mensajeErrorTemporal || '') + ' Si prefieres, escríbele directo a recepción.');
+      transferir('no se pudo crear la cita', String(cfg.mensajeErrorTemporal || '') + agmT(' Si prefieres, escríbele directo a recepción.'));
       break;
     }
     const c = base.crear;
@@ -578,10 +641,10 @@ switch (plan) {
     const partes = [
       // Dos hermanos: dos citas seguidas, UN solo mensaje de confirmacion.
       dosCitas
-        ? conEmoji('✅') + 'Listo, quedaron agendadas las citas de ' + sinMarca(c.citas[0]) + ' (' + textoDeFecha(c.citas[0].inicio) + ') y '
+        ? conEmoji('✅') + agmT('Listo, quedaron agendadas las citas de ') + sinMarca(c.citas[0]) + ' (' + textoDeFecha(c.citas[0].inicio) + ') y '
           + sinMarca(c.citas[1]) + ' (' + horaLocal(msDe(c.citas[1].inicio)) + ') (' + (CN_NOMBRE_SERVICIO[c.servicio] || 'consulta') + ').'
-        : conEmoji('✅') + 'Listo, quedó agendada la cita de ' + nombres + ' (' + (CN_NOMBRE_SERVICIO[c.servicio] || 'consulta') + '): ' + textoDeFecha(c.inicio) + '.',
-      cfg.direccion ? 'Te esperamos en ' + cfg.direccion + '.' + (MAPA ? '\nMapa: ' + MAPA : '') : '',
+        : conEmoji('✅') + agmT('Listo, quedó agendada la cita de ') + nombres + ' (' + (CN_NOMBRE_SERVICIO[c.servicio] || 'consulta') + '): ' + textoDeFecha(c.inicio) + '.',
+      cfg.direccion ? agmT('Te esperamos en ') + cfg.direccion + '.' + (MAPA ? '\nMapa: ' + MAPA : '') : '',
       // P10: la tolerancia va dentro del mismo mensaje y sale de la configuracion; sin frase, no se agrega.
       String(cfg.toleranciaTexto || ''),
       String(cfg.mensajeCierre || ''),
@@ -591,7 +654,7 @@ switch (plan) {
     if (base.borrarId && (!b || b.error)) {
       // Reagendo, la nueva quedo, pero la anterior no se pudo borrar: se dice y pasa a recepcion.
       errores.push('no se pudo borrar la cita anterior al reagendar');
-      cuerpo += '\n\nNo pude cancelar tu cita anterior: escríbele directo a recepción para que la anulen.';
+      cuerpo += agmT('\n\nPara anular tu cita anterior, escríbele directo a recepción.');
       mensajeConBoton(rec, cnRecorte(cuerpo, 1024), 'Escribir a recepción', 'Hola, escribo desde el asistente de ' + nombreNegocio + '.', 'no_contactar');
       avisarARecepcion('reagendó y no se pudo borrar la cita anterior: quedan dos citas de este paciente');
     } else {
@@ -607,8 +670,8 @@ switch (plan) {
   case 'transferir':
     transferir(params.motivo || 'consulta sin respuesta', params.rechazos
       // HB4: tres rechazos seguidos de ofertas.
-      ? 'Disculpa que ninguno de los horarios te sirva. Para buscar otra opción, escríbele directo a recepción tocando el botón.'
-      : 'Esa consulta no la puedo resolver por este chat. Escríbele directo a recepción tocando el botón.');
+      ? agmT('Recepción puede ayudarte a buscar otra opción de horario. Toca el botón y escríbele.')
+      : agmT('Recepción puede ayudarte con esa consulta. Toca el botón y escríbele.'));
     break;
 
   case 'error':
@@ -616,7 +679,7 @@ switch (plan) {
     let motivo = params.motivo || errores.join('; ') || 'error del flujo';
     // Creación parcial: un evento con error pudo haberse creado igual y no quedar registrado.
     if (params.revisarCalendarioInicio) motivo += '. Pudo quedar un evento sin registrar: REVISAR el calendario el ' + textoDeFecha(params.revisarCalendarioInicio);
-    const cuerpo = String(cfg.mensajeErrorTemporal || '').trim() + ' Si prefieres, escríbele directo a recepción.';
+    const cuerpo = String(cfg.mensajeErrorTemporal || '').trim() + agmT(' Si prefieres, escríbele directo a recepción.');
     transferir(motivo, cuerpo);
   }
 }
@@ -676,9 +739,10 @@ if (estado && cnClaveValida(t.from) && plan !== 'nada') {
   const e = Object.assign(cnEstadoBase(), estado, { ultimoMensajeMs: ahora });
   e.pacientes = (e.pacientes || []).slice(0, 2).map((n) => String(n).slice(0, 80));
   e.ultimaOferta = (e.ultimaOferta || []).slice(0, 10);
+  e.ofertasVistas = (Array.isArray(e.ofertasVistas) ? e.ofertasVistas : []).map((x) => String(x).slice(0, 40)).slice(-30);
   e.primerTexto = String(e.primerTexto || '').slice(0, 300);
   e.moverTitulo = String(e.moverTitulo || '').slice(0, 120);
-  if (ofertaNoMostrada) { e.paso = 'menu'; e.ultimaOferta = []; e.huecoElegido = null; }
+  if (ofertaNoMostrada) { e.paso = 'menu'; e.ultimaOferta = []; e.ofertasVistas = []; e.huecoElegido = null; }
   estadoDespues = e;
   let sd = null;
   try { sd = $getWorkflowStaticData('global'); } catch (err) { sd = null; }

@@ -159,6 +159,24 @@ describe('crearPedidoWa / gancho contra el emulador', () => {
     expect(d).toMatchObject({ total: 301, catalogo: 'externo', moneda: 'BOB', telefonoEnmascarado: '5917****009' });
     expect(d).not.toHaveProperty('facturacion');
   });
+  it('el contacto se guarda en el pedido y el celular nunca pasa por registrar ni por logger (ni con éxito ni con error)', async () => {
+    const logger = requerir('firebase-functions/logger') as typeof import('firebase-functions/logger');
+    const esp = (['log', 'info', 'warn', 'error', 'debug', 'write'] as const)
+      .filter((m) => typeof (logger as Record<string, unknown>)[m] === 'function')
+      .map((m) => vi.spyOn(logger, m as 'log'));
+    const consola = (['log', 'info', 'warn', 'error'] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => undefined));
+    await prender(T);
+    const contacto = { nombre: 'Cliente Prueba', celular: '71234567' };
+    expect(await crearPedidoWa(ENTRADA({ entrega: { tipo: 'retiro', contacto } }))).toEqual({ resultado: 'creado', id: 'wa_BM1' });
+    expect(await crearPedidoWa(ENTRADA({ entrega: { tipo: 'retiro', contacto } }))).toEqual({ resultado: 'repetido', id: 'wa_BM1' });
+    const hostil = { get tipo(): string { throw new Error('boom 71234567'); }, contacto };
+    expect(await crearPedidoWa(ENTRADA({ referencia: 'BM2', entrega: hostil }))).toEqual({ resultado: 'error' });
+    expect((await db.doc(`tenants/${T}/pedidos/wa_BM1`).get()).get('contacto')).toEqual(contacto);
+    const visto = JSON.stringify([bitacora.registrar, ...esp, ...consola].map((e) => e.mock.calls));
+    expect(visto).not.toContain('71234567');
+    expect(visto).not.toContain('Cliente Prueba');
+    [...esp, ...consola].forEach((e) => e.mockRestore());
+  });
   it('el dato de OTRO tenant no habilita: T sin config, TB con config', async () => {
     await prender(TB);
     expect((await crearPedidoWa(ENTRADA())).resultado).toBe('sin_pedido');

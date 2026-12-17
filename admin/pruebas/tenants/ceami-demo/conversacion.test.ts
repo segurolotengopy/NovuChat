@@ -87,9 +87,9 @@ describe('Los datos de CEAMI: solo datos, por el lector común', () => {
     // Los nombres de credencial son propios por manifiesto (clave `credenciales`, 30/11/2026): se comparan aparte.
     const sinNombresDeCredencial = (n: unknown) => JSON.stringify(n, (k, v) => (k === 'credentials' ? Object.keys(v as J) : v));
     const distintos = CEAMI.nodes.filter((n, i) => sinNombresDeCredencial(n) !== sinNombresDeCredencial(LIENZO.nodes[i])).map((n) => n.name);
-    expect(distintos).toEqual(['Entrega del receptor', 'Verificar firma con el receptor', 'Config base', 'Carrito del catálogo']);
+    expect(distintos).toEqual(['Entrega del receptor', 'Verificar firma con el receptor', 'Config base', 'Google Gemini Chat Model', 'Carrito del catálogo']);
     const nombresDeCredencial = (x: typeof CEAMI) => new Set(x.nodes.flatMap((n) => Object.values(((n as J)['credentials'] ?? {}) as Record<string, { name?: string }>).map((c) => c.name ?? '')));
-    expect([...nombresDeCredencial(CEAMI)].sort()).toEqual(['', 'NovuChat ingesta (ceami-demo)', 'WhatsApp CEAMI demo']);
+    expect([...nombresDeCredencial(CEAMI)].sort()).toEqual(['', 'Anthropic NovuChat', 'NovuChat ingesta (ceami-demo)', 'WhatsApp CEAMI demo']);
     // NIEGA: ninguna credencial del Demo B (ingesta ni WhatsApp) queda en CEAMI.
     expect([...nombresDeCredencial(LIENZO)].sort()).toEqual(['', 'Cierres NovuChat B (auto)', 'WhatsApp account 2']);
     // La ruta del carrito es PROPIA (dos flujos vivos no comparten la ruta de un webhook).
@@ -131,7 +131,7 @@ describe('Los datos de CEAMI: solo datos, por el lector común', () => {
     expect(ie).toContain('Bs 1.600');
     expect(ie).toContain('Bs 600');
     expect(ie).toContain('Bs 400');
-    expect(ie).toMatch(/NO menciones ningún precio a menos que/);
+    expect(ie).toMatch(/cuando la familia pregunta cuánto cuesta, el precio, el costo o la mensualidad/);
   });
 });
 
@@ -185,7 +185,7 @@ describe('Puntos 4 a 6: cada opción informativa SIN precio; el precio solo al p
       expect(p.mensajes).toHaveLength(1);
       expect(dicho(p)).toMatch(precio);
       // El agente recibe los precios como dato y la regla de darlos solo si preguntan.
-      expect(JSON.stringify(w.agente[0]!.parametros)).toContain('NO menciones ningún precio a menos que');
+      expect(JSON.stringify(w.agente[0]!.parametros)).toContain('cuando la familia pregunta cuánto cuesta, el precio, el costo o la mensualidad');
     });
   }
 });
@@ -355,6 +355,27 @@ describe('Punto 12: el recorrido completo de la conversación modelo, contado', 
   });
 });
 
+describe('Batería real del 02/12/2026 (10:25 a 10:30): con la venta apagada, el precio solo cuando lo preguntan (regla del prompt común)', () => {
+  const promptDe = (): string => {
+    const w = crear(modeloCeami);
+    w.mundo.turno(texto('Hola'));
+    w.mundo.turno(texto('mi bebé tiene 8 meses'));
+    return JSON.stringify(w.agente[0]!.parametros);
+  };
+  it('el prompt armado de CEAMI no pide «ofrecer todo junto con sus precios» ni trae las reglas del pedido', () => {
+    const p = promptDe();
+    expect(p).not.toContain('con sus precios');
+    expect(p).not.toMatch(/ENUMÉRASELO TÚ|MODALIDAD DE ENTREGA|tomar el pedido|Siempre pregunta cuántas unidades/);
+    expect(p).toContain('OFRECE TODO JUNTO en un mismo mensaje: la información que el cliente pidió');
+  });
+  it('el prompt armado de CEAMI trae la regla común del precio y la de pasar con una persona solo a pedido', () => {
+    const p = promptDe();
+    expect(p).toContain('2. EL PRECIO, SOLO CUANDO LO PREGUNTAN');
+    expect(p).toContain('En cualquier otro mensaje (una edad, un saludo, un horario, una duda) tu respuesta va sin precios ni montos');
+    expect(p).toContain('Escribe [TRANSFERIR] solo cuando el cliente pide expresamente hablar con una persona');
+  });
+});
+
 describe('B3a: la venta apagada por DATO (`ventaApagada`) y la identidad sin «de ventas»', () => {
   const enviaQr = (r: { porNodo: Record<string, unknown[] | undefined> }): number => (r.porNodo['Enviar QR de cobro'] ?? []).length;
   it('los datos de CEAMI encienden `ventaApagada` y cambian la identidad, conservando «asistente virtual»', () => {
@@ -369,7 +390,9 @@ describe('B3a: la venta apagada por DATO (`ventaApagada`) y la identidad sin «d
     expect(enviado).toContain('Eres NovuChat, el asistente virtual (demostración de NovuChat) de CEAMI Calacoto');
     expect(enviado).not.toContain('asistente virtual de ventas');
     expect(enviado).toContain('ESTE NEGOCIO NO VENDE NI COBRA POR ESTE CHAT');
-    expect(enviado).toContain('ESTE NEGOCIO NO VENDE POR CHAT: las reglas del pedido de abajo NO se aplican');
+    // Las reglas de venta del lienzo (pedido, cantidades, entrega, «con sus precios») NO llegan con la venta apagada (02/12/2026).
+    expect(enviado).toContain('CÓMO ATIENDES EN ESTE NEGOCIO');
+    expect(enviado).not.toContain('REGLAS DEL PEDIDO');
     expect(enviado).not.toMatch(/COBRO — ES UNA DEMOSTRACIÓN|confirma con el texto literal/);
     expect(enviado).toContain('Lo que haces es: responder con la información del negocio');
   });
@@ -395,5 +418,35 @@ describe('B3a: la venta apagada por DATO (`ventaApagada`) y la identidad sin «d
     expect(p['enviarQr']).toBe(false);
     expect(todoLoEnviado(r)).not.toMatch(PROHIBIDAS);
     expect(todoLoEnviado(r)).not.toMatch(/SIMULADO/);
+  });
+});
+
+describe('Reclamo de Andres (01/12/2026): respuestas en positivo y botón «Escribir a recepción»', () => {
+  const ie = String(DATOS['instruccionesExtra']);
+  it('el agente recibe la regla de responder en positivo y de invitar a la inscripción', () => {
+    expect(ie).toMatch(/Responde SIEMPRE en positivo/);
+    expect(ie).toMatch(/evita la palabra «no»/);
+    expect(ie).toMatch(/CUANDO LA FAMILIA CUENTA LA EDAD O MUESTRA INTERÉS/);
+    // Batería del 01/12 (22:58): con solo la edad dio el precio y mandó a recepción. La edad se responde con información.
+    expect(ie).toMatch(/Esa respuesta va sin precio, sin recepción y sin mención del menú/);
+    expect(ie).toMatch(/En cualquier otro mensaje \(la edad, un saludo, los horarios, una duda\) tu respuesta va sin precios ni montos/);
+    // Batería del 01/12 (22:59): ante «¿me pueden llamar?» prometió «nos comunicaremos contigo». El contacto lo inicia la familia.
+    expect(ie).toMatch(/jamás anuncies que alguien llamará, escribirá, se comunicará, avisará, atenderá después o agendará algo/);
+    // La transparencia no se toca: ante la pregunta, confirma siempre que es una IA.
+    expect(ie).toMatch(/Si te preguntan si eres una IA, confírmalo siempre/);
+    // El cobro tampoco: del pago solo dice que el comprobante llegó; lo confirma recepción.
+    expect(ie).toMatch(/di solo que el comprobante llegó: que el dinero entró lo confirma recepción/);
+  });
+  it('NIEGA: los datos ya no le dictan al agente la lista en negativo que repetía en cada opción', () => {
+    expect(ie).not.toMatch(/LO QUE NO HACES/);
+    expect(ie).not.toMatch(/dile que puede escribir a recepción eligiendo/);
+    // Citar la frase prohibida dentro de una regla es lo que el modelo repite: tampoco se cita.
+    expect(ie).not.toMatch(/no realizamos|no hacemos reservas|por este chat no/i);
+  });
+  it('el botón de la transferencia dice «Escribir a recepción» y entra en las 20 letras de Meta', () => {
+    const codigo = String((nodo(CEAMI, 'Mensaje a enviar') as J)['parameters']['jsCode']);
+    expect(codigo).toContain("display_text: 'Escribir a recepción'");
+    expect(codigo).not.toContain('Escribir al negocio');
+    expect('Escribir a recepción'.length).toBeLessThanOrEqual(20);
   });
 });

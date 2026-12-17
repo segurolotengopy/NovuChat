@@ -64,7 +64,7 @@ describe('F-A: con un pedido en curso, ningún texto del modelo que niegue exist
         const t = decir(m, frase);
         const ctx = `«${frase}» / modelo «${neg(pieza)}»`;
         expect(t.avisos, ctx).toHaveLength(0);
-        expect(todo(t), ctx).toContain('no figura en nuestro catálogo');
+        expect(todo(t), ctx).toContain('es lo que ofrecemos');
         expect(todo(t), ctx).not.toMatch(NO_TENEMOS);
         expect(todo(t), ctx).not.toMatch(/pero tenemos televisores|por el momento|solo electrodom/i);
         expect(conBotonAparte(t) || hayLista(t), ctx).toBe(true);
@@ -110,7 +110,8 @@ describe('F-B: el trato en los pasos de la entrega y en el toque de una fila (si
       const e = abrir({ usted });
       decir(e, '¿qué heladeras tienen?'); toque(e, 'pro:heladeras-1', 'Heladera'); toque(e, 'entrega:envio', 'Envío'); toque(e, 'dep:cb', 'Cochabamba');
       const t = decir(e, 'Cochabamba, oficina Zona Sur');
-      expect(todo(t)).toMatch(usted ? /Indíqueme el nombre completo y el número de cédula/ : /Indícame el nombre completo y el número de cédula/);
+      // 01/12/2026: el último paso pide nombre completo, CI y celular en viñetas, en el trato del comercio
+      expect(todo(t)).toMatch(usted ? /por favor indíqueme estos 3 datos de la persona que va a recoger el pedido/ : /por favor pásame estos 3 datos de la persona que va a recoger el pedido/);
     }
   });
 });
@@ -175,7 +176,7 @@ describe('(m) «Una vez»: el botón aparte «Ver catálogo» sale con la PRIMER
     const t5 = decir(m, '¿qué venden?');
     expect(conBotonAparte(t1)).toBe(true);
     for (const t of [t2, t3, t4, t5]) { expect(hayLista(t)).toBe(true); expect(conBotonAparte(t)).toBe(false); expect(t.mensajes).toHaveLength(1); }
-    expect(todo(t4)).toContain('"bicicletas" no figura en nuestro catálogo');
+    expect(todo(t4)).toContain('Sobre "bicicletas", esto es lo que ofrecemos');
     expect([t1, t2, t3, t4, t5].flatMap((t) => t.mensajes).length).toBe(6);   // 5 respuestas + 1 botón
   });
   it('otra conversación (otro teléfono) vuelve a llevarlo, y con la ficha vencida (48 h) también', () => {
@@ -253,13 +254,13 @@ describe('(p) la nota: más de 500 puntos se recorta Y se avisa; por plantilla, 
 });
 
 // ===================================================================================== «Hay más piezas relacionadas»
-describe('la remisión «Hay más piezas relacionadas con su consulta» se completa con la lista de categorías y, solo la primera vez, el botón', () => {
+describe('la remisión «Hay más modelos relacionados con su consulta» se completa con la lista de categorías (o, si lo consultado es de un solo rubro, con la lista de ese rubro: PR-2) y, solo la primera vez, el botón', () => {
   for (const usted of [false, true]) {
     it(`${usted ? 'usted' : 'tú'}: dos consultas con muchas coincidencias: la 1.ª lleva lista + botón; la 2.ª, lista sola`, () => {
       const m = abrir({ usted });
       const t1 = decir(m, 'quiero una samsung');
       const t2 = decir(m, 'quiero una samsung');
-      for (const t of [t1, t2]) { expect(todo(t)).toMatch(/Hay más piezas relacionadas con (?:su|tu) consulta/); expect(hayLista(t)).toBe(true); }
+      for (const t of [t1, t2]) { expect(todo(t)).toMatch(/Hay más modelos relacionados con (?:su|tu) consulta/); expect(hayLista(t)).toBe(true); }
       expect(conBotonAparte(t1)).toBe(true);
       expect(conBotonAparte(t2)).toBe(false);
     });

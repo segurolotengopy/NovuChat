@@ -15,10 +15,10 @@ no se mueva el código.
 
 | Pieza del núcleo | Fuente | Estado hoy en el chat |
 |---|---|---|
-| Entrada verificada (filtro de eventos de Meta; sesión por `messages[0].from`) | `Flujos/src/core/` (`normalizar-entrada.js` y compañeros) | **Copia adaptada** en `src/nodos/carga-de-entrada.js` e `interpretar-entrada.js` (hueco declarado: el contrato del core es el del agente) |
+| Entrada verificada (filtro de eventos de Meta; sesión por `messages[0].from`) | `Flujos/src/core/` (`normalizar-entrada.js` y compañeros) | «Carga de entrada» INCLUYE la pieza común `core/sin-agente/turno/carga-de-entrada.js` (B4, 08/12/2026); **copia adaptada** en `src/nodos/interpretar-entrada.js` (hueco declarado: el contrato del core es el del agente) |
 | Normalización de entrada (`text`, `interactive`, `order`, `image`, audio, documento) | `core/normalizar-entrada.js`, `core/medios/*` | Copia adaptada (mismo hueco) |
-| Comercio no operativo y uso extendido (puerta del turno) | `core/comercio-no-operativo.js`, `core/uso-extendido.js` | Copia adaptada en `src/nodos/puerta-del-turno.js` (hueco) |
-| Config del negocio | `core/config-del-negocio.js` | Copia reducida en `src/nodos/config-del-negocio.js` (hueco) |
+| Comercio no operativo y uso extendido (puerta del turno) | `core/comercio-no-operativo.js`, `core/uso-extendido.js` | **Variante declarada** `core/sin-agente/chat/puerta-del-turno.js` (B4, 08/12/2026) |
+| Config del negocio | `core/config-del-negocio.js` | **Variante declarada** `core/sin-agente/chat/config-del-negocio.js` (B4, 08/12/2026); el dato `CH_DATOS` va en `src/nodos/_datos.js` |
 | Mensajes de WhatsApp, botón de contacto, cadena de envío y rótulos | `Flujos/src/core/sin-agente/*` | **Incluido** desde su fuente (byte a byte, lo prueba `chat-novuchat-lib.test.ts`) |
 | Miniatura de hoja de prospectos (miniCRM) | módulo `crm` (`Flujos/src/modulos/crm/`) y adaptador `Flujos/src/modulos/captacion/crm-captacion.js` | **Incluido** |
 | `NIEGA_IA`, aviso con botón a recepción, candado de promesas | `Flujos/src/core/texto/filtro-redaccion.js`, `mensajes.js` | Incluido |
@@ -67,3 +67,10 @@ Pendiente: ensayo en el Demo A, reseteo de fichas por `comprometer` y `chatNovuc
 ## Mensajes por conversación
 
 0 agregados y 0 quitados por este archivo (documentación).
+
+## Negativa sin respaldo (10/12/2026; pieza común `Flujos/src/core/texto/negativa-sin-respaldo.js`)
+
+- **Incluida desde su fuente, nunca copiada:** el paquete `negativa` de `construir.mjs` (marca `+negativa`) la pega byte a byte en «Armar mensajes» y en «Replanificar mensajes».
+- **Propio del chat (5 líneas en `src/nodos/armar-mensajes.js`, tope `codigo-propio.json` sin subir):** si el modelo (`origen` `modelo`) niega algo que ningún dato respalda, la ruta pasa a `equipo` (aviso y botón al equipo), sin marcar `pidioEquipo`. El `origen` `respaldo` no se evalúa.
+- **Dato opcional** `datos.negativaSinRespaldo` en `admin/scripts/datos/chat-novuchat/novuchat.json` (`{ temas, respaldos }`, listas de expresiones; `construir.mjs` las valida). Los ensayos heredan `datos` de `novuchat.json`.
+- **Mensajes por conversación: 0 al cliente; un aviso a recepción (plantilla) por cada derivación.** Pruebas: bloque «negativa sin respaldo en el chat de NovuChat» de `admin/pruebas/chat-novuchat-flujo.test.ts` y la validación en `chat-novuchat-lib.test.ts`.

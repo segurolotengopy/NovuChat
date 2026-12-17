@@ -6,7 +6,11 @@ import { db, funciones } from '../../core/lib/firebase';
 import { TextoSeguro } from '../componentes/TextoSeguro';
 import { useConsolaOculta } from '../componentes/ConsolaOculta';
 import { esVisible } from '../../../../functions/src/central/consola-oculta';
+import { useSesion } from '../../core/lib/contexto';
+import { esAdmin as esAdminDe } from '../../core/lib/sesion';
 import { BotonGoogle } from '../componentes/BotonGoogle';
+import { AVISO_AGREGAR, textoDeAgregado, textoErrorAgregar, verificadoDe } from '../lib/agregarUsuario';
+import { AVISO_AGREGAR_EXISTENTE, puedeQuitar, textoConfirmarQuitar, textoDeQuitado, textoErrorQuitar } from '../lib/quitarUsuario';
 import {
   abreviarCorreoVista, accionesDeMiembro, capaEdicionReal, clientIdGoogle, ROTULO_ESTADO, textoErrorEdicion, textoResultadoQuitar,
   type EstadoEdicion,
@@ -48,6 +52,20 @@ export function Usuarios() {
   // Solo presentación: quien impide quitarlo o degradarlo es el servidor.
   const [titular, setTitular] = useState<string | null>(null);
   const [estado, setEstado] = useState<string | null>(null);
+  // Quitar usuario: lo acepta el servidor (`exigirAdminDe`) solo a un administrador del negocio con sesión de
+  // contraseña y correo verificado. El propietario de NovuChat entra con Google y no pasa: no ve el botón.
+  const { usuario, permisos } = useSesion();
+  const [proveedor, setProveedor] = useState('');
+  const [confirmandoQuitar, setConfirmandoQuitar] = useState<string | null>(null);
+  const [quitandoUid, setQuitandoUid] = useState<string | null>(null);
+  const [avisoQuitar, setAvisoQuitar] = useState<{ texto: string; error: boolean } | null>(null);
+  useEffect(() => {
+    let vigente = true;
+    setProveedor('');
+    if (usuario) void usuario.getIdTokenResult().then((r) => { if (vigente) setProveedor(r.signInProvider ?? ''); }, () => undefined);
+    return () => { vigente = false; };
+  }, [usuario]);
+  const adminDelNegocio = esAdminDe(permisos, tenantId) && proveedor === 'password' && usuario?.emailVerified === true;
   // Edición del miniCRM por persona: solo el estado y el correo ABREVIADO (el completo no se guarda). Lo lee el admin (reglas).
   const clientId = clientIdGoogle(import.meta.env.VITE_GOOGLE_OAUTH_CLIENT_ID);
   const [ediciones, setEdiciones] = useState<Record<string, { estado: EstadoEdicion; correo: string }>>({});
@@ -102,16 +120,25 @@ export function Usuarios() {
   const pideDegradarTitular = titular !== null && rol === 'oper' && typeof correoTitular === 'string'
     && correo.trim().toLowerCase() === correoTitular.toLowerCase();
 
+  const quitarUsuario = async (uid: string, correoMiembro: string) => {
+    setConfirmandoQuitar(null); setQuitandoUid(uid); setAvisoQuitar(null);
+    try {
+      await httpsCallable(funciones, 'quitarUsuario')({ tenantId, uid });
+      setAvisoQuitar({ texto: textoDeQuitado(correoMiembro), error: false });
+    } catch (e) { setAvisoQuitar({ texto: textoErrorQuitar(e), error: true }); }
+    setQuitandoUid(null);
+  };
+
   const invitar = async (e: React.FormEvent) => {
     e.preventDefault();
     setEstado(null);
     try {
       const invitar = httpsCallable(funciones, 'invitarUsuario');
-      await invitar({ tenantId, correo, rol });
-      setEstado('Invitación enviada.');
+      const respuesta = await invitar({ tenantId, correo, rol });
+      setEstado(textoDeAgregado(correo.trim().toLowerCase(), verificadoDe(respuesta)));
       setCorreo('');
-    } catch {
-      setEstado('No se pudo enviar la invitación.');
+    } catch (error) {
+      setEstado(textoErrorAgregar(error));
     }
   };
 
@@ -119,7 +146,7 @@ export function Usuarios() {
     <section>
       <h2>Usuarios del negocio</h2>
       <table>
-        <thead><tr><th>Correo</th><th>Rol</th><th>Estado</th>{clientId && <th>Edición del miniCRM</th>}</tr></thead>
+        <thead><tr><th>Correo</th><th>Rol</th><th>Estado</th>{clientId && <th>Edición del miniCRM</th>}{adminDelNegocio && <th>Acciones</th>}</tr></thead>
         <tbody>
           {miembros.map((m) => (
             <tr key={m.id}>
@@ -147,27 +174,45 @@ export function Usuarios() {
                   </td>
                 );
               })()}
+              {adminDelNegocio && (
+                <td>
+                  {puedeQuitar({ miembroId: m.id, titular, miUid: usuario?.uid ?? null, esAdmin: adminDelNegocio }) && (confirmandoQuitar === m.id ? (
+                    <>
+                      <span>{textoConfirmarQuitar(typeof m.correo === 'string' ? m.correo : 'esta persona')}</span>
+                      <button type="button" className="btn btn-secondary" disabled={quitandoUid !== null}
+                              onClick={() => { void quitarUsuario(m.id, typeof m.correo === 'string' ? m.correo : 'La persona'); }}>Sí, quitar</button>
+                      <button type="button" className="btn btn-secondary" onClick={() => setConfirmandoQuitar(null)}>Cancelar</button>
+                    </>
+                  ) : (
+                    <button type="button" className="btn btn-secondary" disabled={quitandoUid !== null}
+                            onClick={() => { setAvisoQuitar(null); setConfirmandoQuitar(m.id); }}>Quitar usuario</button>
+                  ))}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
       </table>
 
       {puedeInvitar && <form onSubmit={invitar}>
-        <h3>Invitar</h3>
+        <h3>Agregar usuario</h3>
+        <p>{AVISO_AGREGAR}</p>
         <label>Correo
           <input type="email" required placeholder="persona@ejemplo.com" value={correo} maxLength={254}
                  onChange={(e) => setCorreo(e.target.value)} />
         </label>
         <label>Rol
           <select value={rol} onChange={(e) => setRol(e.target.value === 'admin' ? 'admin' : 'oper')}>
-            <option value="oper">Operador — solo lee conversaciones</option>
+            <option value="oper">Operador — atiende conversaciones: las toma, responde y envía archivos; no edita la configuración</option>
             <option value="admin">Administrador — además edita la configuración</option>
           </select>
         </label>
         {pideDegradarTitular && <p role="alert">Esa persona es la titular de la cuenta: no se la puede pasar a Operador. Lo cambia NovuChat.</p>}
-        <button type="submit">Enviar invitación</button>
+        <p>{AVISO_AGREGAR_EXISTENTE}</p>
+        <button type="submit">Agregar usuario</button>
       </form>}
       {estado && <p role="status">{estado}</p>}
+      {avisoQuitar && <p role={avisoQuitar.error ? 'alert' : 'status'}>{avisoQuitar.texto}</p>}
       {avisoEdicion && <p role={avisoEdicion.error ? 'alert' : 'status'}>{avisoEdicion.texto}</p>}
     </section>
   );

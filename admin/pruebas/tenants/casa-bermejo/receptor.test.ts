@@ -73,7 +73,7 @@ describe('receptor: camino feliz del esqueleto', () => {
     const m = crear();
     const t = hablar(m, ANA, mSticker());
     expect(t.mensajes).toHaveLength(1);
-    expect(t.mensajes[0]?.cuerpo).toMatch(/solo puedo leer texto/);
+    expect(t.mensajes[0]?.cuerpo).toContain("Recibí tu mensaje. Puedes escribirme, mandarme una nota de voz, una foto o un PDF, como prefieras.");
     expect(hablar(m, ANA, mTexto('hola, ¿tienen mantas?')).mensajes).toHaveLength(1);
   });
   it('un número de otro país se ATIENDE como Bolivia (no recibe el texto de «fuera de país») y la tienda recibe UN aviso por teléfono (decisión de Andres, 20/11/2026)', () => {

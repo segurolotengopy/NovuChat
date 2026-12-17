@@ -13,6 +13,7 @@ import { idDeNombre } from '../../central/lib/csv';
 import { CampoMonto } from '../../central/componentes/CampoMonto';
 import { EditorLista } from '../../central/componentes/EditorLista';
 import { TextoSeguro } from '../../central/componentes/TextoSeguro';
+import { Pista } from '../../central/componentes/Pista';
 
 /**
  * CAPTACIÓN — la pestaña del flujo de captación de prospectos (`onboarding`).
@@ -69,8 +70,8 @@ import { TextoSeguro } from '../../central/componentes/TextoSeguro';
 
 /** Sin bucket configurado la consola funciona igual, pero no puede subir. */
 const SIN_DEPOSITO = 'La subida de archivos no está disponible en esta instalación de la '
-  + 'consola: falta configurar el depósito de archivos. Mientras tanto, pega un enlace '
-  + 'público más abajo, o avísale a NovuChat.';
+  + 'consola: falta configurar el depósito de archivos. Mientras tanto, pegue un enlace '
+  + 'público más abajo, o avise a NovuChat.';
 
 const RESPALDO = {
   mensajeClienteActual:
@@ -216,7 +217,7 @@ function problemaDe(d: Datos): string | null {
   const vistos = new Map<string, number>();
   for (const [i, r] of d.rubros.entries()) {
     const p = largo(r.nombre, 40, `Rubro ${i + 1}, nombre`)
-      ?? largo(r.solucion, 300, `Rubro ${i + 1}, qué le ofreces`);
+      ?? largo(r.solucion, 300, `Rubro ${i + 1}, qué le ofrece`);
     if (p) return p;
     const base = idDeNombre(r.nombre).slice(0, 30);
     const previo = vistos.get(base);
@@ -257,9 +258,9 @@ function problemaDe(d: Datos): string | null {
     if (e) return e;
   }
   if (d.planes.length > PLANES_SIN_ARCHIVO && url === '') {
-    return `Tienes ${d.planes.length} planes: con más de ${PLANES_SIN_ARCHIVO} hace falta el `
+    return `Tiene ${d.planes.length} planes: con más de ${PLANES_SIN_ARCHIVO} hace falta el `
       + 'archivo de planes, porque el asistente lo manda en vez de una lista larga. '
-      + 'Cárgalo más abajo, o deja 5 planes o menos.';
+      + 'Cárguelo más abajo, o deje 5 planes o menos.';
   }
   return null;
 }
@@ -357,7 +358,7 @@ export function Captacion() {
       setEstado('Guardado. El flujo lo toma en el próximo mensaje.');
       return true;
     } catch {
-      setEstado('El servidor rechazó el cambio. Revisa los valores.');
+      setEstado('El servidor rechazó el cambio. Revise los valores.');
       return false;
     } finally {
       setGuardando(false);
@@ -391,11 +392,11 @@ export function Captacion() {
       // igual que en «Configuración de QR».
       const codigo = (e as { code?: string }).code ?? '';
       const motivo = codigo === 'functions/permission-denied' || codigo === 'functions/unauthenticated'
-        ? 'Tu sesión no tiene permiso para comprobar el archivo. Sal y vuelve a entrar.'
+        ? 'Su sesión no tiene permiso para comprobar el archivo. Salga y vuelva a entrar.'
         : codigo === 'functions/not-found' || codigo === 'functions/unimplemented'
           ? 'La comprobación todavía no está disponible en el servidor. El archivo quedó '
-            + 'guardado; avísale a NovuChat.'
-          : 'No se pudo contactar al servidor. Revisa tu conexión y prueba de nuevo.';
+            + 'guardado; avise a NovuChat.'
+          : 'No se pudo contactar al servidor. Revise su conexión e intente de nuevo.';
       setComprobacion({ ok: false, motivo });
     } finally {
       setComprobando(false);
@@ -440,7 +441,7 @@ export function Captacion() {
       archivo: { url: 'https://archivo', tipo: v.formato.tipo, nombreArchivo },
     });
     if (antes) {
-      setAvisoArchivo(`Antes de subir, corrige esto: ${antes} Al terminar de subir se `
+      setAvisoArchivo(`Antes de subir, corrija esto: ${antes} Al terminar de subir se `
         + 'guarda toda la pantalla, y con ese problema el servidor no lo aceptaría.');
       return;
     }
@@ -468,8 +469,8 @@ export function Captacion() {
     };
     setDatos(final);
     if (!(await guardar(final))) {
-      setAvisoArchivo('El archivo se subió, pero la configuración no se pudo guardar. Corrige '
-        + 'lo que dice abajo y toca Guardar: hasta entonces el asistente sigue con el enlace '
+      setAvisoArchivo('El archivo se subió, pero la configuración no se pudo guardar. Corrija '
+        + 'lo que dice abajo y toque Guardar: hasta entonces el asistente sigue con el enlace '
         + 'anterior, que puede haber dejado de funcionar.');
       return;
     }
@@ -488,8 +489,8 @@ export function Captacion() {
     const base = ultimo.current ?? datos;
     if (base.planes.length > PLANES_SIN_ARCHIVO) {
       setAvisoArchivo(`Con ${base.planes.length} planes el archivo es obligatorio: el asistente `
-        + `lo manda en vez de listar más de ${PLANES_SIN_ARCHIVO}. Sube otro en su lugar (reemplaza `
-        + `al actual), o deja ${PLANES_SIN_ARCHIVO} planes o menos y guarda antes de quitarlo.`);
+        + `lo manda en vez de listar más de ${PLANES_SIN_ARCHIVO}. Suba otro en su lugar (reemplaza `
+        + `al actual), o deje ${PLANES_SIN_ARCHIVO} planes o menos y guarde antes de quitarlo.`);
       return;
     }
     setQuitando(true);
@@ -498,7 +499,7 @@ export function Captacion() {
       setEstado(await borrarDelDeposito(EXTENSIONES)
         ? 'Archivo quitado. El asistente ya no lo manda.'
         : 'El asistente ya no manda el archivo, pero no se pudo borrar la copia guardada: quien '
-          + 'ya recibió el enlace todavía podría abrirla. Avísale a NovuChat para que la borre.');
+          + 'ya recibió el enlace todavía podría abrirla. Avise a NovuChat para que la borre.');
     } finally {
       setQuitando(false);
     }
@@ -520,16 +521,18 @@ export function Captacion() {
 
   return (
     <section>
-      <h2>Captación de clientes</h2>
-      <p className="ayuda">
-        Esto lo lee el asistente de captación de tu número. A quien escribe se le
-        presenta con el nombre que pusiste en Configuración y le pregunta si ya es
-        cliente o si quiere conocer el servicio. A los clientes actuales les manda
-        el mensaje de abajo; a los nuevos les deduce el rubro, les cuenta qué les
-        ofreces, les muestra tus planes y cargos, y al tener sus datos avisa a una
-        persona con la plantilla del aviso. Nada cambia hasta que tocas{' '}
-        <strong>Guardar</strong>.
-      </p>
+      <div className="titulo-con-pista">
+        <h2>Captación de clientes</h2>
+        <Pista de="Captación de clientes">
+          Esto lo lee el asistente de captación de su número. A quien escribe se le
+          presenta con el nombre que puso en Configuración y le pregunta si ya es
+          cliente o si quiere conocer el servicio. A los clientes actuales les manda
+          el mensaje de abajo; a los nuevos les deduce el rubro, les cuenta lo que su negocio les
+          ofrece, les muestra sus planes y cargos, y al tener sus datos avisa a una
+          persona con la plantilla del aviso. Nada cambia hasta que toque{' '}
+          <strong>Guardar</strong>.
+        </Pista>
+      </div>
       <form onSubmit={(e) => { e.preventDefault(); void guardar(); }}>
         <div className="grupo">
           <label>
@@ -537,15 +540,17 @@ export function Captacion() {
             <textarea rows={4} maxLength={600} value={datos.mensajeClienteActual}
                       onChange={cambiar('mensajeClienteActual')} />
           </label>
+          <Pista de="Mensaje para quien ya es cliente">
+            Se envía una sola vez, con un botón para hablar con una persona.
+          </Pista>
           <p className="ayuda">
-            Se envía una sola vez, con un botón para hablar con una persona. No
-            incluyas contraseñas ni códigos: lo lee cualquiera que diga ser cliente.
+            No incluya contraseñas ni códigos: lo lee cualquiera que diga ser cliente.
           </p>
           {mensajeDeEjemplo && (
             <p className="ayuda aviso-datos">
               Este es el texto de ejemplo, el que usa NovuChat con sus propios
-              clientes. Mientras no guardes uno tuyo, el asistente manda este:
-              cámbialo por el de tu negocio.
+              clientes. Mientras no guarde uno suyo, el asistente manda este:
+              cámbielo por el de su negocio.
             </p>
           )}
         </div>
@@ -554,10 +559,10 @@ export function Captacion() {
             Enlace para clientes actuales
             <input type="url" value={datos.enlaceConsola} onChange={cambiar('enlaceConsola')} />
           </label>
-          <p className="ayuda">
-            Adónde mandar a quien ya es cliente: tu portal, tu consola o tu web.
+          <Pista de="Enlace para clientes actuales">
+            Adónde mandar a quien ya es cliente: su portal, su consola o su web.
             Tiene que empezar con <code>https://</code>. Puede quedar vacío.
-          </p>
+          </Pista>
         </div>
         <div className="grupo">
           <label>
@@ -565,45 +570,45 @@ export function Captacion() {
             <input type="number" min={3} max={100} step={1} value={datos.topeAviso}
                    onChange={cambiar('topeAviso')} />
           </label>
-          <p className="ayuda">
+          <Pista de="Fin del primer bloque">
             En esa respuesta el asistente ofrece hablar con un asesor, con un botón,
             y la conversación sigue. El techo de costo no se fija acá: son los
             umbrales de operador y de bloqueo de la cuenta, iguales para todos los
             flujos.
-          </p>
+          </Pista>
         </div>
         <div className="grupo">
           <label>
             Plantilla del aviso interno
             <input type="text" value={datos.plantillaAviso} onChange={cambiar('plantillaAviso')} />
           </label>
-          <p className="ayuda">
-            El nombre exacto de la plantilla aprobada en Meta. Si no está aprobada,
-            el aviso no llega.
-          </p>
+          <Pista de="Plantilla del aviso interno">
+            El nombre exacto de la plantilla aprobada en Meta.
+          </Pista>
+          <p className="ayuda">Si no está aprobada, el aviso no llega.</p>
         </div>
 
         <h3>Rubros</h3>
         <EditorLista<Rubro>
-          titulo="Rubros de tus prospectos"
+          titulo="Rubros de sus prospectos"
           filas={datos.rubros}
           maximo={MAXIMO.rubros}
           porqueMaximo={`Máximo ${MAXIMO.rubros}. Cuando el asistente duda, le muestra al `
             + 'prospecto esta lista numerada, y más opciones en un chat ya no se leen. '
-            + 'Junta los rubros parecidos en uno.'}
+            + 'Junte los rubros parecidos en uno.'}
           nueva={() => ({ _k: nuevaClave(), nombre: '', solucion: '', flujoSugerido: 'a_medida' })}
           rotuloAgregar="Agregar rubro"
           rotuloFila={(r, i) => `Rubro ${i + 1}${r.nombre.trim() ? ` (${r.nombre.trim()})` : ''}`}
           clave={(r) => r._k}
           onCambio={(rubros) => setDatos({ ...datos, rubros })}
-          ayuda={(
-            <p className="ayuda">
+          pista={(
+            <>
               El asistente <strong>deduce el rubro por el nombre de la empresa</strong>{' '}
               del prospecto: «Clínica Dental Sonrisa» es salud. Si hay duda, le
               muestra esta lista numerada para que elija. Conviene dejar al final
               un rubro <strong>«Otro / a medida»</strong>, para quien no encaja en
               ninguno.
-            </p>
+            </>
           )}
         >
           {(r, cambiarRubro) => (
@@ -619,7 +624,7 @@ export function Captacion() {
                   {FLUJOS_SUGERIDOS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
                 </select>
               </label>
-              <label className="ancho-total">Qué le ofreces a ese rubro
+              <label className="ancho-total">Qué le ofrece a ese rubro
                 <textarea rows={2} maxLength={300} value={r.solucion}
                           placeholder="Recordatorios de turno y reservas por WhatsApp, sin llamadas."
                           onChange={(e) => cambiarRubro({ solucion: e.target.value })} />
@@ -631,7 +636,7 @@ export function Captacion() {
         <h3>Planes y cargos</h3>
         <p className="ayuda">
           Los precios van <strong>en dólares</strong>. La pantalla no los convierte
-          a bolivianos: si cobras en bolivianos, el importe sale del tipo de cambio
+          a bolivianos: si cobra en bolivianos, el importe sale del tipo de cambio
           del día del pago, no de un número fijo escrito acá.
         </p>
         <EditorLista<Plan>
@@ -639,7 +644,7 @@ export function Captacion() {
           filas={datos.planes}
           maximo={MAXIMO.planes}
           porqueMaximo={`Máximo ${MAXIMO.planes}. Más planes no se pueden comparar en una `
-            + 'conversación: agrupa los parecidos y detállalos en el archivo de planes.'}
+            + 'conversación: agrupe los parecidos y detállelos en el archivo de planes.'}
           nueva={() => ({ _k: nuevaClave(), nombre: '', precioUsd: '', periodo: 'mes', incluye: '' })}
           rotuloAgregar="Agregar plan"
           rotuloFila={(p, i) => `Plan ${i + 1}${p.nombre.trim() ? ` (${p.nombre.trim()})` : ''}`}
@@ -647,14 +652,14 @@ export function Captacion() {
           onCambio={(planes) => { setComprobacion(null); setDatos({ ...datos, planes }); }}
           ayuda={cantidadPlanes > PLANES_SIN_ARCHIVO ? (
             <p className="ayuda aviso-datos">
-              Tienes {cantidadPlanes} planes. Con más de {PLANES_SIN_ARCHIVO}, el
+              Tiene {cantidadPlanes} planes. Con más de {PLANES_SIN_ARCHIVO}, el
               asistente no los lista en el chat —una lista larga en WhatsApp no se
               lee— y manda el <strong>archivo de planes</strong>. Es obligatorio:
-              {urlArchivo === '' ? ' sin él no se puede guardar.' : ' ya lo cargaste abajo.'}
+              {urlArchivo === '' ? ' sin él no se puede guardar.' : ' ya lo cargó abajo.'}
             </p>
           ) : cantidadPlanes === PLANES_SIN_ARCHIVO ? (
             <p className="ayuda">
-              Con un plan más vas a necesitar el archivo de planes: con más
+              Con un plan más va a necesitar el archivo de planes: con más
               de {PLANES_SIN_ARCHIVO}, el asistente manda el archivo en vez de listarlos.
             </p>
           ) : null}
@@ -695,12 +700,12 @@ export function Captacion() {
           rotuloFila={(c, i) => `Cargo ${i + 1}${c.nombre.trim() ? ` (${c.nombre.trim()})` : ''}`}
           clave={(c) => c._k}
           onCambio={(cargosUnicos) => setDatos({ ...datos, cargosUnicos })}
-          ayuda={(
-            <p className="ayuda">
-              Lo que se paga una sola vez, como la instalación. Marca{' '}
+          pista={(
+            <>
+              Lo que se paga una sola vez, como la instalación. Marque{' '}
               <strong>«Es un precio desde»</strong> si el monto final depende del
               caso: el asistente dice «desde USD 65» y no promete un precio cerrado.
-            </p>
+            </>
           )}
         >
           {(c, cambiarCargo) => (
@@ -729,10 +734,10 @@ export function Captacion() {
 
         <h3>Archivo de planes {archivoObligatorio ? '(obligatorio)' : '(opcional)'}</h3>
         <p className="ayuda">
-          Tus planes en un PDF o una imagen, para que el asistente los mande de
+          Sus planes en un PDF o una imagen, para que el asistente los mande de
           una vez. Es obligatorio con más de {PLANES_SIN_ARCHIVO} planes.{' '}
-          <strong>Es parte de tu oferta pública</strong>: lo recibe cualquier
-          prospecto que le escriba a tu número, así que no pongas nada privado
+          <strong>Es parte de su oferta pública</strong>: lo recibe cualquier
+          prospecto que le escriba a su número, así que no ponga nada privado
           —costos internos, datos de clientes, contraseñas—.
         </p>
         <div className="acciones">
@@ -757,23 +762,23 @@ export function Captacion() {
           Al terminar se guarda la pantalla y se comprueba que el asistente lo
           pueda mandar.
           {urlArchivo !== '' && archivoObligatorio
-            && ` Con más de ${PLANES_SIN_ARCHIVO} planes no se puede quitar: sube otro en su lugar.`}
+            && ` Con más de ${PLANES_SIN_ARCHIVO} planes no se puede quitar: suba otro en su lugar.`}
         </p>
         {storage === null && <p className="ayuda aviso-datos">{SIN_DEPOSITO}</p>}
         {avisoArchivo && <p className="ayuda aviso-datos" role="alert">{avisoArchivo}</p>}
         <div className="grupo">
           <label>
-            O pega un enlace público
+            O pegue un enlace público
             <input type="url" maxLength={500} value={datos.archivo.url} placeholder="https://…"
                    aria-invalid={archivoObligatorio && urlArchivo === ''}
                    onChange={(e) => cambiarArchivo({ url: e.target.value })} />
           </label>
-          <p className="ayuda">
-            Si el archivo ya está publicado —tu web, un Drive con enlace público—,
-            pega el enlace <code>https://</code>. Si lo borras de allá, el
-            asistente deja de poder mandarlo. Cuando subes un archivo, este campo
+          <Pista de="Enlace público">
+            Si el archivo ya está publicado —su web, un Drive con enlace público—,
+            pegue el enlace <code>https://</code>. Cuando sube un archivo, este campo
             se llena solo.
-          </p>
+          </Pista>
+          <p className="ayuda">Si lo borra de allá, el asistente deja de poder mandarlo.</p>
         </div>
         <div className="grupo">
           <label>
@@ -811,23 +816,23 @@ export function Captacion() {
 
         <h3>Aclaraciones</h3>
         <EditorLista<Aclaracion>
-          titulo="Aclaraciones de tu oferta"
+          titulo="Aclaraciones de su oferta"
           filas={datos.aclaraciones}
           maximo={MAXIMO.aclaraciones}
           porqueMaximo={`Máximo ${MAXIMO.aclaraciones}. Cuantas más hay, más le cuesta al `
-            + 'asistente elegir la que corresponde: junta las que hablan de lo mismo.'}
+            + 'asistente elegir la que corresponde: junte las que hablan de lo mismo.'}
           nueva={() => ({ _k: nuevaClave(), tema: '', texto: '' })}
           rotuloAgregar="Agregar aclaración"
           rotuloFila={(a, i) => `Aclaración ${i + 1}${a.tema.trim() ? ` (${a.tema.trim()})` : ''}`}
           clave={(a) => a._k}
           onCambio={(aclaraciones) => setDatos({ ...datos, aclaraciones })}
-          ayuda={(
-            <p className="ayuda">
-              Conceptos de tu oferta que el asistente explica{' '}
+          pista={(
+            <>
+              Conceptos de su oferta que el asistente explica{' '}
               <strong>solo si el prospecto pregunta</strong>. Por ejemplo, tema
               «Qué es una conversación» y texto «Hasta 25 respuestas del asistente
               a un mismo teléfono dentro de 24 horas. Es lo que se factura.».
-            </p>
+            </>
           )}
         >
           {(a, cambiarAclaracion) => (

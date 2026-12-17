@@ -37,6 +37,13 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+// M6 (07/12/2026): el candidato de producción lleva `settings.errorWorkflow` con el MARCADOR que solo `publicar-flujo.sh` / `preparar-import.sh` resuelven por nombre. Esta herramienta no lo resuelve:
+// conserva lo que ya tiene el flujo vivo (o nada), nunca sube el marcador a n8n.
+const sinMarcadorDeAlerta = (b, vivo) => {
+  const { errorWorkflow: _marcador, ...resto } = b.settings ?? {};
+  const delVivo = vivo.datos.settings?.errorWorkflow;
+  b.settings = delVivo ? { ...resto, errorWorkflow: delVivo } : resto;
+};
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(AQUI, '..', '..', '..', '..');
 // La copia principal también es el repositorio (revisión de seguridad, L2): se mira la raíz común de git.
@@ -172,6 +179,7 @@ const NO_PERMITIDOS = /bellido|platinum|q'?taco|captaci|segurolo|otp|aab1|whatsa
 const CRED_DEMO_A = {
   googlePalmApi: 'Google Gemini(PaLM) Api account',     // producción: Andres la autorizó para las pruebas del 30/09
   googleCalendarOAuth2Api: 'Google Calendar account',
+  anthropicApi: 'Anthropic NovuChat',                    // el chat de NovuChat usa Claude Haiku 5.5 (15/12/2026): solo el NOMBRE, sin id
   // por NOMBRE de origen (L1): configuración, ingesta y cierre cuentan en «ensayo». La segunda entrada deja pasar un JSON
   // que ya nombra la del Demo A (el ensayo de Venta mínima, `venta-minima.ensayo-demo-a.json`): se mapea a sí misma.
   httpHeaderAuth: { 'NovuChat ingesta (Bellido)': 'Cierres NovuChat A (auto)', 'Cierres NovuChat A (auto)': 'Cierres NovuChat A (auto)' },
@@ -294,6 +302,7 @@ if (bandera('sobre-bellido')) {
   }
   const ARCHIVO = resolve(opcion('flujo') ?? join(AQUI, '..', 'agenda-minima.v0.json'));
   const b = JSON.parse(readFileSync(ARCHIVO, 'utf8'));
+  sinMarcadorDeAlerta(b, vivo);
   if (b.nodes.some((n) => n.type === 'n8n-nodes-base.webhook')) morir('el candidato no puede traer un Webhook de prueba');
   const trigB = b.nodes.filter((n) => /whatsAppTrigger/i.test(n.type));
   const trigVivo = vivo.datos.nodes.filter((n) => /whatsAppTrigger/i.test(n.type));
@@ -645,6 +654,7 @@ if (SOBRE_DEMO || bandera('restaurar-respaldo')) {
   if (!env.WA_PHONE_ID) morir(`el .env no tiene WA_PHONE_ID (el phone id del ${D.etiqueta})`);
   const ARCHIVO = resolve(opcion('flujo') ?? join(AQUI, '..', 'agenda-minima.v0.json'));
   const b = JSON.parse(readFileSync(ARCHIVO, 'utf8').replace(MARCA_PHONE, env.WA_PHONE_ID));
+  sinMarcadorDeAlerta(b, vivo);
   const trigB = b.nodes.filter((n) => /whatsAppTrigger/i.test(n.type));
   const trigVivo = vivo.datos.nodes.filter((n) => /whatsAppTrigger/i.test(n.type));
   if (trigB.length !== 1 || trigVivo.length !== 1) morir(`disparadores: candidato ${trigB.length}, ${D.etiqueta} ${trigVivo.length}; hace falta exactamente uno en cada uno`);
@@ -707,7 +717,8 @@ if (SOBRE_DEMO || bandera('restaurar-respaldo')) {
       if (repetidos.includes(nombre)) morir(`hay más de una credencial llamada «${nombre}» en n8n: no se elige por nombre`);
       const c = porNombre.get(nombre) ?? morir(`no existe en n8n la credencial «${nombre}»`);
       if (c.type !== tipo) morir(`«${nombre}» es de tipo ${c.type}, no ${tipo}`);
-      if (!delDemoA.has(c.id)) morir(`«${nombre}» no es una credencial que el ${D.etiqueta} vivo ya use`);
+      // (el chat de NovuChat con Claude: el Demo A vivo todavía no usa la de Anthropic; se acepta SOLO la de tipo anthropicApi con este nombre exacto, ya resuelta por nombre único en la lista de n8n)
+      if (!delDemoA.has(c.id) && !(tipo === 'anthropicApi' && nombre === CRED_DEMO_A.anthropicApi)) morir(`«${nombre}» no es una credencial que el ${D.etiqueta} vivo ya use`);
       n.credentials[tipo] = { id: c.id, name: c.name };
       tabla.push(`  ${n.name}: ${tipo} → «${c.name}»`);
     }
@@ -833,8 +844,10 @@ const asignaciones = base.parameters.assignments?.assignments ?? [];
 const campo = asignaciones.find((a) => a.name === 'calendarioForzado') ?? morir('no encuentro la asignación calendarioForzado en «Config base»');
 campo.value = calendarios[2];
 
-// 3. la ruta del webhook, al azar
-const ruta = `am-${randomBytes(18).toString('hex')}`;
+// 3. la ruta del webhook, al azar. NO puede tener la forma <letras>-<32+ hex> de un solo tramo:
+// el proxy de entrada la bloquea desde internet (404) porque es la de las entradas internas del receptor.
+const ruta = `am-prueba-${randomBytes(18).toString('hex')}`;
+if (/^[a-z0-9]+-[0-9a-f]{32,}$/.test(ruta)) morir('la ruta al azar tiene la forma que el proxy bloquea');
 entradas[0].parameters.path = ruta;
 entradas[0].webhookId = ruta;
 const restos = JSON.stringify(flujo).match(/REEMPLAZAR_[A-Z0-9_]+/g) ?? [];

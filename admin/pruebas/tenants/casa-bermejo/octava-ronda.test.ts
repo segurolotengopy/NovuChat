@@ -5,7 +5,7 @@
  * DEJAN DE APLICAR (la octava ronda original validaba ciudad, flota y los campos de Argentina con listas de palabras; el 26/11/2026 Andres decidió no adivinar texto libre y esos datos cambiaron):
  *   - BN1 «la CIUDAD suelta pasa por las exclusiones del nombre» (`bmCiudadDelTexto`, `bmDatoExcluido`, `bmDatoValido`, `bmLugarValido`): las listas negras de ciudad y de flota se BORRARON. Queda la validación mínima (no vacío, no consulta, no palabra de control, largo): aquí se prueba con `bmCiudadYAclaracion`.
  *   - BN2/BN3 «la CIUDAD y la FLOTA que propone el modelo»: el modelo ya no propone ciudad ni flota (la ciudad la escribe el cliente cuando el código la pide; la flota la define la tienda y no se pide).
- *   - I1 «Argentina: dirección, código postal y provincia»: ya no se piden (dirección exacta, CP y provincia por texto libre); la provincia sale de la lista de su región (entrega-listas.test.ts).
+ *   - I1 «Argentina: dirección, código postal y provincia»: ya no se piden (dirección exacta, CP y provincia por texto libre); desde el 09/12/2026 la dirección SÍ se pide en Argentina, junto con la provincia y la ciudad, en un mensaje (entrega-listas.test.ts).
  *   - M1 «un rótulo de otro dato no es un nombre» para «Provincia …», «Ciudad …», «Flota …», «Dirección …» y «CP …»: esos rótulos ya no son datos que se pidan; se conserva la parte de los nombres reales (Rosa, Paz, Luz, Mercedes).
  * Mensajes por conversación: ver entrega-listas.test.ts. Datos ficticios: ninguna dirección ni teléfono es real.
  */
@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { RUTAS_RELATIVAS_E3 } from './librerias-comunes-e3';
 import { cargarFuente } from '../../core/fuente-vm';
 import { ANA, crear, hablar, mLista, modeloSano, mTexto, mToque } from './mundo';
 
@@ -20,9 +21,9 @@ const AQUI = dirname(fileURLToPath(import.meta.url));
 const FLUJOS = join(AQUI, '../../../../Flujos/experimental');
 const RUTAS = [
   '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
-  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
+  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/negativa-sin-respaldo.js','../src/core/texto/filtro-redaccion-opciones.js', '../src/modulos/venta-digital/texto-del-modelo.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../src/modulos/pedidos/pedido-con-qr-abierto.js', '../src/modulos/pedidos/destino-unico.js', '../src/modulos/catalogo-web/moneda-del-carrito.js', '../src/modulos/pedidos/envio.js', '../src/core/conversacion/respuesta-coherente.js', '../src/modulos/pedidos/consultas-del-cliente.js', ...RUTAS_RELATIVAS_E3, '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
 ].map((r) => join(FLUJOS, r));
-const NOMBRES = ['bmNombreValido', 'bmEntregaDeTurno', 'bmCiudadYAclaracion', 'bmPideDeEntrega', 'bmNorm'];
+const NOMBRES = ['bmNombreValido', 'bmEntregaDeTurno', 'bmCiudadYAclaracion', 'bmPideDeEntrega', 'vcNorm'];
 const B = cargarFuente<Record<string, any>>(RUTAS, NOMBRES); // eslint-disable-line @typescript-eslint/no-explicit-any
 type Fn = (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const b = (n: string): Fn => B[n] as Fn;
@@ -55,10 +56,11 @@ describe('BN. UN dato por paso: lo que el cliente adelanta no se guarda, y el mo
   it('el código pide, por estado, UN paso por vez (lista en pasos): departamento → ciudad → nombre y cédula', () => {
     const P = b('bmPideDeEntrega');
     expect(P({ modo: 'envío' }, 'BO')).toEqual(['departamento']);
-    expect(P({ modo: 'envío' }, 'AR')).toEqual(['region']);
-    expect(P({ modo: 'envío', region: 'reg:cuyo' }, 'AR')).toEqual(['provincia']);
-    expect(P({ modo: 'envío', region: 'reg:cuyo', provincia: 'prov:ar-m' }, 'AR')).toEqual(['ciudad']);
-    expect(P({ modo: 'envío', region: 'reg:cuyo', provincia: 'prov:ar-m', ciudad: 'Mendoza' }, 'AR')).toEqual(['nombre', 'documento']);
+    // Argentina (09/12/2026): provincia, ciudad y dirección van juntas en un paso (sin regiones); se pide SOLO lo que falta.
+    expect(P({ modo: 'envío' }, 'AR')).toEqual(['provincia', 'ciudad', 'direccion']);
+    expect(P({ modo: 'envío', provincia: 'Mendoza' }, 'AR')).toEqual(['ciudad', 'direccion']);
+    expect(P({ modo: 'envío', provincia: 'Mendoza', ciudad: 'Godoy Cruz' }, 'AR')).toEqual(['direccion']);
+    expect(P({ modo: 'envío', provincia: 'Mendoza', ciudad: 'Godoy Cruz', direccion: 'Calle 1 número 200' }, 'AR')).toEqual(['nombre', 'documento', 'celular']);   // 01/12/2026: el último paso pide también el celular
   });
 });
 
@@ -107,7 +109,7 @@ describe('BN de punta a punta: una cortesía o una palabra suelta NO completa el
     const m = conCiudadPedida(modeloTodos());
     hablar(m, ANA, mTexto('Ana Pérez'));
     expect(ficha(m).entrega['nombre']).toBe('');
-    expect(ficha(m).pide).toEqual(['nombre', 'documento']);
+    expect(ficha(m).pide).toEqual(['nombre', 'documento', 'celular']);
   });
   it('NEGADO: con el modelo de todos los campos, «CI 4412345» en el paso de la ciudad solo fija el documento (rotulado) y no deja ciudad', () => {
     const m = conCiudadPedida(modeloTodos());
@@ -120,9 +122,9 @@ describe('BN de punta a punta: una cortesía o una palabra suelta NO completa el
     const m = conCiudadPedida(modeloTodos());
     const t1 = hablar(m, ANA, mTexto('Cochabamba'));
     expect(ficha(m).entrega['ciudad']).toBe('Cochabamba');
-    expect(ficha(m).pide).toEqual(['nombre', 'documento']);
+    expect(ficha(m).pide).toEqual(['nombre', 'documento', 'celular']);
     expect(confirmaDe(t1)).toBeUndefined();
-    const t2 = hablar(m, ANA, mTexto('Ana Pérez 4412345'));
+    const t2 = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
     expect(ficha(m).entrega['nombre']).toBe('Ana Pérez');
     expect(confirmaDe(t2)).toBeDefined();
     expect(hayQr(t2)).toBe(false);

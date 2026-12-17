@@ -250,10 +250,9 @@ describe('el paquete público no puede arrastrar la consola ni el SDK de Firebas
   it('no alcanza ningún archivo de la consola, de sesión ni de otros módulos', () => {
     const permitidos = [
       /^web\/src\/modulos\/catalogo-web\/publico\//,
-      // Tipografía y tokens de diseño, y las paletas (funciones puras): lo
-      // único común que la página usa. Si hace falta algo más de `central/`,
+      // Las paletas (funciones puras): lo único común que la página usa. La hoja
+      // de la consola NO: su tipografía y sus tokens son propios (`base.css`). Si hace falta algo más de `central/`,
       // que se decida mirándolo, no que se cuele.
-      /^web\/src\/central\/estilos\/diseno\.css$/,
       /^web\/src\/central\/lib\/paletas\.ts$/,
     ];
     const fuera = relativos.filter((r) => !permitidos.some((p) => p.test(r)));
@@ -391,7 +390,9 @@ describe('el despliegue publica los dos sitios y se niega a juntarlos', () => {
     it(`${desplegar}: resuelve los destinos ANTES de publicar`, () => {
       const j = job(desplegar);
       expect(j.indexOf('target:apply hosting catalogo')).toBeGreaterThan(-1);
-      expect(j.indexOf('target:apply hosting catalogo')).toBeLessThan(j.lastIndexOf('firebase deploy --only "$SOLO"'));
+      // Publica el script de las tandas (16/12/2026), que es quien llama a `firebase deploy`.
+      expect(j.indexOf('target:apply hosting catalogo'))
+        .toBeLessThan(j.indexOf('bash "$GITHUB_WORKSPACE/scripts/desplegar-por-tandas.sh"'));
     });
   }
 

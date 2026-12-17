@@ -305,7 +305,7 @@
       "nombre": "Billetera tipo IV lagarto",
       "descripcion": "Cuero de lagarto. Cód. WAL-BIL-007.",
       "area": "Accesorios · Billeteras y porta tarjetas",
-      "precio": 750,
+      "precio": 900,
       "moneda": "BOB",
       "activo": true
     },
@@ -321,7 +321,7 @@
       "nombre": "Billetera tipo IV iguana",
       "descripcion": "Cuero de iguana. Cód. WAL-BIL-009.",
       "area": "Accesorios · Billeteras y porta tarjetas",
-      "precio": 690,
+      "precio": 810,
       "moneda": "BOB",
       "activo": true
     },
@@ -361,7 +361,7 @@
       "nombre": "Porta tarjetas tipo VI iguana",
       "descripcion": "Cuero de iguana. Cód. WAL-BIL-014.",
       "area": "Accesorios · Billeteras y porta tarjetas",
-      "precio": 350,
+      "precio": 300,
       "moneda": "BOB",
       "activo": true
     },
@@ -441,7 +441,7 @@
       "nombre": "Llavero de lagarto",
       "descripcion": "Cuero de lagarto. Cód. WAL-CIN-001.",
       "area": "Accesorios · Cinturones y llaveros",
-      "precio": 195,
+      "precio": 180,
       "moneda": "BOB",
       "activo": true
     },
@@ -449,7 +449,7 @@
       "nombre": "Cinturón varón negro",
       "descripcion": "Negro. Cuero de lagarto. Cód. WAL-CIN-002.",
       "area": "Accesorios · Cinturones y llaveros",
-      "precio": 850,
+      "precio": 900,
       "moneda": "BOB",
       "activo": true
     },
@@ -457,7 +457,7 @@
       "nombre": "Cinturón varón testa di moro",
       "descripcion": "Testa di moro. Cuero de lagarto. Cód. WAL-CIN-003.",
       "area": "Accesorios · Cinturones y llaveros",
-      "precio": 850,
+      "precio": 900,
       "moneda": "BOB",
       "activo": true
     },
@@ -465,7 +465,7 @@
       "nombre": "Cinturón varón leño",
       "descripcion": "Leño. Cuero de lagarto. Cód. WAL-CIN-004.",
       "area": "Accesorios · Cinturones y llaveros",
-      "precio": 850,
+      "precio": 900,
       "moneda": "BOB",
       "activo": true
     },
@@ -577,7 +577,7 @@
       "nombre": "Sunrise makeup pouch",
       "descripcion": "100 % cuero vacuno. Cód. WAL-EST-010.",
       "area": "Accesorios · Estuches y necesers",
-      "precio": 165,
+      "precio": 140,
       "moneda": "BOB",
       "activo": true
     },

@@ -7,6 +7,7 @@ import { useEstadoComercio } from '../componentes/ConsolaConversaciones';
 import { capaBloqueoReal, rotuloBloqueados } from '../lib/bloqueo';
 import { useBloqueados } from '../lib/useBloqueados';
 import '../estilos/conversaciones.css';
+import { Pista } from '../componentes/Pista';
 
 /**
  * TELÉFONOS BLOQUEADOS: la lista de contactos a los que el asistente no responde, con «Desbloquear» por fila.
@@ -26,8 +27,10 @@ export function Bloqueados() {
   const n = Array.isArray(filas) ? filas.length : null;
   return (
     <section>
-      <h2>{rotuloBloqueados(n)}</h2>
-      <p className="text-muted">El asistente no responde a estos teléfonos. Sus mensajes se guardan y se ven en Conversaciones, pero no cuentan para el plan.</p>
+      <div className="titulo-con-pista">
+        <h2>{rotuloBloqueados(n)}</h2>
+        <Pista de="Bloqueados">El asistente no responde a estos teléfonos. Sus mensajes se guardan y se ven en Conversaciones, pero no cuentan para el plan. El bloqueo rige desde el siguiente mensaje de ese teléfono.</Pista>
+      </div>
       <PanelBloqueados tenantId={tenantId} filas={filas} comercioActivo={estadoComercio === 'activo'} capa={capa} />
     </section>
   );

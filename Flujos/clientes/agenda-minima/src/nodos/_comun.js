@@ -47,6 +47,7 @@ function cnTodos(nombre) {
 function cnCfg() {
   return cnPrimero('Config del negocio') || {};
 }
+function agmT(x) { return cnCfg().tratamientoClave === 'usted' ? utAUsted(x) : x; } // el trato: texto en tuteo; con usted, `utAUsted` (core; lo incluyen solo los nodos que lo usan)
 
 function cnNorm(t) {
   return String(t === undefined || t === null ? '' : t).normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -140,7 +141,6 @@ function cnAtencion(rIngesta, cfg) {
   return {
     estado: estado,
     avisar: avisar,
-    mensajeFijo: String((a && a.mensajeFijo) || cfg.atencionMensajeFijo || '').trim(),
     // `a` puede ser null (la ingesta no trajo `atencion`): sin `a &&` delante, `a.respuestasEnVentana` lanzaba un TypeError
     // y el cliente se quedaba sin respuesta (hallazgo de la cartera, 01/10).
     respuestas: Number(a && a.respuestasEnVentana !== undefined ? a.respuestasEnVentana : cfg.atencionRespuestas) || 0,

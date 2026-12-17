@@ -12,7 +12,7 @@
 // plantilla, «Confirmar envío» lo deshace con un compromiso compensatorio).
 // ESTE MISMO CÓDIGO corre en «Armar mensajes» (pasada 1: la ficha de «Armar turno») y en «Replanificar mensajes» (pasada 2: la ficha GANADORA del primer `conflicto_version`, con el mismo
 // resultado del modelo, sin llamarlo otra vez). Si otra ejecución ya respondió estos eventos o llegó uno más nuevo, la pasada 2 no responde (la más nueva responde por todos).
-const cfg = cnCfg();
+let cfg = cnCfg();
 const t = cnPrimero('Interpretar entrada') || {};
 const from = String(t.from || '');
 const ahora = Number(t.ahoraMs) || Date.now();
@@ -35,6 +35,7 @@ if (pasada === 2) {
   base = r1.ganador;
 }
 const antes = chFichaVigente(base, ahora);
+cfg = cnCfgDeConversacion(cfg, antes, eventosTurno);
 if (pasada === 2 && eventosTurno.length) {
   // El ganador cambió la ficha. Si otra ejecución ya respondió estos eventos o hay uno más nuevo, responde ella; esta no (`chOtraEjecucionResponde`).
   if (chOtraEjecucionResponde(antes, eventosTurno.map((e) => e.seq))) return [];
@@ -100,14 +101,19 @@ if (plan.ruta === 'sin_estado') {
   }
   res = chResolver({ plan: plan, intentos: intentos, cfg: cfg, ficha: antes, eventos: eventos });
   origen = plan.ruta === 'modelo' ? res.origen : 'codigo';
+  // Negativa sin respaldo (core `ctNegativaSinRespaldo`, dato opcional `datos.negativaSinRespaldo`): lo que el modelo niega y ningún dato respalda pasa con el equipo (ruta `equipo`: aviso y botón).
+  const ns = chDatos(cfg).negativaSinRespaldo;
+  const reNs = (l) => (Array.isArray(l) && l.length ? new RegExp(l.map((x) => '(?:' + x + ')').join('|')) : null);
+  const negadoSinRespaldo = () => { try { return ctNegativaSinRespaldo(res.texto, { norm: chNorm, oraciones: (x) => x.split(/(?<=[.!?…])\s+/).filter((o) => o.trim() !== ''), temas: reNs(ns.temas), respaldos: reNs(ns.respaldos), consulta: eventos.filter((e) => e.k === 'texto' || e.k === 'audio').map((e) => e.c).join(' ') }).hay; } catch (e) { return false; } };
   // `accion` del modelo: solo se ejecuta si el CÓDIGO la confirma con lo que el cliente escribió. La etiqueta del modelo no basta.
   if (plan.ruta === 'modelo' && res.accionConfirmada === 'equipo') { plan.ruta = 'equipo'; plan.hechos.pidioEquipo = true; }
   else if (plan.ruta === 'modelo' && res.accionConfirmada === 'planes') { plan.ruta = chPedirDatosAntes(antes) ? 'pedirNombre' : 'planes'; plan.hechos.pidioPlanes = true; }
+  else if (plan.ruta === 'modelo' && res.origen === 'modelo' && ns && negadoSinRespaldo()) plan.ruta = 'equipo';
   accion = plan.ruta;
   // R5: los botones salen según lo ya hecho. Tras el traspaso, la lista de rubros (invita a otro negocio); si el cliente elige un rubro, empieza OTRO ciclo (`ciclo`).
   const ciclo = antes.equipoAhora === true && plan.ruta === 'modelo' && !!(plan.rubroElegido || (res.contexto === 'rubro' && res.rubroId));
   // Los botones y las ofertas los decide la TABLA (`CH_TABLA`, una vez por turno): «Ver planes» con interés y nunca tras pulsarlo; «Hablar con el equipo» cuando hace falta o se acabaron las preguntas y nunca tras pulsarlo.
-  const dec = chBotonesDe(chSituacion({ plan: Object.assign({}, plan, { sinPlanes: plan.ruta === 'planes' && !chFrasesDePrecios(cfg, plan.aMedida === true).length && !chArchivoDePlanes(cfg) }), res: res, eventos: eventos, ficha: antes }));
+  const dec = chBotonesDe(chSituacion({ plan: Object.assign({}, plan, { sinPlanes: plan.ruta === 'planes' && !chFrasesDePrecios(cfg, plan.aMedida === true).length && !chArchivoDePlanes(cfg) }), res: res, eventos: eventos, ficha: antes, promo: !!cfg.promo }));
   fila = dec.fila;
   // La lista de rubros sale tras el traspaso (invita a otro negocio) y cuando el cliente acaba de dar su nombre y su negocio sin que se le pida nada más (invita a elegir rubro).
   const trasTraspaso = antes.equipoAhora === true && !ciclo;
@@ -116,7 +122,7 @@ if (plan.ruta === 'sin_estado') {
   let anexo = '';
   // El mensaje del turno. La ficha que se guarda dice lo que salió (historial) y lo que el cliente dijo.
   let m;
-  if (plan.ruta === 'lista') m = chLista(cfg, plan.pitch === true, plan.listaPedida === true);
+  if (plan.ruta === 'lista') m = chLista(cfg, plan.pitch === true, plan.listaPedida === true, { promo: plan.promo === true, imagen: plan.promoImagen === true });
   else if (plan.ruta === 'planes') {
     // R6: los planes ya se mostraron y piden más: hechos nuevos del complemento, nunca el mismo texto ni la misma imagen (salvo que pregunten por el tope de un plan).
     if (antes.planesMostrados === true && plan.tope !== true) { m = chMensajeComplemento(cfg, { vez: antes.complementos, lista: est.lista, ficha: antes, equipo: dec.equipo }); complemento = true; }

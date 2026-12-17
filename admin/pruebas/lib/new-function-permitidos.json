@@ -4,6 +4,7 @@
     "Flujos/experimental/captacion-minima/herramientas/bateria.mjs",
     "admin/pruebas/bellido-flujo.test.ts",
     "admin/pruebas/reservas-flujo.test.ts",
+    "admin/pruebas/tenants/walisuma/foto-exacta.test.ts",
     "admin/pruebas/venta-minima-catalogo-punta-a-punta.test.ts"
   ]
 }

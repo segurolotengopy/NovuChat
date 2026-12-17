@@ -288,12 +288,12 @@ function SeccionModelo(p: PanelEjesProps & { modeloActual: Modelo }) {
         </select>{' '}
         {pendiente && resumen
           ? <Confirmacion resumen={resumen} ocupado={p.ocupado}
-              advertencia="El tope de BYOC se fijó contra Gemini: con Haiku el equilibrio cae a 1.542 conversaciones y con Sonnet a 771. No se cambia sin rehacer esa cuenta."
+              advertencia="Solo registro: el asistente sigue con el mismo modelo. El tope de BYOC se fijó contra Gemini: con Haiku el equilibrio cae a 1.542 conversaciones y con Sonnet a 771. No se cambia sin rehacer esa cuenta."
               onConfirmar={() => { p.onModelo(elegido); setPendiente(false); }}
               onCancelar={() => setPendiente(false)} />
           : <button type="button" className="btn btn-secondary" disabled={p.ocupado || resumen === null}
-              onClick={() => setPendiente(true)}>Cambiar el modelo</button>}
-        <p className="ayuda">Lo decide NovuChat por comercio. En F1 el flujo todavía no lo consume: queda registrado contra qué modelo se fijó el plan.</p>
+              onClick={() => setPendiente(true)}>Registrar el modelo</button>}
+        <p className="ayuda">Solo registro: ningún asistente cambia de modelo con este botón; cada flujo usa el modelo fijado al publicarse.</p>
       </td>
     </tr>
   );

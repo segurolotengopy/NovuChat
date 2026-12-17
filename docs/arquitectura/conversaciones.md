@@ -416,6 +416,17 @@ documento no lo duplica. En una línea por tema:
 - **Callables** (Core, `us-east1`): `tomarConversacion`, `devolverConversacion` y
   `enviarComoPersona`; las tres exigen en el servidor que el comercio tenga
   `consolaConversaciones === 'nueva'` y que no sea Bellido.
+- **Tomar la que tiene otra persona (08/12/2026, decisión de Andres: el operador ve
+  quién la atiende y puede tomarla)**: `tomarConversacion` acepta el campo opcional
+  `reemplazarA` (uid de quien la pantalla vio que la tiene; forma de uid de persona o
+  `invalid-argument`). La transacción compara y cambia: si el turno vigente es de otra
+  persona y `tomadoPor === reemplazarA`, escribe el turno nuevo a nombre de quien llama y
+  audita `conversacion_tomada` con `{previo: 'tomado', tomadoPorAnterior}`. Si no coincide
+  (otra persona la tomó entre tanto) o no viene el campo, sigue el `ocupada` de siempre,
+  sin escribir ni auditar. Valen igual: administrador u operador del comercio (el soporte
+  y el propietario siguen fuera), comercio activo y habilitado, salida publicada, ventana
+  de 24 h, contacto no bloqueado y topes. `devolverConversacion` no cambia. Quien la tenía
+  recibe `ocupada` al enviar. Cero mensajes de WhatsApp.
 - **Salida publicada (25/10/2026)**: además, **tomar** y **escribir como persona**
   exigen `tenants/{id}.personaPuedeEscribir === true` (booleano exacto; ausente,
   `false` o `'true'` = denegado, con el mensaje fijo «Esta función todavía no está

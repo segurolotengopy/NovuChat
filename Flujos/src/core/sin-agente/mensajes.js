@@ -76,9 +76,9 @@ function cmSinMencionDelBoton(cuerpo, porDefecto) {
 // Quien escribe ES la recepción: no hay botón (sería a su propio chat) y tampoco a quién pasarle. Este texto no nombra ningún botón y no
 // promete nada («te escribirán», «te llamamos», «ya avisé»): solo dice la verdad.
 const cmTextosMismoNumero = [
-  'Estás escribiendo desde el mismo número de recepción, así que desde aquí no hay a quién pasarte.',
-  'Este chat es el de recepción: desde aquí no puedo pasarte con otra persona.',
-  'Como escribes desde el número de recepción, no hay otra persona a quien pasarte desde este chat.',
+  'Estás escribiendo desde el mismo número de recepción: este chat ya es el de recepción.',
+  'Este chat es el de recepción: ya estás en el número que atiende.',
+  'Como escribes desde el número de recepción, este chat ya es el de la persona que atiende.',
 ];
 const cmTextoMismoNumero = cmTextosMismoNumero[0];
 // El motivo por el que un aviso a recepción NO salió, para el reporte (`avisoMotivo`). El contrato `aviso` ('salio' | 'no_salio' | 'ninguno')

@@ -31,16 +31,16 @@ describe('lo que propone el modelo se valida contra el catálogo', () => {
     hablar(m, ANA, mTexto('quiero algo de la tienda'));
     expect(fichas(m)[ANA].carrito).toEqual([]);
   });
-  it('más de 30 líneas distintas y más de 50 unidades por producto se recortan', () => {
-    const muchas = Array.from({ length: 40 }, (_, i) => ({ id: `pieza-${i + 1}`, nombre: `Pieza ${i + 1}`, area: 'Prueba', precio: 10 + i, moneda: 'BOB', activo: true }));
+  it('más de 50 líneas distintas y más de 99 unidades por producto se recortan (los topes del pedido, `PED_TOPES`; cambio declarado de la Etapa 6, antes 30 y 50)', () => {
+    const muchas = Array.from({ length: 60 }, (_, i) => ({ id: `pieza-${i + 1}`, nombre: `Pieza ${i + 1}`, area: 'Prueba', precio: 10 + i, moneda: 'BOB', activo: true }));
     const m = crear({ panel: panelOk({ catalogo: muchas }), modeloDice: pide([...muchas.map((x) => ({ id: x.id, cantidad: 1 })), { id: 'pieza-1', cantidad: 999 }]) });
     hablar(m, ANA, mTexto('quiero muchas piezas'));
     const car = fichas(m)[ANA].carrito as { id: string; cantidad: number }[];
-    expect(car.length).toBeLessThanOrEqual(30);
-    expect(car.find((l) => l.id === 'pieza-1')?.cantidad).toBe(50);
+    expect(car.length).toBeLessThanOrEqual(50);
+    expect(car.find((l) => l.id === 'pieza-1')?.cantidad).toBe(99);
     const m2 = crear({ modeloDice: pide([{ id: BIL, cantidad: 500 }]) });
     hablar(m2, ANA, mTexto('quiero muchísimas'));
-    expect(fichas(m2)[ANA].carrito[0].cantidad).toBe(50);
+    expect(fichas(m2)[ANA].carrito[0].cantidad).toBe(99);
   });
   it('NEGADO: el modelo no puede decir un total ni un importe inventado: el texto cae al fijo', () => {
     const m = crear({ modeloDice: modelo('Son Bs 1 en total, un precio especial.', { lineas: [{ id: BIL, cantidad: 1 }] }) });

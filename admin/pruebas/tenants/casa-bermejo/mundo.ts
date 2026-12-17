@@ -23,7 +23,7 @@ export const EXTRANJERO = '5511900000033'; // prefijo 55 (Brasil): fuera de los 
 export const REC = '59100000031'; // recepción
 export const ARGENTINO = ['54', '9', '11', '5550', '0001'].join(''); // el teléfono de Argentina de las suites (prefijo 54)
 export const AHORA = Date.UTC(2026, 9, 5, 14, 0, 0);
-export const SUSPENDIDO = 'En este momento no podemos atenderte por este medio. Gracias por escribirnos.';
+export const SUSPENDIDO = 'Gracias por escribirnos. En este momento la atención por este medio está en pausa; vuelve a escribirnos.';
 
 // ------------------------------------------------------------------------------ mensajes entrantes
 let seq = 0;
@@ -70,6 +70,8 @@ export interface Opciones {
   entregaPrevia?: Record<string, string>;
   /** Sin efecto (el sembrado desde la respuesta del modelo se quitó el 25/11/2026); se conserva para no tocar las suites que lo declaran. */
   sinSembrar?: boolean;
+  /** Deja la ficha sin sembrar: así el paso de pedido (M3.4) sale al nombrar un modelo. Por omisión las fichas ya lo traen mostrado. */
+  conPasoDePedido?: boolean;
   /** Valores de «Config base» que la prueba quiera cambiar. */
   base?: Record<string, unknown>;
   /** Lo que devuelven los medios. */
@@ -113,10 +115,13 @@ export const COTEJO_VALIDO = { statusCode: 200, body: { estado: 'valido', import
 export const COMPROBANTE = { categoria: 'comprobante', texto: 'Transferencia', monto: '450.00', cuentaDestino: '1*****9', nombreCuenta: 'TIENDA DE PRUEBA', fecha: '05/10/2026', hora: '10:00', banco: 'Banco' };
 /** Lo que contesta el modelo (JSON de salida): texto, líneas, entrega y quiereHablar. */
 export const modelo = (texto: string, extra: J = {}): J => ({ texto, lineas: [], entrega: {}, facturacion: {}, quiereHablar: false, ...extra });
-export const ENTREGA = { modo: 'Retiro en tienda', nombre: 'Ana Pérez' };
+/** Un recojo YA completo (sembrado). Desde el 01/12/2026 (decisión de Andres) el recojo y el envío piden nombre, documento y celular: el celular de Argentina se arma al correr (el saneo rechaza secuencias de 10 cifras en un archivo). */
+export const CELULAR_BO = '71234567';
+export const CELULAR_AR = ['11', '5555', '0101'].join('');
+export const ENTREGA = { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documento: '4412345', celular: CELULAR_BO };
 /** Un envío YA completo (sembrado): Bolivia y Argentina. */
-export const ENVIO_BO = { modo: 'Envío', departamento: 'dep:cb', ciudad: 'Cochabamba', aclaracion: 'oficina Zona Sur', nombre: 'Ana Pérez', documento: '4412345' };
-export const ENVIO_AR = { modo: 'Envío', region: 'reg:centro', provincia: 'prov:ar-x', ciudad: 'Córdoba', aclaracion: 'sucursal Palermo', nombre: 'Ana Pérez', documento: '30123456' };
+export const ENVIO_BO = { modo: 'Envío', departamento: 'dep:cb', ciudad: 'Cochabamba', aclaracion: 'oficina Zona Sur', nombre: 'Ana Pérez', documento: '4412345', celular: CELULAR_BO };
+export const ENVIO_AR = { modo: 'Envío', provincia: 'Córdoba', ciudad: 'Río Cuarto', direccion: 'Av. Sabattini 120', nombre: 'Ana Pérez', documento: '30123456', celular: CELULAR_AR };
 export function crear(o: Opciones = {}): Mundo {
   let mundo: Mundo | undefined;
   const envio = o.envio ?? {};
@@ -172,6 +177,8 @@ export function crear(o: Opciones = {}): Mundo {
       ...(o.base ?? {}),
     },
   });
+  // M3.4 (PR-3, 03/12/2026): «¿Hacemos el pedido?» sale una vez, al nombrar un modelo con el carrito vacío. Las suites anteriores nombran la pieza a secas para armar el pedido: su ficha ya viene con el paso mostrado (sembrado explícito), salvo `conPasoDePedido`.
+  if (o.conPasoDePedido !== true) PASO_SEMBRADO.add(mundo);
   if (o.entregaPrevia) for (const tel of [ANA, BETO, ARGENTINO]) sembrarEntrega(mundo, tel, o.entregaPrevia);
   return mundo;
 }
@@ -184,15 +191,23 @@ export function sembrarEntrega(m: Mundo, from: string, entrega: Record<string, s
   if (entrega['nombre'] && (!/^[\p{L} .'-]{1,60}$/u.test(entrega['nombre']))) throw new Error('sembrarEntrega: el nombre no lo aceptaría el código');
   if (entrega['documento'] && !/^\d{5,13}$/.test(entrega['documento'])) throw new Error('sembrarEntrega: el CI no lo aceptaría el código');
   if (entrega['departamento'] && !/^dep:[a-z]{2}$/.test(entrega['departamento'])) throw new Error('sembrarEntrega: el departamento tiene que ser un id de la lista');
-  if (entrega['region'] && !/^reg:[a-z]+$/.test(entrega['region'])) throw new Error('sembrarEntrega: la región tiene que ser un id de la lista');
-  if (entrega['provincia'] && !/^prov:ar-[a-z]$/.test(entrega['provincia'])) throw new Error('sembrarEntrega: la provincia tiene que ser un id de la lista');
-  for (const k of Object.keys(entrega)) if (!['modo', 'nombre', 'documento', 'departamento', 'region', 'provincia', 'ciudad', 'aclaracion'].includes(k)) throw new Error(`sembrarEntrega: «${k}» ya no es un dato de la entrega (no se pide: dirección, teléfono, ubicación ni flota)`);
+  if (entrega['provincia'] && /^prov:|\d[\d .-]{4,}\d/.test(entrega['provincia'])) throw new Error('sembrarEntrega: la provincia es texto del cliente, sin id de lista ni número largo');
+  if (entrega['celular'] && !/^\d{8,13}$/.test(entrega['celular'])) throw new Error('sembrarEntrega: el celular no lo aceptaría el código');
+  for (const k of Object.keys(entrega)) if (!['modo', 'nombre', 'documento', 'celular', 'departamento', 'provincia', 'ciudad', 'direccion', 'aclaracion'].includes(k)) throw new Error(`sembrarEntrega: «${k}» ya no es un dato de la entrega (no se pide: región, ubicación ni flota)`);
   const mapa = ((m.sd['casabermejo'] ??= {}) as Record<string, J>);
   const previa = (mapa[from] ?? {}) as J;
-  mapa[from] = { ultimoMs: AHORA - 1000, ...previa, entrega: { modo: '', departamento: '', region: '', provincia: '', ciudad: '', aclaracion: '', nombre: '', documento: '', ...(previa['entrega'] as J | undefined), ...entrega } };
+  mapa[from] = { ultimoMs: AHORA - 1000, ...previa, entrega: { modo: '', departamento: '', provincia: '', ciudad: '', direccion: '', aclaracion: '', nombre: '', documento: '', celular: '', ...(previa['entrega'] as J | undefined), ...entrega } };
+}
+/** Los mundos cuyas fichas llegan con el paso de pedido (M3.4) ya mostrado; se siembra al primer turno de cada teléfono válido, no antes. */
+const PASO_SEMBRADO = new WeakSet<Mundo>();
+function sembrarPasoDePedido(m: Mundo, from: string): void {
+  if (!PASO_SEMBRADO.has(m) || !/^\d{6,20}$/.test(from)) return;
+  const mapa = ((m.sd['casabermejo'] ??= {}) as Record<string, J>);
+  const previa = (mapa[from] ?? {}) as J;
+  if (previa['pasoPedido'] === undefined) mapa[from] = { ultimoMs: AHORA - 1000, ...previa, pasoPedido: true };
 }
 export const hablar = (m: Mundo, from: string, msg: J, op: { wamid?: string; entrega?: string; phoneId?: string; contacto?: string; toleraFallo?: boolean } = {}): ResultadoTurno =>
-  (m.turno(entrega(valorMeta(msg, from, op), op.entrega), op.toleraFallo ? { tolerarFallo: true } : {}));
+  (sembrarPasoDePedido(m, from), m.turno(entrega(valorMeta(msg, from, op), op.entrega), op.toleraFallo ? { tolerarFallo: true } : {}));
 export const textos = (t: ResultadoTurno): string[] => t.mensajes.map((e) => e.cuerpo);
 /** Los nodos de red que llaman a un modelo, a una descarga o al guardado de medios: con la pausa por Tomar, ninguno corre. */
 export const NODOS_DE_MEDIOS_Y_MODELO = ['Obtener URL del medio (general)', 'Descargar medio', 'Transcribir audio', 'Describir imagen', 'Describir documento', 'Guardar comprobante', 'Conversar con el modelo'];
@@ -228,18 +243,16 @@ export const mUbicacion = (): J => ({ type: 'location', location: { latitude: -1
 
 /**
  * COMPLETA LOS DATOS DEL ENVÍO por la captura real, paso a paso, con lo que el cliente tocaría o escribiría («Intermedio», 26/11/2026). Se llama DESPUÉS del toque de «Envío».
- * Bolivia (3 pasos): departamento (lista) → ciudad y aclaración (un texto) → nombre y cédula (un texto). Argentina (4 pasos): región (lista) → provincia (lista) → ciudad y aclaración → nombre y DNI. Devuelve el último turno (el resumen con «Confirmar pedido»).
+ * Bolivia (3 pasos): departamento (lista) → ciudad y aclaración (un texto) → nombre y cédula (un texto). Argentina (2 pasos, 09/12/2026): provincia, ciudad y dirección (un texto) → nombre, DNI y celular. Devuelve el último turno (el resumen con «Confirmar pedido»).
  */
 export function completarEnvio(m: Mundo, from: string, mercado: 'BO' | 'AR' = 'BO'): ResultadoTurno {
   if (mercado === 'AR') {
-    hablar(m, from, mLista('reg:centro', 'Centro'));
-    hablar(m, from, mLista('prov:ar-x', 'Córdoba'));
-    hablar(m, from, mTexto('Córdoba, sucursal Palermo'));
-    return hablar(m, from, mTexto('Ana Pérez 30123456'));
+    hablar(m, from, mTexto('Córdoba, Río Cuarto, Av. Sabattini 120'));
+    return hablar(m, from, mTexto('Ana Pérez 30123456 ' + CELULAR_AR));
   }
   hablar(m, from, mLista('dep:cb', 'Cochabamba'));
   hablar(m, from, mTexto('Cochabamba, oficina Zona Sur'));
-  return hablar(m, from, mTexto('Ana Pérez 4412345'));
+  return hablar(m, from, mTexto('Ana Pérez 4412345 ' + CELULAR_BO));   // 01/12/2026: el último paso pide también el celular
 }
 /**
  * Un mundo con el pedido LISTO por la CAPTURA REAL: la billetera, el botón «Recojo en tienda» y el nombre que devuelve el modelo (validado por el código). Termina en el resumen con «Confirmar pedido» y «Corregir datos».
@@ -249,6 +262,6 @@ export function conPedidoListo(o: Opciones = {}, from = ANA): Mundo {
   const m = crear({ modeloDice: modeloDeNombre(), ...o });
   hablar(m, from, mTexto('quiero una billetera'));
   hablar(m, from, mToque('entrega:retiro', 'Recojo en tienda'));
-  hablar(m, from, mTexto('Ana Pérez'));
+  hablar(m, from, mTexto('Ana Pérez 4412345 ' + CELULAR_BO));   // 01/12/2026: el recojo pide nombre, documento y celular (antes solo el nombre)
   return m;
 }

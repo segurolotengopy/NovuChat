@@ -47,15 +47,22 @@ describe('_pqrUbicacion: entrada, salida y casos negados', () => {
 });
 
 describe('Walisuma usa `_pqrUbicacion` y lo dice', () => {
-  const CARPETA = join(RAIZ_REPO, 'Flujos/clientes/walisuma/src');
+  // Desde la Etapa 7a (03/12/2026) el cableado vive en el módulo `venta-digital` (`piezas-de-venta.js`, `ficha.js`) y ya no en `walisuma/src`.
+  const CARPETA = join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital');
   const archivos = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? archivos(join(d, e.name)) : [join(d, e.name)]));
   const lineas = archivos(CARPETA).flatMap((f) => readFileSync(f, 'utf8').split('\n').map((l) => ({ f, l })));
   it('no queda `wlUbicacion` en su código', () => {
     expect(lineas.filter((x) => /\bwlUbicacion\b/.test(x.l.replace(/\/\/.*$/, '')))).toEqual([]);
   });
   it('cada llamada a `_pqrUbicacion` lleva, en la misma línea, el comentario de que es interna y pasa a pública en la próxima regeneración', () => {
-    const usos = lineas.filter((x) => /\b_pqrUbicacion\(/.test(x.l));
-    expect(usos.length).toBeGreaterThanOrEqual(6);
+    // Desde la Etapa 5 el resto de los usos subió a `modulos/pedidos/` (reciben la función por parámetro): en `src/` quedan la llamada de la ficha y el cableado, que la pasa como referencia.
+    const usos = lineas.filter((x) => /\b_pqrUbicacion\b/.test(x.l.replace(/\/\*.*?\*\//g, '').replace(/\/\/.*$/, '')));
+    expect(usos.length).toBeGreaterThanOrEqual(2);
     for (const u of usos) expect(u.l, u.f).toMatch(/_pqrUbicacion: interna; pasa a pública en la próxima regeneración/);
+  });
+  it('NEGADO: si a un uso se le quita el comentario, la comprobación falla', () => {
+    const usos = lineas.filter((x) => /\b_pqrUbicacion\b/.test(x.l.replace(/\/\*.*?\*\//g, '').replace(/\/\/.*$/, '')));
+    const sinComentario = usos.map((u) => ({ ...u, l: u.l.replace(/\/\*[^*]*_pqrUbicacion: interna[^*]*\*\//g, '') }));
+    expect(sinComentario.some((u) => !/_pqrUbicacion: interna; pasa a pública en la próxima regeneración/.test(u.l))).toBe(true);
   });
 });

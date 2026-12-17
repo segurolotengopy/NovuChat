@@ -199,6 +199,15 @@ describe('resetear-telefono.sh --quien', () => {
     }
   });
 
+  it('--quien emil resuelve su número de la fila propia de Casa Bermejo; en otro comercio no lo encuentra', () => {
+    const EMIL = n591('70009585');
+    const tablaBermejo = tabla([...filas(`${ANDRES},${SILVANA}`), `| \`REEMPLAZAR_TELEFONOS_DE_PRUEBA_CASA_BERMEJO\` | ${EMIL} |`]);
+    const r = correr(RESET, ['--tenant', 'casa-bermejo', '--quien', 'emil'], { CONFIG_LOCAL_MD: tablaBermejo, RESETEAR_SOLO_LISTA: '1' });
+    expect(r.codigo, r.salida).toBe(0);
+    expect(r.salida).not.toMatch(/\d{8,}/);
+    expect(correr(RESET, ['--tenant', 'walisuma', '--quien', 'emil'], { CONFIG_LOCAL_MD: tablaBermejo, RESETEAR_SOLO_LISTA: '1' }).codigo).toBe(1);
+  });
+
   it('NEGANDO: sin su número en la lista, o con DOS que terminan igual, no se resetea nada', () => {
     expect(reset(`${SILVANA},${n591('70000001')}`, ['--tenant', 'walisuma', '--quien', 'andres']).codigo).toBe(1);
     expect(reset(`${ANDRES},${n591('71117339')}`, ['--tenant', 'walisuma', '--quien', 'andres']).codigo).toBe(1);
@@ -209,7 +218,7 @@ describe('resetear-telefono.sh --quien', () => {
     expect(reset(l, ['--tenant', 'walisuma', '--quien', 'andres', '--tel', ANDRES]).codigo).toBe(2);
     expect(reset(l, ['--tenant', 'walisuma', '--quien', 'rubén']).codigo).toBe(2);
     expect(reset(l, ['--tenant', 'demo-venta', '--quien', 'andres']).codigo).toBe(2);
-    expect(reset(l, ['--tenant', 'novuchat', '--quien', 'silvana']).codigo).toBe(2);
+    expect(reset(l, ['--tenant', 'novuchat-onboarding', '--quien', 'silvana']).codigo).toBe(2);
     expect(reset(l, ['--tenant', 'ensayo', '--quien', 'silvana']).codigo).toBe(2);
   });
 
@@ -227,8 +236,14 @@ describe('resetear-telefono.sh --quien', () => {
     expect(r.salida.toLowerCase()).not.toContain('proy-reset-prod');
   });
 
-  it('NEGANDO: demo, demo-venta, novuchat y novuchat-algo se rechazan en el reinicio', () => {
-    for (const t of ['demo', 'demo-venta', 'novuchat', 'novuchat-onboarding', 'ensayo']) {
+  it('el chat de captación de NovuChat («novuchat» exacto) SÍ pasa la guardia del reinicio (Andres, 15/12/2026: «el reinicio de teléfonos debería ser parte del Core»)', () => {
+    const r = correr(RESET, ['--tenant', 'novuchat', '--quien', 'andres'], { CONFIG_LOCAL_MD: tabla(filas(`${ANDRES},${SILVANA}`)), RESETEAR_SOLO_LISTA: '1' });
+    expect(r.codigo, r.salida).toBe(0);
+    expect(r.salida).toContain('lista blanca');
+  });
+
+  it('NEGANDO: demo, demo-venta, ensayo y novuchat-algo se rechazan en el reinicio (novuchat exacto es el chat de captación y se admite)', () => {
+    for (const t of ['demo', 'demo-venta', 'novuchat-onboarding', 'novuchat-prueba', 'novuchatx', 'ensayo']) {
       expect(reset(`${ANDRES},${SILVANA}`, ['--tenant', t, '--quien', 'andres']).codigo, t).toBe(2);
     }
   });

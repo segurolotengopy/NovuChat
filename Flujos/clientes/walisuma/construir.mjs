@@ -11,7 +11,7 @@
  *   (cualquier otro argumento se rechaza)
  *
  * ESTE ARCHIVO ES SOLO EL MANIFIESTO de Walisuma: el armador es el COMÚN del módulo `venta-digital` (`../../src/modulos/venta-digital/construir-venta.mjs`, importado y no copiado) y
- * reexporta sus funciones con los nombres de siempre. Sin lógica propia: lo propio del negocio es dato (el manifiesto), la plantilla (`flujo.plantilla.json`), `src/lib/*.js` y los datos del tenant.
+ * reexporta sus funciones con los nombres de siempre. Sin lógica propia: lo propio del negocio es dato (el manifiesto), la plantilla (`flujo.plantilla.json`), los nodos del módulo (`venta-digital/nodos/`, pedidos con `@@vd+<paquetes>:<nodo>`) y los datos del tenant.
  *
  * ESTADO: flujo completo (PR-3), la entrada verificada del receptor, la entrada y la configuración, la puerta del turno (comercio no operativo, uso extendido y pausa por Tomar), los medios, la conversación
  * (una llamada al modelo que conversa y propone el pedido; el código valida contra el catálogo y calcula el total), el cobro REAL con el QR del comercio y su cotejo, los avisos al comercio y la salida.
@@ -34,7 +34,7 @@ export const FLUJO_PRUEBA = 'walisuma.prueba.json';
 // +4: la rama del guardado de la IMAGEN SALIENTE del asistente (QR por media id; plan del 16/11/2026, bloque 2a): «Preparar guardado (saliente)», «Pedir imagen a Meta…», «Descargar imagen de Meta…» y «Guardar imagen enviada». 64 → 68: aprobación de Andres pendiente (docs/versiones-por-cliente.md).
 // +1 el webhook «Carrito del catálogo» (módulo catalogo-web; tope 71 autorizado por Andres el 23/11/2026, «común, tope 71»): solo en la variante de producción.
 // +4 la RÁFAGA (pieza común `Flujos/src/core/rafaga/`: «¿Esperar ráfaga?», «Esperar ráfaga», «Consultar ráfaga» y «Agrupar ráfaga»): 71 → 75, autorizado por Andres el 25/11/2026 («Sí, +4 nodos por flujo»); docs/versiones-por-cliente.md.
-export const TOPE_DE_NODOS = 75; // +2 el indicador de escritura (21/11/2026, Andres)
+export const TOPE_DE_NODOS = 76; // +2 el indicador de escritura (21/11/2026, Andres); +1 «Comparar con fotos de referencia» (foto exacta, 07/12/2026)
 /** La ráfaga: el ancla es «Puerta del turno» (tras ella solo quedan los medios y «Decidir turno»); el item sale de «Normalizar entrada», que emite `texto` (no `userInput`) y corre una vez por mensaje. */
 export const OPCIONES_DE_LA_RAFAGA = {
   ancla: { nodo: 'Puerta del turno', salida: 0, destino: '¿Bajar medio?' },
@@ -50,12 +50,12 @@ export const OPCIONES_DE_LA_RAFAGA = {
 const CONFIG_BASE = {
   plantilla: 'flujo.plantilla.json',
   raiz: '../..',
-  // La base común de las ventas digitales (cobro, avisos, el motor de la conversación y el carrito: prefijos `cb`, `av`, `vd` y `vc`) y, al final, lo PROPIO de Walisuma (`wl.js`: datos, textos y `CN_TENANT`; `wl-venta.js`: la decisión de la venta). Desde la Etapa 3a (01/12/2026) también las piezas comunes que antes eran copias propias: la red NIEGA_IA de core, el reporte del QR al servidor (`qr-del-pedido.js`, que ya no es un paquete: lo incluye una sola vez `librerias`), el botón y la intención del catálogo con sus complementos de opciones.
-  librerias: ['../../src/modulos/venta-digital/cobro.js', '../../src/modulos/venta-digital/diferencias.js', '../../src/modulos/venta-digital/avisos.js', '../../src/modulos/venta-digital/conversacion.js', '../../src/modulos/venta-digital/carrito.js', '../../src/modulos/pedidos/confirmar-pedido.js', '../../src/core/texto/niega-ia-normalizado.js', '../../src/modulos/pedidos/qr-del-pedido.js', '../../src/modulos/catalogo-web/boton-del-catalogo.js', '../../src/modulos/catalogo-web/boton-del-catalogo-opciones.js', '../../src/modulos/productos/intencion-de-catalogo.js', '../../src/modulos/productos/intencion-de-catalogo-opciones.js', 'src/lib/wl.js', 'src/lib/wl-venta.js'],
+  // La base común de las ventas digitales (cobro, avisos, el motor de la conversación y el carrito: prefijos `cb`, `av`, `vd` y `vc`) y, al final, el texto y las piezas de venta del módulo (`texto-de-venta.js` y `piezas-de-venta.js`). Desde la Etapa 3a (01/12/2026) también las piezas comunes que antes eran copias propias: la red NIEGA_IA de core, el reporte del QR al servidor (`qr-del-pedido.js`, que ya no es un paquete: lo incluye una sola vez `librerias`), el botón y la intención del catálogo con sus complementos de opciones. Desde la Etapa 3b (01/12/2026), `frase.js` de core (`ctFrase`): las frases con marcadores son datos (`frases`) y el código las arma con `vdFrase`. Desde la Etapa 6 (02/12/2026), la ficha genérica (`core/sin-agente/ficha-venta.js`, `fv`) y, del módulo `venta-digital`, los datos del comercio y la ficha (`ficha.js`) y el motor del turno (`motor.js`, `vd`). Desde la Etapa 7a (03/12/2026), el texto seguro, la derivación y la revisión de la redacción (`texto-de-venta.js`) y el cableado de las piezas del pedido y del cobro (`piezas-de-venta.js`) son del módulo: ya no hay librería propia del tenant.
+  librerias: ['../../src/modulos/venta-digital/cobro.js', '../../src/modulos/venta-digital/diferencias.js', '../../src/modulos/venta-digital/avisos.js', '../../src/modulos/venta-digital/conversacion.js', '../../src/modulos/venta-digital/carrito.js', '../../src/modulos/pedidos/confirmar-pedido.js', '../../src/modulos/pedidos/pedido-del-carrito.js', '../../src/core/texto/niega-ia-normalizado.js', '../../src/core/texto/niega-ia-implicita.js', '../../src/core/texto/seguro.js', '../../src/core/texto/enmascarar.js', '../../src/core/conversacion/derivacion-texto.js', '../../src/core/texto/frase.js', '../../src/modulos/pedidos/qr-del-pedido.js', '../../src/modulos/catalogo-web/boton-del-catalogo.js', '../../src/modulos/catalogo-web/boton-del-catalogo-opciones.js', '../../src/modulos/productos/intencion-de-catalogo.js', '../../src/modulos/productos/intencion-de-catalogo-opciones.js', '../../src/modulos/productos/palabra-tolerante.js', '../../src/modulos/pedidos/tiendas.js', '../../src/modulos/pedidos/entrega.js', '../../src/modulos/pedidos/envio.js', '../../src/modulos/pedidos/intencion-de-pedido.js', '../../src/modulos/pedidos/factura.js', '../../src/modulos/pedidos/comprobante-diferencias.js', '../../src/modulos/pedidos/pedido-de-venta.js', '../../src/modulos/pedidos/aviso-del-pedido.js', '../../src/modulos/cobros/panel-de-cobro-y-comprobante.js', '../../src/modulos/crm/prospecto-de-venta.js', '../../src/core/sin-agente/ficha-venta.js', '../../src/modulos/venta-digital/ficha.js', '../../src/core/texto/negativa-sin-respaldo.js', '../../src/modulos/venta-digital/motor.js', '../../src/modulos/venta-digital/texto-de-venta.js', '../../src/modulos/venta-digital/piezas-de-venta.js'],
   comun: ['../../src/modulos/venta-digital/nodos/_comun.js'],
   paquetes: {
     mensajes: ['../../src/core/sin-agente/mensajes.js'],
-    filtro: ['../../src/core/texto/filtro-redaccion.js'],
+    filtro: ['../../src/core/texto/filtro-redaccion.js', '../../src/core/texto/filtro-redaccion-opciones.js'],
     // Pedido de baja por texto (pieza común del core): `bjPideBaja` en «Decidir turno» y `bjTextoBaja` en «Armar mensajes».
     baja: ['../../src/core/conversacion/baja.js'],
     // Sin la pieza común `identidad.js`: Walisuma dice que es una IA solo si le preguntan (decisión 2; excepción permanente en `admin/pruebas/core/ux/identidad.ts`).
@@ -74,6 +74,8 @@ const CONFIG_BASE = {
     'vd-normalizar-entrada': ['../../src/core/sin-agente/venta-digital/normalizar-entrada.js'],
     'vd-puerta-del-turno': ['../../src/core/sin-agente/turno/puerta-del-turno.js'],
     'vd-resumen-del-turno': ['../../src/modulos/venta-digital/nodos/resumen-del-turno.js'],
+    // El nodo «Interpretar lectura» (lo que leyó el modelo en el comprobante) es común de la venta digital: módulo Cobros (Etapa 5, 02/12/2026).
+    'vd-interpretar-lectura': ['../../src/modulos/cobros/interpretar-lectura-de-venta.js'],
   },
   variantes: [
     { archivo: FLUJO_PRODUCCION, quitar: 'Entrada de prueba', nombre: 'se toma de los datos' },
@@ -131,18 +133,18 @@ const armador = crearArmadorDeVenta({
   clavesExigidas: { envioGratisDesdeBs: 'el monto desde el cual el envío es gratis' },
   // El reporte saliente de ESTE flujo: igual al común, más el EVENTO (`qr_enviado` con `reglaCobro: 2`, `referencia` y `monto`; `no_contactar` viaja siempre).
   reporteSaliente: "={{ (() => { const m = $('Armar mensajes').item.json; let principal = true; try { principal = !($('Enviar a WhatsApp').item.json || {}).error; } catch (e) { principal = true; } const r = { telefono: m.para, direccion: 'saliente', tipo: m.tipoReporte, texto: m.texto || '', idMeta: ((($json || {}).messages || [])[0] || {}).id || '' }; if (m.evento === 'no_contactar') { r.evento = 'no_contactar'; } else if (typeof m.evento === 'string' && m.evento && principal) { r.evento = m.evento; if (m.reglaCobro === 2) r.reglaCobro = 2; if (m.referencia) r.referencia = m.referencia; if (m.monto !== undefined && m.monto !== null) r.monto = m.monto; if (m.evento === 'qr_enviado' && Array.isArray(m.lineas) && m.lineas.length) { r.lineas = m.lineas; if (m.entrega) r.entrega = m.entrega; } } return JSON.stringify(r); })() }}",
-  decisionDeAvisos: 'wlResolver',
+  decisionDeAvisos: 'vdResolver',
   anfitrionesExtra: [],
   conMarcadorExtra: [],
-  libresEnPruebaExtra: [],
+  libresEnPruebaExtra: ['Comparar con fotos de referencia'], // foto exacta (07/12/2026): habla con NUESTRA Function con el token de ingesta, como «Guardar comprobante»
   publicacion: { aprobadas: ['avisoPedidoEstado', 'avisoRespaldoEstado'], umbralPositivo: { clave: 'envioGratisDesdeBs', pendiente: 'el comercio todavía no dijo desde qué monto el envío es gratis' }, planillaId: 'planillaProspectosId' },
   // La rama del miniCRM (módulo `crm`): 8 nodos debajo de «Armar mensajes» y encima de «Resumen del turno»; la variante de prueba no escribe en ninguna planilla.
   crm: { rama: { credencial: '@@cred:crm', desde: 'Armar mensajes', paquete: 'crm-decidir-senales', x: 6200, y: 600 }, vaciarEnPrueba: ['planillaProspectosId'] },
   rafaga: OPCIONES_DE_LA_RAFAGA,
-  // Los DATOS del comercio (Etapa 2, 30/11/2026): `admin/scripts/datos/walisuma/config-base.json`, leídos por el lector común (B0) y escritos en «Config base»; el código los lee de ahí al correr.
-  datosDelTenant: ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes'],
-  // El enmascarado de números del reporte entrante es la MISMA flecha `wlEnmascarar` de `src/lib/wl.js` (una sola fuente con el que va antes del modelo).
-  enmascarado: { archivo: 'src/lib/wl.js', constante: 'wlEnmascarar', marca: '@@wl-enmascarar@@', nodo: 'Reportar mensaje (entrante)' },
+  // Los DATOS del comercio (Etapa 2, 30/11/2026; `redaccion`, Etapa 7a, 03/12/2026): `admin/scripts/datos/walisuma/config-base.json`, leídos por el lector común (B0) y escritos en «Config base»; el código los lee de ahí al correr.
+  datosDelTenant: ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'marcaParaNegacion', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases', 'tiendas', 'codigosDelPedido', 'piezasDelPedidoNuevo', 'unidadesCorporativas', 'ficha', 'redaccion', 'escenasDeCampana', 'imagenesDeProducto', 'identidad'],
+  // El enmascarado de números del reporte entrante es la MISMA flecha `ctEnmascarar` de core (una sola fuente con el que va antes del modelo; Etapa 4).
+  enmascarado: { archivo: '../../src/core/texto/enmascarar.js', constante: 'ctEnmascarar', marca: '@@vd-enmascarar@@', nodo: 'Reportar mensaje (entrante)' },
 });
 
 export { CREDENCIAL_CRM, EMPALMES_DEL_PR3, NODOS_CONTRATO_MEDIOS, NODOS_DE_CRM, NODOS_DEL_PR3, NODOS_DEL_RECEPTOR, ORIGEN_DEL_RECEPTOR };

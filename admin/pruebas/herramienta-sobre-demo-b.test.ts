@@ -28,7 +28,9 @@ import { entornoDelEmulador } from './core/entorno-del-hijo.ts';
 const aqui = dirname(fileURLToPath(import.meta.url));
 const HERRAMIENTA = join(aqui, '../../Flujos/clientes/agenda-minima/herramientas/flujo-de-prueba.mjs');
 const VENTA = join(aqui, '../../Flujos/clientes/venta-minima/venta-minima.ensayo-demo-a.json');
-const DEMO_A = join(aqui, '../../Flujos/clientes/demo-a/demo-a-agendamiento.json');
+// El flujo VIVO del Demo A tiene el WhatsApp Trigger (la herramienta lo reutiliza tal cual). El JSON versionado desde el 03/12/2026 entra por el receptor (sin Trigger) y
+// todavía no está publicado: el vivo de referencia es la copia congelada de `main` previa a la entrada por el receptor (con su Trigger).
+const DEMO_A = join(aqui, 'fixtures/demo-a-agendamiento.main-congelado-2026-12-03.json');
 // El flujo VIVO del Demo B tiene el WhatsApp Trigger (la herramienta lo reutiliza tal cual). El JSON versionado desde el 29/11/2026 entra por el receptor (sin Trigger) y
 // todavía no está publicado: el vivo de referencia es la copia congelada de `main` previa a la entrada por el receptor (con su Trigger y su «Carrito del catálogo»).
 const DEMO_B = join(aqui, 'fixtures/demo-b-venta-cobro.main-congelado-2026-11-28.json');

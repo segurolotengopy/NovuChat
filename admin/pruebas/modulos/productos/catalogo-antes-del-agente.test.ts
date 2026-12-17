@@ -44,7 +44,7 @@ describe('Catálogo por código: lo que SÍ responde el código', () => {
   it('lo que no figura sale con el aviso y las categorías SOLO si el cliente lo PIDIÓ con un verbo de pedido', () => {
     const r = voz('quiero ver si tienen drones');
     expect(r.porCodigo).toBe(true);
-    expect(r.mensajeCodigo.texto).toContain('no figura en nuestro catálogo');
+    expect(r.mensajeCodigo.texto).toContain('es lo que ofrecemos');
   });
   // R2 (29/11/2026): las preguntas por el negocio («hay descuento?», «tienen wifi?»…) NO son pedidos del catálogo: van al agente, decididas por estructura (sin verbo
   // de pedido, un objeto que no es producto ni categoría no se contesta por código), sin listas de frases de servicio.

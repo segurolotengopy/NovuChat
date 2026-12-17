@@ -50,7 +50,7 @@ describe('(1) El cableado: +2 nodos (97 → 99), entre «¿Trae un medio?» y el
   it('el manifiesto incluye `parrafos.js` ANTES de «Procesar respuesta» y de «Mensaje a enviar», y las piezas del catálogo en el orden pedido', () => {
     const m = JSON.parse(readFileSync(join(RAIZ_REPO, 'Flujos/manifiestos/clientes/demo-b/demo-b-venta-cobro.json'), 'utf8')) as { codigo: Record<string, string | string[] | { archivo: string[] }> };
     const lista = (n: string): string[] => { const v = m.codigo[n]; return Array.isArray(v) ? v : typeof v === 'object' && v ? v.archivo : [String(v)]; };
-    expect(lista('Procesar respuesta')).toEqual(['core/texto/parrafos.js', 'core/venta/procesar-respuesta.js']);
+    expect(lista('Procesar respuesta')).toEqual(['core/texto/parrafos.js', 'core/texto/negativa-sin-respaldo.js', 'core/venta/procesar-respuesta.js']);
     expect(lista('Mensaje a enviar')).toEqual(['core/texto/parrafos.js', 'core/mensaje-a-enviar-venta.js']);
     expect(lista('Catálogo por código')).toEqual(['core/sin-agente/mensajes.js', 'modulos/productos/lista-de-catalogo.js', 'core/texto/parrafos.js',
       'modulos/productos/intencion-de-catalogo.js', 'modulos/productos/catalogo-antes-del-agente.js']);
@@ -106,7 +106,7 @@ describe('(2) Responde el código: el agente NO corre, y se paga lo mismo (un me
     expect(w.agente).toHaveLength(0);
   });
 
-  it('(e) con transferencia el saludo no cambia: sigue «Escribir al negocio» (ver más abajo), y el saludo sin enlace sale SOLO, sin botón ni http', () => {
+  it('(e) con transferencia el saludo no cambia: sigue «Escribir a recepción» (ver más abajo), y el saludo sin enlace sale SOLO, sin botón ni http', () => {
     const w = crearDemoB(f, { enlace: () => ({ statusCode: 409, body: { error: 'catalogo web apagado' } }) });
     const r = w.mundo.turno(texto('Hola'));
     expect(tipos(r)).toEqual(['button']);
@@ -132,7 +132,7 @@ describe('(2) Responde el código: el agente NO corre, y se paga lo mismo (un me
     const w = crearDemoB(f);
     expect(leido(w.mundo.turno(texto('bebidas')))[0]).toMatch(/Bebidas/);
     const r = w.mundo.turno(texto('quiero ver si tienen pizzas'));
-    expect(leido(r)[0]).toMatch(/"pizzas" no figura en nuestro catálogo/);
+    expect(leido(r)[0]).toMatch(/Sobre "pizzas", esto es lo que ofrecemos/);
     expect(w.agente).toHaveLength(0);
   });
 
@@ -270,7 +270,7 @@ describe('(4) El agente y el código CONVIVEN: [ENVIAR_CATALOGO], la red de «no
       const r = w.mundo.turno(texto(pregunta));
       expect(r.salidas['Catálogo por código']?.[0]?.[0]?.['porCodigo']).toBe(false);
       expect(r.ejecutados.has('AI Agent NovuChat')).toBe(true);
-      expect(JSON.stringify(r.mensajes.map((m) => m.payload))).not.toContain('no figura');
+      expect(JSON.stringify(r.mensajes.map((m) => m.payload))).not.toContain('lo que ofrecemos');
     });
   }
 
@@ -282,11 +282,11 @@ describe('(4) El agente y el código CONVIVEN: [ENVIAR_CATALOGO], la red de «no
     expect(leido(r).join('\n')).not.toMatch(/te aviso|te escribirán|te llamamos|lo consulto/i);
   });
 
-  it('con transferencia sale «Escribir al negocio» (el botón del negocio), no el del catálogo', () => {
+  it('con transferencia sale «Escribir a recepción» (el botón del negocio), no el del catálogo', () => {
     const w = crearDemoB(f, { modelo: () => 'Te paso con una persona. [TRANSFERIR]' });
     const r = w.mundo.turno(texto('quiero hablar con alguien'));
     expect(r.mensajes).toHaveLength(1);
-    expect((r.mensajes[0]!.payload['interactive'] as J)['action']['parameters']['display_text']).toBe('Escribir al negocio');
+    expect((r.mensajes[0]!.payload['interactive'] as J)['action']['parameters']['display_text']).toBe('Escribir a recepción');
   });
 
   it('el botón «Ver catálogo» aparte sale UNA vez por conversación y por teléfono: otro teléfono lo recibe de nuevo', () => {

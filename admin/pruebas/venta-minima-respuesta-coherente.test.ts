@@ -14,12 +14,16 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { rutaDeNodoVM } from './lib/venta-minima-fuentes';
 import { ejecutar, type J, type Referencias } from './lib/flujo';
 import { voz } from './lib/venta-minima-voz';
 import { asentarCupos, comprometer, consumirCupos, crearSesion, leerSesion, type SesionDeMentira } from './lib/venta-minima-sesion';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '../../Flujos/clientes/venta-minima/src');
-const leer = (r: string): string => readFileSync(join(RAIZ, r === 'lib/avisos.js' ? '../../../src/core/sin-agente/avisos.js' : r), 'utf8');
+const leer = (r: string): string => {
+  const nodo = /^nodos\/(.+)\.js$/.exec(r);
+  return readFileSync(nodo ? rutaDeNodoVM(nodo[1]!, RAIZ) : join(RAIZ, r === 'lib/avisos.js' ? '../../../src/core/sin-agente/avisos.js' : r), 'utf8');
+};
 const LIBRERIAS = ['comun', 'pedido', 'reserva', 'promos', 'avisos', 'cobro'].map((n) => leer(`lib/${n}.js`));
 // El módulo común de Pedidos (qr-del-pedido.js) va detrás de las librerías propias, como lo arma construir.mjs.
 const PQR = readFileSync(join(RAIZ, '../../../src/modulos/pedidos/qr-del-pedido.js'), 'utf8');
@@ -394,7 +398,7 @@ describe('B. seguimiento (6): el pedido real, sin estado de despacho, con botón
     turno(m, { texto: 'hola' });
     const s = turno(m, { texto });
     expect(s.d['accion']).toBe('seguimiento');
-    expect(cuerpos(s)[0]).toBe(`No encuentro un pedido tuyo de los últimos 3 días por aquí.\n\n${String(RL['textoSeguimiento'])}`);
+    expect(cuerpos(s)[0]).toBe(`Busqué tu pedido entre los de los últimos 3 días y sigue sin aparecer por aquí.\n\n${String(RL['textoSeguimiento'])}`);
     expect(botonesDelPrimero(s)).toEqual(['m|persona', 'm|menu']);
     expect(s.p['aviso']).toBeNull();
     expect(s.p['ruta']).toBe('seguimiento:sin_pedido');
@@ -608,7 +612,7 @@ describe('D. un modelo malicioso o caído: lo que sale al cliente es texto del c
   it('un rechazo sin texto del tenant usa el de siempre', () => {
     const m = mundoCon({ activo: true });
     turno(m, { texto: 'hola' });
-    expect(cuerpos(turno(m, { texto: 'jajaja qué chistoso', extraccion: { respuesta: 'Tu pedido va en camino.' } }))).toEqual(['Eso no lo puedo responder por aquí.']);
+    expect(cuerpos(turno(m, { texto: 'jajaja qué chistoso', extraccion: { respuesta: 'Tu pedido va en camino.' } }))).toEqual(['Eso queda fuera de lo que puedo responder por aquí.']);
   });
 });
 

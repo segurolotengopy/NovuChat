@@ -34,7 +34,7 @@ test.describe('Conversaciones', () => {
     await expect(mensajes.nth(2)).toContainText('Para recoger');
   });
 
-  test('marca lo que llegó y no era texto: el comprobante, el audio, la ubicación', async ({ page }) => {
+  test('marca lo que llegó y no era texto: la imagen, el audio, la ubicación', async ({ page }) => {
     await sembrarConversacion(FOGON, TEL, [
       { direccion: 'entrante', texto: 'el cliente envió una IMAGEN', tipo: 'image', minutosAtras: 5 },
       { direccion: 'entrante', texto: 'el cliente envió un AUDIO', tipo: 'audio', minutosAtras: 4 },
@@ -42,7 +42,7 @@ test.describe('Conversaciones', () => {
     ]);
     await abrirConversaciones(page);
     await page.getByRole('button', { name: new RegExp(TEL) }).click();
-    await expect(page.getByText('Imagen — puede ser el comprobante')).toBeVisible();
+    await expect(page.getByText('Imagen recibida')).toBeVisible();
     await expect(page.getByText('🎤 Audio')).toBeVisible();
     await expect(page.getByText('📍 Ubicación')).toBeVisible();
   });

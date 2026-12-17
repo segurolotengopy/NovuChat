@@ -23,7 +23,7 @@ const PERM = 'secretmanager.versions.list';
 const MIEMBRO = `serviceAccount:sa-deploy-staging@${STAGING}.iam.gserviceaccount.com`;
 const ROL = `projects/${STAGING}/roles/desplegadorSecretos`;
 const expr = (prefijos: string[]) => prefijos.map((p) => `resource.name.startsWith("projects/${NUMERO}/secrets/${p}")`).join(' || ');
-const TODOS = ['INGESTA_', 'GEMINI_API_KEY', 'COBRADOR_', 'SALIDA_PERSONA_', 'ALERTAS_', 'NOVUTIENDA_'];
+const TODOS = ['INGESTA_', 'GEMINI_API_KEY', 'COBRADOR_', 'SALIDA_PERSONA_', 'ALERTAS_', 'NOVUTIENDA_', 'REINICIO_'];
 
 // `ACCESO_SECRETOS` fija lo que devuelve el Troubleshooter para ese permiso; `ACCESO_OTROS`, para los demás.
 // `projects get-iam-policy` devuelve el archivo `proyecto.json` del directorio falso.

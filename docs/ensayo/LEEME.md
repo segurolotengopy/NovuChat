@@ -343,7 +343,7 @@ en seco primero y su `--aplicar` con el «sí» de Andres:
 4. **Limpieza OBLIGATORIA antes de cerrar la sesión, aunque el ensayo haya fallado o se haya
    cortado a medias.** Lo que queda lleva teléfonos, nombres y direcciones de quien probó, y
    ids. Se listan y se borran: `ls Flujos/respaldo-*.local.json Flujos/respaldo-estado-*.local.json`
-   en el worktree y el `.local.json` del paso 2; y en el scratchpad el respaldo del Demo A, su
+   en la carpeta principal (`publicar-flujo.sh` escribe ahí sus respaldos, no en el worktree) y el `.local.json` del paso 2; y en el scratchpad el respaldo del Demo A, su
    `.aplicado.json`, el estado (`estado-ensayo.json`) y la copia del borrador. **Excepción
    a propósito:** si el ensayo falló y el Demo A **no** se pudo restaurar, el respaldo del Demo A es la única
    vuelta atrás exacta: se conserva hasta restaurar, y se borra apenas el Demo A vuelve. Retirar las filas de

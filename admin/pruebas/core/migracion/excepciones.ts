@@ -32,11 +32,11 @@ export interface Excepcion { dueno: string; vence: string; motivo: string; desde
 /** Fecha de alta del mapa: ninguna excepción vence más de 90 días después (2026-11-12 + 90 = 2027-02-10). */
 export const ALTA = '2026-11-12';
 /** Cuántas excepciones hay hoy, medidas con las pruebas el 12/11/2026 (70 tras declarar las dos variantes de venta digital el 13/11/2026 y, antes, 76 tras cerrar la de la redirección, aplicar el contrato sin agente, declarar dos expresiones de NIEGA_IA y llevar «Carga de entrada» y «Puerta del turno» a core, y 74 tras cerrar la de errorWorkflow de Q'Taco, el 13/11/2026). SOLO BAJA. 68 → 45 el 29/11/2026: retiro de los rroca-* y las doctoras (cliente dado de baja; 16 de núcleo común, 3 de errorWorkflow y 4 de capacidades). */
-export const TOPE = 47; // 45 (main, tras el retiro de los rroca-* y las doctoras, 29/11/2026) + las dos de CEAMI emparejadas con el Demo B (B3a, 29/11/2026)
+export const TOPE = 21; // 08/12/2026 (B4): 37 - 16 (las 16 de `nucleo-comun`: agenda mínima 5, venta mínima 4 + 4, chat 3; ahora variantes declaradas de esqueleto). Antes: 07/12/2026 (B5): 42 - 5 (errorWorkflow del Demo A, Demo B, CEAMI, agenda mínima y el chat de NovuChat, desde el manifiesto y construir.mjs). Antes: 07/12/2026: 47 - 5 (M4 de las dos redirecciones de Q'Taco, un Set de datos; M5 de agenda mínima y de las dos venta mínima). Antes: 45 (main, tras el retiro de los rroca-* y las doctoras, 29/11/2026) + las dos de CEAMI emparejadas con el Demo B (B3a, 29/11/2026)
 /** El mismo tope desglosado por regla (la suma es `TOPE`). Cada cuenta es la medida el 12/11/2026. SOLO BAJA. */
 export const TOPE_POR_REGLA: Record<Regla, number> = {
   // B3a (29/11/2026, decisión de la dueña del core): +1 en error-workflow-por-nombre (9 → 10) y +1 en ux-derivacion (4 → 5) por CEAMI, EMPAREJADA con el Demo B.
-  'nucleo-comun': 22, 'niega-ia': 4, 'error-workflow-por-nombre': 10, 'ux-derivacion': 5, 'capacidades-comunes': 6, 'flujos-origen': 0, entregas: 0, 'expresiones-n8n': 0,
+  'nucleo-comun': 4, 'niega-ia': 1, 'error-workflow-por-nombre': 5, 'ux-derivacion': 5, 'capacidades-comunes': 6, 'flujos-origen': 0, entregas: 0, 'expresiones-n8n': 0,
 };
 
 const DUENO = 'por asignar (Principal)';
@@ -73,47 +73,24 @@ const RAIZ_QUE_ATIENDEN = ['bellido-agendamiento.json', 'demo-a-agendamiento.jso
 const unNodo = (lista: string[], nodo: string): Tabla => Object.fromEntries(lista.map((j) => [j, [nodo]]));
 
 export const EXCEPCIONES: Record<string, Excepcion> = {
-  // M4 (`core/nucleo-comun.test.ts`): nodos comunes que no incluyen una variante declarada de core. 32 + 10.
-  ...porRegla('nucleo-comun', 'El flujo lleva una versión propia del nodo, distinta de las variantes declaradas de core (VARIANTES.md); se unifica con core en la etapa 1, no en la 0', {
-    'clientes/qtaco-redireccion/qtaco-redireccion.qtaco-ruta-nueva.json': ['Config del negocio'],
-    'clientes/qtaco-redireccion/qtaco-redireccion.qtaco.json': ['Config del negocio'],
-    'experimental/agenda-minima/agenda-minima.v0.json': ['Normalizar entrada', 'Config del negocio', 'Uso extendido', 'Comercio no operativo'],
-    'experimental/captacion-minima/captacion-minima.novuchat.json': ['Config del negocio', 'Uso extendido', 'Comercio no operativo'],
-    'experimental/chat-novuchat/chat-novuchat.novuchat.json': ['Config del negocio'],
-    'experimental/venta-minima/venta-minima.qtaco-3727.json': ['Config del negocio', 'Uso extendido', 'Comercio no operativo'],
-    'experimental/venta-minima/venta-minima.qtaco.json': ['Config del negocio', 'Uso extendido', 'Comercio no operativo'],
-  }),
-  // «Carga de entrada» y «Puerta del turno» ya viven en core (`sin-agente/turno/`, una variante cada una); quedan los flujos con otra versión propia.
-  ...porRegla('nucleo-comun', 'Lleva una versión propia de «Carga de entrada» (no es idéntica a la variante de core `sin-agente/turno/`); se unifica con otra rebanada de la etapa 1', {
-    'experimental/agenda-minima/agenda-minima.v0.json': ['Carga de entrada'],
-    'experimental/chat-novuchat/chat-novuchat.novuchat.json': ['Carga de entrada'],
-    'experimental/venta-minima/venta-minima.qtaco-3727.json': ['Carga de entrada'],
-    'experimental/venta-minima/venta-minima.qtaco.json': ['Carga de entrada'],
-  }),
-  ...porRegla('nucleo-comun', 'Captación mínima queda CONGELADA (decisión de Andres, 13/11/2026: «congelar y retirar al final»): conserva su «Carga de entrada» propia hasta su retiro, no se unifica', {
-    'experimental/captacion-minima/captacion-minima.novuchat.json': ['Carga de entrada'],
-  }),
-  ...porRegla('nucleo-comun', 'Lleva una versión propia de «Puerta del turno» (no es idéntica a la variante de core `sin-agente/turno/`: se comporta distinto); se unifica con otra rebanada de la etapa 1', {
-    'experimental/chat-novuchat/chat-novuchat.novuchat.json': ['Puerta del turno'],
+  // M4 (`core/nucleo-comun.test.ts`): nodos comunes que no incluyen una variante declarada de core. B4 (08/12/2026) cerró 16: agenda mínima (5), venta mínima Q'Taco y qtaco-3727 (4 y 4) y el chat (3) pasaron a
+  // VARIANTES DECLARADAS de esqueleto (`Flujos/src/core/sin-agente/<esqueleto>/`, `VARIANTES_DE_ESQUELETO`) o, la «Carga de entrada» del chat, a la pieza de core. Quedan 4, todas de captación mínima (congelada, 13/11/2026).
+  ...porRegla('nucleo-comun', 'Captación mínima queda CONGELADA (decisión de Andres, 13/11/2026: «congelar y retirar al final»): conserva sus nodos propios (Config del negocio, Uso extendido, Comercio no operativo y Carga de entrada) hasta su retiro, no se unifican', {
+    'experimental/captacion-minima/captacion-minima.novuchat.json': ['Config del negocio', 'Uso extendido', 'Comercio no operativo', 'Carga de entrada'],
   }),
   // M5 (`core/niega-ia.test.ts`): la red NIEGA_IA no sale de core. 4. Las 9 copias renombradas de la expresión sobre texto normalizado ya cumplen: core declara DOS expresiones (13/11/2026).
+  // 07/12/2026: cerradas las de agenda mínima (3.ª fuente: la lista del filtro común, `core/texto/filtro-redaccion.js`) y las dos de venta mínima (el modelo no tiene salida al cliente: regla `modeloSinSalidaAlCliente`). Queda captación mínima (congelada).
   ...porRegla('niega-ia', 'No declara ninguna expresión NIEGA_IA en su código (búsqueda por la constante; no se descartó otro mecanismo); se avisa a la sesión dueña, y no se arregla en la etapa 0', unNodo([
-    'experimental/agenda-minima/agenda-minima.v0.json', 'experimental/captacion-minima/captacion-minima.novuchat.json',
-  ], 'NIEGA_IA')),
-  // Q'Taco (venta mínima), JUSTIFICADA el 23/11/2026 (no es una deuda): el modelo no redacta prosa: solo CLASIFICA y extrae datos que dictó el cliente (acotados y filtrados, que se repiten como datos); toda FRASE del asistente la escribe el código, y la identidad es el texto fijo `aIdentidad`
-  // («asistente virtual con inteligencia artificial»). Una red NIEGA_IA sobre texto que el modelo no escribe sería código muerto; la garantía es estructural y la prueba la fija con la MISMA expresión de core
-  // (`core/niega-ia.test.ts`, «NIEGA_IA en venta-minima: el texto fijo de identidad», que detecta la mutación). Si algún día el modelo de venta mínima redacta texto, esta excepción deja de valer y hay que declarar la red. Al renovar el vencimiento (hoy 2027-01-31, dueño «por asignar») NO es deuda: se revisa solo esa condición.
-  ...porRegla('niega-ia', 'El modelo no redacta prosa (clasifica y extrae datos del cliente): toda frase del asistente la escribe el código (identidad fija `aIdentidad`, probada con la expresión de core en `core/niega-ia.test.ts`); una red NIEGA_IA sería código muerto. Excepción JUSTIFICADA, no deuda', unNodo([
-    'experimental/venta-minima/venta-minima.qtaco-3727.json', 'experimental/venta-minima/venta-minima.qtaco.json',
+    'experimental/captacion-minima/captacion-minima.novuchat.json',
   ], 'NIEGA_IA')),
   // errorWorkflow por nombre (`core/error-workflow-por-nombre.test.ts`): Emma, Rubén, Antonio (23/11/2026) y las dos salidas de producción de Q'Taco llevan el marcador. Quedan las demás.
   ...porRegla('error-workflow-por-nombre', 'Sin settings.errorWorkflow con el marcador de la alerta de envío incierto; se asigna al adoptar la alerta, no en la etapa 0', unNodo([
-    ...RAIZ_QUE_ATIENDEN, ...SIN_AGENTE_QUE_ATIENDEN.filter((j) => !j.includes('venta-minima.qtaco')),
+    ...RAIZ_QUE_ATIENDEN.filter((j) => !j.startsWith('demo-')), ...SIN_AGENTE_QUE_ATIENDEN.filter((j) => !j.includes('venta-minima.qtaco') && !j.includes('agenda-minima.v0') && !j.includes('chat-novuchat.novuchat')),
   ], 'settings.errorWorkflow')),
+  // 07/12/2026 (M6, B5): cerradas Demo A, Demo B (y CEAMI, que hereda su lienzo), agenda mínima y el chat de NovuChat: `errorWorkflow` desde el manifiesto / `construir.mjs`. Quedan Bellido (raíz), el onboarding, captación, Casa Bermejo y Walisuma.
   // Derivación (`core/ux-derivacion.test.ts`): flujos fuera del registro por carpeta, sin tabla de derivación. 4.
   ...porRegla('ux-derivacion', 'Flujo de la raíz de Flujos/ sin tabla de derivación propia (el registro es por carpeta de experimental/); no se arregla en la etapa 0', unNodo(RAIZ_QUE_ATIENDEN, 'tabla de derivación')),
   // CEAMI (B3a, 29/11/2026): EMPAREJADAS con las del Demo B en las dos reglas de arriba; mismo vencimiento (VENCE). `excepciones-emparejadas.test.ts`.
-  ...porRegla('error-workflow-por-nombre', MOTIVO_LIENZO_DEMO_B, unNodo([CEAMI_DEMO], 'settings.errorWorkflow')),
   ...porRegla('ux-derivacion', MOTIVO_LIENZO_DEMO_B, unNodo([CEAMI_DEMO], 'tabla de derivación')),
   // Capacidades comunes (D2; etapa 1): el contrato para flujos sin agente (`faltantesDeMediosSinAgente`) lo cumple agenda mínima (las dos doctoras, que también lo cumplían, se retiraron el 29/11/2026); el resto conserva su excepción, con lo que le falta. 6.
   ...porRegla('capacidades-comunes', 'Flujo sin agente: «¿Es audio?» bifurca además a «Guardar comprobante» (POST con el binario, sin pasar por un «Preparar …») y «Interpretar lectura» vuelve a otro destino que los terminales de la rama; el contrato sin agente no admite esa extensión de Cobros (hace falta decidir si se admite como declarada)', unNodo([

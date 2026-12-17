@@ -315,9 +315,12 @@ export const REGISTRO = [
       },
     ],
     camposEnNegocio: [],
-    colecciones: ['pedidos'],
+    // `cuposDeComparacion`: contador diario de `compararFotoDeReferencia` (solo el servidor). Las fotos de referencia
+    // viven en Storage (`fotosDeReferencia/`, cerrado a todo cliente) y su mapa en `config/fotosDeReferencia`, que
+    // solo escribe el servidor (script de plataforma): por eso no figura entre los documentos de `configuracion`.
+    colecciones: ['pedidos', 'cuposDeComparacion'],
     coleccionesRaiz: [],
-    almacenamiento: [],
+    almacenamiento: ['fotosDeReferencia'],
     limites: [],
     pestanas: [{ ruta: 'pedidos', titulo: 'Pedidos', roles: ['admin', 'oper'], orden: 20 }],
     tablero: [],
@@ -328,7 +331,7 @@ export const REGISTRO = [
     // `confirmarPedidoExterno`: «Confirmar» de un pedido de catálogo externo (llamada firmada a NovuTienda, B5b).
     // `anularPedidoExterno`: «Anular pedido» de un pedido externo confirmado (llamada firmada a NovuTienda; solo el administrador).
     // `avisarAgotadoAlCliente` / `avisarAnulacionAlCliente`: botón del operador que encola un texto del autor `sistema` (Core); el +1 por aviso es condicional y se declara en el PR (D8), por eso `mensajes` sigue en 0.
-    functions: ['checkoutCatalogo', 'reclamarRescates', 'confirmarPedidoExterno', 'anularPedidoExterno', 'avisarAgotadoAlCliente', 'avisarAnulacionAlCliente'],
+    functions: ['checkoutCatalogo', 'reclamarRescates', 'confirmarPedidoExterno', 'anularPedidoExterno', 'avisarAgotadoAlCliente', 'avisarAnulacionAlCliente', 'compararFotoDeReferencia'],
     flujosProgramados: [],
     ganchos: ['despuesDelTurno', 'alCierre'],
     mensajes: 0,

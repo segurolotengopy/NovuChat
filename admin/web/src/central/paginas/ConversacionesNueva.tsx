@@ -21,6 +21,7 @@ import {
   type Consulta, type ConsultaPlana, type Contadores, type Ficha, type Filtro, type Paginacion,
 } from '../lib/conversaciones';
 import { capaTurnoReal } from '../lib/turno';
+import { useNombresDeMiembros } from '../lib/nombresDeMiembros';
 import { useEjesDeCuenta } from '../lib/lecturas';
 import { capaAdjuntoReal } from '../lib/adjuntos';
 import { capaBloqueoReal } from '../lib/bloqueo';
@@ -345,6 +346,7 @@ function ConversacionesDe({ tenantId }: { tenantId: string }) {
   const { permisos, usuario } = useSesion();
   const rol = rolEn(permisos, tenantId);
   const miUid = usuario?.uid ?? null;
+  const nombres = useNombresDeMiembros(tenantId);
   // Las tres callables de H2 (tomar, devolver, enviar): una sola capa, que las pruebas pueden reemplazar.
   const capa = useMemo(() => capaTurnoReal(funciones), []);
   const capaAdjunto = useMemo(() => capaAdjuntoReal(funciones), []);
@@ -688,7 +690,7 @@ function ConversacionesDe({ tenantId }: { tenantId: string }) {
             onSiguiente={vecina(claves, claveActiva, 1) ? () => irA(1) : null}
             posicion={posicion} puedeGestionar={puedeGestionar} esPropietario={permisos.propietario} comercioActivo={estadoComercio === 'activo'} puedeIntervenir={puedeIntervenir}
             puedeRetomar={puedeRetomar} ejes={lecturaEjes.ejes ?? undefined}
-            miUid={miUid} esAdmin={rol === 'admin' && !permisos.propietario} capa={capa} capaBloqueo={capaBloqueo}
+            miUid={miUid} nombres={nombres} esAdmin={rol === 'admin' && !permisos.propietario} capa={capa} capaBloqueo={capaBloqueo}
             puedeEnviarMedios={puedeEnviarMedios} capaAdjunto={capaAdjunto}
           />
         ) : (

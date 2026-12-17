@@ -22,6 +22,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { crearMundo, type LlamadaDoble, type Doble } from './lib/n8n-de-mentira';
+import { conEntradaDelReceptor, doblesDelReceptor } from './lib/demo-b-mundo';
 import { ejecutar, type Flujo, type J } from './lib/flujo';
 import { hallazgosDeLaRafaga } from '../../Flujos/src/core/rafaga/rafaga.mjs';
 
@@ -95,13 +96,15 @@ function crear(o: Opciones) {
     },
     'Avisar a recepción': (ll) => { avisos.push(String(ll.parametros['textBody'] ?? '')); return { messages: [{ id: 'wamid.AVISO' }] }; },
     'Verificar en el calendario': () => [{ json: {} }].map((x) => x.json),
+    ...doblesDelReceptor(FLUJO),
     ...(o.extras ?? {}),
   };
-  const mundo = crearMundo({
-    flujo: flujoDePrueba(), dobles, ahoraMs: T0,
+  const flujoMundo = flujoDePrueba();
+  const mundo = conEntradaDelReceptor(flujoMundo, crearMundo({
+    flujo: flujoMundo, dobles, ahoraMs: T0,
     roles: { ingesta: ['Reportar mensaje (entrante)', 'Reportar mensaje (saliente)'] },
     configBase: { phoneNumberIdEsperado: PHONE_ID, phoneNumberId: PHONE_ID, numeroRecepcion: '59170000009', calendarioId: 'calendario-demo-a-prueba', ...(o.configBase ?? {}) },
-  });
+  }));
   return { mundo, envios, avisos, textosAlAgente, consultas, dobles };
 }
 
@@ -117,8 +120,8 @@ const frag = (id: string, cuerpo: string, ms: number, tipo = 'text'): Fragmento 
 const turno = (m: ReturnType<typeof crear>, entrada: J) => m.mundo.turno(entrada, { avanzarMin: 0 });
 
 describe('Demo A + ráfaga: la pieza en el flujo versionado', () => {
-  it('el flujo tiene 86 nodos: los 82 de antes y los 4 de la pieza, y ningún nodo propio más', () => {
-    expect(FLUJO.nodes).toHaveLength(86);
+  it('el flujo tiene 92 nodos: los 82 de antes, los 4 de la pieza y los 6 de la entrada del receptor (−1 Trigger +7; 03/12/2026), y ningún nodo propio más', () => {
+    expect(FLUJO.nodes).toHaveLength(92);
     const nuevos = ['¿Esperar ráfaga?', 'Esperar ráfaga', 'Consultar ráfaga', 'Agrupar ráfaga'];
     for (const n of nuevos) expect(FLUJO.nodes.filter((x) => x.name === n), n).toHaveLength(1);
   });

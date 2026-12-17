@@ -33,6 +33,7 @@ const TEXTO_NO_ANALIZABLE = TEXTOS_GUARDA.noAnalizable;
 import { armarVariante, leerProyecto } from '../../src/core/sin-agente/construir.mjs';
 import { hallazgosDelGuardado, injertarGuardado, URL_DESCARGA_GUARDADO } from '../../src/core/sin-agente/guardado.mjs';
 import { hallazgosDelIndicador, injertarIndicador } from '../../src/core/indicador/indicador-escritura.mjs';
+import { ANFITRION_ANTHROPIC, esModeloClaude, hallazgosDelModelo, ID_DE_MODELO, injertarModeloClaude } from '../../src/core/modelo/modelo.mjs';
 import { textosDeHallazgos as hallazgosDeExpresionesN8n } from '../../src/core/sin-agente/expresiones.mjs';
 // LA CADENA DE ENVÍO ES COMÚN (no se copia): se injerta desde `Flujos/src/core/sin-agente/envio.mjs` (enviar, respaldo en texto, reporte saliente).
 import { injertar } from '../../src/core/sin-agente/envio.mjs';
@@ -59,8 +60,16 @@ export const CONFIG_BASE = {
     identidad: ['../../src/core/texto/identidad.js'],
     // Los PÁRRAFOS (Estándar 3.1, pieza común `parrafos.js`: `ctParrafos`, una idea por párrafo, máximo 2 oraciones, separados por línea en blanco): se INCLUYE byte a byte; la aplica «Armar mensajes» al texto de todo mensaje al cliente.
     parrafos: ['../../src/core/texto/parrafos.js'],
+    // La NEGATIVA SIN RESPALDO (pieza común `negativa-sin-respaldo.js`, 10/12/2026): se INCLUYE byte a byte; la aplica «Armar mensajes» a la respuesta libre del modelo, con el dato opcional `datos.negativaSinRespaldo`.
+    negativa: ['../../src/core/texto/negativa-sin-respaldo.js'],
     // El estado de la conversación en el servidor es un MÓDULO COMÚN (PR-4a0): se INCLUYE, no se copia. Sus parámetros (`SS_CONFIG`) los declara `src/nodos/_registro.js`.
     sesion: ['../../src/core/sin-agente/sesion.js'],
+    // B4 (08/12/2026): tres nodos son VARIANTES DECLARADAS o piezas de core, INCLUIDAS tal cual con `@@<modo><+paquetes>><paquete>` (el nodo armado TERMINA en el archivo de core; lo reconoce M4):
+    // «Carga de entrada» es la de core (`sin-agente/turno/`), «Config del negocio» y «Puerta del turno» las del chat (`sin-agente/chat/`). `chat-datos` es la línea del dato que se inyecta (`MARCA_DATOS`), delante de la variante.
+    'turno-carga': ['../../src/core/sin-agente/turno/carga-de-entrada.js'],
+    'chat-datos': ['src/nodos/_datos.js'],
+    'chat-config': ['../../src/core/sin-agente/chat/config-del-negocio.js'],
+    'chat-puerta': ['../../src/core/sin-agente/chat/puerta-del-turno.js'],
     // Reclamo 62: la relectura antes de agregar una fila (crm.js + su nodo). Solo el chat la usa por ahora; el resto de los flujos no cambia.
     'crm-releer': ['../../src/modulos/crm/crm.js', relative(AQUI, RUTA_ADAPTADOR_CRM), '../../src/modulos/crm/nodo-releer-antes-de-agregar.js'], // (el MISMO adaptador que «Decidir fila»)
     ...Object.fromEntries(Object.entries(rutasPaquetesCrm(RUTA_ADAPTADOR_CRM)).map(([k, rutas]) => [k, rutas.map((r) => relative(AQUI, r))])),
@@ -98,6 +107,10 @@ function escribirSinSeguirEnlaces(ruta, texto, nombre) {
 // ----------------------------------------------------------------- los datos
 const esEnsayo = (archivo) => /^ensayo[\w-]*\.json$/.test(archivo);
 /** `novuchat.json` → `chat-novuchat.novuchat.json`; `ensayo.json` → `chat-novuchat.prueba.json`; `ensayo-demo-a.json` → `chat-novuchat.ensayo-demo-a.json`. */
+// ALERTA DE «ENVÍO INCIERTO» (M6, `settings.errorWorkflow`): SOLO la salida de producción lleva el marcador EXACTO, que `publicar-flujo.sh` y `preparar-import.sh` resuelven por el nombre
+// «NovuChat — Error de envío incierto» y FALLAN si no existe. Es un ajuste: 0 nodos y 0 mensajes por conversación (corre solo cuando una ejecución falla). La prueba y el ensayo no lo llevan.
+const MARCADOR_ERROR_WORKFLOW = 'REEMPLAZAR_ID_ERROR_WORKFLOW';
+const llevaErrorWorkflow = (destino) => destino === 'chat-novuchat.novuchat.json';
 export const salidaDe = (archivo) => (archivo === 'ensayo.json' ? 'chat-novuchat.prueba.json' : `chat-novuchat.${archivo.replace(/\.json$/, '')}.json`);
 export const archivosDeDatos = (dir = DATOS) => readdirSync(dir).filter((f) => f.endsWith('.json')).sort();
 
@@ -290,7 +303,7 @@ export function validarDatos(datos, archivo) {
   // --- los datos propios del chat
   const k = d.datos && typeof d.datos === 'object' && !Array.isArray(d.datos) ? d.datos : null;
   if (!k) { e('datos', 'falta'); if (errores.length) throw new Error(`${archivo}: datos no válidos: ${errores.join('; ')}`); return; }
-  if (typeof k.modelo !== 'string' || !/^gemini-[a-z0-9][a-z0-9.-]{1,38}$/.test(k.modelo)) e('datos.modelo', 'tiene que ser un id de modelo de Gemini (gemini-…), solo minúsculas, números, puntos y guiones');
+  if (typeof k.modelo !== 'string' || !ID_DE_MODELO.test(k.modelo)) e('datos.modelo', 'tiene que ser un id de modelo de Gemini (gemini-…) o de Claude (claude-…), solo minúsculas, números, puntos y guiones');
   if (typeof k.asistente !== 'string' || !/^\p{L}{2,30}$/u.test(k.asistente)) e('datos.asistente', 'tiene que ser un nombre de 2 a 30 letras');
 
   const ins = k.instrucciones && typeof k.instrucciones === 'object' ? k.instrucciones : null;
@@ -449,6 +462,16 @@ export function validarDatos(datos, archivo) {
     }
   }
 
+  // --- la negativa sin respaldo (opcional): `{ temas, respaldos }`, listas de expresiones no vacías y compilables
+  if (k.negativaSinRespaldo !== undefined) {
+    const ns = k.negativaSinRespaldo;
+    if (ns === null || typeof ns !== 'object' || Array.isArray(ns)) e('datos.negativaSinRespaldo', 'tiene que ser { temas, respaldos }');
+    else for (const c of ['temas', 'respaldos']) {
+      if (!Array.isArray(ns[c]) || ns[c].length < 1) { e(`datos.negativaSinRespaldo.${c}`, 'tiene que ser una lista de expresiones'); continue; }
+      ns[c].forEach((x, i) => { try { if (typeof x !== 'string' || x.trim() === '') throw new Error('vacía'); new RegExp(x); } catch { e(`datos.negativaSinRespaldo.${c}[${i}]`, 'tiene que ser una expresión regular válida y no vacía'); } });
+    }
+  }
+
   // --- R4: pedir el nombre y el negocio, cordialmente y una sola vez
   const pd = k.pedirDatos && typeof k.pedirDatos === 'object' && !Array.isArray(k.pedirDatos) ? k.pedirDatos : null;
   if (!pd) e('datos.pedirDatos', 'falta');
@@ -563,7 +586,7 @@ export function inyectar(flujo, marca, nombre, valor) {
 
 // ----------------------------------------------------------------- las guardias de lo armado
 const ANFITRION_CONSOLA = 'us-east1-novuchat-demo.cloudfunctions.net';
-const ANFITRIONES = ['graph.facebook.com', 'generativelanguage.googleapis.com', ANFITRION_CONSOLA];
+const ANFITRIONES = ['graph.facebook.com', 'generativelanguage.googleapis.com', ANFITRION_ANTHROPIC, ANFITRION_CONSOLA];
 // Una URL por expresión (`={{ … }}`) solo vale para la descarga del medio (la URL que devuelve Meta): las del modelo llevan el host fijo y solo el id del modelo por expresión.
 const URL_POR_EXPRESION = { 'Descargar medio': '={{ $json.url }}', 'Descargar medio (guardado)': URL_DESCARGA_GUARDADO };
 export function anfitrionPermitido(nombreDelNodo, url) {
@@ -654,6 +677,8 @@ export function guardias(entrada, flujo, datos = {}, destino = '') {
   // El GUARDADO de medios (obligatorio en todo flujo con medios): la rama común completa, en su lugar y con las credenciales correctas.
   if (nodos.length) h.push(...hallazgosDelGuardado(flujo));
   if (nodos.length) h.push(...hallazgosDelIndicador(flujo, { exigir: true }));
+  // El PROVEEDOR del modelo: la clave de uno nunca va al anfitrión del otro, y la cadena de Claude (si la hay) es la común.
+  if (nodos.length) h.push(...hallazgosDelModelo(flujo));
   // El sandbox de EXPRESIONES de n8n (07/11/2026): ninguna expresión lee prototype/__proto__/constructor ni usa Function, eval, process, require, globalThis o this.
   h.push(...hallazgosDeExpresionesN8n(flujo || {}));
   // «Entrada de prueba» nunca en producción: es el único nodo que activa el modo prueba. «WhatsApp Trigger» nunca en la prueba.
@@ -677,7 +702,7 @@ export function guardias(entrada, flujo, datos = {}, destino = '') {
   if (/subscriptions|subscribed_apps/i.test(JSON.stringify(flujo))) h.push('menciona «subscriptions» o «subscribed_apps»: ningún flujo toca las suscripciones de la app de Meta (prohibición 7)');
   // Un nodo HTTP solo habla con Meta, con Gemini y con las Functions de la consola (o con un marcador por reemplazar).
   for (const n of nodos.filter((x) => x.type === 'n8n-nodes-base.httpRequest')) {
-    if (!anfitrionPermitido(n.name, String(parametros(n).url || ''))) h.push(`el nodo «${n.name}» llama a un anfitrión fuera de la lista (graph.facebook.com, generativelanguage.googleapis.com, las Functions de la consola)`);
+    if (!anfitrionPermitido(n.name, String(parametros(n).url || ''))) h.push(`el nodo «${n.name}» llama a un anfitrión fuera de la lista (graph.facebook.com, generativelanguage.googleapis.com, api.anthropic.com, las Functions de la consola)`);
   }
   // Sin agente y sin memoria de n8n: ocultan los errores de las herramientas y pierden el contexto. El historial lo guarda y lo pasa este flujo, explícito, en cada llamada.
   for (const n of nodos) {
@@ -788,7 +813,8 @@ export function guardias(entrada, flujo, datos = {}, destino = '') {
     }
     // En la variante de PRUEBA, «Carga de entrada» DESCARTA lo que llegue a «Entrada de prueba» sin `modoPrueba: true` (si no, se comportaría como producción); producción no tiene «Entrada de prueba».
     const carga = nodos.find((x) => x.name === 'Carga de entrada');
-    if (entrada === 'prueba' && carga && !/if \(corrioPrueba && !prueba\) return \[\];/.test(String(parametros(carga).jsCode || ''))) h.push('«Carga de entrada» tiene que descartar lo que llegue a «Entrada de prueba» sin modoPrueba: true');
+    // B4: la «Carga de entrada» es la de core: solo lee el `body` de «Entrada de prueba» si su cuerpo trae `modoPrueba: true` (`cnPrueba`); sin esa marca no hay evento y el ítem se descarta en el filtro.
+    if (entrada === 'prueba' && carga && !/const b = prueba && j\.body && typeof j\.body === 'object' \? j\.body : null;/.test(String(parametros(carga).jsCode || ''))) h.push('«Carga de entrada» tiene que descartar lo que llegue a «Entrada de prueba» sin modoPrueba: true');
     // El estado va en OTRO espacio en la variante de PRUEBA, y los espacios de «Traer configuración» (que lleva el `leer` fijo en su cuerpo) tienen que ser LOS MISMOS que declara SS_CONFIG (los de `comprometer`): si divergen, se lee un documento y se compromete otro.
     const traer = nodos.find((x) => x.name === 'Traer configuración');
     // (lo que declara el código ARMADO de «Soltar mensajes», que es el que corre; si no está, la fuente)
@@ -803,7 +829,8 @@ export function guardias(entrada, flujo, datos = {}, destino = '') {
   // Retención de ejecuciones, orden y zona horaria (decisión de Andres, 03/10/2026: se guardan solo las ejecuciones que fallan).
   const st = (flujo && flujo.settings) || {};
   if (st.saveDataSuccessExecution !== 'none' || st.saveDataErrorExecution !== 'none' || st.saveExecutionProgress !== false) h.push('los ajustes de retención deben ser saveDataSuccessExecution «none», saveDataErrorExecution «none» y saveExecutionProgress false (con la rama del guardado de medios el binario quedaría en la ejecución: decisión de Andres del 30/10, contrato v2 §8.1)');
-  if (st.errorWorkflow !== undefined) h.push('no lleva `errorWorkflow` (D13)');
+  // Con el destino conocido: solo la salida de producción lleva el marcador (y lo lleva). Sin destino (llamadas sueltas) se admite ausente o el marcador, nunca otro valor.
+  if (destino === '' ? (st.errorWorkflow !== undefined && st.errorWorkflow !== MARCADOR_ERROR_WORKFLOW) : (llevaErrorWorkflow(destino) ? st.errorWorkflow !== MARCADOR_ERROR_WORKFLOW : st.errorWorkflow !== undefined)) h.push(`settings.errorWorkflow ${llevaErrorWorkflow(destino) ? 'tiene que ser' : 'solo puede ser'} exactamente ${MARCADOR_ERROR_WORKFLOW} y solo en la salida de producción (se resuelve por nombre al publicar)`);
   if (st.executionOrder !== 'v1') h.push('executionOrder tiene que ser «v1» (el orden de las ramas es el del lienzo)');
   if (st.timezone !== 'America/La_Paz') h.push('timezone tiene que ser «America/La_Paz»');
   // La planilla: lecturas mínimas, y la forma de escribir de cada nodo.
@@ -885,10 +912,13 @@ export function armarTenant(proyecto, datos, archivo) {
   reporta.main[0] = [{ node: '¿Meta aceptó?', type: 'main', index: 0 }];
   // El GUARDADO de medios (módulo común, nunca copiado): cuelga de «Reportar mensaje (entrante)», debajo de todo; credenciales tomadas por nombre del flujo ya armado.
   injertarGuardado(plantilla, { guardarUrl: `https://${ANFITRION_CONSOLA}/guardarMedio` });
+  // El PROVEEDOR del modelo (módulo común, nunca copiado): con un modelo `claude-*` en los datos, cada llamada a Gemini se cambia por la cadena de Anthropic (+2 nodos por llamada); con `gemini-*`, el flujo no cambia ni un byte.
+  if (esModeloClaude(datos.datos && datos.datos.modelo)) injertarModeloClaude(plantilla);
   // El INDICADOR de escritura (los tres puntos; módulo común, nunca copiado): rama lateral ANTES del modelo, con la credencial del envío por Graph, sin Continue on Fail fuera de ese nodo. Excepción a la prohibición 5 autorizada por Andres el 21/11/2026.
   injertarIndicador(plantilla, { ancla: { nodo: '¿Llamar al modelo?' } });
   const texto = armarVariante({ ...proyecto, plantilla }, { archivo: salidaDe(archivo), nombre: dato(datos, 'nombreFlujo', archivo), quitar: [] });
   const flujo = JSON.parse(texto);
+  if (llevaErrorWorkflow(salidaDe(archivo))) flujo.settings = { ...flujo.settings, errorWorkflow: MARCADOR_ERROR_WORKFLOW };
   inyectar(flujo, MARCA_DATOS, 'CH_DATOS', datos.datos);
   // El miniCRM: el mapa del tenant dentro del código de los nodos y el rango/encabezados de los 4 nodos de Google.
   injertarCrm(flujo, datos.crm);

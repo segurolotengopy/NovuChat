@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import vm from 'node:vm';
 import { join } from 'node:path';
 import { cargarFuente, RAIZ_REPO } from '../../core/fuente-vm';
+import { RUTAS_COMUNES_E3 } from './librerias-comunes-e3';
 import type { LlamadaDoble } from '../../lib/n8n-de-mentira';
 import { ANA, CATALOGO, COMPROBANTE, ENTREGA, PRODUCCION, completarEnvio, PRUEBA, catalogoOk, crear, hablar, mImagen, mTexto, mToque, modelo, textoAlModelo, textos, type Opciones } from './mundo';
 
@@ -325,6 +326,8 @@ describe('piezas puras y guardias', () => {
   const F = cargarFuente<{ bmAliasPedirResultado: (r: unknown) => { tipo: string }; bmCuerpoPedirAlias: (p: string, f: string) => unknown; bmCuerpoCotejarAlias: (...a: unknown[]) => unknown }>([
     join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital/cobro.js'),
     join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital/catalogo-externo.js'),
+    join(RAIZ_REPO, 'Flujos/src/modulos/catalogo-web/boton-del-catalogo.js'),
+    ...RUTAS_COMUNES_E3,
     join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/src/lib/bm-venta.js'),
   ], ['bmAliasPedirResultado', 'bmCuerpoPedirAlias', 'bmCuerpoCotejarAlias']);
   it('los cuerpos rechazan teléfonos, pedidos e idMeta mal formados (null: no se llama)', () => {
@@ -378,8 +381,8 @@ describe('piezas puras y guardias', () => {
       expect(t).toMatch(/alias\s+el ALIAS/);
     }
   });
-  it('el flujo sigue en 64 nodos (producción, con el webhook del carrito) y 58 (prueba): 57 y 52 más los 2 del indicador de escritura (21/11/2026) y los 4 de la rama del guardado de la imagen saliente', () => {
-    expect((PRODUCCION.nodes as unknown[]).length).toBe(64);
-    expect((PRUEBA.nodes as unknown[]).length).toBe(58);
+  it('el flujo sigue en 72 nodos (producción, con el webhook del carrito) y 66 (prueba): 57 y 52 más los 2 del indicador de escritura (21/11/2026), los 4 de la rama del guardado de la imagen saliente y los 8 de la rama del miniCRM (14/12/2026)', () => {
+    expect((PRODUCCION.nodes as unknown[]).length).toBe(72);
+    expect((PRUEBA.nodes as unknown[]).length).toBe(66);
   });
 });

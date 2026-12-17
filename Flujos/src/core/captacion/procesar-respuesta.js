@@ -617,8 +617,8 @@ for (let i = 0; i < items.length; i++) {
   const esAMedida = (r) => /medida|^otro/i.test(String(r.id) + ' ' + String(r.nombre));
   const areas = rubros.filter((r) => !esAMedida(r)).map((r) => r.nombre);
   const ejemplos = areas.length ? 'Trabajamos con negocios de todo tipo, por ejemplo ' + areas.join(', ').toLowerCase() : '';
-  const listaRubros = ejemplos ? ejemplos + '. Si lo tuyo no está en esa lista, cuéntamelo igual: ¿a qué se dedica tu negocio?' : '';
-  const referencia = ejemplos ? ejemplos + '. Si lo tuyo no está en esa lista, igual te podemos ayudar.' : '';
+  const listaRubros = ejemplos ? ejemplos + '. Y si lo tuyo es otra cosa, cuéntamelo igual: ¿a qué se dedica tu negocio?' : '';
+  const referencia = ejemplos ? ejemplos + '. Y si lo tuyo es otra cosa, también te podemos ayudar.' : '';
 
   // a. La lista que el modelo escribio por su cuenta se trata como la marca.
   const reescrito = sinEnumeracion(texto, rubros);
@@ -847,7 +847,7 @@ for (let i = 0; i < items.length; i++) {
   // texto remite a un asesor o promete que alguien le va a responder, y en este
   // turno no sale el aviso a una persona, el mensaje lleva el boton: es la unica
   // forma de que esa promesa se cumpla. Una pregunta no promete nada.
-  const PROMESA = /(consult|averigu|pregunt|verific|revis|coordin)[a-záéíóúñ]*\s+(lo\s+|eso\s+)?(con|a)\s+(recepci|la\s+cl[ií]nica|el\s+equipo|el\s+personal|(el|la)\s+(doctor|doctora|dr|dra)(?![a-záéíóúñ])|administraci|caja|alguien|una\s+persona|la\s+empresa|el\s+negocio|mis\s+compa)|(te|le)\s+(avis|escrib|llam|contact|confirm|mand|env[ií]|respond)[a-záéíóúñ]*\s+(luego|despu[eé]s|m[aá]s\s+tarde|ma[ñn]ana|en\s+cuanto|apenas|pronto|en\s+un\s+rato|en\s+breve|a\s+la\s+brevedad)|(te|le)\s+(avisar|escribir|llamar|contactar|confirmar|responder)([eé]|[aá]n?)(?![a-záéíóúñ])|voy\s+a\s+(consultar|averiguar|preguntar|avisar|escribir|llamar|contactar|confirmar)/i;
+  const PROMESA = /(consult|averigu|pregunt|verific|revis|coordin)[a-záéíóúñ]*\s+(lo\s+|eso\s+)?(con|a)\s+(recepci|la\s+cl[ií]nica|el\s+equipo|el\s+personal|(el|la)\s+(doctor|doctora|dr|dra)(?![a-záéíóúñ])|administraci|caja|alguien|una\s+persona|la\s+empresa|el\s+negocio|mis\s+compa)|(te|le)\s+(avis|escrib|llam|contact|confirm|mand|env[ií]|respond)[a-záéíóúñ]*\s+(luego|despu[eé]s|m[aá]s\s+tarde|ma[ñn]ana|en\s+cuanto|apenas|pronto|en\s+un\s+rato|en\s+breve|a\s+la\s+brevedad)|(te|le)\s+(avisar|escribir|llamar|contactar|confirmar|responder)([eé]|[aá]n?|emos)(?![a-záéíóúñ])|nos\s+(?:comunicar|contactar)(?:emos|[eé]|[aá]n?)\s+con(?:tigo|\s+usted)(?![a-záéíóúñ])|nos\s+pondremos\s+en\s+contacto(?![a-záéíóúñ])|ya\s+estamos\s+al\s+tanto\s+de\s+(?:tu|su)\s+(?:env[ií]o|pago|comprobante)(?![a-záéíóúñ])|(?:agendamos|reservamos|inscribimos)\s+(?:tu|su)\s+(?:visita|cita|lugar)(?![a-záéíóúñ])|voy\s+a\s+(consultar|averiguar|preguntar|avisar|escribir|llamar|contactar|confirmar)/i;
   const REMITE_ASESOR = /(asesor|especialista|una\s+persona\s+del\s+equipo)[^.!?\n]{0,40}(confirm|respond|escrib|contact|llam|avis|ayud|explic|cotiz)|(te|le)\s+(paso|pongo|comunico)\s+con/i;
   const prometeSinAviso = !avisar && texto.split(/(?<=[.!?…])\s+|\n+/)
     .some((o) => o.trim() && !/\?\s*$/.test(o.trim()) && (PROMESA.test(o) || REMITE_ASESOR.test(o)));

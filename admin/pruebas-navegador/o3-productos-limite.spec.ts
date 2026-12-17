@@ -82,7 +82,7 @@ test.describe('PRO-10 · Límite de productos por plan (pantalla)', () => {
     await abrir(page);
     await expect(cifra(page)).toHaveText('89 de 100 productos (plan Crecimiento)');
     await expect(uso(page)).not.toHaveClass(/uso-plan-cerca|uso-plan-lleno/);
-    await expect(uso(page)).not.toContainText(/Te queda/);
+    await expect(uso(page)).not.toContainText(/Le queda/);
     await expect(agregar(page)).toBeEnabled();
   });
 
@@ -91,22 +91,22 @@ test.describe('PRO-10 · Límite de productos por plan (pantalla)', () => {
     await abrir(page);
     await expect(cifra(page)).toHaveText('90 de 100 productos (plan Crecimiento)');
     await expect(uso(page)).toHaveClass(/uso-plan-cerca/);
-    await expect(uso(page)).toContainText('Te quedan 10 lugares.');
+    await expect(uso(page)).toContainText('Le quedan 10 lugares.');
     await expect(uso(page)).toContainText('el plan Pro admite hasta 500 productos');
     await expect(uso(page).getByRole('link', { name: 'Reclamos' })).toHaveAttribute('href', `/negocio/${FOGON}/reclamos`);
     await expect(agregar(page)).toBeEnabled();
-    await expect(uso(page)).not.toContainText('Llegaste al tope');
+    await expect(uso(page)).not.toContainText('Llegó al tope');
 
     await darDeAlta(page, 'Taco numero noventa y uno');
     await expect(cifra(page)).toHaveText('91 de 100 productos (plan Crecimiento)');
-    await expect(uso(page)).toContainText('Te quedan 9 lugares.');
+    await expect(uso(page)).toContainText('Le quedan 9 lugares.');
     expect(await leerContadorCatalogo(FOGON)).toBe(91);
   });
 
-  test('con 99 de 100 dice «Te queda 1 lugar» (en singular); al agregar el último llega al tope y «Agregar» se deshabilita', async ({ page }) => {
+  test('con 99 de 100 dice «Le queda 1 lugar» (en singular); al agregar el último llega al tope y «Agregar» se deshabilita', async ({ page }) => {
     await sembrarN(99);
     await abrir(page);
-    await expect(uso(page)).toContainText('Te queda 1 lugar.');
+    await expect(uso(page)).toContainText('Le queda 1 lugar.');
     await darDeAlta(page, 'Taco numero cien');
     await expect(cifra(page)).toHaveText('100 de 100 productos (plan Crecimiento)');
     await expect(uso(page)).toHaveClass(/uso-plan-lleno/);
@@ -119,13 +119,13 @@ test.describe('PRO-10 · Límite de productos por plan (pantalla)', () => {
     await abrir(page);
     await expect(cifra(page)).toHaveText('100 de 100 productos (plan Crecimiento)');
     await expect(uso(page)).toHaveClass(/uso-plan-lleno/);
-    await expect(uso(page)).toContainText('Llegaste al tope de tu plan');
+    await expect(uso(page)).toContainText('Llegó al tope de su plan');
     await expect(uso(page)).toContainText('no se pueden agregar productos nuevos');
-    await expect(uso(page)).toContainText('Editar los que ya tienes sigue funcionando');
-    await expect(uso(page)).toContainText('o pasa al plan Pro, que admite hasta 500');
+    await expect(uso(page)).toContainText('Editar los que ya tiene sigue funcionando');
+    await expect(uso(page)).toContainText('o pase al plan Pro, que admite hasta 500');
     await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
     await expect(agregar(page)).toBeDisabled();
-    await expect(page.getByText('No se puede agregar: tu plan admite 100 productos y ya tienes 100.')).toBeVisible();
+    await expect(page.getByText('No se puede agregar: su plan admite 100 productos y ya tiene 100.')).toBeVisible();
 
     // Intentar igual con el teclado: el botón deshabilitado también bloquea el envío con Enter.
     await page.getByLabel('Nombre').last().fill('Taco de contrabando');
@@ -145,17 +145,17 @@ test.describe('PRO-10 · Límite de productos por plan (pantalla)', () => {
     expect(await leerContadorCatalogo(FOGON)).toBe(100);
   });
 
-  test('eliminar un ítem de baja libera un lugar: 100 → 99, el aviso vuelve a «Te queda 1 lugar» y se puede agregar de nuevo', async ({ page }) => {
+  test('eliminar un ítem de baja libera un lugar: 100 → 99, el aviso vuelve a «Le queda 1 lugar» y se puede agregar de nuevo', async ({ page }) => {
     await sembrarN(100);
     await abrir(page, '?estado=inactivo');
     await expect(agregar(page)).toBeDisabled();
     const fila = page.getByRole('row', { name: /Flan 003/ });
     await fila.getByRole('button', { name: 'Eliminar' }).click();
     await page.getByRole('button', { name: 'Sí, eliminar' }).click();
-    await expect(page.getByText('Eliminado. Se liberó un lugar de tu plan.')).toBeVisible();
+    await expect(page.getByText('Eliminado. Se liberó un lugar de su plan.')).toBeVisible();
     await expect(cifra(page)).toHaveText('99 de 100 productos (plan Crecimiento)');
     await expect(uso(page)).toHaveClass(/uso-plan-cerca/);
-    await expect(uso(page)).toContainText('Te queda 1 lugar.');
+    await expect(uso(page)).toContainText('Le queda 1 lugar.');
     await expect(agregar(page)).toBeEnabled();
     await expect(page.getByRole('row', { name: /Flan 003/ })).toHaveCount(0);
     expect(await leerContadorCatalogo(FOGON)).toBe(99);
@@ -178,8 +178,8 @@ test.describe('PRO-10 · Límite de productos por plan (pantalla)', () => {
     await sembrarCatalogo(FOGON, catalogoDeQtaco(20));
     await abrir(page);
     await expect(cifra(page)).toHaveText('20 de 20 productos (plan Impulso)');
-    await expect(uso(page)).toContainText('Llegaste al tope de tu plan');
-    await expect(uso(page)).toContainText('pasa al plan Crecimiento, que admite hasta 100');
+    await expect(uso(page)).toContainText('Llegó al tope de su plan');
+    await expect(uso(page)).toContainText('pase al plan Crecimiento, que admite hasta 100');
     await expect(agregar(page)).toBeDisabled();
   });
 });

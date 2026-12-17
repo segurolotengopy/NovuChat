@@ -6,7 +6,7 @@
  * que existen y un vocabulario cerrado. Un comercio por corrida (evy, emma, ruben o antonio); nada se comparte entre iteraciones.
  *
  *   ENV_FILE=<.env con N8N_BASE_URL y N8N_API_KEY> SHEET_ID=<id de la hoja del comercio> \
- *   node scripts/plataforma/relleno-crm-historico.mjs --proyecto <id> --tenant <rroca-...> \
+ *   node scripts/plataforma/relleno-crm-historico.mjs --proyecto <id> --tenant <comercio> \
  *        [--aplicar --respaldo <ruta> [--confirmo-produccion <tenant>]]
  *   ENV_FILE=… SHEET_ID=… node scripts/plataforma/relleno-crm-historico.mjs --revertir --respaldo <ruta> --tenant <t> --proyecto <id> [--aplicar]
  *
@@ -56,7 +56,8 @@ import { comprobarProyecto, comprobarRespaldo, guardarRespaldo, leerRespaldoGene
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const RAIZ = resolve(AQUI, '..', '..', '..');
 // `TENANTS` (solo los rroca-*) lo importan también `vaciar-hoja-crm` y `vaciar-chats-tenant` como salvaguarda: vaciar la hoja de Q'Taco NO debe aceptarse. Q'Taco entra únicamente al relleno.
-export const TENANTS = Object.freeze(['rroca-evy', 'rroca-emma', 'rroca-ruben', 'rroca-antonio']);
+// Vacía a propósito (29/11/2026): los rroca-* están dados de baja desde el 23/11 y un tenant dado de baja falla cerrado: vaciar-hoja-crm y vaciar-chats-tenant no aceptan ninguno.
+export const TENANTS = Object.freeze([]);
 /**
  * Los comercios cuya hoja se puede rellenar. Q'Taco (`qtaco`, restaurante con `venta-minima`) usa la MISMA hoja `Leads_CRM` que los rroca (A..U, encabezados en
  * la fila 3). `TENANTS` NO cambia: lo importan `vaciar-chats-tenant` y `vaciar-hoja-crm`, y agregar un comercio ahí le daría a esas herramientas permiso para
@@ -73,7 +74,7 @@ const RESUMEN = 'Contacto anterior al miniCRM; calificación sin evaluar.';
 const CON_VALOR = ['proyecto', 'tenant', 'respaldo', 'confirmo-produccion'];
 const BANDERAS = ['aplicar', 'revertir'];
 
-export const USO = '  ENV_FILE=… SHEET_ID=… [TELEFONOS_EXCLUIDOS=<dígitos separados por comas>] node scripts/plataforma/relleno-crm-historico.mjs --proyecto <id> --tenant <rroca-evy|rroca-emma|rroca-ruben|rroca-antonio|qtaco> '
+export const USO = '  ENV_FILE=… SHEET_ID=… [TELEFONOS_EXCLUIDOS=<dígitos separados por comas>] node scripts/plataforma/relleno-crm-historico.mjs --proyecto <id> --tenant <qtaco> '
   + '[--aplicar --respaldo <ruta> [--confirmo-produccion <tenant>]]\n'
   + '  ENV_FILE=… SHEET_ID=… node scripts/plataforma/relleno-crm-historico.mjs --revertir --respaldo <ruta> --tenant <t> --proyecto <id> [--aplicar] [--confirmo-produccion <tenant>]';
 

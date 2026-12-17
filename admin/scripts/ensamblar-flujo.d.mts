@@ -17,6 +17,8 @@ export interface Manifiesto {
   prompts?: Record<string, { systemMessage?: EntradaDeModulo; text?: EntradaDeModulo }>;
   /** El indicador de escritura (los tres puntos), pieza común de `Flujos/src/core/indicador/`: dónde cuelga y qué nodo normaliza el entrante. */
   indicador?: { ancla: { nodo: string; salida?: number }; normalizador?: string };
+  /** `true` fija `settings.errorWorkflow` con el marcador de la alerta de envío incierto (se resuelve por nombre al publicar). */
+  errorWorkflow?: boolean;
   /** La ráfaga (agrupar textos seguidos), pieza común de `Flujos/src/core/rafaga/`: entre qué nodos va y qué nodo normaliza el entrante. */
   rafaga?: { ancla: { nodo: string; salida?: number; destino: string }; normalizador?: string; fuente?: string; consumidor?: string | string[] | null; campos?: { tipo?: string; mensajeId?: string; from?: string; phoneNumberId?: string; texto?: string }; puerta?: string; config?: string; configBase?: string; traerConfiguracion?: string };
 }

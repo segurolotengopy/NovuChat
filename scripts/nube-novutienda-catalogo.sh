@@ -20,6 +20,14 @@
 #       {baseUrl,endpoint,token}; con --huella, sha256(token)[:8] debe coincidir. Fija el número de versión, lee ESA versión,
 #       comprueba que siga vigente antes de escribir, AGREGA una versión (la anterior no se destruye ni se deshabilita),
 #       relee y compara la entrada y las demás por huella. Con éxito, y solo con éxito, BORRA el archivo de entrada.
+#   ./scripts/nube-novutienda-catalogo.sh --cargar-desde-secreto <proyecto-origen> <NOMBRE[:versión]> --base-url https://<host> --tenant <id> --host <host> [--huella <8 hex>] [--aplicar --confirmo produccion]
+#       Igual que --cargar, pero el token se lee por tubería de Secret Manager de OTRO proyecto, sin archivo (excluyente con
+#       --cargar). La entrada es {baseUrl: --base-url, endpoint: /api/novuchat/v1/catalogo, token: <valor>} y pasa por la MISMA
+#       validación. Hace falta NOVUCHAT_GCLOUD_ORIGEN: la carpeta de configuración de gcloud del origen (ruta absoluta, del
+#       usuario, sin escritura para el grupo ni otros; sin valor por omisión; NOVUCHAT_GCLOUD_ORIGEN_CUENTA fija la cuenta,
+#       opcional). El origen no puede ser el proyecto de producción. `latest` (la versión por omisión) se resuelve a un número
+#       que se imprime. Sin acceso al origen: sale 3 sin escribir. Nunca ejecuta `gcloud config set`. No hay archivo que borrar.
+#       Un valor con salto de línea, espacio o de menos de 8 caracteres sale 1 sin escribir.
 #   ./scripts/nube-novutienda-catalogo.sh --revertir <N> [--aplicar --confirmo produccion]
 #       Agrega una versión nueva con el contenido de la versión N (nunca deshabilita una versión).
 #
@@ -47,10 +55,15 @@ cd "$(dirname "$ESTE")/.." || exit 1
 
 ayuda() { awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "$ESTE"; }
 
+# shellcheck source=scripts/lib/secreto-origen.sh
+source scripts/lib/secreto-origen.sh
+
 readonly PREFIJO="NOVUTIENDA_"
 readonly SECRETO="NOVUTIENDA_CATALOGO"
 
 APLICAR=0; CONFIRMO=""; MODO="preparar"; ARCHIVO=""; TENANT=""; HOST=""; HUELLA=""; REVERTIR=""
+DESDE_PROYECTO=""; DESDE_NOMBRE=""; BASE_URL=""; RUTA=""; INODO=""
+export -n BASE_URL 2>/dev/null || true   # un BASE_URL heredado (y exportado) no debe viajar al entorno de gcloud
 fijar_modo() { [[ "$MODO" == preparar ]] || { echo "✗ Un solo modo a la vez (--cargar o --revertir)" >&2; exit 2; }; MODO="$1"; }
 necesita() { [[ $# -ge 2 ]] || { echo "✗ $1 requiere un valor" >&2; exit 2; }; }
 while [[ $# -gt 0 ]]; do
@@ -59,6 +72,10 @@ while [[ $# -gt 0 ]]; do
     --confirmo)   necesita "$@"; CONFIRMO="$2"; shift 2 ;;
     --confirmo=*) CONFIRMO="${1#*=}"; shift ;;
     --cargar)     necesita "$@"; fijar_modo cargar; ARCHIVO="$2"; shift 2 ;;
+    --cargar-desde-secreto)
+      [[ $# -ge 3 ]] || { echo "✗ --cargar-desde-secreto requiere <proyecto-origen> <NOMBRE[:versión]>" >&2; exit 2; }
+      fijar_modo cargar; DESDE_PROYECTO="$2"; DESDE_NOMBRE="$3"; shift 3 ;;
+    --base-url)   necesita "$@"; BASE_URL="$2"; shift 2 ;;
     --revertir)   necesita "$@"; fijar_modo revertir; REVERTIR="$2"; shift 2 ;;
     --tenant)     necesita "$@"; TENANT="$2"; shift 2 ;;
     --host)       necesita "$@"; HOST="$2"; shift 2 ;;
@@ -70,8 +87,11 @@ done
 if (( APLICAR )) && [[ "$CONFIRMO" != "produccion" ]]; then
   echo "✗ --aplicar exige --confirmo produccion (escrito a mano). No se escribió nada." >&2; exit 2
 fi
-if [[ "$MODO" != cargar && ( -n "$TENANT" || -n "$HOST" || -n "$HUELLA" ) ]]; then
-  echo "✗ --tenant, --host y --huella solo van con --cargar" >&2; exit 2
+if [[ "$MODO" != cargar && ( -n "$TENANT" || -n "$HOST" || -n "$HUELLA" || -n "$BASE_URL" ) ]]; then
+  echo "✗ --tenant, --host, --huella y --base-url solo van con --cargar o --cargar-desde-secreto" >&2; exit 2
+fi
+if [[ -n "$BASE_URL" && -z "$DESDE_PROYECTO" ]]; then
+  echo "✗ --base-url solo va con --cargar-desde-secreto" >&2; exit 2
 fi
 [[ -n "${HOME:-}" ]] || { echo "✗ HOME no está definido" >&2; exit 2; }
 
@@ -84,6 +104,10 @@ if [[ "$MODO" == cargar ]]; then
   [[ "$HOST" =~ ^[a-z0-9.-]{3,253}$ ]] || { echo "✗ --host: el host esperado de la baseUrl (el que verificó NovuTienda)" >&2; exit 2; }
   [[ "${HOST##*.}" =~ ^([0-9]+|0[xX][0-9a-fA-F]*)$ ]] && { echo "✗ --host: la última etiqueta no puede ser numérica" >&2; exit 2; }
   [[ -z "$HUELLA" || "$HUELLA" =~ ^[0-9a-f]{8}$ ]] || { echo "✗ --huella: 8 dígitos hexadecimales en minúscula" >&2; exit 2; }
+  if [[ -n "$DESDE_PROYECTO" ]]; then
+    # Modo secreto: no hay archivo. La forma del origen y de NOVUCHAT_GCLOUD_ORIGEN se valida cuando ya se conoce el proyecto de destino.
+    [[ "$BASE_URL" =~ ^https://[^[:space:]]+$ ]] || { echo "✗ --cargar-desde-secreto exige --base-url https://… (la baseUrl de la entrada)" >&2; exit 2; }
+  else
   [[ -n "$ARCHIVO" && "$ARCHIVO" != *..* ]] || { echo "✗ --cargar: ruta del archivo (sin ..)" >&2; exit 2; }
   # El archivo: regular (no enlace), del usuario, 600, un solo enlace duro y dentro de ~/CLAUDE_DESCARGAS (nada de /tmp ni del repo).
   [[ -f "$ARCHIVO" && ! -L "$ARCHIVO" ]] || { echo "✗ el archivo no existe o es un enlace" >&2; exit 2; }
@@ -104,6 +128,7 @@ if [[ "$MODO" == cargar ]]; then
   set +e; ENTRADA="$(cat <&3)"; EST_CAT=$?; set -e
   exec 3<&-
   [[ "$EST_CAT" -eq 0 && -n "$ENTRADA" ]] || { echo "✗ no se pudo leer el archivo de entrada" >&2; exit 2; }
+  fi
 fi
 
 # Lógica común (python -I). Los valores llegan por variables de entorno SOLO de ese proceso; los informes no llevan valores.
@@ -193,7 +218,7 @@ except Exception:
 '
 
 # La entrada se valida ANTES de tocar gcloud: una entrada mala no necesita nube.
-if [[ "$MODO" == cargar ]]; then
+if [[ "$MODO" == cargar && -z "$DESDE_PROYECTO" ]]; then
   echo "Validación de la entrada (sin imprimir valores)"
   set +e
   ENTRADA="$ENTRADA" HOST="$HOST" HUELLA="$HUELLA" python3 -I -c "$PY" validar "$TENANT"; EST_V=$?
@@ -220,6 +245,36 @@ if [[ -n "${GCP_PROJECT_ID_PROD:-}" && "$GCP_PROJECT_ID_PROD" != "$P" ]]; then
 fi
 if [[ -n "${GCP_PROJECT_ID_STAGING:-}" && "$GCP_PROJECT_ID_STAGING" == "$P" ]]; then
   echo "✗ GCP_PROJECT_ID_STAGING coincide con el proyecto de las credenciales (producción): no se sigue" >&2; exit 2
+fi
+
+# --- Modo secreto: la entrada se arma con el valor leído del origen, por tubería -----------------------------------
+# Va ANTES de tocar gcloud en el destino. El origen usa SU configuración (NOVUCHAT_GCLOUD_ORIGEN) en un subshell; el valor
+# queda solo en la tubería y en ENTRADA (variable de shell, nunca exportada, nunca un archivo ni un argumento).
+if [[ -n "$DESDE_PROYECTO" ]]; then
+  origen_validar "$DESDE_PROYECTO" "$DESDE_NOMBRE" "$P"
+  PY_ARMA='
+import sys, os, json
+b = sys.stdin.buffer.read(4097)
+if not b:
+    sys.exit(3)
+try:
+    v = b.decode("utf-8")
+except Exception:
+    sys.exit(1)
+if len(v) > 4096:
+    sys.exit(1)
+sys.stdout.write(json.dumps({"baseUrl": os.environ["BASE"], "endpoint": "/api/novuchat/v1/catalogo", "token": v}))
+'
+  set +e
+  ENTRADA="$(origen_leer | BASE="$BASE_URL" python3 -I -c "$PY_ARMA")"; EST_ORI=$?
+  set -e
+  [[ "$EST_ORI" -ne 3 ]] || exit 3
+  [[ "$EST_ORI" -eq 0 && -n "$ENTRADA" ]] || { echo "✗ el valor del secreto de origen no es válido: no se escribió nada" >&2; exit 1; }
+  echo "Validación de la entrada (sin imprimir valores)"
+  set +e
+  ENTRADA="$ENTRADA" HOST="$HOST" HUELLA="$HUELLA" python3 -I -c "$PY" validar "$TENANT"; EST_V=$?
+  set -e
+  [[ "$EST_V" -eq 0 ]] || { echo "✗ validación fallida: no se escribió nada" >&2; exit 1; }
 fi
 
 V=$'\e[32m'; A=$'\e[33m'; R=$'\e[31m'; F=$'\e[0m'
@@ -363,7 +418,11 @@ FUSIONADO="$(printf '%s' "$ACTUAL" | ENTRADA="$ENTRADA" HOST="$HOST" HUELLA="$HU
 set -e
 [[ "$EST_PY" -eq 0 && -n "$FUSIONADO" ]] || { falla "la fusión falló: no se escribió nada"; exit 1; }
 if tiene_accessor; then ok "sa-functions puede leer ${SECRETO}"; else nota "sa-functions todavía NO puede leer ${SECRETO} (paso a paso sin opciones)"; fi
-hacer "agregar una versión nueva de ${SECRETO} con la entrada de «${TENANT}» (la anterior no se destruye) y borrar el archivo de entrada"
+if [[ -n "$DESDE_PROYECTO" ]]; then
+  hacer "agregar una versión nueva de ${SECRETO} con la entrada de «${TENANT}» (la anterior no se destruye); el valor viene de Secret Manager, sin archivo"
+else
+  hacer "agregar una versión nueva de ${SECRETO} con la entrada de «${TENANT}» (la anterior no se destruye) y borrar el archivo de entrada"
+fi
 if (( ! APLICAR )); then echo; echo "Seco: no se escribió nada ni se borró el archivo. Con --aplicar --confirmo produccion se carga."; exit 1; fi
 
 # La huella de «las demás entradas» se calcula del mapa ACTUAL, antes de escribir, para compararla con la versión nueva.
@@ -383,7 +442,8 @@ printf '%s' "$RELEIDO" | ENTRADA="$ENTRADA" HOST="$HOST" HUELLA="$HUELLA" HUELLA
 set -e
 [[ "$EST_PY" -eq 0 ]] || { falla "la relectura no coincide (el archivo se conserva): volver atrás con --revertir ${ANTERIOR}"; exit 4; }
 # Solo se borra si la ruta sigue siendo el MISMO archivo que se validó y leyó (no un reemplazo hecho entretanto).
-if [[ ! -L "$RUTA" && "$(stat -c '%d:%i' -- "$RUTA" 2>/dev/null || true)" == "$INODO" ]]; then
+if [[ -n "$DESDE_PROYECTO" ]]; then nota "el valor vino de Secret Manager: no hay archivo de entrada que borrar"
+elif [[ ! -L "$RUTA" && "$(stat -c '%d:%i' -- "$RUTA" 2>/dev/null || true)" == "$INODO" ]]; then
   if rm -f -- "$RUTA"; then ok "archivo de entrada borrado"; else nota "no pude borrar el archivo de entrada: bórrelo a mano"; fi
 else nota "la ruta ya no es el archivo que se leyó: NO lo borro; revise ~/CLAUDE_DESCARGAS a mano"; fi
 nota "$AVISO_REDESPLEGAR"

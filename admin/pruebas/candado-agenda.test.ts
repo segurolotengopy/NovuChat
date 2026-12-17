@@ -831,7 +831,7 @@ describe('El aviso no le dice al cliente que quedó algo cuando no quedó nada',
       eventosCreados: [{ id: 'choca' }, { id: 'buena' }] })[0] ?? {};
     // Dice CUAL quedó y cual no (29/09, #8588), en vez de «el resto esta bien» a secas.
     expect(String(r['respuesta'])).toContain('La cita de Sil a las 11:00 quedó agendada.');
-    expect(String(r['respuesta'])).toContain('La de Sil a las 09:00 no pudo quedar');
+    expect(String(r['respuesta'])).toContain('La de Sil a las 09:00 quedó sin agendar');
     expect(String(r['respuesta'])).toContain('recepción');
     expect(r['reservaVerificada']).toBe(true);
   });
@@ -1195,7 +1195,7 @@ describe('MEDIUM · una llamada a agendar_cita sin id vuelve a mirar toda la ven
     // El 07/09/2026 fue lunes: el motivo dice qué revisar.
     expect(String(items[0]!['motivoTransferencia'])).toBe('posible cruce: agendar_cita no devolvió el id; revisar la agenda de '
       + 'lunes 7 09:00 y lunes 7 11:00. No se borró ninguna cita ajena y al cliente no se le confirmó nada: confirmarle el horario');
-    expect(String(items[0]!['respuesta'])).toBe('Todavía no te puedo confirmar la cita: recepción revisa la agenda y te confirma el horario por este chat.');
+    expect(String(items[0]!['respuesta'])).toBe('Tu cita queda pendiente de confirmación: recepción revisa la agenda y te confirma el horario por este chat.');
     expect(String(items[0]!['respuesta'])).not.toMatch(/OTRA|Lucas/);
   });
 
@@ -1289,7 +1289,7 @@ describe('LOW 2 y LOW 3 · el primer nombre, sin palabras de relleno y sin bucle
     const creado = ev('ev-n', 'Cita Pedro — consulta', CAL_JOSE, inicio, `${MANANA}T10:30:00-04:00`, new Date().toISOString());
     const c = comprobarTodo([creado], new Date(), { mensajeReservaNoConfirmada: '' }, segunda)[0]!;
     expect(c['causaDeLaCaida']).toBe('sin_nombre');
-    expect(String(c['respuesta'])).toBe('No logro dejar la reserva a tu nombre por este chat: te paso con recepción para terminarla.');
+    expect(String(c['respuesta'])).toBe('La reserva a tu nombre la termina recepción por este chat: te paso con recepción.');
     // Un aviso por turno: no desde el item que cede, sino desde el reintento.
     expect(c['transferir']).toBe(false);
     expect(String(c['avisoDelTurno'])).toContain('dos veces seguidas');
@@ -1331,7 +1331,7 @@ describe('«Solo lo dijo»: la respuesta es honesta y nunca confirma (Andres, 27
   it.each([['Listo, tu cita quedó agendada para mañana a las 10:00.'], ['Perfecto, tu cita está confirmada.']])(
     'sin hora elegida ni evidencia: «%s» ⇒ «No veo esa reserva…» (nunca «no agendé nada»)', (dijo) => {
       const r = procesar(dijo, 'ok', {});
-      expect(r['respuesta']).toBe('No veo esa reserva en este chat: ¿me confirmas el día para revisarla?');
+      expect(r['respuesta']).toBe('Para encontrar tu reserva, ¿me confirmas el día?');
       expect(r['avisos']).toContain('afirmo_sin_agendar');
       expect(String(r['respuesta'])).not.toMatch(CONFIRMA);
     });
@@ -1375,7 +1375,7 @@ describe('Segunda revisión de f0c6957: sin ids parciales, un aviso por turno, s
     const [h1, h2] = hermanas();
     const items = comprobarTodo([vieja11, propia11, h1!, h2!], AHORA, { mensajeReservaNoConfirmada: '' }, conIds({ agendarPasosSinId: 1 }));
     expect(items.map((i) => i['eventoABorrar'])).toEqual(['ev-a']);            // solo la del turno
-    expect(items[0]!['respuesta']).toBe('Todavía no te puedo confirmar la cita: recepción revisa la agenda y te confirma el horario por este chat.');
+    expect(items[0]!['respuesta']).toBe('Tu cita queda pendiente de confirmación: recepción revisa la agenda y te confirma el horario por este chat.');
     expect(items[0]!['transferir']).toBe(false);                                // desde acá no
     expect(String(items[0]!['avisoDelTurno'])).toContain('posible cruce');
     const r = retomarCon(items[0]!);
@@ -1419,7 +1419,7 @@ describe('Segunda revisión de f0c6957: sin ids parciales, un aviso por turno, s
       eventosCreados: [{ id: 'ev-a' }, { id: 'ev-b' }], agendaSinConfirmar: ['ev-b'], agendaSinNombre: ['ev-a'], sinNombreRepetido: true };
     const items = comprobarTodo([a, b], AHORA, { mensajeReservaNoConfirmada: '' }, previa);
     expect(items).toHaveLength(2);
-    expect(items[0]!['respuesta']).toBe('No logro dejar la reserva a tu nombre por este chat: te paso con recepción para terminarla.');
+    expect(items[0]!['respuesta']).toBe('La reserva a tu nombre la termina recepción por este chat: te paso con recepción.');
     expect(String(items[0]!['respuesta'])).not.toContain('¿Te la agendo?');
     expect(items.filter((i) => i['transferir'] === true)).toHaveLength(0);     // ningún item transfiere por su cuenta
     const rei = ejecutarNodo(codigoReintento, [{ output: 'x' }], { 'Retomar respuesta': [{ ...items[0]!, from: '59170000001',
@@ -1499,7 +1499,7 @@ describe('Tercera revisión (f962cef): la respuesta honesta no niega citas que e
     const dijo = 'Sí, tu cita está confirmada.';
     expect(procesar(dijo, '¿mi cita está confirmada?', conCreada())['respuesta']).toBe(dijo);
     const sinNada = procesar(dijo, '¿mi cita está confirmada?', {});
-    expect(sinNada['respuesta']).toBe('No veo esa reserva en este chat: ¿me confirmas el día para revisarla?');
+    expect(sinNada['respuesta']).toBe('Para encontrar tu reserva, ¿me confirmas el día?');
     expect(String(sinNada['respuesta'])).not.toMatch(/no agend/i);
   });
 
@@ -1562,7 +1562,7 @@ describe('Tercera revisión (f962cef): la respuesta honesta no niega citas que e
 
   it('LOW: sin confirmar + borrado fallido + sin ids fiables ⇒ NO_SE_CONFIRMA, sin cierre, y el aviso del turno en el motivo', () => {
     const codigoRetomar = String(flujo.nodes.find((n) => n.name === 'Retomar respuesta')?.parameters.jsCode ?? '');
-    const base = { respuesta: 'Todavía no te puedo confirmar la cita: recepción revisa la agenda y te confirma el horario por este chat.',
+    const base = { respuesta: 'Tu cita queda pendiente de confirmación: recepción revisa la agenda y te confirma el horario por este chat.',
       citasCaidas: [{ hora: '10:00', causa: 'sin_confirmar' }], sinIdsFiables: true, avisoDelTurno: 'posible cruce: revisar', motivoCruce: 'm' };
     const r = ejecutarNodo(codigoRetomar, [{ error: 'Google 403' }], { 'Comprobar reserva': [base], 'Normalizar entrada': [{ userInput: 'x' }],
       'Procesar respuesta': [{ respuesta: 'Listo, quedó agendada.' }] })[0]!;

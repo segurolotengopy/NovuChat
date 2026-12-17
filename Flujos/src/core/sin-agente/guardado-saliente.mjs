@@ -70,7 +70,7 @@ const condicion = (izquierda) => ({
 const enlace = (a, indice = 0) => ({ node: a, type: 'main', index: indice });
 
 /**
- * Las fuentes de la forma común (la cadena de envío de `envio.mjs` y las de Rubén, Antonio, Walisuma, Casa Bermejo y Venta mínima): el ítem que arma los mensajes
+ * Las fuentes de la forma común (la cadena de envío de `envio.mjs` y las de los flujos sin agente de cliente, venta digital y venta mínima): el ítem que arma los mensajes
  * trae `payload`, `tipoReporte`, `para` y `waGraphVersion`; la respuesta de Meta es la de la IMAGEN (`envio`), no la del respaldo en texto: si cayó el respaldo, el
  * cliente no recibió la imagen y NO se guarda como enviada.
  */

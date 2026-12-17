@@ -43,6 +43,7 @@
  * lectura por ficha, más el listado de `funcionarios/*\/privado` de los
  * comercios sin agenda. Cero escrituras.
  */
+import { COMERCIOS_NO_TOCADOS } from './comercios-no-tocados.mjs';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -262,6 +263,7 @@ async function principal() {
   if (!PROYECTO) problemas.push('falta --proyecto');
   if (args.includes('--tenant') && pedidos.length === 0) problemas.push('--tenant sin ids');
   for (const t of pedidos) if (!ID_TENANT.test(t)) problemas.push(`--tenant inválido: ${t}`);
+  for (const t of pedidos) if (COMERCIOS_NO_TOCADOS.some((e) => t.startsWith(e))) problemas.push(`--tenant ${t} está en COMERCIOS_NO_TOCADOS: no se toca sin una orden expresa de Andres`);
   if (problemas.length) {
     console.error('\n  ✗ ' + problemas.join('\n  ✗ '));
     console.error('\n  node scripts/plataforma/migrar-modulos.mjs --proyecto <id> [--tenant a,b]\n');
@@ -285,7 +287,7 @@ async function principal() {
     faltan = docs.filter((d) => !d.exists).map((d) => d.id);
   } else {
     const docs = await db.collection('tenants').select(...campos).get();
-    fichas = docs.docs.map((d) => ({ id: d.id, ficha: d.data() ?? {} }));
+    fichas = docs.docs.filter((d) => !COMERCIOS_NO_TOCADOS.some((e) => d.id.startsWith(e))).map((d) => ({ id: d.id, ficha: d.data() ?? {} }));
   }
 
   let conDiferencias = 0;

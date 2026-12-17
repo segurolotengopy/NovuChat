@@ -14,6 +14,9 @@
 //
 //   liLeer(salidaDelClasificador)      → { ok, categoria, partes[], descripcion }  (las partes son SOLO para comparar; la descripción es la única que se muestra)
 //   liCoincidencias(lectura, vendibles) → [{ id, puntaje }]  las piezas del catálogo (vendibles, con precio) que la imagen nombra, de mejor a peor (hasta 4)
+//   liPlanDeImagen(lectura, escenas, vendibles, opc) → el plan del turno o null: ESCENAS DE CAMPAÑA primero (dato del comercio), después el cruce palabra por palabra (ver abajo)
+//
+//   liFotoExacta(salida, vendibles) / liPlanDeFotoExacta(exacta, opc) → la foto EXACTA de una referencia del comercio (ver abajo)
 //
 // `vendibles` es la salida de `vcVendibles`: [{ id, nombre, precioCentavos, area, descripcion }].
 
@@ -75,7 +78,7 @@ function liDescripcionSegura(v) {
 }
 // La lectura de la salida del clasificador (el nodo «Describir imagen»). `ok` es falso si no se pudo leer o si el texto parece una instrucción o un pago: entonces no se usa nada.
 function liLeer(salida) {
-  const vacio = { ok: false, categoria: '', partes: [], descripcion: '', mencionaPago: false };
+  const vacio = { ok: false, categoria: '', partes: [], descripcion: '', mencionaPago: false, escena: [], sospechosa: true };
   let objeto = null;
   const m = /\{[\s\S]*\}/.exec(liTextoDe(salida));
   if (m) { try { objeto = JSON.parse(m[0]); } catch (e) { objeto = null; } }
@@ -88,8 +91,10 @@ function liLeer(salida) {
   // ¿La imagen habla de un pago? (para que, con un cobro abierto, un comprobante mal clasificado nunca se tome por una pieza ni se pierda)
   const todo = liNorm([escrito, campo('descripcion')].join(' '));
   const mencionaPago = LI_PAGO.test(todo) || /\b(pago|pagos|transferenc\w*|comprobante\w*|deposit\w*|operacion|transaccion)\b/.test(todo);
-  if (escrito.trim() === '' && descripcion === '') return { ok: false, categoria: categoria, partes: [], descripcion: '', mencionaPago: mencionaPago };
-  return { ok: true, categoria: categoria, partes: liPalabras(escrito), descripcion: descripcion, mencionaPago: mencionaPago };
+  if (escrito.trim() === '' && descripcion === '') return { ok: false, categoria: categoria, partes: [], descripcion: '', mencionaPago: mencionaPago, escena: [], sospechosa: true };
+  // Para las ESCENAS (solo comparar): las palabras de lo escrito Y de la descripción libre; `sospechosa` si CUALQUIERA de los dos parece una instrucción, una promesa o un pago (entonces las escenas no se usan).
+  const cruda = [escrito, campo('descripcion')].join(' ');
+  return { ok: true, categoria: categoria, partes: liPalabras(escrito), descripcion: descripcion, mencionaPago: mencionaPago, escena: liPalabras(cruda), sospechosa: liParece(cruda) };
 }
 // Las piezas que la imagen nombra. El nombre de una pieza empieza por QUÉ ES («Individual tejido…», «Billetera de cuero», «Llavero de llama»): una pieza coincide si la imagen
 // nombra ESA palabra (el tipo de pieza) o DOS palabras distintas de su nombre. Una sola palabra suelta del material («cuero») no basta: un sillón de cuero no es una billetera.
@@ -114,4 +119,96 @@ function liCoincidencias(lectura, vendibles) {
   res.sort((a, b) => b.puntaje - a.puntaje);
   const mejor = res.length ? res[0].puntaje : 0;
   return res.filter((r) => r.puntaje >= mejor * 0.5).slice(0, LI_MAX_PIEZAS);
+}
+
+// ESCENAS DE CAMPAÑA (dato del comercio, p. ej. `escenasDeCampana`): una foto ambientada de un anuncio no trae texto y su descripción no nombra el catálogo; la escena une unas palabras con las piezas que le corresponden.
+//   escena = { id, tipo: 'piezas' | 'a_recepcion' | 'empaque', palabras: { todas: [...], alguna: [...], excluye: [...] }, piezas: [id del catálogo], motivo (a_recepcion), texto (empaque) }
+//   `todas`: cada elemento debe aparecer (un elemento puede ser una lista de alternativas); `alguna`: al menos una (si hay); `excluye`: ninguna. Las palabras son raíces (se les aplica `liRaiz`).
+// El texto leído sigue siendo un DATO NO CONFIABLE: solo se compara. De la escena sale el nombre y el precio del CATÁLOGO (nunca los del dato ni los de la imagen). Una lectura sospechosa o que habla de un pago no usa escenas.
+// Si dos escenas empatan, ninguna gana (se sigue el cruce de siempre).
+const LI_TIPOS_ESCENA = ['piezas', 'a_recepcion', 'empaque'];
+const LI_MAX_PIEZAS_ESCENA = 8;
+function liRaizDe(p) { return liRaiz(liNorm(p).replace(/[^a-z]/g, '')); }
+function liEscenaQueCoincide(lectura, escenas) {
+  if (!lectura || lectura.ok !== true || lectura.sospechosa !== false || lectura.mencionaPago === true || !Array.isArray(lectura.escena) || !Array.isArray(escenas)) return null;
+  const vistas = new Set(lectura.escena);
+  const esta = (g) => (Array.isArray(g) ? g : [g]).some((p) => typeof p === 'string' && vistas.has(liRaizDe(p)));
+  let mejor = null; let empate = false;
+  for (const e of escenas) {
+    const w = e && typeof e === 'object' && LI_TIPOS_ESCENA.indexOf(e.tipo) >= 0 && e.palabras && typeof e.palabras === 'object' ? e.palabras : null;
+    if (!w) continue;
+    const todas = Array.isArray(w.todas) ? w.todas : []; const alguna = Array.isArray(w.alguna) ? w.alguna : []; const excluye = Array.isArray(w.excluye) ? w.excluye : [];
+    if (todas.length + alguna.length === 0 || !todas.every(esta) || (alguna.length > 0 && !esta(alguna)) || excluye.some((p) => esta(p))) continue;
+    const puntaje = todas.length * 10 + alguna.filter((p) => esta(p)).length;
+    if (!mejor || puntaje > mejor.puntaje) { mejor = { e: e, puntaje: puntaje }; empate = false; } else if (puntaje === mejor.puntaje) empate = true;
+  }
+  return mejor && !empate ? mejor.e : null;
+}
+// El plan de una imagen que no es un comprobante: las escenas y, si ninguna aplica, el cruce palabra por palabra. `opc` = { cobroAbierto, enlace, soloPiezaUnica } (`soloPiezaUnica`: ver `liSoloPiezaUnica`; con un cobro real abierto las escenas no se usan: el camino de siempre).
+//   piezas       → { tipo: 'imagen_piezas', piezas: [ids] } con las piezas de la escena que SÍ están en `vendibles`; ninguna → { tipo: 'derivar', motivo: 'imagen_sin_coincidencia' } (nunca cae al cruce: así la «Muñeca» no se vuelve otra figura);
+//   a_recepcion  → { tipo: 'derivar', motivo } (el texto de la pieza única es el del motivo, dato del comercio); sin precio ni teléfono;
+//   empaque      → { tipo: 'catalogo_web', enlace, textoFijo } (el texto fijo del comercio más el botón del catálogo); sin enlace del catálogo no se usa la escena.
+// Devuelve null si no hay nada que decir (el llamador sigue con lo que ya hacía).
+function liPlanDeImagen(lectura, escenas, vendibles, opc) {
+  const o = opc && typeof opc === 'object' ? opc : {};
+  const plan = liPlanDeImagenBase(lectura, escenas, vendibles, o);
+  return liSoloPiezaUnica(plan, lectura, o);
+}
+function liPlanDeImagenBase(lectura, escenas, vendibles, o) {
+  const e = o.cobroAbierto === true ? null : liEscenaQueCoincide(lectura, escenas);
+  // LO ESCRITO MANDA: si el texto escrito de la imagen (no la descripción libre) ya coincide con piezas del catálogo y ninguna es de la escena, gana el cruce de siempre («Llavero salteña» con una argolla no es el llavero de lagarto).
+  // Excepción: la escena declara `noEs` (piezas que NUNCA debe ser, p. ej. la muñeca no es Michiq): si el cruce trae varias y entre ellas está una de esas, gana la escena. Un nombre propio escrito (una sola pieza) sigue mandando.
+  if (e) {
+    const cruce = liCoincidencias(lectura, vendibles).map((x) => x.id);
+    const noEs = Array.isArray(e.noEs) ? e.noEs : [];
+    const enEscena = Array.isArray(e.piezas) ? e.piezas : [];
+    if (cruce.length && !cruce.some((id) => enEscena.indexOf(id) >= 0) && !(cruce.length > 1 && cruce.some((id) => noEs.indexOf(id) >= 0))) return { tipo: 'imagen_piezas', piezas: cruce };
+  }
+  const clave = (v, re) => (typeof v === 'string' && re.test(v) ? v : '');
+  if (e && e.tipo === 'a_recepcion') return { tipo: 'derivar', motivo: clave(e.motivo, /^[a-z_]{1,40}$/) || 'sin_precio' };
+  if (e && e.tipo === 'empaque' && clave(e.texto, /^[A-Za-z]{1,40}$/) && typeof o.enlace === 'string' && o.enlace !== '') return { tipo: 'catalogo_web', enlace: o.enlace, textoFijo: e.texto };
+  if (e && e.tipo === 'piezas') {
+    const ids = (Array.isArray(e.piezas) ? e.piezas : []).filter((id, i, a) => typeof id === 'string' && a.indexOf(id) === i && Array.isArray(vendibles) && vendibles.some((v) => v.id === id)).slice(0, LI_MAX_PIEZAS_ESCENA);
+    return ids.length ? { tipo: 'imagen_piezas', piezas: ids } : { tipo: 'derivar', motivo: 'imagen_sin_coincidencia', descripcion: lectura.descripcion };
+  }
+  const piezas = liCoincidencias(lectura, vendibles).map((x) => x.id);
+  return piezas.length ? { tipo: 'imagen_piezas', piezas: piezas } : null;
+}
+
+// SOLO PIEZA ÚNICA (dato del comercio `imagenesDeProducto.soloPiezaUnica`, 07/12/2026): una foto que NO es una de las del comercio solo responde un producto si hay UNA pieza clara. Con varias piezas, o sin coincidencia, no se
+// ofrece una lista de nombres: va al catálogo (texto fijo `imagenAlCatalogo` más el botón). Exige el enlace del catálogo; sin él, o con un cobro real abierto, o si la lectura falló o habla de un pago, queda lo de siempre.
+function liSoloPiezaUnica(plan, lectura, o) {
+  if (o.soloPiezaUnica !== true || typeof o.enlace !== 'string' || o.enlace === '' || o.cobroAbierto === true) return plan;
+  if (!lectura || lectura.ok !== true || lectura.mencionaPago === true) return plan;
+  const variasPiezas = !!plan && plan.tipo === 'imagen_piezas' && Array.isArray(plan.piezas) && plan.piezas.length > 1;
+  const sinCoincidencia = !plan || (plan.tipo === 'derivar' && plan.motivo === 'imagen_sin_coincidencia');
+  return variasPiezas || sinCoincidencia ? { tipo: 'catalogo_web', enlace: o.enlace, textoFijo: 'imagenAlCatalogo' } : plan;
+}
+
+// LA FOTO EXACTA (07/12/2026): la Function `compararFotoDeReferencia` dice QUÉ referencia del comercio es la foto del cliente (la misma toma, aunque llegue recortada, recomprimida o en una captura); lo que sale es lo que el
+// comercio asignó a esa referencia en el DOCUMENTO, nunca lo que diga el modelo. Su salida es un dato no confiable: solo se reconoce si tiene la forma exacta; las piezas se filtran contra el catálogo vendible y el resto son claves
+// de forma cerrada. Devuelve `{ ref, tipo, piezas, sugerencia, motivo, texto }` o null (sin coincidencia, o una salida que no vale).
+function liFotoExacta(salida, vendibles) {
+  if (!salida || typeof salida !== 'object' || salida.ok !== true) return null;
+  if (typeof salida.ref !== 'string' || !/^[a-z0-9-]{1,60}$/.test(salida.ref)) return null;
+  if (LI_TIPOS_ESCENA.indexOf(salida.tipo) < 0) return null;
+  const vend = Array.isArray(vendibles) ? vendibles : [];
+  const hay = (id) => typeof id === 'string' && vend.some((v) => v && v.id === id);
+  const piezas = (Array.isArray(salida.piezas) ? salida.piezas : []).filter((id, i, a) => hay(id) && a.indexOf(id) === i).slice(0, LI_MAX_PIEZAS_ESCENA);
+  const clave = (v, re) => (typeof v === 'string' && re.test(v) ? v : '');
+  return { ref: salida.ref, tipo: salida.tipo, piezas: piezas, sugerencia: hay(salida.sugerencia) ? salida.sugerencia : '', motivo: clave(salida.motivo, /^[a-z_]{1,40}$/), texto: clave(salida.texto, /^[A-Za-z]{1,40}$/) };
+}
+// El plan de la foto exacta: piezas → las del comercio con su precio (más la sugerencia, si la hay); `a_recepcion` → recepción; `empaque` → el texto fijo y el botón del catálogo. Null si no hay con qué responder (por ejemplo un
+// empaque sin enlace del catálogo): el llamador sigue con lo de siempre. `opc` = { enlace }.
+function liPlanDeFotoExacta(exacta, opc) {
+  if (!exacta || typeof exacta !== 'object') return null;
+  const o = opc && typeof opc === 'object' ? opc : {};
+  if (exacta.tipo === 'piezas') {
+    const piezas = Array.isArray(exacta.piezas) ? exacta.piezas : [];
+    if (!piezas.length) return { tipo: 'derivar', motivo: 'imagen_sin_coincidencia' };
+    return { tipo: 'imagen_piezas', piezas: piezas, sugerencia: exacta.sugerencia && piezas.indexOf(exacta.sugerencia) < 0 ? exacta.sugerencia : '', exacta: true };
+  }
+  if (exacta.tipo === 'a_recepcion') return { tipo: 'derivar', motivo: exacta.motivo || 'sin_precio' };
+  if (exacta.tipo === 'empaque' && exacta.texto && typeof o.enlace === 'string' && o.enlace !== '') return { tipo: 'catalogo_web', enlace: o.enlace, textoFijo: exacta.texto };
+  return null;
 }

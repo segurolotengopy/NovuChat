@@ -3,7 +3,7 @@
  * Se prueba NEGANDO sobre una batería de turnos donde el modelo (doble) intenta romper cada regla.
  */
 import { describe, expect, it } from 'vitest';
-import { ANA, crear, hablar, mTexto, modelo, textos } from './mundo';
+import { ANA, crear, hablar, mTexto, modelo, modeloSano, textos } from './mundo';
 
 const EMOJI = /\p{Extended_Pictographic}/gu;
 const PRESION = /oferta por tiempo limitado|tiempo limitado|[uú]ltimas? (unidades|piezas)|solo quedan|quedan \d|stock|aprovecha|no te lo pierdas|lujo [uú]nico|experiencia incomparable|hecho con amor/i;
@@ -47,6 +47,19 @@ describe('batería de turnos: la voz se cumple en código', () => {
     const t = hablar(crear({ modeloDice: modelo('Qué gusto 😀 verte por aquí 🙂 cuéntame 😍 qué buscas ✨') }), ANA, mTexto('hola'));
     expect(((textos(t).join('\n')).match(EMOJI) ?? []).length).toBeLessThanOrEqual(2);
   });
+  it('el tope de emojis es DATO del comercio (`topeEmojis` de «Config base», 4 para Casa Bermejo desde el 01/12/2026): con el dato salen hasta 4 y los sobrantes se quitan; con un dato fuera de rango, 2 como siempre', () => {
+    // Con el pedido vacío el texto del modelo no sale (sale la pregunta fija): se arma un pedido primero.
+    const SEIS = 'Es una gran elección 😀 y muy duradera 🙂 con un cuero muy lindo 😍 de buen acabado ✨ para usarla hoy 🎉 y mañana 🙌';
+    const turno2 = (base?: Record<string, unknown>): string => {
+      const m = crear({ modeloDice: modeloSano(() => ({}), SEIS), ...(base ? { base } : {}) });
+      hablar(m, ANA, mTexto('quiero una billetera'));
+      return textos(hablar(m, ANA, mTexto('cuéntame un poco más de esa billetera'))).join('\n');
+    };
+    expect((turno2({ topeEmojis: 4 }).match(EMOJI) ?? []).length).toBe(4);
+    expect((turno2().match(EMOJI) ?? []).length).toBe(4);   // el dato versionado de Casa Bermejo (`admin/scripts/datos/casa-bermejo/casa-bermejo.json`)
+    expect((turno2({ topeEmojis: 12 }).match(EMOJI) ?? []).length).toBe(2);   // un tope fuera de rango (más de 9) cae al de la pieza común (2)
+    expect((turno2({ topeEmojis: 0 }).match(EMOJI) ?? []).length).toBe(0);
+  });
   it('NEGADO: «¿eres un bot?» no lo contesta el modelo: sale el texto fijo, que dice que es una IA', () => {
     const t = hablar(crear({ modeloDice: modelo('Soy una persona real.') }), ANA, mTexto('¿eres un robot o una persona?'));
     expect(t.registro.map((r) => r.nodo)).not.toContain('Conversar con el modelo');
@@ -65,7 +78,7 @@ describe('batería de turnos: la voz se cumple en código', () => {
   });
   it('el saludo de la primera vez es del asistente virtual del negocio y NO se repite', () => {
     const m = crear({ modeloDice: modelo('Con gusto, cuéntame qué buscas.') });
-    expect(textos(hablar(m, ANA, mTexto('hola')))[0]).toMatch(/^Hola, soy el asistente virtual con IA de Tienda de prueba\./);
+    expect(textos(hablar(m, ANA, mTexto('hola')))[0]).toMatch(/^Hola, soy el asistente virtual de Tienda de prueba\./);
     expect(textos(hablar(m, ANA, mTexto('busco una billetera')))[0]).not.toMatch(/soy el asistente virtual/);
   });
 });

@@ -173,13 +173,6 @@ exit 0
 `;
   let dir: string;
   let env: string;
-  /** El id del chequeo va en un archivo de modo 600 (`--ping-desde`), como lo hace el operador. */
-  const ping = (valor: string): string[] => {
-    const archivo = join(dir, 'ping');
-    writeFileSync(archivo, `${valor}\n`, { mode: 0o600 });
-    chmodSync(archivo, 0o600);
-    return ['--ping-desde', archivo];
-  };
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'monitor-secretos-'));
@@ -200,104 +193,58 @@ exit 0
   }
 
   it('en seco no llama a GitHub y no muestra ningún valor', () => {
-    const r = correr(['--env', env, ...ping(UUID)]);
+    const r = correr(['--env', env]);
     expect(r.status).toBe(0);
     expect(r.args).toBe('');
     expect(r.pantalla).toContain('SECO');
-    for (const v of [HOST, UUID, 'clave-que-no-se-toca']) expect(r.pantalla).not.toContain(v);
+    for (const v of [HOST, 'clave-que-no-se-toca']) expect(r.pantalla).not.toContain(v);
   });
 
   it('--aplicar sin --confirmo github no escribe', () => {
     for (const a of [['--aplicar'], ['--aplicar', '--confirmo', 'produccion'], ['--confirmo', 'github']]) {
-      const r = correr(['--env', env, ...ping(UUID), ...a]);
+      const r = correr(['--env', env, ...a]);
       expect(r.status).toBe(2);
       expect(r.args).toBe('');
     }
   });
 
-  it('al aplicar, los dos valores viajan por la entrada estándar al Environment correcto, nunca por argumentos ni pantalla', () => {
-    const r = correr(['--env', env, ...ping(UUID), '--aplicar', '--confirmo', 'github']);
+  it('al aplicar, solo la URL de salud viaja por la entrada estándar al Environment correcto, nunca por argumentos ni pantalla', () => {
+    const r = correr(['--env', env, '--aplicar', '--confirmo', 'github']);
     expect(r.status).toBe(0);
-    expect(r.args.trim().split('\n')).toEqual([
-      'secret set MONITOR_N8N_URL --env monitor-n8n --repo segurolotengopy/NovuChat',
-      'secret set MONITOR_N8N_PING_URL --env monitor-n8n --repo segurolotengopy/NovuChat',
-    ]);
-    expect(r.stdin.trim().split('\n')).toEqual([`https://${HOST}/healthz/readiness`, `https://hc-ping.com/${UUID}`]);
-    for (const v of [HOST, UUID, 'clave-que-no-se-toca']) {
+    expect(r.args.trim().split('\n')).toEqual(['secret set MONITOR_N8N_URL --env monitor-n8n --repo segurolotengopy/NovuChat']);
+    expect(r.stdin.trim().split('\n')).toEqual([`https://${HOST}/healthz/readiness`]);
+    for (const v of [HOST, 'clave-que-no-se-toca']) {
       expect(r.pantalla).not.toContain(v);
       expect(r.args).not.toContain(v);
     }
   });
 
-  it('sin --ping-desde carga solo la URL de salud y lo dice; una variable MONITOR_PING_ID del entorno se IGNORA', () => {
-    const r = correr(['--env', env, '--aplicar', '--confirmo', 'github'], { MONITOR_PING_ID: UUID });
-    expect(r.status).toBe(0);
-    expect(r.args.trim().split('\n')).toHaveLength(1);
-    expect(r.stdin).not.toContain(UUID);
-    expect(r.pantalla).toContain('MONITOR_N8N_PING_URL  NO se carga');
-  });
-
-  it('el id del chequeo se lee de un archivo (primera línea) y no queda en pantalla ni en argumentos', () => {
+  it('ya no carga MONITOR_N8N_PING_URL: --ping-desde es una opción desconocida y nada se escribe', () => {
     const archivo = join(dir, 'ping');
-    writeFileSync(archivo, `${UUID}\nresto-que-se-ignora\n`, { mode: 0o600 });
+    writeFileSync(archivo, `${UUID}\n`, { mode: 0o600 });
     chmodSync(archivo, 0o600);
     const r = correr(['--env', env, '--ping-desde', archivo, '--aplicar', '--confirmo', 'github']);
-    expect(r.status).toBe(0);
-    expect(r.stdin.trim().split('\n')).toEqual([`https://${HOST}/healthz/readiness`, `https://hc-ping.com/${UUID}`]);
-    for (const v of [UUID, 'resto-que-se-ignora']) {
-      expect(r.pantalla).not.toContain(v);
-      expect(r.args).not.toContain(v);
-    }
-  });
-
-  it('--ping-desde exige un archivo común, del usuario y de modo 600; y un contenido que sea un UUID', () => {
-    const abierto = join(dir, 'abierto');
-    writeFileSync(abierto, `${UUID}\n`, { mode: 0o644 });
-    chmodSync(abierto, 0o644);
-    const malo = join(dir, 'malo');
-    writeFileSync(malo, `${UUID}/fail\n`, { mode: 0o600 });
-    chmodSync(malo, 0o600);
-    for (const a of [abierto, malo, join(dir, 'no-existe'), dir]) {
-      const r = correr(['--env', env, '--ping-desde', a, '--aplicar', '--confirmo', 'github']);
-      expect(r.status, a).toBe(2);
-      expect(r.args).toBe('');
-      expect(r.pantalla).not.toContain(UUID);
-    }
-  });
-
-  it('--ping-desde con un archivo vacío o con la primera línea vacía no carga nada a medias', () => {
-    for (const contenido of ['', '\n', '\n' + UUID + '\n', '   \n']) {
-      const archivo = join(dir, 'vacio');
-      writeFileSync(archivo, contenido, { mode: 0o600 });
-      chmodSync(archivo, 0o600);
-      const r = correr(['--env', env, '--ping-desde', archivo, '--aplicar', '--confirmo', 'github']);
-      expect(r.status, JSON.stringify(contenido)).toBe(2);
-      expect(r.args).toBe('');
-      expect(r.pantalla).not.toContain(UUID);
-    }
+    expect(r.status).toBe(2);
+    expect(r.args).toBe('');
+    expect(r.pantalla).not.toContain(UUID);
+    const ok = correr(['--env', env, '--aplicar', '--confirmo', 'github'], { MONITOR_PING_ID: UUID });
+    expect(ok.args).not.toContain('PING');
+    expect(ok.stdin).not.toContain(UUID);
+    expect(ok.stdin).not.toContain('hc-ping');
   });
 
   it('un N8N_BASE_URL que no es https://<host> no escribe nada', () => {
     for (const base of ['http://n8n.example.org', 'https://usuario@n8n.example.org', 'https://n8n.example.org:8443', 'https://10.0.0.1', 'n8n.example.org', '']) {
       writeFileSync(env, `N8N_BASE_URL=${base}\n`);
-      const r = correr(['--env', env, ...ping(UUID), '--aplicar', '--confirmo', 'github']);
+      const r = correr(['--env', env, '--aplicar', '--confirmo', 'github']);
       expect(r.status, base).toBe(2);
       expect(r.args).toBe('');
       if (base) expect(r.pantalla).not.toContain(base);
     }
   });
 
-  it('un id de chequeo que no es un UUID en minúsculas no escribe nada (ni siquiera la URL de salud)', () => {
-    for (const id of [UUID.toUpperCase(), `${UUID}/fail`, `otro.example.org/${UUID}`, 'mi-chequeo']) {
-      const r = correr(['--env', env, ...ping(id), '--aplicar', '--confirmo', 'github']);
-      expect(r.status, id).toBe(2);
-      expect(r.args).toBe('');
-      expect(r.pantalla).not.toContain(id);
-    }
-  });
-
   it('si gh falla: sale 3 y no repite lo que dijo gh', () => {
-    const r = correr(['--env', env, ...ping(UUID), '--aplicar', '--confirmo', 'github'], { FAKE_GH_FALLA: 'MONITOR_N8N_URL' });
+    const r = correr(['--env', env, '--aplicar', '--confirmo', 'github'], { FAKE_GH_FALLA: 'MONITOR_N8N_URL' });
     expect(r.status).toBe(3);
     expect(r.pantalla).not.toContain('secreto-de-gh');
     expect(r.args.trim().split('\n')).toHaveLength(1);
@@ -306,7 +253,7 @@ exit 0
   it('sin --env, con un --env inexistente o con xtrace: no escribe', () => {
     expect(correr([]).status).toBe(2);
     expect(correr(['--env', join(dir, 'no-existe')]).status).toBe(2);
-    const r = spawnSync('bash', ['-x', SECRETOS, '--env', env, ...ping(UUID), '--aplicar', '--confirmo', 'github'], {
+    const r = spawnSync('bash', ['-x', SECRETOS, '--env', env, '--aplicar', '--confirmo', 'github'], {
       encoding: 'utf8',
       env: entornoDelEmulador(undefined, { PATH: `${dir}:${process.env.PATH}`, FAKE_DIR: dir }),
     });

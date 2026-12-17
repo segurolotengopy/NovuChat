@@ -25,7 +25,7 @@ const MAPA = (JSON.parse(readFileSync(join(RAIZ, 'admin/scripts/datos/walisuma/w
 
 // ------------------------------------------------------------------------------------------------ las dos piezas de código, tal como corren en n8n
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const WL: any = compileFunction(`${readFileSync(join(CARPETA, 'src/lib/wl-venta.js'), 'utf8')}\nreturn { wlProspectoCrm };`, [])();
+const WL: any = compileFunction(`${readFileSync(join(CARPETA, '../../src/modulos/crm/prospecto-de-venta.js'), 'utf8')}\nreturn { wlProspectoCrm: crmProspectoDeVenta };`, [])();
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const M: any = compileFunction(`${inyectarMapa(leerMod('crm/crm.js'), MAPA)}\n${leerMod('crm/adaptador-senales.js')}\nreturn { crmDecidirFila, CRM_ADAPTADOR };`, [])();
 
@@ -385,7 +385,7 @@ describe('la planilla NUNCA tumba la atención: si calcular el prospecto lanza, 
     const js = String((n.parameters as J)['jsCode']);
     expect(js.includes(CIERRE)).toBe(true);
     // La declaración de más abajo pisa a la de la biblioteca (las declaraciones se elevan; gana la última): el cálculo del prospecto lanza.
-    (n.parameters as J)['jsCode'] = `${protegido ? js : js.replace(CIERRE, '} finally { }')}\nfunction wlProspectoCrm() { throw new Error('prospecto inesperado'); }`;
+    (n.parameters as J)['jsCode'] = `${protegido ? js : js.replace(CIERRE, '} finally { }')}\nfunction crmProspectoDeVenta() { throw new Error('prospecto inesperado'); }`;
     return f;
   };
   it('PROTEGIDO: el mensaje al cliente sale, no se escribe en Sheets y la rama de la planilla no corre', () => {

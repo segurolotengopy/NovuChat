@@ -12,12 +12,13 @@ type Ic = {
   icIntencion: (t: unknown, v: unknown[]) => { tipo: string; catIds: string[]; faltan: string[]; pedido: boolean };
   icMensajeLista: (v: unknown[], m: (c: number) => string, o?: { catId?: string; pag?: number; enlace?: string; faltan?: string[] }) => Msg;
   icTextoNoFigura: (f: unknown) => string;
+  icAvisoNoFigura: (f: unknown) => string;
   icResolverToque: (id: unknown, v: unknown[], m: (c: number) => string) => { tipo: string; id?: string; mensaje?: NonNullable<Msg> };
 };
 const ic = cargarFuente<Ic>([
   'Flujos/src/core/sin-agente/mensajes.js', 'Flujos/src/core/texto/parrafos.js',
   'Flujos/src/modulos/productos/lista-de-catalogo.js', 'Flujos/src/modulos/productos/intencion-de-catalogo.js',
-], ['icPideListado', 'icIntencion', 'icMensajeLista', 'icResolverToque', 'icTextoNoFigura']);
+], ['icPideListado', 'icIntencion', 'icMensajeLista', 'icResolverToque', 'icTextoNoFigura', 'icAvisoNoFigura']);
 const monto = (c: number) => 'Bs ' + c / 100;
 const PATRON = /^[a-z0-9:_-]{1,200}$/;
 const AREAS = ['Televisores · LED', 'Audio', 'Cocina', 'Hogar', 'Jardín', 'Deportes', 'Juguetes', 'Libros', 'Ropa', 'Zapatos', 'Mascotas', 'Oficina'];
@@ -222,7 +223,7 @@ describe('icIntencion: la categoría nombrada gana al listado genérico', () => 
 
 // Mutaciones de #1147 (28/11/2026): un término por cada IC_SERVICIO, «imágenes», sinónimos, pantallas de X, enlaces, groserías por palabra y tildes.
 describe('mutaciones de #1147: intención', () => {
-  const EOSO = 'Eso no figura en nuestro catálogo; estas son las categorías que tenemos.';
+  const EOSO = 'Esto es lo que ofrecemos: estas son las categorías que tenemos.';
   // Cada término de `IC_SERVICIO`: sin él, «¿tienen X?» sería `sin_categoria`; con él, nunca se niega.
   const SERVICIOS = ['envio', 'envios', 'envia', 'enviar', 'delivery', 'deliveri', 'entrega', 'entregas', 'despacho', 'despachos', 'domicilio', 'garantia', 'garantias', 'stock',
     'existencia', 'existencias', 'disponibilidad', 'facturacion', 'factura', 'facturas', 'tarjeta', 'tarjetas', 'credito', 'cuota', 'cuotas', 'horario', 'horarios', 'ubicacion',
@@ -261,7 +262,7 @@ describe('mutaciones de #1147: intención', () => {
       expect(t, x).toBe(EOSO);
       expect(t, x).not.toContain(x);
     }
-    expect(ic.icTextoNoFigura(['carajo', 'bicis'])).toBe('"bicis" no figura en nuestro catálogo; estas son las categorías que tenemos.');
+    expect(ic.icTextoNoFigura(['carajo', 'bicis'])).toBe('Sobre "bicis", esto es lo que ofrecemos: estas son las categorías que tenemos.');
   });
   it('M-A NIEGA: si el cliente escribió la palabra con y sin tilde, se cita la forma con tilde («técnico o tecnico»)', () => {
     for (const t of ['¿tienen técnico o tecnico?', '¿tienen tecnico o técnico?']) {
@@ -315,7 +316,7 @@ describe('mutaciones de #1147: lista de categorías, toque viejo y remisión de 
   });
 });
 
-// Decisión de Andres (28/11/2026), revisión r3 B-1: lo nombrado que NO está en el catálogo se dice «"X" no figura en nuestro catálogo; estas son las
+// Decisión de Andres (28/11/2026), revisión r3 B-1: lo nombrado que NO está en el catálogo se dice «Sobre "X", esto es lo que ofrecemos: estas son las
 // categorías que tenemos», con la lista y el botón. NUNCA «no tenemos X» ni «No encuentro eso». Una lista negra de servicios no tiene fin: la garantía
 // no es la lista, es lo que se afirma.
 describe('B-1 (28/11): lo que no está en el catálogo «no figura»; jamás «no tenemos»', () => {
@@ -334,7 +335,7 @@ describe('B-1 (28/11): lo que no está en el catálogo «no figura»; jamás «n
       const m = ic.icMensajeLista(electro, monto, { faltan: r.faltan, enlace: 'https://catalogo.ejemplo.test/c/abc' })!;
       expect(m, t).not.toBeNull();
       for (const x of [m.texto, m.respaldo, JSON.stringify(m.payload)]) {
-        expect(x, t).toContain('no figura en nuestro catálogo; estas son las categorías que tenemos.');
+        expect(x, t).toContain('esto es lo que ofrecemos: estas son las categorías que tenemos.');
         expect(x, t).not.toMatch(PROHIBIDO);
       }
       expect(m.payload.interactive.type, t).toBe('list');
@@ -354,9 +355,9 @@ describe('B-1 (28/11): lo que no está en el catálogo «no figura»; jamás «n
   it('el contrato: `icMensajeLista` con `faltan` arma el texto correcto (también con una sola categoría y con varias cosas) y nunca el prohibido', () => {
     const una = [{ id: 'a', nombre: 'LED 50', area: 'Televisores', precioCentavos: 100, moneda: 'BOB' }];
     const m = ic.icMensajeLista(una, monto, { faltan: ['bicicletas'] })!;
-    expect(m.texto).toBe('"bicicletas" no figura en nuestro catálogo; estas son las categorías que tenemos.');
+    expect(m.texto).toBe('Sobre "bicicletas", esto es lo que ofrecemos: estas son las categorías que tenemos.');
     expect(m.filas.map((f) => f.id)).toEqual(['cat:televisores']);
-    expect(ic.icTextoNoFigura(['bicis', 'motos'])).toBe('"bicis" y "motos" no figuran en nuestro catálogo; estas son las categorías que tenemos.');
+    expect(ic.icTextoNoFigura(['bicis', 'motos'])).toBe('Sobre "bicis" y "motos", esto es lo que ofrecemos: estas son las categorías que tenemos.');
     expect(ic.icTextoNoFigura([])).toBe('');
     expect(ic.icMensajeLista(una, monto, { faltan: ['x'] })!.respaldo).not.toMatch(PROHIBIDO);
     // Sin `faltan`, la lista de una sola categoría sigue siendo de productos.
@@ -370,7 +371,7 @@ describe('B-1 (28/11): lo que no está en el catálogo «no figura»; jamás «n
 // Revisión r4 (28/11): `icTextoNoFigura` se defiende sola (I-1), «bicis y teles» muestra los televisores más el aviso (I-2), y los menores M-A/B/C.
 describe('r4: I-1, I-2 y menores', () => {
   const PROHIBIDO = /no tenemos|no tengo|no hay |no encuentro|no manejamos|no vendemos|no contamos/i;
-  const EOSO = 'Eso no figura en nuestro catálogo; estas son las categorías que tenemos.';
+  const EOSO = 'Esto es lo que ofrecemos: estas son las categorías que tenemos.';
   it('I-1 NIEGA: un llamador que pasa directo una URL, una marca de formato o una cita larga no la ve citada', () => {
     const url = ic.icTextoNoFigura(['https://mal.test/x']);
     expect(url).not.toContain('mal.test');
@@ -379,7 +380,7 @@ describe('r4: I-1, I-2 y menores', () => {
     expect(marca).not.toMatch(/[*_]|www|mal\.test/);
     expect(ic.icTextoNoFigura(['x'.repeat(60)])).not.toContain('xxxx');
     expect(ic.icTextoNoFigura(['una dos tres cuatro'])).toBe(EOSO);
-    expect(ic.icTextoNoFigura(['*bicis*'])).toBe('"bicis" no figura en nuestro catálogo; estas son las categorías que tenemos.');
+    expect(ic.icTextoNoFigura(['*bicis*'])).toBe('Sobre "bicis", esto es lo que ofrecemos: estas son las categorías que tenemos.');
   });
   it('I-1 NIEGA: como máximo 3 elementos', () => {
     const t = ic.icTextoNoFigura(['a1', 'b2', 'c3', 'd4', 'e5']);
@@ -389,7 +390,7 @@ describe('r4: I-1, I-2 y menores', () => {
   it('I-2: «bicis y teles» muestra los televisores MÁS el aviso de lo que no figura, no la lista de categorías', () => {
     const r = por('bicis y teles');
     const m = ic.icMensajeLista(electro, monto, { catId: r.catIds[0], faltan: r.faltan })!;
-    expect(m.texto).toContain('"bicis" no figura en nuestro catálogo.');
+    expect(m.texto).toContain('Sobre "bicis", esto es lo que ofrecemos:');
     expect(m.texto).toContain('Estos son los productos de');
     expect(m.texto).not.toMatch(PROHIBIDO);
     expect(m.filas.some((f) => f.id.startsWith('cat:'))).toBe(false);
@@ -413,5 +414,27 @@ describe('r4: I-1, I-2 y menores', () => {
     const m = ic.icMensajeLista(electro, monto, { faltan: r.faltan })!;
     expect(m.texto).toBe(EOSO);
     expect(JSON.stringify(m)).not.toMatch(/mierda/i);
+  });
+});
+
+// En positivo (botón de Andres del 05/12/2026; regla del 01/12): el texto común de lo que no está en el catálogo cita lo pedido y muestra
+// lo que hay, sin «no», «nunca», «ningún» ni «tampoco», y sin tú ni usted (vale para los dos tratos). Prueba negada: ninguna entrada lo vuelve negativo.
+describe('«no figura» pasa a positivo (05/12/2026), negada', () => {
+  const NEGACION = /\b(no|nunca|ning[uú]n\w*|tampoco|figuran?)\b/i;
+  const TRATO = /\b(t[uú]|usted|te|le)\b/i;
+  const entradas: unknown[] = [['bicis'], ['bicis', 'motos'], ['a1', 'b2', 'c3', 'd4'], ['carajo'], ['https://mal.test/x'], ['una dos tres cuatro'], ['*bicis*'], ['cámaras']];
+  it('icTextoNoFigura e icAvisoNoFigura nunca llevan una negación ni un trato', () => {
+    for (const f of entradas) {
+      for (const t of [ic.icTextoNoFigura(f), ic.icAvisoNoFigura(f)]) {
+        expect(t, JSON.stringify(f)).not.toMatch(NEGACION);
+        expect(t, JSON.stringify(f)).not.toMatch(TRATO);
+      }
+    }
+  });
+  it('la forma exacta: cita lo pedido y remite a las categorías', () => {
+    expect(ic.icTextoNoFigura(['bicis'])).toBe('Sobre "bicis", esto es lo que ofrecemos: estas son las categorías que tenemos.');
+    expect(ic.icTextoNoFigura(['carajo'])).toBe('Esto es lo que ofrecemos: estas son las categorías que tenemos.');
+    expect(ic.icTextoNoFigura([])).toBe('');
+    expect(ic.icAvisoNoFigura(['bicis', 'motos'])).toBe('Sobre "bicis" y "motos", esto es lo que ofrecemos:');
   });
 });

@@ -37,8 +37,8 @@ interface Conversacion {
  * decir que no está.
  */
 const ADJUNTOS: Record<string, string> = {
-  image: '🧾 Imagen — puede ser el comprobante',
-  document: '📄 Documento — puede ser el comprobante',
+  image: '🖼 Imagen recibida',
+  document: '📄 Documento recibido',
   audio: '🎤 Audio',
   location: '📍 Ubicación',
   order: '🛒 Pedido del catálogo',

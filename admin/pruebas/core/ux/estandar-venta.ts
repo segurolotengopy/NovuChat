@@ -115,7 +115,9 @@ export const SIN_ADAPTADOR: Record<string, ExcepcionConVencimiento> = {
 
 const esLista = (e: Enviado): boolean => e.payload['type'] === 'interactive' && (e.payload['interactive'] as J | undefined)?.['type'] === 'list';
 const filasDe = (e: Enviado): J[] => (((e.payload['interactive'] as J | undefined)?.['action'] as J | undefined)?.['sections'] as J[] | undefined)?.flatMap((s) => (s['rows'] as J[] | undefined) ?? []) ?? [];
-const urlDeBoton = (e: Enviado): string => String((((e.payload['interactive'] as J | undefined)?.['action'] as J | undefined)?.['parameters'] as J | undefined)?.['url'] ?? '');
+// El enlace del dato del comercio, SIN el parámetro `pais=xx` que algunos flujos agregan por código según el país del remitente (Casa Bermejo, PR-2, 02/12/2026): el estándar mira que el botón lleve «el enlace del comercio», no el país.
+const sinPais = (u: string): string => u.replace(/[?&]pais=[a-z]{2}(?=#|$)/i, '');
+const urlDeBoton = (e: Enviado): string => sinPais(String((((e.payload['interactive'] as J | undefined)?.['action'] as J | undefined)?.['parameters'] as J | undefined)?.['url'] ?? ''));
 const esEnlace = (e: Enviado): boolean => e.payload['type'] === 'interactive' && (e.payload['interactive'] as J | undefined)?.['type'] === 'cta_url';
 const esInteractivoE = (e: Enviado): boolean => e.payload['type'] === 'interactive';
 const textoDe = (t: Turno): string => t.mensajes.map((e) => e.cuerpo).join('\n');

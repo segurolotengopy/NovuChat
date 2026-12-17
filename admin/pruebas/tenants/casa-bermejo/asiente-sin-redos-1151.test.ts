@@ -7,9 +7,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { cargarFuente } from '../../core/fuente-vm';
+import { RUTAS_COMUNES_E3 } from './librerias-comunes-e3';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '../../../../Flujos/clientes/casa-bermejo/src/lib');
-const B = cargarFuente<Record<string, (t: string) => any>>([join(RAIZ, 'bm.js'), join(RAIZ, 'bm-venta.js')], ['bmAsiente', 'bmSinConfirmacion']);
+const B = cargarFuente<Record<string, (t: string) => any>>([join(RAIZ, '../../../../src/core/texto/utilidades-de-texto.js'), join(RAIZ, '../../../../src/modulos/venta-digital/carrito.js'), join(RAIZ, '../../../../src/modulos/venta-digital/montos-del-texto.js'), ...RUTAS_COMUNES_E3, join(RAIZ, 'bm.js'), join(RAIZ, 'bm-venta.js')], ['bmAsiente', 'bmSinConfirmacion']);
 
 describe('bmAsiente: sin ReDoS y sin perder los asentimientos reales', () => {
   it('«pon un un » repetido 150 veces (y variantes) responde en menos de 50 ms y no es asentimiento', () => {

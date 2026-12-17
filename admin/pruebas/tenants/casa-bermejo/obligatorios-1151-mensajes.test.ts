@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import type { J } from '../../lib/flujo';
 import type { ResultadoTurno } from '../../lib/n8n-de-mentira';
 import { cargarFuente } from '../../core/fuente-vm';
+import { RUTAS_COMUNES_E3 } from './librerias-comunes-e3';
 import { ANA, CARPETA, catalogoOk, crear, hablar, modelo, mLista, mTexto, mAudio, mDocumento, mImagen, mSticker, mUbicacion } from './mundo';
 import { ENLACE_CATALOGO, electro } from './catalogo-electro';
 
@@ -43,17 +44,17 @@ describe('O1: «no figura» lo arma la pieza común, no Bermejo', () => {
   it('el texto emitido es EXACTAMENTE el de la pieza común', () => {
     const t = fig('¿tienen bicicletas?');
     expect(t).toContain(COMUN['icTextoNoFigura']!(['bicicletas']));
-    expect(t).toContain('"bicicletas" no figura en nuestro catálogo; estas son las categorías que tenemos.');
+    expect(t).toContain('Sobre "bicicletas", esto es lo que ofrecemos: estas son las categorías que tenemos.');
   });
   it('conserva las tildes de lo que escribió el cliente («cámaras»)', () => {
     const t = fig('¿tienen cámaras?');
-    expect(t).toContain('"cámaras" no figura');
+    expect(t).toContain('Sobre "cámaras", esto es lo que ofrecemos');
     expect(t).not.toContain('"camaras"');
   });
   it('NO cita una grosería («putas»): sale «Eso no figura…»', () => {
     const t = fig('¿tienen putas?');
     expect(t).not.toMatch(/putas/i);
-    expect(t).toContain('Eso no figura en nuestro catálogo');
+    expect(t).toContain('Esto es lo que ofrecemos');
   });
   it('tope de elementos citados: nunca más de 3 (los fija la pieza común)', () => {
     const t = fig('¿tienen teles, bicicletas, cámaras, drones y patines?');
@@ -66,15 +67,23 @@ describe('O1: «no figura» lo arma la pieza común, no Bermejo', () => {
     const t = fig('¿tienen pantallas para la compu?');
     expect(t).not.toMatch(/Estos son los productos de Televisores/);
     expect(t).not.toMatch(/TELEVISOR/);   // ni una lista ni una viñeta de televisores
-    expect(t).not.toMatch(/no figura/);   // y tampoco se niega
+    expect(t).not.toMatch(/lo que ofrecemos/);   // y tampoco se niega
+  });
+  it('«Buenos Aires» es un lugar: NO lleva a Aires acondicionados (Andres, 09/12/2026); «aires» a secas sí', () => {
+    for (const frase of ['¿tienen envío a Buenos Aires?', '¿hacen envíos a Bs. Aires?', 'tienen todo en buenos aires?']) {
+      const t = fig(frase);
+      expect(t, frase).not.toMatch(/Estos son los productos de Aires/);
+      expect(t, frase).not.toMatch(/AIRE ACONDICIONADO/);
+    }
+    expect(fig('¿tienen aires?')).toMatch(/Estos son los productos de Aires/);
   });
   it('«pantallas» a secas SÍ es un televisor (no se niega)', () => {
     const t = fig('¿tienen pantallas?');
     expect(t).toMatch(/Estos son los productos de Televisores/);
-    expect(t).not.toMatch(/no figura/);
+    expect(t).not.toMatch(/lo que ofrecemos/);
   });
   it('«¿tienen menú?» NO produce «"menú" no figura»', () => {
-    const t = fig('¿tienen menú?');    expect(t).not.toMatch(/men[uú]"? no figura/i);
+    const t = fig('¿tienen menú?');    expect(t).not.toMatch(/Sobre "men[uú]"/i);
     expect(t).not.toMatch(/"men/i);
   });
   it('«bicis y teles»: los televisores MÁS el aviso de la pieza común', () => {
@@ -138,19 +147,19 @@ describe('O3: todo texto fijo sale bien en los DOS tratamientos (prueba por prop
       });
     }
   }
-  // PROPIEDAD ESTÁTICA: todo literal de texto de «Armar mensajes» que esté en tuteo tiene que CONVERTIRSE limpio con `bmAUsted` (o estar escrito en las dos formas con `usted ?`); así ningún texto fijo que los escenarios no alcanzan (QR anulado, «¿Cómo prefieres recibir…?») sale tuteado en «usted».
+  // PROPIEDAD ESTÁTICA: todo literal de texto de «Armar mensajes» que esté en tuteo tiene que CONVERTIRSE limpio con `utAUsted` (o estar escrito en las dos formas con `usted ?`); así ningún texto fijo que los escenarios no alcanzan (QR anulado, «¿Cómo prefieres recibir…?») sale tuteado en «usted».
   it('todo literal de «Armar mensajes» con tuteo se convierte limpio a «usted»', () => {
-    const B = cargarFuente<Record<string, (t: string) => string>>([join(CARPETA, 'src/lib/bm.js')], ['bmAUsted']);
+    const B = cargarFuente<Record<string, (t: string) => string>>([join(RAIZ, 'Flujos/src/core/texto/utilidades-de-texto.js'), join(RAIZ, 'Flujos/src/modulos/venta-digital/carrito.js'), join(RAIZ, 'Flujos/src/modulos/venta-digital/montos-del-texto.js'), ...RUTAS_COMUNES_E3, join(CARPETA, 'src/lib/bm.js')], ['utAUsted']);
     const src = fuente('Flujos/clientes/casa-bermejo/src/nodos/armar-mensajes.js').split('\n').filter((l) => !/^\s*\/\//.test(l) && !/\busted\b/.test(l)).join('\n');   // una línea que decide por `usted` ya trae las dos formas escritas (la cubren los escenarios)
     const literales = [...src.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map((x) => x[1]!).filter((x) => /[a-záéíóú]{3,}\s+[a-záéíóú]{2,}/i.test(x) && TUTEO.test(x));
     expect(literales.length, 'la propiedad no encontró ningún literal con tuteo: ¿cambió el fuente?').toBeGreaterThan(0);
-    const sinConvertir = literales.filter((x) => TUTEO.test(B['bmAUsted']!(x)));
+    const sinConvertir = literales.filter((x) => TUTEO.test(B['utAUsted']!(x)));
     expect(sinConvertir).toEqual([]);
   });
-  it('el conversor a «usted» cubre los imperativos de las listas (propiedad directa sobre bmAUsted)', () => {
-    const B = cargarFuente<Record<string, (t: string) => string>>([join(CARPETA, 'src/lib/bm.js')], ['bmAUsted']);
+  it('el conversor a «usted» cubre los imperativos de las listas (propiedad directa sobre utAUsted)', () => {
+    const B = cargarFuente<Record<string, (t: string) => string>>([join(RAIZ, 'Flujos/src/core/texto/utilidades-de-texto.js'), join(RAIZ, 'Flujos/src/modulos/venta-digital/carrito.js'), join(RAIZ, 'Flujos/src/modulos/venta-digital/montos-del-texto.js'), ...RUTAS_COMUNES_E3, join(CARPETA, 'src/lib/bm.js')], ['utAUsted']);
     const casos = ['Elige uno para agregarlo a tu pedido.', 'Toca «Ver más» para seguir.', 'Mira todo el catálogo: https://x.test', 'Pídeme el resto por categoría.', 'Míralos en el catálogo.', 'Dime cuál buscas y te lo muestro.', 'Escríbeme qué buscas y te ayudo.'];
-    for (const c of casos) expect(B['bmAUsted']!(c), c).not.toMatch(TUTEO);
+    for (const c of casos) expect(B['utAUsted']!(c), c).not.toMatch(TUTEO);
   });
 });
 

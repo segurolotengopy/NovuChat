@@ -43,6 +43,12 @@
 #         · falta el mapa (alias real), las credenciales no están atadas al número, hay cruce relé/envío o falta/repite la alerta;
 #         · el flujo vivo está ACTIVO y su borrador difiere de la versión publicada (cambios sin publicar que se pisarían).
 #       Idempotente: con el flujo ya igual a la versión nueva (nodo por nodo, conexiones y ajustes) dice «nada que hacer» y sale 0.
+#       --guardar-ejecuciones <hasta> (solo con --recargar): enciende el guardado de ejecuciones DEL FLUJO DE ESE ALIAS para poder ver la
+#       causa de un fallo: el flujo que se escribe lleva settings.saveDataSuccessExecution='all' y saveDataErrorExecution='all' (el resto
+#       de settings, igual). <hasta> es una fecha-hora ISO CON zona (p. ej. 2026-12-17T12:00-04:00 o ...Z), en el futuro y a no más de
+#       7 días; si no, rechaza con 2 sin tocar n8n. El script imprime hasta cuándo debe quedar encendido; NO lo apaga solo: para apagarlo
+#       se corre --recargar SIN la opción (vuelve a 'none', que es lo que trae Flujos/salida-de-persona.json). La relectura y el
+#       «nada que hacer» comparan contra los ajustes esperados de cada caso (con o sin la opción).
 #       --credenciales-del-vivo (solo con --recargar; no se combina con --cred-*): en lugar de los tres nombres, toma de ESE flujo vivo
 #       (ya validado como propio) el nombre y el tipo de la credencial de cada rol (ingesta: Reclamar, Leer adjunto, Confirmar; envío:
 #       Enviar por Graph, Subir a Meta, Enviar adjunto por Graph; relé: Enviar por el relé), por id contra la lista viva, e imprime los
@@ -162,8 +168,8 @@
 # y no admite --flujo. El respaldo no lleva la ruta ni la clave del timbre (el path va como
 # <capacidad> con su sha256); sí lleva ids, nombres, phoneNumberId y URL del relé.
 set -euo pipefail
-# Las variables TIMBRE_CRED_* las FIJA este script a partir del mapa (--cred-*); una heredada del entorno no vale.
-unset TIMBRE_CRED_INGESTA TIMBRE_CRED_ENVIO TIMBRE_CRED_RELE
+# Las variables TIMBRE_CRED_* y TIMBRE_GUARDAR_EJECUCIONES las FIJA este script (mapa --cred-* y --guardar-ejecuciones); una heredada del entorno no vale.
+unset TIMBRE_CRED_INGESTA TIMBRE_CRED_ENVIO TIMBRE_CRED_RELE TIMBRE_GUARDAR_EJECUCIONES
 ESTE="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$ESTE")/.." || exit 1
 
@@ -183,6 +189,7 @@ ALIAS_ENSAYO="demoA demoB"
 export TIMBRE_RE_AJENO='segurolotengo|aab1wa|waprod|whatsappmodular|receptor|otp'
 # Nombres REALES de las credenciales existentes de un cliente (vacíos = los de ensayo, derivados del alias).
 CRED_INGESTA=""; CRED_ENVIO=""; CRED_RELE=""; CRED_DADAS=0; CRED_DEL_VIVO=0
+GUARDAR_HASTA=""
 fijar_modo() { [[ "$MODO" == cargar ]] || { echo "✗ Un solo modo a la vez (--activar, --recargar, --quitar, --crear-credenciales, --crear-rele-inerte o --quitar-credenciales)" >&2; exit 2; }; MODO="$1"; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -200,6 +207,7 @@ while [[ $# -gt 0 ]]; do
     --cred-envio)  [[ $# -ge 2 ]] || { echo "✗ --cred-envio necesita el nombre de la credencial" >&2; exit 2; }; CRED_ENVIO="$2"; CRED_DADAS=$((CRED_DADAS + 1)); shift 2 ;;
     --cred-rele)   [[ $# -ge 2 ]] || { echo "✗ --cred-rele necesita el nombre de la credencial" >&2; exit 2; }; CRED_RELE="$2"; CRED_DADAS=$((CRED_DADAS + 1)); shift 2 ;;
     --credenciales-del-vivo) CRED_DEL_VIVO=1; shift ;;
+    --guardar-ejecuciones) [[ $# -ge 2 ]] || { echo "✗ --guardar-ejecuciones necesita la fecha-hora límite (ISO con zona)" >&2; exit 2; }; GUARDAR_HASTA="$2"; shift 2 ;;
     --rele-inerte) RELE_INERTE=1; shift ;;
     --canal-graph) CANAL_GRAPH=1; shift ;;
     --proyecto)    [[ $# -ge 2 ]] || { echo "✗ --proyecto necesita un id" >&2; exit 2; }; PROYECTO="$2"; PROYECTO_EXPLICITO=1; shift 2 ;;
@@ -242,6 +250,20 @@ validar_mapa() {
     echo "✗ Los tres roles (ingesta, envío y relé) tienen que nombrar credenciales DISTINTAS: el nodo que manda a Meta o al relé nunca lleva la de ingesta. No se tocó n8n." >&2; exit 2
   fi
 }
+# --guardar-ejecuciones: solo con --recargar, fecha-hora ISO con zona, futura y a no más de 7 días. Antes de cualquier llamada a n8n.
+if [[ -n "$GUARDAR_HASTA" ]]; then
+  if [[ "$MODO" != recargar ]]; then echo "✗ --guardar-ejecuciones solo acompaña a --recargar. No se tocó n8n." >&2; exit 2; fi
+  if ! [[ "$GUARDAR_HASTA" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2})?(Z|[+-][0-9]{2}:[0-9]{2})$ ]]; then
+    echo "✗ --guardar-ejecuciones necesita una fecha-hora ISO CON zona (p. ej. 2026-12-17T12:00-04:00). No se tocó n8n." >&2; exit 2
+  fi
+  _ahora="$(date +%s)"
+  if ! _hasta_s="$(date -d "$GUARDAR_HASTA" +%s 2>/dev/null)" || [[ ! "$_hasta_s" =~ ^[0-9]+$ ]]; then
+    echo "✗ --guardar-ejecuciones: la fecha-hora no es válida. No se tocó n8n." >&2; exit 2
+  fi
+  if (( _hasta_s <= _ahora )); then echo "✗ --guardar-ejecuciones: la fecha-hora ya pasó (tiene que estar en el futuro). No se tocó n8n." >&2; exit 2; fi
+  if (( _hasta_s - _ahora > 7 * 86400 )); then echo "✗ --guardar-ejecuciones: no puede pasar de 7 días desde ahora. No se tocó n8n." >&2; exit 2; fi
+  export TIMBRE_GUARDAR_EJECUCIONES=1
+fi
 if (( CRED_DEL_VIVO )); then
   if [[ "$MODO" != recargar ]]; then echo "✗ --credenciales-del-vivo solo acompaña a --recargar. No se tocó n8n." >&2; exit 2; fi
   if (( CRED_DADAS > 0 )); then echo "✗ --credenciales-del-vivo no se combina con --cred-ingesta, --cred-envio ni --cred-rele: o los nombres salen del flujo vivo o los da usted. No se tocó n8n." >&2; exit 2; fi
@@ -932,8 +954,13 @@ def cmd_plan(flujo_f, wfs_f, creds_f, tabla_f, path_f, alias, timbre_id, cuerpo_
     for nodo in flujo["nodes"]:
         if nodo.get("name") == "Timbre":
             nodo["webhookId"] = webhook_id(alias)  # estable por alias: no depende de guardar desde el editor
+    ajustes_out = dict(flujo.get("settings") or {})
+    if modo == "recargar" and os.environ.get("TIMBRE_GUARDAR_EJECUCIONES") == "1":
+        # --guardar-ejecuciones: solo estas dos claves; el resto de settings no cambia. Sin la opción vale lo que trae el JSON ('none').
+        ajustes_out["saveDataSuccessExecution"] = "all"
+        ajustes_out["saveDataErrorExecution"] = "all"
     cuerpo = {"name": n["flujo"], "nodes": flujo["nodes"], "connections": flujo["connections"],
-              "settings": flujo.get("settings", {})}
+              "settings": ajustes_out}
     escribir_600(cuerpo_out, json.dumps(cuerpo, ensure_ascii=False))
     escribir_600(plan_out, json.dumps({
         "wfId": w[0]["id"] if w else "", "wfActivo": bool(w[0].get("active")) if w else False,
@@ -1665,6 +1692,10 @@ if [[ "$MODO" == recargar ]]; then
     falla "el plan se aborta (no se escribió nada):"; echo "$SAL" >&2; exit 2
   fi
   echo "$SAL"
+  if [[ -n "$GUARDAR_HASTA" ]]; then
+    nota "guardado de ejecuciones: con --aplicar queda ENCENDIDO ('all') hasta ${GUARDAR_HASTA}; el flujo guardará todas sus ejecuciones (exitosas y con error)"
+    nota "NO se apaga solo: pasada esa hora, corra --recargar con los mismos argumentos y SIN --guardar-ejecuciones (vuelve a 'none')"
+  fi
   RELE_IGUAL="$(py rele_igual "$WORK/cuerpo-flujo.json" "$WORK/vivo.json")" || { falla "no pude comparar la URL del relé del flujo vivo con la que se escribiría"; exit 3; }
   if [[ "$RELE_IGUAL" != igual ]]; then
     falla "la URL del relé que se escribiría NO es la del flujo vivo (¿falta o sobra --rele-inerte --canal-graph, o cambió la fila del relé de la tabla?): --recargar no cambia el relé de pasada. No se escribió nada."; exit 2

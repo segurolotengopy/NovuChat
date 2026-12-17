@@ -7,8 +7,10 @@ import { TextoSeguro } from '../../central/componentes/TextoSeguro';
 import { descargarCsv } from '../../central/lib/exportar';
 import { enlaceDelPedido } from './ubicacion';
 import { notaDelCliente, ROTULO_NOTA_CLIENTE } from './notaDelCliente';
+import { contactoDelPedido } from './contacto';
 import { useSesion } from '../../core/lib/contexto';
 import { rolEn } from '../../core/lib/sesion';
+import { Pista } from '../../central/componentes/Pista';
 import {
   estaAnulado, estaAnulando, estaConfirmando, leerErrorDeAnular, leerErrorDeConfirmar, puedeAnularse, puedeConfirmarse,
   rechazoDelPedido, TEXTO_CONFIRMAR_ANULACION, type AvisoDeRechazo, type ResultadoDeError,
@@ -59,6 +61,7 @@ interface Pedido {
   costoEnvio?: unknown;
   entrega?: unknown;
   direccion?: unknown;
+  contacto?: unknown;
   /** Opcional: `{ lat, lng }` si el cliente compartió su ubicación (delivery). */
   ubicacion?: unknown;
   /** Opcional: cómo llegar, escrito por el cliente («a media cuadra del gas»). */
@@ -277,10 +280,12 @@ export function Pedidos() {
 
   return (
     <section>
-      <h2>Pedidos</h2>
-      <p className="ayuda">
-        Lo que hay que preparar y entregar, del más nuevo al más viejo.
-      </p>
+      <div className="titulo-con-pista">
+        <h2>Pedidos</h2>
+        <Pista de="Pedidos">
+          Lo que hay que preparar y entregar, del más nuevo al más viejo.
+        </Pista>
+      </div>
 
       {/* LO QUE ESTA PANTALLA TODAVÍA NO MUESTRA, DICHO ACÁ Y NO ESCONDIDO.
           Un pedido tomado por WhatsApp con QR llega con origen «whatsapp»
@@ -328,6 +333,7 @@ export function Pedidos() {
               const entrega = ENTREGA[String(p.entrega ?? '')] ?? null;
               const enlaceMaps = enlaceDelPedido(p);
               const notaCliente = notaDelCliente(p.notaCliente);
+              const contacto = contactoDelPedido(p.contacto);
               return (
                 <li key={p.id} className="tarjeta pedido">
                   <div className="pedido-cabecera">
@@ -345,6 +351,14 @@ export function Pedidos() {
                   {entrega && <p className="pedido-entrega">{entrega}</p>}
                   {typeof p.direccion === 'string' && p.direccion !== '' && (
                     <p className="pedido-direccion"><TextoSeguro valor={p.direccion} maxLargo={200} /></p>
+                  )}
+                  {/* CONTACTO: nombre y celular de quien recibe o retira (pedidos de WhatsApp). Texto seguro, saneado otra vez. */}
+                  {contacto && (
+                    <p className="pedido-contacto">
+                      {contacto.nombre && <>Nombre: <TextoSeguro valor={contacto.nombre} maxLargo={80} /></>}
+                      {contacto.nombre && contacto.celular && ' · '}
+                      {contacto.celular && <>Celular: <TextoSeguro valor={contacto.celular} maxLargo={15} /></>}
+                    </p>
                   )}
                   {/* REFERENCIA PARA LLEGAR: texto del cliente, opcional (los
                       pedidos sin ella quedan igual). Como todo texto del

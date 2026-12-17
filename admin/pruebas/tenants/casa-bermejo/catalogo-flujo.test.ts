@@ -91,6 +91,13 @@ describe('el Bearer del tenant solo sale hacia el host de la tienda', () => {
     for (const url of ['=https://otro.ejemplo' + ruta, '=https://novutienda-sitio-stg.web.app:8443' + ruta, '=https://u' + String.fromCharCode(64) + 'novutienda-sitio-stg.web.app' + ruta, '=https://novutienda-sitio-stg.web.app.evil.test' + ruta,
       '=https://novutienda-sitio-stg.web.app/api/novuchat/v1/catalogo?mercado=AR', '=https://novutienda-sitio-stg.web.app/api/novuchat/v1/catalogo?mercado=BO', '=https://novutienda-sitio-stg.web.app/api/novuchat/v1/catalogo?mercado={{ $json.m }}', '=https://novutienda-sitio-stg.web.app/api/novuchat/v1/inventario', '={{ $json.url }}']) expect(C.anfitrionPermitido(url, 'Traer catálogo')).toBe(false);
     expect(C.anfitrionPermitido('=https://novutienda-sitio-stg.web.app' + ruta, 'Traer catálogo')).toBe(true);
+    // La producción de NovuTienda de este comercio: el host exacto entra; sus parecidos, no.
+    expect(C.anfitrionPermitido('=https://casabermejo-prod.web.app' + ruta, 'Traer catálogo')).toBe(true);
+    for (const url of ['=https://casabermejo-prod.web.app.evil.test' + ruta, '=https://casabermejo-prod.web.app:8443' + ruta, '=http://casabermejo-prod.web.app' + ruta, '=https://casabermejo.web.app' + ruta, '=https://x.casabermejo-prod.web.app' + ruta]) expect(C.anfitrionPermitido(url, 'Traer catálogo')).toBe(false);
+    // El dominio propio de la tienda de producción, con y sin «www»: los dos exactos entran; sus parecidos, no.
+    for (const h of ['casasmartbermejo.com', 'www.casasmartbermejo.com']) expect(C.anfitrionPermitido('=https://' + h + ruta, 'Traer catálogo')).toBe(true);
+    for (const url of ['=https://casasmartbermejo.com.evil.test' + ruta, '=https://x.casasmartbermejo.com' + ruta, '=https://casasmartbermejo.com:8443' + ruta, '=http://casasmartbermejo.com' + ruta, '=https://casasmartbermejo.co' + ruta, '=https://casasmartbermejo.com/api/novuchat/v1/inventario', '=https://u' + String.fromCharCode(64) + 'casasmartbermejo.com' + ruta]) expect(C.anfitrionPermitido(url, 'Traer catálogo')).toBe(false);
+    expect(C.ANFITRIONES_TIENDA).toEqual(['novutienda-sitio-stg.web.app', 'casabermejo-prod.web.app', 'casasmartbermejo.com', 'www.casasmartbermejo.com']);
     expect(C.anfitrionPermitido('=REEMPLAZAR_URL_CATALOGO' + ruta, 'Traer catálogo')).toBe(true);
     expect(C.ANFITRIONES_TIENDA.every((h) => /^[a-z0-9.-]+$/.test(h))).toBe(true);
   });

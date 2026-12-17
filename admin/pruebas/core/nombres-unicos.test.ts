@@ -41,6 +41,11 @@ const AV_DOS_BIBLIOTECAS = ['avAjustarFinal', 'avCanon', 'avCoincide', 'avCortar
 const MOTIVO_AV = 'Dos bibliotecas distintas con el mismo prefijo (avisos de la venta digital y avisos al restaurante): ningún flujo incluye las dos. '
   + 'La de venta digital se renombra en la Etapa 5 de la migración de Walisuma y Bermejo, cuando mueve los avisos.';
 
+/** El bloque de accesores de «Config base» (`ficha.js`, copiado byte a byte en `datos-del-comercio.js`). */
+const DATOS_DEL_COMERCIO_DOS_COPIAS = ['vdCampo', 'vdDato', 'vdFrase', 'vdIntro', 'vdOpciones', 'vdPlantilla', 'vdPrefijoDeFrase', 'vdTextoFijo'];
+const MOTIVO_DATOS = 'Dos copias idénticas (byte a byte, lo vigila `datos-del-comercio.test.ts`) del bloque de accesores de «Config base»: `ficha.js` lo trae con la ficha de la venta común y `datos-del-comercio.js` lo trae solo, para Casa Bermejo, '
+  + 'cuya ficha es propia. Ningún flujo incluye los dos archivos. Se retira `datos-del-comercio.js` cuando Casa Bermejo use `ficha.js` (etapa de la ficha común de su migración).';
+
 /**
  * Nombres repetidos DECLARADOS: nombre → los archivos (relativos a `Flujos/`) que lo declaran, el porqué y hasta cuándo.
  * SOLO BAJA. Medido el 29/11/2026 sobre main (menos las dos copias de nodos que se borraron en la Etapa 1a): 21 nombres en 3 parejas de archivos (`ascendientes` está en dos `.mjs` y no cuenta).
@@ -54,9 +59,26 @@ export const EXCEPCIONES: Record<string, Excepcion> = {
     motivo: 'Defecto preexistente: firmas distintas. La canónica es la de core; la del módulo se renombra en la Etapa 5 de la migración de Walisuma (mueve los avisos), para no regenerar dos veces los JSON de Walisuma y Bermejo.',
     vence: VENCE_MAXIMO,
   },
+  // E2 de Casa Bermejo (15/12/2026): los accesores de «Config base» de `ficha.js` también viven solos en `datos-del-comercio.js`, para el flujo cuyo código propio no usa `ficha.js` entero. Ningún flujo incluye los dos archivos
+  // (declararían lo mismo dos veces); `datos-del-comercio.test.ts` compara el bloque byte a byte con el de `ficha.js`. Se retira la copia cuando todo flujo use `ficha.js`.
+  ...Object.fromEntries(DATOS_DEL_COMERCIO_DOS_COPIAS.map((n) => [n, {
+    archivos: ['src/modulos/venta-digital/datos-del-comercio.js', 'src/modulos/venta-digital/ficha.js'],
+    motivo: MOTIVO_DATOS, vence: VENCE_MAXIMO,
+  }])),
   limpiarRubro: {
     archivos: ['src/core/captacion/procesar-respuesta.js', 'src/modulos/captacion/estado-de-la-conversacion.js'],
     motivo: 'Van en nodos distintos del chat de NovuChat («Procesar respuesta» y «Estado de la conversación»), así que hoy no se pisan. Unificar en la pieza común de captación.',
+    vence: VENCE_MAXIMO,
+  },
+  // B4 (08/12/2026): las variantes de esqueleto de «Carga de entrada» y «Config del negocio» se repiten con otra variante de la misma pieza común. Cada flujo incluye UNA sola por nodo (las marcas `@@<modo><+paquetes>><paquete>` y su equivalente en agenda y venta mínima).
+  ...Object.fromEntries(['cnPrueba', 'cnValorDeMeta'].map((n) => [n, {
+    archivos: ['src/core/sin-agente/agenda/carga-de-entrada.js', 'src/core/sin-agente/turno/carga-de-entrada.js'],
+    motivo: 'Dos variantes de «Carga de entrada»: la de agenda mínima (corre antes de «Config base» y no filtra eventos) y la común de turno. Un flujo incluye UNA por nodo; unificarlas cambiaría la conducta (B4 no la cambia).',
+    vence: VENCE_MAXIMO,
+  }])),
+  limpiarOferta: {
+    archivos: ['src/core/captacion/config-del-negocio.js', 'src/core/sin-agente/chat/config-del-negocio.js'],
+    motivo: 'Dos variantes de «Config del negocio»: la de captación mínima (congelada) y la del chat; un flujo incluye UNA por nodo. Se unifican cuando se retire captación mínima.',
     vence: VENCE_MAXIMO,
   },
 };

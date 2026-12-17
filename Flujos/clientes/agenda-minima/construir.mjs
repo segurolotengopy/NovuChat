@@ -53,12 +53,18 @@ const verificar = process.argv.includes('--verificar');
 const TOPE_DE_NODOS = 77;
 
 const leer = (ruta) => readFileSync(join(AQUI, ruta), 'utf8');
+// Cinco nodos de este flujo son VARIANTES DECLARADAS de core (`Flujos/src/core/sin-agente/agenda/`, B4, 08/12/2026): el archivo vive en core, sin nombres de cliente, y el nodo armado TERMINA en él (lo reconoce M4).
+// La plantilla sigue diciendo `nodos/<archivo>.js`; aquí se resuelve de dónde se lee.
+const NODOS_EN_CORE = Object.fromEntries(['normalizar-entrada', 'config-del-negocio', 'uso-extendido', 'comercio-no-operativo', 'carga-de-entrada']
+  .map((n) => [`nodos/${n}.js`, `../../src/core/sin-agente/agenda/${n}.js`]));
+const fuenteDe = (ruta) => (Object.hasOwn(NODOS_EN_CORE, ruta) ? NODOS_EN_CORE[ruta] : `src/${ruta}`);
 const LIB = leer('src/lib/agenda.js').trimEnd();
 const COMUN = leer('src/nodos/_comun.js').trimEnd();
 const plantilla = JSON.parse(leer('flujo.plantilla.json'));
 
+const MARCADOR_ERROR_WORKFLOW = 'REEMPLAZAR_ID_ERROR_WORKFLOW';
 const VARIANTES = [
-  { archivo: 'agenda-minima.v0.json', quitar: 'Entrada de prueba', nombre: 'NovuChat Bellido — Agendamiento (Pediatría)' },
+  { archivo: 'agenda-minima.v0.json', errorWorkflow: true, quitar: 'Entrada de prueba', nombre: 'NovuChat Bellido — Agendamiento (Pediatría)' },
   { archivo: 'agenda-minima.prueba.json', quitar: 'WhatsApp Trigger', nombre: 'NovuChat — Agenda mínima (v0, prueba)' },
 ];
 
@@ -109,6 +115,24 @@ function conAvisoRecepcion(codigo, marca) {
   return `${codigo.slice(0, codigo.length - propio.length - 1)}${AVISO_RECEPCION_CORE}\n\n${propio}\n`;
 }
 
+// La NEGATIVA SIN RESPALDO (`Flujos/src/core/texto/negativa-sin-respaldo.js`, 10/12/2026): `ctNegativaSinRespaldo` delante del código propio de «Armar mensajes»; nunca se copia.
+const NEGATIVA_CORE = leer('../../src/core/texto/negativa-sin-respaldo.js').trimEnd();
+function conNegativa(codigo, marca) {
+  const propio = leer(`src/${marca.slice('@@'.length)}`).trimEnd();
+  if (!codigo.endsWith(`${propio}\n`)) throw new Error('negativa: el código armado ya no termina en el código propio del nodo');
+  return `${codigo.slice(0, codigo.length - propio.length - 1)}${NEGATIVA_CORE}\n\n${propio}\n`;
+}
+
+// El TRATO de los textos fijos (`Flujos/src/core/texto/utilidades-de-texto.js`, `utAUsted`): los textos del flujo están en tuteo y, con `voz.tratamientoClave === 'usted'`, `agmT` los convierte. La pieza se INCLUYE byte a byte
+// delante del código propio de los nodos que dicen un texto fijo al paciente (y de «Config del negocio», que convierte los textos de respaldo); nunca se copia.
+const UTILIDADES_DE_TEXTO_CORE = leer('../../src/core/texto/utilidades-de-texto.js').trimEnd();
+const NODOS_CON_TRATO = new Set(['Config del negocio', 'Comercio no operativo', 'Armar mensajes']);
+function conUtilidadesDeTexto(codigo, marca) {
+  const propio = leer(fuenteDe(marca.slice(marca.indexOf(':') > 0 ? marca.indexOf(':') + 1 : '@@'.length))).trimEnd();
+  if (!codigo.endsWith(`${propio}\n`)) throw new Error('trato: el código armado ya no termina en el código propio del nodo');
+  return `${codigo.slice(0, codigo.length - propio.length - 1)}${UTILIDADES_DE_TEXTO_CORE}\n\n${propio}\n`;
+}
+
 /** «Armar mensajes» lleva `NIEGA_IA_CORE` justo DELANTE de su propio código (después de la librería y las utilidades). */
 function conReglaDeIdentidad(codigo, marca) {
   const propio = leer(`src/${marca.slice('@@'.length)}`).trimEnd();
@@ -125,14 +149,17 @@ function codigoDe(marca, nodo) {
   const modo = marca.startsWith('@@solo:') ? 'solo' : (marca.startsWith('@@comun:') ? 'comun' : 'todo');
   const ruta = marca.slice(modo === 'solo' ? '@@solo:'.length : (modo === 'comun' ? '@@comun:'.length : '@@'.length));
   if (!/^nodos\/[a-z0-9-]+\.js$/.test(ruta)) throw new Error(`${nodo}: ruta de código no válida: ${marca}`);
-  if (!existsSync(join(AQUI, 'src', ruta))) throw new Error(`${nodo}: no existe src/${ruta}`);
-  const propio = leer(`src/${ruta}`).trimEnd();
+  if (!existsSync(join(AQUI, fuenteDe(ruta)))) throw new Error(`${nodo}: no existe ${fuenteDe(ruta)}`);
+  const propio = leer(fuenteDe(ruta)).trimEnd();
   return (modo === 'solo' ? propio : (modo === 'comun' ? `${COMUN}\n\n${propio}` : `${LIB}\n\n${COMUN}\n\n${propio}`)) + '\n';
 }
 
 function armar(v) {
   const flujo = JSON.parse(JSON.stringify(plantilla));
   flujo.name = v.nombre;
+  // ALERTA DE «ENVÍO INCIERTO» (M6, `settings.errorWorkflow`): solo la salida de producción lleva el marcador EXACTO, que `publicar-flujo.sh` y `preparar-import.sh` resuelven por el nombre
+  // «NovuChat — Error de envío incierto» y FALLAN si no existe. Es un ajuste: 0 nodos y 0 mensajes por conversación (corre solo cuando una ejecución falla). La variante de prueba no lo lleva.
+  if (v.errorWorkflow) flujo.settings = { ...flujo.settings, errorWorkflow: MARCADOR_ERROR_WORKFLOW };
   flujo.nodes = flujo.nodes.filter((n) => n.name !== v.quitar);
   // LA RAMA DEL miniCRM se GENERA (modulo `crm`), no se copia: 8 nodos colgados de «Armar mensajes» ADEMAS de sus conexiones previas, por debajo del envio
   // (y = 640, a la derecha de todo lo demas). Va en las DOS variantes; la de prueba lleva el id de planilla vacio y por eso no escribe en ninguna hoja.
@@ -145,8 +172,9 @@ function armar(v) {
     const js = n.parameters && n.parameters.jsCode;
     if (typeof js === 'string' && js.startsWith('@@')) {
       let armado = codigoDe(js, n.name);
+      if (NODOS_CON_TRATO.has(n.name)) armado = conUtilidadesDeTexto(armado, js);
       if (NODOS_CON_BAJA.has(n.name)) armado = conBaja(armado, js);
-      if (n.name === 'Armar mensajes') armado = conAvisoRecepcion(armado, js);
+      if (n.name === 'Armar mensajes') armado = conNegativa(conAvisoRecepcion(armado, js), js);
       n.parameters.jsCode = n.name === 'Armar mensajes' ? conReglaDeIdentidad(armado, js) : armado;
     }
     if (n.name === 'Reportar mensaje (entrante)') {

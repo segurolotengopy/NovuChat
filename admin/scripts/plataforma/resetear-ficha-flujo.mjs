@@ -26,11 +26,14 @@
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { comprobarRespaldo, guardarRespaldo } from './aplicar-consola-conversaciones.mjs';
+// La lógica de la ficha en el staticData y la validación de la dirección de n8n viven en el NÚCLEO compartido con la Function de la consola
+// (`reinicioTelefono/nucleo.ts`): una sola copia. Este script los reexporta con el mismo nombre.
+import { ESPERA_FINAL_MS, canon, quedan, sinFicha, validarBaseUrl } from '../../functions/src/plataforma/reinicioTelefono/nucleo.ts';
+export { ESPERA_FINAL_MS, canon, quedan, sinFicha, validarBaseUrl };
 
 // AVISO (20/11/2026): el reinicio de un teléfono de prueba es UNO solo.
 if (process.argv[1] && process.argv[1].endsWith('resetear-ficha-flujo.mjs')) console.error('\n  ! Para REINICIAR un teléfono de prueba use `./scripts/resetear-telefono.sh --tenant <comercio> --tel <dígitos> [--aplicar]`: es el único reinicio (servidor, cobro pendiente, atención, pausa y n8n, con lista blanca y relectura). Este script sigue existiendo para su uso propio.\n');
 
-export const ESPERA_FINAL_MS = 150_000; // más que la ejecución más larga del flujo, como vaciar-memoria-flujo
 const CON_VALOR = ['workflow', 'tel', 'respaldo', 'confirmo-produccion'];
 const BANDERAS = ['aplicar'];
 
@@ -80,71 +83,6 @@ export function analizarArgumentos(argv, env = process.env, opciones = {}) {
   if (problemas.length) return { ok: false, problemas };
   return { ok: true, cfg: { workflow, tel, aplicar, respaldo: respaldo ?? null, respaldoResuelto } };
 }
-
-const esObjeto = (v) => v !== null && typeof v === 'object';
-/** Un segmento del camino puede traer un teléfono (también en claves mixtas, p. ej. «tel_…»): toda secuencia de 6+ dígitos sale como #. */
-const segmento = (k) => k.replace(/\d{6,}/g, '#').slice(0, 40);
-/** Una clave de teléfono completo (solo dígitos): la ficha de ALGUIEN; si no es la del teléfono pedido, no se entra ni se toca. */
-const esClaveDeTelefono = (k) => /^\d{8,}$/.test(k);
-export const canon = (v) => JSON.stringify(v, (_k, x) => (esObjeto(x) && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
-
-/** Valida la dirección de n8n: https (o http solo en esta misma máquina), sin credenciales, ruta, consulta ni fragmento. Pura. */
-export function validarBaseUrl(valor) {
-  let u;
-  try { u = new URL(valor ?? ''); } catch { return { ok: false, codigo: 'n8n-url-invalida' }; }
-  const local = u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
-  if ((u.protocol !== 'https:' && !local) || u.username || u.password) return { ok: false, codigo: 'n8n-sin-https' };
-  if ((u.pathname !== '/' && u.pathname !== '') || u.search || u.hash) return { ok: false, codigo: 'n8n-url-con-ruta' };
-  return { ok: true, origen: u.origin };
-}
-
-/**
- * Puro: del staticData a (nuevo staticData, cuántas entradas se borran y en qué contenedor). No muta la entrada.
- * Qué forma de clave espera: el teléfono COMPLETO en dígitos, tal cual lo guarda el flujo (`messages[0].from`, sin «+» ni prefijo), ya sea como
- * clave de un mapa de fichas o como `from` de un objeto. Otras formas (+591…, c_591…, solo los 8 últimos dígitos, el teléfono suelto en una
- * lista) NO se borran: se informan como «posibles restos» (`restos`) para que el operador las revise.
- * Reglas de seguridad: (1) se borra por clave solo dentro de un contenedor (nunca una clave de la raíz del staticData); (2) se borra por
- * `from` solo un VALOR de un mapa o un ELEMENTO de una lista a profundidad 2 o más (nunca `global` ni `node:*`) y nunca un objeto que
- * guarde fichas de otros (con claves de teléfono): borraría un contenedor entero; (3) no se entra en la ficha de OTRO teléfono (clave de
- * teléfono distinta, o `from` distinto), porque lo que haya adentro es de ese otro.
- */
-export function sinFicha(staticData, tel) {
-  const nuevo = JSON.parse(JSON.stringify(staticData ?? {}));
-  const porContenedor = {};
-  const anotar = (ruta) => { const n = ruta.join('.') || '(raíz)'; porContenedor[n] = (porContenedor[n] ?? 0) + 1; };
-  const guardaFichas = (o) => esObjeto(o) && !Array.isArray(o) && Object.keys(o).some(esClaveDeTelefono);
-  const deTelefono = (v) => esObjeto(v) && !Array.isArray(v) && 'from' in v && String(v.from) === tel && !guardaFichas(v);
-  const deOtro = (k, v) => (esClaveDeTelefono(k) && k !== tel) || (esObjeto(v) && !Array.isArray(v) && 'from' in v && String(v.from) !== tel);
-  // `prof` es la profundidad del contenedor `o` (la raíz es 0; `global` es 1).
-  const recorrer = (o, ruta, prof) => {
-    if (Array.isArray(o)) {
-      for (let i = o.length - 1; i >= 0; i--) {
-        if (prof >= 1 && deTelefono(o[i])) { anotar(ruta.concat('[]')); o.splice(i, 1); } else if (esObjeto(o[i]) && !deOtro('', o[i])) recorrer(o[i], ruta.concat('[]'), prof + 1);
-      }
-      return;
-    }
-    for (const k of Object.keys(o)) {
-      const v = o[k];
-      if (prof >= 1 && k === tel) { anotar(ruta); delete o[k]; } else if (prof >= 1 && prof + 1 >= 2 && deTelefono(v)) { anotar(ruta); delete o[k]; } else if (esObjeto(v) && !deOtro(k, v)) recorrer(v, ruta.concat(segmento(k)), prof + 1);
-    }
-  };
-  if (esObjeto(nuevo)) recorrer(nuevo, [], 0);
-  const total = Object.values(porContenedor).reduce((a, b) => a + b, 0);
-  const sufijo = tel.slice(-8);
-  let restos = 0;
-  const buscar = (o) => {
-    for (const k of Array.isArray(o) ? o.keys() : Object.keys(o)) {
-      const v = o[k];
-      if (String(k).includes(sufijo) && !Array.isArray(o)) restos += 1;
-      if (esObjeto(v)) buscar(v); else if (typeof v === 'string' || typeof v === 'number') { if (String(v).includes(sufijo)) restos += 1; }
-    }
-  };
-  if (esObjeto(nuevo)) buscar(nuevo);
-  return { nuevo, total, porContenedor, restos };
-}
-
-/** Cuántas entradas del teléfono quedan (mismo criterio exacto que el borrado; no es una búsqueda de subcadena). */
-export const quedan = (staticData, tel) => sinFicha(staticData, tel).total;
 
 /**
  * deps = { leer(): Promise<flujo>, escribir(flujo, staticData): Promise<número HTTP>, esperar?(ms): Promise<void> }

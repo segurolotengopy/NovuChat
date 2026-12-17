@@ -12,12 +12,14 @@ import { useEjesDeCuenta, useTipoCambio } from '../../central/lib/lecturas';
 import { CALLABLES, type Modalidad, type Modelo, type Titularidad } from '../../central/lib/ejes';
 import type { IdPlanVendible } from '../../central/lib/planes';
 import { corteDe, fechaCorta } from '../../central/lib/prepago';
+import { useCompuertaDelCorte } from '../lib/lecturas';
 import { PanelEjes } from '../componentes/PanelEjes';
 import { SuspensionNegocio } from '../componentes/SuspensionNegocio';
 import { FormularioPagoManual, type PedidoDePagoManual } from '../componentes/FormularioPagoManual';
 import { CortePrepago } from '../componentes/CortePrepago';
 import { PagosEnRevision } from '../componentes/PagosEnRevision';
 import { TerminosProducto } from '../componentes/TerminosProducto';
+import { ReiniciarTelefono } from '../componentes/ReiniciarTelefono';
 import { AVISO_DE_DECISION, CALLABLES_TERMINOS, listaDeTerminos, type DecisionTermino, type ListaDeTerminos } from '../lib/terminos';
 import {
   esIdTenant, mensajeDeError, motivoDeRechazoPrevio, nombreEvidencia, nuevoPagoId, pagosEnRevision, pideSesionReciente,
@@ -69,6 +71,7 @@ export function CuentaNegocio() {
   // vuelven a pedir después de cada cambio confirmado.
   const { ejes, error: errorEjes, recargar } = useEjesDeCuenta(tenantId);
   const tipoCambio = useTipoCambio();
+  const compuertaGlobal = useCompuertaDelCorte();
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -276,7 +279,7 @@ export function CuentaNegocio() {
         onModalidad={(modalidad: Modalidad) => void operar(CALLABLES.cuenta, { modalidad }, 'Modalidad cambiada.')}
         onTitularidad={(phoneNumberId: string, titularidad: Titularidad) =>
           void operar(CALLABLES.ejes, { titularidad: { phoneNumberId, titularidad } }, 'Titularidad cambiada.')}
-        onModelo={(modelo: Modelo) => void operar(CALLABLES.ejes, { modelo }, 'Modelo cambiado.')}
+        onModelo={(modelo: Modelo) => void operar(CALLABLES.ejes, { modelo }, 'Modelo registrado.')}
         onUmbrales={(u) => void operar(CALLABLES.cuenta,
           u ? { umbralOperador: u.operador, umbralBloqueo: u.bloqueo } : { umbralOperador: null, umbralBloqueo: null },
           u ? 'Umbrales fijados.' : 'Umbrales de respaldo restaurados.')}
@@ -332,8 +335,10 @@ export function CuentaNegocio() {
         </>
       )}
 
+      <ReiniciarTelefono tenantId={tenantId} />
+
       <h3>Corte de este comercio</h3>
-      <CortePrepago plataforma={cuenta} alcance="comercio" ocupado={ocupado}
+      <CortePrepago plataforma={cuenta} global={compuertaGlobal} alcance="comercio" ocupado={ocupado}
         onFijar={(corteActivo, motivo) => void operar(CALLABLES.corte, { corteActivo, motivo },
           corteActivo ? 'Corte encendido para este comercio.' : 'Corte apagado para este comercio.')} />
     </section>

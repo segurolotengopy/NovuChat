@@ -35,6 +35,7 @@
  * SALIDA. 0 correcto (seco, nada que hacer, o escritura aprobada por el servidor); 1 rechazo del comercio, de los datos o del servidor (o sin veredicto
  * a tiempo); 2 uso, salvaguarda o respaldo; 3 error de ejecución. COSTO: seco, lecturas; `--aplicar`, 1 escritura (más las del servidor). 0 mensajes por conversación.
  */
+import { COMERCIOS_NO_TOCADOS } from '../../plataforma/comercios-no-tocados.mjs';
 import { closeSync, constants, fstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -193,6 +194,7 @@ async function otrosComercios(db) {
   const nombres = [];
   for (const d of todos.docs) {
     if (d.id === TENANT) continue;
+    if (COMERCIOS_NO_TOCADOS.some((e) => d.id.startsWith(e))) continue; // dados de baja o fuera de alcance
     ids.push(d.id);
     const nombre = d.get('nombre');
     if (typeof nombre === 'string') nombres.push(nombre);

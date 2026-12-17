@@ -25,7 +25,7 @@
  * «Descartar repetidos» es el veredicto del verificador; el evento está en `$('Entrega del receptor').item.json.body.value`. Con `adaptador` se agrega UN nodo Code entre
  * «Descartar repetidos» y el destino. SU CÓDIGO NO VA AQUÍ: se declara en la clave `codigo` del manifiesto, como el de cualquier nodo
  * (`"Evento del receptor": "core/receptor/evento-como-trigger.js"`), para que ningún archivo de código se nombre en dos claves. Sin `adaptador`, el flujo ya lee el evento del
- * receptor en su propio nodo de carga (como Walisuma) y «Descartar repetidos» va directo al destino.
+ * receptor en su propio nodo de carga (como los de venta digital) y «Descartar repetidos» va directo al destino.
  *
  * LA RUTA. `Entrega del receptor` lleva `path: <marcadorRuta>`; la URL de capacidad nunca se escribe en un archivo versionado. La repone `preparar-import.sh` desde la tabla local
  * (una fila por marcador) o, con `--valores-del-vivo`, desde el flujo vivo (`completar-marcadores-desde-vivo.mjs`). Quien necesite la URL completa: `scripts/url-de-entrada.sh`.

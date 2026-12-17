@@ -89,7 +89,7 @@ return $input.all().flatMap((i, idx) => lotes(i.json).map((delLote) => {
           body: { text: respuesta },
           // El texto del boton tiene un maximo de 20 caracteres (Meta).
           action: { name: 'cta_url', parameters: {
-            display_text: 'Escribir al negocio',
+            display_text: 'Escribir a recepción',
             url: enlace + '?text=' + encodeURIComponent('Hola, escribo desde el asistente de ' + negocio + '.'),
           } },
         },

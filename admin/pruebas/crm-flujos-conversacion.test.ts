@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { esNodoIndicador } from '../../Flujos/src/core/indicador/indicador-escritura.mjs';
+import { NODOS_DEL_MODELO_CLAUDE } from '../../Flujos/src/core/modelo/modelo.mjs';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 type Nodo = { name: string; type: string; parameters?: { jsCode?: string } };
 const cargar = (a: string): { nodes: Nodo[] } => JSON.parse(readFileSync(join(RAIZ, 'Flujos', 'experimental', a), 'utf8')) as { nodes: Nodo[] };
@@ -32,7 +33,8 @@ describe('una fila por conversación: sin mensajes de Meta nuevos en los JSON re
   it('hay 7 JSON en la línea base (eran 15; 8 eran de los rroca-*)', () => expect(LINEA_BASE).toHaveLength(7));
   it.each(LINEA_BASE)('%s: mismo conteo de nodos y de nodos que envían a Meta', (archivo, nodos, meta) => {
     const f = cargar(archivo);
-    expect(f.nodes.length).toBe(nodos);
+    // (la cadena de Anthropic del modelo, +4 nodos cuando el dato `modelo` es de Claude, es del core y no envía nada a Meta: no cuenta en la línea base)
+    expect(f.nodes.filter((n) => !NODOS_DEL_MODELO_CLAUDE.includes(n.name)).length).toBe(nodos);
     expect(f.nodes.filter(hablaConMeta).length).toBe(meta);
   });
 });

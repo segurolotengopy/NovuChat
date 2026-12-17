@@ -39,7 +39,9 @@ describe('cnNorm de agenda-minima', () => {
   it('el fuente lleva escapes, sin caracteres invisibles crudos', () => {
     expect(FUENTE_CNNORM).toContain('\\p{Default_Ignorable_Code_Point}');
     expect(FUENTE_CNNORM).toContain('\\p{Cf}');
-    for (const t of [COMUN, ...['agenda-minima.v0.json', 'agenda-minima.prueba.json'].map((j) => readFileSync(join(RAIZ, j), 'utf8'))]) {
+    // La pieza común del core `utilidades-de-texto.js` (el trato, 04/12/2026) va incluida byte a byte y trae un selector de variación crudo DENTRO de una expresión de emoji (`utLimitarEmojis`, que este flujo no usa): no es un invisible que evada una regla de Bellido, así que se aparta antes de mirar.
+    const CORE_DE_TEXTO = JSON.stringify(readFileSync(join(RAIZ, '../../src/core/texto/utilidades-de-texto.js'), 'utf8').trimEnd()).slice(1, -1);
+    for (const t of [COMUN, ...['agenda-minima.v0.json', 'agenda-minima.prueba.json'].map((j) => readFileSync(join(RAIZ, j), 'utf8').split(CORE_DE_TEXTO).join(''))]) {
       expect(/[\p{Default_Ignorable_Code_Point}\p{Cf}\u2800]/u.test(t)).toBe(false);
     }
     expect(/[\u{e0000}-\u{e007f}]/u.test(COMUN)).toBe(false);

@@ -220,7 +220,7 @@ describe('la validación de la consola (funciones puras de `web/src/central/lib/
     expect(errorDelDia(dia(['12:00', '09:00']))).toMatch(/anterior a la de cierre/);
     expect(errorDelDia(dia(['09:00', '12:00'], ['18:00', '14:00']))).toMatch(/turno 2/);
     expect(errorDelDia(dia(['09:00', '']))).toMatch(/Falta la hora de cierre/);
-    expect(errorDelDia(dia(['09:00', '12:00'], ['', '']))).toMatch(/Completa el turno 2/);
+    expect(errorDelDia(dia(['09:00', '12:00'], ['', '']))).toMatch(/Complete el turno 2/);
   });
 
   it('escribe el formato viejo para un rango y la lista con coma para el turno partido', () => {

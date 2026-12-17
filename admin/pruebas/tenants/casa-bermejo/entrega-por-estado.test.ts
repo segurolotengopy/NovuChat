@@ -5,7 +5,7 @@
  * Contiene la TABLA DE SONDEO de la cuarta revisión (`BERMEJO_sondeo-cuarta-revision-1098_2026-11-25.md`, 17 casos) y la de la Principal, con el modelo SANO, el ADVERSO y (en las consultas) un modelo DESCUIDADO que devuelve lo que no debe.
  */
 import { describe, expect, it } from 'vitest';
-import { ANA, ARGENTINO, BILLETERA, CATALOGO, catalogoOk, crear, hablar, mLista, modelo, modeloAdverso, modeloDeNombre, modeloSano, mTexto, mToque, mUbicacion, panelConQr, textoAlModelo, type Opciones } from './mundo';
+import { ANA, ARGENTINO, BILLETERA, CATALOGO, catalogoOk, crear, hablar, mLista, modelo, modeloAdverso, modeloDeNombre, modeloSano, mTexto, mToque, mUbicacion, panelConQr, sembrarEntrega, textoAlModelo, type Opciones } from './mundo';
 import type { LlamadaDoble } from '../../lib/n8n-de-mentira';
 
 const J = (x: unknown): string => JSON.stringify(x);
@@ -36,11 +36,17 @@ const descuidado = (): ((ll: LlamadaDoble) => unknown) => {
 };
 type Modelo = 'sano' | 'adverso' | 'descuidado';
 const modeloDe = (k: Modelo, entregaDe?: (t: string) => Record<string, string>): Opciones => (k === 'sano' ? { modeloDice: modeloSano(entregaDe) as Opciones['modeloDice'] } : k === 'adverso' ? { modeloDice: modeloAdverso() } : { sinSembrar: true, modeloDice: descuidado() as Opciones['modeloDice'] });
-/** Una charla con la billetera en el pedido, el retiro elegido y el asistente esperando el nombre. */
+/**
+ * Una charla con la billetera en el pedido, el retiro elegido y el asistente esperando el nombre.
+ * 01/12/2026 (decisión de Andres): el recojo pide nombre, documento y celular; para que estas pruebas sigan probando el NOMBRE, el documento y el celular ya están en la ficha (sembrados después del toque).
+ */
+const DOC_PREVIO = '4412345';
 const conNombrePedido = (o: Opciones, via: 'boton' | 'frase' = 'boton'): Mund => {
   const m = crear(o);
   hablar(m, ANA, mTexto('quiero una billetera'));
   hablar(m, ANA, via === 'boton' ? mToque('entrega:retiro', 'Recojo en tienda') : mTexto('recojo en tienda'));
+  sembrarEntrega(m, ANA, { documento: DOC_PREVIO, celular: '71234567' });
+  (m.sd['casabermejo'] as Record<string, { pide: string[] }>)[ANA]!.pide = ['nombre'];   // el estado de «el asistente pidió solo el nombre»
   return m;
 };
 /** Una charla con la billetera y el ENVÍO elegido por el botón (el código está pidiendo el departamento por la lista). */
@@ -51,13 +57,22 @@ const conEnvio = (o: Opciones): Mund => {
   return m;
 };
 /** El envío con el departamento ya elegido por la lista y el código pidiendo la ciudad. */
-const conCiudadPedida = (o: Opciones): Mund => { const m = conEnvio(o); hablar(m, ANA, mLista('dep:cb', 'Cochabamba')); return m; };
-/** El envío con departamento y ciudad ya dados: el código pide el nombre y la cédula. */
-const conNombreYCiPedidos = (o: Opciones): Mund => { const m = conCiudadPedida(o); hablar(m, ANA, mTexto('Cochabamba, oficina Zona Sur')); return m; };
+/** B19 (botón de Andres del 15/12/2026): la ciudad de OTRO departamento vuelve a la lista; por eso cada caso puede elegir el departamento de su ciudad (por defecto, Cochabamba). */
+const conCiudadPedida = (o: Opciones, dep: readonly [string, string] = ['dep:cb', 'Cochabamba']): Mund => { const m = conEnvio(o); hablar(m, ANA, mLista(dep[0], dep[1])); return m; };
+/** Los textos del comercio para envíos y confianza (B9 y B15; decisión 4 de Andres del 15/12/2026: se usan los textos del cliente). */
+const TEXTO_ENVIOS = /Hacemos envíos a diferentes puntos de Bolivia y Argentina/;
+/** El envío con departamento y ciudad ya dados: el código pide el nombre y la cédula (01/12/2026: y el celular, que aquí ya está en la ficha para que estas pruebas sigan probando el paso del nombre y la cédula). */
+const conNombreYCiPedidos = (o: Opciones): Mund => {
+  const m = conCiudadPedida(o);
+  hablar(m, ANA, mTexto('Cochabamba, oficina Zona Sur'));
+  sembrarEntrega(m, ANA, { celular: '71234567' });
+  (m.sd['casabermejo'] as Record<string, { pide: string[] }>)[ANA]!.pide = ['nombre', 'documento'];
+  return m;
+};
 const sinCambio = (m: Mund, t: Turno, modo: string = RETIRO): void => {
   expect(ficha(m).entrega.modo).toBe(modo);
   expect(ficha(m).entrega.nombre).toBe('');
-  expect(ficha(m).entrega.documento).toBe('');
+  expect(ficha(m).entrega.documento).toBe(modo === RETIRO ? DOC_PREVIO : '');   // el del retiro ya estaba sembrado: no cambia
   expect(ficha(m).entrega.ciudad).toBe('');
   expect(ficha(m).entrega.departamento).toBe('');
   expect(confirmaDe(t)).toBeUndefined();
@@ -78,7 +93,9 @@ describe('TABLA DE SONDEO (cuarta revisión + Principal): con el nombre pedido, 
       const adv = conNombrePedido(modeloDe('adverso'));
       const t = hablar(adv, ANA, mTexto(frase));
       sinCambio(adv, t);
-      expect(t.avisos.length).toBeGreaterThanOrEqual(1);
+      // B9 (decisión 4 de Andres del 15/12/2026): una pregunta por el envío recibe el texto de envíos del comercio, por código y sin aviso; las demás siguen derivando con el modelo adverso.
+      // Con una compra en el mismo mensaje («Quiero 2, …») lo atiende el modelo, que aquí deriva, y el texto de envíos va antepuesto.
+      if (/env[ií]o/i.test(frase)) { if (/^Quiero/.test(frase)) expect(t.avisos.length).toBeGreaterThanOrEqual(1); else expect(t.avisos).toHaveLength(0); expect(t.mensajes.map((e) => e.cuerpo).join(' ')).toMatch(TEXTO_ENVIOS); } else expect(t.avisos.length).toBeGreaterThanOrEqual(1);
     });
   }
   it('las consultas por la dirección, la ubicación o el horario SIN el dato cargado se derivan por código con el modelo sano también (aviso + botón, sin modelo), y el pedido en curso queda intacto', () => {
@@ -111,7 +128,9 @@ describe('FILAS 11 y 12: una CONSULTA que nombra «envío» o «tienda» NO elig
       const m = conNombrePedido(modeloDe(k));
       const t = hablar(m, ANA, mTexto('Hola, tienen envío a Tarija 70012345'));
       sinCambio(m, t);
-      if (k === 'adverso') expect(t.avisos.length).toBeGreaterThanOrEqual(1);
+      // B9 (decisión 4 de Andres del 15/12/2026): «¿tienen envío a…?» recibe el texto de envíos del comercio, con cualquier modelo y sin aviso.
+      expect(t.mensajes.map((e) => e.cuerpo).join(' ')).toMatch(TEXTO_ENVIOS);
+      expect(t.avisos).toHaveLength(0);
     });
     it(`FILA 12 (${k}): con el envío elegido, «La dirección de la tienda, 4412345» no pasa a Retiro ni captura el CI (el modelo adverso deriva)`, () => {
       const m = conEnvio(modeloDe(k));
@@ -202,12 +221,19 @@ describe('NOMBRE: un nombre real se captura solo porque el MODELO lo devuelve y 
 });
 
 describe('FILA 15: el retiro dicho con el nombre', () => {
-  it('«Ana Pérez, recojo en tienda» (el asistente acababa de pedir la entrega): modo y nombre en un solo turno → resumen y «Confirmar pedido»; con el modelo adverso, el modo por código sin derivar y el nombre se vuelve a pedir', () => {
+  it('«Ana Pérez, recojo en tienda» (el asistente acababa de pedir la entrega): modo y nombre en un solo turno; desde el 01/12/2026 el recojo pide también documento y celular: se repregunta SOLO lo que falta, y con los tres en el mismo mensaje sale el resumen y «Confirmar pedido»; con el modelo adverso, el modo por código sin derivar y el nombre se vuelve a pedir', () => {
     const sano = crear({ modeloDice: modeloSano((t) => ({ nombre: /Ana/.test(t) ? 'Ana Pérez' : '' })) });
     hablar(sano, ANA, mTexto('quiero una billetera'));
     const t = hablar(sano, ANA, mTexto('Ana Pérez, recojo en tienda'));
-    expect(ficha(sano).entrega).toMatchObject({ modo: RETIRO, nombre: 'Ana Pérez' });
-    expect(confirmaDe(t)).toBeDefined();
+    expect(ficha(sano).entrega).toMatchObject({ modo: RETIRO, nombre: 'Ana Pérez', documento: '', celular: '' });
+    expect(confirmaDe(t)).toBeUndefined();
+    expect(cuerpos(t)).toMatch(/Ya anoté a Ana Pérez/);
+    expect(cuerpos(t)).toMatch(/Solo me faltan estos 2 datos[^\n]*número de CI y número de celular/);
+    const completo = crear({ modeloDice: modeloSano((t2) => ({ nombre: /Ana/.test(t2) ? 'Ana Pérez' : '' })) });
+    hablar(completo, ANA, mTexto('quiero una billetera'));
+    const tc = hablar(completo, ANA, mTexto('Ana Pérez, 4412345, 71234567, recojo en tienda'));
+    expect(ficha(completo).entrega).toMatchObject({ modo: RETIRO, nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' });
+    expect(confirmaDe(tc)).toBeDefined();
     const adv = crear({ modeloDice: modeloAdverso() });
     hablar(adv, ANA, mTexto('quiero una billetera'));
     const t2 = hablar(adv, ANA, mTexto('Ana Pérez, recojo en tienda'));
@@ -237,13 +263,15 @@ describe('FILAS 16 y 17: el ENVÍO por pasos («Intermedio», 26/11/2026): depar
     expect(c.n).toBe(0);   // el toque de la lista lo decide el código
     const t2 = hablar(m, ANA, mTexto('Cochabamba, oficina Zona Sur'));
     expect(ficha(m).entrega).toMatchObject({ ciudad: 'Cochabamba', aclaracion: 'oficina Zona Sur' });
-    expect(cuerpos(t2)).toMatch(/nombre completo/i);
-    expect(cuerpos(t2)).toMatch(/c[eé]dula/i);
-    const t = hablar(m, ANA, mTexto('Ana Pérez, 4412345'));
-    expect(ficha(m).entrega).toMatchObject({ modo: 'Envío', nombre: 'Ana Pérez', documento: '4412345', departamento: 'dep:cb', ciudad: 'Cochabamba', aclaracion: 'oficina Zona Sur' });
+    // 01/12/2026: el paso pide los tres datos en viñetas (nombre completo, número de CI y número de celular)
+    expect(cuerpos(t2)).toMatch(/Nombre completo/);
+    expect(cuerpos(t2)).toMatch(/Número de CI/);
+    expect(cuerpos(t2)).toMatch(/Número de celular/);
+    const t = hablar(m, ANA, mTexto('Ana Pérez, 4412345, 71234567'));
+    expect(ficha(m).entrega).toMatchObject({ modo: 'Envío', nombre: 'Ana Pérez', documento: '4412345', celular: '71234567', departamento: 'dep:cb', ciudad: 'Cochabamba', aclaracion: 'oficina Zona Sur' });
     expect(t.mensajes).toHaveLength(1);
     expect(titulosDe(t)).toEqual(['Confirmar pedido', 'Corregir datos']);
-    for (const x of ['Recoge el envío: Ana Pérez', 'CI: 4412345', 'Departamento: Cochabamba', 'Ciudad: Cochabamba', 'Aclaración: oficina Zona Sur', 'Entrega: Envío']) expect(cuerpos(t)).toContain(x);
+    for (const x of ['Recoge el envío: Ana Pérez', 'CI: 4412345', 'Celular: 71234567', 'Departamento: Cochabamba', 'Ciudad: Cochabamba', 'Aclaración: oficina Zona Sur', 'Entrega: Envío']) expect(cuerpos(t)).toContain(x);
     expect(hayQr(hablar(m, ANA, mToque(confirmaDe(t)!, 'Confirmar pedido')))).toBe(true);
   });
   it('FILA 16 adversa: con un modelo que solo dice quiereHablar, el departamento (lista), la ciudad y la aclaración (los lee el código) NO derivan; y «Ana Pérez 4412345» (nombre y cédula leídos por código) completa el pedido sin derivar', () => {
@@ -252,7 +280,7 @@ describe('FILAS 16 y 17: el ENVÍO por pasos («Intermedio», 26/11/2026): depar
     const t2 = hablar(m, ANA, mTexto('Cochabamba, oficina Zona Sur'));
     expect(t2.avisos).toHaveLength(0);
     expect(cuerpos(t2)).not.toMatch(PERSONA);
-    const t = hablar(m, ANA, mTexto('Ana Pérez 4412345'));
+    const t = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
     expect(t.avisos).toHaveLength(0);
     expect(ficha(m).entrega).toMatchObject({ nombre: 'Ana Pérez', documento: '4412345' });
     expect(confirmaDe(t)).toBeDefined();
@@ -280,7 +308,7 @@ describe('FILAS 16 y 17: el ENVÍO por pasos («Intermedio», 26/11/2026): depar
       const t = hablar(m, ANA, mTexto('Ana Pérez'));
       expect(ficha(m).entrega).toMatchObject({ nombre: 'Ana Pérez', documento: '' });
       expect(ficha(m).pide).toEqual(['documento']);
-      expect(cuerpos(t)).toMatch(/c[eé]dula/i);
+      expect(cuerpos(t)).toMatch(/número de CI/i);
       expect(cuerpos(t)).not.toMatch(/nombre completo/i);
       expect(confirmaDe(hablar(m, ANA, mTexto('4412345')))).toBeDefined();
     });
@@ -295,6 +323,8 @@ describe('FILAS 16 y 17: el ENVÍO por pasos («Intermedio», 26/11/2026): depar
     it('NEGADO: lo que no es un nombre ni una cédula no guarda nada y repregunta lo MISMO (no avanza al resumen ni al QR)', () => {
       for (const frase of ['Gracias', 'Ok dale', 'Otro color', '123', '70012345', 'Ana', 'quiero pagar']) {
         const m = conNombreYCiPedidos({ modeloDice: modeloSano((t) => ({ nombre: t })) });
+        // Sin celular guardado, un número de 8 cifras con 6 o 7 es el celular y no el documento. Con el celular YA guardado sí sería el documento (un CI de 8 cifras que empieza con 6 o 7; 02/12/2026, ver `nombre-y-celular-01-12.test.ts`, bloque E): el fixture lo deja vacío para seguir probando esto.
+        if (frase === '70012345') sembrarEntrega(m, ANA, { celular: '' });
         const t = hablar(m, ANA, mTexto(frase));
         expect(ficha(m).entrega.nombre, frase).toBe('');
         expect(ficha(m).entrega.documento, frase).toBe('');
@@ -305,19 +335,20 @@ describe('FILAS 16 y 17: el ENVÍO por pasos («Intermedio», 26/11/2026): depar
     });
   });
   describe('el paso de la CIUDAD y la aclaración opcional: un mensaje, con o sin aclaración; si no se puede separar con seguridad, todo es la ciudad', () => {
-    for (const [texto, ciudad, aclaracion] of [
-      ['Cochabamba', 'Cochabamba', ''],
-      ['Santa Cruz, oficina Zona Sur', 'Santa Cruz', 'oficina Zona Sur'],
-      ['Tarija; agencia Centro', 'Tarija', 'agencia Centro'],
-      ['Oruro\nsucursal Terminal', 'Oruro', 'sucursal Terminal'],
-      ['Sucre oficina Calle Ravelo', 'Sucre', 'oficina Calle Ravelo'],
-      ['Villa Tunari frente a la plaza', 'Villa Tunari frente a la plaza', ''],
+    // B19 (botón de Andres del 15/12/2026): cada ciudad se prueba con SU departamento elegido de la lista (la de otro departamento vuelve a la lista: `destino-unico-b19.test.ts`).
+    for (const [texto, ciudad, aclaracion, dep] of [
+      ['Cochabamba', 'Cochabamba', '', ['dep:cb', 'Cochabamba']],
+      ['Santa Cruz, oficina Zona Sur', 'Santa Cruz', 'oficina Zona Sur', ['dep:sc', 'Santa Cruz']],
+      ['Tarija; agencia Centro', 'Tarija', 'agencia Centro', ['dep:tj', 'Tarija']],
+      ['Oruro\nsucursal Terminal', 'Oruro', 'sucursal Terminal', ['dep:or', 'Oruro']],
+      ['Sucre oficina Calle Ravelo', 'Sucre', 'oficina Calle Ravelo', ['dep:ch', 'Chuquisaca']],
+      ['Villa Tunari frente a la plaza', 'Villa Tunari frente a la plaza', '', ['dep:cb', 'Cochabamba']],
     ] as const) {
       it(`«${texto.replace(/\n/g, '⏎')}» → ciudad «${ciudad}» y aclaración «${aclaracion}»`, () => {
-        const m = conCiudadPedida({ modeloDice: modeloSano() });
+        const m = conCiudadPedida({ modeloDice: modeloSano() }, dep);
         hablar(m, ANA, mTexto(texto));
         expect(ficha(m).entrega).toMatchObject({ ciudad, aclaracion });
-        expect(ficha(m).pide).toEqual(['nombre', 'documento']);
+        expect(ficha(m).pide).toEqual(['nombre', 'documento', 'celular']);   // 01/12/2026: el último paso pide los tres datos
       });
     }
     it('NEGADO: lo que no vale como ciudad (cortesía, orden de pagar, solo cifras, un documento, vacío) no se guarda y se repregunta la ciudad', () => {
@@ -341,9 +372,10 @@ describe('FILAS 16 y 17: el ENVÍO por pasos («Intermedio», 26/11/2026): depar
         const m = conCiudadPedida({ modeloDice: modeloSano() });
         hablar(m, ANA, mTexto(frase));
         expect(ficha(m).entrega.ciudad, frase).toBe('');
-        expect(ficha(m).pide, frase).toEqual(['ciudad']);
+        // B19 (botón de Andres del 15/12/2026): solo «La Paz y pago con QR» nombra OTRO departamento como ciudad y vuelve la lista; las demás (también las que hablan de una flota) repreguntan la ciudad como siempre.
+        expect(ficha(m).pide, frase).toEqual(frase === 'La Paz y pago con QR' ? ['departamento'] : ['ciudad']);
       }
-      const m = conCiudadPedida({ modeloDice: modeloSano() });
+      const m = conCiudadPedida({ modeloDice: modeloSano() }, ['dep:tj', 'Tarija']);
       hablar(m, ANA, mTexto('Tarija, pago por QR'));
       expect(ficha(m).entrega).toMatchObject({ ciudad: 'Tarija', aclaracion: '' });   // la forma de pago no queda de aclaración
       const s = conCiudadPedida({ modeloDice: modeloSano() });
@@ -353,7 +385,9 @@ describe('FILAS 16 y 17: el ENVÍO por pasos («Intermedio», 26/11/2026): depar
     it('NEGADO: un teléfono o documento dentro de la aclaración no se guarda en el texto libre', () => {
       const m = conCiudadPedida({ modeloDice: modeloSano() });
       hablar(m, ANA, mTexto('Cochabamba, oficina Zona Sur teléfono 70012345'));
-      expect(JSON.stringify(ficha(m).entrega)).not.toMatch(/70012345/);
+      // 01/12/2026: un teléfono con su rótulo («teléfono 70012345») ya no se pierde: es el celular de la entrega; lo que sigue vigente es que NO queda en el texto libre (ciudad ni aclaración).
+      expect(JSON.stringify([ficha(m).entrega.ciudad, ficha(m).entrega.aclaracion])).not.toMatch(/70012345/);
+      expect(ficha(m).entrega.celular).toBe('70012345');
       expect(ficha(m).entrega.ciudad).toBe('Cochabamba');   // lo que sí se pudo separar con seguridad
     });
   });
@@ -387,7 +421,7 @@ describe('CAMINO FELIZ del retiro: hasta «Confirmar pedido» y el QR (el nombre
     const m = crear({ modeloDice: modeloDeNombre() });
     expect(hablar(m, ANA, mTexto('quiero una billetera')).mensajes).toHaveLength(1);
     expect(hablar(m, ANA, mTexto('recojo en tienda')).mensajes).toHaveLength(1);
-    const t = hablar(m, ANA, mTexto('Ana Pérez'));
+    const t = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));   // 01/12/2026: el recojo pide nombre, documento y celular
     expect(t.mensajes).toHaveLength(1);   // 0 mensajes agregados por «Corregir datos»
     expect(titulosDe(t)).toEqual(['Confirmar pedido', 'Corregir datos']);
     for (const b of titulosDe(t)) expect(b.length).toBeLessThanOrEqual(20);
@@ -412,13 +446,13 @@ describe('E. «Corregir datos»: el cliente VE lo capturado y puede borrarlo (un
     const t2 = hablar(m, ANA, mToque('pedido:corregir', 'Corregir datos'));
     expect(c.n).toBe(0);
     expect(t2.mensajes).toHaveLength(1);
-    expect(ficha(m).entrega).toMatchObject({ modo: RETIRO, nombre: '' });
+    expect(ficha(m).entrega).toMatchObject({ modo: RETIRO, nombre: '', documento: '', celular: '' });   // 01/12/2026: también borra el documento y el celular
     expect(cuerpos(t2)).toMatch(/nombre/i);
     expect(confirmaDe(t2)).toBeUndefined();
     expect(hayQr(hablar(m, ANA, mToque(viejo, 'Confirmar pedido')))).toBe(false);
-    // y se puede volver a dar el dato y confirmar
-    const t3 = hablar(m, ANA, mTexto('Mariana'));
-    expect(ficha(m).entrega.nombre).toBe('Mariana');
+    // y se puede volver a dar los datos y confirmar
+    const t3 = hablar(m, ANA, mTexto('Mariana 4412345 71234567'));
+    expect(ficha(m).entrega).toMatchObject({ nombre: 'Mariana', documento: '4412345', celular: '71234567' });
     expect(hayQr(hablar(m, ANA, mToque(confirmaDe(t3)!, 'Confirmar pedido')))).toBe(true);
   });
   it('en el envío borra departamento, ciudad, aclaración, nombre y CI también, CONSERVA el modo y vuelve a pedir desde el primer paso (la lista de departamentos); un dato ya capturado no se pisa sin «Corregir datos»', () => {
@@ -461,11 +495,11 @@ describe('E. «Corregir datos»: el cliente VE lo capturado y puede borrarlo (un
   });
 });
 
-describe('1. QUEDAN FUERA (26/11/2026): dirección exacta, teléfono, ubicación compartida y empresa de transporte NO se piden ni se guardan; «dirección» y «dónde» siguen siendo consulta por su FORMA', () => {
-  it('NEGADO: con el envío completo, la ficha solo tiene los datos de la lista (modo, departamento, región, provincia, ciudad, aclaración, nombre, documento): ni dirección, ni teléfono, ni ubicación, ni flota', () => {
+describe('1. QUEDAN FUERA (26/11/2026): teléfono propio, ubicación compartida y empresa de transporte NO se piden ni se guardan (la dirección sí, solo en Argentina, desde el 09/12/2026); «dirección» y «dónde» siguen siendo consulta por su FORMA', () => {
+  it('NEGADO: con el envío completo, la ficha solo tiene los datos de la lista (modo, departamento, provincia, ciudad, dirección —solo Argentina—, aclaración, nombre, documento y, desde el 01/12/2026, celular): ni región, ni otro teléfono, ni ubicación, ni flota', () => {
     const m = conNombreYCiPedidos({ modeloDice: modeloSano((t) => (/Ana/.test(t) ? { nombre: 'Ana Pérez' } : {})) });
     hablar(m, ANA, mTexto('Ana Pérez, 4412345'));
-    expect(Object.keys(ficha(m).entrega).sort()).toEqual(['aclaracion', 'ciudad', 'departamento', 'documento', 'modo', 'nombre', 'provincia', 'region']);
+    expect(Object.keys(ficha(m).entrega).sort()).toEqual(['aclaracion', 'celular', 'ciudad', 'departamento', 'direccion', 'documento', 'modo', 'nombre', 'provincia']);
   });
   it('NEGADO: ningún mensaje del flujo pide una ubicación compartida, una dirección exacta, un teléfono ni la empresa de transporte (todos los pasos del envío, Bolivia y Argentina)', () => {
     for (const mercado of ['BO', 'AR'] as const) {
@@ -473,9 +507,8 @@ describe('1. QUEDAN FUERA (26/11/2026): dirección exacta, teléfono, ubicación
       const m = crear({ ...(mercado === 'AR' ? { catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [itemAr] as never) } : {}), modeloDice: modeloSano((t) => (/Ana/.test(t) ? { nombre: 'Ana Pérez' } : {})) });
       hablar(m, tel, mTexto('quiero una billetera'));
       const todos = [hablar(m, tel, mToque('entrega:envio', 'Envío'))];
-      if (mercado === 'AR') { todos.push(hablar(m, tel, mLista('reg:centro', 'Centro'))); todos.push(hablar(m, tel, mLista('prov:ar-x', 'Córdoba'))); } else todos.push(hablar(m, tel, mLista('dep:cb', 'Cochabamba')));
-      todos.push(hablar(m, tel, mTexto('Córdoba, oficina Zona Sur')));
-      todos.push(hablar(m, tel, mTexto('Ana Pérez 30123456')));
+      if (mercado === 'AR') todos.push(hablar(m, tel, mTexto('Córdoba, Río Cuarto, Av. Sabattini 120'))); else { todos.push(hablar(m, tel, mLista('dep:cb', 'Cochabamba'))); todos.push(hablar(m, tel, mTexto('Córdoba, oficina Zona Sur'))); }
+      todos.push(hablar(m, tel, mTexto('Ana Pérez 30123456 ' + ['11', '5555', '0101'].join(''))));
       const dicho = todos.map((t) => J(t.mensajes.map((x) => x.payload))).join(' ');
       expect(dicho, mercado).not.toMatch(/location_request_message|send_location|direcci[oó]n exacta|tel[eé]fono|ubicaci[oó]n compartida|enviar ubicaci[oó]n|empresa de flota|terminal/i);
     }
@@ -548,5 +581,8 @@ describe('6. el CI sale enmascarado del texto que se REPORTA (el cliente sí lo 
     expect(repo).toHaveLength(1);
     expect(repo[0]).toContain('CI: [CI]');
     expect(repo[0]).not.toMatch(/4[\s.-]?412[\s.-]?345/);
+    expect(cuerpos(t)).toContain('Celular: 71234567');   // 01/12/2026: el cliente ve el celular entero y lo reportado lo lleva enmascarado
+    expect(repo[0]).toContain('Celular: [CEL]');
+    expect(repo[0]).not.toMatch(/71234567/);
   });
 });

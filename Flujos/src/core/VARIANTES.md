@@ -10,7 +10,7 @@ byte), así que **no se fuerza**: queda para consulta.
 **Decisión de Andres (31/10/2026):** la condición 2 se cierra por **lista cerrada
 declarada**: las variantes quedan listadas y `pruebas/core/nucleo-comun.test.ts`
 falla si la lista crece sin declararse. **No se unifica ahora**; unificar por
-rebanadas queda para después del traslado de Q'Taco (~07/11).
+rebanadas queda para después del traslado de la venta mínima (~07/11).
 
 | Nodo | Líneas (reservas / venta / captación) | Diferencia de comportamiento |
 |---|---|---|
@@ -38,8 +38,8 @@ variante: es un solo archivo que cada flujo adopta con una marca del armador.
 
 | Pieza | Archivo | Quién la adopta | Marca | Estado |
 |---|---|---|---|---|
-| Respuesta coherente (acuse, seguimiento y respuesta por intención: el modelo solo clasifica y el código escribe el texto; prefijo `rc`, sin dependencias) | `Flujos/src/core/conversacion/respuesta-coherente.js` | Q'Taco (`venta-minima`: «Decidir turno» y «Plan del turno») | `+coherente` en `construir.mjs` | Adopta Q'Taco (12/11/2026, `activo=false` por defecto; se enciende con el dato `respuestaLibre` del tenant). Los demás flujos no la adoptan hoy: lo decide Andres flujo por flujo. |
-| Indicador de escritura («escribiendo…», los tres puntos: `POST /messages` con `status: read` y `typing_indicator`; dos nodos, `¿Indicador de escritura activo?` e `Indicador de escritura`, en rama lateral antes del modelo; credencial del envío por Graph, Continue on Fail y 3000 ms solo en el HTTP) | `Flujos/src/core/indicador/indicador-escritura.mjs` | Todo flujo con agente: Antonio, Rubén, Emma, Evy, Walisuma, Casa Bermejo, chat de NovuChat, Q'Taco (`venta-minima`), Agenda mínima y los demos A y B | `injertarIndicador()` en cada `construir.mjs`; en los demos, la clave `indicador` del manifiesto (`ensamblar-flujo.mjs`) | Obligatorio (21/11/2026): `nucleo-comun.test.ts` rechaza un flujo con agente sin él o con él alterado. Quedan fuera los congelados (doctoras, `bellido-agendamiento.json`, onboarding, captación mínima) y los flujos sin modelo. Interruptor por tenant: `indicadorEscritura` en «Config base» (verdadero si falta). 0 mensajes por conversación. |
+| Respuesta coherente (acuse, seguimiento y respuesta por intención: el modelo solo clasifica y el código escribe el texto; prefijo `rc`, sin dependencias) | `Flujos/src/core/conversacion/respuesta-coherente.js` | Venta mínima («Decidir turno» y «Plan del turno») | `+coherente` en `construir.mjs` | La adopta la venta mínima (12/11/2026, `activo=false` por defecto; se enciende con el dato `respuestaLibre` del tenant). Los demás flujos no la adoptan hoy: lo decide Andres flujo por flujo. |
+| Indicador de escritura («escribiendo…», los tres puntos: `POST /messages` con `status: read` y `typing_indicator`; dos nodos, `¿Indicador de escritura activo?` e `Indicador de escritura`, en rama lateral antes del modelo; credencial del envío por Graph, Continue on Fail y 3000 ms solo en el HTTP) | `Flujos/src/core/indicador/indicador-escritura.mjs` | Todo flujo con agente: los de cliente, el chat de NovuChat, la venta mínima, la agenda mínima y los demos A y B | `injertarIndicador()` en cada `construir.mjs`; en los demos, la clave `indicador` del manifiesto (`ensamblar-flujo.mjs`) | Obligatorio (21/11/2026): `nucleo-comun.test.ts` rechaza un flujo con agente sin él o con él alterado. Quedan fuera los congelados (doctoras, el agendamiento antiguo, onboarding, captación mínima) y los flujos sin modelo. Interruptor por tenant: `indicadorEscritura` en «Config base» (verdadero si falta). 0 mensajes por conversación. |
 
 ## Las dos variantes de la capa común de los flujos sin agente (13/11/2026, etapa 1 PR 2)
 
@@ -50,8 +50,8 @@ archivo de core, sin copia). Se unificaron solo las copias idénticas byte a byt
 
 | Nodo | Lo incluyen | Conservan su versión propia (excepción M4) |
 |---|---|---|
-| Carga de entrada | Antonio, Rubén, Emma, Evy, doctoras, Walisuma, Casa Bermejo | agenda mínima, captación mínima (congelada), chat propio, venta mínima |
-| Puerta del turno | Antonio, Rubén, Walisuma, Casa Bermejo | Emma, Evy, doctoras (modo prueba), chat propio (baja por texto) |
+| Carga de entrada | los flujos sin agente de cliente, doctoras y los de venta digital | agenda mínima, captación mínima (congelada), chat propio, venta mínima |
+| Puerta del turno | los flujos sin agente de cliente y los de venta digital | los que tienen modo prueba, doctoras, chat propio (baja por texto) |
 
 Rutas históricas: el contenido de los archivos no se retoca; si lleva un comentario con una ruta o nombre, termina igual en el JSON.
 Las copias de `src/nodos/` de esos flujos (y de `venta-digital`) se conservan porque pruebas de huella las leen (`tenants/*/huecos.test.ts`, `neutros.test.ts`); ya no las lee ningún constructor y son idénticas a core.
@@ -75,8 +75,35 @@ Ahora esos dos nodos tienen cuatro variantes declaradas (reservas, venta, captac
 
 | Nodo | Lo incluyen | Conservan su versión propia (excepción M4) |
 |---|---|---|
-| Normalizar entrada | Walisuma, Casa Bermejo | agenda mínima, Antonio, Rubén, Emma, Evy, doctoras (copias distintas) |
-| Config del negocio | Walisuma, Casa Bermejo | el resto de los flujos sin agente (copias distintas) |
+| Normalizar entrada | los flujos de venta digital | agenda mínima, los flujos sin agente de cliente, doctoras (copias distintas) |
+| Config del negocio | los flujos de venta digital | el resto de los flujos sin agente (copias distintas) |
 
-Los constructores de Walisuma y Casa Bermejo apuntan el paquete `vd-normalizar-entrada` / `vd-config-del-negocio` al archivo de core; los JSON no cambian un byte.
+Los constructores de venta digital apuntan el paquete `vd-normalizar-entrada` / `vd-config-del-negocio` al archivo de core; los JSON no cambian un byte.
 La copia de `experimental/venta-digital/src/nodos/` se borró en la Etapa 1a (29/11/2026): core es la única fuente de esos cuatro nodos.
+
+## Las 11 variantes declaradas de esqueleto (B4, 08/12/2026)
+
+Decisión de Andres (botón del 07/12/2026): agenda mínima, venta mínima y el chat de NovuChat dejan de tener «versiones propias» de sus nodos comunes: cada una pasa a **variante declarada de esqueleto**, un archivo único en
+`Flujos/src/core/sin-agente/<esqueleto>/`, sin nombres de cliente (todo lo del cliente entra por «Config base» o por el archivo de datos del tenant). Se cerraron las **16 excepciones `nucleo-comun`** de esos cuatro JSON
+(agenda mínima 5, las dos variantes de venta mínima 4 cada una y el chat 3); el tope de `nucleo-comun` bajó de 20 a 4 (las de captación mínima, congelada) y el `TOPE` general de 37 a 21. Una variante es una forma alternativa de una pieza común, está
+en la lista cerrada `VARIANTES_DE_ESQUELETO` (`admin/pruebas/core/migracion/comprobaciones.ts`) y en `nucleo-comun.test.ts`, y el nodo armado TERMINA en ella (lo reconoce M4). Ninguna es una copia alterada.
+
+| Nodo | Agenda mínima (`sin-agente/agenda/`) | Venta mínima (`sin-agente/venta-minima/`) | Chat (`sin-agente/chat/`) |
+|---|---|---|---|
+| Normalizar entrada | variante (adaptador de 18 líneas) | n/a | n/a |
+| Config del negocio | variante: sin los comentarios que nombran al cliente, y sin las listas `palabrasClaveDoctor` y `palabrasClaveClinicas` en su respaldo (son un dato del cliente: viven en «Config base») | variante, sin cambiar un byte | variante de captación; la línea del dato `const CH_DATOS = null; // @@datos` va en un archivo aparte (`Flujos/clientes/novuchat/src/nodos/_datos.js`, paquete `chat-datos`), delante de la variante |
+| Uso extendido | variante, sin el comentario con el nombre del cliente | variante, sin cambiar un byte | n/a (lo hace «Puerta del turno») |
+| Comercio no operativo | variante, sin el comentario con el nombre del cliente | variante, sin cambiar un byte | n/a (lo hace «Puerta del turno») |
+| Carga de entrada | variante: corre antes de «Config base» y no filtra eventos; igualarla a la de turno cambiaría la conducta y no se hace | variante, sin cambiar un byte | **no es variante: incluye la pieza común `sin-agente/turno/carga-de-entrada.js`** |
+| Puerta del turno | n/a | n/a | variante (baja por texto) |
+
+**La marca del armador.** Los constructores incluyen una pieza de core con `@@<modo><+paquetes>><paquete>` (`codigoDe` de `Flujos/src/core/sin-agente/construir.mjs`): librerías (solo en `todo`), comunes (salvo en `solo`), los paquetes
+pedidos con `+` y, al final, el archivo de core declarado como paquete. `@@comun>paquete` es el caso sin paquetes pedidos (lo de «Carga de entrada» y «Puerta del turno» de antes). Agenda mínima y venta mínima tienen su propio
+`codigoDe` y resuelven los nombres `nodos/<archivo>.js` de la plantilla hacia core (`NODOS_EN_CORE`).
+
+**Equivalencia de la «Carga de entrada» del chat con la de turno.** La del chat descartaba con `if (corrioPrueba && !prueba) return [];` lo que llegara a «Entrada de prueba» sin `modoPrueba: true`; la de turno solo lee el `body`
+cuando ese nodo trae `modoPrueba: true`, y sin esa marca el ítem no tiene evento y el filtro lo descarta (sale la misma lista vacía). Sin «Entrega del receptor» en el chat, el resto es igual. La suite del chat lo prueba con los cuatro
+cuerpos falsos (0 mensajes, 0 llamadas).
+
+**Limitación:** los `.js` que ya se incluyen en otros flujos (los de cliente y los demos) NO se tocan en B4 (decisión D1): sus nombres de cliente en comentarios se limpian en un PR aparte. Tampoco el texto
+de respaldo de «comercio suspendido» (C1) ni el carrito de venta mínima (C2).

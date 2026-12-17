@@ -469,6 +469,8 @@ service cloud.firestore {
         // `onboarding` incluido desde que la captación es un flujo genérico
         // (15/09). El propietario lee además el de captación, como antes: es
         // quien configura el de NovuChat.
+        // `fotosDeReferencia` (módulo Pedidos, foto exacta) lo ESCRIBE solo el servidor (ninguna rama de abajo lo nombra); su
+        // lectura es la general (una consulta de colección no puede excluir un documento) y solo lleva ids y marcas, sin bytes.
         allow get, list: if esMiembro(tenantId)
                          || (documento == 'onboarding' && esPropietario()
                              && tieneOnboarding(tenantId));
@@ -1574,9 +1576,16 @@ service cloud.firestore {
       // QUIÉN LO LEE: los mismos que pueden leer conversaciones. Un pedido dice
       // qué compró una persona identificable por su conversación; es
       // exactamente el mismo dato personal y no merece una puerta más ancha.
-      // Por eso también el teléfono va ENMASCARADO: el completo ya está en la
-      // conversación, y repetirlo acá sería duplicar un dato personal sin
-      // ninguna razón.
+      // Por eso también el teléfono de WhatsApp (el de la conversación) va
+      // ENMASCARADO: el completo ya está en la conversación, y repetirlo acá
+      // sería duplicar un dato personal sin ninguna razón.
+      //
+      // CONTACTO (`contacto {nombre, celular}`, pedidos de WhatsApp): es otro
+      // dato. El celular de contacto lo dio el cliente para la entrega o el
+      // recojo y se guarda COMPLETO dentro del pedido (decisión de Andres,
+      // 04/12/2026): el comercio lo necesita para avisar o llamar. Lo lee la
+      // misma puerta de arriba; las reglas no cambian. Entra en el alcance de
+      // la baja y supresión de datos del cliente.
       // -----------------------------------------------------------------------
       match /pedidos/{pedidoId} {
         allow get, list: if puedeLeerConversaciones(tenantId);
@@ -2073,6 +2082,12 @@ service cloud.firestore {
         allow read, write: if false;
       }
 
+      // /cuposDeComparacion/{dia} — el contador diario de `compararFotoDeReferencia` (módulo Pedidos; 300 por comercio y
+      // 20 por teléfono, este último como seudónimo). Lo lee y lo escribe SOLO el servidor; caduca por TTL a los 2 días.
+      match /cuposDeComparacion/{dia} {
+        allow read, write: if false;
+      }
+
       // /bajas/{wa_tel} — quien tocó «No, gracias» en la campaña saliente (Core, PR-A, 26/11/2026): { canal, origen, campanaId, desde }.
       // La escribe SOLO la ingesta (SDK Admin), en la misma transacción que el mensaje, y la lee solo el servidor al armar la lista
       // de una campaña. Ni el administrador, ni el operador, ni el token de ingesta, ni otro comercio la leen ni la escriben.
@@ -2123,7 +2138,7 @@ service cloud.firestore {
                       && tenantOperativo(tenantId)
                       && conversacionValida()
                       && !request.resource.data.keys().hasAny(['turno', 'envioPersona',
-                                                               'ultimoSalientePersonaEn', 'phoneNumberId', 'ultimaRetomadaEn', 'ultimaRetomadaMensajeId',
+                                                               'ultimoSalientePersonaEn', 'ultimoEntrantePausadoEn', 'phoneNumberId', 'ultimaRetomadaEn', 'ultimaRetomadaMensajeId',
                                                                'rescate', 'riesgoEn', 'bloqueada', 'bloqueadaPor', 'bloqueadaEn',
                                                                'ultimoPedido', 'campanaRespuesta', 'campanaEnviada']);
         allow delete: if false;
@@ -2141,7 +2156,7 @@ service cloud.firestore {
         allow update: if (esIngesta(tenantId) && tenantOperativo(tenantId)
                           && conversacionValida()
                           && !request.resource.data.diff(resource.data).affectedKeys()
-                                .hasAny(['turno', 'envioPersona', 'ultimoSalientePersonaEn', 'phoneNumberId', 'ultimaRetomadaEn', 'ultimaRetomadaMensajeId',
+                                .hasAny(['turno', 'envioPersona', 'ultimoSalientePersonaEn', 'ultimoEntrantePausadoEn', 'phoneNumberId', 'ultimaRetomadaEn', 'ultimaRetomadaMensajeId',
                                          'rescate', 'riesgoEn', 'bloqueada', 'bloqueadaPor', 'bloqueadaEn',
                                          'ultimoPedido', 'campanaRespuesta', 'campanaEnviada']))
                       || (esPersonaDelNegocio(tenantId)
@@ -2233,6 +2248,11 @@ service cloud.firestore {
                  // `retomarConversacion` (SDK Admin). Se toleran acá (la conversación retomada debe poder
                  // actualizarla la ingesta) y las ramas create/update le PROHÍBEN crearlos o cambiarlos.
                  , 'ultimaRetomadaEn', 'ultimaRetomadaMensajeId'
+                 // «Este entrante fue callado» (14/12/2026): `ultimoEntrantePausadoEn` lo escribe SOLO la ingesta (SDK Admin,
+                 // que no pasa por estas reglas) junto a `ultimoEntranteEn`; `enviarComoPersona` salta su bloqueo de 45 s si
+                 // coinciden. Se tolera aquí (para actualizar una conversación que ya lo tiene) y las ramas create/update le
+                 // PROHÍBEN al token de ingesta crearlo, cambiarlo o borrarlo; la persona no lo tiene en su `soloCampos`.
+                 , 'ultimoEntrantePausadoEn'
                  // H2-3b (17/10/2026): `phoneNumberId` es la línea del último entrante del
                  // cliente. Se tolera aquí (para poder actualizar una conversación que ya lo tiene) pero las
                  // ramas create/update le PROHÍBEN al token de ingesta crearlo o cambiarlo por SDK cliente. Lo suma SOLO la ingesta (SDK Admin) en un entrante, desde la ruta autenticada, nunca
@@ -2312,6 +2332,8 @@ service cloud.firestore {
                 || d.ultimoSalientePersonaEn is timestamp)
             && (!d.keys().hasAny(['ultimaRetomadaEn'])
                 || d.ultimaRetomadaEn is timestamp)
+            && (!d.keys().hasAny(['ultimoEntrantePausadoEn'])
+                || d.ultimoEntrantePausadoEn is timestamp)
             && (!d.keys().hasAny(['ultimaRetomadaMensajeId'])
                 || (d.ultimaRetomadaMensajeId is string && d.ultimaRetomadaMensajeId.size() <= 128));
         }
@@ -2896,6 +2918,22 @@ service cloud.firestore {
     // sobre qué tenant. La escribe solo `fijarCortePrepago` (SDK Admin); la
     // lee el propietario. Es una subcolección: la regla de arriba no la cubre.
     match /plataforma/prepago/historial/{id} {
+      allow get, list: if esPropietario();
+      allow create, update, delete: if false;
+    }
+
+    // /plataforma/reinicioTelefono/verificaciones/{id} — LAS VERIFICACIONES DE UN REINICIO DE TELÉFONO (consola de
+    // Plataforma, 10/12/2026): un token de un solo uso con la huella de lo leído y el hash del teléfono. Negado entero
+    // para el navegador: solo `reiniciarTelefono` (SDK Admin) crea y consume. Es una subcolección: la regla de
+    // `/plataforma/{documento}` no la cubre.
+    match /plataforma/reinicioTelefono/verificaciones/{id} {
+      allow read, write: if false;
+    }
+
+    // /plataforma/reinicioTelefono/historial/{id} — cada reinicio confirmado: quién, cuándo, de qué comercio, últimos 4
+    // dígitos, veredicto y entradas de n8n. Sin el teléfono completo ni contenido. Lo escribe solo `reiniciarTelefono`
+    // (SDK Admin); lo lee el propietario.
+    match /plataforma/reinicioTelefono/historial/{id} {
       allow get, list: if esPropietario();
       allow create, update, delete: if false;
     }

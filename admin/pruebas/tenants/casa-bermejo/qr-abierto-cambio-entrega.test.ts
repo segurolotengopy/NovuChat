@@ -29,7 +29,7 @@ function conQrDeRetiro(modeloDice: Opciones['modeloDice']): Mund {
   const m = crear({ modeloDice });
   hablar(m, ANA, mTexto('quiero una billetera'));
   hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
-  const resumen = hablar(m, ANA, mTexto('Ana Pérez'));
+  const resumen = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
   const q = hablar(m, ANA, mToque(idBoton(resumen), 'Confirmar pedido'));
   expect(hayQr(q)).toBe(true);
   m.dobles['Traer configuración'] = () => panelConQr(450);
@@ -103,7 +103,7 @@ describe('1. NEGADO: sin cambio de entrega, el QR abierto sigue abierto', () => 
     const m = crear({ cancelar: 'cae', modeloDice: modeloSano((t) => ({ nombre: t })) as Opciones['modeloDice'] });
     hablar(m, ANA, mTexto('quiero una billetera'));
     hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
-    const r = hablar(m, ANA, mTexto('Ana Pérez'));
+    const r = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
     hablar(m, ANA, mToque(idBoton(r), 'Confirmar pedido'));
     m.dobles['Traer configuración'] = () => panelConQr(450);
     const t = hablar(m, ANA, mTexto('mejor que me lo envíen'));
@@ -162,7 +162,7 @@ describe('3. un medio en un paso de entrega recibe la pregunta del paso (un solo
       hablar(r, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
       const t2 = hablar(r, ANA, mensaje());
       expect(t2.mensajes).toHaveLength(1);
-      expect(todo(t2)).toMatch(/a nombre de quién/i);
+      expect(todo(t2)).toMatch(/Nombre completo[\s\S]*Número de CI[\s\S]*Número de celular/);   // 01/12/2026: el recojo pide los tres datos (antes «a nombre de quién»)
     });
   }
   it('NEGADO: fuera de la entrega (sin pedido) el medio sigue recibiendo solo su texto, sin pregunta de paso', () => {

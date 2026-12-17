@@ -5,6 +5,7 @@ import {
 import { useParams } from 'react-router-dom';
 import { auth, db } from '../../core/lib/firebase';
 import { TextoSeguro } from '../componentes/TextoSeguro';
+import { Pista } from '../componentes/Pista';
 
 interface Contacto {
   id: string;
@@ -82,11 +83,13 @@ export function Contactos() {
 
   return (
     <section>
-      <h2>Personas de referencia</h2>
-      <p className="ayuda">
-        Son las personas de contacto del negocio. No necesitan acceso al panel.
-        El operador no ve esta lista.
-      </p>
+      <div className="titulo-con-pista">
+        <h2>Personas de referencia</h2>
+        <Pista de="Personas de referencia">
+          Son las personas de contacto del negocio. No necesitan acceso al panel.
+          El operador no ve esta lista.
+        </Pista>
+      </div>
 
       <table>
         <thead>
@@ -141,11 +144,11 @@ export function Contactos() {
               mitad: es una promesa sobre lo que NovuChat ve, y el soporte la
               contradice el día que el comercio nos pide entrar con su usuario.
               Lo que el comercio necesita saber —para qué sirve marcarla— queda. */}
-          <p className="ayuda">
-            Es la persona con la que NovuChat se comunica por <strong>facturación
-            y avisos del servicio</strong>. Marque a quien corresponda; si no
-            marca a nadie, escribimos al administrador de la cuenta.
-          </p>
+          <Pista de="Es el contacto comercial">
+            Es la persona de referencia de su negocio para NovuChat. Su asistente
+            no la usa: los avisos a su equipo van al «Número de recepción» de
+            Configuración.
+          </Pista>
         </div>
         <button type="submit">Guardar contacto</button>
       </form>

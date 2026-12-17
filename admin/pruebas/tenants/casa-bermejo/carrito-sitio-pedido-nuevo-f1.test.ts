@@ -32,7 +32,7 @@ const nuevo = (o: Opciones = {}): Mund => crear({ modeloDice: ((ll: never) => mo
 /** El pedido A en armado, sin entrega. */
 const enArmado = (o: Opciones = {}): Mund => { const m = nuevo(o); hablar(m, ANA, mTexto(CARRITO_A)); return m; };
 /** El pedido A con el recojo y el nombre: «Confirmar pedido» a la vista, sin tocar. Devuelve el turno del resumen. */
-const listoSinConfirmar = (o: Opciones = {}): { m: Mund; resumen: Turno } => { const m = enArmado(o); hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda')); return { m, resumen: hablar(m, ANA, mTexto('Ana Pérez')) }; };
+const listoSinConfirmar = (o: Opciones = {}): { m: Mund; resumen: Turno } => { const m = enArmado(o); hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda')); return { m, resumen: hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567')) }; };   // 01/12/2026: el recojo pide nombre, documento y celular
 /** El pedido A confirmado con el QR emitido (según el servidor, el cobro sigue abierto). */
 const confirmado = (o: Opciones = {}): { m: Mund; pedidoIdViejo: string } => {
   const { m, resumen } = listoSinConfirmar(o);
@@ -154,12 +154,16 @@ describe('F1 (6): antes de confirmar, el carrito pegado reemplaza TODO el armado
     expect(ids(m)).toEqual([['microondas', 1]]);
     expect(ficha(m)['aparte']).toBe(false);
   });
-  it('G7: A en armado + B: solo B, sin mención de pedido anterior', () => {
+  // G7 cambió por el botón de Andres del 15/12/2026 (B8b de la auditoría de venta, «reemplazar y decirlo en el mismo mensaje»): antes exigía «sin mención de pedido anterior».
+  // Sigue igual lo de fondo: el pedido es SOLO B (nunca se suma) y no es un «pedido nuevo» con el anterior pendiente de pago; ahora el mismo mensaje dice qué se reemplazó.
+  it('G7: A en armado + B: solo B, y el mismo mensaje dice que reemplazó el anterior (botón de Andres, 15/12/2026)', () => {
     const m = enArmado();
     const t = hablar(m, ANA, mTexto(carritoB(NOTA)));
     expect(ids(m)).toEqual([['microondas', 1]]);
     expect(ficha(m)['nota']).toBe(NOTA);
-    expect(textos(t).join(' ')).not.toMatch(/Televisor|Parlante|pedido nuevo|anterior/);
+    expect(t.mensajes).toHaveLength(1);
+    expect(textos(t).join(' ')).toMatch(/Reemplacé tu pedido anterior \(Televisor, Parlante\) por el de este mensaje\./);
+    expect(textos(t).join(' ')).not.toMatch(/pedido nuevo|pendiente de pago/);
   });
   it('la nota del armado anterior NO se hereda', () => {
     const m = nuevo();

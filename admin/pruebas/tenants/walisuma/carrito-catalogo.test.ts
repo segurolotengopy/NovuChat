@@ -128,7 +128,7 @@ describe('piezas que no se venden', () => {
     const m = crear({ panel: PANEL() });
     const t = enviar(m, cuerpo({ items: [{ id: 'billetera-clasica', nombre: 'Billetera clásica', cantidad: 1, subtotal: 450 }, { id: 'pieza-fantasma', nombre: 'Pieza fantasma', cantidad: 2, subtotal: 100 }], total: 550 }));
     expect(t.mensajes).toHaveLength(1);
-    expect(textos(t)[0]).toMatch(/No incluimos en el pedido: Pieza fantasma/);
+    expect(textos(t)[0]).toMatch(/No incluimos en el pedido: una pieza/); // Etapa 5, P2 (Andres, 02/12/2026): el nombre sale del catálogo, nunca de la carga; un id que el catálogo no conoce es «una pieza»
     expect(textos(t)[0]).toMatch(/Total: Bs 450/);
     expect(fichas(m)[ANA].carrito).toEqual([{ id: 'billetera-clasica', cantidad: 1, detalle: '' }]);
   });
@@ -244,7 +244,7 @@ describe('recuento del 24/11 (Andres): botón «Confirmar pedido», dirección d
     const t = enviar(m, cuerpo({ pedidoId: 'cat_c1', items: [...(cuerpo().items as J[]), { id: 'pieza-fantasma', nombre: 'Pieza fantasma', cantidad: 1, subtotal: 10 }], total: 1340 }));
     expect(t.mensajes).toHaveLength(1);
     expect(textos(t).join(' ')).not.toMatch(/confirmo mi pedido|escriba/i);
-    expect(textos(t).join(' ')).toMatch(/No incluimos en el pedido: Pieza fantasma/);
+    expect(textos(t).join(' ')).toMatch(/No incluimos en el pedido: una pieza/);
     const b = botonDe(t);
     expect(b?.title).toBe('Confirmar pedido');
     expect(b?.id).toMatch(/^pedido:confirmar:/);
@@ -312,7 +312,7 @@ describe('recuento del 24/11 (Andres): botón «Confirmar pedido», dirección d
     const cuerpoTexto = String((((t.mensajes[0]?.payload as J)['interactive'] as J)['body'] as J)['text']);
     expect(cuerpoTexto.length).toBeLessThanOrEqual(1024);
     expect(cuerpoTexto).toMatch(/Entrega: /);
-    expect(cuerpoTexto).toMatch(/No incluimos en el pedido: Pieza fantasma/);
+    expect(cuerpoTexto).toMatch(/No incluimos en el pedido: una pieza/);
     expect(cuerpoTexto).toMatch(/Confirmar pedido/);
   });
   it('punto 4 NEGADO: una dirección dicha por CHAT sin número de puerta sigue sin valer como exacta', () => {

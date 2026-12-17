@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { join } from 'node:path';
 import { cargarFuente, RAIZ_REPO } from '../../core/fuente-vm';
+import { RUTAS_COMUNES_E3 } from './librerias-comunes-e3';
 import { ANA, CATALOGO, ENTREGA, catalogoOk, crear, sembrarEntrega, hablar, mTexto, modelo, panelSinCobro, textos } from './mundo';
 
 const BIL = 'billetera-cuero'; // Bs 450
@@ -109,6 +110,10 @@ describe('Bolivia sin QR configurado: no emite `pedido_sin_cobro` (el evento es 
 describe('bmLineasPedido, la función pura', () => {
   const F = cargarFuente<{ bmLineasPedido: (l: unknown, from: string) => unknown[] | null }>([
     join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital/catalogo-externo.js'),
+    join(RAIZ_REPO, 'Flujos/src/core/texto/utilidades-de-texto.js'),
+    join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital/carrito.js'),
+    join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital/montos-del-texto.js'),
+    ...RUTAS_COMUNES_E3,
     join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/src/lib/bm.js'),
     join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/src/lib/bm-venta.js'),
   ], ['bmLineasPedido']);

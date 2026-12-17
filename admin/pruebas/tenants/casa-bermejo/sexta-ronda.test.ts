@@ -6,18 +6,20 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { cargarFuente } from '../../core/fuente-vm';
-import { ANA, CATALOGO, catalogoOk, crear, hablar, modelo, modeloAdverso, modeloDeNombre, modeloSano, mTexto, mToque, textoAlModelo, textos, conPedidoListo } from './mundo';
+import { RUTAS_RELATIVAS_E3 } from './librerias-comunes-e3';
+import { cargarFuenteConDatos } from './datos-del-comercio';
+import { ANA, CATALOGO, catalogoOk, crear, hablar, modelo, modeloAdverso, modeloDeNombre, modeloSano, mTexto, mToque, textoAlModelo, textos, conPedidoListo, sembrarEntrega } from './mundo';
 import type { LlamadaDoble } from '../../lib/n8n-de-mentira';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const FLUJOS = join(AQUI, '../../../../Flujos/experimental');
 const RUTAS = [
   '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
-  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
+  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/negativa-sin-respaldo.js','../src/core/texto/filtro-redaccion-opciones.js', '../src/modulos/venta-digital/texto-del-modelo.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../src/modulos/pedidos/pedido-con-qr-abierto.js', '../src/modulos/pedidos/destino-unico.js', '../src/modulos/catalogo-web/moneda-del-carrito.js', '../src/modulos/pedidos/envio.js', '../src/core/conversacion/respuesta-coherente.js', '../src/modulos/pedidos/consultas-del-cliente.js', ...RUTAS_RELATIVAS_E3, '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
+  '../src/core/texto/frase.js', '../src/modulos/venta-digital/datos-del-comercio.js',
 ].map((r) => join(FLUJOS, r));
-const NOMBRES = ['bmMapaTienda', 'bmCiudadYAclaracion', 'bmIdPorNombreExacto', 'bmCiDelTexto', 'bmCiDelTextoDet', 'bmNombreValido', 'bmPidioDato', 'bmEntregaDeTurno', 'bmEntregaFalta', 'bmEsConsulta', 'bmPideUbicacion', 'bmPreguntaDeTienda', 'bmNorm', 'bmEsEnvio'];
-const B = cargarFuente<Record<string, any>>(RUTAS, NOMBRES); // eslint-disable-line @typescript-eslint/no-explicit-any
+const NOMBRES = ['bmMapaTienda', 'bmCiudadYAclaracion', 'bmIdPorNombreExacto', 'bmCiDelTexto', 'bmCiDelTextoDet', 'bmNombreValido', 'bmPidioDato', 'bmEntregaDeTurno', 'bmEntregaFalta', 'bmEsConsulta', 'bmPideUbicacion', 'bmPreguntaDeTienda', 'vcNorm', 'bmEsEnvio'];
+const B = cargarFuenteConDatos<Record<string, any>>(RUTAS, NOMBRES); // eslint-disable-line @typescript-eslint/no-explicit-any
 type Fn = (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const b = (n: string): Fn => B[n] as Fn;
 const MODOS = ['recojo en tienda', 'envío'];
@@ -103,19 +105,21 @@ describe('3. lo ya capturado no se corrige por texto suelto: solo si el asistent
     expect(E({ documento: '4.412.345', nombre: 'Ana Perez' }, ANT, 'gracias', {}).contradice).toBe(false);
     expect(E({}, ANT, 'gracias', {}).contradice).toBe(false);
   });
-  it('Argentina: la región y la provincia guardadas no cambian por texto, ni siquiera con el nombre exacto de otra', () => {
-    const ar = { ...ENVIO, nombre: 'Ana Pérez', documento: '30123456', region: 'reg:cuyo', provincia: 'prov:ar-m', ciudad: 'Mendoza' };
-    expect(E({}, ar, 'Salta', { mercado: 'AR', esperaProvincia: true }).entrega.provincia).toBeUndefined();
-    expect(E({}, ar, 'Patagonia', { mercado: 'AR', esperaRegion: true }).entrega.region).toBeUndefined();
+  it('Argentina: la provincia, la ciudad y la dirección guardadas no cambian por texto (solo «Corregir datos» las borra), aunque el código las pida', () => {
+    const ar = { ...ENVIO, nombre: 'Ana Pérez', documento: '30123456', provincia: 'Mendoza', ciudad: 'Godoy Cruz', direccion: 'Calle 1 número 200' };
+    const e = E({}, ar, 'Salta, Cafayate, Calle Güemes 45', { mercado: 'AR', esperaProvincia: true, esperaCiudad: true, esperaDireccion: true }).entrega;
+    expect(e.provincia).toBeUndefined();
+    expect(e.ciudad).toBeUndefined();
+    expect(e.direccion).toBeUndefined();
   });
 });
 
 describe('4. el nombre de UNA palabra que bastaba para el retiro no sirve en el envío', () => {
-  const sin = { modo: 'envío', departamento: 'dep:or', ciudad: 'Oruro', nombre: 'Ana', documento: '1234567' };
-  it('NEGADO: con el envío y «Ana», falta el nombre completo; con «Ana Pérez» no falta nada; el retiro con «Ana» no falta nada', () => {
+  const sin = { modo: 'envío', departamento: 'dep:or', ciudad: 'Oruro', nombre: 'Ana', documento: '1234567', celular: '71234567' };
+  it('NEGADO: con el envío y «Ana», falta el nombre completo; con «Ana Pérez» no falta nada; el retiro con «Ana» (y su documento y celular, 01/12/2026) no falta nada', () => {
     expect(b('bmEntregaFalta')(sin, 'BO')).toEqual(['nombre completo']);
     expect(b('bmEntregaFalta')({ ...sin, nombre: 'Ana Pérez' }, 'BO')).toEqual([]);
-    expect(b('bmEntregaFalta')({ modo: 'recojo en tienda', nombre: 'Ana' }, 'BO')).toEqual([]);
+    expect(b('bmEntregaFalta')({ modo: 'recojo en tienda', nombre: 'Ana', documento: '1234567', celular: '71234567' }, 'BO')).toEqual([]);
   });
 });
 
@@ -136,8 +140,8 @@ describe('5. el nombre: una cortesía suelta no es un nombre, y el de una palabr
   });
 });
 
-describe('6. el departamento, la región y la provincia SOLO salen de la lista (la flota ya no se pide: `bmFlotaDelTexto` se borró)', () => {
-  const ID = (dato: string, t: string, region?: string): string => b('bmIdPorNombreExacto')(dato, t, region) as string;
+describe('6. el departamento SOLO sale de la lista (la flota ya no se pide: `bmFlotaDelTexto` se borró)', () => {
+  const ID = (dato: string, t: string): string => b('bmIdPorNombreExacto')(dato, t) as string;
   it('NEGADO: un texto que solo CONTIENE el nombre de un departamento («vivo cerca de Cochabamba», «Cochabamba centro») no fija nada; ni siquiera con el departamento pedido', () => {
     for (const t of ['vivo cerca de Cochabamba', 'Cochabamba centro', 'a Cochabamba', 'cochabamba y santa cruz', '']) {
       expect(ID('departamento', t), t).toBe('');
@@ -152,16 +156,14 @@ describe('6. el departamento, la región y la provincia SOLO salen de la lista (
     expect(E({}, { ...ENVIO }, 'Potosi', { esperaDepartamento: true }).entrega.departamento).toBe('dep:pt');
     expect(ID('departamento', 'Santa Cruz')).toBe('dep:sc');
   });
-  it('Argentina: la provincia solo se acepta de la lista de SU región; el nombre de una de otra región no vale', () => {
-    expect(ID('provincia', 'Córdoba', 'reg:centro')).toBe('prov:ar-x');
-    expect(ID('provincia', 'Córdoba', 'reg:cuyo')).toBe('');
-    expect(ID('region', 'Cuyo')).toBe('reg:cuyo');
-    expect(ID('region', 'Cuyo y NOA')).toBe('');
+  it('Argentina (09/12/2026): ya no hay lista de regiones ni de provincias: el nombre exacto de una provincia o de una región no es un id de lista', () => {
+    expect(ID('provincia', 'Córdoba')).toBe('');
+    expect(ID('region', 'Cuyo')).toBe('');
   });
 });
 
 describe('7 y 10. «¿y dónde está?» con un pedido en curso no contesta la dirección; el compuesto horario + dónde se detecta entero', () => {
-  const U = (t: string, enCurso: boolean): boolean => b('bmPideUbicacion')(b('bmNorm')(t), t, enCurso) as boolean;
+  const U = (t: string, enCurso: boolean): boolean => b('bmPideUbicacion')(b('vcNorm')(t), t, enCurso) as boolean;
   it('NEGADO: con pedido en curso, «¿y dónde está?» sin sujeto de tienda no piden la ubicación; sin pedido sí', () => {
     for (const t of ['¿y dónde está?', 'y dónde están']) { expect(U(t, true), t).toBe(false); expect(U(t, false), t).toBe(true); }
   });
@@ -328,6 +330,9 @@ describe('12. el estado del asistente: derivar lo deja en la memoria, y «nombre
     const m = crear({ modeloDice: modeloDeNombre() });
     hablar(m, ANA, mTexto('quiero una billetera'));
     hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
+    // 01/12/2026: el recojo pide nombre, documento y celular; aquí ya están el documento y el celular para que estas pruebas sigan probando el NOMBRE.
+    sembrarEntrega(m, ANA, { documento: '4412345', celular: '71234567' });
+    ficha(m).pide = ['nombre'];
     return m;
   };
   it('CAMBIA (26/11/2026, decisión de Andres): tras derivar con recepción el estado `pide` PERSISTE: el dato pedido sigue siendo el MISMO (el nombre) y el «Silvana» siguiente sí se guarda; antes la derivación lo olvidaba', () => {
@@ -368,6 +373,7 @@ describe('11. el cuerpo de «Confirmar pedido» cabe en 1.024 caracteres con un 
     // El pedido entra por el mensaje pegado del sitio («N x Nombre (cód. id)»): con el pedido vacío el modelo ya no decide qué piezas entran (undécima ronda).
     hablar(m, ANA, mTexto('Hola, quiero comprar estos productos:\n' + PIEZAS.slice(0, cuantas).map((p) => `1 x ${p.nombre} (cód. ${p.id}): Bs ${p.precio} c/u, subtotal Bs ${p.precio}`).join('\n') + '\nTotal referencial: Bs ' + PIEZAS.slice(0, cuantas).reduce((a, p) => a + p.precio, 0)));
     hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
+    sembrarEntrega(m, ANA, { documento: '4412345', celular: '71234567' });   // 01/12/2026: el recojo pide también documento y celular
     return hablar(m, ANA, mTexto(ultimo));
   };
   it('NEGADO: con 24 piezas y la pregunta de la tienda en el mismo turno el cuerpo mide a lo más 1.024; el mapa entero, los datos, «Corregir datos», el total y la instrucción siguen', () => {
@@ -379,13 +385,13 @@ describe('11. el cuerpo de «Confirmar pedido» cabe en 1.024 caracteres con un 
     expect(cuerpo).toContain('Corregir datos');
     expect(cuerpo).toContain('Total:');
     expect(cuerpo).toMatch(/Si todo está bien, toca/);
-    expect(cuerpo).toMatch(/y \d+ piezas? más/);
+    expect(cuerpo).toMatch(/y \d+ modelos? más/);
     expect(t.mensajes).toHaveLength(1);
   });
   it('sano: con una sola pieza no se quita nada (sin «piezas más») y el mensaje es el de siempre', () => {
     const t = charla(1, 'Ana Pérez');
     const cuerpo = cuerpoInteractivo(t);
-    expect(cuerpo).not.toMatch(/piezas? más/);
+    expect(cuerpo).not.toMatch(/modelos? más/);
     expect(cuerpo).toContain('Retira: Ana Pérez');
     expect(cuerpo.length).toBeLessThanOrEqual(1024);
   });

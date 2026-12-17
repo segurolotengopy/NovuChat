@@ -61,6 +61,12 @@ for (let i = 0; i < items.length; i++) {
     ? String(msg[tipo]?.caption ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ')
       .replace(/\s+/g, ' ').trim().slice(0, 300)
     : '';
+  // Lo que el cliente SÍ puede mandar (Andres, 10/12/2026): solo lo que este flujo lee. Los flujos con esta pieza leen
+  // nota de voz, foto y PDF; `leeAudio: false` o `leeImagenes: false` en la config los quita de la lista.
+  const mandables = (cfg.leeAudio !== false ? ['una nota de voz'] : []).concat(cfg.leeImagenes !== false ? ['una foto', 'un PDF'] : []);
+  const puedeMandar = 'escribirte' + (mandables.length
+    ? ' o mandarte ' + (mandables.length > 1 ? mandables.slice(0, -1).join(', ') + ' o ' + mandables[mandables.length - 1] : mandables[0])
+    : '');
   let userInput = '';
   let eleccion = '';
   let pideSoporte = false;
@@ -95,6 +101,11 @@ for (let i = 0; i < items.length; i++) {
         userInput = tipo === 'document' ? '(documento) el cliente envio un archivo' : '(imagen) el cliente envio una foto';
         break;
       }
+      if (tipo === 'video') {
+        userInput = 'AVISO_SISTEMA: el cliente envio un video, un formato fuera de los que lee este chat. Respondele con cortesia y en positivo, diciendole lo que si puede hacer: ' +
+          puedeMandar + '.';
+        break;
+      }
       const cap = msg[tipo]?.caption ? ' Escribio junto al archivo: "' + msg[tipo].caption + '".' : '';
       userInput = 'AVISO_SISTEMA: el cliente envio un archivo (' + tipo + ') que no puedes ver.' + cap +
         ' Pidele con amabilidad que te escriba en texto lo que necesita.';
@@ -118,7 +129,8 @@ for (let i = 0; i < items.length; i++) {
     case 'contacts':
     default: {
       userInput = 'AVISO_SISTEMA: el cliente envio un mensaje de tipo "' + tipo +
-        '" que no puedes leer. Respondele con cortesia que por ahora atiendes por texto.';
+        '", un formato fuera de los que lee este chat. Respondele con cortesia y en positivo, diciendole lo que si puede hacer: ' +
+        puedeMandar + '.';
     }
   }
 

@@ -1,6 +1,6 @@
 /**
  * B3a (29/11/2026, decisión de la dueña del core, opción A): CEAMI entra en las CINCO guardas como excepción EMPAREJADA con el Demo B
- * (mismo lienzo: `ceami-demo.json` se genera del JSON del Demo B). Esta prueba recorre los cinco registros y exige, en cada uno:
+ * (mismo lienzo: `ceami-demo.json` se genera del JSON del Demo B). Esta prueba recorre los cuatro registros y exige, en cada uno:
  *   - la excepción de CEAMI existe SOLO si existe la del Demo B (si se quita la del Demo B y queda la de CEAMI, falla);
  *   - su motivo es, textual, `MOTIVO_LIENZO_DEMO_B`;
  *   - su vencimiento es el MISMO de la fila del Demo B.
@@ -18,7 +18,6 @@ interface Registro { nombre: string; filas: Record<string, Fila>; ceami: string;
 
 const registros = (): Registro[] => [
   { nombre: 'ux-catalogo (SIN_ADAPTADOR)', filas: { ...SIN_ADAPTADOR }, ceami: 'ceami-demo.json', demoB: 'demo-b-venta-cobro.json' },
-  { nombre: 'error-workflow-por-nombre', filas: { ...EXCEPCIONES }, ceami: clave(CEAMI_DEMO, 'error-workflow-por-nombre', 'settings.errorWorkflow'), demoB: clave('demo-b-venta-cobro.json', 'error-workflow-por-nombre', 'settings.errorWorkflow') },
   { nombre: 'ux-derivacion', filas: { ...EXCEPCIONES }, ceami: clave(CEAMI_DEMO, 'ux-derivacion', 'tabla de derivación'), demoB: clave('demo-b-venta-cobro.json', 'ux-derivacion', 'tabla de derivación') },
   { nombre: 'ux-identidad', filas: { ...EXCEPCIONES_DE_IDENTIDAD } as Record<string, Fila>, ceami: 'ceami-demo/ceami-demo.json', demoB: 'demo-b/demo-b-venta-cobro.json' },
   { nombre: 'ux-baja', filas: { ...EXCEPCIONES_DE_BAJA } as Record<string, Fila>, ceami: 'ceami-demo/ceami-demo.json', demoB: 'demo-b/demo-b-venta-cobro.json' },
@@ -38,10 +37,10 @@ function problemasDeEmparejamiento(lista: Registro[]): string[] {
   return p;
 }
 
-describe('B3a: las excepciones de CEAMI están EMPAREJADAS con las del Demo B en las cinco guardas', () => {
-  it('en los cinco registros existen las dos, con el motivo textual y el mismo vencimiento', () => {
+describe('B3a: las excepciones de CEAMI están EMPAREJADAS con las del Demo B en las cuatro guardas (la de errorWorkflow se cerró el 07/12/2026: ambos lo llevan)', () => {
+  it('en los cuatro registros existen las dos, con el motivo textual y el mismo vencimiento', () => {
     const lista = registros();
-    expect(lista).toHaveLength(5);
+    expect(lista).toHaveLength(4);
     for (const r of lista) {
       expect(r.filas[r.ceami], `${r.nombre}: falta la excepción de CEAMI`).toBeDefined();
       expect(r.filas[r.demoB], `${r.nombre}: falta la excepción del Demo B`).toBeDefined();
@@ -50,7 +49,7 @@ describe('B3a: las excepciones de CEAMI están EMPAREJADAS con las del Demo B en
   });
 
   it('CONTRAPRUEBA: quitar la del Demo B y dejar la de CEAMI falla en cada registro, nombrándolo', () => {
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 4; i++) {
       const lista = registros();
       const r = lista[i]!;
       delete r.filas[r.demoB];

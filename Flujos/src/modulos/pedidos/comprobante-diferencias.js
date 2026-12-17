@@ -13,3 +13,11 @@ function cdTextoComprobanteConDiferencias(dif, salio, usted) {
   if (usted !== true) return t;
   return t.replace(/\btus\b/g, 'sus').replace(/\btu\b/g, 'su').replace(/\bpuedes\b/g, 'puede').replace(/\bescríbele\b/g, 'escríbale');
 }
+
+// Las frases de las diferencias del cotejo (`cbDiferencia`) vienen en «tú» («tu pedido», «tus datos»). Opción `usted` (por omisión `false`: el texto queda tal cual, como llega): el comercio que trata de usted las convierte a «su» y «sus».
+// La opción se lee del dato del comercio (`opcionesComunes.comprobanteDiferencias.usted`), nunca se escribe en el código. (Unida a esta pieza el 07/12/2026; antes vivía en `comprobante-diferencias-opciones.js`.)
+function cdDiferenciaConOpciones(dif, opciones) {
+  const t = String(dif === undefined || dif === null ? '' : dif);
+  const o = opciones !== null && typeof opciones === 'object' ? opciones : {};
+  return o.usted === true ? t.replace(/\btu\b/g, 'su').replace(/\btus\b/g, 'sus').replace(/\bTu\b/g, 'Su') : t;
+}

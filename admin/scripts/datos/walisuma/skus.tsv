@@ -36,14 +36,14 @@ WAL-BIL-003	billetera-tipo-iii-iguana	Billetera tipo III iguana	1050	Accesorios 
 WAL-BIL-004	billetera-tipo-ii-lagarto	Billetera tipo II lagarto	1600	Accesorios · Billeteras y porta tarjetas	9
 WAL-BIL-005	billetera-tipo-ii-paiche	Billetera tipo II paiche	1050	Accesorios · Billeteras y porta tarjetas	9
 WAL-BIL-006	billetera-tipo-ii-iguana	Billetera tipo II iguana	1090	Accesorios · Billeteras y porta tarjetas	9
-WAL-BIL-007	billetera-tipo-iv-lagarto	Billetera tipo IV lagarto	750	Accesorios · Billeteras y porta tarjetas	9
+WAL-BIL-007	billetera-tipo-iv-lagarto	Billetera tipo IV lagarto	900	Accesorios · Billeteras y porta tarjetas	9
 WAL-BIL-008	billetera-tipo-iv-paiche	Billetera tipo IV paiche	690	Accesorios · Billeteras y porta tarjetas	9
-WAL-BIL-009	billetera-tipo-iv-iguana	Billetera tipo IV iguana	690	Accesorios · Billeteras y porta tarjetas	9
+WAL-BIL-009	billetera-tipo-iv-iguana	Billetera tipo IV iguana	810	Accesorios · Billeteras y porta tarjetas	9
 WAL-BIL-010	porta-tarjetas-clasico-negro	Porta tarjetas clásico negro	290	Accesorios · Billeteras y porta tarjetas	10
 WAL-BIL-011	porta-tarjetas-clasico-marron	Porta tarjetas clásico marrón	290	Accesorios · Billeteras y porta tarjetas	10
 WAL-BIL-012	porta-tarjetas-clasico-caramelo	Porta tarjetas clásico caramelo	290	Accesorios · Billeteras y porta tarjetas	10
 WAL-BIL-013	porta-tarjetas-tipo-vi-lagarto	Porta tarjetas tipo VI lagarto	410	Accesorios · Billeteras y porta tarjetas	10
-WAL-BIL-014	porta-tarjetas-tipo-vi-iguana	Porta tarjetas tipo VI iguana	350	Accesorios · Billeteras y porta tarjetas	10
+WAL-BIL-014	porta-tarjetas-tipo-vi-iguana	Porta tarjetas tipo VI iguana	300	Accesorios · Billeteras y porta tarjetas	10
 WAL-BIL-015	porta-tarjetas-tipo-vi-paiche	Porta tarjetas tipo VI paiche	320	Accesorios · Billeteras y porta tarjetas	10
 WAL-PAS-001	porta-pasaporte-familiar	Porta pasaporte familiar	577	Accesorios · Porta pasaportes	10
 WAL-PAS-002	porta-pasaporte-2-u	Porta pasaporte 2 u	313	Accesorios · Porta pasaportes	10
@@ -53,10 +53,10 @@ WAL-BIL-017	billetera-clasica-varon-marron	Billetera clásica varón marrón	830
 WAL-BIL-018	billetera-clasica-varon-caramelo	Billetera clásica varón caramelo	830	Accesorios · Billeteras y porta tarjetas	11
 WAL-BIL-019	billetera-clasica	Billetera clásica	480	Accesorios · Billeteras y porta tarjetas	11
 WAL-BIL-020	billetera-trifold	Billetera trifold	369	Accesorios · Billeteras y porta tarjetas	11
-WAL-CIN-001	llavero-de-lagarto	Llavero de lagarto	195	Accesorios · Cinturones y llaveros	11
-WAL-CIN-002	cinturon-varon-negro	Cinturón varón negro	850	Accesorios · Cinturones y llaveros	11
-WAL-CIN-003	cinturon-varon-testa-di-moro	Cinturón varón testa di moro	850	Accesorios · Cinturones y llaveros	11
-WAL-CIN-004	cinturon-varon-leno	Cinturón varón leño	850	Accesorios · Cinturones y llaveros	11
+WAL-CIN-001	llavero-de-lagarto	Llavero de lagarto	180	Accesorios · Cinturones y llaveros	11
+WAL-CIN-002	cinturon-varon-negro	Cinturón varón negro	900	Accesorios · Cinturones y llaveros	11
+WAL-CIN-003	cinturon-varon-testa-di-moro	Cinturón varón testa di moro	900	Accesorios · Cinturones y llaveros	11
+WAL-CIN-004	cinturon-varon-leno	Cinturón varón leño	900	Accesorios · Cinturones y llaveros	11
 WAL-EST-002	estuche-para-lentes-con-tejido-tacana	Estuche para lentes con tejido Tacana	257	Accesorios · Estuches y necesers	12
 WAL-EST-003	estuche-para-lentes-de-aguayo	Estuche para lentes de aguayo	285	Accesorios · Estuches y necesers	12
 WAL-EST-004	porta-lentes-de-aguayo	Porta lentes de aguayo	285	Accesorios · Estuches y necesers	12
@@ -70,7 +70,7 @@ WAL-EST-006	estuche-gamma	Estuche Gamma	250	Accesorios · Estuches y necesers	13
 WAL-EST-007	wristlet-wallet	Wristlet wallet	190	Accesorios · Estuches y necesers	13
 WAL-EST-008	wristlet-wallet-cholitas	Wristlet wallet cholitas	230	Accesorios · Estuches y necesers	13
 WAL-EST-009	makeup-pouch	Makeup pouch	165	Accesorios · Estuches y necesers	13
-WAL-EST-010	sunrise-makeup-pouch	Sunrise makeup pouch	165	Accesorios · Estuches y necesers	13
+WAL-EST-010	sunrise-makeup-pouch	Sunrise makeup pouch	140	Accesorios · Estuches y necesers	13
 WAL-EST-011	necesser-moon	Necesser Moon	450	Accesorios · Estuches y necesers	13
 WAL-EST-012	dopp-kit-walnut	Dopp kit Walnut	325	Accesorios · Estuches y necesers	13
 WAL-EST-013	dopp-kit-black	Dopp kit Black	325	Accesorios · Estuches y necesers	13

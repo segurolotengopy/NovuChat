@@ -5,9 +5,9 @@
 // Si el mensaje viola una guardia, hay UN reintento: este nodo arma el pedido con la CAUSA (de una lista cerrada, nunca el texto del cliente) y «¿Reintentar?» lo manda a
 // «Reintentar el modelo». Un fallo de la llamada (sin respuesta) no se reintenta: «Armar mensajes» sale con el texto de respaldo del contexto.
 const turno = cnPrimero('Armar turno') || {};
-const cfg = cnCfg();
 const t = cnPrimero('Interpretar entrada') || {};
 const f = chFichaVigente(turno.ficha, t.ahoraMs); // la ficha del turno: la que «Armar turno» tomó del estado comprometido en el servidor
+const cfg = cnCfgDeConversacion(cnCfg(), f, turno.eventos || []);
 const entrada = $input.first();
 const r = chRevisarModelo((entrada && entrada.json) || {}, chValidacion({ cfg: cfg, plan: turno.plan, eventos: turno.eventos || [], precios: turno.precios === true, ficha: f }));
 const reintentar = chReintentable(r.causa);

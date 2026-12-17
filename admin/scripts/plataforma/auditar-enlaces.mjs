@@ -7,13 +7,15 @@
  * Misma salvaguarda de proyecto que `crm-enlace.mjs` (lista blanca por variables de entorno). Costo: 1 lectura de la
  * colección de comercios (solo ids) + hasta 4 lecturas por comercio. 0 mensajes por conversación.
  */
+import { COMERCIOS_NO_TOCADOS } from './comercios-no-tocados.mjs';
 import { comprobarProyecto } from './aplicar-consola-oculta.mjs';
 import { esEnlaceDeHoja, esEnlaceDeManual } from '../../functions/src/central/enlace-minicrm.ts';
 
 const DOCS = [['minicrm', esEnlaceDeHoja], ['manual-operador', esEnlaceDeManual], ['manual-admin', esEnlaceDeManual]];
 
 export async function auditar(db, log = console.log) {
-  const refs = await db.collection('tenants').listDocuments();
+  // Los comercios de COMERCIOS_NO_TOCADOS (dados de baja o fuera de alcance) se saltan.
+  const refs = (await db.collection('tenants').listDocuments()).filter((r) => !COMERCIOS_NO_TOCADOS.some((e) => r.id.startsWith(e)));
   const filas = [];
   for (const r of refs.sort((a, b) => a.id.localeCompare(b.id))) {
     const [ficha, crm, ...enl] = await db.getAll(

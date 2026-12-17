@@ -3,7 +3,7 @@
  *
  * Un cliente nuevo NO trae código: trae DATOS. El manifiesto de un armado declara `tenant` y `datosDelTenant: ["menu", "saludo", …]`, y el armado
  * escribe esas claves en el nodo «Config base» leyendo `admin/scripts/datos/<tenant>/config-base.json`. Este es el ÚNICO lector de ese archivo:
- * lo usa el ensamblador por manifiesto (`admin/scripts/ensamblar-flujo.mjs`) y lo usará el armador de venta digital (Walisuma, Etapa 2).
+ * lo usa el ensamblador por manifiesto (`admin/scripts/ensamblar-flujo.mjs`) y lo usará el armador de venta digital (Etapa 2).
  * Un solo mecanismo y un solo formato.
  *
  * EL ARCHIVO es versionado y solo lleva datos públicos del comercio: un objeto JSON `{ clave: valor }`. Un valor es un texto, un número finito,

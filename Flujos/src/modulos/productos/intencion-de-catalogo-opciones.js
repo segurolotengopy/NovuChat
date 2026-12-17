@@ -15,7 +15,11 @@ function icPideCatalogoConOpciones(n, opciones) {
   if (op.estrecha !== true) return icPideListado(n);
   var t = String(n || '');
   if (/\d/.test(t) || /\b(no|ya vi|ya vio|ya tengo|ya conozco|comprobante|pago|pagar|pague|qr|transferencia|deposito|captura|capture|recibo|factura|nit)\b/.test(t)) return false;
-  var objeto = /\b(catalogos?|fotos?|fotografias?)\b/;
+  // «¿Qué productos tienen?» es pedir el catálogo (reclamo de Silvana, 04/12/2026); solo la pregunta corta y entera, nunca «qué productos de vicuña tienen».
+  if (/^(hola |buenas |buenos dias |buenas tardes )?(que|cuales) (productos|articulos|piezas) (tienen|venden|ofrecen|manejan|hay)( ustedes)?$/.test(t)) return true;
+  // «La lista de precios» es el catálogo con sus precios, con las formas de usted de pedir. Las formas de «fotos» y «catálogo» conservan los verbos de siempre: «mándeme fotos de la estola» nombra una pieza y sigue al modelo.
+  if (/\b(lista|listas|listado) de precios\b/.test(t) && /\b(quiero|quisiera|necesito|dame|deme|denme|manda|mandame|mande|mandeme|mandenme|envia|enviame|envieme|muestra|muestrame|muestreme|pasa|pasame|paseme|pasenme|tienen|tiene|hay|ver|veo|puedo ver|podria ver|podrias|a ver)\b/.test(t) && !/\b(de|del) (la|el|los|las) \w+/.test(t.replace(/\b(lista|listas|listado) de precios\b/, ''))) return true;
+  var objeto = /\b(catalogos?|fotos?|fotografias?|(lista|listas|listado) de precios)\b/;
   if (!objeto.test(t)) return false;
   if (t.split(' ').length <= 4) return true;
   return /\b(quiero|quisiera|quiere|necesito|dame|damelo|manda|mandame|mandas|envia|enviame|envias|muestra|muestrame|muestras|pasa|pasame|tienen|tiene|hay|ver|veo|puedo ver|podria ver|podrias|a ver)\b[^.?!]{0,40}\b(catalogos?|fotos?|fotografias?)\b/.test(t);

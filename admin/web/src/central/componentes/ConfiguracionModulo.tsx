@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { doc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../../core/lib/firebase';
 import { CampoMonto } from './CampoMonto';
+import { useCamposDelAsistente } from '../lib/camposDelAsistente';
+import { bloquesVisibles } from './bloquesDeConfiguracion';
 
 /**
  * Configuración ESPECÍFICA DEL VERTICAL.
@@ -64,11 +66,11 @@ const CAMPOS: Record<string, { titulo: string; campos: Campo[]; nota?: string }>
     // QR» porque sin QR propio no hay seña que cobrar; los dos números los
     // valida la regla `configAgendamientoValida()` con los mismos topes.
     titulo: 'Seña para reservar',
-    nota: 'Cuando la seña está activa, el asistente manda tu QR con el resumen '
-      + 'de la cita y retiene el horario los minutos que digas acá, a la espera '
+    nota: 'Cuando la seña está activa, el asistente manda su QR con el resumen '
+      + 'de la cita y retiene el horario los minutos que indique acá, a la espera '
       + 'del comprobante. El comprobante lo coteja el servidor: revisa que el '
       + 'monto, la cuenta y la hora coincidan. La verificación del dinero la '
-      + 'haces tú en tu banco; el asistente nunca le dice al cliente que el '
+      + 'hace usted en su banco; el asistente nunca le dice al cliente que el '
       + 'pago entró.',
     campos: [
       { clave: 'senaImporte', etiqueta: 'Importe de la seña', tipo: 'montoEntero',
@@ -123,6 +125,11 @@ export function ConfiguracionVertical({ tenantId, vertical }: { tenantId: string
   const definicion = CAMPOS[vertical];
   const [datos, setDatos] = useState<Record<string, unknown>>({});
   const [estado, setEstado] = useState<string | null>(null);
+  // Solo se pintan y se guardan los campos que el asistente de este comercio usa. Un campo oculto NO se escribe
+  // (`updateDoc` deja intacto lo guardado) y mientras carga no se pinta nada (`bloquesVisibles` devuelve []).
+  const { visibles } = useCamposDelAsistente(tenantId);
+  const claves = bloquesVisibles(vertical, visibles);
+  const camposAPintar = (definicion?.campos ?? []).filter((c) => claves.includes(c.clave));
 
   useEffect(() => {
     if (!tenantId || !definicion) return;
@@ -133,7 +140,7 @@ export function ConfiguracionVertical({ tenantId, vertical }: { tenantId: string
 
   // Sin campos que mostrar no se dibuja nada. Un titulo con un boton «Guardar»
   // y ninguna casilla debajo parece una pantalla rota.
-  if (!definicion || definicion.campos.length === 0) return null;
+  if (!definicion || camposAPintar.length === 0) return null;
 
   const guardar = async (evento: React.FormEvent) => {
     evento.preventDefault();
@@ -145,7 +152,7 @@ export function ConfiguracionVertical({ tenantId, vertical }: { tenantId: string
         actualizadoPor: auth.currentUser?.uid ?? '',
         actualizadoEn: serverTimestamp(),
       };
-      for (const c of definicion.campos) {
+      for (const c of camposAPintar) {
         const v = datos[c.clave];
         cambios[c.clave] = c.tipo === 'booleano' ? valorCasilla(c, v) : valorNumero(c, v);
       }
@@ -180,16 +187,16 @@ export function ConfiguracionVertical({ tenantId, vertical }: { tenantId: string
       {chocaConElQr && (
         <div role="alert" className="ayuda aviso-datos">
           <p>
-            <strong>Tu QR cobra siempre {montoDelQr} y la seña dice {importeSena}.</strong>{' '}
-            El banco le va a cobrar a tu cliente {montoDelQr}, así que el comprobante
+            <strong>Su QR cobra siempre {montoDelQr} y la seña dice {importeSena}.</strong>{' '}
+            El banco le va a cobrar a su cliente {montoDelQr}, así que el comprobante
             nunca va a coincidir con la seña y cada reserva va a terminar con una
-            persona revisándola. Pon la seña en {montoDelQr}, o genera en tu banco
-            un QR de monto abierto y vuelve a cargarlo.
+            persona revisándola. Ponga la seña en {montoDelQr}, o genere en su banco
+            un QR de monto abierto y vuelva a cargarlo.
           </p>
         </div>
       )}
       <form onSubmit={guardar}>
-        {definicion.campos.map((c) => (
+        {camposAPintar.map((c) => (
           <label key={c.clave}>
             {c.etiqueta}
             {c.tipo === 'booleano' ? (

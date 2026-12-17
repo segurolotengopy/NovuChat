@@ -48,7 +48,7 @@
  *   ancla          nodo del que cuelga (por defecto «Reportar mensaje (entrante)»)
  *   canal          'graph' (por defecto: nada cambia, ni un byte) o 'rele' (relé B9: la info y el contenido del medio salen de GET /v1/envio/medios/<id> y
  *                  /contenido, y el aviso de falla de POST /v1/envio/mensajes/<phone_number_id>; ver `envio.mjs`). Con 'rele' hacen falta además:
- *   cliente        prefijo de la Idempotency-Key del aviso («rroca-evy»)
+ *   cliente        prefijo de la Idempotency-Key del aviso («cliente-ejemplo»)
  *   releUrl        base del relé (por defecto el marcador REEMPLAZAR_URL_INTERNA_DEL_RELE)
  *                  y `credenciales.rele` («AAB1 envío · <alias>») en lugar de `credenciales.graph` (si no se da, se toma de «Enviar a WhatsApp»)
  * Devuelve el mismo flujo, con los nueve nodos y sus conexiones agregados. Lanza si falta algo: un flujo con medios no se arma sin guardado.

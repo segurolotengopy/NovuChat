@@ -288,6 +288,42 @@ for (let i = 0; i < $input.all().length; i++) {
   // el total del cliente. Nunca se trunca lo que el cliente tiene que leer.
   const TOPE_TEXTO_EN_PIE = 700;
 
+  // --- NEGATIVA SIN RESPALDO (Andres, 08/12/2026; en venta desde el 10/12/2026) ---
+  // Las consultas se responden en afirmativo y lo que no se sabe se pasa con una persona: si el texto del modelo NIEGA un servicio que ningun dato del
+  // comercio respalda («no hacemos reservas», «por el momento no hay cupos»), la oracion se quita y el turno deriva (aviso al dueno + boton, el aviso
+  // una vez por telefono y ventana de 24 h). Va por DATO: `negativaSinRespaldo` de «Config base» (objeto o texto JSON `{ temas: [...], respaldos: [...] }`,
+  // listas de expresiones sobre texto sin tildes ni mayusculas). Sin el dato no corre y el flujo queda como estaba; con un dato invalido tampoco corre
+  // y queda el aviso `negativa_dato_invalido`. La regla vieja NIEGA_SERVICIO sigue. La pieza es core/texto/negativa-sin-respaldo.js. Va ANTES de las redes de la prohibicion 3, que deciden sobre el texto final.
+  if (ent.negativaSinRespaldo !== undefined && ent.negativaSinRespaldo !== null && String(ent.negativaSinRespaldo).trim() !== '') {
+    let datoNeg = null;
+    try {
+      const crudo = typeof ent.negativaSinRespaldo === 'string' ? JSON.parse(ent.negativaSinRespaldo) : ent.negativaSinRespaldo;
+      // Un patron con cuantificadores anidados («(a+)+$») es un riesgo de ReDoS: dato invalido.
+      const anidado = /\((?:[^()\\]|\\.)*[+*]\)[+*{]/;
+      const lista = (v) => Array.isArray(v) && v.every((x) => typeof x === 'string' && x.trim() !== '' && !anidado.test(x));
+      if (crudo !== null && typeof crudo === 'object' && !Array.isArray(crudo) && lista(crudo.temas ?? []) && lista(crudo.respaldos ?? [])) {
+        const unir = (v) => (v && v.length > 0 ? new RegExp(v.map((x) => '(?:' + x + ')').join('|')) : null);
+        datoNeg = { temas: unir(crudo.temas), respaldos: unir(crudo.respaldos) };
+      }
+    } catch (e) { datoNeg = null; }
+    if (datoNeg === null) avisos.push('negativa_dato_invalido');
+    else if (!fallo && texto && !pedirCatalogo && numeroDuenoLimpio !== '') {
+      const normNeg = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const neg = ctNegativaSinRespaldo(texto, {
+        norm: normNeg,
+        oraciones: (t) => t.split(/(?<=[.!?…])\s+/).filter((o) => o.trim() !== ''),
+        respaldos: datoNeg.respaldos,
+        temas: datoNeg.temas,
+        consulta: String(ent.userInput ?? ''),
+      });
+      if (neg.hay) {
+        texto = neg.resto;
+        transferir = true;
+        avisos.push('negativa_sin_respaldo');
+      }
+    }
+  }
+
   // --- Prohibición 4: el agente no niega ser una IA ---------------------
   if (NIEGA_IA.test(texto)) {
     // Si la empresa le puso nombre al asistente (consola, 15/09/2026), la
@@ -400,7 +436,7 @@ for (let i = 0; i < $input.all().length; i++) {
   // boton, ver `Mensaje a enviar`): una promesa de consultar o de avisar despues
   // no la cumple nadie, asi que se quita la oracion. Las preguntas no prometen
   // nada y quedan.
-  const PROMESA = /(consult|averigu|pregunt|verific|revis|coordin)[a-záéíóúñ]*\s+(lo\s+|eso\s+)?(con|a)\s+(recepci|la\s+cl[ií]nica|el\s+equipo|el\s+personal|(el|la)\s+(doctor|doctora|dr|dra)(?![a-záéíóúñ])|administraci|caja|alguien|una\s+persona|la\s+empresa|el\s+negocio|mis\s+compa)|(te|le)\s+(avis|escrib|llam|contact|confirm|mand|env[ií]|respond)[a-záéíóúñ]*\s+(?:por\s+(?:aqu[ií]|ac[aá]|este\s+chat|whatsapp)\s+)?(luego|despu[eé]s|m[aá]s\s+tarde|ma[ñn]ana|en\s+cuanto|apenas|pronto|en\s+un\s+rato|en\s+breve|a\s+la\s+brevedad|cuando(?![a-záéíóúñ])(?!\s+(?:me|nos)\s+(?:digas|confirmes|env[ií]es|mandes|escribas|pases)))|(te|le)\s+(avisar|escribir|llamar|contactar|confirmar|responder)([eé]|[aá]n?)(?![a-záéíóúñ])|voy\s+a\s+(consultar|averiguar|preguntar|avisar|escribir|llamar|contactar|confirmar)/i;
+  const PROMESA = /(consult|averigu|pregunt|verific|revis|coordin)[a-záéíóúñ]*\s+(lo\s+|eso\s+)?(con|a)\s+(recepci|la\s+cl[ií]nica|el\s+equipo|el\s+personal|(el|la)\s+(doctor|doctora|dr|dra)(?![a-záéíóúñ])|administraci|caja|alguien|una\s+persona|la\s+empresa|el\s+negocio|mis\s+compa)|(te|le)\s+(avis|escrib|llam|contact|confirm|mand|env[ií]|respond)[a-záéíóúñ]*\s+(?:por\s+(?:aqu[ií]|ac[aá]|este\s+chat|whatsapp)\s+)?(luego|despu[eé]s|m[aá]s\s+tarde|ma[ñn]ana|en\s+cuanto|apenas|pronto|en\s+un\s+rato|en\s+breve|a\s+la\s+brevedad|cuando(?![a-záéíóúñ])(?!\s+(?:me|nos)\s+(?:digas|confirmes|env[ií]es|mandes|escribas|pases)))|(te|le)\s+(avisar|escribir|llamar|contactar|confirmar|responder)([eé]|[aá]n?|emos)(?![a-záéíóúñ])|nos\s+(?:comunicar|contactar)(?:emos|[eé]|[aá]n?)\s+con(?:tigo|\s+usted)(?![a-záéíóúñ])|nos\s+pondremos\s+en\s+contacto(?![a-záéíóúñ])|ya\s+estamos\s+al\s+tanto\s+de\s+(?:tu|su)\s+(?:env[ií]o|pago|comprobante)(?![a-záéíóúñ])|(?:agendamos|reservamos|inscribimos)\s+(?:tu|su)\s+(?:visita|cita|lugar)(?![a-záéíóúñ])|voy\s+a\s+(consultar|averiguar|preguntar|avisar|escribir|llamar|contactar|confirmar)/i;
   // El mismo troceo que el del filtro de avisos (por coma, «y», raya o punto y coma
   // ante «ya le avisé», «le informo»…): una promesa pegada a un monto no se lleva el monto.
   const oraciones = texto.replace(/\s{2,}/g, ' ').split(/(?<=[.!?…])\s+|;\s+|,\s*(?=(?:ya\s+)?(?:(?:le|les)\s+)?(?:avis|notifiqu|inform|comuniqu))|\s+y\s+(?=(?:ya\s+)?(?:(?:le|les)\s+)?(?:avis|notifiqu|inform|comuniqu))|\s+[—–-]\s+(?=(?:ya\s+)?(?:(?:le|les)\s+)?(?:avis|notifiqu|inform|comuniqu))/iu);
@@ -515,10 +551,10 @@ for (let i = 0; i < $input.all().length; i++) {
       ? 'Para hablar con una persona de ' + negocio + ', toca el botón y escríbele directo.'
       : avisarDueno
         ? 'Para que te atienda una persona de ' + negocio + ', toca el botón y escríbele directo.'
-        : 'Ya le avisé a ' + negocio + '; si prefieres no esperar, toca el botón y escríbele directo.';
+        : 'Ya le avisé a ' + negocio + '. Si quieres hablar ahora mismo, toca el botón y escríbele directo.';
     avisos.push('transferencia_sin_texto');
   } else if (!texto) {
-    texto = 'Disculpa, no pude generar la respuesta. ¿Me lo repites?';
+    texto = 'Disculpa, tuve un problema al responder. ¿Me lo repites?';
     avisos.push('respuesta_vacia');
     respuestaVacia = true;
   }

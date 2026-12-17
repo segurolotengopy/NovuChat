@@ -1280,3 +1280,25 @@ describe('documentos de config del core que solo escribe el servidor (12/11/2026
     }
   });
 });
+
+describe('foto exacta del módulo Pedidos (07/12/2026): lo que el registro declara y las reglas niegan', () => {
+  const pedidos = manifiestoDe('pedidos');
+  it('Pedidos declara la Function, el contador y la carpeta de Storage, y la Function la exporta index.ts', () => {
+    expect(pedidos.functions).toContain('compararFotoDeReferencia');
+    expect(pedidos.colecciones).toContain('cuposDeComparacion');
+    expect(pedidos.almacenamiento).toContain('fotosDeReferencia');
+    expect(typeof indice['compararFotoDeReferencia']).toBe('function');
+    for (const m of MANIFIESTOS) if (m.modulo !== 'pedidos') expect(m.functions, m.modulo).not.toContain('compararFotoDeReferencia');
+  });
+  it('NEGADO: el documento `config/fotosDeReferencia` no figura entre los de configuración que el comercio edita ni en ninguna regla de escritura', () => {
+    for (const m of MANIFIESTOS) for (const c of m.configuracion) expect(c.documento, m.modulo).not.toBe('config/fotosDeReferencia');
+    expect(REGLAS, 'una rama de las reglas nombra el documento: dejaría de ser solo del servidor').not.toContain('fotosDeReferencia');
+  });
+  it('NEGADO: el contador `cuposDeComparacion` y la carpeta de Storage están cerrados a todo cliente', () => {
+    const cupos = bloqueMatch(TENANTS!.cuerpo, 'cuposDeComparacion');
+    expect(cupos, 'sin match explícito').not.toBeNull();
+    expect(sinAnidados(cupos!.cuerpo)).toMatch(/allow\s+read\s*,\s*write\s*:\s*if\s+false\s*;/);
+    const carpeta = /match \/tenants\/\{tenantId\}\/fotosDeReferencia\/\{resto=\*\*\} \{\s*allow read, write: if false;\s*\}/;
+    expect(STORAGE, 'la carpeta no está cerrada').toMatch(carpeta);
+  });
+});

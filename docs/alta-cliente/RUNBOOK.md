@@ -41,6 +41,7 @@ Este es el ORDEN entre las etapas de abajo; cada etapa sigue siendo el detalle d
 | 4 · Plataforma | Comercio, administrador, número y alias | `plataforma`, con confirmación | `fase: plataforma` |
 | 5 · Flujo | JSON del flujo, pruebas, importación | `flujos-n8n`, con confirmación | `fase: flujo` |
 | 6 · Aceptación | Dos teléfonos, suite completa | persona | — |
+| 6b · Piezas del alta | `comprobar-piezas-alta.mjs` (solo lectura) contra `docs/alta-cliente/piezas-del-alta.json`: **el alta no se da por terminada si falla** | `plataforma` | `fase: flujo`, al cierre, después de publicar el flujo |
 | 7 · Pase | Solo si cambió código de la consola | skill `pase-a-produccion` | — |
 
 **Regla de ejecución:** los agentes pueden ejecutar lo que escribe en
@@ -180,9 +181,12 @@ node admin/scripts/plataforma/asignar-plan.mjs --proyecto <proyecto> --operador 
 node admin/scripts/modulos/productos/contar-catalogo.mjs --proyecto <proyecto> --tenant <id>
 node admin/scripts/plataforma/asignar-numero.mjs --proyecto <proyecto> --listar
 node admin/scripts/plataforma/asignar-numero.mjs --proyecto <proyecto> --operador <correo> --tenant <id> --numero <phone_number_id> --waba <waba_id> --flujo <flujo> --alias <clienteNN>
+# Variante del asistente (qué campos de Configuración ve el comercio): seco primero; luego --aplicar con --respaldo. Ids: reservas-con-agente, venta-con-agente, venta-con-agente-guion-propio (el `instruccionesExtra` de «Config base» fija el trato o los emojis), agenda-minima, venta-minima, venta-digital, chat-captacion, solo-redireccion (lista separada por comas si lleva más de una). `--revertir --respaldo <ruta>` restaura el valor previo o elimina la clave. Escribe solo `variantesAsistente`. Detalle: `docs/arquitectura/campos-del-asistente.md`.
+node admin/scripts/plataforma/aplicar-variantes-asistente.mjs --proyecto <proyecto> --tenant <id> --variantes <variante[,variante]>
 # Solo si el comercio vende con catálogo externo (NovuTienda): enciende `config/pedidos.catalogoExterno` (seco primero; luego --aplicar con --respaldo)
 node admin/scripts/plataforma/aplicar-catalogo-externo.mjs --proyecto <proyecto> --tenant <id> --monedas <BOB|ARS|BOB,ARS> [--crear-documento]
 # Sin tener a mano el id del proyecto (lo habitual): `./scripts/catalogo-externo.sh --entorno staging|produccion --tenant <id> --monedas <BOB|ARS|BOB,ARS> [--crear-documento]` (seco por omisión; `--aplicar --confirmo <entorno>` escribe con respaldo 600 en /var/tmp/novuchat-respaldos-<uid>/, que se borra a los 30 días; `--revertir <respaldo>`). Toma los ids de la lista blanca, los cruza con sus huellas y con las credenciales de gcloud, y nunca los imprime.
+# Solo si el comercio cobra en pesos argentinos por alias (Casa Bermejo): `node admin/scripts/plataforma/aplicar-alias-ars.mjs --proyecto <proyecto> --tenant <id> --alias-de-archivo <ruta> [--crear-documento]` (seco primero; `--aplicar --respaldo <ruta>`; `--apagar` lo deja apagado; `--revertir`). Escribe solo `aliasArActivo` y `aliasAr` de `config/cobros` y nunca imprime el alias. Detalle: `docs/arquitectura/modulos/cobros.md` §4duodecies.8.
 # `--crear-documento`: el alta NO crea `config/pedidos`; con esta opción, y solo con --aplicar, el script lo crea con únicamente `catalogoExterno` (create(): falla si ya existe). `--revertir` lo borra solo si sigue idéntico a lo escrito.
 ```
 
@@ -204,6 +208,13 @@ Las filas de la tabla local se agregan con `./scripts/marcador-local.sh`; quien 
 **Credencial de la entrada de prueba en n8n** (flujo de prueba de un comercio; la clave con la que se lanzan los mensajes simulados): `./scripts/crear-credencial-entrada-prueba.sh --nombre "Entrada de prueba <Comercio>" --archivo <ruta NUEVA dentro de una carpeta propia de modo 700> --env <.env de referencia>` en seco; con `--aplicar --confirmo "<mismo nombre>"` el script GENERA una clave aleatoria, la guarda en ese archivo (modo 600, nunca impresa) y crea la credencial una vez. El archivo se conserva: quien lanza la prueba lo lee y lo borra al terminar. Debe estar FUERA del repositorio (o en una ruta que git ignora). Si sale 3, verificar en n8n: si la credencial NO existe, borra el archivo o usa otra ruta antes de reintentar.
 
 **Credencial del catálogo de NovuTienda en n8n** (comercio con catálogo externo; el token llega en un archivo de modo 600 que entrega la sesión de NovuTienda, nunca por un chat): `./scripts/cargar-credencial-catalogo.sh --nombre "NovuTienda catálogo (<comercio>)" --archivo <ruta> --env <.env de referencia>` en seco; con `--aplicar --confirmo "<mismo nombre>"` la crea una vez y borra el archivo (`--conservar` lo deja; si falla, se conserva). La de ingesta se crea con `./scripts/rotar-ingesta.sh crear`. El token de WhatsApp (Graph) no se toca desde NovuChat.
+
+**Sin archivo: leer del Secret Manager de otro proyecto** (los tres cargadores de NovuTienda aceptan, como alternativa EXCLUYENTE al archivo, leer el valor por tubería desde el secreto del proyecto de origen donde ya vive; nunca pasa por pantalla, argumentos, entorno exportado, historial ni un archivo, tampoco temporal). Cada cargador tiene su opción: `cargar-credencial-catalogo.sh ... --desde-secreto <proyecto-origen> <NOMBRE[:versión]>` (sin `--conservar`: no hay archivo que borrar), `nube-novutienda-catalogo.sh --cargar-desde-secreto <proyecto-origen> <NOMBRE[:versión]> --base-url https://<host> --tenant <id> --host <host>` y `agregar-entrada-novutienda.sh --tenant <id> --host <host> --base-url https://<host> --desde-secreto <proyecto-origen> <NOMBRE[:versión]> --proyecto <destino>` (entrada `{baseUrl, firmaSecreto}`, sin bearer; la firma no se recorta: un salto de línea o un carácter de control la rechaza). Reglas comunes (`scripts/lib/secreto-origen.sh`):
+- **`NOVUCHAT_GCLOUD_ORIGEN` es obligatoria y no tiene valor por omisión**: la ruta absoluta de la carpeta de configuración de gcloud del origen (del usuario, sin escritura para el grupo ni otros). `NOVUCHAT_GCLOUD_ORIGEN_CUENTA` fija la cuenta, opcional. El script nunca ejecuta `gcloud config set` ni usa la configuración de producción para leer el origen; el origen no puede ser el proyecto de destino.
+- **`latest` (la versión por omisión) se resuelve a un número antes de leer** y ese número se imprime («versión de origen N»); con `:N` se lee esa versión.
+- **Sin acceso al origen, falla cerrado:** sale 3 con un mensaje sin valores ni proyecto y no escribe nada. Un valor corto, con espacios o con salto de línea sale 1 sin escribir. Con `bash -x` o `SHELLOPTS=xtrace` los dos cargadores que lo exigen salen 2.
+- **Seco por omisión; el seco SÍ lee el origen** (para validar), pero no escribe en ningún destino. Las confirmaciones de hoy siguen iguales (`--aplicar --confirmo …`; en producción, también `GCP_PROJECT_ID_PROD`).
+- **Redespliegue:** tras cargar en `NOVUTIENDA_CATALOGO` o `NOVUTIENDA_CONFIRMAR` hay que REDESPLEGAR las Functions que los declaran (firebase-tools fija el número de versión al desplegar); la carga desde el origen no cambia eso.
 
 **Juego de conversación** (`node admin/scripts/plataforma/encender-conversacion.mjs`, seco por omisión): con `--aplicar` escribe las banderas con infraestructura, y su paso 7 **enciende `personaPuedeRetomar`** («Retomar»: la plantilla de utilidad fuera de la ventana de 24 h, 0,0113 USD por envío). Con `--aplicar` se corre **solo con el botón de Andres, por comercio**. Además, Retomar exige la plantilla aprobada por WAM y registrada, la salida de persona republicada y el invocador público de `retomarConversacion` (`scripts/nube-visor.sh`, después de la etiqueta que despliega la Function). En seco se puede correr siempre: no escribe.
 
@@ -438,6 +449,23 @@ responda. Anotar cuántos mensajes salió cada prueba.
 - `--quien` evita escribir el número: lo toma de la lista cerrada de la tabla local (filas `REEMPLAZAR_TELEFONOS_DE_PRUEBA` y `REEMPLAZAR_TELEFONOS_DE_PRUEBA_<COMERCIO>`, separados por comas) por su terminación, y exige que haya **exactamente uno**; si no hay ninguno o hay dos, no hace nada. Para otra persona se usa `--tel <dígitos>`, que también debe estar en esa lista. `--tel` y `--quien` son excluyentes.
 - Un teléfono que no está en la lista no se resetea; los demos, el ensayo y la cuenta de NovuChat se rechazan. El respaldo queda en una carpeta temporal fuera del repositorio: se borra al cerrar la prueba.
 
+
+## 6b · Las piezas del alta (compuerta de cierre, desde el 16/12/2026)
+
+**El alta de un comercio NO se da por terminada si este comprobador falla.** Origen: varias altas se dieron por terminadas sin miniCRM, catálogo o botones (informe de los 203 reclamos, 14/12/2026, mejora 1). La lista de piezas es un archivo de datos, `docs/alta-cliente/piezas-del-alta.json`: miniCRM en su carpeta, catálogo, listas con botones, QR, dirección con mapa, aviso a recepción, «Tomar», medios y usuarios; cada una dice cómo se comprueba y de qué fuente (Firestore, flujo vivo de n8n, registro de módulos o planilla). Una pieza de un módulo que el comercio no tiene encendido sale «no aplica», no «falta».
+
+```
+# Solo lectura. Sin --env solo se leen las piezas de Firestore; las del flujo quedan «sin comprobar» (salida 3, no es verde).
+./scripts/comprobar-piezas-alta.sh --tenant <id> --entorno produccion --env <ruta absoluta del .env del flujo del cliente>
+# El envoltorio resuelve el proyecto dentro del proceso (nadie lo pega ni lo ve) y no admite --aplicar.
+```
+
+- **Salida 0:** ninguna pieza falta ni quedó sin comprobar: el alta puede darse por terminada (junto con la aceptación de la etapa 6). **1:** falta una pieza (el informe la nombra): se corrige y se vuelve a correr. **3:** algo no se pudo leer: tampoco es verde. **2:** uso o salvaguarda.
+- Se corre al cierre, DESPUÉS de publicar el flujo (etapa 5), y de nuevo antes de declarar terminado el alta; con `--env` comprueba que el flujo vivo es del `--tenant` (si no, sale con 2 sin dar nada por bueno); el resultado va a `CLIENTES/<NOMBRE>/estado.md` (qué piezas, sin valores).
+- No imprime valores, ids ni URL. Un comprobante de que el script no escribe: lo verifica `admin/pruebas/plataforma/comprobar-piezas-alta.test.ts`.
+- Una pieza nueva (o un nombre de nodo nuevo de un flujo nuevo) se agrega al archivo de datos con su prueba negada; no se relaja una comprobación para que el alta pase.
+
+---
 
 ## 7 · Pase a producción (solo si cambió la consola)
 

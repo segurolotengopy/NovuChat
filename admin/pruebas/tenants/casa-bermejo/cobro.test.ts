@@ -123,7 +123,8 @@ describe('el aviso del pedido al comercio', () => {
     const pl = t.avisos[0]?.payload['template'] as any; // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(pl.name).toBe('pedido_registrado');
     const vars = pl.components[0].parameters.map((p: { text: string }) => p.text);
-    expect(vars).toEqual(['1 × Billetera de cuero', 'Bs 450', `Retiro en tienda · Ana Pérez · Ana (+${ANA})`, 'llegó y los datos coinciden']);
+    // 01/12/2026: el aviso al comercio lleva el celular de quien recoge
+    expect(vars).toEqual(['1 × Billetera de cuero', 'Bs 450', `Retiro en tienda · Ana Pérez · cel. 71234567 · Ana (+${ANA})`, 'llegó y los datos coinciden']);
     expect(t.mensajes[0]?.cuerpo).toMatch(/Ya avisé a recepción/);
     expect(JSON.stringify(t.avisos[0]?.payload)).not.toMatch(PROHIBIDO);
   });

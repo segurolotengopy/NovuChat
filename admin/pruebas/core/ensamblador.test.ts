@@ -66,6 +66,7 @@ const moduloDe = (nodo: string): string => {
 };
 /** Marcadores declarados además de `Config base` (F3a, higiene). */
 const MARCADORES_DECLARADOS_APARTE: Record<string, Record<string, string>> = {
+  'clientes/demo-a/demo-a-agendamiento.json': { 'Entrega del receptor': 'REEMPLAZAR_RUTA_RECEPTOR_', 'Verificar firma con el receptor': 'REEMPLAZAR_' },
   'clientes/demo-b/demo-b-venta-cobro.json': { 'Carrito del catálogo': 'REEMPLAZAR_', 'Entrega del receptor': 'REEMPLAZAR_RUTA_RECEPTOR_', 'Verificar firma con el receptor': 'REEMPLAZAR_' },
   'clientes/ceami-demo/ceami-demo.json': { 'Carrito del catálogo': 'REEMPLAZAR_', 'Entrega del receptor': 'REEMPLAZAR_RUTA_RECEPTOR_', 'Verificar firma con el receptor': 'REEMPLAZAR_' },
   'novuchat-onboarding.json': { '¿Es un mensaje?': 'REEMPLAZAR_' },
@@ -102,11 +103,9 @@ describe('Inventario: qué flujos tienen manifiesto', () => {
     // «Preparar imagen»): son el mismo módulo que en reservas, inyectado, no
     // una copia. El resto de su código sigue en el JSON (FL2).
     expect(CON_MANIFIESTO).toEqual(expect.arrayContaining(['clientes/demo-b/demo-b-venta-cobro.json', 'novuchat-onboarding.json']));
-    // Los que todavía no se ensamblan, dichos con nombre: son el bloque B-2.
-    expect(SIN_MANIFIESTO).toEqual([
-      'agendamiento-seguimientos.json', 'agendamiento-senas-vencidas.json', 'bellido-agendamiento.json',
-      'latido-n8n.json',
-    ]);
+    // Los que no se ensamblan, dichos con nombre. `latido-n8n.json` queda a mano a propósito y para siempre (Andres, botón del 07/12/2026):
+    // un monitor no depende de lo que vigila. Los dos barridos de agendamiento tienen manifiesto desde esa fecha.
+    expect(SIN_MANIFIESTO).toEqual(['bellido-agendamiento.json', 'latido-n8n.json']);
   });
 
   it('el Demo B y la captación inyectan TODOS sus nodos Code (FL2), sin prompts todavía', () => {
@@ -158,11 +157,11 @@ describe('1. Ensamblar reproduce cada JSON byte a byte', () => {
     expect(Buffer.from(r.texto, 'utf8').equals(bytes(join(RAIZ_FLUJOS, archivo)))).toBe(true);
   });
 
-  it('el vertical de reservas inyecta 22 puntos: 18 nodos Code y 2 campos en cada uno de los 2 agentes', () => {
+  it('el vertical de reservas inyecta 23 puntos: 19 nodos Code (18 + el adaptador «Evento del receptor», 03/12/2026) y 2 campos en cada uno de los 2 agentes', () => {
     for (const f of [DEMO_A]) {
       const r = ensamblarEnMemoria(f);
-      expect(r.inyectados, f).toHaveLength(22);
-      expect(r.inyectados!.filter((c) => c.startsWith('codigo/'))).toHaveLength(18);
+      expect(r.inyectados, f).toHaveLength(23);
+      expect(r.inyectados!.filter((c) => c.startsWith('codigo/'))).toHaveLength(19);
       expect(r.inyectados!.filter((c) => c.startsWith('prompts/'))).toHaveLength(4);
     }
   });
@@ -193,7 +192,9 @@ describe('3. `extraer` seguido de `ensamblar` es la identidad', () => {
     // Los helpers de un nodo armado con varios módulos (p. ej. `anuncio-por-titular.js`) son compartidos y `extraer`
     // los exige presentes: se devuelven; el módulo propio del nodo es el que `extraer` tiene que recrear.
     const m = leerManifiesto(archivo) as { codigo?: Record<string, string | string[] | { archivo: string }> };
-    for (const v of Object.values(m.codigo ?? {})) {
+    for (const v0 of Object.values(m.codigo ?? {})) {
+      // (también el módulo con `{ archivo: [...] }`, como «Procesar respuesta» del Demo B: parrafos + negativa-sin-respaldo + el propio)
+      const v = typeof v0 === 'object' && v0 !== null && !Array.isArray(v0) ? (v0 as { archivo: string | string[] }).archivo : v0;
       if (!Array.isArray(v)) continue;
       for (const h of v.slice(0, -1)) {
         mkdirSync(dirname(join(carpetas(dir).src, h)), { recursive: true });
@@ -378,7 +379,8 @@ describe('6. Ningún módulo, prompt ni manifiesto contiene un valor real', () =
     // `modulos/venta-digital/construir-venta.mjs` es el armador común de los flujos de venta digital (`crearArmadorDeVenta`, Etapa 1 de la migración de Walisuma): no es un módulo inyectable y SÍ se revisa.
     // `core/sin-agente/` trae también el armador de los flujos sin agente (`.mjs`, `.d.mts`): no son módulos inyectables, pero SÍ se revisan en busca de valores reales.
     // `core/datos/` trae el lector común de los datos del tenant (B0: `.mjs`, `.d.mts`): no es un módulo inyectable y SÍ se revisa.
-    expect(TODOS.filter((p) => !p.includes('/core/datos/') && !p.includes('/core/sin-agente/') && !p.includes('/core/indicador/') && !p.includes('/core/rafaga/') && !p.includes('/core/receptor/') && !p.includes('/modulos/catalogo-web/carrito-del-catalogo.mjs') && !p.includes('/modulos/crm/construir-crm.mjs') && !p.includes('/modulos/venta-digital/construir-venta.mjs')).every((p) => /\.(js|md|json)$/.test(p))).toBe(true);
+    // `core/modelo/` trae el proveedor del modelo (Gemini o Claude: `.mjs`, `.d.mts` y el `.js` de sus nodos Code): el `.mjs` no es un módulo inyectable y SÍ se revisa.
+    expect(TODOS.filter((p) => !p.includes('/core/modelo/') && !p.includes('/core/datos/') && !p.includes('/core/sin-agente/') && !p.includes('/core/indicador/') && !p.includes('/core/rafaga/') && !p.includes('/core/receptor/') && !p.includes('/modulos/catalogo-web/carrito-del-catalogo.mjs') && !p.includes('/modulos/crm/construir-crm.mjs') && !p.includes('/modulos/venta-digital/construir-venta.mjs')).every((p) => /\.(js|md|json)$/.test(p))).toBe(true);
   });
 
   it.each(REGLAS)('%s', (_nombre, regla) => {
@@ -420,11 +422,12 @@ describe('7. Los módulos del Demo A', () => {
   // 25/09 aunque todavía solo los use reservas). Lo del vertical es `reservas/`
   // hasta FL1 y `modulos/<m>/` o `core/medios/` desde FL1.
   const COMUN = /^(comun|core)\/[^/]+\.js$/;
-  it('cinco módulos son comunes por nombre a los otros verticales y trece son del vertical de reservas', () => {
+  it('cinco módulos son comunes por nombre a los otros verticales, trece son del vertical de reservas y uno es el adaptador de core/receptor/', () => {
     const a = leerManifiesto(DEMO_A) as { codigo: Record<string, string | string[] | { archivo: string }> };
     const rutas = Object.values(a.codigo).map((v) => (rutaDe(v)));
     expect(rutas.filter((r) => COMUN.test(r))).toHaveLength(5);
     expect(rutas.filter((r) => /^(reservas|modulos\/[a-z-]+|core\/medios)\/[^/]+\.js$/.test(r))).toHaveLength(13);
+    expect(rutas.filter((r) => /^core\/receptor\/[^/]+\.js$/.test(r))).toHaveLength(1);
     // Los comunes existen con el mismo nombre en el Demo B y en la captación,
     // aunque su código todavía diverja: es lo que el bloque B-2 tiene que mirar.
     const otros = ['clientes/demo-b/demo-b-venta-cobro.json', 'novuchat-onboarding.json']
@@ -452,6 +455,8 @@ describe('7. Los módulos del Demo A', () => {
     const a = leerManifiesto(DEMO_A) as { codigo: Record<string, string | string[] | { archivo: string }> };
     for (const [nombre, v] of Object.entries(a.codigo)) {
       const ruta = rutaDe(v);
+      // El adaptador del receptor es una pieza común con nombre propio (`core/receptor/evento-como-trigger.js`), como los medios.
+      if (nombre === 'Evento del receptor') { expect(ruta).toBe('core/receptor/evento-como-trigger.js'); continue; }
       expect(ruta.replace(/^.*\//, '')).toBe(`${slug(nombre)}.js`);
     }
     expect(slug('AI Agent (Sofía)')).toBe('ai-agent-sofia');
@@ -889,7 +894,9 @@ describe('12. La clave `credenciales` (30/11/2026): con `lienzo`, las credencial
     expect(enLienzo[WHATSAPP]).toBe(15);
     expect(enCeami['httpHeaderAuth|NovuChat ingesta (ceami-demo)']).toBe(enLienzo[INGESTA]);
     expect(enCeami['whatsAppApi|WhatsApp CEAMI demo']).toBe(enLienzo[WHATSAPP]);
-    expect(enCeami['googlePalmApi|']).toBe(enLienzo['googlePalmApi|']);
+    // Con `modelo: claude-haiku-5-5` (15/12/2026) el sub-nodo Gemini del agente pasó a Anthropic; los `googleGemini` de audio e imagen siguen heredando la de Gemini.
+    expect(enCeami['googlePalmApi|']).toBe(enLienzo['googlePalmApi|']! - 1);
+    expect(enCeami['anthropicApi|Anthropic NovuChat']).toBe(1);
     // Toda credencial con nombre del generado está mapeada: no queda ninguna con un nombre del lienzo.
     const nombresLienzo = new Set(Object.keys(enLienzo).map((k) => k.split('|')[1]).filter((n) => n !== ''));
     for (const k of Object.keys(enCeami)) expect(nombresLienzo.has(k.split('|')[1]!), k).toBe(false);
@@ -899,6 +906,7 @@ describe('12. La clave `credenciales` (30/11/2026): con `lienzo`, las credencial
     for (const n of (JSON.parse(ceami) as JC).nodes) {
       const delLienzo = porNodo.get(n.name);
       if (!n.credentials) { expect(delLienzo, n.name).toBeUndefined(); continue; }
+      if (n.type === '@n8n/n8n-nodes-langchain.lmChatAnthropic') { expect(Object.keys(delLienzo ?? {}), n.name).toEqual(['googlePalmApi']); continue; }
       expect(Object.keys(n.credentials), n.name).toEqual(Object.keys(delLienzo ?? {}));
       for (const [t, c] of Object.entries(n.credentials)) {
         const l = delLienzo![t]!;
@@ -968,7 +976,8 @@ describe('12. La clave `credenciales` (30/11/2026): con `lienzo`, las credencial
   });
 
   it('la forma del nombre propio es la de `construir.mjs` (`FORMA_NOMBRE_CREDENCIAL` y `PARECE_SECRETO`): las dos expresiones no divergen', () => {
-    const construir = readFileSync(join(RAIZ_FLUJOS, 'clientes/casa-bermejo/construir.mjs'), 'utf8');
+    // Desde la E1 de Casa Bermejo (14/12/2026) las dos expresiones viven en el armador común de venta digital (opción `local`), no en el construir.mjs del cliente.
+    const construir = readFileSync(join(RAIZ_FLUJOS, 'src/modulos/venta-digital/construir-venta.mjs'), 'utf8');
     const ensamblador = readFileSync(SCRIPT, 'utf8');
     for (const nombre of ['FORMA_NOMBRE_CREDENCIAL', 'PARECE_SECRETO']) {
       const de = (t: string) => new RegExp(`const ${nombre} = (/.+/u?);`).exec(t)?.[1];

@@ -31,7 +31,6 @@ const EXCEPCIONES: Record<string, string> = {
   'admin/scripts/plataforma/quitar-campanas.mjs': '(b) ids permitidos de una operación puntual de un comercio',
   'admin/scripts/plataforma/rellenar-conversaciones.mjs': '(b) PERMITIBLES: levantar la exclusión exige nombrarlo',
   'admin/scripts/plataforma/relleno-crm-historico.mjs': '(b) guardia: qué hojas se rellenan o vacían; propuesta pendiente de fuente única',
-  'admin/scripts/plataforma/vaciar-hoja-crm.mjs': '(b) texto de uso',
   'admin/scripts/plataforma/resetear-telefono-prueba.mjs': 'propuesta: FLUJO_DE_TENANT debería salir de la ficha del tenant en Firestore (diseño, fuera de este PR)',
   'admin/scripts/plataforma/vaciar-memoria-flujo.mjs': '(b) claves de staticData del flujo de Rubén: lista cerrada de una operación puntual',
   'admin/scripts/portar-prompt-cliente.py': '(b) texto de uso',

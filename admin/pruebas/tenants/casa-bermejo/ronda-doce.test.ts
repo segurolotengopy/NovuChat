@@ -33,12 +33,12 @@ const MODELOS: Record<string, () => ((ll: LlamadaDoble) => J)> = {
   vacio: () => (ll) => modelo(`Entendido ${MARCA}.`, { lineas: [], entrega: /Ana/.test(textoAlModelo(ll)) ? { nombre: 'Ana Pérez' } : {} }),
 };
 const TRES = ['sano', 'marcador', 'adverso'] as const;
-const ENVIO_COMPLETO = { departamento: 'dep:cb', ciudad: 'Cochabamba', nombre: 'Ana Pérez', documento: '4412345' };
+const ENVIO_COMPLETO = { departamento: 'dep:cb', ciudad: 'Cochabamba', nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' };
 
 describe('B1 (F1, 29/11/2026: «pedido nuevo, el viejo sigue»). carrito nuevo de la página con otro modo y el QR abierto: pedido NUEVO; el cobro anterior NO se cierra', () => {
   for (const k of TRES) {
     it(`retiro con QR → carrito de envío (modelo ${k}): pedido nuevo sin cobro_cancelado, pregunta fija del modo, sin QR ni marca`, () => {
-      const m = crear({ modeloDice: MODELOS[k]!(), entregaPrevia: { nombre: 'Ana Pérez' } });
+      const m = crear({ modeloDice: MODELOS[k]!(), entregaPrevia: { nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' } });
       expect(hayQr(enviar(m, cuerpo()))).toBe(true);
       m.dobles['Traer configuración'] = () => panelConQr(450);
       const t = enviar(m, cuerpo({ entrega: 'envio' }));
@@ -71,7 +71,7 @@ describe('B1 (F1, 29/11/2026: «pedido nuevo, el viejo sigue»). carrito nuevo d
     });
   }
   it('SANO: el mismo carrito (mismo modo, mismas piezas) con el QR abierto NO cierra el cobro', () => {
-    const m = crear({ modeloDice: MODELOS['sano']!(), entregaPrevia: { nombre: 'Ana Pérez' } });
+    const m = crear({ modeloDice: MODELOS['sano']!(), entregaPrevia: { nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' } });
     expect(hayQr(enviar(m, cuerpo()))).toBe(true);
     m.dobles['Traer configuración'] = () => panelConQr(450);
     const t = enviar(m, cuerpo());
@@ -93,7 +93,7 @@ describe('I1. vaciar el pedido en el RESUMEN con el modelo que vacía: texto fij
       expect(ficha(m).carrito).toEqual([]);
     });
     it(`pedido ya completo antes del turno (carrito con total distinto → resumen), «${texto}»: texto fijo`, () => {
-      const m = crear({ modeloDice: MODELOS['vacio']!(), entregaPrevia: { nombre: 'Ana Pérez' } });
+      const m = crear({ modeloDice: MODELOS['vacio']!(), entregaPrevia: { nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' } });
       enviar(m, cuerpo({ total: 999 }));
       const t = hablar(m, ANA, mTexto(texto));
       expect(cuerpos(t)).not.toContain(MARCA);

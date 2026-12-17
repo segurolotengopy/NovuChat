@@ -44,6 +44,8 @@ FORMAS = [
     (r'REEMPLAZAR_PLANILLA_[A-Z0-9_]*_ID(_[A-Z0-9_]+)?', r'[A-Za-z0-9_-]+', re.compile(r'[A-Za-z0-9_-]{20,}')),
     # La ruta de webhook de n8n es un tramo único (UUID o token); el repo no fija otro patrón.
     (r'REEMPLAZAR_RUTA_RECEPTOR(_[A-Z0-9_]+)?', r'[A-Za-z0-9_-]+', re.compile(r'[A-Za-z0-9_-]{16,128}')),
+    # La ruta del webhook del carrito del catálogo web (módulo catalogo-web) tiene la misma forma: un tramo único.
+    (r'REEMPLAZAR_RUTA_CARRITO(_[A-Z0-9_]+)?', r'[A-Za-z0-9_-]+', re.compile(r'[A-Za-z0-9_-]{16,128}')),
     (r'REEMPLAZAR_URL_CATALOGO', r'https?://[A-Za-z0-9.:-]+', re.compile(r'https?://[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::\d{1,5})?')),
     (r'REEMPLAZAR_CREDENCIAL_[A-Z0-9_]+', SIN_CONTROL + r'+?', re.compile(SIN_CONTROL + r'{1,100}')),
     (r'REEMPLAZAR_TRATAMIENTO', SIN_CONTROL + r'+?', re.compile(SIN_CONTROL + r'{1,60}')),

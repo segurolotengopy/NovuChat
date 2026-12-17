@@ -31,6 +31,16 @@ if (!ev) {
     ev = chEventoOtro(t.tipo);
   }
 }
+// LA PROMO de temporada (vigente): el mensaje trae la campaña por su anuncio, por la frase o una variante, o por el flyer (dos señales en lo leído de la imagen). Se marca el EVENTO;
+// la ficha queda «de la campaña» al aplicar el turno. Lo leído en la imagen se mira aunque la imagen parezca un comprobante: el flyer no lo es.
+if (cfg.promo && ev) {
+  const crudoPromo = (t.tipo === 'image' || t.tipo === 'document') && t.esVisual ? (cnPrimero('Describir documento') || cnPrimero('Describir imagen')) : null;
+  const lecturaPromo = crudoPromo ? cnJsonDeGemini(crudoPromo) : null;
+  const textoPromo = t.tipo === 'text' ? ev.c : (t.tipo === 'audio' ? ev.c : t.pie);
+  if (chEsDeLaPromo(cfg, { texto: textoPromo, lectura: lecturaPromo && typeof lecturaPromo.texto === 'string' ? lecturaPromo.texto : '', campanaId: t.campana && t.campana.id })) {
+    ev = Object.assign({}, ev, { promo: true, promoImagen: (t.tipo === 'image' || t.tipo === 'document') && !chEsDeLaPromo(cfg, { texto: t.pie, campanaId: t.campana && t.campana.id }) });
+  }
+}
 // El estado sobre el que se registra: en la 1.ª pasada el que leyó «Traer configuración»; en las otras, el ESTADO GANADOR del conflicto anterior.
 const previo = pasada === 1 ? null : ssResultadoDeCompromiso(cnPrimero(pasada === 2 ? 'Comprometer evento' : 'Comprometer evento (2.º intento)'));
 if (pasada === 1 ? (!cfg.sesion || cfg.sesion.ok !== true) : (!previo || previo.resultado !== 'conflicto')) return sin({ falla: true });

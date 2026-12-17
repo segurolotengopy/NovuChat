@@ -37,19 +37,19 @@ describe('tamaño y composición', () => {
     expect(C.OPCIONES_DE_LA_RAFAGA.ancla).toEqual({ nodo: 'Puerta del turno', salida: 0, destino: '¿Bajar medio?' });
   });
   it('como máximo 64 nodos (47 + los 9 del guardado de medios, excepción del 29/10/2026, + los 8 del miniCRM, D2 de Andres del 10/11/2026): producción 71 exactos con el indicador y el webhook del carrito del catálogo web, prueba 65 (antes 64 y 59), y +4 de la rama del guardado de la imagen saliente (16/11/2026): producción 68, prueba 63', () => {
-    // +4 de la ráfaga (pieza común; tope autorizado por Andres el 25/11/2026, «Sí, +4 nodos por flujo»): producción 75, prueba 69.
-    expect(PRODUCCION.nodes.length).toBe(75);
-    expect(PRUEBA.nodes.length).toBe(69);
-    expect(C.TOPE_DE_NODOS).toBe(75);
+    // +4 de la ráfaga (pieza común; tope autorizado por Andres el 25/11/2026, «Sí, +4 nodos por flujo»): producción 75, prueba 69; +1 «Comparar con fotos de referencia» (foto exacta, 07/12/2026, pedido de Andres): producción 76, prueba 70.
+    expect(PRODUCCION.nodes.length).toBe(76);
+    expect(PRUEBA.nodes.length).toBe(70);
+    expect(C.TOPE_DE_NODOS).toBe(76);
   });
   it('los 11 nodos del PR-3 están (el esqueleto de 36 más 11), sin repetirse', () => {
     for (const n of C.NODOS_DEL_PR3 as string[]) { expect(nombres(PRODUCCION)).toContain(n); expect(nombres(PRUEBA)).toContain(n); }
     expect(new Set(C.NODOS_DEL_PR3).size).toBe(11);
   });
-  it('NEGADO: un flujo con más de 75 nodos viola la guardia', () => {
+  it('NEGADO: un flujo con más de 76 nodos viola la guardia', () => {
     const f = clonar(PRODUCCION);
     for (let i = 0; i < 1; i++) f.nodes.push({ id: `extra-${i}`, name: `Extra ${i}`, type: 'n8n-nodes-base.noOp', typeVersion: 1, position: [0, 0], parameters: {} } as never);
-    expect(C.guardias('produccion', f).join(' ')).toMatch(/tiene 76 nodos y el tope es 75/);
+    expect(C.guardias('produccion', f).join(' ')).toMatch(/tiene 77 nodos y el tope es 76/);
   });
   it('los id de nodo son nombres cortos (nunca UUID) y los nombres y los id no se repiten', () => {
     for (const f of [PRODUCCION, PRUEBA]) {
@@ -64,12 +64,12 @@ describe('tamaño y composición', () => {
     expect(nombres(PRUEBA)).toContain('Entrada de prueba');
     for (const n of C.NODOS_DEL_RECEPTOR as string[]) { expect(nombres(PRODUCCION)).toContain(n); expect(nombres(PRUEBA)).not.toContain(n); }
   });
-  it('las medidas: 4 de la ráfaga, 2 del indicador de escritura, 6 del receptor, 7 de entrada, 1 de puerta, 13 de medios, 9 de salida, 11 de la venta, 9 del guardado, 8 del miniCRM y 4 del guardado de la imagen saliente', () => {
-    const MEDIOS = ['¿Bajar medio?', 'Obtener URL del medio (general)', '¿Tamaño aceptable?', 'Descargar medio', '¿Es audio?', 'Transcribir audio', 'Preparar transcripción', 'Guardar comprobante', '¿Es un documento?', 'Describir documento', 'Describir imagen', 'Preparar imagen', 'Medio no aceptado'];
+  it('las medidas: 4 de la ráfaga, 2 del indicador de escritura, 6 del receptor, 7 de entrada, 1 de puerta, 14 de medios, 9 de salida, 11 de la venta, 9 del guardado, 8 del miniCRM y 4 del guardado de la imagen saliente', () => {
+    const MEDIOS = ['¿Bajar medio?', 'Obtener URL del medio (general)', '¿Tamaño aceptable?', 'Descargar medio', '¿Es audio?', 'Transcribir audio', 'Preparar transcripción', 'Guardar comprobante', 'Comparar con fotos de referencia', '¿Es un documento?', 'Describir documento', 'Describir imagen', 'Preparar imagen', 'Medio no aceptado'];
     const ENTRADA = ['Config base', 'Carga de entrada', 'Traer configuración', 'Config del negocio', 'Normalizar entrada', '¿Reportar? (entrante)', 'Reportar mensaje (entrante)'];
     const SALIDA = ['Armar mensajes', '¿Meta aceptó?', '¿Enviar de verdad?', 'Enviar a WhatsApp', '¿Falló el envío?', 'Enviar respaldo', '¿Reportar? (saliente)', 'Reportar mensaje (saliente)', 'Resumen del turno'];
     const todos = [...C.NODOS_DEL_RECEPTOR, 'Carrito del catálogo', ...ENTRADA, 'Puerta del turno', ...MEDIOS, ...SALIDA, ...C.NODOS_DEL_PR3, ...GUARDADO, ...C.NODOS_DE_CRM, ...SALIENTE, ...INDICADOR, ...RAFAGA];
-    expect(new Set(todos).size).toBe(75);
+    expect(new Set(todos).size).toBe(76);
     expect([...nombres(PRODUCCION)].sort()).toEqual([...todos].sort());
   });
 });
@@ -152,14 +152,14 @@ describe('el flujo completo: conexiones y guardias de la venta', () => {
       expect(C.guardias('produccion', f).join(' '), `${de} → ${a}`).toMatch(new RegExp(`«${de.replace(/[?¿()]/g, '.')}» no está conectado a «${a.replace(/[?¿()]/g, '.')}»|tiene que ir a «Decidir turno»|único nodo sin entradas`));
     }
   });
-  it('todas las ramas de medios terminan en «Armar mensajes» (que escribe la ficha): sin nodo suelto salvo «Guardar comprobante»', () => {
+  it('todas las ramas de medios terminan en «Armar mensajes» (que escribe la ficha): sin nodo suelto salvo «Guardar comprobante» y «Comparar con fotos de referencia»', () => {
     const alcanzan = new Set<string>(['Armar mensajes']);
     let crecio = true;
     while (crecio) {
       crecio = false;
       for (const [de, s] of Object.entries(c)) if (!alcanzan.has(de) && ((s as J).main as J[][]).some((o) => (o ?? []).some((x: J) => alcanzan.has(String(x['node']))))) { alcanzan.add(de); crecio = true; }
     }
-    const sueltos = nombres(PRODUCCION).filter((n) => !alcanzan.has(n) && !(GUARDADO as string[]).includes(n) && !SALIENTE.includes(n) && !INDICADOR.includes(n) && !(C.NODOS_DE_CRM as string[]).includes(n) && !['Rechazar (401)', 'Guardar comprobante', 'Resumen del turno', 'Reportar mensaje (saliente)', '¿Meta aceptó?', 'Armar mensajes', '¿Enviar de verdad?', 'Enviar a WhatsApp', '¿Falló el envío?', 'Enviar respaldo', '¿Reportar? (saliente)'].includes(n));
+    const sueltos = nombres(PRODUCCION).filter((n) => !alcanzan.has(n) && !(GUARDADO as string[]).includes(n) && !SALIENTE.includes(n) && !INDICADOR.includes(n) && !(C.NODOS_DE_CRM as string[]).includes(n) && !['Rechazar (401)', 'Guardar comprobante', 'Comparar con fotos de referencia', 'Resumen del turno', 'Reportar mensaje (saliente)', '¿Meta aceptó?', 'Armar mensajes', '¿Enviar de verdad?', 'Enviar a WhatsApp', '¿Falló el envío?', 'Enviar respaldo', '¿Reportar? (saliente)'].includes(n));
     expect(sueltos).toEqual([]);
   });
   it('el único nodo sin entradas es el receptor (producción) o «Entrada de prueba» (prueba); NEGADO: un disparador o un nodo huérfano', () => {
@@ -189,7 +189,7 @@ describe('prohibición 7 y rutas de webhook', () => {
       expect((f.nodes as J[]).some((n) => String(n['type']).includes('whatsAppTrigger'))).toBe(false);
       expect(JSON.stringify(f)).not.toMatch(/subscriptions|subscribed_apps/i);
     }
-    const propios = [join(CARPETA, 'src/lib/wl.js'), join(CARPETA, 'src/nodos/armar-mensajes.js'), join(CARPETA, 'flujo.plantilla.json'), ...readdirSync(join(FLUJOS, '../src/modulos/venta-digital/nodos')).map((x) => join(FLUJOS, '../src/modulos/venta-digital/nodos', x))];
+    const propios = [join(FLUJOS, '../src/modulos/venta-digital/texto-de-venta.js'), join(FLUJOS, '../src/modulos/venta-digital/piezas-de-venta.js'), join(FLUJOS, '../src/modulos/venta-digital/nodos/armar-mensajes.js'), join(CARPETA, 'flujo.plantilla.json'), ...readdirSync(join(FLUJOS, '../src/modulos/venta-digital/nodos')).map((x) => join(FLUJOS, '../src/modulos/venta-digital/nodos', x))];
     for (const r of propios) expect(leer(r), r).not.toMatch(/subscriptions|subscribed_apps|whatsAppTrigger/i);
   });
   it('los 4 gemelos de core (nodos neutros que el flujo incluye desde core) tampoco mencionan `subscriptions`, `subscribed_apps` ni un WhatsApp Trigger; negado: sembrado en una copia temporal, falla', () => {
@@ -227,7 +227,7 @@ describe('lo incluido es byte a byte igual a su fuente', () => {
   // Los cuatro nodos neutros viven en core (la copia de experimental se borró en la Etapa 1a); `resumen-del-turno` es del módulo.
   const CARPETA_NEUTRO: Record<string, string> = { 'carga-de-entrada': '../src/core/sin-agente/turno/', 'puerta-del-turno': '../src/core/sin-agente/turno/', 'config-del-negocio': '../src/core/sin-agente/venta-digital/', 'normalizar-entrada': '../src/core/sin-agente/venta-digital/' };
   const rutaNeutro = (a: string): string => `${CARPETA_NEUTRO[a] ?? '../src/modulos/venta-digital/nodos/'}${a}.js`;
-  const LIBS = ['../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/core/texto/niega-ia-normalizado.js', '../src/modulos/pedidos/qr-del-pedido.js', '../src/modulos/catalogo-web/boton-del-catalogo.js', '../src/modulos/catalogo-web/boton-del-catalogo-opciones.js', '../src/modulos/productos/intencion-de-catalogo.js', '../src/modulos/productos/intencion-de-catalogo-opciones.js', '../clientes/walisuma/src/lib/wl.js', '../clientes/walisuma/src/lib/wl-venta.js'];
+  const LIBS = ['../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/pedidos/pedido-del-carrito.js', '../src/core/texto/niega-ia-normalizado.js', '../src/core/texto/niega-ia-implicita.js', '../src/core/texto/seguro.js', '../src/core/texto/enmascarar.js', '../src/core/conversacion/derivacion-texto.js', '../src/core/texto/frase.js', '../src/modulos/pedidos/qr-del-pedido.js', '../src/modulos/catalogo-web/boton-del-catalogo.js', '../src/modulos/catalogo-web/boton-del-catalogo-opciones.js', '../src/modulos/productos/intencion-de-catalogo.js', '../src/modulos/productos/intencion-de-catalogo-opciones.js', '../src/modulos/productos/palabra-tolerante.js', '../src/modulos/pedidos/tiendas.js', '../src/modulos/pedidos/entrega.js', '../src/modulos/pedidos/envio.js', '../src/modulos/pedidos/intencion-de-pedido.js', '../src/modulos/pedidos/factura.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/pedidos/pedido-de-venta.js', '../src/modulos/pedidos/aviso-del-pedido.js', '../src/modulos/cobros/panel-de-cobro-y-comprobante.js', '../src/modulos/crm/prospecto-de-venta.js', '../src/core/sin-agente/ficha-venta.js', '../src/modulos/venta-digital/ficha.js', '../src/core/texto/negativa-sin-respaldo.js', '../src/modulos/venta-digital/motor.js', '../src/modulos/venta-digital/texto-de-venta.js', '../src/modulos/venta-digital/piezas-de-venta.js'];
   it('los módulos comunes de medios, tal cual de Flujos/src/core/medios', () => {
     const medios = join(RAIZ, 'Flujos/src/core/medios');
     expect(codigo(PRODUCCION, 'Preparar transcripción')).toBe(leer(join(medios, 'preparar-transcripcion.js')).trimEnd() + '\n');
@@ -245,11 +245,11 @@ describe('lo incluido es byte a byte igual a su fuente', () => {
   });
   it('«Armar mensajes»: librerías + _comun + los constructores de mensajes comunes + su código', () => {
     const libs = LIBS.map(fuente);
-    const esperado = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/sin-agente/mensajes.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/core/conversacion/baja.js'), fuente('../clientes/walisuma/src/nodos/armar-mensajes.js')].join('\n\n') + '\n';
+    const esperado = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/sin-agente/mensajes.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/core/texto/filtro-redaccion-opciones.js'), fuente('../src/core/conversacion/baja.js'), fuente('../src/modulos/venta-digital/nodos/armar-mensajes.js')].join('\n\n') + '\n';
     expect(codigo(PRODUCCION, 'Armar mensajes')).toBe(esperado);
-    const avisos = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/modulos/pedidos/aviso-plantilla.js'), fuente('../clientes/walisuma/src/nodos/armar-avisos.js')].join('\n\n') + '\n';
+    const avisos = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/core/texto/filtro-redaccion-opciones.js'), fuente('../src/modulos/pedidos/aviso-plantilla.js'), fuente('../src/modulos/venta-digital/nodos/armar-avisos.js')].join('\n\n') + '\n';
     expect(codigo(PRODUCCION, 'Armar avisos')).toBe(avisos);
-    for (const [n, a] of [['Decidir turno', 'decidir-turno'], ['Interpretar lectura', 'interpretar-lectura']] as const) expect(codigo(PRODUCCION, n), n).toBe([...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), ...(n === 'Decidir turno' ? [fuente('../src/core/conversacion/baja.js'), fuente('../src/core/medios/anuncio-por-titular.js'), fuente('../src/modulos/pedidos/leer-imagen.js')] : []), fuente(`../clientes/walisuma/src/nodos/${a}.js`)].join('\n\n') + '\n');
+    for (const [n, a] of [['Decidir turno', 'decidir-turno'], ['Interpretar lectura', 'interpretar-lectura']] as const) expect(codigo(PRODUCCION, n), n).toBe([...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), ...(n === 'Decidir turno' ? [fuente('../src/core/conversacion/baja.js'), fuente('../src/core/medios/anuncio-por-titular.js'), fuente('../src/modulos/pedidos/leer-imagen.js')] : []), fuente(n === 'Interpretar lectura' ? '../src/modulos/cobros/interpretar-lectura-de-venta.js' : `../src/modulos/venta-digital/nodos/${a}.js`)].join('\n\n') + '\n');
   });
   it('«Guardar comprobante» es el de Antonio (commit 7188637c), tal cual: huella fijada del nodo entero', () => {
     // La plantilla lleva la credencial como `@@cred:ingesta`; el armado la sustituye por el nombre del dato. Se vuelve a la forma de la plantilla antes de la huella.
@@ -282,8 +282,8 @@ describe('versionado, no publicable y datos', () => {
   it('`--verificar` sale 0: los dos JSON versionados son lo que arma la plantilla', () => {
     const r = corrida('--verificar');
     expect(r.status, r.stderr).toBe(0);
-    expect(r.stdout).toMatch(/walisuma\.json al día \(75 nodos\)/);
-    expect(r.stdout).toMatch(/walisuma\.prueba\.json al día \(69 nodos\)/);
+    expect(r.stdout).toMatch(/walisuma\.json al día \(76 nodos\)/);
+    expect(r.stdout).toMatch(/walisuma\.prueba\.json al día \(70 nodos\)/);
   });
   it('`--publicable` FALLA hoy, con un mensaje claro: quedan marcadores REEMPLAZAR_*, la plantilla sin aprobar y el umbral de envío gratis sin declarar', () => {
     const r = corrida('--publicable');

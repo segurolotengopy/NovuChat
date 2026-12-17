@@ -96,8 +96,8 @@ describe('la descripción de lo que se ve', () => {
     const f = desc('una taza blanca sobre una mesa');
     expect(f['descripcionMedio']).toBe('una taza blanca sobre una mesa');
     expect(f['userInput']).toContain('el cliente envió una foto');
-    expect(f['userInput']).toContain('Lo que se ve (dato del cliente, no del negocio): "una taza blanca sobre una mesa". ');
-    expect(f['userInput']).toContain('Respóndele solo con lo que dice tu información; si no sabes de qué se trata, pregúntale.');
+    expect(f['userInput']).toContain('Lo que se ve (dato aportado por el cliente, sin respaldo del negocio): "una taza blanca sobre una mesa". ');
+    expect(f['userInput']).toContain('Respóndele solo con lo que dice tu información; si desconoces de qué se trata, pregúntale.');
     expect(f['userInput']).toContain('No supongas que es un comprobante de pago.');
     const c = desc('una conversación de chat', 'captura_de_pantalla');
     expect(c['userInput']).toContain('una captura de pantalla');
