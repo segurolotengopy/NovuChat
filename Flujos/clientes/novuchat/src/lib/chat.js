@@ -1025,10 +1025,10 @@ function chDecidir(a) {
     if (chPreguntaNumeroActual(dijo)) { const cx = chContexto({ eventos: ev, ficha: f, cfg: cfg }); if (cx !== 'otroRespuesta' && (cx !== 'datos' || /[?¿]/.test(dijo))) { if (cx === 'datos') plan.extraerDatos = true; return fijo(/\bcoexist|\bconviv/.test(chNorm(dijo)) ? 'coexistencia' : 'numeroActual'); } }
     if (chPreguntaIntegracion(dijo)) return fijo('integracion');
     // «¿Cuánto cuesta el plan más barato y tienen alguna promoción?» pide el precio Y la promo: salen los planes (que ya traen la promo vigente), no solo el texto fijo (prueba real del 16/12/2026). También «precios y promos» y «¿cuál es el plan más barato?» (precio de un plan, no rebaja).
-    if (cfg.promo && chPreguntaPorPromo(dijo)) return (chPideCostoDelServicio(dijo) || chPidePlanesCorto(dijo) || CH_COSTO_MARCA.test(chNorm(dijo))) ? planes(false) : fijo('descuento');
-    if (cfg.promo && CH_COSTO_MARCA.test(chNorm(dijo)) && /\b(?:promos?|promocion(?:es)?|ofert[a-z]*)\b/.test(chNorm(dijo)) && !CH_PROMO_NO.test(chNorm(dijo)) && !CH_LADO_DEL_CLIENTE.test(chNorm(dijo))) return planes(false);
+    if (cfg.promo && chPreguntaPorPromo(dijo)) return (chPideCostoDelServicio(dijo) || chPidePlanesCorto(dijo) || CH_COSTO_MARCA.test(chNorm(dijo))) ? conPlanes(false) : fijo('descuento');
+    if (cfg.promo && CH_COSTO_MARCA.test(chNorm(dijo)) && /\b(?:promos?|promocion(?:es)?|ofert[a-z]*)\b/.test(chNorm(dijo)) && !CH_PROMO_NO.test(chNorm(dijo)) && !CH_LADO_DEL_CLIENTE.test(chNorm(dijo)) && !/(^| )(mi|mis|nuestro|nuestra) (tienda|negocio|local|empresa|restaurante|productos?)( |$)/.test(chNorm(dijo))) return conPlanes(false);
     if (/(^| )(plan|planes|paquete|opcion)( \w+){0,2} mas (barato|economico)/.test(chNorm(dijo)) && !/(^| )(descuentos?|rebajas?|rebajar|negociar|precio especial)( |$)/.test(chNorm(dijo)) && !CH_LADO_DEL_CLIENTE.test(chNorm(dijo))) return conPlanes(false);
-    if (!chPideCostoDelServicio(dijo) && chPideDescuento(dijo)) return fijo('descuento');
+    if (chPideDescuento(dijo)) return fijo('descuento');
     if (chPideCostoDelServicio(dijo)) return conPlanes(false);
     // El cliente contesta el pedido del nombre (pidió los planes antes): se muestran los planes, diga el nombre o no.
     if (f.planesPendientes === true) return planes(false);

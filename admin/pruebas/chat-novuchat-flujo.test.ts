@@ -5259,6 +5259,32 @@ describe('la promo de temporada por el flujo: la bienvenida de la campaña, los 
       expect(j2.texto('¿el plan más barato?').aMi.map((m) => cuerpo(m) || String(m.cuerpo ?? '')).join(' '), String(ahora)).not.toMatch(/Hasta el 31 de diciembre tenemos la Promo Navideña/);
     }
   });
+  it('NEGADO (compuerta del 16/12): sin nombre en la ficha y con la promo vigente, precio+promo y «¿el precio incluye la promo?» piden primero nombre y negocio; al contestar, los planes traen USD 25 y la promo', () => {
+    for (const q of ['¿Cuánto cuesta el plan más barato y tienen alguna promoción?', '¿el precio incluye la promo?']) {
+      const w = crear({ ahoraMs: DIC });
+      const j = jugar(w, MAMA);
+      j.texto('Hola');
+      const pide = j.texto(q).aMi.map((m) => cuerpo(m) || String(m.cuerpo ?? '')).join(' ');
+      expect(pide, q).toMatch(/c[oó]mo te llamas/);
+      expect(pide, q).not.toMatch(/USD 25/);
+      const planes = j.texto('Ana, Moda Andina').aMi.map((m) => cuerpo(m) || String(m.cuerpo ?? '')).join(' ');
+      expect(planes, q).toMatch(/USD 25/);
+      expect(planes, q).toMatch(/Promo Navideña/);
+      expect(planes, q).toMatch(/31 de diciembre/);
+    }
+  });
+  it('NEGADO: «promos y precios de mi tienda» no va a planes; y con un pedido de descuento o de precio distinto sigue el fijo `descuento` (sin promo)', () => {
+    const w = crear({ ahoraMs: DIC });
+    const j = jugar(w, MAMA);
+    j.texto('Hola');
+    expect(j.texto('promos y precios de mi tienda').aMi.map((m) => cuerpo(m) || String(m.cuerpo ?? '')).join(' ')).not.toMatch(/USD 25|c[oó]mo te llamas/);
+    for (const q of ['¿cuánto cuesta en bolivianos?', '¿tienen descuento? ¿cuánto cuesta?']) {
+      const w2 = crear({ ahoraMs: DIC + 40 * 24 * 60 * MIN });
+      const j2 = jugar(w2, MAMA);
+      j2.texto('Hola');
+      expect(j2.texto(q).aMi.map((m) => cuerpo(m) || String(m.cuerpo ?? '')).join(' '), q).toMatch(/no puedo cambiarlos ni ofrecer otros valores/);
+    }
+  });
   it('NEGADO: fuera de la campaña, «Esto es real» no recibe la promo', () => {
     const w = crear({ ahoraMs: DIC });
     const j = jugar(w, TERCERA); j.texto('Hola');
