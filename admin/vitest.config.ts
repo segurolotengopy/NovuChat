@@ -88,6 +88,7 @@ export const SUITES_PURAS = [
   'pruebas/venta-digital-base.test.ts',
   'pruebas/modulos/venta-digital/construir-venta.test.ts',
   'pruebas/modulos/venta-digital/ficha-motor.test.ts',
+  'pruebas/modulos/venta-digital/quiere-hablar.test.ts',
   'pruebas/core/ficha-venta.test.ts',
   'pruebas/venta-digital-carrito-moneda.test.ts',
   'pruebas/core/normalizar-entrada-venta-digital.test.ts',
