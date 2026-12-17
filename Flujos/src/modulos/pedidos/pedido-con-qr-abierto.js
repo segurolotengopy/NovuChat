@@ -26,10 +26,11 @@ function qaPideVaciar(n, nombresDelPedido, qrAbierto) {
   var nombres = Array.isArray(nombresDelPedido) ? nombresDelPedido : [];
   if (qaPagoYAnula(t)) return '';   // con señales de un pago, nada se vacía por código: lo ve una persona
   // Forzar es vaciar sin esperar al modelo: ante una negación («no anules mi pedido»), una pregunta de si se puede o un cambio de variante («ya no la quiero en rojo»), NO se fuerza y decide la regla de siempre.
-  var duda = /\b(?:no|sin) (?:me |lo |la |se )?anul|\b(?:puedo|podria|se puede|como|hasta cuando)\b.*\banul/.test(t);
+  var duda = /\b(?:no|sin) (?:me |lo |la |se )?anul(?:e|es|en|ar)\b|\b(?:puedo|podria|se puede|como|hasta cuando)\b.*\banul/.test(t);
+  if (duda) return '';   // «no anules mi pedido» y «¿puedo anular?» no vacían («No, anula mi pedido» sí: la coma ya no está, y la negación se lee en el verbo), tampoco si el modelo devuelve la lista vacía
   var cambia = /\bquiero (?:en|de|del|con|asi|para|a|al|tan|sino|pero|solo)\b|\bquiero\b.*\bquiero\b|\b(?:mejor|prefiero|cambi\w*|otro|otra|otros|otras|dame|deme|haz\w*|hag\w*|arma\w*|agrega\w*|pon\w*|deja\w*|solo|tienen|tiene|hay|venden)\b|\d/.test(t)
     || (nombres.length > 1 && qaNombraUna(t, nombres));   // con varias piezas y una nombrada («el llavero ya no lo quiero»), se quita esa y no el pedido entero
-  if (!duda && !cambia && (/\banul\w* (?:el|mi) pedido\b/.test(t) || /\bya no quiero (?:el|mi) pedido\b/.test(t))) return 'forzar';
+  if (!cambia && (/\banul\w* (?:el|mi) pedido\b/.test(t) || /\bya no quiero (?:el|mi) pedido\b/.test(t))) return 'forzar';
   if (qrAbierto === true && !cambia && (/\bya no (?:lo|la|los|las) quiero\b/.test(t) || /\bno (?:lo|la|los|las) quiero (?:ya|mas)\b/.test(t))) return 'forzar';
   var piezaDelCarrito = nombres.some(function (nom) {
     return String(nom || '').split(' ').some(function (w) { return w.length >= 4 && new RegExp('\\b' + w + '\\b').test(t); });
