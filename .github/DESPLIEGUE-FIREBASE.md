@@ -281,7 +281,7 @@ del proyecto de producción. Lo que hay:
     6. **Topes**: el paso pasa de 20 a 30 minutos y el job de 44 a 54 (staging) y de 51 a 61 (producción). El peor caso completo (tres
        intentos en cada pase) no cabe: el tope del paso lo corta, el paso falla y el health check y el rollback siguen corriendo.
     7. **Cuándo hay tandas.** Las Functions nombradas en `--only` nunca se omiten por hash (`targetedByOnly`, `planner.js`): cada
-       despliegue por tandas reescribe las 92 (~10 min más). Por eso `preparar` calcula `functions_cambio` con la misma base que
+       despliegue por tandas reescribe las 92 (~4 min más, medido en staging). Por eso `preparar` calcula `functions_cambio` con la misma base que
        `admin_cambio` (la última corrida exitosa de main): es `true` si el diff toca `admin/functions/`, `admin/pnpm-lock.yaml`,
        `admin/package.json`, `admin/scripts/lockfile-functions.sh`, `admin/firebase.json` o `.github/workflows/` (que escribe
        `functions/.env`), y en todo camino sin diff fiable (tag, dispatch, sin base). Staging y producción la reciben como
@@ -297,6 +297,9 @@ del proyecto de producción. Lo que hay:
     interactivo firebase-tools **aborta el despliegue entero** (`promptForFunctionDeletion`, `lib/deploy/functions/prompts.js`, 15.28.1)
     con «Aborting because deletion cannot proceed in non-interactive mode». Con tandas, ese aborto llegaría recién en el pase final, con
     todas las Functions ya actualizadas y Hosting sin publicar; por eso el control previo. Con `--force` el pase final la borra.
+    **Medido en staging (16/12/2026, commit `b33f8c14a`, primer despliegue por tandas):** 3 tandas, 92 actualizadas, 0 «Quota
+    Exceeded», 0 «unexpected state», pase final con las 92 «Skipped» (el hash coincide entre `--only` y el despliegue completo) y
+    Hosting publicado al final. El paso tardó 4 min 28 s: 66 a 78 s por tanda. Lo que sigue se escribió antes de esa medición.
     **NO verificado:** (1) si un 429 de cuota cuenta él mismo como escritura para la cuota; (2) si el hash que firebase-tools calcula
     (código empaquetado, variables y secretos; `cache/applyHash.js`) coincide entre `--only functions:admin:…` y el despliegue completo:
     leído el código, no depende de `--only`, y las Functions nombradas en `--only` nunca se omiten (`targetedByOnly`, `planner.js`), pero
