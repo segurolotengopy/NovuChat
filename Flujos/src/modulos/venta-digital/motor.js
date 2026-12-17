@@ -13,20 +13,20 @@
 // ¿PIDE hablar con una persona? (sobre el texto normalizado: minúsculas y sin tildes). Deriva solo un PEDIDO, no una mención: «la encargada me dijo que el envío sale mañana» o «ya hablé con el asesor» siguen al modelo.
 // Dos formas: (1) el pedido explícito («hablar con…», «pásame/comunícame con…», «necesito/quiero un asesor», «que me llamen», «atención al cliente»); (2) un mensaje que es solo el sustantivo con relleno de cortesía
 // («asesor», «recepción por favor», «un asesor?», «encargada porfa»). Una palabra suelta dentro de otra frase no deriva. Función pura, sin textos de ningún comercio.
-const VD_QH_PERSONA = '(?:persona|humano|alguien|asesor|asesora|encargad[oa]|vendedor|vendedora|recepcion|recepcionista)';
-const VD_QH_PIDE = new RegExp(
-  '\\b(?:hablar con (?:una |un |la |el )?' + VD_QH_PERSONA +
-  '|(?:pasame|pasenme|pasarme|comunicame|comuniquenme|comunicarme|contactame|contactenme|contactarme|conectame|conectenme|conectarme|transfiereme|transfieranme|derivame|derivenme) con (?:una |un |la |el )?' + VD_QH_PERSONA +
-  '|(?:necesito|necesitamos|quiero|queremos|quisiera|quisieramos|requiero|ocupo|deseo|me gustaria|prefiero) (?:hablar con |contactar a |comunicarme con )?(?:una |un |la |el |algun |alguna )?' + VD_QH_PERSONA +
-  '|atencion al cliente|que me llamen|que me llame|llamenme|llamarme)\\b');
-const VD_QH_RELLENO = /^(hola|buenas|buenos|buen|dia|dias|tarde|tardes|noche|noches|por|favor|porfa|porfis|pf|plis|please|un|una|el|la|con|al|gracias)$/;
+const VD_QH_MAIN = /\b(hablar con (una |un )?(persona|humano|asesor|asesora|encargado|encargada|vendedor|vendedora|alguien|recepcion)|asesor|asesora|encargad[oa]|recepcion|atencion al cliente|que me llamen|llamenme|llamarme)\b/;
+// Sin regresión por construcción: todo lo que derivaba antes (VD_QH_MAIN) sigue derivando, salvo una MENCIÓN NARRATIVA sin pedido explícito. Además, los pedidos nuevos de VD_QH_ADICIONES.
+const VD_QH_ADICIONES = /\b((quiero|queremos|necesito|necesitamos|quisiera|requiero|deseo|me gustaria|prefiero) (hablar con )?(una |un |la |el )?(persona|humano|vendedor|vendedora)|hablar con (la |el )(persona|humano|vendedor|vendedora)|(pasame|pasenme|paseme|pasarme|comunicame|comuniquenme|conectame|contactame) con (una |un |la |el )?(persona|humano|alguien|vendedor|vendedora))\b/;
+// El pedido explícito prevalece sobre la narrativa de la misma frase («la encargada me dijo que… quiero hablar con ella»).
+const VD_QH_PEDIDO = /\b(hablar con|pasame|pasenme|paseme|pasarme|pasar con|comunica\w* con|conectame|conectenme|contact\w* con|derivame|que me (llamen|contacte|escriba|atienda)|llamenme|llamarme|atencion al cliente|(quiero|necesito|quisiera|requiero) (un|una) (asesor|asesora|encargad[oa]|recepcion))\b/;
+const VD_QH_N = '(asesor|asesora|encargad[oa]|recepcion|vendedor|vendedora)';
+const VD_QH_V = '(dijo|dijeron|paso|dio|mostro|envio|mando|recomendo|atendio|confirmo|recibio|dice|dicen|quiere|queria|aviso|indico|comento|explico|ofrecio|cotizo|cobro|contesto|respondio|responde|contesta|recomienda)';
+const VD_QH_NARRATIVA = new RegExp('\\b((el|la|mi|su|segun el|segun la|segun) ' + VD_QH_N + ' (\\w+ ){0,4}' + VD_QH_V + '|segun (el |la )?' + VD_QH_N +
+  '|(ya )?hable con|que me (dio|mostro|recomendo|paso|envio|mando|ofrecio|dijo) (el |la )?' + VD_QH_N + '|me (dio|mostro|recomendo|paso|envio|mando|ofrecio|atendio) (el |la )' + VD_QH_N +
+  '|(dijo|dijeron|dicen) (que )?en recepcion|en recepcion me|dije (a |que )?(el |la )?' + VD_QH_N + '|(deje|dejo|dejaron) .*en recepcion|recepcion del edificio|mi ' + VD_QH_N + ' de \\w+)\\b');
 function vdQuiereHablar(n) {
   const t = String(n || '');
-  if (VD_QH_PIDE.test(t)) return true;
-  const palabras = t.replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w !== '');
-  if (palabras.length === 0 || palabras.length > 5) return false;
-  const nucleo = palabras.filter((w) => !VD_QH_RELLENO.test(w));
-  return nucleo.length === 1 && /^(asesor|asesora|encargad[oa]|recepcion|recepcionista)$/.test(nucleo[0]);
+  if (!VD_QH_MAIN.test(t) && !VD_QH_ADICIONES.test(t)) return false;
+  return !VD_QH_NARRATIVA.test(t) || VD_QH_ADICIONES.test(t) || VD_QH_PEDIDO.test(t);
 }
 
 // ¿El cliente PREGUNTA por un tipo de producto que el catálogo vivo no tiene («¿tienen abrigos?», «busco zapatos»)? EL MODELO EXTRAE Y EL CÓDIGO VERIFICA (compuerta, ronda 2): el modelo devuelve `productoBuscado` (el tipo de producto que el cliente

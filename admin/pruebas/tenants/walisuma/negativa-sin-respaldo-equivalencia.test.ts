@@ -19,8 +19,8 @@ const VIEJA = leer('admin/pruebas/fixtures/negativa-sin-respaldo.main-2026-12-10
 const HUELLAS_DE_MAIN: Record<string, string> = {
   // 14/12/2026: actualizadas por B3 bloque 2 (textos de instrucción al modelo de core en positivo; «Preparar imagen» y la configuración común); 14/12/2026, bloque 3: la línea «MODOS DE ENTREGA» de `venta-digital/motor.js` en positivo.
   // 17/12/2026: re-fijadas por `vdQuiereHablar` (`venta-digital/motor.js`): solo un pedido real de hablar con una persona deriva con `quiere_hablar`, no una mención («la encargada me dijo que…»).
-  'walisuma.json': '8158c978-f9986d5b-4b732e89-31bfea3b-b0ebaa12-e2372e93-5cd2bd7c-686e0c08'.replace(/-/g, ''),
-  'walisuma.prueba.json': '230b5018-cbcfc049-c47ae649-9954832b-4735ff4e-f34435fb-829cd6f1-6e8e6a33'.replace(/-/g, ''),
+  'walisuma.json': '1cb6b3c1-7e43f88e-724b70e4-4887ec85-f76ba1e8-8e2ccc10-91d35de8-c849dfd5'.replace(/-/g, ''),
+  'walisuma.prueba.json': '23ed5511-7ba003fa-5cbcfb5c-c24986ed-06d9dffd-2ddacd80-da86c476-8860a26d'.replace(/-/g, ''),
 };
 
 describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
