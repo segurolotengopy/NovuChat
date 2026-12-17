@@ -1,7 +1,7 @@
 // =============================================================================
 // MÓDULO PRODUCTOS · COINCIDENCIAS (prefijo `cz`): las piezas del catálogo que el cliente nombra
 // =============================================================================
-// E4, pieza C-1 (16/12/2026): sube desde el código propio de un comercio (las `bm*` de coincidencias de `bm-venta.js`), SIN cambiar su lógica. Zona: módulo Productos.
+// E4, pieza C-1 (16/12/2026): sube desde el código propio de un comercio (sus funciones de coincidencias), SIN cambiar su lógica. Zona: módulo Productos.
 // Se pega DETRÁS de `palabra-tolerante.js` (`ptCasiIgual`, `ptNombra`), que esta pieza LLAMA y no copia. Funciones puras: sin `require`, red, reloj ni globales de Node.
 //
 // Entrada: `vendibles` = [{ id, nombre, area, precioCentavos, moneda }]. El precio sale SOLO de `precioCentavos`; nunca se inventa una pieza ni un precio.

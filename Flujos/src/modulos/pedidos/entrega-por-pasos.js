@@ -31,12 +31,12 @@
 //   titulos()                → { retiro, envio, corregir }: los títulos de los botones (de a lo más 20 caracteres).
 //   etiquetas()              → las etiquetas de lo que falta (`entregaPorPasos.etiquetas`): nombreRetiro, nombreEnvio, documentoBO, documentoAR, documentoCortoBO, documentoCortoAR, celular, departamento, provincia, ciudad, direccion, aclaracion.
 //   leyendaSitio             → la expresión (con la marca `g`) de la leyenda que pega el sitio («El precio final y el envío se confirman por WhatsApp»): en ese texto «envío» no es una elección del cliente (`NS_LEYENDA_SITIO` de B2).
-//   entregaDeFichaBase(v)    → la entrega normalizada de la ficha (todos los campos, vacíos si falta); es el `bmEntregaDeFicha` de E3a, y con `v` vacío devuelve la base.
+//   entregaDeFichaBase(v)    → la entrega normalizada de la ficha (todos los campos, vacíos si falta); lo da quien incluye la pieza, y con `v` vacío devuelve la base.
 //   paraMemoria(texto)       → el texto con los números largos enmascarados, como el que entra a la memoria de la charla (E3b).
 // Lo de A2 (core, `nombre-y-documento.js`) que se ASUME, con su forma, todo ya cerrado por el integrador sobre sus propias dependencias (cada función las lleva por dentro):
 //   nombreValido(valor, textoCliente, minPalabras, vendibles, conDato) → '' o el nombre validado (envuelve `ndNombreValido(valor, textoCliente, minPalabras, coincide, conDato)` con `coincide = (t) => hay coincidencias de t en `vendibles``).
 //   nombreDeSaludo(texto, vendibles)             → no lo usa esta pieza; se acepta por compatibilidad.
-//   documentoDelTexto(texto, aceptaSuelto, mercado, celularListo) → { valor, rotulado } (el `ndDocumentoDelTexto`; sin `mercado` ni `celularListo` es el `bmCiDelTexto` de antes: `.valor`).
+//   documentoDelTexto(texto, aceptaSuelto, mercado, celularListo) → { valor, rotulado } (el `ndDocumentoDelTexto`; sin `mercado` ni `celularListo` basta `.valor`).
 //   textoLibreValido(texto, max, esCiudad)       → '' o el texto (envuelve `ndTextoLibreValido(texto, max, esCiudad, coincide)` con `coincide = (t) => ep.fraseDeModo(t, true) !== ''`, que el integrador resuelve con la `ep` ya creada).
 //   esControl(texto)                             → ¿palabra de control (cortesía, pagar, pedir una persona, pedir un descuento)? (envuelve `ndEsControl` con quierePagar, quiereHablar y pideDescuento).
 //   puntuarCoincidencias(texto, vendibles, sinTope) → arreglo de coincidencias con el catálogo (de C-1 o de E3a); la pieza solo mira si trae alguna.
@@ -81,6 +81,7 @@ function epCrear(d) {
   for (const k of ['norm', 'linea', 'frase', 'usted', 'pasos', 'listas', 'modosPorOmision', 'titulos', 'etiquetas', 'entregaDeFichaBase', 'paraMemoria', 'nombreValido', 'documentoDelTexto', 'textoLibreValido', 'esControl', 'puntuarCoincidencias']) {
     if (typeof d[k] !== 'function') throw new Error('epCrear: falta d.' + k + ' (debe ser una función)');
   }
+  if (d.fuerte !== undefined && Object.prototype.toString.call(d.fuerte) !== '[object Set]') throw new Error('epCrear: d.fuerte, si viene, debe ser un Set de palabras (el `fuerte` de la pieza de nombre y documento)');
   if (Object.prototype.toString.call(d.leyendaSitio) !== '[object RegExp]' || d.leyendaSitio.global !== true) throw new Error('epCrear: d.leyendaSitio debe ser una expresión con la marca «g»');
   const norm = (t) => d.norm(t);
   const crudoDe = (t) => String(t === undefined || t === null ? '' : t);

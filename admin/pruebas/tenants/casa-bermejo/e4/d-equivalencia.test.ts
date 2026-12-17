@@ -81,7 +81,8 @@ function laPieza(): Api {
     if (typeof FRASES[clave] !== 'string') throw new Error('Falta la frase «' + clave + '»');
     return M['ctFrase']!(FRASES[clave], valores);
   };
-  const T = M['tiCrear']!({ norm: M['vcNorm'], linea: M['cbLinea'], frase, enlaceDeMapaValido: M['utEnlaceDeMapaValido'] }) as Record<string, Fn>;
+  const PROPIO = (JSON.parse(readFileSync(join(AQUI, '../../../../scripts/datos/casa-bermejo/config-base.json'), 'utf8')) as { catalogoExterno: J }).catalogoExterno;   // las palabras del comercio son dato (E4, ronda 1)
+  const T = M['tiCrear']!({ norm: M['vcNorm'], linea: M['cbLinea'], frase, enlaceDeMapaValido: M['utEnlaceDeMapaValido'], palabrasDelNegocio: PROPIO['palabrasDelNegocio'], palabrasNoCiudad: PROPIO['palabrasNoCiudad'] }) as Record<string, Fn>;
   return { norm: M['vcNorm']!, ...T } as unknown as Api;
 }
 

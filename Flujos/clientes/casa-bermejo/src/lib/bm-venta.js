@@ -238,7 +238,9 @@ function bmModeloNoSabe(texto, consulta) {
 // LAS COINCIDENCIAS (E4, pieza C-1, 16/12/2026): las piezas del catálogo que el cliente nombra, su selección y los textos que las ofrecen, desde la pieza común `productos/coincidencias.js` (`cz*`). Las frases (`coincidencias*`, `preguntaCual*`) son DATO del comercio.
 const bmCz = czCrear({ norm: (t) => vcNorm(t), frase: (clave, valores) => vdFrase(clave, valores), monto: (centavos, moneda) => vcMonto(centavos, moneda) });
 // LA TIENDA (E4, pieza D, 16/12/2026): la ubicación y el horario de la tienda (dato de NovuTienda y del tenant), cuándo el cliente los pregunta y la respuesta armada por código, desde la pieza común `tienda-del-catalogo.js` (`ti*`). Las frases son DATO del comercio (`tienda*` y `promptTienda*` de `frases`).
-const bmTi = tiCrear({ norm: (t) => vcNorm(t), linea: (t, max) => cbLinea(t, max), frase: (clave, valores) => vdFrase(clave, valores), enlaceDeMapaValido: (v) => utEnlaceDeMapaValido(v) });
+// Se crea en el primer uso (lee dos datos del comercio: las palabras del negocio y las que no son una ciudad).
+let bmTiInst = null;
+const bmTi = new Proxy({}, { get: (_, k) => { if (bmTiInst === null) bmTiInst = tiCrear({ norm: (t) => vcNorm(t), linea: (t, max) => cbLinea(t, max), frase: (clave, valores) => vdFrase(clave, valores), enlaceDeMapaValido: (v) => utEnlaceDeMapaValido(v), palabrasDelNegocio: vdDato('catalogoExterno').palabrasDelNegocio, palabrasNoCiudad: vdDato('catalogoExterno').palabrasNoCiudad }); return bmTiInst[k]; } });
 function bmPromptTurno(c) {
   const f = c.ficha;
   const ids = vcSeleccion(c.vendibles, c.plan.textoCliente, f, { max: 15, palabras: BM_PALABRAS });

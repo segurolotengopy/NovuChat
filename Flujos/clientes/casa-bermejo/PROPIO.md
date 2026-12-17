@@ -246,7 +246,7 @@ Plan: `NOVUCHAT_bermejo-E3-plan_2026-12-16.md`. Se incluyen desde su fuente, jus
 - **Aviso a Rearquitectura:** la cabecera de `core/texto/niega-ia-normalizado.js` queda desactualizada (dice que solo Walisuma la incluye); la corrige la sesión dueña.
 - **Defecto previo anotado (dueño: la migración, E5):** Walisuma tiene `PED_TOPES` 50/99 y el servidor corta en 30/50 (`pedidoDelQr.ts`).
 
-## E4 (16/12/2026): ocho piezas comunes nuevas reemplazan lo que `bm*` hacía por su cuenta
+## E4 (16/12/2026): nueve piezas comunes nuevas reemplazan lo que `bm*` hacía por su cuenta
 
 Plan: `NOVUCHAT_bermejo-E4-plan-paralelo_2026-12-16.md`. Se incluyen desde su fuente, antes de las de E3 y de `bm.js`, en este orden: `tienda-del-catalogo.js` (D, `ti*`), `cobros/alias-ars.js` (E, `aa*`), `productos/coincidencias.js` (C, `cz*`), `productos/intencion-de-catalogo-externa.js` (C, `icx*`), `venta-digital/catalogo-externo-complemento.js` (B1, `cx*`), `catalogo-web/nota-del-sitio.js` (B2, `ns*`), `core/texto/nombre-y-documento.js` (A2, `nd*`), `pedidos/entrega-por-pasos.js` (A1, `ep*`) y `venta-digital/detectores-de-venta.js` (F, `dv*`). Paridad: 0 diferencias en cada paso, sin filas nuevas en `DIFERENCIAS_DECLARADAS`. NO se revirtió ninguna sustitución: todas dieron 0 diferencias.
 

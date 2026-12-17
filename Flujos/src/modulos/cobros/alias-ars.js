@@ -1,10 +1,10 @@
-// MÓDULO COBROS · COBRO POR ALIAS EN ARGENTINA (prefijo `aa`, `AA_`). E4, pieza E (16/12/2026). Hasta ahora vivía dentro de `bm.js` y `bm-venta.js` de Casa Bermejo; sube a pieza común sin cambiar la conducta.
+// MÓDULO COBROS · COBRO POR ALIAS EN ARGENTINA (prefijo `aa`, `AA_`). E4, pieza E (16/12/2026). Hasta ahora vivía dentro del código propio de un comercio; sube a pieza común sin cambiar la conducta.
 //
 // ZONA: módulo Cobros. DESPUÉS DE: `venta-digital/cobro.js` (usa `cbCuerpoDe`, `cbEsObjeto`, `cbObjetoUnico`, `cbTextoDeGemini`, `cbLectura` y `cbCampoLeido`) y de `catalogo-web/boton-del-catalogo.js` (usa `cwUrlValida`). Es JS puro: sin `require`, sin red y sin reloj (la hora llega como dato).
 // DATOS QUE LEE: ninguno por su cuenta. Las frases entran por `d.frase(clave, valores)` desde el dato `frases` del tenant, SOLO en tuteo (el flujo las pasa a «usted» al final, con su filtro de salida). Claves:
 //   aliasCoincide, aliasMontoDistintoLeido ({LEIDO}, {PEDIDO}), aliasMontoDistintoLeidoSinPedido ({LEIDO}), aliasMontoDistinto ({PEDIDO}), aliasMontoDistintoSinPedido,
 //   aliasNoMuestraAlias ({ALIAS}), aliasNoMuestraAliasSinAlias, avisoAliasOk ({PEDIDO}) y avisoAliasOkSinPedido.
-// MENSAJES: 0. Esta pieza decide; no envía nada, no llama al servidor y no llama a la derivación: devuelve el MOTIVO de derivación y quien la incluye (`bmResolverAliasPedir` / `bmResolverComprobanteAlias`, hasta E5) lo convierte en mensaje, como antes.
+// MENSAJES: 0. Esta pieza decide; no envía nada, no llama al servidor y no llama a la derivación: devuelve el MOTIVO de derivación y quien la incluye (el código propio de un comercio) lo convierte en mensaje, como antes.
 // SIN TEXTO NI NOMBRE DE CLIENTE: ningún literal que vea el cliente vive aquí (todo es dato por `d.frase`); lo único fijo son los códigos de los contratos `pedirAliasArs` y `cotejarAliasArs` y las formas de validación.
 //
 // PROHIBICIÓN 3 (CLAUDE.md): `ok` significa que el comprobante LLEGÓ y que sus datos COINCIDEN con el pedido. NUNCA «pago acreditado», «verificado» ni «recibimos tu pago»: que la plata entró lo confirma el banco, y el negocio.

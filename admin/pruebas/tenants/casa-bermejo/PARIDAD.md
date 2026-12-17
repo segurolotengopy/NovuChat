@@ -46,7 +46,7 @@ Qué hace E3: reemplaza en `Flujos/clientes/casa-bermejo/src/` cada pieza `bm*` 
 
 ## Etapa E4: meta cerrada (16/12/2026)
 
-Qué hace E4: integra en el flujo de Casa Bermejo las ocho piezas comunes nuevas, una por paso y en este orden (D `tienda-del-catalogo.js`, E `alias-ars.js`, C `coincidencias.js` e `intencion-de-catalogo-externa.js`, B1 `catalogo-externo-complemento.js`, B2 `nota-del-sitio.js`, A2 `nombre-y-documento.js`, A1 `entrega-por-pasos.js`, F `detectores-de-venta.js`), y reemplaza las `bm*` cubiertas por envolturas de una línea.
+Qué hace E4: integra en el flujo de Casa Bermejo las nueve piezas comunes nuevas, una por paso y en este orden (D `tienda-del-catalogo.js`, E `alias-ars.js`, C `coincidencias.js` e `intencion-de-catalogo-externa.js`, B1 `catalogo-externo-complemento.js`, B2 `nota-del-sitio.js`, A2 `nombre-y-documento.js`, A1 `entrega-por-pasos.js`, F `detectores-de-venta.js`), y reemplaza las `bm*` cubiertas por envolturas de una línea.
 
 1. La paridad (sección 3) da 0 diferencias en cada paso y `DIFERENCIAS_DECLARADAS` no suma filas. No se cambió el comparador. Solo se tocó `paridad.test.ts` en dos lugares que NO son el comparador: la lista de claves de `datosDelTenant` (ganó `catalogoExterno`, `nombreYDocumento` y `entregaPorPasos`) y el texto que busca la mutación «quitar el botón Corregir datos» (el código ahora dice `EP_ID_CORREGIR` y el título sale del dato).
 2. 0 mensajes y 0 nodos agregados o quitados (72 y 66); los JSON de los demás flujos quedan idénticos.

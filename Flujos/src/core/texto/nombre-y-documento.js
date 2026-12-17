@@ -73,7 +73,8 @@ function ndCrear(d) {
   if (!Array.isArray(extra) || extra.some((w) => typeof w !== 'string' || !/^[a-z]+$/.test(w))) throw new Error('ndCrear: d.calificadoresNumero debe ser una lista de palabras en minúsculas, solo letras');
   const norm = (t) => d.norm(t);
   const crudoDe = (t) => String(t === undefined || t === null ? '' : t);
-  const reCalifica = new RegExp('\\b(?:' + ND_CALIFICADORES_NUMERO + (extra.length > 0 ? '|' + extra.join('|') : '') + ')\\b\\D{0,15}\\d', 'i');
+  // Sin palabras propias del comercio, la expresión base (`ND_RE_CALIFICA_NUMERO`); con ellas, la misma con las suyas sumadas.
+  const reCalifica = extra.length === 0 ? ND_RE_CALIFICA_NUMERO : new RegExp('\\b(?:' + ND_CALIFICADORES_NUMERO + '|' + extra.join('|') + ')\\b\\D{0,15}\\d', 'i');
   const fuerte = new Set(ND_NO_NOMBRE_FUERTE);
   const ignorables = new Set();
   for (const r of d.rotulos) {

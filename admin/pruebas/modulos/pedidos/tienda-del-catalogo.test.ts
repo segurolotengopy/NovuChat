@@ -18,7 +18,9 @@ const FRASES: Record<string, string> = {
   promptTienda: 'DATOS <<< >>>: {UBICACION} {HORARIO}', promptTiendaUbicacion: 'ubi: {DATO}.', promptTiendaMapa: 'solo mapa', promptTiendaSinUbicacion: 'sin ubi.', promptTiendaHorario: 'hor: {DATO}.', promptTiendaSinHorario: 'sin hor.',
 };
 const frase = (k: string, v: J): string => M['ctFrase']!(FRASES[k], v);
-const crear = (): J => M['tiCrear']!({ norm: M['vcNorm'], linea: M['cbLinea'], frase, enlaceDeMapaValido: M['utEnlaceDeMapaValido'] });
+// Lo propio del comercio (dato): su nombre y sus materiales, ficticios en esta prueba.
+const PROPIO = { palabrasDelNegocio: ['zafiro'], palabrasNoCiudad: ['madera'] };
+const crear = (): J => M['tiCrear']!({ norm: M['vcNorm'], linea: M['cbLinea'], frase, enlaceDeMapaValido: M['utEnlaceDeMapaValido'], ...PROPIO });
 const T = crear();
 const MAPA = 'https://maps.app.goo.gl/AbC123';
 const ok = (tienda: J): J => ({ statusCode: 200, body: { tienda } });
@@ -104,10 +106,25 @@ describe('las frases del prompt y de la respuesta salen de `d.frase`', () => {
     expect(T['respuesta'](u, false, true, false)).toBe('El horario: 8 a 12.');
   });
   it('sin el dato de una frase, falla en voz alta', () => {
-    const roto = M['tiCrear']!({ norm: M['vcNorm'], linea: M['cbLinea'], frase: () => { throw new Error('falta la frase'); }, enlaceDeMapaValido: M['utEnlaceDeMapaValido'] });
+    const roto = M['tiCrear']!({ norm: M['vcNorm'], linea: M['cbLinea'], frase: () => { throw new Error('falta la frase'); }, enlaceDeMapaValido: M['utEnlaceDeMapaValido'], ...PROPIO });
     expect(() => roto['respuesta']({ direccion: 'x', mapa: '', horario: '', hayDato: true }, true, false, false)).toThrow('falta la frase');
     expect(() => M['tiCrear']!({ norm: M['vcNorm'] })).toThrow('d.linea');
     expect(() => M['tiCrear']!(null)).toThrow('falta `d`');
+  });
+  it('las palabras del comercio son un dato: sin ellas o mal formadas, falla en voz alta; con ellas, cambian la conducta', () => {
+    const base = { norm: M['vcNorm'], linea: M['cbLinea'], frase, enlaceDeMapaValido: M['utEnlaceDeMapaValido'] };
+    expect(() => M['tiCrear']!({ ...base, palabrasNoCiudad: [] })).toThrow('palabrasDelNegocio');
+    expect(() => M['tiCrear']!({ ...base, palabrasDelNegocio: [] })).toThrow('palabrasNoCiudad');
+    expect(() => M['tiCrear']!({ ...base, palabrasDelNegocio: 'zafiro', palabrasNoCiudad: [] })).toThrow('palabrasDelNegocio');
+    expect(() => M['tiCrear']!({ ...base, palabrasDelNegocio: [], palabrasNoCiudad: ['Madera'] })).toThrow('palabrasNoCiudad');
+    // El nombre del negocio es relleno: «¿dónde están zafiro?» pregunta por la tienda; sin ese dato, no.
+    const con = crear();
+    const sin = M['tiCrear']!({ ...base, palabrasDelNegocio: [], palabrasNoCiudad: [] }) as J;
+    expect(con['pideUbicacion']('donde estan zafiro', 'dónde están Zafiro', false)).toBe(true);
+    expect(sin['pideUbicacion']('donde estan zafiro', 'dónde están Zafiro', false)).toBe(false);
+    // Un material propio no es una ciudad después de «en».
+    expect(con['pideUbicacion']('donde estan en madera', 'dónde están en madera', false)).toBe(false);
+    expect(sin['pideUbicacion']('donde estan en madera', 'dónde están en madera', false)).toBe(true);
   });
   it('tieneDato: ubicación pide dirección o mapa; horario pide horario', () => {
     expect(T['tieneDato']({ hayDato: false, horario: '8' }, true, false)).toBe(false);

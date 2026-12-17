@@ -46,7 +46,7 @@ function nCrear(o) {
     pasos: () => o.pasos, listas: () => ({ departamento: o.lista }), modosPorOmision: () => o.modos, titulos: () => o.titulos, etiquetas: () => o.etiquetas,
     leyendaSitio: o.leyenda || /precio final y el envio se confirman/gi, entregaDeFichaBase: nFicha, paraMemoria: (t) => String(t).replace(/\d{5,}/g, '#'),
     nombreValido: nNombre, documentoDelTexto: nDoc, textoLibreValido: nLibre, esControl: (t) => ['gracias', 'pagar'].includes(nNorm(t)),
-    puntuarCoincidencias: (t, v) => v.filter((p) => nNorm(t).includes(nNorm(p.nombre))),
+    puntuarCoincidencias: (t, v) => v.filter((p) => nNorm(t).includes(nNorm(p.nombre))), fuerte: o.fuerte,
   });
 }
 `;
@@ -89,6 +89,17 @@ describe('errores en voz alta: nada se completa en silencio', () => {
     expect(() => V.raw['epCrear'](undefined)).toThrow(/falta la fábrica/);
     expect(() => V.raw['epCrear']({ leyendaSitio: /x/g })).toThrow(/falta d\.norm/);
     expect(() => V.raw['epCrear']({ norm: () => '' })).toThrow(/falta d\.linea/);
+  });
+  it('NEGADO: `d.fuerte`, si viene, debe ser un Set; un arreglo o un texto no se acepta', () => {
+    expect(() => nuevo({ fuerte: ['pagar'] })).toThrow(/d\.fuerte/);
+    expect(() => nuevo({ fuerte: 'pagar' })).toThrow(/d\.fuerte/);
+    expect(() => nuevo({ fuerte: new Set(['pagar']) })).not.toThrow();
+  });
+  it('`d.fuerte` suma las palabras del comercio: un rótulo fuerte rechaza la ciudad; sin él, la acepta', () => {
+    const con = nuevo({ fuerte: new Set(['rotulo']) });
+    const sin = nuevo();
+    expect(con.ciudadYAclaracion('rotulo', [])).toEqual({ ciudad: '', aclaracion: '' });
+    expect(sin.ciudadYAclaracion('rotulo', [])).toEqual({ ciudad: 'rotulo', aclaracion: '' });
   });
   it('NEGADO: la leyenda del sitio sin la marca «g» (reemplazaría solo la primera) no se acepta', () => {
     expect(() => nuevo({ leyenda: /x/i })).toThrow(/marca «g»/);

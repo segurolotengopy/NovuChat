@@ -330,6 +330,16 @@
     },
     "enlacesAjenos": [
       "wegic"
+    ],
+    "palabrasDelNegocio": [
+      "casa",
+      "bermejo"
+    ],
+    "palabrasNoCiudad": [
+      "cuero",
+      "alpaca",
+      "vicuna",
+      "lana"
     ]
   },
   "nombreYDocumento": {

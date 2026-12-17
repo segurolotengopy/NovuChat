@@ -1,7 +1,7 @@
 // =============================================================================
 // MÓDULO PRODUCTOS · INTENCIÓN DE CATÁLOGO EXTERNA (prefijo `icx`): ¿qué pide el cliente del catálogo vivo de NovuTienda?
 // =============================================================================
-// E4, pieza C-2 (16/12/2026): sube desde el código propio de un comercio (las `bm*` de intención de catálogo de `bm-venta.js`), SIN cambiar su lógica. Zona: módulo Productos.
+// E4, pieza C-2 (16/12/2026): sube desde el código propio de un comercio (sus funciones de intención de catálogo), SIN cambiar su lógica. Zona: módulo Productos.
 // Se pega DETRÁS de `lista-de-catalogo.js` (`lcCategorias`), `intencion-de-catalogo.js` (`icPideListado`), `intencion-de-catalogo-opciones.js` (`icPideCatalogoConOpciones`) y `palabra-tolerante.js` (`ptCasiIgual`),
 // que esta pieza LLAMA y no copia. NO edita ninguna de ellas (otros flujos las incluyen): la opción `externa` vive aquí. Funciones puras: sin `require`, red, reloj ni globales de Node.
 //

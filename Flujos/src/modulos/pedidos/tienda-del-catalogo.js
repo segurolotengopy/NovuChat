@@ -1,7 +1,7 @@
 // =============================================================================
 // MÓDULO PEDIDOS · TIENDA DEL CATÁLOGO (prefijo `ti`): lo que el comercio declaró de su tienda (dirección, mapa, horario), cuándo el cliente lo pregunta y la respuesta armada por código.
 // =============================================================================
-// Etapa E4, pieza D (16/12/2026): sube desde el código propio de un comercio (`bmDatosTienda` … `bmRespuestaDeTienda`, `bm-venta.js:1139-1317`) SIN cambiar su conducta.
+// Etapa E4, pieza D (16/12/2026): sube desde el código propio de un comercio SIN cambiar su conducta.
 // Zona: módulo Pedidos. Se INCLUYE en los flujos que la piden (`construir.mjs`), nunca se copia. No toca `tiendas.js` (las tiendas por ciudad de un pedido del catálogo web): esta pieza es la pregunta «¿dónde están? ¿a qué hora abren?».
 // Se pega DESPUÉS de `cobro.js` (`cbEsObjeto`, `cbLinea` llegan por `d.linea`, no por nombre) y de `utilidades-de-texto.js` (`utEnlaceDeMapaValido` llega por `d.enlaceDeMapaValido`). Ninguna llamada a una función ajena por nombre: todo entra por `d`.
 // Funciones PURAS: sin `require`, red ni reloj. Un dato mal formado o una dependencia ausente falla en voz alta (nunca sale una tienda inventada).
@@ -12,24 +12,25 @@
 // Lo que el cliente ve sale SIEMPRE de `d.frase(clave, valores)` (frases del tenant): tiendaNosUbicamos {DIRECCION}, tiendaAquiUbicacion, tiendaMapa {MAPA}, tiendaBotonMapa (sin par Tu/Usted: el flujo lo convierte después con `utAUsted`),
 //   tiendaHorario {HORARIO}, tiendaNuestroHorario {HORARIO}, tiendaRetiraEn {DIRECCION}; y las del prompt: promptTienda {UBICACION} {HORARIO}, promptTiendaUbicacion {DATO}, promptTiendaMapa, promptTiendaSinUbicacion, promptTiendaHorario {DATO}, promptTiendaSinHorario.
 // Los léxicos del castellano (`TI_*`) y el contrato de NovuTienda (`tienda` en la raíz de la respuesta del catálogo) se quedan aquí, declarados.
-// d = { norm, linea, frase, enlaceDeMapaValido }: `norm(texto)` normaliza (minúsculas, sin tildes ni signos), `linea(texto, max)` deja una sola línea limpia, `frase(clave, valores)` completa una frase del comercio y
-//   `enlaceDeMapaValido(v)` dice si v es un enlace https a Google Maps seguro.
+// d = { norm, linea, frase, enlaceDeMapaValido, palabrasDelNegocio, palabrasNoCiudad }: `norm(texto)` normaliza (minúsculas, sin tildes ni signos), `linea(texto, max)` deja una sola línea limpia, `frase(clave, valores)` completa una frase del comercio,
+//   `enlaceDeMapaValido(v)` dice si v es un enlace https a Google Maps seguro, `palabrasDelNegocio` (arreglo de palabras normalizadas: el nombre del negocio, que cuenta como relleno y como sujeto de «¿dónde está?») y
+//   `palabrasNoCiudad` (arreglo de palabras normalizadas: materiales o rubros del comercio que no son una ciudad después de «en»). Ambos son dato del comercio, pueden ir vacíos y, si no son arreglos de textos, `tiCrear` falla en voz alta.
 // Cero mensajes por conversación (solo arma el texto de un mensaje que otro nodo ya envía). Sin texto ni nombre de ningún cliente.
 const TI_COORDENADA_LIM = { lat: 90, lng: 180 };
 const TI_ENLACE_COORDENADAS = 'https://www.google.com/maps/search/?api=1&query=';
 // Lo que no es una ciudad después de «en»: «dónde están en stock / en oferta».
-const TI_UBI_NO_CIUDAD = new Set(['stock', 'oferta', 'ofertas', 'venta', 'descuento', 'promocion', 'promo', 'catalogo', 'existencia', 'color', 'colores', 'talla', 'tamano', 'cuero', 'alpaca', 'vicuna', 'lana', 'camino', 'transito', 'proceso']);
+const TI_UBI_NO_CIUDAD = new Set(['stock', 'oferta', 'ofertas', 'venta', 'descuento', 'promocion', 'promo', 'catalogo', 'existencia', 'color', 'colores', 'talla', 'tamano', 'camino', 'transito', 'proceso']);   // los materiales o rubros propios de un comercio entran por `d.palabrasNoCiudad`
 // Palabras de pedido, envío, pago y de dar datos: con una de ellas la frase no es una pregunta por la tienda.
 const TI_UBI_GUARDA = /\b(mi|mis|pedido|pedidos|envio|envios|enviarlo|enviarlos|entrega|entregas|entregar|entreguen|domicilio|compra|compras|orden|paquete|encomienda|comprobante|pago|pagar|pague|qr|transferencia|factura|nit|precio|precios|cuesta|cuanto|catalogo|foto|fotos|producto|productos|pieza|piezas|stock|llega|llegan|llegara|cambiar|cambio|cambiarla|corregir|corrijo|actualizar|anoten|anote|anotar|anota|darles|darle|traigan|traer|lleven|llevar|llevenlo|ya|equivoque|error)\b/;
 const TI_UBI_RELLENO = new Set(['ubicado', 'ubicados', 'ubicada', 'ubicadas', 'situado', 'situados', 'ustedes', 'uds', 'ud', 'usted', 'ahora', 'hoy', 'exactamente', 'exacto', 'exacta', 'realmente', 'en', 'que', 'parte', 'lugar', 'zona', 'ciudad', 'direccion', 'calle', 'avenida', 'barrio',
-  'la', 'el', 'su', 'sus', 'tu', 'tienda', 'tiendas', 'local', 'locales', 'negocio', 'casa', 'bermejo', 'sucursal', 'sucursales', 'oficina', 'oficinas', 'taller', 'por', 'favor', 'porfa', 'gracias', 'para', 'ir', 'visitarlos', 'visitarlas', 'visitar', 'ver', 'verlos', 'conocerlos', 'conocer', 'puedo', 'poder', 'les', 'los', 'a', 'de', 'del', 'hasta', 'alla', 'ahi', 'si', 'pues', 'oye', 'hola', 'disculpe', 'disculpa', 'perdon']);
+  'la', 'el', 'su', 'sus', 'tu', 'tienda', 'tiendas', 'local', 'locales', 'negocio', 'sucursal', 'sucursales', 'oficina', 'oficinas', 'taller', 'por', 'favor', 'porfa', 'gracias', 'para', 'ir', 'visitarlos', 'visitarlas', 'visitar', 'ver', 'verlos', 'conocerlos', 'conocer', 'puedo', 'poder', 'les', 'los', 'a', 'de', 'del', 'hasta', 'alla', 'ahi', 'si', 'pues', 'oye', 'hola', 'disculpe', 'disculpa', 'perdon']);
 const TI_UBI_PIDE = 'cual es|cual seria|cuales son|pasa|pasas|pasame|pasen|pasenme|pase|paseme|pasar|manda|mandas|mandame|manden|mandenme|mande|mandeme|mandar|envia|envias|enviame|envien|envienme|envieme|enviar|dame|deme|dime|digame|dices|dice|decir|dar|indica|indicas|indicame|indiqueme|indicar|comparte|compartes|compartame|compartime|compartir|necesito|quiero|quisiera|queria|saber|conocer|tienen|tiene|tienes|favor|link|enlace|pasan|mandan|envian|dan|pueden pasar|pueden mandar|pueden enviar|pueden dar|podrian pasar|podrian mandar|podrian enviar|podrian dar';
 const TI_UBI_NOMBRE = 'direccion|ubicacion|mapa|google maps|gmaps|maps';
 // Lo que puede ir ANTES de «dónde» sin cambiar la pregunta: relleno y verbos de pedir; «la billetera dónde está» no es la pregunta de la tienda (hay otra cosa antes).
 const TI_UBI_ANTES = new Set(Array.from(TI_UBI_RELLENO).concat(TI_UBI_PIDE.split('|').join(' ').split(' '), ['y', 'e', 'una', 'consulta', 'duda', 'me', 'nos', 'pueden', 'podrian', 'podria', 'oiga', 'buenas', 'buenos', 'dias', 'tardes', 'noches', 'hey', 'tengo', 'una', 'pregunta', 'ah', 'ok']));
 const TI_UBI_PEGADO = new RegExp('\\b(?:' + TI_UBI_PIDE + ')(?: (?:la|el|su|tu|me|nos|de|del)){0,3} (?:' + TI_UBI_NOMBRE + ')\\b');
 // «¿Y dónde está?» sin sujeto de tienda, con un pedido o un QR en curso, bien puede ser «¿dónde está MI PEDIDO?»: ahí NO se contesta la dirección de la tienda. Con el sujeto («la tienda», «ustedes», «ubicados»…) sí.
-const TI_UBI_SUJETO = /\b(?:tienda|tiendas|local|locales|negocio|sucursal|sucursales|oficina|oficinas|taller|bermejo|ustedes|uds|ud|usted|ubicad[oa]s?|ubican|ubica|encuentran|encuentra)\b/;
+const TI_UBI_SUJETO = '(?:tienda|tiendas|local|locales|negocio|sucursal|sucursales|oficina|oficinas|taller|ustedes|uds|ud|usted|ubicad[oa]s?|ubican|ubica|encuentran|encuentra)';   // las palabras del negocio se suman en `tiCrear`
 const TI_HOR_RELLENO = new Set(Array.from(TI_UBI_RELLENO).concat(TI_UBI_PIDE.split('|').join(' ').split(' '), ['y', 'e', 'hoy', 'manana', 'domingo', 'domingos', 'sabado', 'sabados', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'feriado', 'feriados', 'todos', 'todas', 'dias', 'semana', 'fines', 'atencion', 'apertura', 'comercial', 'abierto', 'abiertos', 'abierta', 'abiertas', 'tambien', 'tarde', 'noche', 'mediodia', 'esta', 'estan', 'es', 'son', 'cual', 'cuales', 'tiene', 'tienen', 'atienden', 'atiende', 'abren', 'trabajan', 'ubicacion', 'direccion']));
 const TI_HOR_FRASES = [
   /\ba que hora (?:abren|cierran|atienden|abre|cierra|atiende|se abre|se cierra|puedo ir|puedo pasar|puedo visitarlos|puedo recoger|estan abiertos|estan abiertas|trabajan|funcionan)\b/,
@@ -63,15 +64,28 @@ function tiRespuestaHttp(resp) {
   return { status: Number.isFinite(status) ? status : undefined, body: body };
 }
 // ¿Lo que sigue a «dónde están …» es relleno o «en <ciudad>» (hasta tres palabras, que no sea «en stock»)? Nunca un nombre de ciudad escrito aquí.
-function tiUbiCola(cola) {
+function tiUbiCola(cola, relleno, noCiudad) {
   const w = String(cola || '').split(' ').filter((x) => x !== '');
-  if (w.every((x) => TI_UBI_RELLENO.has(x))) return true;
+  if (w.every((x) => relleno.has(x))) return true;
   const i = w.indexOf('en');
-  return i >= 0 && w.slice(0, i).every((x) => TI_UBI_RELLENO.has(x)) && w.length - i - 1 >= 1 && w.length - i - 1 <= 3 && !w.slice(i + 1).some((x) => TI_UBI_NO_CIUDAD.has(x));
+  return i >= 0 && w.slice(0, i).every((x) => relleno.has(x)) && w.length - i - 1 >= 1 && w.length - i - 1 <= 3 && !w.slice(i + 1).some((x) => noCiudad.has(x));
+}
+// Una lista de palabras del comercio ya normalizadas (minúsculas, sin tildes, solo letras y cifras): se valida al crear.
+function tiPalabras(valor, nombre) {
+  if (!Array.isArray(valor) || valor.some((p) => typeof p !== 'string' || !/^[a-z0-9]+$/.test(p))) throw new Error('tiCrear: `d.' + nombre + '` debe ser un arreglo de palabras en minúsculas, sin tildes ni signos (puede ir vacío)');
+  return valor;
 }
 function tiCrear(d) {
   if (d === null || typeof d !== 'object') throw new Error('tiCrear: falta `d` ({ norm, linea, frase, enlaceDeMapaValido })');
   for (const k of ['norm', 'linea', 'frase', 'enlaceDeMapaValido']) if (typeof d[k] !== 'function') throw new Error('tiCrear: `d.' + k + '` debe ser una función');
+  // Lo propio del comercio (dato, nunca escrito aquí): sus palabras de negocio («relleno» de una pregunta por la tienda y sujeto de «dónde está») y las que NO son una ciudad después de «en» (sus materiales o rubros).
+  const palabrasNegocio = tiPalabras(d.palabrasDelNegocio, 'palabrasDelNegocio');
+  const noCiudad = new Set(Array.from(TI_UBI_NO_CIUDAD).concat(tiPalabras(d.palabrasNoCiudad, 'palabrasNoCiudad')));
+  const relleno = new Set(Array.from(TI_UBI_RELLENO).concat(palabrasNegocio));
+  const antes = new Set(Array.from(TI_UBI_ANTES).concat(palabrasNegocio));
+  const horRelleno = new Set(Array.from(TI_HOR_RELLENO).concat(palabrasNegocio));
+  const sujeto = new RegExp('\\b(?:' + TI_UBI_SUJETO + (palabrasNegocio.length ? '|' + palabrasNegocio.join('|') : '') + ')\\b');
+  const ubiCola = (cola) => tiUbiCola(cola, relleno, noCiudad);
   const punto = (x) => (/[.!?]$/.test(x) ? x : x + '.');
   // LOW de seguridad: la dirección y el horario son texto de un tercero (NovuTienda o el tenant): entran al prompt delimitados con <<< >>> como DATOS, sin los delimitadores dentro.
   const dato = (x) => '<<<' + String(x).replace(/<<<|>>>/g, ' ') + '>>>';
@@ -124,15 +138,15 @@ function tiCrear(d) {
     if (palabras.length === 0 || palabras.length > 12 || /\d/.test(t) || TI_UBI_GUARDA.test(t)) return false;
     if (TI_DATO_DIRECCION.test(String(crudo || '').normalize('NFD').replace(TI_SIN_TILDES, ''))) return false;
     const m = TI_PEDIDOS_DE_UBICACION[0].exec(t);
-    const sinSujeto = enCurso === true && ['esta', 'estan', 'es'].includes(m ? m[1] : '') && !TI_UBI_SUJETO.test(t);
-    const antesDe = (x) => t.slice(0, x.index).split(' ').filter((p) => p !== '').every((p) => TI_UBI_ANTES.has(p));
-    if (m && !sinSujeto && antesDe(m) && tiUbiCola(m[2])) return true;
+    const sinSujeto = enCurso === true && ['esta', 'estan', 'es'].includes(m ? m[1] : '') && !sujeto.test(t);
+    const antesDe = (x) => t.slice(0, x.index).split(' ').filter((p) => p !== '').every((p) => antes.has(p));
+    if (m && !sinSujeto && antesDe(m) && ubiCola(m[2])) return true;
     const z = /\ben que (?:zona|parte|lugar|ciudad|calle|avenida|barrio|direccion|sector) (?:estan ubicad[oa]s?|se ubican|se encuentran|estan|quedan|queda|atienden|esta|es)\b(.*)$/.exec(t);
-    if (z && antesDe(z) && tiUbiCola(z[1])) return true;
+    if (z && antesDe(z) && ubiCola(z[1])) return true;
     const u = /\bestan ubicad[oa]s?\b(.*)$/.exec(t);
-    if (u && antesDe(u) && tiUbiCola(u[1])) return true;
+    if (u && antesDe(u) && ubiCola(u[1])) return true;
     const l = /\bcomo (?:llego|llegar|se llega|puedo llegar|llegamos|voy|puedo ir|ir|los encuentro|les encuentro|encontrarlos|encuentro la tienda)\b(.*)$/.exec(t);
-    if (l && tiUbiCola(l[1])) return true;
+    if (l && ubiCola(l[1])) return true;
     const nombre = new RegExp('\\b(?:' + TI_UBI_NOMBRE + ')\\b(?: (\\w+))?').exec(t);
     if (nombre) {
       const sig = nombre[1] || '';
@@ -141,7 +155,7 @@ function tiCrear(d) {
       const solo = /^(?:(?:hola|buenas|buenos dias|buen dia|buenas tardes|buenas noches|hey|disculpe|disculpa|perdon|oiga|oye|y) )*(?:la |su |tu |sus |el )?(?:direccion|ubicacion|mapa|google maps|gmaps|maps)(?: exacta| de la tienda| del local| de la casa| de su tienda| del negocio| de su local| de ustedes| de tu tienda)?(?: por favor| porfavor| porfa| gracias| pf)?$/.test(t);
       if (solo) return true;
       const pegado = TI_UBI_PEGADO.exec(t);
-      if (pegado) { const resto = t.slice(pegado.index + pegado[0].length).trim(); if (resto === '' || tiUbiCola(resto)) return true; }
+      if (pegado) { const resto = t.slice(pegado.index + pegado[0].length).trim(); if (resto === '' || ubiCola(resto)) return true; }
     }
     if (/\b(?:tienda|local|sucursal|oficina|showroom) fisic[oa]\b/.test(t) && !/\bno\b/.test(t) && /\b(tienen|tiene|tienes|hay|cuentan)\b/.test(t)) return true;
     return false;
@@ -156,7 +170,7 @@ function tiCrear(d) {
       const k = re.exec(t);
       if (!k) continue;
       const resto = (t.slice(0, k.index) + ' ' + t.slice(k.index + k[0].length)).split(' ').filter((x) => x !== '');
-      return resto.every((x) => TI_HOR_RELLENO.has(x));
+      return resto.every((x) => horRelleno.has(x));
     }
     return false;
   };
@@ -181,8 +195,8 @@ function tiCrear(d) {
       if (f.coma && !TI_PIDE_ALGO.test(n)) { u = false; h = false; }
       if (u) hayUbicacion = true;
       if (h) hayHorario = true;
-      const colaDeCiudad = previaUbicacion && /^en /.test(n) && tiUbiCola(n);
-      if (!u && !h && !colaDeCiudad && !n.split(' ').every((x) => TI_UBI_RELLENO.has(x))) resto.push(fr);
+      const colaDeCiudad = previaUbicacion && /^en /.test(n) && ubiCola(n);
+      if (!u && !h && !colaDeCiudad && !n.split(' ').every((x) => relleno.has(x))) resto.push(fr);
       previaUbicacion = u;
     }
     return { ubicacion: hayUbicacion, horario: hayHorario, resto: resto.join('. ') };
