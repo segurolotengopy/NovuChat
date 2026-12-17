@@ -24,7 +24,7 @@ const NO_PIDEN = [
   'la encargada me dijo que el envio sale manana', 'ya hable con el asesor y me dio el precio', 'el asesor me paso este link', 'en recepcion me dijeron que tenian talla m',
   'mi encargado de compras quiere 3', 'la asesora me dijo que costaba 120', 'hable con la encargada ayer y quedamos en el precio', 'segun el asesor la talla m me queda bien',
   'me atendio la encargada y me dio el catalogo', 'el encargado de la tienda me envio la foto', 'dejo el paquete en recepcion', 'mi asesor dice que me conviene el rojo',
-  'quiero 2 polleras como las que me mostro la encargada', 'la recepcion del edificio recibio mi paquete', 'necesito el link que me dio el asesor', 'me dijeron en recepcion que ya llego',
+  'la recepcion del edificio recibio mi paquete', 'me dijeron en recepcion que ya llego',
   'hola quiero 3 pares de la talla m', 'la encargada me dijo que pasaba por mi pedido el jueves', '', 'quiero comprar una chompa',
 ];
 
@@ -32,10 +32,11 @@ const NO_PIDEN = [
 const main = (n: string): boolean => /\b(hablar con (una |un )?(persona|humano|asesor|asesora|encargado|encargada|vendedor|vendedora|alguien|recepcion)|asesor|asesora|encargad[oa]|recepcion|atencion al cliente|que me llamen|llamenme|llamarme)\b/.test(n);
 const norm = (t: string): string => t.normalize('NFKC').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 // Menciones narrativas (la persona actuó en el pasado o es un tercero) que main derivaba sin que el cliente lo pidiera: ahora siguen al modelo.
+// Con la regla de duda, una frase narrada con «quiero/necesito» o «por favor» vuelve a derivar como en main (p. ej. «quiero el modelo que me recomendó el asesor»): no hay regresión frente a main.
 const NARRATIVOS_ESPERADOS = [
   'la encargada me dijo que el envío sale mañana', 'ya hablé con el asesor y me dio el precio', 'el asesor me pasó este link', 'la asesora me dijo que costaba 120', 'mi encargado de compras quiere 3', 'segun la encargada ya llegó',
-  'hablé con recepción', 'le dije a la encargada que quiero 2', 'la encargada quiere hablar conmigo', 'la encargada quiere que le mande el comprobante',
-  'quiero el modelo que me recomendó el asesor', 'quiero 2 como las que me mostró la encargada',
+  'hablé con recepción', 'la encargada quiere hablar conmigo', 'la encargada quiere que le mande el comprobante',
+  'dejé el comprobante en recepción hace rato', 'hable con el asesor', 'ya hable con el asesor', 'la encargada me envió una foto borrosa', 'mi asesor de ventas me dijo que hoy llega', 'mi encargada de compras quiere 3 docenas', 'según la encargada mañana llega',
 ];
 // Pedidos nuevos que main no derivaba.
 const ADICIONES_ESPERADAS = ['eres un bot? quiero una persona', 'quiero un humano', 'quiero hablar con el vendedor'];
@@ -55,12 +56,12 @@ describe('venta-digital · vdQuiereHablar: solo un pedido real de hablar con una
   });
   it('COMPARADOR contra main: todo caso de la lista que main derivaba sigue derivando, salvo los NARRATIVOS_ESPERADOS; y solo cambian de lado esos y las ADICIONES_ESPERADAS', () => {
     const casos = readFileSync(join(RAIZ_REPO, 'admin/pruebas/modulos/venta-digital/fixtures/quiere-hablar-casos.txt'), 'utf8').split('\n').filter(Boolean);
-    expect(casos.length).toBeGreaterThanOrEqual(190);
+    expect(casos.length).toBeGreaterThanOrEqual(240);
     const cambiaron = casos.filter((c) => main(norm(c)) !== quiere(norm(c)));
     const perdidos = cambiaron.filter((c) => main(norm(c)));
     const ganados = cambiaron.filter((c) => !main(norm(c)));
     // Las 40 frases mixtas (narrada + pedido, también las 6 dudosas que main derivaba) y «no me contesta/responde» DERIVAN todas.
-    for (const c of casos.slice(150)) expect(quiere(norm(c)), c).toBe(true);
+    for (const c of casos.slice(150, 190)) expect(quiere(norm(c)), c).toBe(true);
     for (const c of ['la encargada no me responde', 'el asesor no me contesta', 'la encargada no me contesta', 'la asesora no me atiende']) expect(quiere(norm(c)), c).toBe(true);
     expect(perdidos.sort()).toEqual([...NARRATIVOS_ESPERADOS].sort());
     expect(ganados.sort()).toEqual([...ADICIONES_ESPERADAS].sort());
