@@ -1,0 +1,183 @@
+// =============================================================================
+// MÓDULO PRODUCTOS · COINCIDENCIAS (prefijo `cz`): las piezas del catálogo que el cliente nombra
+// =============================================================================
+// E4, pieza C-1 (16/12/2026): sube desde el código propio de un comercio (sus funciones de coincidencias), SIN cambiar su lógica. Zona: módulo Productos.
+// Se pega DETRÁS de `palabra-tolerante.js` (`ptCasiIgual`, `ptNombra`), que esta pieza LLAMA y no copia. Funciones puras: sin `require`, red, reloj ni globales de Node.
+//
+// Entrada: `vendibles` = [{ id, nombre, area, precioCentavos, moneda }]. El precio sale SOLO de `precioCentavos`; nunca se inventa una pieza ni un precio.
+// Lo que lee: nada del tenant por su cuenta. TODO entra por la fábrica `czCrear(d)`:
+//   d = { norm, frase, monto }
+//   norm(texto)            normaliza (minúsculas, sin tildes ni signos), p. ej. `vcNorm`;
+//   frase(clave, valores)  completa la frase `clave` del comercio (`vdFrase`), con marcadores `{CLAVE}`;
+//   monto(centavos, moneda) da el monto con su símbolo («Bs 3.450»).
+// Frases del comercio que usa (DATO del tenant, par `<clave>Tu` / `<clave>Usted` donde se indica; con `usted === undefined` vale el trato de usted):
+//   coincidenciasTenemosUna {PIEZAS}      coincidenciasPiezaUna {NOMBRE} {MONTO}      coincidenciasTenemosVarias {LINEAS} {CIERRE}      coincidenciasVineta {NOMBRE} {MONTO}
+//   coincidenciasMas{Tu|Usted}            coincidenciasUna{Tu|Usted}                  coincidenciasVarias{Tu|Usted}                     preguntaCual{Tu|Usted}
+// Los léxicos del castellano (palabras de relleno, números, ordinales, asentimientos) se quedan aquí: son del idioma, no de un comercio.
+// Cero mensajes por conversación (solo decide texto que otro nodo ya envía). Sin ningún texto ni nombre de cliente.
+const CZ_FUERA = new Set(['quiero', 'tienen', 'tiene', 'tienes', 'cuanto', 'cuesta', 'precio', 'para', 'con', 'los', 'las', 'del', 'que', 'por', 'hola', 'buenas', 'buenos', 'dias', 'tardes', 'noches', 'favor', 'gracias', 'como', 'cual', 'cuales', 'hay', 'esta', 'este', 'esto', 'eso', 'ese', 'sus', 'mis', 'necesito', 'busco', 'sale', 'valor', 'costo', 'comprar', 'deseo', 'quisiera', 'puedo', 'ver', 'mas', 'muy', 'son', 'ser', 'pedir', 'venden', 'vende', 'info', 'informacion']);
+const CZ_CANT_PALABRAS = '(?:un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciseis|diecisiete|dieciocho|diecinueve|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|par|docena|media docena|\\d+)';
+const CZ_ASIENTO_COMPLETO = new RegExp('^(?:(?:que )?(?:si|sii|ok|okay|okey|dale|claro|bueno|listo|vale|perfecto)(?: |$))?(?:(?:esa|ese|eso|esas|esos|esa misma|ese mismo|la quiero|lo quiero|las quiero|los quiero|la llevo|lo llevo|me la llevo|me lo llevo|la compro|lo compro|me interesa|por favor|quiero esa|quiero ese|quiero ' + CZ_CANT_PALABRAS + '|' + CZ_CANT_PALABRAS + '|(?:deme|dame|denme|ponme|pon) ' + CZ_CANT_PALABRAS + ')(?: |$))*$');
+const CZ_CANTIDADES = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5 };
+
+function czCrear(d) {
+  if (d === null || typeof d !== 'object' || typeof d.norm !== 'function' || typeof d.frase !== 'function' || typeof d.monto !== 'function') throw new Error('czCrear: faltan las dependencias { norm, frase, monto }');
+  const norm = d.norm;
+  // Con `usted === false` el trato es de tú; con cualquier otro valor (también `undefined`) el trato de usted, como siempre.
+  const frase = (clave, usted, valores) => d.frase(clave + (usted === false ? 'Tu' : 'Usted'), valores === undefined ? {} : valores);
+
+  // Las piezas del catálogo que el cliente nombra: se buscan en TODO el catálogo (palabras del texto contra las del nombre; las cifras cuentan). Sin coincidencia devuelve null (sin palabras o sin catálogo) o [].
+  function puntuar(texto, vendibles, sinTope) {
+    const norma = norm(texto).replace(/\b(?:buenos|bs) aires\b/g, ' ').replace(/\s+/g, ' ').trim();   // «Buenos Aires» es un lugar, no un aire acondicionado
+    // «9 kg» y «18 BTU» se leen también pegados («9kg», «18btu»), como están en los nombres del catálogo.
+    const juntas = norma.replace(/(\d+) (kg|btu|litros|lts|l|pulgadas|w)\b/g, '$1$2');
+    const pal = [...new Set(norma.split(' ').concat(juntas === norma ? [] : juntas.split(' ')))].filter((w) => (w.length >= 3 || /\d/.test(w)) && !CZ_FUERA.has(w));
+    const lista = Array.isArray(vendibles) ? vendibles : [];
+    if (!pal.length || !lista.length) return null;
+    return lista.map((v) => {
+      const n = ' ' + norm(v.nombre + ' ' + (v.area || '')) + ' ';
+      const unidos = n.replace(/(\d+) (kg|btu|litros|lts|l|pulgadas|w)\b/g, '$1$2');
+      let p = 0;
+      const m = [];
+      const palabrasCat = n.split(' ').filter((x) => x !== '');
+      for (const w of pal) {
+        if (n.includes(' ' + w + ' ') || unidos.includes(' ' + w + ' ') || (w.length >= 5 && n.includes(' ' + w.replace(/s$/, '')))) { p += /\d/.test(w) ? 2 : 1; m.push(w); }
+        // La errata o la fonética (palabra común tolerante) puntúa MENOS que la coincidencia exacta: la exacta manda.
+        else if (!/\d/.test(w) && palabrasCat.some((pc) => ptCasiIgual(w, pc))) { p += 0.5; m.push(w); }
+      }
+      return { v: v, p: p, m: m.join(' ') };
+    }).filter((x) => x.p > 0).sort((a, b) => b.p - a.p).slice(0, sinTope === true ? 1000 : 6);
+  }
+
+  // Las piezas que el texto del cliente nombra, sin el tope de seis (para validar las líneas que propone el modelo). La coincidencia EXACTA manda sobre la tolerante.
+  // Si el texto casa SOLO por tolerancia con MÁS DE UNA pieza distinta, no se elige una: `ambiguas`.
+  function nombradas(texto, vendibles) {
+    const lista = Array.isArray(vendibles) ? vendibles : [];
+    const exactas = (puntuar(texto, lista, true) || []).filter((x) => x.p >= 1).map((x) => x.v.id);
+    if (exactas.length > 0) return { ids: exactas, ambiguas: false, candidatas: [] };
+    const tolerantes = lista.filter((v) => ptNombra(texto, v.nombre)).map((v) => v.id);
+    if (tolerantes.length === 1) return { ids: tolerantes, ambiguas: false, candidatas: [] };
+    return { ids: [], ambiguas: tolerantes.length > 1, candidatas: tolerantes };
+  }
+
+  // La pieza que el cliente pidió, fijada por CÓDIGO: una línea NUEVA solo entra si el cliente la nombró. Si nombró un TIPO que varias piezas comparten, no se agrega ninguna.
+  // Devuelve { lineas, ambiguo, quitada?, texto }. Sin coincidencias no toca nada.
+  function fijarPieza(textoCliente, lineasAntes, lineasNuevas, vendibles) {
+    const p = puntuar(textoCliente, vendibles);
+    if (!p || !p.length) return { lineas: lineasNuevas, ambiguo: false, texto: '' };
+    const comparten = (a, b) => a.m.split(' ').some((w) => b.m.split(' ').includes(w));
+    // Una pieza es «la que pidió» si es la de mayor puntaje entre las que comparten palabras con ella y no empata con otra que dice lo mismo (mismas palabras): entonces es ambigua.
+    const veredicto = new Map();
+    for (const x of p) {
+      const pares = p.filter((y) => comparten(x, y));
+      const tope = Math.max(...pares.map((y) => y.p));
+      const empate = pares.filter((y) => y.p === tope);
+      const ambiguo = empate.length >= 2 && empate.every((y) => y.m === empate[0].m);
+      veredicto.set(x.v.id, x.p === tope && !ambiguo ? 'si' : ambiguo && x.p === tope ? 'ambigua' : 'no');
+    }
+    const habia = new Set((Array.isArray(lineasAntes) ? lineasAntes : []).map((l) => l.id));
+    // «la más barata»: entre piezas empatadas con las mismas palabras, la de menor precio (el precio sale del catálogo).
+    if (/\bmas (?:barat[oa]s?|economic[oa]s?)\b/.test(norm(textoCliente))) {
+      const ambig = p.filter((x) => veredicto.get(x.v.id) === 'ambigua');
+      if (ambig.length) { ambig.sort((a, b) => a.v.precioCentavos - b.v.precioCentavos); veredicto.set(ambig[0].v.id, 'si'); for (const x of ambig.slice(1)) veredicto.set(x.v.id, 'no'); }
+    }
+    // «el normal», «el común», «sin inverter»: entre piezas empatadas con las mismas palabras, el cliente pide la básica (la de nombre más corto).
+    if (/\b(normal|comun|basico|basica|estandar|simple|sin inverter)\b/.test(norm(textoCliente))) {
+      const ambig = p.filter((x) => veredicto.get(x.v.id) === 'ambigua');
+      if (ambig.length) { ambig.sort((a, b) => a.v.nombre.length - b.v.nombre.length); veredicto.set(ambig[0].v.id, 'si'); for (const x of ambig.slice(1)) veredicto.set(x.v.id, 'no'); }
+    }
+    const lineas = lineasNuevas.filter((l) => habia.has(l.id) || veredicto.get(l.id) === 'si');
+    const quitada = lineas.length < lineasNuevas.length;
+    const ambiguo = [...veredicto.values()].includes('ambigua');
+    return { lineas: lineas, ambiguo: ambiguo, quitada: quitada, texto: quitada ? textoDeCoincidencias(textoCliente, vendibles) : '' };
+  }
+
+  // «Agrega también una lavadora de 9 kg»: una ORDEN de agregar con una sola pieza clara (el mayor puntaje sin empate) entra al pedido por código. Solo con el verbo de agregar. Devuelve [] si no hay una pieza clara.
+  function agregarPorOrden(textoCliente, vendibles) {
+    const n = norm(textoCliente);
+    if (!/\b(agrega|agregue|agregame|agregueme|agregar|anade|anada|anademe|suma|sume|sumale|incluye|incluya|ponga|pon)\b/.test(n)) return [];
+    const p = puntuar(textoCliente, vendibles);
+    if (!p || !p.length) return [];
+    const tope = p[0].p;
+    const empate = p.filter((x) => x.p === tope);
+    if (empate.length !== 1) return [];
+    const w = Object.keys(CZ_CANTIDADES).find((k) => new RegExp('\\b' + k + '\\b').test(n));
+    return [{ id: empate[0].v.id, cantidad: w ? CZ_CANTIDADES[w] : 1, detalle: '' }];
+  }
+
+  // El código arma el pedido por sí solo SOLO si el mensaje ENTERO normalizado es un asentimiento de esta gramática cerrada («sí», «ok», «dale», «la quiero», «sí, deme dos»…): nunca por fragmento.
+  function asiente(textoCliente) {
+    const crudo = String(textoCliente || '');
+    const n = norm(crudo);
+    if (n === '' || /[?¿]/.test(crudo)) return false;
+    // Un asentimiento real es corto: el tope de largo corta de raíz cualquier texto hecho para atascar la expresión (ReDoS).
+    if (n.length > 60) return false;
+    return CZ_ASIENTO_COMPLETO.test(n);
+  }
+
+  // Tras «¿Cuál de ellas?»: «la primera», «segunda»… por lista cerrada de MENSAJE COMPLETO. Devuelve el índice o -1.
+  function ordinalDe(textoCliente) {
+    const m = /^(?:la |el |las |los )?(?:(primera|primero|1ra|1ro)|(segunda|segundo|2da|2do)|(tercera|tercero|3ra|3ro)|(cuarta|cuarto|4ta|4to))$/.exec(norm(textoCliente));
+    return m ? (m[1] ? 0 : m[2] ? 1 : m[3] ? 2 : 3) : -1;
+  }
+
+  // La pregunta fija por código cuando el código ofreció VARIAS piezas y el «sí» no dice cuál: no se elige una. `c.base.tratamiento === 'usted'` es el trato del comercio; con otro valor, de tú.
+  function preguntaCual(c) {
+    return d.frase(c && c.base && c.base.tratamiento === 'usted' ? 'preguntaCualUsted' : 'preguntaCualTu', {});
+  }
+
+  function idsCoincidencias(texto, vendibles) { return (puntuar(texto, vendibles) || []).map((x) => x.v.id); }
+
+  // Lo que se le muestra al modelo: «ninguna» sin coincidencia, o `id|nombre; …`. Los textos entre paréntesis son instrucciones para el modelo, no para el cliente.
+  function coincidencias(texto, vendibles) {
+    const lista = Array.isArray(vendibles) ? vendibles : [];
+    const p = puntuar(texto, vendibles);
+    if (p === null || !lista.length) return 'ninguna';
+    if (!p.length) return 'ninguna (el catálogo no tiene lo que nombra: dilo y ofrece lo que sí figura)';
+    return p.map((x) => x.v.id + '|' + x.v.nombre).join('; ');
+  }
+
+  // Las coincidencias que el código muestra: solo las de mayor puntaje (las que de verdad coinciden con lo que dijo): «de 18 BTU» ofrece las de 18, no la de 12.
+  function seleccion(texto, vendibles) {
+    const todas = puntuar(texto, vendibles) || [];
+    return { todas: todas, p: todas.filter((x) => x.p === (todas[0] ? todas[0].p : 0)) };
+  }
+
+  // Los ids de las piezas que el código OFRECE (hasta cuatro) para que el «sí» del cliente siguiente las nombre.
+  function idsOfrecidos(texto, vendibles) { return seleccion(texto, vendibles).p.slice(0, 4).map((x) => x.v.id); }
+
+  // El texto de las piezas que coinciden, con su precio. Con DOS o más modelos con precio: una viñeta por línea; uno solo va en una oración. Un modelo sin precio no se lista. NUNCA una lista parcial sin decirlo.
+  function textoDeCoincidencias(texto, vendibles, minimo, usted) {
+    const { todas, p } = seleccion(texto, vendibles);
+    if (p.length < (minimo || 2)) return '';
+    const moneda = (v) => (v.moneda === 'ARS' ? 'ARS' : 'BOB');
+    const hayMas = todas.length > Math.min(p.length, 4);
+    const remision = hayMas ? ' ' + frase('coincidenciasMas', usted) : '';
+    const pregunta = ' ' + (p.length === 1 && !hayMas ? frase('coincidenciasUna', usted) : frase('coincidenciasVarias', usted));
+    const conPrecio = p.slice(0, 4).filter((x) => Number.isSafeInteger(x.v.precioCentavos) && x.v.precioCentavos > 0);
+    if (conPrecio.length === 0) return '';
+    if (conPrecio.length < 2) return d.frase('coincidenciasTenemosUna', { PIEZAS: conPrecio.map((x) => d.frase('coincidenciasPiezaUna', { NOMBRE: x.v.nombre, MONTO: d.monto(x.v.precioCentavos, moneda(x.v)) })).join(', ') }) + remision + pregunta;
+    return d.frase('coincidenciasTenemosVarias', { LINEAS: conPrecio.map((x) => d.frase('coincidenciasVineta', { NOMBRE: x.v.nombre, MONTO: d.monto(x.v.precioCentavos, moneda(x.v)) })).join('\n'), CIERRE: (remision + pregunta).trim() });
+  }
+
+  // El id de la fila de una lista cuyo título es EXACTAMENTE el texto (sin tildes ni mayúsculas); '' si no hay. `filas` = [{ id, title }]. Un texto que solo CONTIENE el nombre nunca fija nada.
+  function idPorNombreExacto(filas, texto) {
+    if (!Array.isArray(filas)) throw new Error('idPorNombreExacto: las filas deben ser una lista [{ id, title }]');
+    const n = norm(texto);
+    if (n === '') return '';
+    const fila = filas.find((p) => norm(p.title) === n);
+    return fila ? fila.id : '';
+  }
+
+  // El nombre (del catálogo) de la pieza agotada que el cliente nombró, o ''. Vale solo si TODAS las palabras que dijo (de 3 letras o más) coinciden con esa pieza.
+  function agotadoNombrado(palabras, agotados) {
+    const lista = Array.isArray(agotados) ? agotados : [];
+    if (!lista.length) return '';
+    const p = puntuar(palabras.join(' '), lista) || [];
+    if (!p.length) return '';
+    const pedidas = palabras.filter((w) => w.length >= 3).length;
+    return pedidas > 0 && p[0].m.split(' ').filter((w) => w !== '').length >= pedidas ? p[0].v.nombre : '';
+  }
+
+  return { puntuar, fijarPieza, agregarPorOrden, nombradas, asiente, ordinalDe, preguntaCual, idsCoincidencias, coincidencias, seleccion, idsOfrecidos, textoDeCoincidencias, idPorNombreExacto, agotadoNombrado };
+}

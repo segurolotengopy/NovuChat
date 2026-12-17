@@ -329,7 +329,7 @@ describe('piezas puras y guardias', () => {
     join(RAIZ_REPO, 'Flujos/src/modulos/catalogo-web/boton-del-catalogo.js'),
     ...RUTAS_COMUNES_E3,
     join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/src/lib/bm-venta.js'),
-  ], ['bmAliasPedirResultado', 'bmCuerpoPedirAlias', 'bmCuerpoCotejarAlias']);
+  ], ['bmAliasPedirResultado: aaResultadoPedir', 'bmCuerpoPedirAlias: aaCuerpoPedir', 'bmCuerpoCotejarAlias: aaCuerpoCotejar']);
   it('los cuerpos rechazan teléfonos, pedidos e idMeta mal formados (null: no se llama)', () => {
     expect(F.bmCuerpoPedirAlias('wa_BM1', ARG)).toEqual({ v: 1, pedidoId: 'wa_BM1', telefono: ARG });
     for (const [p, f] of [['BM1', ARG], ['wa_', ARG], ['wa_BM1', '+' + ARG], ['wa_BM1', '123'], ['wa_BM1', ''], ['wa_B M', ARG]]) expect(F.bmCuerpoPedirAlias(p!, f!)).toBeNull();

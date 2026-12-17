@@ -9,7 +9,7 @@ import { RUTAS_RELATIVAS_E3 } from './librerias-comunes-e3';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { J } from '../../lib/flujo';
-import { cargarFuente } from '../../core/fuente-vm';
+import { cargarFuenteConDatos } from './datos-del-comercio';
 import { ANA, COMPROBANTE, COTEJO_VALIDO, catalogoOk, completarEnvio, crear, hablar, mImagen, modelo, modeloSano, mTexto, mToque, panelConQr, sembrarEntrega, textoAlModelo, textos, type Opciones } from './mundo';
 
 type Mund = ReturnType<typeof crear>;
@@ -54,8 +54,9 @@ const FLUJOS = join(dirname(fileURLToPath(import.meta.url)), '../../../../Flujos
 const RUTAS = [
   '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
   '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/negativa-sin-respaldo.js','../src/core/texto/filtro-redaccion-opciones.js', '../src/modulos/venta-digital/texto-del-modelo.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../src/modulos/pedidos/pedido-con-qr-abierto.js', '../src/modulos/pedidos/destino-unico.js', '../src/modulos/catalogo-web/moneda-del-carrito.js', '../src/modulos/pedidos/envio.js', '../src/core/conversacion/respuesta-coherente.js', '../src/modulos/pedidos/consultas-del-cliente.js', ...RUTAS_RELATIVAS_E3, '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
+  '../src/core/texto/frase.js', '../src/modulos/venta-digital/datos-del-comercio.js',   // E4: las frases del aviso del sitio son dato del comercio (`vdFrase`)
 ].map((r) => join(FLUJOS, r));
-const F = cargarFuente<Record<string, (...a: unknown[]) => unknown>>(RUTAS, ['bmLineasDelSitio', 'bmAvisoDelSitio', 'bmNotaDelSitio']);
+const F = cargarFuenteConDatos<Record<string, (...a: unknown[]) => unknown>>(RUTAS, ['bmLineasDelSitio: bmNs.lineasDelSitio', 'bmAvisoDelSitio', 'bmNotaDelSitio: bmNs.notaDelSitio']);
 const VEND = CAT.map((c) => ({ id: c['id'] }));
 const lineasDe = (t: string): unknown => F['bmLineasDelSitio']!(t, VEND);
 const plano = (t: string): string => t.replace(/\r?\n/g, ' ');

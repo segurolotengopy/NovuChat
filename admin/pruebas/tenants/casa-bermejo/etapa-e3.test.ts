@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { cargarFuenteConDatos } from './datos-del-comercio';
-import { RUTAS_COMUNES_E3, RUTAS_RELATIVAS_E3 } from './librerias-comunes-e3';
+import { RUTAS_COMUNES_E3, RUTAS_PROPIAS_E3 } from './librerias-comunes-e3';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const CARPETA = join(AQUI, '../../../../Flujos/clientes/casa-bermejo');
@@ -33,7 +33,7 @@ describe('E3 · el orden de las rutas del manifiesto', () => {
     const lista = CONFIG.librerias;
     const i = lista.indexOf('src/lib/bm.js');
     expect(i).toBeGreaterThan(7);
-    expect(lista.slice(i - 7, i)).toEqual(RUTAS_RELATIVAS_E3.map((r) => r.replace('../src/', '../../src/')));
+    expect(lista.slice(i - 7, i)).toEqual(RUTAS_PROPIAS_E3.map((r) => r.replace('../src/', '../../src/')));
     expect(lista[i + 1]).toBe('src/lib/bm-venta.js');
   });
   it('negada: ANTES no tenía las rutas de E3 y declaraba su propio id de pedido', () => {
@@ -160,7 +160,8 @@ describe('E3 · negada: `bm*.js` ya no declaran lo que pasó a la pieza común',
     });
   }
   it('`bmModos`, `bmIdPedido`, `bmTextoDerivacion`, `bmRedaccion` y `CN_TENANT` siguen, apoyados en la pieza común', () => {
-    expect(nuevo).toMatch(/function bmModos\(base\) \{\n  const l = peModos\(base\);/);
+    // E4 (A1): `bmModos` es ya una envoltura de la pieza de entrega por pasos (que a su vez usa la lista de modos del comercio).
+    expect(nuevo).toMatch(/function bmModos\(\.\.\.a\) \{ return bmEp\.modos\(\.\.\.a\); \}/);
     expect(nuevo).toMatch(/pedIdPedidoConOpciones\(/);
     expect(nuevo).toMatch(/cvTextoDerivacion\(/);
     expect(nuevo).toMatch(/cmRedaccionConOpciones\(/);
