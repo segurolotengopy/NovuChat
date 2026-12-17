@@ -36,19 +36,19 @@ const nombres = (f: Flujo): string[] => (f.nodes as J[]).map((x) => String(x['na
 const corrida = (...args: string[]) => spawnSync(process.execPath, [join(CARPETA, 'construir.mjs'), ...args], { encoding: 'utf8', env: entornoDelEmulador({}) });
 
 describe('tamaño y composición', () => {
-  it('como máximo 72 nodos (2 del indicador de escritura, 21/11/2026; 47 + 9 del guardado de medios + el nodo que trae el catálogo + 4 del guardado de la imagen saliente + 1 el webhook del carrito, excepción D9-a de Andres, 24/11/2026): producción 64 exactos, prueba 58; +8 la rama del miniCRM (módulo `crm`, 14/12/2026, reclamo de Andres; mismo caso que Walisuma): producción 72 exactos, prueba 66', () => {
-    expect(PRODUCCION.nodes.length).toBe(72);
-    expect(PRUEBA.nodes.length).toBe(66);
-    expect(C.TOPE_DE_NODOS).toBe(72);
+  it('como máximo 73 nodos (+1 «Esperar la otra fila» del miniCRM, 16/12/2026; 2 del indicador de escritura, 21/11/2026; 47 + 9 del guardado de medios + el nodo que trae el catálogo + 4 del guardado de la imagen saliente + 1 el webhook del carrito, excepción D9-a de Andres, 24/11/2026): producción 64 exactos, prueba 58; +8 la rama del miniCRM (módulo `crm`, 14/12/2026, reclamo de Andres; mismo caso que Walisuma): producción 72 exactos, prueba 66', () => {
+    expect(PRODUCCION.nodes.length).toBe(73);
+    expect(PRUEBA.nodes.length).toBe(67);
+    expect(C.TOPE_DE_NODOS).toBe(73);
   });
   it('los 11 nodos del PR-3 están (el esqueleto de 36 más 11), sin repetirse', () => {
     for (const n of C.NODOS_DEL_PR3 as string[]) { expect(nombres(PRODUCCION)).toContain(n); expect(nombres(PRUEBA)).toContain(n); }
     expect(new Set(C.NODOS_DEL_PR3).size).toBe(11);
   });
-  it('NEGADO: un flujo con más de 72 nodos viola la guardia', () => {
+  it('NEGADO: un flujo con más de 73 nodos viola la guardia', () => {
     const f = clonar(PRODUCCION);
     for (let i = 0; i < 1; i++) f.nodes.push({ id: `extra-${i}`, name: `Extra ${i}`, type: 'n8n-nodes-base.noOp', typeVersion: 1, position: [0, 0], parameters: {} } as never);
-    expect(C.guardias('produccion', f).join(' ')).toMatch(/tiene 73 nodos y el tope es 72/);
+    expect(C.guardias('produccion', f).join(' ')).toMatch(/tiene 74 nodos y el tope es 73/);
   });
   it('los id de nodo son nombres cortos (nunca UUID) y los nombres y los id no se repiten', () => {
     for (const f of [PRODUCCION, PRUEBA]) {
@@ -71,7 +71,7 @@ describe('tamaño y composición', () => {
     expect(new Set(todos).size).toBe(63);
     expect([...nombres(PRODUCCION)].sort()).toEqual([...todos, ...NODOS_DE_CRM, WEBHOOK_DEL_CARRITO].sort());
     expect([...nombres(PRUEBA)]).not.toContain(WEBHOOK_DEL_CARRITO);
-    expect([...nombres(PRUEBA)].filter((n) => (NODOS_DE_CRM as string[]).includes(n)).length).toBe(8);
+    expect([...nombres(PRUEBA)].filter((n) => (NODOS_DE_CRM as string[]).includes(n)).length).toBe(9);   // 8 + «Esperar la otra fila» (16/12/2026)
   });
 });
 
@@ -285,8 +285,8 @@ describe('versionado, no publicable y datos', () => {
   it('`--verificar` sale 0: los dos JSON versionados son lo que arma la plantilla', () => {
     const r = corrida('--verificar');
     expect(r.status, r.stderr).toBe(0);
-    expect(r.stdout).toMatch(/casa-bermejo\.json al día \(72 nodos\)/);
-    expect(r.stdout).toMatch(/casa-bermejo\.prueba\.json al día \(66 nodos\)/);
+    expect(r.stdout).toMatch(/casa-bermejo\.json al día \(73 nodos\)/);
+    expect(r.stdout).toMatch(/casa-bermejo\.prueba\.json al día \(67 nodos\)/);
   });
   it('`--publicable` FALLA hoy, con un mensaje claro: quedan marcadores REEMPLAZAR_* (entre ellos el estado de la plantilla de 10 variables) y el costo de entrega sin declarar; el respaldo de 4 variables ya está aprobado', () => {
     const r = corrida('--publicable');
