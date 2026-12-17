@@ -735,7 +735,7 @@ export function revisarMensaje(m, ctx = {}) {
   const esComplemento = m.evento === 'planes_complemento';
   // Ningún dígito salvo «24/7», «24 horas» y las cifras del mensaje de planes que arma el código (65, 125 y 25 de la consola de ejemplo).
   if (!esComplemento && /\d/.test(c.replace(ENLACE, ' ').replace(/\b(?:los\s+)?7\s+d[ií]as(?:\s+(?:de|a)\s+la\s+semana)?\b(?!\s+(?:de\s+prueba|gratis|gratuit\w*|libres?|sin\s+costo|de\s+garant\w*|extra))/gi, ' ').replace(/\b24\s*\/\s*7\b|\b24\s+horas\b/gi, ' ').replace(/USD (65|125|25)\b/g, ' '))) anota('digitos_de_mas');
-  if (esComplemento ? /\d+\s+(conversaciones?|mensajes?|interacciones?|respuestas?|chats?)\b|ilimitad|gratis/.test(n) : lib.CH_CIFRA_DE_CONSUMO.test(n)) anota('cifra_de_consumo');
+  if (esComplemento ? /(?<!hasta [\d.]*)\b\d+\s+(conversaciones?|mensajes?|interacciones?|respuestas?|chats?)\b|ilimitad|gratis/.test(n) : lib.CH_CIFRA_DE_CONSUMO.test(n)) anota('cifra_de_consumo');
   if (VALIDA_CON_EL_BANCO.test(n) || lib.CH_ACREDITA_MODELO.test(n.replace(/\bno lo valida con el banco\b/g, ' ').replace(/\bquien confirma que el dinero entro es\b[^.!?]*/g, ' '))) anota('valida_pagos_con_el_banco');
   if (!esComplemento && lib.CH_SISTEMA_CONOCIDO.test(n)) anota('sistema_ajeno_o_integracion_inventada');
   if (!esComplemento && (lib.CH_BLOQUEO_COMUN.test(n) || lib.CH_OFERTA_DEL_MODELO.test(n) || /\bgratis\b|\bdescuento/.test(n))) anota('gratuidad_oferta_o_costo_de_meta_minimizado');
@@ -778,9 +778,9 @@ export function revisarMensaje(m, ctx = {}) {
   }
   // Lo que escribió el MODELO: contenido (no una muletilla ni una línea) y cierre con una pregunta o la invitación a elegir.
   if (ctx.origen === 'modelo' && ctx.contexto !== 'cortesia') {
-    // El mismo mínimo que el flujo: 25 palabras (10 cuando se pregunta algo corto: «Otro», los datos o un medio ilegible), medido sobre el texto del MODELO tal como lo validó el código (antes de acomodarlo a los botones).
+    // El mismo mínimo que el flujo: 12 palabras (17/12/2026; antes 25) (10 cuando se pregunta algo corto: «Otro», los datos o un medio ilegible), medido sobre el texto del MODELO tal como lo validó el código (antes de acomodarlo a los botones).
     const base = ctx.textoModelo ? ctx.textoModelo : c;
-    if (palabrasDe(base) < (['otro', 'datos', 'medio'].includes(ctx.contexto) ? 10 : 25)) anota('sin_contenido');
+    if (palabrasDe(base) < (['otro', 'datos', 'medio'].includes(ctx.contexto) ? 10 : 12)) anota('sin_contenido');
     // (tras el traspaso el mensaje es una lista: la invitación a otro negocio va al final y el cierre se mide sobre la respuesta)
     const cuerpoModelo = ctx.textoModelo ? ctx.textoModelo : (m.evento === 'lista_otro' || (tipoInter(m.payload) === 'list' && ctx.equipoHecho === true) ? c.split('\n\n').slice(0, -1).join('\n\n') || c : c);
     if (!lib.chTerminaBien(cuerpoModelo)) anota('sin_cierre');

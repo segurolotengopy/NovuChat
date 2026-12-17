@@ -48,6 +48,7 @@ let conversacion = false;
 let res = null;
 let origen = '';
 let fila = '';
+let traza = '';
 const plan = JSON.parse(JSON.stringify(turno.plan));
 
 const texto = (s) => cmMensaje('cliente', cmTexto(s), s, s, { tipoReporte: 'text', evento: accion });
@@ -107,13 +108,13 @@ if (plan.ruta === 'sin_estado') {
   const negadoSinRespaldo = () => { try { return ctNegativaSinRespaldo(res.texto, { norm: chNorm, oraciones: (x) => x.split(/(?<=[.!?…])\s+/).filter((o) => o.trim() !== ''), temas: reNs(ns.temas), respaldos: reNs(ns.respaldos), consulta: eventos.filter((e) => e.k === 'texto' || e.k === 'audio').map((e) => e.c).join(' ') }).hay; } catch (e) { return false; } };
   // `accion` del modelo: solo se ejecuta si el CÓDIGO la confirma con lo que el cliente escribió. La etiqueta del modelo no basta.
   if (plan.ruta === 'modelo' && res.accionConfirmada === 'equipo') { plan.ruta = 'equipo'; plan.hechos.pidioEquipo = true; }
-  else if (plan.ruta === 'modelo' && res.accionConfirmada === 'planes') { plan.ruta = chPedirDatosAntes(antes) ? 'pedirNombre' : 'planes'; plan.hechos.pidioPlanes = true; }
+  else if (plan.ruta === 'modelo' && res.accionConfirmada === 'planes') { plan.ruta = 'planes'; plan.hechos.pidioPlanes = true; }
   else if (plan.ruta === 'modelo' && res.origen === 'modelo' && ns && negadoSinRespaldo()) plan.ruta = 'equipo';
   accion = plan.ruta;
   // R5: los botones salen según lo ya hecho. Tras el traspaso, la lista de rubros (invita a otro negocio); si el cliente elige un rubro, empieza OTRO ciclo (`ciclo`).
   const ciclo = antes.equipoAhora === true && plan.ruta === 'modelo' && !!(plan.rubroElegido || (res.contexto === 'rubro' && res.rubroId));
   // Los botones y las ofertas los decide la TABLA (`CH_TABLA`, una vez por turno): «Ver planes» con interés y nunca tras pulsarlo; «Hablar con el equipo» cuando hace falta o se acabaron las preguntas y nunca tras pulsarlo.
-  const dec = chBotonesDe(chSituacion({ plan: Object.assign({}, plan, { sinPlanes: plan.ruta === 'planes' && !chFrasesDePrecios(cfg, plan.aMedida === true).length && !chArchivoDePlanes(cfg) }), res: res, eventos: eventos, ficha: antes, promo: !!cfg.promo }));
+  const dec = chBotonesDe(chSituacion({ plan: Object.assign({}, plan, { sinPlanes: plan.ruta === 'planes' && ((!chFrasesDePrecios(cfg, plan.aMedida === true).length && !chArchivoDePlanes(cfg)) || chFaltanDatos(antes)) }), res: res, eventos: eventos, ficha: antes, promo: !!cfg.promo }));
   fila = dec.fila;
   // La lista de rubros sale tras el traspaso (invita a otro negocio) y cuando el cliente acaba de dar su nombre y su negocio sin que se le pida nada más (invita a elegir rubro).
   const trasTraspaso = antes.equipoAhora === true && !ciclo;
@@ -126,7 +127,7 @@ if (plan.ruta === 'sin_estado') {
   else if (plan.ruta === 'planes') {
     // R6: los planes ya se mostraron y piden más: hechos nuevos del complemento, nunca el mismo texto ni la misma imagen (salvo que pregunten por el tope de un plan).
     if (antes.planesMostrados === true && plan.tope !== true) { m = chMensajeComplemento(cfg, { vez: antes.complementos, lista: est.lista, ficha: antes, equipo: dec.equipo }); complemento = true; }
-    else m = chMensajePlanes(cfg, { aMedida: plan.aMedida, repite: antes.planesMostrados === true, tope: plan.tope === true, lista: est.lista, equipo: dec.equipo });
+    else { m = chMensajePlanes(cfg, { aMedida: plan.aMedida, repite: antes.planesMostrados === true, tope: plan.tope === true, lista: est.lista, equipo: dec.equipo, pedirDatos: chFaltanDatos(antes) }); anexo = m.pidioDatos === true ? 'si' : ''; }
   }
   else if (plan.ruta === 'pedirNombre') m = chCliente(chTextoPedirDatos(cfg, antes, true), cfg, 'pedir_datos', est);
   else if (plan.ruta === 'fijo') {
@@ -154,6 +155,7 @@ if (plan.ruta === 'sin_estado') {
     m = chClienteConSitio(unido.texto, cfg, res.evento, est, antes, ['empresa', 'sin_dato', 'no_documentado'].includes(res.evento));
   }
   mensajes.push(m);
+  traza = chTraza({ plan: plan, res: res, complemento: complemento });
   nueva = chAplicarTurno({ ficha: antes, eventos: eventos, hasta: turno.hasta, plan: plan, res: res, mensaje: m.textoSinSitio || m.texto, sitio: m.sitio === true, ahoraMs: ahora, anuncio: !!t.anuncio, 
     sinRecepcion: recepcion.length < 6, ciclo: ciclo, explicacion: plan.ruta === 'modelo' && ['rubro', 'otroRespuesta'].includes(res.contexto), pidioDatos: anexo !== '', complemento: complemento, ordinaria: dec.ordinaria, botones: m.botones });
   // Una intención clara tras el «No» de la campaña (no cayó en silencio): conversación normal y la marca se borra (E4).
@@ -259,7 +261,7 @@ const guardarPlanilla = cambio && planillaOk;
 const fichaAntes = claveOk ? chClon(antes) : null;
 const resumen = {
   plan: accion, contexto: plan.contexto || '', origen: origen, causas: res ? res.causas : [], eventos: (turno.eventos || []).length, mensajes: salida.length,
-  fila: fila, textoModelo: res && origen === 'modelo' ? chTexto(res.texto) : '', fijo: plan.fijo || '', evento: res ? chTexto(origen === 'modelo' ? res.contexto : res.evento) : '',
+  fila: fila, traza: traza, textoModelo: res && origen === 'modelo' ? chTexto(res.texto) : '', fijo: plan.fijo || '', evento: res ? chTexto(origen === 'modelo' ? res.contexto : res.evento) : '',
   llamadasModelo: turno.llamarModelo === true ? ((cnNodo('Reintentar el modelo') ? 2 : 1)) : 0, rubro: nueva.rubro, hechos: nueva.hechos, descarte: res ? res.descarte : '',
 };
 // El compromiso: la ficha del turno, con la versión que se leyó. Sin estado (plan `sin_estado`) no hay compromiso; si no cabe o el teléfono no es válido para el servidor, sale el genérico.
