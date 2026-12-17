@@ -245,3 +245,9 @@ Plan: `NOVUCHAT_bermejo-E3-plan_2026-12-16.md`. Se incluyen desde su fuente, jus
 - **Tope de código propio:** 3.423 líneas medidas (bajó de 3.496).
 - **Aviso a Rearquitectura:** la cabecera de `core/texto/niega-ia-normalizado.js` queda desactualizada (dice que solo Walisuma la incluye); la corrige la sesión dueña.
 - **Defecto previo anotado (dueño: la migración, E5):** Walisuma tiene `PED_TOPES` 50/99 y el servidor corta en 30/50 (`pedidoDelQr.ts`).
+
+## Bloque 2 (16/12/2026; botón de Andres del 16/12)
+- **En las piezas comunes:** `qdSinTipeo` (errores de tipeo frecuentes, solo para reconocer la consulta), `qdPreguntaPago` y `qdTextoPago` (`pedidos/consultas-del-cliente.js`); `qaPideVaciar` ya no vacía ante «no anules» o «¿puedo anular?».
+- **Propio:** «Decidir turno» contesta la pregunta del pago con un pedido en curso por la ruta `dato`, sin modelo y conservando el paso; un medio que el comercio no tiene cargado pasa con recepción también en los pasos de datos; «quiero X, lo recojo en tienda» ya elige el modo (una pregunta no elige); «Retira en:» va en su propio párrafo.
+- **Compuerta previa (16/12):** tres regresiones halladas y corregidas: una compra con la pregunta del pago conserva la compra (el texto va antepuesto); pedir el QR no es preguntar cómo se paga; «No, anula mi pedido» vacía.
+- **Mensajes por conversación:** 0. Tope de código propio: sin cambio (3.423 tras E3).

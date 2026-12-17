@@ -390,7 +390,9 @@ describe('el despliegue publica los dos sitios y se niega a juntarlos', () => {
     it(`${desplegar}: resuelve los destinos ANTES de publicar`, () => {
       const j = job(desplegar);
       expect(j.indexOf('target:apply hosting catalogo')).toBeGreaterThan(-1);
-      expect(j.indexOf('target:apply hosting catalogo')).toBeLessThan(j.lastIndexOf('firebase deploy --only "$SOLO"'));
+      // Publica el script de las tandas (16/12/2026), que es quien llama a `firebase deploy`.
+      expect(j.indexOf('target:apply hosting catalogo'))
+        .toBeLessThan(j.indexOf('bash "$GITHUB_WORKSPACE/scripts/desplegar-por-tandas.sh"'));
     });
   }
 
