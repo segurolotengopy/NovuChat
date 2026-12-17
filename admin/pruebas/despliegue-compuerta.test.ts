@@ -20,7 +20,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -98,6 +98,91 @@ const conAnsiYCrlf = (t: string): string =>
       .replace(/^(✔|i|⚠) {1,2}/, (m) => `\x1b[32m\x1b[1m${m}\x1b[22m\x1b[39m`)
       .replace(/function (admin:\S+)\.\.\.$/, 'function \x1b[1m$1\x1b[22m...'))
     .join('\r\n');
+
+// ---- Despliegue por tandas (16/12/2026): scripts/desplegar-por-tandas.sh y scripts/listar-functions.cjs ----
+const TANDAS = join(RAIZ, 'scripts/desplegar-por-tandas.sh');
+const LISTAR = join(RAIZ, 'scripts/listar-functions.cjs');
+/** Los ids de Function que nombra un registro de firebase-tools. */
+const idsDe = (texto: string): string[] =>
+  [...new Set([...texto.matchAll(/(?:function |functions\[)admin:([A-Za-z][A-Za-z0-9_]*)\(/g)].map((m) => m[1]!))].sort();
+/** Un admin/ de mentira: functions/lib/index.js exporta `ids` como Functions (con __endpoint), más `extra`. */
+const adminFalso = (ids: string[], extra = ''): string => {
+  const dir = mkdtempSync(join(tmp, 'admin-'));
+  mkdirSync(join(dir, 'functions/lib'), { recursive: true });
+  writeFileSync(join(dir, 'functions/lib/index.js'),
+    `${ids.map((i) => `exports[${JSON.stringify(i)}] = { __endpoint: { platform: 'gcfv2' } };`).join('\n')}\n${extra}`);
+  return dir;
+};
+/** firebase falso: anota cada llamada y responde según --only. `$RESP/<tipo>-<n>.txt|.cod` reemplaza la respuesta del
+ *  intento n de ese tipo (previo, tanda —todas las tandas cuentan juntas— o final). */
+const binTandas = join(tmp, 'bin-tandas');
+mkdirSync(binTandas, { recursive: true });
+writeFileSync(join(binTandas, 'firebase'), [
+  '#!/usr/bin/env bash',
+  'echo "$*" >> "$ARGUMENTOS"',
+  'if [[ "$1" == functions:list ]]; then',
+  '  [[ -n "$NUBE" ]] || { echo "Error: sin permiso" >&2; exit 1; }',
+  '  cat "$NUBE"; exit 0',
+  'fi',
+  'only=""; prev=""',
+  'for a in "$@"; do [[ "$prev" == --only ]] && only="$a"; prev="$a"; done',
+  'if [[ "$only" == *functions:admin:* ]]; then tipo=tanda',
+  'elif [[ ",$only," == *,functions,* || ",$only," == *,hosting* ]]; then tipo=final',
+  'else tipo=previo; fi',
+  'n=$(( $(cat "$RESP/$tipo.n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$RESP/$tipo.n"',
+  'if [[ -f "$RESP/$tipo-$n.txt" ]]; then cat "$RESP/$tipo-$n.txt"; exit "$(cat "$RESP/$tipo-$n.cod" 2>/dev/null || echo 0)"; fi',
+  'if [[ $tipo == tanda ]]; then',
+  '  IFS=, read -r -a sel <<< "$only"',
+  '  for s in "${sel[@]}"; do id="${s##*:}"; echo "i  functions: updating Node.js 22 (2nd Gen) function admin:$id(us-east1)..."; echo "✔  functions[admin:$id(us-east1)] Successful update operation."; done',
+  'fi',
+  'if [[ $tipo == final && ",$only," == *,functions,* ]]; then',
+  '  while read -r id; do echo "✔  functions[admin:$id(us-east1)] Skipped (No changes detected)"; done < "$TODAS"',
+  'fi',
+  'if [[ $tipo == final && ",$only," == *,hosting* ]]; then',
+  '  echo "✔  hosting[consola-ficticia]: release complete"; echo "✔  hosting[catalogo-ficticio]: release complete"',
+  'fi',
+  'echo "✔  Deploy complete!"', '',
+].join('\n'));
+chmodSync(join(binTandas, 'firebase'), 0o755);
+
+interface OpcionesTandas {
+  ids: string[];
+  /** Código bash a correr (el trozo del workflow); sin él, el script. */
+  codigo?: string;
+  solo?: string;
+  /** Respuesta de `functions:list --json`; null = la lectura falla. Por omisión, la nube tiene exactamente `ids`. */
+  nube?: string | null;
+  forzar?: string;
+  tamano?: string;
+  resp?: Record<string, string>;
+  extra?: Record<string, string>;
+}
+const correrTandas = (o: OpcionesTandas) => {
+  const dir = adminFalso(o.ids);
+  const resp = mkdtempSync(join(tmp, 'resp-'));
+  for (const [k, v] of Object.entries(o.resp ?? {})) writeFileSync(join(resp, k), v);
+  const argumentos = archivo('');
+  const salida = archivo('');
+  const nube = o.nube === null ? '' : archivo(o.nube ?? JSON.stringify({
+    status: 'success', result: o.ids.map((id) => ({ id, region: 'us-east1', codebase: 'admin', platform: 'gcfv2' })) }));
+  const r = spawnSync('bash', o.codigo ? ['-c', o.codigo] : [TANDAS], {
+    cwd: dir,
+    encoding: 'utf8',
+    env: entornoDelEmulador(undefined, {
+      PATH: `${binTandas}:${process.env['PATH'] ?? ''}`,
+      ARGUMENTOS: argumentos, RESP: resp, TODAS: archivo(`${o.ids.join('\n')}\n`), NUBE: nube,
+      RUNNER_TEMP: mkdtempSync(join(tmp, 'rt-')), GITHUB_OUTPUT: salida, GITHUB_STEP_SUMMARY: archivo(''), GITHUB_WORKSPACE: RAIZ,
+      GITHUB_REF_NAME: 'v0.0.0', GITHUB_RUN_ID: '1', GITHUB_SHA: 'abcdef0abcdef0', FIREBASE_TOOLS_VERSION: '',
+      PROYECTO: 'consola-ficticia', SOLO: o.solo ?? SOLO_COMPLETO, SITIO_CONSOLA: 'consola-ficticia', SITIO_CATALOGO: 'catalogo-ficticio',
+      FORZAR: o.forzar ?? '', MENSAJE: 'prueba', TAMANO_TANDA: o.tamano ?? '40',
+      ESPERA_REINTENTO_CUOTA: '0', ESPERA_ENTRE_TANDAS: '0',
+      ...o.extra,
+    }),
+  });
+  const llamadas = readFileSync(argumentos, 'utf8').split('\n').filter(Boolean);
+  const onlys = llamadas.filter((l) => l.startsWith('deploy ')).map((l) => /--only (\S+)/.exec(l)?.[1] ?? '');
+  return { status: r.status, salida: r.stdout + r.stderr, salidas: leerSalidas(salida), salidaCruda: readFileSync(salida, 'utf8'), llamadas, onlys };
+};
 
 describe('compuerta del registro de `firebase deploy`', () => {
   it('C1: el registro del 16/11 con código 0 falla y nombra lo que falta', () => {
@@ -606,25 +691,52 @@ describe('el workflow ejecuta la compuerta en los tres despliegues', () => {
   };
 
   for (const t of TRABAJOS) {
+    const porTandas = t !== 'desplegar-dev';
     it(`W1 ${t}: guarda el registro con tee, toma PIPESTATUS y corre la compuerta tras firebase deploy`, () => {
       const j = job(t);
       const fr = fragmento(j);
-      expect(fr).toContain('REGISTRO="$RUNNER_TEMP/firebase-deploy.log"');
-      expect(fr).toContain('2>&1 | tee "$REGISTRO"');
-      expect(fr).toContain('estados=("${PIPESTATUS[@]}")');
-      expect(fr).toContain('CODIGO_FIREBASE="${estados[0]}"');
-      const deploy = j.lastIndexOf('firebase deploy --only "$SOLO"');
-      expect(j.indexOf('scripts/compuerta-registro-despliegue.sh')).toBeGreaterThan(deploy);
+      // Staging y producción llaman al script por tandas; el bucle con la compuerta vive en él (16/12/2026).
+      const codigo = porTandas ? readFileSync(TANDAS, 'utf8') : fr;
+      if (porTandas) {
+        expect(fr).toContain('bash "$GITHUB_WORKSPACE/scripts/desplegar-por-tandas.sh"');
+        expect(fr).not.toContain('firebase deploy --only');
+      }
+      expect(codigo).toContain('REGISTRO="$RUNNER_TEMP/firebase-deploy.log"');
+      expect(codigo).toContain('2>&1 | tee "$REGISTRO"');
+      expect(codigo).toContain('estados=("${PIPESTATUS[@]}")');
+      expect(codigo).toContain('CODIGO_FIREBASE="${estados[0]}"');
+      const deploy = porTandas ? codigo.lastIndexOf('firebase deploy --only "$solo_pase"') : j.lastIndexOf('firebase deploy --only "$SOLO"');
+      expect(deploy).toBeGreaterThan(-1);
+      expect((porTandas ? codigo : j).indexOf('compuerta-registro-despliegue.sh')).toBeGreaterThan(deploy);
       expect(paso(j, ABRE)).toContain('id: desplegar');
       expect(paso(j, ABRE)).not.toContain('continue-on-error');
     });
 
     it(`W2 ${t}: el trozo real del workflow falla con el registro del 16/11 y pasa con el exitoso`, () => {
+      const codigo = `set -euo pipefail\n${fragmento(job(t))}`;
+      if (porTandas) {
+        // El registro va como respuesta de la (única) tanda; el pase 0 y el final los arma el firebase falso según --only.
+        const corre = (fixture: string, codigoFalso: string) => {
+          const texto = readFileSync(join(FIX, fixture), 'utf8');
+          return correrTandas({ ids: idsDe(texto), codigo, resp: { 'tanda-1.txt': texto, 'tanda-1.cod': codigoFalso } });
+        };
+        const medias = corre('16-11-a-medias.registro.txt', '0');
+        expect(medias.status).not.toBe(0);
+        expect(medias.salidas['completo']).toBe('false');
+        expect(medias.salidas['firebase_corrio']).toBe('true');
+        expect(medias.salidas['hosting_publicado']).toBe('ninguno');
+        expect(medias.onlys.some((o) => o.includes('hosting')), 'el pase final no corre').toBe(false);
+        const exito = corre('reintento-interno-exitoso.registro.txt', '0');
+        expect(exito.status, exito.salida).toBe(0);
+        expect(exito.salidas['completo']).toBe('true');
+        expect(exito.salidas['hosting_publicado']).toBe('todos');
+        expect(corre('reintento-interno-exitoso.registro.txt', '2').status).not.toBe(0);
+        return;
+      }
       const bin = join(tmp, `bin-${t}`);
       spawnSync('mkdir', ['-p', bin]);
       writeFileSync(join(bin, 'firebase'), '#!/usr/bin/env bash\ncat "$FIXTURE"\nexit "$CODIGO_FALSO"\n');
       chmodSync(join(bin, 'firebase'), 0o755);
-      const codigo = `set -euo pipefail\n${fragmento(job(t))}`;
       const corre = (fixture: string, codigoFalso: string) => {
         const salida = archivo('');
         const r = spawnSync('bash', ['-c', codigo], {
@@ -642,7 +754,7 @@ describe('el workflow ejecuta la compuerta en los tres despliegues', () => {
             GITHUB_SHA: 'abcdef0abcdef0',
             FIREBASE_TOOLS_VERSION: '',
             // dev ya convirtió `hosting` en `hosting:consola` antes del trozo.
-            SOLO: t === 'desplegar-dev' ? 'hosting:consola,firestore:rules,functions' : SOLO_COMPLETO,
+            SOLO: 'hosting:consola,firestore:rules,functions',
             PROYECTO: 'consola-ficticia',
             SITIO_CONSOLA: 'consola-ficticia',
             SITIO_CATALOGO: 'catalogo-ficticio',
@@ -662,85 +774,60 @@ describe('el workflow ejecuta la compuerta en los tres despliegues', () => {
       expect(corre('reintento-interno-exitoso.registro.txt', '2').status).not.toBe(0);
     });
 
-    if (t !== 'desplegar-dev') {
-      it(`W2b ${t}: se repite SOLO ante la cuota con TODAS las pendientes; la compuerta mide el acumulado de los intentos`, () => {
-        const bin = join(tmp, `bin-cuota-${t}`);
-        spawnSync('mkdir', ['-p', bin]);
-        // Un firebase falso: cuenta sus llamadas, guarda sus argumentos y responde con el registro N (REG1, REG2, REG3; el
-        // último se repite) y el código de salida N (COD1, COD2, COD3).
-        writeFileSync(join(bin, 'firebase'), [
-          '#!/usr/bin/env bash',
-          'n=$(( $(cat "$CONTADOR" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$CONTADOR"',
-          'echo "$*" >> "$ARGUMENTOS"',
-          'k=$n; [ "$k" -gt 3 ] && k=3',
-          'eval "reg=\\$REG$k; cod=\\$COD$k"',
-          'cat "$reg"; exit "${cod:-0}"', '',
-        ].join('\n'));
-        chmodSync(join(bin, 'firebase'), 0o755);
+    if (porTandas) {
+      it(`W2b ${t}: cada tanda se repite SOLO ante la cuota con TODAS las pendientes; la compuerta mide el acumulado de los intentos`, () => {
         const codigo = `set -euo pipefail\n${fragmento(job(t))}`;
         const I = (f: string) => `i  functions: updating Node.js 22 (2nd Gen) function admin:${f}(us-east1)...\n`;
         const OKF = (f: string) => `✔  functions[admin:${f}(us-east1)] Successful update operation.\n`;
         const Q = (f: string) => `⚠  functions: Got "Quota Exceeded" error while trying to update projects/p/locations/us-east1/functions/${f}. Waiting to retry...\n`;
         const OM = (f: string) => `i  functions: Skipped (No changes detected) admin:${f}(us-east1)\n`;
         const FIN = '✔  Deploy complete!\n';
-        const HOST = 'i  hosting[consola-ficticia]: beginning deploy...\n✔  hosting[consola-ficticia]: release complete\ni  hosting[catalogo-ficticio]: beginning deploy...\n✔  hosting[catalogo-ficticio]: release complete\n';
-        const COMPLETO = I('fnX') + OKF('fnX') + HOST + FIN;
+        const COMPLETO = I('fnX') + OKF('fnX') + FIN;
         const A_MEDIAS_CUOTA = I('fnX') + Q('fnX'); // iniciada, chocó con la cuota y nada más
         const SIN_CUOTA = I('fnX') + '⚠  functions: Build failed: error\n';
-        const corre = (registros: string[], codigos: string[] = ['0', '0', '0']) => {
-          const contador = archivo(''); const argumentos = archivo('');
-          const reg = registros.map((r) => archivo(r));
-          const r = spawnSync('bash', ['-c', codigo], {
-            encoding: 'utf8',
-            env: entornoDelEmulador(undefined, {
-              PATH: `${bin}:${process.env['PATH'] ?? ''}`,
-              CONTADOR: contador, ARGUMENTOS: argumentos,
-              REG1: reg[0] ?? reg[reg.length - 1]!, REG2: reg[1] ?? reg[reg.length - 1]!, REG3: reg[2] ?? reg[reg.length - 1]!,
-              COD1: codigos[0] ?? '0', COD2: codigos[1] ?? '0', COD3: codigos[2] ?? '0',
-              ESPERA_REINTENTO_CUOTA: '0',
-              RUNNER_TEMP: tmp, GITHUB_OUTPUT: archivo(''), GITHUB_STEP_SUMMARY: archivo(''), GITHUB_WORKSPACE: RAIZ,
-              GITHUB_REF_NAME: 'v0.0.0', GITHUB_RUN_ID: '1', GITHUB_SHA: 'abcdef0abcdef0', FIREBASE_TOOLS_VERSION: '',
-              SOLO: SOLO_COMPLETO, PROYECTO: 'consola-ficticia', SITIO_CONSOLA: 'consola-ficticia', SITIO_CATALOGO: 'catalogo-ficticio', FORZAR: '',
-            }),
-          });
-          const args = readFileSync(argumentos, 'utf8').split('\n').filter(Boolean);
-          return { status: r.status, llamadas: args.length, args, salida: r.stdout + r.stderr };
+        // Las respuestas son las de los intentos de la tanda (una sola: TAMANO_TANDA alcanza para todas).
+        const corre = (registros: string[], codigos: string[] = ['0', '0', '0'], ids = ['fnX']) => {
+          const resp: Record<string, string> = {};
+          registros.forEach((r, i) => { resp[`tanda-${i + 1}.txt`] = r; resp[`tanda-${i + 1}.cod`] = codigos[i] ?? '0'; });
+          const r = correrTandas({ ids, codigo, resp, tamano: '200' });
+          const args = r.onlys.filter((o) => o.startsWith('functions:admin:'));
+          return { ...r, llamadas: args.length, args };
         };
-        // 1) cuota y luego completo: pasa con 2 llamadas, con los MISMOS argumentos en las dos.
+        // 1) cuota y luego completo: pasa con 2 intentos de la tanda, con los MISMOS argumentos en los dos.
         const uno = corre([A_MEDIAS_CUOTA, COMPLETO]);
         expect(uno.status, uno.salida).toBe(0);
         expect(uno.llamadas).toBe(2);
         expect(uno.args[0]).toBe(uno.args[1]);
         expect(uno.salida).toContain('Cuota de escrituras');
         // 1b) EL CASO REAL del 25/11: el registro verdadero (8 Functions pendientes, 5 que firebase-tools ni intentó) se repite UNA
-        //     vez, y el segundo intento confirma las 8 y publica Hosting: pasa con 2 llamadas. Si el segundo intento NO confirma a
-        //     las 8, la compuerta falla (acumulado).
+        //     vez, y el segundo intento confirma las 8: pasa. Si el segundo intento NO confirma a las 8, la compuerta falla.
         const real = readFileSync(join(FIX, 'cuota-real-25-11.registro.txt'), 'utf8');
+        const todas = idsDe(real);
         const pend = ['confirmarPedidoExterno', 'enviarAdjuntoComoPersona', 'guardarComprobante', 'guardarMedio', 'leerAdjuntoPersona', 'sondeoCobros', 'verComprobante', 'verMedio'];
-        const segundo = pend.map((f) => I(f) + OKF(f)).join('') + HOST + FIN;
-        const realOk = corre([real, segundo], ['1', '0']);
+        const segundo = pend.map((f) => I(f) + OKF(f)).join('') + FIN;
+        const realOk = corre([real, segundo], ['1', '0'], todas);
         expect(realOk.status, realOk.salida).toBe(0);
         expect(realOk.llamadas).toBe(2);
-        const realIncompleto = corre([real, pend.slice(0, 7).map((f) => I(f) + OKF(f)).join('') + HOST + FIN], ['1', '0']);
+        const realIncompleto = corre([real, pend.slice(0, 7).map((f) => I(f) + OKF(f)).join('') + FIN], ['1', '0'], todas);
         expect(realIncompleto.status).not.toBe(0);
         expect(realIncompleto.salida).toContain('Function sin confirmar: admin:verMedio(us-east1)');
-        // 2) cuota dos veces y luego completo: 3 llamadas.
+        // 2) cuota dos veces y luego completo: 3 intentos.
         expect(corre([A_MEDIAS_CUOTA, A_MEDIAS_CUOTA, COMPLETO]).llamadas).toBe(3);
         // 3) cuota tres veces: falla y NUNCA hay un cuarto intento.
         const tres = corre([A_MEDIAS_CUOTA, A_MEDIAS_CUOTA, A_MEDIAS_CUOTA]);
         expect(tres.status).not.toBe(0);
         expect(tres.llamadas).toBe(3);
         // 4) EL PELIGRO: fnX chocó con la cuota en el intento 1 y en el 2 firebase la omite («Skipped») y termina «completo»:
-        //    la compuerta mide el ACUMULADO, así que FALLA (no hay un fnX viejo en producción dado por bueno).
-        const omitida = corre([A_MEDIAS_CUOTA, OM('fnX') + HOST + FIN]);
+        //    la compuerta mide el ACUMULADO, así que FALLA.
+        const omitida = corre([A_MEDIAS_CUOTA, OM('fnX') + FIN]);
         expect(omitida.status).not.toBe(0);
         expect(omitida.llamadas).toBe(2);
         expect(omitida.salida).toContain('Function sin confirmar: admin:fnX(us-east1)');
-        // 5) cuota en el intento 1 y un fallo SIN cuota en el 2 (aunque el código sea 1): corta con 2 llamadas.
+        // 5) cuota en el intento 1 y un fallo SIN cuota en el 2 (aunque el código sea 1): corta con 2 intentos.
         const mixto = corre([A_MEDIAS_CUOTA, SIN_CUOTA, A_MEDIAS_CUOTA], ['0', '1', '0']);
         expect(mixto.status).not.toBe(0);
         expect(mixto.llamadas).toBe(2);
-        // 6) NEGANDO: un fallo sin la señal de cuota en el PRIMER intento: una sola llamada, con su código de salida.
+        // 6) NEGANDO: un fallo sin la señal de cuota en el PRIMER intento: un solo intento, con su código de salida.
         const sin = corre([SIN_CUOTA, COMPLETO], ['2', '0', '0']);
         expect(sin.status).not.toBe(0);
         expect(sin.llamadas).toBe(1);
@@ -752,6 +839,11 @@ describe('el workflow ejecuta la compuerta en los tres despliegues', () => {
         const codigoMalo = corre([A_MEDIAS_CUOTA, COMPLETO], ['0', '3', '0']);
         expect(codigoMalo.status).not.toBe(0);
         expect(codigoMalo.llamadas).toBe(2);
+        // En todos los fallos de la tanda, el pase final (Hosting) no corrió y la salida dice «ninguno»: sin rollback indebido.
+        for (const r of [tres, omitida, mixto, sin, estado, codigoMalo, realIncompleto]) {
+          expect(r.onlys.some((o) => o.includes('hosting'))).toBe(false);
+          expect(r.salidas['hosting_publicado']).toBe('ninguno');
+        }
       });
     }
 
@@ -943,12 +1035,14 @@ describe('el workflow ejecuta la compuerta en los tres despliegues', () => {
     expect(paso(j, './scripts/humo-sitio-publico.sh')).toContain("if: steps.salud.outputs.ok == 'true'");
   });
 
-  it('W4b: antes de CADA intento de despliegue, hosting_publicado vuelve a «desconocido» (staging y producción)', () => {
+  it('W4b: antes de CADA intento de un pase que publica Hosting, hosting_publicado vuelve a «desconocido» (staging y producción)', () => {
+    // Staging y producción despliegan con el script por tandas; el bucle de intentos vive en él.
     for (const nombre of ['desplegar-staging', 'desplegar-produccion']) {
-      const bucle = /for intento in 1 2 3; do\n([\s\S]*?)\n\s+firebase deploy --only/.exec(job(nombre))?.[1] ?? '';
-      // Dentro del bucle y ANTES de firebase deploy: un valor viejo no puede sobrevivir a un corte del paso.
-      expect(bucle, nombre).toContain('echo "hosting_publicado=desconocido" >> "$GITHUB_OUTPUT"');
+      expect(fragmento(job(nombre)), nombre).toContain('bash "$GITHUB_WORKSPACE/scripts/desplegar-por-tandas.sh"');
     }
+    const bucle = /for intento in 1 2 3; do\n([\s\S]*?)\n\s+firebase deploy --only/.exec(readFileSync(TANDAS, 'utf8'))?.[1] ?? '';
+    // Dentro del bucle y ANTES de firebase deploy: un valor viejo no puede sobrevivir a un corte del paso.
+    expect(bucle).toMatch(/if \[\[ "\$tipo" == final \]\]; then\n\s+echo "hosting_publicado=desconocido" >> "\$GITHUB_OUTPUT"/);
     // «desconocido» no es «ninguno»: el rollback corre, y post-despliegue tiene su propio texto.
     expect(paso(job('desplegar-produccion'), '- name: Rollback de hosting')).toContain("hosting_publicado != 'ninguno'");
     expect(job('post-despliegue')).toContain("process.env.HOSTING === 'desconocido'");
@@ -984,5 +1078,263 @@ describe('el workflow ejecuta la compuerta en los tres despliegues', () => {
     const verificada = /^VERSION_VERIFICADA=(\S+)$/m.exec(readFileSync(COMPUERTA, 'utf8'))?.[1];
     expect(fijada).toBeDefined();
     expect(verificada).toBe(fijada);
+  });
+});
+
+describe('despliegue por tandas (16/12/2026)', () => {
+  const NOVENTA_Y_DOS = Object.keys(JSON.parse(readFileSync(join(aqui, 'frontera/despliegue.json'), 'utf8')) as Record<string, unknown>);
+  const listar = (dir: string) => spawnSync('node', [LISTAR, 'functions/lib/index.js'], {
+    cwd: dir, encoding: 'utf8', env: entornoDelEmulador(undefined, { GCLOUD_PROJECT: 'demo-test' }) });
+
+  it('L1: el listado nombra cada Function con __endpoint y falla ante un grupo, un id inválido o una lista vacía', () => {
+    const ok = listar(adminFalso(['fnB', 'fnA', 'fn_C']));
+    expect(ok.status, ok.stderr).toBe(0);
+    expect(ok.stdout).toBe('fnA\nfnB\nfn_C\n');
+    const grupo = listar(adminFalso(['fnA'], 'exports.grupo = { b: { __endpoint: {} } };\n'));
+    expect(grupo.status).toBe(1);
+    expect(grupo.stderr).toContain('grupo');
+    const invalido = listar(adminFalso(['fnA', 'fn-b']));
+    expect(invalido.status).toBe(1);
+    expect(invalido.stderr).toContain('fn-b');
+    const vacio = listar(adminFalso([]));
+    expect(vacio.status).toBe(1);
+    expect(vacio.stdout).toBe('');
+    // Lo que el código imprima al cargarse no se mezcla con la lista.
+    const ruidoso = listar(adminFalso(['fnA'], 'console.log("cargando");\n'));
+    expect(ruidoso.stdout).toBe('fnA\n');
+  });
+
+  it('L2: las 92 Functions van en 3 tandas balanceadas, sin repetidos ni faltantes, entre el pase 0 y el final', () => {
+    expect(NOVENTA_Y_DOS.length).toBe(92);
+    const r = correrTandas({ ids: NOVENTA_Y_DOS });
+    expect(r.status, r.salida).toBe(0);
+    expect(r.onlys[0]).toBe('firestore:rules,firestore:indexes,storage');
+    expect(r.onlys[r.onlys.length - 1]).toBe('hosting,functions');
+    const tandas = r.onlys.slice(1, -1);
+    expect(tandas.length).toBe(3);
+    const repartidas = tandas.flatMap((x) => x.split(','));
+    for (const s of repartidas) expect(s).toMatch(/^functions:admin:[A-Za-z][A-Za-z0-9_]*$/);
+    for (const x of tandas) expect(x.split(',').length).toBeLessThanOrEqual(31);
+    expect(repartidas.length).toBe(92);
+    expect(new Set(repartidas).size).toBe(92);
+    expect(repartidas.map((s) => s.replace('functions:admin:', '')).sort()).toEqual([...NOVENTA_Y_DOS].sort());
+    // Una tanda nunca lleva Hosting ni reglas; el final no lleva reglas ni Storage.
+    for (const x of tandas) expect(x).not.toMatch(/hosting|firestore|storage/);
+    expect(r.onlys[r.onlys.length - 1]).not.toMatch(/firestore|storage/);
+    expect(r.salidas).toMatchObject({ firebase_corrio: 'true', completo: 'true', hosting_publicado: 'todos', candidatas: '' });
+    // Sin `functions` en SOLO: un solo pase, igual que antes, y sin leer la nube.
+    const sinFunctions = correrTandas({ ids: ['fnA'], solo: 'hosting,firestore:rules' });
+    expect(sinFunctions.status, sinFunctions.salida).toBe(0);
+    expect(sinFunctions.onlys).toEqual(['hosting,firestore:rules']);
+    expect(sinFunctions.llamadas.some((l) => l.startsWith('functions:list'))).toBe(false);
+  });
+
+  it('L3: entre tandas se espera lo que falta para 65 s desde el inicio de la anterior', () => {
+    const ids = Array.from({ length: 50 }, (_, i) => `fn${i}`);
+    const inicio = Date.now();
+    const r = correrTandas({ ids, extra: { ESPERA_ENTRE_TANDAS: '2' } });
+    expect(r.status, r.salida).toBe(0);
+    expect(r.onlys.filter((o) => o.startsWith('functions:admin:')).length).toBe(2);
+    expect(Date.now() - inicio).toBeGreaterThanOrEqual(1500);
+    expect(r.salida).toMatch(/Se esperan [12] s/);
+  });
+
+  it('T1: una Function en la nube que no está en el código, sin FORZAR, falla ANTES de desplegar y la nombra; con FORZAR sigue', () => {
+    const nube = JSON.stringify({ status: 'success', result: [
+      { id: 'fnA', region: 'us-east1', codebase: 'admin' }, { id: 'fnVieja', region: 'us-east1', codebase: 'admin' },
+      { id: 'deOtroCodebase', region: 'us-east1', codebase: 'otro' }] });
+    const sin = correrTandas({ ids: ['fnA'], nube });
+    expect(sin.status).toBe(1);
+    expect(sin.salida).toContain('fnVieja');
+    expect(sin.salida).not.toContain('deOtroCodebase');
+    expect(sin.onlys).toEqual([]);
+    expect(sin.salidaCruda).not.toContain('firebase_corrio');
+    const con = correrTandas({ ids: ['fnA'], nube, forzar: '--force' });
+    expect(con.status, con.salida).toBe(0);
+    expect(con.salida).toMatch(/::warning::.*fnVieja/);
+    expect(con.llamadas.filter((l) => l.startsWith('deploy ')).every((l) => l.includes('--force'))).toBe(true);
+  });
+
+  it('T2: si la lectura de functions:list falla o no se entiende, avisa que el control no corrió y sigue', () => {
+    for (const nube of [null, 'esto no es json', JSON.stringify({ status: 'success', result: [{ id: 'fnA' }] })]) {
+      const r = correrTandas({ ids: ['fnA'], nube });
+      expect(r.status, r.salida).toBe(0);
+      expect(r.salida).toContain('::warning::No se pudo leer o entender la lista de Functions desplegadas');
+      expect(r.onlys.length).toBe(3);
+    }
+  });
+
+  it('T3: una tanda que falla corta: el pase final no corre y la salida queda completo=false, hosting_publicado=ninguno', () => {
+    const ids = Array.from({ length: 50 }, (_, i) => `fn${i}`);
+    const r = correrTandas({ ids, resp: { 'tanda-2.txt': 'i  functions: updating Node.js 22 (2nd Gen) function admin:fn49(us-east1)...\n⚠  functions: Build failed: error\n', 'tanda-2.cod': '1' } });
+    expect(r.status).toBe(1);
+    expect(r.onlys.length).toBe(3); // pase 0 y las dos tandas
+    expect(r.onlys.some((o) => o.includes('hosting'))).toBe(false);
+    expect(r.salidas['completo']).toBe('false');
+    expect(r.salidas['hosting_publicado']).toBe('ninguno');
+    expect(r.salidas['functions_pendientes']).toBe('functions:admin:fn49');
+    // El pase 0 que falla también corta antes de las tandas.
+    const previo = correrTandas({ ids, resp: { 'previo-1.txt': 'Error: reglas\n', 'previo-1.cod': '1' } });
+    expect(previo.status).toBe(1);
+    expect(previo.onlys).toEqual(['firestore:rules,firestore:indexes,storage']);
+    expect(previo.salidas['hosting_publicado']).toBe('ninguno');
+  });
+
+  it('T4: «unexpected state» en una tanda es fatal en producción y no se repite; en staging baja a warning y las candidatas salen una sola vez', () => {
+    const I = (f: string) => `i  functions: updating Node.js 22 (2nd Gen) function admin:${f}(us-east1)...\n`;
+    const OKF = (f: string) => `✔  functions[admin:${f}(us-east1)] Successful update operation.\n`;
+    const aviso = '⚠  functions: Updated function is not associated with a service. This deployment is in an unexpected state - please re-deploy your functions.\n';
+    const tanda = I('fnA') + I('fnB') + aviso + OKF('fnA') + OKF('fnB') + '✔  Deploy complete!\n';
+    const prod = correrTandas({ ids: ['fnA', 'fnB'], resp: { 'tanda-1.txt': tanda }, extra: { FIREBASE_TOOLS_VERSION: '15.28.1' } });
+    expect(prod.status).toBe(1);
+    expect(prod.onlys.filter((o) => o.startsWith('functions:admin:')).length).toBe(1);
+    expect(prod.salidas['hosting_publicado']).toBe('ninguno');
+    const stg = correrTandas({ ids: ['fnA', 'fnB'], resp: { 'tanda-1.txt': tanda }, extra: { FIREBASE_TOOLS_VERSION: '15.28.1', AVISO_SERVICIO_NO_FATAL: '1' } });
+    expect(stg.status, stg.salida).toBe(0);
+    expect(stg.salidas['candidatas']).toBe('fnA,fnB');
+    expect(stg.salidaCruda.match(/^candidatas=/gm)?.length).toBe(1);
+  });
+
+  it('T5: si falla el pase final, la salida de Hosting es la de su compuerta (no «ninguno» a ciegas)', () => {
+    const r = correrTandas({ ids: ['fnA'], resp: {
+      'final-1.txt': '✔  functions[admin:fnA(us-east1)] Skipped (No changes detected)\n✔  hosting[consola-ficticia]: release complete\n✔  Deploy complete!\n',
+      'final-1.cod': '1' } });
+    expect(r.status).toBe(1);
+    expect(r.salidas['completo']).toBe('false');
+    expect(r.salidas['hosting_publicado']).toBe('parcial');
+  });
+
+  // ---- R8 en la compuerta ----
+  const OKF = (f: string) => `✔  functions[admin:${f}(us-east1)] Successful update operation.\n`;
+  const INI = (f: string) => `i  functions: updating Node.js 22 (2nd Gen) function admin:${f}(us-east1)...\n`;
+  const SKIP = (f: string) => `✔  functions[admin:${f}(us-east1)] Skipped (No changes detected)\n`;
+  const HOST = '✔  hosting[consola-ficticia]: release complete\n✔  hosting[catalogo-ficticio]: release complete\n';
+  const FIN = '✔  Deploy complete!\n';
+  const r8 = (tandas: string, final: string, esperadas = ['fnA', 'fnB']) =>
+    compuerta(final, { SOLO: 'hosting,functions', FUNCTIONS_ESPERADAS: esperadas.join(','), REGISTRO_TANDAS: archivo(tandas) });
+
+  it('R8: todo «Skipped» en el pase final pasa; una ausente en las tandas, una no listada o un descubrimiento distinto fallan', () => {
+    const tandas = INI('fnA') + OKF('fnA') + INI('fnB') + OKF('fnB') + FIN;
+    const bien = r8(tandas, SKIP('fnA') + SKIP('fnB') + HOST + FIN);
+    expect(bien.status, bien.stdout).toBe(0);
+    // (a) fnB no tiene «Successful» ni «Skipped» en las tandas.
+    const ausente = r8(INI('fnA') + OKF('fnA') + FIN, SKIP('fnA') + SKIP('fnB') + HOST + FIN);
+    expect(ausente.status).toBe(1);
+    expect(ausente.stdout).toMatch(/R8: Function\(s\) sin «Successful» ni «Skipped» en las tandas: fnB/);
+    // (b) el pase final actualiza fnZ, que no estaba en la lista.
+    const ajena = r8(tandas, SKIP('fnA') + SKIP('fnB') + INI('fnZ') + OKF('fnZ') + HOST + FIN);
+    expect(ajena.status).toBe(1);
+    expect(ajena.stdout).toContain('no estaban en la lista: fnZ');
+    // (c) el pase final no descubre fnB.
+    const distinto = r8(tandas, SKIP('fnA') + HOST + FIN);
+    expect(distinto.status).toBe(1);
+    expect(distinto.stdout).toContain('faltan: fnB');
+    // Contraste: sin las variables de R8, el mismo pase final pasa (la regla es la que lo tumba).
+    expect(compuerta(SKIP('fnA') + HOST + FIN, { SOLO: 'hosting,functions' }).status).toBe(0);
+    // Si el final vuelve a actualizar una listada: solo ::warning::.
+    const repetida = r8(tandas, INI('fnA') + OKF('fnA') + SKIP('fnB') + HOST + FIN);
+    expect(repetida.status, repetida.stdout).toBe(0);
+    expect(repetida.stdout).toMatch(/::warning::R8: .*fnA/);
+    // Un «Skipped» en las tandas también cubre.
+    expect(r8(INI('fnA') + OKF('fnA') + SKIP('fnB') + FIN, SKIP('fnA') + SKIP('fnB') + HOST + FIN).status).toBe(0);
+  });
+
+  it('W9: el paso desplegar tiene tope 30, menor que el del job (54 staging, 61 producción), y TAMANO_TANDA 40', () => {
+    const ci = readFileSync(join(RAIZ, '.github/workflows/ci-node-firebase.yml'), 'utf8');
+    for (const [nombre, tope] of [['desplegar-staging', 54], ['desplegar-produccion', 61]] as const) {
+      const i = ci.indexOf(`\n  ${nombre}:\n`);
+      const resto = ci.slice(i + 1);
+      const j = resto.slice(0, resto.slice(1).search(/\n {2}[a-z][a-z-]*:\n/) + 1);
+      const deJob = Number(/\n {4}timeout-minutes: (\d+)/.exec(j)?.[1]);
+      const m = j.indexOf('id: desplegar');
+      const p = j.slice(j.lastIndexOf('      - name:', m), j.indexOf('      - name:', m));
+      const delPaso = Number(/\n {8}timeout-minutes: (\d+)/.exec(p)?.[1]);
+      expect(deJob, nombre).toBe(tope);
+      expect(delPaso, nombre).toBe(30);
+      expect(delPaso).toBeLessThan(deJob);
+      expect(p).toContain("TAMANO_TANDA: '40'");
+    }
+  });
+});
+
+describe('las tandas solo cuando cambia el paquete de las Functions (16/12/2026)', () => {
+  it('F1: FUNCTIONS_CAMBIARON=false hace UN pase completo sin leer la nube; vacío o true, tandas', () => {
+    const una = correrTandas({ ids: ['fnA', 'fnB'], extra: { FUNCTIONS_CAMBIARON: 'false' } });
+    expect(una.status, una.salida).toBe(0);
+    expect(una.onlys).toEqual([SOLO_COMPLETO]);
+    expect(una.llamadas.some((l) => l.startsWith('functions:list'))).toBe(false);
+    expect(una.salidas).toMatchObject({ firebase_corrio: 'true', completo: 'true', hosting_publicado: 'todos' });
+    for (const valor of ['', 'true', 'False', 'no']) {
+      const r = correrTandas({ ids: ['fnA', 'fnB'], extra: { FUNCTIONS_CAMBIARON: valor } });
+      expect(r.status, `${valor}: ${r.salida}`).toBe(0);
+      expect(r.onlys.filter((o) => o.startsWith('functions:admin:')), valor).toEqual(['functions:admin:fnA,functions:admin:fnB']);
+      expect(r.llamadas.some((l) => l.startsWith('functions:list')), valor).toBe(true);
+    }
+  });
+
+  it('F2: la espera entre tandas se mide desde el ÚLTIMO intento de la anterior, no desde el primero', () => {
+    const ids = Array.from({ length: 50 }, (_, i) => `fn${i}`);
+    // La primera tanda choca con la cuota y se repite tras 2 s: medida desde su primer intento, ya no habría espera.
+    const cuota = 'i  functions: updating Node.js 22 (2nd Gen) function admin:fn0(us-east1)...\n'
+      + '⚠  functions: Got "Quota Exceeded" error while trying to update projects/p/locations/us-east1/functions/fn0. Waiting to retry...\n';
+    const r = correrTandas({ ids, resp: { 'tanda-1.txt': cuota }, extra: { ESPERA_REINTENTO_CUOTA: '2', ESPERA_ENTRE_TANDAS: '2' } });
+    expect(r.status, r.salida).toBe(0);
+    expect(r.onlys.filter((o) => o.startsWith('functions:admin:')).length).toBe(3);
+    expect(r.salida).toMatch(/Se esperan [12] s/);
+  });
+
+  const ci = readFileSync(join(RAIZ, '.github/workflows/ci-node-firebase.yml'), 'utf8');
+  const pasoCambios = (() => {
+    const p = ci.slice(ci.indexOf('- name: Detectar cambios en el componente'), ci.indexOf('- name: Habilitar corepack'));
+    return p.slice(p.indexOf('run: |\n') + 'run: |\n'.length).split('\n').map((l) => l.replace(/^ {10}/, '')).join('\n');
+  })();
+  /** Corre el paso real «Detectar cambios» en un repositorio de mentira: base con admin/, cabeza que toca `ruta`. */
+  const detectar = (ruta: string, extra: Record<string, string>) => {
+    const repo = mkdtempSync(join(tmp, 'repo-'));
+    const git = (...a: string[]) => spawnSync('git', ['-c', 'user.name=prueba', '-c', 'user.email=prueba', '-c', 'commit.gpgsign=false', ...a],
+      { cwd: repo, encoding: 'utf8' }).stdout.trim();
+    git('init', '-q');
+    for (const f of ['admin/web/src/a.ts', 'admin/functions/src/b.ts', 'Flujos/c.json']) {
+      mkdirSync(dirname(join(repo, f)), { recursive: true });
+      writeFileSync(join(repo, f), '1\n');
+    }
+    git('add', '.'); git('commit', '-qm', 'base');
+    const base = git('rev-parse', 'HEAD');
+    mkdirSync(dirname(join(repo, ruta)), { recursive: true });
+    writeFileSync(join(repo, ruta), '2\n');
+    git('add', '.'); git('commit', '-qm', 'cambio');
+    const salida = archivo('');
+    const r = spawnSync('bash', ['-c', pasoCambios], {
+      cwd: repo, encoding: 'utf8',
+      env: entornoDelEmulador(undefined, {
+        RUTA: 'admin', EVENTO: 'pull_request', BASE_PR: base, GITHUB_SHA: git('rev-parse', 'HEAD'),
+        GITHUB_REF: 'refs/pull/1/merge', GITHUB_OUTPUT: salida, ...extra }),
+    });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    return leerSalidas(salida);
+  };
+
+  it('F3: functions_cambio es true en un tag, sin base y al tocar admin/functions; false si solo cambia admin/web', () => {
+    expect(detectar('admin/functions/src/b.ts', {})['functions_cambio']).toBe('true');
+    expect(detectar('admin/pnpm-lock.yaml', {})['functions_cambio']).toBe('true');
+    expect(detectar('.github/workflows/x.yml', {})['functions_cambio']).toBe('true');
+    const web = detectar('admin/web/src/a.ts', {});
+    expect(web['functions_cambio']).toBe('false');
+    expect(web['admin_cambio']).toBe('true');
+    expect(detectar('admin/web/src/a.ts', { GITHUB_REF: 'refs/tags/v1.0.0', EVENTO: 'push' })['functions_cambio']).toBe('true');
+    expect(detectar('admin/web/src/a.ts', { EVENTO: 'workflow_dispatch' })['functions_cambio']).toBe('true');
+    expect(detectar('admin/web/src/a.ts', { BASE_PR: '' })['functions_cambio']).toBe('true');
+  });
+
+  it('F4: preparar declara functions_cambio, y staging y producción la reciben con preparar en needs', () => {
+    expect(ci).toContain('functions_cambio: ${{ steps.cambios.outputs.functions_cambio }}');
+    for (const nombre of ['desplegar-staging', 'desplegar-produccion']) {
+      const i = ci.indexOf(`\n  ${nombre}:\n`);
+      const resto = ci.slice(i + 1);
+      const j = resto.slice(0, resto.slice(1).search(/\n {2}[a-z][a-z-]*:\n/) + 1);
+      expect(/\n {4}needs: \[([^\]]*)\]/.exec(j)?.[1]?.split(',').map((x) => x.trim()), nombre).toContain('preparar');
+      const m = j.indexOf('id: desplegar');
+      expect(j.slice(m, j.indexOf('      - name:', m)), nombre).toContain('FUNCTIONS_CAMBIARON: ${{ needs.preparar.outputs.functions_cambio }}');
+    }
   });
 });
