@@ -14,6 +14,8 @@ type Qd = {
   qdTextoSeguimiento: (lineas: unknown) => string;
   qdMotivoAviso: (clave: string) => string;
   qdTraeCompra: (n: string, nombraPieza: boolean) => boolean;
+  qdPreguntaPago: (n: string) => boolean;
+  qdTextoPago: (medio: string, usted: boolean) => string;
   vcNorm: (t: string) => string;
 };
 const qd = cargarFuente<Qd>(
@@ -23,7 +25,7 @@ const qd = cargarFuente<Qd>(
     'Flujos/src/core/conversacion/respuesta-coherente.js',
     'Flujos/src/modulos/pedidos/consultas-del-cliente.js',
   ],
-  ['qdPideDescuento', 'qdEsPregunta', 'qdConsulta', 'qdTexto', 'qdTextoSeguimiento', 'qdMotivoAviso', 'qdTraeCompra', 'vcNorm'],
+  ['qdPideDescuento', 'qdEsPregunta', 'qdConsulta', 'qdTexto', 'qdTextoSeguimiento', 'qdMotivoAviso', 'qdTraeCompra', 'qdPreguntaPago', 'qdTextoPago', 'vcNorm'],
 );
 const c = (t: string, hay = false) => qd.qdConsulta(qd.vcNorm(t), t, hay);
 
@@ -142,5 +144,29 @@ describe('compuerta del 15/12/2026: fotos y compras en el mismo mensaje', () => 
     expect(t('¿Tienen garantía las billeteras? quiero 2')).toBe(true);
     for (const f of ['quiero saber si hacen envíos', '¿puedo comprar con confianza?', '¿hacen envíos a Tarija?', '¿tienen garantía?', '¿cuánto cuesta el envío?']) expect(t(f), f).toBe(false);
     for (const f of ['la billetera, ¿hacen envíos?', '¿la billetera tiene garantía?']) expect(t(f, true), f).toBe(true);
+  });
+});
+
+describe('16/12/2026: errores de tipeo y la pregunta del pago', () => {
+  it('con errores de tipeo se reconoce la misma consulta', () => {
+    for (const t of ['Asén envío a bueno aire', 'hasen embios?', 'acen envios a Salta', 'realisan enbios']) expect(c(t), t).toBe('envios');
+    expect(c('tinen garantisa?')).toBe('confianza');
+  });
+  it('NIEGA: elegir el envío no es una consulta', () => {
+    for (const t of ['envío a Buenos Aires', 'embio', 'Envío', 'envíenlo a Salta']) expect(c(t), t).toBe('');
+  });
+  it('la pregunta por el pago', () => {
+    for (const t of ['Como es el tema del pago?', 'cómo se paga', 'cómo pago?', 'formas de pago', '¿qué medios de pago tienen?', 'aceptan transferencia?', '¿a qué cuenta pago?', 'puedo pagar por QR?']) expect(qd.qdPreguntaPago(qd.vcNorm(t)), t).toBe(true);
+  });
+  it('NIEGA: pagar, avisar que pagó, un reclamo o un dato no son esa pregunta', () => {
+    for (const t of ['ok, que me mandes el qr para pagar', 'quiero que me pases el qr para pagar', 'que me pases el qr y pago', 'quiero pagar', 'pagar', 'ya pagué, ¿cómo sigo?', 'ya hice el pago', 'te mando el comprobante del pago', 'cómo me hacen la factura del pago', 'Ana Pérez 4412345', 'Cochabamba', '']) expect(qd.qdPreguntaPago(qd.vcNorm(t)), t).toBe(false);
+  });
+  it('el texto del pago: nunca afirma un pago, ni da un alias; tú y usted', () => {
+    for (const m of ['transferencia', 'qr', '']) for (const u of [true, false]) {
+      const x = qd.qdTextoPago(m, u);
+      expect(x).toMatch(/^El pago /);
+      expect(x).not.toMatch(/acreditad|verificad|recibimos|alias/i);
+      expect(/\b(su|le)\b/.test(x)).toBe(u);
+    }
   });
 });
