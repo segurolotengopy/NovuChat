@@ -15,6 +15,7 @@ import { ANA, CARPETA, catalogoOk, crear, hablar, modelo, mLista, mTexto, mAudio
 import { ENLACE_CATALOGO, electro } from './catalogo-electro';
 
 const RAIZ = join(CARPETA, '../../..');
+const fuenteVenta = (): string => ['motor', 'pedido', 'resolver', 'modelo'].map((x) => fuente(`Flujos/clientes/casa-bermejo/src/lib/externo-${x}.js`)).join('\n');
 const fuente = (r: string): string => readFileSync(join(RAIZ, r), 'utf8');
 const COMUN = cargarFuente<Record<string, (...a: unknown[]) => string>>([join(RAIZ, 'Flujos/src/modulos/productos/intencion-de-catalogo.js')], ['icAvisoNoFigura', 'icTextoNoFigura']);
 
@@ -38,7 +39,7 @@ describe('O1: «no figura» lo arma la pieza común, no Bermejo', () => {
     expect(sinComentarios).toMatch(/icTextoNoFigura\(/);
     expect(sinComentarios).toMatch(/icAvisoNoFigura\(/);
     // y la detección de Bermejo no escribe la frase tampoco
-    const det = fuente('Flujos/clientes/casa-bermejo/src/lib/bm-venta.js').split('\n').map((l) => l.replace(/\/\/.*$/, '')).join('\n');
+    const det = fuenteVenta().split('\n').map((l) => l.replace(/\/\/.*$/, '')).join('\n');
     expect(det).not.toMatch(/no figur/i);
   });
   it('el texto emitido es EXACTAMENTE el de la pieza común', () => {
@@ -149,7 +150,7 @@ describe('O3: todo texto fijo sale bien en los DOS tratamientos (prueba por prop
   }
   // PROPIEDAD ESTÁTICA: todo literal de texto de «Armar mensajes» que esté en tuteo tiene que CONVERTIRSE limpio con `utAUsted` (o estar escrito en las dos formas con `usted ?`); así ningún texto fijo que los escenarios no alcanzan (QR anulado, «¿Cómo prefieres recibir…?») sale tuteado en «usted».
   it('todo literal de «Armar mensajes» con tuteo se convierte limpio a «usted»', () => {
-    const B = cargarFuente<Record<string, (t: string) => string>>([join(RAIZ, 'Flujos/src/core/texto/utilidades-de-texto.js'), join(RAIZ, 'Flujos/src/modulos/venta-digital/carrito.js'), join(RAIZ, 'Flujos/src/modulos/venta-digital/montos-del-texto.js'), ...RUTAS_COMUNES_E3, join(CARPETA, 'src/lib/bm.js')], ['utAUsted']);
+    const B = cargarFuente<Record<string, (t: string) => string>>([join(RAIZ, 'Flujos/src/core/texto/utilidades-de-texto.js'), join(RAIZ, 'Flujos/src/modulos/venta-digital/carrito.js'), join(RAIZ, 'Flujos/src/modulos/venta-digital/montos-del-texto.js'), ...RUTAS_COMUNES_E3, join(CARPETA, 'src/lib/externo-base.js')], ['utAUsted']);
     const src = fuente('Flujos/clientes/casa-bermejo/src/nodos/armar-mensajes.js').split('\n').filter((l) => !/^\s*\/\//.test(l) && !/\busted\b/.test(l)).join('\n');   // una línea que decide por `usted` ya trae las dos formas escritas (la cubren los escenarios)
     const literales = [...src.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map((x) => x[1]!).filter((x) => /[a-záéíóú]{3,}\s+[a-záéíóú]{2,}/i.test(x) && TUTEO.test(x));
     expect(literales.length, 'la propiedad no encontró ningún literal con tuteo: ¿cambió el fuente?').toBeGreaterThan(0);
@@ -157,7 +158,7 @@ describe('O3: todo texto fijo sale bien en los DOS tratamientos (prueba por prop
     expect(sinConvertir).toEqual([]);
   });
   it('el conversor a «usted» cubre los imperativos de las listas (propiedad directa sobre utAUsted)', () => {
-    const B = cargarFuente<Record<string, (t: string) => string>>([join(RAIZ, 'Flujos/src/core/texto/utilidades-de-texto.js'), join(RAIZ, 'Flujos/src/modulos/venta-digital/carrito.js'), join(RAIZ, 'Flujos/src/modulos/venta-digital/montos-del-texto.js'), ...RUTAS_COMUNES_E3, join(CARPETA, 'src/lib/bm.js')], ['utAUsted']);
+    const B = cargarFuente<Record<string, (t: string) => string>>([join(RAIZ, 'Flujos/src/core/texto/utilidades-de-texto.js'), join(RAIZ, 'Flujos/src/modulos/venta-digital/carrito.js'), join(RAIZ, 'Flujos/src/modulos/venta-digital/montos-del-texto.js'), ...RUTAS_COMUNES_E3, join(CARPETA, 'src/lib/externo-base.js')], ['utAUsted']);
     const casos = ['Elige uno para agregarlo a tu pedido.', 'Toca «Ver más» para seguir.', 'Mira todo el catálogo: https://x.test', 'Pídeme el resto por categoría.', 'Míralos en el catálogo.', 'Dime cuál buscas y te lo muestro.', 'Escríbeme qué buscas y te ayudo.'];
     for (const c of casos) expect(B['utAUsted']!(c), c).not.toMatch(TUTEO);
   });
@@ -187,13 +188,13 @@ describe('O4 (Estándar 3.1): ningún párrafo del cuerpo de una lista de más d
 // ===================================================================================== Menores
 describe('Menores: comentarios y código muerto', () => {
   it('sin «Punto A CONFIRMAR con Andres» ni «pendiente de revisar» en el fuente de Bermejo', () => {
-    for (const r of ['Flujos/clientes/casa-bermejo/src/nodos/armar-mensajes.js', 'Flujos/clientes/casa-bermejo/src/lib/bm-venta.js']) {
+    for (const r of ['Flujos/clientes/casa-bermejo/src/nodos/armar-mensajes.js', 'Flujos/clientes/casa-bermejo/src/lib/externo-motor.js', 'Flujos/clientes/casa-bermejo/src/lib/externo-pedido.js', 'Flujos/clientes/casa-bermejo/src/lib/externo-resolver.js', 'Flujos/clientes/casa-bermejo/src/lib/externo-modelo.js']) {
       expect(fuente(r)).not.toMatch(/Punto A CONFIRMAR/i);
       expect(fuente(r)).not.toMatch(/pendiente de revisar/i);
     }
   });
-  it('sin código muerto: ni `bmBloqueCategoria` ni el ternario inalcanzable de «sin pieza»', () => {
-    expect(fuente('Flujos/clientes/casa-bermejo/src/lib/bm-venta.js')).not.toMatch(/bmBloqueCategoria/);
+  it('sin código muerto: ni `vxBloqueCategoria` ni el ternario inalcanzable de «sin pieza»', () => {
+    expect(fuenteVenta()).not.toMatch(/vxBloqueCategoria/);
     expect(fuente('Flujos/clientes/casa-bermejo/src/nodos/armar-mensajes.js')).not.toMatch(/\(usted \? 'Nuestras categorías:' : 'Nuestras categorías:'\)/);
     expect(fuente('Flujos/clientes/casa-bermejo/src/nodos/armar-mensajes.js')).not.toMatch(/\? textoConEnlace\(cuerpoModelo[^\n]*: \(mensajeCategorias\(cuerpoModelo/);
   });
