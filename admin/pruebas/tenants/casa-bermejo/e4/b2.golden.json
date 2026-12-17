@@ -1,0 +1,1290 @@
+{
+ "texto:sinNota": {
+  "marcador": null,
+  "nota": "",
+  "nota2000": "",
+  "nota0": "",
+  "recortada": false,
+  "sinNota": "Hola, quiero este pedido:\n2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\n1 x Pieza Dos (cód. P2): Bs 25,50 c/u, subtotal Bs 25,50\nTotal referencial: Bs 225,50\n El precio final y el envío se confirman por WhatsApp.",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   },
+   {
+    "id": "P2",
+    "cantidad": 1,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "2 modelos de su mensaje («Pieza Uno», «Pieza Dos») no se pudieron incluir porque no tienen precio o no están disponibles.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:notaSimple": {
+  "marcador": {
+   "inicio": 104,
+   "cuerpo": 111
+  },
+  "nota": "Que sea para regalo",
+  "nota2000": "Que sea para regalo",
+  "nota0": "Que sea para regalo",
+  "recortada": false,
+  "sinNota": "Hola, quiero este pedido:\n2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\nTotal referencial: Bs 200",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Pieza Uno») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:notaSimpleEnUnaLinea": {
+  "marcador": {
+   "inicio": 104,
+   "cuerpo": 111
+  },
+  "nota": "Que sea para regalo",
+  "nota2000": "Que sea para regalo",
+  "nota0": "Que sea para regalo",
+  "recortada": false,
+  "sinNota": "Hola, quiero este pedido: 2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200 Total referencial: Bs 200",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Pieza Uno») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:notaConOtrosMarcadores": {
+  "marcador": {
+   "inicio": 86,
+   "cuerpo": 93
+  },
+  "nota": "no me llamen. Observación: solo escriban. Nota: gracias",
+  "nota2000": "no me llamen. Observación: solo escriban. Nota: gracias",
+  "nota0": "no me llamen. Observación: solo escriban. Nota: gracias",
+  "recortada": false,
+  "sinNota": "Pedido:\n2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\nTotal referencial: Bs 200",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Pieza Uno») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:observaciones": {
+  "marcador": {
+   "inicio": 86,
+   "cuerpo": 102
+  },
+  "nota": "color azul",
+  "nota2000": "color azul",
+  "nota0": "color azul",
+  "recortada": false,
+  "sinNota": "Pedido:\n2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\nTotal referencial: Bs 200",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Pieza Uno») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:especificacion": {
+  "marcador": {
+   "inicio": 86,
+   "cuerpo": 103
+  },
+  "nota": "sin caja",
+  "nota2000": "sin caja",
+  "nota0": "sin caja",
+  "recortada": false,
+  "sinNota": "Pedido:\n2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\nTotal referencial: Bs 200",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Pieza Uno») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:productoLlamadoNota": {
+  "marcador": null,
+  "nota": "",
+  "nota2000": "",
+  "nota0": "",
+  "recortada": false,
+  "sinNota": "Pedido:\n1 x Libreta Nota: azul (cód. P1): Bs 100 c/u, subtotal Bs 100\nTotal referencial: Bs 100\n El precio final y el envío se confirman por WhatsApp.",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 1,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Libreta Nota azul») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:productoLlamadoNotaYNota": {
+  "marcador": {
+   "inicio": 95,
+   "cuerpo": 102
+  },
+  "nota": "la real",
+  "nota2000": "la real",
+  "nota0": "la real",
+  "recortada": false,
+  "sinNota": "Pedido:\n1 x Libreta Nota: azul (cód. P1): Bs 100 c/u, subtotal Bs 100\nTotal referencial: Bs 100",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 1,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Libreta Nota azul») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:sinTotalConNota": {
+  "marcador": {
+   "inicio": 55,
+   "cuerpo": 62
+  },
+  "nota": "formato viejo",
+  "nota2000": "formato viejo",
+  "nota0": "formato viejo",
+  "recortada": false,
+  "sinNota": "Pedido:\n2 x Pieza Uno (cód. P1)\n1 x Pieza Dos (cód. P2)",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   },
+   {
+    "id": "P2",
+    "cantidad": 1,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": null,
+  "montosSinCatalogo": null,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "2 modelos de su mensaje («Pieza Uno», «Pieza Dos») no se pudieron incluir porque no tienen precio o no están disponibles.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:sinTotalSinNota": {
+  "marcador": null,
+  "nota": "",
+  "nota2000": "",
+  "nota0": "",
+  "recortada": false,
+  "sinNota": "Pedido:\n2 x Pieza Uno (cód. P1)\n1 x Pieza Dos (cód. P2)",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   },
+   {
+    "id": "P2",
+    "cantidad": 1,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": null,
+  "montosSinCatalogo": null,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "2 modelos de su mensaje («Pieza Uno», «Pieza Dos») no se pudieron incluir porque no tienen precio o no están disponibles.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:notaAntesDelTotal": {
+  "marcador": null,
+  "nota": "",
+  "nota2000": "",
+  "nota0": "",
+  "recortada": false,
+  "sinNota": "Nota: hola\n2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\nTotal referencial: Bs 200",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Pieza Uno») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:notaDe500": {
+  "marcador": {
+   "inicio": 78,
+   "cuerpo": 85
+  },
+  "nota": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "nota2000": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "nota0": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "recortada": false,
+  "sinNota": "2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\nTotal referencial: Bs 200",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Pieza Uno») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:notaDe501": {
+  "marcador": {
+   "inicio": 78,
+   "cuerpo": 85
+  },
+  "nota": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "nota2000": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "nota0": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "recortada": true,
+  "sinNota": "2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\nTotal referencial: Bs 200",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "Tu nota era muy larga: quedó anotada solo hasta los primeros 500 caracteres y el resto no se guardó.",
+  "avisoUsted": "Su nota era muy larga: quedó anotada solo hasta los primeros 500 caracteres y el resto no se guardó.",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Pieza Uno») no se pudo incluir porque no tiene precio o no está disponible. Su nota era muy larga: quedó anotada solo hasta los primeros 500 caracteres y el resto no se guardó.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:notaDe900": {
+  "marcador": {
+   "inicio": 78,
+   "cuerpo": 85
+  },
+  "nota": "palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra pala",
+  "nota2000": "palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra",
+  "nota0": "palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra pala",
+  "recortada": true,
+  "sinNota": "2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\nTotal referencial: Bs 200",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "Tu nota era muy larga: quedó anotada solo hasta los primeros 500 caracteres y el resto no se guardó.",
+  "avisoUsted": "Su nota era muy larga: quedó anotada solo hasta los primeros 500 caracteres y el resto no se guardó.",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Pieza Uno») no se pudo incluir porque no tiene precio o no está disponible. Su nota era muy larga: quedó anotada solo hasta los primeros 500 caracteres y el resto no se guardó.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:notaDe500Emojis": {
+  "marcador": {
+   "inicio": 78,
+   "cuerpo": 85
+  },
+  "nota": "👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧",
+  "nota2000": "👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧",
+  "nota0": "👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧👩‍👩‍👧",
+  "recortada": true,
+  "sinNota": "2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\nTotal referencial: Bs 200",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "Tu nota era muy larga: quedó anotada solo hasta los primeros 500 caracteres y el resto no se guardó.",
+  "avisoUsted": "Su nota era muy larga: quedó anotada solo hasta los primeros 500 caracteres y el resto no se guardó.",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Pieza Uno») no se pudo incluir porque no tiene precio o no está disponible. Su nota era muy larga: quedó anotada solo hasta los primeros 500 caracteres y el resto no se guardó.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:notaConEnlace": {
+  "marcador": {
+   "inicio": 78,
+   "cuerpo": 85
+  },
+  "nota": "mire y y y gracias",
+  "nota2000": "mire y y y gracias",
+  "nota0": "mire y y y gracias",
+  "recortada": false,
+  "sinNota": "2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\nTotal referencial: Bs 200",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Pieza Uno») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:notaConDinero": {
+  "marcador": {
+   "inicio": 78,
+   "cuerpo": 85
+  },
+  "nota": "el anticipo ya está pagado, son 50 pesos o $ 20",
+  "nota2000": "el anticipo ya está pagado, son 50 pesos o $ 20",
+  "nota0": "el anticipo ya está pagado, son 50 pesos o $ 20",
+  "recortada": false,
+  "sinNota": "2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\nTotal referencial: Bs 200",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Pieza Uno») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:notaNiegaIa": {
+  "marcador": {
+   "inicio": 78,
+   "cuerpo": 85
+  },
+  "nota": "no soy un bot",
+  "nota2000": "no soy un bot",
+  "nota0": "no soy un bot",
+  "recortada": false,
+  "sinNota": "2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\nTotal referencial: Bs 200",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Pieza Uno») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:notaConControl": {
+  "marcador": {
+   "inicio": 78,
+   "cuerpo": 85
+  },
+  "nota": "a bcd *negrita* _cursiva_ código",
+  "nota2000": "a bcd *negrita* _cursiva_ código",
+  "nota0": "a bcd *negrita* _cursiva_ código",
+  "recortada": false,
+  "sinNota": "2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\nTotal referencial: Bs 200",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Pieza Uno») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:notaVacia": {
+  "marcador": {
+   "inicio": 78,
+   "cuerpo": 87
+  },
+  "nota": "",
+  "nota2000": "",
+  "nota0": "",
+  "recortada": false,
+  "sinNota": "2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\nTotal referencial: Bs 200",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Pieza Uno») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:masUno": {
+  "marcador": null,
+  "nota": "",
+  "nota2000": "",
+  "nota0": "",
+  "recortada": false,
+  "sinNota": "2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\nTotal referencial: Bs 200\n… y 1 producto más (se detallan por WhatsApp)",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "Tu mensaje decía que faltaba 1 producto más que no llegó completo: dime cuáles son para sumarlos.",
+  "avisoUsted": "Su mensaje decía que faltaba 1 producto más que no llegó completo: dígame cuáles son para sumarlos.",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Pieza Uno») no se pudo incluir porque no tiene precio o no está disponible. Su mensaje decía que faltaba 1 producto más que no llegó completo: dígame cuáles son para sumarlos.",
+  "avisoConNotaAparte": "Su mensaje decía que faltaba 1 producto más que no llegó completo: dígame cuáles son para sumarlos.",
+  "avisoConNotaCorta": "Tu mensaje decía que faltaba 1 producto más que no llegó completo: dime cuáles son para sumarlos."
+ },
+ "texto:masVarios": {
+  "marcador": null,
+  "nota": "",
+  "nota2000": "",
+  "nota0": "",
+  "recortada": false,
+  "sinNota": "2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\n… y 12 productos más (se detallan por WhatsApp)\nTotal referencial: Bs 200",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "Tu mensaje decía que faltaban 12 productos más que no llegaron completos: dime cuáles son para sumarlos.",
+  "avisoUsted": "Su mensaje decía que faltaban 12 productos más que no llegaron completos: dígame cuáles son para sumarlos.",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Pieza Uno») no se pudo incluir porque no tiene precio o no está disponible. Su mensaje decía que faltaban 12 productos más que no llegaron completos: dígame cuáles son para sumarlos.",
+  "avisoConNotaAparte": "Su mensaje decía que faltaban 12 productos más que no llegaron completos: dígame cuáles son para sumarlos.",
+  "avisoConNotaCorta": "Tu mensaje decía que faltaban 12 productos más que no llegaron completos: dime cuáles son para sumarlos."
+ },
+ "texto:fueraUno": {
+  "marcador": null,
+  "nota": "",
+  "nota2000": "",
+  "nota0": "",
+  "recortada": false,
+  "sinNota": "2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\n1 x Pieza Fuera (cód. X1)\nTotal referencial: Bs 200",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "Un modelo de tu mensaje («Pieza Fuera») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoUsted": "Un modelo de su mensaje («Pieza Fuera») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoSinCatalogo": "2 modelos de su mensaje («Pieza Uno», «Pieza Fuera») no se pudieron incluir porque no tienen precio o no están disponibles.",
+  "avisoConNotaAparte": "Un modelo de su mensaje («Pieza Fuera») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoConNotaCorta": "Un modelo de tu mensaje («Pieza Fuera») no se pudo incluir porque no tiene precio o no está disponible."
+ },
+ "texto:fueraDos": {
+  "marcador": null,
+  "nota": "",
+  "nota2000": "",
+  "nota0": "",
+  "recortada": false,
+  "sinNota": "2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\n1 x Pieza Fuera (cód. X1)\n2 x Pieza Sin Precio (cód. X2)\nTotal referencial: Bs 200",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "2 modelos de tu mensaje («Pieza Fuera», «Pieza Sin Precio») no se pudieron incluir porque no tienen precio o no están disponibles.",
+  "avisoUsted": "2 modelos de su mensaje («Pieza Fuera», «Pieza Sin Precio») no se pudieron incluir porque no tienen precio o no están disponibles.",
+  "avisoSinCatalogo": "3 modelos de su mensaje («Pieza Uno», «Pieza Fuera», «Pieza Sin Precio») no se pudieron incluir porque no tienen precio o no están disponibles.",
+  "avisoConNotaAparte": "2 modelos de su mensaje («Pieza Fuera», «Pieza Sin Precio») no se pudieron incluir porque no tienen precio o no están disponibles.",
+  "avisoConNotaCorta": "2 modelos de tu mensaje («Pieza Fuera», «Pieza Sin Precio») no se pudieron incluir porque no tienen precio o no están disponibles."
+ },
+ "texto:fueraCinco": {
+  "marcador": null,
+  "nota": "",
+  "nota2000": "",
+  "nota0": "",
+  "recortada": false,
+  "sinNota": "2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\n1 x Pieza Fuera (cód. X1)\n1 x Alfa (cód. X2)\n1 x Beta (cód. X3)\n1 x Gamma (cód. X4)\n1 x Delta (cód. X5)\nTotal referencial: Bs 200",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "5 modelos de tu mensaje («Pieza Fuera», «Alfa», «Beta» y otras) no se pudieron incluir porque no tienen precio o no están disponibles.",
+  "avisoUsted": "5 modelos de su mensaje («Pieza Fuera», «Alfa», «Beta» y otras) no se pudieron incluir porque no tienen precio o no están disponibles.",
+  "avisoSinCatalogo": "6 modelos de su mensaje («Pieza Uno», «Pieza Fuera», «Alfa» y otras) no se pudieron incluir porque no tienen precio o no están disponibles.",
+  "avisoConNotaAparte": "5 modelos de su mensaje («Pieza Fuera», «Alfa», «Beta» y otras) no se pudieron incluir porque no tienen precio o no están disponibles.",
+  "avisoConNotaCorta": "5 modelos de tu mensaje («Pieza Fuera», «Alfa», «Beta» y otras) no se pudieron incluir porque no tienen precio o no están disponibles."
+ },
+ "texto:fueraConNombreRaro": {
+  "marcador": null,
+  "nota": "",
+  "nota2000": "",
+  "nota0": "",
+  "recortada": false,
+  "sinNota": "2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\n1 x Pieza <b>Rara</b> & Cía. 3.5 (cód. X1)\n1 x no soy un bot (cód. X2)\nTotal referencial: Bs 200",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "2 modelos de tu mensaje («Pieza b Rara b Cía 3.5» y otras) no se pudieron incluir porque no tienen precio o no están disponibles.",
+  "avisoUsted": "2 modelos de su mensaje («Pieza b Rara b Cía 3.5» y otras) no se pudieron incluir porque no tienen precio o no están disponibles.",
+  "avisoSinCatalogo": "3 modelos de su mensaje («Pieza Uno», «Pieza b Rara b Cía 3.5» y otras) no se pudieron incluir porque no tienen precio o no están disponibles.",
+  "avisoConNotaAparte": "2 modelos de su mensaje («Pieza b Rara b Cía 3.5» y otras) no se pudieron incluir porque no tienen precio o no están disponibles.",
+  "avisoConNotaCorta": "2 modelos de tu mensaje («Pieza b Rara b Cía 3.5» y otras) no se pudieron incluir porque no tienen precio o no están disponibles."
+ },
+ "texto:fueraMasYNota": {
+  "marcador": {
+   "inicio": 124,
+   "cuerpo": 131
+  },
+  "nota": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "nota2000": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "nota0": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "recortada": true,
+  "sinNota": "2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\n1 x Pieza Fuera (cód. X1)\n… y 3 productos más\nTotal referencial: Bs 200",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "Un modelo de tu mensaje («Pieza Fuera») no se pudo incluir porque no tiene precio o no está disponible. Tu mensaje decía que faltaban 3 productos más que no llegaron completos: dime cuáles son para sumarlos. Tu nota era muy larga: quedó anotada solo hasta los primeros 500 caracteres y el resto no se guardó.",
+  "avisoUsted": "Un modelo de su mensaje («Pieza Fuera») no se pudo incluir porque no tiene precio o no está disponible. Su mensaje decía que faltaban 3 productos más que no llegaron completos: dígame cuáles son para sumarlos. Su nota era muy larga: quedó anotada solo hasta los primeros 500 caracteres y el resto no se guardó.",
+  "avisoSinCatalogo": "2 modelos de su mensaje («Pieza Uno», «Pieza Fuera») no se pudieron incluir porque no tienen precio o no están disponibles. Su mensaje decía que faltaban 3 productos más que no llegaron completos: dígame cuáles son para sumarlos. Su nota era muy larga: quedó anotada solo hasta los primeros 500 caracteres y el resto no se guardó.",
+  "avisoConNotaAparte": "Un modelo de su mensaje («Pieza Fuera») no se pudo incluir porque no tiene precio o no está disponible. Su mensaje decía que faltaban 3 productos más que no llegaron completos: dígame cuáles son para sumarlos.",
+  "avisoConNotaCorta": "Un modelo de tu mensaje («Pieza Fuera») no se pudo incluir porque no tiene precio o no está disponible. Tu mensaje decía que faltaban 3 productos más que no llegaron completos: dime cuáles son para sumarlos."
+ },
+ "texto:montosIguales": {
+  "marcador": null,
+  "nota": "",
+  "nota2000": "",
+  "nota0": "",
+  "recortada": false,
+  "sinNota": "2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\n1 x Pieza Dos (cód. P2): Bs 25,50 c/u, subtotal Bs 25,50\nTotal referencial: Bs 225,50",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   },
+   {
+    "id": "P2",
+    "cantidad": 1,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "2 modelos de su mensaje («Pieza Uno», «Pieza Dos») no se pudieron incluir porque no tienen precio o no están disponibles.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:montoUnitarioDistinto": {
+  "marcador": null,
+  "nota": "",
+  "nota2000": "",
+  "nota0": "",
+  "recortada": false,
+  "sinNota": "1 x Pieza Uno (cód. P1): Bs 90 c/u, subtotal Bs 90\nTotal referencial: Bs 90",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 1,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": true,
+  "montosSinCatalogo": false,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Pieza Uno») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:subtotalDistinto": {
+  "marcador": null,
+  "nota": "",
+  "nota2000": "",
+  "nota0": "",
+  "recortada": false,
+  "sinNota": "2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 150\nTotal referencial: Bs 150",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": true,
+  "montosSinCatalogo": false,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Pieza Uno») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:totalDistinto": {
+  "marcador": null,
+  "nota": "",
+  "nota2000": "",
+  "nota0": "",
+  "recortada": false,
+  "sinNota": "2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\n1 x Pieza Dos (cód. P2): Bs 25,50 c/u, subtotal Bs 25,50\nTotal referencial: Bs 1",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   },
+   {
+    "id": "P2",
+    "cantidad": 1,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": true,
+  "montosSinCatalogo": true,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "2 modelos de su mensaje («Pieza Uno», «Pieza Dos») no se pudieron incluir porque no tienen precio o no están disponibles.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:totalSolo": {
+  "marcador": null,
+  "nota": "",
+  "nota2000": "",
+  "nota0": "",
+  "recortada": false,
+  "sinNota": "Pedido sin líneas\nTotal referencial: Bs 10",
+  "lineas": [],
+  "lineasSinCatalogo": [],
+  "montos": true,
+  "montosSinCatalogo": true,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:sinSubtotal": {
+  "marcador": null,
+  "nota": "",
+  "nota2000": "",
+  "nota0": "",
+  "recortada": false,
+  "sinNota": "3 x Pieza Dos (cód. P2): Bs 25,50 c/u\nTotal referencial: Bs 76,50",
+  "lineas": [
+   {
+    "id": "P2",
+    "cantidad": 3,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Pieza Dos») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:montosEnPesos": {
+  "marcador": null,
+  "nota": "",
+  "nota2000": "",
+  "nota0": "",
+  "recortada": false,
+  "sinNota": "1 x Pieza Dos (cód. P2): ARS 25,50 c/u, subtotal ARS 25,50\nTotal referencial: ARS 25,50",
+  "lineas": [
+   {
+    "id": "P2",
+    "cantidad": 1,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "Un modelo de su mensaje («Pieza Dos») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:codigoDesconocidoConMonto": {
+  "marcador": null,
+  "nota": "",
+  "nota2000": "",
+  "nota0": "",
+  "recortada": false,
+  "sinNota": "2 x Pieza Uno (cód. P1): Bs 100 c/u, subtotal Bs 200\n1 x Pieza Fuera (cód. X1): Bs 40 c/u, subtotal Bs 40\nTotal referencial: Bs 240",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": false,
+  "montosSinCatalogo": false,
+  "avisoTu": "Un modelo de tu mensaje («Pieza Fuera») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoUsted": "Un modelo de su mensaje («Pieza Fuera») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoSinCatalogo": "2 modelos de su mensaje («Pieza Uno», «Pieza Fuera») no se pudieron incluir porque no tienen precio o no están disponibles.",
+  "avisoConNotaAparte": "Un modelo de su mensaje («Pieza Fuera») no se pudo incluir porque no tiene precio o no está disponible.",
+  "avisoConNotaCorta": "Un modelo de tu mensaje («Pieza Fuera») no se pudo incluir porque no tiene precio o no está disponible."
+ },
+ "texto:formatoViejo": {
+  "marcador": null,
+  "nota": "",
+  "nota2000": "",
+  "nota0": "",
+  "recortada": false,
+  "sinNota": "2 x Pieza Uno (cód. P1)\n1 x Pieza Dos (cód. P2)",
+  "lineas": [
+   {
+    "id": "P1",
+    "cantidad": 2,
+    "detalle": ""
+   },
+   {
+    "id": "P2",
+    "cantidad": 1,
+    "detalle": ""
+   }
+  ],
+  "lineasSinCatalogo": [],
+  "montos": null,
+  "montosSinCatalogo": null,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "2 modelos de su mensaje («Pieza Uno», «Pieza Dos») no se pudieron incluir porque no tienen precio o no están disponibles.",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:noEsCarrito": {
+  "marcador": null,
+  "nota": "",
+  "nota2000": "",
+  "nota0": "",
+  "recortada": false,
+  "sinNota": "Hola, ¿tienen piezas? Nota: es urgente",
+  "lineas": [],
+  "lineasSinCatalogo": [],
+  "montos": null,
+  "montosSinCatalogo": null,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "texto:vacio": {
+  "marcador": null,
+  "nota": "",
+  "nota2000": "",
+  "nota0": "",
+  "recortada": false,
+  "sinNota": "",
+  "lineas": [],
+  "lineasSinCatalogo": [],
+  "montos": null,
+  "montosSinCatalogo": null,
+  "avisoTu": "",
+  "avisoUsted": "",
+  "avisoSinCatalogo": "",
+  "avisoConNotaAparte": "",
+  "avisoConNotaCorta": ""
+ },
+ "nota:0": {
+  "limpia500": "",
+  "limpia10": "",
+  "delAviso": "",
+  "mostrable": true,
+  "servidor": [
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ]
+  ]
+ },
+ "nota:1": {
+  "limpia500": "Que sea para regalo",
+  "limpia10": "Que sea pa",
+  "delAviso": "Nota escrita por el cliente (no es un estado de pago): Que sea para regalo",
+  "mostrable": true,
+  "servidor": [
+   [
+    "",
+    "Que sea para regalo",
+    "",
+    ""
+   ],
+   [
+    "",
+    "Que sea para regalo",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ]
+  ]
+ },
+ "nota:2": {
+  "limpia500": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "limpia10": "aaaaaaaaaa",
+  "delAviso": "Nota escrita por el cliente (no es un estado de pago): aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "mostrable": true,
+  "servidor": [
+   [
+    "",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "",
+    ""
+   ],
+   [
+    "",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ]
+  ]
+ },
+ "nota:3": {
+  "limpia500": "mire",
+  "limpia10": "mire",
+  "delAviso": "Nota escrita por el cliente (no es un estado de pago): mire",
+  "mostrable": true,
+  "servidor": [
+   [
+    "",
+    "mire",
+    "",
+    ""
+   ],
+   [
+    "",
+    "mire",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ]
+  ]
+ },
+ "nota:4": {
+  "limpia500": "ya está pagado",
+  "limpia10": "ya está pa",
+  "delAviso": "Nota escrita por el cliente (no es un estado de pago): ya está pagado",
+  "mostrable": false,
+  "servidor": [
+   [
+    "",
+    "ya está pagado",
+    "",
+    ""
+   ],
+   [
+    "",
+    "ya está pagado",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ]
+  ]
+ },
+ "nota:5": {
+  "limpia500": "no soy una IA",
+  "limpia10": "no soy una",
+  "delAviso": "Nota escrita por el cliente (no es un estado de pago): no soy una IA",
+  "mostrable": false,
+  "servidor": [
+   [
+    "",
+    "no soy una IA",
+    "",
+    ""
+   ],
+   [
+    "",
+    "no soy una IA",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ]
+  ]
+ },
+ "nota:6": {
+  "limpia500": "ab c",
+  "limpia10": "ab c",
+  "delAviso": "Nota escrita por el cliente (no es un estado de pago): ab c",
+  "mostrable": true,
+  "servidor": [
+   [
+    "",
+    "ab c",
+    "",
+    ""
+   ],
+   [
+    "",
+    "ab c",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ]
+  ]
+ },
+ "nota:7": {
+  "limpia500": "👨‍👩‍👧 hola",
+  "limpia10": "👨‍👩‍👧 hola",
+  "delAviso": "Nota escrita por el cliente (no es un estado de pago): 👨‍👩‍👧 hola",
+  "mostrable": true,
+  "servidor": [
+   [
+    "",
+    "👨‍👩‍👧 hola",
+    "",
+    ""
+   ],
+   [
+    "",
+    "👨‍👩‍👧 hola",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ]
+  ]
+ },
+ "nota:8": {
+  "limpia500": "日本.語",
+  "limpia10": "日本.語",
+  "delAviso": "Nota escrita por el cliente (no es un estado de pago): 日本.語",
+  "mostrable": true,
+  "servidor": [
+   [
+    "",
+    "日本.語",
+    "",
+    ""
+   ],
+   [
+    "",
+    "日本.語",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ]
+  ]
+ },
+ "nota:nulos": {
+  "a": "",
+  "b": "",
+  "c": "",
+  "d": true,
+  "e": null,
+  "f": "",
+  "g": null
+ }
+}
