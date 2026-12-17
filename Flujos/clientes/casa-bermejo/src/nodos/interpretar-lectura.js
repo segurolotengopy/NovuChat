@@ -18,7 +18,7 @@ const ficha = CN_TENANT.fichaVigente(cnFichaDe(cnMapaDeFichas(false).mapa, from)
 // El cotejo de Argentina: el cuerpo de `cotejarAliasArs`. El teléfono es el del mensaje; el pedido, el que anotó el código en la ficha. Sin alias abierto o con un dato mal formado, no se coteja.
 const cuerpoAlias = esAr && ficha.aliasEstado === 'abierto' ? bmCuerpoCotejarAlias(ficha.aliasPedidoId, from, String(t.mensajeId || ''), lectura.legible, lectura.leido) : null;
 const ruta = cbRutaGuardada(cnPrimero('Guardar comprobante'));
-const cobro = bmCobro(bmPanelDe(cnPrimero('Traer configuración')));
+const cobro = pnlCobro(pnlPanelDe(cnPrimero('Traer configuración')));
 const hayCobro = cobro.modo === 'real' && (cobro.pendiente || cobro.enRevision || cobro.vencidoHaceMin !== null);
 return [{ json: {
   telefono: String(t.from || ''),

@@ -53,7 +53,7 @@ if (!destinatarios.length) return sin({ motivoFallo: 'sin_destinatario' });
 const nombre = avPrimerNombre(c.t.nombrePerfil) || 'sin nombre';
 const cliente = nombre + ' (+' + c.from + ')';
 const esPedido = aviso.tipo === 'pedido';
-const lineas = esPedido ? bmConNombres(aviso.lineas, c.vendibles) : [];
+const lineas = esPedido ? pedConNombres(aviso.lineas, c.vendibles) : [];
 const itemsTexto = esPedido ? vcLineaAviso(lineas) : avLimpio(aviso.motivo, 200) || 'consulta';
 const totalTexto = esPedido && Number.isSafeInteger(aviso.total) && aviso.total > 0 ? vcMonto(aviso.total, Array.isArray(aviso.lineas) && aviso.lineas[0] ? aviso.lineas[0].moneda : undefined) : '—';
 const entregaTexto = esPedido ? bmEntregaTexto(aviso.entrega, true) : 'sin pedido';   // el aviso lleva también el celular de quien recoge (01/12/2026)

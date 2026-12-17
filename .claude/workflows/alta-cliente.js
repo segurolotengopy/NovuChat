@@ -78,7 +78,11 @@ const PROMPTS = {
       + 'subirlo a core o a un módulo; código propio solo si el cliente lo requiere, declarado con su motivo en docs/arquitectura/codigo-propio.json; '
       + 'no usar la nueva arquitectura solo con el botón de Andres «NO VOY A USAR LA NUEVA ARQUITECTURA»), con su '
       + 'suite, corra las pruebas con un puerto de emulador propio y verificar-saneo.sh, y deje el comando de '
-      + `preparar-import.sh con .env.${CLIENTE.toLowerCase()}. No publique en n8n sin la confirmación del control.` },
+      + `preparar-import.sh con .env.${CLIENTE.toLowerCase()}. No publique en n8n sin la confirmación del control. `
+      + 'COMPUERTA DE CIERRE, solo DESPUÉS de publicar el flujo (con la publicación confirmada, nunca antes: antes las '
+      + 'piezas del flujo salen sin comprobar): corra ./scripts/comprobar-piezas-alta.sh --tenant <tenant> --entorno produccion con --env '
+      + `(ruta absoluta de .env.${CLIENTE.toLowerCase()}) (solo lectura; piezas en docs/alta-cliente/piezas-del-alta.json) e informe su salida real. `
+      + 'Si no es 0, el alta NO está terminada.' },
   ],
 }
 
@@ -89,7 +93,8 @@ const resultados = await pipeline(PROMPTS[FASE], (p) =>
 phase('Consolidar')
 const estado = await agent(
   `${DATOS} Consolide en ${CARPETA}/estado.md el resultado de la etapa «${FASE}». Anote la evidencia que dieron `
-  + 'los agentes, lo no verificado, lo que queda para la persona y cualquier falla nueva respecto del runbook. '
+  + 'los agentes, lo no verificado, lo que queda para la persona y cualquier falla nueva respecto del runbook. El alta NO queda terminada si la compuerta de cierre '
+  + '(comprobar-piezas-alta.mjs, RUNBOOK §6b) no dio salida 0: anote cada pieza que falta o quedó sin comprobar. '
   + `Resultados de los agentes:\n\n${resultados.filter(Boolean).join('\n\n---\n\n')}`,
   { agentType: 'alta-cliente', schema: ESTADO, label: `consolidar ${CLIENTE}` })
 

@@ -77,7 +77,9 @@ overrides:
   # >=7.3.7. Es herramienta de desarrollo (servidor de vite y vitest), no entra
   # en el artefacto de producción. El salto 7.3.6 -> 7.3.7 es de PARCHE y queda
   # dentro del rango ^7.0.0 de la consola; tilde para no salir de 7.3.x.
-  vite: ~7.3.7
+  # GHSA-p4f5-76q4-ffq7 (CRITICAL, 16/12/2026): ejecución de código en un servidor de
+  # desarrollo de vite expuesto a la red; corregido en 7.3.8. Tampoco entra a producción.
+  vite: ~7.3.8
   # Avisos ALTOS del 24/10/2026 (pnpm audit --audit-level high y Trivy fs).
   # Cada override se acota a la rama mayor que ya resolvía el lockfile y fija la
   # versión corregida más baja; todas caben en el rango que declara su
