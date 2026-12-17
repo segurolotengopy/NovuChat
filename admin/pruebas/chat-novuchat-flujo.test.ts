@@ -5236,6 +5236,29 @@ describe('la promo de temporada por el flujo: la bienvenida de la campaña, los 
     j2.texto('Hola');
     expect(j2.texto('mis clientes piden promociones').aMi.map((m) => cuerpo(m)).join(' ')).not.toMatch(/Hasta el 31 de diciembre tenemos la Promo Navideña/);
   });
+  it('con la promo vigente, pedir el precio Y la promo en un mismo mensaje da los planes (USD 25 y la promo), no solo el texto fijo (prueba real del 16/12/2026)', () => {
+    for (const q of ['Hola, ¿cuánto cuesta el plan más barato y tienen alguna promoción?', '¿Cuánto cuesta el plan más barato y tienen alguna promoción?', 'precios y promos', '¿hay promoción? ¿cuánto cuesta?']) {
+      const w = crear({ ahoraMs: DIC });
+      sembrar(w, MAMA, { nombre: 'Ana', empresa: 'Moda Andina', ultimoMs: DIC - 5 * MIN, historial: [{ r: 'u', t: 'hola' }, { r: 'a', t: 'Hola, soy Kenji' }] });
+      const todo = jugar(w, MAMA).texto(q).aMi.map((m) => cuerpo(m) || String(m.cuerpo ?? '')).join(' ');
+      expect(todo, q).toMatch(/USD 25/);
+      expect(todo, q).toMatch(/Promo Navideña/);
+      expect(todo, q).toMatch(/31 de diciembre/);
+    }
+  });
+  it('NEGADO: la misma pregunta con la promo vencida da los planes sin promo; y «¿el plan más barato?» a secas no recibe el texto fijo de la promo, con y sin promo', () => {
+    const w = crear({ ahoraMs: DIC + 40 * 24 * 60 * MIN });
+    sembrar(w, MAMA, { nombre: 'Ana', empresa: 'Moda Andina', ultimoMs: DIC + 40 * 24 * 60 * MIN - 5 * MIN, historial: [{ r: 'u', t: 'hola' }, { r: 'a', t: 'Hola, soy Kenji' }] });
+    const todo = jugar(w, MAMA).texto('¿Cuánto cuesta el plan más barato y tienen alguna promoción?').aMi.map((m) => cuerpo(m) || String(m.cuerpo ?? '')).join(' ');
+    expect(todo).toMatch(/USD 25/);
+    expect(todo).not.toMatch(/Promo Navideña|50%/);
+    for (const ahora of [DIC, DIC + 40 * 24 * 60 * MIN]) {
+      const w2 = crear({ ahoraMs: ahora });
+      const j2 = jugar(w2, MAMA);
+      j2.texto('Hola');
+      expect(j2.texto('¿el plan más barato?').aMi.map((m) => cuerpo(m) || String(m.cuerpo ?? '')).join(' '), String(ahora)).not.toMatch(/Hasta el 31 de diciembre tenemos la Promo Navideña/);
+    }
+  });
   it('NEGADO: fuera de la campaña, «Esto es real» no recibe la promo', () => {
     const w = crear({ ahoraMs: DIC });
     const j = jugar(w, TERCERA); j.texto('Hola');
