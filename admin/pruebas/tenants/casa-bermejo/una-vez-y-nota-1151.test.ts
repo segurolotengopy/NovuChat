@@ -39,8 +39,8 @@ describe('«Una vez» en D-A (el 2.º mensaje vago con el pedido vacío)', () =>
 describe('E4(c): la nota entra por UNA sola ruta y, si pasa de 500, se recorta y se AVISA', () => {
   const SRC = join(CARPETA, 'src');
   const fuentes = ['lib', 'nodos'].flatMap((d) => readdirSync(join(SRC, d)).filter((f) => f.endsWith('.js')).map((f) => ({ f: `${d}/${f}`, s: readFileSync(join(SRC, d, f), 'utf8') })));
-  it('`bmNotaDelSitio` (la lectura de «Nota:» del mensaje pegado) se llama solo desde el turno del pedido y desde el aviso de recorte; ningún otro código escribe `nota` desde un texto del cliente', () => {
-    const llamadas = fuentes.flatMap(({ f, s }) => (s.match(/bmNotaDelSitio\(/g) ?? []).map(() => f));
+  it('`bmNs.notaDelSitio` (la lectura de «Nota:» del mensaje pegado) se llama solo desde el turno del pedido y desde el aviso de recorte; ningún otro código escribe `nota` desde un texto del cliente', () => {
+    const llamadas = fuentes.flatMap(({ f, s }) => (s.match(/bmNs\.notaDelSitio\(/g) ?? []).map(() => f));
     expect(new Set(llamadas)).toEqual(new Set(['lib/bm-venta.js'])); // solo la librería de la venta: la definición, el aviso de recorte y el turno del pedido
     const textoNota = fuentes.filter(({ s }) => /textoNota/.test(s)).map(({ f }) => f).sort();
     expect(textoNota).toEqual(['lib/bm-venta.js', 'nodos/decidir-turno.js']);

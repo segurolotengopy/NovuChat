@@ -1078,9 +1078,10 @@ function chDecidir(a) {
     if (cfg.promo && !sinPromo && chPreguntaPorPromo(dijo) && (costo || chCifrasPromo(cfg))) return costo ? planes(false) : fijo('descuento');
     if (cfg.promo && !sinPromo && costo && /\b(?:promos?|promocion(?:es)?|ofert[a-z]*)\b/.test(nd) && !CH_PROMO_NO.test(nd) && !CH_LADO_DEL_CLIENTE.test(nd) && !/(^| )(mi|mis|nuestro|nuestra) (tienda|negocio|local|empresa|restaurante|productos?)( |$)/.test(nd)) return planes(false);
     // «¿Cuánto cuesta el plan más barato?» pide el PRECIO de un plan, no una rebaja (Silvana, regla 25): salen los planes; «dame un descuento» o «más barato» sin pedir el costo siguen al texto fijo.
-    if ((/(^| )(plan|planes|paquete|opcion)( \w+){0,2} mas (barato|economico)/.test(nd) || (/(^| )mas (barato|economico)/.test(nd) && CH_COSTO_MARCA.test(nd))) && !/(^| )(descuentos?|rebajas?|rebajar|negociar|precio especial)( |$)/.test(nd) && !CH_LADO_DEL_CLIENTE.test(nd)) return planes(false);
+    if (!sinPromo && (/(^| )(plan|planes|paquete|opcion)( \w+){0,2} mas (barato|economico)/.test(nd) || (/(^| )mas (barato|economico)/.test(nd) && CH_COSTO_MARCA.test(nd))) && !/(^| )(descuentos?|rebajas?|rebajar|negociar|precio especial)( |$)/.test(nd) && !CH_LADO_DEL_CLIENTE.test(nd)) return planes(false);
     if (chPideDescuento(dijo)) return fijo('descuento');
-    if (chPideCostoDelServicio(dijo)) return planes(false);
+    // «¿Cuánto cuesta en enero?» o «sin la promo»: lo contesta el modelo con la tarifa regular (Silvana, cambio 2).
+    if (!sinPromo && chPideCostoDelServicio(dijo)) return planes(false);
     // El cliente contesta el pedido del nombre (pidió los planes antes): se muestran los planes, diga el nombre o no.
     if (f.planesPendientes === true) return planes(false);
   }

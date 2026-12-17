@@ -115,13 +115,13 @@ const saludo = nombreSaludo !== '' ? '¡Hola, ' + nombreSaludo + '! Soy el asist
 const conSaludo = (cuerpo) => (fichaAntes.saludado ? cuerpo : saludo + '\n\n' + cuerpo);
 // Una pregunta de la tienda que vino CON otra cosa («¿dónde están ubicados? ¿eres un bot?», «… quiero pagar»): la respuesta de la tienda (del dato del comercio, por código) va ANTEPUESTA en el mismo mensaje de cualquier respuesta del turno (0 mensajes agregados).
 // `Decidir turno` solo marca la pregunta (`plan.ubicacion`, `plan.horario`) cuando hay dato; aquí se vuelve a comprobar: sin dato no se antepone nada, jamás una dirección ni un horario inventados.
-const uTienda = bmUbicacionTienda(c.base, cnPrimero('Traer catálogo'), cfg);
+const uTienda = bmTi.ubicacion(c.base, cnPrimero('Traer catálogo'), cfg);
 const pideUA = c.plan.tipo !== 'ubicacion_tienda' && c.plan.ubicacion === true;
 const pideHA = c.plan.tipo !== 'ubicacion_tienda' && c.plan.horario === true;
-const uAntes = [(pideUA || pideHA) && bmTiendaTieneDato(uTienda, pideUA, pideHA) ? bmRespuestaDeTienda(uTienda, pideUA, pideHA, true) : '', typeof c.plan.datoTexto === 'string' ? c.plan.datoTexto.slice(0, 900) : ''].filter((x) => x !== '').join('\n\n');   // B9, B15 y B20 (15/12/2026): el dato del comercio (envíos, confianza) o lo que el código sabe del pedido va antepuesto en el MISMO mensaje
+const uAntes = [(pideUA || pideHA) && bmTi.tieneDato(uTienda, pideUA, pideHA) ? bmTi.respuesta(uTienda, pideUA, pideHA, true) : '', typeof c.plan.datoTexto === 'string' ? c.plan.datoTexto.slice(0, 900) : ''].filter((x) => x !== '').join('\n\n');   // B9, B15 y B20 (15/12/2026): el dato del comercio (envíos, confianza) o lo que el código sabe del pedido va antepuesto en el MISMO mensaje
 const antepone = (cuerpo) => (uAntes !== '' ? uAntes + '\n\n' + cuerpo : cuerpo);
 // La NOTA del cliente (una por pedido, hasta 500 caracteres): va UNA sola vez, debajo del resumen y rotulada. Las piezas y el total tienen prioridad: la nota ocupa lo que sobra del cuerpo (1.024 en un mensaje con botones) y, si no cabe entera, termina en «…» (nunca oculta una pieza).
-const notaDe = (d) => (typeof d.nota === 'string' && d.nota !== '' ? 'Nota del cliente: ' + (bmNotaMostrable(d.nota) ? d.nota : (usted ? '(queda anotada con su pedido)' : '(queda anotada con tu pedido)')) : '');
+const notaDe = (d) => (typeof d.nota === 'string' && d.nota !== '' ? 'Nota del cliente: ' + (bmNs.notaMostrable(d.nota) ? d.nota : (usted ? '(queda anotada con su pedido)' : '(queda anotada con tu pedido)')) : '');
 // Decisión de Andres (27/11/2026, D-1): si la nota no cabe, se recorta y termina en el aviso literal; el resumen que acompaña al QR (4.096) la lleva ENTERA. Con menos espacio que el aviso más unas pocas letras, no se muestra (las piezas, el total y el botón van primero).
 const AVISO_NOTA = '… (completa en el resumen del pago)';
 // DECISIÓN DE ANDRES (27/11/2026, «Oculta al cliente, clara a la tienda»): una nota con palabras de pago («pago acreditado», «el anticipo ya está pagado») NO se repite al cliente en NINGÚN mensaje (ni en el de «Confirmar pedido» ni junto al QR): ve «queda anotada con su/tu pedido» en el trato del comercio;
@@ -186,17 +186,17 @@ if (puerta.ruta === 'sigue') {
     msgs = [texto(bjTextoBaja(c.base && c.base.tratamiento === 'usted' ? vdTextoFijo('bajaUsted') : undefined), d.porVoz === true ? { evento: 'no_contactar' } : undefined)];
   // UBICACIÓN Y HORARIO DE LA TIENDA (25/11/2026): la dirección en texto, el enlace de Maps como botón «Ver ubicación» y el horario: UN mensaje, todo del dato del comercio (nada inventado). Un `cmEnlace` solo deja pasar https.
   } else if (tipoDePlan === 'ubicacion_tienda') {
-    const u = bmUbicacionTienda(c.base, cnPrimero('Traer catálogo'), cfg);
+    const u = bmTi.ubicacion(c.base, cnPrimero('Traer catálogo'), cfg);
     const pideU = c.plan.ubicacion === true || (c.plan.ubicacion === undefined && c.plan.horario !== true);
     const pideH = c.plan.horario === true;
-    if (!bmTiendaTieneDato(u, pideU, pideH)) {
+    if (!bmTi.tieneDato(u, pideU, pideH)) {
       // No debería pasar (Decidir turno ya derivó sin dato): jamás una dirección ni un horario inventados; pasa con recepción.
       tipoDePlan = 'derivar';
       msgs = [conRecepcion(conSaludo(bmTextoDerivacion(pideU && !u.hayDato ? 'ubicacion_sin_dato' : 'horario_sin_dato', false)))];
     } else if (pideU && u.mapa !== '') {
-      const cuerpoUb = bmSeguro(conSaludo(bmRespuestaDeTienda(u, pideU, pideH, false)), usted);
+      const cuerpoUb = bmSeguro(conSaludo(bmTi.respuesta(u, pideU, pideH, false)), usted);
       msgs = [cmMensaje('cliente', cmEnlace(cuerpoUb, 'Ver ubicación', u.mapa), cuerpoUb, cuerpoUb + '\n\n' + u.mapa, { tipoReporte: 'interactive', conBoton: true })];
-    } else msgs = [texto(conSaludo(bmRespuestaDeTienda(u, pideU, pideH, false)))];
+    } else msgs = [texto(conSaludo(bmTi.respuesta(u, pideU, pideH, false)))];
   } else if (tipoDePlan === 'identidad') {
     msgs = [texto(antepone(vdTextoFijo('identidad').replace('{NEGOCIO}', negocio)))];
   } else if (tipoDePlan === 'audio_fijo') {
@@ -250,7 +250,7 @@ if (puerta.ruta === 'sigue') {
       // El pedido está listo: el MISMO mensaje lleva el botón «Confirmar pedido» (0 mensajes más); tocarlo emite el QR en el mismo turno. Antes del QR el cliente VE los datos capturados (modo, nombre y, en el envío, departamento o provincia, ciudad, aclaración y documento)
       // y tiene un segundo botón de respuesta, «Corregir datos» (el mismo mensaje: 0 mensajes agregados): un dato mal leído nunca llega al cobro sin que el cliente lo vea. Si el texto es largo se recorta ÉL, nunca los datos ni las instrucciones.
       const datos = bmDatosResumen(d.entrega, c.mercado, uTienda.direccion, uTienda.mapa);   // R54: con el retiro, la dirección de la tienda va en los datos
-      const lineaCorregir = usted ? 'Si algún dato no está bien, toque «' + BM_TITULO_CORREGIR + '».' : 'Si algún dato no está bien, toca «' + BM_TITULO_CORREGIR + '».';
+      const lineaCorregir = usted ? 'Si algún dato no está bien, toque «' + vdDato('entregaPorPasos').titulos.corregir + '».' : 'Si algún dato no está bien, toca «' + vdDato('entregaPorPasos').titulos.corregir + '».';
       // El cuerpo cabe en 1.024 caracteres con la instrucción de `cfCuerpo` al final. Orden de sacrificio con un pedido grande: primero el texto del modelo, luego las líneas de piezas del resumen («… y N piezas más», siempre con el total), luego el saludo y la respuesta de la tienda;
       // NUNCA se corta el enlace del mapa ni los datos de entrega ni «Corregir datos» (un dato mal leído no puede llegar al cobro sin que el cliente lo vea).
       const sitio = 1024 - cfInstruccion(usted).length - 2;
@@ -284,7 +284,7 @@ if (puerta.ruta === 'sigue') {
       // El documento (CI) viaja en el mensaje al cliente, pero el texto que se REPORTA a la conversación del comercio lo lleva enmascarado.
       const docEntrega = bmEntregaDeFicha(d.entrega).documento;
       const reportado = bmEnmascararDocumento(cuerpoCf, docEntrega);
-      msgs = [cmMensaje('cliente', cmBotones(cuerpoCf, [cfBoton(d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '', precioCentavos: l.precioCentavos })), bmEntregaDeFicha(d.entrega), fichaAntes.pedidos), { id: BM_ID_CORREGIR, title: BM_TITULO_CORREGIR }]), reportado, cuerpoCf, { tipoReporte: 'interactive', conBoton: true })];
+      msgs = [cmMensaje('cliente', cmBotones(cuerpoCf, [cfBoton(d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '', precioCentavos: l.precioCentavos })), bmEntregaDeFicha(d.entrega), fichaAntes.pedidos), { id: EP_ID_CORREGIR, title: vdDato('entregaPorPasos').titulos.corregir }]), reportado, cuerpoCf, { tipoReporte: 'interactive', conBoton: true })];
     } else if (d.botonesEntrega === true && bmBotonesDeEntrega(c.modos).length > 0) {
       // Lo único que falta es el modo de entrega: el MISMO mensaje lleva «Recojo en tienda» y «Envío» (0 mensajes más); tocar uno lo anota sin modelo. Si el texto no pregunta por la entrega, la pregunta la agrega el código.
       const pregunta = /\b(recib|entrega|retir|recoj|envi)/.test(vcNorm(d.texto)) ? '' : '¿Cómo prefieres recibir tu pedido?';
@@ -352,7 +352,7 @@ if (puerta.ruta === 'sigue') {
       // F2: una pieza que el catálogo tiene pero hoy no se vende se dice AGOTADA con su nombre del catálogo (sin precio y sin ninguna promesa de aviso o de fecha); «no figura» queda solo para lo que no existe.
       const agotado = typeof d.agotado === 'string' ? d.agotado.replace(/["«»]/g, '').slice(0, 80).trim() : '';
       const introSinPieza = agotado !== '' ? '"' + agotado + '" está agotado por ahora; estas son las categorías que tenemos.' : noFiguraCat;
-      const lista0 = mensajeCategorias(conSaludo(introSinPieza !== '' ? introSinPieza : bmPreguntaFija(c)).trim(), 0);
+      const lista0 = mensajeCategorias(conSaludo(introSinPieza !== '' ? introSinPieza : bmIcx.preguntaFija(c)).trim(), 0);
       msgs = lista0 === null ? [botonOLista(introSinPieza)] : conBotonAparte(lista0, 0);
     } else if (vista === 'toque_viejo') {
       msgs = [botonOLista('Esa opción ya no está disponible.')];
@@ -393,7 +393,7 @@ if (puerta.ruta === 'sigue') {
       nuevos.lista = { cat: '', n: 0 };
     }
     if (nuevos.lista !== undefined) ev.lista = fichaAntes.lista;
-    if (msgs.length === 1 && msgs[0] === null) msgs = [texto(conSaludo(bmPreguntaFija(c)))];
+    if (msgs.length === 1 && msgs[0] === null) msgs = [texto(conSaludo(bmIcx.preguntaFija(c)))];
     hist('(el sistema mostró el catálogo)');
     nuevos.catalogoOfrecido = enlaceCat !== '' ? true : fichaAntes.catalogoOfrecido;
   } else if (tipoDePlan === 'qr') {
@@ -412,7 +412,7 @@ if (puerta.ruta === 'sigue') {
       imagen.evento = 'qr_enviado'; imagen.reglaCobro = 2; imagen.referencia = String(d.pedidoId); imagen.monto = d.monto;
       // Para que el servidor cree el pedido `wa_<referencia>`: el catálogo es externo (NovuTienda) y el servidor no puede recalcularlo, así que viajan el precio y el nombre del CATÁLOGO, calculados aquí.
       // Líneas con la forma CERRADA del catálogo externo (`bmLineasPedido`): id, nombre, cantidad, precio y moneda salen del carrito del código, nunca del modelo.
-      { const ls = bmLineasPedido(d.lineas, from); if (ls) { imagen.lineas = ls; { const nt = bmNotaParaServidor(d.nota, 'qr_enviado', ls); if (nt !== '') imagen.nota = nt; } imagen.entrega = pqrEntrega({ entrega: d.entrega.modo, direccion: bmDireccionPedido(d.entrega, ceMercadoDePrefijo(from) || 'BO') }); { const ct = pcContacto(bmEntregaDeFicha(d.entrega).nombre, bmEntregaDeFicha(d.entrega).celular); if (ct) imagen.entrega.contacto = ct; } } }
+      { const ls = bmLineasPedido(d.lineas, from); if (ls) { imagen.lineas = ls; { const nt = bmNs.notaParaServidor(d.nota, 'qr_enviado', ls); if (nt !== '') imagen.nota = nt; } imagen.entrega = pqrEntrega({ entrega: d.entrega.modo, direccion: bmDireccionPedido(d.entrega, ceMercadoDePrefijo(from) || 'BO') }); { const ct = pcContacto(bmEntregaDeFicha(d.entrega).nombre, bmEntregaDeFicha(d.entrega).celular); if (ct) imagen.entrega.contacto = ct; } } }
       // K2: el pedido del checkout web que este QR reemplaza (solo un `cat_…` con su forma); la ficha lo suelta una vez emitido el QR.
       if (/^cat_[A-Za-z0-9_-]{1,56}$/.test(String(d.reemplaza || '')) && imagen.lineas) imagen.reemplaza = String(d.reemplaza);
       // F1: hay un pedido confirmado ANTERIOR que sigue abierto: el servidor (S1) no lo marca «reemplazado». Solo viaja con `true`.
@@ -446,11 +446,11 @@ if (puerta.ruta === 'sigue') {
       const colaAl = salio === 'repetido' ? ' Recepción ya recibió tu aviso anterior.' : ' Ya avisé a recepción.';
       const cuerpoAl = bmSeguro(conSaludo(cabeza + vdIntro('pedido_ar_alias') + '\n\n' + colaAl.trim()), usted);
       const respaldoAl = conRecepcion(conSaludo(cabeza + bmTextoDerivacion('pedido_ar', salio))).respaldo;
-      msgs = [cmMensaje('cliente', cmBotones(cuerpoAl, [{ id: BM_ID_PAGAR_ALIAS, title: 'Pagar' }]), cuerpoAl, respaldoAl, { tipoReporte: 'interactive', conBoton: true })];
+      msgs = [cmMensaje('cliente', cmBotones(cuerpoAl, [{ id: AA_ID_PAGAR, title: 'Pagar' }]), cuerpoAl, respaldoAl, { tipoReporte: 'interactive', conBoton: true })];
     } else msgs = [conRecepcion(conSaludo(cabeza + bmTextoDerivacion(d.mercado === 'AR' ? 'pedido_ar' : 'pedido_sin_cobro', salio)))];
     if (ls !== null) {
       msgs[0].evento = 'pedido_sin_cobro'; msgs[0].referencia = String(d.pedidoId); msgs[0].lineas = ls;
-      { const nt = bmNotaParaServidor(d.nota, 'pedido_sin_cobro', ls); if (nt !== '') msgs[0].nota = nt; }
+      { const nt = bmNs.notaParaServidor(d.nota, 'pedido_sin_cobro', ls); if (nt !== '') msgs[0].nota = nt; }
       msgs[0].entrega = pqrEntrega({ entrega: d.entrega.modo, direccion: bmDireccionPedido(d.entrega, ceMercadoDePrefijo(from) || 'BO') });
       { const ct = pcContacto(bmEntregaDeFicha(d.entrega).nombre, bmEntregaDeFicha(d.entrega).celular); if (ct) msgs[0].entrega.contacto = ct; }
       nuevos.pedidos = fichaAntes.pedidos + 1; ev.pedidos = fichaAntes.pedidos;
@@ -503,7 +503,7 @@ if (puerta.ruta === 'sigue') {
 // o una página (el código cumple lo que el texto dice), también con un pedido o un QR en curso. Un texto que no cabe en el cuerpo del botón lleva la dirección en una línea al final. Sin enlace del comercio, nada lo promete.
 if (puerta.ruta === 'sigue' && msgs.length === 1 && enlaceCat !== '' && msgs[0] && msgs[0].payload && msgs[0].payload.type === 'text' && String(msgs[0].texto).indexOf(enlaceCat) < 0) {
   const esSaludo = fichaAntes.saludado !== true && ['modelo', 'cortes', 'anuncio'].indexOf(tipoDePlan) >= 0;
-  const mencionaEnlace = tipoDePlan === 'modelo' && BM_PROMETE_ENLACE.test(vcNorm(d.texto));
+  const mencionaEnlace = tipoDePlan === 'modelo' && dvPrometeEnlace(d.texto, vcNorm);
   if (esSaludo || mencionaEnlace) {
     if (cwConBotonCatalogo(msgs[0], enlaceCat)) nuevos.catalogoOfrecido = true;
     else {

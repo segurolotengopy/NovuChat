@@ -144,6 +144,14 @@ writeFileSync(join(binTandas, 'firebase'), [
   'echo "✔  Deploy complete!"', '',
 ].join('\n'));
 chmodSync(join(binTandas, 'firebase'), 0o755);
+// La espera entre tandas (más de 30 s) se anota y no se duerme: medirla con el reloj falla, porque SECONDS cuenta segundos
+// enteros. Las esperas cortas (el reintento por cuota de F2) sí pasan de verdad.
+writeFileSync(join(binTandas, 'sleep'), [
+  '#!/usr/bin/env bash',
+  'if (( $1 > 30 )); then echo "$1" >> "$ESPERAS"; exit 0; fi',
+  'PATH="${PATH#*:}" exec sleep "$1"', '',
+].join('\n'));
+chmodSync(join(binTandas, 'sleep'), 0o755);
 
 interface OpcionesTandas {
   ids: string[];
@@ -163,6 +171,7 @@ const correrTandas = (o: OpcionesTandas) => {
   for (const [k, v] of Object.entries(o.resp ?? {})) writeFileSync(join(resp, k), v);
   const argumentos = archivo('');
   const salida = archivo('');
+  const esperas = archivo('');
   const nube = o.nube === null ? '' : archivo(o.nube ?? JSON.stringify({
     status: 'success', result: o.ids.map((id) => ({ id, region: 'us-east1', codebase: 'admin', platform: 'gcfv2' })) }));
   const r = spawnSync('bash', o.codigo ? ['-c', o.codigo] : [TANDAS], {
@@ -170,7 +179,7 @@ const correrTandas = (o: OpcionesTandas) => {
     encoding: 'utf8',
     env: entornoDelEmulador(undefined, {
       PATH: `${binTandas}:${process.env['PATH'] ?? ''}`,
-      ARGUMENTOS: argumentos, RESP: resp, TODAS: archivo(`${o.ids.join('\n')}\n`), NUBE: nube,
+      ARGUMENTOS: argumentos, ESPERAS: esperas, RESP: resp, TODAS: archivo(`${o.ids.join('\n')}\n`), NUBE: nube,
       RUNNER_TEMP: mkdtempSync(join(tmp, 'rt-')), GITHUB_OUTPUT: salida, GITHUB_STEP_SUMMARY: archivo(''), GITHUB_WORKSPACE: RAIZ,
       GITHUB_REF_NAME: 'v0.0.0', GITHUB_RUN_ID: '1', GITHUB_SHA: 'abcdef0abcdef0', FIREBASE_TOOLS_VERSION: '',
       PROYECTO: 'consola-ficticia', SOLO: o.solo ?? SOLO_COMPLETO, SITIO_CONSOLA: 'consola-ficticia', SITIO_CATALOGO: 'catalogo-ficticio',
@@ -181,7 +190,8 @@ const correrTandas = (o: OpcionesTandas) => {
   });
   const llamadas = readFileSync(argumentos, 'utf8').split('\n').filter(Boolean);
   const onlys = llamadas.filter((l) => l.startsWith('deploy ')).map((l) => /--only (\S+)/.exec(l)?.[1] ?? '');
-  return { status: r.status, salida: r.stdout + r.stderr, salidas: leerSalidas(salida), salidaCruda: readFileSync(salida, 'utf8'), llamadas, onlys };
+  return { status: r.status, salida: r.stdout + r.stderr, salidas: leerSalidas(salida), salidaCruda: readFileSync(salida, 'utf8'), llamadas, onlys,
+    esperas: readFileSync(esperas, 'utf8').split('\n').filter(Boolean).map(Number) };
 };
 
 describe('compuerta del registro de `firebase deploy`', () => {
@@ -1131,12 +1141,14 @@ describe('despliegue por tandas (16/12/2026)', () => {
 
   it('L3: entre tandas se espera lo que falta para 65 s desde el inicio de la anterior', () => {
     const ids = Array.from({ length: 50 }, (_, i) => `fn${i}`);
-    const inicio = Date.now();
-    const r = correrTandas({ ids, extra: { ESPERA_ENTRE_TANDAS: '2' } });
+    const r = correrTandas({ ids, extra: { ESPERA_ENTRE_TANDAS: '65' } });
     expect(r.status, r.salida).toBe(0);
     expect(r.onlys.filter((o) => o.startsWith('functions:admin:')).length).toBe(2);
-    expect(Date.now() - inicio).toBeGreaterThanOrEqual(1500);
-    expect(r.salida).toMatch(/Se esperan [12] s/);
+    // Una sola espera (dos tandas): los 65 s menos lo que tardó la primera, que aquí es casi nada.
+    expect(r.esperas.length).toBe(1);
+    expect(r.esperas[0]).toBeLessThanOrEqual(65);
+    expect(r.esperas[0]).toBeGreaterThanOrEqual(50);
+    expect(r.salida).toContain(`Se esperan ${r.esperas[0]} s`);
   });
 
   it('T1: una Function en la nube que no está en el código, sin FORZAR, falla ANTES de desplegar y la nombra; con FORZAR sigue', () => {
@@ -1274,13 +1286,14 @@ describe('las tandas solo cuando cambia el paquete de las Functions (16/12/2026)
 
   it('F2: la espera entre tandas se mide desde el ÚLTIMO intento de la anterior, no desde el primero', () => {
     const ids = Array.from({ length: 50 }, (_, i) => `fn${i}`);
-    // La primera tanda choca con la cuota y se repite tras 2 s: medida desde su primer intento, ya no habría espera.
+    // La primera tanda choca con la cuota y se repite tras 4 s reales: medida desde su primer intento, la espera sería de 61 s o menos.
     const cuota = 'i  functions: updating Node.js 22 (2nd Gen) function admin:fn0(us-east1)...\n'
       + '⚠  functions: Got "Quota Exceeded" error while trying to update projects/p/locations/us-east1/functions/fn0. Waiting to retry...\n';
-    const r = correrTandas({ ids, resp: { 'tanda-1.txt': cuota }, extra: { ESPERA_REINTENTO_CUOTA: '2', ESPERA_ENTRE_TANDAS: '2' } });
+    const r = correrTandas({ ids, resp: { 'tanda-1.txt': cuota }, extra: { ESPERA_REINTENTO_CUOTA: '4', ESPERA_ENTRE_TANDAS: '65' } });
     expect(r.status, r.salida).toBe(0);
     expect(r.onlys.filter((o) => o.startsWith('functions:admin:')).length).toBe(3);
-    expect(r.salida).toMatch(/Se esperan [12] s/);
+    expect(r.esperas.length).toBe(1);
+    expect(r.esperas[0]).toBeGreaterThanOrEqual(62);
   });
 
   const ci = readFileSync(join(RAIZ, '.github/workflows/ci-node-firebase.yml'), 'utf8');

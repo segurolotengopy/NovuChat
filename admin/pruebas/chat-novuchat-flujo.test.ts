@@ -5405,6 +5405,19 @@ describe('ajustes del 17/12/2026: la batería de QA de Silvana por el flujo, con
     expect(todo(t)).toContain('Desde el 1 de enero el Setup estándar vuelve a USD 65');
     expect(todo(t)).not.toMatch(/puedo conectarte directo/);
   });
+  it.each(['¿Cuánto cuesta en enero?', '¿Y después del 31 cuánto sale?'])('QA 3b: «%s» (costo SIN la promo) pasa al MODELO, no a los planes de la promo', (q) => {
+    const { w, j } = mundo(DIC, { nombre: 'Ana', empresa: 'Moda Andina' });
+    w.modelo.con = dice('Desde el 1 de enero el Setup estándar vuelve a USD 65 y el Setup a medida a desde USD 125; las mensualidades siguen en USD 25, USD 50 y USD 90 al mes. ' + CIERRE_EQ);
+    const t = j.texto(q);
+    expect(w.modelo.llamadas.length).toBe(1);
+    expect(todo(t)).toContain('Desde el 1 de enero');
+  });
+  // NEGADO: sin mención de enero ni de «sin promo», el costo sigue yendo a los planes (sin modelo).
+  it('QA 3c: «¿Cuánto cuesta?» a secas sigue en los planes, sin modelo', () => {
+    const { w, j } = mundo(DIC, { nombre: 'Ana', empresa: 'Moda Andina' });
+    j.texto('¿Cuánto cuesta?');
+    expect(w.modelo.llamadas).toHaveLength(0);
+  });
   it('QA 4: «¿qué trae el plan de 50 dólares?» → el modelo responde Crecimiento (USD 50/mes, 500 conversaciones, 5 agendas, 100 productos) y el validador no lo bloquea', () => {
     const { w, j } = mundo(DIC, { nombre: 'Ana', empresa: 'Moda Andina' });
     w.modelo.con = dice('El plan de USD 50 es Crecimiento: USD 50 al mes, hasta 500 conversaciones al mes, hasta 5 agendas con recordatorios, catálogo hasta 100 productos y consola web. ' + CIERRE_EQ);
