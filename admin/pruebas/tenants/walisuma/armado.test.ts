@@ -37,19 +37,19 @@ describe('tamaño y composición', () => {
     expect(C.OPCIONES_DE_LA_RAFAGA.ancla).toEqual({ nodo: 'Puerta del turno', salida: 0, destino: '¿Bajar medio?' });
   });
   it('como máximo 64 nodos (47 + los 9 del guardado de medios, excepción del 29/10/2026, + los 8 del miniCRM, D2 de Andres del 10/11/2026): producción 71 exactos con el indicador y el webhook del carrito del catálogo web, prueba 65 (antes 64 y 59), y +4 de la rama del guardado de la imagen saliente (16/11/2026): producción 68, prueba 63', () => {
-    // +4 de la ráfaga (pieza común; tope autorizado por Andres el 25/11/2026, «Sí, +4 nodos por flujo»): producción 75, prueba 69; +1 «Comparar con fotos de referencia» (foto exacta, 07/12/2026, pedido de Andres): producción 76, prueba 70.
-    expect(PRODUCCION.nodes.length).toBe(76);
-    expect(PRUEBA.nodes.length).toBe(70);
-    expect(C.TOPE_DE_NODOS).toBe(76);
+    // +4 de la ráfaga (pieza común; tope autorizado por Andres el 25/11/2026, «Sí, +4 nodos por flujo»): producción 75, prueba 69; +1 «Comparar con fotos de referencia» (foto exacta, 07/12/2026, pedido de Andres): producción 76, prueba 70; +1 «Esperar la otra fila» (miniCRM común, 16/12/2026): producción 77, prueba 71.
+    expect(PRODUCCION.nodes.length).toBe(77);
+    expect(PRUEBA.nodes.length).toBe(71);
+    expect(C.TOPE_DE_NODOS).toBe(77);
   });
   it('los 11 nodos del PR-3 están (el esqueleto de 36 más 11), sin repetirse', () => {
     for (const n of C.NODOS_DEL_PR3 as string[]) { expect(nombres(PRODUCCION)).toContain(n); expect(nombres(PRUEBA)).toContain(n); }
     expect(new Set(C.NODOS_DEL_PR3).size).toBe(11);
   });
-  it('NEGADO: un flujo con más de 76 nodos viola la guardia', () => {
+  it('NEGADO: un flujo con más de 77 nodos viola la guardia', () => {
     const f = clonar(PRODUCCION);
     for (let i = 0; i < 1; i++) f.nodes.push({ id: `extra-${i}`, name: `Extra ${i}`, type: 'n8n-nodes-base.noOp', typeVersion: 1, position: [0, 0], parameters: {} } as never);
-    expect(C.guardias('produccion', f).join(' ')).toMatch(/tiene 77 nodos y el tope es 76/);
+    expect(C.guardias('produccion', f).join(' ')).toMatch(/tiene 78 nodos y el tope es 77/);
   });
   it('los id de nodo son nombres cortos (nunca UUID) y los nombres y los id no se repiten', () => {
     for (const f of [PRODUCCION, PRUEBA]) {
@@ -64,12 +64,12 @@ describe('tamaño y composición', () => {
     expect(nombres(PRUEBA)).toContain('Entrada de prueba');
     for (const n of C.NODOS_DEL_RECEPTOR as string[]) { expect(nombres(PRODUCCION)).toContain(n); expect(nombres(PRUEBA)).not.toContain(n); }
   });
-  it('las medidas: 4 de la ráfaga, 2 del indicador de escritura, 6 del receptor, 7 de entrada, 1 de puerta, 14 de medios, 9 de salida, 11 de la venta, 9 del guardado, 8 del miniCRM y 4 del guardado de la imagen saliente', () => {
+  it('las medidas: 4 de la ráfaga, 2 del indicador de escritura, 6 del receptor, 7 de entrada, 1 de puerta, 14 de medios, 9 de salida, 11 de la venta, 9 del guardado, 9 del miniCRM (8 + «Esperar la otra fila», 16/12/2026) y 4 del guardado de la imagen saliente', () => {
     const MEDIOS = ['¿Bajar medio?', 'Obtener URL del medio (general)', '¿Tamaño aceptable?', 'Descargar medio', '¿Es audio?', 'Transcribir audio', 'Preparar transcripción', 'Guardar comprobante', 'Comparar con fotos de referencia', '¿Es un documento?', 'Describir documento', 'Describir imagen', 'Preparar imagen', 'Medio no aceptado'];
     const ENTRADA = ['Config base', 'Carga de entrada', 'Traer configuración', 'Config del negocio', 'Normalizar entrada', '¿Reportar? (entrante)', 'Reportar mensaje (entrante)'];
     const SALIDA = ['Armar mensajes', '¿Meta aceptó?', '¿Enviar de verdad?', 'Enviar a WhatsApp', '¿Falló el envío?', 'Enviar respaldo', '¿Reportar? (saliente)', 'Reportar mensaje (saliente)', 'Resumen del turno'];
     const todos = [...C.NODOS_DEL_RECEPTOR, 'Carrito del catálogo', ...ENTRADA, 'Puerta del turno', ...MEDIOS, ...SALIDA, ...C.NODOS_DEL_PR3, ...GUARDADO, ...C.NODOS_DE_CRM, ...SALIENTE, ...INDICADOR, ...RAFAGA];
-    expect(new Set(todos).size).toBe(76);
+    expect(new Set(todos).size).toBe(77);
     expect([...nombres(PRODUCCION)].sort()).toEqual([...todos].sort());
   });
 });
@@ -282,8 +282,8 @@ describe('versionado, no publicable y datos', () => {
   it('`--verificar` sale 0: los dos JSON versionados son lo que arma la plantilla', () => {
     const r = corrida('--verificar');
     expect(r.status, r.stderr).toBe(0);
-    expect(r.stdout).toMatch(/walisuma\.json al día \(76 nodos\)/);
-    expect(r.stdout).toMatch(/walisuma\.prueba\.json al día \(70 nodos\)/);
+    expect(r.stdout).toMatch(/walisuma\.json al día \(77 nodos\)/);
+    expect(r.stdout).toMatch(/walisuma\.prueba\.json al día \(71 nodos\)/);
   });
   it('`--publicable` FALLA hoy, con un mensaje claro: quedan marcadores REEMPLAZAR_*, la plantilla sin aprobar y el umbral de envío gratis sin declarar', () => {
     const r = corrida('--publicable');
@@ -366,13 +366,13 @@ describe('versionado, no publicable y datos', () => {
   });
 });
 
-describe('la rama del miniCRM (módulo `crm`): 8 nodos entre «Armar mensajes» y «Resumen del turno»', () => {
-  it('los 8 nodos están en las dos variantes y «Armar mensajes» cuelga de «Prospecto para la planilla»', () => {
+describe('la rama del miniCRM (módulo `crm`): 9 nodos entre «Armar mensajes» y «Resumen del turno»', () => {
+  it('los 9 nodos están en las dos variantes y «Armar mensajes» cuelga de «Prospecto para la planilla»', () => {
     for (const f of [PRODUCCION, PRUEBA]) {
       for (const n of C.NODOS_DE_CRM as string[]) expect(nombres(f), n).toContain(n);
       expect(((f.connections as J)['Armar mensajes'].main[0] as J[]).map((x) => x['node'])).toContain('Prospecto para la planilla');
     }
-    expect(C.NODOS_DE_CRM.length).toBe(8);
+    expect(C.NODOS_DE_CRM.length).toBe(9);
   });
   it('la rama va debajo de «Armar mensajes» y encima de «Resumen del turno» (el resumen sigue siendo la última rama)', () => {
     const y = (n: string): number => (nodo(PRODUCCION, n)['position'] as number[])[1] as number;

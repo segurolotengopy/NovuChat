@@ -348,7 +348,8 @@ export const CAMPOS_PERMITIDOS_DEL_ESQUEMA: readonly string[] = [
  */
 export const HUELLAS_SIN_SALIDA_AL_CLIENTE: Readonly<Record<string, string>> = {
   'venta-minima.qtaco.json': '96b0cf2d-bb48968e-be90ad68-349e5708-1684859a-c844a7a3-7c39c1d9-d3705f8f',
-  'venta-minima.qtaco-3727.json': '733040ce-a6ba90d1-377c055f-6454690b-1ab4e9a8-d4b65449-f0bd194d-58e46f73',
+  // Recalculada el 16/12/2026: el único cambio es el nodo «Esperar la otra fila» del miniCRM común y su conexión (con ambos quitados, la huella vieja 733040ce-… coincide).
+  'venta-minima.qtaco-3727.json': 'eb704669-1fd99695-665a9d23-c01a781b-b5e881ea-194d4178-5723b97a-cafc4995',
 };
 
 export const huellaDeFlujo = (f: Flujo): string => createHash('sha256').update(JSON.stringify(f)).digest('hex');

@@ -57,8 +57,8 @@ describe('datos: el mapa de columnas de Bellido', () => {
 
 describe.each(VARIANTES)('rama del miniCRM (%s)', (_n, f) => {
   const por = (n: string): Nodo => f.nodes.find((x) => x.name === n)!;
-  it('77 nodos (71 + los 2 del indicador de escritura, 21/11/2026, + los 4 de la ráfaga, 25/11/2026), y los 8 de la rama están', () => {
-    expect(f.nodes).toHaveLength(77);
+  it('78 nodos (71 + los 2 del indicador de escritura, 21/11/2026, + los 4 de la ráfaga, 25/11/2026, + 1 «Esperar la otra fila», 16/12/2026), y los 9 de la rama están', () => {
+    expect(f.nodes).toHaveLength(78);
     for (const n of NODOS_DE_CRM) expect(f.nodes.some((x) => x.name === n), n).toBe(true);
   });
   it('«Armar mensajes» sigue conectado a «¿Enviar de verdad?» y además a «Prospecto para la planilla»', () => {
@@ -69,7 +69,8 @@ describe.each(VARIANTES)('rama del miniCRM (%s)', (_n, f) => {
   });
   it('las conexiones internas de la rama son las del módulo', () => {
     const a = (de: string, i = 0): string[] => (f.connections[de]?.main[i] ?? []).map((d) => d.node);
-    expect(a('Prospecto para la planilla')).toEqual(['Buscar teléfono en planilla']);
+    expect(a('Prospecto para la planilla')).toEqual(['Esperar la otra fila']);
+    expect(a('Esperar la otra fila')).toEqual(['Buscar teléfono en planilla']);
     expect(a('Buscar teléfono en planilla')).toEqual(['Leer IDs de la planilla']);
     expect(a('Leer IDs de la planilla')).toEqual(['Leer encabezados de la planilla']);
     expect(a('Leer encabezados de la planilla')).toEqual(['Decidir fila de la planilla']);

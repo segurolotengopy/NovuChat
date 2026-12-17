@@ -340,7 +340,7 @@ describe("los datos de Q'Taco: el 3727 las enciende; el vivo y los demás client
     }
     expect(revisados).toBe(otros.length);
   });
-  it('el 3727 tiene 86 nodos (los 81 de antes más los 3 de la rama del guardado de la imagen saliente y los 2 del indicador de escritura; el resto, ninguno agregado)', () => {
-    expect((JSON.parse(readFileSync(join(VM, 'venta-minima.qtaco-3727.json'), 'utf8')) as Flujo).nodes).toHaveLength(86);
+  it('el 3727 tiene 87 nodos (los 81 de antes más el de «Esperar la otra fila», 16/12/2026, los 3 de la rama del guardado de la imagen saliente y los 2 del indicador de escritura; el resto, ninguno agregado)', () => {
+    expect((JSON.parse(readFileSync(join(VM, 'venta-minima.qtaco-3727.json'), 'utf8')) as Flujo).nodes).toHaveLength(87);
   });
 });

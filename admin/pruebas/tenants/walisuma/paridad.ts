@@ -115,7 +115,25 @@ const TEXTO_DE_RECHAZO = (guion: string, turno: number): DiferenciaDeclarada[] =
   porque: 'el texto fijo de rechazo (`textos.cortes`) dice en positivo lo que el cliente sí puede mandar, sin «solo»',
   autorizadoPor: 'Andres, por botón «Más corto», 10/12/2026 (reclamo sobre el texto de rechazo)',
 }));
+/**
+ * «ESPERAR LA OTRA FILA» (16/12/2026; módulo `crm` común, dos mensajes seguidos ya no repiten la fila): UN nodo Wait entre «Prospecto para la planilla» y «Buscar teléfono en planilla», que corre DESPUÉS del envío al cliente (0 mensajes
+ * agregados). Solo el guion `miniCRM` monta la planilla, así que solo ahí corre. Se declara EXACTO lo que el nodo produce en este arnés: (a) su espera anotada (`esperas`; aquí 1 s, nunca 8 s: ningún guion abre dos conversaciones seguidas),
+ * y (b) el corrimiento del reloj congelado que esa espera provoca (el arnés adelanta el reloj, como `Esperar ráfaga`): las marcas de tiempo del estado guardado y la referencia del pedido, que se arma con la hora. Ningún mensaje, aviso ni monto cambia.
+ */
+const ESPERA_OTRA_FILA = (turno: number | 'final', campo: string): DiferenciaDeclarada => ({
+  guion: 'miniCRM', turno, campo,
+  porque: campo.startsWith('esperas') ? 'módulo crm común: el nodo «Esperar la otra fila» anota su espera de 1 s (después del envío; 0 mensajes agregados)'
+    : 'módulo crm común: la espera de «Esperar la otra fila» adelanta el reloj congelado del arnés; cambia solo la hora que se guarda o con que se arma la referencia del pedido',
+  autorizadoPor: 'Andres, orden del reclamo de la fila repetida del miniCRM, 16/12/2026',
+});
+const ESPERAS_DEL_MINICRM: DiferenciaDeclarada[] = [
+  ...[1, 2, 3, 5, 6].map((t) => ESPERA_OTRA_FILA(t, 'esperas[1]')), ESPERA_OTRA_FILA(4, 'esperas[0]'),
+  ...['ingesta[2].cuerpo.referencia', 'ingesta[2].cuerpo.texto', 'llamadas[7].cuerpo.image.caption', 'llamadas[9].cuerpo.referencia', 'llamadas[9].cuerpo.texto', 'mensajes[1].payload.image.caption'].map((c) => ESPERA_OTRA_FILA(3, c)),
+  ...['5491100000033.fueraDePaisMs', '5491100000033.ultimoMs', '59100000011.comprobanteMs', '59100000011.ultimoMs', '59100000011.ultimoPedido.ms', '59100000022.avisoConsultaMs', '59100000022.ultimoMs']
+    .map((c) => ESPERA_OTRA_FILA('final', `estado.sd.walisuma.${c}`)),
+];
 export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
+  ...ESPERAS_DEL_MINICRM,
   ...TEXTO_DE_RECHAZO('medios', 9),
   ...GUIONES_CON_MODELO.flatMap((g) => PRODUCTO_BUSCADO(g, 5)), ...PRODUCTO_BUSCADO('medios', 7),
   ...GUIONES_CON_MODELO.flatMap((g) => PROMPT_EN_POSITIVO(g, 5)), ...PROMPT_EN_POSITIVO('medios', 7),

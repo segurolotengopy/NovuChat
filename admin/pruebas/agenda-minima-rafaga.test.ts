@@ -158,17 +158,17 @@ const envios = (rs: ResultadoTurno[]): string[] => rs.flatMap(aLaMama);
 
 // =================================================================================================
 describe('Bellido (Agenda mínima v0) con la ráfaga: la forma del flujo', () => {
-  it('suma EXACTAMENTE los cuatro nodos de la pieza: 73 + 4 = 77 nodos, en las dos variantes', () => {
-    expect(PRODUCCION.nodes).toHaveLength(77);
-    expect(PRUEBA.nodes).toHaveLength(77);
+  it('suma EXACTAMENTE los cuatro nodos de la pieza: 73 + 4 = 77 nodos (+1 «Esperar la otra fila» del miniCRM común, 16/12/2026 = 78), en las dos variantes', () => {
+    expect(PRODUCCION.nodes).toHaveLength(78);
+    expect(PRUEBA.nodes).toHaveLength(78);
     for (const f of [PRODUCCION, PRUEBA]) {
       const nombres = f.nodes.map((n) => n.name);
       for (const n of ['¿Esperar ráfaga?', 'Esperar ráfaga', 'Consultar ráfaga', 'Agrupar ráfaga']) expect(nombres.filter((x) => x === n), n).toHaveLength(1);
     }
   });
-  it('el tope de nodos de Bellido (77) está declarado en el construir.mjs con la autorización de Andres del 25/11', () => {
+  it('el tope de nodos de Bellido (78: 77 + «Esperar la otra fila», 16/12/2026) está declarado en el construir.mjs con la autorización de Andres del 25/11', () => {
     const fuente = readFileSync(join(CARPETA, 'construir.mjs'), 'utf8');
-    expect(fuente).toMatch(/const TOPE_DE_NODOS = 77;/);
+    expect(fuente).toMatch(/const TOPE_DE_NODOS = 78;/);
     expect(fuente).toMatch(/Andres el 25\/11\/2026/);
     expect(fuente).toMatch(/Sí, \+4 nodos por flujo/);
   });

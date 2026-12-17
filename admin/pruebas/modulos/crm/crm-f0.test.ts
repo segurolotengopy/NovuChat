@@ -184,7 +184,7 @@ describe('ramaCrm: 9 nodos generados', () => {
   it('son 9, con nombres únicos, y cada conexión apunta a un nodo de la rama', () => {
     expect(rama.nodes).toHaveLength(9);
     const nombres = rama.nodes.map((n: { name: string }) => n.name);
-    expect(new Set(nombres).size).toBe(8);
+    expect(new Set(nombres).size).toBe(9);
     for (const [de, c] of Object.entries(rama.connections as Record<string, { main: Array<Array<{ node: string }>> }>)) {
       expect(nombres).toContain(de);
       for (const salida of c.main) for (const d of salida) expect(nombres).toContain(d.node);

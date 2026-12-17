@@ -26,7 +26,7 @@ const F3727 = 'venta-minima.qtaco-3727.json';
 const CRM = leer(F3727);
 const DATOS = JSON.parse(readFileSync(join(RAIZ, 'admin/scripts/datos/venta-minima/qtaco-3727.json'), 'utf8')) as J;
 const MAPA = DATOS['crm'] as J;
-const NODOS_DE_CRM = ['Prospecto para la planilla', 'Buscar teléfono en planilla', 'Leer IDs de la planilla', 'Leer encabezados de la planilla', 'Decidir fila de la planilla', '¿Acción de la planilla?', 'Agregar fila', 'Actualizar fila'];
+const NODOS_DE_CRM = ['Prospecto para la planilla', 'Esperar la otra fila', 'Buscar teléfono en planilla', 'Leer IDs de la planilla', 'Leer encabezados de la planilla', 'Decidir fila de la planilla', '¿Acción de la planilla?', 'Agregar fila', 'Actualizar fila'];
 const copia = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const mod = (r: string): string => readFileSync(join(RAIZ, 'Flujos', 'src', 'modulos', r), 'utf8');
 const lib = (n: string): string => readFileSync(join(VM, 'src', 'lib', n), 'utf8');
@@ -355,11 +355,17 @@ const EXT_PEDIDO = (extra: J = {}): J => ({ lineas: [{ producto: 'tacos de birri
 const EXT_RESERVA: J = { personas: 4, fecha: '2026-10-09', hora: '20:00', zona: 'salón', nombre: 'Carlos Pérez', celebracion: '', requerimiento: '' };
 
 /** Lo que el cliente y el restaurante reciben en un turno: lo único que el miniCRM NO puede alterar. */
-const salida = (t: ResultadoTurno): J => JSON.parse(JSON.stringify({
+// La referencia del pedido (`ped-AAAA-MM-DD-NNNN-<hora en base 36>`) y su código corto (`#XXXX`, `N.º XXXX` o `XXXX · nombre`, los 4 últimos del sufijo) salen del reloj. «Esperar la otra fila» (16/12/2026) adelanta el reloj
+// congelado 1 u 8 s en los turnos con planilla y el baseline (sin la rama) no tiene esa espera: el sufijo difiere solo por eso. Se normaliza ESE sufijo y su código; nada más.
+const sinRelojDeLaReferencia = (json: string): string => json
+  .replace(/((?:ped|res)-\d{4}-\d{2}-\d{2}-\d{4}-)[a-z0-9]+/g, '$1SUFIJO')
+  .replace(/(N\.º |#|RESERVA |consulta )[A-Z0-9]{4}(?![A-Za-z0-9])/g, '$1CODIGO')
+  .replace(/(?<![A-Za-z0-9])[A-Z0-9]{4}( · )/g, 'CODIGO$1');
+const salida = (t: ResultadoTurno): J => JSON.parse(sinRelojDeLaReferencia(JSON.stringify({
   mensajes: t.mensajes.map((m) => [m.nodo, m.a, m.tipo, m.cuerpo, m.payload, m.ok]),
   avisos: t.avisos.map((m) => [m.nodo, m.a, m.tipo, m.cuerpo, m.payload, m.ok]),
   cierres: t.llamadas.cierre, ingesta: t.llamadas.ingesta, cotejo: t.llamadas.cotejo, fallo: t.fallo ? t.fallo.mensaje : null,
-}).replace(/wamid[._]ENT\d+/g, 'wamid.ENT'));   // el id del mensaje ENTRANTE lo numera el arnés de pruebas (un contador global): no es salida del flujo
+}).replace(/wamid[._]ENT\d+/g, 'wamid.ENT')));   // el id del mensaje ENTRANTE lo numera el arnés de pruebas (un contador global): no es salida del flujo
 
 /** La conversación completa: saludo, pedido (QR), comprobante que cuadra, reserva, derivación. Devuelve los turnos en orden. */
 function conversacion(w: Mundial, extraccionPedido: J = EXT_PEDIDO()): { nombre: string; t: ResultadoTurno }[] {
@@ -904,11 +910,11 @@ describe('aceptación sobre el JSON versionado', () => {
     expect(r.status).not.toBe(0);
     expect(r.stderr).toMatch(/difiere de lo que arma la plantilla/);
   });
-  it('el tope de nodos de producción es 84 (81 + 3 de la rama del guardado de la imagen saliente) y el 3727 lleva exactamente 8 nodos más que el vivo', () => {
+  it('el tope de nodos de producción es 84 (81 + 3 de la rama del guardado de la imagen saliente) y el 3727 lleva exactamente 9 nodos más que el vivo (8 + «Esperar la otra fila», 16/12/2026; el tope sube de 86 a 87)', () => {
     const vivo = leer('venta-minima.qtaco.json');
-    expect(CRM.nodes.length).toBe(vivo.nodes.length + 8);
-    expect(readFileSync(join(VM, 'construir.mjs'), 'utf8')).toMatch(/const TOPE_DE_NODOS = 86;/);
-    expect(CRM.nodes.length).toBeLessThanOrEqual(86);
+    expect(CRM.nodes.length).toBe(vivo.nodes.length + 9);
+    expect(readFileSync(join(VM, 'construir.mjs'), 'utf8')).toMatch(/const TOPE_DE_NODOS = 87;/);
+    expect(CRM.nodes.length).toBeLessThanOrEqual(87);
   });
 });
 

@@ -336,6 +336,8 @@ function mundo(op: Opciones = {}) {
       // La RÁFAGA (`Flujos/src/core/rafaga/`, 25/11/2026): este mundo no duerme el Wait y el servidor no devuelve ningún otro mensaje del hilo, así que cada turno responde SOLO (como antes
       // de la pieza). La ráfaga con varios mensajes se prueba en `agenda-minima-rafaga.test.ts`.
       case 'Esperar ráfaga': return [items];
+      // «Esperar la otra fila» (módulo `crm`, 16/12/2026): el mundo no duerme; deja pasar los ítems a la rama del miniCRM, que termina sin tocar la conversación.
+      case 'Esperar la otra fila': return [items];
       case 'Consultar ráfaga': return [cada(() => [{ rafaga: { v: 1, fragmentos: [] } }])];
       default:
         throw new Error(`el n8n de mentira no sabe correr el nodo «${n.name}» (${n.type})`);

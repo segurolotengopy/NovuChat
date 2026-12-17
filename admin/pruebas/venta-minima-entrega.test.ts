@@ -324,12 +324,12 @@ describe('presupuesto de nodos de producción (Andres, 03/10/2026: 50; 30/10/202
     expect(QTACO.nodes.map((n) => n.name)).not.toContain('Entrega fallida');
   });
 
-  it('`--verificar` FALLA si un JSON de producción crece por encima de 86 nodos (76 de ahora en `venta-minima.qtaco.json`: 50 más los 9 del guardado de medios, «Guardar comprobante», los 9 del estado en el servidor y los 2 de los cupos; tope 71 → 81 por los 2 de la imagen y los 8 del miniCRM, D2 de Andres, 06/11/2026)', () => {
+  it('`--verificar` FALLA si un JSON de producción crece por encima de 87 nodos (78 de ahora en `venta-minima.qtaco.json`: 50 más los 9 del guardado de medios, «Guardar comprobante», los 9 del estado en el servidor y los 2 de los cupos; tope 71 → 81 por los 2 de la imagen y los 8 del miniCRM, D2 de Andres, 06/11/2026)', () => {
     const r = verificarEnCopia((vm) => editarJson(vm, 'venta-minima.qtaco.json', (f) => {
-      for (let i = 0; i < 9; i++) f.nodes.push({ id: `uno-de-mas-${i}`, name: `Uno de más ${i}`, type: 'n8n-nodes-base.noOp', parameters: {} } as Flujo['nodes'][number]);
+      for (let i = 0; i < 10; i++) f.nodes.push({ id: `uno-de-mas-${i}`, name: `Uno de más ${i}`, type: 'n8n-nodes-base.noOp', parameters: {} } as Flujo['nodes'][number]);
     }));
     expect(r.status).toBe(1);
-    expect(r.stderr).toMatch(/tiene 87 nodos y el tope de producción es 86/);
+    expect(r.stderr).toMatch(/tiene 88 nodos y el tope de producción es 87/);
   });
 
   it('el error de entrega es de verdad un error de n8n: `FalloDeNodo` (y no un `success` con un aviso adentro)', () => {

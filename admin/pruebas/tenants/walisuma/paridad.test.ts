@@ -86,8 +86,22 @@ function sinLaFotoExacta(flujo: Flujo): Flujo {
   if (salida && salida[0]?.['node'] === NODO_DE_FOTO_EXACTA) salida.shift();
   return x as unknown as Flujo;
 }
+/**
+ * «Esperar la otra fila» (16/12/2026, módulo `crm` común): el ÚNICO otro nodo nuevo; su única conexión es ir entre «Prospecto para la planilla» y «Buscar teléfono en planilla». Se quita y se restaura la conexión
+ * directa para comparar el resto byte a byte. Su forma exacta la prueba `crm-fila-repetida.test.ts`. Si el flujo trae otra cosa en ese lugar, no se restaura nada y la diferencia se delata.
+ */
+const NODO_DE_ESPERA_DE_FILA = 'Esperar la otra fila';
+function sinLaEsperaDeFila(flujo: Flujo): Flujo {
+  const x = clonar(flujo) as unknown as { nodes: J[]; connections: Record<string, { main: J[][] }> };
+  x.nodes = x.nodes.filter((n) => n['name'] !== NODO_DE_ESPERA_DE_FILA);
+  const de = x.connections['Prospecto para la planilla']?.main?.[0];
+  const hacia = x.connections[NODO_DE_ESPERA_DE_FILA]?.main?.[0];
+  if (de && de.length === 1 && de[0]?.['node'] === NODO_DE_ESPERA_DE_FILA && hacia && hacia.length === 1 && hacia[0]?.['node'] === 'Buscar teléfono en planilla') de[0] = hacia[0] as J;
+  delete x.connections[NODO_DE_ESPERA_DE_FILA];
+  return x as unknown as Flujo;
+}
 function diferenciasConLaCopia(ahoraConFoto: Flujo): string[] {
-  const ahora = sinLaFotoExacta(ahoraConFoto);
+  const ahora = sinLaEsperaDeFila(sinLaFotoExacta(ahoraConFoto));
   const antes = JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo;
   const d: string[] = [];
   const { nodes: nA, ...restoA } = antes as unknown as { nodes: J[] } & J;

@@ -156,19 +156,19 @@ describe('`--verificar` impone la forma del webhook del carrito y el presupuesto
     n.parameters['jsonBody'] = String(n.parameters['jsonBody']).replace(', catalogoCompleto: true', '');
   }, /«Traer configuración» no pide `catalogoCompleto: true`/);
   // Tope 71 → 81 (D2 de Andres, 06/11/2026: +2 de la imagen de las campañas y +8 del miniCRM de Q'Taco 3727): `venta-minima.qtaco.json` tiene 73 (sin el miniCRM), así que se le agregan 9 para pasar del tope.
-  rompe('el JSON de producción pasa de 84 nodos (se agregaron 9 a los 76 de ahora)', (f) => {
-    for (let i = 0; i < 9; i++) f.nodes.push({ id: `uno-mas-${i}`, name: `Uno más ${i}`, type: 'n8n-nodes-base.noOp', parameters: {} } as Flujo['nodes'][number]);
-  }, /tiene 87 nodos y el tope de producción es 86/);
-  rompe('el JSON de producción pasa de 84 nodos por MUCHO (se reintrodujeron los nodos del diseño descartado)', (f) => {
+  rompe('el JSON de producción pasa de 87 nodos (se agregaron 10 a los 78 de ahora; el tope subió 1 por «Esperar la otra fila», 16/12/2026)', (f) => {
+    for (let i = 0; i < 10; i++) f.nodes.push({ id: `uno-mas-${i}`, name: `Uno más ${i}`, type: 'n8n-nodes-base.noOp', parameters: {} } as Flujo['nodes'][number]);
+  }, /tiene 88 nodos y el tope de producción es 87/);
+  rompe('el JSON de producción pasa de 87 nodos por MUCHO (se reintrodujeron los nodos del diseño descartado)', (f) => {
     for (const nombre of ['¿Pedir enlace?', 'Pedir enlace del catálogo', 'Validar carrito', 'Carga del carrito']) {
       f.nodes.push({ id: nombre.toLowerCase().replace(/\W+/g, '-'), name: nombre, type: 'n8n-nodes-base.noOp', parameters: {} } as Flujo['nodes'][number]);
     }
     for (let i = 0; i < 8; i++) f.nodes.push({ id: `de-mas-${i}`, name: `De más ${i}`, type: 'n8n-nodes-base.noOp', parameters: {} } as Flujo['nodes'][number]);
-  }, /tiene 90 nodos y el tope de producción es 86/);
+  }, /tiene 90 nodos y el tope de producción es 87/);
 
   it('la guardia existe en `construir.mjs` (si alguien la borra, esta prueba lo dice aunque los JSON sigan limpios)', () => {
     const fuente = readFileSync(join(CARPETA_VM, 'construir.mjs'), 'utf8');
-    for (const pieza of ['const TOPE_DE_NODOS = 86', 'function guardiaDelCarrito', 'function guardiasDeEntrega', "const WEBHOOK_DEL_CARRITO = 'Carrito del catálogo'", `const MARCADOR_DEL_CARRITO = '${MARCADOR}'`, 'MARCADORES_FIJOS']) {
+    for (const pieza of ['const TOPE_DE_NODOS = 87', 'function guardiaDelCarrito', 'function guardiasDeEntrega', "const WEBHOOK_DEL_CARRITO = 'Carrito del catálogo'", `const MARCADOR_DEL_CARRITO = '${MARCADOR}'`, 'MARCADORES_FIJOS']) {
       expect(fuente, pieza).toContain(pieza);
     }
     // El marcador está declarado con su formato.
