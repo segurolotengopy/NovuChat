@@ -34,7 +34,7 @@ test.describe('Configuración: horarios', () => {
     await page.getByLabel('Lunes, desde').fill('12:00');
     await page.getByLabel('Lunes, hasta').fill('');
     await page.getByRole('button', { name: 'Guardar' }).click();
-    await expect(resultadoDeGuardar(page)).toContainText('Revisa el horario de atención');
+    await expect(resultadoDeGuardar(page)).toContainText('Revise el horario de atención');
     await expect(resultadoDeGuardar(page)).not.toContainText('Guardado');
   });
 
@@ -42,7 +42,7 @@ test.describe('Configuración: horarios', () => {
     await page.getByLabel('Martes, desde').fill('22:00');
     await page.getByLabel('Martes, hasta').fill('12:00');
     await page.getByRole('button', { name: 'Guardar' }).click();
-    await expect(resultadoDeGuardar(page)).toContainText('Revisa el horario de atención');
+    await expect(resultadoDeGuardar(page)).toContainText('Revise el horario de atención');
   });
 });
 
@@ -93,7 +93,6 @@ const CAMPOS_CON_TOPE: [RegExp, string, number][] = [
   [/^Al cerrar la conversación/, 'mensajeCierre', 300],
   [/^Si algo falla temporalmente/, 'mensajeErrorTemporal', 300],
   [/^Si no se pudo confirmar una reserva/, 'mensajeReservaNoConfirmada', 300],
-  [/^Si el servicio está suspendido/, 'mensajeComercioSuspendido', 300],
   [/^Indicaciones para el asistente/, 'instruccionesExtra', 1500],
 ];
 
@@ -146,6 +145,12 @@ test.describe('Configuración: guardado completo (CFG-01 y CFG-09)', () => {
     await expect(page.getByText('Ubicación detectada')).toBeVisible();
   });
 
+  test('NEGATIVA: los campos que ningún asistente usa no se pintan para el comercio', async ({ page }) => {
+    await expect(page.getByLabel(/^Nombre del negocio/)).toBeVisible();
+    await expect(page.getByLabel(/^Si el servicio está suspendido/)).toHaveCount(0);
+    await expect(page.getByLabel(/^Nombre de quien atiende/)).toHaveCount(0);
+  });
+
   test('CFG-01: la dirección vacía se guarda (el asistente dice que no la tiene)', async ({ page }) => {
     await page.getByLabel(/^Dirección del local/).fill('');
     await page.getByRole('button', { name: 'Guardar' }).click();
@@ -180,7 +185,7 @@ test.describe('Configuración: guardado completo (CFG-01 y CFG-09)', () => {
     const antes = (await leerDoc(`tenants/${FOGON}/config/negocio`))?.['nombreNegocio'];
     await page.getByLabel(/^Nombre del negocio/).fill('');
     await page.getByRole('button', { name: 'Guardar' }).click();
-    await expect(resultadoDeGuardar(page)).toContainText('El servidor rechazó el cambio');
+    await expect(resultadoDeGuardar(page)).toContainText('Falta el nombre del negocio');
     expect((await leerDoc(`tenants/${FOGON}/config/negocio`))?.['nombreNegocio']).toBe(antes);
   });
 
@@ -191,18 +196,18 @@ test.describe('Configuración: guardado completo (CFG-01 y CFG-09)', () => {
       const antes = (await leerDoc(`tenants/${FOGON}/config/negocio`))?.['numeroRecepcion'];
       await page.getByLabel(/^Número de recepción/).fill(valor);
       await page.getByRole('button', { name: 'Guardar' }).click();
-      await expect(resultadoDeGuardar(page)).toContainText('El servidor rechazó el cambio');
+      await expect(resultadoDeGuardar(page)).toContainText(valor === '' ? 'no puede quedar vacío' : 'lleva solo dígitos');
       expect((await leerDoc(`tenants/${FOGON}/config/negocio`))?.['numeroRecepcion']).toBe(antes);
     });
   }
 
-  test('NEGATIVA CFG-01: un número de recepción de 16 dígitos no se guarda (la pantalla corta a 15 y el servidor rechaza 16)', async ({ page }) => {
+  test('NEGATIVA CFG-01: un número de recepción de 16 dígitos no se guarda (la pantalla corta a 15 y avisa con 16)', async ({ page }) => {
     const antes = (await leerDoc(`tenants/${FOGON}/config/negocio`))?.['numeroRecepcion'];
     await page.getByLabel(/^Número de recepción/).fill('7'.repeat(20));
     expect((await page.getByLabel(/^Número de recepción/).inputValue()).length).toBe(15);
     await escribirSinTope(page, /^Número de recepción/, '7'.repeat(16));
     await page.getByRole('button', { name: 'Guardar' }).click();
-    await expect(resultadoDeGuardar(page)).toContainText('El servidor rechazó el cambio');
+    await expect(resultadoDeGuardar(page)).toContainText('lleva solo dígitos');
     expect((await leerDoc(`tenants/${FOGON}/config/negocio`))?.['numeroRecepcion']).toBe(antes);
   });
 

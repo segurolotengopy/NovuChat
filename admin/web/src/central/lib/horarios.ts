@@ -54,7 +54,7 @@ export function errorDelDia(d: DiaHorario): string | null {
     if (t.desde === '' && t.hasta === '') {
       // Un solo tramo vacío es un día sin datos; un turno agregado y vacío, no.
       if (unico) return null;
-      return `Completa el turno ${i + 1} o quítalo.`;
+      return `Complete el turno ${i + 1} o quítelo.`;
     }
     if (t.desde === '') return `Falta la hora de apertura${turno}.`;
     if (t.hasta === '') return `Falta la hora de cierre${turno}.`;

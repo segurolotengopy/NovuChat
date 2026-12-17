@@ -29,7 +29,7 @@ export const TEXTO_IMAGEN_DEL_ASISTENTE = 'Imagen enviada por el asistente. Verl
 export const TEXTO_VENCIDO_ENVIADO = 'El archivo ya no está disponible (los archivos enviados se guardan 30 días).';
 export const AVISO_DESCARGA_ENVIADO = 'Archivo enviado desde la consola de su negocio.';
 export const AVISO_WA_ME =
-  'Lo que escribas por aquí queda FUERA del sistema (no aparece en la conversación ni cuenta como conversación del asistente) y no reemplaza a «Tomar».';
+  'Lo que escriba por aquí queda FUERA del sistema (no aparece en la conversación ni cuenta como conversación del asistente) y no reemplaza a «Tomar».';
 /** Alerta obligatoria ANTES de descargar un documento (nunca se abre en la consola). */
 export const AVISO_DESCARGA = 'Archivo enviado por un cliente: no lo abra si no confía; puede contener virus.';
 /** Tipo del Blob de una descarga: nunca el mime del archivo, para que no se pueda abrir inline. */

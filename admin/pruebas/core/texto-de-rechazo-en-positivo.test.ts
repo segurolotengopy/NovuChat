@@ -25,11 +25,10 @@ describe('los textos fijos de rechazo', () => {
     expect(base.textos.cortes).toBe(TEXTO_WALISUMA);
     expect(base.textos.cortes).not.toMatch(PROHIBIDO);
   });
-  it('Casa Bermejo: `BM_TEXTO_CORTES` es el texto elegido (tuteado) y no lleva palabras prohibidas', () => {
-    const bm = readFileSync(join(RAIZ, 'Flujos/clientes/casa-bermejo/src/lib/bm.js'), 'utf8');
-    const m = bm.match(/const BM_TEXTO_CORTES = '([^']*)';/);
-    expect(m?.[1]).toBe(TEXTO_BERMEJO);
-    expect(m?.[1]).not.toMatch(PROHIBIDO);
+  it('Casa Bermejo: el dato `textos.cortes` (antes `BM_TEXTO_CORTES`, movido a `config-base.json` en E2) es el texto elegido (tuteado) y no lleva palabras prohibidas', () => {
+    const base = JSON.parse(readFileSync(join(RAIZ, 'admin/scripts/datos/casa-bermejo/config-base.json'), 'utf8')) as J;
+    expect(base.textos.cortes).toBe(TEXTO_BERMEJO);
+    expect(base.textos.cortes).not.toMatch(PROHIBIDO);
   });
   it('los flujos armados llevan el texto nuevo y ninguno el viejo', () => {
     const walisuma = readFileSync(join(RAIZ, 'Flujos/clientes/walisuma/walisuma.json'), 'utf8');

@@ -6,6 +6,7 @@ import { cuentasDe, guardarUltima } from './core/lib/cuentaActiva';
 import { Proteger } from './core/componentes/Proteger';
 import { Marca } from './central/componentes/Marca';
 import { BotonMenu } from './central/componentes/BotonMenu';
+import { GruposDelMenu } from './central/componentes/GruposDelMenu';
 import { useMenuLateral } from './central/lib/useMenuLateral';
 import { EncabezadoComercio } from './central/componentes/EncabezadoComercio';
 import { SiNoOculta, useConsolaOculta } from './central/componentes/ConsolaOculta';
@@ -169,6 +170,8 @@ function Cabecera() {
         seccionDeInicio={seccionDelInicio({ propietario: permisos.propietario, cuentas: cuentas.length })} />
       {!esEscritorio && abierto && <div className="menu-velo" onClick={cerrar} aria-hidden="true" />}
       <nav id="menu-lateral" aria-label="Menú principal" className="menu-lateral" inert={!abierto}>
+        {/* Los enlaces y sus condiciones se deciden AQUÍ; `GruposDelMenu` solo los reparte por grupo (`menuGrupos.ts`). */}
+        <GruposDelMenu pathname={pathname}>
         {permisos.propietario && <NavLink to="/negocios">Negocios</NavLink>}
         {permisos.propietario && <NavLink to="/bitacora">Bitácora</NavLink>}
         {tenantId && esPersona && <NavLink to={`/negocio/${tenantId}/inicio`}>Inicio</NavLink>}
@@ -216,6 +219,7 @@ function Cabecera() {
           <NavLink to={`/negocio/${tenantId}/reclamos`}>Reclamos</NavLink>}
         {tenantId && esAdminDelNegocio &&
           <NavLink to={`/negocio/${tenantId}/bitacora`}>Bitácora</NavLink>}
+        </GruposDelMenu>
         {/* «Mi cuenta» y «Salir» viven al pie del menú (17/11/2026): la barra de arriba queda solo con ☰ y la marca. */}
         <div className="menu-pie">
           {/* Con varias cuentas se ofrece volver al selector (salvo que ya se esté

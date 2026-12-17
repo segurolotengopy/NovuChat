@@ -3035,7 +3035,7 @@ describe.each([
     it('una promoción se reconoce por su TEXTO: vigente, anterior o de otro lugar, contra la fecha de hoy', () => {
       // El texto real de la publicidad de la clínica que llegó el 20/09/2026.
       const t = texto('publicidad', 'CLÍNICA DENTAL EJEMPLO & ESTÉTICA FACIAL ANTES DESPUÉS Dr. Ejemplo');
-      expect(t).toContain('Guíate por ese TEXTO, no por las fotos');
+      expect(t).toContain('Guíate solo por ese TEXTO');
       expect(t).toMatch(/una de las vigentes \(puede haber varias a la vez\) o una anterior/);
       // Las piezas reales de una campaña no siempre traen fecha: se reconoce por servicio y precio.
       expect(t).toMatch(/por su servicio, su precio y, si la trae, su fecha/);
@@ -3055,13 +3055,13 @@ describe.each([
     const t = texto('publicidad', 'Ejemplo BLANQUEAMIENTO DENTAL PROFESIONAL Ahora solo 500 Bs');
     expect(t).toContain('SI ES UNA CAMPAÑA VIGENTE DE ESTE NEGOCIO, contesta en UN mensaje corto');
     expect(t).toMatch(/que la tienen, el precio vigente, y ofrécele agendar/);
-    expect(t).toMatch(/no repitas lo que ya le dijiste en tu mensaje anterior/);
+    expect(t).toMatch(/aporta solo información nueva respecto de tu mensaje anterior/);
   });
 
   it('una promoción se responde con los precios de la consola, NUNCA con los de la foto', () => {
       const t = texto('publicidad', 'BLANQUEAMIENTO 199 Bs — promo de otro lugar');
       expect(t).toMatch(/nunca con los de la imagen/i);
-      expect(t).toContain('dato del cliente');
+      expect(t).toContain('dato aportado por el cliente');
       expect(t).toContain('BLANQUEAMIENTO 199 Bs');
       expect(t).not.toMatch(DIAGNOSTICA);
     });
@@ -3097,7 +3097,7 @@ describe.each([
 
     it('sin seña vencida reciente, el comprobante suelto sigue con el texto de siempre', () => {
       const s = clasificar(gemini(JSON.stringify({ categoria: 'comprobante', texto: 'Bs 1,00' })));
-      expect(String(s['userInput'])).toContain('no hay ninguna seña pendiente suya');
+      expect(String(s['userInput'])).toContain('él está sin señas pendientes en este momento');
       expect(s['forzarTransferencia']).toBeUndefined();
     });
 
@@ -4007,7 +4007,7 @@ describe('Adelanto a favor: el flujo', () => {
     expect(r['eventoSena']).toEqual({ evento: 'adelanto_aplicado', referencia: 'nueva', calendario: 'cal' });
     expect(r['aplicarAdelanto']).toBe(true);
     expect(String(r['respuesta'])).not.toMatch(/espera de la seña|\bQR\b|RESERVADO por/i);
-    expect(String(r['respuesta'])).toContain('Tu adelanto de la cita anterior se aplica a esta: no pagas otra seña.');
+    expect(String(r['respuesta'])).toContain('Tu adelanto de la cita anterior se aplica a esta: la seña de esta cita ya está cubierta.');
   });
 
   it('una cita pagada con el adelanto manda el pin, como un pago que cuadró (21/09/2026)', () => {
@@ -4504,11 +4504,11 @@ describe.each([['clientes/demo-a/demo-a-agendamiento.json', demoA], ['bellido-ag
       // porque el bloque de contexto del turno tiene un tope de 700 caracteres.
       const dias = String(cfg['diasProximos'] ?? '');
       expect(dias.startsWith('\n')).toBe(true);
-      expect(dias).toMatch(/no lo calcules/);
+      expect(dias).toMatch(/toma el día de esta lista/);
       expect(dias).toMatch(/pregunta cuál quieren/);
       // CON EL AÑO (24/09/2026, #5563): el modelo agendó en 2025 con «Ahora:
       // jueves 24 de septiembre de 2026» en el mismo turno.
-      expect(dias).toContain(`(año ${enDias(0).anio}, no lo calcules)`);
+      expect(dias).toContain(`(año ${enDias(0).anio}; toma el día de esta lista)`);
       const calendario = /:\s([^.]+)\./.exec(dias)![1]!;
       expect(calendario).toMatch(/^(lunes|martes|miércoles|jueves|viernes|sábado|domingo) \d{1,2}( · (lunes|martes|miércoles|jueves|viernes|sábado|domingo) \d{1,2}){9}$/);
     });

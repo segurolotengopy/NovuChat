@@ -51,7 +51,7 @@ export function MiCuenta() {
       // Se responde igual que en el caso bueno: decir «ese correo no existe»
       // le confirmaría a un desconocido qué cuentas hay.
     }
-    setEstado(`Te enviamos un enlace a ${correo}. Ábrelo y elige tu contraseña nueva.`);
+    setEstado(`Le enviamos un enlace a ${correo}. Ábralo y elija su contraseña nueva.`);
   };
 
   const cambiar = async (evento: React.FormEvent) => {
@@ -62,26 +62,26 @@ export function MiCuenta() {
       setError(`La contraseña necesita al menos ${MINIMO_CONTRASENA} caracteres.`); return;
     }
     if (nueva !== repetida) {
-      setError('Las dos contraseñas no son iguales. Revísalas.'); return;
+      setError('Las dos contraseñas no son iguales. Revíselas.'); return;
     }
-    if (!usuario) { setError('Tu sesión se cerró. Vuelve a entrar.'); return; }
+    if (!usuario) { setError('Su sesión se cerró. Vuelva a entrar.'); return; }
 
     setOcupado(true);
     try {
       await updatePassword(usuario, nueva);
       setNueva(''); setRepetida('');
-      setEstado('Listo, tu contraseña quedó cambiada. La próxima vez entra con la nueva.');
+      setEstado('Listo, su contraseña quedó cambiada. La próxima vez entre con la nueva.');
     } catch (e) {
       const codigo = (e as { code?: string }).code ?? '';
       if (codigo === 'auth/requires-recent-login') {
         // No es un error del usuario y no conviene que lo parezca.
         setError('Por seguridad, para cambiar la contraseña hace falta haber entrado '
-               + 'hace poco. Te mandamos un enlace por correo y lo resuelves desde ahí.');
+               + 'hace poco. Le mandamos un enlace por correo y lo resuelve desde ahí.');
         await enviarEnlace();
       } else if (codigo === 'auth/weak-password') {
-        setError('Esa contraseña es demasiado fácil de adivinar. Prueba con una más larga.');
+        setError('Esa contraseña es demasiado fácil de adivinar. Pruebe con una más larga.');
       } else {
-        setError('No se pudo cambiar la contraseña. Prueba de nuevo en unos minutos.');
+        setError('No se pudo cambiar la contraseña. Intente de nuevo en unos minutos.');
       }
     } finally {
       setOcupado(false);
@@ -91,15 +91,15 @@ export function MiCuenta() {
   return (
     <section>
       <h2>Mi cuenta</h2>
-      <p className="text-muted">Entraste como <strong>{correo}</strong>.</p>
+      <p className="text-muted">Entró como <strong>{correo}</strong>.</p>
 
       {conGoogle ? (
         <div className="card elev-sm" style={{ maxWidth: '34rem' }}>
           <h3 className="card-kicker">Contraseña</h3>
           <p className="card-body">
-            Tu cuenta entra con Google, así que no tiene una contraseña en este
-            panel: la administra Google, junto con tu segundo factor. Para
-            cambiarla, hazlo desde tu cuenta de Google.
+            Su cuenta entra con Google, así que no tiene una contraseña en este
+            panel: la administra Google, junto con su segundo factor. Para
+            cambiarla, hágalo desde su cuenta de Google.
           </p>
         </div>
       ) : (
@@ -116,7 +116,7 @@ export function MiCuenta() {
                    value={repetida} onChange={(e) => setRepetida(e.target.value)} />
           </label>
           <p className="text-muted">
-            Al menos {MINIMO_CONTRASENA} caracteres. Una frase que recuerdes —tres o cuatro
+            Al menos {MINIMO_CONTRASENA} caracteres. Una frase que recuerde —tres o cuatro
             palabras juntas— es más segura y más fácil que una palabra con
             símbolos raros.
           </p>

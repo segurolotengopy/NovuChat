@@ -1,5 +1,7 @@
 import { deleteField, serverTimestamp } from 'firebase/firestore';
 import { PALETA_POR_DEFECTO } from './paletas';
+import { IDS_CAMPOS } from '../../../../functions/src/central/campos-del-asistente';
+import type { IdCampo } from '../../../../functions/src/central/campos-del-asistente';
 
 /**
  * EL DOCUMENTO QUE LA PANTALLA «CONFIGURACIÓN» MANDA A `tenants/{t}/config/negocio`.
@@ -34,13 +36,74 @@ export type EntradaPayloadNegocio = {
   /** El horario ya escrito: `{ lun: '09:00-18:00', dom: 'cerrado' }`; un día sin datos no está. */
   horarios?: Record<string, string>;
   catalogoWeb: boolean;
+  /**
+   * Las claves de Firestore que NO se mandan (los campos que el asistente de este
+   * comercio no usa y la pantalla no pinta). `updateDoc` fusiona: lo que ya estaba
+   * guardado queda intacto, y no se escribe ni un valor por defecto (p. ej.
+   * `tratamiento: 'usted'`) que el comercio nunca eligió. Sin ella, la salida es la de siempre.
+   * Nunca puede quitar el sello (`actualizadoPor`/`actualizadoEn`): lo exige la regla.
+   */
+  omitir?: ReadonlySet<string>;
   /** `auth.currentUser?.uid ?? ''`. */
   uid: string;
 };
 
+/** El trato que el servidor aplica si el comercio nunca eligió uno. Lo ata `configuracion-campos.test.ts`. */
+export const TRATAMIENTO_SIN_ELEGIR = 'tu';
+
+/**
+ * POR QUÉ el servidor rechazaría los dos datos que exige, dicho con su nombre (en vez de «Revise los datos»).
+ * El número vacío se acepta SOLO si el documento no lo tenía: entonces ni se manda (la regla no admite la cadena
+ * vacía, y un comercio sin número no podía guardar NADA: CEAMI, 15/12/2026). Si lo tenía, vaciarlo se avisa.
+ */
+export function errorDatosObligatorios(
+  datos: Record<string, string>, guardados: { numeroRecepcion: string }, ve: (id: IdCampo) => boolean,
+): string | null {
+  if (ve('nombreNegocio') && (datos['nombreNegocio'] ?? '').trim() === '') {
+    return 'Falta el nombre del negocio. Escríbalo para poder guardar.';
+  }
+  if (!ve('numeroRecepcion')) return null;
+  const numero = (datos['numeroRecepcion'] ?? '').trim();
+  if (numero === '') {
+    return guardados.numeroRecepcion === '' ? null
+      : 'El número de recepción no puede quedar vacío: ahí llegan los avisos de su asistente. Escriba el número nuevo o deje el anterior.';
+  }
+  return /^[0-9]{8,15}$/.test(numero) ? null
+    : 'El número de recepción lleva solo dígitos (de 8 a 15), con el código del país y sin el signo +. Por ejemplo: 59170000000.';
+}
+
+/** Las claves del documento que el sello exige y que `omitir` no puede quitar. */
+const CLAVES_DEL_SELLO: ReadonlySet<string> = new Set(['actualizadoPor', 'actualizadoEn']);
+
+/**
+ * Las claves de `config/negocio` que escribe cada campo de Configuración. Los
+ * demás ids del manifiesto (`sena`, `catalogo`…) no viven en este documento.
+ */
+const CLAVES_POR_CAMPO: Record<IdCampo, readonly string[]> = {
+  nombreNegocio: ['nombreNegocio'], descripcion: ['descripcion'], direccion: ['direccion'],
+  direccionMaps: ['direccionMaps', 'ubicacion'], numeroRecepcion: ['numeroRecepcion'],
+  calendarioId: ['calendarioId'], politicaCancelacion: ['politicaCancelacion'],
+  horario: ['horarios'], nombreAsistente: ['nombreAsistente'], nombreQuienAtiende: ['nombreQuienAtiende'],
+  tratamiento: ['tratamiento'], estiloEmojis: ['estiloEmojis'], instruccionesExtra: ['instruccionesExtra'],
+  mensajeCierre: ['mensajeCierre'], mensajeErrorTemporal: ['mensajeErrorTemporal'],
+  mensajeReservaNoConfirmada: ['mensajeReservaNoConfirmada'],
+  mensajeComercioSuspendido: ['mensajeComercioSuspendido'],
+  catalogoWeb: ['catalogoWebActivo', 'paleta'],
+  sena: [], costoDelivery: [], recargoFlota: [], catalogo: [], campanaRespuestaDirecta: [], duracionServicio: [],
+};
+
+/** De los campos visibles a las claves que NO se mandan. Es lo que la pantalla pasa como `omitir`. */
+export function clavesAOmitir(visibles: ReadonlySet<IdCampo>): Set<string> {
+  const fuera = new Set<string>();
+  for (const id of IDS_CAMPOS) {
+    if (!visibles.has(id)) for (const k of CLAVES_POR_CAMPO[id]) fuera.add(k);
+  }
+  return fuera;
+}
+
 export function payloadNegocio(e: EntradaPayloadNegocio): Record<string, unknown> {
-  const { datos, direccionMaps, ubicacion, teniaUbicacion, nombre, teniaNombreAsistente, horarios, catalogoWeb, uid, quienAtiende = '', teniaQuienAtiende = false } = e;
-  return {
+  const { omitir, datos, direccionMaps, ubicacion, teniaUbicacion, nombre, teniaNombreAsistente, horarios, catalogoWeb, uid, quienAtiende = '', teniaQuienAtiende = false } = e;
+  const documento: Record<string, unknown> = {
     ...datos,
     ...(direccionMaps !== '' || teniaUbicacion.direccionMaps ? { direccionMaps } : {}),
     // NÚMEROS en un mapa, o el campo se quita: nunca la cadena vacía, que
@@ -61,6 +124,11 @@ export function payloadNegocio(e: EntradaPayloadNegocio): Record<string, unknown
     actualizadoPor: uid,
     actualizadoEn: serverTimestamp(),
   };
+  // Sin número no se manda la clave: la regla rechaza la cadena vacía y con ella el formulario entero.
+  const numero = (datos['numeroRecepcion'] ?? '').trim();
+  if (numero === '') delete documento['numeroRecepcion']; else documento['numeroRecepcion'] = numero;
+  if (omitir) for (const k of omitir) if (!CLAVES_DEL_SELLO.has(k)) delete documento[k];
+  return documento;
 }
 
 /**
@@ -78,7 +146,9 @@ export function datosDeNegocio(v: Record<string, unknown>): Record<string, strin
     numeroRecepcion: String(v['numeroRecepcion'] ?? ''),
     calendarioId: String(v['calendarioId'] ?? ''),
     politicaCancelacion: String(v['politicaCancelacion'] ?? ''),
-    tratamiento: String(v['tratamiento'] ?? 'usted'),
+    // El MISMO valor que aplica el servidor cuando el comercio no eligió (`tratamientoEfectivo`, prompt.ts).
+    // Con otro, la pantalla muestra un trato que el asistente no usa y «Guardar» lo cambia sin que nadie lo pida.
+    tratamiento: String(v['tratamiento'] ?? TRATAMIENTO_SIN_ELEGIR),
     estiloEmojis: String(v['estiloEmojis'] ?? 'pocos'),
     mensajeCierre: String(v['mensajeCierre'] ?? ''),
     mensajeErrorTemporal: String(v['mensajeErrorTemporal'] ?? ''),

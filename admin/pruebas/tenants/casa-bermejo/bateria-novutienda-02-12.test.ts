@@ -84,7 +84,10 @@ describe('3. T2 (pesos) desde 591', () => {
     const c = cuerpos(t);
     expect(lineas(m), c).toEqual([['microondas-premier-20-lt', 2]]);
     expect(c, c).toContain('1.960');
-    expect(c, c).not.toMatch(/262\.000|131\.000|ARS|\$ /);
+    // B18 (botón de Andres del 15/12/2026): el mismo mensaje explica por qué se atiende en Bs; fuera de esa frase, ningún monto ni moneda de pesos.
+    const frase = /Tu carrito venía en pesos argentinos \(ARS\)\. Como nos escribes desde un número de Bolivia, te atiendo en bolivianos \(Bs\)[^.]*\./;
+    expect(c, c).toMatch(frase);
+    expect(c.replace(frase, ''), c).not.toMatch(/262\.000|131\.000|ARS|\$ /);
   });
 });
 

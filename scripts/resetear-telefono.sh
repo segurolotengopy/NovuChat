@@ -51,8 +51,9 @@ done
 [[ -z "$CONFIRMO" || "$APLICAR" = 1 ]] || { echo "✗ --confirmo solo va con --aplicar" >&2; exit 2; }
 [[ "$APLICAR" = 0 || "$CONFIRMO" == "$TENANT" ]] || { echo "✗ --aplicar exige --confirmo <el mismo comercio>" >&2; exit 2; }
 [[ -z "$TEL" || -z "$QUIEN" ]] || { echo "✗ --tel y --quien son excluyentes" >&2; exit 2; }
-# Los demos, el ensayo y la cuenta de NovuChat no se resetean (lo repite el .mjs; acá se corta antes de leer nada).
-[[ ! "$TENANT" =~ ^(novuchat.*|ensayo|demo(-.*)?)$ ]] || { echo "✗ --tenant: los demos y NovuChat no se resetean" >&2; exit 2; }
+# Los demos, el ensayo y la cuenta de NovuChat no se resetean (lo repite el .mjs; acá se corta antes de leer nada). Excepción (15/12/2026,
+# botón de Andres): `novuchat` exacto, el chat de captación de NovuChat, con los teléfonos de la lista cerrada.
+[[ "$TENANT" == "novuchat" || ! "$TENANT" =~ ^(novuchat.*|ensayo|demo(-.*)?)$ ]] || { echo "✗ --tenant: los demos y NovuChat no se resetean (salvo el chat de captación: --tenant novuchat)" >&2; exit 2; }
 case "$QUIEN" in
   "") [[ "$TEL" =~ ^[0-9]{8,15}$ ]] || { echo "✗ --tel: solo dígitos (8 a 15), o --quien andres|silvana|emil" >&2; exit 2; } ;;
   andres) FIN_QUIEN="7339" ;;

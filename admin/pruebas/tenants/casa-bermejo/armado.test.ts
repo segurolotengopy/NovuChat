@@ -12,6 +12,8 @@ import { describe, expect, it } from 'vitest';
 import * as C from '../../../../Flujos/clientes/casa-bermejo/construir.mjs';
 // @ts-expect-error — el módulo común es un .mjs
 import { cargaConCarrito, WEBHOOK_DEL_CARRITO } from '../../../../Flujos/src/modulos/catalogo-web/carrito-del-catalogo.mjs';
+// @ts-expect-error el módulo de venta digital es un .mjs sin tipos
+import { NODOS_DE_CRM } from '../../../../Flujos/src/modulos/venta-digital/construir-venta.mjs';
 // @ts-expect-error — el módulo común es un .mjs
 import { NODOS_DEL_GUARDADO as GUARDADO } from '../../../../Flujos/src/core/sin-agente/guardado.mjs';
 // La rama del guardado de la imagen SALIENTE del asistente (16/11/2026): por media id son estos 4 nodos.
@@ -20,6 +22,7 @@ const INDICADOR = ['¿Indicador de escritura activo?', 'Indicador de escritura']
 import { GEMELOS_DE_CORE, textoConSembrado } from '../../lib/gemelos-de-core';
 import type { Flujo, J } from '../../lib/flujo';
 import { PRODUCCION, PRUEBA } from './mundo';
+import { RUTAS_RELATIVAS_E3 } from './librerias-comunes-e3';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const RAIZ = join(AQUI, '../../../..');
@@ -33,19 +36,19 @@ const nombres = (f: Flujo): string[] => (f.nodes as J[]).map((x) => String(x['na
 const corrida = (...args: string[]) => spawnSync(process.execPath, [join(CARPETA, 'construir.mjs'), ...args], { encoding: 'utf8', env: entornoDelEmulador({}) });
 
 describe('tamaño y composición', () => {
-  it('como máximo 64 nodos (2 del indicador de escritura, 21/11/2026; 47 + 9 del guardado de medios + el nodo que trae el catálogo + 4 del guardado de la imagen saliente + 1 el webhook del carrito, excepción D9-a de Andres, 24/11/2026): producción 64 exactos, prueba 58', () => {
-    expect(PRODUCCION.nodes.length).toBe(64);
-    expect(PRUEBA.nodes.length).toBe(58);
-    expect(C.TOPE_DE_NODOS).toBe(64);
+  it('como máximo 72 nodos (2 del indicador de escritura, 21/11/2026; 47 + 9 del guardado de medios + el nodo que trae el catálogo + 4 del guardado de la imagen saliente + 1 el webhook del carrito, excepción D9-a de Andres, 24/11/2026): producción 64 exactos, prueba 58; +8 la rama del miniCRM (módulo `crm`, 14/12/2026, reclamo de Andres; mismo caso que Walisuma): producción 72 exactos, prueba 66', () => {
+    expect(PRODUCCION.nodes.length).toBe(72);
+    expect(PRUEBA.nodes.length).toBe(66);
+    expect(C.TOPE_DE_NODOS).toBe(72);
   });
   it('los 11 nodos del PR-3 están (el esqueleto de 36 más 11), sin repetirse', () => {
     for (const n of C.NODOS_DEL_PR3 as string[]) { expect(nombres(PRODUCCION)).toContain(n); expect(nombres(PRUEBA)).toContain(n); }
     expect(new Set(C.NODOS_DEL_PR3).size).toBe(11);
   });
-  it('NEGADO: un flujo con más de 64 nodos viola la guardia', () => {
+  it('NEGADO: un flujo con más de 72 nodos viola la guardia', () => {
     const f = clonar(PRODUCCION);
     for (let i = 0; i < 1; i++) f.nodes.push({ id: `extra-${i}`, name: `Extra ${i}`, type: 'n8n-nodes-base.noOp', typeVersion: 1, position: [0, 0], parameters: {} } as never);
-    expect(C.guardias('produccion', f).join(' ')).toMatch(/tiene 65 nodos y el tope es 64/);
+    expect(C.guardias('produccion', f).join(' ')).toMatch(/tiene 73 nodos y el tope es 72/);
   });
   it('los id de nodo son nombres cortos (nunca UUID) y los nombres y los id no se repiten', () => {
     for (const f of [PRODUCCION, PRUEBA]) {
@@ -60,14 +63,15 @@ describe('tamaño y composición', () => {
     expect(nombres(PRUEBA)).toContain('Entrada de prueba');
     for (const n of C.NODOS_DEL_RECEPTOR as string[]) { expect(nombres(PRODUCCION)).toContain(n); expect(nombres(PRUEBA)).not.toContain(n); }
   });
-  it('las medidas: 2 del indicador de escritura, 6 del receptor, 8 de entrada (con el catálogo), 1 de puerta, 13 de medios, 9 de salida, 11 de la venta, 9 del guardado, 4 del guardado de la imagen saliente y 1 del webhook del carrito (solo producción)', () => {
+  it('las medidas: 2 del indicador de escritura, 6 del receptor, 8 de entrada (con el catálogo), 1 de puerta, 13 de medios, 9 de salida, 11 de la venta, 9 del guardado, 4 del guardado de la imagen saliente y 1 del webhook del carrito (solo producción), más los 8 de la rama del miniCRM', () => {
     const MEDIOS = ['¿Bajar medio?', 'Obtener URL del medio (general)', '¿Tamaño aceptable?', 'Descargar medio', '¿Es audio?', 'Transcribir audio', 'Preparar transcripción', 'Guardar comprobante', '¿Es un documento?', 'Describir documento', 'Describir imagen', 'Preparar imagen', 'Medio no aceptado'];
     const ENTRADA = ['Config base', 'Carga de entrada', 'Traer configuración', 'Traer catálogo', 'Config del negocio', 'Normalizar entrada', '¿Reportar? (entrante)', 'Reportar mensaje (entrante)'];
     const SALIDA = ['Armar mensajes', '¿Meta aceptó?', '¿Enviar de verdad?', 'Enviar a WhatsApp', '¿Falló el envío?', 'Enviar respaldo', '¿Reportar? (saliente)', 'Reportar mensaje (saliente)', 'Resumen del turno'];
     const todos = [...C.NODOS_DEL_RECEPTOR, ...ENTRADA, 'Puerta del turno', ...MEDIOS, ...SALIDA, ...C.NODOS_DEL_PR3, ...GUARDADO, ...SALIENTE, ...INDICADOR];
     expect(new Set(todos).size).toBe(63);
-    expect([...nombres(PRODUCCION)].sort()).toEqual([...todos, WEBHOOK_DEL_CARRITO].sort());
+    expect([...nombres(PRODUCCION)].sort()).toEqual([...todos, ...NODOS_DE_CRM, WEBHOOK_DEL_CARRITO].sort());
     expect([...nombres(PRUEBA)]).not.toContain(WEBHOOK_DEL_CARRITO);
+    expect([...nombres(PRUEBA)].filter((n) => (NODOS_DE_CRM as string[]).includes(n)).length).toBe(8);
   });
 });
 
@@ -156,7 +160,7 @@ describe('el flujo completo: conexiones y guardias de la venta', () => {
       crecio = false;
       for (const [de, s] of Object.entries(c)) if (!alcanzan.has(de) && ((s as J).main as J[][]).some((o) => (o ?? []).some((x: J) => alcanzan.has(String(x['node']))))) { alcanzan.add(de); crecio = true; }
     }
-    const sueltos = nombres(PRODUCCION).filter((n) => !alcanzan.has(n) && !(GUARDADO as string[]).includes(n) && !SALIENTE.includes(n) && !INDICADOR.includes(n) && !['Rechazar (401)', 'Guardar comprobante', 'Resumen del turno', 'Reportar mensaje (saliente)', '¿Meta aceptó?', 'Armar mensajes', '¿Enviar de verdad?', 'Enviar a WhatsApp', '¿Falló el envío?', 'Enviar respaldo', '¿Reportar? (saliente)'].includes(n));
+    const sueltos = nombres(PRODUCCION).filter((n) => !alcanzan.has(n) && !(GUARDADO as string[]).includes(n) && !SALIENTE.includes(n) && !INDICADOR.includes(n) && !(NODOS_DE_CRM as string[]).includes(n) && !['Rechazar (401)', 'Guardar comprobante', 'Resumen del turno', 'Reportar mensaje (saliente)', '¿Meta aceptó?', 'Armar mensajes', '¿Enviar de verdad?', 'Enviar a WhatsApp', '¿Falló el envío?', 'Enviar respaldo', '¿Reportar? (saliente)'].includes(n));
     expect(sueltos).toEqual([]);
   });
   it('los únicos nodos sin entradas son el receptor y el webhook del carrito (producción) o «Entrada de prueba» (prueba); NEGADO: un disparador o un nodo huérfano', () => {
@@ -224,7 +228,7 @@ describe('lo incluido es byte a byte igual a su fuente', () => {
   // Los cuatro nodos neutros viven en core (la copia de experimental se borró en la Etapa 1a); `resumen-del-turno` es del módulo.
   const CARPETA_NEUTRO: Record<string, string> = { 'carga-de-entrada': '../src/core/sin-agente/turno/', 'puerta-del-turno': '../src/core/sin-agente/turno/', 'config-del-negocio': '../src/core/sin-agente/venta-digital/', 'normalizar-entrada': '../src/core/sin-agente/venta-digital/' };
   const rutaNeutro = (a: string): string => `${CARPETA_NEUTRO[a] ?? '../src/modulos/venta-digital/nodos/'}${a}.js`;
-  const LIBS = ['../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/pedidos/pedido-del-carrito.js', '../src/modulos/productos/palabra-tolerante.js', '../src/modulos/catalogo-web/boton-del-catalogo.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js', '../src/core/texto/textos-de-tienda.js', '../src/modulos/venta-digital/montos-del-texto.js', '../src/modulos/pedidos/paso-de-pedido.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js'];
+  const LIBS = ['../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/pedidos/pedido-del-carrito.js', '../src/modulos/productos/palabra-tolerante.js', '../src/modulos/catalogo-web/boton-del-catalogo.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js', '../src/core/texto/textos-de-tienda.js', '../src/modulos/venta-digital/montos-del-texto.js', '../src/modulos/pedidos/paso-de-pedido.js', '../src/core/texto/frase.js', '../src/modulos/venta-digital/datos-del-comercio.js', '../src/modulos/pedidos/pedido-con-qr-abierto.js', '../src/modulos/pedidos/destino-unico.js', '../src/modulos/catalogo-web/moneda-del-carrito.js', '../src/modulos/pedidos/envio.js', '../src/core/conversacion/respuesta-coherente.js', '../src/modulos/pedidos/consultas-del-cliente.js', ...RUTAS_RELATIVAS_E3, '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js'];
   it('los módulos comunes de medios, tal cual de Flujos/src/core/medios', () => {
     const medios = join(RAIZ, 'Flujos/src/core/medios');
     expect(codigo(PRODUCCION, 'Preparar transcripción')).toBe(leer(join(medios, 'preparar-transcripcion.js')).trimEnd() + '\n');
@@ -244,9 +248,9 @@ describe('lo incluido es byte a byte igual a su fuente', () => {
   const LISTA_CATALOGO = ['../src/core/texto/parrafos.js', '../src/modulos/productos/lista-de-catalogo.js', '../src/modulos/productos/intencion-de-catalogo.js', '../src/modulos/productos/campana-de-area.js'].map(fuente);
   it('«Armar mensajes»: librerías + _comun + los constructores de mensajes comunes + su código', () => {
     const libs = LIBS.map(fuente);
-    const esperado = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/sin-agente/mensajes.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/core/texto/negativa-sin-respaldo.js'), fuente('../src/modulos/pedidos/qr-del-pedido.js'), fuente('../src/modulos/pedidos/contacto-del-pedido.js'), fuente('../src/core/conversacion/baja.js'), fuente('../src/core/texto/identidad.js'), ...LISTA_CATALOGO, fuente('../clientes/casa-bermejo/src/nodos/armar-mensajes.js')].join('\n\n') + '\n';
+    const esperado = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/sin-agente/mensajes.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/core/texto/negativa-sin-respaldo.js'), fuente('../src/core/texto/filtro-redaccion-opciones.js'), fuente('../src/modulos/venta-digital/texto-del-modelo.js'), fuente('../src/modulos/pedidos/qr-del-pedido.js'), fuente('../src/modulos/pedidos/contacto-del-pedido.js'), fuente('../src/core/conversacion/baja.js'), fuente('../src/core/texto/identidad.js'), ...LISTA_CATALOGO, fuente('../src/modulos/crm/prospecto-de-venta.js'), fuente('../src/modulos/crm/planilla-de-venta.js'), fuente('../clientes/casa-bermejo/src/nodos/armar-mensajes.js')].join('\n\n') + '\n';
     expect(codigo(PRODUCCION, 'Armar mensajes')).toBe(esperado);
-    const avisos = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/core/texto/negativa-sin-respaldo.js'), fuente('../src/modulos/pedidos/aviso-plantilla.js'), fuente('../clientes/casa-bermejo/src/nodos/armar-avisos.js')].join('\n\n') + '\n';
+    const avisos = [...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), fuente('../src/core/texto/filtro-redaccion.js'), fuente('../src/core/texto/negativa-sin-respaldo.js'), fuente('../src/core/texto/filtro-redaccion-opciones.js'), fuente('../src/modulos/venta-digital/texto-del-modelo.js'), fuente('../src/modulos/pedidos/aviso-plantilla.js'), fuente('../clientes/casa-bermejo/src/nodos/armar-avisos.js')].join('\n\n') + '\n';
     expect(codigo(PRODUCCION, 'Armar avisos')).toBe(avisos);
     for (const [n, a] of [['Decidir turno', 'decidir-turno'], ['Interpretar lectura', 'interpretar-lectura']]) expect(codigo(PRODUCCION, n), n).toBe([...libs, fuente('../src/modulos/venta-digital/nodos/_comun.js'), ...(n === 'Decidir turno' ? [fuente('../src/core/conversacion/baja.js'), ...LISTA_CATALOGO] : []), fuente(`../clientes/casa-bermejo/src/nodos/${a}.js`)].join('\n\n') + '\n');
   });
@@ -281,8 +285,8 @@ describe('versionado, no publicable y datos', () => {
   it('`--verificar` sale 0: los dos JSON versionados son lo que arma la plantilla', () => {
     const r = corrida('--verificar');
     expect(r.status, r.stderr).toBe(0);
-    expect(r.stdout).toMatch(/casa-bermejo\.json al día \(64 nodos\)/);
-    expect(r.stdout).toMatch(/casa-bermejo\.prueba\.json al día \(58 nodos\)/);
+    expect(r.stdout).toMatch(/casa-bermejo\.json al día \(72 nodos\)/);
+    expect(r.stdout).toMatch(/casa-bermejo\.prueba\.json al día \(66 nodos\)/);
   });
   it('`--publicable` FALLA hoy, con un mensaje claro: quedan marcadores REEMPLAZAR_* (entre ellos el estado de la plantilla de 10 variables) y el costo de entrega sin declarar; el respaldo de 4 variables ya está aprobado', () => {
     const r = corrida('--publicable');
@@ -305,6 +309,9 @@ describe('versionado, no publicable y datos', () => {
     };
     ponerBase(flujoListo, 'avisoPedidoEstado', 'APPROVED');
     ponerBase(flujoListo, 'costoDeEntrega', '10');
+    // El miniCRM: sin el id real de la planilla el flujo no guarda prospectos y no es publicable (el repositorio lleva el marcador; el real sale de la tabla local o de los datos locales).
+    expect(C.guardiaDePublicacion({ flujo: flujoListo, datos: DATOS }).join(' ')).toMatch(/planillaProspectosId sin un id real de la hoja del miniCRM/);
+    ponerBase(flujoListo, 'planillaProspectosId', 'PlanillaDePruebaDeCasaBermejoParaElMiniCrm01');
     // #1151: «catálogo con botón»: sin el enlace https del comercio el flujo no es publicable (el JSON versionado lo lleva vacío; `--verificar` no lo exige, solo `--publicable`).
     expect(C.guardiaDePublicacion({ flujo: flujoListo, datos: DATOS }).join(' ')).toMatch(/enlace del catálogo sin valor/);
     for (const malo of ['', 'http://catalogo.ejemplo.com/x', 'catalogo.ejemplo.com', 'javascript:alert(1)']) { const f = clonar(flujoListo); ponerBase(f, 'enlaceCatalogo', malo); expect(C.guardiaDePublicacion({ flujo: f, datos: DATOS }).join(' '), malo).toMatch(/enlace del catálogo sin valor/); }
@@ -315,7 +322,7 @@ describe('versionado, no publicable y datos', () => {
     ponerBase(flujoListo, 'enlaceCatalogo', 'https://catalogo.ejemplo.com/tienda');
     expect(C.guardiaDePublicacion({ flujo: flujoListo, datos: DATOS })).toEqual([]);
     const otroHost = JSON.parse(JSON.stringify(flujoListo).replace('novutienda-sitio-stg.web.app', 'otro.ejemplo')) as Flujo;
-    expect(C.guardiaDePublicacion({ flujo: otroHost, datos: DATOS }).join(' ')).toMatch(/ANFITRIONES_TIENDA/);
+    expect(C.guardiaDePublicacion({ flujo: otroHost, datos: DATOS }).join(' ')).toMatch(/no está en la lista de anfitriones de la tienda/);
     const conMarcador = clonar(flujoListo); (nodo(conMarcador, 'Traer configuración')['parameters'] as J)['x'] = 'REEMPLAZAR_ALGO';
     expect(C.guardiaDePublicacion({ flujo: conMarcador, datos: DATOS }).join(' ')).toMatch(/REEMPLAZAR_ALGO/);
     const sinAprobar = clonar(flujoListo);

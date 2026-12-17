@@ -24,12 +24,12 @@ const deFirebase = (code: string, message: string) => Object.assign(new Error(me
 describe('errores propios de la imagen (por clase, no por texto)', () => {
   it('ilegible: el texto fijado por Principal, con PNG, JPG o WebP', () => {
     expect(mensajeDeErrorDeLogo(new ErrorDeImagen('ilegible'))).toBe(
-      'No pudimos leer ese archivo como imagen. Sube un PNG, JPG o WebP (no un PDF ni una captura de '
-      + 'otro formato). Si es de WhatsApp o de un PDF, guárdalo primero como imagen.');
+      'No pudimos leer ese archivo como imagen. Suba un PNG, JPG o WebP (no un PDF ni una captura de '
+      + 'otro formato). Si es de WhatsApp o de un PDF, guárdelo primero como imagen.');
   });
   it('pesada: un texto que vale tanto para el original enorme como para el que no entra reducido', () => {
     expect(mensajeDeErrorDeLogo(new ErrorDeImagen('pesada'))).toBe(
-      'Esa imagen es demasiado pesada. Prueba con una más pequeña o más simple.');
+      'Esa imagen es demasiado pesada. Pruebe con una más pequeña o más simple.');
   });
   it('sin lienzo: se conserva el texto de siempre', () => {
     expect(mensajeDeErrorDeLogo(new ErrorDeImagen('sin-lienzo'))).toBe('El navegador no pudo procesar la imagen.');

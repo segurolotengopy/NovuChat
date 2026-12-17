@@ -5,6 +5,7 @@ import { db } from '../../core/lib/firebase';
 import { useSesion } from '../../core/lib/contexto';
 import { TextoSeguro } from '../componentes/TextoSeguro';
 import { descargarCsv } from '../lib/exportar';
+import { Pista } from '../componentes/Pista';
 import {
   construirConsulta, POR_PAGINA, RESULTADOS, TIPOS, tenantDe,
   type Filtros, type Resultado, type Tipo,
@@ -93,12 +94,14 @@ export function Bitacora() {
 
   return (
     <section>
-      <h2>Bitácora</h2>
-      <p className="ayuda">
-        Qué se envió, a quién, cuándo y con qué resultado. Es un registro
-        <strong> inmutable</strong>: no se puede editar ni borrar.
-        No guarda el texto de los mensajes.
-      </p>
+      <div className="titulo-con-pista">
+        <h2>Bitácora</h2>
+        <Pista de="Bitácora">
+          Qué se envió, a quién, cuándo y con qué resultado. Es un registro
+          <strong> inmutable</strong>: no se puede editar ni borrar.
+          No guarda el texto de los mensajes.
+        </Pista>
+      </div>
 
       <form className="filtros" onSubmit={(e) => e.preventDefault()}>
         <label>Tipo

@@ -16,7 +16,7 @@
 // «Resumen del turno» devuelve a la ficha lo que no salió. NIT y CI no se guardan en ningún lado.
 const c = bmContexto();
 c.modeloResp = cnPrimero('Conversar con el modelo');
-c.cancelo = cnNodo('Avisar al servidor') ? bmCobroCerrado(cnPrimero('Avisar al servidor')) : undefined;
+c.cancelo = cnNodo('Avisar al servidor') ? pnlCobroCerrado(cnPrimero('Avisar al servidor')) : undefined;
 // La respuesta de `pedirAliasArs` (Argentina) sale del mismo nodo; si no corrió, es `{}` y el turno pasa con recepción (nunca queda sin definir).
 c.aliasPedir = cnNodo('Avisar al servidor') ? (cnPrimero('Avisar al servidor') || {}) : {};
 const d = bmResolver(c);
@@ -118,7 +118,7 @@ const conSaludo = (cuerpo) => (fichaAntes.saludado ? cuerpo : saludo + '\n\n' + 
 const uTienda = bmUbicacionTienda(c.base, cnPrimero('Traer catálogo'), cfg);
 const pideUA = c.plan.tipo !== 'ubicacion_tienda' && c.plan.ubicacion === true;
 const pideHA = c.plan.tipo !== 'ubicacion_tienda' && c.plan.horario === true;
-const uAntes = (pideUA || pideHA) && bmTiendaTieneDato(uTienda, pideUA, pideHA) ? bmRespuestaDeTienda(uTienda, pideUA, pideHA, true) : '';
+const uAntes = [(pideUA || pideHA) && bmTiendaTieneDato(uTienda, pideUA, pideHA) ? bmRespuestaDeTienda(uTienda, pideUA, pideHA, true) : '', typeof c.plan.datoTexto === 'string' ? c.plan.datoTexto.slice(0, 900) : ''].filter((x) => x !== '').join('\n\n');   // B9, B15 y B20 (15/12/2026): el dato del comercio (envíos, confianza) o lo que el código sabe del pedido va antepuesto en el MISMO mensaje
 const antepone = (cuerpo) => (uAntes !== '' ? uAntes + '\n\n' + cuerpo : cuerpo);
 // La NOTA del cliente (una por pedido, hasta 500 caracteres): va UNA sola vez, debajo del resumen y rotulada. Las piezas y el total tienen prioridad: la nota ocupa lo que sobra del cuerpo (1.024 en un mensaje con botones) y, si no cabe entera, termina en «…» (nunca oculta una pieza).
 const notaDe = (d) => (typeof d.nota === 'string' && d.nota !== '' ? 'Nota del cliente: ' + (bmNotaMostrable(d.nota) ? d.nota : (usted ? '(queda anotada con su pedido)' : '(queda anotada con tu pedido)')) : '');
@@ -180,10 +180,10 @@ if (puerta.ruta === 'suspendido') {
 }
 if (puerta.ruta === 'sigue') {
   if (tipoDePlan === 'cortes') {
-    msgs = medioConPaso(conSaludo(BM_TEXTO_CORTES));
+    msgs = medioConPaso(conSaludo(vdTextoFijo('cortes')));
   } else if (tipoDePlan === 'baja') {
     // La confirmación de la baja: UN texto fijo (sin saludo, sin botón, sin aviso); el `no_contactar` ya viajó con el entrante (si fue una nota de voz, `t.texto` iba vacío: el evento viaja en el reporte de ESTE mensaje saliente). La ficha y el carrito no se tocan.
-    msgs = [texto(bjTextoBaja(c.base && c.base.tratamiento === 'usted' ? BM_TEXTO_BAJA_USTED : undefined), d.porVoz === true ? { evento: 'no_contactar' } : undefined)];
+    msgs = [texto(bjTextoBaja(c.base && c.base.tratamiento === 'usted' ? vdTextoFijo('bajaUsted') : undefined), d.porVoz === true ? { evento: 'no_contactar' } : undefined)];
   // UBICACIÓN Y HORARIO DE LA TIENDA (25/11/2026): la dirección en texto, el enlace de Maps como botón «Ver ubicación» y el horario: UN mensaje, todo del dato del comercio (nada inventado). Un `cmEnlace` solo deja pasar https.
   } else if (tipoDePlan === 'ubicacion_tienda') {
     const u = bmUbicacionTienda(c.base, cnPrimero('Traer catálogo'), cfg);
@@ -198,13 +198,13 @@ if (puerta.ruta === 'sigue') {
       msgs = [cmMensaje('cliente', cmEnlace(cuerpoUb, 'Ver ubicación', u.mapa), cuerpoUb, cuerpoUb + '\n\n' + u.mapa, { tipoReporte: 'interactive', conBoton: true })];
     } else msgs = [texto(conSaludo(bmRespuestaDeTienda(u, pideU, pideH, false)))];
   } else if (tipoDePlan === 'identidad') {
-    msgs = [texto(antepone(BM_TEXTO_IDENTIDAD.replace('{NEGOCIO}', negocio)))];
+    msgs = [texto(antepone(vdTextoFijo('identidad').replace('{NEGOCIO}', negocio)))];
   } else if (tipoDePlan === 'audio_fijo') {
-    msgs = medioConPaso(conSaludo(d.causa === 'largo' ? BM_TEXTO_AUDIO_LARGO : BM_TEXTO_AUDIO_NO_ENTENDIDO));
+    msgs = medioConPaso(conSaludo(d.causa === 'largo' ? vdTextoFijo('audioLargo') : vdTextoFijo('audioNoEntendido')));
   } else if (tipoDePlan === 'archivo') {
-    msgs = medioConPaso(conSaludo(d.pesado === true ? BM_TEXTO_ARCHIVO_PESADO : BM_TEXTO_ARCHIVO_NO_ABIERTO));
+    msgs = medioConPaso(conSaludo(d.pesado === true ? vdTextoFijo('archivoPesado') : vdTextoFijo('archivoNoAbierto')));
   } else if (tipoDePlan === 'imagen_otra') {
-    msgs = medioConPaso(conSaludo(d.documento === true ? BM_TEXTO_DOCUMENTO : BM_TEXTO_IMAGEN));
+    msgs = medioConPaso(conSaludo(d.documento === true ? vdTextoFijo('documento') : vdTextoFijo('imagen')));
   } else if (tipoDePlan === 'anuncio') {
     // El producto del anuncio sale POR CÓDIGO y su precio, del catálogo: nunca del modelo ni de la imagen.
     const v = c.vendibles.find((x) => x.id === d.producto);
@@ -398,10 +398,10 @@ if (puerta.ruta === 'sigue') {
     nuevos.catalogoOfrecido = enlaceCat !== '' ? true : fichaAntes.catalogoOfrecido;
   } else if (tipoDePlan === 'qr') {
     // Nunca un QR sin monto del carrito, sin id de medio o sin un id de pedido válido: se pasa con recepción (sin decir que se avisó: aquí no hay aviso).
-    const lineas = bmConNombres(d.lineas, c.vendibles);
+    const lineas = pedConNombres(d.lineas, c.vendibles);
     if (!Number.isSafeInteger(d.total) || d.total <= 0 || d.monto !== d.total / 100 || !/^[A-Za-z0-9_-]{5,100}$/.test(String(d.mediaId || '')) || !/^[A-Za-z0-9]{3,40}$/.test(String(d.pedidoId || ''))) {
       tipoDePlan = 'derivar';
-      msgs = [conRecepcion(conSaludo(BM_INTROS.monto_invalido + ' Escríbele a recepción con el botón.'))];
+      msgs = [conRecepcion(conSaludo(vdIntro('monto_invalido') + ' Escríbele a recepción con el botón.'))];
     } else {
       const resumen = (d.desdeCatalogo === true ? 'Recibí tu pedido del catálogo.\n\n' : '') + (d.cambioDePedido ? (d.cancelarCobro === true ? (usted ? 'Actualicé su pedido. El QR anterior quedó anulado: no pague con él; el nuevo va abajo.\n\n' : 'Actualicé tu pedido. El QR anterior quedó anulado: no pagues con él; el nuevo va abajo.\n\n') : 'Actualicé tu pedido.\n\n') : '') + 'Este es el resumen de tu pedido:\n\n' + vcResumen(lineas) + (notaDe(d) !== '' ? '\n\n' + notaDe(d) : '')
         + '\n\nEntrega: ' + bmEntregaTexto(d.entrega) + '.' + (bmEsRetiro(bmEntregaDeFicha(d.entrega).modo) && uTienda.direccion !== '' ? ' Retira en: ' + (/[.!?]$/.test(uTienda.direccion) ? uTienda.direccion : uTienda.direccion + '.') : '') + ' El total no incluye el costo de entrega.\n\nAbajo va el QR para pagar.';
@@ -431,7 +431,7 @@ if (puerta.ruta === 'sigue') {
     msgs = [texto(conSaludo(antepone('Ya tienes un QR abierto por ' + vcMonto(d.total) + '. Cuando pagues, envíame la foto del comprobante por este chat.')))];
     nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle })); nuevos.nota = notaFicha(d); ev.nota = fichaAntes.nota; nuevos.entrega = d.entrega; ev.carrito = fichaAntes.carrito; ev.entrega = fichaAntes.entrega;
   } else if (tipoDePlan === 'pedido_sin_cobro') {
-    const lineas = bmConNombres(d.lineas, c.vendibles);
+    const lineas = pedConNombres(d.lineas, c.vendibles);
     Object.assign(nuevos, d.patch); for (const k of Object.keys(d.patch)) ev[k] = fichaAntes[k];
     // Argentina: el pedido se crea en el servidor con `pedido_sin_cobro` (sin QR, sin monto): mismas líneas de forma cerrada y la entrega. Solo viaja si el envío fue aceptado (lo decide el reporte saliente).
     // Bolivia sin QR configurado no lo emite (el evento es de Argentina). El contador sube para que dos pedidos seguidos no repitan la referencia.
@@ -444,7 +444,7 @@ if (puerta.ruta === 'sigue') {
       // Si el botón no sale, el respaldo es el texto de siempre (el pago lo coordina recepción), sin prometer nada.
       // El cuerpo del botón NO nombra «el botón» de recepción (el único botón es «Pagar»): solo dice que el aviso salió. El respaldo en texto sí lleva el enlace a recepción.
       const colaAl = salio === 'repetido' ? ' Recepción ya recibió tu aviso anterior.' : ' Ya avisé a recepción.';
-      const cuerpoAl = bmSeguro(conSaludo(cabeza + BM_INTROS.pedido_ar_alias + '\n\n' + colaAl.trim()), usted);
+      const cuerpoAl = bmSeguro(conSaludo(cabeza + vdIntro('pedido_ar_alias') + '\n\n' + colaAl.trim()), usted);
       const respaldoAl = conRecepcion(conSaludo(cabeza + bmTextoDerivacion('pedido_ar', salio))).respaldo;
       msgs = [cmMensaje('cliente', cmBotones(cuerpoAl, [{ id: BM_ID_PAGAR_ALIAS, title: 'Pagar' }]), cuerpoAl, respaldoAl, { tipoReporte: 'interactive', conBoton: true })];
     } else msgs = [conRecepcion(conSaludo(cabeza + bmTextoDerivacion(d.mercado === 'AR' ? 'pedido_ar' : 'pedido_sin_cobro', salio)))];
@@ -477,12 +477,12 @@ if (puerta.ruta === 'sigue') {
     msgs = [texto(bmTextoComprobante(d.resultado, d.diferencia, d.totalTexto, salio))];
   } else if (tipoDePlan === 'derivar') {
     // Pasar con recepción: el aviso MÁS el botón. «Ya avisé» solo con un `wamid` real; un motivo sin aviso nunca lo dice.
-    const cuerpo = d.motivo === 'no_cancelo' ? BM_INTROS.no_cancelo + ' Escríbele a recepción con el botón.'
+    const cuerpo = d.motivo === 'no_cancelo' ? vdIntro('no_cancelo') + ' Escríbele a recepción con el botón.'
       : bmTextoDerivacion(d.motivo, salio);
     msgs = [conRecepcion(conSaludo(antepone(cuerpo)))];
     // R58: desde ahora y por un rato, el asistente no ofrece sumar otra pieza (`bmResolverModelo`).
-    // I2 (Andres, 28/11/2026, «Sigue vendiendo»): la ventana la abren SOLO el pedido de una persona y los errores reales; factura, descuento, pedido corporativo y medio de pago no cargado avisan igual (mismo texto, mismo aviso) pero el asistente sigue atendiendo.
-    if (d.motivo !== 'sin_avance' && d.motivo !== 'factura' && d.motivo !== 'corporativo' && d.motivo !== 'ubicacion_sin_dato' && d.motivo !== 'horario_sin_dato' && d.sinVentana !== true) { nuevos.derivadoMs = ahora; ev.derivadoMs = fichaAntes.derivadoMs; }   // «ubicacion_sin_dato» y «horario_sin_dato» (#1151, misma familia que factura: falta un dato, se avisa y se sigue vendiendo) tampoco la abren; comprobante, `pago_con_problema` y `no_cancelo` SÍ. D-B (Andres, 28/11/2026): el pase a recepción por falta de avance NO abre la ventana de 2 h: si después el cliente pide algo concreto, se atiende normal
+    // I2 (Andres, 28/11/2026, «Sigue vendiendo»): la ventana la abren SOLO el pedido de una persona y los errores reales; factura, descuento y medio de pago no cargado avisan igual (mismo texto, mismo aviso) pero el asistente sigue atendiendo. B13 (botón de Andres, 15/12/2026): el pedido CORPORATIVO sí abre la ventana de 2 h, como las demás derivaciones.
+    if (d.motivo !== 'sin_avance' && d.motivo !== 'factura' && d.motivo !== 'ubicacion_sin_dato' && d.motivo !== 'horario_sin_dato' && d.sinVentana !== true) { nuevos.derivadoMs = ahora; ev.derivadoMs = fichaAntes.derivadoMs; }   // «ubicacion_sin_dato» y «horario_sin_dato» (#1151, misma familia que factura: falta un dato, se avisa y se sigue vendiendo) tampoco la abren; comprobante, `pago_con_problema` y `no_cancelo` SÍ. D-B (Andres, 28/11/2026): el pase a recepción por falta de avance NO abre la ventana de 2 h: si después el cliente pide algo concreto, se atiende normal
     // La memoria también registra la derivación (lo que dijo el cliente, entero, y lo que se le respondió): sin esto, el turno siguiente decidiría con un estado viejo («el asistente pidió el nombre»).
     recordar(typeof c.plan.textoCompleto === 'string' && c.plan.textoCompleto !== '' ? c.plan.textoCompleto : c.plan.textoCliente, cuerpo + (uAntes !== '' ? ' (respuesta de la tienda enviada)' : ''));
     // `pide` PERSISTE al derivar (26/11/2026): el dato que se estaba pidiendo sigue pedido; la lista o el botón del mensaje anterior siguen valiendo y el turno siguiente vuelve a pedir el MISMO dato.
@@ -495,7 +495,7 @@ if (puerta.ruta === 'sigue') {
     if (d.patch && typeof d.patch === 'object') { Object.assign(nuevos, d.patch); for (const k of Object.keys(d.patch)) ev[k] = fichaAntes[k]; }
   } else if (tipoDePlan !== 'nada') {
     // Un plan desconocido jamás deja al cliente sin respuesta: la presentación mínima.
-    msgs = [texto(ctConIA(BM_SALUDO_MINIMO))];   // el mínimo declara siempre la IA, aunque `saludoConIA` sea false
+    msgs = [texto(ctConIA(vdTextoFijo('saludoMinimo')))];   // el mínimo declara siempre la IA, aunque `saludoConIA` sea false
   }
 }
 
@@ -527,13 +527,13 @@ if (puerta.ruta === 'sigue') {
 const fichas = cnMapaDeFichas(true);
 if (fichas.sd) {
   const ficha = CN_TENANT.fichaVigente(cnFichaDe(fichas.mapa, from), ahora);
-  bmRecordarIds(ficha, [t.mensajeId]);
+  fvRecordarIds(ficha, [t.mensajeId]);
   ficha.ultimoMs = ahora;
   ficha.turnos = Math.min(ficha.turnos + 1, 100000);
   if (msgs.length) ficha.saludado = true;
   for (const k of Object.keys(nuevos)) ficha[k] = nuevos[k];
   fichas.mapa[from] = CN_TENANT.fichaVigente(ficha, ahora);
-  bmBarrer(fichas.mapa, ahora);
+  fvBarrer(fichas.mapa, ahora);
   // El tope de la alerta del catálogo se consume solo con un `wamid` REAL: una corrida de prueba sin envío de verdad no lo gasta.
   if (salio === true && cnTodos('Enviar aviso').some(entregado) && typeof av.alertaCatalogo === 'string' && av.alertaCatalogo !== '') bmAnotarAlerta(fichas.sd, av.alertaCatalogo, ahora);
 }
@@ -554,7 +554,7 @@ const salida = msgs.map((m, i) => {
     // Solo lo que sale al cliente se reporta; en modo prueba, nada.
     reportar: !prueba,
     phoneNumberId: cfg.phoneNumberId, waGraphVersion: cfg.waGraphVersion || 'v26.0', from: from, sinMensajes: false,
-    plan: resumen.plan, resumen: resumen,
+    plan: resumen.plan, resumen: resumen, ...crmPlanillaDeVenta(i === 0 ? { cfg: cfg, prueba: prueba, puerta: puerta, t: t, from: from, msgs: msgs, tipoDePlan: tipoDePlan, plan: d, fichaAntes: fichaAntes, avisoSalio: salio === true, ahoraMs: ahora } : null),  // miniCRM: solo el ítem 0 lleva el prospecto (un turno con dos mensajes guarda UN solo)
   };
   if (m.reglaCobro === 2) item.reglaCobro = 2;
   if (m.referencia) item.referencia = m.referencia;

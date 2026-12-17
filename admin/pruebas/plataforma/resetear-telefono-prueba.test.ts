@@ -42,7 +42,7 @@ describe('E1. argumentos y salvaguardas', () => {
     for (const x of [TEL, OTRO, '59100000003']) expect(t).not.toContain(x);
   });
   it('NEGADO: otro tenant, sin tenant, proyecto fuera de la lista blanca', () => {
-    expect(problemas(m.analizarArgumentos(['--proyecto', PROY, '--tenant', 'novuchat', '--tel', TEL], ENV))).toContain('reservado');
+    expect(problemas(m.analizarArgumentos(['--proyecto', PROY, '--tenant', 'novuchat-prueba', '--tel', TEL], ENV))).toContain('reservado');
     expect(problemas(m.analizarArgumentos(['--proyecto', PROY, '--tel', TEL], ENV))).toContain('--tenant');
     expect(problemas(m.analizarArgumentos(['--proyecto', 'otro-proyecto', '--tenant', 'qtaco', '--tel', TEL], ENV))).toContain('lista blanca');
   });
@@ -795,9 +795,18 @@ describe('E9. UN solo reseteo para todos los flujos (09/11/2026)', () => {
   const TENANTS = ['qtaco', 'bellido', 'walisuma'];
   it('admite CUALQUIER tenant con id válido (sin lista fija) y rechaza los reservados y los mal formados', () => {
     for (const t of [...TENANTS, 'platinum', 'casa-bermejo', 'tienda-nueva']) expect(m.analizarArgumentos(['--proyecto', PROY, '--tenant', t, '--tel', TEL], ENV).ok, t).toBe(true);
-    for (const t of ['novuchat', 'ensayo', 'demo-venta', 'demo-agendamiento', 'demo-a', 'demo-b', 'novuchat-prueba', 'RROCA-RUBEN', 'a', '../x']) {
+    for (const t of ['ensayo', 'demo-venta', 'demo-agendamiento', 'demo-a', 'demo-b', 'novuchat-prueba', 'RROCA-RUBEN', 'a', '../x']) {
       expect(problemas(m.analizarArgumentos(['--proyecto', PROY, '--tenant', t, '--tel', TEL], ENV)), t).toContain('--tenant');
     }
+  });
+  it('la cuenta de NovuChat: SOLO «novuchat» exacto (su chat de captación) se admite, con su flujo por nombre fijo; las demás formas, no (15/12/2026)', () => {
+    expect(m.analizarArgumentos(['--proyecto', PROY, '--tenant', 'novuchat', '--tel', TEL], ENV).ok).toBe(true);
+    expect(m.RESERVADO_CON_REINICIO).toBe('novuchat');
+    expect(m.esFlujoDelTenant('NovuChat — Captación de clientes (onboarding)', 'novuchat')).toBe(true);
+    expect(m.esFlujoDelTenant('NovuChat — Captación mínima (novuchat)', 'novuchat')).toBe(false);
+    for (const t of ['novuchat-prueba', 'novuchat2', 'novuchat-ensayo']) expect(problemas(m.analizarArgumentos(['--proyecto', PROY, '--tenant', t, '--tel', TEL], ENV)), t).toContain('--tenant');
+    // NEGADO: un teléfono fuera de la lista cerrada no se reinicia tampoco en el chat de NovuChat.
+    expect(problemas(m.analizarArgumentos(['--proyecto', PROY, '--tenant', 'novuchat', '--tel', '59170000000'], ENV))).toMatch(/lista|TELEFONOS_PRUEBA/);
   });
   it('el flujo de n8n de un tenant sin nombre fijo es el que lleva «(<tenant>)»; con nombre fijo, solo ese nombre', () => {
     expect(m.esFlujoDelTenant('NovuChat — Casa Bermejo (casa-bermejo)', 'casa-bermejo')).toBe(true);
@@ -843,5 +852,39 @@ describe('E9. UN solo reseteo para todos los flujos (09/11/2026)', () => {
       expect(r.err, s).toContain('UN solo reseteo');
       expect(r.err, s).toContain('resetear-telefono-prueba.mjs');
     }
+  });
+});
+
+describe('E10. el WhatsApp Trigger propio del chat de NovuChat (botón de Andres, 15/12/2026)', async () => {
+  const { nodosProhibidos, TRIGGER_PROPIO } = await import('../../functions/src/plataforma/reinicioTelefono/nucleo.ts');
+  const trigger = (cred: Record<string, unknown>) => ({ name: 'WhatsApp Trigger', type: 'n8n-nodes-base.whatsAppTrigger', parameters: { updates: ['messages'] }, credentials: cred });
+  const propia = { whatsAppTriggerApi: { id: 'x', name: TRIGGER_PROPIO.credencial } };
+  const codigo = { name: 'Armar turno', type: 'n8n-nodes-base.code', parameters: { jsCode: 'return [];' } };
+
+  it('el chat de captación (tenant novuchat) con SU credencial se puede reiniciar', () => {
+    expect(TRIGGER_PROPIO).toEqual({ tenant: 'novuchat', credencial: 'WhatsApp Trigger NovuChat' });
+    expect(nodosProhibidos([trigger(propia), codigo], 'novuchat')).toBe(false);
+  });
+  it('NIEGA: la misma credencial en otro tenant, o sin tenant', () => {
+    expect(nodosProhibidos([trigger(propia)], 'qtaco')).toBe(true);
+    expect(nodosProhibidos([trigger(propia)])).toBe(true);
+    expect(nodosProhibidos([trigger(propia)], 'novuchat-demo')).toBe(true);
+  });
+  it('NIEGA: el tenant novuchat con otra credencial (AAB1 u otra), sin credencial o con una de más', () => {
+    expect(nodosProhibidos([trigger({ whatsAppTriggerApi: { id: 'y', name: 'AAB1-WA-Prod' } })], 'novuchat')).toBe(true);
+    expect(nodosProhibidos([trigger({})], 'novuchat')).toBe(true);
+    expect(nodosProhibidos([trigger({ ...propia, httpHeaderAuth: { id: 'z', name: 'otra' } })], 'novuchat')).toBe(true);
+  });
+  it('NIEGA: un segundo trigger ajeno junto al propio', () => {
+    expect(nodosProhibidos([trigger(propia), trigger({ whatsAppTriggerApi: { id: 'y', name: 'WhatsApp OAuth account' } })], 'novuchat')).toBe(true);
+  });
+  it('NIEGA: /subscriptions o subscribed_apps siguen prohibidos aun con el trigger propio', () => {
+    expect(nodosProhibidos([trigger(propia), { ...codigo, parameters: { url: 'https://graph.facebook.com/v21.0/1/subscriptions' } }], 'novuchat')).toBe(true);
+    expect(nodosProhibidos([trigger(propia), { ...codigo, parameters: { url: 'https://graph.facebook.com/v21.0/1/subscribed_apps' } }], 'novuchat')).toBe(true);
+  });
+  it('el flujo versionado del chat cumple la excepción (un solo trigger, con su credencial)', () => {
+    const f = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../Flujos/clientes/novuchat/chat-novuchat.novuchat.json'), 'utf8'));
+    expect(nodosProhibidos(f.nodes, 'novuchat')).toBe(false);
+    expect(nodosProhibidos(f.nodes, 'otro')).toBe(true);
   });
 });

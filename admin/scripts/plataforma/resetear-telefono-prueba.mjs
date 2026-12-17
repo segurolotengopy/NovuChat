@@ -96,10 +96,15 @@ export const FLUJO_DE_TENANT = Object.freeze({
   qtaco: "NovuChat — Venta mínima (v0) — Q'Taco",
   bellido: 'NovuChat Bellido — Agendamiento (Pediatría)',
   walisuma: 'NovuChat — Walisuma (walisuma)',
+  // El chat de captación de NovuChat (Andres, 15/12/2026, botón «Construir el reinicio»): la cuenta `novuchat` es reservada para todo lo demás
+  // (la Function de la consola la sigue rechazando), pero SU CHAT se prueba con los teléfonos de la lista cerrada y se reinicia por este script.
+  novuchat: 'NovuChat — Captación de clientes (onboarding)',
 });
+/** La única cuenta reservada que este script SÍ reinicia: el chat de captación de NovuChat (`FLUJO_DE_TENANT.novuchat`), solo por la lista cerrada. */
+export const RESERVADO_CON_REINICIO = 'novuchat';
 export const TENANTS_PERMITIDOS = Object.freeze(Object.keys(FLUJO_DE_TENANT));
 // Un reseteo vale para CUALQUIER tenant con flujo en su ficha (20/11/2026, Andres: «un solo reinicio, unificado»), salvo los demos y la cuenta de
-// NovuChat (`TENANTS_RESERVADOS`, del núcleo).
+// NovuChat (`TENANTS_RESERVADOS`, del núcleo); de la cuenta de NovuChat, solo su chat de captación (`RESERVADO_CON_REINICIO`, 15/12/2026).
 /** El flujo vivo de un tenant: por el nombre exacto de la tabla de arriba o, si no está, el que lleva «(<tenant>)» en su nombre (convención «NovuChat — <Cliente> (<tenant>)»). */
 export const esFlujoDelTenant = (nombre, tenant) => nucleo.esFlujoDelTenant(nombre, tenant, FLUJO_DE_TENANT);
 /** Q'Taco conserva sus espacios y claves de cupo; en los demás tenants cualquier espacio o clave de ESE teléfono de la lista cerrada es estado de prueba. */
@@ -114,7 +119,7 @@ export const USO = '  node scripts/plataforma/resetear-telefono-prueba.mjs --pro
   + '[--aplicar --respaldo <ruta> --confirmo-produccion <tenant>]\n'
   + '  node scripts/plataforma/resetear-telefono-prueba.mjs --revertir --respaldo <ruta> --proyecto <id> --tenant qtaco --tel <dígitos> '
   + '[--aplicar --confirmo-produccion <tenant>]\n'
-  + `  (con TELEFONOS_PRUEBA, GCP_PROJECT_ID_STAGING y GCP_PROJECT_ID_PROD en el entorno; cualquier tenant con flujo en su ficha, salvo ${TENANTS_RESERVADOS.join(', ')})`;
+  + `  (con TELEFONOS_PRUEBA, GCP_PROJECT_ID_STAGING y GCP_PROJECT_ID_PROD en el entorno; cualquier tenant con flujo en su ficha, salvo ${TENANTS_RESERVADOS.filter((t) => t !== RESERVADO_CON_REINICIO).join(', ')}; de la cuenta de NovuChat, solo su chat: --tenant novuchat)`;
 
 export function analizarArgumentos(argvOriginal, env = process.env, opciones = {}) {
   const problemas = [];
@@ -163,7 +168,7 @@ export function analizarArgumentos(argvOriginal, env = process.env, opciones = {
   if (proyecto !== undefined && !proy.ok) problemas.push(proy.motivo);
 
   if (tenant === undefined) problemas.push('falta --tenant');
-  else if (!ID_TENANT.test(tenant) || TENANTS_RESERVADOS.includes(tenant) || /^(novuchat.*|ensayo|demo(-.*)?)$/.test(tenant)) problemas.push('--tenant: id de comercio inválido o reservado (demos y NovuChat no se resetean)');
+  else if (!ID_TENANT.test(tenant) || (tenant !== RESERVADO_CON_REINICIO && (TENANTS_RESERVADOS.includes(tenant) || /^(novuchat.*|ensayo|demo(-.*)?)$/.test(tenant)))) problemas.push('--tenant: id de comercio inválido o reservado (demos y NovuChat no se resetean, salvo el chat de captación «novuchat»)');
 
   // Lista cerrada de teléfonos: del entorno (el repositorio es público). Sin ella no se corre; --tel tiene que estar adentro.
   const crudo = env.TELEFONOS_PRUEBA;
@@ -330,9 +335,9 @@ async function revertir(cfg, db, FieldValue, n8n, log, marcar) {
       vivoN8n = await n8n.leer();
       // El respaldo solo puede diferir de lo que dejó el reseteo en lo del teléfono: si no, el archivo no es de este reseteo y no se repone.
       const coherente = canon(sinFicha(decodificar(l.n8n.staticData), cfg.tel).nuevo) === l.n8n.huellaDespues;
-      n8nRepone = coherente && canon(vivoN8n.staticData ?? {}) === l.n8n.huellaDespues && !nodosProhibidos(vivoN8n.nodes);
+      n8nRepone = coherente && canon(vivoN8n.staticData ?? {}) === l.n8n.huellaDespues && !nodosProhibidos(vivoN8n.nodes, cfg.tenant);
       if (!coherente) n8nNota = 'el respaldo de n8n NO es coherente con lo que dejó el reseteo (difiere en algo ajeno al teléfono): NO se repone';
-      else if (nodosProhibidos(vivoN8n.nodes)) n8nNota = 'el flujo tiene un WhatsApp Trigger o llamadas a /subscriptions (prohibiciones 5 y 7): NO se repone';
+      else if (nodosProhibidos(vivoN8n.nodes, cfg.tenant)) n8nNota = 'el flujo tiene un WhatsApp Trigger o llamadas a /subscriptions (prohibiciones 5 y 7): NO se repone';
       else if (!n8nRepone) n8nNota = 'el flujo cambió desde el reseteo: NO se repone (se pisarían cambios posteriores)';
     }
   }

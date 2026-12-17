@@ -515,6 +515,93 @@ describe('lo que NO cambia: facturación, operaciones y lo que reporta n8n', () 
 });
 
 // =============================================================================
+describe('constancia de «este entrante fue callado»: `ultimoEntrantePausadoEn` (14/12/2026)', () => {
+  it('con pausa por persona, queda igual a `ultimoEntranteEn` (mismos ms) en la misma escritura', async () => {
+    const tel = '59100000027001';
+    await sembrar(A, tel, { turno: turnoDe(Date.now()), ultimoEntrante: Date.now() - 50_000 });   // el previo ya pasó los 45 s
+    const r = await entrante(A, tel);
+    expect(r.cuerpo['pausadoPorPersona']).toBe(true);
+    const c = await conversacion(A, tel);
+    expect(ms(c['ultimoEntrantePausadoEn'])).toBe(ms(c['ultimoEntranteEn']));
+  });
+
+  it('NEGATIVA: sin turno de persona no se escribe, y un entrante sin pausa borra la marca del anterior', async () => {
+    const tel = '59100000027002';
+    await sembrar(A, tel);
+    expect((await conversacion(A, tel))['ultimoEntrantePausadoEn']).toBeUndefined();
+    // Un entrante callado deja la marca; luego la persona devuelve y el siguiente entrante NO queda callado.
+    await refConv(A, tel).update({ turno: turnoDe(Date.now()), ultimoEntranteEn: Timestamp.fromMillis(Date.now() - 50_000) });
+    await entrante(A, tel);
+    expect((await conversacion(A, tel))['ultimoEntrantePausadoEn']).toBeDefined();
+    await refConv(A, tel).update({ turno: FieldValue.delete() });
+    await new Promise((f) => setTimeout(f, 5));
+    const r = await entrante(A, tel);
+    expect(r.cuerpo['pausadoPorPersona']).toBeUndefined();
+    expect((await conversacion(A, tel))['ultimoEntrantePausadoEn']).toBeUndefined();
+  });
+
+  it('NEGATIVA (B1): A sin pausa, la persona toma y B se calla a los pocos segundos: B NO deja la marca (el asistente puede estar contestando A)', async () => {
+    const tel = '59100000027005';
+    await sembrar(A, tel);                                    // A: entrante sin pausa
+    await refConv(A, tel).update({ turno: turnoDe(Date.now()) });   // la persona toma
+    const r = await entrante(A, tel);                          // B, pocos segundos después
+    expect(r.cuerpo['pausadoPorPersona']).toBe(true);
+    expect((await conversacion(A, tel))['ultimoEntrantePausadoEn']).toBeUndefined();
+  });
+
+  it('NEGATIVA (B1): el previo reciente trae una marca de otro entrante (no igual a su ultimoEntranteEn): B NO deja la marca', async () => {
+    const tel = '59100000027006';
+    const ahora = Date.now();
+    await sembrar(A, tel, { turno: turnoDe(ahora), ultimoEntrante: ahora - 10_000, marcas: { ultimoEntrantePausadoEn: Timestamp.fromMillis(ahora - 20_000) } });
+    await entrante(A, tel);
+    expect((await conversacion(A, tel))['ultimoEntrantePausadoEn']).toBeUndefined();
+  });
+
+  it('POSITIVA (b): el previo reciente también fue callado (marca igual a su ultimoEntranteEn): B deja la marca', async () => {
+    const tel = '59100000027007';
+    const ahora = Date.now();
+    const previo = Timestamp.fromMillis(ahora - 10_000);
+    await sembrar(A, tel, { turno: turnoDe(ahora), ultimoEntrante: ahora - 10_000, marcas: { ultimoEntrantePausadoEn: previo } });
+    await entrante(A, tel);
+    const c = await conversacion(A, tel);
+    expect(ms(c['ultimoEntrantePausadoEn'])).toBe(ms(c['ultimoEntranteEn']));
+    expect(ms(c['ultimoEntranteEn'])).toBeGreaterThan(ms(previo));
+  });
+
+  it('POSITIVA (c): el previo sin marca tiene 45 s o más: B deja la marca; con 40 s, no', async () => {
+    const tel = '59100000027008';
+    const ahora = Date.now();
+    await sembrar(A, tel, { turno: turnoDe(ahora), ultimoEntrante: ahora - 50_000 });
+    await entrante(A, tel);
+    const c = await conversacion(A, tel);
+    expect(ms(c['ultimoEntrantePausadoEn'])).toBe(ms(c['ultimoEntranteEn']));
+    const tel2 = '59100000027009';
+    await sembrar(A, tel2, { turno: turnoDe(Date.now()), ultimoEntrante: Date.now() - 40_000 });
+    await entrante(A, tel2);
+    expect((await conversacion(A, tel2))['ultimoEntrantePausadoEn']).toBeUndefined();
+  });
+
+  it('NEGATIVA: un SALIENTE no escribe ni cambia la marca', async () => {
+    const tel = '59100000027003';
+    await sembrar(A, tel, { turno: turnoDe(Date.now()), ultimoEntrante: Date.now() - 50_000 });
+    await entrante(A, tel);
+    const antes = (await conversacion(A, tel))['ultimoEntrantePausadoEn'];
+    expect(antes).toBeDefined(); // hay marca: el saliente tiene algo que podría cambiar
+    await saliente(A, tel);
+    expect((await conversacion(A, tel))['ultimoEntrantePausadoEn']).toEqual(antes);
+  });
+
+  it('no suma operaciones a la transacción: mismas operaciones con y sin pausa por el campo nuevo', async () => {
+    contarTransacciones();
+    const tel = '59100000027004';
+    await sembrar(A, tel, { turno: turnoDe(Date.now()) });
+    await entrante(A, tel);
+    expect(ultimo.filter((o) => o.op === 'create' && o.ruta.includes('mensajes'))).toHaveLength(1);
+    expect(ultimo.filter((o) => o.op === 'set' && o.ruta === 'tenants/<T>/conversaciones/wa_<tel>')).toHaveLength(1);
+  });
+});
+
+// =============================================================================
 describe('D-R1: el primer entrante tras Retomar renueva actividadPersonaEn en la misma escritura', () => {
   /** Turno como lo deja Retomar: tomado, actividad y retomadoEn en el mismo instante. */
   const retomado = (en: number): Datos => ({

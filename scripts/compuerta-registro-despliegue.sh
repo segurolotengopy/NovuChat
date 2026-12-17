@@ -21,6 +21,12 @@
 #   R6  «Functions deploy had errors».
 #   R7  SOLO incluye functions y el registro no trae ni una línea de Functions
 #       (ni iniciadas ni omitidas): el formato cambió y no se puede juzgar.
+#   R8  Solo con FUNCTIONS_ESPERADAS y REGISTRO_TANDAS (el pase final de scripts/desplegar-por-tandas.sh). Falla si:
+#       (a) una Function esperada no tiene «Successful» ni «Skipped» en el registro de las tandas;
+#       (b) el pase final crea o actualiza una Function que no estaba en la lista;
+#       (c) lo que el pase final descubre (iniciadas más omitidas, sin las retiradas que borra) no es la lista.
+#       Si el pase final actualiza una que SÍ estaba, solo ::warning:: (no se sabe si el hash coincide entre --only y el
+#       despliegue completo; R3 sigue exigiendo su «Successful»).
 #
 # ENTRADAS (entorno):
 #   REGISTRO         obligatorio: la salida de `firebase deploy` (con o sin ANSI).
@@ -33,6 +39,8 @@
 #                    toda Function iniciada en CUALQUIER intento debe tener su «Successful» en alguno, y un «Skipped (No
 #                    changes detected)» posterior NO la salva; un sitio de Hosting publicado en cualquier intento cuenta.
 #                    R1, R2, R4 y R6 se miden sobre REGISTRO (el último intento). Sin esta variable, REGISTRO hace de ambos.
+#   FUNCTIONS_ESPERADAS  opcional (R8): los ids de la lista del código, separados por comas.
+#   REGISTRO_TANDAS  opcional (R8): la salida acumulada de todos los intentos de todas las tandas.
 #   REINTENTABLE_EN  opcional: archivo donde se escribe «si» o «no»: ¿vale la pena repetir el despliegue? Es «si» SOLO cuando
 #                    lo único que falta son Functions y TODAS las pendientes tienen en el último intento su
 #                    «Got "Quota Exceeded" error while trying to <op> …/functions/<id>.», y no hay «unexpected state».
@@ -187,6 +195,36 @@ if (( ${#roles[@]} == 0 )); then hosting_publicado=no_aplica
 elif (( publicados == ${#roles[@]} )); then hosting_publicado=todos
 elif (( publicados == 0 )); then hosting_publicado=ninguno
 else hosting_publicado=parcial
+fi
+
+# R8 (16/12/2026, despliegue por tandas, scripts/desplegar-por-tandas.sh): solo en el pase final, cuando llegan
+# FUNCTIONS_ESPERADAS (la lista del código) y REGISTRO_TANDAS (lo acumulado de todas las tandas). Las líneas por Function
+# son las de fabricator.js de 15.28.1: «functions[<etiqueta>] Successful <op> operation.» y «functions[<etiqueta>] Skipped
+# (No changes detected)»; la etiqueta es «admin:<id>(<región>)».
+if [[ -n "${FUNCTIONS_ESPERADAS:-}" && -n "${REGISTRO_TANDAS:-}" ]]; then
+  [[ -f "$REGISTRO_TANDAS" ]] || uso "el registro de las tandas no existe"
+  a_id() { sed -E 's/\(.*$//; s/^.*://' | sed '/^$/d' | sort -u; }
+  esperadas="$(tr ',' '\n' <<< "$FUNCTIONS_ESPERADAS" | sed '/^$/d' | sort -u)"
+  cubiertas="$(sed -E $'s/\x1b\\[[0-9;?]*[A-Za-z]//g; s/\r$//' "$REGISTRO_TANDAS" \
+    | sed -nE 's/^.*functions\[([^]]+)\] (Successful (create|update) operation\.|Skipped \(No changes detected\)).*$/\1/p' | a_id)"
+  # Lo que el pase final crea o actualiza (iniciado o confirmado) y lo que omite. Las retiradas que borra con --force no
+  # cuentan: no salen del código.
+  tocadas="$(sed -nE 's/^.*functions: (creating|updating) .* function ([^ ]+)\.\.\..*$/\2/p; s/^.*functions\[([^]]+)\] Successful (create|update) operation\..*$/\1/p' <<< "$acumulado" | a_id)"
+  omitidas_final="$(sed -nE 's/^.*functions\[([^]]+)\] Skipped \(No changes detected\).*$/\1/p' <<< "$acumulado" | a_id)"
+  sin_cubrir="$(comm -23 <(printf '%s\n' "$esperadas") <(printf '%s\n' "$cubiertas") | sed '/^$/d' | paste -sd, -)"
+  [[ -z "$sin_cubrir" ]] || motivos+=("R8: Function(s) sin «Successful» ni «Skipped» en las tandas: $sin_cubrir")
+  ajenas="$(comm -23 <(printf '%s\n' "$tocadas") <(printf '%s\n' "$esperadas") | sed '/^$/d' | paste -sd, -)"
+  [[ -z "$ajenas" ]] || motivos+=("R8: el pase final crea o actualiza Function(s) que no estaban en la lista: $ajenas")
+  descubiertas="$(sort -u <(printf '%s\n' "$tocadas") <(printf '%s\n' "$omitidas_final") | sed '/^$/d')"
+  if [[ "$descubiertas" != "$esperadas" ]]; then
+    faltan="$(comm -23 <(printf '%s\n' "$esperadas") <(printf '%s\n' "$descubiertas") | sed '/^$/d' | paste -sd, -)"
+    sobran="$(comm -13 <(printf '%s\n' "$esperadas") <(printf '%s\n' "$descubiertas") | sed '/^$/d' | paste -sd, -)"
+    motivos+=("R8: lo que descubrió el pase final no coincide con la lista de las tandas (faltan: ${faltan:-ninguna}; sobran: ${sobran:-ninguna})")
+  fi
+  repetidas="$(comm -12 <(printf '%s\n' "$tocadas") <(printf '%s\n' "$esperadas") | sed '/^$/d' | paste -sd, -)"
+  if [[ -n "$repetidas" ]]; then
+    echo "::warning::R8: el pase final volvió a actualizar Function(s) ya desplegadas en las tandas (¿el hash difiere entre --only y el despliegue completo?): $repetidas."
+  fi
 fi
 
 # R4: «Updated function is not associated with a service. This deployment is in an unexpected state». firebase-tools (v15.28.1,

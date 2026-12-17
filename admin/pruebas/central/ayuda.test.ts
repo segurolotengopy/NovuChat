@@ -15,7 +15,13 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { IDS_MODULOS, pestanasDe } from '../../functions/src/registro.ts';
 import { tramoDeTitulo } from '../../web/src/core/lib/tramoDeTitulo.ts';
-import { AYUDA_DEL_MANUAL, SECCIONES_DE_AYUDA, ayudaDe, seccionDelInicio, seccionesPara } from '../../web/src/central/lib/ayuda.ts';
+import {
+  AYUDA_DEL_MANUAL, SECCIONES_DE_AYUDA, ayudaDe, camposInexistentes, filtrarPorCampos, seccionDelInicio, seccionesPara,
+} from '../../web/src/central/lib/ayuda.ts';
+import type { SeccionDeAyuda } from '../../web/src/central/lib/ayuda.ts';
+import {
+  CAMPOS_POR_VARIANTE, CAMPOS_SIN_EFECTO, IDS_CAMPOS, camposVisibles,
+} from '../../functions/src/central/campos-del-asistente.ts';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'web', 'src');
 const APP = readFileSync(join(WEB, 'App.tsx'), 'utf8');
@@ -39,7 +45,7 @@ const CODIGO = [...fuentes(WEB), join(WEB, '..', '..', 'functions', 'src', 'regi
 const todas = [...SECCIONES_DE_AYUDA, AYUDA_DEL_MANUAL];
 const textosDe = (s: (typeof todas)[number]): string[] => [
   ...s.resumen, ...(s.pasos ?? []), ...(s.consejos ?? []), ...(s.siFalla ?? []),
-  ...(s.elementos ?? []).filter((e) => !e.proximamente).flatMap((e) => [e.que]),
+  ...(s.elementos ?? []).filter((e) => !e.proximamente).flatMap((e) => [e.que, ...(e.ademas ? [e.ademas.texto] : [])]),
 ];
 
 describe('ayuda · ninguna pantalla sin su sección', () => {
@@ -220,5 +226,110 @@ describe('App.tsx · el botón en todas las pantallas y el manual en el menú', 
     expect(APP).toContain('<Route path="/manual"');
     expect(APP).toContain('<Route path="/negocio/:tenantId/manual"');
     expect(APP).toMatch(/manual: 'Manual'/);
+  });
+});
+
+describe('ayuda · filtrarPorCampos: la ayuda no nombra datos que el asistente del comercio no usa', () => {
+  const config = SECCIONES_DE_AYUDA.find((x) => x.id === 'configuracion')!;
+  const nombres = (x: SeccionDeAyuda): string[] => (x.elementos ?? []).map((e) => e.nombre);
+
+  it('Configuración tiene un elemento por campo de la pantalla, cada uno con su campo', () => {
+    const conCampo = (config.elementos ?? []).filter((e) => e.campo !== undefined).map((e) => e.campo);
+    expect(new Set(conCampo).size).toBe(conCampo.length);
+    // Todo campo de Configuración del manifiesto, salvo los que viven en bloques de módulo o en otras pantallas.
+    const OTRAS_PANTALLAS = new Set(['sena', 'costoDelivery', 'recargoFlota', 'catalogo', 'campanaRespuestaDirecta', 'duracionServicio']);
+    for (const c of IDS_CAMPOS.filter((x) => !OTRAS_PANTALLAS.has(x))) expect(conCampo, c).toContain(c);
+  });
+
+  it('venta digital deja solo los campos de configuración que su variante usa en el manifiesto', () => {
+    const f = filtrarPorCampos(config, camposVisibles(['venta-digital']));
+    const campos = (f.elementos ?? []).filter((e) => e.campo !== undefined).map((e) => e.campo).sort();
+    const esperados = CAMPOS_POR_VARIANTE['venta-digital'].filter((c) => (config.elementos ?? []).some((e) => e.campo === c)).sort();
+    expect(campos).toEqual(esperados);
+    expect(nombres(f)).toContain('Nombre del negocio');
+    expect(nombres(f)).toContain('Número de recepción (sin +, solo dígitos)');
+    for (const no of ['Dirección del local', 'Política de cancelación', 'Cómo trata al cliente', 'Horario de atención (opcional)']) {
+      expect(nombres(f), no).not.toContain(no);
+    }
+  });
+
+  it('sin dato de variante salen los campos sin efecto; y el propietario (todos) los ve', () => {
+    const sinDato = nombres(filtrarPorCampos(config, camposVisibles(null)));
+    expect(sinDato).not.toContain('Nombre de quien atiende (opcional)');
+    expect(sinDato).not.toContain('Si el servicio está suspendido');
+    for (const c of CAMPOS_SIN_EFECTO) expect((filtrarPorCampos(config, camposVisibles(null)).elementos ?? []).some((e) => e.campo === c), c).toBe(false);
+    expect(sinDato).toContain('Dirección del local');
+    const todos = nombres(filtrarPorCampos(config, new Set(IDS_CAMPOS)));
+    expect(todos).toContain('Nombre de quien atiende (opcional)');
+  });
+
+  it('con visibles null (leyendo la ficha o sin negocio) no afirma nada de un campo condicionado', () => {
+    const f = filtrarPorCampos(config, null);
+    expect((f.elementos ?? []).every((e) => e.campo === undefined)).toBe(true);
+    expect(nombres(f)).toContain('Horario que pasa la medianoche');
+    const campanas = filtrarPorCampos(ayudaDe('campanas')!, null);
+    expect(JSON.stringify(campanas)).not.toMatch(/sin mostrarle el menú/);
+  });
+
+  it('la frase «ademas» de Campañas solo sale si el asistente responde directo a la campaña', () => {
+    const base = ayudaDe('campanas')!;
+    const con = JSON.stringify(filtrarPorCampos(base, camposVisibles(['venta-con-agente'])));
+    const sin = JSON.stringify(filtrarPorCampos(base, camposVisibles(['agenda-minima'])));
+    expect(con).toMatch(/sin mostrarle el menú/);
+    expect(sin).not.toMatch(/sin mostrarle el menú/);
+  });
+
+  it('el bloque de seña y los costos de envío salen según la variante', () => {
+    const cobro = ayudaDe('cobro')!;
+    const venta = nombres(filtrarPorCampos(cobro, camposVisibles(['venta-con-agente'])));
+    expect(venta).toContain('Costo de envío');
+    expect(venta).not.toContain('Importe de la seña');
+    const reservas = nombres(filtrarPorCampos(cobro, camposVisibles(['reservas-con-agente'])));
+    expect(reservas).toContain('Importe de la seña');
+    expect(reservas).not.toContain('Costo de envío');
+    const minima = nombres(filtrarPorCampos(cobro, camposVisibles(['agenda-minima'])));
+    expect(minima).not.toContain('Importe de la seña');
+  });
+
+  it('una sección sin elementos con campo queda igual', () => {
+    const inicio = ayudaDe('inicio')!;
+    expect(filtrarPorCampos(inicio, null)).toEqual(inicio);
+  });
+
+  it('todo `campo` de la ayuda existe en el manifiesto', () => {
+    expect(camposInexistentes(todas)).toEqual([]);
+  });
+
+  it('NEGATIVA: un `campo` inexistente se detecta y nunca se muestra', () => {
+    const falsa = { id: 'x', titulo: 'x', roles: [], resumen: ['x'],
+      elementos: [{ nombre: 'Falso', que: 'x', campo: 'noExiste' as never }, { nombre: 'Falso 2', que: 'x', ademas: { campo: 'tampoco' as never, texto: ' y' } }] } as SeccionDeAyuda;
+    expect(camposInexistentes([falsa])).toEqual(['x: noExiste', 'x: tampoco']);
+    expect(nombres(filtrarPorCampos(falsa, new Set(IDS_CAMPOS)))).toEqual(['Falso 2']);
+    expect(filtrarPorCampos(falsa, new Set(IDS_CAMPOS)).elementos?.[0]?.que).toBe('x');
+  });
+});
+
+describe('ayuda · honestidad sobre lo que hace la consola (revisión contra el código)', () => {
+  const texto = JSON.stringify(todas);
+
+  it('no dice que el cobro empieza al cargar el QR, ni «pago verificado» o «acreditado»', () => {
+    expect(texto).not.toMatch(/pago (verificado|acreditado)|recibimos tu pago/i);
+    expect(texto).toMatch(/queda en pausa hasta que NovuChat active el cobro real/);
+    expect(texto).toMatch(/Guardar un QR nuevo deja el cobro en pausa/);
+  });
+
+  it('lo que ya no es cierto no vuelve', () => {
+    for (const falso of [
+      'con precio, duración y foto', 'derive la consulta de precio', 'Una derivación es un buen aviso',
+      'escriba la actual', 'desglose del mes por tipo de mensaje', 'invita a su equipo',
+      'el asistente le pasó ese cliente a su equipo', 'El asistente ofrece solo lo que tiene existencias',
+      'Con el QR cargado, el asistente puede pedir la seña',
+    ]) expect(texto, falso).not.toContain(falso);
+  });
+
+  it('Confirmar y Anular pedido aclaran que el cliente no recibe aviso', () => {
+    const p = ayudaDe('pedidos')!.elementos!;
+    expect(p.find((e) => e.nombre === 'Confirmar')?.que).toMatch(/no recibe aviso/);
+    expect(p.find((e) => e.nombre === 'Anular pedido')?.que).toMatch(/no recibe aviso/);
   });
 });

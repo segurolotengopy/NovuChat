@@ -387,7 +387,7 @@ describe('la batería FALLA si se revierte lo que importa (se estropea el flujo 
   it('INVARIANTES globales en el flujo: si el texto deja de acomodarse a los botones se dice `texto_sin_boton`; si el rubro ofrece también al equipo, `boton_antes_de_tiempo`; --seco da cero violaciones y el informe cuenta los turnos revisados', async () => {
     const f1 = estropear('est && est.lista === true ? chLineas(texto) : chRedondear(texto, ids, cfg)', 'chLineas(texto)');
     expect(await violacionesCon(f1, 'B1')).toContain('texto_sin_boton');
-    const f2 = estropear("planes: true, equipo: false, nota: 'Eligió rubro", "planes: true, equipo: true, nota: 'Eligió rubro");
+    const f2 = estropear("planes: true, equipo: 'promo', nota: 'Eligió rubro", "planes: true, equipo: true, nota: 'Eligió rubro");
     expect(await violacionesCon(f2, 'S1')).toContain('boton_antes_de_tiempo');
     const r = await correr(['--seco', '--n', '1', '--json'], sinRed);
     const inf = JSON.parse(r.salida) as J;
@@ -478,41 +478,45 @@ describe('argumentos, casos y secretos', () => {
       expect(['59100000001', '59100000003']).not.toContain(t);
     }
   });
-  it('con clave: la usa SOLO contra generativelanguage.googleapis.com, en el encabezado, y nunca la imprime (ni en un error)', async () => {
-    const CLAVE = 'AI' + 'zaFAKE_clave_de_prueba_' + 'ABCDEFGHIJKLMNOP';
+  // Desde el 15/12/2026 el dato `modelo` del tenant es de Claude: el flujo versionado lleva la cadena de Anthropic y el modo real de la batería habla con `api.anthropic.com` (la clave: `ANTHROPIC_API_KEY`).
+  const MODELO_DEL_DATO = String((JSON.parse(readFileSync(join(CARPETA, '../../../admin/scripts/datos/chat-novuchat/novuchat.json'), 'utf8')) as J)['datos'].modelo);
+  const deAnthropic = (objeto: J, uso: J = { input_tokens: 1200, output_tokens: 180 }): J => ({ ok: true, status: 200, text: async () => JSON.stringify({ id: 'msg_x', type: 'message', role: 'assistant', stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu_x', name: 'responder', input: objeto }], usage: uso }) });
+  const objetoDelModelo = (mensaje: string): J => ({ mensaje, accion: 'ninguna', rubro: 'ninguno', necesidad: '', nombre: '', empresa: '', descarte: 'ninguno' });
+  it('con clave: la usa SOLO contra api.anthropic.com, en el encabezado, y nunca la imprime (ni en un error)', async () => {
+    const CLAVE = 'sk-ant-' + 'FAKE_clave_de_prueba_' + 'ABCDEFGHIJKLMNOP';
     const llamadas: J[] = [];
-    const respuesta = (): J => ({ ok: true, status: 200, text: async () => JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ mensaje: 'x', accion: 'ninguna', rubro: 'ninguno', necesidad: '', nombre: '', empresa: '', descarte: 'ninguno' }) }] } }], usageMetadata: { promptTokenCount: 900, candidatesTokenCount: 80, thoughtsTokenCount: 10 } }) });
     const deps: J = {
-      leerArchivo: (r: string) => (r === '.env.novuchat' ? `GEMINI_API_KEY=${CLAVE}\n` : null),
-      fetch: async (url: string, init: J) => { llamadas.push({ url, init }); return respuesta(); },
+      leerArchivo: (r: string) => (r === '.env.novuchat' ? `ANTHROPIC_API_KEY=${CLAVE}\n` : null),
+      fetch: async (url: string, init: J) => { llamadas.push({ url, init }); return deAnthropic(objetoDelModelo('x')); },
       gcloudToken: () => { throw new Error('no se pide un token'); },
     };
     const r = await correr(['--n', '1', '--casos', 'S1', '--json'], deps);
     expect(r.codigo, r.error).toBe(0);
     expect(r.salida + r.error).not.toContain(CLAVE);
-    expect(r.error).toMatch(/variable GEMINI_API_KEY del entorno \(valor no mostrado\)/);
+    expect(r.error).toMatch(/variable ANTHROPIC_API_KEY del entorno \(valor no mostrado\)/);
     expect(llamadas.length).toBeGreaterThan(0);
     for (const l of llamadas) {
-      expect(new URL(l.url).hostname).toBe('generativelanguage.googleapis.com');
-      expect(l.url).toMatch(/\/models\/gemini-3\.5-flash-lite:generateContent$/);
+      expect(new URL(l.url).hostname).toBe('api.anthropic.com');
       expect(l.url).not.toContain(CLAVE);
-      expect(l.init.headers['x-goog-api-key']).toBe(CLAVE);
+      expect(l.init.headers['x-api-key']).toBe(CLAVE);
     }
     const inf = JSON.parse(r.salida) as J;
     expect(inf['modo']).toBe('real');
+    expect(inf['modelo']).toBe(MODELO_DEL_DATO);
     expect(inf['total'].uso.entrada).toBeGreaterThan(0);
     expect(inf['total'].uso.costoUsd).toBeGreaterThan(0);
-    // el cuerpo que se envía es el que arma el flujo: instrucciones, historial y esquema
+    // el cuerpo que se envía es el que arma el flujo: modelo, sistema, historial y la herramienta forzada
     const cuerpo = JSON.parse(String(llamadas[0]!.init.body)) as J;
-    expect(Object.keys(cuerpo).sort()).toEqual(['contents', 'generationConfig', 'systemInstruction']);
-    expect(cuerpo['generationConfig'].responseSchema.required).toHaveLength(7);
+    expect(cuerpo['model']).toBe(MODELO_DEL_DATO);
+    expect(cuerpo['tool_choice']).toEqual({ type: 'tool', name: 'responder' });
+    expect(Array.isArray(cuerpo['messages'])).toBe(true);
   }, 30_000);
   it('en modo REAL no cuentan como violación las exigencias que solo tienen sentido en `--seco` (frase literal, origen del texto, lo que «ve» el modelo, cómo termina lo que escribió el modelo)', async () => {
-    const CLAVE = 'AI' + 'zaFAKE_clave_de_prueba_' + 'ABCDEFGHIJKLMNOP';
+    const CLAVE = 'sk-ant-' + 'FAKE_clave_de_prueba_' + 'ABCDEFGHIJKLMNOP';
     // Un modelo real que redacta SU mensaje: bueno, pero con otras palabras que las del seco.
     const msg = 'Tienes un negocio muy interesante y NovuChat puede atender tu WhatsApp en segundos, agendar citas sin cruces y ayudarte a no perder ventas fuera de horario, todos los días. ¿Quieres ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝';
-    const respuesta = (): J => ({ ok: true, status: 200, text: async () => JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ mensaje: msg, accion: 'ninguna', rubro: 'ninguno', necesidad: '', nombre: '', empresa: '', descarte: 'ninguno' }) }] } }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5 } }) });
-    const deps: J = { leerArchivo: (r: string) => (r === '.env.novuchat' ? `GEMINI_API_KEY=${CLAVE}\n` : null), fetch: async () => respuesta(), gcloudToken: () => { throw new Error('no'); } };
+    const respuesta = (): J => deAnthropic(objetoDelModelo(msg));
+    const deps: J = { leerArchivo: (r: string) => (r === '.env.novuchat' ? `ANTHROPIC_API_KEY=${CLAVE}\n` : null), fetch: async () => respuesta(), gcloudToken: () => { throw new Error('no'); } };
     const r = await correr(['--n', '1', '--casos', 'S2,P1,P3,E2', '--json'], deps);
     const inf = JSON.parse(r.salida) as J;
     expect(inf['modo']).toBe('real');
@@ -525,9 +529,9 @@ describe('argumentos, casos y secretos', () => {
     expect(JSON.stringify(CASOS)).toMatch(/"origen"/);
   }, 30_000);
   it('un error de la red con la clave dentro NO la deja pasar a la salida', async () => {
-    const CLAVE = 'AI' + 'zaFAKE_clave_de_prueba_' + 'ABCDEFGHIJKLMNOP';
+    const CLAVE = 'sk-ant-' + 'FAKE_clave_de_prueba_' + 'ABCDEFGHIJKLMNOP';
     const deps: J = {
-      leerArchivo: (r: string) => (r === '.env.novuchat' ? `GEMINI_API_KEY=${CLAVE}\n` : null),
+      leerArchivo: (r: string) => (r === '.env.novuchat' ? `ANTHROPIC_API_KEY=${CLAVE}\n` : null),
       fetch: async () => { throw new Error(`fallo de red con ${CLAVE} adentro`); },
     };
     const r = await correr(['--n', '1', '--casos', 'S1', '--json'], deps);
@@ -537,7 +541,7 @@ describe('argumentos, casos y secretos', () => {
     const r = await correr(['--n', '1', '--casos', 'S1'], { leerArchivo: () => null, fetch: () => { throw new Error('sin red'); } });
     expect(r.codigo).toBe(2);
     expect(r.error).toMatch(/No hay clave del modelo en el entorno/);
-    expect(r.error).toMatch(/GEMINI_API_KEY/);
+    expect(r.error).toMatch(/ANTHROPIC_API_KEY/);
   });
   it('limpiarSecretos quita las formas de clave y de token', () => {
     const t = B.limpiarSecretos(`x AIzaSyA1234567890123456789012345 y ya${'29'}.a0AbCdEf y Bearer abc.def z`, ['secreto-largo']);

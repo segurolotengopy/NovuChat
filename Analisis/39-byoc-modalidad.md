@@ -71,7 +71,20 @@ es el 99 %.
 |---|---|---|---|
 | **Gemini 3.5 Flash-Lite** (el que corre hoy) | 0,0108 | **+20,3** | **3.873** |
 | Claude Haiku 4.5 | 0,0272 | −12,5 | **1.542** ⚠ |
+| **Claude Haiku 5.5** (`claude-haiku-5-5`; agregado el 14/12/2026) | 0,0028 | **+36,5** | **15.222** |
 | Claude Sonnet 5 | 0,0544 | −66,8 | **771** ⚠ |
+
+> **Fila de Haiku 5.5 (14/12/2026).** Precio verificado el 14/12/2026 en
+> platform.claude.com/docs/en/about-claude/pricing: **USD 0,10 por millón de
+> tokens de entrada y USD 0,50 de salida**, con prompts de hasta 100.000 tokens
+> (unas 10 veces menos que Haiku 4.5). Se calculó con el mismo perfil y la
+> misma función de `39-byoc-modelo.py` (`_modelo_usd(t, 0.10, 0.50, 0.01, 0.125)`),
+> que reproduce las tres filas de arriba. **Supuesto no verificado:** la lectura
+> de caché a un décimo de la entrada (0,01) y la escritura a 1,25 veces (0,125),
+> las mismas proporciones de Haiku 4.5. Hoy ningún flujo corre este modelo: el
+> dato del tenant sigue en `gemini-3.5-flash-lite` (adaptador Gemini/Claude,
+> `docs/arquitectura/core.md`); agregarlo a `MODELOS` de la consola
+> (`ejes.ts`) pide esta fila y una etiqueta.
 
 Dos consecuencias, y las dos son obligatorias:
 

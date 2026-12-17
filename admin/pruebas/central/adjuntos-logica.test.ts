@@ -1,7 +1,9 @@
 /**
  * MEDIOS B4 — LÓGICA PURA DE ADJUNTAR (web/src/central/lib/adjuntos.ts), sin navegador ni red. Escrita negando.
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { textoErrorTurno } from '../../web/src/central/lib/turno';
 import {
   AUDIOS, DOCUMENTOS, ENTRADA_IMAGEN, MAX_LEYENDA, TEXTOS_DE_RECHAZO, TOPE_AUDIO, TOPE_DOCUMENTO, TOPE_IMAGEN,
   base64DeDataUrl, claveDelAdjunto, clasificarArchivo, cuerpoDeAdjunto, destinatarioAbreviado, ejecutarEnvioDeAdjunto,
@@ -265,7 +267,7 @@ describe('textoErrorAdjunto', () => {
   it('permission-denied menciona el envío de archivos; sin respuesta invita a reintentar sin duplicar', () => {
     expect(textoErrorAdjunto('permission-denied')).toContain('envío de archivos');
     expect(textoErrorAdjunto('')).toContain('Reintentar envío');
-    expect(textoErrorAdjunto('failed-precondition', { motivo: 'espera', esperaSegundos: 12 })).toContain('12 segundos');
+    expect(textoErrorAdjunto('failed-precondition', { motivo: 'espera', esperaSegundos: 12 })).toBe('El asistente puede estar respondiendo el último mensaje del cliente. Podrá enviar en 12 s.');
   });
 });
 
@@ -279,5 +281,34 @@ describe('destinatario y micrófono', () => {
     const t = ['NotAllowedError', 'NotFoundError', 'NotReadableError', 'Otro'].map(textoErrorMicrofono);
     expect(new Set(t).size).toBe(4);
     expect(textoErrorMicrofono('SecurityError')).toBe(t[0]);
+  });
+});
+
+describe('la espera de «Enviar archivo» es un contador, no un error (14/12/2026)', () => {
+  it('el texto sale de turno.ts (el mismo del texto) y no contiene «no»', () => {
+    for (const d of [{ motivo: 'espera', esperaSegundos: 22 }, { motivo: 'espera' }, { motivo: 'espera', esperaSegundos: 99999 }]) {
+      const t = textoErrorAdjunto('failed-precondition', d);
+      expect(t).toBe(textoErrorTurno('enviar', 'failed-precondition', d));
+      expect(t).not.toMatch(/(^|\s)no(\s|[.,:])/i);
+    }
+    expect(textoErrorAdjunto('failed-precondition', { motivo: 'espera' })).toContain('Podrá enviar en unos segundos.');
+  });
+  it('ejecutarEnvioDeAdjunto devuelve esperaSegundos solo en esa espera y cierra el borrador', async () => {
+    const falla = (details: Record<string, unknown>) => ({
+      enviarAdjunto: async () => { throw Object.assign(new Error('x'), { code: 'functions/failed-precondition', details }); },
+    }) as unknown as CapaAdjunto;
+    const ent = { tenantId: 't', conversacionId: 'c', preparado: { id: 'a', clase: 'imagen', base64: 'AAAA', mime: 'image/jpeg' } as AdjuntoPreparado };
+    const a = await ejecutarEnvioDeAdjunto(falla({ motivo: 'espera', esperaSegundos: 22 }), ent, null);
+    expect(a.salida).toMatchObject({ tipo: 'error', esperaSegundos: 22 });
+    expect(a.borrador).toBeNull();
+    expect((await ejecutarEnvioDeAdjunto(falla({}), ent, null)).salida).not.toHaveProperty('esperaSegundos');
+  });
+  it('la pantalla deshabilita «Enviar archivo» con el contador y conserva archivo y texto', () => {
+    const c = readFileSync(new URL('../../web/src/central/componentes/AdjuntarComoPersona.tsx', import.meta.url), 'utf8');
+    expect(c).toContain('disabled={enviando || confirmando || faltan > 0}');
+    expect(c).toContain('textoEsperaDeEnvio(faltan)');
+    const rama = c.slice(c.indexOf('salida.esperaSegundos !== undefined'), c.indexOf("} else if (salida.tipo === 'error')"));
+    expect(rama).toContain('setEsperaHasta');
+    for (const mal of ['setPreparado', 'setLeyenda', 'setError']) expect(rama).not.toContain(mal);
   });
 });

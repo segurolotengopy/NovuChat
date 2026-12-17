@@ -81,7 +81,7 @@ describe('la biblioteca es autosuficiente y pura', () => {
     expect(sinComentarios).not.toMatch(/\bcc[A-Z]\w*\(|\bCC_[A-Z]/);
   });
   it('mide menos de 1.850 líneas (el viejo, 2.224) y no trae los contadores ni las listas que se dejaron fuera a propósito', () => {
-    expect(LIB.split('\n').length).toBeLessThan(1850); // (PR-4c2: +25 líneas de recorte por bytes y de «otra ejecución responde») (tope autoimpuesto; la tabla única de botones lo devuelve a 1.800) 1.500 en la entrega original; los ajustes del 09/10 (nombre, botones por estado, complemento, empresa) lo subieron
+    expect(LIB.split('\n').length).toBeLessThan(2025); // (promo de temporada, 14/12/2026, su PR de la fuga del validador y el de «¿esto es real?» en la campaña, 15/12: +150 líneas de la capa `datos.promo`, que vence sola, con la aclaración que pide la compuerta previa) (PR-4c2: +25 líneas de recorte por bytes y de «otra ejecución responde») (tope autoimpuesto; la tabla única de botones lo devuelve a 1.800) 1.500 en la entrega original; los ajustes del 09/10 (nombre, botones por estado, complemento, empresa) lo subieron
     expect(sinComentarios).not.toMatch(/\brot\b|\bfijas\b|\bofertas\b|\bsueltas\b|\brepetidas\b|chVariante|chRotBase|CH_ROT_|CH_PASOS|chCampana|chPresentacion|chRetomar|ccPideLista/);
   });
   it('ningún nombre de persona del equipo en lo que se arma para el cliente (el patrón del filtro sí los nombra, para rechazarlos)', () => {
@@ -1336,7 +1336,7 @@ describe('los datos de NovuChat (admin/scripts/datos/chat-novuchat/)', () => {
     const r = NOVUCHAT['rubros'] as J[];
     expect(r.map((x) => x['titulo'])).toEqual(['Salud', 'Belleza', 'Gastronomía', 'Retail', 'Educación', 'Captación de clientes', 'Otro / a medida']);
     for (const x of r) { expect(x['titulo'].length).toBeLessThanOrEqual(24); expect(x['descripcion'].length).toBeGreaterThan(0); expect(x['descripcion'].length).toBeLessThanOrEqual(72); }
-    expect(NOVUCHAT['modelo']).toBe('gemini-3.5-flash-lite');
+    expect(NOVUCHAT['modelo']).toMatch(/^(gemini|claude)-[a-z0-9.-]+$/); // el modelo es un parámetro: acá solo se exige que sea de una familia admitida
   });
   it('negativaSinRespaldo (opcional): `construir.mjs` rechaza una expresión inválida, una lista vacía o con vacíos, y lo que no es { temas, respaldos } (10/12/2026)', () => {
     invalido((d) => { d['datos']['negativaSinRespaldo'] = { temas: ['('], respaldos: ['\\bcoexist\\w*'] }; }, /negativaSinRespaldo\.temas\[0\]/);
@@ -1350,7 +1350,14 @@ describe('los datos de NovuChat (admin/scripts/datos/chat-novuchat/)', () => {
   it('los cierres exactos del documento y de la decisión D2', () => {
     expect(NOVUCHAT['cierres'].rubro).toBe(CIERRE_RUBRO_EXACTO);
     expect(NOVUCHAT['cierres'].precios).toBe(CIERRE_PRECIOS);
-    expect(JSON.stringify(NOVUCHAT)).not.toMatch(/se comunique|te contacte|contacte contigo|Silvana|asesora|Leads de Ventas|miniCRM|Kanban|menos de un minuto/i);
+    const { promo, ...base } = NOVUCHAT;
+    expect(JSON.stringify(base)).not.toMatch(/se comunique|te contacte|contacte contigo|Silvana|asesora|Leads de Ventas|miniCRM|Kanban|menos de un minuto/i);
+    // LA PROMO de temporada (Andres, 14/12/2026, por botón: «Texto literal del MD»): «se comunique contigo» SOLO en sus dos cierres de precios (los escribe el código y salen con el
+    // botón que avisa a recepción); en ningún otro texto de la promo, y nada de nombres del equipo, miniCRM ni Kanban.
+    const { cierres, cierresCampana, ...restoPromo } = promo as J;
+    expect(JSON.stringify(restoPromo)).not.toMatch(/se comunique|te contacte|contacte contigo|Silvana|asesora|Leads de Ventas|miniCRM|Kanban|menos de un minuto/i);
+    expect([cierres.precios, cierresCampana.precios].every((x: string) => /se comunique contigo/.test(x))).toBe(true);
+    expect(JSON.stringify([cierres.rubro, cierresCampana.rubro])).not.toMatch(/se comunique|te contacte|contacte contigo/i);
   });
   it('ningún texto del cliente promete un contacto, nombra a una persona del equipo ni trae un dígito (salvo 24/7 y 24 horas)', () => {
     const textos: string[] = [];
@@ -1633,8 +1640,10 @@ describe('guardias de --verificar', { timeout: 120000 }, () => {
   it('subscriptions, un anfitrión ajeno, un agente, la memoria, un modelo de chat y un marcador REEMPLAZAR_ fuera de «Config base» se detectan', () => {
     const a = prod(); a['nodes'].find((n: J) => n.name === 'Enviar a WhatsApp').parameters.url = 'https://graph.facebook.com/v26.0/123/subscribed_apps';
     expect(CONSTRUIR.guardias('trigger', a).join(' ')).toMatch(/subscriptions|subscribed_apps/);
-    const b = prod(); b['nodes'].find((n: J) => n.name === 'Llamar al modelo').parameters.url = 'https://evil.example.com/v1/models/x:generateContent';
-    expect(CONSTRUIR.guardias('trigger', b).join(' ')).toMatch(/anfitrión fuera de la lista/);
+    // (el nodo HTTP que llama al modelo depende del proveedor del dato `modelo`: con Claude es «… (Anthropic)»; con Gemini, «Llamar al modelo» mismo)
+    const nodoDelModelo = String(NOVUCHAT['modelo']).startsWith('claude-') ? 'Llamar al modelo (Anthropic)' : 'Llamar al modelo';
+    const b = prod(); b['nodes'].find((n: J) => n.name === nodoDelModelo).parameters.url = 'https://evil.example.com/v1/models/x:generateContent';
+    expect(CONSTRUIR.guardias('trigger', b, DATOS_CRM).join(' ')).toMatch(/anfitrión fuera de la lista/);
     for (const tipo of ['@n8n/n8n-nodes-langchain.agent', '@n8n/n8n-nodes-langchain.memoryBufferWindow', '@n8n/n8n-nodes-langchain.lmChatGoogleGemini']) {
       const c = prod(); c['nodes'].push({ name: 'X', type: tipo, parameters: {} });
       expect(CONSTRUIR.guardias('trigger', c).join(' '), tipo).toMatch(/no lleva agente, memoria ni modelo de chat/);
@@ -1701,7 +1710,9 @@ describe('construir.mjs: lo versionado coincide con lo que se arma, y no escribe
     expect(r.resultado.map((x) => [x.archivo, x.alDia, x.versionado])).toEqual([['chat-novuchat.ensayo-demo-a.json', true, []], ['chat-novuchat.prueba.json', true, []], ['chat-novuchat.novuchat.json', true, []]]);
     expect(r.huerfanos).toEqual([]);
     // 53 de antes (44 + los 9 de la rama común del guardado de medios) y los 20 del estado de la conversación en el servidor (PR-4c2).
-    expect(r.resultado.map((x) => x.nodos)).toEqual([78, 78, 78]);
+    // (con un modelo `claude-*` la cadena de Anthropic agrega 4 nodos: 2 por cada llamada al modelo)
+    const nodos = String(NOVUCHAT['modelo']).startsWith('claude-') ? 82 : 78;
+    expect(r.resultado.map((x) => x.nodos)).toEqual([nodos, nodos, nodos]);
   });
   it('un dato cambiado, un archivo borrado a mano o una guardia violada a mano hacen fallar `--verificar` en una copia temporal; un JSON sin datos es un huérfano', () => {
     const dir = mkdtempSync(join(tmpdir(), 'chat-novuchat-'));
@@ -1764,11 +1775,12 @@ describe('construir.mjs: lo versionado coincide con lo que se arma, y no escribe
   it('el modelo es un parámetro de los datos: cambiarlo cambia lo que lleva «Config del negocio» y nada más', () => {
     const base = JSON.parse(readFileSync(join(CARPETA, 'chat-novuchat.novuchat.json'), 'utf8')) as J;
     const codigo = String(base['nodes'].find((n: J) => n.name === 'Config del negocio').parameters.jsCode);
-    expect(codigo).toMatch(/"modelo":"gemini-3\.5-flash-lite"/);
+    const modelo = String(NOVUCHAT['modelo']);
+    expect(codigo).toContain(`"modelo":${JSON.stringify(modelo)}`);
     expect(codigo).toMatch(/const CH_DATOS = \{/);
     expect(codigo).not.toMatch(/^const CH_DATOS = null; \/\/ @@datos$/m);
     // el nombre del modelo solo se lee de los datos: ningún nodo lo escribe a mano
-    for (const n of base['nodes'].filter((x: J) => x.type === 'n8n-nodes-base.code' && x.name !== 'Config del negocio')) expect(String(n.parameters.jsCode)).not.toMatch(/gemini-3\.5-flash-lite/);
+    for (const n of base['nodes'].filter((x: J) => x.type === 'n8n-nodes-base.code' && x.name !== 'Config del negocio')) expect(String(n.parameters.jsCode)).not.toContain(modelo);
   });
   it('los tres JSON son los únicos de la carpeta del flujo (más la plantilla y los de herramientas): ninguno sin archivo de datos', () => {
     const jsons = readdirSync(CARPETA).filter((n) => n.endsWith('.json')).sort();
@@ -2227,6 +2239,20 @@ describe('el sitio web: lo anexa el código, con tope, antes de la pregunta fina
     expect(ins('Respuesta larga con contenido.\n\n¿Cómo te llamas y cómo se llama tu negocio? 😊').texto).toBe('Respuesta larga con contenido.\n\n' + FRASE + '\n\n¿Cómo te llamas y cómo se llama tu negocio? 😊');
     expect(ins(r.texto).puso).toBe(false); // no se duplica
   });
+  it('chInsertarSitio: con la pregunta a mitad de frase («Por cierto, para dejarlo anotado, ¿cómo te llamas…?»), el sitio va ANTES de esa frase, no la parte (16/12/2026); un decimal no es fin de frase', () => {
+    const ins = (t: string): J => f('chInsertarSitio')(CFG, fichaCon(), t, 0);
+    const pd = 'Por cierto, para dejarlo anotado y orientarte mejor, ¿cómo te llamas y cómo se llama tu negocio? 😊';
+    expect(ins('Ese dato no lo tengo.\n\n¿Te gustaría hablar con alguien de nuestro equipo?\n\n' + pd).texto)
+      .toBe('Ese dato no lo tengo.\n\n¿Te gustaría hablar con alguien de nuestro equipo?\n\n' + FRASE + '\n\n' + pd);
+    expect(ins('Cuesta USD 32.50 al mes. ¿Te gustaría verlo?').texto).toBe('Cuesta USD 32.50 al mes. ' + FRASE + ' ¿Te gustaría verlo?');
+    // NEGADO: nunca «…mejor, Si quieres ver…» (el sitio entre la coma y la pregunta).
+    expect(ins('Hola. ' + pd).texto).not.toMatch(/mejor, Si quieres/);
+    expect(ins('Hola. ' + pd).texto).toBe('Hola. ' + FRASE + ' ' + pd);
+    // Un emoji seguido de espacio cierra la frase («Claro 😊 ¿Te muestro…?», como en main); «Sr.» no; y sin inicio de frase previo el sitio va ANTES: el mensaje sigue terminando en la pregunta.
+    expect(ins('Claro 😊 ¿Te muestro los planes?').texto).toBe('Claro 😊 ' + FRASE + ' ¿Te muestro los planes?');
+    expect(ins('Hola Sr. Pérez, ¿te ayudo?').texto).toBe(FRASE + ' Hola Sr. Pérez, ¿te ayudo?');
+    expect(ins('Hola, para orientarte, ¿de qué rubro eres?').texto).toBe(FRASE + ' Hola, para orientarte, ¿de qué rubro eres?');
+  });
   it('chInsertarSitio: tope de 2 por ventana (saneado como los demás contadores), reinicio con la ventana, y solo si CABE (con la reserva de la lista); nunca recorta el mensaje', () => {
     const ins = (t: string, ficha: J, reserva = 0): J => f('chInsertarSitio')(CFG, ficha, t, reserva);
     expect(ins('Hola. ' + PREG, fichaCon({ sitiosVentana: 1 })).puso).toBe(true);
@@ -2601,8 +2627,8 @@ function* situaciones(): Generator<J> {
   }
 }
 function tablaEnMarkdown(tabla: J[]): string {
-  const celda = (x: unknown): string => (x === true ? 'sí' : x === 'interes' ? 'solo con interés' : x === 'sinPlanes' ? 'solo sin planes' : 'no');
-  const oferta = (f: J): string => (f.planes !== false && f.equipo ? 'planes y equipo' : f.planes !== false ? 'planes' : f.equipo ? 'equipo' : 'ninguna');
+  const celda = (x: unknown): string => (x === true ? 'sí' : x === 'interes' ? 'solo con interés' : x === 'sinPlanes' ? 'solo sin planes' : x === 'promo' ? 'solo con la promo' : 'no');
+  const oferta = (f: J): string => (f.planes !== false && f.equipo === 'promo' ? 'planes (y equipo con la promo)' : f.planes !== false && f.equipo ? 'planes y equipo' : f.planes !== false ? 'planes' : f.equipo ? 'equipo' : 'ninguna');
   return ['| # | Fila | «Ver planes» | «Hablar con el equipo» | Oferta del texto | Cuándo y por qué |', '|---|---|---|---|---|---|', ...tabla.map((f, k) => `| ${k + 1} | \`${f.id}\` | ${celda(f.planes)} | ${celda(f.equipo)} | ${oferta(f)} | ${f.nota} |`)].join('\n');
 }
 describe('LA TABLA ÚNICA de botones y ofertas: documento, propiedades sobre todas las situaciones y piezas', () => {
@@ -2991,5 +3017,130 @@ describe('campaña saliente: la marca campanaNoMs y el «no» escrito (plan de c
     }
     expect(ok((d) => { delete d.datos.textos.campanaNoSinConfirmar; })).toMatch(/campanaNoSinConfirmar/);
     expect(ok((d) => { d.datos.textos.campanaNoSinConfirmar = 'Gracias por su respuesta, lo tenemos presente.'; })).toBe('');
+  });
+});
+
+// ================================================================================================
+// LA PROMO NAVIDEÑA 2026 (Andres, 14/12/2026: el MD de la campaña REEMPLAZA al comercial hasta el 31/12). Capa de datos `datos.promo` que el código superpone con su fecha:
+// vence sola, las cifras las calcula el código desde la consola, y el validador deja pasar «50%» de la instalación pero no un descuento en la mensualidad.
+describe('la promo de temporada (`datos.promo`): vigencia, disparadores, cifras, cierres y validador', () => {
+  const DIC = Date.parse('2026-12-20T12:00:00-04:00');
+  const ENE = Date.parse('2027-01-01T00:00:01-04:00');
+  const NOV = Date.parse('2026-12-13T12:00:00-04:00');
+  const conPromo = (ms = DIC): J => f('chConPromo')(cfg(), ms);
+  it('vigente solo entre `desde` y `hasta`; antes y después la configuración es la de siempre', () => {
+    expect(conPromo().promo).toEqual({ id: 'promo-navidad-2026', pct: 50 });
+    expect(conPromo(ENE).promo).toBeUndefined();
+    // el borde: el 31/12 a las 23:59:59 sigue activa; 1 ms después de `hasta`, ya no
+    const HASTA = Date.parse(NOVUCHAT['promo'].hasta);
+    expect(HASTA).toBe(Date.parse('2026-12-31T23:59:59-04:00'));
+    expect(conPromo(Date.parse('2026-12-31T23:59:00-04:00')).promo).toBeDefined();
+    expect(conPromo(HASTA).promo).toBeDefined();
+    expect(conPromo(HASTA + 1).promo).toBeUndefined();
+    expect(conPromo(NOV).promo).toBeUndefined();
+    expect(conPromo(ENE)).toEqual(cfg());
+    const sinDesde = clonar(CFG); delete sinDesde['datos']['promo']['desde'];
+    expect(f('chConPromo')(sinDesde, DIC).promo, 'sin fecha de inicio no corre').toBeUndefined();
+    const pctMalo = clonar(CFG); pctMalo['datos']['promo']['descuentoInstalacion'] = 100;
+    expect(f('chConPromo')(pctMalo, DIC).promo).toBeUndefined();
+  });
+  it('con la promo: sin imagen de planes, sin «Captación de clientes», y las instrucciones del MD con la salida y la seguridad de la base', () => {
+    const c = conPromo();
+    expect(c.archivoPlanes).toBeNull();
+    expect(c.datos.rubros.map((r: J) => r.id)).not.toContain('captacion');
+    expect(c.datos.rubros.length).toBe(6);
+    expect(c.datos.instrucciones.salida).toBe(NOVUCHAT['instrucciones'].salida);
+    expect(c.datos.instrucciones.seguridad).toBe(NOVUCHAT['instrucciones'].seguridad);
+    expect(c.datos.instrucciones.promo).toBe(NOVUCHAT['promo'].instrucciones.promo);
+  });
+  it('las cifras las calcula el código desde la consola (65 → 32,50; 125 → 62,50; desde 25/mes), y siguen a la consola si cambia', () => {
+    expect(f('chCifrasPromo')(conPromo())).toMatchObject({ estandar: '65', estandarPromo: '32,50', medida: '125', medidaPromo: '62,50', mensual: '25', pct: '50' });
+    const otra = f('chConPromo')(cfg({ cargosUnicos: [{ nombre: 'E', precioUsd: 80, desde: false }, { nombre: 'M', precioUsd: 150, desde: true }] }), DIC);
+    expect(f('chCifrasPromo')(otra)).toMatchObject({ estandarPromo: '40', medidaPromo: '75' });
+    expect(f('chCifrasPromo')(cfg())).toBeNull();
+    expect(f('chCifrasPermitidas')(conPromo())).toEqual(expect.arrayContaining(['65', '125', '25', '32,50', '62,50', '50']));
+    expect(f('chCifrasPermitidas')(cfg())).not.toContain('32,50');
+  });
+  it('la bienvenida y los precios llevan las cifras calculadas, el precio normal tachado y ningún marcador sin reemplazar', () => {
+    const c = conPromo();
+    const b = f('chBienvenidaPromo')(c, false);
+    expect(b).toMatch(/USD 32,50/);
+    expect(b).toMatch(/USD 62,50/);
+    expect(b).toMatch(/Kenji/);
+    expect(b).not.toMatch(/\{[a-zA-Z]+\}/);
+    const precios = f('chFrasesDePrecios')(c, true).join('\n');
+    expect(precios).toMatch(/~USD 65~/);
+    expect(precios).toMatch(/USD 32,50/);
+    expect(precios).toMatch(/31\/12|31 de diciembre/);
+    expect(precios).not.toMatch(/\{[a-zA-Z]+\}/);
+    expect(f('chFrasesDePrecios')(cfg(), true).join('\n')).not.toMatch(/32,50/);
+  });
+  it('disparadores: la campaña por su id, una frase del anuncio, o DOS señales del flyer en una imagen; nunca sin la promo vigente', () => {
+    const c = conPromo();
+    expect(f('chEsDeLaPromo')(c, { campanaId: 'promo-navidad-2026' })).toBe(true);
+    expect(f('chEsDeLaPromo')(c, { campanaId: 'k7x2-generado-por-la-consola' }), 'con cualquierCampana, toda campaña de la consola').toBe(true);
+    const soloSuya = clonar(CFG); soloSuya['datos']['promo']['cualquierCampana'] = false;
+    expect(f('chEsDeLaPromo')(f('chConPromo')(soloSuya, DIC), { campanaId: 'otra-campana' })).toBe(false);
+    expect(f('chEsDeLaPromo')(c, { campanaId: '' })).toBe(false);
+    expect(f('chEsDeLaPromo')(c, { texto: 'Hola, vi su anuncio de la promo navideña' })).toBe(true);
+    expect(f('chEsDeLaPromo')(c, { texto: 'Hola, quiero el 50 % de descuento' })).toBe(true);
+    expect(f('chEsDeLaPromo')(c, { texto: '¿Puedo pagar el 50% al inicio?' }), '«50%» suelto no es la promo').toBe(false);
+    expect(f('chEsDeLaPromo')(c, { texto: 'Hola, quiero información' })).toBe(false);
+    expect(f('chEsDeLaPromo')(c, { lectura: 'PROMO NAVIDEÑA hasta el 31/12 50% DE DESCUENTO en la instalación' })).toBe(true);
+    expect(f('chEsDeLaPromo')(c, { lectura: 'Comprobante de transferencia Bs 32,50' }), 'una sola señal no es el flyer').toBe(false);
+    expect(f('chEsDeLaPromo')(f('chConPromo')(cfg(), ENE), { campanaId: 'promo-navidad-2026', texto: 'promo navideña' })).toBe(false);
+  });
+  it('cierres: orgánicos de la promo por defecto; los de la campaña solo si la conversación vino de la campaña', () => {
+    const c = conPromo();
+    expect(c.datos.cierres.precios).toBe(NOVUCHAT['promo'].cierres.precios);
+    const camp = f('chConPromoDeConversacion')(c, { ...fichaBase(), promo: true });
+    expect(camp.datos.cierres.precios).toBe(NOVUCHAT['promo'].cierresCampana.precios);
+    expect(camp.promo.campana).toBe(true);
+    expect(f('chConPromoDeConversacion')(c, fichaBase())).toBe(c);
+    expect(f('chConPromoDeConversacion')(cfg(), { ...fichaBase(), promo: true })).toEqual(cfg());
+  });
+  it('«quiero contratar» y «¿cómo reservo?» se reconocen; «¿qué incluye?» no', () => {
+    for (const t of ['Quiero contratar ya', '¿Cómo reservo?', 'quiero aprovechar el descuento']) expect(f('chPromoContratar')(t), t).toBe(true);
+    for (const t of ['¿Qué incluye?', 'no quiero contratar nada todavía, solo mirar', 'Todavía no voy a contratar']) expect(f('chPromoContratar')(t), t).toBe(false);
+  });
+  it('validador: «50% de descuento en la instalación» pasa con la promo; un descuento en la mensualidad no pasa nunca', () => {
+    const v = (c: J): J => ({ cfg: c, contexto: 'precios', precios: true, permitidas: f('chCifrasPermitidas')(c), textoCliente: '', textos: [], rubroId: '', planesOk: true, equipoOk: true, rubroActual: '', ultimoAsistente: '' });
+    const bien = 'NovuChat atiende tu WhatsApp en segundos y te ayuda a no perder ventas fuera de horario. Por la Promo Navideña tienes 50% de descuento en la instalación hasta el 31/12. ¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝';
+    expect(f('chValidarMensaje')(bien, v(conPromo()))).toBe('');
+    const mal = 'NovuChat atiende tu WhatsApp en segundos y te ayuda a no perder ventas fuera de horario. Además los planes mensuales tienen 50% de descuento este mes. ¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝';
+    expect(f('chValidarMensaje')(mal, v(conPromo()))).toBe('oferta');
+    // (compuerta previa del PR #1316: los tres que se colaban, más variantes; y la aclaración del MD, que sí pasa)
+    const pre = 'NovuChat atiende tu WhatsApp en segundos y te ayuda a no perder ventas fuera de horario. ';
+    const fin = ' ¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝';
+    for (const x of ['Además tienes 50% de descuento en el primer mes del plan.', 'Y la suscripción también lleva 50% de descuento.', 'Además te damos un descuento adicional si contratas hoy mismo.',
+      'Tienes 50% de descuento en la instalación, pero también un descuento en la cuota.', 'El plan Impulso queda con rebaja por Navidad.', 'Te hago un descuento especial.',
+      // (ronda 2 de la compuerta)
+      'Tienes 50% de descuento en la instalación y en el soporte.', 'Tienes 50% de descuento en la instalación y en el mantenimiento.', 'Tienes 50% de descuento en la instalación y también en la renovación anual.',
+      'El descuento aplica solo a la instalación y la extendemos hasta enero.', 'La Promo Navideña sigue hasta el 15 de enero.', 'Podemos ampliar la promo unos días más.',
+      // (PR de la fuga, 15/12: sin preposición)
+      'Tienes 50% de descuento en la instalación y el soporte.', 'Tienes 50% de descuento en la instalación y la capacitación de tu equipo.', 'Tienes 50% de descuento en la instalación, y tu dominio web.',
+      // (compuerta del PR de la fuga: el «;» con preposición o «también»)
+      'Tienes 50% de descuento en la instalación; también en el soporte.', 'Tienes 50% de descuento en la instalación; en el soporte también.']) {
+      expect(f('chValidarMensaje')(pre + x + fin, v(conPromo())), x).not.toBe('');
+    }
+    for (const x of ['Tienes 50% de descuento en la instalación hasta el 31 de diciembre; las mensualidades mantienen su tarifa habitual.', 'El descuento aplica solo a la instalación: los planes mantienen su precio normal.',
+      'Tienes 50% de descuento en la instalación, para quien acepte y pague hasta el 31 de diciembre.', 'Tienes 50% de descuento en la instalación estándar y a medida hasta el 31/12.', 'Tienes 50% de descuento en la instalación. Los planes mantienen su precio normal.',
+      // (compuerta del PR de la fuga: la aclaración del MD con «y» o con coma, el MD de «otros rubros», la respuesta fija del Setup y texto comercial neutro)
+      'Tienes 50% de descuento en la instalación y las mensualidades mantienen su tarifa habitual.', 'Tienes 50% de descuento en la instalación, y las mensualidades mantienen su tarifa habitual.',
+      'Tienes 50% de descuento en la instalación, las mensualidades mantienen su tarifa habitual.', 'Con la promo hasta el 31 de diciembre, el Setup a Medida tiene 50% de descuento en la instalación.',
+      'Tienes 50% de descuento en la instalación, el pago único del Setup.', 'Con la Promo Navideña, tu negocio responde al instante.', 'Con la Promo Navideña, el asistente atiende todos los días.',
+      'En esta Navidad, tu negocio puede atender 24/7.', 'Tienes 50% de descuento en la instalación y la puesta en marcha es rápida.', 'Tienes 50% de descuento en la instalación y el equipo de NovuChat te acompaña en todo.']) {
+      expect(f('chValidarMensaje')(pre + x + fin, v(conPromo())), x).toBe('');
+    }
+    // LOS CIERRES LITERALES DEL MD (orgánicos y de campaña) los escribe el modelo al final: el validador los deja pasar (si no, toda respuesta caería al respaldo);
+    // y lo que se agregue fuera de ellos se sigue mirando.
+    const camp = f('chConPromoDeConversacion')(conPromo(), { ...fichaBase(), promo: true });
+    for (const c of [conPromo(), camp]) for (const k of ['rubro', 'precios']) {
+      const cierre = c.datos.cierres[k] as string;
+      expect(f('chValidarMensaje')(pre + 'Te ayuda a vender más con respuestas al instante, todos los días de la semana. ' + cierre, v(c)), `${k} ${c.promo.campana ? 'campaña' : 'orgánico'}`).toBe('');
+      expect(f('chValidarMensaje')(pre + 'Además el plan mensual tiene 50% de descuento. ' + cierre, v(c)), `${k}: con una rebaja agregada`).toBe('oferta');
+    }
+    // sin la promo, nada de esto cambia: «50% de descuento en la instalación» es una oferta
+    expect(f('chValidarMensaje')(bien, v(cfg()))).not.toBe('');
   });
 });

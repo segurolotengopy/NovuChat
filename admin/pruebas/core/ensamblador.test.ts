@@ -379,7 +379,8 @@ describe('6. Ningún módulo, prompt ni manifiesto contiene un valor real', () =
     // `modulos/venta-digital/construir-venta.mjs` es el armador común de los flujos de venta digital (`crearArmadorDeVenta`, Etapa 1 de la migración de Walisuma): no es un módulo inyectable y SÍ se revisa.
     // `core/sin-agente/` trae también el armador de los flujos sin agente (`.mjs`, `.d.mts`): no son módulos inyectables, pero SÍ se revisan en busca de valores reales.
     // `core/datos/` trae el lector común de los datos del tenant (B0: `.mjs`, `.d.mts`): no es un módulo inyectable y SÍ se revisa.
-    expect(TODOS.filter((p) => !p.includes('/core/datos/') && !p.includes('/core/sin-agente/') && !p.includes('/core/indicador/') && !p.includes('/core/rafaga/') && !p.includes('/core/receptor/') && !p.includes('/modulos/catalogo-web/carrito-del-catalogo.mjs') && !p.includes('/modulos/crm/construir-crm.mjs') && !p.includes('/modulos/venta-digital/construir-venta.mjs')).every((p) => /\.(js|md|json)$/.test(p))).toBe(true);
+    // `core/modelo/` trae el proveedor del modelo (Gemini o Claude: `.mjs`, `.d.mts` y el `.js` de sus nodos Code): el `.mjs` no es un módulo inyectable y SÍ se revisa.
+    expect(TODOS.filter((p) => !p.includes('/core/modelo/') && !p.includes('/core/datos/') && !p.includes('/core/sin-agente/') && !p.includes('/core/indicador/') && !p.includes('/core/rafaga/') && !p.includes('/core/receptor/') && !p.includes('/modulos/catalogo-web/carrito-del-catalogo.mjs') && !p.includes('/modulos/crm/construir-crm.mjs') && !p.includes('/modulos/venta-digital/construir-venta.mjs')).every((p) => /\.(js|md|json)$/.test(p))).toBe(true);
   });
 
   it.each(REGLAS)('%s', (_nombre, regla) => {
@@ -893,7 +894,9 @@ describe('12. La clave `credenciales` (30/11/2026): con `lienzo`, las credencial
     expect(enLienzo[WHATSAPP]).toBe(15);
     expect(enCeami['httpHeaderAuth|NovuChat ingesta (ceami-demo)']).toBe(enLienzo[INGESTA]);
     expect(enCeami['whatsAppApi|WhatsApp CEAMI demo']).toBe(enLienzo[WHATSAPP]);
-    expect(enCeami['googlePalmApi|']).toBe(enLienzo['googlePalmApi|']);
+    // Con `modelo: claude-haiku-5-5` (15/12/2026) el sub-nodo Gemini del agente pasó a Anthropic; los `googleGemini` de audio e imagen siguen heredando la de Gemini.
+    expect(enCeami['googlePalmApi|']).toBe(enLienzo['googlePalmApi|']! - 1);
+    expect(enCeami['anthropicApi|Anthropic NovuChat']).toBe(1);
     // Toda credencial con nombre del generado está mapeada: no queda ninguna con un nombre del lienzo.
     const nombresLienzo = new Set(Object.keys(enLienzo).map((k) => k.split('|')[1]).filter((n) => n !== ''));
     for (const k of Object.keys(enCeami)) expect(nombresLienzo.has(k.split('|')[1]!), k).toBe(false);
@@ -903,6 +906,7 @@ describe('12. La clave `credenciales` (30/11/2026): con `lienzo`, las credencial
     for (const n of (JSON.parse(ceami) as JC).nodes) {
       const delLienzo = porNodo.get(n.name);
       if (!n.credentials) { expect(delLienzo, n.name).toBeUndefined(); continue; }
+      if (n.type === '@n8n/n8n-nodes-langchain.lmChatAnthropic') { expect(Object.keys(delLienzo ?? {}), n.name).toEqual(['googlePalmApi']); continue; }
       expect(Object.keys(n.credentials), n.name).toEqual(Object.keys(delLienzo ?? {}));
       for (const [t, c] of Object.entries(n.credentials)) {
         const l = delLienzo![t]!;
@@ -972,7 +976,8 @@ describe('12. La clave `credenciales` (30/11/2026): con `lienzo`, las credencial
   });
 
   it('la forma del nombre propio es la de `construir.mjs` (`FORMA_NOMBRE_CREDENCIAL` y `PARECE_SECRETO`): las dos expresiones no divergen', () => {
-    const construir = readFileSync(join(RAIZ_FLUJOS, 'clientes/casa-bermejo/construir.mjs'), 'utf8');
+    // Desde la E1 de Casa Bermejo (14/12/2026) las dos expresiones viven en el armador común de venta digital (opción `local`), no en el construir.mjs del cliente.
+    const construir = readFileSync(join(RAIZ_FLUJOS, 'src/modulos/venta-digital/construir-venta.mjs'), 'utf8');
     const ensamblador = readFileSync(SCRIPT, 'utf8');
     for (const nombre of ['FORMA_NOMBRE_CREDENCIAL', 'PARECE_SECRETO']) {
       const de = (t: string) => new RegExp(`const ${nombre} = (/.+/u?);`).exec(t)?.[1];

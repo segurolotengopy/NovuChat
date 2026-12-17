@@ -97,19 +97,31 @@ describe('envío con el modelo adverso', () => {
 });
 
 describe('NEGADO: lo que el código no reconoce como elegir modo sigue derivando aunque haya pedido en curso', () => {
-  it('SIN «?» y sin tildes: «el envio tiene garantia», «cuanto cuesta el envio» y «precio del envio a Oruro» derivan y no eligen el envío', () => {
+  it('SIN «?» y sin tildes: «el envio tiene garantia», «cuanto cuesta el envio» y «precio del envio a Oruro» no eligen el envío; contesta el texto del comercio o deriva', () => {
+    // B9 y B15 (decisión 4 de Andres del 15/12/2026: envíos, garantía y confianza con los textos del cliente): la consulta que la pieza común reconoce recibe el texto del comercio, por código y sin aviso;
+    // la que no reconoce sigue derivando con el modelo adverso. En ningún caso se elige el envío.
     for (const consulta of ['el envio tiene garantia', 'cuanto cuesta el envio', 'precio del envio a Oruro']) {
       const m = crear({ modeloDice: modeloAdverso() });
       hablar(m, ANA, mTexto('quiero una billetera'));
       hablar(m, ANA, mTexto('recojo en tienda'));
       const modoAntes = ficha(m).entrega.modo;
       const t = hablar(m, ANA, mTexto(consulta));
-      expect(t.avisos.length, consulta).toBeGreaterThanOrEqual(1);
+      const delComercio = /Hacemos envíos a diferentes puntos|Puedes comprar con tranquilidad/.test(t.mensajes.map((e) => e.cuerpo).join(' '));
+      expect(delComercio || t.avisos.length >= 1, consulta).toBe(true);
+      if (delComercio) expect(t.avisos, consulta).toHaveLength(0);
       expect(ficha(m).entrega.modo, consulta).toBe(modoAntes);
     }
   });
-  it('con el recojo ya elegido, «¿tienen garantía?» pasa con recepción (aviso); una pieza que no existe la contesta el código con «no figura» (F-A, #1151), no deriva', () => {
+  it('con el recojo ya elegido, «¿tienen garantía?» recibe el texto de confianza del comercio (B15, decisión 4 de Andres del 15/12/2026), una consulta que el modelo adverso no sabe pasa con recepción (aviso); una pieza que no existe la contesta el código con «no figura» (F-A, #1151), no deriva', () => {
     for (const pregunta of ['¿tienen garantía?']) {
+      const m = crear({ modeloDice: modeloAdverso() });
+      hablar(m, ANA, mTexto('quiero una billetera'));
+      hablar(m, ANA, mTexto('recojo en tienda'));
+      const t = hablar(m, ANA, mTexto(pregunta));
+      expect(t.avisos, pregunta).toHaveLength(0);
+      expect(t.mensajes.map((e) => e.cuerpo).join(' '), pregunta).toMatch(/Puedes comprar con tranquilidad/);
+    }
+    for (const pregunta of ['¿la billetera es impermeable?']) {
       const m = crear({ modeloDice: modeloAdverso() });
       hablar(m, ANA, mTexto('quiero una billetera'));
       hablar(m, ANA, mTexto('recojo en tienda'));
@@ -132,11 +144,12 @@ describe('NEGADO: lo que el código no reconoce como elegir modo sigue derivando
       expect(ficha(m).entrega.nombre, nombre).toBe(nombre);
     }
   });
-  it('un modo que SOLO propuso el modelo (el cliente no lo dijo) más una pregunta de garantía sigue derivando, y el modo no se guarda', () => {
+  // B15 (decisión 4 de Andres del 15/12/2026): la garantía la contesta el texto del comercio; el vehículo de esta prueba pasa a otra consulta que el modelo deriva (lo probado no cambia: el modo propuesto solo por el modelo no se guarda).
+  it('un modo que SOLO propuso el modelo (el cliente no lo dijo) más una consulta que el modelo deriva sigue derivando, y el modo no se guarda', () => {
     let n = 0;
     const m = crear({ sinSembrar: true, modeloDice: () => { n++; return n === 1 ? modelo('Con gusto, lo anoto.', { lineas: BILLETERA }) : modelo('Una persona lo verá.', { lineas: BILLETERA, entrega: { modo: 'Retiro en tienda' }, quiereHablar: true }); } });
     hablar(m, ANA, mTexto('quiero una billetera'));
-    expect(hablar(m, ANA, mTexto('¿tienen garantía?')).avisos.length).toBeGreaterThanOrEqual(1);
+    expect(hablar(m, ANA, mTexto('¿la billetera es impermeable?')).avisos.length).toBeGreaterThanOrEqual(1);
     expect(ficha(m).entrega.modo).toBe('');
   });
   it('el modo que propone el modelo se IGNORA aunque el cliente no pregunte nada: sigue sin modo, con los botones de entrega y sin su texto', () => {

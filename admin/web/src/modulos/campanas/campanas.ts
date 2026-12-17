@@ -65,7 +65,7 @@ export function problemaDeTitular(t: string): string | null {
   const x = limpiarTitular(t);
   if (x.length < MIN_LARGO_TITULAR) return `Cada titular tiene al menos ${MIN_LARGO_TITULAR} caracteres.`;
   if (x.length > MAX_LARGO_TITULAR) return `Cada titular tiene como máximo ${MAX_LARGO_TITULAR} caracteres.`;
-  if (INVISIBLES.test(x.normalize('NFKC'))) return 'El titular tiene caracteres ocultos o de control: escríbelo de nuevo.';
+  if (INVISIBLES.test(x.normalize('NFKC'))) return 'El titular tiene caracteres ocultos o de control: escríbalo de nuevo.';
   if (MONTO.test(x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase())) {
     return 'Un titular no lleva precios (por ejemplo «Desde solo 32 Bs»): el precio se toma del producto.';
   }
@@ -188,11 +188,11 @@ export function problemaEnPantalla(
   const adIds = adIdsLimpios(c.adIds);
   const sinTexto = t === '' && (titulares.length > 0 || adIds.length > 0);
   if (t === '' && titulares.length === 0 && adIds.length === 0) {
-    return { campo: 'titulares', texto: 'Escribe al menos un titular del anuncio, el texto que deja el anuncio o un Ad ID.' };
+    return { campo: 'titulares', texto: 'Escriba al menos un titular del anuncio, el texto que deja el anuncio o un Ad ID.' };
   }
   if (adIds.length > MAX_ADIDS) return { campo: 'adIds', texto: `Una campaña lleva hasta ${MAX_ADIDS} Ad ID.` };
   if (adIds.some((x) => !ADID.test(x))) {
-    return { campo: 'adIds', texto: 'Un Ad ID son solo números, de 8 a 32 dígitos: cópialo de Meta sin espacios ni letras.' };
+    return { campo: 'adIds', texto: 'Un Ad ID son solo números, de 8 a 32 dígitos: cópielo de Meta sin espacios ni letras.' };
   }
   if (otras.some((o) => o.id !== c.id && adIdsLimpios(o.adIds).some((x) => adIds.includes(x)))) {
     return { campo: 'adIds', texto: 'Otra campaña ya usa uno de estos Ad ID.' };
@@ -200,7 +200,7 @@ export function problemaEnPantalla(
   if (!sinTexto) {
     if (t.length > TOPE_TEXTO_CAMPANA) return { campo: 'texto', texto: `El texto supera los ${TOPE_TEXTO_CAMPANA} caracteres.` };
     if (t.length < MINIMO_TEXTO_CAMPANA || palabrasDeCampana(t).replace(/\s/g, '').length < MINIMO_TEXTO_CAMPANA) {
-      return { campo: 'texto', texto: 'Escribe el mensaje que deja el anuncio, con palabras.' };
+      return { campo: 'texto', texto: 'Escriba el mensaje que deja el anuncio, con palabras.' };
     }
     if (otras.some((o) => o.id !== c.id && palabrasDeCampana(o.texto) === palabrasDeCampana(t))) {
       return { campo: 'texto', texto: 'Otra campaña ya tiene este mismo texto.' };
@@ -221,13 +221,13 @@ export function problemaEnPantalla(
     return { campo: 'angulo', texto: `El ángulo supera los ${TOPE_ANGULO} caracteres.` };
   }
   if ((c.angulo ?? '') !== '' && INVISIBLES.test((c.angulo ?? '').normalize('NFKC'))) {
-    return { campo: 'angulo', texto: 'El ángulo tiene caracteres ocultos o de control: escríbelo de nuevo.' };
+    return { campo: 'angulo', texto: 'El ángulo tiene caracteres ocultos o de control: escríbalo de nuevo.' };
   }
   if (c.productoId && productosActivos && !productosActivos.has(c.productoId)) {
-    return { campo: 'productoId', texto: 'El producto ya no existe o no está activo en tu catálogo: elige otro o quítalo.' };
+    return { campo: 'productoId', texto: 'El producto ya no existe o no está activo en su catálogo: elija otro o quítelo.' };
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(c.inicio)) return { campo: 'inicio', texto: 'Elige la fecha de inicio.' };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(c.fin)) return { campo: 'fin', texto: 'Elige la fecha de fin.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(c.inicio)) return { campo: 'inicio', texto: 'Elija la fecha de inicio.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(c.fin)) return { campo: 'fin', texto: 'Elija la fecha de fin.' };
   if (c.fin < c.inicio) return { campo: 'fin', texto: 'La fecha de fin es anterior a la de inicio.' };
   if (c.fin < hoy) return { campo: 'fin', texto: 'La fecha de fin ya pasó.' };
   if (c.inicio < hoy && !(original && original.inicio === c.inicio)) {
@@ -250,7 +250,7 @@ export function estadoVisible(
   if (revision.estado === 'rechazada') return { etiqueta: 'Rechazada', clase: 'mal', motivo: revision.motivo };
   if (revision.estado === 'fuera_del_plan') return { etiqueta: 'No se aplica', clase: 'apagada', motivo: revision.motivo };
   if (revision.estado === 'pendiente') {
-    return { etiqueta: 'Sin verificar', clase: 'espera', motivo: 'No se pudo verificar ahora: vuelve a guardarla en un rato.' };
+    return { etiqueta: 'Sin verificar', clase: 'espera', motivo: 'No se pudo verificar ahora: vuelva a guardarla en un rato.' };
   }
   if (c.fin < hoy) return { etiqueta: 'Terminó', clase: 'apagada', motivo: '' };
   if (c.inicio > hoy) return { etiqueta: `Aprobada, empieza el ${fechaLegible(c.inicio)}`, clase: 'ok', motivo: '' };

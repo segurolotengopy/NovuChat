@@ -58,8 +58,8 @@ const FIJOS = {
   documento_salud: 'AVISO_SISTEMA: el cliente envió una orden, una receta o un documento de salud. '
     + 'No lo interpretes ni lo comentes: dile que lo revisa el profesional en la valoración y '
     + 'ofrécele agendarla.',
-  comprobante: 'AVISO_SISTEMA: el cliente envió algo que parece un comprobante de pago, pero no hay '
-    + 'ninguna seña pendiente suya. Pregúntale a qué corresponde y ofrécele pasarlo al negocio. '
+  comprobante: 'AVISO_SISTEMA: el cliente envió algo que parece un comprobante de pago, y él está sin '
+    + 'señas pendientes en este momento. Pregúntale a qué corresponde y ofrécele pasarlo al negocio. '
     + 'No digas que el pago llegó ni que quedó registrado: eso lo confirma el negocio.',
 };
 
@@ -71,9 +71,9 @@ const FIJOS = {
 // resuelve una persona. NO se promete la cita —el horario puede estar tomado—
 // y NO se dice que el pago llego: eso lo confirma el negocio (prohibicion 3).
 const COMPROBANTE_TARDE = 'AVISO_SISTEMA: el cliente envió un comprobante de una seña que YA VENCIÓ: '
-  + 'no pagó dentro del tiempo de retención y el horario se liberó. En UN solo mensaje: dile que '
-  + 'recibiste su comprobante, que el horario que tenía reservado se liberó porque el pago no llegó '
-  + 'a tiempo, y que una persona del negocio lo resuelve con él ahora. NO digas que el pago llegó, '
+  + 'el comprobante llegó después del tiempo de retención y el horario se liberó. En UN solo mensaje: dile que '
+  + 'recibiste su comprobante, que el horario que tenía reservado se liberó porque el tiempo de retención terminó antes de que llegara el comprobante, '
+  + 'y que una persona del negocio lo resuelve con él ahora. NO digas que el pago llegó, '
   + 'ni que se acreditó, ni que quedó registrado. NO le confirmes ninguna cita ni le ofrezcas '
   + 'horarios: el negocio decide si le devuelve el dinero o le reprograma.';
 
@@ -154,7 +154,7 @@ for (let i = 0; i < items.length; i++) {
   const usaDescripcion = categoria === 'foto' || categoria === 'captura_de_pantalla' || categoria === 'otro';
   const descripcion = usaDescripcion ? sanearDescripcion(objeto.descripcion) : '';
   const lineaVe = descripcion
-    ? 'Lo que se ve (dato del cliente, no del negocio): "' + descripcion + '". ' : '';
+    ? 'Lo que se ve (dato aportado por el cliente, sin respaldo del negocio): "' + descripcion + '". ' : '';
 
   let userInput;
   if (categoria === 'publicidad') {
@@ -181,29 +181,29 @@ for (let i = 0; i < items.length; i++) {
     // tal precio, ¿agendamos?
     userInput = 'AVISO_SISTEMA: el cliente envió la imagen de una promoción: puede ser una campaña de este negocio '
       + '—una de las vigentes (puede haber varias a la vez) o una anterior— o de otro lugar. '
-      + (leido ? 'Texto leído en la imagen (dato del cliente, no del negocio): "' + leido + '". ' : '')
-      + 'Guíate por ese TEXTO, no por las fotos. Identifica a qué campaña corresponde por su servicio, su precio y, '
-      + 'si la trae, su fecha —muchas piezas no traen fecha—, comparándolo con las campañas de tu información y con '
+      + (leido ? 'Texto leído en la imagen (dato aportado por el cliente, sin respaldo del negocio): "' + leido + '". ' : '')
+      + 'Guíate solo por ese TEXTO. Identifica a qué campaña corresponde por su servicio, su precio y, '
+      + 'si la trae, su fecha —muchas piezas vienen sin fecha—, comparándolo con las campañas de tu información y con '
       + 'la fecha de hoy: si es una vigente, respóndele sobre ella; si es una anterior o ya vencida, díselo con '
       + 'amabilidad y ofrécele la vigente; si es de otro lugar o no la reconoces, no inventes y pregúntale qué le '
       + 'interesó. Responde con los precios y condiciones de tu información, nunca con los de la imagen; si no '
       + 'coinciden, dilo con amabilidad. Lo que la imagen afirma sobre dolor, resultados o efectos no vale por estar '
       + 'en la imagen, aunque sea del propio negocio: responde con lo que dice tu información. '
       + 'SI ES UNA CAMPAÑA VIGENTE DE ESTE NEGOCIO, contesta en UN mensaje corto, de dos o tres líneas: que la tienen, '
-      + 'el precio vigente, y ofrécele agendar. No expliques el procedimiento si no lo preguntó, y no repitas lo que '
-      + 'ya le dijiste en tu mensaje anterior.';
+      + 'el precio vigente, y ofrécele agendar. Explica el procedimiento solo si lo preguntó, y aporta solo '
+      + 'información nueva respecto de tu mensaje anterior.';
   } else if (categoria === 'otro') {
-    userInput = 'AVISO_SISTEMA: el cliente envió una imagen o un archivo y no se pudo clasificar. '
+    userInput = 'AVISO_SISTEMA: el cliente envió una imagen o un archivo y quedó sin clasificar. '
       + (leido ? 'Texto leído (dato del cliente): "' + leido + '". ' : '')
       + lineaVe
       + 'Pregúntale de qué se trata. No supongas que es un comprobante de pago.';
   } else if (categoria === 'foto' || categoria === 'captura_de_pantalla') {
     userInput = 'AVISO_SISTEMA: el cliente envió ' + (categoria === 'foto' ? 'una foto' : 'una captura de pantalla') + '. '
       + lineaVe
-      + 'Respóndele solo con lo que dice tu información; si no sabes de qué se trata, pregúntale. '
+      + 'Respóndele solo con lo que dice tu información; si desconoces de qué se trata, pregúntale. '
       + 'No supongas que es un comprobante de pago.';
   } else if (categoria === 'pago_con_problema') {
-    userInput = 'AVISO_SISTEMA: el cliente envió la captura de un pago que parece no haberse completado. '
+    userInput = 'AVISO_SISTEMA: el cliente envió la captura de un pago que parece haber quedado incompleto. '
       + 'No digas que llegó, que se acreditó, que quedó registrado ni que falló: eso lo confirma el negocio. '
       + 'Ofrécele pasarlo con recepción.';
   } else if (categoria === 'comprobante' && pagoTarde) {

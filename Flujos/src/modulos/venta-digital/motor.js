@@ -74,7 +74,7 @@ function vdPromptTurno(c) {
   const horario = pvHorarioTiendas(c.base);
   return vdDato('promptVoz').join('\n').replace('{NEGOCIO}', vdNombreNegocio(c.cfg))
     + '\n\nAHORA: ' + fvFechaLaPaz(c.ahora) + '.'
-    + (c.modos.length ? '\nMODOS DE ENTREGA que el negocio ofrece: ' + c.modos.join(', ') + '.' : '\nMODOS DE ENTREGA: aún no están definidos; recibe lo que el cliente prefiera sin prometer nada.')
+    + (c.modos.length ? '\nMODOS DE ENTREGA que el negocio ofrece: ' + c.modos.join(', ') + '.' : '\nMODOS DE ENTREGA: están pendientes de definir; recibe lo que el cliente prefiera y deja toda promesa fuera hasta que estén definidos.')
     + '\n\nPEDIDO ACTUAL (lo calculó el sistema): ' + (carrito.length ? '\n' + vcResumen(carrito) : 'vacío')
     + (tiendas.length ? '\nTIENDAS para el recojo (datos del comercio): ' + tiendas.join('; ') + (horario ? '. Horario de atención y recojo: ' + horario : '') + '.' : '')
     + '\nDATOS DE ENTREGA ya conocidos: ' + (conocidos.length ? conocidos.join(' · ') : 'ninguno')

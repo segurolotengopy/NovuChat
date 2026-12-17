@@ -17,7 +17,7 @@ test.describe('Campañas: plan Impulso (no incluye campañas)', () => {
 
   test('NEGATIVA: dice que el plan no incluye campañas, cuál sí, y no ofrece el formulario', async ({ page }) => {
     await abrirCampanas(page);
-    await expect(page.getByText('Tu plan no incluye campañas.')).toBeVisible();
+    await expect(page.getByText('Su plan no incluye campañas.')).toBeVisible();
     await expect(page.getByText('0 de 0 campañas')).toBeVisible();
     await expect(page.getByText(/El plan Crecimiento admite hasta 3 a la vez/)).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Nueva campaña' })).toHaveCount(0);
@@ -105,7 +105,7 @@ test.describe('Campañas: plan Crecimiento (hasta 3)', () => {
     await fijarCampanas(FOGON, ['uno', 'dos', 'tres'].map((t, i) => ({ id: `c${i}`, texto: `Campaña ${t}`, inicio: diaDeBolivia(0), fin: diaDeBolivia(7) })));
     await abrirCampanas(page);
     await expect(page.getByText('3 de 3 campañas')).toBeVisible();
-    await expect(page.getByText('Llegaste al tope de tu plan.')).toBeVisible();
+    await expect(page.getByText('Llegó al tope de su plan.')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Nueva campaña' })).toHaveCount(0);
   });
 
