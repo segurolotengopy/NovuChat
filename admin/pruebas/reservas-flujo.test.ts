@@ -4007,7 +4007,7 @@ describe('Adelanto a favor: el flujo', () => {
     expect(r['eventoSena']).toEqual({ evento: 'adelanto_aplicado', referencia: 'nueva', calendario: 'cal' });
     expect(r['aplicarAdelanto']).toBe(true);
     expect(String(r['respuesta'])).not.toMatch(/espera de la seña|\bQR\b|RESERVADO por/i);
-    expect(String(r['respuesta'])).toContain('Tu adelanto de la cita anterior se aplica a esta: no pagas otra seña.');
+    expect(String(r['respuesta'])).toContain('Tu adelanto de la cita anterior se aplica a esta: la seña de esta cita ya está cubierta.');
   });
 
   it('una cita pagada con el adelanto manda el pin, como un pago que cuadró (21/09/2026)', () => {
