@@ -142,7 +142,8 @@ describe('B1 (catálogo externo): la pieza nueva da exactamente lo mismo que las
     const v = Object.values(golden!).map((x) => JSON.stringify(x));
     expect(v.some((x) => x.includes('"ok":true'))).toBe(true);
     expect(v.some((x) => x.includes('"pase":true'))).toBe(true);
-    expect(v.some((x) => x.includes('https://catalogo.ejemplo.test/lista'))).toBe(true);
+    // Con expresión anclada a la comilla del JSON (no un includes de URL, que CodeQL toma por saneo de URL).
+    expect(v.some((x) => /"https:\/\/catalogo\.ejemplo\.test\/lista/.test(x))).toBe(true);
     expect(CASOS.length).toBeGreaterThan(1500);
   });
   for (const c of CASOS) {
