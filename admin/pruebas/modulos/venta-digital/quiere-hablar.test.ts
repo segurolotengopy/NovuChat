@@ -34,7 +34,7 @@ const norm = (t: string): string => t.normalize('NFKC').normalize('NFD').replace
 // Menciones narrativas (la persona actuó en el pasado o es un tercero) que main derivaba sin que el cliente lo pidiera: ahora siguen al modelo.
 const NARRATIVOS_ESPERADOS = [
   'la encargada me dijo que el envío sale mañana', 'ya hablé con el asesor y me dio el precio', 'el asesor me pasó este link', 'la asesora me dijo que costaba 120', 'mi encargado de compras quiere 3', 'segun la encargada ya llegó',
-  'hablé con recepción', 'le dije a la encargada que quiero 2', 'la encargada no me responde', 'el asesor no me contesta', 'la encargada quiere hablar conmigo', 'la encargada quiere que le mande el comprobante',
+  'hablé con recepción', 'le dije a la encargada que quiero 2', 'la encargada quiere hablar conmigo', 'la encargada quiere que le mande el comprobante',
   'quiero el modelo que me recomendó el asesor', 'quiero 2 como las que me mostró la encargada',
 ];
 // Pedidos nuevos que main no derivaba.
@@ -55,10 +55,13 @@ describe('venta-digital · vdQuiereHablar: solo un pedido real de hablar con una
   });
   it('COMPARADOR contra main: todo caso de la lista que main derivaba sigue derivando, salvo los NARRATIVOS_ESPERADOS; y solo cambian de lado esos y las ADICIONES_ESPERADAS', () => {
     const casos = readFileSync(join(RAIZ_REPO, 'admin/pruebas/modulos/venta-digital/fixtures/quiere-hablar-casos.txt'), 'utf8').split('\n').filter(Boolean);
-    expect(casos.length).toBeGreaterThanOrEqual(150);
+    expect(casos.length).toBeGreaterThanOrEqual(190);
     const cambiaron = casos.filter((c) => main(norm(c)) !== quiere(norm(c)));
     const perdidos = cambiaron.filter((c) => main(norm(c)));
     const ganados = cambiaron.filter((c) => !main(norm(c)));
+    // Las 40 frases mixtas (narrada + pedido, también las 6 dudosas que main derivaba) y «no me contesta/responde» DERIVAN todas.
+    for (const c of casos.slice(150)) expect(quiere(norm(c)), c).toBe(true);
+    for (const c of ['la encargada no me responde', 'el asesor no me contesta', 'la encargada no me contesta', 'la asesora no me atiende']) expect(quiere(norm(c)), c).toBe(true);
     expect(perdidos.sort()).toEqual([...NARRATIVOS_ESPERADOS].sort());
     expect(ganados.sort()).toEqual([...ADICIONES_ESPERADAS].sort());
   });
