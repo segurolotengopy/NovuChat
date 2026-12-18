@@ -91,12 +91,12 @@ const categoriasEnVinetas = () => {
 };
 // La lista de categorías (interactiva, de hasta 10 filas con «Ver más»); el botón del catálogo va aparte.
 // Con `catId` (el área que el cliente ya consultó) la lista es de los productos de ESA área, no «Tenemos productos en N categorías».
-const mensajeCategorias = (intro, pag, catId) => {
+const mensajeCategorias = (intro, pag, catId, sinRepetir) => {   // `sinRepetir` (Silvana n.º 11, 17/12): el cuerpo ya nombra los modelos de ESA área en viñetas: no se le agrega encima «Estos son los productos de …»
   const r = icMensajeLista(c.vendibles, montoCat, { pag: pag, catId: catId });
   if (r === null) return null;
   const area = catId ? categoriasVivas().find((ct) => ct.id === catId) : undefined;
   // (o) Sin áreas en el catálogo la lista de «categorías» trae productos: el toque los AGREGA (no muestra un detalle), así que el texto dice «para agregarlo», igual que el de una categoría.
-  return listaSola((intro.trim() !== '' ? intro.trim() + '\n\n' : '') + r.texto.replace('Elige uno para ver su detalle.', () => fg('listaElegirAgregar')), fg('botonVerOpciones'), area ? lcCortar(area.nombre, 24).cabeza : fg('tituloCategorias'), r.filas, respaldoDe(r));   // el texto que se reemplaza es el de la pieza común `icMensajeLista`, no un dato
+  return listaSola((intro.trim() !== '' ? intro.trim() + '\n\n' : '') + (sinRepetir === true && area && intro.trim() !== '' ? '' : r.texto.replace('Elige uno para ver su detalle.', () => fg('listaElegirAgregar'))), fg('botonVerOpciones'), area ? lcCortar(area.nombre, 24).cabeza : fg('tituloCategorias'), r.filas, respaldoDe(r));   // el texto que se reemplaza es el de la pieza común `icMensajeLista`, no un dato
 };
 // Las categorías (ids `cat:…`) de los productos que se ofrecieron en el turno: si es UNA sola, esa es el área que el cliente consultó (`areaConsultada`).
 const areaConsultada = () => { const cs = catsDe(d.ofrecidos || []); return cs.length === 1 ? cs[0] : undefined; };
@@ -230,7 +230,7 @@ if (puerta.ruta === 'sigue') {
   } else if (tipoDePlan === 'modelo') {
     llamadasModelo = c.plan.tipo === 'modelo' ? 1 : 0;   // el toque de «Confirmar pedido» o de un botón de entrega lo decide el código: 0 llamadas
     // Una pregunta de la tienda que vino CON otra cosa («¿dónde están ubicados? quiero una billetera»): la respuesta de la tienda va ANTEPUESTA, en este mismo mensaje (`antepone`).
-    const dTexto = ctParrafos(d.texto);   // párrafos separados de 2 oraciones como máximo (Estándar 3.1, pieza común)
+    const dTexto = ctParrafos(typeof d.texto === 'string' ? slConGrupo(d.texto, base.grupoEnlace, (e) => fgT('grupo', { ENLACE: e }), c.plan.grupo === true) : d.texto);   // párrafos separados de 2 oraciones como máximo (Estándar 3.1, pieza común). Silvana n.º 3 (17/12): el enlace del grupo sale SOLO del dato (`grupoEnlace`); con la pregunta compuesta (`plan.grupo`, de «Decidir turno») la frase con el enlace va en este MISMO mensaje; un enlace de grupo ajeno no sale
     const textoTurno = antepone(dTexto);
     const baseModelo = textoTurno + (d.resumen ? '\n\n' + d.resumen : '');
     const anuladoModelo = d.qrAnulado === true ? '\n\n' + fg('qrAnulado') : '';
@@ -304,21 +304,21 @@ if (puerta.ruta === 'sigue') {
       // RECOJO: la pregunta del nombre lleva el botón «Ver ubicación» de la TIENDA (Maps de NovuTienda), en el mismo mensaje (0 más). Sin mapa válido, texto como siempre.
       const cuerpoR = vxSeguro(cuerpoModelo.length > 1024 ? '…' + cuerpoModelo.slice(-1020).trimStart() : cuerpoModelo, usted);
       msgs = [cmMensaje('cliente', cmEnlace(cuerpoR, fg('botonVerUbicacion'), uTienda.mapa), cuerpoR, cuerpoR + '\n\n' + uTienda.mapa, { tipoReporte: 'interactive', conBoton: true })];
-    } else if (d.listaCategorias === true && mensajeCategorias(cuerpoModelo, 0) !== null) {
+    } else if (!slTextoLibre(d) && d.listaCategorias === true && mensajeCategorias(cuerpoModelo, 0) !== null) {   // Silvana n.º 7 (17/12): con el texto aprobado del modelo y el pedido vacío (`d.textoLibre`, de `vxResolverModelo`) sale ESE texto, no un texto fijo
       // D-A (Andres, 28/11/2026): el 2.º mensaje vago seguido responde con la LISTA de categorías (interactiva) y, con enlace válido, el botón «Ver catálogo» aparte (+1 ya aceptado). Nunca recepción en este paso.
       nuevos.catalogoOfrecido = enlaceCat !== '' ? true : fichaAntes.catalogoOfrecido;
       msgs = conBotonAparte(mensajeCategorias(cuerpoModelo, 0), 0);
-    } else if (d.sinPieza === true && categoriasVivas().length > 0 && enlaceCat !== '') {
+    } else if (!slTextoLibre(d) && d.sinPieza === true && categoriasVivas().length > 0 && enlaceCat !== '') {
       // B2: sin pieza no se niega el catálogo: el mismo mensaje trae las categorías y, con enlace, el botón «Ver catálogo».
       // Con enlace del comercio: la pregunta fija + las categorías + el botón «Ver catálogo» (decisión del 28/11/2026). Sin enlace válido no se entra aquí (la pregunta fija sale sola, sin prometer el botón).
       nuevos.catalogoOfrecido = true;
       // El saludo de la primera vez (Silvana, 01/12/2026): presentación y marcas del comercio (dato), rubros del catálogo vivo SIN conteos, invitación al catálogo; después, solo los rubros y la pregunta.
       const rubros = categoriasVivas().map((ct) => ct.nombre);
       msgs = [(fichaAntes.catalogoOfrecido === true ? texto : textoConEnlace)(antepone(ttSaludo({ nombre: nombreSaludo, negocio: negocio, presentacion: base.presentacionTienda, rubros: rubros, saludado: fichaAntes.saludado === true, pregunta: dTexto })))];
-    } else if (d.remiteCatalogo === true && categoriasVivas().length > 0 && mensajeCategorias(cuerpoModelo, 0, areaConsultada()) !== null) {
+    } else if (!slTextoLibre(d) && d.remiteCatalogo === true && categoriasVivas().length > 0 && mensajeCategorias(cuerpoModelo, 0, areaConsultada()) !== null) {
       // «Hay más modelos relacionados con su consulta» se COMPLETA con la lista del ÁREA consultada (o, si no es una sola, la de categorías) y, solo si es la primera lista de la conversación, el botón «Ver catálogo» ("Una vez", +1 como máximo).
       nuevos.catalogoOfrecido = enlaceCat !== '' ? true : fichaAntes.catalogoOfrecido;
-      msgs = conBotonAparte(mensajeCategorias(cuerpoModelo, 0, areaConsultada()), 0);
+      msgs = conBotonAparte(mensajeCategorias(cuerpoModelo, 0, areaConsultada(), true), 0);   // Silvana n.º 11 (17/12): con la lista de UN rubro, el cuerpo es el de las coincidencias (los modelos en viñetas, «Hay más modelos…», «¿Cuál te interesa?») sin «Estos son los productos de …» repetido debajo
     } else msgs = [texto(cuerpoModelo)];
     nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle }));
     nuevos.nota = notaFicha(d); ev.nota = fichaAntes.nota;
@@ -538,7 +538,7 @@ if (fichas.sd) {
 }
 
 const resumen = { plan: tipoDePlan === 'nada' ? (puerta.ruta || 'nada') : tipoDePlan, mensajes: 0, categoria: t.categoria || '', llamadasModelo: llamadasModelo, aviso: avisoPlaneado ? (salio === true ? 'salio' : 'no_salio') : 'ninguno' };
-let numero = from;
+let numero = from; msgs = slSinRepetidos(msgs.map(slLimpiarMensaje));   // Silvana n.º 11 (17/12): todo lo que sale va sin entidades HTML ni mojibake, y un mensaje que repite a otro del mismo turno no sale (pieza común `salida-limpia.js`: solo quita, nunca agrega)
 if (prueba) numero = telPrueba;
 // `mensajes` se calcula DESPUÉS de decidir el número: en prueba con un teléfono no permitido (`telPrueba` vacío) no sale nada y el resumen lo dice.
 const sale = msgs.length > 0 && numero !== '';
