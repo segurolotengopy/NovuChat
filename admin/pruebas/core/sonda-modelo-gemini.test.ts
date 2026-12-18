@@ -23,6 +23,7 @@ const texto = textoDeFlujo('sonda-modelo-gemini.json');
 const EVAL = codigoDe(f, 'Evaluar respuesta');
 const ARMAR = codigoDe(f, 'Armar aviso');
 const PING = 'https://hc-ping.com/REEMPLAZAR_ID_PING_SONDA_GEMINI';
+const hostDe = (u: string): string => { try { return new URL(u.replace(/^=/, '')).hostname; } catch { return ''; } };
 const LLAMADAS = ['Llamar a Gemini', 'Reintentar Gemini (una sola vez)'];
 
 const evaluar = (r: Record<string, unknown>) => ejecutar(EVAL, [r])[0] as { ok: boolean; http: number; status: string };
@@ -56,7 +57,7 @@ describe('flujo «Sonda del modelo (Gemini)»: forma', () => {
   });
 
   it('TOPE DURO de un reintento: dos llamadas al modelo en total, el reintento solo cuelga de la espera y nada vuelve atrás', () => {
-    const llamadas = f.nodes.filter((n: { parameters: { url?: string } }) => String(n.parameters.url ?? '').includes('generativelanguage.googleapis.com'));
+    const llamadas = f.nodes.filter((n: { parameters: { url?: string } }) => hostDe(String(n.parameters.url ?? '')) === 'generativelanguage.googleapis.com');
     expect(llamadas.map((n: { name: string }) => n.name)).toEqual(LLAMADAS);
     expect(entradas(f, 'Reintentar Gemini (una sola vez)')).toEqual(['Esperar 60 s']);
     expect(entradas(f, 'Llamar a Gemini')).toEqual(['Config base']);
