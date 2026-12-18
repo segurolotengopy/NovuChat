@@ -15,6 +15,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ejecutar } from '../../lib/flujo';
+import { entornoDelEmulador } from '../../core/entorno-del-hijo.ts';
 // @ts-expect-error módulo .mjs sin tipos
 import { aplicarModeloDeVenta, CORTE_DEL_SISTEMA, crearArmadorDeVenta, NODOS_QUE_SUMA_EL_MODELO, opcionesDelModeloClaude } from '../../../../Flujos/src/modulos/venta-digital/construir-venta.mjs';
 import { codigoDePreparar, esNodoModeloAnthropic, hallazgosDelModelo, URL_ANTHROPIC } from '../../../../Flujos/src/core/modelo/modelo.mjs';
@@ -144,7 +145,7 @@ describe('sin la opción `modelo`: nada cambia', () => {
   });
   for (const cliente of ['casa-bermejo', 'walisuma']) {
     it(`${cliente}: \`construir.mjs --verificar\` sale 0 (lo versionado es lo que arma el armador sin la opción)`, () => {
-      const r = spawnSync(process.execPath, [join(RAIZ, `Flujos/clientes/${cliente}/construir.mjs`), '--verificar'], { encoding: 'utf8' });
+      const r = spawnSync(process.execPath, [join(RAIZ, `Flujos/clientes/${cliente}/construir.mjs`), '--verificar'], { encoding: 'utf8', env: entornoDelEmulador(process.env['FIRESTORE_EMULATOR_HOST']) });
       expect(r.status, r.stderr || r.stdout).toBe(0);
     });
   }
