@@ -29,8 +29,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 16/12/2026: re-fijadas por la etapa E4 de la migración de Casa Bermejo (integra las piezas comunes D, E, C, B1, B2, A2, A1 y F; el texto de la pieza de negativa no cambia: solo cambia el código propio que la rodea y la equivalencia la prueba `paridad.test.ts`, 0 diferencias nuevas).
   // 17/12/2026: re-fijadas por P0 de E5/E6 (renombre `bm*` → `vx*` y partición de `bm-venta.js` en cinco archivos `externo-*.js`; sin cambio de conducta: lo prueba `paridad.test.ts`, 0 diferencias).
   // 18/12/2026: re-fijadas por el agente E de E5/E6 (commit 1: los textos de `externo-modelo.js` pasan a datos, claves `e.*` de `fragmentos/E.json`; sin cambio de conducta: paridad 0).
-  'casa-bermejo.json': '79ff98e7-0e3002fd-caf40309-d65c3222-f31a5f3e-5f4ef796-92aedaa5-0477b8fc'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '03d0530d-21168db1-eb71b33c-f316d645-e41bc4c2-4ceb5625-e1c5408c-b7796df9'.replace(/-/g, ''),
+  // 18/12/2026: re-fijadas por el agente E de E5/E6 (commit 2: ajustes de Silvana n.º 7, 8 y 9 en la validación del modelo; pieza común nueva `venta-digital/redaccion-ampliada.js`).
+  'casa-bermejo.json': '8090daec-346a5746-541c14b7-1669c55e-df017adf-d348408a-9e0d6046-40905f79'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '2a93e793-d77ca756-c9aa152a-31240925-e2a7862f-24c54cab-2b041274-7f80be09'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

@@ -13,5 +13,68 @@
     "e.anotado": "Anotado.",
     "e.revisandoPedido": "Revisando su pedido.",
     "e.cotejoSinComprobante": "sin comprobante aún"
+  },
+  "redaccion": {
+    "e.ampliada": {
+      "maximo": 1200,
+      "maxLineas": 14,
+      "maxOraciones": 14,
+      "enlaces": [
+        "https://www.casasmartbermejo.com",
+        "https://casasmartbermejo.com"
+      ],
+      "unidadesTecnicas": [
+        "btu",
+        "w",
+        "watts",
+        "watt",
+        "pulgadas",
+        "pulgada",
+        "litros",
+        "litro",
+        "l",
+        "lts",
+        "meses",
+        "mes",
+        "anos",
+        "ano",
+        "m2",
+        "metros",
+        "metro",
+        "kg",
+        "hora",
+        "horas",
+        "hs",
+        "dias",
+        "dia",
+        "semanas",
+        "semana",
+        "v",
+        "hz",
+        "k",
+        "gb",
+        "mah"
+      ],
+      "palabrasDeCantidad": [
+        "categorias",
+        "categoria",
+        "modelos",
+        "modelo",
+        "opciones",
+        "opcion",
+        "productos",
+        "producto",
+        "equipos",
+        "equipo",
+        "unidades",
+        "unidad",
+        "marcas",
+        "marca",
+        "cuotas",
+        "personas",
+        "ambientes",
+        "ambiente"
+      ]
+    }
   }
 }
