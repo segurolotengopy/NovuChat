@@ -9,19 +9,16 @@
 //   - el total es `vcTotalCentavos` de esas líneas (nunca suma envío) y el monto del QR sale de ahí, jamás del modelo ni del cliente;
 //   - el cobro es REAL (el QR del comercio; el dinero va a su cuenta): jamás se dice «pago acreditado», «verificado» ni «recibimos tu pago»;
 //   - lo redactado por el modelo pasa por `cmRevisarRedaccion` y por la revisión de voz, montos y emojis; si falla, sale un texto fijo;
-//   - solo se ofrece lo que se cumple: ante un error, una consulta sin respuesta, una pieza sin precio o un pedido por volumen, lo único que se ofrece es pasar con recepción (aviso al comercio MÁS el botón).
-// CI/DNI y celular de quien recoge (envío y recojo, decisión del 01/12/2026; antes el CI solo en el envío): van a la entrega y al pedido del servidor, nunca a la memoria de la charla (`vxParaMemoria` los enmascara). El NIT no se guarda en ninguna parte.
+//   - solo se ofrece lo que se cumple: ante un error, una consulta sin respuesta, una pieza sin precio o un pedido por volumen, lo único que se ofrece es pasar con recepción (aviso al comercio MÁS el botón). CI/DNI y celular de quien recoge (envío y recojo, decisión del 01/12/2026; antes el CI solo en el envío): van a la entrega y al pedido del servidor, nunca a la memoria de la charla (`vxParaMemoria` los enmascara). El NIT no se guarda en ninguna parte.
 
 // -----------------------------------------------------------------------------
 // Lo que la consola entrega (`configuracionFlujo`): catálogo, cobro y venta
 // -----------------------------------------------------------------------------
-// (`pnlPanelDe`, `pnlMediaId`, `pnlCobro` y `pnlCobroCerrado` son la pieza común `panel-de-cobro-y-comprobante.js`, E3.)
-// El catálogo vivo de NovuTienda: la lectura de la respuesta, lo que se puede vender hoy y las piezas agotadas son la pieza común `venta-digital/catalogo-externo-complemento.js` (`cx*`, E4 pieza B1, 16/12/2026; `cxRespuestaHttp`, `cxAgotados`).
+// (`pnlPanelDe`, `pnlMediaId`, `pnlCobro` y `pnlCobroCerrado` son la pieza común `panel-de-cobro-y-comprobante.js`, E3.) El catálogo vivo de NovuTienda: la lectura de la respuesta, lo que se puede vender hoy y las piezas agotadas son la pieza común `venta-digital/catalogo-externo-complemento.js` (`cx*`, E4 pieza B1, 16/12/2026; `cxRespuestaHttp`, `cxAgotados`).
 // Un catálogo que no se pudo leer NUNCA se improvisa: el turno pasa con un vendedor (aviso + botón). Envoltura mínima, hasta E5: los dominios de foto salen de «Config base» (`hostsFoto`).
 function vxCatalogo(resp, ahoraMs, base, mercado) { return cxCatalogo(resp, ahoraMs, cbEsObjeto(base) ? base.hostsFoto : undefined, mercado); }
 
-// NOMBRE Y DOCUMENTO (E4, pieza A2 de core `nombre-y-documento.js`, `nd*`): la validación del nombre, del documento y del texto libre es de la pieza común; aquí solo se le entregan las intenciones del flujo
-// (pagar, pedir una persona, pedir un descuento), la cola de confirmación y los datos del comercio (`nombreYDocumento`: los rótulos del documento y las palabras de «no documento»). Se crea en el primer uso.
+// NOMBRE Y DOCUMENTO (E4, pieza A2 de core `nombre-y-documento.js`, `nd*`): la validación del nombre, del documento y del texto libre es de la pieza común; aquí solo se le entregan las intenciones del flujo (pagar, pedir una persona, pedir un descuento), la cola de confirmación y los datos del comercio (`nombreYDocumento`: los rótulos del documento y las palabras de «no documento»). Se crea en el primer uso.
 let vxNdInst = null;
 const vxNd = new Proxy({}, { get: (_, k) => { if (vxNdInst === null) vxNdInst = ndCrear({ norm: (t) => vcNorm(t), linea: (t, max) => cbLinea(t, max), sinConfirmacion: (t) => vxSinConfirmacion(t),
   intenciones: [(n) => vxQuierePagar(n), (n) => vxQuiereHablar(n), (n) => qdPideDescuento(n)], rotulos: vdDato('nombreYDocumento').rotulos, calificadoresNumero: vdDato('nombreYDocumento').calificadoresNumero }); return vxNdInst[k]; } });
@@ -34,8 +31,7 @@ function vxNombreValido(valor, textoCliente, minPalabras, vendibles, conDato) { 
 function vxNombreDeSaludo(texto, vendibles) { return vxNd.nombreDeSaludo(texto, vxCoincideCon(vendibles)); }
 function vxCiDelTextoDet(texto, aceptaSuelto, mercado, celularListo) { return vxNd.documentoDelTexto(texto, aceptaSuelto, mercado, celularListo); }
 function vxCiDelTexto(texto, aceptaSuelto) { return vxCiDelTextoDet(texto, aceptaSuelto).valor; }
-// ENTREGA POR PASOS (E4, pieza A1 `modulos/pedidos/entrega-por-pasos.js`, `ep*`): el modo, los datos de la entrega, qué falta, la pregunta de cada paso, el resumen y el enmascarado son de la pieza común. Aquí solo se le
-// entregan los datos del comercio (`entregaPorPasos`, las frases `entrega*`, los departamentos) y la validación del nombre, el documento y el texto libre (A2, arriba). Se crea en el primer uso. Las `bm*` de abajo son envolturas
+// ENTREGA POR PASOS (E4, pieza A1 `modulos/pedidos/entrega-por-pasos.js`, `ep*`): el modo, los datos de la entrega, qué falta, la pregunta de cada paso, el resumen y el enmascarado son de la pieza común. Aquí solo se le entregan los datos del comercio (`entregaPorPasos`, las frases `entrega*`, los departamentos) y la validación del nombre, el documento y el texto libre (A2, arriba). Se crea en el primer uso. Las `bm*` de abajo son envolturas
 // de una línea, para las pruebas y los nodos que aún las nombran: se retiran en E5.
 let vxEpInst = null;
 const vxEp = new Proxy({}, { get: (_, k) => { if (vxEpInst === null) vxEpInst = epCrear({
@@ -77,11 +73,9 @@ function vxDatosResumen(...a) { return vxEp.datosResumen(...a); }
 function vxEnmascararDocumento(...a) { return vxEp.enmascararDocumento(...a); }
 function vxEnmascararContacto(...a) { return vxEp.enmascararContacto(...a); }
 function vxEntregaTexto(...a) { return vxEp.entregaTexto(...a); }
-// UN DEPARTAMENTO SOLO SALE DE LA LISTA. Único atajo: si el asistente la pidió (`pide`) y el mensaje ENTERO es el nombre exacto de una opción de esa lista (sin tildes ni mayúsculas), vale como si la hubiera tocado
-// (es el respaldo cuando el cliente no ve la lista). Un texto libre que solo CONTIENE el nombre («vivo cerca de Cochabamba») nunca fija nada. Devuelve el id o ''.
+// UN DEPARTAMENTO SOLO SALE DE LA LISTA. Único atajo: si el asistente la pidió (`pide`) y el mensaje ENTERO es el nombre exacto de una opción de esa lista (sin tildes ni mayúsculas), vale como si la hubiera tocado (es el respaldo cuando el cliente no ve la lista). Un texto libre que solo CONTIENE el nombre («vivo cerca de Cochabamba») nunca fija nada. Devuelve el id o ''.
 function vxIdPorNombreExacto(dato, texto) { return vxCz.idPorNombreExacto(vxFilasDeLista(dato), texto); }
-// EL MENSAJE PEGADO DEL SITIO (formato de NovuTienda): la nota del cliente, lo que el sitio dijo y no entró, las líneas y los montos son la pieza común `catalogo-web/nota-del-sitio.js` (`ns*`, E4 pieza B2, 16/12/2026).
-// Las frases del aviso (`avisoSitio*`, `notaDelAviso`) son DATO del comercio en `frases`; la red NIEGA_IA se inyecta (`NIEGA_IA_NORMALIZADO`). Dos instancias, una por trato (la pieza lee el trato de `d.usted()`).
+// EL MENSAJE PEGADO DEL SITIO (formato de NovuTienda): la nota del cliente, lo que el sitio dijo y no entró, las líneas y los montos son la pieza común `catalogo-web/nota-del-sitio.js` (`ns*`, E4 pieza B2, 16/12/2026). Las frases del aviso (`avisoSitio*`, `notaDelAviso`) son DATO del comercio en `frases`; la red NIEGA_IA se inyecta (`NIEGA_IA_NORMALIZADO`). Dos instancias, una por trato (la pieza lee el trato de `d.usted()`).
 // Las dos instancias de la nota del sitio (tuteo y usted) se crean en el primer uso, no al cargar: la pieza valida sus dependencias al crearse.
 function vxNsPerezosa(usted) {
   let o = null;
@@ -93,8 +87,7 @@ function vxAvisoDelSitio(texto, vendibles, usted, textoNota) { return (usted ===
 // -----------------------------------------------------------------------------
 // Intenciones que decide el CÓDIGO sobre el texto del cliente (normalizado con `vcNorm`)
 // -----------------------------------------------------------------------------
-// Una ORDEN de pagar o de cerrar el pedido; «confirmo que es para La Paz» no lo es.
-// ¿El carrito de la ficha sigue vendible TAL CUAL (ninguna pieza se agotó, perdió su precio ni cambió de cantidad desde el resumen)? Si no, el toque de «Confirmar pedido» NO cierra: el cliente vería otro pedido que el que confirmó.
+// Una ORDEN de pagar o de cerrar el pedido; «confirmo que es para La Paz» no lo es. ¿El carrito de la ficha sigue vendible TAL CUAL (ninguna pieza se agotó, perdió su precio ni cambió de cantidad desde el resumen)? Si no, el toque de «Confirmar pedido» NO cierra: el cliente vería otro pedido que el que confirmó.
 // Las piezas del carrito guardado, YA validadas contra el catálogo de ahora y con su precio: lo que se compara con la huella del botón (si una pieza se agotó o cambió de precio, la huella ya no coincide).
 function vxLineasParaHuella(carrito, vendibles) {
   return vcLineas(Array.isArray(carrito) ? carrito : [], vendibles).lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '', precioCentavos: l.precioCentavos }));
@@ -145,8 +138,7 @@ function vxQuiereHablar(n) {
   // Formas de pedir a una persona (sin tildes, el texto ya viene normalizado): «hablar con alguien», «pásame con una persona», «atención humana», «un asesor», «me atiende alguien», «quiero un humano».
   return /\b(hablar con (una |un )?(persona|humano|asesor|asesora|encargado|encargada|vendedor|vendedora|alguien|recepcion)|asesor|asesora|encargad[oa]|recepcion|atencion al cliente|que me llamen|llamenme|llamarme|atencion (humana|personal|real)|(pasame|comunicame|ponme|conectame|derivame) con (alguien|una persona|un humano|una humana|un vendedor|una vendedora|el encargado|la encargada)|me (atiende|atienda|atienden|atiendan) (alguien|una persona|un humano|una humana)|alguien me (atienda|atiende|responda)|(un|una) (humano|humana)|hablar con un humano)\b/.test(String(n || ''));
 }
-// EL ENLACE DEL CATÁLOGO (B2, 27/11/2026; la «D7» del 24/11 queda DEROGADA por Andres: el catálogo devuelve el pedido al chat para pagar y el enlace sale SIEMPRE que el cliente lo pida, también con un pedido o un QR en curso).
-// Sale del DATO del comercio `enlaceCatalogo` de «Config base» (https validado por la pieza común `cwUrlValida`; NUNCA una dirección fija en el código). De respaldo, el `catalogoWeb.enlace` que manda la consola para ESTA conversación.
+// EL ENLACE DEL CATÁLOGO (B2, 27/11/2026; la «D7» del 24/11 queda DEROGADA por Andres: el catálogo devuelve el pedido al chat para pagar y el enlace sale SIEMPRE que el cliente lo pida, también con un pedido o un QR en curso). Sale del DATO del comercio `enlaceCatalogo` de «Config base» (https validado por la pieza común `cwUrlValida`; NUNCA una dirección fija en el código). De respaldo, el `catalogoWeb.enlace` que manda la consola para ESTA conversación.
 // El dato tiene que apuntar al catálogo simple (solo productos, descripciones y precios), no a la portada del sitio: el código no puede distinguirlo, lo garantiza quien carga el dato. El sitio Wegic nunca se ofrece (no es del comercio).
 // Los enlaces ajenos que nunca se ofrecen (p. ej. un sitio que no es del comercio) son DATO del comercio (`catalogoExterno.enlacesAjenos`); el resto lo decide la pieza común `cxEnlaceCatalogo`.
 function vxEnlaceCatalogo(base, panel) { return cxEnlaceCatalogo(base && typeof base === 'object' ? base.enlaceCatalogo : '', panel, vdDato('catalogoExterno').enlacesAjenos); }
@@ -241,7 +233,8 @@ const vxCz = czCrear({ norm: (t) => vcNorm(t), frase: (clave, valores) => vdFras
 // Se crea en el primer uso (lee dos datos del comercio: las palabras del negocio y las que no son una ciudad).
 let vxTiInst = null;
 const vxTi = new Proxy({}, { get: (_, k) => { if (vxTiInst === null) vxTiInst = tiCrear({ norm: (t) => vcNorm(t), linea: (t, max) => cbLinea(t, max), frase: (clave, valores) => vdFrase(clave, valores), enlaceDeMapaValido: (v) => utEnlaceDeMapaValido(v), palabrasDelNegocio: vdDato('catalogoExterno').palabrasDelNegocio, palabrasNoCiudad: vdDato('catalogoExterno').palabrasNoCiudad }); return vxTiInst[k]; } });
-function vxPromptTurno(c) {
+// EL CONTEXTO DEL TURNO: lo que cambia en cada turno (fecha, entrega, tienda, pedido, notas, datos de entrega, coincidencias, catálogo vivo y descripciones). Va delante del mensaje del cliente, NO en el bloque estable.
+function vxContextoTurno(c) {
   const f = c.ficha;
   const ids = vcSeleccion(c.vendibles, c.plan.textoCliente, f, { max: 15, palabras: VX_PALABRAS });
   const porId = new Map(c.vendibles.map((v) => [v.id, v]));
@@ -252,19 +245,27 @@ function vxPromptTurno(c) {
   const carrito = vcLineas(f.carrito, c.vendibles).lineas;
   const e = vxEntregaDeFicha(f.entrega);   // B8a: con el recojo, el modelo no ve un destino de envío viejo
   const faltan = vxEntregaFalta(e, c.mercado);
-  const f2 = (clave, valores) => vdFrase(clave, valores === undefined ? {} : valores);   // los textos del prompt del turno son DATO del comercio (frases `b.prompt*`)
-  const ar = c.mercado === 'AR';
-  return vxPromptVoz().replace('{NEGOCIO}', vxNombreNegocio(c.cfg)).replace('{PAIS}', f2(ar ? 'b.promptPaisAR' : 'b.promptPaisBO')).replace('{PAGO}', f2(ar ? 'b.promptPagoAR' : 'b.promptPagoBO')).replace('{EMOJIS}', String(vxTopeEmojis(c.base))).replace('{TRATO}', f2(c.base &&c.base.tratamiento === 'usted' ? 'b.promptTratoUsted' : 'b.promptTratoTuteo'))
-    + '\n\n' + f2('b.promptAhora', { FECHA: utFechaLaPaz(c.ahora) })
+  const f2 = (clave, valores) => vdFrase(clave, valores === undefined ? {} : valores), ar = c.mercado === 'AR';   // los textos del prompt del turno son DATO del comercio (frases `b.*`)
+  const notaCarrito = typeof c.plan.notaCarrito === 'string' ? cbLinea(c.plan.notaCarrito, 600) : '';   // la «Nota:» del carrito del sitio (`plan.notaCarrito`, la fija «Decidir turno»): el modelo la responde PRIMERO y no se repite entre las notas sobre los modelos (Ajuste de Silvana n.º 2)
+  const notas = Array.from(new Set(carrito.filter((l) => l.detalle).map((l) => l.detalle).concat(f.nota && cbLinea(f.nota, 600) !== notaCarrito ? [f.nota] : [])));
+  const otros = Array.isArray(c.vendiblesOtroMercado) ? c.vendiblesOtroMercado : [];   // catálogo VIVO compacto (pieza común `kx*`, Ajuste de Silvana n.º 6): con el precio de la otra moneda si «Traer catálogo del otro mercado» corrió
+  const catalogoVivo = kxCatalogoCompacto(c.vendibles, otros, { sinStock: f2('b.catalogoSinStock'), sinCategoria: f2('b.catalogoSinCategoria'), monedaPorOmision: ar ? 'ARS' : 'BOB' });
+  return f2('b.contextoTitulo') + '\n' + f2('b.promptAhora', { FECHA: utFechaLaPaz(c.ahora) })
     + (c.modos.length ? '\n' + f2('b.promptModos', { MODOS: c.modos.join(', ') }) : '\n' + f2('b.promptSinModos'))
     + '\n' + vxTi.datosParaPrompt(c.base, c.cfg, c.respCatalogo)
     + '\n\n' + f2('b.promptPedido', { PEDIDO: carrito.length ? '\n' + vcResumen(carrito.map((l) => Object.assign({}, l, { detalle: '' }))) : f2('b.promptPedidoVacio') })
-    + (carrito.some((l) => l.detalle) || f.nota ? '\n' + f2('b.promptNotas', { NOTAS: '<<<' + Array.from(new Set(carrito.filter((l) => l.detalle).map((l) => l.detalle).concat(f.nota ? [f.nota] : []))).join(' | ').replace(/[<>]/g, ' ') + '>>>' }) : '')
+    + (notaCarrito !== '' ? '\n' + f2('b.promptNotaCarrito', { NOTA: '<<<' + notaCarrito.replace(/[<>]/g, ' ') + '>>>' }) : '')
+    + (notas.length ? '\n' + f2('b.promptNotas', { NOTAS: '<<<' + notas.join(' | ').replace(/[<>]/g, ' ') + '>>>' }) : '')
     + '\n' + f2('b.promptEntrega', { DATOS: e.modo || e.ciudad || e.nombre || e.departamento || e.provincia || e.direccion || e.documento ? '<<<' + [e.modo, e.provincia !== '' ? e.provincia : vxTituloDeId(e.departamento), e.ciudad, e.direccion, e.aclaracion, e.nombre, e.documento ? f2('b.promptDocumentoRecibido') : ''].filter((x) => x !== '').join(' · ').replace(/<<<|>>>/g, ' ') + '>>>' : f2('b.promptEntregaNinguno') })
     + (faltan.length ? '\n' + f2('b.promptFaltan', { FALTAN: faltan.join(', ') }) : '')
     + '\n\n' + f2('b.promptCoincidencias', { COINCIDENCIAS: vxCz.coincidencias(c.plan.textoCliente, c.vendibles) })
-    + '\n\n' + f2('b.promptCatalogo', { MONEDA: f2(ar ? 'b.promptMonedaAR' : 'b.promptMonedaBO') }) + '\n' + vcIndice(c.vendibles)
+    + '\n\n' + f2('b.promptCatalogoVivo', { MONEDA: f2(ar ? 'b.promptMonedaAR' : 'b.promptMonedaBO') }) + (otros.length ? ' ' + f2('b.promptCatalogoVivoOtra', { MONEDA: f2(ar ? 'b.promptMonedaBO' : 'b.promptMonedaAR') }) : '') + '\n' + catalogoVivo
     + (descripciones.length ? '\n\n' + f2('b.promptDescripciones') + '\n' + descripciones.join('\n') : '') + (c.base && typeof c.base.campanaGuia === 'string' && c.base.campanaGuia !== '' && typeof c.base.campanaArea === 'string' && c.base.campanaArea !== '' && idsCoinc.some((id) => vcNorm(String(porId.get(id).area || '')).includes(vcNorm(c.base.campanaArea))) ? '\n\n' + f2('b.promptGuia', { GUIA: '<<<' + cbLinea(c.base.campanaGuia, 1500).replace(/[<>]/g, ' ') + '>>>' }) : '');   // B11: la guía del comercio (dato `campanaGuia`) solo cuando el cliente nombra una pieza del área de la campaña
+}
+// El BLOQUE ESTABLE del prompt (voz y reglas, con el negocio, el país, el pago, los emojis y el trato): no cambia entre los turnos de un mismo mercado, y por eso la caché de prompt lo reutiliza. Nada que cambie en cada turno entra aquí: va en `vxContextoTurno`.
+function vxPromptEstable(c) {
+  const f2 = (clave) => vdFrase(clave, {}), ar = c.mercado === 'AR';
+  return vxPromptVoz().replace('{NEGOCIO}', vxNombreNegocio(c.cfg)).replace('{PAIS}', f2(ar ? 'b.promptPaisAR' : 'b.promptPaisBO')).replace('{PAGO}', f2(ar ? 'b.promptPagoAR' : 'b.promptPagoBO')).replace('{EMOJIS}', String(vxTopeEmojis(c.base))).replace('{TRATO}', f2(c.base &&c.base.tratamiento === 'usted' ? 'b.promptTratoUsted' : 'b.promptTratoTuteo'));
 }
 // El ESQUEMA de la respuesta (el mismo formato que pide el prompt): Gemini devuelve SIEMPRE un JSON válido (decodificación restringida), no texto plano (#1035 de Walisuma: 0 «inconveniente» de 11).
 // Se deriva de `FV_ESQUEMA_RESPUESTA` (E3): `Object.assign` conserva el orden de las claves, así que el JSON del cuerpo es el mismo.
@@ -279,24 +280,15 @@ const VX_ESQUEMA_RESPUESTA = Object.assign({}, FV_ESQUEMA_RESPUESTA, {
   required: ['texto', 'lineas', 'entrega', 'quiereHablar'],
   propertyOrdering: ['texto', 'lineas', 'entrega', 'quiereHablar'],
 });
+// EL CUERPO de la llamada al modelo (forma de Gemini; `mdPedido`, de `core/modelo/proveedor.js`, lo convierte a Anthropic), repartido para la CACHÉ DE PROMPT (Ajuste de Silvana n.º 6, botón de Andres 17/12/2026): `systemInstruction` lleva SOLO el bloque estable (`vxPromptEstable`) y el
+// último turno del cliente lleva su mensaje (parte 0) y el CONTEXTO DEL TURNO (parte 1, `vxContextoTurno`). El historial del modelo va en el MISMO formato que se le pide (`{"texto": …}`): en texto plano imitaba el texto plano y respondía sin JSON (#1032 de Walisuma).
 function vxCuerpoModelo(c) {
-  // Las respuestas anteriores del modelo van en el MISMO formato que se le pide (`{"texto": …}`): con su historial en texto plano imitaba el texto plano y respondía sin JSON (el «inconveniente» de Walisuma, #1032).
-  const contents = c.ficha.hist.map((h) => ({ role: h.r === 'u' ? 'user' : 'model', parts: [{ text: h.r === 'u' ? h.t : JSON.stringify({ texto: h.t }) }] }));
-  const texto = cbLinea(String(c.plan.textoCliente || '').replace(/<<<|>>>/g, ' '), 1500);
-  contents.push({ role: 'user', parts: [{ text: '<<<' + texto + '>>>' }] });
   const temp = Number(c.base && c.base.temperatura);
-  return {
-    systemInstruction: { parts: [{ text: vxPromptTurno(c) }] },
-    contents: contents,
-    generationConfig: { temperature: Number.isFinite(temp) && temp >= 0 && temp <= 1 ? temp : 0.4, maxOutputTokens: 900, responseMimeType: 'application/json', responseSchema: VX_ESQUEMA_RESPUESTA },
-  };
+  const generacion = { temperature: Number.isFinite(temp) && temp >= 0 && temp <= 1 ? temp : 0.4, maxOutputTokens: 900, responseMimeType: 'application/json', responseSchema: VX_ESQUEMA_RESPUESTA };
+  return kxCuerpo(vxPromptEstable(c), kxContenidos(c.ficha.hist, vxContextoTurno(c), cbLinea(String(c.plan.textoCliente || '').replace(/<<<|>>>/g, ' '), 1500), 1500), generacion);
 }
 // El modelo de la conversación es DATO del comercio (`modelo` de «Config base»); sin él, error en voz alta (nunca un modelo por omisión escrito en el código).
-function vxModelo(base) {
-  const m = base !== null && typeof base === 'object' ? base.modelo : undefined;
-  if (typeof m !== 'string' || m.trim() === '') throw new Error('Falta el dato «modelo» en «Config base» (datos del comercio)');
-  return m;
-}
+function vxModelo(base) { const m = base !== null && typeof base === 'object' ? base.modelo : undefined; if (typeof m !== 'string' || m.trim() === '') throw new Error('Falta el dato «modelo» en «Config base» (datos del comercio)'); return m; }
 // Lo que queda en la memoria de la charla: sin números largos (un documento, un teléfono) ni enlaces.
 function vxParaMemoria(t) {
   return cbLinea(String(t === undefined || t === null ? '' : t).replace(/\d[\d\s.\-]{4,}\d/g, '[nº]'), VX_LARGO_RECUERDO);
@@ -317,17 +309,17 @@ function vxContexto() {
   const panel = pnlPanelDe(cnPrimero('Traer configuración'));
   const mercado = ceMercadoDePrefijo(from) || 'BO';   // otro país: se atiende como Bolivia (decisión de Andres, 20/11/2026)
   const catalogo = vxCatalogo(cnPrimero('Traer catálogo'), ahora, base, mercado);
+  const catalogoOtro = vxCatalogo(cnPrimero('Traer catálogo del otro mercado'), ahora, base, mercado === 'AR' ? 'BO' : 'AR');   // solo para que el modelo vea el precio en las dos monedas; si no corrió o no se pudo leer, ve solo el de este mercado
   VX_SALUDO_CON_IA = base.saludoConIA !== false && base.saludoConIA !== 'false';   // dato del comercio: cómo se presenta (ver `vxSeguro`)
   return {
     cfg: cfg, base: base, t: t, puerta: puerta, plan: plan, from: from, ahora: ahora, panel: panel, catalogo: catalogo, mercado: mercado, respCatalogo: cnPrimero('Traer catálogo'),
-    vendibles: catalogo.ok === true ? catalogo.vendibles : [], cobro: pnlCobro(panel), modos: vxModos(base), enlace: ttEnlaceConPais(vxEnlaceCatalogo(base, panel), mercado),   // con `pais=ar` o `pais=bo` según el prefijo del remitente (código, nunca el modelo)
+    vendibles: catalogo.ok === true ? catalogo.vendibles : [], vendiblesOtroMercado: catalogoOtro.ok === true ? catalogoOtro.vendibles : [], cobro: pnlCobro(panel), modos: vxModos(base), enlace: ttEnlaceConPais(vxEnlaceCatalogo(base, panel), mercado),   // con `pais=ar` o `pais=bo` según el prefijo del remitente (código, nunca el modelo)
     ficha: CN_TENANT.fichaVigente(cnFichaDe(cnMapaDeFichas(false).mapa, from), ahora),
     // Se completa en «Armar mensajes»: ¿el servidor cerró el cobro abierto? (undefined mientras no se llamó)
     cancelo: undefined,
   };
 }
 // La plantilla del aviso es del módulo común Pedidos: `apPlantillaAviso` (Flujos/src/modulos/pedidos/aviso-plantilla.js), la misma de Walisuma.
-// Los motivos de un aviso de consulta, como los lee el comercio.
 // Los motivos de un aviso de consulta son el dato `motivosAviso`: un motivo que no figura dice «consulta»; sin el dato, error en voz alta.
 function vxMotivoDeAviso(clave) {
   const d = vdDato('motivosAviso');

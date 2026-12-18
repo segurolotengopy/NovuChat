@@ -41,7 +41,7 @@ export type Guion = GuionComun<OpcionesGuion>;
  * Las diferencias INTENCIONALES entre ANTES y AHORA. Hoy: una, el reclamo del nombre del 14/12. Cada diferencia futura es una fila con el guion, el turno (`'*'` = todos; `'final'` = el estado), el `campo` (la ruta de la huella;
  * también vale el prefijo), el `porque` y quién la autorizó (`autorizadoPor`). `compararConDetalle` las descuenta; una prueba falla si una declarada YA NO ocurre, así que la tabla solo puede achicarse.
  */
-export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
+export const DIFERENCIAS_ANTERIORES: DiferenciaDeclarada[] = [
   // Reclamo de Andres (14/12/2026): el bucle del nombre completo. ANTES, con el CI y el celular ya dados, «Mario luis quispe» volvía a pedir el nombre; AHORA se guarda y sale el resumen
   // (turno 4: ingesta, llamadas y mensajes; y el estado final). Una diferencia, cuatro filas por los cuatro campos que toca; solo este guion, que existe para eso.
   { guion: 'nombre-pedido-sin-bucle-14-12', turno: 4, campo: 'ingesta', porque: 'reclamo, botón de Andres 14/12: el nombre pedido que devuelve el modelo se acepta en minúsculas o con mayúsculas mezcladas sin número en el mismo mensaje', autorizadoPor: 'Andres, botón del 14/12/2026 («Diagnóstico + datos + bucle»)' },
@@ -130,6 +130,50 @@ export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
   { guion: 'varios-productos-b10', turno: 1, campo: 'modelo', porque: 'B10, instrucción de Andres 15/12: varios productos separados por puntos se responden por categoría en un mensaje, sin modelo', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
   { guion: 'varios-productos-b10', turno: 'final', campo: 'estado', porque: 'B10, instrucción de Andres 15/12: varios productos separados por puntos se responden por categoría en un mensaje, sin modelo', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
 ];
+
+/**
+ * AJUSTES DE SILVANA n.º 6 y n.º 2, parte de contexto (agente B de E5/E6, 18/12/2026): el cuerpo de la llamada al modelo cambia a propósito. Antes todo iba en `systemInstruction`; ahora el bloque estable (voz y reglas) va solo en `systemInstruction`
+ * —para la caché de prompt de Claude Haiku 5.5— y lo que cambia en cada turno (fecha, pedido, nota del carrito, catálogo vivo compacto) va en una segunda parte del último turno del cliente. SOLO cambian el cuerpo que recibe el modelo (`llamadas` y `modelo`);
+ * lo que el cliente y el comercio reciben (`mensajes`, `avisos`, `ingesta`, `estado`) sigue idéntico: el modelo de los guiones responde lo mismo. Los turnos son los 130 en que el flujo llama al modelo, por guion.
+ */
+const TURNOS_CON_CUERPO_NUEVO: Record<string, number[]> = {
+  'venta-bo-valido': [1, 2, 4, 7],
+  'venta-bo-comprobantes': [1, 3],
+  'venta-bo-comprobante-sin-cotejo': [2, 4],
+  'carrito-catalogo-web': [11],
+  'carrito-catalogo-web-argentina': [2, 3],
+  'compra-por-mensaje-del-sitio': [1, 2, 3, 4, 5],
+  'entrega-envio-bo': [1, 4, 5, 7, 10, 11],
+  'entrega-recojo-y-confirmo': [1, 2, 4, 5],
+  'nombre-pedido-sin-bucle-14-12': [1, 3, 4],
+  'argentina-pedido-sin-cobro': [1, 3, 4, 5, 6, 8, 9, 10],
+  'argentina-alias-abierto': [1, 3, 4, 5],
+  'argentina-alias-cotejos': [1, 3, 4, 5],
+  'argentina-alias-terminales': [1, 3, 4, 5, 7, 9, 10, 11, 14, 16, 17, 18, 20, 22, 23, 24, 27, 29, 30, 31, 34, 36, 37, 38, 41, 43, 44, 45],
+  'coincidencias-ambiguas': [1, 2, 3, 4, 5, 7],
+  'grupo-de-whatsapp': [4],
+  'derivacion-por-motivo': [2, 3, 4, 6, 7, 8, 9, 12],
+  'qr-sin-imagen-del-comercio': [1, 3],
+  'baja-e-identidad': [2],
+  'medios': [1],
+  'puerta': [7],
+  'fallas-del-modelo': [1, 2, 3, 4, 5, 6, 7],
+  'miniCRM': [1, 2, 4, 10, 12, 13],
+  'qr-abierto-anular-b3a': [1, 3],
+  'qr-abierto-consulta-b3b': [1, 3, 5, 6],
+  'pregunta-en-datos-b4': [1, 3],
+  'texto-del-modelo-b5-b6': [1, 2],
+  'recojo-limpia-destino-b8a': [1, 4, 5, 6],
+  'sitio-reemplaza-armado-b8b': [1, 2, 3],
+  'consultas-envios-b9': [2],
+  'especificaciones-b11': [1],
+  'corporativo-abre-ventana-b13': [2],
+  'moneda-del-carrito-b18': [2],
+  'destino-unico-b19': [1, 4, 5],
+};
+const PORQUE_CUERPO_DEL_MODELO = 'Ajuste de Silvana n.º 6 y n.º 2, botón de Andres 17/12/2026: el cuerpo del modelo separa el bloque estable (caché de prompt) del contexto del turno, con el catálogo vivo compacto y la nota del carrito';
+export const DIFERENCIAS_CUERPO_DEL_MODELO: DiferenciaDeclarada[] = Object.entries(TURNOS_CON_CUERPO_NUEVO).flatMap(([guion, turnos]) => turnos.flatMap((turno) => ['llamadas', 'modelo'].map((campo) => ({ guion, turno, campo, porque: PORQUE_CUERPO_DEL_MODELO, autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' }))));
+export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [...DIFERENCIAS_ANTERIORES, ...DIFERENCIAS_CUERPO_DEL_MODELO];
 
 // ------------------------------------------------------------------------------------------------ el miniCRM (dobles de Google Sheets)
 const AQUI = dirname(fileURLToPath(import.meta.url));
