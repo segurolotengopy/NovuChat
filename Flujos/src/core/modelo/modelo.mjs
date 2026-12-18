@@ -29,6 +29,8 @@ import { fileURLToPath } from 'node:url';
 const AQUI = dirname(fileURLToPath(import.meta.url));
 
 export const FUENTE_PROVEEDOR = readFileSync(join(AQUI, 'proveedor.js'), 'utf8').trimEnd();
+/** El corte del sistema en dos bloques (solo con la opción `corte`: venta digital). */
+export const FUENTE_SISTEMA_EN_DOS = readFileSync(join(AQUI, 'sistema-en-dos.js'), 'utf8').trimEnd();
 export const ANFITRION_ANTHROPIC = 'api.anthropic.com';
 export const ANFITRION_GEMINI = 'generativelanguage.googleapis.com';
 export const URL_ANTHROPIC = `https://${ANFITRION_ANTHROPIC}/v1/messages`;
@@ -49,6 +51,11 @@ export const ID_DE_MODELO = /^(?:gemini|claude)-[a-z0-9][a-z0-9.-]{1,38}$/;
 export const nombrePreparar = (nodo) => `Preparar pedido (${nodo})`;
 export const nombreAnthropic = (nodo) => `${nodo} (Anthropic)`;
 export const NODOS_DEL_MODELO_CLAUDE = LLAMADAS_AL_MODELO.flatMap((l) => [nombrePreparar(l.nodo), nombreAnthropic(l.nodo)]);
+/** La llamada al modelo de los flujos de VENTA DIGITAL (armador común `modulos/venta-digital/construir-venta.mjs`, opción `modelo`). */
+export const LLAMADA_DE_VENTA = { nodo: 'Conversar con el modelo', campo: 'cuerpoModelo' };
+/** Todas las llamadas que la cadena de Claude puede reemplazar (las del chat y la de la venta digital): las reconoce `esNodoModeloAnthropic`. */
+export const TODAS_LAS_LLAMADAS = [...LLAMADAS_AL_MODELO, LLAMADA_DE_VENTA];
+const nodosDeLaCadena = (llamadas) => llamadas.flatMap((l) => [nombrePreparar(l.nodo), nombreAnthropic(l.nodo)]);
 
 /**
  * ¿Es este nodo la llamada al modelo de Anthropic? Es un POST a `…/v1/messages` que NO entrega ningún mensaje al cliente (pide una respuesta al modelo), pero el nombre de la ruta
@@ -57,7 +64,7 @@ export const NODOS_DEL_MODELO_CLAUDE = LLAMADAS_AL_MODELO.flatMap((l) => [nombre
  */
 export function esNodoModeloAnthropic(n) {
   const p = (n && n.parameters) || {};
-  return !!n && n.type === 'n8n-nodes-base.httpRequest' && LLAMADAS_AL_MODELO.some((l) => n.name === nombreAnthropic(l.nodo))
+  return !!n && n.type === 'n8n-nodes-base.httpRequest' && TODAS_LAS_LLAMADAS.some((l) => n.name === nombreAnthropic(l.nodo))
     && String(p.method || '').toUpperCase() === 'POST' && p.url === URL_ANTHROPIC;
 }
 export const esModeloClaude = (modelo) => ID_DE_MODELO_CLAUDE.test(String(modelo || ''));
@@ -67,12 +74,32 @@ const enlace = (a, indice = 0) => ({ node: a, type: 'main', index: indice });
 const nodosDe = (f) => (Array.isArray(f && f.nodes) ? f.nodes : []);
 const por = (f, nombre) => nodosDe(f).find((n) => n.name === nombre);
 
-/** El Code que arma el pedido: toma el cuerpo con forma de Gemini del ítem y deja `pedidoModelo`. */
-export const codigoDePreparar = (campo) => [
-  FUENTE_PROVEEDOR,
-  `const md = $input.first().json || {};`,
-  `return [{ json: { pedidoModelo: mdPedido(md.${campo}, md.modelo) } }];`,
-].join('\n');
+/**
+ * El Code que arma el pedido: toma el cuerpo con forma de Gemini del ítem y deja `pedidoModelo`.
+ * `opciones` (las dos APAGADAS por omisión: sin ellas el código es byte a byte el del chat):
+ *   modelo: id `claude-*` FIJO en el código (la venta digital lleva en el ítem el id de Gemini de «Config base», que sigue sirviendo a la lectura de imágenes);
+ *   corte:  el texto donde termina el bloque ESTABLE del sistema (`sistema-en-dos.js`): solo ese bloque lleva `cache_control`.
+ */
+export function codigoDePreparar(campo, opciones = {}) {
+  const { modelo, corte } = opciones || {};
+  if (!modelo && !corte) {
+    return [
+      FUENTE_PROVEEDOR,
+      `const md = $input.first().json || {};`,
+      `return [{ json: { pedidoModelo: mdPedido(md.${campo}, md.modelo) } }];`,
+    ].join('\n');
+  }
+  if (modelo && !ID_DE_MODELO_CLAUDE.test(String(modelo))) throw new Error(`modelo: «${modelo}» no es un id de modelo de Claude (claude-…)`);
+  if (corte !== undefined && (typeof corte !== 'string' || !/^[\n A-Za-zÁÉÍÓÚÑáéíóúñ:.-]{1,40}$/.test(corte))) throw new Error('modelo: «corte» tiene que ser un texto corto (letras, espacios, saltos de línea, «:», «.» o «-»)');
+  return [
+    FUENTE_PROVEEDOR,
+    ...(corte ? [FUENTE_SISTEMA_EN_DOS] : []),
+    `const md = $input.first().json || {};`,
+    `const pedido = mdPedido(md.${campo}, ${modelo ? JSON.stringify(modelo) : 'md.modelo'});`,
+    ...(corte ? [`mdSistemaEnDos(pedido, ${JSON.stringify(corte)});`] : []),
+    `return [{ json: { pedidoModelo: pedido } }];`,
+  ].join('\n');
+}
 /** El Code que normaliza la respuesta de Anthropic a la forma de Gemini. */
 export const codigoDeRespuesta = () => [FUENTE_PROVEEDOR, `return [{ json: mdRespuesta($input.first().json) }];`].join('\n');
 
@@ -85,7 +112,7 @@ export function nodosDeLaLlamada(llamada, posicion, opciones = {}) {
   return [
     {
       id: id(nombrePreparar(nombre)), name: nombrePreparar(nombre), type: 'n8n-nodes-base.code', typeVersion: 2, position: [x, y],
-      parameters: { jsCode: codigoDePreparar(llamada.campo) },
+      parameters: { jsCode: codigoDePreparar(llamada.campo, { modelo: opciones.modelo, corte: opciones.corte }) },
       notes: `Arma el pedido a Anthropic (POST /v1/messages) desde el cuerpo con forma de Gemini del turno. Modulo comun Flujos/src/core/modelo/ (proveedor.js).`,
     },
     {
@@ -111,7 +138,9 @@ export function nodosDeLaLlamada(llamada, posicion, opciones = {}) {
 
 /**
  * Cambia las llamadas HTTP a Gemini del flujo por la cadena de Claude. Idempotente NO: si el flujo ya la tiene, lanza.
- * `opciones`: { llamadas (por defecto las dos del chat), credencial (por defecto «Anthropic NovuChat») }
+ * `opciones`: { llamadas (por defecto las dos del chat), credencial (por defecto «Anthropic NovuChat»), modelo y corte (ver `codigoDePreparar`),
+ *              conservarReintentos (true: el nodo HTTP de Anthropic hereda `retryOnFail`, `maxTries` y `waitBetweenTries` del nodo de Gemini) }.
+ * Sin `modelo`, `corte` ni `conservarReintentos` el resultado es byte a byte el de antes (el chat).
  */
 export function injertarModeloClaude(flujo, opciones = {}) {
   const llamadas = opciones.llamadas || LLAMADAS_AL_MODELO;
@@ -124,11 +153,12 @@ export function injertarModeloClaude(flujo, opciones = {}) {
     }
     if (por(flujo, nombrePreparar(l.nodo)) || por(flujo, nombreAnthropic(l.nodo))) throw new Error(`modelo: el flujo ya tiene la cadena de Claude de «${l.nodo}»`);
     const timeout = (original.parameters.options || {}).timeout;
-    const nuevos = nodosDeLaLlamada(l, original.position, { timeout, credencial: opciones.credencial });
+    const nuevos = nodosDeLaLlamada(l, original.position, { timeout, credencial: opciones.credencial, modelo: opciones.modelo, corte: opciones.corte });
     // El Code final toma el lugar del original (mismo nombre, mismas salidas); los otros dos se agregan.
     const idx = flujo.nodes.indexOf(original);
     const [preparar, http, respuesta] = nuevos;
     if (original.onError) respuesta.onError = original.onError;
+    if (opciones.conservarReintentos) for (const k of ['retryOnFail', 'maxTries', 'waitBetweenTries']) if (original[k] !== undefined) http[k] = original[k];
     flujo.nodes.splice(idx, 1, preparar, http, respuesta);
     // Lo que entraba al original ahora entra al Code que prepara el pedido.
     for (const salidas of Object.values(con)) for (const lista of (salidas.main || [])) for (const e of (lista || [])) if (e.node === l.nodo) e.node = preparar.name;
@@ -149,8 +179,12 @@ const tiposDeCredencial = (n) => Object.keys((n && n.credentials) || {});
  * La CLAVE DE UN PROVEEDOR NUNCA SALE HACIA EL ANFITRIÓN DEL OTRO: un nodo HTTP a api.anthropic.com solo puede usar `anthropicApi`; uno a generativelanguage solo `googlePalmApi`;
  * y un nodo con `anthropicApi` o `googlePalmApi` solo puede hablar con el suyo. Si el flujo trae la cadena de Claude, tiene que ser la canónica (nodos, conexiones, URL fija,
  * cabecera de versión, Continue on Fail). Vacío si está bien.
+ * `opciones` (las mismas que se le pasaron a `injertarModeloClaude`): llamadas (por defecto las dos del chat), modelo y corte (el código esperado del Code que prepara)
+ * y credencial (si viene, el NOMBRE exacto que tiene que llevar el nodo HTTP). Sin opciones, la guardia es la del chat.
  */
-export function hallazgosDelModelo(flujo) {
+export function hallazgosDelModelo(flujo, opciones = {}) {
+  const llamadas = (opciones && opciones.llamadas) || LLAMADAS_AL_MODELO;
+  const codigo = { modelo: opciones && opciones.modelo, corte: opciones && opciones.corte };
   const h = [];
   const http = nodosDe(flujo).filter((n) => n.type === 'n8n-nodes-base.httpRequest');
   const propios = { [ANFITRION_ANTHROPIC]: TIPO_CREDENCIAL_ANTHROPIC, [ANFITRION_GEMINI]: TIPO_CREDENCIAL_GEMINI };
@@ -166,19 +200,20 @@ export function hallazgosDelModelo(flujo) {
   }
   // La cadena de Claude: si hay una llamada a Anthropic, están las dos canónicas y completas.
   const conAnthropic = http.filter((n) => hostDe((n.parameters || {}).url) === ANFITRION_ANTHROPIC);
-  if (!conAnthropic.length && !nodosDe(flujo).some((n) => NODOS_DEL_MODELO_CLAUDE.includes(n.name))) return h;
-  for (const l of LLAMADAS_AL_MODELO) {
+  if (!conAnthropic.length && !nodosDe(flujo).some((n) => nodosDeLaCadena(llamadas).includes(n.name))) return h;
+  for (const l of llamadas) {
     const preparar = por(flujo, nombrePreparar(l.nodo));
     const llamada = por(flujo, nombreAnthropic(l.nodo));
     const final = por(flujo, l.nodo);
     if (!preparar || !llamada || !final) { h.push(`modelo: la cadena de Claude de «${l.nodo}» está incompleta (faltan «${nombrePreparar(l.nodo)}», «${nombreAnthropic(l.nodo)}» o «${l.nodo}»)`); continue; }
-    if ((preparar.parameters || {}).jsCode !== codigoDePreparar(l.campo)) h.push(`modelo: «${preparar.name}» no es el nodo común (el código se INCLUYE de Flujos/src/core/modelo/proveedor.js, no se edita)`);
+    if ((preparar.parameters || {}).jsCode !== codigoDePreparar(l.campo, codigo)) h.push(`modelo: «${preparar.name}» no es el nodo común (el código se INCLUYE de Flujos/src/core/modelo/proveedor.js, no se edita)`);
     if ((final.parameters || {}).jsCode !== codigoDeRespuesta() || final.type !== 'n8n-nodes-base.code') h.push(`modelo: «${final.name}» no es el nodo común de la respuesta (el código se INCLUYE de Flujos/src/core/modelo/proveedor.js, no se edita)`);
     const p = llamada.parameters || {};
     if (llamada.onError !== 'continueRegularOutput') h.push(`modelo: «${llamada.name}» tiene que llevar Continue on Fail (un fallo toma el respaldo)`);
     if (p.nodeCredentialType !== TIPO_CREDENCIAL_ANTHROPIC || p.authentication !== 'predefinedCredentialType') h.push(`modelo: «${llamada.name}» tiene que autenticar con la credencial ${TIPO_CREDENCIAL_ANTHROPIC} (predefinedCredentialType)`);
     const cred = (llamada.credentials || {})[TIPO_CREDENCIAL_ANTHROPIC];
     if (!cred || typeof cred.name !== 'string' || !cred.name || cred.id !== '' || tiposDeCredencial(llamada).length !== 1) h.push(`modelo: «${llamada.name}» tiene que llevar UNA credencial ${TIPO_CREDENCIAL_ANTHROPIC}, por nombre y con id vacío`);
+    else if (opciones && opciones.credencial && cred.name !== opciones.credencial) h.push(`modelo: «${llamada.name}» usa una credencial ${TIPO_CREDENCIAL_ANTHROPIC} que no es la pedida`);
     const cab = ((p.headerParameters || {}).parameters || []).find((x) => x && String(x.name).toLowerCase() === 'anthropic-version');
     if (!cab || cab.value !== VERSION_ANTHROPIC) h.push(`modelo: «${llamada.name}» tiene que mandar la cabecera anthropic-version ${VERSION_ANTHROPIC}`);
     const sal = (a, b) => ((((flujo.connections || {})[a] || {}).main || [])[0] || []).map((x) => x.node).join('|') === b;
