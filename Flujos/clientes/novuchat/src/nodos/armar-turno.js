@@ -41,7 +41,7 @@ const CH_BAJA_VOZ_MAX = 160;
 const conContenido = eventos.filter((e) => e && ((typeof e.c === 'string' && e.c !== '') || e.boton));
 const ultimoConContenido = conContenido[conContenido.length - 1];
 if (ultimoConContenido && ultimoConContenido.k === 'audio' && ultimoConContenido.c.length <= CH_BAJA_VOZ_MAX && bjPideBaja(ultimoConContenido.c)) plan = { ruta: 'baja', porVoz: true, hastaBaja: ultimoConContenido.seq, fijo: '', contexto: '', rubroElegido: '', temas: [], soporte: false, tope: false, hechos: {}, aMedida: false };
-const precios = chContextoPrecios(f, eventos);
+const precios = chContextoPrecios(f, eventos, cfg);
 const llamar = plan.ruta === 'modelo';
 const cuerpo = llamar ? chCuerpoModelo({ cfg: cnCfgDeConversacion(cfg, f, eventos), ficha: f, eventos: eventos, contexto: plan.contexto, ahoraMs: t.ahoraMs, precios: precios }) : null;
 return [{ json: { plan: plan, eventos: eventos, hasta: eventos[eventos.length - 1].seq, llamarModelo: llamar, cuerpoModelo: cuerpo, modelo: cfg.modelo, precios: precios, from: t.from, ficha: f, version: r.version } }];
