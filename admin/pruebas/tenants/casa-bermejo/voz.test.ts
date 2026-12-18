@@ -70,7 +70,7 @@ describe('batería de turnos: la voz se cumple en código', () => {
     let prompt = '';
     const m = crear({ modeloDice: (ll) => { prompt = JSON.stringify(ll.cuerpo); return modelo('Con gusto.'); } });
     hablar(m, ANA, mTexto('hola, busco una bufanda'));
-    expect(prompt).toMatch(/Cordial, clara y profesional/);
+    expect(prompt).toMatch(/tono cercano, cálido y experto/);   // la voz del prompt de Silvana (botón de Andres del 17/12/2026); antes, «Cordial, clara y profesional»
     expect(prompt).toMatch(/bufanda-vicuna\|Bufanda de vicuña\|7795/);
     expect(prompt).not.toMatch(/tapiz-mujer-rio|licor-de-coca/);
     expect(prompt).toMatch(/asistente virtual de Tienda de prueba/);
