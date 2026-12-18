@@ -30,12 +30,12 @@ const vendibles = catalogo.ok === true ? catalogo.vendibles : [];
 const cobro = pnlCobro(panel);
 const ficha = CN_TENANT.fichaVigente(cnFichaDe(cnMapaDeFichas(false).mapa, from), ahora);
 const esAr = ceMercadoDePrefijo(from) === 'AR';
-const salir = (plan, extra) => [{ json: Object.assign({ plan: plan, from: from, textoCliente: textoDelTurno, llamarModelo: false, cuerpoModelo: null, modelo: VX_MODELO }, extra || {}) }];
+if (typeof base.modelo !== 'string' || base.modelo.trim() === '') throw new Error('Falta el dato «modelo» en «Config base» (datos del comercio)');   // el modelo del turno es DATO del comercio, no una constante del código
+const salir = (plan, extra) => [{ json: Object.assign({ plan: plan, from: from, textoCliente: textoDelTurno, llamarModelo: false, cuerpoModelo: null, modelo: base.modelo }, extra || {}) }];
 
 // 0. La puerta cerrada: nada de modelo, de medios ni de cobro. Quien responde (suspendido, operador) lo arma «Armar mensajes» desde la puerta.
 if (puerta.ruta !== 'sigue') return salir({ tipo: 'nada' });
-// 0b. Un número de otro país: se atiende como Bolivia.
-// (Un número de otro país ya no se corta aquí: se atiende como Bolivia y «Resolver» avisa a la tienda una vez. Decisión de Andres, 20/11/2026.)
+// 0b. Un número de otro país ya no se corta aquí: se atiende como Bolivia y «Resolver» avisa a la tienda una vez (decisión de Andres, 20/11/2026).
 
 // 1. El medio de este turno (solo uno de estos nodos corrió) y lo que se leyó en él.
 const prep = cnPrimero('Preparar imagen') || cnPrimero('Preparar transcripción') || cnPrimero('Medio no aceptado') || {};
@@ -46,13 +46,13 @@ const categoriaMedio = String(prep.categoriaMedio || '');
 const configLista = catalogo.ok === true && vendibles.length > 0;
 // 0a. EL PEDIDO DEL CATÁLOGO WEB (B4; `t.tipo === 'carrito'`, que solo produce «Normalizar entrada» cuando corrió el Webhook «Carrito del catálogo»): no es un mensaje de WhatsApp y se decide ANTES que todo lo demás (tras la puerta), SIN modelo.
 //   ventana de 24 h cerrada o acción distinta de `responder` (lo calculó el servidor)  NO sale nada (fuera de la ventana Meta solo acepta una plantilla aprobada y no hay una para esto);
-//   el tenant del carrito no es `casa-bermejo` ni el del panel de ESTE número  no se contesta; una moneda que este flujo no atiende (solo Bs y ARS)  pasa con recepción (aviso + botón: el cliente confirmó un carrito y no queda sin respuesta);
+//   el tenant del carrito no es el de este flujo (dato `catalogoExterno.tenantId`) ni el del panel de ESTE número  no se contesta; una moneda que este flujo no atiende (solo Bs y ARS)  pasa con recepción (aviso + botón: el cliente confirmó un carrito y no queda sin respuesta);
 //   el panel no contestó o no hay catálogo  pasa con recepción (aviso + botón);  si no, `carrito`: `vxResolverCarrito` arma el pedido (precio SIEMPRE del catálogo vivo, K1).
 if (t.tipo === 'carrito') {
   const car = t.carrito && typeof t.carrito === 'object' && !Array.isArray(t.carrito) ? t.carrito : {};
   const mismo = (a, b) => { const x = String(a === undefined || a === null ? '' : a); const y = String(b === undefined || b === null ? '' : b); if (!x || !y) return false; let dif = x.length === y.length ? 0 : 1; for (let i = 0; i < Math.max(x.length, y.length); i++) dif |= (x.charCodeAt(i) || 0) ^ (y.charCodeAt(i) || 0); return dif === 0; };
   if (car.ventanaAbierta !== true || car.accion !== 'responder') return salir({ tipo: 'nada', motivo: 'carrito_ventana_cerrada' });
-  if (!mismo(car.tenantId, VX_TENANT_ID)) return salir({ tipo: 'nada', motivo: 'carrito_otro_tenant' });
+  if (!mismo(car.tenantId, vdCampo('catalogoExterno', 'tenantId'))) return salir({ tipo: 'nada', motivo: 'carrito_otro_tenant' });
   if (!panel.ok) return salir({ tipo: 'derivar', motivo: 'sin_configuracion' });
   if (!mismo(car.tenantId, panel.cuerpo.tenantId)) return salir({ tipo: 'nada', motivo: 'carrito_otro_tenant' });
   if (car.moneda !== 'Bs' && car.moneda !== 'ARS') return salir({ tipo: 'derivar', motivo: 'quiere_hablar', causaCarrito: 'carrito_no_atendido' });   // el cliente confirmó un carrito: no queda sin respuesta (aviso + botón), «solo se ofrece lo que se cumple»
