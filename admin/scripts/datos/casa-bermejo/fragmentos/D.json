@@ -13,12 +13,87 @@
     "d.carritoDescartado": "Algún modelo del pedido no entró porque ya no está disponible.",
     "d.datoAnotado": "Anoté: {TITULO}.",
     "d.pedidoAparteConMonto": "Este es un pedido nuevo. Tu pedido anterior de {MONTO} sigue pendiente de pago.",
-    "d.pedidoAparte": "Este es un pedido nuevo. Tu pedido anterior sigue pendiente de pago."
+    "d.pedidoAparte": "Este es un pedido nuevo. Tu pedido anterior sigue pendiente de pago.",
+    "d.envioArgentinaTu": "Enviamos a Argentina 🚚 Puedes coordinarlo con tu pasero de confianza o con un pasero hasta Aguas Blancas y, desde ahí, una empresa de encomienda: Andreani, Buspack, Centerpack, Balut, Flecha Carga o Vía Cargo. El costo y el tiempo del envío se cotizan según la localidad y el producto.",
+    "d.envioArgentinaUsted": "Enviamos a Argentina 🚚 Puede coordinarlo con su pasero de confianza o con un pasero hasta Aguas Blancas y, desde ahí, una empresa de encomienda: Andreani, Buspack, Centerpack, Balut, Flecha Carga o Vía Cargo. El costo y el tiempo del envío se cotizan según la localidad y el producto.",
+    "d.envioBoliviaTu": "Enviamos a distintos puntos de Bolivia 🚚 Lo coordinamos por la flota o el transporte que elijas. El costo y el tiempo del envío se cotizan según la localidad y el producto.",
+    "d.envioBoliviaUsted": "Enviamos a distintos puntos de Bolivia 🚚 Lo coordinamos por la flota o el transporte que elija. El costo y el tiempo del envío se cotizan según la localidad y el producto.",
+    "d.qrAnuladoTu": "Listo, anulé tu pedido y cerré el QR de cobro: no pagues con ese QR. Si quieres armar otro pedido, dime qué productos necesitas.",
+    "d.qrAnuladoUsted": "Listo, anulé su pedido y cerré el QR de cobro: no pague con ese QR. Si desea armar otro pedido, dígame qué productos necesita.",
+    "d.qrRecordatorioTu": "Tu pedido sigue con el QR abierto. Cuando pagues, envíame la foto del comprobante por este chat.",
+    "d.qrRecordatorioUsted": "Su pedido sigue con el QR abierto. Cuando pague, envíeme la foto del comprobante por este chat.",
+    "d.datosRetomarTu": "Para seguir con tu pedido me falta: {FALTA}.",
+    "d.datosRetomarUsted": "Para seguir con su pedido me falta: {FALTA}.",
+    "d.preguntaNombreEnvioTu": "Indícame el nombre completo de la persona que recibe el pedido.",
+    "d.preguntaNombreEnvioUsted": "Indíqueme el nombre completo de la persona que recibe el pedido."
   },
   "ficha": {
     "topesCarrito": {
       "maxLineas": 30,
       "maxCantidad": 50
     }
+  },
+  "catalogoExterno": {
+    "lugaresDeEnvio": {
+      "AR": [
+        "argentina",
+        "buenos aires",
+        "jujuy",
+        "salta",
+        "tucuman",
+        "santiago del estero",
+        "cordoba",
+        "mendoza",
+        "san juan",
+        "san luis",
+        "la rioja",
+        "catamarca",
+        "formosa",
+        "chaco",
+        "corrientes",
+        "misiones",
+        "entre rios",
+        "santa fe",
+        "rosario",
+        "la pampa",
+        "neuquen",
+        "rio negro",
+        "chubut",
+        "tierra del fuego",
+        "aguas blancas",
+        "oran",
+        "tartagal",
+        "pasero"
+      ],
+      "BO": [
+        "bolivia",
+        "la paz",
+        "cochabamba",
+        "santa cruz",
+        "oruro",
+        "potosi",
+        "sucre",
+        "chuquisaca",
+        "tarija",
+        "beni",
+        "pando",
+        "el alto",
+        "yacuiba",
+        "villazon"
+      ]
+    },
+    "noEsProducto": [
+      "buenos aires",
+      "pasero",
+      "paseo",
+      "aguas blancas",
+      "grupo",
+      "link",
+      "live",
+      "antes pedido",
+      "calor",
+      "tarjeta",
+      "transferencia"
+    ]
   }
 }
