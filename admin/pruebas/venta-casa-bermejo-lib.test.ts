@@ -537,7 +537,8 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
     const { readFileSync } = await import('node:fs');
     for (const f of ['casa-bermejo.json', 'casa-bermejo.prueba.json']) {
       const flujo = JSON.parse(readFileSync(join(AQUI, '../../Flujos/clientes/casa-bermejo', f), 'utf8')) as { nodes: { name: string; retryOnFail?: boolean; maxTries?: number; onError?: string }[] };
-      const n = flujo.nodes.find((x) => x.name === 'Conversar con el modelo');
+      // 18/12/2026 (Haiku 5.5): la llamada al modelo es «Conversar con el modelo (Anthropic)»; el reintento y la salida a recepción siguen exigidos ahí.
+      const n = flujo.nodes.find((x) => x.name === 'Conversar con el modelo (Anthropic)');
       expect(n?.retryOnFail).toBe(true);
       expect(n?.maxTries).toBe(2);
       expect(n?.onError).toBe('continueRegularOutput');   // y si el segundo intento también falla, el turno pasa con recepción (aviso + botón)
@@ -772,10 +773,13 @@ describe('las correcciones de la prueba interna (20/11/2026)', () => {
       expect(t2.entrega.nombre).toBe('Silvana Prueba');
       expect(sinEntrega('Silvana Prueba', { carrito: carro, entrega: t1d, pide: pidioElNombre }, { nombre: 'Silvana Prueba' }).tipo).toBe('modelo');
       expect(b('vxEntregaCompleta')(sinEntrega('Silvana Prueba', { carrito: carro, entrega: t1d, pide: pidioElNombre }, { nombre: 'Silvana Prueba' }).entrega, 'BO')).toBe(true);
-      // con el modelo que no devuelve nombre, NO se captura y se vuelve a pedir
+      // Tramo 3b (18/12/2026, ajuste de Silvana «nombre completo», Silvana prevalece por orden de Andres): si el código PIDIÓ el nombre y el cliente responde con nombre y apellido, el código lo toma aunque el modelo no lo devuelva.
       const t4 = sinEntrega('Silvana Prueba', { carrito: carro, entrega: t1d, pide: pidioElNombre });
-      expect(t4.entrega.nombre).toBe('');
-      expect(t4.texto).toMatch(/nombre/i);
+      expect(t4.entrega.nombre).toBe('Silvana Prueba');
+      // NEGADO: una sola palabra que no es un nombre completo no se toma, y se vuelve a pedir el nombre.
+      const t5 = sinEntrega('hola', { carrito: carro, entrega: t1d, pide: pidioElNombre });
+      expect(t5.entrega.nombre).toBe('');
+      expect(t5.texto).toMatch(/nombre/i);
       const t3 = sinEntrega('Sí, confirmo, quiero pagar', { carrito: carro, entrega: t2.entrega }, {}, true);
       expect(t3.tipo).toBe('pedido_sin_cobro');
     });
