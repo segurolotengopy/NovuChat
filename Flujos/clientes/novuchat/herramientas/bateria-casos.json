@@ -410,7 +410,7 @@
      "seco": "ERROR",
      "exige": {
       "contiene": [
-       "Creo que tu caso es súper particular"
+       "puedo conectarte directo con alguien de nuestro equipo"
       ]
      }
     }
@@ -2003,7 +2003,7 @@
   },
   {
    "id": "REC",
-   "titulo": "Recepción escribe desde su propio número: ve lo mismo que cualquiera (pide el nombre antes de los planes) y no recibe un botón a sí misma",
+   "titulo": "Recepción escribe desde su propio número: ve lo mismo que cualquiera (los planes con la imagen y, al final, el pedido del nombre y el negocio) y no recibe un botón a sí misma",
    "turnos": [
     {
      "tipo": "texto",
@@ -2027,26 +2027,25 @@
      "tipo": "boton",
      "id": "planes",
      "exige": {
-      "ruta": "pedirNombre",
+      "ruta": "planes",
       "sinModelo": true,
-      "imagenPlanes": false,
+      "imagenPlanes": true,
       "contiene": [
-       "Para mostrarte los planes que mejor te sirvan"
+       "cómo te llamas y cómo se llama tu negocio"
       ],
-      "botones": "texto"
+      "botones": "equipo"
      }
     },
     {
      "tipo": "texto",
      "texto": "Ana, Salón Rosa",
      "exige": {
-      "imagenPlanes": true,
-      "ruta": "planes",
-      "botones": "texto",
-      "noContiene": [
-       "hablar con alguien de nuestro equipo",
-       "Lo revisamos contigo"
-      ]
+      "ruta": "modelo"
+     },
+     "seco": {
+      "mensaje": "¡Gracias! 😊 Quedó anotado, y con eso ya puedo orientarte mejor. Cuéntame, ¿de qué rubro es tu negocio y qué te gustaría resolver primero?",
+      "nombre": "Ana",
+      "empresa": "Salón Rosa"
      }
     },
     {
@@ -2080,7 +2079,7 @@
   },
   {
    "id": "M1",
-   "titulo": "Una nota de voz que pide los planes: el código la trata como lo que dijo (pide el nombre y el negocio antes; el siguiente mensaje trae los planes)",
+   "titulo": "Una nota de voz que pide los planes: el código la trata como lo que dijo (los planes salen primero y el nombre y el negocio se piden al final; 17/12/2026)",
    "turnos": [
     {
      "tipo": "texto",
@@ -2103,21 +2102,24 @@
      "tipo": "audio",
      "transcripcion": "quiero información de planes",
      "exige": {
-      "ruta": "pedirNombre",
+      "ruta": "planes",
       "sinModelo": true,
       "contiene": [
        "cómo te llamas y cómo se llama tu negocio"
       ],
-      "imagenPlanes": false
+      "imagenPlanes": true
      }
     },
     {
      "tipo": "texto",
      "texto": "Ana Pérez, Tienda Uno",
      "exige": {
-      "ruta": "planes",
-      "sinModelo": true,
-      "imagenPlanes": true
+      "ruta": "modelo"
+     },
+     "seco": {
+      "mensaje": "¡Gracias! 😊 Quedó anotado, y con eso ya puedo orientarte mejor. Cuéntame, ¿de qué rubro es tu negocio y qué te gustaría resolver primero?",
+      "nombre": "Ana Pérez",
+      "empresa": "Tienda Uno"
      }
     }
    ]
@@ -2516,26 +2518,27 @@
      "tipo": "boton",
      "id": "planes",
      "exige": {
-      "ruta": "pedirNombre",
+      "ruta": "planes",
       "sinModelo": true,
       "noContiene": [
        "USD"
-      ]
+      ],
+      "contiene": [
+       "Por ahora no tengo los planes a la mano"
+      ],
+      "botones": "equipo",
+      "sinCifras": true
      }
     },
     {
      "tipo": "texto",
      "texto": "Tienda Uno",
      "exige": {
-      "sinCifras": true,
-      "botones": "equipo",
-      "contiene": [
-       "Por ahora no tengo los planes a la mano",
-       "hablar con alguien de nuestro equipo"
-      ],
-      "noContiene": [
-       "USD"
-      ]
+      "ruta": "modelo"
+     },
+     "seco": {
+      "mensaje": "¡Gracias! 😊 Quedó anotado, y con eso ya puedo orientarte mejor. Cuéntame, ¿de qué rubro es tu negocio y qué te gustaría resolver primero?",
+      "empresa": "Tienda Uno"
      }
     }
    ],
@@ -2759,7 +2762,7 @@
   },
   {
    "id": "A2",
-   "titulo": "R4 (b): si la primera respuesta es «Ver planes», se pide cordialmente el nombre y el negocio ANTES de los planes (+1 mensaje); el siguiente mensaje dispara los planes",
+   "titulo": "R4 (b), 17/12/2026: si la primera respuesta es «Ver planes», salen los planes (imagen y precios) y el nombre y el negocio se piden AL FINAL del mismo mensaje, con el botón del equipo; 0 mensajes agregados",
    "turnos": [
     {
      "tipo": "texto",
@@ -2784,31 +2787,25 @@
      "tipo": "boton",
      "id": "planes",
      "exige": {
-      "ruta": "pedirNombre",
+      "ruta": "planes",
       "sinModelo": true,
-      "imagenPlanes": false,
+      "imagenPlanes": true,
       "contiene": [
-       "Para mostrarte los planes que mejor te sirvan",
        "cómo te llamas y cómo se llama tu negocio"
       ],
-      "botones": "texto"
+      "botones": "equipo"
      }
     },
     {
      "tipo": "texto",
      "texto": "Ana Pérez, Salón Rosa",
      "exige": {
-      "ruta": "planes",
-      "sinModelo": true,
-      "imagenPlanes": true,
-      "contiene": [
-       "Setup estándar USD 65"
-      ],
-      "botones": "texto",
-      "noContiene": [
-       "hablar con alguien de nuestro equipo",
-       "Lo revisamos contigo"
-      ]
+      "ruta": "modelo"
+     },
+     "seco": {
+      "mensaje": "¡Gracias! 😊 Quedó anotado, y con eso ya puedo orientarte mejor. Cuéntame, ¿de qué rubro es tu negocio y qué te gustaría resolver primero?",
+      "nombre": "Ana Pérez",
+      "empresa": "Salón Rosa"
      }
     }
    ],
@@ -2821,7 +2818,7 @@
   },
   {
    "id": "A2b",
-   "titulo": "R4 (b): si insiste en los planes sin dar el nombre, se muestran (no se bloquea ni se pide dos veces)",
+   "titulo": "R4 (b), 17/12/2026: los planes salen primero con el pedido de datos al final; si insiste en los planes sin dar el nombre, no se le pide dos veces (sale el complemento)",
    "turnos": [
     {
      "tipo": "texto",
@@ -2846,9 +2843,12 @@
      "tipo": "boton",
      "id": "planes",
      "exige": {
-      "ruta": "pedirNombre",
+      "ruta": "planes",
       "sinModelo": true,
-      "botones": "texto"
+      "botones": "equipo",
+      "contiene": [
+       "cómo te llamas y cómo se llama tu negocio"
+      ]
      }
     },
     {
@@ -2857,8 +2857,7 @@
      "exige": {
       "ruta": "planes",
       "sinModelo": true,
-      "imagenPlanes": true,
-      "botones": "texto",
+      "imagenPlanes": false,
       "noContiene": [
        "hablar con alguien de nuestro equipo",
        "Lo revisamos contigo"
@@ -3084,7 +3083,7 @@
       ],
       "noContiene": [
        "Planes mensuales (Impulso, Crecimiento, Pro) desde",
-       "conversaciones",
+       "mensajes por conversación",
        "hablar con alguien de nuestro equipo"
       ],
       "botones": "texto"
@@ -3304,7 +3303,7 @@
   },
   {
    "id": "A8",
-   "titulo": "R4: «Ver planes» después de una explicación y SIN que el pedido haya salido pide el nombre primero (el flujo corto A2, con la respuesta del modelo larga en medio)",
+   "titulo": "R4, 17/12/2026: «Ver planes» después de una explicación y SIN que el pedido haya salido muestra los planes y pide el nombre al final (el flujo corto A2, con la respuesta del modelo larga en medio)",
    "turnos": [
     {
      "tipo": "texto",
@@ -3329,27 +3328,23 @@
      "tipo": "boton",
      "id": "planes",
      "exige": {
-      "ruta": "pedirNombre",
+      "ruta": "planes",
       "sinModelo": true,
-      "imagenPlanes": false,
+      "imagenPlanes": true,
       "contiene": [
-       "Para mostrarte los planes"
+       "cómo te llamas y cómo se llama tu negocio"
       ],
-      "botones": "texto"
+      "botones": "equipo"
      }
     },
     {
      "tipo": "texto",
      "texto": "después te cuento",
      "exige": {
-      "ruta": "planes",
-      "sinModelo": true,
-      "imagenPlanes": true,
-      "botones": "texto",
-      "noContiene": [
-       "hablar con alguien de nuestro equipo",
-       "Lo revisamos contigo"
-      ]
+      "ruta": "modelo"
+     },
+     "seco": {
+      "mensaje": "¡Con gusto! 😊 Cuando quieras me lo cuentas. Mientras tanto, cuéntame, ¿de qué rubro es tu negocio para explicarte cómo te ayudamos?"
      }
     }
    ]
@@ -3420,7 +3415,7 @@
      "tipo": "boton",
      "id": "planes",
      "exige": {
-      "ruta": "pedirNombre",
+      "ruta": "planes",
       "noContiene": [
        "novuchat.site"
       ]
@@ -3430,7 +3425,7 @@
   },
   {
    "id": "A10",
-   "titulo": "La derivación la hace el CÓDIGO (el cliente real que se perdió): planes (sin botón ni cierre del equipo, 23/10) → pedir una persona = aviso a recepción + botón, sin modelo; «sí, pero cuánto cuesta» y «no» no derivan",
+   "titulo": "La derivación la hace el CÓDIGO (el cliente real que se perdió): planes (con el pedido de datos y el botón del equipo, 17/12/2026) → pedir una persona = aviso a recepción + botón, sin modelo; «sí, pero cuánto cuesta» y «no» no derivan",
    "turnos": [
     {
      "tipo": "texto",
@@ -3444,23 +3439,24 @@
      "tipo": "boton",
      "id": "planes",
      "exige": {
-      "ruta": "pedirNombre",
+      "ruta": "planes",
       "sinModelo": true,
-      "botones": "texto"
+      "botones": "equipo",
+      "contiene": [
+       "cómo te llamas y cómo se llama tu negocio"
+      ]
      }
     },
     {
      "tipo": "texto",
      "texto": "Ana Pérez, Tienda Uno",
      "exige": {
-      "ruta": "planes",
-      "sinModelo": true,
-      "imagenPlanes": true,
-      "botones": "texto",
-      "noContiene": [
-       "hablar con alguien de nuestro equipo",
-       "Lo revisamos contigo"
-      ]
+      "ruta": "modelo"
+     },
+     "seco": {
+      "mensaje": "¡Gracias! 😊 Quedó anotado, y con eso ya puedo orientarte mejor. Cuéntame, ¿de qué rubro es tu negocio y qué te gustaría resolver primero?",
+      "nombre": "Ana Pérez",
+      "empresa": "Tienda Uno"
      }
     },
     {
@@ -3828,7 +3824,7 @@
   },
   {
    "id": "N6",
-   "titulo": "Pitch genérico con historial y sin rubro → «Ver planes» pide el nombre y el negocio una vez → «Tienda Uno» → los planes (decisión del 10/10)",
+   "titulo": "Pitch genérico con historial y sin rubro → «Ver planes» muestra los planes y pide el nombre y el negocio al final, una vez (17/12/2026; antes, decisión del 10/10)",
    "turnos": [
     {
      "tipo": "texto",
@@ -3856,24 +3852,23 @@
      "tipo": "boton",
      "id": "planes",
      "exige": {
-      "ruta": "pedirNombre",
+      "ruta": "planes",
       "sinModelo": true,
       "contiene": [
        "cómo te llamas y cómo se llama tu negocio"
       ],
-      "imagenPlanes": false
+      "imagenPlanes": true
      }
     },
     {
      "tipo": "texto",
      "texto": "Tienda Uno",
      "exige": {
-      "ruta": "planes",
-      "sinModelo": true,
-      "imagenPlanes": true,
-      "contiene": [
-       "Setup estándar USD 65"
-      ]
+      "ruta": "modelo"
+     },
+     "seco": {
+      "mensaje": "¡Gracias! 😊 Quedó anotado, y con eso ya puedo orientarte mejor. Cuéntame, ¿de qué rubro es tu negocio y qué te gustaría resolver primero?",
+      "empresa": "Tienda Uno"
      }
     },
     {
@@ -3891,7 +3886,7 @@
   },
   {
    "id": "N7",
-   "titulo": "«precios» como mensaje de una ficha con historial y sin rubro pide los datos primero; «hablar con el equipo» no los pide antes: deriva",
+   "titulo": "«precios» como mensaje de una ficha con historial y sin rubro muestra los planes con el pedido de datos al final; «hablar con el equipo» deriva (17/12/2026)",
    "turnos": [
     {
      "tipo": "texto",
@@ -3905,7 +3900,7 @@
      "tipo": "texto",
      "texto": "precios",
      "exige": {
-      "ruta": "pedirNombre",
+      "ruta": "planes",
       "sinModelo": true,
       "contiene": [
        "cómo te llamas y cómo se llama tu negocio"
@@ -3981,7 +3976,7 @@
   },
   {
    "id": "B2",
-   "titulo": "Botones: «cuánto cuesta» muestra interés → pide los datos SIN botón de planes → nombre → los planes con «Hablar con el equipo» (cierre de precios)",
+   "titulo": "Botones: «cuánto cuesta» muestra interés → los planes con el pedido de datos al final y el botón del equipo (17/12/2026); al contestar el nombre sigue la conversación",
    "turnos": [
     {
      "tipo": "texto",
@@ -4008,9 +4003,9 @@
      "tipo": "texto",
      "texto": "¿Cuánto cuesta?",
      "exige": {
-      "ruta": "pedirNombre",
+      "ruta": "planes",
       "sinModelo": true,
-      "botones": "texto",
+      "botones": "equipo",
       "contiene": [
        "cómo te llamas y cómo se llama tu negocio"
       ]
@@ -4020,21 +4015,19 @@
      "tipo": "texto",
      "texto": "Ana Pérez, Salón Rosa",
      "exige": {
-      "ruta": "planes",
-      "sinModelo": true,
-      "imagenPlanes": true,
-      "botones": "texto",
-      "noContiene": [
-       "hablar con alguien de nuestro equipo",
-       "Lo revisamos contigo"
-      ]
+      "ruta": "modelo"
+     },
+     "seco": {
+      "mensaje": "¡Gracias! 😊 Quedó anotado, y con eso ya puedo orientarte mejor. Cuéntame, ¿de qué rubro es tu negocio y qué te gustaría resolver primero?",
+      "nombre": "Ana Pérez",
+      "empresa": "Salón Rosa"
      }
     }
    ]
   },
   {
    "id": "B3",
-   "titulo": "Botones: «Ver planes» PULSADO no se vuelve a ofrecer nunca (ni tras el nombre, ni en una pregunta de interés, ni en la explicación de otro rubro)",
+   "titulo": "Botones: «Ver planes» PULSADO no se vuelve a ofrecer nunca (ni tras los planes, ni en una pregunta de interés, ni en la explicación de otro rubro)",
    "turnos": [
     {
      "tipo": "texto",
@@ -4061,22 +4054,23 @@
      "tipo": "boton",
      "id": "planes",
      "exige": {
-      "ruta": "pedirNombre",
+      "ruta": "planes",
       "sinModelo": true,
-      "botones": "texto"
+      "botones": "equipo",
+      "contiene": [
+       "cómo te llamas y cómo se llama tu negocio"
+      ]
      }
     },
     {
      "tipo": "texto",
      "texto": "Tienda Uno",
      "exige": {
-      "ruta": "planes",
-      "sinModelo": true,
-      "botones": "texto",
-      "noContiene": [
-       "hablar con alguien de nuestro equipo",
-       "Lo revisamos contigo"
-      ]
+      "ruta": "modelo"
+     },
+     "seco": {
+      "mensaje": "¡Gracias! 😊 Quedó anotado, y con eso ya puedo orientarte mejor. Cuéntame, ¿de qué rubro es tu negocio y qué te gustaría resolver primero?",
+      "empresa": "Tienda Uno"
      }
     },
     {
@@ -4453,7 +4447,7 @@
   },
   {
    "id": "D14",
-   "titulo": "Segundo negocio tras el traspaso: otro rubro → «¿cuánto cuesta?» → nombre → planes (sin botón del equipo, 23/10) → una consulta sin respuesta (ERP) ofrece el equipo con su botón → «Sí» = el equipo vuelve a ser ofrecible y deriva (empresa nueva: aviso a recepción)",
+   "titulo": "Segundo negocio tras el traspaso: otro rubro → «¿cuánto cuesta?» → los planes con el pedido de datos al final (17/12/2026) → una consulta sin respuesta (ERP) ofrece el equipo con su botón → «Sí» = el equipo vuelve a ser ofrecible y deriva (empresa nueva: aviso a recepción)",
    "turnos": [
     {
      "tipo": "texto",
@@ -4504,23 +4498,24 @@
      "tipo": "texto",
      "texto": "¿Cuánto cuesta?",
      "exige": {
-      "ruta": "pedirNombre",
+      "ruta": "planes",
       "sinModelo": true,
-      "botones": "texto"
+      "botones": "equipo",
+      "contiene": [
+       "cómo te llamas y cómo se llama tu negocio"
+      ]
      }
     },
     {
      "tipo": "texto",
      "texto": "Luis Rojas, Clínica Sol",
      "exige": {
-      "ruta": "planes",
-      "sinModelo": true,
-      "imagenPlanes": true,
-      "botones": "texto",
-      "noContiene": [
-       "hablar con alguien de nuestro equipo",
-       "Lo revisamos contigo"
-      ]
+      "ruta": "modelo"
+     },
+     "seco": {
+      "mensaje": "¡Gracias! 😊 Quedó anotado, y con eso ya puedo orientarte mejor. Cuéntame, ¿de qué rubro es tu negocio y qué te gustaría resolver primero?",
+      "nombre": "Luis Rojas",
+      "empresa": "Clínica Sol"
      }
     },
     {
@@ -6281,7 +6276,7 @@
   },
   {
    "id": "NUM7",
-   "titulo": "Número propio como respuesta al pedido del nombre: «Soy Ana de Panadería Sol, ¿puedo usar mi número actual?» recibe la respuesta fija y se conservan el nombre y el negocio",
+   "titulo": "Número propio como respuesta al pedido del nombre al final de los planes: «Soy Ana de Panadería Sol, ¿puedo usar mi número actual?» recibe la respuesta fija y se conservan el nombre y el negocio",
    "turnos": [
     {
      "tipo": "texto",
@@ -6310,9 +6305,12 @@
      "tipo": "texto",
      "texto": "¿Cuánto cuesta?",
      "exige": {
-      "ruta": "pedirNombre",
+      "ruta": "planes",
       "sinModelo": true,
-      "botones": "texto"
+      "botones": "equipo",
+      "contiene": [
+       "cómo te llamas y cómo se llama tu negocio"
+      ]
      }
     },
     {
