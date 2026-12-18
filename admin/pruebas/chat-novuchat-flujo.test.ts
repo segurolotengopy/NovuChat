@@ -5602,3 +5602,58 @@ describe('arreglo del 18/12/2026: QA 1 y QA 3 de las pruebas reales, con el hist
     expect(idsBotones(t.aMi[0]!)).toEqual(['equipo']);
   });
 });
+
+// ================================================================================================
+// ARREGLO DEL 18/12/2026 (14:33, prueba real): «¿Y sin la promo, si contrato en enero…?» tras los planes con la promo salió con el respaldo corto, sin el texto fijo ni botón: el modelo real se rechaza por
+// OTRAS causas (`sistema`, `cifra`…), no solo `oferta`. El texto fijo sale ante CUALQUIER rechazo o respuesta vacía, también si el mensaje anterior ya ofrecía al equipo, y no se repite en bucle.
+describe('arreglo del 18/12/2026 (2): el texto fijo de la promo sale ante cualquier causa de rechazo, de punta a punta', () => {
+  const D18 = Date.parse('2026-12-18T07:00:00-04:00');
+  const ENE = Date.parse('2027-01-02T12:00:00-04:00');
+  const Q1 = 'Hola, ¿cuánto cuesta el plan más barato y tienen alguna promoción?';
+  const Q2 = '¿Y sin la promo, si contrato en enero cuánto me costaría?';
+  const cuerpo = (e: Enviado): string => String(((inter(e)['body'] ?? {}) as J)['text'] ?? (e.payload['text'] as J | undefined)?.['body'] ?? (e.payload['image'] as J | undefined)?.['caption'] ?? '');
+  const todo = (t: T): string => t.aMi.map((m) => cuerpo(m)).join(' ');
+  const CASOS: Array<[string, J | string]> = [
+    ['sistema', dice('A partir del 1 de enero, el Setup Estándar vuelve a USD 65. ¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝')],
+    ['cifra', dice('Desde el 1° de enero la instalación vuelve a su precio regular. ¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝')],
+    ['oferta', dice('Sin la Promo Navideña, a partir del 1 de enero el Setup vuelve a su tarifa habitual: *USD 65* el estándar. ¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝')],
+    ['vacío', dice('')],
+  ];
+  const fijo = (c: string): void => { for (const x of [/Sobre la Promo Navideña/, /31 de diciembre/, /USD 65/, /Impulso \*USD 25\/mes\*/, /Crecimiento \*USD 50\/mes\*/, /Pro \*USD 90\/mes\*/]) expect(c).toMatch(x); };
+  const jugarReal = (modelo: J | string) => {
+    const w = crear({ ahoraMs: D18, panel: panel({}, { archivoPlanes: ARCHIVO_PROMO }) });
+    const j = jugar(w, MAMA);
+    w.modelo.con = dice('Aquí tienes los planes.');
+    expect(todo(j.texto(Q1))).toMatch(/Promo Navideña/); // (los planes con la promo: el mensaje anterior ya ofrece al equipo)
+    w.modelo.con = modelo;
+    return { w, j };
+  };
+  it.each(CASOS)('caso real (%s): ficha nueva, planes con la promo y la pregunta de enero → UN mensaje, el texto fijo y solo el botón «equipo»', (_n, modelo) => {
+    const { j } = jugarReal(modelo);
+    const t = j.texto(Q2);
+    expect(t.aMi).toHaveLength(1);
+    fijo(todo(t));
+    expect(idsBotones(t.aMi[0]!)).toEqual(['equipo']);
+  });
+  it('no se repite en bucle: si el mensaje anterior ya fue el texto fijo y el cliente insiste, sale el respaldo de siempre (con su botón), no otra vez el fijo', () => {
+    const { j } = jugarReal(CASOS[0]![1]);
+    expect(todo(j.texto(Q2))).toMatch(/Sobre la Promo Navideña/);
+    const t = j.texto('¿Y si contrato en enero cuánto cuesta la instalación?');
+    expect(t.aMi).toHaveLength(1);
+    expect(todo(t)).not.toMatch(/Sobre la Promo Navideña/);
+    expect(idsBotones(t.aMi[0]!).length).toBeGreaterThan(0);
+  });
+  it('NEGADO: con la promo vencida (02/01/2027) la pregunta de enero no recibe el texto fijo, sea cual sea la causa', () => {
+    for (const [n, modelo] of CASOS) {
+      const w = crear({ ahoraMs: ENE, panel: panel({}) });
+      w.modelo.con = modelo;
+      const t = jugar(w, MAMA).texto(Q2);
+      expect(todo(t), n).not.toMatch(/Sobre la Promo Navideña/);
+    }
+  });
+  it('NEGADO: una pregunta ajena («Tengo 50 mesas, ¿me sirve?») rechazada por `sistema` no recibe el texto fijo de la promo', () => {
+    const { j } = jugarReal(CASOS[0]![1]);
+    const t = j.texto('Tengo 50 mesas, ¿me sirve?');
+    expect(todo(t)).not.toMatch(/Sobre la Promo Navideña/);
+  });
+});

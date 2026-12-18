@@ -3302,8 +3302,28 @@ describe('arreglo del 18/12/2026: resumen con 25 / 50 / 90 y respuesta fija de l
     const sinFijo = clonar(c); delete sinFijo['datos']['promo']['respaldos']['vigenciaPromo'];
     for (const t of ['¿Atienden los domingos?', 'Quiero saber cómo se conecta mi agenda']) expect(resolver(c, [t]).texto, t).toBe(resolver(sinFijo, [t]).texto);
     const otra: J[] = [{ lectura: lec('Sin la Promo Navideña, a partir del 1 de enero.'), causa: 'corto' }, { lectura: lec('x'), causa: 'corto' }];
-    expect(resolver(c, [P_ENERO], otra).texto).toBe(resolver(sinFijo, [P_ENERO], otra).texto);
-    expect(resolver(c, [P_ENERO], otra).texto).not.toMatch(/Promo Navideña 🎄: es/);
+    expect(resolver(c, ['¿Atienden los domingos?'], otra).texto).toBe(resolver(sinFijo, ['¿Atienden los domingos?'], otra).texto); // (otra causa, pregunta ajena: el respaldo de siempre; con la pregunta de la promo, ver «toda causa»)
+  });
+  // (18/12/2026, prueba real de las 14:33) el texto fijo sale ante CUALQUIER causa de rechazo, vacío, tras `yaOfrecio` y en `datos` sin nombre ni negocio; no se repite; sin promo, byte a byte
+  it.each(['sistema', 'cifra', 'oferta', 'corto', 'repite', 'funcion_inventada'])('toda causa (%s): la pregunta de la promo recibe el texto fijo con el evento `complemento`', (causa) => {
+    const c = f('chConPromo')(cfg(), D18);
+    const r = resolver(c, [P_ENERO], [{ lectura: lec('x'), causa }, { lectura: lec('x'), causa }]);
+    expect(r.texto).toMatch(/^Sobre la Promo Navideña/); expect(r.evento).toBe('complemento');
+  });
+  it('toda causa: sin respuesta del modelo (sin intentos) y con el mensaje anterior que ya ofrecía al equipo (`yaOfrecio`) sale el texto fijo, no el respaldo corto', () => {
+    const c = f('chConPromo')(cfg(), D18);
+    const ficha = { ...fichaBase(), historial: [{ r: 'u', t: 'precios' }, { r: 'a', t: 'Planes. Si quieres, puedo conectarte directo con alguien de nuestro equipo.' }] };
+    const run = (cf: J, intentos: J[]): J => f('chResolver')({ plan: { ruta: 'modelo', fijo: '', contexto: 'general', rubroElegido: '', temas: [], hechos: {} }, intentos, cfg: cf, ficha, eventos: [{ k: 'texto', c: P_ENERO, t: P_ENERO, seq: 1 }] });
+    for (const intentos of [[], [{ lectura: { ...lec(''), ok: false }, causa: 'vacio' }]]) expect(run(c, intentos).texto, JSON.stringify(intentos)).toMatch(/^Sobre la Promo Navideña/);
+    expect(run(f('chConPromo')(cfg(), ENE), []).texto).toBe(run(cfg(), []).texto); // (promo vencida: idéntico a la base)
+  });
+  it('en `datos` (tras los planes) solo si el cliente no dio nombre ni negocio; y no se repite si el mensaje anterior ya fue el texto fijo (recortado a 300)', () => {
+    const c = f('chConPromo')(cfg(), D18);
+    expect(resolver(c, [P_ENERO], undefined, 'datos').texto).toMatch(/^Sobre la Promo Navideña/);
+    expect(resolver(c, ['Soy Ana Pérez, de Panadería Luna. ' + P_ENERO], undefined, 'datos').texto).not.toMatch(/^Sobre la Promo Navideña/);
+    const ficha = { ...fichaBase(), historial: [{ r: 'u', t: P_ENERO }, { r: 'a', t: f('chSustituirPromo')(c['datos']['promo']['respaldos']['vigenciaPromo'], c).slice(0, 300) }] };
+    const r = f('chResolver')({ plan: { ruta: 'modelo', fijo: '', contexto: 'general', rubroElegido: '', temas: [], hechos: {} }, intentos: [rechazado()], cfg: c, ficha, eventos: [{ k: 'texto', c: P_ENERO, t: P_ENERO, seq: 1 }] });
+    expect(r.texto).not.toMatch(/^Sobre la Promo Navideña/);
   });
   it('QA 3 (4): el texto fijo cabe en un mensaje y sale UNA sola vez, sin ser rechazado de nuevo por el filtro del modelo', () => {
     const r = resolver(f('chConPromo')(cfg(), D18), [P_ENERO]);
