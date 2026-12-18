@@ -4,8 +4,6 @@
   },
   "frases": {
     "f.grupoDisparadores": "grupo whatsapp | link grupo | enlace grupo | unirme grupo | agregar grupo | agregame grupo | su grupo",
-    "f.grupoCompuestoTu": "Te comparto el enlace de nuestro grupo de WhatsApp: {ENLACE}",
-    "f.grupoCompuestoUsted": "Le comparto el enlace de nuestro grupo de WhatsApp: {ENLACE}",
     "f.catalogoExcluir": "buenos aires | pasero | paseo | aguas blancas | grupo | link | live | antes pedido | calor | tarjeta | transferencia",
     "f.notaDelCarritoAlModelo": "Acabo de enviar mi pedido desde el catálogo web con esta nota para la tienda: {NOTA}"
   },

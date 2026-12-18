@@ -70,6 +70,29 @@ describe('B3a (botón de Andres 18/12/2026): con el QR abierto, anular el pedido
       expect(t.avisos, frase).toHaveLength(0);
     }
   });
+  it('AFIRMA (integrador E5/E6, 18/12/2026): `qr_anular` cierra el cobro, vacía el pedido y el QR y dice «anulé tu pedido y cerré el QR» en UN mensaje, sin botón de recepción ni ventana de 2 h', () => {
+    for (const frase of ['ya no lo quiero', 'anula mi pedido por favor']) {
+      const m = conQr(repite());
+      const t = hablar(m, ANA, mTexto(frase));
+      expect(eventos(t), frase).toContain('cobro_cancelado');
+      expect(ficha(m)['carrito'], frase).toEqual([]);
+      expect(ficha(m)['qrCarrito'], frase).toEqual([]);
+      expect(ficha(m)['qrHastaMs'], frase).toBe(0);
+      expect(ficha(m)['derivadoMs'] ?? 0, frase).toBe(0);
+      expect(t.mensajes, frase).toHaveLength(1);
+      expect(textos(t).join(' '), frase).toMatch(/anulé tu pedido y cerré el QR de cobro/);
+      expect(conBoton(t), frase).toBe(false);
+      expect(todo(t), frase).not.toMatch(SIN_PAGO);
+    }
+  });
+  it('NEGADO (integrador E5/E6): si el servidor NO cerró el cobro, `qr_anular` no dice «anulé»: pasa con recepción y el pedido queda', () => {
+    const m = conQr(repite());
+    m.dobles['Avisar al servidor'] = () => ({ ok: false });
+    const t = hablar(m, ANA, mTexto('ya no lo quiero'));
+    expect(textos(t).join(' ')).not.toMatch(/anulé tu pedido/);
+    expect(conBoton(t)).toBe(true);
+    expect(ficha(m)['carrito']).toHaveLength(1);
+  });
   it('NEGADO: «ya yapeé, ya no lo quiero» y «ya tranferi, anula mi pedido» (dinero de por medio) NO son `qr_anular`: pasan con una persona', () => {
     for (const frase of ['ya yapeé, ya no lo quiero', 'ya tranferi, anula mi pedido']) {
       const t = hablar(conQr(repite()), ANA, mTexto(frase));

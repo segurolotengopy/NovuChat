@@ -71,19 +71,23 @@ function dtMencionaPago(n) {
 }
 
 // Una pregunta que no es un pedido de menú: un rasgo técnico o una comparación, una moneda, el «precio final» o un envío. NO lo son, a propósito, «precio», «barato» ni una cifra sola: las listas con precio
-// («¿qué televisores tienen y a qué precio?», «parlantes baratos», «tv 55»), varias categorías juntas y «¿tienen X?» de algo que no figura los sigue contestando el CÓDIGO (decisiones de Andres del 27/11, 28/11, #1151 y B10, con sus pruebas).
+// («¿qué televisores tienen y a qué precio?», «parlantes baratos», «tv 55»), las listas de categorías que SÍ hay (una o varias, como L5) las sigue contestando el CÓDIGO; «¿tienen X?» de algo que no figura, solo o con otras, va al modelo (casos 3 y 4 de Silvana, «Silvana prevalece», orden de Andres del 18/12/2026; reemplaza lo decidido el 27/11, 28/11, #1151 y B10 para este flujo).
 function dtConsultaLibre(n) {
   const t = String(n || '');
   return /\b(?:inverter|convencional|on off|btu|watts?|frio|calor|instalacion|instalan|instalar|diferencia|diferencias|comparar|compara|consumo)\b/.test(t)
     || /\b(?:peso|pesos|dolar|dolares|ars|moneda|final|envio|envios|envian|enviar|mandan|despacho|encomienda|flota|transporte|pasero)\b/.test(t);
 }
 
+const DT_GENERICO_DE_CATALOGO = /^(?:(?:las?|los?|sus?|tus?|que|cuales|todas?|todos?) )*(?:categorias?|productos?|rubros?|articulos?|cosas?|catalogo|lista|opciones|marcas?|modelos?)$/;
 function dtMenuPuro(intencion, n, exclusiones, norm) {
   if (intencion === null || intencion === undefined) return false;
   if (typeof intencion !== 'object' || typeof intencion.vista !== 'string') throw new Error('dtMenuPuro: la intención de catálogo está mal formada');
   // La lista de exclusión frena la BÚSQUEDA de un producto (una categoría o «¿tienen X?»), no el enlace ni la lista de categorías («me pasas el link del catálogo» sigue por código).
   const buscaProducto = intencion.vista === 'categoria' || intencion.vista === 'sin_pieza';
   if (buscaProducto && dtContieneFrase(n, exclusiones, norm)) return false;
+  // Casos 3 y 4 de Silvana, n.º 5 («Silvana prevalece», orden de Andres del 18/12/2026): una consulta que nombra algo que NO figura («¿tienen bicicletas?», «parlantes, bicicletas y tv», un rubro que no se vende) no es un pedido de menú: va al modelo, que contesta todo en un mensaje con las alternativas reales (la redacción del modelo la revisa el código).
+  // Una palabra genérica del catálogo («¿qué categorías tienen?», «¿qué productos hay?») no es algo que no figura: sigue siendo un pedido de menú.
+  if (buscaProducto && Array.isArray(intencion.faltan) && intencion.faltan.some((x) => !DT_GENERICO_DE_CATALOGO.test(norm(String(x).replace(/["«»“”]/g, ' ')).trim()))) return false;
   if (intencion.continuar === true) return true;
   return !dtConsultaLibre(n);
 }

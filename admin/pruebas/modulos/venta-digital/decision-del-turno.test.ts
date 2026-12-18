@@ -61,12 +61,15 @@ describe('dtPagoEspecial (ajuste n.º 4: lo que coordina recepción)', () => {
 
 describe('dtMenuPuro (ajuste n.º 5, acotado a lo que no contradice decisiones previas)', () => {
   const cat = (vista: string, extra: Record<string, unknown> = {}) => ({ vista, cats: [], faltan: [], continuar: false, resto: '', ...extra });
-  it('el enlace, las categorías, una o varias categorías con precio, «¿tienen X?» y «los demás» siguen por código', () => {
+  it('casos 3 y 4 de Silvana («Silvana prevalece», orden de Andres del 18/12/2026): lo que nombra algo que NO figura va al modelo, solo o junto con categorías que sí hay', () => {
+    expect(d('dtMenuPuro')(cat('categoria', { cats: ['parlantes', 'televisores'], faltan: ['bicicletas'] }), norm('precio de parlantes .bicicletas. tv 55tcl'), EXCLUSIONES, norm)).toBe(false);
+    expect(d('dtMenuPuro')(cat('sin_pieza', { faltan: ['bicicletas'] }), norm('¿tienen bicicletas?'), EXCLUSIONES, norm)).toBe(false);
+  });
+  it('el enlace, las categorías, una o varias categorías con precio y «los demás» siguen por código', () => {
     expect(d('dtMenuPuro')(cat('enlace'), norm('me pasás el catálogo'), EXCLUSIONES, norm)).toBe(true);
     expect(d('dtMenuPuro')(cat('categorias'), norm('¿Qué productos tienen? Quiero ver el catálogo completo con precios'), EXCLUSIONES, norm)).toBe(true);
     expect(d('dtMenuPuro')(cat('categoria', { cats: ['televisores'] }), norm('¿Qué televisores tienen y a qué precio?'), EXCLUSIONES, norm)).toBe(true);
-    expect(d('dtMenuPuro')(cat('categoria', { cats: ['parlantes', 'televisores'], faltan: ['bicicletas'] }), norm('precio de parlantes .bicicletas. tv 55tcl'), EXCLUSIONES, norm)).toBe(true);
-    expect(d('dtMenuPuro')(cat('sin_pieza', { faltan: ['bicicletas'] }), norm('¿tienen bicicletas?'), EXCLUSIONES, norm)).toBe(true);
+    expect(d('dtMenuPuro')(cat('sin_pieza', { faltan: ['"categorías"'] }), norm('¿qué categorías tienen?'), EXCLUSIONES, norm)).toBe(true);   // una palabra genérica del catálogo no es «algo que no figura»
     expect(d('dtMenuPuro')(cat('categoria', { cats: ['aires'], continuar: true }), norm('los demás'), EXCLUSIONES, norm)).toBe(true);
   });
   it('NEGADO: una pregunta técnica o comparativa, de moneda, de «precio final», de envío o de pasero va al modelo', () => {

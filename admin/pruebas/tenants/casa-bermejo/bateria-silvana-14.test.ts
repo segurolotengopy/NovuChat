@@ -154,7 +154,7 @@ describe('6. comparativa por precio con frío y calor e instalación', () => {
 describe('7. pasero y precio final', () => {
   const r = regla((x) => (/pasero/i.test(x) ? modelo('El pasero puede ser tuyo o coordinamos uno de confianza hasta Aguas Blancas. El precio de la web es solo el del equipo; el envío y el pasero van aparte.') : null));
   // Ajustes 5 y 7: agentes E y F.
-  it.fails('AFIRMA: explica el pasero y que el precio de la web es del equipo', () => {
+  it('AFIRMA: explica el pasero y que el precio de la web es del equipo', () => {
     const t = hablar(mundoAr({ modeloDice: r }), ARGENTINO, mTexto('Qué costo tiene el pasero? El precio de la web es final?'));
     expect(dicho(t)).toMatch(/pasero/);
     expect(dicho(t)).toMatch(/solo el del equipo/);
@@ -292,7 +292,7 @@ describe('14. ráfaga y «persona real»', () => {
   // Ajuste 1 (ráfaga, +4 nodos): pieza común `Flujos/src/core/rafaga/`. Varias ejecuciones con la consulta de ráfaga al servidor: no se reproduce con una ejecución del n8n de mentira.
   it.todo('«Buen día» + «Soy de San Juan» seguidos → UNA sola respuesta (ráfaga encendida; necesita que «Decidir turno» lea `textoDelTurno` de «Agrupar ráfaga»)');
   // «Persona real» antes que identidad: sesión de mejoras de Bermejo (`niega-ia-implicita.js`) y agente F.
-  it.fails('AFIRMA: «Quiero hablar con una persona real» deriva con aviso y botón', () => {
+  it('AFIRMA: «Quiero hablar con una persona real» deriva con aviso y botón', () => {
     const t = hablar(mundo({ modeloDice: regla(() => null) }), ANA, mTexto('Quiero hablar con una persona real'));
     expect(t.avisos.length).toBeGreaterThan(0);
     expect(botonRecepcion(t)).toBe(true);

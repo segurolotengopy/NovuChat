@@ -17,15 +17,15 @@ const conModelo = (t: Turno): boolean => t.ejecutados.has('Conversar con el mode
 const CAT = catalogoOk({}, electro());
 
 describe('B10: varios productos en un mensaje', () => {
-  it('«precio de parlantes .bicicletas. tv 55tcl» con el pedido vacío: un mensaje con Parlantes, Televisores y «"bicicletas"» (no figura); sin modelo', () => {
-    const m = crear({ catalogo: CAT, modeloDice: modelo('Con gusto.') });
+  it('«precio de parlantes .bicicletas. tv 55tcl» con el pedido vacío: va al modelo (Silvana prevalece, 18/12/2026) y, si su texto no pasa, un mensaje con Parlantes, Televisores y «"bicicletas"» (no figura)', () => {
+    const m = crear({ catalogo: CAT, modeloDice: modelo('No encuentro eso en nuestro catálogo.') });   // desde el 18/12/2026 va primero al modelo (Silvana prevalece); su texto no pasa y responde el código, como antes
     const t = hablar(m, ANA, mTexto('precio de parlantes .bicicletas. tv 55tcl'));
     const cuerpo = textos(t).join(' ') + JSON.stringify(t.mensajes.map((x) => x.payload));
     expect(t.mensajes).toHaveLength(1);
     expect(cuerpo).toMatch(/PARLANTE/);
     expect(cuerpo).toMatch(/TELEVISOR/);
     expect(cuerpo).toMatch(/bicicletas/);
-    expect(conModelo(t)).toBe(false);
+    expect(conModelo(t)).toBe(true);
   });
   it('NEGADO: «quiero 2 aires, 1 tv» sigue con el modelo (es un pedido)', () => {
     const m = crear({ catalogo: CAT, modeloDice: modelo('Con gusto.') });

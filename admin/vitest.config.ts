@@ -100,6 +100,7 @@ export const SUITES_PURAS = [
   'pruebas/core/nombre-y-documento.test.ts',
   'pruebas/modulos/pedidos/entrega-por-pasos.test.ts',
   'pruebas/modulos/venta-digital/detectores-de-venta.test.ts',
+  'pruebas/modulos/venta-digital/decision-del-turno.test.ts',   // E5/E6 (agente F, 18/12/2026): la decisión del turno, pura
   'pruebas/modulos/venta-digital/comprobante-en-revision.test.ts',
   'pruebas/core/sin-nombres-de-cliente-en-flujos-src.test.ts',
   'pruebas/core/ficha-venta.test.ts',
@@ -296,6 +297,7 @@ export const SUITES_PURAS = [
   'pruebas/modulos/campanas/salientes.test.ts',
   'pruebas/modulos/campanas/minicrm-n8n.test.ts',
   'pruebas/core/niega-ia.test.ts',
+  'pruebas/core/texto-niega-ia-implicita-amplia.test.ts',   // la variante opt-in de la identidad (18/12/2026), pura
   'pruebas/core/texto-pregunta-pendiente.test.ts',
   'pruebas/core/venta-salida.test.ts',
   'pruebas/estado-comercio.test.ts',

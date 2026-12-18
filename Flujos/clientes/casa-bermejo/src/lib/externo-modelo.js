@@ -1,85 +1,3 @@
-// -----------------------------------------------------------------------------
-// AJUSTES DE SILVANA n.º 7, 8 y 9 (botón de Andres, 17/12/2026), sobre la pieza común `venta-digital/redaccion-ampliada.js` (`rx*`).
-//   n.º 8: la redacción del modelo admite 1.200 caracteres y 14 líneas (o viñetas), importes en Bs y en ARS (cada uno contra los precios vivos de SU moneda), cifras técnicas
-//          (BTU, W, pulgadas, litros, meses, horas…) y los enlaces de la lista blanca: los fijos del comercio y los del turno (grupo, mapa y catálogo, que llegan de la consola). Los topes son DATO (`redaccion['e.ampliada']`).
-//   n.º 7: con el pedido VACÍO el texto del modelo SALE si pasa esa redacción, las dos redes de `vxSeguro` (NIEGA_IA y las frases prohibidas del cobro) y no inventa: ni una pieza
-//          que no está en el catálogo (id inventado o una cifra de modelo que ninguna pieza tiene), ni un precio (los importes se validan contra el catálogo), ni algo agregado al pedido.
-//          Además informa sin preguntar, habla de lo consultado o del catálogo y, si el código tiene coincidencias para lo pedido, nombra alguna (si no, siguen las del código).
-//          Con un pedido EN CURSO nada de esto cambia (F-A del #1151: ninguna negación del modelo sale).
-//          El candado del pedido NO cambia: con el pedido vacío el modelo sigue sin poder agregar piezas por su cuenta.
-//   n.º 9: negar lo que el catálogo vivo NO tiene sale (y el modelo ofrece las alternativas reales); negar lo que SÍ tiene (una pieza o una categoría, con los sinónimos del comercio) es un falso negativo y no sale.
-// `c.vendiblesOtraMoneda` (opcional): las piezas con su precio en la OTRA moneda (el catálogo compacto del ajuste n.º 6); sin él, un importe en la otra moneda no se puede respaldar y el texto no sale.
-// -----------------------------------------------------------------------------
-function vxTopesAmpliados() { const r = vdDato('redaccion'); return rxTopes(r !== null && typeof r === 'object' ? r['e.ampliada'] : undefined); }
-function vxPreciosPorMoneda(c) {
-  const p = { BOB: [], ARS: [] };
-  for (const v of [].concat(Array.isArray(c.vendibles) ? c.vendibles : [], Array.isArray(c.vendiblesOtraMoneda) ? c.vendiblesOtraMoneda : [])) if (v && Number.isSafeInteger(v.precioCentavos) && v.precioCentavos > 0 && (v.moneda === 'BOB' || v.moneda === 'ARS')) p[v.moneda].push(v.precioCentavos);
-  return p;
-}
-function vxEnlacesDelTurno(c, topes) {
-  const b = c.base !== null && typeof c.base === 'object' ? c.base : {};
-  const grupo = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+$/.test(String(b.grupoEnlace || '')) ? b.grupoEnlace : '';
-  const mapa = utEnlaceDeMapaValido(b.mapaTienda) ? b.mapaTienda : '';
-  return rxEnlacesPermitidos(topes.enlaces, [grupo, mapa, typeof c.enlace === 'string' ? c.enlace : '']);
-}
-// La redacción del modelo (reemplaza a `vxRedaccion` en esta pieza): el mismo orden de siempre (limpiar, ids a nombres, datos que no se piden, pulir y el filtro común, la voz, los detectores y los importes) con los topes ampliados.
-function vxRedaccionAmpliada(texto, textoCliente, c) {
-  const r = vxRedaccionDelComercio();
-  const a = vxTopesAmpliados();
-  const crudo = typeof texto === 'string' ? mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles) : '';
-  if (crudo === '' || vxPideDatoProhibido(crudo)) return '';
-  const enlaces = vxEnlacesDelTurno(c, a);
-  const opciones = {
-    maximo: a.maximo, permitirMontos: true, sinDatosDePago: true, sinAfirmarCompra: true, sinPromesasDeAviso: true, avisoRespaldado: false,
-    quienPromete: ['recepcion', 'el equipo', 'una persona', 'la tienda'], textoDelCliente: textoCliente, prohibidos: [VX_PROHIBIDOS_VOZ], maxOraciones: a.maxOraciones, enlacesPermitidos: enlaces,
-  };
-  const pulido = cmRedaccionConOpciones(crudo, opciones, { prepararRevision: (x) => x.replace(r.lista.length === 0 ? /(?!)/g : new RegExp('(?:' + r.lista.join('|') + ')s?(?! (?:digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)\\b)', 'gi'), 'pieza') });
-  if (pulido === '' || rxLineas(pulido) > a.maxLineas) return '';
-  // Mencionar un enlace no lo descarta si el enlace va en el texto y es de la lista blanca (el filtro común ya rechazó cualquier otro).
-  const conEnlace = (typeof c.enlace === 'string' && c.enlace !== '') || enlaces.some((e) => pulido.indexOf(e) >= 0);
-  if (dvRevisar(pulido, { conEnlace: conEnlace, norm: vcNorm }) !== '' || VX_PROHIBIDOS_VOZ.test(vcNorm(pulido))) return '';
-  if (!rxMontosValidos(pulido, vxPreciosPorMoneda(c), vcNorm, a)) return '';
-  return mtFormatearMontos(mtConPrecios(utLimitarEmojis(pulido, vxTopeEmojis(c.base)), c.vendibles), c.vendibles);
-}
-// Las piezas con su precio en cada moneda (la del catálogo y, si llega, la otra), para atar cada importe del texto a su pieza.
-function vxPiezasConPrecios(c) {
-  const otra = Array.isArray(c.vendiblesOtraMoneda) ? c.vendiblesOtraMoneda : [];
-  return (Array.isArray(c.vendibles) ? c.vendibles : []).map((v) => {
-    const precios = {};
-    if (v.moneda === 'BOB' || v.moneda === 'ARS') precios[v.moneda] = v.precioCentavos;
-    for (const o of otra) if (o && o.id === v.id && (o.moneda === 'BOB' || o.moneda === 'ARS')) precios[o.moneda] = o.precioCentavos;
-    return { nombre: v.nombre, precios: precios };
-  });
-}
-// n.º 9: ¿el texto niega algo que el catálogo vivo SÍ tiene?
-function vxNiegaLoQueHay(texto, c) {
-  return rxNiegaLoQueHay(texto, c.vendibles, { norm: vcNorm, niega: (n) => vxNiegaExistencia(n), sinonimos: vdDato('catalogoExterno').sinonimos, unidades: vxTopesAmpliados().unidades });
-}
-// n.º 7: el texto del modelo con el pedido VACÍO y sin cambio, o '' si no puede salir (entonces responde el código, como antes).
-function vxTextoLibre(texto, textoCliente, c, propuestas) {
-  if (typeof texto !== 'string' || texto.trim() === '') return '';
-  // Una línea que no es una pieza vendible es una pieza inventada: su texto no sale.
-  if (Array.isArray(propuestas) && propuestas.some((l) => !l || typeof l !== 'object' || typeof l.id !== 'string' || !c.vendibles.some((v) => v.id === l.id))) return '';
-  const t = vxRedaccionAmpliada(texto, textoCliente, c);
-  if (t === '') return '';
-  // Las dos redes de `vxSeguro`: si cayera en cualquiera, `vxSeguro` lo cambiaría por el saludo mínimo; aquí, entonces, responde el código.
-  const u = c.base && c.base.tratamiento === 'usted' ? utAUsted(t) : t;
-  if (NIEGA_IA_NORMALIZADO.test(vcNorm(u)) || CB_PROHIBIDAS.test(cbCanon(u))) return '';
-  if (vxAfirmaAgregado(t, false) || vxDaPorHecho(t) || vxMencionaPedidoSinHecho(t, [], c.vendibles) || vxNiegaCatalogo(t) || vxModeloNoSabe(t, textoCliente)) return '';
-  if (rxNumerosSinRespaldo(t, c.vendibles, vcNorm, vxTopesAmpliados(), (n) => vxNiegaExistencia(n))) return '';
-  if (vxNiegaExistencia(t) && vxNiegaLoQueHay(t, c)) return '';
-  // Lo que el flujo cumple (política del 21/09 y decisión del 28/11): el texto libre informa; no pregunta (una pregunta del modelo invita a una respuesta que el código no
-  // atiende, «¿desea que la agregue?»), no da por hecha ninguna acción sobre el pedido, habla de lo que el cliente preguntó o del catálogo y, si el código tiene coincidencias
-  // para lo pedido, nombra alguna de ellas, ninguna otra pieza (salvo como alternativa a lo que niega, n.º 9), y dice algo más que sus nombres y precios (si no, salen las del código, en viñetas, con su pregunta).
-  if (/[¿?]/.test(t) || rxAfirmaAccion(t, vcNorm) || !rxAnclado(t, textoCliente, c.vendibles, vcNorm)) return '';
-  // Cada importe, con la pieza que nombra: un precio verdadero pegado a otra pieza («precios cruzados») tampoco sale.
-  if (rxPreciosCruzados(mtNombrarIds(tmLimpiar(texto), c.vendibles), vxPiezasConPrecios(c))) return '';   // sobre lo que ESCRIBIÓ el modelo, antes de que el código complete precios
-  const sel = vxCz.seleccion(textoCliente, c.vendibles);
-  const coinciden = sel && Array.isArray(sel.todas) ? sel.todas.map((x) => x.v) : [];
-  if (coinciden.length > 0 && (!rxNombraAlguna(t, coinciden, vcNorm) || (!vxNiegaExistencia(t) && rxNombraOtras(t, coinciden, c.vendibles, vcNorm)) || !rxAgregaInformacion(t, coinciden, vcNorm))) return '';
-  return t;
-}
-
 function vxResolverModelo(c) {
   const f = c.ficha;
   const p = c.plan;
@@ -265,14 +183,13 @@ function vxResolverModelo(c) {
   });
   // El texto REVISADO del modelo (el único que pasa por las reglas de I-1 e I-4: los textos fijos del código nunca se reemplazan).
   // Con el pedido VACÍO y sin cambios el TEXTO del modelo no se lee para decidir NADA (undécima ronda del #1142): ni lo redacta ni lo revisa ninguna regla que mire `j.texto` (R59, afirmaciones, promesas…). La salida y el parche de la ficha son los mismos para cualquier texto del modelo.
-  const vacioSinCambio = lineas.length === 0 && antes.length === 0;
+  const vacioSinCambio = lineas.length === 0 && antes.length === 0; let textoLibre0 = '';   // `textoLibre0`: el texto del modelo que salió por el n.º 7 (`d.textoLibre`, lo lee la salida limpia de G)
   const textoModelo0 = vacioSinCambio ? '' : vxRedaccionAmpliada(j.texto, p.textoCliente, c);   // n.º 8
   // Lo que el modelo dice que no sabe o no puede responder pasa con recepción (aviso + botón, sin abrir la ventana de 2 h; antes que «no figura»). Con el pedido vacío el texto del modelo no se lee (regla de arriba); con un cambio del pedido o en un paso de datos manda el código.
   const libreDeVentana = !(f.derivadoMs > 0 && c.ahora - f.derivadoMs >= 0 && c.ahora - f.derivadoMs < VX_VENTANA_TRAS_DERIVAR_MS);
   if (!vacioSinCambio && !cambio && fijada.texto === '' && (!enEntrega || comp.consulta === true) && libreDeVentana && vxModeloNoSabe(j.texto, p.textoCliente)) return Object.assign(vxDerivar(c, 'no_sabe'), { lineas: lineas, entrega: entrega, cierre: cierre, sinVentana: true });
   // F-A (#1151): con pedido en curso, el texto del modelo que niega una existencia se descarta; sin cambio del pedido en el turno responde el código («no figura» + categorías + botón) y el pedido no se toca; con cambio, sale el estado del pedido.
-  // n.º 9 (Silvana, botón de Andres 17/12/2026): solo se descarta la negación de algo que el catálogo vivo SÍ tiene; negar lo que no está sale (con las alternativas que ofrezca el modelo).
-  const modeloNiega = lineas.length > 0 && textoModelo0 !== '' && vxNiegaExistencia(textoModelo0);   // F-A (#1151): con un pedido en curso ninguna negación del modelo sale; el n.º 9 rige con el pedido vacío (`vxTextoLibre`)
+  const modeloNiega = lineas.length > 0 && textoModelo0 !== '' && vxNiegaExistencia(textoModelo0) && vxNiegaLoQueHay(textoModelo0, c);   // n.º 9 también con un pedido en curso («Silvana prevalece», orden de Andres del 18/12/2026; reemplaza F-A del #1151): solo se descarta negar lo que el catálogo vivo SÍ tiene
   const textoModelo = modeloNiega ? '' : textoModelo0;
   if (modeloNiega && !cambio) return { aviso: null, tipo: 'catalogo', vista: 'sin_pieza', cats: [], faltan: vxIcx.faltanDe(p.textoCliente, c.vendibles), continuar: false };
   // I-1: con el pedido vacío y sin cambios el texto del modelo NO sale nunca; lo responde el código (coincidencias, pregunta fija, categorías o procedimiento).
@@ -305,13 +222,7 @@ function vxResolverModelo(c) {
       }
     } else texto = '';
   } else if (afirmaDeMas && fijada.texto === '' && !entro && propuestaInvalida) texto = vdFrase('e.noPudeAgregar') + '\n\n' + texto;
-  // n.º 7 (Silvana, botón de Andres 17/12/2026): con el pedido VACÍO y sin cambio sale el texto del modelo si pasa la redacción, las redes de `vxSeguro` y no inventa piezas ni precios.
-  // No vale en la ventana tras derivar (R58), ante un pedido de procedimiento (lo dice el código), con «¿cuál de ellas?», cuando el código ya tiene su respuesta (`fijada.texto`)
-  // ni ante un saludo o una cortesía sin pregunta («hola», «ok, gracias», «?»): ahí siguen el saludo del comercio, la pregunta fija y su válvula.
-  if (vacioSinCambio && fijada.texto === '' && fijada.delSitio !== true && fijada.ordenada !== true && !preguntaCual && !procedimiento && libreDeVentana && !rxSoloCortesia(p.textoCliente, vcNorm)) {
-    const libre = vxTextoLibre(textoDelModelo, p.textoCliente, c, j0.lineas);
-    if (libre !== '') texto = libre;
-  }
+  if (vacioSinCambio && fijada.texto === '' && fijada.delSitio !== true && fijada.ordenada !== true && !preguntaCual && !procedimiento && libreDeVentana && !rxSoloCortesia(p.textoCliente, vcNorm)) { const libre = vxTextoLibre(textoDelModelo, p.textoCliente, c, j0.lineas); if (libre !== '') { texto = libre; textoLibre0 = libre; } }   // n.º 7 (Silvana, botón de Andres 17/12/2026): con el pedido VACÍO y sin cambio sale el texto del modelo si pasa la redacción, las redes de `vxSeguro` y no inventa piezas ni precios. No vale en la ventana tras derivar (R58), ante un pedido de procedimiento (lo dice el código), con «¿cuál de ellas?», cuando el código ya tiene su respuesta (`fijada.texto`) ni ante un saludo o una cortesía sin pregunta («hola», «ok, gracias», «?»): ahí siguen el saludo del comercio, la pregunta fija y su válvula.
   // Revisión de la ronda 11: en el turno que VACÍA el pedido respondiendo a un paso de datos (nombre, ciudad…: «Ana Pérez, ya no quiero nada»), el texto es FIJO del código; con el pedido vacío `enEntrega` ya no vale y salía el texto del modelo.
   if (ordenVaciar && antes.length > 0 && lineas.length === 0) {
     // El turno que VACÍA el pedido: texto fijo del código («Quité … de su pedido.») seguido de LA MISMA pregunta fija de siempre (`vxPreguntaFija`), en el trato del comercio, y el contador en cero.
@@ -359,8 +270,8 @@ function vxResolverModelo(c) {
   } else if (sinRedaccion) texto = vxTextoDeEstado(lineas, entrega, cierre, c, conBoton);
   if (abierto && !cambio && libreDeVentana && !procedimiento && vxEsConsulta(p.textoCliente) && !qaHablaDelPago(tOrden) && texto === vxTextoDeEstado(lineas, entrega, cierre, c, conBoton)) return Object.assign(vxDerivar(c, 'no_sabe'), { lineas: lineas, entrega: entrega, cierre: cierre, sinVentana: true });   // B3b (Andres, 15/12/2026): con el QR abierto, una pregunta que solo recibiría el recordatorio pasa con recepción (aviso + botón); el pedido y el QR quedan intactos
   // R54: al elegir el RETIRO en este turno, el mismo mensaje trae la dirección de la tienda (dato del comercio; sin dato, nada). Con «Confirmar pedido» la dirección va en el resumen de datos.
-  if (texto !== '' && comp.entrega.modo !== undefined && vxEsRetiro(comp.entrega.modo) && !conBoton) texto = texto + vxTi.retiroEn(c);
-  return Object.assign(base, { tipo: 'modelo', precioDistinto: sitioConPreciosDistintos, texto: avisoPerdidas !== '' && texto !== '' ? avisoPerdidas + '\n\n' + texto : texto, sinRedaccion: sinRedaccion, sinPieza: sinPieza, resumen: (cambio || conBoton || avisoPerdidas !== '') && lineas.length ? vcResumen(lineas) : '', confirmable: conBoton, botonesEntrega: vxOfreceBotonesDeEntrega(lineas.length, entrega, c.mercado, c.modos, abierto), pide: texto !== '' ? pendientes : [], sinAvance: sinAvance, fallos: fallos, listaCategorias: listaCats && sinPieza, remiteCatalogo: remite, ofrecidos: ofrecidasPorTolerancia.length ? ofrecidasPorTolerancia : (lineas.length === 0 && /^Tenemos (?!productos de)/.test(texto) ? vxCz.idsOfrecidos(p.textoCliente, c.vendibles) : [])  });
+  if (texto !== '' && comp.entrega.modo !== undefined && vxEsRetiro(comp.entrega.modo) && !conBoton) texto = texto + vxTi.retiroEn(c); const icx0 = vacioSinCambio && textoLibre0 === '' && !trasDerivar && !procedimiento && !preguntaCual && p.tipo === 'modelo' && p.catalogoSiFalla && typeof p.catalogoSiFalla === 'object' ? p.catalogoSiFalla : null; if (icx0 && Array.isArray(icx0.faltan) && icx0.faltan.length > 0) return { aviso: null, tipo: 'catalogo', vista: icx0.vista, cats: icx0.cats, faltan: icx0.faltan, agotado: typeof icx0.agotado === 'string' ? icx0.agotado : '', continuar: icx0.continuar };   // casos 3 y 4 de Silvana (integrador, 18/12/2026): «¿tienen X?» de algo que no figura va primero al MODELO; si su texto libre no salió, responde el catálogo por código como antes («no figura» + categorías), con la intención que calculó «Decidir turno» (`plan.catalogoSiFalla`)
+  return Object.assign(base, { tipo: 'modelo', textoLibre: textoLibre0 !== '' && texto === textoLibre0 && lineas.length === 0, precioDistinto: sitioConPreciosDistintos, texto: avisoPerdidas !== '' && texto !== '' ? avisoPerdidas + '\n\n' + texto : texto, sinRedaccion: sinRedaccion, sinPieza: sinPieza, resumen: (cambio || conBoton || avisoPerdidas !== '') && lineas.length ? vcResumen(lineas) : '', confirmable: conBoton, botonesEntrega: vxOfreceBotonesDeEntrega(lineas.length, entrega, c.mercado, c.modos, abierto), pide: texto !== '' ? pendientes : [], sinAvance: sinAvance, fallos: fallos, listaCategorias: listaCats && sinPieza, remiteCatalogo: remite, ofrecidos: ofrecidasPorTolerancia.length ? ofrecidasPorTolerancia : (lineas.length === 0 && /^Tenemos (?!productos de)/.test(texto) ? vxCz.idsOfrecidos(p.textoCliente, c.vendibles) : [])  });
 }
 
 // -----------------------------------------------------------------------------
@@ -396,6 +307,7 @@ function vxResolver(c) {
   // Sin catálogo no se improvisa: un turno de conversación sin catálogo legible pasa con un vendedor (aviso + botón). El comprobante se coteja contra el cobro abierto, no contra el catálogo.
   if (p.tipo === 'modelo' && c.catalogo && c.catalogo.ok === false) { const d = vxDerivar(c, 'sin_configuracion'); d.alertaCatalogo = c.catalogo.alerta === true; d.motivoCatalogo = c.catalogo.motivo; return d; }
   if (p.tipo === 'derivar') return p.sinVentana === true ? Object.assign(vxDerivar(c, p.motivo), { sinVentana: true }) : vxDerivar(c, p.motivo);
+  if (p.tipo === 'qr_anular') { const bq = { aviso: null, lineas: vcLineas(c.ficha.carrito, c.vendibles).lineas, nota: '', entrega: vxEntregaDeFicha(c.ficha.entrega), cierre: false, cambio: false, cancelarCobro: true }; return c.cancelo === false ? Object.assign(bq, { tipo: 'derivar', motivo: 'no_cancelo' }) : Object.assign(bq, { tipo: 'modelo', lineas: [], entrega: vxEntregaBase(), cambio: true, texto: vdFrase(c.base && c.base.tratamiento === 'usted' ? 'd.qrAnuladoUsted' : 'd.qrAnuladoTu'), sinRedaccion: false, sinPieza: false, sinModelo: true, resumen: '', patch: { qrHastaMs: 0, qrCarrito: [], carrito: [], nota: '', entrega: vxEntregaBase() } }); }   // QR ABIERTO Y «ANULA MI PEDIDO» (botón de Andres 18/12/2026, «Anula el asistente»; plan de «Decidir turno» con `sqSalida`): el CÓDIGO cierra el cobro y vacía el pedido, sin modelo; si el servidor no cerró el cobro (`c.cancelo === false`), pasa con recepción (`no_cancelo`). El texto (`d.qrAnulado*`) ya dice que el QR quedó cerrado: no se le suma `qrAnulado`.
   if (p.tipo === 'comprobante') return vxResolverComprobante(c);
   if (p.tipo === 'comprobante_alias') return vxResolverComprobanteAlias(c);
   if (p.tipo === 'alias_pedir') return vxResolverAliasPedir(c);

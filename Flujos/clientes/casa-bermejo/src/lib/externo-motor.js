@@ -169,7 +169,7 @@ const VX_VENTANA_TRAS_DERIVAR_MS = 2 * 60 * 60 * 1000;
 // DETECTORES DE LA RESPUESTA DEL MODELO (E4, pieza F `modulos/venta-digital/detectores-de-venta.js`, `dv*`): lo que el CÓDIGO mira en el texto del modelo (afirma lo agregado, da por hecho, niega el catálogo o una existencia, afirma precios, promete un
 // enlace, pide un dato que no se pide) y los textos fijos del procedimiento y de la ventana tras derivar (frases `procedimiento*` y `trasDerivar*` del comercio) son de la pieza común. Las `bm*` de abajo son envolturas de una línea: se retiran en E5.
 const vxDv = dvCrear({ frase: (clave, valores) => vdFrase(clave, valores), esRetiro: (m) => vxEsRetiro(m), esEnvio: (m) => vxEsEnvio(m), modosPorOmision: () => vdDato('entregaPorPasos').modosPorOmision });
-function vxAfirmaAgregado(texto, procedimiento) { return dvAfirmaAgregado(texto, procedimiento); }
+function vxAfirmaAgregado(texto, procedimiento) { return dvAfirmaAgregadoConTilde(texto, procedimiento); }
 function vxDaPorHecho(texto) { return dvDaPorHecho(texto, vcNorm); }
 function vxMencionaPedidoSinHecho(texto, antes, vendibles) { return dvMencionaPedidoSinHecho(texto, antes, (o) => vxCz.idsCoincidencias(o, vendibles), vcNorm); }
 function vxNiegaCatalogo(texto) { return dvNiegaCatalogo(texto, vcNorm); }
@@ -178,7 +178,7 @@ function vxPreguntaProcedimiento(textoCliente) { return dvPreguntaProcedimiento(
 function vxPreguntaMedioPago(textoCliente, c) { return dvPreguntaMedioPago(textoCliente, c, vcNorm); }
 function vxTextoTrasDerivar(c) { return vxDv.textoTrasDerivar(c); }
 function vxTextoProcedimiento(c) { return vxDv.textoProcedimiento(c); }
-function vxPideDatoProhibido(texto) { return dvPideDatoProhibido(texto, vcNorm); }
+function vxPideDatoProhibido(texto) { return dvPideDatoProhibidoEncomienda(texto, vcNorm); }
 const VX_PROHIBIDOS_VOZ = /billeteras? (digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)|oferta por tiempo limitado|por tiempo limitado|tiempo limitado|ultimas? (unidades|piezas)|ultima (unidad|pieza)|solo quedan|nos quedan|quedan \d|stock|ultimo dia|no te lo pierdas|aprovecha|experiencia incomparable|descuento|rebaja|promocion|gratis|sin costo|envio incluido|2x1|por ciento/;
 // `conEnlace`: el comercio tiene un enlace de catálogo válido y el CÓDIGO lo pone (botón o línea al final) en cualquier turno que lo mencione; entonces mencionarlo no descarta el texto. Sin enlace, prometerlo sigue descartándolo («solo se ofrece lo que se cumple»).
 // Tope de 900 caracteres y 8 oraciones: las LISTAS no las escribe el modelo (las arma el código, `vxIntencionCatalogo`), el modelo conversa.
@@ -265,7 +265,8 @@ function vxContextoTurno(c) {
 // El BLOQUE ESTABLE del prompt (voz y reglas, con el negocio, el país, el pago, los emojis y el trato): no cambia entre los turnos de un mismo mercado, y por eso la caché de prompt lo reutiliza. Nada que cambie en cada turno entra aquí: va en `vxContextoTurno`.
 function vxPromptEstable(c) {
   const f2 = (clave) => vdFrase(clave, {}), ar = c.mercado === 'AR';
-  return vxPromptVoz().replace('{NEGOCIO}', vxNombreNegocio(c.cfg)).replace('{PAIS}', f2(ar ? 'b.promptPaisAR' : 'b.promptPaisBO')).replace('{PAGO}', f2(ar ? 'b.promptPagoAR' : 'b.promptPagoBO')).replace('{EMOJIS}', String(vxTopeEmojis(c.base))).replace('{TRATO}', f2(c.base &&c.base.tratamiento === 'usted' ? 'b.promptTratoUsted' : 'b.promptTratoTuteo'));
+  const u = vxTi.ubicacion(c.base, c.respCatalogo, c.cfg), grupo = c.base && /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+$/.test(String(c.base.grupoEnlace || '')) ? c.base.grupoEnlace : '';   // integrador (18/12/2026): los marcadores del prompt de Silvana se llenan con los DATOS del comercio (consola y catálogo), nunca con valores del repositorio; lo que falta no se inventa; el texto de un tercero (catálogo o consola) va entre <<< y >>>, como dato
+  return vxPromptVoz().replace('{UBICACION}', u.direccion !== '' ? '<<<' + u.direccion.replace(/[<>]/g, ' ') + '>>>' : f2('promptTiendaSinUbicacion')).replace('{HORARIO}', u.horario !== '' ? '<<<' + u.horario.replace(/[<>]/g, ' ') + '>>>' : f2('promptTiendaSinHorario')).replace('{GRUPO_ENLACE}', grupo !== '' ? grupo : f2('b.promptGrupoSinEnlace')).replace('{NEGOCIO}', vxNombreNegocio(c.cfg)).replace('{PAIS}', f2(ar ? 'b.promptPaisAR' : 'b.promptPaisBO')).replace('{PAGO}', f2(ar ? 'b.promptPagoAR' : 'b.promptPagoBO')).replace('{EMOJIS}', String(vxTopeEmojis(c.base))).replace('{TRATO}', f2(c.base &&c.base.tratamiento === 'usted' ? 'b.promptTratoUsted' : 'b.promptTratoTuteo'));
 }
 // El ESQUEMA de la respuesta (el mismo formato que pide el prompt): Gemini devuelve SIEMPRE un JSON válido (decodificación restringida), no texto plano (#1035 de Walisuma: 0 «inconveniente» de 11).
 // Se deriva de `FV_ESQUEMA_RESPUESTA` (E3): `Object.assign` conserva el orden de las claves, así que el JSON del cuerpo es el mismo.

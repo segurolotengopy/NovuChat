@@ -131,11 +131,11 @@ describe('n.º 9 · negar lo que no está, con alternativas; nunca el falso nega
     const { texto } = turno('precio del parlante 310 en peso o dolar', 'No tenemos el Parlante Sonido Fiesta 710.');
     expect(texto).not.toContain('No tenemos el Parlante Sonido Fiesta 710');
   });
-  it('con un pedido EN CURSO no cambia nada (F-A del #1151): ninguna negación del modelo sale, ni la de algo fuera del catálogo, y el pedido queda intacto', () => {
+  it('con un pedido EN CURSO («Silvana prevalece», orden de Andres del 18/12/2026; antes F-A del #1151): la negación de algo fuera del catálogo SALE y el pedido queda intacto', () => {
     const m = crear({ catalogo: catalogoOk({}, PIEZAS), modeloDice: (ll: LlamadaDoble) => (/boombox/.test(textoAlModelo(ll)) ? modelo('No contamos con el Sonido Boombox 4; en parlantes trabajamos la línea Sonido Fiesta.', { lineas: [{ id: 'parl-310', cantidad: 1 }] }) : modelo('Anotado.', { lineas: [{ id: 'parl-310', cantidad: 1 }] })) });
     hablar(m, ANA, mTexto('quiero el Parlante Sonido Fiesta 310'));
     expect(carrito(m)).toHaveLength(1);
-    expect(textos(hablar(m, ANA, mTexto('Hola parlantes boombox 4'))).join('\n')).not.toContain('No contamos con el Sonido Boombox 4');
+    expect(textos(hablar(m, ANA, mTexto('Hola parlantes boombox 4'))).join('\n')).toContain('No contamos con el Sonido Boombox 4');
     expect(carrito(m)).toHaveLength(1);
   });
 });
@@ -162,8 +162,8 @@ const ctx = (extra: Rep = {}): Rep => ({ vendibles: VEND, base: { tratamiento: '
 
 describe('n.º 8 · batería 13: «¿en peso o dólar?» desde Bolivia: Bs y ARS del catálogo vivo', () => {
   const dice = 'El Parlante Sonido Fiesta 710 está a Bs 6.900 o ARS 1.035.000.';
-  it('afirma: con la lista de la otra moneda (`vendiblesOtraMoneda`, catálogo compacto del n.º 6), los dos importes salen', () => {
-    const t = L['vxTextoLibre']!(dice, 'precio del parlante 710 en peso o dolar', ctx({ vendiblesOtraMoneda: OTRA }), []);
+  it('afirma: con la lista de la otra moneda (`vendiblesOtroMercado`, catálogo compacto del n.º 6), los dos importes salen', () => {
+    const t = L['vxTextoLibre']!(dice, 'precio del parlante 710 en peso o dolar', ctx({ vendiblesOtroMercado: OTRA }), []);
     expect(t).toContain('Bs 6.900');
     expect(t).toContain('ARS 1.035.000');
   });
@@ -171,7 +171,7 @@ describe('n.º 8 · batería 13: «¿en peso o dólar?» desde Bolivia: Bs y ARS
     expect(L['vxTextoLibre']!(dice, 'precio del parlante 710 en peso o dolar', ctx(), [])).toBe('');
   });
   it('NIEGA: un importe en ARS que no es el precio vivo no sale aunque haya lista', () => {
-    expect(L['vxTextoLibre']!('El Parlante Sonido Fiesta 710 está a ARS 999.000.', 'precio en pesos', ctx({ vendiblesOtraMoneda: OTRA }), [])).toBe('');
+    expect(L['vxTextoLibre']!('El Parlante Sonido Fiesta 710 está a ARS 999.000.', 'precio en pesos', ctx({ vendiblesOtroMercado: OTRA }), [])).toBe('');
   });
   // La consulta de varios rubros con uno que no se vende («parlantes, bicicletas, tv 55») hoy la intercepta el código antes del modelo (cambio n.º 5, de otra pieza); aquí, lo que el texto libre deja salir.
   it('batería 3: «no vendemos bicicletas» con las alternativas reales sale; negar los parlantes, que sí hay, no', () => {

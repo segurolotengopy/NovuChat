@@ -111,8 +111,22 @@ describe('n.º 5 · el catálogo por código solo ante un pedido puro de menú',
   }
 });
 
-describe('n.º 5 · PENDIENTE de decisión de Andres', () => {
-  it.todo('casos 3 y 4 («parlantes .bicicletas. tv 55tcl», «¿tienen bicicletas?», «Jbl boombox 4»): Silvana los quiere en el modelo, pero contradicen B10 (15/12), la categoría inexistente (28/11), las listas literales L1-L5 (27/11) y F-A (#1151), con sus pruebas; siguen por código hasta que Andres decida');
+describe('n.º 5 · casos 3 y 4 («Silvana prevalece», orden de Andres del 18/12/2026)', () => {
+  for (const frase of ['Hola precio de parlantes .bicicletas. tv 55tcl', '¿tienen bicicletas?', 'Jbl boombox 4']) {
+    it(`AFIRMA: «${frase}» va al modelo con el texto entero (algo que no figura no es un pedido de menú)`, () => {
+      const { m, llamadas } = mundo();
+      const t = hablar(m, ANA, mTexto(frase));
+      expect(llamadas, frase).toHaveLength(1);
+      expect(llamadas[0]).toContain(frase.slice(0, 12));
+      expect(t.avisos).toHaveLength(0);
+      expect(cuerpos(t)).not.toMatch(NUNCA_ACREDITADO);
+    });
+  }
+  it('NEGADO: «¿qué televisores tienen?» (una categoría que sí hay) sigue por código', () => {
+    const { m, llamadas } = mundo();
+    hablar(m, ANA, mTexto('¿qué televisores tienen?'));
+    expect(llamadas).toHaveLength(0);
+  });
 });
 
 describe('n.º 2 · la «Nota:» del carrito web va al modelo', () => {
@@ -150,7 +164,28 @@ describe('«persona real» (casos a-d)', () => {
       expect(cuerpos(t)).not.toMatch(/inteligencia artificial/);
     });
   }
-  it.todo('a1) «quiero hablar con una persona real» → pasa con recepción: PENDIENTE del PR de core que cambia `core/texto/niega-ia-implicita.js` (hoy `ctPideIdentidad` lo toma por una pregunta de identidad)');
+  // a1) Con la variante de core `ctPideIdentidadAmplia` (18/12/2026, opt-in): «persona real» suelto es un PEDIDO de una persona, no la pregunta por la identidad.
+  for (const frase of ['quiero hablar con una persona real', 'Quiero hablar con una persona']) {
+    it(`a1) «${frase}» → pasa con recepción: aviso + botón «Escribir a recepción», sin la respuesta de identidad`, () => {
+      const { m, llamadas } = mundo();
+      const t = hablar(m, ANA, mTexto(frase));
+      expect(pasaConRecepcion(t)).toBe(true);
+      expect(cuerpos(t)).not.toMatch(/inteligencia artificial/);
+      expect(llamadas).toHaveLength(0);
+    });
+  }
+  it('a1) NEGADO: «¿hablo con una persona o con una inteligencia artificial?» es la pregunta por la identidad: responde que es un asistente virtual, sin pasar con recepción', () => {
+    const t = hablar(mundo().m, ANA, mTexto('¿hablo con una persona o con una inteligencia artificial?'));
+    expect(cuerpos(t)).toMatch(/inteligencia artificial/);
+    expect(t.avisos).toHaveLength(0);
+  });
+  it('a1) la promesa del texto de identidad se cumple: tras «Soy el asistente virtual… escríbeme «quiero hablar con una persona» y aviso a recepción», escribirlo pasa con recepción (aviso + botón)', () => {
+    const { m } = mundo();
+    const id = hablar(m, ANA, mTexto('¿eres un bot?'));
+    expect(cuerpos(id)).toMatch(/quiero hablar con una persona/);
+    const t = hablar(m, ANA, mTexto('quiero hablar con una persona'));
+    expect(pasaConRecepcion(t)).toBe(true);
+  });
   for (const frase of ['¿esta oferta es real?', '¿es real el precio?', '¿la tienda es real?']) {
     it(`b) NEGADO: «${frase}» no da la identidad ni pasa con recepción`, () => {
       const t = hablar(mundo().m, ANA, mTexto(frase));

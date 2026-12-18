@@ -192,8 +192,11 @@ describe('5. la tabla de diferencias declaradas solo puede achicarse', () => {
     expect(delPrompt).toHaveLength(63);
     for (const d of delPrompt) { expect(d.turno).toBe('*'); expect(d.campo).toMatch(/^(?:modelo\[\d+\]|llamadas\[\d+\]\.cuerpo)\.systemInstruction$/); }
     const deF = DIFERENCIAS_ANTERIORES.filter((d) => /^(?:Ajuste de Silvana n\.º [25],|«Persona real»)/.test(d.porque));
-    expect(deF).toHaveLength(17);   // agente F (18/12/2026): n.º 2, n.º 5 y «persona real»
-    const DE_ANTES = DIFERENCIAS_ANTERIORES.filter((d) => !delPrompt.includes(d) && !deF.includes(d));
+    expect(deF).toHaveLength(15);   // agente F (18/12/2026): n.º 2, n.º 5 y «persona real» (17, menos 2 que la variante amplia de la identidad, del integrador, dejó sin uso)
+    const silvanaPrevalece = DIFERENCIAS_ANTERIORES.filter((d) => d.porque.startsWith('Casos 3 y 4 de Silvana n.º 5'));
+    expect(silvanaPrevalece).toHaveLength(4);
+    for (const d of silvanaPrevalece) expect(['llamadas', 'modelo']).toContain(d.campo);   // solo la llamada al modelo: los mensajes son los de antes (la red del código)   // integrador (18/12/2026): «¿tienen X?» de algo que no figura va al modelo (orden de Andres, «Silvana prevalece»)
+    const DE_ANTES = DIFERENCIAS_ANTERIORES.filter((d) => !delPrompt.includes(d) && !deF.includes(d) && !silvanaPrevalece.includes(d));
     // Reclamos de la auditoría (botones e instrucción de Andres del 15/12/2026): un guion nuevo por punto, más «derivacion-por-motivo» (B13, segundo caso: el corporativo abre la ventana; decisión directa del 15/12).
     expect([...new Set(DE_ANTES.map((d) => d.guion))].sort()).toEqual(['consultas-confianza-b15', 'consultas-envios-b9', 'corporativo-abre-ventana-b13', 'derivacion-por-motivo', 'destino-unico-b19', 'especificaciones-b11', 'estado-del-pedido-b20', 'moneda-del-carrito-b18', 'nombre-pedido-sin-bucle-14-12', 'pregunta-en-datos-b4', 'qr-abierto-anular-b3a', 'qr-abierto-consulta-b3b', 'recojo-limpia-destino-b8a', 'sitio-reemplaza-armado-b8b', 'texto-del-modelo-b5-b6', 'varios-productos-b10']);
     expect(DE_ANTES).toHaveLength(4 + 79);   // − 1 de B3a (`avisos`): botón de Andres del 18/12/2026, «Anula el asistente» (agente F)
