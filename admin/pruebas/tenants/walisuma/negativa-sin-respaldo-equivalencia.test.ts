@@ -18,8 +18,9 @@ const VIEJA = leer('admin/pruebas/fixtures/negativa-sin-respaldo.main-2026-12-10
 // Huellas de main tras el PR 1278 (cobroAbierto), en grupos de 8 con guiones: el saneo del repositorio público rechaza 10 o más dígitos seguidos.
 const HUELLAS_DE_MAIN: Record<string, string> = {
   // 14/12/2026: actualizadas por B3 bloque 2 (textos de instrucción al modelo de core en positivo; «Preparar imagen» y la configuración común); 14/12/2026, bloque 3: la línea «MODOS DE ENTREGA» de `venta-digital/motor.js` en positivo.
-  'walisuma.json': '6481a1c7-b3f4d5ad-a38fe92c-cbf914fe-fceb3394-07174e36-96c8bc60-472b9c2c'.replace(/-/g, ''),
-  'walisuma.prueba.json': '4d2881d8-e6da2053-834dfca2-d72cbef8-0f08130e-ef832ca4-ca501e67-33ab2f0c'.replace(/-/g, ''),
+  // 17/12/2026: re-fijadas SOLO por el nuevo orden de lecturas de la rama del miniCRM («Buscar teléfono» al final, una vez); comprobado que el JSON de origin/main daba las huellas anteriores.
+  'walisuma.json': '05151260-78d144c2-ac516cab-ba227967-70637baa-95bf7b33-8f0c08fd-fd1720f4'.replace(/-/g, ''),
+  'walisuma.prueba.json': '8ef851c7-f948f3d8-4d7b6fb3-17065613-f20b6c56-7e551e8d-0c2ddaa6-5b6ddb86'.replace(/-/g, ''),
 };
 
 describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

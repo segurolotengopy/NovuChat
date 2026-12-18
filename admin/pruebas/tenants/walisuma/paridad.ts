@@ -15,6 +15,7 @@
  *
  * El modelo simulado de un guion depende del TEXTO del cliente (o del historial que recibe), nunca de un contador compartido entre los dos flujos.
  */
+import { normalizarLecturasDelCrm } from '../../modulos/crm/orden-de-lecturas';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -160,7 +161,8 @@ function planilla(): Planilla {
   const p: Planilla = { dobles: {}, escrituras: [] };
   // La fila ya escrita lleva TODAS las columnas de la fila 3 (el flujo se niega a escribir si los encabezados leídos no son exactamente los esperados).
   const previa: J = { ...Object.fromEntries(TITULOS_PLANILLA.map((t) => [t, ''])), row_number: 7, 'ID Lead': 'LEAD-0900', 'Fecha Registro': '2026-10-01', 'Teléfono WhatsApp': BETO, 'Clasificación': 'Frío', 'Estado Comercial': 'Sin seguimiento', 'Origen / Canal': 'Chatbot WhatsApp IA' };
-  p.dobles['Buscar teléfono en planilla'] = (ll) => (String(ll.item['telefono'] ?? ll.item['from'] ?? '') === BETO ? [{ ...previa }] : []);
+  // 17/12/2026: la búsqueda corre al final y una vez; el teléfono ya no viene en `ll.item` sino en el parámetro YA EVALUADO (lookupValue del primer filtro), como lo lee n8n.
+  p.dobles['Buscar teléfono en planilla'] = (ll) => (String((((((ll.parametros['filtersUI'] as J | undefined) ?? {})['values'] as J[] | undefined) ?? [])[0] ?? {})['lookupValue'] ?? '') === BETO ? [{ ...previa }] : []);
   p.dobles['Leer IDs de la planilla'] = () => [{ row_number: 4, 'ID Lead': 'LEAD-1010' }];
   p.dobles['Leer encabezados de la planilla'] = () => [{ values: [TITULOS_PLANILLA] }];
   p.dobles['Agregar fila'] = (ll) => { p.escrituras.push({ nodo: 'Agregar fila', fila: ll.item }); return {}; };
@@ -242,7 +244,9 @@ export function correrGuion(flujo: Flujo, guion: Guion): ResultadoGuion {
       const id = `${slug(guion.nombre)}.${n}`;
       t = mundo.turno(entrega(valorMeta(paso.msg, paso.tel, { wamid: paso.wamid ?? `wamid.PAR.${id}`, phoneId: paso.phoneId, contacto: paso.contacto }), paso.entrega ?? `entrega.PAR.${id}`), opcionesTurno);
     }
-    turnos.push(huellaDe(t, crm?.escrituras ?? [], llamadasDelTurno));
+    // 17/12/2026: las tres lecturas de la planilla del miniCRM (Buscar teléfono, Leer IDs, Leer encabezados) cambiaron de orden entre ANTES y AHORA (la búsqueda va al final). Se reordenan SOLO esas tres, a un orden
+    // canónico y en ambos lados; todo lo demás (mensajes, avisos, filas escritas, estado y las demás llamadas) se compara exacto y en orden.
+    turnos.push(huellaDe(t, crm?.escrituras ?? [], normalizarLecturasDelCrm(llamadasDelTurno)));
     planes.push(((t.porNodo['Armar mensajes'] ?? [])[0]?.['plan'] as string | undefined) ?? null);
   }
   const repetidos = Object.fromEntries([...mundo.repetidos.entries()].map(([nodo, vistos]) => [nodo, [...vistos].sort()]));

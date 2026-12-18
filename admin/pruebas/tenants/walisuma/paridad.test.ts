@@ -11,6 +11,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { alOrdenViejo } from '../../modulos/crm/orden-de-lecturas';
 import type { Flujo, J } from '../../lib/flujo';
 import { PRODUCCION, CARPETA } from './mundo';
 import { TABLA_DE_PLANES } from './derivacion';
@@ -87,7 +88,8 @@ function sinLaFotoExacta(flujo: Flujo): Flujo {
   return x as unknown as Flujo;
 }
 function diferenciasConLaCopia(ahoraConFoto: Flujo): string[] {
-  const ahora = sinLaFotoExacta(ahoraConFoto);
+  // 17/12/2026: admite SOLO el nuevo orden de lecturas del miniCRM (conexiones de esos cuatro nodos, posición, executeOnce y los dos lookupValue); `alOrdenViejo` lo deshace y nada más.
+  const ahora = alOrdenViejo(sinLaFotoExacta(ahoraConFoto));
   const antes = JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo;
   const d: string[] = [];
   const { nodes: nA, ...restoA } = antes as unknown as { nodes: J[] } & J;
