@@ -16,8 +16,9 @@
 
 // La ficha de un teléfono se olvida a las 48 horas sin actividad (`FV_OLVIDO_MS`, de `ficha-venta.js`); el mapa de fichas no pasa de 1.000 y se recuerdan 40 ids (`FV_TOPE_FICHAS`, `FV_TOPE_IDS`).
 const VX_OLVIDO_SIN_CONFIRMAR_MS = 12 * 60 * 60 * 1000;
-const VX_MODELO = 'gemini-3.5-flash-lite';
-// El comercio de ESTE flujo: un carrito del catálogo web de otro `tenantId` no se contesta (B4, K1).
+function vxModelo(base) { const m = String(base && base.modelo ? base.modelo : ''); if (!/^[a-z0-9][a-z0-9.-]{1,38}$/.test(m)) throw new Error('Falta el dato «modelo» (el id del modelo) en «Config base»'); return m; }   // el modelo es un DATO de «Config base» (`modelo`); sin él, error en voz alta
+function vxTenantId() { return vdCampo('catalogoExterno', 'tenantId'); }   // el comercio de ESTE flujo (dato `catalogoExterno.tenantId`): un carrito del catálogo web de otro `tenantId` no se contesta (B4, K1)
+const VX_MODELO = 'gemini-3.5-flash-lite';   // TRANSITORIO (E5, agente A): `decidir-turno.js` (agente F) aún las lee; cuando use `vxModelo(base)` y `vxTenantId()`, el integrador retira estas dos constantes
 const VX_TENANT_ID = 'casa-bermejo';
 // El mercado sale del prefijo del remitente (`ceMercadoDePrefijo`: 591 → BO, 54 → AR); otro país no tiene mercado.
 
@@ -176,7 +177,7 @@ const VX_PALABRAS = {};   // palabras de material que traen descripciones al pro
 // Lo que dice el nombre del negocio en el prompt y en el saludo: el de la Consola; sin él, una forma neutra.
 function vxNombreNegocio(cfg) {
   const n = cbLinea(cfg && cfg.nombreNegocio, 60);
-  return n !== '' ? n : 'este negocio';
+  return n !== '' ? n : vdTextoFijo('a.negocioNeutro');
 }
 
 // -----------------------------------------------------------------------------
