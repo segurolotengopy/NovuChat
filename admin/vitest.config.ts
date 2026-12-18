@@ -88,6 +88,7 @@ export const SUITES_PURAS = [
   'pruebas/venta-digital-base.test.ts',
   'pruebas/modulos/venta-digital/construir-venta.test.ts',
   'pruebas/modulos/venta-digital/ficha-motor.test.ts',
+  'pruebas/modulos/venta-digital/quiere-hablar.test.ts',
   // E4 de la migración de Casa Bermejo (16/12/2026): las piezas comunes nuevas y sus pruebas, puras (leen archivos y evalúan fuentes; sin emulador ni red).
   'pruebas/modulos/pedidos/tienda-del-catalogo.test.ts',
   'pruebas/modulos/cobros/alias-ars-del-flujo.test.ts',

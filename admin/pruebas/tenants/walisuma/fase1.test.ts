@@ -199,6 +199,18 @@ describe('B1 · «Pedido confirmado»: frase fija del CÓDIGO, nunca del modelo'
   });
 });
 
+describe('quiere_hablar solo con un PEDIDO de hablar con una persona (punta a punta por «Decidir turno»)', () => {
+  const motivoDe = (t: ResultadoTurno): string => { const d = (t.salidas['Decidir turno']?.[0]?.[0] ?? {}) as J; const p = (d['plan'] ?? d) as J; return `${p['tipo'] ?? ''}/${p['motivo'] ?? ''}`; };
+  it('«quiero hablar con la encargada» deriva con el motivo quiere_hablar', () => {
+    expect(motivoDe(hablar(mundo(), ANA, mTexto('quiero hablar con la encargada')))).toBe('derivar/quiere_hablar');
+  });
+  it('NEGADO: «la encargada me dijo que el envío sale mañana» sigue al modelo, no sale con quiere_hablar', () => {
+    const t = hablar(mundo(), ANA, mTexto('la encargada me dijo que el envío sale mañana'));
+    expect(motivoDe(t)).not.toBe('derivar/quiere_hablar');
+    expect(t.avisos).toHaveLength(0);
+  });
+});
+
 describe('B1/B4 · la derivación: «nuestra encargada» y el botón «Atención al Cliente»', () => {
   it('el botón dice «Atención al Cliente» (≤ 20) y precarga el saludo del MD', () => {
     const t = hablar(mundo(), ANA, mTexto('quiero hablar con una persona'));

@@ -10,9 +10,29 @@
 // `pnl*` (panel y cobro), `ped*` (pedido de venta), `pe*` (entrega), `pv*` (envío), `ip*` (intenciones), `td*` (tiendas), `pf*` (factura), `cm*` (filtro de redacción), `PED_TOPES` y el resolver de cada tipo de plan.
 // JavaScript plano: sin `require`, `URL`, `Buffer` ni `crypto`, y nada de red.
 
-// ¿Pide hablar con una persona? (sobre el texto normalizado)
+// ¿PIDE hablar con una persona? (sobre el texto normalizado: minúsculas y sin tildes). Deriva un PEDIDO, no una mención NARRADA pura: «la encargada me dijo que el envío sale mañana» o «ya hablé con el asesor» siguen al modelo.
+// MÉTODO (sin regresión por construcción): (1) se quita del texto SOLO el tramo que coincide con VD_QH_NARRATIVA (todas las coincidencias: la persona actuó en el pasado o es un tercero que informa); (2) sobre lo que queda se evalúa
+// VD_QH_MAIN (la expresión que ya derivaba) o VD_QH_ADICIONES (pedidos nuevos); (3) si se quitó algo (mensaje mixto), también pasa un pedido de contacto sin sustantivo (VD_QH_CONTACTO: «me comunique con ella», «pásame con él»).
+// REGLA DE DUDA: si el texto trae un MARCADOR de pedido (cortesía «por favor», verbos de contacto o traspaso, formas de petición), la exclusión narrativa NO se aplica y se evalúa VD_QH_MAIN sobre el texto completo, como antes.
+// La exclusión solo queda para menciones narradas puras, sin ningún marcador. Ante la duda, lo que derivaba sigue derivando. «No me contesta/responde» NO es narrativa (es un reclamo). Función pura, sin textos de ningún comercio.
+const VD_QH_MAIN = /\b(hablar con (una |un )?(persona|humano|asesor|asesora|encargado|encargada|vendedor|vendedora|alguien|recepcion)|asesor|asesora|encargad[oa]|recepcion|atencion al cliente|que me llamen|llamenme|llamarme)\b/;
+
+const VD_QH_ADICIONES = /\b((quiero|queremos|necesito|necesitamos|quisiera|requiero|deseo|me gustaria|prefiero) (hablar con )?(una |un |la |el )?(persona|humano|vendedor|vendedora)|hablar con (la |el )(persona|humano|vendedor|vendedora)|(pasame|pasenme|paseme|pasarme|comunicame|comuniquenme|conectame|contactame) con (una |un |la |el )?(persona|humano|alguien|vendedor|vendedora))\b/;
+// Pedido de contacto sin sustantivo: solo cuenta en un mensaje mixto (con una parte narrada), donde el sustantivo quedó en el tramo quitado («la encargada me dijo que me comunique con ella»).
+const VD_QH_CONTACTO = /\b((me|lo|la|le|nos) (comunique|comuniquen|contacte|contacten|escriba|escriban|llame|llamen|atienda|atiendan|comunica|comunican|contacta|pasa|pasan|pasas|atiende)|me (puede|podria|pueden|podrian) (pasar|comunicar|atender|contactar|llamar|escribir)|me van a llamar|(pasame|pasenme|paseme|pasarme|comunicame|comuniquenme|comuniqueme|conectame|contactame|contacteme|llamame)|hablar con|comunicarme con)\b/;
+// Marcadores de pedido (regla de duda): con cualquiera, no se aplica la exclusión narrativa. «pasar» solo cuenta con «con» o «a» (así «me pasó este link» no es un pedido).
+const VD_QH_MARCADOR = /\b(por favor|porfa|porfavor|porfis|plis|comunic\w*|contact\w*|llam\w*|atiend\w*|atender|ayud\w*|hablar con|pas(a|e)\w* (con|a)|escrib\w* (me|le)|escriba|podria|puede|pueden|quisiera|quiero|necesito|deseo)\b/;
+const VD_QH_N = '(asesor|asesora|encargad[oa]|recepcion|vendedor|vendedora)';
+const VD_QH_V = '(dijo|dijeron|paso|dio|mostro|envio|mando|recomendo|atendio|confirmo|recibio|dice|dicen|quiere|queria|aviso|indico|comento|explico|ofrecio|cotizo|cobro|recomienda)';
+const VD_QH_NARRATIVA = new RegExp('\\b((?<!\\b(?:con|comunicarme|pasame|hablar con) )(el|la|mi|su|segun el|segun la) ' + VD_QH_N + ' ((?:(?!que |por |favor |porfa |porfis |plis )\\w+ ){0,4}(me|nos|le) )?' + VD_QH_V + '|segun (el |la )?' + VD_QH_N +
+  '|(?<!que )(ya )?hable con (el |la )?' + VD_QH_N + '|que me (dio|mostro|recomendo|paso|envio|mando|ofrecio|dijo) (el |la )?' + VD_QH_N + '|me (dio|mostro|recomendo|paso|envio|mando|ofrecio|atendio) (el |la )' + VD_QH_N +
+  '|(dijo|dijeron|dicen) (que )?en recepcion|en recepcion me|dije (a |que )?(el |la )?' + VD_QH_N + '|(deje|dejo|dejaron) (\\w+ ){0,6}?en recepcion|recepcion del edificio|mi ' + VD_QH_N + ' de \\w+ ' + VD_QH_V + ')\\b', 'g');
 function vdQuiereHablar(n) {
-  return /\b(hablar con (una |un )?(persona|humano|asesor|asesora|encargado|encargada|vendedor|vendedora|alguien|recepcion)|asesor|asesora|encargad[oa]|recepcion|atencion al cliente|que me llamen|llamenme|llamarme)\b/.test(String(n || ''));
+  const t = String(n || '');
+  if (VD_QH_MARCADOR.test(t)) return VD_QH_MAIN.test(t) || VD_QH_ADICIONES.test(t);
+  const resto = t.replace(VD_QH_NARRATIVA, ' ');
+  if (VD_QH_MAIN.test(resto) || VD_QH_ADICIONES.test(resto)) return true;
+  return resto !== t && VD_QH_CONTACTO.test(resto);
 }
 
 // ¿El cliente PREGUNTA por un tipo de producto que el catálogo vivo no tiene («¿tienen abrigos?», «busco zapatos»)? EL MODELO EXTRAE Y EL CÓDIGO VERIFICA (compuerta, ronda 2): el modelo devuelve `productoBuscado` (el tipo de producto que el cliente
