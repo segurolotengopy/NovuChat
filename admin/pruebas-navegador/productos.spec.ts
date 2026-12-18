@@ -228,6 +228,7 @@ test.describe('Productos', () => {
   });
 
   test('NEGATIVA (aislamiento): lo de otro comercio no se ve', async ({ page }) => {
-    await expect(page.getByText('Corte', { exact: true })).toHaveCount(0);
+    // Por el nombre y la descripción sembrados del otro comercio: «Corte» a secas coincide con «sin recortes» de la ayuda de la foto.
+    await expect(page.getByText(/Corte de cabello|Corte y peinado/)).toHaveCount(0);
   });
 });

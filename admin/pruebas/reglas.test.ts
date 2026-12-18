@@ -2394,7 +2394,7 @@ describe('Foto subida: en su documento, y acotada', () => {
 
   it('NEGATIVA: el administrador de OTRO comercio no escribe la foto de A', async () => {
     await assertFails(setDoc(doc(adminB(), `tenants/${A}/fotosCatalogo/item1`),
-      foto('data:image/webp;base64,AAAABBBB')));
+      { ...foto('data:image/webp;base64,AAAABBBB'), ...sello('u-admin-b') }));
   });
 
   it('NEGATIVA: un comercio no operativo (suspendido) no escribe fotos', async () => {

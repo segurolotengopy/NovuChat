@@ -443,6 +443,8 @@ export function Catalogo() {
   const [fotoNueva, setFotoNueva] = useState<FotoLista | null>(null);
   const [preparandoFoto, setPreparandoFoto] = useState(false);
   const [problemaFoto, setProblemaFoto] = useState<string | null>(null);
+  /** Cuenta las veces que se descartó la foto del alta: un `prepararFoto` que termina tarde no revive una foto cancelada. */
+  const tandaFoto = useRef(0);
   const nombreRef = useRef<HTMLInputElement>(null);
   const abrirRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (altaAbierta) nombreRef.current?.focus(); }, [altaAbierta]);
@@ -600,6 +602,7 @@ export function Catalogo() {
   const rotuloAgregar = unidad === 'servicios' ? 'Agregar servicio' : 'Agregar producto';
 
   const cancelarAlta = () => {
+    tandaFoto.current += 1;
     setNuevo(NUEVO);
     setFotoNueva(null);
     setProblemaFoto(null);
@@ -612,11 +615,14 @@ export function Catalogo() {
     if (!archivo) return;
     setProblemaFoto(null);
     setPreparandoFoto(true);
+    const tanda = tandaFoto.current;
     try {
       const r = await prepararFoto(archivo);
+      if (tanda !== tandaFoto.current) return;
       if (!r.ok) { setProblemaFoto(mensajeDeFalla(r.falla)); return; }
       setFotoNueva(r.foto);
     } catch {
+      if (tanda !== tandaFoto.current) return;
       setProblemaFoto('No se pudo preparar la foto. Intente con otra.');
     } finally {
       setPreparandoFoto(false);
@@ -844,7 +850,7 @@ export function Catalogo() {
             {fotoNueva && (
               <>
                 <Miniatura url={fotoNueva.datos} />
-                <button type="button" className="btn btn-ghost" onClick={() => setFotoNueva(null)}>Quitar</button>
+                <button type="button" className="btn btn-ghost" onClick={() => { setFotoNueva(null); setProblemaFoto(null); }}>Quitar</button>
               </>
             )}
           </span>
@@ -1196,6 +1202,18 @@ function EstadoFoto({ v, onRevisar }: { v: Veredicto | undefined; onRevisar: () 
   return null;
 }
 
+/** Los tipos que el alta ofrece al elegir archivo. Es una lista y no `image/` + comodín porque el barrido de ayuda.test.ts toma el comodín por inicio de comentario. Lo que valida de verdad es `prepararFoto` y la regla. */
+const ACEPTA_FOTO = 'image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif';
+
+/** ÚNICO ESCRITOR de `fotosCatalogo/{itemId}`: la fila, la importación y el alta pasan por aquí. */
+async function guardarFotoSubida(tenantId: string, itemId: string, foto: FotoLista): Promise<void> {
+  await setDoc(doc(db, 'tenants', tenantId, 'fotosCatalogo', itemId), {
+    datos: foto.datos, ancho: foto.ancho, alto: foto.alto,
+    bytes: foto.bytes, tipo: foto.tipo,
+    actualizadoPor: auth.currentUser?.uid ?? '', actualizadoEn: serverTimestamp(),
+  });
+}
+
 /**
  * =============================================================================
  * SUBIR UNA FOTO
@@ -1218,18 +1236,6 @@ function EstadoFoto({ v, onRevisar }: { v: Veredicto | undefined; onRevisar: () 
  * comercio reordena su sitio, y nadie se entera hasta que un cliente ve el
  * cuadro roto.
  */
-/** Los tipos que `prepararFoto` entiende (igual que `image/` + comodín, sin el comodín: el barrido de ayuda.test.ts lo toma por inicio de comentario). */
-const ACEPTA_FOTO = 'image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif';
-
-/** ÚNICO ESCRITOR de `fotosCatalogo/{itemId}`: la fila, la importación y el alta pasan por aquí. */
-async function guardarFotoSubida(tenantId: string, itemId: string, foto: FotoLista): Promise<void> {
-  await setDoc(doc(db, 'tenants', tenantId, 'fotosCatalogo', itemId), {
-    datos: foto.datos, ancho: foto.ancho, alto: foto.alto,
-    bytes: foto.bytes, tipo: foto.tipo,
-    actualizadoPor: auth.currentUser?.uid ?? '', actualizadoEn: serverTimestamp(),
-  });
-}
-
 function SubirFoto({ tenantId, itemId, tieneFoto, onEstado }: {
   tenantId: string; itemId: string; tieneFoto: boolean; onEstado: (m: string | null) => void;
 }) {
