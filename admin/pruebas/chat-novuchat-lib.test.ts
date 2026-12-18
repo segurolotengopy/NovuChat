@@ -2102,7 +2102,7 @@ describe('ajustes del 09/10 (R1 a R6): la biblioteca', () => {
     expect(c.payload.interactive.header).toBeUndefined(); // sin imagen: no repite la de los planes
     expect(c.payload.interactive.action.buttons.map((b: J) => b.reply.id)).toEqual(['equipo']);
     const otra = f('chMensajeComplemento')(CFG, { vez: 1 });
-    expect(otra.texto).toMatch(/^En resumen 😊: Setup estándar USD 65, Setup a medida desde USD 125, planes mensuales desde USD 25\. /);
+    expect(otra.texto).toMatch(/^En resumen 😊: Setup estándar USD 65, Setup a medida desde USD 125, planes mensuales: Impulso \*USD 25\/mes\*, Crecimiento \*USD 50\/mes\* y Pro \*USD 90\/mes\*\. /); // (18/12/2026, QA 1: la mensualidad de CADA plan)
     expect(otra.texto.endsWith(CIERRE_PRECIOS)).toBe(true);
     expect(f('chMensajeComplemento')(cfg({ cargosUnicos: [], planes: [] }), { vez: 1 }).texto).toMatch(/Ya te compartí el detalle de los planes/); // sin cifras de la consola, no se inventa un resumen
     expect(f('chSimilitud')(c.texto, otra.texto)).toBeLessThan(0.5);
@@ -3251,5 +3251,49 @@ describe('ajustes del 17/12/2026: lo que el modelo puede decir (casos 3, 4, 6 y 
     expect(t({ plan: { ruta: 'modelo' }, res: { origen: 'modelo', causas: ['cifra'] } })).toBe('LLM:retry_ok');
     expect(t({ plan: { ruta: 'modelo' }, res: { origen: 'respaldo', causas: ['corto', 'cifra'] } })).toBe('LLM:fallback:R34');
     expect(t({ plan: { ruta: 'modelo' }, res: { origen: 'respaldo', causas: [] } })).toBe('LLM:fallback:sin_respuesta');
+  });
+});
+
+// ================================================================================================
+// ARREGLO DEL 18/12/2026 (pruebas reales tras el PR #1357): el resumen de planes trae la mensualidad de CADA plan, y el validador deja pasar las respuestas correctas de Haiku
+// sobre la tarifa de enero (sin abrir la puerta a una rebaja de la mensualidad).
+describe('arreglo del 18/12/2026: resumen con 25 / 50 / 90 y la tarifa de enero como la escribe Haiku', () => {
+  const D18 = Date.parse('2026-12-18T07:00:00-04:00');
+  const CIERRE = '¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝';
+  const valida = (texto: string): string => {
+    const c = f('chConPromo')(cfg(), D18);
+    return f('chValidarMensaje')(texto, f('chValidacion')({ cfg: c, plan: { contexto: 'general', rubroElegido: '' }, eventos: [{ k: 'texto', c: '¿Y sin la promo, si contrato en enero cuánto me costaría?' }], precios: true, ficha: fichaBase() }));
+  };
+  it('QA 1: el resumen (3.ª vez) con la promo trae el Setup con descuento y la mensualidad de cada plan', () => {
+    const t = f('chMensajeComplemento')(f('chConPromo')(cfg(), D18), { vez: 1 }).texto as string;
+    expect(t).toMatch(/^En resumen 🎄: Setup estándar USD 32,50 con la Promo Navideña \(antes USD 65\), Setup a medida desde USD 62,50 \(antes desde USD 125\), mensualidades sin descuento: Impulso \*USD 25\/mes\*, Crecimiento \*USD 50\/mes\* y Pro \*USD 90\/mes\*\./);
+    expect(f('chSimilitud')(t, f('chMensajeComplemento')(f('chConPromo')(cfg(), D18), { vez: 0 }).texto)).toBeLessThan(0.75); // (R6: no calca el complemento anterior)
+  });
+  it.each([
+    'A partir del 1 de enero, el Setup Estándar vuelve a USD 65 y el Setup a Medida a desde USD 125 (pago único). Las mensualidades siguen igual: USD 25, USD 50 o USD 90 al mes.',
+    'Sin la Promo Navideña, a partir del 1 de enero el Setup vuelve a su tarifa habitual: *USD 65* el estándar o *desde USD 125* a medida (pago único). Las mensualidades se mantienen igual: Impulso *USD 25/mes*, Crecimiento *USD 50/mes* y Pro *USD 90/mes*.',
+    'Desde el 1 de enero el Setup estándar vuelve a USD 65 y el Setup a medida a desde USD 125. Si pagas antes del 31 de diciembre, te ahorras el 50% de la instalación 🎄. Las mensualidades siguen en USD 25, USD 50 o USD 90 al mes.',
+    'Desde el 1 de enero el Setup estándar vuelve a USD 65 y el Setup a medida a desde USD 125. Las mensualidades no tienen descuento y siguen en USD 25, USD 50 o USD 90 al mes.',
+    'A partir del 1° de enero, el Setup estándar vuelve a USD 65 y el Setup a medida a desde USD 125 (pago único). Las mensualidades siguen igual: USD 25, USD 50 o USD 90 al mes.',
+    'A partir del 1 de enero:\n\n• Setup Estándar: USD 65 (pago único)\n• Setup a Medida: desde USD 125 (pago único)\n• Mensualidades: Impulso USD 25/mes, Crecimiento USD 50/mes, Pro USD 90/mes',
+  ])('QA 3: PASA «%s»', (x) => {
+    expect(valida(x + ' ' + CIERRE)).toBe('');
+  });
+  it.each([
+    ['Las mensualidades no tienen descuento, pero en enero te damos un mes adicional.', 'oferta'],
+    ['Las mensualidades no tienen descuento, aunque el plan Pro tiene descuento en enero para ti.', 'oferta'],
+    ['Tienes 50% de la instalación de regalo y también en la mensualidad hasta el 31 de diciembre.', 'oferta'],
+    ['La Promo Navideña, a partir del 1 de enero, también te rebaja la mensualidad del plan.', 'oferta'],
+    ['Sin descuento el Setup sale USD 65, pero el plan Pro tiene un 20% de rebaja en enero.', 'oferta'],
+    ['A partir del 1 de enero, el Setup Estándar vuelve a USD 65 y lo integramos con SAP sin costo.', ''],
+    ['A partir del 2° de enero el Setup estándar vuelve a USD 65.', 'cifra'],
+  ])('QA 3 (negado): NO pasa «%s»', (x, causa) => {
+    const r = valida(x + ' ' + CIERRE);
+    expect(r).not.toBe('');
+    if (causa) expect(r).toBe(causa);
+  });
+  it('fuera de la promo, «sin descuento» sigue siendo una oferta para el validador (la aclaración solo se quita con la promo vigente)', () => {
+    const v = f('chValidacion')({ cfg: cfg(), plan: { contexto: 'general', rubroElegido: '' }, eventos: [{ k: 'texto', c: '¿Cuánto cuesta?' }], precios: true, ficha: fichaBase() });
+    expect(f('chValidarMensaje')('El Setup estándar es de USD 65 y las mensualidades no tienen descuento, son USD 25, USD 50 o USD 90 al mes. ' + CIERRE, v)).toBe('oferta');
   });
 });

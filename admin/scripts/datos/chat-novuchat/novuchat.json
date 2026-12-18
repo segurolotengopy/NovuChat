@@ -383,7 +383,7 @@
         "intro": "En resumen 😊:",
         "estandar": "Setup estándar USD {usd}",
         "aMedida": "Setup a medida desde USD {usd}",
-        "mensual": "planes mensuales desde USD {usd}"
+        "mensual": "planes mensuales: {mensualidades}"
       },
       "partes": [
         "Te cuento un poco más de los planes 😊: es un servicio prepago mensual, con precios en USD que se cobran en bolivianos al tipo de cambio oficial del BCB.",
@@ -486,7 +486,7 @@
           "intro": "En resumen 🎄:",
           "estandar": "Setup estándar USD {estandarPromo} con la Promo Navideña (antes USD {estandar})",
           "aMedida": "Setup a medida desde USD {medidaPromo} (antes desde USD {medida})",
-          "mensual": "planes mensuales desde USD {mensual}, sin descuento"
+          "mensual": "mensualidades sin descuento: {mensualidades}"
         },
         "partes": [
           "Te resumo los planes 😊 (prepago mensual en USD, cobrado en Bs al tipo de cambio oficial del BCB):",
