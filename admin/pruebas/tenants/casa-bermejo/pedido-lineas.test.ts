@@ -107,41 +107,44 @@ describe('Bolivia sin QR configurado: no emite `pedido_sin_cobro` (el evento es 
   });
 });
 
-describe('bmLineasPedido, la función pura', () => {
-  const F = cargarFuente<{ bmLineasPedido: (l: unknown, from: string) => unknown[] | null }>([
+describe('vxLineasPedido, la función pura', () => {
+  const F = cargarFuente<{ vxLineasPedido: (l: unknown, from: string) => unknown[] | null }>([
     join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital/catalogo-externo.js'),
     join(RAIZ_REPO, 'Flujos/src/core/texto/utilidades-de-texto.js'),
     join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital/carrito.js'),
     join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital/montos-del-texto.js'),
     ...RUTAS_COMUNES_E3,
-    join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/src/lib/bm.js'),
-    join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/src/lib/bm-venta.js'),
-  ], ['bmLineasPedido']);
+    join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/src/lib/externo-base.js'),
+    join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/src/lib/externo-motor.js'),
+    join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/src/lib/externo-pedido.js'),
+    join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/src/lib/externo-resolver.js'),
+    join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/src/lib/externo-modelo.js'),
+  ], ['vxLineasPedido']);
   const L = (o: Record<string, unknown> = {}) => ({ id: 'p1', nombre: 'Pieza', cantidad: 1, precioCentavos: 10000, detalle: '', moneda: 'BOB', ...o });
   it('devuelve null (nunca una línea a medias) ante cada defecto', () => {
-    expect(F.bmLineasPedido([L()], ANA)).toHaveLength(1);
-    expect(F.bmLineasPedido([L({ moneda: 'ARS' })], ANA)).toBeNull(); // moneda que no es la del mercado
-    expect(F.bmLineasPedido([L({ moneda: 'BOB' })], ARG)).toBeNull();
-    expect(F.bmLineasPedido([L({ moneda: 'ARS', precioCentavos: 10050 })], ARG)).toBeNull(); // ARS en múltiplos de 100
-    expect(F.bmLineasPedido([L()], '5511900000033')).toBeNull(); // mercado desconocido
-    expect(F.bmLineasPedido([L()], '')).toBeNull();
-    expect(F.bmLineasPedido([L({ id: 'a__b' })], ANA)).toBeNull();
-    expect(F.bmLineasPedido([L({ id: '../x' })], ANA)).toBeNull();
-    expect(F.bmLineasPedido([L({ id: '' })], ANA)).toBeNull();
-    expect(F.bmLineasPedido([L({ precioCentavos: 0 })], ANA)).toBeNull();
-    expect(F.bmLineasPedido([L({ precioCentavos: 1.5 })], ANA)).toBeNull();
-    expect(F.bmLineasPedido([L({ precioCentavos: 100_000_001 })], ANA)).toBeNull();
-    expect(F.bmLineasPedido([L({ cantidad: 0 })], ANA)).toBeNull();
-    expect(F.bmLineasPedido([L({ cantidad: 51 })], ANA)).toBeNull();
-    expect(F.bmLineasPedido([L({ cantidad: 30 }), L({ cantidad: 30 })], ANA)).toBeNull(); // la suma por id pasa de 50
-    expect(F.bmLineasPedido([L({ nombre: '' })], ANA)).toBeNull();
-    expect(F.bmLineasPedido([L(), L({ precioCentavos: 20000 })], ANA)).toBeNull(); // un id con dos precios
-    expect(F.bmLineasPedido([], ANA)).toBeNull();
-    expect(F.bmLineasPedido('x', ANA)).toBeNull();
-    expect(F.bmLineasPedido(Array.from({ length: 31 }, (_, i) => L({ id: 'p' + i })), ANA)).toBeNull();
+    expect(F.vxLineasPedido([L()], ANA)).toHaveLength(1);
+    expect(F.vxLineasPedido([L({ moneda: 'ARS' })], ANA)).toBeNull(); // moneda que no es la del mercado
+    expect(F.vxLineasPedido([L({ moneda: 'BOB' })], ARG)).toBeNull();
+    expect(F.vxLineasPedido([L({ moneda: 'ARS', precioCentavos: 10050 })], ARG)).toBeNull(); // ARS en múltiplos de 100
+    expect(F.vxLineasPedido([L()], '5511900000033')).toBeNull(); // mercado desconocido
+    expect(F.vxLineasPedido([L()], '')).toBeNull();
+    expect(F.vxLineasPedido([L({ id: 'a__b' })], ANA)).toBeNull();
+    expect(F.vxLineasPedido([L({ id: '../x' })], ANA)).toBeNull();
+    expect(F.vxLineasPedido([L({ id: '' })], ANA)).toBeNull();
+    expect(F.vxLineasPedido([L({ precioCentavos: 0 })], ANA)).toBeNull();
+    expect(F.vxLineasPedido([L({ precioCentavos: 1.5 })], ANA)).toBeNull();
+    expect(F.vxLineasPedido([L({ precioCentavos: 100_000_001 })], ANA)).toBeNull();
+    expect(F.vxLineasPedido([L({ cantidad: 0 })], ANA)).toBeNull();
+    expect(F.vxLineasPedido([L({ cantidad: 51 })], ANA)).toBeNull();
+    expect(F.vxLineasPedido([L({ cantidad: 30 }), L({ cantidad: 30 })], ANA)).toBeNull(); // la suma por id pasa de 50
+    expect(F.vxLineasPedido([L({ nombre: '' })], ANA)).toBeNull();
+    expect(F.vxLineasPedido([L(), L({ precioCentavos: 20000 })], ANA)).toBeNull(); // un id con dos precios
+    expect(F.vxLineasPedido([], ANA)).toBeNull();
+    expect(F.vxLineasPedido('x', ANA)).toBeNull();
+    expect(F.vxLineasPedido(Array.from({ length: 31 }, (_, i) => L({ id: 'p' + i })), ANA)).toBeNull();
   });
   it('el nombre y el detalle salen limpios y acotados; nada de claves extra', () => {
-    const [l] = F.bmLineasPedido([L({ nombre: '<b>' + 'x'.repeat(200) + '</b>', detalle: 'azul & verde', sku: 'SECRETO' })], ANA) as Rep[];
+    const [l] = F.vxLineasPedido([L({ nombre: '<b>' + 'x'.repeat(200) + '</b>', detalle: 'azul & verde', sku: 'SECRETO' })], ANA) as Rep[];
     expect(Object.keys(l!).every((k) => CLAVES.includes(k))).toBe(true);
     expect(String(l!['nombre'])).not.toMatch(/[<>&]/);
     expect(String(l!['nombre']).length).toBeLessThanOrEqual(80);

@@ -2,10 +2,10 @@
  * E4 · PIEZA E — EQUIVALENCIA del cobro por alias de Argentina: `Flujos/src/modulos/cobros/alias-ars.js` (`aa*`) contra lo que hacían las `bm*` de Casa Bermejo en 0627c8b9
  * (`bm-venta.js:772-779`, `:1546-1640` y `bm.js:251-265`).
  *
- * El golden (`e.golden.json`) guarda las ENTRADAS y las SALIDAS NORMALIZADAS de las `bm*`, sin el objeto de `bmDerivar` ni el de `bmAvisoConsulta` (que se sustituyen por un doble que solo nombra el motivo o la clave: esas dos
+ * El golden (`e.golden.json`) guarda las ENTRADAS y las SALIDAS NORMALIZADAS de las `bm*`, sin el objeto de `vxDerivar` ni el de `vxAvisoConsulta` (que se sustituyen por un doble que solo nombra el motivo o la clave: esas dos
  * funciones siguen en el flujo hasta E5). Se graba UNA vez, con `GRABAR_E4=1` (es lo único que carga las `bm*`); en el CI solo se lee, y `aa*` debe devolver lo mismo, caso por caso.
- * Además hay valores LITERALES escritos a mano (el golden dice «igual que antes», no «correcto») y la prueba NEGADA de la prohibición 3: ninguna frase del módulo afirma un pago, contra `bmSeguro` (cargado con `cargarFuenteConDatos`) y contra `CB_PROHIBIDAS` directo.
- * La pieza no copia el filtro: Bermejo no tiene `vdSeguro`, su filtro es `bmSeguro`.
+ * Además hay valores LITERALES escritos a mano (el golden dice «igual que antes», no «correcto») y la prueba NEGADA de la prohibición 3: ninguna frase del módulo afirma un pago, contra `vxSeguro` (cargado con `cargarFuenteConDatos`) y contra `CB_PROHIBIDAS` directo.
+ * La pieza no copia el filtro: Bermejo no tiene `vdSeguro`, su filtro es `vxSeguro`.
  *
  * Las frases salen de `e.datos.json` (el fragmento que el integrador une en `config-base.json`). Los literales de dinero y de alias son valores de prueba, no de un comercio.
  * Defecto previo, fuera de E4: el alias nombra una sola diferencia; aquí se conserva la conducta exacta.
@@ -131,38 +131,38 @@ function conAa(x: Caso): unknown {
 function grabar(): void {
   const RUTAS = [
     'Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/venta-digital/diferencias.js', 'Flujos/src/modulos/pedidos/comprobante-diferencias.js', 'Flujos/src/modulos/venta-digital/avisos.js', 'Flujos/src/modulos/venta-digital/conversacion.js', 'Flujos/src/modulos/venta-digital/carrito.js', 'Flujos/src/modulos/venta-digital/catalogo-externo.js',
-    'Flujos/src/core/sin-agente/mensajes.js', 'Flujos/src/core/texto/filtro-redaccion.js', 'Flujos/src/core/texto/negativa-sin-respaldo.js', 'Flujos/src/core/texto/filtro-redaccion-opciones.js', 'Flujos/src/modulos/venta-digital/texto-del-modelo.js', 'Flujos/src/core/texto/identidad.js', 'Flujos/src/modulos/pedidos/confirmar-pedido.js', 'Flujos/src/modulos/productos/palabra-tolerante.js', 'Flujos/src/modulos/catalogo-web/boton-del-catalogo.js', 'Flujos/src/core/texto/utilidades-de-texto.js', 'Flujos/src/core/texto/celular.js', 'Flujos/src/core/texto/textos-de-tienda.js', 'Flujos/src/modulos/venta-digital/montos-del-texto.js', 'Flujos/src/modulos/pedidos/pedido-con-qr-abierto.js', 'Flujos/src/modulos/pedidos/destino-unico.js', 'Flujos/src/modulos/catalogo-web/moneda-del-carrito.js', 'Flujos/src/modulos/pedidos/envio.js', 'Flujos/src/core/conversacion/respuesta-coherente.js', 'Flujos/src/modulos/pedidos/consultas-del-cliente.js', 'Flujos/clientes/casa-bermejo/src/lib/bm.js', 'Flujos/clientes/casa-bermejo/src/lib/bm-venta.js', 'Flujos/src/modulos/venta-digital/nodos/_comun.js',
+    'Flujos/src/core/sin-agente/mensajes.js', 'Flujos/src/core/texto/filtro-redaccion.js', 'Flujos/src/core/texto/negativa-sin-respaldo.js', 'Flujos/src/core/texto/filtro-redaccion-opciones.js', 'Flujos/src/modulos/venta-digital/texto-del-modelo.js', 'Flujos/src/core/texto/identidad.js', 'Flujos/src/modulos/pedidos/confirmar-pedido.js', 'Flujos/src/modulos/productos/palabra-tolerante.js', 'Flujos/src/modulos/catalogo-web/boton-del-catalogo.js', 'Flujos/src/core/texto/utilidades-de-texto.js', 'Flujos/src/core/texto/celular.js', 'Flujos/src/core/texto/textos-de-tienda.js', 'Flujos/src/modulos/venta-digital/montos-del-texto.js', 'Flujos/src/modulos/pedidos/pedido-con-qr-abierto.js', 'Flujos/src/modulos/pedidos/destino-unico.js', 'Flujos/src/modulos/catalogo-web/moneda-del-carrito.js', 'Flujos/src/modulos/pedidos/envio.js', 'Flujos/src/core/conversacion/respuesta-coherente.js', 'Flujos/src/modulos/pedidos/consultas-del-cliente.js', 'Flujos/clientes/casa-bermejo/src/lib/externo-base.js', 'Flujos/clientes/casa-bermejo/src/lib/externo-motor.js', 'Flujos/clientes/casa-bermejo/src/lib/externo-pedido.js', 'Flujos/clientes/casa-bermejo/src/lib/externo-resolver.js', 'Flujos/clientes/casa-bermejo/src/lib/externo-modelo.js', 'Flujos/src/modulos/venta-digital/nodos/_comun.js',
     'Flujos/src/core/texto/frase.js', 'Flujos/src/modulos/venta-digital/datos-del-comercio.js',
   ];
   // Dobles SOLO de lo que sigue fuera de la pieza: la derivación y el aviso (que nombran el motivo o la clave) y el nodo del cotejo. `__COT`: la respuesta del cotejo (null = el nodo no corrió).
-  const dobles = '(__COT = null, bmDerivar = function (c, m) { return { tipo: "derivar_stub", motivo: m }; }, bmAvisoConsulta = function (c, k) { return { clave: k, repetido: true, motivo: "" }; }, cnNodo = function (n) { return n === "Cotejar en el servidor" && __COT !== null; }, cnPrimero = (function (previo) { return function (n) { return n === "Cotejar en el servidor" ? __COT : previo(n); }; })(cnPrimero), 1)';
+  const dobles = '(__COT = null, vxDerivar = function (c, m) { return { tipo: "derivar_stub", motivo: m }; }, vxAvisoConsulta = function (c, k) { return { clave: k, repetido: true, motivo: "" }; }, cnNodo = function (n) { return n === "Cotejar en el servidor" && __COT !== null; }, cnPrimero = (function (previo) { return function (n) { return n === "Cotejar en el servidor" ? __COT : previo(n); }; })(cnPrimero), 1)';
   const B = cargarFuenteConDatos<Record<string, any>>(RUTAS, [ // eslint-disable-line @typescript-eslint/no-explicit-any
-    'bmPideAlias', 'bmCuerpoPedirAlias', 'bmCuerpoCotejarAlias', 'bmAliasPedirResultado', 'bmAliasCotejoResultado', 'bmLecturaAlias', 'bmResolverAliasPedir', 'bmResolverComprobanteAlias', 'bmEsPregunta', 'bmQuierePagar', 'BM_CONFIRMO_A_SECAS', 'DOBLES=' + dobles, 'PONER_COT=function (v) { __COT = v; }',
+    'vxPideAlias', 'vxCuerpoPedirAlias', 'vxCuerpoCotejarAlias', 'vxAliasPedirResultado', 'vxAliasCotejoResultado', 'vxLecturaAlias', 'vxResolverAliasPedir', 'vxResolverComprobanteAlias', 'vxEsPregunta', 'vxQuierePagar', 'VX_CONFIRMO_A_SECAS', 'DOBLES=' + dobles, 'PONER_COT=function (v) { __COT = v; }',
   ]);
   const b = (n: string): Fn => B[n] as Fn;
   const casos = rejilla();
   for (const x of casos) {
     const e = x.entrada;
     switch (x.fn) {
-      case 'cuerpoPedir': x.salida = J(b('bmCuerpoPedirAlias')(e['pedidoId'], e['from'])); break;
-      case 'cuerpoCotejar': x.salida = J(b('bmCuerpoCotejarAlias')(e['pedidoId'], e['from'], e['idMeta'], e['legible'], e['leido'])); break;
-      case 'resultadoPedir': x.salida = J(b('bmAliasPedirResultado')(e['resp'])); break;
-      case 'resultadoCotejo': x.salida = J(b('bmAliasCotejoResultado')(e['resp'])); break;
-      case 'lectura': x.salida = J(b('bmLecturaAlias')(e['resp'])); break;
+      case 'cuerpoPedir': x.salida = J(b('vxCuerpoPedirAlias')(e['pedidoId'], e['from'])); break;
+      case 'cuerpoCotejar': x.salida = J(b('vxCuerpoCotejarAlias')(e['pedidoId'], e['from'], e['idMeta'], e['legible'], e['leido'])); break;
+      case 'resultadoPedir': x.salida = J(b('vxAliasPedirResultado')(e['resp'])); break;
+      case 'resultadoCotejo': x.salida = J(b('vxAliasCotejoResultado')(e['resp'])); break;
+      case 'lectura': x.salida = J(b('vxLecturaAlias')(e['resp'])); break;
       case 'pideAlias': {
         // Las tres decisiones del flujo, con sus valores REALES de las bm*, quedan en la entrada (la pieza las recibe por `aux`).
-        e['aux'] = { esPregunta: b('bmEsPregunta')(e['crudo']) as boolean, quierePagar: b('bmQuierePagar')(e['n'], e['crudo']) as boolean, confirmoASecas: (B['BM_CONFIRMO_A_SECAS'] as RegExp).test(String(e['n'] || '')) };
-        x.salida = J(b('bmPideAlias')(e['seleccionId'], e['n'], e['completoAntes'], e['crudo']));
+        e['aux'] = { esPregunta: b('vxEsPregunta')(e['crudo']) as boolean, quierePagar: b('vxQuierePagar')(e['n'], e['crudo']) as boolean, confirmoASecas: (B['VX_CONFIRMO_A_SECAS'] as RegExp).test(String(e['n'] || '')) };
+        x.salida = J(b('vxPideAlias')(e['seleccionId'], e['n'], e['completoAntes'], e['crudo']));
         break;
       }
       case 'decidirPedido': {
         b('PONER_COT')(null);
-        x.salida = J(b('bmResolverAliasPedir')({ ficha: { aliasPedidoId: e['pedidoId'] }, from: e['from'], aliasPedir: e['aliasPedir'], ahora: e['ahora'], base: { tratamiento: e['usted'] ? 'usted' : 'tu' } }));
+        x.salida = J(b('vxResolverAliasPedir')({ ficha: { aliasPedidoId: e['pedidoId'] }, from: e['from'], aliasPedir: e['aliasPedir'], ahora: e['ahora'], base: { tratamiento: e['usted'] ? 'usted' : 'tu' } }));
         break;
       }
       case 'decidirComprobante': {
         b('PONER_COT')(e['respCotejo'] === undefined ? undefined : e['respCotejo']);
-        x.salida = J(b('bmResolverComprobanteAlias')({ ficha: { aliasMontoCent: e['aliasMontoCent'], aliasAr: e['aliasAr'] }, ahora: e['ahora'] }));
+        x.salida = J(b('vxResolverComprobanteAlias')({ ficha: { aliasMontoCent: e['aliasMontoCent'], aliasAr: e['aliasAr'] }, ahora: e['ahora'] }));
         break;
       }
       default: throw new Error('función desconocida: ' + x.fn);
@@ -292,11 +292,11 @@ describe('E4 · E: valores literales, escritos a mano', () => {
 });
 
 describe('E4 · E: NEGADO, la prohibición 3: nunca «acreditado», «verificado» ni «recibimos tu pago»', () => {
-  // Bermejo no tiene `vdSeguro`: su filtro de salida es `bmSeguro` (bm.js:37). Se carga con los datos del comercio; la pieza no lo copia.
+  // Bermejo no tiene `vdSeguro`: su filtro de salida es `vxSeguro` (bm.js:37). Se carga con los datos del comercio; la pieza no lo copia.
   const S = cargarFuenteConDatos<Record<string, any>>([ // eslint-disable-line @typescript-eslint/no-explicit-any
-    'Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/venta-digital/montos-del-texto.js', 'Flujos/src/modulos/venta-digital/carrito.js', 'Flujos/src/core/texto/utilidades-de-texto.js', 'Flujos/src/core/texto/identidad.js', 'Flujos/src/core/texto/frase.js', 'Flujos/src/modulos/venta-digital/datos-del-comercio.js', ...RUTAS_PROPIAS_E3.map((r) => r.replace('../src/', 'Flujos/src/')), 'Flujos/clientes/casa-bermejo/src/lib/bm.js',
-  ], ['bmSeguro', 'CB_PROHIBIDAS', 'cbCanon']);
-  const seguro = S['bmSeguro'] as Fn;
+    'Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/venta-digital/montos-del-texto.js', 'Flujos/src/modulos/venta-digital/carrito.js', 'Flujos/src/core/texto/utilidades-de-texto.js', 'Flujos/src/core/texto/identidad.js', 'Flujos/src/core/texto/frase.js', 'Flujos/src/modulos/venta-digital/datos-del-comercio.js', ...RUTAS_PROPIAS_E3.map((r) => r.replace('../src/', 'Flujos/src/')), 'Flujos/clientes/casa-bermejo/src/lib/externo-base.js',
+  ], ['vxSeguro', 'CB_PROHIBIDAS', 'cbCanon']);
+  const seguro = S['vxSeguro'] as Fn;
   const minimo = seguro('El pago fue acreditado, gracias por su pago.') as string;
   const PROHIBIDAS = S['CB_PROHIBIDAS'] as RegExp;
   const AFIRMA_PAGO = /acredit|verificad|recib\w*\s+(?:tu|su|el)\s+pago|pago\s+(?:ya\s+)?(?:recibid|confirmad|aprobad)/i;
@@ -312,7 +312,7 @@ describe('E4 · E: NEGADO, la prohibición 3: nunca «acreditado», «verificado
       expect(seguro(malo)).toBe(minimo);
     }
   });
-  it('ninguna frase ni texto armado por la pieza afirma un pago: pasan intactos por bmSeguro (tú y usted) y no calzan con CB_PROHIBIDAS', () => {
+  it('ninguna frase ni texto armado por la pieza afirma un pago: pasan intactos por vxSeguro (tú y usted) y no calzan con CB_PROHIBIDAS', () => {
     expect(textos.size).toBeGreaterThan(15);
     for (const t of textos) {
       expect(PROHIBIDAS.test(t), t).toBe(false);

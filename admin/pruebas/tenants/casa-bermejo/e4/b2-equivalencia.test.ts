@@ -4,7 +4,7 @@
  *
  * `b2.golden.json` se grabó UNA sola vez con las `bm*` reales (`GRABAR_E4=1 vitest run … b2-equivalencia.test.ts`); aquí solo se lee y se exige igualdad exacta caso por caso.
  * Si algún día cambia la conducta A PROPÓSITO, se vuelve a grabar en otro PR y diciendo la diferencia. Los datos son neutros (sin texto ni nombre de cliente).
- * Las dependencias comunes (`utRecortarPuntos`, `vcNorm`, `CB_PROHIBIDAS`, `cbCanon`, `mtCentavos`) y `BM_NIEGA_IA` se toman del código real, no se reimplementan.
+ * Las dependencias comunes (`utRecortarPuntos`, `vcNorm`, `CB_PROHIBIDAS`, `cbCanon`, `mtCentavos`) y `VX_NIEGA_IA` se toman del código real, no se reimplementan.
  * Además del golden hay VALORES LITERALES escritos a mano: el golden dice «igual que antes», no «correcto».
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -18,9 +18,9 @@ const COMUNES = [
   'Flujos/src/modulos/pedidos/paso-de-pedido.js', 'Flujos/src/core/texto/frase.js', 'Flujos/src/modulos/venta-digital/datos-del-comercio.js', 'Flujos/src/modulos/pedidos/pedido-con-qr-abierto.js', 'Flujos/src/modulos/pedidos/destino-unico.js',
   'Flujos/src/modulos/catalogo-web/moneda-del-carrito.js', 'Flujos/src/modulos/pedidos/envio.js', 'Flujos/src/core/conversacion/respuesta-coherente.js', 'Flujos/src/modulos/pedidos/consultas-del-cliente.js',
 ];
-const BM = 'Flujos/clientes/casa-bermejo/src/lib/bm.js'; // solo al grabar el golden (las bm* ya no existen: ese modo no vuelve a servir)
+const BM = 'Flujos/clientes/casa-bermejo/src/lib/externo-base.js'; // solo al grabar el golden (las bm* ya no existen: ese modo no vuelve a servir)
 const NIEGA = 'Flujos/src/core/texto/niega-ia-normalizado.js'; // la red NIEGA_IA común (E3); el flujo la inyecta a la pieza
-const BM_VENTA = 'Flujos/clientes/casa-bermejo/src/lib/bm-venta.js';
+const VX_VENTA = ['motor', 'pedido', 'resolver', 'modelo'].map((x) => `Flujos/clientes/casa-bermejo/src/lib/externo-${x}.js`);
 const NS = 'Flujos/src/modulos/catalogo-web/nota-del-sitio.js';
 const GOLDEN = new URL('./b2.golden.json', import.meta.url);
 // El fragmento b2.datos.json ya está unido en `config-base.json` (E4, integración): se leen de allí SOLO las claves de la pieza.
@@ -29,13 +29,13 @@ const CLAVES = ['avisoSitioUnoTu', 'avisoSitioUnoUsted', 'avisoSitioVariosTu', '
 
 type Ns = Record<string, (...a: any[]) => any>;
 const frases = Object.fromEntries(CLAVES.map((k) => [k, (JSON.parse(readFileSync(DATOS, 'utf8')) as { frases: Record<string, string> }).frases[k] as string]));
-const v = cargarFuenteConDatos<{ nsCrear: (d: unknown) => Ns; ctFrase: (p: string, x: Record<string, unknown>) => string; BM_NIEGA_IA: RegExp }>([...COMUNES, NIEGA, NS], ['nsCrear', 'ctFrase', 'BM_NIEGA_IA=NIEGA_IA_NORMALIZADO']);
+const v = cargarFuenteConDatos<{ nsCrear: (d: unknown) => Ns; ctFrase: (p: string, x: Record<string, unknown>) => string; VX_NIEGA_IA: RegExp }>([...COMUNES, NIEGA, NS], ['nsCrear', 'ctFrase', 'VX_NIEGA_IA=NIEGA_IA_NORMALIZADO']);
 const frase = (c: string, x?: Record<string, unknown>): string => {
   const p = frases[c];
   if (typeof p !== 'string') throw new Error(`falta la frase ${c}`);
   return v.ctFrase(p, x ?? {});
 };
-const ns = (usted: boolean): Ns => v.nsCrear({ frase, usted: () => usted, niegaIa: v.BM_NIEGA_IA });
+const ns = (usted: boolean): Ns => v.nsCrear({ frase, usted: () => usted, niegaIa: v.VX_NIEGA_IA });
 const plano = <T,>(x: T): T => JSON.parse(JSON.stringify(x === undefined ? null : x)) as T;
 
 const VENDIBLES = [{ id: 'P1', precioCentavos: 10000 }, { id: 'P2', precioCentavos: 2550 }, { id: 'P3', precioCentavos: 100 }];
@@ -128,11 +128,11 @@ describe('E4 B2: la nota del sitio da exactamente lo mismo que las bm* de origen
   if (process.env['GRABAR_E4'] === '1') {
     // Se graba al montar la suite (antes de leerlo), solo a propósito.
     {
-      const b = cargarFuenteConDatos<Record<string, (...a: any[]) => any>>([...COMUNES, BM, BM_VENTA], [
-        'bmLimpiarNota', 'bmNotaDelSitioRecortada', 'bmMarcadorDeNota', 'bmNotaDelSitio', 'bmSinNotaDelSitio', 'bmLineasDelSitio', 'bmAvisoDelSitio', 'bmMontosDelSitioDifieren', 'bmNotaParaServidor', 'bmNotaDelAviso', 'bmNotaMostrable']);
+      const b = cargarFuenteConDatos<Record<string, (...a: any[]) => any>>([...COMUNES, BM, ...VX_VENTA], [
+        'vxLimpiarNota', 'vxNotaDelSitioRecortada', 'vxMarcadorDeNota', 'vxNotaDelSitio', 'vxSinNotaDelSitio', 'vxLineasDelSitio', 'vxAvisoDelSitio', 'vxMontosDelSitioDifieren', 'vxNotaParaServidor', 'vxNotaDelAviso', 'vxNotaMostrable']);
       const grabado = rejilla({
-        limpiarNota: b['bmLimpiarNota']!, notaRecortada: b['bmNotaDelSitioRecortada']!, marcadorDeNota: b['bmMarcadorDeNota']!, notaDelSitio: b['bmNotaDelSitio']!, sinNotaDelSitio: b['bmSinNotaDelSitio']!, lineasDelSitio: b['bmLineasDelSitio']!,
-        avisoDelSitio: b['bmAvisoDelSitio']!, montosDifieren: b['bmMontosDelSitioDifieren']!, notaParaServidor: b['bmNotaParaServidor']!, notaDelAviso: b['bmNotaDelAviso']!, notaMostrable: b['bmNotaMostrable']!,
+        limpiarNota: b['vxLimpiarNota']!, notaRecortada: b['vxNotaDelSitioRecortada']!, marcadorDeNota: b['vxMarcadorDeNota']!, notaDelSitio: b['vxNotaDelSitio']!, sinNotaDelSitio: b['vxSinNotaDelSitio']!, lineasDelSitio: b['vxLineasDelSitio']!,
+        avisoDelSitio: b['vxAvisoDelSitio']!, montosDifieren: b['vxMontosDelSitioDifieren']!, notaParaServidor: b['vxNotaParaServidor']!, notaDelAviso: b['vxNotaDelAviso']!, notaMostrable: b['vxNotaMostrable']!,
       });
       writeFileSync(GOLDEN, JSON.stringify(grabado, null, 1) + '\n');
     }
@@ -172,7 +172,7 @@ describe('E4 B2: valores literales (lo correcto, escrito a mano)', () => {
   });
   it('falla en voz alta sin sus dependencias', () => {
     expect(() => v.nsCrear({ frase, usted: () => true })).toThrow(/niegaIa/);
-    expect(() => v.nsCrear({ usted: () => true, niegaIa: v.BM_NIEGA_IA })).toThrow(/frase/);
+    expect(() => v.nsCrear({ usted: () => true, niegaIa: v.VX_NIEGA_IA })).toThrow(/frase/);
     expect(() => v.nsCrear(null)).toThrow(/dependencias/);
   });
 });

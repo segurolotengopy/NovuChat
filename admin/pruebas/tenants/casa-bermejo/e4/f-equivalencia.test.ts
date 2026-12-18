@@ -1,7 +1,7 @@
 /**
  * E4 · PIEZA F · EQUIVALENCIA de `detectores-de-venta.js` (prefijo `dv`) contra las `bm*` de `bm-venta.js` de Casa Bermejo (sha 0627c8b9, tras el #1340).
  *
- * `f.golden.json` se grabó UNA SOLA VEZ con el código de ANTES (las `bm*`: líneas 818-828, 873-904, 906-944, 948, 952-960 y la condición de descarte de `bmRedaccion`), con
+ * `f.golden.json` se grabó UNA SOLA VEZ con el código de ANTES (las `bm*`: líneas 818-828, 873-904, 906-944, 948, 952-960 y la condición de descarte de `vxRedaccion`), con
  * `GRABAR_E4=1 npx vitest run --project emulador pruebas/tenants/casa-bermejo/e4/f-equivalencia.test.ts`. En el CI solo se LEE: la misma rejilla corre contra `dv*` y se exige igualdad exacta;
  * si un solo caso cambia, falla con el caso nombrado. Regrabarlo solo es legítimo si la conducta cambia A PROPÓSITO, en otro PR y diciéndolo.
  * El golden dice «igual que antes», no «correcto»: los VALORES LITERALES de abajo, escritos a mano, dicen qué es lo correcto en los bordes (negados primero).
@@ -25,7 +25,7 @@ const src = (r: string): string => join(RAIZ_REPO, 'Flujos', r);
 // Las MISMAS rutas de `septima-ronda.test.ts` (el viejo se carga con todo lo que `bm-venta.js` necesita).
 const RUTAS_VIEJAS = [
   'src/modulos/venta-digital/cobro.js', 'src/modulos/venta-digital/diferencias.js', 'src/modulos/pedidos/comprobante-diferencias.js', 'src/modulos/venta-digital/avisos.js', 'src/modulos/venta-digital/conversacion.js', 'src/modulos/venta-digital/carrito.js', 'src/modulos/venta-digital/catalogo-externo.js',
-  'src/core/sin-agente/mensajes.js', 'src/core/texto/filtro-redaccion.js', 'src/core/texto/negativa-sin-respaldo.js', 'src/core/texto/filtro-redaccion-opciones.js', 'src/modulos/venta-digital/texto-del-modelo.js', 'src/core/texto/identidad.js', 'src/modulos/pedidos/confirmar-pedido.js', 'src/modulos/productos/palabra-tolerante.js', 'src/core/texto/utilidades-de-texto.js', 'src/core/texto/celular.js', 'src/modulos/venta-digital/montos-del-texto.js', 'src/modulos/pedidos/pedido-con-qr-abierto.js', 'src/modulos/pedidos/destino-unico.js', 'src/modulos/catalogo-web/moneda-del-carrito.js', 'src/modulos/pedidos/envio.js', 'src/core/conversacion/respuesta-coherente.js', 'src/modulos/pedidos/consultas-del-cliente.js', 'clientes/casa-bermejo/src/lib/bm.js', 'clientes/casa-bermejo/src/lib/bm-venta.js', 'src/modulos/venta-digital/nodos/_comun.js',
+  'src/core/sin-agente/mensajes.js', 'src/core/texto/filtro-redaccion.js', 'src/core/texto/negativa-sin-respaldo.js', 'src/core/texto/filtro-redaccion-opciones.js', 'src/modulos/venta-digital/texto-del-modelo.js', 'src/core/texto/identidad.js', 'src/modulos/pedidos/confirmar-pedido.js', 'src/modulos/productos/palabra-tolerante.js', 'src/core/texto/utilidades-de-texto.js', 'src/core/texto/celular.js', 'src/modulos/venta-digital/montos-del-texto.js', 'src/modulos/pedidos/pedido-con-qr-abierto.js', 'src/modulos/pedidos/destino-unico.js', 'src/modulos/catalogo-web/moneda-del-carrito.js', 'src/modulos/pedidos/envio.js', 'src/core/conversacion/respuesta-coherente.js', 'src/modulos/pedidos/consultas-del-cliente.js', 'clientes/casa-bermejo/src/lib/externo-base.js', 'clientes/casa-bermejo/src/lib/externo-motor.js', 'clientes/casa-bermejo/src/lib/externo-pedido.js', 'clientes/casa-bermejo/src/lib/externo-resolver.js', 'clientes/casa-bermejo/src/lib/externo-modelo.js', 'src/modulos/venta-digital/nodos/_comun.js',
   'src/core/texto/frase.js', 'src/modulos/venta-digital/datos-del-comercio.js',
 ].map(src);
 const RUTAS_NUEVAS = ['src/core/texto/frase.js', 'src/modulos/venta-digital/carrito.js', 'src/modulos/venta-digital/detectores-de-venta.js'].map(src);
@@ -46,27 +46,27 @@ const VENDIBLES = [
 /** El código de ANTES: las `bm*` (solo se carga para grabar el golden). */
 function apiVieja(): Api {
   const nombres = [
-    'vcNorm', 'bmAfirmaAgregado', 'bmDaPorHecho', 'bmMencionaPedidoSinHecho', 'bmNiegaCatalogo', 'bmNiegaExistencia', 'bmPideDatoProhibido', 'bmPreguntaProcedimiento', 'bmPreguntaMedioPago', 'bmTextoProcedimiento', 'bmTextoTrasDerivar',
-    'BM_AFIRMA_PRECIOS', 'BM_PROMETE_ENLACE', 'BM_PORCENTAJE',
+    'vcNorm', 'vxAfirmaAgregado', 'vxDaPorHecho', 'vxMencionaPedidoSinHecho', 'vxNiegaCatalogo', 'vxNiegaExistencia', 'vxPideDatoProhibido', 'vxPreguntaProcedimiento', 'vxPreguntaMedioPago', 'vxTextoProcedimiento', 'vxTextoTrasDerivar',
+    'VX_AFIRMA_PRECIOS', 'VX_PROMETE_ENLACE', 'VX_PORCENTAJE',
   ];
   const B = cargarFuenteConDatos<Record<string, Fn>>(RUTAS_VIEJAS, nombres);
   const norm = B['vcNorm']!;
   return {
-    afirmaAgregado: (t, p) => B['bmAfirmaAgregado']!(t, p),
-    daPorHecho: (t) => B['bmDaPorHecho']!(t),
-    mencionaPedidoSinHecho: (t, antes) => B['bmMencionaPedidoSinHecho']!(t, antes, VENDIBLES),
-    niegaCatalogo: (t) => B['bmNiegaCatalogo']!(t),
-    niegaExistencia: (t) => B['bmNiegaExistencia']!(t),
-    afirmaPrecios: (t) => (B['BM_AFIRMA_PRECIOS'] as unknown as RegExp).test(norm(t)),
-    prometeEnlace: (t) => (B['BM_PROMETE_ENLACE'] as unknown as RegExp).test(norm(t)),
-    porcentaje: (t) => (B['BM_PORCENTAJE'] as unknown as RegExp).test(t),
-    pideDatoProhibido: (t) => B['bmPideDatoProhibido']!(t),
-    preguntaProcedimiento: (t) => B['bmPreguntaProcedimiento']!(t),
-    preguntaMedioPago: (t, c) => B['bmPreguntaMedioPago']!(t, c),
-    // La condición de descarte de `bmRedaccion`, en su orden y con su cortocircuito (líneas 988: precios, enlace, porcentaje).
-    descarte: (p, conEnlace) => ((B['BM_AFIRMA_PRECIOS'] as unknown as RegExp).test(norm(p)) ? 'precios' : (conEnlace !== true && (B['BM_PROMETE_ENLACE'] as unknown as RegExp).test(norm(p))) ? 'enlace' : (B['BM_PORCENTAJE'] as unknown as RegExp).test(p) ? 'porcentaje' : ''),
-    procedimiento: (c) => B['bmTextoProcedimiento']!(c),
-    trasDerivar: (c) => B['bmTextoTrasDerivar']!(c),
+    afirmaAgregado: (t, p) => B['vxAfirmaAgregado']!(t, p),
+    daPorHecho: (t) => B['vxDaPorHecho']!(t),
+    mencionaPedidoSinHecho: (t, antes) => B['vxMencionaPedidoSinHecho']!(t, antes, VENDIBLES),
+    niegaCatalogo: (t) => B['vxNiegaCatalogo']!(t),
+    niegaExistencia: (t) => B['vxNiegaExistencia']!(t),
+    afirmaPrecios: (t) => (B['VX_AFIRMA_PRECIOS'] as unknown as RegExp).test(norm(t)),
+    prometeEnlace: (t) => (B['VX_PROMETE_ENLACE'] as unknown as RegExp).test(norm(t)),
+    porcentaje: (t) => (B['VX_PORCENTAJE'] as unknown as RegExp).test(t),
+    pideDatoProhibido: (t) => B['vxPideDatoProhibido']!(t),
+    preguntaProcedimiento: (t) => B['vxPreguntaProcedimiento']!(t),
+    preguntaMedioPago: (t, c) => B['vxPreguntaMedioPago']!(t, c),
+    // La condición de descarte de `vxRedaccion`, en su orden y con su cortocircuito (líneas 988: precios, enlace, porcentaje).
+    descarte: (p, conEnlace) => ((B['VX_AFIRMA_PRECIOS'] as unknown as RegExp).test(norm(p)) ? 'precios' : (conEnlace !== true && (B['VX_PROMETE_ENLACE'] as unknown as RegExp).test(norm(p))) ? 'enlace' : (B['VX_PORCENTAJE'] as unknown as RegExp).test(p) ? 'porcentaje' : ''),
+    procedimiento: (c) => B['vxTextoProcedimiento']!(c),
+    trasDerivar: (c) => B['vxTextoTrasDerivar']!(c),
   };
 }
 

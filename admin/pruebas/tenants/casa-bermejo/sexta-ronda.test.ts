@@ -15,19 +15,19 @@ const AQUI = dirname(fileURLToPath(import.meta.url));
 const FLUJOS = join(AQUI, '../../../../Flujos/experimental');
 const RUTAS = [
   '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
-  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/negativa-sin-respaldo.js','../src/core/texto/filtro-redaccion-opciones.js', '../src/modulos/venta-digital/texto-del-modelo.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../src/modulos/pedidos/pedido-con-qr-abierto.js', '../src/modulos/pedidos/destino-unico.js', '../src/modulos/catalogo-web/moneda-del-carrito.js', '../src/modulos/pedidos/envio.js', '../src/core/conversacion/respuesta-coherente.js', '../src/modulos/pedidos/consultas-del-cliente.js', ...RUTAS_RELATIVAS_E3, '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
+  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/negativa-sin-respaldo.js','../src/core/texto/filtro-redaccion-opciones.js', '../src/modulos/venta-digital/texto-del-modelo.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../src/modulos/pedidos/pedido-con-qr-abierto.js', '../src/modulos/pedidos/destino-unico.js', '../src/modulos/catalogo-web/moneda-del-carrito.js', '../src/modulos/pedidos/envio.js', '../src/core/conversacion/respuesta-coherente.js', '../src/modulos/pedidos/consultas-del-cliente.js', ...RUTAS_RELATIVAS_E3, '../clientes/casa-bermejo/src/lib/externo-base.js', '../clientes/casa-bermejo/src/lib/externo-motor.js', '../clientes/casa-bermejo/src/lib/externo-pedido.js', '../clientes/casa-bermejo/src/lib/externo-resolver.js', '../clientes/casa-bermejo/src/lib/externo-modelo.js', '../src/modulos/venta-digital/nodos/_comun.js',
   '../src/core/texto/frase.js', '../src/modulos/venta-digital/datos-del-comercio.js',
 ].map((r) => join(FLUJOS, r));
-const NOMBRES = ['bmMapaTienda=bmTi.mapaTienda', 'bmCiudadYAclaracion', 'bmIdPorNombreExacto', 'bmCiDelTexto', 'bmCiDelTextoDet', 'bmNombreValido', 'bmPidioDato', 'bmEntregaDeTurno', 'bmEntregaFalta', 'bmEsConsulta', 'bmPideUbicacion=bmTi.pideUbicacion', 'bmPreguntaDeTienda=bmTi.preguntaDeTienda', 'vcNorm', 'bmEsEnvio'];
+const NOMBRES = ['vxMapaTienda=vxTi.mapaTienda', 'vxCiudadYAclaracion', 'vxIdPorNombreExacto', 'vxCiDelTexto', 'vxCiDelTextoDet', 'vxNombreValido', 'vxPidioDato', 'vxEntregaDeTurno', 'vxEntregaFalta', 'vxEsConsulta', 'vxPideUbicacion=vxTi.pideUbicacion', 'vxPreguntaDeTienda=vxTi.preguntaDeTienda', 'vcNorm', 'vxEsEnvio'];
 const B = cargarFuenteConDatos<Record<string, any>>(RUTAS, NOMBRES); // eslint-disable-line @typescript-eslint/no-explicit-any
 type Fn = (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const b = (n: string): Fn => B[n] as Fn;
 const MODOS = ['recojo en tienda', 'envío'];
-const E = (nueva: unknown, antes: unknown, texto: string, estado: Record<string, unknown> = {}) => b('bmEntregaDeTurno')(nueva, antes, texto, MODOS, estado);
+const E = (nueva: unknown, antes: unknown, texto: string, estado: Record<string, unknown> = {}) => b('vxEntregaDeTurno')(nueva, antes, texto, MODOS, estado);
 const ENVIO = { modo: 'envío' };
 
 describe('S1. el enlace del mapa: en maps.google.com y google.com la ruta es vacía, «/» o /maps, sin «//» ni los recursos `url` / `local_url`', () => {
-  const M = (v: string): string => b('bmMapaTienda')({ mapaTienda: v }) as string;
+  const M = (v: string): string => b('vxMapaTienda')({ mapaTienda: v }) as string;
   const MALOS = ['https://maps.google.com/local_url?q=https://evil.example', 'https://www.google.com/maps/url?q=x', 'https://maps.google.com//evil.example', 'https://www.google.com/search?q=x', 'https://google.com/imgres?imgurl=x', 'https://maps.google.com/maps//x', 'https://maps.google.com/maps/local_url?q=x'];
   for (const malo of MALOS) it(`NEGADO: «${malo}» no es un enlace de mapa`, () => expect(M(malo)).toBe(''));
   for (const bueno of ['https://maps.google.com/?q=ejemplo', 'https://maps.google.com/maps?q=x', 'https://maps.google.com', 'https://www.google.com/maps/place/Ejemplo', 'https://google.com/maps', 'https://maps.app.goo.gl/AbC123', 'https://goo.gl/maps/AbC123']) {
@@ -35,8 +35,8 @@ describe('S1. el enlace del mapa: en maps.google.com y google.com la ruta es vac
   }
 });
 
-describe('1. la ciudad y la aclaración OPCIONAL: se piden en su paso, se guardan TAL CUAL y no se adivinan (`bmCiudadDelTexto`, `bmFlotaDelTexto` y sus listas se BORRARON el 26/11/2026)', () => {
-  const CA = (t: string): { ciudad: string; aclaracion: string } => b('bmCiudadYAclaracion')(t);
+describe('1. la ciudad y la aclaración OPCIONAL: se piden en su paso, se guardan TAL CUAL y no se adivinan (`vxCiudadDelTexto`, `vxFlotaDelTexto` y sus listas se BORRARON el 26/11/2026)', () => {
+  const CA = (t: string): { ciudad: string; aclaracion: string } => b('vxCiudadYAclaracion')(t);
   it('NEGADO: fuera del paso de la ciudad (`pide` sin ciudad) un texto con «envío para Ana Pérez» o «a Cochabamba» no deja ciudad', () => {
     expect(E({}, { ...ENVIO }, 'envío para Ana Pérez', { esperaCiudad: false }).entrega.ciudad).toBeUndefined();
     expect(E({}, { ...ENVIO }, 'a Cochabamba', { esperaCiudad: false }).entrega.ciudad).toBeUndefined();
@@ -66,7 +66,7 @@ describe('1. la ciudad y la aclaración OPCIONAL: se piden en su paso, se guarda
 describe('2. el CI: una cifra SIN rótulo solo vale si el asistente pidió el CI, y nunca cuenta como «reconocido»', () => {
   it('NEGADO: «10500» y «celular 591712345» sin rótulo y sin que se haya pedido el CI no son un CI', () => {
     for (const t of ['10500', 'son 10500 bolivianos', 'celular 591712345']) {
-      expect(b('bmCiDelTexto')(t, false), t).toBe('');
+      expect(b('vxCiDelTexto')(t, false), t).toBe('');
       expect(E({}, { ...ENVIO }, t, { esperaDocumento: false }).entrega.documento, t).toBeUndefined();
     }
   });
@@ -80,7 +80,7 @@ describe('2. el CI: una cifra SIN rótulo solo vale si el asistente pidió el CI
     const rotulada = E({}, { ...ENVIO }, 'mi CI es 4412345', { esperaDocumento: false });
     expect(rotulada.entrega.documento).toBe('4412345');
     expect(rotulada.reconocido).toBe(true);
-    expect(b('bmCiDelTextoDet')('CI 4412345', false)).toEqual({ valor: '4412345', rotulado: true });
+    expect(b('vxCiDelTextoDet')('CI 4412345', false)).toEqual({ valor: '4412345', rotulado: true });
   });
   it('NEGADO: el CI que propone el modelo sin que se pidiera ni se rotulara no se guarda', () => {
     expect(E({ documento: '4412345' }, { ...ENVIO }, 'mi numero es 4412345 pues', { esperaDocumento: false }).entrega.documento).toBeUndefined();
@@ -117,14 +117,14 @@ describe('3. lo ya capturado no se corrige por texto suelto: solo si el asistent
 describe('4. el nombre de UNA palabra que bastaba para el retiro no sirve en el envío', () => {
   const sin = { modo: 'envío', departamento: 'dep:or', ciudad: 'Oruro', nombre: 'Ana', documento: '1234567', celular: '71234567' };
   it('NEGADO: con el envío y «Ana», falta el nombre completo; con «Ana Pérez» no falta nada; el retiro con «Ana» (y su documento y celular, 01/12/2026) no falta nada', () => {
-    expect(b('bmEntregaFalta')(sin, 'BO')).toEqual(['nombre completo']);
-    expect(b('bmEntregaFalta')({ ...sin, nombre: 'Ana Pérez' }, 'BO')).toEqual([]);
-    expect(b('bmEntregaFalta')({ modo: 'recojo en tienda', nombre: 'Ana', documento: '1234567', celular: '71234567' }, 'BO')).toEqual([]);
+    expect(b('vxEntregaFalta')(sin, 'BO')).toEqual(['nombre completo']);
+    expect(b('vxEntregaFalta')({ ...sin, nombre: 'Ana Pérez' }, 'BO')).toEqual([]);
+    expect(b('vxEntregaFalta')({ modo: 'recojo en tienda', nombre: 'Ana', documento: '1234567', celular: '71234567' }, 'BO')).toEqual([]);
   });
 });
 
 describe('5. el nombre: una cortesía suelta no es un nombre, y el de una palabra lleva mayúscula inicial en lo que escribió el cliente', () => {
-  const N = (v: string, texto: string, min = 1): string => b('bmNombreValido')(v, texto, min) as string;
+  const N = (v: string, texto: string, min = 1): string => b('vxNombreValido')(v, texto, min) as string;
   it('NEGADO: «Gracias», «Perfecto», «Listo», «Ok», «Gracias perfecto» no son nombre', () => {
     for (const t of ['Gracias', 'Perfecto', 'Listo', 'Ok', 'Gracias perfecto', 'Buenas tardes']) expect(N(t, t), t).toBe('');
   });
@@ -140,8 +140,8 @@ describe('5. el nombre: una cortesía suelta no es un nombre, y el de una palabr
   });
 });
 
-describe('6. el departamento SOLO sale de la lista (la flota ya no se pide: `bmFlotaDelTexto` se borró)', () => {
-  const ID = (dato: string, t: string): string => b('bmIdPorNombreExacto')(dato, t) as string;
+describe('6. el departamento SOLO sale de la lista (la flota ya no se pide: `vxFlotaDelTexto` se borró)', () => {
+  const ID = (dato: string, t: string): string => b('vxIdPorNombreExacto')(dato, t) as string;
   it('NEGADO: un texto que solo CONTIENE el nombre de un departamento («vivo cerca de Cochabamba», «Cochabamba centro») no fija nada; ni siquiera con el departamento pedido', () => {
     for (const t of ['vivo cerca de Cochabamba', 'Cochabamba centro', 'a Cochabamba', 'cochabamba y santa cruz', '']) {
       expect(ID('departamento', t), t).toBe('');
@@ -163,7 +163,7 @@ describe('6. el departamento SOLO sale de la lista (la flota ya no se pide: `bmF
 });
 
 describe('7 y 10. «¿y dónde está?» con un pedido en curso no contesta la dirección; el compuesto horario + dónde se detecta entero', () => {
-  const U = (t: string, enCurso: boolean): boolean => b('bmPideUbicacion')(b('vcNorm')(t), t, enCurso) as boolean;
+  const U = (t: string, enCurso: boolean): boolean => b('vxPideUbicacion')(b('vcNorm')(t), t, enCurso) as boolean;
   it('NEGADO: con pedido en curso, «¿y dónde está?» sin sujeto de tienda no piden la ubicación; sin pedido sí', () => {
     for (const t of ['¿y dónde está?', 'y dónde están']) { expect(U(t, true), t).toBe(false); expect(U(t, false), t).toBe(true); }
   });
@@ -171,17 +171,17 @@ describe('7 y 10. «¿y dónde está?» con un pedido en curso no contesta la di
     for (const t of ['dónde queda', '¿dónde queda la tienda?', '¿dónde están ubicados?', '¿dónde está el local?', '¿dónde están ustedes?']) expect(U(t, true), t).toBe(true);
   });
   it('el compuesto «¿Cuál es el horario y dónde están?» trae las dos preguntas y nada de resto', () => {
-    expect(b('bmPreguntaDeTienda')('¿Cuál es el horario y dónde están?', false)).toEqual({ ubicacion: true, horario: true, resto: '' });
+    expect(b('vxPreguntaDeTienda')('¿Cuál es el horario y dónde están?', false)).toEqual({ ubicacion: true, horario: true, resto: '' });
   });
   it('NEGADO: «¿y dónde está?» con pedido en curso queda como resto para el modelo (no es una pregunta de la tienda)', () => {
-    const r = b('bmPreguntaDeTienda')('¿y dónde está?', true);
+    const r = b('vxPreguntaDeTienda')('¿y dónde está?', true);
     expect(r.ubicacion).toBe(false);
     expect(r.resto).not.toBe('');
   });
 });
 
 describe('13. «Mi nombre es Hacen Torrez» no es una consulta por llevar «hacen» de apellido', () => {
-  const C = (t: string): boolean => b('bmEsConsulta')(t) as boolean;
+  const C = (t: string): boolean => b('vxEsConsulta')(t) as boolean;
   it('NEGADO: el nombre dicho con su rótulo no es consulta; lo que de verdad pregunta sí', () => {
     for (const t of ['Mi nombre es Hacen Torrez', 'Me llamo Hacen Torrez', 'mi nombre es Ana Pérez']) expect(C(t), t).toBe(false);
     for (const t of ['Mi nombre es Ana, hacen envíos', 'hacen envíos', '¿Mi nombre es Ana? ¿hacen envío?', 'Hacen envío a Oruro']) expect(C(t), t).toBe(true);
@@ -189,7 +189,7 @@ describe('13. «Mi nombre es Hacen Torrez» no es una consulta por llevar «hace
 });
 
 describe('12. el estado «el asistente pidió el dato» sale de la PREGUNTA real, no de que el texto nombre la palabra', () => {
-  const P = (t: string, clase: string): boolean => b('bmPidioDato')(t, clase) as boolean;
+  const P = (t: string, clase: string): boolean => b('vxPidioDato')(t, clase) as boolean;
   it('sano: las preguntas y la lista del código piden el nombre, la ciudad y el CI', () => {
     expect(P('¿A nombre de quién retira?', 'nombre')).toBe(true);
     expect(P('¿Me indicas tu nombre?', 'nombre')).toBe(true);

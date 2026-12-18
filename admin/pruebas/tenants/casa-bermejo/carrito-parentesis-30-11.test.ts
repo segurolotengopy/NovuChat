@@ -53,12 +53,12 @@ function conPedidoAnterior(): Mund {
 const FLUJOS = join(dirname(fileURLToPath(import.meta.url)), '../../../../Flujos/experimental');
 const RUTAS = [
   '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
-  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/negativa-sin-respaldo.js','../src/core/texto/filtro-redaccion-opciones.js', '../src/modulos/venta-digital/texto-del-modelo.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../src/modulos/pedidos/pedido-con-qr-abierto.js', '../src/modulos/pedidos/destino-unico.js', '../src/modulos/catalogo-web/moneda-del-carrito.js', '../src/modulos/pedidos/envio.js', '../src/core/conversacion/respuesta-coherente.js', '../src/modulos/pedidos/consultas-del-cliente.js', ...RUTAS_RELATIVAS_E3, '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
+  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/negativa-sin-respaldo.js','../src/core/texto/filtro-redaccion-opciones.js', '../src/modulos/venta-digital/texto-del-modelo.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../src/modulos/pedidos/pedido-con-qr-abierto.js', '../src/modulos/pedidos/destino-unico.js', '../src/modulos/catalogo-web/moneda-del-carrito.js', '../src/modulos/pedidos/envio.js', '../src/core/conversacion/respuesta-coherente.js', '../src/modulos/pedidos/consultas-del-cliente.js', ...RUTAS_RELATIVAS_E3, '../clientes/casa-bermejo/src/lib/externo-base.js', '../clientes/casa-bermejo/src/lib/externo-motor.js', '../clientes/casa-bermejo/src/lib/externo-pedido.js', '../clientes/casa-bermejo/src/lib/externo-resolver.js', '../clientes/casa-bermejo/src/lib/externo-modelo.js', '../src/modulos/venta-digital/nodos/_comun.js',
   '../src/core/texto/frase.js', '../src/modulos/venta-digital/datos-del-comercio.js',   // E4: las frases del aviso del sitio son dato del comercio (`vdFrase`)
 ].map((r) => join(FLUJOS, r));
-const F = cargarFuenteConDatos<Record<string, (...a: unknown[]) => unknown>>(RUTAS, ['bmLineasDelSitio: bmNs.lineasDelSitio', 'bmAvisoDelSitio', 'bmNotaDelSitio: bmNs.notaDelSitio']);
+const F = cargarFuenteConDatos<Record<string, (...a: unknown[]) => unknown>>(RUTAS, ['vxLineasDelSitio: vxNs.lineasDelSitio', 'vxAvisoDelSitio', 'vxNotaDelSitio: vxNs.notaDelSitio']);
 const VEND = CAT.map((c) => ({ id: c['id'] }));
-const lineasDe = (t: string): unknown => F['bmLineasDelSitio']!(t, VEND);
+const lineasDe = (t: string): unknown => F['vxLineasDelSitio']!(t, VEND);
 const plano = (t: string): string => t.replace(/\r?\n/g, ' ');
 
 describe('A1 y A2. el caso D de NovuTienda (nombre de 120 caracteres con paréntesis)', () => {
@@ -136,17 +136,17 @@ describe('A4. NEGADAS: sigue igual que en main', () => {
     const t = H + L(1, 'Pieza con Nota: dentro', 'nota-x', '10', '10') + '\nTotal referencial: Bs 10\nNota: la real' + P;
     const m = nuevo();
     hablar(m, ANA, mTexto(t));
-    expect(ficha(m)['nota']).toBe(F['bmNotaDelSitio']!(t, 500));
+    expect(ficha(m)['nota']).toBe(F['vxNotaDelSitio']!(t, 500));
     expect(String(ficha(m)['nota'])).not.toContain('dentro');
   });
   it('un código que el catálogo no vende sigue contándose como «pieza que no se pudo incluir» (también con paréntesis en el nombre)', () => {
-    expect(F['bmAvisoDelSitio']!(plano(H + L(1, 'Pieza (rara)', 'no-existe', '1', '1')), VEND, true, '')).toContain('Un modelo de su mensaje («Pieza rara») no se pudo incluir');
-    expect(F['bmAvisoDelSitio']!(plano(H + L(1, 'Pieza rara', 'no-existe', '1', '1')), VEND, true, '')).toContain('Un modelo de su mensaje («Pieza rara») no se pudo incluir');
+    expect(F['vxAvisoDelSitio']!(plano(H + L(1, 'Pieza (rara)', 'no-existe', '1', '1')), VEND, true, '')).toContain('Un modelo de su mensaje («Pieza rara») no se pudo incluir');
+    expect(F['vxAvisoDelSitio']!(plano(H + L(1, 'Pieza rara', 'no-existe', '1', '1')), VEND, true, '')).toContain('Un modelo de su mensaje («Pieza rara») no se pudo incluir');
   });
   it('un texto libre con paréntesis y sin «(cód. …)» NO se toma por carrito', () => {
     for (const t of ['quiero 2 x billetera (la negra) y 1 x correa (de cuero)', 'Hola, 3 x (algo) (otra cosa) por favor', '2 x billetera (cod']) {
       expect(lineasDe(t)).toEqual([]);
-      expect(F['bmAvisoDelSitio']!(t, VEND, true, '')).toBe('');
+      expect(F['vxAvisoDelSitio']!(t, VEND, true, '')).toBe('');
     }
     const m = nuevo();
     hablar(m, ANA, mTexto('quiero 2 x billetera (la negra) y 1 x correa (de cuero)'));
@@ -155,9 +155,9 @@ describe('A4. NEGADAS: sigue igual que en main', () => {
   it('el tope de 30 líneas y de cantidad 50 sigue', () => {
     const cat = Array.from({ length: 40 }, (_, i) => ({ id: 'p' + i }));
     const txt = Array.from({ length: 40 }, (_, i) => `1 x Pieza ${i} (grande) (cód. p${i})`).join(' ');
-    expect((F['bmLineasDelSitio']!(txt, cat) as unknown[]).length).toBe(30);
-    expect((F['bmLineasDelSitio']!('99 x Pieza (grande) (cód. p1)', cat) as { cantidad: number }[])[0]!.cantidad).toBe(50);
-    expect((F['bmLineasDelSitio']!('99 x Pieza (cód. p1)', cat) as { cantidad: number }[])[0]!.cantidad).toBe(50);
+    expect((F['vxLineasDelSitio']!(txt, cat) as unknown[]).length).toBe(30);
+    expect((F['vxLineasDelSitio']!('99 x Pieza (grande) (cód. p1)', cat) as { cantidad: number }[])[0]!.cantidad).toBe(50);
+    expect((F['vxLineasDelSitio']!('99 x Pieza (cód. p1)', cat) as { cantidad: number }[])[0]!.cantidad).toBe(50);
   });
 });
 
@@ -173,9 +173,9 @@ describe('A5. sin retroceso catastrófico', () => {
   for (const [nombre, txt] of ENTRADAS) {
     it(`20.000 caracteres, ${nombre}: menos de 50 ms por expresión`, () => {
       const t = txt.slice(0, 20000);
-      expect(medir(() => F['bmLineasDelSitio']!(t, VEND))).toBeLessThan(50);
-      expect(medir(() => F['bmAvisoDelSitio']!(t, VEND, true, ''))).toBeLessThan(50);
-      expect(medir(() => F['bmNotaDelSitio']!('Nota: x ' + t, 500))).toBeLessThan(50);
+      expect(medir(() => F['vxLineasDelSitio']!(t, VEND))).toBeLessThan(50);
+      expect(medir(() => F['vxAvisoDelSitio']!(t, VEND, true, ''))).toBeLessThan(50);
+      expect(medir(() => F['vxNotaDelSitio']!('Nota: x ' + t, 500))).toBeLessThan(50);
     });
   }
 });

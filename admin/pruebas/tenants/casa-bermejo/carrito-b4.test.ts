@@ -159,7 +159,7 @@ describe('R13: el carrito con recojo produce el resumen y el QR REAL en el mismo
 describe('R14: el carrito con envío pregunta SOLO lo que falta y, al completarse, el QR sale solo', () => {
   const datos = (t: string): J => (/Ana/.test(t) ? { nombre: 'Ana Pérez' } : {});
   const modeloEnvio = (): ((ll: LlamadaDoble) => J) => (ll) => modelo('Listo.', { lineas: BILLETERA, entrega: datos(textoAlModelo(ll)) });
-  // DISEÑO DE ENTREGA DEL 26/11 (BM_PASOS_ENTREGA): envío BO = departamento (lista) → ciudad (+ aclaración) → nombre y cédula; AR (09/12/2026) = provincia, ciudad y dirección en un mensaje → nombre y DNI; retiro = nombre. Sin flota ni CP.
+  // DISEÑO DE ENTREGA DEL 26/11 (VX_PASOS_ENTREGA): envío BO = departamento (lista) → ciudad (+ aclaración) → nombre y cédula; AR (09/12/2026) = provincia, ciudad y dirección en un mensaje → nombre y DNI; retiro = nombre. Sin flota ni CP.
   // Adaptada del diseño anterior (pedía «nombre, CI, ciudad y flota» juntos; la `direccion` del carrito se conservaba): ahora el carrito conserva solo el MODO y el resto lo pide el código por pasos.
   it('SANO: carrito con envío y SIN departamento → la LISTA de departamentos (no el modo, no un texto libre), sin QR; luego ciudad, luego nombre y cédula, y con todo el QR sale solo', () => {
     const m = crear({ modeloDice: modeloEnvio() });
@@ -626,9 +626,9 @@ describe('Revisión #1130, ronda 10: el stock que recorta se dice igual que el r
     expect(cuerpos(t)).not.toMatch(/Algún precio/);
     expect(cuerpos(t)).toMatch(/10 x Billetera de cuero|10 × Billetera de cuero|10 Billetera/);
   });
-  it('la entrega que viaja al servidor no repite la ciudad: «armar-mensajes» ya no la pasa aparte (bmDireccionPedido la incluye)', () => {
+  it('la entrega que viaja al servidor no repite la ciudad: «armar-mensajes» ya no la pasa aparte (vxDireccionPedido la incluye)', () => {
     const js = String((((PRODUCCION.nodes as J[]).find((n) => n['name'] === 'Armar mensajes') as J)['parameters'] as J)['jsCode']);
-    expect(js).toContain('bmDireccionPedido(d.entrega');
+    expect(js).toContain('vxDireccionPedido(d.entrega');
     expect(js).not.toMatch(/ciudad:\s*d\.entrega\.ciudad/);
   });
 });

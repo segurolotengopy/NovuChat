@@ -1,6 +1,6 @@
 /**
  * EQUIVALENCIA de la pieza D de la Etapa E4 (16/12/2026): `tienda-del-catalogo.js` (prefijo `ti`) da exactamente lo mismo que las `bm*` de `bm-venta.js:1139-1317` de Casa Bermejo
- * (`bmDatosTienda`, `bmTextoRetiroEn`, `bmMapaTienda`, `bmTextoDeTienda`, `bmTiendaDelCatalogo`, `bmUbicacionTienda`, `bmPideUbicacion`, `bmPideHorario`, `bmPreguntaDeTienda`, `bmTiendaTieneDato`, `bmRespuestaDeTienda`).
+ * (`vxDatosTienda`, `vxTextoRetiroEn`, `vxMapaTienda`, `vxTextoDeTienda`, `vxTiendaDelCatalogo`, `vxUbicacionTienda`, `vxPideUbicacion`, `vxPideHorario`, `vxPreguntaDeTienda`, `vxTiendaTieneDato`, `vxRespuestaDeTienda`).
  *
  * `d.golden.json` se grabó UNA vez con las `bm*` del sha 8ef54c7b (`GRABAR_E4=1`): misma rejilla de entradas, salida guardada. En el CI solo se LEE: esta prueba NO carga las `bm*`, corre la rejilla contra la pieza
  * común, con las frases de `d.datos.json` (el fragmento de datos que el integrador une en `config-base.json`), y exige igualdad exacta. Si cambia un solo caso, falla con el caso nombrado.
@@ -91,14 +91,14 @@ function lasBm(): Api {
   const FLUJOS = join(AQUI, '../../../../../Flujos/experimental');
   const RUTAS = [
     '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
-    '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/negativa-sin-respaldo.js', '../src/core/texto/filtro-redaccion-opciones.js', '../src/modulos/venta-digital/texto-del-modelo.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js', '../src/modulos/venta-digital/montos-del-texto.js', '../src/modulos/pedidos/pedido-con-qr-abierto.js', '../src/modulos/pedidos/destino-unico.js', '../src/modulos/catalogo-web/moneda-del-carrito.js', '../src/modulos/pedidos/envio.js', '../src/core/conversacion/respuesta-coherente.js', '../src/modulos/pedidos/consultas-del-cliente.js', '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
+    '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/negativa-sin-respaldo.js', '../src/core/texto/filtro-redaccion-opciones.js', '../src/modulos/venta-digital/texto-del-modelo.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js', '../src/modulos/venta-digital/montos-del-texto.js', '../src/modulos/pedidos/pedido-con-qr-abierto.js', '../src/modulos/pedidos/destino-unico.js', '../src/modulos/catalogo-web/moneda-del-carrito.js', '../src/modulos/pedidos/envio.js', '../src/core/conversacion/respuesta-coherente.js', '../src/modulos/pedidos/consultas-del-cliente.js', '../clientes/casa-bermejo/src/lib/externo-base.js', '../clientes/casa-bermejo/src/lib/externo-motor.js', '../clientes/casa-bermejo/src/lib/externo-pedido.js', '../clientes/casa-bermejo/src/lib/externo-resolver.js', '../clientes/casa-bermejo/src/lib/externo-modelo.js', '../src/modulos/venta-digital/nodos/_comun.js',
     '../src/core/texto/frase.js', '../src/modulos/venta-digital/datos-del-comercio.js',
   ].map((r) => join(FLUJOS, r));
-  const NOMBRES = ['bmPideUbicacion', 'bmPideHorario', 'bmPreguntaDeTienda', 'bmDatosTienda', 'bmTextoRetiroEn', 'bmUbicacionTienda', 'bmTiendaDelCatalogo', 'bmMapaTienda', 'bmTextoDeTienda', 'bmTiendaTieneDato', 'bmRespuestaDeTienda', 'vcNorm'];
+  const NOMBRES = ['vxPideUbicacion', 'vxPideHorario', 'vxPreguntaDeTienda', 'vxDatosTienda', 'vxTextoRetiroEn', 'vxUbicacionTienda', 'vxTiendaDelCatalogo', 'vxMapaTienda', 'vxTextoDeTienda', 'vxTiendaTieneDato', 'vxRespuestaDeTienda', 'vcNorm'];
   const B = cargarFuenteConDatos<Record<string, Fn>>(RUTAS, NOMBRES);
   return {
-    norm: B['vcNorm']!, textoDeTienda: B['bmTextoDeTienda']!, mapaTienda: B['bmMapaTienda']!, tiendaDelCatalogo: B['bmTiendaDelCatalogo']!, ubicacion: B['bmUbicacionTienda']!, datosParaPrompt: B['bmDatosTienda']!, retiroEn: B['bmTextoRetiroEn']!,
-    pideUbicacion: B['bmPideUbicacion']!, pideHorario: B['bmPideHorario']!, preguntaDeTienda: B['bmPreguntaDeTienda']!, tieneDato: B['bmTiendaTieneDato']!, respuesta: B['bmRespuestaDeTienda']!,
+    norm: B['vcNorm']!, textoDeTienda: B['vxTextoDeTienda']!, mapaTienda: B['vxMapaTienda']!, tiendaDelCatalogo: B['vxTiendaDelCatalogo']!, ubicacion: B['vxUbicacionTienda']!, datosParaPrompt: B['vxDatosTienda']!, retiroEn: B['vxTextoRetiroEn']!,
+    pideUbicacion: B['vxPideUbicacion']!, pideHorario: B['vxPideHorario']!, preguntaDeTienda: B['vxPreguntaDeTienda']!, tieneDato: B['vxTiendaTieneDato']!, respuesta: B['vxRespuestaDeTienda']!,
   };
 }
 

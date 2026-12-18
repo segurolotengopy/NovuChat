@@ -74,7 +74,7 @@ describe('I1 bis: una nota con una pregunta de tienda, de medio de pago o de ali
     const t = hablar(mundo(), ANA, mTexto('¿aceptan tarjeta?'));
     expect(t.avisos.length).toBe(1);
   });
-  it('NEGADO (Argentina, bmPideAlias): con un pedido anotado, un carrito pegado con «Nota: pasame el alias» arma el pedido nuevo con su nota y no pide el alias', () => {
+  it('NEGADO (Argentina, vxPideAlias): con un pedido anotado, un carrito pegado con «Nota: pasame el alias» arma el pedido nuevo con su nota y no pide el alias', () => {
     const itemAr = { ...CATALOGO[1], moneda: 'ARS', precio: 450000, precioCentavos: 45000000, stock: 10, disponible: true };
     const m = crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [itemAr]), modeloDice: (ll) => modelo('Con gusto, lo anoto.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }], entrega: textoAlModelo(ll) === 'Ana Pérez 30123456' ? { nombre: 'Ana Pérez' } : {} }), medio: { clasificacion: { ...COMPROBANTE, monto: '450.000,00', cuentaDestino: '', alias: 'casa.bermejo.pagos', operacion: 'OP123456' } } });
     hablar(m, ARGENTINO, mTexto('una billetera'));
