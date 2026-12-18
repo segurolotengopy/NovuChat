@@ -3255,68 +3255,58 @@ describe('ajustes del 17/12/2026: lo que el modelo puede decir (casos 3, 4, 6 y 
 });
 
 // ================================================================================================
-// ARREGLO DEL 18/12/2026 (pruebas reales tras el PR #1357): el resumen de planes trae la mensualidad de CADA plan, y el validador deja pasar las respuestas correctas de Haiku
-// sobre la tarifa de enero (sin abrir la puerta a una rebaja de la mensualidad).
-describe('arreglo del 18/12/2026: resumen con 25 / 50 / 90 y la tarifa de enero como la escribe Haiku', () => {
+// ARREGLO DEL 18/12/2026 (PR #1361; alcance recortado y respuesta fija, decidido por Andres por botón el 18/12/2026): el resumen de planes trae la mensualidad de CADA plan (QA 1), y la
+// pregunta por la vigencia de la promo (QA 3), cuando el filtro rechaza la respuesta del modelo por `oferta`, recibe un texto FIJO correcto en vez del respaldo general. El filtro NO cambió.
+describe('arreglo del 18/12/2026: resumen con 25 / 50 / 90 y respuesta fija de la vigencia de la promo', () => {
   const D18 = Date.parse('2026-12-18T07:00:00-04:00');
-  const CIERRE = '¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝';
-  const valida = (texto: string): string => {
-    const c = f('chConPromo')(cfg(), D18);
-    return f('chValidarMensaje')(texto, f('chValidacion')({ cfg: c, plan: { contexto: 'general', rubroElegido: '' }, eventos: [{ k: 'texto', c: '¿Y sin la promo, si contrato en enero cuánto me costaría?' }], precios: true, ficha: fichaBase() }));
-  };
+  const ENE = Date.parse('2027-01-02T12:00:00-04:00');
+  const P_ENERO = '¿Y sin la promo, si contrato en enero cuánto me costaría?';
+  const lec = (mensaje: string): J => ({ ok: true, mensaje, accion: 'ninguna', rubro: '', necesidad: '', nombre: '', empresa: '', descarte: '' });
+  const rechazado = (): J => ({ lectura: lec('Sin la Promo Navideña, a partir del 1 de enero el Setup vuelve a su tarifa habitual.'), causa: 'oferta' });
+  const resolver = (c: J, textos: string[], intentos: J[] = [rechazado(), rechazado()], contexto = 'general'): J => f('chResolver')({ plan: { ruta: 'modelo', fijo: '', contexto, rubroElegido: '', temas: [], hechos: {} }, intentos, cfg: c, ficha: fichaBase(), eventos: textos.map((t, i) => ({ k: 'texto', c: t, t, seq: i + 1 })) });
+  const FIJO = 'Sobre la Promo Navideña 🎄: es *50% de descuento en la instalación* (Setup), para quien acepte y pague hasta el 31 de diciembre. Desde el 1 de enero la instalación vuelve a su precio regular. Las mensualidades no tienen descuento: Impulso *USD 25/mes*, Crecimiento *USD 50/mes* y Pro *USD 90/mes*.';
   it('QA 1: el resumen (3.ª vez) con la promo trae el Setup con descuento y la mensualidad de cada plan', () => {
     const t = f('chMensajeComplemento')(f('chConPromo')(cfg(), D18), { vez: 1 }).texto as string;
     expect(t).toMatch(/^En resumen 🎄: Setup estándar USD 32,50 con la Promo Navideña \(antes USD 65\), Setup a medida desde USD 62,50 \(antes desde USD 125\), mensualidades sin descuento: Impulso \*USD 25\/mes\*, Crecimiento \*USD 50\/mes\* y Pro \*USD 90\/mes\*\./);
     expect(f('chSimilitud')(t, f('chMensajeComplemento')(f('chConPromo')(cfg(), D18), { vez: 0 }).texto)).toBeLessThan(0.75); // (R6: no calca el complemento anterior)
   });
-  it.each([
-    'A partir del 1 de enero, el Setup Estándar vuelve a USD 65 y el Setup a Medida a desde USD 125 (pago único). Las mensualidades siguen igual: USD 25, USD 50 o USD 90 al mes.',
-    'Sin la Promo Navideña, a partir del 1 de enero el Setup vuelve a su tarifa habitual: *USD 65* el estándar o *desde USD 125* a medida (pago único). Las mensualidades se mantienen igual: Impulso *USD 25/mes*, Crecimiento *USD 50/mes* y Pro *USD 90/mes*.',
-    'Desde el 1 de enero el Setup estándar vuelve a USD 65 y el Setup a medida a desde USD 125. Si pagas antes del 31 de diciembre, te ahorras el 50% de la instalación 🎄. Las mensualidades siguen en USD 25, USD 50 o USD 90 al mes.',
-    'Desde el 1 de enero el Setup estándar vuelve a USD 65 y el Setup a medida a desde USD 125. Las mensualidades no tienen descuento y siguen en USD 25, USD 50 o USD 90 al mes.',
-    'A partir del 1° de enero, el Setup estándar vuelve a USD 65 y el Setup a medida a desde USD 125 (pago único). Las mensualidades siguen igual: USD 25, USD 50 o USD 90 al mes.',
-    'El 50% de descuento en la instalación vale hasta el 31 de diciembre; a partir del 1 de enero el Setup Estándar vuelve a su precio regular.',
-    'El 50% de descuento en el Setup es hasta fin de mes (31 de diciembre); desde el 1 de enero vuelve a su precio regular.',
-    'Las mensualidades no tienen descuento, son Impulso USD 25/mes, Crecimiento USD 50/mes y Pro USD 90/mes.',
-    'La promo es hasta el 31 de diciembre. En enero ya no hay descuento en la instalación.',
-    'A partir del 1 de enero:\n\n• Setup Estándar: USD 65 (pago único)\n• Setup a Medida: desde USD 125 (pago único)\n• Mensualidades: Impulso USD 25/mes, Crecimiento USD 50/mes, Pro USD 90/mes',
-  ])('QA 3: PASA «%s»', (x) => {
-    expect(valida(x + ' ' + CIERRE)).toBe('');
+  it('QA 3 (1): la pregunta de enero con la promo vigente y la respuesta del modelo rechazada por «oferta» recibe el texto fijo, con 25 / 50 / 90 y «31 de diciembre»', () => {
+    const r = resolver(f('chConPromo')(cfg(), D18), [P_ENERO]);
+    expect(r.causas).toEqual(['oferta', 'oferta']);
+    expect(r.origen).toBe('respaldo');
+    expect(r.texto.startsWith(FIJO)).toBe(true);
+    for (const x of [/USD 25\/mes/, /USD 50\/mes/, /USD 90\/mes/, /31 de diciembre/, /1 de enero/]) expect(r.texto).toMatch(x);
+    expect(r.texto.endsWith(f('chSustituir')('{cierrePrecios}', f('chConPromo')(cfg(), D18)))).toBe(true); // (el cierre de precios de la promo, como el resto de los textos de precios)
+    expect(r.texto).not.toMatch(/puedo conectarte directo|Para darte la información exacta/);
   });
-  it.each([
-    ['Las mensualidades no tienen descuento, pero en enero te damos un mes adicional.', 'oferta'],
-    ['Las mensualidades no tienen descuento, aunque el plan Pro tiene descuento en enero para ti.', 'oferta'],
-    ['Tienes 50% de la instalación de regalo y también en la mensualidad hasta el 31 de diciembre.', 'oferta'],
-    ['La Promo Navideña, a partir del 1 de enero, también te rebaja la mensualidad del plan.', 'oferta'],
-    ['Sin descuento el Setup sale USD 65, pero el plan Pro tiene un 20% de rebaja en enero.', 'oferta'],
-    ['A partir del 1 de enero, el Setup Estándar vuelve a USD 65 y lo integramos con SAP sin costo.', ''],
-    ['A partir del 2° de enero el Setup estándar vuelve a USD 65.', 'cifra'],
-    ['En enero también te ahorras el 50% de la instalación.', 'oferta'],
-    ['El 50% de la instalación sigue vigente en enero.', 'oferta'],
-    ['Durante todo enero el Setup Estándar mantiene el 50%.', 'oferta'],
-    ['A partir del 1 de enero se mantiene el 50% de la instalación hasta fin de mes.', 'oferta'],
-    ['Si contratas el 1° de enero, todavía tienes el 50% del Setup.', 'oferta'],
-    ['En enero tienes el 50% de descuento en conveniencia el Setup.', 'oferta'],
-    ['Las mensualidades no tienen descuento ahora, en enero sí.', 'oferta'],
-    ['Las mensualidades no tienen descuento en diciembre; en enero el plan Pro baja.', 'oferta'],
-    ['En enero no termina, sigue el 50% del Setup.', 'oferta'],
-    ['El 50% de la instalación no vence en enero.', 'oferta'],
-    ['El 50% de la instalación no termina el 31 de diciembre, sigue en enero.', 'oferta'],
-    ['El 50% de la instalación ya no termina en diciembre: sigue en enero.', 'oferta'],
-    ['En enero la promo del 50% del Setup no se acaba.', 'oferta'],
-    ['En enero sigue la promo. Tienes el 50% del Setup.', 'oferta'],
-    ['La promo del 50% en la instalación sigue el próximo mes.', 'oferta'],
-    ['Las mensualidades no tienen descuento y siguen bajando en enero.', 'oferta'],
-    ['Las mensualidades no tienen descuento y no cambian: en enero bajan.', 'oferta'],
-    ['En enero, la instalación sigue con 50% de descuento, no vuelve a su precio regular.', 'oferta'],
-    ['El 50% de descuento en el Setup vence recién en febrero.', 'oferta'],
-  ])('QA 3 (negado): NO pasa «%s»', (x, causa) => {
-    const r = valida(x + ' ' + CIERRE);
-    expect(r).not.toBe('');
-    if (causa) expect(r).toBe(causa);
+  it('QA 3 (1b): las cifras salen de la consola (cambian si la consola cambia) y la fecha, del dato de la promo', () => {
+    const c = f('chConPromo')(cfg({ planes: clonar(CFG['planes']).map((p: J) => (p.nombre === 'Pro' ? { ...p, precioUsd: 99 } : p)) }), D18);
+    expect(resolver(c, [P_ENERO]).texto).toMatch(/Pro \*USD 99\/mes\*/);
+    const d = clonar(c); d['datos']['promo']['hasta'] = '2026-12-30T23:59:59-04:00';
+    expect(resolver(d, [P_ENERO]).texto).toMatch(/hasta el 30 de diciembre\. Desde el 31 de diciembre/);
+    const sin = clonar(c); delete sin['datos']['promo']['hasta'];
+    expect(resolver(sin, [P_ENERO]).texto).not.toMatch(/Promo Navideña 🎄: es/); // sin la fecha del dato no se inventa una: respaldo de siempre
   });
-  it('fuera de la promo, «sin descuento» sigue siendo una oferta para el validador (la aclaración solo se quita con la promo vigente)', () => {
-    const v = f('chValidacion')({ cfg: cfg(), plan: { contexto: 'general', rubroElegido: '' }, eventos: [{ k: 'texto', c: '¿Cuánto cuesta?' }], precios: true, ficha: fichaBase() });
-    expect(f('chValidarMensaje')('El Setup estándar es de USD 65 y las mensualidades no tienen descuento, son USD 25, USD 50 o USD 90 al mes. ' + CIERRE, v)).toBe('oferta');
+  it('QA 3 (2): sin promo vigente (01/01/2027) NO sale el texto fijo: el respaldo es el de siempre, byte a byte', () => {
+    const vencida = f('chConPromo')(cfg(), ENE);
+    expect(vencida['promo']).toBeUndefined();
+    const r = resolver(vencida, [P_ENERO]);
+    expect(r.texto).not.toMatch(/Promo Navideña|50% de descuento/);
+    expect(r.texto).toBe(resolver(cfg(), [P_ENERO]).texto); // (la base, sin capa de promo)
+    expect(r.texto).toBe(f('chSustituir')(CFG['datos']['respaldos']['sinDato'], cfg())); // (el de siempre: `sinDato`)
+  });
+  it('QA 3 (3): rechazo por «oferta» cuando el cliente pregunta otra cosa, o rechazo por otra causa: el respaldo de siempre', () => {
+    const c = f('chConPromo')(cfg(), D18);
+    const sinFijo = clonar(c); delete sinFijo['datos']['promo']['respaldos']['vigenciaPromo'];
+    for (const t of ['¿Atienden los domingos?', 'Quiero saber cómo se conecta mi agenda']) expect(resolver(c, [t]).texto, t).toBe(resolver(sinFijo, [t]).texto);
+    const otra: J[] = [{ lectura: lec('Sin la Promo Navideña, a partir del 1 de enero.'), causa: 'corto' }, { lectura: lec('x'), causa: 'corto' }];
+    expect(resolver(c, [P_ENERO], otra).texto).toBe(resolver(sinFijo, [P_ENERO], otra).texto);
+    expect(resolver(c, [P_ENERO], otra).texto).not.toMatch(/Promo Navideña 🎄: es/);
+  });
+  it('QA 3 (4): el texto fijo cabe en un mensaje y sale UNA sola vez, sin ser rechazado de nuevo por el filtro del modelo', () => {
+    const r = resolver(f('chConPromo')(cfg(), D18), [P_ENERO]);
+    expect(r.texto.length).toBeLessThanOrEqual(1000 /* CH_MAX_MENSAJE */);
+    expect(r.texto.split('Sobre la Promo Navideña').length).toBe(2);
+    expect(r.texto.split('Impulso').length).toBe(2);
   });
 });

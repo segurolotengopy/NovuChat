@@ -443,7 +443,7 @@ const CH_INTEGRA_SISTEMA = /\b(?:integra|integran|integrar|integrarse|conecta|co
 const CH_CIFRA_DE_CONSUMO = /\b\d[\d.,]*\s+(?:(?!horas?\b)\w+\s+){0,2}(?:conversaciones?|mensajes?|interacciones?|respuestas?|chats?|intercambios?|clientes?|contactos?|turnos?|usuarios?|consultas?|prospectos?|leads?|citas?|agendas?|productos?|pedidos?)\b|\b(?:conversaciones?|mensajes?|interacciones?|respuestas?)\s+(?:\w+\s+){0,2}\d|\bveinticuatro\b(?!\s+horas?\b)|\b(?:cien|ciento|doscientas?|doscientos|trescientas?|trescientos|cuatrocientas?|cuatrocientos|quinientas?|quinientos|seiscientos|setecientos|ochocientos|novecientos|mil|diez|once|doce|trece|catorce|quince|dieciseis|diecisiete|dieciocho|diecinueve|veinte|veinti\w+|(?:treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa)(?: y \w+)?)\s+(?:(?!horas?\b)\w+\s+){0,2}(?:conversaciones?|mensajes?|interacciones?|respuestas?|chats?|intercambios?|clientes?|contactos?|turnos?|usuarios?|consultas?|prospectos?|leads?|citas?|agendas?|productos?|pedidos?)\b/;
 const CH_ACREDITA_MODELO = /\b(?:valida|validan|validar|validamos|verifica|verifican|verificar|acredita|acreditan|acreditar|comprueba|comprueban|confirma|confirman|confirmar)\w*[^.!?]{0,40}\b(?:pagos?|transferencias?|depositos?|comprobantes?|qr|banco|cobros?|cobra\w*)\b|\b(?:pagos?|transferencias?|depositos?|comprobantes?|cobros?)\b[^.!?]{0,40}\b(?:acreditad\w*|verificad\w*|validad\w*|confirmad\w*|aprobad\w*)\b|\bcon (?:el |tu |su )?(?:\w+ ){0,2}(?:del )?banco\b|\bdirectamente con (?:el )?banco\b/;
 const CH_SISTEMA_CONOCIDO = /\b(?:sap|tigo ?money|tigo|shopify|woocommerce|wix|zapier|odoo|excel|power ?bi|salesforce|hubspot|zoho|mercado ?pago|mercado ?libre|paypal|stripe|binance|yape|plin|f[a]cebook|instagram|messenger|telegram|tiktok|gmail|outlook|slack|trello|notion|airtable|quickbooks|alegra|siigo|erp|crm|banco union|bnb|bisa|bcp|banco economico|banco ganadero|banco mercantil|prodem|pagos? ?net|visa|mastercard|pedidosya|rappi|uber ?eats|google ?pay|apple ?pay|chatgpt|openai|gemini|claude)\b/;
-const CH_NOMBRES_PROPIOS_OK = ['whatsapp', 'meta', 'google', 'calendar', 'sheets', 'qr', 'ia', 'minicrm', 'kanban', 'setup', 'setups', 'estandar', 'medida', 'bolivia', 'business', 'bcb']; // (estandar: «Setup Estándar», como lo escribe el prompt de la promo; sin él, toda respuesta que lo copiaba caía al respaldo, QA 3 del 18/12/2026; business y bcb: «WhatsApp Business», «tipo de cambio oficial del BCB»; «API» NO: solo dentro de la frase «API (oficial) de WhatsApp (Business)», ver `CH_API_PROPIA`)
+const CH_NOMBRES_PROPIOS_OK = ['whatsapp', 'meta', 'google', 'calendar', 'sheets', 'qr', 'ia', 'minicrm', 'kanban', 'setup', 'setups', 'medida', 'bolivia', 'business', 'bcb']; // (business y bcb: «WhatsApp Business», «tipo de cambio oficial del BCB»; «API» NO: solo dentro de la frase «API (oficial) de WhatsApp (Business)», ver `CH_API_PROPIA`)
 // «API» sola es un sistema ajeno («la API de Stripe»); la API OFICIAL de WhatsApp es un diferencial propio de NovuChat (17/12/2026) y solo esa frase se tolera.
 const CH_API_PROPIA = /\bAPI (?:oficial )?de (?:WhatsApp(?: Business)?|Meta)\b|\bAPI (?:oficial )?(?:de )?WhatsApp Business\b|\bWhatsApp Business API\b/g;
 function chSistemaAjeno(t, permitidos, estricto) {
@@ -648,10 +648,16 @@ function chListaMensualidades(cfg, ultimo) {
   const cada = chMensuales(cfg).map((y) => chPlano(y.nombre, 30) + ' *USD ' + chMonto(y.precioUsd) + '/mes*');
   return cada.length > 1 ? cada.slice(0, -1).join(', ') + ultimo + cada[cada.length - 1] : cada.join('');
 }
+// La fecha del dato de la promo (`hasta`, la fecha local que escribe el dato) en palabras: «31 de diciembre»; `masDias` = 1 da el día siguiente («1 de enero»). '' si el dato no la trae.
+function chFechaDePromo(cfg, masDias) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(chTexto((chDatos(cfg).promo || {}).hasta));
+  const d = m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + masDias)) : null;
+  return !d ? '' : d.getUTCDate() + ' de ' + ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][d.getUTCMonth()];
+}
 function chSustituirPromo(t, cfg) {
   const c = chCifrasPromo(cfg);
   if (!c) return '';
-  return chSustituir(t, cfg).replace(/\{(estandar|estandarPromo|medida|medidaPromo|mensual|pct|mensualidades|mensualidadesComas|planesLineas)\}/g, (m, k) => c[k]);
+  return chSustituir(t, cfg).replace(/\{(estandar|estandarPromo|medida|medidaPromo|mensual|pct|mensualidades|mensualidadesComas|planesLineas)\}/g, (m, k) => c[k]).replace(/\{finPromo\}/g, chFechaDePromo(cfg, 0)).replace(/\{inicioRegular\}/g, chFechaDePromo(cfg, 1));
 }
 // La bienvenida de la campaña (la lista de rubros con el texto de la promo). Sin cifras de la consola no hay bienvenida de promo: sale el saludo de siempre.
 function chBienvenidaPromo(cfg, porImagen) {
@@ -1383,7 +1389,7 @@ const CH_PROMO_VIGENCIA_AJENA = /\b(?:extend\w*|ampli\w*|prolong\w*|alarg\w*)\b[
 // (b) la frase de ALCANCE («50% de descuento en la instalación…», «el descuento aplica solo a…») seguida de «, / y / e» más un artículo o posesivo y un sustantivo que cierra
 //     la oración —«… y el soporte.», «… y la capacitación de tu equipo.»—; NO si esa cláusula aclara («las mensualidades mantienen su tarifa»), trae un verbo (es otra
 //     oración: «y la puesta en marcha es rápida») o nombra al propio Setup («, el pago único del Setup»). En todos los casos, salvo «hasta», «antes» o «para quien».
-const CH_PROMO_TRAS_FRASE = /PROMO(?:OK|ALC)(?!\s*[,;]?\s*(?:hasta|antes|para quien|PROMOOK|a partir del? (?:1(?:\s*[°º]|ro)? de )?enero)\b)\s*(?:[,;]\s*(?:(?:y|e|ni|o|mas|más)\s+)?|(?:y|e|ni|o|mas|más)\s+)(?:tambi[eé]n\s+)?(?:en|a|al|para|sobre|del?)\b/iu;
+const CH_PROMO_TRAS_FRASE = /PROMO(?:OK|ALC)(?!\s*[,;]?\s*(?:hasta|antes|para quien|PROMOOK)\b)\s*(?:[,;]\s*(?:(?:y|e|ni|o|mas|más)\s+)?|(?:y|e|ni|o|mas|más)\s+)(?:tambi[eé]n\s+)?(?:en|a|al|para|sobre|del?)\b/iu;
 const CH_PROMO_TRAS_ALCANCE = /PROMOALC(?!\s*,?\s*(?:hasta|antes|para quien|PROMOOK)\b)\s*(?:,\s*(?:(?:y|e)\s+)?|(?:y|e)\s+)(?:tambi[eé]n\s+)?((?:el|la|los|las|lo|tu|tus|su|sus|un|una|unos|unas|nuestro|nuestra|nuestros|nuestras)\s+[^.!?;]*)/giu;
 const CH_PROMO_VERBO = /\b(?:es|son|esta|estan|era|sera|seran|queda\w*|sigue\w*|tiene\w*|incluye\w*|funciona\w*|atiende\w*|responde\w*|acompana\w*|ayuda\w*|puede\w*|podra\w*|va|van|te \w+|se \w+|lo \w+|la \w+ (?:es|son))\b/;
 const CH_PROMO_AUTOREF = /\b(?:pago unico|setup|instalacion|configuracion|conexion oficial)\b/;
@@ -1403,20 +1409,11 @@ const CH_PROMO_PERMITIDA = /(?<![\p{L}\p{N}])(?:promo(?:ci[oó]n)?(?:es)? navide
 // Lo que el modelo SÍ puede escribir de los diferenciales y de las fechas de la promo (cambios 4 y 6, Silvana, 17/12/2026); lo demás sigue bloqueado:
 //  - «31 de diciembre», «1 de enero», «31/12», «enero de 2027»: solo como FECHA (un «31» o un «1» sueltos siguen fuera);
 //  - «validación visual de comprobantes QR» (no afirma que valida pagos) y «cobro en bolivianos / en dólares» (la moneda de cobro, nunca pegada a una cifra);
-//  - «50 % de descuento» (o «el 50 %», 18/12/2026) pegado al Setup o a la instalación de la MISMA oración (la mensualidad sigue bloqueada por `chPromoEnMensualidad`).
-const CH_FECHA_PROMO = /\b(?:31\s+de\s+diciembre|1(?:\s*[°º]|ro)?\s+de\s+enero)\b(?:\s+de\s+(?:2026|2027)\b)?|\b(?:31\s*\/\s*12|1\s*\/\s*1)\b(?:\s*\/\s*(?:2026|2027)\b)?|\b(?:diciembre|enero)\s+de\s+(?:2026|2027)\b|\b(?:de|del)\s+(?:2026|2027)\b/gi;
+//  - «50 % de descuento» pegado al Setup o a la instalación de la MISMA oración (la mensualidad sigue bloqueada por `chPromoEnMensualidad`).
+const CH_FECHA_PROMO = /\b(?:31\s+de\s+diciembre|1\s+de\s+enero)\b(?:\s+de\s+(?:2026|2027)\b)?|\b(?:31\s*\/\s*12|1\s*\/\s*1)\b(?:\s*\/\s*(?:2026|2027)\b)?|\b(?:diciembre|enero)\s+de\s+(?:2026|2027)\b|\b(?:de|del)\s+(?:2026|2027)\b/gi;
 const CH_VISUAL_OK = /\b(?:validacion|revision|verificacion) visual de (?:los |tus |sus )?(?:comprobantes?(?: de pago)?(?: qr)?|qr)\b|\b(?:valida|revisa|verifica)\w* visualmente (?:los |tus |sus |el |un )?comprobantes?(?: de pago)?(?: qr)?\b/g;
 const CH_MONEDA_DE_COBRO = /(?<![\d.,]\s?)\b(?:cobr\w*|pag\w*|precios?|expresad\w*|estan) en (?:bolivianos|dolares)\b/g;
-const CH_DESCUENTO_DEL_SETUP = /(?:(?<=(?:setup|instalaci[oó]n)[^.!?\n]{0,80})|(?=[^.!?\n]*(?:setup|instalaci[oó]n)))\(?\s*50\s*%(?:\s+de\s+descuento)?\s*\)?/giu;
-// LA ACLARACIÓN de que algo NO tiene descuento («las mensualidades no tienen descuento», «sin descuento»), que el MD exige: no es una oferta y se quita, con la promo vigente, antes de la regla
-// de las ofertas (que rechaza «descuento» suelto). No se quita si la oración trae un giro («pero», «además», «aunque», «también»): ahí puede colarse otra rebaja (QA 3 del 18/12/2026).
-const CH_PROMO_SIN_DESCUENTO = /(?<![^.!?\n]*\b(?:pero|adem[aá]s|aunque|sin embargo|tambi[eé]n)\b[^.!?\n]*)(?<![\p{L}\p{N}])(?:sin|no (?:tiene|tienen|lleva|llevan|incluye|incluyen|aplica|aplican|hay|habr[aá])(?: el| ning[uú]n| un)?) descuento(?:\s+(?:en|sobre)\s+(?:la\s+|el\s+)?(?:instalaci[oó]n|setup))?(?![\p{L}\p{N}])(?=(?:\s*[.!?\n]|\s*$)|\s*[:,]\s*(?:(?:son|es|solo)\s+)?(?:(?:impulso|crecimiento|pro|usd|bs|y|e|mensual(?:es)?)(?![\p{L}\p{N}])|\d+(?:[.,]\d+)?|\/\s*mes|[,$\s])+(?:\s*[.!?\n]|\s*$)|\s+y\s+(?:siguen|se mantienen|no cambian)\s*(?:iguales?|en usd[^.!?\n:]*|:\s*(?:(?:son|es|solo)\s+)?(?:(?:impulso|crecimiento|pro|usd|bs|y|e|mensual(?:es)?)(?![\p{L}\p{N}])|\d+(?:[.,]\d+)?|\/\s*mes|[,$\s])+)?(?:\s*[.!?\n]|\s*$))/giu;
-// (PR #1361, método de LISTA BLANCA, decidido por Andres por botón el 18/12/2026: la aclaración solo se quita si cierra la oración o sigue SOLO la lista de precios; cualquier verbo libre la deja a la regla de ofertas.) A (acotada, opción b): el 50 % del Setup/promo con un tiempo, una continuidad o un término en su oración exige la fecha («hasta/antes del 31 de diciembre», «31/12») en el mensaje. B: oración con un tiempo posterior y promo/descuento es oferta salvo forma blanca de término. C: «no termina/vence/se acaba» es oferta.
-const CH_PROMO_50 = /50\s*%|50 por ciento|mitad de(?:l)? precio/, CH_PROMO_FECHA = /(?:hasta|antes|fin de mes|fines de mes|finales de mes)[^.!?;\n]{0,25}31 de diciembre|31\s*\/\s*12/;
-const CH_PROMO_TIEMPO = /\b(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|proximo mes|mes que viene|ano nuevo|2027)\b/, CH_PROMO_FIN_MES = /\b(?:fin|fines|finales) de mes\b/, CH_PROMO_TEMA = /50\s*%|50 por ciento|\b(?:promo\w*|descuento|rebaja|oferta|ahorr\w*|mitad)\b/;
-const CH_PROMO_CONTINUA = /\b(?:sigue\w*|continua\w*|todavia|tambien|aun|vigente|termina\w*|vence\w*|acaba\w*|finaliza\w*|vuelve\w*)\b/;
-const CH_PROMO_BLANCA = /\b(?:vuelve a (?:su )?(?:precio|tarifa) (?:regular|normal|habitual)|ya no (?:hay|habra)|no (?:hay|habra)|termina|se acaba)\b/, CH_PROMO_NO_BLANCA = /\bno (?:se )?(?:termina|vence|acaba|finaliza|vuelve)\w*|\bnunca\b|\b(?:sigue\w*|continua\w*|mantien\w*|todavia|tambien|aun)\b/;
-const chPromoVigenteDespues = (n) => (!CH_PROMO_FECHA.test(n) && n.split(/[.!?;\n]+/).some((o) => CH_PROMO_50.test(o) && /\b(?:setup|instalacion|promo\w*)\b/.test(o) && (CH_PROMO_TIEMPO.test(o) || CH_PROMO_FIN_MES.test(o) || CH_PROMO_CONTINUA.test(o)))) || n.split(/[.!?;\n]+/).some((o) => (/\bno (?:se )?(?:termina|vence|acaba|finaliza)\w*/.test(o) && CH_PROMO_TEMA.test(o)) || ((CH_PROMO_TIEMPO.test(o) || (CH_PROMO_FIN_MES.test(o) && !/31 de diciembre/.test(o))) && CH_PROMO_TEMA.test(o) && !(CH_PROMO_BLANCA.test(o) && !CH_PROMO_NO_BLANCA.test(o))));
+const CH_DESCUENTO_DEL_SETUP = /(?:(?<=(?:setup|instalaci[oó]n)[^.!?\n]{0,80})|(?=[^.!?\n]*(?:setup|instalaci[oó]n)))\(?\s*50\s*%\s+de\s+descuento\s*\)?/giu;
 function chValidarMensaje(texto, v) {
   const t = chLineas(texto);
   let flat = chPlano(t);
@@ -1424,12 +1421,12 @@ function chValidarMensaje(texto, v) {
     // Los cierres de rubro y de precios (los del MD, literales y aprobados por Andres) son texto del dato, no de la redacción: se quitan enteros antes de mirar el resto.
     const ciP = chDatos(v.cfg).cierres || {};
     for (const ci of [ciP.rubro, ciP.precios].map((x) => chPlano(chSustituir(x, v.cfg))).filter((x) => x.length > 20)) flat = flat.split(ci).join(' ' + ci.split(/\s+/).map(() => 'cierre').join(' ') + ' '); // (mismas palabras: el conteo mínimo no cambia)
-    if (chPromoEnMensualidad(cmNorm(flat)) || chPromoVigenteDespues(cmNorm(flat))) return 'oferta';
+    if (chPromoEnMensualidad(cmNorm(flat))) return 'oferta';
     // (compuerta previa, ronda 2: tras una frase permitida no se cuela otra cosa —«… y en el soporte», «… y también en la renovación»— ni otra vigencia que el 31/12)
     const marcado = flat.replace(CH_PROMO_ALCANCE, ' PROMOALC ').replace(CH_DESCUENTO_DEL_SETUP, ' PROMOOK ').replace(CH_PROMO_PERMITIDA, ' PROMOOK ');
     // (PR de la fuga, 15/12: también sin preposición —«… y el soporte», «… y la capacitación»—; salvo lo que el MD dice tras la frase: fin de oración, «hasta», «antes», «para quien»)
     if (CH_PROMO_TRAS_FRASE.test(marcado) || chPromoTrasAlcance(marcado) || CH_PROMO_VIGENCIA_AJENA.test(cmNorm(flat))) return 'oferta';
-    flat = chPlano(marcado.replace(/PROMOOK|PROMOALC/g, ' ').replace(CH_PROMO_SIN_DESCUENTO, ' '));
+    flat = chPlano(marcado.replace(/PROMOOK|PROMOALC/g, ' '));
   }
   if (!/\p{L}/u.test(flat)) return 'vacio';
   const c = chContar(flat);
@@ -1524,6 +1521,7 @@ function chConCierre(msg, cierre) {
   return (partes.join(' ').trim() + ' ' + cierre).trim();
 }
 // El texto de respaldo del contexto (nunca vacío, nunca una muletilla): lo del documento, escrito en el dato.
+const CH_PREGUNTA_DE_PROMO = /\b(?:promo\w*|ofert\w*|descuent\w*|navidad\w*|navide\w*|50|enero|febrero|2027|hasta cuando|sigue\w*|vence\w*|termina\w*|proximo mes|mes que viene|ano nuevo|proximo ano)\b/; // lo escrito trata de la promo o su vigencia: con la causa `oferta` y la promo vigente sale `respaldos.vigenciaPromo` (capa de la promo)
 function chRespaldo(a) {
   const d = chDatos(a.cfg);
   const r = d.respaldos || {};
@@ -1601,7 +1599,9 @@ function chResolver(a) {
   // El respaldo depende de por qué se rechazó al modelo: una función inventada se contesta con «lo evalúa el equipo»; una repetición, con otro texto (nunca el mismo que el anterior).
   const rd = chDatos(a.cfg).respaldos || {};
   const ultimoDicho = chUltimoDelAsistente(a.ficha);
+  const fijoPromo = !buena && !descarte && contexto !== 'datos' && causas.includes('oferta') && CH_PREGUNTA_DE_PROMO.test(chNorm(textos.join(' '))) ? chSustituirPromo(rd.vigenciaPromo, a.cfg) : ''; // (promo vigente: sin ella `cfg.promo` no existe y la clave tampoco)
   if (causas.includes('funcion_inventada') && chTexto(rd.noDocumentado) !== '') { respaldo.texto = chSustituir(rd.noDocumentado, a.cfg); respaldo.evento = 'no_documentado'; }
+  else if (fijoPromo !== '' && chFechaDePromo(a.cfg, 0) !== '') { respaldo.texto = fijoPromo; respaldo.evento = a.plan.contexto || 'respuesta'; }
   else if (ultimoDicho !== '' && ((causas.includes('repite') && !descarte) || (['general', 'rubro', 'multiple', 'otro', 'otroRespuesta', 'abierta', 'empresa'].includes(contexto) && chSimilitud(respaldo.texto, ultimoDicho) >= CH_UMBRAL_REPITE))) {
     const otro = [chSustituir(rd.complemento, a.cfg), chSustituir(rd.equipo, a.cfg)].find((x) => chTexto(x) !== '' && chSimilitud(x, ultimoDicho) < CH_UMBRAL_REPITE);
     if (otro) { respaldo.texto = otro; respaldo.evento = 'complemento'; }

@@ -421,7 +421,7 @@ function propiedades(w: W, t: T, from: string, entrada: string, tiposSinBotones:
     const sinPermitidos = c.replace(/\b(?:los\s+)?7\s+d[ií]as(?:\s+(?:de|a)\s+la\s+semana)?\b(?!\s+(?:de\s+prueba|gratis|gratuit\w*|libres?|sin\s+costo|de\s+garant\w*|extra))/gi, ' ').replace(/\b24\s*\/\s*7\b|\b24\s+horas\b/gi, ' ').replace(/USD (65|125|25|50|90)\b(?:\/mes)?/g, ' ')
       // (la PROMO de temporada, 14/12/2026: sus cifras las calcula el código desde la consola —50 %, 32,50, 62,50— y su vigencia «31 de diciembre» / «31/12»)
       .replace(/USD (32,50|62,50)(?![\d,])|\b50\s*%|\b31 de diciembre\b|\b31\s*\/\s*12\b/g, ' ')
-      .replace(/\b1(?:\s*[°º]|ro)? de enero\b/g, ' ') // (18/12/2026: «1° de enero» y «1ro de enero», como en `CH_FECHA_PROMO`)
+      .replace(/\b1 de enero\b/g, ' ')
       // (17/12/2026, Andres 3: los topes de cada plan —conversaciones, agendas y productos— salen de la consola y el modelo y el código pueden nombrarlos)
       .replace(/\bhasta (?:200|500|1\.000) conversaciones\b|\b(?:hasta )?(?:1|5|10) agendas?\b|\bhasta (?:20|100|500) productos\b/g, ' ');
     // (el complemento de los planes trae a propósito los tamaños de agendas y de catálogo; ver `complementoPlanes`)
@@ -5576,40 +5576,20 @@ describe('arreglo del 18/12/2026: QA 1 y QA 3 de las pruebas reales, con el hist
     for (const x of [/Setup estándar USD 65/, /desde USD 125/, /Impulso \*USD 25\/mes\*/, /Crecimiento \*USD 50\/mes\*/, /Pro \*USD 90\/mes\*/]) expect(c).toMatch(x);
     expect(c).not.toMatch(/32,50|62,50|Navide/);
   });
-  // Respuestas correctas como las escribe Haiku con el prompt de la promo: cada una caía al respaldo antes del arreglo (la causa, a la derecha).
-  const HAIKU: [string, string][] = [
-    ['A partir del 1 de enero, el Setup Estándar vuelve a USD 65 y el Setup a Medida a desde USD 125 (pago único). Las mensualidades siguen igual: USD 25, USD 50 o USD 90 al mes. ' + CIERRE_EQ, 'sistema: «Estándar» con mayúscula'],
-    ['Sin la Promo Navideña, a partir del 1 de enero el Setup vuelve a su tarifa habitual: *USD 65* el estándar o *desde USD 125* a medida (pago único). Las mensualidades se mantienen igual: Impulso *USD 25/mes*, Crecimiento *USD 50/mes* y Pro *USD 90/mes*. ' + CIERRE_EQ, 'oferta: «Promo Navideña, a partir…»'],
-    ['Desde el 1 de enero el Setup estándar vuelve a USD 65 y el Setup a medida a desde USD 125 (pago único). Las mensualidades siguen en USD 25, USD 50 o USD 90 al mes. Si pagas antes del 31 de diciembre, te ahorras el 50% de la instalación 🎄. ' + CIERRE_EQ, 'oferta: «el 50% de la instalación»'],
-    ['Desde el 1 de enero el Setup estándar vuelve a USD 65 y el Setup a medida a desde USD 125. Las mensualidades no tienen descuento y siguen en USD 25, USD 50 o USD 90 al mes. ' + CIERRE_EQ, 'oferta: «no tienen descuento»'],
-    ['A partir del 1° de enero, el Setup estándar vuelve a USD 65 y el Setup a medida a desde USD 125 (pago único). Las mensualidades siguen igual: USD 25, USD 50 o USD 90 al mes. ' + CIERRE_EQ, 'cifra: «1°»'],
-  ];
-  it.each(HAIKU)('QA 3 (real): «¿Y sin la promo, si contrato en enero cuánto me costaría?» → la respuesta del modelo llega al cliente, sin reintento ni respaldo (%#: %s)', (r) => {
-    const { w, j } = mundo();
-    w.modelo.con = dice(r);
-    const t = j.texto('¿Y sin la promo, si contrato en enero cuánto me costaría?');
-    expect(w.modelo.llamadas).toHaveLength(1);
-    expect(w.modelo.reintentos).toHaveLength(0);
-    expect(todo(t)).toContain(r.slice(0, 40));
-    expect(todo(t)).not.toMatch(/puedo conectarte directo|Para darte la información exacta/);
-  });
   it('QA 3: el prompt le da al modelo la tarifa regular de enero (USD 65, desde USD 125, el 1 de enero) y la mensualidad de cada plan', () => {
     const { w, j } = mundo();
-    w.modelo.con = dice(HAIKU[0]![0]);
+    w.modelo.con = dice('A partir del 1 de enero, el Setup Estándar vuelve a USD 65. ' + CIERRE_EQ);
     j.texto('¿Y sin la promo, si contrato en enero cuánto me costaría?');
     const p = JSON.stringify(w.modelo.llamadas[0]!.cuerpo);
     for (const x of ['1 de enero', 'USD 65', 'desde USD 125', 'Plan Impulso: USD 25/mes', 'Plan Crecimiento: USD 50/mes', 'Plan Pro: USD 90/mes', 'PROMO VIGENTE']) expect(p, x).toContain(x);
   });
-  // NEGADO: lo que el arreglo abre no deja pasar una rebaja de la mensualidad ni otra vigencia.
-  it.each([
-    'Las mensualidades no tienen descuento, aunque el plan Pro tiene descuento en enero para ti. ',
-    'La Promo Navideña, a partir del 1 de enero, también te rebaja la mensualidad del plan. ',
-    'Tienes 50% de la instalación de regalo y también en la mensualidad hasta el 31 de diciembre. ',
-    'Sin descuento el Setup sale USD 65, pero el plan Pro tiene un 20% de rebaja en enero. ',
-  ])('QA 3 (negado): «%s» no llega al cliente', (x) => {
+  it('QA 3 (respuesta fija): la pregunta de enero con la promo vigente, si el filtro rechaza la respuesta del modelo por «oferta», recibe el texto fijo (25 / 50 / 90 y 31 de diciembre), en UN mensaje', () => {
     const { w, j } = mundo();
-    w.modelo.con = dice(x + CIERRE_EQ);
+    w.modelo.con = dice('Sin la Promo Navideña, a partir del 1 de enero el Setup vuelve a su tarifa habitual: *USD 65* el estándar o *desde USD 125* a medida (pago único). Las mensualidades se mantienen igual: Impulso *USD 25/mes*, Crecimiento *USD 50/mes* y Pro *USD 90/mes*. ' + CIERRE_EQ);
     const t = j.texto('¿Y sin la promo, si contrato en enero cuánto me costaría?');
-    expect(todo(t)).not.toContain(x.trim().slice(0, 30));
+    expect(t.aMi).toHaveLength(1);
+    const c = todo(t);
+    for (const x of [/Sobre la Promo Navideña/, /hasta el 31 de diciembre/, /Desde el 1 de enero la instalación vuelve a su precio regular/, /Impulso \*USD 25\/mes\*/, /Crecimiento \*USD 50\/mes\*/, /Pro \*USD 90\/mes\*/]) expect(c).toMatch(x);
+    expect(c).not.toMatch(/Para darte la información exacta/);
   });
 });
