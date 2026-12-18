@@ -23,6 +23,8 @@ import { GEMELOS_DE_CORE, textoConSembrado } from '../../lib/gemelos-de-core';
 import type { Flujo, J } from '../../lib/flujo';
 import { PRODUCCION, PRUEBA } from './mundo';
 import { RUTAS_RELATIVAS_E3 } from './librerias-comunes-e3';
+/** Los 2 nodos de la cadena de Claude Haiku 5.5 (opción `modelo`, 18/12/2026). */
+const NODOS_DE_CLAUDE = ['Preparar pedido (Conversar con el modelo)', 'Conversar con el modelo (Anthropic)'];
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const RAIZ = join(AQUI, '../../../..');
@@ -36,19 +38,19 @@ const nombres = (f: Flujo): string[] => (f.nodes as J[]).map((x) => String(x['na
 const corrida = (...args: string[]) => spawnSync(process.execPath, [join(CARPETA, 'construir.mjs'), ...args], { encoding: 'utf8', env: entornoDelEmulador({}) });
 
 describe('tamaño y composición', () => {
-  it('como máximo 72 nodos (2 del indicador de escritura, 21/11/2026; 47 + 9 del guardado de medios + el nodo que trae el catálogo + 4 del guardado de la imagen saliente + 1 el webhook del carrito, excepción D9-a de Andres, 24/11/2026): producción 64 exactos, prueba 58; +8 la rama del miniCRM (módulo `crm`, 14/12/2026, reclamo de Andres; mismo caso que Walisuma): producción 72 exactos, prueba 66', () => {
-    expect(PRODUCCION.nodes.length).toBe(72);
-    expect(PRUEBA.nodes.length).toBe(66);
-    expect(C.TOPE_DE_NODOS).toBe(72);
+  it('como máximo 74 nodos (+2 de la llamada a Claude Haiku 5.5, 18/12/2026; 2 del indicador de escritura, 21/11/2026; 47 + 9 del guardado de medios + el nodo que trae el catálogo + 4 del guardado de la imagen saliente + 1 el webhook del carrito, excepción D9-a de Andres, 24/11/2026): producción 64 exactos, prueba 58; +8 la rama del miniCRM (módulo `crm`, 14/12/2026, reclamo de Andres; mismo caso que Walisuma): producción 72 exactos, prueba 66', () => {
+    expect(PRODUCCION.nodes.length).toBe(74);
+    expect(PRUEBA.nodes.length).toBe(68);
+    expect(C.TOPE_DE_NODOS).toBe(74);
   });
   it('los 11 nodos del PR-3 están (el esqueleto de 36 más 11), sin repetirse', () => {
     for (const n of C.NODOS_DEL_PR3 as string[]) { expect(nombres(PRODUCCION)).toContain(n); expect(nombres(PRUEBA)).toContain(n); }
     expect(new Set(C.NODOS_DEL_PR3).size).toBe(11);
   });
-  it('NEGADO: un flujo con más de 72 nodos viola la guardia', () => {
+  it('NEGADO: un flujo con más de 74 nodos viola la guardia', () => {
     const f = clonar(PRODUCCION);
     for (let i = 0; i < 1; i++) f.nodes.push({ id: `extra-${i}`, name: `Extra ${i}`, type: 'n8n-nodes-base.noOp', typeVersion: 1, position: [0, 0], parameters: {} } as never);
-    expect(C.guardias('produccion', f).join(' ')).toMatch(/tiene 73 nodos y el tope es 72/);
+    expect(C.guardias('produccion', f).join(' ')).toMatch(/tiene 75 nodos y el tope es 74/);
   });
   it('los id de nodo son nombres cortos (nunca UUID) y los nombres y los id no se repiten', () => {
     for (const f of [PRODUCCION, PRUEBA]) {
@@ -69,7 +71,7 @@ describe('tamaño y composición', () => {
     const SALIDA = ['Armar mensajes', '¿Meta aceptó?', '¿Enviar de verdad?', 'Enviar a WhatsApp', '¿Falló el envío?', 'Enviar respaldo', '¿Reportar? (saliente)', 'Reportar mensaje (saliente)', 'Resumen del turno'];
     const todos = [...C.NODOS_DEL_RECEPTOR, ...ENTRADA, 'Puerta del turno', ...MEDIOS, ...SALIDA, ...C.NODOS_DEL_PR3, ...GUARDADO, ...SALIENTE, ...INDICADOR];
     expect(new Set(todos).size).toBe(63);
-    expect([...nombres(PRODUCCION)].sort()).toEqual([...todos, ...NODOS_DE_CRM, WEBHOOK_DEL_CARRITO].sort());
+    expect([...nombres(PRODUCCION)].sort()).toEqual([...todos, ...NODOS_DE_CRM, WEBHOOK_DEL_CARRITO, ...NODOS_DE_CLAUDE].sort());   // + los 2 de la cadena de Claude Haiku 5.5 (18/12/2026)
     expect([...nombres(PRUEBA)]).not.toContain(WEBHOOK_DEL_CARRITO);
     expect([...nombres(PRUEBA)].filter((n) => (NODOS_DE_CRM as string[]).includes(n)).length).toBe(8);
   });
@@ -146,8 +148,11 @@ describe('el flujo completo: conexiones y guardias de la venta', () => {
   const c = PRODUCCION.connections as J;
   it('cada empalme del PR-3 existe (EMPALMES_DEL_PR3) y la guardia lo exige (NEGADO si se corta)', () => {
     expect(C.EMPALMES_DEL_PR3.length).toBeGreaterThanOrEqual(19);
-    for (const [de, a] of C.EMPALMES_DEL_PR3 as [string, string][]) expect(JSON.stringify(c[de]), `${de} → ${a}`).toContain(`"${a}"`);
-    for (const [de, a] of C.EMPALMES_DEL_PR3 as [string, string][]) {
+    // Haiku 5.5 (18/12/2026): la entrada a «Conversar con el modelo» llega por la cadena de Claude, que empieza en «Preparar pedido (Conversar con el modelo)»; el resto de los empalmes no cambia.
+    const real = (a: string): string => (a === 'Conversar con el modelo' ? 'Preparar pedido (Conversar con el modelo)' : a);
+    for (const [de, a0] of C.EMPALMES_DEL_PR3 as [string, string][]) { const a = real(a0); expect(JSON.stringify(c[de]), `${de} → ${a}`).toContain(`"${a}"`); }
+    for (const [de, a0] of C.EMPALMES_DEL_PR3 as [string, string][]) {
+      const a = real(a0);
       const f = clonar(PRODUCCION);
       for (const o of ((f.connections as J)[de].main as J[][])) { const i = o.findIndex((x: J) => x['node'] === a); if (i >= 0) o.splice(i, 1); }
       expect(C.guardias('produccion', f).join(' '), `${de} → ${a}`).toMatch(new RegExp(`«${de.replace(/[?¿()]/g, '.')}» no está conectado a «${a.replace(/[?¿()]/g, '.')}»|tiene que ir a «Decidir turno»|único nodo sin entradas`));
@@ -285,8 +290,8 @@ describe('versionado, no publicable y datos', () => {
   it('`--verificar` sale 0: los dos JSON versionados son lo que arma la plantilla', () => {
     const r = corrida('--verificar');
     expect(r.status, r.stderr).toBe(0);
-    expect(r.stdout).toMatch(/casa-bermejo\.json al día \(72 nodos\)/);
-    expect(r.stdout).toMatch(/casa-bermejo\.prueba\.json al día \(66 nodos\)/);
+    expect(r.stdout).toMatch(/casa-bermejo\.json al día \(74 nodos\)/);
+    expect(r.stdout).toMatch(/casa-bermejo\.prueba\.json al día \(68 nodos\)/);
   });
   it('`--publicable` FALLA hoy, con un mensaje claro: quedan marcadores REEMPLAZAR_* (entre ellos el estado de la plantilla de 10 variables) y el costo de entrega sin declarar; el respaldo de 4 variables ya está aprobado', () => {
     const r = corrida('--publicable');

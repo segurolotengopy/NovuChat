@@ -33,7 +33,8 @@ export const ARCHIVO_DE_DATOS = join(AQUI, '../../../admin/scripts/datos/casa-be
 // +4: la rama del guardado de la IMAGEN SALIENTE del asistente (QR por media id; plan del 16/11/2026, bloque 2a): «Preparar guardado (saliente)», «Pedir imagen a Meta…», «Descargar imagen de Meta…» y «Guardar imagen enviada». 57 → 61: aprobación de Andres pendiente (docs/versiones-por-cliente.md).
 // +1 el webhook «Carrito del catálogo» (B4; excepción de tope aprobada por Andres, D9-a, 24/11/2026: 63 → 64): solo en la variante de producción (la de prueba queda en 58). docs/versiones-por-cliente.md.
 // +8 la rama del miniCRM (`ramaCrm`, módulo `crm`; 14/12/2026, reclamo de Andres: Casa Bermejo estaba en producción sin miniCRM, y todos los comercios lo llevan; mismo caso que Walisuma, 56 → 64): 64 → 72, declarado en docs/versiones-por-cliente.md.
-export const TOPE_DE_NODOS = 72; // +2 el indicador de escritura (21/11/2026, Andres)
+// +2 la llamada a Claude Haiku 5.5 (opción `modelo`, 18/12/2026, orden de Andres): «Preparar pedido» y «Conversar con el modelo (Anthropic)» por variante: 72 → 74 en producción y 66 → 68 en prueba.
+export const TOPE_DE_NODOS = 74; // +2 el indicador de escritura (21/11/2026, Andres)
 // El tenant de este flujo para el marcador de la ruta del webhook del carrito (`REEMPLAZAR_RUTA_CARRITO_CASA_BERMEJO`).
 export const TENANT = 'casa-bermejo';
 export const FLUJO_PRODUCCION = 'casa-bermejo.json';
@@ -168,6 +169,8 @@ const armador = crearArmadorDeVenta({
   archivoDeDatos: ARCHIVO_DE_DATOS,
   flujos: { produccion: FLUJO_PRODUCCION, prueba: FLUJO_PRUEBA },
   topeDeNodos: TOPE_DE_NODOS,
+  // Claude Haiku 5.5 (orden de Andres, 18/12/2026). La credencial va por NOMBRE (la misma del chat de NovuChat y de CEAMI); el modelo de Gemini de «Config base» sigue para la lectura de imágenes y audio.
+  modelo: { proveedor: 'anthropic', id: 'claude-haiku-5-5', credencial: 'Anthropic NovuChat' },
   config: CONFIG_BASE,
   formasConfig: FORMAS_CONFIG,
   credenciales: ['ingesta', 'graph', 'graphPrueba', 'entradaPrueba', 'gemini', 'geminiPrueba', 'catalogo', 'catalogoPrueba'],

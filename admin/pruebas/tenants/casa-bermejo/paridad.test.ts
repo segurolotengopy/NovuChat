@@ -15,7 +15,7 @@ import type { Flujo } from '../../lib/flujo';
 import { alOrdenViejo } from '../../modulos/crm/orden-de-lecturas';
 import { PRODUCCION } from './mundo';
 import {
-  DIFERENCIAS_ANTERIORES, DIFERENCIAS_CUERPO_DEL_MODELO, DIFERENCIAS_DECLARADAS, GUIONES, GUIONES_PENDIENTES, canonico, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
+  DIFERENCIAS_ANTERIORES, DIFERENCIAS_CUERPO_DEL_MODELO, DIFERENCIAS_DECLARADAS, DIFERENCIAS_HAIKU, GUIONES, GUIONES_PENDIENTES, canonico, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
   type DiferenciaDeclarada, type ResultadoGuion,
 } from './paridad';
 
@@ -25,6 +25,20 @@ const BYTES_CONGELADOS = readFileSync(new URL('../../fixtures/casa-bermejo.main-
 const SHA256_CONGELADO = '64412b1ccd9547d5b5653bd5ba5ecc3ce46fe0ab3f493a1069bdf227a4625d60';
 const ANTES_F = JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo;
 const AHORA_F: Flujo = PRODUCCION;
+
+/** Deshace SOLO la cadena de Claude de la opción `modelo` (18/12/2026): quita «Preparar pedido (Conversar con el modelo)» y «Conversar con el modelo (Anthropic)», pone el nodo de Gemini de ANTES y vuelve a conectar su entrada. Lo demás queda como está. */
+function alModeloViejo(f: Flujo, antes: Flujo): Flujo {
+  const PREPARAR = 'Preparar pedido (Conversar con el modelo)';
+  const HTTP = 'Conversar con el modelo (Anthropic)';
+  const c = JSON.parse(JSON.stringify(f)) as Flujo;
+  const viejo = antes.nodes.find((n) => n.name === 'Conversar con el modelo');
+  if (!viejo) throw new Error('el ANTES no trae «Conversar con el modelo»');
+  c.nodes = c.nodes.filter((n) => n.name !== PREPARAR && n.name !== HTTP).map((n) => (n.name === 'Conversar con el modelo' ? (JSON.parse(JSON.stringify(viejo)) as typeof n) : n));
+  delete c.connections[PREPARAR];
+  delete c.connections[HTTP];
+  for (const salidas of Object.values(c.connections)) for (const lista of salidas['main'] ?? []) for (const d of lista ?? []) if (d.node === PREPARAR) d.node = 'Conversar con el modelo';
+  return c;
+}
 
 /** Todos los textos de un valor JSON (cadenas), a cualquier profundidad. */
 const cadenas = (v: unknown, salida: string[] = []): string[] => {
@@ -67,7 +81,8 @@ describe('1. la copia congelada es la que se dice', () => {
     }) }));
     const ahoraF = JSON.parse(disco.toString('utf8')) as Flujo;
     // 17/12/2026: admite SOLO el nuevo orden de lecturas del miniCRM (conexiones de esos cuatro nodos, posición, executeOnce y los dos lookupValue); `alOrdenViejo` lo deshace y nada más.
-    expect(sinCodigoNiDatos(alOrdenViejo(ahoraF))).toEqual(sinCodigoNiDatos(ANTES_F));
+    // 18/12/2026 (Haiku 5.5): admite SOLO la cadena de Claude en lugar de la llamada a Gemini (`alModeloViejo`: quita los dos nodos nuevos, devuelve el nodo «Conversar con el modelo» de ANTES y reconecta la entrada); nada más.
+    expect(sinCodigoNiDatos(alModeloViejo(alOrdenViejo(ahoraF), ANTES_F))).toEqual(sinCodigoNiDatos(ANTES_F));
     // «Config base»: cada asignación de ANTES sigue con el mismo nombre, tipo y valor; las únicas nuevas son los datos del tenant (`datosDelTenant` del manifiesto).
     const asignaciones = (f: Flujo): Record<string, unknown>[] => (((f.nodes.find((n) => n.name === 'Config base')!.parameters as Record<string, unknown>)['assignments'] as Record<string, unknown>)['assignments']) as Record<string, unknown>[];
     const sinId = (x: Record<string, unknown>): unknown => ({ name: x['name'], type: x['type'], value: x['value'] });
@@ -189,8 +204,8 @@ describe('5. la tabla de diferencias declaradas solo puede achicarse', () => {
   it('hoy tiene la fila del reclamo del nombre (14/12) y las de los reclamos de la auditoría (15/12), y cada fila exige guion, turno, campo, porqué y quién la autorizó', () => {
     // E5/E6 (integrador, 18/12/2026): a las filas de antes se suman las del prompt nuevo de Silvana (agente H: solo `systemInstruction`, turno «*») y las de los ajustes del nodo «Decidir turno» (agente F).
     const delPrompt = DIFERENCIAS_ANTERIORES.filter((d) => d.porque.startsWith('Prompt nuevo de Silvana'));
-    expect(delPrompt).toHaveLength(63);
-    for (const d of delPrompt) { expect(d.turno).toBe('*'); expect(d.campo).toMatch(/^(?:modelo\[\d+\]|llamadas\[\d+\]\.cuerpo)\.systemInstruction$/); }
+    expect(delPrompt).toHaveLength(31);   // 63 − 32: con Haiku 5.5 (18/12/2026) las filas `modelo[0].systemInstruction` ya no ocurren y las cubre `DIFERENCIAS_HAIKU`; quedan las `llamadas[N].cuerpo.systemInstruction`
+    for (const d of delPrompt) { expect(d.turno).toBe('*'); expect(d.campo).toMatch(/^llamadas\[\d+\]\.cuerpo\.systemInstruction$/); }
     const deF = DIFERENCIAS_ANTERIORES.filter((d) => /^(?:Ajuste de Silvana n\.º [25],|«Persona real»)/.test(d.porque));
     expect(deF).toHaveLength(15);   // agente F (18/12/2026): n.º 2, n.º 5 y «persona real» (17, menos 2 que la variante amplia de la identidad, del integrador, dejó sin uso)
     const silvanaPrevalece = DIFERENCIAS_ANTERIORES.filter((d) => d.porque.startsWith('Casos 3 y 4 de Silvana n.º 5'));
@@ -206,9 +221,15 @@ describe('5. la tabla de diferencias declaradas solo puede achicarse', () => {
   });
   it('los ajustes de Silvana n.º 6 y n.º 2 (18/12/2026) declaran SOLO el cuerpo del modelo (`llamadas` y `modelo`), en 130 turnos, y nada de lo que reciben el cliente o el comercio', () => {
     expect(DIFERENCIAS_CUERPO_DEL_MODELO).toHaveLength(130 * 2);
-    expect(DIFERENCIAS_DECLARADAS).toHaveLength(DIFERENCIAS_ANTERIORES.length + DIFERENCIAS_CUERPO_DEL_MODELO.length);
+    expect(DIFERENCIAS_DECLARADAS).toHaveLength(DIFERENCIAS_ANTERIORES.length + DIFERENCIAS_CUERPO_DEL_MODELO.length + DIFERENCIAS_HAIKU.length);
     expect([...new Set(DIFERENCIAS_CUERPO_DEL_MODELO.map((d) => d.campo))].sort()).toEqual(['llamadas', 'modelo']);
     for (const d of DIFERENCIAS_CUERPO_DEL_MODELO) { expect(typeof d.turno).toBe('number'); expect(d.porque).toMatch(/Ajuste de Silvana n\.º 6 y n\.º 2, botón de Andres 17\/12\/2026/); expect(GUIONES.map((g) => g.nombre)).toContain(d.guion); }
+  });
+  it('Claude Haiku 5.5 (18/12/2026, orden de Andres) declara SOLO la llamada al modelo (`llamadas` y `modelo`), en los mismos 130 turnos, con su motivo y su autor, y nada de lo que reciben el cliente o el comercio', () => {
+    expect(DIFERENCIAS_HAIKU).toHaveLength(130 * 2);
+    expect([...new Set(DIFERENCIAS_HAIKU.map((d) => d.campo))].sort()).toEqual(['llamadas', 'modelo']);
+    for (const d of DIFERENCIAS_HAIKU) { expect(typeof d.turno).toBe('number'); expect(d.porque).toMatch(/^Haiku 5\.5, orden de Andres 18\/12\/2026/); expect(d.autorizadoPor).toMatch(/Andres, orden del 18\/12\/2026/); expect(GUIONES.map((g) => g.nombre)).toContain(d.guion); }
+    expect(new Set(DIFERENCIAS_HAIKU.map((d) => `${d.guion}|${d.turno}`))).toEqual(new Set(DIFERENCIAS_CUERPO_DEL_MODELO.map((d) => `${d.guion}|${d.turno}`)));
   });
   it('NEGADO: una declarada que NO ocurre se delata como «sin uso» (la tabla no puede acumular filas muertas)', () => {
     const c = compararConDetalle(ANTES, AHORA, [{ guion: 'venta-bo-valido', turno: 1, campo: 'mensajes[0].payload.text.body', porque: 'prueba de una fila muerta de la tabla', autorizadoPor: 'la prueba' }]);

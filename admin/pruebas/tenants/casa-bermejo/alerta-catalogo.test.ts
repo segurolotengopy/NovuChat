@@ -170,8 +170,8 @@ describe('un defecto del catálogo lleva su causa en el aviso que ya sale', () =
     expect(t.fallo).toBeNull();
     expect(w.sd['casabermejoAlertas']).toBeUndefined();
   });
-  it('el flujo no crece: 72 nodos en producción y 66 en prueba (el webhook del carrito, D9-a; 57 y 52 más los 2 del indicador de escritura (21/11/2026), los 4 de la rama del guardado de la imagen saliente y los 8 de la rama del miniCRM, 14/12/2026)', () => {
-    expect(PRODUCCION.nodes).toHaveLength(72);
-    expect(PRUEBA.nodes).toHaveLength(66);
+  it('el flujo no crece: 74 nodos en producción y 68 en prueba (+2 de la llamada a Claude Haiku 5.5, 18/12/2026; el webhook del carrito, D9-a; 57 y 52 más los 2 del indicador de escritura (21/11/2026), los 4 de la rama del guardado de la imagen saliente y los 8 de la rama del miniCRM, 14/12/2026)', () => {
+    expect(PRODUCCION.nodes).toHaveLength(74);
+    expect(PRUEBA.nodes).toHaveLength(68);
   });
 });

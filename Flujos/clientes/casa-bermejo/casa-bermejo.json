@@ -1304,38 +1304,76 @@
       "notes": "Solo hay llamada al modelo en una conversación libre con la puerta abierta: pausa por persona = CERO llamadas."
     },
     {
-      "id": "conversar",
-      "name": "Conversar con el modelo",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "id": "preparar-pedido-conversar-con-el-modelo",
+      "name": "Preparar pedido (Conversar con el modelo)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         5000,
         200
       ],
-      "credentials": {
-        "googlePalmApi": {
-          "id": "",
-          "name": "REEMPLAZAR_CREDENCIAL_GEMINI"
-        }
+      "parameters": {
+        "jsCode": "// PROVEEDOR DEL MODELO (módulo común, prefijo `md`): lo que traen los nodos Code que hablan con Anthropic. Sin globales de Node (el Code de n8n no tiene URL, Buffer ni crypto).\n//   mdPedido(cuerpo, modelo)  → el cuerpo de POST /v1/messages, armado desde el cuerpo con forma de Gemini (`systemInstruction`, `contents`, `generationConfig`) que el flujo ya construye.\n//   mdRespuesta(json)         → la respuesta de Anthropic con la FORMA DE GEMINI (`candidates[0].content.parts[0].text`), o `{ error }`. El código de después no cambia.\n// Salida JSON: `tools` con una sola herramienta y `tool_choice` forzado (con la herramienta forzada, Haiku 5.5 no gasta tokens pensando); el `responseSchema` de Gemini se convierte a JSON Schema (tipos en minúscula, `nullable` pasa a [t, 'null']).\n// Errores: todo lo que no sea una respuesta completa (429, 5xx, 529, un fallo de red) sale como `{ error }` y toma el camino de respaldo de hoy. `stop_reason` max_tokens o refusal\n// sale como texto vacío: el flujo lo cuenta como «formato» y lo manda al único reintento que ya existe.\nconst MD_VERSION_ANTHROPIC = '2023-06-01';\nconst MD_HERRAMIENTA = 'responder';\nconst MD_MAX_TOKENS_POR_OMISION = 1024;\n// Las claves de un esquema de Gemini que valen igual en JSON Schema.\nconst MD_CLAVES_DE_ESQUEMA = ['description', 'enum', 'required', 'minimum', 'maximum', 'minItems', 'maxItems', 'minLength', 'maxLength', 'pattern'];\nfunction mdEsquema(s) {\n  if (!s || typeof s !== 'object' || Array.isArray(s)) return {};\n  const o = {};\n  for (const k of MD_CLAVES_DE_ESQUEMA) if (s[k] !== undefined) o[k] = Array.isArray(s[k]) ? s[k].slice() : s[k];\n  const t = typeof s.type === 'string' ? s.type.toLowerCase() : '';\n  if (t) o.type = s.nullable === true ? [t, 'null'] : t;\n  if (s.nullable === true && Array.isArray(o.enum) && o.enum.indexOf(null) < 0) o.enum.push(null);\n  if (s.properties && typeof s.properties === 'object') {\n    o.properties = {};\n    for (const k of Object.keys(s.properties)) o.properties[k] = mdEsquema(s.properties[k]);\n  }\n  if (s.items) o.items = mdEsquema(s.items);\n  return o;\n}\nfunction mdBloques(partes) {\n  const b = [];\n  for (const p of Array.isArray(partes) ? partes : []) if (p && typeof p.text === 'string' && p.text !== '') b.push({ type: 'text', text: p.text });\n  return b;\n}\nfunction mdPedido(cuerpo, modelo) {\n  const c = cuerpo && typeof cuerpo === 'object' ? cuerpo : {};\n  const g = c.generationConfig && typeof c.generationConfig === 'object' ? c.generationConfig : {};\n  const mensajes = [];\n  for (const m of Array.isArray(c.contents) ? c.contents : []) {\n    const rol = m && m.role === 'model' ? 'assistant' : 'user';\n    const bloques = mdBloques(m && m.parts);\n    if (!bloques.length) continue;\n    const ultimo = mensajes[mensajes.length - 1];\n    if (ultimo && ultimo.role === rol) ultimo.content = ultimo.content.concat(bloques);\n    else mensajes.push({ role: rol, content: bloques });\n  }\n  while (mensajes.length && mensajes[0].role !== 'user') mensajes.shift();\n  const pedido = { model: String(modelo || ''), max_tokens: Number(g.maxOutputTokens) > 0 ? Math.floor(Number(g.maxOutputTokens)) : MD_MAX_TOKENS_POR_OMISION, messages: mensajes };\n  const sistema = mdBloques(c.systemInstruction && c.systemInstruction.parts).map((x) => x.text).join('\\n');\n  // CACHÉ DE PROMPT: las instrucciones del sistema son estáticas (la fecha y el turno van en `messages`), así que llevan una marca `cache_control` de 5 minutos.\n  // Cubre la herramienta y el sistema (el orden de la caché es tools → system → messages). Debajo del mínimo del modelo no se guarda y no da error; el precio es el de siempre.\n  if (sistema) pedido.system = [{ type: 'text', text: sistema, cache_control: { type: 'ephemeral' } }];\n  // La temperatura NO se manda: los modelos Claude actuales (Haiku 5.5 incluido) rechazan con 400 todo valor distinto del de omisión.\n  if (g.responseSchema && typeof g.responseSchema === 'object') {\n    pedido.tools = [{ name: MD_HERRAMIENTA, description: 'Entrega la respuesta con la forma pedida.', input_schema: mdEsquema(g.responseSchema) }];\n    pedido.tool_choice = { type: 'tool', name: MD_HERRAMIENTA };\n  }\n  return pedido;\n}\nfunction mdDeGemini(texto) { return { candidates: [{ content: { role: 'model', parts: [{ text: texto }] } }] }; }\nfunction mdRespuesta(j) {\n  if (!j || typeof j !== 'object' || Array.isArray(j)) return { error: { message: 'sin respuesta del modelo', httpCode: '0' } };\n  if (j.error !== undefined || j.type === 'error') {\n    const e = j.error && typeof j.error === 'object' ? j.error : {};\n    return { error: { message: String(e.message || (typeof j.error === 'string' ? j.error : '') || 'error del modelo').slice(0, 300), httpCode: String(e.httpCode || j.httpCode || e.type || '0').slice(0, 60) } };\n  }\n  if (!Array.isArray(j.content)) return { error: { message: 'respuesta del modelo sin contenido', httpCode: '0' } };\n  // Cortada por el tope de tokens o rechazada: el JSON no sirve → texto vacío, que el flujo cuenta como «formato».\n  if (j.stop_reason === 'max_tokens' || j.stop_reason === 'refusal') return mdDeGemini('');\n  const uso = j.content.find((b) => b && b.type === 'tool_use' && b.name === MD_HERRAMIENTA && b.input && typeof b.input === 'object');\n  if (uso) return mdDeGemini(JSON.stringify(uso.input));\n  return mdDeGemini(j.content.map((b) => (b && b.type === 'text' && typeof b.text === 'string' ? b.text : '')).join(''));\n}\n// SISTEMA EN DOS BLOQUES (módulo común, prefijo `md`; lo agrega «Preparar pedido (…)» solo cuando el armador lo pide con `corte`). Sin globales de Node.\n//   mdSistemaEnDos(pedido, corte) → el MISMO pedido con `system` partido en el primer `corte`: el bloque ESTABLE (la voz y las reglas del negocio) lleva la marca `cache_control`\n//   y el resto del turno (la fecha, el pedido, el catálogo de este turno) va en un segundo bloque SIN marca. El texto que lee el modelo es el mismo, letra por letra.\n// Por qué: en la venta digital el sistema trae datos del turno («AHORA: …», el carrito); con una sola marca al final la caché nunca acertaría y cada turno pagaría la escritura.\n// Sin `corte`, sin sistema, o si el corte no está (o está al principio), el pedido sale tal cual (una sola marca, como en el chat).\nfunction mdSistemaEnDos(pedido, corte) {\n  const s = pedido && Array.isArray(pedido.system) ? pedido.system : null;\n  if (!s || s.length !== 1 || !s[0] || typeof s[0].text !== 'string' || typeof corte !== 'string' || corte === '') return pedido;\n  const i = s[0].text.indexOf(corte);\n  if (i <= 0) return pedido;\n  pedido.system = [\n    { type: 'text', text: s[0].text.slice(0, i), cache_control: { type: 'ephemeral' } },\n    { type: 'text', text: s[0].text.slice(i) },\n  ];\n  return pedido;\n}\nconst md = $input.first().json || {};\nconst pedido = mdPedido(md.cuerpoModelo, \"claude-haiku-5-5\");\nmdSistemaEnDos(pedido, \"\\n\\nAHORA: \");\nreturn [{ json: { pedidoModelo: pedido } }];"
       },
-      "retryOnFail": true,
-      "maxTries": 2,
-      "waitBetweenTries": 1000,
-      "onError": "continueRegularOutput",
-      "alwaysOutputData": true,
+      "notes": "Arma el pedido a Anthropic (POST /v1/messages) desde el cuerpo con forma de Gemini del turno. Modulo comun Flujos/src/core/modelo/ (proveedor.js)."
+    },
+    {
+      "id": "conversar-con-el-modelo-anthropic",
+      "name": "Conversar con el modelo (Anthropic)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5060,
+        310
+      ],
       "parameters": {
         "method": "POST",
-        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $json.modelo }}:generateContent",
+        "url": "https://api.anthropic.com/v1/messages",
         "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "googlePalmApi",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json.cuerpoModelo) }}",
+        "jsonBody": "={{ JSON.stringify($json.pedidoModelo) }}",
         "options": {
           "timeout": 20000
         }
       },
-      "notes": "generateContent de Gemini con el cuerpo que armó «Decidir turno» (salida JSON: texto, líneas del pedido, entrega, quiereHablar). El modelo (`modelo`, gemini-3.5-flash-lite) es un DATO de «Config base». Solo conversa y propone: el código valida los ids contra el catálogo, calcula el total y revisa la redacción en «Armar avisos» y «Armar mensajes»."
+      "credentials": {
+        "anthropicApi": {
+          "id": "",
+          "name": "Anthropic NovuChat"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "notes": "Llamada a Anthropic. Un fallo (429, 5xx, 529, red) sale como item con error y «Conversar con el modelo» lo devuelve como {error}: toma el respaldo de siempre. La credencial anthropicApi fija x-api-key; anthropic-version va como cabecera propia.",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "conversar-con-el-modelo",
+      "name": "Conversar con el modelo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5120,
+        200
+      ],
+      "parameters": {
+        "jsCode": "// PROVEEDOR DEL MODELO (módulo común, prefijo `md`): lo que traen los nodos Code que hablan con Anthropic. Sin globales de Node (el Code de n8n no tiene URL, Buffer ni crypto).\n//   mdPedido(cuerpo, modelo)  → el cuerpo de POST /v1/messages, armado desde el cuerpo con forma de Gemini (`systemInstruction`, `contents`, `generationConfig`) que el flujo ya construye.\n//   mdRespuesta(json)         → la respuesta de Anthropic con la FORMA DE GEMINI (`candidates[0].content.parts[0].text`), o `{ error }`. El código de después no cambia.\n// Salida JSON: `tools` con una sola herramienta y `tool_choice` forzado (con la herramienta forzada, Haiku 5.5 no gasta tokens pensando); el `responseSchema` de Gemini se convierte a JSON Schema (tipos en minúscula, `nullable` pasa a [t, 'null']).\n// Errores: todo lo que no sea una respuesta completa (429, 5xx, 529, un fallo de red) sale como `{ error }` y toma el camino de respaldo de hoy. `stop_reason` max_tokens o refusal\n// sale como texto vacío: el flujo lo cuenta como «formato» y lo manda al único reintento que ya existe.\nconst MD_VERSION_ANTHROPIC = '2023-06-01';\nconst MD_HERRAMIENTA = 'responder';\nconst MD_MAX_TOKENS_POR_OMISION = 1024;\n// Las claves de un esquema de Gemini que valen igual en JSON Schema.\nconst MD_CLAVES_DE_ESQUEMA = ['description', 'enum', 'required', 'minimum', 'maximum', 'minItems', 'maxItems', 'minLength', 'maxLength', 'pattern'];\nfunction mdEsquema(s) {\n  if (!s || typeof s !== 'object' || Array.isArray(s)) return {};\n  const o = {};\n  for (const k of MD_CLAVES_DE_ESQUEMA) if (s[k] !== undefined) o[k] = Array.isArray(s[k]) ? s[k].slice() : s[k];\n  const t = typeof s.type === 'string' ? s.type.toLowerCase() : '';\n  if (t) o.type = s.nullable === true ? [t, 'null'] : t;\n  if (s.nullable === true && Array.isArray(o.enum) && o.enum.indexOf(null) < 0) o.enum.push(null);\n  if (s.properties && typeof s.properties === 'object') {\n    o.properties = {};\n    for (const k of Object.keys(s.properties)) o.properties[k] = mdEsquema(s.properties[k]);\n  }\n  if (s.items) o.items = mdEsquema(s.items);\n  return o;\n}\nfunction mdBloques(partes) {\n  const b = [];\n  for (const p of Array.isArray(partes) ? partes : []) if (p && typeof p.text === 'string' && p.text !== '') b.push({ type: 'text', text: p.text });\n  return b;\n}\nfunction mdPedido(cuerpo, modelo) {\n  const c = cuerpo && typeof cuerpo === 'object' ? cuerpo : {};\n  const g = c.generationConfig && typeof c.generationConfig === 'object' ? c.generationConfig : {};\n  const mensajes = [];\n  for (const m of Array.isArray(c.contents) ? c.contents : []) {\n    const rol = m && m.role === 'model' ? 'assistant' : 'user';\n    const bloques = mdBloques(m && m.parts);\n    if (!bloques.length) continue;\n    const ultimo = mensajes[mensajes.length - 1];\n    if (ultimo && ultimo.role === rol) ultimo.content = ultimo.content.concat(bloques);\n    else mensajes.push({ role: rol, content: bloques });\n  }\n  while (mensajes.length && mensajes[0].role !== 'user') mensajes.shift();\n  const pedido = { model: String(modelo || ''), max_tokens: Number(g.maxOutputTokens) > 0 ? Math.floor(Number(g.maxOutputTokens)) : MD_MAX_TOKENS_POR_OMISION, messages: mensajes };\n  const sistema = mdBloques(c.systemInstruction && c.systemInstruction.parts).map((x) => x.text).join('\\n');\n  // CACHÉ DE PROMPT: las instrucciones del sistema son estáticas (la fecha y el turno van en `messages`), así que llevan una marca `cache_control` de 5 minutos.\n  // Cubre la herramienta y el sistema (el orden de la caché es tools → system → messages). Debajo del mínimo del modelo no se guarda y no da error; el precio es el de siempre.\n  if (sistema) pedido.system = [{ type: 'text', text: sistema, cache_control: { type: 'ephemeral' } }];\n  // La temperatura NO se manda: los modelos Claude actuales (Haiku 5.5 incluido) rechazan con 400 todo valor distinto del de omisión.\n  if (g.responseSchema && typeof g.responseSchema === 'object') {\n    pedido.tools = [{ name: MD_HERRAMIENTA, description: 'Entrega la respuesta con la forma pedida.', input_schema: mdEsquema(g.responseSchema) }];\n    pedido.tool_choice = { type: 'tool', name: MD_HERRAMIENTA };\n  }\n  return pedido;\n}\nfunction mdDeGemini(texto) { return { candidates: [{ content: { role: 'model', parts: [{ text: texto }] } }] }; }\nfunction mdRespuesta(j) {\n  if (!j || typeof j !== 'object' || Array.isArray(j)) return { error: { message: 'sin respuesta del modelo', httpCode: '0' } };\n  if (j.error !== undefined || j.type === 'error') {\n    const e = j.error && typeof j.error === 'object' ? j.error : {};\n    return { error: { message: String(e.message || (typeof j.error === 'string' ? j.error : '') || 'error del modelo').slice(0, 300), httpCode: String(e.httpCode || j.httpCode || e.type || '0').slice(0, 60) } };\n  }\n  if (!Array.isArray(j.content)) return { error: { message: 'respuesta del modelo sin contenido', httpCode: '0' } };\n  // Cortada por el tope de tokens o rechazada: el JSON no sirve → texto vacío, que el flujo cuenta como «formato».\n  if (j.stop_reason === 'max_tokens' || j.stop_reason === 'refusal') return mdDeGemini('');\n  const uso = j.content.find((b) => b && b.type === 'tool_use' && b.name === MD_HERRAMIENTA && b.input && typeof b.input === 'object');\n  if (uso) return mdDeGemini(JSON.stringify(uso.input));\n  return mdDeGemini(j.content.map((b) => (b && b.type === 'text' && typeof b.text === 'string' ? b.text : '')).join(''));\n}\nreturn [{ json: mdRespuesta($input.first().json) }];"
+      },
+      "notes": "Devuelve la respuesta de Anthropic con la forma de Gemini (candidates[0].content.parts[0].text) o {error}: el codigo de despues no cambia. Conserva el nombre del nodo original.",
+      "onError": "continueRegularOutput"
     },
     {
       "id": "armar-avisos",
@@ -2947,7 +2985,7 @@
             "index": 0
           },
           {
-            "node": "Conversar con el modelo",
+            "node": "Preparar pedido (Conversar con el modelo)",
             "type": "main",
             "index": 0
           }
@@ -3412,6 +3450,28 @@
         [
           {
             "node": "Indicador de escritura",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar pedido (Conversar con el modelo)": {
+      "main": [
+        [
+          {
+            "node": "Conversar con el modelo (Anthropic)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversar con el modelo (Anthropic)": {
+      "main": [
+        [
+          {
+            "node": "Conversar con el modelo",
             "type": "main",
             "index": 0
           }

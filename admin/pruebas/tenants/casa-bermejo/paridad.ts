@@ -152,70 +152,39 @@ export const DIFERENCIAS_ANTERIORES: DiferenciaDeclarada[] = [
   { guion: 'coincidencias-ambiguas', turno: 6, campo: 'modelo', porque: 'Casos 3 y 4 de Silvana n.º 5 («Silvana prevalece», orden de Andres del 18/12/2026, integrador E5/E6): «¿tienen X?» de algo que no figura (aquí «guitarra» y «biletra») va primero al MODELO (una llamada más); con el modelo de prueba su texto no pasa y responde el catálogo por código como antes (los mensajes no cambian)', autorizadoPor: 'Andres, orden del 18/12/2026 («Silvana prevalece»), por el coordinador de E5/E6' },
   // Prompt nuevo de Silvana (`promptVoz`, 17/12/2026; agente H de E5/E6): cambia SOLO el texto de las instrucciones al modelo (`systemInstruction`) en cada guion que llama al modelo; con el modelo simulado,
   // ningún mensaje, aviso, reporte ni estado cambia (medido el 18/12/2026: 245 diferencias, todas en `systemInstruction`). Una fila por guion y por campo; el índice de la llamada es el de la corrida.
+  // 18/12/2026 (Haiku 5.5): las filas `modelo[0].systemInstruction` se quitaron (32): con Claude el registro `modelo` del nodo ya no lleva el cuerpo de Gemini (el nodo es el Code que lee la respuesta), así que esa ruta ya no ocurre; el cuerpo de la llamada va ahora en `llamadas` (nodo «Conversar con el modelo (Anthropic)») y lo cubren las filas de `DIFERENCIAS_HAIKU`.
   ...([
     ['argentina-alias-abierto', 'llamadas[5].cuerpo.systemInstruction'],
-    ['argentina-alias-abierto', 'modelo[0].systemInstruction'],
     ['argentina-alias-cotejos', 'llamadas[5].cuerpo.systemInstruction'],
-    ['argentina-alias-cotejos', 'modelo[0].systemInstruction'],
     ['argentina-alias-terminales', 'llamadas[5].cuerpo.systemInstruction'],
-    ['argentina-alias-terminales', 'modelo[0].systemInstruction'],
     ['argentina-pedido-sin-cobro', 'llamadas[5].cuerpo.systemInstruction'],
-    ['argentina-pedido-sin-cobro', 'modelo[0].systemInstruction'],
     ['baja-e-identidad', 'llamadas[5].cuerpo.systemInstruction'],
-    ['baja-e-identidad', 'modelo[0].systemInstruction'],
     ['carrito-catalogo-web', 'llamadas[5].cuerpo.systemInstruction'],
-    ['carrito-catalogo-web', 'modelo[0].systemInstruction'],
     ['carrito-catalogo-web-argentina', 'llamadas[5].cuerpo.systemInstruction'],
-    ['carrito-catalogo-web-argentina', 'modelo[0].systemInstruction'],
     ['coincidencias-ambiguas', 'llamadas[5].cuerpo.systemInstruction'],
-    ['coincidencias-ambiguas', 'modelo[0].systemInstruction'],
     ['compra-por-mensaje-del-sitio', 'llamadas[5].cuerpo.systemInstruction'],
-    ['compra-por-mensaje-del-sitio', 'modelo[0].systemInstruction'],
     ['consultas-envios-b9', 'llamadas[5].cuerpo.systemInstruction'],
-    ['consultas-envios-b9', 'modelo[0].systemInstruction'],
     ['corporativo-abre-ventana-b13', 'llamadas[5].cuerpo.systemInstruction'],
-    ['corporativo-abre-ventana-b13', 'modelo[0].systemInstruction'],
     ['derivacion-por-motivo', 'llamadas[5].cuerpo.systemInstruction'],
-    ['derivacion-por-motivo', 'modelo[0].systemInstruction'],
     ['destino-unico-b19', 'llamadas[5].cuerpo.systemInstruction'],
-    ['destino-unico-b19', 'modelo[0].systemInstruction'],
     ['entrega-envio-bo', 'llamadas[5].cuerpo.systemInstruction'],
-    ['entrega-envio-bo', 'modelo[0].systemInstruction'],
     ['entrega-recojo-y-confirmo', 'llamadas[5].cuerpo.systemInstruction'],
-    ['entrega-recojo-y-confirmo', 'modelo[0].systemInstruction'],
     ['fallas-del-modelo', 'llamadas[5].cuerpo.systemInstruction'],
-    ['fallas-del-modelo', 'modelo[0].systemInstruction'],
     ['grupo-de-whatsapp', 'llamadas[5].cuerpo.systemInstruction'],
-    ['grupo-de-whatsapp', 'modelo[0].systemInstruction'],
     ['medios', 'llamadas[8].cuerpo.systemInstruction'],
-    ['medios', 'modelo[0].systemInstruction'],
     ['miniCRM', 'llamadas[5].cuerpo.systemInstruction'],
-    ['miniCRM', 'modelo[0].systemInstruction'],
-    ['moneda-del-carrito-b18', 'modelo[0].systemInstruction'],
     ['nombre-pedido-sin-bucle-14-12', 'llamadas[5].cuerpo.systemInstruction'],
-    ['nombre-pedido-sin-bucle-14-12', 'modelo[0].systemInstruction'],
     ['pregunta-en-datos-b4', 'llamadas[5].cuerpo.systemInstruction'],
-    ['pregunta-en-datos-b4', 'modelo[0].systemInstruction'],
     ['puerta', 'llamadas[5].cuerpo.systemInstruction'],
-    ['puerta', 'modelo[0].systemInstruction'],
     ['qr-abierto-anular-b3a', 'llamadas[5].cuerpo.systemInstruction'],
-    ['qr-abierto-anular-b3a', 'modelo[0].systemInstruction'],
     ['qr-abierto-consulta-b3b', 'llamadas[5].cuerpo.systemInstruction'],
-    ['qr-abierto-consulta-b3b', 'modelo[0].systemInstruction'],
     ['qr-sin-imagen-del-comercio', 'llamadas[5].cuerpo.systemInstruction'],
-    ['qr-sin-imagen-del-comercio', 'modelo[0].systemInstruction'],
     ['recojo-limpia-destino-b8a', 'llamadas[5].cuerpo.systemInstruction'],
-    ['recojo-limpia-destino-b8a', 'modelo[0].systemInstruction'],
     ['sitio-reemplaza-armado-b8b', 'llamadas[5].cuerpo.systemInstruction'],
-    ['sitio-reemplaza-armado-b8b', 'modelo[0].systemInstruction'],
     ['texto-del-modelo-b5-b6', 'llamadas[5].cuerpo.systemInstruction'],
-    ['texto-del-modelo-b5-b6', 'modelo[0].systemInstruction'],
     ['venta-bo-comprobante-sin-cotejo', 'llamadas[5].cuerpo.systemInstruction'],
-    ['venta-bo-comprobante-sin-cotejo', 'modelo[0].systemInstruction'],
     ['venta-bo-comprobantes', 'llamadas[5].cuerpo.systemInstruction'],
-    ['venta-bo-comprobantes', 'modelo[0].systemInstruction'],
     ['venta-bo-valido', 'llamadas[5].cuerpo.systemInstruction'],
-    ['venta-bo-valido', 'modelo[0].systemInstruction'],
   ] as const).map(([guion, campo]): DiferenciaDeclarada => ({ guion, turno: '*', campo, porque: 'Prompt nuevo de Silvana (cambios 6 y 3 a 10), botón de Andres 17/12/2026: el texto de las instrucciones al modelo cambia; la conducta del código no', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' })),
 ];
 
@@ -261,7 +230,14 @@ const TURNOS_CON_CUERPO_NUEVO: Record<string, number[]> = {
 };
 const PORQUE_CUERPO_DEL_MODELO = 'Ajuste de Silvana n.º 6 y n.º 2, botón de Andres 17/12/2026: el cuerpo del modelo separa el bloque estable (caché de prompt) del contexto del turno, con el catálogo vivo compacto y la nota del carrito';
 export const DIFERENCIAS_CUERPO_DEL_MODELO: DiferenciaDeclarada[] = Object.entries(TURNOS_CON_CUERPO_NUEVO).flatMap(([guion, turnos]) => turnos.flatMap((turno) => ['llamadas', 'modelo'].map((campo) => ({ guion, turno, campo, porque: PORQUE_CUERPO_DEL_MODELO, autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' }))));
-export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [...DIFERENCIAS_ANTERIORES, ...DIFERENCIAS_CUERPO_DEL_MODELO];
+/**
+ * CLAUDE HAIKU 5.5 EN CASA BERMEJO (18/12/2026, orden de Andres; opción `modelo` del armador): «Conversar con el modelo» deja de ser una llamada HTTP a Gemini y pasa a la cadena común de Claude (`Preparar pedido (…)` → `… (Anthropic)` → Code que lee la respuesta).
+ * SOLO cambian lo que se ve del modelo: la llamada (`llamadas`: la URL, el cuerpo de Anthropic en lugar del de Gemini y el nodo nuevo) y el registro `modelo`, en los MISMOS 130 turnos en que el flujo llama al modelo. Lo que el cliente y el comercio reciben
+ * (`mensajes`, `avisos`, `ingesta`, `estado`) sigue idéntico: el modelo simulado responde lo mismo. Mensajes por conversación: 0.
+ */
+const PORQUE_HAIKU = 'Haiku 5.5, orden de Andres 18/12/2026: la conversación pasa de Gemini a Claude Haiku 5.5 (opción `modelo` del armador): cambian la llamada y su cuerpo (formato de Anthropic, sistema con caché), no lo que reciben el cliente ni el comercio';
+export const DIFERENCIAS_HAIKU: DiferenciaDeclarada[] = Object.entries(TURNOS_CON_CUERPO_NUEVO).flatMap(([guion, turnos]) => turnos.flatMap((turno) => ['llamadas', 'modelo'].map((campo) => ({ guion, turno, campo, porque: PORQUE_HAIKU, autorizadoPor: 'Andres, orden del 18/12/2026 (Claude Haiku 5.5 en Casa Bermejo)' }))));
+export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [...DIFERENCIAS_ANTERIORES, ...DIFERENCIAS_CUERPO_DEL_MODELO, ...DIFERENCIAS_HAIKU];
 
 // ------------------------------------------------------------------------------------------------ el miniCRM (dobles de Google Sheets)
 const AQUI = dirname(fileURLToPath(import.meta.url));

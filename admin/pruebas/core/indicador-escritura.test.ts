@@ -35,6 +35,8 @@ type Flujo = any;
 const leer = (ruta: string): Flujo => JSON.parse(readFileSync(join(RAIZ_FLUJOS, ruta), 'utf8'));
 // La forma «sin agente de n8n con `¿Conversar con el modelo?`»: hasta el 29/11/2026 era el flujo de Antonio (dado de baja el 23/11); hoy, Casa Bermejo.
 const BERMEJO = 'clientes/casa-bermejo/casa-bermejo.json';
+// Casa Bermejo conversa con Claude Haiku 5.5 (18/12/2026): lo que cuelga de «¿Conversar con el modelo?» es el Code que prepara el pedido, primer nodo de la cadena de Claude; «Conversar con el modelo» es el último.
+const MODELO_B = 'Preparar pedido (Conversar con el modelo)';
 const QTACO = 'clientes/venta-minima/venta-minima.qtaco.json';
 const DEMO_A = 'clientes/demo-a/demo-a-agendamiento.json';
 const DEMO_B = 'clientes/demo-b/demo-b-venta-cobro.json';
@@ -85,7 +87,7 @@ describe('indicador de escritura: la forma de los dos nodos', () => {
 
   it('es una rama lateral: el IF cuelga del ancla junto al modelo, el HTTP es una hoja y el ancla lo lista PRIMERO', () => {
     const f = leer(BERMEJO);
-    expect(f.connections['¿Conversar con el modelo?'].main[0].map((x: Nodo) => x.node)).toEqual([NODO_INDICADOR_ACTIVO, 'Conversar con el modelo']);
+    expect(f.connections['¿Conversar con el modelo?'].main[0].map((x: Nodo) => x.node)).toEqual([NODO_INDICADOR_ACTIVO, MODELO_B]);
     expect(f.connections[NODO_INDICADOR_ACTIVO].main).toEqual([[{ node: NODO_INDICADOR, type: 'main', index: 0 }]]);
     expect(f.connections[NODO_INDICADOR]).toBeUndefined();
   });
@@ -218,8 +220,8 @@ describe('indicador de escritura: ubicación (NEGATIVAS)', () => {
 
   it('abajo del modelo en el lienzo (correría después de él): falla', () => {
     const f = copia(BERMEJO);
-    nodo(f, NODO_INDICADOR_ACTIVO).position[1] = y(f, 'Conversar con el modelo') + 40;
-    expect(hallazgosDelIndicador(f).join('\n')).toContain('MÁS ARRIBA que «Conversar con el modelo»');
+    nodo(f, NODO_INDICADOR_ACTIVO).position[1] = y(f, MODELO_B) + 40;
+    expect(hallazgosDelIndicador(f).join('\n')).toContain(`MÁS ARRIBA que «${MODELO_B}»`);
   });
 
   it('devolviendo algo al turno (el HTTP con una salida) o con el «no» conectado: falla', () => {
@@ -234,8 +236,8 @@ describe('indicador de escritura: ubicación (NEGATIVAS)', () => {
   it('el modelo colgado de otro punto que el indicador: falla', () => {
     const f = copia(BERMEJO);
     const m = f.connections['¿Conversar con el modelo?'].main;
-    m[0] = m[0].filter((x: Nodo) => x.node !== 'Conversar con el modelo');
-    f.connections['Decidir turno'].main[0].push({ node: 'Conversar con el modelo', type: 'main', index: 0 });
+    m[0] = m[0].filter((x: Nodo) => x.node !== MODELO_B);
+    f.connections['Decidir turno'].main[0].push({ node: MODELO_B, type: 'main', index: 0 });
     expect(hallazgosDelIndicador(f).join('\n')).toMatch(/no cuelga del mismo punto|Conversar con el modelo/);
   });
 
@@ -252,7 +254,7 @@ describe('indicador de escritura: ubicación (NEGATIVAS)', () => {
   it('el hermano del ancla con el mismo y o más arriba que el reporte: injertar se niega a armar (no se fuerza)', () => {
     const f = copia(BERMEJO);
     quitarIndicador(f);
-    nodo(f, 'Conversar con el modelo').position[1] = y(f, ANCLA_REPORTE) + 10;
+    nodo(f, MODELO_B).position[1] = y(f, ANCLA_REPORTE) + 10;
     expect(() => injertarIndicador(f, { ancla: { nodo: '¿Conversar con el modelo?' } })).toThrow(/no hay lugar en el lienzo/);
   });
 });
