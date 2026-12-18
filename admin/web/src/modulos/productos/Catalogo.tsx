@@ -11,9 +11,9 @@ import { TextoSeguro } from '../../central/componentes/TextoSeguro';
 import { capacidadesDeConsola, useModulos } from '../../central/lib/flujos';
 import { useCamposDelAsistente } from '../../central/lib/camposDelAsistente';
 import {
-  AVISO_SIN_USO, AVISO_TIENDA_EN_LINEA, TEXTO_FOTO, avisosDeCatalogo, catalogoExternoActivo, textoPrecioVacio,
+  AVISO_SIN_USO, AVISO_TIENDA_EN_LINEA, TEXTO_FOTO, TEXTO_FOTO_SUBIDA, avisosDeCatalogo, catalogoExternoActivo, textoPrecioVacio,
 } from './avisosDeCatalogo';
-import { mensajeDeFalla, prepararFoto } from './foto';
+import { mensajeDeFalla, prepararFoto, type FotoLista } from './foto';
 import { pareceInstruccion } from '../../../../functions/src/modulos/productos/frasesDeInstruccion';
 
 /** Aviso fijo: no dice qué palabra lo dispara, solo que el asistente no mencionará el producto. */
@@ -438,6 +438,14 @@ export function Catalogo() {
   const [veredictos, setVeredictos] = useState<Record<string, Veredicto>>({});
   const [terminos, setTerminos] = useState<Record<string, unknown>>({});
   const [nuevo, setNuevo] = useState(NUEVO);
+  /** El formulario de alta va cerrado hasta que se toca «Agregar producto» / «Agregar servicio». */
+  const [altaAbierta, setAltaAbierta] = useState(false);
+  const [fotoNueva, setFotoNueva] = useState<FotoLista | null>(null);
+  const [preparandoFoto, setPreparandoFoto] = useState(false);
+  const [problemaFoto, setProblemaFoto] = useState<string | null>(null);
+  const nombreRef = useRef<HTMLInputElement>(null);
+  const abrirRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (altaAbierta) nombreRef.current?.focus(); }, [altaAbierta]);
   /** Lo que pasó con una acción sobre la tabla. Se pinta ARRIBA de la tabla. */
   const [estado, setEstado] = useState<string | null>(null);
   /** Lo que pasó con el alta. Se pinta al lado del botón «Agregar». */
@@ -589,6 +597,32 @@ export function Catalogo() {
       { tenantId, items: [] });
   };
 
+  const rotuloAgregar = unidad === 'servicios' ? 'Agregar servicio' : 'Agregar producto';
+
+  const cancelarAlta = () => {
+    setNuevo(NUEVO);
+    setFotoNueva(null);
+    setProblemaFoto(null);
+    setEstadoAlta(null);
+    setAltaAbierta(false);
+    abrirRef.current?.focus();
+  };
+
+  const elegirFotoNueva = async (archivo: File | undefined) => {
+    if (!archivo) return;
+    setProblemaFoto(null);
+    setPreparandoFoto(true);
+    try {
+      const r = await prepararFoto(archivo);
+      if (!r.ok) { setProblemaFoto(mensajeDeFalla(r.falla)); return; }
+      setFotoNueva(r.foto);
+    } catch {
+      setProblemaFoto('No se pudo preparar la foto. Intente con otra.');
+    } finally {
+      setPreparandoFoto(false);
+    }
+  };
+
   const agregar = async (evento: React.FormEvent) => {
     evento.preventDefault();
     setEstadoAlta(null);
@@ -642,7 +676,22 @@ export function Catalogo() {
       });
       await lote.commit();
       setNuevo(NUEVO);
-      setEstadoAlta('Agregado. El asistente lo ofrece desde ahora.');
+      const fotoSubida = fotoNueva;
+      setFotoNueva(null);
+      setProblemaFoto(null);
+      if (!fotoSubida) {
+        setEstadoAlta('Agregado. El asistente lo ofrece desde ahora.');
+      } else {
+        // La foto se ata a un ítem que ya existe: va DESPUÉS del lote. Si falla, el ítem queda.
+        try {
+          await guardarFotoSubida(tenantId, id, fotoSubida);
+          setEstadoAlta('Agregado con su foto. El asistente lo ofrece desde ahora.');
+        } catch {
+          setEstadoAlta('Agregado. El asistente lo ofrece desde ahora. La foto no se pudo guardar: '
+            + 'súbala con «Subir foto» en la fila del ítem.');
+        }
+      }
+      nombreRef.current?.focus();
     } catch (e) {
       const codigo = codigoDe(e);
       // `permission-denied` no dice CUÁL condición falló —Firestore no manda el
@@ -760,8 +809,104 @@ export function Catalogo() {
                     unidad={unidad} tenantId={tenantId} />
       )}
 
+      <div className="catalogo-agregar">
+        <button type="button" ref={abrirRef} className="btn btn-primary" aria-expanded={altaAbierta}
+                aria-controls="catalogo-agregar-campos" onClick={() => setAltaAbierta(!altaAbierta)}>
+          {rotuloAgregar}
+        </button>
+      {altaAbierta && (
+      <form id="catalogo-agregar-campos" aria-label={rotuloAgregar} onSubmit={agregar} style={{ maxWidth: '34rem' }}>
+        <label className="field">Nombre
+          <input ref={nombreRef} className="input" required maxLength={80} value={nuevo.nombre}
+                 onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} />
+        </label>
+        <label className="field">Descripción (opcional)
+          <input className="input" maxLength={300} value={nuevo.descripcion}
+                 onChange={(e) => setNuevo({ ...nuevo, descripcion: e.target.value })} />
+        </label>
+        <div className="grupo">
+          <label className="field">Foto (opcional)
+            <input className="input" maxLength={500} placeholder="https://…"
+                   value={nuevo.imagenUrl}
+                   onChange={(e) => setNuevo({ ...nuevo, imagenUrl: e.target.value })} />
+          </label>
+          <p className="ayuda">
+            {TEXTO_FOTO}
+          </p>
+          <span className="subir-foto">
+            <label className="btn btn-secondary">
+              {preparandoFoto ? 'Preparando…' : fotoNueva ? 'Cambiar foto' : 'Subir foto'}
+              <input type="file" accept={ACEPTA_FOTO} hidden disabled={preparandoFoto}
+                     aria-label="Subir foto del nuevo ítem"
+                     onChange={(e) => { void elegirFotoNueva(e.target.files?.[0]); e.target.value = ''; }} />
+            </label>
+            {problemaFoto && <span className="foto-mal" role="status">{problemaFoto}</span>}
+            {fotoNueva && (
+              <>
+                <Miniatura url={fotoNueva.datos} />
+                <button type="button" className="btn btn-ghost" onClick={() => setFotoNueva(null)}>Quitar</button>
+              </>
+            )}
+          </span>
+          <p className="ayuda">{TEXTO_FOTO_SUBIDA}</p>
+        </div>
+        <label className="field">Área o categoría (opcional)
+          <input className="input" maxLength={40} value={nuevo.area} placeholder="belleza, gastronomia, retail…"
+                 onChange={(e) => setNuevo({ ...nuevo, area: e.target.value })} />
+        </label>
+        <div className="grupo">
+          <label className="field">Precio (déjelo vacío si se cotiza)
+            <input className="input" type="number" min={0} max={1000000} step="0.01" value={nuevo.precio}
+                   onChange={(e) => setNuevo({ ...nuevo, precio: e.target.value })} />
+          </label>
+          <p className="ayuda">
+            {textoPrecioVacio({ conAgenda, usaLista: camposAsistente !== null && !avisos.sinUso && !avisos.tiendaEnLinea, conCatalogoWeb: conVenta })}
+          </p>
+          <p className="ayuda">
+            El precio es lo que el asistente le va a decir al cliente. Un precio
+            equivocado acá es una promesa que el negocio no quiso hacer.
+          </p>
+        </div>
+        <label className="field">Moneda
+          <select className="input" value={nuevo.moneda}
+                  onChange={(e) => setNuevo({ ...nuevo, moneda: e.target.value })}>
+            <option value="BOB">Bs (BOB)</option>
+            <option value="USD">USD</option>
+          </select>
+        </label>
+        {conDuracion && (
+          <>
+            <div className="grupo">
+              <label className="field">Duración
+                <select className="input" value={nuevo.duracionMin}
+                        onChange={(e) => setNuevo({ ...nuevo, duracionMin: e.target.value })}>
+                  {DURACIONES.map((m) => <option key={m} value={m}>{m} min</option>)}
+                </select>
+              </label>
+              <Pista de="Duración">
+                Va en bloques de 15 minutos porque la agenda se ofrece así. Con un
+                servicio de 50 minutos quedan huecos de 10 que no se pueden vender.
+              </Pista>
+            </div>
+          </>
+        )}
+        {/* Deshabilitado EN EL TOPE, con el porqué al lado: un botón gris sin
+            explicación se lee como que la consola se colgó. */}
+        <button type="submit" className="btn btn-primary" disabled={lleno || preparandoFoto}>Agregar</button>
+        <button type="button" className="btn btn-ghost" onClick={cancelarAlta}>Cancelar</button>
+        {lleno && (
+          <p className="ayuda">
+            No se puede agregar: su plan admite {limite} {unidad} y ya tiene {usados}.
+            Arriba de la tabla está cómo hacer lugar o cambiar de plan.
+          </p>
+        )}
+        {estadoAlta && <p role="status" className="ayuda aviso-datos">{estadoAlta}</p>}
+      </form>
+      )}
+      </div>
+
       {items === null ? <p>Cargando…</p> : items.length === 0 ? (
-        <p className="vacio">Todavía no hay nada cargado. Sin esto el asistente conversa, pero no ofrece nada concreto.</p>
+        <p className="vacio">Todavía no hay nada cargado. Sin esto el asistente conversa, pero no ofrece nada concreto. Toque «{rotuloAgregar}» para cargar el primero.</p>
       ) : (
         <>
         <div className="filtros filtros-catalogo" role="search">
@@ -956,78 +1101,6 @@ export function Catalogo() {
 
       <ImportarCatalogo tenantId={tenantId} conDuracion={conDuracion} items={todos}
                         usados={usados} limite={limite} unidad={unidad} />
-
-      <h3>Agregar</h3>
-      <form onSubmit={agregar} style={{ maxWidth: '34rem' }}>
-        <label className="field">Nombre
-          <input className="input" required maxLength={80} value={nuevo.nombre}
-                 onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} />
-        </label>
-        <label className="field">Descripción (opcional)
-          <input className="input" maxLength={300} value={nuevo.descripcion}
-                 onChange={(e) => setNuevo({ ...nuevo, descripcion: e.target.value })} />
-        </label>
-        <div className="grupo">
-          <label className="field">Foto (opcional)
-            <input className="input" maxLength={500} placeholder="https://…"
-                   value={nuevo.imagenUrl}
-                   onChange={(e) => setNuevo({ ...nuevo, imagenUrl: e.target.value })} />
-          </label>
-          <p className="ayuda">
-            {TEXTO_FOTO}
-          </p>
-        </div>
-        <label className="field">Área o categoría (opcional)
-          <input className="input" maxLength={40} value={nuevo.area} placeholder="belleza, gastronomia, retail…"
-                 onChange={(e) => setNuevo({ ...nuevo, area: e.target.value })} />
-        </label>
-        <div className="grupo">
-          <label className="field">Precio (déjelo vacío si se cotiza)
-            <input className="input" type="number" min={0} max={1000000} step="0.01" value={nuevo.precio}
-                   onChange={(e) => setNuevo({ ...nuevo, precio: e.target.value })} />
-          </label>
-          <p className="ayuda">
-            {textoPrecioVacio({ conAgenda, usaLista: camposAsistente !== null && !avisos.sinUso && !avisos.tiendaEnLinea, conCatalogoWeb: conVenta })}
-          </p>
-          <p className="ayuda">
-            El precio es lo que el asistente le va a decir al cliente. Un precio
-            equivocado acá es una promesa que el negocio no quiso hacer.
-          </p>
-        </div>
-        <label className="field">Moneda
-          <select className="input" value={nuevo.moneda}
-                  onChange={(e) => setNuevo({ ...nuevo, moneda: e.target.value })}>
-            <option value="BOB">Bs (BOB)</option>
-            <option value="USD">USD</option>
-          </select>
-        </label>
-        {conDuracion && (
-          <>
-            <div className="grupo">
-              <label className="field">Duración
-                <select className="input" value={nuevo.duracionMin}
-                        onChange={(e) => setNuevo({ ...nuevo, duracionMin: e.target.value })}>
-                  {DURACIONES.map((m) => <option key={m} value={m}>{m} min</option>)}
-                </select>
-              </label>
-              <Pista de="Duración">
-                Va en bloques de 15 minutos porque la agenda se ofrece así. Con un
-                servicio de 50 minutos quedan huecos de 10 que no se pueden vender.
-              </Pista>
-            </div>
-          </>
-        )}
-        {/* Deshabilitado EN EL TOPE, con el porqué al lado: un botón gris sin
-            explicación se lee como que la consola se colgó. */}
-        <button type="submit" className="btn btn-primary" disabled={lleno}>Agregar</button>
-        {lleno && (
-          <p className="ayuda">
-            No se puede agregar: su plan admite {limite} {unidad} y ya tiene {usados}.
-            Arriba de la tabla está cómo hacer lugar o cambiar de plan.
-          </p>
-        )}
-        {estadoAlta && <p role="status" className="ayuda aviso-datos">{estadoAlta}</p>}
-      </form>
     </section>
   );
 }
@@ -1145,6 +1218,18 @@ function EstadoFoto({ v, onRevisar }: { v: Veredicto | undefined; onRevisar: () 
  * comercio reordena su sitio, y nadie se entera hasta que un cliente ve el
  * cuadro roto.
  */
+/** Los tipos que `prepararFoto` entiende (igual que `image/` + comodín, sin el comodín: el barrido de ayuda.test.ts lo toma por inicio de comentario). */
+const ACEPTA_FOTO = 'image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif';
+
+/** ÚNICO ESCRITOR de `fotosCatalogo/{itemId}`: la fila, la importación y el alta pasan por aquí. */
+async function guardarFotoSubida(tenantId: string, itemId: string, foto: FotoLista): Promise<void> {
+  await setDoc(doc(db, 'tenants', tenantId, 'fotosCatalogo', itemId), {
+    datos: foto.datos, ancho: foto.ancho, alto: foto.alto,
+    bytes: foto.bytes, tipo: foto.tipo,
+    actualizadoPor: auth.currentUser?.uid ?? '', actualizadoEn: serverTimestamp(),
+  });
+}
+
 function SubirFoto({ tenantId, itemId, tieneFoto, onEstado }: {
   tenantId: string; itemId: string; tieneFoto: boolean; onEstado: (m: string | null) => void;
 }) {
@@ -1159,11 +1244,7 @@ function SubirFoto({ tenantId, itemId, tieneFoto, onEstado }: {
     try {
       const r = await prepararFoto(archivo);
       if (!r.ok) { setProblema(mensajeDeFalla(r.falla)); return; }
-      await setDoc(doc(db, 'tenants', tenantId, 'fotosCatalogo', itemId), {
-        datos: r.foto.datos, ancho: r.foto.ancho, alto: r.foto.alto,
-        bytes: r.foto.bytes, tipo: r.foto.tipo,
-        actualizadoPor: auth.currentUser?.uid ?? '', actualizadoEn: serverTimestamp(),
-      });
+      await guardarFotoSubida(tenantId, itemId, r.foto);
       onEstado(`Foto guardada (${Math.round(r.foto.bytes / 1024)} KB, `
         + `${r.foto.ancho}×${r.foto.alto}).`);
     } catch {
@@ -1445,11 +1526,7 @@ function ImportarCatalogo({ tenantId, conDuracion, items, usados, limite, unidad
         `${itemId}.${cruda.tipo.split('/')[1] ?? 'png'}`, { type: cruda.tipo });
       const r = await prepararFoto(archivo);
       if (!r.ok) throw new Error(mensajeDeFalla(r.falla));
-      await setDoc(doc(db, 'tenants', tenantId, 'fotosCatalogo', itemId), {
-        datos: r.foto.datos, ancho: r.foto.ancho, alto: r.foto.alto,
-        bytes: r.foto.bytes, tipo: r.foto.tipo,
-        actualizadoPor: auth.currentUser?.uid ?? '', actualizadoEn: serverTimestamp(),
-      });
+      await guardarFotoSubida(tenantId, itemId, r.foto);
     };
 
     const ajustar = httpsCallable(funciones, 'ajustarStock');

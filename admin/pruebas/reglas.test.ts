@@ -2391,6 +2391,29 @@ describe('Foto subida: en su documento, y acotada', () => {
     await assertFails(setDoc(doc(operA(), `tenants/${A}/fotosCatalogo/item1`),
       foto('data:image/webp;base64,AAAABBBB')));
   });
+
+  it('NEGATIVA: el administrador de OTRO comercio no escribe la foto de A', async () => {
+    await assertFails(setDoc(doc(adminB(), `tenants/${A}/fotosCatalogo/item1`),
+      foto('data:image/webp;base64,AAAABBBB')));
+  });
+
+  it('NEGATIVA: un comercio no operativo (suspendido) no escribe fotos', async () => {
+    await assertFails(setDoc(doc(adminD(), `tenants/${D}/fotosCatalogo/item1`),
+      { ...foto('data:image/webp;base64,AAAABBBB'), ...sello('u-admin-d') }));
+  });
+
+  it('NEGATIVA: un comercio sin el módulo `productos` no escribe fotos', async () => {
+    await entorno.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), `tenants/${A}`), { modulos: [] });
+    });
+    await assertFails(setDoc(doc(adminA(), `tenants/${A}/fotosCatalogo/item1`),
+      foto('data:image/webp;base64,AAAABBBB')));
+  });
+
+  it('NEGATIVA: una imagen `data:image/gif` se rechaza (solo webp, jpeg y png)', async () => {
+    await assertFails(setDoc(doc(adminA(), `tenants/${A}/fotosCatalogo/gif`),
+      foto('data:image/gif;base64,AAAABBBB')));
+  });
 });
 
 describe('Catálogo: servicios y productos, común a todos los flujos', () => {
