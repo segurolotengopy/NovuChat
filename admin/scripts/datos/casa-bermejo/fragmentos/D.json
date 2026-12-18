@@ -1,0 +1,24 @@
+{
+  "frases": {
+    "d.entregaAnotada": "Anoté la entrega: {MODO}.",
+    "d.corregirListoTu": "Listo, borré tus datos de entrega y conservé el modo ({MODO}).",
+    "d.corregirListoUsted": "Listo, borré sus datos de entrega y conservé el modo ({MODO}).",
+    "d.corregirCambiarTu": "Si prefieres cambiar la entrega, escribe «retiro» o «envío».",
+    "d.corregirCambiarUsted": "Si prefiere cambiar la entrega, escriba «retiro» o «envío».",
+    "d.nombreUnModelo": "un modelo",
+    "d.nombreOtrosModelos": "otros modelos",
+    "d.carritoRecibido": "Recibí tu pedido del catálogo.",
+    "d.carritoNoIncluyo": "No pude incluir: {LISTA} (ya no está disponible o no alcanza la cantidad).",
+    "d.carritoSoloIncluyo": "{NOMBRE}: solo pude incluir {CANTIDAD}.",
+    "d.carritoDescartado": "Algún modelo del pedido no entró porque ya no está disponible.",
+    "d.datoAnotado": "Anoté: {TITULO}.",
+    "d.pedidoAparteConMonto": "Este es un pedido nuevo. Tu pedido anterior de {MONTO} sigue pendiente de pago.",
+    "d.pedidoAparte": "Este es un pedido nuevo. Tu pedido anterior sigue pendiente de pago."
+  },
+  "ficha": {
+    "topesCarrito": {
+      "maxLineas": 30,
+      "maxCantidad": 50
+    }
+  }
+}

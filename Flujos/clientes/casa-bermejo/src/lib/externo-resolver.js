@@ -1,3 +1,4 @@
+function vxTopesDelCarrito() { const t = (vdDato('ficha') || {}).topesCarrito; if (!t || !Number.isInteger(t.maxLineas) || t.maxLineas <= 0 || !Number.isInteger(t.maxCantidad) || t.maxCantidad <= 0) throw new Error('Faltan los topes del carrito («ficha.topesCarrito»: maxLineas y maxCantidad, enteros positivos) en los datos del comercio'); return { maxLineas: t.maxLineas, maxCantidad: t.maxCantidad }; }   // los topes del carrito (30 renglones, 50 unidades por pieza) son DATO del comercio (`ficha.topesCarrito`: { maxLineas, maxCantidad }); sin ellos, o con uno que no es un entero positivo, error en voz alta (nunca un tope por omisión).
 // El toque de «Recojo en tienda» o «Envío» (`entrega:retiro` / `entrega:envio`): el CÓDIGO escribe el modo en la entrega y sigue con lo que falta, SIN llamar al modelo. Si con eso el pedido queda completo sale el resumen con «Confirmar pedido» (el QR espera ese botón).
 // NO cambia nada (contesta `vxResolverToqueViejo`, con el pedido de ahora) si el id no es de un botón, si el comercio no ofrece ese modo, si el pedido está vacío, si hay un QR abierto o si el modo ya estaba elegido (el botón es de un mensaje viejo).
 function vxResolverEntregaBoton(c) {
@@ -11,7 +12,7 @@ function vxResolverEntregaBoton(c) {
   const r = vxResolverModelo(Object.assign({}, c, { ficha: fichaConModo, plan: Object.assign({}, c.plan, { textoCliente: '' }), modeloResp: resp }));
   // El texto lo arma el código (nunca el del modelo, que no corrió): qué se anotó y lo que falta, o la confirmación con su botón.
   if (r.tipo === 'modelo') {
-    r.texto = 'Anoté la entrega: ' + r.entrega.modo + '. ' + vxTextoDeEstado(r.lineas, r.entrega, false, c, r.confirmable === true) + (r.confirmable === true || !vxEsRetiro(r.entrega.modo) ? '' : vxTi.retiroEn(c));
+    r.texto = vdFrase('d.entregaAnotada', { MODO: r.entrega.modo }) + ' ' + vxTextoDeEstado(r.lineas, r.entrega, false, c, r.confirmable === true) + (r.confirmable === true || !vxEsRetiro(r.entrega.modo) ? '' : vxTi.retiroEn(c));
     r.sinRedaccion = false; r.sinPieza = false; r.resumen = r.lineas.length ? vcResumen(r.lineas) : ''; r.sinModelo = true;
     r.pide = r.confirmable === true ? [] : vxPideDeEntrega(r.entrega, c.mercado);
   }
@@ -23,12 +24,12 @@ function vxResolverCorregir(c) {
   const e = vxEntregaDeFicha(f.entrega);
   const abierto = vxQrAbierto(c);
   if (f.carrito.length === 0 || abierto || e.modo === '') return vxResolverToqueViejo(c);
-  const lineas = vcLineas(f.carrito, c.vendibles).lineas;
+  const lineas = vcLineas(f.carrito, c.vendibles, vxTopesDelCarrito()).lineas;
   if (lineas.length === 0) return vxResolverToqueViejo(c);
   const limpia = Object.assign(vxEntregaBase(), { modo: e.modo });
   const conBoton = vxOfreceBotonesDeEntrega(lineas.length, limpia, c.mercado, c.modos, false);
   const usted = !!(c.base && c.base.tratamiento === 'usted');
-  return { tipo: 'modelo', texto: (usted ? 'Listo, borré sus datos de entrega y conservé el modo (' : 'Listo, borré tus datos de entrega y conservé el modo (') + e.modo + '). ' + vxTextoDeEstado(lineas, limpia, false, c, false) + (usted ? ' Si prefiere cambiar la entrega, escriba «retiro» o «envío».' : ' Si prefieres cambiar la entrega, escribe «retiro» o «envío».'),
+  return { tipo: 'modelo', texto: vdFrase(usted ? 'd.corregirListoUsted' : 'd.corregirListoTu', { MODO: e.modo }) + ' ' + vxTextoDeEstado(lineas, limpia, false, c, false) + ' ' + vdFrase(usted ? 'd.corregirCambiarUsted' : 'd.corregirCambiarTu'),
     lineas: lineas, entrega: limpia, cierre: false, cambio: false, aviso: null, cancelarCobro: false, sinRedaccion: false, sinPieza: false, resumen: vcResumen(lineas), confirmable: false, botonesEntrega: conBoton, sinModelo: true, pide: vxPideDeEntrega(limpia, c.mercado),
     patch: {} };
 }
@@ -42,13 +43,13 @@ function vxResolverCorregir(c) {
 // LOS MISMOS TOPES EN LOS DOS PASOS (revisión del #1130): el módulo común decide con 99 unidades por pieza y 50 renglones, pero el pedido del flujo se recalcula con `vcLineas` (50 por pieza y 30 renglones).
 // Lo que ese recálculo recorta se pasa a «no entró» (el cliente lo ve dicho, sin QR directo ni `reemplaza`) y las líneas son las del recálculo: el resumen y el monto nunca difieren de lo que se dijo.
 function vxPiezasConTopesDelFlujo(piezas, vendibles, car) {
-  const final = vcLineas(piezas.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '' })), vendibles).lineas;
-  const noEntraron = piezas.noEntraron.map((n) => (n === 'una pieza' ? 'un modelo' : (n === 'otras piezas' ? 'otros modelos' : n)));   // los nombres de relleno del módulo común no dicen «pieza» al cliente
+  const final = vcLineas(piezas.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '' })), vendibles, vxTopesDelCarrito()).lineas;
+  const noEntraron = piezas.noEntraron.map((n) => (n === 'una pieza' ? vdFrase('d.nombreUnModelo') : (n === 'otras piezas' ? vdFrase('d.nombreOtrosModelos') : n)));   // los nombres de relleno del módulo común no dicen «pieza» al cliente
   const recortes = [];   // las que entraron con MENOS unidades que las pedidas: el texto dice cuántas entraron (coherente con el resumen), no «no pude incluir»
   for (const l of piezas.lineas) {
     const g = final.find((x) => x.id === l.id && vcNorm(x.detalle || '') === vcNorm(l.detalle || ''));
     if (!g || g.cantidad < l.cantidad) {
-      const n = vcLimpiar(l.nombre, 60) || 'un modelo';
+      const n = vcLimpiar(l.nombre, 60) || vdFrase('d.nombreUnModelo');
       if (!noEntraron.includes(n)) noEntraron.push(n);
       if (g && g.cantidad > 0) recortes.push({ nombre: n, incluidas: g.cantidad });
     }
@@ -78,8 +79,7 @@ function vxPiezasConTopesDelFlujo(piezas, vendibles, car) {
   const distintos = quitaTotal ? piezas.distintos.filter((d) => d !== '_total') : piezas.distintos;
   return { lineas: final, noEntraron: noEntraron, distintos: distintos, recortes: recortes };
 }
-// El texto de `preciosCambiaron` (dato `textos`) está en tuteo; «Armar mensajes» lo pasa a «usted» (`vxSeguro`) cuando el comercio trata de usted.
-function vxResolverCarrito(c) {
+function vxResolverCarrito(c) {   // el texto de `preciosCambiaron` (dato `textos`) está en tuteo; «Armar mensajes» lo pasa a «usted» (`vxSeguro`) cuando el comercio trata de usted
   const f = c.ficha;
   const car = cbEsObjeto(c.plan.carrito) ? c.plan.carrito : {};
   const piezas = vxPiezasConTopesDelFlujo(pcLineasDelCarrito(car, c.vendibles), c.vendibles, car);
@@ -107,16 +107,16 @@ function vxResolverCarrito(c) {
   r.desdeCatalogo = true;
   if (r.tipo === 'modelo') {
     // El texto lo arma el código: qué entró, qué no, y lo que falta o el botón «Confirmar pedido»; nunca el del modelo, que no corrió.
-    const partes = ['Recibí tu pedido del catálogo.'];   // tuteo; con el trato «usted» del comercio `vxSeguro` lo convierte («Recibí su pedido…»): ya no va fijo de usted
+    const partes = [vdFrase('d.carritoRecibido')];   // tuteo; con el trato «usted» del comercio `vxSeguro` lo convierte («Recibí su pedido…»): ya no va fijo de usted
     // Lo recortado por un tope SÍ entró (con menos unidades): se dice cuántas, igual que el resumen; solo lo que no entró nada se dice «No pude incluir».
     const recortadas = piezas.recortes || [];
     const sinNada = piezas.noEntraron.filter((n) => !recortadas.some((rc) => rc.nombre === n));
-    if (sinNada.length) partes.push('No pude incluir: ' + sinNada.join(', ') + ' (ya no está disponible o no alcanza la cantidad).');
-    if (recortadas.length) partes.push(recortadas.map((rc) => rc.nombre + ': solo pude incluir ' + rc.incluidas + '.').join(' '));
-    if (piezas.noEntraron.length) { /* ya dicho */ } else if (Number(car.descartados) > 0) partes.push('Algún modelo del pedido no entró porque ya no está disponible.');
+    if (sinNada.length) partes.push(vdFrase('d.carritoNoIncluyo', { LISTA: sinNada.join(', ') }));
+    if (recortadas.length) partes.push(recortadas.map((rc) => vdFrase('d.carritoSoloIncluyo', { NOMBRE: rc.nombre, CANTIDAD: rc.incluidas })).join(' '));
+    if (piezas.noEntraron.length) { /* ya dicho */ } else if (Number(car.descartados) > 0) partes.push(vdFrase('d.carritoDescartado'));
     const avisoMoneda = coincide ? '' : mcAvisoDeMoneda(k1.moneda, c.mercado, ceMercadoDePrefijo(c.from), !!(c.base && c.base.tratamiento === 'usted')); if (avisoMoneda !== '') partes.push(avisoMoneda); else if (piezas.distintos.length) partes.push(vdTextoFijo('preciosCambiaron'));   // B18 (15/12/2026): un carrito en otra moneda se atiende en la del teléfono y se dice por qué (pieza común `moneda-del-carrito.js`)
     partes.push(vxTextoDeEstado(r.lineas, r.entrega, false, c, r.confirmable === true));
-    if (aparte) partes.splice(1, 0, vxAvisoPedidoAparte(f, c.vendibles)); else if (vcLineas(f.carrito, c.vendibles).lineas.length > 0 && !vcMismoCarrito(vcLineas(f.carrito, c.vendibles).lineas, r.lineas)) partes.splice(1, 0, qaTextoReemplazo(pedConNombres(vcLineas(f.carrito, c.vendibles).lineas, c.vendibles).map((l) => l.nombre), !!(c.base && c.base.tratamiento === 'usted')));   // F1: pedido nuevo; el anterior sigue pendiente de pago. B8b (Andres, 15/12/2026): el carrito del sitio que reemplaza un armado lo dice
+    if (aparte) partes.splice(1, 0, vxAvisoPedidoAparte(f, c.vendibles)); else if (vcLineas(f.carrito, c.vendibles, vxTopesDelCarrito()).lineas.length > 0 && !vcMismoCarrito(vcLineas(f.carrito, c.vendibles, vxTopesDelCarrito()).lineas, r.lineas)) partes.splice(1, 0, qaTextoReemplazo(pedConNombres(vcLineas(f.carrito, c.vendibles, vxTopesDelCarrito()).lineas, c.vendibles).map((l) => l.nombre), !!(c.base && c.base.tratamiento === 'usted')));   // F1: pedido nuevo; el anterior sigue pendiente de pago. B8b (Andres, 15/12/2026): el carrito del sitio que reemplaza un armado lo dice
     r.texto = partes.join(' ');
     r.sinRedaccion = false; r.sinPieza = false; r.sinModelo = true;
     r.resumen = r.lineas.length ? vcResumen(r.lineas) : '';
@@ -136,7 +136,7 @@ function vxResolverDato(c) {
   const n = {};
   let anotado = '';
   const dato = id.indexOf('dep:') === 0 ? 'departamento' : '';   // las listas viejas de Argentina (`reg:`, `prov:`) ya no existen: su toque es un toque viejo
-  if (dato !== '' && pide.includes(dato) && e[dato] === '' && vxIdDeLista(dato, id) !== '') { n[dato] = id; anotado = 'Anoté: ' + vxTituloDeId(id) + '.'; }
+  if (dato !== '' && pide.includes(dato) && e[dato] === '' && vxIdDeLista(dato, id) !== '') { n[dato] = id; anotado = vdFrase('d.datoAnotado', { TITULO: vxTituloDeId(id) }); }
   if (anotado === '' || f.carrito.length === 0 || abierto || e.modo === '' || vxEsRetiro(e.modo)) return vxResolverToqueViejo(c);
   const resp = { candidates: [{ content: { parts: [{ text: JSON.stringify({ texto: 'Anotado.', lineas: f.carrito.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '' })), entrega: {} }) }] } }] };
   const fichaNueva = Object.assign({}, f, { cierre: false, entrega: vxMezclarEntrega(f.entrega, n, c.modos) });
@@ -157,5 +157,5 @@ function vxQrAbierto(c) {
 // F1: el aviso de que el armado es un pedido NUEVO y el anterior (el del QR emitido) sigue pendiente, con su monto. Tuteo; «Armar mensajes» lo pasa a «usted» (`vxSeguro`) cuando el comercio trata de usted. Nunca afirma un pago.
 function vxAvisoPedidoAparte(f, vendibles) {
   const total = vcTotalCentavos(pedConNombres(f.qrCarrito, vendibles));
-  return total !== null && total > 0 ? 'Este es un pedido nuevo. Tu pedido anterior de ' + vcMonto(total) + ' sigue pendiente de pago.' : 'Este es un pedido nuevo. Tu pedido anterior sigue pendiente de pago.';
+  return total !== null && total > 0 ? vdFrase('d.pedidoAparteConMonto', { MONTO: vcMonto(total) }) : vdFrase('d.pedidoAparte');
 }
