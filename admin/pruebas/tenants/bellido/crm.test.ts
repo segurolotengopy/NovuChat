@@ -69,10 +69,11 @@ describe.each(VARIANTES)('rama del miniCRM (%s)', (_n, f) => {
   });
   it('las conexiones internas de la rama son las del módulo', () => {
     const a = (de: string, i = 0): string[] => (f.connections[de]?.main[i] ?? []).map((d) => d.node);
-    expect(a('Prospecto para la planilla')).toEqual(['Buscar teléfono en planilla']);
-    expect(a('Buscar teléfono en planilla')).toEqual(['Leer IDs de la planilla']);
-    expect(a('Leer IDs de la planilla')).toEqual(['Leer encabezados de la planilla']);
-    expect(a('Leer encabezados de la planilla')).toEqual(['Decidir fila de la planilla']);
+    // 17/12/2026: «Buscar teléfono» es la ÚLTIMA lectura, pegada a «Decidir fila» (fila repetida).
+    expect(a('Prospecto para la planilla')).toEqual(['Leer encabezados de la planilla']);
+    expect(a('Leer encabezados de la planilla')).toEqual(['Leer IDs de la planilla']);
+    expect(a('Leer IDs de la planilla')).toEqual(['Buscar teléfono en planilla']);
+    expect(a('Buscar teléfono en planilla')).toEqual(['Decidir fila de la planilla']);
     expect(a('Decidir fila de la planilla')).toEqual(['¿Acción de la planilla?']);
     expect(a('¿Acción de la planilla?', 0)).toEqual(['Agregar fila']);
     expect(a('¿Acción de la planilla?', 1)).toEqual(['Actualizar fila']);

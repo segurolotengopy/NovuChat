@@ -1444,9 +1444,10 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
       "position": [
-        6440,
+        6920,
         600
       ],
+      "executeOnce": true,
       "parameters": {
         "authentication": "serviceAccount",
         "resource": "sheet",
@@ -1465,11 +1466,11 @@
           "values": [
             {
               "lookupColumn": "Teléfono WhatsApp",
-              "lookupValue": "={{ $json.telefono }}"
+              "lookupValue": "={{ $('Prospecto para la planilla').first().json.telefono }}"
             },
             {
               "lookupColumn": "Teléfono WhatsApp",
-              "lookupValue": "={{ '+' + $json.telefono }}"
+              "lookupValue": "={{ '+' + $('Prospecto para la planilla').first().json.telefono }}"
             }
           ]
         },
@@ -1555,7 +1556,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        6920,
+        6440,
         600
       ],
       "executeOnce": true,
@@ -3062,14 +3063,14 @@
       "main": [
         [
           {
-            "node": "Buscar teléfono en planilla",
+            "node": "Leer encabezados de la planilla",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Buscar teléfono en planilla": {
+    "Leer encabezados de la planilla": {
       "main": [
         [
           {
@@ -3084,14 +3085,14 @@
       "main": [
         [
           {
-            "node": "Leer encabezados de la planilla",
+            "node": "Buscar teléfono en planilla",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Leer encabezados de la planilla": {
+    "Buscar teléfono en planilla": {
       "main": [
         [
           {
