@@ -1,0 +1,13 @@
+{
+  "medidoEl": "2026-12-18",
+  "medidoSobre": "origin/main a7206357a",
+  "unidad": "líneas con código de Flujos/clientes/<tenant>/src/ clonadas de Flujos/src/ o de otro cliente (método: admin/pruebas/lib/funciones-comunes.ts)",
+  "regla": "duplicadoMax solo baja: bajarlo es editar este archivo y TOPES_CONGELADOS en admin/pruebas/core/funciones-comunes.test.ts en el mismo PR; un cliente nuevo nace con 0",
+  "topes": {
+    "agenda-minima": { "duplicadoMax": 425 },
+    "casa-bermejo": { "duplicadoMax": 470 },
+    "novuchat": { "duplicadoMax": 391 },
+    "qtaco-redireccion": { "duplicadoMax": 3 },
+    "venta-minima": { "duplicadoMax": 972 }
+  }
+}
