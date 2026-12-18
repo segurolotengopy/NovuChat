@@ -31,10 +31,12 @@ const MODELO = { proveedor: 'anthropic', id: 'claude-haiku-5-5', credencial: 'An
 const LLAMADA = 'Conversar con el modelo';
 const PREPARAR = 'Preparar pedido (Conversar con el modelo)';
 const HTTP = 'Conversar con el modelo (Anthropic)';
+// Los flujos de PARTIDA (con la llamada a Gemini): Casa Bermejo ya enciende la opción (18/12/2026, Haiku 5.5, orden de Andres), así que su JSON versionado ya no es una partida; queda en `TODOS` para «sin la opción nada cambia» y se prueba encendido abajo.
 const FLUJOS = [
-  'Flujos/clientes/casa-bermejo/casa-bermejo.json', 'Flujos/clientes/casa-bermejo/casa-bermejo.prueba.json',
   'Flujos/clientes/walisuma/walisuma.json', 'Flujos/clientes/walisuma/walisuma.prueba.json',
 ];
+const BERMEJO = ['Flujos/clientes/casa-bermejo/casa-bermejo.json', 'Flujos/clientes/casa-bermejo/casa-bermejo.prueba.json'];
+const TODOS = [...BERMEJO, ...FLUJOS];
 const variante = (ruta: string) => (/\.prueba\.json$/.test(ruta) ? 'prueba' : 'produccion');
 
 // La lectura REAL de la respuesta en «Armar avisos» y «Armar mensajes»: `cnTextoDeGemini` y `cnJsonDeGemini` del `_comun.js` del módulo, tal cual.
@@ -132,8 +134,27 @@ describe('con la opción `modelo`: la conversación va a Claude', () => {
   });
 });
 
+describe('Casa Bermejo con la opción encendida (18/12/2026): el JSON versionado lleva la cadena común de Claude, completa y con la credencial por nombre', () => {
+  for (const ruta of BERMEJO) {
+    const f = leer(ruta);
+    it(`${ruta}: Claude Haiku 5.5, +2 nodos sobre los 72 y 66 de antes, y la guardia común no halla nada`, () => {
+      expect((f['nodes'] as J[]).length).toBe(variante(ruta) === 'prueba' ? 68 : 74);
+      expect(nodo(f, LLAMADA)['type']).toBe('n8n-nodes-base.code');
+      expect(nodo(f, HTTP)['parameters'].url).toBe(URL_ANTHROPIC);
+      expect(nodo(f, HTTP)['credentials']).toEqual({ anthropicApi: { id: '', name: 'Anthropic NovuChat' } });
+      expect(hallazgosDelModelo(f, opcionesDelModeloClaude(MODELO, variante(ruta)))).toEqual([]);
+      expect(String(nodo(f, PREPARAR)['parameters'].jsCode)).toContain('"claude-haiku-5-5"');
+    });
+    it(`${ruta}: NEGADO: con otra credencial la guardia lo rechaza`, () => {
+      const otra = clonar(f);
+      nodo(otra, HTTP)['credentials'] = { anthropicApi: { id: '', name: 'Otra credencial' } };
+      expect(hallazgosDelModelo(otra, opcionesDelModeloClaude(MODELO, variante(ruta))).join('\n')).toMatch(/no es la pedida/);
+    });
+  }
+});
+
 describe('sin la opción `modelo`: nada cambia', () => {
-  for (const ruta of FLUJOS) {
+  for (const ruta of TODOS) {
     it(`${ruta}: \`null\`, \`undefined\` o \`false\` devuelven el flujo byte a byte`, () => {
       const texto = readFileSync(join(RAIZ, ruta), 'utf8');
       for (const apagada of [null, undefined, false]) expect(JSON.stringify(aplicarModeloDeVenta(JSON.parse(texto), apagada), null, 2) + '\n').toBe(texto);

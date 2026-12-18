@@ -1,0 +1,27 @@
+{
+  "frases": {
+    "c.sinIndicacion": "sin indicación",
+    "c.cotejoCuadra": "llegó y los datos coinciden",
+    "c.cotejoAproximado": "llegó; los datos casi coinciden, revisar",
+    "c.cotejoNoCuadra": "llegó; NO coinciden, revisar",
+    "c.cotejoSinCotejo": "llegó; no se pudo cotejar, revisar",
+    "c.modosPorDefecto": "retiro en tienda o envío",
+    "c.estadoModoTu": "¿Cómo prefieres recibir tu pedido: {MODOS}?",
+    "c.estadoModoUsted": "¿Cómo prefiere recibir su pedido: {MODOS}?",
+    "c.estadoConfirmarTu": "¿Quieres confirmar tu pedido?",
+    "c.estadoConfirmarUsted": "¿Desea confirmar su pedido?",
+    "c.estadoQrAbiertoTu": "Tu pedido ya tiene un QR abierto. Cuando pagues, envíame la foto del comprobante por este chat.",
+    "c.estadoQrAbiertoUsted": "Su pedido ya tiene un QR abierto. Cuando pague, envíeme la foto del comprobante por este chat.",
+    "c.toqueSinPedidoTu": "Ese botón es de un pedido anterior que ya no está en curso. Dime qué modelo te interesa.",
+    "c.toqueSinPedidoUsted": "Ese botón es de un pedido anterior que ya no está en curso. Dígame qué modelo le interesa.",
+    "c.toqueSinModelosTu": "Los modelos de tu pedido ya no están disponibles, así que quedó vacío. Dime qué modelo te interesa.",
+    "c.toqueSinModelosUsted": "Los modelos de su pedido ya no están disponibles, así que quedó vacío. Dígame qué modelo le interesa.",
+    "c.toqueViejoTu": "Ese botón era de un pedido anterior, y este es tu pedido de ahora. {ESTADO}",
+    "c.toqueViejoUsted": "Ese botón era de un pedido anterior, y este es su pedido de ahora. {ESTADO}",
+    "c.enRevisionTu": "Tu comprobante ya llegó y está en revisión con recepción. Si quieres hablar con alguien del equipo, usa el botón de abajo.",
+    "c.enRevisionUsted": "Su comprobante ya llegó y está en revisión con recepción. Si desea hablar con alguien del equipo, use el botón de abajo."
+  },
+  "motivosAviso": {
+    "comprobante_en_revision": "el cliente volvió a escribir con su comprobante en revisión: revisa el comprobante y respóndele"
+  }
+}

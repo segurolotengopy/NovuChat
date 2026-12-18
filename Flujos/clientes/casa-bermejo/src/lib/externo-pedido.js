@@ -42,7 +42,7 @@ function vxLineasPedido(lineas, from) {
     const o = { externa: true, id: p.id, nombre: p.nombre, cantidad: p.cantidad, precioCentavos: p.precioCentavos, moneda: moneda };
     let detalle = '';
     if (p.variantes.size === 1) detalle = Array.from(p.variantes.keys())[0];
-    else detalle = vxTextoDeLinea(Array.from(p.variantes.entries()).map((e) => e[1] + ' ' + (e[0] || 'sin indicación')).join(' · '), 120);
+    else detalle = vxTextoDeLinea(Array.from(p.variantes.entries()).map((e) => e[1] + ' ' + (e[0] || vxFraseC('c.sinIndicacion'))).join(' · '), 120);
     if (detalle !== '') o.detalle = detalle;
     o.subtotalCentavos = p.cantidad * p.precioCentavos;
     salida.push(o);
@@ -61,7 +61,8 @@ function vxReferenciaDelPedido() {
 function vxIdPedido(ahoraMs, n, from) {
   return pedIdPedidoConOpciones(ahoraMs, n, vxReferenciaDelPedido(), { selloDe: String(from || '') });   // con el sello del teléfono (E3: complemento `pedido-de-venta-opciones.js`)
 }
-
+function vxFraseC(clave, valores) { return crSinAcreditar(vdFrase(clave, valores)); }   // todo texto de este tramo pasa por `crSinAcreditar`: si un dato dijera «acreditado» o «verificado», error en voz alta, nunca al cliente
+function vxTextoEnRevision(c) { return vxFraseC(c.base && c.base.tratamiento === 'usted' ? 'c.enRevisionUsted' : 'c.enRevisionTu'); }   // para quien vuelve a escribir con su comprobante en revisión (`crEnRevision`): lo manda quien lo detecta, con aviso a recepción y botón
 function vxResolverComprobante(c) {
   const f = c.ficha;
   const r = cnNodo('Cotejar en el servidor') ? cbResultadoVenta(cnPrimero('Cotejar en el servidor')) : { resultado: 'sin_cotejo', diferencias: [], causa: '' };
@@ -69,20 +70,21 @@ function vxResolverComprobante(c) {
   const total = lineas.length ? vcTotalCentavos(lineas) : (c.cobro.monto !== null ? Math.round(c.cobro.monto * 100) : null);
   const totalTexto = total !== null && total > 0 ? vcMonto(total) : '';
   const pedido = (cotejo) => ({ tipo: 'pedido', clave: 'pedido', lineas: lineas, total: total, entrega: f.entrega, cotejo: cotejo, repetido: false, nota: vxNs.limpiarNota(f.nota, 500) });
-  // TODAS las diferencias (el destinatario primero, luego el monto y la fecha), no solo la primera: una lista cuando hay varias, un texto cuando hay una.
+  // TODAS las diferencias (pieza común `comprobante-en-revision.js`, `cr*`: el destinatario primero, luego el monto y la fecha), no solo la primera: una lista cuando hay varias, un texto cuando hay una.
+  // Tras el comprobante el estado es `en_revision` (`d.estado`; quien lo lee después usa `crEnRevision`, que se limpia con el pedido nuevo): NUNCA «acreditado», «verificado» ni «recibimos tu pago» (prohibición 3).
   const cuerpoCotejo = cnNodo('Cotejar en el servidor') ? cbCuerpoDe(cnPrimero('Cotejar en el servidor')).cuerpo : {};
-  const d = { resultado: r.resultado, diferencia: cdDiferenciaParaElTexto(cuerpoCotejo, r, 'BOB'), totalTexto: totalTexto, aviso: null };
-  if (r.resultado === 'cuadra') { d.tipo = 'comprobante'; d.aviso = pedido('llegó y los datos coinciden'); }
-  else if (r.resultado === 'aproximado') { d.tipo = 'comprobante'; d.aviso = pedido('llegó; los datos casi coinciden, revisar'); }
+  const d = { resultado: r.resultado, diferencia: crDiferencias(cuerpoCotejo, r, 'BOB'), estado: r.resultado === 'ilegible' ? '' : 'en_revision', totalTexto: totalTexto, aviso: null };
+  if (r.resultado === 'cuadra') { d.tipo = 'comprobante'; d.aviso = pedido(vxFraseC('c.cotejoCuadra')); }
+  else if (r.resultado === 'aproximado') { d.tipo = 'comprobante'; d.aviso = pedido(vxFraseC('c.cotejoAproximado')); }
   else if (r.resultado === 'reintentar') {
     // El comprobante LLEGÓ pero no coincide (D3): se nombran todas las diferencias y pasa a recepción (aviso + botón), SIN pedir otro comprobante. El aviso sale a lo más una vez cada 30 minutos por teléfono.
     d.tipo = 'comprobante'; d.resultado = 'no_cuadra';
-    d.aviso = pedido('llegó; NO coinciden, revisar');
+    d.aviso = pedido(vxFraseC('c.cotejoNoCuadra'));
     d.aviso.repetido = f.avisoNoCuadraMs > 0 && c.ahora - f.avisoNoCuadraMs >= 0 && c.ahora - f.avisoNoCuadraMs < VX_VENTANA_CONSULTA_MS;
   }
   else if (r.resultado === 'ilegible') { d.tipo = 'comprobante_pedir'; }
   else if (r.resultado === 'ya_cotejado') { d.tipo = 'derivar'; d.motivo = 'comprobante_ya_visto'; d.aviso = vxAvisoConsulta(c, 'comprobante_ya_visto'); }
-  else { d.tipo = 'derivar'; d.motivo = 'comprobante_sin_cotejo'; d.aviso = pedido('llegó; no se pudo cotejar, revisar'); }
+  else { d.tipo = 'derivar'; d.motivo = 'comprobante_sin_cotejo'; d.aviso = pedido(vxFraseC('c.cotejoSinCotejo')); }
   d.patch = (d.resultado === 'no_cuadra' || r.resultado === 'ilegible' || r.resultado === 'ya_cotejado') ? {} : { comprobanteMs: c.ahora, qrHastaMs: 0, carrito: [], nota: '', entrega: vxEntregaBase(), cierre: false, qrCarrito: [], mostrados: [], pedidoCatalogo: '', aparte: false };
   // F1: con un armado NUEVO en curso (carrito del sitio sobre un pedido ya confirmado), el comprobante cierra el cobro del pedido al que pertenece pero NO borra el armado, su nota ni su entrega.
   if (f.aparte === true && f.qrCarrito.length > 0 && Object.keys(d.patch).length > 0) d.patch = { comprobanteMs: c.ahora, qrHastaMs: 0, qrCarrito: [], aparte: false };
@@ -109,17 +111,16 @@ function vxResolverAliasPedir(c) {
 function vxResolverComprobanteAlias(c) {
   return vxDeAlias(c, vxAa.decidirComprobante({ respCotejo: cnNodo('Cotejar en el servidor') ? cnPrimero('Cotejar en el servidor') : null, aliasMontoCent: c.ficha.aliasMontoCent, aliasAr: c.ficha.aliasAr, ahora: c.ahora }));
 }
-
 // Cuando la redacción del modelo no pasa la revisión, el texto de reemplazo sigue el estado del pedido (no un «cuénteme más» fuera de lugar): lo que falta de la entrega, o la confirmación.
 function vxTextoDeEstado(lineas, entrega, cierre, c, conBoton) {
   if (!lineas.length) return vdTextoFijo('modeloSinRedaccion');   // solo lo usa una prueba de respaldo: `vxResolverModelo` ya no llega aquí sin piezas (ver `vxSinRedaccionSinPiezas`)
   const faltan = vxEntregaFalta(entrega, c.mercado);
   const usted = !!(c.base && c.base.tratamiento === 'usted');
-  if (faltan.length === 1 && faltan[0] === 'modo de entrega') return (usted ? '¿Cómo prefiere recibir su pedido: ' : '¿Cómo prefieres recibir tu pedido: ') + (c.modos.length ? c.modos.join(' o ') : 'retiro en tienda o envío') + '?';
+  if (faltan.length === 1 && faltan[0] === 'modo de entrega') return vxFraseC(usted ? 'c.estadoModoUsted' : 'c.estadoModoTu', { MODOS: c.modos.length ? c.modos.join(' o ') : vxFraseC('c.modosPorDefecto') });
   if (faltan.length) return vxPreguntaDelPaso(entrega, c.mercado, undefined, usted);   // la pregunta del PASO actual: un dato por mensaje
   // Con el botón en el mismo mensaje, la instrucción la pone `cfCuerpo` (una sola vez y en el trato del comercio). NUNCA se le pide escribir «pagar» (Andres, 23/11/2026): sin botón (hay un QR abierto) se le recuerda el QR y el comprobante.
-  if (conBoton === true) return usted ? '¿Desea confirmar su pedido?' : '¿Quieres confirmar tu pedido?';
-  return usted ? 'Su pedido ya tiene un QR abierto. Cuando pague, envíeme la foto del comprobante por este chat.' : 'Tu pedido ya tiene un QR abierto. Cuando pagues, envíame la foto del comprobante por este chat.';
+  if (conBoton === true) return vxFraseC(usted ? 'c.estadoConfirmarUsted' : 'c.estadoConfirmarTu');
+  return vxFraseC(usted ? 'c.estadoQrAbiertoUsted' : 'c.estadoQrAbiertoTu');
 }
 // El toque de un botón «Confirmar pedido» que YA no corresponde (el pedido se cerró, o cambió una pieza, un precio, la cantidad o la entrega desde el mensaje que lo traía): NO cierra nada y lo contesta el CÓDIGO, sin modelo.
 function vxResolverToqueViejo(c) {
@@ -129,11 +130,10 @@ function vxResolverToqueViejo(c) {
   const entrega = vxEntregaDeFicha(f.entrega);
   const base = { lineas: lineas, entrega: entrega, cierre: false, cambio: false, aviso: null, cancelarCobro: false };
   const vacio = (texto) => Object.assign(base, { tipo: 'modelo', texto: texto, sinRedaccion: false, sinPieza: false, resumen: '', confirmable: false, pide: [] });
-  if (f.carrito.length === 0) return vacio(usted ? 'Ese botón es de un pedido anterior que ya no está en curso. Dígame qué modelo le interesa.' : 'Ese botón es de un pedido anterior que ya no está en curso. Dime qué modelo te interesa.');
-  if (lineas.length === 0) return vacio(usted ? 'Los modelos de su pedido ya no están disponibles, así que quedó vacío. Dígame qué modelo le interesa.' : 'Los modelos de tu pedido ya no están disponibles, así que quedó vacío. Dime qué modelo te interesa.');
+  if (f.carrito.length === 0) return vacio(vxFraseC(usted ? 'c.toqueSinPedidoUsted' : 'c.toqueSinPedidoTu'));
+  if (lineas.length === 0) return vacio(vxFraseC(usted ? 'c.toqueSinModelosUsted' : 'c.toqueSinModelosTu'));
   const abierto = vxQrAbierto(c);
   if (abierto) return Object.assign(base, { tipo: 'qr_pendiente', total: vcTotalCentavos(lineas) });
   const conBoton = cfSeOfrece(lineas.length, vxEntregaCompleta(entrega, c.mercado), false);
-  const aviso = usted ? 'Ese botón era de un pedido anterior, y este es su pedido de ahora. ' : 'Ese botón era de un pedido anterior, y este es tu pedido de ahora. ';
-  return Object.assign(base, { tipo: 'modelo', texto: aviso + vxTextoDeEstado(lineas, entrega, false, c, conBoton), sinRedaccion: false, sinPieza: false, resumen: vcResumen(lineas), confirmable: conBoton, botonesEntrega: vxOfreceBotonesDeEntrega(lineas.length, entrega, c.mercado, c.modos, false), pide: conBoton ? [] : vxPideDeEntrega(entrega, c.mercado) });
+  return Object.assign(base, { tipo: 'modelo', texto: vxFraseC(usted ? 'c.toqueViejoUsted' : 'c.toqueViejoTu', { ESTADO: vxTextoDeEstado(lineas, entrega, false, c, conBoton) }), sinRedaccion: false, sinPieza: false, resumen: vcResumen(lineas), confirmable: conBoton, botonesEntrega: vxOfreceBotonesDeEntrega(lineas.length, entrega, c.mercado, c.modos, false), pide: conBoton ? [] : vxPideDeEntrega(entrega, c.mercado) });
 }

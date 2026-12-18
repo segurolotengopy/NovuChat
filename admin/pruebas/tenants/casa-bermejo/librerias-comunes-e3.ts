@@ -30,6 +30,18 @@ export const RUTAS_RELATIVAS_E4: string[] = [
   '../src/core/texto/nombre-y-documento.js',
   '../src/modulos/pedidos/entrega-por-pasos.js',
   '../src/modulos/venta-digital/detectores-de-venta.js',
+  '../src/modulos/venta-digital/detectores-de-venta-variantes.js',   // integrador E5/E6 (18/12/2026): variantes opt-in de dvAfirmaAgregado y dvPideDatoProhibido
+  // Integrador E5/E6 (18/12/2026): la identidad amplia (core, opt-in) y las piezas del agente D (QR abierto, entrega deducida, envío por destino, nombre completo).
+  '../src/core/texto/niega-ia-implicita-amplia.js',
+  '../src/modulos/venta-digital/salida-del-qr-abierto.js',
+  '../src/modulos/venta-digital/entrega-deducida.js',
+  '../src/modulos/venta-digital/envio-por-destino.js',
+  '../src/core/texto/nombre-completo.js',
+  '../src/modulos/venta-digital/entrega-del-turno.js',   // tramo 3b del integrador (18/12/2026): pegamento de la entrega deducida, el nombre completo y el envío por destino
+  '../src/modulos/venta-digital/texto-libre-del-modelo.js',   // E (n.º 7, 8 y 9), subido de la carpeta del cliente por el integrador
+  '../src/modulos/venta-digital/comprobante-en-revision.js',   // E5 (agente C, 18/12/2026): el comprobante en revisión (`cr*`)
+  // Ajustes de Silvana n.º 6 y n.º 2 (18/12/2026): el catálogo vivo compacto y el reparto «bloque estable / contexto del turno» del cuerpo del modelo.
+  '../src/modulos/venta-digital/contexto-del-modelo.js',
 ];
 export const RUTAS_RELATIVAS_E3: string[] = [...RUTAS_RELATIVAS_E4, ...RUTAS_PROPIAS_E3];
 

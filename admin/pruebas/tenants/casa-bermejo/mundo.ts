@@ -122,6 +122,15 @@ export const ENTREGA = { modo: 'Retiro en tienda', nombre: 'Ana Pérez', documen
 /** Un envío YA completo (sembrado): Bolivia y Argentina. */
 export const ENVIO_BO = { modo: 'Envío', departamento: 'dep:cb', ciudad: 'Cochabamba', aclaracion: 'oficina Zona Sur', nombre: 'Ana Pérez', documento: '4412345', celular: CELULAR_BO };
 export const ENVIO_AR = { modo: 'Envío', provincia: 'Córdoba', ciudad: 'Río Cuarto', direccion: 'Av. Sabattini 120', nombre: 'Ana Pérez', documento: '30123456', celular: CELULAR_AR };
+/** El pedido de Anthropic (`system`, `messages`) en la forma de Gemini (`systemInstruction`, `contents`) que miran las suites. */
+function deAnthropicAGemini(p: J | undefined): J | undefined {
+  if (!p) return undefined;
+  const partes = (c: unknown): J[] => (Array.isArray(c) ? c : []).map((b: J) => ({ text: String(b['text'] ?? '') }));
+  return {
+    systemInstruction: { parts: [{ text: partes(p['system']).map((x) => x['text']).join('\n') }] },
+    contents: ((p['messages'] ?? []) as J[]).map((m) => ({ role: m['role'] === 'assistant' ? 'model' : 'user', parts: partes(m['content']) })),
+  };
+}
 export function crear(o: Opciones = {}): Mundo {
   let mundo: Mundo | undefined;
   const envio = o.envio ?? {};
@@ -143,12 +152,18 @@ export function crear(o: Opciones = {}): Mundo {
     'Traer configuración': () => (o.panel === 'cae' ? { statusCode: 503, body: {} } : (o.panel ?? panelOk())),
     'Reportar mensaje (entrante)': () => o.ingesta ?? { ok: true },
     'Reportar mensaje (saliente)': () => ({ ok: true }),
+    // La ráfaga (E5/E6 tramo 3b): sin textos hermanos en el servidor; el turno responde solo, como un texto aislado.
+    'Consultar ráfaga': () => ({ rafaga: { v: 1, fragmentos: [] } }),
     'Obtener URL del medio (general)': () => ({ id: 'm', url: m.url ?? 'https://lookaside.fbsbx.com/whatsapp_business/attachments/medio-1', mime_type: m.mime ?? 'image/jpeg', file_size: m.bytes ?? 100_000 }),
     'Descargar medio': () => ({ descargado: true }),
     'Guardar comprobante': () => (o.guardado === 'cae' ? { statusCode: 503, body: {} } : (o.guardado ?? RUTA_GUARDADA)),
     'Cotejar en el servidor': () => (o.cotejo === 'cae' ? { statusCode: 503, body: {} } : (o.cotejo ?? COTEJO_VALIDO)),
     'Avisar al servidor': () => (o.cancelar === 'cae' ? { statusCode: 503, body: {} } : (o.cancelar ?? { statusCode: 200, body: { atencion: { estado: 'normal' } } })),
-    'Conversar con el modelo': (ll) => {
+    // Haiku 5.5 (18/12/2026): la llamada de red es «Conversar con el modelo (Anthropic)» (HTTP) y «Conversar con el modelo» pasó a ser el Code que la lee. «Preparar pedido (Conversar con el modelo)» corre de verdad; este doble recibe el pedido de Anthropic
+    // y lo deja en forma de Gemini (lo que miran las suites: `systemInstruction` y `contents`) para el doble de abajo, que sigue diciendo el contenido de la respuesta.
+    'Conversar con el modelo (Anthropic)': (ll) => ({ cuerpoGemini: deAnthropicAGemini(ll.cuerpo) }),
+    'Conversar con el modelo': (ll0) => {
+      const ll: LlamadaDoble = { ...ll0, cuerpo: ((ll0.item as J | undefined)?.['cuerpoGemini'] as J | undefined) ?? ll0.cuerpo };
       const d = o.modeloDice === undefined ? modelo('Con gusto. ¿Qué pieza te interesa?') : o.modeloDice;
       if (d === 'cae') return { error: { message: 'servicio no disponible', code: 503 } };
       if (d === null) return {};

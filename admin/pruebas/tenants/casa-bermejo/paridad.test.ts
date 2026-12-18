@@ -13,9 +13,12 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Flujo } from '../../lib/flujo';
 import { alOrdenViejo } from '../../modulos/crm/orden-de-lecturas';
+import { hallazgosDeLaRafaga, NODOS_DE_LA_RAFAGA, quitarRafaga } from '../../../../Flujos/src/core/rafaga/rafaga.mjs';
+// @ts-expect-error — el armador es un módulo .mjs sin tipos
+import { OPCIONES_DE_LA_RAFAGA } from '../../../../Flujos/clientes/casa-bermejo/construir.mjs';
 import { PRODUCCION } from './mundo';
 import {
-  DIFERENCIAS_DECLARADAS, GUIONES, GUIONES_PENDIENTES, canonico, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
+  DIFERENCIAS_ANTERIORES, DIFERENCIAS_CUERPO_DEL_MODELO, DIFERENCIAS_DECLARADAS, DIFERENCIAS_HAIKU, GUIONES, GUIONES_PENDIENTES, canonico, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
   type DiferenciaDeclarada, type ResultadoGuion,
 } from './paridad';
 
@@ -24,7 +27,23 @@ const BYTES_CONGELADOS = readFileSync(new URL('../../fixtures/casa-bermejo.main-
 /** El sha256 de `Flujos/clientes/casa-bermejo/casa-bermejo.json` en origin/main dc756498 (14/12/2026, 72 nodos, con la rama crm del miniCRM). La copia congelada NO se actualiza durante la migración. */
 const SHA256_CONGELADO = '64412b1ccd9547d5b5653bd5ba5ecc3ce46fe0ab3f493a1069bdf227a4625d60';
 const ANTES_F = JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo;
-const AHORA_F: Flujo = PRODUCCION;
+/** El flujo del disco SIN la ráfaga (tramo 3b, 18/12/2026): la ráfaga espera y consulta al servidor en cada texto, y eso cambia las llamadas y el reloj de TODOS los guiones por construcción; su conducta se prueba aparte (sección 6 de esta suite y `bateria-silvana-14.test.ts`, caso 14). El resto de la comparación es la de siempre. */
+const sinRafaga = (f: Flujo): Flujo => quitarRafaga(JSON.parse(JSON.stringify(f)) as Flujo) as Flujo;
+const AHORA_F: Flujo = sinRafaga(PRODUCCION);
+
+/** Deshace SOLO la cadena de Claude de la opción `modelo` (18/12/2026): quita «Preparar pedido (Conversar con el modelo)» y «Conversar con el modelo (Anthropic)», pone el nodo de Gemini de ANTES y vuelve a conectar su entrada. Lo demás queda como está. */
+function alModeloViejo(f: Flujo, antes: Flujo): Flujo {
+  const PREPARAR = 'Preparar pedido (Conversar con el modelo)';
+  const HTTP = 'Conversar con el modelo (Anthropic)';
+  const c = JSON.parse(JSON.stringify(f)) as Flujo;
+  const viejo = antes.nodes.find((n) => n.name === 'Conversar con el modelo');
+  if (!viejo) throw new Error('el ANTES no trae «Conversar con el modelo»');
+  c.nodes = c.nodes.filter((n) => n.name !== PREPARAR && n.name !== HTTP).map((n) => (n.name === 'Conversar con el modelo' ? (JSON.parse(JSON.stringify(viejo)) as typeof n) : n));
+  delete c.connections[PREPARAR];
+  delete c.connections[HTTP];
+  for (const salidas of Object.values(c.connections)) for (const lista of salidas['main'] ?? []) for (const d of lista ?? []) if (d.node === PREPARAR) d.node = 'Conversar con el modelo';
+  return c;
+}
 
 /** Todos los textos de un valor JSON (cadenas), a cualquier profundidad. */
 const cadenas = (v: unknown, salida: string[] = []): string[] => {
@@ -36,7 +55,7 @@ const cadenas = (v: unknown, salida: string[] = []): string[] => {
 /** Lo que el cliente y el comercio LEEN: el cuerpo completo de cada mensaje y de cada aviso enviado a Meta. */
 const salientes = (r: ResultadoGuion): string[] => r.turnos.flatMap((t) => cadenas([t.mensajes, t.avisos]));
 /** Las claves de `datosDelTenant` del manifiesto de Casa Bermejo (E2): las únicas asignaciones nuevas admitidas en «Config base». */
-const DATOS_DEL_TENANT = ['promptVoz', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos'];
+const DATOS_DEL_TENANT = ['esperaRafagaSeg', 'promptVoz', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos'];
 const NUNCA_ACREDITADO = /acreditad|verificad[oa] (el|tu|su) pago|recibimos (tu|su) pago/i;
 
 let ANTES: ResultadoGuion[];
@@ -67,7 +86,8 @@ describe('1. la copia congelada es la que se dice', () => {
     }) }));
     const ahoraF = JSON.parse(disco.toString('utf8')) as Flujo;
     // 17/12/2026: admite SOLO el nuevo orden de lecturas del miniCRM (conexiones de esos cuatro nodos, posición, executeOnce y los dos lookupValue); `alOrdenViejo` lo deshace y nada más.
-    expect(sinCodigoNiDatos(alOrdenViejo(ahoraF))).toEqual(sinCodigoNiDatos(ANTES_F));
+    // 18/12/2026: sin los 4 nodos de la ráfaga (sección 6) y (Haiku 5.5) admitiendo SOLO la cadena de Claude en lugar de la llamada a Gemini (`alModeloViejo`).
+    expect(sinCodigoNiDatos(alModeloViejo(alOrdenViejo(sinRafaga(ahoraF)), ANTES_F))).toEqual(sinCodigoNiDatos(ANTES_F));
     // «Config base»: cada asignación de ANTES sigue con el mismo nombre, tipo y valor; las únicas nuevas son los datos del tenant (`datosDelTenant` del manifiesto).
     const asignaciones = (f: Flujo): Record<string, unknown>[] => (((f.nodes.find((n) => n.name === 'Config base')!.parameters as Record<string, unknown>)['assignments'] as Record<string, unknown>)['assignments']) as Record<string, unknown>[];
     const sinId = (x: Record<string, unknown>): unknown => ({ name: x['name'], type: x['type'], value: x['value'] });
@@ -187,15 +207,48 @@ describe('4. el comparador tiene dientes (cada mutación sembrada en el AHORA lo
 
 describe('5. la tabla de diferencias declaradas solo puede achicarse', () => {
   it('hoy tiene la fila del reclamo del nombre (14/12) y las de los reclamos de la auditoría (15/12), y cada fila exige guion, turno, campo, porqué y quién la autorizó', () => {
+    // E5/E6 (integrador, 18/12/2026): a las filas de antes se suman las del prompt nuevo de Silvana (agente H: solo `systemInstruction`, turno «*») y las de los ajustes del nodo «Decidir turno» (agente F).
+    const delPrompt = DIFERENCIAS_ANTERIORES.filter((d) => d.porque.startsWith('Prompt nuevo de Silvana'));
+    expect(delPrompt).toHaveLength(31);   // 63 − 32: con Haiku 5.5 (18/12/2026) las filas `modelo[0].systemInstruction` ya no ocurren y las cubre `DIFERENCIAS_HAIKU`; quedan las `llamadas[N].cuerpo.systemInstruction`
+    for (const d of delPrompt) { expect(d.turno).toBe('*'); expect(d.campo).toMatch(/^llamadas\[\d+\]\.cuerpo\.systemInstruction$/); }
+    const deF = DIFERENCIAS_ANTERIORES.filter((d) => /^(?:Ajuste de Silvana n\.º [25],|«Persona real»)/.test(d.porque));
+    expect(deF).toHaveLength(15);   // agente F (18/12/2026): n.º 2, n.º 5 y «persona real» (17, menos 2 que la variante amplia de la identidad, del integrador, dejó sin uso)
+    const silvanaPrevalece = DIFERENCIAS_ANTERIORES.filter((d) => d.porque.startsWith('Casos 3 y 4 de Silvana n.º 5'));
+    expect(silvanaPrevalece).toHaveLength(4);
+    for (const d of silvanaPrevalece) expect(['llamadas', 'modelo']).toContain(d.campo);   // solo la llamada al modelo: los mensajes son los de antes (la red del código)   // integrador (18/12/2026): «¿tienen X?» de algo que no figura va al modelo (orden de Andres, «Silvana prevalece»)
+    const DE_ANTES = DIFERENCIAS_ANTERIORES.filter((d) => !delPrompt.includes(d) && !deF.includes(d) && !silvanaPrevalece.includes(d));
     // Reclamos de la auditoría (botones e instrucción de Andres del 15/12/2026): un guion nuevo por punto, más «derivacion-por-motivo» (B13, segundo caso: el corporativo abre la ventana; decisión directa del 15/12).
-    expect([...new Set(DIFERENCIAS_DECLARADAS.map((d) => d.guion))].sort()).toEqual(['consultas-confianza-b15', 'consultas-envios-b9', 'corporativo-abre-ventana-b13', 'derivacion-por-motivo', 'destino-unico-b19', 'especificaciones-b11', 'estado-del-pedido-b20', 'moneda-del-carrito-b18', 'nombre-pedido-sin-bucle-14-12', 'pregunta-en-datos-b4', 'qr-abierto-anular-b3a', 'qr-abierto-consulta-b3b', 'recojo-limpia-destino-b8a', 'sitio-reemplaza-armado-b8b', 'texto-del-modelo-b5-b6', 'varios-productos-b10']);
-    expect(DIFERENCIAS_DECLARADAS).toHaveLength(4 + 80);
+    expect([...new Set(DE_ANTES.map((d) => d.guion))].sort()).toEqual(['consultas-confianza-b15', 'consultas-envios-b9', 'corporativo-abre-ventana-b13', 'derivacion-por-motivo', 'destino-unico-b19', 'especificaciones-b11', 'estado-del-pedido-b20', 'moneda-del-carrito-b18', 'nombre-pedido-sin-bucle-14-12', 'pregunta-en-datos-b4', 'qr-abierto-anular-b3a', 'qr-abierto-consulta-b3b', 'recojo-limpia-destino-b8a', 'sitio-reemplaza-armado-b8b', 'texto-del-modelo-b5-b6', 'varios-productos-b10']);
+    expect(DE_ANTES).toHaveLength(4 + 79);   // − 1 de B3a (`avisos`): botón de Andres del 18/12/2026, «Anula el asistente» (agente F)
     // De los guiones que ya existían, solo «derivacion-por-motivo» cambia, y solo en el estado final (derivadoMs).
-    expect(DIFERENCIAS_DECLARADAS.filter((d) => d.guion === 'derivacion-por-motivo').map((d) => `${d.turno}·${d.campo}`)).toEqual(['final·estado']);
-    for (const d of DIFERENCIAS_DECLARADAS) { expect(d.porque.length).toBeGreaterThan(20); expect(d.autorizadoPor.length).toBeGreaterThan(3); expect(GUIONES.map((g) => g.nombre)).toContain(d.guion); }
+    expect(DE_ANTES.filter((d) => d.guion === 'derivacion-por-motivo').map((d) => `${d.turno}·${d.campo}`)).toEqual(['final·estado']);
+    for (const d of DIFERENCIAS_ANTERIORES) { expect(d.porque.length).toBeGreaterThan(20); expect(d.autorizadoPor.length).toBeGreaterThan(3); expect(GUIONES.map((g) => g.nombre)).toContain(d.guion); }
+  });
+  it('los ajustes de Silvana n.º 6 y n.º 2 (18/12/2026) declaran SOLO el cuerpo del modelo (`llamadas` y `modelo`), en 130 turnos, y nada de lo que reciben el cliente o el comercio', () => {
+    expect(DIFERENCIAS_CUERPO_DEL_MODELO).toHaveLength(130 * 2);
+    expect(DIFERENCIAS_DECLARADAS).toHaveLength(DIFERENCIAS_ANTERIORES.length + DIFERENCIAS_CUERPO_DEL_MODELO.length + DIFERENCIAS_HAIKU.length);
+    expect([...new Set(DIFERENCIAS_CUERPO_DEL_MODELO.map((d) => d.campo))].sort()).toEqual(['llamadas', 'modelo']);
+    for (const d of DIFERENCIAS_CUERPO_DEL_MODELO) { expect(typeof d.turno).toBe('number'); expect(d.porque).toMatch(/Ajuste de Silvana n\.º 6 y n\.º 2, botón de Andres 17\/12\/2026/); expect(GUIONES.map((g) => g.nombre)).toContain(d.guion); }
+  });
+  it('Claude Haiku 5.5 (18/12/2026, orden de Andres) declara SOLO la llamada al modelo (`llamadas` y `modelo`), en los mismos 130 turnos, con su motivo y su autor, y nada de lo que reciben el cliente o el comercio', () => {
+    expect(DIFERENCIAS_HAIKU).toHaveLength(130 * 2);
+    expect([...new Set(DIFERENCIAS_HAIKU.map((d) => d.campo))].sort()).toEqual(['llamadas', 'modelo']);
+    for (const d of DIFERENCIAS_HAIKU) { expect(typeof d.turno).toBe('number'); expect(d.porque).toMatch(/^Haiku 5\.5, orden de Andres 18\/12\/2026/); expect(d.autorizadoPor).toMatch(/Andres, orden del 18\/12\/2026/); expect(GUIONES.map((g) => g.nombre)).toContain(d.guion); }
+    expect(new Set(DIFERENCIAS_HAIKU.map((d) => `${d.guion}|${d.turno}`))).toEqual(new Set(DIFERENCIAS_CUERPO_DEL_MODELO.map((d) => `${d.guion}|${d.turno}`)));
   });
   it('NEGADO: una declarada que NO ocurre se delata como «sin uso» (la tabla no puede acumular filas muertas)', () => {
     const c = compararConDetalle(ANTES, AHORA, [{ guion: 'venta-bo-valido', turno: 1, campo: 'mensajes[0].payload.text.body', porque: 'prueba de una fila muerta de la tabla', autorizadoPor: 'la prueba' }]);
     expect(c.sinUso).toHaveLength(1);
+  });
+});
+
+describe('6. la ráfaga (tramo 3b, 18/12/2026) se declara aparte: es la única diferencia estructural y se quita limpia', () => {
+  it('el flujo del disco lleva los 4 nodos de la ráfaga, sin hallazgos, y quitarla devuelve los 74 nodos (los 72 de la copia congelada más los 2 de Claude Haiku 5.5, sección HAIKU)', () => {
+    const nombres = PRODUCCION.nodes.map((n) => n.name);
+    for (const n of NODOS_DE_LA_RAFAGA as string[]) expect(nombres, n).toContain(n);
+    // Con las mismas opciones con que lo arma `construir.mjs` (sin ellas la pieza común no termina: anotado para el revisor).
+    expect(hallazgosDeLaRafaga(PRODUCCION, { exigir: true, campos: OPCIONES_DE_LA_RAFAGA.campos, fuente: OPCIONES_DE_LA_RAFAGA.fuente, consumidor: OPCIONES_DE_LA_RAFAGA.consumidor })).toEqual([]);
+    expect(sinRafaga(PRODUCCION).nodes).toHaveLength(74);
+    expect(PRODUCCION.nodes).toHaveLength(78);
   });
 });

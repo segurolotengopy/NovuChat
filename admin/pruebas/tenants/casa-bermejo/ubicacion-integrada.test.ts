@@ -70,7 +70,13 @@ describe('(a) el HORARIO lo contesta el código, con el dato de NovuTienda prime
 });
 
 describe('(a) el prompt del modelo usa la misma fuente: NovuTienda primero', () => {
-  const prompt = (ll: LlamadaDoble): string => String(((ll.cuerpo?.['systemInstruction'] as { parts?: { text?: string }[] } | undefined)?.parts ?? [])[0]?.text ?? '');
+  // El prompt = el bloque estable (`systemInstruction`) + el CONTEXTO DEL TURNO (segunda parte del último turno del cliente; desde el 18/12/2026 van separados para la caché de prompt).
+  const prompt = (ll: LlamadaDoble): string => {
+    const sistema = String(((ll.cuerpo?.['systemInstruction'] as { parts?: { text?: string }[] } | undefined)?.parts ?? [])[0]?.text ?? '');
+    const turnos = (ll.cuerpo?.['contents'] as { parts?: { text?: string }[] }[] | undefined) ?? [];
+    const partes = turnos[turnos.length - 1]?.parts ?? [];
+    return sistema + '\n\n' + (partes.length > 1 ? String(partes[1]?.text ?? '') : '');
+  };
   it('con `tienda` en el catálogo, el prompt lleva la dirección y el horario y NO dice «aún no está cargado»; sin ningún dato, sí lo dice', () => {
     const vistos: string[] = [];
     const m = crear({ catalogo: catalogoOk(TIENDA), modeloDice: (ll) => { vistos.push(prompt(ll)); return modelo('Con gusto.'); } });

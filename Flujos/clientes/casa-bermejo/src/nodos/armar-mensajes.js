@@ -34,12 +34,12 @@ const avisoPlaneado = av.planeado === true;
 const avisoEnviado = avisoPlaneado && (cnTodos('Enviar aviso').some(entregado) || (prueba && cfg.enviarDeVerdad !== true));
 const salio = avisoEnviado ? true : (av.repetido === true ? 'repetido' : false);
 
-// El tratamiento es dato del comercio: con «usted», todo texto fijo del flujo sale en usted (`utAUsted`).
-const usted = base.tratamiento === 'usted';
+// El tratamiento es dato del comercio: con «usted», todo texto fijo del flujo sale en usted (`utAUsted`). LOS TEXTOS DE ESTE NODO son DATO del comercio (E5 · G, 18/12/2026): las frases `g.*` de «Config base», en su clave propia `frasesSalida` (el integrador las separó de `frases` por el tope de 20000 caracteres por clave; `ctFrase`, marcadores `{CLAVE}` de una sola pasada; cada valor entra como texto, igual que en la concatenación de antes); `fgT` elige el par tú/usted por el trato.
+const usted = base.tratamiento === 'usted'; const fg = (clave, valores) => ctFrase(ctPlantilla(vdDato('frasesSalida'), 'g.' + clave), valores === undefined ? {} : valores); const fgT = (clave, valores) => fg(clave + (usted ? 'Usted' : 'Tu'), valores);
 const texto = (cuerpo, extra) => { const x = vxSeguro(cuerpo, usted); return cmMensaje('cliente', cmTexto(x), x, x, Object.assign({ tipoReporte: 'text' }, extra || {})); };
 // El botón de recepción: el contacto designado del comercio (o el número de recepción de la consola).
 const contacto = cnDigitos(/^REEMPLAZAR_/.test(String(base.contactoAviso || '')) ? '' : base.contactoAviso) || cnDigitos(cfg.numeroRecepcion);
-const conRecepcion = (cuerpo) => cmContactoConBoton({ numero: contacto, desde: from, cuerpo: vxSeguro(cuerpo, usted), botonTexto: 'Escribir', saludo: (usted ? 'Hola, le escribo desde el chat de ' : 'Hola, te escribo desde el chat de ') + negocio, textoDelRespaldo: usted ? 'Escríbale aquí:' : 'Escríbele aquí:' });
+const conRecepcion = (cuerpo) => cmContactoConBoton({ numero: contacto, desde: from, cuerpo: vxSeguro(cuerpo, usted), botonTexto: fg('botonEscribir'), saludo: fgT('saludoRecepcion', { NEGOCIO: String(negocio) }), textoDelRespaldo: fgT('respaldoRecepcion') });
 
 // -----------------------------------------------------------------------------
 // EL CATÁLOGO por código (B2, 27/11/2026; Estándar 1.1 a 2.5 y 3.4). El enlace sale del dato `enlaceCatalogo` del comercio (`c.enlace`, https validado): con un TEXTO va en el MISMO mensaje (botón «Ver catálogo» si el texto cabe en 1000; si no, el texto entero con la dirección al final);
@@ -49,7 +49,7 @@ const conRecepcion = (cuerpo) => cmContactoConBoton({ numero: contacto, desde: f
 const enlaceCat = typeof c.enlace === 'string' ? c.enlace : '';
 const montoCat = (cent) => vcMonto(cent, c.mercado === 'AR' ? 'ARS' : 'BOB');
 const LIMITE_LISTA_TEXTO = 3000;
-const lineaEnlace = usted ? 'Vea el catálogo completo: ' : 'Mira el catálogo completo: ';
+const lineaEnlace = fgT('lineaEnlace');
 // Un texto con el catálogo: botón si cabe; si no, la dirección en una línea al final (siempre sale el enlace cuando el comercio lo tiene).
 const textoConEnlace = (cuerpo) => {
   const x = vxSeguro(cuerpo, usted);
@@ -72,7 +72,7 @@ const conBotonAparte = (lista, pag) => {
   const b = cwMensajeBotonCatalogo(enlaceCat);
   if (b === null) return [lista];
   const cuerpoB = vxSeguro(b.texto, usted);
-  return [lista, cmMensaje('cliente', cmEnlace(cuerpoB, 'Ver catálogo', enlaceCat), cuerpoB, cuerpoB + '\n\n' + enlaceCat, { tipoReporte: 'interactive', conBoton: true, botonAparte: true })];
+  return [lista, cmMensaje('cliente', cmEnlace(cuerpoB, fg('botonVerCatalogo'), enlaceCat), cuerpoB, cuerpoB + '\n\n' + enlaceCat, { tipoReporte: 'interactive', conBoton: true, botonAparte: true })];
 };
 // Lo que sigue al texto del respaldo de `icMensajeLista` (que repite su cuerpo al principio).
 const respaldoDe = (r) => (r.respaldo.indexOf(r.texto) === 0 ? r.respaldo.slice(r.texto.length).trim() : r.respaldo);
@@ -91,12 +91,12 @@ const categoriasEnVinetas = () => {
 };
 // La lista de categorías (interactiva, de hasta 10 filas con «Ver más»); el botón del catálogo va aparte.
 // Con `catId` (el área que el cliente ya consultó) la lista es de los productos de ESA área, no «Tenemos productos en N categorías».
-const mensajeCategorias = (intro, pag, catId) => {
+const mensajeCategorias = (intro, pag, catId, sinRepetir) => {   // `sinRepetir` (Silvana n.º 11, 17/12): el cuerpo ya nombra los modelos de ESA área en viñetas: no se le agrega encima «Estos son los productos de …»
   const r = icMensajeLista(c.vendibles, montoCat, { pag: pag, catId: catId });
   if (r === null) return null;
   const area = catId ? categoriasVivas().find((ct) => ct.id === catId) : undefined;
   // (o) Sin áreas en el catálogo la lista de «categorías» trae productos: el toque los AGREGA (no muestra un detalle), así que el texto dice «para agregarlo», igual que el de una categoría.
-  return listaSola((intro.trim() !== '' ? intro.trim() + '\n\n' : '') + r.texto.replace('Elige uno para ver su detalle.', 'Elige uno para agregarlo a tu pedido.'), 'Ver opciones', area ? lcCortar(area.nombre, 24).cabeza : 'Categorías', r.filas, respaldoDe(r));
+  return listaSola((intro.trim() !== '' ? intro.trim() + '\n\n' : '') + (sinRepetir === true && area && intro.trim() !== '' ? '' : r.texto.replace('Elige uno para ver su detalle.', () => fg('listaElegirAgregar'))), fg('botonVerOpciones'), area ? lcCortar(area.nombre, 24).cabeza : fg('tituloCategorias'), r.filas, respaldoDe(r));   // el texto que se reemplaza es el de la pieza común `icMensajeLista`, no un dato
 };
 // Las categorías (ids `cat:…`) de los productos que se ofrecieron en el turno: si es UNA sola, esa es el área que el cliente consultó (`areaConsultada`).
 const areaConsultada = () => { const cs = catsDe(d.ofrecidos || []); return cs.length === 1 ? cs[0] : undefined; };
@@ -106,12 +106,12 @@ const adjuntoDeCatalogo = (slugs) => {
   const b = icRespaldo(c.vendibles, slugs, montoCat, 2400);
   if (b.texto === '') return '';
   const faltan = b.total - b.mostrados;
-  return b.texto + (faltan > 0 ? '\n\nSon ' + b.total + ' productos en estas categorías y aquí van ' + b.mostrados + (enlaceCat !== '' ? '. Mira el resto en el catálogo.' : '. Pídeme el resto por categoría.') : '');
+  return b.texto + (faltan > 0 ? '\n\n' + fg(enlaceCat !== '' ? 'adjuntoRestoConEnlace' : 'adjuntoRestoSinEnlace', { TOTAL: String(b.total), MOSTRADOS: String(b.mostrados) }) : '');
 };
 
 // «Hola, soy Oscar» recibe el saludo con su nombre (no se guarda en la ficha).
 const nombreSaludo = fichaAntes.saludado ? '' : vxNombreDeSaludo(c.plan.textoCliente, c.vendibles);
-const saludo = nombreSaludo !== '' ? '¡Hola, ' + nombreSaludo + '! Soy el asistente virtual de ' + negocio + '.' : 'Hola, soy el asistente virtual de ' + negocio + '.';
+const saludo = nombreSaludo !== '' ? fg('saludoConNombre', { NOMBRE: String(nombreSaludo), NEGOCIO: String(negocio) }) : fg('saludoSinNombre', { NEGOCIO: String(negocio) });
 const conSaludo = (cuerpo) => (fichaAntes.saludado ? cuerpo : saludo + '\n\n' + cuerpo);
 // Una pregunta de la tienda que vino CON otra cosa («¿dónde están ubicados? ¿eres un bot?», «… quiero pagar»): la respuesta de la tienda (del dato del comercio, por código) va ANTEPUESTA en el mismo mensaje de cualquier respuesta del turno (0 mensajes agregados).
 // `Decidir turno` solo marca la pregunta (`plan.ubicacion`, `plan.horario`) cuando hay dato; aquí se vuelve a comprobar: sin dato no se antepone nada, jamás una dirección ni un horario inventados.
@@ -121,9 +121,9 @@ const pideHA = c.plan.tipo !== 'ubicacion_tienda' && c.plan.horario === true;
 const uAntes = [(pideUA || pideHA) && vxTi.tieneDato(uTienda, pideUA, pideHA) ? vxTi.respuesta(uTienda, pideUA, pideHA, true) : '', typeof c.plan.datoTexto === 'string' ? c.plan.datoTexto.slice(0, 900) : ''].filter((x) => x !== '').join('\n\n');   // B9, B15 y B20 (15/12/2026): el dato del comercio (envíos, confianza) o lo que el código sabe del pedido va antepuesto en el MISMO mensaje
 const antepone = (cuerpo) => (uAntes !== '' ? uAntes + '\n\n' + cuerpo : cuerpo);
 // La NOTA del cliente (una por pedido, hasta 500 caracteres): va UNA sola vez, debajo del resumen y rotulada. Las piezas y el total tienen prioridad: la nota ocupa lo que sobra del cuerpo (1.024 en un mensaje con botones) y, si no cabe entera, termina en «…» (nunca oculta una pieza).
-const notaDe = (d) => (typeof d.nota === 'string' && d.nota !== '' ? 'Nota del cliente: ' + (vxNs.notaMostrable(d.nota) ? d.nota : (usted ? '(queda anotada con su pedido)' : '(queda anotada con tu pedido)')) : '');
+const notaDe = (d) => (typeof d.nota === 'string' && d.nota !== '' ? fg('notaDelCliente', { NOTA: vxNs.notaMostrable(d.nota) ? d.nota : fgT('notaAnotada') }) : '');
 // Decisión de Andres (27/11/2026, D-1): si la nota no cabe, se recorta y termina en el aviso literal; el resumen que acompaña al QR (4.096) la lleva ENTERA. Con menos espacio que el aviso más unas pocas letras, no se muestra (las piezas, el total y el botón van primero).
-const AVISO_NOTA = '… (completa en el resumen del pago)';
+const AVISO_NOTA = fg('notaRecortada');
 // DECISIÓN DE ANDRES (27/11/2026, «Oculta al cliente, clara a la tienda»): una nota con palabras de pago («pago acreditado», «el anticipo ya está pagado») NO se repite al cliente en NINGÚN mensaje (ni en el de «Confirmar pedido» ni junto al QR): ve «queda anotada con su/tu pedido» en el trato del comercio;
 // a la tienda llega con el rótulo «Nota escrita por el cliente (no es un estado de pago): …» (`vxLineasPedido`). La red de «pago acreditado / verificado / recibimos tu pago» no se toca.
 const notaCabe = (nota, libre) => (nota === '' || libre < 1 ? '' : (nota.length <= libre ? nota : (libre - AVISO_NOTA.length - (nota.length - Array.from(nota).length) >= 30 ? utRecortarPuntos(nota, libre - AVISO_NOTA.length - (nota.length - Array.from(nota).length)).trimEnd() + AVISO_NOTA : '')));
@@ -134,7 +134,7 @@ function ajustarResumen(resumen, tope) {
   const filas = resumen.split('\n');
   const total = filas.pop();
   for (let k = filas.length - 1; k >= 0; k--) {
-    const r = filas.slice(0, k).concat(['… y ' + (filas.length - k) + (filas.length - k === 1 ? ' modelo más' : ' modelos más'), total]).join('\n');
+    const r = filas.slice(0, k).concat([fg(filas.length - k === 1 ? 'resumenMasUno' : 'resumenMasVarios', { N: String(filas.length - k) }), total]).join('\n');
     if (r.length <= tope) return r;
   }
   return total;
@@ -148,7 +148,7 @@ const medioConPaso = (cuerpo) => {
   const it = vxInteractivoDePide(pideP, fichaAntes.entrega);
   const cuerpoP = vxSeguro(cuerpo + '\n\n' + paso, usted);
   if (it === null) return [texto(cuerpo + '\n\n' + paso)];
-  const respaldoP = cuerpoP + (usted ? '\n\nEscríbame el nombre exacto de una opción: ' : '\n\nEscríbeme el nombre exacto de una opción: ') + it.filas.map((x) => x.title).join(', ') + '.';
+  const respaldoP = cuerpoP + '\n\n' + fgT('escribeOpcion', { OPCIONES: it.filas.map((x) => x.title).join(', ') });
   return [cmMensaje('cliente', cmLista(cuerpoP, it.boton, it.titulo, it.filas), cuerpoP, respaldoP, { tipoReporte: 'interactive', conBoton: true })];
 };
 let tipoDePlan = d.tipo;
@@ -195,7 +195,7 @@ if (puerta.ruta === 'sigue') {
       msgs = [conRecepcion(conSaludo(vxTextoDerivacion(pideU && !u.hayDato ? 'ubicacion_sin_dato' : 'horario_sin_dato', false)))];
     } else if (pideU && u.mapa !== '') {
       const cuerpoUb = vxSeguro(conSaludo(vxTi.respuesta(u, pideU, pideH, false)), usted);
-      msgs = [cmMensaje('cliente', cmEnlace(cuerpoUb, 'Ver ubicación', u.mapa), cuerpoUb, cuerpoUb + '\n\n' + u.mapa, { tipoReporte: 'interactive', conBoton: true })];
+      msgs = [cmMensaje('cliente', cmEnlace(cuerpoUb, fg('botonVerUbicacion'), u.mapa), cuerpoUb, cuerpoUb + '\n\n' + u.mapa, { tipoReporte: 'interactive', conBoton: true })];
     } else msgs = [texto(conSaludo(vxTi.respuesta(u, pideU, pideH, false)))];
   } else if (tipoDePlan === 'identidad') {
     msgs = [texto(antepone(vdTextoFijo('identidad').replace('{NEGOCIO}', negocio)))];
@@ -209,7 +209,7 @@ if (puerta.ruta === 'sigue') {
     // El producto del anuncio sale POR CÓDIGO y su precio, del catálogo: nunca del modelo ni de la imagen.
     const v = c.vendibles.find((x) => x.id === d.producto);
     if (v) {
-      msgs = [texto(conSaludo('Sí, tenemos ' + v.nombre + ': ' + vcMonto(v.precioCentavos, v.moneda) + '.\n\n¿Cuántas unidades te gustaría?'))];
+      msgs = [texto(conSaludo(fg('anuncio', { PRODUCTO: String(v.nombre), PRECIO: String(vcMonto(v.precioCentavos, v.moneda)) })))];
       nuevos.mostrados = fichaAntes.mostrados.filter((x) => x !== v.id).concat([v.id]).slice(-15); ev.mostrados = fichaAntes.mostrados;
     } else {
       tipoDePlan = 'derivar';
@@ -218,24 +218,24 @@ if (puerta.ruta === 'sigue') {
   } else if (tipoDePlan === 'campana') {
     // PR-3: la campaña de aires. Los modelos de la marca con su precio vivo (moneda del país), la guía y la entrega salen de DATOS del comercio (`kaTexto`); sin modelos «Decidir turno» ya pasó con recepción. El botón «Ver modelos» abre la lista de toda la categoría (`cat:`); «Ver catálogo» aparte, una vez por conversación.
     const cuerpoK = vxSeguro(conSaludo(kaTexto({ modelos: kaModelos(c.vendibles, base.campanaArea, base.campanaMarca), guia: base.campanaGuia, entrega: base.campanaEntrega, monto: montoCat, usted: usted })), usted);
-    const botonK = [{ id: 'cat:' + lcSlugCategoria(String(base.campanaArea).split(' · ')[0]), title: 'Ver modelos' }];
+    const botonK = [{ id: 'cat:' + lcSlugCategoria(String(base.campanaArea).split(' · ')[0]), title: fg('botonVerModelos') }];
     msgs = conBotonAparte(cmMensaje('cliente', cmBotones(cuerpoK.slice(0, 1024), botonK), cuerpoK, cuerpoK, { tipoReporte: 'interactive', conBoton: true }), 0);
     nuevos.catalogoOfrecido = enlaceCat !== '' ? true : fichaAntes.catalogoOfrecido;
-    recordar(c.plan.textoCliente, '(el sistema mostró la campaña de aires)');
+    recordar(c.plan.textoCliente, fg('memoriaCampana'));
   } else if (tipoDePlan === 'grupo') {
     // El grupo de WhatsApp (Emil, 09/12/2026): UN mensaje, la imagen del QR con el enlace en el pie (o solo el texto si no hay imagen). 0 mensajes agregados: reemplaza la respuesta.
-    const cuerpoG = conSaludo((usted ? 'Sí, tenemos grupo de WhatsApp. Únase con este enlace o escaneando el QR: ' : 'Sí, tenemos grupo de WhatsApp. Únete con este enlace o escaneando el QR: ') + base.grupoEnlace);
+    const cuerpoG = conSaludo(fgT('grupo', { ENLACE: String(base.grupoEnlace) }));
     msgs = [/^https:\/\//.test(String(base.grupoImagen || '')) ? cmMensaje('cliente', Object.assign(cmBase('image'), { image: { link: base.grupoImagen, caption: cuerpoG.slice(0, 1024) } }), cuerpoG, cuerpoG, { tipoReporte: 'image' }) : texto(cuerpoG)];
-    recordar(c.plan.textoCliente, '(el sistema mandó el grupo de WhatsApp)');
+    recordar(c.plan.textoCliente, fg('memoriaGrupo'));
   } else if (tipoDePlan === 'modelo') {
     llamadasModelo = c.plan.tipo === 'modelo' ? 1 : 0;   // el toque de «Confirmar pedido» o de un botón de entrega lo decide el código: 0 llamadas
     // Una pregunta de la tienda que vino CON otra cosa («¿dónde están ubicados? quiero una billetera»): la respuesta de la tienda va ANTEPUESTA, en este mismo mensaje (`antepone`).
-    const dTexto = ctParrafos(d.texto);   // párrafos separados de 2 oraciones como máximo (Estándar 3.1, pieza común)
-    const textoTurno = antepone(dTexto);
+    const dTexto = ctParrafos(typeof d.texto === 'string' ? slConGrupo(d.texto, base.grupoEnlace, (e) => fgT('grupo', { ENLACE: e }), c.plan.grupo === true) : d.texto);   // párrafos separados de 2 oraciones como máximo (Estándar 3.1, pieza común). Silvana n.º 3 (17/12): el enlace del grupo sale SOLO del dato (`grupoEnlace`); con la pregunta compuesta (`plan.grupo`, de «Decidir turno») la frase con el enlace va en este MISMO mensaje; un enlace de grupo ajeno no sale
+    const textoTurno = antepone(c.plan.qrPregunta === true && d.cancelarCobro !== true && typeof dTexto === 'string' ? sqConRecordatorio(dTexto, vdFrase(usted ? 'd.qrRecordatorioUsted' : 'd.qrRecordatorioTu')) : dTexto);   // QR abierto y una PREGUNTA (`sqSalida`, pieza de D; integrador 18/12/2026): la respuesta y, al final, la línea que retoma el comprobante, en el mismo mensaje
     const baseModelo = textoTurno + (d.resumen ? '\n\n' + d.resumen : '');
-    const anuladoModelo = d.qrAnulado === true ? '\n\nTu pedido cambió, así que el QR anterior quedó anulado: no pagues con él. Cuando confirmes tu pedido te envío uno nuevo.' : '';
+    const anuladoModelo = d.qrAnulado === true ? '\n\n' + fg('qrAnulado') : '';
     const notaModelo = d.resumen ? notaCabe(notaDe(d), 1000 - conSaludo(baseModelo + anuladoModelo).length - 2) : '';
-    const cuerpoModelo = conSaludo(textoTurno + (d.resumen ? '\n\n' + d.resumen : '') + (notaModelo !== '' ? '\n\n' + notaModelo : '') + (d.qrAnulado === true ? '\n\nTu pedido cambió, así que el QR anterior quedó anulado: no pagues con él. Cuando confirmes tu pedido te envío uno nuevo.' : ''));
+    const cuerpoModelo = conSaludo(textoTurno + (d.resumen ? '\n\n' + d.resumen : '') + (notaModelo !== '' ? '\n\n' + notaModelo : '') + (d.qrAnulado === true ? '\n\n' + fg('qrAnulado') : ''));
     // El botón «Ver catálogo» (B2; la «D7» del 24/11/2026 está derogada) lo pone, al final del turno, el bloque del enlace (más abajo). Lo que el mensaje puede llevar aquí es UN botón de respuesta que el código cumple: «Confirmar pedido» (pedido listo) o los de entrega (solo falta el modo).
     // B2: un pedido CON una cláusula de lista («quiero la heladera y mándenme la lista de aires»): el MISMO mensaje lleva lo del pedido y la lista completa (o con remisión); los botones de entrega vuelven en el turno siguiente (no tapan la lista).
     const adjunto = c.plan.adjunto && Array.isArray(c.plan.adjunto.cats) && c.plan.adjunto.cats.length ? adjuntoDeCatalogo(c.plan.adjunto.cats.map((x) => 'cat:' + x)) : '';
@@ -250,11 +250,11 @@ if (puerta.ruta === 'sigue') {
       // El pedido está listo: el MISMO mensaje lleva el botón «Confirmar pedido» (0 mensajes más); tocarlo emite el QR en el mismo turno. Antes del QR el cliente VE los datos capturados (modo, nombre y, en el envío, departamento o provincia, ciudad, aclaración y documento)
       // y tiene un segundo botón de respuesta, «Corregir datos» (el mismo mensaje: 0 mensajes agregados): un dato mal leído nunca llega al cobro sin que el cliente lo vea. Si el texto es largo se recorta ÉL, nunca los datos ni las instrucciones.
       const datos = vxDatosResumen(d.entrega, c.mercado, uTienda.direccion, uTienda.mapa);   // R54: con el retiro, la dirección de la tienda va en los datos
-      const lineaCorregir = usted ? 'Si algún dato no está bien, toque «' + vdDato('entregaPorPasos').titulos.corregir + '».' : 'Si algún dato no está bien, toca «' + vdDato('entregaPorPasos').titulos.corregir + '».';
+      const lineaCorregir = fgT('corregir', { BOTON: String(vdDato('entregaPorPasos').titulos.corregir) });
       // El cuerpo cabe en 1.024 caracteres con la instrucción de `cfCuerpo` al final. Orden de sacrificio con un pedido grande: primero el texto del modelo, luego las líneas de piezas del resumen («… y N piezas más», siempre con el total), luego el saludo y la respuesta de la tienda;
       // NUNCA se corta el enlace del mapa ni los datos de entrega ni «Corregir datos» (un dato mal leído no puede llegar al cobro sin que el cliente lo vea).
       const sitio = 1024 - cfInstruccion(usted).length - 2;
-      const anulado = d.qrAnulado === true ? '\n\nTu pedido cambió, así que el QR anterior quedó anulado: no pagues con él. Cuando confirmes tu pedido te envío uno nuevo.' : '';
+      const anulado = d.qrAnulado === true ? '\n\n' + fg('qrAnulado') : '';
       const fijoCola = [datos, lineaCorregir].filter((x) => typeof x === 'string' && x !== '').join('\n\n') + anulado;
       // La cabeza: saludo + respuesta de la tienda (si la hay) + texto del modelo. La respuesta de la tienda se CONSERVA: primero se acorta el resumen de piezas («… y N piezas más») para dejarle lugar;
       // solo si ni con el resumen mínimo (el total) cabe, se suelta la respuesta de la tienda y, al final, el saludo.
@@ -287,7 +287,7 @@ if (puerta.ruta === 'sigue') {
       msgs = [cmMensaje('cliente', cmBotones(cuerpoCf, [cfBoton(d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '', precioCentavos: l.precioCentavos })), vxEntregaDeFicha(d.entrega), fichaAntes.pedidos), { id: EP_ID_CORREGIR, title: vdDato('entregaPorPasos').titulos.corregir }]), reportado, cuerpoCf, { tipoReporte: 'interactive', conBoton: true })];
     } else if (d.botonesEntrega === true && vxBotonesDeEntrega(c.modos).length > 0) {
       // Lo único que falta es el modo de entrega: el MISMO mensaje lleva «Recojo en tienda» y «Envío» (0 mensajes más); tocar uno lo anota sin modelo. Si el texto no pregunta por la entrega, la pregunta la agrega el código.
-      const pregunta = /\b(recib|entrega|retir|recoj|envi)/.test(vcNorm(d.texto)) ? '' : '¿Cómo prefieres recibir tu pedido?';
+      const pregunta = /\b(recib|entrega|retir|recoj|envi)/.test(vcNorm(d.texto)) ? '' : fg('preguntaEntrega');
       const cuerpoBe = vxSeguro(pregunta === '' ? cuerpoModelo : (cuerpoModelo.length > 1024 - pregunta.length - 2 ? cuerpoModelo.slice(0, Math.max(0, 1024 - pregunta.length - 3)).trimEnd() + '…' : cuerpoModelo) + '\n\n' + pregunta, usted);
       msgs = [cmMensaje('cliente', cmBotones(cuerpoBe, vxBotonesDeEntrega(c.modos)), cuerpoBe, cuerpoBe, { tipoReporte: 'interactive', conBoton: true })];
     } else if (vxInteractivoDePide(d.pide, d.entrega) !== null) {
@@ -298,27 +298,27 @@ if (puerta.ruta === 'sigue') {
       if (cuerpoIt.length > 1024) cuerpoIt = conSaludo(textoTurno);
       if (cuerpoIt.length > 1024) cuerpoIt = '…' + cuerpoIt.slice(-1020).trimStart();
       cuerpoIt = vxSeguro(cuerpoIt, usted);
-      const respaldoLista = cuerpoIt + (usted ? '\n\nEscríbame el nombre exacto de una opción: ' : '\n\nEscríbeme el nombre exacto de una opción: ') + it.filas.map((x) => x.title).join(', ') + '.';
+      const respaldoLista = cuerpoIt + '\n\n' + fgT('escribeOpcion', { OPCIONES: it.filas.map((x) => x.title).join(', ') });
       msgs = [cmMensaje('cliente', cmLista(cuerpoIt, it.boton, it.titulo, it.filas), cuerpoIt, respaldoLista, { tipoReporte: 'interactive', conBoton: true })];
     } else if (vxEsRetiro(vxEntregaDeFicha(d.entrega).modo) && Array.isArray(d.pide) && d.pide.includes('nombre') && uTienda.mapa !== '') {
       // RECOJO: la pregunta del nombre lleva el botón «Ver ubicación» de la TIENDA (Maps de NovuTienda), en el mismo mensaje (0 más). Sin mapa válido, texto como siempre.
       const cuerpoR = vxSeguro(cuerpoModelo.length > 1024 ? '…' + cuerpoModelo.slice(-1020).trimStart() : cuerpoModelo, usted);
-      msgs = [cmMensaje('cliente', cmEnlace(cuerpoR, 'Ver ubicación', uTienda.mapa), cuerpoR, cuerpoR + '\n\n' + uTienda.mapa, { tipoReporte: 'interactive', conBoton: true })];
-    } else if (d.listaCategorias === true && mensajeCategorias(cuerpoModelo, 0) !== null) {
+      msgs = [cmMensaje('cliente', cmEnlace(cuerpoR, fg('botonVerUbicacion'), uTienda.mapa), cuerpoR, cuerpoR + '\n\n' + uTienda.mapa, { tipoReporte: 'interactive', conBoton: true })];
+    } else if (!slTextoLibre(d) && d.listaCategorias === true && mensajeCategorias(cuerpoModelo, 0) !== null) {   // Silvana n.º 7 (17/12): con el texto aprobado del modelo y el pedido vacío (`d.textoLibre`, de `vxResolverModelo`) sale ESE texto, no un texto fijo
       // D-A (Andres, 28/11/2026): el 2.º mensaje vago seguido responde con la LISTA de categorías (interactiva) y, con enlace válido, el botón «Ver catálogo» aparte (+1 ya aceptado). Nunca recepción en este paso.
       nuevos.catalogoOfrecido = enlaceCat !== '' ? true : fichaAntes.catalogoOfrecido;
       msgs = conBotonAparte(mensajeCategorias(cuerpoModelo, 0), 0);
-    } else if (d.sinPieza === true && categoriasVivas().length > 0 && enlaceCat !== '') {
+    } else if (!slTextoLibre(d) && d.sinPieza === true && categoriasVivas().length > 0 && enlaceCat !== '') {
       // B2: sin pieza no se niega el catálogo: el mismo mensaje trae las categorías y, con enlace, el botón «Ver catálogo».
       // Con enlace del comercio: la pregunta fija + las categorías + el botón «Ver catálogo» (decisión del 28/11/2026). Sin enlace válido no se entra aquí (la pregunta fija sale sola, sin prometer el botón).
       nuevos.catalogoOfrecido = true;
       // El saludo de la primera vez (Silvana, 01/12/2026): presentación y marcas del comercio (dato), rubros del catálogo vivo SIN conteos, invitación al catálogo; después, solo los rubros y la pregunta.
       const rubros = categoriasVivas().map((ct) => ct.nombre);
       msgs = [(fichaAntes.catalogoOfrecido === true ? texto : textoConEnlace)(antepone(ttSaludo({ nombre: nombreSaludo, negocio: negocio, presentacion: base.presentacionTienda, rubros: rubros, saludado: fichaAntes.saludado === true, pregunta: dTexto })))];
-    } else if (d.remiteCatalogo === true && categoriasVivas().length > 0 && mensajeCategorias(cuerpoModelo, 0, areaConsultada()) !== null) {
+    } else if (!slTextoLibre(d) && d.remiteCatalogo === true && categoriasVivas().length > 0 && mensajeCategorias(cuerpoModelo, 0, areaConsultada()) !== null) {
       // «Hay más modelos relacionados con su consulta» se COMPLETA con la lista del ÁREA consultada (o, si no es una sola, la de categorías) y, solo si es la primera lista de la conversación, el botón «Ver catálogo» ("Una vez", +1 como máximo).
       nuevos.catalogoOfrecido = enlaceCat !== '' ? true : fichaAntes.catalogoOfrecido;
-      msgs = conBotonAparte(mensajeCategorias(cuerpoModelo, 0, areaConsultada()), 0);
+      msgs = conBotonAparte(mensajeCategorias(cuerpoModelo, 0, areaConsultada(), true), 0);   // Silvana n.º 11 (17/12): con la lista de UN rubro, el cuerpo es el de las coincidencias (los modelos en viñetas, «Hay más modelos…», «¿Cuál te interesa?») sin «Estos son los productos de …» repetido debajo
     } else msgs = [texto(cuerpoModelo)];
     nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle }));
     nuevos.nota = notaFicha(d); ev.nota = fichaAntes.nota;
@@ -330,7 +330,7 @@ if (puerta.ruta === 'sigue') {
     nuevos.mostrados = d.lineas.map((l) => l.id).concat(fichaAntes.mostrados.filter((x) => !d.lineas.some((l) => l.id === x))).slice(0, 15);
     // La memoria de la charla: sin números largos (NIT, CI, teléfonos).
     // El turno COMPLETO: lo que escribió el cliente entero (`textoCompleto`, aunque la tienda haya contestado una parte) y lo que se le respondió, con la respuesta de la tienda.
-    recordar(typeof c.plan.textoCompleto === 'string' && c.plan.textoCompleto !== '' ? c.plan.textoCompleto : c.plan.textoCliente, d.texto + (uAntes !== '' ? ' (respuesta de la tienda enviada)' : ''));   // la respuesta de la tienda es dato de otro: a la memoria va una marca fija, nunca su texto (volvería al modelo sin <<< >>>); el texto del asistente primero: la memoria es corta y el estado («pidió el nombre») sale de él
+    recordar(typeof c.plan.textoCompleto === 'string' && c.plan.textoCompleto !== '' ? c.plan.textoCompleto : c.plan.textoCliente, d.texto + (uAntes !== '' ? ' ' + fg('memoriaTienda') : ''));   // la respuesta de la tienda es dato de otro: a la memoria va una marca fija, nunca su texto (volvería al modelo sin <<< >>>); el texto del asistente primero: la memoria es corta y el estado («pidió el nombre») sale de él
     if (d.patch) Object.assign(nuevos, d.patch);
     for (const k of ['carrito', 'entrega', 'cierre', 'mostrados', 'hist', 'qrHastaMs', 'qrCarrito', 'pedidoCatalogo', 'pide']) ev[k] = fichaAntes[k];
   } else if (tipoDePlan === 'catalogo') {
@@ -344,28 +344,28 @@ if (puerta.ruta === 'sigue') {
     const hist = (txt) => recordar(typeof c.plan.textoCliente === 'string' ? c.plan.textoCliente : '', txt);
     const slugsVigentes = (Array.isArray(d.cats) ? d.cats : []).filter((x) => cats.some((ct) => ct.id === 'cat:' + x));
     const vista = d.vista === 'categoria' && slugsVigentes.length === 0 ? 'categorias' : (d.vista === 'productos_pag' && slugsVigentes.length === 0 ? 'toque_viejo' : d.vista);
-    const botonOLista = (intro) => (enlaceCat !== '' ? textoConEnlace(conSaludo(conIntro(intro, 'Estas son nuestras categorías:\n' + categoriasEnVinetas()))) : mensajeCategorias(conSaludo(intro).trim(), 0));
+    const botonOLista = (intro) => (enlaceCat !== '' ? textoConEnlace(conSaludo(conIntro(intro, fg('nuestrasCategorias', { CATEGORIAS: categoriasEnVinetas() })))) : mensajeCategorias(conSaludo(intro).trim(), 0));
     if (vista === 'enlace') {
       msgs = [botonOLista('')];
     } else if (vista === 'sin_pieza') {
       // La lista de categorías (interactiva) y, DESPUÉS, el botón «Ver catálogo» (+1 mensaje ya aceptado); sin enlace válido, solo la lista.
       // F2: una pieza que el catálogo tiene pero hoy no se vende se dice AGOTADA con su nombre del catálogo (sin precio y sin ninguna promesa de aviso o de fecha); «no figura» queda solo para lo que no existe.
       const agotado = typeof d.agotado === 'string' ? d.agotado.replace(/["«»]/g, '').slice(0, 80).trim() : '';
-      const introSinPieza = agotado !== '' ? '"' + agotado + '" está agotado por ahora; estas son las categorías que tenemos.' : noFiguraCat;
+      const introSinPieza = agotado !== '' ? fg('agotado', { PIEZA: agotado }) : noFiguraCat;
       const lista0 = mensajeCategorias(conSaludo(introSinPieza !== '' ? introSinPieza : vxIcx.preguntaFija(c)).trim(), 0);
       msgs = lista0 === null ? [botonOLista(introSinPieza)] : conBotonAparte(lista0, 0);
     } else if (vista === 'toque_viejo') {
-      msgs = [botonOLista('Esa opción ya no está disponible.')];
+      msgs = [botonOLista(fg('opcionNoDisponible'))];
     } else if (vista === 'categorias') {
       msgs = conBotonAparte(mensajeCategorias(conSaludo('').trim(), Number.isInteger(d.pag) ? d.pag : 0), Number.isInteger(d.pag) ? d.pag : 0);
     } else if (vista === 'productos_pag') {
       const slugP = slugsVigentes[0];
       const catP = cats.find((ct) => ct.id === 'cat:' + slugP);
       const r = icMensajeLista(c.vendibles, montoCat, { catId: 'cat:' + slugP, pag: Number.isInteger(d.pag) ? d.pag : 0 });
-      if (r === null) msgs = [botonOLista('Esa opción ya no está disponible.')];
+      if (r === null) msgs = [botonOLista(fg('opcionNoDisponible'))];
       else {
         // «Ver más» (páginas de 9): sin el botón aparte (solo la primera página lo lleva). La ficha anota cuántos van para que «los demás» siga donde quedó.
-        msgs = [listaSola(ctParrafos('Estos son los productos de ' + catP.nombre + '. Elige uno para agregarlo a tu pedido.' + (r.hayMas ? ' Toca «Ver más» para seguir.' : '')), 'Ver opciones', catP.nombre, r.filas, respaldoDe(r))];
+        msgs = [listaSola(ctParrafos(fg('productosDe', { CATEGORIA: String(catP.nombre) }) + (r.hayMas ? ' ' + fg('verMasSeguir') : '')), fg('botonVerOpciones'), catP.nombre, r.filas, respaldoDe(r))];
         nuevos.lista = { cat: slugP, n: r.hayMas ? (r.pag + 1) * 9 : catP.n };
       }
     } else if (slugsVigentes.length === 1) {
@@ -374,13 +374,13 @@ if (puerta.ruta === 'sigue') {
       // «Los demás» / «¿y otros?» siguen la última lista de ESTA categoría (estado de la conversación, `ficha.lista`): la página siguiente, sin repetir; si ya salieron todos, se dice.
       const yaMostrados = d.continuar === true && fichaAntes.lista && fichaAntes.lista.cat === slug ? fichaAntes.lista.n : 0;
       if (d.continuar === true && yaMostrados >= cat.n) {
-        msgs = [textoConEnlace(conSaludo(conIntro(noTenemos, 'Esos eran todos los productos de ' + cat.nombre + ' (' + cat.n + ' en total).')))];
+        msgs = [textoConEnlace(conSaludo(conIntro(noTenemos, fg('eranTodos', { CATEGORIA: String(cat.nombre), N: String(cat.n) }))))];
         nuevos.lista = { cat: slug, n: cat.n };
       } else {
         // Hasta 10 productos: lista interactiva con TODOS; más de 10: páginas de 9 + la fila «Ver más» (pieza común, el toque lo resuelve el código), hasta el final.
         const pag = cat.n > 10 && yaMostrados > 0 ? Math.floor(yaMostrados / 9) : 0;
         const r = icMensajeLista(c.vendibles, montoCat, { catId: 'cat:' + slug, pag: pag });
-        msgs = r === null ? [null] : conBotonAparte(listaSola(conSaludo(conIntro(noTenemos, ctParrafos('Estos son los productos de ' + cat.nombre + '. Elige uno para agregarlo a tu pedido.' + (r.hayMas ? ' Son ' + cat.n + '; toca «Ver más» para seguir.' : '')))), 'Ver opciones', cat.nombre, r.filas, respaldoDe(r)), r.pag);
+        msgs = r === null ? [null] : conBotonAparte(listaSola(conSaludo(conIntro(noTenemos, ctParrafos(fg('productosDe', { CATEGORIA: String(cat.nombre) }) + (r.hayMas ? ' ' + fg('verMasSon', { N: String(cat.n) }) : '')))), fg('botonVerOpciones'), cat.nombre, r.filas, respaldoDe(r)), r.pag);
         if (r !== null) nuevos.lista = { cat: slug, n: r.hayMas ? (r.pag + 1) * 9 : cat.n };
       }
     } else {
@@ -388,25 +388,24 @@ if (puerta.ruta === 'sigue') {
       const b = icRespaldo(c.vendibles, slugsVigentes.map((x) => 'cat:' + x), montoCat, LIMITE_LISTA_TEXTO);
       const falta = b.total - b.mostrados;
       const incompletas = b.categorias.filter((x) => x.mostrados < x.total).map((x) => x.nombre);
-      const cola = falta > 0 ? '\n\nSon ' + b.total + ' productos y aquí van ' + b.mostrados + '. Faltan de: ' + incompletas.join(', ') + (enlaceCat !== '' ? '. Mira el resto en el catálogo.' : '. Pídeme cada categoría por separado.') : '';
+      const cola = falta > 0 ? '\n\n' + fg(enlaceCat !== '' ? 'variasFaltanConEnlace' : 'variasFaltanSinEnlace', { TOTAL: String(b.total), MOSTRADOS: String(b.mostrados), CATEGORIAS: incompletas.join(', ') }) : '';
       msgs = [textoConEnlace(conSaludo(conIntro(noTenemos, b.texto + cola)))];
       nuevos.lista = { cat: '', n: 0 };
     }
     if (nuevos.lista !== undefined) ev.lista = fichaAntes.lista;
     if (msgs.length === 1 && msgs[0] === null) msgs = [texto(conSaludo(vxIcx.preguntaFija(c)))];
-    hist('(el sistema mostró el catálogo)');
+    hist(fg('memoriaCatalogo'));
     nuevos.catalogoOfrecido = enlaceCat !== '' ? true : fichaAntes.catalogoOfrecido;
   } else if (tipoDePlan === 'qr') {
     // Nunca un QR sin monto del carrito, sin id de medio o sin un id de pedido válido: se pasa con recepción (sin decir que se avisó: aquí no hay aviso).
     const lineas = pedConNombres(d.lineas, c.vendibles);
     if (!Number.isSafeInteger(d.total) || d.total <= 0 || d.monto !== d.total / 100 || !/^[A-Za-z0-9_-]{5,100}$/.test(String(d.mediaId || '')) || !/^[A-Za-z0-9]{3,40}$/.test(String(d.pedidoId || ''))) {
       tipoDePlan = 'derivar';
-      msgs = [conRecepcion(conSaludo(vdIntro('monto_invalido') + ' Escríbele a recepción con el botón.'))];
+      msgs = [conRecepcion(conSaludo(vdIntro('monto_invalido') + ' ' + fg('escribeARecepcion')))];
     } else {
-      const resumen = (d.desdeCatalogo === true ? 'Recibí tu pedido del catálogo.\n\n' : '') + (d.cambioDePedido ? (d.cancelarCobro === true ? (usted ? 'Actualicé su pedido. El QR anterior quedó anulado: no pague con él; el nuevo va abajo.\n\n' : 'Actualicé tu pedido. El QR anterior quedó anulado: no pagues con él; el nuevo va abajo.\n\n') : 'Actualicé tu pedido.\n\n') : '') + 'Este es el resumen de tu pedido:\n\n' + vcResumen(lineas) + (notaDe(d) !== '' ? '\n\n' + notaDe(d) : '')
-        + '\n\nEntrega: ' + vxEntregaTexto(d.entrega) + '.' + (vxEsRetiro(vxEntregaDeFicha(d.entrega).modo) && uTienda.direccion !== '' ? ' Retira en: ' + (/[.!?]$/.test(uTienda.direccion) ? uTienda.direccion : uTienda.direccion + '.') : '') + ' El total no incluye el costo de entrega.\n\nAbajo va el QR para pagar.';
-      const pie = vxSeguro('QR para pagar ' + vcMonto(d.total) + ' (pedido ' + d.pedidoId + '). Cuando pagues, envíame la foto del comprobante por este chat.', usted);
-      const respaldo = 'No pude mostrarte el QR en este momento. Escríbeme de nuevo en unos minutos para intentarlo otra vez.';
+      const resumen = (d.desdeCatalogo === true ? fg('qrDelCatalogo') + '\n\n' : '') + (d.cambioDePedido ? (d.cancelarCobro === true ? fgT('qrActualizadoAnulado') + '\n\n' : fg('qrActualizado') + '\n\n') : '') + fg('qrResumen') + '\n\n' + vcResumen(lineas) + (notaDe(d) !== '' ? '\n\n' + notaDe(d) : '') + '\n\n' + fg('qrEntrega', { ENTREGA: String(vxEntregaTexto(d.entrega)) }) + (vxEsRetiro(vxEntregaDeFicha(d.entrega).modo) && uTienda.direccion !== '' ? ' ' + fg('qrRetiraEn', { DIRECCION: String(/[.!?]$/.test(uTienda.direccion) ? uTienda.direccion : uTienda.direccion + '.') }) : '') + ' ' + fg('qrTotalSinEntrega') + '\n\n' + fg('qrAbajo');
+      const pie = vxSeguro(fg('qrPie', { MONTO: String(vcMonto(d.total)), PEDIDO: String(d.pedidoId) }), usted);
+      const respaldo = fg('qrRespaldo');
       const imagen = cmMensaje('cliente', Object.assign(cmBase('image'), { image: { id: d.mediaId, caption: pie } }), pie, respaldo, { tipoReporte: 'image' });
       // El evento que ABRE el cobro: `qr_enviado`, con `referencia` (el pedido) y `monto` (el del carrito, en bolivianos). Cobro real: regla 2 (15 minutos, 3 intentos).
       imagen.evento = 'qr_enviado'; imagen.reglaCobro = 2; imagen.referencia = String(d.pedidoId); imagen.monto = d.monto;
@@ -428,7 +427,7 @@ if (puerta.ruta === 'sigue') {
       for (const k of ['carrito', 'entrega', 'cierre', 'pedidos', 'qrHastaMs', 'qrCarrito', 'pedidoCatalogo']) ev[k] = fichaAntes[k];
     }
   } else if (tipoDePlan === 'qr_pendiente') {
-    msgs = [texto(conSaludo(antepone('Ya tienes un QR abierto por ' + vcMonto(d.total) + '. Cuando pagues, envíame la foto del comprobante por este chat.')))];
+    msgs = [texto(conSaludo(antepone(fg('qrAbierto', { MONTO: String(vcMonto(d.total)) }))))];
     nuevos.carrito = d.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle })); nuevos.nota = notaFicha(d); ev.nota = fichaAntes.nota; nuevos.entrega = d.entrega; ev.carrito = fichaAntes.carrito; ev.entrega = fichaAntes.entrega;
   } else if (tipoDePlan === 'pedido_sin_cobro') {
     const lineas = pedConNombres(d.lineas, c.vendibles);
@@ -438,15 +437,15 @@ if (puerta.ruta === 'sigue') {
     const ls = d.mercado === 'AR' && /^[A-Za-z0-9]{3,40}$/.test(String(d.pedidoId || '')) ? vxLineasPedido(d.lineas, from) : null;
     // El texto que ofrece «pagar» (el alias llega en el turno siguiente) solo sale si el pedido se reportó Y el aviso a recepción salió; si no, sigue el de siempre (el pago lo coordina recepción) sin prometer nada.
     const ofreceAlias = ls !== null && (salio === true || salio === 'repetido');
-    const cabeza = antepone('Anoté tu pedido:\n\n' + vcResumen(lineas) + (notaDe(d) !== '' ? '\n\n' + notaDe(d) : '')) + '\n\n';
+    const cabeza = antepone(fg('anotePedido') + '\n\n' + vcResumen(lineas) + (notaDe(d) !== '' ? '\n\n' + notaDe(d) : '')) + '\n\n';
     if (ofreceAlias) {
       // Argentina: el ofrecimiento de pagar es un BOTÓN de respuesta (`pedido:alias`, «Pagar»): nunca se le pide escribir «pagar». Un mensaje no puede llevar a la vez un botón de respuesta y el enlace a recepción: el aviso a recepción ya salió.
       // Si el botón no sale, el respaldo es el texto de siempre (el pago lo coordina recepción), sin prometer nada.
       // El cuerpo del botón NO nombra «el botón» de recepción (el único botón es «Pagar»): solo dice que el aviso salió. El respaldo en texto sí lleva el enlace a recepción.
-      const colaAl = salio === 'repetido' ? ' Recepción ya recibió tu aviso anterior.' : ' Ya avisé a recepción.';
+      const colaAl = salio === 'repetido' ? fg('avisoRepetido') : fg('avisoSalio');
       const cuerpoAl = vxSeguro(conSaludo(cabeza + vdIntro('pedido_ar_alias') + '\n\n' + colaAl.trim()), usted);
       const respaldoAl = conRecepcion(conSaludo(cabeza + vxTextoDerivacion('pedido_ar', salio))).respaldo;
-      msgs = [cmMensaje('cliente', cmBotones(cuerpoAl, [{ id: AA_ID_PAGAR, title: 'Pagar' }]), cuerpoAl, respaldoAl, { tipoReporte: 'interactive', conBoton: true })];
+      msgs = [cmMensaje('cliente', cmBotones(cuerpoAl, [{ id: AA_ID_PAGAR, title: fg('botonPagar') }]), cuerpoAl, respaldoAl, { tipoReporte: 'interactive', conBoton: true })];
     } else msgs = [conRecepcion(conSaludo(cabeza + vxTextoDerivacion(d.mercado === 'AR' ? 'pedido_ar' : 'pedido_sin_cobro', salio)))];
     if (ls !== null) {
       msgs[0].evento = 'pedido_sin_cobro'; msgs[0].referencia = String(d.pedidoId); msgs[0].lineas = ls;
@@ -477,14 +476,14 @@ if (puerta.ruta === 'sigue') {
     msgs = [texto(vxTextoComprobante(d.resultado, d.diferencia, d.totalTexto, salio))];
   } else if (tipoDePlan === 'derivar') {
     // Pasar con recepción: el aviso MÁS el botón. «Ya avisé» solo con un `wamid` real; un motivo sin aviso nunca lo dice.
-    const cuerpo = d.motivo === 'no_cancelo' ? vdIntro('no_cancelo') + ' Escríbele a recepción con el botón.'
-      : vxTextoDerivacion(d.motivo, salio);
+    const cuerpo = d.motivo === 'no_cancelo' ? vdIntro(d.introClave === 'no_cancelo_anular' ? 'no_cancelo_anular' : 'no_cancelo') + ' ' + fg('escribeARecepcion')
+      : d.motivo === 'comprobante_en_revision' ? vxTextoEnRevision(c) : vxTextoDerivacion(d.motivo, salio);
     msgs = [conRecepcion(conSaludo(antepone(cuerpo)))];
     // R58: desde ahora y por un rato, el asistente no ofrece sumar otra pieza (`vxResolverModelo`).
     // I2 (Andres, 28/11/2026, «Sigue vendiendo»): la ventana la abren SOLO el pedido de una persona y los errores reales; factura, descuento y medio de pago no cargado avisan igual (mismo texto, mismo aviso) pero el asistente sigue atendiendo. B13 (botón de Andres, 15/12/2026): el pedido CORPORATIVO sí abre la ventana de 2 h, como las demás derivaciones.
     if (d.motivo !== 'sin_avance' && d.motivo !== 'factura' && d.motivo !== 'ubicacion_sin_dato' && d.motivo !== 'horario_sin_dato' && d.sinVentana !== true) { nuevos.derivadoMs = ahora; ev.derivadoMs = fichaAntes.derivadoMs; }   // «ubicacion_sin_dato» y «horario_sin_dato» (#1151, misma familia que factura: falta un dato, se avisa y se sigue vendiendo) tampoco la abren; comprobante, `pago_con_problema` y `no_cancelo` SÍ. D-B (Andres, 28/11/2026): el pase a recepción por falta de avance NO abre la ventana de 2 h: si después el cliente pide algo concreto, se atiende normal
     // La memoria también registra la derivación (lo que dijo el cliente, entero, y lo que se le respondió): sin esto, el turno siguiente decidiría con un estado viejo («el asistente pidió el nombre»).
-    recordar(typeof c.plan.textoCompleto === 'string' && c.plan.textoCompleto !== '' ? c.plan.textoCompleto : c.plan.textoCliente, cuerpo + (uAntes !== '' ? ' (respuesta de la tienda enviada)' : ''));
+    recordar(typeof c.plan.textoCompleto === 'string' && c.plan.textoCompleto !== '' ? c.plan.textoCompleto : c.plan.textoCliente, cuerpo + (uAntes !== '' ? ' ' + fg('memoriaTienda') : ''));
     // `pide` PERSISTE al derivar (26/11/2026): el dato que se estaba pidiendo sigue pedido; la lista o el botón del mensaje anterior siguen valiendo y el turno siguiente vuelve a pedir el MISMO dato.
     if (salio === true && d.aviso && d.aviso.tipo === 'consulta') { const campo = d.aviso.clave === 'sin_avance' ? 'avisoSinAvanceMs' : 'avisoConsultaMs'; nuevos[campo] = ahora; ev[campo] = fichaAntes[campo]; }
     // Un pedido cambiado cuyo cobro no se pudo cerrar: el pedido nuevo se conserva (el QR viejo sigue abierto y el cliente ya sabe que no pague con él).
@@ -539,7 +538,7 @@ if (fichas.sd) {
 }
 
 const resumen = { plan: tipoDePlan === 'nada' ? (puerta.ruta || 'nada') : tipoDePlan, mensajes: 0, categoria: t.categoria || '', llamadasModelo: llamadasModelo, aviso: avisoPlaneado ? (salio === true ? 'salio' : 'no_salio') : 'ninguno' };
-let numero = from;
+let numero = from; msgs = slSinRepetidos(msgs.map(slLimpiarMensaje));   // Silvana n.º 11 (17/12): todo lo que sale va sin entidades HTML ni mojibake, y un mensaje que repite a otro del mismo turno no sale (pieza común `salida-limpia.js`: solo quita, nunca agrega)
 if (prueba) numero = telPrueba;
 // `mensajes` se calcula DESPUÉS de decidir el número: en prueba con un teléfono no permitido (`telPrueba` vacío) no sale nada y el resumen lo dice.
 const sale = msgs.length > 0 && numero !== '';

@@ -16,12 +16,12 @@ describe('PROPIO.md y DISENO.md', () => {
       expect(t, f).toMatch(/20\/11\/2026/);
     }
   });
-  it('NEGADO: no dicen que otro país recibe un texto fijo; la cuenta de nodos vigente (72 y 66: el webhook del carrito, B4, solo en producción, y los 8 de la rama del miniCRM) figura y es la del flujo armado', () => {
+  it('NEGADO: no dicen que otro país recibe un texto fijo; la cuenta de nodos vigente (78 y 72: el webhook del carrito, B4, solo en producción, los 8 de la rama del miniCRM los 4 de la ráfaga, E5/E6 tramo 3b, y los 2 de Claude Haiku 5.5) figura y es la del flujo armado', () => {
     for (const f of ['PROPIO.md', 'DISENO.md']) expect(leer(f), f).not.toMatch(/otro país recibe el texto fijo|AR\/otro → texto fijo/);
-    expect(PRODUCCION.nodes).toHaveLength(72);
-    expect(PRUEBA.nodes).toHaveLength(66);
-    expect(leer('PROPIO.md')).toMatch(/72 nodos/);
-    expect(leer('PROPIO.md')).toMatch(/\(66;/);
-    expect(leer('DISENO.md')).toMatch(/hoy el armador da 72 y 66/);
+    expect(PRODUCCION.nodes).toHaveLength(78);
+    expect(PRUEBA.nodes).toHaveLength(72);
+    expect(leer('PROPIO.md')).toMatch(/78 nodos/);
+    expect(leer('PROPIO.md')).toMatch(/\(72;/);
+    expect(leer('DISENO.md')).toMatch(/hoy el armador da 78 y 72/);
   });
 });

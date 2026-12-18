@@ -40,12 +40,12 @@ function trozosDe(v: unknown, sinCierre = false): string[] {
 }
 /** Los datos que son TEXTO del comercio (la voz, los textos, las intros, los motivos, las alertas y las frases). */
 const CLAVES_DE_TEXTO = ['promptVoz', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo'];
-const TROZOS = [...new Set([...trozosDe(Object.fromEntries(CLAVES_DE_TEXTO.map((k) => [k, DATOS[k]]))), ...trozosDe(DATOS['frases'], true)])];
+const TROZOS = [...new Set([...trozosDe(Object.fromEntries(CLAVES_DE_TEXTO.map((k) => [k, DATOS[k]]))), ...trozosDe(DATOS['frases'], true), ...trozosDe(DATOS['frasesSalida'], true)])];   // `frasesSalida`: las frases `g.*` de «Armar mensajes» (el integrador las separó de `frases` por el tope de 20000 caracteres por clave)
 const enElCodigo = (codigo: string, t: string): boolean => codigo.includes(comoLiteral(t)) || codigo.includes(t);
 
 describe('E2 · los datos del comercio de Casa Bermejo', () => {
   it('el manifiesto declara las claves y el archivo trae exactamente esas (el lector común las valida: sin teléfonos, sin marcadores, sin claves reservadas)', () => {
-    expect(CLAVES).toEqual(['promptVoz', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos']);
+    expect(CLAVES).toEqual(['promptVoz', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos']);
     expect(Object.keys(DATOS)).toEqual(CLAVES);
   });
   it('«Config base» de los dos flujos lleva cada clave, como texto JSON del dato', () => {
@@ -64,9 +64,24 @@ describe('E2 · los datos del comercio de Casa Bermejo', () => {
     expect(nuevos.length).toBe(2);
     // E4 (pieza B2): los avisos del sitio («avisoSitio*») y las preguntas de la entrega («entregaPregunta*») se armaban en el código de E3 por partes y con el nombre de la pieza en medio; el texto entero no estaba como literal en el código congelado de E2. Se declaran aquí, por clave, y la prueba NEGADA de abajo exige igual que no queden en `src/`.
     const frasesE4 = DATOS['frases'] as Record<string, string>;
-    const deE4 = trozosDe(Object.keys(frasesE4).filter((k) => k.startsWith('avisoSitio') || k.startsWith('entregaPregunta')).map((k) => frasesE4[k]), true);
+    // E5 (agente B, 18/12/2026): `b.promptGuia` es el texto de la guía de la campaña (B11, 03/12), posterior al código congelado de E2; y las demás son textos NUEVOS de los ajustes de Silvana n.º 6 y n.º 2 (contexto del turno, nota del carrito, catálogo vivo compacto).
+    const DE_E5_B = ['b.promptGuia', 'b.contextoTitulo', 'b.promptNotaCarrito', 'b.promptCatalogoVivo', 'b.promptCatalogoVivoOtra', 'b.catalogoSinStock', 'b.catalogoSinCategoria'];
+    const deE4 = trozosDe(Object.keys(frasesE4).filter((k) => k.startsWith('avisoSitio') || k.startsWith('entregaPregunta') || DE_E5_B.includes(k)).map((k) => frasesE4[k]), true);
+    // E5 (agente C, ajuste n.º 11 de Silvana, 18/12/2026): el texto de «comprobante en revisión» (`c.enRevision*`) es NUEVO: nunca estuvo en el código de ANTES. La prueba NEGADA de abajo exige igual que no quede en `src/`.
+    const deC = trozosDe(['c.enRevisionTu', 'c.enRevisionUsted'].map((k) => frasesE4[k]), true);
+    // Prompt nuevo de Silvana (botón de Andres del 17/12/2026, agente H de E5/E6): todo lo que va entre la línea de identidad y el bloque técnico («#### 8.») es texto NUEVO del comercio, más la línea
+    // nueva del bloque técnico que dice cuándo poner `quiereHablar`. La identidad y el resto del bloque técnico (los DATOS entre <<< >>>, el «NUNCA…» de `quiereHablar` y la SALIDA) siguen siendo los de ANTES.
+    const prompt = DATOS['promptVoz'] as string[];
+    const iTecnico = prompt.indexOf('#### 8. Formato técnico (lo lee el sistema)');
+    expect(iTecnico).toBeGreaterThan(1);
+    const delPrompt = trozosDe([...prompt.slice(1, iTecnico + 1), ...prompt.filter((l) => l.startsWith('- Para pasar con recepción'))]);
+    expect(delPrompt.length).toBeGreaterThan(50);
+    expect(trozosDe(prompt.slice(iTecnico + 1)).filter((t) => !delPrompt.includes(t)).length).toBeGreaterThan(4);
+    // Los textos NUEVOS de los ajustes de Silvana (commits 2 de E5/E6, botón de Andres 17/12/2026; integrador, 18/12/2026): nunca estuvieron en el código de ANTES. La prueba NEGADA de abajo exige igual que no queden en `src/`.
+    const DE_SILVANA_FRASES = ['b.promptGrupoSinEnlace', 'd.envioArgentinaTu', 'd.envioArgentinaUsted', 'd.envioBoliviaTu', 'd.envioBoliviaUsted', 'd.qrAnuladoTu', 'd.qrAnuladoUsted', 'd.qrRecordatorioTu', 'd.qrRecordatorioUsted', 'd.datosRetomarTu', 'd.datosRetomarUsted', 'd.preguntaNombreEnvioTu', 'd.preguntaNombreEnvioUsted', 'f.grupoDisparadores', 'f.catalogoExcluir', 'f.notaDelCarritoAlModelo'];
+    const deSilvana = [...trozosDe(DE_SILVANA_FRASES.map((k) => frasesE4[k]), true), ...trozosDe([(DATOS['textos'] as J)['identidad'], (DATOS['derivacionIntros'] as J)['pago_especial'], (DATOS['derivacionIntros'] as J)['no_cancelo_anular'], (DATOS['motivosAviso'] as J)['pago_especial'], (DATOS['motivosAviso'] as J)['comprobante_en_revision']])];
     const hallados = TROZOS.filter((t) => enElCodigo(CODIGO_CONGELADO, t));
-    expect(TROZOS.filter((t) => !hallados.includes(t) && !nuevos.includes(t) && !deE4.includes(t))).toEqual([]);
+    expect(TROZOS.filter((t) => !hallados.includes(t) && !nuevos.includes(t) && !deE4.includes(t) && !deC.includes(t) && !delPrompt.includes(t) && !deSilvana.includes(t))).toEqual([]);
   });
   it('NEGADO: ningún texto movido queda en el código propio de `src/`', () => {
     expect(TROZOS.filter((t) => enElCodigo(SRC, t))).toEqual([]);
@@ -79,9 +94,9 @@ describe('E2 · los datos del comercio de Casa Bermejo', () => {
     expect(SRC).not.toMatch(/\bBM_(?:TEXTO_\w+|SALUDO_MINIMO|INTROS|MOTIVOS_AVISO|PROMPT_VOZ|ALERTAS_CATALOGO|DEPARTAMENTOS|CLAVE_ALERTAS)\b/);
   });
   it('los valores sueltos que se mudaron están en el archivo de datos', () => {
-    expect(DATOS['ficha']).toEqual({ claveFicha: 'casabermejo', aceptaUbicacion: false });
+    expect(DATOS['ficha']).toEqual({ claveFicha: 'casabermejo', aceptaUbicacion: false, topesCarrito: { maxLineas: 30, maxCantidad: 50 } });   // E5 (agente D): los topes del carrito 30/50 pasan a dato
     expect(DATOS['codigosDelPedido']).toEqual({ referencia: 'BM' });
-    expect(DATOS['redaccion']).toEqual({ maximo: 900, maxOraciones: 8, piezasQueParecenPago: ['billetera'] });
+    { const { 'e.ampliada': ampliada, ...redaccion } = DATOS['redaccion'] as Record<string, unknown>; expect(redaccion).toEqual({ maximo: 900, maxOraciones: 8, piezasQueParecenPago: ['billetera'] }); expect(ampliada).toMatchObject({ maximo: 1200, maxLineas: 14 }); }   // E5 (agente E, ajuste n.º 8 de Silvana): los topes ampliados del texto libre del modelo, `e.ampliada`
   });
   it('el código falla en voz alta sin el dato (nunca un texto vacío al cliente)', () => {
     expect(SRC).toMatch(/Falta el dato «/);

@@ -28,6 +28,8 @@ const TRANSITORIOS: Record<string, Opciones['catalogo']> = {
   '429': { statusCode: 429, body: { error: 'limite' } },
   timeout: { error: 'timeout' } as never,
 };
+/** Tramo 3b (18/12/2026): la ráfaga espera 5 s por cada texto (`esperaRafagaSeg: 5` en los datos de Casa Bermejo; Silvana pidió 5 a 8, la pieza acota de 1 a 5) y el reloj de mentira avanza esa espera DESPUÉS de escribir la marca. */
+const ESPERA_DE_LA_RAFAGA = 5000;
 const CAIDO = 'quiero una billetera';
 const VARS = (a: { payload: J }): string[] => ((a.payload['template'] as J)['components'] as J[])[0]!['parameters'].map((p: { text: string }) => p.text); // eslint-disable-line @typescript-eslint/no-explicit-any
 const primero = (t: ReturnType<typeof hablar>): string => VARS(t.avisos[0]!)[0]!;
@@ -75,7 +77,7 @@ describe('un defecto del catálogo lleva su causa en el aviso que ya sale', () =
       expect(t.avisos).toHaveLength(1);
       expect(t.mensajes).toHaveLength(1);
       expect(VARS(t.avisos[0]!)[0]).toBe('Consulta: ' + TEXTOS[motivo]);
-      expect(marcas(m)[motivo]).toBe(m.ahora());
+      expect(marcas(m)[motivo]).toBe(m.ahora() - ESPERA_DE_LA_RAFAGA);
     });
   }
   it('A4 no repite: el mismo defecto con otro teléfono, a +1 minuto y a +5 h, lleva el motivo genérico', () => {
@@ -97,13 +99,13 @@ describe('un defecto del catálogo lleva su causa en el aviso que ya sale', () =
   it('A6 a 359 minutos sigue el genérico; a 360 vuelve la causa y la marca se actualiza', () => {
     const m = crear({ catalogo: DEFECTOS['credencial'] });
     hablar(m, ANA, mTexto(CAIDO));
-    const inicio = m.ahora();
+    const inicio = m.ahora() - ESPERA_DE_LA_RAFAGA;   // la marca se escribe antes de la espera de la ráfaga
     // Cada turno adelanta el reloj 1 minuto por sí solo: 358 + 1 = 359 minutos; el turno siguiente llega a los 360.
     m.avanzar(358);
     conCausa(primero(hablar(m, tel(1), mTexto(CAIDO))));
     expect(marcas(m)['credencial']).toBe(inicio);
     expect(primero(hablar(m, tel(2), mTexto(CAIDO)))).toBe('Consulta: ' + TEXTOS['credencial']);
-    expect(marcas(m)['credencial']).toBe(inicio + 360 * MIN);
+    expect(marcas(m)['credencial']).toBe(inicio + 360 * MIN + 2 * ESPERA_DE_LA_RAFAGA);   // dos turnos con su espera desde la marca original
   });
   it('A7 con el destinatario dentro de su ventana, el texto libre lleva la causa', () => {
     const m = crear({ catalogo: DEFECTOS['credencial'] });
@@ -128,7 +130,7 @@ describe('un defecto del catálogo lleva su causa en el aviso que ya sale', () =
     m.dobles['Enviar aviso'] = (ll) => ({ messaging_product: 'whatsapp', messages: [{ id: `wamid.AVISO${ll.n}` }] });
     const t = hablar(m, BETO, mTexto(CAIDO));
     expect(primero(t)).toBe('Consulta: ' + TEXTOS['credencial']);
-    expect(marcas(m)['credencial']).toBe(m.ahora());
+    expect(marcas(m)['credencial']).toBe(m.ahora() - ESPERA_DE_LA_RAFAGA);
   });
   it('A9 el cliente final recibe lo mismo (textos y tipos) que con una caída transitoria, con causa y sin ella', () => {
     const forma = (t: ReturnType<typeof hablar>) => t.mensajes.map((x) => [x.tipo, x.cuerpo]);
@@ -170,8 +172,8 @@ describe('un defecto del catálogo lleva su causa en el aviso que ya sale', () =
     expect(t.fallo).toBeNull();
     expect(w.sd['casabermejoAlertas']).toBeUndefined();
   });
-  it('el flujo no crece: 72 nodos en producción y 66 en prueba (el webhook del carrito, D9-a; 57 y 52 más los 2 del indicador de escritura (21/11/2026), los 4 de la rama del guardado de la imagen saliente y los 8 de la rama del miniCRM, 14/12/2026)', () => {
-    expect(PRODUCCION.nodes).toHaveLength(72);
-    expect(PRUEBA.nodes).toHaveLength(66);
+  it('el flujo no crece: 78 nodos en producción y 72 en prueba (los 4 de la ráfaga, E5/E6 tramo 3b, y los 2 de la llamada a Claude Haiku 5.5, 18/12/2026) (el webhook del carrito, D9-a; 57 y 52 más los 2 del indicador de escritura (21/11/2026), los 4 de la rama del guardado de la imagen saliente y los 8 de la rama del miniCRM, 14/12/2026)', () => {
+    expect(PRODUCCION.nodes).toHaveLength(78);
+    expect(PRUEBA.nodes).toHaveLength(72);
   });
 });
