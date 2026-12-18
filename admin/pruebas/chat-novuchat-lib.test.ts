@@ -3276,6 +3276,9 @@ describe('arreglo del 18/12/2026: resumen con 25 / 50 / 90 y la tarifa de enero 
     'Desde el 1 de enero el Setup estándar vuelve a USD 65 y el Setup a medida a desde USD 125. Las mensualidades no tienen descuento y siguen en USD 25, USD 50 o USD 90 al mes.',
     'A partir del 1° de enero, el Setup estándar vuelve a USD 65 y el Setup a medida a desde USD 125 (pago único). Las mensualidades siguen igual: USD 25, USD 50 o USD 90 al mes.',
     'El 50% de descuento en la instalación vale hasta el 31 de diciembre; a partir del 1 de enero el Setup Estándar vuelve a su precio regular.',
+    'El 50% de descuento en el Setup es hasta fin de mes (31 de diciembre); desde el 1 de enero vuelve a su precio regular.',
+    'Las mensualidades no tienen descuento, son Impulso USD 25/mes, Crecimiento USD 50/mes y Pro USD 90/mes.',
+    'La promo es hasta el 31 de diciembre. En enero ya no hay descuento en la instalación.',
     'A partir del 1 de enero:\n\n• Setup Estándar: USD 65 (pago único)\n• Setup a Medida: desde USD 125 (pago único)\n• Mensualidades: Impulso USD 25/mes, Crecimiento USD 50/mes, Pro USD 90/mes',
   ])('QA 3: PASA «%s»', (x) => {
     expect(valida(x + ' ' + CIERRE)).toBe('');
@@ -3296,6 +3299,17 @@ describe('arreglo del 18/12/2026: resumen con 25 / 50 / 90 y la tarifa de enero 
     ['En enero tienes el 50% de descuento en conveniencia el Setup.', 'oferta'],
     ['Las mensualidades no tienen descuento ahora, en enero sí.', 'oferta'],
     ['Las mensualidades no tienen descuento en diciembre; en enero el plan Pro baja.', 'oferta'],
+    ['En enero no termina, sigue el 50% del Setup.', 'oferta'],
+    ['El 50% de la instalación no vence en enero.', 'oferta'],
+    ['El 50% de la instalación no termina el 31 de diciembre, sigue en enero.', 'oferta'],
+    ['El 50% de la instalación ya no termina en diciembre: sigue en enero.', 'oferta'],
+    ['En enero la promo del 50% del Setup no se acaba.', 'oferta'],
+    ['En enero sigue la promo. Tienes el 50% del Setup.', 'oferta'],
+    ['La promo del 50% en la instalación sigue el próximo mes.', 'oferta'],
+    ['Las mensualidades no tienen descuento y siguen bajando en enero.', 'oferta'],
+    ['Las mensualidades no tienen descuento y no cambian: en enero bajan.', 'oferta'],
+    ['En enero, la instalación sigue con 50% de descuento, no vuelve a su precio regular.', 'oferta'],
+    ['El 50% de descuento en el Setup vence recién en febrero.', 'oferta'],
   ])('QA 3 (negado): NO pasa «%s»', (x, causa) => {
     const r = valida(x + ' ' + CIERRE);
     expect(r).not.toBe('');
