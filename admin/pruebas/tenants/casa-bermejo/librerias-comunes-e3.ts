@@ -30,6 +30,7 @@ export const RUTAS_RELATIVAS_E4: string[] = [
   '../src/core/texto/nombre-y-documento.js',
   '../src/modulos/pedidos/entrega-por-pasos.js',
   '../src/modulos/venta-digital/detectores-de-venta.js',
+  '../src/modulos/venta-digital/comprobante-en-revision.js',   // E5 (agente C, 18/12/2026): el comprobante en revisión (`cr*`)
   // Ajustes de Silvana n.º 6 y n.º 2 (18/12/2026): el catálogo vivo compacto y el reparto «bloque estable / contexto del turno» del cuerpo del modelo.
   '../src/modulos/venta-digital/contexto-del-modelo.js',
 ];

@@ -17,6 +17,8 @@
     "c.toqueSinModelosTu": "Los modelos de tu pedido ya no están disponibles, así que quedó vacío. Dime qué modelo te interesa.",
     "c.toqueSinModelosUsted": "Los modelos de su pedido ya no están disponibles, así que quedó vacío. Dígame qué modelo le interesa.",
     "c.toqueViejoTu": "Ese botón era de un pedido anterior, y este es tu pedido de ahora. {ESTADO}",
-    "c.toqueViejoUsted": "Ese botón era de un pedido anterior, y este es su pedido de ahora. {ESTADO}"
+    "c.toqueViejoUsted": "Ese botón era de un pedido anterior, y este es su pedido de ahora. {ESTADO}",
+    "c.enRevisionTu": "Tu comprobante ya llegó y está en revisión con recepción. Si quieres hablar con alguien del equipo, usa el botón de abajo.",
+    "c.enRevisionUsted": "Su comprobante ya llegó y está en revisión con recepción. Si desea hablar con alguien del equipo, use el botón de abajo."
   }
 }
