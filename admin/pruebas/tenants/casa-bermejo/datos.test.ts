@@ -69,8 +69,16 @@ describe('E2 · los datos del comercio de Casa Bermejo', () => {
     const deE4 = trozosDe(Object.keys(frasesE4).filter((k) => k.startsWith('avisoSitio') || k.startsWith('entregaPregunta') || DE_E5_B.includes(k)).map((k) => frasesE4[k]), true);
     // E5 (agente C, ajuste n.º 11 de Silvana, 18/12/2026): el texto de «comprobante en revisión» (`c.enRevision*`) es NUEVO: nunca estuvo en el código de ANTES. La prueba NEGADA de abajo exige igual que no quede en `src/`.
     const deC = trozosDe(['c.enRevisionTu', 'c.enRevisionUsted'].map((k) => frasesE4[k]), true);
+    // Prompt nuevo de Silvana (botón de Andres del 17/12/2026, agente H de E5/E6): todo lo que va entre la línea de identidad y el bloque técnico («#### 8.») es texto NUEVO del comercio, más la línea
+    // nueva del bloque técnico que dice cuándo poner `quiereHablar`. La identidad y el resto del bloque técnico (los DATOS entre <<< >>>, el «NUNCA…» de `quiereHablar` y la SALIDA) siguen siendo los de ANTES.
+    const prompt = DATOS['promptVoz'] as string[];
+    const iTecnico = prompt.indexOf('#### 8. Formato técnico (lo lee el sistema)');
+    expect(iTecnico).toBeGreaterThan(1);
+    const delPrompt = trozosDe([...prompt.slice(1, iTecnico + 1), ...prompt.filter((l) => l.startsWith('- Para pasar con recepción'))]);
+    expect(delPrompt.length).toBeGreaterThan(50);
+    expect(trozosDe(prompt.slice(iTecnico + 1)).filter((t) => !delPrompt.includes(t)).length).toBeGreaterThan(4);
     const hallados = TROZOS.filter((t) => enElCodigo(CODIGO_CONGELADO, t));
-    expect(TROZOS.filter((t) => !hallados.includes(t) && !nuevos.includes(t) && !deE4.includes(t) && !deC.includes(t))).toEqual([]);
+    expect(TROZOS.filter((t) => !hallados.includes(t) && !nuevos.includes(t) && !deE4.includes(t) && !deC.includes(t) && !delPrompt.includes(t))).toEqual([]);
   });
   it('NEGADO: ningún texto movido queda en el código propio de `src/`', () => {
     expect(TROZOS.filter((t) => enElCodigo(SRC, t))).toEqual([]);
