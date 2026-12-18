@@ -23,6 +23,19 @@
  *   local { clavesLocales, formas } | null: `--local --datos <archivo>.local.json [--salida <directorio>]` (datos locales de producción, nunca versionados) y un `--publicable` que además corre las guardias de lo armado.
  *   publicacion.declarado { clave, pendiente } (en vez de `umbralPositivo`): un dato de `configBase` que no puede quedar vacío; publicacion.exigirEnlaceDelCatalogo (true); publicacion.leyendaDeclarado (texto del mensaje de éxito).
  *
+ * OPCIÓN `modelo` (17/12/2026; Andres eligió por botón Claude Haiku 5.5 para Casa Bermejo). APAGADA por omisión (ausente o `null`): «Conversar con el modelo» sigue siendo la llamada HTTP a Gemini y el armado es byte a byte el de antes.
+ *   modelo: { proveedor: 'anthropic', id: 'claude-…', credencial: '<NOMBRE de la credencial anthropicApi de n8n>', credencialPrueba?: '<NOMBRE>' }
+ *   Encendida, la llamada se cambia por la cadena común del core (`core/modelo/modelo.mjs`, `injertarModeloClaude`, la misma del chat de NovuChat): +2 NODOS por variante
+ *     «Preparar pedido (Conversar con el modelo)» (Code) → «Conversar con el modelo (Anthropic)» (HTTP, POST https://api.anthropic.com/v1/messages) → «Conversar con el modelo» (Code)
+ *   El tope de nodos del manifiesto (`topeDeNodos`) tiene que subir 2 en el mismo cambio. 0 mensajes por conversación.
+ *   LA RESPUESTA conserva la forma de Gemini: el Code final se llama igual que el nodo de antes y devuelve `{ candidates: [{ content: { parts: [{ text }] } }] }` (o `{ error }`);
+ *     «Armar avisos» y «Armar mensajes» la leen con `cnPrimero('Conversar con el modelo')` y `cnJsonDeGemini(…)`, que toma `candidates[0].content.parts[0].text`. Ese código no cambia.
+ *   CACHÉ DEL PROMPT: el sistema se parte en `CORTE_DEL_SISTEMA` («\n\nAHORA: »): el bloque ESTABLE (la voz y las reglas del negocio) lleva `cache_control: { type: 'ephemeral' }`; lo del turno (fecha, pedido, catálogo) va en un segundo bloque sin marca.
+ *   El id del modelo va FIJO en el Code que prepara (el ítem sigue trayendo el id de Gemini de «Config base», que la lectura de imágenes y audio sigue usando: Claude no transcribe audio).
+ *   La credencial va por NOMBRE con id vacío (nunca una clave); la de prueba es `credencialPrueba` si se declara, si no la misma. Reintentos y Continue on Fail: los del nodo de Gemini.
+ *   GUARDIAS: con la opción, `api.anthropic.com` se admite SOLO en «Conversar con el modelo (Anthropic)» y con la URL exacta, y la cadena tiene que ser la común (`hallazgosDelModelo`) con la credencial pedida;
+ *   sin la opción, ese anfitrión y toda credencial `anthropicApi` se rechazan.
+ *
  * El armado conserva el orden del flujo original byte a byte: el miniCRM, el receptor, el carrito, los nodos, la cadena de envío, el reporte, los guardados, el indicador, la ráfaga y el mapa del miniCRM.
  */
 import { closeSync, constants, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -40,6 +53,7 @@ import { textosDeHallazgos as hallazgosDeExpresionesN8n } from '../../core/sin-a
 import { problemasDeReferencias } from '../../core/sin-agente/referencias.mjs';
 import { aplicarDatosDelManifiesto } from '../../core/datos/datos-del-tenant.mjs';
 import { cargaConCarrito, hallazgosDelCarrito, injertarCarrito, marcadorDeRuta, WEBHOOK_DEL_CARRITO } from '../catalogo-web/carrito-del-catalogo.mjs';
+import { hallazgosDelModelo, ID_DE_MODELO_CLAUDE, injertarModeloClaude, LLAMADA_DE_VENTA, nombreAnthropic, nombrePreparar, TIPO_CREDENCIAL_ANTHROPIC, URL_ANTHROPIC } from '../../core/modelo/modelo.mjs';
 
 const AQUI_ARMADOR = dirname(fileURLToPath(import.meta.url));
 export const ORIGEN_DEL_RECEPTOR = join(AQUI_ARMADOR, '../../core/receptor/entrada-del-receptor.plantilla.json');
@@ -81,6 +95,22 @@ export const ANFITRION_CONSOLA = 'us-east1-novuchat-demo.cloudfunctions.net';
 const ANFITRIONES_COMUNES = ['graph.facebook.com', 'generativelanguage.googleapis.com', ANFITRION_CONSOLA];
 /** Opción `destinosDelAlias`: las dos llamadas síncronas a la Function del servidor que hacen DOS nodos con destino fijo: la expresión EXACTA de cada URL (dos destinos cada una, ninguna ruta sale de datos). */
 export const URL_COTEJAR_EXPR = `={{ $json.cuerpoAlias ? 'https://${ANFITRION_CONSOLA}/cotejarAliasArs' : 'https://${ANFITRION_CONSOLA}/cotejarComprobanteVenta' }}`;
+/** Opción `modelo`: dónde termina el bloque ESTABLE del sistema (el prompt del turno sigue con «AHORA: <fecha>»): solo lo anterior lleva la marca de caché. */
+export const CORTE_DEL_SISTEMA = '\n\nAHORA: ';
+/** Opción `modelo`: los nodos que suma por variante. */
+export const NODOS_QUE_SUMA_EL_MODELO = 2;
+/** Opción `modelo`: lo que se le pasa a `injertarModeloClaude` y a `hallazgosDelModelo` (las mismas opciones, así la guardia exige exactamente lo que se injertó). */
+export function opcionesDelModeloClaude(modelo, variante = 'produccion') {
+  return { llamadas: [LLAMADA_DE_VENTA], credencial: variante === 'prueba' && modelo.credencialPrueba ? modelo.credencialPrueba : modelo.credencial, modelo: modelo.id, corte: CORTE_DEL_SISTEMA, conservarReintentos: true };
+}
+/**
+ * Opción `modelo` sobre un flujo YA armado (lo que hace `armar`): sin la opción (`null` o ausente) devuelve el flujo SIN tocarlo; con ella cambia «Conversar con el modelo» por la cadena de Claude.
+ * `variante`: 'produccion' | 'prueba' (elige la credencial). Muta y devuelve `flujo`.
+ */
+export function aplicarModeloDeVenta(flujo, modelo, variante = 'produccion') {
+  if (!modelo) return flujo;
+  return injertarModeloClaude(flujo, opcionesDelModeloClaude(modelo, variante));
+}
 export const URL_AVISAR_EXPR = `={{ ($('Armar avisos').first().json.servidor || {}).ruta === 'pedirAliasArs' ? 'https://${ANFITRION_CONSOLA}/pedirAliasArs' : 'https://${ANFITRION_CONSOLA}/ingesta' }}`;
 
 // ----------------------------------------------------------------- lectura y escritura sin seguir enlaces simbólicos
@@ -213,6 +243,15 @@ function validarManifiesto(m) {
   if (m.local != null) {
     if (!esObjeto(m.local) || !Array.isArray(m.local.clavesLocales) || !m.local.clavesLocales.every(esTexto) || !esObjeto(m.local.formas) || !Object.values(m.local.formas).every((f) => typeof f === 'function')) throw new Error('manifiesto incompleto: «local» tiene que ser null o { clavesLocales (lista), formas (funciones por clave) }');
   }
+  if (m.modelo != null) {
+    const o = m.modelo;
+    // Un NOMBRE de credencial de n8n, nunca la clave: se rechaza lo que parece un secreto (y toda forma `sk-…`, la de las claves de Anthropic) y un marcador.
+    const nombre = (v) => esTexto(v) && FORMA_NOMBRE_CREDENCIAL.test(v) && !PARECE_SECRETO.test(v) && !/^sk-/i.test(v) && !MARCADOR.test(v);
+    const extra = esObjeto(o) ? Object.keys(o).filter((k) => !['proveedor', 'id', 'credencial', 'credencialPrueba'].includes(k)) : [];
+    if (!esObjeto(o) || o.proveedor !== 'anthropic' || !ID_DE_MODELO_CLAUDE.test(String(o.id || '')) || !nombre(o.credencial) || (o.credencialPrueba !== undefined && !nombre(o.credencialPrueba)) || extra.length) {
+      throw new Error("manifiesto incompleto: «modelo» tiene que ser null o { proveedor: 'anthropic', id: 'claude-…', credencial: <NOMBRE de la credencial anthropicApi de n8n>, credencialPrueba?: <NOMBRE> } (nunca una clave)");
+    }
+  }
   if (m.enmascarado !== null && (!esObjeto(m.enmascarado) || !['archivo', 'constante', 'marca', 'nodo'].every((c) => esTexto(m.enmascarado[c])))) throw new Error('manifiesto incompleto: «enmascarado» tiene que ser null o { archivo, constante, marca, nodo }');
 }
 
@@ -240,6 +279,8 @@ export function crearArmadorDeVenta(manifiesto) {
   const CARRITO_ESTRICTO = manifiesto.carritoEstricto === true;
   const EXIGIR_EN_CODIGO = manifiesto.exigirEnCodigo || [];
   const LOCAL = manifiesto.local || null;
+  const MODELO = manifiesto.modelo || null;
+  const NODO_ANTHROPIC = nombreAnthropic(LLAMADA_DE_VENTA.nodo);
   const EXIGIDO = PUBLICACION.umbralPositivo || PUBLICACION.declarado;
   const FLUJO_PRODUCCION = manifiesto.flujos.produccion;
   const FLUJO_PRUEBA = manifiesto.flujos.prueba;
@@ -430,6 +471,8 @@ export function crearArmadorDeVenta(manifiesto) {
     }
     // Opción `verificadorInterno`: SOLO en su nodo y SOLO la constante exacta (el marcador ya pasó arriba).
     if (VERIFICADOR && nombreDelNodo === 'Verificar firma con el receptor') return url === VERIFICADOR;
+    // Opción `modelo`: Anthropic SOLO en su nodo y SOLO con la URL exacta. Sin la opción, el anfitrión no está en la lista y se rechaza abajo.
+    if (MODELO && nombreDelNodo === NODO_ANTHROPIC) return url === URL_ANTHROPIC;
     // Opción `destinosDelAlias`: la expresión exacta de las dos llamadas con destino fijo.
     if (ALIAS && nombreDelNodo === 'Cotejar en el servidor' && url === URL_COTEJAR_EXPR) return true;
     if (ALIAS && nombreDelNodo === 'Avisar al servidor' && url === URL_AVISAR_EXPR) return true;
@@ -592,7 +635,9 @@ export function crearArmadorDeVenta(manifiesto) {
     const sinEntradasEsperadas = variante === 'produccion' ? [NODO_RECEPTOR, WEBHOOK_DEL_CARRITO].sort() : [NODO_PRUEBA];
     if (JSON.stringify([...sinEntradas].sort()) !== JSON.stringify(sinEntradasEsperadas)) h.push(`los únicos nodos sin entradas tienen que ser «${sinEntradasEsperadas.join('», «')}» (hoy: ${sinEntradas.join(', ') || 'ninguno'})`);
     for (const n of NODOS_DEL_PR3) if (!nombres.has(n)) h.push(`falta el nodo «${n}» de la conversación, el cotejo y los avisos`);
-    for (const [de, a] of EMPALMES_DEL_PR3) {
+    for (const [de, aOriginal] of EMPALMES_DEL_PR3) {
+      // Opción `modelo`: lo que entraba a la llamada a Gemini ahora entra al Code que prepara el pedido a Anthropic (la cadena hasta «Conversar con el modelo» la exige `hallazgosDelModelo`).
+      const a = MODELO && aOriginal === LLAMADA_DE_VENTA.nodo ? nombrePreparar(LLAMADA_DE_VENTA.nodo) : aOriginal;
       if (nombres.has(de) && nombres.has(a) && !(((conex[de] || {}).main) || []).some((o) => (o || []).some((x) => x.node === a))) h.push(`«${de}» no está conectado a «${a}»`);
     }
     const hay = (n) => nombres.has(n);
@@ -607,7 +652,18 @@ export function crearArmadorDeVenta(manifiesto) {
     const cotejar = por('Cotejar en el servidor');
     if (cotejar && !/cotejarComprobanteVenta$/.test(String(p(cotejar).url || '')) && !(ALIAS && String(p(cotejar).url || '') === URL_COTEJAR_EXPR)) h.push('«Cotejar en el servidor» no llama a cotejarComprobanteVenta');
     const modelo = por('Conversar con el modelo');
-    if (modelo && !/^=?https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\//.test(String(p(modelo).url || ''))) h.push('«Conversar con el modelo» no llama a Gemini');
+    if (MODELO) {
+      // Opción `modelo`: la cadena común de Claude, completa y sin editar, con la credencial PEDIDA (por nombre, id vacío); ninguna otra credencial anthropicApi en el flujo.
+      if (modelo && modelo.type === 'n8n-nodes-base.httpRequest') h.push('la opción «modelo» pide Claude y «Conversar con el modelo» sigue llamando a Gemini');
+      if (modelo) h.push(...hallazgosDelModelo(flujo, opcionesDelModeloClaude(MODELO, variante)));
+      const llamada = por(NODO_ANTHROPIC);
+      if (modelo && (!llamada || llamada.type !== 'n8n-nodes-base.httpRequest' || p(llamada).url !== URL_ANTHROPIC || String(p(llamada).method || '').toUpperCase() !== 'POST')) h.push(`«${NODO_ANTHROPIC}» tiene que ser un POST a ${URL_ANTHROPIC}`);
+      for (const n of nodos) if (n.name !== NODO_ANTHROPIC && (Object.keys(n.credentials || {}).includes(TIPO_CREDENCIAL_ANTHROPIC) || p(n).nodeCredentialType === TIPO_CREDENCIAL_ANTHROPIC)) h.push(`«${n.name}» usa una credencial ${TIPO_CREDENCIAL_ANTHROPIC}: solo la lleva «${NODO_ANTHROPIC}»`);
+    } else {
+      if (modelo && !/^=?https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\//.test(String(p(modelo).url || ''))) h.push('«Conversar con el modelo» no llama a Gemini');
+      // Sin la opción `modelo`, una credencial de Anthropic no tiene qué hacer en el flujo (nadie la pidió).
+      for (const n of nodos) if (Object.keys(n.credentials || {}).includes(TIPO_CREDENCIAL_ANTHROPIC) || p(n).nodeCredentialType === TIPO_CREDENCIAL_ANTHROPIC) h.push(`«${n.name}» usa una credencial ${TIPO_CREDENCIAL_ANTHROPIC} y el manifiesto no pide la opción «modelo»`);
+    }
     const avisar = por('Avisar al servidor');
     if (avisar) {
       const cuerpo = String(p(avisar).jsonBody || '');
@@ -807,6 +863,8 @@ export function crearArmadorDeVenta(manifiesto) {
     if (RAFAGA) injertarRafaga(flujo, RAFAGA);
     // El mapa de columnas del tenant (dato, no código) dentro de los nodos del módulo y los rangos de lectura de los nodos de Google.
     if (CRM) injertarCrm(flujo, datos.crm);
+    // Opción `modelo`: «Conversar con el modelo» pasa a Claude con la cadena común del core (+2 nodos); el Code final conserva el nombre y la forma de la respuesta de Gemini.
+    aplicarModeloDeVenta(flujo, MODELO, prueba ? 'prueba' : 'produccion');
     if (!sinMarcas(flujo, false)) throw new Error(`${donde}: quedó una marca @@ sin reemplazar`);
     return JSON.stringify(flujo, null, 2) + '\n';
   }

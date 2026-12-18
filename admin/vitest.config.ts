@@ -87,6 +87,8 @@ export const SUITES_PURAS = [
   'pruebas/core/origen-chat-congelado.test.ts',
   'pruebas/venta-digital-base.test.ts',
   'pruebas/modulos/venta-digital/construir-venta.test.ts',
+  // La opción `modelo` del armador de venta digital (Claude, 17/12/2026): lee los JSON versionados y evalúa el código de los nodos; sin emulador ni red.
+  'pruebas/modulos/venta-digital/modelo-claude.test.ts',
   'pruebas/modulos/venta-digital/ficha-motor.test.ts',
   // E4 de la migración de Casa Bermejo (16/12/2026): las piezas comunes nuevas y sus pruebas, puras (leen archivos y evalúan fuentes; sin emulador ni red).
   'pruebas/modulos/pedidos/tienda-del-catalogo.test.ts',

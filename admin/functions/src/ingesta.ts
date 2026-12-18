@@ -58,6 +58,7 @@ import { citarTerminos } from './central/asistente/terminos.js';
 import {
   aplicarRespuestaDeCampana, campanaIdValido, contextoIdValido, hechosDeCampana, normalizarRespuestaDeCampana, respuestaPorValida,
 } from './core/conversacion/bajas.js';
+import { aplicarTransferencia, motivoDeTransferencia } from './core/turno/transferencia.js';
 import { aplicarEventoDeFactura, codigoDePedidoValido, ultimoPedidoParaElFlujo } from './core/turno/facturaPedido.js';
 
 /**
@@ -168,6 +169,10 @@ interface Entrante {
     // no la quiere (`factura_sin`). Viaja con `codigoPedido` y SIN los datos: la razón social y el NIT van
     // solo en el aviso a la encargada. Marca `ultimoPedido.factura` de ESTA conversación (`facturaPedido.ts`).
     | 'factura_dada' | 'factura_sin'
+    // EL PASE A RECEPCIÓN (Casa Bermejo, ajuste 11 de Silvana, 17/12/2026): el asistente pasó al cliente con una persona.
+    // No es un mensaje. Marca `necesitaHumano` en ESTA conversación y deja UNA línea `transferencia_humano` en la Bitácora
+    // (`core/turno/transferencia.ts`). Viaja con `motivo` (clave corta) y SIN texto: el `texto` se descarta en `normalizar`.
+    | 'transferido'
     // LA RESPUESTA A LA CAMPAÑA SALIENTE (PR-A, 26/11/2026): el entrante es el toque de «Sí, contáctenme» / «No, gracias».
     // Viaja con `campanaEnvioId` y `respuestaCampana`; el «no» crea la baja, el «sí» y el «no» anotan `campanaRespuesta`,
     // en la MISMA transacción que el mensaje (`core/conversacion/bajas.ts`).
@@ -180,6 +185,8 @@ interface Entrante {
   contextoId?: string;
   /** Solo con `factura_dada` / `factura_sin`: el código del pedido (`<PREFIJO>-AAMMDD-NNN`). */
   codigoPedido?: string;
+  /** Solo con `transferido`: la clave corta del motivo del pase (`motivoDeTransferencia`). */
+  motivo?: string;
   /**
    * LA REGLA DEL COBRO QUE ELIGE EL FLUJO (D1, `cobros.md` §4duodecies.6). Solo
    * `2` con `qr_enviado`: plazo de 15 min, prórroga única y 3 intentos. Cualquier
@@ -274,7 +281,7 @@ const ORIGENES = new Set(['anuncio', 'directo']);
 
 /** Los hechos del flujo que la ingesta entiende. Uno desconocido se ignora:
  *  el mensaje se cuenta igual y el campo no se guarda. */
-const EVENTOS = new Set(['qr_enviado', 'horarios_ofrecidos', 'no_contactar', 'cita_cancelada', 'adelanto_aplicado', 'reprogramada',
+const EVENTOS = new Set(['transferido', 'qr_enviado', 'horarios_ofrecidos', 'no_contactar', 'cita_cancelada', 'adelanto_aplicado', 'reprogramada',
   'cobro_cancelado', 'anulacion_avisada', 'pedido_sin_cobro', 'factura_dada', 'factura_sin', 'campana_respuesta']);
 
 /**
@@ -293,7 +300,7 @@ function normalizar(cuerpo: unknown): Entrante | null {
   const tipo = typeof c['tipo'] === 'string' && TIPOS.has(c['tipo']) ? c['tipo'] : 'otro';
   // Un evento de factura (PR-F) no es un mensaje: su `texto` (podría traer el NIT) se descarta acá mismo.
   const esFactura = c['evento'] === 'factura_dada' || c['evento'] === 'factura_sin';
-  const texto = !esFactura && typeof c['texto'] === 'string' ? c['texto'].slice(0, 4096) : '';
+  const texto = !esFactura && c['evento'] !== 'transferido' && typeof c['texto'] === 'string' ? c['texto'].slice(0, 4096) : '';
   const idMeta = typeof c['idMeta'] === 'string' ? c['idMeta'].slice(0, 120) : undefined;
   const nombreContacto = typeof c['nombreContacto'] === 'string'
     ? c['nombreContacto'].slice(0, 120) : undefined;
@@ -323,6 +330,8 @@ function normalizar(cuerpo: unknown): Entrante | null {
   // lo demás es regla 1, sin error.
   const reglaCobro = evento === 'qr_enviado' && c['reglaCobro'] === 2 ? 2 as const : undefined;
 
+  // Solo con `transferido`: una clave corta; con otra forma cae en 'otro' (el pase igual se anota).
+  const motivo = evento === 'transferido' ? motivoDeTransferencia(c['motivo']) : undefined;
   const riesgo = evento === 'no_contactar' && c['riesgo'] === true ? true as const : undefined;
   // Solo el código: cualquier otro campo del cuerpo (razón social, NIT) se ignora y no se guarda.
   const codigoPedido = evento === 'factura_dada' || evento === 'factura_sin'
@@ -376,6 +385,7 @@ function normalizar(cuerpo: unknown): Entrante | null {
            ...(reglaCobro ? { reglaCobro } : {}),
            ...(riesgo ? { riesgo } : {}),
            ...(codigoPedido ? { codigoPedido } : {}),
+           ...(motivo ? { motivo } : {}),
            ...(respuestaCampana ?? {}),
            ...(referencia ? { referencia } : {}),
            ...(calendario ? { calendario } : {}),
@@ -903,6 +913,25 @@ export const ingesta = onRequest(
         });
       }
       respuesta.status(200).json({ factura: r.resultado });
+      return;
+    }
+    // EL PASE A RECEPCIÓN: tampoco es un mensaje. Mismo camino corto que la factura: sin conteo, sin ventana, sin
+    // mensaje guardado. Respuesta 200 `{ transferido: 'marcada' | 'ya_marcada' | 'no_aplicado' | 'rechazada' }`.
+    // La línea de Bitácora lleva solo el teléfono enmascarado y el motivo (la Bitácora recorta `codigo` a 24).
+    if (mensaje.evento === 'transferido') {
+      const r = await aplicarTransferencia(db, refConversacion, mensaje.motivo, Date.now());
+      if (r.resultado === 'marcada') {
+        await registrar(tenantId, {
+          tipo: 'transferencia_humano', resultado: 'ok', canal: 'whatsapp',
+          telefono: mensaje.telefono, codigo: r.motivo,
+        });
+      } else if (r.resultado === 'rechazada') {
+        await registrar(tenantId, {
+          tipo: 'entrada_descartada', resultado: 'rechazado', canal: 'sistema',
+          telefono: mensaje.telefono, codigo: 'transf_sin_conversacion',
+        });
+      }
+      respuesta.status(200).json({ transferido: r.resultado });
       return;
     }
     // 'aaaa-mm' en UTC. `periodoDe` (planes.ts) es la misma cuenta que usa la
