@@ -65,8 +65,10 @@ describe('E2 · los datos del comercio de Casa Bermejo', () => {
     // E4 (pieza B2): los avisos del sitio («avisoSitio*») y las preguntas de la entrega («entregaPregunta*») se armaban en el código de E3 por partes y con el nombre de la pieza en medio; el texto entero no estaba como literal en el código congelado de E2. Se declaran aquí, por clave, y la prueba NEGADA de abajo exige igual que no queden en `src/`.
     const frasesE4 = DATOS['frases'] as Record<string, string>;
     const deE4 = trozosDe(Object.keys(frasesE4).filter((k) => k.startsWith('avisoSitio') || k.startsWith('entregaPregunta')).map((k) => frasesE4[k]), true);
+    // E5 (agente C, ajuste n.º 11 de Silvana, 18/12/2026): el texto de «comprobante en revisión» (`c.enRevision*`) es NUEVO: nunca estuvo en el código de ANTES. La prueba NEGADA de abajo exige igual que no quede en `src/`.
+    const deC = trozosDe(['c.enRevisionTu', 'c.enRevisionUsted'].map((k) => frasesE4[k]), true);
     const hallados = TROZOS.filter((t) => enElCodigo(CODIGO_CONGELADO, t));
-    expect(TROZOS.filter((t) => !hallados.includes(t) && !nuevos.includes(t) && !deE4.includes(t))).toEqual([]);
+    expect(TROZOS.filter((t) => !hallados.includes(t) && !nuevos.includes(t) && !deE4.includes(t) && !deC.includes(t))).toEqual([]);
   });
   it('NEGADO: ningún texto movido queda en el código propio de `src/`', () => {
     expect(TROZOS.filter((t) => enElCodigo(SRC, t))).toEqual([]);

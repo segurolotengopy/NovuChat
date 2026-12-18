@@ -30,6 +30,7 @@ export const RUTAS_RELATIVAS_E4: string[] = [
   '../src/core/texto/nombre-y-documento.js',
   '../src/modulos/pedidos/entrega-por-pasos.js',
   '../src/modulos/venta-digital/detectores-de-venta.js',
+  '../src/modulos/venta-digital/comprobante-en-revision.js',   // E5 (agente C, 18/12/2026): el comprobante en revisión (`cr*`)
 ];
 export const RUTAS_RELATIVAS_E3: string[] = [...RUTAS_RELATIVAS_E4, ...RUTAS_PROPIAS_E3];
 
