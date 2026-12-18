@@ -29,8 +29,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 16/12/2026: re-fijadas por la etapa E4 de la migración de Casa Bermejo (integra las piezas comunes D, E, C, B1, B2, A2, A1 y F; el texto de la pieza de negativa no cambia: solo cambia el código propio que la rodea y la equivalencia la prueba `paridad.test.ts`, 0 diferencias nuevas).
   // 17/12/2026: re-fijadas por P0 de E5/E6 (renombre `bm*` → `vx*` y partición de `bm-venta.js` en cinco archivos `externo-*.js`; sin cambio de conducta: lo prueba `paridad.test.ts`, 0 diferencias).
   // 18/12/2026: re-fijadas por E5 · G (los textos de «Armar mensajes» pasan a las frases `g.*` del comercio; sin cambio de conducta: paridad estricta 0). Medidas con el fragmento G junto en «Config base»: el integrador las vuelve a fijar.
-  'casa-bermejo.json': '361c87d6-160e0456-7f92487b-44d704c7-7ef6549a-bc6b21cf-dfce48aa-ce4c78d4'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '2fb7f66d-102a6c46-8f676130-6772e726-ce9dcc05-7d8b593a-0a41b32d-ad039725'.replace(/-/g, ''),
+  // 18/12/2026: re-fijadas por E5 · G, commit 2 (ajustes de Silvana n.º 3, 7 y 11 en «Armar mensajes»; pieza común nueva `venta-digital/salida-limpia.js`). Medidas con el fragmento G en «Config base» y la pieza en el paquete `mensajes`: el integrador las vuelve a fijar.
+  'casa-bermejo.json': 'd03b5a11-fb4c7807-60fe37de-8df2d8f1-e16215c8-884008f3-1e752a98-b8e10afd'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '02334b28-bcd56a90-cd14911c-1aec261c-a71078e1-2e095b71-f70aa092-43a83763'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
