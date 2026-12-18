@@ -4,7 +4,7 @@
  *  (2) una PREGUNTA no es una orden: «¿confirmo?» no emite el QR ni pide el alias (chat, carrito y Argentina);
  *  (3) el turno que VACÍA el pedido en un paso de datos lo escribe el código, no el modelo;
  *  (4) stock que recorta Y precio que cambió, sin `precioCentavos`: se avisa el cambio de precio;
- *  (5) `bmPideAlias` recibe el `completoAntes` real: «confirmo» a secas con un pedido de Argentina incompleto no pide el alias.
+ *  (5) `vxPideAlias` recibe el `completoAntes` real: «confirmo» a secas con un pedido de Argentina incompleto no pide el alias.
  * Mensajes por conversación: carrito con la entrega por completar, +1 (el resumen antes del QR); con la entrega ya completa en la ficha, 0 (2, como antes).
  */
 import { describe, expect, it } from 'vitest';
@@ -129,7 +129,7 @@ describe('(2) una pregunta no es una orden: «¿confirmo?» no emite el QR ni pi
   }
 });
 
-describe('(5) `completoAntes` real de `bmPideAlias`: «confirmo» a secas con un pedido de Argentina incompleto no pide el alias', () => {
+describe('(5) `completoAntes` real de `vxPideAlias`: «confirmo» a secas con un pedido de Argentina incompleto no pide el alias', () => {
   const itemAr = { ...CATALOGO[1], moneda: 'ARS', precio: 450000, precioCentavos: 45000000, stock: 10, disponible: true };
   const pide = (f: Record<string, unknown>, texto: string): boolean => {
     const m = crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [itemAr] as never), modeloDice: MODELOS['sano']!() });

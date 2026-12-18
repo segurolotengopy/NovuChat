@@ -4,7 +4,7 @@
  * Antes: un nombre con mayúsculas mezcladas («Ana pérez») solo valía si el MISMO mensaje traía el CI o el celular; si el asistente pedía solo el nombre, se rechazaba sin fin.
  * Ahora: cuando el asistente PIDIÓ el nombre y el MODELO lo devuelve, vale con mayúsculas mezcladas y sin el dato en el mismo mensaje.
  * Sigue el diseño del 25/11: el nombre sale del modelo; si el modelo no lo devuelve, no se lee del texto (se vuelve a pedir).
- * Siguen las mismas barreras: cortesías, intenciones, piezas del catálogo, palabras de frase (`BM_NO_NOMBRE_COMUN`) y un nombre de UNA palabra con mayúscula inicial.
+ * Siguen las mismas barreras: cortesías, intenciones, piezas del catálogo, palabras de frase (`VX_NO_NOMBRE_COMUN`) y un nombre de UNA palabra con mayúscula inicial.
  * Mensajes por conversación: 0 agregados, 0 quitados.
  */
 import { describe, expect, it } from 'vitest';

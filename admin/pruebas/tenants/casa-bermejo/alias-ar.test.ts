@@ -323,22 +323,25 @@ describe('el comprobante de Argentina: cotejarAliasArs', () => {
 });
 
 describe('piezas puras y guardias', () => {
-  const F = cargarFuente<{ bmAliasPedirResultado: (r: unknown) => { tipo: string }; bmCuerpoPedirAlias: (p: string, f: string) => unknown; bmCuerpoCotejarAlias: (...a: unknown[]) => unknown }>([
+  const F = cargarFuente<{ vxAliasPedirResultado: (r: unknown) => { tipo: string }; vxCuerpoPedirAlias: (p: string, f: string) => unknown; vxCuerpoCotejarAlias: (...a: unknown[]) => unknown }>([
     join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital/cobro.js'),
     join(RAIZ_REPO, 'Flujos/src/modulos/venta-digital/catalogo-externo.js'),
     join(RAIZ_REPO, 'Flujos/src/modulos/catalogo-web/boton-del-catalogo.js'),
     ...RUTAS_COMUNES_E3,
-    join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/src/lib/bm-venta.js'),
-  ], ['bmAliasPedirResultado: aaResultadoPedir', 'bmCuerpoPedirAlias: aaCuerpoPedir', 'bmCuerpoCotejarAlias: aaCuerpoCotejar']);
+    join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/src/lib/externo-motor.js'),
+    join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/src/lib/externo-pedido.js'),
+    join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/src/lib/externo-resolver.js'),
+    join(RAIZ_REPO, 'Flujos/clientes/casa-bermejo/src/lib/externo-modelo.js'),
+  ], ['vxAliasPedirResultado: aaResultadoPedir', 'vxCuerpoPedirAlias: aaCuerpoPedir', 'vxCuerpoCotejarAlias: aaCuerpoCotejar']);
   it('los cuerpos rechazan teléfonos, pedidos e idMeta mal formados (null: no se llama)', () => {
-    expect(F.bmCuerpoPedirAlias('wa_BM1', ARG)).toEqual({ v: 1, pedidoId: 'wa_BM1', telefono: ARG });
-    for (const [p, f] of [['BM1', ARG], ['wa_', ARG], ['wa_BM1', '+' + ARG], ['wa_BM1', '123'], ['wa_BM1', ''], ['wa_B M', ARG]]) expect(F.bmCuerpoPedirAlias(p!, f!)).toBeNull();
+    expect(F.vxCuerpoPedirAlias('wa_BM1', ARG)).toEqual({ v: 1, pedidoId: 'wa_BM1', telefono: ARG });
+    for (const [p, f] of [['BM1', ARG], ['wa_', ARG], ['wa_BM1', '+' + ARG], ['wa_BM1', '123'], ['wa_BM1', ''], ['wa_B M', ARG]]) expect(F.vxCuerpoPedirAlias(p!, f!)).toBeNull();
     const leido = { monto: '1', alias: 'a', fecha: 'f', hora: 'h', operacion: '' };
-    expect(F.bmCuerpoCotejarAlias('wa_BM1', ARG, 'wamid.ABC=', true, leido)).toBeTruthy();
-    expect(F.bmCuerpoCotejarAlias('wa_BM1', ARG, '', true, leido)).toBeNull();
-    expect(F.bmCuerpoCotejarAlias('wa_BM1', ARG, 'wamid con espacios', true, leido)).toBeNull();
+    expect(F.vxCuerpoCotejarAlias('wa_BM1', ARG, 'wamid.ABC=', true, leido)).toBeTruthy();
+    expect(F.vxCuerpoCotejarAlias('wa_BM1', ARG, '', true, leido)).toBeNull();
+    expect(F.vxCuerpoCotejarAlias('wa_BM1', ARG, 'wamid con espacios', true, leido)).toBeNull();
   });
-  it('la expresión de «¿Hay avisos?» decide el aviso igual que bmAliasPedirResultado, para cada respuesta posible del servidor', () => {
+  it('la expresión de «¿Hay avisos?» decide el aviso igual que vxAliasPedirResultado, para cada respuesta posible del servidor', () => {
     const nodo = (PRODUCCION.nodes as Rep[]).find((n) => n['name'] === '¿Hay avisos?') as Rep;
     const expr = String(nodo['parameters'].conditions.conditions[0].leftValue).replace(/^=\{\{/, '').replace(/\}\}$/, '').trim();
     const futuro = '2099-01-01T00:00:00.000Z';
@@ -361,7 +364,7 @@ describe('piezas puras y guardias', () => {
       const evalua = vm.compileFunction(`return (${expr});`, ['$', 'Date', 'Number', 'JSON']) as (...a: unknown[]) => unknown;
       const dolar = (nombre: string) => ({ first: () => ({ json: nombre === 'Armar avisos' ? { sinAviso: false, avisoSi: 'pedir_fallo' } : nombre === 'Avisar al servidor' ? r : { modoPrueba: false } }) });
       const hayAviso = evalua(dolar, Date, Number, JSON);
-      const tipo = F.bmAliasPedirResultado(r).tipo;
+      const tipo = F.vxAliasPedirResultado(r).tipo;
       expect(hayAviso, JSON.stringify(r)).toBe(!sinAviso.has(tipo));
       void ctx;
     }

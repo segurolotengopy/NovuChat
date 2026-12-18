@@ -20,7 +20,7 @@ const DATOS = leerDatosDelTenant({ tenant: 'casa-bermejo', claves: CLAVES, raizD
 
 /** El código propio de Casa Bermejo (`src/`), sin los comentarios: lo que se ejecuta. Un `//` dentro de una cadena (`https://`) no cuenta: va pegado a un `:`. */
 const sinComentarios = (c: string): string => c.split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '$1')).join('\n');
-const ARCHIVOS_SRC = [...['bm.js', 'bm-venta.js'].map((f) => join(CARPETA, 'src/lib', f)), ...readdirSync(join(CARPETA, 'src/nodos')).filter((f) => f.endsWith('.js')).map((f) => join(CARPETA, 'src/nodos', f))];
+const ARCHIVOS_SRC = [...['externo-base.js', 'externo-motor.js', 'externo-pedido.js', 'externo-resolver.js', 'externo-modelo.js'].map((f) => join(CARPETA, 'src/lib', f)), ...readdirSync(join(CARPETA, 'src/nodos')).filter((f) => f.endsWith('.js')).map((f) => join(CARPETA, 'src/nodos', f))];
 const SRC = sinComentarios(ARCHIVOS_SRC.map((f) => readFileSync(f, 'utf8')).join('\n'));
 const CONGELADO = JSON.parse(readFileSync(new URL('../../fixtures/casa-bermejo.main-congelado-2026-12-14.json', import.meta.url), 'utf8')) as Flujo;
 const CODIGO_CONGELADO = CONGELADO.nodes.map((n) => String((n.parameters as J)['jsCode'] ?? '')).join('\n');

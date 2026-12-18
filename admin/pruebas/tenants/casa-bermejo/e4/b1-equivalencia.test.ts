@@ -1,6 +1,6 @@
 /**
  * EQUIVALENCIA de la pieza B1 de la etapa E4 (`catalogo-externo-complemento.js`, prefijo `cx`) contra las `bm*` de Casa Bermejo que reemplaza:
- * `bmRespuestaHttp`, `bmCatalogo`, `bmAgotados`, `bmEnlaceCatalogo`, `bmAlertasDe`, `bmAlertaCatalogoLibre` y `bmAnotarAlerta`
+ * `vxRespuestaHttp`, `vxCatalogo`, `vxAgotados`, `vxEnlaceCatalogo`, `vxAlertasDe`, `vxAlertaCatalogoLibre` y `vxAnotarAlerta`
  * (`bm-venta.js:25-54`, `:806-816` y `:1414-1432`; `bm.js:69-76`).
  *
  * `b1.golden.json` se grabó UNA sola vez con las `bm*` de `origin/main` 8ef54c7b (`GRABAR_E4=1`); en el CI solo se lee, y la pieza nueva debe dar EXACTAMENTE lo mismo, caso por caso.
@@ -67,28 +67,28 @@ for (const [n, r] of Object.entries(RESPUESTAS)) {
   for (const mercado of ['BO', 'AR', 'XX']) {
     for (const [i, h] of HOSTS.entries()) {
       for (const [m, ahora] of [['t', T], ['cero', 0], ['frac', 1.5]] as const) {
-        caso(`catalogo|${n}|${mercado}|h${i}|${m}`, () => f('bmCatalogo')(r, ahora, { hostsFoto: h }, mercado), () => f('cxCatalogo')(r, ahora, h, mercado));
+        caso(`catalogo|${n}|${mercado}|h${i}|${m}`, () => f('vxCatalogo')(r, ahora, { hostsFoto: h }, mercado), () => f('cxCatalogo')(r, ahora, h, mercado));
       }
     }
   }
-  caso(`http|${n}`, () => f('bmRespuestaHttp')(r), () => f('cxRespuestaHttp')(r));
+  caso(`http|${n}`, () => f('vxRespuestaHttp')(r), () => f('cxRespuestaHttp')(r));
   const vend = [{ id: 'p-uno' }];
-  caso(`agotados|${n}|sinVendibles`, () => f('bmAgotados')(r, []), () => f('cxAgotados')(r, []));
-  caso(`agotados|${n}|conVendibles`, () => f('bmAgotados')(r, vend), () => f('cxAgotados')(r, vend));
-  caso(`agotados|${n}|vendiblesNoLista`, () => f('bmAgotados')(r, undefined), () => f('cxAgotados')(r, undefined));
+  caso(`agotados|${n}|sinVendibles`, () => f('vxAgotados')(r, []), () => f('cxAgotados')(r, []));
+  caso(`agotados|${n}|conVendibles`, () => f('vxAgotados')(r, vend), () => f('cxAgotados')(r, vend));
+  caso(`agotados|${n}|vendiblesNoLista`, () => f('vxAgotados')(r, undefined), () => f('cxAgotados')(r, undefined));
 }
-caso('baseHostsFotoNoTexto', () => f('bmCatalogo')(RESPUESTAS['ok'], T, { hostsFoto: 5 }, 'BO'), () => f('cxCatalogo')(RESPUESTAS['ok'], T, 5, 'BO'));
-caso('baseNula', () => f('bmCatalogo')(RESPUESTAS['ok'], T, null, 'BO'), () => f('cxCatalogo')(RESPUESTAS['ok'], T, undefined, 'BO'));
+caso('baseHostsFotoNoTexto', () => f('vxCatalogo')(RESPUESTAS['ok'], T, { hostsFoto: 5 }, 'BO'), () => f('cxCatalogo')(RESPUESTAS['ok'], T, 5, 'BO'));
+caso('baseNula', () => f('vxCatalogo')(RESPUESTAS['ok'], T, null, 'BO'), () => f('cxCatalogo')(RESPUESTAS['ok'], T, undefined, 'BO'));
 
 // Enlace del catálogo.
 const DIRS = ['https://catalogo.ejemplo.test/lista', '  https://catalogo.ejemplo.test/lista  ', 'http://catalogo.ejemplo.test', 'https://WEGIC.ejemplo.test/x', 'https://x.test/wegic', 'https://x.test/WeGiC', '', 'sin esquema', undefined, null, 5, 'https://x.test/' + 'a'.repeat(500), 'https://x.test/a b'];
 const PANELES: unknown[] = [null, undefined, { ok: false }, { ok: true, cuerpo: {} }, { ok: true, cuerpo: { catalogoWeb: { activo: true, enlace: 'https://panel.ejemplo.test/x' } } }, { ok: true, cuerpo: { catalogoWeb: { activo: false, enlace: 'https://panel.ejemplo.test/x' } } }, { ok: true, cuerpo: { catalogoWeb: { activo: true, enlace: 'https://panel.wegic.test/x' } } }, { ok: true, cuerpo: { catalogoWeb: { activo: true, enlace: 5 } } }, { ok: true, cuerpo: { catalogoWeb: [] } }];
 for (const [i, d] of DIRS.entries()) {
   for (const [j, p] of PANELES.entries()) {
-    caso(`enlace|d${i}|p${j}`, () => f('bmEnlaceCatalogo')({ enlaceCatalogo: d }, p), () => f('cxEnlaceCatalogo')(d, p, AJENOS));
+    caso(`enlace|d${i}|p${j}`, () => f('vxEnlaceCatalogo')({ enlaceCatalogo: d }, p), () => f('cxEnlaceCatalogo')(d, p, AJENOS));
   }
 }
-caso('enlace|baseNula', () => f('bmEnlaceCatalogo')(null, PANELES[4]), () => f('cxEnlaceCatalogo')(undefined, PANELES[4], AJENOS));
+caso('enlace|baseNula', () => f('vxEnlaceCatalogo')(null, PANELES[4]), () => f('cxEnlaceCatalogo')(undefined, PANELES[4], AJENOS));
 
 // Alertas: clave hermana, lectura, ventana de 6 h y anotación.
 const CLAVE_A = `${CLAVE}Alertas`;
@@ -101,10 +101,10 @@ const SDS: Record<string, unknown> = {
 };
 const copia = <V>(v: V): V => (v === undefined ? v : (JSON.parse(JSON.stringify(v)) as V));
 for (const [n, sd] of Object.entries(SDS)) {
-  caso(`alertasDe|${n}`, () => f('bmAlertasDe')(sd), () => f('cxAlertasDe')(sd, CLAVE, CAUSAS));
+  caso(`alertasDe|${n}`, () => f('vxAlertasDe')(sd), () => f('cxAlertasDe')(sd, CLAVE, CAUSAS));
   for (const [m, ahora] of [['t', T], ['mas1', T + 1], ['menos1', T - 1], ['cero', 0]] as const) {
     for (const motivo of [...Object.keys(CAUSAS), 'inventada', 'toString', '', 5, undefined]) {
-      caso(`anotar|${n}|${m}|${String(motivo)}`, () => { const x = copia(sd); f('bmAnotarAlerta')(x, motivo, ahora); return x; }, () => { const x = copia(sd); f('cxAnotarAlerta')(x, CLAVE, motivo, ahora, CAUSAS); return x; });
+      caso(`anotar|${n}|${m}|${String(motivo)}`, () => { const x = copia(sd); f('vxAnotarAlerta')(x, motivo, ahora); return x; }, () => { const x = copia(sd); f('cxAnotarAlerta')(x, CLAVE, motivo, ahora, CAUSAS); return x; });
     }
   }
 }
@@ -112,13 +112,13 @@ for (const marca of [undefined, 0, -1, 1, T, T - 6 * H, T - 6 * H + 1, T - 6 * H
   for (const motivo of [...Object.keys(CAUSAS), 'inventada', 'toString', 5, undefined]) {
     for (const [m, ahora] of [['t', T], ['borde-', T - 1]] as const) {
       const al = marca === undefined ? {} : { [CAUSA]: marca };
-      caso(`libre|${String(marca)}|${String(motivo)}|${m}`, () => f('bmAlertaCatalogoLibre')(al, motivo, ahora), () => f('cxAlertaLibre')(al, motivo, ahora, CAUSAS));
+      caso(`libre|${String(marca)}|${String(motivo)}|${m}`, () => f('vxAlertaCatalogoLibre')(al, motivo, ahora), () => f('cxAlertaLibre')(al, motivo, ahora, CAUSAS));
     }
   }
 }
-caso('libre|alertasNulas', () => f('bmAlertaCatalogoLibre')(null, CAUSA, T), () => f('cxAlertaLibre')(null, CAUSA, T, CAUSAS));
-caso('clave', () => f('bmClaveAlertas')(), () => f('cxClaveAlertas')(CLAVE));
-caso('ventana', () => f('BM_VENTANA_ALERTA_CATALOGO_MS'), () => f('CX_VENTANA_ALERTA_MS'));
+caso('libre|alertasNulas', () => f('vxAlertaCatalogoLibre')(null, CAUSA, T), () => f('cxAlertaLibre')(null, CAUSA, T, CAUSAS));
+caso('clave', () => f('vxClaveAlertas')(), () => f('cxClaveAlertas')(CLAVE));
+caso('ventana', () => f('VX_VENTANA_ALERTA_CATALOGO_MS'), () => f('CX_VENTANA_ALERTA_MS'));
 
 // `undefined` no existe en JSON: se compara y se guarda la forma JSON de cada salida.
 const forma = (v: unknown): unknown => (v === undefined ? '«undefined»' : JSON.parse(JSON.stringify(v)));

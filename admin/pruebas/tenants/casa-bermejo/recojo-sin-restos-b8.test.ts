@@ -1,5 +1,5 @@
 /**
- * B8a de la auditoría de venta (14/12/2026): elegir el RECOJO borra el destino del envío (departamento, provincia, ciudad, dirección y aclaración) al leer la entrega (`bmEntregaDeFicha`).
+ * B8a de la auditoría de venta (14/12/2026): elegir el RECOJO borra el destino del envío (departamento, provincia, ciudad, dirección y aclaración) al leer la entrega (`vxEntregaDeFicha`).
  * Ni el prompt del modelo ni una comparación (QR abierto, botón «Confirmar pedido») arrastran un destino viejo. Mensajes por conversación: 0 agregados (el camino envío → recojo → envío vuelve a pedir el destino).
  * Se prueba NEGANDO.
  */

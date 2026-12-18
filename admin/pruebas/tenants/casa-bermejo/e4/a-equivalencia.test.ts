@@ -2,8 +2,8 @@
  * E4 · A1 · ENTREGA POR PASOS: la pieza común `modulos/pedidos/entrega-por-pasos.js` (`ep*`) hace lo MISMO que las funciones `bm*` de Casa Bermejo que reemplaza (15/12/2026, sobre origin/main 8ef54c7ba).
  *
  * El «golden» (`a.golden.json`) se grabó UNA SOLA VEZ con `GRABAR_E4=1`, ejecutando las `bm*` reales (`bm-venta.js:76-146, 158-215, 269-306, 392-496, 603-749, 945` y `bm.js:87-103, 114`) sobre un corpus de Bolivia y Argentina,
- * con trato de tú y de usted, con las RUTAS de `septima-ronda.test.ts`. En el CI solo se LEE: la pieza nueva, con las mismas dependencias reales (`bmEntregaDeFicha`, `bmNombreValido`, `bmCiDelTextoDet`, `bmTextoLibreValido`,
- * `bmEsControl`, `bmPuntuarCoincidencias`, `bmParaMemoria`) y con los textos de `a.datos.json`, tiene que dar la misma salida, caso por caso. Si E3 cambiara la conducta de una `bm*`, se vuelve a grabar con la diferencia declarada.
+ * con trato de tú y de usted, con las RUTAS de `septima-ronda.test.ts`. En el CI solo se LEE: la pieza nueva, con las mismas dependencias reales (`vxEntregaDeFicha`, `vxNombreValido`, `vxCiDelTextoDet`, `vxTextoLibreValido`,
+ * `vxEsControl`, `vxPuntuarCoincidencias`, `vxParaMemoria`) y con los textos de `a.datos.json`, tiene que dar la misma salida, caso por caso. Si E3 cambiara la conducta de una `bm*`, se vuelve a grabar con la diferencia declarada.
  * Además, valores LITERALES escritos a mano (no salen de ninguna función) para las preguntas y el resumen. Mensajes por conversación: 0 agregados. Datos ficticios: ninguna dirección, teléfono ni documento es real.
  *
  * Para grabar de nuevo: `GRABAR_E4=1 FIRESTORE_EMULATOR_HOST=127.0.0.1:1 npx vitest run --project emulador pruebas/tenants/casa-bermejo/e4/a-equivalencia.test.ts` (desde `admin/`).
@@ -23,14 +23,14 @@ const CONFIG = JSON.parse(readFileSync(join(AQUI, '../../../../scripts/datos/cas
 const DATOS = { entregaPorPasos: CONFIG['entregaPorPasos'] as Record<string, unknown> & { listas: { departamento: Record<string, string> } }, frases: Object.fromEntries(Object.entries(CONFIG['frases'] as Record<string, string>).filter(([k]) => k.startsWith('entrega'))) as Record<string, string> };
 
 function armarRutas(base: string[]): string[] {
-  const i = base.findIndex((r) => r.endsWith('/casa-bermejo/src/lib/bm.js'));
+  const i = base.findIndex((r) => r.endsWith('/casa-bermejo/src/lib/externo-base.js'));
   const ya = new Set(base);
   return [...base.slice(0, i), ...RUTAS_COMUNES_E3.filter((r) => !ya.has(r)), ...base.slice(i)];
 }
 const RUTAS_BASE = [
   'src/modulos/venta-digital/cobro.js', 'src/modulos/venta-digital/diferencias.js', 'src/modulos/pedidos/comprobante-diferencias.js', 'src/modulos/venta-digital/avisos.js', 'src/modulos/venta-digital/conversacion.js', 'src/modulos/venta-digital/carrito.js', 'src/modulos/venta-digital/catalogo-externo.js',
   'src/core/sin-agente/mensajes.js', 'src/core/texto/filtro-redaccion.js', 'src/core/texto/negativa-sin-respaldo.js', 'src/core/texto/filtro-redaccion-opciones.js', 'src/modulos/venta-digital/texto-del-modelo.js', 'src/core/texto/identidad.js', 'src/modulos/pedidos/confirmar-pedido.js', 'src/modulos/productos/palabra-tolerante.js', 'src/core/texto/utilidades-de-texto.js', 'src/core/texto/celular.js', 'src/modulos/venta-digital/montos-del-texto.js', 'src/modulos/pedidos/pedido-con-qr-abierto.js', 'src/modulos/pedidos/destino-unico.js', 'src/modulos/catalogo-web/moneda-del-carrito.js', 'src/modulos/pedidos/envio.js', 'src/core/conversacion/respuesta-coherente.js', 'src/modulos/pedidos/consultas-del-cliente.js',
-  'src/modulos/pedidos/entrega-por-pasos.js', 'clientes/casa-bermejo/src/lib/bm.js', 'clientes/casa-bermejo/src/lib/bm-venta.js', 'src/modulos/venta-digital/nodos/_comun.js',
+  'src/modulos/pedidos/entrega-por-pasos.js', 'clientes/casa-bermejo/src/lib/externo-base.js', 'clientes/casa-bermejo/src/lib/externo-motor.js', 'clientes/casa-bermejo/src/lib/externo-pedido.js', 'clientes/casa-bermejo/src/lib/externo-resolver.js', 'clientes/casa-bermejo/src/lib/externo-modelo.js', 'src/modulos/venta-digital/nodos/_comun.js',
   'src/core/texto/frase.js', 'src/modulos/venta-digital/datos-del-comercio.js',
 ].map((r) => join(FLUJOS, r));
 // E4: las piezas comunes del manifiesto (E3 y E4) van antes de `bm.js`, sin repetir las que la lista ya trae.
@@ -38,11 +38,11 @@ const RUTAS = armarRutas(RUTAS_BASE);
 
 /** La función de A1 → la `bm*` que reemplaza. */
 const BM: Record<string, string> = {
-  esEnvio: 'bmEsEnvio', esRetiro: 'bmEsRetiro', modos: 'bmModos', mezclar: 'bmMezclarEntrega', modoDeBoton: 'bmModoDeBoton', botones: 'bmBotonesDeEntrega', ofreceBotones: 'bmOfreceBotonesDeEntrega', sinConfirmacion: 'bmSinConfirmacion',
-  esConsulta: 'bmEsConsulta', fraseDeModo: 'bmFraseDeModo', modoDicho: 'bmModoDicho', ciudadYAclaracion: 'bmCiudadYAclaracion', provinciaCiudadDireccion: 'bmProvinciaCiudadDireccion', entregaDeTurno: 'bmEntregaDeTurno', pidioDato: 'bmPidioDato',
-  pasosDe: 'bmPasosDe', datoFalta: 'bmDatoFalta', etiquetaDeDato: 'bmEtiquetaDeDato', pasoActual: 'bmPasoActual', falta: 'bmEntregaFalta', completa: 'bmEntregaCompleta', pide: 'bmPideDeEntrega', preguntaDeDato: 'bmPreguntaDeDato',
-  preguntaDelPaso: 'bmPreguntaDelPaso', interactivoDePide: 'bmInteractivoDePide', lugar: 'bmLugarDeEntrega', direccionPedido: 'bmDireccionPedido', datosResumen: 'bmDatosResumen', enmascararDocumento: 'bmEnmascararDocumento',
-  enmascararContacto: 'bmEnmascararContacto', entregaTexto: 'bmEntregaTexto', filasDeLista: 'bmFilasDeLista', idDeLista: 'bmIdDeLista', tituloDeId: 'bmTituloDeId',
+  esEnvio: 'vxEsEnvio', esRetiro: 'vxEsRetiro', modos: 'vxModos', mezclar: 'vxMezclarEntrega', modoDeBoton: 'vxModoDeBoton', botones: 'vxBotonesDeEntrega', ofreceBotones: 'vxOfreceBotonesDeEntrega', sinConfirmacion: 'vxSinConfirmacion',
+  esConsulta: 'vxEsConsulta', fraseDeModo: 'vxFraseDeModo', modoDicho: 'vxModoDicho', ciudadYAclaracion: 'vxCiudadYAclaracion', provinciaCiudadDireccion: 'vxProvinciaCiudadDireccion', entregaDeTurno: 'vxEntregaDeTurno', pidioDato: 'vxPidioDato',
+  pasosDe: 'vxPasosDe', datoFalta: 'vxDatoFalta', etiquetaDeDato: 'vxEtiquetaDeDato', pasoActual: 'vxPasoActual', falta: 'vxEntregaFalta', completa: 'vxEntregaCompleta', pide: 'vxPideDeEntrega', preguntaDeDato: 'vxPreguntaDeDato',
+  preguntaDelPaso: 'vxPreguntaDelPaso', interactivoDePide: 'vxInteractivoDePide', lugar: 'vxLugarDeEntrega', direccionPedido: 'vxDireccionPedido', datosResumen: 'vxDatosResumen', enmascararDocumento: 'vxEnmascararDocumento',
+  enmascararContacto: 'vxEnmascararContacto', entregaTexto: 'vxEntregaTexto', filasDeLista: 'vxFilasDeLista', idDeLista: 'vxIdDeLista', tituloDeId: 'vxTituloDeId',
 };
 const FUNCIONES = Object.keys(BM);
 
@@ -52,12 +52,12 @@ const EXPR_EP = `EP=(function (F, T, LISTA) {
   return epCrear({
     norm: vcNorm, linea: cbLinea, frase: (c, v) => ctFrase(ctPlantilla(F, c), v === undefined ? {} : v), usted: () => true,
     pasos: () => T.pasos, listas: () => ({ departamento: Object.assign({}, LISTA, { filas: vdDato('departamentos') }) }), modosPorOmision: () => T.modosPorOmision, titulos: () => T.titulos, etiquetas: () => T.etiquetas,
-    leyendaSitio: NS_LEYENDA_SITIO, fuerte: bmNd.fuerte, entregaDeFichaBase: bmEntregaDeFicha, paraMemoria: bmParaMemoria,
-    nombreValido: bmNombreValido, documentoDelTexto: bmCiDelTextoDet, textoLibreValido: bmTextoLibreValido, esControl: bmEsControl, puntuarCoincidencias: (t, v, s) => bmCz.puntuar(t, v, s),
+    leyendaSitio: NS_LEYENDA_SITIO, fuerte: vxNd.fuerte, entregaDeFichaBase: vxEntregaDeFicha, paraMemoria: vxParaMemoria,
+    nombreValido: vxNombreValido, documentoDelTexto: vxCiDelTextoDet, textoLibreValido: vxTextoLibreValido, esControl: vxEsControl, puntuarCoincidencias: (t, v, s) => vxCz.puntuar(t, v, s),
   });
 })(${lit(DATOS.frases)}, ${lit(DATOS.entregaPorPasos)}, ${lit(DATOS.entregaPorPasos.listas.departamento)})`;
 const EXPR_CONST_EP = 'EPC=({ ID_RETIRO: EP_ID_RETIRO, ID_ENVIO: EP_ID_ENVIO, ID_CORREGIR: EP_ID_CORREGIR, RE_VERBO_PEDIR: EP_RE_VERBO_PEDIR.source })';
-const EXPR_CONST_BM_HISTORICO = 'BMC=({ ID_RETIRO: BM_ID_ENTREGA_RETIRO, ID_ENVIO: BM_ID_ENTREGA_ENVIO, ID_CORREGIR: BM_ID_CORREGIR, RE_VERBO_PEDIR: BM_RE_VERBO_PEDIR.source, TITULO_CORREGIR: BM_TITULO_CORREGIR, MODOS_DEFECTO: BM_MODOS_DEFECTO, PASOS: BM_PASOS_ENTREGA })';
+const EXPR_CONST_BM_HISTORICO = 'BMC=({ ID_RETIRO: VX_ID_ENTREGA_RETIRO, ID_ENVIO: VX_ID_ENTREGA_ENVIO, ID_CORREGIR: VX_ID_CORREGIR, RE_VERBO_PEDIR: VX_RE_VERBO_PEDIR.source, TITULO_CORREGIR: VX_TITULO_CORREGIR, MODOS_DEFECTO: VX_MODOS_DEFECTO, PASOS: VX_PASOS_ENTREGA })';
 type Fn = (...a: unknown[]) => unknown;
 const M = cargarFuenteConDatos<Record<string, any>>(RUTAS, [EXPR_EP, EXPR_CONST_EP]); // eslint-disable-line @typescript-eslint/no-explicit-any
 const EP = M['EP'] as Record<string, Fn>;

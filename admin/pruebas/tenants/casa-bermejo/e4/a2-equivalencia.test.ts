@@ -1,10 +1,10 @@
 /**
  * E4 · A2 · NOMBRE Y DOCUMENTO: la pieza de core `core/texto/nombre-y-documento.js` (`nd*`) hace lo MISMO que las funciones `bm*` de Casa Bermejo que reemplaza (16/12/2026, sobre origin/main 8ef54c7ba;
- * `bm-venta.js:216-264` y `:305-380`: los léxicos, `bmQuitarEntradas`, `bmEsControl`, `bmNombreRechazado`, `bmTextoLibreValido`, `bmNombreValido`, `bmNombreDeSaludo`, `bmCiDelTextoDet`).
+ * `bm-venta.js:216-264` y `:305-380`: los léxicos, `vxQuitarEntradas`, `vxEsControl`, `vxNombreRechazado`, `vxTextoLibreValido`, `vxNombreValido`, `vxNombreDeSaludo`, `vxCiDelTextoDet`).
  *
  * El «golden» (`a2.golden.json`) se grabó UNA SOLA VEZ con `GRABAR_E4=1`, ejecutando las `bm*` reales sobre un corpus de Bolivia y Argentina (trato de tú y de usted, nombres con tilde, en minúsculas, mezclados,
- * saludos, frases de entrega, documentos con letras, celulares). En el CI solo se LEE: la pieza nueva, con las dependencias reales del flujo (`vcNorm`, `cbLinea`, `bmSinConfirmacion`, `bmQuierePagar`,
- * `bmQuiereHablar`, `qdPideDescuento`, `bmPuntuarCoincidencias`, `bmFraseDeModo`) y con los datos de `a2.datos.json` (los rótulos del documento y las palabras de «no documento»: lo propio del tenant), tiene
+ * saludos, frases de entrega, documentos con letras, celulares). En el CI solo se LEE: la pieza nueva, con las dependencias reales del flujo (`vcNorm`, `cbLinea`, `vxSinConfirmacion`, `vxQuierePagar`,
+ * `vxQuiereHablar`, `qdPideDescuento`, `vxPuntuarCoincidencias`, `vxFraseDeModo`) y con los datos de `a2.datos.json` (los rótulos del documento y las palabras de «no documento»: lo propio del tenant), tiene
  * que dar la misma salida, caso por caso. Además, valores LITERALES escritos a mano. Mensajes por conversación: 0. Datos ficticios: ningún nombre, documento ni teléfono es real.
  *
  * (E4, integración) El código viejo ya no existe en el flujo (las `bm*` quedaron como envolturas de la pieza): el golden NO se puede volver a grabar desde aquí; se grabó con el código de `origin/main 8ef54c7ba`.
@@ -24,14 +24,14 @@ const GOLDEN = join(AQUI, 'a2.golden.json');
 const DATOS = { nombreYDocumento: (JSON.parse(readFileSync(join(AQUI, '../../../../scripts/datos/casa-bermejo/config-base.json'), 'utf8')) as Record<string, unknown>)['nombreYDocumento'] as Record<string, unknown> };
 
 function armarRutas(base: string[]): string[] {
-  const i = base.findIndex((r) => r.endsWith('/casa-bermejo/src/lib/bm.js'));
+  const i = base.findIndex((r) => r.endsWith('/casa-bermejo/src/lib/externo-base.js'));
   const ya = new Set(base);
   return [...base.slice(0, i), ...RUTAS_COMUNES_E3.filter((r) => !ya.has(r)), ...base.slice(i)];
 }
 const RUTAS_BASE = [
   'src/modulos/venta-digital/cobro.js', 'src/modulos/venta-digital/diferencias.js', 'src/modulos/pedidos/comprobante-diferencias.js', 'src/modulos/venta-digital/avisos.js', 'src/modulos/venta-digital/conversacion.js', 'src/modulos/venta-digital/carrito.js', 'src/modulos/venta-digital/catalogo-externo.js',
   'src/core/sin-agente/mensajes.js', 'src/core/texto/filtro-redaccion.js', 'src/core/texto/negativa-sin-respaldo.js', 'src/core/texto/filtro-redaccion-opciones.js', 'src/modulos/venta-digital/texto-del-modelo.js', 'src/core/texto/identidad.js', 'src/modulos/pedidos/confirmar-pedido.js', 'src/modulos/productos/palabra-tolerante.js', 'src/core/texto/utilidades-de-texto.js', 'src/core/texto/celular.js', 'src/modulos/venta-digital/montos-del-texto.js', 'src/modulos/pedidos/pedido-con-qr-abierto.js', 'src/modulos/pedidos/destino-unico.js', 'src/modulos/catalogo-web/moneda-del-carrito.js', 'src/modulos/pedidos/envio.js', 'src/core/conversacion/respuesta-coherente.js', 'src/modulos/pedidos/consultas-del-cliente.js',
-  'src/core/texto/nombre-y-documento.js', 'clientes/casa-bermejo/src/lib/bm.js', 'clientes/casa-bermejo/src/lib/bm-venta.js', 'src/modulos/venta-digital/nodos/_comun.js',
+  'src/core/texto/nombre-y-documento.js', 'clientes/casa-bermejo/src/lib/externo-base.js', 'clientes/casa-bermejo/src/lib/externo-motor.js', 'clientes/casa-bermejo/src/lib/externo-pedido.js', 'clientes/casa-bermejo/src/lib/externo-resolver.js', 'clientes/casa-bermejo/src/lib/externo-modelo.js', 'src/modulos/venta-digital/nodos/_comun.js',
   'src/core/texto/frase.js', 'src/modulos/venta-digital/datos-del-comercio.js',
 ].map((r) => join(FLUJOS, r));
 // E4: las piezas comunes del manifiesto (E3 y E4) van antes de `bm.js`, sin repetir las que la lista ya trae.
@@ -39,7 +39,7 @@ const RUTAS = armarRutas(RUTAS_BASE);
 
 /** La función de la API → la `bm*` que reemplaza. */
 const BM: Record<string, string> = {
-  nombreValido: 'bmNombreValido', nombreDeSaludo: 'bmNombreDeSaludo', documentoDelTexto: 'bmCiDelTextoDet', textoLibreValido: 'bmTextoLibreValido', esControl: 'bmEsControl', nombreRechazado: 'bmNombreRechazado', quitarEntradas: 'bmQuitarEntradas',
+  nombreValido: 'vxNombreValido', nombreDeSaludo: 'vxNombreDeSaludo', documentoDelTexto: 'vxCiDelTextoDet', textoLibreValido: 'vxTextoLibreValido', esControl: 'vxEsControl', nombreRechazado: 'vxNombreRechazado', quitarEntradas: 'vxQuitarEntradas',
 };
 const FUNCIONES = Object.keys(BM);
 
@@ -47,8 +47,8 @@ const lit = (x: unknown): string => JSON.stringify(x);
 // La fábrica, con las dependencias REALES del flujo y los datos de `a2.datos.json` (entran como literales JSON: son datos de la prueba, no del cliente).
 const EXPR_ND = `ND=(function (T) {
   return ndCrear({
-    norm: vcNorm, linea: cbLinea, sinConfirmacion: bmSinConfirmacion,
-    intenciones: [(n) => bmQuierePagar(n), (n) => bmQuiereHablar(n), (n) => qdPideDescuento(n)],
+    norm: vcNorm, linea: cbLinea, sinConfirmacion: vxSinConfirmacion,
+    intenciones: [(n) => vxQuierePagar(n), (n) => vxQuiereHablar(n), (n) => qdPideDescuento(n)],
     rotulos: T.rotulos, calificadoresNumero: T.calificadoresNumero,
   });
 })(${lit(DATOS.nombreYDocumento)})`;
@@ -58,18 +58,18 @@ const EXPR_LEX = `LEXF=((ND) => ({
   califica: ND_RE_CALIFICA_NUMERO.source,
 }))`;
 type Fn = (...a: unknown[]) => unknown;
-const M = cargarFuenteConDatos<Record<string, any>>(RUTAS, ['bmPuntuarCoincidencias=bmCz.puntuar', 'bmFraseDeModo', EXPR_ND, EXPR_LEX]); // eslint-disable-line @typescript-eslint/no-explicit-any
+const M = cargarFuenteConDatos<Record<string, any>>(RUTAS, ['vxPuntuarCoincidencias=vxCz.puntuar', 'vxFraseDeModo', EXPR_ND, EXPR_LEX]); // eslint-disable-line @typescript-eslint/no-explicit-any
 const ND = M['ND'] as Record<string, Fn>;
 const LEX = (M['LEXF'] as Fn)(ND) as { core: Record<string, unknown>; califica: string };
 
-/** El `coincide` de A1: ¿hay coincidencias del catálogo para `t`? (lo que hacía `bmNombreRechazado` con `vendibles`). */
+/** El `coincide` de A1: ¿hay coincidencias del catálogo para `t`? (lo que hacía `vxNombreRechazado` con `vendibles`). */
 const coincideCatalogo = (vendibles: unknown) => (t: unknown): boolean => {
   if (!Array.isArray(vendibles) || vendibles.length === 0) return false;
-  const co = (M['bmPuntuarCoincidencias'] as Fn)(t, vendibles);
+  const co = (M['vxPuntuarCoincidencias'] as Fn)(t, vendibles);
   return Array.isArray(co) && co.length > 0;
 };
 /** El `coincide` del texto libre: ¿es la elección de un modo de entrega? */
-const coincideModo = (t: unknown): boolean => (M['bmFraseDeModo'] as Fn)(t, true) !== '';
+const coincideModo = (t: unknown): boolean => (M['vxFraseDeModo'] as Fn)(t, true) !== '';
 
 /** La función de core con los MISMOS argumentos de la `bm*` (la envoltura que arma el flujo: `vendibles` → `coincide`). */
 const CORE: Record<string, Fn> = {
