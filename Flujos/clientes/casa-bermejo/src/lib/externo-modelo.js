@@ -10,7 +10,7 @@ function vxResolverModelo(c) {
   if (perdidas.length) {
     const ag = c.respCatalogo ? cxAgotados(c.respCatalogo, c.vendibles) : [];
     const nombres = perdidas.map((l) => { const a = ag.find((x) => x.id === l.id); return a ? '"' + a.nombre + '"' : ''; }).filter((x) => x !== '');
-    avisoPerdidas = nombres.length ? nombres.join(', ') + (nombres.length === 1 ? ' ya no está disponible y quedó fuera de tu pedido.' : ' ya no están disponibles y quedaron fuera de tu pedido.') : 'Un modelo de tu pedido ya no está disponible y quedó fuera.';
+    avisoPerdidas = nombres.length ? vdFrase(nombres.length === 1 ? 'e.perdidaUna' : 'e.perdidaVarias', { NOMBRES: nombres.join(', ') }) : vdFrase('e.perdidaSinNombre');
   }
   // REGLA ÚNICA (la dueña, undécima ronda del #1142): con el pedido VACÍO ni el texto ni las MARCAS del modelo deciden nada. Se ignoran su texto, su `entrega`, su `quiereHablar` (el pedido real de una persona lo decide `vxQuiereHablar`, por código, en «Decidir turno») y toda línea cuya pieza el CÓDIGO no encuentra nombrada en el texto del cliente (sin «No pude agregar», sin contar insistencia, sin ventana).
   // Un texto vacío del modelo NO es un error con el pedido vacío. Con un pedido en curso todo sigue como siempre.
@@ -141,7 +141,7 @@ function vxResolverModelo(c) {
     // Argentina: el cobro por alias lo hace un servidor que aún no existe (B4b). Hasta entonces el pedido queda anotado y el pago lo coordina recepción (aviso + botón); nunca se emite un QR de Bolivia a un cliente de Argentina.
     if (c.mercado !== 'BO' || c.cobro.modo !== 'real') {
       // Sin QR de cobro real: el pedido queda anotado y lo coordina recepción (aviso + botón). El aviso lo manda «Armar avisos» con «sin comprobante aún».
-      return Object.assign(base, { tipo: 'pedido_sin_cobro', mercado: c.mercado === 'BO' ? 'BO' : 'AR', pedidoId: vxIdPedido(c.ahora, f.pedidos + 1, c.from), total: total, resumen: vcResumen(lineas), cierre: false, aviso: { tipo: 'pedido', clave: 'pedido', lineas: lineas, total: total, entrega: entrega, cotejo: 'sin comprobante aún', repetido: false, nota: vxNs.limpiarNota(nota, 500) }, patch: { carrito: [], nota: '', entrega: vxEntregaBase(), cierre: false, qrCarrito: [], mostrados: [], pedidoCatalogo: '' } });
+      return Object.assign(base, { tipo: 'pedido_sin_cobro', mercado: c.mercado === 'BO' ? 'BO' : 'AR', pedidoId: vxIdPedido(c.ahora, f.pedidos + 1, c.from), total: total, resumen: vcResumen(lineas), cierre: false, aviso: { tipo: 'pedido', clave: 'pedido', lineas: lineas, total: total, entrega: entrega, cotejo: vdFrase('e.cotejoSinComprobante'), repetido: false, nota: vxNs.limpiarNota(nota, 500) }, patch: { carrito: [], nota: '', entrega: vxEntregaBase(), cierre: false, qrCarrito: [], mostrados: [], pedidoCatalogo: '' } });
     }
     if (abierto && !cambioConQr) return Object.assign(base, { tipo: 'qr_pendiente', total: total });
     return Object.assign(base, {
@@ -212,7 +212,7 @@ function vxResolverModelo(c) {
     // Sin una propuesta inválida (el modelo solo usó un verbo distinto), el texto queda vacío y sigue la ruta de abajo (coincidencias o la pregunta fija, sin negar el catálogo; el botón «Ver catálogo» lo agrega «Armar mensajes», B2).
     if (propuestaInvalida) {
       const coincidencias = vxCz.textoDeCoincidencias(p.textoCliente, c.vendibles, 1, c.base && c.base.tratamiento === 'usted');
-      texto = coincidencias !== '' ? coincidencias : 'No pude agregar ese modelo al pedido.\n\n' + ((c.base && c.base.tratamiento === 'usted') ? '¿Cuál de nuestros modelos le interesa?' : '¿Cuál de nuestros modelos te interesa?');
+      texto = coincidencias !== '' ? coincidencias : vdFrase('e.noPudeAgregar') + '\n\n' + vdFrase((c.base && c.base.tratamiento === 'usted') ? 'e.cualModeloUsted' : 'e.cualModeloTu');
       // FALLO REAL (no una pregunta ni un saludo): el mismo fallo en dos turnos seguidos pasa con recepción, decidido por el CONTADOR de la ficha (`fallos`), no por comparar textos.
       if (coincidencias === '') {
         // La insistencia REAL sobre algo que el flujo no resuelve sí es «quiere hablar»: pasa con recepción y abre la ventana de 2 h, como siempre.
@@ -220,7 +220,7 @@ function vxResolverModelo(c) {
         fallos = 1;
       }
     } else texto = '';
-  } else if (afirmaDeMas && fijada.texto === '' && !entro && propuestaInvalida) texto = 'No pude agregar ese modelo al pedido.\n\n' + texto;
+  } else if (afirmaDeMas && fijada.texto === '' && !entro && propuestaInvalida) texto = vdFrase('e.noPudeAgregar') + '\n\n' + texto;
   // Revisión de la ronda 11: en el turno que VACÍA el pedido respondiendo a un paso de datos (nombre, ciudad…: «Ana Pérez, ya no quiero nada»), el texto es FIJO del código; con el pedido vacío `enEntrega` ya no vale y salía el texto del modelo.
   if (ordenVaciar && antes.length > 0 && lineas.length === 0) {
     // El turno que VACÍA el pedido: texto fijo del código («Quité … de su pedido.») seguido de LA MISMA pregunta fija de siempre (`vxPreguntaFija`), en el trato del comercio, y el contador en cero.
@@ -287,10 +287,10 @@ function vxResolverProducto(c) {
   const antes = vcLineas(f.carrito, c.vendibles).lineas;
   const yaEstaba = antes.some((l) => l.id === id);
   const lineas = yaEstaba ? antes.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '' })) : antes.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '' })).concat([{ id: id, cantidad: 1, detalle: '' }]);
-  const resp = { candidates: [{ content: { parts: [{ text: JSON.stringify({ texto: 'Anotado.', lineas: lineas, entrega: {} }) }] } }] };
+  const resp = { candidates: [{ content: { parts: [{ text: JSON.stringify({ texto: vdFrase('e.anotado'), lineas: lineas, entrega: {} }) }] } }] };
   const r = vxResolverModelo(Object.assign({}, c, { plan: Object.assign({}, c.plan, { tipo: 'modelo', textoCliente: '', porCodigo: true }), modeloResp: resp }));
   if (r.tipo === 'modelo') {
-    const dicho = yaEstaba ? (usted ? v.nombre + ' ya está en su pedido.' : v.nombre + ' ya está en tu pedido.') : (usted ? 'Anoté ' + v.nombre + ' en su pedido.' : 'Anoté ' + v.nombre + ' en tu pedido.');
+    const dicho = vdFrase((yaEstaba ? 'e.yaEsta' : 'e.anote') + (usted ? 'Usted' : 'Tu'), { NOMBRE: v.nombre });
     r.texto = dicho + '\n\n' + vxTextoDeEstado(r.lineas, r.entrega, false, c, r.confirmable === true);
     r.sinRedaccion = false; r.sinPieza = false; r.sinModelo = true;
     r.resumen = r.lineas.length ? vcResumen(r.lineas) : '';
@@ -316,7 +316,7 @@ function vxResolver(c) {
   if (p.tipo === 'entrega_boton') return vxResolverEntregaBoton(c);
   if (p.tipo === 'dato_entrega') return vxResolverDato(c);
   if (p.tipo === 'corregir') return vxResolverCorregir(c);
-  if (p.tipo === 'confirmar') return vxResolverModelo(Object.assign({}, c, { modeloResp: { candidates: [{ content: { parts: [{ text: JSON.stringify({ texto: 'Revisando su pedido.', lineas: c.ficha.carrito.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '' })) }) }] } }] } }));
-  if (p.tipo === 'dato') { const r = c.ficha.carrito.length === 0 ? { aviso: null, tipo: 'modelo', lineas: [], nota: '', entrega: vxEntregaDeFicha(c.ficha.entrega), cierre: false, cambio: false, cancelarCobro: false, aparte: false, resumen: '', pide: [] } : vxResolverModelo(Object.assign({}, c, { plan: Object.assign({}, p, { tipo: 'modelo', textoCliente: '', porCodigo: true }), modeloResp: { candidates: [{ content: { parts: [{ text: JSON.stringify({ texto: 'Anotado.', lineas: c.ficha.carrito.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '' })), entrega: {} }) }] } }] } })); if (r.tipo === 'modelo') Object.assign(r, { texto: r.lineas.length ? vxTextoDeEstado(r.lineas, r.entrega, false, c, r.confirmable === true) : vxIcx.preguntaFija(c), sinModelo: true, sinRedaccion: false, sinPieza: false, listaCategorias: false, remiteCatalogo: false, sinAvance: 0 }); return r; }   // B9 y B15: el dato del comercio lo antepone «Armar mensajes» (`plan.datoTexto`); detrás, el paso pendiente o la pregunta fija (sin modelo, sin contar como mensaje sin avance)
+  if (p.tipo === 'confirmar') return vxResolverModelo(Object.assign({}, c, { modeloResp: { candidates: [{ content: { parts: [{ text: JSON.stringify({ texto: vdFrase('e.revisandoPedido'), lineas: c.ficha.carrito.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '' })) }) }] } }] } }));
+  if (p.tipo === 'dato') { const r = c.ficha.carrito.length === 0 ? { aviso: null, tipo: 'modelo', lineas: [], nota: '', entrega: vxEntregaDeFicha(c.ficha.entrega), cierre: false, cambio: false, cancelarCobro: false, aparte: false, resumen: '', pide: [] } : vxResolverModelo(Object.assign({}, c, { plan: Object.assign({}, p, { tipo: 'modelo', textoCliente: '', porCodigo: true }), modeloResp: { candidates: [{ content: { parts: [{ text: JSON.stringify({ texto: vdFrase('e.anotado'), lineas: c.ficha.carrito.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '' })), entrega: {} }) }] } }] } })); if (r.tipo === 'modelo') Object.assign(r, { texto: r.lineas.length ? vxTextoDeEstado(r.lineas, r.entrega, false, c, r.confirmable === true) : vxIcx.preguntaFija(c), sinModelo: true, sinRedaccion: false, sinPieza: false, listaCategorias: false, remiteCatalogo: false, sinAvance: 0 }); return r; }   // B9 y B15: el dato del comercio lo antepone «Armar mensajes» (`plan.datoTexto`); detrás, el paso pendiente o la pregunta fija (sin modelo, sin contar como mensaje sin avance)
   return Object.assign({ aviso: null }, p);
 }
