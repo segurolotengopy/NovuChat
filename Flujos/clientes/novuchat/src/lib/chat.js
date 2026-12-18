@@ -118,6 +118,9 @@ function chPideDescuento(t) { const n = chNorm(t); return CH_DESCUENTO_MARCA.tes
 const CH_PROMO_MARCA = /\b(?:tienen|tienes|tiene|hay|habra|existe|ofrecen)(?: (?:alguna|algun|algunas|algunos|una|un|la|el|las|los))? (?:promos?|promocion(?:es)?|oferta(?:s)?)\b|\b(?:alguna|algun) (?:promo|promocion|oferta)\b|\b(?:promos?|promocion(?:es)?|oferta(?:s)?) (?:de|por|para) (?:navidad|fin de ano|fiestas)\b/;
 const CH_PROMO_NO = /\b(?:puedo|puede|pueden|podria|podemos|se puede|bot|asistente|catalogo|campanas?|mis|mi (?:tienda|negocio|local|empresa|restaurante) (?:tiene|hace)|hago|hacer|hacen|configurar|cargar|difundir|enviar|mostrar|avisa|avisar|vendo|promocionar)\b/;
 function chPreguntaPorPromo(t) { const n = chNorm(t); return CH_PROMO_MARCA.test(n) && !CH_PROMO_NO.test(n) && !CH_LADO_DEL_CLIENTE.test(n); }
+// «Sin la promo, si contrato en enero, ¿cuánto me costaría?»: el precio DESPUÉS de la promo (17/12/2026, cambio 2 de Silvana). No es una pregunta por la promo ni pide los planes: la contesta el modelo con las cifras de la consola.
+const CH_SIN_PROMO = /(^| )(sin (la |el |esta |esa )?(promo|promocion|descuento|oferta)|enero|(despues|luego|pasado|pasando) (de|del) (el )?(31|fin de ano|navidad|la promo|la promocion|diciembre)|(precio|tarifa) (normal|regular|habitual|de lista)|cuando (termine|acabe|venza|se acabe|pase) (la )?(promo|promocion|oferta|descuento))( |$)/;
+function chPreguntaPrecioSinPromo(t) { const n = chNorm(t); return CH_SIN_PROMO.test(n) && /(^| )(cuanto|costo|costos|costaria|cuesta|cuestan|precio|precios|pagar|pagaria|vale|valdria|sale|saldria|tarifa|tarifas)( |$)/.test(n) && !CH_LADO_DEL_CLIENTE.test(n); }
 // §17 (ronda 2): errores de concordancia que el modelo comete al pasar a «tú» una frase impersonal del documento («no se pierden pedidos» → «no se pierdes pedidos»). Es una red ESTRECHA: «se» + un verbo conjugado en «tú» o «yo» (de una lista cerrada), «no se tú/usted», y «tu comercio/negocio… no pierden» (el sujeto es el cliente y el verbo quedó en plural). «No se pierden pedidos» (sujeto «los pedidos») pasa.
 const CH_VERBOS_EN_TU = 'pierdes|pierdas|pierdo|sumas|tomas|agendas|cobras|muestras|registras|envias|recibes|manejas|atiendes|ahorras|cierras|vendes|pasas|organizas|calificas|coordinas|respondes|revisas|anotas|conectas|llenas|ganas|pierdan';
 const CH_CONCORDANCIA_MALA = new RegExp('(^| )se (' + CH_VERBOS_EN_TU + ')( |$)|(^| )no se (tu|usted)( |$)|(^| )(tu|usted) (no )?(pierden|pierdan)( |$)|(^| )tu (comercio|negocio|tienda|local|restaurante|clinica|empresa|institucion|colegio|consultorio) (no )?(pierden|pierdan)( |$)');
@@ -440,9 +443,11 @@ const CH_INTEGRA_SISTEMA = /\b(?:integra|integran|integrar|integrarse|conecta|co
 const CH_CIFRA_DE_CONSUMO = /\b\d[\d.,]*\s+(?:(?!horas?\b)\w+\s+){0,2}(?:conversaciones?|mensajes?|interacciones?|respuestas?|chats?|intercambios?|clientes?|contactos?|turnos?|usuarios?|consultas?|prospectos?|leads?|citas?|agendas?|productos?|pedidos?)\b|\b(?:conversaciones?|mensajes?|interacciones?|respuestas?)\s+(?:\w+\s+){0,2}\d|\bveinticuatro\b(?!\s+horas?\b)|\b(?:cien|ciento|doscientas?|doscientos|trescientas?|trescientos|cuatrocientas?|cuatrocientos|quinientas?|quinientos|seiscientos|setecientos|ochocientos|novecientos|mil|diez|once|doce|trece|catorce|quince|dieciseis|diecisiete|dieciocho|diecinueve|veinte|veinti\w+|(?:treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa)(?: y \w+)?)\s+(?:(?!horas?\b)\w+\s+){0,2}(?:conversaciones?|mensajes?|interacciones?|respuestas?|chats?|intercambios?|clientes?|contactos?|turnos?|usuarios?|consultas?|prospectos?|leads?|citas?|agendas?|productos?|pedidos?)\b/;
 const CH_ACREDITA_MODELO = /\b(?:valida|validan|validar|validamos|verifica|verifican|verificar|acredita|acreditan|acreditar|comprueba|comprueban|confirma|confirman|confirmar)\w*[^.!?]{0,40}\b(?:pagos?|transferencias?|depositos?|comprobantes?|qr|banco|cobros?|cobra\w*)\b|\b(?:pagos?|transferencias?|depositos?|comprobantes?|cobros?)\b[^.!?]{0,40}\b(?:acreditad\w*|verificad\w*|validad\w*|confirmad\w*|aprobad\w*)\b|\bcon (?:el |tu |su )?(?:\w+ ){0,2}(?:del )?banco\b|\bdirectamente con (?:el )?banco\b/;
 const CH_SISTEMA_CONOCIDO = /\b(?:sap|tigo ?money|tigo|shopify|woocommerce|wix|zapier|odoo|excel|power ?bi|salesforce|hubspot|zoho|mercado ?pago|mercado ?libre|paypal|stripe|binance|yape|plin|f[a]cebook|instagram|messenger|telegram|tiktok|gmail|outlook|slack|trello|notion|airtable|quickbooks|alegra|siigo|erp|crm|banco union|bnb|bisa|bcp|banco economico|banco ganadero|banco mercantil|prodem|pagos? ?net|visa|mastercard|pedidosya|rappi|uber ?eats|google ?pay|apple ?pay|chatgpt|openai|gemini|claude)\b/;
-const CH_NOMBRES_PROPIOS_OK = ['whatsapp', 'meta', 'google', 'calendar', 'sheets', 'qr', 'ia', 'minicrm', 'kanban', 'setup', 'setups', 'medida', 'bolivia'];
+const CH_NOMBRES_PROPIOS_OK = ['whatsapp', 'meta', 'google', 'calendar', 'sheets', 'qr', 'ia', 'minicrm', 'kanban', 'setup', 'setups', 'medida', 'bolivia', 'business', 'bcb']; // (business y bcb: «WhatsApp Business», «tipo de cambio oficial del BCB»; «API» NO: solo dentro de la frase «API (oficial) de WhatsApp (Business)», ver `CH_API_PROPIA`)
+// «API» sola es un sistema ajeno («la API de Stripe»); la API OFICIAL de WhatsApp es un diferencial propio de NovuChat (17/12/2026) y solo esa frase se tolera.
+const CH_API_PROPIA = /\bAPI (?:oficial )?de (?:WhatsApp(?: Business)?|Meta)\b|\bAPI (?:oficial )?(?:de )?WhatsApp Business\b|\bWhatsApp Business API\b/g;
 function chSistemaAjeno(t, permitidos, estricto) {
-  const s = chTexto(t).normalize('NFKC');
+  const s = chTexto(t).normalize('NFKC').replace(CH_API_PROPIA, 'WhatsApp Business');
   if (CH_SISTEMA_CONOCIDO.test(chNorm(s))) return true;
   const ok = new Set(CH_NOMBRES_PROPIOS_OK.concat(Array.isArray(permitidos) ? permitidos : []).map((x) => chNorm(x)).filter((x) => x !== ''));
   const fuera = (w) => !ok.has(chNorm(w));
@@ -531,7 +536,7 @@ const CH_ESTADO_AVISO_FALLA = 'no se pudo guardar el chat; se le ofreció recepc
 const CH_TOPE_COLA = 6;                      // eventos pendientes de responder, a lo más
 const CH_ESPERA_SEG = 2.5;                   // la espera de la ráfaga (coalescencia de clics)
 const CH_MAX_MENSAJE = 1000;                 // Meta admite 1.024 en el cuerpo de un mensaje interactivo
-const CH_MIN_PALABRAS = 25;                  // un mensaje del modelo sin contenido nunca sale («¡Te entiendo! 😊»)
+const CH_MIN_PALABRAS = 12;                  // un mensaje del modelo sin contenido nunca sale («¡Te entiendo! 😊»); 12 desde el 17/12/2026 (Silvana: no rechazar la respuesta directa o la disculpa breve a una pregunta corta)
 const CH_MAX_PALABRAS = 170;
 const CH_MAX_NECESIDAD = 160;                // caracteres de la «necesidad» que el cliente cuenta (va al resumen de la hoja)
 const CH_MAX_TOKENS = 1000;                  // `maxOutputTokens` (el razonamiento del modelo también cuenta)
@@ -555,13 +560,14 @@ function chClon(x) { return JSON.parse(JSON.stringify(x)); }
 function chLinea(t, max) { const s = chTexto(t).normalize('NFKC').replace(CH_INVISIBLES, '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/<<<|>>>/g, ' ').replace(/\s+/g, ' ').trim(); return chCortar(s, max); }
 // Lo que escribió el cliente: además, sin corchetes (no puede fingir un evento del sistema como «[Tocó el botón: …]»).
 function chLineaCliente(t, max) { return chLinea(chTexto(t).replace(/\[/g, '(').replace(/\]/g, ')'), max); }
-// El mensaje del modelo: conserva los saltos de línea (las viñetas), pasa `**negrita**` al `*negrita*` de WhatsApp y quita los títulos de markdown.
+// El mensaje del modelo: conserva los saltos de línea (las viñetas), pasa `**negrita**` al `*negrita*` de WhatsApp y `~~tachado~~` al `~tachado~`, y quita los títulos de markdown.
 function chLineas(t) {
   return chTexto(t).normalize('NFKC').replace(CH_INVISIBLES, '').replace(/[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f\u2028\u2029]/g, ' ').replace(/\r\n?/g, '\n')
-    .replace(/\*\*(.+?)\*\*/g, '*$1*').replace(/^#+\s*/gm, '').replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    .replace(/\*\*(.+?)\*\*/g, '*$1*').replace(/~~(.+?)~~/g, '~$1~').replace(/^#+\s*/gm, '').replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 function chEntero(v, min, max) { return Number.isInteger(v) && v >= min && v <= max ? v : 0; }
 function chMonto(n) { return Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ','); }
+function chCantidad(n) { return n >= 1000 ? Math.floor(n / 1000) + '.' + String(n % 1000).padStart(3, '0') : String(n); }
 
 // ------------------------------------------------------------------ los datos (`cfg.datos`) y la configuración
 function chDatos(cfg) { return cfg && cfg.datos && typeof cfg.datos === 'object' ? cfg.datos : { rubros: [], cierres: {}, respaldos: {}, textos: {}, respuestas: {}, precios: {}, instrucciones: {} }; }
@@ -574,7 +580,7 @@ function chSustituir(t, cfg) {
 // ------------------------------------------------------------------ la PROMO DE TEMPORADA (`datos.promo`; Andres, 14/12/2026: «Promo Navideña» hasta el 31/12)
 // Mientras está VIGENTE (`hasta`, con su zona horaria, inclusive) su capa REEMPLAZA a la base (no se suma): sus instrucciones (se conservan solo `salida` y `seguridad`, que son
 // el contrato con el código), los rubros que nombra, sus cierres, sus respuestas fijas y sus textos; y los precios salen en texto, con el descuento calculado por el CÓDIGO sobre
-// las cifras de la consola (la imagen de planes muestra los precios normales: no sale). Vencida, todo vuelve a la base solo, sin publicar nada.
+// las cifras de la consola (la imagen de planes sale solo si es la de la promo: `chArchivoDePlanes`). Vencida, todo vuelve a la base solo, sin publicar nada.
 // Una conversación es «de la campaña» (`ficha.promo`) si un mensaje trajo el anuncio de la campaña (`referral` con su Ad ID), la frase o una variante, o la imagen del flyer:
 // esa conversación recibe la bienvenida de la promo y los cierres de la campaña (`cierresCampana`); las demás, el flujo consultivo con los cierres orgánicos de la promo.
 function chPromoNorm(t) { return chTexto(t).normalize('NFKC').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s*%/g, '%').replace(/\s+/g, ' ').trim(); }
@@ -596,8 +602,8 @@ function chConPromo(cfg, ahoraMs) {
   const ib = d.instrucciones || {};
   if (p.instrucciones && typeof p.instrucciones === 'object') nd.instrucciones = Object.assign({}, p.instrucciones, { salida: ib.salida, seguridad: ib.seguridad });
   if (Array.isArray(p.rubros) && p.rubros.length) nd.rubros = (d.rubros || []).filter((r) => r && p.rubros.includes(r.id));
-  for (const c of ['cierres', 'respuestas', 'textos', 'precios']) if (p[c] && typeof p[c] === 'object') nd[c] = Object.assign({}, d[c] || {}, p[c]);
-  return Object.assign({}, cfg, { datos: nd, archivoPlanes: null, promo: { id: p.id, pct: Number(p.descuentoInstalacion) } });
+  for (const c of ['cierres', 'respuestas', 'textos', 'precios', 'respaldos']) if (p[c] && typeof p[c] === 'object') nd[c] = Object.assign({}, d[c] || {}, p[c]);
+  return Object.assign({}, cfg, { datos: nd, promo: { id: p.id, pct: Number(p.descuentoInstalacion) } });
 }
 // La conversación es de la campaña: sus cierres reemplazan a los orgánicos de la promo.
 function chConPromoDeConversacion(cfg, f) {
@@ -633,12 +639,15 @@ function chCifrasPromo(cfg) {
   const mens = chMensuales(cfg);
   if (!est || !med || !mens.length) return null;
   const rebaja = (n) => Math.round(n * (100 - cfg.promo.pct)) / 100;
-  return { estandar: chMonto(est.precioUsd), estandarPromo: chMonto(rebaja(est.precioUsd)), medida: chMonto(med.precioUsd), medidaPromo: chMonto(rebaja(med.precioUsd)), mensual: chMonto(Math.min.apply(null, mens.map((y) => y.precioUsd))), pct: chMonto(cfg.promo.pct) };
+  // `mensualidades`: la mensualidad de CADA plan, de la consola («Impulso *USD 25/mes*, Crecimiento *USD 50/mes* y Pro *USD 90/mes*»); `mensualidadesComas`, la misma lista solo con comas; `planesLineas`, una línea por plan con sus topes.
+  const cada = mens.map((y) => chPlano(y.nombre, 30) + ' *USD ' + chMonto(y.precioUsd) + '/mes*');
+  return { estandar: chMonto(est.precioUsd), estandarPromo: chMonto(rebaja(est.precioUsd)), medida: chMonto(med.precioUsd), medidaPromo: chMonto(rebaja(med.precioUsd)), mensual: chMonto(Math.min.apply(null, mens.map((y) => y.precioUsd))), pct: chMonto(cfg.promo.pct),
+    mensualidades: cada.length > 1 ? cada.slice(0, -1).join(', ') + ' y ' + cada[cada.length - 1] : cada.join(''), mensualidadesComas: cada.join(', '), planesLineas: chLineasDePlanes(cfg) };
 }
 function chSustituirPromo(t, cfg) {
   const c = chCifrasPromo(cfg);
   if (!c) return '';
-  return chSustituir(t, cfg).replace(/\{(estandar|estandarPromo|medida|medidaPromo|mensual|pct)\}/g, (m, k) => c[k]);
+  return chSustituir(t, cfg).replace(/\{(estandar|estandarPromo|medida|medidaPromo|mensual|pct|mensualidades|mensualidadesComas|planesLineas)\}/g, (m, k) => c[k]);
 }
 // La bienvenida de la campaña (la lista de rubros con el texto de la promo). Sin cifras de la consola no hay bienvenida de promo: sale el saludo de siempre.
 function chBienvenidaPromo(cfg, porImagen) {
@@ -646,15 +655,54 @@ function chBienvenidaPromo(cfg, porImagen) {
   return chSustituirPromo(porImagen === true && chTexto(p.bienvenidaImagen) !== '' ? p.bienvenidaImagen : p.bienvenida, cfg);
 }
 function chRubroDe(cfg, id) { return (chDatos(cfg).rubros || []).find((r) => r && r.id === id) || null; }
-function chArchivoDePlanes(cfg) { const ap = cfg && cfg.archivoPlanes && typeof cfg.archivoPlanes === 'object' ? cfg.archivoPlanes : null; return ap && CH_ARCHIVO.test(chTexto(ap.url)) && (ap.tipo === 'pdf' || ap.tipo === 'imagen') ? ap : null; }
+// La imagen de planes de la consola. Con la promo vigente solo sale la imagen DE LA PROMO (su nombre lleva la marca `datos.promo.imagenPlanes`): la normal trae los precios normales; vencida la promo, la imagen de la promo ya no sale (trae el descuento). Sin la marca, con la promo no hay imagen.
+function chArchivoDePlanes(cfg) {
+  const ap = cfg && cfg.archivoPlanes && typeof cfg.archivoPlanes === 'object' ? cfg.archivoPlanes : null;
+  if (!(ap && CH_ARCHIVO.test(chTexto(ap.url)) && (ap.tipo === 'pdf' || ap.tipo === 'imagen'))) return null;
+  // (la marca va en el nombre del archivo, con guiones, guiones bajos o espacios indistintos: «planes_novuchat_promo_navidad_2026.jpg» y «planes-promo-navidad.jpg» la llevan)
+  const forma = (t) => chPromoNorm(t).replace(/[^a-z0-9]+/g, ' ').trim();
+  const marca = forma((chDatos(cfg).promo || {}).imagenPlanes);
+  const esDeLaPromo = marca !== '' && (' ' + forma(ap.nombreArchivo) + ' ').includes(' ' + marca + ' ');
+  return !!cfg.promo === esDeLaPromo ? ap : null;
+}
 // Los precios salen SOLO de la consola: el cargo único más barato SIN «desde» (estándar), el más barato CON «desde» (a medida) y el plan mensual más barato.
 function chCargo(cfg, conDesde) { const l = (Array.isArray(cfg && cfg.cargosUnicos) ? cfg.cargosUnicos : []).filter((x) => x && Number.isFinite(x.precioUsd) && (x.desde === true) === conDesde); return l.length ? l.reduce((a, b) => (b.precioUsd < a.precioUsd ? b : a)) : null; }
 function chMensuales(cfg) { return (Array.isArray(cfg && cfg.planes) ? cfg.planes : []).filter((x) => x && x.periodo === 'mes' && Number.isFinite(x.precioUsd)); }
-// Las cifras que el modelo puede escribir (y solo hablando de precios): las de la consola.
+// Los topes de cada plan mensual (conversaciones, agendas y productos), SIEMPRE de los datos y nunca escritos aquí (Andres, 17/12/2026): se leen del texto «incluye» del plan en la consola; lo que ese texto no trae lo completa
+// `datos.topesPlanes[<nombre del plan>]` (los datos del tenant). Un tope sin cifra en ninguno de los dos queda en 0 y no se escribe.
+function chTopesDePlanes(cfg) {
+  const tp = chDatos(cfg).topesPlanes && typeof chDatos(cfg).topesPlanes === 'object' ? chDatos(cfg).topesPlanes : {};
+  return chMensuales(cfg).map((p) => {
+    const n = chPromoNorm(p.incluye);
+    const d = tp[p.nombre] && typeof tp[p.nombre] === 'object' ? tp[p.nombre] : {};
+    const de = (re, dato) => { const m = re.exec(n); const x = m ? Number(m[1].replace(/[.,]/g, '')) : 0; return x > 0 && x <= 1000000 ? x : (Number.isInteger(dato) && dato > 0 && dato <= 1000000 ? dato : 0); };
+    return { nombre: chPlano(p.nombre, 30), usd: p.precioUsd, conversaciones: de(/(\d[\d.,]*) conversaciones/, d.conversaciones), agendas: de(/(\d+) agendas?/, d.agendas), productos: de(/(\d+) productos/, d.productos), soporte: /soporte prioritario/.test(n) || d.soporte === true };
+  });
+}
+// Quita de un texto los topes de los planes tal como los escribe el modelo: «hasta 500 conversaciones al mes», «5 agendas», «catálogo de hasta 100 productos». Solo la cifra de la consola con SU sustantivo: «500 mensajes» o «25 respuestas por conversación» no se tocan.
+function chSinTopes(t, topes) {
+  let r = chTexto(t);
+  for (const [k, nombre] of [['conversaciones', 'conversaciones?|chats?'], ['agendas', 'agendas?'], ['productos', 'productos?']]) {
+    const nums = Array.from(new Set((Array.isArray(topes) ? topes : []).map((x) => x && x[k]).filter((x) => Number.isInteger(x) && x > 0))).map((x) => (x >= 1000 ? Math.floor(x / 1000) + '[.,]?' + String(x % 1000).padStart(3, '0') : String(x)));
+    if (nums.length) r = r.replace(new RegExp('(?<![\\d.,])(?:' + nums.join('|') + ')\\s+(?:' + nombre + ')(?:\\s+(?:al|por)\\s+mes|\\s+mensuales)?(?![\\p{L}\\d])', 'giu'), ' ');
+  }
+  return r;
+}
+// Una línea por plan mensual, con su precio y sus topes (`chTopesDePlanes`), para el complemento de los planes. La FORMA la dicen los datos (`datos.complementoPlanes.planLinea` y `.topes`, con `{n}`); las CIFRAS, la consola.
+function chLineasDePlanes(cfg) {
+  const cp = chDatos(cfg).complementoPlanes || {};
+  const tx = cp.topes && typeof cp.topes === 'object' ? cp.topes : {};
+  const con = (t, n) => chTexto(t).replace(/\{n\}/g, chCantidad(n));
+  if (chTexto(cp.planLinea) === '') return '';
+  return chTopesDePlanes(cfg).map((x) => {
+    const it = [x.conversaciones ? con(tx.conversaciones, x.conversaciones) : '', x.agendas ? con(x.agendas === 1 ? tx.agenda : tx.agendas, x.agendas) : '', x.productos ? con(tx.productos, x.productos) : '', chTexto(tx.consola), x.soporte ? chTexto(tx.soporte) : ''].filter((y) => y !== '');
+    return chTexto(cp.planLinea).replace(/\{nombre\}/g, x.nombre).replace(/\{usd\}/g, chMonto(x.usd)).replace(/\{detalle\}/g, it.length > 1 ? it.slice(0, -1).join(', ') + ' y ' + it[it.length - 1] : it.join(''));
+  }).join('\n');
+}
+// Las cifras que el modelo puede escribir (y solo hablando de precios): las de la consola, con la mensualidad de CADA plan (17/12/2026).
 function chCifrasPermitidas(cfg) {
   const c = [chCargo(cfg, false), chCargo(cfg, true)].filter(Boolean).map((x) => chMonto(x.precioUsd));
-  const m = chMensuales(cfg);
-  if (m.length) c.push(chMonto(Math.min.apply(null, m.map((x) => x.precioUsd))));
+  for (const x of chMensuales(cfg)) c.push(chMonto(x.precioUsd));
   const pr = chCifrasPromo(cfg);
   if (pr) c.push(pr.estandarPromo, pr.medidaPromo, pr.pct);
   return c;
@@ -964,9 +1012,9 @@ const CH_CONTEXTOS = {
 };
 // ------------------------------------------------------------------ DECIDIR: lo que se resuelve SIN el modelo, y si hace falta el modelo, con qué contexto
 //   a = { eventos, ficha (vigente), cfg, from }   ->   plan = { ruta, fijo, contexto, rubroElegido, hechos, temas, aMedida, soporte, tope }
-// ruta: 'lista' | 'planes' | 'equipo' | 'fijo' | 'modelo'. Un toque de botón o un detector del CÓDIGO decide; la etiqueta de un modelo nunca basta. ¿Hay que pedir el nombre y el negocio antes de los planes? Antes de la PRIMERA muestra de planes, siempre (decisión del 10/10), si todavía no se pidió, falta alguno de los dos y los planes no se mostraron.
-function chPedirDatosAntes(f) {
-  // (sin exigir `explicado` ni rubro: quien llega por el pitch genérico, con historial y sin rubro, también da su nombre antes de ver los planes)
+// ruta: 'lista' | 'planes' | 'equipo' | 'fijo' | 'modelo'. Un toque de botón o un detector del CÓDIGO decide; la etiqueta de un modelo nunca basta. PRECIOS PRIMERO (Silvana y Andres, 17/12/2026): los planes y los precios salen SIN pedir antes el nombre y el negocio; los datos se piden con amabilidad al final del mensaje de planes (`chFaltanDatos`) y, una sola vez y solo si faltan, al pedir hablar con el equipo o contratar.
+function chFaltanDatos(f) {
+  // (una sola vez en la conversación: `nombrePedido`; con el traspaso hecho o con los dos datos ya anotados no se pide nada)
   return !!f && f.nombrePedido !== true && f.planesMostrados !== true && f.equipoAhora !== true && !(chPlano(f.nombre) !== '' && chPlano(f.empresa) !== '');
 }
 function chDecidir(a) {
@@ -988,13 +1036,9 @@ function chDecidir(a) {
   };
   const equipo = (soporte) => { plan.ruta = 'equipo'; plan.hechos.pidioEquipo = true; plan.soporte = soporte === true; return plan; };
   const planes = (tope) => { plan.ruta = 'planes'; plan.hechos.pidioPlanes = true; plan.tope = tope === true; if (f.planesPendientes === true) plan.extraerDatos = true; return plan; };
-  // R4: tras la explicación del rubro y ANTES de mostrar los planes, se pide UNA vez el nombre y el negocio (cordialmente); el siguiente mensaje del cliente, diga el nombre o no, dispara los planes.
-  const pedirDatos = () => { plan.ruta = 'pedirNombre'; plan.hechos.pidioPlanes = true; return plan; };
-  const aplazaPlanes = () => chPedirDatosAntes(f);
-  const conPlanes = (tope) => (tope !== true && aplazaPlanes() ? pedirDatos() : planes(tope));
   const fijo = (id) => { plan.ruta = 'fijo'; plan.fijo = id; if (f.planesPendientes === true) plan.extraerDatos = true; return plan; };
   if (ev.some((e) => e.boton === 'equipo')) return equipo(false);
-  if (ev.some((e) => e.boton === 'planes')) return conPlanes(false);
+  if (ev.some((e) => e.boton === 'planes')) return planes(false);
   // LA PROMO (vigente): «quiero contratar ya» va directo al equipo; y quien llega por la campaña (texto, flyer o anuncio) sin rubro todavía recibe la bienvenida de la promo con la lista.
   if (cfg.promo && dijo !== '' && chPromoContratar(dijo)) { plan.extraerDatos = true; return equipo(false); }
   const pideEquipoYa = dijo !== '' && (chPideEquipoDirecto(dijo) || chPideAsesor(dijo) || chPidioContacto(dijo) || chEsSoporte(dijo));
@@ -1008,7 +1052,7 @@ function chDecidir(a) {
     if (ev.every((e) => e.k === 'texto' && chAfirma(e.c))) {
       const u = chPreguntaFinal(chUltimoDelAsistente(f));
       const of = f.ofrecio || (CH_OFRECE_PL.test(u) ? (CH_OFRECE_EQ.test(u) ? 'ambas' : 'planes') : (CH_OFRECE_EQ.test(u) ? 'equipo' : 'ninguna'));
-      if (['planes', 'ambas'].includes(of) && f.planesMostrados !== true) return conPlanes(false);
+      if (['planes', 'ambas'].includes(of) && f.planesMostrados !== true) return planes(false);
       if (['equipo', 'ambas'].includes(of)) return equipo(false);
     }
     if (chEsSoporte(dijo)) return equipo(true);
@@ -1024,9 +1068,20 @@ function chDecidir(a) {
     if (chPreguntaHorario(dijo)) return fijo('disponibilidad');
     if (chPreguntaNumeroActual(dijo)) { const cx = chContexto({ eventos: ev, ficha: f, cfg: cfg }); if (cx !== 'otroRespuesta' && (cx !== 'datos' || /[?¿]/.test(dijo))) { if (cx === 'datos') plan.extraerDatos = true; return fijo(/\bcoexist|\bconviv/.test(chNorm(dijo)) ? 'coexistencia' : 'numeroActual'); } }
     if (chPreguntaIntegracion(dijo)) return fijo('integracion');
-    if (cfg.promo && chPreguntaPorPromo(dijo)) return fijo('descuento');
+    // LA PROMO (vigente) y el precio (cambio 2 de Silvana, 17/12/2026):
+    //  - «sin la promo, si contrato en enero, ¿cuánto me costaría?» NO se intercepta: lo contesta el modelo, con las cifras de la consola (`chPreguntaPrecioSinPromo`);
+    //  - promo y costo en la misma pregunta («¿cuánto cuesta el plan más barato y tienen alguna promoción?»): salen los planes, que ya traen la promo vigente;
+    //  - una pregunta pura por la promo: el texto fijo `descuento`, con la promo y las mensualidades (hace falta la cifra de la consola para armarlo).
+    const nd = chNorm(dijo);
+    const sinPromo = chPreguntaPrecioSinPromo(dijo);
+    const costo = CH_COSTO_MARCA.test(nd);
+    if (cfg.promo && !sinPromo && chPreguntaPorPromo(dijo) && (costo || chCifrasPromo(cfg))) return costo ? planes(false) : fijo('descuento');
+    if (cfg.promo && !sinPromo && costo && /\b(?:promos?|promocion(?:es)?|ofert[a-z]*)\b/.test(nd) && !CH_PROMO_NO.test(nd) && !CH_LADO_DEL_CLIENTE.test(nd) && !/(^| )(mi|mis|nuestro|nuestra) (tienda|negocio|local|empresa|restaurante|productos?)( |$)/.test(nd)) return planes(false);
+    // «¿Cuánto cuesta el plan más barato?» pide el PRECIO de un plan, no una rebaja (Silvana, regla 25): salen los planes; «dame un descuento» o «más barato» sin pedir el costo siguen al texto fijo.
+    if (!sinPromo && (/(^| )(plan|planes|paquete|opcion)( \w+){0,2} mas (barato|economico)/.test(nd) || (/(^| )mas (barato|economico)/.test(nd) && CH_COSTO_MARCA.test(nd))) && !/(^| )(descuentos?|rebajas?|rebajar|negociar|precio especial)( |$)/.test(nd) && !CH_LADO_DEL_CLIENTE.test(nd)) return planes(false);
     if (chPideDescuento(dijo)) return fijo('descuento');
-    if (chPideCostoDelServicio(dijo)) return conPlanes(false);
+    // «¿Cuánto cuesta en enero?» o «sin la promo»: lo contesta el modelo con la tarifa regular (Silvana, cambio 2).
+    if (!sinPromo && chPideCostoDelServicio(dijo)) return planes(false);
     // El cliente contesta el pedido del nombre (pidió los planes antes): se muestran los planes, diga el nombre o no.
     if (f.planesPendientes === true) return planes(false);
   }
@@ -1041,13 +1096,13 @@ function chDecidir(a) {
 function chPreciosParaElModelo(cfg) {
   const est = chCargo(cfg, false);
   const med = chCargo(cfg, true);
-  const mens = chMensuales(cfg);
   const l = [];
   if (est) l.push('- Setup estándar: USD ' + chMonto(est.precioUsd) + ', pago único (configuración llave en mano y conexión a Meta).');
   if (med) l.push('- Setup a medida: desde USD ' + chMonto(med.precioUsd) + ' (rubro complejo u «Otro»).');
-  if (mens.length) l.push('- Planes mensuales (' + mens.map((x) => chPlano(x.nombre, 30)).join(', ') + '): desde USD ' + chMonto(Math.min.apply(null, mens.map((x) => x.precioUsd))) + '.');
+  // La mensualidad de CADA plan con sus topes (conversaciones al mes, agendas y productos): salen de la consola (`chTopesDePlanes`); el modelo puede escribirlas.
+  for (const x of chTopesDePlanes(cfg)) l.push('- Plan ' + x.nombre + ': USD ' + chMonto(x.usd) + '/mes' + (x.conversaciones ? '; hasta ' + chCantidad(x.conversaciones) + ' conversaciones al mes' : '') + (x.agendas ? '; ' + x.agendas + (x.agendas === 1 ? ' agenda' : ' agendas') : '') + (x.productos ? '; catálogo hasta ' + x.productos + ' productos' : '') + '.');
   const pc = chCifrasPromo(cfg);
-  if (pc) l.push('- PROMO VIGENTE: ' + pc.pct + ' % de descuento SOLO en la instalación (Setup estándar a USD ' + pc.estandarPromo + '; Setup a medida desde USD ' + pc.medidaPromo + '); la mensualidad no tiene descuento. Los montos con moneda los escribe el sistema, nunca tú.');
+  if (pc) l.push('- PROMO VIGENTE: ' + pc.pct + ' % de descuento SOLO en la instalación (Setup estándar a USD ' + pc.estandarPromo + '; Setup a medida desde USD ' + pc.medidaPromo + '); la mensualidad no tiene descuento.');
   return l.length ? l.join('\n') : '(no hay precios cargados: no menciones ninguna cifra)';
 }
 function chInstrucciones(cfg) {
@@ -1086,7 +1141,7 @@ function chEsquema(datos) {
 // Las causas de rechazo, en lista CERRADA: es lo único que se le dice al modelo en el reintento (nunca el texto del cliente).
 const CH_CAUSAS = {
   vacio: 'no dijiste nada',
-  corto: 'fue demasiado corto o sin contenido: escribe al menos 25 palabras útiles y concretas',
+  corto: 'fue demasiado corto o sin contenido: escribe al menos 12 palabras útiles y concretas',
   largo: 'fue demasiado largo: máximo unas 140 palabras',
   sin_cierre: 'no terminó con una pregunta sobre el negocio del cliente: cierra con una pregunta concreta sobre su negocio',
   persona: 'hablaste como una persona o negaste ser una inteligencia artificial',
@@ -1260,7 +1315,7 @@ function chNombreDeletreado(n) { const d = chSeriesDeletreadas(n); return CH_NOM
 const CH_OFERTA_PEGADA = /gratis|descuento|gratuit|regalo|oferta/;
 function chOfertaDeletreada(n) { const d = chSeriesDeletreadas(n); return d.series.some((x) => CH_OFERTA_PEGADA.test(x)) || /\b(?:gratis|descuento)\b/.test(d.texto); }
 const CH_PROMETE_ACCION = /\b(?:te|les) (?:muestro|dejo|comparto|envio|mando|enseno|paso|conecto|comunico|derivo|transfiero|pongo)\b[^.!?]{0,40}\b(?:planes|precios|detalle|imagen|equipo|persona|alguien|asesor\w*|especialista|ejecutiv\w*)\b|\baqui (?:tienes|esta|van|te dejo) (?:los |nuestros |el |la )?(?:planes|precios|detalle|imagen)\b/;
-const CH_INVITA = /\b(?:ver (?:los |nuestros )?planes|hablar con alguien de nuestro equipo|botones? de abajo|opciones de abajo|elegir)\b/;
+const CH_INVITA = /\b(?:ver (?:los |nuestros )?planes|hablar con alguien de nuestro equipo|conectarte directo con alguien de nuestro equipo|te paso el contacto directo|botones? de abajo|opciones de abajo|elegir)\b/;
 function chTerminaBien(t) {
   const s = chPlano(t);
   if (/\?\s*[\p{Extended_Pictographic}\uFE0F\u200d\s]*$/u.test(s)) return true;
@@ -1341,6 +1396,14 @@ function chPromoEnMensualidad(flatNorm) {
 }
 const CH_PROMO_ALCANCE = /(?<![\p{L}\p{N}])(?:(?:el |este |dicho )?descuento (?:aplica|es|vale) (?:solo|[uú]nicamente) (?:a|en|sobre|para) (?:la |el )?(?:instalaci[oó]n|setup)|(?:(?:un|el)\s+)?(?:50\s*%|50\s+por\s+ciento)\s+de\s+descuento\s+(?:en|sobre)\s+(?:la\s+|el\s+|tu\s+|su\s+)?(?:instalaci[oó]n|setup)(?:\s+(?:est[aá]ndar(?:\s+y\s+(?:la\s+)?a\s+medida)?|a\s+medida))?|(?:un|el)\s+descuento\s+del?\s+50\s*%\s+(?:en|sobre)\s+(?:la\s+|el\s+|tu\s+|su\s+)?(?:instalaci[oó]n|setup)(?:\s+(?:est[aá]ndar(?:\s+y\s+(?:la\s+)?a\s+medida)?|a\s+medida))?)(?![\p{L}\p{N}])/giu;
 const CH_PROMO_PERMITIDA = /(?<![\p{L}\p{N}])(?:promo(?:ci[oó]n)?(?:es)? navide[nñ]a|(?:el |este |dicho )?descuento (?:aplica|es|vale) (?:solo|[uú]nicamente) (?:a|en|sobre|para) (?:la |el )?(?:instalaci[oó]n|setup)|promo(?:ci[oó]n)? de navidad|(?:(?:un|el)\s+)?(?:50\s*%|50\s+por\s+ciento)\s+de\s+descuento\s+(?:en|sobre)\s+(?:la\s+|el\s+|tu\s+|su\s+)?(?:instalaci[oó]n|setup)(?:\s+(?:est[aá]ndar(?:\s+y\s+(?:la\s+)?a\s+medida)?|a\s+medida))?|(?:un|el)\s+descuento\s+del?\s+50\s*%\s+(?:en|sobre)\s+(?:la\s+|el\s+|tu\s+|su\s+)?(?:instalaci[oó]n|setup)(?:\s+(?:est[aá]ndar(?:\s+y\s+(?:la\s+)?a\s+medida)?|a\s+medida))?|(?:hasta el|antes del|al) 31 de diciembre|31\s*\/\s*12|navidad|navide[nñ]a)(?![\p{L}\p{N}])/giu;
+// Lo que el modelo SÍ puede escribir de los diferenciales y de las fechas de la promo (cambios 4 y 6, Silvana, 17/12/2026); lo demás sigue bloqueado:
+//  - «31 de diciembre», «1 de enero», «31/12», «enero de 2027»: solo como FECHA (un «31» o un «1» sueltos siguen fuera);
+//  - «validación visual de comprobantes QR» (no afirma que valida pagos) y «cobro en bolivianos / en dólares» (la moneda de cobro, nunca pegada a una cifra);
+//  - «50 % de descuento» pegado al Setup o a la instalación de la MISMA oración (la mensualidad sigue bloqueada por `chPromoEnMensualidad`).
+const CH_FECHA_PROMO = /\b(?:31\s+de\s+diciembre|1\s+de\s+enero)\b(?:\s+de\s+(?:2026|2027)\b)?|\b(?:31\s*\/\s*12|1\s*\/\s*1)\b(?:\s*\/\s*(?:2026|2027)\b)?|\b(?:diciembre|enero)\s+de\s+(?:2026|2027)\b|\b(?:de|del)\s+(?:2026|2027)\b/gi;
+const CH_VISUAL_OK = /\b(?:validacion|revision|verificacion) visual de (?:los |tus |sus )?(?:comprobantes?(?: de pago)?(?: qr)?|qr)\b|\b(?:valida|revisa|verifica)\w* visualmente (?:los |tus |sus |el |un )?comprobantes?(?: de pago)?(?: qr)?\b/g;
+const CH_MONEDA_DE_COBRO = /(?<![\d.,]\s?)\b(?:cobr\w*|pag\w*|precios?|expresad\w*|estan) en (?:bolivianos|dolares)\b/g;
+const CH_DESCUENTO_DEL_SETUP = /(?:(?<=(?:setup|instalaci[oó]n)[^.!?\n]{0,80})|(?=[^.!?\n]*(?:setup|instalaci[oó]n)))\(?\s*50\s*%\s+de\s+descuento\s*\)?/giu;
 function chValidarMensaje(texto, v) {
   const t = chLineas(texto);
   let flat = chPlano(t);
@@ -1350,7 +1413,7 @@ function chValidarMensaje(texto, v) {
     for (const ci of [ciP.rubro, ciP.precios].map((x) => chPlano(chSustituir(x, v.cfg))).filter((x) => x.length > 20)) flat = flat.split(ci).join(' ' + ci.split(/\s+/).map(() => 'cierre').join(' ') + ' '); // (mismas palabras: el conteo mínimo no cambia)
     if (chPromoEnMensualidad(cmNorm(flat))) return 'oferta';
     // (compuerta previa, ronda 2: tras una frase permitida no se cuela otra cosa —«… y en el soporte», «… y también en la renovación»— ni otra vigencia que el 31/12)
-    const marcado = flat.replace(CH_PROMO_ALCANCE, ' PROMOALC ').replace(CH_PROMO_PERMITIDA, ' PROMOOK ');
+    const marcado = flat.replace(CH_PROMO_ALCANCE, ' PROMOALC ').replace(CH_DESCUENTO_DEL_SETUP, ' PROMOOK ').replace(CH_PROMO_PERMITIDA, ' PROMOOK ');
     // (PR de la fuga, 15/12: también sin preposición —«… y el soporte», «… y la capacitación»—; salvo lo que el MD dice tras la frase: fin de oración, «hasta», «antes», «para quien»)
     if (CH_PROMO_TRAS_FRASE.test(marcado) || chPromoTrasAlcance(marcado) || CH_PROMO_VIGENCIA_AJENA.test(cmNorm(flat))) return 'oferta';
     flat = chPlano(marcado.replace(/PROMOOK|PROMOALC/g, ' '));
@@ -1374,7 +1437,8 @@ function chValidarMensaje(texto, v) {
   const rubroDelMensaje = chTexto(v.rubroId || v.rubroActual);
   // (en el pitch y en la empresa el «cobro por QR» es lo documentado, pero adelantos, anticipos, seña y pago total no lo son en NINGÚN rubro)
   const generalEmpresa = v.contexto === 'abierta' || v.contexto === 'empresa';
-  if (generalEmpresa ? CH_FUNCION_INVENTADA_FUERTE.test(n) : (rubroDelMensaje !== '' && !CH_RUBROS_CON_COBRO.includes(rubroDelMensaje) && CH_FUNCION_INVENTADA.test(n))) return 'funcion_inventada';
+  const nDiferencial = n.replace(CH_VISUAL_OK, ' ').replace(CH_MONEDA_DE_COBRO, ' ');
+  if (generalEmpresa ? CH_FUNCION_INVENTADA_FUERTE.test(n) : (rubroDelMensaje !== '' && !CH_RUBROS_CON_COBRO.includes(rubroDelMensaje) && CH_FUNCION_INVENTADA.test(nDiferencial))) return 'funcion_inventada';
   const motivo = cmMotivoDeRechazo(flat.replace(CH_TERCERO_QUE_ESCRIBE, ' '), {
     maximo: CH_MAX_MENSAJE, permitirMontos: v.precios === true, textoDelCliente: v.textoCliente,
     quienPromete: ['asesor', 'asesora', 'especialista', 'ejecutivo', 'ejecutiva', 'equipo', 'alguien', 'recepcion'],
@@ -1383,13 +1447,13 @@ function chValidarMensaje(texto, v) {
   if (CH_NOMBRE_DE_PERSONA.test(n) || chNombreDeletreado(n)) return 'nombre';
   if (CH_PROMESA_DEL_MODELO.test(n.replace(CH_TERCERO_QUE_ESCRIBE, ' '))) return 'promesa';
   if (CH_OFERTA_DEL_MODELO.test(n) || /%|gratis|descuento/.test(n) || chOfertaDeletreada(n)) return 'oferta';
-  if (CH_BLOQUEO_COMUN.test(n) || chCostoMetaDelModelo(n)) return 'bloqueo';
+  if (CH_BLOQUEO_COMUN.test(n.replace(CH_MONEDA_DE_COBRO, ' ')) || chCostoMetaDelModelo(n)) return 'bloqueo';
   if (CH_INTEGRA_SISTEMA.test(n) || chIntegraConAjeno(n)) return 'sistema';
   // Números en palabras: ningún precio ni cifra se escribe con letras («sesenta y cinco»); solo «veinticuatro horas». Y una serie de cinco o más es un teléfono dictado.
   const sinHoras = n.replace(/\bveinticuatro horas\b/g, ' ');
   if (CH_NUMERO_EN_PALABRAS.test(sinHoras) || CH_SERIE_DE_NUMEROS.test(sinHoras)) return 'cifra';
-  if (CH_CIFRA_DE_CONSUMO.test(n)) return 'consumo';
-  if (CH_ACREDITA_MODELO.test(n)) return 'banco';
+  if (CH_CIFRA_DE_CONSUMO.test(v.precios === true ? chSinTopes(n, v.topes) : n)) return 'consumo';
+  if (CH_ACREDITA_MODELO.test(nDiferencial)) return 'banco';
   const d = chDatos(v.cfg);
   const propios = ['USD'].concat(v.cfg.promo ? ['Promo', 'Navideña', 'Navidad', 'Setup', 'BCB'] : []).concat([v.cfg.nombreNegocio, v.cfg.nombreAsistente, d.asistente]).concat((Array.isArray(v.cfg.planes) ? v.cfg.planes : []).map((x) => x && x.nombre))
     .concat((d.rubros || []).map((r) => r.nombre + ' ' + r.titulo)).concat((Array.isArray(v.textos) ? v.textos : []).map((x) => (chTexto(x).match(/\p{Lu}[\p{L}]+/gu) || []).join(' ')))
@@ -1398,9 +1462,9 @@ function chValidarMensaje(texto, v) {
   if (chConcordanciaMala(flat)) return 'concordancia';
   // Números: ninguno salvo «24/7» y «24 horas»; y, hablando de precios, las cifras de la consola. Y ningún monto fuera de ese contexto. «24/7», «24 horas» y la cifra de CALENDARIO («los 7 días de la semana», «7 días»): ni consumo ni precio. («7 días de prueba» o «gratis» no: son ofertas y las frena su propia regla.)
   if (chPlazoSinRespaldo(n)) return 'cifra';
-  const sinPermitidos = flat.replace(CH_CALENDARIO, ' ').replace(/\b24\s*\/\s*7\b|\b24\s+horas\b/gi, ' ');
+  const sinPermitidos = (v.precios === true ? chSinTopes(flat, v.topes) : flat).replace(CH_CALENDARIO, ' ').replace(CH_FECHA_PROMO, ' ').replace(/\b24\s*\/\s*7\b|\b24\s+horas\b/gi, ' ');
   const numeros = sinPermitidos.match(/\d+(?:[.,]\d+)*/g) || [];
-  if (numeros.length && !(v.precios === true && numeros.every((x) => (v.permitidas || []).includes(x)))) return 'cifra';
+  if (numeros.length && !(v.precios === true && numeros.every((x) => (v.permitidas || []).includes(x) || (v.permitidas || []).includes(x.replace('.', ','))))) return 'cifra';
   if (v.precios !== true && (chTieneMonto(flat) || chMontoDelModelo(flat))) return 'monto';
   // Regla única: si el CÓDIGO no confirmó la acción, la promesa se rechaza (planes y equipo por separado). `v.accion` es lo que etiquetó el modelo: sin etiqueta no hay acción que cumplir.
   const planesConfirmado = v.planesOk === true && (v.accion === undefined || v.accion === 'mostrar_planes');
@@ -1452,6 +1516,7 @@ function chRespaldo(a) {
   const r = d.respaldos || {};
   const sub = (t) => chSustituir(t, a.cfg);
   const antes = chNorm(chUltimoDelAsistente(a.ficha));
+  const yaOfrecio = /puedo conectarte directo con alguien de nuestro equipo|te paso el contacto directo/.test(antes); // (el respaldo de la oferta al equipo ya salió en el mensaje anterior)
   const lec = a.lectura || {};
   switch (a.contexto) {
     case 'rubro': {
@@ -1473,14 +1538,15 @@ function chRespaldo(a) {
       if (!nombre && !empresa) return salir([CH_EVASIVA.test(chTexto(a.dijo).trim()) || chEsAcuse(a.dijo) || chEsAgradecimiento(a.dijo) ? r.cortesia : r.sinDato, r.generico]);
       return salir(nombre && empresa ? [r.datosAmbos, r.cortesia] : [nombre ? r.datosSoloNombre : r.datosSoloEmpresa, r.generico]);
     }
-    case 'ambiguo': return { texto: sub(/creo que tu caso es super particular/.test(antes) ? r.generico : r.equipo), evento: 'equipo' };
+    case 'ambiguo': return { texto: sub(yaOfrecio ? r.generico : r.equipo), evento: 'equipo' };
     case 'fuera':
-      if (/creo que tu caso es super particular/.test(antes)) return { texto: sub(r.generico), evento: 'generico' };
+      if (yaOfrecio) return { texto: sub(r.generico), evento: 'generico' };
       return { texto: sub(/no estoy seguro de haberte entendido/.test(antes) ? r.equipo : r.fuera), evento: 'fuera' };
     default:
-      // Una pregunta COMPRENSIBLE que el modelo no pudo contestar (la rechazó una guardia o falló la llamada) no recibe el «no te entendí»: ese dato lo confirma alguien del equipo. («No estoy seguro de haberte entendido» queda para emojis sueltos y texto sin sentido: contexto `fuera`.)
-      if (/creo que tu caso es super particular/.test(antes)) return { texto: sub(r.generico), evento: 'generico' };
-      return { texto: sub(/ese dato no lo tengo a la mano/.test(antes) ? r.equipo : r.sinDato), evento: 'sin_dato' };
+      // Una pregunta COMPRENSIBLE que el modelo no pudo contestar (la rechazó una guardia o falló la llamada) no recibe el «no te entendí»: se ofrece conectarla con el equipo (`sinDato`, con su botón); si vuelve a fallar, la disculpa y «¿Te paso el contacto directo?» (`reintento`, también con botón);
+      // y a la tercera, el genérico. Nunca «tu caso es súper particular» ni «ese dato no lo tengo» (Silvana, 17/12/2026). («No estoy seguro de haberte entendido» queda para emojis sueltos y texto sin sentido: contexto `fuera`.)
+      if (/te paso el contacto directo/.test(antes)) return { texto: sub(r.generico), evento: 'generico' };
+      return { texto: sub(/puedo conectarte directo con alguien de nuestro equipo/.test(antes) ? r.reintento : r.sinDato), evento: 'sin_dato' };
   }
 }
 // El desenlace de un turno de modelo: `intentos` = [{ lectura, causa }] (hasta dos). Sale el mensaje del primer intento sin causa; si no, el respaldo del contexto. Un rubro estándar cierra con la pregunta exacta. `accion` solo se ejecuta si el CÓDIGO la confirma (palabras del cliente), nunca por la etiqueta del modelo.
@@ -1609,8 +1675,9 @@ const CH_TABLA = [
   { id: 'lista', cuando: (s) => s.ruta === 'lista', planes: false, equipo: false, nota: 'La lista de rubros (saludo o pitch del primer contacto): la lista misma es la salida; nada se ofrece antes de elegir rubro.' },
   { id: 'traspaso', cuando: (s) => s.ruta === 'equipo', planes: false, equipo: false, nota: 'El traspaso lleva su propio botón de contacto (enlace a recepción) y el aviso a recepción.' },
   { id: 'pide-datos', cuando: (s) => s.ruta === 'pedirNombre', planes: false, equipo: false, nota: 'Pidió planes y faltan nombre y negocio: se piden UNA vez, sin botón de planes (los planes salen al contestar).' },
-  { id: 'planes', cuando: (s) => s.ruta === 'planes', planes: false, equipo: 'sinPlanes', nota: 'Los planes (o su tope y complemento): respuesta completa, sin botón del equipo; el botón sale solo al derivar, y deriva cuando no hay planes ni imagen que mostrar (si no, sería un callejón sin salida).' },
+  { id: 'planes', cuando: (s) => s.ruta === 'planes', planes: false, equipo: 'sinPlanes', nota: 'Los planes (o su tope y complemento): respuesta completa, sin botón del equipo; el botón sale solo al derivar, y deriva cuando no hay planes ni imagen que mostrar (si no, sería un callejón sin salida) o cuando el mensaje cierra pidiendo el nombre y el negocio «o tocar el botón de abajo» (17/12/2026: los precios van primero y los datos al final).' },
   { id: 'consulta-sin-respuesta', cuando: (s) => s.ruta === 'fijo' && CH_FIJO_SIN_RESPUESTA.includes(s.fijo), planes: false, equipo: true, nota: 'Integración o costo de Meta: el chat no lo resuelve, deriva al equipo (el botón sale solo al derivar).' },
+  { id: 'descuento-promo', cuando: (s) => s.ruta === 'fijo' && s.fijo === 'descuento' && s.promo, planes: true, equipo: true, nota: 'La promo vigente («¿tienen promo?»): el texto fijo ofrece «ver el detalle completo o hablar con el equipo», así que lleva «Ver planes» y «Hablar con el equipo» (lo ya pulsado o visto no reaparece).' },
   { id: 'respuesta-fija', cuando: (s) => s.ruta === 'fijo', planes: false, equipo: false, nota: 'Identidad, disponibilidad, banco, consumo, descuento, número propio y coexistencia: se contestan completas, sin invitaciones ni botón.' },
   { id: 'otro-temprano', cuando: (s) => s.otroTemprano && !s.declina && !CH_SIN_OFERTA.includes(s.ev) && !['sin_dato', 'no_documentado', 'equipo', 'generico', 'ambiguo', 'complemento'].includes(s.ev), planes: 'interes', equipo: false, nota: '«Otro / a medida» con menos de dos respuestas del cliente: se le consulta, sin botón del equipo (salvo que no haya dato o el modelo no pueda).' },
   { id: 'sin-respuesta', cuando: (s) => CH_SIN_RESPUESTA.includes(s.ev), planes: false, equipo: true, nota: 'Sin dato, no documentado, a medida («Otro»), cierre hacia el equipo o error del modelo: requiere al equipo.' },
@@ -1636,21 +1703,23 @@ function chBotonesDe(s) {
   return { fila: fila.id, lista: lista, planes: planes, equipo: equipo, ordinaria: fila.id.startsWith('ordinaria'), ofrecio: planes && equipo ? 'ambas' : (planes ? 'planes' : (equipo ? 'equipo' : 'ninguna')) };
 }
 // Texto y botones coherentes: se quita lo que el mensaje ofrece y no lleva (la oferta doble se queda con su mitad con botón; «los botones de abajo» sin botones; la revisión «por alguien de nuestro equipo» sin el botón sería una promesa sin mecanismo) y se agrega la invitación de lo que sí lleva y el texto no invita. Lo escribe el modelo o el dato: el prompt no es una barrera.
-const CH_OFRECE_EQ = /\bhablar(?:lo)? con (?:alguien|una persona|un asesor|(?:nuestro|el) equipo)|\bnuestro equipo\b|\balguien (?:de nuestro|del) equipo\b|\bcon (?:el|nuestro) equipo\b|\b(?:lo vea|lo revise|te atienda|te ayude) (?:una persona|un asesor)\b/i;
-const CH_OFRECE_PL = /(?:ver|conocer) (?:el detalle de )?(?:los |nuestros |todos los )?planes|(?:muestro|mostrarte) (?:los |nuestros )?planes(?! que mejor te sirvan)/i;
+const CH_OFRECE_EQ = /\bhablar(?:lo)? con (?:alguien|una persona|un asesor|(?:nuestro|el) equipo)|\bte paso el contacto\b|\bconectarte (?:directo )?con alguien\b|\bnuestro equipo\b|\balguien (?:de nuestro|del) equipo\b|\bcon (?:el|nuestro) equipo\b|\b(?:lo vea|lo revise|te atienda|te ayude) (?:una persona|un asesor)\b/i;
+const CH_OFRECE_PL = /(?:ver|conocer) (?:el detalle de )?(?:los |nuestros |todos los )?planes|ver el detalle completo|(?:muestro|mostrarte) (?:los |nuestros )?planes(?! que mejor te sirvan)/i;
 const CH_ATRIBUYE_EQ = /(?:[:;,]\s*)?(?:y )?(?:eso|esto) lo (?:revisa|evalúa|confirma) alguien de nuestro equipo|(?:[:;,]\s*)?(?:así que )?lo mejor es que alguien de nuestro equipo evalúe tu caso/gi;
+// La oferta directa de los respaldos de Silvana (17/12/2026): «puedo conectarte directo con alguien de nuestro equipo» ya invita; no se le suma otra pregunta.
+const CH_OFRECE_DIRECTO = /conectarte (?:directo )?con alguien de nuestro equipo|te paso el contacto directo/;
 function chRedondear(texto, ids, cfg) {
   const [eq, pl] = [ids.includes('equipo'), ids.includes('planes')];
   const lineas = chLineas(texto).split('\n').map((l) => l.split(/(?<=[.!?…][\p{Extended_Pictographic}\uFE0F]*)\s+(?![\p{Extended_Pictographic}\uFE0F])|\s+(?=¿)/u).map((x) => {
     const o = eq ? x : x.replace(CH_ATRIBUYE_EQ, '');
     const on = chNorm(o);
-    const [e, p] = [(CH_OFRECE_EQ.test(on) && (/[?？]/.test(o) || /\bhablar(?:lo)? con\b/.test(on))) || (!/[?？]/.test(o) && /\bun asesor\b/.test(on)), CH_OFRECE_PL.test(o)];
+    const [e, p] = [(CH_OFRECE_EQ.test(on) && (/[?？]/.test(o) || /\bhablar(?:lo)? con\b/.test(on))) || CH_OFRECE_DIRECTO.test(on) || (!/[?？]/.test(o) && /\bun asesor\b/.test(on)), CH_OFRECE_PL.test(o)];
     if (e && p) return eq && pl ? o : (pl ? '¿Te gustaría ver nuestros planes? 🤝' : (eq ? '¿Te gustaría hablar con alguien de nuestro equipo? 🤝' : ''));
     return (e && !eq) || (p && !pl) || (!eq && !pl && /toca(?:r)? el bot[oó]n|botones? de abajo/i.test(o)) ? '' : o;
   }).filter((o) => o !== '').join(' ').trim());
   let r = lineas.join('\n').replace(/\n{3,}/g, '\n\n').trim() || '¡Con gusto! 😊';
   const c = cfg ? (chDatos(cfg).cierres || {}) : {};
-  const faltan = [[pl, CH_OFRECE_PL, c.rubro], [eq, CH_OFRECE_EQ, c.equipo]].filter(([lleva, re, q]) => lleva && q && !re.test(chPreguntaFinal(r)));
+  const faltan = [[pl, CH_OFRECE_PL, c.rubro], [eq, CH_OFRECE_EQ, c.equipo]].filter(([lleva, re, q]) => lleva && q && !re.test(chPreguntaFinal(r)) && !(re === CH_OFRECE_EQ && CH_OFRECE_DIRECTO.test(chNorm(r))));
   const falta = faltan.length === 2 ? ['¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝'] : faltan.map((x) => chTexto(x[2]));
   if (faltan.length) {
     // (la invitación va ANTES del pedido del nombre, si el mensaje lo trae pegado al final)
@@ -1701,17 +1770,16 @@ function chSitioWeb(cfg) {
 function chInsertarSitio(cfg, f, texto, reserva) {
   const frase = chSitioWeb(cfg);
   const base = chLineas(texto);
-  if (!frase || !f || !(f.sitiosVentana < CH_TOPE_SITIO) || f.sitioUltimo === true || base.includes(frase) || base.length + 1 + frase.length > CH_MAX_MENSAJE - (reserva || 0)) return { texto: base, puso: false };
+  if (!frase || !f || !(f.sitiosVentana < CH_TOPE_SITIO) || f.sitioUltimo === true || base.includes(frase) || base.length + 4 + frase.length > CH_MAX_MENSAJE - (reserva || 0)) return { texto: base, puso: false };
   const i = base.lastIndexOf('¿');
   const cola = i >= 0 ? base.slice(i) : '';
-  if (i < 0 || !/\?\s*[\p{Extended_Pictographic}\uFE0F\s]*$/u.test(cola)) return { texto: (base + ' ' + frase).trim(), puso: true };
-  // El sitio va ANTES de la frase que contiene la pregunta, no a mitad de ella («Por cierto, para dejarlo anotado, ¿cómo te llamas…?»: 16/12/2026).
+  if (i < 0 || !/\?\s*[\p{Extended_Pictographic}\uFE0F\s]*$/u.test(cola)) return { texto: (base + '\n\n' + frase).trim(), puso: true };
+  // El sitio va ANTES de la frase que contiene la pregunta, no a mitad de ella («Por cierto, para dejarlo anotado, ¿cómo te llamas…?»: 16/12/2026), y SIEMPRE como párrafo aparte (17/12/2026).
   let k = 0;
   for (const m of base.slice(0, i + 1).matchAll(/(?:(?<!\b(?:Sr|Sra|Srta|Dr|Dra|Lic|Ing|p|ej))[.!?…](?=[\s\p{Extended_Pictographic}*_~])|\p{Extended_Pictographic}\uFE0F?(?=\s)|\n)[\s\p{Extended_Pictographic}\uFE0F*_~]*(?=\S)/gu)) k = m.index + m[0].length;
   const antes = base.slice(0, k);
   const pregunta = base.slice(k);
-  const sep = /\n\s*$/.test(antes) ? '\n\n' : ' ';
-  return { texto: (antes.trimEnd() + (antes.trim() === '' ? '' : sep) + frase + sep + pregunta).trim(), puso: true };
+  return { texto: (antes.trimEnd() + (antes.trim() === '' ? '' : '\n\n') + frase + '\n\n' + pregunta).trim(), puso: true };
 }
 // El mensaje al cliente con el sitio (si la ruta lo pide y corresponde). `m.sitio` dice que se anexó; `m.textoSinSitio` es lo que va al historial (el sitio no es un hecho de la conversación).
 function chClienteConSitio(texto, cfg, evento, est, f, quiere) {
@@ -1739,7 +1807,7 @@ function chLista(cfg, pitch, pedida, promo) {
   return cmMensaje('cliente', payload, cuerpo, respaldo, { tipoReporte: 'interactive', evento: 'lista', filas: filas.map((f) => f.id) });
 }
 // «Ver planes»: la imagen de planes de la consola (si hay) con el texto de precios que arma el código con las cifras de la consola, y el botón que sigue (ya vio los planes: solo «Hablar con el equipo»).
-//   o = { aMedida, repite, tope, lista }  (`lista`: el traspaso ya se hizo; sin botones, la lista de rubros y sin imagen)
+//   o = { aMedida, repite, tope, lista, pedirDatos }  (`lista`: el traspaso ya se hizo; sin botones, la lista de rubros y sin imagen; `pedirDatos`: faltan el nombre y el negocio y se piden con amabilidad al final, `textos.planesPideDatos`, nunca antes de los precios)
 function chMensajePlanes(cfg, o) {
   const d = chDatos(cfg);
   const x = o || {};
@@ -1749,7 +1817,7 @@ function chMensajePlanes(cfg, o) {
   const intro = x.tope === true && archivo ? tx.planesIntroTopes : (x.repite === true ? tx.planesIntroRepite : tx.planesIntro);
   let cuerpo;
   if (!frases.length && !archivo) cuerpo = chTexto(tx.planesSinPrecios);
-  else { const pr = x.tope === true && archivo ? [] : frases.slice(); const inc = pr.length && chPlano((d.precios || {}).incluye) !== '' ? [pr.pop()] : []; /* Estándar 2.1: una VIÑETA por frase de precio; solo cambia el formato (mismas frases y cifras) */ const ci = chTexto((d.cierres || {}).precios); cuerpo = pr.length ? [chTexto(intro), pr.map((f) => '• ' + f).join('\n')].concat(inc, [ci]).filter((y) => y !== '').join('\n\n') : [chTexto(intro)].concat(inc, [ci]).filter((y) => y !== '').join(' '); }
+  else { const pr = x.tope === true && archivo ? [] : frases.slice(); const inc = pr.length && chPlano((d.precios || {}).incluye) !== '' ? [pr.pop()] : []; /* Estándar 2.1: una VIÑETA por frase de precio; solo cambia el formato (mismas frases y cifras) */ const ci = chTexto(x.pedirDatos === true && chTexto(tx.planesPideDatos) !== '' ? tx.planesPideDatos : (d.cierres || {}).precios); cuerpo = pr.length ? [chTexto(intro), pr.map((f) => '• ' + f).join('\n')].concat(inc, [ci]).filter((y) => y !== '').join('\n\n') : [chTexto(intro)].concat(inc, [ci]).filter((y) => y !== '').join(' '); }
   // (el equipo ya pulsado: sin botón; la imagen de planes sale entonces como imagen o documento con el texto de pie)
   const sinBoton = x.equipo === false;
   cuerpo = chEmMensaje(sinBoton ? chRedondear(cuerpo, [], null) : cuerpo, cfg);
@@ -1759,7 +1827,9 @@ function chMensajePlanes(cfg, o) {
   let payload = cmBotones(cuerpo, [CH_BOTON_EQUIPO]);
   if (sinBoton) payload = !archivo ? cmTexto(cuerpo) : Object.assign(cmBase(pdf ? 'document' : 'image'), { [pdf ? 'document' : 'image']: Object.assign({}, encabezado, { caption: cmRecorte(cuerpo, 1024) }) });
   else if (archivo) payload.interactive.header = pdf ? { type: 'document', document: encabezado } : { type: 'image', image: encabezado };
-  return cmMensaje('cliente', payload, cuerpo, cuerpo + (sinBoton ? '' : ' ' + CH_RESPALDO_UN_BOTON) + (archivo ? ' ' + archivo.url : ''), { tipoReporte: sinBoton ? 'text' : 'interactive', evento: 'planes', botones: sinBoton ? [] : ['equipo'], conArchivo: !!archivo });
+  const m = cmMensaje('cliente', payload, cuerpo, cuerpo + (sinBoton ? '' : ' ' + CH_RESPALDO_UN_BOTON) + (archivo ? ' ' + archivo.url : ''), { tipoReporte: sinBoton ? 'text' : 'interactive', evento: 'planes', botones: sinBoton ? [] : ['equipo'], conArchivo: !!archivo });
+  m.pidioDatos = x.pedirDatos === true && /como te llamas|como se llama tu (?:negocio|empresa)/.test(chNorm(cuerpo)); // (el cierre pidió el nombre y el negocio: «Armar mensajes» lo anota en la ficha)
+  return m;
 }
 // R6: los planes ya se mostraron y el cliente pide más: se aportan hechos NUEVOS y verificados del dato `complementoPlanes` (sin imagen ni cifras de consumo); la siguiente vez, el aviso de que ya se compartió.
 //   o = { vez (cuántos complementos ya se dieron), lista }
@@ -1767,8 +1837,8 @@ function chMensajeComplemento(cfg, o) {
   const d = chDatos(cfg);
   const tx = d.textos || {};
   const x = o || {};
-  // En una conversación de la campaña, con la promo vigente, el complemento da los precios CON el descuento (reclamo de Andres, 15/12/2026: daba USD 65 y 125).
-  const cpp = cfg && cfg.promo && cfg.promo.campana === true && chCifrasPromo(cfg) && d.promo && d.promo.complementoPlanes;
+  // Con la promo vigente, el complemento da los precios CON el descuento (reclamo de Andres, 15/12/2026: daba USD 65 y 125). Lo decide la FECHA de la promo (`cfg.promo` solo existe vigente), no que el cliente haya llegado por la campaña: a las 19:35 USD 32,50 y a las 19:39 USD 65 (Silvana, 16/12/2026).
+  const cpp = cfg && cfg.promo && chCifrasPromo(cfg) && d.promo && d.promo.complementoPlanes;
   if (cpp) return chMensajeComplementoPromo(cfg, x, d, cpp);
   const est = chCargo(cfg, false);
   const med = chCargo(cfg, true);
@@ -1784,7 +1854,7 @@ function chMensajeComplemento(cfg, o) {
   }
   else {
     const partes = ((d.complementoPlanes || {}).partes || []).filter((p) => !(/\{usdEstandar\}/.test(p) && !est) && !(/\{usdMedida\}/.test(p) && !med))
-      .map((p) => chTexto(p).replace(/\{usdEstandar\}/g, est ? chMonto(est.precioUsd) : '').replace(/\{usdMedida\}/g, med ? chMonto(med.precioUsd) : ''));
+      .map((p) => chTexto(p).replace(/\{usdEstandar\}/g, est ? chMonto(est.precioUsd) : '').replace(/\{usdMedida\}/g, med ? chMonto(med.precioUsd) : '').replace(/\{planesLineas\}/g, chLineasDePlanes(cfg)));
     texto = partes.concat([chTexto((d.cierres || {}).precios)]).filter((y) => y !== '').join(' ');
   }
   return chClienteConSitio(texto, cfg, 'planes_complemento', { botones: x.equipo === false ? [] : ['equipo'], planes: true, lista: x.lista === true }, x.ficha, (x.vez || 0) === 0);
@@ -1793,7 +1863,7 @@ function chMensajeComplementoPromo(cfg, x, d, cpp) {
   const r = cpp.resumen || {};
   const texto = (x.vez || 0) >= 1
     ? [chSustituirPromo(r.intro, cfg), [r.estandar, r.aMedida, r.mensual].map((y) => chSustituirPromo(y, cfg)).filter((y) => y !== '').join(', ') + '.', chTexto((d.cierres || {}).precios)].filter((y) => y !== '' && y !== '.').join(' ')
-    : (Array.isArray(cpp.partes) ? cpp.partes : []).map((y) => chSustituirPromo(y, cfg)).concat([chTexto((d.cierres || {}).precios)]).filter((y) => y !== '').join(' ');
+    : (Array.isArray(cpp.partes) ? cpp.partes : []).map((y) => chSustituirPromo(y, cfg)).concat([chTexto((d.cierres || {}).precios)]).filter((y) => y !== '').join('\n\n');
   return chClienteConSitio(texto, cfg, 'planes_complemento', { botones: x.equipo === false ? [] : ['equipo'], planes: true, lista: x.lista === true }, x.ficha, (x.vez || 0) === 0);
 }
 // R4: el pedido del nombre y del negocio. Según lo que falte (los dos, solo el negocio o solo el nombre). `conPlanes`: la versión que antecede a los planes («Para mostrarte los planes…»); si no, la que se agrega al final de una respuesta.
@@ -1871,7 +1941,9 @@ function chRespuestaFija(id, cfg, sinCierre) {
   const d = chDatos(cfg);
   if (id === 'identidad') return chSustituir((d.respaldos || {}).identidad, cfg);
   // (tras el traspaso ya no hay botones: sin la pregunta de cierre, que ofrecería lo que ya no está; la lista de rubros invita a seguir)
-  return [chTexto((d.respuestas || {})[id]), sinCierre === true && chTexto((d.respuestas || {})[id]) !== '' ? '' : chTexto((d.cierres || {})[id])].filter((x) => x !== '').join(' ');
+  // La respuesta de la promo (`descuento`) lleva las mensualidades y el Setup con las cifras de la consola (`{estandarPromo}`, `{mensualidades}`…), nunca escritas en el dato.
+  const dicho = id === 'descuento' && cfg.promo ? (chSustituirPromo((d.respuestas || {})[id], cfg) || chTexto((d.respuestas || {})[id])) : chTexto((d.respuestas || {})[id]);
+  return [dicho, sinCierre === true && dicho !== '' ? '' : chTexto((d.cierres || {})[id])].filter((x) => x !== '').join(' ');
 }
 // El aviso a recepción (plantilla, UNA vez por ventana): lo arma `chAviso` (copia de Captación mínima), con lo que se sabe del cliente.
 function chAvisoEquipo(cfg, f, from, nombrePerfil) {
@@ -2007,14 +2079,36 @@ function chProspecto(f, cfg, entrada) {
   if (otros.length) p.otrosNegocios = otros;
   return p;
 }
+// La ETIQUETA de diagnóstico del turno (cambio 8 de Silvana, 17/12/2026): qué respondió, una regla fija, el modelo o su respaldo, y por qué. Una palabra por caso, sin datos del cliente; sale en el resumen del turno.
+//   a = { plan (la ruta final), res (el desenlace del modelo, o null), complemento }
+const CH_REGLA_FIJA = { identidad: 'R16', costoMeta: 'R17', consumo: 'R19', banco: 'R20', disponibilidad: 'R21', numeroActual: 'R22', coexistencia: 'R22', integracion: 'R23', descuento: 'R24' };
+const CH_REGLA_DE_CAUSA = { corto: 'R32', largo: 'R32', sin_cierre: 'R32', vacio: 'R32', persona: 'R33', nombre: 'R33', promesa: 'R33', ia_repetida: 'R33', cifra: 'R34', monto: 'R34', consumo: 'R34', oferta: 'R35', sistema: 'R35', funcion_inventada: 'R35', afirma: 'R36', banco: 'R36', repite: 'R37', accion: 'R39' };
+function chTraza(a) {
+  const p = (a && a.plan) || {};
+  const r = (a && a.res) || {};
+  if (p.ruta === 'fijo') return (CH_REGLA_FIJA[p.fijo] || 'R?') + ':' + chTexto(p.fijo);
+  if (p.ruta === 'planes') return a.complemento === true ? 'R43:complemento' : (p.tope === true ? 'R18:tope' : 'R26:planes');
+  if (p.ruta === 'equipo') return 'R8:equipo';
+  if (p.ruta === 'lista') return 'R28:lista';
+  if (p.ruta === 'pedirNombre') return 'R9:datos';
+  if (p.ruta !== 'modelo') return chTexto(p.ruta);
+  const causas = Array.isArray(r.causas) ? r.causas : [];
+  if (r.origen === 'modelo') return causas.length ? 'LLM:retry_ok' : 'LLM:ok';
+  return 'LLM:fallback:' + (causas.length ? (CH_REGLA_DE_CAUSA[causas[causas.length - 1]] || 'R38') : 'sin_respuesta');
+}
 // El contexto de VALIDACIÓN de un turno de modelo (lo que `chValidarMensaje` necesita saber del turno). `a` = { cfg, plan, eventos, precios, ficha }
 function chValidacion(a) {
   const textos = a.eventos.filter((e) => (e.k === 'texto' || e.k === 'audio') && e.c !== '').map((e) => e.c);
   return {
-    cfg: a.cfg, contexto: a.plan.contexto, precios: a.precios === true, permitidas: chCifrasPermitidas(a.cfg), textoCliente: textos.join(' '), textos: textos,
+    cfg: a.cfg, contexto: a.plan.contexto, precios: a.precios === true, permitidas: chCifrasPermitidas(a.cfg), topes: chTopesDePlanes(a.cfg), textoCliente: textos.join(' '), textos: textos,
     rubroId: a.plan.rubroElegido || '', rubroActual: a.ficha ? a.ficha.rubro : '', ultimoAsistente: a.ficha ? chUltimoDelAsistente(a.ficha) : '', planesOk: textos.some((c) => chPideCostoDelServicio(c)),
     equipoOk: textos.some((c) => chPidePersona(c) || chPidioContacto(c) || chPideAsesor(c)),
   };
 }
 // ¿Se puede hablar de precios en este turno? Si ya se mostraron los planes o el cliente los pidió o preguntó por costos.
-function chContextoPrecios(f, eventos) { return f.planesMostrados === true || eventos.some((e) => e.boton === 'planes' || chTemasDelTexto(e.c, []).includes('costos')); }
+// (también cuando pregunta por un plan —«¿qué trae el plan de 50 dólares?», «el Pro»— o por el precio sin la promo: las cifras que puede escribir son las de la consola)
+function chHablaDeUnPlan(t, cfg) {
+  const n = chNorm(t);
+  return /(^| )plan(?:es)?( |$)/.test(n) || (Array.isArray(cfg && cfg.planes) ? cfg.planes : []).some((p) => chNorm(p && p.nombre) !== '' && new RegExp('(^| )' + chEscaparRegex(chNorm(p.nombre)) + '( |$)').test(n));
+}
+function chContextoPrecios(f, eventos, cfg) { return f.planesMostrados === true || eventos.some((e) => e.boton === 'planes' || chTemasDelTexto(e.c, []).includes('costos') || chPreguntaPrecioSinPromo(e.c) || chHablaDeUnPlan(e.c, cfg)); }

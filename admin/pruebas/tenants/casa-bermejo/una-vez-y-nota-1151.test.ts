@@ -39,11 +39,11 @@ describe('«Una vez» en D-A (el 2.º mensaje vago con el pedido vacío)', () =>
 describe('E4(c): la nota entra por UNA sola ruta y, si pasa de 500, se recorta y se AVISA', () => {
   const SRC = join(CARPETA, 'src');
   const fuentes = ['lib', 'nodos'].flatMap((d) => readdirSync(join(SRC, d)).filter((f) => f.endsWith('.js')).map((f) => ({ f: `${d}/${f}`, s: readFileSync(join(SRC, d, f), 'utf8') })));
-  it('`bmNotaDelSitio` (la lectura de «Nota:» del mensaje pegado) se llama solo desde el turno del pedido y desde el aviso de recorte; ningún otro código escribe `nota` desde un texto del cliente', () => {
-    const llamadas = fuentes.flatMap(({ f, s }) => (s.match(/bmNotaDelSitio\(/g) ?? []).map(() => f));
-    expect(new Set(llamadas)).toEqual(new Set(['lib/bm-venta.js'])); // solo la librería de la venta: la definición, el aviso de recorte y el turno del pedido
+  it('`vxNs.notaDelSitio` (la lectura de «Nota:» del mensaje pegado) se llama solo desde el turno del pedido y desde el aviso de recorte; ningún otro código escribe `nota` desde un texto del cliente', () => {
+    const llamadas = fuentes.flatMap(({ f, s }) => (s.match(/vxNs\.notaDelSitio\(/g) ?? []).map(() => f));
+    expect(new Set(llamadas)).toEqual(new Set(['lib/externo-modelo.js'])); // solo la librería de la venta: la definición, el aviso de recorte y el turno del pedido
     const textoNota = fuentes.filter(({ s }) => /textoNota/.test(s)).map(({ f }) => f).sort();
-    expect(textoNota).toEqual(['lib/bm-venta.js', 'nodos/decidir-turno.js']);
+    expect(textoNota).toEqual(['lib/externo-modelo.js', 'lib/externo-motor.js', 'nodos/decidir-turno.js']);
   });
   it('un mensaje pegado con una nota de más de 500 puntos de código queda en 500 y el cliente lo lee en el MISMO mensaje; con 500 justos no hay aviso (NEGADO)', () => {
     const pegado = (nota: string): string => `Hola, quiero comprar estos productos:\n1 x Billetera de cuero (cód. billetera-cuero): Bs 450 c/u, subtotal Bs 450\nTotal referencial: Bs 450\nNota: ${nota}`;

@@ -31,7 +31,7 @@ describe('el detector: dos funciones con el mismo nombre se encuentran', () => {
   it('dentro de un texto y entre textos concatenados; lo único no se marca', () => {
     expect(duplicadas(['function a() {}\nfunction b() {}'])).toEqual([]);
     expect(duplicadas(['function a() {}\nfunction a(x) {}'])).toEqual(['a']);
-    expect(duplicadas(['function bmPideUbicacion(n) {}', 'function bmPideUbicacion(n, crudo) {}'])).toEqual(['bmPideUbicacion']);
+    expect(duplicadas(['function vxPideUbicacion(n) {}', 'function vxPideUbicacion(n, crudo) {}'])).toEqual(['vxPideUbicacion']);
     expect(duplicadas(['const f = (x) => x;', 'function f() {}'])).toEqual(['f']);
     expect(duplicadas(['// function a() {}\n/* function a() {} */\nfunction a() {}'])).toEqual([]);
   });
@@ -41,8 +41,8 @@ describe('la librería concatenada de cada nodo de Casa Bermejo no repite funcio
   const { CONFIG } = (await import(join(CARPETA, 'construir.mjs'))) as { CONFIG: { librerias: string[]; comun: string[]; paquetes: Record<string, string[]> } };
   const comunes = [...CONFIG.librerias, ...CONFIG.comun].map(leer);
   it('las listas de `construir.mjs` existen y traen las dos librerías propias', () => {
-    expect(CONFIG.librerias.some((r) => r.endsWith('src/lib/bm-venta.js'))).toBe(true);
-    expect(CONFIG.librerias.some((r) => r.endsWith('src/lib/bm.js'))).toBe(true);
+    expect(CONFIG.librerias.some((r) => r.endsWith('externo-modelo.js'))).toBe(true);
+    expect(CONFIG.librerias.some((r) => r.endsWith('src/lib/externo-base.js'))).toBe(true);
   });
   it('librerías + común', () => { expect(duplicadas(comunes)).toEqual([]); });
   for (const [paquete, rutas] of Object.entries(CONFIG.paquetes)) {

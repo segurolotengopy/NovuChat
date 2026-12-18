@@ -184,7 +184,7 @@ export function crear(o: Opciones = {}): Mundo {
 }
 /**
  * SEMBRADO EXPLÍCITO de la entrega de una ficha ANTES del turno («el cliente ya eligió el modo y dio sus datos en una charla anterior»). Solo acepta lo que el código aceptaría de un cliente:
- * un modo de la lista, un nombre sin cifras y de 60 caracteres o menos, un CI de 5 a 13 dígitos; cualquier otra cosa lanza. NO sale de la respuesta del modelo (el 25/11/2026 se quitó ese atajo: escondía defectos de `bmEntregaDeTurno`).
+ * un modo de la lista, un nombre sin cifras y de 60 caracteres o menos, un CI de 5 a 13 dígitos; cualquier otra cosa lanza. NO sale de la respuesta del modelo (el 25/11/2026 se quitó ese atajo: escondía defectos de `vxEntregaDeTurno`).
  */
 export function sembrarEntrega(m: Mundo, from: string, entrega: Record<string, string>): void {
   if (entrega['modo'] && !['Retiro en tienda', 'Envío'].includes(entrega['modo'])) throw new Error('sembrarEntrega: modo no válido');

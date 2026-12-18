@@ -11,36 +11,30 @@
 // la clave de la ficha es `casabermejo`; la guía de voz es neutra (el tratamiento y el tono los decide el comercio); no hay palabras de material ni piezas sin precio. Cuando la venta común suba a `venta-digital/src/`, las dos copias migran.
 //
 // REGLAS QUE ESTA LIBRERÍA HACE CUMPLIR (el prompt NO es una barrera):
-//   - un texto fijo del flujo nunca dice «acreditado», «verificado» ni «recibimos tu pago», y nunca niega ser una IA (`bmSeguro`);
+//   - un texto fijo del flujo nunca dice «acreditado», «verificado» ni «recibimos tu pago», y nunca niega ser una IA (`vxSeguro`);
 //   - la clave de la ficha de un teléfono es SIEMPRE `messages[0].from` (la fija el nodo «Normalizar entrada»); dos teléfonos nunca comparten ficha.
 
 // La ficha de un teléfono se olvida a las 48 horas sin actividad (`FV_OLVIDO_MS`, de `ficha-venta.js`); el mapa de fichas no pasa de 1.000 y se recuerdan 40 ids (`FV_TOPE_FICHAS`, `FV_TOPE_IDS`).
-const BM_OLVIDO_SIN_CONFIRMAR_MS = 12 * 60 * 60 * 1000;
-const BM_MODELO = 'gemini-3.5-flash-lite';
+const VX_OLVIDO_SIN_CONFIRMAR_MS = 12 * 60 * 60 * 1000;
+const VX_MODELO = 'gemini-3.5-flash-lite';
 // El comercio de ESTE flujo: un carrito del catálogo web de otro `tenantId` no se contesta (B4, K1).
-const BM_TENANT_ID = 'casa-bermejo';
+const VX_TENANT_ID = 'casa-bermejo';
 // El mercado sale del prefijo del remitente (`ceMercadoDePrefijo`: 591 → BO, 54 → AR); otro país no tiene mercado.
 
 // NIEGA_IA (prohibición 4 de CLAUDE.md): ningún texto que ve el cliente puede negar que es una IA. Usa `NIEGA_IA_NORMALIZADO` (pieza común `niega-ia-normalizado.js`, E3) sobre el texto NORMALIZADO (`vcNorm`).
 
 // Lo que el cliente ve cuando manda algo que este canal no lee (sticker, ubicación, contacto, mensaje no soportado o un medio sin id): texto cortés fijo, sin modelo, una sola invitación y ninguna promesa.
-// Un número de otro país NO tiene texto propio (decisión del 20/11/2026): se atiende como Bolivia y la tienda recibe un aviso (`bmResolver`, `otro_pais`).
+// Un número de otro país NO tiene texto propio (decisión del 20/11/2026): se atiende como Bolivia y la tienda recibe un aviso (`vxResolver`, `otro_pais`).
 
-// Cómo se presenta el asistente es DATO del comercio (`saludoConIA` de «Config base»; Andres, 01/12/2026: en Casa Bermejo el saludo dice «asistente virtual» a secas). Sin el dato (o distinto de `false`) todo «asistente virtual» sale con «con IA». Lo fija `bmContexto`. «¿Eres un bot?» siempre dice que es una IA (el texto fijo `identidad`).
-let BM_SALUDO_CON_IA = true;
+// Cómo se presenta el asistente es DATO del comercio (`saludoConIA` de «Config base»; Andres, 01/12/2026: en Casa Bermejo el saludo dice «asistente virtual» a secas). Sin el dato (o distinto de `false`) todo «asistente virtual» sale con «con IA». Lo fija `vxContexto`. «¿Eres un bot?» siempre dice que es una IA (el texto fijo `identidad`).
+let VX_SALUDO_CON_IA = true;
 // Un texto que el flujo escribe por su cuenta pasa por aquí: si cayera en NIEGA_IA o afirmara un pago (`CB_PROHIBIDAS`, de `cobro.js`), sale el mínimo (siempre con «con IA»); y todo «asistente virtual» sale con «con IA» salvo que el dato del comercio diga otra cosa.
-function bmSeguro(texto, usted) {
+function vxSeguro(texto, usted) {
   const crudo = String(texto === undefined || texto === null ? '' : texto);
   const t = usted === true ? utAUsted(crudo) : crudo;
   if (NIEGA_IA_NORMALIZADO.test(vcNorm(t))) return ctConIA(vdTextoFijo('saludoMinimo'));
   if (CB_PROHIBIDAS.test(cbCanon(t))) return ctConIA(vdTextoFijo('saludoMinimo'));
-  return BM_SALUDO_CON_IA ? ctConIA(t) : t;   // pieza común `identidad.js`, 0 mensajes
-}
-// ¿La nota del cliente puede MOSTRARSE tal cual en un mensaje del flujo? Una nota que cae en la red de NIEGA_IA o de palabras de cobro («el anticipo ya está pagado») no se borra ni se descarta (queda entera en la ficha y viaja con el pedido),
-// pero mostrarla dentro del mensaje haría que `bmSeguro` reemplazara el mensaje ENTERO por el saludo mínimo: ahí se muestra un aviso en su lugar.
-function bmNotaMostrable(nota) {
-  const t = String(nota === undefined || nota === null ? '' : nota);
-  return !NIEGA_IA_NORMALIZADO.test(vcNorm(t)) && !CB_PROHIBIDAS.test(cbCanon(t));
+  return VX_SALUDO_CON_IA ? ctConIA(t) : t;   // pieza común `identidad.js`, 0 mensajes
 }
 
 // -----------------------------------------------------------------------------
@@ -50,87 +44,74 @@ function bmNotaMostrable(nota) {
 //   cierre (dijo que quiere pagar), pedidos (contador para el id del pedido), qrHastaMs (guarda del QR abierto: lo dice el servidor; esto evita abrir dos seguidos), qrCarrito (el carrito CON precios del QR emitido,
 //   para saber si cambió), comprobanteMs, mostrados (ids de los productos de los que se habló), hist (memoria de la charla, sin números largos), avisoConsultaMs (a lo más una consulta al comercio cada 30 minutos) y avisoNoCuadraMs (a lo más un aviso de «comprobante que NO coincide» cada 30 minutos).
 // -----------------------------------------------------------------------------
-const BM_RECUERDOS = 15;          // mensajes de la charla que el modelo recuerda
-const BM_LARGO_RECUERDO = 200;    // caracteres por mensaje recordado
-const BM_VENTANA_CONSULTA_MS = 30 * 60 * 1000;
+const VX_RECUERDOS = 15;          // mensajes de la charla que el modelo recuerda
+const VX_LARGO_RECUERDO = 200;    // caracteres por mensaje recordado
+const VX_VENTANA_CONSULTA_MS = 30 * 60 * 1000;
 // D-A «Categorías, luego recepción» (Andres, 28/11/2026): con el pedido vacío el 1.er mensaje vago (el saludo vago cuenta) recibe la pregunta fija, el 2.º seguido sin avance las categorías y el 3.º pasa con recepción (aviso + botón). El 2.º nunca deriva.
-const BM_TURNOS_SIN_AVANCE = 3;
-const BM_FALLOS_PARA_RECEPCION = 2;   // el mismo fallo real («No pude agregar esa pieza…») dos veces seguidas
+const VX_TURNOS_SIN_AVANCE = 3;
+const VX_FALLOS_PARA_RECEPCION = 2;   // el mismo fallo real («No pude agregar esa pieza…») dos veces seguidas
 // El tope del aviso de un DEFECTO del catálogo (global, no por teléfono): a lo más una vez por causa cada 6 h. Vive en una clave HERMANA del mapa de fichas, porque `fvBarrer` barre el mapa.
-function bmClaveAlertas() { return CN_TENANT.claveFicha + 'Alertas'; }   // la de la ficha más «Alertas» (dato `ficha.claveFicha`)
-const BM_VENTANA_ALERTA_CATALOGO_MS = 6 * 60 * 60 * 1000;
+function vxClaveAlertas() { return cxClaveAlertas(CN_TENANT.claveFicha); }   // la de la ficha más «Alertas» (dato `ficha.claveFicha`); la pieza común `cx*` la arma
 // Las causas de un DEFECTO del catálogo y qué hacer en cada una (dato `alertasCatalogo`): el aviso a recepción dice la causa. Sin el dato, o con una causa vacía, error en voz alta.
-function bmAlertasCatalogo() {
-  const d = vdDato('alertasCatalogo');
-  if (d === null || typeof d !== 'object' || Array.isArray(d) || Object.keys(d).length === 0 || Object.keys(d).some((k) => typeof d[k] !== 'string' || d[k].trim() === '')) throw new Error('Falta el dato «alertasCatalogo» (causa y texto, ninguno vacío) en los datos del comercio');
-  return d;
-}
-const BM_VENTANA_RECEPCION_MS = 23.5 * 60 * 60 * 1000;   // la ventana de servicio de Meta es de 24 h; margen de media hora: dentro va texto libre, fuera va plantilla
-const BM_MINUTOS_QR = 15;         // el plazo de la regla 2 del cobro: lo manda el servidor; aquí solo es una guarda para no abrir dos QR seguidos
+function vxAlertasCatalogo() { return cxCausas(vdDato('alertasCatalogo')); }   // un objeto no vacío con un texto no vacío por causa; la pieza común lo valida y falla en voz alta
+const VX_VENTANA_RECEPCION_MS = 23.5 * 60 * 60 * 1000;   // la ventana de servicio de Meta es de 24 h; margen de media hora: dentro va texto libre, fuera va plantilla
+const VX_MINUTOS_QR = 15;         // el plazo de la regla 2 del cobro: lo manda el servidor; aquí solo es una guarda para no abrir dos QR seguidos
 // LOS DATOS DE LA ENTREGA (decisión de Andres, 26/11/2026, «Intermedio»): modo, departamento (Bolivia, de la lista de 9), ciudad (texto, tal cual) con una aclaración OPCIONAL en el mismo mensaje («oficina Zona Sur»),
 // y el nombre completo y la cédula (Bolivia) o el DNI (Argentina) de quien recoge el envío en la flota. ARGENTINA (09/12/2026): provincia, ciudad y dirección, LOS TRES en texto libre y en un solo mensaje, sin listas ni regiones (`provincia` y `direccion` solo se piden allí).
 // NO se pide ni se guarda ubicación compartida ni empresa de transporte (la flota la define la tienda).
-function bmEntregaBase() {
+function vxEntregaBase() {
   return { modo: '', departamento: '', provincia: '', ciudad: '', direccion: '', aclaracion: '', nombre: '', documento: '', celular: '' };
 }
 // La lista cerrada de Bolivia. Los ids son ESTABLES y en minúscula (`[a-z0-9:_-]`: es lo que deja pasar «Normalizar entrada»). El texto libre nunca fija un departamento.
 // Dato `departamentos`: lista de pares [id, título]. Sin el dato, o con una forma rara, error en voz alta.
-function bmDepartamentos() {
+function vxDepartamentos() {
   const d = vdDato('departamentos');
   if (!Array.isArray(d) || d.length === 0 || d.some((p) => !Array.isArray(p) || p.length !== 2 || typeof p[0] !== 'string' || !/^[a-z0-9:_-]+$/.test(p[0]) || typeof p[1] !== 'string' || p[1].trim() === '')) throw new Error('Falta el dato «departamentos» (lista de [id, título]) en los datos del comercio');
   return d;
 }
-function bmTituloDeId(id) {
-  const x = bmDepartamentos().find((p) => p[0] === id);
-  return x ? x[1] : '';
-}
-// ¿El id es de la lista? `dato`: departamento (la única lista que queda).
-function bmIdDeLista(dato, id) {
-  return dato === 'departamento' && typeof id === 'string' && bmDepartamentos().some((p) => p[0] === id) ? id : '';
-}
-// Las filas de la lista de un dato, en la forma de `cmLista`.
-function bmFilasDeLista(dato) {
-  return dato === 'departamento' ? bmDepartamentos().map((p) => ({ id: p[0], title: p[1] })) : [];
-}
-function bmFichaBase() {
+// La lista cerrada de departamentos la maneja la pieza `entrega-por-pasos.js` (`vxEp`, en bm-venta.js): envolturas de una línea, se retiran en E5.
+function vxTituloDeId(id) { return vxEp.tituloDeId(id); }
+function vxIdDeLista(dato, id) { return vxEp.idDeLista(dato, id); }
+function vxFilasDeLista(dato) { return vxEp.filasDeLista(dato); }
+function vxFichaBase() {
   return {
     v: 2, ultimoMs: 0, ultimosIds: [], turnos: 0, saludado: false, fueraDePaisMs: 0, avisoPaisMs: 0,
-    carrito: [], nota: '', entrega: bmEntregaBase(), cierre: false, pedidos: 0, qrHastaMs: 0, qrCarrito: [], comprobanteMs: 0, mostrados: [], hist: [], avisoConsultaMs: 0, avisoSinAvanceMs: 0, sinAvance: 0, fallos: 0, ultimoMensajeMs: 0, ofrecidos: [], avisoNoCuadraMs: 0,
+    carrito: [], nota: '', entrega: vxEntregaBase(), cierre: false, pedidos: 0, qrHastaMs: 0, qrCarrito: [], comprobanteMs: 0, mostrados: [], hist: [], avisoConsultaMs: 0, avisoSinAvanceMs: 0, sinAvance: 0, fallos: 0, ultimoMensajeMs: 0, ofrecidos: [], avisoNoCuadraMs: 0,
     aliasPedidoId: '', aliasEstado: '', aliasVenceMs: 0, aliasMontoCent: 0, aliasAr: '',
     catalogoOfrecido: false, pedidoCatalogo: '', derivadoMs: 0, aparte: false, pasoPedido: false,
     pide: [], lista: { cat: '', n: 0 },
   };
 }
-// QUÉ DATO PIDIÓ EL CÓDIGO en su último mensaje: `pide` ⊂ departamento, provincia, ciudad, direccion, nombre, documento, celular. Lo escribe el CÓDIGO al armar la pregunta (`bmPideDeEntrega`), nunca se deduce del texto del modelo.
-const BM_DATOS_PEDIBLES = ['departamento', 'provincia', 'ciudad', 'direccion', 'nombre', 'documento', 'celular'];
+// QUÉ DATO PIDIÓ EL CÓDIGO en su último mensaje: `pide` ⊂ departamento, provincia, ciudad, direccion, nombre, documento, celular. Lo escribe el CÓDIGO al armar la pregunta (`vxPideDeEntrega`), nunca se deduce del texto del modelo.
+const VX_DATOS_PEDIBLES = ['departamento', 'provincia', 'ciudad', 'direccion', 'nombre', 'documento', 'celular'];
 // El carrito de la ficha: solo {id, cantidad, detalle}, con la forma de un id del catálogo y una cantidad entera de 1 a 50. Lo demás se descarta.
-function bmCarritoDeFicha(v) {
+function vxCarritoDeFicha(v) {
   return (Array.isArray(v) ? v : []).slice(0, 30).filter((l) => l && typeof l === 'object' && typeof l.id === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(l.id) && Number.isInteger(l.cantidad) && l.cantidad > 0 && l.cantidad <= 50)
     .map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: typeof l.detalle === 'string' ? cbLinea(l.detalle, 120) : '' }));
 }
 // El carrito con precios (el del QR emitido): lo justo para compararlo con `vcMismoCarrito`.
-function bmCarritoConPrecios(v) {
+function vxCarritoConPrecios(v) {
   return (Array.isArray(v) ? v : []).slice(0, 30).filter((l) => l && typeof l === 'object' && typeof l.id === 'string' && Number.isInteger(l.cantidad) && l.cantidad > 0 && Number.isSafeInteger(l.precioCentavos) && l.precioCentavos > 0)
     // La moneda se conserva: `vcMismoCarrito` la compara, y las líneas de un vendible con moneda la traen.
     .map((l) => { const o = { id: l.id, cantidad: l.cantidad, precioCentavos: l.precioCentavos, detalle: typeof l.detalle === 'string' ? cbLinea(l.detalle, 120) : '' }; if (l.moneda === 'BOB' || l.moneda === 'ARS') o.moneda = l.moneda; return o; });
 }
-function bmEntregaDeFicha(v) {
+function vxEntregaDeFicha(v) {
   const e = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   const campo = (x, max) => (typeof x === 'string' ? cbLinea(x, max) : '');
   // El documento (CI en Bolivia, DNI en Argentina) lo pidió la propuesta para el envío (decisión de Andres, 20/11/2026): solo letras, cifras y guion, hasta 15; va al pedido y al aviso a la tienda, nunca a la memoria de la charla.
   const doc = (x) => (typeof x === 'string' ? x.replace(/[^0-9A-Za-z-]/g, '').slice(0, 15) : '');
   // La provincia es texto libre; la de una ficha vieja (un id `prov:…` de la lista que se retiró el 09/12/2026) queda vacía y se vuelve a pedir; la `region` vieja se ignora.
   const prov = campo(e.provincia, 120);
-  const modo = campo(e.modo, 40), ret = modo !== '' && bmEsRetiro(modo); return { modo: modo, departamento: ret ? '' : bmIdDeLista('departamento', e.departamento), provincia: ret || /^prov:/.test(prov) ? '' : prov, ciudad: ret ? '' : campo(e.ciudad, 120), direccion: ret ? '' : campo(e.direccion, 120), nombre: campo(e.nombre, 60), documento: doc(e.documento), celular: typeof e.celular === 'string' ? e.celular.replace(/\D/g, '').slice(0, 15) : '', aclaracion: ret ? '' : campo(e.aclaracion, 120) };   // B8a (15/12/2026): con el RECOJO no queda destino de envío (departamento, provincia, ciudad, dirección, aclaración): ni el prompt ni una comparación lo arrastran
+  const modo = campo(e.modo, 40), ret = modo !== '' && vxEsRetiro(modo); return { modo: modo, departamento: ret ? '' : vxIdDeLista('departamento', e.departamento), provincia: ret || /^prov:/.test(prov) ? '' : prov, ciudad: ret ? '' : campo(e.ciudad, 120), direccion: ret ? '' : campo(e.direccion, 120), nombre: campo(e.nombre, 60), documento: doc(e.documento), celular: typeof e.celular === 'string' ? e.celular.replace(/\D/g, '').slice(0, 15) : '', aclaracion: ret ? '' : campo(e.aclaracion, 120) };   // B8a (15/12/2026): con el RECOJO no queda destino de envío (departamento, provincia, ciudad, dirección, aclaración): ni el prompt ni una comparación lo arrastran
 }
 // La ficha vigente de un teléfono: si pasó el olvido, es una ficha nueva.
-function bmFichaVigente(e, ahoraMs) {
-  const base = bmFichaBase();
+function vxFichaVigente(e, ahoraMs) {
+  const base = vxFichaBase();
   if (!e || typeof e !== 'object' || Array.isArray(e)) return base;
   const ultimo = Number.isFinite(e.ultimoMs) && e.ultimoMs > 0 ? e.ultimoMs : 0;
   // Pedido armado SIN confirmar (sin QR emitido ni alias abierto): se olvida a las 12 h sin mensajes y el cliente vuelve a empezar (Andres, 09/12/2026).
-  const sinConfirmar = (bmCarritoDeFicha(e.carrito).length > 0 || typeof e.pedidoCatalogo === 'string' && e.pedidoCatalogo !== '') && !(Array.isArray(e.qrCarrito) && e.qrCarrito.length > 0) && !e.aliasEstado;
-  if (ultimo && ahoraMs - ultimo > (sinConfirmar ? BM_OLVIDO_SIN_CONFIRMAR_MS : FV_OLVIDO_MS)) return base;
+  const sinConfirmar = (vxCarritoDeFicha(e.carrito).length > 0 || typeof e.pedidoCatalogo === 'string' && e.pedidoCatalogo !== '') && !(Array.isArray(e.qrCarrito) && e.qrCarrito.length > 0) && !e.aliasEstado;
+  if (ultimo && ahoraMs - ultimo > (sinConfirmar ? VX_OLVIDO_SIN_CONFIRMAR_MS : FV_OLVIDO_MS)) return base;
   return {
     v: 2,
     ultimoMs: ultimo,
@@ -139,17 +120,17 @@ function bmFichaVigente(e, ahoraMs) {
     saludado: e.saludado === true,
     fueraDePaisMs: utNumero(e.fueraDePaisMs),
     avisoPaisMs: utNumero(e.avisoPaisMs),   // cuándo se avisó a la tienda de que este teléfono es de otro país (una vez); NO se usa `fueraDePaisMs`, que la entrada común usa para callar al número
-    carrito: bmCarritoDeFicha(e.carrito),
+    carrito: vxCarritoDeFicha(e.carrito),
     // La nota del cliente del mensaje pegado (UNA por pedido, hasta 500 caracteres; se vacía con el pedido).
-    nota: typeof e.nota === 'string' ? utRecortarPuntos(e.nota.normalize('NFC').replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim(), 500) : '',   // sin cbLinea (borra «<>&»): la nota se conserva tal cual la limpió bmLimpiarNota
-    entrega: bmEntregaDeFicha(e.entrega),
+    nota: typeof e.nota === 'string' ? utRecortarPuntos(e.nota.normalize('NFC').replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim(), 500) : '',   // sin cbLinea (borra «<>&»): la nota se conserva tal cual la limpió vxLimpiarNota
+    entrega: vxEntregaDeFicha(e.entrega),
     cierre: e.cierre === true,
     pedidos: utNumero(e.pedidos, 100000),
     qrHastaMs: utNumero(e.qrHastaMs),
-    qrCarrito: bmCarritoConPrecios(e.qrCarrito),
+    qrCarrito: vxCarritoConPrecios(e.qrCarrito),
     comprobanteMs: utNumero(e.comprobanteMs),
     mostrados: (Array.isArray(e.mostrados) ? e.mostrados : []).filter((x) => typeof x === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(x)).slice(-15),
-    hist: (Array.isArray(e.hist) ? e.hist : []).filter((x) => x && (x.r === 'u' || x.r === 'm') && typeof x.t === 'string' && x.t !== '').map((x) => ({ r: x.r, t: bmParaMemoria(x.t).slice(0, BM_LARGO_RECUERDO) })).slice(-BM_RECUERDOS),
+    hist: (Array.isArray(e.hist) ? e.hist : []).filter((x) => x && (x.r === 'u' || x.r === 'm') && typeof x.t === 'string' && x.t !== '').map((x) => ({ r: x.r, t: vxParaMemoria(x.t).slice(0, VX_LARGO_RECUERDO) })).slice(-VX_RECUERDOS),
     avisoConsultaMs: utNumero(e.avisoConsultaMs),
     avisoSinAvanceMs: utNumero(e.avisoSinAvanceMs),
     // Las piezas que el CÓDIGO ofreció en el turno inmediato anterior (la oración de coincidencias): un «sí» del cliente las nombra.
@@ -173,7 +154,7 @@ function bmFichaVigente(e, ahoraMs) {
     // F1: el armado es un pedido NUEVO sobre uno ya confirmado (su QR sigue en `qrCarrito`): el QR abierto no es de este armado. Se apaga al emitir el QR del pedido nuevo, o al cotejar el comprobante del anterior.
     aparte: e.aparte === true,
     pasoPedido: e.pasoPedido === true,   // M3.4: «¿Hacemos el pedido?» salió una vez en esta conversación
-    pide: (Array.isArray(e.pide) ? e.pide : []).filter((x, i, a) => BM_DATOS_PEDIBLES.includes(x) && a.indexOf(x) === i),
+    pide: (Array.isArray(e.pide) ? e.pide : []).filter((x, i, a) => VX_DATOS_PEDIBLES.includes(x) && a.indexOf(x) === i),
     // La última lista de productos de UNA categoría que se mostró en texto (B2): cuántos salieron, para que «los demás» siga donde quedó y no repita.
     lista: e.lista && typeof e.lista === 'object' && typeof e.lista.cat === 'string' && /^[a-z0-9-]{1,40}$/.test(e.lista.cat) ? { cat: e.lista.cat, n: utNumero(e.lista.n, 1000) } : { cat: '', n: 0 },
   };
@@ -185,15 +166,15 @@ function bmFichaVigente(e, ahoraMs) {
 // El nombre del negocio y todo lo del catálogo entran por parámetro (Consola): aquí no hay precios ni productos.
 // -----------------------------------------------------------------------------
 // El prompt es el dato `promptVoz` (lista de líneas, con {NEGOCIO}, {TRATO}, {EMOJIS}, {PAIS} y {PAGO}); sin él, error en voz alta.
-function bmPromptVoz() {
+function vxPromptVoz() {
   const d = vdDato('promptVoz');
   if (!Array.isArray(d) || d.length === 0 || d.some((l) => typeof l !== 'string')) throw new Error('Falta el dato «promptVoz» (lista de líneas) en los datos del comercio');
   return d.join('\n');
 }
 // Palabras de material o de tipo de pieza que, nombradas por el cliente, traen sus descripciones al prompt (`vcSeleccion`). Dato del negocio.
-const BM_PALABRAS = {};   // palabras de material que traen descripciones al prompt: dato del negocio; este comercio no declara ninguna
+const VX_PALABRAS = {};   // palabras de material que traen descripciones al prompt: dato del negocio; este comercio no declara ninguna
 // Lo que dice el nombre del negocio en el prompt y en el saludo: el de la Consola; sin él, una forma neutra.
-function bmNombreNegocio(cfg) {
+function vxNombreNegocio(cfg) {
   const n = cbLinea(cfg && cfg.nombreNegocio, 60);
   return n !== '' ? n : 'este negocio';
 }
@@ -209,24 +190,7 @@ function bmNombreNegocio(cfg) {
 //   - `preciosVivos` (R59): los precios se leen del catálogo en CADA turno; esto es lo único que se afirma de ellos.
 // La derivación: la introducción del motivo + (aviso salió) «Ya avisé a recepción; también puedes escribirle directo con el botón» / (no salió) «No pude avisar a recepción; escríbele directo con el botón».
 // `salio`: true (hay un `wamid` real), false (no salió) o 'repetido' (ya se avisó hace menos de 30 minutos por el mismo motivo).
-// El comprobante de Argentina, tal como lo lee el modelo (B9): se suman `alias` y `operacion` a los seis campos de `cbLectura`, que NO se toca (la leen otros clientes y Bolivia manda esos seis). Mismo patrón: solo claves propias, texto corto, sin controles.
-// Sin `alias`, se usa `cuentaDestino` (el destino que figura en el comprobante); el servidor compara el alias EXACTO, así que un destino que no es el alias da `alias_distinto`, nunca un `ok` falso.
-function bmLecturaAlias(respGemini) {
-  const objeto = cbObjetoUnico(cbTextoDeGemini(respGemini)) || {};
-  const base = cbLectura(respGemini);
-  const alias = cbCampoLeido(objeto, 'alias', 60);
-  return {
-    legible: base.legible,
-    leido: {
-      monto: base.leido.monto,
-      alias: String(alias) !== '' ? alias : base.leido.cuentaDestino,
-      fecha: base.leido.fecha,
-      hora: base.leido.hora,
-      operacion: cbCampoLeido(objeto, 'operacion', 60),
-    },
-  };
-}
-function bmTextoDerivacion(motivo, salio) {
+function vxTextoDerivacion(motivo, salio) {
   if (motivo === 'alias_cerrado') return vdIntro('alias_cerrado');
   // Argentina: si el aviso no salió, recepción no sabe del pedido; el cliente no queda esperando una coordinación que no se activó.
   if (motivo === 'pedido_ar' && salio !== true && salio !== 'repetido') return vdTextoFijo('pedidoArSinAviso');
@@ -245,7 +209,7 @@ function bmTextoDerivacion(motivo, salio) {
   });
 }
 // El texto de un comprobante según el resultado del cotejo (`cbResultadoVenta`). «Llegó y los datos coinciden» NO es una acreditación bancaria: quien confirma que entró el dinero es el banco, y el negocio.
-function bmTextoComprobante(resultado, diferencia, totalTexto, salio, usted) {
+function vxTextoComprobante(resultado, diferencia, totalTexto, salio, usted) {
   if (resultado === 'cuadra' || resultado === 'aproximado') {
     // «Aproximado»: los datos NO coinciden del todo; nunca se dice «coinciden».
     const clave = resultado === 'aproximado' ? 'comprobanteAproximado' : 'comprobanteCoincide';
@@ -259,8 +223,8 @@ function bmTextoComprobante(resultado, diferencia, totalTexto, salio, usted) {
     return diferencia ? vdFrase('comprobanteReintentarConDiferencia', { DIFERENCIA: String(diferencia) }) : vdFrase('comprobanteReintentar');
   }
   if (resultado === 'ilegible') return vdTextoFijo('comprobanteIlegible');
-  if (resultado === 'ya_cotejado') return bmTextoDerivacion('comprobante_ya_visto', 'repetido');
-  return bmTextoDerivacion('comprobante_sin_cotejo', salio);
+  if (resultado === 'ya_cotejado') return vxTextoDerivacion('comprobante_ya_visto', 'repetido');
+  return vxTextoDerivacion('comprobante_sin_cotejo', salio);
 }
 
 // -----------------------------------------------------------------------------
@@ -268,4 +232,4 @@ function bmTextoComprobante(resultado, diferencia, totalTexto, salio, usted) {
 // -----------------------------------------------------------------------------
 // La clave de la ficha y si el pin de WhatsApp es una conversación son el dato `ficha` (`claveFicha`, `aceptaUbicacion`); se leen al correr, no al cargar la librería.
 // Armado con la pieza común `fvCrearTenant` (`ficha-venta.js`, E3); aquí no hay un gancho de riesgo (violencia o miedo no es parte del servicio de este negocio): `() => false`.
-const CN_TENANT = fvCrearTenant(() => vdDato('ficha'), bmFichaVigente, () => false);
+const CN_TENANT = fvCrearTenant(() => vdDato('ficha'), vxFichaVigente, () => false);

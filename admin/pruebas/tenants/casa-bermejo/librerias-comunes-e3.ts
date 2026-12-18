@@ -5,8 +5,8 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Rutas relativas a `Flujos/experimental` (la base de las suites antiguas: `'../src/…'` es `Flujos/src/…`). */
-export const RUTAS_RELATIVAS_E3: string[] = [
+/** Rutas relativas a `Flujos/experimental` (la base de las suites antiguas: `'../src/…'` es `Flujos/src/…`). Solo las 7 de la etapa E3. */
+export const RUTAS_PROPIAS_E3: string[] = [
   '../src/core/texto/niega-ia-normalizado.js',
   '../src/core/sin-agente/ficha-venta.js',
   '../src/core/conversacion/derivacion-texto.js',
@@ -15,6 +15,23 @@ export const RUTAS_RELATIVAS_E3: string[] = [
   '../src/modulos/pedidos/pedido-de-venta.js',
   '../src/modulos/pedidos/pedido-de-venta-opciones.js',
 ];
+
+/**
+ * Las piezas comunes que la etapa E4 (16/12/2026) incluye justo ANTES de las de E3, en el mismo orden que `librerias` del manifiesto (`etapa-e4.test.ts` lo comprueba).
+ * `RUTAS_RELATIVAS_E3` es lo que las suites suman antes de `bm.js`: las de E4 y, después, las 7 de E3 (el nombre se conserva para no tocar las suites que ya lo importan).
+ */
+export const RUTAS_RELATIVAS_E4: string[] = [
+  '../src/modulos/pedidos/tienda-del-catalogo.js',
+  '../src/modulos/cobros/alias-ars.js',
+  '../src/modulos/productos/coincidencias.js',
+  '../src/modulos/productos/intencion-de-catalogo-externa.js',
+  '../src/modulos/venta-digital/catalogo-externo-complemento.js',
+  '../src/modulos/catalogo-web/nota-del-sitio.js',
+  '../src/core/texto/nombre-y-documento.js',
+  '../src/modulos/pedidos/entrega-por-pasos.js',
+  '../src/modulos/venta-digital/detectores-de-venta.js',
+];
+export const RUTAS_RELATIVAS_E3: string[] = [...RUTAS_RELATIVAS_E4, ...RUTAS_PROPIAS_E3];
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const FLUJOS_EXPERIMENTAL = join(AQUI, '../../../../Flujos/experimental');

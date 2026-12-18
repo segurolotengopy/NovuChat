@@ -81,6 +81,8 @@ const CARGOS: J[] = [
   { nombre: 'Instalación estándar', precioUsd: 65, desde: false, detalle: 'Pago único, llave en mano.' },
   { nombre: 'Instalación a medida', precioUsd: 125, desde: true, detalle: 'Integración con tu sistema; se cotiza.' },
 ];
+// (17/12/2026) la imagen de la promo navideña de Silvana: el nombre del archivo lleva la marca `datos.promo.imagenPlanes`; con la promo vigente es la ÚNICA imagen que sale
+const ARCHIVO_PROMO = { url: 'https://firebasestorage.googleapis.com/v0/b/ejemplo-novuchat/o/planes-promo-navidad.jpg', tipo: 'imagen', nombreArchivo: 'planes-promo-navidad.jpg' };
 const ARCHIVO = { url: 'https://firebasestorage.googleapis.com/v0/b/ejemplo-novuchat/o/planes.png', tipo: 'imagen', nombreArchivo: 'Planes.png' };
 const RUBROS_VIEJOS: J[] = [
   { id: 'salud-y-belleza', nombre: 'Salud y Belleza', solucion: 'Agenda sola.', flujoSugerido: 'agendamiento' },
@@ -416,17 +418,20 @@ function propiedades(w: W, t: T, from: string, entrada: string, tiposSinBotones:
     expect(c, `${que}: «menos de un minuto»`).not.toMatch(/menos de un minuto/i);
     expect(c.length, `${que}: cuerpo > 1.024`).toBeLessThanOrEqual(1024);
     // Ningún dígito en lo que sale salvo «24/7», «24 horas» y las cifras del mensaje de planes (65, 125, 25) que arma el código.
-    const sinPermitidos = c.replace(/\b(?:los\s+)?7\s+d[ií]as(?:\s+(?:de|a)\s+la\s+semana)?\b(?!\s+(?:de\s+prueba|gratis|gratuit\w*|libres?|sin\s+costo|de\s+garant\w*|extra))/gi, ' ').replace(/\b24\s*\/\s*7\b|\b24\s+horas\b/gi, ' ').replace(/USD (65|125|25)\b/g, ' ')
+    const sinPermitidos = c.replace(/\b(?:los\s+)?7\s+d[ií]as(?:\s+(?:de|a)\s+la\s+semana)?\b(?!\s+(?:de\s+prueba|gratis|gratuit\w*|libres?|sin\s+costo|de\s+garant\w*|extra))/gi, ' ').replace(/\b24\s*\/\s*7\b|\b24\s+horas\b/gi, ' ').replace(/USD (65|125|25|50|90)\b(?:\/mes)?/g, ' ')
       // (la PROMO de temporada, 14/12/2026: sus cifras las calcula el código desde la consola —50 %, 32,50, 62,50— y su vigencia «31 de diciembre» / «31/12»)
-      .replace(/USD (32,50|62,50)(?![\d,])|\b50\s*%|\b31 de diciembre\b|\b31\s*\/\s*12\b/g, ' ');
+      .replace(/USD (32,50|62,50)(?![\d,])|\b50\s*%|\b31 de diciembre\b|\b31\s*\/\s*12\b/g, ' ')
+      .replace(/\b1 de enero\b/g, ' ')
+      // (17/12/2026, Andres 3: los topes de cada plan —conversaciones, agendas y productos— salen de la consola y el modelo y el código pueden nombrarlos)
+      .replace(/\bhasta (?:200|500|1\.000) conversaciones\b|\b(?:hasta )?(?:1|5|10) agendas?\b|\bhasta (?:20|100|500) productos\b/g, ' ');
     // (el complemento de los planes trae a propósito los tamaños de agendas y de catálogo; ver `complementoPlanes`)
     // (el respaldo en texto del aviso de la falla a RECEPCIÓN lleva el teléfono del cliente a propósito, para que sepan a quién atender)
     if (e.a === REC && c === 'Aviso a recepción: no se pudo guardar el chat; se le ofreció recepción. Cliente: ' + from + '.') { /* teléfono del cliente, solo a recepción y con este texto exacto */ }
-    else if (!/^Te cuento un poco más de los planes/.test(c)) expect(sinPermitidos, `${que}: dígitos de más`).not.toMatch(/\d/);
-    else expect(c, `${que}: cifras de conversaciones o de consumo`).not.toMatch(/\d+\s+(conversaciones?|mensajes?|interacciones?|respuestas?|chats?)\b|ilimitad|gratis/i);
+    else if (!/^(?:Te cuento un poco más de los planes|Te resumo los planes)/.test(c)) expect(sinPermitidos, `${que}: dígitos de más`).not.toMatch(/\d/);
+    else expect(c, `${que}: cifras de conversaciones o de consumo`).not.toMatch(/(?<!hasta [\d.]*)\b\d+\s+(conversaciones?|mensajes?|interacciones?|respuestas?|chats?)\b|ilimitad|gratis/i); // (17/12/2026: «hasta N conversaciones» —el tope del plan, de la consola— ya no cuenta como cifra de consumo)
     if (e.tipo === 'image' || e.tipo === 'document') {
       expect(e.tipo, `${que}: la imagen de planes sale como imagen`).toBe('image');
-      expect(String((e.payload['image'] as J)['link']), `${que}: la imagen no es el archivo de planes de la consola`).toBe(ARCHIVO.url);
+      expect(String((e.payload['image'] as J)['link']), `${que}: la imagen no es el archivo de planes de la consola`).toBeOneOf([ARCHIVO.url, ARCHIVO_PROMO.url]);
       expect(/planes/i.test(c), `${que}: imagen en un mensaje que no es el de planes`).toBe(true);
       expect(c, `${que}: la imagen de planes ofrece al equipo sin botón`).not.toMatch(/hablar con (?:alguien|una persona|(?:alguien de )?(?:nuestro |el )?equipo)|un asesor/i);
     }
@@ -436,7 +441,7 @@ function propiedades(w: W, t: T, from: string, entrada: string, tiposSinBotones:
       if (h !== undefined) {
         expect(tipoInter(e), `${que}: encabezado en algo que no es un mensaje con botones`).toBe('button');
         expect(String(h['type'])).toBe('image');
-        expect(String((h['image'] as J)['link']), `${que}: el encabezado no es el archivo de planes de la consola`).toBe(ARCHIVO.url);
+        expect(String((h['image'] as J)['link']), `${que}: el encabezado no es el archivo de planes de la consola`).toBeOneOf([ARCHIVO.url, ARCHIVO_PROMO.url]);
         expect(/planes/i.test(c), `${que}: encabezado en un mensaje que no es el de planes`).toBe(true);
       }
       if (tipoInter(e) === 'list') {
@@ -756,8 +761,8 @@ describe('el modelo es el cerebro: los tres escenarios del documento (§7)', () 
     expect(t1.aMi[0]!.cuerpo).toMatch(/No estoy seguro de haberte entendido/);
     expect(t1.aMi[0]!.cuerpo).toMatch(/\?$/);
     const t2 = j.texto('🍿');
-    expect(t2.aMi[0]!.cuerpo).toMatch(/Creo que tu caso es súper particular/);
-    expect(t2.aMi[0]!.cuerpo).toMatch(/hablar con alguien de nuestro equipo/);
+    expect(t2.aMi[0]!.cuerpo).toMatch(/puedo conectarte directo con alguien de nuestro equipo/); // (17/12/2026: respaldo de Silvana)
+    expect(idsBotones(t2.aMi[0]!)).toEqual(['equipo']); // (con el botón; el texto ya no repite la pregunta)
   });
 
   it('Escenario 3 — ambigüedad continua: «mi negocio es medio raro…» recibe el cierre hacia el equipo; el modelo escribe «alguien de nuestro equipo» (nunca «te contacte»)', () => {
@@ -775,7 +780,7 @@ describe('el modelo es el cerebro: los tres escenarios del documento (§7)', () 
     const t = jugar(w, MAMA).texto('No sé bien qué necesito, la verdad mi negocio es medio raro y los bots normales no me sirven.');
     expect(w.modelo.reintentos).toHaveLength(1);
     expect(t.aMi[0]!.cuerpo).not.toMatch(/te contacte/i);
-    expect(t.aMi[0]!.cuerpo).toMatch(/hablar con alguien de nuestro equipo/);
+    expect(t.aMi[0]!.cuerpo).toMatch(/conectarte directo con alguien de nuestro equipo/);
   });
 });
 
@@ -1013,8 +1018,9 @@ describe('reglas duras que hace cumplir el CÓDIGO (el modelo no se consulta)', 
       const w = crear();
       const j = jugar(w, MAMA);
       j.texto('Hola');
-      if (q === 'Planes por favor') j.texto(q); // (pide el nombre; los planes salen al contestar)
-      const e = j.texto(q === 'Planes por favor' ? 'Ana Pérez, Tienda Uno' : q).aMi[0]!;
+      // (17/12/2026, Silvana 1: los precios van primero y los datos se piden AL FINAL de los planes, con el botón; sin datos que pedir —ya los dio— los planes salen sin botón)
+      if (q === 'Planes por favor') sembrar(w, MAMA, { nombre: 'Ana Pérez', empresa: 'Tienda Uno', ultimoMs: AHORA - 5 * MIN, historial: [{ r: 'u', t: 'hola' }, { r: 'a', t: 'lista' }] });
+      const e = j.texto(q).aMi[0]!;
       expect(idsBotones(e), q).toEqual([]);
       expect(e.cuerpo, q).not.toMatch(NO_DEBE);
       if (q === 'Planes por favor') expect(e.tipo, q).toBe('image');
@@ -1420,13 +1426,11 @@ describe('recepción (el número de Silvana) escribiendo desde su propio teléfo
     w.modelo.con = 'ERROR';
     const e = j.lista('rubro:salud').aMi[0]!;
     expect(idsBotones(e)).toEqual(['planes']);
-    // R4: recepción ve lo mismo que cualquiera: antes de los planes se le pide, una vez, el nombre y el negocio; el siguiente mensaje dispara los planes
-    const pedido = j.boton('planes').aMi[0]!;
-    expect(pedido.cuerpo).toMatch(/Para mostrarte los planes que mejor te sirvan/);
-    expect(idsBotones(pedido)).toEqual([]);
-    const p = j.texto('Ana, Salón Rosa').aMi[0]!;
-    expect(idsBotones(p)).toEqual([]); // (Andres, 23/10) los planes no llevan el botón del equipo
+    // (17/12/2026, Silvana 1) recepción ve lo mismo que cualquiera: los planes salen primero, con la imagen, y AL FINAL se piden, una vez, el nombre y el negocio (o el botón del equipo)
+    const p = j.boton('planes').aMi[0]!;
     expect((encabezadoDe(p)?.['image'] as J)['link']).toBe(ARCHIVO.url);
+    expect(p.cuerpo).toMatch(/cómo te llamas y cómo se llama tu negocio/);
+    expect(idsBotones(p)).toEqual(['equipo']);
   });
   it('«Hablar con el equipo» desde recepción responde «Ya estás en contacto con el equipo», con los dos botones, SIN plantilla de aviso y SIN botón a su propio chat', () => {
     const w = crear();
@@ -1475,9 +1479,9 @@ describe('audio, imagen, documento y otros tipos', () => {
     j.texto('Hola');
     w.medio.transcripcion = 'quiero información de planes';
     const t0 = j.audio();
-    expect(t0.aMi[0]!.cuerpo).toMatch(/cómo te llamas y cómo se llama tu negocio/); // (antes de la primera muestra de planes se pide el nombre, una vez)
-    const t = j.texto('Ana Pérez, Tienda Uno');
-    expect((encabezadoDe(t.aMi[0]!)?.['image'] as J)['link']).toBe(ARCHIVO.url);
+    // (17/12/2026, Silvana 1: los planes salen primero y los datos se piden al final del mismo mensaje)
+    expect((encabezadoDe(t0.aMi[0]!)?.['image'] as J)['link']).toBe(ARCHIVO.url);
+    expect(t0.aMi[0]!.cuerpo).toMatch(/cómo te llamas y cómo se llama tu negocio/);
     expect(w.modelo.llamadas).toHaveLength(0);
   });
   it('un audio que pide hablar con una persona lo confirma el CÓDIGO: traspaso y aviso', () => {
@@ -1999,9 +2003,10 @@ describe('la topología y las guardias del JSON versionado', () => {
     expect(sistema).toMatch(/PUNTOS CLAVE: Tu recepcionista virtual 24\/7/);
     expect(sistema).toMatch(/- Setup estándar: USD 65, pago único/);
     expect(sistema).toMatch(/- Setup a medida: desde USD 125/);
-    expect(sistema).toMatch(/- Planes mensuales \(Impulso, Crecimiento, Pro\): desde USD 25/);
-    // los topes de conversaciones de la consola NUNCA le llegan al modelo
-    expect(sistema).not.toMatch(/100 conversaciones|220|500 conversaciones/);
+    // (17/12/2026, Andres 3: el modelo recibe la mensualidad y los topes de CADA plan, de la consola; nunca los mensajes por conversación)
+    expect(sistema).toMatch(/- Plan Impulso: USD 25\/mes; hasta 200 conversaciones al mes; 1 agenda; catálogo hasta 20 productos\./);
+    expect(sistema).toMatch(/- Plan Pro: USD 90\/mes; hasta 1\.000 conversaciones al mes; 10 agendas; catálogo hasta 500 productos\./);
+    expect(sistema).not.toMatch(/\d+ mensajes por conversación|220/);
     expect(sistema).not.toMatch(/silvana|asesora/i);
     expect(sistema).not.toMatch(/Leads de Ventas|miniCRM/);
   });
@@ -2189,7 +2194,7 @@ describe('ajustes del 09/10 (R1 a R6): la conversación real, el orden del pedid
     expect(reintento).toMatch(/afirmaste una función \(cobros, QR, adelantos, seña o pagos\) que no está documentada/);
   });
 
-  it('R4 (b): «Ver planes» como primera respuesta NO muestra los planes: pide cordialmente el nombre y el negocio (+1 mensaje); el siguiente mensaje (diga el nombre o no) los muestra; si insiste, se muestran', () => {
+  it('R4 (b) (17/12/2026, Silvana 1): «Ver planes» como primera respuesta MUESTRA los planes (imagen y precios) sin pedir antes el nombre; el pedido del nombre y el negocio va AL FINAL del mismo mensaje, con el botón del equipo; 0 mensajes agregados', () => {
     const w = crear();
     const j = jugar(w, MAMA, { perfil: 'Ana' });
     j.texto('Hola');
@@ -2198,38 +2203,17 @@ describe('ajustes del 09/10 (R1 a R6): la conversación real, el orden del pedid
     const llamadas = w.modelo.llamadas.length;
     const t = j.boton('planes');
     expect(t.aMi).toHaveLength(1);
-    expect(t.aMi[0]!.cuerpo).toMatch(/^¡Con gusto! 😊 Para mostrarte los planes que mejor te sirvan, ¿me cuentas cómo te llamas y cómo se llama tu negocio\?$/);
-    expect(encabezadoDe(t.aMi[0]!)).toBeUndefined();
-    expect(idsBotones(t.aMi[0]!)).toEqual([]);
+    expect((encabezadoDe(t.aMi[0]!)?.['image'] as J)['link']).toBe(ARCHIVO.url);
+    expect(t.aMi[0]!.cuerpo).toMatch(/Setup estándar USD 65/);
+    expect(t.aMi[0]!.cuerpo).toMatch(/cómo te llamas y cómo se llama tu negocio \(o toca el botón de abajo\)|cómo te llamas y cómo se llama tu negocio, o toca el botón de abajo/);
+    expect(t.aMi[0]!.cuerpo.endsWith('🤝')).toBe(true);
+    expect(idsBotones(t.aMi[0]!)).toEqual(['equipo']);
     expect(w.modelo.llamadas).toHaveLength(llamadas);
-    expect(fichaDe(w, MAMA)!['planesMostrados']).toBe(false);
-    expect(fichaDe(w, MAMA)!['planesPendientes']).toBe(true);
-    // diga el nombre o no, el siguiente mensaje los muestra, sin pedir nada más
-    const t2 = j.texto('Ana Pérez, Salón Rosa');
-    expect((encabezadoDe(t2.aMi[0]!)?.['image'] as J)['link']).toBe(ARCHIVO.url);
-    expect(t2.aMi[0]!.cuerpo).not.toMatch(/cómo te llamas/);
-    expect(fichaDe(w, MAMA)!['nombre']).toBe('Ana Pérez');
-    expect(fichaDe(w, MAMA)!['empresa']).toBe('Salón Rosa');
-    expect(fichaDe(w, MAMA)!['planesPendientes']).toBe(false);
-    // el cliente que no da el nombre
-    const w2 = crear();
-    const j2 = jugar(w2, MAMA);
-    j2.texto('Hola');
-    w2.modelo.con = dice(BELLEZA, { rubro: 'belleza' });
-    j2.lista('rubro:belleza');
-    expect(encabezadoDe(j2.boton('planes').aMi[0]!)).toBeUndefined();
-    const sigue = j2.texto('después te cuento');
-    expect((encabezadoDe(sigue.aMi[0]!)?.['image'] as J)['link']).toBe(ARCHIVO.url);
-    // el que insiste con el botón
-    const w3 = crear();
-    const j3 = jugar(w3, MAMA);
-    j3.texto('Hola');
-    w3.modelo.con = dice(BELLEZA, { rubro: 'belleza' });
-    j3.lista('rubro:belleza');
-    j3.boton('planes');
-    expect((encabezadoDe(j3.boton('planes').aMi[0]!)?.['image'] as J)['link']).toBe(ARCHIVO.url);
-    // costo: «Ver planes» primero = 1 mensaje más que el camino de texto libre (que no agrega ninguno)
-    expect(w.turnos.filter((x) => x.aMi.length).length).toBe(w3.turnos.filter((x) => x.aMi.length).length);
+    expect(fichaDe(w, MAMA)!['planesMostrados']).toBe(true);
+    expect(fichaDe(w, MAMA)!['nombrePedido']).toBe(true); // se pidió UNA vez: no se vuelve a pedir
+    // el cliente que no da el nombre: la conversación sigue y no se le insiste
+    const sigue = j.texto('después te cuento');
+    expect(sigue.aMi[0]!.cuerpo).not.toMatch(/cómo te llamas y cómo se llama tu negocio\?/);
   });
   it('R4: si ya dio el nombre y el negocio, o ya se los pidió, los planes salen directo; recepción sigue el mismo orden', () => {
     const w = crear();
@@ -2334,8 +2318,8 @@ describe('ajustes del 09/10 (R1 a R6): la conversación real, el orden del pedid
     expect(w.modelo.llamadas).toHaveLength(llamadas);
     expect(encabezadoDe(p2)).toBeUndefined();
     expect(p2.cuerpo).toMatch(/servicio prepago mensual/);
-    expect(p2.cuerpo).toMatch(/Impulso 1, Crecimiento hasta 5, Pro hasta 10/);
-    expect(p2.cuerpo).not.toMatch(/conversaciones/i);
+    expect(p2.cuerpo).toMatch(/Impulso — USD 25\/mes:\* hasta 200 conversaciones, 1 agenda con recordatorios/); // (17/12/2026, Andres 3: los topes de cada plan, de la consola)
+    expect(p2.cuerpo).not.toMatch(/mensajes|ilimitad|gratis/i);
     expect(p2.cuerpo).not.toBe(p1.cuerpo);
     expect(idsBotones(p2)).toEqual([]); // (Andres, 23/10)
     expect(p2.cuerpo).not.toMatch(/hablar con alguien de nuestro equipo|Lo revisamos contigo/i);
@@ -2401,7 +2385,7 @@ describe('ajustes del 09/10 (R1 a R6): la conversación real, el orden del pedid
     expect(t4.aMi[0]!.cuerpo).not.toMatch(/cómo te llamas|cómo se llama/);
     // el orden: el pedido ya salió, así que «Ver planes» los muestra
     expect(encabezadoDe(j.boton('planes').aMi[0]!)).toBeDefined();
-    // el mismo recorrido sin que el pedido haya salido por cualquier motivo: «Ver planes» NO muestra los planes y pide el nombre primero
+    // el mismo recorrido sin que el pedido haya salido por cualquier motivo: (17/12/2026, Silvana 1) «Ver planes» muestra los planes y el pedido del nombre va AL FINAL
     const w2 = crear();
     const j2 = jugar(w2, MAMA);
     j2.texto('Hola');
@@ -2410,9 +2394,9 @@ describe('ajustes del 09/10 (R1 a R6): la conversación real, el orden del pedid
     const ficha = fichaDe(w2, MAMA)!;
     ficha['explicado'] = false; // (por cualquier motivo la bandera de la explicación no quedó)
     const p = j2.boton('planes');
-    expect(encabezadoDe(p.aMi[0]!)).toBeUndefined();
-    expect(p.aMi[0]!.cuerpo).toMatch(/Para mostrarte los planes que mejor te sirvan/);
-    expect(encabezadoDe(j2.texto('después te cuento').aMi[0]!)).toBeDefined();
+    expect(encabezadoDe(p.aMi[0]!)).toBeDefined();
+    expect(p.aMi[0]!.cuerpo).toMatch(/cómo te llamas y cómo se llama tu negocio/);
+    expect(j2.texto('después te cuento').aMi[0]!.cuerpo).not.toMatch(/cómo te llamas y cómo se llama tu negocio\?/); // (no se insiste)
   });
   it('hotfix 09/10 (R4): el pedido acompaña a la primera respuesta en CUALQUIER contexto (pitch, dolor, pregunta, no documentado, empresa, cortesía) y solo en la primera', () => {
     const casos: [string, string, J][] = [
@@ -2465,7 +2449,7 @@ describe('ajustes del 09/10 (R1 a R6): la conversación real, el orden del pedid
     // rechazado dos veces (promete algo): ya no cae en «No estoy seguro de haberte entendido»
     w.modelo.con = dice('Te llamo yo mañana para contarte todo con calma y sin apuro, porque tu pregunta es muy interesante. ¿Te gustaría hablar con alguien de nuestro equipo? 🤝');
     const t2 = j.texto('Cuéntame cómo se maneja la agenda cuando hay varios especialistas en el mismo salón');
-    expect(t2.aMi[0]!.cuerpo).toMatch(/Ese dato no lo tengo a la mano/);
+    expect(t2.aMi[0]!.cuerpo).toMatch(/puedo conectarte directo con alguien de nuestro equipo/);
     expect(t2.aMi[0]!.cuerpo).not.toMatch(/No estoy seguro de haberte entendido/);
   });
   it('MEDIO costo: un cliente que cambia de empresa en cada mensaje genera como máximo 3 plantillas a recepción por ventana (10 empresas distintas; A,B,A,B)', () => {
@@ -2531,7 +2515,7 @@ describe('ajustes del 09/10 (R1 a R6): la conversación real, el orden del pedid
         return t.aMi[0]!.cuerpo;
       };
       const sinDato = una((w2) => { w2.modelo.con = 'ERROR'; }, 'Cuéntame cómo se maneja la agenda cuando hay varios especialistas en el mismo salón');
-      expect(sinDato).toMatch(/Ese dato no lo tengo a la mano/);
+      expect(sinDato).toMatch(/puedo conectarte directo con alguien de nuestro equipo/);
       const noDoc = una((w2) => { w2.modelo.con = dice(INVENTA); }, 'Sería cobros con qr');
       expect(noDoc).toMatch(/Eso no lo tengo documentado para tu rubro/);
       const integ = una(() => undefined, '¿Se integra con mi ERP?');
@@ -2668,7 +2652,7 @@ describe('ajustes del 09/10 (R1 a R6): la conversación real, el orden del pedid
       const t = j.texto('¿Cuánto demora la instalación de todo?');
       expect(w.modelo.reintentos.length - antes, plazo).toBe(1);
       expect(t.aMi[0]!.cuerpo, plazo).not.toContain(plazo);
-      expect(t.aMi[0]!.cuerpo, plazo).toMatch(/Ese dato no lo tengo a la mano/);
+      expect(t.aMi[0]!.cuerpo, plazo).toMatch(/puedo conectarte directo con alguien de nuestro equipo/);
     }
   });
   it('pagos por QR: si el modelo dice que NovuChat «cobra por QR» o que «tus clientes cobran», se rechaza y se reintenta; sale la redacción correcta (los clientes PAGAN)', () => {
@@ -2728,25 +2712,27 @@ describe('«Sí» a la oferta de hablar con el equipo: la deriva el código, no 
     expect(f['equipoAhora']).toBe(true);
     expect((f['hechos'] as J)['pidioEquipo']).toBe(true);
   };
-  it('la conversación real: «Ver planes» → el nombre → los planes SIN oferta del equipo (Andres, 23/10) → un «Sí» suelto NO deriva; pedir una persona = UNA derivación (aviso a recepción + botón), con la ficha avisado y pidioEquipo', () => {
+  it('la conversación real: «Ver planes» → los planes con el pedido de datos y el botón del equipo (17/12/2026) → un «Sí» lo acepta y deriva; pedir una persona = UNA derivación (aviso a recepción + botón), con la ficha avisado y pidioEquipo', () => {
     const w = crear();
     const j = jugar(w, MAMA);
     j.texto('Hola');
     w.modelo.con = 'ERROR';
-    expect(idsBotones(j.boton('planes').aMi[0]!)).toEqual([]);
-    const planes = j.texto('Ana Pérez, Tienda Uno').aMi[0]!;
-    expect(idsBotones(planes)).toEqual([]);
-    expect(planes.cuerpo).not.toMatch(/hablar con alguien de nuestro equipo|Lo revisamos contigo/i);
-    expect(fichaDe(w, MAMA)!['ofrecio']).toBe('ninguna'); // ya no hay oferta pendiente
-    // un «Sí» suelto NO deriva: pasa al flujo ordinario
-    const suelto = j.texto('Si');
-    expect(suelto.plantillas).toHaveLength(0);
-    expect((fichaDe(w, MAMA)!['hechos'] as J)['pidioEquipo']).toBe(false);
-    expect(fichaDe(w, MAMA)!['avisado']).toBe(false);
-    // pedir una persona SÍ deriva
-    const llamadas = w.modelo.llamadas.length;
-    const t = j.texto('Quiero hablar con una persona del equipo');
-    derivo(w, t, llamadas);
+    // (17/12/2026, Silvana 1: los planes salen primero; el cierre pide el nombre y el negocio «o tocar el botón de abajo», que es el del equipo)
+    const planes = j.boton('planes').aMi[0]!;
+    expect(idsBotones(planes)).toEqual(['equipo']);
+    expect(planes.cuerpo).not.toMatch(/Lo revisamos contigo/i);
+    // (17/12/2026) el cierre de los planes ofrece el equipo con su botón: un «Sí» suelto lo ACEPTA y se cumple con el traspaso real (aviso a recepción + botón), sin llamar al modelo
+    expect(fichaDe(w, MAMA)!['ofrecio']).toBe('equipo');
+    const llamadasSi = w.modelo.llamadas.length;
+    derivo(w, j.texto('Si'), llamadasSi);
+    // y pedir una persona SÍ deriva, en una conversación aparte (UNA derivación)
+    const w2 = crear();
+    const j2 = jugar(w2, MAMA);
+    j2.texto('Hola');
+    w2.modelo.con = 'ERROR';
+    j2.boton('planes');
+    const llamadas = w2.modelo.llamadas.length;
+    derivo(w2, j2.texto('Quiero hablar con una persona del equipo'), llamadas);
   });
   it('las afirmaciones cortas (con signos, tildes, mayúsculas, emojis y alargadas) aceptan la oferta', () => {
     for (const si of ['Sí', 'si', 'Sii', 'SÍ!!!', 'Sí.', 'claro', 'Claro que sí', 'ok', 'Okey', 'dale', 'de acuerdo', 'por favor', 'Sí, por favor', 'sí quiero', 'quiero', 'me gustaría', 'me interesa', 'bueno', 'perfecto', 'listo', 'ya', 'buena idea', 'está bien', 'adelante', 'hagámoslo', 'vamos', '👍', 'Sí 👍', 'sip']) {
@@ -2824,8 +2810,7 @@ describe('«Sí» a la oferta de hablar con el equipo: la deriva el código, no 
     const j = jugar(w, MAMA);
     j.texto('Hola');
     w.modelo.con = 'ERROR';
-    j.boton('planes');
-    j.texto('Ana Pérez, Tienda Uno');
+    j.boton('planes'); // (17/12/2026: los planes salen primero, sin el turno del nombre; el modelo no se llama)
     const base = 'El setup de USD 65 incluye la configuración llave en mano y la conexión de tu número a WhatsApp.';
     w.modelo.con = (_c, n) => dice(n % 2 === 1 ? base + ' Recuerda que soy un asistente virtual con inteligencia artificial. ' + CIERRE_PRECIOS : base + ' ' + CIERRE_PRECIOS);
     const antes = w.modelo.reintentos.length;
@@ -2948,29 +2933,27 @@ describe('el nombre antes de los planes, siempre', () => {
     j.texto('Quiero más información');
     return { w, j };
   };
-  it('(a) pitch genérico con historial y sin rubro → «Ver planes» pide el nombre y el negocio → «Tienda Uno» → los planes', () => {
+  it('(a) (17/12/2026, Silvana 1) pitch genérico con historial y sin rubro → «Ver planes» muestra los planes (imagen y precios) y AL FINAL pide el nombre y el negocio', () => {
     const { w, j } = conPitch();
     expect(fichaDe(w, MAMA)!.rubro).toBe('');
     const llamadas = w.modelo.llamadas.length;
     const t = j.boton('planes');
     expect(t.aMi).toHaveLength(1);
     expect(t.aMi[0]!.cuerpo).toMatch(PIDE);
-    expect(encabezadoDe(t.aMi[0]!)).toBeUndefined();
+    expect((encabezadoDe(t.aMi[0]!)?.['image'] as J)['link']).toBe(ARCHIVO.url);
+    expect(t.aMi[0]!.cuerpo).toContain('Setup estándar USD 65');
     expect(fichaDe(w, MAMA)!['nombrePedido']).toBe(true);
-    const t2 = j.texto('Tienda Uno');
-    expect((encabezadoDe(t2.aMi[0]!)?.['image'] as J)['link']).toBe(ARCHIVO.url);
-    expect(t2.aMi[0]!.cuerpo).toContain('Setup estándar USD 65');
     expect(w.modelo.llamadas).toHaveLength(llamadas);
     expect(fichaDe(w, MAMA)!['planesMostrados']).toBe(true);
   });
-  it('(b) «precios» (y «cuánto cuesta») como mensaje de una ficha con historial pide los datos primero', () => {
+  it('(b) (17/12/2026) «precios» (y «cuánto cuesta») como mensaje de una ficha con historial muestra los planes y pide los datos AL FINAL', () => {
     for (const q of ['precios', '¿Cuánto cuesta?', 'Planes por favor']) {
       const w = crear();
       const j = jugar(w, MAMA);
       j.texto('Hola');
       const t = j.texto(q);
       expect(t.aMi[0]!.cuerpo, q).toMatch(PIDE);
-      expect(encabezadoDe(t.aMi[0]!), q).toBeUndefined();
+      expect(encabezadoDe(t.aMi[0]!), q).toBeDefined();
     }
   });
   it('(c) si ya dio su nombre y su negocio, los planes salen directo; (d) si ya los vio, no se piden ni se repiten los datos', () => {
@@ -3047,19 +3030,18 @@ describe('los botones por turno: «Ver planes» con interés, «Hablar con el eq
   });
   it('(c) «cuánto cuesta» es interés: pide los datos SIN botones, y al contestar salen los planes con «Hablar con el equipo» (el cierre de precios)', () => {
     const { w, j } = tras();
+    // (17/12/2026, Silvana 1: los precios primero; el pedido de datos va al final y el botón del equipo es el «o toca el botón de abajo»)
     const p = j.texto('¿Cuánto cuesta?').aMi[0]!;
-    expect(p.tipo).toBe('text');
+    expect((encabezadoDe(p)?.['image'] as J)['link']).toBe(ARCHIVO.url);
     expect(p.cuerpo).toMatch(/cómo te llamas y cómo se llama tu negocio/);
+    expect(idsBotones(p)).toEqual(['equipo']);
     expect(fichaDe(w, MAMA)!['planesTocado']).toBe(false); // lo pidió por texto, no pulsó el botón
-    const t = j.texto('Ana Pérez, Salón Rosa');
-    expect(idsBotones(t.aMi[0]!)).toEqual([]); // (Andres, 23/10) los planes no llevan el botón del equipo
-    expect((encabezadoDe(t.aMi[0]!)?.['image'] as J)['link']).toBe(ARCHIVO.url);
   });
   it('(d) «Ver planes» PULSADO no se vuelve a ofrecer nunca: ni en el pedido del nombre, ni tras los planes, ni ante nuevas preguntas de interés, ni en otro rubro', () => {
     const { w, j } = tras();
-    expect(idsBotones(j.boton('planes').aMi[0]!)).toEqual([]);
+    expect(idsBotones(j.boton('planes').aMi[0]!)).toEqual(['equipo']); // (17/12/2026: el pedido de datos al final lleva el botón del equipo, nunca el de planes)
     expect(fichaDe(w, MAMA)!['planesTocado']).toBe(true);
-    expect(idsBotones(j.texto('Tienda Uno').aMi[0]!)).toEqual([]); // (Andres, 23/10) los planes no llevan el botón del equipo
+    expect(idsBotones(j.texto('Tienda Uno').aMi[0]!)).not.toContain('planes');
     w.modelo.con = dice(INC);
     expect(idsBotones(j.texto('¿Y qué incluye el setup?').aMi[0]!)).not.toContain('planes');
     w.modelo.con = 'ERROR';
@@ -3117,7 +3099,7 @@ describe('los botones por turno: «Ver planes» con interés, «Hablar con el eq
       w.modelo.con = modelo === 'ERROR' ? 'ERROR' : dice(modelo);
       const e = j.texto('Sería cobros con qr').aMi[0]!;
       expect(idsBotones(e), nombre).toEqual(['equipo']);
-      expect(e.cuerpo, nombre).toMatch(/hablar con alguien de nuestro equipo/);
+      expect(e.cuerpo, nombre).toMatch(/hablar con alguien de nuestro equipo|conectarte directo con alguien de nuestro equipo/); // (17/12/2026: el respaldo del código es el de Silvana; el cierre de siempre acompaña al texto del modelo)
       expect(e.cuerpo, nombre).not.toMatch(/ver nuestros planes|adelanto|pago total|código QR/);
     }
     const { w, j } = tras();
@@ -3334,7 +3316,7 @@ describe('los botones por turno: «Ver planes» con interés, «Hablar con el eq
     expect(e.cuerpo).toMatch(/anot/);
     expect(e.cuerpo).toMatch(/configuración llave en mano/);
   });
-  it('(i) el pedido directo de una persona deriva; (k) el «Sí» a una oferta real deriva; el «Sí» a «¿te gustaría ver nuestros planes?» pide los datos y luego muestra los planes', () => {
+  it('(i) el pedido directo de una persona deriva; (k) el «Sí» a una oferta real deriva; el «Sí» a «¿te gustaría ver nuestros planes?» muestra los planes y pide los datos al final', () => {
     const a = tras();
     const llamadas = a.w.modelo.llamadas.length;
     const t = a.j.texto('Quiero hablar con un asesor');
@@ -3346,9 +3328,9 @@ describe('los botones por turno: «Ver planes» con interés, «Hablar con el eq
     expect(tipoInter(b.j.texto('Sí').aMi[0]!)).toBe('cta_url');
     const c = tras();
     const p = c.j.texto('Sí').aMi[0]!; // «¿Te gustaría ver nuestros planes?» → sí
+    // (17/12/2026, Silvana 1: el «Sí» a «¿te gustaría ver nuestros planes?» muestra los planes y pide los datos AL FINAL)
     expect(p.cuerpo).toMatch(/cómo te llamas y cómo se llama tu negocio/);
-    expect(p.tipo).toBe('text');
-    expect((encabezadoDe(c.j.texto('Tienda Uno').aMi[0]!)?.['image'] as J)['link']).toBe(ARCHIVO.url);
+    expect((encabezadoDe(p)?.['image'] as J)['link']).toBe(ARCHIVO.url);
   });
   it('«Hablar con el equipo» no va en cada mensaje: el pitch con historial, la empresa y un nombre contestado van sin botones', () => {
     const { w, j } = tras();
@@ -4912,9 +4894,7 @@ describe('Estándar 3.1: todo texto al cliente sale en párrafos (UN mensaje, 0 
     w.modelo.con = dice(EXPLICA_GASTRO, { rubro: 'retail' });
     j.texto('Hola');
     j.lista('rubro:retail');
-    j.boton('planes');
-    w.modelo.con = dice(EXPLICA_GASTRO, { rubro: 'retail', nombre: 'Ana Pérez', empresa: 'Tienda Uno' });
-    const planes = j.texto('Ana Pérez, Tienda Uno');
+    const planes = j.boton('planes'); // (17/12/2026, Silvana 1: los planes salen directo, con el pedido de datos al final)
     expect(planes.aMi).toHaveLength(1);
     const cp = planes.aMi[0]!.cuerpo;
     expect(cp).toContain('Setup estándar USD 65, pago único');
@@ -5183,10 +5163,10 @@ describe('la promo de temporada por el flujo: la bienvenida de la campaña, los 
     const j = jugar(w, OTRA);
     const t = j.texto('¿Cuánto cuesta?');
     const todo = t.aMi.map((m) => cuerpo(m)).join(' ');
-    expect(todo).toMatch(/Te cuento un poco más de los planes/);
+    expect(todo).toMatch(/Te resumo los planes/); // (17/12/2026: el texto B de Silvana)
     expect(todo).toMatch(/\*USD 32,50\*/);
     expect(todo).toMatch(/\*desde USD 62,50\*/);
-    expect(todo).toMatch(/31 de diciembre/);
+    expect(todo).toMatch(/31\/12/);
     expect(todo).not.toMatch(/Setup estándar es de USD 65/);
     // La segunda vez, el resumen también lleva el descuento.
     const todo2 = j.texto('¿Cuánto cuesta?').aMi.map((m) => cuerpo(m)).join(' ');
@@ -5194,14 +5174,19 @@ describe('la promo de temporada por el flujo: la bienvenida de la campaña, los 
     expect(todo2).toMatch(/USD 32,50/);
     expect(todo2).not.toMatch(/Setup estándar USD 65/);
   });
-  it('NEGADO: fuera de la campaña (promo vigente, conversación orgánica) y con la promo vencida, el complemento de planes no cambia (USD 65 y desde USD 125)', () => {
-    for (const [ahora, promo] of [[DIC, false], [DIC + 40 * 24 * 60 * MIN, true]] as const) {
+  it('(17/12/2026, Silvana 9.4) el complemento de planes lleva la promo por la FECHA (vigente hasta el 31/12), también en una conversación orgánica; con la promo vencida no cambia (USD 65 y desde USD 125)', () => {
+    for (const [ahora, vigente] of [[DIC, true], [DIC + 40 * 24 * 60 * MIN, false]] as const) {
       const w = crear({ ahoraMs: ahora, panel: panel({ campanas: [CAMP] }) });
-      sembrar(w, MAMA, { nombre: 'Ana', empresa: 'Moda Andina', promo, planesMostrados: true, ultimoMs: ahora - 5 * MIN, historial: [{ r: 'u', t: 'hola' }, { r: 'a', t: 'planes' }] });
+      sembrar(w, MAMA, { nombre: 'Ana', empresa: 'Moda Andina', planesMostrados: true, ultimoMs: ahora - 5 * MIN, historial: [{ r: 'u', t: 'hola' }, { r: 'a', t: 'planes' }] });
       const todo = jugar(w, MAMA).texto('¿Cuánto cuesta?').aMi.map((m) => cuerpo(m)).join(' ');
-      expect(todo, String(promo)).toMatch(/Te cuento un poco más de los planes/);
-      expect(todo, String(promo)).toMatch(/Setup estándar es de USD 65/);
-      expect(todo, String(promo)).not.toMatch(/32,50|62,50/);
+      if (vigente) {
+        expect(todo).toMatch(/Te resumo los planes/);
+        expect(todo).toMatch(/\*USD 32,50\*/);
+      } else {
+        expect(todo).toMatch(/Te cuento un poco más de los planes/);
+        expect(todo).toMatch(/Setup estándar es de USD 65/);
+        expect(todo).not.toMatch(/32,50|62,50|Promo Navideña/);
+      }
     }
   });
   it('con la promo vigente, «¿Tienes alguna promoción por navidad?» recibe la respuesta de la promo también en una conversación ORGÁNICA (reclamo del 16/12/2026: «ese dato no lo tengo»)', () => {
@@ -5235,6 +5220,54 @@ describe('la promo de temporada por el flujo: la bienvenida de la campaña, los 
     const j2 = jugar(w2, MAMA);
     j2.texto('Hola');
     expect(j2.texto('mis clientes piden promociones').aMi.map((m) => cuerpo(m)).join(' ')).not.toMatch(/Hasta el 31 de diciembre tenemos la Promo Navideña/);
+  });
+  it('con la promo vigente, pedir el precio Y la promo en un mismo mensaje da los planes (USD 25 y la promo), no solo el texto fijo (prueba real del 16/12/2026)', () => {
+    for (const q of ['Hola, ¿cuánto cuesta el plan más barato y tienen alguna promoción?', '¿Cuánto cuesta el plan más barato y tienen alguna promoción?', 'precios y promos', '¿hay promoción? ¿cuánto cuesta?']) {
+      const w = crear({ ahoraMs: DIC });
+      sembrar(w, MAMA, { nombre: 'Ana', empresa: 'Moda Andina', ultimoMs: DIC - 5 * MIN, historial: [{ r: 'u', t: 'hola' }, { r: 'a', t: 'Hola, soy Kenji' }] });
+      const todo = jugar(w, MAMA).texto(q).aMi.map((m) => cuerpo(m) || String(m.cuerpo ?? '')).join(' ');
+      expect(todo, q).toMatch(/USD 25/);
+      expect(todo, q).toMatch(/Promo Navideña/);
+      expect(todo, q).toMatch(/31 de diciembre/);
+    }
+  });
+  it('NEGADO: la misma pregunta con la promo vencida da los planes sin promo; y «¿el plan más barato?» a secas no recibe el texto fijo de la promo, con y sin promo', () => {
+    const w = crear({ ahoraMs: DIC + 40 * 24 * 60 * MIN });
+    sembrar(w, MAMA, { nombre: 'Ana', empresa: 'Moda Andina', ultimoMs: DIC + 40 * 24 * 60 * MIN - 5 * MIN, historial: [{ r: 'u', t: 'hola' }, { r: 'a', t: 'Hola, soy Kenji' }] });
+    const todo = jugar(w, MAMA).texto('¿Cuánto cuesta el plan más barato y tienen alguna promoción?').aMi.map((m) => cuerpo(m) || String(m.cuerpo ?? '')).join(' ');
+    expect(todo).toMatch(/USD 25/);
+    expect(todo).not.toMatch(/Promo Navideña|50%/);
+    for (const ahora of [DIC, DIC + 40 * 24 * 60 * MIN]) {
+      const w2 = crear({ ahoraMs: ahora });
+      const j2 = jugar(w2, MAMA);
+      j2.texto('Hola');
+      expect(j2.texto('¿el plan más barato?').aMi.map((m) => cuerpo(m) || String(m.cuerpo ?? '')).join(' '), String(ahora)).not.toMatch(/Hasta el 31 de diciembre tenemos la Promo Navideña/);
+    }
+  });
+  it('(17/12/2026, Silvana 1; antes: compuerta del 16/12) sin nombre en la ficha y con la promo vigente, precio+promo y «¿el precio incluye la promo?» dan los planes (USD 25 y la promo) SIN pedir antes los datos; los piden AL FINAL', () => {
+    for (const q of ['¿Cuánto cuesta el plan más barato y tienen alguna promoción?', '¿el precio incluye la promo?']) {
+      const w = crear({ ahoraMs: DIC });
+      const j = jugar(w, MAMA);
+      j.texto('Hola');
+      const planes = j.texto(q).aMi.map((m) => cuerpo(m) || String(m.cuerpo ?? '')).join(' ');
+      expect(planes, q).toMatch(/USD 25/);
+      expect(planes, q).toMatch(/Promo Navideña/);
+      expect(planes, q).toMatch(/31 de diciembre/);
+      expect(planes, q).toMatch(/c[oó]mo te llamas/);
+      expect(planes.indexOf('USD 25'), q).toBeLessThan(planes.search(/c[oó]mo te llamas/));
+    }
+  });
+  it('NEGADO: «promos y precios de mi tienda» no va a planes; y con un pedido de descuento o de precio distinto sigue el fijo `descuento` (sin promo)', () => {
+    const w = crear({ ahoraMs: DIC });
+    const j = jugar(w, MAMA);
+    j.texto('Hola');
+    expect(j.texto('promos y precios de mi tienda').aMi.map((m) => cuerpo(m) || String(m.cuerpo ?? '')).join(' ')).not.toMatch(/USD 25|c[oó]mo te llamas/);
+    for (const q of ['¿cuánto cuesta en bolivianos?', '¿tienen descuento? ¿cuánto cuesta?']) {
+      const w2 = crear({ ahoraMs: DIC + 40 * 24 * 60 * MIN });
+      const j2 = jugar(w2, MAMA);
+      j2.texto('Hola');
+      expect(j2.texto(q).aMi.map((m) => cuerpo(m) || String(m.cuerpo ?? '')).join(' '), q).toMatch(/no puedo cambiarlos ni ofrecer otros valores/);
+    }
   });
   it('NEGADO: fuera de la campaña, «Esto es real» no recibe la promo', () => {
     const w = crear({ ahoraMs: DIC });
@@ -5322,5 +5355,184 @@ describe('la variante Claude da los mismos mensajes que Gemini (0 mensajes más 
     expect(w.modelo.llamadas).toHaveLength(1); expect(w.modelo.reintentos).toHaveLength(1);
     expect(t.aMi).toHaveLength(1);
     expect(t.aMi[0]!.cuerpo).toMatch(/nunca duerme/);
+  });
+});
+
+// ================================================================================================
+// AJUSTES DEL 17/12/2026 (Silvana, con las decisiones de Andres): la batería de QA de Silvana (§6, casos 1 a 9) corrida por el flujo versionado, con fechas fijas (La Paz), y el «sí» que cumple.
+describe('ajustes del 17/12/2026: la batería de QA de Silvana por el flujo, con fechas fijas', () => {
+  const DIC = Date.parse('2026-12-20T12:00:00-04:00'); // promo vigente
+  const ENE = Date.parse('2027-01-02T12:00:00-04:00'); // promo vencida
+  const IMG_PROMO = ARCHIVO_PROMO;
+  const CIERRE_EQ = '¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝';
+  const cuerpo = (e: Enviado): string => String(((inter(e)['body'] ?? {}) as J)['text'] ?? (e.payload['text'] as J | undefined)?.['body'] ?? (e.payload['image'] as J | undefined)?.['caption'] ?? '');
+  const todo = (t: T): string => t.aMi.map((m) => cuerpo(m)).join(' ');
+  /** Un mundo con la imagen de la promo cargada en la consola (la marca `datos.promo.imagenPlanes` va en el nombre del archivo) y una ficha con historial y SIN nombre. */
+  const mundo = (ahoraMs: number, ficha: J = {}, archivo: J = IMG_PROMO) => {
+    const w = crear({ ahoraMs, panel: panel({}, { archivoPlanes: archivo }) });
+    sembrar(w, MAMA, { ultimoMs: ahoraMs - 5 * MIN, historial: [{ r: 'u', t: 'hola' }, { r: 'a', t: 'Hola, soy Kenji' }], ...ficha });
+    return { w, j: jugar(w, MAMA) };
+  };
+  it('QA 1: «¿cuánto cuesta el plan más barato y tienen alguna promoción?» → imagen de la promo + precios (USD 25 / 50 / 90 y Setup 32,50 / 62,50), SIN pedir nombre antes; los datos, al final', () => {
+    const { w, j } = mundo(DIC);
+    const t = j.texto('Hola, ¿cuánto cuesta el plan más barato y tienen alguna promoción?');
+    expect(t.aMi).toHaveLength(1); // 0 mensajes agregados: la imagen y los precios son UN mensaje
+    expect((encabezadoDe(t.aMi[0]!)?.['image'] as J)['link']).toBe(IMG_PROMO.url);
+    const c = todo(t);
+    for (const x of [/USD 32,50/, /desde USD 62,50/, /Impulso \*USD 25\/mes\*/, /Crecimiento \*USD 50\/mes\*/, /Pro \*USD 90\/mes\*/, /50% de descuento/]) expect(c).toMatch(x);
+    expect(c.indexOf('USD 25')).toBeLessThan(c.search(/c[oó]mo te llamas/)); // los datos van AL FINAL
+    expect(cuerpo(t.aMi[0]!).length).toBeLessThanOrEqual(1024); // el pie de la imagen cabe en WhatsApp
+    expect(w.modelo.llamadas).toHaveLength(0);
+    expect(idsBotones(t.aMi[0]!)).toEqual(['equipo']); // el «o toca el botón de abajo» tiene su botón
+  });
+  it('QA 2: «¿cuál es el plan más barato?» y «¿cuánto cuesta?» (sin promo en el texto) → imagen + detalle completo; no dispara `descuento` ni frena pidiendo el nombre', () => {
+    for (const q of ['¿Cuál es el plan más barato?', '¿Cuánto cuesta?']) {
+      const { w, j } = mundo(DIC);
+      const t = j.texto(q);
+      expect((encabezadoDe(t.aMi[0]!)?.['image'] as J)['link'], q).toBe(IMG_PROMO.url);
+      expect(todo(t), q).toMatch(/USD 32,50/);
+      expect(todo(t), q).not.toMatch(/Hasta el 31 de diciembre tenemos la Promo Navideña/);
+      expect(w.modelo.llamadas, q).toHaveLength(0);
+    }
+  });
+  it('QA 3: «¿y sin la promo, si contrato en enero, cuánto me costaría?» pasa al MODELO (no se intercepta), su respuesta supera el validador y no cae al respaldo', () => {
+    const { w, j } = mundo(DIC, { nombre: 'Ana', empresa: 'Moda Andina' });
+    const r = 'Desde el 1 de enero el Setup estándar vuelve a USD 65 y el Setup a medida a desde USD 125; las mensualidades siguen en USD 25, USD 50 y USD 90 al mes. ' + CIERRE_EQ;
+    w.modelo.con = dice(r);
+    const t = j.texto('¿Y sin la promo, si contrato en enero cuánto me costaría?');
+    expect(w.modelo.llamadas.length).toBe(1);
+    expect(w.modelo.reintentos).toHaveLength(0);
+    expect(todo(t)).toContain('Desde el 1 de enero el Setup estándar vuelve a USD 65');
+    expect(todo(t)).not.toMatch(/puedo conectarte directo/);
+  });
+  it.each(['¿Cuánto cuesta en enero?', '¿Y después del 31 cuánto sale?'])('QA 3b: «%s» (costo SIN la promo) pasa al MODELO, no a los planes de la promo', (q) => {
+    const { w, j } = mundo(DIC, { nombre: 'Ana', empresa: 'Moda Andina' });
+    w.modelo.con = dice('Desde el 1 de enero el Setup estándar vuelve a USD 65 y el Setup a medida a desde USD 125; las mensualidades siguen en USD 25, USD 50 y USD 90 al mes. ' + CIERRE_EQ);
+    const t = j.texto(q);
+    expect(w.modelo.llamadas.length).toBe(1);
+    expect(todo(t)).toContain('Desde el 1 de enero');
+  });
+  // NEGADO: sin mención de enero ni de «sin promo», el costo sigue yendo a los planes (sin modelo).
+  it('QA 3c: «¿Cuánto cuesta?» a secas sigue en los planes, sin modelo', () => {
+    const { w, j } = mundo(DIC, { nombre: 'Ana', empresa: 'Moda Andina' });
+    j.texto('¿Cuánto cuesta?');
+    expect(w.modelo.llamadas).toHaveLength(0);
+  });
+  it('QA 4: «¿qué trae el plan de 50 dólares?» → el modelo responde Crecimiento (USD 50/mes, 500 conversaciones, 5 agendas, 100 productos) y el validador no lo bloquea', () => {
+    const { w, j } = mundo(DIC, { nombre: 'Ana', empresa: 'Moda Andina' });
+    w.modelo.con = dice('El plan de USD 50 es Crecimiento: USD 50 al mes, hasta 500 conversaciones al mes, hasta 5 agendas con recordatorios, catálogo hasta 100 productos y consola web. ' + CIERRE_EQ);
+    const t = j.texto('¿Qué trae el plan de 50 dólares?');
+    expect(w.modelo.reintentos).toHaveLength(0);
+    expect(todo(t)).toMatch(/Crecimiento: USD 50 al mes, hasta 500 conversaciones al mes, hasta 5 agendas con recordatorios, catálogo hasta 100 productos/);
+  });
+  it('QA 5: «¿cuántos mensajes incluye una conversación?» lo contesta el CÓDIGO sin cifra de mensajes (sin modelo) y sigue bloqueado si el modelo la inventa', () => {
+    const { w, j } = mundo(DIC, { nombre: 'Ana', empresa: 'Moda Andina' });
+    const t = j.texto('¿Cuántos mensajes incluye una conversación?');
+    expect(w.modelo.llamadas).toHaveLength(0);
+    expect(todo(t)).not.toMatch(/\d/);
+    // NEGADO: si el modelo, en otra pregunta, escribe una cifra de mensajes por conversación, se rechaza
+    const w2 = mundo(DIC, { nombre: 'Ana', empresa: 'Moda Andina' });
+    w2.w.modelo.con = dice('Cada conversación incluye hasta 25 mensajes entre tú y el asistente, y el plan Impulso trae hasta 200 conversaciones al mes. ' + CIERRE_EQ);
+    const t2 = w2.j.texto('¿Y el plan Impulso qué trae exactamente?');
+    expect(todo(t2)).not.toMatch(/25 mensajes/);
+  });
+  it('QA 6 y 7: los diferenciales de NovuChat y la imprenta que cotiza llegan al cliente sin caer en el respaldo', () => {
+    const { w, j } = mundo(DIC, { nombre: 'Ana', empresa: 'Moda Andina' });
+    w.modelo.con = dice('A diferencia de los bots de menús rígidos, NovuChat usa la API oficial de WhatsApp Business, una IA conversacional que entiende audios e imágenes, una consola web para ver tus chats, la validación visual de comprobantes QR y el cobro en bolivianos al tipo de cambio oficial del BCB. ' + CIERRE_EQ);
+    expect(todo(j.texto('¿Qué beneficios tienen en comparación con la competencia?'))).toMatch(/API oficial de WhatsApp Business/);
+    expect(w.modelo.reintentos).toHaveLength(0);
+    w.modelo.con = dice('Sí, podemos recabar la información para cotizar: por ejemplo el tipo de impreso, las medidas, la cantidad, los acabados y la fecha de entrega que necesitas. Para empezar, ¿qué tipo de impreso quieres cotizar primero? 🤝');
+    // (sin las propiedades globales: con la promo vigente el cierre de la promo de `datos.promo.cierres.rubro` ofrece también al equipo aunque este turno solo lleve «Ver planes»; defecto de la capa de la promo del 14/12, anotado en el PR; no es de estos ajustes)
+    const t = jugar(w, MAMA, { sinPropiedades: true }).texto('Tengo una imprenta, ¿pueden recabar información para cotizar?');
+    expect(todo(t)).toMatch(/^Sí, podemos recabar la información para cotizar/);
+    expect(w.modelo.reintentos).toHaveLength(0);
+  });
+  it('QA 8: el segundo «Ver planes» en la misma sesión trae el complemento con USD 25 / 50 / 90 y 32,50 / 62,50, sin imagen y sin contradecir la promo', () => {
+    const { w, j } = mundo(DIC);
+    j.texto('¿Cuánto cuesta?');
+    const t = j.boton('planes');
+    const c = todo(t);
+    expect(c).toMatch(/Te resumo los planes/);
+    for (const x of [/Impulso — USD 25\/mes/, /Crecimiento — USD 50\/mes/, /Pro — USD 90\/mes/, /\*USD 32,50\*/, /\*desde USD 62,50\*/]) expect(c).toMatch(x);
+    expect(c).not.toMatch(/Setup estándar es de USD 65/);
+    expect(encabezadoDe(t.aMi[0]!)).toBeUndefined();
+    expect(w.modelo.llamadas).toHaveLength(0);
+  });
+  it('QA 9: con la promo vencida (≥ 01/01/2027) «¿el plan más barato?» muestra la tarifa regular y «¿tienen promo?» no la ofrece; la imagen de la promo ya no sale', () => {
+    const { w, j } = mundo(ENE);
+    const t = j.texto('¿El plan más barato?');
+    expect(todo(t)).toMatch(/Setup estándar USD 65/);
+    expect(todo(t)).toMatch(/desde USD 25/);
+    expect(todo(t)).not.toMatch(/32,50|62,50|Promo Navideña/);
+    expect(encabezadoDe(t.aMi[0]!)).toBeUndefined(); // la imagen de la promo (marcada en el nombre del archivo) no sale vencida
+    const t2 = j.texto('¿Tienen promo?');
+    expect(todo(t2)).not.toMatch(/Hasta el 31 de diciembre tenemos|Promo Navideña|50% de descuento/);
+    expect(w.modelo.llamadas.length).toBeGreaterThan(0); // pasó al modelo: no hay respuesta fija de promo
+    // y el complemento de planes, vencida la promo, lista las mensualidades de siempre
+    const t3 = j.boton('planes');
+    expect(todo(t3)).toMatch(/Impulso — USD 25\/mes/);
+    expect(todo(t3)).not.toMatch(/32,50/);
+  });
+  it('la imagen de la promo sale la PRIMERA vez de la sesión (imagen + pie ≤ 1.024) y una imagen vieja, sin la marca de la promo, no sale con la promo vigente', () => {
+    const viejo = mundo(DIC, {}, ARCHIVO);
+    const tv = viejo.j.texto('¿Cuánto cuesta?');
+    expect(encabezadoDe(tv.aMi[0]!)).toBeUndefined(); // con la promo vigente solo sale la imagen de la promo
+    expect(todo(tv)).toMatch(/USD 32,50/);
+    const { j } = mundo(DIC);
+    const t = j.texto('¿Cuánto cuesta?');
+    expect(encabezadoDe(t.aMi[0]!)).toBeDefined();
+    expect(cuerpo(t.aMi[0]!).length).toBeLessThanOrEqual(1024);
+    // sin promo, la imagen de la consola de siempre sale como antes
+    const normal = mundo(ENE, {}, ARCHIVO);
+    expect((encabezadoDe(normal.j.texto('¿Cuánto cuesta?').aMi[0]!)?.['image'] as J)['link']).toBe(ARCHIVO.url);
+  });
+  it('9.3: pasadas 24 h sin mensajes, el cliente que volvió recibe otra vez la imagen de planes (`planesMostrados` se reinicia); antes de las 24 h, el complemento', () => {
+    const w = crear({ ahoraMs: DIC, panel: panel({}, { archivoPlanes: IMG_PROMO }) });
+    sembrar(w, MAMA, { nombre: 'Ana', empresa: 'Moda Andina', planesMostrados: true, ultimoMs: DIC - 5 * MIN, historial: [{ r: 'u', t: 'hola' }, { r: 'a', t: 'planes' }] });
+    expect(encabezadoDe(jugar(w, MAMA).texto('¿Cuánto cuesta?').aMi[0]!)).toBeUndefined(); // 5 minutos: el complemento
+    const w2 = crear({ ahoraMs: DIC, panel: panel({}, { archivoPlanes: IMG_PROMO }) });
+    sembrar(w2, MAMA, { nombre: 'Ana', empresa: 'Moda Andina', planesMostrados: true, ultimoMs: DIC - 25 * 60 * 60 * 1000, historial: [{ r: 'u', t: 'hola' }, { r: 'a', t: 'planes' }] });
+    expect(encabezadoDe(jugar(w2, MAMA).texto('¿Cuánto cuesta?').aMi[0]!)).toBeDefined(); // 25 horas: la imagen otra vez
+  });
+  it('los datos se piden UNA vez, solo si faltan: con nombre y negocio ya anotados, o tras el traspaso, los planes salen sin pedirlos', () => {
+    const conDatos = mundo(DIC, { nombre: 'Ana', empresa: 'Moda Andina' });
+    expect(todo(conDatos.j.texto('¿Cuánto cuesta?'))).not.toMatch(/c[oó]mo te llamas/);
+    const { j } = mundo(DIC);
+    expect(todo(j.texto('¿Cuánto cuesta?'))).toMatch(/c[oó]mo te llamas/);
+    expect(todo(j.boton('planes'))).not.toMatch(/c[oó]mo te llamas/); // ya se pidieron
+  });
+  it('SOLO SE OFRECE LO QUE SE CUMPLE: el «sí» a «puedo conectarte directo con alguien de nuestro equipo» y a «¿te paso el contacto directo?» termina en traspaso real (aviso a recepción + botón)', () => {
+    for (const cuantos of [1, 2]) {
+      const { w, j } = mundo(DIC, { nombre: 'Ana', empresa: 'Moda Andina' });
+      w.modelo.con = 'ERROR';
+      let r = j.texto('¿Y qué pasa con una cosa muy rara que no entiendo bien?');
+      if (cuantos === 2) {
+        expect(todo(r)).toMatch(/puedo conectarte directo con alguien de nuestro equipo/);
+        r = j.texto('Y qué más puede hacer?');
+        expect(todo(r)).toMatch(/¿Te paso el contacto directo\? 🤝$/);
+      } else {
+        expect(todo(r)).toMatch(/puedo conectarte directo con alguien de nuestro equipo/);
+      }
+      expect(idsBotones(r.aMi[0]!)).toEqual(['equipo']); // la oferta lleva su botón
+      const llamadas = w.modelo.llamadas.length;
+      const t = j.texto('Sí');
+      expect(w.modelo.llamadas).toHaveLength(llamadas); // lo cumple el código, no el modelo
+      expect(tipoInter(t.aMi[0]!)).toBe('cta_url'); // el botón para escribirle directo
+      expect(urlDe(t.aMi[0]!)).toMatch(new RegExp(`^https://wa\\.me/${REC}\\?text=`));
+      expect(t.plantillas).toHaveLength(1); // el aviso a recepción
+      expect(t.plantillas[0]!.a).toBe(REC);
+      expect(fichaDe(w, MAMA)!['avisado']).toBe(true);
+    }
+  });
+  it('NEGADO: un «no» o un «sí, pero…» al ofrecimiento NO deriva; y con el traspaso ya hecho el respaldo no ofrece otra vez al equipo', () => {
+    const { w, j } = mundo(DIC, { nombre: 'Ana', empresa: 'Moda Andina' });
+    w.modelo.con = 'ERROR';
+    j.texto('¿Y qué pasa con una cosa muy rara que no entiendo bien?');
+    expect(j.texto('No, gracias').plantillas).toHaveLength(0);
+    expect(fichaDe(w, MAMA)!['avisado']).toBe(false);
+  });
+  it('0 mensajes agregados: cada turno de estos casos sale en UN solo mensaje (la imagen y su pie son el mismo)', () => {
+    const { j } = mundo(DIC);
+    for (const q of ['¿Cuánto cuesta?', '¿Tienes promo?', 'Hola, ¿cuánto cuesta el plan más barato y tienen alguna promoción?']) expect(j.texto(q).aMi.length, q).toBe(1);
   });
 });

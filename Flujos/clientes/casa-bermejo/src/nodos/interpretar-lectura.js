@@ -12,11 +12,11 @@ const previo = ($input.first() || {}).json || {};
 const from = String(t.from || '');
 const esAr = ceMercadoDePrefijo(from) === 'AR';
 const resp = cnPrimero('Describir documento') || cnPrimero('Describir imagen');
-// Argentina lee además `alias` y `operacion` (`bmLecturaAlias`); Bolivia sigue con los seis campos de siempre (su cuerpo al servidor no cambia).
-const lectura = esAr ? bmLecturaAlias(resp) : cbLectura(resp);
+// Argentina lee además `alias` y `operacion` (`aaLectura`, pieza común de Cobros); Bolivia sigue con los seis campos de siempre (su cuerpo al servidor no cambia).
+const lectura = esAr ? aaLectura(resp) : cbLectura(resp);
 const ficha = CN_TENANT.fichaVigente(cnFichaDe(cnMapaDeFichas(false).mapa, from), Number(t.ahoraMs) || Date.now());
 // El cotejo de Argentina: el cuerpo de `cotejarAliasArs`. El teléfono es el del mensaje; el pedido, el que anotó el código en la ficha. Sin alias abierto o con un dato mal formado, no se coteja.
-const cuerpoAlias = esAr && ficha.aliasEstado === 'abierto' ? bmCuerpoCotejarAlias(ficha.aliasPedidoId, from, String(t.mensajeId || ''), lectura.legible, lectura.leido) : null;
+const cuerpoAlias = esAr && ficha.aliasEstado === 'abierto' ? aaCuerpoCotejar(ficha.aliasPedidoId, from, String(t.mensajeId || ''), lectura.legible, lectura.leido) : null;
 const ruta = cbRutaGuardada(cnPrimero('Guardar comprobante'));
 const cobro = pnlCobro(pnlPanelDe(cnPrimero('Traer configuración')));
 const hayCobro = cobro.modo === 'real' && (cobro.pendiente || cobro.enRevision || cobro.vencidoHaceMin !== null);

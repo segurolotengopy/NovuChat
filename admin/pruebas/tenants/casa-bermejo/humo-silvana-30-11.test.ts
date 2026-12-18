@@ -1,13 +1,13 @@
 /**
  * PR del humo de Silvana (30/11/2026), meta cerrada «BERMEJO_meta-cerrada-pr-humo-silvana». Corre el JSON versionado con el n8n de mentira.
- *   A. La aclaración del ENVÍO que viaja con la ciudad se guarda aunque diga «envio», «flota», «retirar»…: solo la rechaza lo que rechaza `bmEsControl` y un número largo. La ciudad conserva todas sus reglas.
+ *   A. La aclaración del ENVÍO que viaja con la ciudad se guarda aunque diga «envio», «flota», «retirar»…: solo la rechaza lo que rechaza `vxEsControl` y un número largo. La ciudad conserva todas sus reglas.
  *   B. La pregunta de ubicación y horario la contesta el código en las redacciones vecinas; las negadas no disparan la respuesta de la tienda.
  */
 import { describe, expect, it } from 'vitest';
 import { RUTAS_RELATIVAS_E3 } from './librerias-comunes-e3';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cargarFuente } from '../../core/fuente-vm';
+import { cargarFuenteConDatos } from './datos-del-comercio';
 import { ANA, catalogoOk, crear, hablar, modelo, modeloSano, mLista, mTexto, mToque, completarEnvio, type Opciones } from './mundo';
 
 type Mund = ReturnType<typeof crear>;
@@ -33,18 +33,19 @@ const conCiudad = (texto: string): { m: Mund; resumen: Turno } => {
 const FLUJOS = join(dirname(fileURLToPath(import.meta.url)), '../../../../Flujos/experimental');
 const RUTAS = [
   '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
-  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/negativa-sin-respaldo.js','../src/core/texto/filtro-redaccion-opciones.js', '../src/modulos/venta-digital/texto-del-modelo.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../src/modulos/pedidos/pedido-con-qr-abierto.js', '../src/modulos/pedidos/destino-unico.js', '../src/modulos/catalogo-web/moneda-del-carrito.js', '../src/modulos/pedidos/envio.js', '../src/core/conversacion/respuesta-coherente.js', '../src/modulos/pedidos/consultas-del-cliente.js', ...RUTAS_RELATIVAS_E3, '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
+  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/negativa-sin-respaldo.js','../src/core/texto/filtro-redaccion-opciones.js', '../src/modulos/venta-digital/texto-del-modelo.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../src/modulos/pedidos/pedido-con-qr-abierto.js', '../src/modulos/pedidos/destino-unico.js', '../src/modulos/catalogo-web/moneda-del-carrito.js', '../src/modulos/pedidos/envio.js', '../src/core/conversacion/respuesta-coherente.js', '../src/modulos/pedidos/consultas-del-cliente.js', ...RUTAS_RELATIVAS_E3, '../clientes/casa-bermejo/src/lib/externo-base.js', '../clientes/casa-bermejo/src/lib/externo-motor.js', '../clientes/casa-bermejo/src/lib/externo-pedido.js', '../clientes/casa-bermejo/src/lib/externo-resolver.js', '../clientes/casa-bermejo/src/lib/externo-modelo.js', '../src/modulos/venta-digital/nodos/_comun.js',
+  '../src/core/texto/frase.js', '../src/modulos/venta-digital/datos-del-comercio.js',   // E4: los rótulos del documento son dato del comercio (`vdDato`)
 ].map((r) => join(FLUJOS, r));
-const F = cargarFuente<Record<string, (...a: unknown[]) => { ciudad: string; aclaracion: string }>>(RUTAS, ['bmCiudadYAclaracion']);
+const F = cargarFuenteConDatos<Record<string, (...a: unknown[]) => { ciudad: string; aclaracion: string }>>(RUTAS, ['vxCiudadYAclaracion']);
 
 describe('A. la función con salto de línea (la entrada del flujo junta las líneas con cbLinea antes de llegar aquí; la función las trata como separador)', () => {
   it('«La Paz\\nenvio por flota Zona Sur»: ciudad y aclaración', () => {
-    expect(F['bmCiudadYAclaracion']!('La Paz\nenvio por flota Zona Sur', [])).toEqual({ ciudad: 'La Paz', aclaracion: 'envio por flota Zona Sur' });
+    expect(F['vxCiudadYAclaracion']!('La Paz\nenvio por flota Zona Sur', [])).toEqual({ ciudad: 'La Paz', aclaracion: 'envio por flota Zona Sur' });
   });
   it('NEGADO: con salto de línea la aclaración también descarta el control y el número largo, y la ciudad conserva sus reglas', () => {
-    expect(F['bmCiudadYAclaracion']!('La Paz\ngracias', []).aclaracion).toBe('');
-    expect(F['bmCiudadYAclaracion']!('La Paz\n71234567', []).aclaracion).toBe('');
-    expect(F['bmCiudadYAclaracion']!('envio por flota\nZona Sur', [])).toEqual({ ciudad: '', aclaracion: '' });
+    expect(F['vxCiudadYAclaracion']!('La Paz\ngracias', []).aclaracion).toBe('');
+    expect(F['vxCiudadYAclaracion']!('La Paz\n71234567', []).aclaracion).toBe('');
+    expect(F['vxCiudadYAclaracion']!('envio por flota\nZona Sur', [])).toEqual({ ciudad: '', aclaracion: '' });
   });
 });
 
@@ -69,7 +70,7 @@ describe('A. la aclaración del envío se guarda', () => {
       expect(JSON.stringify(q.llamadas.ingesta)).toContain(aclaracion);
     });
   }
-  // NEGADO: lo que `bmEsControl` rechaza y el número largo no se guardan como aclaración (la ciudad sí).
+  // NEGADO: lo que `vxEsControl` rechaza y el número largo no se guardan como aclaración (la ciudad sí).
   const NO = ['La Paz, gracias', 'La Paz, adiós', 'La Paz, quiero pagar', 'La Paz, pago por QR', 'La Paz, envio y pago en efectivo','La Paz, quiero hablar con una persona', 'La Paz, me haces un descuento', 'La Paz, CI 4412345', 'La Paz, mi celular 71234567'];
   for (const texto of NO) {
     it(`NEGADO «${texto}»: la aclaración queda vacía`, () => {

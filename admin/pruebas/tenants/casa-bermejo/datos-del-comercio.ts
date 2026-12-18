@@ -17,7 +17,7 @@ export function configBaseDeLosDatos(): Record<string, string> {
 }
 
 /**
- * Como `cargarFuente`, con un `cnPrimero('Config base')` que trae los datos del comercio. Un nombre puede ser `llave=expresion` (devuelve `llave: expresion`, p. ej. `BM_PROMPT_VOZ=bmPromptVoz()`). Va DESPUÉS de las fuentes: algunas suites incluyen `_comun.js`, que declara su propio `cnPrimero` (el del n8n, que sin `$` devuelve null),
+ * Como `cargarFuente`, con un `cnPrimero('Config base')` que trae los datos del comercio. Un nombre puede ser `llave=expresion` (devuelve `llave: expresion`, p. ej. `VX_PROMPT_VOZ=vxPromptVoz()`). Va DESPUÉS de las fuentes: algunas suites incluyen `_comun.js`, que declara su propio `cnPrimero` (el del n8n, que sin `$` devuelve null),
  * y una declaración posterior pisa a la anterior; el que manda es este, que solo conoce «Config base».
  */
 export function cargarFuenteConDatos<T = Record<string, unknown>>(rutas: string[], nombres: string[]): T {
