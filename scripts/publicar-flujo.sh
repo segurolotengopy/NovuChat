@@ -18,6 +18,9 @@
 #   ./scripts/publicar-flujo.sh --env .env.novuchat --reiniciar-estado [--aplicar]
 #       borra el estado por telefono que guarda n8n (etapa, bienvenida, aviso)
 #   ./scripts/publicar-flujo.sh --flujo Flujos/clientes/demo-b/demo-b-venta-cobro.json --aplicar
+#   ./scripts/publicar-flujo.sh --flujo <json> --conservar-credencial-tipo googlePalmApi [--aplicar]
+#       Los nodos que en el vivo ya tienen una credencial de ese tipo la CONSERVAN (repetible por tipo;
+#       p. ej. la variante de prueba con su Gemini de pruebas). Los nodos nuevos reciben la nombrada.
 #   ./scripts/publicar-flujo.sh --env .env.<cliente>-seguimientos --encender [--aplicar]
 #       ENCIENDE (o --apagar) un flujo QUE YA EXISTE, el de N8N_WORKFLOW_ID.
 #       No toca el contenido. Muestra el nombre antes de escribir, porque el id
@@ -92,6 +95,7 @@ APAGAR=0
 ENV_NUEVO=""
 ENV_FILE=".env"
 CRED_TIPO_NUEVO=0
+CONSERVAR_TIPOS=""
 CONFIRMO_RUBEN=0
 ANUNCIOS=""
 CONFIRMO_ANTONIO=0
@@ -117,6 +121,7 @@ while [[ $# -gt 0 ]]; do
     --env-nuevo=*) ENV_NUEVO="${1#*=}"; shift ;;
     --forzar)  FORZAR=1; shift ;;
     --credencial-tipo-nuevo) CRED_TIPO_NUEVO=1; shift ;;
+    --conservar-credencial-tipo) CONSERVAR_TIPOS="$CONSERVAR_TIPOS ${2:?--conservar-credencial-tipo necesita un tipo de credencial de n8n}"; shift 2 ;;
     --confirmo-ruben) CONFIRMO_RUBEN=1; shift ;;
     --anuncios) ANUNCIOS="${2:?--anuncios necesita la cantidad de anuncios vigentes que la Consola entrega}"; shift 2 ;;
     --confirmo-antonio) CONFIRMO_ANTONIO=1; shift ;;
@@ -1110,7 +1115,7 @@ PY
   exit 0
 fi
 
-CRED_TIPO_NUEVO="$CRED_TIPO_NUEVO" APLICAR="$APLICAR" FORZAR="$FORZAR" ENV_FILE="$ENV_FILE" FLUJO="$FLUJO" TMP="$TMP" CRED_COD="$CRED_COD" python3 - <<'PY'
+CONSERVAR_TIPOS="$CONSERVAR_TIPOS" CRED_TIPO_NUEVO="$CRED_TIPO_NUEVO" APLICAR="$APLICAR" FORZAR="$FORZAR" ENV_FILE="$ENV_FILE" FLUJO="$FLUJO" TMP="$TMP" CRED_COD="$CRED_COD" python3 - <<'PY'
 import json, os, re, sys, datetime
 
 aplicar  = os.environ["APLICAR"] == "1"
@@ -1186,6 +1191,7 @@ def _proposito(nombre):
     return {t for t in re.findall(r"[a-z]+", plano) if t in PROPOSITO}
 conservadas = []
 heredadas_por_tipo = []
+CONSERVAR_TIPOS = set(os.environ.get("CONSERVAR_TIPOS", "").split())
 declaradas = {n["name"]: dict(n.get("credentials") or {}) for n in nuevo["nodes"]}
 for n in nuevo["nodes"]:
     par = por_nombre.get(n["name"])
@@ -1235,6 +1241,11 @@ if isinstance(lista_cred, list):
             halladas = indice.get((tipo, nombre), [])
             if len(halladas) == 1:
                 actual = (n.get("credentials") or {}).get(tipo) or {}
+                if tipo in CONSERVAR_TIPOS and n["name"] in por_nombre and actual.get("id"):
+                    # --conservar-credencial-tipo: el nodo del vivo YA tiene una credencial de este tipo y se conserva (p. ej. la de Gemini de pruebas de una variante de prueba).
+                    if actual.get("id") != halladas[0].get("id"):
+                        print(f"  {V}={FIN} credencial conservada por tipo ({tipo}): {n['name']}: queda «{actual.get('name') or ''}» (el JSON nombra «{nombre}»)")
+                    continue
                 if n["name"] in por_nombre and actual.get("id") and actual.get("id") != halladas[0].get("id") \
                         and _cruza(actual.get("name") or "", nombre):
                     # La nombrada es de OTRO comercio: el nodo conserva la que ya tiene en el vivo (la del propio comercio).
