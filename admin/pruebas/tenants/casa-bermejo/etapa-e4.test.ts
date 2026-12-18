@@ -19,9 +19,9 @@ const DATOS_DEL_TENANT = (/datosDelTenant: \[([^\]]*)\]/.exec(leer(join(CARPETA,
 const alManifiesto = (r: string): string => r.replace('../src/', '../../src/');
 
 describe('E4 · el orden de las rutas del manifiesto', () => {
-  it('las piezas de E4 van seguidas, en el orden fijado, justo antes de las 7 de E3 y de `src/lib/bm.js`', () => {
+  it('las piezas de E4 van seguidas, en el orden fijado, justo antes de las 7 de E3 y de `src/lib/externo-base.js`', () => {
     const lista = CONFIG.librerias;
-    const i = lista.indexOf('src/lib/bm.js');
+    const i = lista.indexOf('src/lib/externo-base.js');
     const desde = i - RUTAS_PROPIAS_E3.length - RUTAS_RELATIVAS_E4.length;
     expect(desde).toBeGreaterThan(0);
     expect(lista.slice(desde, i - RUTAS_PROPIAS_E3.length)).toEqual(RUTAS_RELATIVAS_E4.map(alManifiesto));
@@ -31,7 +31,7 @@ describe('E4 · el orden de las rutas del manifiesto', () => {
     const a = lista.indexOf(alManifiesto(RUTAS_RELATIVAS_E4[0]!));
     const b = lista.indexOf(alManifiesto(RUTAS_RELATIVAS_E4[1]!));
     [lista[a], lista[b]] = [lista[b]!, lista[a]!];
-    const i = lista.indexOf('src/lib/bm.js');
+    const i = lista.indexOf('src/lib/externo-base.js');
     const desde = i - RUTAS_PROPIAS_E3.length - RUTAS_RELATIVAS_E4.length;
     expect(lista.slice(desde, i - RUTAS_PROPIAS_E3.length)).not.toEqual(RUTAS_RELATIVAS_E4.map(alManifiesto));
   });
@@ -58,27 +58,27 @@ describe('E4 · los datos de las piezas están en la «Config base» del comerci
 });
 
 describe('E4 · negada: `bm*.js` ya no declaran lo que pasó a las piezas comunes', () => {
-  const nuevo = leer(join(CARPETA, 'src/lib/bm.js')) + '\n' + leer(join(CARPETA, 'src/lib/bm-venta.js'));
+  const nuevo = leer(join(CARPETA, 'src/lib/externo-base.js')) + '\n' + ['motor', 'pedido', 'resolver', 'modelo'].map((x) => leer(join(CARPETA, `src/lib/externo-${x}.js`))).join('\n');
   const viejo = leer(join(ANTES, 'bm.js')) + '\n' + leer(join(ANTES, 'bm-venta.js'));
   const BORRADAS = [
     // D, E, C, B1, B2
-    'BM_LEYENDA_SITIO', 'BM_CAT_ORDEN', 'bmLecturaAlias', 'bmRespuestaHttp', 'bmAgotados', 'bmNotaMostrable', 'BM_ENLACE_AJENO', 'BM_VENTANA_ALERTA_CATALOGO_MS',
+    'VX_LEYENDA_SITIO', 'VX_CAT_ORDEN', 'vxLecturaAlias', 'vxRespuestaHttp', 'vxAgotados', 'vxNotaMostrable', 'VX_ENLACE_AJENO', 'VX_VENTANA_ALERTA_CATALOGO_MS',
     // A2
-    'BM_NO_NOMBRE', 'BM_NO_NOMBRE_FUERTE', 'BM_NO_NOMBRE_COMUN', 'BM_NO_NOMBRE_INICIO', 'BM_NOMBRE_ENTRADAS', 'BM_NOMBRE_COLAS', 'BM_NOMBRE_PARTICULAS', 'BM_RE_CALIFICA_NUMERO', 'bmQuitarEntradas',
+    'VX_NO_NOMBRE', 'VX_NO_NOMBRE_FUERTE', 'VX_NO_NOMBRE_COMUN', 'VX_NO_NOMBRE_INICIO', 'VX_NOMBRE_ENTRADAS', 'VX_NOMBRE_COLAS', 'VX_NOMBRE_PARTICULAS', 'VX_RE_CALIFICA_NUMERO', 'vxQuitarEntradas',
     // A1
-    'BM_PASOS_ENTREGA', 'BM_MODOS_DEFECTO', 'BM_ID_ENTREGA_RETIRO', 'BM_ID_ENTREGA_ENVIO', 'BM_ID_CORREGIR', 'BM_TITULO_CORREGIR', 'BM_RE_ENVIO', 'BM_RE_RETIRO', 'BM_RE_DATO_PEDIDO', 'BM_RE_VERBO_PEDIR', 'bmModoDeLista',
+    'VX_PASOS_ENTREGA', 'VX_MODOS_DEFECTO', 'VX_ID_ENTREGA_RETIRO', 'VX_ID_ENTREGA_ENVIO', 'VX_ID_CORREGIR', 'VX_TITULO_CORREGIR', 'VX_RE_ENVIO', 'VX_RE_RETIRO', 'VX_RE_DATO_PEDIDO', 'VX_RE_VERBO_PEDIR', 'vxModoDeLista',
     // F
-    'BM_PROMETE_ENLACE', 'BM_NIEGA_CATALOGO', 'BM_NIEGA_EXISTENCIA', 'BM_AFIRMA_PRECIOS', 'BM_PORCENTAJE', 'BM_RE_HECHO_PASADO', 'BM_RE_DA_POR_HECHO', 'BM_RE_DATO_NO_SE_PIDE',
+    'VX_PROMETE_ENLACE', 'VX_NIEGA_CATALOGO', 'VX_NIEGA_EXISTENCIA', 'VX_AFIRMA_PRECIOS', 'VX_PORCENTAJE', 'VX_RE_HECHO_PASADO', 'VX_RE_DA_POR_HECHO', 'VX_RE_DATO_NO_SE_PIDE',
   ];
   for (const nombre of BORRADAS) {
     it(nombre, () => {
       const declara = new RegExp(`^(?:function\\s+${nombre}\\s*\\(|(?:const|let|var)\\s+${nombre}\\s*=)`, 'm');
-      expect(viejo, 'la copia de ANTES sí la declaraba').toMatch(declara);
+      expect(viejo, 'la copia de ANTES sí la declaraba').toMatch(new RegExp(declara.source.split(nombre).join(nombre.replace(/^vx/, 'bm').replace(/^VX_/, 'BM_')), 'm'));
       expect(nuevo).not.toMatch(declara);
     });
   }
   it('las `bm*` que las pruebas y los nodos aún nombran siguen, y son envolturas de una línea de la pieza', () => {
-    for (const [bm, pieza] of [['bmEsEnvio', 'bmEp.esEnvio'], ['bmNombreValido', 'bmNd.nombreValido'], ['bmNiegaCatalogo', 'dvNiegaCatalogo'], ['bmTextoProcedimiento', 'bmDv.textoProcedimiento'], ['bmFilasDeLista', 'bmEp.filasDeLista']] as const) {
+    for (const [bm, pieza] of [['vxEsEnvio', 'vxEp.esEnvio'], ['vxNombreValido', 'vxNd.nombreValido'], ['vxNiegaCatalogo', 'dvNiegaCatalogo'], ['vxTextoProcedimiento', 'vxDv.textoProcedimiento'], ['vxFilasDeLista', 'vxEp.filasDeLista']] as const) {
       const linea = nuevo.split('\n').find((l) => new RegExp(`^function ${bm}\\(`).test(l));
       expect(linea, bm).toBeDefined();
       expect(linea!, bm).toContain(pieza);

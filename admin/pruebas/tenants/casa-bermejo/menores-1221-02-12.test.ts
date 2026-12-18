@@ -3,9 +3,9 @@
  *  1. `celEnmascararNumero` no tapa dentro de un número más largo (límite de dígito a los lados).
  *  2. `celExtraer`: un número no empieza después de «.» ni de «-» (de «9.71234567» no sale un celular).
  *  3. Un «nombre» con punto interno («juan.perez.com») no se guarda: WhatsApp lo volvería enlace en el aviso al comercio; «Juan P. Gómez» sigue valiendo.
- *  4. `BM_NO_NOMBRE_COMUN` rige por la PRIMERA palabra (deíctico, verbo de entrega, imperativo): «Ahí va», «Ese sería», «Apunta nomás», «Va ahí» y «Anote por favor» más un documento no son un nombre, en envío y en recojo;
+ *  4. `VX_NO_NOMBRE_COMUN` rige por la PRIMERA palabra (deíctico, verbo de entrega, imperativo): «Ahí va», «Ese sería», «Apunta nomás», «Va ahí» y «Anote por favor» más un documento no son un nombre, en envío y en recojo;
  *     los nombres reales que se parecen a esas palabras («Esteban», «Clara», «Lola») siguen entrando (palabra completa, no prefijo).
- *  5. `bmDireccionPedido` (corta en 200): el corte no se come el «Cel …».
+ *  5. `vxDireccionPedido` (corta en 200): el corte no se come el «Cel …».
  * Los números largos se arman al correr (el saneo rechaza secuencias de 10 cifras en un archivo).
  */
 import { join } from 'node:path';

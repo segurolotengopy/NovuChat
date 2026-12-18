@@ -3,7 +3,7 @@
  *   BOLIVIA, 3 pasos: (1) lista de los 9 departamentos; (2) UN mensaje con la ciudad y, si quiere, una aclaración («oficina Zona Sur»); (3) UN mensaje con el nombre completo y la cédula de quien recoge el envío en la flota.
  *   ARGENTINA, 2 pasos (09/12/2026, sin listas ni regiones): (1) UN mensaje con la provincia, la ciudad y la dirección (los tres obligatorios); (2) nombre completo, DNI y celular.   RECOJO: el nombre → el resumen con la dirección de la tienda y «Ver ubicación».
  * Luego el resumen con todos los datos, «Confirmar pedido» y «Corregir datos», y el QR. NO se pide ni se guarda: teléfono propio, ubicación compartida ni empresa de transporte (la flota la define la tienda); la dirección solo en Argentina.
- * La SECUENCIA es un DATO (`BM_PASOS_ENTREGA`): juntar pasos o cambiar su orden es cambiar esa tabla, no la lógica (sección «los pasos como dato»).
+ * La SECUENCIA es un DATO (`VX_PASOS_ENTREGA`): juntar pasos o cambiar su orden es cambiar esa tabla, no la lógica (sección «los pasos como dato»).
  * Los ids de la lista son estables y en minúscula (`dep:lp`): «Normalizar entrada» solo deja pasar `[a-z0-9:_-]`.
  */
 import { dirname, join } from 'node:path';
@@ -17,10 +17,10 @@ const AQUI = dirname(fileURLToPath(import.meta.url));
 const FLUJOS = join(AQUI, '../../../../Flujos/experimental');
 const RUTAS = [
   '../src/modulos/venta-digital/cobro.js', '../src/modulos/venta-digital/diferencias.js', '../src/modulos/pedidos/comprobante-diferencias.js', '../src/modulos/venta-digital/avisos.js', '../src/modulos/venta-digital/conversacion.js', '../src/modulos/venta-digital/carrito.js', '../src/modulos/venta-digital/catalogo-externo.js',
-  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/negativa-sin-respaldo.js','../src/core/texto/filtro-redaccion-opciones.js', '../src/modulos/venta-digital/texto-del-modelo.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../src/modulos/pedidos/pedido-con-qr-abierto.js', '../src/modulos/pedidos/destino-unico.js', '../src/modulos/catalogo-web/moneda-del-carrito.js', '../src/modulos/pedidos/envio.js', '../src/core/conversacion/respuesta-coherente.js', '../src/modulos/pedidos/consultas-del-cliente.js', ...RUTAS_RELATIVAS_E3, '../clientes/casa-bermejo/src/lib/bm.js', '../clientes/casa-bermejo/src/lib/bm-venta.js', '../src/modulos/venta-digital/nodos/_comun.js',
+  '../src/core/sin-agente/mensajes.js', '../src/core/texto/filtro-redaccion.js', '../src/core/texto/negativa-sin-respaldo.js','../src/core/texto/filtro-redaccion-opciones.js', '../src/modulos/venta-digital/texto-del-modelo.js', '../src/core/texto/identidad.js', '../src/modulos/pedidos/confirmar-pedido.js', '../src/modulos/productos/palabra-tolerante.js', '../src/core/texto/utilidades-de-texto.js', '../src/core/texto/celular.js','../src/modulos/venta-digital/montos-del-texto.js', '../src/modulos/pedidos/pedido-con-qr-abierto.js', '../src/modulos/pedidos/destino-unico.js', '../src/modulos/catalogo-web/moneda-del-carrito.js', '../src/modulos/pedidos/envio.js', '../src/core/conversacion/respuesta-coherente.js', '../src/modulos/pedidos/consultas-del-cliente.js', ...RUTAS_RELATIVAS_E3, '../clientes/casa-bermejo/src/lib/externo-base.js', '../clientes/casa-bermejo/src/lib/externo-motor.js', '../clientes/casa-bermejo/src/lib/externo-pedido.js', '../clientes/casa-bermejo/src/lib/externo-resolver.js', '../clientes/casa-bermejo/src/lib/externo-modelo.js', '../src/modulos/venta-digital/nodos/_comun.js',
   '../src/core/texto/frase.js', '../src/modulos/venta-digital/datos-del-comercio.js',
 ].map((r) => join(FLUJOS, r));
-const NOMBRES = ["BM_PASOS_ENTREGA=vdDato('entregaPorPasos').pasos", 'bmDepartamentos', 'bmPideDeEntrega', 'bmPreguntaDelPaso', 'bmEntregaFalta', 'bmEntregaCompleta', 'bmFilasDeLista', 'bmDatosResumen'];
+const NOMBRES = ["VX_PASOS_ENTREGA=vdDato('entregaPorPasos').pasos", 'vxDepartamentos', 'vxPideDeEntrega', 'vxPreguntaDelPaso', 'vxEntregaFalta', 'vxEntregaCompleta', 'vxFilasDeLista', 'vxDatosResumen'];
 const B = cargarFuenteConDatos<Record<string, any>>(RUTAS, NOMBRES); // eslint-disable-line @typescript-eslint/no-explicit-any
 type Fn = (...a: unknown[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const b = (n: string): Fn => B[n] as Fn;
@@ -52,17 +52,17 @@ const conEnvioAr = (o: Opciones = {}): Mund => { const m = crear(sano({ catalogo
 
 describe('LOS DATOS: las listas cerradas y los pasos, fijados', () => {
   it('los 9 departamentos de Bolivia con id estable en minúscula, títulos de a lo más 24 caracteres, y caben en UNA lista (≤ 10 filas)', () => {
-    const d = b('bmDepartamentos')() as [string, string][];
+    const d = b('vxDepartamentos')() as [string, string][];
     expect(d.map((x) => x[1])).toEqual(['La Paz', 'Cochabamba', 'Santa Cruz', 'Oruro', 'Potosí', 'Chuquisaca', 'Tarija', 'Beni', 'Pando']);
     for (const [id, titulo] of d) { expect(id).toMatch(/^dep:[a-z]{2}$/); expect(titulo.length).toBeLessThanOrEqual(24); }
     expect(new Set(d.map((x) => x[0])).size).toBe(9);
   });
   it('Argentina (09/12/2026): NO hay listas de regiones ni de provincias (ni filas, ni ids `reg:` / `prov:`): la provincia es texto del cliente', () => {
-    for (const [dato, region] of [['region', undefined], ['provincia', undefined], ['provincia', 'reg:centro']] as const) expect(b('bmFilasDeLista')(dato, region), `${dato} ${region}`).toEqual([]);
-    expect(b('bmFilasDeLista')('departamento')).toHaveLength(9);
+    for (const [dato, region] of [['region', undefined], ['provincia', undefined], ['provincia', 'reg:centro']] as const) expect(b('vxFilasDeLista')(dato, region), `${dato} ${region}`).toEqual([]);
+    expect(b('vxFilasDeLista')('departamento')).toHaveLength(9);
   });
   it('LA SECUENCIA DE PASOS ES UN DATO y queda fijada: retiro 1 paso, envío de Bolivia 3, envío de Argentina 2 (cada paso, la lista de datos que se piden juntos)', () => {
-    expect(b('BM_PASOS_ENTREGA')).toEqual({
+    expect(b('VX_PASOS_ENTREGA')).toEqual({
       // 01/12/2026 (decisión de Andres): el recojo y el envío piden nombre, documento y celular en el último paso (antes: retiro solo el nombre; envío nombre y documento)
       retiro: [['nombre', 'documento', 'celular']],
       envio_BO: [['departamento'], ['ciudad', 'aclaracion'], ['nombre', 'documento', 'celular']],
@@ -75,35 +75,35 @@ describe('LOS DATOS: las listas cerradas y los pasos, fijados', () => {
 describe('los pasos como DATO: cambiar la tabla cambia lo que se pide, sin tocar la lógica', () => {
   const BO = { modo: 'envío' };
   it('con la tabla por defecto el envío de Bolivia pide un paso por vez, en orden', () => {
-    const P = b('bmPideDeEntrega');
+    const P = b('vxPideDeEntrega');
     expect(P(BO, 'BO')).toEqual(['departamento']);
     expect(P({ ...BO, departamento: 'dep:lp' }, 'BO')).toEqual(['ciudad']);
     expect(P({ ...BO, departamento: 'dep:lp', ciudad: 'La Paz' }, 'BO')).toEqual(['nombre', 'documento', 'celular']);
     expect(P({ ...BO, departamento: 'dep:lp', ciudad: 'La Paz', nombre: 'Ana Pérez' }, 'BO')).toEqual(['documento', 'celular']);
   });
   it('JUNTAR pasos: con el departamento y la ciudad en UN solo paso se pide todo junto, y lo que ya está no se repregunta; la pregunta nombra los dos datos', () => {
-    const tabla = { ...b('BM_PASOS_ENTREGA'), envio_BO: [['departamento', 'ciudad'], ['nombre', 'documento']] };
-    expect(b('bmPideDeEntrega')(BO, 'BO', tabla)).toEqual(['departamento', 'ciudad']);
-    expect(b('bmPideDeEntrega')({ ...BO, departamento: 'dep:lp' }, 'BO', tabla)).toEqual(['ciudad']);
-    expect(b('bmPreguntaDelPaso')(BO, 'BO', tabla)).toMatch(/departamento[\s\S]*ciudad/i);
+    const tabla = { ...b('VX_PASOS_ENTREGA'), envio_BO: [['departamento', 'ciudad'], ['nombre', 'documento']] };
+    expect(b('vxPideDeEntrega')(BO, 'BO', tabla)).toEqual(['departamento', 'ciudad']);
+    expect(b('vxPideDeEntrega')({ ...BO, departamento: 'dep:lp' }, 'BO', tabla)).toEqual(['ciudad']);
+    expect(b('vxPreguntaDelPaso')(BO, 'BO', tabla)).toMatch(/departamento[\s\S]*ciudad/i);
   });
   it('CAMBIAR el orden: nombre y cédula primero, el departamento al final; la lógica pide lo que dice la tabla', () => {
-    const tabla = { ...b('BM_PASOS_ENTREGA'), envio_BO: [['nombre', 'documento'], ['ciudad', 'aclaracion'], ['departamento']] };
-    expect(b('bmPideDeEntrega')(BO, 'BO', tabla)).toEqual(['nombre', 'documento']);
-    expect(b('bmPideDeEntrega')({ ...BO, nombre: 'Ana Pérez', documento: '4412345' }, 'BO', tabla)).toEqual(['ciudad']);
-    expect(b('bmPideDeEntrega')({ ...BO, nombre: 'Ana Pérez', documento: '4412345', ciudad: 'Oruro' }, 'BO', tabla)).toEqual(['departamento']);
-    expect(b('bmEntregaFalta')(BO, 'BO', tabla)).toEqual(['nombre completo', 'carnet de identidad (CI)', 'ciudad de destino', 'departamento']);
+    const tabla = { ...b('VX_PASOS_ENTREGA'), envio_BO: [['nombre', 'documento'], ['ciudad', 'aclaracion'], ['departamento']] };
+    expect(b('vxPideDeEntrega')(BO, 'BO', tabla)).toEqual(['nombre', 'documento']);
+    expect(b('vxPideDeEntrega')({ ...BO, nombre: 'Ana Pérez', documento: '4412345' }, 'BO', tabla)).toEqual(['ciudad']);
+    expect(b('vxPideDeEntrega')({ ...BO, nombre: 'Ana Pérez', documento: '4412345', ciudad: 'Oruro' }, 'BO', tabla)).toEqual(['departamento']);
+    expect(b('vxEntregaFalta')(BO, 'BO', tabla)).toEqual(['nombre completo', 'carnet de identidad (CI)', 'ciudad de destino', 'departamento']);
   });
   it('NEGADO: la tabla manda también para decir cuándo está COMPLETA: quitar el paso de la ciudad la deja de exigir; con la tabla por defecto sigue exigida', () => {
     const entrega = { modo: 'envío', departamento: 'dep:lp', nombre: 'Ana Pérez', documento: '4412345' };
-    expect(b('bmEntregaCompleta')(entrega, 'BO')).toBe(false);
-    const sinCiudad = { ...b('BM_PASOS_ENTREGA'), envio_BO: [['departamento'], ['nombre', 'documento']] };
-    expect(b('bmEntregaCompleta')(entrega, 'BO', sinCiudad)).toBe(true);
+    expect(b('vxEntregaCompleta')(entrega, 'BO')).toBe(false);
+    const sinCiudad = { ...b('VX_PASOS_ENTREGA'), envio_BO: [['departamento'], ['nombre', 'documento']] };
+    expect(b('vxEntregaCompleta')(entrega, 'BO', sinCiudad)).toBe(true);
   });
   it('la aclaración es OPCIONAL: nunca falta, aunque su paso esté en la tabla', () => {
     const e = { modo: 'envío', departamento: 'dep:lp', ciudad: 'La Paz', nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' };
-    expect(b('bmEntregaFalta')(e, 'BO')).toEqual([]);
-    expect(b('bmEntregaCompleta')(e, 'BO')).toBe(true);
+    expect(b('vxEntregaFalta')(e, 'BO')).toEqual([]);
+    expect(b('vxEntregaCompleta')(e, 'BO')).toBe(true);
   });
 });
 

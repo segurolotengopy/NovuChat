@@ -1,6 +1,6 @@
 /**
  * B5 y B6 de la auditoría de venta (14/12/2026), 15/12/2026: el texto del modelo llega con entidades HTML («m&aacute;s») o con un «7» en lugar de la «í» («env7os»).
- * `bmRedaccion` lo limpia con la pieza común `tmLimpiar` (`Flujos/src/modulos/venta-digital/texto-del-modelo.js`) ANTES del filtro de la redacción. 0 mensajes agregados. Se prueba NEGANDO.
+ * `vxRedaccion` lo limpia con la pieza común `tmLimpiar` (`Flujos/src/modulos/venta-digital/texto-del-modelo.js`) ANTES del filtro de la redacción. 0 mensajes agregados. Se prueba NEGANDO.
  */
 import { describe, expect, it } from 'vitest';
 import { ANA, BILLETERA, crear, hablar, mTexto, modelo, textos, type Opciones } from './mundo';

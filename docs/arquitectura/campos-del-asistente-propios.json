@@ -1,5 +1,5 @@
 {
-  "casa-bermejo/lib/bm-venta.js": "Lectura propia del catálogo externo y del enlace del catálogo (catalogoWeb.enlace) y del cobro (venta.mediaIdQr); no se cubre con el manifiesto de variantes.",
+  "casa-bermejo/lib/externo-motor.js": "Lectura propia del catálogo externo y del enlace del catálogo (catalogoWeb.enlace) y del cobro (venta.mediaIdQr); no se cubre con el manifiesto de variantes.",
   "casa-bermejo/nodos/decidir-turno.js": "Lectura propia de «Traer configuración» para el catálogo externo; no se cubre con el manifiesto de variantes.",
   "casa-bermejo/nodos/interpretar-lectura.js": "Lectura propia de «Traer configuración» para leer el comprobante y el catálogo externo; no se cubre con el manifiesto de variantes."
 }
