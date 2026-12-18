@@ -53,7 +53,7 @@ describe('1. +54: «Asén envío a bueno aire» confirma el envío a Argentina',
     expect(dicho(t)).not.toMatch(PROHIBIDO);
   });
   // Ajuste 5 (clasificador del catálogo solo para pedidos puros; lista de exclusión) y ajuste 7 (con carrito vacío sale el texto del modelo): agentes F (decidir-turno) y E (externo-modelo).
-  it.fails('AFIRMA: sale la respuesta del modelo sobre el envío a Argentina (pasero y Aguas Blancas)', () => {
+  it('AFIRMA: sale la respuesta del modelo sobre el envío a Argentina (pasero y Aguas Blancas)', () => {
     const t = hablar(mundoAr({ modeloDice: r }), ARGENTINO, mTexto('Asén envío a bueno aire'));
     expect(dicho(t)).toMatch(/Aguas Blancas/);
   });
@@ -94,7 +94,7 @@ describe('3. +54: consulta múltiple con un rubro que no se vende y un tamaño q
 
 describe('4. +54: marca o modelo que no se trabaja; la compra mayorista pasa con recepción', () => {
   // Ajuste 4 (mayorista, contra entrega, crédito y tarjeta pasan con recepción): detectores comunes nuevos, agentes C/F.
-  it.fails('AFIRMA: «parlantes marca x por mayor» deriva con aviso a recepción y botón', () => {
+  it('AFIRMA: «parlantes marca x por mayor» deriva con aviso a recepción y botón', () => {
     const t = hablar(mundoAr({ modeloDice: regla(() => null) }), ARGENTINO, mTexto('Hola parlantes marca x x mayor'));
     expect(t.avisos.length).toBeGreaterThan(0);
     expect(botonRecepcion(t)).toBe(true);
@@ -115,13 +115,13 @@ describe('4. +54: marca o modelo que no se trabaja; la compra mayorista pasa con
 describe('5. el enlace del grupo (dato de la consola, aquí ficticio)', () => {
   // Ajuste 3 (más disparadores, como dato): agente F (decidir-turno) y el dato `frases` del integrador. Hoy el disparador exige «grupo» y «WhatsApp» en la misma frase.
   for (const frase of ['Me pasas el link del grupo', 'Quiero unirme al grupo']) {
-    it.fails(`AFIRMA: «${frase}» manda el enlace del grupo`, () => {
+    it(`AFIRMA: «${frase}» manda el enlace del grupo`, () => {
       const t = hablar(mundo({ base: { grupoEnlace: GRUPO } }), ANA, mTexto(frase));
       expect(cargas(t)).toContain(GRUPO);
     });
   }
   // Hoy «link del grupo» sin «WhatsApp» cae en el saludo con el menú; «unirme al grupo» no. Ajuste 3, agente F.
-  it.fails('NEGADO: «Me pasas el link del grupo» nunca saca el menú de categorías', () => {
+  it('NEGADO: «Me pasas el link del grupo» nunca saca el menú de categorías', () => {
     const t = hablar(mundo({ base: { grupoEnlace: GRUPO } }), ANA, mTexto('Me pasas el link del grupo'));
     expect(dicho(t)).not.toMatch(MENU_DE_CATEGORIAS);
   });
@@ -139,7 +139,7 @@ describe('6. comparativa por precio con frío y calor e instalación', () => {
   const texto = 'En 12.000 BTU, de menor a mayor precio: Aire Marca A 12.000 BTU On/Off (Bs 3.000) y Aire Marca A 12.000 BTU Inverter (Bs 3.600). Los dos son frío/calor y traen el kit de instalación; la mano de obra no está incluida.';
   const r = regla((x) => (/inverter/i.test(x) ? modelo(texto) : null));
   // Ajustes 5, 7 y 8 (sin clasificador ante preguntas técnicas; texto del modelo con carrito vacío; redacción más larga): agentes E y F.
-  it.fails('AFIRMA: sale la comparativa del modelo con los dos modelos y la aclaración de la instalación', () => {
+  it('AFIRMA: sale la comparativa del modelo con los dos modelos y la aclaración de la instalación', () => {
     const t = hablar(mundo({ modeloDice: r }), ANA, mTexto('Aires de 12 btu convencional e inverter, más económicos? Son frío/calor y traen instalación?'));
     expect(dicho(t)).toMatch(/On\/Off[\s\S]*Inverter/);
     expect(dicho(t)).toMatch(/mano de obra no est[aá] incluida/);
@@ -160,7 +160,7 @@ describe('7. pasero y precio final', () => {
     expect(dicho(t)).toMatch(/solo el del equipo/);
   });
   // Hoy la pregunta sin pedido cae en el saludo con el menú. Ajuste 5, agente F.
-  it.fails('NEGADO: «pasero» no se busca como producto ni saca el menú', () => {
+  it('NEGADO: «pasero» no se busca como producto ni saca el menú', () => {
     const t = hablar(mundoAr({ modeloDice: r }), ARGENTINO, mTexto('Qué costo tiene el pasero? El precio de la web es final?'));
     expect(dicho(t)).not.toMatch(MENU_DE_CATEGORIAS);
     expect(dicho(t)).not.toMatch(/no encuentro .*pasero/i);
@@ -275,7 +275,7 @@ describe('12. con el QR abierto: una duda técnica y después la anulación', ()
 describe('13. +591 pide el precio «en peso o dólar»', () => {
   const r = regla((x) => (/peso o d[oó]lar/i.test(x) ? modelo('El Parlante Fiesta 720 cuesta Bs 9.800. Cobramos en bolivianos o en pesos argentinos; el equivalente en dólares lo confirma recepción.') : null));
   // Ajustes 6 y 8 (catálogo vivo con Bs y ARS en el contexto; montos permitidos en las dos monedas): agentes B y E.
-  it.fails('AFIRMA: da el precio del catálogo y aclara la política de cobro', () => {
+  it('AFIRMA: da el precio del catálogo y aclara la política de cobro', () => {
     const t = hablar(mundo({ modeloDice: r }), ANA, mTexto('Precio del parlante fiesta 720 en peso o dólar'));
     expect(dicho(t)).toMatch(/9\.800/);
     expect(dicho(t)).toMatch(/pesos argentinos/);

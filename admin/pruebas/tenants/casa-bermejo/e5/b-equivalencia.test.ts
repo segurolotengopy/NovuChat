@@ -155,7 +155,10 @@ describe('E5 · B · commit 2: bloque estable, contexto del turno, catálogo viv
   it('el bloque estable cambia solo con el mercado, el trato y los emojis (cada uno su entrada en la caché)', () => {
     const bo = sistemaDe(cuerpo(ctx()));
     expect(sistemaDe(cuerpo(ctx({}, {}, BASE, 'AR')))).not.toBe(bo);
-    expect(sistemaDe(cuerpo(ctx({}, {}, { ...BASE, tratamiento: 'usted' })))).not.toBe(bo);
+    // El prompt de Silvana (agente H, botón de Andres 17/12/2026) fija el tuteo en su texto y ya no lleva el marcador {TRATO}: el trato cambia el bloque estable SOLO si el prompt lo nombra (integrador, 18/12/2026).
+    const conTrato = (JSON.parse(readFileSync(new URL('../../../../scripts/datos/casa-bermejo/config-base.json', import.meta.url), 'utf8')) as { promptVoz: string[] }).promptVoz.join('\n').includes('{TRATO}');
+    if (conTrato) expect(sistemaDe(cuerpo(ctx({}, {}, { ...BASE, tratamiento: 'usted' })))).not.toBe(bo);
+    else expect(sistemaDe(cuerpo(ctx({}, {}, { ...BASE, tratamiento: 'usted' })))).toBe(bo);
   });
   it('el contexto del turno va en el último turno del cliente, DESPUÉS de su mensaje (parte 0, entre <<< y >>>)', () => {
     const c = cuerpo(ctx({ plan: { tipo: 'modelo', textoCliente: 'quiero la pieza uno' } }, { hist: HIST }));

@@ -187,11 +187,18 @@ describe('4. el comparador tiene dientes (cada mutación sembrada en el AHORA lo
 
 describe('5. la tabla de diferencias declaradas solo puede achicarse', () => {
   it('hoy tiene la fila del reclamo del nombre (14/12) y las de los reclamos de la auditoría (15/12), y cada fila exige guion, turno, campo, porqué y quién la autorizó', () => {
+    // E5/E6 (integrador, 18/12/2026): a las filas de antes se suman las del prompt nuevo de Silvana (agente H: solo `systemInstruction`, turno «*») y las de los ajustes del nodo «Decidir turno» (agente F).
+    const delPrompt = DIFERENCIAS_ANTERIORES.filter((d) => d.porque.startsWith('Prompt nuevo de Silvana'));
+    expect(delPrompt).toHaveLength(63);
+    for (const d of delPrompt) { expect(d.turno).toBe('*'); expect(d.campo).toMatch(/^(?:modelo\[\d+\]|llamadas\[\d+\]\.cuerpo)\.systemInstruction$/); }
+    const deF = DIFERENCIAS_ANTERIORES.filter((d) => /^(?:Ajuste de Silvana n\.º [25],|«Persona real»)/.test(d.porque));
+    expect(deF).toHaveLength(17);   // agente F (18/12/2026): n.º 2, n.º 5 y «persona real»
+    const DE_ANTES = DIFERENCIAS_ANTERIORES.filter((d) => !delPrompt.includes(d) && !deF.includes(d));
     // Reclamos de la auditoría (botones e instrucción de Andres del 15/12/2026): un guion nuevo por punto, más «derivacion-por-motivo» (B13, segundo caso: el corporativo abre la ventana; decisión directa del 15/12).
-    expect([...new Set(DIFERENCIAS_ANTERIORES.map((d) => d.guion))].sort()).toEqual(['consultas-confianza-b15', 'consultas-envios-b9', 'corporativo-abre-ventana-b13', 'derivacion-por-motivo', 'destino-unico-b19', 'especificaciones-b11', 'estado-del-pedido-b20', 'moneda-del-carrito-b18', 'nombre-pedido-sin-bucle-14-12', 'pregunta-en-datos-b4', 'qr-abierto-anular-b3a', 'qr-abierto-consulta-b3b', 'recojo-limpia-destino-b8a', 'sitio-reemplaza-armado-b8b', 'texto-del-modelo-b5-b6', 'varios-productos-b10']);
-    expect(DIFERENCIAS_ANTERIORES).toHaveLength(4 + 80);
+    expect([...new Set(DE_ANTES.map((d) => d.guion))].sort()).toEqual(['consultas-confianza-b15', 'consultas-envios-b9', 'corporativo-abre-ventana-b13', 'derivacion-por-motivo', 'destino-unico-b19', 'especificaciones-b11', 'estado-del-pedido-b20', 'moneda-del-carrito-b18', 'nombre-pedido-sin-bucle-14-12', 'pregunta-en-datos-b4', 'qr-abierto-anular-b3a', 'qr-abierto-consulta-b3b', 'recojo-limpia-destino-b8a', 'sitio-reemplaza-armado-b8b', 'texto-del-modelo-b5-b6', 'varios-productos-b10']);
+    expect(DE_ANTES).toHaveLength(4 + 79);   // − 1 de B3a (`avisos`): botón de Andres del 18/12/2026, «Anula el asistente» (agente F)
     // De los guiones que ya existían, solo «derivacion-por-motivo» cambia, y solo en el estado final (derivadoMs).
-    expect(DIFERENCIAS_ANTERIORES.filter((d) => d.guion === 'derivacion-por-motivo').map((d) => `${d.turno}·${d.campo}`)).toEqual(['final·estado']);
+    expect(DE_ANTES.filter((d) => d.guion === 'derivacion-por-motivo').map((d) => `${d.turno}·${d.campo}`)).toEqual(['final·estado']);
     for (const d of DIFERENCIAS_ANTERIORES) { expect(d.porque.length).toBeGreaterThan(20); expect(d.autorizadoPor.length).toBeGreaterThan(3); expect(GUIONES.map((g) => g.nombre)).toContain(d.guion); }
   });
   it('los ajustes de Silvana n.º 6 y n.º 2 (18/12/2026) declaran SOLO el cuerpo del modelo (`llamadas` y `modelo`), en 130 turnos, y nada de lo que reciben el cliente o el comercio', () => {

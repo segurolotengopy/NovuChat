@@ -77,8 +77,11 @@ describe('E2 · los datos del comercio de Casa Bermejo', () => {
     const delPrompt = trozosDe([...prompt.slice(1, iTecnico + 1), ...prompt.filter((l) => l.startsWith('- Para pasar con recepción'))]);
     expect(delPrompt.length).toBeGreaterThan(50);
     expect(trozosDe(prompt.slice(iTecnico + 1)).filter((t) => !delPrompt.includes(t)).length).toBeGreaterThan(4);
+    // Los textos NUEVOS de los ajustes de Silvana (commits 2 de E5/E6, botón de Andres 17/12/2026; integrador, 18/12/2026): nunca estuvieron en el código de ANTES. La prueba NEGADA de abajo exige igual que no queden en `src/`.
+    const DE_SILVANA_FRASES = ['d.envioArgentinaTu', 'd.envioArgentinaUsted', 'd.envioBoliviaTu', 'd.envioBoliviaUsted', 'd.qrAnuladoTu', 'd.qrAnuladoUsted', 'd.qrRecordatorioTu', 'd.qrRecordatorioUsted', 'd.datosRetomarTu', 'd.datosRetomarUsted', 'd.preguntaNombreEnvioTu', 'd.preguntaNombreEnvioUsted', 'f.grupoDisparadores', 'f.grupoCompuestoTu', 'f.grupoCompuestoUsted', 'f.catalogoExcluir', 'f.notaDelCarritoAlModelo'];
+    const deSilvana = [...trozosDe(DE_SILVANA_FRASES.map((k) => frasesE4[k]), true), ...trozosDe([(DATOS['textos'] as J)['identidad'], (DATOS['derivacionIntros'] as J)['pago_especial'], (DATOS['motivosAviso'] as J)['pago_especial']])];
     const hallados = TROZOS.filter((t) => enElCodigo(CODIGO_CONGELADO, t));
-    expect(TROZOS.filter((t) => !hallados.includes(t) && !nuevos.includes(t) && !deE4.includes(t) && !deC.includes(t) && !delPrompt.includes(t))).toEqual([]);
+    expect(TROZOS.filter((t) => !hallados.includes(t) && !nuevos.includes(t) && !deE4.includes(t) && !deC.includes(t) && !delPrompt.includes(t) && !deSilvana.includes(t))).toEqual([]);
   });
   it('NEGADO: ningún texto movido queda en el código propio de `src/`', () => {
     expect(TROZOS.filter((t) => enElCodigo(SRC, t))).toEqual([]);
@@ -93,7 +96,7 @@ describe('E2 · los datos del comercio de Casa Bermejo', () => {
   it('los valores sueltos que se mudaron están en el archivo de datos', () => {
     expect(DATOS['ficha']).toEqual({ claveFicha: 'casabermejo', aceptaUbicacion: false, topesCarrito: { maxLineas: 30, maxCantidad: 50 } });   // E5 (agente D): los topes del carrito 30/50 pasan a dato
     expect(DATOS['codigosDelPedido']).toEqual({ referencia: 'BM' });
-    expect(DATOS['redaccion']).toEqual({ maximo: 900, maxOraciones: 8, piezasQueParecenPago: ['billetera'] });
+    { const { 'e.ampliada': ampliada, ...redaccion } = DATOS['redaccion'] as Record<string, unknown>; expect(redaccion).toEqual({ maximo: 900, maxOraciones: 8, piezasQueParecenPago: ['billetera'] }); expect(ampliada).toMatchObject({ maximo: 1200, maxLineas: 14 }); }   // E5 (agente E, ajuste n.º 8 de Silvana): los topes ampliados del texto libre del modelo, `e.ampliada`
   });
   it('el código falla en voz alta sin el dato (nunca un texto vacío al cliente)', () => {
     expect(SRC).toMatch(/Falta el dato «/);
