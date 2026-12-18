@@ -18,9 +18,9 @@ const nombre = (t: string, pidio = true): string => D['ncNombreCompleto']!(t, pi
 
 describe('lo que NO es un nombre', () => {
   it('fuera del paso del nombre no se acepta nada, aunque parezca un nombre', () => {
-    expect(nombre('Nicolas Abel Pintos', false)).toBe('');
-    expect(D['ncNombreCompleto']!('Nicolas Abel Pintos', undefined, d)).toBe('');
-    expect(D['ncNombreCompleto']!('Nicolas Abel Pintos', 'si', d)).toBe('');
+    expect(nombre('Juan Carlos Pérez', false)).toBe('');
+    expect(D['ncNombreCompleto']!('Juan Carlos Pérez', undefined, d)).toBe('');
+    expect(D['ncNombreCompleto']!('Juan Carlos Pérez', 'si', d)).toBe('');
   });
   it('una frase, una orden, una cortesía o una pregunta no son un nombre', () => {
     for (const t of ['Quiero pagar ahora', 'hola buenas tardes', 'Muchas gracias', 'ya te paso', 'Lo recoge mi hermano', 'Cuanto cuesta el envio', '¿Cuánto cuesta?', 'quiero hablar con una persona', 'no gracias', 'esta bien']) expect(nombre(t), t).toBe('');
@@ -40,10 +40,10 @@ describe('lo que NO es un nombre', () => {
 
 describe('lo que SÍ es un nombre (los casos reales del 14 al 16/12/2026, con nombres ficticios)', () => {
   it('cualquier mezcla de mayúsculas de dos palabras o más vale, y sale con la inicial de cada palabra en mayúscula', () => {
-    expect(nombre('Nicolas Abel pintos')).toBe('Nicolas Abel Pintos');
-    expect(nombre('Paola monje')).toBe('Paola Monje');
-    expect(nombre('silvana sasaki')).toBe('Silvana Sasaki');
-    expect(nombre('SILVANA SASAKI')).toBe('Silvana Sasaki');
+    expect(nombre('Juan Carlos pérez')).toBe('Juan Carlos Pérez');
+    expect(nombre('ana gómez')).toBe('Ana Gómez');
+    expect(nombre('maría lópez')).toBe('María López');
+    expect(nombre('MARÍA LÓPEZ')).toBe('María López');
   });
   it('con tildes, apóstrofo, guion y partículas', () => {
     expect(nombre('María José Álvarez')).toBe('María José Álvarez');
@@ -54,7 +54,7 @@ describe('lo que SÍ es un nombre (los casos reales del 14 al 16/12/2026, con no
   it('con un rótulo delante («mi nombre es», «me llamo», «soy», «a nombre de»)', () => {
     expect(nombre('mi nombre es juan perez')).toBe('Juan Perez');
     expect(nombre('Me llamo Ana Rojas')).toBe('Ana Rojas');
-    expect(nombre('soy Nicolas Pintos')).toBe('Nicolas Pintos');
+    expect(nombre('soy Juan Pérez')).toBe('Juan Pérez');
     expect(nombre('a nombre de Ana Rojas')).toBe('Ana Rojas');
   });
 });

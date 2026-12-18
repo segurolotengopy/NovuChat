@@ -103,6 +103,7 @@ export const SUITES_PURAS = [
   'pruebas/modulos/venta-digital/decision-del-turno.test.ts',   // E5/E6 (agente F, 18/12/2026): la decisión del turno, pura
   'pruebas/modulos/venta-digital/comprobante-en-revision.test.ts',
   'pruebas/core/sin-nombres-de-cliente-en-flujos-src.test.ts',
+  'pruebas/core/sin-nombres-reales.test.ts',
   'pruebas/core/ficha-venta.test.ts',
   'pruebas/venta-digital-carrito-moneda.test.ts',
   'pruebas/core/normalizar-entrada-venta-digital.test.ts',

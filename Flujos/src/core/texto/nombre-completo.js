@@ -2,8 +2,8 @@
 // CORE · TEXTO · NOMBRE COMPLETO (prefijo `nc`, constantes `NC_`) · ajuste n.º 10 de la migración del flujo de venta digital con código propio (18/12/2026)
 // =============================================================================
 // Qué es: el validador del NOMBRE que el cliente escribe cuando el asistente se lo PIDIÓ (el nombre de quien retira o recibe el pedido). Un nombre de dos palabras o más vale tal como lo escribió el cliente,
-// con cualquier mezcla de mayúsculas y minúsculas («Nicolas Abel pintos», «Paola monje», «SILVANA SASAKI»): se devuelve con la inicial de cada palabra en mayúscula. Antes, una mezcla de mayúsculas sin otro dato
-// (documento o celular) se rechazaba y el asistente repetía la pregunta en bucle (chats reales del 14 al 16/12/2026). La regla de este validador es otra: el MENSAJE ENTERO es el nombre.
+// con cualquier mezcla de mayúsculas y minúsculas («Juan Carlos pérez», «ana gómez», «MARÍA LÓPEZ»): se devuelve con la inicial de cada palabra en mayúscula. Antes, una mezcla de mayúsculas sin otro dato
+// (documento o celular) se rechazaba y el asistente repetía la pregunta en bucle. La regla de este validador es otra: el MENSAJE ENTERO es el nombre.
 // Zona: CORE (texto). Función PURA, autosuficiente: sin `require`, red, reloj ni globales de Node, sin importaciones y sin retorno de nivel superior; incluible byte a byte en un nodo Code de n8n (JavaScript).
 // Sin ningún texto, nombre ni dato de un cliente. Mensajes por conversación: 0 agregados, 0 quitados.
 //

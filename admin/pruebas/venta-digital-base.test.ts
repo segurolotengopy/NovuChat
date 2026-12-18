@@ -66,7 +66,7 @@ describe('la carpeta común no tiene nombres de cliente ni montos', () => {
   const MONTO = /\b\d+(?:[.,]\d+)?\s?Bs\b/;
   const lista = archivos(COMUN);
   it('hay archivos que revisar', () => {
-    expect(lista.map((r) => r.slice(COMUN.length + 1)).sort()).toEqual(['LEEME.md', 'avisos.js', 'carrito.js', 'catalogo-externo-complemento.js', 'catalogo-externo.js', 'cobro.js', 'comprobante-en-revision.js', 'construir-venta.mjs', 'contexto-del-modelo.js', 'conversacion.js', 'datos-del-comercio.js', 'detectores-de-venta.js', 'diferencias.js', 'ficha.js', 'gmail.js', 'montos-del-texto.js', 'motor.js', 'nodos/_comun.js', 'nodos/armar-avisos.js', 'nodos/armar-mensajes.js', 'nodos/decidir-turno.js', 'nodos/resumen-del-turno.js', 'pase-a-recepcion.js', 'piezas-de-venta.js', 'texto-de-venta.js', 'texto-del-modelo.js']);
+    expect(lista.map((r) => r.slice(COMUN.length + 1)).sort()).toEqual(['LEEME.md', 'avisos.js', 'carrito.js', 'catalogo-externo-complemento.js', 'catalogo-externo.js', 'cobro.js', 'comprobante-en-revision.js', 'construir-venta.mjs', 'contexto-del-modelo.js', 'conversacion.js', 'datos-del-comercio.js', 'decision-del-turno.js', 'detectores-de-venta-variantes.js', 'detectores-de-venta.js', 'diferencias.js', 'entrega-deducida.js', 'envio-por-destino.js', 'ficha.js', 'gmail.js', 'montos-del-texto.js', 'motor.js', 'nodos/_comun.js', 'nodos/armar-avisos.js', 'nodos/armar-mensajes.js', 'nodos/decidir-turno.js', 'nodos/resumen-del-turno.js', 'pase-a-recepcion.js', 'piezas-de-venta.js', 'redaccion-ampliada.js', 'salida-del-qr-abierto.js', 'salida-limpia.js', 'texto-de-venta.js', 'texto-del-modelo.js', 'texto-libre-del-modelo.js']);
   });
   for (const r of lista) {
     it(`${r.slice(COMUN.length + 1)}: sin nombres de cliente ni montos`, () => {

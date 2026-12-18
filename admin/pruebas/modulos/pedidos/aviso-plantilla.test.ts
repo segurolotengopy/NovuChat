@@ -65,7 +65,14 @@ describe('los dos flujos usan el módulo común', () => {
     });
   }
   it('Casa Bermejo: un catálogo que no se pudo leer deja su causa, en palabras simples, en el aviso', () => {
-    expect(flujo('casa-bermejo', 'Armar avisos')).toContain("(causa: '");
+    // Las causas pasaron a DATOS (`a.causa.<código>` y `a.causaOtra`, 18/12/2026): el código las lee y el aviso las une con el dato `a.motivoConCausa`.
+    const js = flujo('casa-bermejo', 'Armar avisos');
+    expect(js).toContain("vdDato('textos')['a.causa.' + codigo]");
+    expect(js).toContain("vdFrase('a.motivoConCausa'");
+    const datos = JSON.parse(readFileSync(join(RAIZ, 'admin/scripts/datos/casa-bermejo/config-base.json'), 'utf8')) as { textos: Record<string, string>; frases: Record<string, string> };
+    expect(datos.frases['a.motivoConCausa']).toMatch(/\{CAUSA\}/);
+    expect(datos.textos['a.causaOtra']).toMatch(/cat[aá]logo/);
+    for (const codigo of ['timeout', 'sin_catalogo', 'credencial']) expect(datos.textos[`a.causa.${codigo}`]).toMatch(/cat[aá]logo/);
   });
   it('Casa Bermejo: el aviso de un pedido también lleva el nombre y el WhatsApp en las dos plantillas', () => {
     const js = flujo('casa-bermejo', 'Armar avisos');

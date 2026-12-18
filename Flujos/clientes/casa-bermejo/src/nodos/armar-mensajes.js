@@ -476,7 +476,7 @@ if (puerta.ruta === 'sigue') {
     msgs = [texto(vxTextoComprobante(d.resultado, d.diferencia, d.totalTexto, salio))];
   } else if (tipoDePlan === 'derivar') {
     // Pasar con recepción: el aviso MÁS el botón. «Ya avisé» solo con un `wamid` real; un motivo sin aviso nunca lo dice.
-    const cuerpo = d.motivo === 'no_cancelo' ? vdIntro('no_cancelo') + ' ' + fg('escribeARecepcion')
+    const cuerpo = d.motivo === 'no_cancelo' ? vdIntro(d.introClave === 'no_cancelo_anular' ? 'no_cancelo_anular' : 'no_cancelo') + ' ' + fg('escribeARecepcion')
       : vxTextoDerivacion(d.motivo, salio);
     msgs = [conRecepcion(conSaludo(antepone(cuerpo)))];
     // R58: desde ahora y por un rato, el asistente no ofrece sumar otra pieza (`vxResolverModelo`).

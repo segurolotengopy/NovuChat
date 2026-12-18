@@ -93,6 +93,20 @@ describe('B3a (botón de Andres 18/12/2026): con el QR abierto, anular el pedido
     expect(conBoton(t)).toBe(true);
     expect(ficha(m)['carrito']).toHaveLength(1);
   });
+  it('NEGADO (ronda 1 del PR 1366): `qr_anular` con `cancelo === false` usa su intro propia (no «Cambiaste tu pedido»), ofrece pasar con recepción con el botón y conserva la nota de la ficha', () => {
+    const m = conQr(repite());
+    ficha(m)['nota'] = 'Entregar por la mañana';
+    m.dobles['Avisar al servidor'] = () => ({ ok: false });
+    const t = hablar(m, ANA, mTexto('ya no lo quiero'));
+    const dicho = textos(t).join(' ');
+    expect(dicho).toMatch(/no pude cerrar el cobro anterior de tu pedido: no pagues con ese QR/);
+    expect(dicho).toMatch(/Escríbele a recepción con el botón/);
+    expect(dicho).not.toMatch(/Cambiaste tu pedido|anulé tu pedido/);
+    expect(conBoton(t)).toBe(true);
+    expect(ficha(m)['carrito']).toHaveLength(1);
+    expect(ficha(m)['nota']).toBe('Entregar por la mañana');
+    expect(todo(t)).not.toMatch(SIN_PAGO);
+  });
   it('NEGADO: «ya yapeé, ya no lo quiero» y «ya tranferi, anula mi pedido» (dinero de por medio) NO son `qr_anular`: pasan con una persona', () => {
     for (const frase of ['ya yapeé, ya no lo quiero', 'ya tranferi, anula mi pedido']) {
       const t = hablar(conQr(repite()), ANA, mTexto(frase));
