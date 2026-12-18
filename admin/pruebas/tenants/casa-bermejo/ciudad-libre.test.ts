@@ -18,7 +18,8 @@ const enviosQr = (t: Turno): number => t.llamadas.ingesta.filter((x) => x['event
 const botonesDe = (t: Turno): { id: string; title: string }[] => t.mensajes.flatMap((x) => (((x.payload['interactive'] as { action?: { buttons?: { reply: { id: string; title: string } }[] } } | undefined)?.action?.buttons) ?? []).map((bt) => bt.reply));
 const cuerpos = (t: Turno): string => t.mensajes.map((x) => x.cuerpo).join(' ');
 
-const TEXTOS = ['Vale', 'Buenísimo','Yape', 'Tigo Money', 'Contra entrega', 'Destino', 'Localidad', 'CP', 'Más tarde', 'Mejor no', 'Olvídalo', 'Anular'];
+// «Contra entrega» salió de la lista el 18/12/2026 (E5/E6, agente F, ajuste n.º 4 de Silvana): ahora TIENE detector (pago especial → recepción), así que ya no es texto libre; ver la prueba de abajo.
+const TEXTOS = ['Vale', 'Buenísimo','Yape', 'Tigo Money', 'Destino', 'Localidad', 'CP', 'Más tarde', 'Mejor no', 'Olvídalo', 'Anular'];
 
 const sano = (): Opciones => ({ modeloDice: modeloSano((t) => (/Ana/.test(t) ? { nombre: 'Ana Pérez' } : {})) });
 /** El adverso: devuelve el texto del cliente como ciudad y como aclaración (y el nombre cuando lo hay). */
@@ -75,3 +76,28 @@ for (const [nombreModelo, opciones] of [['modelo sano', sano], ['modelo adverso 
     });
   });
 }
+
+describe('«Contra entrega» en el paso de la ciudad (ajuste n.º 4 de Silvana, 18/12/2026): es una forma de pago con detector y pasa con recepción', () => {
+  it('AFIRMA: pasa con recepción (un aviso, con botón), no se guarda como ciudad, no sale QR y el pedido se conserva', () => {
+    const m = crear(sano());
+    hablar(m, ANA, mTexto('quiero una billetera'));
+    hablar(m, ANA, mToque('entrega:envio', 'Envío'));
+    hablar(m, ANA, mLista('dep:cb', 'Cochabamba'));
+    const t = hablar(m, ANA, mTexto('Contra entrega'));
+    expect(t.avisos).toHaveLength(1);
+    expect(t.mensajes.some((x) => Boolean(x.payload['interactive']))).toBe(true);
+    expect(hayQr(t)).toBe(false);
+    expect(enviosQr(t)).toBe(0);
+    expect(String(ficha(m).entrega['ciudad'] ?? '').toLowerCase()).not.toBe('contra entrega');
+    expect((m.sd['casabermejo'] as Record<string, { carrito: unknown[] }>)[ANA]!.carrito.length).toBeGreaterThan(0);
+  });
+  it('NEGADO: «Cochabamba» en el mismo paso sigue siendo la ciudad, sin aviso', () => {
+    const m = crear(sano());
+    hablar(m, ANA, mTexto('quiero una billetera'));
+    hablar(m, ANA, mToque('entrega:envio', 'Envío'));
+    hablar(m, ANA, mLista('dep:cb', 'Cochabamba'));
+    const t = hablar(m, ANA, mTexto('Quillacollo'));
+    expect(t.avisos).toHaveLength(0);
+    expect(ficha(m).entrega['ciudad']).toBe('Quillacollo');
+  });
+});

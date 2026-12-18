@@ -1,6 +1,6 @@
 /**
  * B3 de la auditoría de venta (14/12/2026), botones de Andres del 15/12/2026. Pieza común: `Flujos/src/modulos/pedidos/pedido-con-qr-abierto.js` (`qa*`).
- *  a. Con el QR abierto, pedir anular el pedido entero («ya no lo quiero», «anula mi pedido») pasa SIEMPRE con una persona: aviso + botón, el pedido y el QR quedan intactos (segundo botón de Andres del 15/12/2026: una lista de formas de decir «ya pagué» nunca está completa).
+ *  a. (REEMPLAZADO por el botón de Andres del 18/12/2026, «Anula el asistente»: ver el describe B3a) Con el QR abierto, pedir anular el pedido entero («ya no lo quiero», «anula mi pedido») pasaba SIEMPRE con una persona: aviso + botón, el pedido y el QR quedan intactos (segundo botón de Andres del 15/12/2026: una lista de formas de decir «ya pagué» nunca está completa).
  *  b. Con el QR abierto, una pregunta que solo recibiría el recordatorio del QR («la cárcel») pasa con recepción: aviso + botón, el pedido y el QR quedan intactos, sin abrir la ventana de 2 h.
  *     A lo más un aviso cada 30 minutos por cliente (`avisoConsultaMs`). Las preguntas del pago o del comprobante siguen recibiendo el recordatorio.
  * Se prueba NEGANDO. Ningún texto dice «acreditado», «verificado» ni «recibimos tu pago».
@@ -36,15 +36,21 @@ function conQr(despues: Opciones['modeloDice'], o: Opciones = {}): Mund {
 }
 const repite = (texto = 'Claro, tu pedido sigue igual.', extra: Rep = {}): Opciones['modeloDice'] => modelo(texto, { lineas: BILLETERA, ...extra });
 
-describe('B3a: con el QR abierto, anular el pedido entero lo ve una persona', () => {
+// BOTÓN DE ANDRES DEL 18/12/2026, «Anula el asistente» (reemplaza la decisión B3a del 15/12): con el QR abierto, anular el pedido entero ya NO pasa con una persona: «Decidir turno» emite el plan `qr_anular`
+// y el código anula (la resolución la conecta el integrador de E5/E6 en externo-modelo, con la pieza `sqSalida` del agente D). Con dinero de por medio («ya pagué / yapeé…, anula») sigue pasando con una persona (`pago_y_anula`).
+const planDe = (t: Turno): Rep => ((t.porNodo['Decidir turno'] ?? [])[0]?.['plan'] ?? {}) as Rep;
+describe('B3a (botón de Andres 18/12/2026): con el QR abierto, anular el pedido entero lo resuelve el asistente; con un pago de por medio, una persona', () => {
   const FRASES = ['ya no lo quiero', 'anula mi pedido por favor', 'quita todo', 'ya no quiero la billetera', 'ya no lo queremos', 'ya yapeé, ya no lo quiero', 'ya yapee, anula mi pedido', 'ya hice el yape, anula mi pedido', 'QR ya hecho, anula mi pedido', 'ya escaneé el QR, anula mi pedido', 'ya tranferi, anula mi pedido', 'ya pge, anula mi pedido', 'anulen', 'anula mi pedido y hazme uno con 2 billeteras'];
   for (const [nombre, dice] of [['el modelo repite el pedido', repite()], ['el modelo devuelve la lista vacía', modelo('Entendido.', { lineas: [] })]] as [string, Opciones['modeloDice']][]) {
-    it(`${nombre}: un aviso, botón, pedido y QR intactos, con cualquier frase`, () => {
+    it(`${nombre}: sin pago de por medio, el plan \`qr_anular\` (sin pasar con una persona); con un pago de por medio, un aviso, botón, pedido y QR intactos`, () => {
       for (const frase of FRASES) {
         const m = conQr(dice);
         const antes = J(ficha(m)['carrito']);
         const qrAntes = ficha(m)['qrHastaMs'];
         const t = hablar(m, ANA, mTexto(frase));
+        const plan = planDe(t);
+        if (plan['tipo'] === 'qr_anular') { expect(t.avisos, frase).toHaveLength(0); expect(todo(t), frase).not.toMatch(SIN_PAGO); continue; }
+        expect(plan, frase).toMatchObject({ tipo: 'derivar', motivo: 'pago_y_anula' });
         expect(t.avisos, frase).toHaveLength(1);
         expect(J(t.avisos), frase).toMatch(/anular/);
         expect(conBoton(t), frase).toBe(true);
@@ -57,6 +63,20 @@ describe('B3a: con el QR abierto, anular el pedido entero lo ve una persona', ()
       }
     });
   }
+  it('AFIRMA: «ya no lo quiero», «anula mi pedido por favor», «quita todo» y «anulen» → plan `qr_anular`, sin aviso a recepción', () => {
+    for (const frase of ['ya no lo quiero', 'anula mi pedido por favor', 'quita todo', 'anulen']) {
+      const t = hablar(conQr(repite()), ANA, mTexto(frase));
+      expect(planDe(t)['tipo'], frase).toBe('qr_anular');
+      expect(t.avisos, frase).toHaveLength(0);
+    }
+  });
+  it('NEGADO: «ya yapeé, ya no lo quiero» y «ya tranferi, anula mi pedido» (dinero de por medio) NO son `qr_anular`: pasan con una persona', () => {
+    for (const frase of ['ya yapeé, ya no lo quiero', 'ya tranferi, anula mi pedido']) {
+      const t = hablar(conQr(repite()), ANA, mTexto(frase));
+      expect(planDe(t), frase).toMatchObject({ tipo: 'derivar', motivo: 'pago_y_anula' });
+      expect(t.avisos, frase).toHaveLength(1);
+    }
+  });
   it('NEGADO: «no anules mi pedido» no pasa con una persona', () => {
     expect(hablar(conQr(repite()), ANA, mTexto('no anules mi pedido')).avisos).toHaveLength(0);
   });
