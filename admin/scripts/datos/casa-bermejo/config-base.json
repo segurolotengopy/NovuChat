@@ -274,11 +274,47 @@
     "procedimientoPagoRecepcionTu": "el pago lo coordina recepción y te doy el botón para escribirle",
     "procedimientoPagoRecepcionUsted": "el pago lo coordina recepción y le doy el botón para escribirle",
     "trasDerivarTu": "Con gusto. Si necesitas algo más, escríbeme.",
-    "trasDerivarUsted": "Con gusto. Si necesita algo más, escríbame."
+    "trasDerivarUsted": "Con gusto. Si necesita algo más, escríbame.",
+    "c.sinIndicacion": "sin indicación",
+    "c.cotejoCuadra": "llegó y los datos coinciden",
+    "c.cotejoAproximado": "llegó; los datos casi coinciden, revisar",
+    "c.cotejoNoCuadra": "llegó; NO coinciden, revisar",
+    "c.cotejoSinCotejo": "llegó; no se pudo cotejar, revisar",
+    "c.modosPorDefecto": "retiro en tienda o envío",
+    "c.estadoModoTu": "¿Cómo prefieres recibir tu pedido: {MODOS}?",
+    "c.estadoModoUsted": "¿Cómo prefiere recibir su pedido: {MODOS}?",
+    "c.estadoConfirmarTu": "¿Quieres confirmar tu pedido?",
+    "c.estadoConfirmarUsted": "¿Desea confirmar su pedido?",
+    "c.estadoQrAbiertoTu": "Tu pedido ya tiene un QR abierto. Cuando pagues, envíame la foto del comprobante por este chat.",
+    "c.estadoQrAbiertoUsted": "Su pedido ya tiene un QR abierto. Cuando pague, envíeme la foto del comprobante por este chat.",
+    "c.toqueSinPedidoTu": "Ese botón es de un pedido anterior que ya no está en curso. Dime qué modelo te interesa.",
+    "c.toqueSinPedidoUsted": "Ese botón es de un pedido anterior que ya no está en curso. Dígame qué modelo le interesa.",
+    "c.toqueSinModelosTu": "Los modelos de tu pedido ya no están disponibles, así que quedó vacío. Dime qué modelo te interesa.",
+    "c.toqueSinModelosUsted": "Los modelos de su pedido ya no están disponibles, así que quedó vacío. Dígame qué modelo le interesa.",
+    "c.toqueViejoTu": "Ese botón era de un pedido anterior, y este es tu pedido de ahora. {ESTADO}",
+    "c.toqueViejoUsted": "Ese botón era de un pedido anterior, y este es su pedido de ahora. {ESTADO}",
+    "d.entregaAnotada": "Anoté la entrega: {MODO}.",
+    "d.corregirListoTu": "Listo, borré tus datos de entrega y conservé el modo ({MODO}).",
+    "d.corregirListoUsted": "Listo, borré sus datos de entrega y conservé el modo ({MODO}).",
+    "d.corregirCambiarTu": "Si prefieres cambiar la entrega, escribe «retiro» o «envío».",
+    "d.corregirCambiarUsted": "Si prefiere cambiar la entrega, escriba «retiro» o «envío».",
+    "d.nombreUnModelo": "un modelo",
+    "d.nombreOtrosModelos": "otros modelos",
+    "d.carritoRecibido": "Recibí tu pedido del catálogo.",
+    "d.carritoNoIncluyo": "No pude incluir: {LISTA} (ya no está disponible o no alcanza la cantidad).",
+    "d.carritoSoloIncluyo": "{NOMBRE}: solo pude incluir {CANTIDAD}.",
+    "d.carritoDescartado": "Algún modelo del pedido no entró porque ya no está disponible.",
+    "d.datoAnotado": "Anoté: {TITULO}.",
+    "d.pedidoAparteConMonto": "Este es un pedido nuevo. Tu pedido anterior de {MONTO} sigue pendiente de pago.",
+    "d.pedidoAparte": "Este es un pedido nuevo. Tu pedido anterior sigue pendiente de pago."
   },
   "ficha": {
     "claveFicha": "casabermejo",
-    "aceptaUbicacion": false
+    "aceptaUbicacion": false,
+    "topesCarrito": {
+      "maxLineas": 30,
+      "maxCantidad": 50
+    }
   },
   "codigosDelPedido": {
     "referencia": "BM"

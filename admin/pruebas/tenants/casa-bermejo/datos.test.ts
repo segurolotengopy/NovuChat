@@ -79,7 +79,7 @@ describe('E2 · los datos del comercio de Casa Bermejo', () => {
     expect(SRC).not.toMatch(/\bBM_(?:TEXTO_\w+|SALUDO_MINIMO|INTROS|MOTIVOS_AVISO|PROMPT_VOZ|ALERTAS_CATALOGO|DEPARTAMENTOS|CLAVE_ALERTAS)\b/);
   });
   it('los valores sueltos que se mudaron están en el archivo de datos', () => {
-    expect(DATOS['ficha']).toEqual({ claveFicha: 'casabermejo', aceptaUbicacion: false });
+    expect(DATOS['ficha']).toEqual({ claveFicha: 'casabermejo', aceptaUbicacion: false, topesCarrito: { maxLineas: 30, maxCantidad: 50 } });   // E5 (agente D): los topes del carrito 30/50 pasan a dato
     expect(DATOS['codigosDelPedido']).toEqual({ referencia: 'BM' });
     expect(DATOS['redaccion']).toEqual({ maximo: 900, maxOraciones: 8, piezasQueParecenPago: ['billetera'] });
   });
