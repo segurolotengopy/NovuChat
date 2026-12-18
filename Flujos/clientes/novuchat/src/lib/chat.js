@@ -643,16 +643,11 @@ function chCifrasPromo(cfg) {
   return { estandar: chMonto(est.precioUsd), estandarPromo: chMonto(rebaja(est.precioUsd)), medida: chMonto(med.precioUsd), medidaPromo: chMonto(rebaja(med.precioUsd)), mensual: chMonto(Math.min.apply(null, mens.map((y) => y.precioUsd))), pct: chMonto(cfg.promo.pct),
     mensualidades: chListaMensualidades(cfg, ' y '), mensualidadesComas: chListaMensualidades(cfg, ', '), planesLineas: chLineasDePlanes(cfg) };
 }
-// La mensualidad de CADA plan de la consola, en una frase: «Impulso *USD 25/mes*, Crecimiento *USD 50/mes* y Pro *USD 90/mes*» (`ultimo` = lo que une los dos últimos).
-function chListaMensualidades(cfg, ultimo) {
-  const cada = chMensuales(cfg).map((y) => chPlano(y.nombre, 30) + ' *USD ' + chMonto(y.precioUsd) + '/mes*');
-  return cada.length > 1 ? cada.slice(0, -1).join(', ') + ultimo + cada[cada.length - 1] : cada.join('');
+function chListaMensualidades(cfg, ultimo) { // la mensualidad de CADA plan de la consola en una frase: «Impulso *USD 25/mes*, Crecimiento *USD 50/mes* y Pro *USD 90/mes*» (`ultimo` = lo que une los dos últimos)
+  const cada = chMensuales(cfg).map((y) => chPlano(y.nombre, 30) + ' *USD ' + chMonto(y.precioUsd) + '/mes*'); return cada.length > 1 ? cada.slice(0, -1).join(', ') + ultimo + cada[cada.length - 1] : cada.join('');
 }
-// La fecha del dato de la promo (`hasta`, la fecha local que escribe el dato) en palabras: «31 de diciembre»; `masDias` = 1 da el día siguiente («1 de enero»). '' si el dato no la trae.
-function chFechaDePromo(cfg, masDias) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(chTexto((chDatos(cfg).promo || {}).hasta));
-  const d = m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + masDias)) : null;
-  return !d ? '' : d.getUTCDate() + ' de ' + ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][d.getUTCMonth()];
+function chFechaDePromo(cfg, masDias) { // la fecha del dato de la promo (`hasta`) en palabras: «31 de diciembre»; `masDias` = 1 da el día siguiente («1 de enero»); '' si el dato no la trae
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(chTexto((chDatos(cfg).promo || {}).hasta)), d = m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + masDias)) : null; return !d ? '' : d.getUTCDate() + ' de ' + ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][d.getUTCMonth()];
 }
 function chSustituirPromo(t, cfg) {
   const c = chCifrasPromo(cfg);
@@ -1860,8 +1855,7 @@ function chMensajeComplemento(cfg, o) {
   if ((x.vez || 0) >= 1) {
     // Una línea con los MISMOS precios de la consola (sin repetir la imagen) y la invitación al equipo.
     const r = (d.complementoPlanes || {}).resumen || {};
-    // (la mensualidad va con la de CADA plan, `{mensualidades}`: QA 1 del 18/12/2026, el resumen decía solo «desde USD 25» y Silvana pide 25 / 50 / 90)
-    const cifra = (frase, c) => (c ? chTexto(frase).replace(/\{usd\}/g, chMonto(c.precioUsd)).replace(/\{mensualidades\}/g, chListaMensualidades(cfg, ' y ')) : '');
+    const cifra = (frase, c) => (c ? chTexto(frase).replace(/\{usd\}/g, chMonto(c.precioUsd)).replace(/\{mensualidades\}/g, chListaMensualidades(cfg, ' y ')) : ''); // (la mensualidad va con la de CADA plan, `{mensualidades}`: QA 1 del 18/12/2026)
     const menor = mens.length ? { precioUsd: Math.min.apply(null, mens.map((m) => m.precioUsd)) } : null;
     const piezas = [cifra(r.estandar, est), cifra(r.aMedida, med), cifra(r.mensual, menor)].filter((y) => y !== '');
     texto = piezas.length ? chTexto(r.intro) + ' ' + piezas.join(', ') + '. ' + chTexto((d.cierres || {}).precios) : chTexto(tx.planesAgotado);
