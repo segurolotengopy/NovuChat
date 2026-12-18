@@ -640,14 +640,19 @@ function chCifrasPromo(cfg) {
   if (!est || !med || !mens.length) return null;
   const rebaja = (n) => Math.round(n * (100 - cfg.promo.pct)) / 100;
   // `mensualidades`: la mensualidad de CADA plan, de la consola («Impulso *USD 25/mes*, Crecimiento *USD 50/mes* y Pro *USD 90/mes*»); `mensualidadesComas`, la misma lista solo con comas; `planesLineas`, una línea por plan con sus topes.
-  const cada = mens.map((y) => chPlano(y.nombre, 30) + ' *USD ' + chMonto(y.precioUsd) + '/mes*');
   return { estandar: chMonto(est.precioUsd), estandarPromo: chMonto(rebaja(est.precioUsd)), medida: chMonto(med.precioUsd), medidaPromo: chMonto(rebaja(med.precioUsd)), mensual: chMonto(Math.min.apply(null, mens.map((y) => y.precioUsd))), pct: chMonto(cfg.promo.pct),
-    mensualidades: cada.length > 1 ? cada.slice(0, -1).join(', ') + ' y ' + cada[cada.length - 1] : cada.join(''), mensualidadesComas: cada.join(', '), planesLineas: chLineasDePlanes(cfg) };
+    mensualidades: chListaMensualidades(cfg, ' y '), mensualidadesComas: chListaMensualidades(cfg, ', '), planesLineas: chLineasDePlanes(cfg) };
+}
+function chListaMensualidades(cfg, ultimo) { // la mensualidad de CADA plan de la consola en una frase: «Impulso *USD 25/mes*, Crecimiento *USD 50/mes* y Pro *USD 90/mes*» (`ultimo` = lo que une los dos últimos)
+  const cada = chMensuales(cfg).map((y) => chPlano(y.nombre, 30) + ' *USD ' + chMonto(y.precioUsd) + '/mes*'); return cada.length > 1 ? cada.slice(0, -1).join(', ') + ultimo + cada[cada.length - 1] : cada.join('');
+}
+function chFechaDePromo(cfg, masDias) { // la fecha del dato de la promo (`hasta`) en palabras: «31 de diciembre»; `masDias` = 1 da el día siguiente («1 de enero»); '' si el dato no la trae
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(chTexto((chDatos(cfg).promo || {}).hasta)), d = m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + masDias)) : null; return !d ? '' : d.getUTCDate() + ' de ' + ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][d.getUTCMonth()];
 }
 function chSustituirPromo(t, cfg) {
   const c = chCifrasPromo(cfg);
   if (!c) return '';
-  return chSustituir(t, cfg).replace(/\{(estandar|estandarPromo|medida|medidaPromo|mensual|pct|mensualidades|mensualidadesComas|planesLineas)\}/g, (m, k) => c[k]);
+  return chSustituir(t, cfg).replace(/\{(estandar|estandarPromo|medida|medidaPromo|mensual|pct|mensualidades|mensualidadesComas|planesLineas)\}/g, (m, k) => c[k]).replace(/\{finPromo\}/g, chFechaDePromo(cfg, 0)).replace(/\{inicioRegular\}/g, chFechaDePromo(cfg, 1));
 }
 // La bienvenida de la campaña (la lista de rubros con el texto de la promo). Sin cifras de la consola no hay bienvenida de promo: sale el saludo de siempre.
 function chBienvenidaPromo(cfg, porImagen) {
@@ -1511,6 +1516,7 @@ function chConCierre(msg, cierre) {
   return (partes.join(' ').trim() + ' ' + cierre).trim();
 }
 // El texto de respaldo del contexto (nunca vacío, nunca una muletilla): lo del documento, escrito en el dato.
+const chPreguntaDePromo = (t) => { const n = chNorm(t), p = /\b(?:promo\w*|descuent\w*|ofert\w*|navid\w*|navide\w*)\b/g; let m; while ((m = p.exec(n))) if (!/\bno (?:me |te |le )?(?:interesa\w*|quiero|gusta\w*|necesito|busco)\b[^.!?]*$/.test(n.slice(0, m.index))) return true; return /\b(?:enero|sigue\w*|termina\w*|vence\w*|hasta cuando|2027)\b/.test(n) && /\b(?:precios?|costo\w*|cuest\w*|instalacion|setup)\b/.test(n); }; // lo escrito trata de la promo (una palabra de la promo no negada) o pregunta su vigencia junto a precio o instalación: con la causa `oferta` y la promo vigente sale `respaldos.vigenciaPromo`
 function chRespaldo(a) {
   const d = chDatos(a.cfg);
   const r = d.respaldos || {};
@@ -1588,7 +1594,9 @@ function chResolver(a) {
   // El respaldo depende de por qué se rechazó al modelo: una función inventada se contesta con «lo evalúa el equipo»; una repetición, con otro texto (nunca el mismo que el anterior).
   const rd = chDatos(a.cfg).respaldos || {};
   const ultimoDicho = chUltimoDelAsistente(a.ficha);
+  const fijoPromo = !buena && !descarte && contexto !== 'datos' && causas.includes('oferta') && chPreguntaDePromo(textos.join(' ')) ? chSustituirPromo(rd.vigenciaPromo, a.cfg) : ''; // (promo vigente: sin ella `cfg.promo` no existe y la clave tampoco)
   if (causas.includes('funcion_inventada') && chTexto(rd.noDocumentado) !== '') { respaldo.texto = chSustituir(rd.noDocumentado, a.cfg); respaldo.evento = 'no_documentado'; }
+  else if (fijoPromo !== '' && chFechaDePromo(a.cfg, 0) !== '') { respaldo.texto = fijoPromo; respaldo.evento = 'complemento'; } // (evento de `CH_SIN_RESPUESTA`: sale con el botón del equipo, como el respaldo que reemplaza, y sin la línea del sitio)
   else if (ultimoDicho !== '' && ((causas.includes('repite') && !descarte) || (['general', 'rubro', 'multiple', 'otro', 'otroRespuesta', 'abierta', 'empresa'].includes(contexto) && chSimilitud(respaldo.texto, ultimoDicho) >= CH_UMBRAL_REPITE))) {
     const otro = [chSustituir(rd.complemento, a.cfg), chSustituir(rd.equipo, a.cfg)].find((x) => chTexto(x) !== '' && chSimilitud(x, ultimoDicho) < CH_UMBRAL_REPITE);
     if (otro) { respaldo.texto = otro; respaldo.evento = 'complemento'; }
@@ -1847,7 +1855,7 @@ function chMensajeComplemento(cfg, o) {
   if ((x.vez || 0) >= 1) {
     // Una línea con los MISMOS precios de la consola (sin repetir la imagen) y la invitación al equipo.
     const r = (d.complementoPlanes || {}).resumen || {};
-    const cifra = (frase, c) => (c ? chTexto(frase).replace(/\{usd\}/g, chMonto(c.precioUsd)) : '');
+    const cifra = (frase, c) => (c ? chTexto(frase).replace(/\{usd\}/g, chMonto(c.precioUsd)).replace(/\{mensualidades\}/g, chListaMensualidades(cfg, ' y ')) : ''); // (la mensualidad va con la de CADA plan, `{mensualidades}`: QA 1 del 18/12/2026)
     const menor = mens.length ? { precioUsd: Math.min.apply(null, mens.map((m) => m.precioUsd)) } : null;
     const piezas = [cifra(r.estandar, est), cifra(r.aMedida, med), cifra(r.mensual, menor)].filter((y) => y !== '');
     texto = piezas.length ? chTexto(r.intro) + ' ' + piezas.join(', ') + '. ' + chTexto((d.cierres || {}).precios) : chTexto(tx.planesAgotado);

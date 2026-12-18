@@ -383,7 +383,7 @@
         "intro": "En resumen 😊:",
         "estandar": "Setup estándar USD {usd}",
         "aMedida": "Setup a medida desde USD {usd}",
-        "mensual": "planes mensuales desde USD {usd}"
+        "mensual": "planes mensuales: {mensualidades}"
       },
       "partes": [
         "Te cuento un poco más de los planes 😊: es un servicio prepago mensual, con precios en USD que se cobran en bolivianos al tipo de cambio oficial del BCB.",
@@ -478,7 +478,8 @@
       },
       "respaldos": {
         "equipo": "Para darte la información exacta según lo que necesita tu negocio, puedo conectarte directo con alguien de nuestro equipo 🤝. Si prefieres, cuéntame qué punto específico te gustaría revisar (planes, funciones para tu rubro o la Promo Navideña).",
-        "sinDato": "Para darte la información exacta según lo que necesita tu negocio, puedo conectarte directo con alguien de nuestro equipo 🤝. Si prefieres, cuéntame qué punto específico te gustaría revisar (planes, funciones para tu rubro o la Promo Navideña)."
+        "sinDato": "Para darte la información exacta según lo que necesita tu negocio, puedo conectarte directo con alguien de nuestro equipo 🤝. Si prefieres, cuéntame qué punto específico te gustaría revisar (planes, funciones para tu rubro o la Promo Navideña).",
+        "vigenciaPromo": "Sobre la Promo Navideña 🎄: es *{pct}% de descuento en la instalación* (Setup), para quien acepte y pague hasta el {finPromo}. Desde el {inicioRegular} la instalación vuelve a su precio regular (Setup Estándar USD {estandar}). Las mensualidades no tienen descuento: {mensualidades}.\n\nSi quieres, puedo conectarte directo con alguien de nuestro equipo 🤝."
       },
       "complementoPlanes": {
         "nota": "Con la promo vigente (por la fecha `hasta`, no por la campaña) el complemento de planes da los precios CON el descuento y la mensualidad con los topes de cada plan; las cifras salen de la consola (ajustes del 17/12/2026).",
@@ -486,7 +487,7 @@
           "intro": "En resumen 🎄:",
           "estandar": "Setup estándar USD {estandarPromo} con la Promo Navideña (antes USD {estandar})",
           "aMedida": "Setup a medida desde USD {medidaPromo} (antes desde USD {medida})",
-          "mensual": "planes mensuales desde USD {mensual}, sin descuento"
+          "mensual": "mensualidades sin descuento: {mensualidades}"
         },
         "partes": [
           "Te resumo los planes 😊 (prepago mensual en USD, cobrado en Bs al tipo de cambio oficial del BCB):",

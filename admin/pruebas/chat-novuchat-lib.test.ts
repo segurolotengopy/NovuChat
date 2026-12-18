@@ -2102,7 +2102,7 @@ describe('ajustes del 09/10 (R1 a R6): la biblioteca', () => {
     expect(c.payload.interactive.header).toBeUndefined(); // sin imagen: no repite la de los planes
     expect(c.payload.interactive.action.buttons.map((b: J) => b.reply.id)).toEqual(['equipo']);
     const otra = f('chMensajeComplemento')(CFG, { vez: 1 });
-    expect(otra.texto).toMatch(/^En resumen 😊: Setup estándar USD 65, Setup a medida desde USD 125, planes mensuales desde USD 25\. /);
+    expect(otra.texto).toMatch(/^En resumen 😊: Setup estándar USD 65, Setup a medida desde USD 125, planes mensuales: Impulso \*USD 25\/mes\*, Crecimiento \*USD 50\/mes\* y Pro \*USD 90\/mes\*\. /); // (18/12/2026, QA 1: la mensualidad de CADA plan)
     expect(otra.texto.endsWith(CIERRE_PRECIOS)).toBe(true);
     expect(f('chMensajeComplemento')(cfg({ cargosUnicos: [], planes: [] }), { vez: 1 }).texto).toMatch(/Ya te compartí el detalle de los planes/); // sin cifras de la consola, no se inventa un resumen
     expect(f('chSimilitud')(c.texto, otra.texto)).toBeLessThan(0.5);
@@ -3251,5 +3251,75 @@ describe('ajustes del 17/12/2026: lo que el modelo puede decir (casos 3, 4, 6 y 
     expect(t({ plan: { ruta: 'modelo' }, res: { origen: 'modelo', causas: ['cifra'] } })).toBe('LLM:retry_ok');
     expect(t({ plan: { ruta: 'modelo' }, res: { origen: 'respaldo', causas: ['corto', 'cifra'] } })).toBe('LLM:fallback:R34');
     expect(t({ plan: { ruta: 'modelo' }, res: { origen: 'respaldo', causas: [] } })).toBe('LLM:fallback:sin_respuesta');
+  });
+});
+
+// ================================================================================================
+// ARREGLO DEL 18/12/2026 (PR #1361; alcance recortado y respuesta fija, decidido por Andres por botón el 18/12/2026): el resumen de planes trae la mensualidad de CADA plan (QA 1), y la
+// pregunta por la vigencia de la promo (QA 3), cuando el filtro rechaza la respuesta del modelo por `oferta`, recibe un texto FIJO correcto en vez del respaldo general. El filtro NO cambió.
+describe('arreglo del 18/12/2026: resumen con 25 / 50 / 90 y respuesta fija de la vigencia de la promo', () => {
+  const D18 = Date.parse('2026-12-18T07:00:00-04:00');
+  const ENE = Date.parse('2027-01-02T12:00:00-04:00');
+  const P_ENERO = '¿Y sin la promo, si contrato en enero cuánto me costaría?';
+  const lec = (mensaje: string): J => ({ ok: true, mensaje, accion: 'ninguna', rubro: '', necesidad: '', nombre: '', empresa: '', descarte: '' });
+  const rechazado = (): J => ({ lectura: lec('Sin la Promo Navideña, a partir del 1 de enero el Setup vuelve a su tarifa habitual.'), causa: 'oferta' });
+  const resolver = (c: J, textos: string[], intentos: J[] = [rechazado(), rechazado()], contexto = 'general'): J => f('chResolver')({ plan: { ruta: 'modelo', fijo: '', contexto, rubroElegido: '', temas: [], hechos: {} }, intentos, cfg: c, ficha: fichaBase(), eventos: textos.map((t, i) => ({ k: 'texto', c: t, t, seq: i + 1 })) });
+  const FIJO = 'Sobre la Promo Navideña 🎄: es *50% de descuento en la instalación* (Setup), para quien acepte y pague hasta el 31 de diciembre. Desde el 1 de enero la instalación vuelve a su precio regular (Setup Estándar USD 65). Las mensualidades no tienen descuento: Impulso *USD 25/mes*, Crecimiento *USD 50/mes* y Pro *USD 90/mes*.';
+  it('QA 1: el resumen (3.ª vez) con la promo trae el Setup con descuento y la mensualidad de cada plan', () => {
+    const t = f('chMensajeComplemento')(f('chConPromo')(cfg(), D18), { vez: 1 }).texto as string;
+    expect(t).toMatch(/^En resumen 🎄: Setup estándar USD 32,50 con la Promo Navideña \(antes USD 65\), Setup a medida desde USD 62,50 \(antes desde USD 125\), mensualidades sin descuento: Impulso \*USD 25\/mes\*, Crecimiento \*USD 50\/mes\* y Pro \*USD 90\/mes\*\./);
+    expect(f('chSimilitud')(t, f('chMensajeComplemento')(f('chConPromo')(cfg(), D18), { vez: 0 }).texto)).toBeLessThan(0.75); // (R6: no calca el complemento anterior)
+  });
+  it('QA 3 (1): la pregunta de enero con la promo vigente y la respuesta del modelo rechazada por «oferta» recibe el texto fijo, con 25 / 50 / 90 y «31 de diciembre»', () => {
+    const r = resolver(f('chConPromo')(cfg(), D18), [P_ENERO]);
+    expect(r.causas).toEqual(['oferta', 'oferta']);
+    expect(r.origen).toBe('respaldo');
+    expect(r.texto.startsWith(FIJO)).toBe(true);
+    for (const x of [/USD 25\/mes/, /USD 50\/mes/, /USD 90\/mes/, /31 de diciembre/, /1 de enero/]) expect(r.texto).toMatch(x);
+    expect(r.texto.endsWith('Si quieres, puedo conectarte directo con alguien de nuestro equipo 🤝.')).toBe(true); // (la oferta del equipo, que sale con su botón: evento de `CH_SIN_RESPUESTA`)
+    expect(r.evento).toBe('complemento');
+    expect(r.texto).not.toMatch(/ver (?:nuestros )?planes|se comunique/);
+    expect(r.texto).not.toMatch(/Para darte la información exacta/);
+  });
+  it('QA 3 (1b): las cifras salen de la consola (cambian si la consola cambia) y la fecha, del dato de la promo', () => {
+    const c = f('chConPromo')(cfg({ planes: clonar(CFG['planes']).map((p: J) => (p.nombre === 'Pro' ? { ...p, precioUsd: 99 } : p)) }), D18);
+    expect(resolver(c, [P_ENERO]).texto).toMatch(/Pro \*USD 99\/mes\*/);
+    const d = clonar(c); d['datos']['promo']['hasta'] = '2026-12-30T23:59:59-04:00';
+    expect(resolver(d, [P_ENERO]).texto).toMatch(/hasta el 30 de diciembre\. Desde el 31 de diciembre/);
+    const sin = clonar(c); delete sin['datos']['promo']['hasta'];
+    expect(resolver(sin, [P_ENERO]).texto).not.toMatch(/Promo Navideña 🎄: es/); // sin la fecha del dato no se inventa una: respaldo de siempre
+  });
+  it('QA 3 (2): sin promo vigente (01/01/2027) NO sale el texto fijo: el respaldo es el de siempre, byte a byte', () => {
+    const vencida = f('chConPromo')(cfg(), ENE);
+    expect(vencida['promo']).toBeUndefined();
+    const r = resolver(vencida, [P_ENERO]);
+    expect(r.texto).not.toMatch(/Promo Navideña|50% de descuento/);
+    expect(r.texto).toBe(resolver(cfg(), [P_ENERO]).texto); // (la base, sin capa de promo)
+    expect(r.texto).toBe(f('chSustituir')(CFG['datos']['respaldos']['sinDato'], cfg())); // (el de siempre: `sinDato`)
+  });
+  it('QA 3 (3): rechazo por «oferta» cuando el cliente pregunta otra cosa, o rechazo por otra causa: el respaldo de siempre', () => {
+    const c = f('chConPromo')(cfg(), D18);
+    const sinFijo = clonar(c); delete sinFijo['datos']['promo']['respaldos']['vigenciaPromo'];
+    for (const t of ['¿Atienden los domingos?', 'Quiero saber cómo se conecta mi agenda']) expect(resolver(c, [t]).texto, t).toBe(resolver(sinFijo, [t]).texto);
+    const otra: J[] = [{ lectura: lec('Sin la Promo Navideña, a partir del 1 de enero.'), causa: 'corto' }, { lectura: lec('x'), causa: 'corto' }];
+    expect(resolver(c, [P_ENERO], otra).texto).toBe(resolver(sinFijo, [P_ENERO], otra).texto);
+    expect(resolver(c, [P_ENERO], otra).texto).not.toMatch(/Promo Navideña 🎄: es/);
+  });
+  it('QA 3 (4): el texto fijo cabe en un mensaje y sale UNA sola vez, sin ser rechazado de nuevo por el filtro del modelo', () => {
+    const r = resolver(f('chConPromo')(cfg(), D18), [P_ENERO]);
+    expect(r.texto.length).toBeLessThanOrEqual(1000 /* CH_MAX_MENSAJE */);
+    expect(r.texto.split('Sobre la Promo Navideña').length).toBe(2);
+    expect(r.texto.split('Impulso').length).toBe(2);
+  });
+  // (revisión de b3cdd4f7, B2) la pregunta de la promo: sí con una palabra de la promo no negada o con la vigencia junto a precio/instalación; no con las demás, que reciben el respaldo de siempre (`sinDato`, evento `sin_dato`)
+  it.each([
+    ['¿La promo sigue en enero?', true], ['¿Hasta cuándo es el descuento?', true], [P_ENERO, true], ['¿El descuento de Navidad vence pronto?', true],
+    ['¿El bot sigue funcionando si se corta el internet?', false], ['Tengo 50 mesas, ¿me sirve?', false], ['Abro mi local en enero, ¿me sirve?', false], ['¿Atienden en febrero por vacaciones?', false],
+    ['¿Hasta cuándo atienden hoy?', false], ['¿Sigue disponible el plan Pro?', false], ['¿El contrato vence cada mes?', false], ['No me interesa la promo, ¿qué hace el bot?', false],
+  ])('QA 3 (B2): «%s» → texto fijo: %s', (t, fijo) => {
+    const c = f('chConPromo')(cfg(), D18);
+    const r = resolver(c, [t]);
+    if (fijo) { expect(r.texto).toMatch(/^Sobre la Promo Navideña/); expect(r.evento).toBe('complemento'); }
+    else { expect(r.texto).toBe(f('chSustituir')(c['datos']['respaldos']['sinDato'], c)); expect(r.evento).toBe('sin_dato'); }
   });
 });

@@ -503,13 +503,14 @@ export function validarDatos(datos, archivo) {
   if (!cp) e('datos.complementoPlanes', 'falta');
   else if (!Array.isArray(cp.partes) || cp.partes.length < 1 || cp.partes.length > 4) e('datos.complementoPlanes.partes', 'tiene que ser una lista de 1 a 4 frases');
   else {
-    // El resumen de una línea (3.ª vez): frases con `{usd}`, sin otra cifra.
+    // El resumen de una línea (3.ª vez): frases con `{usd}`, sin otra cifra; la mensualidad puede traer, en su lugar, `{mensualidades}` (la de CADA plan, de la consola: QA 1 del 18/12/2026).
     const rs0 = cp.resumen && typeof cp.resumen === 'object' && !Array.isArray(cp.resumen) ? cp.resumen : null;
     if (!rs0) e('datos.complementoPlanes.resumen', 'falta');
     else for (const c of ['intro', 'estandar', 'aMedida', 'mensual']) {
-      const m = errorDeTextoDelCliente(typeof rs0[c] === 'string' ? rs0[c].replace(/\{usd\}/g, 'USD') : rs0[c], { complemento: true, sinAcredita: true });
+      const marca = c === 'mensual' ? /\{usd\}|\{mensualidades\}/g : /\{usd\}/g;
+      const m = errorDeTextoDelCliente(typeof rs0[c] === 'string' ? rs0[c].replace(marca, 'USD') : rs0[c], { complemento: true, sinAcredita: true });
       if (m) e(`datos.complementoPlanes.resumen.${c}`, m);
-      else if (c !== 'intro' && (rs0[c].match(/\{usd\}/g) || []).length !== 1) e(`datos.complementoPlanes.resumen.${c}`, 'tiene que traer UN {usd}');
+      else if (c !== 'intro' && (rs0[c].match(marca) || []).length !== 1) e(`datos.complementoPlanes.resumen.${c}`, c === 'mensual' ? 'tiene que traer UN {usd} o UN {mensualidades}' : 'tiene que traer UN {usd}');
       else if (/\d/.test(rs0[c])) e(`datos.complementoPlanes.resumen.${c}`, 'no lleva cifras escritas: el precio sale de la consola');
     }
     cp.partes.forEach((v, i) => {

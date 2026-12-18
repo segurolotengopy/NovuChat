@@ -2324,7 +2324,7 @@ describe('ajustes del 09/10 (R1 a R6): la conversación real, el orden del pedid
     expect(idsBotones(p2)).toEqual([]); // (Andres, 23/10)
     expect(p2.cuerpo).not.toMatch(/hablar con alguien de nuestro equipo|Lo revisamos contigo/i);
     const p3 = j.texto('y los precios?').aMi[0]!;
-    expect(p3.cuerpo).toMatch(/^En resumen 😊: Setup estándar USD 65, Setup a medida desde USD 125, planes mensuales desde USD 25\./);
+    expect(p3.cuerpo).toMatch(/^En resumen 😊: Setup estándar USD 65, Setup a medida desde USD 125, planes mensuales: Impulso \*USD 25\/mes\*, Crecimiento \*USD 50\/mes\* y Pro \*USD 90\/mes\*\./); // (18/12/2026, QA 1: la mensualidad de CADA plan)
     expect(p3.cuerpo).not.toMatch(/hablar con alguien de nuestro equipo|Lo revisamos contigo/i); // (Andres, 23/10) sin la pregunta de cierre
     expect(encabezadoDe(p3)).toBeUndefined();
     expect(p3.cuerpo.length).toBeLessThan(260); // una línea de precios, sin repetir la imagen
@@ -5534,5 +5534,71 @@ describe('ajustes del 17/12/2026: la batería de QA de Silvana por el flujo, con
   it('0 mensajes agregados: cada turno de estos casos sale en UN solo mensaje (la imagen y su pie son el mismo)', () => {
     const { j } = mundo(DIC);
     for (const q of ['¿Cuánto cuesta?', '¿Tienes promo?', 'Hola, ¿cuánto cuesta el plan más barato y tienen alguna promoción?']) expect(j.texto(q).aMi.length, q).toBe(1);
+  });
+});
+
+// ================================================================================================
+// ARREGLO DEL 18/12/2026: las dos primeras pruebas reales tras publicar el PR #1357 (teléfono de pruebas de Andres) salieron mal. Se reproducen con un historial como el real:
+// la misma pregunta ya hecha, los planes (imagen) y su complemento ya mostrados en la ventana de 24 h, y la fecha del 18/12/2026 (promo vigente).
+//  - QA 1: la tercera vez que pide los planes sale el RESUMEN de una línea (R6, `complementos` >= 1); decía «planes mensuales desde USD 25» sin las mensualidades 25 / 50 / 90.
+//  - QA 3: la respuesta del modelo (Haiku copia el «Setup Estándar» del prompt de la promo) caía en `sistema` y, tras el reintento, en el respaldo general con el botón.
+describe('arreglo del 18/12/2026: QA 1 y QA 3 de las pruebas reales, con el historial real', () => {
+  const D18 = Date.parse('2026-12-18T07:00:00-04:00');
+  const PREGUNTA_QA1 = 'Hola, ¿cuánto cuesta el plan más barato y tienen alguna promoción?';
+  const CIERRE_EQ = '¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝';
+  const cuerpo = (e: Enviado): string => String(((inter(e)['body'] ?? {}) as J)['text'] ?? (e.payload['text'] as J | undefined)?.['body'] ?? (e.payload['image'] as J | undefined)?.['caption'] ?? '');
+  const todo = (t: T): string => t.aMi.map((m) => cuerpo(m)).join(' ');
+  const mundo = (ficha: J = {}) => {
+    const w = crear({ ahoraMs: D18, panel: panel({}, { archivoPlanes: ARCHIVO_PROMO }) });
+    // (como la ficha real: la pregunta ya hecha, la imagen de planes y su complemento ya salieron en la ventana; sin nombre ni negocio)
+    sembrar(w, MAMA, {
+      ultimoMs: D18 - 3 * MIN, planesMostrados: true, complementos: 1,
+      historial: [{ r: 'u', t: PREGUNTA_QA1 }, { r: 'a', t: '¡Claro! 🎄 Aquí tienes nuestros planes y la Promo Navideña vigente hasta el 31 de diciembre' }, { r: 'u', t: '¿Y cuánto cuestan los planes?' }, { r: 'a', t: 'Te resumo los planes 😊' }],
+      ...ficha,
+    });
+    return { w, j: jugar(w, MAMA) };
+  };
+  it('QA 1 (real): la misma pregunta otra vez, con la imagen y el complemento ya mostrados, trae las mensualidades de CADA plan (25 / 50 / 90) y el Setup con la promo (32,50 / 62,50), sin modelo', () => {
+    const { w, j } = mundo();
+    const t = j.texto(PREGUNTA_QA1);
+    expect(t.aMi).toHaveLength(1); // 0 mensajes agregados
+    expect(w.modelo.llamadas).toHaveLength(0);
+    expect(encabezadoDe(t.aMi[0]!)).toBeUndefined(); // la imagen ya salió en la sesión: no se repite
+    const c = todo(t);
+    for (const x of [/USD 32,50/, /desde USD 62,50/, /Impulso \*USD 25\/mes\*/, /Crecimiento \*USD 50\/mes\*/, /Pro \*USD 90\/mes\*/, /sin descuento/]) expect(c).toMatch(x);
+    expect(c).not.toMatch(/planes mensuales desde USD 25/); // (lo que salió el 18/12)
+  });
+  it('QA 1 (real, promo vencida): el resumen también trae las mensualidades de cada plan, con la tarifa regular', () => {
+    const ENE = Date.parse('2027-01-02T12:00:00-04:00');
+    const w = crear({ ahoraMs: ENE, panel: panel({}) });
+    sembrar(w, MAMA, { ultimoMs: ENE - 3 * MIN, planesMostrados: true, complementos: 1, historial: [{ r: 'u', t: '¿Cuánto cuesta?' }, { r: 'a', t: 'planes' }] });
+    const c = todo(jugar(w, MAMA).texto('¿Cuánto cuesta el plan más barato?'));
+    for (const x of [/Setup estándar USD 65/, /desde USD 125/, /Impulso \*USD 25\/mes\*/, /Crecimiento \*USD 50\/mes\*/, /Pro \*USD 90\/mes\*/]) expect(c).toMatch(x);
+    expect(c).not.toMatch(/32,50|62,50|Navide/);
+  });
+  it('QA 3: el prompt le da al modelo la tarifa regular de enero (USD 65, desde USD 125, el 1 de enero) y la mensualidad de cada plan', () => {
+    const { w, j } = mundo();
+    w.modelo.con = dice('A partir del 1 de enero, el Setup Estándar vuelve a USD 65. ' + CIERRE_EQ);
+    j.texto('¿Y sin la promo, si contrato en enero cuánto me costaría?');
+    const p = JSON.stringify(w.modelo.llamadas[0]!.cuerpo);
+    for (const x of ['1 de enero', 'USD 65', 'desde USD 125', 'Plan Impulso: USD 25/mes', 'Plan Crecimiento: USD 50/mes', 'Plan Pro: USD 90/mes', 'PROMO VIGENTE']) expect(p, x).toContain(x);
+  });
+  it('QA 3 (respuesta fija): la pregunta de enero con la promo vigente, si el filtro rechaza la respuesta del modelo por «oferta», recibe el texto fijo (25 / 50 / 90 y 31 de diciembre), en UN mensaje', () => {
+    const { w, j } = mundo();
+    w.modelo.con = dice('Sin la Promo Navideña, a partir del 1 de enero el Setup vuelve a su tarifa habitual: *USD 65* el estándar o *desde USD 125* a medida (pago único). Las mensualidades se mantienen igual: Impulso *USD 25/mes*, Crecimiento *USD 50/mes* y Pro *USD 90/mes*. ' + CIERRE_EQ);
+    const t = j.texto('¿Y sin la promo, si contrato en enero cuánto me costaría?');
+    expect(t.aMi).toHaveLength(1);
+    const c = todo(t);
+    for (const x of [/Sobre la Promo Navideña/, /hasta el 31 de diciembre/, /Desde el 1 de enero la instalación vuelve a su precio regular/, /Impulso \*USD 25\/mes\*/, /Crecimiento \*USD 50\/mes\*/, /Pro \*USD 90\/mes\*/]) expect(c).toMatch(x);
+    expect(c).not.toMatch(/Para darte la información exacta/);
+  });
+  // (revisión de b3cdd4f7, B1) el texto fijo sale con el botón del equipo, como el respaldo que reemplaza, y pasa `propiedades` (que corre en cada `j.texto`): sin planes mostrados y en una conversación de campaña
+  it.each([['sin planes mostrados', { planesMostrados: false, complementos: 0 }], ['conversación de campaña', { planesMostrados: false, complementos: 0, promo: true }]])('QA 3 (respuesta fija, %s): sale con el botón «equipo» y nada más', (_n, ficha) => {
+    const { w, j } = mundo({ ...ficha, historial: [{ r: 'u', t: 'Hola' }, { r: 'a', t: '¡Hola! 😊 Soy Kenji, el asistente virtual de NovuChat.' }] });
+    w.modelo.con = dice('Sin la Promo Navideña, a partir del 1 de enero el Setup vuelve a su tarifa habitual: *USD 65* el estándar o *desde USD 125* a medida (pago único). Las mensualidades se mantienen igual: Impulso *USD 25/mes*, Crecimiento *USD 50/mes* y Pro *USD 90/mes*. ' + CIERRE_EQ);
+    const t = j.texto('¿Y sin la promo, si contrato en enero cuánto me costaría?');
+    expect(t.aMi).toHaveLength(1);
+    expect(todo(t)).toMatch(/Sobre la Promo Navideña/);
+    expect(idsBotones(t.aMi[0]!)).toEqual(['equipo']);
   });
 });
