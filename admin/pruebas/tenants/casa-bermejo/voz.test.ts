@@ -71,7 +71,8 @@ describe('batería de turnos: la voz se cumple en código', () => {
     const m = crear({ modeloDice: (ll) => { prompt = JSON.stringify(ll.cuerpo); return modelo('Con gusto.'); } });
     hablar(m, ANA, mTexto('hola, busco una bufanda'));
     expect(prompt).toMatch(/Cordial, clara y profesional/);
-    expect(prompt).toMatch(/bufanda-vicuna\|Bufanda de vicuña\|7795/);
+    // Desde el 18/12/2026 la línea del catálogo vivo es `id|nombre|categoría|stock|precio Bs` (ajuste de Silvana n.º 6).
+    expect(prompt).toMatch(/bufanda-vicuna\|Bufanda de vicuña\|[^|\\]*\|[^|\\]*\|7795 Bs/);
     expect(prompt).not.toMatch(/tapiz-mujer-rio|licor-de-coca/);
     expect(prompt).toMatch(/asistente virtual de Tienda de prueba/);
     expect(prompt).toMatch(/domingo|lunes|martes|miércoles|jueves|viernes|sábado/);
