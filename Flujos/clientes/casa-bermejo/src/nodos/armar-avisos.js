@@ -21,12 +21,12 @@ const servidor = d.servidor && typeof d.servidor === 'object' && d.servidor.ruta
 const llamarServidor = cancelarCobro || servidor !== null;
 // `avisoSi`: el aviso de este turno solo sale si la respuesta del servidor transfiere (lo decide «¿Hay avisos?» con la misma regla que `aaResultadoPedir`).
 const avisoSi = d.avisoSi === 'pedir_fallo' ? 'pedir_fallo' : '';
-const sin = (extra) => [{ json: Object.assign({ sinAviso: true, plan: d.tipo || '', planeado: false, repetido: false, clave: clave, motivoFallo: '', alertaCatalogo: '', cancelarCobro: cancelarCobro, llamarServidor: llamarServidor, servidor: servidor, avisoSi: avisoSi }, extra || {}) }];
+const sin = (extra) => [{ json: Object.assign({ sinAviso: true, plan: d.tipo || '', planeado: false, repetido: false, clave: clave, motivoFallo: '', alertaCatalogo: '', cancelarCobro: cancelarCobro, llamarServidor: llamarServidor, servidor: servidor, avisoSi: avisoSi, pase: null }, extra || {}) }];
 let aviso = d.aviso && typeof d.aviso === 'object' ? d.aviso : null;
 // El estado «operador»: el texto fijo de la puerta promete que una persona continúa, así que se avisa (y «Armar mensajes» pone el botón).
 if (!aviso && c.puerta.ruta === 'uso_extendido' && c.puerta.responder === true && String(c.puerta.texto || '').trim() !== '') aviso = vxAvisoConsulta(c, 'atencion_humana');
 if (!aviso || !cnClaveValida(c.from) || (aviso.tipo !== 'pedido' && aviso.tipo !== 'consulta')) return sin();
-if (aviso.repetido === true) return sin({ repetido: true });
+if (aviso.repetido === true) return sin({ repetido: true, pase: prPase(aviso) });   // AJUSTE N.º 11 DE SILVANA (17/12/2026): cada pase a recepción lleva `pase` (marca «Necesita humano», línea de Bitácora y etiqueta; pieza común `pase-a-recepcion.js`); 0 mensajes. Lo lleva el reporte al servidor.
 // Un DEFECTO del catálogo (clave, versión, moneda…): el MISMO aviso de derivación lleva la causa y qué hacer, a lo más una vez por causa cada 6 h (tope global en datos estáticos). 0 nodos y 0 mensajes agregados.
 const dt = cnPrimero('Decidir turno') || {};
 const alertaCatalogo = aviso.tipo === 'consulta' && aviso.clave === 'sin_configuracion' && dt.catalogoAlerta === true && typeof dt.catalogoMotivo === 'string'
@@ -49,7 +49,7 @@ if (prueba) {
 } else {
   destinatarios = avDestinatarios('completo:' + cnDigitos(/^REEMPLAZAR_/.test(String(c.base.contactoAviso || '')) ? '' : c.base.contactoAviso), c.from, cfg.prefijosPermitidos, false);
 }
-if (!destinatarios.length) return sin({ motivoFallo: 'sin_destinatario' });
+if (!destinatarios.length) return sin({ motivoFallo: 'sin_destinatario', pase: prPase(aviso) });
 
 const nombre = avPrimerNombre(c.t.nombrePerfil) || vdTextoFijo('a.sinNombre');
 const cliente = nombre + ' (+' + c.from + ')';
@@ -88,7 +88,7 @@ if (esPedido) {
 texto = avLimpio(texto, 900) + (notaAviso !== '' ? ' ' + notaAviso : '');
 
 const fichas = cnMapaDeFichas(false).mapa;
-const comun = { phoneNumberId: String(cfg.phoneNumberId || ''), waGraphVersion: cfg.waGraphVersion || 'v26.0', sinAviso: false, plan: d.tipo || '', planeado: true, repetido: false, clave: clave, motivoFallo: '', alertaCatalogo: alertaCatalogo, cancelarCobro: cancelarCobro, llamarServidor: llamarServidor, servidor: servidor, avisoSi: avisoSi };
+const comun = { phoneNumberId: String(cfg.phoneNumberId || ''), waGraphVersion: cfg.waGraphVersion || 'v26.0', sinAviso: false, plan: d.tipo || '', planeado: true, repetido: false, clave: clave, motivoFallo: '', alertaCatalogo: alertaCatalogo, cancelarCobro: cancelarCobro, llamarServidor: llamarServidor, servidor: servidor, avisoSi: avisoSi, pase: prPase(aviso) };
 const pl = apPlantillaAviso(c.base);
 const items = [];
 for (const dest of destinatarios) {
@@ -103,4 +103,4 @@ for (const dest of destinatarios) {
     items.push({ json: Object.assign({}, comun, { para: dest.tel, rol: dest.rol, canal: 'plantilla', payload: payload }) });
   }
 }
-return items.length ? items : sin({ motivoFallo: 'plantilla_no_configurada' });
+return items.length ? items : sin({ motivoFallo: 'plantilla_no_configurada', pase: prPase(aviso) });
