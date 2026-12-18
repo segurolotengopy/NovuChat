@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Flujo } from '../../lib/flujo';
+import { alOrdenViejo } from '../../modulos/crm/orden-de-lecturas';
 import { PRODUCCION } from './mundo';
 import {
   DIFERENCIAS_DECLARADAS, GUIONES, GUIONES_PENDIENTES, canonico, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
@@ -65,7 +66,8 @@ describe('1. la copia congelada es la que se dice', () => {
       return { ...n, parameters: p };
     }) }));
     const ahoraF = JSON.parse(disco.toString('utf8')) as Flujo;
-    expect(sinCodigoNiDatos(ahoraF)).toEqual(sinCodigoNiDatos(ANTES_F));
+    // 17/12/2026: admite SOLO el nuevo orden de lecturas del miniCRM (conexiones de esos cuatro nodos, posición, executeOnce y los dos lookupValue); `alOrdenViejo` lo deshace y nada más.
+    expect(sinCodigoNiDatos(alOrdenViejo(ahoraF))).toEqual(sinCodigoNiDatos(ANTES_F));
     // «Config base»: cada asignación de ANTES sigue con el mismo nombre, tipo y valor; las únicas nuevas son los datos del tenant (`datosDelTenant` del manifiesto).
     const asignaciones = (f: Flujo): Record<string, unknown>[] => (((f.nodes.find((n) => n.name === 'Config base')!.parameters as Record<string, unknown>)['assignments'] as Record<string, unknown>)['assignments']) as Record<string, unknown>[];
     const sinId = (x: Record<string, unknown>): unknown => ({ name: x['name'], type: x['type'], value: x['value'] });

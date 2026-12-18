@@ -104,10 +104,16 @@ export function injertarCrm(flujo, mapa) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 // ramaCrm: LA RAMA SE GENERA, NO SE COPIA (PR-F0). 8 nodos que cuelgan de «Armar mensajes» por debajo del envio al cliente:
-//   Prospecto para la planilla > Buscar telefono > Leer IDs > Leer encabezados > Decidir fila > ¿accion? (Switch) > Agregar fila | Actualizar fila.
+//   Prospecto para la planilla > Leer encabezados > Leer IDs > Buscar telefono > Decidir fila > ¿accion? (Switch) > Agregar fila | Actualizar fila.
 // Las lecturas leen lo minimo (A..ultima letra del bot): nunca la letra de `equipo.diagnostico`. La credencial llega por parametro (`@@cred:...`), nunca de datos.
 // MENSAJES: ninguno.
 const NODO_SWITCH = '¿Acción de la planilla?';
+// EL TELEFONO SE BUSCA AL FINAL (17/12/2026; dos contactos con la fila repetida, mismo ID y mismo minuto). Dos mensajes seguidos corren cada uno su ejecucion; si las dos buscan el telefono antes de que
+// la otra agregue, las dos agregan. Antes la busqueda era la PRIMERA de tres lecturas: entre buscar y agregar pasaban dos lecturas mas. Ahora es la ULTIMA: entre buscar y agregar solo queda el codigo de
+// «Decidir fila». REDUCE la ventana, no la cierra (Sheets no tiene escritura condicional). Sin nodos nuevos y sin esperar: una espera alargaria la ejecucion, y los flujos que guardan el estado del turno
+// al final de la ejecucion perderian la ultima escritura si el cliente responde en ese margen (compuerta del PR #1358). Como la busqueda ya no recibe al prospecto, toma el telefono por nombre y corre UNA vez.
+export const ORDEN_DE_LECTURAS = ['Prospecto para la planilla', 'Leer encabezados de la planilla', 'Leer IDs de la planilla', 'Buscar teléfono en planilla', 'Decidir fila de la planilla'];
+const TELEFONO_DEL_PROSPECTO = "$('Prospecto para la planilla').first().json.telefono";
 const DOC = { __rl: true, mode: 'id', value: "={{ $('Config del negocio').first().json.planillaProspectosId }}" };
 const HOJA = { __rl: true, mode: 'name', value: "={{ $('Config del negocio').first().json.planillaProspectosHoja }}" };
 const FORMATO_LECTURA = { values: { general: 'FORMATTED_VALUE', date: 'FORMATTED_STRING' } };
@@ -124,11 +130,11 @@ export function ramaCrm({ desde = 'Armar mensajes', credencial, paquete = 'crm-d
   const nodes = [
     { id: 'prospecto-para-la-planilla', name: 'Prospecto para la planilla', type: 'n8n-nodes-base.code', typeVersion: 2, position: [x, y], parameters: { jsCode: '@@medio:crm-prospecto' },
       notes: 'Deja pasar solo al prospecto que «Armar mensajes» decidio guardar. Sin ninguno, Google ni se consulta.' },
-    lectura('buscar-telefono-en-planilla', 'Buscar teléfono en planilla', [x + 240, y], 'A3:J', {
-      filtros: { filtersUI: { values: [{ lookupColumn: 'Teléfono WhatsApp', lookupValue: '={{ $json.telefono }}' }, { lookupColumn: 'Teléfono WhatsApp', lookupValue: "={{ '+' + $json.telefono }}" }] }, combineFilters: 'OR' },
-      opciones: { returnFirstMatch: false } }, 'Solo las filas de este telefono y solo hasta la ultima columna del bot; nunca las del equipo.'),
+    lectura('buscar-telefono-en-planilla', 'Buscar teléfono en planilla', [x + 720, y], 'A3:J', {
+      filtros: { filtersUI: { values: [{ lookupColumn: 'Teléfono WhatsApp', lookupValue: `={{ ${TELEFONO_DEL_PROSPECTO} }}` }, { lookupColumn: 'Teléfono WhatsApp', lookupValue: `={{ '+' + ${TELEFONO_DEL_PROSPECTO} }}` }] }, combineFilters: 'OR' },
+      executeOnce: true, opciones: { returnFirstMatch: false } }, 'Solo las filas de este telefono y solo hasta la ultima columna del bot; nunca las del equipo.'),
     lectura('leer-ids-de-la-planilla', 'Leer IDs de la planilla', [x + 480, y], 'A3:A', { executeOnce: true }, 'Solo la columna del ID.'),
-    { id: 'leer-encabezados-de-la-planilla', name: NODO_ENCABEZADOS, type: 'n8n-nodes-base.httpRequest', typeVersion: 4.2, position: [x + 720, y], executeOnce: true,
+    { id: 'leer-encabezados-de-la-planilla', name: NODO_ENCABEZADOS, type: 'n8n-nodes-base.httpRequest', typeVersion: 4.2, position: [x + 240, y], executeOnce: true,
       parameters: { method: 'GET', url: urlEncabezados('A3:J3'), authentication: 'predefinedCredentialType', nodeCredentialType: 'googleApi',
         sendQuery: true, queryParameters: { parameters: [{ name: 'valueRenderOption', value: 'FORMATTED_VALUE' }] }, options: { timeout: 20000 } },
       credentials: cred, onError: 'continueRegularOutput', alwaysOutputData: true,
@@ -156,10 +162,7 @@ export function ramaCrm({ desde = 'Armar mensajes', credencial, paquete = 'crm-d
     while (conexiones[de].main.length <= salida) conexiones[de].main.push([]);
     conexiones[de].main[salida].push({ node: a, type: 'main', index: 0 });
   };
-  unir('Prospecto para la planilla', 'Buscar teléfono en planilla');
-  unir('Buscar teléfono en planilla', 'Leer IDs de la planilla');
-  unir('Leer IDs de la planilla', NODO_ENCABEZADOS);
-  unir(NODO_ENCABEZADOS, 'Decidir fila de la planilla');
+  for (let k = 0; k + 1 < ORDEN_DE_LECTURAS.length; k++) unir(ORDEN_DE_LECTURAS[k], ORDEN_DE_LECTURAS[k + 1]);
   unir('Decidir fila de la planilla', NODO_SWITCH);
   unir(NODO_SWITCH, 'Agregar fila', 0);
   unir(NODO_SWITCH, 'Actualizar fila', 1);
@@ -194,7 +197,16 @@ export function hallazgosCrm(flujo, mapa) {
   if (decidir && !/\$\('Leer IDs de la planilla'\)\.all\(\)/.test(String((decidir.parameters || {}).jsCode ?? ''))) h.push('«Decidir fila de la planilla» tiene que leer los IDs por nombre ($(\'Leer IDs de la planilla\')), no por $input');
   if (enc) {
     const c = ((flujo.connections || {})[NODO_ENCABEZADOS] || {}).main || [];
-    if (!c.some((salida) => (salida || []).some((d) => d.node === 'Decidir fila de la planilla'))) h.push(`«Decidir fila de la planilla» tiene que ir conectado despues de «${NODO_ENCABEZADOS}»`);
+    // El orden exacto de la rama: la busqueda del telefono es la ULTIMA lectura, pegada a «Decidir fila» (la fila repetida, 17/12/2026), y toma el telefono del prospecto por nombre, una sola vez.
+    const sigue = (de) => ((((flujo.connections || {})[de] || {}).main || [])[0] || []).map((d) => d.node);
+    for (let k = 0; k + 1 < ORDEN_DE_LECTURAS.length; k++) {
+      const s = sigue(ORDEN_DE_LECTURAS[k]);
+      if (s.length !== 1 || s[0] !== ORDEN_DE_LECTURAS[k + 1]) { h.push(`«${ORDEN_DE_LECTURAS[k]}» tiene que ir conectado solo a «${ORDEN_DE_LECTURAS[k + 1]}»: el telefono se busca al final, justo antes de decidir (si no, dos mensajes seguidos repiten la fila)`); break; }
+    }
+    const buscar = nodos.find((x) => x.name === 'Buscar teléfono en planilla');
+    const filtros = ((((buscar || {}).parameters || {}).filtersUI || {}).values || []).map((f) => String(f.lookupValue));
+    if (!buscar || buscar.executeOnce !== true || filtros.length !== 2 || filtros[0] !== `={{ ${TELEFONO_DEL_PROSPECTO} }}` || filtros[1] !== `={{ '+' + ${TELEFONO_DEL_PROSPECTO} }}`)
+      h.push('«Buscar teléfono en planilla» tiene que correr una vez y tomar el telefono de «Prospecto para la planilla» por nombre');
     if (enc.type === 'n8n-nodes-base.httpRequest' && ((enc.parameters || {}).method !== 'GET' || (enc.parameters || {}).authentication !== 'predefinedCredentialType' || (enc.parameters || {}).nodeCredentialType !== 'googleApi'))
       h.push(`«${NODO_ENCABEZADOS}» tiene que ser un GET con la credencial googleApi del tenant (autenticacion predefinida)`);
     if (enc.type !== 'n8n-nodes-base.httpRequest') h.push(`«${NODO_ENCABEZADOS}» tiene que ser la consulta a Google de SOLO la fila de encabezados (httpRequest), no una lectura de Sheets con filas de datos`);
