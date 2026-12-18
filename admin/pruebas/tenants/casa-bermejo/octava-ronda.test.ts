@@ -136,7 +136,10 @@ describe('LOW seguridad: la respuesta de la tienda no vuelve al modelo desde la 
   it('«Armar mensajes» guarda en `hist` una marca fija, nunca el texto de la tienda (que volvería al prompt sin <<< >>>)', () => {
     const fuente = readFileSync(join(AQUI, '../../../../Flujos/clientes/casa-bermejo/src/nodos/armar-mensajes.js'), 'utf8');
     expect(fuente).not.toMatch(/\+\s*\(uAntes !== '' \? ' ' \+ uAntes : ''\)\)/);
-    expect((fuente.match(/respuesta de la tienda enviada/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    // E5 · G (18/12/2026): la marca fija es la frase `g.memoriaTienda` de los datos del comercio (el fragmento G hasta que el integrador lo junte en «Config base»); el nodo la usa en las dos memorias (modelo y derivación).
+    expect((fuente.match(/' ' \+ fg\('memoriaTienda'\)/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    const datos = (r: string): Record<string, string> => (JSON.parse(readFileSync(join(AQUI, '../../../scripts/datos/casa-bermejo/' + r), 'utf8')) as { frases: Record<string, string> }).frases;
+    expect({ ...datos('fragmentos/G.json'), ...datos('config-base.json') }['g.memoriaTienda']).toBe('(respuesta de la tienda enviada)');
   });
   it('el texto de la tienda no queda en la memoria tras un turno que la contesta', () => {
     const m = crear({ modeloDice: modeloSano(), base: { ubicacionTienda: 'Calle Sucre 12', horarioTienda: 'lunes a sábado de 9 a 19' } });
