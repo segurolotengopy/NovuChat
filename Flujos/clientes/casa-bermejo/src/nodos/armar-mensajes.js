@@ -34,8 +34,8 @@ const avisoPlaneado = av.planeado === true;
 const avisoEnviado = avisoPlaneado && (cnTodos('Enviar aviso').some(entregado) || (prueba && cfg.enviarDeVerdad !== true));
 const salio = avisoEnviado ? true : (av.repetido === true ? 'repetido' : false);
 
-// El tratamiento es dato del comercio: con «usted», todo texto fijo del flujo sale en usted (`utAUsted`). LOS TEXTOS DE ESTE NODO son DATO del comercio (E5 · G, 18/12/2026): las frases `g.*` de «Config base» (`vdFrase`, marcadores `{CLAVE}` de una sola pasada; cada valor entra como texto, igual que en la concatenación de antes); `fgT` elige el par tú/usted por el trato.
-const usted = base.tratamiento === 'usted'; const fg = (clave, valores) => vdFrase('g.' + clave, valores); const fgT = (clave, valores) => vdFrase('g.' + clave + (usted ? 'Usted' : 'Tu'), valores);
+// El tratamiento es dato del comercio: con «usted», todo texto fijo del flujo sale en usted (`utAUsted`). LOS TEXTOS DE ESTE NODO son DATO del comercio (E5 · G, 18/12/2026): las frases `g.*` de «Config base», en su clave propia `frasesSalida` (el integrador las separó de `frases` por el tope de 20000 caracteres por clave; `ctFrase`, marcadores `{CLAVE}` de una sola pasada; cada valor entra como texto, igual que en la concatenación de antes); `fgT` elige el par tú/usted por el trato.
+const usted = base.tratamiento === 'usted'; const fg = (clave, valores) => ctFrase(ctPlantilla(vdDato('frasesSalida'), 'g.' + clave), valores === undefined ? {} : valores); const fgT = (clave, valores) => fg(clave + (usted ? 'Usted' : 'Tu'), valores);
 const texto = (cuerpo, extra) => { const x = vxSeguro(cuerpo, usted); return cmMensaje('cliente', cmTexto(x), x, x, Object.assign({ tipoReporte: 'text' }, extra || {})); };
 // El botón de recepción: el contacto designado del comercio (o el número de recepción de la consola).
 const contacto = cnDigitos(/^REEMPLAZAR_/.test(String(base.contactoAviso || '')) ? '' : base.contactoAviso) || cnDigitos(cfg.numeroRecepcion);

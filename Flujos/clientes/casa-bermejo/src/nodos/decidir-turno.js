@@ -30,8 +30,7 @@ const vendibles = catalogo.ok === true ? catalogo.vendibles : [];
 const cobro = pnlCobro(panel);
 const ficha = CN_TENANT.fichaVigente(cnFichaDe(cnMapaDeFichas(false).mapa, from), ahora);
 const esAr = ceMercadoDePrefijo(from) === 'AR';
-if (typeof base.modelo !== 'string' || base.modelo.trim() === '') throw new Error('Falta el dato «modelo» en «Config base» (datos del comercio)');   // el modelo del turno es DATO del comercio, no una constante del código
-const salir = (plan, extra) => [{ json: Object.assign({ plan: plan, from: from, textoCliente: textoDelTurno, llamarModelo: false, cuerpoModelo: null, modelo: base.modelo }, extra || {}) }];
+const salir = (plan, extra) => [{ json: Object.assign({ plan: plan, from: from, textoCliente: textoDelTurno, llamarModelo: false, cuerpoModelo: null, modelo: vxModelo(base) }, extra || {}) }];
 
 // 0. La puerta cerrada: nada de modelo, de medios ni de cobro. Quien responde (suspendido, operador) lo arma «Armar mensajes» desde la puerta.
 if (puerta.ruta !== 'sigue') return salir({ tipo: 'nada' });

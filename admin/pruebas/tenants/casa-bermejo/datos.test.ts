@@ -40,12 +40,12 @@ function trozosDe(v: unknown, sinCierre = false): string[] {
 }
 /** Los datos que son TEXTO del comercio (la voz, los textos, las intros, los motivos, las alertas y las frases). */
 const CLAVES_DE_TEXTO = ['promptVoz', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo'];
-const TROZOS = [...new Set([...trozosDe(Object.fromEntries(CLAVES_DE_TEXTO.map((k) => [k, DATOS[k]]))), ...trozosDe(DATOS['frases'], true)])];
+const TROZOS = [...new Set([...trozosDe(Object.fromEntries(CLAVES_DE_TEXTO.map((k) => [k, DATOS[k]]))), ...trozosDe(DATOS['frases'], true), ...trozosDe(DATOS['frasesSalida'], true)])];   // `frasesSalida`: las frases `g.*` de «Armar mensajes» (el integrador las separó de `frases` por el tope de 20000 caracteres por clave)
 const enElCodigo = (codigo: string, t: string): boolean => codigo.includes(comoLiteral(t)) || codigo.includes(t);
 
 describe('E2 · los datos del comercio de Casa Bermejo', () => {
   it('el manifiesto declara las claves y el archivo trae exactamente esas (el lector común las valida: sin teléfonos, sin marcadores, sin claves reservadas)', () => {
-    expect(CLAVES).toEqual(['promptVoz', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos']);
+    expect(CLAVES).toEqual(['promptVoz', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos']);
     expect(Object.keys(DATOS)).toEqual(CLAVES);
   });
   it('«Config base» de los dos flujos lleva cada clave, como texto JSON del dato', () => {

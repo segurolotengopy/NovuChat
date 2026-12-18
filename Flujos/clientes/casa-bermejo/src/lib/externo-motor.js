@@ -291,12 +291,7 @@ function vxCuerpoModelo(c) {
     generationConfig: { temperature: Number.isFinite(temp) && temp >= 0 && temp <= 1 ? temp : 0.4, maxOutputTokens: 900, responseMimeType: 'application/json', responseSchema: VX_ESQUEMA_RESPUESTA },
   };
 }
-// El modelo de la conversación es DATO del comercio (`modelo` de «Config base»); sin él, error en voz alta (nunca un modelo por omisión escrito en el código).
-function vxModelo(base) {
-  const m = base !== null && typeof base === 'object' ? base.modelo : undefined;
-  if (typeof m !== 'string' || m.trim() === '') throw new Error('Falta el dato «modelo» en «Config base» (datos del comercio)');
-  return m;
-}
+// `vxModelo(base)` (el modelo es DATO del comercio, `modelo` de «Config base») vive en `externo-base.js` (agente A); el integrador quitó aquí la copia del agente B, que repetía la función.
 // Lo que queda en la memoria de la charla: sin números largos (un documento, un teléfono) ni enlaces.
 function vxParaMemoria(t) {
   return cbLinea(String(t === undefined || t === null ? '' : t).replace(/\d[\d\s.\-]{4,}\d/g, '[nº]'), VX_LARGO_RECUERDO);
