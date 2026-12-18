@@ -1410,7 +1410,12 @@ const CH_MONEDA_DE_COBRO = /(?<![\d.,]\s?)\b(?:cobr\w*|pag\w*|precios?|expresad\
 const CH_DESCUENTO_DEL_SETUP = /(?:(?<=(?:setup|instalaci[oó]n)[^.!?\n]{0,80})|(?=[^.!?\n]*(?:setup|instalaci[oó]n)))\(?\s*50\s*%(?:\s+de\s+descuento)?\s*\)?/giu;
 // LA ACLARACIÓN de que algo NO tiene descuento («las mensualidades no tienen descuento», «sin descuento»), que el MD exige: no es una oferta y se quita, con la promo vigente, antes de la regla
 // de las ofertas (que rechaza «descuento» suelto). No se quita si la oración trae un giro («pero», «además», «aunque», «también»): ahí puede colarse otra rebaja (QA 3 del 18/12/2026).
-const CH_PROMO_SIN_DESCUENTO = /(?<![^.!?\n]*\b(?:pero|adem[aá]s|aunque|sin embargo|tambi[eé]n)\b[^.!?\n]*)(?<![\p{L}\p{N}])(?:sin|no (?:tiene|tienen|lleva|llevan|incluye|incluyen|aplica|aplican)(?: el| ning[uú]n| un)?) descuento(?![\p{L}\p{N}])(?![^.!?\n]*\b(?:pero|adem[aá]s|aunque|sin embargo|tambi[eé]n)\b)/giu;
+const CH_PROMO_SIN_DESCUENTO = /(?<![^.!?\n]*\b(?:pero|adem[aá]s|aunque|sin embargo|tambi[eé]n)\b[^.!?\n]*)(?<![\p{L}\p{N}])(?:sin|no (?:tiene|tienen|lleva|llevan|incluye|incluyen|aplica|aplican)(?: el| ning[uú]n| un)?) descuento(?![\p{L}\p{N}])(?=\s*(?:[.!?\n:]|$)|\s+y\s+(?:siguen|se mantienen|no cambian)\b)/giu;
+// (PR #1361, B2: lista blanca: la aclaración se quita solo si cierra la oración, va con «:» o con «y siguen / se mantienen / no cambian»; otra cola la deja a la regla de ofertas.)
+// B1: el 50 % del Setup no se afirma vigente tras el 31/12: oración con ese 50 % y un mes posterior o «fin de mes» es oferta, salvo que diga que TERMINA o que rige el precio regular.
+const CH_PROMO_DESPUES = /\b(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|(?:fin|fines|finales) de mes)\b/;
+const CH_PROMO_TERMINA = /\b(?:vuelve\w*|regular|habitual|normal|termina\w*|vence\w*|finaliza\w*|concluye\w*|acaba\w*|ya no|deja\w* de|dejara\w*)\b/;
+const chPromoVigenteDespues = (n) => n.split(/[.!?\n;]+/).some((o) => /50\s*%|50 por ciento/.test(o) && /\b(?:setup|instalacion)\b/.test(o) && CH_PROMO_DESPUES.test(o) && !CH_PROMO_TERMINA.test(o));
 function chValidarMensaje(texto, v) {
   const t = chLineas(texto);
   let flat = chPlano(t);
@@ -1418,7 +1423,7 @@ function chValidarMensaje(texto, v) {
     // Los cierres de rubro y de precios (los del MD, literales y aprobados por Andres) son texto del dato, no de la redacción: se quitan enteros antes de mirar el resto.
     const ciP = chDatos(v.cfg).cierres || {};
     for (const ci of [ciP.rubro, ciP.precios].map((x) => chPlano(chSustituir(x, v.cfg))).filter((x) => x.length > 20)) flat = flat.split(ci).join(' ' + ci.split(/\s+/).map(() => 'cierre').join(' ') + ' '); // (mismas palabras: el conteo mínimo no cambia)
-    if (chPromoEnMensualidad(cmNorm(flat))) return 'oferta';
+    if (chPromoEnMensualidad(cmNorm(flat)) || chPromoVigenteDespues(cmNorm(flat))) return 'oferta';
     // (compuerta previa, ronda 2: tras una frase permitida no se cuela otra cosa —«… y en el soporte», «… y también en la renovación»— ni otra vigencia que el 31/12)
     const marcado = flat.replace(CH_PROMO_ALCANCE, ' PROMOALC ').replace(CH_DESCUENTO_DEL_SETUP, ' PROMOOK ').replace(CH_PROMO_PERMITIDA, ' PROMOOK ');
     // (PR de la fuga, 15/12: también sin preposición —«… y el soporte», «… y la capacitación»—; salvo lo que el MD dice tras la frase: fin de oración, «hasta», «antes», «para quien»)

@@ -3275,6 +3275,7 @@ describe('arreglo del 18/12/2026: resumen con 25 / 50 / 90 y la tarifa de enero 
     'Desde el 1 de enero el Setup estándar vuelve a USD 65 y el Setup a medida a desde USD 125. Si pagas antes del 31 de diciembre, te ahorras el 50% de la instalación 🎄. Las mensualidades siguen en USD 25, USD 50 o USD 90 al mes.',
     'Desde el 1 de enero el Setup estándar vuelve a USD 65 y el Setup a medida a desde USD 125. Las mensualidades no tienen descuento y siguen en USD 25, USD 50 o USD 90 al mes.',
     'A partir del 1° de enero, el Setup estándar vuelve a USD 65 y el Setup a medida a desde USD 125 (pago único). Las mensualidades siguen igual: USD 25, USD 50 o USD 90 al mes.',
+    'El 50% de descuento en la instalación vale hasta el 31 de diciembre; a partir del 1 de enero el Setup Estándar vuelve a su precio regular.',
     'A partir del 1 de enero:\n\n• Setup Estándar: USD 65 (pago único)\n• Setup a Medida: desde USD 125 (pago único)\n• Mensualidades: Impulso USD 25/mes, Crecimiento USD 50/mes, Pro USD 90/mes',
   ])('QA 3: PASA «%s»', (x) => {
     expect(valida(x + ' ' + CIERRE)).toBe('');
@@ -3287,6 +3288,14 @@ describe('arreglo del 18/12/2026: resumen con 25 / 50 / 90 y la tarifa de enero 
     ['Sin descuento el Setup sale USD 65, pero el plan Pro tiene un 20% de rebaja en enero.', 'oferta'],
     ['A partir del 1 de enero, el Setup Estándar vuelve a USD 65 y lo integramos con SAP sin costo.', ''],
     ['A partir del 2° de enero el Setup estándar vuelve a USD 65.', 'cifra'],
+    ['En enero también te ahorras el 50% de la instalación.', 'oferta'],
+    ['El 50% de la instalación sigue vigente en enero.', 'oferta'],
+    ['Durante todo enero el Setup Estándar mantiene el 50%.', 'oferta'],
+    ['A partir del 1 de enero se mantiene el 50% de la instalación hasta fin de mes.', 'oferta'],
+    ['Si contratas el 1° de enero, todavía tienes el 50% del Setup.', 'oferta'],
+    ['En enero tienes el 50% de descuento en conveniencia el Setup.', 'oferta'],
+    ['Las mensualidades no tienen descuento ahora, en enero sí.', 'oferta'],
+    ['Las mensualidades no tienen descuento en diciembre; en enero el plan Pro baja.', 'oferta'],
   ])('QA 3 (negado): NO pasa «%s»', (x, causa) => {
     const r = valida(x + ' ' + CIERRE);
     expect(r).not.toBe('');
