@@ -5592,4 +5592,13 @@ describe('arreglo del 18/12/2026: QA 1 y QA 3 de las pruebas reales, con el hist
     for (const x of [/Sobre la Promo Navideña/, /hasta el 31 de diciembre/, /Desde el 1 de enero la instalación vuelve a su precio regular/, /Impulso \*USD 25\/mes\*/, /Crecimiento \*USD 50\/mes\*/, /Pro \*USD 90\/mes\*/]) expect(c).toMatch(x);
     expect(c).not.toMatch(/Para darte la información exacta/);
   });
+  // (revisión de b3cdd4f7, B1) el texto fijo sale con el botón del equipo, como el respaldo que reemplaza, y pasa `propiedades` (que corre en cada `j.texto`): sin planes mostrados y en una conversación de campaña
+  it.each([['sin planes mostrados', { planesMostrados: false, complementos: 0 }], ['conversación de campaña', { planesMostrados: false, complementos: 0, promo: true }]])('QA 3 (respuesta fija, %s): sale con el botón «equipo» y nada más', (_n, ficha) => {
+    const { w, j } = mundo({ ...ficha, historial: [{ r: 'u', t: 'Hola' }, { r: 'a', t: '¡Hola! 😊 Soy Kenji, el asistente virtual de NovuChat.' }] });
+    w.modelo.con = dice('Sin la Promo Navideña, a partir del 1 de enero el Setup vuelve a su tarifa habitual: *USD 65* el estándar o *desde USD 125* a medida (pago único). Las mensualidades se mantienen igual: Impulso *USD 25/mes*, Crecimiento *USD 50/mes* y Pro *USD 90/mes*. ' + CIERRE_EQ);
+    const t = j.texto('¿Y sin la promo, si contrato en enero cuánto me costaría?');
+    expect(t.aMi).toHaveLength(1);
+    expect(todo(t)).toMatch(/Sobre la Promo Navideña/);
+    expect(idsBotones(t.aMi[0]!)).toEqual(['equipo']);
+  });
 });

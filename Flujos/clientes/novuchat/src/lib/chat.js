@@ -1521,7 +1521,7 @@ function chConCierre(msg, cierre) {
   return (partes.join(' ').trim() + ' ' + cierre).trim();
 }
 // El texto de respaldo del contexto (nunca vacío, nunca una muletilla): lo del documento, escrito en el dato.
-const CH_PREGUNTA_DE_PROMO = /\b(?:promo\w*|ofert\w*|descuent\w*|navidad\w*|navide\w*|50|enero|febrero|2027|hasta cuando|sigue\w*|vence\w*|termina\w*|proximo mes|mes que viene|ano nuevo|proximo ano)\b/; // lo escrito trata de la promo o su vigencia: con la causa `oferta` y la promo vigente sale `respaldos.vigenciaPromo` (capa de la promo)
+const chPreguntaDePromo = (t) => { const n = chNorm(t), p = /\b(?:promo\w*|descuent\w*|ofert\w*|navid\w*|navide\w*)\b/g; let m; while ((m = p.exec(n))) if (!/\bno (?:me |te |le )?(?:interesa\w*|quiero|gusta\w*|necesito|busco)\b[^.!?]*$/.test(n.slice(0, m.index))) return true; return /\b(?:enero|sigue\w*|termina\w*|vence\w*|hasta cuando|2027)\b/.test(n) && /\b(?:precios?|costo\w*|cuest\w*|instalacion|setup)\b/.test(n); }; // lo escrito trata de la promo (una palabra de la promo no negada) o pregunta su vigencia junto a precio o instalación: con la causa `oferta` y la promo vigente sale `respaldos.vigenciaPromo`
 function chRespaldo(a) {
   const d = chDatos(a.cfg);
   const r = d.respaldos || {};
@@ -1599,9 +1599,9 @@ function chResolver(a) {
   // El respaldo depende de por qué se rechazó al modelo: una función inventada se contesta con «lo evalúa el equipo»; una repetición, con otro texto (nunca el mismo que el anterior).
   const rd = chDatos(a.cfg).respaldos || {};
   const ultimoDicho = chUltimoDelAsistente(a.ficha);
-  const fijoPromo = !buena && !descarte && contexto !== 'datos' && causas.includes('oferta') && CH_PREGUNTA_DE_PROMO.test(chNorm(textos.join(' '))) ? chSustituirPromo(rd.vigenciaPromo, a.cfg) : ''; // (promo vigente: sin ella `cfg.promo` no existe y la clave tampoco)
+  const fijoPromo = !buena && !descarte && contexto !== 'datos' && causas.includes('oferta') && chPreguntaDePromo(textos.join(' ')) ? chSustituirPromo(rd.vigenciaPromo, a.cfg) : ''; // (promo vigente: sin ella `cfg.promo` no existe y la clave tampoco)
   if (causas.includes('funcion_inventada') && chTexto(rd.noDocumentado) !== '') { respaldo.texto = chSustituir(rd.noDocumentado, a.cfg); respaldo.evento = 'no_documentado'; }
-  else if (fijoPromo !== '' && chFechaDePromo(a.cfg, 0) !== '') { respaldo.texto = fijoPromo; respaldo.evento = a.plan.contexto || 'respuesta'; }
+  else if (fijoPromo !== '' && chFechaDePromo(a.cfg, 0) !== '') { respaldo.texto = fijoPromo; respaldo.evento = 'complemento'; } // (evento de `CH_SIN_RESPUESTA`: sale con el botón del equipo, como el respaldo que reemplaza, y sin la línea del sitio)
   else if (ultimoDicho !== '' && ((causas.includes('repite') && !descarte) || (['general', 'rubro', 'multiple', 'otro', 'otroRespuesta', 'abierta', 'empresa'].includes(contexto) && chSimilitud(respaldo.texto, ultimoDicho) >= CH_UMBRAL_REPITE))) {
     const otro = [chSustituir(rd.complemento, a.cfg), chSustituir(rd.equipo, a.cfg)].find((x) => chTexto(x) !== '' && chSimilitud(x, ultimoDicho) < CH_UMBRAL_REPITE);
     if (otro) { respaldo.texto = otro; respaldo.evento = 'complemento'; }
