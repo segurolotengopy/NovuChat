@@ -1,0 +1,17 @@
+{
+  "frases": {
+    "e.perdidaUna": "{NOMBRES} ya no está disponible y quedó fuera de tu pedido.",
+    "e.perdidaVarias": "{NOMBRES} ya no están disponibles y quedaron fuera de tu pedido.",
+    "e.perdidaSinNombre": "Un modelo de tu pedido ya no está disponible y quedó fuera.",
+    "e.noPudeAgregar": "No pude agregar ese modelo al pedido.",
+    "e.cualModeloTu": "¿Cuál de nuestros modelos te interesa?",
+    "e.cualModeloUsted": "¿Cuál de nuestros modelos le interesa?",
+    "e.yaEstaTu": "{NOMBRE} ya está en tu pedido.",
+    "e.yaEstaUsted": "{NOMBRE} ya está en su pedido.",
+    "e.anoteTu": "Anoté {NOMBRE} en tu pedido.",
+    "e.anoteUsted": "Anoté {NOMBRE} en su pedido.",
+    "e.anotado": "Anotado.",
+    "e.revisandoPedido": "Revisando su pedido.",
+    "e.cotejoSinComprobante": "sin comprobante aún"
+  }
+}
