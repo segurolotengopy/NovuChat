@@ -106,13 +106,13 @@ describe('NEGADO: lo que el código no reconoce como elegir modo sigue derivando
       hablar(m, ANA, mTexto('recojo en tienda'));
       const modoAntes = ficha(m).entrega.modo;
       const t = hablar(m, ANA, mTexto(consulta));
-      const delComercio = /Hacemos envíos a diferentes puntos|Puedes comprar con tranquilidad/.test(t.mensajes.map((e) => e.cuerpo).join(' '));
+      const delComercio = /Hacemos envíos a diferentes puntos|Enviamos a distintos puntos de Bolivia|Puedes comprar con tranquilidad/.test(t.mensajes.map((e) => e.cuerpo).join(' '));
       expect(delComercio || t.avisos.length >= 1, consulta).toBe(true);
       if (delComercio) expect(t.avisos, consulta).toHaveLength(0);
       expect(ficha(m).entrega.modo, consulta).toBe(modoAntes);
     }
   });
-  it('con el recojo ya elegido, «¿tienen garantía?» recibe el texto de confianza del comercio (B15, decisión 4 de Andres del 15/12/2026), una consulta que el modelo adverso no sabe pasa con recepción (aviso); una pieza que no existe la contesta el código con «no figura» (F-A, #1151), no deriva', () => {
+  it('con el recojo ya elegido, «¿tienen garantía?» recibe el texto de confianza del comercio (B15, decisión 4 de Andres del 15/12/2026), una consulta que el modelo adverso no sabe pasa con recepción (aviso); una pieza que no existe va al modelo (Silvana prevalece, 18/12/2026; antes F-A del #1151)', () => {
     for (const pregunta of ['¿tienen garantía?']) {
       const m = crear({ modeloDice: modeloAdverso() });
       hablar(m, ANA, mTexto('quiero una billetera'));
@@ -132,8 +132,10 @@ describe('NEGADO: lo que el código no reconoce como elegir modo sigue derivando
     hablar(m, ANA, mTexto('quiero una billetera'));
     hablar(m, ANA, mTexto('recojo en tienda'));
     const t = hablar(m, ANA, mTexto('¿tienen la mochila negra?'));
-    expect(t.avisos.length).toBe(0);
-    expect(t.mensajes.map((e) => e.cuerpo).join(' ')).toMatch(/lo que ofrecemos/);
+    // «Silvana prevalece», orden de Andres del 18/12/2026 (casos 3 y 4 de su n.º 5; antes F-A del #1151, por código): una pieza que no existe va al MODELO; si el modelo adverso no sabe, pasa con recepción con el botón (lo que se ofrece se cumple), y el pedido sigue.
+    expect(t.ejecutados.has('Conversar con el modelo')).toBe(true);
+    if (t.avisos.length > 0) expect(JSON.stringify(t.mensajes.map((e) => e.payload))).toContain('cta_url');
+    expect(t.mensajes.map((e) => e.cuerpo).join(' ')).not.toMatch(/agotad/i);
   });
   it('«Vale» y «Mariana» sí son un nombre de una palabra cuando el asistente lo pidió y el modelo los devuelve', () => {
     for (const nombre of ['Vale', 'Mariana']) {

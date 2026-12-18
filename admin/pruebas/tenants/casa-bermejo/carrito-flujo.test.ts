@@ -157,12 +157,24 @@ describe('del pedido al QR', () => {
     expect(fichas(m)[ANA].qrCarrito[0].cantidad).toBe(2);
   });
   // Cambió por el segundo botón de Andres del 15/12/2026 («Usar reglas simples»): con el QR abierto, anular el pedido entero lo ve SIEMPRE una persona; antes el código cerraba el cobro solo.
-  it('NEGADO: si pide vaciar el pedido con un QR abierto, pasa con una persona: el cobro NO se cierra, el pedido y el QR quedan intactos y no sale otro QR', () => {
+  // Botón de Andres del 18/12/2026, «Anula el asistente» (reemplaza B3a del 15/12): sin pago de por medio, «Decidir turno» emite `qr_anular` y ya no pasa con una persona.
+  // La RESOLUCIÓN de `qr_anular` (cerrar el cobro, vaciar, avisar) la conecta el integrador de E5/E6 en externo-modelo; mientras tanto, aquí se fija la decisión y que no sale otro QR.
+  it('con el QR abierto, «quita todo, mejor no» (sin pago de por medio) emite el plan `qr_anular`, sin pasar con una persona y sin otro QR', () => {
     const m = crear({ entregaPrevia: ENTREGA, modeloDice: (ll) => pide(/vacío|quita todo/.test(ultimo(ll)) ? [] : [{ id: BIL, cantidad: 1 }], {}) });
     hablar(m, ANA, mTexto('una billetera'));
     hablar(m, ANA, mTexto('quiero pagar'));
     m.dobles['Traer configuración'] = () => panelConQr(450);
     const t = hablar(m, ANA, mTexto('quita todo, mejor no'));
+    expect(((t.porNodo['Decidir turno'] ?? [])[0] as Record<string, Record<string, unknown>> | undefined)?.['plan']?.['tipo']).toBe('qr_anular');
+    expect(t.mensajes.every((x) => x.tipo !== 'image')).toBe(true);
+    expect(t.avisos).toHaveLength(0);
+  });
+  it('NEGADO: con el QR abierto y un pago de por medio («ya pagué, quita todo»), pasa con una persona: el cobro NO se cierra, el pedido y el QR quedan intactos y no sale otro QR', () => {
+    const m = crear({ entregaPrevia: ENTREGA, modeloDice: (ll) => pide(/vacío|quita todo/.test(ultimo(ll)) ? [] : [{ id: BIL, cantidad: 1 }], {}) });
+    hablar(m, ANA, mTexto('una billetera'));
+    hablar(m, ANA, mTexto('quiero pagar'));
+    m.dobles['Traer configuración'] = () => panelConQr(450);
+    const t = hablar(m, ANA, mTexto('ya pagué, quita todo'));
     expect(t.llamadas.ingesta.find((x) => x['evento'] === 'cobro_cancelado')).toBeUndefined();
     expect(t.mensajes.every((x) => x.tipo !== 'image')).toBe(true);
     expect(t.avisos).toHaveLength(1);

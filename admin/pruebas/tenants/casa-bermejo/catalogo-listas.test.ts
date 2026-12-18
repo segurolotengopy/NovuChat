@@ -207,9 +207,11 @@ describe('4.2 variantes de forma: tildes, errores, singular y plural, registro',
 
 describe('4.3 categoría inexistente', () => {
   for (const [id, frase, dicho] of [['A14', '¿tienen bicicletas?', /Sobre "bicicletas", esto es lo que ofrecemos: estas son las categorías que tenemos/], ['A15', 'venden celulares?', /Sobre "celulares", esto es lo que ofrecemos: estas son las categorías que tenemos/]] as const) {
-    it(`${id} «${frase}»: «Sobre "X", esto es lo que ofrecemos: estas son las categorías que tenemos» + la lista de categorías y, después, el botón (decisión del 28/11); no deriva a recepción`, () => {
+    // Desde el 18/12/2026 («Silvana prevalece», orden de Andres del 18/12/2026; casos 3 y 4 de su n.º 5) la consulta va primero al MODELO; si su texto no pasa (aquí, su negación genérica), responde esta lista del código como antes.
+    it(`${id} «${frase}»: va primero al modelo; con su texto rechazado, «Sobre "X", esto es lo que ofrecemos: estas son las categorías que tenemos» + la lista de categorías y, después, el botón (decisión del 28/11); no deriva a recepción`, () => {
       const t = uno(frase);
-      cumple(t, electro());
+      expect(modeloLlamado(t)).toBe(true);
+      cumple(t, electro(), { modelo: true });
       expect(textoTodo(t)).toMatch(dicho);
       expect(t.mensajes.map(tipoDe)).toEqual(['list', 'cta_url']);
       expect(textoTodo(t)).not.toMatch(NO_TENEMOS);
@@ -219,7 +221,8 @@ describe('4.3 categoría inexistente', () => {
   }
   it('A16 «bicis y teles»: la lista de los televisores con «Sobre "bicis", esto es lo que ofrecemos» en su cuerpo y el botón aparte', () => {
     const t = uno('bicis y teles');
-    cumple(t, electro());
+    expect(modeloLlamado(t)).toBe(true);   // desde el 18/12/2026 va primero al modelo (Silvana prevalece); con su texto rechazado responde el código, como antes
+    cumple(t, electro(), { modelo: true });
     expect(textoTodo(t)).toMatch(/Sobre "bicis", esto es lo que ofrecemos/);
     expect(textoTodo(t)).not.toMatch(NO_TENEMOS);
     primeraPagina(t, 23);
@@ -443,16 +446,14 @@ describe('4.8 decisiones de Andres del 27/11/2026 (negadas)', () => {
     const sig = hablar(m, ANA, mLista('mas:cats:1', 'Ver más'), { toleraFallo: true });
     expect(sig.mensajes.length).toBeLessThanOrEqual(1);
   });
-  it('NEGADO: un producto que no se vende, CON un pedido en curso, NO dice «No tenemos…»: lo contesta el CÓDIGO con «"X" no figura…», las categorías y el botón, sin modelo y sin tocar el pedido (#1151, F-A)', () => {
+  it('un producto que no se vende, CON un pedido en curso: va al MODELO (Silvana prevalece, orden de Andres del 18/12/2026; antes F-A del #1151, por código), sin aviso y sin tocar el pedido', () => {
     const m = abrir({ modeloDice: modelo('Con gusto, anoto la heladera.', { lineas: [{ id: 'heladeras-1', cantidad: 1 }] }) });
     decir(m, 'quiero la heladera más barata');
     expect(ficha(m)['carrito']).toHaveLength(1);
     const t = decir(m, '¿tienen bicicletas?');
-    expect(textoTodo(t)).not.toMatch(/No tenemos bicicletas/);
-    expect(modeloLlamado(t)).toBe(false);   // F-A: lo decide el código
+    expect(modeloLlamado(t)).toBe(true);
     expect(t.avisos).toHaveLength(0);
-    expect(textoTodo(t)).toContain('Sobre "bicicletas", esto es lo que ofrecemos');
-    expect(botonCatalogo(t)).toBe(true);
+    expect(textoTodo(t)).not.toMatch(/agotad/i);
     expect(ficha(m)['carrito']).toHaveLength(1);
   });
   it('NEGADO: una palabra suelta que responde a un dato pedido («Televisor» como nombre) no es una consulta de catálogo', () => {

@@ -29,7 +29,7 @@ describe('envíos y pago, como los escribe un cliente real', () => {
     for (const frase of ['Asén envío a bueno aire', 'hasen embios a Buenos Aires', 'Hacen envíos a Buenos Aires?']) it(`${donde}: «${frase}» → el texto de envíos, sin «solo dentro de Bolivia»`, () => {
       const m = enPaso(tel, datos, 'Por el momento realizamos envíos dentro de Bolivia.');
       const t = hablar(m, tel, mTexto(frase));
-      expect(textos(t).join(' ')).toMatch(/Bolivia y Argentina/);
+      expect(textos(t).join(' ')).toMatch(/Bolivia y Argentina|Enviamos a Argentina/);
       expect(textos(t).join(' ')).not.toMatch(/dentro de Bolivia/);
       expect(t.mensajes).toHaveLength(1);
       expect(fichaDe(m, tel)['carrito']).toHaveLength(1);

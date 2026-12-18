@@ -17,15 +17,15 @@ const conModelo = (t: Turno): boolean => t.ejecutados.has('Conversar con el mode
 const CAT = catalogoOk({}, electro());
 
 describe('B10: varios productos en un mensaje', () => {
-  it('«precio de parlantes .bicicletas. tv 55tcl» con el pedido vacío: un mensaje con Parlantes, Televisores y «"bicicletas"» (no figura); sin modelo', () => {
-    const m = crear({ catalogo: CAT, modeloDice: modelo('Con gusto.') });
+  it('«precio de parlantes .bicicletas. tv 55tcl» con el pedido vacío: va al modelo (Silvana prevalece, 18/12/2026) y, si su texto no pasa, un mensaje con Parlantes, Televisores y «"bicicletas"» (no figura)', () => {
+    const m = crear({ catalogo: CAT, modeloDice: modelo('No encuentro eso en nuestro catálogo.') });   // desde el 18/12/2026 va primero al modelo (Silvana prevalece); su texto no pasa y responde el código, como antes
     const t = hablar(m, ANA, mTexto('precio de parlantes .bicicletas. tv 55tcl'));
     const cuerpo = textos(t).join(' ') + JSON.stringify(t.mensajes.map((x) => x.payload));
     expect(t.mensajes).toHaveLength(1);
     expect(cuerpo).toMatch(/PARLANTE/);
     expect(cuerpo).toMatch(/TELEVISOR/);
     expect(cuerpo).toMatch(/bicicletas/);
-    expect(conModelo(t)).toBe(false);
+    expect(conModelo(t)).toBe(true);
   });
   it('NEGADO: «quiero 2 aires, 1 tv» sigue con el modelo (es un pedido)', () => {
     const m = crear({ catalogo: CAT, modeloDice: modelo('Con gusto.') });
@@ -74,7 +74,7 @@ describe('B13 (primer caso): lo ofrecido no se empuja al pedido ante una pregunt
 });
 
 describe('compuerta del 15/12/2026: la compra y la pregunta del mismo mensaje se atienden las dos', () => {
-  for (const [frase, dato] of [['quiero una billetera, ¿hacen envíos a Tarija?', /Hacemos envíos/], ['¿Hacen envíos a Tarija? quiero una billetera', /Hacemos envíos/], ['¿es seguro? quiero comprar la billetera', /Puedes comprar con tranquilidad/], ['¿Tienen garantía las billeteras? quiero 2', /Puedes comprar con tranquilidad/], ['me interesa la billetera, ¿envían a Oruro?', /Hacemos envíos/], ['la billetera, ¿hacen envíos?', /Hacemos envíos/], ['2 billeteras, ¿envían a Potosí?', /Hacemos envíos/], ['Hola, me gustaría la billetera de cuero, ¿tienen garantía?', /Puedes comprar con tranquilidad/]] as [string, RegExp][]) {
+  for (const [frase, dato] of [['quiero una billetera, ¿hacen envíos a Tarija?', /(?:Hacemos envíos|Enviamos a distintos puntos de Bolivia)/], ['¿Hacen envíos a Tarija? quiero una billetera', /(?:Hacemos envíos|Enviamos a distintos puntos de Bolivia)/], ['¿es seguro? quiero comprar la billetera', /Puedes comprar con tranquilidad/], ['¿Tienen garantía las billeteras? quiero 2', /Puedes comprar con tranquilidad/], ['me interesa la billetera, ¿envían a Oruro?', /(?:Hacemos envíos|Enviamos a distintos puntos de Bolivia)/], ['la billetera, ¿hacen envíos?', /(?:Hacemos envíos|Enviamos a distintos puntos de Bolivia)/], ['2 billeteras, ¿envían a Potosí?', /(?:Hacemos envíos|Enviamos a distintos puntos de Bolivia)/], ['Hola, me gustaría la billetera de cuero, ¿tienen garantía?', /Puedes comprar con tranquilidad/]] as [string, RegExp][]) {
     it(`«${frase}»: un mensaje con el dato, y la pieza en el pedido`, () => {
       const m = crear({ modeloDice: modeloSano((t) => ({ nombre: t })) as Opciones['modeloDice'] });
       const t = hablar(m, ANA, mTexto(frase));

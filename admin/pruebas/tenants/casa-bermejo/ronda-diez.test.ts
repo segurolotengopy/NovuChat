@@ -83,10 +83,10 @@ describe('(b3) el documento con letras se guarda completo y no recorta el nombre
       });
     }
   }
-  it('NEGADO: «Ana Pérez ABCDEF» (letras solas) no guarda un nombre con la clave pegada ni un documento', () => {
+  it('«Ana Pérez ABCDEF» (letras solas) es un nombre de tres palabras para el código (ajuste n.º 10, 18/12/2026) y NO guarda un documento ni una clave pegada', () => {
     const m = conNombreYCiPedidos({ modeloDice: ((): unknown => modelo('Listo.', { lineas: [{ id: 'billetera-cuero', cantidad: 1 }], entrega: { nombre: 'Ana Pérez ABCDEF', documento: 'Ana Pérez ABCDEF' } })) as Opciones['modeloDice'] });
     hablar(m, ANA, mTexto('Ana Pérez ABCDEF'));
-    expect(fichaDe(m).entrega['nombre']).toBe('');
+    expect(fichaDe(m).entrega['nombre']).toBe('Ana Pérez Abcdef');
     expect(fichaDe(m).entrega['documento']).toBe('');
   });
   it('NEGADO: un celular de 8 dígitos no es una cédula', () => {

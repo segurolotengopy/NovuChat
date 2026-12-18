@@ -54,7 +54,8 @@
     "grupoEnlace": "",
     "grupoImagen": "",
     "planillaProspectosId": "REEMPLAZAR_PLANILLA_PROSPECTOS_ID_CASA_BERMEJO",
-    "planillaProspectosHoja": "Leads_CRM"
+    "planillaProspectosHoja": "Leads_CRM",
+    "esperaRafagaSeg": 5
   },
   "crm": {
     "_nota": "Mapa de columnas de la planilla miniCRM de Casa Bermejo (plantilla NOVUCHAT_miniCRM_IA, copia en el Drive de NovuChat; hoja Leads_CRM, encabezados en la fila 3). A..I y N..T las escribe el bot; J..M y U son del equipo (el bot no las toca ni lee la U). Los titulos tienen que coincidir letra por letra con la copia viva de la planilla (verificarlo antes del ensayo).",

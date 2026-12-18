@@ -30,11 +30,12 @@ describe('el precio sale del catálogo del servidor', () => {
     let prompt = '';
     const m = crear({ modeloDice: (ll) => { prompt = JSON.stringify(ll.cuerpo); return pide([{ id: BIL, cantidad: 1 }]); } });
     hablar(m, ANA, mTexto('una billetera'));
-    expect(prompt).toMatch(/billetera-cuero\|Billetera de cuero\|450/);
+    // Desde el 18/12/2026 la línea del catálogo vivo es `id|nombre|categoría|stock|precio Bs` (ajuste de Silvana n.º 6).
+    expect(prompt).toMatch(/billetera-cuero\|Billetera de cuero\|[^|\\]*\|[^|\\]*\|450 Bs/);
     m.dobles['Traer catálogo'] = () => catalogoOk({}, [item({ precio: 600, precioCentavos: 60000 })]);
     hablar(m, ANA, mTexto('¿cuánto va?'));
-    expect(prompt).toMatch(/billetera-cuero\|Billetera de cuero\|600/);
-    expect(prompt).not.toMatch(/Billetera de cuero\|450/);
+    expect(prompt).toMatch(/billetera-cuero\|Billetera de cuero\|[^|\\]*\|[^|\\]*\|600 Bs/);
+    expect(prompt).not.toMatch(/Billetera de cuero\|[^|\\]*\|[^|\\]*\|450 Bs/);
   });
 });
 

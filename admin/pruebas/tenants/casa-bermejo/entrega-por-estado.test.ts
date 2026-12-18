@@ -60,7 +60,8 @@ const conEnvio = (o: Opciones): Mund => {
 /** B19 (botón de Andres del 15/12/2026): la ciudad de OTRO departamento vuelve a la lista; por eso cada caso puede elegir el departamento de su ciudad (por defecto, Cochabamba). */
 const conCiudadPedida = (o: Opciones, dep: readonly [string, string] = ['dep:cb', 'Cochabamba']): Mund => { const m = conEnvio(o); hablar(m, ANA, mLista(dep[0], dep[1])); return m; };
 /** Los textos del comercio para envíos y confianza (B9 y B15; decisión 4 de Andres del 15/12/2026: se usan los textos del cliente). */
-const TEXTO_ENVIOS = /Hacemos envíos a diferentes puntos de Bolivia y Argentina/;
+// Tramo 3b (18/12/2026, ajuste n.º 5 de Silvana): con un destino nombrado el texto de envíos es el de ese destino (Bolivia o Argentina); sin destino sigue el general.
+const TEXTO_ENVIOS = /(?:Hacemos envíos a diferentes puntos de Bolivia y Argentina|Enviamos a distintos puntos de Bolivia 🚚)/;
 /** El envío con departamento y ciudad ya dados: el código pide el nombre y la cédula (01/12/2026: y el celular, que aquí ya está en la ficha para que estas pruebas sigan probando el paso del nombre y la cédula). */
 const conNombreYCiPedidos = (o: Opciones): Mund => {
   const m = conCiudadPedida(o);
@@ -391,24 +392,24 @@ describe('FILAS 16 y 17: el ENVÍO por pasos («Intermedio», 26/11/2026): depar
       expect(ficha(m).entrega.ciudad).toBe('Cochabamba');   // lo que sí se pudo separar con seguridad
     });
   });
-  it('FILA 17 adversa: «Ana Pérez» solo deriva (el nombre solo no basta) y NO se captura; la cédula con su rótulo sí; la derivación NO borra lo que se estaba pidiendo (`pide` persiste)', () => {
+  it('FILA 17 adversa: «Ana Pérez» deriva (el nombre solo no completa el paso) pero el código SÍ lo captura (ajuste n.º 10); la cédula con su rótulo también; la derivación NO borra lo que se estaba pidiendo (`pide` persiste)', () => {
     const m = conNombreYCiPedidos({ modeloDice: modeloAdverso() });
     const t1 = hablar(m, ANA, mTexto('Ana Pérez'));
     expect(t1.avisos.length).toBeGreaterThanOrEqual(1);
-    expect(ficha(m).entrega.nombre).toBe('');
+    // Tramo 3b (18/12/2026, ajuste n.º 10 de Silvana): el CÓDIGO acepta un nombre de 2 a 5 palabras cuando el asistente lo acaba de pedir (`ncNombreCompleto`), sin depender del modelo; lo que sigue negado es todo lo que no es un nombre.
+    expect(ficha(m).entrega.nombre).toBe('Ana Pérez');
     expect(ficha(m).pide).toEqual(['nombre', 'documento']);
     const t2 = hablar(m, ANA, mTexto('CI 4412345'));
     expect(t2.avisos).toHaveLength(0);
-    expect(ficha(m).entrega).toMatchObject({ nombre: '', documento: '4412345' });
-    expect(confirmaDe(t2)).toBeUndefined();
-    expect(cuerpos(t2)).toMatch(/nombre completo/i);
-    expect(cuerpos(t2)).not.toMatch(/c[eé]dula|carnet/i);
+    expect(ficha(m).entrega).toMatchObject({ nombre: 'Ana Pérez', documento: '4412345' });
+    expect(confirmaDe(t2)).toBeDefined();   // con el nombre guardado por el código y la cédula, el paso queda completo: sale el resumen con «Confirmar pedido» (antes, con el modelo adverso, se repreguntaba el nombre)
+    expect(cuerpos(t2)).not.toMatch(/nombre completo/i);
   });
   it('el modelo que se recupera: adverso en un mensaje y sano después → el paso se repregunta y completa el pedido', () => {
     let n = 0;
     const m = conNombreYCiPedidos({ modeloDice: (ll) => { n++; return n <= 3 ? modelo('Con gusto, lo anoto.', { lineas: BILLETERA }) : n === 4 ? modelo('Una persona del equipo se encargará.', { lineas: [], quiereHablar: true }) : modelo('Listo.', { lineas: BILLETERA, entrega: { nombre: textoAlModelo(ll) } }); } });
-    hablar(m, ANA, mTexto('Ana Pérez'));   // el adverso deriva y no guarda
-    expect(ficha(m).entrega.nombre).toBe('');
+    hablar(m, ANA, mTexto('Ana Pérez'));   // el adverso deriva; el código igual guarda el nombre (ajuste n.º 10, 18/12/2026)
+    expect(ficha(m).entrega.nombre).toBe('Ana Pérez');
     hablar(m, ANA, mTexto('4412345'));
     const t = hablar(m, ANA, mTexto('Ana Pérez'));
     expect(ficha(m).entrega.nombre).toBe('Ana Pérez');

@@ -47,12 +47,12 @@ describe('con el CI y el celular ya guardados, el nombre en minúsculas o con ma
       });
     }
   }
-  it('NEGADO: si el modelo NO devuelve el nombre, no se lee del texto y se vuelve a pedir (diseño del 25/11)', () => {
+  it('ajuste n.º 10 (18/12/2026): si el modelo NO devuelve el nombre, el código lo lee del texto cuando el asistente lo pidió (antes, diseño del 25/11, se volvía a pedir)', () => {
     const m = soloFaltaElNombre('envio');
     devuelveNombre = false;
     hablar(m, ANA, mTexto('Mario luis quispe'));
-    expect(ficha(m).entrega['nombre']).toBe('');
-    expect(ficha(m).pide).toEqual(['nombre']);
+    expect(ficha(m).entrega['nombre']).toBe('Mario Luis Quispe');
+    expect(ficha(m).pide).toEqual([]);
   });
 });
 
