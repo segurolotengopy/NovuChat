@@ -47,7 +47,8 @@ function edModoDeTexto(texto, n, d) {
   const pidio = d.pidioModo === true;
   const t = String(n === undefined || n === null ? '' : n).trim();
   const vacio = { modo: '', lugar: '' };
-  if (t === '' || String(texto || '').indexOf('?') >= 0 || ED_RE_CONSULTA.test(t) || ED_RE_NEGACION.test(t)) return vacio;
+  // Un id de botón escrito a mano («entrega:retiro») no es una frase del cliente: no deduce nada (ataque de la revisora, caso 73).
+  if (t === '' || /^\s*[a-z_]+:[a-z_]+\s*$/i.test(String(texto || '')) || String(texto || '').indexOf('?') >= 0 || ED_RE_CONSULTA.test(t) || ED_RE_NEGACION.test(t)) return vacio;
   const retiro = ED_RE_RETIRO.test(t);
   const l = edLugarEnTexto(t, lugares);
   const envio = ED_RE_ENVIO.test(t) || (l.lugar !== '' && (pidio || ED_RE_ANTES_DE_LUGAR.test(l.antes + ' ')));
