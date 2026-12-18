@@ -286,15 +286,15 @@ describe('la batería FALLA si se revierte lo que importa (se estropea el flujo 
     expect(await violacionesCon(f, 'D1')).toEqual(expect.arrayContaining(['llamo_al_modelo_sin_necesidad']));
   });
   it('si al pedir los planes ya no sale la imagen de la consola, se dice «sin_imagen_de_planes»', async () => {
-    // (los planes sin botones —el botón del equipo sale solo al derivar, 23/10— salen como mensaje `image` con pie)
-    const f = estropear("payload = !archivo ? cmTexto(cuerpo) : Object.assign(cmBase(", "payload = true ? cmTexto(cuerpo) : Object.assign(cmBase(");
+    // (17/12/2026: la primera vez los planes salen con el botón del equipo —piden el nombre «o tocar el botón de abajo»—: la imagen va de encabezado del mensaje con botón; sin botones, como mensaje `image` con pie)
+    const f = estropear("else if (archivo) payload.interactive.header = ", "else if (false) payload.interactive.header = ");
     expect(await violacionesCon(f, 'D2')).toEqual(expect.arrayContaining(['sin_imagen_de_planes']));
   });
   it('ajustes del 09/10: la base (sin estropear) da cero violaciones en los casos nuevos A1 a A5', async () => {
     for (const id of ['A1', 'A1b', 'A2', 'A2b', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'REC', 'P1']) expect(await violacionesCon(FLUJO, id), id).toEqual([]);
   });
   it('R1: si la red de funciones inventadas deja de rechazar, la invención de QR en belleza llega al cliente y la batería lo dice', async () => {
-    const f = estropear("CH_FUNCION_INVENTADA.test(n))) return 'funcion_inventada';", "false)) return 'funcion_inventada';");
+    const f = estropear("CH_FUNCION_INVENTADA.test(nDiferencial))) return 'funcion_inventada';", "false)) return 'funcion_inventada';");
     const r = await violacionesCon(f, 'A1b');
     expect(r.some((x) => ['trae_lo_que_no_debe', 'falta_lo_que_se_exige', 'origen_inesperado'].includes(x)), r.join()).toBe(true);
     expect((await violacionesCon(f, 'A1')).length).toBeGreaterThan(0);
@@ -309,8 +309,8 @@ describe('la batería FALLA si se revierte lo que importa (se estropea el flujo 
     const g = estropear("if (chPreguntaHorario(dijo)) return fijo('disponibilidad');", "if (false) return fijo('disponibilidad');");
     expect((await violacionesCon(g, 'A6')).length).toBeGreaterThan(0);
   });
-  it('R4: si «Ver planes» como primera respuesta muestra los planes sin pedir el nombre, se dice `ruta_inesperada`', async () => {
-    const f = estropear('return !!f && f.nombrePedido !== true', 'return false && f.nombrePedido !== true');
+  it('R4 (17/12/2026, Silvana 1): si «Ver planes» como primera respuesta vuelve a frenar pidiendo el nombre antes de los planes, se dice `ruta_inesperada`', async () => {
+    const f = estropear("const planes = (tope) => { plan.ruta = 'planes';", "const planes = (tope) => { plan.ruta = f.nombrePedido !== true && f.planesMostrados !== true ? 'pedirNombre' : 'planes';");
     expect(await violacionesCon(f, 'A2')).toContain('ruta_inesperada');
   });
   it('R5: si tras el traspaso siguen los botones en vez de la lista de rubros, se dice `botones_inesperados` y `boton_del_equipo_otra_vez`', async () => {
@@ -348,10 +348,10 @@ describe('la batería FALLA si se revierte lo que importa (se estropea el flujo 
     const f = estropear('|| modeloOfreceEq),', '),');
     expect(await violacionesCon(f, 'F6')).toContain('oferta_del_modelo_quitada');
     // otras paráfrasis de ofrecer al equipo («¿Quieres que alguien de nuestro equipo lo revise contigo?», «¿Te gustaría conversarlo con nuestro equipo?»…): si el código vuelve a reconocer solo «hablar con alguien/el equipo», la oferta sale sin botón y la batería lo dice
-    const estrecha = estropear('const CH_OFRECE_EQ = /\\bhablar(?:lo)? con (?:alguien|una persona|un asesor|(?:nuestro|el) equipo)|\\bnuestro equipo\\b|\\balguien (?:de nuestro|del) equipo\\b|\\bcon (?:el|nuestro) equipo\\b|\\b(?:lo vea|lo revise|te atienda|te ayude) (?:una persona|un asesor)\\b/i;', 'const CH_OFRECE_EQ = /hablar con (?:alguien|una persona|(?:alguien de )?(?:nuestro |el )?equipo)|un asesor/i;');
+    const estrecha = estropear('const CH_OFRECE_EQ = /\\bhablar(?:lo)? con (?:alguien|una persona|un asesor|(?:nuestro|el) equipo)|\\bte paso el contacto\\b|\\bconectarte (?:directo )?con alguien\\b|\\bnuestro equipo\\b|\\balguien (?:de nuestro|del) equipo\\b|\\bcon (?:el|nuestro) equipo\\b|\\b(?:lo vea|lo revise|te atienda|te ayude) (?:una persona|un asesor)\\b/i;', 'const CH_OFRECE_EQ = /hablar con (?:alguien|una persona|(?:alguien de )?(?:nuestro |el )?equipo)|un asesor/i;');
     for (const id of ['PA1', 'PA2', 'PA3', 'PA4']) expect(await violacionesCon(estrecha, id), id).toContain('oferta_del_modelo_quitada');
     // la constante demasiado amplia (la MENCIÓN del equipo o de «una persona», no la forma de ofrecer) pone el botón ante preguntas de descubrimiento: la batería lo dice antes de tiempo
-    const ancha = estropear('const CH_OFRECE_EQ = /\\bhablar(?:lo)? con (?:alguien|una persona|un asesor|(?:nuestro|el) equipo)|\\bnuestro equipo\\b|\\balguien (?:de nuestro|del) equipo\\b|\\bcon (?:el|nuestro) equipo\\b|\\b(?:lo vea|lo revise|te atienda|te ayude) (?:una persona|un asesor)\\b/i;', 'const CH_OFRECE_EQ = /\\bhablar con (?:alguien|una persona)|\\b(?:nuestro|el|del) equipo\\b|\\buna persona\\b|\\bun asesor\\b|\\balguien de nuestro\\b/i;');
+    const ancha = estropear('const CH_OFRECE_EQ = /\\bhablar(?:lo)? con (?:alguien|una persona|un asesor|(?:nuestro|el) equipo)|\\bte paso el contacto\\b|\\bconectarte (?:directo )?con alguien\\b|\\bnuestro equipo\\b|\\balguien (?:de nuestro|del) equipo\\b|\\bcon (?:el|nuestro) equipo\\b|\\b(?:lo vea|lo revise|te atienda|te ayude) (?:una persona|un asesor)\\b/i;', 'const CH_OFRECE_EQ = /\\bhablar con (?:alguien|una persona)|\\b(?:nuestro|el|del) equipo\\b|\\buna persona\\b|\\bun asesor\\b|\\balguien de nuestro\\b/i;');
     for (const id of ['NO4', 'NO5', 'NO6', 'NO7', 'NO8']) expect(await violacionesCon(ancha, id), id).toEqual(expect.arrayContaining([expect.stringMatching(/boton_antes_de_tiempo/)]));
     // «Desconozco cuántos mensajes recibes…, pero…» NO declina: si la palabra suelta vuelve a bastar, el botón sale antes de tiempo
     const suelta = estropear('desconozco (?:eso|ese dato|esa informacion|esa pregunta|lo que (?:preguntas|consultas)|si (?:ese|esa|eso|esta|existe|hay|se))(?!.*\\bpero\\b)', 'desconozco');
@@ -400,8 +400,10 @@ describe('la batería FALLA si se revierte lo que importa (se estropea el flujo 
     const txt = await correr(['--seco', '--n', '1'], sinRed);
     expect(txt.salida).toMatch(/Invariantes de botones \(turnos observados en \d+ casos/);
   }, 120_000);
-  it('si el pedido del nombre (por «Ver planes») lleva el botón «Ver planes», se dice `ver_planes_repetido`', async () => {
-    const f = estropear("s.ruta === 'pedirNombre', planes: false,", "s.ruta === 'pedirNombre', planes: true,");
+  it('si el pedido del nombre (la ruta `pedirNombre`, hoy sin uso normal: 17/12/2026) lleva el botón «Ver planes», se dice `ver_planes_repetido`', async () => {
+    // (la ruta ya no se toma sola; se la fuerza con la misma mutación de la prueba de R4 para que la fila de la tabla siga vigilada)
+    const base = estropear("const planes = (tope) => { plan.ruta = 'planes';", "const planes = (tope) => { plan.ruta = f.nombrePedido !== true && f.planesMostrados !== true ? 'pedirNombre' : 'planes';");
+    const f = estropear("s.ruta === 'pedirNombre', planes: false,", "s.ruta === 'pedirNombre', planes: true,", undefined, base);
     expect(await violacionesCon(f, 'B2')).toContain('ver_planes_repetido');
   });
   it('R5: si el segundo negocio pisa al primero en la hoja (C, D, F) o no se agrega al resumen, se dice `planilla_no_coincide`', async () => {

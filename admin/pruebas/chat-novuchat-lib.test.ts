@@ -81,7 +81,7 @@ describe('la biblioteca es autosuficiente y pura', () => {
     expect(sinComentarios).not.toMatch(/\bcc[A-Z]\w*\(|\bCC_[A-Z]/);
   });
   it('mide menos de 1.850 líneas (el viejo, 2.224) y no trae los contadores ni las listas que se dejaron fuera a propósito', () => {
-    expect(LIB.split('\n').length).toBeLessThan(2025); // (promo de temporada, 14/12/2026, su PR de la fuga del validador y el de «¿esto es real?» en la campaña, 15/12: +150 líneas de la capa `datos.promo`, que vence sola, con la aclaración que pide la compuerta previa) (PR-4c2: +25 líneas de recorte por bytes y de «otra ejecución responde») (tope autoimpuesto; la tabla única de botones lo devuelve a 1.800) 1.500 en la entrega original; los ajustes del 09/10 (nombre, botones por estado, complemento, empresa) lo subieron
+    expect(LIB.split('\n').length).toBeLessThan(2130); // (17/12/2026, ajustes de Silvana: topes de planes, promo por fecha, respaldos y trazas: +88 líneas netas, de 2.023 a 2.111) // (promo de temporada, 14/12/2026, su PR de la fuga del validador y el de «¿esto es real?» en la campaña, 15/12: +150 líneas de la capa `datos.promo`, que vence sola, con la aclaración que pide la compuerta previa) (PR-4c2: +25 líneas de recorte por bytes y de «otra ejecución responde») (tope autoimpuesto; la tabla única de botones lo devuelve a 1.800) 1.500 en la entrega original; los ajustes del 09/10 (nombre, botones por estado, complemento, empresa) lo subieron
     expect(sinComentarios).not.toMatch(/\brot\b|\bfijas\b|\bofertas\b|\bsueltas\b|\brepetidas\b|chVariante|chRotBase|CH_ROT_|CH_PASOS|chCampana|chPresentacion|chRetomar|ccPideLista/);
   });
   it('ningún nombre de persona del equipo en lo que se arma para el cliente (el patrón del filtro sí los nombra, para rechazarlos)', () => {
@@ -453,7 +453,7 @@ describe('chDecidir: lo que resuelve el CÓDIGO y lo que cae en el modelo', () =
   const toque = (id: string): J => ({ ...f('chEventoToque')(id, NOVUCHAT['rubros']), seq: 1, id: '', ms: 0 });
   it('un toque de botón decide solo: «Hablar con el equipo» gana a «Ver planes» si llegan juntos', () => {
     expect(decidir([toque('equipo')]).ruta).toBe('equipo');
-    expect(decidir([toque('planes')]).ruta).toBe('pedirNombre'); // (antes de la primera muestra de planes se pide el nombre y el negocio, una vez)
+    expect(decidir([toque('planes')]).ruta).toBe('planes'); // (17/12/2026, Silvana 1: los precios van primero; los datos se piden al final del mensaje de planes)
     expect(decidir([toque('planes')], { ...fichaBase(), nombrePedido: true }).ruta).toBe('planes');
     const juntos = decidir([toque('planes'), toque('equipo')]);
     expect(juntos.ruta).toBe('equipo');
@@ -463,7 +463,7 @@ describe('chDecidir: lo que resuelve el CÓDIGO y lo que cae en el modelo', () =
     const casos: [string, string, string][] = [
       ['Llámame mañana', 'equipo', ''], ['quiero hablar con una persona', 'equipo', ''], ['ya soy cliente, necesito soporte', 'equipo', ''],
       ['¿Cuánto cobra Meta?', 'fijo', 'costoMeta'], ['¿Cuántas conversaciones trae el plan Impulso?', 'planes', ''], ['¿Cuántos mensajes incluye una conversación?', 'fijo', 'consumo'],
-      ['¿Valida mis transferencias con el banco?', 'fijo', 'banco'], ['¿Se conecta con SAP?', 'fijo', 'integracion'], ['Dame un descuento', 'fijo', 'descuento'], ['¿Puedo usar mi número actual?', 'fijo', 'numeroActual'], ['¿Cuánto cuesta?', 'pedirNombre', ''],
+      ['¿Valida mis transferencias con el banco?', 'fijo', 'banco'], ['¿Se conecta con SAP?', 'fijo', 'integracion'], ['Dame un descuento', 'fijo', 'descuento'], ['¿Puedo usar mi número actual?', 'fijo', 'numeroActual'], ['¿Cuánto cuesta?', 'planes', ''],
     ];
     for (const [t, ruta, fijo] of casos) {
       const p = decidir([ev(t)]);
@@ -628,7 +628,9 @@ describe('chValidarMensaje: cada guardia, con su caso que falla y el que pasa', 
     for (const [k, ctx] of [['multiple', 'multiple'], ['otroElegido', 'otro'], ['otroLibre', 'otroRespuesta'], ['fuera', 'fuera'], ['equipo', 'ambiguo'], ['identidad', 'identidad'], ['cortesia', 'cortesia']] as [string, string][]) {
       expect(valida(f('chSustituir')(rp[k], CFG), { contexto: ctx }), k).toBe('');
     }
-    expect(valida(rp['generico'], { contexto: 'general' })).toBe('corto');          // el último recurso del documento es una sola pregunta: no pasa por el filtro, es texto del código
+    // (17/12/2026, Silvana 5: el mínimo bajó de 25 a 12 palabras; el último recurso del documento, de 14, ya no es «corto»; lo corto de verdad sigue rechazado)
+    expect(valida(rp['generico'], { contexto: 'general' })).toBe('');
+    expect(valida('¡Te entiendo! 😊 ¿Quieres ver los planes?', { contexto: 'general' })).toBe('corto');
   });
 });
 
@@ -964,7 +966,7 @@ describe('el pedido al modelo (chCuerpoModelo)', () => {
     expect(e.properties.descarte.enum).toEqual(['ninguno', 'numero_equivocado', 'vende_o_busca_trabajo', 'sin_negocio', 'spam_o_prueba']);
   });
   it('chCifrasPermitidas y chContextoPrecios', () => {
-    expect(f('chCifrasPermitidas')(CFG)).toEqual(['65', '125', '25']);
+    expect(f('chCifrasPermitidas')(CFG)).toEqual(['65', '125', '25', '50', '90']); // (17/12/2026: la mensualidad de CADA plan, ahora que el modelo puede nombrarlas)
     expect(f('chCifrasPermitidas')(cfg({ cargosUnicos: [], planes: [] }))).toEqual([]);
     expect(f('chContextoPrecios')(fichaBase(), [ev('hola')])).toBe(false);
     expect(f('chContextoPrecios')({ ...fichaBase(), planesMostrados: true }, [ev('hola')])).toBe(true);
@@ -996,14 +998,14 @@ describe('los textos de respaldo y los mensajes que arma el código', () => {
     const fuera = resp('fuera').texto;
     expect(fuera).toMatch(/No estoy seguro de haberte entendido/);
     const dos = resp('fuera', { ficha: { historial: [{ r: 'a', t: fuera }] } }).texto;
-    expect(dos).toMatch(/Creo que tu caso es súper particular/);
+    expect(dos).toMatch(/puedo conectarte directo con alguien de nuestro equipo/); // (17/12/2026: respaldo de Silvana)
     const tres = resp('fuera', { ficha: { historial: [{ r: 'a', t: dos }] } }).texto;
     expect(tres).toBe(CIERRE_RUBRO);
     // una pregunta COMPRENSIBLE que el modelo no pudo contestar (contexto general) no recibe el «no te entendí»: ese dato lo revisa el equipo
     const sin = resp('general').texto;
-    expect(sin).toMatch(/Ese dato no lo tengo a la mano/);
+    expect(sin).toMatch(/puedo conectarte directo con alguien de nuestro equipo/);
     expect(sin).not.toMatch(/No estoy seguro de haberte entendido/);
-    expect(resp('general', { ficha: { historial: [{ r: 'a', t: sin }] } }).texto).toMatch(/Creo que tu caso es súper particular/);
+    expect(resp('general', { ficha: { historial: [{ r: 'a', t: sin }] } }).texto).toMatch(/¿Te paso el contacto directo\?/); // (17/12/2026: tras ofrecer conectarlo, el reintento pregunta si le pasa el contacto)
   });
   it('«datos»: según lo que se sacó del cliente', () => {
     expect(resp('datos', { lectura: { nombre: 'Ana', empresa: 'Luna' } }).texto).toMatch(/Quedó anotado/);
@@ -1011,7 +1013,7 @@ describe('los textos de respaldo y los mensajes que arma el código', () => {
     expect(resp('datos', { lectura: { empresa: 'Luna' } }).texto).toMatch(/¿Y cómo te llamas\?/);
     // (una sola vez) si no dijo ni el nombre ni el negocio, NO se vuelve a pedir: la cortesía si evade, «ese dato lo revisa el equipo» si preguntó otra cosa
     expect(resp('datos', { dijo: 'después te cuento' }).texto).toMatch(/^¡Con gusto! 😊/);
-    expect(resp('datos', { dijo: 'cuánto demora la instalación' }).texto).toMatch(/Ese dato no lo tengo a la mano/);
+    expect(resp('datos', { dijo: 'cuánto demora la instalación' }).texto).toMatch(/puedo conectarte directo con alguien de nuestro equipo/);
     expect(resp('datos').texto).not.toMatch(/¿cómo te llamas/);
     expect(resp('datos', { ficha: { nombre: 'Ana' }, lectura: { empresa: 'Luna' } }).texto).toMatch(/Quedó anotado/);
   });
@@ -1941,21 +1943,21 @@ describe('ajustes del 09/10 (R1 a R6): la biblioteca', () => {
     expect(JSON.stringify(aviso)).toMatch(/Andrés Alberdi B\./);
   });
 
-  it('R4: la ficha sabe si se debe pedir el nombre antes de los planes (explicado, no pedido, falta algo, planes no vistos, equipo no pedido)', () => {
-    const pedir = f('chPedirDatosAntes');
+  it('R4 (17/12/2026): la ficha sabe si se piden el nombre y el negocio AL FINAL del mensaje de planes (explicado, no pedido, falta algo, planes no vistos, equipo no pedido)', () => {
+    const pedir = f('chFaltanDatos');
     expect(pedir(fichaCon({ explicado: true }))).toBe(true);
     expect(pedir(fichaCon({ explicado: true, nombre: 'Ana Pérez' }))).toBe(true); // falta el negocio
     expect(pedir(fichaCon())).toBe(true); // aun sin explicación ni rubro (el pitch genérico): antes de la PRIMERA muestra de planes se pide, siempre
     expect(pedir(fichaCon({ historial: [{ r: 'a', t: 'pitch' }] }))).toBe(true);
     for (const extra of [{ nombrePedido: true }, { planesMostrados: true }, { equipoAhora: true }, { nombre: 'Ana Pérez', empresa: 'Salón Rosa' }]) expect(pedir(fichaCon({ explicado: true, ...extra })), JSON.stringify(extra)).toBe(false);
   });
-  it('R4 (b): «Ver planes» (o pedir precios) como PRIMERA respuesta pide el nombre antes de mostrar los planes; el siguiente mensaje (diga el nombre o no) los muestra; si insiste, se muestran', () => {
+  it('R4 (b) (17/12/2026, Silvana 1): «Ver planes» (o pedir precios) como PRIMERA respuesta muestra los planes SIN pedir antes el nombre; el siguiente mensaje (diga el nombre o no) sigue su curso', () => {
     const base = fichaCon({ explicado: true, rubro: 'belleza', historial: [{ r: 'a', t: 'explicación' }] });
     const decidir = (eventos: J[], ficha: J): J => f('chDecidir')({ eventos, ficha, cfg: CFG, from: '59170000001' });
     const toquePlanes = { ...f('chEventoToque')('planes', NOVUCHAT['rubros']), seq: 1 };
-    expect(decidir([toquePlanes], base).ruta).toBe('pedirNombre');
-    expect(decidir([ev('cuánto cuesta el servicio')], base).ruta).toBe('pedirNombre');
-    expect(decidir([ev('Planes por favor')], base).ruta).toBe('pedirNombre');
+    expect(decidir([toquePlanes], base).ruta).toBe('planes');
+    expect(decidir([ev('cuánto cuesta el servicio')], base).ruta).toBe('planes');
+    expect(decidir([ev('Planes por favor')], base).ruta).toBe('planes');
     // el siguiente mensaje, sea cual sea, dispara los planes y anota lo que haya dicho
     const pendiente = { ...base, nombrePedido: true, planesPendientes: true };
     for (const dijo of ['Ana Pérez, Salón Rosa', 'después te cuento', 'hola']) {
@@ -1968,8 +1970,8 @@ describe('ajustes del 09/10 (R1 a R6): la biblioteca', () => {
     expect(decidir([{ ...f('chEventoToque')('equipo', NOVUCHAT['rubros']), seq: 1 }], pendiente).ruta).toBe('equipo');
     // sin explicación ni rubro (el pitch genérico, con historial) también se pide antes; ya pedido, ya conocidos o ya vistos, no
     const pitch = fichaCon({ historial: [{ r: 'u', t: 'Quiero más información' }, { r: 'a', t: 'NovuChat es el primer empleado de tu negocio que nunca duerme' }] });
-    expect(decidir([toquePlanes], pitch).ruta).toBe('pedirNombre');
-    expect(decidir([ev('precios')], pitch).ruta).toBe('pedirNombre');
+    expect(decidir([toquePlanes], pitch).ruta).toBe('planes');
+    expect(decidir([ev('precios')], pitch).ruta).toBe('planes');
     expect(decidir([ev('Tienda Uno')], { ...pitch, nombrePedido: true, planesPendientes: true }).ruta).toBe('planes');
     expect(decidir([toquePlanes], { ...pitch, nombre: 'Ana Pérez', empresa: 'Tienda Uno' }).ruta).toBe('planes');
     expect(decidir([toquePlanes], { ...pitch, planesMostrados: true }).ruta).toBe('planes');
@@ -2094,8 +2096,8 @@ describe('ajustes del 09/10 (R1 a R6): la biblioteca', () => {
   });
   it('R6: el complemento de planes aporta hechos nuevos (prepago, BCB, agendas, catálogo, soporte prioritario, consola, setups), sin cifras de conversaciones; la siguiente vez, el aviso', () => {
     const c = f('chMensajeComplemento')(CFG, { vez: 0 });
-    for (const x of [/servicio prepago mensual/, /tipo de cambio oficial del BCB/, /Impulso 1, Crecimiento hasta 5, Pro hasta 10/, /hasta 20, 100 y 500/, /soporte prioritario/, /consola web/, /Setup estándar es de USD 65/, /Setup a medida, desde USD 125/, /ERP, CRM/]) expect(c.texto).toMatch(x);
-    expect(c.texto).not.toMatch(/conversaciones|mensajes|ilimitad|gratis/i);
+    for (const x of [/servicio prepago mensual/, /tipo de cambio oficial del BCB/, /Impulso — USD 25\/mes:\* hasta 200 conversaciones, 1 agenda con recordatorios, catálogo hasta 20 productos/, /Pro — USD 90\/mes:\* hasta 1\.000 conversaciones, hasta 10 agendas, catálogo hasta 500 productos/, /soporte prioritario/, /consola web/, /Setup estándar es de USD 65/, /Setup a medida, desde USD 125/, /ERP, CRM/]) expect(c.texto).toMatch(x);
+    expect(c.texto).not.toMatch(/mensajes|ilimitad|gratis/i); // (17/12/2026, Andres 3: los topes de conversaciones de cada plan SÍ se nombran, salen de la consola; mensajes por conversación, nunca)
     expect(c.texto.endsWith(CIERRE_PRECIOS)).toBe(true);
     expect(c.payload.interactive.header).toBeUndefined(); // sin imagen: no repite la de los planes
     expect(c.payload.interactive.action.buttons.map((b: J) => b.reply.id)).toEqual(['equipo']);
@@ -2192,7 +2194,7 @@ describe('ronda de seguridad del 09/10: terceros, plazos, tope de avisos, perfil
     expect(f('chMensajePlanes')(CFG, { lista: true }).texto).not.toMatch(ofrece);
     expect(f('chMensajePlanes')(CFG, { lista: true }).texto).toMatch(/Setup estándar USD 65/);
     // y con botones (antes del traspaso) el cierre sigue
-    expect(f('chCliente')(rd.sinDato, CFG, 'x', { botones: ['equipo'] }).texto).toMatch(/hablar con alguien de nuestro equipo\? 🤝$/);
+    expect(f('chCliente')(rd.sinDato, CFG, 'x', { botones: ['equipo'] }).texto).toMatch(/conectarte directo con alguien de nuestro equipo 🤝/); // (17/12/2026: el respaldo ya ofrece al equipo: no se le suma otra pregunta)
   });
 
   it('BAJO (d): adelantos, anticipos, seña y pago total no se permiten ni en el pitch ni en la empresa, en ningún rubro; el cobro por QR documentado sí', () => {
@@ -2233,9 +2235,9 @@ describe('el sitio web: lo anexa el código, con tope, antes de la pregunta fina
     const ins = (t: string, ficha: J = fichaCon(), reserva = 0): J => f('chInsertarSitio')(CFG, ficha, t, reserva);
     const r = ins('Esa no la tengo a la mano 🤔. ' + PREG);
     expect(r.puso).toBe(true);
-    expect(r.texto).toBe('Esa no la tengo a la mano 🤔. ' + FRASE + ' ' + PREG);
+    expect(r.texto).toBe('Esa no la tengo a la mano 🤔.\n\n' + FRASE + '\n\n' + PREG); // (17/12/2026, Silvana 7: el sitio va siempre en su propio párrafo)
     expect(r.texto.split(SITIO).length - 1).toBe(1);
-    expect(ins('Esa no la tengo a la mano.').texto).toBe('Esa no la tengo a la mano. ' + FRASE);
+    expect(ins('Esa no la tengo a la mano.').texto).toBe('Esa no la tengo a la mano.\n\n' + FRASE);
     expect(ins('Respuesta larga con contenido.\n\n¿Cómo te llamas y cómo se llama tu negocio? 😊').texto).toBe('Respuesta larga con contenido.\n\n' + FRASE + '\n\n¿Cómo te llamas y cómo se llama tu negocio? 😊');
     expect(ins(r.texto).puso).toBe(false); // no se duplica
   });
@@ -2244,14 +2246,14 @@ describe('el sitio web: lo anexa el código, con tope, antes de la pregunta fina
     const pd = 'Por cierto, para dejarlo anotado y orientarte mejor, ¿cómo te llamas y cómo se llama tu negocio? 😊';
     expect(ins('Ese dato no lo tengo.\n\n¿Te gustaría hablar con alguien de nuestro equipo?\n\n' + pd).texto)
       .toBe('Ese dato no lo tengo.\n\n¿Te gustaría hablar con alguien de nuestro equipo?\n\n' + FRASE + '\n\n' + pd);
-    expect(ins('Cuesta USD 32.50 al mes. ¿Te gustaría verlo?').texto).toBe('Cuesta USD 32.50 al mes. ' + FRASE + ' ¿Te gustaría verlo?');
+    expect(ins('Cuesta USD 32.50 al mes. ¿Te gustaría verlo?').texto).toBe('Cuesta USD 32.50 al mes.\n\n' + FRASE + '\n\n¿Te gustaría verlo?');
     // NEGADO: nunca «…mejor, Si quieres ver…» (el sitio entre la coma y la pregunta).
     expect(ins('Hola. ' + pd).texto).not.toMatch(/mejor, Si quieres/);
-    expect(ins('Hola. ' + pd).texto).toBe('Hola. ' + FRASE + ' ' + pd);
+    expect(ins('Hola. ' + pd).texto).toBe('Hola.\n\n' + FRASE + '\n\n' + pd);
     // Un emoji seguido de espacio cierra la frase («Claro 😊 ¿Te muestro…?», como en main); «Sr.» no; y sin inicio de frase previo el sitio va ANTES: el mensaje sigue terminando en la pregunta.
-    expect(ins('Claro 😊 ¿Te muestro los planes?').texto).toBe('Claro 😊 ' + FRASE + ' ¿Te muestro los planes?');
-    expect(ins('Hola Sr. Pérez, ¿te ayudo?').texto).toBe(FRASE + ' Hola Sr. Pérez, ¿te ayudo?');
-    expect(ins('Hola, para orientarte, ¿de qué rubro eres?').texto).toBe(FRASE + ' Hola, para orientarte, ¿de qué rubro eres?');
+    expect(ins('Claro 😊 ¿Te muestro los planes?').texto).toBe('Claro 😊\n\n' + FRASE + '\n\n¿Te muestro los planes?');
+    expect(ins('Hola Sr. Pérez, ¿te ayudo?').texto).toBe(FRASE + '\n\nHola Sr. Pérez, ¿te ayudo?');
+    expect(ins('Hola, para orientarte, ¿de qué rubro eres?').texto).toBe(FRASE + '\n\nHola, para orientarte, ¿de qué rubro eres?');
   });
   it('chInsertarSitio: tope de 2 por ventana (saneado como los demás contadores), reinicio con la ventana, y solo si CABE (con la reserva de la lista); nunca recorta el mensaje', () => {
     const ins = (t: string, ficha: J, reserva = 0): J => f('chInsertarSitio')(CFG, ficha, t, reserva);
@@ -2262,7 +2264,7 @@ describe('el sitio web: lo anexa el código, con tope, antes de la pregunta fina
     expect(f('chFichaVigente')(fichaCon({ sitiosVentana: -1 }), AHORA).sitiosVentana).toBe(0);
     expect(f('chFichaVigente')(fichaCon({ sitiosVentana: 2 }), AHORA).sitiosVentana).toBe(2);
     expect(f('chFichaVigente')(fichaCon({ sitiosVentana: 2, ultimoMs: AHORA - 25 * H }), AHORA).sitiosVentana).toBe(0);
-    const justo = 'x'.repeat(1000 - FRASE.length - 1 - 1 - PREG.length - 1) + '. ' + PREG; // 1.000 caracteres con la frase
+    const justo = 'x'.repeat(1000 - FRASE.length - 6 - PREG.length) + '. ' + PREG; // 1.000 caracteres con la frase
     expect(ins(justo, fichaCon()).puso).toBe(true);
     expect(ins(justo + 'y', fichaCon()).puso).toBe(false);
     const sinSitio = ins('y'.repeat(960) + '. ' + PREG, fichaCon());
@@ -2538,7 +2540,8 @@ describe('el modelo no afirma que el número sigue funcionando en la app del cel
   it('cada afirmación cae en `coexiste`, en todos los contextos; lo legítimo no cae', () => {
     // (en `abierta` y `empresa` manda antes la regla del pitch o de los puntos clave: se rechaza igual)
     for (const x of MAL) for (const extra of contextos) { const r = marco(x, extra); if (['abierta', 'empresa'].includes(String(extra['contexto']))) expect(r, `${x} ${JSON.stringify(extra)}`).not.toBe(''); else expect(r, `${x} ${JSON.stringify(extra)}`).toBe('coexiste'); }
-    for (const x of BIEN) for (const extra of contextos) expect(marco(x, extra), x).not.toBe('coexiste');
+    // (17/12/2026: «WhatsApp Business» y «API» ya son términos propios; la frase de Meta sobre la convivencia dejó de caer antes en «sistema ajeno» y ahora cae en `coexiste`: sigue rechazada, que es lo que importa)
+    for (const x of BIEN) for (const extra of contextos) { if (/^Meta ofrece un modo/.test(x)) expect(marco(x, extra), x).not.toBe(''); else expect(marco(x, extra), x).not.toBe('coexiste'); }
     const causa = String((L as unknown as J)['CH_CAUSAS'].coexiste);
     expect(causa).toMatch(/recomendamos un número nuevo y dedicado al asistente/);
     expect(causa).toMatch(/lo revisan con el equipo/);
@@ -2827,10 +2830,10 @@ describe('LA TABLA ÚNICA de botones y ofertas: documento, propiedades sobre tod
     const red = f('chRedondear');
     const sin = red(f('chSustituir')(rd.sinDato, CFG), [], CFG);
     expect(sin).not.toMatch(/alguien de nuestro equipo/);
-    expect(sin).toMatch(/Ese dato no lo tengo a la mano/);
+    expect(sin).toMatch(/cuéntame qué punto específico/); // (sin el botón se quita la oferta del equipo y queda la invitación a precisar)
     const nodoc = red(f('chSustituir')(rd.noDocumentado, CFG), [], CFG);
     expect(nodoc).not.toMatch(/alguien de nuestro equipo/);
-    expect(red(f('chSustituir')(rd.sinDato, CFG), ['equipo'], CFG)).toMatch(/¿Te gustaría hablar con alguien de nuestro equipo\? 🤝$/);
+    expect(red(f('chSustituir')(rd.sinDato, CFG), ['equipo'], CFG)).toMatch(/puedo conectarte directo con alguien de nuestro equipo 🤝/);
   });
   it('el «Sí» se resuelve con `ficha.ofrecio` (lo que DE VERDAD se ofreció); la pregunta final del último mensaje solo vale para fichas anteriores sin la bandera', () => {
     const decidir = (ficha: J, texto = 'Sí'): J => f('chDecidir')({ eventos: [ev(texto)], ficha, cfg: CFG, from: '59100000011' });
@@ -3046,12 +3049,13 @@ describe('la promo de temporada (`datos.promo`): vigencia, disparadores, cifras,
   });
   it('con la promo: sin imagen de planes, sin «Captación de clientes», y las instrucciones del MD con la salida y la seguridad de la base', () => {
     const c = conPromo();
-    expect(c.archivoPlanes).toBeNull();
+    expect(f('chArchivoDePlanes')(c)).toBeNull(); // (17/12/2026: la imagen vieja, que no lleva la marca de la promo, no sale con la promo vigente)
     expect(c.datos.rubros.map((r: J) => r.id)).not.toContain('captacion');
     expect(c.datos.rubros.length).toBe(6);
     expect(c.datos.instrucciones.salida).toBe(NOVUCHAT['instrucciones'].salida);
     expect(c.datos.instrucciones.seguridad).toBe(NOVUCHAT['instrucciones'].seguridad);
     expect(c.datos.instrucciones.promo).toBe(NOVUCHAT['promo'].instrucciones.promo);
+    expect(c.datos.instrucciones.rol).toBe(NOVUCHAT['promo'].instrucciones.rol);
   });
   it('las cifras las calcula el código desde la consola (65 → 32,50; 125 → 62,50; desde 25/mes), y siguen a la consola si cambia', () => {
     expect(f('chCifrasPromo')(conPromo())).toMatchObject({ estandar: '65', estandarPromo: '32,50', medida: '125', medidaPromo: '62,50', mensual: '25', pct: '50' });
@@ -3142,5 +3146,110 @@ describe('la promo de temporada (`datos.promo`): vigencia, disparadores, cifras,
     }
     // sin la promo, nada de esto cambia: «50% de descuento en la instalación» es una oferta
     expect(f('chValidarMensaje')(bien, v(cfg()))).not.toBe('');
+  });
+});
+
+// ================================================================================================
+// AJUSTES DEL 17/12/2026 (Silvana, con las decisiones de Andres): el modelo puede nombrar la mensualidad y los topes de CADA plan (de la consola) y los diferenciales de NovuChat; lo demás sigue bloqueado.
+// Los textos de abajo son respuestas CORRECTAS del modelo para los casos 3, 4, 6 y 7 de la batería de QA de Silvana: tienen que PASAR `chValidarMensaje`; y cada negada, no.
+describe('ajustes del 17/12/2026: lo que el modelo puede decir (casos 3, 4, 6 y 7 de QA) y lo que sigue bloqueado', () => {
+  const DIC = Date.parse('2026-12-20T12:00:00-04:00');
+  const CIERRE = '¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝';
+  const valida = (texto: string, cliente: string, extra: J = {}, cfgx: J = f('chConPromo')(cfg(), DIC)): string => {
+    const plan = { contexto: 'general', rubroElegido: '', ...(extra['plan'] ?? {}) };
+    return f('chValidarMensaje')(texto, f('chValidacion')({ cfg: cfgx, plan, eventos: [{ k: 'texto', c: cliente }], precios: extra['precios'] ?? true, ficha: fichaBase() }));
+  };
+  it('caso 3 (enero): «sin la promo, si contrato en enero» PASA con 1 de enero, USD 65 / desde USD 125 y las mensualidades 25 / 50 / 90', () => {
+    const r = 'Desde el 1 de enero el Setup estándar vuelve a USD 65 y el Setup a medida a desde USD 125; las mensualidades siguen en USD 25, USD 50 y USD 90 al mes. ' + CIERRE;
+    expect(valida(r, '¿Y sin la promo, si contrato en enero cuánto me costaría?')).toBe('');
+    // la misma respuesta con la promo vencida (enero de 2027) y con el año escrito
+    expect(valida(r.replace('el 1 de enero', 'el 1 de enero de 2027'), '¿Cuánto cuesta?', {}, cfg())).toBe('');
+  });
+  it('caso 4 («¿qué trae el plan de 50 dólares?»): Crecimiento con USD 50/mes, hasta 500 conversaciones, 5 agendas y 100 productos PASA', () => {
+    const r = 'El plan de USD 50 es Crecimiento: USD 50 al mes, hasta 500 conversaciones al mes, hasta 5 agendas con recordatorios, catálogo hasta 100 productos y consola web. ' + CIERRE;
+    expect(valida(r, '¿Qué trae el plan de 50 dólares?')).toBe('');
+    expect(valida('El plan Pro cuesta USD 90 al mes e incluye hasta 1.000 conversaciones al mes, hasta 10 agendas, catálogo hasta 500 productos, consola web y soporte prioritario. ' + CIERRE, '¿Y el Pro?')).toBe('');
+    expect(valida('El plan Impulso cuesta USD 25 al mes e incluye hasta 200 conversaciones al mes, 1 agenda, catálogo hasta 20 productos y consola web. ' + CIERRE, '¿Y el más barato?')).toBe('');
+  });
+  it('caso 6 (diferenciales): API oficial de WhatsApp Business, IA sin menús rígidos, validación visual del QR, consola web y cobro en bolivianos al tipo de cambio del BCB PASAN', () => {
+    const r = 'A diferencia de los bots de menús rígidos, NovuChat usa la API oficial de WhatsApp Business, una IA conversacional que entiende audios e imágenes, una consola web para ver tus chats, la validación visual de comprobantes QR y el cobro en bolivianos al tipo de cambio oficial del BCB. ' + CIERRE;
+    expect(valida(r, '¿Qué beneficios tienen en comparación con la competencia?', { precios: false })).toBe('');
+    expect(valida(r.replace('WhatsApp Business', 'Meta'), '¿Qué los diferencia?', { precios: false })).toBe('');
+  });
+  it('caso 7 (imprenta): «Sí, podemos recabar información para cotizar» con medidas, cantidades, acabados y fecha de entrega PASA, sin caer en funciones de otro rubro', () => {
+    const r = 'Sí, podemos recabar la información para cotizar: por ejemplo el tipo de impreso, las medidas, la cantidad, los acabados y la fecha de entrega que necesitas. Para empezar, ¿qué tipo de impreso quieres cotizar primero? 🤝';
+    expect(valida(r, 'Tengo una imprenta, ¿pueden recabar información para cotizar?', { precios: false, plan: { contexto: 'otro', rubroElegido: 'otro' } })).toBe('');
+    expect(valida(r, 'Tengo una imprenta, ¿pueden recabar información para cotizar?', { precios: false })).toBe('');
+  });
+  it('NEGADO: lo que sigue bloqueado aunque ahora se nombren los topes y las fechas', () => {
+    const mal = (texto: string, cliente = '¿Cuánto cuesta?'): string => valida(texto, cliente);
+    // un tipo de cambio inventado y un monto fuera de la lista
+    expect(mal('El Setup estándar de USD 65 se cobra en bolivianos al tipo de cambio de Bs 6,96 por dólar. ' + CIERRE)).not.toBe('');
+    expect(mal('El plan Crecimiento cuesta USD 70 al mes e incluye hasta 500 conversaciones al mes. ' + CIERRE)).not.toBe('');
+    // mensajes por conversación, límites internos y cifras de consumo que no son el tope del plan
+    expect(mal('Cada conversación incluye hasta 25 mensajes y el plan Impulso trae hasta 200 conversaciones al mes. ' + CIERRE)).not.toBe('');
+    expect(mal('El plan Impulso incluye hasta 500 mensajes al mes. ' + CIERRE)).not.toBe('');
+    expect(mal('El plan Impulso incluye hasta 300 conversaciones al mes y USD 25 de mensualidad. ' + CIERRE)).not.toBe(''); // un tope que NO es el de la consola
+    expect(mal('El plan Impulso incluye ilimitadas conversaciones al mes por USD 25. ' + CIERRE)).not.toBe('');
+    // plazos de entrega en días o semanas
+    expect(mal('Lo dejamos instalado en 5 días y el plan Impulso cuesta USD 25 al mes. ' + CIERRE)).not.toBe('');
+    expect(mal('La instalación demora 2 semanas y la mensualidad es de USD 25. ' + CIERRE)).not.toBe('');
+    // «31» y «50 %» solo en su contexto: una cifra suelta o el descuento sobre la mensualidad
+    expect(mal('El plan Impulso cuesta USD 25 al mes y trae 31 productos. ' + CIERRE)).not.toBe('');
+    expect(mal('Con la promo tienes 50% de descuento en la mensualidad de USD 25. ' + CIERRE)).not.toBe('');
+    // un sistema ajeno sigue siendo ajeno aunque «API» ya se pueda decir en «API oficial de WhatsApp Business»
+    expect(valida('NovuChat usa la API de Contifico para conectarse con tu sistema de facturación y atender a tus clientes todo el día. ' + CIERRE, '¿Se integra?', { precios: false })).not.toBe('');
+    // y la marca de tachado doble de Markdown no sale: WhatsApp tacha con una sola tilde
+    expect(f('chLineas')('Antes ~~USD 65~~ ahora *USD 32,50*')).toBe('Antes ~USD 65~ ahora *USD 32,50*');
+  });
+  it('los topes salen de la consola y, si no los trae, del dato del tenant; los miles con punto', () => {
+    const topes = f('chTopesDePlanes');
+    expect(topes(cfg()).map((x: J) => [x.nombre, x.usd, x.conversaciones, x.agendas, x.productos])).toEqual([['Impulso', 25, 200, 1, 20], ['Crecimiento', 50, 500, 5, 100], ['Pro', 90, 1000, 10, 500]]);
+    // la consola manda: un plan con «incluye» propio gana al dato del tenant
+    const propia = cfg({ planes: [{ nombre: 'Impulso', precioUsd: 25, periodo: 'mes', incluye: '150 conversaciones al mes; hasta 2 agendas; hasta 30 productos' }] });
+    expect(topes(propia)[0]).toMatchObject({ conversaciones: 150, agendas: 2, productos: 30 });
+    expect(f('chCantidad')(1000)).toBe('1.000');
+    expect(f('chCantidad')(200)).toBe('200');
+    expect(f('chPreciosParaElModelo')(cfg())).toMatch(/Plan Pro: USD 90\/mes; hasta 1\.000 conversaciones al mes; 10 agendas; catálogo hasta 500 productos\./);
+  });
+  it('la imagen de planes de la promo se reconoce por la marca `datos.promo.imagenPlanes` en el NOMBRE del archivo (guiones, guiones bajos o espacios); vencida la promo, la de la promo no sale y la de siempre sí', () => {
+    const conArchivo = (nombreArchivo: string, ms: number): J => f('chConPromo')(cfg({ archivoPlanes: { ...CFG['archivoPlanes'], nombreArchivo } }), ms);
+    const ENE = Date.parse('2027-01-02T12:00:00-04:00');
+    for (const n of ['NOVUCHAT_planes-promo-navidad_2026-12-17.jpg', 'planes_novuchat_promo_navidad_2026.jpg']) {
+      expect(f('chArchivoDePlanes')(conArchivo(n, DIC)), n).not.toBeNull();
+      expect(f('chArchivoDePlanes')(conArchivo(n, ENE)), n + ' vencida').toBeNull();
+    }
+    expect(f('chArchivoDePlanes')(conArchivo('Planes.png', DIC))).toBeNull(); // una imagen vieja no sale con la promo vigente
+    expect(f('chArchivoDePlanes')(conArchivo('Planes.png', ENE))).not.toBeNull();
+    expect(f('chArchivoDePlanes')(conArchivo('promo-navidades.jpg', DIC))).toBeNull(); // la marca es una palabra entera
+  });
+  it('el respaldo cambió: el general y el del reintento son los de Silvana, y el «Creo que tu caso…» y el «Ese dato no lo tengo» ya no salen', () => {
+    const rp = JSON.stringify(NOVUCHAT['respaldos']);
+    expect(rp).not.toMatch(/Creo que tu caso|súper particular|Ese dato no lo tengo a la mano/);
+    expect(NOVUCHAT['respaldos'].sinDato).toMatch(/puedo conectarte directo con alguien de nuestro equipo/);
+    expect(NOVUCHAT['respaldos'].reintento).toMatch(/¿Te paso el contacto directo\? 🤝$/);
+  });
+  it('el mínimo del modelo es de 12 palabras (antes 25): una respuesta directa de 12 pasa, de 11 no', () => {
+    const doce = 'Claro que sí, con gusto te explico cómo funciona. ¿Quieres ver los planes? 🤝';
+    expect(doce.split(/\s+/).filter((x) => /[\p{L}\p{N}]/u.test(x)).length).toBeGreaterThanOrEqual(12);
+    expect(valida(doce, 'hola', { precios: false })).toBe('');
+    expect(valida('Claro que sí, te cuento. ¿Quieres ver los planes? 🤝', 'hola', { precios: false })).toBe('corto');
+  });
+  it('9.3: `planesMostrados` se reinicia cuando pasan 24 h sin mensajes (la misma ventana de la fila nueva de la hoja), y no antes; a las 48 h se olvida la ficha', () => {
+    const ficha = { ...fichaBase(), planesMostrados: true, planesTocado: true, ultimoMs: AHORA };
+    const H24 = 24 * 60 * 60 * 1000;
+    expect(f('chFichaVigente')(ficha, AHORA + H24 - 1).planesMostrados).toBe(true);
+    expect(f('chFichaVigente')(ficha, AHORA + H24).planesMostrados).toBe(false);
+  });
+  it('8: la etiqueta de diagnóstico dice qué respondió (regla fija, planes, complemento, modelo o respaldo) y por qué', () => {
+    const t = f('chTraza');
+    expect(t({ plan: { ruta: 'fijo', fijo: 'descuento' }, res: null })).toBe('R24:descuento');
+    expect(t({ plan: { ruta: 'planes' }, res: null })).toBe('R26:planes');
+    expect(t({ plan: { ruta: 'planes' }, res: null, complemento: true })).toBe('R43:complemento');
+    expect(t({ plan: { ruta: 'planes', tope: true }, res: null })).toBe('R18:tope');
+    expect(t({ plan: { ruta: 'modelo' }, res: { origen: 'modelo', causas: [] } })).toBe('LLM:ok');
+    expect(t({ plan: { ruta: 'modelo' }, res: { origen: 'modelo', causas: ['cifra'] } })).toBe('LLM:retry_ok');
+    expect(t({ plan: { ruta: 'modelo' }, res: { origen: 'respaldo', causas: ['corto', 'cifra'] } })).toBe('LLM:fallback:R34');
+    expect(t({ plan: { ruta: 'modelo' }, res: { origen: 'respaldo', causas: [] } })).toBe('LLM:fallback:sin_respuesta');
   });
 });

@@ -186,9 +186,9 @@ const MARCADORES = ['asistente', 'negocio', 'cierreRubro', 'cierrePrecios', 'cie
 const CLAVES_INSTRUCCIONES = ['rol', 'tono', 'rubros', 'cierreRubro', 'otros', 'precios', 'limites', 'restricciones', 'ambiguedad', 'abierta', 'salida', 'seguridad'];
 const CLAVES_CIERRES = ['rubro', 'precios', 'equipo', 'costoMeta', 'integracion'];
 const CLAVES_RESPUESTAS = ['consumo', 'banco', 'costoMeta', 'integracion', 'descuento', 'disponibilidad', 'numeroActual', 'coexistencia'];
-const CLAVES_RESPALDOS = ['multiple', 'otroElegido', 'otroLibre', 'fuera', 'equipo', 'generico', 'identidad', 'cortesia', 'datosAmbos', 'datosSoloNombre', 'datosSoloEmpresa', 'datosNinguno', 'empresa', 'complemento', 'noDocumentado', 'sinDato'];
+const CLAVES_RESPALDOS = ['multiple', 'otroElegido', 'otroLibre', 'fuera', 'equipo', 'generico', 'identidad', 'cortesia', 'datosAmbos', 'datosSoloNombre', 'datosSoloEmpresa', 'datosNinguno', 'empresa', 'complemento', 'noDocumentado', 'sinDato', 'reintento'];
 const CLAVES_TEXTOS = ['saludo', 'listaBoton', 'listaTitulo', 'planesIntro', 'planesIntroRepite', 'planesIntroTopes', 'planesSinPrecios', 'traspasoConPregunta', 'traspasoSinPregunta',
-  'traspasoRepite', 'traspasoSinRecepcion', 'recepcion', 'botonTraspaso', 'saludoWa', 'estadoAviso', 'falla', 'medioIlegible', 'invitaOtroRubro', 'invitaRubro', 'listaPedida', 'planesAgotado', 'campanaSi', 'campanaNo', 'campanaNoSinConfirmar'];
+  'traspasoRepite', 'traspasoSinRecepcion', 'recepcion', 'botonTraspaso', 'saludoWa', 'estadoAviso', 'falla', 'medioIlegible', 'invitaOtroRubro', 'invitaRubro', 'listaPedida', 'planesAgotado', 'planesPideDatos', 'campanaSi', 'campanaNo', 'campanaNoSinConfirmar'];
 const DESCARTES = ['numero_equivocado', 'vende_o_busca_trabajo', 'sin_negocio', 'spam_o_prueba'];
 
 // EL ENSAYO EN EL DEMO A (`ensayo-demo-a.json` → `chat-novuchat.ensayo-demo-a.json`): el mismo flujo, con el miniCRM CONECTADO, pero contra una HOJA DE PRUEBA y con los marcadores PROPIOS del ensayo.
@@ -513,10 +513,37 @@ export function validarDatos(datos, archivo) {
       else if (/\d/.test(rs0[c])) e(`datos.complementoPlanes.resumen.${c}`, 'no lleva cifras escritas: el precio sale de la consola');
     }
     cp.partes.forEach((v, i) => {
-      const m = errorDeTextoDelCliente(v.replace(/\{usdEstandar\}|\{usdMedida\}/g, 'USD'), { complemento: true, sinAcredita: true });
+      const m = errorDeTextoDelCliente(v.replace(/\{usdEstandar\}|\{usdMedida\}/g, 'USD').replace(/\{planesLineas\}/g, 'planes'), { complemento: true, sinAcredita: true });
       if (m) e(`datos.complementoPlanes.partes[${i}]`, m);
-      for (const mm of v.matchAll(/\{([A-Za-z]+)\}/g)) if (!['usdEstandar', 'usdMedida'].includes(mm[1])) e(`datos.complementoPlanes.partes[${i}]`, `trae un marcador {${mm[1]}} desconocido (solo usdEstandar, usdMedida)`);
+      for (const mm of v.matchAll(/\{([A-Za-z]+)\}/g)) if (!['usdEstandar', 'usdMedida', 'planesLineas'].includes(mm[1])) e(`datos.complementoPlanes.partes[${i}]`, `trae un marcador {${mm[1]}} desconocido (solo usdEstandar, usdMedida, planesLineas)`);
     });
+    // La línea de cada plan y la forma de sus topes (17/12/2026): sin cifras escritas, solo los marcadores {nombre}, {usd}, {detalle} y {n}: las cifras salen de la consola (`chTopesDePlanes`).
+    if (cp.partes.some((v) => /\{planesLineas\}/.test(v))) {
+      const lin = typeof cp.planLinea === 'string' ? cp.planLinea : '';
+      if (!/\{nombre\}/.test(lin) || !/\{usd\}/.test(lin) || !/\{detalle\}/.test(lin)) e('datos.complementoPlanes.planLinea', 'tiene que traer {nombre}, {usd} y {detalle}');
+      else { const m = errorDeTextoDelCliente(lin.replace(/\{nombre\}|\{usd\}|\{detalle\}/g, 'x'), { complemento: true, sinAcredita: true }); if (m) e('datos.complementoPlanes.planLinea', m); }
+      const tp = cp.topes && typeof cp.topes === 'object' && !Array.isArray(cp.topes) ? cp.topes : null;
+      if (!tp) e('datos.complementoPlanes.topes', 'falta');
+      else for (const c of ['conversaciones', 'agenda', 'agendas', 'productos', 'consola', 'soporte']) {
+        const v = tp[c];
+        if (typeof v !== 'string' || v.trim() === '') { e(`datos.complementoPlanes.topes.${c}`, 'tiene que ser un texto no vacío'); continue; }
+        if (c !== 'consola' && c !== 'soporte' && (v.match(/\{n\}/g) || []).length !== 1) e(`datos.complementoPlanes.topes.${c}`, 'tiene que traer UN {n}');
+        else if (/\d/.test(v)) e(`datos.complementoPlanes.topes.${c}`, 'no lleva cifras escritas: el tope sale de la consola');
+        else { const m = errorDeTextoDelCliente(v.replace(/\{n\}/g, 'x'), { complemento: true, sinAcredita: true }); if (m) e(`datos.complementoPlanes.topes.${c}`, m); }
+      }
+    }
+    // Los topes de cada plan que la consola no trae (opcional): { <nombre del plan>: { conversaciones, agendas, productos, soporte? } }.
+    if (k.topesPlanes !== undefined) {
+      const tp = k.topesPlanes;
+      if (tp === null || typeof tp !== 'object' || Array.isArray(tp)) e('datos.topesPlanes', 'tiene que ser un objeto { <plan>: { conversaciones, agendas, productos } }');
+      else for (const [nombre, v] of Object.entries(tp)) {
+        if (nombre === '_nota') continue;
+        if (!v || typeof v !== 'object' || Array.isArray(v)) { e(`datos.topesPlanes.${nombre}`, 'tiene que ser un objeto'); continue; }
+        for (const c of Object.keys(v)) if (!['conversaciones', 'agendas', 'productos', 'soporte'].includes(c)) e(`datos.topesPlanes.${nombre}.${c}`, 'no es un campo conocido');
+        for (const c of ['conversaciones', 'agendas', 'productos']) if (v[c] !== undefined && !(Number.isInteger(v[c]) && v[c] > 0 && v[c] <= 1000000)) e(`datos.topesPlanes.${nombre}.${c}`, 'tiene que ser un entero positivo');
+        if (v.soporte !== undefined && typeof v.soporte !== 'boolean') e(`datos.topesPlanes.${nombre}.soporte`, 'tiene que ser true o false');
+      }
+    }
     if (cp.partes.join(' ').length > 800) e('datos.complementoPlanes.partes', 'juntas pasan de 800 caracteres (con el cierre tienen que caber en un mensaje)');
   }
   // --- R2: los hechos verificados de la empresa (los usa el modelo) y sus puntos clave
