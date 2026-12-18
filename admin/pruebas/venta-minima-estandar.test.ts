@@ -417,8 +417,8 @@ describe('las piezas comunes del catálogo se incluyen byte a byte (sin copiar n
       }
     }
   });
-  it('los flujos de venta mínima no pasan el tope de nodos (3727: 87)', () => {
-    expect(leer('venta-minima.qtaco-3727.json').nodes).toHaveLength(87);
+  it('los flujos de venta mínima no pasan el tope de nodos (3727: 86)', () => {
+    expect(leer('venta-minima.qtaco-3727.json').nodes).toHaveLength(86);
     expect(QTACO.nodes).toHaveLength(78);
   });
 });

@@ -363,8 +363,8 @@ describe('flujo: 0 mensajes agregados, la credencial del tenant, el orden y la r
   it('la rama no tiene ningún nodo que envíe a WhatsApp (solo Google Sheets, el código y el interruptor)', () => {
     for (const f of [PRODUCCION, PRUEBA]) {
       const rama = f.nodes.filter((n) => (NODOS_DE_CRM as string[]).includes(n.name));
-      expect(rama).toHaveLength(9);   // 8 + «Esperar la otra fila» (un Wait, sin envío; 16/12/2026)
-      for (const n of rama) expect(['n8n-nodes-base.code', 'n8n-nodes-base.googleSheets', 'n8n-nodes-base.switch', 'n8n-nodes-base.httpRequest', 'n8n-nodes-base.wait']).toContain(n.type);
+      expect(rama).toHaveLength(8);
+      for (const n of rama) expect(['n8n-nodes-base.code', 'n8n-nodes-base.googleSheets', 'n8n-nodes-base.switch', 'n8n-nodes-base.httpRequest']).toContain(n.type);
       expect(rama.filter((n) => n.type === 'n8n-nodes-base.httpRequest').map((n) => n.name)).toEqual(['Leer encabezados de la planilla']);
     }
   });

@@ -1847,30 +1847,15 @@
       "notes": "Deja pasar solo al prospecto que «Armar mensajes» decidio guardar. Sin ninguno, Google ni se consulta."
     },
     {
-      "id": "esperar-la-otra-fila",
-      "name": "Esperar la otra fila",
-      "type": "n8n-nodes-base.wait",
-      "typeVersion": 1.1,
-      "position": [
-        9200,
-        640
-      ],
-      "parameters": {
-        "resume": "timeInterval",
-        "amount": "={{ (() => { try { const r = $('Reportar mensaje (entrante)').first().json || {}; let c = r.body === undefined ? r : r.body; if (typeof c === 'string') c = JSON.parse(c); const desde = Number($json.conversacionDesdeMs); const edad = Date.now() - desde; return desde > 0 && edad <= 120000 && !(c && c.atencion && c.atencion.conversacionNueva === true) ? 8 : 1; } catch (e) { return 1; } })() }}",
-        "unit": "seconds"
-      },
-      "notes": "Dos mensajes seguidos al abrir la conversacion: el que no la abrio espera 8 s y encuentra la fila del otro. Los demas, 1 s. Va despues del envio: el cliente no espera."
-    },
-    {
       "id": "buscar-telefono-en-planilla",
       "name": "Buscar teléfono en planilla",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
       "position": [
-        9320,
+        9800,
         640
       ],
+      "executeOnce": true,
       "parameters": {
         "authentication": "serviceAccount",
         "resource": "sheet",
@@ -1889,11 +1874,11 @@
           "values": [
             {
               "lookupColumn": "Teléfono WhatsApp",
-              "lookupValue": "={{ $json.telefono }}"
+              "lookupValue": "={{ $('Prospecto para la planilla').first().json.telefono }}"
             },
             {
               "lookupColumn": "Teléfono WhatsApp",
-              "lookupValue": "={{ '+' + $json.telefono }}"
+              "lookupValue": "={{ '+' + $('Prospecto para la planilla').first().json.telefono }}"
             }
           ]
         },
@@ -1979,7 +1964,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        9800,
+        9320,
         640
       ],
       "executeOnce": true,
@@ -3368,25 +3353,14 @@
       "main": [
         [
           {
-            "node": "Esperar la otra fila",
+            "node": "Leer encabezados de la planilla",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Esperar la otra fila": {
-      "main": [
-        [
-          {
-            "node": "Buscar teléfono en planilla",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Buscar teléfono en planilla": {
+    "Leer encabezados de la planilla": {
       "main": [
         [
           {
@@ -3401,14 +3375,14 @@
       "main": [
         [
           {
-            "node": "Leer encabezados de la planilla",
+            "node": "Buscar teléfono en planilla",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Leer encabezados de la planilla": {
+    "Buscar teléfono en planilla": {
       "main": [
         [
           {

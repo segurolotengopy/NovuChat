@@ -15,6 +15,7 @@
  *
  * El modelo simulado de un guion depende del TEXTO del cliente (o del historial que recibe), nunca de un contador compartido entre los dos flujos.
  */
+import { normalizarLecturasDelCrm } from '../../modulos/crm/orden-de-lecturas';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -115,25 +116,7 @@ const TEXTO_DE_RECHAZO = (guion: string, turno: number): DiferenciaDeclarada[] =
   porque: 'el texto fijo de rechazo (`textos.cortes`) dice en positivo lo que el cliente sí puede mandar, sin «solo»',
   autorizadoPor: 'Andres, por botón «Más corto», 10/12/2026 (reclamo sobre el texto de rechazo)',
 }));
-/**
- * «ESPERAR LA OTRA FILA» (16/12/2026; módulo `crm` común, dos mensajes seguidos ya no repiten la fila): UN nodo Wait entre «Prospecto para la planilla» y «Buscar teléfono en planilla», que corre DESPUÉS del envío al cliente (0 mensajes
- * agregados). Solo el guion `miniCRM` monta la planilla, así que solo ahí corre. Se declara EXACTO lo que el nodo produce en este arnés: (a) su espera anotada (`esperas`; aquí 1 s, nunca 8 s: ningún guion abre dos conversaciones seguidas),
- * y (b) el corrimiento del reloj congelado que esa espera provoca (el arnés adelanta el reloj, como `Esperar ráfaga`): las marcas de tiempo del estado guardado y la referencia del pedido, que se arma con la hora. Ningún mensaje, aviso ni monto cambia.
- */
-const ESPERA_OTRA_FILA = (turno: number | 'final', campo: string): DiferenciaDeclarada => ({
-  guion: 'miniCRM', turno, campo,
-  porque: campo.startsWith('esperas') ? 'módulo crm común: el nodo «Esperar la otra fila» anota su espera de 1 s (después del envío; 0 mensajes agregados)'
-    : 'módulo crm común: la espera de «Esperar la otra fila» adelanta el reloj congelado del arnés; cambia solo la hora que se guarda o con que se arma la referencia del pedido',
-  autorizadoPor: 'Andres, orden del reclamo de la fila repetida del miniCRM, 16/12/2026',
-});
-const ESPERAS_DEL_MINICRM: DiferenciaDeclarada[] = [
-  ...[1, 2, 3, 5, 6].map((t) => ESPERA_OTRA_FILA(t, 'esperas[1]')), ESPERA_OTRA_FILA(4, 'esperas[0]'),
-  ...['ingesta[2].cuerpo.referencia', 'ingesta[2].cuerpo.texto', 'llamadas[7].cuerpo.image.caption', 'llamadas[9].cuerpo.referencia', 'llamadas[9].cuerpo.texto', 'mensajes[1].payload.image.caption'].map((c) => ESPERA_OTRA_FILA(3, c)),
-  ...['5491100000033.fueraDePaisMs', '5491100000033.ultimoMs', '59100000011.comprobanteMs', '59100000011.ultimoMs', '59100000011.ultimoPedido.ms', '59100000022.avisoConsultaMs', '59100000022.ultimoMs']
-    .map((c) => ESPERA_OTRA_FILA('final', `estado.sd.walisuma.${c}`)),
-];
 export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
-  ...ESPERAS_DEL_MINICRM,
   ...TEXTO_DE_RECHAZO('medios', 9),
   ...GUIONES_CON_MODELO.flatMap((g) => PRODUCTO_BUSCADO(g, 5)), ...PRODUCTO_BUSCADO('medios', 7),
   ...GUIONES_CON_MODELO.flatMap((g) => PROMPT_EN_POSITIVO(g, 5)), ...PROMPT_EN_POSITIVO('medios', 7),
@@ -178,7 +161,8 @@ function planilla(): Planilla {
   const p: Planilla = { dobles: {}, escrituras: [] };
   // La fila ya escrita lleva TODAS las columnas de la fila 3 (el flujo se niega a escribir si los encabezados leídos no son exactamente los esperados).
   const previa: J = { ...Object.fromEntries(TITULOS_PLANILLA.map((t) => [t, ''])), row_number: 7, 'ID Lead': 'LEAD-0900', 'Fecha Registro': '2026-10-01', 'Teléfono WhatsApp': BETO, 'Clasificación': 'Frío', 'Estado Comercial': 'Sin seguimiento', 'Origen / Canal': 'Chatbot WhatsApp IA' };
-  p.dobles['Buscar teléfono en planilla'] = (ll) => (String(ll.item['telefono'] ?? ll.item['from'] ?? '') === BETO ? [{ ...previa }] : []);
+  // 17/12/2026: la búsqueda corre al final y una vez; el teléfono ya no viene en `ll.item` sino en el parámetro YA EVALUADO (lookupValue del primer filtro), como lo lee n8n.
+  p.dobles['Buscar teléfono en planilla'] = (ll) => (String((((((ll.parametros['filtersUI'] as J | undefined) ?? {})['values'] as J[] | undefined) ?? [])[0] ?? {})['lookupValue'] ?? '') === BETO ? [{ ...previa }] : []);
   p.dobles['Leer IDs de la planilla'] = () => [{ row_number: 4, 'ID Lead': 'LEAD-1010' }];
   p.dobles['Leer encabezados de la planilla'] = () => [{ values: [TITULOS_PLANILLA] }];
   p.dobles['Agregar fila'] = (ll) => { p.escrituras.push({ nodo: 'Agregar fila', fila: ll.item }); return {}; };
@@ -260,7 +244,9 @@ export function correrGuion(flujo: Flujo, guion: Guion): ResultadoGuion {
       const id = `${slug(guion.nombre)}.${n}`;
       t = mundo.turno(entrega(valorMeta(paso.msg, paso.tel, { wamid: paso.wamid ?? `wamid.PAR.${id}`, phoneId: paso.phoneId, contacto: paso.contacto }), paso.entrega ?? `entrega.PAR.${id}`), opcionesTurno);
     }
-    turnos.push(huellaDe(t, crm?.escrituras ?? [], llamadasDelTurno));
+    // 17/12/2026: las tres lecturas de la planilla del miniCRM (Buscar teléfono, Leer IDs, Leer encabezados) cambiaron de orden entre ANTES y AHORA (la búsqueda va al final). Se reordenan SOLO esas tres, a un orden
+    // canónico y en ambos lados; todo lo demás (mensajes, avisos, filas escritas, estado y las demás llamadas) se compara exacto y en orden.
+    turnos.push(huellaDe(t, crm?.escrituras ?? [], normalizarLecturasDelCrm(llamadasDelTurno)));
     planes.push(((t.porNodo['Armar mensajes'] ?? [])[0]?.['plan'] as string | undefined) ?? null);
   }
   const repetidos = Object.fromEntries([...mundo.repetidos.entries()].map(([nodo, vistos]) => [nodo, [...vistos].sort()]));

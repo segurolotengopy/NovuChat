@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Flujo } from '../../lib/flujo';
+import { alOrdenViejo } from '../../modulos/crm/orden-de-lecturas';
 import { PRODUCCION } from './mundo';
 import {
   DIFERENCIAS_DECLARADAS, GUIONES, GUIONES_PENDIENTES, canonico, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
@@ -58,18 +59,6 @@ describe('1. la copia congelada es la que se dice', () => {
     }
     // El código embebido cambió: lo que garantiza que el cliente recibe lo mismo NO es la igualdad de bytes sino la comparación de los guiones (§3, 0 diferencias). Aquí solo se exige que el cambio sea ese y no otro:
     // mismos nodos, mismas conexiones y mismos parámetros, salvo el `jsCode` y las asignaciones de «Config base» (los datos del tenant que se mudan del código al archivo de datos).
-    // «Esperar la otra fila» (16/12/2026, módulo `crm` común): el ÚNICO nodo nuevo. Se quita y se restaura Prospecto → Buscar SOLO si su conexión es exactamente esa; con cualquier otra cosa en ese lugar, la diferencia se delata.
-    const sinLaEspera = (f: Flujo): Flujo => {
-      const x = JSON.parse(JSON.stringify(f)) as { nodes: { name: string }[]; connections: Record<string, { main: { node: string }[][] }> };
-      const de = x.connections['Prospecto para la planilla']?.main?.[0];
-      const hacia = x.connections['Esperar la otra fila']?.main?.[0];
-      if (de?.length === 1 && de[0]!.node === 'Esperar la otra fila' && hacia?.length === 1 && hacia[0]!.node === 'Buscar teléfono en planilla') {
-        de[0] = hacia[0]!;
-        delete x.connections['Esperar la otra fila'];
-        x.nodes = x.nodes.filter((n) => n.name !== 'Esperar la otra fila');
-      }
-      return x as unknown as Flujo;
-    };
     const sinCodigoNiDatos = (f: Flujo): unknown => JSON.parse(JSON.stringify({ ...f, nodes: f.nodes.map((n) => {
       const p = { ...(n.parameters as Record<string, unknown>) };
       delete p['jsCode'];
@@ -77,7 +66,8 @@ describe('1. la copia congelada es la que se dice', () => {
       return { ...n, parameters: p };
     }) }));
     const ahoraF = JSON.parse(disco.toString('utf8')) as Flujo;
-    expect(sinCodigoNiDatos(sinLaEspera(ahoraF))).toEqual(sinCodigoNiDatos(ANTES_F));
+    // 17/12/2026: admite SOLO el nuevo orden de lecturas del miniCRM (conexiones de esos cuatro nodos, posición, executeOnce y los dos lookupValue); `alOrdenViejo` lo deshace y nada más.
+    expect(sinCodigoNiDatos(alOrdenViejo(ahoraF))).toEqual(sinCodigoNiDatos(ANTES_F));
     // «Config base»: cada asignación de ANTES sigue con el mismo nombre, tipo y valor; las únicas nuevas son los datos del tenant (`datosDelTenant` del manifiesto).
     const asignaciones = (f: Flujo): Record<string, unknown>[] => (((f.nodes.find((n) => n.name === 'Config base')!.parameters as Record<string, unknown>)['assignments'] as Record<string, unknown>)['assignments']) as Record<string, unknown>[];
     const sinId = (x: Record<string, unknown>): unknown => ({ name: x['name'], type: x['type'], value: x['value'] });
@@ -198,8 +188,8 @@ describe('4. el comparador tiene dientes (cada mutación sembrada en el AHORA lo
 describe('5. la tabla de diferencias declaradas solo puede achicarse', () => {
   it('hoy tiene la fila del reclamo del nombre (14/12) y las de los reclamos de la auditoría (15/12), y cada fila exige guion, turno, campo, porqué y quién la autorizó', () => {
     // Reclamos de la auditoría (botones e instrucción de Andres del 15/12/2026): un guion nuevo por punto, más «derivacion-por-motivo» (B13, segundo caso: el corporativo abre la ventana; decisión directa del 15/12).
-    expect([...new Set(DIFERENCIAS_DECLARADAS.map((d) => d.guion))].sort()).toEqual(['consultas-confianza-b15', 'consultas-envios-b9', 'corporativo-abre-ventana-b13', 'derivacion-por-motivo', 'destino-unico-b19', 'especificaciones-b11', 'estado-del-pedido-b20', 'miniCRM', 'moneda-del-carrito-b18', 'nombre-pedido-sin-bucle-14-12', 'pregunta-en-datos-b4', 'qr-abierto-anular-b3a', 'qr-abierto-consulta-b3b', 'recojo-limpia-destino-b8a', 'sitio-reemplaza-armado-b8b', 'texto-del-modelo-b5-b6', 'varios-productos-b10']);
-    expect(DIFERENCIAS_DECLARADAS).toHaveLength(4 + 80 + 31);   // + 31 de «Esperar la otra fila» (miniCRM común, 16/12/2026)
+    expect([...new Set(DIFERENCIAS_DECLARADAS.map((d) => d.guion))].sort()).toEqual(['consultas-confianza-b15', 'consultas-envios-b9', 'corporativo-abre-ventana-b13', 'derivacion-por-motivo', 'destino-unico-b19', 'especificaciones-b11', 'estado-del-pedido-b20', 'moneda-del-carrito-b18', 'nombre-pedido-sin-bucle-14-12', 'pregunta-en-datos-b4', 'qr-abierto-anular-b3a', 'qr-abierto-consulta-b3b', 'recojo-limpia-destino-b8a', 'sitio-reemplaza-armado-b8b', 'texto-del-modelo-b5-b6', 'varios-productos-b10']);
+    expect(DIFERENCIAS_DECLARADAS).toHaveLength(4 + 80);
     // De los guiones que ya existían, solo «derivacion-por-motivo» cambia, y solo en el estado final (derivadoMs).
     expect(DIFERENCIAS_DECLARADAS.filter((d) => d.guion === 'derivacion-por-motivo').map((d) => `${d.turno}·${d.campo}`)).toEqual(['final·estado']);
     for (const d of DIFERENCIAS_DECLARADAS) { expect(d.porque.length).toBeGreaterThan(20); expect(d.autorizadoPor.length).toBeGreaterThan(3); expect(GUIONES.map((g) => g.nombre)).toContain(d.guion); }

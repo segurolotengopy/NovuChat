@@ -9,6 +9,7 @@
  * (`wamid.PAR…`, `entrega.PAR…`); (3) se descartan las credenciales (cabeceras, autenticación, `Bearer …`, `access_token=…`). Nada más.
  * El modelo simulado de un guion depende del TEXTO del cliente, nunca de un contador compartido entre los dos flujos.
  */
+import { normalizarLecturasDelCrm } from '../../modulos/crm/orden-de-lecturas';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,28 +39,10 @@ export type Guion = GuionComun<OpcionesGuion>;
 
 // ------------------------------------------------------------------------------------------------ la tabla de diferencias declaradas
 /**
- * «ESPERAR LA OTRA FILA» (16/12/2026; módulo `crm` común): UN nodo Wait entre «Prospecto para la planilla» y «Buscar teléfono en planilla», DESPUÉS del envío al cliente (0 mensajes agregados). Solo el guion `miniCRM` monta la planilla.
- * Se declara EXACTO lo que produce en este arnés: (a) su espera anotada (1 s por turno) y (b) el corrimiento del reloj congelado: las marcas de tiempo del estado y la referencia del pedido, que se arma con la hora. Ningún mensaje, aviso ni monto cambia.
- */
-const ESPERA_OTRA_FILA = (turno: number | 'final', campo: string): DiferenciaDeclarada => ({
-  guion: 'miniCRM', turno, campo,
-  porque: campo.startsWith('esperas') ? 'módulo crm común: el nodo «Esperar la otra fila» anota su espera de 1 s (después del envío; 0 mensajes agregados)'
-    : 'módulo crm común: la espera de «Esperar la otra fila» adelanta el reloj congelado del arnés; cambia solo la hora que se guarda o con que se arma la referencia del pedido',
-  autorizadoPor: 'Andres, botón «Sí, corrígelo» (fila repetida del miniCRM), 16/12/2026',
-});
-const ESPERAS_DEL_MINICRM: DiferenciaDeclarada[] = [
-  ...[1, 2, 3, 4, 5, 6, 7].map((t) => ESPERA_OTRA_FILA(t, 'esperas[0]')),
-  ...['ingesta[2].cuerpo.referencia', 'ingesta[2].cuerpo.texto', 'llamadas[5].cuerpo.image.caption', 'llamadas[7].cuerpo.referencia', 'llamadas[7].cuerpo.texto', 'mensajes[1].payload.image.caption'].map((c) => ESPERA_OTRA_FILA(5, c)),
-  ...['5511900000033.avisoPaisMs', '5511900000033.ultimoMensajeMs', '5511900000033.ultimoMs', '59100000011.comprobanteMs', '59100000011.ultimoMensajeMs', '59100000011.ultimoMs', '59100000022.avisoConsultaMs', '59100000022.derivadoMs',
-    '59100000022.ultimoMensajeMs', '59100000022.ultimoMs', '59100000095.avisoConsultaMs', '59100000095.ultimoMs', '59100000096.ultimoMs', '59100000097.ultimoMs', '59100000098.ultimoMensajeMs', '59100000098.ultimoMs',
-    '59100000099.ultimoMensajeMs', '59100000099.ultimoMs'].map((c) => ESPERA_OTRA_FILA('final', `estado.sd.casabermejo.${c}`)),
-];
-/**
  * Las diferencias INTENCIONALES entre ANTES y AHORA. Hoy: una, el reclamo del nombre del 14/12. Cada diferencia futura es una fila con el guion, el turno (`'*'` = todos; `'final'` = el estado), el `campo` (la ruta de la huella;
  * también vale el prefijo), el `porque` y quién la autorizó (`autorizadoPor`). `compararConDetalle` las descuenta; una prueba falla si una declarada YA NO ocurre, así que la tabla solo puede achicarse.
  */
 export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
-  ...ESPERAS_DEL_MINICRM,
   // Reclamo de Andres (14/12/2026): el bucle del nombre completo. ANTES, con el CI y el celular ya dados, «Mario luis quispe» volvía a pedir el nombre; AHORA se guarda y sale el resumen
   // (turno 4: ingesta, llamadas y mensajes; y el estado final). Una diferencia, cuatro filas por los cuatro campos que toca; solo este guion, que existe para eso.
   { guion: 'nombre-pedido-sin-bucle-14-12', turno: 4, campo: 'ingesta', porque: 'reclamo, botón de Andres 14/12: el nombre pedido que devuelve el modelo se acepta en minúsculas o con mayúsculas mezcladas sin número en el mismo mensaje', autorizadoPor: 'Andres, botón del 14/12/2026 («Diagnóstico + datos + bucle»)' },
@@ -168,7 +151,8 @@ interface Planilla { dobles: Record<string, Doble>; escrituras: J[] }
 function planilla(): Planilla {
   const p: Planilla = { dobles: {}, escrituras: [] };
   const previa: J = { ...Object.fromEntries(TITULOS_PLANILLA.map((t) => [t, ''])), row_number: 7, 'ID Lead': 'LEAD-0900', 'Fecha Registro': '2026-10-01', 'Teléfono WhatsApp': BETO, 'Clasificación': 'Frío', 'Estado Comercial': 'Sin seguimiento', 'Origen / Canal': 'Chatbot WhatsApp IA' };
-  p.dobles['Buscar teléfono en planilla'] = (ll) => (String(ll.item['telefono'] ?? ll.item['from'] ?? '') === BETO ? [{ ...previa }] : []);
+  // 17/12/2026: la búsqueda corre al final y una vez; el teléfono ya no viene en `ll.item` sino en el parámetro YA EVALUADO (lookupValue del primer filtro), como lo lee n8n.
+  p.dobles['Buscar teléfono en planilla'] = (ll) => (String((((((ll.parametros['filtersUI'] as J | undefined) ?? {})['values'] as J[] | undefined) ?? [])[0] ?? {})['lookupValue'] ?? '') === BETO ? [{ ...previa }] : []);
   p.dobles['Leer IDs de la planilla'] = () => [{ row_number: 4, 'ID Lead': 'LEAD-1010' }];
   p.dobles['Leer encabezados de la planilla'] = () => [{ values: [TITULOS_PLANILLA] }];
   p.dobles['Agregar fila'] = (ll) => { p.escrituras.push({ nodo: 'Agregar fila', fila: ll.item }); return {}; };
@@ -272,7 +256,9 @@ export function correrGuion(flujo: Flujo, guion: Guion): ResultadoGuion {
       t = mundo.turno(entrega(valorMeta(msgPaso, paso.tel, { wamid: paso.wamid ?? `wamid.PAR.${id}`, phoneId: paso.phoneId, contacto: paso.contacto }), paso.entrega ?? `entrega.PAR.${id}`), opcionesTurno);
     }
     idConfirmar = /"id":"(pedido:confirmar:[a-z0-9]+)"/.exec(t.mensajes.map((x) => JSON.stringify(x.payload)).join(' '))?.[1] ?? idConfirmar;
-    turnos.push(huellaDe(t, crm?.escrituras ?? [], llamadasDelTurno));
+    // 17/12/2026: las tres lecturas de la planilla del miniCRM (Buscar teléfono, Leer IDs, Leer encabezados) cambiaron de orden entre ANTES y AHORA (la búsqueda va al final). Se reordenan SOLO esas tres, a un orden
+    // canónico y en ambos lados; todo lo demás (mensajes, avisos, filas escritas, estado y las demás llamadas) se compara exacto y en orden.
+    turnos.push(huellaDe(t, crm?.escrituras ?? [], normalizarLecturasDelCrm(llamadasDelTurno)));
     planes.push(((t.porNodo['Armar mensajes'] ?? [])[0]?.['plan'] as string | undefined) ?? null);
   }
   const repetidos = Object.fromEntries([...mundo.repetidos.entries()].map(([nodo, vistos]) => [nodo, [...vistos].sort()]));

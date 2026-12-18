@@ -345,11 +345,11 @@ export const CAMPOS_PERMITIDOS_DEL_ESQUEMA: readonly string[] = [
  * si un JSON cambia, su huella cambia y la vía se cierra hasta que `seguridad` revise y se actualice la huella aquí.
  * 10/12/2026 (B3, bloque 1): huellas nuevas porque cambian cinco textos FIJOS de «Decidir turno» y «Plan del turno» (pedido no hallado, rechazo por defecto y tres de recepción),
  * escritos en positivo; ningún camino nuevo de la salida del modelo hacia un envío.
+ * 17/12/2026 (miniCRM): huella nueva de `venta-minima.qtaco-3727.json` SOLO por el nuevo orden de lecturas de la rama del CRM («Buscar teléfono» al final, una vez, con el teléfono por nombre); comprobado que el JSON de origin/main daba la huella anterior. Sin camino nuevo del modelo a un envío. Pendiente de revisión de `seguridad`.
  */
 export const HUELLAS_SIN_SALIDA_AL_CLIENTE: Readonly<Record<string, string>> = {
   'venta-minima.qtaco.json': '96b0cf2d-bb48968e-be90ad68-349e5708-1684859a-c844a7a3-7c39c1d9-d3705f8f',
-  // Recalculada el 16/12/2026: el único cambio es el nodo «Esperar la otra fila» del miniCRM común y su conexión (con ambos quitados, la huella vieja 733040ce-… coincide).
-  'venta-minima.qtaco-3727.json': 'eb704669-1fd99695-665a9d23-c01a781b-b5e881ea-194d4178-5723b97a-cafc4995',
+  'venta-minima.qtaco-3727.json': '8dd76f80-ede1ce3d-de4bc707-97e2ee60-b2de092c-4af70af8-81570cec-769120a9',
 };
 
 export const huellaDeFlujo = (f: Flujo): string => createHash('sha256').update(JSON.stringify(f)).digest('hex');

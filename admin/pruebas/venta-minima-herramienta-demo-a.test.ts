@@ -427,10 +427,10 @@ describe('endurecimientos de la revisión de seguridad (todos niegan sin escribi
 describe('Agenda mínima v0 (71 nodos, con miniCRM) sobre el Demo A: el ensayo quita la rama del miniCRM', () => {
   const V0 = join(aqui, '../../Flujos/clientes/agenda-minima/agenda-minima.v0.json');
   // Se repite a propósito (construir.mjs corre al importarse); la prueba compara con el candidato real.
-  const NODOS_CRM = ['Prospecto para la planilla', 'Esperar la otra fila', 'Buscar teléfono en planilla', 'Leer IDs de la planilla', 'Leer encabezados de la planilla', 'Decidir fila de la planilla', '¿Acción de la planilla?', 'Agregar fila', 'Actualizar fila'];
-  it('el candidato (para Bellido) tiene 78 nodos (71 + los 2 del indicador de escritura, 21/11/2026, + los 4 de la ráfaga, 25/11/2026, + «Esperar la otra fila», 16/12/2026), los 9 del miniCRM y su credencial', () => {
+  const NODOS_CRM = ['Prospecto para la planilla', 'Buscar teléfono en planilla', 'Leer IDs de la planilla', 'Leer encabezados de la planilla', 'Decidir fila de la planilla', '¿Acción de la planilla?', 'Agregar fila', 'Actualizar fila'];
+  it('el candidato (para Bellido) tiene 77 nodos (71 + los 2 del indicador de escritura, 21/11/2026, + los 4 de la ráfaga, 25/11/2026), los 8 del miniCRM y su credencial', () => {
     const w = leerJson(V0);
-    expect(w.nodes).toHaveLength(78);
+    expect(w.nodes).toHaveLength(77);
     for (const n of NODOS_CRM) expect((w.nodes as J[]).some((x) => x.name === n), n).toBe(true);
     expect(JSON.stringify(w)).toContain('Google Sheets miniCRM (crm-bellido)');
   });
@@ -439,12 +439,12 @@ describe('Agenda mínima v0 (71 nodos, con miniCRM) sobre el Demo A: el ensayo q
     const r = await correr(['--sobre-demo-a', '--respaldo', respaldoNuevo(), '--flujo', V0]);
     expect(r.codigo, r.salida).toBe(0);
     expect(mundo.puts).toHaveLength(0);
-    expect(r.salida).toContain('Nodos quitados del candidato: 9');
+    expect(r.salida).toContain('Nodos quitados del candidato: 8');
     expect(r.salida).toMatch(/no escribe en ninguna planilla/);
     expect(r.salida).toMatch(/69 nodos/);
     expect(r.salida).toMatch(/En seco: no se escribió nada en n8n/);
   });
-  it('con --aplicar simulado: 69 nodos, sin los 9 del miniCRM, sin credencial de Bellido, ninguna credencial vacía y conexiones sin nodos ausentes', async () => {
+  it('con --aplicar simulado: 69 nodos, sin los 8 del miniCRM, sin credencial de Bellido, ninguna credencial vacía y conexiones sin nodos ausentes', async () => {
     nuevo();
     const r = await correr(['--sobre-demo-a', '--respaldo', respaldoNuevo(), '--flujo', V0, '--aplicar', '--autorizo-gemini-produccion']);
     expect(r.codigo, r.salida).toBe(0);
@@ -465,9 +465,9 @@ describe('Agenda mínima v0 (71 nodos, con miniCRM) sobre el Demo A: el ensayo q
     expect(JSON.stringify(p.connections['Armar mensajes'])).toContain('¿Enviar de verdad?');
     expect(JSON.stringify(p.connections['Armar mensajes'])).not.toContain('planilla');
   });
-  it('--sobre-bellido sigue con 78 nodos y los 9 del miniCRM (la herramienta no los quita allí)', () => {
+  it('--sobre-bellido sigue con 71 nodos y los 8 del miniCRM (la herramienta no los quita allí)', () => {
     const w = leerJson(V0);
-    expect((w.nodes as J[]).filter((n) => NODOS_CRM.includes(String(n.name)))).toHaveLength(9);
+    expect((w.nodes as J[]).filter((n) => NODOS_CRM.includes(String(n.name)))).toHaveLength(8);
   });
   it('NIEGA: un nodo FUERA del miniCRM con la credencial de Bellido sigue sin pasar', async () => {
     nuevo();

@@ -17,11 +17,11 @@ const cargar = (a: string): { nodes: Nodo[] } => JSON.parse(readFileSync(join(RA
 /** [archivo, nodos, nodos que hablan con Meta]: la línea base de origin/main. El cambio NO agrega ni quita ninguno (los nodos suben +2 por el indicador de escritura en los flujos con agente). */
 const LINEA_BASE: Array<[string, number, number]> = [
   // Bellido: 73 + 4 de la ráfaga (25/11/2026, +4 nodos autorizados por Andres: «Sí, +4 nodos por flujo») = 77. Los 4 son IF, Wait, HTTP al servidor de NovuChat y Code: ninguno envía a Meta (los emisores siguen en 5).
-  ['../clientes/agenda-minima/agenda-minima.prueba.json', 78, 5], ['../clientes/agenda-minima/agenda-minima.v0.json', 78, 5], // +1 «Esperar la otra fila» (16/12/2026): un Wait, +0 emisores
+  ['../clientes/agenda-minima/agenda-minima.prueba.json', 77, 5], ['../clientes/agenda-minima/agenda-minima.v0.json', 77, 5],
   ['captacion-minima/captacion-minima.novuchat.json', 52, 5], ['captacion-minima/captacion-minima.prueba.json', 52, 5],
   ['../clientes/novuchat/chat-novuchat.novuchat.json', 78, 5], ['../clientes/novuchat/chat-novuchat.prueba.json', 78, 5],
   // Los 8 JSON de Rubén y sus subcuentas (rroca-*) salieron el 29/11/2026 con el cliente (dado de baja el 23/11): de 15 a 7.
-  ['../clientes/venta-minima/venta-minima.qtaco-3727.json', 87, 7], // +1 «Esperar la otra fila» (16/12/2026): un Wait, +0 emisores
+  ['../clientes/venta-minima/venta-minima.qtaco-3727.json', 86, 7],
 ];
 const HOST_META = new RegExp(['graph', 'facebook', 'com'].join('\\.'));
 // La rama del guardado de la imagen SALIENTE (16/11/2026) hace GET de una imagen ya enviada y la sube a `guardarMedio`: ningún nodo suyo manda un mensaje (+3 o +4 nodos en estos flujos, +0 emisores).

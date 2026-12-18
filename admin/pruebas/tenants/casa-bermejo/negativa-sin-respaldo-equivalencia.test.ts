@@ -27,9 +27,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 16/12/2026: re-fijadas por la etapa E3 de la migración de Casa Bermejo (lo idéntico de `bm*` pasa a piezas comunes; la equivalencia de comportamiento la prueba `paridad.test.ts`, 0 diferencias), y de nuevo en su ronda 1 de compuerta (comentario de la pieza común).
   // 16/12/2026 (ronda 1 del PR 1350, y de nuevo al traer el bloque 2 de main): re-fijadas al traer main y sacar lo propio del comercio de la pieza D a dato.
   // 16/12/2026: re-fijadas por la etapa E4 de la migración de Casa Bermejo (integra las piezas comunes D, E, C, B1, B2, A2, A1 y F; el texto de la pieza de negativa no cambia: solo cambia el código propio que la rodea y la equivalencia la prueba `paridad.test.ts`, 0 diferencias nuevas).
-  // 16/12/2026: re-fijadas por «Esperar la otra fila» del miniCRM común (+1 nodo; el resto es el JSON de main, lo comprueba `paridad.test.ts`).
-  'casa-bermejo.json': '3587344e-ac403175-c64aafd2-d846bdbd-a33e3a79-e75b7344-12b63320-00de9600'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '57a1487e-1c3cd4c0-29d27687-ed8b44af-7c1cbe89-aa2ec6e0-84617416-2b6858f7'.replace(/-/g, ''),
+  // 17/12/2026: re-fijadas SOLO por el nuevo orden de lecturas de la rama del miniCRM («Buscar teléfono» al final, una vez); comprobado que el JSON de origin/main daba las huellas anteriores.
+  'casa-bermejo.json': 'c8a5bf54-71c24fa6-db2258e4-e32a40ac-5facea82-3b1b675b-e90506cd-c0216a59'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': 'f92d3e71-07dd6f53-2adbe604-e5399a2a-6fc6627e-7dbcc0f5-7cdf6656-4ab862df'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
