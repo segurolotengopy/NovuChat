@@ -19,8 +19,9 @@ const VIEJA = leer('admin/pruebas/fixtures/negativa-sin-respaldo.main-2026-12-10
 const HUELLAS_DE_MAIN: Record<string, string> = {
   // 14/12/2026: actualizadas por B3 bloque 2 (textos de instrucción al modelo de core en positivo; «Preparar imagen» y la configuración común); 14/12/2026, bloque 3: la línea «MODOS DE ENTREGA» de `venta-digital/motor.js` en positivo.
   // 17/12/2026: re-fijadas SOLO por el nuevo orden de lecturas de la rama del miniCRM («Buscar teléfono» al final, una vez); comprobado que el JSON de origin/main daba las huellas anteriores.
-  'walisuma.json': '05151260-78d144c2-ac516cab-ba227967-70637baa-95bf7b33-8f0c08fd-fd1720f4'.replace(/-/g, ''),
-  'walisuma.prueba.json': '8ef851c7-f948f3d8-4d7b6fb3-17065613-f20b6c56-7e551e8d-0c2ddaa6-5b6ddb86'.replace(/-/g, ''),
+  // 19/12/2026: re-fijadas SOLO por el horario de Walisuma con el sábado (`horarioTiendas`, `horarioDias`), el rótulo propio de `contactoAviso` y tres frases en positivo (`fueraDeHorario`, `imagenSinCoincidencia`, `consultaSinDato`); comprobado que el JSON de HEAD (632ef817) con la pieza vuelta daba las huellas anteriores.
+  'walisuma.json': 'a8c1d772-5250b133-880f56df-a4eda3ec-48661424-bf3600a1-b2305e09-1f575f7e'.replace(/-/g, ''),
+  'walisuma.prueba.json': 'e5f58a14-a81b7956-c6419cca-d0e17492-e5d2e4a8-2dca6c91-160bb065-ab428746'.replace(/-/g, ''),
 };
 
 describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

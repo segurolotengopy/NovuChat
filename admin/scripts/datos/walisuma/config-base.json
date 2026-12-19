@@ -106,7 +106,7 @@
     "anuncioGeneral": "Gracias por su interés en {NEGOCIO}. Reunimos piezas seleccionadas en fibra de vicuña, baby alpaca, cueros nobles y arte textil, trabajadas junto a comunidades andinas y amazónicas.\n\n¿Busca una pieza o un regalo en particular?",
     "pideFactura": "Si desea factura, envíenos en un solo mensaje la razón social (o su nombre completo) y el NIT (o CI); si no la necesita, no hace falta responder.",
     "facturaSin": "Entendido, su pedido sigue su curso sin datos de factura.",
-    "fueraDeHorario": "Nuestra encargada atiende de lunes a viernes de 10:00 a 19:00."
+    "fueraDeHorario": "Nuestra encargada atiende de lunes a viernes de 10:00 a 19:00, y los sábados de 10:00 a 17:00 en La Paz y de 10:00 a 15:00 en Santa Cruz."
   },
   "derivacionIntros": {
     "modelo_caido": "Tuvimos un inconveniente para atender su consulta en este momento.",
@@ -128,7 +128,7 @@
     "atencion_humana": "Gracias por su paciencia: nuestra encargada continúa esta conversación.",
     "pieza_unica": "Esa es una pieza única, tejida a mano en telar rústico por la Comunidad Candelaria, en Chuquisaca. Su disponibilidad y su cotización las ve de forma personalizada nuestra encargada.",
     "carrito_sin_piezas": "Recibimos su pedido del catálogo web, pero ninguna de sus piezas está disponible para pedir por aquí en este momento.",
-    "imagen_sin_coincidencia": "Recibimos su imagen, pero no la encontramos entre las piezas que tenemos disponibles.",
+    "imagen_sin_coincidencia": "Gracias por su imagen. Nuestra encargada puede ayudarle a identificar esa pieza con precisión.",
     "no_cancelo": "Su pedido cambió, pero desde aquí no podemos cerrar el cobro anterior: no pague con ese QR."
   },
   "motivosAviso": {
@@ -283,7 +283,7 @@
     }
   },
   "frases": {
-    "imagenSinCoincidencia": "Recibimos su imagen (parece ser: {DESCRIPCION}), pero no la encontramos entre las piezas que tenemos disponibles.",
+    "imagenSinCoincidencia": "Gracias por su imagen (parece ser: {DESCRIPCION}). Nuestra encargada puede ayudarle a identificar esa pieza con precisión.",
     "queSuPedido": "su pedido",
     "queDatosFactura": "los datos de su factura",
     "queSuConsulta": "su consulta",
@@ -306,7 +306,7 @@
     "ubicacionDeLaTienda": "Ubicación: {ENLACE}",
     "politicaEnvioConUmbral": "Sobre el envío: desde {UMBRAL} de compra no tiene costo, en cualquier envío, también al resto del país. En compras menores, el costo del envío se lo indica y cobra nuestra encargada; el QR es solo por las piezas.",
     "fueraDeCatalogo": "Nuestra encargada puede ayudarle a buscarlo; escríbale directamente con el botón.",
-    "consultaSinDato": "Con gusto nuestra encargada le confirma ese detalle. Puede escribirle directamente con el botón de abajo.",
+    "consultaSinDato": "Nuestra encargada puede precisar ese detalle: escríbale directamente con el botón de abajo.",
     "politicaEnvioSinUmbral": "Sobre el envío: el costo se lo indica y cobra nuestra encargada; el QR es solo por las piezas.",
     "tiendaConMapa": "Tienda de {CIUDAD}: {ENLACE}",
     "tiendaConDireccionYMapa": "Tienda de {CIUDAD} ({DIRECCION}): {ENLACE}",
