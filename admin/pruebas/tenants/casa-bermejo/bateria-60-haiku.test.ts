@@ -55,7 +55,23 @@ const apiReal = (clave: string): Api => async (pedido) => {
 };
 
 /** Corre un caso con la API dada: captura el cuerpo de cada llamada al modelo, la hace y vuelve a correr con las respuestas reales. Devuelve el resultado y cuántas llamadas hizo. */
-async function correrConApi(c: Caso, modo: Modo, api: Api): Promise<{ r: Resultado; llamadas: number }> {
+/** El consumo de UNA llamada, tal como lo devuelve la API (`usage`): sin la clave ni el cuerpo. */
+export interface Uso { input_tokens: number; cache_read_input_tokens: number; cache_creation_input_tokens: number; output_tokens: number }
+const CAMPOS_USO = ['input_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens', 'output_tokens'] as const;
+const usoDe = (respuesta: J): Uso => {
+  const u = (respuesta['usage'] ?? {}) as J;
+  return Object.fromEntries(CAMPOS_USO.map((k) => [k, Number(u[k]) || 0])) as unknown as Uso;
+};
+/** VOSEO (medición, no cambia el juez): el comercio atiende a Bolivia y Argentina; en Bolivia no se vosea. Formas verbales del voseo rioplatense en presente y en imperativo. */
+// Con tilde obligatoria donde la forma sin tilde es la del tuteo («sabes», «mira», «necesitas»); los bordes son de letra (Unicode), no `\\b`, que no ve la «á» final.
+const RE_VOSEO = /(?<!\p{L})(?:quer[eé]s|prefer[ií]s|ten[eé]s|pod[eé]s|sabés|necesitás|buscás|pensás|ven[ií]s|dec[ií]s|andás|decime|contame|avisame|escribime|mandame|pasame|fijate|decidí|elegí|mirá|avisá|contá|vos)(?!\p{L})/iu;
+export function formasDeVoseo(...textos: (string | null | undefined)[]): string[] {
+  const hallados = new Set<string>();
+  for (const t of textos) for (const m of String(t ?? '').matchAll(new RegExp(RE_VOSEO.source, 'giu'))) hallados.add(m[0].toLowerCase());
+  return [...hallados];
+}
+
+async function correrConApi(c: Caso, modo: Modo, api: Api): Promise<{ r: Resultado; llamadas: number; usos: Uso[] }> {
   const respuestas: J[] = [];
   for (let k = 0; k < 8; k++) {
     let pedido: J | undefined;
@@ -69,7 +85,7 @@ async function correrConApi(c: Caso, modo: Modo, api: Api): Promise<{ r: Resulta
         return { type: 'error', error: { type: 'pendiente', message: 'respuesta aún no pedida' } };
       };
     });
-    if (!pedido) return { r, llamadas: respuestas.length };
+    if (!pedido) return { r, llamadas: respuestas.length, usos: respuestas.map(usoDe) };
     respuestas.push(await api(pedido));
   }
   throw new Error(`${c.id}: más de 8 llamadas al modelo`);
@@ -84,11 +100,11 @@ export async function correrBateria(casos: Caso[], api: Api, repetir: number): P
       const n = carrilDe(c.id) === 'modelo' ? repetir : 1;
       const delCaso: J[] = [];
       for (let corrida = 1; corrida <= n; corrida++) {
-        const { r, llamadas: k } = await correrConApi(c, modo, api);
+        const { r, llamadas: k, usos } = await correrConApi(c, modo, api);
         llamadas += k;
         const v = juzgar(c, r);
         const crudo = respuestaDelModelo(r.traza.turnos);
-        delCaso.push({ id: c.id, carril: carrilDe(c.id), modo, corrida, pasa: v.pasa, falta: v.falta, sobra: v.sobra, respuesta: r.texto, salida: salidaDe(c, modo, r.traza.tel, r.traza.lista, r.traza.turnos, r.traza.pedidoEnCurso), crudo: crudo === null ? null : { texto: crudo.texto, lineas: crudo.lineas }, avisos: r.avisos, boton: r.boton, necesitaHumano: r.humano, llamadas: k });
+        delCaso.push({ id: c.id, carril: carrilDe(c.id), modo, corrida, pasa: v.pasa, falta: v.falta, sobra: v.sobra, respuesta: r.texto, salida: salidaDe(c, modo, r.traza.tel, r.traza.lista, r.traza.turnos, r.traza.pedidoEnCurso), crudo: crudo === null ? null : { texto: crudo.texto, lineas: crudo.lineas }, avisos: r.avisos, boton: r.boton, necesitaHumano: r.humano, llamadas: k, usos, voseo: formasDeVoseo(crudo?.texto, r.texto), pais: c.pais });
       }
       const k = delCaso.filter((f) => f['pasa']).length;
       for (const f of delCaso) f['pasaDeN'] = `${k} de ${n}`;
@@ -96,6 +112,14 @@ export async function correrBateria(casos: Caso[], api: Api, repetir: number): P
     }
   }
   return { filas, llamadas };
+}
+/** Los tokens por carril y modo (suma de `usos` de todas las filas): nunca la clave. */
+export function tokensDe(filas: J[]): string[] {
+  return (['codigo', 'modelo'] as const).flatMap((carril) => (['lista', 'fuera'] as const).map((modo) => {
+    const t = Object.fromEntries(CAMPOS_USO.map((k) => [k, 0])) as Record<string, number>;
+    for (const f of filas) if (f['carril'] === carril && f['modo'] === modo) for (const u of (f['usos'] as Uso[] | undefined) ?? []) for (const k of CAMPOS_USO) t[k]! += u[k];
+    return `${carril}/${modo}: entrada ${t['input_tokens']}, caché leída ${t['cache_read_input_tokens']}, caché escrita ${t['cache_creation_input_tokens']}, salida ${t['output_tokens']}`;
+  }));
 }
 /** Los totales por carril y modo: en el carril MODELO cuenta un caso por corrida que pasa (k de n se suma como k/n del caso). */
 export function totalesDe(filas: J[]): string[] {
@@ -127,6 +151,25 @@ describe('batería de 60 · carril MODELO: el mecanismo en seco (sin red)', () =
     expect((f['crudo'] as J)['texto']).toBe(llenar(casos[0]!.respuesta_ideal, totalDe(casos[0]!)));
     expect(String(f['salida'])).toContain('rxNombraAlguna');
     expect(String(f['respuesta']).length).toBeGreaterThan(300);   // la respuesta va completa, sin recorte
+  });
+  it('cada fila guarda el usage de cada llamada y los totales de tokens salen por carril y modo', async () => {
+    const c = CASOS.find((x) => x.id === 'CB-12')!;
+    const { filas } = await correrBateria([c], simulada(c, []), 1);
+    const f = filas.find((x) => x['modo'] === 'lista')!;
+    expect(f['usos']).toEqual([{ input_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, output_tokens: 1 }]);
+    expect(tokensDe(filas).find((t) => t.startsWith('modelo/lista'))).toBe('modelo/lista: entrada 1, caché leída 0, caché escrita 0, salida 1');
+  });
+  it('VOSEO (medición): un caso de Bolivia con voseo en la respuesta sale marcado; uno sin voseo, no', async () => {
+    const c = CASOS.find((x) => x.id === 'CB-12')!;
+    expect(c.pais).toBe('BO');
+    const conVoseo = 'Ambos aires son de 24.000 BTU, frío/calor. Si querés control desde el celular, mirá el TCL (Bs 6.120); si preferís precio, el iFFALCON (Bs 5.280). Decime y te cuento.';
+    const api: Api = async () => ({ content: [{ type: 'tool_use', name: 'responder', input: { texto: conVoseo, lineas: [], entrega: {}, quiereHablar: false } }], stop_reason: 'tool_use', usage: { input_tokens: 5, cache_read_input_tokens: 3, cache_creation_input_tokens: 2, output_tokens: 7 } });
+    const { filas } = await correrBateria([c], api, 1);
+    const f = filas.find((x) => x['modo'] === 'lista')!;
+    expect(f['pais']).toBe('BO');
+    expect(f['voseo']).toEqual(expect.arrayContaining(['querés', 'mirá', 'preferís', 'decime']));
+    expect((f['usos'] as Uso[])[0]).toEqual({ input_tokens: 5, cache_read_input_tokens: 3, cache_creation_input_tokens: 2, output_tokens: 7 });
+    expect(formasDeVoseo('Si quieres control desde el celular, mira el TCL; dime cuál prefieres.')).toEqual([]);
   });
   for (const id of ['CB-12', 'CB-46', 'CB-57']) {
     it(`${id}: el cuerpo es el del flujo (modelo, sistema con caché y herramienta) y la respuesta vuelve por el Code real`, async () => {
@@ -162,6 +205,8 @@ describe.skipIf(!ACTIVA)('batería de 60 · carril MODELO: la API REAL de Anthro
     writeFileSync(ruta, JSON.stringify(filas, null, 1));
     const totales = totalesDe(filas);
     console.log(`BATERIA-60-HAIKU (solo totales, sin claves) ${totales.join(' · ')} · llamadas: ${llamadasTotal} · tabla: ${ruta}`);
+    console.log(`BATERIA-60-HAIKU tokens · ${tokensDe(filas).join(' · ')}`);
+    console.log(`BATERIA-60-HAIKU voseo en Bolivia: ${filas.filter((f) => f['pais'] === 'BO' && (f['voseo'] as string[]).length > 0).map((f) => `${f['id']}/${f['modo']}#${f['corrida']}`).join(', ') || 'ninguna'}`);
     expect(filas.length).toBe(casos.reduce((t, c) => t + 2 * (carrilDe(c.id) === 'modelo' ? repetir : 1), 0));
   }, 3_600_000);
 });
