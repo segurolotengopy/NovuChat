@@ -75,7 +75,7 @@ function rxEsTecnica(tokens, i, unidades) {
   return unidades.has(rxPalabraTras(tokens, i));
 }
 
-// Un importe termina en una cifra: «120, Bs 4.200» no es «120 Bs» (la coma cierra la cifra; tercer ataque, datos reales del 19/12/2026).
+// Un importe termina en una cifra: una cifra, una coma y luego un importe no se leen como un solo importe (la coma cierra la cifra; tercer ataque, datos reales del 19/12/2026).
 const RX_RE_BS = /(?:\bbs\.?\s*|\bbob\s*)(\d(?:[\d.,]{0,14}\d)?)|(\d(?:[\d.,]{0,14}\d)?)\s*(?:bs\b\.?|bob\b|bolivianos?)/gi;
 const RX_RE_ARS = /(?:\bars\s*|\$\s*)(\d(?:[\d.,]{0,14}\d)?)|(\d(?:[\d.,]{0,14}\d)?)\s*(?:ars\b|pesos?\b)/gi;
 // «total», «sería», «descuento»… seguidos de una cifra: lo dice el código, salvo que la cifra sea técnica («serían ideales los de 12.000 BTU»).
@@ -109,11 +109,13 @@ function rxMontosValidos(texto, precios, norm, topes) {
 // Las cifras de una pieza vendible: las de su nombre («12.000 BTU» → 12000) y las de su FICHA (la descripción del catálogo: «34 h de batería», «5,9 kg», «640 zonas»; batería de 60, 19/12/2026).
 // La ficha es dato del comercio: respalda una cifra técnica, nunca un precio (eso lo decide `rxEsPrecioSinMoneda` antes).
 function rxSinDecimales(t) { return String(t).replace(/(\d)[,.](\d{1,2})(?!\d)/g, '$1 $2'); }
-function rxCifrasDeLasPiezas(vendibles, norm) {
+// `soloNombre`: solo las cifras de los NOMBRES (respaldan en todo el texto, como en main). Las de la FICHA respaldan solo a la pieza nombrada en esa cláusula (o en la última que nombró una):
+// con una alarma de «640 zonas» en el catálogo, «El Aire … tiene 640 zonas» no sale (revisión independiente del #1376, 19/12/2026).
+function rxCifrasDeLasPiezas(vendibles, norm, soloNombre) {
   const s = new Set();
   for (const v of Array.isArray(vendibles) ? vendibles : []) {
     if (!v || typeof v.nombre !== 'string') continue;
-    for (const w of norm(rxSinDecimales(rxSinMiles(v.nombre + ' ' + (typeof v.descripcion === 'string' ? v.descripcion : '')))).split(' ')) if (/^\d+$/.test(w)) s.add(w);
+    for (const w of norm(rxSinDecimales(rxSinMiles(v.nombre + (soloNombre ? '' : ' ' + (typeof v.descripcion === 'string' ? v.descripcion : ''))))).split(' ')) if (/^\d+$/.test(w)) s.add(w);
   }
   return s;
 }
@@ -133,9 +135,15 @@ function rxNumerosSinRespaldo(texto, vendibles, norm, topes, niega) {
   // «1 ×» es una cantidad (datos reales del 19/12/2026).
   const sinCitas = t.replace(/\b\d{1,3}\s*[×xX]\s+(?=\p{L})/gu, ' ');
   const sinImportes = sinCitas.replace(RX_RE_BS, ' ').replace(RX_RE_ARS, ' ').split('\n').map((l) => l.replace(/^\s*\d{1,2}[.)]\s/, ' ')).join('\n');
-  const cifras = rxCifrasDeLasPiezas(vendibles, norm);
+  const lista = (Array.isArray(vendibles) ? vendibles : []).filter((v) => v && typeof v.nombre === 'string');
+  const deNombres = rxCifrasDeLasPiezas(lista, norm, true);
+  let cifras = deNombres;
   for (const cl of rxSinDecimales(rxSinMiles(rxSinHoras(sinImportes))).split(RX_RE_CORTE_CLAUSULA)) {   // «5,9 kg» es una cifra decimal, no dos cláusulas
     const n = norm(cl || '');
+    // La pieza de la cláusula: su nombre entero, su categoría o una palabra de su nombre que no es de la categoría («Boombox», «PartyBox»: las de esa familia).
+    const enCl = n === '' ? new Set() : rxPalabras(cl, norm);
+    const nombradas = n === '' ? [] : lista.filter((v) => { const area = rxPalabras(v.area, norm); return rxNombraAlguna(cl, [v], norm) || [...rxPalabras(v.nombre, norm)].some((w) => !area.has(w) && enCl.has(w)); });
+    if (nombradas.length > 0) cifras = new Set([...deNombres, ...rxCifrasDeLasPiezas(nombradas, norm)]);
     if (n === '' || (typeof niega === 'function' && niega(n))) continue;
     const tokens = n.split(' ').filter((x) => x !== '');
     for (let i = 0; i < tokens.length; i++) {
@@ -195,7 +203,7 @@ const RX_RE_VERBO_GESTION = /^(?:consult|averigu|verific|revis|chec|chequ|pregun
 const RX_RE_LO_ADJETIVO = /^(?:unico|nuevo|bueno|malo|mismo|otro|primero|ultimo|contrario|minimo|maximo|justo|cierto|clasico|basico|practico|tipico|demas)$/;
 // Quién es el asistente: la 1.ª persona del SINGULAR siempre habla de él («soy…», «yo…», «estoy…»); el plural solo cuando se presenta como PERSONAS («somos un equipo de personas»).
 // «Somos importadores directos», «Estamos en Barrio…» o «Nosotros coordinamos el envío» hablan de la tienda: informan y se quedan (tercer ataque, sobre-bloqueo).
-const RX_RE_IDENTIDAD = /\b(?:soy|yo|estoy)\b|\b(?:somos|nosotros|nosotras|estamos)\b(?:\s+[a-z]+){0,3}?\s+(?:persona|personas|humano|humanos|humana|humanas|gente|equipo|vendedor(?:a|es|as)?|asesor(?:a|es|as)?|encargad[oa]s?|real|reales)\b|\b(?:formo|formamos) parte\b|\bmi nombre\b|\bme llamo\b/;
+const RX_RE_IDENTIDAD = /\b(?:soy|yo|estoy)\b|\b(?:somos|nosotros|nosotras|estamos)\b(?:\s+[a-z]+){0,3}?\s+(?:persona|personas|humano|humanos|humana|humanas|gente|equipo|vendedor(?:a|es|as)?|asesor(?:a|es|as)?|encargad[oa]s?|real|reales)\b|\b(?:somos|nosotros|nosotras|estamos)\b(?:\s+[a-z]+){0,3}?\s+(?:bots?|robots?|maquinas?|ia|inteligencia artificial|programas?|carne y hueso|de verdad)\b|\bno\s+(?:somos|estamos)\b|\b(?:nosotros|nosotras)\s+no\b|\bpersonas de verdad\b|\b(?:formo|formamos) parte\b|\bmi nombre\b|\bme llamo\b/;
 const RX_RE_ASISTENTE = /^(?:hola\s+)?(?:soy|somos)\s+(?:el|tu|su|la)\s+asistente\s+virtual\b/;
 const RX_RE_CON_ALGUIEN = new RegExp('\\b(?:con|a|al)\\s+(?:(?:el|la|los|las|un|una|mi|mis|nuestro|nuestra|su|sus)\\s+)?' + RX_AGENTE + '\\b');
 const RX_RE_TERCERO = new RegExp('\\b' + RX_AGENTE + '(?:\\s+(?:de|del)\\s+(?:la\\s+|el\\s+)?[a-z]+)?\\s+(?:se\\s+)?(?:te|le|les)\\s+[a-z]+');
@@ -443,12 +451,17 @@ function rxSoloCortesia(textoCliente, norm) {
 // el candado es por lo que el código HIZO, y esta red sostiene que el texto libre no diga lo contrario. Es un léxico del castellano, ancho a propósito (un falso positivo solo devuelve la respuesta al código).
 const RX_RE_ACCION = new RegExp('\\b(?:' + [
   'agregu[e]', 'agregad[oa]s?', 'he agregado', 'anad[i]', 'anadid[oa]s?', 'inclui', 'incluid[oa]s? (?:el|la|los|las|tu|su)', 'te (?:lo |la )?inclui', 'sume', 'sumad[oa]s?', 'puse', 'he puesto', 'te (?:he )?puesto',
-  'deje', 'te (?:lo |la )?deje', 'guarde', 'anote', 'anotad[oa]s?', 'cargue', 'cargad[oa]s?', 'apunte', 'apuntad[oa]s?', 'reserve', 'reservad[oa]s?', 'separe', '(?<!por )separad[oa]s?', 'incorpor\\w*', 'tome nota',
+  'deje', 'te (?:lo |la )?deje', 'guarde', 'anote', 'anotad[oa]s?', 'cargue', 'cargad[oa]s?', 'apunte', 'apuntad[oa]s?', 'reserve', 'reservad[oa]s?', 'separe', '(?<!por )separad[oa]s?', 'apartad[oa]s?', 'quedo (?:apartad|reservad|separad)\\w*', 'incorpor\\w*', 'tome nota',
   'asegure', 'marque', 'te regalo', 'quedo (?:el|la|los|las|tu|su|en)', 'quedaron (?:el|la|los|las|tu|su|en)', 'es tuy[oa]s?', 'es suy[oa]s?', 'son tuy[oa]s', 'son suy[oa]s', 'ya tienes', 'ya tiene', 'cuentas? con (?:el|la|los|las|tu|su)', 'consideralo', 'consideralo hecho', 'hecho', 'listo', 'lista para', 'resuelto',
   'a tu orden', 'a su orden', 'tu pedido', 'su pedido', 'tu carrito', 'su carrito', 'tu compra', 'su compra', 'algo mas', 'ok va', '^va (?:el|la|los|las)',
 ].join('|') + ')\\b');
-// Se mira ORACIÓN POR ORACIÓN (Haiku real ×3, 19/12/2026): sin puntuación, «… no está incluida. La diferencia …» se leía «incluida la» y una comparación sin ninguna acción caía. «Por separado» es un adverbio, no una reserva.
-function rxAfirmaAccion(texto, norm) { return String(texto === undefined || texto === null ? '' : texto).split(/[.!?¡¿;:\n()]+/).some((o) => RX_RE_ACCION.test(norm(o))); }
+// Se mira ORACIÓN POR ORACIÓN (Haiku real ×3, 19/12/2026): sin puntuación, «… no está incluida. La diferencia …» se leía «incluida la» y una comparación sin ninguna acción caía.
+// Una oración SIN negación («no», «sin») se mira también unida al comienzo de la siguiente: «Ya quedó incluida: la instalación.» o «Ya quedó incluida. La instalación también.» siguen siendo
+// una acción afirmada (revisión del #1376). «Por separado» es un adverbio, no una reserva.
+function rxAfirmaAccion(texto, norm) {
+  const o = String(texto === undefined || texto === null ? '' : texto).split(/[.!?¡¿;:\n()]+/).map((x) => norm(x)).filter((x) => x !== '');
+  return o.some((x, i) => RX_RE_ACCION.test(x) || (i + 1 < o.length && !/\b(?:no|sin|ni)\b/.test(x) && RX_RE_ACCION.test(x + ' ' + o[i + 1])));
+}
 
 // Las palabras con sentido de un texto (cuatro letras o más, fuera del relleno y de la cortesía), en sus variantes de singular y plural.
 function rxPalabras(texto, norm) {
