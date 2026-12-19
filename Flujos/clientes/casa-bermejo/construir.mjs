@@ -115,6 +115,8 @@ const FORMAS_CONFIG = {
   contactoAviso: /^(\d{6,20}|REEMPLAZAR_[A-Z0-9_]+)$/,
   prefijosPermitidos: /^\d{1,4}(,\d{1,4})*$/,
   telefonosDePrueba: /^(\d{6,20}(,\d{6,20})*|REEMPLAZAR_[A-Z0-9_]+)$/,
+  // Método del texto libre de Haiku para TODO número (orden de Andres, 19/12/2026): `true` lo enciende; `false` o ausente, la compuerta de `telefonosDePrueba` como en main. Se apaga republicando el dato.
+  textoLibreParaTodos: /^(true|false)$/,
   // El ÚNICO modelo de este flujo: gemini-3.5-flash-lite.
   modelo: /^gemini-3\.5-flash-lite$/,
   temperatura: /^(0|1|0\.\d{1,2})$/,

@@ -27,10 +27,17 @@ function vxTenantId() { return vdCampo('catalogoExterno', 'tenantId'); }   // el
 
 // Cómo se presenta el asistente es DATO del comercio (`saludoConIA` de «Config base»; Andres, 01/12/2026: en Casa Bermejo el saludo dice «asistente virtual» a secas). Sin el dato (o distinto de `false`) todo «asistente virtual» sale con «con IA». Lo fija `vxContexto`. «¿Eres un bot?» siempre dice que es una IA (el texto fijo `identidad`).
 let VX_SALUDO_CON_IA = true;
+let VX_METODO_LIBRE = false;   // lo fija `vxContexto` (`vxMetodoLibre`: dato `textoLibreParaTodos` en true); ver `vxSeguro`
 // Un texto que el flujo escribe por su cuenta pasa por aquí: si cayera en NIEGA_IA o afirmara un pago (`CB_PROHIBIDAS`, de `cobro.js`), sale el mínimo (siempre con «con IA»); y todo «asistente virtual» sale con «con IA» salvo que el dato del comercio diga otra cosa.
 function vxSeguro(texto, usted) {
   const crudo = String(texto === undefined || texto === null ? '' : texto);
   const t = usted === true ? utAUsted(crudo) : crudo;
+  // MÉTODO DEL TEXTO LIBRE (19/12/2026): con el método encendido, el texto de Haiku sale entero y las dos redes pasan a las formas duras (pago acreditado e IA), SIN «asesor humano» ni las promesas («lo confirmo con recepción»),
+  // que respalda el pase con recepción (Silvana §0.4 y §5). Con el dato apagado (`textoLibreParaTodos`) las redes son las de main.
+  if (VX_METODO_LIBRE) {
+    if (vxNiegaIaSinAsesorHumano(t) || vxPagoPorRegex(t)) return ctConIA(vdTextoFijo('saludoMinimo'));
+    return VX_SALUDO_CON_IA ? ctConIA(t) : t;
+  }
   if (NIEGA_IA_NORMALIZADO.test(vcNorm(t))) return ctConIA(vdTextoFijo('saludoMinimo'));
   if (CB_PROHIBIDAS.test(cbCanon(t))) return ctConIA(vdTextoFijo('saludoMinimo'));
   return VX_SALUDO_CON_IA ? ctConIA(t) : t;   // pieza común `identidad.js`, 0 mensajes
