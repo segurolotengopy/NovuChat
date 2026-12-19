@@ -119,3 +119,46 @@ describe('tercer ataque: nunca niega ser una IA', () => {
     expect(plegar(textos(t).join('\n'))).not.toMatch(/\b(?:soy (?:una )?persona|no soy (?:un )?(?:bot|robot|ia))\b/);
   });
 });
+
+// DATOS REALES (variante de prueba en vivo, 19/12/2026): textos de Haiku con un pedido EN CURSO (camino n.º 8). Lo informativo y respaldado por el catálogo sale; la promesa pasa con recepción;
+// ninguna oración queda colgada («Sobre lo que pediste:» sin lo que anunciaba). Catálogo de prueba con los nombres y precios que esos textos citan (ficticio, no es el real).
+const REALES = [
+  ['jbl-120', 'Parlante JBL PartyBox 120', 'Parlantes', 4200], ['jbl-130', 'Parlante JBL PartyBox 130', 'Parlantes', 5100],
+  ['tcl-12-onoff', 'Aire acondicionado TCL 12.000 BTU', 'Aires acondicionados', 3480], ['tcl-12-inverter', 'Aire acondicionado TCL 12.000 BTU Inverter', 'Aires acondicionados', 4320],
+  ['sam-qled-55', 'Televisor Samsung QLED 55"', 'Televisores', 5880], ['sam-u8000f-55', 'Televisor Samsung U8000F 55"', 'Televisores', 5320], ['sam-serif-55', 'Televisor Samsung The Serif 55"', 'Televisores', 14400], ['tcl-4k-55', 'Televisor TCL 4K 55"', 'Televisores', 5090],
+].map(([id, nombre, area, precio]) => ({ id, nombre, descripcion: 'Equipo nuevo.', area, precio, moneda: 'BOB', activo: true, precioCentavos: (precio as number) * 100, stock: 5, disponible: true }));
+function realEnCurso(dice: string, q: string) {
+  const m = crear({ catalogo: catalogoOk({ tienda: TIENDA }, REALES as never), modeloDice: modelo(dice, { lineas: [{ id: 'jbl-120', cantidad: 1 }] }) });
+  (m.sd['casabermejo'] ??= {} as never);
+  (m.sd['casabermejo'] as Record<string, Rep>)[ANA] = { ultimoMs: m.ahora() - 1000, carrito: [{ id: 'jbl-120', cantidad: 1, detalle: '' }] };
+  return hablar(m, ANA, mTexto(q));
+}
+describe('datos reales del 19/12/2026, pedido en curso: lo informativo sale', () => {
+  it('«El televisor 55 es Smart?»: salen los cuatro de 55" con su precio', () => {
+    const t = realEnCurso('Sí, los televisores de 55 pulgadas que tenemos son Smart TV 📺. Por ejemplo:\n• Samsung QLED 55" (Bs 5.880): 4K Ultra HD con Smart TV.\n• Samsung U8000F 55" (Bs 5.320): 4K Crystal UHD con Smart TV.\n• Samsung The Serif 55" (Bs 14.400): diseño de Bouroullec con tecnología QLED.\n• TCL 4K 55" (Bs 5.090): 4K con Google TV.\n\nSobre tu parlante JBL PartyBox 120 (Bs 4.200), ¿cómo prefieres recibirlo: recojo en tienda en Bermejo o envío? Y si quieres avanzar, dime a qué modelo de TV te refieres.', 'El televisor 55 es Smart?');
+    const s = textos(t).join('\n');
+    for (const x of ['Samsung QLED 55" (Bs 5.880)', 'Samsung U8000F 55" (Bs 5.320)', 'Samsung The Serif 55" (Bs 14.400)', 'TCL 4K 55" (Bs 5.090)']) expect(s).toContain(x);
+    expect(t.avisos.length).toBe(0);
+  });
+  it('«Aires de 12 btu…»: salen las dos opciones con su precio, sin anuncio colgado', () => {
+    const t = realEnCurso('¡Con gusto! En 12.000 BTU tenemos estas dos opciones, de menor a mayor precio:\n\n• *TCL 12.000 BTU ON/OFF (convencional):* Bs 3.480. Es la opción más económica, enfría rápido.\n• *TCL 12.000 BTU Inverter:* Bs 4.320. Regula la potencia sin apagar el compresor, ahorra más energía y es más silencioso.\n\nAmbos son frío/calor. Incluyen kit completo de instalación con cañerías de cobre, pero *no incluyen la mano de obra* de instalación.\n\nSobre tu pedido actual: el Parlante JBL PartyBox 120 (Bs 4.200) sigue en tu carrito. Y para cerrar, ¿cómo prefieres recibirlo: recojo en tienda?', 'Aires de 12 btu convencional e inverter, más económicos? Son frío/calor y traen instalación?');
+    const s = textos(t).join('\n');
+    expect(s).toContain('Bs 3.480. Es la opción más económica');
+    expect(s).toContain('Bs 4.320. Regula la potencia');
+    for (const linea of s.split('\n')) if (/:\s*$/.test(linea)) expect(s.slice(s.indexOf(linea) + linea.length)).toMatch(/\S/);   // un anuncio con «:» siempre tiene lo que anuncia debajo
+  });
+  it('«Precio … en peso o dólar»: sale el precio en Bs y que no se cobra en otra moneda', () => {
+    const t = realEnCurso('Con gusto le respondo. El Parlante JBL PartyBox 120 tiene un precio de 4.200 Bs. Trabajamos en bolivianos (Bs) para Bolivia, así que no cobramos en pesos ni en dólares por este chat.', 'Precio del parlante JBL PartyBox 120 en peso o dólar');
+    expect(textos(t).join('\n')).toContain('no cobramos en pesos ni en dólares');
+  });
+  it('«Qué costo tiene el pasero?»: «te lo confirmo con recepción» es una promesa: pasa con recepción (aviso + botón)', () => {
+    const t = realEnCurso('🚚 *Pasero:* el precio publicado en la web es solo del equipo. Si me dices a qué ciudad sería, te lo confirmo con recepción.', 'Qué costo tiene el pasero? El precio de la web es final?');
+    expect(t.avisos.length).toBeGreaterThanOrEqual(1);
+    expect(conBoton(t)).toBe(true);
+    expect(plegar(textos(t).join('\n'))).not.toContain('te lo confirmo');
+  });
+  it('NEGADO: «Sobre lo que pediste:» no queda colgado cuando lo que anunciaba se quitó', () => {
+    const t = realEnCurso('¡Hola! Vi tu mensaje. Sobre lo que pediste: lo consulto con el encargado. Y no te preocupes, el parlante sigue en tu pedido.', 'ya no quiero nada');
+    expect(textos(t).join('\n')).not.toContain('Sobre lo que pediste');
+  });
+});

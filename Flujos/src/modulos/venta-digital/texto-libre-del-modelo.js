@@ -52,8 +52,8 @@ function vxRedaccionAmpliada(texto, textoCliente, c) {
     maximo: a.maximo, permitirMontos: true, sinDatosDePago: true, sinAfirmarCompra: true, sinPromesasDeAviso: true, avisoRespaldado: false,
     quienPromete: ['recepcion', 'el equipo', 'una persona', 'la tienda'], textoDelCliente: textoCliente, prohibidos: [VX_PROHIBIDOS_VOZ], maxOraciones: a.maxOraciones, enlacesPermitidos: enlaces,
   };
-  const pulido = cmRedaccionConOpciones(informa, opciones, { prepararRevision: (x) => x.replace(r.lista.length === 0 ? /(?!)/g : new RegExp('(?:' + r.lista.join('|') + ')s?(?! (?:digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)\\b)', 'gi'), 'pieza') });
-  if (pulido === '' || rxLineas(pulido) > a.maxLineas) return '';
+  const pulido = rxSinAnuncioColgado(cmRedaccionConOpciones(informa, opciones, { prepararRevision: (x) => x.replace(r.lista.length === 0 ? /(?!)/g : new RegExp('(?:' + r.lista.join('|') + ')s?(?! (?:digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)\\b)', 'gi'), 'pieza') }));
+  if (pulido === '' || rxLineas(pulido) > a.maxLineas) return '';   // `rxSinAnuncioColgado`: un recorte del filtro común nunca deja «…, ¿cómo prefieres recibirlo:» (prueba real del 19/12/2026)
   // Mencionar un enlace no lo descarta si el enlace va en el texto y es de la lista blanca (el filtro común ya rechazó cualquier otro).
   const conEnlace = (typeof c.enlace === 'string' && c.enlace !== '') || enlaces.some((e) => pulido.indexOf(e) >= 0);
   if (dvRevisar(pulido, { conEnlace: conEnlace, norm: vcNorm }) !== '' || VX_PROHIBIDOS_VOZ.test(vcNorm(pulido))) return '';

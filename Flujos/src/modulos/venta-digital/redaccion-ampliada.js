@@ -16,6 +16,7 @@
 //   rxSinPreguntas(texto, norm)                  el texto SIN las oraciones que preguntan («¿…?») ni las que invitan a contestar («Si quieres, te cuento…», «Así te recomiendo…»); '' si no queda nada con letras.
 //   rxPrometeGestion(texto, palabras)            ¿alguna oración es una GESTIÓN (futuro, plazo, «voy a / déjame», un tercero que actúa, una 1.ª persona que actúa con alguien)? El turno pasa con recepción.
 //   rxSoloInforma(texto, palabras)               el texto sin las oraciones en 1.ª persona de acción, en futuro, de un tercero que actúa o donde el asistente dice quién es ('' si no queda nada).
+//   rxSinAnuncioColgado(texto)                   el texto sin la última oración si termina en «:» (lo que anunciaba se quitó o se recortó).
 //   rxSinLiterales(texto, literales)             el texto sin las apariciones literales de unos datos del comercio (dirección, horario), antes de buscar cifras sin respaldo.
 //   rxConTextoUtil(util, cuerpo)                 lo útil del modelo antes del pase a recepción, si cabe.
 //   rxNiegaLoQueHay(texto, vendibles, d)         ¿alguna cláusula que NIEGA una existencia nombra algo que el catálogo vivo SÍ tiene (una pieza o una categoría)? Es un falso negativo.
@@ -73,8 +74,9 @@ function rxEsTecnica(tokens, i, unidades) {
   return unidades.has(rxPalabraTras(tokens, i));
 }
 
-const RX_RE_BS = /(?:\bbs\.?\s*|\bbob\s*)(\d[\d.,]{0,15})|(\d[\d.,]{0,15})\s*(?:bs\b\.?|bob\b|bolivianos?)/gi;
-const RX_RE_ARS = /(?:\bars\s*|\$\s*)(\d[\d.,]{0,15})|(\d[\d.,]{0,15})\s*(?:ars\b|pesos?\b)/gi;
+// Un importe termina en una cifra: «120, Bs 4.200» no es «120 Bs» (la coma cierra la cifra; tercer ataque, datos reales del 19/12/2026).
+const RX_RE_BS = /(?:\bbs\.?\s*|\bbob\s*)(\d(?:[\d.,]{0,14}\d)?)|(\d(?:[\d.,]{0,14}\d)?)\s*(?:bs\b\.?|bob\b|bolivianos?)/gi;
+const RX_RE_ARS = /(?:\bars\s*|\$\s*)(\d(?:[\d.,]{0,14}\d)?)|(\d(?:[\d.,]{0,14}\d)?)\s*(?:ars\b|pesos?\b)/gi;
 // «total», «sería», «descuento»… seguidos de una cifra: lo dice el código, salvo que la cifra sea técnica («serían ideales los de 12.000 BTU»).
 const RX_RE_CIFRA_DICHA = /\b(?:total|subtotal|descuento|rebaja|ahorro|queda(?:ria|n)? en|ser(?:ia|ian)|saldria|en total)\b/g;
 
@@ -103,12 +105,14 @@ function rxMontosValidos(texto, precios, norm, topes) {
   return true;
 }
 
-// Las cifras «de modelo» de una pieza vendible (las de su nombre, con los miles juntos: «12.000 BTU» → 12000).
+// Las cifras de una pieza vendible: las de su nombre («12.000 BTU» → 12000) y las de su FICHA (la descripción del catálogo: «34 h de batería», «5,9 kg», «640 zonas»; batería de 60, 19/12/2026).
+// La ficha es dato del comercio: respalda una cifra técnica, nunca un precio (eso lo decide `rxEsPrecioSinMoneda` antes).
+function rxSinDecimales(t) { return String(t).replace(/(\d)[,.](\d{1,2})(?!\d)/g, '$1 $2'); }
 function rxCifrasDeLasPiezas(vendibles, norm) {
   const s = new Set();
   for (const v of Array.isArray(vendibles) ? vendibles : []) {
     if (!v || typeof v.nombre !== 'string') continue;
-    for (const w of norm(rxSinMiles(v.nombre)).split(' ')) if (/^\d+$/.test(w)) s.add(w);
+    for (const w of norm(rxSinDecimales(rxSinMiles(v.nombre + ' ' + (typeof v.descripcion === 'string' ? v.descripcion : '')))).split(' ')) if (/^\d+$/.test(w)) s.add(w);
   }
   return s;
 }
@@ -125,9 +129,11 @@ function rxEsPrecioSinMoneda(tokens, i, unidades) {
 function rxNumerosSinRespaldo(texto, vendibles, norm, topes, niega) {
   const t = String(texto === undefined || texto === null ? '' : texto);
   // Los importes se validan aparte (`rxMontosValidos`); la numeración de una lista («1.», «2)») al comienzo de una línea no es una cifra del texto.
-  const sinImportes = t.replace(RX_RE_BS, ' ').replace(RX_RE_ARS, ' ').split('\n').map((l) => l.replace(/^\s*\d{1,2}[.)]\s/, ' ')).join('\n');
+  // «1 ×» es una cantidad (datos reales del 19/12/2026).
+  const sinCitas = t.replace(/\b\d{1,3}\s*[×xX]\s+(?=\p{L})/gu, ' ');
+  const sinImportes = sinCitas.replace(RX_RE_BS, ' ').replace(RX_RE_ARS, ' ').split('\n').map((l) => l.replace(/^\s*\d{1,2}[.)]\s/, ' ')).join('\n');
   const cifras = rxCifrasDeLasPiezas(vendibles, norm);
-  for (const cl of rxSinMiles(rxSinHoras(sinImportes)).split(RX_RE_CORTE_CLAUSULA)) {
+  for (const cl of rxSinDecimales(rxSinMiles(rxSinHoras(sinImportes))).split(RX_RE_CORTE_CLAUSULA)) {   // «5,9 kg» es una cifra decimal, no dos cláusulas
     const n = norm(cl || '');
     if (n === '' || (typeof niega === 'function' && niega(n))) continue;
     const tokens = n.split(' ').filter((x) => x !== '');
@@ -337,12 +343,33 @@ function rxSoloInforma(texto, palabras) {
   const unidas = rxLineasUnidas(texto);
   const lineas = unidas.map((l) => {
     const partes = rxPartes(l);
-    const quedan = partes.filter((o) => rxClaseDeOracion(o, palabras) === '');
+    const clases = partes.map((o) => rxClaseDeOracion(o, palabras));
+    // Una entrada que anuncia lo que sigue («Sobre lo que pediste:») no queda sola si lo que anunciaba se quitó: o sale entera o no sale (sin restos sin sentido). Al final de la línea, lo decide la línea siguiente (abajo).
+    const quedan = partes.filter((o, k) => clases[k] === '' && !(/:\s*$/.test(o) && k < partes.length - 1 && clases[k + 1] !== ''));
     if (quedan.length === partes.length) return l;
     const r = quedan.join(' ').replace(/^[\s,;:—–-]+/, '').trimEnd();
     return /[a-z0-9]/i.test(rxPliegue(r)) ? r.replace(/^((?:[\p{Extended_Pictographic}\uFE0F\u200D]|\s)*)(\p{Ll})/u, (x, a, b) => b.toUpperCase()) : '';
   });
+  // Una línea que anuncia («… lo siguiente:») y cuya continuación se quitó entera, tampoco queda.
+  for (let k = 0; k < lineas.length; k++) {
+    if (!/:\s*$/.test(lineas[k])) continue;
+    let sig = k + 1;
+    while (sig < lineas.length && unidas[sig].trim() === '') sig++;
+    if (sig >= lineas.length || lineas[sig] === '') lineas[k] = rxSinAnuncioColgado(lineas[k]);
+  }
   const t = lineas.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return /[a-z0-9]/i.test(rxPliegue(t)) ? t : '';
+}
+// Sin el ANUNCIO COLGADO del final («… Y para cerrar, ¿cómo prefieres recibirlo:»): si un texto termina en «:», lo que anunciaba se quitó o se recortó; esa última oración se va (o sale entera o no sale).
+function rxSinAnuncioColgado(texto) {
+  let t = String(texto === undefined || texto === null ? '' : texto).trimEnd();
+  for (let i = 0; i < 5 && /:$/.test(t); i++) {
+    const lineas = t.split('\n');
+    const partes = rxPartes(lineas[lineas.length - 1]);
+    partes.pop();
+    lineas[lineas.length - 1] = partes.join(' ').trimEnd();
+    t = lineas.join('\n').trimEnd();
+  }
   return /[a-z0-9]/i.test(rxPliegue(t)) ? t : '';
 }
 // B3 (seguridad, 18/12/2026): las apariciones LITERALES de la dirección y del horario de la tienda se quitan antes de buscar cifras sin respaldo (nunca una lista global de cifras propias).
