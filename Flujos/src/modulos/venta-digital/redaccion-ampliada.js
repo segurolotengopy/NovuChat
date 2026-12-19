@@ -161,12 +161,12 @@ function rxSinPreguntas(texto, norm) {
 // Ir a la tienda («puedes pasar a la tienda») no es una gestión. El texto entra CRUDO (se pliega aquí); `palabras` es la lista `palabrasNoNombre` del comercio (minúsculas sin tildes).
 const RX_GES_VERBO = '(?:consult|pregunt|verific|revis|averigu|confirm|coordin|comunic|deriv|transf[ie]r|avis|llam|escrib|pas(?:ar|arte|arle|arles|arlo|arla|o|amos|e|en|ara|aran|are|aremos|ando)\\b)';
 const RX_GES_HUMANO = 'recepcion(?:ista)?|equipo|tecnic[oa]s?|tienda|local|sucursal|encargad[oa]s?|asesor(?:a|es|as)?|vendedor(?:a|es|as)?|gerente|duen[oa]s?|administracion|administrador(?:a)?|soporte|personal|area|alguien|persona|companer[oa]s?|colegas?|humanos?|agentes?|ejecutiv[oa]s?|responsables?';
-const RX_RE_GES_OBJETO = new RegExp('\\b' + RX_GES_VERBO + '[a-z]*((?:\\s+(?!que\\b|si\\b|porque\\b|pero\\b)[a-z0-9]+){0,4}?)\\s+(con|a|al|para|por)\\s+(?:(?:el|la|los|las|un|una|unos|unas|nuestro|nuestra|nuestros|nuestras|su|sus|mi|mis)\\s+)?([A-Za-z]+)(?:\\s+(de|del)\\s+(?:la\\s+|el\\s+)?([a-z]+))?', 'g');
+const RX_RE_GES_OBJETO = new RegExp('\\b' + RX_GES_VERBO + '[a-z]*((?:\\s+(?!que\\b|si\\b|porque\\b|pero\\b)[a-z0-9]+){0,4}?)\\s+(con|a|al|para|por)\\s+((?:el|la|los|las|un|una|unos|unas|nuestro|nuestra|nuestros|nuestras|su|sus|mi|mis)\\s+)?([A-Za-z]+)(?:\\s+(de|del)\\s+(?:la\\s+|el\\s+)?([a-z]+))?', 'g');
 const RX_RE_GES_SUJETO = new RegExp('\\b(?:la\\s+|el\\s+|un\\s+|una\\s+|nuestro\\s+|nuestra\\s+)?(?:' + RX_GES_HUMANO + ')(?:\\s+(?:de|del)\\s+(?:la\\s+|el\\s+)?[a-z]+)?\\s+(?:se\\s+)?(?:(?:te|le|les|lo|la|los|las)\\s+(?:\\S+\\s+){0,2}?' + RX_GES_VERBO + '|(?:\\S+\\s+){0,2}?' + RX_GES_VERBO + '[a-z]*(?:ara|aran|era|eran|ira|iran)\\b)');
 const RX_RE_GES_PRIMERA = /\b(?:dejame|dejeme|permiteme|permitame|voy a|vamos a|puedo|podemos|podria|podriamos)\s+(?:\w+\s+){0,2}?(?:consult|pregunt|verific|revis|chequ|averigu|pasar(?:te|le|les)?\s+con|comunicar(?:te|le)?\s+con|derivar|transferir|conectar(?:te|le)?\s+con)\w*|\b(?:le|te|les)\s+pregunto\b|\b(?:lo|la|los|las|le|te)\s+(?:verifico|consulto|reviso|averiguo|chequeo)\b|\b(?:te|le|les)\s+(?:paso|comunico|derivo|transfiero|conecto)\s+con\b|\b(?:te|le|les)\s+(?:derivo|transfiero)\b/;
 const RX_RE_GES_HUMANO = new RegExp('^(?:' + RX_GES_HUMANO + ')$');
 // La forma 2 con un NOMBRE PROPIO de sujeto («Carla te escribirá», «Marcos le va a llamar»): mayúscula, fuera de `palabrasNoNombre`.
-const RX_RE_GES_NOMBRE_SUJETO = new RegExp('\\b([A-Z][a-z]{2,})\\s+(?:se\\s+)?(?:te|le|les|lo|la|los|las)\\s+(?:\\S+\\s+){0,2}?' + RX_GES_VERBO, 'gi');
+const RX_RE_GES_NOMBRE_SUJETO = new RegExp('\\b([A-Z][a-z]{2,})\\s+(?:se\\s+)?(?:te|le|les)\\s+(?:\\S+\\s+){0,2}?' + RX_GES_VERBO, 'gi');
 function rxPliegue(t) { return String(t === undefined || t === null ? '' : t).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[¿?¡!.,;:()"«»*_]/g, ' ').replace(/\s+/g, ' ').trim(); }
 function rxOracionPrometeGestion(o, palabras) {
   const p = rxPliegue(o), n = p.toLowerCase();
@@ -177,11 +177,11 @@ function rxOracionPrometeGestion(o, palabras) {
   // La forma 1 se mira sobre el texto con mayúsculas (para el nombre propio) y el verbo en minúsculas.
   const re = new RegExp(RX_RE_GES_OBJETO.source, 'gi');
   for (let m = re.exec(p); m !== null; m = re.exec(p)) {
-    const quien = m[3], q = quien.toLowerCase(), prep = m[2].toLowerCase(), verbo = m[0].slice(0, 3).toLowerCase();
+    const quien = m[4], q = quien.toLowerCase(), prep = m[2].toLowerCase(), verbo = m[0].slice(0, 3).toLowerCase(), conArticulo = m[3] !== undefined;
     if (verbo === 'pas' && (prep === 'a' || prep === 'al' || prep === 'por') && /^(?:tienda|local|sucursal)$/.test(q)) continue;   // ir a la tienda
-    if (q === 'equipo' && !(m[5] && /^(?:ventas|venta|atencion|recepcion|soporte|tienda|trabajo)$/.test(m[5].toLowerCase())) && prep !== 'con' && prep !== 'al') continue;   // «el equipo» también es el producto
+    if (q === 'equipo' && !(m[6] && /^(?:ventas|venta|atencion|recepcion|soporte|tienda|trabajo)$/.test(m[6].toLowerCase())) && prep !== 'con' && prep !== 'al') continue;   // «el equipo» también es el producto
     if (RX_RE_GES_HUMANO.test(q)) return true;
-    if (/^[A-Z][a-z]{2,}$/.test(quien) && !lista.has(q)) return true;   // un nombre propio
+    if (!conArticulo && /^[A-Z][a-z]{2,}$/.test(quien) && !lista.has(q)) return true;   // un nombre propio (con artículo es una pieza: «para la Billetera»)
   }
   return false;
 }

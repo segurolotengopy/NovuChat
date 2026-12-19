@@ -140,6 +140,8 @@ describe('compuerta 2 del #1371: el modelo promete una gestión → pasa con rec
   it('afirma: «puedes pasar a la tienda» y «la garantía del equipo» no son una gestión: no pasan con recepción', () => {
     expect(vacio(`${BASE} Puedes pasar a la tienda a retirarlo.`).avisos).toHaveLength(0);
     expect(vacio(`${BASE} La garantía del equipo es de 36 meses.`).avisos).toHaveLength(0);
+    expect(vacio(`${BASE} Todos los precios fueron revisados esta mañana.`).avisos).toHaveLength(0);   // «Todos los …»: mayúscula de inicio, no un nombre
+    expect(vacio('¿Me confirma su ciudad para la Billetera de cuero?').avisos).toHaveLength(0);   // «la Billetera»: con artículo es una pieza, no una persona
   });
 });
 
