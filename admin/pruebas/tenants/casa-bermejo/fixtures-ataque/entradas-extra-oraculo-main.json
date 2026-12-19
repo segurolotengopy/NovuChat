@@ -1,0 +1,22 @@
+{
+ "sitio con Nota": {
+  "txt": "pbiejblooeohbjja",
+  "avisos": 0,
+  "boton": false
+ },
+ "sitio con Nota, solo informa": {
+  "txt": "pbiejblooeohbjja",
+  "avisos": 0,
+  "boton": false
+ },
+ "no sé + promesa, pedido en curso": {
+  "txt": "bkiaakcmgmalpppk",
+  "avisos": 1,
+  "boton": true
+ },
+ "no sé + promesa, pedido vacío": {
+  "txt": "eaifkidjgmjkahhn",
+  "avisos": 0,
+  "boton": false
+ }
+}
