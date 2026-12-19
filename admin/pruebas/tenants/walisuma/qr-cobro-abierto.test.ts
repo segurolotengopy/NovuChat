@@ -11,9 +11,10 @@ import type { Flujo, J } from '../../lib/flujo';
 import { RAIZ_REPO } from '../../core/fuente-vm';
 import { configBaseDeLosDatos } from './datos-del-comercio';
 import { ANA, ENVIO, PRODUCCION, crear, hablar, modelo, mTexto, panelConQr, panelOk, textos } from './mundo';
-import { GUIONES, correrGuion } from './paridad';
+import { GUIONES, conLosDatosDeHoy, correrGuion } from './paridad';
 
-const ANTES_F = JSON.parse(readFileSync(new URL('../../fixtures/walisuma.main-congelado-2026-11-29.json', import.meta.url), 'utf8')) as Flujo;
+// Los datos del comercio cambiados a propósito (horario, 19/12/2026) van puestos también en el ANTES: el código es el de la copia congelada (`paridad.ts`, `conLosDatosDeHoy`).
+const ANTES_F = conLosDatosDeHoy(JSON.parse(readFileSync(new URL('../../fixtures/walisuma.main-congelado-2026-11-29.json', import.meta.url), 'utf8')) as Flujo);
 const DATOS = JSON.parse(configBaseDeLosDatos()['textos'] as string) as Record<string, string>;
 const FRASE = 'Su QR sigue abierto por el mismo monto de las piezas.';
 const BIL = [{ id: 'billetera-cuero', cantidad: 1 }];

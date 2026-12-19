@@ -52,12 +52,13 @@ const fichaDe = (m: Mundo): J => ((m.sd['walisuma'] ?? {}) as J)[ANA];
 // =========================================================================================== B0 DATOS
 describe('B0 · los datos de Walisuma', () => {
   const cb = DATOS.configBase;
-  it('las tiendas, el horario (lunes a viernes 10 a 19) y el nombre del negocio, como dice el MD', () => {
+  it('las tiendas, el horario (lunes a viernes 10 a 19; sábado La Paz 10 a 17 y Santa Cruz 10 a 15, confirmado el 19/12/2026) y el nombre del negocio', () => {
     expect(cb['nombreNegocio']).toBe('Walisuma');
     expect(cb['tiendaLaPaz']).toBe('Calle Claudio Aliaga #1231, San Miguel, Zona Sur');
     expect(cb['tiendaSantaCruz']).toBe('Av. Marcelo Terceros esq. Flamboyanos (frente al ex Jardín de Asia)');
-    expect(cb['horarioTiendas']).toBe('de lunes a viernes de 10:00 a 19:00');
-    expect([cb['horarioDias'], cb['horarioApertura'], cb['horarioCierre']]).toEqual(['1,2,3,4,5', '10:00', '19:00']);
+    expect(cb['horarioTiendas']).toBe('lun. a vie. 10:00 a 19:00, sáb. La Paz 10:00 a 17:00 y Santa Cruz 10:00 a 15:00');
+    // Imprecisión declarada: el sábado cuenta como «en horario» de 10:00 a 19:00 (un solo cierre para las dos tiendas); el texto que ve la clienta es `horarioTiendas`.
+    expect([cb['horarioDias'], cb['horarioApertura'], cb['horarioCierre']]).toEqual(['1,2,3,4,5,6', '10:00', '19:00']);
   });
   it('la plantilla del aviso es `aviso_pedido_equipo` (APPROVED en Meta, WAM 21/11/2026) con `pedido_registrado` (APPROVED) de respaldo', () => {
     expect([cb['avisoPedidoPlantilla'], cb['avisoPedidoEstado']]).toEqual(['aviso_pedido_equipo', 'APPROVED']);
@@ -189,11 +190,15 @@ describe('B1 · «Pedido confirmado»: frase fija del CÓDIGO, nunca del modelo'
     expect(seguro('Gracias. Pedido confirmado.', permiso)).not.toMatch(/confirmado/);
     expect(seguro('Pedido confirmado.', 'otro permiso')).not.toMatch(/confirmado/);
   });
-  it('fuera de lunes a viernes 10-19 (La Paz) la confirmación dice el horario de la encargada (un dato) y NUNCA promete un plazo «a la brevedad»; dentro, no agrega nada', () => {
-    const sabado = Date.UTC(2026, 9, 10, 14, 0, 0);
-    const fuera = hablar(conQr({ ahoraMs: sabado }), ANA, mImagen({ caption: '' }));
-    expect(fuera.mensajes[0]?.cuerpo).toMatch(/Nuestra encargada atiende de lunes a viernes de 10:00 a 19:00\./);
-    expect(fuera.mensajes[0]?.cuerpo).not.toMatch(/brevedad|se preparará/i);
+  it('fuera del horario (domingo, o sábado pasadas las 19:00, hora de La Paz) la confirmación dice el horario de la encargada (un dato) y NUNCA promete un plazo «a la brevedad»; dentro, no agrega nada', () => {
+    const HORARIO = /Nuestra encargada atiende de lunes a viernes de 10:00 a 19:00, y los sábados de 10:00 a 17:00 en La Paz y de 10:00 a 15:00 en Santa Cruz\./;
+    const domingo = Date.UTC(2026, 9, 11, 14, 0, 0); // domingo 11/10/2026, 10:00 en La Paz
+    const sabadoNoche = Date.UTC(2026, 9, 11, 0, 30, 0); // sábado 10/10/2026, 20:30 en La Paz
+    for (const ahoraMs of [domingo, sabadoNoche]) {
+      const fuera = hablar(conQr({ ahoraMs }), ANA, mImagen({ caption: '' }));
+      expect(fuera.mensajes[0]?.cuerpo).toMatch(HORARIO);
+      expect(fuera.mensajes[0]?.cuerpo).not.toMatch(/brevedad|se preparará/i);
+    }
     const dentro = hablar(conQr(), ANA, mImagen({ caption: '' }));
     expect(dentro.mensajes[0]?.cuerpo).not.toMatch(/brevedad|Nuestra encargada atiende/);
   });

@@ -63,8 +63,11 @@ describe('Etapa 2 · los datos del comercio de Walisuma', () => {
     expect(TEXTOS.length).toBeGreaterThan(60);
     // `textos.cortes` cambió a propósito el 10/12/2026 (texto de rechazo en positivo, `paridad.ts`): se busca su redacción de ANTES, que sí está en el código congelado.
     const NUEVO_CORTES = textosDe((DATOS['textos'] as J)['cortes'])[0];
+    // `derivacionIntros.imagen_sin_coincidencia` cambió a propósito el 19/12/2026 (en positivo, sin «no la encontramos»): se busca su redacción de ANTES, que sí está en el código congelado.
+    const NUEVA_INTRO = textosDe((DATOS['derivacionIntros'] as J)['imagen_sin_coincidencia'])[0];
     const hallados = TEXTOS.filter((t) => CODIGO_CONGELADO.includes(comoLiteralSimple(t)) || CODIGO_CONGELADO.includes(t)
-      || (t === NUEVO_CORTES && CODIGO_CONGELADO.includes('Recibimos su mensaje, pero por este chat solo podemos leer')));
+      || (t === NUEVO_CORTES && CODIGO_CONGELADO.includes('Recibimos su mensaje, pero por este chat solo podemos leer'))
+      || (t === NUEVA_INTRO && CODIGO_CONGELADO.includes('Recibimos su imagen, pero no la encontramos entre las piezas que tenemos disponibles.')));
     expect(hallados.length / TEXTOS.length).toBeGreaterThan(0.95);
   });
   it('NEGADO: ningún texto movido queda en el código de los nodos', () => {
@@ -154,8 +157,10 @@ const FRASES = DATOS['frases'] as Record<string, string>;
 // `fueraDeCatalogo` (reclamo de Silvana, 04/12/2026) es una frase NUEVA: no estaba en el código congelado; su prueba es `reclamo-silvana.test.ts`. Las demás vienen del código de ANTES.
 // `consultaSinDato` (negativa sin respaldo, 08/12/2026) también es NUEVA: su prueba es `reclamo-envio-exterior.test.ts`.
 // `fotoExactaUnaPieza`, `fotoExactaVarias` y `fotoExactaSugerencia` (foto exacta, 07/12/2026) también son NUEVAS: su prueba es `foto-exacta.test.ts`.
+// `imagenSinCoincidencia` cambió a propósito el 19/12/2026 (en positivo, sin «no la encontramos»): su texto de ANTES sí está en el código congelado (el `trozosFueraDeLugar` de abajo lo comprueba con ese texto, `FRASES_DE_ANTES`); su prueba de hoy es `leer-imagen.test.ts`.
 const FRASES_NUEVAS = ['fueraDeCatalogo', 'fotoExactaUnaPieza', 'fotoExactaVarias', 'fotoExactaSugerencia', 'consultaSinDato'];
-const FRASES_DE_ANTES = Object.fromEntries(Object.entries(FRASES).filter(([k]) => !FRASES_NUEVAS.includes(k)));
+const IMAGEN_SIN_COINCIDENCIA_DE_ANTES = 'Recibimos su imagen (parece ser: {DESCRIPCION}), pero no la encontramos entre las piezas que tenemos disponibles.';
+const FRASES_DE_ANTES = { ...Object.fromEntries(Object.entries(FRASES).filter(([k]) => !FRASES_NUEVAS.includes(k))), imagenSinCoincidencia: IMAGEN_SIN_COINCIDENCIA_DE_ANTES };
 const MARCADOR = /\{[A-Z][A-Z0-9_]*\}/g;
 /** Cómo se ve un trozo de plantilla dentro de una cadena de comillas simples del código: barra, comilla y salto de línea, escapados. */
 const comoCadena = (t: string): string => t.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n');

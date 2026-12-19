@@ -25,7 +25,7 @@ describe('el titular de una campaña vigente lleva al producto por código', () 
     const m = crear({ panel: panelOk({ anuncios: [ANUNCIO] }), medio: { clasificacion: imagenDe('Oferta de otra tienda en mochilas') } });
     const cuerpo = textos(hablar(m, ANA, mImagen())).join(' ');
     expect(cuerpo).not.toMatch(/Sí, tenemos|Bs \d/);
-    expect(cuerpo).toMatch(/no la encontramos entre las piezas/); // sin coincidencia con el catálogo: pasa con recepción (leer-imagen.test.ts)
+    expect(cuerpo).toMatch(/identificar esa pieza con precisión/); // sin coincidencia con el catálogo: pasa con recepción (leer-imagen.test.ts)
   });
   it('sin campañas en la consola (o ya vencidas) la imagen no se reconoce como campaña, pero el CATÁLOGO sí la nombra: sale por código con su precio vigente (leer-imagen.test.ts)', () => {
     const m = crear({ panel: panelOk({ anuncios: [] }), medio: { clasificacion: imagenDe('Bufandas de vicuña para este invierno') } });

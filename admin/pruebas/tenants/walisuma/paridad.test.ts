@@ -17,14 +17,15 @@ import { PRODUCCION, CARPETA } from './mundo';
 import { TABLA_DE_PLANES } from './derivacion';
 import {
   DIFERENCIAS_DECLARADAS, GUIONES, GUIONES_PENDIENTES, canonico, comparar, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
-  type DiferenciaDeclarada, type Huella, type ResultadoGuion,
+  asignacionesConLosDatosDeHoy, conLosDatosDeHoy, type DiferenciaDeclarada, type Huella, type ResultadoGuion,
 } from './paridad';
 
 // ------------------------------------------------------------------------------------------------ las dos copias
 const BYTES_CONGELADOS = readFileSync(new URL('../../fixtures/walisuma.main-congelado-2026-11-29.json', import.meta.url));
 /** El sha256 de `Flujos/clientes/walisuma/walisuma.json` en origin/main 58806f6c (29/11/2026). La copia congelada NO se actualiza durante la migración. */
 const SHA256_CONGELADO = '7e5d86307f23990fdd866f91e19277f708ee43367727d009c02ea65a2dd9d745';
-const ANTES_F = JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo;
+/** El código de ANTES es el de la copia congelada; los datos del comercio cambiados a propósito el 19/12/2026 (horario, `paridad.ts`) van puestos también en el ANTES: cada guion compara código contra código con el mismo dato. */
+const ANTES_F = conLosDatosDeHoy(JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo);
 const AHORA_F: Flujo = PRODUCCION;
 const clonar = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
@@ -112,7 +113,8 @@ function diferenciasConLaCopia(ahoraConFoto: Flujo): string[] {
       if (nombre === 'Config base' && k === 'assignments') {
         const la = ((a[k] as J)['assignments'] as J[]); const lb = ((b[k] as J)['assignments'] as J[]);
         if (jsonDe({ ...(a[k] as J), assignments: [] }) !== jsonDe({ ...(b[k] as J), assignments: [] })) d.push('Config base: cambió algo de las asignaciones fuera de la lista');
-        if (jsonDe(la) !== jsonDe(lb.slice(0, la.length))) d.push('Config base: cambió una asignación que ya existía');
+        // 19/12/2026: SOLO `contactoAviso`, `horarioTiendas` y `horarioDias` pueden valer lo que dicen los datos de hoy (horario con el sábado); cualquier otro valor existente, o esos tres con otro valor, se delata.
+        if (jsonDe(asignacionesConLosDatosDeHoy(la)) !== jsonDe(lb.slice(0, la.length))) d.push('Config base: cambió una asignación que ya existía');
         const nuevas = lb.slice(la.length);
         const esperadas = CLAVES_DE_LA_ETAPA.map((c) => ({ id: `dt-${c}`, name: c, type: 'string', value: jsonDe(DATOS_DE_LA_ETAPA[c]) }));
         if (jsonDe(nuevas) !== jsonDe(esperadas)) d.push(`Config base: las asignaciones nuevas no son exactamente las declaradas (${CLAVES_DE_LA_ETAPA.map((c) => `dt-${c}`).join(', ')}): ${nuevas.map((n) => String(n['id'])).join(', ')}`);

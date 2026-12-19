@@ -116,7 +116,18 @@ const TEXTO_DE_RECHAZO = (guion: string, turno: number): DiferenciaDeclarada[] =
   porque: 'el texto fijo de rechazo (`textos.cortes`) dice en positivo lo que el cliente sí puede mandar, sin «solo»',
   autorizadoPor: 'Andres, por botón «Más corto», 10/12/2026 (reclamo sobre el texto de rechazo)',
 }));
+/**
+ * IMAGEN SIN COINCIDENCIA EN POSITIVO (19/12/2026; tanda 1 de datos de Walisuma): el dato `frases.imagenSinCoincidencia` pasa de «Recibimos su imagen (parece ser: …), pero no la encontramos entre las piezas que tenemos disponibles.» a
+ * «Gracias por su imagen (parece ser: …). Nuestra encargada puede ayudarle a identificar esa pieza con precisión.». Un mensaje, igual que antes (0 agregados), con el mismo aviso y el mismo botón; solo cambia ese texto, en el turno 16 del guion.
+ * `leer-imagen.test.ts` prueba la conducta; `etapa-3b.test.ts`, que el código de ahora, con el texto de antes, da el de la copia congelada.
+ */
+const IMAGEN_SIN_COINCIDENCIA = (guion: string, turno: number): DiferenciaDeclarada[] => ['ingesta[1].cuerpo.texto', 'llamadas[8].cuerpo.interactive.body.text', 'llamadas[9].cuerpo.texto', 'mensajes[0].payload.interactive.body.text'].map((campo) => ({
+  guion, turno, campo,
+  porque: 'el texto fijo de la imagen sin coincidencia (`frases.imagenSinCoincidencia`) dice en positivo que la encargada puede identificar la pieza, sin «no la encontramos»',
+  autorizadoPor: 'Andres, orden del 19/12/2026 de aplicar los ajustes de Silvana a Walisuma (tanda 1 de datos; encargo de la Principal del 19/12)',
+}));
 export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
+  ...IMAGEN_SIN_COINCIDENCIA('derivacion-por-motivo', 16),
   ...TEXTO_DE_RECHAZO('medios', 9),
   ...GUIONES_CON_MODELO.flatMap((g) => PRODUCTO_BUSCADO(g, 5)), ...PRODUCTO_BUSCADO('medios', 7),
   ...GUIONES_CON_MODELO.flatMap((g) => PROMPT_EN_POSITIVO(g, 5)), ...PROMPT_EN_POSITIVO('medios', 7),
@@ -271,6 +282,25 @@ function huellaDe(t: ResultadoTurno, escrituras: J[], llamadas: J[]): Huella {
   }) as Huella;
 }
 
+// ------------------------------------------------------------------------------------------------ datos del comercio cambiados a propósito (19/12/2026)
+/**
+ * HORARIO DE WALISUMA (19/12/2026; confirmado por el comercio, sin fecha de fin): las dos tiendas abren de lunes a viernes de 10:00 a 19:00 y el sábado La Paz de 10:00 a 17:00 y Santa Cruz de 10:00 a 15:00. Cambian TRES valores que YA existían
+ * en «Config base» de la copia congelada: `horarioTiendas` (el texto que ve la clienta), `horarioDias` (suma el sábado: imprecisión declarada, el sábado de 15:00 o 17:00 a 19:00 cuenta como «en horario») y `contactoAviso` (solo el rótulo de
+ * reemplazo, que pasó a ser propio de Walisuma; las suites lo pisan con `REC`, no se ve en ningún turno). Son DATOS del tenant, no código: la copia congelada es la fuente del código de ANTES, y su ANTES se corre con estos mismos datos
+ * (`conLosDatosDeHoy`), de modo que cada guion compara código contra código con el mismo dato en los dos lados. Nada más se toca: cualquier otro valor de «Config base» sigue pidiendo igualdad exacta (`paridad.test.ts`, negado).
+ */
+const DATOS_DE_HOY = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../scripts/datos/walisuma/walisuma.json'), 'utf8')) as { configBase: Record<string, string> };
+export const VALORES_DE_CONFIG_BASE_CAMBIADOS: Record<string, string> = Object.fromEntries(['contactoAviso', 'horarioTiendas', 'horarioDias'].map((k) => [k, String(DATOS_DE_HOY.configBase[k])]));
+/** Las asignaciones de «Config base» con los tres valores declarados puestos a los de hoy (sin tocar el resto). */
+export const asignacionesConLosDatosDeHoy = <T extends { name: string; value: unknown }>(asignaciones: T[]): T[] => asignaciones.map((a) => (a.name in VALORES_DE_CONFIG_BASE_CAMBIADOS ? { ...a, value: VALORES_DE_CONFIG_BASE_CAMBIADOS[a.name] } : a));
+/** La copia congelada (o cualquier flujo de ANTES) con los datos del comercio de hoy en «Config base»; el código es el de ANTES, intacto. */
+export function conLosDatosDeHoy(flujo: Flujo): Flujo {
+  const x = JSON.parse(JSON.stringify(flujo)) as Flujo;
+  const n = x.nodes.find((y) => y.name === 'Config base')!;
+  const a = (n.parameters as J)['assignments'] as { assignments: { name: string; value: unknown }[] };
+  a.assignments = asignacionesConLosDatosDeHoy(a.assignments);
+  return x;
+}
 export const correrTodos = (flujo: Flujo, guiones: Guion[] = GUIONES): ResultadoGuion[] => guiones.map((g) => correrGuion(flujo, g));
 
 // ------------------------------------------------------------------------------------------------ utilidades de los guiones

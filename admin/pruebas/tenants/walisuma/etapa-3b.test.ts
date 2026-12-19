@@ -12,7 +12,7 @@ import type { Flujo, J } from '../../lib/flujo';
 import { RAIZ_REPO, leerFuentes } from '../../core/fuente-vm';
 import { configBaseDeLosDatos } from './datos-del-comercio';
 import { PRODUCCION, PRUEBA } from './mundo';
-import { GUIONES, comparar, correrTodos } from './paridad';
+import { GUIONES, comparar, conLosDatosDeHoy, correrTodos } from './paridad';
 
 const CONGELADO = JSON.parse(readFileSync(new URL('../../fixtures/walisuma.main-congelado-2026-11-29.json', import.meta.url), 'utf8')) as Flujo;
 const codigoDe = (f: Flujo, nodo: string): string => String((f.nodes.find((n) => n.name === nodo)!.parameters as J)['jsCode']);
@@ -40,18 +40,54 @@ function cargar(f: Flujo, base: Record<string, string> | null = DATOS(), extras:
 const ANTES = cargar(CONGELADO);
 const EXTRAS_AHORA = ['CB_PROHIBIDAS', 'cbCanon', 'vdPlantilla'];
 const AHORA = cargar(PRODUCCION, DATOS(), EXTRAS_AHORA);
+/**
+ * Dos textos del comercio cambiaron A PROPÓSITO el 19/12/2026 (Walisuma, en positivo y con el horario del sábado): `frases.imagenSinCoincidencia` y `textos.fueraDeHorario`. La copia congelada trae los de antes como constantes.
+ * La equivalencia se prueba con el código de AHORA leyendo los textos de ANTES (si el código cambiara algo más, se delataría); que los de hoy SON distintos y solo en esos dos puntos lo prueba el bloque «diferencias declaradas».
+ */
+const TEXTO_DE_ANTES = {
+  imagenSinCoincidencia: 'Recibimos su imagen (parece ser: {DESCRIPCION}), pero no la encontramos entre las piezas que tenemos disponibles.',
+  fueraDeHorario: 'Nuestra encargada atiende de lunes a viernes de 10:00 a 19:00.',
+  introImagenSinCoincidencia: 'Recibimos su imagen, pero no la encontramos entre las piezas que tenemos disponibles.',
+};
+function datosConLosTextosDeAntes(): Record<string, string> {
+  const d = DATOS();
+  const frases = JSON.parse(d['frases'] as string) as Record<string, string>; frases['imagenSinCoincidencia'] = TEXTO_DE_ANTES.imagenSinCoincidencia;
+  const textos = JSON.parse(d['textos'] as string) as Record<string, string>; textos['fueraDeHorario'] = TEXTO_DE_ANTES.fueraDeHorario;
+  const intros = JSON.parse(d['derivacionIntros'] as string) as Record<string, string>; intros['imagen_sin_coincidencia'] = TEXTO_DE_ANTES.introImagenSinCoincidencia;
+  return { ...d, frases: JSON.stringify(frases), textos: JSON.stringify(textos), derivacionIntros: JSON.stringify(intros) };
+}
+const AHORA_CON_LOS_TEXTOS_DE_ANTES = cargar(PRODUCCION, datosConLosTextosDeAntes(), EXTRAS_AHORA);
 
 // ------------------------------------------------------------------------------------------------ equivalencia con ANTES (punto 2: el texto es exactamente el que armaba el código)
 describe('cada frase armada con `wlFrase` da el MISMO texto que la función de ANTES (copia congelada), en un corpus', () => {
   // Los motivos que la copia congelada (29/11/2026) no conocía: `pieza_unica` (fotos de campaña, 03/12/2026) no tiene «antes» con qué compararse; su texto lo prueba `fotos-de-campana.test.ts`.
   const intros = Object.keys(JSON.parse(DATOS()['derivacionIntros'] as string) as J).filter((m) => m !== 'pieza_unica');
   const igual = (nombre: string, args: unknown[]): void => {
-    expect(JSON.stringify(AHORA[nombre]!(...args)), `${nombre}(${JSON.stringify(args)})`).toBe(JSON.stringify(ANTES[nombre]!(...args)));
+    expect(JSON.stringify(AHORA_CON_LOS_TEXTOS_DE_ANTES[nombre]!(...args)), `${nombre}(${JSON.stringify(args)})`).toBe(JSON.stringify(ANTES[nombre]!(...args)));
   };
   it('control: las dos cargas son distintas (ANTES trae los textos como constantes; AHORA los lee de «Config base»)', () => {
     expect(prefijo(codigoDe(CONGELADO, 'Armar mensajes'))).not.toContain('function vdFrase(');
     expect(prefijo(codigoDe(PRODUCCION, 'Armar mensajes'))).toContain('function vdFrase(');
     expect(prefijo(codigoDe(PRODUCCION, 'Armar mensajes'))).toContain('function ctFrase(');
+  });
+  it('diferencias declaradas (19/12/2026): con los datos de hoy, SOLO cambian la frase de la imagen sin coincidencia y el aviso de fuera de horario; con cualquier otro motivo o resultado, el texto es el de ANTES', () => {
+    const hoy = (n: string, a: unknown[]): string => JSON.stringify(AHORA[n]!(...a));
+    const antes = (n: string, a: unknown[]): string => JSON.stringify(ANTES[n]!(...a));
+    // la imagen sin coincidencia: cambia, y el texto de hoy no trae la negación de antes ni la promesa de «le confirma»
+    expect(hoy('wlTextoDerivacion', ['imagen_sin_coincidencia', true, 'un sillón de cuero'])).toContain('Gracias por su imagen (parece ser: un sillón de cuero). Nuestra encargada puede ayudarle a identificar esa pieza con precisión.');
+    expect(hoy('wlTextoDerivacion', ['imagen_sin_coincidencia', true, 'un sillón de cuero'])).not.toMatch(/no la encontramos/);
+    expect(hoy('wlTextoDerivacion', ['imagen_sin_coincidencia', true, 'un sillón de cuero'])).not.toBe(antes('wlTextoDerivacion', ['imagen_sin_coincidencia', true, 'un sillón de cuero']));
+    // la intro sin descripción: cambia, en positivo
+    expect(hoy('wlTextoDerivacion', ['imagen_sin_coincidencia', true, ''])).toContain('Gracias por su imagen. Nuestra encargada puede ayudarle a identificar esa pieza con precisión.');
+    expect(hoy('wlTextoDerivacion', ['imagen_sin_coincidencia', true, ''])).not.toMatch(/no la encontramos/);
+    expect(hoy('wlTextoDerivacion', ['imagen_sin_coincidencia', true, ''])).not.toBe(antes('wlTextoDerivacion', ['imagen_sin_coincidencia', true, '']));
+    // el aviso de fuera de horario: cambia, con el sábado de cada tienda
+    const fuera = ['cuadra', null, '', true, { codigo: 'WAL-261005-001', fueraDeHorario: true }];
+    expect(hoy('wlTextoComprobante', fuera)).toContain('Nuestra encargada atiende de lunes a viernes de 10:00 a 19:00, y los sábados de 10:00 a 17:00 en La Paz y de 10:00 a 15:00 en Santa Cruz.');
+    expect(hoy('wlTextoComprobante', fuera)).not.toBe(antes('wlTextoComprobante', fuera));
+    // y lo demás NO cambia: un motivo distinto y un comprobante dentro de horario
+    expect(hoy('wlTextoDerivacion', ['quiere_hablar', true, 'x'])).toBe(antes('wlTextoDerivacion', ['quiere_hablar', true, 'x']));
+    expect(hoy('wlTextoComprobante', ['cuadra', null, '', true, { codigo: 'WAL-261005-001' }])).toBe(antes('wlTextoComprobante', ['cuadra', null, '', true, { codigo: 'WAL-261005-001' }]));
   });
   it('wlTextoDerivacion: cada motivo, cada resultado del aviso y descripciones con `$`, llaves y mucho texto', () => {
     let n = 0;
@@ -208,6 +244,7 @@ describe('cada frase se alcanza en algún guion de la red de paridad (si no, la 
   /** Frases que NINGÚN guion alcanza, y por qué (no se inventa un guion imposible). Cada una debe seguir sin alcanzarse: si un guion la alcanza, sobra. */
   const SIN_GUION: Record<string, string> = {
     avisoTiendaAConfirmar: 'el aviso del recojo exige la ciudad de la tienda para completar la entrega: la rama «sin dirección de tienda ni ciudad» no se alcanza',
+    imagenSinCoincidencia: 'texto CAMBIADO a propósito el 19/12/2026 (en positivo): el flujo de ANTES dice el de antes; su equivalencia con los datos de ANTES la prueba `igual` de arriba y el bloque «diferencias declaradas»; su conducta, leer-imagen.test.ts',
     fueraDeCatalogo: 'frase NUEVA del reclamo de Silvana (04/12/2026): el flujo de ANTES no la dice; la prueba es reclamo-silvana.test.ts',
     consultaSinDato: 'frase NUEVA de la negativa sin respaldo (08/12/2026): el flujo de ANTES no la dice; la prueba es reclamo-envio-exterior.test.ts',
     fotoExactaUnaPieza: 'frase NUEVA de la foto exacta (07/12/2026): el flujo de ANTES no la dice; la prueba es foto-exacta.test.ts',
@@ -216,7 +253,7 @@ describe('cada frase se alcanza en algún guion de la red de paridad (si no, la 
   };
   const enJson = (p: string): RegExp => new RegExp(JSON.stringify(p).slice(1, -1).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\\{[A-Z][A-Z0-9_]*\\\}/g, '[^]{0,600}?'));
   const cuerpo = (() => {
-    const antes = correrTodos(CONGELADO);
+    const antes = correrTodos(conLosDatosDeHoy(CONGELADO));
     return antes.map((g) => g.turnos.map((t) => JSON.stringify({ m: t.mensajes, a: t.avisos, q: t.modelo })).join('\n')).join('\n');
   })();
   it('cada plantilla aparece, con sus valores, en lo que el flujo de ANTES manda al cliente, al comercio o al modelo en algún guion', () => {
@@ -346,7 +383,7 @@ describe('los tres guiones nuevos de la red de paridad tienen dientes: cambiar u
     const frases = JSON.parse(a.value) as Record<string, string>; cambio(frases); a.value = JSON.stringify(frases);
     return x;
   };
-  const antes = correr(CONGELADO);
+  const antes = correr(conLosDatosDeHoy(CONGELADO));
   const dif = (ahora: ReturnType<typeof correrTodos>): string[] => [...new Set(comparar(antes, ahora).map((d) => d.guion))].sort();
   it('control: sin cambio, 0 diferencias en los tres guiones', () => {
     expect(comparar(antes, correr(PRODUCCION))).toEqual([]);

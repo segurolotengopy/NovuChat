@@ -141,19 +141,19 @@ describe('el flujo de Walisuma con `imagenesDeProducto` (sin el nodo de comparac
     const { t } = turno(imagen({ descripcion: 'un sillón de cuero en una sala' }));
     expect(plan(t)).toBe('catalogo_web');
     expect(t.avisos).toHaveLength(0);
-    expect(cuerpo(t)).not.toMatch(/no la encontramos/);
+    expect(cuerpo(t)).not.toMatch(/no la encontramos|identificar esa pieza con precisión/);
   });
   it('NEGADO: sin el enlace del catálogo queda lo de hoy (la lista de las dos piezas y la recepción)', () => {
     const sin = panel({ catalogoWeb: { activo: false, derivar: false } });
     expect(cuerpo(turno(imagen({ descripcion: INDIVIDUALES }), sin).t)).toMatch(/Individuales Tacana: Bs/);
-    expect(cuerpo(turno(imagen({ descripcion: 'un sillón de cuero en una sala' }), sin).t)).toMatch(/no la encontramos/);
+    expect(cuerpo(turno(imagen({ descripcion: 'un sillón de cuero en una sala' }), sin).t)).toMatch(/identificar esa pieza con precisión/);
   });
   it('NEGADO: sin el dato `imagenesDeProducto` (la salida es idéntica a la de hoy: la lista de las dos piezas y la recepción)', () => {
     const a = turno(imagen({ descripcion: INDIVIDUALES }), panel(), { imagenesDeProducto: '' });
     expect(plan(a.t)).toBe('imagen_piezas');
     expect(cuerpo(a.t)).toMatch(/Individuales Tacana: Bs/);
     const b = turno(imagen({ descripcion: 'un sillón de cuero en una sala' }), panel(), { imagenesDeProducto: '' });
-    expect(cuerpo(b.t)).toMatch(/no la encontramos/);
+    expect(cuerpo(b.t)).toMatch(/identificar esa pieza con precisión/);
   });
   it('el botón del catálogo sale con una foto de producto aunque el catálogo ya se haya ofrecido (`catalogoSiempre`)', () => {
     const m = crear({ panel: panel(), medio: { clasificacion: imagen({ descripcion: LLAVERO }) } as never });

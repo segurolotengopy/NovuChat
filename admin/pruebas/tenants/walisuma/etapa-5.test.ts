@@ -11,9 +11,10 @@ import { leerFuentes } from '../../core/fuente-vm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Flujo, J } from '../../lib/flujo';
 import { ANA, CARPETA, ENTREGA, PID, PRODUCCION, crear, hablar, mTexto, modelo, panelOk, textos } from './mundo';
-import { DIFERENCIAS_DECLARADAS, GUIONES, compararConDetalle, correrTodos, type ResultadoGuion } from './paridad';
+import { DIFERENCIAS_DECLARADAS, GUIONES, compararConDetalle, conLosDatosDeHoy, correrTodos, type ResultadoGuion } from './paridad';
 
-const ANTES_F = JSON.parse(readFileSync(new URL('../../fixtures/walisuma.main-congelado-2026-11-29.json', import.meta.url), 'utf8')) as Flujo;
+// Los datos del comercio cambiados a propósito (horario, 19/12/2026) van puestos también en el ANTES: el código es el de la copia congelada (`paridad.ts`, `conLosDatosDeHoy`).
+const ANTES_F = conLosDatosDeHoy(JSON.parse(readFileSync(new URL('../../fixtures/walisuma.main-congelado-2026-11-29.json', import.meta.url), 'utf8')) as Flujo);
 let ANTES: ResultadoGuion[] = [];
 let AHORA: ResultadoGuion[] = [];
 beforeAll(() => { ANTES = correrTodos(ANTES_F); AHORA = correrTodos(PRODUCCION); }, 240_000);
