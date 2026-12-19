@@ -60,6 +60,8 @@ function vxRedaccionAmpliada(texto, textoCliente, c) {
   // Red de respaldo (compuerta 2 del #1371): si algo de lo que quedó todavía niega IMPLÍCITAMENTE ser una IA, no sale nada (pieza común `core/texto/niega-ia-implicita.js` con los DATOS del comercio).
   if (vxNiegaIaImplicita(pulido)) return '';
   if (!rxMontosValidos(pulido, vxPreciosPorMoneda(c), vcNorm, a)) return '';
+  // Tercer ataque (19/12/2026): también con un pedido EN CURSO, una cifra sin respaldo («120 dólares», «27 lucas») no sale (antes solo se miraba con el pedido vacío, en `vxTextoLibre`).
+  if (rxNumerosSinRespaldo(vxSinDatosDelComercio(pulido, c), c.vendibles, vcNorm, a, (n) => vxNiegaExistencia(n))) return '';
   return mtFormatearMontos(mtConPrecios(utLimitarEmojis(pulido, vxTopeEmojis(c.base)), c.vendibles), c.vendibles);
 }
 // Negación IMPLÍCITA de ser una IA (prohibición 4): la expresión de la marca y la firma con nombre propio, con los datos del comercio. Sin esos datos, falla en voz alta (no pasa nada sin revisar).
@@ -126,6 +128,6 @@ function vxTextoLibre(texto, textoCliente, c, propuestas) {
   if (rxPreciosCruzados(mtNombrarIds(tmLimpiar(texto), c.vendibles), vxPiezasConPrecios(c))) return '';   // sobre lo que ESCRIBIÓ el modelo, antes de que el código complete precios
   const sel = vxCz.seleccion(textoCliente, c.vendibles);
   const coinciden = sel && Array.isArray(sel.todas) ? sel.todas.map((x) => x.v) : [];
-  if (coinciden.length > 0 && (!rxNombraAlguna(t, coinciden, vcNorm) || (!vxNiegaExistencia(t) && rxNombraOtras(t, coinciden, c.vendibles, vcNorm)) || !rxAgregaInformacion(t, coinciden, vcNorm))) return '';
+  if (coinciden.length > 0 && (!(rxNombraAlguna(t, coinciden, vcNorm) || rxNombraPorPalabraPropia(t, coinciden, c.vendibles.filter((v) => coinciden.indexOf(v) < 0), vcNorm)) || (!vxNiegaExistencia(t) && rxNombraOtras(t, coinciden, c.vendibles, vcNorm)) || !rxAgregaInformacion(t, coinciden, vcNorm))) return '';
   return t;
 }
