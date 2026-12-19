@@ -19,13 +19,19 @@ const CONTADOR = `tenants/${FOGON}/contadores/catalogo`;
 
 const cifra = (page: Page) => page.locator('.uso-plan-cifra');
 const uso = (page: Page) => page.locator('.uso-plan');
-const agregar = (page: Page) => page.getByRole('button', { name: 'Agregar', exact: true });
+/** El alta vive arriba de la lista, cerrada tras «Agregar producto»: `abrir` la deja abierta y todo se busca DENTRO del formulario. */
+const alta = (page: Page) => page.locator('#catalogo-agregar-campos');
+const agregar = (page: Page) => alta(page).getByRole('button', { name: 'Agregar', exact: true });
+const nombreDelAlta = (page: Page) => alta(page).getByLabel('Nombre', { exact: true });
 
 async function abrir(page: Page, consulta = ''): Promise<void> {
   await entrar(page, USUARIOS.adminFogon);
   await page.goto(`${URL_CATALOGO}${consulta}`);
   await expect(page.getByRole('heading', { name: 'Productos', exact: true })).toBeVisible();
   await expect(cifra(page)).toBeVisible();
+  const abrirAlta = page.getByRole('button', { name: 'Agregar producto', exact: true });
+  await abrirAlta.click();
+  await expect(abrirAlta).toHaveAttribute('aria-expanded', 'true');
 }
 
 async function sembrarN(n: number): Promise<void> {
@@ -35,8 +41,8 @@ async function sembrarN(n: number): Promise<void> {
 }
 
 async function darDeAlta(page: Page, nombre: string): Promise<void> {
-  await page.getByLabel('Nombre').last().fill(nombre);
-  await page.getByLabel(/^Precio/).last().fill('10');
+  await nombreDelAlta(page).fill(nombre);
+  await alta(page).getByLabel(/^Precio/).fill('10');
   await agregar(page).click();
   await expect(page.getByText('Agregado. El asistente lo ofrece desde ahora.')).toBeVisible();
 }
@@ -128,8 +134,8 @@ test.describe('PRO-10 · Límite de productos por plan (pantalla)', () => {
     await expect(page.getByText('No se puede agregar: su plan admite 100 productos y ya tiene 100.')).toBeVisible();
 
     // Intentar igual con el teclado: el botón deshabilitado también bloquea el envío con Enter.
-    await page.getByLabel('Nombre').last().fill('Taco de contrabando');
-    await page.getByLabel('Nombre').last().press('Enter');
+    await nombreDelAlta(page).fill('Taco de contrabando');
+    await nombreDelAlta(page).press('Enter');
     await expect(page.getByText('Agregado.')).toHaveCount(0);
     expect(await existeItem(FOGON, 'taco-de-contrabando')).toBe(false);
     expect(await leerContadorCatalogo(FOGON)).toBe(100);

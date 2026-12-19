@@ -8,7 +8,7 @@
 
 | Campo | Valor hoy |
 |---|---|
-| **Qué contiene hoy** | `catalogo`, `fotosCatalogo`, `contadores/catalogo`, `limiteCatalogo.ts`, `imagenCatalogo.ts`, importación, resumen al prompt; `Catalogo.tsx` (1.854 líneas) |
+| **Qué contiene hoy** | `catalogo`, `fotosCatalogo`, `contadores/catalogo`, `limiteCatalogo.ts`, `imagenCatalogo.ts`, importación, resumen al prompt; `Catalogo.tsx` (2.011 líneas) |
 | **Depende de** | — |
 | **Límite por plan** | productos (20 / 100 / 500). Hecho el 15/09 en `firestore.rules` al crear o borrar un producto, en el mismo lote que el contador `contadores/catalogo`; la importación en lote por la callable `importarCatalogo` (`limiteCatalogo.ts`). Ver `limites.md` |
 | **Configuración** | campos del catálogo dentro de `config/negocio` hoy; lista blanca por manifiesto en F2 |
@@ -29,8 +29,8 @@ Carpetas destino (F2): `admin/functions/src/modulos/<m>/`,
 
 ## Piezas de la consola que van con este módulo
 
-`modulos/productos/xlsx.ts` y `modulos/productos/foto.ts` (`Analisis/41` §5.3); `csv.ts` pasó a `central/lib/` porque también la usa Captación (F2, módulos). Storage:
-`fotosCatalogo` con `docs/seguridad/reglas-storage.md`.
+`modulos/productos/xlsx.ts` y `modulos/productos/foto.ts` (`Analisis/41` §5.3); `csv.ts` pasó a `central/lib/` porque también la usa Captación (F2, módulos). Las fotos subidas
+viven en Firestore, no en Storage: `tenants/{t}/fotosCatalogo/{itemId}`, con un único escritor en la consola (`guardarFotoSubida`, usado por la fila, la importación y el alta). El alta (botón «Agregar producto» / «Agregar servicio», arriba de la lista) guarda la foto después de crear el ítem.
 
 ## Nombres de producto y el modelo (24/10/2026, seguridad)
 
