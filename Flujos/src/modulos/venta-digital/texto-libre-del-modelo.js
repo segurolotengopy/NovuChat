@@ -30,6 +30,15 @@ function vxEnlacesDelTurno(c, topes) {
   return rxEnlacesPermitidos(topes.enlaces, [grupo, mapa, typeof c.enlace === 'string' ? c.enlace : '']);
 }
 // La redacción del modelo (reemplaza a `vxRedaccion` en esta pieza): el mismo orden de siempre (limpiar, ids a nombres, datos que no se piden, pulir y el filtro común, la voz, los detectores y los importes) con los topes ampliados.
+// COMPUERTA «SOLO NÚMEROS DE PRUEBA» (botón de Andres, 18/12/2026, «Solo números de prueba»): el texto libre del modelo (ajustes n.º 7, n.º 8 y n.º 2 de la nota) solo llega a los teléfonos de
+// `telefonosDePrueba` del comercio (dato de «Config base»; en producción manda el valor vivo). A cualquier otro número le responde el código como en main. Lista vacía, ausente o un número
+// que no está = nadie: falla cerrada. Se compara por dígitos (con o sin «+», espacios o guiones).
+function vxTextoLibreHabilitado(c) {
+  const digitos = (x) => String(x === undefined || x === null ? '' : x).replace(/\D/g, '');
+  const lista = String((c && c.base && c.base.telefonosDePrueba) || '').split(',').map(digitos).filter((x) => x.length >= 6);
+  const from = digitos(c && c.from);
+  return from.length >= 6 && lista.includes(from);
+}
 function vxRedaccionAmpliada(texto, textoCliente, c) {
   const r = vxRedaccionDelComercio();
   const a = vxTopesAmpliados();
@@ -94,6 +103,7 @@ function vxNiegaLoQueHay(texto, c) {
 }
 // n.º 7: el texto del modelo con el pedido VACÍO y sin cambio, o '' si no puede salir (entonces responde el código, como antes).
 function vxTextoLibre(texto, textoCliente, c, propuestas) {
+  if (!vxTextoLibreHabilitado(c)) return '';   // fuera de la lista de prueba: responde el código (main)
   if (typeof texto !== 'string' || texto.trim() === '') return '';
   // Una línea que no es una pieza vendible es una pieza inventada: su texto no sale.
   if (Array.isArray(propuestas) && propuestas.some((l) => !l || typeof l !== 'object' || typeof l.id !== 'string' || !c.vendibles.some((v) => v.id === l.id))) return '';

@@ -158,7 +158,9 @@ const RUTAS = [...CONFIG.comun, ...CONFIG.librerias, ...(CONFIG.paquetes['filtro
 const L = vm.runInNewContext(`function cnPrimero() { return null; }\n${leerFuentes(RUTAS)}\ncnPrimero = function (n) { return n === 'Config base' ? __CB__ : null; };\n({ vxRedaccionAmpliada, vxTextoLibre })`, Object.assign(Object.create(null) as Rep, { __CB__: configBase() })) as Record<string, Fn>;
 const VEND = PIEZAS.map((p) => ({ id: p.id, nombre: p.nombre, area: p.area, precioCentavos: p.precioCentavos, moneda: 'BOB', descripcion: '' }));
 const OTRA = [{ id: 'parl-710', nombre: 'Parlante Sonido Fiesta 710', precioCentavos: 103500000, moneda: 'ARS' }];
-const ctx = (extra: Rep = {}): Rep => ({ vendibles: VEND, base: { tratamiento: 'tu' }, enlace: '', ...extra });
+const TEL_PRUEBA = ['591', '7000', '0001'].join('');
+// Compuerta «solo números de prueba» (botón de Andres, 19/12/2026): el texto libre solo sale a un teléfono de `telefonosDePrueba`; estas pruebas hablan desde uno de la lista.
+const ctx = (extra: Rep = {}): Rep => ({ vendibles: VEND, base: { tratamiento: 'tu', telefonosDePrueba: TEL_PRUEBA }, from: TEL_PRUEBA, enlace: '', ...extra });
 
 describe('n.º 8 · batería 13: «¿en peso o dólar?» desde Bolivia: Bs y ARS del catálogo vivo', () => {
   const dice = 'El Parlante Sonido Fiesta 710 está a Bs 6.900 o ARS 1.035.000.';
@@ -183,7 +185,7 @@ describe('n.º 8 · batería 13: «¿en peso o dólar?» desde Bolivia: Bs y ARS
     expect(L['vxTextoLibre']!('No tenemos refris.', '¿tienen refris?', ctx(), [])).toBe('');   // con el sinónimo del comercio («refri» → heladeras), en plural
   });
   it('batería 5: el enlace del grupo cargado en la consola sale; un enlace ajeno, no', () => {
-    const conGrupo = ctx({ base: { tratamiento: 'tu', grupoEnlace: GRUPO } });
+    const conGrupo = ctx({ base: { tratamiento: 'tu', telefonosDePrueba: TEL_PRUEBA, grupoEnlace: GRUPO } });
     expect(L['vxTextoLibre']!(`El enlace del grupo de parlantes es este: ${GRUPO}`, 'me pasas el link del grupo de parlantes', conGrupo, [])).toContain(GRUPO);
     expect(L['vxTextoLibre']!('El enlace del grupo de parlantes es este: https://sitio-ajeno.example/grupo', 'me pasas el link del grupo de parlantes', conGrupo, [])).toBe('');
     expect(L['vxTextoLibre']!(`El enlace del grupo de parlantes es este: ${GRUPO}`, 'me pasas el link del grupo de parlantes', ctx(), [])).toBe('');   // sin el enlace cargado, no está en la lista blanca

@@ -31,8 +31,10 @@ const PARLANTE = [{ id: 'parlante-130', cantidad: 1 }];
 
 /** El modelo simulado: contesta por regla (texto del cliente → JSON de salida). Lo que no reconoce, «Listo.» sin cambio. */
 const regla = (r: (texto: string) => J | null): Opciones['modeloDice'] => ((ll: LlamadaDoble) => r(textoAlModelo(ll)) ?? modelo('Listo.')) as Opciones['modeloDice'];
-const mundo = (o: Opciones = {}) => crear({ catalogo: catalogoOk({}, ITEMS as never), ...o });
-const mundoAr = (o: Opciones = {}) => crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, ITEMS_AR as never), ...o });
+// Compuerta «solo números de prueba» (botón de Andres, 19/12/2026): la batería de Silvana habla desde teléfonos de la lista de prueba (el +591 y el +54), como en su prueba real.
+const PRUEBA = `${ANA},${ARGENTINO}`;
+const mundo = (o: Opciones = {}) => crear({ catalogo: catalogoOk({}, ITEMS as never), telefonosDePrueba: PRUEBA, ...o });
+const mundoAr = (o: Opciones = {}) => crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, ITEMS_AR as never), telefonosDePrueba: PRUEBA, ...o });
 type T = ReturnType<typeof hablar>;
 const dicho = (t: T): string => textos(t).join('\n');
 const cargas = (t: T): string => JSON.stringify(t.mensajes.map((x) => x.payload));
@@ -90,7 +92,7 @@ describe('3. +54: consulta múltiple con un rubro que no se vende y un tamaño q
   it('AFIRMA (criterio de Silvana): negar «55 pulgadas de marca Zeta» (no existe) y ofrecer el 55 de otra marca sale; el menú de categorías no sale', () => {
     const piezas = [pieza('parlante-130', 'Parlante Fiesta 130', 'Parlantes', 2800), pieza('tv-32', 'Televisor Omega 32" Smart', 'Televisores', 1500), pieza('tv-55', 'Televisor Sigma 55" 4K', 'Televisores', 5200)].map((x) => ({ ...x, moneda: 'ARS', precio: (x['precio'] as number) * 150, precioCentavos: (x['precio'] as number) * 15000 }));
     const texto3 = 'Parlante Fiesta 130. No contamos con bicicletas: trabajamos con electrodomésticos y audio. No tenemos 55 pulgadas de marca Zeta; te ofrezco el Televisor Sigma 55" 4K.';
-    const t = hablar(crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, piezas as never), modeloDice: regla((x) => (/bicicleta/i.test(x) ? modelo(texto3) : null)) }), ARGENTINO, mTexto('Hola precio de parlantes .bicicletas. tv 55 marca zeta'));
+    const t = hablar(crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, piezas as never), telefonosDePrueba: PRUEBA, modeloDice: regla((x) => (/bicicleta/i.test(x) ? modelo(texto3) : null)) }), ARGENTINO, mTexto('Hola precio de parlantes .bicicletas. tv 55 marca zeta'));
     expect(dicho(t)).toMatch(/No contamos con bicicletas/);
     expect(dicho(t)).toMatch(/Televisor Sigma 55/);
     expect(dicho(t)).not.toMatch(MENU_DE_CATEGORIAS);

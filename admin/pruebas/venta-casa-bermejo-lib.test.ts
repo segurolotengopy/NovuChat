@@ -40,6 +40,8 @@ const item = (o: Record<string, unknown> = {}) => ({ id: 'p1', nombre: 'Pieza un
 const cuerpo = (items: unknown[], o: Record<string, unknown> = {}) => ({ version: 1, mercado: 'BO', moneda: 'BOB', generadoEn: hace(0), cotizacion: { id: 'c', par: 'USD/BOB', valor: 12, fecha: '2026-11-05', fuente: 'x', estado: 'vigente' }, items, ...o });
 const http = (items: unknown[], o: Record<string, unknown> = {}) => ({ statusCode: 200, body: cuerpo(items, o) });
 const base = { hostsFoto: 'fotos.ejemplo.test', tratamiento: 'tu' };
+// Compuerta «solo números de prueba» (botón de Andres, 19/12/2026): el pase con recepción por una gestión del modelo solo corre para un teléfono de la lista; `ctx` habla desde 591 7000 0001.
+const basePrueba = { ...base, telefonosDePrueba: ['591', '7000', '0001'].join('') };
 const catalogo = (items: unknown[] = [item(), item({ id: 'p2', nombre: 'Pieza dos', precio: 50, precioCentavos: 5000 })]) => b('vxCatalogo')(http(items), AHORA, base, 'BO');
 const COBRO_REAL = { modo: 'real', mediaId: 'MEDIOQR12345', pendiente: false, monto: null, pedidoRef: '', enRevision: false, vencidoHaceMin: null };
 // 01/12/2026 (decisión de Andres): el envío y el recojo piden también el celular.
@@ -169,14 +171,14 @@ describe('la decisión de la venta: el modelo conversa, el código calcula', () 
     }
   });
   it('una promesa de gestión del modelo («Te aviso apenas llegue.») con el pedido vacío se cumple: pasa con recepción (método «solo sale lo que informa», Andres, 18/12/2026)', () => {
-    expect(b('vxResolver')(ctx({ modeloResp: gemini({ texto: 'Te aviso apenas llegue.', lineas: [] }) }))).toMatchObject({ tipo: 'derivar', motivo: 'no_sabe', sinVentana: true });
+    expect(b('vxResolver')(ctx({ base: basePrueba, modeloResp: gemini({ texto: 'Te aviso apenas llegue.', lineas: [] }) }))).toMatchObject({ tipo: 'derivar', motivo: 'no_sabe', sinVentana: true });
   });
   it('NEGADO: un modelo que no devuelve JSON, o pide hablar con una persona, pasa con un vendedor', () => {
     expect(b('vxResolver')(ctx({ modeloResp: { candidates: [] } }))).toMatchObject({ tipo: 'derivar', motivo: 'modelo_caido' });
     // Con el pedido VACÍO la marca del modelo se ignora (undécima ronda): el pedido real de una persona lo decide `vxQuiereHablar`, por código, en «Decidir turno». Con un pedido en curso la marca sigue valiendo.
     expect(b('vxResolver')(ctx({ modeloResp: gemini({ texto: 'Tenemos la pieza uno.', lineas: [], quiereHablar: true }) }))).toMatchObject({ tipo: 'modelo' });
     // Un TEXTO que promete que alguien lo verá sí pasa con recepción, por su forma (futuro), no por la marca: método «solo sale lo que informa» (Andres, 18/12/2026).
-    expect(b('vxResolver')(ctx({ modeloResp: gemini({ texto: 'Lo verá una persona.', lineas: [], quiereHablar: true }) }))).toMatchObject({ tipo: 'derivar', motivo: 'no_sabe' });
+    expect(b('vxResolver')(ctx({ base: basePrueba, modeloResp: gemini({ texto: 'Lo verá una persona.', lineas: [], quiereHablar: true }) }))).toMatchObject({ tipo: 'derivar', motivo: 'no_sabe' });
     expect(b('vxResolver')(ctx({ ficha: { carrito: [{ id: 'p1', cantidad: 1, detalle: '' }] }, modeloResp: gemini({ texto: 'Lo verá una persona.', lineas: [{ id: 'p1', cantidad: 1 }], quiereHablar: true }) }))).toMatchObject({ tipo: 'derivar', motivo: 'quiere_hablar' });
   });
 });
