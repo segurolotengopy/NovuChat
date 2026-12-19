@@ -31,6 +31,9 @@ function qaPideVaciar(n, nombresDelPedido, qrAbierto) {
   var cambia = /\bquiero (?:en|de|del|con|asi|para|a|al|tan|sino|pero|solo)\b|\bquiero\b.*\bquiero\b|\b(?:mejor|prefiero|cambi\w*|otro|otra|otros|otras|dame|deme|haz\w*|hag\w*|arma\w*|agrega\w*|pon\w*|deja\w*|solo|tienen|tiene|hay|venden)\b|\d/.test(t)
     || (nombres.length > 1 && qaNombraUna(t, nombres));   // con varias piezas y una nombrada («el llavero ya no lo quiero»), se quita esa y no el pedido entero
   if (!cambia && (/\banul\w* (?:el|mi) pedido\b/.test(t) || /\bya no quiero (?:el|mi) pedido\b/.test(t))) return 'forzar';
+  // «ya no quiero nada» (sin «más»: «ya no quiero nada más» es terminar, no vaciar) es una orden sin ambigüedad: el modelo repetía las líneas del pedido desde su memoria y el pedido seguía
+  // (variante de prueba en vivo, 19/12/2026; orden de Andres del 19/12/2026 «Mientras hay las pruebas sigue mejorando la calidad de las respuestas»).
+  if (!cambia && /\bya no quiero (?:nada|ninguno|ninguna)\b(?! mas\b)/.test(t)) return 'forzar';
   if (qrAbierto === true && !cambia && (/\bya no (?:lo|la|los|las) quiero\b/.test(t) || /\bno (?:lo|la|los|las) quiero (?:ya|mas)\b/.test(t))) return 'forzar';
   var piezaDelCarrito = nombres.some(function (nom) {
     return String(nom || '').split(' ').some(function (w) { return w.length >= 4 && new RegExp('\\b' + w + '\\b').test(t); });

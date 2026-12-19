@@ -189,3 +189,34 @@ describe('3. +591 pide el precio en pesos: sale de la lista del otro mercado, nu
     expect(dicho(preguntar(mal, ARGENTINO, 'precio del parlante fiesta 720'))).not.toMatch(/1\.512\.000/);
   });
 });
+
+// ------------------------------------------------------------------------------------------------ 4. «ya no quiero nada» vacía el pedido aunque el modelo repita sus líneas
+// Hallazgo de la variante de prueba en vivo (19/12/2026): Haiku devolvía las `lineas` del pedido anterior desde su memoria y el pedido seguía. La orden del cliente manda (pieza común `qaPideVaciar`, 'forzar').
+describe('4. «ya no quiero nada» vacía el pedido aunque el modelo repita las líneas', () => {
+  const conPedido = (tel: string) => {
+    const w = mundoQueMira({ dice: () => modelo('Tu pedido sigue con el Parlante Fiesta 130.', { lineas: [{ id: 'parlante-130', cantidad: 1 }] }) });
+    (w.m.sd['casabermejo'] ??= {} as never);
+    (w.m.sd['casabermejo'] as Record<string, J>)[tel] = { ultimoMs: w.m.ahora() - 1000, carrito: [{ id: 'parlante-130', cantidad: 1, detalle: '' }], pasoPedido: true };
+    return w;
+  };
+  const carrito = (w: ReturnType<typeof mundoQueMira>, tel: string): unknown => (((w.m.sd['casabermejo'] ?? {}) as Record<string, J>)[tel] ?? {})['carrito'];
+  for (const tel of [ANA, BETO]) {
+    it(`AFIRMA (${tel === ANA ? 'teléfono de prueba' : 'fuera de la lista'}): «ya no quiero nada» deja el pedido vacío y lo dice; no pregunta cómo recibirlo`, () => {
+      const w = conPedido(tel);
+      const t = hablar(w.m, tel, mTexto('ya no quiero nada'));
+      expect(carrito(w, tel)).toEqual([]);
+      expect(dicho(t)).toMatch(/Quité Parlante Fiesta 130 de/);
+      expect(dicho(t)).not.toMatch(/C[oó]mo prefiere recibir/);
+    });
+  }
+  it('NEGADO: «ya no quiero nada más» (terminar) no vacía el pedido cuando el modelo lo conserva', () => {
+    const w = conPedido(ANA);
+    hablar(w.m, ANA, mTexto('ya no quiero nada más'));
+    expect(carrito(w, ANA)).toEqual([{ id: 'parlante-130', cantidad: 1, detalle: '' }]);
+  });
+  it('NEGADO: «ya no quiero nada de 32 pulgadas» (un cambio, con cifra) no se fuerza', () => {
+    const w = conPedido(ANA);
+    hablar(w.m, ANA, mTexto('ya no quiero nada de 32 pulgadas'));
+    expect(carrito(w, ANA)).toEqual([{ id: 'parlante-130', cantidad: 1, detalle: '' }]);
+  });
+});
