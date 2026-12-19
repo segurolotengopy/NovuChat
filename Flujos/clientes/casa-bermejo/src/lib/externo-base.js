@@ -175,7 +175,10 @@ function vxFichaVigente(e, ahoraMs) {
 function vxPromptVoz() {
   const d = vdDato('promptVoz');
   if (!Array.isArray(d) || d.length === 0 || d.some((l) => typeof l !== 'string')) throw new Error('Falta el dato «promptVoz» (lista de líneas) en los datos del comercio');
-  return d.join('\n');
+  // El prompt pasa del tope de 20000 caracteres por clave: la segunda parte (cierre, ejemplos y formato técnico) es el dato `promptVozB`, que se une a la primera.
+  const b = vdDato('promptVozB');
+  if (!Array.isArray(b) || b.length === 0 || b.some((l) => typeof l !== 'string')) throw new Error('Falta el dato «promptVozB» (lista de líneas) en los datos del comercio');
+  return d.join('\n') + '\n' + b.join('\n');
 }
 // Palabras de material o de tipo de pieza que, nombradas por el cliente, traen sus descripciones al prompt (`vcSeleccion`). Dato del negocio.
 const VX_PALABRAS = {};   // palabras de material que traen descripciones al prompt: dato del negocio; este comercio no declara ninguna
