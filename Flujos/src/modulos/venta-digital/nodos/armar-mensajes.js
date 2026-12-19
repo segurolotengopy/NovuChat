@@ -272,6 +272,13 @@ if (puerta.ruta === 'sigue') {
   }
 }
 
+// FRENO A LA RÁFAGA DE IMÁGENES (dato `imagenesDeProducto.frenoMinutos`, 1 a 60): la respuesta a una imagen SIN coincidencia (pasar con recepción, o el texto `imagenAlCatalogo`) abre la ventana; «Decidir turno» no responde otra
+// imagen sin coincidencia hasta que termine. Solo si el mensaje salió; una imagen con coincidencia, un comprobante y un texto no la abren. Sin la clave, nada cambia.
+if (puerta.ruta === 'sigue' && t.esMedioVisual === true && msgs.length > 0 && ((tipoDePlan === 'derivar' && d.motivo === 'imagen_sin_coincidencia') || (tipoDePlan === 'catalogo_web' && d.textoFijo === 'imagenAlCatalogo'))) {
+  const baseFreno = typeof base.imagenesDeProducto === 'string' && base.imagenesDeProducto !== '' ? vdDato('imagenesDeProducto') : {};
+  if (Number.isInteger(baseFreno.frenoMinutos) && baseFreno.frenoMinutos >= 1 && baseFreno.frenoMinutos <= 60) { nuevos.imagenFrenoHastaMs = ahora + baseFreno.frenoMinutos * 60 * 1000; ev.imagenFrenoHastaMs = fichaAntes.imagenFrenoHastaMs; }
+}
+
 // EL CATÁLOGO SE OFRECE (MD, puntos 16, 22 y 54-60; orden de Andres del 23/11/2026): el botón «Ver catálogo» va en el MISMO mensaje de texto del saludo, de la respuesta a un anuncio y de la primera pregunta por una pieza,
 // UNA vez por conversación (`catalogoOfrecido`), sin pedido en curso y solo si la consola mandó el enlace (`catalogoWeb.enlace` activo). 0 mensajes extra: el mensaje de texto se vuelve el mismo mensaje con botón.
 {

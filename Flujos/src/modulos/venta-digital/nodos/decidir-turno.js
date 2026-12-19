@@ -110,11 +110,16 @@ if (esVisual) {
     // Dato `imagenesDeProducto` (opcional): `soloPiezaUnica` (una foto ajena solo responde producto con UNA pieza clara; si no, al catálogo) y `catalogoSiempre` (el botón del catálogo sale con la foto aunque ya se haya ofrecido).
     const baseImg = cnPrimero('Config base') || {};
     const imgDeProducto = typeof baseImg.imagenesDeProducto === 'string' && baseImg.imagenesDeProducto !== '' ? vdDato('imagenesDeProducto') : {};
-    const porImagen = liPlanDeImagen(lectura, vdDato('escenasDeCampana'), vendibles, { cobroAbierto: cobroAbierto, enlace: enlaceCatalogo, soloPiezaUnica: imgDeProducto.soloPiezaUnica === true }); // escenas de campaña (dato) y, si ninguna aplica, el cruce palabra por palabra
-    if (porImagen) return salir(porImagen, marcaFoto);
+    // `tresNiveles` (opcional): coincidencia clara responde; débil o nula pasa con recepción (sin desvío al catálogo). `frenoMinutos` (opcional, 1 a 60): freno a la ráfaga de imágenes SIN coincidencia (ver `frena`). Sin las claves, la conducta de siempre.
+    const frenoMin = Number.isInteger(imgDeProducto.frenoMinutos) && imgDeProducto.frenoMinutos >= 1 && imgDeProducto.frenoMinutos <= 60 ? imgDeProducto.frenoMinutos : 0;
+    // Dentro de la ventana (la ficha guarda `imagenFrenoHastaMs` al responder la primera), otra imagen SIN coincidencia (o con el texto `imagenAlCatalogo`) no sale: `nada` / `freno_imagenes`. NUNCA con un cobro abierto ni con una imagen que habla de un pago.
+    const frena = (p) => frenoMin > 0 && !cobroAbierto && lectura.mencionaPago !== true && Number(ficha.imagenFrenoHastaMs) > ahora && !!p
+      && ((p.tipo === 'derivar' && p.motivo === 'imagen_sin_coincidencia') || (p.tipo === 'catalogo_web' && p.textoFijo === 'imagenAlCatalogo'));
+    const porImagen = liPlanDeImagen(lectura, vdDato('escenasDeCampana'), vendibles, { cobroAbierto: cobroAbierto, enlace: enlaceCatalogo, soloPiezaUnica: imgDeProducto.soloPiezaUnica === true, tresNiveles: imgDeProducto.tresNiveles === true }); // escenas de campaña (dato) y, si ninguna aplica, el cruce palabra por palabra
+    if (porImagen) return frena(porImagen) ? salir({ tipo: 'nada', motivo: 'freno_imagenes' }, marcaFoto) : salir(porImagen, marcaFoto);
     // Sin coincidencia y con un cobro real abierto probablemente sea el comprobante (aunque la lectura falló o su texto quedó vacío): recepción, como un medio ilegible.
     if (cobroAbierto) return salir({ tipo: 'derivar', motivo: 'comprobante_sin_cotejo' });
-    if (lectura.ok) return salir({ tipo: 'derivar', motivo: 'imagen_sin_coincidencia', descripcion: lectura.descripcion }, marcaFoto);
+    if (lectura.ok) { const sinCoincidencia = { tipo: 'derivar', motivo: 'imagen_sin_coincidencia', descripcion: lectura.descripcion }; return frena(sinCoincidencia) ? salir({ tipo: 'nada', motivo: 'freno_imagenes' }, marcaFoto) : salir(sinCoincidencia, marcaFoto); }
   }
   return salir({ tipo: 'imagen_otra', documento: t.esDocumento === true });
 }

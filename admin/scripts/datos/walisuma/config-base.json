@@ -441,6 +441,6 @@
     "aceptaUbicacion": true
   },
   "redaccion": { "maximo": 700, "maxOraciones": 4, "piezasQueParecenPago": ["billetera"], "negativaSinRespaldo": { "respaldos": [], "formasAdicionales": ["\\bno disponemos\\b"] }, "piezaNegada": true, "negacionesFueraDeCatalogo": ["\\bno\\b", "\\bni\\b", "tampoco", "ningun\\w*", "lamentabl\\w*", "desafortunad\\w*", "por ahora sin", "sin disponib\\w*", "agotad\\w*"] },
-  "imagenesDeProducto": { "soloPiezaUnica": true, "catalogoSiempre": true },
+  "imagenesDeProducto": { "soloPiezaUnica": true, "catalogoSiempre": true, "tresNiveles": true, "frenoMinutos": 10 },
   "identidad": { "saludoConIA": false }
 }
