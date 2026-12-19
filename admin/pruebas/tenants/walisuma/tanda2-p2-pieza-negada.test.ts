@@ -13,7 +13,7 @@ const panel = (precio = 370) => panelOk({ catalogo: [{ ...COLLAR, precio }, { ..
 const cuerpo = (t: ReturnType<typeof hablar>) => textos(t).join(' ');
 const conBoton = (t: ReturnType<typeof hablar>) => JSON.stringify(t.mensajes[0]?.payload ?? {}).includes('wa.me');
 const FRASE = /nuestra encargada puede precisar ese detalle/i;
-const INTRO = /Sí, la tenemos en nuestro catálogo:/;
+const INTRO = /Sí, tenemos en nuestro catálogo:/;
 const RED = (extra: Record<string, unknown> = {}) => ({ redaccion: JSON.stringify({ maximo: 700, maxOraciones: 4, piezasQueParecenPago: ['billetera'], negativaSinRespaldo: { respaldos: [] }, ...extra }) });
 const turno = (texto: string, cliente: string, op: { base?: Record<string, unknown>; extra?: Record<string, unknown>; p?: ReturnType<typeof panel> } = {}) =>
   hablar(crear({ panel: op.p ?? panel(), modeloDice: modelo(texto, op.extra ?? {}), ...(op.base ? { base: op.base } : {}) }), ANA, mTexto(cliente));

@@ -47,3 +47,20 @@ function ipNombraSinPrecio(n, sinPrecio, conPrecio, palabra) {
   const nombraUnoConPrecio = (Array.isArray(conPrecio) ? conPrecio : []).some((x) => x.indexOf(palabra.singular) >= 0 && t.indexOf(' ' + x + ' ') >= 0);
   return sinPrecio.some((x) => t.indexOf(' ' + x + ' ') >= 0 || (!nombraUnoConPrecio && x.indexOf(palabra.singular) >= 0 && (t.indexOf(' ' + palabra.singular + ' ') >= 0 || t.indexOf(' ' + palabra.plural + ' ') >= 0)));
 }
+
+// Un mensaje GENÉRICO entero que pide el precio o más información sin nombrar una pieza («Precio», «¿Cuánto cuesta?», «Más información sobre el producto del anuncio», «Me interesa»). Estricto a propósito: cualquier otra palabra (el nombre de una pieza,
+// una cantidad, una pregunta distinta) lo saca de aquí y sigue al modelo. Funciones PURAS sobre texto normalizado.
+const IP_GEN_OBJETO = '(?:el |la |este |ese |los |las )?(?:producto|anuncio|articulo|pieza|publicacion)s?(?: (?:del|de el|de este|de la) (?:anuncio|publicacion))?';
+const IP_GEN_SUFIJO = '(?: (?:sobre|acerca de|del|de) ' + IP_GEN_OBJETO + '| ' + IP_GEN_OBJETO + ')?';
+const IP_PEDIDO_GENERICO = new RegExp('^(?:hola )?(?:buen(?:os|as)? (?:dias|tardes|noches) )?(?:(?:cual es |me dice |me dices |me da |me das |me pasa |me pasas )?(?:el )?precios?|cuanto (?:cuesta|cuestan|vale|valen|sale|salen|es)|me interesa|(?:quiero|quisiera|necesito|me gustaria|desearia) (?:saber |tener |conocer )?(?:el precio|mas info|mas informacion|mas detalles|informacion|info)|(?:mas )?(?:info|informacion|detalles?)|precio e informacion)' + IP_GEN_SUFIJO + '(?: por favor| porfa| gracias)?$');
+function ipPedidoGenerico(n) {
+  return IP_PEDIDO_GENERICO.test(String(n || '').trim());
+}
+// Un envío a OTRO PAÍS (`destinos` = dato del comercio, textos normalizados; ausente o vacío = nunca): la palabra de un envío junto a un destino que va precedido de a, al, en, para o hacia («envíos a USA»). «Se usa para viajes» o «vivo en USA»
+// (sin una palabra de envío) no cuentan. Quien lo decide es el código; el modelo no afirma ni niega nada.
+function ipPideEnvioA(n, destinos) {
+  const t = String(n || '');
+  const lista = (Array.isArray(destinos) ? destinos : []).filter((d) => typeof d === 'string' && /^[a-z0-9]+(?: [a-z0-9]+){0,3}$/.test(d));
+  if (lista.length === 0 || !/\b(?:envi\w*|mand\w*|despach\w*|entreg\w*|courier|flete\w*)\b/.test(t)) return false;
+  return new RegExp('\\b(?:a|al|en|para|hacia) (?:los |las |el |la )?(?:' + lista.join('|') + ')\\b').test(t);
+}

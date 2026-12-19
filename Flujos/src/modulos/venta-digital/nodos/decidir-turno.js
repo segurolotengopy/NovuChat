@@ -12,6 +12,7 @@
 //   identidad      «¿eres un bot?»: el texto fijo (prohibición 4: nunca niega ser una IA);
 //   audio_fijo     una nota de voz demasiado larga o que no se entendió; archivo: un medio demasiado pesado o que no se abrió; imagen_otra: una foto o captura que no es un comprobante;
 //   imagen_piezas  una foto o un anuncio cuyas palabras coinciden con piezas del catálogo: las piezas con su precio, POR CÓDIGO (nunca el texto leído); sin coincidencia sale `derivar` (`imagen_sin_coincidencia`);
+//   piezas_destacadas  «Precio» o «Más información…» sin anuncio conocido: las piezas del dato `piezasDestacadas` con su precio del catálogo vivo, POR CÓDIGO (sin modelo);
 //   anuncio        la imagen de un anuncio reconocido por su titular: el producto sale POR CÓDIGO (nunca el modelo), con el precio del catálogo;
 //   comprobante    la imagen de un comprobante con un cobro abierto: ya corrió «Cotejar en el servidor»; «Armar avisos» y «Armar mensajes» interpretan el resultado;
 //   modelo         la conversación libre: `llamarModelo` y el cuerpo de la llamada (solo con la puerta abierta).
@@ -199,6 +200,9 @@ if (pfPideFactura(n) && !pedidoNuevo) {
 }
 if (vdNombraSinPrecio(n, vdSinPrecio(panel), vdConPrecio(panel))) return salir({ tipo: 'derivar', motivo: 'sin_precio' });
 if (vdQuiereHablar(n)) return salir({ tipo: 'derivar', motivo: 'quiere_hablar' });
+// 4a-exterior. Un envío a otro país (dato opcional `envioExterior.destinos`; ausente = apagado): no se afirma ni se niega, se pasa con la encargada (aviso + botón), por texto o por audio, sin modelo.
+const envExterior = typeof base.envioExterior === 'string' && base.envioExterior !== '' ? vdDato('envioExterior') : null;
+if (envExterior && ipPideEnvioA(n, envExterior.destinos)) return salir({ tipo: 'derivar', motivo: 'envio_exterior' });
 // 4b. El anuncio de Meta (contrato de «Normalizar entrada»: `anuncioId`, `anuncioTitular`). Por su `source_id` (dato `anunciosMeta`): las piezas VENDIBLES del anuncio o la bienvenida general.
 const meta = pedAnuncioDeMeta(t.anuncioId, base);
 if (meta) {
@@ -210,6 +214,14 @@ if (!meta && typeof t.anuncioTitular === 'string' && t.anuncioTitular !== '' && 
   const a = anuncioPorTitular(t.anuncioTitular, cfg.anuncios);
   const id = a && a.producto && typeof a.producto.id === 'string' ? a.producto.id : '';
   if (id && vendibles.some((v) => v.id === id)) return salir({ tipo: 'anuncio', producto: id, anuncio: a.id });
+}
+
+// 4b-destacadas. «Precio», «Más información sobre el producto del anuncio» sin un anuncio conocido (dato opcional `piezasDestacadas`: ids del catálogo; ausente o `[]` = apagado): salen las piezas destacadas, con el nombre y el precio VIVOS
+// del catálogo (solo las que están en `vendibles`: existen, activas, con precio y no agotadas; hasta 3), sin modelo. Solo un mensaje GENÉRICO entero; con un pedido en curso, un toque de lista o una pieza nombrada, sigue al modelo.
+const destacadasDato = typeof base.piezasDestacadas === 'string' && base.piezasDestacadas !== '' ? vdDato('piezasDestacadas') : [];
+if (Array.isArray(destacadasDato) && destacadasDato.length > 0 && !t.seleccionId && !conPedidoEnCurso && ipPedidoGenerico(n)) {
+  const destacadas = destacadasDato.filter((id, i) => typeof id === 'string' && destacadasDato.indexOf(id) === i && vendibles.some((v) => v.id === id)).slice(0, 3);
+  if (destacadas.length > 0) return salir({ tipo: 'piezas_destacadas', piezas: destacadas });
 }
 
 // 5. La conversación libre: una sola llamada al modelo.

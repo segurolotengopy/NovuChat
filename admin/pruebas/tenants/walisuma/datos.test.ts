@@ -43,13 +43,15 @@ function textosDe(v: unknown): string[] {
 // Las plantillas con marcadores (`frases`, Etapa 3b) se prueban aparte, por trozos literales: sus huecos no existen como texto en el código.
 // Lo que se agregó DESPUÉS de mover los textos del código (fotos de campaña, 03/12/2026) no existe en el código de ANTES: la tabla `escenasDeCampana` y los tres textos nuevos (`pieza_unica` en intros y avisos, `empaqueRegalo`); y, de la foto exacta (07/12/2026), el texto `imagenAlCatalogo`. Su prueba es `fotos-de-campana.test.ts` y `foto-exacta.test.ts`.
 const NUEVOS_DE_CAMPANA = new Set<string>([(DATOS['derivacionIntros'] as J)['pieza_unica'], (DATOS['motivosAviso'] as J)['pieza_unica'], (DATOS['textos'] as J)['empaqueRegalo'], (DATOS['textos'] as J)['imagenAlCatalogo']].map((t) => textosDe(t)[0] ?? ''));
-const TEXTOS = textosDe(Object.fromEntries(Object.entries(DATOS).filter(([k]) => k !== 'frases' && k !== 'escenasDeCampana'))).filter((t) => !NUEVOS_DE_CAMPANA.has(t));
+// Walisuma tanda 2 (19/12/2026): textos NUEVOS que nunca estuvieron en el código congelado (`textos.piezasDestacadas`, P1; `derivacionIntros.envio_exterior` y `motivosAviso.envio_exterior`, P7) y los datos `piezasDestacadas` y `envioExterior`; sus pruebas son `tanda2-p1-destacadas.test.ts` y `tanda2-p7-eeuu.test.ts`.
+const NUEVOS_DE_TANDA2 = new Set<string>([(DATOS['textos'] as J)['piezasDestacadas'], (DATOS['derivacionIntros'] as J)['envio_exterior'], (DATOS['motivosAviso'] as J)['envio_exterior']].map((t) => textosDe(t)[0] ?? ''));
+const TEXTOS = textosDe(Object.fromEntries(Object.entries(DATOS).filter(([k]) => k !== 'frases' && k !== 'escenasDeCampana' && k !== 'piezasDestacadas' && k !== 'envioExterior'))).filter((t) => !NUEVOS_DE_CAMPANA.has(t) && !NUEVOS_DE_TANDA2.has(t));
 /** Cómo se ve un texto dentro de un literal de comillas simples del código: barra invertida y comilla simple, escapadas. Solo se usa para BUSCAR. */
 const comoLiteralSimple = (t: string): string => t.replace(/[\\']/g, (m) => `\\${m}`);
 
 describe('Etapa 2 · los datos del comercio de Walisuma', () => {
   it('el manifiesto declara las claves y el archivo trae exactamente esas (el lector común las valida: sin teléfonos, sin marcadores, sin claves reservadas)', () => {
-    expect(CLAVES).toHaveLength(21);
+    expect(CLAVES).toHaveLength(23);
     expect(Object.keys(DATOS)).toEqual(CLAVES);
   });
   it('«Config base» de los dos flujos lleva cada clave, como texto JSON del dato', () => {

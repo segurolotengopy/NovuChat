@@ -87,7 +87,8 @@
     "archivoNoAbierto": "No pudimos abrir ese archivo.\n\n¿Nos lo reenvía o nos cuenta por escrito qué necesita?",
     "imagen": "Recibimos su imagen, pero por aquí no podemos verla con detalle.\n\nCuéntenos por escrito qué pieza le interesa y con gusto le ayudamos.",
     "documento": "Recibimos su archivo, pero por aquí no podemos leerlo con detalle.\n\nCuéntenos por escrito qué pieza le interesa y con gusto le ayudamos.",
-    "piezaNegadaIntro": "Sí, la tenemos en nuestro catálogo:",
+    "piezaNegadaIntro": "Sí, tenemos en nuestro catálogo:",
+    "piezasDestacadas": "Con gusto. Estas son algunas de nuestras piezas destacadas:",
     "modeloSinRedaccion": "Cuéntenos un poco más de lo que busca y con gusto le ayudamos a encontrar la pieza.",
     "cobroSigueAbierto": "Su QR sigue abierto por el mismo monto de las piezas.",
     "promptCobroAbierto": "COBRO ABIERTO: el cliente ya tiene un cobro en curso. NUNCA menciones el QR, el cobro, el pago ni el monto, ni digas que 'sigue abierto': el sistema se lo avisa por su cuenta. Limítate a pedir o confirmar lo que falte de la entrega.",
@@ -130,6 +131,7 @@
     "pieza_unica": "Esa es una pieza única, tejida a mano en telar rústico por la Comunidad Candelaria, en Chuquisaca. Su disponibilidad y su cotización las ve de forma personalizada nuestra encargada.",
     "carrito_sin_piezas": "Recibimos su pedido del catálogo web, pero ninguna de sus piezas está disponible para pedir por aquí en este momento.",
     "imagen_sin_coincidencia": "Gracias por su imagen. Nuestra encargada puede ayudarle a identificar esa pieza con precisión.",
+    "envio_exterior": "Nuestra encargada le ayuda a coordinar su envío a Estados Unidos.",
     "no_cancelo": "Su pedido cambió, pero desde aquí no podemos cerrar el cobro anterior: no pague con ese QR."
   },
   "motivosAviso": {
@@ -151,6 +153,7 @@
     "monto_invalido": "el monto del pedido no se pudo calcular",
     "carrito_sin_piezas": "el pedido del catálogo web no trae ninguna pieza que se pueda pedir (no están en el catálogo vendible)",
     "atencion_humana": "uso extendido: se le dijo que una persona continúa la conversación",
+    "envio_exterior": "consulta por un envío a Estados Unidos",
     "pieza_unica": "envió la foto de una pieza única (tapiz) que se cotiza de forma personalizada"
   },
   "frasesProhibidasVoz": [
@@ -445,5 +448,7 @@
   },
   "redaccion": { "maximo": 700, "maxOraciones": 4, "piezasQueParecenPago": ["billetera"], "negativaSinRespaldo": { "respaldos": [], "formasAdicionales": ["\\bno disponemos\\b"] }, "piezaNegada": true, "negacionesFueraDeCatalogo": ["\\bno\\b", "\\bni\\b", "tampoco", "ningun\\w*", "lamentabl\\w*", "desafortunad\\w*", "por ahora sin", "sin disponib\\w*", "agotad\\w*"] },
   "imagenesDeProducto": { "soloPiezaUnica": true, "catalogoSiempre": true, "tresNiveles": true, "frenoMinutos": 10 },
-  "identidad": { "saludoConIA": false }
+  "identidad": { "saludoConIA": false },
+  "piezasDestacadas": ["cartera-diora", "cartera-lou", "cartera-carolina"],
+  "envioExterior": { "destinos": ["estados unidos", "eeuu", "ee uu", "usa", "u s a"] }
 }

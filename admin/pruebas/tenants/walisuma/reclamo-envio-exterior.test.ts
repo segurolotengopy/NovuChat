@@ -17,7 +17,9 @@ const cuerpo = (t: ReturnType<typeof hablar>) => textos(t).join(' ');
 const conBoton = (t: ReturnType<typeof hablar>) => JSON.stringify(t.mensajes[0]?.payload ?? {}).includes('wa.me');
 const FRASE = /nuestra encargada puede precisar ese detalle/i;
 const NEGATIVAS = /no realizamos|no hacemos|lamentablemente|solo enviamos|solo .{0,30}dentro|limitados|territorio nacional|así es/i;
-const turno = (texto: string, cliente: string, base?: Record<string, unknown>) => hablar(crear({ panel: panel(), modeloDice: modelo(texto), ...(base ? { base } : {}) }), ANA, mTexto(cliente));
+// Esta suite prueba el FILTRO de negativas del texto del MODELO. Desde la tanda 2 (P7) un pedido de envío a Estados Unidos ya no llega al modelo: lo deriva el código (`tanda2-p7-eeuu.test.ts`). Aquí el detector va apagado (`envioExterior` vacío) para seguir probando el filtro.
+const SIN_P7 = { envioExterior: '' };
+const turno = (texto: string, cliente: string, base?: Record<string, unknown>) => hablar(crear({ panel: panel(), modeloDice: modelo(texto), base: { ...SIN_P7, ...(base ?? {}) } }), ANA, mTexto(cliente));
 const RED = (extra: Record<string, unknown> = {}) => ({ redaccion: JSON.stringify({ maximo: 700, maxOraciones: 4, piezasQueParecenPago: ['billetera'], ...extra }) });
 
 describe('(a) una negativa sin respaldo deriva a recepción, en el mismo mensaje', () => {
@@ -57,7 +59,7 @@ describe('(a) una negativa sin respaldo deriva a recepción, en el mismo mensaje
   });
   it('la memoria de la charla guarda el texto sin la negativa y sin la frase fija', () => {
     let contenidos: { role: string; parts: { text: string }[] }[] = [];
-    const m = crear({ panel: panel(), modeloDice: (ll) => { contenidos = (ll.cuerpo as Record<string, unknown>)['contents'] as typeof contenidos; return modelo('Sí, el chal es de alpaca. No realizamos envíos a USA.'); } });
+    const m = crear({ panel: panel(), base: SIN_P7, modeloDice: (ll) => { contenidos = (ll.cuerpo as Record<string, unknown>)['contents'] as typeof contenidos; return modelo('Sí, el chal es de alpaca. No realizamos envíos a USA.'); } });
     hablar(m, ANA, mTexto('¿El chal es de alpaca? ¿Envían a USA?'));
     hablar(m, ANA, mTexto('gracias'));
     const previa = contenidos.filter((c) => c.role === 'model').map((c) => c.parts[0]!.text).join(' ');

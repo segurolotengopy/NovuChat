@@ -134,6 +134,16 @@ if (puerta.ruta === 'sigue') {
       : vdFrase('piezasConPrecio', { INTRO: vdTextoFijo('anuncioPiezas'), PIEZAS: piezas.map((v) => '• ' + v.nombre + ': ' + vcMonto(v.precioCentavos)).join('\n') });
     msgs = [texto(conSaludo(cuerpo))];
     if (piezas.length) { nuevos.mostrados = piezas.map((v) => v.id).concat(fichaAntes.mostrados.filter((x) => !piezas.some((v) => v.id === x))).slice(0, 15); ev.mostrados = fichaAntes.mostrados; }
+  } else if (tipoDePlan === 'piezas_destacadas') {
+    // «Precio» o «Más información…» sin anuncio conocido: las piezas destacadas del comercio (dato `piezasDestacadas`) con nombre y precio VIVOS del catálogo, POR CÓDIGO. Sin ninguna vendible, recepción (no debería pasar: «Decidir turno» ya las filtró).
+    const piezas = (Array.isArray(d.piezas) ? d.piezas : []).map((id) => c.vendibles.find((x) => x.id === id)).filter((v) => !!v);
+    if (piezas.length > 0) {
+      msgs = [texto(conSaludo(vdFrase('piezasConPrecio', { INTRO: vdTextoFijo('piezasDestacadas'), PIEZAS: piezas.map((v) => '• ' + v.nombre + ': ' + vcMonto(v.precioCentavos)).join('\n') })))];
+      nuevos.mostrados = piezas.map((v) => v.id).concat(fichaAntes.mostrados.filter((x) => !piezas.some((v) => v.id === x))).slice(0, 15); ev.mostrados = fichaAntes.mostrados;
+    } else {
+      tipoDePlan = 'derivar';
+      msgs = [conRecepcion(conSaludo(vdTextoDerivacion('sin_precio', false)))];
+    }
   } else if (tipoDePlan === 'ubicacion') {
     // El pin guardado (sin pedido confirmado todavía): un agradecimiento fijo; responde a su mensaje (0 mensajes extra).
     msgs = [texto(conSaludo(vdTextoFijo('ubicacionRecibida')))];
@@ -284,7 +294,7 @@ if (puerta.ruta === 'sigue' && t.esMedioVisual === true && msgs.length > 0 && ((
 {
   const enlaceCat = cwEnlaceCatalogo(c.panel);
   const enCurso = (Array.isArray(fichaAntes.carrito) && fichaAntes.carrito.length > 0) || fichaAntes.qrHastaMs > ahora;
-  const ocasion = saluda || tipoDePlan === 'anuncio' || tipoDePlan === 'anuncio_meta' || tipoDePlan === 'imagen_piezas' || (tipoDePlan === 'modelo' && Array.isArray(nuevos.mostrados) && nuevos.mostrados.length > 0);
+  const ocasion = saluda || tipoDePlan === 'anuncio' || tipoDePlan === 'anuncio_meta' || tipoDePlan === 'imagen_piezas' || tipoDePlan === 'piezas_destacadas' || (tipoDePlan === 'modelo' && Array.isArray(nuevos.mostrados) && nuevos.mostrados.length > 0);
   // Foto exacta, o dato `imagenesDeProducto.catalogoSiempre`: con una imagen de producto el botón sale aunque el catálogo ya se haya ofrecido (sigue sin salir con un pedido en curso ni con más de un mensaje).
   const baseImg = typeof base.imagenesDeProducto === 'string' && base.imagenesDeProducto !== '' ? vdDato('imagenesDeProducto') : {};
   const catalogoSiempre = (d.exacta === true || baseImg.catalogoSiempre === true) && tipoDePlan === 'imagen_piezas';
