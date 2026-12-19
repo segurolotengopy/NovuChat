@@ -24,12 +24,12 @@ function enPaso(tel: string, datos: boolean, dice: string): ReturnType<typeof cr
 }
 
 describe('envíos y pago, como los escribe un cliente real', () => {
-  for (const [tel, pago] of [[ARGENTINO, /El pago es por transferencia/], [ANA, /El pago se hace con un QR/]] as [string, RegExp][]) for (const datos of [false, true]) {
+  for (const [tel, pago] of [[ARGENTINO, /transferencia bancaria y Mercado Pago/], [ANA, /El pago se hace con un QR/]] as [string, RegExp][]) for (const datos of [false, true]) {
     const donde = `${tel === ARGENTINO ? 'Argentina' : 'Bolivia'}, ${datos ? 'pidiendo los datos' : 'eligiendo la entrega'}`;
     for (const frase of ['Asén envío a bueno aire', 'hasen embios a Buenos Aires', 'Hacen envíos a Buenos Aires?']) it(`${donde}: «${frase}» → el texto de envíos, sin «solo dentro de Bolivia»`, () => {
       const m = enPaso(tel, datos, 'Por el momento realizamos envíos dentro de Bolivia.');
       const t = hablar(m, tel, mTexto(frase));
-      expect(textos(t).join(' ')).toMatch(/Bolivia y Argentina|Enviamos a Argentina/);
+      expect(textos(t).join(' ')).toMatch(/toda Bolivia y a toda Argentina|enviamos a Buenos Aires y a toda Argentina/);
       expect(textos(t).join(' ')).not.toMatch(/dentro de Bolivia/);
       expect(t.mensajes).toHaveLength(1);
       expect(fichaDe(m, tel)['carrito']).toHaveLength(1);
@@ -45,10 +45,10 @@ describe('envíos y pago, como los escribe un cliente real', () => {
     });
   }
   it('Argentina: «¿aceptan transferencia?» se contesta; Bolivia, que cobra con QR, pasa con recepción', () => {
-    expect(textos(hablar(enPaso(ARGENTINO, true, 'x'), ARGENTINO, mTexto('aceptan transferencia?'))).join(' ')).toMatch(/El pago es por transferencia/);
+    expect(textos(hablar(enPaso(ARGENTINO, true, 'x'), ARGENTINO, mTexto('aceptan transferencia?'))).join(' ')).toMatch(/transferencia bancaria y Mercado Pago/);
     const t = hablar(enPaso(ANA, true, 'x'), ANA, mTexto('aceptan transferencia?'));
     expect(t.avisos).toHaveLength(1);
-    expect(textos(t).join(' ')).not.toMatch(/El pago es por transferencia/);
+    expect(textos(t).join(' ')).not.toMatch(/transferencia bancaria y Mercado Pago/);
   });
 });
 

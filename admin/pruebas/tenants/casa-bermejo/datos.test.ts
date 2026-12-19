@@ -80,8 +80,11 @@ describe('E2 · los datos del comercio de Casa Bermejo', () => {
     // Los textos NUEVOS de los ajustes de Silvana (commits 2 de E5/E6, botón de Andres 17/12/2026; integrador, 18/12/2026): nunca estuvieron en el código de ANTES. La prueba NEGADA de abajo exige igual que no queden en `src/`.
     const DE_SILVANA_FRASES = ['b.promptGrupoSinEnlace', 'd.envioArgentinaTu', 'd.envioArgentinaUsted', 'd.envioBoliviaTu', 'd.envioBoliviaUsted', 'd.qrAnuladoTu', 'd.qrAnuladoUsted', 'd.qrRecordatorioTu', 'd.qrRecordatorioUsted', 'd.datosRetomarTu', 'd.datosRetomarUsted', 'd.preguntaNombreEnvioTu', 'd.preguntaNombreEnvioUsted', 'f.grupoDisparadores', 'f.catalogoExcluir', 'f.notaDelCarritoAlModelo'];
     const deSilvana = [...trozosDe(DE_SILVANA_FRASES.map((k) => frasesE4[k]), true), ...trozosDe([(DATOS['textos'] as J)['identidad'], (DATOS['derivacionIntros'] as J)['pago_especial'], (DATOS['derivacionIntros'] as J)['no_cancelo_anular'], (DATOS['motivosAviso'] as J)['pago_especial'], (DATOS['motivosAviso'] as J)['comprobante_en_revision']])];
+    // Batería de 60 casos de Silvana, carril código (19/12/2026): textos NUEVOS de Silvana (pago de Argentina, grupo del Live, pasero propio, provincia, despedida, costo del pedido y retomar). Nunca estuvieron en el código de ANTES.
+    const frasesSalida = DATOS['frasesSalida'] as Record<string, string>;
+    const deSilvanaSalida = trozosDe(['g.pagoArTu', 'g.pagoArUsted', 'g.grupoTu', 'g.grupoUsted', 'g.paseroPropioTu', 'g.paseroPropioUsted', 'g.envioProvinciaTu', 'g.envioProvinciaUsted', 'g.despedidaTu', 'g.despedidaUsted', 'g.costoPedidoTu', 'g.costoPedidoUsted', 'g.retomarTu', 'g.retomarUsted'].map((k) => frasesSalida[k]), true);
     const hallados = TROZOS.filter((t) => enElCodigo(CODIGO_CONGELADO, t));
-    expect(TROZOS.filter((t) => !hallados.includes(t) && !nuevos.includes(t) && !deE4.includes(t) && !deC.includes(t) && !delPrompt.includes(t) && !deSilvana.includes(t))).toEqual([]);
+    expect(TROZOS.filter((t) => !hallados.includes(t) && !nuevos.includes(t) && !deE4.includes(t) && !deC.includes(t) && !delPrompt.includes(t) && !deSilvana.includes(t) && !deSilvanaSalida.includes(t))).toEqual([]);
   });
   it('NEGADO: ningún texto movido queda en el código propio de `src/`', () => {
     expect(TROZOS.filter((t) => enElCodigo(SRC, t))).toEqual([]);

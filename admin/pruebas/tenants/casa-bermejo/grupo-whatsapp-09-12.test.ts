@@ -30,7 +30,7 @@ describe('grupo de WhatsApp', () => {
     const t = hablar(crear({ base: { grupoEnlace: ENLACE, tratamiento: 'usted' } }), ANA, mTexto('¿Tienen grupo de WhatsApp?'));
     expect(t.mensajes).toHaveLength(1);
     expect(tipoDe(t.mensajes[0]!.payload)).toBe('text');
-    expect(textos(t).join(' ')).toMatch(/Únase con este enlace/);
+    expect(textos(t).join(' ')).toMatch(/Aquí tiene el enlace directo/);
     expect(textos(t).join(' ')).toContain(ENLACE);
   });
 });
