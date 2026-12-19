@@ -144,7 +144,9 @@ export const totalDe = (c: Caso): string => {
 };
 
 // ------------------------------------------------------------------------------------------------ correr un caso
-export interface Resultado { id: string; modo: Modo; texto: string; cuerpos: string[]; cargas: string; avisos: number; boton: boolean; humano: boolean; qr: boolean; ficha: J; nMensajes: number; turnosConMensajes: number; fallo: string }
+export interface Resultado { id: string; modo: Modo; texto: string; cuerpos: string[]; cargas: string; avisos: number; boton: boolean; humano: boolean; qr: boolean; ficha: J; nMensajes: number; turnosConMensajes: number; fallo: string;
+  /** Para la columna «salida» (`bateria-60-traza.ts`): los turnos crudos, el remitente, su lista de prueba y si el caso arranca con un pedido en curso. */
+  traza: { turnos: ResultadoTurno[]; tel: string; lista: string; pedidoEnCurso: boolean } }
 export type ModeloDice = (c: Caso, esc: Escenario) => Opciones['modeloDice'];
 /** El «modelo» del carril CÓDIGO: un modelo bien portado que contesta la respuesta ideal (marcadores llenos, monto del pedido de la corrida). */
 export const modeloIdeal: ModeloDice = (c, esc) => modelo(llenar(c.respuesta_ideal, totalDe(c)), { lineas: (esc.lineas ?? []).map((id) => ({ id, cantidad: 1 })), entrega: esc.entrega ?? {}, quiereHablar: esc.quiereHablar === true });
@@ -194,5 +196,6 @@ export function correrCaso(c: Caso, modo: Modo, modeloDice: ModeloDice = modeloI
     humano: turnos.some((t) => (t.porNodo['Armar avisos'] ?? []).some((i) => (i['pase'] as J | undefined)?.['necesitaHumano'] === true)),
     qr: mensajes.some((x) => x.tipo === 'image'),
     ficha: (((m.sd['casabermejo'] ?? {}) as Record<string, J>)[tel] ?? {}) as J,
+    traza: { turnos, tel, lista: remitente(c, modo).lista, pedidoEnCurso: !!esc.qr || (Array.isArray(esc.ficha?.['carrito']) && (esc.ficha['carrito'] as unknown[]).length > 0) },
   };
 }

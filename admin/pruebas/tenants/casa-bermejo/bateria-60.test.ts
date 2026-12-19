@@ -13,7 +13,8 @@ import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CASOS, ESCENARIOS, PIEZAS, carrilDe, correrCaso, type Modo } from './bateria-60-comun';
+import { CASOS, ESCENARIOS, PIEZAS, TIENDA, carrilDe, correrCaso, type Modo } from './bateria-60-comun';
+import { salidaDe } from './bateria-60-traza';
 import { JUECES, juzgar } from './bateria-60-juez';
 
 /** EL PISO, medido contra main 632ef817 (producción de Casa Bermejo el 19/12/2026). Lista cerrada: solo crece. */
@@ -48,12 +49,32 @@ describe('batería de 60 · el fixture y el juez', () => {
   });
 });
 
+describe('batería de 60 · el catálogo de la corrida respalda la respuesta ideal (que el arnés mida el código, no el fixture)', () => {
+  // Revisión de la Principal sobre 4a934744: si una cifra de la respuesta ideal no está en el catálogo de la corrida, el código la tumba por «sin respaldo» y la falla sería del fixture.
+  const num = (x: string) => x.replace(/[.,]/g, '');
+  const cifras = (t: string) => (t.match(/\d[\d.,]*\d|\d/g) ?? []).map(num);
+  it('cada importe (Bs o ARS) de cada respuesta ideal es el precio de una pieza en esa moneda', () => {
+    const bob = new Set(PIEZAS.map((p) => String(p.bob))), ars = new Set(PIEZAS.map((p) => String(p.ars)));
+    for (const c of CASOS) for (const x of c.respuesta_ideal.matchAll(/\b(Bs|ARS)\s*(\d[\d.]*\d|\d)/g)) expect((x[1] === 'Bs' ? bob : ars).has(num(x[2]!)), `${c.id}: ${x[0]}`).toBe(true);
+  });
+  it('toda otra cifra (BTU, FG, W, horas, kg, litros, pulgadas, garantía, horario) está en el nombre o la ficha de alguna pieza, o en los datos de la tienda', () => {
+    const fuente = new Set([...PIEZAS.flatMap((p) => cifras(`${p.nombre} ${p.desc}`)), ...cifras(`${TIENDA.direccion} ${TIENDA.horario} 6:00 18:00`)]);
+    // Las que NO son del catálogo, una por una: la cantidad que se anota (CB-33), la dirección y el código postal del cliente (CB-34), el cuarto del cliente (CB-42) y la medida que NO hay (CB-54).
+    const ajenas: Record<string, string[]> = { 'CB-33': ['1'], 'CB-34': ['250', '9100'], 'CB-42': ['4', '16'], 'CB-54': ['58'] };
+    for (const c of CASOS) {
+      const sinMontos = c.respuesta_ideal.replace(/\b(Bs|ARS)\s*[\d.]+/g, ' ').replace(/\{\{[^}]+\}\}|\[[^\]]+\]/g, ' ');
+      const faltan = cifras(sinMontos).filter((n) => !fuente.has(n) && !(ajenas[c.id] ?? []).includes(n));
+      expect(faltan, `${c.id}: cifras de la respuesta ideal sin pieza que las respalde`).toEqual([]);
+    }
+  });
+});
+
 describe('batería de 60 · carril CÓDIGO: lo que deja salir el código cuando el modelo contesta la respuesta ideal', () => {
   it('corre los 60 casos en los dos modos, escribe la tabla y no baja del piso', () => {
     const filas = CASOS.flatMap((c) => (['lista', 'fuera'] as const).map((modo) => {
       const r = correrCaso(c, modo);
       const v = juzgar(c, r);
-      return { id: c.id, carril: carrilDe(c.id), modo, pasa: v.pasa, falta: v.falta, sobra: v.sobra, respuesta: r.texto, avisos: r.avisos, boton: r.boton, necesitaHumano: r.humano };
+      return { id: c.id, carril: carrilDe(c.id), modo, pasa: v.pasa, falta: v.falta, sobra: v.sobra, respuesta: r.texto, salida: salidaDe(c, modo, r.traza.tel, r.traza.lista, r.traza.turnos, r.traza.pedidoEnCurso), avisos: r.avisos, boton: r.boton, necesitaHumano: r.humano };
     }));
     const ruta = join(tmpdir(), 'bateria-60-codigo.json');
     writeFileSync(ruta, JSON.stringify(filas, null, 1));
@@ -62,6 +83,8 @@ describe('batería de 60 · carril CÓDIGO: lo que deja salir el código cuando 
       return `${carril}/${modo}: ${xs.filter((f) => f.pasa).length} de ${xs.length}`;
     }));
     console.log(`BATERIA-60 (carril código) ${totales.join(' · ')} · tabla: ${ruta}`);
+    // La columna «salida» se apoya en una réplica de `vxTextoLibre`: donde el flujo dejó salir el texto entero, la réplica no puede descartarlo.
+    expect(filas.filter((f) => f.salida.includes('RÉPLICA DISCREPA')).map((f) => `${f.id}/${f.modo}: ${f.salida}`)).toEqual([]);
     for (const modo of ['lista', 'fuera'] as const) {
       const caen = PISO[modo].filter((id) => !filas.find((f) => f.id === id && f.modo === modo)?.pasa);
       expect(caen, `regresión en el modo ${modo}: casos del piso que dejaron de pasar`).toEqual([]);
