@@ -404,10 +404,54 @@ function rxSinLiterales(texto, literales) {
   return t;
 }
 
+// MÉTODO DEL TEXTO LIBRE (orden de Andres, 19/12/2026: «Cambiamos a Haiku porque es mejor para responder a los clientes»; dato `textoLibreParaTodos`): el texto de Haiku sale ENTERO y el código hace SOLO la lista cerrada de 5 reglas,
+// cada una con su fuente (guion de Silvana, `CASA-BERMEJO_prompt-haiku-silvana_2026-12-19.md` §0.4 y §5, o CLAUDE.md); ver `texto-libre-del-modelo.js`. Aquí viven las piezas de la regla 4 (negar ser una IA) y de la regla 3 (precios).
+// ¿El texto afirma ser una persona, un humano o no ser una IA? Son las formas de `RX_RE_IDENTIDAD` que dicen QUIÉN es el asistente (sin la primera alternativa, que por sí sola toma por identidad cualquier «soy», «yo» o «estoy»), más «soy / estoy + persona, humano, real, de carne y hueso».
+const RX_RE_IDENTIDAD_DURA = (() => {
+  const pre = String.raw`\b(?:soy|yo|estoy)\b|`;
+  if (RX_RE_IDENTIDAD.source.indexOf(pre) !== 0) throw new Error('rxNiegaSerIA: cambió RX_RE_IDENTIDAD');
+  return new RegExp(RX_RE_IDENTIDAD.source.slice(pre.length) + String.raw`|\b(?:soy|yo soy|estoy hablando con)\s+(?:\p{L}+\s+){0,2}?(?:persona|humano|humana|de carne y hueso|real)\b`, 'u');
+})();
+function rxNiegaSerIA(texto) {
+  const plegar = (x) => rxPliegue(x).toLowerCase().replace(/[^a-z0-9ñ\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const todas = rxLineasUnidas(texto).reduce((acc, l) => acc.concat(rxPartes(l)), []);
+  return todas.some((o) => { const n = plegar(o); return RX_RE_IDENTIDAD_DURA.test(n) && !(RX_RE_ASISTENTE.test(n) && !/\b(?:equipo|persona|personal|humano|vendedor|encargad|asesor)/.test(n)); });
+}
+// Cada importe (Bs, ARS o $) atado a la pieza que nombra (la lógica de `rxPreciosCruzados`) que contradice el precio vivo de ESA pieza se cambia por el precio del catálogo (`monto(centavos, moneda)`).
+// Un importe que no se puede atar con seguridad se deja como está (lo juzga el llamador: si no es un precio del catálogo, el texto no sale).
+function rxCorregirPrecios(texto, piezas, monto) {
+  const t = String(texto === undefined || texto === null ? '' : texto);
+  const lista = (Array.isArray(piezas) ? piezas : []).filter((v) => v && typeof v.nombre === 'string' && v.nombre.trim() !== '').sort((a, b) => b.nombre.length - a.nombre.length);
+  const bajo = t.toLowerCase();
+  const montos = [];
+  for (const [re, moneda] of [[new RegExp(RX_RE_BS.source, 'gi'), 'BOB'], [new RegExp(RX_RE_ARS.source, 'gi'), 'ARS']]) {
+    let m;
+    while ((m = re.exec(t)) !== null) montos.push({ i: m.index, fin: m.index + m[0].length, c: mtCentavos(m[1] || m[2]), moneda: moneda });
+  }
+  montos.sort((a, b) => a.i - b.i);
+  const cambios = [];
+  let desde = 0;
+  for (const mo of montos) {
+    let mejor = null;
+    for (const v of lista) {
+      const k = bajo.lastIndexOf(v.nombre.toLowerCase(), mo.i);
+      if (k >= desde && k + v.nombre.length <= mo.i && (mejor === null || k > mejor.k || (k === mejor.k && v.nombre.length > mejor.v.nombre.length))) mejor = { k: k, v: v };
+    }
+    desde = mo.fin;
+    if (mejor === null || mo.c === null) continue;
+    const precio = mejor.v.precios !== null && typeof mejor.v.precios === 'object' ? mejor.v.precios[mo.moneda] : undefined;
+    if (Number.isSafeInteger(precio) && precio > 0 && precio !== mo.c) cambios.push({ i: mo.i, fin: mo.fin, nuevo: monto(precio, mo.moneda) });
+  }
+  let salida = t;
+  for (const x of cambios.reverse()) salida = salida.slice(0, x.i) + x.nuevo + salida.slice(x.fin);
+  return salida;
+}
+
 // Lo útil del texto del modelo ANTES del pase a recepción, en el mismo mensaje con el botón (compuerta 2 del #1371); si no cabe con holgura en el cuerpo de 1.024, sale solo el pase.
 function rxConTextoUtil(util, cuerpo) {
   const u = typeof util === 'string' ? util.trim() : '';
-  return u !== '' && (u.length + String(cuerpo).length + 2) <= 800 ? u + '\n\n' + cuerpo : cuerpo;
+  const tope = typeof VX_METODO_LIBRE !== 'undefined' && VX_METODO_LIBRE === true ? 1000 : 800;   // método del texto libre: el texto de Haiku entero cabe en el cuerpo de 1.024
+  return u !== '' && (u.length + String(cuerpo).length + 2) <= tope ? u + '\n\n' + cuerpo : cuerpo;
 }
 
 // Palabras que no dicen QUÉ se niega: artículos, preposiciones, los verbos de negar y las palabras genéricas («modelo», «marca», «stock»).
