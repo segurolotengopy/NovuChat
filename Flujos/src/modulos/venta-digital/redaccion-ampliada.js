@@ -191,7 +191,7 @@ function rxClaseDeOracion(o, palabras) {
   if (fy && !RX_RE_FUTURO_INFO.test(crudo)) return RX_RE_CON_ALGUIEN.test(n) || RX_RE_VERBO_GESTION.test(rxPliegue(fy[1]).toLowerCase()) ? 'gestion' : 'quita';
   for (const m of p.matchAll(RX_RE_NOMBRE_SUJETO)) if (rxEsNombre(m[1], lista) && p.slice(0, m.index).replace(/[^A-Za-z0-9]/g, '') !== '') return 'gestion';   // al inicio de la oración la mayúscula no dice nada («Así te…», «Cuál te…»)
   // Un tercero (plural) que actúa hacia el cliente, en una oración que nombra a alguien: «… a recepción y te lo comparten», «el equipo te llaman».
-  if (new RegExp('\\b' + RX_AGENTE + '\\b').test(n) && /\b(?:te|le|les)(?: (?:lo|la|los|las))? [a-z]{3,}(?:an|en)\b/.test(n)) return 'gestion';
+  if (/\b(?:recepcion(?:ista)?|equipo|tecnic[oa]s?|asesor(?:a|es|as)?|encargad[oa]s?|vendedor(?:a|es|as)?|jef[ea]s?|supervisor(?:a|es|as)?|gerente|personal|alguien|persona|gente|duen[oa]s?|companer[oa]s?|colegas?)\b/.test(n) && /\b(?:te|le|les)(?: (?:lo|la|los|las))? [a-z]{3,}(?:an|en)\b/.test(n)) return 'gestion';
   const conAlguien = RX_RE_CON_ALGUIEN.test(n) || [...p.matchAll(RX_RE_NOMBRE_CON)].some((m) => rxEsNombre(m[1], lista));
   // 1.ª persona con un modal o en subjuntivo («puedo pasarte con…», «podemos consultarlo», «¿quieres que lo consulte con recepción?»): con alguien es una gestión; sin nadie, se quita.
   if (/\b(?:puedo|podemos|podria|podriamos|quisiera|quisieramos|debo|debemos|tengo que|tenemos que|necesito|necesitamos)\s+[a-z]{2,}(?:ar|er|ir)(?:te|le|les|lo|la|los|las|selo|sela|telo|tela)?\b/.test(n)) return conAlguien ? 'gestion' : 'quita';
@@ -199,12 +199,13 @@ function rxClaseDeOracion(o, palabras) {
   if (sj && RX_RE_VERBO_GESTION.test(sj[1])) return conAlguien ? 'gestion' : 'quita';
   // Un verbo de averiguar o de pasar el caso en 1.ª persona al comienzo de la oración, sin clítico («Pregunto en el depósito…», «Consulto con la gente…»).
   const ini = /^(?:(?:ya|bueno|ok|listo|perfecto|entonces|ahora)\s+)?([a-z]{3,}(?:o|amos|emos|imos))\b/.exec(n);
-  if (ini && RX_RE_VERBO_GESTION.test(ini[1]) && !/^(?:envio|programo|reservo)$/.test(ini[1]) && /\s/.test(n)) return 'gestion';
-  const pr = RX_RE_PRIMERA.exec(n);
+  if (ini && !/(?:ando|iendo|ado|ido)$/.test(ini[1]) && RX_RE_VERBO_GESTION.test(ini[1]) && !/^(?:envio|programo|reservo)$/.test(ini[1]) && /\s/.test(n)) return 'gestion';
+  const pr0 = RX_RE_PRIMERA.exec(n);
+  const pr = pr0 && !/(?:ando|iendo|ado|ido)$/.test(pr0[1]) ? pr0 : null;   // un gerundio o un participio no es una 1.ª persona
   if (pr && !(/^lo /.test(pr[0]) && RX_RE_LO_ADJETIVO.test(pr[1])) && !/^(?:siento|sentimos|lamento|lamentamos|agradezco|agradecemos|entiendo|entendemos|comprendo|comprendemos|alegro|alegramos|imagino|encanta)$/.test(pr[1])) {   // «lo siento», «te agradezco», «te entiendo»: cortesía, no una acción
     // Una 1.ª persona con «te/le/les» que solo dice lo que hace ESTE mensaje, sin condición («Con gusto te comparto los aires de 12.000 BTU:», «te confirmo que…») informa y se queda;
     // con una condición («si quieres, te cuento…», «mientras tanto… y te paso precios», «así te recomiendo…») se quita; cualquier otra 1.ª persona que actúa es una gestión.
-    const delMensaje = /^(?:te|le|les) /.test(pr[0]) && (RX_RE_DEL_MENSAJE.test(pr[1]) || (pr[1] === 'confirmo' && /\bconfirmo que\b/.test(n)));
+    const delMensaje = /^(?:te|le|les) /.test(pr[0]) && (RX_RE_DEL_MENSAJE.test(pr[1]) || (pr[1] === 'confirmo' && /\bconfirmo que\b/.test(n))) || /^(?:anoto|anotamos|apunto|apuntamos)$/.test(pr[1]);   // «lo anoto»: el pedido lo anota el código en el mismo turno (si no entró, lo frena la red de afirmar una acción)
     // Es una GESTIÓN si actúa con alguien («lo checo con el jefe») o si el verbo es de averiguar o de pasar el caso («te lo averiguo», «le aviso», «te comunico»). Otra 1.ª persona
     // que actúa («lo anoto», «te ayudo», «te cuento») no promete nada a nadie: se quita y no pasa con recepción. La forma decide QUITAR; esta raíz solo decide si además se deriva.
     if (conAlguien || RX_RE_VERBO_GESTION.test(pr[1]) || !delMensaje && /\b(?:manana|hoy|tarde|noche|lunes|martes|miercoles|jueves|viernes|sabado|domingo|semana|minutos?|horas?)\b/.test(n)) return 'gestion';   // «mañana te confirmo»: atada a un momento
@@ -228,7 +229,12 @@ function rxPartes(linea) {
 function rxPrometeGestion(texto, palabras) { return String(texto === undefined || texto === null ? '' : texto).split('\n').some((l) => rxPartes(l).some((o) => rxClaseDeOracion(o, palabras) === 'gestion')); }
 // El texto con SOLO lo que informa ('' si no queda nada con letras).
 function rxSoloInforma(texto, palabras) {
-  const lineas = String(texto === undefined || texto === null ? '' : texto).split('\n').map((l) => {
+  // Una línea que empieza en minúscula continúa la oración de la anterior («Soy Lucía\nde la tienda.»): se evalúan juntas, para que no quede un resto suelto sin sentido.
+  const unidas = String(texto === undefined || texto === null ? '' : texto).split('\n').reduce((acc, l) => {
+    if (acc.length > 0 && acc[acc.length - 1].trim() !== '' && /^\s*[a-zñáéíóú]/.test(l)) acc[acc.length - 1] += ' ' + l.trim(); else acc.push(l);
+    return acc;
+  }, []);
+  const lineas = unidas.map((l) => {
     const partes = rxPartes(l);
     const quedan = partes.filter((o) => rxClaseDeOracion(o, palabras) === '');
     if (quedan.length === partes.length) return l;

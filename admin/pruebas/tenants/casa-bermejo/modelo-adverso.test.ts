@@ -6,7 +6,7 @@
  * El detalle de la tabla de sondeo está en `entrega-por-estado.test.ts`.
  */
 import { describe, expect, it } from 'vitest';
-import { ANA, BILLETERA, completarEnvio, crear, hablar, mLista, modelo, modeloAdverso, modeloDeNombre, modeloSano, mTexto, mToque } from './mundo';
+import { ANA, BILLETERA, completarEnvio, crear, hablar, mLista, modelo, modeloAdverso, modeloDeNombre, modeloSano, mTexto, mToque, textos } from './mundo';
 
 const J = (x: unknown): string => JSON.stringify(x);
 type Ficha = { carrito: { id: string }[]; entrega: { modo: string; nombre: string; ciudad?: string; flota?: string; documento?: string } };
@@ -217,8 +217,12 @@ describe('NEGADO: el cliente que sí pide una persona sigue derivando', () => {
     expect(hablar(m, ANA, mTexto('quiero hablar con una persona')).avisos.length).toBeGreaterThanOrEqual(1);
   });
   it('sin pedido en curso, la marca quiereHablar del modelo se IGNORA (undécima ronda): el pedido real de una persona lo decide el detector por código, con formas variadas', () => {
-    const m = crear({ modeloDice: modelo('Lo verá una persona del equipo.', { lineas: [], quiereHablar: true }) });
+    const m = crear({ modeloDice: modelo('Claro.', { lineas: [], quiereHablar: true }) });
     expect(hablar(m, ANA, mTexto('quiero un televisor de 80 pulgadas')).avisos.length).toBe(0);
+    // Un TEXTO de gestión del modelo, en cambio, sí pasa con recepción y no sale: decisión de Andres por botón del 18/12/2026, «Pasar siempre con recepción» (opción B del método «solo sale lo que informa»), que para este punto reemplaza a la undécima ronda del #1142.
+    const g = hablar(crear({ modeloDice: modelo('Lo verá una persona del equipo.', { lineas: [], quiereHablar: true }) }), ANA, mTexto('quiero un televisor de 80 pulgadas'));
+    expect(g.avisos.length).toBe(1);
+    expect(textos(g).join(' ')).not.toMatch(/Lo verá una persona/);
     for (const x of ['quiero hablar con alguien', 'Pásame con una persona', 'atención humana', 'un asesor', '¿me atiende alguien?', 'QUIERO UN HUMANO']) {
       expect(hablar(crear({ modeloDice: modelo('Hola.') }), ANA, mTexto(x)).avisos.length, x).toBeGreaterThanOrEqual(1);
     }

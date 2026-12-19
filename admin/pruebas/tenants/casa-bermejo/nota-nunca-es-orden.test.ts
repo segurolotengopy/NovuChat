@@ -79,11 +79,12 @@ describe('PROPIEDAD: una nota de carrito nunca es una orden, con cualquier frase
 });
 
 describe('F2: la marca `quiereHablar` del modelo no vuelve derivación un carrito del sitio con el pedido YA en curso', () => {
-  it('un segundo carrito pegado con un modelo que marca persona en todo turno: sin aviso, sin ventana, pedido entero', () => {
+  it('un segundo carrito pegado con un modelo que marca persona en todo turno: sin ventana, pedido entero; su TEXTO de gestión («Una persona del equipo se encargará.») pasa con recepción y no sale (decisión de Andres por botón del 18/12/2026, «Pasar siempre con recepción» (opción B del método «solo sale lo que informa»), que para este punto reemplaza a la undécima ronda del #1142)', () => {
     const m = crear({ modeloDice: terco, catalogo: catalogoOk({}, REAL as never) });
     hablar(m, ANA, mTexto(pegado('Entregar en portería')));
     const t = hablar(m, ANA, mTexto(pegado('con el timbre')));
-    expect(t.avisos.length).toBe(0);
+    expect(t.avisos.length).toBe(1);
+    expect(textos(t).join(' ')).not.toMatch(/se encargará/);
     expect(ficha(m)['derivadoMs'] ?? 0).toBe(0);
     expect(ficha(m)['carrito'].map((l: Rep) => l.cantidad)).toEqual([2, 1]);
     expect(ficha(m)['nota']).toBe('con el timbre');
