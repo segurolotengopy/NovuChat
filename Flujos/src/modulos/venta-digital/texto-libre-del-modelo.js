@@ -79,6 +79,7 @@ function vxNiegaIaImplicita(texto) {
 // Esta red vive aquí y no en `vxSeguro` (N2): todo texto del MODELO pasa por `vxRedaccionAmpliada`, y `vxSeguro` también recibe los textos fijos del código, que sí tienen respaldo (aviso o botón).
 function vxPrometeGestion(texto) { return typeof texto === 'string' && rxPrometeGestion(texto, vdDato('palabrasNoNombre')); }
 function vxUtilSinGestion(texto, textoCliente, c, vacio, propuestas) {
+  if (!vxTextoLibreHabilitado(c)) return '';   // fuera de la lista de prueba no sale texto del modelo junto al pase (main)
   const resto = rxSoloInforma(texto, vdDato('palabrasNoNombre'));
   if (resto === '') return '';
   return vacio ? vxTextoLibre(resto, textoCliente, c, propuestas) : vxRedaccionAmpliada(resto, textoCliente, c);
