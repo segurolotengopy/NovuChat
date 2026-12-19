@@ -129,7 +129,7 @@ function vxFichaVigente(e, ahoraMs) {
     qrCarrito: vxCarritoConPrecios(e.qrCarrito),
     comprobanteMs: utNumero(e.comprobanteMs),
     mostrados: (Array.isArray(e.mostrados) ? e.mostrados : []).filter((x) => typeof x === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(x)).slice(-15),
-    hist: (Array.isArray(e.hist) ? e.hist : []).filter((x) => x && (x.r === 'u' || x.r === 'm') && typeof x.t === 'string' && x.t !== '').map((x) => ({ r: x.r, t: vxParaMemoria(x.t).slice(0, VX_LARGO_RECUERDO) })).slice(-VX_RECUERDOS),
+    hist: (Array.isArray(e.hist) ? e.hist : []).filter((x) => x && (x.r === 'u' || x.r === 'm') && typeof x.t === 'string' && x.t !== '').map((x) => Object.assign({ r: x.r, t: vxParaMemoria(x.t).slice(0, VX_LARGO_RECUERDO) }, Number.isSafeInteger(x.ms) && x.ms > 0 ? { ms: x.ms } : {})).slice(-VX_RECUERDOS),
     avisoConsultaMs: utNumero(e.avisoConsultaMs),
     avisoSinAvanceMs: utNumero(e.avisoSinAvanceMs),
     // Las piezas que el CÓDIGO ofreció en el turno inmediato anterior (la oración de coincidencias): un «sí» del cliente las nombra.

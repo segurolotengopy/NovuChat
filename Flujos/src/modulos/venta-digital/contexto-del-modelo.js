@@ -8,6 +8,7 @@
 // (`systemInstruction` estática; el turno va en `contents`) y el que espera `mdPedido` (`core/modelo/proveedor.js`: la `systemInstruction` pasa a un solo bloque con `cache_control`).
 //   kxCatalogoCompacto(vendibles, otros, d) → una línea por pieza: `id|nombre|categoría|stock|precio` (con `|precio en la otra moneda` si `otros` la trae). Solo piezas con id válido y precio entero positivo.
 //   kxContenidos(historial, contexto, textoCliente) → los `contents` de la llamada: el historial como turnos reales y, al final, un turno del cliente con DOS partes: su mensaje (parte 0, entre <<< y >>>) y el CONTEXTO DEL TURNO (parte 1).
+//   kxRecientes(historial, ahoraMs, ultimoMs) → el historial SOLO con lo de las últimas 24 h (cada recuerdo con su `ms`; uno viejo sin `ms` toma el último mensaje del cliente).
 //   kxCuerpo(estable, contenidos, generacion) → `{ systemInstruction: { parts: [estable] }, contents, generationConfig }`, con la forma de Gemini que `mdPedido` convierte a Anthropic.
 // Nada de esto decide la venta: el modelo conversa con estos datos y el CÓDIGO sigue calculando precios, totales y cobro.
 const KX_MONEDA_ROTULO = { BOB: 'Bs', ARS: 'ARS' };
@@ -50,6 +51,20 @@ function kxContenidos(historial, contexto, textoCliente, tope) {
   if (typeof contexto === 'string' && contexto.trim() !== '') partes.push({ text: contexto });
   contents.push({ role: 'user', parts: partes });
   return contents;
+}
+// LA MEMORIA QUE VE EL MODELO: solo la conversación de las últimas 24 h (Andres por la Principal, 19/12/2026; caso real del 19/12 a la 01:11: «El televisor 32 es Smart?» arrastró
+// los aires portátiles y el enlace del grupo de preguntas del día anterior). Cada recuerdo lleva `ms` (cuándo se guardó); uno guardado antes de este cambio no lo lleva y toma `ultimoMs`
+// (el último mensaje del cliente, la cota más nueva que puede tener): si ese también pasó las 24 h, no entra. La ficha guarda TODO igual (el código sigue decidiendo con ella):
+// esto recorta solo lo que se le manda al modelo. Sin reloj: `ahoraMs` llega por parámetro.
+const KX_VENTANA_MEMORIA_MS = 24 * 60 * 60 * 1000;
+function kxRecientes(historial, ahoraMs, ultimoMs) {
+  const ahora = Number(ahoraMs);
+  if (!Number.isFinite(ahora) || ahora <= 0) return [];
+  const respaldo = Number.isFinite(Number(ultimoMs)) && Number(ultimoMs) > 0 ? Number(ultimoMs) : 0;
+  return (Array.isArray(historial) ? historial : []).filter((h) => {
+    const ms = h && Number.isSafeInteger(h.ms) && h.ms > 0 ? h.ms : respaldo;
+    return ms > 0 && ahora - ms <= KX_VENTANA_MEMORIA_MS;
+  });
 }
 // El cuerpo: `estable` es el texto que NO cambia entre turnos del mismo mercado (la caché lo guarda); `generacion` = { maxOutputTokens, temperature?, responseMimeType?, responseSchema? } pasa tal cual.
 function kxCuerpo(estable, contenidos, generacion) {
