@@ -47,14 +47,14 @@ function vxRedaccionAmpliada(texto, textoCliente, c) {
   // Solo sale lo que informa (método de Andres, 18/12/2026): fuera, ANTES de toda otra red, cada oración en 1.ª persona de acción, en futuro, de un tercero que actúa o donde el asistente dice quién es.
   // Atributos contra la ficha (19/12/2026): una oración que nombra un atributo que su pieza no trae (ni en el nombre ni en la ficha) se cae sola; lo demás sigue.
   const sel = vxCz.seleccion(textoCliente, c.vendibles);
-  const informa = rxSinAtributosSinRespaldo(rxSoloInforma(crudo, vdDato('palabrasNoNombre')), c.vendibles, sel && Array.isArray(sel.todas) ? sel.todas.map((x) => x.v) : [], vcNorm, [vxNombreNegocio(c.cfg), (vdDato('marcaParaNegacion') || {}).marca], (n) => vxNiegaExistencia(n));
+  const informa = rxSinAtributosSinRespaldo(rxSinSaludoPegado(rxSoloInforma(crudo, vdDato('palabrasNoNombre'))), c.vendibles, sel && Array.isArray(sel.todas) ? sel.todas.map((x) => x.v) : [], vcNorm, [vxNombreNegocio(c.cfg), (vdDato('marcaParaNegacion') || {}).marca], (n) => vxNiegaExistencia(n));
   if (informa === '') return '';
   const enlaces = vxEnlacesDelTurno(c, a);
   const opciones = {
     maximo: a.maximo, permitirMontos: true, sinDatosDePago: true, sinAfirmarCompra: true, sinPromesasDeAviso: true, avisoRespaldado: false,
     quienPromete: ['recepcion', 'el equipo', 'una persona', 'la tienda'], textoDelCliente: textoCliente, prohibidos: [VX_PROHIBIDOS_VOZ], maxOraciones: a.maxOraciones, enlacesPermitidos: enlaces,
   };
-  const pulido = rxSinAnuncioColgado(cmRedaccionConOpciones(informa, opciones, { prepararRevision: (x) => x.replace(r.lista.length === 0 ? /(?!)/g : new RegExp('(?:' + r.lista.join('|') + ')s?(?! (?:digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)\\b)', 'gi'), 'pieza') }));
+  const pulido = rxSinAnuncioColgado(cmRedaccionConOpciones(informa, opciones, { prepararRevision: (x) => x.replace(/\bpor separado\b/gi, 'aparte').replace(r.lista.length === 0 ? /(?!)/g : new RegExp('(?:' + r.lista.join('|') + ')s?(?! (?:digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)\\b)', 'gi'), 'pieza') }));
   if (pulido === '' || rxLineas(pulido) > a.maxLineas) return '';   // `rxSinAnuncioColgado`: un recorte del filtro común nunca deja «…, ¿cómo prefieres recibirlo:» (prueba real del 19/12/2026)
   // Mencionar un enlace no lo descarta si el enlace va en el texto y es de la lista blanca (el filtro común ya rechazó cualquier otro).
   const conEnlace = (typeof c.enlace === 'string' && c.enlace !== '') || enlaces.some((e) => pulido.indexOf(e) >= 0);
