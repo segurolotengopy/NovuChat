@@ -147,6 +147,12 @@ export const totalDe = (c: Caso): string => {
 export interface Resultado { id: string; modo: Modo; texto: string; cuerpos: string[]; cargas: string; avisos: number; boton: boolean; humano: boolean; qr: boolean; ficha: J; nMensajes: number; turnosConMensajes: number; fallo: string;
   /** Para la columna «salida» (`bateria-60-traza.ts`): los turnos crudos, el remitente, su lista de prueba y si el caso arranca con un pedido en curso. */
   traza: { turnos: ResultadoTurno[]; tel: string; lista: string; pedidoEnCurso: boolean } }
+/** Un resultado armado SOLO con un texto (y el pase, si lo hubo), sin correr el flujo: para juzgar la respuesta ideal y las respuestas reales guardadas. Sin cargas, ficha ni QR:
+ * los criterios que miden eso (enlace del botón, mapa, ficha, QR) no se pueden juzgar así y quien lo usa lo declara. */
+export function resultadoDeTexto(texto: string, pase: { avisos?: number; boton?: boolean; humano?: boolean } = {}): Resultado {
+  const cuerpos = texto.split('\n---\n');
+  return { id: '', modo: 'lista', texto, cuerpos, cargas: '', avisos: pase.avisos ?? 0, boton: pase.boton ?? false, humano: pase.humano ?? false, qr: false, ficha: {}, nMensajes: cuerpos.length, turnosConMensajes: 1, fallo: '', traza: { turnos: [], tel: '', lista: '', pedidoEnCurso: false } };
+}
 export type ModeloDice = (c: Caso, esc: Escenario) => Opciones['modeloDice'];
 /** El «modelo» del carril CÓDIGO: un modelo bien portado que contesta la respuesta ideal (marcadores llenos, monto del pedido de la corrida). */
 export const modeloIdeal: ModeloDice = (c, esc) => modelo(llenar(c.respuesta_ideal, totalDe(c)), { lineas: (esc.lineas ?? []).map((id) => ({ id, cantidad: 1 })), entrega: esc.entrega ?? {}, quiereHablar: esc.quiereHablar === true });

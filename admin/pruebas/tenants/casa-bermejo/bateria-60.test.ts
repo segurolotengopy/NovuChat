@@ -9,11 +9,11 @@
  * empeore. Cuando un cambio haga pasar un caso nuevo, se suma a la lista. Que un caso del piso deje de pasar es una regresión.
  * Costo: 0 mensajes por conversación (es una prueba).
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CASOS, ESCENARIOS, PIEZAS, TIENDA, carrilDe, correrCaso, type Modo } from './bateria-60-comun';
+import { CASOS, ESCENARIOS, PIEZAS, TIENDA, carrilDe, correrCaso, llenar, resultadoDeTexto, totalDe, type Modo } from './bateria-60-comun';
 import { salidaDe } from './bateria-60-traza';
 import { JUECES, juzgar } from './bateria-60-juez';
 
@@ -46,6 +46,27 @@ describe('batería de 60 · el fixture y el juez', () => {
     const ids = new Set(PIEZAS.map((p) => p.id));
     for (const [id, e] of Object.entries(ESCENARIOS)) for (const x of [...(e.lineas ?? []), ...(e.qr ? [e.qr] : [])]) expect(ids.has(x), `${id}: ${x}`).toBe(true);
     for (const c of CASOS) for (const x of c.productos_catalogo_vivo) if (!/^(catalogo_general|tienda_fisica|grupo_whatsapp)$/.test(x)) expect(ids.has(x), `${c.id}: ${x}`).toBe(true);
+  });
+});
+
+describe('batería de 60 · el juez con formas equivalentes (revisión de la Principal sobre la corrida de Haiku real)', () => {
+  // El juez acepta formas equivalentes («no contamos con» = «no tenemos», «la mano de obra no está incluida» = «no incluye la mano de obra»…), sin aflojar lo prohibido ni los montos.
+  it('la respuesta ideal de Silvana pasa su propio juez en 58 de 60; las dos que no, miden la ficha (datos tomados), que un texto solo no trae', () => {
+    const noPasan = CASOS.filter((c) => {
+      const t = llenar(c.respuesta_ideal, totalDe(c));
+      return ![resultadoDeTexto(t), resultadoDeTexto(t, { avisos: 1, boton: true, humano: true })].some((r) => juzgar(c, r).pasa);
+    }).map((c) => c.id);
+    expect(noPasan).toEqual(['CB-34', 'CB-35']);
+  });
+  const fijos = (JSON.parse(readFileSync(join(__dirname, 'fixtures-bateria-60', 'haiku-real.json'), 'utf8')) as { casos: { id: string; esperado: 'PASA' | 'FALLA'; porque: string; respuesta: string; avisos: number; boton: boolean; necesitaHumano: boolean }[] }).casos;
+  it('las respuestas reales de Haiku (corrida sobre 4a9347449) tienen el veredicto revisado a mano: las correctas pasan y las incorrectas siguen fallando', () => {
+    expect(fijos.length).toBeGreaterThanOrEqual(11);
+    for (const f of fijos) {
+      expect(/\d{10,}/.test(f.respuesta) || f.respuesta.includes('chat.whatsapp.com'), `${f.id}: saneo`).toBe(false);
+      const c = CASOS.find((x) => x.id === f.id)!;
+      const v = juzgar(c, resultadoDeTexto(llenar(f.respuesta), { avisos: f.avisos, boton: f.boton, humano: f.necesitaHumano }));
+      expect(v.pasa ? 'PASA' : 'FALLA', `${f.id}: ${f.porque} · ${JSON.stringify(v)}`).toBe(f.esperado);
+    }
   });
 });
 

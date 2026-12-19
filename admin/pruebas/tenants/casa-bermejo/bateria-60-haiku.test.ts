@@ -10,7 +10,9 @@
  * NO corre en CI ni en el arnés normal: la parte de red solo con `HAIKU_API_REAL=1` (cuesta dinero: unas 130 llamadas por corrida completa, los 60 casos × 2 modos, menos los turnos que el código
  * contesta sin modelo). La clave NUNCA se imprime ni se guarda: se lee de `ANTHROPIC_API_KEY` del entorno o, si no está, de los archivos que nombre `HAIKU_ENV` (separados por coma; solo se
  * busca esa variable) y solo viaja en `x-api-key` a `api.anthropic.com`. Se imprimen los totales y la ruta de la tabla (`$TMPDIR/bateria-60-haiku.json`), nunca la clave.
- * `HAIKU_CASOS=CB-03,CB-12` limita la corrida a esos casos.
+ * `HAIKU_CASOS=CB-03,CB-12` limita la corrida a esos casos. `HAIKU_REPETIR=3` corre cada caso del carril MODELO 3 veces (el modelo no es determinista) y la tabla dice «k de 3» por caso
+ * y modo; el carril CÓDIGO corre 1 vez. Cada fila guarda la respuesta COMPLETA que recibió el cliente, la columna «salida» (`bateria-60-traza.ts`) y el texto CRUDO que devolvió Haiku antes
+ * del código (`crudo`: texto y líneas del último turno que llamó al modelo), para ver qué tumbó el código.
  *
  *   HAIKU_API_REAL=1 HAIKU_ENV=<archivo .env> npx vitest run --project emulador pruebas/tenants/casa-bermejo/bateria-60-haiku.test.ts
  *
@@ -25,6 +27,7 @@ import type { Mundo } from '../../lib/n8n-de-mentira';
 import { RAIZ_REPO } from '../../core/fuente-vm';
 import { CASOS, carrilDe, correrCaso, llenar, modeloIdeal, totalDe, type Caso, type Modo, type Resultado } from './bateria-60-comun';
 import { juzgar } from './bateria-60-juez';
+import { respuestaDelModelo, salidaDe } from './bateria-60-traza';
 
 const ACTIVA = process.env['HAIKU_API_REAL'] === '1';
 const URL_API = 'https://api.anthropic.com/v1/messages';
@@ -72,12 +75,59 @@ async function correrConApi(c: Caso, modo: Modo, api: Api): Promise<{ r: Resulta
   throw new Error(`${c.id}: más de 8 llamadas al modelo`);
 }
 
+/** Corre los casos con la API dada y arma la tabla: el carril MODELO `repetir` veces, el CÓDIGO una. Cada fila: respuesta completa, «salida», texto crudo de Haiku y «k de n» del caso. */
+export async function correrBateria(casos: Caso[], api: Api, repetir: number): Promise<{ filas: J[]; llamadas: number }> {
+  const filas: J[] = [];
+  let llamadas = 0;
+  for (const c of casos) {
+    for (const modo of ['lista', 'fuera'] as const) {
+      const n = carrilDe(c.id) === 'modelo' ? repetir : 1;
+      const delCaso: J[] = [];
+      for (let corrida = 1; corrida <= n; corrida++) {
+        const { r, llamadas: k } = await correrConApi(c, modo, api);
+        llamadas += k;
+        const v = juzgar(c, r);
+        const crudo = respuestaDelModelo(r.traza.turnos);
+        delCaso.push({ id: c.id, carril: carrilDe(c.id), modo, corrida, pasa: v.pasa, falta: v.falta, sobra: v.sobra, respuesta: r.texto, salida: salidaDe(c, modo, r.traza.tel, r.traza.lista, r.traza.turnos, r.traza.pedidoEnCurso), crudo: crudo === null ? null : { texto: crudo.texto, lineas: crudo.lineas }, avisos: r.avisos, boton: r.boton, necesitaHumano: r.humano, llamadas: k });
+      }
+      const k = delCaso.filter((f) => f['pasa']).length;
+      for (const f of delCaso) f['pasaDeN'] = `${k} de ${n}`;
+      filas.push(...delCaso);
+    }
+  }
+  return { filas, llamadas };
+}
+/** Los totales por carril y modo: en el carril MODELO cuenta un caso por corrida que pasa (k de n se suma como k/n del caso). */
+export function totalesDe(filas: J[]): string[] {
+  return (['codigo', 'modelo'] as const).flatMap((carril) => (['lista', 'fuera'] as const).map((modo) => {
+    const xs = filas.filter((f) => f['carril'] === carril && f['modo'] === modo);
+    const casos = new Set(xs.map((f) => f['id'])).size;
+    const n = xs.length / Math.max(casos, 1);
+    return n === 1 ? `${carril}/${modo}: ${xs.filter((f) => f['pasa']).length} de ${casos}` : `${carril}/${modo}: ${xs.filter((f) => f['pasa']).length} de ${xs.length} corridas (${casos} casos × ${n})`;
+  }));
+}
+
 describe('batería de 60 · carril MODELO: el mecanismo en seco (sin red)', () => {
   // La API simulada contesta con la herramienta `responder` y el texto ideal del caso: tiene que dar lo mismo que el carril CÓDIGO (mismo flujo, mismo texto, otro camino de entrada).
   const simulada = (c: Caso, pedidos: J[]): Api => async (pedido) => {
     pedidos.push(pedido);
     return { content: [{ type: 'tool_use', name: 'responder', input: { texto: llenar(c.respuesta_ideal, totalDe(c)), lineas: [], entrega: { modo: '', nombre: '', documento: '' }, quiereHablar: false } }], stop_reason: 'tool_use', usage: { input_tokens: 1, output_tokens: 1 } };
   };
+  it('HAIKU_REPETIR: el carril MODELO corre n veces y dice «k de n»; el CÓDIGO corre una; cada fila trae la respuesta completa, la «salida» y el texto crudo de Haiku', async () => {
+    const casos = ['CB-12', 'CB-57'].map((id) => CASOS.find((x) => x.id === id)!);
+    const pedidos: J[] = [];
+    const filas: J[] = [];
+    for (const c of casos) filas.push(...(await correrBateria([c], simulada(c, pedidos), 3)).filas);
+    const de = (id: string, modo: Modo) => filas.filter((f) => f['id'] === id && f['modo'] === modo);
+    expect(de('CB-12', 'lista')).toHaveLength(3);
+    expect(de('CB-12', 'fuera')).toHaveLength(3);
+    expect(de('CB-57', 'lista')).toHaveLength(1);
+    expect(de('CB-12', 'lista').map((f) => f['pasaDeN'])).toEqual(['0 de 3', '0 de 3', '0 de 3']);   // el texto ideal de CB-12 lo tumba rxNombraAlguna (d68d8b42)
+    const f = de('CB-12', 'lista')[0]!;
+    expect((f['crudo'] as J)['texto']).toBe(llenar(casos[0]!.respuesta_ideal, totalDe(casos[0]!)));
+    expect(String(f['salida'])).toContain('rxNombraAlguna');
+    expect(String(f['respuesta']).length).toBeGreaterThan(300);   // la respuesta va completa, sin recorte
+  });
   for (const id of ['CB-12', 'CB-46', 'CB-57']) {
     it(`${id}: el cuerpo es el del flujo (modelo, sistema con caché y herramienta) y la respuesta vuelve por el Code real`, async () => {
       const c = CASOS.find((x) => x.id === id)!;
@@ -106,23 +156,12 @@ describe.skipIf(!ACTIVA)('batería de 60 · carril MODELO: la API REAL de Anthro
     const api = apiReal(clave);
     const solo = String(process.env['HAIKU_CASOS'] || '').split(',').filter((x) => x !== '');
     const casos = solo.length ? CASOS.filter((c) => solo.includes(c.id)) : CASOS;
-    const filas: J[] = [];
-    let llamadasTotal = 0;
-    for (const c of casos) {
-      for (const modo of ['lista', 'fuera'] as const) {
-        const { r, llamadas } = await correrConApi(c, modo, api);
-        llamadasTotal += llamadas;
-        const v = juzgar(c, r);
-        filas.push({ id: c.id, carril: carrilDe(c.id), modo, pasa: v.pasa, falta: v.falta, sobra: v.sobra, respuesta: r.texto, avisos: r.avisos, boton: r.boton, necesitaHumano: r.humano, llamadas });
-      }
-    }
+    const repetir = Math.max(1, Math.min(5, Number(process.env['HAIKU_REPETIR'] || '1') || 1));
+    const { filas, llamadas: llamadasTotal } = await correrBateria(casos, api, repetir);
     const ruta = join(tmpdir(), 'bateria-60-haiku.json');
     writeFileSync(ruta, JSON.stringify(filas, null, 1));
-    const totales = (['codigo', 'modelo'] as const).flatMap((carril) => (['lista', 'fuera'] as const).map((modo) => {
-      const xs = filas.filter((f) => f['carril'] === carril && f['modo'] === modo);
-      return `${carril}/${modo}: ${xs.filter((f) => f['pasa']).length} de ${xs.length}`;
-    }));
+    const totales = totalesDe(filas);
     console.log(`BATERIA-60-HAIKU (solo totales, sin claves) ${totales.join(' · ')} · llamadas: ${llamadasTotal} · tabla: ${ruta}`);
-    expect(filas.length).toBe(casos.length * 2);
+    expect(filas.length).toBe(casos.reduce((t, c) => t + 2 * (carrilDe(c.id) === 'modelo' ? repetir : 1), 0));
   }, 3_600_000);
 });

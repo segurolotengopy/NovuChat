@@ -107,9 +107,13 @@ export function respuestaDelModelo(turnos: ResultadoTurno[]): { texto: string; l
   for (const t of [...turnos].reverse()) {
     const cm = (t.porNodo['Conversar con el modelo'] ?? [])[0] as J | undefined;
     if (!cm) continue;
-    const parte = ((((cm['content'] as J | undefined)?.['parts'] as J[] | undefined) ?? [])[0]?.['text']) as string | undefined;
+    // Lo CRUDO: la respuesta de Anthropic (la herramienta `responder`) si la hubo; si no, lo que entregó «Conversar con el modelo» (el doble: `content.parts`; el Code real: `candidates[0].content.parts`).
+    const an = (t.porNodo['Conversar con el modelo (Anthropic)'] ?? [])[0] as J | undefined;
+    const herramienta = Array.isArray(an?.['content']) ? (an!['content'] as J[]).find((x) => x['type'] === 'tool_use') : undefined;
+    const partes = ((cm['content'] as J | undefined)?.['parts'] ?? ((((cm['candidates'] as J[] | undefined) ?? [])[0]?.['content'] as J | undefined)?.['parts'])) as J[] | undefined;
     let j: J = {};
-    try { j = JSON.parse(String(parte ?? '{}')) as J; } catch { j = {}; }
+    if (herramienta && typeof herramienta['input'] === 'object') j = herramienta['input'] as J;
+    else try { j = JSON.parse(String((partes ?? [])[0]?.['text'] ?? '{}')) as J; } catch { j = {}; }
     const dt = (t.porNodo['Decidir turno'] ?? [])[0] as J | undefined;
     return { texto: String(j['texto'] ?? ''), lineas: Array.isArray(j['lineas']) ? (j['lineas'] as unknown[]) : [], textoCliente: String(dt?.['textoCliente'] ?? '') };
   }

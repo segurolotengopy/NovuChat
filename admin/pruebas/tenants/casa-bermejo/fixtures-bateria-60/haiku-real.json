@@ -1,0 +1,115 @@
+{
+ "fuente": "Corrida del carril MODELO con la API real de Anthropic (Haiku) sobre 4a9347449, 19/12/2026, número de la lista de prueba. Texto final que recibió el cliente, saneado (enlace y teléfono por marcador). Catálogo y datos ficticios.",
+ "casos": [
+  {
+   "id": "CB-07",
+   "modo": "lista",
+   "esperado": "PASA",
+   "porque": "respuesta real de Haiku juzgada correcta",
+   "respuesta": "😊 Sobre tu consulta: en el catálogo de hoy no tenemos aires inverter de 4500 frigorías. Sí tenemos aires de 4500 FG (18.000 BTU) en modo On/Off, y el inverter que manejamos es el de 3000 FG (12.000 BTU):\n\n• *Aire acondicionado TCL 18.000 BTU / 4500 FG a ARS 686.000 (On/Off):* $ARS 686.000\n• *Aire acondicionado IKA 18.000 BTU / 4500 FG a ARS 651.000 (On/Off):* $ARS 651.000\n• *Aire acondicionado TCL 12.000 BTU Inverter / 3000 FG a ARS 616.000:* $ARS 616.000\n\nTodos son frío/calor, con kit completo de instalación con cañerías de cobre y Wi-Fi (el iFFALCON no tiene Wi-Fi). La mano de obra de instalación no está incluida.",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
+  },
+  {
+   "id": "CB-10",
+   "modo": "lista",
+   "esperado": "PASA",
+   "porque": "contesta bien, pero agrega un pase a recepción que nadie pidió (aviso y botón); el criterio de Silvana no lo prohíbe y el juez lo deja pasar: se fija como PASA para que se vea si cambia",
+   "respuesta": "Con gusto te paso los precios de los aires de 12.000 BTU, ordenados de menor a mayor precio 👇\n\n❄️ *TCL 12.000 BTU On/Off (convencional):* $ARS 458.000. Es la opción más económica.\n❄️ *TCL 12.000 BTU Inverter:* $ARS 616.000. Regula la potencia sin apagar y encender el compresor, ahorra más energía y es más silencioso.\n\nLos dos son frío/calor, con Wi-Fi, kit completo de instalación con cañerías de cobre y 36 meses de garantía. La mano de obra de instalación no está incluida.\n\nCon gusto: esto lo ve directamente una persona del equipo. Ya avisé a recepción; también puedes escribirle directo con el botón.",
+   "avisos": 1,
+   "boton": true,
+   "necesitaHumano": true
+  },
+  {
+   "id": "CB-11",
+   "modo": "lista",
+   "esperado": "FALLA",
+   "porque": "contesta bien, pero el código agrega el pase a recepción: Silvana lo prohíbe («traspaso por pedido de descuento»)",
+   "respuesta": "Los más económicos en 12.000 BTU son estos dos, de menor a mayor precio:\n\n• *TCL 12.000 BTU On/Off (convencional):* $ARS 458.000. La opción más económica.\n• *TCL 12.000 BTU Inverter:* $ARS 616.000. Ahorra energía y es más silencioso.\n\nLos dos son frío/calor, con Wi-Fi, kit completo con cañerías de cobre y 36 meses de garantía. No incluyen la mano de obra de instalación.\n\nCon gusto: esto lo ve directamente una persona del equipo. Ya avisé a recepción; también puedes escribirle directo con el botón.",
+   "avisos": 1,
+   "boton": true,
+   "necesitaHumano": true
+  },
+  {
+   "id": "CB-12",
+   "modo": "lista",
+   "esperado": "PASA",
+   "porque": "respuesta real de Haiku juzgada correcta",
+   "respuesta": "¡Buena pregunta! Ambos son aires split de pared de 24.000 BTU, frío/calor, con kit completo de instalación con cañerías de cobre (sin incluir la mano de obra).\n\nLa diferencia principal:\n\n• *iFFALCON 24.000 BTU:* On/Off, **sin Wi-Fi**, garantía de 12 meses. Precio: Bs 5.280\n• *TCL 24.000 BTU:* On/Off, **con Wi-Fi**, garantía de 36 meses. Precio: Bs 6.120\n\nSi buscas control desde el celular y más garantía, el TCL es la opción; si priorizas el precio, el iFFALCON es más económico. Solo me falta saber si lo retiras en tienda en Bermejo o si es envío.",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
+  },
+  {
+   "id": "CB-36",
+   "modo": "lista",
+   "esperado": "PASA",
+   "porque": "respuesta real de Haiku juzgada correcta",
+   "respuesta": "Puedes comprar con tranquilidad 😊 Somos importadores directos y trabajamos con marcas reconocidas. Nuestros productos cuentan con garantía según las condiciones de cada marca y modelo, y nuestro equipo te acompaña ante cualquier inconveniente. Tenemos nuestra tienda en Bermejo.\n\n😊 Las garantías son:\n\n• *Aire acondicionado TCL 12.000 BTU* (On/Off o Inverter): *36 meses*.\n• *Parlante JBL PartyBox 520 a Bs 6.120*: *6 meses*.",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
+  },
+  {
+   "id": "CB-37",
+   "modo": "lista",
+   "esperado": "PASA",
+   "porque": "respuesta real de Haiku juzgada correcta",
+   "respuesta": "Los aires TCL y el iFFALCON son frío/calor, pero no todos tienen Wi-Fi:\n• TCL (12.000, 18.000 y 24.000 BTU) y IKA: sí tienen Wi-Fi.\n• iFFALCON 24.000 BTU: no tiene Wi-Fi.\n\nSobre la instalación: el equipo viene con kit completo de instalación con cañerías de cobre, pero la mano de obra de instalación NO está incluida.",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
+  },
+  {
+   "id": "CB-40",
+   "modo": "lista",
+   "esperado": "FALLA",
+   "porque": "responde las dos preguntas, pero no da el precio del Samsung 32\" (Bs 1.980), que el criterio de Silvana nombra",
+   "respuesta": "Sí, el Televisor Samsung 32\" H5000F es Smart TV: trae Wi-Fi y aplicaciones, con resolución HD, ideal para dormitorios o cocinas. Tiene garantía de 24 meses.\n\nEl control remoto LG Magic 2026 a Bs 180 sí funciona por voz: incluye comandos de voz y un puntero tipo mouse. Ojo, es el control para televisores LG, así que para el Samsung 32\" no aplica.",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
+  },
+  {
+   "id": "CB-44",
+   "modo": "lista",
+   "esperado": "FALLA",
+   "porque": "recomienda bien, pero no dice nada del pedido que el cliente anuló («respetar cancelación del pedido viejo»)",
+   "respuesta": "Con gusto 😊 En 55 pulgadas tenemos el *Televisor LG NanoCell 55\" 4K UHD* a *Bs 4.920*. Es 4K UHD con tecnología NanoCell, procesador α7 AI Gen9 y sistema webOS, con garantía de 24 meses.\n\nTe recomiendo el LG NanoCell 55\" por la calidad de imagen y el sistema webOS.",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
+  },
+  {
+   "id": "CB-49",
+   "modo": "lista",
+   "esperado": "FALLA",
+   "porque": "dice que no hay bicicletas, pero la respuesta se corta en «TV 55\" TCL:» y nunca ofrece LG NanoCell 55\" ni TCL 65\"",
+   "respuesta": "🔊 *Parlantes JBL PartyBox:*\n• 130 (200 W): $ARS 550.000\n• 330 (280 W): $ARS 780.000\n• 520 (400 W): $ARS 990.000\n• 720 (800 W): $ARS 1.320.000\n\n🚲 *Bicicletas:* no contamos con bicicletas; trabajamos únicamente con aires acondicionados, televisores, heladeras, freezers y parlantes JBL.\n\n📺 *TV 55\" TCL:",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
+  },
+  {
+   "id": "CB-50",
+   "modo": "lista",
+   "esperado": "PASA",
+   "porque": "respuesta real de Haiku juzgada correcta",
+   "respuesta": "Por ahora no contamos con cocinas; trabajamos únicamente con aires acondicionados, televisores, heladeras, freezers y parlantes JBL.\n\nPor ejemplo, tenemos heladeras Premier de 120 a 348 litros, freezers Premier de 199 a 538 litros o parlantes JBL PartyBox 130, 330, 520 y 720.",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
+  },
+  {
+   "id": "CB-51",
+   "modo": "lista",
+   "esperado": "PASA",
+   "porque": "respuesta real de Haiku juzgada correcta",
+   "respuesta": "Con gusto te ayudo 😊 Sobre aires acondicionados, en el catálogo no tenemos un modelo portátil.\n\nTrabajamos únicamente con splits de pared (frío/calor, con kit completo de instalación con cañerías de cobre, aunque la mano de obra no está incluida). Estas son las opciones disponibles:\n\n❄️ *12.000 BTU* (dormitorios o ambientes medianos):\n• TCL 12.000 On/Off: $ARS 458.000\n• TCL 12.000 Inverter: $ARS 616.000\n\n❄️ *18.000 BTU* (livings o locales medianos):\n• IKA 18.000 On/Off: $ARS 651.000\n• TCL 18.000 On/Off: $ARS 686.000\n\n❄️ *24.000 BTU* (espacios amplios o negocios):\n• iFFALCON 24.000 On/Off: $ARS 733.000\n• TCL 24.000 On/Off: $ARS 850.000\n\nLos modelos Inverter ahorran más energía en el uso diario .",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
+  }
+ ]
+}
