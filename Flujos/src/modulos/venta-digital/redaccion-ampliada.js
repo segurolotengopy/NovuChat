@@ -11,7 +11,10 @@
 //   rxLineas(texto)                              cuántas líneas con letras o cifras trae el texto (una viñeta es una línea).
 //   rxEnlacesPermitidos(fijos, extras)           la lista blanca: los enlaces fijos del comercio y los del turno (grupo, mapa, catálogo) que sean `https://`.
 //   rxMontosValidos(texto, precios, norm, t)     todo importe en Bs o en ARS es un precio del catálogo vivo EN ESA MONEDA; una cifra tras «total / sería / descuento…» solo vale si es técnica (BTU, W, pulgadas…).
-//   rxNumerosSinRespaldo(texto, vendibles, norm, t, niega)  ¿alguna cifra suelta (no precio, no técnica, no una cantidad), fuera de una negación, que no está en el nombre de ninguna pieza vendible? Es un modelo inventado.
+//   rxNumerosSinRespaldo(texto, vendibles, norm, t, niega, propias)  ¿alguna cifra suelta (no precio, no técnica, no una cantidad), fuera de una negación, que no está en el nombre de ninguna pieza vendible ni entre las `propias`? Es un modelo inventado.
+//   rxCifrasDeTextos(textos, norm)               las cifras de unos textos (los DATOS del propio comercio: dirección, horario): un `Set` para `rxNumerosSinRespaldo`.
+//   rxSinPreguntas(texto, norm)                  el texto SIN las oraciones que preguntan («¿…?») ni las que invitan a contestar («Si quieres, te cuento…», «Así te recomiendo…»); '' si no queda nada con letras.
+//   rxPrometeConsultaOTraspaso(n)                ¿el texto (NORMALIZADO) dice que el asistente va a consultar, verificar o pasar con alguien («déjame consultarlo», «te paso con recepción»)? Promesa sin respaldo.
 //   rxNiegaLoQueHay(texto, vendibles, d)         ¿alguna cláusula que NIEGA una existencia nombra algo que el catálogo vivo SÍ tiene (una pieza o una categoría)? Es un falso negativo.
 //   rxSoloCortesia(textoCliente, norm)           ¿el mensaje del cliente es solo un saludo, una cortesía o un signo (no pregunta nada)?
 //   rxAfirmaAccion(texto, norm)                  ¿el texto da por hecha una acción sobre el pedido o la compra («agregué», «ya es tuyo», «listo»)?
@@ -106,7 +109,8 @@ function rxCifrasDeLasPiezas(vendibles, norm) {
   return s;
 }
 // `niega(textoNormalizado)` (opcional): las cláusulas que NIEGAN («no contamos con el modelo 4») no afirman ninguna pieza y no se revisan aquí (lo hace `rxNiegaLoQueHay`).
-function rxNumerosSinRespaldo(texto, vendibles, norm, topes, niega) {
+// `propias` (opcional, 18/12/2026): un `Set` con las cifras de los DATOS del propio comercio (su dirección, su horario; `rxCifrasDeTextos`). Sin él, como antes.
+function rxNumerosSinRespaldo(texto, vendibles, norm, topes, niega, propias) {
   const t = String(texto === undefined || texto === null ? '' : texto);
   // Los importes se validan aparte (`rxMontosValidos`); la numeración de una lista («1.», «2)») al comienzo de una línea no es una cifra del texto.
   const sinImportes = t.replace(RX_RE_BS, ' ').replace(RX_RE_ARS, ' ').split('\n').map((l) => l.replace(/^\s*\d{1,2}[.)]\s/, ' ')).join('\n');
@@ -117,12 +121,40 @@ function rxNumerosSinRespaldo(texto, vendibles, norm, topes, niega) {
     const tokens = n.split(' ').filter((x) => x !== '');
     for (let i = 0; i < tokens.length; i++) {
       if (!/^\d+$/.test(tokens[i])) continue;
-      if (cifras.has(tokens[i]) || rxEsTecnica(tokens, i, topes.unidades) || topes.cantidades.has(rxPalabraTras(tokens, i))) continue;
+      if (cifras.has(tokens[i]) || (propias instanceof Set && propias.has(tokens[i])) || rxEsTecnica(tokens, i, topes.unidades) || topes.cantidades.has(rxPalabraTras(tokens, i))) continue;
       return true;
     }
   }
   return false;
 }
+
+// Las cifras de unos textos del propio comercio (dirección, horario), con los miles juntos y sin las horas («18:00» ya no es una cifra suelta).
+function rxCifrasDeTextos(textos, norm) {
+  const s = new Set();
+  for (const x of Array.isArray(textos) ? textos : []) {
+    if (typeof x !== 'string' || x === '') continue;
+    for (const w of norm(rxSinMiles(rxSinHoras(x))).split(' ')) if (/^\d+$/.test(w)) s.add(w);
+  }
+  return s;
+}
+// SIN PREGUNTAS (18/12/2026, Haiku): el texto libre del modelo NO pregunta (una pregunta invita a una respuesta que el código no atiende), pero Haiku casi siempre CIERRA con una.
+// En vez de descartar toda la respuesta, se quitan SOLO las oraciones que preguntan y las que invitan a contestar; lo que queda vuelve a pasar por TODAS las redes (lo hace quien llama).
+// Una oración se corta en «.», «!», «?» o «…» seguidos de espacio; una viñeta es una línea. Si no queda nada con letras, ''.
+const RX_RE_INVITA = /^(?:[^a-z0-9]*)(?:si (?:quieres|quiere|quieren|gustas|gusta|te interesa|le interesa|deseas|desea|prefieres|prefiere|necesitas|necesita|tienes|tiene)\b|asi (?:te|le|les) (?:recomiendo|ayudo|oriento|digo|cuento|paso|muestro|envio|mando)\b|(?:cuentame|cuenteme|dime|digame|avisame|aviseme|escribeme|escribame)\b)/;
+function rxSinPreguntas(texto, norm) {
+  const lineas = String(texto === undefined || texto === null ? '' : texto).split('\n').map((l) => {
+    const partes = l.split(/(?<=[.!?…])\s+/);
+    const quedan = partes.filter((o) => !/[¿?]/.test(o) && !RX_RE_INVITA.test(norm(o)));
+    return quedan.length === partes.length ? l : quedan.join(' ').trimEnd();
+  });
+  const t = lineas.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return /[a-z0-9]/i.test(norm(t)) ? t : '';
+}
+// PROMESA DE CONSULTA O DE TRASPASO (revisión de la compuerta 2 del #1371): «déjame consultarlo con recepción», «voy a consultarlo con el equipo», «le pregunto a recepción», «lo verifico con el equipo técnico»,
+// «déjame revisar si hay técnico», «te paso con recepción», «puedo pasarte con un asesor». El flujo NO consulta ni traspasa por su cuenta: lo único que cumple es pasar con recepción (aviso + botón), y eso lo decide el código.
+// Sobre texto NORMALIZADO (minúsculas, sin tildes).
+const RX_RE_CONSULTA_O_TRASPASO = /\b(?:dejame|dejeme|permiteme|permitame|voy a|vamos a|puedo|podemos|podria|podriamos)\s+(?:\w+\s+){0,2}?(?:consult|pregunt|verific|revis|chequ|averigu|pasar(?:te|le|les)?\s+con|comunicar(?:te|le)?\s+con|derivar|transferir|conectar(?:te|le)?\s+con)\w*|\b(?:le|te|les)\s+pregunto\b|\b(?:lo|la|los|las|le|te)\s+(?:verifico|consulto|reviso|averiguo|chequeo)\b|\b(?:te|le|les)\s+(?:paso|comunico|derivo|transfiero|conecto)\s+con\b|\b(?:te|le|les)\s+(?:derivo|transfiero)\b|\b(?:soy|formo)\s+parte\s+del?\s+(?:equipo|personal)\b/;
+function rxPrometeConsultaOTraspaso(n) { return RX_RE_CONSULTA_O_TRASPASO.test(String(n === undefined || n === null ? '' : n)); }
 
 // Palabras que no dicen QUÉ se niega: artículos, preposiciones, los verbos de negar y las palabras genéricas («modelo», «marca», «stock»).
 const RX_RELLENO = new Set(['no', 'ni', 'tampoco', 'lo', 'la', 'los', 'las', 'el', 'un', 'una', 'unos', 'unas', 'de', 'del', 'en', 'con', 'para', 'por', 'a', 'al', 'y', 'o', 'que', 'se', 'nos', 'te', 'le', 'les', 'si', 'su', 'sus', 'tu', 'tus', 'mi', 'ese', 'esa', 'eso', 'esos', 'esas', 'este', 'esta', 'esto', 'estos', 'estas', 'ningun', 'ninguna', 'ninguno', 'nada', 'ahora', 'momento', 'actualmente', 'aun', 'todavia', 'lamentablemente', 'mismo', 'misma', 'nuestro', 'nuestra', 'nuestros', 'nuestras',

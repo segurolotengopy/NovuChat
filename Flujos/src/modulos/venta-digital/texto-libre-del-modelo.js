@@ -45,8 +45,25 @@ function vxRedaccionAmpliada(texto, textoCliente, c) {
   // Mencionar un enlace no lo descarta si el enlace va en el texto y es de la lista blanca (el filtro común ya rechazó cualquier otro).
   const conEnlace = (typeof c.enlace === 'string' && c.enlace !== '') || enlaces.some((e) => pulido.indexOf(e) >= 0);
   if (dvRevisar(pulido, { conEnlace: conEnlace, norm: vcNorm }) !== '' || VX_PROHIBIDOS_VOZ.test(vcNorm(pulido))) return '';
+  // Compuerta 2 del #1371 (18/12/2026): ni una promesa de consultar o de pasar con alguien (que el flujo no cumple), ni una negación IMPLÍCITA de ser una IA (presentarse con un nombre propio,
+  // «le atiende un asesor», «soy parte del equipo»): pieza común `core/texto/niega-ia-implicita.js` con los DATOS del comercio (`marcaParaNegacion`, `palabrasNoNombre`).
+  if (rxPrometeConsultaOTraspaso(vcNorm(pulido)) || vxNiegaIaImplicita(pulido)) return '';
   if (!rxMontosValidos(pulido, vxPreciosPorMoneda(c), vcNorm, a)) return '';
   return mtFormatearMontos(mtConPrecios(utLimitarEmojis(pulido, vxTopeEmojis(c.base)), c.vendibles), c.vendibles);
+}
+// Negación IMPLÍCITA de ser una IA (prohibición 4): la expresión de la marca y la firma con nombre propio, con los datos del comercio. Sin esos datos, falla en voz alta (no pasa nada sin revisar).
+let VX_NIEGA_IA_IMPLICITA = null;
+function vxNiegaIaImplicita(texto) {
+  const marca = vdDato('marcaParaNegacion'), palabras = vdDato('palabrasNoNombre');
+  if (marca === null || typeof marca !== 'object' || typeof marca.marca !== 'string' || !Array.isArray(palabras)) throw new Error('vxNiegaIaImplicita: faltan los datos «marcaParaNegacion» y «palabrasNoNombre» del comercio');
+  if (VX_NIEGA_IA_IMPLICITA === null || VX_NIEGA_IA_IMPLICITA.marca !== marca.marca) VX_NIEGA_IA_IMPLICITA = { marca: marca.marca, re: ctNiegaIaImplicitaExpresion(marca.marca) };
+  return VX_NIEGA_IA_IMPLICITA.re.test(vcNorm(texto)) || ctNiegaConNombre(texto, palabras);
+}
+// Las cifras de los DATOS del propio comercio (dirección y horario de la tienda), que el texto puede repetir («Barrio 27 de Mayo»): no son un modelo inventado.
+function vxCifrasDelComercio(c) {
+  let u = null;
+  try { u = vxTi.ubicacion(c.base, c.respCatalogo, c.cfg); } catch (e) { u = null; }
+  return rxCifrasDeTextos(u ? [u.direccion, u.horario] : [], vcNorm);
 }
 // Las piezas con su precio en cada moneda (la del catálogo y, si llega, la otra), para atar cada importe del texto a su pieza.
 function vxPiezasConPrecios(c) {
@@ -67,13 +84,16 @@ function vxTextoLibre(texto, textoCliente, c, propuestas) {
   if (typeof texto !== 'string' || texto.trim() === '') return '';
   // Una línea que no es una pieza vendible es una pieza inventada: su texto no sale.
   if (Array.isArray(propuestas) && propuestas.some((l) => !l || typeof l !== 'object' || typeof l.id !== 'string' || !c.vendibles.some((v) => v.id === l.id))) return '';
-  const t = vxRedaccionAmpliada(texto, textoCliente, c);
+  const t0 = vxRedaccionAmpliada(texto, textoCliente, c);
+  if (t0 === '') return '';
+  // Haiku (18/12/2026): sin las oraciones que preguntan o invitan a contestar, en vez de descartar toda la respuesta. Lo que queda pasa por TODAS las redes de abajo; si no queda nada, responde el código.
+  const t = rxSinPreguntas(t0, vcNorm);
   if (t === '') return '';
   // Las dos redes de `vxSeguro`: si cayera en cualquiera, `vxSeguro` lo cambiaría por el saludo mínimo; aquí, entonces, responde el código.
   const u = c.base && c.base.tratamiento === 'usted' ? utAUsted(t) : t;
   if (NIEGA_IA_NORMALIZADO.test(vcNorm(u)) || CB_PROHIBIDAS.test(cbCanon(u))) return '';
   if (vxAfirmaAgregado(t, false) || vxDaPorHecho(t) || vxMencionaPedidoSinHecho(t, [], c.vendibles) || vxNiegaCatalogo(t) || vxModeloNoSabe(t, textoCliente)) return '';
-  if (rxNumerosSinRespaldo(t, c.vendibles, vcNorm, vxTopesAmpliados(), (n) => vxNiegaExistencia(n))) return '';
+  if (rxNumerosSinRespaldo(t, c.vendibles, vcNorm, vxTopesAmpliados(), (n) => vxNiegaExistencia(n), vxCifrasDelComercio(c))) return '';
   if (vxNiegaExistencia(t) && vxNiegaLoQueHay(t, c)) return '';
   // Lo que el flujo cumple (política del 21/09 y decisión del 28/11): el texto libre informa; no pregunta (una pregunta del modelo invita a una respuesta que el código no
   // atiende, «¿desea que la agregue?»), no da por hecha ninguna acción sobre el pedido, habla de lo que el cliente preguntó o del catálogo y, si el código tiene coincidencias

@@ -912,5 +912,56 @@
         "titulo": "Departamentos"
       }
     }
-  }
+  },
+  "marcaParaNegacion": {
+    "marca": "bermejo"
+  },
+  "palabrasNoNombre": [
+    "tienda",
+    "atencion",
+    "asistente",
+    "casa",
+    "smart",
+    "bermejo",
+    "la",
+    "el",
+    "los",
+    "las",
+    "lo",
+    "equipo",
+    "nuestra",
+    "nuestro",
+    "su",
+    "sus",
+    "tu",
+    "tus",
+    "un",
+    "una",
+    "recepcion",
+    "ventas",
+    "venta",
+    "hola",
+    "gracias",
+    "bs",
+    "ars",
+    "tcl",
+    "samsung",
+    "jbl",
+    "lg",
+    "xiaomi",
+    "iffalcon",
+    "ika",
+    "premier",
+    "partybox",
+    "bolivia",
+    "argentina",
+    "tarija",
+    "aguas",
+    "blancas",
+    "oran",
+    "salta",
+    "whatsapp",
+    "catalogo",
+    "nosotros"
+  ]
 }
