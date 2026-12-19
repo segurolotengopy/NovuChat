@@ -372,8 +372,13 @@ function rxSoloInforma(texto, palabras) {
 }
 // Sin el SALUDO PEGADO al comienzo de la primera oración («Hola, en este momento no contamos con cocinas: …»): el pulido común quita ENTERA una primera oración que empieza saludando
 // (cuenta como saludo solo), y con ella lo que informaba (Haiku real ×3, CB-50, 19/12/2026). Se quita solo el saludo; lo que sigue queda, con mayúscula.
+// Si lo que sigue al saludo es una ACCIÓN afirmada («Hola, quedó apartado a tu nombre»), esa oración se quita ENTERA aquí (revisión del #1376, pedido en curso): antes se dejaba al pulido
+// común, que solo la quita si hay otra oración después.
 function rxSinSaludoPegado(texto) {
-  return String(texto === undefined || texto === null ? '' : texto).replace(/^(\s*[¡!]?\s*)(?:hola|buen[oa]s?(?:\s+(?:d[ií]as|tardes|noches))?)\s*,\s*(?=(?:\S+\s+){2,}\S)(\p{L})/iu, (x, a, b) => a + b.toUpperCase());
+  const s = String(texto === undefined || texto === null ? '' : texto);
+  const m = /^\s*[¡!]?\s*(?:hola|buen[oa]s?(?:\s+(?:d[ií]as|tardes|noches))?)\s*,\s*/iu.exec(s);
+  if (m && RX_RE_ACCION.test(rxPliegue(s.slice(m[0].length).split(/[.!?\n]/)[0]).toLowerCase().replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim())) return s.slice(m[0].length).replace(/^[^.!?\n]*[.!?]*\s*/, '');   // la oración de la acción se va entera, aunque quede sola (sin ella el pulido común la dejaría salir sin el «Hola,»)
+  return s.replace(/^(\s*[¡!]?\s*)(?:hola|buen[oa]s?(?:\s+(?:d[ií]as|tardes|noches))?)\s*,\s*(?=(?:\S+\s+){2,}\S)(\p{L})/iu, (x, a, b) => a + b.toUpperCase());
 }
 // Sin el ANUNCIO COLGADO del final («… Y para cerrar, ¿cómo prefieres recibirlo:»): si un texto termina en «:», lo que anunciaba se quitó o se recortó; esa última oración se va (o sale entera o no sale).
 function rxSinAnuncioColgado(texto) {
