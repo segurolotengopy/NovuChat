@@ -65,7 +65,10 @@ describe('Etapa 2 · los datos del comercio de Walisuma', () => {
     const NUEVO_CORTES = textosDe((DATOS['textos'] as J)['cortes'])[0];
     // `derivacionIntros.imagen_sin_coincidencia` cambió a propósito el 19/12/2026 (en positivo, sin «no la encontramos»): se busca su redacción de ANTES, que sí está en el código congelado.
     const NUEVA_INTRO = textosDe((DATOS['derivacionIntros'] as J)['imagen_sin_coincidencia'])[0];
+    // `textos.piezaNegadaIntro` es un texto NUEVO (Walisuma tanda 2, P2, 19/12/2026): nunca estuvo en el código congelado, así que no cuenta contra la búsqueda.
+    const NUEVO_PIEZA_NEGADA = textosDe((DATOS['textos'] as J)['piezaNegadaIntro'])[0];
     const hallados = TEXTOS.filter((t) => CODIGO_CONGELADO.includes(comoLiteralSimple(t)) || CODIGO_CONGELADO.includes(t)
+      || t === NUEVO_PIEZA_NEGADA
       || (t === NUEVO_CORTES && CODIGO_CONGELADO.includes('Recibimos su mensaje, pero por este chat solo podemos leer'))
       || (t === NUEVA_INTRO && CODIGO_CONGELADO.includes('Recibimos su imagen, pero no la encontramos entre las piezas que tenemos disponibles.')));
     expect(hallados.length / TEXTOS.length).toBeGreaterThan(0.95);

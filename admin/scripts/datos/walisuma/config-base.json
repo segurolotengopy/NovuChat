@@ -87,6 +87,7 @@
     "archivoNoAbierto": "No pudimos abrir ese archivo.\n\n¿Nos lo reenvía o nos cuenta por escrito qué necesita?",
     "imagen": "Recibimos su imagen, pero por aquí no podemos verla con detalle.\n\nCuéntenos por escrito qué pieza le interesa y con gusto le ayudamos.",
     "documento": "Recibimos su archivo, pero por aquí no podemos leerlo con detalle.\n\nCuéntenos por escrito qué pieza le interesa y con gusto le ayudamos.",
+    "piezaNegadaIntro": "Sí, la tenemos en nuestro catálogo:",
     "modeloSinRedaccion": "Cuéntenos un poco más de lo que busca y con gusto le ayudamos a encontrar la pieza.",
     "cobroSigueAbierto": "Su QR sigue abierto por el mismo monto de las piezas.",
     "promptCobroAbierto": "COBRO ABIERTO: el cliente ya tiene un cobro en curso. NUNCA menciones el QR, el cobro, el pago ni el monto, ni digas que 'sigue abierto': el sistema se lo avisa por su cuenta. Limítate a pedir o confirmar lo que falte de la entrega.",
@@ -439,7 +440,7 @@
     "claveFicha": "walisuma",
     "aceptaUbicacion": true
   },
-  "redaccion": { "maximo": 700, "maxOraciones": 4, "piezasQueParecenPago": ["billetera"], "negativaSinRespaldo": { "respaldos": [] }, "negacionesFueraDeCatalogo": ["\\bno\\b", "\\bni\\b", "tampoco", "ningun\\w*", "lamentabl\\w*", "desafortunad\\w*", "por ahora sin", "sin disponib\\w*", "agotad\\w*"] },
+  "redaccion": { "maximo": 700, "maxOraciones": 4, "piezasQueParecenPago": ["billetera"], "negativaSinRespaldo": { "respaldos": [], "formasAdicionales": ["\\bno disponemos\\b"] }, "piezaNegada": true, "negacionesFueraDeCatalogo": ["\\bno\\b", "\\bni\\b", "tampoco", "ningun\\w*", "lamentabl\\w*", "desafortunad\\w*", "por ahora sin", "sin disponib\\w*", "agotad\\w*"] },
   "imagenesDeProducto": { "soloPiezaUnica": true, "catalogoSiempre": true },
   "identidad": { "saludoConIA": false }
 }
