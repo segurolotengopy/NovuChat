@@ -165,6 +165,8 @@ export const SUITES_PURAS = [
   'pruebas/core/nucleo-comun.test.ts',
   // Reutilizar al máximo; código propio declarado (29/11/2026): tope de código propio por cliente (`docs/arquitectura/codigo-propio.json`). Lee el disco; sin emulador ni red.
   'pruebas/core/codigo-propio.test.ts',
+  // Funciones comunes compartidas (Andres, 18/12/2026): tope de líneas clonadas por cliente (`docs/arquitectura/funciones-comunes.json`). Lee el disco; sin emulador ni red.
+  'pruebas/core/funciones-comunes.test.ts',
   // El indicador de escritura («escribiendo…», 21/11/2026): la pieza común de `Flujos/src/core/indicador/` y sus negativas. Sin emulador ni red.
   'pruebas/core/indicador-escritura.test.ts',
   // El escáner del repo público no deja que un marcador esconda un id real en la misma línea (29/11/2026). Pura: repo temporal.

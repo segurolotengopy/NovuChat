@@ -1,0 +1,190 @@
+/**
+ * Medición de código común duplicado por cliente (Andres, 18/12/2026: la nueva arquitectura no exige 100 % de código
+ * común; exige que toda función que ya existe como pieza común en `Flujos/src/`, o que usan dos o más clientes, se
+ * comparta). Es el motor de `pruebas/core/funciones-comunes.test.ts`; es PURO (lee el disco, sin emulador ni red).
+ *
+ * Método: se tokeniza cada archivo `.js`/`.mjs` con `acorn` (ya es dependencia de `admin/`; no se agregó ninguna) y se
+ * comparan ventanas de tokens contra todo lo que NO es el cliente (`Flujos/src/` y el `src/` de los demás clientes):
+ *   - exacta: 12 tokens iguales;
+ *   - normalizada: 30 tokens iguales salvo los nombres de identificadores (cadenas, números y expresiones regulares
+ *     deben coincidir: dos funciones de la misma forma y otro propósito casi nunca comparten sus literales).
+ * Una ventana con menos de 4 tokens «de contenido» (nombre, cadena, número, regex, plantilla) no cuenta: es puntuación
+ * (`}); }); });`). Una LÍNEA con código cuenta como clonada si el 60 % de sus tokens cae dentro de una ventana repetida.
+ * Además se extraen las funciones de 40 tokens o más y se informa cuáles son clon (igual salvo nombres) de una función
+ * de otra carpeta, con la ruta de la pieza que debe incluirse.
+ *
+ * LÍMITE DECLARADO: no ve «misma función, otra implementación» ni el mismo propósito escrito distinto; eso sigue
+ * dependiendo de la revisión del PR y de `PROPIO.md`. Tampoco cubre `Flujos/experimental/` ni `construir.mjs`.
+ */
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import * as acorn from 'acorn';
+
+export const VENTANA_EXACTA = 12;
+export const VENTANA_NORMALIZADA = 30;
+export const FUNCION_MIN_TOKENS = 40;
+export const FRACCION_DE_LINEA = 0.6;
+const CONTENIDO_MIN = 4;
+
+type Tok = { texto: string; norm: string; linea: number; inicio: number; fin: number; contenido: boolean };
+export type FuncionClon = { nombre: string; archivo: string; linea: number; par: string };
+export type Medida = { lineasConCodigo: number; duplicadoLineas: number; funcionesClon: FuncionClon[]; noLeidos: string[] };
+
+type Archivo = { origen: number; ruta: string; tokens: Tok[]; funciones: { nombre: string; linea: number; clave: number; n: number }[] };
+
+/** Archivos de código de una carpeta, a cualquier profundidad, sin pruebas. */
+export function archivosDe(dir: string): string[] {
+  let entradas;
+  try { entradas = readdirSync(dir, { withFileTypes: true }); } catch { return []; }
+  const salida: string[] = [];
+  for (const e of entradas.sort((a, b) => a.name.localeCompare(b.name))) {
+    const ruta = join(dir, e.name);
+    if (e.isDirectory()) salida.push(...archivosDe(ruta));
+    else if (e.isFile() && /\.(js|mjs)$/.test(e.name) && !/\.test\./.test(e.name)) salida.push(ruta);
+  }
+  return salida;
+}
+
+function hashTexto(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+/** Clave numérica de 52 bits de una secuencia de hashes de token (dos polinomios de 32 bits independientes). */
+function claveDe(h: Uint32Array, desde: number, n: number): number {
+  let a = 0, b = 0;
+  for (let i = desde; i < desde + n; i++) {
+    a = (Math.imul(a, 1000003) + h[i]) >>> 0;
+    b = (Math.imul(b, 16777619) ^ h[i]) >>> 0;
+  }
+  return a * 1048576 + (b >>> 12);
+}
+
+const OPCIONES = { ecmaVersion: 'latest', locations: true, allowReturnOutsideFunction: true, allowAwaitOutsideFunction: true } as const;
+
+function leer(ruta: string, origen: number): Archivo | null {
+  const src = readFileSync(ruta, 'utf8');
+  for (const sourceType of ['script', 'module'] as const) {
+    try {
+      const tokens: Tok[] = [];
+      for (const t of acorn.tokenizer(src, { ...OPCIONES, sourceType })) {
+        const texto = src.slice(t.start, t.end);
+        const contenido = ['name', 'string', 'num', 'regexp', 'template', 'privateId'].includes(t.type.label);
+        tokens.push({ texto, norm: t.type.label === 'name' ? '\u0001I' : texto, linea: t.loc!.start.line, inicio: t.start, fin: t.end, contenido });
+      }
+      const arbol = acorn.parse(src, { ...OPCIONES, sourceType });
+      const funciones: Archivo['funciones'] = [];
+      const visitar = (nodo: any, nombreHeredado: string): void => {
+        if (!nodo || typeof nodo.type !== 'string') return;
+        let nombre = nombreHeredado;
+        if (/^(FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/.test(nodo.type)) {
+          nombre = nodo.id?.name ?? nombreHeredado ?? '(anónima)';
+          const dentro = tokens.filter((t) => t.inicio >= nodo.start && t.fin <= nodo.end);
+          if (dentro.length >= FUNCION_MIN_TOKENS) {
+            const h = Uint32Array.from(dentro.map((t) => hashTexto(t.norm)));
+            funciones.push({ nombre, linea: nodo.loc.start.line, clave: claveDe(h, 0, h.length), n: h.length });
+          }
+        } else if (nodo.type === 'VariableDeclarator' && nodo.id?.name) nombre = nodo.id.name;
+        else if (nodo.type === 'Property' && nodo.key?.name) nombre = nodo.key.name;
+        for (const k of Object.keys(nodo)) {
+          const v = nodo[k];
+          if (Array.isArray(v)) for (const x of v) visitar(x, nombre);
+          else if (v && typeof v === 'object') visitar(v, nombre);
+        }
+      };
+      visitar(arbol, '(anónima)');
+      return { origen, ruta, tokens, funciones };
+    } catch { /* se prueba el otro tipo de fuente */ }
+  }
+  return null;
+}
+
+/** Índice de ventanas: clave -> origen que la tiene (-1 si la tienen dos orígenes distintos). */
+function indexar(archivos: Archivo[], ventana: number, normalizada: boolean): Map<number, number> {
+  const m = new Map<number, number>();
+  for (const a of archivos) {
+    for (const { clave } of ventanas(a, ventana, normalizada)) {
+      const previo = m.get(clave);
+      if (previo === undefined) m.set(clave, a.origen);
+      else if (previo !== a.origen) m.set(clave, -1);
+    }
+  }
+  return m;
+}
+
+function* ventanas(a: Archivo, ventana: number, normalizada: boolean): Generator<{ i: number; clave: number }> {
+  const t = a.tokens;
+  if (t.length < ventana) return;
+  const h = Uint32Array.from(t.map((x) => hashTexto(normalizada ? x.norm : x.texto)));
+  const suma = new Uint32Array(t.length + 1);
+  for (let i = 0; i < t.length; i++) suma[i + 1] = suma[i] + (t[i].contenido ? 1 : 0);
+  for (let i = 0; i + ventana <= t.length; i++) {
+    if (suma[i + ventana] - suma[i] < CONTENIDO_MIN) continue;
+    yield { i, clave: claveDe(h, i, ventana) };
+  }
+}
+
+/**
+ * Mide cada cliente: `clientes` es la carpeta `Flujos/clientes`, `comun` es `Flujos/src`. Devuelve, por cliente con código en
+ * `src/`, sus líneas con código, las clonadas y las funciones clon.
+ */
+export function medir(clientes: string, comun: string, raiz: string): Record<string, Medida> {
+  const nombres = readdirSync(clientes, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name).sort();
+  const origenes = ['(común)', ...nombres];
+  const todos: Archivo[] = [];
+  const noLeidos: Record<number, string[]> = {};
+  const cargar = (dir: string, origen: number): void => {
+    for (const ruta of archivosDe(dir)) {
+      const a = leer(ruta, origen);
+      if (a) todos.push(a); else (noLeidos[origen] ??= []).push(relative(raiz, ruta));
+    }
+  };
+  cargar(comun, 0);
+  nombres.forEach((n, i) => cargar(join(clientes, n, 'src'), i + 1));
+
+  const exacta = indexar(todos, VENTANA_EXACTA, false);
+  const norm = indexar(todos, VENTANA_NORMALIZADA, true);
+  const fun = new Map<number, { origen: number; nombre: string; ruta: string; linea: number }>();
+  for (const a of todos) for (const f of a.funciones) {
+    const previo = fun.get(f.clave);
+    if (!previo) fun.set(f.clave, { origen: a.origen, nombre: f.nombre, ruta: relative(raiz, a.ruta), linea: f.linea });
+  }
+
+  const salida: Record<string, Medida> = {};
+  nombres.forEach((nombre, idx) => {
+    const origen = idx + 1;
+    const propios = todos.filter((a) => a.origen === origen);
+    if (propios.length === 0 && !(noLeidos[origen]?.length)) return;
+    const m: Medida = { lineasConCodigo: 0, duplicadoLineas: 0, funcionesClon: [], noLeidos: noLeidos[origen] ?? [] };
+    for (const a of propios) {
+      const cubierto = new Uint8Array(a.tokens.length);
+      const marcar = (indice: Map<number, number>, ventana: number, normalizada: boolean): void => {
+        for (const { i, clave } of ventanas(a, ventana, normalizada)) {
+          const o = indice.get(clave);
+          if (o !== undefined && o !== origen) for (let k = i; k < i + ventana; k++) cubierto[k] = 1;
+        }
+      };
+      marcar(exacta, VENTANA_EXACTA, false);
+      marcar(norm, VENTANA_NORMALIZADA, true);
+      for (const f of a.funciones) {
+        const par = fun.get(f.clave);
+        if (par && par.origen !== origen) {
+          m.funcionesClon.push({ nombre: f.nombre, archivo: relative(raiz, a.ruta), linea: f.linea, par: `${par.ruta}:${par.linea} ${par.nombre}${par.origen === 0 ? '' : ` (cliente ${origenes[par.origen]})`}` });
+        }
+      }
+      const porLinea = new Map<number, [number, number]>();
+      a.tokens.forEach((t, k) => {
+        const e = porLinea.get(t.linea) ?? [0, 0];
+        e[0]++; e[1] += cubierto[k];
+        porLinea.set(t.linea, e);
+      });
+      for (const [total, cub] of porLinea.values()) {
+        m.lineasConCodigo++;
+        if (cub / total >= FRACCION_DE_LINEA) m.duplicadoLineas++;
+      }
+    }
+    salida[nombre] = m;
+  });
+  return salida;
+}
