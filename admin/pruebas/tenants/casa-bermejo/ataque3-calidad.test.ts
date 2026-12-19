@@ -245,3 +245,13 @@ describe('tercer ataque · revisión del #1376: prohibición 4 y cifras de otra 
     expect(textos(hablar(m, ANA, mTexto('¿Cuántas zonas cubre la alarma Hikvision?'))).join('\n')).toContain('640 zonas');
   });
 });
+
+// Revisión del #1376, ronda final: con el pedido EN CURSO, «Hola, quedó apartado…» no pierde el saludo para salir; la oración entera se va, como en main.
+describe('tercer ataque · revisión del #1376: «Hola,» delante de una acción con el pedido en curso', () => {
+  for (const verbo of ['apartado', 'reservado', 'separado']) {
+    it(`NEGADO (enCurso): «Hola, quedó ${verbo} a tu nombre.» no sale`, () => {
+      const t = enCurso(`Hola, quedó ${verbo} a tu nombre. El Aire acondicionado TCL 24.000 BTU / 6000 FG tiene Wi-Fi.`, '¿El TCL 24000 tiene Wi-Fi?');
+      expect(textos(t).join('\n')).not.toMatch(/apartad|reservad|separad/i);
+    });
+  }
+});
