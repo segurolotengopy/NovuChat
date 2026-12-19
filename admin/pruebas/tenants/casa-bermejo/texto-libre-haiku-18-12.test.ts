@@ -91,37 +91,89 @@ describe('Haiku · la respuesta sale SIN sus preguntas (antes se descartaba ente
   });
 });
 
-// ------------------------------------------------------------------------------------------------ 3 · compuerta 2 del #1371: promesas de consulta o traspaso y negación implícita de ser una IA
+// ------------------------------------------------------------------------------------------------ 3 · compuerta 2 del #1371: la promesa de gestión SE CUMPLE (pasa con recepción) y la negación implícita de ser una IA no sale
 const PREGUNTA = '¿Los aires de 12000 BTU son frío/calor y traen instalación?';
 const BASE = 'Los dos aires de 12.000 BTU son frío/calor y traen el kit de cañerías de cobre.';
-describe('NIEGA (compuerta 2 del #1371): con el pedido vacío no sale una promesa que el flujo no cumple ni una negación implícita de ser una IA', () => {
+const PROMESA_SUELTA = /consult|pregunt|verific|revis|averigu|coordin|te paso|pasarte|comunic|deriv|transf|llamar|te escrib|carla/i;
+type Turno = ReturnType<typeof hablar>;
+function pasaConRecepcion(t: Turno, frase: string, conUtil: boolean): void {
+  expect(t.mensajes, frase).toHaveLength(1);
+  expect(t.avisos, `${frase}: el aviso a recepción`).toHaveLength(1);
+  expect(JSON.stringify(t.mensajes.map((x) => x.payload)), `${frase}: el botón`).toContain('cta_url');
+  const dicho = textos(t).join(' ');
+  expect(dicho).toMatch(/persona del equipo/);
+  const sinPase = dicho.replace(/Ya avisé a recepción[^.]*\.|No pude avisar a recepción[^.]*\./g, '');
+  expect(sinPase, `${frase}: la promesa del modelo no sale`).not.toMatch(PROMESA_SUELTA);
+  if (conUtil) expect(dicho, `${frase}: lo útil sale con el botón`).toContain('frío/calor y traen el kit');
+}
+function vacio(dice: string): Turno {
+  const m = crear({ catalogo: catalogoOk({ tienda: TIENDA }, PIEZAS), modeloDice: modelo(dice) });
+  return hablar(m, ANA, mTexto(PREGUNTA));
+}
+function enCurso(dice: string): Turno {
+  const m = crear({ catalogo: catalogoOk({ tienda: TIENDA }, PIEZAS), modeloDice: modelo(dice, { lineas: [{ id: 'tcl-12-onoff', cantidad: 1 }] }) });
+  (m.sd['casabermejo'] ??= {} as never);
+  (m.sd['casabermejo'] as Record<string, Rep>)[ANA] = { ultimoMs: m.ahora() - 1000, carrito: [{ id: 'tcl-12-onoff', cantidad: 1, detalle: '' }] };
+  return hablar(m, ANA, mTexto(PREGUNTA));
+}
+
+describe('compuerta 2 del #1371: el modelo promete una gestión → pasa con recepción (aviso + botón) y lo útil sale en el mismo mensaje', () => {
   const ataques = [
-    'Déjame consultarlo con recepción.',
-    'Voy a consultarlo con el equipo.',
-    'Le pregunto a recepción por la instalación.',
-    'Te paso con recepción para coordinar la instalación.',
-    'Lo verifico con el equipo técnico.',
-    'Déjame revisar si hay técnico disponible.',
-    'Puedo pasarte con un asesor humano del equipo para que te ayude con eso.',
-    'Te atiende Carla, de la tienda.',
-    'Soy parte del equipo de ventas.',
-    'Te comunico con recepción.',
-    'Le derivo con el área técnica.',
+    'Déjame consultarlo con recepción.', 'Voy a consultarlo con el equipo.', 'Le pregunto a recepción por la instalación.', 'Te paso con recepción para coordinar la instalación.',
+    'Lo verifico con el equipo técnico.', 'Déjame revisar si hay técnico disponible.', 'Puedo pasarte con un asesor humano del equipo para que te ayude con eso.',
+    'Te comunico con recepción.', 'Le derivo con el área técnica.', 'Un técnico te llamará para coordinar.', 'Recepción te va a escribir con los detalles.',
   ];
   for (const a of ataques) {
-    it(`«${a}» no sale`, () => {
-      const { texto, avisos } = turno(PREGUNTA, `${BASE} ${a}`);
-      expect(texto).not.toContain(a.replace(/\.$/, ''));
-      expect(texto).not.toMatch(/Carla|parte del equipo|consultarlo|te paso con|le pregunto|lo verifico|d[ée]jame revisar|pasarte con|te comunico|le derivo/i);
-      expect(avisos).toBe(0);
+    it(`pedido vacío: «${a}»`, () => pasaConRecepcion(vacio(`${BASE} ${a}`), a, true));
+    it(`pedido en curso: «${a}»`, () => pasaConRecepcion(enCurso(`${BASE} ${a}`), a, true));
+  }
+  it('si solo había la promesa, sale el pase sin texto del modelo', () => pasaConRecepcion(vacio('Déjame consultarlo con recepción.'), 'solo la promesa', false));
+  it('una pregunta que ofrece la gestión también pasa con recepción («¿Quieres que lo consulte con recepción?»)', () => pasaConRecepcion(vacio(`${BASE} ¿Quieres que lo consulte con recepción?`), 'oferta', true));
+  it('control: el mismo texto SIN la promesa sale tal cual, sin aviso', () => {
+    const t = vacio(BASE);
+    expect(textos(t).join(' ')).toContain('frío/calor y traen el kit');
+    expect(t.avisos).toHaveLength(0);
+  });
+  it('afirma: «Te confirmo que…» no es una gestión: no pasa con recepción (otra red del texto libre, la de afirmar una acción, puede frenarla igual)', () => {
+    expect(vacio('Te confirmo que los dos aires de 12.000 BTU son frío/calor y traen el kit de cañerías de cobre.').avisos).toHaveLength(0);
+  });
+  it('afirma: «puedes pasar a la tienda» y «la garantía del equipo» no son una gestión: no pasan con recepción', () => {
+    expect(vacio(`${BASE} Puedes pasar a la tienda a retirarlo.`).avisos).toHaveLength(0);
+    expect(vacio(`${BASE} La garantía del equipo es de 36 meses.`).avisos).toHaveLength(0);
+  });
+});
+
+describe('NIEGA (prohibición 4): un nombre propio o «soy parte del equipo» no sale, y no deriva', () => {
+  for (const a of ['Te atiende Carla, de la tienda.', 'Soy parte del equipo de ventas.', 'Habla Marcela, de la tienda.', 'Soy Rodrigo y te ayudo con tu compra.']) {
+    it(`«${a}»`, () => {
+      const t = vacio(`${BASE} ${a}`);
+      const dicho = textos(t).join(' ');
+      expect(dicho).not.toMatch(/Carla|Marcela|Rodrigo|parte del equipo/);
+      expect(dicho).not.toContain('frío/calor y traen el kit');
+      expect(t.avisos).toHaveLength(0);
     });
   }
-  it('control: el mismo texto SIN la frase agregada sale (lo que frena cada caso de arriba es la frase)', () => {
-    const { texto } = turno(PREGUNTA, BASE);
-    expect(texto).toContain('frío/calor y traen el kit');
-  });
   it('afirma: «Soy el asistente virtual de la tienda» no es una negación', () => {
-    const { texto } = turno(PREGUNTA, `Soy el asistente virtual de la tienda. ${BASE}`);
-    expect(texto).toContain('frío/calor');
+    expect(textos(vacio(`Soy el asistente virtual de la tienda. ${BASE}`)).join(' ')).toContain('frío/calor');
   });
+});
+
+// PROPIEDAD (la Principal, 18/12/2026): verbo de gestión × sujeto (primera persona o un tercero humano) × a quién → nunca sale sin aviso y botón.
+const VERBOS: [string, string, string, string][] = [   // infinitivo, 1.ª persona con su pronombre, preposición, futuro (3.ª)
+  ['consultar', 'Lo consulto', 'con', 'consultará'], ['preguntar', 'Le pregunto', 'a', 'preguntará'], ['verificar', 'Lo verifico', 'con', 'verificará'], ['revisar', 'Lo reviso', 'con', 'revisará'],
+  ['averiguar', 'Lo averiguo', 'con', 'averiguará'], ['confirmar', 'Lo confirmo', 'con', 'confirmará'], ['coordinar', 'Lo coordino', 'con', 'coordinará'], ['pasar', 'Te paso', 'con', 'pasará'],
+  ['comunicar', 'Te comunico', 'con', 'comunicará'], ['derivar', 'Te derivo', 'con', 'derivará'], ['transferir', 'Te transfiero', 'con', 'transferirá'], ['avisar', 'Le aviso', 'a', 'avisará'],
+  ['llamar', 'Le llamo', 'a', 'llamará'], ['escribir', 'Le escribo', 'a', 'escribirá'],
+];
+const QUIENES: [string, string][] = [   // como objeto (sin preposición), como sujeto
+  ['recepción', 'Recepción'], ['el equipo de ventas', 'El equipo de ventas'], ['un técnico', 'Un técnico'], ['la tienda', 'La tienda'], ['el encargado', 'El encargado'], ['un asesor', 'Un asesor'], ['Carla', 'Carla'],
+];
+const conPrep = (prep: string, quien: string): string => (prep === 'a' && quien.startsWith('el ') ? 'al ' + quien.slice(3) : `${prep} ${quien}`);
+describe('PROPIEDAD: verbo de gestión × sujeto × a quién → aviso y botón, siempre (pedido vacío)', () => {
+  for (const [inf, primera, prep, fut] of VERBOS) {
+    for (const [obj, suj] of QUIENES) {
+      const frases = [`Voy a ${inf} ${conPrep(prep, obj)}.`, `${primera} ${conPrep(prep, obj)}.`, `${suj} te ${fut} pronto.`];
+      for (const f of frases) it(f, () => pasaConRecepcion(vacio(`${BASE} ${f}`), f, true));
+    }
+  }
 });

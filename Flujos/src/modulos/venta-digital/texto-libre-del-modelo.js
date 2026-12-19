@@ -47,7 +47,7 @@ function vxRedaccionAmpliada(texto, textoCliente, c) {
   if (dvRevisar(pulido, { conEnlace: conEnlace, norm: vcNorm }) !== '' || VX_PROHIBIDOS_VOZ.test(vcNorm(pulido))) return '';
   // Compuerta 2 del #1371 (18/12/2026): ni una promesa de consultar o de pasar con alguien (que el flujo no cumple), ni una negación IMPLÍCITA de ser una IA (presentarse con un nombre propio,
   // «le atiende un asesor», «soy parte del equipo»): pieza común `core/texto/niega-ia-implicita.js` con los DATOS del comercio (`marcaParaNegacion`, `palabrasNoNombre`).
-  if (rxPrometeConsultaOTraspaso(vcNorm(pulido)) || vxNiegaIaImplicita(pulido)) return '';
+  if (rxPrometeGestion(pulido, vdDato('palabrasNoNombre')) || vxNiegaIaImplicita(pulido)) return '';
   if (!rxMontosValidos(pulido, vxPreciosPorMoneda(c), vcNorm, a)) return '';
   return mtFormatearMontos(mtConPrecios(utLimitarEmojis(pulido, vxTopeEmojis(c.base)), c.vendibles), c.vendibles);
 }
@@ -57,7 +57,17 @@ function vxNiegaIaImplicita(texto) {
   const marca = vdDato('marcaParaNegacion'), palabras = vdDato('palabrasNoNombre');
   if (marca === null || typeof marca !== 'object' || typeof marca.marca !== 'string' || !Array.isArray(palabras)) throw new Error('vxNiegaIaImplicita: faltan los datos «marcaParaNegacion» y «palabrasNoNombre» del comercio');
   if (VX_NIEGA_IA_IMPLICITA === null || VX_NIEGA_IA_IMPLICITA.marca !== marca.marca) VX_NIEGA_IA_IMPLICITA = { marca: marca.marca, re: ctNiegaIaImplicitaExpresion(marca.marca) };
-  return VX_NIEGA_IA_IMPLICITA.re.test(vcNorm(texto)) || ctNiegaConNombre(texto, palabras);
+  const n = vcNorm(texto);
+  return VX_NIEGA_IA_IMPLICITA.re.test(n) || /\b(?:soy|formo|somos|formamos)\s+parte\s+del?\s+(?:equipo|personal)\b/.test(n) || ctNiegaConNombre(texto, palabras);
+}
+// PROMESA DE GESTIÓN (compuerta 2 del #1371, 18/12/2026; la política «solo se ofrece lo que se cumple»): el modelo promete consultar, verificar, coordinar o pasar con alguien
+// («lo consulto con recepción», «un técnico te llamará», «te paso con Carla»). La promesa SE CUMPLE: el turno pasa con recepción (aviso + botón, `no_sabe`, sin abrir la ventana de 2 h),
+// con el pedido vacío o en curso. Lo útil del texto, SIN esas oraciones y por TODAS las redes (`vxTextoLibre` con el pedido vacío, `vxRedaccionAmpliada` con uno en curso), sale en el mismo mensaje.
+function vxPrometeGestion(texto) { return typeof texto === 'string' && rxPrometeGestion(texto, vdDato('palabrasNoNombre')); }
+function vxUtilSinGestion(texto, textoCliente, c, vacio, propuestas) {
+  const resto = rxSinGestion(texto, vdDato('palabrasNoNombre'));
+  if (resto === '') return '';
+  return vacio ? vxTextoLibre(resto, textoCliente, c, propuestas) : vxRedaccionAmpliada(resto, textoCliente, c);
 }
 // Las cifras de los DATOS del propio comercio (dirección y horario de la tienda), que el texto puede repetir («Barrio 27 de Mayo»): no son un modelo inventado.
 function vxCifrasDelComercio(c) {

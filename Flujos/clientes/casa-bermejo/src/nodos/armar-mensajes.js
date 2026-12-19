@@ -478,7 +478,7 @@ if (puerta.ruta === 'sigue') {
     // Pasar con recepción: el aviso MÁS el botón. «Ya avisé» solo con un `wamid` real; un motivo sin aviso nunca lo dice.
     const cuerpo = d.motivo === 'no_cancelo' ? vdIntro(d.introClave === 'no_cancelo_anular' ? 'no_cancelo_anular' : 'no_cancelo') + ' ' + fg('escribeARecepcion')
       : d.motivo === 'comprobante_en_revision' ? vxTextoEnRevision(c) : vxTextoDerivacion(d.motivo, salio);
-    msgs = [conRecepcion(conSaludo(antepone(cuerpo)))];
+    msgs = [conRecepcion(conSaludo(antepone(rxConTextoUtil(d.textoUtil, cuerpo))))];   // compuerta 2 del #1371: lo útil del modelo va antes del pase (`redaccion-ampliada.js`)
     // R58: desde ahora y por un rato, el asistente no ofrece sumar otra pieza (`vxResolverModelo`).
     // I2 (Andres, 28/11/2026, «Sigue vendiendo»): la ventana la abren SOLO el pedido de una persona y los errores reales; factura, descuento y medio de pago no cargado avisan igual (mismo texto, mismo aviso) pero el asistente sigue atendiendo. B13 (botón de Andres, 15/12/2026): el pedido CORPORATIVO sí abre la ventana de 2 h, como las demás derivaciones.
     if (d.motivo !== 'sin_avance' && d.motivo !== 'factura' && d.motivo !== 'ubicacion_sin_dato' && d.motivo !== 'horario_sin_dato' && d.sinVentana !== true) { nuevos.derivadoMs = ahora; ev.derivadoMs = fichaAntes.derivadoMs; }   // «ubicacion_sin_dato» y «horario_sin_dato» (#1151, misma familia que factura: falta un dato, se avisa y se sigue vendiendo) tampoco la abren; comprobante, `pago_con_problema` y `no_cancelo` SÍ. D-B (Andres, 28/11/2026): el pase a recepción por falta de avance NO abre la ventana de 2 h: si después el cliente pide algo concreto, se atiende normal
