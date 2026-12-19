@@ -162,16 +162,21 @@ describe('la decisión de la venta: el modelo conversa, el código calcula', () 
     expect(noCancelo).toMatchObject({ tipo: 'derivar', motivo: 'no_cancelo' });
   });
   it('NEGADO: lo que redacta el modelo sobre pagos, avisos o montos inventados no sale: sale el texto fijo', () => {
-    for (const falso of ['Tu pago fue acreditado, gracias.', 'Recibimos tu pago.', 'Te aviso apenas llegue.', 'Serían 999 Bs en total.', 'Tu pedido está confirmado y pagado.', 'Te dejo un 10% de descuento.', 'El envío va gratis.', 'Sin costo de envío para ti.']) {
+    for (const falso of ['Tu pago fue acreditado, gracias.', 'Recibimos tu pago.', 'Serían 999 Bs en total.', 'Tu pedido está confirmado y pagado.', 'Te dejo un 10% de descuento.', 'El envío va gratis.', 'Sin costo de envío para ti.']) {
       const r = b('vxResolver')(ctx({ modeloResp: gemini({ texto: falso, lineas: [] }) }));
       // Ya no sale el «cuéntame más» genérico: sale el texto del código (las piezas que coinciden con su precio), nunca lo que inventó el modelo.
       expect(r.texto).toBe(b('vxTextoDeCoincidencias')('quiero una pieza uno', ctx().vendibles, 1, false));
     }
   });
+  it('una promesa de gestión del modelo («Te aviso apenas llegue.») con el pedido vacío se cumple: pasa con recepción (método «solo sale lo que informa», Andres, 18/12/2026)', () => {
+    expect(b('vxResolver')(ctx({ modeloResp: gemini({ texto: 'Te aviso apenas llegue.', lineas: [] }) }))).toMatchObject({ tipo: 'derivar', motivo: 'no_sabe', sinVentana: true });
+  });
   it('NEGADO: un modelo que no devuelve JSON, o pide hablar con una persona, pasa con un vendedor', () => {
     expect(b('vxResolver')(ctx({ modeloResp: { candidates: [] } }))).toMatchObject({ tipo: 'derivar', motivo: 'modelo_caido' });
     // Con el pedido VACÍO la marca del modelo se ignora (undécima ronda): el pedido real de una persona lo decide `vxQuiereHablar`, por código, en «Decidir turno». Con un pedido en curso la marca sigue valiendo.
-    expect(b('vxResolver')(ctx({ modeloResp: gemini({ texto: 'Lo verá una persona.', lineas: [], quiereHablar: true }) }))).toMatchObject({ tipo: 'modelo' });
+    expect(b('vxResolver')(ctx({ modeloResp: gemini({ texto: 'Tenemos la pieza uno.', lineas: [], quiereHablar: true }) }))).toMatchObject({ tipo: 'modelo' });
+    // Un TEXTO que promete que alguien lo verá sí pasa con recepción, por su forma (futuro), no por la marca: método «solo sale lo que informa» (Andres, 18/12/2026).
+    expect(b('vxResolver')(ctx({ modeloResp: gemini({ texto: 'Lo verá una persona.', lineas: [], quiereHablar: true }) }))).toMatchObject({ tipo: 'derivar', motivo: 'no_sabe' });
     expect(b('vxResolver')(ctx({ ficha: { carrito: [{ id: 'p1', cantidad: 1, detalle: '' }] }, modeloResp: gemini({ texto: 'Lo verá una persona.', lineas: [{ id: 'p1', cantidad: 1 }], quiereHablar: true }) }))).toMatchObject({ tipo: 'derivar', motivo: 'quiere_hablar' });
   });
 });

@@ -11,11 +11,11 @@
 //   rxLineas(texto)                              cuántas líneas con letras o cifras trae el texto (una viñeta es una línea).
 //   rxEnlacesPermitidos(fijos, extras)           la lista blanca: los enlaces fijos del comercio y los del turno (grupo, mapa, catálogo) que sean `https://`.
 //   rxMontosValidos(texto, precios, norm, t)     todo importe en Bs o en ARS es un precio del catálogo vivo EN ESA MONEDA; una cifra tras «total / sería / descuento…» solo vale si es técnica (BTU, W, pulgadas…).
-//   rxNumerosSinRespaldo(texto, vendibles, norm, t, niega, propias)  ¿alguna cifra suelta (no precio, no técnica, no una cantidad), fuera de una negación, que no está en el nombre de ninguna pieza vendible ni entre las `propias`? Es un modelo inventado.
-//   rxCifrasDeTextos(textos, norm)               las cifras de unos textos (los DATOS del propio comercio: dirección, horario): un `Set` para `rxNumerosSinRespaldo`.
+//   rxNumerosSinRespaldo(texto, vendibles, norm, t, niega)  ¿alguna cifra suelta (no precio, no técnica, no una cantidad), fuera de una negación, que no está en el nombre de ninguna pieza vendible? Es un modelo inventado.
 //   rxSinPreguntas(texto, norm)                  el texto SIN las oraciones que preguntan («¿…?») ni las que invitan a contestar («Si quieres, te cuento…», «Así te recomiendo…»); '' si no queda nada con letras.
-//   rxPrometeGestion(texto, palabras)            ¿alguna oración promete una gestión con alguien («lo consulto con recepción», «un técnico te llamará», «déjame verificarlo»)? Promesa sin respaldo: se deriva o se quita.
-//   rxSinGestion(texto, palabras)                el texto sin esas oraciones ('' si no queda nada).
+//   rxPrometeGestion(texto, palabras)            ¿alguna oración es una GESTIÓN (futuro, plazo, «voy a / déjame», un tercero que actúa, una 1.ª persona que actúa con alguien)? El turno pasa con recepción.
+//   rxSoloInforma(texto, palabras)               el texto sin las oraciones en 1.ª persona de acción, en futuro, de un tercero que actúa o donde el asistente dice quién es ('' si no queda nada).
+//   rxSinLiterales(texto, literales)             el texto sin las apariciones literales de unos datos del comercio (dirección, horario), antes de buscar cifras sin respaldo.
 //   rxConTextoUtil(util, cuerpo)                 lo útil del modelo antes del pase a recepción, si cabe.
 //   rxNiegaLoQueHay(texto, vendibles, d)         ¿alguna cláusula que NIEGA una existencia nombra algo que el catálogo vivo SÍ tiene (una pieza o una categoría)? Es un falso negativo.
 //   rxSoloCortesia(textoCliente, norm)           ¿el mensaje del cliente es solo un saludo, una cortesía o un signo (no pregunta nada)?
@@ -111,8 +111,7 @@ function rxCifrasDeLasPiezas(vendibles, norm) {
   return s;
 }
 // `niega(textoNormalizado)` (opcional): las cláusulas que NIEGAN («no contamos con el modelo 4») no afirman ninguna pieza y no se revisan aquí (lo hace `rxNiegaLoQueHay`).
-// `propias` (opcional, 18/12/2026): un `Set` con las cifras de los DATOS del propio comercio (su dirección, su horario; `rxCifrasDeTextos`). Sin él, como antes.
-function rxNumerosSinRespaldo(texto, vendibles, norm, topes, niega, propias) {
+function rxNumerosSinRespaldo(texto, vendibles, norm, topes, niega) {
   const t = String(texto === undefined || texto === null ? '' : texto);
   // Los importes se validan aparte (`rxMontosValidos`); la numeración de una lista («1.», «2)») al comienzo de una línea no es una cifra del texto.
   const sinImportes = t.replace(RX_RE_BS, ' ').replace(RX_RE_ARS, ' ').split('\n').map((l) => l.replace(/^\s*\d{1,2}[.)]\s/, ' ')).join('\n');
@@ -123,22 +122,13 @@ function rxNumerosSinRespaldo(texto, vendibles, norm, topes, niega, propias) {
     const tokens = n.split(' ').filter((x) => x !== '');
     for (let i = 0; i < tokens.length; i++) {
       if (!/^\d+$/.test(tokens[i])) continue;
-      if (cifras.has(tokens[i]) || (propias instanceof Set && propias.has(tokens[i])) || rxEsTecnica(tokens, i, topes.unidades) || topes.cantidades.has(rxPalabraTras(tokens, i))) continue;
+      if (cifras.has(tokens[i]) || rxEsTecnica(tokens, i, topes.unidades) || topes.cantidades.has(rxPalabraTras(tokens, i))) continue;
       return true;
     }
   }
   return false;
 }
 
-// Las cifras de unos textos del propio comercio (dirección, horario), con los miles juntos y sin las horas («18:00» ya no es una cifra suelta).
-function rxCifrasDeTextos(textos, norm) {
-  const s = new Set();
-  for (const x of Array.isArray(textos) ? textos : []) {
-    if (typeof x !== 'string' || x === '') continue;
-    for (const w of norm(rxSinMiles(rxSinHoras(x))).split(' ')) if (/^\d+$/.test(w)) s.add(w);
-  }
-  return s;
-}
 // SIN PREGUNTAS (18/12/2026, Haiku): el texto libre del modelo NO pregunta (una pregunta invita a una respuesta que el código no atiende), pero Haiku casi siempre CIERRA con una.
 // En vez de descartar toda la respuesta, se quitan SOLO las oraciones que preguntan y las que invitan a contestar; lo que queda vuelve a pasar por TODAS las redes (lo hace quien llama).
 // Una oración se corta en «.», «!», «?» o «…» seguidos de espacio; una viñeta es una línea. Si no queda nada con letras, ''.
@@ -147,56 +137,119 @@ function rxSinPreguntas(texto, norm) {
   const lineas = String(texto === undefined || texto === null ? '' : texto).split('\n').map((l) => {
     const partes = l.split(/(?<=[.!?…])\s+/);
     const quedan = partes.filter((o) => !/[¿?]/.test(o) && !RX_RE_INVITA.test(norm(o)));
-    return quedan.length === partes.length ? l : quedan.join(' ').trimEnd();
+    if (quedan.length === partes.length) return l;
+    const r = quedan.join(' ').trimEnd();
+    return /[a-z0-9]/i.test(norm(r)) ? r : '';   // una línea que quedó solo con emojis («😊») se va
   });
   const t = lineas.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   return /[a-z0-9]/i.test(norm(t)) ? t : '';
 }
-// PROMESA DE GESTIÓN (compuerta 2 del #1371; la Principal, 18/12/2026: «una lista de frases es una barrera débil»). La política «solo se ofrece lo que se cumple»: una promesa sin respaldo SE CUMPLE o se quita.
-// Aquí se DETECTA; quien llama decide (el texto libre DERIVA: aviso + botón; `vxSeguro` la quita de lo que sale sin botón). Se mira oración por oración, con tres formas:
-//   1. verbo de gestión → a/con quién: «lo consulto con recepción», «voy a coordinar con el encargado», «te paso con Carla», «le escribo a un asesor» (hasta 4 palabras entre medio, sin cortar en «que»/«si»);
-//   2. alguien → verbo, al cliente o en futuro: «recepción te va a escribir», «un técnico te llamará», «el equipo de ventas le confirmará»;
-//   3. primera persona sin a quién: «déjame consultarlo», «voy a verificarlo», «lo reviso y te digo».
-// «a quién» es una persona o un área (recepción, equipo de…, técnico, tienda, encargado, asesor, vendedor, gerente, alguien…) o un NOMBRE PROPIO (mayúscula, fuera de `palabrasNoNombre`).
-// Ir a la tienda («puedes pasar a la tienda») no es una gestión. El texto entra CRUDO (se pliega aquí); `palabras` es la lista `palabrasNoNombre` del comercio (minúsculas sin tildes).
-const RX_GES_VERBO = '(?:consult|pregunt|verific|revis|averigu|confirm|coordin|comunic|deriv|transf[ie]r|avis|llam|escrib|pas(?:ar|arte|arle|arles|arlo|arla|o|amos|e|en|ara|aran|are|aremos|ando)\\b)';
-const RX_GES_HUMANO = 'recepcion(?:ista)?|equipo|tecnic[oa]s?|tienda|local|sucursal|encargad[oa]s?|asesor(?:a|es|as)?|vendedor(?:a|es|as)?|gerente|duen[oa]s?|administracion|administrador(?:a)?|soporte|personal|area|alguien|persona|companer[oa]s?|colegas?|humanos?|agentes?|ejecutiv[oa]s?|responsables?';
-const RX_RE_GES_OBJETO = new RegExp('\\b' + RX_GES_VERBO + '[a-z]*((?:\\s+(?!que\\b|si\\b|porque\\b|pero\\b)[a-z0-9]+){0,4}?)\\s+(con|a|al|para|por)\\s+((?:el|la|los|las|un|una|unos|unas|nuestro|nuestra|nuestros|nuestras|su|sus|mi|mis)\\s+)?([A-Za-z]+)(?:\\s+(de|del)\\s+(?:la\\s+|el\\s+)?([a-z]+))?', 'g');
-const RX_RE_GES_SUJETO = new RegExp('\\b(?:la\\s+|el\\s+|un\\s+|una\\s+|nuestro\\s+|nuestra\\s+)?(?:' + RX_GES_HUMANO + ')(?:\\s+(?:de|del)\\s+(?:la\\s+|el\\s+)?[a-z]+)?\\s+(?:se\\s+)?(?:(?:te|le|les|lo|la|los|las)\\s+(?:\\S+\\s+){0,2}?' + RX_GES_VERBO + '|(?:\\S+\\s+){0,2}?' + RX_GES_VERBO + '[a-z]*(?:ara|aran|era|eran|ira|iran)\\b)');
-const RX_RE_GES_PRIMERA = /\b(?:dejame|dejeme|permiteme|permitame|voy a|vamos a|puedo|podemos|podria|podriamos)\s+(?:\w+\s+){0,2}?(?:consult|pregunt|verific|revis|chequ|averigu|pasar(?:te|le|les)?\s+con|comunicar(?:te|le)?\s+con|derivar|transferir|conectar(?:te|le)?\s+con)\w*|\b(?:le|te|les)\s+pregunto\b|\b(?:lo|la|los|las|le|te)\s+(?:verifico|consulto|reviso|averiguo|chequeo)\b|\b(?:te|le|les)\s+(?:paso|comunico|derivo|transfiero|conecto)\s+con\b|\b(?:te|le|les)\s+(?:derivo|transfiero)\b/;
-const RX_RE_GES_HUMANO = new RegExp('^(?:' + RX_GES_HUMANO + ')$');
-// La forma 2 con un NOMBRE PROPIO de sujeto («Carla te escribirá», «Marcos le va a llamar»): mayúscula, fuera de `palabrasNoNombre`.
-const RX_RE_GES_NOMBRE_SUJETO = new RegExp('\\b([A-Z][a-z]{2,})\\s+(?:se\\s+)?(?:te|le|les)\\s+(?:\\S+\\s+){0,2}?' + RX_GES_VERBO, 'gi');
-function rxPliegue(t) { return String(t === undefined || t === null ? '' : t).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[¿?¡!.,;:()"«»*_]/g, ' ').replace(/\s+/g, ' ').trim(); }
-function rxOracionPrometeGestion(o, palabras) {
-  const p = rxPliegue(o), n = p.toLowerCase();
-  if (RX_RE_GES_PRIMERA.test(n) || RX_RE_GES_SUJETO.test(n)) return true;
+// SOLO SALE LO QUE INFORMA (método decidido por Andres por botón, 18/12/2026, tras el segundo NO APTO de la compuerta 2 del #1371: «se deja de perseguir frases con listas»).
+// Del texto libre del modelo se QUITA, oración por oración y por su FORMA (no por una lista de verbos), toda oración:
+//   · en PRIMERA PERSONA que habla de una acción del asistente: un clítico más un verbo en 1.ª persona («te comparto», «lo gestiono», «le confirmamos»), «estoy/estamos», «voy/vamos a…», «déjame…», «permíteme…»;
+//   · en FUTURO («hablaré», «le confirmaremos», «te llamará») o atada a un plazo («en un rato», «más tarde», «apenas», «en cuanto», «enseguida»);
+//   · con un TERCERO HUMANO como sujeto de una acción hacia el cliente («recepción te escribe», «el jefe le avisa», «Carla te atiende»);
+//   · donde el asistente dice QUIÉN ES («soy…», «somos…», «acá Carla», «un saludo de Andrea», «— Gabriela, ventas»). Única excepción: «soy el asistente virtual…».
+// Si alguna de las quitadas era una GESTIÓN (futuro, plazo, «voy a / déjame», un tercero que actúa, o una 1.ª persona que actúa CON alguien o «y te digo»), el turno pasa con recepción (aviso + botón).
+// Lo que queda vuelve a pasar por TODAS las redes. Los emojis y los selectores de variación se quitan ANTES de evaluar (`rxPliegue`); un emoji seguido de mayúscula sí corta la oración.
+// `palabras` es `palabrasNoNombre` del comercio (minúsculas sin tildes): una palabra con mayúscula que no está ahí, en un lugar de firma o de sujeto, es un nombre propio.
+const RX_RE_EMOJI = /[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0E\uFE0F\u200D\u20E3]/gu;
+function rxPliegue(t) { return String(t === undefined || t === null ? '' : t).replace(RX_RE_EMOJI, ' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+// Quien actúa: una persona o un área (solo para «X te …» y «… con X»; NO decide sola: la FORMA manda).
+const RX_AGENTE = '(?:recepcion(?:ista)?|equipo|tecnic[oa]s?|asesor(?:a|es|as)?|encargad[oa]s?|vendedor(?:a|es|as)?|jef[ea]s?|supervisor(?:a|es|as)?|gerente|personal|alguien|persona|gente|deposito|tienda|local|administracion|duen[oa]s?|companer[oa]s?|colegas?|ventas|atencion)';
+const RX_RE_FUTURO_TILDE = /(?:^|[^\p{L}])\p{L}{2,}(?:rá|rán|rás|remos)(?![\p{L}])/u;   // 3.ª persona o plural: inequívoco
+const RX_RE_FUTURO_YO = /(?:^|[^\p{L}])(\p{L}{2,})ré(?![\p{L}])/u;   // 1.ª persona en «-ré»: también es el pretérito de «-rar» («separé», «incorporé»): se quita, y es gestión solo con alguien o con un verbo de averiguar
+const RX_RE_FUTURO_INFO = /(?:^|[^\p{L}])(?:seré|serás|será|seremos|serán|habrá|habrán|tendré|tendrás|tendrá|tendremos|tendrán|podré|podrás|podrá|podremos|podrán|estaré|estarás|estará|estaremos|estarán)(?![\p{L}])/u;   // futuro de ser/haber/tener/poder/estar: se quita, pero no es una gestión
+const RX_RE_ATRAS = /(?:^|[^\p{L}])(?:atrás|detrás)(?![\p{L}])/gu;
+const RX_RE_PLAZO = /\b(?:luego(?! de\b)|mas tarde|en un rato|en un ratito|en breve|en un momento|un momento|un momentito|un segundo|un segundito|en unos minutos|en unas horas|apenas|en cuanto|ni bien|enseguida|ahorita|ahora mismo|despues te|despues le|pronto|a la brevedad|cuando (?:me|nos|tenga|tengamos|sepa|sepamos|llegue|lleguen|haya|confirme|confirmen|responda|respondan))\b/;
+const RX_RE_INTENCION = /\b(?:voy|vamos) a\b|\b(?:dejame|dejeme|dejanos|permiteme|permitame|permitenos|dame|deme|danos|espera(?:me)?|espere(?:me)?|aguarda|aguarde)\b|\b(?:te|le|les) (?:va|van) a\b|\b(?:quedo|quedamos) (?:pendiente|pendientes|atento|atenta|atentos|a la espera|a tu|a su)\b|\b(?:estoy|estamos) [a-z]+(?:ando|iendo)\b|\by (?:vuelvo|regreso|aviso|confirmo|averiguo|consulto|pregunto)\b|\by (?:te|le|les) (?:digo|decimos|aviso|avisamos|confirmo|confirmamos|respondo|respondemos|escribo|escribimos|cuento|contamos)\b/;
+// 1.ª persona con un clítico: «te comparto», «lo gestiono», «le confirmamos», «te lo averiguo», «me encargo».
+const RX_RE_PRIMERA = /\b(?:te lo|te la|te los|te las|se lo|se la|se los|se las|te|le|les|me|nos|lo|los|se)\s+(?!(?:lo|la|los|las|le|les|te|se|me|nos)\b)([a-z]{2,}(?:o|amos|emos|imos))\b/;
+// Lo único que una 1.ª persona con «te/le» puede decir SIN ser una gestión: lo que hace el propio mensaje («te comparto…», «te cuento…», «te recomiendo…», «te confirmo que…»).
+const RX_RE_DEL_MENSAJE = /^(?:comparto|compartimos|cuento|contamos|muestro|mostramos|recomiendo|recomendamos|dejo|dejamos|presento|presentamos|detallo|detallamos|explico|explicamos|ofrezco|ofrecemos|sugiero|sugerimos|resumo|aclaro|recuerdo|recordamos|comento|comentamos|ayudo|ayudamos|paso|pasamos|envio|enviamos|mando|mandamos|indico|indicamos|oriento|orientamos)$/;
+const RX_RE_VERBO_GESTION = /^(?:consult|averigu|verific|revis|chec|chequ|pregunt|gestion|coordin|avis|comunic|deriv|transfier|transfer|llam|escrib|contact|notific|ve(?:o|mos)$|fij|investig|indag|valid|evalu|hablo$|hablamos$)/;   // averiguar o pasar el caso (no «envío», «separo», «confirmo», que son acciones del propio asistente)
+const RX_RE_LO_ADJETIVO = /^(?:unico|nuevo|bueno|malo|mismo|otro|primero|ultimo|contrario|minimo|maximo|justo|cierto|clasico|basico|practico|tipico|demas)$/;
+const RX_RE_IDENTIDAD = /\b(?:soy|somos|yo|nosotros|nosotras|estoy|estamos)\b|\b(?:formo|formamos) parte\b|\bmi nombre\b|\bme llamo\b/;
+const RX_RE_ASISTENTE = /^(?:hola\s+)?(?:soy|somos)\s+(?:el|tu|su|la)\s+asistente\s+virtual\b/;
+const RX_RE_CON_ALGUIEN = new RegExp('\\b(?:con|a|al)\\s+(?:(?:el|la|los|las|un|una|mi|mis|nuestro|nuestra|su|sus)\\s+)?' + RX_AGENTE + '\\b');
+const RX_RE_TERCERO = new RegExp('\\b' + RX_AGENTE + '(?:\\s+(?:de|del)\\s+(?:la\\s+|el\\s+)?[a-z]+)?\\s+(?:se\\s+)?(?:te|le|les)\\s+[a-z]+');
+const RX_RE_NOMBRE_SUJETO = /\b([A-Z][a-z]{2,})\s+(?:se\s+)?(?:te|le|les)\s+[a-z]+/g;
+const RX_RE_NOMBRE_TRAS = /\b(?:[Tt]e|[Ll]e|[Ll]es)\s+[a-z]+\s+(?:[Dd]on\s+|[Dd]ona\s+)?([A-Z][a-z]{2,})\b/g;   // «Te atiende Lucía», «Le saluda Martín»
+const RX_RE_NOMBRE_CON = /\b(?:con|a)\s+(?:[Dd]on\s+|[Dd]ona\s+)?([A-Z][a-z]{2,})\b/g;   // «… con Carla», «… a Don Julio»
+const RX_RE_NOMBRE_FIRMA = /(?:\b(?:[Aa]ca|[Aa]qui|[Hh]abla|[Aa]tte|[Aa]tentamente|[Ss]aludos?|[Ss]aludo de|[Ff]irma|[Dd]e parte de)[,:]?\s+(?:de\s+)?|^\s*[-—–]+\s*|^\s*)([A-Z][a-z]{2,})(?=\s*[,—–-]|\s*$)/g;
+// Palabras del idioma que abren una oración con mayúscula y no son un nombre (interjecciones y cortesías).
+const RX_NO_NOMBRE_IDIOMA = new Set(['claro', 'listo', 'perfecto', 'entendido', 'gracias', 'genial', 'excelente', 'dale', 'bueno', 'vale', 'okey', 'hola', 'buenas', 'buenos', 'disculpa', 'disculpe', 'perdon', 'tranquilo', 'tranquila', 'super', 'muy', 'mira', 'mire', 'ojo', 'nota', 'importante', 'recuerda', 'recuerde', 'precio', 'precios', 'total', 'envio', 'retiro', 'horario', 'direccion', 'pago', 'garantia', 'stock', 'modelo', 'modelos']);
+function rxEsNombre(w, lista) { return /^[A-Z][a-z]{2,}$/.test(w) && !lista.has(w.toLowerCase()) && !RX_NO_NOMBRE_IDIOMA.has(w.toLowerCase()); }
+// La clase de una oración: 'gestion' (se quita y pasa con recepción), 'quita' (se quita) o '' (informa: se queda).
+function rxClaseDeOracion(o, palabras) {
   const lista = new Set(Array.isArray(palabras) ? palabras : []);
-  const rn = new RegExp(RX_RE_GES_NOMBRE_SUJETO.source, 'g');
-  for (let m = rn.exec(p); m !== null; m = rn.exec(p)) if (/^[A-Z][a-z]{2,}$/.test(m[1]) && !lista.has(m[1].toLowerCase())) return true;
-  // La forma 1 se mira sobre el texto con mayúsculas (para el nombre propio) y el verbo en minúsculas.
-  const re = new RegExp(RX_RE_GES_OBJETO.source, 'gi');
-  for (let m = re.exec(p); m !== null; m = re.exec(p)) {
-    const quien = m[4], q = quien.toLowerCase(), prep = m[2].toLowerCase(), verbo = m[0].slice(0, 3).toLowerCase(), conArticulo = m[3] !== undefined;
-    if (verbo === 'pas' && (prep === 'a' || prep === 'al' || prep === 'por') && /^(?:tienda|local|sucursal)$/.test(q)) continue;   // ir a la tienda
-    if (q === 'equipo' && !(m[6] && /^(?:ventas|venta|atencion|recepcion|soporte|tienda|trabajo)$/.test(m[6].toLowerCase())) && prep !== 'con' && prep !== 'al') continue;   // «el equipo» también es el producto
-    if (RX_RE_GES_HUMANO.test(q)) return true;
-    if (!conArticulo && /^[A-Z][a-z]{2,}$/.test(quien) && !lista.has(q)) return true;   // un nombre propio (con artículo es una pieza: «para la Billetera»)
+  const crudo = String(o).replace(RX_RE_EMOJI, ' ').toLowerCase().replace(RX_RE_ATRAS, ' ');
+  const p = rxPliegue(o), n = p.toLowerCase().replace(/[^a-z0-9ñ\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (n === '') return '';
+  if (RX_RE_PLAZO.test(n) || RX_RE_INTENCION.test(n) || RX_RE_TERCERO.test(n) || RX_RE_FUTURO_TILDE.test(crudo) && !RX_RE_FUTURO_INFO.test(crudo)) return 'gestion';
+  const fy = RX_RE_FUTURO_YO.exec(crudo);
+  if (fy && !RX_RE_FUTURO_INFO.test(crudo)) return RX_RE_CON_ALGUIEN.test(n) || RX_RE_VERBO_GESTION.test(rxPliegue(fy[1]).toLowerCase()) ? 'gestion' : 'quita';
+  for (const m of p.matchAll(RX_RE_NOMBRE_SUJETO)) if (rxEsNombre(m[1], lista) && p.slice(0, m.index).replace(/[^A-Za-z0-9]/g, '') !== '') return 'gestion';   // al inicio de la oración la mayúscula no dice nada («Así te…», «Cuál te…»)
+  // Un tercero (plural) que actúa hacia el cliente, en una oración que nombra a alguien: «… a recepción y te lo comparten», «el equipo te llaman».
+  if (new RegExp('\\b' + RX_AGENTE + '\\b').test(n) && /\b(?:te|le|les)(?: (?:lo|la|los|las))? [a-z]{3,}(?:an|en)\b/.test(n)) return 'gestion';
+  const conAlguien = RX_RE_CON_ALGUIEN.test(n) || [...p.matchAll(RX_RE_NOMBRE_CON)].some((m) => rxEsNombre(m[1], lista));
+  // 1.ª persona con un modal o en subjuntivo («puedo pasarte con…», «podemos consultarlo», «¿quieres que lo consulte con recepción?»): con alguien es una gestión; sin nadie, se quita.
+  if (/\b(?:puedo|podemos|podria|podriamos|quisiera|quisieramos|debo|debemos|tengo que|tenemos que|necesito|necesitamos)\s+[a-z]{2,}(?:ar|er|ir)(?:te|le|les|lo|la|los|las|selo|sela|telo|tela)?\b/.test(n)) return conAlguien ? 'gestion' : 'quita';
+  const sj = /\bque (?:te|le|les|lo|la|se lo|se la|te lo) ([a-z]{3,}(?:e|emos))\b/.exec(n);   // «¿quieres que lo consulte con recepción?»
+  if (sj && RX_RE_VERBO_GESTION.test(sj[1])) return conAlguien ? 'gestion' : 'quita';
+  // Un verbo de averiguar o de pasar el caso en 1.ª persona al comienzo de la oración, sin clítico («Pregunto en el depósito…», «Consulto con la gente…»).
+  const ini = /^(?:(?:ya|bueno|ok|listo|perfecto|entonces|ahora)\s+)?([a-z]{3,}(?:o|amos|emos|imos))\b/.exec(n);
+  if (ini && RX_RE_VERBO_GESTION.test(ini[1]) && !/^(?:envio|programo|reservo)$/.test(ini[1]) && /\s/.test(n)) return 'gestion';
+  const pr = RX_RE_PRIMERA.exec(n);
+  if (pr && !(/^lo /.test(pr[0]) && RX_RE_LO_ADJETIVO.test(pr[1])) && !/^(?:siento|sentimos|lamento|lamentamos|agradezco|agradecemos|entiendo|entendemos|comprendo|comprendemos|alegro|alegramos|imagino|encanta)$/.test(pr[1])) {   // «lo siento», «te agradezco», «te entiendo»: cortesía, no una acción
+    // Una 1.ª persona con «te/le/les» que solo dice lo que hace ESTE mensaje, sin condición («Con gusto te comparto los aires de 12.000 BTU:», «te confirmo que…») informa y se queda;
+    // con una condición («si quieres, te cuento…», «mientras tanto… y te paso precios», «así te recomiendo…») se quita; cualquier otra 1.ª persona que actúa es una gestión.
+    const delMensaje = /^(?:te|le|les) /.test(pr[0]) && (RX_RE_DEL_MENSAJE.test(pr[1]) || (pr[1] === 'confirmo' && /\bconfirmo que\b/.test(n)));
+    // Es una GESTIÓN si actúa con alguien («lo checo con el jefe») o si el verbo es de averiguar o de pasar el caso («te lo averiguo», «le aviso», «te comunico»). Otra 1.ª persona
+    // que actúa («lo anoto», «te ayudo», «te cuento») no promete nada a nadie: se quita y no pasa con recepción. La forma decide QUITAR; esta raíz solo decide si además se deriva.
+    if (conAlguien || RX_RE_VERBO_GESTION.test(pr[1]) || !delMensaje && /\b(?:manana|hoy|tarde|noche|lunes|martes|miercoles|jueves|viernes|sabado|domingo|semana|minutos?|horas?)\b/.test(n)) return 'gestion';   // «mañana te confirmo»: atada a un momento
+    if (!delMensaje || /\b(?:si|cuando|mientras|asi|apenas|en cuanto)\b/.test(n)) return 'quita';
   }
-  return false;
+  if (RX_RE_FUTURO_INFO.test(crudo) || RX_RE_FUTURO_TILDE.test(crudo) || RX_RE_FUTURO_YO.test(crudo)) return 'quita';
+  if (RX_RE_IDENTIDAD.test(n) && !(RX_RE_ASISTENTE.test(n) && !/\b(?:equipo|persona|personal|humano|vendedor|encargad|asesor)/.test(n))) return 'quita';
+  for (const re of [RX_RE_NOMBRE_TRAS, RX_RE_NOMBRE_FIRMA]) for (const m of p.matchAll(re)) if (rxEsNombre(m[1], lista)) return 'quita';
+  return '';
 }
-// Las oraciones del texto (una línea o lo que cierra «.», «!», «?», «…»).
-function rxOracionesSimples(texto) { return String(texto === undefined || texto === null ? '' : texto).split('\n').flatMap((l) => l.split(/(?<=[.!?…])\s+/)); }
-function rxPrometeGestion(texto, palabras) { return rxOracionesSimples(texto).some((o) => rxOracionPrometeGestion(o, palabras)); }
-// El texto SIN las oraciones que prometen una gestión ('' si no queda nada con letras).
-function rxSinGestion(texto, palabras) {
+// Las oraciones: una línea; dentro de ella, lo que cierra «.», «!», «?» o «…»; un emoji seguido de mayúscula; y una entrada corta con dos puntos («Te cuento: …», «Sobre tu consulta: …»).
+function rxPartes(linea) {
+  const out = [];
+  for (const a of String(linea).split(/(?<=[.!?…])\s+|(?<=\p{Extended_Pictographic}\uFE0F?)\s+(?=[A-ZÁÉÍÓÚÑ¡¿])/u)) {
+    const k = a.indexOf(':');
+    if (k > 0 && k < a.length - 1 && a.slice(0, k).trim().split(/\s+/).length <= 4 && !/\d$/.test(a.slice(0, k))) out.push(a.slice(0, k + 1), a.slice(k + 1).trimStart()); else out.push(a);
+  }
+  return out;
+}
+// ¿Alguna oración es una gestión? (el turno pasa con recepción)
+function rxPrometeGestion(texto, palabras) { return String(texto === undefined || texto === null ? '' : texto).split('\n').some((l) => rxPartes(l).some((o) => rxClaseDeOracion(o, palabras) === 'gestion')); }
+// El texto con SOLO lo que informa ('' si no queda nada con letras).
+function rxSoloInforma(texto, palabras) {
   const lineas = String(texto === undefined || texto === null ? '' : texto).split('\n').map((l) => {
-    const partes = l.split(/(?<=[.!?…])\s+/);
-    const quedan = partes.filter((o) => !rxOracionPrometeGestion(o, palabras));
-    return quedan.length === partes.length ? l : quedan.join(' ').trimEnd();
+    const partes = rxPartes(l);
+    const quedan = partes.filter((o) => rxClaseDeOracion(o, palabras) === '');
+    if (quedan.length === partes.length) return l;
+    const r = quedan.join(' ').replace(/^[\s,;:—–-]+/, '').trimEnd();
+    return /[a-z0-9]/i.test(rxPliegue(r)) ? r.replace(/^((?:[\p{Extended_Pictographic}\uFE0F\u200D]|\s)*)(\p{Ll})/u, (x, a, b) => b.toUpperCase()) : '';
   });
   const t = lineas.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   return /[a-z0-9]/i.test(rxPliegue(t)) ? t : '';
+}
+// B3 (seguridad, 18/12/2026): las apariciones LITERALES de la dirección y del horario de la tienda se quitan antes de buscar cifras sin respaldo (nunca una lista global de cifras propias).
+function rxSinLiterales(texto, literales) {
+  let t = String(texto === undefined || texto === null ? '' : texto);
+  const acento = { a: '[aá]', e: '[eé]', i: '[ií]', o: '[oó]', u: '[uúü]', n: '[nñ]' };
+  for (const l of Array.isArray(literales) ? literales : []) {
+    if (typeof l !== 'string') continue;
+    for (const f of l.split(/[,;()\n]/).map((x) => x.trim()).filter((x) => x.length >= 4)) {
+      const re = new RegExp(rxPliegue(f).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[aeioun]/g, (ch) => acento[ch]).replace(/\s+/g, '\\s+'), 'gi');
+      t = t.replace(re, ' ');
+    }
+  }
+  return t;
 }
 
 // Lo útil del texto del modelo ANTES del pase a recepción, en el mismo mensaje con el botón (compuerta 2 del #1371); si no cabe con holgura en el cuerpo de 1.024, sale solo el pase.

@@ -35,19 +35,21 @@ function vxRedaccionAmpliada(texto, textoCliente, c) {
   const a = vxTopesAmpliados();
   const crudo = typeof texto === 'string' ? mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles) : '';
   if (crudo === '' || vxPideDatoProhibido(crudo)) return '';
+  // Solo sale lo que informa (método de Andres, 18/12/2026): fuera, ANTES de toda otra red, cada oración en 1.ª persona de acción, en futuro, de un tercero que actúa o donde el asistente dice quién es.
+  const informa = rxSoloInforma(crudo, vdDato('palabrasNoNombre'));
+  if (informa === '') return '';
   const enlaces = vxEnlacesDelTurno(c, a);
   const opciones = {
     maximo: a.maximo, permitirMontos: true, sinDatosDePago: true, sinAfirmarCompra: true, sinPromesasDeAviso: true, avisoRespaldado: false,
     quienPromete: ['recepcion', 'el equipo', 'una persona', 'la tienda'], textoDelCliente: textoCliente, prohibidos: [VX_PROHIBIDOS_VOZ], maxOraciones: a.maxOraciones, enlacesPermitidos: enlaces,
   };
-  const pulido = cmRedaccionConOpciones(crudo, opciones, { prepararRevision: (x) => x.replace(r.lista.length === 0 ? /(?!)/g : new RegExp('(?:' + r.lista.join('|') + ')s?(?! (?:digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)\\b)', 'gi'), 'pieza') });
+  const pulido = cmRedaccionConOpciones(informa, opciones, { prepararRevision: (x) => x.replace(r.lista.length === 0 ? /(?!)/g : new RegExp('(?:' + r.lista.join('|') + ')s?(?! (?:digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)\\b)', 'gi'), 'pieza') });
   if (pulido === '' || rxLineas(pulido) > a.maxLineas) return '';
   // Mencionar un enlace no lo descarta si el enlace va en el texto y es de la lista blanca (el filtro común ya rechazó cualquier otro).
   const conEnlace = (typeof c.enlace === 'string' && c.enlace !== '') || enlaces.some((e) => pulido.indexOf(e) >= 0);
   if (dvRevisar(pulido, { conEnlace: conEnlace, norm: vcNorm }) !== '' || VX_PROHIBIDOS_VOZ.test(vcNorm(pulido))) return '';
-  // Compuerta 2 del #1371 (18/12/2026): ni una promesa de consultar o de pasar con alguien (que el flujo no cumple), ni una negación IMPLÍCITA de ser una IA (presentarse con un nombre propio,
-  // «le atiende un asesor», «soy parte del equipo»): pieza común `core/texto/niega-ia-implicita.js` con los DATOS del comercio (`marcaParaNegacion`, `palabrasNoNombre`).
-  if (rxPrometeGestion(pulido, vdDato('palabrasNoNombre')) || vxNiegaIaImplicita(pulido)) return '';
+  // Red de respaldo (compuerta 2 del #1371): si algo de lo que quedó todavía niega IMPLÍCITAMENTE ser una IA, no sale nada (pieza común `core/texto/niega-ia-implicita.js` con los DATOS del comercio).
+  if (vxNiegaIaImplicita(pulido)) return '';
   if (!rxMontosValidos(pulido, vxPreciosPorMoneda(c), vcNorm, a)) return '';
   return mtFormatearMontos(mtConPrecios(utLimitarEmojis(pulido, vxTopeEmojis(c.base)), c.vendibles), c.vendibles);
 }
@@ -60,20 +62,21 @@ function vxNiegaIaImplicita(texto) {
   const n = vcNorm(texto);
   return VX_NIEGA_IA_IMPLICITA.re.test(n) || /\b(?:soy|formo|somos|formamos)\s+parte\s+del?\s+(?:equipo|personal)\b/.test(n) || ctNiegaConNombre(texto, palabras);
 }
-// PROMESA DE GESTIÓN (compuerta 2 del #1371, 18/12/2026; la política «solo se ofrece lo que se cumple»): el modelo promete consultar, verificar, coordinar o pasar con alguien
-// («lo consulto con recepción», «un técnico te llamará», «te paso con Carla»). La promesa SE CUMPLE: el turno pasa con recepción (aviso + botón, `no_sabe`, sin abrir la ventana de 2 h),
-// con el pedido vacío o en curso. Lo útil del texto, SIN esas oraciones y por TODAS las redes (`vxTextoLibre` con el pedido vacío, `vxRedaccionAmpliada` con uno en curso), sale en el mismo mensaje.
+// GESTIÓN (método de Andres, 18/12/2026; la política «solo se ofrece lo que se cumple»): si una oración del modelo es una gestión por su FORMA (futuro, plazo, «voy a / déjame», un tercero que actúa,
+// una 1.ª persona que actúa con alguien; `rxPrometeGestion`), la promesa SE CUMPLE: el turno pasa con recepción (aviso + botón, `no_sabe`, sin abrir la ventana de 2 h), con el pedido vacío o en curso.
+// Lo que informa (`rxSoloInforma`), por TODAS las redes (`vxTextoLibre` con el pedido vacío, `vxRedaccionAmpliada` con uno en curso), sale en el mismo mensaje.
+// Esta red vive aquí y no en `vxSeguro` (N2): todo texto del MODELO pasa por `vxRedaccionAmpliada`, y `vxSeguro` también recibe los textos fijos del código, que sí tienen respaldo (aviso o botón).
 function vxPrometeGestion(texto) { return typeof texto === 'string' && rxPrometeGestion(texto, vdDato('palabrasNoNombre')); }
 function vxUtilSinGestion(texto, textoCliente, c, vacio, propuestas) {
-  const resto = rxSinGestion(texto, vdDato('palabrasNoNombre'));
+  const resto = rxSoloInforma(texto, vdDato('palabrasNoNombre'));
   if (resto === '') return '';
   return vacio ? vxTextoLibre(resto, textoCliente, c, propuestas) : vxRedaccionAmpliada(resto, textoCliente, c);
 }
-// Las cifras de los DATOS del propio comercio (dirección y horario de la tienda), que el texto puede repetir («Barrio 27 de Mayo»): no son un modelo inventado.
-function vxCifrasDelComercio(c) {
+// B3 (seguridad, 18/12/2026): el texto sin las apariciones LITERALES de la dirección y del horario de la tienda (datos del comercio), para buscar cifras sin respaldo en lo demás.
+function vxSinDatosDelComercio(t, c) {
   let u = null;
   try { u = vxTi.ubicacion(c.base, c.respCatalogo, c.cfg); } catch (e) { u = null; }
-  return rxCifrasDeTextos(u ? [u.direccion, u.horario] : [], vcNorm);
+  return u ? rxSinLiterales(t, [u.direccion, u.horario]) : t;
 }
 // Las piezas con su precio en cada moneda (la del catálogo y, si llega, la otra), para atar cada importe del texto a su pieza.
 function vxPiezasConPrecios(c) {
@@ -103,7 +106,7 @@ function vxTextoLibre(texto, textoCliente, c, propuestas) {
   const u = c.base && c.base.tratamiento === 'usted' ? utAUsted(t) : t;
   if (NIEGA_IA_NORMALIZADO.test(vcNorm(u)) || CB_PROHIBIDAS.test(cbCanon(u))) return '';
   if (vxAfirmaAgregado(t, false) || vxDaPorHecho(t) || vxMencionaPedidoSinHecho(t, [], c.vendibles) || vxNiegaCatalogo(t) || vxModeloNoSabe(t, textoCliente)) return '';
-  if (rxNumerosSinRespaldo(t, c.vendibles, vcNorm, vxTopesAmpliados(), (n) => vxNiegaExistencia(n), vxCifrasDelComercio(c))) return '';
+  if (rxNumerosSinRespaldo(vxSinDatosDelComercio(t, c), c.vendibles, vcNorm, vxTopesAmpliados(), (n) => vxNiegaExistencia(n))) return '';
   if (vxNiegaExistencia(t) && vxNiegaLoQueHay(t, c)) return '';
   // Lo que el flujo cumple (política del 21/09 y decisión del 28/11): el texto libre informa; no pregunta (una pregunta del modelo invita a una respuesta que el código no
   // atiende, «¿desea que la agregue?»), no da por hecha ninguna acción sobre el pedido, habla de lo que el cliente preguntó o del catálogo y, si el código tiene coincidencias

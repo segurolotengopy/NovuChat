@@ -145,13 +145,14 @@ describe('compuerta 2 del #1371: el modelo promete una gestión → pasa con rec
   });
 });
 
-describe('NIEGA (prohibición 4): un nombre propio o «soy parte del equipo» no sale, y no deriva', () => {
+// Método de Andres (18/12/2026, «solo sale lo que informa»): la oración donde el asistente dice quién es se QUITA y lo que informa sale.
+describe('NIEGA (prohibición 4): un nombre propio o «soy parte del equipo» no sale, no deriva, y lo que informa sí sale', () => {
   for (const a of ['Te atiende Carla, de la tienda.', 'Soy parte del equipo de ventas.', 'Habla Marcela, de la tienda.', 'Soy Rodrigo y te ayudo con tu compra.']) {
     it(`«${a}»`, () => {
       const t = vacio(`${BASE} ${a}`);
       const dicho = textos(t).join(' ');
       expect(dicho).not.toMatch(/Carla|Marcela|Rodrigo|parte del equipo/);
-      expect(dicho).not.toContain('frío/calor y traen el kit');
+      expect(dicho).toContain('frío/calor y traen el kit');
       expect(t.avisos).toHaveLength(0);
     });
   }
