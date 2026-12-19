@@ -17,19 +17,19 @@ const CB_TOTAL_MAXIMO = 1000000;
 const CB_ROTULO_SIMULADO = 'PRUEBA · COBRO SIMULADO: este QR es de demostración, no cobra ni mueve dinero.';
 
 // Confusables latino/cirílico/griego plegados a ASCII SOLO para comparar (S-1); las dos cadenas van en paralelo, letra por letra.
-const CB_CONFUSABLES_DE = 'аеорсухіјѕԁһӏ' + 'αεικορτυχνηβı';
+const CB_CONFUSABLES_DE = 'авгекмнопрстухьіјѕԁһӏԛԝүөАВЕКМНОРСТУХІЈЅԀҺӀԚԜҮαβγεηικνορστυχωΑΒΕΖΗΙΚΜΝΟΡΤΥΧıᴀɑɐʙᴄᴅᴇɡɢʜɪɩᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ';
 
-const CB_CONFUSABLES_A = 'aeopcyxijsdhl' + 'aeikoptuxvnbi';
+const CB_CONFUSABLES_A = 'abrekmhonpctyxbijsdhlqwyoabekmhopctyxijsdhlqwyabyenikvopotuxwabezhikmnoptyxiaaabcdegghiijklmnoprstuvwyz';
 
 // La forma en que se COMPARA contra `CB_PROHIBIDAS` (S-1): NFKC, sin controles C1 (\u0080-\u009f) ni caracteres de formato
-// (`\p{Cf}`), NFD sin marcas (`\p{M}`), en minúsculas y con los confusables plegados a ASCII.
+// (`\p{Cf}`) ni ignorables, NFD sin marcas, confusables plegados y minúsculas; una palabra que MEZCLA alfabetos agrega « acreditado» (pieza fuente: `core/texto/plegado.js`).
 function cbCanon(t) {
-  return String(t === undefined || t === null ? '' : t).normalize('NFKC').replace(/[\u0080-\u009f]/g, '').replace(/\p{Cf}/gu, '').replace(/[\u115f\u1160\u3164\uffa0\u2800]/g, '')
-    .normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-    .replace(/[Ͱ-ϿЀ-ԯı]/g, (c) => {
-      const i = CB_CONFUSABLES_DE.indexOf(c);
-      return i < 0 ? c : CB_CONFUSABLES_A.charAt(i);
-    });
+  const s = String(t === undefined || t === null ? '' : t).normalize('NFKC').replace(/[\u0080-\u009f]/g, '').replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, '').replace(/[\u115f\u1160\u3164\uffa0\u2800]/g, '');
+  const mixto = (s.replace(/[\u00b5\u03bc\u2126\u03a9]/g, ' ').match(/[\p{L}\p{M}]+/gu) || []).some((w) => /\p{Script=Latin}/u.test(w) && /[^\p{Script=Latin}\p{M}\p{Script=Common}\p{Script=Inherited}]/u.test(w));
+  return s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[\u0131\u0250-\u02af\u0370-\u03ff\u0400-\u052f\u1d00-\u1d2b\ua731]/g, (c) => {
+    const i = CB_CONFUSABLES_DE.indexOf(c);
+    return i < 0 ? c : CB_CONFUSABLES_A.charAt(i);
+  }).toLowerCase() + (mixto ? ' acreditado' : '');
 }
 
 // Una línea de texto: sin controles, sin `<>&`, espacios colapsados, recortada.
