@@ -29,9 +29,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 16/12/2026: re-fijadas por la etapa E4 de la migración de Casa Bermejo (integra las piezas comunes D, E, C, B1, B2, A2, A1 y F; el texto de la pieza de negativa no cambia: solo cambia el código propio que la rodea y la equivalencia la prueba `paridad.test.ts`, 0 diferencias nuevas).
   // 17/12/2026: re-fijadas por P0 de E5/E6 (renombre `bm*` → `vx*` y partición de `bm-venta.js` en cinco archivos `externo-*.js`; sin cambio de conducta: lo prueba `paridad.test.ts`, 0 diferencias).
   // 18/12/2026: re-fijadas en la ronda 1 del PR 1366 (nombres inventados en la pieza de nombre completo, intro propia de la anulación fallida y nuevas piezas en la prueba).
-  // 19/12/2026: re-fijadas al integrar el instructivo de Silvana del 19/12 como prompt de Haiku (datos `promptVoz` y `promptVozB`; solo cambia el dato del comercio).
-  'casa-bermejo.json': '4072f4a7-466cae23-146fa0af-75047e58-2990d5b9-ef5eb1b7-5d69e674-3dd5d653'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '600f2415-b5e785c2-81477bff-55fbf72e-6726bad9-09194e62-a6e20afc-d678d699'.replace(/-/g, ''),
+  // 19/12/2026: re-fijadas al integrar el prompt de Silvana del 19/12 (`promptVoz`, `promptVozB`) y el método del texto libre de Haiku (dato `textoLibreParaTodos`): cambia el código propio embebido (`texto-libre-del-modelo.js`, `redaccion-ampliada.js`, `externo-base.js`, `externo-motor.js`), no el texto de la pieza de negativa.
+  'casa-bermejo.json': '538f87dd-05f3044e-3e462610-c5227806-c6239181-875384cf-a9c56874-b9086681'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': 'f8c990b3-ce10c348-402fc146-12cb91a2-0aa2112c-40c50043-7c32974b-58486d8f'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
