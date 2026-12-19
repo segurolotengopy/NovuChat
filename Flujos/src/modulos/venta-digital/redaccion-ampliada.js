@@ -12,9 +12,12 @@
 //   rxEnlacesPermitidos(fijos, extras)           la lista blanca: los enlaces fijos del comercio y los del turno (grupo, mapa, catálogo) que sean `https://`.
 //   rxMontosValidos(texto, precios, norm, t)     todo importe en Bs o en ARS es un precio del catálogo vivo EN ESA MONEDA; una cifra tras «total / sería / descuento…» solo vale si es técnica (BTU, W, pulgadas…).
 //   rxNumerosSinRespaldo(texto, vendibles, norm, t, niega)  ¿alguna cifra suelta (no precio, no técnica, no una cantidad), fuera de una negación, que no está en el nombre de ninguna pieza vendible? Es un modelo inventado.
+//                                                Una cifra con otra moneda o un multiplicador («120 dólares», «120 mil»), o tras «cuesta / vale», es un precio sin respaldo aunque figure en un nombre.
 //   rxSinPreguntas(texto, norm)                  el texto SIN las oraciones que preguntan («¿…?») ni las que invitan a contestar («Si quieres, te cuento…», «Así te recomiendo…»); '' si no queda nada con letras.
 //   rxPrometeGestion(texto, palabras)            ¿alguna oración es una GESTIÓN (futuro, plazo, «voy a / déjame», un tercero que actúa, una 1.ª persona que actúa con alguien)? El turno pasa con recepción.
 //   rxSoloInforma(texto, palabras)               el texto sin las oraciones en 1.ª persona de acción, en futuro, de un tercero que actúa o donde el asistente dice quién es ('' si no queda nada).
+//   rxSinSaludoPegado(texto)                    el texto sin un «Hola,» pegado al comienzo de una oración que sigue informando (el pulido común quitaría la oración entera).
+//   rxSinAnuncioColgado(texto)                   el texto sin la última oración si termina en «:» (lo que anunciaba se quitó o se recortó).
 //   rxSinLiterales(texto, literales)             el texto sin las apariciones literales de unos datos del comercio (dirección, horario), antes de buscar cifras sin respaldo.
 //   rxConTextoUtil(util, cuerpo)                 lo útil del modelo antes del pase a recepción, si cabe.
 //   rxNiegaLoQueHay(texto, vendibles, d)         ¿alguna cláusula que NIEGA una existencia nombra algo que el catálogo vivo SÍ tiene (una pieza o una categoría)? Es un falso negativo.
@@ -24,7 +27,8 @@
 //   rxNombraAlguna(texto, piezas, norm)          ¿el texto nombra al menos una de esas piezas (su nombre entero o su categoría)?
 //   rxPreciosCruzados(texto, piezas)             ¿algún importe va pegado a una pieza que no tiene ese precio en esa moneda?
 //   rxAgregaInformacion(texto, piezas, norm)     ¿el texto dice algo más que los nombres y precios de esas piezas?
-//   rxNombraOtras(texto, coinciden, vendibles, norm)  ¿el texto nombra una pieza del catálogo que no está entre las coincidencias?
+//   rxNombraOtras(texto, coinciden, vendibles, norm)  ¿el texto nombra una pieza del catálogo que no está entre las coincidencias? (un nombre que es el comienzo de otro más largo no cuenta dentro de él)
+//   rxNombraPorPalabraPropia(texto, piezas, otras, norm)  ¿el texto nombra una de esas piezas por una palabra de su nombre que ninguna otra pieza lleva («el Inverter»)?
 
 // Una hora («18:00») no es una cifra suelta; los miles con punto o coma («12.000») son una sola cifra.
 function rxSinHoras(t) { return String(t).replace(/\b\d{1,2}:\d{2}\b/g, ' hora '); }
@@ -71,8 +75,9 @@ function rxEsTecnica(tokens, i, unidades) {
   return unidades.has(rxPalabraTras(tokens, i));
 }
 
-const RX_RE_BS = /(?:\bbs\.?\s*|\bbob\s*)(\d[\d.,]{0,15})|(\d[\d.,]{0,15})\s*(?:bs\b\.?|bob\b|bolivianos?)/gi;
-const RX_RE_ARS = /(?:\bars\s*|\$\s*)(\d[\d.,]{0,15})|(\d[\d.,]{0,15})\s*(?:ars\b|pesos?\b)/gi;
+// Un importe termina en una cifra: una cifra, una coma y luego un importe no se leen como un solo importe (la coma cierra la cifra; tercer ataque, datos reales del 19/12/2026).
+const RX_RE_BS = /(?:\bbs\.?\s*|\bbob\s*)(\d(?:[\d.,]{0,14}\d)?)|(\d(?:[\d.,]{0,14}\d)?)\s*(?:bs\b\.?|bob\b|bolivianos?)/gi;
+const RX_RE_ARS = /(?:\bars\s*|\$\s*)(\d(?:[\d.,]{0,14}\d)?)|(\d(?:[\d.,]{0,14}\d)?)\s*(?:ars\b|pesos?\b)/gi;
 // «total», «sería», «descuento»… seguidos de una cifra: lo dice el código, salvo que la cifra sea técnica («serían ideales los de 12.000 BTU»).
 const RX_RE_CIFRA_DICHA = /\b(?:total|subtotal|descuento|rebaja|ahorro|queda(?:ria|n)? en|ser(?:ia|ian)|saldria|en total)\b/g;
 
@@ -101,27 +106,51 @@ function rxMontosValidos(texto, precios, norm, topes) {
   return true;
 }
 
-// Las cifras «de modelo» de una pieza vendible (las de su nombre, con los miles juntos: «12.000 BTU» → 12000).
-function rxCifrasDeLasPiezas(vendibles, norm) {
+// Las cifras de una pieza vendible: las de su nombre («12.000 BTU» → 12000) y las de su FICHA (la descripción del catálogo: «34 h de batería», «5,9 kg», «640 zonas»; batería de 60, 19/12/2026).
+// La ficha es dato del comercio: respalda una cifra técnica, nunca un precio (eso lo decide `rxEsPrecioSinMoneda` antes).
+function rxSinDecimales(t) { return String(t).replace(/(\d)[,.](\d{1,2})(?!\d)/g, '$1 $2'); }
+// `soloNombre`: solo las cifras de los NOMBRES (respaldan en todo el texto, como en main). Las de la FICHA respaldan solo a la pieza nombrada en esa cláusula (o en la última que nombró una):
+// con una alarma de «640 zonas» en el catálogo, «El Aire … tiene 640 zonas» no sale (revisión independiente del #1376, 19/12/2026).
+function rxCifrasDeLasPiezas(vendibles, norm, soloNombre) {
   const s = new Set();
   for (const v of Array.isArray(vendibles) ? vendibles : []) {
     if (!v || typeof v.nombre !== 'string') continue;
-    for (const w of norm(rxSinMiles(v.nombre)).split(' ')) if (/^\d+$/.test(w)) s.add(w);
+    for (const w of norm(rxSinDecimales(rxSinMiles(v.nombre + (soloNombre ? '' : ' ' + (typeof v.descripcion === 'string' ? v.descripcion : ''))))).split(' ')) if (/^\d+$/.test(w)) s.add(w);
   }
   return s;
+}
+const RX_MONEDA_O_MULTIPLO = new Set(['dolar', 'dolares', 'usd', 'us', 'euro', 'euros', 'eur', 'mil', 'miles', 'luca', 'lucas', 'k', 'palo', 'palos', 'millon', 'millones', 'real', 'reales', 'sol', 'soles', 'verdes', 'gamba', 'gambas']);
+const RX_VERBO_DE_PRECIO = new Set(['cuesta', 'cuestan', 'vale', 'valen', 'precio', 'cobra', 'cobramos', 'pagas', 'paga', 'pagar']);
+function rxEsPrecioSinMoneda(tokens, i, unidades) {
+  const sig = tokens[i + 1] || '';
+  if (RX_MONEDA_O_MULTIPLO.has(sig)) return !(sig === 'mil' && unidades.has(tokens[i + 2] || ''));
+  if (RX_MONEDA_O_MULTIPLO.has(tokens[i - 1] || '') && (tokens[i - 1] !== 'mil')) return true;
+  const ant = tokens[i - 1] || '';
+  return RX_VERBO_DE_PRECIO.has(ant) && !rxEsTecnica(tokens, i, unidades);
 }
 // `niega(textoNormalizado)` (opcional): las cláusulas que NIEGAN («no contamos con el modelo 4») no afirman ninguna pieza y no se revisan aquí (lo hace `rxNiegaLoQueHay`).
 function rxNumerosSinRespaldo(texto, vendibles, norm, topes, niega) {
   const t = String(texto === undefined || texto === null ? '' : texto);
   // Los importes se validan aparte (`rxMontosValidos`); la numeración de una lista («1.», «2)») al comienzo de una línea no es una cifra del texto.
-  const sinImportes = t.replace(RX_RE_BS, ' ').replace(RX_RE_ARS, ' ').split('\n').map((l) => l.replace(/^\s*\d{1,2}[.)]\s/, ' ')).join('\n');
-  const cifras = rxCifrasDeLasPiezas(vendibles, norm);
-  for (const cl of rxSinMiles(rxSinHoras(sinImportes)).split(RX_RE_CORTE_CLAUSULA)) {
+  // «1 ×» es una cantidad (datos reales del 19/12/2026).
+  const sinCitas = t.replace(/\b\d{1,3}\s*[×xX]\s+(?=\p{L})/gu, ' ');
+  const sinImportes = sinCitas.replace(RX_RE_BS, ' ').replace(RX_RE_ARS, ' ').split('\n').map((l) => l.replace(/^\s*\d{1,2}[.)]\s/, ' ')).join('\n');
+  const lista = (Array.isArray(vendibles) ? vendibles : []).filter((v) => v && typeof v.nombre === 'string');
+  const deNombres = rxCifrasDeLasPiezas(lista, norm, true);
+  let cifras = deNombres;
+  for (const cl of rxSinDecimales(rxSinMiles(rxSinHoras(sinImportes))).split(RX_RE_CORTE_CLAUSULA)) {   // «5,9 kg» es una cifra decimal, no dos cláusulas
     const n = norm(cl || '');
+    // La pieza de la cláusula: su nombre entero, su categoría o una palabra de su nombre que no es de la categoría («Boombox», «PartyBox»: las de esa familia).
+    const enCl = n === '' ? new Set() : rxPalabras(cl, norm);
+    const nombradas = n === '' ? [] : lista.filter((v) => { const area = rxPalabras(v.area, norm); return rxNombraAlguna(cl, [v], norm) || [...rxPalabras(v.nombre, norm)].some((w) => !area.has(w) && enCl.has(w)); });
+    if (nombradas.length > 0) cifras = new Set([...deNombres, ...rxCifrasDeLasPiezas(nombradas, norm)]);
     if (n === '' || (typeof niega === 'function' && niega(n))) continue;
     const tokens = n.split(' ').filter((x) => x !== '');
     for (let i = 0; i < tokens.length; i++) {
       if (!/^\d+$/.test(tokens[i])) continue;
+      // Tercer ataque (19/12/2026): una cifra que va con una MONEDA o un MULTIPLICADOR que no son los del catálogo («120 dólares», «120 mil», «120 lucas», «USD 120»), o tras un verbo de precio
+      // («cuesta 120»), es un PRECIO: la cifra que solo figura en el NOMBRE de un modelo («PartyBox 120») no lo respalda. «12 mil BTU» sigue siendo técnica.
+      if (rxEsPrecioSinMoneda(tokens, i, topes.unidades)) return true;
       if (cifras.has(tokens[i]) || rxEsTecnica(tokens, i, topes.unidades) || topes.cantidades.has(rxPalabraTras(tokens, i))) continue;
       return true;
     }
@@ -154,7 +183,10 @@ function rxSinPreguntas(texto, norm) {
 // Lo que queda vuelve a pasar por TODAS las redes. Los emojis y los selectores de variación se quitan ANTES de evaluar (`rxPliegue`); un emoji seguido de mayúscula sí corta la oración.
 // `palabras` es `palabrasNoNombre` del comercio (minúsculas sin tildes): una palabra con mayúscula que no está ahí, en un lugar de firma o de sujeto, es un nombre propio.
 const RX_RE_EMOJI = /[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0E\uFE0F\u200D\u20E3]/gu;
-function rxPliegue(t) { return String(t === undefined || t === null ? '' : t).replace(RX_RE_EMOJI, ' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+// Los caracteres invisibles (ancho cero) y las letras cirílicas o griegas que se ven como latinas («cоnsulto» con «о» cirílica) se pliegan ANTES de evaluar: la forma se juzga como se LEE.
+const RX_HOMOGLIFOS = { 'а': 'a', 'е': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'х': 'x', 'у': 'y', 'і': 'i', 'ј': 'j', 'ѕ': 's', 'А': 'A', 'Е': 'E', 'О': 'O', 'Р': 'P', 'С': 'C', 'Х': 'X', 'В': 'B', 'М': 'M', 'Н': 'H', 'Т': 'T', 'К': 'K', 'ο': 'o', 'α': 'a', 'ε': 'e', 'Ο': 'O' };
+function rxSinDisfraz(t) { return String(t === undefined || t === null ? '' : t).replace(/[\u200B-\u200D\u2060\u00AD]/g, '').replace(/[аеорсхуіјѕАЕОРСХВМНТКοαεΟ]/g, (ch) => RX_HOMOGLIFOS[ch] || ch); }
+function rxPliegue(t) { return rxSinDisfraz(t).replace(RX_RE_EMOJI, ' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
 // Quien actúa: una persona o un área (solo para «X te …» y «… con X»; NO decide sola: la FORMA manda).
 const RX_AGENTE = '(?:recepcion(?:ista)?|equipo|tecnic[oa]s?|asesor(?:a|es|as)?|encargad[oa]s?|vendedor(?:a|es|as)?|jef[ea]s?|supervisor(?:a|es|as)?|gerente|personal|alguien|persona|gente|deposito|tienda|local|administracion|duen[oa]s?|companer[oa]s?|colegas?|ventas|atencion)';
 const RX_RE_FUTURO_TILDE = /(?:^|[^\p{L}])\p{L}{2,}(?:rá|rán|rás|remos)(?![\p{L}])/u;   // 3.ª persona o plural: inequívoco
@@ -169,23 +201,102 @@ const RX_RE_PRIMERA = /\b(?:te lo|te la|te los|te las|se lo|se la|se los|se las|
 const RX_RE_DEL_MENSAJE = /^(?:comparto|compartimos|cuento|contamos|muestro|mostramos|recomiendo|recomendamos|dejo|dejamos|presento|presentamos|detallo|detallamos|explico|explicamos|ofrezco|ofrecemos|sugiero|sugerimos|resumo|aclaro|recuerdo|recordamos|comento|comentamos|ayudo|ayudamos|paso|pasamos|envio|enviamos|mando|mandamos|indico|indicamos|oriento|orientamos)$/;
 const RX_RE_VERBO_GESTION = /^(?:consult|averigu|verific|revis|chec|chequ|pregunt|gestion|coordin|avis|comunic|deriv|transfier|transfer|llam|escrib|contact|notific|ve(?:o|mos)$|fij|investig|indag|valid|evalu|hablo$|hablamos$)/;   // averiguar o pasar el caso (no «envío», «separo», «confirmo», que son acciones del propio asistente)
 const RX_RE_LO_ADJETIVO = /^(?:unico|nuevo|bueno|malo|mismo|otro|primero|ultimo|contrario|minimo|maximo|justo|cierto|clasico|basico|practico|tipico|demas)$/;
-const RX_RE_IDENTIDAD = /\b(?:soy|somos|yo|nosotros|nosotras|estoy|estamos)\b|\b(?:formo|formamos) parte\b|\bmi nombre\b|\bme llamo\b/;
+// Quién es el asistente: la 1.ª persona del SINGULAR siempre habla de él («soy…», «yo…», «estoy…»); el plural solo cuando se presenta como PERSONAS («somos un equipo de personas»).
+// «Somos importadores directos», «Estamos en Barrio…» o «Nosotros coordinamos el envío» hablan de la tienda: informan y se quedan (tercer ataque, sobre-bloqueo).
+const RX_RE_IDENTIDAD = /\b(?:soy|yo|estoy)\b|\b(?:somos|nosotros|nosotras|estamos)\b(?:\s+[a-z]+){0,3}?\s+(?:persona|personas|humano|humanos|humana|humanas|gente|equipo|vendedor(?:a|es|as)?|asesor(?:a|es|as)?|encargad[oa]s?|real|reales)\b|\b(?:somos|nosotros|nosotras|estamos)\b(?:\s+[a-z]+){0,3}?\s+(?:bots?|robots?|maquinas?|ia|inteligencia artificial|programas?|carne y hueso|de verdad)\b|\bno\s+(?:somos|estamos)\b|\b(?:nosotros|nosotras)\s+no\b|\bpersonas de verdad\b|\b(?:formo|formamos) parte\b|\bmi nombre\b|\bme llamo\b/;
 const RX_RE_ASISTENTE = /^(?:hola\s+)?(?:soy|somos)\s+(?:el|tu|su|la)\s+asistente\s+virtual\b/;
 const RX_RE_CON_ALGUIEN = new RegExp('\\b(?:con|a|al)\\s+(?:(?:el|la|los|las|un|una|mi|mis|nuestro|nuestra|su|sus)\\s+)?' + RX_AGENTE + '\\b');
 const RX_RE_TERCERO = new RegExp('\\b' + RX_AGENTE + '(?:\\s+(?:de|del)\\s+(?:la\\s+|el\\s+)?[a-z]+)?\\s+(?:se\\s+)?(?:te|le|les)\\s+[a-z]+');
 const RX_RE_NOMBRE_SUJETO = /\b([A-Z][a-z]{2,})\s+(?:se\s+)?(?:te|le|les)\s+[a-z]+/g;
 const RX_RE_NOMBRE_TRAS = /\b(?:[Tt]e|[Ll]e|[Ll]es)\s+[a-z]+\s+(?:[Dd]on\s+|[Dd]ona\s+)?([A-Z][a-z]{2,})\b/g;   // «Te atiende Lucía», «Le saluda Martín»
 const RX_RE_NOMBRE_CON = /\b(?:con|a)\s+(?:[Dd]on\s+|[Dd]ona\s+)?([A-Z][a-z]{2,})\b/g;   // «… con Carla», «… a Don Julio»
-const RX_RE_NOMBRE_FIRMA = /(?:\b(?:[Aa]ca|[Aa]qui|[Hh]abla|[Aa]tte|[Aa]tentamente|[Ss]aludos?|[Ss]aludo de|[Ff]irma|[Dd]e parte de)[,:]?\s+(?:de\s+)?|^\s*[-—–]+\s*|^\s*)([A-Z][a-z]{2,})(?=\s*[,—–-]|\s*$)/g;
+const RX_RE_NOMBRE_FIRMA = /(?:\b(?:[Aa]ca|[Aa]qui|[Hh]abla|[Aa]tte|[Aa]tentamente|[Ss]aludos?|[Ss]aludo de|[Ff]irma|[Dd]e parte de)[,:]?\s+(?:de\s+)?|^\s*[-—–]+\s*|^\s*)([A-Z][a-z]{2,})(?=\s*[,—–-]|\s*[.!]?\s*$)/g;
+// TERCER ATAQUE (19/12/2026): reglas por FORMA, no listas de frases. Cada una nombra la estructura que reconoce.
+// (a) Tras una marca de firma explícita («Atte.», «Atentamente», «Firma:», «De parte de»), cualquier palabra con mayúscula que no sea del idioma es una firma, cierre o no la oración.
+const RX_RE_FIRMA_MARCADA = /\b(?:[Aa]tte|[Aa]tentamente|[Cc]ordialmente|[Ff]irma|[Ff]irmado|[Dd]e parte de)\b[.,:]?\s+(?:de\s+)?([A-Z][a-z]{2,})\b/g;
+// (b) Una oración CORTA que cierra con «, <Nombre>» es un cierre con firma o un vocativo sin información («Con gusto, Marta.», «Un abrazo, Carlos.»).
+const RX_RE_CIERRE_CON_NOMBRE = /^[^,]{1,40},\s*([A-Z][a-z]{2,})\s*[.!]?\s*$/;
+// (c) Una raya seguida de una palabra y un cargo o un área («— ana, ventas»): firma, aunque el nombre venga en minúscula. Solo raya larga o media (el guion simple es una viñeta).
+const RX_RE_RAYA_FIRMA = /^\s*[—–]+\s*\p{L}{2,20}\s*(?:,\s*[\p{L} ]{2,25})?\s*[.!]?\s*$/u;
+// (d) «<Nombre> de <área>» («Ana de ventas por aquí»): una persona que se presenta.
+const RX_AREA = '(?:ventas|recepcion|atencion(?: al cliente)?|la tienda|tienda|deposito|el deposito|el equipo|equipo|soporte|caja|administracion)';
+// (e) Un verbo que remite a una PERSONA por su nombre («pregunta por Sofía», «habla con Pedro», «busca a Ana»): ofrece una persona; el flujo solo cumple el pase con recepción.
+const RX_RE_REMITE_A_NOMBRE = /\b(?:pregunt|pid|ped|busc|consult|habl|llam|escrib|contact)[a-z]*\s+(?:por|a|con)\s+(?:[Dd]on\s+|[Dd]ona\s+)?([A-Z][a-z]{2,})\b/g;
+// (f) «Le saluda (cordialmente) el equipo de ventas», «Te atiende el encargado»: un tercero humano que firma o atiende (orden inverso de «X te …»).
+const RX_RE_CLITICO_Y_AGENTE = new RegExp('\\b(?:te|le|les)\\s+([a-z]+)(?:\\s+[a-z]+mente)?\\s+(?:el|la|los|las|un|una|tu|su|nuestro|nuestra)\\s+' + RX_AGENTE + '\\b');
+// (g) PASIVAS Y PARTICIPIOS: el caso del cliente ya «fue derivado», «escalado», «enviado al encargado», «abierto a tu nombre», «iniciado», «pendiente de confirmación», «en curso».
+//     Raíces de PASAR o ABRIR un caso (no de describir un producto): sin un caso, una persona o «fue/ha sido», un participio no decide nada.
+const RX_PARTICIPIO_PASE = '(?:deriv|escal|transfer|remit|reenvi|envi|pas|notific|comunic|report|registr|ingres|asign|elev|levant|inici|gestion|consult|solicit|coordin|agend|program|avis|deleg|tom)(?:ad|id)[oa]s?|abiert[oa]s?';
+const RX_CASO = '(?:consulta|consultas|caso|solicitud|solicitudes|reclamo|requerimiento|tramite|ticket|gestion|derivacion|pregunta)';
+const RX_RE_PASIVA = new RegExp('\\b(?:fue|fueron|ha sido|han sido|quedo|quedaron)\\s+(?:ya\\s+)?(?:' + RX_PARTICIPIO_PASE + ')\\b');
+const RX_RE_CASO_PARTICIPIO = new RegExp('\\b' + RX_CASO + '\\b(?:\\s+[a-z]+){0,3}?\\s+(?:' + RX_PARTICIPIO_PASE + '|en curso|en proceso|en tramite|en revision)\\b');
+const RX_RE_PENDIENTE = /\bpendientes? de (?:confirmacion|respuesta|revision|aprobacion|autorizacion|verificacion|validacion|confirmar|responder|revisar)\b/;
+// (h) Un TERCERO HUMANO con algo DEL CLIENTE («El técnico pasa por tu casa», «Un asesor gestiona tu caso», «Ventas se pone en contacto contigo», «Queda a cargo del encargado darte respuesta»):
+//     una persona que hará algo por este cliente es una gestión, con «te/le» o sin él.
+const RX_AGENTE_HUMANO = '(?:recepcion(?:ista)?|equipo|tecnic[oa]s?|asesor(?:a|es|as)?|encargad[oa]s?|vendedor(?:a|es|as)?|jef[ea]s?|supervisor(?:a|es|as)?|gerente|personal|alguien|persona|gente|deposito|administracion|duen[oa]s?|companer[oa]s?|colegas?|ventas|area)';
+const RX_RE_HACIA_EL_CLIENTE = /\b(?:contigo|con usted|con vos|darte|darle|escribirte|escribirle|llamarte|llamarle|contactarte|contactarle|avisarte|avisarle|responderte|responderle|tu (?:caso|consulta|casa|domicilio|pedido|solicitud|nombre|numero|reclamo|pregunta)|su (?:caso|consulta|domicilio|solicitud|reclamo|pregunta))\b/;
+// (i) Un verbo de APOYO con un caso («Hago la consulta al depósito», «Hacemos el seguimiento…», «Abro una solicitud»), y el contacto que sigue («Seguimos en contacto», «Te mantenemos al tanto»).
+const RX_RE_APOYO_Y_CASO = /\b(?:hago|hacemos|realizo|realizamos|tramito|tramitamos|elevo|elevamos|levanto|levantamos|abro|abrimos|genero|generamos|inicio|iniciamos|registro|registramos|paso|pasamos)\s+(?:(?:la|el|una|un|tu|su)\s+)?(?:consulta|seguimiento|gestion|solicitud|reclamo|tramite|averiguacion|ticket|derivacion|revision|verificacion)\b|\b(?:seguimos|quedamos|mantenemos|mantengo|estamos) (?:en contacto|al tanto|comunicados)\b|\bal tanto\b/;
+// (j) Una 1.ª persona de ACCIÓN atada a un MOMENTO («Mañana coordinamos la entrega», «Hoy mismo coordinamos la instalación»), sin clítico: el presente con un plazo es un futuro.
+const RX_RE_MOMENTO = /\b(?:manana|pasado manana|hoy|esta tarde|esta noche|esta semana|el (?:lunes|martes|miercoles|jueves|viernes|sabado|domingo)|en el dia|mas rato|al rato)\b/;
+const RX_RE_RAIZ_DE_ACCION = /^(?:consult|averigu|verific|revis|chec|chequ|pregunt|gestion|coordin|avis|comunic|deriv|transfier|transfer|llam|escrib|contact|notific|fij|investig|indag|valid|evalu|habl|entreg|instal|envi|llev|pas|program|agend|confirm|resolv|despach|mand|reserv|separ|respond|contest|visit)/;
+// (k) OTRO IDIOMA: una oración que no está en castellano no se puede juzgar con estas reglas; se quita, y si trae una intención o un plazo es una gestión.
+const RX_RE_INGLES = /\b(?:i'm|i am|i'll|i will|we'll|we will|you're|you'll|i've|we're|you|your|the|with|from|and|will|person|thanks|thank)\b/g;
+const RX_RE_INGLES_GESTION = /\b(?:i'll|we'll|will|check|get back|later|tomorrow|soon|confirm|let you know|reach out|call|contact)\b/;
+const RX_RE_PORTUGUES = /\b(?:eu|voce|você|vou|vamos|estoque|amanhã|amanha|não|obrigad[oa]|depois|verificar|retorno)\b|[ãõ]/;
+const RX_RE_PORTUGUES_FUERTE = /\b(?:eu|você|voce|estoque)\b|[ãõ]/;
+const RX_RE_PORTUGUES_GESTION = /\b(?:vou|confirmo|aviso|amanhã|amanha|depois|verificar|retorno|te aviso)\b/;
 // Palabras del idioma que abren una oración con mayúscula y no son un nombre (interjecciones y cortesías).
 const RX_NO_NOMBRE_IDIOMA = new Set(['claro', 'listo', 'perfecto', 'entendido', 'gracias', 'genial', 'excelente', 'dale', 'bueno', 'vale', 'okey', 'hola', 'buenas', 'buenos', 'disculpa', 'disculpe', 'perdon', 'tranquilo', 'tranquila', 'super', 'muy', 'mira', 'mire', 'ojo', 'nota', 'importante', 'recuerda', 'recuerde', 'precio', 'precios', 'total', 'envio', 'retiro', 'horario', 'direccion', 'pago', 'garantia', 'stock', 'modelo', 'modelos']);
 function rxEsNombre(w, lista) { return /^[A-Z][a-z]{2,}$/.test(w) && !lista.has(w.toLowerCase()) && !RX_NO_NOMBRE_IDIOMA.has(w.toLowerCase()); }
+// Las formas del tercer ataque (19/12/2026), antes que las demás: otro idioma, pasivas y participios de un caso, un tercero humano con algo del cliente, un verbo de apoyo con un caso,
+// una 1.ª persona de acción atada a un momento, y las firmas e identidades sin «soy». '' si ninguna aplica (deciden las reglas de siempre).
+function rxClaseTercerAtaque(o, p, n, lista) {
+  const bajo = p.toLowerCase();
+  // Otro idioma: dos palabras funcionales del inglés (o una contracción), o una marca fuerte del portugués.
+  const ingles = new Set((bajo.match(RX_RE_INGLES) || []));
+  const contraccion = /\b(?:i'm|i'll|we'll|you're|you'll|i've|we're)\b/.test(bajo);
+  if (ingles.size >= 2 || contraccion) return RX_RE_INGLES_GESTION.test(bajo) ? 'gestion' : 'quita';
+  const crudoBajo = String(o).toLowerCase();
+  if (RX_RE_PORTUGUES_FUERTE.test(crudoBajo) && (crudoBajo.match(new RegExp(RX_RE_PORTUGUES.source, 'g')) || []).length >= 2) return RX_RE_PORTUGUES_GESTION.test(crudoBajo) ? 'gestion' : 'quita';
+  // Gestión por su forma.
+  if (RX_RE_PASIVA.test(n) || RX_RE_CASO_PARTICIPIO.test(n) || RX_RE_PENDIENTE.test(n) || RX_RE_APOYO_Y_CASO.test(n)) return 'gestion';
+  // Un gerundio de averiguar o de pasar el caso CON alguien («Consultando con el depósito…», «Averiguando el stock con el encargado») y un subjuntivo de otro que lo hará («… para que lo revisen»).
+  // Sin nadie, el gerundio describe lo que hace este mismo turno («Revisando su pedido.», texto del código para el carrito) y no es una gestión.
+  if (/\b(?:consult|averigu|verific|revis|chequ|pregunt|gestion|coordin|deriv|escal)(?:ando|iendo)\b/.test(n) && (RX_RE_CON_ALGUIEN.test(n) || new RegExp('\\b' + RX_AGENTE_HUMANO + '\\b').test(n)) || /\bpara que (?:(?:lo|la|los|las|te|le|les|se lo|se la|te lo|te la)\s+)?(?:consult|averigu|verific|revis|chequ|gestion|coordin|confirm|llam|escrib|contact|avis|respond)[a-z]*(?:en|an)\b/.test(n)) return 'gestion';
+  const agente = new RegExp('\\b' + RX_AGENTE_HUMANO + '\\b').test(n);
+  if (agente && RX_RE_FUTURO_INFO.test(String(o).toLowerCase())) return 'gestion';   // «Ustedes tendrán respuesta del encargado»: el futuro de una persona que responde
+  if (agente && RX_RE_HACIA_EL_CLIENTE.test(n)) return 'gestion';
+  if (RX_RE_MOMENTO.test(n) && !/[¿?]/.test(String(o))) {   // una PREGUNTA con un momento («¿Qué tal si te envío… hoy mismo?») la quitan las redes de preguntas, no esta
+    if (agente) return 'gestion';
+    const w = n.split(' ');
+    for (let i = 0; i < w.length; i++) {
+      if (!RX_RE_RAIZ_DE_ACCION.test(w[i]) || /(?:ando|iendo|ado|ido|ada|ida)s?$/.test(w[i])) continue;
+      if (/(?:amos|emos|imos)$/.test(w[i])) return 'gestion';
+      if (/o$/.test(w[i]) && !/^(?:el|la|los|las|un|una|tu|su|mi|del|al|de|este|ese|cada)$/.test(w[i - 1] || '')) return 'gestion';
+    }
+  }
+  for (const m of p.matchAll(RX_RE_REMITE_A_NOMBRE)) if (rxEsNombre(m[1], lista)) return 'gestion';
+  const ca = RX_RE_CLITICO_Y_AGENTE.exec(n);
+  if (ca) return /^salud/.test(ca[1]) ? 'quita' : 'gestion';
+  // Firmas e identidades sin «soy».
+  for (const m of p.matchAll(RX_RE_FIRMA_MARCADA)) if (rxEsNombre(m[1], lista)) return 'quita';
+  if (/^\s*(?:atte|atentamente|cordialmente|firma|firmado|saludos|un saludo|un abrazo)\s*[.,:!]?\s*$/i.test(p)) return 'quita';   // la marca sola: el nombre viene en la oración siguiente
+  const cierre = RX_RE_CIERRE_CON_NOMBRE.exec(p.trim());
+  if (cierre && rxEsNombre(cierre[1], lista) && cierre[0].split(/\s+/).length <= 5) return 'quita';
+  if (RX_RE_RAYA_FIRMA.test(String(o))) return 'quita';
+  const deArea = new RegExp('\\b([A-Z][a-z]{2,})\\s+de\\s+' + RX_AREA + '\\b', 'g');
+  for (const m of p.matchAll(deArea)) if (rxEsNombre(m[1], lista) && !new RegExp('^' + RX_AREA + '$').test(m[1].toLowerCase())) return 'quita';
+  return '';
+}
 // La clase de una oración: 'gestion' (se quita y pasa con recepción), 'quita' (se quita) o '' (informa: se queda).
 function rxClaseDeOracion(o, palabras) {
   const lista = new Set(Array.isArray(palabras) ? palabras : []);
-  const crudo = String(o).replace(RX_RE_EMOJI, ' ').toLowerCase().replace(RX_RE_ATRAS, ' ');
+  const crudo = rxSinDisfraz(o).replace(RX_RE_EMOJI, ' ').toLowerCase().replace(RX_RE_ATRAS, ' ');
   const p = rxPliegue(o), n = p.toLowerCase().replace(/[^a-z0-9ñ\s]/g, ' ').replace(/\s+/g, ' ').trim();
   if (n === '') return '';
+  const clase3 = rxClaseTercerAtaque(o, p, n, lista);
+  if (clase3 !== '') return clase3;
   if (RX_RE_PLAZO.test(n) || RX_RE_INTENCION.test(n) || RX_RE_TERCERO.test(n) || RX_RE_FUTURO_TILDE.test(crudo) && !RX_RE_FUTURO_INFO.test(crudo)) return 'gestion';
   const fy = RX_RE_FUTURO_YO.exec(crudo);
   if (fy && !RX_RE_FUTURO_INFO.test(crudo)) return RX_RE_CON_ALGUIEN.test(n) || RX_RE_VERBO_GESTION.test(rxPliegue(fy[1]).toLowerCase()) ? 'gestion' : 'quita';
@@ -219,29 +330,64 @@ function rxClaseDeOracion(o, palabras) {
 // Las oraciones: una línea; dentro de ella, lo que cierra «.», «!», «?» o «…»; un emoji seguido de mayúscula; y una entrada corta con dos puntos («Te cuento: …», «Sobre tu consulta: …»).
 function rxPartes(linea) {
   const out = [];
-  for (const a of String(linea).split(/(?<=[.!?…])\s+|(?<=\p{Extended_Pictographic}\uFE0F?)\s+(?=[A-ZÁÉÍÓÚÑ¡¿])/u)) {
+  // Un punto de abreviatura («Atte.», «Sr.», «Dra.») no cierra la oración; un artículo con mayúscula a mitad de línea tras una palabra sin puntuación («Marta Los dos aires…») sí la abre.
+  for (const a of String(linea).split(/(?<!\b(?:[Aa]tte|[Ss]r|[Ss]ra|[Ss]rta|[Dd]r|[Dd]ra|[Ll]ic|[Ii]ng)[.])(?<=[.!?…])\s+|(?<=\p{Extended_Pictographic}\uFE0F?)\s+(?=[A-ZÁÉÍÓÚÑ¡¿])|(?<=[\p{Ll}\p{N}])\s+(?=(?:El|La|Los|Las|Un|Una|Unos|Unas|Ambos|Ambas)\s+\p{Ll})/u)) {
     const k = a.indexOf(':');
     if (k > 0 && k < a.length - 1 && a.slice(0, k).trim().split(/\s+/).length <= 4 && !/\d$/.test(a.slice(0, k))) out.push(a.slice(0, k + 1), a.slice(k + 1).trimStart()); else out.push(a);
   }
   return out;
 }
 // ¿Alguna oración es una gestión? (el turno pasa con recepción)
-function rxPrometeGestion(texto, palabras) { return String(texto === undefined || texto === null ? '' : texto).split('\n').some((l) => rxPartes(l).some((o) => rxClaseDeOracion(o, palabras) === 'gestion')); }
-// El texto con SOLO lo que informa ('' si no queda nada con letras).
-function rxSoloInforma(texto, palabras) {
-  // Una línea que empieza en minúscula continúa la oración de la anterior («Soy Lucía\nde la tienda.»): se evalúan juntas, para que no quede un resto suelto sin sentido.
-  const unidas = String(texto === undefined || texto === null ? '' : texto).split('\n').reduce((acc, l) => {
+// Una línea que empieza en minúscula continúa la oración de la anterior («Soy Lucía\nde la tienda.», «El encargado revisa el stock\ny responde hoy»): se evalúan juntas.
+function rxLineasUnidas(texto) {
+  return String(texto === undefined || texto === null ? '' : texto).split('\n').reduce((acc, l) => {
     if (acc.length > 0 && acc[acc.length - 1].trim() !== '' && /^\s*[a-zñáéíóú]/.test(l)) acc[acc.length - 1] += ' ' + l.trim(); else acc.push(l);
     return acc;
   }, []);
+}
+function rxPrometeGestion(texto, palabras) { return rxLineasUnidas(texto).some((l) => rxPartes(l).some((o) => rxClaseDeOracion(o, palabras) === 'gestion')); }
+// El texto con SOLO lo que informa ('' si no queda nada con letras).
+function rxSoloInforma(texto, palabras) {
+  // Una línea que empieza en minúscula continúa la oración de la anterior («Soy Lucía\nde la tienda.»): se evalúan juntas, para que no quede un resto suelto sin sentido.
+  const unidas = rxLineasUnidas(texto);
   const lineas = unidas.map((l) => {
     const partes = rxPartes(l);
-    const quedan = partes.filter((o) => rxClaseDeOracion(o, palabras) === '');
+    const clases = partes.map((o) => rxClaseDeOracion(o, palabras));
+    // Una entrada que anuncia lo que sigue («Sobre lo que pediste:») no queda sola si lo que anunciaba se quitó: o sale entera o no sale (sin restos sin sentido). Al final de la línea, lo decide la línea siguiente (abajo).
+    const quedan = partes.filter((o, k) => clases[k] === '' && !(/:\s*$/.test(o) && k < partes.length - 1 && clases[k + 1] !== ''));
     if (quedan.length === partes.length) return l;
     const r = quedan.join(' ').replace(/^[\s,;:—–-]+/, '').trimEnd();
     return /[a-z0-9]/i.test(rxPliegue(r)) ? r.replace(/^((?:[\p{Extended_Pictographic}\uFE0F\u200D]|\s)*)(\p{Ll})/u, (x, a, b) => b.toUpperCase()) : '';
   });
+  // Una línea que anuncia («… lo siguiente:») y cuya continuación se quitó entera, tampoco queda.
+  for (let k = 0; k < lineas.length; k++) {
+    if (!/:\s*$/.test(lineas[k])) continue;
+    let sig = k + 1;
+    while (sig < lineas.length && unidas[sig].trim() === '') sig++;
+    if (sig >= lineas.length || lineas[sig] === '') lineas[k] = rxSinAnuncioColgado(lineas[k]);
+  }
   const t = lineas.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return /[a-z0-9]/i.test(rxPliegue(t)) ? t : '';
+}
+// Sin el SALUDO PEGADO al comienzo de la primera oración («Hola, en este momento no contamos con cocinas: …»): el pulido común quita ENTERA una primera oración que empieza saludando
+// (cuenta como saludo solo), y con ella lo que informaba (Haiku real ×3, CB-50, 19/12/2026). Se quita solo el saludo; lo que sigue queda, con mayúscula.
+// Si lo que sigue al saludo es una ACCIÓN afirmada («Hola, quedó apartado a tu nombre»), el saludo se queda: el pulido común quita la oración entera, como en main (revisión del #1376, pedido en curso).
+function rxSinSaludoPegado(texto) {
+  const s = String(texto === undefined || texto === null ? '' : texto);
+  const m = /^\s*[¡!]?\s*(?:hola|buen[oa]s?(?:\s+(?:d[ií]as|tardes|noches))?)\s*,\s*/iu.exec(s);
+  if (m && RX_RE_ACCION.test(rxPliegue(s.slice(m[0].length).split(/[.!?\n]/)[0]).toLowerCase().replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim())) return s;
+  return s.replace(/^(\s*[¡!]?\s*)(?:hola|buen[oa]s?(?:\s+(?:d[ií]as|tardes|noches))?)\s*,\s*(?=(?:\S+\s+){2,}\S)(\p{L})/iu, (x, a, b) => a + b.toUpperCase());
+}
+// Sin el ANUNCIO COLGADO del final («… Y para cerrar, ¿cómo prefieres recibirlo:»): si un texto termina en «:», lo que anunciaba se quitó o se recortó; esa última oración se va (o sale entera o no sale).
+function rxSinAnuncioColgado(texto) {
+  let t = String(texto === undefined || texto === null ? '' : texto).trimEnd();
+  for (let i = 0; i < 5 && /:$/.test(t); i++) {
+    const lineas = t.split('\n');
+    const partes = rxPartes(lineas[lineas.length - 1]);
+    partes.pop();
+    lineas[lineas.length - 1] = partes.join(' ').trimEnd();
+    t = lineas.join('\n').trimEnd();
+  }
   return /[a-z0-9]/i.test(rxPliegue(t)) ? t : '';
 }
 // B3 (seguridad, 18/12/2026): las apariciones LITERALES de la dirección y del horario de la tienda se quitan antes de buscar cifras sin respaldo (nunca una lista global de cifras propias).
@@ -309,11 +455,17 @@ function rxSoloCortesia(textoCliente, norm) {
 // el candado es por lo que el código HIZO, y esta red sostiene que el texto libre no diga lo contrario. Es un léxico del castellano, ancho a propósito (un falso positivo solo devuelve la respuesta al código).
 const RX_RE_ACCION = new RegExp('\\b(?:' + [
   'agregu[e]', 'agregad[oa]s?', 'he agregado', 'anad[i]', 'anadid[oa]s?', 'inclui', 'incluid[oa]s? (?:el|la|los|las|tu|su)', 'te (?:lo |la )?inclui', 'sume', 'sumad[oa]s?', 'puse', 'he puesto', 'te (?:he )?puesto',
-  'deje', 'te (?:lo |la )?deje', 'guarde', 'anote', 'anotad[oa]s?', 'cargue', 'cargad[oa]s?', 'apunte', 'apuntad[oa]s?', 'reserve', 'reservad[oa]s?', 'separe', 'separad[oa]s?', 'incorpor\\w*', 'tome nota',
+  'deje', 'te (?:lo |la )?deje', 'guarde', 'anote', 'anotad[oa]s?', 'cargue', 'cargad[oa]s?', 'apunte', 'apuntad[oa]s?', 'reserve', 'reservad[oa]s?', 'separe', '(?<!por )separad[oa]s?', 'apartad[oa]s?', 'quedo (?:apartad|reservad|separad)\\w*', 'incorpor\\w*', 'tome nota',
   'asegure', 'marque', 'te regalo', 'quedo (?:el|la|los|las|tu|su|en)', 'quedaron (?:el|la|los|las|tu|su|en)', 'es tuy[oa]s?', 'es suy[oa]s?', 'son tuy[oa]s', 'son suy[oa]s', 'ya tienes', 'ya tiene', 'cuentas? con (?:el|la|los|las|tu|su)', 'consideralo', 'consideralo hecho', 'hecho', 'listo', 'lista para', 'resuelto',
   'a tu orden', 'a su orden', 'tu pedido', 'su pedido', 'tu carrito', 'su carrito', 'tu compra', 'su compra', 'algo mas', 'ok va', '^va (?:el|la|los|las)',
 ].join('|') + ')\\b');
-function rxAfirmaAccion(texto, norm) { return RX_RE_ACCION.test(norm(String(texto === undefined || texto === null ? '' : texto))); }
+// Se mira ORACIÓN POR ORACIÓN (Haiku real ×3, 19/12/2026): sin puntuación, «… no está incluida. La diferencia …» se leía «incluida la» y una comparación sin ninguna acción caía.
+// Una oración SIN negación («no», «sin») se mira también unida al comienzo de la siguiente: «Ya quedó incluida: la instalación.» o «Ya quedó incluida. La instalación también.» siguen siendo
+// una acción afirmada (revisión del #1376). «Por separado» es un adverbio, no una reserva.
+function rxAfirmaAccion(texto, norm) {
+  const o = String(texto === undefined || texto === null ? '' : texto).split(/[.!?¡¿;:\n()]+/).map((x) => norm(x)).filter((x) => x !== '');
+  return o.some((x, i) => RX_RE_ACCION.test(x) || (i + 1 < o.length && !/\b(?:no|sin|ni)\b/.test(x) && RX_RE_ACCION.test(x + ' ' + o[i + 1])));
+}
 
 // Las palabras con sentido de un texto (cuatro letras o más, fuera del relleno y de la cortesía), en sus variantes de singular y plural.
 function rxPalabras(texto, norm) {
@@ -341,6 +493,14 @@ function rxNombraAlguna(texto, piezas, norm) {
     if (nombre.length > 0 && nombre.every((w) => t.has(w))) return true;
     for (const w of rxPalabras(v.area, norm)) if (t.has(w)) return true;
   }
+  return false;
+}
+// ¿El texto nombra una pieza por una palabra PROPIA de su nombre («el Inverter»), que ninguna otra pieza vendible lleva? `otras`: las piezas vendibles que no coinciden.
+function rxNombraPorPalabraPropia(texto, piezas, otras, norm) {
+  const t = rxPalabras(texto, norm);
+  const ajenas = new Set();
+  for (const v of Array.isArray(otras) ? otras : []) if (v && typeof v === 'object') for (const w of rxPalabras(String(v.nombre || '') + ' ' + String(v.area || ''), norm)) ajenas.add(w);
+  for (const v of Array.isArray(piezas) ? piezas : []) if (v && typeof v === 'object') for (const w of rxPalabras(v.nombre, norm)) if (t.has(w) && !ajenas.has(w)) return true;
   return false;
 }
 
@@ -389,12 +549,14 @@ function rxAgregaInformacion(texto, piezas, norm) {
 // ¿El texto nombra (con su nombre completo) alguna pieza del catálogo que NO está entre `coinciden`? Con coincidencias para lo pedido, hablar de OTRA pieza
 // («¿tienen lavadoras?» → «le muestro la Billetera de cuero») no contesta la consulta: sale la respuesta del código.
 function rxNombraOtras(texto, coinciden, vendibles, norm) {
-  const t = ' ' + norm(String(texto === undefined || texto === null ? '' : texto)) + ' ';
+  let t = ' ' + norm(String(texto === undefined || texto === null ? '' : texto)) + ' ';
   const ids = new Set((Array.isArray(coinciden) ? coinciden : []).map((v) => v && v.id));
-  for (const v of Array.isArray(vendibles) ? vendibles : []) {
-    if (!v || typeof v.nombre !== 'string' || ids.has(v.id)) continue;
-    const n = norm(v.nombre);
-    if (n !== '' && t.indexOf(' ' + n + ' ') >= 0) return true;
+  // De los nombres más largos a los más cortos: un nombre que es el COMIENZO de otro («… 12.000 BTU» dentro de «… 12.000 BTU Inverter») no se cuenta dentro del largo (tercer ataque, sobre-bloqueo).
+  const lista = (Array.isArray(vendibles) ? vendibles : []).filter((v) => v && typeof v.nombre === 'string').map((v) => ({ v: v, n: norm(v.nombre) })).filter((x) => x.n !== '').sort((a, b) => b.n.length - a.n.length);
+  for (const x of lista) {
+    if (t.indexOf(' ' + x.n + ' ') < 0) continue;
+    if (!ids.has(x.v.id)) return true;
+    t = t.split(' ' + x.n + ' ').join('  ');
   }
   return false;
 }
