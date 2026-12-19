@@ -154,8 +154,8 @@ function vxNiegaIaImplicita(texto) {
 // REGLA 5 del método (promesa de recepción): además, «ya avisé a recepción» (pretérito, que Silvana §0.4 también nombra), solo con el método encendido (`VX_METODO_LIBRE`, lo fija `vxContexto`).
 function vxPrometeGestion(texto) { return typeof texto === 'string' && (rxPrometeGestion(texto, vdDato('palabrasNoNombre')) || (typeof VX_METODO_LIBRE !== 'undefined' && VX_METODO_LIBRE === true && /\b(?:ya (?:le |les )?avis(?:e|amos)|avis(?:e|amos) a (?:recepcion|el equipo|la tienda))\b/.test(vcNorm(texto)))); }
 function vxUtilSinGestion(texto, textoCliente, c, vacio, propuestas) {
-  if (vxMetodoLibre(c)) return vxRedaccionLibre(texto, textoCliente, c);   // REGLA 5 del método: el texto de Haiku ENTERO, con sus datos; el pase le da el aviso y el botón (mismo mensaje, `rxConTextoUtil`)
-  if (!vxTextoLibreHabilitado(c)) return '';   // fuera de la lista de prueba no sale texto del modelo junto al pase (main)
+  if (!vxTextoLibreHabilitado(c)) return '';
+  if (vxMetodoLibre(c)) return vxRedaccionLibre(texto, textoCliente, c);   // REGLA 5 del método: el texto de Haiku ENTERO, con sus datos; el pase le da el aviso y el botón (mismo mensaje, `rxConTextoUtil`)   // fuera de la lista de prueba no sale texto del modelo junto al pase (main)
   const resto = rxSoloInforma(texto, vdDato('palabrasNoNombre'));
   if (resto === '') return '';
   return vacio ? vxTextoLibre(resto, textoCliente, c, propuestas) : vxRedaccionAmpliada(resto, textoCliente, c);
@@ -182,8 +182,8 @@ function vxNiegaLoQueHay(texto, c) {
 }
 // n.º 7: el texto del modelo con el pedido VACÍO y sin cambio, o '' si no puede salir (entonces responde el código, como antes).
 function vxTextoLibre(texto, textoCliente, c, propuestas) {
-  if (vxMetodoLibre(c)) return typeof texto === 'string' && texto.trim() !== '' ? vxRedaccionLibre(texto, textoCliente, c) : '';   // método del texto libre: entero, con la lista cerrada de 5 reglas
-  if (!vxTextoLibreHabilitado(c)) return '';   // fuera de la lista de prueba: responde el código (main)
+  if (!vxTextoLibreHabilitado(c)) return '';
+  if (vxMetodoLibre(c)) return typeof texto === 'string' && texto.trim() !== '' ? vxRedaccionLibre(texto, textoCliente, c) : '';   // método del texto libre: entero, con la lista cerrada de 5 reglas   // fuera de la lista de prueba: responde el código (main)
   if (typeof texto !== 'string' || texto.trim() === '') return '';
   // Una línea que no es una pieza vendible es una pieza inventada: su texto no sale.
   if (Array.isArray(propuestas) && propuestas.some((l) => !l || typeof l !== 'object' || typeof l.id !== 'string' || !c.vendibles.some((v) => v.id === l.id))) return '';
