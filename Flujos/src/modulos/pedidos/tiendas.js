@@ -10,9 +10,12 @@
 // Las frases (`tiendaConMapa`, `tiendaConDireccionYMapa`) las pone quien llama (`d.frase`). Sin el dato, o con un dato mal formado, falla en voz alta: nunca sale una tienda inventada.
 // Opciones: ninguna. Cero mensajes por conversación (solo decide texto que otro nodo ya envía).
 const TD_COORDENADAS = /^(-?\d{1,3}\.\d{1,8}),(-?\d{1,3}\.\d{1,8})$/;
-// ¿El cliente pregunta dónde queda la tienda, cómo llegar o pide la ubicación? `n` ya viene normalizado.
+// ¿El cliente pregunta dónde queda la tienda, cómo llegar o pide la ubicación? `n` ya viene normalizado. Se reconoce la regla de siempre, o una pregunta por «dirección» que NO sea la dirección del propio cliente (la suya, la de entrega o la de envío, que se anotan o se cambian en el pedido).
+const TD_PIDE_DIRECCION = /\bdireccion(es)?\b/;
+const TD_DIRECCION_PROPIA = /\b(mi|mis|nuestra) direccion\b|\bdirecciones? (es|sera|seria|de (entrega|envio|casa|domicilio|facturacion)|para (el |la )?(envio|entrega))\b|\b(entrega|envio|domicilio|casa) (es|queda) |\b(cambiar|cambio|cambie|corregir|corrijo|modificar|modifico|actualizar|actualizo|anotar|anoto|agregar|agrego|poner|pongo|registrar|registro|enviar a|enviarlo a|enviarla a|envio a|mande a|mandar a) (la |esa |otra |nueva )?direccion\b|\botra direccion\b|\bnueva direccion\b/;
 function tdPreguntaUbicacion(n) {
-  return /\b(donde (queda|quedan|esta|estan|se encuentra|se encuentran|las tienen|los tienen)|ubicacion|ubicados|direccion de la tienda|como (llego|llegar)|mapa)\b/.test(String(n || ''));
+  const t = String(n || '');
+  return /\b(donde (queda|quedan|esta|estan|se encuentra|se encuentran|las tienen|los tienen)|ubicacion|ubicados|direccion de la tienda|como (llego|llegar)|mapa)\b/.test(t) || (TD_PIDE_DIRECCION.test(t) && !TD_DIRECCION_PROPIA.test(t));
 }
 // d = { norm, frase, ubicacion, config }: `norm` normaliza un texto (minúsculas, sin tildes ni signos), `frase(clave, valores)` completa una frase del comercio, `ubicacion(v)` valida un pin ({lat, lng} o null) y `config()` es el dato `tiendas`.
 function tdCrearTiendas(d) {
