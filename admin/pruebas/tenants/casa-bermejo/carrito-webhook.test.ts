@@ -95,6 +95,7 @@ describe('la guardia de `--publicable` con la ruta ya sustituida', () => {
       const f = clonar(PRODUCCION) as J;
       (nodo(f, WEBHOOK_DEL_CARRITO)['parameters'] as J)['path'] = 'ruta_carrito_de_ensayo_0001';
       ((nodo(f, 'Traer configuración')['credentials'] as J)['httpHeaderAuth'] as J)['name'] = panel;
+      ((nodo(f, 'Consultar ráfaga')['credentials'] as J)['httpHeaderAuth'] as J)['name'] = panel;   // tramo 3b: la sustitución real cambia también la credencial de la ráfaga (es la de «Traer configuración»)
       if (cartera === null) delete (nodo(f, WEBHOOK_DEL_CARRITO) as J)['credentials'];
       else ((nodo(f, WEBHOOK_DEL_CARRITO)['credentials'] as J)['httpHeaderAuth'] as J)['name'] = cartera;
       return f;

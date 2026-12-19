@@ -135,7 +135,7 @@ describe('«pagar» pide el alias (turno siguiente)', () => {
     const { m } = conPedido();
     servidor(m, () => abierto(m, { venceEn: new Date(m.ahora() + 10 * 60_000).toISOString(), reutilizado: true }));
     const t = hablar(m, ARG, mTexto('quiero pagar'));
-    expect(textos(t).join(' ')).toMatch(/\b(9|10) minutos/);
+    expect(textos(t).join(' ')).toMatch(/\b(9|10|11) minutos/);   // la espera de la ráfaga (2 s, tramo 3b, 18/12/2026) mueve el reloj de mentira y el redondeo cae un minuto más arriba
     expect(textos(t).join(' ')).toContain(ALIAS);
   });
   it('NEGADO (alias apagado): 409 cerrado vuelve al comportamiento de antes —el pago lo coordina recepción, con el botón— sin alias, sin aviso nuevo y sin prometer', () => {
@@ -384,8 +384,8 @@ describe('piezas puras y guardias', () => {
       expect(t).toMatch(/alias\s+el ALIAS/);
     }
   });
-  it('el flujo sigue en 72 nodos (producción, con el webhook del carrito) y 66 (prueba): 57 y 52 más los 2 del indicador de escritura (21/11/2026), los 4 de la rama del guardado de la imagen saliente y los 8 de la rama del miniCRM (14/12/2026)', () => {
-    expect((PRODUCCION.nodes as unknown[]).length).toBe(72);
-    expect((PRUEBA.nodes as unknown[]).length).toBe(66);
+  it('el flujo sigue en 78 nodos (producción, con el webhook del carrito) y 72 (prueba), con los 4 de la ráfaga y los 2 de Claude Haiku 5.5 (18/12/2026): 57 y 52 más los 2 del indicador de escritura (21/11/2026), los 4 de la rama del guardado de la imagen saliente y los 8 de la rama del miniCRM (14/12/2026)', () => {
+    expect((PRODUCCION.nodes as unknown[]).length).toBe(78);
+    expect((PRUEBA.nodes as unknown[]).length).toBe(72);
   });
 });

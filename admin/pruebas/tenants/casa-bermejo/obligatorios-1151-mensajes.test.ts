@@ -19,10 +19,10 @@ const fuenteVenta = (): string => ['motor', 'pedido', 'resolver', 'modelo'].map(
 const fuente = (r: string): string => readFileSync(join(RAIZ, r), 'utf8');
 const COMUN = cargarFuente<Record<string, (...a: unknown[]) => string>>([join(RAIZ, 'Flujos/src/modulos/productos/intencion-de-catalogo.js')], ['icAvisoNoFigura', 'icTextoNoFigura']);
 
-interface Op { usted?: boolean; enlace?: string }
+interface Op { usted?: boolean; enlace?: string; modeloDice?: ReturnType<typeof modelo> }
 const abrir = (op: Op = {}) => crear({
   catalogo: catalogoOk({}, electro()), enlaceCatalogo: op.enlace === undefined ? ENLACE_CATALOGO : op.enlace,
-  modeloDice: modelo('Con gusto.'), base: { tratamiento: op.usted ? 'usted' : 'tu' },
+  modeloDice: op.modeloDice ?? modelo('Con gusto.'), base: { tratamiento: op.usted ? 'usted' : 'tu' },
 });
 const decir = (m: ReturnType<typeof abrir>, frase: string): ResultadoTurno => hablar(m, ANA, mTexto(frase), { toleraFallo: true });
 const textoDe = (t: ResultadoTurno): string => t.mensajes.map((e) => e.cuerpo).join('\n');
@@ -30,7 +30,8 @@ const cuerposDeLista = (t: ResultadoTurno): string[] => t.mensajes.filter((e) =>
 
 // ===================================================================================== O1
 describe('O1: «no figura» lo arma la pieza común, no Bermejo', () => {
-  const fig = (frase: string, usted = false): string => textoDe(decir(abrir({ usted }), frase));
+  // Desde el 18/12/2026 («Silvana prevalece», orden de Andres del 18/12/2026; casos 3 y 4 de su n.º 5) «¿tienen X?» de algo que no figura va primero al MODELO; esta pieza es la RED: responde si el texto del modelo no pasa (aquí, su negación genérica).
+  const fig = (frase: string, usted = false): string => textoDe(decir(abrir({ usted, modeloDice: modelo('No encuentro eso en nuestro catálogo.') }), frase));
 
   it('ESTRUCTURAL: el fuente de «Armar mensajes» no escribe «no figura» (fuera de comentarios) y llama a la pieza común', () => {
     const src = fuente('Flujos/clientes/casa-bermejo/src/nodos/armar-mensajes.js');

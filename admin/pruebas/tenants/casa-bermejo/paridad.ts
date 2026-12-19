@@ -42,7 +42,7 @@ export type Guion = GuionComun<OpcionesGuion>;
  * Las diferencias INTENCIONALES entre ANTES y AHORA. Hoy: una, el reclamo del nombre del 14/12. Cada diferencia futura es una fila con el guion, el turno (`'*'` = todos; `'final'` = el estado), el `campo` (la ruta de la huella;
  * también vale el prefijo), el `porque` y quién la autorizó (`autorizadoPor`). `compararConDetalle` las descuenta; una prueba falla si una declarada YA NO ocurre, así que la tabla solo puede achicarse.
  */
-export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
+export const DIFERENCIAS_ANTERIORES: DiferenciaDeclarada[] = [
   // Reclamo de Andres (14/12/2026): el bucle del nombre completo. ANTES, con el CI y el celular ya dados, «Mario luis quispe» volvía a pedir el nombre; AHORA se guarda y sale el resumen
   // (turno 4: ingesta, llamadas y mensajes; y el estado final). Una diferencia, cuatro filas por los cuatro campos que toca; solo este guion, que existe para eso.
   { guion: 'nombre-pedido-sin-bucle-14-12', turno: 4, campo: 'ingesta', porque: 'reclamo, botón de Andres 14/12: el nombre pedido que devuelve el modelo se acepta en minúsculas o con mayúsculas mezcladas sin número en el mismo mensaje', autorizadoPor: 'Andres, botón del 14/12/2026 («Diagnóstico + datos + bucle»)' },
@@ -98,12 +98,11 @@ export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
   { guion: 'pregunta-en-datos-b4', turno: 3, campo: 'llamadas', porque: 'B4 (a), botón de Andres 15/12: en un paso de datos, la consulta que el modelo no sabe pasa con recepción y el dato pendiente se conserva', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
   { guion: 'pregunta-en-datos-b4', turno: 3, campo: 'mensajes', porque: 'B4 (a), botón de Andres 15/12: en un paso de datos, la consulta que el modelo no sabe pasa con recepción y el dato pendiente se conserva', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
   { guion: 'pregunta-en-datos-b4', turno: 'final', campo: 'estado', porque: 'B4 (a), botón de Andres 15/12: en un paso de datos, la consulta que el modelo no sabe pasa con recepción y el dato pendiente se conserva', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
-  { guion: 'qr-abierto-anular-b3a', turno: 5, campo: 'avisos', porque: 'B3a, segundo botón de Andres 15/12: con el QR abierto, «ya no lo quiero» pasa con una persona; el pedido y el QR quedan intactos', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
-  { guion: 'qr-abierto-anular-b3a', turno: 5, campo: 'ingesta', porque: 'B3a, segundo botón de Andres 15/12: con el QR abierto, «ya no lo quiero» pasa con una persona; el pedido y el QR quedan intactos', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
-  { guion: 'qr-abierto-anular-b3a', turno: 5, campo: 'llamadas', porque: 'B3a, segundo botón de Andres 15/12: con el QR abierto, «ya no lo quiero» pasa con una persona; el pedido y el QR quedan intactos', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
-  { guion: 'qr-abierto-anular-b3a', turno: 5, campo: 'mensajes', porque: 'B3a, segundo botón de Andres 15/12: con el QR abierto, «ya no lo quiero» pasa con una persona; el pedido y el QR quedan intactos', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
-  { guion: 'qr-abierto-anular-b3a', turno: 5, campo: 'modelo', porque: 'B3a, segundo botón de Andres 15/12: con el QR abierto, «ya no lo quiero» pasa con una persona; el pedido y el QR quedan intactos', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
-  { guion: 'qr-abierto-anular-b3a', turno: 'final', campo: 'estado', porque: 'B3a, segundo botón de Andres 15/12: con el QR abierto, «ya no lo quiero» pasa con una persona; el pedido y el QR quedan intactos', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
+  { guion: 'qr-abierto-anular-b3a', turno: 5, campo: 'ingesta', porque: 'botón de Andres 18/12/2026 («Anula el asistente», reemplaza B3a del 15/12): con el QR abierto, «ya no lo quiero» ya no pasa con una persona: plan `qr_anular`, que resuelve el código (lo conecta el integrador)', autorizadoPor: 'Andres, botón del 18/12/2026' },
+  { guion: 'qr-abierto-anular-b3a', turno: 5, campo: 'llamadas', porque: 'botón de Andres 18/12/2026 («Anula el asistente», reemplaza B3a del 15/12): con el QR abierto, «ya no lo quiero» ya no pasa con una persona: plan `qr_anular`, que resuelve el código (lo conecta el integrador)', autorizadoPor: 'Andres, botón del 18/12/2026' },
+  { guion: 'qr-abierto-anular-b3a', turno: 5, campo: 'mensajes', porque: 'botón de Andres 18/12/2026 («Anula el asistente», reemplaza B3a del 15/12): con el QR abierto, «ya no lo quiero» ya no pasa con una persona: plan `qr_anular`, que resuelve el código (lo conecta el integrador)', autorizadoPor: 'Andres, botón del 18/12/2026' },
+  { guion: 'qr-abierto-anular-b3a', turno: 5, campo: 'modelo', porque: 'botón de Andres 18/12/2026 («Anula el asistente», reemplaza B3a del 15/12): con el QR abierto, «ya no lo quiero» ya no pasa con una persona: plan `qr_anular`, que resuelve el código (lo conecta el integrador)', autorizadoPor: 'Andres, botón del 18/12/2026' },
+  { guion: 'qr-abierto-anular-b3a', turno: 'final', campo: 'estado', porque: 'botón de Andres 18/12/2026 («Anula el asistente», reemplaza B3a del 15/12): con el QR abierto, «ya no lo quiero» ya no pasa con una persona: plan `qr_anular`, que resuelve el código (lo conecta el integrador)', autorizadoPor: 'Andres, botón del 18/12/2026' },
   { guion: 'qr-abierto-consulta-b3b', turno: 5, campo: 'avisos', porque: 'B3b, botón de Andres 15/12: con el QR abierto, una pregunta que solo recibiría el recordatorio pasa con recepción (aviso más botón); el turno siguiente cambia solo por el historial', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
   { guion: 'qr-abierto-consulta-b3b', turno: 5, campo: 'ingesta', porque: 'B3b, botón de Andres 15/12: con el QR abierto, una pregunta que solo recibiría el recordatorio pasa con recepción (aviso más botón); el turno siguiente cambia solo por el historial', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
   { guion: 'qr-abierto-consulta-b3b', turno: 5, campo: 'llamadas', porque: 'B3b, botón de Andres 15/12: con el QR abierto, una pregunta que solo recibiría el recordatorio pasa con recepción (aviso más botón); el turno siguiente cambia solo por el historial', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
@@ -130,7 +129,115 @@ export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
   { guion: 'varios-productos-b10', turno: 1, campo: 'mensajes', porque: 'B10, instrucción de Andres 15/12: varios productos separados por puntos se responden por categoría en un mensaje, sin modelo', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
   { guion: 'varios-productos-b10', turno: 1, campo: 'modelo', porque: 'B10, instrucción de Andres 15/12: varios productos separados por puntos se responden por categoría en un mensaje, sin modelo', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
   { guion: 'varios-productos-b10', turno: 'final', campo: 'estado', porque: 'B10, instrucción de Andres 15/12: varios productos separados por puntos se responden por categoría en un mensaje, sin modelo', autorizadoPor: 'Andres, botones e instrucción del 15/12/2026' },
+  // (Las filas de «qr-abierto-anular-b3a» se reescribieron el 18/12/2026, agente F: botón de Andres «Anula el asistente»; la de `avisos` se quitó porque ya no se avisa a recepción.)
+  // E5/E6, agente F (18/12/2026): los ajustes de Silvana del nodo «Decidir turno» (n.º 2, n.º 5 y «persona real»). Guiones que ya existían; una fila por guion, turno y campo.
+  { guion: 'carrito-catalogo-web', turno: 2, campo: 'llamadas', porque: 'Ajuste de Silvana n.º 2, botón de Andres 17/12/2026: la «Nota:» del carrito web va al modelo (una llamada más, con la nota entre las marcas de dato); el pedido y los mensajes los sigue armando el código', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'carrito-catalogo-web', turno: 2, campo: 'modelo', porque: 'Ajuste de Silvana n.º 2, botón de Andres 17/12/2026: la «Nota:» del carrito web va al modelo (una llamada más, con la nota entre las marcas de dato); el pedido y los mensajes los sigue armando el código', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'carrito-catalogo-web', turno: 10, campo: 'llamadas', porque: 'Ajuste de Silvana n.º 2, botón de Andres 17/12/2026: la «Nota:» del carrito web va al modelo (una llamada más, con la nota entre las marcas de dato); el pedido y los mensajes los sigue armando el código', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'carrito-catalogo-web', turno: 10, campo: 'modelo', porque: 'Ajuste de Silvana n.º 2, botón de Andres 17/12/2026: la «Nota:» del carrito web va al modelo (una llamada más, con la nota entre las marcas de dato); el pedido y los mensajes los sigue armando el código', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'ofrecida-no-se-empuja-b13', turno: 1, campo: 'llamadas', porque: 'Ajuste de Silvana n.º 5, botón de Andres 17/12/2026: el catálogo por código solo contesta un pedido puro de menú; «¿tienen X?» de algo que no figura o una pregunta técnica van al modelo (su texto con el pedido vacío lo libera el ajuste n.º 7)', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'ofrecida-no-se-empuja-b13', turno: 1, campo: 'modelo', porque: 'Ajuste de Silvana n.º 5, botón de Andres 17/12/2026: el catálogo por código solo contesta un pedido puro de menú; «¿tienen X?» de algo que no figura o una pregunta técnica van al modelo (su texto con el pedido vacío lo libera el ajuste n.º 7)', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'baja-e-identidad', turno: 6, campo: 'ingesta', porque: '«Persona real» (ajuste de Silvana n.º 4, defecto 1; botón de Andres 17/12/2026): el texto fijo de identidad invita a escribir «quiero hablar con una persona» en lugar de prometer el paso con recepción', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'baja-e-identidad', turno: 6, campo: 'llamadas', porque: '«Persona real» (ajuste de Silvana n.º 4, defecto 1; botón de Andres 17/12/2026): el texto fijo de identidad invita a escribir «quiero hablar con una persona» en lugar de prometer el paso con recepción', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'baja-e-identidad', turno: 6, campo: 'mensajes', porque: '«Persona real» (ajuste de Silvana n.º 4, defecto 1; botón de Andres 17/12/2026): el texto fijo de identidad invita a escribir «quiero hablar con una persona» en lugar de prometer el paso con recepción', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'baja-e-identidad', turno: 7, campo: 'ingesta', porque: '«Persona real» (ajuste de Silvana n.º 4, botón de Andres 17/12/2026): la identidad la decide `ctPideIdentidadAmplia` de core (variante del 18/12/2026, integrador): «¿hablo con una persona o con una inteligencia artificial?» sigue siendo la pregunta por la identidad, y sale el texto nuevo de identidad (propuesta de F: ofrece pasar con una persona, y escribirlo pasa con recepción)', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'baja-e-identidad', turno: 7, campo: 'llamadas', porque: '«Persona real» (ajuste de Silvana n.º 4, botón de Andres 17/12/2026): la identidad la decide `ctPideIdentidadAmplia` de core (variante del 18/12/2026, integrador): «¿hablo con una persona o con una inteligencia artificial?» sigue siendo la pregunta por la identidad, y sale el texto nuevo de identidad (propuesta de F: ofrece pasar con una persona, y escribirlo pasa con recepción)', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'baja-e-identidad', turno: 7, campo: 'mensajes', porque: '«Persona real» (ajuste de Silvana n.º 4, botón de Andres 17/12/2026): la identidad la decide `ctPideIdentidadAmplia` de core (variante del 18/12/2026, integrador): «¿hablo con una persona o con una inteligencia artificial?» sigue siendo la pregunta por la identidad, y sale el texto nuevo de identidad (propuesta de F: ofrece pasar con una persona, y escribirlo pasa con recepción)', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' },
+  { guion: 'catalogo-agotado', turno: 4, campo: 'llamadas', porque: 'Casos 3 y 4 de Silvana n.º 5 («Silvana prevalece», orden de Andres del 18/12/2026, integrador E5/E6): «¿tienen X?» de algo que no figura (aquí «guitarra» y «biletra») va primero al MODELO (una llamada más); con el modelo de prueba su texto no pasa y responde el catálogo por código como antes (los mensajes no cambian)', autorizadoPor: 'Andres, orden del 18/12/2026 («Silvana prevalece»), por el coordinador de E5/E6' },
+  { guion: 'catalogo-agotado', turno: 4, campo: 'modelo', porque: 'Casos 3 y 4 de Silvana n.º 5 («Silvana prevalece», orden de Andres del 18/12/2026, integrador E5/E6): «¿tienen X?» de algo que no figura (aquí «guitarra» y «biletra») va primero al MODELO (una llamada más); con el modelo de prueba su texto no pasa y responde el catálogo por código como antes (los mensajes no cambian)', autorizadoPor: 'Andres, orden del 18/12/2026 («Silvana prevalece»), por el coordinador de E5/E6' },
+  { guion: 'coincidencias-ambiguas', turno: 6, campo: 'llamadas', porque: 'Casos 3 y 4 de Silvana n.º 5 («Silvana prevalece», orden de Andres del 18/12/2026, integrador E5/E6): «¿tienen X?» de algo que no figura (aquí «guitarra» y «biletra») va primero al MODELO (una llamada más); con el modelo de prueba su texto no pasa y responde el catálogo por código como antes (los mensajes no cambian)', autorizadoPor: 'Andres, orden del 18/12/2026 («Silvana prevalece»), por el coordinador de E5/E6' },
+  { guion: 'coincidencias-ambiguas', turno: 6, campo: 'modelo', porque: 'Casos 3 y 4 de Silvana n.º 5 («Silvana prevalece», orden de Andres del 18/12/2026, integrador E5/E6): «¿tienen X?» de algo que no figura (aquí «guitarra» y «biletra») va primero al MODELO (una llamada más); con el modelo de prueba su texto no pasa y responde el catálogo por código como antes (los mensajes no cambian)', autorizadoPor: 'Andres, orden del 18/12/2026 («Silvana prevalece»), por el coordinador de E5/E6' },
+  // Prompt nuevo de Silvana (`promptVoz`, 17/12/2026; agente H de E5/E6): cambia SOLO el texto de las instrucciones al modelo (`systemInstruction`) en cada guion que llama al modelo; con el modelo simulado,
+  // ningún mensaje, aviso, reporte ni estado cambia (medido el 18/12/2026: 245 diferencias, todas en `systemInstruction`). Una fila por guion y por campo; el índice de la llamada es el de la corrida.
+  // 18/12/2026 (Haiku 5.5): las filas `modelo[0].systemInstruction` se quitaron (32): con Claude el registro `modelo` del nodo ya no lleva el cuerpo de Gemini (el nodo es el Code que lee la respuesta), así que esa ruta ya no ocurre; el cuerpo de la llamada va ahora en `llamadas` (nodo «Conversar con el modelo (Anthropic)») y lo cubren las filas de `DIFERENCIAS_HAIKU`.
+  ...([
+    ['argentina-alias-abierto', 'llamadas[5].cuerpo.systemInstruction'],
+    ['argentina-alias-cotejos', 'llamadas[5].cuerpo.systemInstruction'],
+    ['argentina-alias-terminales', 'llamadas[5].cuerpo.systemInstruction'],
+    ['argentina-pedido-sin-cobro', 'llamadas[5].cuerpo.systemInstruction'],
+    ['baja-e-identidad', 'llamadas[5].cuerpo.systemInstruction'],
+    ['carrito-catalogo-web', 'llamadas[5].cuerpo.systemInstruction'],
+    ['carrito-catalogo-web-argentina', 'llamadas[5].cuerpo.systemInstruction'],
+    ['coincidencias-ambiguas', 'llamadas[5].cuerpo.systemInstruction'],
+    ['compra-por-mensaje-del-sitio', 'llamadas[5].cuerpo.systemInstruction'],
+    ['consultas-envios-b9', 'llamadas[5].cuerpo.systemInstruction'],
+    ['corporativo-abre-ventana-b13', 'llamadas[5].cuerpo.systemInstruction'],
+    ['derivacion-por-motivo', 'llamadas[5].cuerpo.systemInstruction'],
+    ['destino-unico-b19', 'llamadas[5].cuerpo.systemInstruction'],
+    ['entrega-envio-bo', 'llamadas[5].cuerpo.systemInstruction'],
+    ['entrega-recojo-y-confirmo', 'llamadas[5].cuerpo.systemInstruction'],
+    ['fallas-del-modelo', 'llamadas[5].cuerpo.systemInstruction'],
+    ['grupo-de-whatsapp', 'llamadas[5].cuerpo.systemInstruction'],
+    ['medios', 'llamadas[8].cuerpo.systemInstruction'],
+    ['miniCRM', 'llamadas[5].cuerpo.systemInstruction'],
+    ['nombre-pedido-sin-bucle-14-12', 'llamadas[5].cuerpo.systemInstruction'],
+    ['pregunta-en-datos-b4', 'llamadas[5].cuerpo.systemInstruction'],
+    ['puerta', 'llamadas[5].cuerpo.systemInstruction'],
+    ['qr-abierto-anular-b3a', 'llamadas[5].cuerpo.systemInstruction'],
+    ['qr-abierto-consulta-b3b', 'llamadas[5].cuerpo.systemInstruction'],
+    ['qr-sin-imagen-del-comercio', 'llamadas[5].cuerpo.systemInstruction'],
+    ['recojo-limpia-destino-b8a', 'llamadas[5].cuerpo.systemInstruction'],
+    ['sitio-reemplaza-armado-b8b', 'llamadas[5].cuerpo.systemInstruction'],
+    ['texto-del-modelo-b5-b6', 'llamadas[5].cuerpo.systemInstruction'],
+    ['venta-bo-comprobante-sin-cotejo', 'llamadas[5].cuerpo.systemInstruction'],
+    ['venta-bo-comprobantes', 'llamadas[5].cuerpo.systemInstruction'],
+    ['venta-bo-valido', 'llamadas[5].cuerpo.systemInstruction'],
+  ] as const).map(([guion, campo]): DiferenciaDeclarada => ({ guion, turno: '*', campo, porque: 'Prompt nuevo de Silvana (cambios 6 y 3 a 10), botón de Andres 17/12/2026: el texto de las instrucciones al modelo cambia; la conducta del código no', autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' })),
+  // Compuerta «solo números de prueba» (botón de Andres, 19/12/2026): los guiones de paridad hablan desde teléfonos que NO son de prueba, así que la compuerta 2 del #1371 (la gestión del modelo pasa con
+  // recepción) y el n.º 5 en «ofrecida-no-se-empuja-b13» ya no difieren de main: sus filas se quitaron. Lo cubren, con un teléfono de la lista, compuerta-telefonos-de-prueba y ataque-texto-libre.
+  // Antes: Compuerta 2 del #1371 (18/12/2026): la promesa de gestión del modelo pasa con recepción. Una diferencia, cuatro filas (los campos que toca el turno 4 y el estado final); solo el guion «fallas-del-modelo».
 ];
+
+/**
+ * AJUSTES DE SILVANA n.º 6 y n.º 2, parte de contexto (agente B de E5/E6, 18/12/2026): el cuerpo de la llamada al modelo cambia a propósito. Antes todo iba en `systemInstruction`; ahora el bloque estable (voz y reglas) va solo en `systemInstruction`
+ * —para la caché de prompt de Claude Haiku 5.5— y lo que cambia en cada turno (fecha, pedido, nota del carrito, catálogo vivo compacto) va en una segunda parte del último turno del cliente. SOLO cambian el cuerpo que recibe el modelo (`llamadas` y `modelo`);
+ * lo que el cliente y el comercio reciben (`mensajes`, `avisos`, `ingesta`, `estado`) sigue idéntico: el modelo de los guiones responde lo mismo. Los turnos son los 130 en que el flujo llama al modelo, por guion.
+ */
+const TURNOS_CON_CUERPO_NUEVO: Record<string, number[]> = {
+  'venta-bo-valido': [1, 2, 4, 7],
+  'venta-bo-comprobantes': [1, 3],
+  'venta-bo-comprobante-sin-cotejo': [2, 4],
+  'carrito-catalogo-web': [11],
+  'carrito-catalogo-web-argentina': [2, 3],
+  'compra-por-mensaje-del-sitio': [1, 2, 3, 4, 5],
+  'entrega-envio-bo': [1, 4, 5, 7, 10, 11],
+  'entrega-recojo-y-confirmo': [1, 2, 4, 5],
+  'nombre-pedido-sin-bucle-14-12': [1, 3, 4],
+  'argentina-pedido-sin-cobro': [1, 3, 4, 5, 6, 8, 9, 10],
+  'argentina-alias-abierto': [1, 3, 4, 5],
+  'argentina-alias-cotejos': [1, 3, 4, 5],
+  'argentina-alias-terminales': [1, 3, 4, 5, 7, 9, 10, 11, 14, 16, 17, 18, 20, 22, 23, 24, 27, 29, 30, 31, 34, 36, 37, 38, 41, 43, 44, 45],
+  'coincidencias-ambiguas': [1, 2, 3, 4, 5, 7],
+  'grupo-de-whatsapp': [4],
+  'derivacion-por-motivo': [2, 3, 4, 6, 7, 8, 9, 12],
+  'qr-sin-imagen-del-comercio': [1, 3],
+  'baja-e-identidad': [2],
+  'medios': [1],
+  'puerta': [7],
+  'fallas-del-modelo': [1, 2, 3, 4, 5, 6, 7],
+  'miniCRM': [1, 2, 4, 10, 12, 13],
+  'qr-abierto-anular-b3a': [1, 3],
+  'qr-abierto-consulta-b3b': [1, 3, 5, 6],
+  'pregunta-en-datos-b4': [1, 3],
+  'texto-del-modelo-b5-b6': [1, 2],
+  'recojo-limpia-destino-b8a': [1, 4, 5, 6],
+  'sitio-reemplaza-armado-b8b': [1, 2, 3],
+  'consultas-envios-b9': [2],
+  'especificaciones-b11': [1],
+  'corporativo-abre-ventana-b13': [2],
+  'moneda-del-carrito-b18': [2],
+  'destino-unico-b19': [1, 4, 5],
+};
+const PORQUE_CUERPO_DEL_MODELO = 'Ajuste de Silvana n.º 6 y n.º 2, botón de Andres 17/12/2026: el cuerpo del modelo separa el bloque estable (caché de prompt) del contexto del turno, con el catálogo vivo compacto y la nota del carrito';
+export const DIFERENCIAS_CUERPO_DEL_MODELO: DiferenciaDeclarada[] = Object.entries(TURNOS_CON_CUERPO_NUEVO).flatMap(([guion, turnos]) => turnos.flatMap((turno) => ['llamadas', 'modelo'].map((campo) => ({ guion, turno, campo, porque: PORQUE_CUERPO_DEL_MODELO, autorizadoPor: 'Andres, botón del 17/12/2026 (ajustes de Silvana dentro de E5/E6)' }))));
+/**
+ * CLAUDE HAIKU 5.5 EN CASA BERMEJO (18/12/2026, orden de Andres; opción `modelo` del armador): «Conversar con el modelo» deja de ser una llamada HTTP a Gemini y pasa a la cadena común de Claude (`Preparar pedido (…)` → `… (Anthropic)` → Code que lee la respuesta).
+ * SOLO cambian lo que se ve del modelo: la llamada (`llamadas`: la URL, el cuerpo de Anthropic en lugar del de Gemini y el nodo nuevo) y el registro `modelo`, en los MISMOS 130 turnos en que el flujo llama al modelo. Lo que el cliente y el comercio reciben
+ * (`mensajes`, `avisos`, `ingesta`, `estado`) sigue idéntico: el modelo simulado responde lo mismo. Mensajes por conversación: 0.
+ */
+const PORQUE_HAIKU = 'Haiku 5.5, orden de Andres 18/12/2026: la conversación pasa de Gemini a Claude Haiku 5.5 (opción `modelo` del armador): cambian la llamada y su cuerpo (formato de Anthropic, sistema con caché), no lo que reciben el cliente ni el comercio';
+export const DIFERENCIAS_HAIKU: DiferenciaDeclarada[] = Object.entries(TURNOS_CON_CUERPO_NUEVO).flatMap(([guion, turnos]) => turnos.flatMap((turno) => ['llamadas', 'modelo'].map((campo) => ({ guion, turno, campo, porque: PORQUE_HAIKU, autorizadoPor: 'Andres, orden del 18/12/2026 (Claude Haiku 5.5 en Casa Bermejo)' }))));
+export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [...DIFERENCIAS_ANTERIORES, ...DIFERENCIAS_CUERPO_DEL_MODELO, ...DIFERENCIAS_HAIKU];
 
 // ------------------------------------------------------------------------------------------------ el miniCRM (dobles de Google Sheets)
 const AQUI = dirname(fileURLToPath(import.meta.url));

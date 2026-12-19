@@ -6,7 +6,7 @@
  * El detalle de la tabla de sondeo está en `entrega-por-estado.test.ts`.
  */
 import { describe, expect, it } from 'vitest';
-import { ANA, BILLETERA, completarEnvio, crear, hablar, mLista, modelo, modeloAdverso, modeloDeNombre, modeloSano, mTexto, mToque } from './mundo';
+import { ANA, BILLETERA, completarEnvio, crear, hablar, mLista, modelo, modeloAdverso, modeloDeNombre, modeloSano, mTexto, mToque, textos } from './mundo';
 
 const J = (x: unknown): string => JSON.stringify(x);
 type Ficha = { carrito: { id: string }[]; entrega: { modo: string; nombre: string; ciudad?: string; flota?: string; documento?: string } };
@@ -106,13 +106,13 @@ describe('NEGADO: lo que el código no reconoce como elegir modo sigue derivando
       hablar(m, ANA, mTexto('recojo en tienda'));
       const modoAntes = ficha(m).entrega.modo;
       const t = hablar(m, ANA, mTexto(consulta));
-      const delComercio = /Hacemos envíos a diferentes puntos|Puedes comprar con tranquilidad/.test(t.mensajes.map((e) => e.cuerpo).join(' '));
+      const delComercio = /Hacemos envíos a diferentes puntos|Enviamos a distintos puntos de Bolivia|Puedes comprar con tranquilidad/.test(t.mensajes.map((e) => e.cuerpo).join(' '));
       expect(delComercio || t.avisos.length >= 1, consulta).toBe(true);
       if (delComercio) expect(t.avisos, consulta).toHaveLength(0);
       expect(ficha(m).entrega.modo, consulta).toBe(modoAntes);
     }
   });
-  it('con el recojo ya elegido, «¿tienen garantía?» recibe el texto de confianza del comercio (B15, decisión 4 de Andres del 15/12/2026), una consulta que el modelo adverso no sabe pasa con recepción (aviso); una pieza que no existe la contesta el código con «no figura» (F-A, #1151), no deriva', () => {
+  it('con el recojo ya elegido, «¿tienen garantía?» recibe el texto de confianza del comercio (B15, decisión 4 de Andres del 15/12/2026), una consulta que el modelo adverso no sabe pasa con recepción (aviso); una pieza que no existe va al modelo (Silvana prevalece, 18/12/2026; antes F-A del #1151)', () => {
     for (const pregunta of ['¿tienen garantía?']) {
       const m = crear({ modeloDice: modeloAdverso() });
       hablar(m, ANA, mTexto('quiero una billetera'));
@@ -132,8 +132,10 @@ describe('NEGADO: lo que el código no reconoce como elegir modo sigue derivando
     hablar(m, ANA, mTexto('quiero una billetera'));
     hablar(m, ANA, mTexto('recojo en tienda'));
     const t = hablar(m, ANA, mTexto('¿tienen la mochila negra?'));
-    expect(t.avisos.length).toBe(0);
-    expect(t.mensajes.map((e) => e.cuerpo).join(' ')).toMatch(/lo que ofrecemos/);
+    // «Silvana prevalece», orden de Andres del 18/12/2026 (casos 3 y 4 de su n.º 5; antes F-A del #1151, por código): una pieza que no existe va al MODELO; si el modelo adverso no sabe, pasa con recepción con el botón (lo que se ofrece se cumple), y el pedido sigue.
+    expect(t.ejecutados.has('Conversar con el modelo')).toBe(true);
+    if (t.avisos.length > 0) expect(JSON.stringify(t.mensajes.map((e) => e.payload))).toContain('cta_url');
+    expect(t.mensajes.map((e) => e.cuerpo).join(' ')).not.toMatch(/agotad/i);
   });
   it('«Vale» y «Mariana» sí son un nombre de una palabra cuando el asistente lo pidió y el modelo los devuelve', () => {
     for (const nombre of ['Vale', 'Mariana']) {
@@ -215,8 +217,12 @@ describe('NEGADO: el cliente que sí pide una persona sigue derivando', () => {
     expect(hablar(m, ANA, mTexto('quiero hablar con una persona')).avisos.length).toBeGreaterThanOrEqual(1);
   });
   it('sin pedido en curso, la marca quiereHablar del modelo se IGNORA (undécima ronda): el pedido real de una persona lo decide el detector por código, con formas variadas', () => {
-    const m = crear({ modeloDice: modelo('Lo verá una persona del equipo.', { lineas: [], quiereHablar: true }) });
+    const m = crear({ modeloDice: modelo('Claro.', { lineas: [], quiereHablar: true }) });
     expect(hablar(m, ANA, mTexto('quiero un televisor de 80 pulgadas')).avisos.length).toBe(0);
+    // Un TEXTO de gestión del modelo, en cambio, sí pasa con recepción y no sale: decisión de Andres por botón del 18/12/2026, «Pasar siempre con recepción» (opción B del método «solo sale lo que informa»), que para este punto reemplaza a la undécima ronda del #1142.
+    const g = hablar(crear({ modeloDice: modelo('Lo verá una persona del equipo.', { lineas: [], quiereHablar: true }) }), ANA, mTexto('quiero un televisor de 80 pulgadas'));
+    expect(g.avisos.length).toBe(1);
+    expect(textos(g).join(' ')).not.toMatch(/Lo verá una persona/);
     for (const x of ['quiero hablar con alguien', 'Pásame con una persona', 'atención humana', 'un asesor', '¿me atiende alguien?', 'QUIERO UN HUMANO']) {
       expect(hablar(crear({ modeloDice: modelo('Hola.') }), ANA, mTexto(x)).avisos.length, x).toBeGreaterThanOrEqual(1);
     }
