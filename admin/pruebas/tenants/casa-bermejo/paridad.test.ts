@@ -55,7 +55,7 @@ const cadenas = (v: unknown, salida: string[] = []): string[] => {
 /** Lo que el cliente y el comercio LEEN: el cuerpo completo de cada mensaje y de cada aviso enviado a Meta. */
 const salientes = (r: ResultadoGuion): string[] => r.turnos.flatMap((t) => cadenas([t.mensajes, t.avisos]));
 /** Las claves de `datosDelTenant` del manifiesto de Casa Bermejo (E2): las únicas asignaciones nuevas admitidas en «Config base». */
-const DATOS_DEL_TENANT = ['esperaRafagaSeg', 'promptVoz', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos', 'marcaParaNegacion', 'palabrasNoNombre'];   // las dos últimas: la negación implícita de ser una IA en el texto libre (compuerta 2 del #1371, 18/12/2026)
+const DATOS_DEL_TENANT = ['esperaRafagaSeg', 'promptVoz', 'promptVozB', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos', 'marcaParaNegacion', 'palabrasNoNombre'];   // las dos últimas: la negación implícita de ser una IA en el texto libre (compuerta 2 del #1371, 18/12/2026)
 const NUNCA_ACREDITADO = /acreditad|verificad[oa] (el|tu|su) pago|recibimos (tu|su) pago/i;
 
 let ANTES: ResultadoGuion[];
