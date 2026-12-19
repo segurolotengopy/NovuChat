@@ -162,3 +162,43 @@ describe('datos reales del 19/12/2026, pedido en curso: lo informativo sale', ()
     expect(textos(t).join('\n')).not.toContain('Sobre lo que pediste');
   });
 });
+
+// Haiku real ×3 sobre la integración (19/12/2026): tres textos crudos BUENOS que el código tumbaba. Salen como casos fijos, en un catálogo con la forma del de la batería de 60.
+// CB-12: «… no está incluida. La diferencia …» se leía «incluida la» (una acción) al quitar la puntuación; CB-37: «la instalación corre por separado» se tomaba por una reserva;
+// CB-50: la primera oración empezaba con «Hola,» y el pulido común la quitaba entera como si fuera solo un saludo.
+describe('tercer ataque · Haiku real ×3 (19/12/2026): textos informativos que tienen que salir', () => {
+  const aire = (btu: string, extra: string, g = 36) => `Aire split de pared ${btu} BTU, frío/calor, ${extra}, kit completo con cañerías de cobre; no incluye la mano de obra de instalación. Garantía ${g} meses.`;
+  const CATALOGO = [
+    { id: 'aire-tcl-12', nombre: 'Aire acondicionado TCL 12.000 BTU / 3000 FG', area: 'Aires acondicionados', precio: 3300, descripcion: aire('12.000', 'On/Off, Wi-Fi') },
+    { id: 'aire-tcl-12-inverter', nombre: 'Aire acondicionado TCL 12.000 BTU Inverter / 3000 FG', area: 'Aires acondicionados', precio: 4200, descripcion: aire('12.000', 'Inverter, Wi-Fi') },
+    { id: 'aire-tcl-18', nombre: 'Aire acondicionado TCL 18.000 BTU / 4500 FG', area: 'Aires acondicionados', precio: 4950, descripcion: aire('18.000', 'On/Off, Wi-Fi') },
+    { id: 'aire-ika-18', nombre: 'Aire acondicionado IKA 18.000 BTU / 4500 FG', area: 'Aires acondicionados', precio: 4680, descripcion: aire('18.000', 'On/Off, Wi-Fi') },
+    { id: 'aire-iffalcon-24', nombre: 'Aire acondicionado iFFALCON 24.000 BTU / 6000 FG', area: 'Aires acondicionados', precio: 5280, descripcion: aire('24.000', 'On/Off, sin Wi-Fi', 12) },
+    { id: 'aire-tcl-24', nombre: 'Aire acondicionado TCL 24.000 BTU / 6000 FG', area: 'Aires acondicionados', precio: 6120, descripcion: aire('24.000', 'On/Off, Wi-Fi') },
+    { id: 'refrigerador-premier-120', nombre: 'Refrigerador Premier 120 litros', area: 'Heladeras', precio: 1900, descripcion: 'Una puerta. Garantía 12 meses.' },
+    { id: 'freezer-premier-199', nombre: 'Freezer Premier 199 litros', area: 'Freezers', precio: 2500, descripcion: 'Horizontal. Garantía 12 meses.' },
+    { id: 'parlante-jbl-partybox-120', nombre: 'Parlante JBL PartyBox 120', area: 'Parlantes', precio: 4200, descripcion: 'Bluetooth, luces LED. Garantía 6 meses.' },
+  ].map((p) => ({ ...p, moneda: 'BOB', activo: true, precioCentavos: p.precio * 100, stock: 5, disponible: true }));
+  const real = (dice: string, q: string) => hablar(crear({ catalogo: catalogoOk({ tienda: TIENDA }, CATALOGO), modeloDice: modelo(dice) }), ANA, mTexto(q));
+  const CASOS: { id: string; q: string; dice: string; sale: string[] }[] = [
+    { id: 'CB-12 corrida 1', q: 'Qué diferencia hay entre el aire iFFALCON 24000 y el TCL 24000?', dice: "¡Buena pregunta! Los dos son aires de 24.000 BTU (frío/calor, kit completo con cañerías de cobre y sin mano de obra de instalación incluida). La diferencia principal está en:\n\n• *iFFALCON 24.000 BTU:* On/Off (convencional), sin Wi-Fi, garantía de 12 meses. Precio: 5.280 Bs.\n• *TCL 24.000 BTU:* On/Off (convencional), con Wi-Fi, garantía de 36 meses. Precio: 6.120 Bs.\n\nSi buscas control desde el celular y más garantía, el TCL es la opción. Si priorizas el precio, el iFFALCON es más económico. ¿Para qué espacio lo necesitas? Así te ayudo a confirmar que el BTU sea el adecuado.", sale: ['La diferencia principal', 'sin Wi-Fi', 'Bs 6.120'] },
+    { id: 'CB-12 corrida 2', q: 'Qué diferencia hay entre el aire iFFALCON 24000 y el TCL 24000?', dice: "¡Buena pregunta! Ambos son aires split de pared de 24.000 BTU, frío/calor, con kit completo de instalación con cañerías de cobre (la mano de obra no está incluida). La diferencia principal está en la conectividad y la garantía:\n\n• *iFFALCON 24.000 BTU:* On/Off, sin Wi-Fi, garantía de 12 meses. Precio: 5.280 Bs.\n• *TCL 24.000 BTU:* On/Off, con Wi-Fi, garantía de 36 meses. Precio: 6.120 Bs.\n\nSi buscas control desde el celular y más tiempo de garantía, el TCL es la opción; si priorizas el precio más bajo, el iFFALCON es la alternativa. ¿Cuál te interesa y cómo prefieres recibirlo: retiro en tienda o envío?", sale: ['La diferencia principal', 'sin Wi-Fi', 'Bs 6.120'] },
+    { id: 'CB-12 corrida 3', q: 'Qué diferencia hay entre el aire iFFALCON 24000 y el TCL 24000?', dice: "¡Buena pregunta! Ambos son aires split de pared de 24.000 BTU, frío/calor y con kit completo de instalación con cañerías de cobre (la mano de obra no está incluida). La diferencia principal está en:\n\n• *iFFALCON 24.000 BTU:* On/Off (convencional), *sin Wi-Fi*, garantía de 12 meses. Precio: 5.280 Bs.\n• *TCL 24.000 BTU:* On/Off (convencional), *con Wi-Fi*, garantía de 36 meses. Precio: 6.120 Bs.\n\nSi lo que buscas es control desde el celular y más garantía, el TCL es la opción; si priorizas el precio más bajo sin Wi-Fi, el iFFALCON te queda más económico. ¿Para qué tamaño de espacio lo necesitas? 😊", sale: ['La diferencia principal', 'sin Wi-Fi', 'Bs 6.120'] },
+    { id: 'CB-37 corrida 1', q: 'Los aires TCL y el IFFALCON son frío/calor, tienen Wi-Fi y vienen con instalación?', dice: "¡Hola! Te respondo directo 😊\n\nLos aires TCL y el iFFALCON son frío/calor. Wi-Fi: los TCL sí lo tienen, pero el iFFALCON 24.000 BTU no tiene Wi-Fi. Todos incluyen kit completo de instalación con cañerías de cobre, pero NO incluyen la mano de obra de instalación: se venden el equipo con su kit y la instalación corre por separado.\n\n¿Qué ambiente quieres climatizar? Con eso te recomiendo el BTU adecuado. Si prefieres, también puedes pasar con un asesor humano para resolver tus dudas.", sale: ['son frío/calor', 'NO incluyen la mano de obra de instalación'] },
+    { id: 'CB-50 corrida 2', q: 'Tienen cocinas de 5 hornalla?', dice: "Hola, en este momento no contamos con cocinas: trabajamos únicamente con aires acondicionados, televisores, heladeras, freezers y parlantes JBL.\n\n¿Te interesa alguno de estos? Por ejemplo, tenemos heladeras Premier, freezers, o parlantes JBL PartyBox. Contame qué estás buscando y te paso precios y características 😊", sale: ['no contamos con cocinas', 'trabajamos únicamente con aires acondicionados'] },
+  ];
+  for (const k of CASOS) {
+    it(`${k.id}: el texto informativo sale, sin pase a recepción`, () => {
+      const t = real(k.dice, k.q);
+      const s = textos(t).join('\n');
+      for (const x of k.sale) expect(s).toContain(x);
+      expect(t.avisos.length).toBe(0);
+    });
+  }
+  it('NEGADO: lo que sigue siendo una acción no sale aunque se mire oración por oración («Te lo separé», «Ya quedó incluida la instalación»)', () => {
+    for (const dice of ['El Aire acondicionado TCL 24.000 BTU / 6000 FG tiene Wi-Fi. Te lo separé.', 'El Aire acondicionado TCL 24.000 BTU / 6000 FG tiene Wi-Fi. Ya quedó incluida la instalación.']) {
+      const s = textos(real(dice, '¿El TCL 24000 tiene Wi-Fi?')).join('\n');
+      expect(s).not.toMatch(/separ[eé]|incluida la instalaci/i);
+    }
+  });
+});

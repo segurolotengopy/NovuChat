@@ -16,6 +16,7 @@
 //   rxSinPreguntas(texto, norm)                  el texto SIN las oraciones que preguntan («¿…?») ni las que invitan a contestar («Si quieres, te cuento…», «Así te recomiendo…»); '' si no queda nada con letras.
 //   rxPrometeGestion(texto, palabras)            ¿alguna oración es una GESTIÓN (futuro, plazo, «voy a / déjame», un tercero que actúa, una 1.ª persona que actúa con alguien)? El turno pasa con recepción.
 //   rxSoloInforma(texto, palabras)               el texto sin las oraciones en 1.ª persona de acción, en futuro, de un tercero que actúa o donde el asistente dice quién es ('' si no queda nada).
+//   rxSinSaludoPegado(texto)                    el texto sin un «Hola,» pegado al comienzo de una oración que sigue informando (el pulido común quitaría la oración entera).
 //   rxSinAnuncioColgado(texto)                   el texto sin la última oración si termina en «:» (lo que anunciaba se quitó o se recortó).
 //   rxSinLiterales(texto, literales)             el texto sin las apariciones literales de unos datos del comercio (dirección, horario), antes de buscar cifras sin respaldo.
 //   rxConTextoUtil(util, cuerpo)                 lo útil del modelo antes del pase a recepción, si cabe.
@@ -360,6 +361,11 @@ function rxSoloInforma(texto, palabras) {
   const t = lineas.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   return /[a-z0-9]/i.test(rxPliegue(t)) ? t : '';
 }
+// Sin el SALUDO PEGADO al comienzo de la primera oración («Hola, en este momento no contamos con cocinas: …»): el pulido común quita ENTERA una primera oración que empieza saludando
+// (cuenta como saludo solo), y con ella lo que informaba (Haiku real ×3, CB-50, 19/12/2026). Se quita solo el saludo; lo que sigue queda, con mayúscula.
+function rxSinSaludoPegado(texto) {
+  return String(texto === undefined || texto === null ? '' : texto).replace(/^(\s*[¡!]?\s*)(?:hola|buen[oa]s?(?:\s+(?:d[ií]as|tardes|noches))?)\s*,\s*(?=(?:\S+\s+){2,}\S)(\p{L})/iu, (x, a, b) => a + b.toUpperCase());
+}
 // Sin el ANUNCIO COLGADO del final («… Y para cerrar, ¿cómo prefieres recibirlo:»): si un texto termina en «:», lo que anunciaba se quitó o se recortó; esa última oración se va (o sale entera o no sale).
 function rxSinAnuncioColgado(texto) {
   let t = String(texto === undefined || texto === null ? '' : texto).trimEnd();
@@ -437,11 +443,12 @@ function rxSoloCortesia(textoCliente, norm) {
 // el candado es por lo que el código HIZO, y esta red sostiene que el texto libre no diga lo contrario. Es un léxico del castellano, ancho a propósito (un falso positivo solo devuelve la respuesta al código).
 const RX_RE_ACCION = new RegExp('\\b(?:' + [
   'agregu[e]', 'agregad[oa]s?', 'he agregado', 'anad[i]', 'anadid[oa]s?', 'inclui', 'incluid[oa]s? (?:el|la|los|las|tu|su)', 'te (?:lo |la )?inclui', 'sume', 'sumad[oa]s?', 'puse', 'he puesto', 'te (?:he )?puesto',
-  'deje', 'te (?:lo |la )?deje', 'guarde', 'anote', 'anotad[oa]s?', 'cargue', 'cargad[oa]s?', 'apunte', 'apuntad[oa]s?', 'reserve', 'reservad[oa]s?', 'separe', 'separad[oa]s?', 'incorpor\\w*', 'tome nota',
+  'deje', 'te (?:lo |la )?deje', 'guarde', 'anote', 'anotad[oa]s?', 'cargue', 'cargad[oa]s?', 'apunte', 'apuntad[oa]s?', 'reserve', 'reservad[oa]s?', 'separe', '(?<!por )separad[oa]s?', 'incorpor\\w*', 'tome nota',
   'asegure', 'marque', 'te regalo', 'quedo (?:el|la|los|las|tu|su|en)', 'quedaron (?:el|la|los|las|tu|su|en)', 'es tuy[oa]s?', 'es suy[oa]s?', 'son tuy[oa]s', 'son suy[oa]s', 'ya tienes', 'ya tiene', 'cuentas? con (?:el|la|los|las|tu|su)', 'consideralo', 'consideralo hecho', 'hecho', 'listo', 'lista para', 'resuelto',
   'a tu orden', 'a su orden', 'tu pedido', 'su pedido', 'tu carrito', 'su carrito', 'tu compra', 'su compra', 'algo mas', 'ok va', '^va (?:el|la|los|las)',
 ].join('|') + ')\\b');
-function rxAfirmaAccion(texto, norm) { return RX_RE_ACCION.test(norm(String(texto === undefined || texto === null ? '' : texto))); }
+// Se mira ORACIÓN POR ORACIÓN (Haiku real ×3, 19/12/2026): sin puntuación, «… no está incluida. La diferencia …» se leía «incluida la» y una comparación sin ninguna acción caía. «Por separado» es un adverbio, no una reserva.
+function rxAfirmaAccion(texto, norm) { return String(texto === undefined || texto === null ? '' : texto).split(/[.!?¡¿;:\n()]+/).some((o) => RX_RE_ACCION.test(norm(o))); }
 
 // Las palabras con sentido de un texto (cuatro letras o más, fuera del relleno y de la cortesía), en sus variantes de singular y plural.
 function rxPalabras(texto, norm) {
