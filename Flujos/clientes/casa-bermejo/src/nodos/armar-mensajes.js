@@ -184,6 +184,15 @@ if (puerta.ruta === 'sigue') {
   } else if (tipoDePlan === 'baja') {
     // La confirmación de la baja: UN texto fijo (sin saludo, sin botón, sin aviso); el `no_contactar` ya viajó con el entrante (si fue una nota de voz, `t.texto` iba vacío: el evento viaja en el reporte de ESTE mensaje saliente). La ficha y el carrito no se tocan.
     msgs = [texto(bjTextoBaja(c.base && c.base.tratamiento === 'usted' ? vdTextoFijo('bajaUsted') : undefined), d.porVoz === true ? { evento: 'no_contactar' } : undefined)];
+  } else if (tipoDePlan === 'texto_codigo') {
+    // CB-59 y CB-60 (batería de Silvana, 19/12/2026): el texto lo arma el código con los datos `d.retomar*` y `d.costoPedido*`; el carrito y el paso de datos no se tocan. Un mensaje, como antes.
+    const lsTc = pedConNombres(fichaAntes.carrito, c.vendibles);
+    msgs = [texto(c.plan.texto_codigo === 'costo'
+      ? fgT('costoPedido', { MONTO: montoCat(vcTotalCentavos(vcLineas(fichaAntes.carrito, c.vendibles, vxTopesDelCarrito()).lineas)) })
+      : fgT('retomar', { PEDIDO: lsTc.map((l) => l.nombre).join(', ') }))];
+  } else if (tipoDePlan === 'despedida') {
+    // CB-47 (batería de Silvana, 19/12/2026): un «gracias» solo, con el pedido vacío y ya saludado: despedida breve que deja al cliente a disposición (dato `d.despedida*`); nunca reabre el menú. Un mensaje, el mismo que antes daba la pregunta fija.
+    msgs = [texto(fgT('despedida'))];
   // UBICACIÓN Y HORARIO DE LA TIENDA (25/11/2026): la dirección en texto, el enlace de Maps como botón «Ver ubicación» y el horario: UN mensaje, todo del dato del comercio (nada inventado). Un `cmEnlace` solo deja pasar https.
   } else if (tipoDePlan === 'ubicacion_tienda') {
     const u = vxTi.ubicacion(c.base, cnPrimero('Traer catálogo'), cfg);

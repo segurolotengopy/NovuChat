@@ -237,7 +237,15 @@ export const DIFERENCIAS_CUERPO_DEL_MODELO: DiferenciaDeclarada[] = Object.entri
  */
 const PORQUE_HAIKU = 'Haiku 5.5, orden de Andres 18/12/2026: la conversación pasa de Gemini a Claude Haiku 5.5 (opción `modelo` del armador): cambian la llamada y su cuerpo (formato de Anthropic, sistema con caché), no lo que reciben el cliente ni el comercio';
 export const DIFERENCIAS_HAIKU: DiferenciaDeclarada[] = Object.entries(TURNOS_CON_CUERPO_NUEVO).flatMap(([guion, turnos]) => turnos.flatMap((turno) => ['llamadas', 'modelo'].map((campo) => ({ guion, turno, campo, porque: PORQUE_HAIKU, autorizadoPor: 'Andres, orden del 18/12/2026 (Claude Haiku 5.5 en Casa Bermejo)' }))));
-export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [...DIFERENCIAS_ANTERIORES, ...DIFERENCIAS_CUERPO_DEL_MODELO, ...DIFERENCIAS_HAIKU];
+/** Batería de 60 casos de Silvana, carril CÓDIGO (19/12/2026): el texto del grupo de WhatsApp es el de Silvana («¡Hola, bienvenido desde el Live! 🙌 …», caso CB-45). Solo cambia ese texto fijo en los tres turnos del guion `grupo-de-whatsapp`. */
+const PORQUE_SILVANA_CODIGO = 'Batería de Silvana CB-45 (19/12/2026): el texto fijo del grupo de WhatsApp dice lo que ella espera («¡Hola, bienvenido desde el Live! …» con el enlace)';
+const CAMPOS_GRUPO: Record<number, string[]> = {
+  1: ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.image.caption', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.image.caption'],
+  2: ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.image.caption', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.image.caption'],
+  3: ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body'],
+};
+export const DIFERENCIAS_SILVANA_CODIGO: DiferenciaDeclarada[] = Object.entries(CAMPOS_GRUPO).flatMap(([turno, campos]) => campos.map((campo) => ({ guion: 'grupo-de-whatsapp', turno: Number(turno), campo, porque: PORQUE_SILVANA_CODIGO, autorizadoPor: 'Andres, orden del 19/12/2026 (batería de Silvana, carril código)' })));
+export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [...DIFERENCIAS_ANTERIORES, ...DIFERENCIAS_CUERPO_DEL_MODELO, ...DIFERENCIAS_HAIKU, ...DIFERENCIAS_SILVANA_CODIGO];
 
 // ------------------------------------------------------------------------------------------------ el miniCRM (dobles de Google Sheets)
 const AQUI = dirname(fileURLToPath(import.meta.url));

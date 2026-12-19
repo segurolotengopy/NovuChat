@@ -18,7 +18,7 @@ import { hallazgosDeLaRafaga, NODOS_DE_LA_RAFAGA, quitarRafaga } from '../../../
 import { OPCIONES_DE_LA_RAFAGA } from '../../../../Flujos/clientes/casa-bermejo/construir.mjs';
 import { PRODUCCION } from './mundo';
 import {
-  DIFERENCIAS_ANTERIORES, DIFERENCIAS_CUERPO_DEL_MODELO, DIFERENCIAS_DECLARADAS, DIFERENCIAS_HAIKU, GUIONES, GUIONES_PENDIENTES, canonico, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
+  DIFERENCIAS_ANTERIORES, DIFERENCIAS_CUERPO_DEL_MODELO, DIFERENCIAS_DECLARADAS, DIFERENCIAS_HAIKU, DIFERENCIAS_SILVANA_CODIGO, GUIONES, GUIONES_PENDIENTES, canonico, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
   type DiferenciaDeclarada, type ResultadoGuion,
 } from './paridad';
 
@@ -228,7 +228,8 @@ describe('5. la tabla de diferencias declaradas solo puede achicarse', () => {
   });
   it('los ajustes de Silvana n.º 6 y n.º 2 (18/12/2026) declaran SOLO el cuerpo del modelo (`llamadas` y `modelo`), en 130 turnos, y nada de lo que reciben el cliente o el comercio', () => {
     expect(DIFERENCIAS_CUERPO_DEL_MODELO).toHaveLength(130 * 2);
-    expect(DIFERENCIAS_DECLARADAS).toHaveLength(DIFERENCIAS_ANTERIORES.length + DIFERENCIAS_CUERPO_DEL_MODELO.length + DIFERENCIAS_HAIKU.length);
+    expect(DIFERENCIAS_DECLARADAS).toHaveLength(DIFERENCIAS_ANTERIORES.length + DIFERENCIAS_CUERPO_DEL_MODELO.length + DIFERENCIAS_HAIKU.length + DIFERENCIAS_SILVANA_CODIGO.length);
+    expect(DIFERENCIAS_SILVANA_CODIGO).toHaveLength(12);   // batería de Silvana, carril código (19/12/2026): solo el texto del grupo de WhatsApp, en tres turnos
     expect([...new Set(DIFERENCIAS_CUERPO_DEL_MODELO.map((d) => d.campo))].sort()).toEqual(['llamadas', 'modelo']);
     for (const d of DIFERENCIAS_CUERPO_DEL_MODELO) { expect(typeof d.turno).toBe('number'); expect(d.porque).toMatch(/Ajuste de Silvana n\.º 6 y n\.º 2, botón de Andres 17\/12\/2026/); expect(GUIONES.map((g) => g.nombre)).toContain(d.guion); }
   });
