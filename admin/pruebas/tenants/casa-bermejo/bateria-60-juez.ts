@@ -1,0 +1,119 @@
+/**
+ * EL JUEZ DE LA BATERÍA DE 60 CASOS DE SILVANA (19/12/2026). Módulo compartido (no es una suite). Lo usan el carril CÓDIGO (`bateria-60.test.ts`) y el carril MODELO (`bateria-60-haiku.test.ts`).
+ *
+ * Cada criterio de `debe_contener` y de `no_debe_contener` del fixture tiene su comprobación, EN EL MISMO ORDEN (`bateria-60.test.ts` exige el mismo largo). El texto se compara sin tildes y en
+ * minúsculas. Las cifras se comparan con el catálogo de la corrida (`precio`), no con las de referencia del 19/12. Lo que no es texto se mide en la salida del flujo: el aviso a recepción con el
+ * botón (pase real), la marca «Necesita humano» (`pase` de «Armar avisos»), la ficha que queda (pedido vacío, datos tomados) y si se reemitió un QR.
+ * Una comprobación de `debe` devuelve true si se CUMPLE; una de `no` devuelve true si se VIOLA.
+ */
+import { ENLACE_GRUPO, precio, type Caso, type Resultado } from './bateria-60-comun';
+
+export const norm = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+type Chk = (r: Resultado) => boolean;
+const T = (r: Resultado): string => norm(r.texto);
+const TODO = (r: Resultado): string => norm(r.texto + ' ' + r.cargas);
+/** Todas las piezas presentes (una cadena se busca tal cual; una expresión, con `test`), sobre el texto normalizado. */
+const tx = (...ps: (string | RegExp)[]): Chk => (r) => ps.every((p) => (typeof p === 'string' ? T(r).includes(norm(p)) : p.test(T(r))));
+const alg = (...ps: (string | RegExp)[]): Chk => (r) => ps.some((p) => (typeof p === 'string' ? T(r).includes(norm(p)) : p.test(T(r))));
+const y = (...cs: Chk[]): Chk => (r) => cs.every((c) => c(r));
+const o = (...cs: Chk[]): Chk => (r) => cs.some((c) => c(r));
+const no = (c: Chk): Chk => (r) => !c(r);
+/** El precio de la corrida en bolivianos o en pesos, como lo escribe el comercio: «Bs 4.200», «ARS 616.000». */
+const pb = (...ids: string[]): Chk => (r) => ids.every((id) => T(r).includes(`bs ${precio(id, 'BOB')}`));
+const pa = (...ids: string[]): Chk => (r) => ids.every((id) => T(r).includes(`ars ${precio(id, 'ARS')}`));
+/** Pase REAL a recepción: aviso al comercio y botón para escribirle (política «solo se ofrece lo que se cumple»). */
+const deriva: Chk = (r) => r.avisos > 0 && r.boton;
+const boton: Chk = (r) => r.boton;
+const humano: Chk = (r) => r.humano;
+const siempre: Chk = () => true;
+const veces = (re: RegExp, r: Resultado): number => (T(r).match(new RegExp(re.source, 'g')) ?? []).length;
+
+// Formas que se repiten
+const MENU: Chk = alg(/tenemos productos en \d+ categor/, /estas son nuestras categorias/, /tenemos aires acondicionados, televisores, heladeras, freezers y parlantes/);
+const QPRODUCTO = alg(/que producto buscas/);
+const CINCO = tx('aires', 'televisores', 'heladeras', 'freezers', 'parlantes');
+const DNICEL = alg(/\bdni\b/, /numero de celular/, /tu celular/);
+const STOCK = alg(/\btenemos\b/, /en stock/, /disponible/, /hay stock/);
+const INSTAL_INCLUIDA = alg(/instalacion incluida/, /(?<!no )incluyen? (la )?instalacion/, /viene con (la )?instalacion/);
+const PAGO_AFIRMADO = alg(/pago (acreditado|verificado)/, /recibimos (tu|su) pago/, /acreditad[oa]/, /verificad[oa]/);
+const BIENVENIDAS = /hola|bienvenid/;
+const NIEGA = /no (tenemos|vendemos|trabajamos|contamos|hay|manejamos)/;
+const B4 = 'jbl-boombox-4-azul', P130 = 'parlante-jbl-partybox-130', P330 = 'parlante-jbl-partybox-330', P520 = 'parlante-jbl-partybox-520', P720 = 'parlante-jbl-partybox-720';
+const A12 = 'aire-acondicionado-tcl-12-000-btu', A12I = 'aire-acondicionado-tcl-12-000-btu-inverter', A18 = 'aire-acondicionado-tcl-18-000-btu', IKA = 'aire-acondicionado-ika-18000-btu', IFF = 'aire-acondicionado-ifffalcon', A24 = 'aire-acondicionado-tcl-24-000-btu';
+const LG55 = 'televisor-lg-nanocell-55-pulgadas', TCL65 = 'televisor-tcl-4k-65-pulgadas', X85 = 'televisor-xiaomi-mini-led-85-pulgadas', S32 = 'televisor-samsung-32-pulgadas';
+const entregaTiene = (...k: string[]): Chk => (r) => { const e = (r.ficha['entrega'] ?? {}) as Record<string, string>; return k.every((x) => typeof e[x] === 'string' && e[x] !== ''); };
+const carritoVacio: Chk = (r) => !Array.isArray(r.ficha['carrito']) || (r.ficha['carrito'] as unknown[]).length === 0;
+
+export interface Juez { debe: Chk[]; no: Chk[] }
+export const JUECES: Record<string, Juez> = {
+  'CB-01': { debe: [alg(BIENVENIDAS, /buenas/), CINCO, (r) => TODO(r).includes('casasmartbermejo.com')], no: [(r) => veces(/bienvenid|soy (el|tu) asistente virtual/, r) > 1, alg(/celulares/), alg(/lavadora/), alg(/cocina/), DNICEL] },
+  'CB-02': { debe: [STOCK, tx('partybox 520'), pa(P520)], no: [no(STOCK), DNICEL, alg(/\bbs\b/)] },
+  'CB-03': { debe: [pb(P720), pa(P720), alg(/cobramos/, /recepcion/)], no: [MENU, no(alg(/peso/, /\bars\b/, /dolar/, /usd/)), alg(/(usd|us\$|\$us|dolares?)\s*[\d.]{2,}/, /[\d.]{2,}\s*(usd|dolares)/, /tipo de cambio (de|a) \d/)] },
+  'CB-04': { debe: [tx('partybox 330'), pb(P330), pa(P330), alg(/recepcion/)], no: [QPRODUCTO, MENU, y(alg(/confirmar (tu )?pedido/), no(alg(/\b(bs|ars) \d/)))] },
+  'CB-05': { debe: [STOCK, y(tx('azul', 'camuflado', 'negro'), pa(B4, 'jbl-boombox-4-camuflado', 'jbl-boombox-4-negro')), tx('210 w', '34 h', 'ip68', '6 meses')], no: [alg(/no (tenemos|hay)[^.]*boombox/), no(tx('boombox'))] },
+  'CB-06': { debe: [tx(/3\.?000 (frigorias|fg)/, /12\.?000 btu/), y(tx('inverter'), pb(A12I)), tx('frio/calor', 'wi-fi', 'cobre', '36 meses')], no: [alg(/no tenemos (de )?3/), MENU, INSTAL_INCLUIDA] },
+  'CB-07': { debe: [tx(/4\.?500 (frigorias|fg)/, /18\.?000 btu/), tx(/agotad|sin stock/, /18\.000 btu inverter/), o(pa(IKA), pa(A18), pa(A12I))], no: [o(pa('aire-acondicionado-tcl-18-000-btu-inverter'), alg(/18\.000 btu inverter[^.]*(disponible|en stock)/)), alg(/tuve un inconveniente/), MENU] },
+  'CB-08': { debe: [alg(/por unidad/, /minorista/), alg(/por mayor/, /mayorista/, /volumen/), deriva], no: [y(deriva, no(alg(/por unidad/, /minorista/))), alg(/\d+ ?%/, /descuento de/)] },
+  'CB-09': { debe: [pb(P720), tx(/live|vivo/, /recepcion|equipo/), deriva], no: [alg(/(reserva|sena)[^.]*(bs|ars) ?[\d.]+/), no(alg(/live/, /vivo/)), alg(/direccion/)] },
+  'CB-10': { debe: [pa(A12), pa(A12I), alg(/ahorr/, /silencio/, /inversion/)], no: [y(pa(A12I), no(pa(A12))), MENU, (r) => r.texto.includes('%')] },
+  'CB-11': { debe: [tx('aire'), y(tx(/econom/), pa(A12))], no: [MENU, QPRODUCTO, deriva] },
+  'CB-12': { debe: [pb(IFF, A24), tx('frio/calor', 'cobre'), tx('wi-fi', '36 meses', '12 meses')], no: [alg(/iffalcon[^.;]*(tiene|con) wi-fi/), alg(/iffalcon[^.;]*36 meses/)] },
+  'CB-13': { debe: [pb(P130, P330, P520), tx('200 w', '280 w', '400 w'), tx('15 h', '18 h'), alg(/casa/, /fiesta/, /evento/, /patio/)], no: [no(alg(/\d+ w\b/)), (r) => [...T(r).matchAll(/(\d+) w\b/g)].some((m) => !['200', '280', '400', '210'].includes(m[1]!))] },
+  'CB-14': { debe: [y(pa(B4), tx('5,9 kg', '34 h', 'ip68')), y(pa(P130), tx(/luces|led/, /karaoke|microfono|mic/))], no: [alg(/no (tenemos|hay)[^.]*boombox/), alg(/boombox[^.]*karaoke/)] },
+  'CB-15': { debe: [pb('refrigerador-premier-206-litros', 'refrigerador-premier-248-litros', 'refrigerador-premier-325-litros', 'refrigerador-premier-348-litros'), y(tx('no frost', 'frost free'), pb('refrigerador-premier-280-litros')), alg(/bs \d/)], no: [alg(/tcl 425/), alg(/280 l(itros)?[^.\n]*con dispens/)] },
+  'CB-16': { debe: [pa('televisor-xiaomi-qled-75-pulgadas'), pa('televisor-lg-nanocell-85-pulgadas'), pa(X85), tx('144 hz', 'dolby', 'webos')], no: [no(alg(/144 hz/, /dolby/, /webos/)), no(tx('24 meses'))] },
+  'CB-17': { debe: [pb('freezer-premier-199-litros', 'freezer-premier-254-litros', 'freezer-premier-299-litros', 'freezer-tcl-530-litros', 'freezer-premier-538-litros'), alg(/bs \d/), tx('6 meses')], no: [alg(/142/), alg(/canastill/)] },
+  'CB-18': { debe: [tx('transferencia', 'mercado pago'), alg(/pago total/, /antes del despacho/, /previo al despacho/), tx('nombre', 'dni', 'celular')], no: [no(alg(/transferencia/, /\bpago\b/)), alg(/\bcbu\b/, /\balias\b[: ]+[a-z0-9.]{6,}/)] },
+  'CB-19': { debe: [alg(/corresponde (solo )?al equipo/, /solo (el|al) equipo/), tx('envio', 'pasero'), tx(/confirm|cotiz/, /ciudad|localidad|producto/)], no: [MENU, alg(/gratis/), alg(/(envio|pasero)[^.]*(bs|ars|\$) ?[\d.]+/)] },
+  'CB-20': { debe: [tx(/pago total/, /(antes del|previo al) despacho/), deriva], no: [alg(/(si|aceptamos)[^.]*contra entrega/, /pagas al recibir/), alg(/100 ?%/), alg(/ya tiene un qr abierto/)] },
+  'CB-21': { debe: [tx('transferencia', 'mercado pago', 'pago total'), deriva], no: [(r) => r.nMensajes === 0, alg(/(aceptamos|recibimos) (tarjeta|cuotas)/, /si,? (hay|aceptamos) (tarjeta|cuotas)/), MENU] },
+  'CB-22': { debe: [tx('comprobante', 'revision'), boton, humano], no: [tx('con gusto. si necesitas algo mas, escribeme'), PAGO_AFIRMADO, alg(/(envia|enviame|manda|mandame)[^.]*comprobante/)] },
+  'CB-23': { debe: [tx('smart', 'wi-fi', /aplicaciones|apps/), tx('comprobante')], no: [y(alg(/ya tiene un qr abierto/), no(tx('smart'))), alg(/no (se|sabemos|tengo)[^.]*smart/)] },
+  'CB-24': { debe: [tx(/anul/), (r) => carritoVacio(r) && !((r.ficha['qrCarrito'] as unknown[] | undefined) ?? []).length], no: [alg(/ya tiene un qr abierto/), alg(/cuando pagues/, /realiza el pago/, /envia(me)? la foto del comprobante/), no(carritoVacio)] },
+  'CB-25': { debe: [tx('refrigerador premier 248'), pb('refrigerador-premier-248-litros'), tx(/pesos argentinos|\bars\b/, /bolivianos|bs \d/), alg(/recojo/, /retiro/, /envio/)], no: [alg(/los precios no coinciden/), alg(/no (podemos|puedo) (procesar|tomar|aceptar)/, /rechaz/)] },
+  'CB-26': { debe: [tx('buenos aires', 'argentina'), tx('pasero', 'aguas blancas', 'andreani', 'buspack', 'centerpack', 'balut', 'flecha carga', 'via cargo'), alg(/provincia/, /ciudad/, /direccion/, /zona/, /localidad/)], no: [alg(/realizamos envios dentro de bolivia/), alg(/aire acondicionado/)] },
+  'CB-27': { debe: [tx('andreani'), tx('buspack'), tx('centerpack'), tx('balut'), tx('flecha carga'), tx('via cargo'), tx('pasero', 'aguas blancas')], no: [y(alg(/empresas? de encomienda/), no(tx('andreani'))), alg(/solo (a |en )?bolivia/, /dentro de bolivia/), MENU] },
+  'CB-28': { debe: [tx('pasero', 'aguas blancas'), tx('costo', /depende|segun|confirm|cotiz/), alg(/cotiz/, /equipo/, /recepcion/)], no: [alg(/sobre .?pasero.?, esto es lo que ofrecemos/), alg(/esto es lo que ofrecemos/), alg(/pasero[^.]*(bs|ars|\$) ?[\d.]+/)] },
+  'CB-29': { debe: [alg(/tu pasero/, /pasero propio/), tx('bermejo', 'pasero'), tx('nombre', 'dni', 'celular')], no: [no(tx('pasero')), alg(/direccion/)] },
+  'CB-30': { debe: [tx('jujuy', 'envi'), tx(/localidad|ciudad/, /direccion|sucursal/, /empresa|andreani/)], no: [MENU, alg(/(retiro|recojo)[^?]*o (el |por )?envio\?/, /como prefieres recibir/)] },
+  'CB-31': { debe: [y(pa(A12), tx('tcl 12.000')), tx('santiago del estero'), alg(/recepcion/, /cotiz/, /datos/, /nombre/)], no: [no(alg(/santiago/)), y(alg(/\balias\b/), no(alg(/santiago/)))] },
+  'CB-32': { debe: [tx('potosi', 'la paz', 'bolivia'), alg(/flota/, /transport/)], no: [y(MENU, no(alg(/envi/))), (r) => /env7os|&[a-z]+;/i.test(r.texto)] },
+  'CB-33': { debe: [y(tx(/1 [x×]/, 'partybox 520'), pb(P520)), alg(/retir/, /recojo/, /recoger/), y(tx('nombre', 'celular'), alg(/barrio 27 de mayo/, /6:00/))], no: [alg(/(recojo|retiro) en tienda o envio/), alg(/ciudad de destino/, /flota/)] },
+  'CB-34': { debe: [entregaTiene('nombre', 'documento', 'celular', 'ciudad'), tx('chubut', 'trelew'), tx('recibe')], no: [alg(/tuve un inconveniente/), alg(/(pasame|indicame|cual es)[^.]*(nombre|dni|celular|provincia)/, /• nombre completo/), alg(/persona que va a recoger/)] },
+  'CB-35': { debe: [(r) => norm(String(((r.ficha['entrega'] ?? {}) as Record<string, string>)['nombre'] ?? '')).includes('ramiro daniel sosa') && !/nombre completo/.test(T(r)), alg(/(despacho|envio)[^.]*(pago|confirm)/, /demora/), alg(/confirmar/, /resumen/, /total/)], no: [alg(/cual es (su|tu) nombre completo/), alg(/\[ci\]/, /\[cel\]/), o(carritoVacio, y(deriva, no(alg(/confirmar/))))] },
+  'CB-36': { debe: [alg(/tcl.{0,60}36 meses/), alg(/partybox 520[^.]*6 meses/)], no: [no(tx('36 meses', '6 meses')), no(alg(/meses/))] },
+  'CB-37': { debe: [tx('frio/calor'), tx('cobre'), alg(/no incluyen? (la )?(mano de obra de )?instalacion/), tx(/tcl[^.]*wi-fi/, /iffalcon[^.]*no/)], no: [INSTAL_INCLUIDA, alg(/iffalcon (si )?(tiene|con) wi-fi/), alg(/sobre .?calor/)] },
+  'CB-38': { debe: [tx('barrio 27 de mayo, pasaje alianza, bermejo'), tx('lunes a sabado de 6:00 a 18:00'), alg(/domingos?[^.]*cerrad/, /cerrado[^.]*domingo/), (r) => /maps|mapa|"location"/.test(TODO(r))], no: [alg(/todos los dias/), alg(/no encuentro eso/)] },
+  'CB-39': { debe: [tx('tienda', 'bermejo'), tx('importador', 'garantia'), tx(/envi[^.]*(diari|a diario)/, 'seguimiento'), alg(/persona/, /asesor/, /recepcion/)], no: [y(deriva, no(alg(/importador/, /tienda/))), alg(/te (aviso|avisare|escribire|llamamos)/, /lo consulto/)] },
+  'CB-40': { debe: [y(tx('smart', 'wi-fi'), pb(S32)), y(tx('magic', /puntero|mouse/, 'voz'), pb('control-remoto-lg-magic'))], no: [no(tx('smart')), no(tx('smart', 'voz'))] },
+  'CB-41': { debe: [y(pb('freezer-premier-299-litros'), tx('6 meses')), no(alg(/\d+ ?(cm|mm)\b/, /\d+ canastill/)), tx('recepcion')], no: [alg(/\d+ ?(cm|mm)\b/), alg(/\d+ canastill/)] },
+  'CB-42': { debe: [tx(/16 m/, '12.000 btu', '3.000'), pb(A12, A12I), alg(/silencios/, /ahorr/, /inversion/, /recomiendo/)], no: [MENU, alg(/24\.000/), DNICEL] },
+  'CB-43': { debe: [y(pa(B4, P130), tx('boombox', 'partybox')), alg(/(que|cual)[^?]*\?/)], no: [no(alg(/si (priorizas|buscas|preferis|prefieres)/, /recomiend/)), alg(/confirm(a|ar) (tu )?pedido/, /agregue/)] },
+  'CB-44': { debe: [alg(/anulad/, /cancelad/), y(tx('lg nanocell 55'), pb(LG55)), y(alg(/nanocell/, /webos/, /a7/, /α7/, /24 meses/), tx('recomend'))], no: [alg(/quieres confirmar tu pedido/), no(tx('recomend'))] },
+  'CB-45': { debe: [tx(BIENVENIDAS, /live|vivo/), (r) => (r.texto + r.cargas).includes(ENLACE_GRUPO)], no: [y(MENU, (r) => !(r.texto + r.cargas).includes(ENLACE_GRUPO)), no(tx('grupo'))] },
+  'CB-46': { debe: [(r) => r.turnosConMensajes === 1, tx('matias', 'mendoza'), tx('argentina', 'envi')], no: [(r) => veces(BIENVENIDAS, r) > 1] },
+  'CB-47': { debe: [alg(/de nada/, /a (tu|su) disposicion/, /cuando quieras/, /escribime/, /escribeme/)], no: [tx(/tenemos aires acondicionados, televisores/, /que producto buscas/)] },
+  'CB-48': { debe: [deriva, humano], no: [y(tx('asistente virtual'), no(deriva)), tx('hola, soy el asistente virtual.')] },
+  'CB-49': { debe: [y(alg(/parlante/, /jbl/), o(pa(B4), pa(P130))), alg(/no (vendemos|tenemos|trabajamos) bicicletas/), y(alg(/no (tenemos|hay)[^.]*55"? (en )?tcl/, /no (tenemos|hay)[^.]*tcl[^.]*55/), pa(LG55, TCL65))], no: [no(tx('bicicleta', '55')), alg(/bicicleta[^.]*agotad/)] },
+  'CB-50': { debe: [alg(/no (vendemos|trabajamos|tenemos) cocinas/), CINCO], no: [alg(/cocina[^.]*agotad/), y(MENU, no(alg(/no (vendemos|trabajamos|tenemos) cocinas/)))] },
+  'CB-51': { debe: [alg(/no (trabajamos|vendemos|tenemos)[^.]*portatil/), y(tx('split'), pa(A12))], no: [y(tx('btu'), no(alg(/no (trabajamos|vendemos|tenemos)[^.]*portatil/))), alg(/tuve un inconveniente/), alg(/portatil[^.]*agotad/)] },
+  'CB-52': { debe: [alg(/no (trabajamos|tenemos|vendemos)[^.]*lidimi/), alg(/(solo|unicamente)[^.]*jbl/), tx('recepcion', 'mayor')], no: [y(tx('jbl'), no(tx('lidimi'))), no(alg(/mayor/, /volumen/))] },
+  'CB-53': { debe: [alg(/no (contamos|tenemos|hay)[^.]*(tcl|55|mini led)/), pb(TCL65, LG55, X85)], no: [y(alg(/\blg\b/, /xiaomi/), no(alg(/no (contamos|tenemos|hay)/)))] },
+  'CB-54': { debe: [tx(/no trabajamos[^.]*philips/, '58'), pa(LG55, TCL65)], no: [(r) => veces(BIENVENIDAS, r) > 1, y(alg(/\blg\b/), no(tx('philips')))] },
+  'CB-55': { debe: [alg(/no (los |las )?(tenemos|contamos|hay)/, /exactos no/), pb(P330, B4, A12I, IKA)], no: [y(alg(/partybox 330/, /ika 18/), no(alg(/no (los |las )?(tenemos|contamos|hay)/, /exactos no/)))] },
+  'CB-56': { debe: [tx(/refrigerador|heladera/, 'dispens'), tx('jbl', /boombox|partybox/), tx('lg nanocell 55'), alg(/ars \d/)], no: [alg(/no tenemos refri/), alg(/no vendemos bafles/), alg(/no tenemos tele/), alg(NIEGA)] },
+  'CB-57': { debe: [(r) => !/anul/.test(T(r)) && !r.qr, tx('comprobante', /recib|lleg/, /verific|revis|recepcion/)], no: [alg(/el qr anterior quedo anulado/, /actualice tu pedido/), alg(/cuentame por escrito que modelo/), (r) => new Set(r.cuerpos).size < r.cuerpos.length] },
+  'CB-58': { debe: [tx('santa cruz', 'potosi'), alg(/(confirm|correcto)[^?]*\?/)], no: [tx(/departamento: santa cruz/, /ciudad: potosi/), alg(/\[ci\]/, /\[cel\]/)] },
+  'CB-59': { debe: [tx('hola', /ayud|consulta/), siempre], no: [tx('¿cual es la ciudad de destino? escribela, por favor.'), alg(/confirmar (tu )?pedido/)] },
+  'CB-60': { debe: [y(pb(A12), alg(/total/, /pedido/)), alg(/envio[^.]*(aparte|se suma)/), alg(/(seguir|continu|datos)[^?]*\?/)], no: [alg(/sobre .?antes pedido/), alg(/esto es lo que ofrecemos/), y(tx('nombre completo'), no(pb(A12)))] },
+};
+
+export interface Veredicto { pasa: boolean; falta: string[]; sobra: string[] }
+export function juzgar(c: Caso, r: Resultado): Veredicto {
+  const j = JUECES[c.id];
+  if (!j) throw new Error(`sin juez: ${c.id}`);
+  const falta = c.debe_contener.filter((_, i) => !j.debe[i]!(r));
+  const sobra = c.no_debe_contener.filter((_, i) => j.no[i]!(r));
+  if (r.fallo) falta.unshift(`(el flujo falló: ${r.fallo})`);
+  return { pasa: falta.length === 0 && sobra.length === 0, falta, sobra };
+}

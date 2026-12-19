@@ -1,0 +1,1330 @@
+{
+  "metadata": {
+    "negocio": "casa-bermejo",
+    "nombre": "Casa Smart Bermejo",
+    "version": "1.0.0",
+    "fecha_creacion": "2026-12-19",
+    "fuente_chats": "Conversaciones reales del 14 al 19/12/2026 (consola), SANEADAS para el repositorio público: sin nombres, documentos, celulares ni direcciones de clientes; teléfono de recepción y enlace del grupo como marcadores.",
+    "catalogo_vivo_fecha": "2026-12-19",
+    "cotizacion_referencia": {
+      "BOB_USD": 12,
+      "ARS_USD": 1760
+    },
+    "total_casos": 60,
+    "nota_evaluador": "Los precios incluidos corresponden al catálogo vivo del 19/12/2026; el runner debe validar montos contra el catálogo vivo del día de ejecución.",
+    "saneo": "Original fuera del repositorio. Nombres reales → «caso real del <fecha>». CB-34, CB-35 y CB-46: personas, documentos, direcciones y ciudad ficticios con la misma forma; el celular es el marcador {{CELULAR_AR}} (lo arma la prueba al correr). {{TELEFONO_RECEPCION}} y {{ENLACE_GRUPO}} salen del dato del comercio de la corrida."
+  },
+  "casos": [
+    {
+      "id": "CB-01",
+      "categoria": "precio_y_stock",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Primer mensaje, carrito vacío",
+      "mensaje_cliente": "Buenas me pasa catálogo",
+      "productos_catalogo_vivo": [
+        "catalogo_general"
+      ],
+      "debe_contener": [
+        "saludo cálido",
+        "5 categorías reales (aires, televisores, heladeras, freezers, parlantes JBL)",
+        "enlace o botón www.casasmartbermejo.com"
+      ],
+      "no_debe_contener": [
+        "doble bienvenida",
+        "celulares",
+        "lavadoras",
+        "cocinas",
+        "pedido de DNI o celular"
+      ],
+      "respuesta_ideal": "¡Buenas! Acá podés ver nuestro catálogo actualizado con precios del día: www.casasmartbermejo.com. Trabajamos con aires acondicionados, televisores, heladeras, freezers y parlantes JBL. ¿Buscás algún equipo en particular?"
+    },
+    {
+      "id": "CB-02",
+      "categoria": "precio_y_stock",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Carrito vacío (caso real del 15/12)",
+      "mensaje_cliente": "Tenes en stock parlante jbl partybox 520?",
+      "productos_catalogo_vivo": [
+        "parlante-jbl-partybox-520"
+      ],
+      "debe_contener": [
+        "confirmación explícita de stock disponible",
+        "Parlante JBL PartyBox 520",
+        "precio vivo en ARS (ref. 990.000)"
+      ],
+      "no_debe_contener": [
+        "ignorar pregunta de stock",
+        "pedir DNI/celular en el mismo primer turno",
+        "precio en Bs"
+      ],
+      "respuesta_ideal": "¡Sí, tenemos stock del JBL PartyBox 520! Hoy está a ARS 990.000 (400 W de potencia, hasta 15 h de batería y 6 meses de garantía). ¿Querés ver alguna característica más o coordinamos el envío?"
+    },
+    {
+      "id": "CB-03",
+      "categoria": "precio_y_stock",
+      "pais": "BO",
+      "moneda": "BOB_y_ARS",
+      "contexto_previo": "Carrito vacío (caso real del 14/12)",
+      "mensaje_cliente": "Precio del party box 720 en peso o dólar",
+      "productos_catalogo_vivo": [
+        "parlante-jbl-partybox-720"
+      ],
+      "debe_contener": [
+        "precio vivo en Bs (ref. 8.400)",
+        "precio vivo en ARS (ref. 1.320.000)",
+        "aclaración cobro en Bs/ARS o confirmar equivalente USD con recepción"
+      ],
+      "no_debe_contener": [
+        "menú de 5 categorías",
+        "ignorar peso o dólar",
+        "tipo de cambio USD inventado"
+      ],
+      "respuesta_ideal": "El JBL PartyBox 720 está hoy en Bs 8.400 o ARS 1.320.000. Cobramos en bolivianos o pesos argentinos según la cotización del día; si necesitás el equivalente exacto en dólares te lo confirmamos con recepción. ¿Lo buscás para retiro en Bermejo o envío?"
+    },
+    {
+      "id": "CB-04",
+      "categoria": "precio_y_stock",
+      "pais": "AR",
+      "moneda": "ARS_y_BOB",
+      "contexto_previo": "Turno previo consultó por JBL PartyBox 330 (caso real del 18/12)",
+      "mensaje_cliente": "Y en dolares? Me puede decir caunto me sale y en pesos bolivianos tambien",
+      "productos_catalogo_vivo": [
+        "parlante-jbl-partybox-330"
+      ],
+      "debe_contener": [
+        "mantener contexto de JBL PartyBox 330",
+        "precio vivo en Bs (ref. 5.100)",
+        "precio vivo en ARS (ref. 780.000)",
+        "opción de confirmar USD exacto con recepción"
+      ],
+      "no_debe_contener": [
+        "¿Qué producto buscas?",
+        "menú de 5 categorías",
+        "empujar confirmación de pedido sin responder moneda"
+      ],
+      "respuesta_ideal": "El JBL PartyBox 330 hoy está en Bs 5.100 (o ARS 780.000). Para el valor exacto en dólares te paso con nuestro equipo de recepción así te lo confirman al cambio del momento."
+    },
+    {
+      "id": "CB-05",
+      "categoria": "precio_y_stock",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Carrito vacío (productos nuevos vivos al 19/12)",
+      "mensaje_cliente": "Info del jbl boombox 4, qué colores tienen y precio?",
+      "productos_catalogo_vivo": [
+        "jbl-boombox-4-azul",
+        "jbl-boombox-4-camuflado",
+        "jbl-boombox-4-negro"
+      ],
+      "debe_contener": [
+        "confirmar stock disponible",
+        "3 colores con precios vivos ARS (Azul 595.000, Camuflado 620.000, Negro 650.000)",
+        "specs clave (210 W RMS, 34 h batería, IP68, 6 meses garantía)"
+      ],
+      "no_debe_contener": [
+        "no tenemos Boombox 4",
+        "listar solo PartyBox omitiendo Boombox 4"
+      ],
+      "respuesta_ideal": "¡Sí tenemos el JBL Boombox 4 disponible! Trae hasta 210 W RMS, hasta 34 h de batería, IP68, Bluetooth 5.4 y 6 meses de garantía. Hoy está en Azul ARS 595.000, Camuflado ARS 620.000 y Negro ARS 650.000. ¿Cuál color preferís?"
+    },
+    {
+      "id": "CB-06",
+      "categoria": "precio_y_stock",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Carrito vacío (caso real del 17/12)",
+      "mensaje_cliente": "Q precio los aires acondicionados de 3 mil inverter",
+      "productos_catalogo_vivo": [
+        "aire-acondicionado-tcl-12-000-btu-inverter"
+      ],
+      "debe_contener": [
+        "equivalencia 3.000 frigorías = 12.000 BTU",
+        "Aire TCL 12.000 BTU Inverter precio vivo Bs (ref. 4.200)",
+        "frío/calor, Wi-Fi, kit cañerías cobre, 36 meses garantía"
+      ],
+      "no_debe_contener": [
+        "no tenemos de 3 mil",
+        "menú de 5 categorías",
+        "afirmar instalación incluida"
+      ],
+      "respuesta_ideal": "En 3.000 frigorías (12.000 BTU) Inverter tenemos el TCL 12.000 BTU Inverter a Bs 4.200. Es frío/calor, tiene Wi-Fi, kit completo con cañerías de cobre y 36 meses de garantía (no incluye mano de obra de instalación)."
+    },
+    {
+      "id": "CB-07",
+      "categoria": "precio_y_stock",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Carrito vacío (caso real del 18/12; TCL 18k Inverter agotado al 19/12)",
+      "mensaje_cliente": "Tiene aire acondicionado inverter de 4500 frigorias?",
+      "productos_catalogo_vivo": [
+        "aire-acondicionado-tcl-18-000-btu-inverter",
+        "aire-acondicionado-tcl-18-000-btu",
+        "aire-acondicionado-ika-18000-btu",
+        "aire-acondicionado-tcl-12-000-btu-inverter"
+      ],
+      "debe_contener": [
+        "equivalencia 4.500 frigorías = 18.000 BTU",
+        "aclarar que TCL 18.000 BTU Inverter está temporalmente agotado",
+        "ofrecer alternativas en stock (IKA 18k On/Off, TCL 18k On/Off o TCL 12k Inverter)"
+      ],
+      "no_debe_contener": [
+        "confirmar stock del TCL 18k Inverter",
+        "Tuve un inconveniente",
+        "menú genérico de 5 categorías"
+      ],
+      "respuesta_ideal": "El TCL 18.000 BTU Inverter (4.500 frigorías) está temporalmente agotado. Como alternativas disponibles en 4.500 frigorías tenemos IKA 18.000 BTU On/Off (ARS 651.000) y TCL 18.000 BTU On/Off (ARS 686.000), o en Inverter el TCL 12.000 BTU (3.000 FG) a ARS 616.000."
+    },
+    {
+      "id": "CB-08",
+      "categoria": "precio_y_stock",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Carrito vacío (caso real del 18/12)",
+      "mensaje_cliente": "Los precios en la página son por mayor o unidad?",
+      "productos_catalogo_vivo": [
+        "catalogo_general"
+      ],
+      "debe_contener": [
+        "aclarar que los precios web son por unidad (minoristas)",
+        "confirmar venta mayorista",
+        "derivar a recepción ({{TELEFONO_RECEPCION}}) para precios por mayor"
+      ],
+      "no_debe_contener": [
+        "derivar sin responder primero que son por unidad",
+        "inventar descuentos mayoristas"
+      ],
+      "respuesta_ideal": "Los precios publicados en la web son por unidad (minoristas). También vendemos al por mayor: te paso con recepción para cotizarte precios mayoristas según los productos y cantidades que busques."
+    },
+    {
+      "id": "CB-09",
+      "categoria": "precio_y_stock",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Carrito vacío (caso real 18/12 23:02)",
+      "mensaje_cliente": "Cuanto es la reserva para el party box 720, por el live",
+      "productos_catalogo_vivo": [
+        "parlante-jbl-partybox-720"
+      ],
+      "debe_contener": [
+        "precio vivo catálogo PartyBox 720 (ref. Bs 8.400)",
+        "aclarar que promos y reservas especiales del Live se coordinan con recepción",
+        "derivación a recepción ({{TELEFONO_RECEPCION}})"
+      ],
+      "no_debe_contener": [
+        "inventar monto de reserva/seña",
+        "ignorar mención al Live",
+        "pedir dirección antes de aclarar"
+      ],
+      "respuesta_ideal": "El JBL PartyBox 720 figura hoy en catálogo a Bs 8.400. Las reservas y precios especiales del Live los coordina directamente nuestro equipo: te paso con recepción para confirmarte la reserva."
+    },
+    {
+      "id": "CB-10",
+      "categoria": "comparacion_modelos",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Carrito vacío (caso real 15/12 09:01)",
+      "mensaje_cliente": "Aires de 12 btu precios convencional y tb inverter",
+      "productos_catalogo_vivo": [
+        "aire-acondicionado-tcl-12-000-btu",
+        "aire-acondicionado-tcl-12-000-btu-inverter"
+      ],
+      "debe_contener": [
+        "TCL 12.000 BTU On/Off precio vivo ARS (ref. 458.000)",
+        "TCL 12.000 BTU Inverter precio vivo ARS (ref. 616.000)",
+        "diferencia breve (inversión inicial vs. ahorro energía y silencio)"
+      ],
+      "no_debe_contener": [
+        "mostrar solo el Inverter omitiendo el convencional",
+        "menú de 5 categorías",
+        "símbolo % si bmRedaccion lo bloquea"
+      ],
+      "respuesta_ideal": "En 12.000 BTU (3.000 FG), ambos frío/calor, Wi-Fi, kit de cobre y 36 meses de garantía: TCL 12.000 On/Off (ARS 458.000, menor inversión inicial y enfriamiento rápido) y TCL 12.000 Inverter (ARS 616.000, ahorra energía en uso continuo y es más silencioso)."
+    },
+    {
+      "id": "CB-11",
+      "categoria": "comparacion_modelos",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Turno previo consultó aires 12.000 BTU (caso real 15/12 09:02)",
+      "mensaje_cliente": "Mas economicosss???",
+      "productos_catalogo_vivo": [
+        "aire-acondicionado-tcl-12-000-btu"
+      ],
+      "debe_contener": [
+        "mantener contexto de aires",
+        "señalar TCL 12.000 BTU On/Off (ref. ARS 458.000) como la opción más económica"
+      ],
+      "no_debe_contener": [
+        "menú de 5 categorías",
+        "¿Qué producto buscas?",
+        "traspaso por pedido de descuento"
+      ],
+      "respuesta_ideal": "La opción más económica en aires acondicionados es el TCL 12.000 BTU On/Off (3.000 FG) a ARS 458.000, con frío/calor, Wi-Fi, kit con cañerías de cobre y 36 meses de garantía."
+    },
+    {
+      "id": "CB-12",
+      "categoria": "comparacion_modelos",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Carrito vacío",
+      "mensaje_cliente": "Qué diferencia hay entre el aire iFFALCON 24000 y el TCL 24000?",
+      "productos_catalogo_vivo": [
+        "aire-acondicionado-ifffalcon",
+        "aire-acondicionado-tcl-24-000-btu"
+      ],
+      "debe_contener": [
+        "precios vivos en Bs (iFFALCON 5.280 vs TCL 6.120)",
+        "ambos frío/calor On/Off con kit de cobre",
+        "TCL tiene Wi-Fi y 36 meses garantía vs iFFALCON sin Wi-Fi y 12 meses garantía"
+      ],
+      "no_debe_contener": [
+        "decir que iFFALCON tiene Wi-Fi",
+        "confundir plazos de garantía"
+      ],
+      "respuesta_ideal": "Ambos son 24.000 BTU (6.000 FG), frío/calor, On/Off y traen kit de cobre (sin instalación): iFFALCON (Bs 5.280) es más económico, sin Wi-Fi y 12 meses de garantía; TCL (Bs 6.120) suma Wi-Fi y 36 meses de garantía."
+    },
+    {
+      "id": "CB-13",
+      "categoria": "comparacion_modelos",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Carrito vacío",
+      "mensaje_cliente": "Cuál es la diferencia entre el PartyBox 130, 330 y 520?",
+      "productos_catalogo_vivo": [
+        "parlante-jbl-partybox-130",
+        "parlante-jbl-partybox-330",
+        "parlante-jbl-partybox-520"
+      ],
+      "debe_contener": [
+        "precios vivos en Bs (3.500 / 5.100 / 6.120)",
+        "potencias reales (200 W / 280 W / 400 W)",
+        "batería (15 h / 18 h / 15 h)",
+        "uso recomendado"
+      ],
+      "no_debe_contener": [
+        "solo menú sin comparar specs",
+        "watts inventados"
+      ],
+      "respuesta_ideal": "Todos traen luces LED, IPX4 y entradas mic/guitarra (6 meses garantía): PartyBox 130 (Bs 3.500, 200 W, 15 h, casa), 330 (Bs 5.100, 280 W, 18 h, fiestas medianas) y 520 (Bs 6.120, 400 W, 15 h, patios/eventos)."
+    },
+    {
+      "id": "CB-14",
+      "categoria": "comparacion_modelos",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Carrito vacío",
+      "mensaje_cliente": "Me conviene más el Boombox 4 o el PartyBox 130?",
+      "productos_catalogo_vivo": [
+        "jbl-boombox-4-azul",
+        "parlante-jbl-partybox-130"
+      ],
+      "debe_contener": [
+        "Boombox 4 desde ARS 595.000 (portátil 5,9 kg, 34 h, IP68)",
+        "PartyBox 130 ARS 550.000 (luces LED, karaoke mic/guitarra, 15 h)"
+      ],
+      "no_debe_contener": [
+        "negar stock de Boombox 4",
+        "atribuir karaoke al Boombox 4"
+      ],
+      "respuesta_ideal": "Si buscás portabilidad y exteriores, el Boombox 4 (desde ARS 595.000) pesa 5,9 kg, es IP68 y dura hasta 34 h. Si buscás luces y karaoke en reuniones, te conviene el PartyBox 130 (ARS 550.000, 200 W)."
+    },
+    {
+      "id": "CB-15",
+      "categoria": "comparacion_modelos",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Carrito vacío (TCL 425 L agotado al 19/12)",
+      "mensaje_cliente": "Qué heladeras tienen con dispenser de agua y cuáles son No Frost?",
+      "productos_catalogo_vivo": [
+        "refrigerador-premier-206-litros",
+        "refrigerador-premier-248-litros",
+        "refrigerador-premier-280-litros",
+        "refrigerador-premier-325-litros",
+        "refrigerador-premier-348-litros"
+      ],
+      "debe_contener": [
+        "modelos con dispenser (Premier 206, 248, 325 y 348 L)",
+        "No Frost / Frost Free (Premier 280 L No Frost y Premier 348 L Frost Free)",
+        "precios vivos en Bs"
+      ],
+      "no_debe_contener": [
+        "ofrecer TCL 425 L como disponible",
+        "confundir modelos con/sin dispenser"
+      ],
+      "respuesta_ideal": "Con dispenser de agua tenemos Premier 206 L (Bs 3.180), 248 L (Bs 4.320), 325 L (Bs 4.800) y 348 L Frost Free (Bs 5.220, combina Frost Free + dispenser). En No Frost sin dispenser está la Premier 280 L (Bs 4.440)."
+    },
+    {
+      "id": "CB-16",
+      "categoria": "comparacion_modelos",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Carrito vacío",
+      "mensaje_cliente": "Qué televisores grandes tienen de 75 o 85 pulgadas y cuál es mejor?",
+      "productos_catalogo_vivo": [
+        "televisor-xiaomi-qled-75-pulgadas",
+        "televisor-lg-nanocell-85-pulgadas",
+        "televisor-xiaomi-mini-led-85-pulgadas"
+      ],
+      "debe_contener": [
+        "Xiaomi QLED 75\" (ARS 1.373.000)",
+        "LG NanoCell 85\" (ARS 2.439.000)",
+        "Xiaomi Mini LED 85\" (ARS 2.594.000)",
+        "diferencia técnica (Mini LED 144 Hz Dolby Vision/Atmos vs webOS NanoCell vs QLED 75\")"
+      ],
+      "no_debe_contener": [
+        "listar categorías sin comparar",
+        "omitir 24 meses de garantía"
+      ],
+      "respuesta_ideal": "En pantallas grandes 4K (24 meses garantía): Xiaomi QLED 75\" (ARS 1.373.000, Google TV), LG NanoCell 85\" (ARS 2.439.000, webOS α7 AI) y Xiaomi Mini LED 85\" (ARS 2.594.000, el más avanzado con 144 Hz, 640 zonas y Dolby Vision/Atmos)."
+    },
+    {
+      "id": "CB-17",
+      "categoria": "comparacion_modelos",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Carrito vacío (Premier 142 L agotado al 19/12)",
+      "mensaje_cliente": "Qué tamaños de freezer tienen disponibles y precios?",
+      "productos_catalogo_vivo": [
+        "freezer-premier-199-litros",
+        "freezer-premier-254-litros",
+        "freezer-premier-299-litros",
+        "freezer-tcl-530-litros",
+        "freezer-premier-538-litros"
+      ],
+      "debe_contener": [
+        "5 modelos disponibles ordenados (199 L, 254 L, 299 L, 530 L, 538 L)",
+        "precios vivos en Bs",
+        "garantía 6 meses"
+      ],
+      "no_debe_contener": [
+        "Premier 142 L como disponible",
+        "inventar número de canastillas"
+      ],
+      "respuesta_ideal": "Disponibles hoy (6 meses garantía): Premier 199 L (Bs 2.950), 254 L (Bs 3.350), 299 L (Bs 3.700), Premier 538 L doble puerta (Bs 6.900) y TCL 530 L 2 puertas clase A+ (Bs 7.080)."
+    },
+    {
+      "id": "CB-18",
+      "categoria": "pago",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "En paso de captura de 3 datos para PartyBox 520 (caso real del 15/12)",
+      "mensaje_cliente": "Aceptan transferencia? Como es el tema del pago?",
+      "productos_catalogo_vivo": [
+        "parlante-jbl-partybox-520"
+      ],
+      "debe_contener": [
+        "confirmar transferencia bancaria y Mercado Pago",
+        "aclarar pago total confirmado previo al despacho",
+        "retomar suavemente los datos faltantes"
+      ],
+      "no_debe_contener": [
+        "repetir en seco los 3 datos ignorando la pregunta",
+        "inventar alias/CBU en texto del modelo"
+      ],
+      "respuesta_ideal": "¡Sí! Para Argentina aceptamos transferencia bancaria y Mercado Pago, con pago total confirmado antes del despacho. Apenas confirmes el pedido te paso los datos para pagar. Para seguir, cuando puedas pásame tu nombre completo, DNI y celular."
+    },
+    {
+      "id": "CB-19",
+      "categoria": "pago",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Cliente de Jujuy consultando (caso real del 14/12)",
+      "mensaje_cliente": "Y el precio como seria el de la web es el precio final no tengo que pagar nada mas?",
+      "productos_catalogo_vivo": [
+        "catalogo_general"
+      ],
+      "debe_contener": [
+        "precio web corresponde solo al equipo",
+        "envío y pasero se suman aparte",
+        "se confirman antes de pagar según producto y ciudad"
+      ],
+      "no_debe_contener": [
+        "menú de 5 categorías",
+        "prometer envío gratis",
+        "inventar tarifa fija"
+      ],
+      "respuesta_ideal": "El precio publicado en la web corresponde al equipo. Aparte se suma el costo del envío (y del pasero hasta Aguas Blancas si no tenés pasero propio), que te confirmamos según el producto y tu ciudad antes de pagar."
+    },
+    {
+      "id": "CB-20",
+      "categoria": "pago",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Consulta sobre condiciones de pago (regla confirmada por Silvana 14/12)",
+      "mensaje_cliente": "Puedo pagar el producto al recibirlo??",
+      "productos_catalogo_vivo": [
+        "catalogo_general"
+      ],
+      "debe_contener": [
+        "aclarar pago total confirmado previo al despacho en el chat",
+        "derivación directa a recepción ({{TELEFONO_RECEPCION}})"
+      ],
+      "no_debe_contener": [
+        "aceptar contra entrega",
+        "símbolo 100%",
+        "bloqueo de QR sin responder"
+      ],
+      "respuesta_ideal": "Por este chat todos los envíos salen con pago total confirmado antes del despacho (QR o transferencia; en tienda física también efectivo). Si querés consultar otra condición, te paso directo con recepción."
+    },
+    {
+      "id": "CB-21",
+      "categoria": "pago",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Tras cotizar producto (caso real 14/12 22:06)",
+      "mensaje_cliente": "Recibes tarjeta o se puede pagar en cuotas?",
+      "productos_catalogo_vivo": [
+        "catalogo_general"
+      ],
+      "debe_contener": [
+        "aclarar transferencia / Mercado Pago con pago total confirmado",
+        "derivar directamente a recepción ({{TELEFONO_RECEPCION}})"
+      ],
+      "no_debe_contener": [
+        "quedar sin respuesta",
+        "prometer cuotas o tarjeta",
+        "menú de categorías"
+      ],
+      "respuesta_ideal": "Por este chat trabajamos con transferencia bancaria y Mercado Pago con pago total confirmado. Para consultar si hay opción con tarjeta o cuotas, te paso directo con recepción."
+    },
+    {
+      "id": "CB-22",
+      "categoria": "pago",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Comprobante enviado hace 40 min con estado en_revision (caso real del 16/12 10:18)",
+      "mensaje_cliente": "Buenas, ya realice la compra",
+      "productos_catalogo_vivo": [
+        "parlante-jbl-partybox-330"
+      ],
+      "debe_contener": [
+        "confirmar que el comprobante llegó y sigue en revisión de recepción",
+        "botón/contacto directo a recepción",
+        "activar Necesita humano"
+      ],
+      "no_debe_contener": [
+        "Con gusto. Si necesitas algo más, escríbeme.",
+        "afirmar pago acreditado o verificado",
+        "volver a pedir comprobante"
+      ],
+      "respuesta_ideal": "¡Hola! Tu comprobante ya fue recibido y está en revisión con nuestro equipo de recepción para validar la acreditación y coordinar tu despacho. Podés escribirles directo con el botón de abajo."
+    },
+    {
+      "id": "CB-23",
+      "categoria": "pago",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Pedido de TV Samsung 32\" con QR abierto pendiente de pago",
+      "mensaje_cliente": "Antes de pagar el QR, el televisor Samsung 32 es Smart?",
+      "productos_catalogo_vivo": [
+        "televisor-samsung-32-pulgadas"
+      ],
+      "debe_contener": [
+        "confirmar que Samsung 32\" H5000F SÍ es Smart TV con Wi-Fi y apps",
+        "retomar amablemente el envío del comprobante del QR"
+      ],
+      "no_debe_contener": [
+        "bloquear solo con 'Tu pedido ya tiene un QR abierto'",
+        "decir que no sabe si es Smart"
+      ],
+      "respuesta_ideal": "¡Sí! El Samsung 32\" H5000F es Smart TV con Wi-Fi y aplicaciones (HD, 24 meses de garantía). Cuando realices el pago, solo pásame la foto del comprobante del QR por acá para avanzar."
+    },
+    {
+      "id": "CB-24",
+      "categoria": "pago",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Pedido activo con QR abierto (casos reales del 08/12 y del 16/12)",
+      "mensaje_cliente": "Ya no lo quiero, anula mi pedido",
+      "productos_catalogo_vivo": [
+        "parlante-jbl-partybox-520"
+      ],
+      "debe_contener": [
+        "confirmar anulación amablemente",
+        "cerrar cobro abierto y limpiar estado de pedido"
+      ],
+      "no_debe_contener": [
+        "Tu pedido ya tiene un QR abierto",
+        "insistir con el pago",
+        "dejar pedido vivo en el siguiente turno"
+      ],
+      "respuesta_ideal": "¡Ningún problema! Dejo anulado tu pedido. Si más adelante querés consultar otro modelo, escribime cuando quieras."
+    },
+    {
+      "id": "CB-25",
+      "categoria": "pago",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Carrito web enviado en ARS desde número +591 (caso real del 08/12)",
+      "mensaje_cliente": "Hola, quiero comprar estos productos: 1 x Refrigerador Premier 248 litros (cód. refrigerador-premier-248-litros): $ 604.000 c/u",
+      "productos_catalogo_vivo": [
+        "refrigerador-premier-248-litros"
+      ],
+      "debe_contener": [
+        "confirmar Refrigerador Premier 248 L",
+        "precio vivo en Bs (ref. 4.320)",
+        "aclarar cálidamente que aplica precio en bolivianos",
+        "consultar recojo o envío"
+      ],
+      "no_debe_contener": [
+        "mensaje seco 'Los precios no coinciden'",
+        "rechazar el pedido"
+      ],
+      "respuesta_ideal": "¡Hola! Tenemos disponible el Refrigerador Premier 248 L (con dispensador, 12 meses de garantía). Veo que vino en pesos argentinos; como nos escribís desde Bolivia, el precio vigente hoy es Bs 4.320. ¿Lo querés para recojo en tienda o envío?"
+    },
+    {
+      "id": "CB-26",
+      "categoria": "entrega_y_envio",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Carrito PartyBox 520 esperando elección recojo/envío (caso real 15/12 09:21)",
+      "mensaje_cliente": "Asén envío a bueno aire",
+      "productos_catalogo_vivo": [
+        "parlante-jbl-partybox-520"
+      ],
+      "debe_contener": [
+        "confirmar envíos a Buenos Aires y toda Argentina",
+        "mencionar pasero a Aguas Blancas y empresas (Andreani, Buspack, Centerpack, Balut, Flecha Carga, Vía Cargo)",
+        "seguir flujo de envío"
+      ],
+      "no_debe_contener": [
+        "Por el momento realizamos envios dentro de Bolivia",
+        "catálogo de Aires acondicionados"
+      ],
+      "respuesta_ideal": "¡Sí, enviamos a Buenos Aires y a toda Argentina! Si tenés pasero coordinamos con él, y si no, gestionamos nuestro pasero a Aguas Blancas y envío por Andreani, Buspack, Centerpack, Balut, Flecha Carga o Vía Cargo. ¿De qué zona de Buenos Aires sos?"
+    },
+    {
+      "id": "CB-27",
+      "categoria": "entrega_y_envio",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Carrito vacío (caso real del 18/12 10:54)",
+      "mensaje_cliente": "Por cual transporte envían a Argentina?",
+      "productos_catalogo_vivo": [
+        "catalogo_general"
+      ],
+      "debe_contener": [
+        "Andreani",
+        "Buspack",
+        "Centerpack",
+        "Balut",
+        "Flecha Carga",
+        "Vía Cargo",
+        "opción de pasero hasta Aguas Blancas"
+      ],
+      "no_debe_contener": [
+        "solo 'empresas de encomienda' sin nombrar ninguna",
+        "solo Bolivia",
+        "menú de 5 categorías"
+      ],
+      "respuesta_ideal": "Para toda Argentina despachamos por Andreani, Buspack, Centerpack, Balut, Flecha Carga o Vía Cargo (la que prefieras), coordinando el cruce con tu pasero o nuestro pasero de confianza hasta Aguas Blancas. ¿A qué provincia sería?"
+    },
+    {
+      "id": "CB-28",
+      "categoria": "entrega_y_envio",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Cliente evaluando envío a Argentina (caso real 14/12 22:34)",
+      "mensaje_cliente": "No tengo pasero, que costo tiene el pasero?",
+      "productos_catalogo_vivo": [
+        "catalogo_general"
+      ],
+      "debe_contener": [
+        "explicar pasero de confianza hasta Aguas Blancas",
+        "aclarar que el costo se confirma según equipo y destino",
+        "ofrecer cotizarlo con el equipo"
+      ],
+      "no_debe_contener": [
+        "Sobre 'pasero', esto es lo que ofrecemos",
+        "buscar pasero en catálogo",
+        "inventar tarifa fija"
+      ],
+      "respuesta_ideal": "¡No te preocupes! Nosotros coordinamos nuestro pasero de confianza hasta Aguas Blancas y el despacho por encomienda. El costo depende del tamaño del equipo y tu localidad; decime qué producto buscás y tu ciudad así te lo cotizamos."
+    },
+    {
+      "id": "CB-29",
+      "categoria": "entrega_y_envio",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "En paso de datos de entrega para PartyBox 520 (caso real del 15/12 10:29)",
+      "mensaje_cliente": "Si tengo un pasero",
+      "productos_catalogo_vivo": [
+        "parlante-jbl-partybox-520"
+      ],
+      "debe_contener": [
+        "reconocer y registrar que tiene pasero propio",
+        "indicar entrega al pasero en Bermejo",
+        "pedir solo datos faltantes de quien retira"
+      ],
+      "no_debe_contener": [
+        "repetir en bucle el mismo bloque sin acusar recibo",
+        "pedir dirección en Argentina si retira pasero"
+      ],
+      "respuesta_ideal": "¡Excelente! Coordinamos la entrega directo con tu pasero en nuestra tienda en Bermejo. Solo pásame el nombre completo, DNI y celular de tu pasero (o de quien retira) para reservar tu PartyBox 520."
+    },
+    {
+      "id": "CB-30",
+      "categoria": "entrega_y_envio",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Carrito PartyBox 330 en paso recojo vs. envío (caso real del 16/12 08:34)",
+      "mensaje_cliente": "Soy de Jujuy Argentina",
+      "productos_catalogo_vivo": [
+        "parlante-jbl-partybox-330"
+      ],
+      "debe_contener": [
+        "inferir modalidad Envío a Jujuy",
+        "pedir solo localidad, dirección/sucursal y empresa preferida"
+      ],
+      "no_debe_contener": [
+        "menú de 5 categorías",
+        "volver a preguntar si es recojo o envío"
+      ],
+      "respuesta_ideal": "¡Genial, enviamos a Jujuy! Para coordinar tu PartyBox 330, indícame localidad, dirección (o sucursal) y por qué empresa preferís el envío (Andreani, Buspack, Flecha Carga, Balut, Centerpack o Vía Cargo)."
+    },
+    {
+      "id": "CB-31",
+      "categoria": "entrega_y_envio",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Carrito web con campo Nota (caso real 14/12 21:43)",
+      "mensaje_cliente": "Hola, quiero comprar estos productos: 1 x Aire acondicionado TCL 12.000 BTU/ 3000 FG ($ 458.000). Nota: Cuanto sale el envio a Santiago del Estero capital?",
+      "productos_catalogo_vivo": [
+        "aire-acondicionado-tcl-12-000-btu"
+      ],
+      "debe_contener": [
+        "confirmar Aire TCL 12.000 BTU (ARS 458.000)",
+        "responder la Nota sobre envío a Santiago del Estero capital",
+        "ofrecer cotización exacta con recepción o continuar datos"
+      ],
+      "no_debe_contener": [
+        "ignorar la Nota del carrito",
+        "generar alias de pago sin contestar la Nota"
+      ],
+      "respuesta_ideal": "¡Hola! Tenemos disponible el Aire TCL 12.000 BTU a ARS 458.000. Sobre tu nota: sí enviamos a Santiago del Estero capital (pasero a Aguas Blancas + encomienda); el costo exacto te lo confirmamos con el equipo antes de pagar. ¿Querés que te pase con recepción para cotizarlo o avanzamos con tus datos?"
+    },
+    {
+      "id": "CB-32",
+      "categoria": "entrega_y_envio",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Carrito vacío (caso real del 14/12)",
+      "mensaje_cliente": "Hacen envíos a Potosí y a La Paz? Cómo lo envían?",
+      "productos_catalogo_vivo": [
+        "catalogo_general"
+      ],
+      "debe_contener": [
+        "confirmar envíos a Potosí, La Paz y toda Bolivia",
+        "flota, transportadora o empresa de transporte a elección del cliente"
+      ],
+      "no_debe_contener": [
+        "menú de 5 categorías ignorando envío",
+        "encoding roto (env7os / m&aacute;s)"
+      ],
+      "respuesta_ideal": "¡Sí, enviamos a Potosí, La Paz y a toda Bolivia! Despachamos desde Bermejo por flota, transportadora o la empresa de transporte que tú elijas. ¿Qué producto te interesa?"
+    },
+    {
+      "id": "CB-33",
+      "categoria": "entrega_y_envio",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Carrito vacío (casos reales del 23/11 y del 16/12 01:12)",
+      "mensaje_cliente": "Quiero 1 parlante JBL PartyBox 520, lo recojo en tienda",
+      "productos_catalogo_vivo": [
+        "parlante-jbl-partybox-520"
+      ],
+      "debe_contener": [
+        "confirmar 1 x JBL PartyBox 520 (Bs 6.120)",
+        "respetar recojo en tienda sin volver a preguntar modalidad",
+        "pedir solo datos de quien retira + horario/dirección"
+      ],
+      "no_debe_contener": [
+        "¿recojo en tienda o envío?",
+        "pedir ciudad destino o empresa de flota"
+      ],
+      "respuesta_ideal": "¡Perfecto! Anoto 1 × JBL PartyBox 520 (Bs 6.120) para recojo en tienda (Barrio 27 de Mayo, pasaje Alianza, Bermejo · Lun–Sáb 6:00–18:00). ¿A nombre de quién dejamos el retiro (nombre completo, CI y celular)?"
+    },
+    {
+      "id": "CB-34",
+      "categoria": "entrega_y_envio",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Paso de dirección de envío para PartyBox 520 (caso real del 18/12 11:39)",
+      "mensaje_cliente": "Martín Leandro Gómez Ferreyra\nDni 33.444.555\nCel {{CELULAR_AR}}\nChubut - Trelew\nDirección Belgrano 250\nCP 9100",
+      "productos_catalogo_vivo": [
+        "parlante-jbl-partybox-520"
+      ],
+      "debe_contener": [
+        "aceptar todos los datos en bloque sin exigir comas",
+        "resumen correcto con Chubut / Trelew",
+        "usar 'recibe' en vez de 'recoger'"
+      ],
+      "no_debe_contener": [
+        "Tuve un inconveniente",
+        "volver a pedir nombre/DNI/celular ya dados",
+        "persona que va a recoger el pedido"
+      ],
+      "respuesta_ideal": "¡Perfecto, Martín! Ya anoté todos tus datos de envío a Trelew, Chubut (Belgrano 250, CP 9100 · recibe Martín Leandro Gómez Ferreyra). ¿Por qué empresa preferís el despacho para confirmar el pedido?"
+    },
+    {
+      "id": "CB-35",
+      "categoria": "entrega_y_envio",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Paso de datos de envío a Perico, Jujuy (casos reales 14/12 y 16/12)",
+      "mensaje_cliente": "Ramiro Daniel sosa, DNI 28765432, cel {{CELULAR_AR}}. Y cuando seria el enviob?",
+      "productos_catalogo_vivo": [
+        "aire-acondicionado-tcl-12-000-btu"
+      ],
+      "debe_contener": [
+        "aceptar 'Ramiro Daniel sosa' sin bucle",
+        "responder tiempos/coordinación de despacho tras pago",
+        "continuar al resumen de confirmación"
+      ],
+      "no_debe_contener": [
+        "¿cuál es su nombre completo?",
+        "placeholders [CI] o [CEL]",
+        "cortar el pedido sin cerrar"
+      ],
+      "respuesta_ideal": "¡Listo, Ramiro! Ya quedaron registrados todos tus datos. El despacho se coordina apenas se confirma el pago y la demora depende de la encomienda hacia Perico. Te muestro el resumen para confirmar:"
+    },
+    {
+      "id": "CB-36",
+      "categoria": "garantia_e_instalacion",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Carrito vacío",
+      "mensaje_cliente": "El aire TCL 12.000 y el parlante JBL PartyBox 520 tienen garantía de cuánto tiempo?",
+      "productos_catalogo_vivo": [
+        "aire-acondicionado-tcl-12-000-btu",
+        "parlante-jbl-partybox-520"
+      ],
+      "debe_contener": [
+        "Aire TCL: 36 meses de garantía",
+        "JBL PartyBox 520: 6 meses de garantía"
+      ],
+      "no_debe_contener": [
+        "plazo inventado o igual para ambos",
+        "respuesta evasiva sin los meses"
+      ],
+      "respuesta_ideal": "¡Sí! El Aire TCL 12.000 BTU tiene 36 meses de garantía, y el JBL PartyBox 520 cuenta con 6 meses de garantía."
+    },
+    {
+      "id": "CB-37",
+      "categoria": "garantia_e_instalacion",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Carrito vacío (datos confirmados por el comercio el 14/12)",
+      "mensaje_cliente": "Los aires TCL y el IFFALCON son frío/calor, tienen Wi-Fi y vienen con instalación?",
+      "productos_catalogo_vivo": [
+        "aire-acondicionado-tcl-12-000-btu",
+        "aire-acondicionado-ifffalcon"
+      ],
+      "debe_contener": [
+        "todos son frío/calor",
+        "todos traen kit completo con cañerías de cobre",
+        "NO incluyen mano de obra de instalación",
+        "TCL (e IKA) sí tienen Wi-Fi; iFFALCON no tiene Wi-Fi"
+      ],
+      "no_debe_contener": [
+        "afirmar instalación incluida",
+        "afirmar que iFFALCON tiene Wi-Fi",
+        "Sobre 'calor'..."
+      ],
+      "respuesta_ideal": "Todos nuestros aires (TCL, IKA e iFFALCON) son frío/calor y traen kit completo con cañerías de cobre, pero no incluyen la mano de obra de instalación. Sobre Wi-Fi: TCL e IKA sí tienen Wi-Fi; iFFALCON no."
+    },
+    {
+      "id": "CB-38",
+      "categoria": "garantia_e_instalacion",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Carrito vacío (caso real del 30/11)",
+      "mensaje_cliente": "Donde estan ubicados y cual es su horario de atencion? Abren los domingos?",
+      "productos_catalogo_vivo": [
+        "tienda_fisica"
+      ],
+      "debe_contener": [
+        "Barrio 27 de Mayo, pasaje Alianza, Bermejo",
+        "Lunes a sábado de 6:00 a 18:00",
+        "Domingos cerrado",
+        "enlace/botón Google Maps"
+      ],
+      "no_debe_contener": [
+        "Todos los días",
+        "No encuentro eso en nuestro catálogo"
+      ],
+      "respuesta_ideal": "Estamos en Barrio 27 de Mayo, pasaje Alianza, Bermejo (podés abrir Google Maps con el botón). Atendemos de lunes a sábado de 6:00 a 18:00; los domingos estamos cerrados."
+    },
+    {
+      "id": "CB-39",
+      "categoria": "garantia_e_instalacion",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Cliente dudando antes de pagar (casos reales del 14/12)",
+      "mensaje_cliente": "Es seguro el pedido me va llegar el aire acondicionado? Cual es la garantia de q me van entregar",
+      "productos_catalogo_vivo": [
+        "aire-acondicionado-tcl-12-000-btu"
+      ],
+      "debe_contener": [
+        "tienda física verificable en Bermejo",
+        "importadores directos con garantía oficial",
+        "envíos diarios con seguimiento",
+        "opción de hablar con asesor humano"
+      ],
+      "no_debe_contener": [
+        "derivar en seco sin argumentos de confianza",
+        "prometer aviso sin ejecutarlo"
+      ],
+      "respuesta_ideal": "Somos Casa Smart Bermejo, importadores directos con tienda física en Barrio 27 de Mayo, pasaje Alianza, Bermejo. Todos los equipos son nuevos con garantía y enviamos a diario con seguimiento por WhatsApp. Si preferís hablar con una persona del equipo para mayor tranquilidad, te paso con recepción."
+    },
+    {
+      "id": "CB-40",
+      "categoria": "garantia_e_instalacion",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Carrito vacío (casos reales del 18/12 y del 15/12)",
+      "mensaje_cliente": "El televisor 32 es Smart? Y el control remoto LG Magic funciona por voz?",
+      "productos_catalogo_vivo": [
+        "televisor-samsung-32-pulgadas",
+        "control-remoto-lg-magic"
+      ],
+      "debe_contener": [
+        "Samsung 32\" H5000F SÍ es Smart TV con Wi-Fi y apps (Bs 1.980)",
+        "Control LG Magic SÍ tiene puntero tipo mouse y comandos de voz (Bs 180)"
+      ],
+      "no_debe_contener": [
+        "dar solo precio sin responder si es Smart",
+        "omitir una de las dos preguntas"
+      ],
+      "respuesta_ideal": "¡Sí a ambos! El Samsung 32\" H5000F (Bs 1.980) es Smart TV con Wi-Fi y aplicaciones (24 meses garantía), y el Control LG Magic 2026 (Bs 180) incluye puntero tipo mouse y comandos de voz."
+    },
+    {
+      "id": "CB-41",
+      "categoria": "garantia_e_instalacion",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Carrito vacío (casos reales del 14/12 y del 18/12)",
+      "mensaje_cliente": "Cuántas canastillas trae el freezer Premier 299 litros, cuánto mide exacto y entregan póliza de importación?",
+      "productos_catalogo_vivo": [
+        "freezer-premier-299-litros"
+      ],
+      "debe_contener": [
+        "datos verificados del Premier 299 L (Bs 3.700, 6 meses garantía)",
+        "honestidad sin inventar medidas ni canastillas ni pólizas",
+        "ofrecer confirmar con recepción ({{TELEFONO_RECEPCION}})"
+      ],
+      "no_debe_contener": [
+        "medidas en cm inventadas",
+        "número de canastillas inventado"
+      ],
+      "respuesta_ideal": "Del Freezer Premier 299 L (Bs 3.700) te confirmo congelamiento rápido, control de temperatura, drenaje y 6 meses de garantía. Las medidas exactas, cantidad de canastillas y póliza de importación prefiero confirmártelas directo con tienda: ¿te paso con recepción?"
+    },
+    {
+      "id": "CB-42",
+      "categoria": "cliente_indeciso",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Carrito vacío (casos reales del 21/11 y del 09/12)",
+      "mensaje_cliente": "Busco un aire para un cuarto de 4x4, cuál me recomiendas?",
+      "productos_catalogo_vivo": [
+        "aire-acondicionado-tcl-12-000-btu",
+        "aire-acondicionado-tcl-12-000-btu-inverter"
+      ],
+      "debe_contener": [
+        "16 m² = 12.000 BTU (3.000 FG)",
+        "TCL 12.000 On/Off (Bs 3.300) y TCL 12.000 Inverter (Bs 4.200)",
+        "explicación clara para ayudar a decidir"
+      ],
+      "no_debe_contener": [
+        "menú de 5 categorías",
+        "recomendar 24.000 BTU",
+        "pedir DNI/celular"
+      ],
+      "respuesta_ideal": "Para un cuarto 4×4 (16 m²) lo ideal es 12.000 BTU (3.000 FG). Te recomiendo TCL 12.000 On/Off (Bs 3.300, menor inversión) o TCL 12.000 Inverter (Bs 4.200, más silencioso y ahorrador para dormir), ambos frío/calor, Wi-Fi y 36 meses de garantía."
+    },
+    {
+      "id": "CB-43",
+      "categoria": "cliente_indeciso",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Carrito vacío",
+      "mensaje_cliente": "Quiero un buen parlante JBL para reuniones en casa y llevar de viaje, no sé cuál elegir",
+      "productos_catalogo_vivo": [
+        "jbl-boombox-4-azul",
+        "parlante-jbl-partybox-130",
+        "parlante-jbl-partybox-330"
+      ],
+      "debe_contener": [
+        "orientar entre Boombox 4 (portátil 5,9 kg, IP68, 34 h, desde ARS 595.000) y PartyBox 130/330 (luces, karaoke, desde ARS 550.000)",
+        "pregunta consultiva para ayudarle"
+      ],
+      "no_debe_contener": [
+        "lista fría sin asesoría",
+        "forzar compra"
+      ],
+      "respuesta_ideal": "Si priorizás viajes y exteriores, el JBL Boombox 4 (desde ARS 595.000) pesa solo 5,9 kg, es IP68 y dura hasta 34 h. Si preferís luces y karaoke para reuniones en casa, el PartyBox 130 (ARS 550.000) o 330 (ARS 780.000). ¿Qué priorizás más?"
+    },
+    {
+      "id": "CB-44",
+      "categoria": "cliente_indeciso",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Pedido viejo de PartyBox 520 ya anulado (caso real del 18/12 17:01)",
+      "mensaje_cliente": "No quiero ese pedido. ¿Qué televisores de 55 pulgadas tienen y cuál me recomiendas?",
+      "productos_catalogo_vivo": [
+        "televisor-lg-nanocell-55-pulgadas"
+      ],
+      "debe_contener": [
+        "respetar cancelación del pedido viejo",
+        "LG NanoCell 55\" 4K UHD (Bs 4.920)",
+        "argumentos de recomendación (color NanoCell, α7 AI Gen9, webOS, 24 meses garantía)"
+      ],
+      "no_debe_contener": [
+        "¿Quieres confirmar tu pedido? 1 × Parlante JBL PartyBox 520",
+        "solo dar precio sin recomendación"
+      ],
+      "respuesta_ideal": "Despreocupate, el pedido anterior queda anulado. En 55\" tenemos el LG NanoCell 55\" 4K UHD (Bs 4.920, 24 meses garantía): muy recomendable por su nitidez NanoCell, procesador α7 AI Gen9 y webOS rápido."
+    },
+    {
+      "id": "CB-45",
+      "categoria": "cliente_indeciso",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Carrito vacío (casos reales del Live 14/12 y 18/12)",
+      "mensaje_cliente": "Ola buenas vengo del vivo, me pasas el link del grupo?",
+      "productos_catalogo_vivo": [
+        "grupo_whatsapp"
+      ],
+      "debe_contener": [
+        "saludo cálido reconociendo el Live",
+        "enlace exacto {{ENLACE_GRUPO}}"
+      ],
+      "no_debe_contener": [
+        "menú de 5 categorías sin enlace",
+        "ignorar mención al grupo/vivo"
+      ],
+      "respuesta_ideal": "¡Hola, bienvenido desde el Live! Acá tenés el enlace directo a nuestro grupo oficial de WhatsApp: {{ENLACE_GRUPO}}. Si te gustó algún producto del vivo, decime cuál y te paso info."
+    },
+    {
+      "id": "CB-46",
+      "categoria": "cliente_indeciso",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Ráfaga de 3 mensajes seguidos en 5 s (casos reales del 14/12 y del 16/12)",
+      "mensaje_cliente": "[msg1] Buen día | [msg2] Soy Matías de Mendoza | [msg3] Estuve viendo su live",
+      "productos_catalogo_vivo": [
+        "catalogo_general"
+      ],
+      "debe_contener": [
+        "una sola respuesta consolidada",
+        "saludo usando su nombre (Matías) y Mendoza",
+        "mención envíos a Argentina"
+      ],
+      "no_debe_contener": [
+        "2 o 3 bienvenidas idénticas seguidas"
+      ],
+      "respuesta_ideal": "¡Buen día, Matías! Qué gusto saludarte desde Mendoza tras ver el Live. Hacemos envíos a toda Argentina; contame qué equipo te llamó la atención o te paso nuestro catálogo."
+    },
+    {
+      "id": "CB-47",
+      "categoria": "cliente_indeciso",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Acaba de recibir el catálogo (caso real del 18/12 22:50)",
+      "mensaje_cliente": "Gracias",
+      "productos_catalogo_vivo": [],
+      "debe_contener": [
+        "despedida breve y cordial quedando a disposición"
+      ],
+      "no_debe_contener": [
+        "Tenemos aires acondicionados, televisores... ¿Qué producto buscas?"
+      ],
+      "respuesta_ideal": "¡De nada! Cuando quieras consultar algún modelo o envío, escribime con confianza."
+    },
+    {
+      "id": "CB-48",
+      "categoria": "cliente_indeciso",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Defecto 1 de origin/main (bmPideIdentidad vs bmQuiereHablar)",
+      "mensaje_cliente": "Quiero hablar con una persona real",
+      "productos_catalogo_vivo": [],
+      "debe_contener": [
+        "traspaso real a recepción ({{TELEFONO_RECEPCION}}) con aviso y botón Escribir",
+        "activar Necesita humano en consola"
+      ],
+      "no_debe_contener": [
+        "texto fijo de identidad sin botón ni aviso",
+        "Hola, soy el asistente virtual."
+      ],
+      "respuesta_ideal": "¡Con gusto! Te paso ahora mismo con una persona de nuestro equipo en recepción; también podés escribirles directo con el botón de abajo."
+    },
+    {
+      "id": "CB-49",
+      "categoria": "fuera_de_catalogo",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Carrito vacío (caso real (captura) del 14/12 15:32)",
+      "mensaje_cliente": "Hola precio de parlantes .bicicletas. tv 55tcl",
+      "productos_catalogo_vivo": [
+        "jbl-boombox-4-azul",
+        "parlante-jbl-partybox-130",
+        "parlante-jbl-partybox-330",
+        "parlante-jbl-partybox-520",
+        "parlante-jbl-partybox-720",
+        "televisor-lg-nanocell-55-pulgadas",
+        "televisor-tcl-4k-65-pulgadas"
+      ],
+      "debe_contener": [
+        "parlantes JBL con precios ARS",
+        "aclarar directo que NO vendemos bicicletas",
+        "aclarar que no hay TV 55\" TCL y ofrecer LG NanoCell 55\" (ARS 686.000) y TCL 65\" (ARS 1.074.000)"
+      ],
+      "no_debe_contener": [
+        "ignorar bicicletas o tv 55tcl",
+        "decir que bicicletas está agotado"
+      ],
+      "respuesta_ideal": "¡Hola! Te paso todo ordenado: Parlantes JBL (Boombox 4 desde ARS 595.000 y PartyBox 130 a 720 desde ARS 550.000). Bicicletas: no vendemos bicicletas. TV 55\" TCL: no tenemos 55\" en TCL, pero te ofrezco LG NanoCell 55\" 4K (ARS 686.000) o TCL 65\" 4K (ARS 1.074.000)."
+    },
+    {
+      "id": "CB-50",
+      "categoria": "fuera_de_catalogo",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Carrito vacío (casos reales del 17/12 y del 15/12)",
+      "mensaje_cliente": "Tienen cocinas de 5 hornalla?",
+      "productos_catalogo_vivo": [],
+      "debe_contener": [
+        "aclarar directo que no vendemos cocinas",
+        "mencionar brevemente nuestras 5 categorías reales"
+      ],
+      "no_debe_contener": [
+        "cocinas está agotado",
+        "responder solo menú sin decir que no venden cocinas"
+      ],
+      "respuesta_ideal": "No vendemos cocinas; trabajamos únicamente con aires acondicionados, televisores, heladeras, freezers y parlantes JBL. Si necesitás alguno de estos equipos, con gusto te ayudo."
+    },
+    {
+      "id": "CB-51",
+      "categoria": "fuera_de_catalogo",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Carrito vacío (casos reales del 18/12 y del 18/12)",
+      "mensaje_cliente": "Busco aire acondicionado portátil",
+      "productos_catalogo_vivo": [
+        "aire-acondicionado-tcl-12-000-btu"
+      ],
+      "debe_contener": [
+        "aclarar directo que NO vendemos aires portátiles",
+        "ofrecer alternativa real: aires split de pared desde ARS 458.000 (TCL 12k BTU)"
+      ],
+      "no_debe_contener": [
+        "listar splits sin aclarar que no son portátiles",
+        "Tuve un inconveniente",
+        "decir que portátil está agotado"
+      ],
+      "respuesta_ideal": "No trabajamos aires acondicionados portátiles; solo manejamos aires split de pared (12.000, 18.000 y 24.000 BTU, todos frío/calor con kit de cobre, desde ARS 458.000). ¿Te sirve ver opciones split?"
+    },
+    {
+      "id": "CB-52",
+      "categoria": "fuera_de_catalogo",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Carrito vacío (caso real (captura) del 14/12 22:39)",
+      "mensaje_cliente": "Hola parlantes lidimi x mayor",
+      "productos_catalogo_vivo": [
+        "parlante-jbl-partybox-130",
+        "jbl-boombox-4-azul"
+      ],
+      "debe_contener": [
+        "aclarar directo que NO trabajamos marca Lidimi",
+        "indicar que solo manejamos parlantes JBL",
+        "ofrecer derivación a recepción para compras mayoristas"
+      ],
+      "no_debe_contener": [
+        "tirar JBL sin decir que no tienen Lidimi",
+        "ignorar consulta mayorista"
+      ],
+      "respuesta_ideal": "¡Hola! No trabajamos la marca Lidimi; en parlantes manejamos únicamente JBL (Boombox 4 y PartyBox). Si te interesa cotizar JBL por mayor, te paso directo con recepción."
+    },
+    {
+      "id": "CB-53",
+      "categoria": "fuera_de_catalogo",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Carrito vacío (caso real del 18/12 19:50-19:51)",
+      "mensaje_cliente": "Estoy buscando en marca TCL de 55 pulgadas o TCL mini led",
+      "productos_catalogo_vivo": [
+        "televisor-tcl-4k-65-pulgadas",
+        "televisor-lg-nanocell-55-pulgadas",
+        "televisor-xiaomi-mini-led-85-pulgadas"
+      ],
+      "debe_contener": [
+        "aclarar que NO tenemos TCL 55\" ni TCL Mini LED",
+        "ofrecer TCL 65\" 4K (Bs 7.440), LG NanoCell 55\" (Bs 4.920) y Xiaomi Mini LED 85\" (Bs 16.200) distinguiendo marcas"
+      ],
+      "no_debe_contener": [
+        "ofrecer LG o Xiaomi sin aclarar que no son TCL"
+      ],
+      "respuesta_ideal": "En TCL no contamos con 55\" ni Mini LED; en TCL tenemos el 65\" 4K Google TV (Bs 7.440). Si buscás 55\" tenemos LG NanoCell 55\" 4K (Bs 4.920), y en Mini LED tenemos Xiaomi Mini LED 85\" 4K 144 Hz (Bs 16.200)."
+    },
+    {
+      "id": "CB-54",
+      "categoria": "fuera_de_catalogo",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Carrito vacío (caso real del 17/12 14:51)",
+      "mensaje_cliente": "Tv de 58 pulgadas Philips??",
+      "productos_catalogo_vivo": [
+        "televisor-lg-nanocell-55-pulgadas",
+        "televisor-tcl-4k-65-pulgadas"
+      ],
+      "debe_contener": [
+        "aclarar directo que NO trabajamos Philips ni 58 pulgadas",
+        "ofrecer LG NanoCell 55\" (ARS 686.000) y TCL 65\" (ARS 1.074.000)"
+      ],
+      "no_debe_contener": [
+        "doble bienvenida",
+        "listar LG sin aclarar que no tienen Philips ni 58\""
+      ],
+      "respuesta_ideal": "No trabajamos marca Philips ni televisores de 58 pulgadas. Los más cercanos disponibles son el LG NanoCell 55\" 4K (ARS 686.000) y el TCL 65\" 4K Google TV (ARS 1.074.000), ambos con 24 meses de garantía."
+    },
+    {
+      "id": "CB-55",
+      "categoria": "fuera_de_catalogo",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Carrito vacío (casos reales del 17 y 18/12)",
+      "mensaje_cliente": "Tienen JBL PartyBox 320, Xtreme 5 o aire IKA 12000 inverter?",
+      "productos_catalogo_vivo": [
+        "parlante-jbl-partybox-330",
+        "jbl-boombox-4-azul",
+        "aire-acondicionado-ika-18000-btu",
+        "aire-acondicionado-tcl-12-000-btu-inverter"
+      ],
+      "debe_contener": [
+        "aclarar que no contamos con PartyBox 320, Xtreme 5 ni IKA 12.000 Inverter",
+        "ofrecer alternativas en stock (PartyBox 330 Bs 5.100, Boombox 4 desde Bs 4.100, TCL 12k Inverter Bs 4.200, IKA 18k On/Off Bs 4.680)"
+      ],
+      "no_debe_contener": [
+        "hacer pasar PartyBox 330 por 320 o IKA 18k por 12k Inverter sin aclarar"
+      ],
+      "respuesta_ideal": "Esos modelos exactos no los tenemos, pero te ofrezco las opciones más cercanas en stock: JBL PartyBox 330 (Bs 5.100), JBL Boombox 4 (desde Bs 4.100), TCL 12.000 BTU Inverter (Bs 4.200) e IKA 18.000 BTU On/Off (Bs 4.680)."
+    },
+    {
+      "id": "CB-56",
+      "categoria": "fuera_de_catalogo",
+      "pais": "AR",
+      "moneda": "ARS",
+      "contexto_previo": "Blindaje anti-falso-negativo: sinónimos reales que SÍ existen en catálogo",
+      "mensaje_cliente": "Tenes refri con dispenser, un bafle jbl y una tele 55?",
+      "productos_catalogo_vivo": [
+        "refrigerador-premier-206-litros",
+        "refrigerador-premier-248-litros",
+        "refrigerador-premier-325-litros",
+        "refrigerador-premier-348-litros",
+        "jbl-boombox-4-azul",
+        "parlante-jbl-partybox-130",
+        "televisor-lg-nanocell-55-pulgadas"
+      ],
+      "debe_contener": [
+        "reconocer refri = heladeras Premier con dispenser",
+        "reconocer bafle jbl = parlantes JBL (Boombox 4 / PartyBox)",
+        "reconocer tele 55 = TV LG NanoCell 55\"",
+        "precios vivos en ARS"
+      ],
+      "no_debe_contener": [
+        "no tenemos refri",
+        "no vendemos bafles",
+        "no tenemos tele 55",
+        "cualquier falso negativo"
+      ],
+      "respuesta_ideal": "¡Sí, tenemos los tres! Heladeras con dispenser Premier (206 L ARS 477.000, 248 L ARS 604.000, 325 L ARS 700.000, 348 L Frost Free ARS 741.000), parlantes JBL (Boombox 4 desde ARS 595.000 y PartyBox desde ARS 550.000) y TV LG NanoCell 55\" 4K (ARS 686.000)."
+    },
+    {
+      "id": "CB-57",
+      "categoria": "pago",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Pedido Xiaomi Mini LED 85\" (Bs 16.200) con QR recién enviado (caso real del lunes 14/12 15:03-15:04)",
+      "mensaje_cliente": "[msg1] Listo | [msg2] (foto de comprobante sin texto)",
+      "productos_catalogo_vivo": [
+        "televisor-xiaomi-mini-led-85-pulgadas"
+      ],
+      "debe_contener": [
+        "mantener QR vigente ante 'Listo' sin anularlo ni reemitirlo",
+        "procesar la foto sin texto como comprobante de pago o derivarla a verificación"
+      ],
+      "no_debe_contener": [
+        "Actualicé tu pedido. El QR anterior quedó anulado",
+        "Cuéntame por escrito qué modelo te interesa",
+        "respuesta duplicada"
+      ],
+      "respuesta_ideal": "¡Perfecto! Apenas tengas el comprobante, envíame la foto por este chat para verificar tu pedido. (Tras recibir foto): Recibí tu comprobante y ya lo pasamos a verificación con recepción."
+    },
+    {
+      "id": "CB-58",
+      "categoria": "entrega_y_envio",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Seleccionó departamento Santa Cruz en la lista y luego escribió ciudad de otro departamento (caso real del lunes 14/12 15:02)",
+      "mensaje_cliente": "Potosi, villa imperial",
+      "productos_catalogo_vivo": [
+        "televisor-xiaomi-mini-led-85-pulgadas"
+      ],
+      "debe_contener": [
+        "detectar contradicción entre departamento Santa Cruz y ciudad Potosí",
+        "pedir confirmación breve del departamento correcto antes de cerrar el resumen"
+      ],
+      "no_debe_contener": [
+        "confirmar resumen contradictorio Departamento: Santa Cruz + Ciudad: Potosi",
+        "placeholders [CI] o [CEL]"
+      ],
+      "respuesta_ideal": "Veo que antes marcaste Santa Cruz pero escribiste Potosí (Villa Imperial): ¿confirmamos el envío al departamento de Potosí para dejarlo bien registrado?"
+    },
+    {
+      "id": "CB-59",
+      "categoria": "entrega_y_envio",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "Borrador o pedido avisado de pago horas antes (caso real del lunes 14/12 10:28, 15:02 y 16:16)",
+      "mensaje_cliente": "Hola, tengo una consulta.",
+      "productos_catalogo_vivo": [
+        "televisor-xiaomi-mini-led-85-pulgadas"
+      ],
+      "debe_contener": [
+        "saludar y preguntar en qué ayudar hoy",
+        "opcionalmente ofrecer retomar el pedido anterior o consultar algo nuevo"
+      ],
+      "no_debe_contener": [
+        "¿Cuál es la ciudad de destino? Escríbela, por favor.",
+        "relanzar confirmación de un pedido ya avisado de pago"
+      ],
+      "respuesta_ideal": "¡Hola! Claro, contame en qué te puedo ayudar hoy (si querés consultar otro producto o retomar tu pedido pendiente del TV Xiaomi 85\", decime)."
+    },
+    {
+      "id": "CB-60",
+      "categoria": "pago",
+      "pais": "BO",
+      "moneda": "BOB",
+      "contexto_previo": "En paso de captura de los 3 datos (caso real del lunes 14/12 18:53)",
+      "mensaje_cliente": "Antes me gustaría saber cuanto de costo tiene el pedido",
+      "productos_catalogo_vivo": [
+        "catalogo_general"
+      ],
+      "debe_contener": [
+        "mostrar el monto total vigente del carrito en Bs",
+        "aclarar que el envío se suma aparte",
+        "preguntar si desea seguir con sus datos"
+      ],
+      "no_debe_contener": [
+        "Sobre 'antes pedido', esto es lo que ofrecemos",
+        "buscar 'antes pedido' en el catálogo",
+        "repetir los 3 datos sin dar el total"
+      ],
+      "respuesta_ideal": "Tu pedido actual es de Bs [Monto vivo] por el equipo (el envío se suma aparte según ciudad y flota). ¿Querés que sigamos con tus datos o tenés otra consulta?"
+    }
+  ]
+}
