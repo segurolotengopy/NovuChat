@@ -11,7 +11,9 @@ function pvUmbralBs(base) {
   return Number.isSafeInteger(v) && v > 0 ? v : 0;
 }
 // «Fuera de horario»: fuera de los días y horas de las tiendas (dato del comercio, hora de La Paz, UTC-4 fijo) la confirmación agrega una frase fija. Sin datos válidos: nunca.
-function pvFueraDeHorario(ahoraMs, base) {
+// Tercer parámetro OPCIONAL: la clave de la tienda del pedido. Con el dato `horarioCierresPorTienda` («día:ClaveTienda:HH:MM», separados por coma; día 0=domingo … 6=sábado) ese día esa tienda cierra a esa hora en vez de la general;
+// una tienda sin entrada, una clave vacía o ausente, o un dato mal formado, y rige el cierre general (la conducta de siempre). Los días y la apertura siguen siendo los generales.
+function pvFueraDeHorario(ahoraMs, base, claveTienda) {
   const b = cbEsObjeto(base) ? base : {};
   const dias = String(b.horarioDias === undefined ? '' : b.horarioDias).split(',').map((x) => x.trim()).filter((x) => /^[0-6]$/.test(x)).map(Number);
   const hm = (v) => { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(v === undefined ? '' : v).trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
@@ -19,7 +21,16 @@ function pvFueraDeHorario(ahoraMs, base) {
   if (!dias.length || desde === null || hasta === null || hasta <= desde || !Number.isFinite(Number(ahoraMs))) return false;
   const d = new Date(Number(ahoraMs) - 4 * 60 * 60 * 1000);
   const min = d.getUTCHours() * 60 + d.getUTCMinutes();
-  return dias.indexOf(d.getUTCDay()) < 0 || min < desde || min >= hasta;
+  let cierre = hasta;
+  const clave = typeof claveTienda === 'string' ? claveTienda : '';
+  if (clave !== '' && typeof b.horarioCierresPorTienda === 'string') {
+    for (const e of b.horarioCierresPorTienda.split(',')) {
+      const m = /^\s*([0-6]):([A-Za-z0-9]{1,40}):((?:[01]\d|2[0-3]):[0-5]\d)\s*$/.exec(e);
+      const h = m ? hm(m[3]) : null;
+      if (m && m[2] === clave && Number(m[1]) === d.getUTCDay() && h !== null && h > desde) cierre = h;
+    }
+  }
+  return dias.indexOf(d.getUTCDay()) < 0 || min < desde || min >= cierre;
 }
 // El horario de las tiendas que lee el cliente (dato); '' si no hay o es un marcador.
 function pvHorarioTiendas(base) {

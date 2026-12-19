@@ -109,6 +109,8 @@ const FORMAS_CONFIG = {
   horarioDias: /^[0-6](,[0-6]){0,6}$/,
   horarioApertura: /^([01]\d|2[0-3]):[0-5]\d$/,
   horarioCierre: /^([01]\d|2[0-3]):[0-5]\d$/,
+  // El cierre de un día por tienda («día:ClaveTienda:HH:MM», separados por coma; la clave es la de `tiendas`): sin el dato rige el cierre general.
+  horarioCierresPorTienda: /^[0-6]:[A-Za-z0-9]{1,40}:([01]\d|2[0-3]):[0-5]\d(,[0-6]:[A-Za-z0-9]{1,40}:([01]\d|2[0-3]):[0-5]\d){0,13}$/,
   // El saludo precargado del botón de derivación. (Sin enlace del catálogo: decisión de Andres del 19/11/2026, «sin enlace por ahora».)
   saludoBotonDerivacion: /^[\p{L}\p{N} ,.¿?¡!-]{1,120}$/u,
   // Los anuncios de Meta por su `source_id`: «id:pieza,pieza|id:general|…». El id es un MARCADOR en el repositorio (repo público); las piezas, ids del catálogo.
