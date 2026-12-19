@@ -45,7 +45,9 @@ function vxRedaccionAmpliada(texto, textoCliente, c) {
   const crudo = typeof texto === 'string' ? mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles) : '';
   if (crudo === '' || vxPideDatoProhibido(crudo)) return '';
   // Solo sale lo que informa (método de Andres, 18/12/2026): fuera, ANTES de toda otra red, cada oración en 1.ª persona de acción, en futuro, de un tercero que actúa o donde el asistente dice quién es.
-  const informa = rxSinSaludoPegado(rxSoloInforma(crudo, vdDato('palabrasNoNombre')));
+  // Atributos contra la ficha (19/12/2026): una oración que nombra un atributo que su pieza no trae (ni en el nombre ni en la ficha) se cae sola; lo demás sigue.
+  const sel = vxCz.seleccion(textoCliente, c.vendibles);
+  const informa = rxSinAtributosSinRespaldo(rxSinSaludoPegado(rxSoloInforma(crudo, vdDato('palabrasNoNombre'))), c.vendibles, sel && Array.isArray(sel.todas) ? sel.todas.map((x) => x.v) : [], vcNorm, [vxNombreNegocio(c.cfg), (vdDato('marcaParaNegacion') || {}).marca], (n) => vxNiegaExistencia(n));
   if (informa === '') return '';
   const enlaces = vxEnlacesDelTurno(c, a);
   const opciones = {

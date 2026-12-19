@@ -159,7 +159,7 @@ let ev = {};            // lo que se devuelve a la ficha si el envío no sale
 // La memoria de la charla (sin números largos: NIT, CI, teléfonos): el turno COMPLETO, lo que escribió el cliente (entero, aunque parte la haya contestado la tienda) y lo que se le respondió. El estado «el asistente pidió el nombre» sale de aquí:
 // un turno que se deriva o que cambia de tema tiene que dejarlo en la memoria, o el siguiente turno decide con un estado viejo.
 const recordar = (delCliente, delAsistente) => {
-  const hist = fichaAntes.hist.concat([{ r: 'u', t: vxParaMemoria(delCliente) }, { r: 'm', t: vxParaMemoria(delAsistente) }]).filter((x) => x.t !== '');
+  const hist = fichaAntes.hist.concat([{ r: 'u', t: vxParaMemoria(delCliente), ms: ahora }, { r: 'm', t: vxParaMemoria(delAsistente), ms: ahora }]).filter((x) => x.t !== '');
   nuevos.hist = hist.slice(-VX_RECUERDOS);
   ev.hist = fichaAntes.hist;
 };

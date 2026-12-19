@@ -286,7 +286,7 @@ const VX_ESQUEMA_RESPUESTA = Object.assign({}, FV_ESQUEMA_RESPUESTA, {
 function vxCuerpoModelo(c) {
   const temp = Number(c.base && c.base.temperatura);
   const generacion = { temperature: Number.isFinite(temp) && temp >= 0 && temp <= 1 ? temp : 0.4, maxOutputTokens: 900, responseMimeType: 'application/json', responseSchema: VX_ESQUEMA_RESPUESTA };
-  return kxCuerpo(vxPromptEstable(c), kxContenidos(c.ficha.hist, vxContextoTurno(c), cbLinea(String(c.plan.textoCliente || '').replace(/<<<|>>>/g, ' '), 1500), 1500), generacion);
+  return kxCuerpo(vxPromptEstable(c), kxContenidos(kxRecientes(c.ficha.hist, c.ahora, c.ficha.ultimoMs), vxContextoTurno(c), cbLinea(String(c.plan.textoCliente || '').replace(/<<<|>>>/g, ' '), 1500), 1500), generacion);
 }
 // `vxModelo(base)` (el modelo es DATO del comercio, `modelo` de «Config base») vive en `externo-base.js` (agente A); el integrador quitó aquí la copia del agente B, que repetía la función.
 // Lo que queda en la memoria de la charla: sin números largos (un documento, un teléfono) ni enlaces.

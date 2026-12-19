@@ -29,8 +29,8 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 16/12/2026: re-fijadas por la etapa E4 de la migración de Casa Bermejo (integra las piezas comunes D, E, C, B1, B2, A2, A1 y F; el texto de la pieza de negativa no cambia: solo cambia el código propio que la rodea y la equivalencia la prueba `paridad.test.ts`, 0 diferencias nuevas).
   // 17/12/2026: re-fijadas por P0 de E5/E6 (renombre `bm*` → `vx*` y partición de `bm-venta.js` en cinco archivos `externo-*.js`; sin cambio de conducta: lo prueba `paridad.test.ts`, 0 diferencias).
   // 18/12/2026: re-fijadas en la ronda 1 del PR 1366 (nombres inventados en la pieza de nombre completo, intro propia de la anulación fallida y nuevas piezas en la prueba).
-  'casa-bermejo.json': 'c25c5a9d-e8cfb012-fd638461-c0edafec-b581ec0e-97ae7a61-7dca945f-0f291c58'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': 'd165ed04-2be0409f-e2f4a11e-35c08f6c-36d46baa-999750db-407299e3-1a4a69fd'.replace(/-/g, ''),
+  'casa-bermejo.json': 'efca926b-0e67f45d-7a702c9c-650b64c0-9c985303-c1adf2b0-28c37a86-673b814e'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '8f8e8801-60ea7533-30fcc7ef-a79f09d8-fedb2e06-b58aa705-1e194d2c-1c02dfdb'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
