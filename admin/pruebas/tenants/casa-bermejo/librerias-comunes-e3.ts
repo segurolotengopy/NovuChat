@@ -42,6 +42,8 @@ export const RUTAS_RELATIVAS_E4: string[] = [
   '../src/modulos/venta-digital/comprobante-en-revision.js',   // E5 (agente C, 18/12/2026): el comprobante en revisión (`cr*`)
   // Ajustes de Silvana n.º 6 y n.º 2 (18/12/2026): el catálogo vivo compacto y el reparto «bloque estable / contexto del turno» del cuerpo del modelo.
   '../src/modulos/venta-digital/contexto-del-modelo.js',
+  // Calidad del catálogo (orden de Andres del 19/12/2026): el catálogo del turno para los teléfonos de prueba (agotados, tope y precio en pesos).
+  '../src/modulos/venta-digital/catalogo-del-turno.js',
 ];
 export const RUTAS_RELATIVAS_E3: string[] = [...RUTAS_RELATIVAS_E4, ...RUTAS_PROPIAS_E3];
 

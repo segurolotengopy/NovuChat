@@ -249,7 +249,7 @@ function vxContextoTurno(c) {
   const notaCarrito = typeof c.plan.notaCarrito === 'string' ? cbLinea(c.plan.notaCarrito, 600) : '';   // la «Nota:» del carrito del sitio (`plan.notaCarrito`, la fija «Decidir turno»): el modelo la responde PRIMERO y no se repite entre las notas sobre los modelos (Ajuste de Silvana n.º 2)
   const notas = Array.from(new Set(carrito.filter((l) => l.detalle).map((l) => l.detalle).concat(f.nota && cbLinea(f.nota, 600) !== notaCarrito ? [f.nota] : [])));
   const otros = Array.isArray(c.vendiblesOtroMercado) ? c.vendiblesOtroMercado : [];   // catálogo VIVO compacto (pieza común `kx*`, Ajuste de Silvana n.º 6): con el precio de la otra moneda si «Traer catálogo del otro mercado» corrió
-  const catalogoVivo = kxCatalogoCompacto(c.vendibles, otros, { sinStock: f2('b.catalogoSinStock'), sinCategoria: f2('b.catalogoSinCategoria'), monedaPorOmision: ar ? 'ARS' : 'BOB' });
+  const catalogoVivo = vxCatalogoDelTurno(c, otros, f2, { sinStock: f2('b.catalogoSinStock'), sinCategoria: f2('b.catalogoSinCategoria'), monedaPorOmision: ar ? 'ARS' : 'BOB' });   // con los teléfonos de prueba: agotados, tope y precio en pesos (`venta-digital/catalogo-del-turno.js`, 19/12/2026)
   return f2('b.contextoTitulo') + '\n' + f2('b.promptAhora', { FECHA: utFechaLaPaz(c.ahora) })
     + (c.modos.length ? '\n' + f2('b.promptModos', { MODOS: c.modos.join(', ') }) : '\n' + f2('b.promptSinModos'))
     + '\n' + vxTi.datosParaPrompt(c.base, c.cfg, c.respCatalogo)
