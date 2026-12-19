@@ -1,0 +1,368 @@
+{
+  "name": "NovuChat — Sonda del modelo (Gemini)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "cada-30-minutos",
+      "name": "Cada 30 minutos",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "urlPing",
+              "name": "urlPing",
+              "type": "string",
+              "value": "https://hc-ping.com/REEMPLAZAR_ID_PING_SONDA_GEMINI"
+            },
+            {
+              "id": "modelo",
+              "name": "modelo",
+              "type": "string",
+              "value": "gemini-3.5-flash-lite"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "config-base",
+      "name": "Config base",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $('Config base').first().json.modelo }}:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'ok' }] }], generationConfig: { maxOutputTokens: 8 } }) }}",
+        "options": {
+          "timeout": 20000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "llamar-a-gemini",
+      "name": "Llamar a Gemini",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "",
+          "name": ""
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Clasifica la respuesta de Gemini con una lista CERRADA. Nada de lo que devuelve Google (cuerpo, mensaje, cabeceras)\n// pasa al texto de salida: solo un numero HTTP y una palabra de estado en mayusculas.\nconst r = $input.first().json || {};\nlet http = Number.isInteger(r.statusCode) && r.statusCode >= 100 && r.statusCode <= 599 ? r.statusCode : 0;\nconst cuerpo = r.body && typeof r.body === 'object' ? r.body : {};\nconst candidatos = Array.isArray(cuerpo.candidates) ? cuerpo.candidates : [];\nconst ok = http === 200 && candidatos.length > 0;\nconst crudo = cuerpo.error && typeof cuerpo.error.status === 'string' ? cuerpo.error.status : '';\n// Solo una palabra tipo RESOURCE_EXHAUSTED; cualquier otra forma se descarta.\nlet status = /^[A-Z][A-Z_]{2,39}$/.test(crudo) ? crudo : '';\nif (!ok && !status) status = http === 0 ? 'SIN_RESPUESTA' : (http === 200 ? 'SIN_CANDIDATO' : 'SIN_ESTADO');\nreturn [{ json: { ok, http, status: ok ? '' : status } }];"
+      },
+      "id": "evaluar-respuesta",
+      "name": "Evaluar respuesta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "respondio",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "respondio",
+      "name": "¿Respondió?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 60,
+        "unit": "seconds"
+      },
+      "id": "esperar-60-s",
+      "name": "Esperar 60 s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $('Config base').first().json.modelo }}:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'ok' }] }], generationConfig: { maxOutputTokens: 8 } }) }}",
+        "options": {
+          "timeout": 20000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "reintentar-gemini",
+      "name": "Reintentar Gemini (una sola vez)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        200
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "",
+          "name": ""
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Clasifica la respuesta de Gemini con una lista CERRADA. Nada de lo que devuelve Google (cuerpo, mensaje, cabeceras)\n// pasa al texto de salida: solo un numero HTTP y una palabra de estado en mayusculas.\nconst r = $input.first().json || {};\nlet http = Number.isInteger(r.statusCode) && r.statusCode >= 100 && r.statusCode <= 599 ? r.statusCode : 0;\nconst cuerpo = r.body && typeof r.body === 'object' ? r.body : {};\nconst candidatos = Array.isArray(cuerpo.candidates) ? cuerpo.candidates : [];\nconst ok = http === 200 && candidatos.length > 0;\nconst crudo = cuerpo.error && typeof cuerpo.error.status === 'string' ? cuerpo.error.status : '';\n// Solo una palabra tipo RESOURCE_EXHAUSTED; cualquier otra forma se descarta.\nlet status = /^[A-Z][A-Z_]{2,39}$/.test(crudo) ? crudo : '';\nif (!ok && !status) status = http === 0 ? 'SIN_RESPUESTA' : (http === 200 ? 'SIN_CANDIDATO' : 'SIN_ESTADO');\nreturn [{ json: { ok, http, status: ok ? '' : status } }];"
+      },
+      "id": "evaluar-reintento",
+      "name": "Evaluar reintento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Veredicto final: solo cuenta la ULTIMA respuesta (la de la primera vuelta si salio bien; si no, la del unico reintento).\n// El cuerpo del aviso es una lista cerrada: «ok» o «http=<numero> status=<PALABRA>». Nunca la clave, ni cabeceras, ni la URL.\nconst r = $input.first().json || {};\nconst urlPing = String($('Config base').first().json.urlPing || '');\nconst http = Number.isInteger(r.http) && r.http >= 0 && r.http <= 599 ? r.http : 0;\nconst status = /^[A-Z][A-Z_]{2,39}$/.test(String(r.status || '')) ? String(r.status) : 'SIN_ESTADO';\nif (r.ok === true) return [{ json: { urlPing, destino: 'ok', cuerpo: 'ok' } }];\nreturn [{ json: { urlPing, destino: 'fail', cuerpo: `http=${http} status=${status}` } }];"
+      },
+      "id": "armar-aviso",
+      "name": "Armar aviso",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.urlPing + ($json.destino === 'fail' ? '/fail' : '') }}",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "text/plain",
+        "body": "={{ $json.cuerpo }}",
+        "options": {
+          "timeout": 10000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "avisar-al-monitor-externo",
+      "name": "Avisar al monitor externo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Cada 30 minutos": {
+      "main": [
+        [
+          {
+            "node": "Config base",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config base": {
+      "main": [
+        [
+          {
+            "node": "Llamar a Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Llamar a Gemini": {
+      "main": [
+        [
+          {
+            "node": "Evaluar respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluar respuesta": {
+      "main": [
+        [
+          {
+            "node": "¿Respondió?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Respondió?": {
+      "main": [
+        [
+          {
+            "node": "Armar aviso",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Esperar 60 s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar 60 s": {
+      "main": [
+        [
+          {
+            "node": "Reintentar Gemini (una sola vez)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reintentar Gemini (una sola vez)": {
+      "main": [
+        [
+          {
+            "node": "Evaluar reintento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluar reintento": {
+      "main": [
+        [
+          {
+            "node": "Armar aviso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar aviso": {
+      "main": [
+        [
+          {
+            "node": "Avisar al monitor externo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/La_Paz",
+    "executionTimeout": 180,
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": false
+  },
+  "pinData": {}
+}

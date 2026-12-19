@@ -162,6 +162,24 @@ Un «ok» exige además que el `id` de la respuesta sea el del número consultad
 
 Chequeo de Healthchecks: período 12 horas y gracia 12 horas (silencio de un día = aviso).
 
+## Sonda del modelo (Gemini) (18/12/2026)
+
+Flujo `Flujos/sonda-modelo-gemini.json` (decisión de Andres por botón, 18/12/2026, opción B de FinOps). Origen: ese día la
+credencial prepaga de Gemini se quedó sin saldo y los asistentes fallaron horas sin que nada avisara.
+
+Cada 30 minutos llama a `generateContent` del modelo de «Config base» (`gemini-3.5-flash-lite`) con la credencial `googlePalmApi` de
+producción, con el cuerpo mínimo «ok» y `maxOutputTokens: 8` (unas 1.440 llamadas al mes, centavos). Si no hay HTTP 200 con
+candidato, espera 60 s y reintenta **una sola vez** (el grafo no tiene ciclos; `sonda-modelo-gemini.test.ts` lo prueba). Solo si fallan
+las dos se avisa a su propio chequeo de Healthchecks: ping normal con cuerpo `ok`, o `/fail` con cuerpo `http=<código> status=<PALABRA>`
+(por ejemplo `http=429 status=RESOURCE_EXHAUSTED`). El cuerpo es una lista cerrada: nunca la clave, cabeceras, el mensaje de Google ni la URL.
+
+- Marcador de la URL: `REEMPLAZAR_ID_PING_SONDA_GEMINI`, fila de la tabla local de marcadores (UUID en minúsculas, el mismo
+  control de `marcador-local.sh` y `preparar-import.sh` que el del latido). Es un chequeo DISTINTO del latido y de los demás.
+- Chequeo de Healthchecks: período 30 minutos y gracia 30 minutos (el silencio también avisa: flujo apagado o n8n caído).
+- Sin credencial en el JSON (`id` y `name` vacíos): `publicar-flujo.sh` la toma de la referencia por TIPO, igual que Bellido.
+- 0 mensajes de WhatsApp; no guarda las ejecuciones que salen bien, sí las fallidas. Reversión: desactivar el flujo.
+- Queda a mano, sin manifiesto, como el latido: un monitor no depende de lo que vigila.
+
 ## Pendientes de una persona (04/12/2026)
 
 1. Pausar o borrar en Healthchecks el chequeo de la sonda de GitHub (dará un

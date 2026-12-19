@@ -94,8 +94,8 @@ afterAll(() => { for (const d of temporales) rmSync(d, { recursive: true, force:
 const bytes = (ruta: string) => readFileSync(ruta);
 
 describe('Inventario: qué flujos tienen manifiesto', () => {
-  it('hay 12 JSON de flujo (11 + CEAMI, generado desde el lienzo del Demo B), y el vertical de reservas (el Demo A) tiene manifiesto', () => {
-    expect(FLUJOS).toHaveLength(12);
+  it('hay 13 JSON de flujo (12 + CEAMI, generado desde el lienzo del Demo B), y el vertical de reservas (el Demo A) tiene manifiesto', () => {
+    expect(FLUJOS).toHaveLength(13);
     expect(CON_MANIFIESTO).toContain(CEAMI);
     expect(CON_MANIFIESTO).toEqual(expect.arrayContaining([DEMO_A]));
     // Desde el 28/09/2026 el Demo B y la captación también tienen manifiesto,
@@ -105,7 +105,7 @@ describe('Inventario: qué flujos tienen manifiesto', () => {
     expect(CON_MANIFIESTO).toEqual(expect.arrayContaining(['clientes/demo-b/demo-b-venta-cobro.json', 'novuchat-onboarding.json']));
     // Los que no se ensamblan, dichos con nombre. `latido-n8n.json` queda a mano a propósito y para siempre (Andres, botón del 07/12/2026):
     // un monitor no depende de lo que vigila. Los dos barridos de agendamiento tienen manifiesto desde esa fecha.
-    expect(SIN_MANIFIESTO).toEqual(['bellido-agendamiento.json', 'latido-n8n.json']);
+    expect(SIN_MANIFIESTO).toEqual(['bellido-agendamiento.json', 'latido-n8n.json', 'sonda-modelo-gemini.json']);
   });
 
   it('el Demo B y la captación inyectan TODOS sus nodos Code (FL2), sin prompts todavía', () => {

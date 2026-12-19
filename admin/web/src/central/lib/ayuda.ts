@@ -229,7 +229,7 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
       'Si la pantalla le avisa que su asistente todavía no ofrece desde esta lista, lo que cargue queda guardado y se usa en su catálogo web si lo tiene encendido. Si le avisa que su asistente ofrece el catálogo de su tienda en línea, los cambios de productos, precios y existencias se hacen en su tienda.',
     ],
     pasos: [
-      'Para agregar: complete el formulario del pie de la pantalla y toque «Agregar».',
+      'Para agregar: toque «Agregar producto» o «Agregar servicio» arriba de la lista, complete los campos y toque «Agregar». La foto puede subirla desde su equipo o pegar la dirección de una foto publicada.',
       'Para cambiar un ítem: toque «Editar» en su fila.',
       'Para dejar de ofrecerlo: toque «Dar de baja». El ítem conserva su historial y puede volver a ofrecerse con «Volver a ofrecer».',
     ],
@@ -238,7 +238,8 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
       { nombre: 'Ordenar por', que: 'Ordena por nombre, precio, existencias o fecha de cambio.' },
       { nombre: 'Precio (déjelo vacío si se cotiza)', que: 'Con Agenda, si lo deja vacío el asistente dice que el precio se da en consulta. Sin Agenda, si lo deja vacío el asistente no ofrece el producto y no aparece en su catálogo web: para que se ofrezca, cargue su precio. No ponga cero: cero significa gratis.' },
       { nombre: 'Foto (opcional)', que: 'La dirección de una foto que ya tenga publicada (su web, su Drive con enlace público, su Instagram). Se muestra en su catálogo web desde donde está; si la borra de allá, deja de verse. Tiene que empezar con https://.' },
-      { nombre: 'Subir foto', que: 'Carga la foto del ítem desde su equipo. Se muestra entera, sin recortes.' },
+      { nombre: 'Cancelar', que: 'Cierra el formulario de alta y descarta lo escrito.' },
+      { nombre: 'Subir foto', que: 'Carga la foto desde su equipo, al agregar o en la fila del ítem. Se muestra entera, sin recortes.' },
       { nombre: 'Importar o exportar en lote', que: 'Carga o descarga muchos ítems de una vez con una planilla.' },
       { nombre: 'Descargar el catálogo actual', que: 'Baja la planilla con su catálogo, lista para corregir y volver a subir.' },
       { nombre: 'Cómo lo ve su cliente', que: 'Muestra su página de catálogo web como la ve el cliente, solo para mirar. No se publica lo que no tiene precio ni lo que está agotado.' },
