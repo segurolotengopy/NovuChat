@@ -19,6 +19,13 @@ function ipQuierePagar(n) {
   if (ipNoQuierePagarAun(t)) return false;
   return /\b(pagar|pagare|pagamos|el qr|confirmo (el|mi|la) (pedido|compra)|confirmar (el|mi) pedido|cerrar (el|mi) pedido|cerremos (el|mi) pedido|me los? llevo|lo llevo|los llevo|proceder? (con )?(el|mi|la) (pedido|pago|compra))\b/.test(t);
 }
+// «¿Dónde pago?», «¿a qué cuenta deposito?»: pregunta POR EL LUGAR del pago (el QR), no por las formas de pago. Estrecha: sin cifras ni palabras de comprobante, y nunca una negación.
+function ipPreguntaDondePagar(n) {
+  const t = String(n || '');
+  if (/\d/.test(t) || /\b(no|comprobante|captura|capture|recibo|ya pague|pague|pagado|factura|nit)\b/.test(t)) return false;
+  return /\b(a? ?donde|adonde) (se |puedo |debo |tengo que |hago el |hay que )?(pago|pagar|paga|deposito|depositar|transfiero|transferir|abono)\b/.test(t)
+    || /\b(a que cuenta|en que cuenta|a cual cuenta) (se |puedo |debo |tengo que )?(pago|pagar|paga|deposito|depositar|transfiero|transferir|abono)\b/.test(t);
+}
 // Personalización (logo, grabado, bordado, empaques) o compra por volumen: no se afirma ni se niega, se deriva. `unidades` = las palabras de pieza que, tras 3 o más dígitos, cuentan como volumen («300 cojines»): dato del comercio.
 function ipCorporativo(n, unidades) {
   const t = String(n || '');

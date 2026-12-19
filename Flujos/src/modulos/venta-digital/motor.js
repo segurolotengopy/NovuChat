@@ -170,7 +170,8 @@ function vdResolverModelo(c) {
   const completoAhora = lineas.length > 0 && VD_ENTREGA.entregaCompleta(entrega);
   // Un pedido del catálogo web que queda completo con este mensaje (después de preguntar lo que faltaba) también sale solo: enviar el carrito ya es confirmar el pedido (Andres, 23/11/2026).
   const qrSolo = c.cobro.modo === 'real' && completoAhora && (cambio || !completoAntes) && !ipNoQuierePagarAun(fvNorm(p.textoCliente));
-  const cierre = f.cierre || ipQuierePagar(fvNorm(p.textoCliente)) || qrSolo;
+  // «¿Dónde pago?» es pedir el QR (solo con la opción `pinReemplazaDireccion`): con la entrega completa sale; incompleta, no (lo decide `VD_PEDIDO.cerrar`); con un QR abierto, `qr_pendiente`.
+  const cierre = f.cierre || ipQuierePagar(fvNorm(p.textoCliente)) || qrSolo || (vdPinReemplazaDireccion() && ipPreguntaDondePagar(fvNorm(p.textoCliente)));
   const base = { lineas: lineas, entrega: entrega, cierre: cierre, cambio: cambio, aviso: null, cancelarCobro: false };
   // Un QR abierto cuyo pedido ya no es el del cliente: SE CIERRA el cobro (aunque no diga «pagar») para que no pague un carrito viejo.
   const abierto = vdQrAbierto(c);

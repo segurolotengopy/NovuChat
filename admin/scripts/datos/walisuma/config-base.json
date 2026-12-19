@@ -274,6 +274,9 @@
     "comprobanteDiferencias": {
       "usted": true
     },
+    "entrega": {
+      "pinReemplazaDireccion": true
+    },
     "filtroDeRedaccion": {
       "montosDelCatalogo": true,
       "unaExclamacion": true,
