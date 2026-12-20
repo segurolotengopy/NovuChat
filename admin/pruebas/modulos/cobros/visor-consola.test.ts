@@ -193,7 +193,7 @@ describe('quién ve qué', () => {
     const c = leer('Cobros.tsx');
     expect(c).toContain("'Datos coinciden de forma aproximada'");
     expect(c).toContain('una imagen se puede editar');
-    expect(c).toContain('Desde acá solo se ven los comprobantes de ventas cotejadas.');
+    expect(c).toContain('Desde aquí solo se ven los comprobantes de ventas cotejadas.');
     expect(c).not.toContain('NovuChat no guarda la imagen');
   });
 });

@@ -15,6 +15,8 @@ import { PALETAS, PALETA_POR_DEFECTO, type PaletaId } from '../lib/paletas';
 import { ErrorDeImagen, mensajeDeErrorDeLogo } from '../lib/errorLogo';
 import { decodificarImagen } from '../lib/decodificarImagen';
 import { Pista } from '../componentes/Pista';
+import { AVISO_LECTURA_INTERRUMPIDA, motivoGuardarDeshabilitado } from '../lib/motivoGuardar';
+import { useEnLinea } from '../lib/enLinea';
 import {
   DIAS_SEMANA, DIA_VACIO, MAX_TRAMOS, TRAMO_VACIO, errorDelDia, escribirHorarios, leerHorarios,
   type DiaHorario, type TramoHorario,
@@ -297,6 +299,8 @@ export function Configuracion() {
   // campos están vacíos (o son del comercio anterior): guardar entonces apagaría el catálogo web y pisaría textos.
   const [cargadoDe, setCargadoDe] = useState<string | null>(null);
   const cargada = visibles !== null && cargadoDe === tenantId;
+  const [errorLectura, setErrorLectura] = useState(false);
+  const enLinea = useEnLinea();
   // COMPORTAMIENTO DEL ASISTENTE. Lo propuesto se edita en `datos` (y se
   // guarda con el resto); lo que sigue es del servidor y NO entra en `datos`:
   //  - `instruccionesGuardadas`: el propuesto tal como está en el documento,
@@ -313,11 +317,13 @@ export function Configuracion() {
 
   useEffect(() => {
     if (!tenantId) return;
+    setErrorLectura(false);
     return onSnapshot(doc(db, 'tenants', tenantId, 'config', 'negocio'), (d) => {
       // Sin conexión, el primer aviso puede venir de la memoria del navegador y decir «no existe»: no es un dato.
       if (!d.exists() && d.metadata.fromCache) return;
       const v = d.data() ?? {};
       setCargadoDe(tenantId);
+      setErrorLectura(false);
       setDatos(datosDeNegocio(v));
       setNumeroGuardado(datosDeNegocio(v)['numeroRecepcion'] ?? '');
       setCatalogoWeb(v['catalogoWebActivo'] === true);
@@ -334,7 +340,7 @@ export function Configuracion() {
       setInstruccionesGuardadas(String(v['instruccionesExtra'] ?? ''));
       setVigentes(typeof v['instruccionesVigentes'] === 'string' ? v['instruccionesVigentes'] : '');
       setRevision(leerRevision(v['instruccionesRevision']));
-    }, () => setEstado('No se pudo leer la configuración.'));
+    }, () => setErrorLectura(true));
   }, [tenantId]);
 
   useEffect(() => {
@@ -531,7 +537,7 @@ export function Configuracion() {
         {ve('direccion') && campo('direccion', 'Dirección del local', undefined, false,
           <>Si la deja vacía, su asistente no tendrá ese dato actualizado.
           Conviene escribirla completa, con la zona y las referencias — un dato
-          equivocado acá hace que un cliente se presente donde no debe.</>)}
+          equivocado aquí hace que un cliente se presente donde no debe.</>)}
 
         {/* EL ENLACE Y EL PIN, DEBAJO DE LA DIRECCIÓN. El enlace va en el MISMO
             mensaje que la confirmación de la cita: no cuesta un mensaje más.
@@ -721,7 +727,7 @@ export function Configuracion() {
                   placeholder="Campaña de septiembre: limpieza dental a 150 Bs hasta el 30. Ortodoncia solo con valoración previa, que no tiene costo. Si preguntan por implantes, el precio se da en consulta."
                   onChange={(e) => setDatos({ ...datos, instruccionesExtra: e.target.value })} />
               ), <>
-                Acá va lo que el asistente tiene que saber de su negocio <strong>hoy</strong>:
+                Aquí va lo que el asistente tiene que saber de su negocio <strong>hoy</strong>:
                 la campaña vigente, precios y condiciones, cómo responder las dudas
                 más comunes de sus clientes y lo que <strong>no</strong> debe afirmar
                 (por ejemplo, un resultado garantizado o un precio que se da solo en
@@ -730,7 +736,7 @@ export function Configuracion() {
               </>, <span className="text-muted">{propuesto.length} de {TOPE_INSTRUCCIONES} caracteres</span>,
               'instrucciones-ayuda')}
               <p className="ayuda">
-                <strong>Lo que escriba acá se revisa automáticamente antes de que el
+                <strong>Lo que escriba aquí se revisa automáticamente antes de que el
                 asistente lo use.</strong> Si algo no corresponde, le decimos qué, y el
                 asistente sigue con la versión anterior mientras tanto.
               </p>
@@ -884,7 +890,14 @@ export function Configuracion() {
         {/* «Indicaciones para el asistente» estuvo acá hasta el 2026-09-06 y
             volvió el 17/09 como «Comportamiento del asistente», arriba de los
             mensajes fijos: ahora el flujo la lee y el servidor la revisa. */}
-        <button type="submit" disabled={!cargada}>Guardar</button>
+        {(() => {
+          const motivo = motivoGuardarDeshabilitado({ cargada, enLinea, errorLectura });
+          return (<>
+            <button type="submit" disabled={motivo !== null} aria-describedby={motivo !== null ? 'guardar-motivo' : undefined}>Guardar</button>
+            {motivo !== null && <p id="guardar-motivo" className="ayuda" role="status">{motivo}</p>}
+            {cargada && errorLectura && <p className="ayuda alerta" role="alert">{AVISO_LECTURA_INTERRUMPIDA}</p>}
+          </>);
+        })()}
       </form>
       {estado && <p role="status">{estado}</p>}
     </section>
@@ -971,8 +984,8 @@ function LogoDelComercio({ tenantId }: { tenantId: string }) {
                onChange={(e) => void alElegir(e)} disabled={subiendo} />
       </label>
       <Pista de="Logo del negocio">
-        Un PNG, un JPG o un WebP. Se recorta solo a 320 píxeles, así que no hace falta
-        que lo prepare: suba el que tenga. Se ve arriba de todo en la página
+        Un PNG, un JPG o un WebP. Se achica solo a 320 píxeles por el lado más largo y se ve entero,
+        sin recortes: no hace falta que lo prepare, suba el que tenga. Se ve arriba de todo en la página
         que abren sus clientes.
       </Pista>
       {logo !== '' && (

@@ -87,12 +87,12 @@ describe('pistas: dónde se usan', () => {
 
   it('lo que avisa una consecuencia sigue a la vista, fuera de toda Pista (compuerta previa del PR 1332)', () => {
     const avisos: [string, string][] = [
-      ['central/paginas/Configuracion.tsx', 'equivocado acá hace que un cliente se presente donde no debe'],
+      ['central/paginas/Configuracion.tsx', 'equivocado aquí hace que un cliente se presente donde no debe'],
       ['central/paginas/Configuracion.tsx', 'Un horario que pasa la medianoche'],
-      ['central/paginas/Configuracion.tsx', 'Lo que escriba acá se revisa automáticamente'],
+      ['central/paginas/Configuracion.tsx', 'Lo que escriba aquí se revisa automáticamente'],
       ['central/paginas/Tablero.tsx', 'Es lo que se factura'],
       ['modulos/productos/Catalogo.tsx', '{textoPrecioVacio('],
-      ['modulos/productos/Catalogo.tsx', 'equivocado acá es una promesa'],
+      ['modulos/productos/Catalogo.tsx', 'equivocado aquí es una promesa'],
       ['modulos/productos/Catalogo.tsx', '{TEXTO_FOTO}'],
       ['modulos/agenda/Funcionarios.tsx', 'la agenda falle'],
       ['modulos/agenda/Funcionarios.tsx', 'Sin ninguna marcada, se entiende que atiende todo'],

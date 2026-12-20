@@ -42,20 +42,21 @@ Lee primero, en este orden: `CLAUDE.md` entero, `ESTADO.md`,
   `admin/pruebas/modulos/productos/area-canonica.test.ts`.
   Verificado en producción el 20/12, con botón de Andres, en el comercio Ensayo:
   un servicio creado con el área «Zona De Prueba» se guardó con sus mayúsculas.
-  Ese servicio de prueba («ZZ prueba de área (borrar)») quedó **dado de baja**,
-  no eliminado. Verificado antes en staging (`demo-venta`): «Bebidas Frías» y
+  Ese servicio de prueba («ZZ prueba de área (borrar)») ya fue **eliminado**
+  con botón de Andres (20/12); Ensayo quedó con 17 servicios. Verificado antes en staging (`demo-venta`): «Bebidas Frías» y
   «bebidas frias» quedaron los dos en «Bebidas Frías».
 
 ### Fusionado y en staging, **NO publicado**
 - Nada de este frente.
 
 ### No verificado
-- En producción: subir una foto real en el alta de un producto (escribe en un
-  comercio; se probó solo en staging), la vista en celular y la foto en el
-  catálogo web.
-- Del PR 1375: la edición en la fila y la importación se probaron con pruebas
-  automáticas, no a mano. Si el catálogo web de Walisuma muestra ya
-  los grupos unidos no se miró en la página pública.
+- Verificado el 20/12 en producción, en Ensayo, con botón de Andres: alta con
+  foto subida, edición del área en la fila e importación por planilla (detalle
+  en `bitacora/2026-12.md`). La vista en celular se miró a 375 px de ancho en el
+  navegador, no en un teléfono.
+- Sigue sin verificar: la página pública del catálogo de Walisuma (grupos
+  unidos y foto). Su dirección es una ficha por conversación; solo se abre
+  desde un chat real de WhatsApp con el comercio.
 - Las pruebas de navegador (Playwright) **no corren en el CI**: se corren en
   local (`admin/pruebas-navegador/emuladores.sh` y `pnpm pruebas:navegador`).
 
@@ -63,8 +64,6 @@ Lee primero, en este orden: `CLAUDE.md` entero, `ESTADO.md`,
 
 | Pendiente | Dueño | Fecha |
 |---|---|---|
-| Eliminar del comercio Ensayo el servicio de prueba dado de baja | sesión de la consola, con botón de Andres | sin fecha |
-| Asiento en `bitacora/2026-12.md`, `ESTADO.md` y `docs/versiones-por-cliente.md` por `v0.39.0` y `v0.39.1` | sesión de la consola (o la Principal) | sin fecha |
 | `Catalogo.tsx`, `elegirFotoNueva`: apagar «preparando» solo si la tanda sigue vigente | sesión de la consola | menor, sin fecha |
 | Decir en la Ayuda que un área usada por varios ítems no cambia de mayúsculas editando una fila | sesión de la consola | menor, sin fecha |
 

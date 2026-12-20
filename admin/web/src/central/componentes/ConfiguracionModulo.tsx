@@ -67,7 +67,7 @@ const CAMPOS: Record<string, { titulo: string; campos: Campo[]; nota?: string }>
     // valida la regla `configAgendamientoValida()` con los mismos topes.
     titulo: 'Seña para reservar',
     nota: 'Cuando la seña está activa, el asistente manda su QR con el resumen '
-      + 'de la cita y retiene el horario los minutos que indique acá, a la espera '
+      + 'de la cita y retiene el horario los minutos que indique aquí, a la espera '
       + 'del comprobante. El comprobante lo coteja el servidor: revisa que el '
       + 'monto, la cuenta y la hora coincidan. La verificación del dinero la '
       + 'hace usted en su banco; el asistente nunca le dice al cliente que el '
