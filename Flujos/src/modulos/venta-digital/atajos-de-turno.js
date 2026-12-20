@@ -5,7 +5,7 @@
 //   1. despedida       «gracias» solo, tras recibir el catálogo y sin pedido ni QR: se despide; no reabre el menú.
 //   2. retomar         «hola, tengo una consulta» con un pedido pendiente de HACE HORAS: saluda, pregunta en qué ayudar y ofrece retomar el pedido (no repite el paso de datos).
 //   3. costo           «¿cuánto cuesta el pedido?» con el pedido en curso: el monto vigente, que el envío se suma aparte y si sigue con sus datos.
-//   4. pasero          «tengo pasero» (solo en el mercado `AR`): el pedido pasa a RETIRO por el pasero y se piden nombre, documento y celular de quien retira.
+//   4. pasero          cualquier mención de «pasero» (solo en el mercado `AR`): NO se cambia el pedido ni se busca como producto; pasa con recepción (aviso + botón). Corrección de Silvana del 19/12/2026.
 //   5. envio_provincia «soy de <provincia>» (solo `AR`): fija el ENVÍO y la provincia; se pide lo que falta.
 // Zona: MÓDULO (venta-digital). Funciones PURAS y autosuficientes: sin `require`, red, reloj ni globales de Node. Se pega DESPUÉS de `entrega-deducida.js` y `consultas-del-cliente.js` (usa `edModoDeTexto` y `qdConsulta`, que se leen
 // como globales al CORRER) y de `carrito.js` (`vcLineas`, `vcMonto`, `vcTotalCentavos`, `vcResumen`, `vcLimpiar`).
@@ -19,7 +19,7 @@
 const AT_RE_GRACIAS = /^(?:(?:ok|okey|listo|dale|bueno|perfecto|genial|excelente|muchas|mil|muy amable) )*gracias(?: (?:por todo|igual|de todos modos))?$/;
 const AT_RE_CONSULTA_SOLA = /^(?:(?:hola|buenas|buenos dias|buenas tardes|buenas noches) )*(?:tengo|quiero hacer|queria hacer|quisiera hacer) (?:una|otra) (?:consulta|pregunta|duda)$/;
 const AT_RE_COSTO = /\bcuanto\b[^?]{0,40}\b(?:costo|cuesta|cuestan|sale|salen|total|pagar)\b[^?]{0,40}\b(?:pedido|compra|todo)\b/;
-const AT_RE_PASERO = /\b(?:tengo|tenemos|cuento con|voy con) (?:un |mi |el |una )?(?:pasero|paseo)(?: propio)?\b/;
+const AT_RE_PASERO = /\b(?:pasero|paseros|paseo)\b/;
 const AT_RE_PLAZO = /\b(?:cuando|cuanto (?:tarda|demora|tardan|demoran)|en cuanto tiempo)\b.*\b(?:envio|despacho|llega|llegan|entrega)/;
 const AT_RE_DATO_ROTULADO = /\b(?:dni|doc(?:umento)?|cedula|ci|cel(?:ular)?|tel(?:efono)?)\b[\s:.]*\+?\d/;
 const AT_HORA_MS = 3600000;
@@ -28,12 +28,12 @@ function atAtajo(d) {
   const n = String(d.n === undefined || d.n === null ? '' : d.n);
   const hayPedido = Array.isArray(d.carrito) && d.carrito.length > 0;
   if (AT_RE_GRACIAS.test(n) && d.catalogoOfrecido === true && !hayPedido && d.qrAbierto !== true && d.pedidos === 0 && d.qrCarrito === 0) return { tipo: 'despedida' };
+  if (d.esAr === true && AT_RE_PASERO.test(n) && d.qrAbierto !== true) return { tipo: 'derivar', motivo: 'quiere_hablar', sinVentana: true };
   if (d.pideTienda === true || !hayPedido || d.qrAbierto === true) return null;
   if (AT_RE_CONSULTA_SOLA.test(n) && d.ultimoMs > 0 && d.ahora - d.ultimoMs > AT_HORA_MS) return { tipo: 'texto_codigo', texto_codigo: 'retomar' };
   if (AT_RE_COSTO.test(n) && d.nombraPieza !== true) return { tipo: 'texto_codigo', texto_codigo: 'costo' };
   if (d.esAr !== true) return null;
   const modo = String(d.modo || '');
-  if (!/[?¿]/.test(String(d.texto || '')) && !/\bno\b/.test(n) && AT_RE_PASERO.test(n) && !d.esRetiro(modo)) return { tipo: 'pasero' };
   if (modo === '') {
     const dm = edModoDeTexto(d.texto, n, { lugares: d.lugares || [], pidioModo: true });
     const prov = dm.modo === 'envio' ? dm.lugar : '';

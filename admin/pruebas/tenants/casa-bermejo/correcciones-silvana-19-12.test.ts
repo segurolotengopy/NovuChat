@@ -1,0 +1,96 @@
+/**
+ * Correcciones de Silvana del 19/12/2026 (noche) sobre la implementación del carril código (mandan sobre su batería y su instructivo):
+ *  - ENVÍOS A ARGENTINA: solo Andreani, Buspack, Centerpack, Balut y Flecha Carga; sin Vía Cargo y sin pasero ni Aguas Blancas por defecto. Si el cliente nombra un «pasero»: no se busca como producto y pasa con recepción (aviso + botón).
+ *  - PAGOS: Bolivia solo QR; Argentina solo transferencia por alias (sin Mercado Pago).
+ *  - TRATO: «tú» en los dos países (sin voseo).
+ *  - QR ABIERTO: «anula mi pedido» lo anula el asistente SOLO si el cliente no envió comprobante; con comprobante (o en revisión) pasa con recepción.
+ *  - Con el comprobante enviado nunca sale «Con gusto. Si necesitas algo más…».
+ * Mensajes por conversación: 0 agregados. Se prueba NEGANDO.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { ANA, ARGENTINO, AHORA, CARPETA, catalogoOk, crear, hablar, mTexto, mToque, modelo, modeloSano, panelConQr, textos, BILLETERA, type Opciones } from './mundo';
+
+type Mund = ReturnType<typeof crear>;
+type Turno = ReturnType<typeof hablar>;
+type Rep = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const J = (x: unknown): string => JSON.stringify(x);
+const DATOS = JSON.parse(readFileSync(join(CARPETA, '../../../admin/scripts/datos/casa-bermejo/config-base.json'), 'utf8')) as Rep;
+const TODOS = Object.values({ ...DATOS['frases'], ...DATOS['frasesSalida'], ...DATOS['textos'] }).filter((x) => typeof x === 'string') as string[];
+const planDe = (t: Turno): Rep => ((t.porNodo['Decidir turno'] ?? [])[0]?.['plan'] ?? {}) as Rep;
+const ficha = (m: Mund, de = ANA): Rep => ((m.sd['casabermejo'] ?? {}) as Rep)[de] ?? {};
+const idBoton = (t: Turno): string => /"id":"(pedido:confirmar:[a-z0-9]+)"/.exec(t.mensajes.map((x) => J(x.payload)).join(' '))?.[1] ?? 'pedido:confirmar:sin-boton';
+const PIEZA_AR = { id: 'aire-tcl-12-btu', nombre: 'Aire acondicionado TCL 12.000 BTU', descripcion: 'Aire', area: 'Climatización · Split', precio: 526000, precioCentavos: 52600000, moneda: 'ARS', stock: 10, disponible: true, activo: true };
+const mundoAr = (): Mund => crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [PIEZA_AR] as never) });
+
+function conQr(despues: Opciones['modeloDice']): Mund {
+  const sano = modeloSano((t) => ({ nombre: t }));
+  let qr = false;
+  const m = crear({ modeloDice: ((ll: never) => (qr ? (typeof despues === 'function' ? (despues as (x: never) => unknown)(ll) : despues) : sano(ll))) as Opciones['modeloDice'] });
+  hablar(m, ANA, mTexto('quiero una billetera'));
+  hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
+  const resumen = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
+  hablar(m, ANA, mToque(idBoton(resumen), 'Confirmar pedido'));
+  qr = true;
+  m.dobles['Traer configuración'] = () => panelConQr(450);
+  return m;
+}
+
+describe('textos del comercio tras las correcciones de Silvana', () => {
+  it('Argentina: solo las 5 empresas; sin Vía Cargo, pasero, Aguas Blancas ni Mercado Pago en ningún texto de envíos o pago', () => {
+    const de = [DATOS['frases']['d.envioArgentinaTu'], DATOS['frases']['d.envioArgentinaUsted'], DATOS['textos']['textoEnvios'], DATOS['frasesSalida']['g.pagoArTu'], DATOS['frasesSalida']['g.pagoArUsted']] as string[];
+    for (const x of de) { expect(x).not.toMatch(/Vía Cargo|Via Cargo|pasero|Aguas Blancas|Mercado Pago/i); }
+    expect(DATOS['frases']['d.envioArgentinaTu']).toMatch(/Andreani, Buspack, Centerpack, Balut o Flecha Carga/);
+    expect(DATOS['frasesSalida']['g.pagoArTu']).toMatch(/transferencia a alias/);
+  });
+  it('trato «tú»: ningún texto fijo de los atajos usa voseo', () => {
+    for (const k of ['g.grupoTu', 'g.despedidaTu', 'g.retomarTu', 'g.costoPedidoTu', 'g.pagoArTu', 'g.plazoDespacho']) expect(DATOS['frasesSalida'][k], k).not.toMatch(/\b(tenés|querés|podés|decime|escribime|contame|acá|vos)\b/i);
+    expect(DATOS['frases']['d.envioArgentinaTu']).not.toMatch(/\b(tenés|querés|podés|vos)\b/i);
+    expect(TODOS.length).toBeGreaterThan(10);
+  });
+});
+
+describe('«pasero» (Argentina): no es un producto; pasa con recepción', () => {
+  it('«si tengo un pasero»: plan derivar, un aviso y el botón; no cambia el pedido a retiro', () => {
+    const m = mundoAr();
+    const t = hablar(m, ARGENTINO, mTexto('Si tengo un pasero'));
+    expect(planDe(t)).toMatchObject({ tipo: 'derivar', motivo: 'quiere_hablar' });
+    expect(t.avisos).toHaveLength(1);
+    expect(t.mensajes.some((x) => /cta_url/.test(J(x.payload)))).toBe(true);
+    expect(textos(t).join(' ')).not.toMatch(/pasero propio|Aguas Blancas|Vía Cargo/i);
+    expect(J(ficha(m, ARGENTINO)['entrega'] ?? {})).not.toMatch(/retiro|recojo/i);
+  });
+  it('NEGADA: sin la palabra «pasero» no se deriva', () => {
+    const t = hablar(mundoAr(), ARGENTINO, mTexto('¿Cuánto cuesta el aire TCL de 12.000?'));
+    expect(planDe(t)['tipo']).not.toBe('derivar');
+  });
+});
+
+describe('QR abierto + «anula mi pedido»: el asistente anula solo si no hay comprobante', () => {
+  it('AFIRMADA: sin comprobante, plan `qr_anular`', () => {
+    const m = conQr(modelo('Entendido.', { lineas: [] }));
+    const t = hablar(m, ANA, mTexto('anula mi pedido por favor'));
+    expect(planDe(t)['tipo']).toBe('qr_anular');
+  });
+  it('NEGADA: con el comprobante ya enviado, pasa con recepción (aviso + botón) y no se anula nada', () => {
+    const m = conQr(modelo('Entendido.', { lineas: [] }));
+    ficha(m)['comprobanteMs'] = AHORA - 5 * 60_000;
+    const antes = J(ficha(m)['carrito']);
+    const t = hablar(m, ANA, mTexto('anula mi pedido por favor'));
+    expect(planDe(t)).toMatchObject({ tipo: 'derivar', motivo: 'pago_y_anula' });
+    expect(t.avisos).toHaveLength(1);
+    expect(t.llamadas.ingesta.map((x) => String(x['evento'] ?? ''))).not.toContain('cobro_cancelado');
+    expect(J(ficha(m)['carrito'])).toBe(antes);
+  });
+});
+
+describe('después del comprobante nunca sale «Con gusto. Si necesitas algo más»', () => {
+  it('con una derivación reciente y un comprobante reciente, ese texto no sale', () => {
+    const m = crear({ modeloDice: modelo('Claro, te ayudo.', { lineas: [] }) });
+    hablar(m, ANA, mTexto('hola'));
+    Object.assign(ficha(m), { derivadoMs: AHORA - 60_000, comprobanteMs: AHORA - 120_000 });
+    const t = hablar(m, ANA, mTexto('ya realicé la compra'));
+    expect(textos(t).join(' ')).not.toMatch(/Con gusto\. Si necesitas algo más/);
+  });
+});

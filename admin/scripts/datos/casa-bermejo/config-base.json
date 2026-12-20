@@ -206,7 +206,7 @@
     "preciosDistintos": "Los precios de ese mensaje no coinciden con los del catálogo de hoy: vale el total real del resumen.",
     "preciosCambiaron": "Algún precio de tu pedido cambió respecto de la página: vale el total real del resumen.",
     "pedidoArSinAviso": "Anoté tu pedido en pesos argentinos, pero no pude avisar a recepción. Escríbele directo con el botón para coordinar el pago; no transfieras todavía.",
-    "textoEnvios": "Realizamos envíos a toda Bolivia y a toda Argentina 🚚 En Bolivia los coordinamos por flota o transporte a elección, y en Argentina con pasero propio o con nuestro pasero hasta Aguas Blancas y encomienda. El costo del envío depende del tamaño del equipo y de la localidad de destino, y se confirma antes de pagar.",
+    "textoEnvios": "Realizamos envíos a toda Bolivia y a toda Argentina 🚚 En Bolivia los coordinamos por flota o transporte a elección, y en Argentina despachamos por Andreani, Buspack, Centerpack, Balut o Flecha Carga. El costo del envío depende del tamaño del equipo y de la localidad de destino, y se confirma antes de pagar.",
     "textoConfianza": "Puedes comprar con tranquilidad 😊 Somos importadores directos y trabajamos con marcas reconocidas. Nuestros productos cuentan con garantía según las condiciones de cada marca y modelo, y nuestro equipo te acompaña ante cualquier inconveniente. Tenemos nuestra tienda en Bermejo.",
     "a.negocioNeutro": "este negocio",
     "a.sinNombre": "sin nombre",
@@ -544,8 +544,8 @@
     "b.promptCatalogoVivoOtra": "Si una línea trae un campo más, es el precio de la misma pieza en {MONEDA}:",
     "c.enRevisionTu": "Tu comprobante ya llegó y está en revisión con recepción. Si quieres hablar con alguien del equipo, usa el botón de abajo.",
     "c.enRevisionUsted": "Su comprobante ya llegó y está en revisión con recepción. Si desea hablar con alguien del equipo, use el botón de abajo.",
-    "d.envioArgentinaTu": "¡Sí, enviamos a Buenos Aires y a toda Argentina! 🚚 Si tenés pasero propio coordinamos con él, y si no tenés, nosotros gestionamos el pasero hasta Aguas Blancas y el despacho por Andreani, Buspack, Centerpack, Balut, Flecha Carga o Vía Cargo. El costo exacto del envío y del pasero depende del tamaño/peso del equipo y la localidad destino, y se confirma antes de pagar.",
-    "d.envioArgentinaUsted": "¡Sí, enviamos a Buenos Aires y a toda Argentina! 🚚 Si tiene pasero propio coordinamos con él, y si no tiene, nosotros gestionamos el pasero hasta Aguas Blancas y el despacho por Andreani, Buspack, Centerpack, Balut, Flecha Carga o Vía Cargo. El costo exacto del envío y del pasero depende del tamaño del equipo y de la localidad de destino, y se confirma antes de pagar.",
+    "d.envioArgentinaTu": "¡Sí, enviamos a Buenos Aires y a toda Argentina! 🚚 Despachamos por Andreani, Buspack, Centerpack, Balut o Flecha Carga. El costo exacto del envío depende del tamaño/peso del equipo y la localidad destino, y se confirma antes de pagar.",
+    "d.envioArgentinaUsted": "¡Sí, enviamos a Buenos Aires y a toda Argentina! 🚚 Despachamos por Andreani, Buspack, Centerpack, Balut o Flecha Carga. El costo exacto del envío depende del tamaño/peso del equipo y la localidad destino, y se confirma antes de pagar.",
     "d.envioBoliviaTu": "¡Sí, enviamos a Potosí, La Paz y a toda Bolivia! 🚚 Despachamos desde Bermejo por flota, transportadora o por la empresa de transporte que tú elijas hasta tu ciudad. El costo depende del equipo y destino. ¿Qué producto te interesa?",
     "d.envioBoliviaUsted": "¡Sí, enviamos a Potosí, La Paz y a toda Bolivia! 🚚 Despachamos desde Bermejo por flota, transportadora o por la empresa de transporte que usted elija hasta su ciudad. El costo depende del equipo y destino. ¿Qué producto le interesa?",
     "d.qrAnuladoTu": "Listo, anulé tu pedido y cerré el QR de cobro: no pagues con ese QR. Si quieres armar otro pedido, dime qué productos necesitas.",
@@ -561,17 +561,15 @@
     "f.notaDelCarritoAlModelo": "Acabo de enviar mi pedido desde el catálogo web con esta nota para la tienda: {NOTA}"
   },
   "frasesSalida": {
-    "g.pagoArTu": "¡Sí! Para Argentina trabajamos con transferencia bancaria y Mercado Pago, con pago total confirmado antes del despacho (apenas confirmes el pedido te paso los datos para pagar).",
-    "g.pagoArUsted": "¡Sí! Para Argentina trabajamos con transferencia bancaria y Mercado Pago, con pago total confirmado antes del despacho (apenas confirme el pedido le paso los datos para pagar).",
-    "g.retomarTu": "¡Hola! Claro, contame en qué te puedo ayudar hoy (si querés consultar otro producto o retomar tu pedido pendiente del {PEDIDO}, decime).",
+    "g.pagoArTu": "¡Sí! Para Argentina el pago es por transferencia a alias en pesos argentinos (ARS), con pago total antes del despacho (apenas confirmes el pedido te paso los datos para pagar).",
+    "g.pagoArUsted": "¡Sí! Para Argentina el pago es por transferencia a alias en pesos argentinos (ARS), con pago total antes del despacho (apenas confirme el pedido le paso los datos para pagar).",
+    "g.retomarTu": "¡Hola! Claro, cuéntame en qué te puedo ayudar hoy (si quieres consultar otro producto o retomar tu pedido pendiente del {PEDIDO}, dime).",
     "g.retomarUsted": "¡Hola! Claro, cuénteme en qué le puedo ayudar hoy (si quiere consultar otro producto o retomar su pedido pendiente de {PEDIDO}, dígame).",
-    "g.costoPedidoTu": "Tu pedido actual es de {MONTO} por el equipo (el envío se suma aparte según ciudad y flota). ¿Querés que sigamos con tus datos o tenés otra consulta?",
+    "g.costoPedidoTu": "Tu pedido actual es de {MONTO} por el equipo (el envío se suma aparte según ciudad y flota). ¿Quieres que sigamos con tus datos o tienes otra consulta?",
     "g.costoPedidoUsted": "Su pedido actual es de {MONTO} por el equipo (el envío se suma aparte según ciudad y flota). ¿Quiere que sigamos con sus datos o tiene otra consulta?",
     "g.plazoDespacho": "¡Listo, {NOMBRE}! Ya quedaron registrados todos tus datos. El despacho se coordina apenas se confirma el pago y la demora depende de la encomienda hacia {CIUDAD}. Te muestro el resumen para confirmar:",
-    "g.despedidaTu": "¡De nada! Cuando quieras consultar algún modelo o envío, escribime con confianza 😊",
+    "g.despedidaTu": "¡De nada! Cuando quieras consultar algún modelo o envío, escríbeme con confianza 😊",
     "g.despedidaUsted": "¡De nada! Cuando quiera consultar algún modelo o envío, escríbame con confianza 😊",
-    "g.paseroPropioTu": "¡Excelente que ya tengas pasero! 👍 Coordinamos la entrega directo con él en nuestra tienda en Bermejo. Solo pásame el nombre completo, DNI y celular de tu pasero (o de quien retira) para dejar reservado tu {PEDIDO}.",
-    "g.paseroPropioUsted": "¡Excelente que ya tenga pasero! 👍 Coordinamos la entrega directo con él en nuestra tienda en Bermejo. Solo pásame el nombre completo, DNI y celular de su pasero (o de quien retira) para dejar reservado su {PEDIDO}.",
     "g.envioProvinciaTu": "¡Genial, enviamos a {PROVINCIA} sin problema! 🚚 Para coordinar el envío de tu {PEDIDO}, indícame en qué localidad de {PROVINCIA} sería, tu dirección (o sucursal) y si preferís alguna empresa (Andreani, Buspack, Flecha Carga, Balut, Centerpack o Vía Cargo).",
     "g.envioProvinciaUsted": "¡Genial, enviamos a {PROVINCIA} sin problema! 🚚 Para coordinar el envío de su {PEDIDO}, indíqueme en qué localidad de {PROVINCIA} sería, su dirección (o sucursal) y si prefiere alguna empresa (Andreani, Buspack, Flecha Carga, Balut, Centerpack o Vía Cargo).",
     "g.botonEscribir": "Escribir",
@@ -601,7 +599,7 @@
     "g.anuncio": "Sí, tenemos {PRODUCTO}: {PRECIO}.\n\n¿Cuántas unidades te gustaría?",
     "g.botonVerModelos": "Ver modelos",
     "g.memoriaCampana": "(el sistema mostró la campaña de aires)",
-    "g.grupoTu": "¡Hola, bienvenido desde el Live! 🙌 Acá tenés el enlace directo a nuestro grupo oficial de WhatsApp: {ENLACE}. Si te gustó algún producto del vivo, decime cuál y te paso info.",
+    "g.grupoTu": "¡Hola, bienvenido desde el Live! 🙌 Aquí tienes el enlace directo a nuestro grupo oficial de WhatsApp: {ENLACE}. Si te gustó algún producto del Live, dime cuál y te paso info.",
     "g.grupoUsted": "¡Hola, bienvenido desde el Live! 🙌 Aquí tiene el enlace directo a nuestro grupo oficial de WhatsApp: {ENLACE}. Si le gustó algún producto del Live, dígame cuál y le paso info.",
     "g.memoriaGrupo": "(el sistema mandó el grupo de WhatsApp)",
     "g.qrAnulado": "Tu pedido cambió, así que el QR anterior quedó anulado: no pagues con él. Cuando confirmes tu pedido te envío uno nuevo.",
@@ -649,9 +647,6 @@
     "referencia": "BM"
   },
   "redaccion": {
-    "frasesPermitidas": [
-      "pago total confirmado antes del despacho"
-    ],
     "maximo": 900,
     "maxOraciones": 8,
     "piezasQueParecenPago": [
