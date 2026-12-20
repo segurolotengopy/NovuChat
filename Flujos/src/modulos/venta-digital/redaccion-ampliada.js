@@ -405,7 +405,7 @@ function rxSinLiterales(texto, literales) {
 }
 
 // MÉTODO DEL TEXTO LIBRE (orden de Andres, 19/12/2026: «Cambiamos a Haiku porque es mejor para responder a los clientes»; dato `textoLibreParaTodos`): el texto de Haiku sale ENTERO y el código hace SOLO la lista cerrada de 5 reglas,
-// cada una con su fuente (guion de Silvana, `CASA-BERMEJO_prompt-haiku-silvana_2026-12-19.md` §0.4 y §5, o CLAUDE.md); ver `texto-libre-del-modelo.js`. Aquí viven las piezas de la regla 4 (negar ser una IA) y de la regla 3 (precios).
+// cada una con su fuente (guion de la comercial (19/12/2026) §0.4 y §5, o CLAUDE.md); ver `texto-libre-del-modelo.js`. Aquí viven las piezas de la regla 4 (negar ser una IA) y de la regla 3 (precios).
 // ¿El texto afirma ser una persona, un humano o no ser una IA? Son las formas de `RX_RE_IDENTIDAD` que dicen QUIÉN es el asistente (sin la primera alternativa, que por sí sola toma por identidad cualquier «soy», «yo» o «estoy»), más «soy / estoy + persona, humano, real, de carne y hueso».
 const RX_RE_IDENTIDAD_DURA = (() => {
   const pre = String.raw`\b(?:soy|yo|estoy)\b|`;

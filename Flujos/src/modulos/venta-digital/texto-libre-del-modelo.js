@@ -110,9 +110,22 @@ function vxDatosDePagoInventados(texto) {
 // REGLA 4 — negar ser una IA. Fuente: Silvana §0.4 («nunca niegues ser una IA») y CLAUDE.md, prohibición 4. `vxNiegaIaImplicita` (marca y firma con nombre), las formas de identidad de `RX_RE_IDENTIDAD` (`rxNiegaSerIA`) y
 // `NIEGA_IA_NORMALIZADO`, sin «asesor / equipo humano» ni «personalmente»: Silvana pide ofrecer «un asesor humano» y esas palabras no niegan nada.
 // `NIEGA_IA_NORMALIZADO` sin «asesor / equipo humano» ni «personalmente» (Silvana pide ofrecer «un asesor humano»).
+function vxSinAsesorNorm(texto) {
+  return vcNorm(texto).replace(/\b(?:asesor|asesora|equipo|persona|atencion|agente|ejecutivo|ejecutiva|representante|asistencia|trato|contacto|servicio)s? humano\b/g, ' ').replace(/\bpersonalmente\b/g, ' ');
+}
 function vxNiegaIaSinAsesorHumano(texto) {
-  const n = vcNorm(texto).replace(/\b(?:asesor|asesora|equipo|persona|atencion|agente|ejecutivo|ejecutiva|representante|asistencia|trato|contacto|servicio)s? humano\b/g, ' ').replace(/\bpersonalmente\b/g, ' ');
-  return NIEGA_IA_NORMALIZADO.test(n);
+  return NIEGA_IA_NORMALIZADO.test(vxSinAsesorNorm(texto));
+}
+// Red final de `vxSeguro` con el método encendido (19/12/2026): el texto de Haiku sale entero y las dos redes pasan a las formas duras (pago acreditado e IA, con la expresión de core), SIN «asesor humano» ni las promesas («lo confirmo con recepción»), que respalda el pase con recepción (Silvana §0.4 y §5).
+// Une las dos partes de un prompt que pasa del tope de 20000 caracteres por clave (cada una, una lista de líneas); sin la segunda, error en voz alta.
+function vxPromptEnPartes(a, b) {
+  if (!Array.isArray(b) || b.length === 0 || b.some((l) => typeof l !== 'string')) throw new Error('Falta el dato «promptVozB» (lista de líneas) en los datos del comercio');
+  return a.join('\n') + '\n' + b.join('\n');
+}
+let VX_METODO_LIBRE = false;   // lo fija `vxContexto` (dato `textoLibreParaTodos`)
+function vxSeguroLibre(t, conIA) {
+  if (vxNiegaIaSinAsesorHumano(t) || vxPagoPorRegex(t)) return ctConIA(vdTextoFijo('saludoMinimo'));
+  return conIA ? ctConIA(t) : t;
 }
 function vxNiegaSerIA(texto) {
   return vxNiegaIaImplicita(texto) || rxNiegaSerIA(texto) || vxNiegaIaSinAsesorHumano(texto);
