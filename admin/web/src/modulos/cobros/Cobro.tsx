@@ -373,7 +373,7 @@ export function Cobro() {
             <p><strong>Abra la aplicación de su banco y mire estas cuatro cosas junto
             al QR.</strong> La mayoría de los QR bolivianos vienen cifrados: nosotros
             podemos comprobar que sea un código de cobro de un banco, pero <strong>no
-            podemos ver lo que dice adentro</strong>. Lo que escriba acá es lo que
+            podemos ver lo que dice adentro</strong>. Lo que escriba aquí es lo que
             vamos a usar para cotejar los comprobantes de sus clientes.</p>
             <ol>
               <li><strong>Que se pueda usar muchas veces.</strong> Los bancos ofrecen

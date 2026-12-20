@@ -63,7 +63,7 @@ export function GraficoDias({ datos, titulo }: { datos: DiaDeGrafico[]; titulo: 
     return (
       <p className="vacio">
         Todavía no hay mensajes en este período. Cuando entre el primero por
-        WhatsApp, aparece acá.
+        WhatsApp, aparece aquí.
       </p>
     );
   }

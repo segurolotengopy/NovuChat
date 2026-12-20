@@ -23,7 +23,7 @@ import { PLANES, PLANES_PUBLICADOS, esPlanPublicado, esPlanVendible, limiteDeCam
 import { Pista } from '../../central/componentes/Pista';
 import {
   MAX_ADIDS, MAX_LARGO_TITULAR, MAX_TITULARES, TOPE_ANGULO, TOPE_TEXTO_CAMPANA, campanaParaGuardar, diaBolivia, estadoVisible, fechaLegible, hashListaEnNavegador, idNuevo,
-  ilegiblesAlLeer, leerCampanas, problemaDeTitular, problemaEnPantalla, productosElegibles, sumarDias,
+  ilegiblesAlLeer, leerCampanas, motivoEsAlerta, problemaDeTitular, problemaEnPantalla, productosElegibles, sumarDias,
   type Campana, type ProductoElegible, type RevisionDeCampana,
 } from './campanas';
 
@@ -331,10 +331,11 @@ export function Campanas() {
               aria-invalid={problema?.campo === 'fin'}
               onChange={(e) => setEdicion({ ...edicion, fin: e.target.value })} />
           </label>
-          {problema && (edicion.texto.trim() !== '' || problema.campo !== 'titulares' || titulares.length > 0 || (edicion.adIds ?? []).length > 0) && (
-            <p className="ayuda alerta" role="alert">{problema.texto}</p>
+          {problema && (
+            <p id="campana-motivo" key={motivoEsAlerta(edicion, problema.campo) ? 'alerta' : 'ayuda'} className={motivoEsAlerta(edicion, problema.campo) ? 'ayuda alerta' : 'ayuda'}
+               role={motivoEsAlerta(edicion, problema.campo) ? 'alert' : undefined}>{problema.texto}</p>
           )}
-          <button type="submit" disabled={guardando || problema !== null}>
+          <button type="submit" disabled={guardando || problema !== null} aria-describedby={problema ? 'campana-motivo' : undefined}>
             {editando ? 'Guardar cambios' : 'Agregar campaña'}
           </button>
           {editando && (

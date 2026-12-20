@@ -218,7 +218,10 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
     consejos: [
       'Mantener estos datos al día es la mejor forma de que el asistente responda bien.',
     ],
-    siFalla: ['Si un dato no se guarda, la pantalla indica cuál revisar. Corríjalo y toque «Guardar» otra vez.'],
+    siFalla: [
+      'Si un dato no se guarda, la pantalla indica cuál revisar. Corríjalo y toque «Guardar» otra vez.',
+      'Si «Guardar» aparece deshabilitado, debajo del botón se indica el motivo: no hay conexión a internet, los datos de su negocio todavía están cargando o no se pudieron leer (en ese caso, recargue la página).',
+    ],
   },
   {
     id: 'catalogo',
@@ -244,6 +247,7 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
       { nombre: 'Descargar el catálogo actual', que: 'Baja la planilla con su catálogo, lista para corregir y volver a subir.' },
       { nombre: 'Cómo lo ve su cliente', que: 'Muestra su página de catálogo web como la ve el cliente, solo para mirar. No se publica lo que no tiene precio ni lo que está agotado.' },
     ],
+    siFalla: ['Si «Agregar» no se habilita, la pantalla indica el motivo junto al botón: el tope de ítems de su plan, o una foto que todavía se está preparando.'],
   },
   {
     id: 'campanas',
@@ -265,7 +269,7 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
       { nombre: 'Agregar Ad ID', que: 'Asocia el identificador del anuncio de Meta (solo números, de 8 a 32 dígitos), para reconocerlo aunque el cliente cambie el texto.' },
     ],
     consejos: ['Mayúsculas, tildes, signos y emojis dan igual; una palabra de más o de menos, sí cuenta.'],
-    siFalla: ['Si «Agregar campaña» no se habilita, la pantalla muestra debajo qué falta: un titular, el texto o un Ad ID, y fechas válidas.'],
+    siFalla: ['Si «Agregar campaña» o «Guardar cambios» no se habilita, la pantalla muestra junto al botón qué falta: un titular, el texto o un Ad ID, y fechas válidas.'],
   },
   {
     id: 'agenda',
@@ -404,7 +408,7 @@ export const SECCIONES_DE_AYUDA: readonly SeccionDeAyuda[] = [
       'Marque «Es el contacto comercial» en la persona de referencia de su negocio para NovuChat.',
       'Toque «Guardar contacto».',
     ],
-    consejos: ['«Quitar» borra el contacto de inmediato, sin pedir confirmación.'],
+    consejos: ['«Quitar» pide confirmación: toque «Sí, quitar» para borrar el contacto o «Cancelar» para dejarlo. Un contacto quitado no se recupera; si fue un error, vuelva a cargarlo en «Agregar».'],
   },
   {
     id: 'bloqueados',

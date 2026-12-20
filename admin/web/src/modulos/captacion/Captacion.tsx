@@ -306,7 +306,7 @@ export function Captacion() {
         <h2>Captación de clientes</h2>
         <p className="vacio">
           Este negocio no tiene el flujo de captación. Se habilita al contratarlo;
-          mientras tanto no hay nada que configurar acá.
+          mientras tanto no hay nada que configurar aquí.
         </p>
       </section>
     );
@@ -572,7 +572,7 @@ export function Captacion() {
           </label>
           <Pista de="Fin del primer bloque">
             En esa respuesta el asistente ofrece hablar con un asesor, con un botón,
-            y la conversación sigue. El techo de costo no se fija acá: son los
+            y la conversación sigue. El techo de costo no se fija aquí: son los
             umbrales de operador y de bloqueo de la cuenta, iguales para todos los
             flujos.
           </Pista>
@@ -637,7 +637,7 @@ export function Captacion() {
         <p className="ayuda">
           Los precios van <strong>en dólares</strong>. La pantalla no los convierte
           a bolivianos: si cobra en bolivianos, el importe sale del tipo de cambio
-          del día del pago, no de un número fijo escrito acá.
+          del día del pago, no de un número fijo escrito aquí.
         </p>
         <EditorLista<Plan>
           titulo="Planes"
@@ -849,8 +849,9 @@ export function Captacion() {
           )}
         </EditorLista>
 
-        {problema && <p className="ayuda aviso-datos" role="alert">{problema}</p>}
-        <button type="submit" disabled={problema !== null || guardando}>
+        {problema && <p id="captacion-motivo" className="ayuda aviso-datos" role="alert">{problema}</p>}
+        <button type="submit" disabled={problema !== null || guardando}
+                aria-describedby={problema !== null ? 'captacion-motivo' : undefined}>
           {guardando ? 'Guardando…' : 'Guardar'}
         </button>
       </form>

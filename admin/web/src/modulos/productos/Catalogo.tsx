@@ -805,7 +805,7 @@ export function Catalogo() {
       <div className="titulo-con-pista">
         <h2>{titulo}</h2>
         <Pista de={titulo}>
-          Lo que el asistente puede ofrecer y a qué precio. <strong>Si no está acá,
+          Lo que el asistente puede ofrecer y a qué precio. <strong>Si no está aquí,
           el asistente dice que no lo tiene</strong>: no inventa ni precios ni
           {conAgenda ? ' servicios' : ' productos'}. Dar de baja un ítem lo saca
           de la oferta sin borrar su historial.
@@ -877,7 +877,7 @@ export function Catalogo() {
           </p>
           <p className="ayuda">
             El precio es lo que el asistente le va a decir al cliente. Un precio
-            equivocado acá es una promesa que el negocio no quiso hacer.
+            equivocado aquí es una promesa que el negocio no quiso hacer.
           </p>
         </div>
         <label className="field">Moneda
@@ -905,14 +905,16 @@ export function Catalogo() {
         )}
         {/* Deshabilitado EN EL TOPE, con el porqué al lado: un botón gris sin
             explicación se lee como que la consola se colgó. */}
-        <button type="submit" className="btn btn-primary" disabled={lleno || preparandoFoto}>Agregar</button>
+        <button type="submit" className="btn btn-primary" disabled={lleno || preparandoFoto}
+                aria-describedby={lleno ? 'alta-motivo' : preparandoFoto ? 'alta-preparando' : undefined}>Agregar</button>
         <button type="button" className="btn btn-ghost" onClick={cancelarAlta}>Cancelar</button>
         {lleno && (
-          <p className="ayuda">
+          <p id="alta-motivo" className="ayuda">
             No se puede agregar: su plan admite {limite} {unidad} y ya tiene {usados}.
             Arriba de la tabla está cómo hacer lugar o cambiar de plan.
           </p>
         )}
+        {preparandoFoto && !lleno && <p id="alta-preparando" className="ayuda" role="status">Se está preparando la foto: «Agregar» se habilita en cuanto termine.</p>}
         {estadoAlta && <p role="status" className="ayuda aviso-datos">{estadoAlta}</p>}
       </form>
       )}
@@ -1990,7 +1992,7 @@ function VistaPrevia({ tenantId, conVenta }: { tenantId: string; conVenta: boole
         <h3>Cómo lo ve su cliente</h3>
         <Pista de="Cómo lo ve su cliente">
           Es la página de verdad, con los mismos filtros: <strong>lo que no tiene
-          precio y lo que está agotado no se publica</strong>. Desde acá no se
+          precio y lo que está agotado no se publica</strong>. Desde aquí no se
           pueden hacer pedidos — es solo para mirar.
         </Pista>
       </div>

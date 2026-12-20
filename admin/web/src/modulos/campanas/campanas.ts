@@ -173,6 +173,11 @@ export function nombreVisible(t: string): string {
   return t.replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 100);
 }
 
+/** Formulario recién abierto: el motivo se muestra como ayuda; con algo escrito, como alerta. */
+export function motivoEsAlerta(c: Campana, campo: string): boolean {
+  return c.texto.trim() !== '' || campo !== 'titulares' || (c.titulares ?? []).length > 0 || (c.adIds ?? []).length > 0;
+}
+
 /**
  * LO QUE LA PANTALLA AVISA ANTES DE GUARDAR: las mismas causas por las que el
  * servidor rechazaría la campaña sin llamar al modelo. `null` = puede guardarse.

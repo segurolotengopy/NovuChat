@@ -433,7 +433,7 @@ function DetalleCobro({ cobro, tenantId, soyAdmin, cerrar }: {
           ) : (
             <p className="ayuda aviso-datos">
               El comprobante que mandó el cliente está en su conversación de WhatsApp.
-              Desde acá solo se ven los comprobantes de ventas cotejadas.
+              Desde aquí solo se ven los comprobantes de ventas cotejadas.
             </p>
           )}
 

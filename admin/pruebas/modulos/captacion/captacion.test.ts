@@ -380,3 +380,13 @@ describe('Textos del comercio: sin marcas que puedan fingir instrucciones (LOW-1
     expect(r.planes[0]?.incluye).toBe('PLANES todo');
   });
 });
+
+describe('Captación: el botón «Guardar» se asocia con su motivo (20/12/2026)', () => {
+  it('el motivo lleva id y el botón lo señala', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const fuente = readFileSync(resolve(__dirname, '../../../web/src/modulos/captacion/Captacion.tsx'), 'utf8');
+    expect(fuente).toContain('id="captacion-motivo"');
+    expect(fuente).toContain("aria-describedby={problema !== null ? 'captacion-motivo' : undefined}");
+  });
+});

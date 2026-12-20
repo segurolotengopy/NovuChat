@@ -883,7 +883,7 @@ function mensajeDeFallo(estado: number, codigo: unknown): string {
   // le habla a una Function que todavía no se desplegó.
   if (codigo === 'falta la direccion') return 'Escribe la dirección o comparte tu ubicación y confirma de nuevo.';
   if (codigo === 'nada de lo pedido sigue disponible') {
-    return 'Lo que elegiste ya no se puede pedir por acá. Actualiza la página para ver el catálogo de ahora.';
+    return 'Lo que elegiste ya no se puede pedir por aquí. Actualiza la página para ver el catálogo de ahora.';
   }
   if (codigo === 'monedas mezcladas') {
     return 'Tu pedido mezcla precios de monedas distintas. Sepáralos en dos pedidos.';

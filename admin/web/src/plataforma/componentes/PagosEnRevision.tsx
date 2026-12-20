@@ -31,7 +31,7 @@ export function PagosEnRevision({ pagos, planVigente, ocupado, onConfirmar }: {
       <h3>Pagos confirmados por el banco, sin registrar</h3>
       <p className="situacion alerta">
         El banco confirmó {pagos.length === 1 ? 'este pago' : 'estos pagos'} y NovuChat no {pagos.length === 1 ? 'lo' : 'los'} aplicó
-        solo. Hasta confirmarlo acá, la cuenta no suma el mes y el comercio puede quedar cortado.
+        solo. Hasta confirmarlo aquí, la cuenta no suma el mes y el comercio puede quedar cortado.
       </p>
       {pagos.map((p) => (
         <FilaEnRevision key={p.pagoId} pago={p} planVigente={planVigente} ocupado={ocupado} onConfirmar={onConfirmar} />
