@@ -10,6 +10,8 @@
 // Zona: MÓDULO (venta-digital). Funciones PURAS y autosuficientes: sin `require`, red, reloj ni globales de Node. Se pega DESPUÉS de `entrega-deducida.js` y `consultas-del-cliente.js` (usa `edModoDeTexto` y `qdConsulta`, que se leen
 // como globales al CORRER) y de `carrito.js` (`vcLineas`, `vcMonto`, `vcTotalCentavos`, `vcResumen`, `vcLimpiar`).
 // Mensajes por conversación: 0 agregados, 0 quitados (cada atajo responde con el mismo mensaje único que daba la ruta de antes).
+// Además, tres funciones de LUGAR (batería de Silvana, CB-26 y CB-46, 20/12/2026): `atLugarNombrado(texto, lugares, norm, aproximado)` (el lugar de la lista que el cliente nombró; con `aproximado`, también el escrito con una falta de tipeo, solo lugares de 10 o más letras),
+//   `atLugarDeEnvio(texto, porMercado, destino, mercado, norm)` (el lugar listo para el texto de envíos, «Buenos Aires y a »; con dos destinos de países distintos, ninguno) y `atLugarDicho(texto, lugares, norm)` (la exacta de siempre).
 //
 //   atAtajo(d)            -> null o el plan { tipo, ... } que «Decidir turno» devuelve. `d`: { n (texto normalizado), texto, esAudio, seleccion, pideTienda, esAr, carrito (líneas), qrAbierto, modo, esRetiro(modo), lugares (los del mercado AR),
 //                            catalogoOfrecido, pedidos, qrCarrito (cantidad), ultimoMs, ahora, nombraPieza }
@@ -62,8 +64,22 @@ function atResolverEntrega(c, d) {
     lineas: lineas, entrega: limpia, cierre: false, cambio: false, aviso: null, cancelarCobro: false, sinRedaccion: false, sinPieza: false, resumen: vcResumen(lineas), confirmable: false, botonesEntrega: false, sinModelo: true, pide: d.pide(limpia, c.mercado),
     patch: {} };
 }
-// El lugar de la lista del comercio que el cliente NOMBRÓ, con SU ortografía y en mayúscula inicial, seguido de « y a » («Potosí y a »); '' si no nombró ninguno (o solo el país). Para que un texto fijo de envíos diga el destino del cliente o ninguno, nunca el de un caso ajeno.
-function atLugarDicho(texto, lugares, norm) {
+// Los lugares de la lista del comercio ESCRITOS con una falta de tipeo («bueno aire» por «buenos aires»): solo los de 10 o más letras (un lugar corto se confunde con otra palabra, «salta» con «falta») y a lo más 2 letras de diferencia
+// con la misma cantidad de palabras y la misma letra inicial. Devuelve el LUGAR DE LA LISTA (no la grafía del cliente) o ''. Es lo único que reconoce de más: no inventa ningún lugar ni usa uno por defecto.
+function atLugarAproximado(palabras, lugares, norm) {
+  const dist = (a, b) => { let fila = Array.from({ length: b.length + 1 }, (_, j) => j); for (let i = 1; i <= a.length; i++) { const nueva = [i]; for (let j = 1; j <= b.length; j++) nueva[j] = Math.min(fila[j] + 1, nueva[j - 1] + 1, fila[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); fila = nueva; } return fila[b.length]; };
+  let mejor = ''; let mejorDist = 3;
+  for (const l of Array.isArray(lugares) ? lugares : []) {
+    if (l.length < 10 || /^(?:argentina|bolivia|pasero|paseo|aguas blancas)$/.test(l)) continue;
+    const k = String(l).split(' ').length;
+    for (let i = 0; i + k <= palabras.length; i++) { const frase = norm(palabras.slice(i, i + k).join(' ')); const x = frase.charAt(0) === l.charAt(0) ? dist(frase, l) : 9; if (x > 0 && x <= 2 && x < mejorDist) { mejor = l; mejorDist = x; } }
+  }
+  return mejor;
+}
+const atTitulo = (s) => String(s).split(' ').map((w) => (w === 'de' || w === 'del' ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
+// El lugar de la lista del comercio que el cliente NOMBRÓ, con SU ortografía y en mayúscula inicial; '' si no nombró ninguno (o solo el país). Con `aproximado` (solo cuando el texto no nombra con exactitud ningún lugar de NINGUNA lista), también el que escribió con una falta de tipeo,
+// y entonces sale el nombre de la lista. Para que un texto fijo de envíos o de saludo diga el destino del cliente o ninguno, nunca el de un caso ajeno.
+function atLugarNombrado(texto, lugares, norm, aproximado) {
   const palabras = String(texto === undefined || texto === null ? '' : texto).split(/\s+/).map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')).filter((w) => w !== '');
   let mejor = '';
   for (const l of Array.isArray(lugares) ? lugares : []) {
@@ -71,5 +87,19 @@ function atLugarDicho(texto, lugares, norm) {
     const k = String(l).split(' ').length;
     for (let i = 0; i + k <= palabras.length; i++) { const frase = palabras.slice(i, i + k).join(' '); if (norm(frase) === l && frase.length > mejor.length) mejor = frase; }
   }
-  return mejor === '' ? '' : mejor.split(' ').map((w) => (w === 'de' || w === 'del' ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ') + ' y a ';
+  if (mejor !== '') return atTitulo(mejor);
+  const aprox = aproximado === true ? atLugarAproximado(palabras, lugares, norm) : '';
+  return aprox === '' ? '' : atTitulo(aprox);
 }
+// El lugar de envío que nombra el cliente, listo para el texto fijo de envíos («Potosí y a »). `porMercado` { <mercado>: [lugares] }; `destino` es el mercado que nombra el texto (`evDestino`, '' si ninguno o si nombra de más de uno);
+// `mercado` el del teléfono. Sin destino claro el único camino es la falta de tipeo en la lista del mercado del teléfono, y solo si el texto no nombra con exactitud ningún lugar de ninguna lista (con dos destinos, ninguno).
+function atLugarDeEnvio(texto, porMercado, destino, mercado, norm) {
+  const listas = porMercado !== null && typeof porMercado === 'object' ? porMercado : {};
+  if (destino !== '' && Array.isArray(listas[destino])) { const x = atLugarNombrado(texto, listas[destino], norm, true); return x === '' ? '' : x + ' y a '; }
+  const todos = [].concat(...Object.keys(listas).map((m) => (Array.isArray(listas[m]) ? listas[m] : [])));
+  if (atLugarNombrado(texto, todos, norm, false) !== '') return '';
+  const x = atLugarNombrado(texto, Array.isArray(listas[mercado]) ? listas[mercado] : [], norm, true);
+  return x === '' ? '' : x + ' y a ';
+}
+// Compatibilidad: el lugar de la lista que el cliente NOMBRÓ, seguido de « y a ».
+function atLugarDicho(texto, lugares, norm) { const x = atLugarNombrado(texto, lugares, norm, false); return x === '' ? '' : x + ' y a '; }
