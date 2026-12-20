@@ -59,7 +59,7 @@ Walisuma no guarda ejecuciones. El diagnóstico se hace leyendo Firestore en sol
 | Prueba real de P3 (pin y QR) con el celular de Andres | Esta sesión; Andres manda el pin | Cuando Andres lo pida (dijo «para después») |
 | Tanda 3: pausa automática (Core y Central, sale apagada, se enciende por dato para Walisuma, pide etiqueta) | Esta sesión | Siguiente, sin fecha fijada |
 | Tanda 4: Haiku. Primero medir el costo real con botón; después la opción común «modelo por teléfonos de prueba», el reintento y el bloque de voz adaptado. Antes de publicar ese bloque, un documento en `~/CLAUDE_DESCARGAS` que lo compare con el XML literal de Silvana, sin datos de clientes | Esta sesión | Después de la tanda 3 |
-| «Área» en minúscula en la consola | Sesión «Novuchat consola» | Suya |
+| «Área» en minúscula en la consola: resuelto en el PR #1375, publicado con v0.39.1 el 20/12. Los 6 ítems de Walisuma se corrigieron el 19/12. Queda por verificar el guardado en la consola de producción (solo se probó en staging) y el catálogo público | Sesión «Novuchat consola» | Verificación pendiente, suya |
 | Marca común de Bermejo | Principal | Suya |
 | Planilla de anuncios por confirmar (`~/CLAUDE_DESCARGAS/WALISUMA_anuncios-por-confirmar_2026-12-19.xlsx`) | Principal, con Walisuma | Suya |
 | Si el aviso a recepción se cobra: falta verificarlo en `docs/base-comercial.md` (en el PR #1380 se declaró hasta +1 mensaje saliente por derivación) | Principal | Sin fecha |
