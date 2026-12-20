@@ -304,6 +304,13 @@ function sembrarPaso(m: Mundo, from: string): void {
   if (previa['pasoPedido'] === undefined) mapa[from] = { ultimoMs: m.ahora() - 1000, ...previa, pasoPedido: true };
 }
 
+/** La memoria de 24 h para el modelo (`kxRecientes`) hace que cada recuerdo de `hist` guarde la hora en que se dijo (`ms`). Es un dato de reloj, no de conducta: la conducta (qué ve el modelo) se prueba en
+ *  `memoria-y-atributos.test.ts` y en `contexto-del-modelo.test.ts`; aquí se quita para que la paridad compare lo que importa (diferencia declarada, 20/12/2026, memoria de 24 h). */
+function sinHoraDeRecuerdos<T>(valor: T): T {
+  if (Array.isArray(valor)) return valor.map((x) => sinHoraDeRecuerdos(x)) as unknown as T;
+  if (valor === null || typeof valor !== 'object') return valor;
+  return Object.fromEntries(Object.entries(valor as Record<string, unknown>).map(([k, v]) => [k, k === 'hist' && Array.isArray(v) ? v.map((r) => (r !== null && typeof r === 'object' ? Object.fromEntries(Object.entries(r as Record<string, unknown>).filter(([c]) => c !== 'ms')) : r)) : sinHoraDeRecuerdos(v)])) as T;
+}
 export function correrGuion(flujo: Flujo, guion: Guion): ResultadoGuion {
   const crm = guion.planilla ? planilla() : null;
   /** Las llamadas a dobles del turno en curso (todas, en orden). */
@@ -375,7 +382,7 @@ export function correrGuion(flujo: Flujo, guion: Guion): ResultadoGuion {
     planes.push(((t.porNodo['Armar mensajes'] ?? [])[0]?.['plan'] as string | undefined) ?? null);
   }
   const repetidos = Object.fromEntries([...mundo.repetidos.entries()].map(([nodo, vistos]) => [nodo, [...vistos].sort()]));
-  return { guion: guion.nombre, turnos, estado: canonico({ sd: mundo.sd, sdNodos: mundo.sdNodos, repetidos }), planes };
+  return { guion: guion.nombre, turnos, estado: canonico({ sd: sinHoraDeRecuerdos(mundo.sd), sdNodos: mundo.sdNodos, repetidos }), planes };
 }
 
 function huellaDe(t: ResultadoTurno, escrituras: J[], llamadas: J[]): Huella {

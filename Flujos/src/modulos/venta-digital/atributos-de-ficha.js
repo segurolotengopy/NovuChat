@@ -39,7 +39,7 @@ function rxPiezasDeLaOracion(o, lista, norm) {
   });
 }
 function rxSinAtributosSinRespaldo(texto, vendibles, coinciden, norm, propios, niega) {
-  // `niega`: una oración que NIEGA la existencia («El TCL 18.000 BTU Inverter está agotado») nombra una pieza que no está a la venta: no afirma un atributo (CB-07).
+  // `niega`: una oración que NIEGA la existencia («El TCL 18.000 BTU Inverter está agotado») nombra una pieza que no está a la venta: no afirma un atributo (caso de un cliente que preguntó por un aire agotado).
   // `propios`: nombres del comercio («Casa Smart …»): su «Smart» no es un atributo de ninguna pieza.
   const sinPropios = (x) => (Array.isArray(propios) ? propios : []).reduce((acc, p) => (typeof p === 'string' && norm(p) !== '' ? (' ' + acc + ' ').split(' ' + norm(p) + ' ').join(' ').trim() : acc), norm(x));
   const lista = (Array.isArray(vendibles) ? vendibles : []).filter((v) => v && typeof v === 'object' && typeof v.nombre === 'string');
@@ -53,7 +53,7 @@ function rxSinAtributosSinRespaldo(texto, vendibles, coinciden, norm, propios, n
     const n = sinPropios(o);
     if (!RX_ATRIBUTOS.some(([re]) => re.test(n)) || /\bagotad|\bsin (?:stock|existencias)\b/.test(norm(o)) || (typeof niega === 'function' && niega(norm(o)))) return false;
     const propias = rxPiezasDeLaOracion(o, lista, norm);
-    // Con varias piezas en la oración, también cuenta la que la oración nombra por la CIFRA de su modelo («…, o en Inverter el TCL 12.000 BTU»: el 12 es del TCL 12.000 Inverter, CB-07).
+    // Con varias piezas en la oración, también cuenta la que la oración nombra por la CIFRA de su modelo («…, o en Inverter el TCL 12.000 BTU»: el 12 es del TCL 12.000 Inverter).
     const cifras = new Set(n.split(' ').filter((w) => /^\d+$/.test(w)));
     const porCifra = propias.length > 0 ? lista.filter((v) => norm(v.nombre).split(' ').some((w) => /^\d+$/.test(w) && cifras.has(w) && (cuantasCifra.get(w) || 0) < 3)) : [];
     const piezas = propias.length > 0 ? [...propias, ...porCifra] : base;

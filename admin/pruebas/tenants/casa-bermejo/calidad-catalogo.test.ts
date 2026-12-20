@@ -5,14 +5,11 @@
  *   3. «Ya no quiero nada» vacía el pedido aunque el modelo repita las líneas.
  * El tope (1) es solo para los teléfonos de prueba; fuera de la lista, el contexto es el de main. Datos FICTICIOS: nombres genéricos y precios redondos.
  */
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { J } from '../../lib/flujo';
 import type { LlamadaDoble } from '../../lib/n8n-de-mentira';
 import { ANA, ARGENTINO, BETO, catalogoOk, crear, hablar, mTexto, modelo, textoAlModelo, textos, type Opciones } from './mundo';
 
-/** El cableado del tope (`vxCatalogoDelTurno` en el contexto del turno) vive en `externo-motor.js`, que integra aparte el integrador del lote; sin él, la prueba de flujo del tope se omite (la pieza tiene su prueba en `catalogo-del-turno.test.ts`). */
-const CABLEADO = /= vxCatalogoDelTurno\(c, otros/.test(readFileSync(new URL('../../../../Flujos/clientes/casa-bermejo/casa-bermejo.json', import.meta.url), 'utf8'));
 const pieza = (id: string, nombre: string, area: string, precio: number, extra: J = {}): J => ({ id, nombre, descripcion: nombre, area, precio, moneda: 'BOB', activo: true, precioCentavos: precio * 100, stock: 5, disponible: true, ...extra });
 const ITEMS = [
   pieza('aire-12-onoff', 'Aire Marca A 12.000 BTU On/Off', 'Aires acondicionados', 3000),
@@ -51,7 +48,7 @@ describe('1. el modelo recibe el catálogo con tope y sin perder lo que coincide
   // 200 piezas con nombres largos no caben en el tope: la que el cliente nombra (la última de la lista) va primero; las demás que no caben se cuentan.
   const LARGO = 'con una descripción muy larga en el nombre para llenar el tope del catálogo del turno '.repeat(1);
   const DOSCIENTAS = Array.from({ length: 200 }, (_, i) => pieza(`q-${i}`, i === 199 ? 'Heladera Marca Z 280 L' : `Artículo ${i} ${LARGO}`.slice(0, 78), 'Varios', 100 + i));
-  it.skipIf(!CABLEADO)('AFIRMA: si el catálogo no cabe, la pieza que el cliente nombra entra igual (primero) y el resto se cuenta', () => {
+  it('AFIRMA: si el catálogo no cabe, la pieza que el cliente nombra entra igual (primero) y el resto se cuenta', () => {
     const w = mundoQueMira({ catalogo: catalogoOk({}, DOSCIENTAS as never) });
     preguntar(w, ANA, 'precio de la heladera marca z');
     const cat = bloqueCatalogo(w.contexto());

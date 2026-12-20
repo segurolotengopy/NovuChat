@@ -7,11 +7,8 @@
  *     (`rxSinAtributosSinRespaldo`, `redaccion-ampliada.js`). Caso real del 19/12: «trae Wi-Fi y aplicaciones, resolución HD».
  * Teléfono de prueba (ANA). Datos ficticios.
  */
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ANA, AHORA, catalogoOk, crear, hablar, mTexto, modelo, textos } from './mundo';
-/** El cableado de la memoria de 24 h (`kxRecientes` en «Armar mensajes» y en el cuerpo del modelo) vive en archivos del cliente que integra aparte el integrador del lote; sin él, estas pruebas de flujo se omiten (la pieza común tiene su prueba en `contexto-del-modelo.test.ts`). */
-const CABLEADO = /kxRecientes\(c\.ficha\.hist/.test(readFileSync(new URL('../../../../Flujos/clientes/casa-bermejo/casa-bermejo.json', import.meta.url), 'utf8'));
 type J = Record<string, unknown>;
 
 const HORA = 60 * 60 * 1000;
@@ -40,7 +37,7 @@ describe('(A) memoria de 24 h: el modelo solo ve lo de las últimas 24 h', () =>
     { r: 'm', t: 'Tenemos el Televisor TCL 32 pulgadas.', ms: AHORA - 2 * HORA },
   ];
 
-  it.skipIf(!CABLEADO)('caso real 19/12 01:11: «El televisor 32 es Smart?» no arrastra los aires portátiles ni el grupo del día anterior', () => {
+  it('caso real 19/12 01:11: «El televisor 32 es Smart?» no arrastra los aires portátiles ni el grupo del día anterior', () => {
     let visto = '';
     const m = mundoCon((ll) => { visto = textoDe(ll.cuerpo?.['contents']); return JSON.stringify({ texto: 'El Televisor TCL 32 pulgadas tiene resolución HD.', lineas: [], entrega: {}, quiereHablar: false }); },
       { ultimoMs: AHORA - 2 * HORA, hist: [...VIEJO, ...RECIENTE] });
@@ -51,7 +48,7 @@ describe('(A) memoria de 24 h: el modelo solo ve lo de las últimas 24 h', () =>
     expect(visto).toContain('busco un televisor chico');
       });
 
-  it.skipIf(!CABLEADO)('la ficha guarda la memoria entera (el código sigue decidiendo con ella) y los recuerdos nuevos llevan su hora', () => {
+  it('la ficha guarda la memoria entera (el código sigue decidiendo con ella) y los recuerdos nuevos llevan su hora', () => {
     const m = mundoCon(modelo('El Televisor TCL 32 pulgadas tiene resolución HD.'), { ultimoMs: AHORA - 2 * HORA, hist: [...VIEJO, ...RECIENTE] });
     hablar(m, ANA, mTexto('El televisor 32 es Smart?'));
     const hist = ((m.sd['casabermejo'] as Record<string, J>)[ANA]!['hist'] ?? []) as { t: string; ms?: number }[];
@@ -60,7 +57,7 @@ describe('(A) memoria de 24 h: el modelo solo ve lo de las últimas 24 h', () =>
     expect(ultimos.every((h) => typeof h.ms === 'number' && h.ms >= AHORA - 1000)).toBe(true);
   });
 
-  it.skipIf(!CABLEADO)('recuerdos de antes del cambio (sin hora): entran solo si el último mensaje del cliente fue hace menos de 24 h', () => {
+  it('recuerdos de antes del cambio (sin hora): entran solo si el último mensaje del cliente fue hace menos de 24 h', () => {
     const viejos = [{ r: 'u', t: '¿Tienen aires portátiles?' }, { r: 'm', t: 'Sí, tenemos el Aire portátil Midea.' }];
     for (const [ultimo, entra] of [[AHORA - 30 * HORA, false], [AHORA - 3 * HORA, true]] as const) {
       let visto = '';

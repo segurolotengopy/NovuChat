@@ -47,7 +47,7 @@ const plano = <T,>(x: T): T => JSON.parse(JSON.stringify(x === undefined ? null 
 
 const CARRITO = [{ id: 'p1', cantidad: 2, detalle: 'color blanco' }, { id: 'p3', cantidad: 1, detalle: '' }];
 const ENTREGA = { modo: 'envío', departamento: 'dep:cb', provincia: '', ciudad: 'Cochabamba', direccion: 'Calle 1', aclaracion: 'oficina', nombre: 'Ana Pérez', documento: '1234567', celular: '71234567' };
-const HIST = [{ r: 'u', t: 'hola' }, { r: 'm', t: 'Hola, ¿en qué te ayudo?' }];
+const HIST = [{ r: 'u', t: 'hola', ms: AHORA - 120000 }, { r: 'm', t: 'Hola, ¿en qué te ayudo?', ms: AHORA - 120000 }];   // con la hora de cada recuerdo: el modelo solo ve la conversación de las últimas 24 h
 const GUIA = { campanaGuia: 'Guía ficticia de aires <x>', campanaArea: 'aires' };
 const CASOS_PROMPT: Record<string, () => unknown> = {
   boVacio: () => ctx(),
