@@ -183,9 +183,9 @@ function vxMencionaDolares(texto) {
   if (new RegExp(String.raw`\d\s*` + mon + String.raw`(?![a-z])|(?<![a-z])` + mon + String.raw`\s*[:=-]?\s*\$?\s*\d`).test(t)) return true;
   return t.split(/[.!?\n]+(?=\s|$)/).some((o) => /(?<![a-z])(?:usd|dolar(?:es)?)(?![a-z])/.test(o) && /\$\s*\d/.test(o));
 }
-// EL NÚMERO DEL MODELO NO ES UN IMPORTE (medición del 20/12/2026): en «PartyBox 720 a 8.400 Bs» y en «PartyBox 520 Bs 6.120» la lectura de importes tomaba el 720 y el 520 (el número
+// EL NÚMERO DEL MODELO NO ES UN IMPORTE (medición del 20/12/2026): en «Parlante Fiesta 720 a N Bs» y en «Parlante Fiesta 520» seguido de «Bs N», la lectura de importes tomaba el 720 y el 520 (el número
 // del nombre de la pieza) como bolivianos, y el texto correcto de Haiku no salía. Un número que no es un precio se perdona SOLO si va pegado a la palabra que lo precede en el NOMBRE de una
-// pieza del catálogo vivo («partybox 720» está en «Parlante JBL PartyBox 720»). Un importe falso con la moneda delante o con otra palabra delante («Bs 720», «cuesta 520 Bs») no sale.
+// pieza del catálogo vivo («fiesta 720» está en «Parlante Fiesta 720»). Un importe falso con la moneda delante o con otra palabra delante («Bs 720», «cuesta 520 en Bs») no sale.
 function vxNumeroDeModelo(texto, x, vendibles) {
   const antes = vcNorm(String(texto).slice(Math.max(0, x.i - 60), x.i)).split(' ');
   const palabra = antes[antes.length - 1] || '';
@@ -195,7 +195,7 @@ function vxNumeroDeModelo(texto, x, vendibles) {
   const pegado = ' ' + palabra + ' ' + vcNorm(num[0]) + ' ';
   return (Array.isArray(vendibles) ? vendibles : []).some((v) => v && typeof v.nombre === 'string' && (' ' + vcNorm(v.nombre) + ' ').indexOf(pegado) >= 0);
 }
-// CANTIDAD DE STOCK (prohibición del guion de Silvana: nunca cuántas unidades hay; medición del 20/12/2026: «LG NanoCell 55": 7 unidades disponibles» salía entero). «N unidades
+// CANTIDAD DE STOCK (prohibición del guion de la comercial: nunca cuántas unidades hay; medición del 20/12/2026: «Televisor de 55": 7 unidades disponibles» salía entero). «N unidades
 // disponibles / en stock» se cambia por «disponible»; cualquier otra cuenta de existencias («quedan 3», «tenemos 5 unidades», «stock: 7») deja el texto al código.
 const VX_STOCK_DISPONIBLE = /\b\d+\s+(?:unidades|unidad)\s+(?:disponibles?|en stock|en existencia)\b/gi;
 const VX_STOCK_CUENTA = /\b(?:quedan?|hay|tenemos|contamos con|tengo)\s+(?:solo\s+|solamente\s+|apenas\s+)?\d+\s+(?:unidades|unidad)\b|\bquedan?\s+(?:solo\s+|solamente\s+|apenas\s+)?\d+\s*(?:[.,;:!)]|$|disponibles?\b)|\bstock\s*(?:de|:)?\s*\d+|\b\d+\s+en (?:stock|existencia)\b|\(\s*\d+\s+unidad/;

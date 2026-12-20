@@ -36,8 +36,8 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 20/12/2026: re-fijadas por la excepción de la red de pago para «te confirmo el monto … con recepción» y la forma «confirmé» que faltaba (mismo motivo, sin cambio de nodos ni de mensajes por conversación).
   // 20/12/2026, tarde: re-fijadas por el número del modelo que no es un importe, por «no quiero darte un monto que no esté verificado», por la cantidad de stock, por el catálogo del turno en su orden si cabe y por «$ARS N» → «ARS N» (sin cambio de nodos ni de mensajes por conversación).
   // 20/12/2026: re-fijadas por la política «el pago total debe estar / tiene que estar / se confirma antes del despacho» en la excepción de la red de pago (sin cambio de nodos ni de mensajes por conversación).
-  'casa-bermejo.json': '48c9a949-242b55b6-bb498514-516e4847-7021af3f-a693afaf-11956ade-6d11c87a'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': 'effebef7-5a8646ea-ebf821e0-0c8cc90e-7b556709-298a3d2a-9b22c193-b4859f49'.replace(/-/g, ''),
+  'casa-bermejo.json': 'fa54b55a-a0665aaa-4bb059c5-baf98d1d-05b305a9-d226a3d6-8f12d63c-15eed7de'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '3a765beb-c71c0422-f0ae7622-998ba0ed-cbdd9989-9a82f1cf-cf515099-90d00f61'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
