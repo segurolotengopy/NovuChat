@@ -82,7 +82,7 @@ export const catalogoDe = (mercado: 'BO' | 'AR') => catalogoOk(mercado === 'AR' 
 // ------------------------------------------------------------------------------------------------ los datos del comercio de la corrida (ficticios) y los marcadores del fixture
 export const ENLACE_GRUPO = 'https://chat.whatsapp.com/' + 'GrupoFicticioDePrueba60';
 export const ENLACE_CATALOGO = 'https://www.casasmartbermejo.com';
-export const BASE = { tratamiento: 'tu', grupoEnlace: ENLACE_GRUPO, ubicacionTienda: TIENDA.direccion, horarioTienda: TIENDA.horario, mapaTienda: MAPA };
+export const BASE = { tratamiento: 'tu', textoLibreParaTodos: 'true', grupoEnlace: ENLACE_GRUPO, ubicacionTienda: TIENDA.direccion, horarioTienda: TIENDA.horario, mapaTienda: MAPA };
 export const llenar = (s: string, total = ''): string => s.split('{{ENLACE_GRUPO}}').join(ENLACE_GRUPO).split('{{CELULAR_AR}}').join(CELULAR_AR).split('{{TELEFONO_RECEPCION}}').join('recepción').split('[Monto vivo]').join(total);
 
 // ------------------------------------------------------------------------------------------------ el contexto previo de cada caso (sembrado explícito de la ficha, como las otras suites)

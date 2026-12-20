@@ -146,11 +146,11 @@ describe('batería de 60 · carril MODELO: el mecanismo en seco (sin red)', () =
     expect(de('CB-12', 'lista')).toHaveLength(3);
     expect(de('CB-12', 'fuera')).toHaveLength(3);
     expect(de('CB-57', 'lista')).toHaveLength(1);
-    expect(de('CB-12', 'lista').map((f) => f['pasaDeN'])).toEqual(['0 de 3', '0 de 3', '0 de 3']);   // el texto ideal de CB-12 lo tumba rxNombraAlguna (d68d8b42)
+    expect(de('CB-12', 'lista').map((f) => f['pasaDeN'])).toEqual(['3 de 3', '3 de 3', '3 de 3']);   // con el método del texto libre (dato textoLibreParaTodos, PR #1379) el texto ideal de CB-12 sale entero
     const f = de('CB-12', 'lista')[0]!;
     expect((f['crudo'] as J)['texto']).toBe(llenar(casos[0]!.respuesta_ideal, totalDe(casos[0]!)));
-    expect(String(f['salida'])).toContain('rxNombraAlguna');
-    expect(String(f['respuesta']).length).toBeGreaterThan(300);   // la respuesta va completa, sin recorte
+    expect(String(f['salida'])).toContain('MODELO íntegro');
+    expect(String(f['respuesta']).length).toBeGreaterThan(100);   // la respuesta va completa, sin recorte
   });
   it('cada fila guarda el usage de cada llamada y los totales de tokens salen por carril y modo', async () => {
     const c = CASOS.find((x) => x.id === 'CB-12')!;

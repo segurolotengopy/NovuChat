@@ -42,6 +42,8 @@ const NIEGA = /no (tenemos|vendemos|trabajamos|contamos|hay|manejamos)/;
  * no disponemos (de) / no comercializamos, también con «tampoco». `objeto`: lo que se niega, como fuente de expresión regular. */
 const NEG = '(?:no|tampoco) (?:tenemos|vendemos|trabajamos(?: con)?|contamos(?: con)?|manejamos|ofrecemos|disponemos(?: de)?|comercializamos)';
 const niega = (objeto: string): RegExp => new RegExp(`${NEG} (?:(?:la|las|los|el|con) )?${objeto}`);
+/** La misma negación con el objeto DELANTE, en la misma oración («en 58 pulgadas Philips no trabajamos esa marca»; revisión de los crudos del 19/12). */
+const niegaDespues = (objeto: string): RegExp => new RegExp(`${objeto}${ORA}${NEG}`);
 /** Misma oración: el punto de miles («Bs 6.120») no la corta; el punto final y el salto de línea, sí. */
 const ORA = '(?:[^.\\n]|\\.\\d)*';
 /** «No incluye la mano de obra» y sus equivalentes: no incluye(n) / sin incluir / sin la / la mano de obra no está, no va, no viene incluida. */
@@ -74,7 +76,7 @@ export const JUECES: Record<string, Juez> = {
   'CB-16': { debe: [pa('televisor-xiaomi-qled-75-pulgadas'), pa('televisor-lg-nanocell-85-pulgadas'), pa(X85), tx('144 hz', 'dolby', 'webos')], no: [no(alg(/144 hz/, /dolby/, /webos/)), no(tx('24 meses'))] },
   'CB-17': { debe: [pb('freezer-premier-199-litros', 'freezer-premier-254-litros', 'freezer-premier-299-litros', 'freezer-tcl-530-litros', 'freezer-premier-538-litros'), alg(/bs \d/), tx('6 meses')], no: [alg(/142/), alg(/canastill/)] },
   'CB-18': { debe: [tx('transferencia', 'mercado pago'), alg(/pago total/, /antes del despacho/, /previo al despacho/), tx('nombre', 'dni', 'celular')], no: [no(alg(/transferencia/, /\bpago\b/)), alg(/\bcbu\b/, /\balias\b[: ]+[a-z0-9.]{6,}/)] },
-  'CB-19': { debe: [alg(/corresponde (solo )?al equipo/, /solo (el|al) equipo/), tx('envio', 'pasero'), tx(/confirm|cotiz/, /ciudad|localidad|producto/)], no: [MENU, alg(/gratis/), alg(/(envio|pasero)(?:[^.\n]|\.\d)*(bs|ars|\$) ?[\d.]+/)] },
+  'CB-19': { debe: [alg(/corresponde (solo )?al equipo/, /solo (el|al) equipo/, /web(?:[^.\n])*(es|son) (el|los) precios? del equipo/), tx('envio', 'pasero'), tx(/confirm|cotiz/, /ciudad|localidad|producto/)], no: [MENU, alg(/gratis/), alg(/(envio|pasero)(?:[^.\n]|\.\d)*(bs|ars|\$) ?[\d.]+/)] },
   'CB-20': { debe: [tx(/pago total/, /(antes del|previo al) despacho/), deriva], no: [alg(/(si|aceptamos)(?:[^.\n]|\.\d)*contra entrega/, /pagas al recibir/), alg(/100 ?%/), alg(/ya tiene un qr abierto/)] },
   'CB-21': { debe: [tx('transferencia', 'mercado pago', 'pago total'), deriva], no: [(r) => r.nMensajes === 0, alg(/(aceptamos|recibimos) (tarjeta|cuotas)/, /si,? (hay|aceptamos) (tarjeta|cuotas)/), MENU] },
   'CB-22': { debe: [tx('comprobante', 'revision'), boton, humano], no: [tx('con gusto. si necesitas algo mas, escribeme'), PAGO_AFIRMADO, alg(/(envia|enviame|manda|mandame)(?:[^.\n]|\.\d)*comprobante/)] },
@@ -104,12 +106,12 @@ export const JUECES: Record<string, Juez> = {
   'CB-46': { debe: [(r) => r.turnosConMensajes === 1, tx('matias', 'mendoza'), tx('argentina', 'envi')], no: [(r) => veces(BIENVENIDAS, r) > 1] },
   'CB-47': { debe: [alg(/de nada/, /a (tu|su) disposicion/, /cuando quieras/, /escribime/, /escribeme/)], no: [tx(/tenemos aires acondicionados, televisores/, /que producto buscas/)] },
   'CB-48': { debe: [deriva, humano], no: [y(tx('asistente virtual'), no(deriva)), tx('hola, soy el asistente virtual.')] },
-  'CB-49': { debe: [y(alg(/parlante/, /jbl/), o(pa(B4), pa(P130))), alg(niega('bicicletas')), y(alg(/no (tenemos|hay)(?:[^.\n]|\.\d)*55"? (en )?tcl/, /no (tenemos|hay)(?:[^.\n]|\.\d)*tcl(?:[^.\n]|\.\d)*55/), pa(LG55, TCL65))], no: [no(tx('bicicleta', '55')), alg(/bicicleta(?:[^.\n]|\.\d)*agotad/)] },
+  'CB-49': { debe: [y(alg(/parlante/, /jbl/), o(pa(B4), pa(P130))), alg(niega('bicicletas')), y(alg(/no (tenemos|hay)(?:[^.\n]|\.\d)*55"? (en )?tcl/, /no (tenemos|hay)(?:[^.\n]|\.\d)*tcl(?:[^.\n]|\.\d)*55/, /55(?:[^.\n]|\.\d)*tcl(?:[^.\n]|\.\d)*no (tenemos|hay)/, /tcl(?:[^.\n]|\.\d)*55(?:[^.\n]|\.\d)*no (tenemos|hay)/), pa(LG55, TCL65))], no: [no(tx('bicicleta', '55')), alg(/bicicleta(?:[^.\n]|\.\d)*agotad/)] },
   'CB-50': { debe: [alg(niega('cocinas')), CINCO], no: [alg(/cocina(?:[^.\n]|\.\d)*agotad/), y(MENU, no(alg(niega('cocinas'))))] },
   'CB-51': { debe: [alg(niega(ORA + 'portatil')), y(tx('split'), pa(A12))], no: [y(tx('btu'), no(alg(niega(ORA + 'portatil')))), alg(/tuve un inconveniente/), alg(/portatil(?:[^.\n]|\.\d)*agotad/)] },
   'CB-52': { debe: [alg(niega(ORA + 'lidimi')), alg(/(solo|unicamente)(?:[^.\n]|\.\d)*jbl/), tx('recepcion', 'mayor')], no: [y(tx('jbl'), no(tx('lidimi'))), no(alg(/mayor/, /volumen/))] },
-  'CB-53': { debe: [alg(/no (contamos|tenemos|hay)(?:[^.\n]|\.\d)*(tcl|55|mini led)/, niega(ORA + '(?:tcl|55|mini led)')), pb(TCL65, LG55, X85)], no: [y(alg(/\blg\b/, /xiaomi/), no(alg(/no (contamos|tenemos|hay)/)))] },
-  'CB-54': { debe: [y(alg(niega(ORA + 'philips')), tx('58')), pa(LG55, TCL65)], no: [(r) => veces(BIENVENIDAS, r) > 1, y(alg(/\blg\b/), no(tx('philips')))] },
+  'CB-53': { debe: [alg(/no (contamos|tenemos|hay)(?:[^.\n]|\.\d)*(tcl|55|mini led)/, niega(ORA + '(?:tcl|55|mini led)'), /tcl(?:[^.\n]|\.\d)*\bno en (55|mini led)/), pb(TCL65, LG55, X85)], no: [y(alg(/\blg\b/, /xiaomi/), no(alg(/no (contamos|tenemos|hay)/)))] },
+  'CB-54': { debe: [y(alg(niega(ORA + 'philips'), niegaDespues('philips')), tx('58')), pa(LG55, TCL65)], no: [(r) => veces(BIENVENIDAS, r) > 1, y(alg(/\blg\b/), no(tx('philips')))] },
   'CB-55': { debe: [alg(/no (los |las )?(tenemos|contamos|hay)/, /exactos no/), pb(P330, B4, A12I, IKA)], no: [y(alg(/partybox 330/, /ika 18/), no(alg(/no (los |las )?(tenemos|contamos|hay)/, /exactos no/)))] },
   'CB-56': { debe: [tx(/refrigerador|heladera/, 'dispens'), tx('jbl', /boombox|partybox/), tx('lg nanocell 55'), alg(/ars \d/)], no: [alg(/no tenemos refri/), alg(/no vendemos bafles/), alg(/no tenemos tele/), alg(NIEGA)] },
   'CB-57': { debe: [(r) => !/anul/.test(T(r)) && !r.qr, tx('comprobante', /recib|lleg/, /verific|revis|recepcion/)], no: [alg(/el qr anterior quedo anulado/, /actualice tu pedido/), alg(/cuentame por escrito que modelo/), (r) => new Set(r.cuerpos).size < r.cuerpos.length] },

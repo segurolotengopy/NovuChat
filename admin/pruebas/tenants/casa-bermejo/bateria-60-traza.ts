@@ -148,7 +148,9 @@ export function salidaDe(c: Caso, modo: Modo, tel: string, lista: string, turnos
   const enCurso = pedidoEnCurso || r.lineas.length > 0;
   if (o.total > 0 && o.salen === o.total) {
     // Control de la réplica: si el flujo dejó salir el texto entero con el pedido vacío de un número de la lista, la réplica tiene que dejarlo pasar también.
-    const control = modo === 'lista' && !enCurso ? reglaQueDescarta(r.texto, r.textoCliente, contextoDeReplica(c, tel, lista), r.lineas) : '';
+    const control0 = modo === 'lista' && !enCurso ? reglaQueDescarta(r.texto, r.textoCliente, contextoDeReplica(c, tel, lista), r.lineas) : '';
+    // Método del texto libre (PR #1379, regla 5): la promesa de recepción ya no descarta el texto; sale ENTERO con el pase. Esa «discrepancia» de la réplica vieja es lo esperado.
+    const control = control0.startsWith('gestión') ? '' : control0;
     return `MODELO íntegro (${base})${control !== '' ? ` RÉPLICA DISCREPA: ${control}` : ''}`;
   }
   const como = o.salen > 0 ? `MODELO recortado: salen ${o.salen} de ${o.total} oraciones` : 'CÓDIGO reemplazó el texto del modelo';
