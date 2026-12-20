@@ -6,7 +6,7 @@
  *   - la otra moneda (CB-03, CB-04): el contexto dice que el cliente la pidió, y solo cuando la pidió.
  */
 import { describe, expect, it } from 'vitest';
-import { ANA, catalogoOk, crear, hablar, mTexto, modelo } from './mundo';
+import { ANA, catalogoOk, crear, hablar, mAudio, mTexto, modelo } from './mundo';
 
 const AR = ['54', '9', '11', '5550', '0001'].join('');
 const pieza = (o: Record<string, unknown>) => ({ moneda: 'BOB', activo: true, stock: 5, disponible: true, area: 'Aires acondicionados', ...o });
@@ -52,6 +52,19 @@ describe('el mensaje del cliente llega al modelo (CB-17)', () => {
   it('afirmada: con el texto, el contexto trae la ficha del freezer nombrado', () => { expect(visto(Q)).toContain('freezer-199: Freezer Premier 199 litros — Congelamiento rápido.'); });
   it('NEGADA: una pregunta de la tienda no se duplica en el mensaje del modelo (la antepone «Armar mensajes»)', () => {
     expect(visto('¿Dónde están ubicados y a qué hora abren?')).not.toContain('<<<¿Dónde están ubicados');
+  });
+  it('afirmada, por la causa en «Decidir turno» (lote 3): un AUDIO cuya transcripción es una consulta de catálogo pura tampoco llega vacío', () => {
+    let v = '';
+    const m = crear({ catalogo: catalogoOk({}, CAT as never), medio: { transcripcion: '¿Qué tamaños de freezer tienen disponibles y precios?' }, modeloDice: (ll) => { v = JSON.stringify(ll.cuerpo); return modelo('Con gusto.'); }, telefonosDePrueba: ANA, base: { textoLibreParaTodos: 'true' } });
+    hablar(m, ANA, mAudio());
+    expect(v).toContain('<<<¿Qué tamaños de freezer tienen disponibles y precios?>>>');
+    expect(v).not.toContain('<<<>>>');
+  });
+  it('NEGADA: un audio que pide solo la lista de categorías sigue sin pasar por el modelo (lo contesta el código)', () => {
+    let llamadas = 0;
+    const m = crear({ catalogo: catalogoOk({}, CAT as never), medio: { transcripcion: 'mándenme la lista de aires' }, modeloDice: () => { llamadas++; return modelo('Con gusto.'); }, telefonosDePrueba: ANA });
+    hablar(m, ANA, mAudio());
+    expect(llamadas).toBe(0);
   });
 });
 
