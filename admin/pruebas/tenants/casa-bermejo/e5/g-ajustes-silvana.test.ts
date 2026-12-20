@@ -91,7 +91,7 @@ describe('n.º 3 · el enlace del grupo sale del dato del comercio', () => {
   });
   it('AFIRMA: en usted, «Únase»', () => {
     const t = hablar(crear({ flujo: conPlanGrupo(), base: { grupoEnlace: ENLACE, tratamiento: 'usted' }, modeloDice: pedido }), ANA, mTexto('pásame el grupo y quiero la billetera'));
-    expect(textos(t)[0]).toContain('Aquí tiene el enlace directo a nuestro grupo oficial de WhatsApp: ' + ENLACE);
+    expect(textos(t)[0]).toContain('Únase con este enlace o escaneando el QR: ' + ENLACE);
   });
   it('AFIRMA: un enlace de grupo AJENO que escribe el modelo no sale nunca; el del dato, sí', () => {
     const t = hablar(crear({ flujo: conPlanGrupo(), base: { grupoEnlace: ENLACE }, modeloDice: modelo('Te anoto la billetera. Grupo: ' + AJENO, { lineas: [{ id: 'billetera-cuero', cantidad: 1 }] }) }), ANA, mTexto('el grupo y la billetera'));

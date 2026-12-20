@@ -62,3 +62,14 @@ function atResolverEntrega(c, d) {
     lineas: lineas, entrega: limpia, cierre: false, cambio: false, aviso: null, cancelarCobro: false, sinRedaccion: false, sinPieza: false, resumen: vcResumen(lineas), confirmable: false, botonesEntrega: false, sinModelo: true, pide: d.pide(limpia, c.mercado),
     patch: {} };
 }
+// El lugar de la lista del comercio que el cliente NOMBRÓ, con SU ortografía y en mayúscula inicial, seguido de « y a » («Potosí y a »); '' si no nombró ninguno (o solo el país). Para que un texto fijo de envíos diga el destino del cliente o ninguno, nunca el de un caso ajeno.
+function atLugarDicho(texto, lugares, norm) {
+  const palabras = String(texto === undefined || texto === null ? '' : texto).split(/\s+/).map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')).filter((w) => w !== '');
+  let mejor = '';
+  for (const l of Array.isArray(lugares) ? lugares : []) {
+    if (/^(?:argentina|bolivia|pasero|paseo|aguas blancas)$/.test(l)) continue;
+    const k = String(l).split(' ').length;
+    for (let i = 0; i + k <= palabras.length; i++) { const frase = palabras.slice(i, i + k).join(' '); if (norm(frase) === l && frase.length > mejor.length) mejor = frase; }
+  }
+  return mejor === '' ? '' : mejor.split(' ').map((w) => (w === 'de' || w === 'del' ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ') + ' y a ';
+}

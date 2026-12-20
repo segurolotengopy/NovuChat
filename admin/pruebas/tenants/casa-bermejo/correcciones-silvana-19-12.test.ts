@@ -126,6 +126,67 @@ describe('QR abierto + «anula mi pedido»: el asistente anula solo si no hay co
   });
 });
 
+describe('QR abierto + cambio de entrega o de carrito: con comprobante o en revisión NO se anula el cobro (corrección 5 de Silvana)', () => {
+  const sano = modeloSano((t) => ({ nombre: t }));
+  const qrAbierto = (conLlaveroDespues = true): Mund => {
+    let qr = false;
+    const conLlavero = modelo('Anoté tu llavero.', { lineas: [...BILLETERA, { id: 'llavero-llama', cantidad: 1 }] }) as (x: never) => unknown;
+    const m = crear({ modeloDice: ((ll: never) => (qr ? conLlavero(ll) : sano(ll))) as Opciones['modeloDice'] });
+    hablar(m, ANA, mTexto('quiero una billetera'));
+    hablar(m, ANA, mToque('entrega:retiro', 'Recojo en tienda'));
+    const resumen = hablar(m, ANA, mTexto('Ana Pérez 4412345 71234567'));
+    hablar(m, ANA, mToque(idBoton(resumen), 'Confirmar pedido'));
+    qr = conLlaveroDespues;
+    m.dobles['Traer configuración'] = () => panelConQr(450);
+    return m;
+  };
+  const cambios: [string, string][] = [['entrega', 'mejor que me lo envíen'], ['carrito', 'quiero también un llavero']];
+  for (const [que, frase] of cambios) for (const [estado, campo] of [['comprobante enviado', 'comprobanteMs'], ['en revisión (no coincide)', 'avisoNoCuadraMs']] as [string, string][]) {
+    it(`NEGADA, cambio de ${que} con ${estado}: pasa con recepción (aviso + botón); el cobro, el QR y el pedido quedan intactos`, () => {
+      const m = qrAbierto();
+      ficha(m)[campo] = AHORA - 3 * 60_000;
+      const qrAntes = J([ficha(m)['qrHastaMs'], ficha(m)['qrCarrito'], ficha(m)['carrito'], ficha(m)['entrega']]);
+      const t = hablar(m, ANA, mTexto(frase));
+      expect(t.avisos).toHaveLength(1);
+      expect(t.mensajes.some((x) => /cta_url/.test(J(x.payload)))).toBe(true);
+      expect(t.llamadas.ingesta.map((x) => String(x['evento'] ?? ''))).not.toContain('cobro_cancelado');
+      expect(J([ficha(m)['qrHastaMs'], ficha(m)['qrCarrito'], ficha(m)['carrito'], ficha(m)['entrega']])).toBe(qrAntes);
+    });
+  }
+  it('AFIRMADA, cambio de entrega sin comprobante: se anula el cobro como siempre', () => {
+    const m = qrAbierto(false);
+    const t = hablar(m, ANA, mTexto('mejor que me lo envíen'));
+    expect(t.llamadas.ingesta.map((x) => String(x['evento'] ?? ''))).toContain('cobro_cancelado');
+  });
+});
+
+describe('textos fijos que nombran el destino del cliente o ninguno, y el saludo del Live solo con señal del Live', () => {
+  it('Bolivia: «¿envían a Oruro?» dice Oruro; «¿realizan envíos?» no nombra ningún destino; nunca «Potosí, La Paz»', () => {
+    const conLugar = textos(hablar(crear({}), ANA, mTexto('¿Envían a Oruro?'))).join(' ');
+    expect(conLugar).toMatch(/enviamos a Oruro y a toda Bolivia/);
+    expect(conLugar).not.toMatch(/Potos[ií]|La Paz/);
+    const sin = textos(hablar(crear({}), ANA, mTexto('¿Realizan envíos?'))).join(' ');
+    expect(sin).toMatch(/enviamos a toda Bolivia/);
+    expect(sin).not.toMatch(/Potos[ií]|La Paz|Oruro/);
+  });
+  it('Argentina: «¿envían a Salta?» dice Salta; «¿realizan envíos?» no nombra ningún destino; nunca «Buenos Aires»', () => {
+    const conLugar = textos(hablar(mundoAr(), ARGENTINO, mTexto('¿Envían a Salta?'))).join(' ');
+    expect(conLugar).toMatch(/enviamos a Salta y a toda Argentina/);
+    expect(conLugar).not.toMatch(/Buenos Aires/);
+    const sin = textos(hablar(mundoAr(), ARGENTINO, mTexto('¿Realizan envíos?'))).join(' ');
+    expect(sin).toMatch(/enviamos a toda Argentina/);
+    expect(sin).not.toMatch(/Buenos Aires|Salta/);
+  });
+  it('grupo: sin señal del Live sale el texto general; con «vengo del live» sale el saludo del Live; nunca «Live» sin señal', () => {
+    const base = { grupoEnlace: 'https://chat.whatsapp.com/' + 'GrupoFicticioDePrueba' };
+    const sin = textos(hablar(crear({ base }), ANA, mTexto('me pasas el link del grupo?'))).join(' ');
+    expect(sin).toMatch(/GrupoFicticioDePrueba/);
+    expect(sin).not.toMatch(/Live|bienvenido/i);
+    const con = textos(hablar(crear({ base }), ANA, mTexto('vengo del live, me pasas el link del grupo?'))).join(' ');
+    expect(con).toMatch(/bienvenido desde el Live/);
+  });
+});
+
 describe('después del comprobante nunca sale «Con gusto. Si necesitas algo más»', () => {
   it('con una derivación reciente y un comprobante reciente, ese texto no sale', () => {
     const m = crear({ modeloDice: modelo('Claro, te ayudo.', { lineas: [] }) });

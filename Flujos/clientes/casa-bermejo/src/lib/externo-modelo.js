@@ -126,6 +126,7 @@ function vxResolverModelo(c) {
   const cambioConQr = abierto && !vcMismoCarrito(qrViejo, lineas);
   // Un cambio de MODO o de DATOS de entrega con el QR abierto es un cambio de piezas: el QR abierto es del pedido anterior. Se cierra el cobro con el mismo mecanismo (`cancelarCobro` + `qrAnulado`) y se vuelve al paso que corresponde con el texto del CÓDIGO.
   const entregaCambiaConQr = abierto && !cambioConQr && JSON.stringify(c.entregaAntes || vxEntregaDeFicha(f.entrega)) !== JSON.stringify(entrega);   // `entregaAntes`: el carrito nuevo de la página arma la ficha con la entrega NUEVA; se compara con la ORIGINAL
+  if ((cambioConQr || entregaCambiaConQr) && ((f.comprobanteMs > 0 && c.ahora - f.comprobanteMs <= CR_VENTANA_MS) || (f.avisoNoCuadraMs > 0 && c.ahora - f.avisoNoCuadraMs <= CR_VENTANA_MS))) return Object.assign(base, vxDerivar(c, 'pago_y_anula'), { guardaPedido: false });   // corrección 5 de Silvana: con comprobante enviado o en revisión NO se anula el cobro: pasa con recepción (aviso + botón) y el pedido y el QR quedan intactos
   if ((cambioConQr || entregaCambiaConQr) && c.cancelo === false) return Object.assign(base, { tipo: 'derivar', motivo: 'no_cancelo', aviso: null, cancelarCobro: true });
   const completa = vxEntregaCompleta(entrega, c.mercado);
   if (entregaCambiaConQr && lineas.length > 0) {
