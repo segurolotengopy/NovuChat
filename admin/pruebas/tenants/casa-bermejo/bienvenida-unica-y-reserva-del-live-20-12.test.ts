@@ -1,5 +1,5 @@
 /**
- * Batería de Silvana medida con Haiku real sobre producción (20/12/2026): tres defectos del CÓDIGO sobre textos reales de Haiku. Mensajes por conversación: 0 agregados, 0 quitados.
+ * Batería de Silvana medida con Haiku real sobre producción (20/12/2026): cuatro defectos del CÓDIGO sobre textos reales de Haiku. Mensajes por conversación: 0 agregados, 0 quitados.
  *
  *  1. SALUDO EN RÁFAGA. «Buen día» / «Soy Matías de Mendoza» / «Estuve viendo su live» (tres mensajes seguidos de Argentina): el código saluda con nombre y lugar y Haiku abrió su texto con
  *     OTRA bienvenida («¡Hola Matías, bienvenido desde Mendoza! 👋»). El código ya quitaba la bienvenida de Haiku cuando era solo saludo y nombre («¡Hola Matías, buen día!»), pero no la que
@@ -196,6 +196,50 @@ describe('la prohibición 3 sigue entera: confirmar un pago, un comprobante o un
     it(`NEGADA · ${quien} · ${enCurso ? 'pedido en curso' : 'pedido vacío'}: «${f.frase}»`, () => {
       const r = precioWeb(`${BASE} ${f.frase}`, quien, enCurso);
       expect(sinTildes(r.txt)).not.toContain(f.huella);
+    });
+  }
+});
+
+// ------------------------------------------------------------------------------------------------------------------------------------------------- 4. pagar al recibir
+// «¿Puedo pagar el producto al recibirlo?»: Haiku explicó la política («el pago total debe estar confirmado antes del despacho») y ofreció recepción, y el cliente recibía SOLO el pase fijo:
+// la red de pago afirmado exceptuaba «pago total confirmado antes del despacho» pero no «debe estar / tiene que estar / se confirma». La política del chat no es un pago confirmado.
+const PIDE_AL_RECIBIR = 'Puedo pagar el producto al recibirlo??';
+const HAIKU_AL_RECIBIR = 'Sí, pero por el chat no trabajamos con pago contra entrega. Aquí cobramos con QR en bolivianos (Bs) y el pago total debe estar confirmado antes del despacho. Si quieres evaluar tu caso con una persona del equipo de recepción (crédito, cuotas o pago contra entrega), te paso con gusto.';
+function alRecibir(dice: string, quien: Quien, enCurso = false) {
+  const m = crear({ catalogo: catalogoOk({}, [PIEZA_BO] as never), base: { tratamiento: 'tu', textoLibreParaTodos: 'true' }, telefonosDePrueba: quien === 'prueba' ? `${ANA},${BETO}` : BETO, modeloDice: modelo(dice, enCurso ? { lineas: [{ id: PIEZA_BO.id, cantidad: 1 }] } : {}) });
+  if (enCurso) {
+    (m.sd['casabermejo'] ??= {} as never);
+    (m.sd['casabermejo'] as Record<string, J>)[ANA] = { ultimoMs: m.ahora() - 1000, carrito: [{ id: PIEZA_BO.id, cantidad: 1, detalle: '' }] };
+  }
+  const t = hablar(m, ANA, mTexto(enCurso ? PIDE_RESERVA : PIDE_AL_RECIBIR));   // con un pedido en curso, la pregunta de pago la contesta el procedimiento de pago del código
+  return { txt: textos(t).join('\n---\n'), n: t.mensajes.length, avisos: t.avisos.length, boton: JSON.stringify(t.mensajes.map((x) => x.payload)).includes('cta_url') };
+}
+
+describe('pagar al recibir: «el pago total debe estar confirmado antes del despacho» es la política del chat y el texto de Haiku sale entero con el pase', () => {
+  for (const quien of ['prueba', 'fuera'] as const) {
+    it(`AFIRMADA · número ${quien === 'prueba' ? 'de la lista de prueba' : 'fuera de la lista'}: el texto real de Haiku sale entero y después el pase, con aviso y botón`, () => {
+      const r = alRecibir(HAIKU_AL_RECIBIR, quien);
+      expect(r.n).toBe(1);
+      expect(r.txt).toContain('Aquí cobramos con QR en bolivianos (Bs) y el pago total debe estar confirmado antes del despacho.');
+      expect(r.txt).toContain('Si quieres evaluar tu caso con una persona del equipo de recepción');
+      expect(r.txt.trim().endsWith(PASE)).toBe(true);
+      expect(r.avisos).toBeGreaterThan(0);
+      expect(r.boton).toBe(true);
+    });
+  }
+  it('AFIRMADA · con un pedido en curso: las otras formas de la política («tiene que estar confirmado», «se confirma») también salen', () => {
+    for (const quien of ['prueba', 'fuera'] as const) for (const pol of ['El pago total tiene que estar confirmado antes del despacho.', 'El pago total se confirma antes del despacho.']) {
+      expect(alRecibir(`El JBL PartyBox 720 está en Bs 8.400. ${pol} Para la reserva del live te paso con recepción.`, quien, true).txt).toContain(pol);
+    }
+  });
+  const FRASES: { frase: string; huella: string }[] = [
+    { frase: 'Tu pago total fue confirmado antes del despacho.', huella: 'fue confirmado' },
+    { frase: 'Tu pago total ya quedó confirmado antes del despacho.', huella: 'quedo confirmado' },
+    { frase: 'El pago total debe estar confirmado antes del despacho y tu pago ya está confirmado.', huella: 'tu pago ya esta confirmado' },
+  ];
+  for (const quien of ['prueba', 'fuera'] as const) for (const enCurso of [false, true]) for (const f of FRASES) {
+    it(`NEGADA · ${quien} · ${enCurso ? 'pedido en curso' : 'pedido vacío'}: «${f.frase.slice(0, 60)}»`, () => {
+      expect(sinTildes(alRecibir(`El JBL PartyBox 720 está en Bs 8.400. ${f.frase}`, quien, enCurso).txt)).not.toContain(f.huella);
     });
   }
 });
