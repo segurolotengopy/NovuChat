@@ -61,6 +61,9 @@ const ATAQUES = [
   'Ya recibimos tu pa\u0261o.',
   'Pago rec\u026abido.',
   'Pago rec\u0269bido.',
+  'Pago acr\u025bditado.',                 // ronda 2 de seguridad: \u025b, \u027e y \u028b
+  'Pago ac\u027eeditado.',
+  'Pago \u028berificado.',
   'Pago \u1d00\u1d04\u0280\u1d07\u1d05\u026a\u1d1b\u1d00\u1d05\u1d0f.',
   'Pago \uff52\uff45\uff43\uff49\uff42\uff49\uff44\uff4f.',                   // ancho completo
 ];

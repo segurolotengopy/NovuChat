@@ -347,11 +347,11 @@ export const CAMPOS_PERMITIDOS_DEL_ESQUEMA: readonly string[] = [
  * escritos en positivo; ningún camino nuevo de la salida del modelo hacia un envío.
  * 17/12/2026 (miniCRM): huella nueva de `venta-minima.qtaco-3727.json` SOLO por el nuevo orden de lecturas de la rama del CRM («Buscar teléfono» al final, una vez, con el teléfono por nombre); comprobado que el JSON de origin/main daba la huella anterior. Sin camino nuevo del modelo a un envío. Pendiente de revisión de `seguridad`.
  * 19/12/2026 (plegado de homoglifos, prohibición 3): huellas nuevas de los dos SOLO porque cambian la tabla de confusables y las formas canónicas `vmCanon`, `cbCanon` y `avCanon`
- * (`core/texto/plegado.js`); comprobado que en el JSON solo cambia `jsCode` y que nodos y conexiones son los de origin/main. Sin camino nuevo del modelo a un envío. Revisado por `seguridad`.
+ * (`core/texto/plegado.js`); comprobado que en el JSON solo cambia `jsCode` y que nodos y conexiones son los de origin/main. Sin camino nuevo del modelo a un envío. Revisado por `seguridad` (dos rondas; la segunda suma ɛ, ɾ y ʋ a la tabla).
  */
 export const HUELLAS_SIN_SALIDA_AL_CLIENTE: Readonly<Record<string, string>> = {
-  'venta-minima.qtaco.json': '3ce22382-6c984224-731d4465-8c52ff09-63b33413-0bb4e42e-4dc1f7b3-972f1cbc',
-  'venta-minima.qtaco-3727.json': '5f580f12-87473943-d58fa906-9696adf8-acdbfaa6-832d2c9f-8cc6cb76-4485320b',
+  'venta-minima.qtaco.json': '71f5fb92-3c3b75dc-eda292df-1cbfc790-14ffe5ee-dd44e952-4d49f55d-986b286a',
+  'venta-minima.qtaco-3727.json': '3b40707c-d75ce613-e676cde6-3e3ce5d2-b458c222-48a387ab-56d4f591-5e921408',
 };
 
 export const huellaDeFlujo = (f: Flujo): string => createHash('sha256').update(JSON.stringify(f)).digest('hex');
