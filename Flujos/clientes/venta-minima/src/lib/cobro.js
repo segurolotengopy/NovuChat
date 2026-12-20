@@ -51,8 +51,8 @@ const CB_ROTULO_SIMULADO = 'PRUEBA · COBRO SIMULADO: este QR es de demostració
 // ---------------------------------------------------------------------------
 
 // Confusables latino/cirílico/griego plegados a ASCII SOLO para comparar (S-1); las dos cadenas van en paralelo, letra por letra.
-const CB_CONFUSABLES_DE = 'авгекмнопрстухьіјѕԁһӏԛԝүөАВЕКМНОРСТУХІЈЅԀҺӀԚԜҮαβγεηικνορστυχωΑΒΕΖΗΙΚΜΝΟΡΤΥΧıᴀɑɐʙᴄᴅᴇɡɢʜɪɩᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ';
-const CB_CONFUSABLES_A = 'abrekmhonpctyxbijsdhlqwyoabekmhopctyxijsdhlqwyabyenikvopotuxwabezhikmnoptyxiaaabcdegghiijklmnoprstuvwyz';
+const CB_CONFUSABLES_DE = 'авгекмнопрстухьіјѕԁһӏԛԝүөАВЕКМНОРСТУХІЈЅԀҺӀԚԜҮαβγεηικνορστυχωΑΒΕΖΗΙΚΜΝΟΡΤΥΧıᴀɑɐʙᴄᴅᴇɡɢʜɪɩᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢɛɾʋ';
+const CB_CONFUSABLES_A = 'abrekmhonpctyxbijsdhlqwyoabekmhopctyxijsdhlqwyabyenikvopotuxwabezhikmnoptyxiaaabcdegghiijklmnoprstuvwyzerv';
 
 // La forma en que se COMPARA contra `CB_PROHIBIDAS` (S-1): NFKC, sin controles C1 (\u0080-\u009f) ni caracteres de formato
 // (`\p{Cf}`) ni ignorables, NFD sin marcas, confusables plegados y minúsculas; una palabra que MEZCLA alfabetos agrega « acreditado» (pieza fuente: `core/texto/plegado.js`).
