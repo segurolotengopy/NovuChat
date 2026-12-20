@@ -169,11 +169,12 @@ function vxRedaccionLibre(texto, textoCliente, c) {
   // REGLA 3: el importe de una pieza que contradice su precio vivo se cambia por el del catálogo; el que no se puede atribuir a una pieza y no es el precio de ninguna (o es de otra moneda) deja el texto al código.
   const precios = vxPreciosPorMoneda(c);
   const corregido = rxCorregirPrecios(crudo, vxPiezasConPrecios(c), (cent, mon) => vcMonto(cent, mon), precios);
-  for (const [re, mon] of [[/(?:\bbs\.?\s*|\bbob\s*)(\d(?:[\d.,]{0,14}\d)?)|(\d(?:[\d.,]{0,14}\d)?)\s*(?:bs\b\.?|bob\b|bolivianos?)/gi, 'BOB'], [/(?:\bars\s*|\$\s*)(\d(?:[\d.,]{0,14}\d)?)|(\d(?:[\d.,]{0,14}\d)?)\s*(?:ars\b|pesos?\b)/gi, 'ARS']]) {
-    let m;
-    while ((m = re.exec(corregido)) !== null) { const cent = mtCentavos(m[1] || m[2]); if (cent === null || precios[mon].indexOf(cent) < 0) return ''; }
-  }
-  return rxFormatearImportes(corregido, precios, (cent, mon) => vcMonto(cent, mon));   // formato del sistema sin tocar la puntuación ni el resto del texto
+  // Todo importe del texto (también los extremos de un rango, «de Bs N a M.», y de una lista, «N / M / K ARS») es el precio de una pieza en esa moneda; si no, el texto no sale.
+  for (const x of rxImportesDelTexto(corregido)) if (x.c === null || precios[x.moneda].indexOf(x.c) < 0) return '';
+  // El «$» solo es el peso argentino: se pasa a «ARS» si el contexto del turno es argentino (mercado AR, o el texto dice ARS o pesos argentinos); nunca se vuelve boliviano ni queda suelto (podría leerse como dólares).
+  const esAR = c.mercado === 'AR' || /\bars\b|\bpesos\s+argentinos\b/i.test(corregido);
+  const formateado = rxFormatearImportes(corregido, precios, (cent, mon) => vcMonto(cent, mon), esAR);   // formato del sistema sin tocar la puntuación ni el resto del texto
+  return rxHayDolarSuelto(formateado) ? '' : formateado;
 }
 // Negación IMPLÍCITA de ser una IA (prohibición 4): la expresión de la marca y la firma con nombre propio, con los datos del comercio. Sin esos datos, falla en voz alta (no pasa nada sin revisar).
 let VX_NIEGA_IA_IMPLICITA = null;
