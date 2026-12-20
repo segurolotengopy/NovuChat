@@ -12,9 +12,7 @@ function vxResolverModelo(c) {
     const nombres = perdidas.map((l) => { const a = ag.find((x) => x.id === l.id); return a ? '"' + a.nombre + '"' : ''; }).filter((x) => x !== '');
     avisoPerdidas = nombres.length ? vdFrase(nombres.length === 1 ? 'e.perdidaUna' : 'e.perdidaVarias', { NOMBRES: nombres.join(', ') }) : vdFrase('e.perdidaSinNombre');
   }
-  // REGLA ÚNICA (la dueña, undécima ronda del #1142): con el pedido VACÍO ni el texto ni las MARCAS del modelo deciden nada. Se ignoran su texto, su `entrega`, su `quiereHablar` (el pedido real de una persona lo decide `vxQuiereHablar`, por código, en «Decidir turno») y toda línea cuya pieza el CÓDIGO no encuentra nombrada en el texto del cliente (sin «No pude agregar», sin contar insistencia, sin ventana).
-  // Un texto vacío del modelo NO es un error con el pedido vacío. Con un pedido en curso todo sigue como siempre.
-  // `porCodigo`: la línea la propone el CÓDIGO (el toque de una fila `pro:`), no el modelo: no se filtra por lo que el cliente nombró.
+  // REGLA ÚNICA (la dueña, undécima ronda del #1142): con el pedido VACÍO ni el texto ni las MARCAS del modelo deciden nada. Se ignoran su texto, su `entrega`, su `quiereHablar` (el pedido real de una persona lo decide `vxQuiereHablar`, por código, en «Decidir turno») y toda línea cuya pieza el CÓDIGO no encuentra nombrada en el texto del cliente (sin «No pude agregar», sin contar insistencia, sin ventana). Un texto vacío del modelo NO es un error con el pedido vacío. Con un pedido en curso todo sigue como siempre. `porCodigo`: la línea la propone el CÓDIGO (el toque de una fila `pro:`), no el modelo: no se filtra por lo que el cliente nombró.
   const vacioInicial = antes.length === 0 && !(p && p.porCodigo === true);
   if (!vacioInicial && (typeof j0.texto !== 'string' || j0.texto.trim() === '')) return vxDerivar(c, 'modelo_caido');
   // La línea del modelo vale si la pieza está NOMBRADA en el texto del cliente o si el CÓDIGO la ofreció en el turno inmediato anterior y el cliente asiente (G1). La cantidad vale solo si el texto del CLIENTE la trae; si no, 1.
@@ -47,8 +45,7 @@ function vxResolverModelo(c) {
     // G3: la marca del modelo vale SOLO si el texto del cliente trae una palabra de rol humano o de contacto (el detector por código puro vale por sí solo, en «Decidir turno»).
     j = { texto: '', lineas: lineasValidas, entrega: {}, facturacion: {}, quiereHablar: j0.quiereHablar === true && vxRolHumano(vcNorm(p.textoCliente)) };
   }
-  // Una lista vacía del modelo SIN una orden clara de vaciar el pedido no borra el carrito (el modelo a veces devuelve [] por descuido): se conserva el de la ficha.
-  // ¿El cliente pide VACIAR el pedido o quitar una pieza que tiene en el carrito? Sin una orden clara, un `[]` del modelo no borra nada. «cancelar» NO cuenta: en Bolivia es pagar. «ya no quiero la entrega…» cambia el modo, no las piezas.
+  // Una lista vacía del modelo SIN una orden clara de vaciar el pedido no borra el carrito (el modelo a veces devuelve [] por descuido): se conserva el de la ficha. ¿El cliente pide VACIAR el pedido o quitar una pieza que tiene en el carrito? Sin una orden clara, un `[]` del modelo no borra nada. «cancelar» NO cuenta: en Bolivia es pagar. «ya no quiero la entrega…» cambia el modo, no las piezas.
   const tOrden = vcNorm(p.textoCliente);
   const vaciar = qaPideVaciar(tOrden, antes.map((l) => { const v = c.vendibles.find((x) => x.id === l.id); return v ? vcNorm(v.nombre) : ''; }), false), ordenVaciar = vaciar !== '';   // B3a (15/12/2026): la regla es la pieza común (`pedido-con-qr-abierto.js`); 'forzar' («anula mi pedido») vacía aunque el modelo repita el pedido. Con el QR abierto, anular el pedido entero no llega aquí: «Decidir turno» lo pasa a una persona (`qaAnulaConQr`)
   // Si el modelo repite una pieza que ya estaba SIN su detalle (la nota del cliente), el detalle se conserva: repetir el carrito no borra la nota ni cuenta como un cambio del pedido.
@@ -66,8 +63,7 @@ function vxResolverModelo(c) {
   let fijada = vxCz.fijarPieza(p.textoCliente, antes, propuestas, c.vendibles);
   // El mensaje del sitio trae los códigos: esas líneas entran tal cual (con su cantidad) y el texto lo arma el código.
   const delSitio = vxNs.lineasDelSitio(p.textoCliente, c.vendibles);
-  // F1: el armado que el cliente arma AHORA no es el del QR que ya se emitió (un carrito del sitio sobre un pedido ya confirmado, marca `ficha.aparte` en los turnos siguientes). El pedido viejo NO se toca: ni se cancela su cobro, ni se cambian sus líneas,
-  // ni se reusa su pedidoId o su `qrCarrito` (el cotejo sigue contra el pedido al que el comprobante pertenece). El armado nuevo vuelve a pedir confirmación; nunca QR directo.
+  // F1: el armado que el cliente arma AHORA no es el del QR que ya se emitió (un carrito del sitio sobre un pedido ya confirmado, marca `ficha.aparte` en los turnos siguientes). El pedido viejo NO se toca: ni se cancela su cobro, ni se cambian sus líneas, ni se reusa su pedidoId o su `qrCarrito` (el cotejo sigue contra el pedido al que el comprobante pertenece). El armado nuevo vuelve a pedir confirmación; nunca QR directo.
   const pedidoAparte = f.qrCarrito.length > 0 && (delSitio.length > 0 || f.aparte === true);
   // Un carrito pegado del sitio no es una conversación: la marca `quiereHablar` del modelo vale SOLO si el CÓDIGO halla una palabra de rol humano en lo que escribió el cliente (`p.textoCliente` ya va sin la nota). Misma regla que con el pedido vacío.
   if (delSitio.length && j.quiereHablar === true && !vxRolHumano(vcNorm(p.textoCliente))) j = Object.assign({}, j, { quiereHablar: false });
@@ -91,9 +87,7 @@ function vxResolverModelo(c) {
     const vp = c.vendibles.find((x) => x.id === lineas[0].id);
     return { aviso: null, tipo: 'modelo', texto: ppPregunta(vp.nombre, vcMonto(vp.precioCentavos, vp.moneda), c.base && c.base.tratamiento === 'usted'), lineas: [], nota: '', entrega: vxEntregaDeFicha(f.entrega), cierre: false, cambio: false, cancelarCobro: false, aparte: false, resumen: '', pide: [], sinModelo: true, pasoPedido: { id: vp.id, area: String(vp.area || '') }, patch: { pasoPedido: true } };
   }
-  // El ESTADO GUARDADO decide qué pidió el asistente en su último mensaje (séptima ronda): la ficha trae `pide`, que escribió el CÓDIGO al armar la pregunta; nunca se deduce del texto del modelo
-  // («Listo, ya tengo su nombre» no es una pregunta). ¿Está pidiendo la entrega (hay piezas y falta el modo, con los botones a la vista)? Lo dice la ficha también.
-  // Una ficha VIVA del diseño anterior puede traer un `pide` que ya no corresponde al estado (p. ej. «ciudad» con el departamento sin elegir): solo vale lo que el estado de la entrega pide AHORA.
+  // El ESTADO GUARDADO decide qué pidió el asistente en su último mensaje (séptima ronda): la ficha trae `pide`, que escribió el CÓDIGO al armar la pregunta; nunca se deduce del texto del modelo («Listo, ya tengo su nombre» no es una pregunta). ¿Está pidiendo la entrega (hay piezas y falta el modo, con los botones a la vista)? Lo dice la ficha también. Una ficha VIVA del diseño anterior puede traer un `pide` que ya no corresponde al estado (p. ej. «ciudad» con el departamento sin elegir): solo vale lo que el estado de la entrega pide AHORA.
   const pideAhora = vxPideDeEntrega(f.entrega, c.mercado);
   const pideAntes = (Array.isArray(f.pide) ? f.pide : []).filter((d) => pideAhora.includes(d));
   const estadoEntrega = { esperaNombre: pideAntes.includes('nombre'), esperaCiudad: pideAntes.includes('ciudad'), esperaDocumento: pideAntes.includes('documento'), esperaCelular: pideAntes.includes('celular'), esperaDepartamento: pideAntes.includes('departamento'), esperaProvincia: pideAntes.includes('provincia'), esperaDireccion: pideAntes.includes('direccion'), esperaAclaracion: pideAntes.includes('aclaracion'), modoPedido: f.carrito.length > 0 && vxEntregaDeFicha(f.entrega).modo === '', mercado: c.mercado, vendibles: c.vendibles, lugares: vdDato('catalogoExterno').lugaresDeEnvio[c.mercado] || [] };

@@ -1,18 +1,10 @@
-// =============================================================================
-// BM (prefijo `bm`): lo PROPIO del flujo de venta de un comercio con catálogo externo (tenant `casa-bermejo`)
-// =============================================================================
-// Se pega DELANTE de `_comun.js` (de `venta-digital/src/nodos/`) y del código de cada nodo, DESPUÉS de la base común de las ventas digitales (`venta-digital/src/`: `cobro.js`, `avisos.js`, `conversacion.js`, `carrito.js` y
-// `catalogo-externo.js`, prefijos `cb`, `av`, `vd`, `vc` y `ce`) y de las piezas comunes de E3 (`niega-ia-normalizado.js`, `ficha-venta.js` `fv`, `derivacion-texto.js` `cv`, `panel-de-cobro-y-comprobante.js` `pnl`, `entrega.js` `pe`, `pedido-de-venta.js` y su complemento `ped`). Aquí queda lo PROPIO del comercio (la ficha, la lista de entrega y cómo se leen sus datos) y el objeto `CN_TENANT` con el que los nodos comunes leen lo que es del tenant (la clave de su ficha y cómo se lee la ficha).
-// DATOS DEL COMERCIO (E2, 15/12/2026): el prompt, los textos fijos, las intros, los motivos de aviso, las alertas del catálogo, los departamentos, las frases, la ficha, la referencia del pedido y los topes de la redacción son DATOS
-// (`admin/scripts/datos/casa-bermejo/config-base.json`, en «Config base»); este código los lee con los accesores comunes de `venta-digital/datos-del-comercio.js` (`vdTextoFijo`, `vdIntro`, `vdCampo`, `vdDato`, `vdFrase`) y falla en voz alta si falta uno.
-// JavaScript plano: sin `require`, `URL`, `Buffer` ni `crypto`, y nada de red.
+// ============================================================================= BM (prefijo `bm`): lo PROPIO del flujo de venta de un comercio con catálogo externo (tenant `casa-bermejo`) =============================================================================
+// Se pega DELANTE de `_comun.js` (de `venta-digital/src/nodos/`) y del código de cada nodo, DESPUÉS de la base común de las ventas digitales (`venta-digital/src/`: `cobro.js`, `avisos.js`, `conversacion.js`, `carrito.js` y `catalogo-externo.js`, prefijos `cb`, `av`, `vd`, `vc` y `ce`) y de las piezas comunes de E3 (`niega-ia-normalizado.js`, `ficha-venta.js` `fv`, `derivacion-texto.js` `cv`, `panel-de-cobro-y-comprobante.js` `pnl`, `entrega.js` `pe`, `pedido-de-venta.js` y su complemento `ped`). Aquí queda lo PROPIO del comercio (la ficha, la lista de entrega y cómo se leen sus datos) y el objeto `CN_TENANT` con el que los nodos comunes leen lo que es del tenant (la clave de su ficha y cómo se lee la ficha). DATOS DEL COMERCIO (E2, 15/12/2026): el prompt, los textos fijos, las intros, los motivos de aviso, las alertas del catálogo, los departamentos, las frases, la ficha, la referencia del pedido y los topes de la redacción son DATOS
+// (`admin/scripts/datos/casa-bermejo/config-base.json`, en «Config base»); este código los lee con los accesores comunes de `venta-digital/datos-del-comercio.js` (`vdTextoFijo`, `vdIntro`, `vdCampo`, `vdDato`, `vdFrase`) y falla en voz alta si falta uno. JavaScript plano: sin `require`, `URL`, `Buffer` ni `crypto`, y nada de red.
 //
-// ORIGEN (HUECO declarado en PROPIO.md): esta librería y `bm-venta.js` se derivaron de `walisuma/src/lib/wl.js` y `wl-venta.js` (la misma venta por WhatsApp con QR del comercio), con estas diferencias: la fuente del catálogo es HTTP (`ce*`) y no la consola;
-// la clave de la ficha es `casabermejo`; la guía de voz es neutra (el tratamiento y el tono los decide el comercio); no hay palabras de material ni piezas sin precio. Cuando la venta común suba a `venta-digital/src/`, las dos copias migran.
+// ORIGEN (HUECO declarado en PROPIO.md): esta librería y `bm-venta.js` se derivaron de `walisuma/src/lib/wl.js` y `wl-venta.js` (la misma venta por WhatsApp con QR del comercio), con estas diferencias: la fuente del catálogo es HTTP (`ce*`) y no la consola; la clave de la ficha es `casabermejo`; la guía de voz es neutra (el tratamiento y el tono los decide el comercio); no hay palabras de material ni piezas sin precio. Cuando la venta común suba a `venta-digital/src/`, las dos copias migran.
 //
-// REGLAS QUE ESTA LIBRERÍA HACE CUMPLIR (el prompt NO es una barrera):
-//   - un texto fijo del flujo nunca dice «acreditado», «verificado» ni «recibimos tu pago», y nunca niega ser una IA (`vxSeguro`);
-//   - la clave de la ficha de un teléfono es SIEMPRE `messages[0].from` (la fija el nodo «Normalizar entrada»); dos teléfonos nunca comparten ficha.
+// REGLAS QUE ESTA LIBRERÍA HACE CUMPLIR (el prompt NO es una barrera):   - un texto fijo del flujo nunca dice «acreditado», «verificado» ni «recibimos tu pago», y nunca niega ser una IA (`vxSeguro`);   - la clave de la ficha de un teléfono es SIEMPRE `messages[0].from` (la fija el nodo «Normalizar entrada»); dos teléfonos nunca comparten ficha.
 
 // La ficha de un teléfono se olvida a las 48 horas sin actividad (`FV_OLVIDO_MS`, de `ficha-venta.js`); el mapa de fichas no pasa de 1.000 y se recuerdan 40 ids (`FV_TOPE_FICHAS`, `FV_TOPE_IDS`).
 const VX_OLVIDO_SIN_CONFIRMAR_MS = 12 * 60 * 60 * 1000;
@@ -22,8 +14,7 @@ function vxTenantId() { return vdCampo('catalogoExterno', 'tenantId'); }   // el
 
 // NIEGA_IA (prohibición 4 de CLAUDE.md): ningún texto que ve el cliente puede negar que es una IA. Usa `NIEGA_IA_NORMALIZADO` (pieza común `niega-ia-normalizado.js`, E3) sobre el texto NORMALIZADO (`vcNorm`).
 
-// Lo que el cliente ve cuando manda algo que este canal no lee (sticker, ubicación, contacto, mensaje no soportado o un medio sin id): texto cortés fijo, sin modelo, una sola invitación y ninguna promesa.
-// Un número de otro país NO tiene texto propio (decisión del 20/11/2026): se atiende como Bolivia y la tienda recibe un aviso (`vxResolver`, `otro_pais`).
+// Lo que el cliente ve cuando manda algo que este canal no lee (sticker, ubicación, contacto, mensaje no soportado o un medio sin id): texto cortés fijo, sin modelo, una sola invitación y ninguna promesa. Un número de otro país NO tiene texto propio (decisión del 20/11/2026): se atiende como Bolivia y la tienda recibe un aviso (`vxResolver`, `otro_pais`).
 
 // Cómo se presenta el asistente es DATO del comercio (`saludoConIA` de «Config base»; Andres, 01/12/2026: en Casa Bermejo el saludo dice «asistente virtual» a secas). Sin el dato (o distinto de `false`) todo «asistente virtual» sale con «con IA». Lo fija `vxContexto`. «¿Eres un bot?» siempre dice que es una IA (el texto fijo `identidad`).
 let VX_SALUDO_CON_IA = true;
@@ -37,12 +28,8 @@ function vxSeguro(texto, usted) {
   return VX_SALUDO_CON_IA ? ctConIA(t) : t;   // pieza común `identidad.js`, 0 mensajes
 }
 
-// -----------------------------------------------------------------------------
-// LA FICHA por teléfono (`staticData.global.casabermejo[<messages[0].from>]`), 48 horas. NUNCA guarda un NIT ni un CI (el documento de facturación no tiene dónde vivir aquí).
-//   v, ultimoMs (cuándo escribió por última vez), ultimosIds (últimos ids de mensaje de Meta: repetidos), turnos, saludado, fueraDePaisMs (cuándo se le envió el texto de otro país),
-//   carrito (lo que el cliente va pidiendo: SOLO {id, cantidad, detalle}; los precios y el total se recalculan con el catálogo en cada turno), entrega ({modo, ciudad, direccion, nombre}),
-//   cierre (dijo que quiere pagar), pedidos (contador para el id del pedido), qrHastaMs (guarda del QR abierto: lo dice el servidor; esto evita abrir dos seguidos), qrCarrito (el carrito CON precios del QR emitido,
-//   para saber si cambió), comprobanteMs, mostrados (ids de los productos de los que se habló), hist (memoria de la charla, sin números largos), avisoConsultaMs (a lo más una consulta al comercio cada 30 minutos) y avisoNoCuadraMs (a lo más un aviso de «comprobante que NO coincide» cada 30 minutos).
+// ----------------------------------------------------------------------------- LA FICHA por teléfono (`staticData.global.casabermejo[<messages[0].from>]`), 48 horas. NUNCA guarda un NIT ni un CI (el documento de facturación no tiene dónde vivir aquí).   v, ultimoMs (cuándo escribió por última vez), ultimosIds (últimos ids de mensaje de Meta: repetidos), turnos, saludado, fueraDePaisMs (cuándo se le envió el texto de otro país),
+//   carrito (lo que el cliente va pidiendo: SOLO {id, cantidad, detalle}; los precios y el total se recalculan con el catálogo en cada turno), entrega ({modo, ciudad, direccion, nombre}),   cierre (dijo que quiere pagar), pedidos (contador para el id del pedido), qrHastaMs (guarda del QR abierto: lo dice el servidor; esto evita abrir dos seguidos), qrCarrito (el carrito CON precios del QR emitido,   para saber si cambió), comprobanteMs, mostrados (ids de los productos de los que se habló), hist (memoria de la charla, sin números largos), avisoConsultaMs (a lo más una consulta al comercio cada 30 minutos) y avisoNoCuadraMs (a lo más un aviso de «comprobante que NO coincide» cada 30 minutos).
 // -----------------------------------------------------------------------------
 const VX_RECUERDOS = 15;          // mensajes de la charla que el modelo recuerda
 const VX_LARGO_RECUERDO = 200;    // caracteres por mensaje recordado
@@ -56,14 +43,11 @@ function vxClaveAlertas() { return cxClaveAlertas(CN_TENANT.claveFicha); }   // 
 function vxAlertasCatalogo() { return cxCausas(vdDato('alertasCatalogo')); }   // un objeto no vacío con un texto no vacío por causa; la pieza común lo valida y falla en voz alta
 const VX_VENTANA_RECEPCION_MS = 23.5 * 60 * 60 * 1000;   // la ventana de servicio de Meta es de 24 h; margen de media hora: dentro va texto libre, fuera va plantilla
 const VX_MINUTOS_QR = 15;         // el plazo de la regla 2 del cobro: lo manda el servidor; aquí solo es una guarda para no abrir dos QR seguidos
-// LOS DATOS DE LA ENTREGA (decisión de Andres, 26/11/2026, «Intermedio»): modo, departamento (Bolivia, de la lista de 9), ciudad (texto, tal cual) con una aclaración OPCIONAL en el mismo mensaje («oficina Zona Sur»),
-// y el nombre completo y la cédula (Bolivia) o el DNI (Argentina) de quien recoge el envío en la flota. ARGENTINA (09/12/2026): provincia, ciudad y dirección, LOS TRES en texto libre y en un solo mensaje, sin listas ni regiones (`provincia` y `direccion` solo se piden allí).
-// NO se pide ni se guarda ubicación compartida ni empresa de transporte (la flota la define la tienda).
+// LOS DATOS DE LA ENTREGA (decisión de Andres, 26/11/2026, «Intermedio»): modo, departamento (Bolivia, de la lista de 9), ciudad (texto, tal cual) con una aclaración OPCIONAL en el mismo mensaje («oficina Zona Sur»), y el nombre completo y la cédula (Bolivia) o el DNI (Argentina) de quien recoge el envío en la flota. ARGENTINA (09/12/2026): provincia, ciudad y dirección, LOS TRES en texto libre y en un solo mensaje, sin listas ni regiones (`provincia` y `direccion` solo se piden allí). NO se pide ni se guarda ubicación compartida ni empresa de transporte (la flota la define la tienda).
 function vxEntregaBase() {
   return { modo: '', departamento: '', provincia: '', ciudad: '', direccion: '', aclaracion: '', nombre: '', documento: '', celular: '' };
 }
-// La lista cerrada de Bolivia. Los ids son ESTABLES y en minúscula (`[a-z0-9:_-]`: es lo que deja pasar «Normalizar entrada»). El texto libre nunca fija un departamento.
-// Dato `departamentos`: lista de pares [id, título]. Sin el dato, o con una forma rara, error en voz alta.
+// La lista cerrada de Bolivia. Los ids son ESTABLES y en minúscula (`[a-z0-9:_-]`: es lo que deja pasar «Normalizar entrada»). El texto libre nunca fija un departamento. Dato `departamentos`: lista de pares [id, título]. Sin el dato, o con una forma rara, error en voz alta.
 function vxDepartamentos() {
   const d = vdDato('departamentos');
   if (!Array.isArray(d) || d.length === 0 || d.some((p) => !Array.isArray(p) || p.length !== 2 || typeof p[0] !== 'string' || !/^[a-z0-9:_-]+$/.test(p[0]) || typeof p[1] !== 'string' || p[1].trim() === '')) throw new Error('Falta el dato «departamentos» (lista de [id, título]) en los datos del comercio');
@@ -160,12 +144,8 @@ function vxFichaVigente(e, ahoraMs) {
   };
 }
 
-// -----------------------------------------------------------------------------
-// EL PROMPT del modelo (B3b). La voz (tratamiento y tono) la decide el comercio; el modelo conversa y propone el pedido, y el CÓDIGO calcula.
-// El modelo CONVERSA y propone el pedido; el CÓDIGO calcula (ids contra el catálogo, cantidades, total, QR). El prompt NO es una barrera: las barreras están en `bm-venta.js`.
-// El nombre del negocio y todo lo del catálogo entran por parámetro (Consola): aquí no hay precios ni productos.
-// -----------------------------------------------------------------------------
-// El prompt es el dato `promptVoz` (lista de líneas, con {NEGOCIO}, {TRATO}, {EMOJIS}, {PAIS} y {PAGO}); sin él, error en voz alta.
+// ----------------------------------------------------------------------------- EL PROMPT del modelo (B3b). La voz (tratamiento y tono) la decide el comercio; el modelo conversa y propone el pedido, y el CÓDIGO calcula. El modelo CONVERSA y propone el pedido; el CÓDIGO calcula (ids contra el catálogo, cantidades, total, QR). El prompt NO es una barrera: las barreras están en `bm-venta.js`.
+// El nombre del negocio y todo lo del catálogo entran por parámetro (Consola): aquí no hay precios ni productos. ----------------------------------------------------------------------------- El prompt es el dato `promptVoz` (lista de líneas, con {NEGOCIO}, {TRATO}, {EMOJIS}, {PAIS} y {PAGO}); sin él, error en voz alta.
 function vxPromptVoz() {
   const d = vdDato('promptVoz');
   if (!Array.isArray(d) || d.length === 0 || d.some((l) => typeof l !== 'string')) throw new Error('Falta el dato «promptVoz» (lista de líneas) en los datos del comercio');
@@ -179,17 +159,10 @@ function vxNombreNegocio(cfg) {
   return n !== '' ? n : vdTextoFijo('a.negocioNeutro');
 }
 
-// -----------------------------------------------------------------------------
-// TEXTOS FIJOS (los pone el CÓDIGO; nada de esto lo redacta el modelo). Párrafos separados por una línea en blanco. Ninguno dice «acreditado», «verificado» ni «recibimos tu pago»;
-// ninguno promete avisar, llamar ni escribir después: lo único que se ofrece es pasar con recepción (aviso al comercio MÁS el botón para escribirle directo), y «ya avisé» solo sale con un `wamid` real.
-// -----------------------------------------------------------------------------
-// Los textos fijos son el dato `textos` (`vdTextoFijo('<clave>')`): `saludoMinimo`, `cortes`, `identidad` ({NEGOCIO}), `bajaUsted`, `audioLargo`, `audioNoEntendido`, `archivoPesado`, `archivoNoAbierto`, `imagen`, `documento`, `preciosVivos`,
-// `modeloSinRedaccion`, `comprobanteIlegible`, `preciosDistintos`, `preciosCambiaron` y `pedidoArSinAviso`. Lo que cada uno dice y por qué:
-//   - `bajaUsted`: la confirmación de la baja con tratamiento de usted (el neutro de `bjTextoBaja` tutea); es el `propio` que se le pasa cuando el comercio trata de usted.
-//   - `modeloSinRedaccion`: sin piezas y sin texto del modelo NO se niega el catálogo («No encuentro eso en nuestro catálogo» era falso cuando el modelo solo usaba un verbo fuera de la lista; Estándar 1.1). Se pide la pieza.
-//   - `preciosVivos` (R59): los precios se leen del catálogo en CADA turno; esto es lo único que se afirma de ellos.
-// La derivación: la introducción del motivo + (aviso salió) «Ya avisé a recepción; también puedes escribirle directo con el botón» / (no salió) «No pude avisar a recepción; escríbele directo con el botón».
-// `salio`: true (hay un `wamid` real), false (no salió) o 'repetido' (ya se avisó hace menos de 30 minutos por el mismo motivo).
+// ----------------------------------------------------------------------------- TEXTOS FIJOS (los pone el CÓDIGO; nada de esto lo redacta el modelo). Párrafos separados por una línea en blanco. Ninguno dice «acreditado», «verificado» ni «recibimos tu pago»; ninguno promete avisar, llamar ni escribir después: lo único que se ofrece es pasar con recepción (aviso al comercio MÁS el botón para escribirle directo), y «ya avisé» solo sale con un `wamid` real.
+// ----------------------------------------------------------------------------- Los textos fijos son el dato `textos` (`vdTextoFijo('<clave>')`): `saludoMinimo`, `cortes`, `identidad` ({NEGOCIO}), `bajaUsted`, `audioLargo`, `audioNoEntendido`, `archivoPesado`, `archivoNoAbierto`, `imagen`, `documento`, `preciosVivos`, `modeloSinRedaccion`, `comprobanteIlegible`, `preciosDistintos`, `preciosCambiaron` y `pedidoArSinAviso`. Lo que cada uno dice y por qué:
+//   - `bajaUsted`: la confirmación de la baja con tratamiento de usted (el neutro de `bjTextoBaja` tutea); es el `propio` que se le pasa cuando el comercio trata de usted.   - `modeloSinRedaccion`: sin piezas y sin texto del modelo NO se niega el catálogo («No encuentro eso en nuestro catálogo» era falso cuando el modelo solo usaba un verbo fuera de la lista; Estándar 1.1). Se pide la pieza.   - `preciosVivos` (R59): los precios se leen del catálogo en CADA turno; esto es lo único que se afirma de ellos.
+// La derivación: la introducción del motivo + (aviso salió) «Ya avisé a recepción; también puedes escribirle directo con el botón» / (no salió) «No pude avisar a recepción; escríbele directo con el botón». `salio`: true (hay un `wamid` real), false (no salió) o 'repetido' (ya se avisó hace menos de 30 minutos por el mismo motivo).
 function vxTextoDerivacion(motivo, salio) {
   if (motivo === 'alias_cerrado') return vdIntro('alias_cerrado');
   // Argentina: si el aviso no salió, recepción no sabe del pedido; el cliente no queda esperando una coordinación que no se activó.
@@ -227,9 +200,6 @@ function vxTextoComprobante(resultado, diferencia, totalTexto, salio, usted) {
   return vxTextoDerivacion('comprobante_sin_cotejo', salio);
 }
 
-// -----------------------------------------------------------------------------
-// EL PARÁMETRO DEL TENANT para los nodos comunes de `venta-digital/src/nodos/` (`_comun.js` lo lee por este nombre).
-// -----------------------------------------------------------------------------
-// La clave de la ficha y si el pin de WhatsApp es una conversación son el dato `ficha` (`claveFicha`, `aceptaUbicacion`); se leen al correr, no al cargar la librería.
-// Armado con la pieza común `fvCrearTenant` (`ficha-venta.js`, E3); aquí no hay un gancho de riesgo (violencia o miedo no es parte del servicio de este negocio): `() => false`.
+// ----------------------------------------------------------------------------- EL PARÁMETRO DEL TENANT para los nodos comunes de `venta-digital/src/nodos/` (`_comun.js` lo lee por este nombre). -----------------------------------------------------------------------------
+// La clave de la ficha y si el pin de WhatsApp es una conversación son el dato `ficha` (`claveFicha`, `aceptaUbicacion`); se leen al correr, no al cargar la librería. Armado con la pieza común `fvCrearTenant` (`ficha-venta.js`, E3); aquí no hay un gancho de riesgo (violencia o miedo no es parte del servicio de este negocio): `() => false`.
 const CN_TENANT = fvCrearTenant(() => vdDato('ficha'), vxFichaVigente, () => false);
