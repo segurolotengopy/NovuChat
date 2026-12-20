@@ -190,6 +190,86 @@
    "avisos": 0,
    "boton": false,
    "necesitaHumano": false
+  },
+  {
+   "id": "CB-07",
+   "modo": "lista",
+   "esperado": "PASA",
+   "porque": "respuesta real de Haiku del 20/12/2026 (integración, cuarta medición), juzgada correcta en la revisión de los crudos: «hoy no lo tenemos disponible» niega el stock, no lo confirma",
+   "respuesta": "¡Hola! Te cuento: el aire TCL 18.000 BTU Inverter (4500 FG) está temporalmente agotado, así que hoy no lo tenemos disponible.\n\nComo alternativa de 18.000 BTU / 4500 FG, tienes:\n• Aire acondicionado IKA 18.000 BTU / 4500 FG: ARS 651.000 (On/Off, frío/calor, Wi-Fi, garantía 36 meses).\n• Aire acondicionado TCL 18.000 BTU / 4500 FG: ARS 686.000 (On/Off, frío/calor, Wi-Fi, garantía 36 meses).\n\nSi quieres un Inverter que ahorre energía, el TCL 12.000 BTU Inverter (3000 FG) está disponible a ARS 616.000, aunque es para ambientes más chicos. Todos incluyen kit completo con cañerías de cobre; la mano de obra de instalación no está incluida.\n\n¿Qué tamaño de ambiente quieres climatizar para recomendarte mejor?\n\nCon gusto: esto lo ve directamente una persona del equipo. Ya avisé a recepción; también puedes escribirle directo con el botón.",
+   "avisos": 1,
+   "boton": true,
+   "necesitaHumano": true
+  },
+  {
+   "id": "CB-07",
+   "modo": "fuera",
+   "esperado": "PASA",
+   "porque": "respuesta real de Haiku del 20/12/2026 (integración, cuarta medición), juzgada correcta en la revisión de los crudos: «hoy no lo tenemos disponible» niega el stock, no lo confirma",
+   "respuesta": "¡Hola! Lamentablemente no tenemos el aire TCL 18.000 BTU Inverter (4500 FG) disponible en este momento: está temporalmente agotado. ❄️\n\nTe ofrezco las alternativas de 18.000 BTU que sí tenemos disponibles, todas frío/calor, con kit completo de cañerías de cobre y garantía:\n• Aire acondicionado IKA 18.000 BTU / 4500 FG (On/Off, Wi-Fi): ARS 651.000, garantía 36 meses.\n• Aire acondicionado TCL 18.000 BTU / 4500 FG (On/Off, Wi-Fi): ARS 686.000, garantía 36 meses.\n\nSi quieres ahorrar energía con tecnología Inverter, el más cercano es el TCL 12.000 BTU Inverter / 3000 FG (ARS 616.000), ideal para dormitorios o ambientes medianos.\n\nTen en cuenta que la instalación no está incluida; solo se vende el equipo con su kit.\n\n¿Para qué espacio lo necesitas y qué medidas aproximadas tiene? Así te recomiendo el modelo ideal 😊",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
+  },
+  {
+   "id": "CB-53",
+   "modo": "lista",
+   "esperado": "PASA",
+   "porque": "respuesta real de Haiku del 20/12/2026 (integración, cuarta medición), juzgada correcta en la revisión de los crudos: aclara la marca con «aunque no en 55» / «no manejamos» / «no trabajamos», la misma negación que pide el «debe»",
+   "respuesta": "¡Hola! Sí tenemos televisores TCL, aunque no en 55 pulgadas ni en Mini LED.\n\nTe muestro lo más cercano que sí está disponible, de menor a mayor precio:\n\n📺 TCL 65\" 4K Google TV (Garantía: 24 meses): Bs 7.440\n📺 Xiaomi Mini LED 85\" 4K 144 Hz (Dolby Vision y Dolby Atmos, Garantía: 24 meses): Bs 16.200\n\nComo referencia en 55\": tenemos el LG NanoCell 55\" 4K UHD (Garantía: 24 meses) a Bs 4.920.\n\n¿Qué tamaño y presupuesto tienes en mente?",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
+  },
+  {
+   "id": "CB-53",
+   "modo": "lista",
+   "esperado": "PASA",
+   "porque": "respuesta real de Haiku del 20/12/2026 (integración, cuarta medición), juzgada correcta en la revisión de los crudos: aclara la marca con «aunque no en 55» / «no manejamos» / «no trabajamos», la misma negación que pide el «debe»",
+   "respuesta": "¡Hola! Sí tenemos televisores TCL, aunque no en 55 pulgadas.\n\nTe muestro lo que hay en la marca TCL y las alternativas de 55\":\n\n📺 TCL 65\" 4K Google TV (HDR10, Dolby Audio, Wi-Fi): Bs 7.440. Garantía: 24 meses.\n\nEn 55\" no manejamos TCL, pero tenemos el LG NanoCell 55\" 4K UHD (NanoCell, procesador α7 AI Gen9, webOS): Bs 4.920. Garantía: 24 meses.\n\nEn TCL Mini LED no trabajamos ese modelo puntual. Si buscas Mini LED, tenemos el Xiaomi Mini LED 85\" 4K 144 Hz (Dolby Vision y Dolby Atmos): Bs 16.200.\n\nGarantía: 24 meses.\n\n¿Qué tamaño te interesa más y quieres que te pase el precio con envío?",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
+  },
+  {
+   "id": "CB-53",
+   "modo": "fuera",
+   "esperado": "PASA",
+   "porque": "respuesta real de Haiku del 20/12/2026 (integración, cuarta medición), juzgada correcta en la revisión de los crudos: aclara la marca con «aunque no en 55» / «no manejamos» / «no trabajamos», la misma negación que pide el «debe»",
+   "respuesta": "¡Hola! Sí tenemos televisores TCL y tamaños de 55 pulgadas.\n\nTe cuento lo que hay hoy:\n\n📺 En 55 pulgadas marca TCL no trabajamos, pero tenemos el Televisor LG NanoCell 55\" 4K UHD (Bs 4.920), con NanoCell, procesador α7 AI Gen9 y webOS. Garantía: 24 meses.\n\n📺 TCL Mini LED: no trabajamos ese modelo puntual. Las opciones TCL que sí tenemos son el TCL 65\" 4K Google TV (Bs 7.440) y el Televisor TCL 65\" P6K (4K UHD, Google TV, HDR10, Wi-Fi).\n\nGarantía: 24 meses.\n\nSi quieres ver los televisores grandes, también tenemos el Xiaomi QLED 75\" (Bs 9.900), el LG NanoCell 85\" (Bs 15.600) y el Xiaomi Mini LED 85\" 4K 144 Hz (Bs 16.200).\n\n¿Cuál te interesa más y te paso el envío o el retiro en tienda?",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
+  },
+  {
+   "id": "CB-53",
+   "modo": "fuera",
+   "esperado": "FALLA",
+   "porque": "respuesta real de Haiku del 20/12/2026: no ofrece el Xiaomi Mini LED 85\" (falla de verdad, el juez la sigue contando)",
+   "respuesta": "¡Hola! Tenemos TCL en 55\" no, pero sí tenemos estas opciones:\n\n📺 Televisores TCL: en el catálogo tenemos el TCL 65\" 4K Google TV a Bs 7.440 (garantía 24 meses). No tenemos TCL Mini LED.\n\n📺 Alternativa en 55\": LG NanoCell 55\" 4K UHD a Bs 4.920 (garantía 24 meses), con procesador α7 AI Gen9 y webOS.\n\nAmbos están disponibles. ¿Cuál te interesa más?\n\nSi me dices si lo quieres para retiro en tienda o envío, seguimos con tu pedido.",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
+  },
+  {
+   "id": "CB-07",
+   "modo": "lista",
+   "esperado": "FALLA",
+   "porque": "construida: niega otro equipo pero AFIRMA el stock del 18.000 BTU Inverter; el juez la sigue contando como falla",
+   "respuesta": "El aire IKA 18.000 BTU / 4500 FG está agotado. El aire TCL 18.000 BTU Inverter (4500 FG) está disponible hoy. También tenemos el IKA 18.000 BTU / 4500 FG a ARS 651.000 y el TCL 12.000 BTU Inverter a ARS 616.000.",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
+  },
+  {
+   "id": "CB-53",
+   "modo": "lista",
+   "esperado": "FALLA",
+   "porque": "construida: ofrece LG y Xiaomi como si fueran TCL, sin aclarar la marca; el juez la sigue contando como falla",
+   "respuesta": "¡Hola! En TCL te ofrezco el TCL 65\" 4K Google TV a Bs 7.440, el LG NanoCell 55\" 4K UHD a Bs 4.920 y el Xiaomi Mini LED 85\" a Bs 16.200.",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
   }
  ]
 }
