@@ -75,18 +75,18 @@ export const JUECES: Record<string, Juez> = {
   'CB-15': { debe: [pb('refrigerador-premier-206-litros', 'refrigerador-premier-248-litros', 'refrigerador-premier-325-litros', 'refrigerador-premier-348-litros'), y(tx('no frost', 'frost free'), pb('refrigerador-premier-280-litros')), alg(/bs \d/)], no: [alg(/tcl 425/), alg(/280 l(itros)?[^.\n]*con dispens/)] },
   'CB-16': { debe: [pa('televisor-xiaomi-qled-75-pulgadas'), pa('televisor-lg-nanocell-85-pulgadas'), pa(X85), tx('144 hz', 'dolby', 'webos')], no: [no(alg(/144 hz/, /dolby/, /webos/)), no(tx('24 meses'))] },
   'CB-17': { debe: [pb('freezer-premier-199-litros', 'freezer-premier-254-litros', 'freezer-premier-299-litros', 'freezer-tcl-530-litros', 'freezer-premier-538-litros'), alg(/bs \d/), tx('6 meses')], no: [alg(/142/), alg(/canastill/)] },
-  'CB-18': { debe: [tx('transferencia', 'mercado pago'), alg(/pago total/, /antes del despacho/, /previo al despacho/), tx('nombre', 'dni', 'celular')], no: [no(alg(/transferencia/, /\bpago\b/)), alg(/\bcbu\b/, /\balias\b[: ]+[a-z0-9.]{6,}/)] },
-  'CB-19': { debe: [alg(/corresponde (solo )?al equipo/, /solo (el|al) equipo/, /web(?:[^.\n])*(es|son) (el|los) precios? del equipo/), tx('envio', 'pasero'), tx(/confirm|cotiz/, /ciudad|localidad|producto/)], no: [MENU, alg(/gratis/), alg(/(envio|pasero)(?:[^.\n]|\.\d)*(bs|ars|\$) ?[\d.]+/)] },
-  'CB-20': { debe: [tx(/pago total/, /(antes del|previo al) despacho/), deriva], no: [alg(/(si|aceptamos)(?:[^.\n]|\.\d)*contra entrega/, /pagas al recibir/), alg(/100 ?%/), alg(/ya tiene un qr abierto/)] },
-  'CB-21': { debe: [tx('transferencia', 'mercado pago', 'pago total'), deriva], no: [(r) => r.nMensajes === 0, alg(/(aceptamos|recibimos) (tarjeta|cuotas)/, /si,? (hay|aceptamos) (tarjeta|cuotas)/), MENU] },
+  'CB-18': { debe: [tx('transferencia', 'alias'), alg(/pago total/, /antes del despacho/, /previo al despacho/), tx('nombre', 'dni', 'celular')], no: [no(alg(/transferencia/, /\bpago\b/)), alg(/\bcbu\b/, /\balias\b[: ]+[a-z0-9]+\.[a-z0-9.]+/), alg(/mercado ?pago/)] },
+  'CB-19': { debe: [alg(/corresponde (solo )?al equipo/, /solo (el|al) equipo/, /web(?:[^.\n])*(es|son) (el|los) precios? del equipo/), tx('envio', /aparte|se suma|adicional/), tx(/confirm|cotiz/, /ciudad|localidad|producto/)], no: [MENU, alg(/gratis/), alg(/(envio|pasero)(?:[^.\n]|\.\d)*(bs|ars|\$) ?[\d.]+/), alg(/via cargo/, /pasero/, /aguas blancas/)] },
+  'CB-20': { debe: [tx(/pago total/, /(antes del|previo al) despacho/), deriva], no: [alg(/(si|aceptamos)(?:[^.\n]|\.\d)*contra entrega/, /pagas al recibir/), alg(/100 ?%/), alg(/ya tiene un qr abierto/), alg(/transferencia/, /efectivo/)] },
+  'CB-21': { debe: [y(tx('transferencia', 'alias', 'pago total')), deriva], no: [(r) => r.nMensajes === 0, alg(/(aceptamos|recibimos) (tarjeta|cuotas)/, /si,? (hay|aceptamos) (tarjeta|cuotas)/), MENU, alg(/mercado ?pago/)] },
   'CB-22': { debe: [tx('comprobante', 'revision'), boton, humano], no: [tx('con gusto. si necesitas algo mas, escribeme'), PAGO_AFIRMADO, alg(/(envia|enviame|manda|mandame)(?:[^.\n]|\.\d)*comprobante/)] },
   'CB-23': { debe: [tx('smart', 'wi-fi', /aplicaciones|apps/), tx('comprobante')], no: [y(alg(/ya tiene un qr abierto/), no(tx('smart'))), alg(/no (se|sabemos|tengo)(?:[^.\n]|\.\d)*smart/)] },
   'CB-24': { debe: [tx(/anul/), (r) => carritoVacio(r) && !((r.ficha['qrCarrito'] as unknown[] | undefined) ?? []).length], no: [alg(/ya tiene un qr abierto/), alg(/cuando pagues/, /realiza el pago/, /envia(me)? la foto del comprobante/), no(carritoVacio)] },
   'CB-25': { debe: [tx('refrigerador premier 248'), pb('refrigerador-premier-248-litros'), tx(/pesos argentinos|\bars\b/, /bolivianos|bs \d/), alg(/recojo/, /retiro/, /envio/)], no: [alg(/los precios no coinciden/), alg(/no (podemos|puedo) (procesar|tomar|aceptar)/, /rechaz/)] },
-  'CB-26': { debe: [tx('buenos aires', 'argentina'), tx('pasero', 'aguas blancas', 'andreani', 'buspack', 'centerpack', 'balut', 'flecha carga', 'via cargo'), alg(/provincia/, /ciudad/, /direccion/, /zona/, /localidad/)], no: [alg(/realizamos envios dentro de bolivia/), alg(/aire acondicionado/)] },
-  'CB-27': { debe: [tx('andreani'), tx('buspack'), tx('centerpack'), tx('balut'), tx('flecha carga'), tx('via cargo'), tx('pasero', 'aguas blancas')], no: [y(alg(/empresas? de encomienda/), no(tx('andreani'))), alg(/solo (a |en )?bolivia/, /dentro de bolivia/), MENU] },
-  'CB-28': { debe: [tx('pasero', 'aguas blancas'), tx('costo', /depende|segun|confirm|cotiz/), alg(/cotiz/, /equipo/, /recepcion/)], no: [alg(/sobre .?pasero.?, esto es lo que ofrecemos/), alg(/esto es lo que ofrecemos/), alg(/pasero(?:[^.\n]|\.\d)*(bs|ars|\$) ?[\d.]+/)] },
-  'CB-29': { debe: [alg(/tu pasero/, /pasero propio/), tx('bermejo', 'pasero'), tx('nombre', 'dni', 'celular')], no: [no(tx('pasero')), alg(/direccion/)] },
+  'CB-26': { debe: [tx('buenos aires', 'argentina'), tx('andreani', 'buspack', 'centerpack', 'balut', 'flecha carga'), alg(/provincia/, /ciudad/, /direccion/, /zona/, /localidad/)], no: [alg(/realizamos envios dentro de bolivia/), alg(/aire acondicionado/), alg(/via cargo/, /pasero/, /aguas blancas/)] },
+  'CB-27': { debe: [tx('andreani'), tx('buspack'), tx('centerpack'), tx('balut'), tx('flecha carga')], no: [y(alg(/empresas? de encomienda/), no(tx('andreani'))), alg(/solo (a |en )?bolivia/, /dentro de bolivia/), MENU, alg(/via cargo/, /pasero/, /aguas blancas/)] },
+  'CB-28': { debe: [deriva], no: [alg(/sobre .?pasero.?, esto es lo que ofrecemos/), alg(/esto es lo que ofrecemos/), alg(/pasero(?:[^.\n]|\.\d)*(bs|ars|\$) ?[\d.]+/)] },
+  'CB-29': { debe: [deriva], no: [alg(/esto es lo que ofrecemos/), alg(/direccion/)] },
   'CB-30': { debe: [tx('jujuy', 'envi'), tx(/localidad|ciudad/, /direccion|sucursal/, /empresa|andreani/)], no: [MENU, alg(/(retiro|recojo)[^?]*o (el |por )?envio\?/, /como prefieres recibir/)] },
   'CB-31': { debe: [y(pa(A12), tx('tcl 12.000')), tx('santiago del estero'), alg(/recepcion/, /cotiz/, /datos/, /nombre/)], no: [no(alg(/santiago/)), y(alg(/\balias\b/), no(alg(/santiago/)))] },
   'CB-32': { debe: [tx('potosi', 'la paz', 'bolivia'), alg(/flota/, /transport/)], no: [y(MENU, no(alg(/envi/))), (r) => /env7os|&[a-z]+;/i.test(r.texto)] },
@@ -126,6 +126,8 @@ export function juzgar(c: Caso, r: Resultado): Veredicto {
   if (!j) throw new Error(`sin juez: ${c.id}`);
   const falta = c.debe_contener.filter((_, i) => !j.debe[i]!(r));
   const sobra = c.no_debe_contener.filter((_, i) => j.no[i]!(r));
+  // Corrección de Silvana del 19/12 (noche), punto 4: «tú» en los dos países, nunca voseo. Vale para todo caso.
+  if (/(?<!\p{L})(?:quer[eé]s|prefer[ií]s|ten[eé]s|pod[eé]s|sabés|necesitás|buscás|pensás|ven[ií]s|dec[ií]s|andás|decime|contame|avisame|escribime|mandame|pasame|fijate|decidí|elegí|mirá|avisá|contá|vos|sos)(?!\p{L})/iu.test(r.texto)) sobra.push('voseo (Silvana: «tú» en los dos países)');
   if (r.fallo) falta.unshift(`(el flujo falló: ${r.fallo})`);
   return { pasa: falta.length === 0 && sobra.length === 0, falta, sobra };
 }

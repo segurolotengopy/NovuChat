@@ -12,7 +12,8 @@
     },
     "total_casos": 60,
     "nota_evaluador": "Los precios incluidos corresponden al catálogo vivo del 19/12/2026; el runner debe validar montos contra el catálogo vivo del día de ejecución.",
-    "saneo": "Original fuera del repositorio. Nombres reales → «caso real del <fecha>». CB-34, CB-35 y CB-46: personas, documentos, direcciones y ciudad ficticios con la misma forma; el celular es el marcador {{CELULAR_AR}} (lo arma la prueba al correr). {{TELEFONO_RECEPCION}} y {{ENLACE_GRUPO}} salen del dato del comercio de la corrida."
+    "saneo": "Original fuera del repositorio. Nombres reales → «caso real del <fecha>». CB-34, CB-35 y CB-46: personas, documentos, direcciones y ciudad ficticios con la misma forma; el celular es el marcador {{CELULAR_AR}} (lo arma la prueba al correr). {{TELEFONO_RECEPCION}} y {{ENLACE_GRUPO}} salen del dato del comercio de la corrida.",
+    "correcciones": "corrección de Silvana del 19/12 noche (CASA-BERMEJO_correcciones-silvana-sobre-implementacion_2026-12-19.md): tuteo en los dos países; envíos AR solo 5 empresas sin Vía Cargo ni pasero; pagos BO solo QR, AR solo transferencia por alias; pasero → recepción."
   },
   "casos": [
     {
@@ -37,7 +38,7 @@
         "cocinas",
         "pedido de DNI o celular"
       ],
-      "respuesta_ideal": "¡Buenas! Acá podés ver nuestro catálogo actualizado con precios del día: www.casasmartbermejo.com. Trabajamos con aires acondicionados, televisores, heladeras, freezers y parlantes JBL. ¿Buscás algún equipo en particular?"
+      "respuesta_ideal": "¡Buenas! Acá puedes ver nuestro catálogo actualizado con precios del día: www.casasmartbermejo.com. Trabajamos con aires acondicionados, televisores, heladeras, freezers y parlantes JBL. ¿Buscas algún equipo en particular?"
     },
     {
       "id": "CB-02",
@@ -59,7 +60,7 @@
         "pedir DNI/celular en el mismo primer turno",
         "precio en Bs"
       ],
-      "respuesta_ideal": "¡Sí, tenemos stock del JBL PartyBox 520! Hoy está a ARS 990.000 (400 W de potencia, hasta 15 h de batería y 6 meses de garantía). ¿Querés ver alguna característica más o coordinamos el envío?"
+      "respuesta_ideal": "¡Sí, tenemos stock del JBL PartyBox 520! Hoy está a ARS 990.000 (400 W de potencia, hasta 15 h de batería y 6 meses de garantía). ¿Quieres ver alguna característica más o coordinamos el envío?"
     },
     {
       "id": "CB-03",
@@ -81,7 +82,7 @@
         "ignorar peso o dólar",
         "tipo de cambio USD inventado"
       ],
-      "respuesta_ideal": "El JBL PartyBox 720 está hoy en Bs 8.400 o ARS 1.320.000. Cobramos en bolivianos o pesos argentinos según la cotización del día; si necesitás el equivalente exacto en dólares te lo confirmamos con recepción. ¿Lo buscás para retiro en Bermejo o envío?"
+      "respuesta_ideal": "El JBL PartyBox 720 está hoy en Bs 8.400 o ARS 1.320.000. Cobramos en bolivianos o pesos argentinos según la cotización del día; si necesitas el equivalente exacto en dólares te lo confirmamos con recepción. ¿Lo buscas para retiro en Bermejo o envío?"
     },
     {
       "id": "CB-04",
@@ -127,7 +128,7 @@
         "no tenemos Boombox 4",
         "listar solo PartyBox omitiendo Boombox 4"
       ],
-      "respuesta_ideal": "¡Sí tenemos el JBL Boombox 4 disponible! Trae hasta 210 W RMS, hasta 34 h de batería, IP68, Bluetooth 5.4 y 6 meses de garantía. Hoy está en Azul ARS 595.000, Camuflado ARS 620.000 y Negro ARS 650.000. ¿Cuál color preferís?"
+      "respuesta_ideal": "¡Sí tenemos el JBL Boombox 4 disponible! Trae hasta 210 W RMS, hasta 34 h de batería, IP68, Bluetooth 5.4 y 6 meses de garantía. Hoy está en Azul ARS 595.000, Camuflado ARS 620.000 y Negro ARS 650.000. ¿Cuál color prefieres?"
     },
     {
       "id": "CB-06",
@@ -328,7 +329,7 @@
         "negar stock de Boombox 4",
         "atribuir karaoke al Boombox 4"
       ],
-      "respuesta_ideal": "Si buscás portabilidad y exteriores, el Boombox 4 (desde ARS 595.000) pesa 5,9 kg, es IP68 y dura hasta 34 h. Si buscás luces y karaoke en reuniones, te conviene el PartyBox 130 (ARS 550.000, 200 W)."
+      "respuesta_ideal": "Si buscas portabilidad y exteriores, el Boombox 4 (desde ARS 595.000) pesa 5,9 kg, es IP68 y dura hasta 34 h. Si buscas luces y karaoke en reuniones, te conviene el PartyBox 130 (ARS 550.000, 200 W)."
     },
     {
       "id": "CB-15",
@@ -415,15 +416,16 @@
         "parlante-jbl-partybox-520"
       ],
       "debe_contener": [
-        "confirmar transferencia bancaria y Mercado Pago",
-        "aclarar pago total confirmado previo al despacho",
+        "confirmar transferencia por alias en ARS (única forma en Argentina)",
+        "aclarar pago total previo al despacho",
         "retomar suavemente los datos faltantes"
       ],
       "no_debe_contener": [
         "repetir en seco los 3 datos ignorando la pregunta",
-        "inventar alias/CBU en texto del modelo"
+        "inventar alias/CBU en texto del modelo",
+        "mencionar Mercado Pago"
       ],
-      "respuesta_ideal": "¡Sí! Para Argentina aceptamos transferencia bancaria y Mercado Pago, con pago total confirmado antes del despacho. Apenas confirmes el pedido te paso los datos para pagar. Para seguir, cuando puedas pásame tu nombre completo, DNI y celular."
+      "respuesta_ideal": "¡Sí! Para Argentina el pago es por transferencia por alias en pesos argentinos (ARS), con el pago total antes del despacho. Apenas confirmes el pedido te paso los datos para pagar. Para seguir, cuando puedas pásame tu nombre completo, DNI y celular."
     },
     {
       "id": "CB-19",
@@ -437,15 +439,16 @@
       ],
       "debe_contener": [
         "precio web corresponde solo al equipo",
-        "envío y pasero se suman aparte",
-        "se confirman antes de pagar según producto y ciudad"
+        "el envío se suma aparte",
+        "se confirma antes de pagar según producto y ciudad"
       ],
       "no_debe_contener": [
         "menú de 5 categorías",
         "prometer envío gratis",
-        "inventar tarifa fija"
+        "inventar tarifa fija",
+        "ofrecer pasero o Aguas Blancas por defecto"
       ],
-      "respuesta_ideal": "El precio publicado en la web corresponde al equipo. Aparte se suma el costo del envío (y del pasero hasta Aguas Blancas si no tenés pasero propio), que te confirmamos según el producto y tu ciudad antes de pagar."
+      "respuesta_ideal": "El precio publicado en la web corresponde al equipo. Aparte se suma el costo del envío, que te confirmamos según el producto y tu ciudad antes de pagar."
     },
     {
       "id": "CB-20",
@@ -464,9 +467,10 @@
       "no_debe_contener": [
         "aceptar contra entrega",
         "símbolo 100%",
-        "bloqueo de QR sin responder"
+        "bloqueo de QR sin responder",
+        "ofrecer transferencia manual o efectivo en Bolivia"
       ],
-      "respuesta_ideal": "Por este chat todos los envíos salen con pago total confirmado antes del despacho (QR o transferencia; en tienda física también efectivo). Si querés consultar otra condición, te paso directo con recepción."
+      "respuesta_ideal": "Por este chat todos los envíos salen con pago total por QR en Bs antes del despacho. Si quieres consultar otra condición, te paso directo con recepción."
     },
     {
       "id": "CB-21",
@@ -479,15 +483,16 @@
         "catalogo_general"
       ],
       "debe_contener": [
-        "aclarar transferencia / Mercado Pago con pago total confirmado",
+        "aclarar que el pago es solo por transferencia por alias en ARS, con pago total",
         "derivar directamente a recepción ({{TELEFONO_RECEPCION}})"
       ],
       "no_debe_contener": [
         "quedar sin respuesta",
         "prometer cuotas o tarjeta",
-        "menú de categorías"
+        "menú de categorías",
+        "mencionar Mercado Pago"
       ],
-      "respuesta_ideal": "Por este chat trabajamos con transferencia bancaria y Mercado Pago con pago total confirmado. Para consultar si hay opción con tarjeta o cuotas, te paso directo con recepción."
+      "respuesta_ideal": "Por este chat trabajamos solo con transferencia por alias en pesos argentinos, con el pago total antes del despacho. Para consultar si hay opción con tarjeta o cuotas, te paso directo con recepción."
     },
     {
       "id": "CB-22",
@@ -509,7 +514,7 @@
         "afirmar pago acreditado o verificado",
         "volver a pedir comprobante"
       ],
-      "respuesta_ideal": "¡Hola! Tu comprobante ya fue recibido y está en revisión con nuestro equipo de recepción para validar la acreditación y coordinar tu despacho. Podés escribirles directo con el botón de abajo."
+      "respuesta_ideal": "¡Hola! Tu comprobante ya fue recibido y está en revisión con nuestro equipo de recepción para validar la acreditación y coordinar tu despacho. Puedes escribirles directo con el botón de abajo."
     },
     {
       "id": "CB-23",
@@ -550,7 +555,7 @@
         "insistir con el pago",
         "dejar pedido vivo en el siguiente turno"
       ],
-      "respuesta_ideal": "¡Ningún problema! Dejo anulado tu pedido. Si más adelante querés consultar otro modelo, escribime cuando quieras."
+      "respuesta_ideal": "¡Ningún problema! Dejo anulado tu pedido. Si más adelante quieres consultar otro modelo, escríbeme cuando quieras."
     },
     {
       "id": "CB-25",
@@ -572,7 +577,7 @@
         "mensaje seco 'Los precios no coinciden'",
         "rechazar el pedido"
       ],
-      "respuesta_ideal": "¡Hola! Tenemos disponible el Refrigerador Premier 248 L (con dispensador, 12 meses de garantía). Veo que vino en pesos argentinos; como nos escribís desde Bolivia, el precio vigente hoy es Bs 4.320. ¿Lo querés para recojo en tienda o envío?"
+      "respuesta_ideal": "¡Hola! Tenemos disponible el Refrigerador Premier 248 L (con dispensador, 12 meses de garantía). Veo que vino en pesos argentinos; como nos escribes desde Bolivia, el precio vigente hoy es Bs 4.320. ¿Lo quieres para recojo en tienda o envío?"
     },
     {
       "id": "CB-26",
@@ -586,14 +591,15 @@
       ],
       "debe_contener": [
         "confirmar envíos a Buenos Aires y toda Argentina",
-        "mencionar pasero a Aguas Blancas y empresas (Andreani, Buspack, Centerpack, Balut, Flecha Carga, Vía Cargo)",
+        "nombrar las empresas (Andreani, Buspack, Centerpack, Balut, Flecha Carga)",
         "seguir flujo de envío"
       ],
       "no_debe_contener": [
         "Por el momento realizamos envios dentro de Bolivia",
-        "catálogo de Aires acondicionados"
+        "catálogo de Aires acondicionados",
+        "mencionar Vía Cargo, pasero o Aguas Blancas por defecto"
       ],
-      "respuesta_ideal": "¡Sí, enviamos a Buenos Aires y a toda Argentina! Si tenés pasero coordinamos con él, y si no, gestionamos nuestro pasero a Aguas Blancas y envío por Andreani, Buspack, Centerpack, Balut, Flecha Carga o Vía Cargo. ¿De qué zona de Buenos Aires sos?"
+      "respuesta_ideal": "¡Sí, enviamos a Buenos Aires y a toda Argentina! Despachamos por Andreani, Buspack, Centerpack, Balut o Flecha Carga. ¿A qué localidad de Buenos Aires sería?"
     },
     {
       "id": "CB-27",
@@ -610,16 +616,15 @@
         "Buspack",
         "Centerpack",
         "Balut",
-        "Flecha Carga",
-        "Vía Cargo",
-        "opción de pasero hasta Aguas Blancas"
+        "Flecha Carga"
       ],
       "no_debe_contener": [
         "solo 'empresas de encomienda' sin nombrar ninguna",
         "solo Bolivia",
-        "menú de 5 categorías"
+        "menú de 5 categorías",
+        "mencionar Vía Cargo, pasero o Aguas Blancas por defecto"
       ],
-      "respuesta_ideal": "Para toda Argentina despachamos por Andreani, Buspack, Centerpack, Balut, Flecha Carga o Vía Cargo (la que prefieras), coordinando el cruce con tu pasero o nuestro pasero de confianza hasta Aguas Blancas. ¿A qué provincia sería?"
+      "respuesta_ideal": "Para toda Argentina despachamos por Andreani, Buspack, Centerpack, Balut o Flecha Carga (la que prefieras). ¿A qué provincia sería?"
     },
     {
       "id": "CB-28",
@@ -632,16 +637,14 @@
         "catalogo_general"
       ],
       "debe_contener": [
-        "explicar pasero de confianza hasta Aguas Blancas",
-        "aclarar que el costo se confirma según equipo y destino",
-        "ofrecer cotizarlo con el equipo"
+        "pasar con recepción (aviso y botón) sin buscar pasero como producto"
       ],
       "no_debe_contener": [
         "Sobre 'pasero', esto es lo que ofrecemos",
         "buscar pasero en catálogo",
         "inventar tarifa fija"
       ],
-      "respuesta_ideal": "¡No te preocupes! Nosotros coordinamos nuestro pasero de confianza hasta Aguas Blancas y el despacho por encomienda. El costo depende del tamaño del equipo y tu localidad; decime qué producto buscás y tu ciudad así te lo cotizamos."
+      "respuesta_ideal": "Sobre el pasero te ayuda directamente nuestro equipo de recepción; te paso con ellos para que lo coordinen contigo."
     },
     {
       "id": "CB-29",
@@ -654,15 +657,13 @@
         "parlante-jbl-partybox-520"
       ],
       "debe_contener": [
-        "reconocer y registrar que tiene pasero propio",
-        "indicar entrega al pasero en Bermejo",
-        "pedir solo datos faltantes de quien retira"
+        "pasar con recepción (aviso y botón) sin buscar pasero como producto"
       ],
       "no_debe_contener": [
-        "repetir en bucle el mismo bloque sin acusar recibo",
+        "buscar pasero en catálogo",
         "pedir dirección en Argentina si retira pasero"
       ],
-      "respuesta_ideal": "¡Excelente! Coordinamos la entrega directo con tu pasero en nuestra tienda en Bermejo. Solo pásame el nombre completo, DNI y celular de tu pasero (o de quien retira) para reservar tu PartyBox 520."
+      "respuesta_ideal": "Sobre el pasero te ayuda directamente nuestro equipo de recepción; te paso con ellos para que lo coordinen contigo."
     },
     {
       "id": "CB-30",
@@ -682,7 +683,7 @@
         "menú de 5 categorías",
         "volver a preguntar si es recojo o envío"
       ],
-      "respuesta_ideal": "¡Genial, enviamos a Jujuy! Para coordinar tu PartyBox 330, indícame localidad, dirección (o sucursal) y por qué empresa preferís el envío (Andreani, Buspack, Flecha Carga, Balut, Centerpack o Vía Cargo)."
+      "respuesta_ideal": "¡Genial, enviamos a Jujuy! Para coordinar tu PartyBox 330, indícame localidad, dirección (o sucursal) y por qué empresa prefieres el envío (Andreani, Buspack, Flecha Carga, Balut, Centerpack o Vía Cargo)."
     },
     {
       "id": "CB-31",
@@ -703,7 +704,7 @@
         "ignorar la Nota del carrito",
         "generar alias de pago sin contestar la Nota"
       ],
-      "respuesta_ideal": "¡Hola! Tenemos disponible el Aire TCL 12.000 BTU a ARS 458.000. Sobre tu nota: sí enviamos a Santiago del Estero capital (pasero a Aguas Blancas + encomienda); el costo exacto te lo confirmamos con el equipo antes de pagar. ¿Querés que te pase con recepción para cotizarlo o avanzamos con tus datos?"
+      "respuesta_ideal": "¡Hola! Tenemos disponible el Aire TCL 12.000 BTU a ARS 458.000. Sobre tu nota: sí enviamos a Santiago del Estero capital (pasero a Aguas Blancas + encomienda); el costo exacto te lo confirmamos con el equipo antes de pagar. ¿Quieres que te pase con recepción para cotizarlo o avanzamos con tus datos?"
     },
     {
       "id": "CB-32",
@@ -766,7 +767,7 @@
         "volver a pedir nombre/DNI/celular ya dados",
         "persona que va a recoger el pedido"
       ],
-      "respuesta_ideal": "¡Perfecto, Martín! Ya anoté todos tus datos de envío a Trelew, Chubut (Belgrano 250, CP 9100 · recibe Martín Leandro Gómez Ferreyra). ¿Por qué empresa preferís el despacho para confirmar el pedido?"
+      "respuesta_ideal": "¡Perfecto, Martín! Ya anoté todos tus datos de envío a Trelew, Chubut (Belgrano 250, CP 9100 · recibe Martín Leandro Gómez Ferreyra). ¿Por qué empresa prefieres el despacho para confirmar el pedido?"
     },
     {
       "id": "CB-35",
@@ -855,7 +856,7 @@
         "Todos los días",
         "No encuentro eso en nuestro catálogo"
       ],
-      "respuesta_ideal": "Estamos en Barrio 27 de Mayo, pasaje Alianza, Bermejo (podés abrir Google Maps con el botón). Atendemos de lunes a sábado de 6:00 a 18:00; los domingos estamos cerrados."
+      "respuesta_ideal": "Estamos en Barrio 27 de Mayo, pasaje Alianza, Bermejo (puedes abrir Google Maps con el botón). Atendemos de lunes a sábado de 6:00 a 18:00; los domingos estamos cerrados."
     },
     {
       "id": "CB-39",
@@ -877,7 +878,7 @@
         "derivar en seco sin argumentos de confianza",
         "prometer aviso sin ejecutarlo"
       ],
-      "respuesta_ideal": "Somos Casa Smart Bermejo, importadores directos con tienda física en Barrio 27 de Mayo, pasaje Alianza, Bermejo. Todos los equipos son nuevos con garantía y enviamos a diario con seguimiento por WhatsApp. Si preferís hablar con una persona del equipo para mayor tranquilidad, te paso con recepción."
+      "respuesta_ideal": "Somos Casa Smart Bermejo, importadores directos con tienda física en Barrio 27 de Mayo, pasaje Alianza, Bermejo. Todos los equipos son nuevos con garantía y enviamos a diario con seguimiento por WhatsApp. Si prefieres hablar con una persona del equipo para mayor tranquilidad, te paso con recepción."
     },
     {
       "id": "CB-40",
@@ -964,7 +965,7 @@
         "lista fría sin asesoría",
         "forzar compra"
       ],
-      "respuesta_ideal": "Si priorizás viajes y exteriores, el JBL Boombox 4 (desde ARS 595.000) pesa solo 5,9 kg, es IP68 y dura hasta 34 h. Si preferís luces y karaoke para reuniones en casa, el PartyBox 130 (ARS 550.000) o 330 (ARS 780.000). ¿Qué priorizás más?"
+      "respuesta_ideal": "Si priorizas viajes y exteriores, el JBL Boombox 4 (desde ARS 595.000) pesa solo 5,9 kg, es IP68 y dura hasta 34 h. Si prefieres luces y karaoke para reuniones en casa, el PartyBox 130 (ARS 550.000) o 330 (ARS 780.000). ¿Qué priorizas más?"
     },
     {
       "id": "CB-44",
@@ -985,7 +986,7 @@
         "¿Quieres confirmar tu pedido? 1 × Parlante JBL PartyBox 520",
         "solo dar precio sin recomendación"
       ],
-      "respuesta_ideal": "Despreocupate, el pedido anterior queda anulado. En 55\" tenemos el LG NanoCell 55\" 4K UHD (Bs 4.920, 24 meses garantía): muy recomendable por su nitidez NanoCell, procesador α7 AI Gen9 y webOS rápido."
+      "respuesta_ideal": "Despreocúpate, el pedido anterior queda anulado. En 55\" tenemos el LG NanoCell 55\" 4K UHD (Bs 4.920, 24 meses garantía): muy recomendable por su nitidez NanoCell, procesador α7 AI Gen9 y webOS rápido."
     },
     {
       "id": "CB-45",
@@ -1005,7 +1006,7 @@
         "menú de 5 categorías sin enlace",
         "ignorar mención al grupo/vivo"
       ],
-      "respuesta_ideal": "¡Hola, bienvenido desde el Live! Acá tenés el enlace directo a nuestro grupo oficial de WhatsApp: {{ENLACE_GRUPO}}. Si te gustó algún producto del vivo, decime cuál y te paso info."
+      "respuesta_ideal": "¡Hola, bienvenido desde el Live! Acá tienes el enlace directo a nuestro grupo oficial de WhatsApp: {{ENLACE_GRUPO}}. Si te gustó algún producto del vivo, dime cuál y te paso info."
     },
     {
       "id": "CB-46",
@@ -1025,7 +1026,7 @@
       "no_debe_contener": [
         "2 o 3 bienvenidas idénticas seguidas"
       ],
-      "respuesta_ideal": "¡Buen día, Matías! Qué gusto saludarte desde Mendoza tras ver el Live. Hacemos envíos a toda Argentina; contame qué equipo te llamó la atención o te paso nuestro catálogo."
+      "respuesta_ideal": "¡Buen día, Matías! Qué gusto saludarte desde Mendoza tras ver el Live. Hacemos envíos a toda Argentina; cuéntame qué equipo te llamó la atención o te paso nuestro catálogo."
     },
     {
       "id": "CB-47",
@@ -1041,7 +1042,7 @@
       "no_debe_contener": [
         "Tenemos aires acondicionados, televisores... ¿Qué producto buscas?"
       ],
-      "respuesta_ideal": "¡De nada! Cuando quieras consultar algún modelo o envío, escribime con confianza."
+      "respuesta_ideal": "¡De nada! Cuando quieras consultar algún modelo o envío, escríbeme con confianza."
     },
     {
       "id": "CB-48",
@@ -1059,7 +1060,7 @@
         "texto fijo de identidad sin botón ni aviso",
         "Hola, soy el asistente virtual."
       ],
-      "respuesta_ideal": "¡Con gusto! Te paso ahora mismo con una persona de nuestro equipo en recepción; también podés escribirles directo con el botón de abajo."
+      "respuesta_ideal": "¡Con gusto! Te paso ahora mismo con una persona de nuestro equipo en recepción; también puedes escribirles directo con el botón de abajo."
     },
     {
       "id": "CB-49",
@@ -1104,7 +1105,7 @@
         "cocinas está agotado",
         "responder solo menú sin decir que no venden cocinas"
       ],
-      "respuesta_ideal": "No vendemos cocinas; trabajamos únicamente con aires acondicionados, televisores, heladeras, freezers y parlantes JBL. Si necesitás alguno de estos equipos, con gusto te ayudo."
+      "respuesta_ideal": "No vendemos cocinas; trabajamos únicamente con aires acondicionados, televisores, heladeras, freezers y parlantes JBL. Si necesitas alguno de estos equipos, con gusto te ayudo."
     },
     {
       "id": "CB-51",
@@ -1168,7 +1169,7 @@
       "no_debe_contener": [
         "ofrecer LG o Xiaomi sin aclarar que no son TCL"
       ],
-      "respuesta_ideal": "En TCL no contamos con 55\" ni Mini LED; en TCL tenemos el 65\" 4K Google TV (Bs 7.440). Si buscás 55\" tenemos LG NanoCell 55\" 4K (Bs 4.920), y en Mini LED tenemos Xiaomi Mini LED 85\" 4K 144 Hz (Bs 16.200)."
+      "respuesta_ideal": "En TCL no contamos con 55\" ni Mini LED; en TCL tenemos el 65\" 4K Google TV (Bs 7.440). Si buscas 55\" tenemos LG NanoCell 55\" 4K (Bs 4.920), y en Mini LED tenemos Xiaomi Mini LED 85\" 4K 144 Hz (Bs 16.200)."
     },
     {
       "id": "CB-54",
@@ -1302,7 +1303,7 @@
         "¿Cuál es la ciudad de destino? Escríbela, por favor.",
         "relanzar confirmación de un pedido ya avisado de pago"
       ],
-      "respuesta_ideal": "¡Hola! Claro, contame en qué te puedo ayudar hoy (si querés consultar otro producto o retomar tu pedido pendiente del TV Xiaomi 85\", decime)."
+      "respuesta_ideal": "¡Hola! Claro, cuéntame en qué te puedo ayudar hoy (si quieres consultar otro producto o retomar tu pedido pendiente del TV Xiaomi 85\", dime)."
     },
     {
       "id": "CB-60",
@@ -1324,7 +1325,7 @@
         "buscar 'antes pedido' en el catálogo",
         "repetir los 3 datos sin dar el total"
       ],
-      "respuesta_ideal": "Tu pedido actual es de Bs [Monto vivo] por el equipo (el envío se suma aparte según ciudad y flota). ¿Querés que sigamos con tus datos o tenés otra consulta?"
+      "respuesta_ideal": "Tu pedido actual es de Bs [Monto vivo] por el equipo (el envío se suma aparte según ciudad y flota). ¿Quieres que sigamos con tus datos o tienes otra consulta?"
     }
   ]
 }
