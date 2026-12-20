@@ -308,8 +308,7 @@ function vxContexto() {
   const mercado = ceMercadoDePrefijo(from) || 'BO';   // otro país: se atiende como Bolivia (decisión de Andres, 20/11/2026)
   const catalogo = vxCatalogo(cnPrimero('Traer catálogo'), ahora, base, mercado);
   const catalogoOtro = vxCatalogo(cnPrimero('Traer catálogo del otro mercado'), ahora, base, mercado === 'AR' ? 'BO' : 'AR');   // solo para que el modelo vea el precio en las dos monedas; si no corrió o no se pudo leer, ve solo el de este mercado
-  VX_SALUDO_CON_IA = base.saludoConIA !== false && base.saludoConIA !== 'false';
-  VX_METODO_LIBRE = vxMetodoLibre({ base: base });   // método del texto libre (dato `textoLibreParaTodos`): las redes de `vxSeguro` (ver allí)   // dato del comercio: cómo se presenta (ver `vxSeguro`)
+  VX_SALUDO_CON_IA = base.saludoConIA !== false && base.saludoConIA !== 'false'; VX_METODO_LIBRE = vxMetodoLibre({ base: base });   // dato del comercio: cómo se presenta (ver `vxSeguro`)
   return {
     cfg: cfg, base: base, t: t, puerta: puerta, plan: plan, from: from, ahora: ahora, panel: panel, catalogo: catalogo, mercado: mercado, respCatalogo: cnPrimero('Traer catálogo'),
     vendibles: catalogo.ok === true ? catalogo.vendibles : [], vendiblesOtroMercado: catalogoOtro.ok === true ? catalogoOtro.vendibles : [], cobro: pnlCobro(panel), modos: vxModos(base), enlace: ttEnlaceConPais(vxEnlaceCatalogo(base, panel), mercado),   // con `pais=ar` o `pais=bo` según el prefijo del remitente (código, nunca el modelo)

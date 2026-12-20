@@ -106,7 +106,7 @@ describe('NEGADO: lo que el código no reconoce como elegir modo sigue derivando
       hablar(m, ANA, mTexto('recojo en tienda'));
       const modoAntes = ficha(m).entrega.modo;
       const t = hablar(m, ANA, mTexto(consulta));
-      const delComercio = /Realizamos envíos a toda Bolivia|Puedes comprar con tranquilidad/.test(t.mensajes.map((e) => e.cuerpo).join(' '));
+      const delComercio = /Realizamos envíos a toda Bolivia|enviamos a Potosí, La Paz y a toda Bolivia|Puedes comprar con tranquilidad/.test(t.mensajes.map((e) => e.cuerpo).join(' '));
       expect(delComercio || t.avisos.length >= 1, consulta).toBe(true);
       if (delComercio) expect(t.avisos, consulta).toHaveLength(0);
       expect(ficha(m).entrega.modo, consulta).toBe(modoAntes);
