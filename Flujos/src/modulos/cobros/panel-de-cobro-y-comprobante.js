@@ -45,7 +45,7 @@ function pnlCodigoPedido(v, prefijo) {
 }
 // d = { frase, textoFijo, textoDerivacion, prefijo, avisoConsulta, conNombres, ventanaConsultaMs, fueraDeHorario, opciones }: `frase(clave, valores)` y `textoFijo(clave)` leen las frases y los textos del comercio,
 // `textoDerivacion(motivo, salio)` es el texto de pasar con la encargada, `prefijo()` el prefijo del código de pedido (dato), `avisoConsulta(c, clave)` el aviso de una consulta, `conNombres(lineas, vendibles)` las líneas con su nombre,
-// `fueraDeHorario(ahoraMs, base)` si el comercio está cerrado, `ventanaConsultaMs` la guarda de las consultas y `opciones()` las opciones del comercio ({ usted }: las diferencias del cotejo vienen en «tú»).
+// `fueraDeHorario(ahoraMs, base, c)` (c, el contexto del turno, para el cierre por tienda) si el comercio está cerrado, `ventanaConsultaMs` la guarda de las consultas y `opciones()` las opciones del comercio ({ usted }: las diferencias del cotejo vienen en «tú»).
 function pnlCrearComprobante(d) {
   // Las opciones del comercio (dato `opcionesComunes.comprobanteDiferencias`): `usted` (booleano, obligatorio: sin él, error; una opción ausente NUNCA vuelve en silencio a la conducta común).
   const opciones = () => {
@@ -123,7 +123,7 @@ function pnlCrearComprobante(d) {
     }
     if (r.resultado === 'cuadra') {
       dif.tipo = 'comprobante'; dif.aviso = pedido('llegó y los datos coinciden');
-      dif.fueraDeHorario = d.fueraDeHorario(c.ahora, c.base);
+      dif.fueraDeHorario = d.fueraDeHorario(c.ahora, c.base, c);
     } else if (r.resultado === 'aproximado') {
       // Un monto distinto es OBSERVADO y se nombra la diferencia (el servidor devuelve el monto leído); sin aviso, como cualquier comprobante por corregir.
       // (Se mantiene para el comercio SIN la bandera `montoExacto`, que todavía responde `aproximado`.)

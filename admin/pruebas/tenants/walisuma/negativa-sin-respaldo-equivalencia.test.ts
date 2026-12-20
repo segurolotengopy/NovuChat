@@ -20,8 +20,10 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 14/12/2026: actualizadas por B3 bloque 2 (textos de instrucción al modelo de core en positivo; «Preparar imagen» y la configuración común); 14/12/2026, bloque 3: la línea «MODOS DE ENTREGA» de `venta-digital/motor.js` en positivo.
   // 17/12/2026: re-fijadas SOLO por el nuevo orden de lecturas de la rama del miniCRM («Buscar teléfono» al final, una vez); comprobado que el JSON de origin/main daba las huellas anteriores.
   // 19/12/2026: re-fijadas SOLO por el horario de Walisuma con el sábado (`horarioTiendas`, `horarioDias`), el rótulo propio de `contactoAviso` y tres frases en positivo (`fueraDeHorario`, `imagenSinCoincidencia`, `consultaSinDato`); comprobado que el JSON de HEAD (632ef817) con la pieza vuelta daba las huellas anteriores.
-  'walisuma.json': 'a8c1d772-5250b133-880f56df-a4eda3ec-48661424-bf3600a1-b2305e09-1f575f7e'.replace(/-/g, ''),
-  'walisuma.prueba.json': 'e5f58a14-a81b7956-c6419cca-d0e17492-e5d2e4a8-2dca6c91-160bb065-ab428746'.replace(/-/g, ''),
+  // 19/12/2026: re-fijadas por la tanda 2 de Walisuma (T1 a T6, Andres, botones del 19/12/2026): Walisuma cambia de conducta a propósito (ubicación ampliada, pieza negada, fotos, freno, pin, sábado, piezas destacadas, EE. UU.); la pieza común y el JSON cambian de bytes, y lo declarado está en `paridad.ts`.
+  // 19/12/2026, revisión ronda 1: re-fijadas por el arreglo de P6 en `pedidos/tiendas.js` («dirección» en singular y dirección con datos = la del cliente).
+  'walisuma.json': 'de34a7db-737441c9-36cf87d9-251b43f9-220c73cf-412b9504-939c5afe-6d52e908'.replace(/-/g, ''),
+  'walisuma.prueba.json': '176ed156-257274f1-81eb3955-9127c1df-934f951e-7505a9d8-65f9f257-c6bf1568'.replace(/-/g, ''),
 };
 
 describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

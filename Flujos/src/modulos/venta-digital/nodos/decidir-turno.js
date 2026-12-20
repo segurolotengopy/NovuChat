@@ -12,6 +12,7 @@
 //   identidad      «¿eres un bot?»: el texto fijo (prohibición 4: nunca niega ser una IA);
 //   audio_fijo     una nota de voz demasiado larga o que no se entendió; archivo: un medio demasiado pesado o que no se abrió; imagen_otra: una foto o captura que no es un comprobante;
 //   imagen_piezas  una foto o un anuncio cuyas palabras coinciden con piezas del catálogo: las piezas con su precio, POR CÓDIGO (nunca el texto leído); sin coincidencia sale `derivar` (`imagen_sin_coincidencia`);
+//   piezas_destacadas  «Precio» o «Más información…» sin anuncio conocido: las piezas del dato `piezasDestacadas` con su precio del catálogo vivo, POR CÓDIGO (sin modelo);
 //   anuncio        la imagen de un anuncio reconocido por su titular: el producto sale POR CÓDIGO (nunca el modelo), con el precio del catálogo;
 //   comprobante    la imagen de un comprobante con un cobro abierto: ya corrió «Cotejar en el servidor»; «Armar avisos» y «Armar mensajes» interpretan el resultado;
 //   modelo         la conversación libre: `llamarModelo` y el cuerpo de la llamada (solo con la puerta abierta).
@@ -110,11 +111,16 @@ if (esVisual) {
     // Dato `imagenesDeProducto` (opcional): `soloPiezaUnica` (una foto ajena solo responde producto con UNA pieza clara; si no, al catálogo) y `catalogoSiempre` (el botón del catálogo sale con la foto aunque ya se haya ofrecido).
     const baseImg = cnPrimero('Config base') || {};
     const imgDeProducto = typeof baseImg.imagenesDeProducto === 'string' && baseImg.imagenesDeProducto !== '' ? vdDato('imagenesDeProducto') : {};
-    const porImagen = liPlanDeImagen(lectura, vdDato('escenasDeCampana'), vendibles, { cobroAbierto: cobroAbierto, enlace: enlaceCatalogo, soloPiezaUnica: imgDeProducto.soloPiezaUnica === true }); // escenas de campaña (dato) y, si ninguna aplica, el cruce palabra por palabra
-    if (porImagen) return salir(porImagen, marcaFoto);
+    // `tresNiveles` (opcional): coincidencia clara responde; débil o nula pasa con recepción (sin desvío al catálogo). `frenoMinutos` (opcional, 1 a 60): freno a la ráfaga de imágenes SIN coincidencia (ver `frena`). Sin las claves, la conducta de siempre.
+    const frenoMin = Number.isInteger(imgDeProducto.frenoMinutos) && imgDeProducto.frenoMinutos >= 1 && imgDeProducto.frenoMinutos <= 60 ? imgDeProducto.frenoMinutos : 0;
+    // Dentro de la ventana (la ficha guarda `imagenFrenoHastaMs` al responder la primera), otra imagen SIN coincidencia (o con el texto `imagenAlCatalogo`) no sale: `nada` / `freno_imagenes`. NUNCA con un cobro abierto ni con una imagen que habla de un pago.
+    const frena = (p) => frenoMin > 0 && !cobroAbierto && lectura.mencionaPago !== true && Number(ficha.imagenFrenoHastaMs) > ahora && !!p
+      && ((p.tipo === 'derivar' && p.motivo === 'imagen_sin_coincidencia') || (p.tipo === 'catalogo_web' && p.textoFijo === 'imagenAlCatalogo'));
+    const porImagen = liPlanDeImagen(lectura, vdDato('escenasDeCampana'), vendibles, { cobroAbierto: cobroAbierto, enlace: enlaceCatalogo, soloPiezaUnica: imgDeProducto.soloPiezaUnica === true, tresNiveles: imgDeProducto.tresNiveles === true }); // escenas de campaña (dato) y, si ninguna aplica, el cruce palabra por palabra
+    if (porImagen) return frena(porImagen) ? salir({ tipo: 'nada', motivo: 'freno_imagenes' }, marcaFoto) : salir(porImagen, marcaFoto);
     // Sin coincidencia y con un cobro real abierto probablemente sea el comprobante (aunque la lectura falló o su texto quedó vacío): recepción, como un medio ilegible.
     if (cobroAbierto) return salir({ tipo: 'derivar', motivo: 'comprobante_sin_cotejo' });
-    if (lectura.ok) return salir({ tipo: 'derivar', motivo: 'imagen_sin_coincidencia', descripcion: lectura.descripcion }, marcaFoto);
+    if (lectura.ok) { const sinCoincidencia = { tipo: 'derivar', motivo: 'imagen_sin_coincidencia', descripcion: lectura.descripcion }; return frena(sinCoincidencia) ? salir({ tipo: 'nada', motivo: 'freno_imagenes' }, marcaFoto) : salir(sinCoincidencia, marcaFoto); }
   }
   return salir({ tipo: 'imagen_otra', documento: t.esDocumento === true });
 }
@@ -194,6 +200,9 @@ if (pfPideFactura(n) && !pedidoNuevo) {
 }
 if (vdNombraSinPrecio(n, vdSinPrecio(panel), vdConPrecio(panel))) return salir({ tipo: 'derivar', motivo: 'sin_precio' });
 if (vdQuiereHablar(n)) return salir({ tipo: 'derivar', motivo: 'quiere_hablar' });
+// 4a-exterior. Un envío a otro país (dato opcional `envioExterior.destinos`; ausente = apagado): no se afirma ni se niega, se pasa con la encargada (aviso + botón), por texto o por audio, sin modelo.
+const envExterior = typeof base.envioExterior === 'string' && base.envioExterior !== '' ? vdDato('envioExterior') : null;
+if (envExterior && ipPideEnvioA(n, envExterior.destinos)) return salir({ tipo: 'derivar', motivo: 'envio_exterior' });
 // 4b. El anuncio de Meta (contrato de «Normalizar entrada»: `anuncioId`, `anuncioTitular`). Por su `source_id` (dato `anunciosMeta`): las piezas VENDIBLES del anuncio o la bienvenida general.
 const meta = pedAnuncioDeMeta(t.anuncioId, base);
 if (meta) {
@@ -205,6 +214,14 @@ if (!meta && typeof t.anuncioTitular === 'string' && t.anuncioTitular !== '' && 
   const a = anuncioPorTitular(t.anuncioTitular, cfg.anuncios);
   const id = a && a.producto && typeof a.producto.id === 'string' ? a.producto.id : '';
   if (id && vendibles.some((v) => v.id === id)) return salir({ tipo: 'anuncio', producto: id, anuncio: a.id });
+}
+
+// 4b-destacadas. «Precio», «Más información sobre el producto del anuncio» sin un anuncio conocido (dato opcional `piezasDestacadas`: ids del catálogo; ausente o `[]` = apagado): salen las piezas destacadas, con el nombre y el precio VIVOS
+// del catálogo (solo las que están en `vendibles`: existen, activas, con precio y no agotadas; hasta 3), sin modelo. Solo un mensaje GENÉRICO entero; con un pedido en curso, un toque de lista o una pieza nombrada, sigue al modelo.
+const destacadasDato = typeof base.piezasDestacadas === 'string' && base.piezasDestacadas !== '' ? vdDato('piezasDestacadas') : [];
+if (Array.isArray(destacadasDato) && destacadasDato.length > 0 && !t.seleccionId && !conPedidoEnCurso && ipPedidoGenerico(n)) {
+  const destacadas = destacadasDato.filter((id, i) => typeof id === 'string' && destacadasDato.indexOf(id) === i && vendibles.some((v) => v.id === id)).slice(0, 3);
+  if (destacadas.length > 0) return salir({ tipo: 'piezas_destacadas', piezas: destacadas });
 }
 
 // 5. La conversación libre: una sola llamada al modelo.

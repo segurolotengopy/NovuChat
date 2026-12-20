@@ -58,6 +58,21 @@ Para un comercio cuyo catálogo, precio final y stock sirve otra plataforma por 
 
 Los nodos comunes de la entrada y la salida de un flujo de venta digital: `resumen-del-turno.js` y `_comun.js` (prefijo `cn`) viven aquí; `carga-de-entrada.js`, `config-del-negocio.js`, `normalizar-entrada.js` y `puerta-del-turno.js` viven solo en `Flujos/src/core/sin-agente/` (`turno/` y `venta-digital/`), desde que la Etapa 1a borró su copia idéntica. Subidos desde la versión del primer flujo de venta digital con estas diferencias (cada una probada en `admin/pruebas/tenants/*/neutros.test.ts`): la clave de la ficha y las funciones propias del tenant entran por el objeto `CN_TENANT`, que la librería del tenant declara ANTES de `_comun.js` y que trae `claveFicha`, `ventanaFueraDePaisMs`, `fichaVigente`, `yaVisto`, `lineaCliente`, `norm` y `esRiesgo`; y `resumen-del-turno.js` revierte la ficha con `revertirFicha` / `revertirSiFalloElPrincipal` en vez de la lógica de un negocio. Orden de pegado: `cobro.js`, `avisos.js`, `conversacion.js`, la librería del tenant, `_comun.js` y el nodo. Sin texto ni nombre de cliente.
 
+## Opciones por dato del comercio (tanda 2, 19/12/2026)
+Cada opción es un DATO del tenant y está APAGADA por omisión: si la clave falta, la conducta es la de siempre (los flujos que incluyen estas piezas sin el dato siguen igual). Cada comercio las enciende con su propio dato; qué comercios lo hacen consta en la documentación de su tenant.
+
+| Dato (en `config-base.json` o en la configuración del tenant) | Qué hace | Pieza |
+|---|---|---|
+| `opcionesComunes.entrega.pinReemplazaDireccion` | El pin de WhatsApp cuenta como dirección de envío y «¿Dónde pago?» pide el QR (solo con la entrega completa). | `pedidos/entrega.js`, `pedidos/pedido-de-venta.js`, `venta-digital/motor.js`, `piezas-de-venta.js` |
+| `redaccion.negativaSinRespaldo.formasAdicionales` | Formas de negativa propias del comercio (p. ej. «no disponemos»), por parámetro de la pieza común. | `core/texto/negativa-sin-respaldo.js`, `texto-de-venta.js` |
+| `redaccion.piezaNegada` + `textos.piezaNegadaIntro` | Si el modelo niega una pieza que existe, se la lista con su precio vivo y pasa con recepción (1 aviso). | `texto-de-venta.js`, `motor.js` (`vdPiezasNombradas`) |
+| `imagenesDeProducto.tresNiveles` y `frenoMinutos` | Foto en tres niveles (coincidencia débil pasa con la encargada, con aviso y botón) y freno a la ráfaga de imágenes. | `pedidos/leer-imagen.js`, `nodos/decidir-turno.js` |
+| `piezasDestacadas` + `textos.piezasDestacadas` | «Precio» o «Más información» sin pieza concreta muestran hasta 3 piezas destacadas con su precio leído en vivo (tipo de plan `piezas_destacadas`). | `nodos/decidir-turno.js`, `nodos/armar-mensajes.js`, `crm/prospecto-de-venta.js` |
+| `envioExterior.destinos` + `textos`/`motivosAviso` `envio_exterior` | Un envío al exterior (p. ej. Estados Unidos) pasa con la encargada, con botón y aviso. | `nodos/decidir-turno.js` |
+| `horarioCierresPorTienda` («día:ClaveTienda:HH:MM», separados por coma) | El cierre de un día por tienda; sin el dato rige el cierre general. | `pedidos/envio.js` (`pvFueraDeHorario`, 3.er parámetro opcional) |
+
+Sin opción y común a todos los que incluyen `pedidos/tiendas.js`: `tdPreguntaUbicacion` también reconoce una pregunta por la «dirección» que no sea la del propio cliente (P6, por texto y por audio).
+
 ## Qué de `rr.js` no se portó
 `rrQuitarEcoDeMarcador`, `rrQuitarDelimitadores`, `rrMenu`, `rrMenuDeComplemento`, `rrTextoOpciones`, `rrSaludo`, `rrTexto*`, `RR_PRODUCTOS`, `RR_PROMPT`, `rrCatalogo` y la ficha completa: llevan textos, productos o nombres de un negocio, o salen del alcance de la base. Cada flujo los define con sus datos.
 

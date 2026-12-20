@@ -29,11 +29,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 16/12/2026: re-fijadas por la etapa E4 de la migración de Casa Bermejo (integra las piezas comunes D, E, C, B1, B2, A2, A1 y F; el texto de la pieza de negativa no cambia: solo cambia el código propio que la rodea y la equivalencia la prueba `paridad.test.ts`, 0 diferencias nuevas).
   // 17/12/2026: re-fijadas por P0 de E5/E6 (renombre `bm*` → `vx*` y partición de `bm-venta.js` en cinco archivos `externo-*.js`; sin cambio de conducta: lo prueba `paridad.test.ts`, 0 diferencias).
   // 18/12/2026: re-fijadas en la ronda 1 del PR 1366 (nombres inventados en la pieza de nombre completo, intro propia de la anulación fallida y nuevas piezas en la prueba).
-  // 19/12/2026: re-fijadas al integrar el prompt de Silvana del 19/12 (`promptVoz`, `promptVozB`) y el método del texto libre de Haiku (dato `textoLibreParaTodos`): cambia el código propio embebido (`texto-libre-del-modelo.js`, `redaccion-ampliada.js`, `externo-base.js`, `externo-motor.js`), no el texto de la pieza de negativa.
-  // 19/12/2026: re-fijadas por el formato de importes y la corrección de precios del método del texto libre (C, A y D del PR 1379).
-  // 19/12/2026 (noche): re-fijadas por las correcciones de Silvana sobre el prompt de Haiku (tú en los dos países, 5 transportadoras, pagos por país).
-  'casa-bermejo.json': '77cfa581-92ca7abe-bf32deda-106f0391-3f5a1d19-842832dd-f480b970-5c100a16'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '3e1ec27f-db98df16-47f354d8-f5b69b1f-b1cae659-0c65e319-79fb4a51-5ac7ba65'.replace(/-/g, ''),
+  // 19/12/2026: re-fijadas por la tanda 2 de Walisuma (piezas comunes con opciones apagadas: `entrega.js`, `pedido-de-venta.js`, `intencion-de-pedido.js`, `leer-imagen.js`, `tiendas.js`, `envio.js`, `negativa-sin-respaldo.js`); Casa Bermejo no cambia de conducta: su suite y su paridad estricta siguen sin diferencias declaradas.
+  'casa-bermejo.json': 'dd5fa5ca-8f4698d6-b9755d67-fce2b4f0-fce6cb82-888e6260-57e07035-9465728f'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '9b441b8b-b2e0d21f-c7f2d7dd-62507a33-8b5ccba1-48e44571-b122f00f-2a2e42fa'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
