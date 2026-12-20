@@ -138,10 +138,23 @@ function vxNiegaSerIA(texto) {
 //   1. pago acreditado (`vxAfirmaPagoRecibido`); 2. datos de pago inventados (`vxDatosDePagoInventados`); 3. precio distinto del catálogo vivo, que se CORRIGE (abajo; Silvana §0.4: «Usa únicamente los precios vigentes del
 //   catálogo vivo… Nunca inventes precios»); 4. negar ser una IA (`vxNiegaSerIA`); 5. la promesa de recepción: el texto sale entero y el turno pasa con recepción (aviso + botón, `vxUtilSinGestion`; Silvana §0.4 y §5 y CLAUDE.md,
 //   «toda promesa sin respaldo se cumple»). Las demás cifras (BTU, litros, meses, W, pulgadas…) no se filtran. `tmLimpiar` (entidades HTML) y `mtNombrarIds` (un id se escribe con su nombre) no filtran: solo limpian.
+// La regla de precios de Andres (19/12/2026): el teléfono +54 ve ARS, cualquier otro ve Bs, y la OTRA moneda solo si el cliente la pide (nunca USD). `mercado` es el del remitente ('AR' o 'BO').
+function vxPideOtraMoneda(textoCliente, mercado) {
+  const n = String(textoCliente === undefined || textoCliente === null ? '' : textoCliente).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (/\b(?:otra|distinta) moneda\b|\bcambi(?:ar|a|e|en)\b.{0,20}\bmoneda\b/.test(n)) return true;
+  return mercado === 'AR' ? /\b(?:bs|bob|boliviano|bolivianos)\b/.test(n) : /\b(?:peso|pesos|ars|argentino|argentinos)\b/.test(n);
+}
+// REGLA 6 del método (orden de Andres del 19/12/2026: NUNCA en USD): un importe en dólares (USD, US$, U$S, «dólares» con cifra, o «$» con cifra en una oración que habla de dólares) no sale. El «$» solo es el peso argentino (ARS): no cuenta.
+function vxMencionaDolares(texto) {
+  const t = String(texto === undefined || texto === null ? '' : texto).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const mon = String.raw`(?:usd|us\s?\$|u\$s|u\$d|dolar(?:es)?)`;
+  if (new RegExp(String.raw`\d\s*` + mon + String.raw`(?![a-z])|(?<![a-z])` + mon + String.raw`\s*[:=-]?\s*\$?\s*\d`).test(t)) return true;
+  return t.split(/[.!?\n]+(?=\s|$)/).some((o) => /(?<![a-z])(?:usd|dolar(?:es)?)(?![a-z])/.test(o) && /\$\s*\d/.test(o));
+}
 function vxRedaccionLibre(texto, textoCliente, c) {
   const crudo = typeof texto === 'string' ? mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles) : '';
   if (crudo === '' || crudo.length > 4000) return '';   // 4000: el tope del cuerpo de un mensaje de texto de WhatsApp (límite técnico de Meta)
-  if (vxAfirmaPagoRecibido(crudo) || vxDatosDePagoInventados(crudo) || vxNiegaSerIA(crudo)) return '';
+  if (vxAfirmaPagoRecibido(crudo) || vxDatosDePagoInventados(crudo) || vxNiegaSerIA(crudo) || vxMencionaDolares(crudo)) return '';   // regla 6: orden de Andres del 19/12/2026, NUNCA en USD
   // REGLA 3: el importe de una pieza que contradice su precio vivo se cambia por el del catálogo; el que no se puede atribuir a una pieza y no es el precio de ninguna (o es de otra moneda) deja el texto al código.
   const precios = vxPreciosPorMoneda(c);
   const corregido = rxCorregirPrecios(crudo, vxPiezasConPrecios(c), (cent, mon) => vcMonto(cent, mon), precios);

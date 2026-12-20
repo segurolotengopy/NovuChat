@@ -277,6 +277,42 @@
       "notes": "El catálogo, el precio final y el stock vienen de NovuTienda (contrato v1: GET /api/novuchat/v1/catalogo?mercado=BO|AR (según el prefijo del remitente: 591 → BO, 54 → AR), Bearer del tenant en la credencial de n8n; nunca en el flujo). Sin «If-None-Match». Un error, un límite o una cotización no vigente NO se improvisa: «Decidir turno» pasa con recepción (aviso y botón)."
     },
     {
+      "parameters": {
+        "method": "GET",
+        "url": "=@@dato:catalogoUrl@@/api/novuchat/v1/catalogo?mercado={{ ((m) => (m === 'BO' ? 'AR' : (m === 'AR' ? 'BO' : m)))(((d) => d.length < 10 || d.length > 15 ? 'X' : (d.indexOf('591') === 0 ? 'BO' : (d.indexOf('54') === 0 ? 'AR' : 'BO')))(String(((($('Normalizar entrada').first().json) || {}).from) || '').replace(/\\D/g, '').replace(/^0+/, ''))) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "@@cred:catalogo"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "id": "traer-catalogo-otro-mercado",
+      "name": "Traer catálogo del otro mercado",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1820,
+        560
+      ],
+      "notes": "El MISMO catálogo del otro mercado (contrato v1, ?mercado= invertido: 591 → AR, 54 → BO), con la misma credencial y sin otra cabecera. Solo para que el modelo pueda dar el precio en la otra moneda cuando el CLIENTE la pide (regla de Andres del 19/12/2026: +54 → ARS, otro → Bs, nunca USD). Un error o un límite NO detiene el turno: el modelo ve solo la moneda de este mercado."
+    },
+    {
       "id": "si-bajar-medio",
       "name": "¿Bajar medio?",
       "type": "n8n-nodes-base.if",
@@ -1553,6 +1589,17 @@
       ]
     },
     "Traer catálogo": {
+      "main": [
+        [
+          {
+            "node": "Traer catálogo del otro mercado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Traer catálogo del otro mercado": {
       "main": [
         [
           {

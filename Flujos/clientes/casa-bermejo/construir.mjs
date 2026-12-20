@@ -35,7 +35,8 @@ export const ARCHIVO_DE_DATOS = join(AQUI, '../../../admin/scripts/datos/casa-be
 // +8 la rama del miniCRM (`ramaCrm`, módulo `crm`; 14/12/2026, reclamo de Andres: Casa Bermejo estaba en producción sin miniCRM, y todos los comercios lo llevan; mismo caso que Walisuma, 56 → 64): 64 → 72, declarado en docs/versiones-por-cliente.md.
 // +4 la RÁFAGA (pieza común `Flujos/src/core/rafaga/`; E5/E6 tramo 3b, 18/12/2026; ajuste n.º 1 de Silvana, «Sí, en E6» de Andres el 17/12/2026 y su orden del 18/12/2026 de terminar Bermejo con los ajustes, ráfaga incluida): 72 → 76; docs/versiones-por-cliente.md.
 // +2 la llamada a Claude Haiku 5.5 (opción `modelo`, 18/12/2026, orden de Andres): «Preparar pedido» y «Conversar con el modelo (Anthropic)» por variante: 76 → 78 en producción y 70 → 72 en prueba.
-export const TOPE_DE_NODOS = 78; // +2 el indicador de escritura (21/11/2026, Andres)
+// +1 «Traer catálogo del otro mercado» (19/12/2026): EXCEPCIÓN AUTORIZADA por Andres el 19/12/2026 («Agregar el nodo»): su regla de precios es +54 → ARS, otro → Bs y, si el cliente pide cambiar de moneda, la otra; sin este nodo el modelo no tiene el precio de la otra moneda (el contrato v1 da un solo mercado por llamada). 78 → 79 en producción y 72 → 73 en prueba. docs/versiones-por-cliente.md.
+export const TOPE_DE_NODOS = 79; // +2 el indicador de escritura (21/11/2026, Andres)
 // El tenant de este flujo para el marcador de la ruta del webhook del carrito (`REEMPLAZAR_RUTA_CARRITO_CASA_BERMEJO`).
 export const TENANT = 'casa-bermejo';
 /** La ráfaga: el ancla es «Puerta del turno» (antes de «Traer catálogo»: la ejecución que calla no lee el catálogo); el item sale de «Normalizar entrada», que emite `texto`, y corre una vez por mensaje. «Decidir turno» lee `textoDelTurno` de «Agrupar ráfaga». */
@@ -107,6 +108,8 @@ export const ANFITRIONES_TIENDA = ['novutienda-sitio-stg.web.app', 'casabermejo-
 export const URL_VERIFICADOR_INTERNO = 'http://receptor-clientes:8081/v1/interno/verificar';
 /** El mercado del catálogo (BO o AR) según el prefijo del remitente: la MISMA regla que `ceMercadoDePrefijo`; una prueba compara las dos. */
 export const EXPRESION_MERCADO = "{{ ((d) => d.length < 10 || d.length > 15 ? 'X' : (d.indexOf('591') === 0 ? 'BO' : (d.indexOf('54') === 0 ? 'AR' : 'BO')))(String(((($('Normalizar entrada').first().json) || {}).from) || '').replace(/\\D/g, '').replace(/^0+/, '')) }}";
+/** El mercado INVERTIDO (591 → AR, 54 → BO) del nodo «Traer catálogo del otro mercado»: la misma expresión, envuelta; la guardia del armador la compara literal. */
+export const EXPRESION_OTRO_MERCADO = "{{ ((m) => (m === 'BO' ? 'AR' : (m === 'AR' ? 'BO' : m)))(" + EXPRESION_MERCADO.slice(3, -3) + ") }}";
 
 const FORMAS_CONFIG = {
   waGraphVersion: /^v\d{1,2}\.\d{1,2}$/,
@@ -195,7 +198,7 @@ const armador = crearArmadorDeVenta({
   // Los DATOS del comercio (E2, 15/12/2026): `admin/scripts/datos/casa-bermejo/config-base.json`, leídos por el lector común (B0) y escritos en «Config base»; el código propio los lee de ahí al correr, con los accesores comunes de `datos-del-comercio.js`.
   datosDelTenant: ['promptVoz', 'promptVozB', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos', 'marcaParaNegacion', 'palabrasNoNombre'],
   anfitrionesExtra: [],
-  conMarcadorExtra: ['Traer catálogo'],
+  conMarcadorExtra: ['Traer catálogo', 'Traer catálogo del otro mercado'],
   libresEnPruebaExtra: [],
   publicacion: {
     aprobadas: ['avisoPedidoEstado', 'avisoRespaldoEstado'],
@@ -210,7 +213,7 @@ const armador = crearArmadorDeVenta({
   rafaga: OPCIONES_DE_LA_RAFAGA,
   enmascarado: null,
   // OPCIONES del armador común (E1): el catálogo de la plataforma de la tienda, los destinos del alias, el verificador interno, el carrito con su credencial única, el buscador tolerante y los datos locales.
-  catalogoExterno: { anfitriones: ANFITRIONES_TIENDA, expresionMercado: EXPRESION_MERCADO },
+  catalogoExterno: { anfitriones: ANFITRIONES_TIENDA, expresionMercado: EXPRESION_MERCADO, expresionOtroMercado: EXPRESION_OTRO_MERCADO },
   destinosDelAlias: true,
   verificadorInterno: URL_VERIFICADOR_INTERNO,
   carritoEstricto: true,

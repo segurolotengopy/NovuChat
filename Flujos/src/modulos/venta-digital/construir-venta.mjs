@@ -15,7 +15,7 @@
  *   datosDelTenant (lista de claves de `admin/scripts/datos/<tenant>/config-base.json` que se escriben en «Config base» con el lector común B0). Debe incluir `identidad` ({ saludoConIA: false }): sin ella, o con otro valor, el armado falla en voz alta (E2, 15/12/2026: la guardia ya no es transitoria).
  *
  * OPCIONES NUEVAS (etapa E1 de la migración de una segunda venta digital, 14/12/2026): todas OPCIONALES y APAGADAS por omisión (ausente, `null` o `false`); apagadas, el armado es byte a byte el de antes.
- *   catalogoExterno { anfitriones, expresionMercado } | null: el nodo «Traer catálogo» (Bearer del tenant a la plataforma de la tienda): su URL solo puede ser la base (marcador o un anfitrión EXACTO de la lista) + la ruta v1 + `expresionMercado` literal; el dato `catalogoUrl`; las credenciales `catalogo` y `catalogoPrueba`.
+ *   catalogoExterno { anfitriones, expresionMercado, expresionOtroMercado (opcional: el nodo «Traer catálogo del otro mercado») } | null: el nodo «Traer catálogo» (Bearer del tenant a la plataforma de la tienda): su URL solo puede ser la base (marcador o un anfitrión EXACTO de la lista) + la ruta v1 + `expresionMercado` literal; el dato `catalogoUrl`; las credenciales `catalogo` y `catalogoPrueba`.
  *   destinosDelAlias (true): «Cotejar en el servidor» y «Avisar al servidor» pueden llevar la expresión EXACTA de dos destinos fijos (`URL_COTEJAR_EXPR`, `URL_AVISAR_EXPR`).
  *   verificadorInterno (URL) | null: la URL interna del verificador del receptor (constante, no secreta): es el único valor admitido en «Verificar firma con el receptor» y no puede aparecer en ningún otro nodo.
  *   carritoEstricto (true): el dato `carritoMarcador`, la credencial del webhook del carrito igual a la de «Traer configuración» y, en `--publicable`, la ruta ya sustituida.
@@ -465,9 +465,10 @@ export function crearArmadorDeVenta(manifiesto) {
       if (url.startsWith(antes) && url.endsWith(despues) && /^[A-Z]+\d+:[A-Z]+\d+$/.test(url.slice(antes.length, url.length - despues.length))) return true;
     }
     // Opción `catalogoExterno`: el catálogo de la plataforma de la tienda: UNA dirección fija (la base que pone quien publica) y la ruta del contrato v1, con el mercado calculado por UNA expresión fija; nada más.
-    if (CATALOGO && nombreDelNodo === 'Traer catálogo') {
+    // El nodo «Traer catálogo del otro mercado» (opción `expresionOtroMercado`, orden de Andres del 19/12/2026) es el mismo contrato con la expresión del mercado invertido.
+    if (CATALOGO && (nombreDelNodo === 'Traer catálogo' || (nombreDelNodo === 'Traer catálogo del otro mercado' && esTexto(CATALOGO.expresionOtroMercado)))) {
       const m = /^=(?:(REEMPLAZAR_URL_CATALOGO)|https:\/\/([a-z0-9.-]+))\/api\/novuchat\/v1\/catalogo\?mercado=(.*)$/is.exec(url);
-      return m !== null && m[3] === CATALOGO.expresionMercado && (m[1] !== undefined || CATALOGO.anfitriones.includes(String(m[2]).toLowerCase()));
+      return m !== null && m[3] === (nombreDelNodo === 'Traer catálogo' ? CATALOGO.expresionMercado : CATALOGO.expresionOtroMercado) && (m[1] !== undefined || CATALOGO.anfitriones.includes(String(m[2]).toLowerCase()));
     }
     // Opción `verificadorInterno`: SOLO en su nodo y SOLO la constante exacta (el marcador ya pasó arriba).
     if (VERIFICADOR && nombreDelNodo === 'Verificar firma con el receptor') return url === VERIFICADOR;
@@ -717,12 +718,13 @@ export function crearArmadorDeVenta(manifiesto) {
     for (const m of new Set(marcasEn(flujo).map((x) => x.toUpperCase()))) h.push(`marcador sin sustituir: ${m}`);
     // Opción `catalogoExterno`: el nodo que lleva el Bearer no puede llevar nada que lo desvíe (ni query ni cabeceras propias, ni proxy, ni certificados sin validar, ni redirecciones seguidas) y su host es uno de la lista cerrada.
     if (CATALOGO) {
-      for (const n of nodos.filter((x) => x.name === 'Traer catálogo')) {
+      const NOMBRES_CATALOGO = ['Traer catálogo', 'Traer catálogo del otro mercado'];
+      for (const n of nodos.filter((x) => NOMBRES_CATALOGO.includes(x.name))) {
         const q = n.parameters || {};
         const o = q.options || {};
-        if (q.sendQuery || q.sendHeaders || o.proxy || o.allowUnauthorizedCerts || (o.redirect && (o.redirect.redirect || {}).followRedirects !== false)) h.push('«Traer catálogo» no puede llevar query, cabeceras propias, proxy, certificados sin validar ni redirecciones: el Bearer solo va a la URL fija');
+        if (q.sendQuery || q.sendHeaders || o.proxy || o.allowUnauthorizedCerts || (o.redirect && (o.redirect.redirect || {}).followRedirects !== false)) h.push(`«${n.name}» no puede llevar query, cabeceras propias, proxy, certificados sin validar ni redirecciones: el Bearer solo va a la URL fija`);
       }
-      for (const n of nodos.filter((x) => x.name === 'Traer catálogo')) if (!anfitrionPermitido(String((n.parameters || {}).url || ''), 'Traer catálogo')) h.push('«Traer catálogo» apunta a un host que no está en la lista de anfitriones de la tienda');
+      for (const n of nodos.filter((x) => NOMBRES_CATALOGO.includes(x.name))) if (!anfitrionPermitido(String((n.parameters || {}).url || ''), n.name)) h.push(`«${n.name}» apunta a un host que no está en la lista de anfitriones de la tienda`);
     }
     const base = nodos.find((n) => n.name === 'Config base');
     const lista = base && base.parameters && base.parameters.assignments && base.parameters.assignments.assignments;
