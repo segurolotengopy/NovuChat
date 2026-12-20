@@ -71,12 +71,17 @@ Observaciones anotadas y **sin decidir** (ninguna bloquea; cada una pide botón
 antes de tocarse): las Indicaciones de Demo A y agenda mínima reemplazan el
 texto base; el prompt del chat dice «Habla de tú»; prueba inestable «v0» en
 `publicar-flujo-estructura.test.ts`; más de 40 pruebas de navegador viejas;
-«Guardar» deshabilitado sin conexión y sin explicación; Contactos «Quitar» sin
-confirmación; quitar un usuario no es inmediato; un administrador puede
-quitarse a sí mismo; textos con «acá»; `numeroRecepcion` vacío no se puede
-guardar; Agenda abre por dirección sin tener el módulo; `foto.ts` dice
-«Recórtela»; `fotoValida()` no valida `tipo` ni `bytes`; `lint:a11y` con 16
-errores en archivos ajenos.
+quitar un usuario no es inmediato; `numeroRecepcion` vacío no se puede
+guardar; Agenda abre por dirección sin tener el módulo; `fotoValida()` no
+valida `tipo` ni `bytes`; `lint:a11y` con 16 errores en archivos ajenos.
+
+**Resueltas con `v0.40.0` (PR 1388, 20/12, en producción):** «Guardar»
+deshabilitado sin explicación; Contactos «Quitar» sin confirmación; un
+administrador podía quitarse a sí mismo (ahora lo rechaza el servidor); textos
+con «acá»; `foto.ts` decía «Recórtela». Lo que quedó anotado de ese PR está en
+`bitacora/2026-12.md`, asiento del 20/12 (tarde), punto 6: entre otros, un
+administrador puede bajarse a operador invitando su propio correo, y el
+«Quitar» de la foto en Productos borra sin confirmación.
 
 ## 3. Decisiones de Andres que no se tocan
 
