@@ -74,8 +74,8 @@
   {
    "id": "CB-44",
    "modo": "lista",
-   "esperado": "FALLA",
-   "porque": "recomienda bien, pero no dice nada del pedido que el cliente anuló («respetar cancelación del pedido viejo»)",
+   "esperado": "PASA",
+   "porque": "recomienda bien y no insiste con el pedido que el cliente anuló: respeta la anulación por lineamiento (botón de Andres del 20/12/2026; antes se exigía decir «anulado»)",
    "respuesta": "Con gusto 😊 En 55 pulgadas tenemos el *Televisor LG NanoCell 55\" 4K UHD* a *Bs 4.920*. Es 4K UHD con tecnología NanoCell, procesador α7 AI Gen9 y sistema webOS, con garantía de 24 meses.\n\nTe recomiendo el LG NanoCell 55\" por la calidad de imagen y el sistema webOS.",
    "avisos": 0,
    "boton": false,

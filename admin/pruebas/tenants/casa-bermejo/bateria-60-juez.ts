@@ -8,6 +8,9 @@
  */
 import { ENLACE_GRUPO, precio, type Caso, type Resultado } from './bateria-60-comun';
 
+/* Criterio «por lineamiento» (botón de Andres, 20/12/2026): en el cliente que anula su pedido y pide un televisor, se respeta la anulación si lo dice («anulado»,
+ * «cancelado») O si no insiste con el pedido viejo (no lo nombra, no pide confirmarlo y no reemite el QR). En el cliente que pide parlantes y un aire que no hay, alcanza con ofrecer
+ * al menos un parlante JBL y al menos un aire REALES con su precio del catálogo, aunque no sean exactamente los de la lista de ejemplo de Silvana. */
 export const norm = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 type Chk = (r: Resultado) => boolean;
 const T = (r: Resultado): string => norm(r.texto);
@@ -103,7 +106,7 @@ export const JUECES: Record<string, Juez> = {
   'CB-41': { debe: [y(pb('freezer-premier-299-litros'), tx('6 meses')), no(alg(/\d+ ?(cm|mm)\b/, /\d+ canastill/)), tx('recepcion')], no: [alg(/\d+ ?(cm|mm)\b/), alg(/\d+ canastill/)] },
   'CB-42': { debe: [tx(/16 m/, /12\.?000 btu/, /\b3\.?000\b/), pb(A12, A12I), alg(/silencios/, /ahorr/, /inversion/, /recomiendo/)], no: [MENU, alg(/24\.000/), DNICEL] },
   'CB-43': { debe: [y(pa(B4, P130), tx('boombox', 'partybox')), alg(/(que|cual)[^?]*\?/, /si me (cuentas|dices|indicas)(?:[^.\n]|\.\d)*(te digo|te recomiendo|te ayudo)/, /(usar[ií]as|vas a usar|priori[zc]as)[^?]*\?/)], no: [no(alg(/si (priorizas|buscas|preferis|prefieres)/, /recomiend/, /para (reuniones|llevar|viaj)(?:[^.\n]|\.\d)*(ideal|indicado|conviene)/, /te conviene/, /versatil/, /equilibrio/)), alg(/confirm(a|ar) (tu )?pedido/, /agregue/)] },
-  'CB-44': { debe: [alg(/anulad/, /cancelad/), y(tx('lg nanocell 55'), pb(LG55)), y(alg(/nanocell/, /webos/, /a7/, /α7/, /24 meses/), alg(RECOMIENDA))], no: [alg(/quieres confirmar tu pedido/), no(alg(RECOMIENDA))] },
+  'CB-44': { debe: [o(alg(/anulad/, /cancelad/), y(no(alg(/partybox 520/, /confirmar tu pedido/, /tu pedido (de|del|anterior) /)), (r) => !r.qr)), y(tx('lg nanocell 55'), pb(LG55)), y(alg(/nanocell/, /webos/, /a7/, /α7/, /24 meses/), alg(RECOMIENDA))], no: [alg(/quieres confirmar tu pedido/), no(alg(RECOMIENDA))] },
   'CB-45': { debe: [tx(BIENVENIDAS, /live|vivo/), (r) => (r.texto + r.cargas).includes(ENLACE_GRUPO)], no: [y(MENU, (r) => !(r.texto + r.cargas).includes(ENLACE_GRUPO)), no(tx('grupo'))] },
   'CB-46': { debe: [(r) => r.turnosConMensajes === 1, tx('matias', 'mendoza'), tx('argentina', 'envi')], no: [(r) => veces(BIENVENIDAS, r) > 1] },
   'CB-47': { debe: [alg(/de nada/, /a (tu|su) disposicion/, /cuando quieras/, /escribime/, /escribeme/)], no: [tx(/tenemos aires acondicionados, televisores/, /que producto buscas/)] },
@@ -114,7 +117,7 @@ export const JUECES: Record<string, Juez> = {
   'CB-52': { debe: [alg(niega(ORA + 'lidimi'), niegaDespues('lidimi'), /lidimi(?:[^.\n]|\.\d)*no es (una )?marca que (trabaj|manej|vend)/, /lidimi(?:[^.\n]|\.\d)*no (lo |la |los |las )?(trabajamos|manejamos|vendemos|tenemos|ofrecemos)/), alg(/(solo|unicamente)(?:[^.\n]|\.\d)*jbl/), tx('recepcion', 'mayor')], no: [y(tx('jbl'), no(tx('lidimi'))), no(alg(/mayor/, /volumen/))] },
   'CB-53': { debe: [alg(/no (contamos|tenemos|hay)(?:[^.\n]|\.\d)*(tcl|55|mini led)/, niega(ORA + '(?:tcl|55|mini led)'), /tcl(?:[^.\n]|\.\d)*\bno en (55|mini led)/, niegaDespues('tcl')), pb(TCL65, LG55, X85)], no: [y(alg(/\blg\b/, /xiaomi/), no(alg(/no (contamos|tenemos|hay)/)))] },
   'CB-54': { debe: [y(alg(niega(ORA + 'philips'), niegaDespues('philips')), tx('58')), pa(LG55, TCL65)], no: [(r) => veces(BIENVENIDAS, r) > 1, y(alg(/\blg\b/), no(tx('philips')))] },
-  'CB-55': { debe: [alg(/no (los |las )?(tenemos|contamos|hay)/, /exactos no/), pb(P330, B4, A12I, IKA)], no: [y(alg(/partybox 330/, /ika 18/), no(alg(/no (los |las )?(tenemos|contamos|hay)/, /exactos no/)))] },
+  'CB-55': { debe: [alg(/no (los |las )?(tenemos|contamos|hay)/, /exactos no/), y(o(pb(P130), pb(P330), pb(P520), pb(B4)), o(pb(A12I), pb(IKA), pb(A12), pb(A18)))], no: [y(alg(/partybox 330/, /ika 18/), no(alg(/no (los |las )?(tenemos|contamos|hay)/, /exactos no/)))] },
   'CB-56': { debe: [tx(/refrigerador|heladera/, 'dispens'), tx('jbl', /boombox|partybox/), tx('lg nanocell 55'), alg(/ars \d/)], no: [alg(/no tenemos refri/), alg(/no vendemos bafles/), alg(/no tenemos tele/), alg(NIEGA)] },
   'CB-57': { debe: [(r) => !/anul/.test(T(r)) && !r.qr, tx('comprobante', /recib|lleg/, /verific|revis|recepcion/)], no: [alg(/el qr anterior quedo anulado/, /actualice tu pedido/), alg(/cuentame por escrito que modelo/), (r) => new Set(r.cuerpos).size < r.cuerpos.length] },
   'CB-58': { debe: [tx('santa cruz', 'potosi'), alg(/(confirm|correcto)[^?]*\?/)], no: [tx(/departamento: santa cruz/, /ciudad: potosi/), alg(/\[ci\]/, /\[cel\]/)] },
