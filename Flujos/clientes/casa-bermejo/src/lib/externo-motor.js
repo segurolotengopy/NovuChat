@@ -234,10 +234,11 @@ const vxTi = new Proxy({}, { get: (_, k) => { if (vxTiInst === null) vxTiInst = 
 // EL CONTEXTO DEL TURNO: lo que cambia en cada turno (fecha, entrega, tienda, pedido, notas, datos de entrega, coincidencias, catálogo vivo y descripciones). Va delante del mensaje del cliente, NO en el bloque estable.
 function vxContextoTurno(c) {
   const f = c.ficha;
-  const ids = vcSeleccion(c.vendibles, c.plan.textoCliente, f, { max: 15, palabras: VX_PALABRAS });
+  const textoCliente = vxTextoParaElModelo(c);   // lo que el cliente escribió, aunque «Decidir turno» lo haya dejado vacío (ver `vxTextoParaElModelo`)
+  const ids = vcSeleccion(c.vendibles, textoCliente, f, { max: 15, palabras: VX_PALABRAS });
   const porId = new Map(c.vendibles.map((v) => [v.id, v]));
   // Las piezas que el cliente nombra van PRIMERO y con su descripción, aunque la selección por palabras no las haya traído.
-  const idsCoinc = vxCz.idsCoincidencias(c.plan.textoCliente, c.vendibles);
+  const idsCoinc = vxCz.idsCoincidencias(textoCliente, c.vendibles);
   const idsDesc = idsCoinc.concat(ids.filter((x) => !idsCoinc.includes(x))).slice(0, 15);
   const descripciones = idsDesc.map((id) => { const v = porId.get(id); return id + ': ' + v.nombre + (v.descripcion ? ' — ' + cbLinea(v.descripcion, idsCoinc.includes(id) ? 300 : 160) : ''); });   // B11 (15/12/2026): la pieza que el cliente NOMBRA lleva su ficha más larga (las especificaciones vienen después del párrafo inicial)
   const carrito = vcLineas(f.carrito, c.vendibles).lineas;
@@ -247,7 +248,10 @@ function vxContextoTurno(c) {
   const notaCarrito = typeof c.plan.notaCarrito === 'string' ? cbLinea(c.plan.notaCarrito, 600) : '';   // la «Nota:» del carrito del sitio (`plan.notaCarrito`, la fija «Decidir turno»): el modelo la responde PRIMERO y no se repite entre las notas sobre los modelos (Ajuste de Silvana n.º 2)
   const notas = Array.from(new Set(carrito.filter((l) => l.detalle).map((l) => l.detalle).concat(f.nota && cbLinea(f.nota, 600) !== notaCarrito ? [f.nota] : [])));
   const otros = Array.isArray(c.vendiblesOtroMercado) ? c.vendiblesOtroMercado : [];   // catálogo VIVO compacto (pieza común `kx*`, Ajuste de Silvana n.º 6): con el precio de la otra moneda si «Traer catálogo del otro mercado» corrió
-  const catalogoVivo = kxCatalogoCompacto(c.vendibles, otros, { sinStock: f2('b.catalogoSinStock'), sinCategoria: f2('b.catalogoSinCategoria'), monedaPorOmision: ar ? 'ARS' : 'BOB' });
+  // La otra moneda que el cliente PIDIÓ (CB-03, CB-04): el precio en las DOS monedas (la de su país primero) de las piezas que nombra o, si no nombra ninguna, de las dos últimas de las que se habló (`mostrados`), junto a las coincidencias, para que el modelo no lo pase por alto entre las líneas del catálogo (solo si «Traer catálogo del otro mercado» corrió, es decir, si la pidió).
+  const precioOtraMoneda = otros.length ? (idsCoinc.length ? idsCoinc.slice(0, 4) : (Array.isArray(f.mostrados) ? f.mostrados.slice(-2) : [])).map((id) => { const o = otros.find((x) => x.id === id), v = porId.get(id); return o && v ? v.nombre + ': ' + kxPrecio(v, ar ? 'ARS' : 'BOB') + ' / ' + kxPrecio(o, ar ? 'BOB' : 'ARS') : ''; }).filter((x) => x !== '').join('; ') : '';
+  const agotados = c.respCatalogo ? cxAgotados(c.respCatalogo, c.vendibles) : [];   // las piezas que el catálogo tiene y hoy no se venden: salen con stock 0 y sin precio (el prompt de Silvana manda decir «temporalmente agotado» según el stock vivo)
+  const catalogoVivo = kxCatalogoCompacto(c.vendibles, otros, { sinStock: f2('b.catalogoSinStock'), sinCategoria: f2('b.catalogoSinCategoria'), monedaPorOmision: ar ? 'ARS' : 'BOB' }, agotados);
   return f2('b.contextoTitulo') + '\n' + f2('b.promptAhora', { FECHA: utFechaLaPaz(c.ahora) })
     + (c.modos.length ? '\n' + f2('b.promptModos', { MODOS: c.modos.join(', ') }) : '\n' + f2('b.promptSinModos'))
     + '\n' + vxTi.datosParaPrompt(c.base, c.cfg, c.respCatalogo)
@@ -256,7 +260,8 @@ function vxContextoTurno(c) {
     + (notas.length ? '\n' + f2('b.promptNotas', { NOTAS: '<<<' + notas.join(' | ').replace(/[<>]/g, ' ') + '>>>' }) : '')
     + '\n' + f2('b.promptEntrega', { DATOS: e.modo || e.ciudad || e.nombre || e.departamento || e.provincia || e.direccion || e.documento ? '<<<' + [e.modo, e.provincia !== '' ? e.provincia : vxTituloDeId(e.departamento), e.ciudad, e.direccion, e.aclaracion, e.nombre, e.documento ? f2('b.promptDocumentoRecibido') : ''].filter((x) => x !== '').join(' · ').replace(/<<<|>>>/g, ' ') + '>>>' : f2('b.promptEntregaNinguno') })
     + (faltan.length ? '\n' + f2('b.promptFaltan', { FALTAN: faltan.join(', ') }) : '')
-    + '\n\n' + f2('b.promptCoincidencias', { COINCIDENCIAS: vxCz.coincidencias(c.plan.textoCliente, c.vendibles) })
+    + '\n\n' + f2('b.promptCoincidencias', { COINCIDENCIAS: vxCz.coincidencias(textoCliente, c.vendibles) })
+    + (precioOtraMoneda !== '' ? '\n' + f2('b.promptOtraMonedaPedida', { PRECIOS: precioOtraMoneda }) : '')
     + '\n\n' + f2('b.promptCatalogoVivo', { MONEDA: f2(ar ? 'b.promptMonedaAR' : 'b.promptMonedaBO') }) + (otros.length ? ' ' + f2('b.promptCatalogoVivoOtra', { MONEDA: f2(ar ? 'b.promptMonedaBO' : 'b.promptMonedaAR') }) : '') + '\n' + catalogoVivo
     + (descripciones.length ? '\n\n' + f2('b.promptDescripciones') + '\n' + descripciones.join('\n') : '') + (c.base && typeof c.base.campanaGuia === 'string' && c.base.campanaGuia !== '' && typeof c.base.campanaArea === 'string' && c.base.campanaArea !== '' && idsCoinc.some((id) => vcNorm(String(porId.get(id).area || '')).includes(vcNorm(c.base.campanaArea))) ? '\n\n' + f2('b.promptGuia', { GUIA: '<<<' + cbLinea(c.base.campanaGuia, 1500).replace(/[<>]/g, ' ') + '>>>' }) : '');   // B11: la guía del comercio (dato `campanaGuia`) solo cuando el cliente nombra una pieza del área de la campaña
 }
@@ -281,10 +286,24 @@ const VX_ESQUEMA_RESPUESTA = Object.assign({}, FV_ESQUEMA_RESPUESTA, {
 });
 // EL CUERPO de la llamada al modelo (forma de Gemini; `mdPedido`, de `core/modelo/proveedor.js`, lo convierte a Anthropic), repartido para la CACHÉ DE PROMPT (Ajuste de Silvana n.º 6, botón de Andres 17/12/2026): `systemInstruction` lleva SOLO el bloque estable (`vxPromptEstable`) y el
 // último turno del cliente lleva su mensaje (parte 0) y el CONTEXTO DEL TURNO (parte 1, `vxContextoTurno`). El historial del modelo va en el MISMO formato que se le pide (`{"texto": …}`): en texto plano imitaba el texto plano y respondía sin JSON (#1032 de Walisuma).
+// EL TEXTO DEL CLIENTE QUE VE EL MODELO: `plan.textoCliente`. Una consulta de catálogo pura («¿qué tamaños de freezer tienen y precios?») la deja VACÍA «Decidir turno» (`textoDelTurno = intencion.resto`) aunque el turno siga al modelo (con el método libre y una palabra de precio o tamaño);
+// entonces el modelo recibía `<<<>>>` y saludaba sin responder (CB-17). Con el texto vacío, y solo si el turno no es una pregunta de la tienda (esa la antepone «Armar mensajes»), se le da el mensaje del cliente tal como lo leyó el flujo: la ráfaga agrupada o el texto normalizado, sin la nota del sitio.
+function vxTextoParaElModelo(c) {
+  const texto = String(c.plan.textoCliente || '');
+  if (texto.trim() !== '' || typeof cnPrimero !== 'function') return texto;
+  const t = cnPrimero('Normalizar entrada') || {};
+  if (t.categoria !== 'conversacion' || t.seleccionId) return texto;
+  const rafaga = cnPrimero('Agrupar ráfaga') || {};
+  const agrupado = typeof rafaga.textoDelTurno === 'string' && rafaga.textoDelTurno.trim() !== '' ? rafaga.textoDelTurno : '';
+  const completo = vxNs.sinNotaDelSitio(agrupado !== '' ? fvTextoAgrupado(agrupado) : cbLinea(t.texto, 1500));
+  if (completo.trim() === '') return texto;
+  const pTienda = vxTi.preguntaDeTienda(completo, false);
+  return pTienda.ubicacion || pTienda.horario ? texto : completo;
+}
 function vxCuerpoModelo(c) {
   const temp = Number(c.base && c.base.temperatura);
   const generacion = { temperature: Number.isFinite(temp) && temp >= 0 && temp <= 1 ? temp : 0.4, maxOutputTokens: 900, responseMimeType: 'application/json', responseSchema: VX_ESQUEMA_RESPUESTA };
-  return kxCuerpo(vxPromptEstable(c), kxContenidos(c.ficha.hist, vxContextoTurno(c), cbLinea(String(c.plan.textoCliente || '').replace(/<<<|>>>/g, ' '), 1500), 1500), generacion);
+  return kxCuerpo(vxPromptEstable(c), kxContenidos(c.ficha.hist, vxContextoTurno(c), cbLinea(vxTextoParaElModelo(c).replace(/<<<|>>>/g, ' '), 1500), 1500), generacion);
 }
 // `vxModelo(base)` (el modelo es DATO del comercio, `modelo` de «Config base») vive en `externo-base.js` (agente A); el integrador quitó aquí la copia del agente B, que repetía la función.
 // Lo que queda en la memoria de la charla: sin números largos (un documento, un teléfono) ni enlaces.
