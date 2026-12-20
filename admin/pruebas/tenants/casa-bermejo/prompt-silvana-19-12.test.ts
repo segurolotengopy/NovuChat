@@ -31,6 +31,15 @@ describe('el prompt de Haiku es el instructivo de Silvana del 19/12', () => {
     expect(p).toContain('SALIDA. Responde SOLO un objeto JSON');
     expect(p).toContain('quiereHablar');
   });
+  it('las correcciones de Silvana (19/12, noche) mandan: tú, 5 transportadoras, pagos por país y sin anular con comprobante', () => {
+    expect(p).not.toMatch(/Vía Cargo|Mercado Pago|(?<!nunca ")\bvos\b|tenés|preferís|Acá tenés/);
+    expect(p).toContain('Andreani, Buspack, Centerpack, Balut o Flecha Carga');
+    expect(p).toContain('Bolivia: únicamente QR en Bolivianos (Bs).');
+    expect(p).toContain('Argentina: únicamente transferencia por alias en Pesos Argentinos (ARS).');
+    expect(p).toContain('si ya envió el comprobante o está en revisión, no se anula');
+    expect(p).toContain('Nunca des precios en dólares');
+    expect(p).toContain('JBL Boombox 4 (Azul, Camuflado y Negro)');
+  });
   it('el enlace del grupo sale del dato `grupoEnlace`', () => {
     expect(p).toContain('`' + GRUPO + '`');
   });
