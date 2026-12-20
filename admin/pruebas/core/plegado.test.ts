@@ -8,7 +8,7 @@
  *   2. cada copia pliegue IGUAL que `pgPlegar`, sobre un corpus con disfraces y con textos legítimos;
  *   3. negando: cada red de pago, con su forma canónica, rechaza los disfraces y deja salir lo legítimo («el comprobante llegó y los datos coinciden»);
  *   4. negando, en el FLUJO ARMADO de cada comercio que usa la red (Casa Bermejo, Walisuma, Q'Taco y sus variantes de prueba y ensayo, el chat de
- *      NovuChat y la captación): el código que va en cada nodo lleva la tabla nueva y, evaluado tal cual sale del JSON, rechaza los disfraces.
+ *      NovuChat, la captación, el Demo B y el demo de CEAMI): el código que va en cada nodo lleva la tabla nueva y, evaluado tal cual sale del JSON, rechaza los disfraces.
  * Mensajes por conversación: 0 agregados, 0 quitados (solo cambia cómo se COMPARA; el texto que sale nunca se pliega).
  */
 import { readFileSync } from 'node:fs';
@@ -135,6 +135,8 @@ const FLUJOS: Record<string, string[]> = {
   Walisuma: ['Flujos/clientes/walisuma/walisuma.json', 'Flujos/clientes/walisuma/walisuma.prueba.json'],
   "Q'Taco (venta mínima)": ['Flujos/clientes/venta-minima/venta-minima.qtaco.json', 'Flujos/clientes/venta-minima/venta-minima.qtaco-3727.json', 'Flujos/clientes/venta-minima/venta-minima.prueba.json', 'Flujos/clientes/venta-minima/venta-minima.ensayo-demo-a.json'],
   'Chat de NovuChat': ['Flujos/clientes/novuchat/chat-novuchat.novuchat.json', 'Flujos/clientes/novuchat/chat-novuchat.prueba.json', 'Flujos/clientes/novuchat/chat-novuchat.ensayo-demo-a.json'],
+  'Demo B (venta y cobro de demostración)': ['Flujos/clientes/demo-b/demo-b-venta-cobro.json'],
+  'CEAMI (demo)': ['Flujos/clientes/ceami-demo/ceami-demo.json'],
   'Captación (experimental)': ['Flujos/experimental/captacion-minima/captacion-minima.novuchat.json', 'Flujos/experimental/captacion-minima/captacion-minima.prueba.json'],
 };
 // Del código de un nodo: la línea `const <P>_<nombre> = …;` y la función `function <canon>(t) { … }` (cierra con la primera «\n}» de nivel cero).
