@@ -429,6 +429,20 @@ function rxCorregirPrecios(texto, piezas, monto, precios) {
     let m;
     while ((m = re.exec(t)) !== null) montos.push({ i: m.index, fin: m.index + m[0].replace(/\.$/, '').length, c: mtCentavos(m[1] || m[2]), moneda: moneda });   // el punto final de «N Bs.» cierra la oración: no es del importe
   }
+  // En un rango («3.000 a 4.920 Bs», «Bs 3.000 a 4.920») el extremo sin moneda también es un importe de esa moneda.
+  const NUM = String.raw`(\d[\d.,]{0,14}\d|\d)`;
+  const SEP = String.raw`\s*(?:a|y|hasta|-|–)\s*`;
+  for (const [re, ini] of [[new RegExp(String.raw`(?<![\d.,])` + NUM + SEP + NUM + String.raw`\s*\b(bs|bob|ars)\b`, 'gi'), 'pre'], [new RegExp(String.raw`\b(bs|bob|ars)\.?\s*` + NUM + SEP + NUM + String.raw`(?![\d.,])`, 'gi'), 'pos']]) {
+    let r;
+    while ((r = re.exec(t)) !== null) {
+      const w = ini === 'pre' ? r[3] : r[1];
+      const moneda = /^ars$/i.test(w) ? 'ARS' : 'BOB';
+      const a = ini === 'pre' ? r[1] : r[2], b = ini === 'pre' ? r[2] : r[3];
+      const k1 = ini === 'pre' ? r.index : r.index + r[0].indexOf(a, r[1].length);
+      if (ini === 'pre') montos.push({ i: k1, fin: k1 + a.length, c: mtCentavos(a), moneda: moneda, rango: true });
+      else { const k2 = r.index + r[0].length - b.length; montos.push({ i: k2, fin: k2 + b.length, c: mtCentavos(b), moneda: moneda, rango: true }); }
+    }
+  }
   montos.sort((a, b) => a.i - b.i);
   const cambios = [];
   let desde = 0;
@@ -441,8 +455,10 @@ function rxCorregirPrecios(texto, piezas, monto, precios) {
     desde = mo.fin;
     if (mejor === null || mo.c === null) continue;
     const precio = mejor.v.precios !== null && typeof mejor.v.precios === 'object' ? mejor.v.precios[mo.moneda] : undefined;
+    // El importe se atribuye a la pieza NOMBRADA EN LA MISMA ORACIÓN y se corrige aunque sea el precio de otra pieza («TCL 65 cuesta Bs 4.920», que es del LG 55). Si el nombre quedó en una oración anterior (nombre abreviado, otro tema), un importe que es el de alguna pieza no se toca.
+    const mismaOracion = !/[!?\n;]|\.(?=\s|$)/.test(t.slice(mejor.k + mejor.v.nombre.length, mo.i));
     const esDeAlguna = precios && Array.isArray(precios[mo.moneda]) && precios[mo.moneda].indexOf(mo.c) >= 0;
-    if (Number.isSafeInteger(precio) && precio > 0 && precio !== mo.c && !esDeAlguna) cambios.push({ i: mo.i, fin: mo.fin, nuevo: monto(precio, mo.moneda) });
+    if (Number.isSafeInteger(precio) && precio > 0 && precio !== mo.c && (mismaOracion || !esDeAlguna)) cambios.push({ i: mo.i, fin: mo.fin, nuevo: monto(precio, mo.moneda) });
   }
   let salida = t;
   for (const x of cambios.reverse()) salida = salida.slice(0, x.i) + x.nuevo + salida.slice(x.fin);
