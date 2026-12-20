@@ -57,3 +57,32 @@ describe('método del texto libre: el texto de Haiku que lista freezers no lleva
     expect(t).toContain(pl('Estos son los productos de Freezers'));
   });
 });
+
+// Regla 5 con las formas reales de Haiku (corrida real del 19/12/2026, CB-03 y CB-04): «lo confirmo/confirmamos con recepción» y «lo confirma nuestro equipo de recepción» son promesas a recepción:
+// el texto sale ENTERO y el turno pasa con recepción (aviso y botón). Sin promesa («no manejamos dólares»), sale sin aviso.
+const REAL = [
+  'Los precios van en Bs. Si quieres el equivalente exacto en dólares, lo confirmo con recepción.',
+  'Los precios van en pesos. Si necesitas el equivalente en dólares, lo confirmamos con recepción.',
+  'Los precios van en pesos. Si necesitas el equivalente en otra moneda, lo confirma nuestro equipo de recepción a la cotización oficial del día.',
+];
+function turnoAviso(dice: string) {
+  const m = crear({ catalogo: catalogoOk({ tienda: TIENDA }, PIEZAS), modeloDice: modelo(dice), telefonosDePrueba: BETO, base: { textoLibreParaTodos: 'true' } });
+  const t = hablar(m, ANA, mTexto('¿me lo pasas en otra moneda?'));
+  return { txt: pl(textos(t).join('\n')), avisos: t.avisos.length, boton: JSON.stringify(t.mensajes.map((x) => x.payload)).includes('cta_url') };
+}
+describe('método del texto libre · regla 5: las promesas reales de Haiku pasan con recepción', () => {
+  for (const dice of REAL) {
+    it(`afirmada: sale entero, con aviso y botón: ${dice.slice(-60)}`, () => {
+      const r = turnoAviso(dice);
+      expect(r.txt).toContain(pl(dice.split('. ')[0]!));
+      expect(r.txt).toContain(pl(dice.split('. ').slice(1).join('. ').replace(/\.$/, '')));
+      expect(r.avisos).toBeGreaterThan(0);
+      expect(r.boton).toBe(true);
+    });
+  }
+  it('NEGADA: «no manejamos dólares» sin promesa sale tal cual y sin aviso', () => {
+    const r = turnoAviso('Los precios van en Bs. No manejamos dólares.');
+    expect(r.txt).toContain(pl('No manejamos dólares.'));
+    expect(r.avisos).toBe(0);
+  });
+});

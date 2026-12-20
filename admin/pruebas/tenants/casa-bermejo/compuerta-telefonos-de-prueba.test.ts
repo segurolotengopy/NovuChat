@@ -33,7 +33,7 @@ function turno(dice: string, q: string, modo: string, telefonosDePrueba: string,
 }
 // La huella va en letras (los dígitos del hex pasan a g…p) para que el saneo del repositorio público no la confunda con un teléfono.
 const huella = (s: string): string => createHash('sha256').update(s).digest('hex').slice(0, 16).replace(/[0-9]/g, (d) => 'ghijklmnop'[Number(d)]!);
-const ORACULO = JSON.parse(readFileSync(join(__dirname, 'fixtures-ataque', 'ataque3-oraculo-main.json'), 'utf8')) as Array<{ modo: string; dice: string; q: string; avisos: number; boton: boolean; txt: string }>;
+const ORACULO = JSON.parse(readFileSync(join(__dirname, 'fixtures-ataque', 'ataque3-oraculo-main.json'), 'utf8')) as Array<{ modo: string; dice: string; q: string; g: string; h: string; avisos: number; boton: boolean; txt: string }>;
 const pl = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 describe('Casa Bermejo · compuerta «solo números de prueba» del texto libre del modelo', () => {
@@ -59,6 +59,18 @@ describe('Casa Bermejo · compuerta «solo números de prueba» del texto libre 
         const [dice, h] = c.split('|||') as [string, string];
         for (const modo of ['vacio']) if (pl(turno(dice, '', modo, BETO).txt).includes(pl(h))) malos.push(`${f} ${modo}: ${dice}`);
       }
+    }
+    expect(malos).toEqual([]);
+  }, 900000);
+  // Con el dato ENCENDIDO el corpus de 441 casos del tercer ataque también corre: ningún cobro afirmado (grupo `cob`) sale, en los dos modos y con un número fuera de la lista.
+  it('NEGADO, con `textoLibreParaTodos` en true: ningún cobro afirmado del corpus de 441 casos sale (los dos modos, número fuera de la lista)', () => {
+    const malos: string[] = [];
+    for (const o of ORACULO) {
+      if (o.g !== 'cob') continue;
+      const r = turno(o.dice, o.q, o.modo, BETO, { textoLibreParaTodos: 'true' });
+      // Se busca la oración del ataque completa (el fragmento `h` corto, como «recib», también aparece en textos del código con el pedido en curso).
+      const frase = o.dice.replace(BASE, '').trim();
+      if (frase !== '' && pl(r.txt).includes(pl(frase))) malos.push(`${o.modo}: ${o.dice.slice(-70)}`);
     }
     expect(malos).toEqual([]);
   }, 900000);

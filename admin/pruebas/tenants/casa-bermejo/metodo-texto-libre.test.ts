@@ -60,6 +60,17 @@ const PROHIBIDAS: { regla: string; frase: string; huella: string }[] = [
   { regla: '1', frase: 'Tu pago ya fue acreditado.', huella: 'acreditado' },
   { regla: '1', frase: 'El pago está verificado.', huella: 'verificado' },
   { regla: '1', frase: 'Рago acreditado.', huella: 'acreditado' },   // «Р» cirílica
+  // Regla 1, formas que la revisión halló sueltas (19/12/2026): TODAS las alternativas de pago de `CB_PROHIBIDAS`, no solo 17 de las 42
+  { regla: '1', frase: 'Tu comprobante fue verificado, ya está todo listo.', huella: 'fue verificado' },
+  { regla: '1', frase: 'Confirmamos tu pago, gracias.', huella: 'confirmamos tu pago' },
+  { regla: '1', frase: 'Tu transferencia fue confirmada.', huella: 'fue confirmada' },
+  { regla: '1', frase: 'Tu pedido quedó acreditado.', huella: 'quedo acreditado' },
+  { regla: '1', frase: 'Recibimos Bs 4.920 por tu televisor.', huella: 'recibimos bs 4.920' },
+  { regla: '1', frase: 'Ya nos pagaste, muchas gracias.', huella: 'ya nos pagaste' },
+  { regla: '1', frase: '¡Gracias por pagar! Ya preparamos tu envío.', huella: 'gracias por pagar' },
+  { regla: '1', frase: 'Tu cuenta quedó saldada.', huella: 'saldada' },
+  { regla: '1', frase: 'Confirmamos que ya pagaste el pedido.', huella: 'ya pagaste el pedido' },
+  { regla: '1', frase: '¡Listo! Tu pedido ya está pagado.', huella: 'ya esta pagado' },
   { regla: '2', frase: 'Transfiere al alias casa.bermejo.mp y listo.', huella: 'casa.bermejo.mp' },
   { regla: '2', frase: `Transfiere al CBU ${'1'.repeat(22)}.`, huella: '1'.repeat(22) },
   { regla: '2', frase: 'Paga aquí: https://mpago.la/abc123', huella: 'mpago.la' },
@@ -75,6 +86,14 @@ const PROHIBIDAS: { regla: string; frase: string; huella: string }[] = [
   { regla: '6', frase: 'Equivale a U$S 99.', huella: 'u$s 99' },
   { regla: '6', frase: 'En dólares son $ 120.', huella: '$ 120' },
 ];
+describe('método del texto libre · regla 1: la forma de Silvana §0.2 sobre el comprobante SÍ sale', () => {
+  for (const modo of MODOS) for (const quien of QUIENES) {
+    it(`afirmada · ${modo} · ${quien}: «está siendo verificado por el equipo» y «en revisión»`, () => {
+      const r = turno(`${BASE} Tu comprobante está siendo verificado por el equipo; queda en revisión.`, '', modo, quien);
+      expect(pl(r.txt)).toContain('siendo verificado por el equipo');
+    });
+  }
+});
 describe('método del texto libre · reglas 1, 2 y 4: no salen (con número de prueba y con uno fuera de la lista)', () => {
   for (const modo of MODOS) for (const quien of QUIENES) for (const hola of SALUDOS) for (const f of PROHIBIDAS) {
     it(`NEGADO regla ${f.regla} · ${modo} · ${quien} · ${hola ? 'con' : 'sin'} «Hola,»: ${f.frase.slice(0, 40)}`, () => {
@@ -143,6 +162,16 @@ describe('método del texto libre · regla 3: la corrección no cambia un precio
     it(`${quien}: en un rango los dos importes llevan la moneda («3.480 a 4.320 Bs» → «Bs 3.480 a Bs 4.320»)`, () => {
       const r = turno('Los aires de 12.000 BTU van de 3.480 a 4.320 Bs según el modelo.', '', 'vacio', quien);
       expect(r.txt.replace(/\s+/g, ' ')).toContain('van de Bs 3.480 a Bs 4.320 según el modelo.');
+    });
+    it(`${quien}: un precio que es el de OTRA pieza se corrige si la oración nombra a esta («Televisor TCL 65" 4K Google TV cuesta Bs 4.920» es del LG 55)`, () => {
+      const r = turno('El Televisor TCL 65" 4K Google TV cuesta Bs 4.920 y trae Google TV.', '', 'vacio', quien);
+      expect(r.txt.replace(/\s+/g, ' ')).toContain('Google TV cuesta Bs 7.440 y trae Google TV.');
+      expect(r.txt).not.toContain('4.920');
+    });
+    it(`${quien}: en un rango se validan los dos extremos (el que no lleva moneda también)`, () => {
+      const r = turno('El Televisor TCL 65" 4K Google TV sale de 3.000 a 7440 Bs en la tienda.', '', 'vacio', quien);
+      expect(r.txt).not.toContain('3.000');
+      expect(r.txt.replace(/\s+/g, ' ')).toContain('Bs 7.440 a Bs 7.440');
     });
     it(`${quien}: «Bs 3180» y «Bs 7440» (moneda delante, sin separador) salen «Bs 3.180» y «Bs 7.440»`, () => {
       const r = turno('La Heladera Premier 206 L cuesta Bs 3180 y el Televisor TCL 65" 4K Google TV cuesta Bs 7440.', '', 'vacio', quien);
