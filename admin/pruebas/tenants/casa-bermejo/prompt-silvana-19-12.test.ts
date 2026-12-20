@@ -40,6 +40,14 @@ describe('el prompt de Haiku es el instructivo de Silvana del 19/12', () => {
     expect(p).toContain('Nunca des precios en dólares');
     expect(p).toContain('JBL Boombox 4 (Azul, Camuflado y Negro)');
   });
+  it('las Reglas de Oro repiten, literal de Silvana, el precio final y las reservas del Live, y resaltan la anulación y el tuteo (tanda de 29 casos, 20/12)', () => {
+    const oro = p.slice(p.indexOf('#### 0.'), p.indexOf('#### 1.'));
+    expect(oro).toContain('«Aclara con transparencia que el precio publicado en el catálogo corresponde al **equipo**; aparte se suma el costo del envío»');
+    expect(oro).toContain('«comparte primero los datos verificados que sí tienes y ofrece confirmar ese detalle puntual con recepción sin inventar»');
+    expect(oro).toContain('**Si dice *"ya no lo quiero"* o *"anula mi pedido"*, acéptalo con amabilidad sin insistir con el pago.**');
+    expect(oro).toContain('**Trata al cliente siempre de "tú", en Bolivia y en Argentina (nunca "vos")**');
+    expect(oro).toContain('Sigue siempre estas 5 reglas');
+  });
   it('el enlace del grupo sale del dato `grupoEnlace`', () => {
     expect(p).toContain('`' + GRUPO + '`');
   });

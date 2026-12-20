@@ -90,11 +90,11 @@ function vxAlternativas(fuente) {
 }
 // REGLA 1 (CLAUDE.md prohibición 3; Silvana §0.4 y §0.2): TODAS las alternativas de pago de `CB_PROHIBIDAS` (pagado, saldado, «ya nos pagó», «gracias por pagar», «recibimos Bs N», «confirmamos que ya pagó»…), sin las PROMESAS (regla 5: preparar, avisar,
 // «en camino», llamar, escribir, consultar, reservar, «lo confirmo»), que respalda el pase con recepción. Las palabras sueltas (validado, confirmado, acreditado, verificado, «confirmamos tu…») cuentan en una oración que habla de un pago, un comprobante, un pedido o una cuenta,
-// salvo las formas de Silvana (§0.2 y §0.4): «está siendo verificado por el equipo», «en revisión» y «pago total confirmado antes del despacho» (la política del chat, no un hecho).
+// salvo las formas EXACTAS de Silvana (§0.2 y §0.4): «está siendo verificado por el equipo», «en revisión» y «pago total confirmado antes del despacho» (la política del chat, no un hecho). Se quita SOLO ese fragmento y lo que queda se vuelve a mirar (revisión ronda 2, 20/12/2026); «acredit» no tiene excepción.
 const VX_PAGO_SUELTAS = /^(?:validad|confirmad|acreditad|verificad|acredit|confirm\(amos)/;
 const VX_PAGO_PROMESAS = /prepar|avisa|en camino|llama|escribir|consulto|reservad|reserva|reservamos|\(\?:te\|le\|les\|se\|lo\|la\|ya\)/;
 const VX_PAGO_TEMA = /\b(?:pago|pagos|pagado|pagada|pagaste|pagamos|pagar|transferencia|deposito|abono|dinero|plata|monto|comprobante|pedido|compra|cuenta|cobro|saldo)\b/;
-const VX_PAGO_REVISION = /pago total confirmad|confirmad[oa]s? antes (?:del|de) (?:despacho|envio)|siendo (?:verificad|validad|revisad|comprobad)|en revision|(?:lo|la) (?:verifica|revisa|valida)n?\b|a la espera de (?:la )?(?:verificacion|revision)/;
+const VX_PAGO_REVISION = /(?:con )?pago total confirmado antes del despacho|esta siendo (?:verificad|revisad)[oa] por (?:el|nuestro) equipo(?: de recepcion)?|en revision/g;
 let VX_PAGO_SUELTO_RE = null;
 function vxPagoPorRegex(texto) {
   if (VX_PAGO_AFIRMADO === null) {
@@ -104,7 +104,7 @@ function vxPagoPorRegex(texto) {
   }
   const n = cbCanon(texto);
   if (VX_PAGO_AFIRMADO.test(n)) return true;
-  return n.split(/[.!?\n]+/).some((o) => VX_PAGO_SUELTO_RE.test(o) && VX_PAGO_TEMA.test(o) && !VX_PAGO_REVISION.test(o));
+  return n.split(/[.!?\n]+/).some((o) => /acredit/.test(o) || (VX_PAGO_SUELTO_RE.test(o.replace(VX_PAGO_REVISION, ' ')) && VX_PAGO_TEMA.test(o)));
 }
 function vxAfirmaPagoRecibido(texto) { return vxPagoPorRegex(texto); }
 // REGLA 2 — alias bancarios, CBU, número de cuenta, enlaces de pago o QR escritos por el modelo. Fuente: Silvana §0.4 («Nunca escribas alias bancarios, enlaces de pago ni QR inventados (los genera el código)»).

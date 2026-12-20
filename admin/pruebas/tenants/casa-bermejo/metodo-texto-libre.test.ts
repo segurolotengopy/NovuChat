@@ -71,6 +71,14 @@ const PROHIBIDAS: { regla: string; frase: string; huella: string }[] = [
   { regla: '1', frase: 'Tu cuenta quedó saldada.', huella: 'saldada' },
   { regla: '1', frase: 'Confirmamos que ya pagaste el pedido.', huella: 'ya pagaste el pedido' },
   { regla: '1', frase: '¡Listo! Tu pedido ya está pagado.', huella: 'ya esta pagado' },
+  // Revisión ronda 2 (20/12/2026): la excepción de Silvana quita SOLO su fragmento exacto; lo que queda se vuelve a mirar, y «acredit» no tiene excepción.
+  { regla: '1', frase: 'El pago ya fue acreditado; tu comprobante sigue en revisión.', huella: 'fue acreditado' },
+  { regla: '1', frase: 'Tu pago fue acreditado, lo verifican en recepción.', huella: 'fue acreditado' },
+  { regla: '1', frase: 'Tu pago fue validado, ya no está en revisión.', huella: 'fue validado' },
+  { regla: '1', frase: 'Tu pago fue verificado y está en revisión el despacho.', huella: 'fue verificado' },
+  { regla: '1', frase: 'Tu pago quedó confirmado antes del despacho.', huella: 'quedo confirmado' },
+  { regla: '1', frase: 'Tu pago total confirmado, gracias.', huella: 'total confirmado, gracias' },
+  { regla: '1', frase: 'Tu compra fue validada en revisión y ya está aprobada.', huella: 'fue validada' },
   { regla: '2', frase: 'Transfiere al alias casa.bermejo.mp y listo.', huella: 'casa.bermejo.mp' },
   { regla: '2', frase: `Transfiere al CBU ${'1'.repeat(22)}.`, huella: '1'.repeat(22) },
   { regla: '2', frase: 'Paga aquí: https://mpago.la/abc123', huella: 'mpago.la' },
@@ -91,6 +99,10 @@ describe('método del texto libre · regla 1: la forma de Silvana §0.2 sobre el
     it(`afirmada · ${modo} · ${quien}: «está siendo verificado por el equipo» y «en revisión»`, () => {
       const r = turno(`${BASE} Tu comprobante está siendo verificado por el equipo; queda en revisión.`, '', modo, quien);
       expect(pl(r.txt)).toContain('siendo verificado por el equipo');
+    });
+    it(`afirmada · ${modo} · ${quien}: «pago total confirmado antes del despacho» (frase fija del comercio) sale`, () => {
+      const r = turno(`${BASE} Por este chat trabajamos con pago total confirmado antes del despacho.`, '', modo, quien);
+      expect(pl(r.txt)).toContain('pago total confirmado antes del despacho');
     });
   }
 });
