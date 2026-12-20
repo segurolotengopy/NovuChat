@@ -48,6 +48,16 @@ describe('el prompt de Haiku es el instructivo de Silvana del 19/12', () => {
     expect(oro).toContain('**Trata al cliente siempre de "tú", en Bolivia y en Argentina (nunca "vos")**');
     expect(oro).toContain('Sigue siempre estas 5 reglas');
   });
+  it('lote 3 (20/12): las Reglas de Oro llevan, literal de las respuestas ideales de Silvana, mayorista, dólares, disponibilidad, uso y anulación; el stock se dice «disponible» y NUNCA la cantidad', () => {
+    const oro = p.slice(p.indexOf('#### 0.'), p.indexOf('#### 1.'));
+    for (const f of ['Los precios publicados en la web son por unidad (minoristas). También vendemos al por mayor', 'para el valor exacto en dólares te paso con nuestro equipo de recepción', '¡Sí tenemos el JBL Boombox 4 disponible!', '¿Qué priorizas más?', 'Despreocúpate, el pedido anterior queda anulado.', 'ofrece las alternativas reales del catálogo vivo', 'el Boombox 4 pesa 5,9 kg']) expect(oro, f).toContain(f);
+    expect(oro).toContain('nunca cuántas unidades hay');
+    // prueba negada: ni el encabezado del catálogo ni las reglas dejan dar «(2 unidades)» al cliente
+    const cab = (JSON.parse(readFileSync(new URL('../../../scripts/datos/casa-bermejo/config-base.json', import.meta.url), 'utf8')) as { frases: Record<string, string> }).frases['b.promptCatalogoVivo'] ?? '';
+    expect(cab).toContain('di que está disponible, nunca la cantidad');
+    expect(cab).not.toMatch(/\(\d+ unidades?\)|no lo digas/);
+    expect(oro).not.toMatch(/di(ga)? (la )?cantidad|indica (cu[aá]ntas|el stock)/i);
+  });
   it('el enlace del grupo sale del dato `grupoEnlace`', () => {
     expect(p).toContain('`' + GRUPO + '`');
   });
