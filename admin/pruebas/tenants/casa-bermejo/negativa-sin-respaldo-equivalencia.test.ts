@@ -34,9 +34,10 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 20/12/2026: re-fijadas por los sueltos (plegado de homóglifos del filtro común de pago, tope del catálogo del turno, atributos contra la ficha y lugares como dato; solo cambia el código de los nodos, sin cambio de nodos ni de mensajes por conversación).
   // 20/12/2026: re-fijadas por la medición de la batería de Silvana sobre producción (una sola bienvenida en el saludo en ráfaga con lugar, y la red de pago afirmado ya no toma «no tengo un dato verificado» por un pago; solo cambia el código de los nodos, sin cambio de nodos ni de mensajes por conversación).
   // 20/12/2026: re-fijadas por la excepción de la red de pago para «te confirmo el monto … con recepción» y la forma «confirmé» que faltaba (mismo motivo, sin cambio de nodos ni de mensajes por conversación).
+  // 20/12/2026, tarde: re-fijadas por el número del modelo que no es un importe y por «no quiero darte un monto que no esté verificado» (sin cambio de nodos ni de mensajes por conversación).
   // 20/12/2026: re-fijadas por la política «el pago total debe estar / tiene que estar / se confirma antes del despacho» en la excepción de la red de pago (sin cambio de nodos ni de mensajes por conversación).
-  'casa-bermejo.json': 'aec632ac-907bb6d0-75d8ad8c-b6ad5979-c01480d5-2df64791-dcb909a5-cf945b5d'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': 'dd167ed8-81229971-77656393-05c66c2b-5f50b6e1-790d4842-d689553f-1de8c6d2'.replace(/-/g, ''),
+  'casa-bermejo.json': '6bbd1ee6-ee967516-ffda30c8-1298f7b3-b9f28e09-51397881-245f5b14-521cadeb'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '5852a48b-d5f4c605-d93369ed-9f57ee74-9cdaea26-54cb1a02-f040f7a6-cea096b7'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

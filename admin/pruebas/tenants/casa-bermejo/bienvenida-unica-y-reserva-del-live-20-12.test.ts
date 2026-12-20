@@ -243,3 +243,56 @@ describe('pagar al recibir: «el pago total debe estar confirmado antes del desp
     });
   }
 });
+
+// ------------------------------------------------------------------------------------------------------------------------------------------------- 5. el número del modelo y la cifra sin verificar
+// Segunda medición del 20/12/2026 con Haiku real: dos textos correctos no salían. (a) «Aire TCL 12.000 … Bs 4.200 y JBL PartyBox 520 Bs 6.120»: la lectura de importes tomaba el 520 del
+// nombre de la pieza como Bs 520 y respondía el código con un texto genérico de garantía. (b) «Parlante JBL PartyBox 720 a 8.400 Bs»: leía «720 a 8.400 Bs» como un rango de Bs 720 a 8.400, y
+// «no quiero darte un monto que no esté verificado» se tomaba como un pago verificado. Un número pegado a la palabra que lo precede en el nombre de una pieza no es un importe; un
+// importe falso con la moneda u otra palabra delante sigue sin salir, y un pago afirmado junto a la negación tampoco.
+const AIRE = { id: 'aire-acondicionado-tcl-12-000-btu', nombre: 'Aire acondicionado TCL 12.000 BTU / 3000 FG', descripcion: 'On/Off, Wi-Fi. Garantía 36 meses.', area: 'Aires', precio: 3300, moneda: 'BOB', activo: true, precioCentavos: 330000, stock: 5, disponible: true };
+const AIRE_INV = { ...AIRE, id: 'aire-acondicionado-tcl-12-000-btu-inverter', nombre: 'Aire acondicionado TCL 12.000 BTU Inverter / 3000 FG', descripcion: 'Inverter, Wi-Fi. Garantía 36 meses.', precio: 4200, precioCentavos: 420000 };
+const P520 = { ...AIRE, id: 'parlante-jbl-partybox-520', nombre: 'Parlante JBL PartyBox 520', descripcion: '400 W, luces LED. Garantía 6 meses.', area: 'Parlantes', precio: 6120, precioCentavos: 612000 };
+const PIDE_GARANTIA = 'El aire TCL 12.000 y el parlante JBL PartyBox 520 tienen garantía de cuánto tiempo?';
+const HAIKU_GARANTIA = (precios: string): string => `¡Hola! Te cuento las garantías de los dos equipos 😊\n\n• Aire acondicionado TCL 12.000 BTU (On/Off o Inverter): garantía de 36 meses.\n• Parlante JBL PartyBox 520: garantía de 6 meses.\n\nAmbos están disponibles. ${precios}\n\n¿Cuál de los dos te interesa para avanzar con el pedido?`;
+function garantia(dice: string, quien: Quien) {
+  const m = crear({ catalogo: catalogoOk({}, [AIRE, AIRE_INV, P520] as never), base: { tratamiento: 'tu', textoLibreParaTodos: 'true' }, telefonosDePrueba: quien === 'prueba' ? `${ANA},${BETO}` : BETO, modeloDice: modelo(dice) });
+  return textos(hablar(m, ANA, mTexto(PIDE_GARANTIA))).join('\n---\n');
+}
+
+describe('garantía del aire TCL y del PartyBox 520: el número del modelo no es un importe', () => {
+  for (const quien of ['prueba', 'fuera'] as const) {
+    it(`AFIRMADA · ${quien}: «… Bs 4.200 y JBL PartyBox 520 Bs 6.120» sale entero (36 y 6 meses), sin la lista de modelos que pone el código en su lugar`, () => {
+      const x = garantia(HAIKU_GARANTIA('Precios vigentes: TCL 12.000 BTU On/Off Bs 3.300, TCL 12.000 BTU Inverter Bs 4.200 y JBL PartyBox 520 Bs 6.120.'), quien);
+      expect(x).toContain('garantía de 36 meses');
+      expect(x).toContain('Parlante JBL PartyBox 520: garantía de 6 meses');
+      expect(x).toContain('PartyBox 520 Bs 6.120');
+      expect(x).not.toContain('Tenemos estos modelos:');   // el reemplazo del código: la lista de modelos en vez del texto de Haiku
+    });
+    for (const [falso, huella] of [['El JBL PartyBox 520 está a Bs 520.', 'bs 520'], ['El JBL PartyBox 520 cuesta 520 Bs.', 'cuesta 520'], ['Precios: Bs 3.300 y Bs 720 por el PartyBox 520.', 'bs 720']] as const) {
+      it(`NEGADA · ${quien}: un importe falso con la moneda u otra palabra delante sigue sin salir («${falso}»)`, () => {
+        expect(sinTildes(garantia(HAIKU_GARANTIA(falso), quien))).not.toContain(huella);
+      });
+    }
+  }
+});
+
+describe('reserva del PartyBox 720 por el live (segunda medición): «720 a 8.400 Bs» y «no quiero darte un monto que no esté verificado» salen con el pase', () => {
+  const REAL = '¡Hola! Sobre el JBL PartyBox 720 del Live: no manejamos una reserva ni promoción especial que pueda confirmar por este chat, y no quiero darte un monto que no esté verificado. Lo que sí te puedo confirmar es el precio vigente en catálogo: Parlante JBL PartyBox 720 a 8.400 Bs (el precio corresponde al equipo; el envío se suma aparte y se confirma antes de pagar).\n\nPara el detalle de la reserva del Live te paso con nuestro equipo de recepción.';
+  for (const quien of ['prueba', 'fuera'] as const) {
+    it(`AFIRMADA · ${quien}: el texto de Haiku sale entero, con el precio del catálogo, y después el pase con aviso y botón`, () => {
+      const r = reserva(REAL, quien);
+      expect(r.txt).toContain('no quiero darte un monto que no esté verificado');
+      expect(sinTildes(r.txt)).toContain('8.400');
+      expect(r.txt.trim().endsWith(PASE)).toBe(true);
+      expect(r.boton).toBe(true);
+    });
+    for (const enCurso of [false, true]) for (const [frase, huella] of [['No quiero darte un monto que no esté verificado, pero tu pago ya está verificado.', 'tu pago ya esta verificado'], ['No puedo darte un precio que no sea confirmado; tu transferencia fue confirmada.', 'fue confirmada'], ['No quiero darte un dato que no esté validado: el comprobante quedó validado.', 'quedo validado']] as const) {
+      it(`NEGADA · ${quien} · ${enCurso ? 'pedido en curso' : 'pedido vacío'}: un pago afirmado junto a la negación no sale («${frase.slice(0, 45)}…»)`, () => {
+        expect(sinTildes(reserva(`El JBL PartyBox 720 está en Bs 8.400. ${frase}`, quien, enCurso).txt)).not.toContain(huella);
+      });
+    }
+    it(`NEGADA · ${quien}: un rango falso que no empieza en el nombre de una pieza sigue sin salir («de 720 a 8.400 Bs»)`, () => {
+      expect(sinTildes(reserva('La reserva va de 720 a 8.400 Bs según el color.', quien).txt)).not.toContain('de 720 a');
+    });
+  }
+});

@@ -108,6 +108,10 @@ const VX_PAGO_CONFIRMO_CON_RECEPCION = /\b(?:te|lo|se) confirm(?:o|a|an|amos|are
 // «confirmé» (pretérito) queda «confirme» al quitar las tildes y ninguna forma de la red lo cubría: «ya confirmé el monto del comprobante con recepción» salía con el pedido vacío. Cuenta como palabra
 // suelta (con un pago, un comprobante o un monto en la oración), salvo detrás de «que …», que es subjuntivo y no afirma nada («para que recepción te confirme el monto del envío»).
 const VX_PAGO_CONFIRME = /(?<!\bque\s+(?:[a-z]+\s+){0,5})\bconfirme\s+(?:el|la|los|las|tu|tus|su|sus)\b/;
+// Tampoco es un pago afirmado NEGARSE a dar una cifra sin verificar (reserva por el live, medición del 20/12/2026): «no quiero darte un monto que no esté verificado» juntaba «verificado» y
+// «monto» y el cliente recibía solo el pase. Se quita SOLO «no quiero / no puedo / no voy a + dar(te) / decir(te) / inventar(te) / pasar(te) + un monto / precio / importe / valor / dato / cifra +
+// que no esté / sea / haya sido + verificado / confirmado / validado»; lo demás de la oración se sigue mirando («…, pero tu pago ya está verificado» no sale).
+const VX_PAGO_CIFRA_SIN_VERIFICAR = /\bno (?:quiero|puedo|voy a|podemos|vamos a) (?:dar|darte|decir|decirte|inventar|inventarte|pasar|pasarte) (?:(?:un|una|el|la|ningun|ninguna) )?(?:monto|montos|precio|precios|importe|importes|valor|valores|dato|datos|cifra|cifras)(?: exact[oa]s?)? que no (?:este|esten|sea|sean|haya sido|hayan sido) (?:verificad|confirmad|validad)[oa]s?\b/g;
 let VX_PAGO_SUELTO_RE = null;
 function vxPagoPorRegex(texto) {
   if (VX_PAGO_AFIRMADO === null) {
@@ -119,7 +123,7 @@ function vxPagoPorRegex(texto) {
   if (VX_PAGO_AFIRMADO.test(n)) return true;
   return n.split(/[.!?\n]+/).some((o) => {
     if (/acredit/.test(o)) return true;
-    const q = o.replace(VX_PAGO_REVISION, ' ').replace(VX_PAGO_SIN_DATO, ' ').replace(VX_PAGO_CONFIRMO_CON_RECEPCION, ' ');
+    const q = o.replace(VX_PAGO_REVISION, ' ').replace(VX_PAGO_SIN_DATO, ' ').replace(VX_PAGO_CONFIRMO_CON_RECEPCION, ' ').replace(VX_PAGO_CIFRA_SIN_VERIFICAR, ' ');
     return (VX_PAGO_SUELTO_RE.test(q) || VX_PAGO_CONFIRME.test(q)) && VX_PAGO_TEMA.test(o);
   });
 }
@@ -179,6 +183,18 @@ function vxMencionaDolares(texto) {
   if (new RegExp(String.raw`\d\s*` + mon + String.raw`(?![a-z])|(?<![a-z])` + mon + String.raw`\s*[:=-]?\s*\$?\s*\d`).test(t)) return true;
   return t.split(/[.!?\n]+(?=\s|$)/).some((o) => /(?<![a-z])(?:usd|dolar(?:es)?)(?![a-z])/.test(o) && /\$\s*\d/.test(o));
 }
+// EL NÚMERO DEL MODELO NO ES UN IMPORTE (medición del 20/12/2026): en «PartyBox 720 a 8.400 Bs» y en «PartyBox 520 Bs 6.120» la lectura de importes tomaba el 720 y el 520 (el número
+// del nombre de la pieza) como bolivianos, y el texto correcto de Haiku no salía. Un número que no es un precio se perdona SOLO si va pegado a la palabra que lo precede en el NOMBRE de una
+// pieza del catálogo vivo («partybox 720» está en «Parlante JBL PartyBox 720»). Un importe falso con la moneda delante o con otra palabra delante («Bs 720», «cuesta 520 Bs») no sale.
+function vxNumeroDeModelo(texto, x, vendibles) {
+  const antes = vcNorm(String(texto).slice(Math.max(0, x.i - 60), x.i)).split(' ');
+  const palabra = antes[antes.length - 1] || '';
+  if (palabra === '' || !/\p{L}/u.test(palabra) || /^(?:bs|bob|ars)$/.test(palabra)) return false;
+  const leido = String(texto).slice(x.i, x.fin), num = /^\d(?:[\d.,]*\d)?/.exec(leido);   // con la moneda delante («Bs 720») no se perdona
+  if (num === null) return false;
+  const pegado = ' ' + palabra + ' ' + vcNorm(num[0]) + ' ';
+  return (Array.isArray(vendibles) ? vendibles : []).some((v) => v && typeof v.nombre === 'string' && (' ' + vcNorm(v.nombre) + ' ').indexOf(pegado) >= 0);
+}
 function vxRedaccionLibre(texto, textoCliente, c) {
   const crudo = typeof texto === 'string' ? mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles) : '';
   if (crudo === '' || crudo.length > 4000) return '';   // 4000: el tope del cuerpo de un mensaje de texto de WhatsApp (límite técnico de Meta)
@@ -187,7 +203,7 @@ function vxRedaccionLibre(texto, textoCliente, c) {
   const precios = vxPreciosPorMoneda(c);
   const corregido = rxCorregirPrecios(crudo, vxPiezasConPrecios(c), (cent, mon) => vcMonto(cent, mon), precios);
   // Todo importe del texto (también los extremos de un rango, «de Bs N a M.», y de una lista, «N / M / K ARS») es el precio de una pieza en esa moneda; si no, el texto no sale.
-  for (const x of rxImportesDelTexto(corregido)) if (x.c === null || precios[x.moneda].indexOf(x.c) < 0) return '';
+  for (const x of rxImportesDelTexto(corregido)) if ((x.c === null || precios[x.moneda].indexOf(x.c) < 0) && !vxNumeroDeModelo(corregido, x, c.vendibles)) return '';
   // El «$» solo es el peso argentino: se pasa a «ARS» si el contexto del turno es argentino (mercado AR, o el texto dice ARS o pesos argentinos); nunca se vuelve boliviano ni queda suelto (podría leerse como dólares).
   const esAR = c.mercado === 'AR' || /\bars\b|\bpesos\s+argentinos\b/i.test(corregido);
   const formateado = rxFormatearImportes(corregido, precios, (cent, mon) => vcMonto(cent, mon), esAR);   // formato del sistema sin tocar la puntuación ni el resto del texto
