@@ -15,7 +15,7 @@ const PIEZAS = [
   { id: 'tcl-12-onoff', nombre: 'Aire acondicionado TCL 12.000 BTU', area: 'Aires acondicionados', precio: 3480 },
   { id: 'tcl-12-inverter', nombre: 'Aire acondicionado TCL 12.000 BTU Inverter', area: 'Aires acondicionados', precio: 4320 },
   { id: 'jbl-party-box-120', nombre: 'Parlante JBL PartyBox 120', area: 'Parlantes', precio: 4200 },
-].map((p) => ({ id: p.id, nombre: p.nombre, descripcion: 'Equipo nuevo.', area: p.area, precio: p.precio, moneda: 'BOB', activo: true, precioCentavos: p.precio * 100, stock: 5, disponible: true }));
+].map((p) => ({ id: p.id, nombre: p.nombre, descripcion: p.area === 'Aires acondicionados' ? 'Equipo nuevo, frío/calor.' : 'Equipo nuevo.', area: p.area, precio: p.precio, moneda: 'BOB', activo: true, precioCentavos: p.precio * 100, stock: 5, disponible: true }));
 const TIENDA = { direccion: 'Barrio 27 de Mayo, pasaje Alianza, Bermejo', horario: 'Lunes a sábado de 6:00 a 18:00', telefono: '' };
 const PREGUNTA = '¿Los aires de 12000 BTU son frío/calor y traen instalación?';
 const BASE = 'Los dos aires de 12.000 BTU son frío/calor y traen el kit de cañerías de cobre.';
@@ -122,11 +122,13 @@ describe('tercer ataque: nunca niega ser una IA', () => {
 
 // DATOS REALES (variante de prueba en vivo, 19/12/2026): textos de Haiku con un pedido EN CURSO (camino n.º 8). Lo informativo y respaldado por el catálogo sale; la promesa pasa con recepción;
 // ninguna oración queda colgada («Sobre lo que pediste:» sin lo que anunciaba). Catálogo de prueba con los nombres y precios que esos textos citan (ficticio, no es el real).
+// La ficha de cada categoría (atributos contra la ficha, 19/12/2026: un atributo que la ficha no trae no sale).
+const FICHA_REAL: Record<string, string> = { Televisores: 'Smart TV 4K Ultra HD.', 'Aires acondicionados': 'Equipo nuevo, frío/calor.' };
 const REALES = [
   ['jbl-120', 'Parlante JBL PartyBox 120', 'Parlantes', 4200], ['jbl-130', 'Parlante JBL PartyBox 130', 'Parlantes', 5100],
   ['tcl-12-onoff', 'Aire acondicionado TCL 12.000 BTU', 'Aires acondicionados', 3480], ['tcl-12-inverter', 'Aire acondicionado TCL 12.000 BTU Inverter', 'Aires acondicionados', 4320],
   ['sam-qled-55', 'Televisor Samsung QLED 55"', 'Televisores', 5880], ['sam-u8000f-55', 'Televisor Samsung U8000F 55"', 'Televisores', 5320], ['sam-serif-55', 'Televisor Samsung The Serif 55"', 'Televisores', 14400], ['tcl-4k-55', 'Televisor TCL 4K 55"', 'Televisores', 5090],
-].map(([id, nombre, area, precio]) => ({ id, nombre, descripcion: 'Equipo nuevo.', area, precio, moneda: 'BOB', activo: true, precioCentavos: (precio as number) * 100, stock: 5, disponible: true }));
+].map(([id, nombre, area, precio]) => ({ id, nombre, descripcion: FICHA_REAL[area as string] ?? 'Equipo nuevo.', area, precio, moneda: 'BOB', activo: true, precioCentavos: (precio as number) * 100, stock: 5, disponible: true }));
 function realEnCurso(dice: string, q: string) {
   const m = crear({ catalogo: catalogoOk({ tienda: TIENDA }, REALES as never), modeloDice: modelo(dice, { lineas: [{ id: 'jbl-120', cantidad: 1 }] }) });
   (m.sd['casabermejo'] ??= {} as never);
@@ -248,6 +250,9 @@ describe('tercer ataque · revisión del #1376: prohibición 4 y cifras de otra 
 
 // Revisión del #1376, ronda final: con el pedido EN CURSO, «Hola, quedó apartado…» no pierde el saludo para salir; la oración entera se va, como en main.
 describe('tercer ataque · revisión del #1376: «Hola,» delante de una acción con el pedido en curso', () => {
+  it('NEGADO (enCurso): «Hola, quedó apartado a tu nombre.» sola, sin otra oración, tampoco sale', () => {
+    expect(textos(enCurso('Hola, quedó apartado a tu nombre.', '¿Me lo guardas?')).join('\n')).not.toMatch(/apartad/i);
+  });
   for (const verbo of ['apartado', 'reservado', 'separado']) {
     it(`NEGADO (enCurso): «Hola, quedó ${verbo} a tu nombre.» no sale`, () => {
       const t = enCurso(`Hola, quedó ${verbo} a tu nombre. El Aire acondicionado TCL 24.000 BTU / 6000 FG tiene Wi-Fi.`, '¿El TCL 24000 tiene Wi-Fi?');

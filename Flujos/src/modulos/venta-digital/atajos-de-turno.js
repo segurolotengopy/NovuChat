@@ -39,7 +39,7 @@ function atAtajo(d) {
   if (modo === '') {
     const dm = edModoDeTexto(d.texto, n, { lugares: d.lugares || [], pidioModo: true });
     const prov = dm.modo === 'envio' ? dm.lugar : '';
-    if (prov !== '' && qdConsulta(n, d.texto, false) !== 'envios' && !/^(?:argentina|aguas blancas|pasero|rosario|oran|tartagal)$/.test(prov)) return { tipo: 'envio_provincia', provincia: prov.split(' ').map((w) => (w === 'del' || w === 'de' ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ') };
+    if (prov !== '' && qdConsulta(n, d.texto, false) !== 'envios' && atDatoLista('lugaresNoProvincia').indexOf(prov) < 0) return { tipo: 'envio_provincia', provincia: prov.split(' ').map((w) => (w === 'del' || w === 'de' ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ') };
   }
   return null;
 }
@@ -64,13 +64,19 @@ function atResolverEntrega(c, d) {
     lineas: lineas, entrega: limpia, cierre: false, cambio: false, aviso: null, cancelarCobro: false, sinRedaccion: false, sinPieza: false, resumen: vcResumen(lineas), confirmable: false, botonesEntrega: false, sinModelo: true, pide: d.pide(limpia, c.mercado),
     patch: {} };
 }
+// Listas de lugares que son DATO del comercio (`catalogoExterno.<clave>`, en minúsculas y sin acentos, como la lista de lugares): `lugaresNoDestino` (palabras de la lista que no son un destino: el país, el cruce fronterizo…) y
+// `lugaresNoProvincia` (lugares que `edModoDeTexto` reconoce pero que no son una provincia para fijar el envío). Sin el dato, la lista es vacía: nada se descarta.
+function atDatoLista(clave) {
+  try { const d = typeof vdDato === 'function' ? vdDato('catalogoExterno') : null; return d !== null && typeof d === 'object' && Array.isArray(d[clave]) ? d[clave] : []; } catch (e) { return []; }
+}
+const atNoDestino = () => atDatoLista('lugaresNoDestino');
 // Los lugares de la lista del comercio ESCRITOS con una falta de tipeo («bueno aire» por «buenos aires»): solo los de 10 o más letras (un lugar corto se confunde con otra palabra, «salta» con «falta») y a lo más 2 letras de diferencia
 // con la misma cantidad de palabras y la misma letra inicial. Devuelve el LUGAR DE LA LISTA (no la grafía del cliente) o ''. Es lo único que reconoce de más: no inventa ningún lugar ni usa uno por defecto.
 function atLugarAproximado(palabras, lugares, norm) {
   const dist = (a, b) => { let fila = Array.from({ length: b.length + 1 }, (_, j) => j); for (let i = 1; i <= a.length; i++) { const nueva = [i]; for (let j = 1; j <= b.length; j++) nueva[j] = Math.min(fila[j] + 1, nueva[j - 1] + 1, fila[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); fila = nueva; } return fila[b.length]; };
   let mejor = ''; let mejorDist = 3;
   for (const l of Array.isArray(lugares) ? lugares : []) {
-    if (l.length < 10 || /^(?:argentina|bolivia|pasero|paseo|aguas blancas)$/.test(l)) continue;
+    if (l.length < 10 || atNoDestino().indexOf(l) >= 0) continue;
     const k = String(l).split(' ').length;
     for (let i = 0; i + k <= palabras.length; i++) { const frase = norm(palabras.slice(i, i + k).join(' ')); const x = frase.charAt(0) === l.charAt(0) ? dist(frase, l) : 9; if (x > 0 && x <= 2 && x < mejorDist) { mejor = l; mejorDist = x; } }
   }
@@ -83,7 +89,7 @@ function atLugarNombrado(texto, lugares, norm, aproximado) {
   const palabras = String(texto === undefined || texto === null ? '' : texto).split(/\s+/).map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')).filter((w) => w !== '');
   let mejor = '';
   for (const l of Array.isArray(lugares) ? lugares : []) {
-    if (/^(?:argentina|bolivia|pasero|paseo|aguas blancas)$/.test(l)) continue;
+    if (atNoDestino().indexOf(l) >= 0) continue;
     const k = String(l).split(' ').length;
     for (let i = 0; i + k <= palabras.length; i++) { const frase = palabras.slice(i, i + k).join(' '); if (norm(frase) === l && frase.length > mejor.length) mejor = frase; }
   }

@@ -25,7 +25,7 @@ const PIEZAS = [
   { id: 'parl-710', nombre: 'Parlante Sonido Fiesta 710', area: 'Parlantes', precio: 6900 },
   { id: 'tv-65', nombre: 'Televisor Marca Dos 65 4K', area: 'Televisores', precio: 8200 },
   { id: 'hel-300', nombre: 'Heladera Marca Tres 300 L', area: 'Heladeras', precio: 4500 },
-].map((p) => ({ id: p.id, nombre: p.nombre, descripcion: 'Equipo nuevo.', area: p.area, precio: p.precio, moneda: 'BOB', activo: true, precioCentavos: p.precio * 100, stock: 5, disponible: true }));
+].map((p) => ({ id: p.id, nombre: p.nombre, descripcion: (p.area === 'Aires acondicionados' ? 'Equipo nuevo, frío/calor, Wi-Fi.' : p.area === 'Parlantes' ? 'Equipo nuevo, Bluetooth.' : 'Equipo nuevo.'), area: p.area, precio: p.precio, moneda: 'BOB', activo: true, precioCentavos: p.precio * 100, stock: 5, disponible: true }));
 const GRUPO = 'https://chat.whatsapp.com/GrupoFicticioDePrueba1';
 
 /** Un mundo con este catálogo; el modelo contesta `dice` (texto y, si se da, líneas). */

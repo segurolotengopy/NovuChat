@@ -19,6 +19,27 @@ const CZ_FUERA = new Set(['quiero', 'tienen', 'tiene', 'tienes', 'cuanto', 'cues
 const CZ_CANT_PALABRAS = '(?:un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciseis|diecisiete|dieciocho|diecinueve|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|par|docena|media docena|\\d+)';
 const CZ_ASIENTO_COMPLETO = new RegExp('^(?:(?:que )?(?:si|sii|ok|okay|okey|dale|claro|bueno|listo|vale|perfecto)(?: |$))?(?:(?:esa|ese|eso|esas|esos|esa misma|ese mismo|la quiero|lo quiero|las quiero|los quiero|la llevo|lo llevo|me la llevo|me lo llevo|la compro|lo compro|me interesa|por favor|quiero esa|quiero ese|quiero ' + CZ_CANT_PALABRAS + '|' + CZ_CANT_PALABRAS + '|(?:deme|dame|denme|ponme|pon) ' + CZ_CANT_PALABRAS + ')(?: |$))*$');
 const CZ_CANTIDADES = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5 };
+// LAS PULGADAS (calidad del catálogo, orden de Andres del 19/12/2026 «Mientras hay las pruebas sigue mejorando la calidad de las respuestas»): «televisor de 55 pulgadas», «tv 55"», «55 pulg» piden un TAMAÑO.
+// Se leen en el texto CRUDO (la normalización borra las comillas): un número de dos o tres cifras pegado a la marca de pulgadas (", '', ”, ″, «pulgadas», «pulg», «plg», «inch»).
+const CZ_PULGADAS = /(?:^|[^\d.,])(\d{2,3})\s*(?:"|''|”|″|“|pulgadas?\b|pulg\b|plg\b|inch(?:es)?\b)/gi;
+const CZ_OTRA_UNIDAD = /^(?:btu|kg|kgs|kilos?|w|watts?|l|lt|lts|litros?|ml|cc|cm|mm|m|metros?|hp|v|voltios?|a|hz|gb|tb|mah|mil|000|x|por|unidades?|piezas?|meses|anos?|dias?|horas?|bs|ars|pesos?|dolares?|usd)$/;
+function czPulgadas(t) { const s = new Set(); for (const m of String(t === undefined || t === null ? '' : t).matchAll(CZ_PULGADAS)) s.add(Number(m[1])); return s; }
+// Las pulgadas que PIDE el cliente: las que escribió con su marca y, además, un número suelto («televisor 55») que es el tamaño en pulgadas de alguna pieza del catálogo. Sin tamaño pedido, conjunto vacío (no se filtra nada).
+function czPulgadasPedidas(texto, lista, norma) {
+  const pedidas = czPulgadas(texto);
+  const delCatalogo = new Set();
+  for (const v of lista) for (const x of czPulgadas(v && v.nombre)) delCatalogo.add(x);
+  // El número suelto cuenta solo si no lleva OTRA unidad detrás («aire de 18 BTU» habla de BTU, no de pulgadas).
+  const ws = norma.split(' ');
+  ws.forEach((w, i) => { if (/^\d{2,3}$/.test(w) && delCatalogo.has(Number(w)) && !CZ_OTRA_UNIDAD.test(ws[i + 1] || '')) pedidas.add(Number(w)); });
+  return pedidas;
+}
+// Con un tamaño pedido, una pieza cuyo nombre dice OTRO tamaño en pulgadas no coincide («55 pulgadas» nunca trae el de 32"). Una pieza sin pulgadas en el nombre (un parlante) no se descarta por esto.
+function czTamanoCompatible(v, pedidas) {
+  if (pedidas.size === 0) return true;
+  const tiene = czPulgadas(v && v.nombre);
+  return tiene.size === 0 || [...tiene].some((x) => pedidas.has(x));
+}
 
 function czCrear(d) {
   if (d === null || typeof d !== 'object' || typeof d.norm !== 'function' || typeof d.frase !== 'function' || typeof d.monto !== 'function') throw new Error('czCrear: faltan las dependencias { norm, frase, monto }');
@@ -34,7 +55,8 @@ function czCrear(d) {
     const pal = [...new Set(norma.split(' ').concat(juntas === norma ? [] : juntas.split(' ')))].filter((w) => (w.length >= 3 || /\d/.test(w)) && !CZ_FUERA.has(w));
     const lista = Array.isArray(vendibles) ? vendibles : [];
     if (!pal.length || !lista.length) return null;
-    return lista.map((v) => {
+    const pulgadas = czPulgadasPedidas(texto, lista, norma);
+    return lista.filter((v) => czTamanoCompatible(v, pulgadas)).map((v) => {
       const n = ' ' + norm(v.nombre + ' ' + (v.area || '')) + ' ';
       const unidos = n.replace(/(\d+) (kg|btu|litros|lts|l|pulgadas|w)\b/g, '$1$2');
       let p = 0;

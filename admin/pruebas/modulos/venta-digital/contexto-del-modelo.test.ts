@@ -11,7 +11,7 @@ import { cargarFuente, RAIZ_REPO } from '../../core/fuente-vm';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Fn = (...a: any[]) => any;
 const f = (r: string): string => join(RAIZ_REPO, 'Flujos', r);
-const K = cargarFuente<Record<string, Fn>>([f('src/modulos/venta-digital/carrito.js'), f('src/modulos/venta-digital/contexto-del-modelo.js')], ['kxCatalogoCompacto', 'kxContenidos', 'kxCuerpo']);
+const K = cargarFuente<Record<string, Fn>>([f('src/modulos/venta-digital/carrito.js'), f('src/modulos/venta-digital/contexto-del-modelo.js')], ['kxCatalogoCompacto', 'kxContenidos', 'kxCuerpo', 'kxRecientes']);
 const k = (n: string): Fn => K[n]!;
 
 const BO = [
@@ -84,5 +84,24 @@ describe('kxContenidos y kxCuerpo', () => {
     expect(() => k('kxCuerpo')('', [{ role: 'user', parts: [] }], {})).toThrow(/bloque estable/);
     expect(() => k('kxCuerpo')('x', [], {})).toThrow(/turno del cliente/);
     expect(() => k('kxCuerpo')('x', [{ role: 'model', parts: [] }], {})).toThrow(/turno del cliente/);
+  });
+});
+
+describe('kxRecientes: la memoria que ve el modelo es la de las últimas 24 h', () => {
+  const AHORA = 1_800_000_000_000;
+  const H = 3_600_000;
+  const hist = [{ r: 'u', t: 'ayer', ms: AHORA - 30 * H }, { r: 'm', t: 'ayer-resp', ms: AHORA - 30 * H }, { r: 'u', t: 'hoy', ms: AHORA - 2 * H }, { r: 'm', t: 'hoy-resp', ms: AHORA - 2 * H }];
+  it('AFIRMADA: solo quedan los recuerdos de las últimas 24 h, en su orden', () => {
+    expect(k('kxRecientes')(hist, AHORA, 0).map((x: { t: string }) => x.t)).toEqual(['hoy', 'hoy-resp']);
+    expect(k('kxRecientes')([{ r: 'u', t: 'justo', ms: AHORA - 24 * H }], AHORA, 0)).toHaveLength(1);
+  });
+  it('NEGADA: lo de hace más de 24 h no entra; sin reloj válido no entra nada; un recuerdo sin hora toma la del último mensaje del cliente y, si esa también es vieja, no entra', () => {
+    expect(k('kxRecientes')([{ r: 'u', t: 'viejo', ms: AHORA - 24 * H - 1 }], AHORA, 0)).toEqual([]);
+    expect(k('kxRecientes')(hist, 0, 0)).toEqual([]);
+    expect(k('kxRecientes')(hist, 'x', 0)).toEqual([]);
+    expect(k('kxRecientes')([{ r: 'u', t: 'sin hora' }], AHORA, AHORA - H).map((x: { t: string }) => x.t)).toEqual(['sin hora']);
+    expect(k('kxRecientes')([{ r: 'u', t: 'sin hora' }], AHORA, AHORA - 30 * H)).toEqual([]);
+    expect(k('kxRecientes')([{ r: 'u', t: 'sin hora' }], AHORA, 0)).toEqual([]);
+    expect(k('kxRecientes')(null, AHORA, 0)).toEqual([]);
   });
 });
