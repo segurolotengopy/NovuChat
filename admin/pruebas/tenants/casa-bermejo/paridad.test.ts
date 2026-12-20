@@ -28,7 +28,18 @@ const BYTES_CONGELADOS = readFileSync(new URL('../../fixtures/casa-bermejo.main-
 const SHA256_CONGELADO = '64412b1ccd9547d5b5653bd5ba5ecc3ce46fe0ab3f493a1069bdf227a4625d60';
 const ANTES_F = JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo;
 /** El flujo del disco SIN la ráfaga (tramo 3b, 18/12/2026): la ráfaga espera y consulta al servidor en cada texto, y eso cambia las llamadas y el reloj de TODOS los guiones por construcción; su conducta se prueba aparte (sección 6 de esta suite y `bateria-silvana-14.test.ts`, caso 14). El resto de la comparación es la de siempre. */
-const sinRafaga = (f: Flujo): Flujo => quitarRafaga(JSON.parse(JSON.stringify(f)) as Flujo) as Flujo;
+/** Deshace SOLO el nodo «Traer catálogo del otro mercado» (19/12/2026, excepción autorizada por Andres: +1 nodo para dar el precio en la otra moneda cuando el cliente la pide): lo quita y vuelve a conectar «Traer catálogo» con su destino de ANTES. Su conducta se prueba aparte (`catalogo-otro-mercado.test.ts`). */
+const sinOtroMercado = (f: Flujo): Flujo => {
+  const c = JSON.parse(JSON.stringify(f)) as Flujo;
+  const NOMBRE = 'Traer catálogo del otro mercado';
+  const conex = c.connections as Record<string, { main: { node: string; type: string; index: number }[][] }>;
+  const destino = conex[NOMBRE]?.main[0] ?? [];
+  c.nodes = c.nodes.filter((n) => n.name !== NOMBRE);
+  delete conex[NOMBRE];
+  if (conex['Traer catálogo'] && destino.length) conex['Traer catálogo'].main[0] = destino;
+  return c;
+};
+const sinRafaga = (f: Flujo): Flujo => sinOtroMercado(quitarRafaga(JSON.parse(JSON.stringify(f)) as Flujo) as Flujo);
 const AHORA_F: Flujo = sinRafaga(PRODUCCION);
 
 /** Deshace SOLO la cadena de Claude de la opción `modelo` (18/12/2026): quita «Preparar pedido (Conversar con el modelo)» y «Conversar con el modelo (Anthropic)», pone el nodo de Gemini de ANTES y vuelve a conectar su entrada. Lo demás queda como está. */
@@ -253,6 +264,6 @@ describe('6. la ráfaga (tramo 3b, 18/12/2026) se declara aparte: es la única d
     // Con las mismas opciones con que lo arma `construir.mjs` (sin ellas la pieza común no termina: anotado para el revisor).
     expect(hallazgosDeLaRafaga(PRODUCCION, { exigir: true, campos: OPCIONES_DE_LA_RAFAGA.campos, fuente: OPCIONES_DE_LA_RAFAGA.fuente, consumidor: OPCIONES_DE_LA_RAFAGA.consumidor })).toEqual([]);
     expect(sinRafaga(PRODUCCION).nodes).toHaveLength(74);
-    expect(PRODUCCION.nodes).toHaveLength(78);
+    expect(PRODUCCION.nodes).toHaveLength(79);   // + «Traer catálogo del otro mercado» (19/12/2026), que `sinRafaga` también deshace
   });
 });

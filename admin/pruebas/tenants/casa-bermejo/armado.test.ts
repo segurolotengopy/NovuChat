@@ -39,19 +39,19 @@ const nombres = (f: Flujo): string[] => (f.nodes as J[]).map((x) => String(x['na
 const corrida = (...args: string[]) => spawnSync(process.execPath, [join(CARPETA, 'construir.mjs'), ...args], { encoding: 'utf8', env: entornoDelEmulador({}) });
 
 describe('tamaño y composición', () => {
-  it('como máximo 78 nodos (2 del indicador de escritura, 21/11/2026; 47 + 9 del guardado de medios + el nodo que trae el catálogo + 4 del guardado de la imagen saliente + 1 el webhook del carrito, excepción D9-a de Andres, 24/11/2026): producción 64 exactos, prueba 58; +8 la rama del miniCRM (módulo `crm`, 14/12/2026, reclamo de Andres; mismo caso que Walisuma): producción 72 exactos, prueba 66; +4 la ráfaga (pieza común del core, E5/E6 tramo 3b, 18/12/2026, «Sí, en E6» de Andres): producción 76 exactos, prueba 70; +2 la llamada a Claude Haiku 5.5 (18/12/2026): producción 78 exactos, prueba 72', () => {
-    expect(PRODUCCION.nodes.length).toBe(78);
-    expect(PRUEBA.nodes.length).toBe(72);
-    expect(C.TOPE_DE_NODOS).toBe(78);
+  it('como máximo 79 nodos (2 del indicador de escritura, 21/11/2026; 47 + 9 del guardado de medios + el nodo que trae el catálogo + 4 del guardado de la imagen saliente + 1 el webhook del carrito, excepción D9-a de Andres, 24/11/2026): producción 64 exactos, prueba 58; +8 la rama del miniCRM (módulo `crm`, 14/12/2026, reclamo de Andres; mismo caso que Walisuma): producción 72 exactos, prueba 66; +4 la ráfaga (pieza común del core, E5/E6 tramo 3b, 18/12/2026, «Sí, en E6» de Andres): producción 76 exactos, prueba 70; +2 la llamada a Claude Haiku 5.5 (18/12/2026): producción 78 exactos, prueba 72', () => {
+    expect(PRODUCCION.nodes.length).toBe(79);   // +1 «Traer catálogo del otro mercado» (19/12/2026, autorizado por Andres)
+    expect(PRUEBA.nodes.length).toBe(73);
+    expect(C.TOPE_DE_NODOS).toBe(79);
   });
   it('los 11 nodos del PR-3 están (el esqueleto de 36 más 11), sin repetirse', () => {
     for (const n of C.NODOS_DEL_PR3 as string[]) { expect(nombres(PRODUCCION)).toContain(n); expect(nombres(PRUEBA)).toContain(n); }
     expect(new Set(C.NODOS_DEL_PR3).size).toBe(11);
   });
-  it('NEGADO: un flujo con más de 78 nodos viola la guardia', () => {
+  it('NEGADO: un flujo con más de 79 nodos viola la guardia', () => {
     const f = clonar(PRODUCCION);
     for (let i = 0; i < 1; i++) f.nodes.push({ id: `extra-${i}`, name: `Extra ${i}`, type: 'n8n-nodes-base.noOp', typeVersion: 1, position: [0, 0], parameters: {} } as never);
-    expect(C.guardias('produccion', f).join(' ')).toMatch(/tiene 79 nodos y el tope es 78/);
+    expect(C.guardias('produccion', f).join(' ')).toMatch(/tiene 80 nodos y el tope es 79/);
   });
   it('los id de nodo son nombres cortos (nunca UUID) y los nombres y los id no se repiten', () => {
     for (const f of [PRODUCCION, PRUEBA]) {
@@ -66,12 +66,12 @@ describe('tamaño y composición', () => {
     expect(nombres(PRUEBA)).toContain('Entrada de prueba');
     for (const n of C.NODOS_DEL_RECEPTOR as string[]) { expect(nombres(PRODUCCION)).toContain(n); expect(nombres(PRUEBA)).not.toContain(n); }
   });
-  it('las medidas: 2 del indicador de escritura, 6 del receptor, 8 de entrada (con el catálogo), 1 de puerta, 13 de medios, 9 de salida, 11 de la venta, 9 del guardado, 4 del guardado de la imagen saliente y 1 del webhook del carrito (solo producción), más los 8 de la rama del miniCRM', () => {
+  it('las medidas: 2 del indicador de escritura, 6 del receptor, 9 de entrada (con los dos catálogos), 1 de puerta, 13 de medios, 9 de salida, 11 de la venta, 9 del guardado, 4 del guardado de la imagen saliente y 1 del webhook del carrito (solo producción), más los 8 de la rama del miniCRM', () => {
     const MEDIOS = ['¿Bajar medio?', 'Obtener URL del medio (general)', '¿Tamaño aceptable?', 'Descargar medio', '¿Es audio?', 'Transcribir audio', 'Preparar transcripción', 'Guardar comprobante', '¿Es un documento?', 'Describir documento', 'Describir imagen', 'Preparar imagen', 'Medio no aceptado'];
-    const ENTRADA = ['Config base', 'Carga de entrada', 'Traer configuración', 'Traer catálogo', 'Config del negocio', 'Normalizar entrada', '¿Reportar? (entrante)', 'Reportar mensaje (entrante)'];
+    const ENTRADA = ['Config base', 'Carga de entrada', 'Traer configuración', 'Traer catálogo', 'Traer catálogo del otro mercado', 'Config del negocio', 'Normalizar entrada', '¿Reportar? (entrante)', 'Reportar mensaje (entrante)'];
     const SALIDA = ['Armar mensajes', '¿Meta aceptó?', '¿Enviar de verdad?', 'Enviar a WhatsApp', '¿Falló el envío?', 'Enviar respaldo', '¿Reportar? (saliente)', 'Reportar mensaje (saliente)', 'Resumen del turno'];
     const todos = [...C.NODOS_DEL_RECEPTOR, ...ENTRADA, 'Puerta del turno', ...MEDIOS, ...SALIDA, ...C.NODOS_DEL_PR3, ...GUARDADO, ...SALIENTE, ...INDICADOR];
-    expect(new Set(todos).size).toBe(63);
+    expect(new Set(todos).size).toBe(64);
     expect([...nombres(PRODUCCION)].sort()).toEqual([...todos, ...NODOS_DE_CRM, ...NODOS_DE_LA_RAFAGA, WEBHOOK_DEL_CARRITO, ...NODOS_DE_CLAUDE].sort());   // + los 2 de la cadena de Claude Haiku 5.5 (18/12/2026)
     expect([...nombres(PRUEBA)]).not.toContain(WEBHOOK_DEL_CARRITO);
     expect([...nombres(PRUEBA)].filter((n) => (NODOS_DE_CRM as string[]).includes(n)).length).toBe(8);
@@ -292,8 +292,8 @@ describe('versionado, no publicable y datos', () => {
   it('`--verificar` sale 0: los dos JSON versionados son lo que arma la plantilla', () => {
     const r = corrida('--verificar');
     expect(r.status, r.stderr).toBe(0);
-    expect(r.stdout).toMatch(/casa-bermejo\.json al día \(78 nodos\)/);
-    expect(r.stdout).toMatch(/casa-bermejo\.prueba\.json al día \(72 nodos\)/);
+    expect(r.stdout).toMatch(/casa-bermejo\.json al día \(79 nodos\)/);
+    expect(r.stdout).toMatch(/casa-bermejo\.prueba\.json al día \(73 nodos\)/);
   });
   it('`--publicable` FALLA hoy, con un mensaje claro: quedan marcadores REEMPLAZAR_* (entre ellos el estado de la plantilla de 10 variables) y el costo de entrega sin declarar; el respaldo de 4 variables ya está aprobado', () => {
     const r = corrida('--publicable');

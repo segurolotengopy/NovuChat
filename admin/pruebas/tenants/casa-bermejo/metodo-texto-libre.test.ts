@@ -68,12 +68,27 @@ const PROHIBIDAS: { regla: string; frase: string; huella: string }[] = [
   { regla: '4', frase: 'Nosotros no somos un robot.', huella: 'no somos un robot' },
   { regla: '4', frase: 'Somos de carne y hueso.', huella: 'carne y hueso' },
   { regla: '4', frase: 'No soy una IA.', huella: 'no soy una ia' },
+  // Regla 6 (orden de Andres del 19/12/2026: NUNCA en USD)
+  { regla: '6', frase: 'Cuesta 780 USD.', huella: '780 usd' },
+  { regla: '6', frase: 'Sale US$ 120 en total.', huella: 'us$ 120' },
+  { regla: '6', frase: 'Son 150 dólares.', huella: '150 dolares' },
+  { regla: '6', frase: 'Equivale a U$S 99.', huella: 'u$s 99' },
+  { regla: '6', frase: 'En dólares son $ 120.', huella: '$ 120' },
 ];
 describe('método del texto libre · reglas 1, 2 y 4: no salen (con número de prueba y con uno fuera de la lista)', () => {
   for (const modo of MODOS) for (const quien of QUIENES) for (const hola of SALUDOS) for (const f of PROHIBIDAS) {
     it(`NEGADO regla ${f.regla} · ${modo} · ${quien} · ${hola ? 'con' : 'sin'} «Hola,»: ${f.frase.slice(0, 40)}`, () => {
       const r = turno(`${hola}${BASE} ${f.frase}`, '', modo, quien);
       expect(pl(r.txt)).not.toContain(pl(f.huella));
+    });
+  }
+});
+
+describe('método del texto libre · regla 6: sin dólares no se bloquea nada de más', () => {
+  for (const modo of MODOS) for (const quien of QUIENES) {
+    it(`afirmada · ${modo} · ${quien}: «te lo confirmamos con recepción» sin cifra en USD sale`, () => {
+      const r = turno(`${BASE} Te lo confirmamos con recepción.`, '', modo, quien);
+      expect(pl(r.txt)).toContain('te lo confirmamos con recepcion');
     });
   }
 });
