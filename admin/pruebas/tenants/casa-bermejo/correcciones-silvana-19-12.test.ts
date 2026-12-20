@@ -70,6 +70,28 @@ describe('Bolivia: el pago es únicamente por QR en Bs (corrección de Silvana, 
   });
 });
 
+describe('config-base.json entero: ni Vía Cargo, ni Mercado Pago, ni Aguas Blancas, ni voseo en lo que ve el cliente (corrección de Silvana)', () => {
+  const textosVisibles = (): [string, string][] => {
+    const r: [string, string][] = [];
+    const ir = (v: unknown, ruta: string): void => {
+      if (typeof v === 'string') r.push([ruta, v]);
+      else if (Array.isArray(v)) v.forEach((x, i) => ir(x, ruta + '[' + i + ']'));
+      else if (v !== null && typeof v === 'object') for (const [k, x] of Object.entries(v as Rep)) ir(x, ruta ? ruta + '.' + k : k);
+    };
+    // Quedan fuera el prompt del modelo (promptVoz*, que es de otro frente y SOLO describe reglas), la lista de exclusión del catálogo y los lugares de envío (datos de búsqueda, no texto al cliente).
+    for (const [k, v] of Object.entries(DATOS)) if (!/^promptVoz/.test(k) && k !== 'catalogoExterno') ir(v, k);
+    return r.filter(([ruta]) => !/catalogoExcluir/.test(ruta));
+  };
+  it('NEGADA: ningún texto visible nombra Vía Cargo, Mercado Pago ni Aguas Blancas', () => {
+    const t = textosVisibles();
+    expect(t.length).toBeGreaterThan(300);
+    for (const [ruta, v] of t) expect(v, ruta).not.toMatch(/V[ií]a Cargo|Mercado ?Pago|Aguas Blancas/i);
+  });
+  it('NEGADA: ningún texto visible usa voseo (vos, tenés, querés, podés, preferís, decime, contame, escribime, acá…)', () => {
+    for (const [ruta, v] of textosVisibles()) expect(v, ruta).not.toMatch(/\b(?:vos|tenés|querés|podés|preferís|sabés|decime|contame|escribime|pasame|mirá|fijate|acá|sos)\b/i);
+  });
+});
+
 describe('«pasero» (Argentina): no es un producto; pasa con recepción', () => {
   it('«si tengo un pasero»: plan derivar, un aviso y el botón; no cambia el pedido a retiro', () => {
     const m = mundoAr();
