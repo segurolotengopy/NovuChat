@@ -234,7 +234,7 @@ const vxTi = new Proxy({}, { get: (_, k) => { if (vxTiInst === null) vxTiInst = 
 // EL CONTEXTO DEL TURNO: lo que cambia en cada turno (fecha, entrega, tienda, pedido, notas, datos de entrega, coincidencias, catálogo vivo y descripciones). Va delante del mensaje del cliente, NO en el bloque estable.
 function vxContextoTurno(c) {
   const f = c.ficha;
-  const textoCliente = vxTextoParaElModelo(c);   // lo que el cliente escribió, aunque «Decidir turno» lo haya dejado vacío (ver `vxTextoParaElModelo`)
+  const textoCliente = String(c.plan.textoCliente || '');   // lo que el cliente escribió o dijo (CB-17: «Decidir turno» ya no lo deja vacío)
   const ids = vcSeleccion(c.vendibles, textoCliente, f, { max: 15, palabras: VX_PALABRAS });
   const porId = new Map(c.vendibles.map((v) => [v.id, v]));
   // Las piezas que el cliente nombra van PRIMERO y con su descripción, aunque la selección por palabras no las haya traído.
@@ -286,24 +286,10 @@ const VX_ESQUEMA_RESPUESTA = Object.assign({}, FV_ESQUEMA_RESPUESTA, {
 });
 // EL CUERPO de la llamada al modelo (forma de Gemini; `mdPedido`, de `core/modelo/proveedor.js`, lo convierte a Anthropic), repartido para la CACHÉ DE PROMPT (Ajuste de Silvana n.º 6, botón de Andres 17/12/2026): `systemInstruction` lleva SOLO el bloque estable (`vxPromptEstable`) y el
 // último turno del cliente lleva su mensaje (parte 0) y el CONTEXTO DEL TURNO (parte 1, `vxContextoTurno`). El historial del modelo va en el MISMO formato que se le pide (`{"texto": …}`): en texto plano imitaba el texto plano y respondía sin JSON (#1032 de Walisuma).
-// EL TEXTO DEL CLIENTE QUE VE EL MODELO: `plan.textoCliente`. Una consulta de catálogo pura («¿qué tamaños de freezer tienen y precios?») la deja VACÍA «Decidir turno» (`textoDelTurno = intencion.resto`) aunque el turno siga al modelo (con el método libre y una palabra de precio o tamaño);
-// entonces el modelo recibía `<<<>>>` y saludaba sin responder (CB-17). Con el texto vacío, y solo si el turno no es una pregunta de la tienda (esa la antepone «Armar mensajes»), se le da el mensaje del cliente tal como lo leyó el flujo: la ráfaga agrupada o el texto normalizado, sin la nota del sitio.
-function vxTextoParaElModelo(c) {
-  const texto = String(c.plan.textoCliente || '');
-  if (texto.trim() !== '' || typeof cnPrimero !== 'function') return texto;
-  const t = cnPrimero('Normalizar entrada') || {};
-  if (t.categoria !== 'conversacion' || t.seleccionId) return texto;
-  const rafaga = cnPrimero('Agrupar ráfaga') || {};
-  const agrupado = typeof rafaga.textoDelTurno === 'string' && rafaga.textoDelTurno.trim() !== '' ? rafaga.textoDelTurno : '';
-  const completo = vxNs.sinNotaDelSitio(agrupado !== '' ? fvTextoAgrupado(agrupado) : cbLinea(t.texto, 1500));
-  if (completo.trim() === '') return texto;
-  const pTienda = vxTi.preguntaDeTienda(completo, false);
-  return pTienda.ubicacion || pTienda.horario ? texto : completo;
-}
 function vxCuerpoModelo(c) {
   const temp = Number(c.base && c.base.temperatura);
   const generacion = { temperature: Number.isFinite(temp) && temp >= 0 && temp <= 1 ? temp : 0.4, maxOutputTokens: 900, responseMimeType: 'application/json', responseSchema: VX_ESQUEMA_RESPUESTA };
-  return kxCuerpo(vxPromptEstable(c), kxContenidos(c.ficha.hist, vxContextoTurno(c), cbLinea(vxTextoParaElModelo(c).replace(/<<<|>>>/g, ' '), 1500), 1500), generacion);
+  return kxCuerpo(vxPromptEstable(c), kxContenidos(c.ficha.hist, vxContextoTurno(c), cbLinea(String(c.plan.textoCliente || '').replace(/<<<|>>>/g, ' '), 1500), 1500), generacion);
 }
 // `vxModelo(base)` (el modelo es DATO del comercio, `modelo` de «Config base») vive en `externo-base.js` (agente A); el integrador quitó aquí la copia del agente B, que repetía la función.
 // Lo que queda en la memoria de la charla: sin números largos (un documento, un teléfono) ni enlaces.
