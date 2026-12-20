@@ -1,6 +1,8 @@
 // COMPUERTA «SOLO NÚMEROS DE PRUEBA» (botón de Andres, 18/12/2026, «Solo números de prueba»): el texto libre del modelo (n.º 7 con el pedido vacío, n.º 8 con el pedido en curso, n.º 2 de la
 // nota del carrito y el pase con recepción por una gestión del modelo) solo llega a los teléfonos de `telefonosDePrueba` del comercio. A cualquier otro número le responde el código como en
 // main. Lista vacía o ausente = nadie (falla cerrada). Los números se comparan por dígitos.
+// DATO `textoLibreParaTodos` de «Config base» (orden de Andres, 19/12/2026: «Cambiamos a Haiku porque es mejor para responder a los clientes»): en `true` TODO número recibe el texto libre con el método nuevo (`metodo-texto-libre.test.ts`); apagado (`false`) o ausente,
+// manda esta compuerta y un número fuera de la lista sigue dando EXACTAMENTE la salida de main (oráculo). Se apaga republicando el dato, sin tocar código.
 // Oráculo: `fixtures-ataque/ataque3-oraculo-main.json`, la salida de MAIN (sha 39c832df) para los 441 casos del tercer ataque × 2 modos (avisos, botón y la huella sha256 del texto).
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
@@ -18,9 +20,9 @@ const TIENDA = { direccion: 'Barrio 27 de Mayo, pasaje Alianza, Bermejo', horari
 const PREGUNTA = '¿Los aires de 12000 BTU son frío/calor y traen instalación?';
 const BASE = 'Los dos aires de 12.000 BTU son frío/calor y traen el kit de cañerías de cobre.';
 
-function turno(dice: string, q: string, modo: string, telefonosDePrueba: string) {
+function turno(dice: string, q: string, modo: string, telefonosDePrueba: string, base?: Record<string, unknown>) {
   const enCurso = modo === 'enCurso';
-  const m = crear({ catalogo: catalogoOk({ tienda: TIENDA }, PIEZAS), modeloDice: enCurso ? modelo(dice, { lineas: [{ id: 'tcl-12-onoff', cantidad: 1 }] }) : modelo(dice), telefonosDePrueba });
+  const m = crear({ catalogo: catalogoOk({ tienda: TIENDA }, PIEZAS), modeloDice: enCurso ? modelo(dice, { lineas: [{ id: 'tcl-12-onoff', cantidad: 1 }] }) : modelo(dice), telefonosDePrueba, ...(base ? { base } : {}) });
   if (enCurso) {
     (m.sd['casabermejo'] ??= {} as never);
     (m.sd['casabermejo'] as Record<string, Rep>)[ANA] = { ultimoMs: m.ahora() - 1000, carrito: [{ id: 'tcl-12-onoff', cantidad: 1, detalle: '' }] };
@@ -35,13 +37,14 @@ const ORACULO = JSON.parse(readFileSync(join(__dirname, 'fixtures-ataque', 'ataq
 const pl = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 describe('Casa Bermejo · compuerta «solo números de prueba» del texto libre del modelo', () => {
-  for (const [nombre, lista] of [['un número FUERA de la lista', BETO], ['la lista VACÍA', '']] as const) {
+  // Reescrita el 19/12/2026: además del dato ausente, el dato en `false` (apagado) da la misma salida de main; con el dato en `true` ya no (ver abajo).
+  for (const [nombre, lista, base] of [['un número FUERA de la lista', BETO, undefined], ['la lista VACÍA', '', undefined], ['un número FUERA de la lista con `textoLibreParaTodos` en false', BETO, { textoLibreParaTodos: 'false' }]] as const) {
     it(`NEGADO, ${nombre}: los 441 casos del tercer ataque × 2 modos dan EXACTAMENTE la salida de main (oráculo)`, () => {
       const malos: string[] = [];
       for (const o of ORACULO) {
         // Declarada: con «¿Los aires son frío/calor?» main mostraba la categoría y el #1371 (pieza C-1 de coincidencias, E4, ya revisada) muestra las piezas que coinciden. No es texto libre del modelo.
         if (o.q === '¿Los aires son frío/calor?') continue;
-        const r = turno(o.dice, o.q, o.modo, lista);
+        const r = turno(o.dice, o.q, o.modo, lista, base as Record<string, unknown> | undefined);
         if (huella(r.txt) !== o.txt || r.avisos !== o.avisos || r.boton !== o.boton) malos.push(`${o.modo}: ${o.dice.slice(0, 90)}`);
       }
       expect(malos).toEqual([]);
@@ -66,5 +69,19 @@ describe('Casa Bermejo · compuerta «solo números de prueba» del texto libre 
   it('el número se compara por dígitos: con «+», espacios y guiones en la lista también vale', () => {
     const conFormato = `+${ANA.slice(0, 3)} ${ANA.slice(3, 5)}-${ANA.slice(5)}, ${BETO}`;
     expect(turno(BASE, '', 'vacio', conFormato).txt).toContain('frío/calor y traen el kit');
+  });
+  // Con el dato en `true` un número FUERA de la lista recibe lo mismo que uno de prueba; con `false`, no (main).
+  it('textoLibreParaTodos en true: un número fuera de la lista y uno de prueba reciben el mismo texto libre, en los dos modos', () => {
+    for (const modo of ['vacio', 'enCurso']) {
+      const fuera = turno(BASE, '', modo, BETO, { textoLibreParaTodos: 'true' });
+      const prueba = turno(BASE, '', modo, `${ANA},${BETO}`, { textoLibreParaTodos: 'true' });
+      expect(fuera.txt).toContain('frío/calor y traen el kit');
+      expect(fuera).toEqual(prueba);
+    }
+  });
+  it('textoLibreParaTodos en false: un número fuera de la lista NO recibe el texto libre (como main); también con el dato como booleano', () => {
+    expect(turno(BASE, '', 'vacio', BETO, { textoLibreParaTodos: 'false' }).txt).not.toContain('frío/calor y traen el kit');
+    expect(turno(BASE, '', 'vacio', BETO, { textoLibreParaTodos: false }).txt).not.toContain('frío/calor y traen el kit');
+    expect(turno(BASE, '', 'vacio', BETO, { textoLibreParaTodos: true }).txt).toContain('frío/calor y traen el kit');
   });
 });

@@ -29,9 +29,10 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 16/12/2026: re-fijadas por la etapa E4 de la migración de Casa Bermejo (integra las piezas comunes D, E, C, B1, B2, A2, A1 y F; el texto de la pieza de negativa no cambia: solo cambia el código propio que la rodea y la equivalencia la prueba `paridad.test.ts`, 0 diferencias nuevas).
   // 17/12/2026: re-fijadas por P0 de E5/E6 (renombre `bm*` → `vx*` y partición de `bm-venta.js` en cinco archivos `externo-*.js`; sin cambio de conducta: lo prueba `paridad.test.ts`, 0 diferencias).
   // 18/12/2026: re-fijadas en la ronda 1 del PR 1366 (nombres inventados en la pieza de nombre completo, intro propia de la anulación fallida y nuevas piezas en la prueba).
-  // 19/12/2026: re-fijadas por la batería de 60 casos de Silvana, carril código (textos fijos como dato y cuatro planes nuevos de «Decidir turno»; la equivalencia de conducta la prueba `paridad.test.ts` con sus 12 diferencias declaradas).
-  'casa-bermejo.json': 'b5c2a531-a706cc1c-ed5a64fc-7aec17e8-4602d2e2-48c9e85a-ac0253de-bdb0bf78'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '9971d8f5-dc3a392e-d7338e71-dc3e8682-a824f84e-4d028df7-4c4e1c3e-c2967bcf'.replace(/-/g, ''),
+  // 19/12/2026: re-fijadas al integrar el prompt de Silvana del 19/12 (`promptVoz`, `promptVozB`) y el método del texto libre de Haiku (dato `textoLibreParaTodos`): cambia el código propio embebido (`texto-libre-del-modelo.js`, `redaccion-ampliada.js`, `externo-base.js`, `externo-motor.js`), no el texto de la pieza de negativa.
+  // 19/12/2026: re-fijadas por la tanda del carril código de Silvana (módulo común `atajos-de-turno.js`, bloque rotulado y plazo en `entrega-por-pasos.js`, textos de Silvana).
+  'casa-bermejo.json': 'a76482d1-9db5ba0e-77dadeb4-be3b6f4c-b14facca-1c22cd11-27c8acbd-b86c5a5d'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': 'c43af28b-8ad1600d-da36f8d6-07cf6799-8d8c6e7a-46405b49-1dcb7219-003c69a8'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

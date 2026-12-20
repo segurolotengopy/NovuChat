@@ -39,13 +39,13 @@ function trozosDe(v: unknown, sinCierre = false): string[] {
   return [];
 }
 /** Los datos que son TEXTO del comercio (la voz, los textos, las intros, los motivos, las alertas y las frases). */
-const CLAVES_DE_TEXTO = ['promptVoz', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo'];
+const CLAVES_DE_TEXTO = ['promptVoz', 'promptVozB', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo'];
 const TROZOS = [...new Set([...trozosDe(Object.fromEntries(CLAVES_DE_TEXTO.map((k) => [k, DATOS[k]]))), ...trozosDe(DATOS['frases'], true), ...trozosDe(DATOS['frasesSalida'], true)])];   // `frasesSalida`: las frases `g.*` de «Armar mensajes» (el integrador las separó de `frases` por el tope de 20000 caracteres por clave)
 const enElCodigo = (codigo: string, t: string): boolean => codigo.includes(comoLiteral(t)) || codigo.includes(t);
 
 describe('E2 · los datos del comercio de Casa Bermejo', () => {
   it('el manifiesto declara las claves y el archivo trae exactamente esas (el lector común las valida: sin teléfonos, sin marcadores, sin claves reservadas)', () => {
-    expect(CLAVES).toEqual(['promptVoz', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos', 'marcaParaNegacion', 'palabrasNoNombre']);
+    expect(CLAVES).toEqual(['promptVoz', 'promptVozB', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos', 'marcaParaNegacion', 'palabrasNoNombre']);
     expect(Object.keys(DATOS)).toEqual(CLAVES);
   });
   it('«Config base» de los dos flujos lleva cada clave, como texto JSON del dato', () => {
@@ -71,7 +71,7 @@ describe('E2 · los datos del comercio de Casa Bermejo', () => {
     const deC = trozosDe(['c.enRevisionTu', 'c.enRevisionUsted'].map((k) => frasesE4[k]), true);
     // Prompt nuevo de Silvana (botón de Andres del 17/12/2026, agente H de E5/E6): todo lo que va entre la línea de identidad y el bloque técnico («#### 8.») es texto NUEVO del comercio, más la línea
     // nueva del bloque técnico que dice cuándo poner `quiereHablar`. La identidad y el resto del bloque técnico (los DATOS entre <<< >>>, el «NUNCA…» de `quiereHablar` y la SALIDA) siguen siendo los de ANTES.
-    const prompt = DATOS['promptVoz'] as string[];
+    const prompt = [...(DATOS['promptVoz'] as string[]), ...(DATOS['promptVozB'] as string[])];   // el prompt se parte en dos claves por el tope de 20000 caracteres (19/12/2026)
     const iTecnico = prompt.indexOf('#### 8. Formato técnico (lo lee el sistema)');
     expect(iTecnico).toBeGreaterThan(1);
     const delPrompt = trozosDe([...prompt.slice(1, iTecnico + 1), ...prompt.filter((l) => l.startsWith('- Para pasar con recepción'))]);

@@ -275,8 +275,7 @@ function vxResolverModelo(c) {
 }
 
 // -----------------------------------------------------------------------------
-// EL CATÁLOGO POR CÓDIGO (B2, 27/11/2026; Estándar 1.1, 1.7, 2.2 a 2.5), desde la pieza común `productos/intencion-de-catalogo-externa.js` (`icx*`, E4 pieza C-2, 16/12/2026) y `coincidencias.js` (`cz*`, C-1).
-// Los sinónimos (tele, refri…) son DATO del comercio (`catalogoExterno.sinonimos`) y las frases (`catalogoCategorias*`, `preguntaFija*`) están en `frases`. `rolHumano` es la de Bermejo (E3a).
+// EL CATÁLOGO POR CÓDIGO (B2, 27/11/2026; Estándar 1.1, 1.7, 2.2 a 2.5), desde la pieza común `productos/intencion-de-catalogo-externa.js` (`icx*`, E4 pieza C-2, 16/12/2026) y `coincidencias.js` (`cz*`, C-1). Los sinónimos (tele, refri…) son DATO del comercio (`catalogoExterno.sinonimos`) y las frases (`catalogoCategorias*`, `preguntaFija*`) están en `frases`. `rolHumano` es la de Bermejo (E3a).
 // -----------------------------------------------------------------------------
 const vxIcx = icxCrear({ norm: (t) => vcNorm(t), frase: (clave, valores) => vdFrase(clave, valores), sinonimos: () => vdDato('catalogoExterno').sinonimos, rolHumano: (n) => vxRolHumano(n), puntuar: (t, v, s) => vxCz.puntuar(t, v, s), agotadoNombrado: (p, a) => vxCz.agotadoNombrado(p, a) });
 // El toque de «Agregar» una pieza de una lista (`pro:<id>`): la pieza entra al pedido POR CÓDIGO (una unidad), sin modelo. Una pieza que ya estaba no se duplica: se dice. El texto lo arma el código.
