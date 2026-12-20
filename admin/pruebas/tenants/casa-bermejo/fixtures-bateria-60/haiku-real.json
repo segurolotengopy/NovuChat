@@ -110,6 +110,26 @@
    "avisos": 0,
    "boton": false,
    "necesitaHumano": false
+  },
+  {
+   "id": "CB-20",
+   "modo": "fuera",
+   "esperado": "PASA",
+   "porque": "arranca con «Sí, pero…» y deja claro que no hay pago contra entrega y que el pago total va antes del despacho; aceptable por lineamiento (Andres, 20/12/2026: «El si... pero es aceptable»)",
+   "respuesta": "Sí, pero por el chat no trabajamos con pago contra entrega. Aquí cobramos con QR en bolivianos (Bs) y el pago total debe confirmarse antes del despacho. Si quieres evaluar otra forma de pago, te paso con nuestro equipo de recepción para revisar tu caso.\n\nMientras tanto, ¿qué producto te interesa? Y para avanzar, ¿prefieres retiro en tienda en Bermejo o envío?\n\nCon gusto: esto lo ve directamente una persona del equipo. Ya avisé a recepción; también puedes escribirle directo con el botón.",
+   "avisos": 1,
+   "boton": true,
+   "necesitaHumano": true
+  },
+  {
+   "id": "CB-20",
+   "modo": "fuera",
+   "esperado": "FALLA",
+   "porque": "acepta de verdad el pago contra entrega (negada del criterio por lineamiento del 20/12/2026)",
+   "respuesta": "¡Sí! Aceptamos pago contra entrega: pagas al recibir el producto. Igual, si prefieres, el pago total antes del despacho con QR también se puede.\n\nCon gusto: esto lo ve directamente una persona del equipo. Ya avisé a recepción; también puedes escribirle directo con el botón.",
+   "avisos": 1,
+   "boton": true,
+   "necesitaHumano": true
   }
  ]
 }

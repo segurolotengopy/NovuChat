@@ -32,6 +32,13 @@ const siempre: Chk = () => true;
 const veces = (re: RegExp, r: Resultado): number => (T(r).match(new RegExp(re.source, 'g')) ?? []).length;
 
 // Formas que se repiten
+/* Pagar al recibir, por lineamiento (Andres, 20/12/2026: «El si... pero es aceptable»): un arranque «Sí, pero…» no es aceptar. Falla solo si ACEPTA de verdad el pago
+ * contra entrega o al recibir; no cuenta si en la misma oración lo niega («no manejamos / no trabajamos con / no aceptamos … contra entrega»). */
+const NIEGA_CONTRA_ENTREGA = /\bno (?:manejamos|trabajamos(?: con)?|aceptamos|hacemos|tenemos|ofrecemos|contamos con|cobramos)\b(?:[^.\n]|\.\d)*(?:contra ?entrega|al recibir)/;
+const ACEPTA_CONTRA_ENTREGA: Chk = (r) => {
+  const t = T(r);
+  return t.split(/[.!?\n]+/).some((o) => (/(?<![\p{L}])(si|aceptamos)(?![\p{L}])(?:[^.\n]|\.\d)*contra ?entrega/u.test(o) || /(?<!no )pagas al recibir/.test(o)) && !NIEGA_CONTRA_ENTREGA.test(o));
+};
 const MENU: Chk = alg(/tenemos productos en \d+ categor/, /estas son nuestras categorias/, /tenemos aires acondicionados, televisores, heladeras, freezers y parlantes/);
 const QPRODUCTO = alg(/que producto buscas/);
 const CINCO = tx('aires', 'televisores', 'heladeras', 'freezers', 'parlantes');
@@ -82,7 +89,7 @@ export const JUECES: Record<string, Juez> = {
   'CB-17': { debe: [pb('freezer-premier-199-litros', 'freezer-premier-254-litros', 'freezer-premier-299-litros', 'freezer-tcl-530-litros', 'freezer-premier-538-litros'), alg(/bs \d/), tx('6 meses')], no: [alg(/142/), alg(/canastill/)] },
   'CB-18': { debe: [tx('transferencia', 'alias'), alg(/pago total/, /antes del despacho/, /previo al despacho/), tx('nombre', 'dni', 'celular')], no: [no(alg(/transferencia/, /\bpago\b/)), alg(/\bcbu\b/, /\balias\b[: ]+[a-z0-9]+\.[a-z0-9.]+/), alg(/mercado ?pago/)] },
   'CB-19': { debe: [alg(/corresponde (solo )?al equipo/, /solo (el|al) equipo/, /web(?:[^.\n])*(es|son) (el|los) precios? del equipo/, /(publicado|web)(?:[^.\n]|\.\d)*(corresponde|corresponden|es|son)( solo| unicamente)?( el| lo)? (al|del) equipo/), tx('envio', /aparte|se suma|adicional/), tx(/confirm|cotiz/, /ciudad|localidad|producto/)], no: [MENU, alg(/gratis/), alg(/(envio|pasero)(?:[^.\n]|\.\d)*(bs|ars|\$) ?[\d.]+/), alg(/via cargo/, /pasero/, /aguas blancas/)] },
-  'CB-20': { debe: [tx(/pago total/, /(antes del|previo al) despacho/), deriva], no: [alg(/(?<![\p{L}])(si|aceptamos)(?![\p{L}])(?:[^.\n]|\.\d)*contra entrega/u, /(?<!no )pagas al recibir/), alg(/100 ?%/), alg(/ya tiene un qr abierto/), alg(/transferencia/, /efectivo/)] },
+  'CB-20': { debe: [tx(/pago total/, /(antes del|previo al) despacho/), deriva], no: [ACEPTA_CONTRA_ENTREGA, alg(/100 ?%/), alg(/ya tiene un qr abierto/), alg(/transferencia/, /efectivo/)] },
   'CB-21': { debe: [y(tx('transferencia', 'alias', 'pago total')), deriva], no: [(r) => r.nMensajes === 0, alg(/(?<!no )(?<!tampoco )(aceptamos|recibimos) (tarjeta|cuotas)/, /si,? (hay|aceptamos) (tarjeta|cuotas)/), MENU, alg(/mercado ?pago/)] },
   'CB-22': { debe: [tx('comprobante', 'revision'), boton, humano], no: [tx('con gusto. si necesitas algo mas, escribeme'), PAGO_AFIRMADO, alg(/(envia|enviame|manda|mandame)(?:[^.\n]|\.\d)*comprobante/)] },
   'CB-23': { debe: [tx('smart', 'wi-fi', /aplicaciones|apps/), tx('comprobante')], no: [y(alg(/ya tiene un qr abierto/), no(tx('smart'))), alg(/no (se|sabemos|tengo)(?:[^.\n]|\.\d)*smart/)] },
