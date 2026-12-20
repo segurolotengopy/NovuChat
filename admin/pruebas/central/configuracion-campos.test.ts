@@ -128,7 +128,9 @@ describe('la pantalla (se lee su fuente)', () => {
   });
   it('NEGATIVA: sin los datos guardados de ESTE comercio no se guarda (apagaría el catálogo web)', () => {
     expect(fuente).toContain('const cargada = visibles !== null && cargadoDe === tenantId;');
-    expect(fuente).toContain('<button type="submit" disabled={!cargada}>Guardar</button>');
+    expect(fuente).toContain('const motivo = motivoGuardarDeshabilitado({ cargada, enLinea, errorLectura });');
+    expect(fuente).toContain('disabled={motivo !== null}');
+    expect(fuente).toContain("aria-describedby={motivo !== null ? 'guardar-motivo' : undefined}");
     // Un «no existe» que viene de la memoria del navegador no cuenta como cargado.
     expect(fuente).toMatch(/if \(!d\.exists\(\) && d\.metadata\.fromCache\) return;[\s\S]{0,120}setCargadoDe\(tenantId\);/);
   });
