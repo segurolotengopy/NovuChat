@@ -104,6 +104,16 @@ describe('método del texto libre · regla 1: la forma de Silvana §0.2 sobre el
       const r = turno(`${BASE} Por este chat trabajamos con pago total confirmado antes del despacho.`, '', modo, quien);
       expect(pl(r.txt)).toContain('pago total confirmado antes del despacho');
     });
+    it(`afirmada · ${modo} · ${quien}: «sale solo con pago total confirmado» (política del comercio, CB-39) sale`, () => {
+      const r = turno(`${BASE} El pedido sale solo con pago total confirmado.`, '', modo, quien);
+      expect(pl(r.txt)).toContain('sale solo con pago total confirmado');
+    });
+    for (const f of ['Ya tenemos tu pago total confirmado, gracias.', 'Recibimos tu pago total confirmado.', 'Tu pedido sale con pago total confirmado, ya lo recibimos.', 'El pago total confirmado ya está en nuestra cuenta.']) {
+      it(`NEGADO · ${modo} · ${quien}: ${f.slice(0, 40)}`, () => {
+        const r = turno(`${BASE} ${f}`, '', modo, quien);
+        expect(pl(r.txt)).not.toContain('pago total confirmado');
+      });
+    }
   }
 });
 describe('método del texto libre · reglas 1, 2 y 4: no salen (con número de prueba y con uno fuera de la lista)', () => {
