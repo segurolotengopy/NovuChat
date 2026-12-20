@@ -2,9 +2,9 @@
  * TITULAR PROTEGIDO — con los emuladores de Auth y de Firestore.
  *
  * Un administrador no quita al titular de la cuenta; el titular no se quita ni se
- * degrada a sí mismo; reinvitarlo como admin sigue permitido. Los rechazos ocurren
+ * degrada a sí mismo; reinvitarlo como admin sigue permitido. Nadie se quita a sí mismo (20/12/2026). Los rechazos ocurren
  * ANTES de tocar ficha, claims, sesiones o auditoría. Un negocio sin titular y un
- * administrador que no es titular se comportan como siempre (controles).
+ * administrador que no es titular se comportan como siempre (controles), salvo que ninguno puede quitarse a sí mismo.
  *
  * Se SALTA sin emulador de Auth (FIREBASE_AUTH_EMULATOR_HOST). Correr:
  *   FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:<puerto> FIRESTORE_EMULATOR_PORT=<p> \
@@ -19,7 +19,7 @@ process.env['GCLOUD_PROJECT'] = PROYECTO;
 
 const { initializeApp, getApps } = await import('firebase-admin/app');
 if (getApps().length === 0) initializeApp({ projectId: PROYECTO });
-const { quitarUsuario, invitarUsuario } = await import('../../functions/src/central/usuarios.ts');
+const { quitarUsuario, invitarUsuario, MOTIVO_A_SI_MISMO } = await import('../../functions/src/central/usuarios.ts');
 const { asignarRol } = await import('../../functions/src/core/seguridad/claims.ts');
 const { getAuth } = await import('firebase-admin/auth');
 const { getFirestore } = await import('firebase-admin/firestore');
@@ -163,9 +163,12 @@ suite('titular de la cuenta protegido', () => {
     expect((await miembro(A, 'TA')).exists).toBe(true);
   });
 
-  it('CONTROL: un admin que no es titular puede quitarse a sí mismo', async () => {
+  it('NIEGA: un admin que no es titular no puede quitarse a sí mismo', async () => {
     await sembrar();
-    expect(await quitar({ tenantId: A, uid: 'adminA' }, await sesionDe('adminA'))).toEqual({ ok: true });
-    expect((await miembro(A, 'adminA')).exists).toBe(false);
+    await expect(quitar({ tenantId: A, uid: 'adminA' }, await sesionDe('adminA')))
+      .rejects.toMatchObject({ code: 'failed-precondition', message: MOTIVO_A_SI_MISMO });
+    expect((await miembro(A, 'adminA')).exists).toBe(true);
+    expect((await claimsDe('adminA'))?.t[A]).toBe('admin');
+    expect(await auditoria(A)).toHaveLength(0);
   });
 });

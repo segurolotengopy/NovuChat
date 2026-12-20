@@ -56,6 +56,8 @@ export const invitarUsuario = onCall(async (peticion) => {
  */
 export type GanchoAlQuitarUsuario = (tenantId: string, uidDestino: string, quien: string) => Promise<void>;
 
+export const MOTIVO_A_SI_MISMO = 'No puede quitarse a usted mismo. Si necesita dejar este negocio, pídaselo a otro administrador o a NovuChat desde «Reclamos».';
+
 export const crearQuitarUsuario = (gancho?: GanchoAlQuitarUsuario) => onCall(async (peticion) => {
   const datos = peticion.data as Record<string, unknown>;
   const tenantId = texto(datos['tenantId'], 60);
@@ -65,6 +67,9 @@ export const crearQuitarUsuario = (gancho?: GanchoAlQuitarUsuario) => onCall(asy
   if (!destino) throw new HttpsError('invalid-argument', 'Falta el usuario.');
   // La forma de un uid de Firebase Auth: sin barras ni nada que cambie la ruta del documento.
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(destino)) throw new HttpsError('invalid-argument', 'Usuario inválido.');
+  // Un administrador no se quita a sí mismo (relevo de la consola §2, 20/12/2026): la pantalla ya no lo ofrecía
+  // (`puedeQuitar`), pero el límite vive aquí. Va antes de leer la ficha, borrar, revocar o auditar nada.
+  if (destino === uid) throw new HttpsError('failed-precondition', MOTIVO_A_SI_MISMO);
 
   // Solo se quita a un MIEMBRO de este negocio. Sin esta comprobación, un administrador de A
   // que conociera el uid de alguien de B (o del propietario) le revocaba todas las sesiones

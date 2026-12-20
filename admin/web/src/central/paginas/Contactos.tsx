@@ -4,7 +4,10 @@ import {
 } from 'firebase/firestore';
 import { useParams } from 'react-router-dom';
 import { auth, db } from '../../core/lib/firebase';
-import { TextoSeguro } from '../componentes/TextoSeguro';
+import { TextoSeguro, sanearTexto } from '../componentes/TextoSeguro';
+import {
+  TEXTO_CONTACTO_QUITADO, TEXTO_ERROR_QUITAR_CONTACTO, textoConfirmarQuitarContacto,
+} from '../lib/quitarContacto';
 import { Pista } from '../componentes/Pista';
 
 interface Contacto {
@@ -48,6 +51,8 @@ export function Contactos() {
     nombre: '', rolNegocio: 'dueno', telefono: '', correo: '', esContactoComercial: false,
   });
   const [estado, setEstado] = useState<string | null>(null);
+  const [confirmandoQuitar, setConfirmandoQuitar] = useState<string | null>(null);
+  const [quitandoId, setQuitandoId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!tenantId) return;
@@ -73,12 +78,15 @@ export function Contactos() {
     }
   };
 
-  const borrar = async (id: string) => {
+  const quitar = async (id: string) => {
+    setConfirmandoQuitar(null); setQuitandoId(id); setEstado(null);
     try {
       await deleteDoc(doc(db, 'tenants', tenantId, 'contactos', id));
+      setEstado(TEXTO_CONTACTO_QUITADO);
     } catch {
-      setEstado('No se pudo borrar.');
+      setEstado(TEXTO_ERROR_QUITAR_CONTACTO);
     }
+    setQuitandoId(null);
   };
 
   return (
@@ -103,7 +111,19 @@ export function Contactos() {
               <td><TextoSeguro valor={c.telefono} maxLargo={15} /></td>
               <td><TextoSeguro valor={c.correo} maxLargo={254} /></td>
               <td>{c.esContactoComercial === true ? 'Sí' : 'No'}</td>
-              <td><button onClick={() => borrar(c.id)}>Quitar</button></td>
+              <td>
+                {confirmandoQuitar === c.id ? (
+                  <>
+                    <span>{textoConfirmarQuitarContacto(sanearTexto(c.nombre, 120))}</span>
+                    <button type="button" className="btn btn-secondary" disabled={quitandoId !== null}
+                            onClick={() => { void quitar(c.id); }}>Sí, quitar</button>
+                    <button type="button" className="btn btn-secondary" onClick={() => setConfirmandoQuitar(null)}>Cancelar</button>
+                  </>
+                ) : (
+                  <button type="button" className="btn btn-secondary" disabled={quitandoId !== null}
+                          onClick={() => { setEstado(null); setConfirmandoQuitar(c.id); }}>Quitar</button>
+                )}
+              </td>
             </tr>
           ))}
         </tbody>
