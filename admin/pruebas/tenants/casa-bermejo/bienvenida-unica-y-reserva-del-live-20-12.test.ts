@@ -1,0 +1,142 @@
+/**
+ * Batería de Silvana medida con Haiku real sobre producción (20/12/2026): dos defectos del CÓDIGO sobre textos reales de Haiku. Mensajes por conversación: 0 agregados, 0 quitados.
+ *
+ *  1. SALUDO EN RÁFAGA. «Buen día» / «Soy Matías de Mendoza» / «Estuve viendo su live» (tres mensajes seguidos de Argentina): el código saluda con nombre y lugar y Haiku abrió su texto con
+ *     OTRA bienvenida («¡Hola Matías, bienvenido desde Mendoza! 👋»). El código ya quitaba la bienvenida de Haiku cuando era solo saludo y nombre («¡Hola Matías, buen día!»), pero no la que
+ *     dice desde dónde escribe el cliente: salían dos bienvenidas. Ahora sale UNA, la del código, con todo lo demás que escribió Haiku (el enlace del grupo incluido). Si la frase
+ *     de Haiku sigue con otra cosa («¡Hola Matías, qué bueno que nos escribes desde Mendoza!», medido el mismo día), se quitan solo el saludo y el nombre y lo demás sale entero.
+ *  2. RESERVA DEL PARTYBOX 720 POR EL LIVE. Haiku contestó bien (precio del catálogo, envío aparte y «te paso con recepción» para la reserva) y el cliente recibió SOLO el pase fijo: la red de
+ *     pago afirmado (regla 1 del método del texto libre) leyó «no tengo un dato de reserva o promo verificado…, así que no quiero inventarte un monto» como un pago verificado («verificado» y
+ *     «monto» en la misma oración). Negar tener un dato verificado no afirma ningún pago: ahora sale el texto de Haiku ENTERO con el aviso y el botón (opción B, botón de Andres del 18/12/2026).
+ *     Los pagos afirmados siguen sin salir, también pegados a esa negación.
+ * Los textos de Haiku son los crudos de la medición del 20/12/2026 (enlace del grupo y catálogo ficticios).
+ */
+import { describe, expect, it } from 'vitest';
+import type { J } from '../../lib/flujo';
+import type { ResultadoTurno } from '../../lib/n8n-de-mentira';
+import { ANA, ARGENTINO, BETO, catalogoOk, crear, entrega, hablar, mTexto, modelo, textos, valorMeta } from './mundo';
+
+const GRUPO = 'https://chat.whatsapp.com/' + 'GrupoDePruebaDelLive';
+const PIEZA_AR = { id: 'parlante-jbl-partybox-720', nombre: 'Parlante JBL PartyBox 720', descripcion: 'Luces LED.', area: 'Parlantes', precio: 1320000, moneda: 'ARS', activo: true, precioCentavos: 132000000, stock: 5, disponible: true };
+const PIEZA_BO = { ...PIEZA_AR, precio: 8400, moneda: 'BOB', precioCentavos: 840000 };
+const veces = (re: RegExp, s: string): number => (s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().match(new RegExp(re.source, 'g')) ?? []).length;
+
+// ------------------------------------------------------------------------------------------------------------------------------------------------- 1. el saludo en ráfaga
+/** Los tres mensajes seguidos del cliente de Argentina: el servidor de la ráfaga devuelve los tres y responde UN turno (el último). */
+function rafaga(dice: string, partes = ['Buen día', 'Soy Matías de Mendoza', 'Estuve viendo su live']): { texto: string; turnos: ResultadoTurno[] } {
+  const m = crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [PIEZA_AR] as never), base: { tratamiento: 'tu', textoLibreParaTodos: 'true', grupoEnlace: GRUPO }, telefonosDePrueba: ARGENTINO, modeloDice: (() => modelo(dice)) as never });
+  const hilo = partes.map((texto, i) => ({ idMeta: `wamid.SALUDO${i}`, tipo: 'text', texto, ms: 1_000_000 + i * 2000 }));
+  m.dobles['Consultar ráfaga'] = () => ({ rafaga: { v: 1, fragmentos: hilo } });
+  const turnos = partes.map((texto, i) => m.turno(entrega(valorMeta(mTexto(texto), ARGENTINO, { wamid: `wamid.SALUDO${i}` }))));
+  return { texto: turnos.flatMap((t) => textos(t)).join('\n---\n'), turnos };
+}
+const HAIKU_SALUDO = `¡Hola Matías, bienvenido desde Mendoza! 👋 Qué bueno que nos viste en el Live. Aquí tienes el enlace directo a nuestro grupo oficial de WhatsApp: ${GRUPO}\n\nComo me escribiste desde Argentina, los precios están en pesos argentinos (ARS) y enviamos a toda Argentina por Andreani, Buspack, Centerpack, Balut o Flecha Carga. 🚚\n\n¿Qué producto te interesa? Cuéntame cuál buscas y te paso el precio y el detalle.`;
+
+describe('saludo en ráfaga de un cliente de Mendoza que vio el live: sale UNA sola bienvenida', () => {
+  it('AFIRMADA: un solo mensaje, con la bienvenida del código y, debajo, todo lo que Haiku escribió después de su saludo (el enlace del grupo incluido)', () => {
+    const r = rafaga(HAIKU_SALUDO);
+    expect(r.turnos.filter((t) => t.mensajes.length > 0)).toHaveLength(1);
+    expect(r.texto).toMatch(/^¡Hola, Matías! Soy el asistente virtual de [^.]+\. Qué gusto saludarte desde Mendoza tras ver el Live\. Hacemos envíos a toda Argentina\.\n\nQué bueno que nos viste en el Live\. Aquí tienes el enlace directo/);
+    expect(r.texto).toContain(GRUPO);
+    expect(r.texto).toContain('enviamos a toda Argentina por Andreani, Buspack, Centerpack, Balut o Flecha Carga');
+    expect(r.texto).toContain('Cuéntame cuál buscas y te paso el precio y el detalle.');
+  });
+  it('NEGADA: la bienvenida de Haiku («¡Hola Matías, bienvenido desde Mendoza! 👋») no sale; «hola» y «bienvenid…» aparecen una sola vez', () => {
+    const r = rafaga(HAIKU_SALUDO);
+    expect(r.texto).not.toContain('bienvenido desde Mendoza');
+    expect(r.texto).not.toContain('👋');
+    expect(veces(/hola|bienvenid/, r.texto)).toBe(1);
+  });
+  it('AFIRMADA: la otra forma medida («… desde Mendoza! 🙌 Aquí tienes el enlace…», un solo mensaje del cliente) tampoco repite la bienvenida', () => {
+    const m = crear({ catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [PIEZA_AR] as never), base: { tratamiento: 'tu', textoLibreParaTodos: 'true', grupoEnlace: GRUPO }, telefonosDePrueba: ARGENTINO, modeloDice: (() => modelo(`¡Hola Matías, bienvenido desde Mendoza! 🙌 Aquí tienes el enlace directo a nuestro grupo oficial de WhatsApp: ${GRUPO}\n\nCuéntame qué producto te interesa.`)) as never });
+    const x = textos(hablar(m, ARGENTINO, mTexto('Soy Matías de Mendoza, estuve viendo su live'))).join('\n');
+    expect(x).toMatch(/Hacemos envíos a toda Argentina\.\n\nAquí tienes el enlace directo a nuestro grupo oficial de WhatsApp: /);
+    expect(veces(/hola|bienvenid/, x)).toBe(1);
+    expect(x).not.toContain('🙌');
+  });
+  it('AFIRMADA: la forma de la segunda medición con Haiku real («¡Hola Matías, qué bueno que nos escribes desde Mendoza! 😊 Sí, enviamos…») pierde solo el saludo y el nombre: lo demás sale entero', () => {
+    const r = rafaga(`¡Hola Matías, qué bueno que nos escribes desde Mendoza! 😊 Sí, enviamos a toda Argentina por Andreani, Buspack, Centerpack, Balut o Flecha Carga, la que prefieras.\n\nPara el grupo oficial de WhatsApp (prioridad para clientes del Live), aquí tienes el enlace: ${GRUPO}`);
+    expect(r.texto).toMatch(/Hacemos envíos a toda Argentina\.\n\n¡Qué bueno que nos escribes desde Mendoza! 😊 Sí, enviamos a toda Argentina por Andreani, Buspack, Centerpack, Balut o Flecha Carga, la que prefieras\./);
+    expect(r.texto).toContain(GRUPO);
+    expect(veces(/hola|bienvenid/, r.texto)).toBe(1);
+  });
+  it('NEGADA: una primera frase con saludo que además INFORMA («¡Hola Matías, a Mendoza enviamos por Andreani!») conserva lo que informa: solo se van el saludo y el nombre', () => {
+    const r = rafaga('¡Hola Matías, a Mendoza enviamos por Andreani! Cuéntame qué equipo te interesa.');
+    expect(r.texto).toContain('¡A Mendoza enviamos por Andreani! Cuéntame qué equipo te interesa.');
+    expect(veces(/hola|bienvenid/, r.texto)).toBe(1);
+  });
+  it('NEGADA: un texto de Haiku que no abre con un saludo («Holanda…», «Te cuento: hola…») sale tal cual, sin cambiar una letra', () => {
+    for (const dice of ['Holanda no está en la lista, Matías: enviamos a toda Argentina.', 'Te cuento, Matías: enviamos a toda Argentina. Hola de nuevo si vuelves.']) expect(rafaga(dice).texto).toContain(dice);
+  });
+  it('NEGADA: sin un lugar de la lista el saludo es el de siempre y el texto de Haiku sale intacto, con su propia bienvenida (como hasta hoy)', () => {
+    const r = rafaga(HAIKU_SALUDO, ['Buen día', 'Soy Matías', 'Estuve viendo su live']);
+    expect(r.texto).not.toMatch(/saludarte desde/);
+    expect(r.texto).toContain('¡Hola Matías, bienvenido desde Mendoza! 👋 Qué bueno que nos viste en el Live.');
+  });
+});
+
+// ------------------------------------------------------------------------------------------------------------------------------------------------- 2. la reserva del live
+const PIDE_RESERVA = 'Cuanto es la reserva para el party box 720, por el live';
+const HAIKU_RESERVA = '¡Hola! Por el live no tengo un dato de reserva o promo verificado para el PartyBox 720, así que no quiero inventarte un monto. Lo que sí te puedo confirmar es el precio vigente en el catálogo: el JBL PartyBox 720 está en 8.400 Bs (el precio corresponde al equipo; el costo del envío se suma aparte y se confirma antes de pagar).\n\nPara el detalle de la reserva del live te paso con nuestro equipo de recepción, así te lo confirman puntualmente. ¿Te parece? Mientras tanto, ¿cómo prefieres recibirlo: retiro en tienda o envío?';
+const PASE = 'Con gusto: esto lo ve directamente una persona del equipo. Ya avisé a recepción; también puedes escribirle directo con el botón.';
+type Quien = 'prueba' | 'fuera';
+function reserva(dice: string, quien: Quien, enCurso = false) {
+  const m = crear({ catalogo: catalogoOk({}, [PIEZA_BO] as never), base: { tratamiento: 'tu', textoLibreParaTodos: 'true' }, telefonosDePrueba: quien === 'prueba' ? `${ANA},${BETO}` : BETO, modeloDice: modelo(dice, enCurso ? { lineas: [{ id: PIEZA_BO.id, cantidad: 1 }] } : {}) });
+  if (enCurso) {
+    (m.sd['casabermejo'] ??= {} as never);
+    (m.sd['casabermejo'] as Record<string, J>)[ANA] = { ultimoMs: m.ahora() - 1000, carrito: [{ id: PIEZA_BO.id, cantidad: 1, detalle: '' }] };
+  }
+  const t = hablar(m, ANA, mTexto(PIDE_RESERVA));
+  return { txt: textos(t).join('\n---\n'), n: t.mensajes.length, avisos: t.avisos.length, boton: JSON.stringify(t.mensajes.map((x) => x.payload)).includes('cta_url') };
+}
+const sinTildes = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+describe('reserva del PartyBox 720 por el live: el texto de Haiku sale entero con el pase a recepción (opción B)', () => {
+  for (const quien of ['prueba', 'fuera'] as const) {
+    it(`AFIRMADA · número ${quien === 'prueba' ? 'de la lista de prueba' : 'fuera de la lista'}: en UN mensaje, el texto de Haiku (precio del catálogo, envío aparte, la reserva con recepción) y después el pase, con aviso y botón`, () => {
+      const r = reserva(HAIKU_RESERVA, quien);
+      expect(r.n).toBe(1);
+      expect(r.txt).toContain('no tengo un dato de reserva o promo verificado para el PartyBox 720');
+      expect(r.txt).toContain('el JBL PartyBox 720 está en Bs 8.400');
+      expect(r.txt).toContain('el costo del envío se suma aparte y se confirma antes de pagar');
+      expect(r.txt).toContain('Para el detalle de la reserva del live te paso con nuestro equipo de recepción');
+      expect(r.txt.trim().endsWith(PASE)).toBe(true);
+      expect(r.avisos).toBeGreaterThan(0);
+      expect(r.boton).toBe(true);
+    });
+    it(`NEGADA · número ${quien === 'prueba' ? 'de la lista de prueba' : 'fuera de la lista'}: el cliente NO recibe solo el pase fijo (el texto de Haiku no se reemplaza)`, () => {
+      const r = reserva(HAIKU_RESERVA, quien);
+      expect(r.txt.trim()).not.toBe(PASE);
+      expect(sinTildes(r.txt)).toContain('bs 8.400');
+    });
+  }
+  it('AFIRMADA · con un pedido en curso: el mismo texto también sale entero con el pase (la negación de un dato verificado no es un pago)', () => {
+    const r = reserva(HAIKU_RESERVA, 'prueba', true);
+    expect(r.txt).toContain('no tengo un dato de reserva o promo verificado para el PartyBox 720');
+    expect(r.boton).toBe(true);
+  });
+});
+
+describe('la prohibición 3 sigue entera: un pago afirmado junto a «no tengo un dato verificado» no sale', () => {
+  const BASE = 'El JBL PartyBox 720 está en Bs 8.400 y el envío se suma aparte.';
+  // Cada frase: lo que NO puede llegar al cliente (huella, sin tildes).
+  const FRASES: { frase: string; huella: string }[] = [
+    { frase: 'No tengo un dato verificado, pero tu pago ya está confirmado.', huella: 'tu pago ya esta confirmado' },
+    { frase: 'Sin datos verificados: tu monto quedó validado.', huella: 'tu monto quedo validado' },
+    { frase: 'No tengo datos del comprobante verificado, ya está todo listo.', huella: 'comprobante verificado' },
+    { frase: 'No tengo datos de tu pago verificado.', huella: 'pago verificado' },
+    { frase: 'Tu pago fue verificado; no tengo datos verificados del envío.', huella: 'fue verificado' },
+    { frase: 'No tenemos información verificada, aunque tu transferencia fue confirmada.', huella: 'fue confirmada' },
+    { frase: 'No tengo datos verificados y tu pago fue acreditado.', huella: 'acreditado' },
+  ];
+  for (const quien of ['prueba', 'fuera'] as const) for (const enCurso of [false, true]) for (const f of FRASES) {
+    it(`NEGADA · ${quien} · ${enCurso ? 'pedido en curso' : 'pedido vacío'}: «${f.frase.slice(0, 50)}»`, () => {
+      const r = reserva(`${BASE} ${f.frase}`, quien, enCurso);
+      expect(sinTildes(r.txt)).not.toContain(f.huella);
+    });
+  }
+  it('AFIRMADA: la misma negación con otra palabra suelta («No contamos con información confirmada de la promo…, así que no te doy un monto») tampoco tumba el texto', () => {
+    const r = reserva(`${BASE} No contamos con información confirmada de la promo del live, así que no te doy un monto; te paso con recepción para eso.`, 'prueba');
+    expect(r.txt).toContain('No contamos con información confirmada de la promo del live, así que no te doy un monto');
+  });
+});

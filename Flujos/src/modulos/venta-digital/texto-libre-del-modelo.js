@@ -97,6 +97,10 @@ const VX_PAGO_SUELTAS = /^(?:validad|confirmad|acreditad|verificad|acredit|confi
 const VX_PAGO_PROMESAS = /prepar|avisa|en camino|llama|escribir|consulto|reservad|reserva|reservamos|\(\?:te\|le\|les\|se\|lo\|la\|ya\)/;
 const VX_PAGO_TEMA = /\b(?:pago|pagos|pagado|pagada|pagaste|pagamos|pagar|transferencia|deposito|abono|dinero|plata|monto|comprobante|pedido|compra|cuenta|cobro|saldo)\b/;
 const VX_PAGO_REVISION = /(?:con )?pago total confirmado antes del despacho|(?:solo|unicamente) con pago total confirmado|esta siendo (?:verificad|revisad)[oa] por (?:el|nuestro) equipo(?: de recepcion)?|en revision/g;
+// Tampoco es un pago afirmado NEGAR tener un dato verificado (batería de Silvana, reserva del PartyBox 720 por el live, 20/12/2026): «no tengo un dato de reserva o promo verificado…, así que no quiero inventarte un monto»
+// hacía caer el texto entero de Haiku (la palabra suelta «verificado» y «monto» en la misma oración) y el cliente recibía solo el pase fijo. Se quita SOLO el fragmento «no tengo / no cuento con / sin + dato(s),
+// información o detalle(s) + … + verificado / confirmado / validado», dentro de una cláusula y sin una palabra de pago en medio («no tengo datos de tu pago verificado» sigue cayendo); lo que queda se vuelve a mirar.
+const VX_PAGO_SIN_DATO = /\b(?:no (?:tengo|tenemos|cuento con|contamos con|dispongo de|disponemos de)|sin) (?:(?:un|una|el|la|los|las|ningun|ninguna|algun|alguna) )?(?:dato|datos|informacion|detalle|detalles)\b(?:(?!pag|transferenc|deposit|abon|diner|plata|mont|comprobant|pedid|compr|cuent|cobr|sald|acredit)[^.!?\n,;:]){0,60}?\b(?:verificad|confirmad|validad)[oa]s?\b/g;
 let VX_PAGO_SUELTO_RE = null;
 function vxPagoPorRegex(texto) {
   if (VX_PAGO_AFIRMADO === null) {
@@ -106,7 +110,7 @@ function vxPagoPorRegex(texto) {
   }
   const n = cbCanon(texto);
   if (VX_PAGO_AFIRMADO.test(n)) return true;
-  return n.split(/[.!?\n]+/).some((o) => /acredit/.test(o) || (VX_PAGO_SUELTO_RE.test(o.replace(VX_PAGO_REVISION, ' ')) && VX_PAGO_TEMA.test(o)));
+  return n.split(/[.!?\n]+/).some((o) => /acredit/.test(o) || (VX_PAGO_SUELTO_RE.test(o.replace(VX_PAGO_REVISION, ' ').replace(VX_PAGO_SIN_DATO, ' ')) && VX_PAGO_TEMA.test(o)));
 }
 function vxAfirmaPagoRecibido(texto) { return vxPagoPorRegex(texto); }
 // REGLA 2 — alias bancarios, CBU, número de cuenta, enlaces de pago o QR escritos por el modelo. Fuente: Silvana §0.4 («Nunca escribas alias bancarios, enlaces de pago ni QR inventados (los genera el código)»).
