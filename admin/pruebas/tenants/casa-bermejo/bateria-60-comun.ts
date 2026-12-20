@@ -161,7 +161,7 @@ export const modeloIdeal: ModeloDice = (c, esc) => modelo(llenar(c.respuesta_ide
 export function prepararCaso(c: Caso, modo: Modo, modeloDice: Opciones['modeloDice']): { m: Mundo; tel: string; esc: Escenario } {
   const esc = ESCENARIOS[c.id] ?? {};
   const { tel, lista } = remitente(c, modo);
-  const m = crear({ catalogo: catalogoDe(c.pais), telefonosDePrueba: lista, base: BASE, enlaceCatalogo: ENLACE_CATALOGO, modeloDice, medio: { clasificacion: { ...COMPROBANTE, monto: esc.qr ? `${pieza(esc.qr).bob}.00` : COMPROBANTE.monto } } });
+  const m = crear({ catalogo: catalogoDe(c.pais), otroCatalogo: catalogoDe(c.pais === 'AR' ? 'BO' : 'AR'), telefonosDePrueba: lista, base: BASE, enlaceCatalogo: ENLACE_CATALOGO, modeloDice, medio: { clasificacion: { ...COMPROBANTE, monto: esc.qr ? `${pieza(esc.qr).bob}.00` : COMPROBANTE.monto } } });
   if (!esc.nuevo) sembrar(m, tel, esc.ficha ?? {});
   if (esc.qr) {
     sembrar(m, tel, { carrito: [linea(esc.qr)], qrCarrito: [conPrecio(esc.qr, monedaDe(c))], qrHastaMs: AHORA + 10 * 60_000, entrega: { ...ENTREGA_VACIA, modo: 'Retiro en tienda', nombre: 'Ana Pérez', documento: '4412345', celular: '71234567' } });
