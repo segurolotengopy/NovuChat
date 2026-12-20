@@ -110,9 +110,17 @@ const adjuntoDeCatalogo = (slugs) => {
 };
 
 // «Hola, soy Oscar» recibe el saludo con su nombre (no se guarda en la ficha).
-const nombreSaludo = fichaAntes.saludado ? '' : vxNombreDeSaludo(c.plan.textoCliente, c.vendibles);
-const saludo = nombreSaludo !== '' ? fg('saludoConNombre', { NOMBRE: String(nombreSaludo), NEGOCIO: String(negocio) }) : fg('saludoSinNombre', { NEGOCIO: String(negocio) });
-const conSaludo = (cuerpo) => (fichaAntes.saludado ? cuerpo : saludo + '\n\n' + cuerpo);
+// Batería de Silvana CB-46 (20/12/2026): «Soy Matías de Mendoza» (con «Soy» en mayúscula, como se escribe al empezar un mensaje) también es una presentación; con un lugar de la lista de Argentina el saludo lo nombra y dice que se envía a toda Argentina (mismo mensaje, 0 agregados).
+const textoSaludo = String(c.plan.textoCliente || '').replace(/(^|[\s,.!¡¿])(Soy|Me llamo|Mi nombre es)(?=\s)/g, (m, a, b) => a + b.toLowerCase());
+const presentacion = /\b(soy|me llamo|mi nombre es)\s+(\p{Lu}\p{L}+)[\s,]+(?:de|desde)\s+([^,.;!?\n]+)/iu.exec(textoSaludo);   // «soy Matías de Mendoza»: el lugar solo vale si es DESDE donde escribe, no el destino de un envío
+const lugarSaludo = !fichaAntes.saludado && presentacion !== null && ceMercadoDePrefijo(from) === 'AR' ? atLugarNombrado(presentacion[3], (vdDato('catalogoExterno').lugaresDeEnvio || {}).AR || [], vcNorm, true) : '';
+const nombreSaludo = fichaAntes.saludado ? '' : vxNombreDeSaludo(lugarSaludo === '' || presentacion === null ? textoSaludo : textoSaludo.replace(presentacion[0], presentacion[1] + ' ' + presentacion[2]), c.vendibles);   // con un lugar de la lista, «soy Matías de Mendoza» se lee como «soy Matías» (el nombre válido es un tramo solo)
+const lugarDelSaludo = nombreSaludo !== '' ? lugarSaludo : '';
+const saludo = lugarDelSaludo !== '' ? fgT('saludoLugar' + (/\b(?:live|en vivo|del vivo|transmision)\b/.test(vcNorm(textoSaludo)) ? 'Live' : ''), { NOMBRE: String(nombreSaludo), NEGOCIO: String(negocio), LUGAR: lugarDelSaludo }) : nombreSaludo !== '' ? fg('saludoConNombre', { NOMBRE: String(nombreSaludo), NEGOCIO: String(negocio) }) : fg('saludoSinNombre', { NEGOCIO: String(negocio) });
+// Con el saludo de nombre y lugar del código (CB-46) el modelo no saluda de nuevo: se quita la frase de bienvenida con que abre su texto («¡Hola Matías, buen día!»), una o dos veces, solo cuando queda algo detrás. Sin esa frase, el texto queda como estaba.
+const SALUDO_DE_MODELO = /^\s*¡?(?:[Hh]ola|[Bb]uen(?:os)? [Dd][ií]as?|[Bb]uenas(?: [Tt]ardes| [Nn]oches)?|[Bb]ienvenid[oa]s?)(?:[\s,]+(?:[Hh]ola|[Bb]uen(?:os)? [Dd][ií]as?|[Bb]uenas(?: [Tt]ardes| [Nn]oches)?|[Bb]ienvenid[oa]s?|\p{Lu}\p{Ll}+))*\s*[!.]\s*(?=\S)/u;
+const sinSaludoDelModelo = (cuerpo) => { let x = String(cuerpo); for (let i = 0; i < 2; i++) { const y = x.replace(SALUDO_DE_MODELO, ''); if (y === x) break; x = y; } return x; };
+const conSaludo = (cuerpo) => (fichaAntes.saludado ? cuerpo : saludo + '\n\n' + (lugarDelSaludo !== '' ? sinSaludoDelModelo(cuerpo) : cuerpo));
 // Una pregunta de la tienda que vino CON otra cosa («¿dónde están ubicados? ¿eres un bot?», «… quiero pagar»): la respuesta de la tienda (del dato del comercio, por código) va ANTEPUESTA en el mismo mensaje de cualquier respuesta del turno (0 mensajes agregados).
 // `Decidir turno` solo marca la pregunta (`plan.ubicacion`, `plan.horario`) cuando hay dato; aquí se vuelve a comprobar: sin dato no se antepone nada, jamás una dirección ni un horario inventados.
 const uTienda = vxTi.ubicacion(c.base, cnPrimero('Traer catálogo'), cfg);
