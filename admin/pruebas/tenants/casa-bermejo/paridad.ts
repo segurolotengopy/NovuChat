@@ -245,7 +245,11 @@ const CAMPOS_GRUPO: Record<number, string[]> = {
   3: ['ingesta[1].cuerpo.texto', 'llamadas[4].cuerpo.text.body', 'llamadas[5].cuerpo.texto', 'mensajes[0].payload.text.body'],
 };
 export const DIFERENCIAS_SILVANA_CODIGO: DiferenciaDeclarada[] = Object.entries(CAMPOS_GRUPO).flatMap(([turno, campos]) => campos.map((campo) => ({ guion: 'grupo-de-whatsapp', turno: Number(turno), campo, porque: PORQUE_SILVANA_CODIGO, autorizadoPor: 'Andres, orden del 19/12/2026 (batería de Silvana, carril código)' })));
-export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [...DIFERENCIAS_ANTERIORES, ...DIFERENCIAS_CUERPO_DEL_MODELO, ...DIFERENCIAS_HAIKU, ...DIFERENCIAS_SILVANA_CODIGO];
+/** Batería de 60 casos de Silvana, CB-34 (19/12/2026): en Argentina el resumen del pedido dice «• Recibe: <nombre>» (antes «• Recoge el envío: <nombre>»). Bolivia y el retiro no cambian. */
+const PORQUE_SILVANA_RECIBE = 'Batería de Silvana CB-34 (19/12/2026): en el envío a Argentina el resumen dice «Recibe: <nombre>» y no «Recoge el envío», porque el pedido lo recibe esa persona';
+const TURNOS_RESUMEN_AR: Record<string, number[]> = { 'carrito-catalogo-web-argentina': [3], 'argentina-pedido-sin-cobro': [4, 9], 'argentina-alias-abierto': [4], 'argentina-alias-cotejos': [4], 'argentina-alias-terminales': [4, 10, 17, 23, 30, 37, 44] };
+export const DIFERENCIAS_SILVANA_RECIBE: DiferenciaDeclarada[] = Object.entries(TURNOS_RESUMEN_AR).flatMap(([guion, turnos]) => turnos.flatMap((turno) => ['ingesta[1].cuerpo.texto', 'mensajes[0].payload.interactive.body.text'].map((campo) => ({ guion, turno, campo, porque: PORQUE_SILVANA_RECIBE, autorizadoPor: 'Andres, orden del 19/12/2026 (batería de Silvana, carril código)' }))));
+export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [...DIFERENCIAS_ANTERIORES, ...DIFERENCIAS_CUERPO_DEL_MODELO, ...DIFERENCIAS_HAIKU, ...DIFERENCIAS_SILVANA_CODIGO, ...DIFERENCIAS_SILVANA_RECIBE];
 
 // ------------------------------------------------------------------------------------------------ el miniCRM (dobles de Google Sheets)
 const AQUI = dirname(fileURLToPath(import.meta.url));

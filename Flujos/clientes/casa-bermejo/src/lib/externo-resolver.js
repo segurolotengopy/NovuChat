@@ -33,39 +33,6 @@ function vxResolverCorregir(c) {
     lineas: lineas, entrega: limpia, cierre: false, cambio: false, aviso: null, cancelarCobro: false, sinRedaccion: false, sinPieza: false, resumen: vcResumen(lineas), confirmable: false, botonesEntrega: conBoton, sinModelo: true, pide: vxPideDeEntrega(limpia, c.mercado),
     patch: {} };
 }
-// «TENGO PASERO PROPIO» (CB-29, batería de Silvana, 19/12/2026; solo Argentina): el pedido pasa a RETIRO (el pasero lo retira en la tienda de Bermejo), se borran los datos de envío y se piden SOLO el nombre completo, el DNI y el celular de quien retira. El texto es de Silvana
-// (dato `g.paseroPropio*`), sin modelo; el carrito no se toca. Sin pedido, con QR abierto o sin modo de retiro declarado, no hace nada (toque viejo).
-function vxResolverPasero(c) {
-  const f = c.ficha;
-  const abierto = vxQrAbierto(c);
-  const modoRetiro = vxModoDeBoton(EP_ID_RETIRO, c.modos);
-  if (f.carrito.length === 0 || abierto || modoRetiro === '') return vxResolverToqueViejo(c);
-  const lineas = vcLineas(f.carrito, c.vendibles, vxTopesDelCarrito()).lineas;
-  if (lineas.length === 0) return vxResolverToqueViejo(c);
-  const limpia = Object.assign(vxEntregaBase(), { modo: modoRetiro });
-  const usted = !!(c.base && c.base.tratamiento === 'usted');
-  const nombres = pedConNombres(lineas, c.vendibles).map((l) => l.nombre).join(', ');
-  return { tipo: 'modelo', texto: ctFrase(ctPlantilla(vdDato('frasesSalida'), usted ? 'g.paseroPropioUsted' : 'g.paseroPropioTu'), { PEDIDO: nombres }),
-    lineas: lineas, entrega: limpia, cierre: false, cambio: false, aviso: null, cancelarCobro: false, sinRedaccion: false, sinPieza: false, resumen: vcResumen(lineas), confirmable: false, botonesEntrega: false, sinModelo: true, pide: vxPideDeEntrega(limpia, c.mercado),
-    patch: {} };
-}
-// «SOY DE JUJUY, ARGENTINA» (CB-30, batería de Silvana, 19/12/2026; solo Argentina): con el pedido en curso y sin modo elegido, la provincia que el cliente nombra fija el ENVÍO y la provincia (la deduce `edModoDeTexto` en «Decidir turno»); el código pide SOLO lo que falta
-// (ciudad, dirección o sucursal y, si quiere, la empresa) con el texto de Silvana (dato `g.envioProvincia*`), sin modelo. El carrito no se toca.
-function vxResolverEnvioProvincia(c) {
-  const f = c.ficha;
-  const abierto = vxQrAbierto(c);
-  const modoEnvio = vxModoDeBoton(EP_ID_ENVIO, c.modos);
-  const prov = vcLimpiar(String(c.plan.provincia || ''), 60);
-  if (f.carrito.length === 0 || abierto || modoEnvio === '' || prov === '') return vxResolverToqueViejo(c);
-  const lineas = vcLineas(f.carrito, c.vendibles, vxTopesDelCarrito()).lineas;
-  if (lineas.length === 0) return vxResolverToqueViejo(c);
-  const limpia = Object.assign(vxEntregaBase(), { modo: modoEnvio, provincia: prov });
-  const usted = !!(c.base && c.base.tratamiento === 'usted');
-  const nombres = pedConNombres(lineas, c.vendibles).map((l) => l.nombre).join(', ');
-  return { tipo: 'modelo', texto: ctFrase(ctPlantilla(vdDato('frasesSalida'), usted ? 'g.envioProvinciaUsted' : 'g.envioProvinciaTu'), { PROVINCIA: prov, PEDIDO: nombres }),
-    lineas: lineas, entrega: limpia, cierre: false, cambio: false, aviso: null, cancelarCobro: false, sinRedaccion: false, sinPieza: false, resumen: vcResumen(lineas), confirmable: false, botonesEntrega: false, sinModelo: true, pide: vxPideDeEntrega(limpia, c.mercado),
-    patch: {} };
-}
 // EL PEDIDO DEL CATÁLOGO WEB (B4, `plan.tipo === 'carrito'`, que decide «Decidir turno» solo si corrió el Webhook «Carrito del catálogo» y el carrito es de este comercio). El servidor ya guardó el pedido `cat_…`; aquí el CÓDIGO arma el pedido del flujo
 // con las piezas del módulo común Pedidos (`pedido-del-carrito.js`, contrato K1) y SIN modelo (0 llamadas):
 //   - el PRECIO sale SIEMPRE del catálogo vivo que este turno acaba de leer (`pcLineasDelCarrito` contra `c.vendibles`); `precioCentavos` y `total` de la carga son informativos: si difieren, el pedido queda «listo para confirmar» con el total REAL y lo decide el cliente;

@@ -32,7 +32,7 @@ function vxSeguro(texto, usted) {
   const crudo = String(texto === undefined || texto === null ? '' : texto);
   const t = usted === true ? utAUsted(crudo) : crudo;
   if (NIEGA_IA_NORMALIZADO.test(vcNorm(t))) return ctConIA(vdTextoFijo('saludoMinimo'));
-  if (CB_PROHIBIDAS.test(cbCanon(t))) return ctConIA(vdTextoFijo('saludoMinimo'));
+  if (CB_PROHIBIDAS.test((vdDato('redaccion').frasesPermitidas || []).reduce((acc, p) => acc.split(cbCanon(p)).join(' '), cbCanon(t)))) return ctConIA(vdTextoFijo('saludoMinimo'));   // `redaccion.frasesPermitidas`: la frase EXACTA del comercio («pago total confirmado antes del despacho») no es un pago afirmado; «pago confirmado», «acreditado» y «recibimos tu pago» siguen bloqueados
   return VX_SALUDO_CON_IA ? ctConIA(t) : t;   // pieza común `identidad.js`, 0 mensajes
 }
 
