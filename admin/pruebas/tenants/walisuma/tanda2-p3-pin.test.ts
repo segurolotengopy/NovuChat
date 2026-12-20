@@ -150,8 +150,14 @@ describe('Casa Bermejo no cambia de conducta con P3', () => {
       // Bermejo incluye la pieza `entrega.js` (que define la opción, apagada por omisión), pero ninguna de las dos formas que la ENCIENDEN:
       // el lector de la capa de venta y una clave `pinReemplazaDireccion` en sus opciones.
       expect(codigo, j).not.toMatch(/vdPinReemplazaDireccion/);
-      expect(codigo, j).not.toMatch(/pinReemplazaDireccion['"]?\s*:\s*true/);
+      // También la forma escapada dentro del JSON del flujo («\\"pinReemplazaDireccion\\":true»; observación de la revisión, ronda 1).
+      expect(codigo, j).not.toMatch(/pinReemplazaDireccion\\?['"]?\s*:\s*true/);
     }
+  });
+  it('NEGADO: el detector de «encendida» reconoce también la forma escapada dentro de un JSON de flujo', () => {
+    const detector = /pinReemplazaDireccion\\?['"]?\s*:\s*true/;
+    for (const f of ['pinReemplazaDireccion: true', '"pinReemplazaDireccion":true', JSON.stringify({ code: JSON.stringify({ pinReemplazaDireccion: true }) })]) expect(f, f).toMatch(detector);
+    expect('pinReemplazaDireccion: false').not.toMatch(detector);
   });
   it('NEGADO: sin `opciones` (como lo usa cualquier otro comercio), un pin NO reemplaza la dirección; con la opción apagada tampoco; encendida, sí', () => {
     const M = cargarFuente<Record<string, Fn>>(['Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/pedidos/entrega.js'], ['peCrearEntrega']);

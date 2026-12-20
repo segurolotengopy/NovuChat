@@ -21,8 +21,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 17/12/2026: re-fijadas SOLO por el nuevo orden de lecturas de la rama del miniCRM («Buscar teléfono» al final, una vez); comprobado que el JSON de origin/main daba las huellas anteriores.
   // 19/12/2026: re-fijadas SOLO por el horario de Walisuma con el sábado (`horarioTiendas`, `horarioDias`), el rótulo propio de `contactoAviso` y tres frases en positivo (`fueraDeHorario`, `imagenSinCoincidencia`, `consultaSinDato`); comprobado que el JSON de HEAD (632ef817) con la pieza vuelta daba las huellas anteriores.
   // 19/12/2026: re-fijadas por la tanda 2 de Walisuma (T1 a T6, Andres, botones del 19/12/2026): Walisuma cambia de conducta a propósito (ubicación ampliada, pieza negada, fotos, freno, pin, sábado, piezas destacadas, EE. UU.); la pieza común y el JSON cambian de bytes, y lo declarado está en `paridad.ts`.
-  'walisuma.json': '93be553f-1856f0e7-47991447-cdaadf22-838b7deb-1bdc4984-f127ebde-52c2a9c5'.replace(/-/g, ''),
-  'walisuma.prueba.json': 'f921a052-ee2d830f-46e1fb81-01aa276b-08283ec5-f8c8f05e-6a94a67c-48153d87'.replace(/-/g, ''),
+  // 19/12/2026, revisión ronda 1: re-fijadas por el arreglo de P6 en `pedidos/tiendas.js` («dirección» en singular y dirección con datos = la del cliente).
+  'walisuma.json': 'de34a7db-737441c9-36cf87d9-251b43f9-220c73cf-412b9504-939c5afe-6d52e908'.replace(/-/g, ''),
+  'walisuma.prueba.json': '176ed156-257274f1-81eb3955-9127c1df-934f951e-7505a9d8-65f9f257-c6bf1568'.replace(/-/g, ''),
 };
 
 describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

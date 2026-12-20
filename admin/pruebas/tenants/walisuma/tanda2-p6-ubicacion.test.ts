@@ -41,6 +41,19 @@ describe('P6: ubicación ampliada (Walisuma)', () => {
       expect(t, f).not.toContain(SC);
     }
   });
+  it('NEGADO (revisión ronda 1): «dirección» en singular seguida de los datos del cliente no da el mapa', () => {
+    for (const f of ['Dirección: Av. Arce 2345, Sopocachi', 'La dirección de entrega: Calle 5, Sopocachi', 'Le paso la dirección Calle 8 #12', 'Dirección zona Sopocachi', 'mi direccion calle Murillo']) {
+      const t = porTexto(f);
+      expect(t, f).not.toMatch(/maps/);
+      expect(t, f).not.toContain(LP);
+      expect(t, f).not.toContain(SC);
+    }
+  });
+  it('la pregunta por la dirección de la tienda sigue dando el mapa aunque nombre una zona o un número', () => {
+    for (const f of ['¿Cuál es la dirección de su tienda en la zona Sur?', 'Me pasa la dirección de su local', 'Dirección de la tienda 2?']) {
+      expect(porTexto(f), f).toMatch(/maps/);
+    }
+  });
   it('NEGADO: la misma dirección propia dicha por audio tampoco', () => {
     const t = porAudio('mi dirección es avenida Arce dos mil trescientos');
     expect(t).not.toMatch(/maps/);
