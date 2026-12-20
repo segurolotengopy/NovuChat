@@ -429,7 +429,7 @@ function rxCorregirPrecios(texto, piezas, monto, precios) {
     let m;
     while ((m = re.exec(t)) !== null) montos.push({ i: m.index, fin: m.index + m[0].replace(/\.$/, '').length, c: mtCentavos(m[1] || m[2]), moneda: moneda });   // el punto final de «N Bs.» cierra la oración: no es del importe
   }
-  // En un rango («3.000 a 4.920 Bs», «Bs 3.000 a 4.920») el extremo sin moneda también es un importe de esa moneda.
+  // En un rango («N a M Bs», «Bs N a M») el extremo sin moneda también es un importe de esa moneda.
   const NUM = String.raw`(\d[\d.,]{0,14}\d|\d)`;
   const SEP = String.raw`\s*(?:a|y|hasta|-|–)\s*`;
   for (const [re, ini] of [[new RegExp(String.raw`(?<![\d.,])` + NUM + SEP + NUM + String.raw`\s*\b(bs|bob|ars)\b`, 'gi'), 'pre'], [new RegExp(String.raw`\b(bs|bob|ars)\.?\s*` + NUM + SEP + NUM + String.raw`(?![\d.,])`, 'gi'), 'pos']]) {
@@ -455,7 +455,7 @@ function rxCorregirPrecios(texto, piezas, monto, precios) {
     desde = mo.fin;
     if (mejor === null || mo.c === null) continue;
     const precio = mejor.v.precios !== null && typeof mejor.v.precios === 'object' ? mejor.v.precios[mo.moneda] : undefined;
-    // El importe se atribuye a la pieza NOMBRADA EN LA MISMA ORACIÓN y se corrige aunque sea el precio de otra pieza («TCL 65 cuesta Bs 4.920», que es del LG 55). Si el nombre quedó en una oración anterior (nombre abreviado, otro tema), un importe que es el de alguna pieza no se toca.
+    // El importe se atribuye a la pieza NOMBRADA EN LA MISMA ORACIÓN y se corrige aunque sea el precio de otra pieza (el precio de un televisor dicho con el importe de otro modelo). Si el nombre quedó en una oración anterior (nombre abreviado, otro tema), un importe que es el de alguna pieza no se toca.
     const mismaOracion = !/[!?\n;]|\.(?=\s|$)/.test(t.slice(mejor.k + mejor.v.nombre.length, mo.i));
     const esDeAlguna = precios && Array.isArray(precios[mo.moneda]) && precios[mo.moneda].indexOf(mo.c) >= 0;
     if (Number.isSafeInteger(precio) && precio > 0 && precio !== mo.c && (mismaOracion || !esDeAlguna)) cambios.push({ i: mo.i, fin: mo.fin, nuevo: monto(precio, mo.moneda) });
@@ -465,7 +465,7 @@ function rxCorregirPrecios(texto, piezas, monto, precios) {
   return salida;
 }
 
-// El formato del sistema para los importes que SON el precio de una pieza (`precios` = { BOB: [centavos…], ARS: [centavos…] }; `monto(centavos, moneda)` da «Bs 4.920» / «ARS 595.000»), sin tocar nada más del texto:
+// El formato del sistema para los importes que SON el precio de una pieza (`precios` = { BOB: [centavos…], ARS: [centavos…] }; `monto(centavos, moneda)` da «Bs N» / «ARS N»), sin tocar nada más del texto:
 // «N Bs» y «Bs N» pasan a «Bs N.NNN» y el punto que cierra la oración se queda; en un rango, cada extremo que es un precio lleva la moneda (los ejemplos con cifras viven en las pruebas).
 function rxFormatearImportes(texto, precios, monto) {
   const t = String(texto === undefined || texto === null ? '' : texto);
