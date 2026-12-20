@@ -35,24 +35,26 @@ Lee primero, en este orden: `CLAUDE.md` entero, `ESTADO.md`,
   anterior en `~/.local/state/novuchat/respaldos/` (archivo
   `walisuma-areas-2026-12-19.json`).
 
-### Fusionado y en staging, **NO publicado**
-- **El área se guarda con la forma que el comercio ya usa** (PR 1375, auditoría
-  de Silvana del 19/12, punto 10.3). Crear, editar en la fila e importar pasan
-  por `admin/web/src/modulos/productos/area.ts`. Prueba:
+- **El área se guarda con la forma que el comercio ya usa** (PR 1375, etiqueta
+  `v0.39.1`, en producción desde el 20/12; auditoría de Silvana del 19/12, punto
+  10.3). Crear, editar en la fila e importar pasan por
+  `admin/web/src/modulos/productos/area.ts`. Prueba:
   `admin/pruebas/modulos/productos/area-canonica.test.ts`.
-  Verificado en staging (`demo-venta`): un producto con área «Bebidas Frías» y
-  otro escrito «bebidas frias» quedaron los dos en «Bebidas Frías».
-- **La etiqueta `v0.39.1` está creada** (con botón de Andres, 19/12) sobre el
-  `main` que trae el PR 1375 y el PR 1374 de otra sesión. **Su corrida en
-  GitHub Actions espera la aprobación del entorno `production`**: hasta que
-  Andres la apruebe, producción sigue guardando el área en minúsculas.
+  Verificado en producción el 20/12, con botón de Andres, en el comercio Ensayo:
+  un servicio creado con el área «Zona De Prueba» se guardó con sus mayúsculas.
+  Ese servicio de prueba («ZZ prueba de área (borrar)») quedó **dado de baja**,
+  no eliminado. Verificado antes en staging (`demo-venta`): «Bebidas Frías» y
+  «bebidas frias» quedaron los dos en «Bebidas Frías».
+
+### Fusionado y en staging, **NO publicado**
+- Nada de este frente.
 
 ### No verificado
 - En producción: subir una foto real en el alta de un producto (escribe en un
   comercio; se probó solo en staging), la vista en celular y la foto en el
   catálogo web.
 - Del PR 1375: la edición en la fila y la importación se probaron con pruebas
-  automáticas, no a mano en staging. Si el catálogo web de Walisuma muestra ya
+  automáticas, no a mano. Si el catálogo web de Walisuma muestra ya
   los grupos unidos no se miró en la página pública.
 - Las pruebas de navegador (Playwright) **no corren en el CI**: se corren en
   local (`admin/pruebas-navegador/emuladores.sh` y `pnpm pruebas:navegador`).
@@ -61,10 +63,7 @@ Lee primero, en este orden: `CLAUDE.md` entero, `ESTADO.md`,
 
 | Pendiente | Dueño | Fecha |
 |---|---|---|
-| Aprobar el entorno `production` de la corrida de `v0.39.1` | Andres (paso suyo en GitHub) | pedido el 20/12 |
-| Verificar en producción el PR 1375 tras ese despliegue | sesión de la consola | al terminar el despliegue |
-| Avisar el resultado a las dos sesiones que derivaron el pedido del área (migración de Walisuma y chat de NovuChat) | sesión de la consola | al publicar |
-| Fila de la consola en el Tablero de proyectos (`nc-consola-ayuda-manual`): actualizar con `v0.39.0` y `v0.39.1` | sesión de la consola, con botón de Andres | pedido el 19/12, sin respuesta |
+| Eliminar del comercio Ensayo el servicio de prueba dado de baja | sesión de la consola, con botón de Andres | sin fecha |
 | Asiento en `bitacora/2026-12.md`, `ESTADO.md` y `docs/versiones-por-cliente.md` por `v0.39.0` y `v0.39.1` | sesión de la consola (o la Principal) | sin fecha |
 | `Catalogo.tsx`, `elegirFotoNueva`: apagar «preparando» solo si la tanda sigue vigente | sesión de la consola | menor, sin fecha |
 | Decir en la Ayuda que un área usada por varios ítems no cambia de mayúsculas editando una fila | sesión de la consola | menor, sin fecha |
@@ -98,7 +97,8 @@ errores en archivos ajenos.
    pide en el mismo turno en que el cambio está verde en staging, y el estado
    por entorno va en la primera línea.
 6. 19/12, por botón: fusionar el PR 1375, corregir los 6 productos de Walisuma
-   y publicar `v0.39.1`.
+   y publicar `v0.39.1`. 20/12, por botón: aprobó el entorno, actualizar el
+   Tablero y probar el guardado en Ensayo.
 
 ## 4. PR abiertos y trabajo sin versionar
 
@@ -118,8 +118,7 @@ errores en archivos ajenos.
 ## 5. Mensajes de otras sesiones
 
 - Derivaron el pedido del área, por dos vías: la sesión de migración de Walisuma
-  y la del chat de NovuChat. Se les debe **un** mensaje con el resultado cuando
-  `v0.39.1` esté en producción.
+  y la del chat de NovuChat. Las dos recibieron el resultado el 20/12.
 - FinOps Sesión Principal pidió este relevo: se le responde con la ruta.
 - En el puente con Antigravity hay una solicitud sobre un webhook firmado hacia
   el CRM. **No es de la consola**; no se tomó.
