@@ -101,7 +101,7 @@ const mensajeCategorias = (intro, pag, catId, sinRepetir) => {   // `sinRepetir`
 // Las categorías (ids `cat:…`) de los productos que se ofrecieron en el turno: si es UNA sola, esa es el área que el cliente consultó (`areaConsultada`).
 const areaConsultada = () => { const cs = catsDe(d.ofrecidos || []); return cs.length === 1 ? cs[0] : undefined; };
 const catsDe = (ids) => Array.from(new Set(ids.map((id) => c.vendibles.find((v) => v.id === id)).filter((v) => v).map((v) => 'cat:' + lcSlugCategoria(lcLinea(String(v.area || '').split(' · ')[0]) || 'Otros'))));
-// El adjunto de una lista de categorías a un pedido (en el MISMO mensaje del turno): bloques con viñetas, completos o con remisión expresa.
+// El adjunto de una lista de categorías a un pedido (en el MISMO mensaje del turno): bloques con viñetas, completos o con remisión expresa. Con el método del texto libre encendido y el texto de Haiku, no se agrega (sale entero).
 const adjuntoDeCatalogo = (slugs) => {
   const b = icRespaldo(c.vendibles, slugs, montoCat, 2400);
   if (b.texto === '') return '';
@@ -238,7 +238,7 @@ if (puerta.ruta === 'sigue') {
     const cuerpoModelo = conSaludo(textoTurno + (d.resumen ? '\n\n' + d.resumen : '') + (notaModelo !== '' ? '\n\n' + notaModelo : '') + (d.qrAnulado === true ? '\n\n' + fg('qrAnulado') : ''));
     // El botón «Ver catálogo» (B2; la «D7» del 24/11/2026 está derogada) lo pone, al final del turno, el bloque del enlace (más abajo). Lo que el mensaje puede llevar aquí es UN botón de respuesta que el código cumple: «Confirmar pedido» (pedido listo) o los de entrega (solo falta el modo).
     // B2: un pedido CON una cláusula de lista («quiero la heladera y mándenme la lista de aires»): el MISMO mensaje lleva lo del pedido y la lista completa (o con remisión); los botones de entrega vuelven en el turno siguiente (no tapan la lista).
-    const adjunto = c.plan.adjunto && Array.isArray(c.plan.adjunto.cats) && c.plan.adjunto.cats.length ? adjuntoDeCatalogo(c.plan.adjunto.cats.map((x) => 'cat:' + x)) : '';
+    const adjunto = !(slTextoLibre(d) && vxMetodoLibre(c)) && c.plan.adjunto && Array.isArray(c.plan.adjunto.cats) && c.plan.adjunto.cats.length ? adjuntoDeCatalogo(c.plan.adjunto.cats.map((x) => 'cat:' + x)) : '';
     if (d.pasoPedido) {
       // M3.4: la pregunta con «Sí, hacer pedido» / «Ver otros modelos» (+1 mensaje por conversación, solo cuando sale); el carrito sigue vacío hasta el toque `pro:`.
       const cuerpoPp = vxSeguro(cuerpoModelo, usted);

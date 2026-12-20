@@ -38,3 +38,22 @@ describe('método del texto libre: ninguna otra red descarta ni recorta el texto
     });
   }
 });
+
+// Con el método encendido y el texto de Haiku, «Armar mensajes» NO agrega después la lista de coincidencias del código (CB-17: los freezers salían dos veces); con el interruptor apagado, igual que main.
+const veces = (txt: string, frag: string) => txt.split(pl(frag)).length - 1;
+function turnoLista(encendido: boolean) {
+  const m = crear({ catalogo: catalogoOk({ tienda: TIENDA }, PIEZAS), modeloDice: modelo(CASOS[1]!.dice), telefonosDePrueba: `${ANA},${BETO}`, base: { textoLibreParaTodos: encendido ? 'true' : 'false' } });
+  const r = pl(textos(hablar(m, ANA, mTexto(CASOS[1]!.q))).join('\n')); return r;
+}
+describe('método del texto libre: el texto de Haiku que lista freezers no lleva después la lista del código', () => {
+  it('afirmada: encendido, cada freezer sale UNA sola vez y no hay bloque «Freezers (3)» del código', () => {
+    const t = turnoLista(true);
+    expect(veces(t, 'Freezer Premier 199 L')).toBe(1);
+    expect(t).not.toContain(pl('*Freezers* (3)'));
+  });
+  it('NEGADA: con el interruptor apagado (como en main) no sale el texto de Haiku y responde el código con su lista de freezers', () => {
+    const t = turnoLista(false);
+    expect(t).not.toContain(pl('es para hogar o negocio'));
+    expect(t).toContain(pl('Estos son los productos de Freezers'));
+  });
+});
