@@ -487,7 +487,8 @@ if (puerta.ruta === 'sigue') {
     // Pasar con recepción: el aviso MÁS el botón. «Ya avisé» solo con un `wamid` real; un motivo sin aviso nunca lo dice.
     const cuerpo = d.motivo === 'no_cancelo' ? vdIntro(d.introClave === 'no_cancelo_anular' ? 'no_cancelo_anular' : 'no_cancelo') + ' ' + fg('escribeARecepcion')
       : d.motivo === 'comprobante_en_revision' ? vxTextoEnRevision(c) : vxTextoDerivacion(d.motivo, salio);
-    const conUtil = rxConTextoUtil(d.textoUtil, cuerpo), conFijo = conSaludo(antepone(conUtil));
+    const util = typeof d.textoUtil === 'string' ? d.textoUtil.trim() : '', conUtil0 = rxConTextoUtil(d.textoUtil, cuerpo);
+    const conUtil = conUtil0 === cuerpo && d.motivo === 'no_sabe' && util !== '' && conSaludo(util).length <= 1000 ? util : conUtil0, conFijo = conSaludo(antepone(conUtil));   // CB-39: si Haiku no cabe CON el texto fijo del pase («Ya avisé a recepción…»), sale él solo con el botón (su texto ya ofrece a recepción; el aviso se envía igual): nunca se pierde su respuesta
     // CB-39: la respuesta de Haiku sale ENTERA; si con el dato fijo del comercio delante (envíos, confianza) no cabe en el cuerpo de 1.024, el dato fijo cede (Haiku ya lo dice) y no se corta el pase a recepción.
     msgs = [conRecepcion(conFijo.length <= 1000 || conUtil === cuerpo ? conFijo : conSaludo(uTiendaSola !== '' ? uTiendaSola + '\n\n' + conUtil : conUtil))];   // compuerta 2 del #1371: lo útil del modelo va antes del pase (`redaccion-ampliada.js`)
     // R58: desde ahora y por un rato, el asistente no ofrece sumar otra pieza (`vxResolverModelo`).

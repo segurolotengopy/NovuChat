@@ -270,6 +270,25 @@ describe('CB-39: la respuesta de Haiku sale entera; el dato fijo del comercio ce
     expect(x).not.toContain(CONFIANZA);
     expect(J(t.mensajes.map((e) => e.payload))).toContain('cta_url');
   });
+  it('AFIRMADA (1.ª parte del lote 3): una respuesta de ~900 caracteres que no cabe con el texto fijo del pase sale ENTERA, con el botón y sin perder el aviso', () => {
+    const larga = LARGA.replace('\n\nEl costo', ' Además, todos los equipos se entregan con su factura, su garantía impresa y su caja original sellada de fábrica. Preparamos cada pedido con cuidado, lo embalamos para el viaje y lo despachamos con su comprobante de envío y su número de seguimiento.\n\nEl costo');
+    expect(larga.length).toBeGreaterThan(870);
+    expect(larga.length).toBeLessThan(940);
+    const t = hablar(mundoLibre(larga), ARGENTINO, mTexto(PREG));
+    const x = textos(t).join('\n');
+    expect(x).toContain('seguimiento por WhatsApp');
+    expect(x).toContain('te paso con recepción');
+    expect(x).not.toContain('…');
+    expect(J(t.mensajes.map((e) => e.payload))).toContain('cta_url');
+    expect(t.avisos.length).toBeGreaterThanOrEqual(1);
+  });
+  it('NEGADA: una respuesta que no cabe NI sola en el botón (más de 1.000 caracteres) no se corta: sale el pase de siempre con el aviso', () => {
+    const t = hablar(mundoLibre(LARGA + ' ' + 'Cada equipo se revisa antes de salir y se embala con cuidado para el viaje. '.repeat(5)), ARGENTINO, mTexto(PREG));
+    const x = textos(t).join('\n');
+    expect(x).not.toContain('…');
+    expect(x).toContain('Ya avisé a recepción');
+    expect(t.avisos.length).toBeGreaterThanOrEqual(1);
+  });
   it('NEGADA: con una respuesta corta el texto fijo del comercio sigue yendo delante, como siempre', () => {
     const t = hablar(mundoLibre('Sí, llega sin problema. Si prefieres hablar con una persona, te paso con recepción.'), ARGENTINO, mTexto(PREG));
     expect(textos(t).join('\n')).toContain(CONFIANZA);
