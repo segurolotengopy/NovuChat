@@ -21,6 +21,9 @@ const PIEZAS = [
   { id: 'tv-lg-55', nombre: 'Televisor LG NanoCell 55" 4K UHD', area: 'Televisores', precio: 4920 },
   { id: 'tv-tcl-65', nombre: 'Televisor TCL 65" 4K Google TV', area: 'Televisores', precio: 7440 },
   { id: 'tcl-9', nombre: 'Aire acondicionado TCL 9.000 BTU', area: 'Aires acondicionados', precio: 3300 },
+  { id: 'tv-samsung-32', nombre: 'Televisor Samsung 32 pulgadas H5000F', area: 'Televisores', precio: 1980 },
+  { id: 'ctl-lg-magic', nombre: 'Control remoto LG Magic', area: 'Televisores', precio: 180 },
+  { id: 'hel-206', nombre: 'Heladera Premier 206 L', area: 'Heladeras', precio: 3180 },
   { id: 'fz-299', nombre: 'Freezer Premier 299 litros', area: 'Freezers', precio: 3700 },
 ].map((p) => ({ id: p.id, nombre: p.nombre, descripcion: 'Equipo nuevo.', area: p.area, precio: p.precio, moneda: 'BOB', activo: true, precioCentavos: p.precio * 100, stock: 5, disponible: true }));
 const TIENDA = { direccion: 'Barrio 27 de Mayo, pasaje Alianza, Bermejo', horario: 'Lunes a sábado de 6:00 a 18:00', telefono: '' };
@@ -100,6 +103,36 @@ describe('método del texto libre · regla 3: precios', () => {
     it(`${quien}: un importe que no es el precio de ninguna pieza ni se puede atribuir deja el texto al código`, () => {
       const r = turno('Tenemos aires frío/calor de 12.000 BTU y el costo ronda Bs 777.', '', 'vacio', quien);
       expect(r.txt).not.toContain('777');
+    });
+  }
+});
+
+// Regla 3, corrección y formato (19/12/2026). La corrección solo cambia un importe que NO es el precio de ninguna pieza y cuya pieza se nombra completa; el formato conserva la puntuación y pone la moneda en cada importe.
+describe('método del texto libre · regla 3: la corrección no cambia un precio correcto y el formato conserva el texto', () => {
+  for (const quien of QUIENES) {
+    it(`${quien} NEGADO: «El Samsung 32 cuesta 1980 Bs.» (precio vivo del televisor, nombre abreviado) NO se cambia por el del control que nombró antes`, () => {
+      const r = turno('El Control remoto LG Magic funciona por voz. El Samsung 32 cuesta 1980 Bs. Tiene garantía de 24 meses.', '', 'vacio', quien);
+      expect(r.txt.replace(/\s+/g, ' ')).toContain('El Samsung 32 cuesta Bs 1.980. Tiene garantía de 24 meses.');
+      expect(r.txt.replace(/\s+/g, ' ')).not.toContain('Bs 180');
+    });
+    it(`${quien}: la corrección SÍ corresponde cuando la pieza se nombra completa y el importe no es el precio de ninguna`, () => {
+      const r = turno('El Control remoto LG Magic cuesta 999 Bs. Funciona por voz.', '', 'vacio', quien);
+      expect(r.txt.replace(/\s+/g, ' ')).toContain('El Control remoto LG Magic cuesta Bs 180. Funciona por voz.');
+      expect(r.txt.replace(/\s+/g, ' ')).not.toContain('999');
+    });
+    it(`${quien}: el punto que cierra la oración se conserva («a 4920 Bs. Tiene», «8400 Bs. Cobramos»)`, () => {
+      const r = turno('El Televisor LG NanoCell 55" 4K UHD sale a 4920 Bs. Tiene tecnología 4K. El Parlante JBL PartyBox 720 cuesta 8400 Bs. Cobramos en bolivianos.', '', 'vacio', quien);
+      expect(r.txt.replace(/\s+/g, ' ')).toContain('sale a Bs 4.920. Tiene tecnología 4K.');
+      expect(r.txt.replace(/\s+/g, ' ')).toContain('cuesta Bs 8.400. Cobramos en bolivianos.');
+    });
+    it(`${quien}: en un rango los dos importes llevan la moneda («3.480 a 4.320 Bs» → «Bs 3.480 a Bs 4.320»)`, () => {
+      const r = turno('Los aires de 12.000 BTU van de 3.480 a 4.320 Bs según el modelo.', '', 'vacio', quien);
+      expect(r.txt.replace(/\s+/g, ' ')).toContain('van de Bs 3.480 a Bs 4.320 según el modelo.');
+    });
+    it(`${quien}: «Bs 3180» y «Bs 7440» (moneda delante, sin separador) salen «Bs 3.180» y «Bs 7.440»`, () => {
+      const r = turno('La Heladera Premier 206 L cuesta Bs 3180 y el Televisor TCL 65" 4K Google TV cuesta Bs 7440.', '', 'vacio', quien);
+      expect(r.txt.replace(/\s+/g, ' ')).toContain('cuesta Bs 3.180 y');
+      expect(r.txt.replace(/\s+/g, ' ')).toContain('Google TV cuesta Bs 7.440.');
     });
   }
 });

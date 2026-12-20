@@ -418,15 +418,16 @@ function rxNiegaSerIA(texto) {
   return todas.some((o) => { const n = plegar(o); return RX_RE_IDENTIDAD_DURA.test(n) && !(RX_RE_ASISTENTE.test(n) && !/\b(?:equipo|persona|personal|humano|vendedor|encargad|asesor)/.test(n)); });
 }
 // Cada importe (Bs, ARS o $) atado a la pieza que nombra (la lógica de `rxPreciosCruzados`) que contradice el precio vivo de ESA pieza se cambia por el precio del catálogo (`monto(centavos, moneda)`).
+// Solo se corrige cuando la atribución es inequívoca Y el importe no es el precio de NINGUNA pieza en esa moneda (`precios` = { BOB: [centavos…], ARS: [centavos…] }): un precio vivo de cualquier pieza no se toca (una pieza nombrada de forma abreviada, «el Samsung 32», no se encuentra por su nombre completo y la más cercana sería otra).
 // Un importe que no se puede atar con seguridad se deja como está (lo juzga el llamador: si no es un precio del catálogo, el texto no sale).
-function rxCorregirPrecios(texto, piezas, monto) {
+function rxCorregirPrecios(texto, piezas, monto, precios) {
   const t = String(texto === undefined || texto === null ? '' : texto);
   const lista = (Array.isArray(piezas) ? piezas : []).filter((v) => v && typeof v.nombre === 'string' && v.nombre.trim() !== '').sort((a, b) => b.nombre.length - a.nombre.length);
   const bajo = t.toLowerCase();
   const montos = [];
   for (const [re, moneda] of [[new RegExp(RX_RE_BS.source, 'gi'), 'BOB'], [new RegExp(RX_RE_ARS.source, 'gi'), 'ARS']]) {
     let m;
-    while ((m = re.exec(t)) !== null) montos.push({ i: m.index, fin: m.index + m[0].length, c: mtCentavos(m[1] || m[2]), moneda: moneda });
+    while ((m = re.exec(t)) !== null) montos.push({ i: m.index, fin: m.index + m[0].replace(/\.$/, '').length, c: mtCentavos(m[1] || m[2]), moneda: moneda });   // el punto de «4920 Bs.» cierra la oración: no es del importe
   }
   montos.sort((a, b) => a.i - b.i);
   const cambios = [];
@@ -440,11 +441,29 @@ function rxCorregirPrecios(texto, piezas, monto) {
     desde = mo.fin;
     if (mejor === null || mo.c === null) continue;
     const precio = mejor.v.precios !== null && typeof mejor.v.precios === 'object' ? mejor.v.precios[mo.moneda] : undefined;
-    if (Number.isSafeInteger(precio) && precio > 0 && precio !== mo.c) cambios.push({ i: mo.i, fin: mo.fin, nuevo: monto(precio, mo.moneda) });
+    const esDeAlguna = precios && Array.isArray(precios[mo.moneda]) && precios[mo.moneda].indexOf(mo.c) >= 0;
+    if (Number.isSafeInteger(precio) && precio > 0 && precio !== mo.c && !esDeAlguna) cambios.push({ i: mo.i, fin: mo.fin, nuevo: monto(precio, mo.moneda) });
   }
   let salida = t;
   for (const x of cambios.reverse()) salida = salida.slice(0, x.i) + x.nuevo + salida.slice(x.fin);
   return salida;
+}
+
+// El formato del sistema para los importes que SON el precio de una pieza (`precios` = { BOB: [centavos…], ARS: [centavos…] }; `monto(centavos, moneda)` da «Bs 4.920» / «ARS 595.000»), sin tocar nada más del texto:
+// «4920 Bs» y «Bs 4920» pasan a «Bs 4.920» y el punto que cierra la oración se queda («… 4920 Bs. Tiene» → «… Bs 4.920. Tiene»); en un rango, «595.000 a 650.000 ARS» → «ARS 595.000 a ARS 650.000» (cada extremo que es un precio lleva la moneda).
+function rxFormatearImportes(texto, precios, monto) {
+  const t = String(texto === undefined || texto === null ? '' : texto);
+  const mon = (w) => (/^ars$/i.test(w) ? 'ARS' : 'BOB');
+  const esPrecio = (n, m) => { const c = mtCentavos(n); return c !== null && Array.isArray(precios && precios[m]) && precios[m].indexOf(c) >= 0 ? c : null; };
+  const num = String.raw`(\d[\d.,]{0,14}\d|\d)`;
+  const despues = t.replace(new RegExp(String.raw`(?<![\d.,])` + num + String.raw`(?:(\s*(?:a|y|hasta|-|–)\s*)` + num + String.raw`)?\s*\b(bs|bob|ars)\b`, 'gi'), (todo, n1, sep, n2, w) => {
+    const m = mon(w);
+    const c1 = esPrecio(n1, m), c2 = n2 === undefined ? null : esPrecio(n2, m);
+    if (c1 === null && c2 === null) return todo;
+    if (n2 === undefined) return monto(c1, m);
+    return (c1 !== null ? monto(c1, m) : n1) + sep + (c2 !== null ? monto(c2, m) : n2);
+  });
+  return despues.replace(new RegExp(String.raw`\b(bs|bob|ars)\b\.?\s*` + num, 'gi'), (todo, w, n) => { const m = mon(w); const c = esPrecio(n, m); return c === null ? todo : monto(c, m); });
 }
 
 // Lo útil del texto del modelo ANTES del pase a recepción, en el mismo mensaje con el botón (compuerta 2 del #1371); si no cabe con holgura en el cuerpo de 1.024, sale solo el pase.
