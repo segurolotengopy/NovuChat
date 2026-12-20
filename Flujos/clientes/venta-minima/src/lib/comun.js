@@ -102,8 +102,8 @@ function _vmCadena(v) {
 // Confusables latino/cirilico/griego que se pliegan a ASCII SOLO para comparar (S-1): «pаgаdo» con una «а» cirilica se
 // lee como «pagado». Las dos cadenas van en paralelo, letra por letra. El texto que sale NUNCA se pliega: es solo la forma
 // en que se compara. Las letras latinas no estan en la tabla, asi que un texto legitimo no cambia.
-const VM_CONFUSABLES_DE = 'авгекмнопрстухьіјѕԁһӏԛԝүөАВЕКМНОРСТУХІЈЅԀҺӀԚԜҮαβγεηικνορστυχωΑΒΕΖΗΙΚΜΝΟΡΤΥΧıᴀɑɐʙᴄᴅᴇɡɢʜɪɩᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ';
-const VM_CONFUSABLES_A = 'abrekmhonpctyxbijsdhlqwyoabekmhopctyxijsdhlqwyabyenikvopotuxwabezhikmnoptyxiaaabcdegghiijklmnoprstuvwyz';
+const VM_CONFUSABLES_DE = 'авгекмнопрстухьіјѕԁһӏԛԝүөАВЕКМНОРСТУХІЈЅԀҺӀԚԜҮαβγεηικνορστυχωΑΒΕΖΗΙΚΜΝΟΡΤΥΧıᴀɑɐʙᴄᴅᴇɡɢʜɪɩᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢɛɾʋ';
+const VM_CONFUSABLES_A = 'abrekmhonpctyxbijsdhlqwyoabekmhopctyxijsdhlqwyabyenikvopotuxwabezhikmnoptyxiaaabcdegghiijklmnoprstuvwyzerv';
 // La forma en que se COMPARA contra `VM_PROHIBIDAS` (S-1): NFKC, sin controles C1 (\u0080-\u009f) ni caracteres de formato
 // (`\p{Cf}`) ni ignorables, NFD sin marcas, confusables plegados y minusculas; una palabra que MEZCLA alfabetos agrega « acreditado» (fuente: `core/texto/plegado.js`).
 function vmCanon(t) {

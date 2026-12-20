@@ -390,7 +390,8 @@ describe('Validar antes de escribir', () => {
     expect(r.error).toBe(null);
     expect(r.filas[0]?.fila.nombre).toBe('Pizza');
     expect(r.filas[0]?.fila.precio).toBe(45);
-    expect(r.filas[0]?.fila.area).toBe('gastronomía');
+    // Como la escribió el comercio: ya no se pasa a minúsculas (area-canonica.test.ts).
+    expect(r.filas[0]?.fila.area).toBe('Gastronomía');
     expect(r.filas[0]?.fila.imagenUrl).toBe('https://e.com/p.jpg');
   });
 

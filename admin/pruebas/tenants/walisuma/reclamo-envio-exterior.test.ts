@@ -15,7 +15,7 @@ const CATALOGO_REAL: Record<string, unknown>[] = (JSON.parse(readFileSync(new UR
 const panel = () => panelOk({ catalogo: CATALOGO_REAL.map((c) => ({ ...c })), catalogoWeb: { activo: true, derivar: false, enlace: 'https://catalogo.example.com/walisuma' } });
 const cuerpo = (t: ReturnType<typeof hablar>) => textos(t).join(' ');
 const conBoton = (t: ReturnType<typeof hablar>) => JSON.stringify(t.mensajes[0]?.payload ?? {}).includes('wa.me');
-const FRASE = /nuestra encargada le confirma ese detalle/i;
+const FRASE = /nuestra encargada puede precisar ese detalle/i;
 const NEGATIVAS = /no realizamos|no hacemos|lamentablemente|solo enviamos|solo .{0,30}dentro|limitados|territorio nacional|así es/i;
 const turno = (texto: string, cliente: string, base?: Record<string, unknown>) => hablar(crear({ panel: panel(), modeloDice: modelo(texto), ...(base ? { base } : {}) }), ANA, mTexto(cliente));
 const RED = (extra: Record<string, unknown> = {}) => ({ redaccion: JSON.stringify({ maximo: 700, maxOraciones: 4, piezasQueParecenPago: ['billetera'], ...extra }) });

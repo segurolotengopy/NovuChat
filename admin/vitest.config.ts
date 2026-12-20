@@ -342,6 +342,7 @@ export const SUITES_PURAS = [
   'pruebas/senas-vencidas.test.ts',
   'pruebas/umbrales-atencion.test.ts',
   'pruebas/modulos/productos/xlsx.test.ts',
+  'pruebas/modulos/productos/area-canonica.test.ts',
   'pruebas/parametros-del-despliegue.test.ts',
 ];
 

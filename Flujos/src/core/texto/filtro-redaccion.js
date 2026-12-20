@@ -37,8 +37,8 @@ function cmPre(s) {
 }
 // Letras cirílicas y griegas que se ven como latinas, a su letra latina (la MISMA tabla de `core/texto/plegado.js`, `PG_CONFUSABLES_*`; una prueba lo exige).
 // Una palabra que MEZCLA alfabetos ya se rechaza entera (`cmAlfabetoMixto`); esto cubre la palabra escrita TODA con letras de otro alfabeto («асгеԁітаԁо»).
-const CM_CONFUSABLES_DE = 'авгекмнопрстухьіјѕԁһӏԛԝүөАВЕКМНОРСТУХІЈЅԀҺӀԚԜҮαβγεηικνορστυχωΑΒΕΖΗΙΚΜΝΟΡΤΥΧıᴀɑɐʙᴄᴅᴇɡɢʜɪɩᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ';
-const CM_CONFUSABLES_A = 'abrekmhonpctyxbijsdhlqwyoabekmhopctyxijsdhlqwyabyenikvopotuxwabezhikmnoptyxiaaabcdegghiijklmnoprstuvwyz';
+const CM_CONFUSABLES_DE = 'авгекмнопрстухьіјѕԁһӏԛԝүөАВЕКМНОРСТУХІЈЅԀҺӀԚԜҮαβγεηικνορστυχωΑΒΕΖΗΙΚΜΝΟΡΤΥΧıᴀɑɐʙᴄᴅᴇɡɢʜɪɩᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢɛɾʋ';
+const CM_CONFUSABLES_A = 'abrekmhonpctyxbijsdhlqwyoabekmhopctyxijsdhlqwyabyenikvopotuxwabezhikmnoptyxiaaabcdegghiijklmnoprstuvwyzerv';
 function cmNorm(t) {
   // NFKC junta el ancho completo; se quitan los invisibles (Default_Ignorable y Cf: U+200B, U+00AD, U+17B4, U+180B…, selectores, tags) que partían
   // una palabra sin verse, y Braille U+2800 vale como ESPACIO. Los confusables se pliegan ANTES de las minúsculas (la «Н» cirílica es una «h»). Todo en copias para comparar.

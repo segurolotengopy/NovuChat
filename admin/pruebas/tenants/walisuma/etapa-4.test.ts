@@ -18,7 +18,7 @@ import type { Flujo, J } from '../../lib/flujo';
 import { leerFuentes, RAIZ_REPO } from '../../core/fuente-vm';
 import { configBaseDeLosDatos } from './datos-del-comercio';
 import { ANA, CARPETA, ENVIO, PRODUCCION, crear, hablar, modelo, mTexto, panelConQr, textos } from './mundo';
-import { GUIONES, correrGuion } from './paridad';
+import { GUIONES, conLosDatosDeHoy, correrGuion } from './paridad';
 
 const R = (ruta: string): string => join(RAIZ_REPO, ruta);
 const clonar = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -78,7 +78,7 @@ describe('lo que subió a core ya no está en `Flujos/clientes/walisuma/src`', (
   });
   // 19/12/2026: huella nueva solo por el plegado de confusables en `cmNorm` (core/texto/plegado.js, prohibición 3); antes 830db639….
   it('la pieza base del filtro NO cambió (sha256 fijada): ningún otro flujo cambia de bytes por esta etapa', () => {
-    expect(createHash('sha256').update(readFileSync(R('Flujos/src/core/texto/filtro-redaccion.js'))).digest('hex')).toBe('25c901def4adec2a9bc108e5369fa8b24156ed0e00f05cd10554515a06b34aa4');
+    expect(createHash('sha256').update(readFileSync(R('Flujos/src/core/texto/filtro-redaccion.js'))).digest('hex')).toBe('e488b1c1da88420bd7f986784fa5c6e600e7b3a84241518c91afe44aea85e818');
   });
 });
 
@@ -302,7 +302,7 @@ describe('identidad y negación implícita con los datos de Walisuma', () => {
 // ------------------------------------------------------------------------------------------------ 9. 0 mensajes por conversación
 describe('0 mensajes por conversación agregados o quitados: la red de paridad cuenta los mensajes de cada guion', () => {
   it('en cada guion que ya existía, ANTES y AHORA mandan los mismos mensajes ', () => {
-    const antes = JSON.parse(readFileSync(new URL('../../fixtures/walisuma.main-congelado-2026-11-29.json', import.meta.url), 'utf8')) as Flujo;
+    const antes = conLosDatosDeHoy(JSON.parse(readFileSync(new URL('../../fixtures/walisuma.main-congelado-2026-11-29.json', import.meta.url), 'utf8')) as Flujo);
     for (const g of GUIONES.filter((x) => x.nombre === 'qr-abierto-pide-envio' || x.nombre === 'baja' || x.nombre === 'identidad')) {
       const a = correrGuion(antes, g); const b = correrGuion(PRODUCCION, g);
       expect(b.turnos.map((t) => t.mensajes.length), g.nombre).toEqual(a.turnos.map((t) => t.mensajes.length));

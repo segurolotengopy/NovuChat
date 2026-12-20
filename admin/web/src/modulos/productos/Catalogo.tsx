@@ -23,6 +23,7 @@ import {
   aCsv, idDeNombre, partirCsv, validarFilas, type FilaCatalogo, type FilaConProblemas,
 } from '../../central/lib/csv';
 import { leerXlsxConAviso } from './xlsx';
+import { areaCanonica, areasCanonicas } from './area';
 import { Pista } from '../../central/componentes/Pista';
 
 /**
@@ -664,12 +665,14 @@ export function Catalogo() {
         + 'Para cambiarlo, use «Editar» en su fila.'); return;
     }
     try { await asegurarContador(); } catch { setEstadoAlta(SIN_CONTADOR); return; }
+    const areaNueva = areaCanonica(nuevo.area, todos.map((i) => i.area));
     try {
       const lote = writeBatch(db);
       lote.set(doc(db, 'tenants', tenantId, 'catalogo', id), {
         nombre: nuevo.nombre.trim(),
         ...(nuevo.descripcion.trim() ? { descripcion: nuevo.descripcion.trim() } : {}),
-        ...(nuevo.area.trim() ? { area: nuevo.area.trim().toLowerCase() } : {}),
+        // Con la forma que el comercio ya usa, nunca en minúsculas: ver `area.ts`.
+        ...(areaNueva ? { area: areaNueva } : {}),
         // Sin precio se guarda SIN el campo, no con un cero. Un cero dice
         // «gratis», que es una promesa distinta de «te lo cotizamos».
         ...(sinPrecio ? {} : { precio, moneda: nuevo.moneda }),
@@ -764,9 +767,13 @@ export function Catalogo() {
     if (!imagenValida(borrador.imagenUrl.trim())) {
       setEstado('La foto tiene que ser una dirección https.'); return;
     }
+    // Las áreas de los DEMÁS ítems deciden la forma: así, guardar un ítem que
+    // quedó en «textiles» lo devuelve a «Textiles» si ese es el grupo que existe.
+    const areaEditada = areaCanonica(borrador.area,
+      todos.filter((i) => i.id !== it.id).map((i) => i.area));
     try {
       await updateDoc(doc(db, 'tenants', tenantId, 'catalogo', it.id), {
-        ...(borrador.area.trim() ? { area: borrador.area.trim().toLowerCase() } : { area: deleteField() }),
+        ...(areaEditada ? { area: areaEditada } : { area: deleteField() }),
         ...(borrador.descripcion.trim() ? { descripcion: borrador.descripcion.trim() } : { descripcion: deleteField() }),
         // Quitar el precio se hace BORRANDO el campo, no poniendo cero: cero
         // dice gratis y ausente dice «se cotiza». Son promesas distintas.
@@ -1467,11 +1474,18 @@ function ImportarCatalogo({ tenantId, conDuracion, items, usados, limite, unidad
       }
     }
 
+    // El área de cada fila, con la forma que el comercio ya usa (`area.ts`).
+    // Se calcula una vez para toda la planilla: dos formas de un área nueva en
+    // el mismo archivo quedan con la primera.
+    const formas = areasCanonicas(buenas.map((f) => f.fila.area), items.map((i) => i.area));
+    const areaPorFila = new Map(buenas.map((f, n) => [f.fila, formas[n] ?? '']));
+    const areaDe = (fila: FilaCatalogo) => areaPorFila.get(fila) ?? '';
+
     const documento = (fila: FilaCatalogo) => ({
             nombre: fila.nombre,
             ...(tiene('descripcion')
               ? { descripcion: fila.descripcion || deleteField() } : {}),
-            ...(tiene('area') ? { area: fila.area || deleteField() } : {}),
+            ...(tiene('area') ? { area: areaDe(fila) || deleteField() } : {}),
             // El precio solo se toca si el archivo trae la columna. Ver el
             // comentario de `validarCsv` sobre por qué esto importa tanto.
             ...(tiene('precio')
@@ -1600,7 +1614,7 @@ function ImportarCatalogo({ tenantId, conDuracion, items, usados, limite, unidad
       id: idDeNombre(fila.nombre),
       nombre: fila.nombre,
       ...(fila.descripcion ? { descripcion: fila.descripcion } : {}),
-      ...(fila.area ? { area: fila.area } : {}),
+      ...(areaDe(fila) ? { area: areaDe(fila) } : {}),
       ...(tiene('precio') && fila.precio !== null ? { precio: fila.precio, moneda: fila.moneda } : {}),
       ...(conDuracion ? { duracionMin: fila.duracionMin } : {}),
       ...(fila.imagenUrl ? { imagenUrl: fila.imagenUrl } : {}),
