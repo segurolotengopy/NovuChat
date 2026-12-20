@@ -51,6 +51,25 @@ describe('textos del comercio tras las correcciones de Silvana', () => {
   });
 });
 
+describe('Bolivia: el pago es únicamente por QR en Bs (corrección de Silvana, punto 3)', () => {
+  it('NEGADA: ningún texto del comercio dirigido a Bolivia dice «transferencia» ni «efectivo»; `pago_especial` está una sola vez en las derivaciones y sin transferencia', () => {
+    expect(DATOS['derivacionIntros']['pago_especial']).not.toMatch(/transferencia|efectivo/i);
+    expect(DATOS['derivacionIntros']['pago_especial']).toMatch(/pago es total/);
+    const bo = [...Object.entries(DATOS['frases']), ...Object.entries(DATOS['frasesSalida']), ...Object.entries(DATOS['derivacionIntros']), ...Object.entries(DATOS['motivosAviso'] ?? {})]
+      .filter(([k, v]) => typeof v === 'string' && !/Argentina|AR\b|Ar(?:Tu|Usted)|_ar|pedido_ar|alias|envioProvincia/.test(k) && !/Argentina|pesos argentinos|ARS/.test(String(v))) as [string, string][];
+    expect(bo.length).toBeGreaterThan(50);
+    for (const [k, v] of bo) { if (/^(?:b\.prompt|f\.catalogoExcluir)/.test(k)) continue; expect(v, k).not.toMatch(/transferencia|efectivo/i); }
+  });
+  it('NEGADA (en el flujo): un número +591 que pregunta por el pago no recibe «transferencia» ni «efectivo»', () => {
+    const m = crear({});
+    for (const q of ['¿cómo se paga?', '¿aceptan transferencia?', '¿puedo pagar en efectivo?']) {
+      const t = hablar(m, ANA, mTexto(q));
+      const dicho = textos(t).join(' ');
+      expect(dicho.replace(new RegExp(q.replace(/[?¿]/g, ''), 'i'), '')).not.toMatch(/transferencia bancaria|por transferencia|en efectivo|efectivo al/i);
+    }
+  });
+});
+
 describe('«pasero» (Argentina): no es un producto; pasa con recepción', () => {
   it('«si tengo un pasero»: plan derivar, un aviso y el botón; no cambia el pedido a retiro', () => {
     const m = mundoAr();

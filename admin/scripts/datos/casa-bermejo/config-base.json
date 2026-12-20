@@ -253,7 +253,7 @@
     "atencion_humana": "Gracias por tu paciencia: una persona del equipo continúa esta conversación.",
     "no_cancelo": "Cambiaste tu pedido, pero desde aquí no puedo cerrar el cobro anterior: no pagues con ese QR.",
     "no_cancelo_anular": "Desde aquí no pude cerrar el cobro anterior de tu pedido: no pagues con ese QR. Tu pedido sigue como estaba.",
-    "pago_especial": "Por este chat el pago es total, por transferencia o QR. El pago contra entrega, a crédito o en cuotas y con tarjeta lo evalúa directamente una persona del equipo."
+    "pago_especial": "Por este chat el pago es total. El pago contra entrega, a crédito o en cuotas y con tarjeta lo evalúa directamente una persona del equipo."
   },
   "motivosAviso": {
     "otro_pais": "cliente de un número de otro país: se le atiende como Bolivia; revisa si corresponde",
