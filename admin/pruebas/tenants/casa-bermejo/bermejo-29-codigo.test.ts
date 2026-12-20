@@ -255,3 +255,23 @@ describe('CB-58: el departamento elegido y la ciudad escrita de OTRO departament
     expect(DATOS['frases']['entregaContradiceDepartamentoTu']).not.toMatch(/\b(marcaste|escribiste) .*\b(vos|querés)\b/);
   });
 });
+
+// --------------------------------------------------------------------------------------------------------------------------------------------------- CB-39 (lote 3)
+describe('CB-39: la respuesta de Haiku sale entera; el dato fijo del comercio cede si no cabe', () => {
+  const CONFIANZA = (DATOS['textos'] as Rep)['textoConfianza'] as string;
+  const LARGA = '¡Hola! Sí, tu pedido llega sin problema. Enviamos a toda Argentina por Andreani, Buspack, Centerpack, Balut o Flecha Carga, la que prefieras, y te damos seguimiento por WhatsApp. Somos importadores directos con tienda física en Bermejo, y el equipo es nuevo.\n\nLa garantía de la billetera es de 36 meses (garantía oficial de la marca). Incluye todo lo que ves en la ficha; la mano de obra de instalación no está incluida.\n\nEl costo del envío depende del tamaño del equipo y de tu localidad, y se confirma antes de pagar. El pago por este chat es por transferencia con alias en pesos, y si prefieres hablar con una persona del equipo, te paso con recepción.';
+  const PREG = 'Es seguro el pedido me va llegar la billetera? Cual es la garantia de q me van entregar';
+  it('AFIRMADA: con una respuesta larga que promete pasar con recepción, sale ENTERA (seguimiento por WhatsApp y el pase) y el texto fijo no la recorta ni se repite', () => {
+    const t = hablar(mundoLibre(LARGA), ARGENTINO, mTexto(PREG));
+    const x = textos(t).join('\n');
+    expect(x).toContain('seguimiento por WhatsApp');
+    expect(x).toContain('te paso con recepción');
+    expect(x).not.toContain('…');
+    expect(x).not.toContain(CONFIANZA);
+    expect(J(t.mensajes.map((e) => e.payload))).toContain('cta_url');
+  });
+  it('NEGADA: con una respuesta corta el texto fijo del comercio sigue yendo delante, como siempre', () => {
+    const t = hablar(mundoLibre('Sí, llega sin problema. Si prefieres hablar con una persona, te paso con recepción.'), ARGENTINO, mTexto(PREG));
+    expect(textos(t).join('\n')).toContain(CONFIANZA);
+  });
+});
