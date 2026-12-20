@@ -47,6 +47,27 @@ function vdFueraDeCatalogo(n, productoBuscado, vendibles) {
   return !palabras.some((w) => vocab.some((x) => ptCasiIgual(w, x)));
 }
 
+// Las piezas del catálogo vivo que el cliente nombró (hasta 3, las que más palabras del nombre comparten con su texto) y la expresión `temas` (sobre texto normalizado) para `ctNegativaSinRespaldo`:
+// las palabras de esas piezas más «pieza|modelo|producto|artículo». Sin piezas nombradas, { piezas: [], temas: null }. Solo la usa `vdNegativaSinRespaldo` con el dato `redaccion.piezaNegada`.
+function vdPiezasNombradas(textoCliente, vendibles) {
+  const txt = ptPalabras(textoCliente);
+  const halladas = [];
+  (Array.isArray(vendibles) ? vendibles : []).forEach((v) => {
+    if (!v || typeof v !== 'object' || typeof v.nombre !== 'string') return;
+    const nom = ptPalabras(v.nombre);
+    const sig = nom.filter((w) => nom.length === 1 || w.length >= 5);
+    const hits = sig.filter((w) => txt.some((x) => ptCasiIgual(x, w)));
+    if (hits.length > 0) halladas.push({ v: v, hits: hits });
+  });
+  if (halladas.length === 0) return { piezas: [], temas: null };
+  const mejor = Math.max.apply(null, halladas.map((h) => h.hits.length));
+  const elegidas = halladas.filter((h) => h.hits.length === mejor).slice(0, 3);
+  const palabras = [];
+  elegidas.forEach((h) => h.hits.forEach((w) => { if (/^[a-z0-9ñ]+$/.test(w) && palabras.indexOf(w) < 0) palabras.push(w); }));
+  if (palabras.length === 0) return { piezas: [], temas: null };
+  return { piezas: elegidas.map((h) => h.v), temas: new RegExp('\\b(?:' + palabras.join('|') + '|piezas?|modelos?|productos?|articulos?)\\b') };
+}
+
 // -----------------------------------------------------------------------------
 // El cuerpo de la llamada al modelo (Gemini, `generateContent`)
 // -----------------------------------------------------------------------------
@@ -149,7 +170,8 @@ function vdResolverModelo(c) {
   const completoAhora = lineas.length > 0 && VD_ENTREGA.entregaCompleta(entrega);
   // Un pedido del catálogo web que queda completo con este mensaje (después de preguntar lo que faltaba) también sale solo: enviar el carrito ya es confirmar el pedido (Andres, 23/11/2026).
   const qrSolo = c.cobro.modo === 'real' && completoAhora && (cambio || !completoAntes) && !ipNoQuierePagarAun(fvNorm(p.textoCliente));
-  const cierre = f.cierre || ipQuierePagar(fvNorm(p.textoCliente)) || qrSolo;
+  // «¿Dónde pago?» es pedir el QR (solo con la opción `pinReemplazaDireccion`): con la entrega completa sale; incompleta, no (lo decide `VD_PEDIDO.cerrar`); con un QR abierto, `qr_pendiente`.
+  const cierre = f.cierre || ipQuierePagar(fvNorm(p.textoCliente)) || qrSolo || (vdPinReemplazaDireccion() && ipPreguntaDondePagar(fvNorm(p.textoCliente)));
   const base = { lineas: lineas, entrega: entrega, cierre: cierre, cambio: cambio, aviso: null, cancelarCobro: false };
   // Un QR abierto cuyo pedido ya no es el del cliente: SE CIERRA el cobro (aunque no diga «pagar») para que no pague un carrito viejo.
   const abierto = vdQrAbierto(c);
@@ -196,10 +218,12 @@ function vdResolverModelo(c) {
   let sinDato = false;
   if (!fuera) {
     const conAnticipo = textoMemoria !== undefined;
-    const neg = vdNegativaSinRespaldo(conAnticipo ? textoMemoria : texto, p.textoCliente);
+    const neg = vdNegativaSinRespaldo(conAnticipo ? textoMemoria : texto, p.textoCliente, c.vendibles);
     if (neg.hay) {
       sinDato = true;
-      texto = (conAnticipo ? vdTextoFijo('cobroSigueAbierto') + ' ' : '') + (neg.resto === '' ? '' : neg.resto + '\n\n') + vdFrase('consultaSinDato');
+      // Una pieza que existe y el modelo negó: se la lista con su precio vivo (UN mensaje, 0 agregados), antes de la frase de recepción.
+      const lista = Array.isArray(neg.piezas) && neg.piezas.length > 0 ? vdTextoFijo('piezaNegadaIntro') + '\n' + neg.piezas.map((v) => '• ' + v.nombre + ': ' + vcMonto(v.precioCentavos)).join('\n') + '\n\n' : '';
+      texto = (conAnticipo ? vdTextoFijo('cobroSigueAbierto') + ' ' : '') + (neg.resto === '' ? '' : neg.resto + '\n\n') + lista + vdFrase('consultaSinDato');
       textoMemoria = neg.resto;
     }
   }

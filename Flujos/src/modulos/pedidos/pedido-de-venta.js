@@ -204,7 +204,9 @@ function pedCrear(d) {
     const abiertoAhora = abierto(c);
     const cambioConQr = abiertoAhora && !vcMismoCarrito(pedConNombres(f.qrCarrito, c.vendibles), lineas);
     if (cambioConQr && c.cancelo === false) return Object.assign(base, { tipo: 'derivar', motivo: 'no_cancelo', aviso: null, cancelarCobro: true });
-    const cerrado = f.cierre && lineas.length ? cerrar(c, base, abiertoAhora, cambioConQr) : null;
+    // Con la opción `pinReemplazaDireccion`, el pin que COMPLETA la entrega (antes faltaba solo la dirección) cierra el pedido aunque el cliente no haya dicho «pagar»: el QR sale en este turno. Un pedido del catálogo web sigue su propio camino.
+    const completaConElPin = typeof E.pinReemplazaDireccion === 'function' && E.pinReemplazaDireccion() && c.cobro.modo === 'real' && f.desdeCatalogo !== true && lineas.length > 0 && E.entregaCompleta(entrega) && !E.entregaCompleta(f.entrega);
+    const cerrado = (f.cierre || completaConElPin) && lineas.length ? cerrar(c, Object.assign(base, { cierre: f.cierre || completaConElPin }), abiertoAhora, cambioConQr) : null;
     if (cerrado) return cerrado;
     return { tipo: 'ubicacion', aviso: null, entrega: entrega, patch: { entrega: entrega } };
   }

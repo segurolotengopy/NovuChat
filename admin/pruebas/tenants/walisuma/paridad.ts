@@ -126,8 +126,19 @@ const IMAGEN_SIN_COINCIDENCIA = (guion: string, turno: number): DiferenciaDeclar
   porque: 'el texto fijo de la imagen sin coincidencia (`frases.imagenSinCoincidencia`) dice en positivo que la encargada puede identificar la pieza, sin «no la encontramos»',
   autorizadoPor: 'Andres, orden del 19/12/2026 de aplicar los ajustes de Silvana a Walisuma (tanda 1 de datos; encargo de la Principal del 19/12)',
 }));
+/**
+ * FRENO A LA RÁFAGA DE IMÁGENES (19/12/2026; tanda 2 de Walisuma, P5): con el dato `imagenesDeProducto.frenoMinutos` el estado por teléfono guarda `imagenFrenoHastaMs` (hasta cuándo se frena una ráfaga de imágenes de ese cliente). Es la ÚNICA diferencia
+ * de la tanda en los guiones: ninguna salida al cliente, aviso, ingesta, llamada al modelo ni fila del miniCRM cambia (0 mensajes agregados); solo aparece esa marca en el estado final de `derivacion-por-motivo`, que manda dos imágenes seguidas.
+ * `tanda2-p5-freno.test.ts` prueba la conducta (con su contraprueba negada).
+ */
+const FRENO_DE_IMAGENES = (guion: string): DiferenciaDeclarada[] => [{
+  guion, turno: 'final', campo: 'estado.sd.walisuma.59100000026.imagenFrenoHastaMs',
+  porque: 'tanda 2, P5: el freno a la ráfaga de imágenes (`imagenesDeProducto.frenoMinutos`) deja en el estado del teléfono la marca `imagenFrenoHastaMs`; ningún mensaje, aviso ni llamada cambia',
+  autorizadoPor: 'Andres, botones del 19/12/2026, tanda 2 de Walisuma (P5)',
+}];
 export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
   ...IMAGEN_SIN_COINCIDENCIA('derivacion-por-motivo', 16),
+  ...FRENO_DE_IMAGENES('derivacion-por-motivo'),
   ...TEXTO_DE_RECHAZO('medios', 9),
   ...GUIONES_CON_MODELO.flatMap((g) => PRODUCTO_BUSCADO(g, 5)), ...PRODUCTO_BUSCADO('medios', 7),
   ...GUIONES_CON_MODELO.flatMap((g) => PROMPT_EN_POSITIVO(g, 5)), ...PROMPT_EN_POSITIVO('medios', 7),
@@ -290,6 +301,8 @@ function huellaDe(t: ResultadoTurno, escrituras: J[], llamadas: J[]): Huella {
  * (`conLosDatosDeHoy`), de modo que cada guion compara código contra código con el mismo dato en los dos lados. Nada más se toca: cualquier otro valor de «Config base» sigue pidiendo igualdad exacta (`paridad.test.ts`, negado).
  */
 const DATOS_DE_HOY = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../scripts/datos/walisuma/walisuma.json'), 'utf8')) as { configBase: Record<string, string> };
+/** El dato nuevo `horarioCierresPorTienda` (tanda 2, P8): una asignación MÁS de «Config base», entre las de la configuración; la prueba de bytes la admite solo con este valor. */
+export const VALOR_CIERRES_POR_TIENDA = String(DATOS_DE_HOY.configBase['horarioCierresPorTienda']);
 export const VALORES_DE_CONFIG_BASE_CAMBIADOS: Record<string, string> = Object.fromEntries(['contactoAviso', 'horarioTiendas', 'horarioDias'].map((k) => [k, String(DATOS_DE_HOY.configBase[k])]));
 /** Las asignaciones de «Config base» con los tres valores declarados puestos a los de hoy (sin tocar el resto). */
 export const asignacionesConLosDatosDeHoy = <T extends { name: string; value: unknown }>(asignaciones: T[]): T[] => asignaciones.map((a) => (a.name in VALORES_DE_CONFIG_BASE_CAMBIADOS ? { ...a, value: VALORES_DE_CONFIG_BASE_CAMBIADOS[a.name] } : a));

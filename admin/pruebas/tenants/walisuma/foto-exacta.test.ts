@@ -113,16 +113,17 @@ describe('liPlanDeImagen con `soloPiezaUnica`', () => {
   });
 });
 
+const SOLO_PIEZA_UNICA = { imagenesDeProducto: JSON.stringify({ soloPiezaUnica: true, catalogoSiempre: true }) }; // el dato de antes de la tanda 2
 describe('el flujo de Walisuma con `imagenesDeProducto` (sin el nodo de comparación: solo piezas únicas)', () => {
   it('el dato está, con las dos opciones, y las frases y el texto fijo son los de Andres', () => {
-    expect(DATOS['imagenesDeProducto']).toEqual({ soloPiezaUnica: true, catalogoSiempre: true });
+    expect(DATOS['imagenesDeProducto']).toEqual({ soloPiezaUnica: true, catalogoSiempre: true, tresNiveles: true, frenoMinutos: 10 }); // las dos últimas son de la tanda 2 (P4 y P5): `tanda2-p4-fotos.test.ts` y `tanda2-p5-freno.test.ts`
     expect(DATOS['frases']['fotoExactaUnaPieza']).toBe('Sí, es nuestro {NOMBRE}. {DESCRIPCION}\n\nPrecio: {PRECIO}.\n\n¿Cuántas unidades desea?');
     expect(DATOS['frases']['fotoExactaVarias']).toBe('Sí, esa pieza es nuestra y la tenemos así:\n{PIEZAS}\n\nCuéntenos el color o modelo que prefiere y le ayudamos con su pedido.');
     expect(DATOS['frases']['fotoExactaSugerencia']).toBe('También tenemos {NOMBRE} ({PRECIO}), que la acompaña muy bien.');
     expect(DATOS['textos']['imagenAlCatalogo']).toBe('Gracias por su imagen. En el botón puede ver nuestro catálogo con fotos, colores y precios; cuando encuentre la pieza que busca, cuéntenos cuál y le ayudamos con su pedido.');
   });
   it('dos piezas (la escena de los individuales) → el catálogo: texto y botón, sin lista de nombres, sin aviso, sin modelo, un solo mensaje', () => {
-    const { t } = turno(imagen({ descripcion: INDIVIDUALES }));
+    const { t } = turno(imagen({ descripcion: INDIVIDUALES }), panel(), SOLO_PIEZA_UNICA); // `soloPiezaUnica` sin `tresNiveles`: con `tresNiveles` (Walisuma desde la tanda 2) la escena sale en lista (ver `tanda2-p4-fotos.test.ts`)
     expect(plan(t)).toBe('catalogo_web');
     expect(cuerpo(t)).toContain('En el botón puede ver nuestro catálogo con fotos, colores y precios');
     expect(cuerpo(t)).not.toMatch(/Individuales Tacana|Posavasos|Bs \d/);
@@ -138,7 +139,7 @@ describe('el flujo de Walisuma con `imagenesDeProducto` (sin el nodo de comparac
     expect(t.mensajes).toHaveLength(1);
   });
   it('una foto sin coincidencia → el catálogo, sin aviso a recepción', () => {
-    const { t } = turno(imagen({ descripcion: 'un sillón de cuero en una sala' }));
+    const { t } = turno(imagen({ descripcion: 'un sillón de cuero en una sala' }), panel(), SOLO_PIEZA_UNICA); // sin `tresNiveles`: con él, recepción con aviso y botón (ver `tanda2-p4-fotos.test.ts`)
     expect(plan(t)).toBe('catalogo_web');
     expect(t.avisos).toHaveLength(0);
     expect(cuerpo(t)).not.toMatch(/no la encontramos|identificar esa pieza con precisión/);
