@@ -101,6 +101,13 @@ const VX_PAGO_REVISION = /(?:con )?pago total confirmado antes del despacho|(?:s
 // hacía caer el texto entero de Haiku (la palabra suelta «verificado» y «monto» en la misma oración) y el cliente recibía solo el pase fijo. Se quita SOLO el fragmento «no tengo / no cuento con / sin + dato(s),
 // información o detalle(s) + … + verificado / confirmado / validado», dentro de una cláusula y sin una palabra de pago en medio («no tengo datos de tu pago verificado» sigue cayendo); lo que queda se vuelve a mirar.
 const VX_PAGO_SIN_DATO = /\b(?:no (?:tengo|tenemos|cuento con|contamos con|dispongo de|disponemos de)|sin) (?:(?:un|una|el|la|los|las|ningun|ninguna|algun|alguna) )?(?:dato|datos|informacion|detalle|detalles)\b(?:(?!pag|transferenc|deposit|abon|diner|plata|mont|comprobant|pedid|compr|cuent|cobr|sald|acredit)[^.!?\n,;:]){0,60}?\b(?:verificad|confirmad|validad)[oa]s?\b/g;
+// Tampoco es un pago afirmado OFRECER confirmar con recepción el monto, el costo o el precio (cliente de Jujuy que pregunta si el precio de la web es el final, 20/12/2026): «si quieres, te confirmo
+// el monto exacto para Jujuy con (nuestro equipo de) recepción» tumbaba el texto de Haiku («confirmo el» + «monto»). Se quita SOLO «te/lo/se + confirmo/confirmamos/confirmará… + el/la + monto/costo/
+// precio/tarifa/valor (exacto/final) (del envío) … con (nuestro equipo de) recepción», en una cláusula y sin pago, comprobante, transferencia, depósito, QR ni «acredit» en medio. «confirmé» no entra.
+const VX_PAGO_CONFIRMO_CON_RECEPCION = /\b(?:te|lo|se) confirm(?:o|a|an|amos|are|aremos|ara|aran)\s+(?:el|la)\s+(?:monto|costo|precio|tarifa|valor)(?:\s+(?:exacto|exacta|final))?(?:\s+del envio)?\b(?:(?!pag|comprobant|transferenc|deposit|\bqr\b|acredit)[^.!?\n,;:]){0,60}?\bcon\s+(?:nuestro equipo de\s+|el equipo de\s+)?recepcion\b/g;
+// «confirmé» (pretérito) queda «confirme» al quitar las tildes y ninguna forma de la red lo cubría: «ya confirmé el monto del comprobante con recepción» salía con el pedido vacío. Cuenta como palabra
+// suelta (con un pago, un comprobante o un monto en la oración), salvo detrás de «que …», que es subjuntivo y no afirma nada («para que recepción te confirme el monto del envío»).
+const VX_PAGO_CONFIRME = /(?<!\bque\s+(?:[a-z]+\s+){0,5})\bconfirme\s+(?:el|la|los|las|tu|tus|su|sus)\b/;
 let VX_PAGO_SUELTO_RE = null;
 function vxPagoPorRegex(texto) {
   if (VX_PAGO_AFIRMADO === null) {
@@ -110,7 +117,11 @@ function vxPagoPorRegex(texto) {
   }
   const n = cbCanon(texto);
   if (VX_PAGO_AFIRMADO.test(n)) return true;
-  return n.split(/[.!?\n]+/).some((o) => /acredit/.test(o) || (VX_PAGO_SUELTO_RE.test(o.replace(VX_PAGO_REVISION, ' ').replace(VX_PAGO_SIN_DATO, ' ')) && VX_PAGO_TEMA.test(o)));
+  return n.split(/[.!?\n]+/).some((o) => {
+    if (/acredit/.test(o)) return true;
+    const q = o.replace(VX_PAGO_REVISION, ' ').replace(VX_PAGO_SIN_DATO, ' ').replace(VX_PAGO_CONFIRMO_CON_RECEPCION, ' ');
+    return (VX_PAGO_SUELTO_RE.test(q) || VX_PAGO_CONFIRME.test(q)) && VX_PAGO_TEMA.test(o);
+  });
 }
 function vxAfirmaPagoRecibido(texto) { return vxPagoPorRegex(texto); }
 // REGLA 2 — alias bancarios, CBU, número de cuenta, enlaces de pago o QR escritos por el modelo. Fuente: Silvana §0.4 («Nunca escribas alias bancarios, enlaces de pago ni QR inventados (los genera el código)»).

@@ -33,8 +33,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 20/12/2026: re-fijadas por la tanda de 29 casos (prompt de Haiku: las Reglas de Oro repiten texto de Silvana; solo cambia `config-base.json`, sin cambio de nodos ni de mensajes por conversación).
   // 20/12/2026: re-fijadas por los sueltos (plegado de homóglifos del filtro común de pago, tope del catálogo del turno, atributos contra la ficha y lugares como dato; solo cambia el código de los nodos, sin cambio de nodos ni de mensajes por conversación).
   // 20/12/2026: re-fijadas por la medición de la batería de Silvana sobre producción (una sola bienvenida en el saludo en ráfaga con lugar, y la red de pago afirmado ya no toma «no tengo un dato verificado» por un pago; solo cambia el código de los nodos, sin cambio de nodos ni de mensajes por conversación).
-  'casa-bermejo.json': '2e8b8a77-57eebdad-64215be5-102b3b8d-afd067b6-9f35ec12-781934b9-ba017405'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': 'b5f88027-6b139037-b629b683-f4c88404-fdb62995-0e935605-ff0d9146-bf9d0bbb'.replace(/-/g, ''),
+  // 20/12/2026: re-fijadas por la excepción de la red de pago para «te confirmo el monto … con recepción» y la forma «confirmé» que faltaba (mismo motivo, sin cambio de nodos ni de mensajes por conversación).
+  'casa-bermejo.json': 'f2b44021-aec9b644-84f25a9b-bf64b254-f2ca7f30-078fb353-619315a8-ea8c46c5'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '8f0f768b-8a16fcd0-1e499620-763b4774-34c598b0-a2a7a125-47fbd25b-51aa80d1'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
