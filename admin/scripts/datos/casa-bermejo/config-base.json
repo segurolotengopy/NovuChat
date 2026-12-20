@@ -835,6 +835,25 @@
         "villazon"
       ]
     },
+    "lugaresNoDestino": [
+      "argentina",
+      "bolivia",
+      "pasero",
+      "paseo",
+      "aguas blancas"
+    ],
+    "lugaresNoProvincia": [
+      "argentina",
+      "aguas blancas",
+      "pasero",
+      "rosario",
+      "oran",
+      "tartagal"
+    ],
+    "recorteDelTurno": {
+      "topeCaracteres": 16000,
+      "texto": "(y {CANTIDAD} modelos más, en el catálogo web)"
+    },
     "noEsProducto": [
       "buenos aires",
       "pasero",

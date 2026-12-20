@@ -22,7 +22,7 @@ const PIEZAS = [
   { id: 'iffalcon-24', nombre: 'Aire acondicionado iFFALCON 24.000 BTU', area: 'Aires acondicionados', precio: 6480 },
   { id: 'tcl-24', nombre: 'Aire acondicionado TCL 24.000 BTU', area: 'Aires acondicionados', precio: 6240 },
   { id: 'jbl-party-box-120', nombre: 'Parlante JBL PartyBox 120', area: 'Parlantes', precio: 4200 },
-].map((p) => ({ id: p.id, nombre: p.nombre, descripcion: 'Equipo nuevo.', area: p.area, precio: p.precio, moneda: 'BOB', activo: true, precioCentavos: p.precio * 100, stock: 5, disponible: true }));
+].map((p) => ({ id: p.id, nombre: p.nombre, descripcion: (p.area === 'Aires acondicionados' ? 'Equipo nuevo, frío/calor, Wi-Fi.' : p.area === 'Parlantes' ? 'Equipo nuevo, Bluetooth.' : 'Equipo nuevo.'), area: p.area, precio: p.precio, moneda: 'BOB', activo: true, precioCentavos: p.precio * 100, stock: 5, disponible: true }));
 const TIENDA = { direccion: 'Barrio 27 de Mayo, pasaje Alianza, Bermejo', horario: 'Lunes a sábado de 6:00 a 18:00' };
 
 function turno(cliente: string, dice: string, tienda: Rep | null = TIENDA): { texto: string; avisos: number; carrito: unknown[] } {

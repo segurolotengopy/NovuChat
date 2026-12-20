@@ -127,6 +127,8 @@ if (GRABAR) {
 }
 
 const golden = (GRABAR ? { filas: null, salidas: {} } : JSON.parse(readFileSync(GOLDEN, 'utf8'))) as { filas: unknown; salidas: Record<string, unknown> };
+/** El texto del caso (la clave es `clase|catálogo|texto`) pide un tamaño en pulgadas: diferencia DECLARADA frente al golden (ver la prueba «DECLARADA» de abajo). */
+const PULGADAS_DECLARADA = (clave: string): boolean => /^(?:puntuar|puntuarSinTope|nombradas)\|/.test(clave) && /(?:^|[^\d.,])\d{2,3}\s*(?:"|''|pulgadas?\b|pulg\b|plg\b)/i.test(clave.split('|').slice(2).join('|'));
 describe.skipIf(GRABAR)('C. equivalencia con las `bm*` originales (golden grabado con GRABAR_E4=1)', () => {
   const nuevo = GRABAR ? {} : calcular(LADO_COMUN, golden.filas);
   it('control: el golden es grande y trae resultados de todas las clases (si no, la igualdad pasaría en vacío)', () => {
@@ -141,11 +143,26 @@ describe.skipIf(GRABAR)('C. equivalencia con las `bm*` originales (golden grabad
   });
   it('mismas claves', () => expect(Object.keys(nuevo).sort()).toEqual(Object.keys(golden.salidas).sort()));
   for (const clase of ['puntuar|', 'puntuarSinTope|', 'fijar|', 'fijarConAntes|', 'agregar|', 'nombradas|', 'ids|', 'coinc|', 'selec|', 'ofrecidos|', 'texto|', 'textoCat|', 'asiente|', 'ordinal|', 'rol|', 'cual|', 'fija|', 'idNombre|', 'agotado|', 'pideCat|', 'faltan|', 'intencion|', 'intencionSinAgotados|']) {
-    it(`${clase} idéntico al original en todos sus casos`, () => {
-      const distintos = Object.keys(golden.salidas).filter((c) => c.startsWith(clase) && JSON.stringify(nuevo[c]) !== JSON.stringify(golden.salidas[c]));
+    it(`${clase} idéntico al original en todos sus casos (salvo la diferencia DECLARADA de las pulgadas)`, () => {
+      const distintos = Object.keys(golden.salidas).filter((c) => c.startsWith(clase) && JSON.stringify(nuevo[c]) !== JSON.stringify(golden.salidas[c]) && !PULGADAS_DECLARADA(c));
       expect(distintos.slice(0, 5).map((c) => [c, nuevo[c], golden.salidas[c]])).toEqual([]);
     });
   }
+  // DIFERENCIA DECLARADA (calidad del catálogo, autorizadoPor: Andres, orden del 19/12/2026 «Mientras hay las pruebas sigue mejorando la calidad de las respuestas»): con un tamaño en pulgadas pedido
+  // («televisor samsung 12 pulgadas»), `puntuar` deja fuera las piezas cuyo nombre dice OTRO tamaño en pulgadas (`czTamanoCompatible`, `productos/coincidencias.js`). Por qué: «55 pulgadas» traía los de 32".
+  // Lo que se exige de esos casos: el resultado nuevo es un SUBCONJUNTO del original (nada se inventa ni cambia de orden), y lo que sale es solo lo de otro tamaño.
+  it('DECLARADA: con pulgadas pedidas, el resultado es el original sin las piezas de otro tamaño (subconjunto, mismo orden)', () => {
+    const pulg = (t: string): number[] => [...String(t).matchAll(/(?:^|[^\d.,])(\d{2,3})\s*(?:"|''|pulgadas?\b|pulg\b|plg\b)/gi)].map((m) => Number(m[1]));
+    const casos = Object.keys(golden.salidas).filter((c) => /^(?:puntuar|puntuarSinTope)\|/.test(c) && PULGADAS_DECLARADA(c) && JSON.stringify(nuevo[c]) !== JSON.stringify(golden.salidas[c]));
+    expect(casos.length).toBeGreaterThan(0);
+    for (const c of casos) {
+      const viejo = (golden.salidas[c] ?? []) as { v: { id: string; nombre: string } }[];
+      const ids = ((nuevo[c] ?? []) as { v: { id: string } }[]).map((x) => x.v.id);
+      expect(ids, c).toEqual(viejo.map((x) => x.v.id).filter((id) => ids.includes(id)));
+      const pedidas = pulg(c.split('|').slice(2).join('|'));
+      for (const x of viejo.filter((y) => !ids.includes(y.v.id))) expect(pulg(x.v.nombre).length > 0 && !pulg(x.v.nombre).some((n) => pedidas.includes(n)), `${c}: ${x.v.nombre}`).toBe(true);
+    }
+  });
 });
 
 describe('C. valores literales escritos a mano (no dependen del golden)', () => {
