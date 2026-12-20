@@ -31,8 +31,8 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 18/12/2026: re-fijadas en la ronda 1 del PR 1366 (nombres inventados en la pieza de nombre completo, intro propia de la anulación fallida y nuevas piezas en la prueba).
   // 19/12/2026: re-fijadas al integrar el prompt de Silvana del 19/12 (`promptVoz`, `promptVozB`) y el método del texto libre de Haiku (dato `textoLibreParaTodos`): cambia el código propio embebido (`texto-libre-del-modelo.js`, `redaccion-ampliada.js`, `externo-base.js`, `externo-motor.js`), no el texto de la pieza de negativa.
   // 19/12/2026: re-fijadas por el formato de importes y la corrección de precios del método del texto libre (C, A y D del PR 1379).
-  'casa-bermejo.json': '59ba1e11-c4aa9c97-a3309277-055c7354-d7c09568-1d1b027c-6f814194-7909268c'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': 'd2aa030d-c4a32d4b-bf8dd058-3f17efe8-66f64306-e92e8bf9-4332d9f5-a23835d4'.replace(/-/g, ''),
+  'casa-bermejo.json': '2339379a-40cc839c-f44839ff-68d46292-5246dfd4-c5828698-068451b9-f54aca98'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': 'a1659054-113b7486-0a939de0-646039fe-604ac4ff-697f9fa2-73fdd2c2-e1006918'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
