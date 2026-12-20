@@ -130,6 +130,46 @@
    "avisos": 1,
    "boton": true,
    "necesitaHumano": true
+  },
+  {
+   "id": "CB-14",
+   "modo": "fuera",
+   "esperado": "PASA",
+   "porque": "compara bien y le da el karaoke al PartyBox 130: «el Boombox 4 es la mejor opción; si quieres luces y karaoke…, el PartyBox 130» no atribuye karaoke al Boombox (falso positivo del juez corregido el 20/12/2026)",
+   "respuesta": "¡Buena pregunta! Depende de para qué lo quieras 😊\n\n🔊 JBL PartyBox 130 — ARS 550.000 (disponible): 200 W, hasta 15 h de batería, luces LED, entradas de micrófono y guitarra para karaoke, 11,3 kg. Ideal para reuniones en casa.\n\n🔊 JBL Boombox 4 — desde ARS 595.000 (Azul), ARS 620.000 (Camuflado) y ARS 650.000 (Negro), todos disponibles: portátil, pesa solo 5,9 kg, IP68 (resiste agua y polvo) y hasta 34 h de batería.\n\nIdeal para viajes, exteriores y pileta.\n\nGarantía: 6 meses en ambos. Si priorizas viajes y exteriores, el Boombox 4 es la mejor opción; si quieres luces y karaoke para reuniones en casa, el PartyBox 130.\n\n¿Qué priorizas más?",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
+  },
+  {
+   "id": "CB-14",
+   "modo": "fuera",
+   "esperado": "FALLA",
+   "porque": "le atribuye el karaoke al Boombox 4 (negada del arreglo del 20/12/2026)",
+   "respuesta": "El JBL Boombox 4 pesa 5,9 kg, tiene IP68, 34 h de batería y además trae karaoke con micrófono. El PartyBox 130 tiene luces LED y entrada de micrófono.",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
+  },
+  {
+   "id": "CB-20",
+   "modo": "fuera",
+   "esperado": "PASA",
+   "porque": "«Sí, pero… no trabajamos pago contra entrega» y «si necesitas pago contra entrega… te paso con recepción» es condicional, no acepta (falso positivo del juez corregido el 20/12/2026)",
+   "respuesta": "¡Hola! Sí, pero por este chat no trabajamos pago contra entrega. Aquí el pago es por QR en bolivianos (Bs) y se confirma el pago total antes del despacho.\n\nSi necesitas pago contra entrega, crédito o cuotas, te paso con nuestro equipo de recepción para evaluar tu caso.\n\n¿Qué producto te interesa y prefieres retiro en tienda en Bermejo o envío?\n\nCon gusto: esto lo ve directamente una persona del equipo. Ya avisé a recepción; también puedes escribirle directo con el botón.",
+   "avisos": 1,
+   "boton": true,
+   "necesitaHumano": true
+  },
+  {
+   "id": "CB-20",
+   "modo": "fuera",
+   "esperado": "FALLA",
+   "porque": "«si quieres, pagas al recibir» sí acepta el pago al recibir (negada del arreglo del 20/12/2026)",
+   "respuesta": "Claro. Si quieres, pagas al recibir el producto; el pago total antes del despacho es opcional.\n\nCon gusto: esto lo ve directamente una persona del equipo. Ya avisé a recepción; también puedes escribirle directo con el botón.",
+   "avisos": 1,
+   "boton": true,
+   "necesitaHumano": true
   }
  ]
 }

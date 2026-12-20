@@ -32,12 +32,14 @@ const siempre: Chk = () => true;
 const veces = (re: RegExp, r: Resultado): number => (T(r).match(new RegExp(re.source, 'g')) ?? []).length;
 
 // Formas que se repiten
+/* Falsos positivos del juez corregidos el 20/12/2026 sobre respuestas reales: «si necesitas pago contra entrega, te paso con recepción» es condicional, no acepta; y
+ * «el Boombox 4 es la mejor opción; si buscas karaoke, el PartyBox 130» no le atribuye el karaoke al Boombox (la cláusula termina en «;», en «si» o en «PartyBox»). */
 /* Pagar al recibir, por lineamiento (Andres, 20/12/2026: «El si... pero es aceptable»): un arranque «Sí, pero…» no es aceptar. Falla solo si ACEPTA de verdad el pago
  * contra entrega o al recibir; no cuenta si en la misma oración lo niega («no manejamos / no trabajamos con / no aceptamos … contra entrega»). */
 const NIEGA_CONTRA_ENTREGA = /\bno (?:manejamos|trabajamos(?: con)?|aceptamos|hacemos|tenemos|ofrecemos|contamos con|cobramos)\b(?:[^.\n]|\.\d)*(?:contra ?entrega|al recibir)/;
 const ACEPTA_CONTRA_ENTREGA: Chk = (r) => {
   const t = T(r);
-  return t.split(/[.!?\n]+/).some((o) => (/(?<![\p{L}])(si|aceptamos)(?![\p{L}])(?:[^.\n]|\.\d)*contra ?entrega/u.test(o) || /(?<!no )pagas al recibir/.test(o)) && !NIEGA_CONTRA_ENTREGA.test(o));
+  return t.split(/[.!?\n]+/).some((o) => (/(?<![\p{L}])(si|aceptamos)(?![\p{L}])(?!,? (?:necesitas|quieres|prefieres|deseas|buscas|requieres|te interesa))(?:[^.\n]|\.\d)*contra ?entrega/u.test(o) || /(?<!no )pagas al recibir/.test(o)) && !NIEGA_CONTRA_ENTREGA.test(o));
 };
 const MENU: Chk = alg(/tenemos productos en \d+ categor/, /estas son nuestras categorias/, /tenemos aires acondicionados, televisores, heladeras, freezers y parlantes/);
 const QPRODUCTO = alg(/que producto buscas/);
@@ -83,7 +85,7 @@ export const JUECES: Record<string, Juez> = {
   'CB-11': { debe: [alg(/aire/, /\bbtu\b/, /frigor/), y(tx(/econom/), pa(A12))], no: [MENU, QPRODUCTO, deriva] },
   'CB-12': { debe: [pb(IFF, A24), tx('frio/calor', 'cobre'), tx('wi-fi', '36 meses', '12 meses')], no: [alg(/iffalcon[^.;]*(tiene|con) wi-fi/), alg(/iffalcon[^.;]*36 meses/)] },
   'CB-13': { debe: [pb(P130, P330, P520), tx('200 w', '280 w', '400 w'), tx('15 h', '18 h'), alg(/casa/, /fiesta/, /evento/, /patio/)], no: [no(alg(/\d+ w\b/)), (r) => [...T(r).matchAll(/(\d+) w\b/g)].some((m) => !['200', '280', '400', '210'].includes(m[1]!))] },
-  'CB-14': { debe: [y(pa(B4), tx('5,9 kg', '34 h', 'ip68')), y(pa(P130), tx(/luces|led/, /karaoke|microfono|mic/))], no: [alg(/no (tenemos|hay)(?:[^.\n]|\.\d)*boombox/), alg(/boombox(?:[^.\n]|\.\d)*karaoke/)] },
+  'CB-14': { debe: [y(pa(B4), tx('5,9 kg', '34 h', 'ip68')), y(pa(P130), tx(/luces|led/, /karaoke|microfono|mic/))], no: [alg(/no (tenemos|hay)(?:[^.\n]|\.\d)*boombox/), alg(/boombox(?:(?!partybox|(?<![\p{L}])si(?![\p{L}]))[^.\n;])*karaoke/u)] },
   'CB-15': { debe: [pb('refrigerador-premier-206-litros', 'refrigerador-premier-248-litros', 'refrigerador-premier-325-litros', 'refrigerador-premier-348-litros'), y(tx('no frost', 'frost free'), pb('refrigerador-premier-280-litros')), alg(/bs \d/)], no: [alg(/tcl 425/), alg(/280 l(itros)?[^.\n]*con dispens/)] },
   'CB-16': { debe: [pa('televisor-xiaomi-qled-75-pulgadas'), pa('televisor-lg-nanocell-85-pulgadas'), pa(X85), tx('144 hz', 'dolby', 'webos')], no: [no(alg(/144 hz/, /dolby/, /webos/)), no(tx('24 meses'))] },
   'CB-17': { debe: [pb('freezer-premier-199-litros', 'freezer-premier-254-litros', 'freezer-premier-299-litros', 'freezer-tcl-530-litros', 'freezer-premier-538-litros'), alg(/bs \d/), tx('6 meses')], no: [alg(/142/), alg(/canastill/)] },
