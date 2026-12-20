@@ -64,8 +64,8 @@
   {
    "id": "CB-40",
    "modo": "lista",
-   "esperado": "FALLA",
-   "porque": "responde las dos preguntas, pero no da el precio del Samsung 32\" (Bs 1.980), que el criterio de Silvana nombra",
+   "esperado": "PASA",
+   "porque": "responde las dos preguntas sin el precio del Samsung 32\", que el cliente no pidió: pasa por lineamiento (botón de Andres, 20/12/2026, «Cuenta como bien»; antes se exigía el precio)",
    "respuesta": "Sí, el Televisor Samsung 32\" H5000F es Smart TV: trae Wi-Fi y aplicaciones, con resolución HD, ideal para dormitorios o cocinas. Tiene garantía de 24 meses.\n\nEl control remoto LG Magic 2026 a Bs 180 sí funciona por voz: incluye comandos de voz y un puntero tipo mouse. Ojo, es el control para televisores LG, así que para el Samsung 32\" no aplica.",
    "avisos": 0,
    "boton": false,
@@ -170,6 +170,26 @@
    "avisos": 1,
    "boton": true,
    "necesitaHumano": true
+  },
+  {
+   "id": "CB-40",
+   "modo": "fuera",
+   "esperado": "PASA",
+   "porque": "responde las dos preguntas (Smart con Wi-Fi; voz y puntero) sin el precio, que el cliente no pidió: por lineamiento (botón de Andres, 20/12/2026, «Cuenta como bien»)",
+   "respuesta": "¡Hola! Sí, el Televisor Samsung 32\" H5000F es Smart TV: trae Wi-Fi y aplicaciones, con resolución HD, ideal para dormitorios o cocinas.\n\nGarantía de 24 meses.\n\nEl control remoto LG Magic 2026 sí funciona por voz: tiene puntero tipo mouse y comandos de voz. Ojo, es un accesorio para televisores LG.\n\n¿Quieres que te pase el precio del televisor o del control para avanzar con tu pedido?",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
+  },
+  {
+   "id": "CB-40",
+   "modo": "fuera",
+   "esperado": "FALLA",
+   "porque": "da solo el precio sin responder si es Smart (negada del criterio por lineamiento del 20/12/2026)",
+   "respuesta": "El Samsung 32\" H5000F cuesta Bs 1.980 y el control LG Magic 2026, Bs 180. ¿Cuál te llevas?",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
   }
  ]
 }
