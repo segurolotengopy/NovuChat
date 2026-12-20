@@ -50,12 +50,13 @@ Lee primero, en este orden: `CLAUDE.md` entero, `ESTADO.md`,
 - Nada de este frente.
 
 ### No verificado
-- En producción: subir una foto real en el alta de un producto (escribe en un
-  comercio; se probó solo en staging), la vista en celular y la foto en el
-  catálogo web.
-- Del PR 1375: la edición en la fila y la importación se probaron con pruebas
-  automáticas, no a mano. Si el catálogo web de Walisuma muestra ya
-  los grupos unidos no se miró en la página pública.
+- Verificado el 20/12 en producción, en Ensayo, con botón de Andres: alta con
+  foto subida, edición del área en la fila e importación por planilla (detalle
+  en `bitacora/2026-12.md`). La vista en celular se miró a 375 px de ancho en el
+  navegador, no en un teléfono.
+- Sigue sin verificar: la página pública del catálogo de Walisuma (grupos
+  unidos y foto). Su dirección es una ficha por conversación; solo se abre
+  desde un chat real de WhatsApp con el comercio.
 - Las pruebas de navegador (Playwright) **no corren en el CI**: se corren en
   local (`admin/pruebas-navegador/emuladores.sh` y `pnpm pruebas:navegador`).
 
