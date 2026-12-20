@@ -30,8 +30,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 17/12/2026: re-fijadas por P0 de E5/E6 (renombre `bm*` → `vx*` y partición de `bm-venta.js` en cinco archivos `externo-*.js`; sin cambio de conducta: lo prueba `paridad.test.ts`, 0 diferencias).
   // 18/12/2026: re-fijadas en la ronda 1 del PR 1366 (nombres inventados en la pieza de nombre completo, intro propia de la anulación fallida y nuevas piezas en la prueba).
   // 19/12/2026: re-fijadas por la tanda 2 de Walisuma (piezas comunes con opciones apagadas: `entrega.js`, `pedido-de-venta.js`, `intencion-de-pedido.js`, `leer-imagen.js`, `tiendas.js`, `envio.js`, `negativa-sin-respaldo.js`); Casa Bermejo no cambia de conducta: su suite y su paridad estricta siguen sin diferencias declaradas.
-  'casa-bermejo.json': '76f8f616-a617a41b-5e7422c0-01eef3d1-48688bfb-bda6e690-f8396c8e-8f4bf0ae'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '5c7e267c-1ef1d5a1-539993d2-de8344f8-72ca38a5-7a8975bf-71d3a94e-65620aa9'.replace(/-/g, ''),
+  // 20/12/2026: re-fijadas por la tanda «29 casos» (datos en el contexto del modelo: agotados, mensaje del cliente y las dos monedas; sin cambio de la pieza de negativa).
+  'casa-bermejo.json': 'd38eebeb-d8e21d10-f0d74e3b-4e6e6abd-715db460-015bc935-ce089197-7c49ecd7'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '0d3ee404-134c1673-9a42085e-1b8f5d23-c658bf04-c537ffb7-9c873097-d7229182'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

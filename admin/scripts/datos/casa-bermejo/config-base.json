@@ -543,6 +543,7 @@
     "b.catalogoSinCategoria": "sin categoría",
     "b.promptCatalogoVivo": "CATÁLOGO VIVO DE HOY (id|nombre|categoría|stock|precio en {MONEDA}; solo estos modelos se venden y solo estos precios están vigentes; el stock es para ti, no lo digas al cliente).",
     "b.promptCatalogoVivoOtra": "Si una línea trae un campo más, es el precio de la misma pieza en {MONEDA}:",
+    "b.promptOtraMonedaPedida": "El cliente pidió ver también el precio en la otra moneda. Lo que nombra o de lo que se habla, en las dos monedas: {PRECIOS}",
     "c.enRevisionTu": "Tu comprobante ya llegó y está en revisión con recepción. Si quieres hablar con alguien del equipo, usa el botón de abajo.",
     "c.enRevisionUsted": "Su comprobante ya llegó y está en revisión con recepción. Si desea hablar con alguien del equipo, use el botón de abajo.",
     "d.envioArgentinaTu": "¡Sí, enviamos a {LUGAR}toda Argentina! 🚚 Despachamos por Andreani, Buspack, Centerpack, Balut o Flecha Carga. El costo exacto del envío depende del tamaño/peso del equipo y la localidad destino, y se confirma antes de pagar.",

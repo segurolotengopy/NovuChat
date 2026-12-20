@@ -27,6 +27,7 @@
     "b.catalogoSinStock": "sin dato",
     "b.catalogoSinCategoria": "sin categoría",
     "b.promptCatalogoVivo": "CATÁLOGO VIVO DE HOY (id|nombre|categoría|stock|precio en {MONEDA}; solo estos modelos se venden y solo estos precios están vigentes; el stock es para ti, no lo digas al cliente).",
-    "b.promptCatalogoVivoOtra": "Si una línea trae un campo más, es el precio de la misma pieza en {MONEDA}:"
+    "b.promptCatalogoVivoOtra": "Si una línea trae un campo más, es el precio de la misma pieza en {MONEDA}:",
+    "b.promptOtraMonedaPedida": "El cliente pidió ver también el precio en la otra moneda. Lo que nombra o de lo que se habla, en las dos monedas: {PRECIOS}"
   }
 }

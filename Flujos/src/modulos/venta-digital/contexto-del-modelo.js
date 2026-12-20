@@ -23,7 +23,9 @@ function kxVendible(v) {
   return v !== null && typeof v === 'object' && typeof v.id === 'string' && VC_ID.test(v.id) && Number.isSafeInteger(v.precioCentavos) && v.precioCentavos > 0;
 }
 // `d` = { sinStock: texto, sinCategoria: texto, monedaPorOmision: 'BOB' | 'ARS' } (los textos son dato del comercio). `otros` = las piezas del OTRO mercado (por id); sin ellas, solo el precio de este.
-function kxCatalogoCompacto(vendibles, otros, d) {
+// `agotados` (opcional) = las piezas que el catálogo SÍ tiene pero hoy no se venden (`{ id, nombre, area }`, de `cxAgotados`): salen al final con stock `0` y sin precio (`id|nombre|categoría|0|`), para que el modelo sepa que existen y están agotadas. Nunca entran a un pedido ni a un precio (no son vendibles); como mucho `KX_TOPE_AGOTADOS`.
+const KX_TOPE_AGOTADOS = 30;
+function kxCatalogoCompacto(vendibles, otros, d, agotados) {
   const o = d !== null && typeof d === 'object' ? d : {};
   const sinStock = typeof o.sinStock === 'string' && o.sinStock.trim() !== '' ? o.sinStock : 'sin dato';
   const sinCategoria = typeof o.sinCategoria === 'string' && o.sinCategoria.trim() !== '' ? o.sinCategoria : 'sin categoría';
@@ -37,6 +39,15 @@ function kxCatalogoCompacto(vendibles, otros, d) {
     const campos = [v.id, kxCampo(v.nombre), categoria === '' ? sinCategoria : categoria, Number.isSafeInteger(v.stock) && v.stock >= 0 ? String(v.stock) : sinStock, kxPrecio(v, o.monedaPorOmision)];
     if (otro) campos.push(kxPrecio(otro, o.monedaPorOmision === 'ARS' ? 'BOB' : 'ARS'));
     lineas.push(campos.join('|'));
+  }
+  const vistos = new Set(lineas.map((l) => l.split('|')[0]));
+  for (const a of (Array.isArray(agotados) ? agotados : []).slice(0, KX_TOPE_AGOTADOS)) {
+    if (a === null || typeof a !== 'object' || typeof a.id !== 'string' || !VC_ID.test(a.id) || vistos.has(a.id)) continue;
+    const nombre = kxCampo(a.nombre);
+    if (nombre === '') continue;
+    vistos.add(a.id);
+    const categoria = kxCampo(a.area);
+    lineas.push([a.id, nombre, categoria === '' ? sinCategoria : categoria, '0', ''].join('|'));
   }
   return lineas.join('\n');
 }
