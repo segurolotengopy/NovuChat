@@ -296,3 +296,23 @@ describe('reserva del PartyBox 720 por el live (segunda medición): «720 a 8.40
     });
   }
 });
+
+// ------------------------------------------------------------------------------------------------------------------------------------------------- 6. la cantidad de stock
+// Tercera medición del 20/12/2026: «Televisor LG NanoCell 55" 4K UHD: 7 unidades disponibles» salió entero (el guion de Silvana prohíbe decir cuántas unidades hay). «N unidades disponibles»
+// se cambia por «disponible»; cualquier otra cuenta de existencias deja el texto al código.
+describe('cantidad de stock: nunca sale cuántas unidades hay', () => {
+  const GARANTIAS = '• Aire acondicionado TCL 12.000 BTU: garantía de 36 meses.\n• Parlante JBL PartyBox 520: garantía de 6 meses.';
+  for (const quien of ['prueba', 'fuera'] as const) {
+    it(`AFIRMADA · ${quien}: «…: 7 unidades disponibles, …» sale como «…: disponible, …», con lo demás entero`, () => {
+      const x = garantia(`¡Hola! Te cuento las garantías 😊\n\n${GARANTIAS}\n\nParlante JBL PartyBox 520: 7 unidades disponibles, Bs 6.120.`, quien);
+      expect(x).toContain('Parlante JBL PartyBox 520: disponible, Bs 6.120');
+      expect(x).toContain('garantía de 36 meses');
+      expect(sinTildes(x)).not.toMatch(/\d+ unidades/);
+    });
+    for (const [frase, huella] of [['Quedan 3 unidades del PartyBox 520.', 'quedan 3'], ['Del PartyBox 520 quedan 2.', 'quedan 2'], ['Tenemos 5 unidades del aire TCL.', '5 unidades'], ['Stock: 7 del PartyBox 520.', 'stock: 7'], ['PartyBox 520 (4 unidades), Bs 6.120.', '4 unidades'], ['Hay 2 en stock del aire TCL.', '2 en stock']] as const) {
+      it(`NEGADA · ${quien}: «${frase}» no sale`, () => {
+        expect(sinTildes(garantia(`${GARANTIAS}\n\n${frase}`, quien))).not.toContain(huella);
+      });
+    }
+  }
+});

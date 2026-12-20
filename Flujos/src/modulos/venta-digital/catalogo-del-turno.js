@@ -30,6 +30,7 @@ function vxCatalogoDelTurno(c, otros, d, agotados) {
   const compacto = kxCatalogoCompacto(c.vendibles, otros, d, agotados);
   const recorte = vxRecorteDelTurno();
   if (recorte === null || !vxTextoLibreHabilitado(c)) return compacto;   // fuera de la lista de prueba (o sin el dato): el de siempre
+  if (compacto.length <= recorte.topeCaracteres) return compacto;   // si cabe, el de siempre, en su orden (medición del 20/12/2026: reordenar sin necesidad cambiaba lo que el modelo ofrece)
   const texto = String((c.plan && c.plan.textoCliente) || '');
   const vivo = vxLineasConTope(compacto === '' ? [] : compacto.split('\n'), vxCz.idsCoincidencias(texto, c.vendibles), recorte.topeCaracteres);
   return vivo.lineas.join('\n') + (vivo.fuera > 0 ? '\n' + recorte.texto.split('{CANTIDAD}').join(String(vivo.fuera)) : '');

@@ -195,8 +195,13 @@ function vxNumeroDeModelo(texto, x, vendibles) {
   const pegado = ' ' + palabra + ' ' + vcNorm(num[0]) + ' ';
   return (Array.isArray(vendibles) ? vendibles : []).some((v) => v && typeof v.nombre === 'string' && (' ' + vcNorm(v.nombre) + ' ').indexOf(pegado) >= 0);
 }
+// CANTIDAD DE STOCK (prohibición del guion de Silvana: nunca cuántas unidades hay; medición del 20/12/2026: «LG NanoCell 55": 7 unidades disponibles» salía entero). «N unidades
+// disponibles / en stock» se cambia por «disponible»; cualquier otra cuenta de existencias («quedan 3», «tenemos 5 unidades», «stock: 7») deja el texto al código.
+const VX_STOCK_DISPONIBLE = /\b\d+\s+(?:unidades|unidad)\s+(?:disponibles?|en stock|en existencia)\b/gi;
+const VX_STOCK_CUENTA = /\b(?:quedan?|hay|tenemos|contamos con|tengo)\s+(?:solo\s+|solamente\s+|apenas\s+)?\d+\s+(?:unidades|unidad)\b|\bquedan?\s+(?:solo\s+|solamente\s+|apenas\s+)?\d+\s*(?:[.,;:!)]|$|disponibles?\b)|\bstock\s*(?:de|:)?\s*\d+|\b\d+\s+en (?:stock|existencia)\b|\(\s*\d+\s+unidad/;
 function vxRedaccionLibre(texto, textoCliente, c) {
-  const crudo = typeof texto === 'string' ? mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles) : '';
+  const crudo = typeof texto === 'string' ? mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles).replace(VX_STOCK_DISPONIBLE, 'disponible') : '';
+  if (VX_STOCK_CUENTA.test(crudo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return '';
   if (crudo === '' || crudo.length > 4000) return '';   // 4000: el tope del cuerpo de un mensaje de texto de WhatsApp (límite técnico de Meta)
   if (vxAfirmaPagoRecibido(crudo) || vxDatosDePagoInventados(crudo) || vxNiegaSerIA(crudo) || vxMencionaDolares(crudo)) return '';   // regla 6: orden de Andres del 19/12/2026, NUNCA en USD
   // REGLA 3: el importe de una pieza que contradice su precio vivo se cambia por el del catálogo; el que no se puede atribuir a una pieza y no es el precio de ninguna (o es de otra moneda) deja el texto al código.

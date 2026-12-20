@@ -33,6 +33,12 @@ describe('vxCatalogoDelTurno', () => {
     expect(r.split('\n')).toHaveLength(50);
     expect(r).not.toMatch(/modelos más/);
   });
+  it('NEGADA: con un catálogo que cabe, el orden es el de siempre aunque el cliente nombre una pieza del final (no se reordena sin recortar)', () => {
+    const entero = cargar({ ...RECORTE, topeCaracteres: 100000 })(C('hola'), [], {}, []) as string;
+    const nombrando = cargar({ ...RECORTE, topeCaracteres: 100000 })(C('precio de Pieza numero 49'), [], {}, []) as string;
+    expect(nombrando).toBe(entero);
+    expect(nombrando.split('\n')[0]).not.toBe('p-49|Pieza numero 49|Varios|5|149 Bs');
+  });
   it('NEGADA: fuera de los teléfonos de prueba, o sin el dato del comercio, el catálogo sale entero y sin recorte', () => {
     expect((cargar(RECORTE, false)(C('hola'), [], {}, []) as string).split('\n')).toHaveLength(50);
     expect((cargar(undefined)(C('hola'), [], {}, []) as string).split('\n')).toHaveLength(50);

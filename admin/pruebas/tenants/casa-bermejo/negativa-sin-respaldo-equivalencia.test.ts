@@ -34,10 +34,10 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 20/12/2026: re-fijadas por los sueltos (plegado de homóglifos del filtro común de pago, tope del catálogo del turno, atributos contra la ficha y lugares como dato; solo cambia el código de los nodos, sin cambio de nodos ni de mensajes por conversación).
   // 20/12/2026: re-fijadas por la medición de la batería de Silvana sobre producción (una sola bienvenida en el saludo en ráfaga con lugar, y la red de pago afirmado ya no toma «no tengo un dato verificado» por un pago; solo cambia el código de los nodos, sin cambio de nodos ni de mensajes por conversación).
   // 20/12/2026: re-fijadas por la excepción de la red de pago para «te confirmo el monto … con recepción» y la forma «confirmé» que faltaba (mismo motivo, sin cambio de nodos ni de mensajes por conversación).
-  // 20/12/2026, tarde: re-fijadas por el número del modelo que no es un importe y por «no quiero darte un monto que no esté verificado» (sin cambio de nodos ni de mensajes por conversación).
+  // 20/12/2026, tarde: re-fijadas por el número del modelo que no es un importe, por «no quiero darte un monto que no esté verificado», por la cantidad de stock y por el catálogo del turno en su orden si cabe (sin cambio de nodos ni de mensajes por conversación).
   // 20/12/2026: re-fijadas por la política «el pago total debe estar / tiene que estar / se confirma antes del despacho» en la excepción de la red de pago (sin cambio de nodos ni de mensajes por conversación).
-  'casa-bermejo.json': '6bbd1ee6-ee967516-ffda30c8-1298f7b3-b9f28e09-51397881-245f5b14-521cadeb'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '5852a48b-d5f4c605-d93369ed-9f57ee74-9cdaea26-54cb1a02-f040f7a6-cea096b7'.replace(/-/g, ''),
+  'casa-bermejo.json': 'fa651094-382e4bf8-dcd0ac33-845d6867-b15cd4bf-72374311-4485fa7a-ed3b6382'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': 'b1af6858-d4a07c11-d7112cec-afc51091-479ce428-1d853b5b-75468611-3ede82a8'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
