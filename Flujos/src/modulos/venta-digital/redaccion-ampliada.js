@@ -427,7 +427,7 @@ function rxCorregirPrecios(texto, piezas, monto, precios) {
   const montos = [];
   for (const [re, moneda] of [[new RegExp(RX_RE_BS.source, 'gi'), 'BOB'], [new RegExp(RX_RE_ARS.source, 'gi'), 'ARS']]) {
     let m;
-    while ((m = re.exec(t)) !== null) montos.push({ i: m.index, fin: m.index + m[0].replace(/\.$/, '').length, c: mtCentavos(m[1] || m[2]), moneda: moneda });   // el punto de «4920 Bs.» cierra la oración: no es del importe
+    while ((m = re.exec(t)) !== null) montos.push({ i: m.index, fin: m.index + m[0].replace(/\.$/, '').length, c: mtCentavos(m[1] || m[2]), moneda: moneda });   // el punto final de «N Bs.» cierra la oración: no es del importe
   }
   montos.sort((a, b) => a.i - b.i);
   const cambios = [];
@@ -450,7 +450,7 @@ function rxCorregirPrecios(texto, piezas, monto, precios) {
 }
 
 // El formato del sistema para los importes que SON el precio de una pieza (`precios` = { BOB: [centavos…], ARS: [centavos…] }; `monto(centavos, moneda)` da «Bs 4.920» / «ARS 595.000»), sin tocar nada más del texto:
-// «4920 Bs» y «Bs 4920» pasan a «Bs 4.920» y el punto que cierra la oración se queda («… 4920 Bs. Tiene» → «… Bs 4.920. Tiene»); en un rango, «595.000 a 650.000 ARS» → «ARS 595.000 a ARS 650.000» (cada extremo que es un precio lleva la moneda).
+// «N Bs» y «Bs N» pasan a «Bs N.NNN» y el punto que cierra la oración se queda; en un rango, cada extremo que es un precio lleva la moneda (los ejemplos con cifras viven en las pruebas).
 function rxFormatearImportes(texto, precios, monto) {
   const t = String(texto === undefined || texto === null ? '' : texto);
   const mon = (w) => (/^ars$/i.test(w) ? 'ARS' : 'BOB');
