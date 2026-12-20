@@ -417,6 +417,38 @@ function rxNiegaSerIA(texto) {
   const todas = rxLineasUnidas(texto).reduce((acc, l) => acc.concat(rxPartes(l)), []);
   return todas.some((o) => { const n = plegar(o); return RX_RE_IDENTIDAD_DURA.test(n) && !(RX_RE_ASISTENTE.test(n) && !/\b(?:equipo|persona|personal|humano|vendedor|encargad|asesor)/.test(n)); });
 }
+// Todo importe escrito del texto, con su posición, su moneda y sus centavos (`mtCentavos`): «Bs N», «N Bs», «ARS N», «$ N», «N pesos», y los extremos de un rango («N a M Bs», «Bs N a M.», el punto final cierra la oración)
+// o de una lista con barras («N / M / K ARS»), que comparten la moneda. Un importe dentro de una lista lleva `lista: true`: no se puede atar con seguridad a una pieza y no se corrige, pero SÍ se valida contra el catálogo.
+function rxImportesDelTexto(texto) {
+  const t = String(texto === undefined || texto === null ? '' : texto);
+  const montos = [];
+  for (const [re, moneda] of [[new RegExp(RX_RE_BS.source, 'gi'), 'BOB'], [new RegExp(RX_RE_ARS.source, 'gi'), 'ARS']]) {
+    let m;
+    while ((m = re.exec(t)) !== null) montos.push({ i: m.index, fin: m.index + m[0].replace(/\.$/, '').length, c: mtCentavos(m[1] || m[2]), moneda: moneda });   // el punto final de «N Bs.» cierra la oración: no es del importe
+  }
+  // En un rango o una lista («N a M Bs», «Bs N a M», «N / M / K ARS») los extremos sin moneda también son importes de esa moneda.
+  const NUM = String.raw`(\d[\d.,]{0,14}\d|\d)`;
+  const SEP = String.raw`\s*(?:a|y|hasta|-|–|\/)\s*`;
+  const RESTO = '(?:' + SEP + NUM + ')+';
+  const listas = [];
+  for (const [re, ini] of [[new RegExp(String.raw`(?<![\d.,])` + NUM + RESTO + String.raw`\s*\b(bs|bob|ars)\b`, 'gi'), 'pre'], [new RegExp(String.raw`\b(bs|bob|ars)\.?\s*` + NUM + RESTO + String.raw`(?!\d|[.,]\d)`, 'gi'), 'pos']]) {
+    let r;
+    while ((r = re.exec(t)) !== null) {
+      const moneda = /^ars$/i.test(ini === 'pre' ? r[r.length - 1] : r[1]) ? 'ARS' : 'BOB';
+      const cuerpo = ini === 'pre' ? r[0].slice(0, r[0].length - r[r.length - 1].length) : r[0].slice(r[1].length);
+      const base = ini === 'pre' ? r.index : r.index + r[1].length;
+      const nums = [];
+      const reN = new RegExp(NUM, 'g');
+      let n;
+      while ((n = reN.exec(cuerpo)) !== null) nums.push({ i: base + n.index, fin: base + n.index + n[0].length, c: mtCentavos(n[0]), moneda: moneda, rango: true });
+      if (r[0].indexOf('/') >= 0) listas.push({ i: r.index, fin: r.index + r[0].length });
+      for (const x of ini === 'pre' ? nums.slice(0, -1) : nums.slice(1)) montos.push(x);   // el extremo junto a la moneda ya lo trae la lectura simple de arriba
+    }
+  }
+  for (const mo of montos) if (listas.some((l) => mo.i >= l.i && mo.fin <= l.fin)) mo.lista = true;
+  montos.sort((a, b) => a.i - b.i);
+  return montos.filter((mo, k) => k === 0 || mo.i !== montos[k - 1].i || mo.moneda !== montos[k - 1].moneda);
+}
 // Cada importe (Bs, ARS o $) atado a la pieza que nombra (la lógica de `rxPreciosCruzados`) que contradice el precio vivo de ESA pieza se cambia por el precio del catálogo (`monto(centavos, moneda)`).
 // Solo se corrige cuando la atribución es inequívoca Y el importe no es el precio de NINGUNA pieza en esa moneda (`precios` = { BOB: [centavos…], ARS: [centavos…] }): un precio vivo de cualquier pieza no se toca (una pieza nombrada de forma abreviada, «el Samsung 32», no se encuentra por su nombre completo y la más cercana sería otra).
 // Un importe que no se puede atar con seguridad se deja como está (lo juzga el llamador: si no es un precio del catálogo, el texto no sale).
@@ -424,26 +456,7 @@ function rxCorregirPrecios(texto, piezas, monto, precios) {
   const t = String(texto === undefined || texto === null ? '' : texto);
   const lista = (Array.isArray(piezas) ? piezas : []).filter((v) => v && typeof v.nombre === 'string' && v.nombre.trim() !== '').sort((a, b) => b.nombre.length - a.nombre.length);
   const bajo = t.toLowerCase();
-  const montos = [];
-  for (const [re, moneda] of [[new RegExp(RX_RE_BS.source, 'gi'), 'BOB'], [new RegExp(RX_RE_ARS.source, 'gi'), 'ARS']]) {
-    let m;
-    while ((m = re.exec(t)) !== null) montos.push({ i: m.index, fin: m.index + m[0].replace(/\.$/, '').length, c: mtCentavos(m[1] || m[2]), moneda: moneda });   // el punto final de «N Bs.» cierra la oración: no es del importe
-  }
-  // En un rango («N a M Bs», «Bs N a M») el extremo sin moneda también es un importe de esa moneda.
-  const NUM = String.raw`(\d[\d.,]{0,14}\d|\d)`;
-  const SEP = String.raw`\s*(?:a|y|hasta|-|–)\s*`;
-  for (const [re, ini] of [[new RegExp(String.raw`(?<![\d.,])` + NUM + SEP + NUM + String.raw`\s*\b(bs|bob|ars)\b`, 'gi'), 'pre'], [new RegExp(String.raw`\b(bs|bob|ars)\.?\s*` + NUM + SEP + NUM + String.raw`(?![\d.,])`, 'gi'), 'pos']]) {
-    let r;
-    while ((r = re.exec(t)) !== null) {
-      const w = ini === 'pre' ? r[3] : r[1];
-      const moneda = /^ars$/i.test(w) ? 'ARS' : 'BOB';
-      const a = ini === 'pre' ? r[1] : r[2], b = ini === 'pre' ? r[2] : r[3];
-      const k1 = ini === 'pre' ? r.index : r.index + r[0].indexOf(a, r[1].length);
-      if (ini === 'pre') montos.push({ i: k1, fin: k1 + a.length, c: mtCentavos(a), moneda: moneda, rango: true });
-      else { const k2 = r.index + r[0].length - b.length; montos.push({ i: k2, fin: k2 + b.length, c: mtCentavos(b), moneda: moneda, rango: true }); }
-    }
-  }
-  montos.sort((a, b) => a.i - b.i);
+  const montos = rxImportesDelTexto(t);
   const cambios = [];
   let desde = 0;
   for (const mo of montos) {
@@ -453,7 +466,7 @@ function rxCorregirPrecios(texto, piezas, monto, precios) {
       if (k >= desde && k + v.nombre.length <= mo.i && (mejor === null || k > mejor.k || (k === mejor.k && v.nombre.length > mejor.v.nombre.length))) mejor = { k: k, v: v };
     }
     desde = mo.fin;
-    if (mejor === null || mo.c === null) continue;
+    if (mejor === null || mo.c === null || mo.lista === true) continue;   // un importe de una lista no se ata a una pieza
     const precio = mejor.v.precios !== null && typeof mejor.v.precios === 'object' ? mejor.v.precios[mo.moneda] : undefined;
     // El importe se atribuye a la pieza NOMBRADA EN LA MISMA ORACIÓN y se corrige aunque sea el precio de otra pieza (el precio de un televisor dicho con el importe de otro modelo). Si el nombre quedó en una oración anterior (nombre abreviado, otro tema), un importe que es el de alguna pieza no se toca.
     const mismaOracion = !/[!?\n;]|\.(?=\s|$)/.test(t.slice(mejor.k + mejor.v.nombre.length, mo.i));
@@ -466,21 +479,32 @@ function rxCorregirPrecios(texto, piezas, monto, precios) {
 }
 
 // El formato del sistema para los importes que SON el precio de una pieza (`precios` = { BOB: [centavos…], ARS: [centavos…] }; `monto(centavos, moneda)` da «Bs N» / «ARS N»), sin tocar nada más del texto:
-// «N Bs» y «Bs N» pasan a «Bs N.NNN» y el punto que cierra la oración se queda; en un rango, cada extremo que es un precio lleva la moneda (los ejemplos con cifras viven en las pruebas).
-function rxFormatearImportes(texto, precios, monto) {
+// «N Bs» y «Bs N» pasan a «Bs N.NNN» y el punto que cierra la oración se queda; en un rango («N a M Bs», «Bs N a M.») o una lista con barras («N / M / K ARS»), cada extremo que es un precio lleva la moneda (los ejemplos con cifras viven en las pruebas).
+// El «$» solo es el peso argentino: «$ N» pasa a «ARS N» cuando `esAR` es true (mercado AR, o el texto dice ARS o pesos argentinos); en cualquier otro contexto queda como está (nunca se vuelve boliviano) y lo juzga el llamador (`rxHayDolarSuelto`).
+function rxFormatearImportes(texto, precios, monto, esAR) {
   const t = String(texto === undefined || texto === null ? '' : texto);
   const mon = (w) => (/^ars$/i.test(w) ? 'ARS' : 'BOB');
   const esPrecio = (n, m) => { const c = mtCentavos(n); return c !== null && Array.isArray(precios && precios[m]) && precios[m].indexOf(c) >= 0 ? c : null; };
-  const num = String.raw`(\d[\d.,]{0,14}\d|\d)`;
-  const despues = t.replace(new RegExp(String.raw`(?<![\d.,])` + num + String.raw`(?:(\s*(?:a|y|hasta|-|–)\s*)` + num + String.raw`)?\s*\b(bs|bob|ars)\b`, 'gi'), (todo, n1, sep, n2, w) => {
+  const num = String.raw`(?:\d[\d.,]{0,14}\d|\d)`;
+  const sep = String.raw`\s*(?:a|y|hasta|-|–|\/)\s*`;
+  const grupo = num + '(?:' + sep + num + ')*';
+  // Cada número del grupo que es un precio de esa moneda pasa al formato del sistema; los separadores y los demás números se quedan.
+  const dar = (g, m) => g.replace(new RegExp(num, 'g'), (n) => { const c = esPrecio(n, m); return c === null ? n : monto(c, m); });
+  const despues = t.replace(new RegExp(String.raw`(?<![\d.,])(` + grupo + String.raw`)\s*\b(bs|bob|ars)\b`, 'gi'), (todo, g, w) => {
     const m = mon(w);
-    const c1 = esPrecio(n1, m), c2 = n2 === undefined ? null : esPrecio(n2, m);
-    if (c1 === null && c2 === null) return todo;
-    if (n2 === undefined) return monto(c1, m);
-    return (c1 !== null ? monto(c1, m) : n1) + sep + (c2 !== null ? monto(c2, m) : n2);
+    const hecho = dar(g, m);
+    return hecho === g ? todo : hecho;
   });
-  return despues.replace(new RegExp(String.raw`\b(bs|bob|ars)\b\.?\s*` + num, 'gi'), (todo, w, n) => { const m = mon(w); const c = esPrecio(n, m); return c === null ? todo : monto(c, m); });
+  const conMoneda = despues.replace(new RegExp(String.raw`\b(bs|bob|ars)\b\.?\s*(` + grupo + String.raw`)(?!\d|[.,]\d)`, 'gi'), (todo, w, g) => {
+    const m = mon(w);
+    const hecho = dar(g, m);
+    return hecho === g ? todo : hecho;
+  });
+  if (esAR !== true) return conMoneda;
+  return conMoneda.replace(new RegExp(String.raw`\$\s*(` + grupo + String.raw`)(?!\d|[.,]\d)`, 'g'), (todo, g) => { const hecho = dar(g, 'ARS'); return hecho === g ? todo : hecho; });
 }
+// ¿Queda un «$» pegado a una cifra? Puede leerse como dólares: el texto no sale (USD está prohibido) y responde el código.
+function rxHayDolarSuelto(texto) { return /\$\s*\d/.test(String(texto === undefined || texto === null ? '' : texto)); }
 
 // Lo útil del texto del modelo ANTES del pase a recepción, en el mismo mensaje con el botón (compuerta 2 del #1371); si no cabe con holgura en el cuerpo de 1.024, sale solo el pase.
 function rxConTextoUtil(util, cuerpo) {
@@ -604,7 +628,7 @@ function rxPreciosCruzados(texto, piezas) {
       if (k >= desde && k + v.nombre.length <= mo.i && (mejor === null || k > mejor.k || (k === mejor.k && v.nombre.length > mejor.v.nombre.length))) mejor = { k: k, v: v };
     }
     desde = mo.fin;
-    if (mejor === null || mo.c === null) continue;
+    if (mejor === null || mo.c === null || mo.lista === true) continue;   // un importe de una lista no se ata a una pieza
     const precio = mejor.v.precios !== null && typeof mejor.v.precios === 'object' ? mejor.v.precios[mo.moneda] : undefined;
     if (precio !== mo.c) return true;
   }
