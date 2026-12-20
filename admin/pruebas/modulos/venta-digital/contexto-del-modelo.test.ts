@@ -23,6 +23,14 @@ const AR = [{ id: 'p1', nombre: 'Pieza uno', precioCentavos: 15000000, area: 'Ai
 const D = { sinStock: 'sin dato', sinCategoria: 'sin categoría', monedaPorOmision: 'BOB' };
 
 describe('kxCatalogoCompacto', () => {
+  it('agotados: salen al final con stock 0 y sin precio; NEGADO: sin la lista, uno ya vendible, sin id válido, sin nombre o pasado el tope no entran', () => {
+    const ag = [{ id: 'a1', nombre: 'Pieza agotada', area: 'Aires' }, { id: 'p1', nombre: 'Ya vendible', area: 'Aires' }, { id: 'a b', nombre: 'Id malo' }, { id: 'a2', nombre: '' }, null, 'x', { id: 'a3', nombre: 'Otra | agotada', area: '' }];
+    expect(k('kxCatalogoCompacto')(BO.slice(0, 1), null, D, ag).split('\n')).toEqual(['p1|Pieza uno|Aires|3|120 Bs', 'a1|Pieza agotada|Aires|0|', 'a3|Otra agotada|sin categoría|0|']);
+    expect(k('kxCatalogoCompacto')(BO.slice(0, 1), null, D)).toBe('p1|Pieza uno|Aires|3|120 Bs');
+    expect(k('kxCatalogoCompacto')(BO.slice(0, 1), null, D, 'no es lista')).toBe('p1|Pieza uno|Aires|3|120 Bs');
+    const muchos = Array.from({ length: 40 }, (_, i) => ({ id: 'z' + i, nombre: 'Z' + i }));
+    expect(k('kxCatalogoCompacto')([], null, D, muchos).split('\n')).toHaveLength(30);
+  });
   it('lo que no es una pieza vendible no entra: sin id válido, sin precio, con precio cero, negativo o decimal', () => {
     const malas = [null, 'x', {}, { id: 'a b', nombre: 'x', precioCentavos: 100 }, { id: '../x', nombre: 'x', precioCentavos: 100 }, { id: 'ok', nombre: 'x' }, { id: 'ok', nombre: 'x', precioCentavos: 0 }, { id: 'ok', nombre: 'x', precioCentavos: -5 }, { id: 'ok', nombre: 'x', precioCentavos: 10.5 }];
     expect(k('kxCatalogoCompacto')(malas, null, D)).toBe('');

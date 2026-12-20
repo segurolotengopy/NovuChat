@@ -31,8 +31,8 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 18/12/2026: re-fijadas en la ronda 1 del PR 1366 (nombres inventados en la pieza de nombre completo, intro propia de la anulación fallida y nuevas piezas en la prueba).
   // 19/12/2026: re-fijadas por la tanda 2 de Walisuma (piezas comunes con opciones apagadas: `entrega.js`, `pedido-de-venta.js`, `intencion-de-pedido.js`, `leer-imagen.js`, `tiendas.js`, `envio.js`, `negativa-sin-respaldo.js`); Casa Bermejo no cambia de conducta: su suite y su paridad estricta siguen sin diferencias declaradas.
   // 20/12/2026: re-fijadas por la tanda de 29 casos (prompt de Haiku: las Reglas de Oro repiten texto de Silvana; solo cambia `config-base.json`, sin cambio de nodos ni de mensajes por conversación).
-  'casa-bermejo.json': '849abc4c-d162f4ed-b8c3557a-0c62f9cf-3a63987d-fa9dff13-e0033285-e4c7e990'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '0af8049c-91952399-5bf13f22-86e69958-b6ff2e74-cf807b88-39ccc97c-4c15ecf7'.replace(/-/g, ''),
+  'casa-bermejo.json': '7cc39c53-4f3d7395-66efd6d9-b4d8e4b8-c3443f66-2e267fdf-2a566eac-8ed54a78'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '19efa946-6e2fbc11-2bb5bc5d-3a0a2044-a9b14dab-65fe57a6-cb314656-e08482e4'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
