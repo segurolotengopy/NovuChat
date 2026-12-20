@@ -26,7 +26,7 @@ function conPedido(qr: boolean, dice: string): ReturnType<typeof crear> {
 
 describe('pieza nombrada + pregunta, y el modelo no sabe: recepción con el texto del comercio', () => {
   for (const qr of [false, true]) for (const dice of ['No tengo esa información.', 'No sé si tiene garantía.']) {
-    for (const [frase, dato] of [['la billetera, ¿tiene garantía?', /Puedes comprar con tranquilidad/], ['la billetera, ¿hacen envíos a Oruro?', /(?:Hacemos envíos|Enviamos a distintos puntos de Bolivia)/], ['billetera de cuero, ¿llega a Sucre?', /(?:Hacemos envíos|Enviamos a distintos puntos de Bolivia)/]] as [string, RegExp][]) {
+    for (const [frase, dato] of [['la billetera, ¿tiene garantía?', /Puedes comprar con tranquilidad/], ['la billetera, ¿hacen envíos a Oruro?', /Realizamos envíos a toda Bolivia|enviamos a Potosí, La Paz y a toda Bolivia/], ['billetera de cuero, ¿llega a Sucre?', /Realizamos envíos a toda Bolivia|enviamos a Potosí, La Paz y a toda Bolivia/]] as [string, RegExp][]) {
       it(`${qr ? 'con el QR abierto' : 'con pedido'}, «${dice}»: ${frase}`, () => {
         const m = conPedido(qr, dice);
         const ficha = (): Rep => (m.sd['casabermejo'] as Rep)[ANA];

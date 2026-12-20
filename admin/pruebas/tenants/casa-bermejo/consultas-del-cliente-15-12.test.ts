@@ -21,7 +21,7 @@ const conBoton = (t: Turno): boolean => t.mensajes.some((x) => /cta_url/.test(J(
 const PROHIBIDO = /acreditad|verificad[oa] (el|tu|su) pago|recibimos (tu|su) pago|te aviso|te avisamos|te llamamos|te llamaremos/i;
 const TEXTOS = (JSON.parse(readFileSync(join(CARPETA, '../../../admin/scripts/datos/casa-bermejo/config-base.json'), 'utf8')) as Rep)['textos'] as Record<string, string>;
 // Tramo 3b (18/12/2026, ajuste n.º 5 de Silvana): con un destino nombrado el texto de envíos es el de ese destino (Bolivia o Argentina); sin destino sigue el general.
-const ENVIOS = /(?:Hacemos envíos a diferentes puntos de Bolivia y Argentina|Enviamos a distintos puntos de Bolivia 🚚)/;
+const ENVIOS = /(?:Realizamos envíos a toda Bolivia y a toda Argentina|Realizamos envíos a toda Bolivia 🚚|enviamos a Potosí, La Paz y a toda Bolivia)/;   // 19/12/2026: el país del teléfono manda (`envios-por-pais-19-12.test.ts`)
 const CONFIANZA = /importadores directos/;
 const nuevo = (o: Opciones = {}): Mund => crear({ modeloDice: modeloSano((t) => ({ nombre: t })) as Opciones['modeloDice'], ...o });
 

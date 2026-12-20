@@ -61,7 +61,7 @@ const conEnvio = (o: Opciones): Mund => {
 const conCiudadPedida = (o: Opciones, dep: readonly [string, string] = ['dep:cb', 'Cochabamba']): Mund => { const m = conEnvio(o); hablar(m, ANA, mLista(dep[0], dep[1])); return m; };
 /** Los textos del comercio para envíos y confianza (B9 y B15; decisión 4 de Andres del 15/12/2026: se usan los textos del cliente). */
 // Tramo 3b (18/12/2026, ajuste n.º 5 de Silvana): con un destino nombrado el texto de envíos es el de ese destino (Bolivia o Argentina); sin destino sigue el general.
-const TEXTO_ENVIOS = /(?:Hacemos envíos a diferentes puntos de Bolivia y Argentina|Enviamos a distintos puntos de Bolivia 🚚)/;
+const TEXTO_ENVIOS = /(?:Realizamos envíos a toda Bolivia y a toda Argentina|Realizamos envíos a toda Bolivia 🚚|enviamos a Potosí, La Paz y a toda Bolivia)/;   // 19/12/2026: el país del teléfono manda
 /** El envío con departamento y ciudad ya dados: el código pide el nombre y la cédula (01/12/2026: y el celular, que aquí ya está en la ficha para que estas pruebas sigan probando el paso del nombre y la cédula). */
 const conNombreYCiPedidos = (o: Opciones): Mund => {
   const m = conCiudadPedida(o);

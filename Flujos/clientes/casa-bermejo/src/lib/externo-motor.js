@@ -1,9 +1,7 @@
 // =============================================================================
 // BM-VENTA (prefijos `bm`): la decisión de la venta de un comercio con catálogo externo, PURA y compartida (B3b). Derivada de `walisuma/src/lib/wl-venta.js` (HUECO declarado en PROPIO.md)
 // =============================================================================
-// Se pega DESPUÉS de `bm.js` (datos, textos y ficha) en todos los nodos `todo`. «Armar avisos» y «Armar mensajes» llaman a `vxResolver` con las MISMAS entradas, así que deciden lo mismo: el aviso al comercio se arma
-// antes de saber si salió, y el texto al cliente después. Los nodos que lo llaman llevan además los paquetes `mensajes` y `filtro` (los `cm*`).
-//
+// Se pega DESPUÉS de `bm.js` (datos, textos y ficha) en todos los nodos `todo`. «Armar avisos» y «Armar mensajes» llaman a `vxResolver` con las MISMAS entradas, así que deciden lo mismo: el aviso al comercio se arma antes de saber si salió, y el texto al cliente después. Los nodos que lo llaman llevan además los paquetes `mensajes` y `filtro` (los `cm*`).
 // EL MODELO CONVERSA Y PROPONE; EL CÓDIGO CALCULA Y DECIDE:
 //   - las líneas del pedido salen de `vcLineas` (ids contra el catálogo vendible; cualquier precio, total o descuento del modelo se ignora; 30 líneas y 50 unidades por producto);
 //   - el total es `vcTotalCentavos` de esas líneas (nunca suma envío) y el monto del QR sale de ahí, jamás del modelo ni del cliente;

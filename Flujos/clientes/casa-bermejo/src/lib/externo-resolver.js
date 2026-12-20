@@ -1,6 +1,5 @@
 function vxTopesDelCarrito() { const t = (vdDato('ficha') || {}).topesCarrito; if (!t || !Number.isInteger(t.maxLineas) || t.maxLineas <= 0 || !Number.isInteger(t.maxCantidad) || t.maxCantidad <= 0) throw new Error('Faltan los topes del carrito («ficha.topesCarrito»: maxLineas y maxCantidad, enteros positivos) en los datos del comercio'); return { maxLineas: t.maxLineas, maxCantidad: t.maxCantidad }; }   // los topes del carrito (30 renglones, 50 unidades por pieza) son DATO del comercio (`ficha.topesCarrito`: { maxLineas, maxCantidad }); sin ellos, o con uno que no es un entero positivo, error en voz alta (nunca un tope por omisión).
-// El toque de «Recojo en tienda» o «Envío» (`entrega:retiro` / `entrega:envio`): el CÓDIGO escribe el modo en la entrega y sigue con lo que falta, SIN llamar al modelo. Si con eso el pedido queda completo sale el resumen con «Confirmar pedido» (el QR espera ese botón).
-// NO cambia nada (contesta `vxResolverToqueViejo`, con el pedido de ahora) si el id no es de un botón, si el comercio no ofrece ese modo, si el pedido está vacío, si hay un QR abierto o si el modo ya estaba elegido (el botón es de un mensaje viejo).
+// El toque de «Recojo en tienda» o «Envío» (`entrega:retiro` / `entrega:envio`): el CÓDIGO escribe el modo en la entrega y sigue con lo que falta, SIN llamar al modelo. Si con eso el pedido queda completo sale el resumen con «Confirmar pedido» (el QR espera ese botón). NO cambia nada (contesta `vxResolverToqueViejo`, con el pedido de ahora) si el id no es de un botón, si el comercio no ofrece ese modo, si el pedido está vacío, si hay un QR abierto o si el modo ya estaba elegido (el botón es de un mensaje viejo).
 function vxResolverEntregaBoton(c) {
   const f = c.ficha;
   const modo = vxModoDeBoton(c.t && c.t.seleccionId, c.modos);
@@ -34,14 +33,10 @@ function vxResolverCorregir(c) {
     patch: {} };
 }
 // EL PEDIDO DEL CATÁLOGO WEB (B4, `plan.tipo === 'carrito'`, que decide «Decidir turno» solo si corrió el Webhook «Carrito del catálogo» y el carrito es de este comercio). El servidor ya guardó el pedido `cat_…`; aquí el CÓDIGO arma el pedido del flujo
-// con las piezas del módulo común Pedidos (`pedido-del-carrito.js`, contrato K1) y SIN modelo (0 llamadas):
-//   - el PRECIO sale SIEMPRE del catálogo vivo que este turno acaba de leer (`pcLineasDelCarrito` contra `c.vendibles`); `precioCentavos` y `total` de la carga son informativos: si difieren, el pedido queda «listo para confirmar» con el total REAL y lo decide el cliente;
-//   - la entrega parcial (el modo) viene del carrito; lo demás según `entregaPorPasos.pasos` (departamento; o provincia, ciudad y dirección en Argentina; nombre, cédula o DNI) se pregunta UNA vez y SOLO si falta, con la lista y los mensajes del diseño nuevo;
-//   - `pcDecision`: 'derivar' (ninguna pieza se vende) · 'pedir_faltante' (falta la entrega: se pregunta lo que falta y, al completarse, el QR sale solo si `pcQrSoloAlCompletar`) · 'listo_para_confirmar' (algo no entró, un precio no es el vivo, hubo descartados, el mercado no coincide o no hay cobro real:
-//     el resumen con el total real y el botón «Confirmar pedido») · 'qr' (todo entró, entrega completa, cobro real y mercado coincidente: resumen y QR en este mismo turno, con `reemplaza` = el `cat_…`, K2);
-//   - el QR del carrito pasa por el MISMO cierre que el chat (`vxResolverModelo` con la orden de cerrar): un QR abierto de otro pedido se cierra (`cancelarCobro`) y, si no se puede cerrar, se deriva. Jamás se dice «pago acreditado» (el QR es del comercio).
-// LOS MISMOS TOPES EN LOS DOS PASOS (revisión del #1130): el módulo común decide con 99 unidades por pieza y 50 renglones, pero el pedido del flujo se recalcula con `vcLineas` (50 por pieza y 30 renglones).
-// Lo que ese recálculo recorta se pasa a «no entró» (el cliente lo ve dicho, sin QR directo ni `reemplaza`) y las líneas son las del recálculo: el resumen y el monto nunca difieren de lo que se dijo.
+// con las piezas del módulo común Pedidos (`pedido-del-carrito.js`, contrato K1) y SIN modelo (0 llamadas): - el PRECIO sale SIEMPRE del catálogo vivo que este turno acaba de leer (`pcLineasDelCarrito` contra `c.vendibles`); `precioCentavos` y `total` de la carga son informativos: si difieren, el pedido queda «listo para confirmar» con el total REAL y lo decide el cliente;
+//   - la entrega parcial (el modo) viene del carrito; lo demás según `entregaPorPasos.pasos` (departamento; o provincia, ciudad y dirección en Argentina; nombre, cédula o DNI) se pregunta UNA vez y SOLO si falta, con la lista y los mensajes del diseño nuevo; - `pcDecision`: 'derivar' (ninguna pieza se vende) · 'pedir_faltante' (falta la entrega: se pregunta lo que falta y, al completarse, el QR sale solo si `pcQrSoloAlCompletar`) · 'listo_para_confirmar' (algo no entró, un precio no es el vivo, hubo descartados, el mercado no coincide o no hay cobro real:
+//     el resumen con el total real y el botón «Confirmar pedido») · 'qr' (todo entró, entrega completa, cobro real y mercado coincidente: resumen y QR en este mismo turno, con `reemplaza` = el `cat_…`, K2); - el QR del carrito pasa por el MISMO cierre que el chat (`vxResolverModelo` con la orden de cerrar): un QR abierto de otro pedido se cierra (`cancelarCobro`) y, si no se puede cerrar, se deriva. Jamás se dice «pago acreditado» (el QR es del comercio).
+// LOS MISMOS TOPES EN LOS DOS PASOS (revisión del #1130): el módulo común decide con 99 unidades por pieza y 50 renglones, pero el pedido del flujo se recalcula con `vcLineas` (50 por pieza y 30 renglones). Lo que ese recálculo recorta se pasa a «no entró» (el cliente lo ve dicho, sin QR directo ni `reemplaza`) y las líneas son las del recálculo: el resumen y el monto nunca difieren de lo que se dijo.
 function vxPiezasConTopesDelFlujo(piezas, vendibles, car) {
   const final = vcLineas(piezas.lineas.map((l) => ({ id: l.id, cantidad: l.cantidad, detalle: l.detalle || '' })), vendibles, vxTopesDelCarrito()).lineas;
   const noEntraron = piezas.noEntraron.map((n) => (n === 'una pieza' ? vdFrase('d.nombreUnModelo') : (n === 'otras piezas' ? vdFrase('d.nombreOtrosModelos') : n)));   // los nombres de relleno del módulo común no dicen «pieza» al cliente
@@ -125,8 +120,7 @@ function vxResolverCarrito(c) {   // el texto de `preciosCambiaron` (dato `texto
   }
   return r;
 }
-// El toque de una opción de LISTA (el departamento de Bolivia): el CÓDIGO escribe el dato SIN llamar al modelo y sigue con el paso que viene (o con el resumen y «Confirmar pedido»).
-// Solo vale si el código PIDIÓ ese dato (`pide`) y aún no está capturado: un dato ya capturado no se pisa sin «Corregir datos», y una opción que no es de la lista no cambia nada (contesta `vxResolverToqueViejo`, con el pedido de ahora).
+// El toque de una opción de LISTA (el departamento de Bolivia): el CÓDIGO escribe el dato SIN llamar al modelo y sigue con el paso que viene (o con el resumen y «Confirmar pedido»). Solo vale si el código PIDIÓ ese dato (`pide`) y aún no está capturado: un dato ya capturado no se pisa sin «Corregir datos», y una opción que no es de la lista no cambia nada (contesta `vxResolverToqueViejo`, con el pedido de ahora).
 function vxResolverDato(c) {
   const f = c.ficha;
   const e = vxEntregaDeFicha(f.entrega);
@@ -148,8 +142,7 @@ function vxResolverDato(c) {
   }
   return r;
 }
-// F1: ¿hay un QR abierto QUE ES DE ESTE ARMADO? Con un armado «aparte» (un carrito del sitio sobre un pedido ya confirmado, `ficha.aparte`) el QR abierto es del pedido ANTERIOR y no del armado: no se cancela, no se anula, no sale `qr_pendiente`
-// ni un QR directo; el armado sigue su camino hasta el botón «Confirmar pedido». Las cinco cuentas de «QR abierto» pasan por aquí.
+// F1: ¿hay un QR abierto QUE ES DE ESTE ARMADO? Con un armado «aparte» (un carrito del sitio sobre un pedido ya confirmado, `ficha.aparte`) el QR abierto es del pedido ANTERIOR y no del armado: no se cancela, no se anula, no sale `qr_pendiente` ni un QR directo; el armado sigue su camino hasta el botón «Confirmar pedido». Las cinco cuentas de «QR abierto» pasan por aquí.
 function vxQrAbierto(c) {
   const f = c.ficha;
   return c.cobro.modo === 'real' && (c.cobro.pendiente || f.qrHastaMs > c.ahora) && !(f.aparte === true && f.qrCarrito.length > 0);
