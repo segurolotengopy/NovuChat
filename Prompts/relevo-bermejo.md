@@ -8,8 +8,9 @@ Lee primero, en este orden: `CLAUDE.md`, `ESTADO.md`, el asiento del 20/12 por l
 
 ## 0. Dónde quedó (20/12/2026, 18:30)
 - En producción: lo publicado a las 14:11 desde `main` `8db17974` (PR #1389). Medido con el juez por lineamiento: 57 de 60 casos en la vara.
-- En PR: la rama `tenants/bermejo-vara` (PR único después del #1389). Su medición (60 × 3, Haiku real, juez `04cfcfea6`)
-  cumple la vara: 60 de 60 casos, cero prohibiciones. Lo que sigue: revisión de la Principal, botón de fusión, botón de
+- En PR: la rama `tenants/bermejo-vara` (PR único después del #1389). Medición con el juez `04cfcfea6` (60 × 3, Haiku
+  real): la de `10ea1a16` cumple la vara (60 de 60 casos, cero prohibiciones); la final, sobre la cabeza del PR, está en el
+  cuerpo del PR. Lo que sigue: revisión de la Principal, botón de fusión, botón de
   publicar, prueba real por WhatsApp, batería sobre lo publicado, confirmación de la Principal y recién ahí Silvana.
 
 ## 1. La vara de aceptación (Andres, 20/12/2026, por botón)
