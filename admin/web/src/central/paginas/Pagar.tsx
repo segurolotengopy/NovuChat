@@ -276,7 +276,7 @@ export function Pagar() {
         : cuenta !== null && cuentaEnDemostracion(cuenta)
           ? (
             <p className="ayuda">
-              La cuenta está en demostración, sin costo: desde acá no se paga nada. El paso a
+              La cuenta está en demostración, sin costo: desde aquí no se paga nada. El paso a
               prueba o a producción lo hace NovuChat.
             </p>
           )
@@ -332,7 +332,7 @@ export function Pagar() {
                 {facturaMetaAlComercio(ejes?.numeros ?? []) && (
                   <p className="ayuda">
                     Su número es propio: el consumo de WhatsApp lo factura Meta directamente a su
-                    tarjeta. Lo que se paga acá es el servicio de NovuChat.
+                    tarjeta. Lo que se paga aquí es el servicio de NovuChat.
                   </p>
                 )}
                 <label htmlFor="meses">Meses por adelantado</label>

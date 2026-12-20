@@ -344,6 +344,12 @@ export const SUITES_PURAS = [
   'pruebas/modulos/productos/xlsx.test.ts',
   'pruebas/modulos/productos/area-canonica.test.ts',
   'pruebas/parametros-del-despliegue.test.ts',
+  'pruebas/central/contactos-quitar.test.ts',
+  'pruebas/central/quitar-usuario-a-si-mismo.test.ts',
+  'pruebas/central/motivo-guardar.test.ts',
+  'pruebas/central/textos-de-la-consola.test.ts',
+  'pruebas/modulos/productos/foto-textos.test.ts',
+  'pruebas/modulos/campanas/motivo-campana.test.ts',
 ];
 
 // Una entrada de SUITES_PURAS que no existe no falla sola: la suite movida sale

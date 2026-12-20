@@ -296,14 +296,14 @@ export function Pedidos() {
       <p className="ayuda aviso-datos">
         Aparecen los pedidos del <strong>catálogo web</strong> y los que el asistente
         toma por <strong>WhatsApp</strong> con QR. Las conversaciones sin QR no
-        aparecen acá: están en «Conversaciones».
+        aparecen aquí: están en «Conversaciones».
       </p>
 
       {pedidos === null && <p>Cargando…</p>}
       {pedidos?.length === 0 && (
         <p className="vacio">
           Todavía no hay pedidos. Cuando entre el primero por el catálogo web o por WhatsApp,
-          aparece acá sin que haya que recargar.
+          aparece aquí sin que haya que recargar.
         </p>
       )}
 
