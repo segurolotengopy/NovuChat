@@ -75,7 +75,7 @@ export const itemDe = (p: Pieza, moneda: 'BOB' | 'ARS'): J => {
   return { id: p.id, nombre: p.nombre, descripcion: p.desc, area: p.area, precio: v, moneda, activo: true, precioCentavos: v * 100, stock: p.agotado ? 0 : 7, disponible: !p.agotado };
 };
 export const MAPA = 'https://maps.app.goo.gl/' + 'MapaFicticio60';
-export const TIENDA = { direccion: 'Barrio 27 de Mayo, pasaje Alianza, Bermejo', horario: 'Lunes a sábado de 6:00 a 18:00', mapa: MAPA, telefono: '' };
+export const TIENDA = { direccion: 'Barrio 27 de Mayo, pasaje Alianza, Bermejo', horario: 'Lunes a sábado de 6:00 a 18:00. Domingos cerrado', mapa: MAPA, telefono: '' };
 /** El catálogo de la corrida para un mercado (contrato v1 de NovuTienda; el flujo descarta lo agotado). */
 export const catalogoDe = (mercado: 'BO' | 'AR') => catalogoOk(mercado === 'AR' ? { mercado: 'AR', moneda: 'ARS', tienda: TIENDA } : { tienda: TIENDA }, PIEZAS.map((p) => itemDe(p, mercado === 'AR' ? 'ARS' : 'BOB')) as never);
 
