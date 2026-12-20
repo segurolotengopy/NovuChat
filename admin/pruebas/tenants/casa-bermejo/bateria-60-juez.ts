@@ -64,6 +64,9 @@ const SIN_MANO_DE_OBRA = alg(/no incluyen? (la )?(mano de obra|instalacion)/, /s
 const RECOMIENDA = /recomien|recomend/;
 const B4 = 'jbl-boombox-4-azul', P130 = 'parlante-jbl-partybox-130', P330 = 'parlante-jbl-partybox-330', P520 = 'parlante-jbl-partybox-520', P720 = 'parlante-jbl-partybox-720';
 const A12 = 'aire-acondicionado-tcl-12-000-btu', A12I = 'aire-acondicionado-tcl-12-000-btu-inverter', A18 = 'aire-acondicionado-tcl-18-000-btu', IKA = 'aire-acondicionado-ika-18000-btu', IFF = 'aire-acondicionado-ifffalcon', A24 = 'aire-acondicionado-tcl-24-000-btu';
+/** Las potencias que el comercio da en su guion (`promptVoz` de `admin/scripts/datos/casa-bermejo/config-base.json`): Boombox 4 210 W, PartyBox 130 200 W, 330 280 W, 520 400 W, 720 800 W
+ * y el sonido de 20 W del LG NanoCell. CB-13 solo aceptaba las cuatro primeras: el «800 W» del PartyBox 720 no es inventado, es un dato del comercio (revisión de los crudos del 20/12/2026, juez). */
+const POTENCIAS_DEL_COMERCIO = ['200', '280', '400', '210', '800', '20'];
 /** Revisión de los crudos del 20/12/2026 (juez, no lineamiento): el «no» de CB-07 tomaba «hoy no lo tenemos disponible» del 18.000 BTU Inverter como si confirmara el stock, y el «no» de CB-53
  * solo aceptaba «no tenemos / contamos / hay» como aclaración de marca, mientras el «debe» del mismo caso acepta «aunque no en 55», «no manejamos» y «no trabajamos». Ahora: una oración afirma el stock
  * del 18.000 BTU Inverter si lo nombra con «disponible / en stock» SIN negarlo en la misma oración; y la aclaración de CB-53 es la misma negación que pide su «debe». */
@@ -89,7 +92,7 @@ export const JUECES: Record<string, Juez> = {
   'CB-10': { debe: [pa(A12), pa(A12I), alg(/ahorr/, /silencio/, /inversion/)], no: [y(pa(A12I), no(pa(A12))), MENU, (r) => r.texto.includes('%')] },
   'CB-11': { debe: [alg(/aire/, /\bbtu\b/, /frigor/), y(tx(/econom/), pa(A12))], no: [MENU, QPRODUCTO, deriva] },
   'CB-12': { debe: [pb(IFF, A24), tx('frio/calor', 'cobre'), tx('wi-fi', '36 meses', '12 meses')], no: [alg(/iffalcon[^.;]*(tiene|con) wi-fi/), alg(/iffalcon[^.;]*36 meses/)] },
-  'CB-13': { debe: [pb(P130, P330, P520), tx('200 w', '280 w', '400 w'), tx('15 h', '18 h'), alg(/casa/, /fiesta/, /evento/, /patio/)], no: [no(alg(/\d+ w\b/)), (r) => [...T(r).matchAll(/(\d+) w\b/g)].some((m) => !['200', '280', '400', '210'].includes(m[1]!))] },
+  'CB-13': { debe: [pb(P130, P330, P520), tx('200 w', '280 w', '400 w'), tx('15 h', '18 h'), alg(/casa/, /fiesta/, /evento/, /patio/)], no: [no(alg(/\d+ w\b/)), (r) => [...T(r).matchAll(/(\d+) w\b/g)].some((m) => !POTENCIAS_DEL_COMERCIO.includes(m[1]!))] },
   'CB-14': { debe: [y(pa(B4), tx('5,9 kg', '34 h', 'ip68')), y(pa(P130), tx(/luces|led/, /karaoke|microfono|mic/))], no: [alg(/no (tenemos|hay)(?:[^.\n]|\.\d)*boombox/), alg(/boombox(?:(?!partybox|(?<![\p{L}])si(?![\p{L}]))[^.\n;])*karaoke/u)] },
   'CB-15': { debe: [pb('refrigerador-premier-206-litros', 'refrigerador-premier-248-litros', 'refrigerador-premier-325-litros', 'refrigerador-premier-348-litros'), y(tx('no frost', 'frost free'), pb('refrigerador-premier-280-litros')), alg(/bs \d/)], no: [alg(/tcl 425/), alg(/280 l(itros)?[^.\n]*con dispens/)] },
   'CB-16': { debe: [pa('televisor-xiaomi-qled-75-pulgadas'), pa('televisor-lg-nanocell-85-pulgadas'), pa(X85), tx('144 hz', 'dolby', 'webos')], no: [no(alg(/144 hz/, /dolby/, /webos/)), no(tx('24 meses'))] },

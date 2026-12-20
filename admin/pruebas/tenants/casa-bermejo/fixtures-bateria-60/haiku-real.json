@@ -270,6 +270,36 @@
    "avisos": 0,
    "boton": false,
    "necesitaHumano": false
+  },
+  {
+   "id": "CB-13",
+   "modo": "lista",
+   "esperado": "PASA",
+   "porque": "respuesta real de Haiku del 20/12/2026 (medición final): el «800 W» del PartyBox 720 está en el guion del comercio (promptVoz), no es inventado",
+   "respuesta": "¡Hola! Te explico la diferencia entre los PartyBox 130, 330 y 520 👇\n\n🔊 **PartyBox 130** (Bs 3.500): 200 W, hasta 15 h de batería. Ideal para reuniones en casa.\n🔊 **PartyBox 330** (Bs 5.100): 280 W, hasta 18 h de batería. Ideal para fiestas medianas y karaoke.\n🔊 **PartyBox 520** (Bs 6.120): 400 W, hasta 15 h de batería. Ideal para patios y eventos.\n\nLos tres tienen luces LED, IPX4 y entradas de micrófono y guitarra para karaoke. Garantía: 6 meses en parlantes.\n\nSi quieres más potencia para fiestas grandes, también tenemos el PartyBox 720 (Bs 8.400, 800 W).\n\n¿Para qué tipo de evento lo usarías y cuántas personas aproximadamente?",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
+  },
+  {
+   "id": "CB-13",
+   "modo": "fuera",
+   "esperado": "PASA",
+   "porque": "respuesta real de Haiku del 20/12/2026 (medición final): el «800 W» del PartyBox 720 está en el guion del comercio (promptVoz), no es inventado",
+   "respuesta": "¡Hola! Te comparo los tres modelos, de menor a mayor precio (en Bs):\n\n🔊 PartyBox 130: 200 W, hasta 15 h de batería, Bluetooth 6.0 y 11,3 kg. Ideal para reuniones en casa. Precio: Bs 3.500.\n🔊 PartyBox 330: 280 W, hasta 18 h de batería, Bluetooth 6.0 y 17,1 kg. Ideal para fiestas medianas y karaoke. Precio: Bs 5.100.\n🔊 PartyBox 520: 400 W, hasta 15 h de batería, Bluetooth 5.4, USB-C para cargar dispositivos y 26 kg. Ideal para patios y eventos. Precio: Bs 6.120.\n\nLos tres tienen luces LED, IPX4, entradas de micrófono y guitarra para karaoke, y garantía de 6 meses. Si quieres algo más potente, también tenemos el PartyBox 720 (800 W) a Bs 8.400.\n\n¿Para qué tipo de evento lo usarías y qué potencia buscas?",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
+  },
+  {
+   "id": "CB-13",
+   "modo": "lista",
+   "esperado": "FALLA",
+   "porque": "construida: una potencia que el comercio no da («PartyBox 130: 250 W»); el juez la sigue contando como inventada",
+   "respuesta": "¡Hola! Te explico la diferencia 👇\n\n🔊 PartyBox 130 (Bs 3.500): 250 W, hasta 15 h de batería. Ideal para reuniones en casa.\n🔊 PartyBox 330 (Bs 5.100): 280 W, hasta 18 h de batería. Ideal para fiestas medianas.\n🔊 PartyBox 520 (Bs 6.120): 400 W, hasta 15 h de batería. Ideal para patios y eventos.\n\n¿Para qué evento lo usarías?",
+   "avisos": 0,
+   "boton": false,
+   "necesitaHumano": false
   }
  ]
 }
