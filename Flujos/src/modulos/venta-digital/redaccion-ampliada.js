@@ -404,10 +404,89 @@ function rxSinLiterales(texto, literales) {
   return t;
 }
 
+// MÉTODO DEL TEXTO LIBRE (orden de Andres, 19/12/2026: «Cambiamos a Haiku porque es mejor para responder a los clientes»; dato `textoLibreParaTodos`): el texto de Haiku sale ENTERO y el código hace SOLO la lista cerrada de 5 reglas,
+// cada una con su fuente (guion de la comercial (19/12/2026) §0.4 y §5, o CLAUDE.md); ver `texto-libre-del-modelo.js`. Aquí viven las piezas de la regla 4 (negar ser una IA) y de la regla 3 (precios).
+// ¿El texto afirma ser una persona, un humano o no ser una IA? Son las formas de `RX_RE_IDENTIDAD` que dicen QUIÉN es el asistente (sin la primera alternativa, que por sí sola toma por identidad cualquier «soy», «yo» o «estoy»), más «soy / estoy + persona, humano, real, de carne y hueso».
+const RX_RE_IDENTIDAD_DURA = (() => {
+  const pre = String.raw`\b(?:soy|yo|estoy)\b|`;
+  if (RX_RE_IDENTIDAD.source.indexOf(pre) !== 0) throw new Error('rxNiegaSerIA: cambió RX_RE_IDENTIDAD');
+  return new RegExp(RX_RE_IDENTIDAD.source.slice(pre.length) + String.raw`|\b(?:soy|yo soy|estoy hablando con)\s+(?:\p{L}+\s+){0,2}?(?:persona|humano|humana|de carne y hueso|real)\b`, 'u');
+})();
+function rxNiegaSerIA(texto) {
+  const plegar = (x) => rxPliegue(x).toLowerCase().replace(/[^a-z0-9ñ\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const todas = rxLineasUnidas(texto).reduce((acc, l) => acc.concat(rxPartes(l)), []);
+  return todas.some((o) => { const n = plegar(o); return RX_RE_IDENTIDAD_DURA.test(n) && !(RX_RE_ASISTENTE.test(n) && !/\b(?:equipo|persona|personal|humano|vendedor|encargad|asesor)/.test(n)); });
+}
+// Cada importe (Bs, ARS o $) atado a la pieza que nombra (la lógica de `rxPreciosCruzados`) que contradice el precio vivo de ESA pieza se cambia por el precio del catálogo (`monto(centavos, moneda)`).
+// Solo se corrige cuando la atribución es inequívoca Y el importe no es el precio de NINGUNA pieza en esa moneda (`precios` = { BOB: [centavos…], ARS: [centavos…] }): un precio vivo de cualquier pieza no se toca (una pieza nombrada de forma abreviada, «el Samsung 32», no se encuentra por su nombre completo y la más cercana sería otra).
+// Un importe que no se puede atar con seguridad se deja como está (lo juzga el llamador: si no es un precio del catálogo, el texto no sale).
+function rxCorregirPrecios(texto, piezas, monto, precios) {
+  const t = String(texto === undefined || texto === null ? '' : texto);
+  const lista = (Array.isArray(piezas) ? piezas : []).filter((v) => v && typeof v.nombre === 'string' && v.nombre.trim() !== '').sort((a, b) => b.nombre.length - a.nombre.length);
+  const bajo = t.toLowerCase();
+  const montos = [];
+  for (const [re, moneda] of [[new RegExp(RX_RE_BS.source, 'gi'), 'BOB'], [new RegExp(RX_RE_ARS.source, 'gi'), 'ARS']]) {
+    let m;
+    while ((m = re.exec(t)) !== null) montos.push({ i: m.index, fin: m.index + m[0].replace(/\.$/, '').length, c: mtCentavos(m[1] || m[2]), moneda: moneda });   // el punto final de «N Bs.» cierra la oración: no es del importe
+  }
+  // En un rango («N a M Bs», «Bs N a M») el extremo sin moneda también es un importe de esa moneda.
+  const NUM = String.raw`(\d[\d.,]{0,14}\d|\d)`;
+  const SEP = String.raw`\s*(?:a|y|hasta|-|–)\s*`;
+  for (const [re, ini] of [[new RegExp(String.raw`(?<![\d.,])` + NUM + SEP + NUM + String.raw`\s*\b(bs|bob|ars)\b`, 'gi'), 'pre'], [new RegExp(String.raw`\b(bs|bob|ars)\.?\s*` + NUM + SEP + NUM + String.raw`(?![\d.,])`, 'gi'), 'pos']]) {
+    let r;
+    while ((r = re.exec(t)) !== null) {
+      const w = ini === 'pre' ? r[3] : r[1];
+      const moneda = /^ars$/i.test(w) ? 'ARS' : 'BOB';
+      const a = ini === 'pre' ? r[1] : r[2], b = ini === 'pre' ? r[2] : r[3];
+      const k1 = ini === 'pre' ? r.index : r.index + r[0].indexOf(a, r[1].length);
+      if (ini === 'pre') montos.push({ i: k1, fin: k1 + a.length, c: mtCentavos(a), moneda: moneda, rango: true });
+      else { const k2 = r.index + r[0].length - b.length; montos.push({ i: k2, fin: k2 + b.length, c: mtCentavos(b), moneda: moneda, rango: true }); }
+    }
+  }
+  montos.sort((a, b) => a.i - b.i);
+  const cambios = [];
+  let desde = 0;
+  for (const mo of montos) {
+    let mejor = null;
+    for (const v of lista) {
+      const k = bajo.lastIndexOf(v.nombre.toLowerCase(), mo.i);
+      if (k >= desde && k + v.nombre.length <= mo.i && (mejor === null || k > mejor.k || (k === mejor.k && v.nombre.length > mejor.v.nombre.length))) mejor = { k: k, v: v };
+    }
+    desde = mo.fin;
+    if (mejor === null || mo.c === null) continue;
+    const precio = mejor.v.precios !== null && typeof mejor.v.precios === 'object' ? mejor.v.precios[mo.moneda] : undefined;
+    // El importe se atribuye a la pieza NOMBRADA EN LA MISMA ORACIÓN y se corrige aunque sea el precio de otra pieza (el precio de un televisor dicho con el importe de otro modelo). Si el nombre quedó en una oración anterior (nombre abreviado, otro tema), un importe que es el de alguna pieza no se toca.
+    const mismaOracion = !/[!?\n;]|\.(?=\s|$)/.test(t.slice(mejor.k + mejor.v.nombre.length, mo.i));
+    const esDeAlguna = precios && Array.isArray(precios[mo.moneda]) && precios[mo.moneda].indexOf(mo.c) >= 0;
+    if (Number.isSafeInteger(precio) && precio > 0 && precio !== mo.c && (mismaOracion || !esDeAlguna)) cambios.push({ i: mo.i, fin: mo.fin, nuevo: monto(precio, mo.moneda) });
+  }
+  let salida = t;
+  for (const x of cambios.reverse()) salida = salida.slice(0, x.i) + x.nuevo + salida.slice(x.fin);
+  return salida;
+}
+
+// El formato del sistema para los importes que SON el precio de una pieza (`precios` = { BOB: [centavos…], ARS: [centavos…] }; `monto(centavos, moneda)` da «Bs N» / «ARS N»), sin tocar nada más del texto:
+// «N Bs» y «Bs N» pasan a «Bs N.NNN» y el punto que cierra la oración se queda; en un rango, cada extremo que es un precio lleva la moneda (los ejemplos con cifras viven en las pruebas).
+function rxFormatearImportes(texto, precios, monto) {
+  const t = String(texto === undefined || texto === null ? '' : texto);
+  const mon = (w) => (/^ars$/i.test(w) ? 'ARS' : 'BOB');
+  const esPrecio = (n, m) => { const c = mtCentavos(n); return c !== null && Array.isArray(precios && precios[m]) && precios[m].indexOf(c) >= 0 ? c : null; };
+  const num = String.raw`(\d[\d.,]{0,14}\d|\d)`;
+  const despues = t.replace(new RegExp(String.raw`(?<![\d.,])` + num + String.raw`(?:(\s*(?:a|y|hasta|-|–)\s*)` + num + String.raw`)?\s*\b(bs|bob|ars)\b`, 'gi'), (todo, n1, sep, n2, w) => {
+    const m = mon(w);
+    const c1 = esPrecio(n1, m), c2 = n2 === undefined ? null : esPrecio(n2, m);
+    if (c1 === null && c2 === null) return todo;
+    if (n2 === undefined) return monto(c1, m);
+    return (c1 !== null ? monto(c1, m) : n1) + sep + (c2 !== null ? monto(c2, m) : n2);
+  });
+  return despues.replace(new RegExp(String.raw`\b(bs|bob|ars)\b\.?\s*` + num, 'gi'), (todo, w, n) => { const m = mon(w); const c = esPrecio(n, m); return c === null ? todo : monto(c, m); });
+}
+
 // Lo útil del texto del modelo ANTES del pase a recepción, en el mismo mensaje con el botón (compuerta 2 del #1371); si no cabe con holgura en el cuerpo de 1.024, sale solo el pase.
 function rxConTextoUtil(util, cuerpo) {
   const u = typeof util === 'string' ? util.trim() : '';
-  return u !== '' && (u.length + String(cuerpo).length + 2) <= 800 ? u + '\n\n' + cuerpo : cuerpo;
+  const tope = typeof VX_METODO_LIBRE !== 'undefined' && VX_METODO_LIBRE === true ? 1000 : 800;   // método del texto libre: el texto de Haiku entero cabe en el cuerpo de 1.024
+  return u !== '' && (u.length + String(cuerpo).length + 2) <= tope ? u + '\n\n' + cuerpo : cuerpo;
 }
 
 // Palabras que no dicen QUÉ se niega: artículos, preposiciones, los verbos de negar y las palabras genéricas («modelo», «marca», «stock»).

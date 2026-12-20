@@ -101,7 +101,7 @@ const mensajeCategorias = (intro, pag, catId, sinRepetir) => {   // `sinRepetir`
 // Las categorías (ids `cat:…`) de los productos que se ofrecieron en el turno: si es UNA sola, esa es el área que el cliente consultó (`areaConsultada`).
 const areaConsultada = () => { const cs = catsDe(d.ofrecidos || []); return cs.length === 1 ? cs[0] : undefined; };
 const catsDe = (ids) => Array.from(new Set(ids.map((id) => c.vendibles.find((v) => v.id === id)).filter((v) => v).map((v) => 'cat:' + lcSlugCategoria(lcLinea(String(v.area || '').split(' · ')[0]) || 'Otros'))));
-// El adjunto de una lista de categorías a un pedido (en el MISMO mensaje del turno): bloques con viñetas, completos o con remisión expresa.
+// El adjunto de una lista de categorías a un pedido (en el MISMO mensaje del turno): bloques con viñetas, completos o con remisión expresa. Con el método del texto libre encendido y el texto de Haiku, no se agrega (sale entero).
 const adjuntoDeCatalogo = (slugs) => {
   const b = icRespaldo(c.vendibles, slugs, montoCat, 2400);
   if (b.texto === '') return '';
@@ -181,7 +181,7 @@ if (puerta.ruta === 'suspendido') {
 if (puerta.ruta === 'sigue') {
   if (tipoDePlan === 'cortes') {
     msgs = medioConPaso(conSaludo(vdTextoFijo('cortes')));
-  } else if (tipoDePlan === 'baja') {
+  } else if (tipoDePlan === 'despedida' || tipoDePlan === 'texto_codigo') { msgs = [texto(atTexto(c.plan, { frase: fgT, monto: montoCat, total: vcTotalCentavos(vcLineas(fichaAntes.carrito, c.vendibles, vxTopesDelCarrito()).lineas), nombres: pedConNombres(fichaAntes.carrito, c.vendibles).map((l) => l.nombre) }))]; } else if (tipoDePlan === 'baja') {
     // La confirmación de la baja: UN texto fijo (sin saludo, sin botón, sin aviso); el `no_contactar` ya viajó con el entrante (si fue una nota de voz, `t.texto` iba vacío: el evento viaja en el reporte de ESTE mensaje saliente). La ficha y el carrito no se tocan.
     msgs = [texto(bjTextoBaja(c.base && c.base.tratamiento === 'usted' ? vdTextoFijo('bajaUsted') : undefined), d.porVoz === true ? { evento: 'no_contactar' } : undefined)];
   // UBICACIÓN Y HORARIO DE LA TIENDA (25/11/2026): la dirección en texto, el enlace de Maps como botón «Ver ubicación» y el horario: UN mensaje, todo del dato del comercio (nada inventado). Un `cmEnlace` solo deja pasar https.
@@ -224,13 +224,13 @@ if (puerta.ruta === 'sigue') {
     recordar(c.plan.textoCliente, fg('memoriaCampana'));
   } else if (tipoDePlan === 'grupo') {
     // El grupo de WhatsApp (Emil, 09/12/2026): UN mensaje, la imagen del QR con el enlace en el pie (o solo el texto si no hay imagen). 0 mensajes agregados: reemplaza la respuesta.
-    const cuerpoG = conSaludo(fgT('grupo', { ENLACE: String(base.grupoEnlace) }));
+    const cuerpoG = conSaludo(fgT(/\b(?:live|en vivo|del vivo|transmision)\b/.test(vcNorm(String(c.plan.textoCliente || ''))) ? 'grupoLive' : 'grupo', { ENLACE: String(base.grupoEnlace) }));
     msgs = [/^https:\/\//.test(String(base.grupoImagen || '')) ? cmMensaje('cliente', Object.assign(cmBase('image'), { image: { link: base.grupoImagen, caption: cuerpoG.slice(0, 1024) } }), cuerpoG, cuerpoG, { tipoReporte: 'image' }) : texto(cuerpoG)];
     recordar(c.plan.textoCliente, fg('memoriaGrupo'));
   } else if (tipoDePlan === 'modelo') {
     llamadasModelo = c.plan.tipo === 'modelo' ? 1 : 0;   // el toque de «Confirmar pedido» o de un botón de entrega lo decide el código: 0 llamadas
     // Una pregunta de la tienda que vino CON otra cosa («¿dónde están ubicados? quiero una billetera»): la respuesta de la tienda va ANTEPUESTA, en este mismo mensaje (`antepone`).
-    const dTexto = ctParrafos(typeof d.texto === 'string' ? slConGrupo(d.texto, base.grupoEnlace, (e) => fgT('grupo', { ENLACE: e }), c.plan.grupo === true) : d.texto);   // párrafos separados de 2 oraciones como máximo (Estándar 3.1, pieza común). Silvana n.º 3 (17/12): el enlace del grupo sale SOLO del dato (`grupoEnlace`); con la pregunta compuesta (`plan.grupo`, de «Decidir turno») la frase con el enlace va en este MISMO mensaje; un enlace de grupo ajeno no sale
+    const dTexto = ctParrafos(typeof d.texto === 'string' ? slConGrupo(d.texto, base.grupoEnlace, (e) => fgT(/\b(?:live|en vivo|del vivo|transmision)\b/.test(vcNorm(String(c.plan.textoCliente || ''))) ? 'grupoLive' : 'grupo', { ENLACE: e }), c.plan.grupo === true) : d.texto);   // párrafos separados de 2 oraciones como máximo (Estándar 3.1, pieza común). Silvana n.º 3 (17/12): el enlace del grupo sale SOLO del dato (`grupoEnlace`); con la pregunta compuesta (`plan.grupo`, de «Decidir turno») la frase con el enlace va en este MISMO mensaje; un enlace de grupo ajeno no sale
     const textoTurno = antepone(c.plan.qrPregunta === true && d.cancelarCobro !== true && typeof dTexto === 'string' ? sqConRecordatorio(dTexto, vdFrase(usted ? 'd.qrRecordatorioUsted' : 'd.qrRecordatorioTu')) : dTexto);   // QR abierto y una PREGUNTA (`sqSalida`, pieza de D; integrador 18/12/2026): la respuesta y, al final, la línea que retoma el comprobante, en el mismo mensaje
     const baseModelo = textoTurno + (d.resumen ? '\n\n' + d.resumen : '');
     const anuladoModelo = d.qrAnulado === true ? '\n\n' + fg('qrAnulado') : '';
@@ -238,7 +238,7 @@ if (puerta.ruta === 'sigue') {
     const cuerpoModelo = conSaludo(textoTurno + (d.resumen ? '\n\n' + d.resumen : '') + (notaModelo !== '' ? '\n\n' + notaModelo : '') + (d.qrAnulado === true ? '\n\n' + fg('qrAnulado') : ''));
     // El botón «Ver catálogo» (B2; la «D7» del 24/11/2026 está derogada) lo pone, al final del turno, el bloque del enlace (más abajo). Lo que el mensaje puede llevar aquí es UN botón de respuesta que el código cumple: «Confirmar pedido» (pedido listo) o los de entrega (solo falta el modo).
     // B2: un pedido CON una cláusula de lista («quiero la heladera y mándenme la lista de aires»): el MISMO mensaje lleva lo del pedido y la lista completa (o con remisión); los botones de entrega vuelven en el turno siguiente (no tapan la lista).
-    const adjunto = c.plan.adjunto && Array.isArray(c.plan.adjunto.cats) && c.plan.adjunto.cats.length ? adjuntoDeCatalogo(c.plan.adjunto.cats.map((x) => 'cat:' + x)) : '';
+    const adjunto = !(slTextoLibre(d) && vxMetodoLibre(c)) && c.plan.adjunto && Array.isArray(c.plan.adjunto.cats) && c.plan.adjunto.cats.length ? adjuntoDeCatalogo(c.plan.adjunto.cats.map((x) => 'cat:' + x)) : '';
     if (d.pasoPedido) {
       // M3.4: la pregunta con «Sí, hacer pedido» / «Ver otros modelos» (+1 mensaje por conversación, solo cuando sale); el carrito sigue vacío hasta el toque `pro:`.
       const cuerpoPp = vxSeguro(cuerpoModelo, usted);

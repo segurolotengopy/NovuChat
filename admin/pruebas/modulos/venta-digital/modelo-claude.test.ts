@@ -138,7 +138,7 @@ describe('Casa Bermejo con la opción encendida (18/12/2026): el JSON versionado
   for (const ruta of BERMEJO) {
     const f = leer(ruta);
     it(`${ruta}: Claude Haiku 5.5, +2 nodos sobre los 76 y 70 de antes (72 y 66 más los 4 de la ráfaga, tramo 3b), y la guardia común no halla nada`, () => {
-      expect((f['nodes'] as J[]).length).toBe(variante(ruta) === 'prueba' ? 72 : 78);
+      expect((f['nodes'] as J[]).length).toBe(variante(ruta) === 'prueba' ? 73 : 79);   // +1 «Traer catálogo del otro mercado» (19/12/2026, excepción autorizada por Andres)
       expect(nodo(f, LLAMADA)['type']).toBe('n8n-nodes-base.code');
       expect(nodo(f, HTTP)['parameters'].url).toBe(URL_ANTHROPIC);
       expect(nodo(f, HTTP)['credentials']).toEqual({ anthropicApi: { id: '', name: 'Anthropic NovuChat' } });

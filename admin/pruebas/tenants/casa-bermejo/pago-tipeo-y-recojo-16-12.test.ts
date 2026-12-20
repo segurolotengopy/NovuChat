@@ -24,13 +24,15 @@ function enPaso(tel: string, datos: boolean, dice: string): ReturnType<typeof cr
 }
 
 describe('envíos y pago, como los escribe un cliente real', () => {
-  for (const [tel, pago] of [[ARGENTINO, /El pago es por transferencia/], [ANA, /El pago se hace con un QR/]] as [string, RegExp][]) for (const datos of [false, true]) {
+  for (const [tel, pago] of [[ARGENTINO, /transferencia a alias en pesos argentinos/], [ANA, /El pago se hace con un QR/]] as [string, RegExp][]) for (const datos of [false, true]) {
     const donde = `${tel === ARGENTINO ? 'Argentina' : 'Bolivia'}, ${datos ? 'pidiendo los datos' : 'eligiendo la entrega'}`;
     for (const frase of ['Asén envío a bueno aire', 'hasen embios a Buenos Aires', 'Hacen envíos a Buenos Aires?']) it(`${donde}: «${frase}» → el texto de envíos, sin «solo dentro de Bolivia»`, () => {
       const m = enPaso(tel, datos, 'Por el momento realizamos envíos dentro de Bolivia.');
       const t = hablar(m, tel, mTexto(frase));
-      expect(textos(t).join(' ')).toMatch(/Bolivia y Argentina|Enviamos a Argentina/);
+      expect(textos(t).join(' ')).toMatch(/toda Bolivia y a toda Argentina|enviamos a (?:Buenos Aires y a )?toda Argentina/);
       expect(textos(t).join(' ')).not.toMatch(/dentro de Bolivia/);
+      // Punto 5 de la revisión del 19/12: el destino sale de lo que escribió el cliente, nunca «Buenos Aires» ni «Potosí, La Paz» por defecto.
+      if (/bueno aire/.test(frase)) expect(textos(t).join(' ')).not.toMatch(/Potosí, La Paz/);
       expect(t.mensajes).toHaveLength(1);
       expect(fichaDe(m, tel)['carrito']).toHaveLength(1);
     });
@@ -39,16 +41,16 @@ describe('envíos y pago, como los escribe un cliente real', () => {
       const t = hablar(m, tel, mTexto(frase));
       expect(textos(t).join(' ')).toMatch(pago);
       expect(textos(t).join(' ')).toMatch(datos ? /Nombre completo/ : /recojo en tienda o envío|Retiro en tienda o Envío/i);
-      expect(textos(t).join(' ')).not.toMatch(/acreditad|verificad|alias/i);
+      expect(textos(t).join(' ')).not.toMatch(/acreditad|verificad|alias\s*(?:es|:)|alias\s+[\w-]+\.[\w.-]+/i);
       expect(t.avisos).toHaveLength(0);
       expect(t.mensajes).toHaveLength(1);
     });
   }
   it('Argentina: «¿aceptan transferencia?» se contesta; Bolivia, que cobra con QR, pasa con recepción', () => {
-    expect(textos(hablar(enPaso(ARGENTINO, true, 'x'), ARGENTINO, mTexto('aceptan transferencia?'))).join(' ')).toMatch(/El pago es por transferencia/);
+    expect(textos(hablar(enPaso(ARGENTINO, true, 'x'), ARGENTINO, mTexto('aceptan transferencia?'))).join(' ')).toMatch(/transferencia a alias en pesos argentinos/);
     const t = hablar(enPaso(ANA, true, 'x'), ANA, mTexto('aceptan transferencia?'));
     expect(t.avisos).toHaveLength(1);
-    expect(textos(t).join(' ')).not.toMatch(/El pago es por transferencia/);
+    expect(textos(t).join(' ')).not.toMatch(/transferencia a alias en pesos argentinos/);
   });
 });
 

@@ -31,6 +31,7 @@ let VX_SALUDO_CON_IA = true;
 function vxSeguro(texto, usted) {
   const crudo = String(texto === undefined || texto === null ? '' : texto);
   const t = usted === true ? utAUsted(crudo) : crudo;
+  if (typeof VX_METODO_LIBRE !== 'undefined' && VX_METODO_LIBRE === true) return vxSeguroLibre(t, VX_SALUDO_CON_IA);   // método del texto libre (`texto-libre-del-modelo.js`)
   if (NIEGA_IA_NORMALIZADO.test(vcNorm(t))) return ctConIA(vdTextoFijo('saludoMinimo'));
   if (CB_PROHIBIDAS.test(cbCanon(t))) return ctConIA(vdTextoFijo('saludoMinimo'));
   return VX_SALUDO_CON_IA ? ctConIA(t) : t;   // pieza común `identidad.js`, 0 mensajes
@@ -168,7 +169,7 @@ function vxFichaVigente(e, ahoraMs) {
 function vxPromptVoz() {
   const d = vdDato('promptVoz');
   if (!Array.isArray(d) || d.length === 0 || d.some((l) => typeof l !== 'string')) throw new Error('Falta el dato «promptVoz» (lista de líneas) en los datos del comercio');
-  return d.join('\n');
+  return vxPromptEnPartes(d, vdDato('promptVozB'));   // el prompt pasa del tope de 20000 caracteres por clave: la segunda parte es el dato `promptVozB`
 }
 // Palabras de material o de tipo de pieza que, nombradas por el cliente, traen sus descripciones al prompt (`vcSeleccion`). Dato del negocio.
 const VX_PALABRAS = {};   // palabras de material que traen descripciones al prompt: dato del negocio; este comercio no declara ninguna

@@ -52,6 +52,8 @@ export interface Opciones {
   panel?: { statusCode: number; body: J } | 'cae';
   /** El catálogo de la plataforma de la tienda: un código y un cuerpo, o 'cae'. */
   catalogo?: { statusCode: number; body: J } | 'cae';
+  /** El catálogo del OTRO mercado («Traer catálogo del otro mercado», 19/12/2026): sin él, el nodo cae como si no hubiera respondido. */
+  otroCatalogo?: { statusCode: number; body: J } | 'cae';
   /** Cómo contesta Meta: 'acepta', 'error' o 'lanza'. Por nodo de envío. */
   envio?: Partial<Record<'Enviar a WhatsApp' | 'Enviar respaldo', 'acepta' | 'error' | 'lanza'>>;
   verificador?: (ll: LlamadaDoble) => J;
@@ -149,6 +151,7 @@ export function crear(o: Opciones = {}): Mundo {
     ...doblesDelGuardado().dobles,
     'Verificar firma con el receptor': o.verificador ?? ((ll) => ({ valido: true, deliveryId: ll.cuerpo?.['deliveryId'] })),
     'Traer catálogo': () => (o.catalogo === 'cae' ? { statusCode: 503, body: { error: 'sin_cotizacion' } } : (o.catalogo ?? catalogoOk())),
+    'Traer catálogo del otro mercado': () => (o.otroCatalogo === undefined || o.otroCatalogo === 'cae' ? { statusCode: 503, body: {} } : o.otroCatalogo),
     'Traer configuración': () => (o.panel === 'cae' ? { statusCode: 503, body: {} } : (o.panel ?? panelOk())),
     'Reportar mensaje (entrante)': () => o.ingesta ?? { ok: true },
     'Reportar mensaje (saliente)': () => ({ ok: true }),
@@ -188,7 +191,7 @@ export function crear(o: Opciones = {}): Mundo {
     ahoraMs: AHORA,
     configBase: {
       phoneNumberIdEsperado: PID, numeroRecepcion: REC, telefonosDePrueba: o.telefonosDePrueba ?? `${ANA},${BETO}`, nombreNegocio: 'Tienda de prueba',
-      contactoAviso: REC, avisoPedidoPlantilla: 'aviso_pedido_equipo', avisoPedidoEstado: 'PENDING', avisoRespaldoPlantilla: 'pedido_registrado', avisoRespaldoEstado: 'APPROVED', avisoPlantillaIdioma: 'es', modosDeEntrega: 'Retiro en tienda, Envío', costoDeEntrega: '', enlaceCatalogo: o.enlaceCatalogo ?? '',
+      textoLibreParaTodos: 'false', contactoAviso: REC, avisoPedidoPlantilla: 'aviso_pedido_equipo', avisoPedidoEstado: 'PENDING', avisoRespaldoPlantilla: 'pedido_registrado', avisoRespaldoEstado: 'APPROVED', avisoPlantillaIdioma: 'es', modosDeEntrega: 'Retiro en tienda, Envío', costoDeEntrega: '', enlaceCatalogo: o.enlaceCatalogo ?? '',
       ...(o.base ?? {}),
     },
   });

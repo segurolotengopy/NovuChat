@@ -43,6 +43,9 @@
 //   fuerte                                       → (opcional) el `Set` de palabras fuertes de A2 (`nd.fuerte`: las de core más los rótulos del documento del comercio); sin él se usa `ND_NO_NOMBRE_FUERTE` de core.
 //   quiereHablar y quierePagar NO los usa esta pieza (solo la envoltura de `esControl`).
 // =============================================================================
+// La pregunta por el PLAZO del envío («¿cuándo sería el envío?», «¿cuánto tarda?») y un dato rotulado (documento o celular con cifras): solo juntos dejan leer los datos de un mensaje con pregunta.
+const EP_RE_PLAZO = /\b(?:cuando|cuanto (?:tarda|demora|tardan|demoran)|en cuanto tiempo)\b.*\b(?:envio|despacho|llega|llegan|entrega)/;
+const EP_RE_DATO_ROTULADO = /\b(?:dni|doc(?:umento)?|c[eé]dula|ci|cel(?:ular)?|tel(?:[eé]fono)?)\b[\s:.]*\+?\d/i;
 const EP_ID_RETIRO = 'entrega:retiro';
 const EP_ID_ENVIO = 'entrega:envio';
 const EP_ID_CORREGIR = 'pedido:corregir';
@@ -356,6 +359,36 @@ function epCrear(d) {
     return salida;
   }
 
+  // Un BLOQUE de datos de envío en Argentina («Nombre Dni 33.444.555 Cel … Chubut - Trelew Dirección Belgrano 250 CP 9100», en una línea o en varias, SIN comas; batería de Silvana, CB-34, 19/12/2026). Solo con el rótulo
+  // «dirección» y un rótulo de documento o de celular. El documento y el celular los lee el lector de siempre; aquí se separan el código postal, la dirección (lo que sigue al rótulo), «provincia - ciudad» (el guion o la barra) y el nombre
+  // (lo que queda delante de la provincia; la provincia se reconoce por la lista `lugares` del comercio, del estado; sin lista, la última palabra). Devuelve { nombre, provincia, ciudad, direccion } con lo que halló, o null si no es un bloque.
+  function bloqueDeEnvio(texto, lugares) {
+    const t = crudoDe(texto).replace(/\s+/g, ' ').trim();
+    if (!/\bdirecci[oó]n\b/i.test(t) || !/\b(?:dni|doc(?:umento)?|c[eé]dula|ci|cel(?:ular)?|tel(?:[eé]fono)?|whats\s?app)\b/i.test(t)) return null;
+    let resto = t.replace(/\b(?:dni|doc(?:umento)?|c[eé]dula(?: de identidad)?|ci)\b[\s:.]*\d[\d.\- ]*\d/gi, ' ').replace(/\b(?:cel(?:ular)?|tel(?:[eé]fono)?|whats\s?app)\b[\s:.]*\+?\d[\d\s\-()]*\d/gi, ' ');
+    let cp = '';
+    resto = resto.replace(/\b(?:c\.?p\.?|c[oó]digo postal)\b[\s:.]*([A-Za-z]?\d{4}[A-Za-z]{0,3})\b/i, (m0, c1) => { cp = c1; return ' '; });
+    const k = resto.search(/\bdirecci[oó]n\b/i);
+    const antes = resto.slice(0, k).replace(/\s+/g, ' ').trim();
+    const dir = resto.slice(k).replace(/^direcci[oó]n\b[\s:.]*/i, '').replace(/\s+/g, ' ').trim();
+    const r = {};
+    if (dir !== '') r.direccion = cp !== '' ? dir + ', CP ' + cp : dir;
+    const m = /^(.*?)\s*[-–/]\s*(.+)$/.exec(antes);
+    if (m) {
+      r.ciudad = m[2].trim();
+      const palabras = m[1].split(' ').filter((w) => w !== '');
+      let kProv = 1;
+      const normales = palabras.map((w) => norm(w));
+      for (const l of (Array.isArray(lugares) ? lugares : []).map((x) => String(x).split(' ')).sort((x, y) => y.length - x.length)) {
+        if (l.length < palabras.length && normales.slice(normales.length - l.length).join(' ') === l.join(' ')) { kProv = l.length; break; }
+      }
+      r.provincia = palabras.slice(palabras.length - kProv).join(' ');
+      const nombre = palabras.slice(0, palabras.length - kProv).join(' ');
+      if (nombre.split(' ').filter((w) => w !== '').length >= 2 && !/\d/.test(nombre)) r.nombre = nombre;
+    }
+    return r;
+  }
+
   // ---------------------------------------------------------------------------
   // LO QUE ESTE TURNO AGREGA A LA ENTREGA. `nueva` es la `entrega` del modelo (dato no confiable; solo se lee su `nombre` y su `documento`); `estado` = { esperaNombre, esperaDocumento, esperaDepartamento, esperaProvincia, esperaCiudad,
   // esperaDireccion, esperaAclaracion, modoPedido, mercado, vendibles } sale de la ficha (`pide`). Devuelve { entrega (solo lo aceptado, para `mezclar`), consulta, reconocido, modoRechazado, contradice }: `reconocido` es que el CÓDIGO leyó
@@ -366,11 +399,19 @@ function epCrear(d) {
     const m = esObjeto(nueva) ? nueva : {};
     const a = fichaBase(antes);
     const st = esObjeto(estado) ? estado : {};
-    const crudo = sinConfirmacion(texto);
+    let crudo = sinConfirmacion(texto);
     const nulo = { entrega: {}, consulta: false, reconocido: false, modoRechazado: false };
     // El mensaje del SITIO: «envío» ahí no es una elección del cliente.
     if (crudo.replace(d.leyendaSitio, ' ') !== crudo) return nulo;
-    if (esConsulta(texto)) return Object.assign({}, nulo, { consulta: true });   // una consulta nunca es un dato
+    if (esConsulta(texto)) {
+      // Una consulta nunca es un dato, salvo en UN caso (batería de Silvana, CB-35, 19/12/2026): datos rotulados (documento o celular) seguidos de UNA pregunta por el plazo del envío («…, DNI 2876, cel 11… Y cuándo sería el envío?»).
+      // Se leen los datos y la pregunta queda para quien arma el mensaje (el plazo lo contesta «Decidir turno» con el texto del comercio). Cualquier otra pregunta sigue siendo consulta y no captura nada.
+      const oraciones = crudoDe(texto).split(/(?<=[.!?])\s+/);
+      const preguntas = oraciones.filter((o) => /[?¿]/.test(o));
+      const sinPregunta = oraciones.filter((o) => !/[?¿]/.test(o)).join(' ').trim();
+      if (!(preguntas.length === 1 && EP_RE_PLAZO.test(norm(preguntas[0])) && sinPregunta !== '' && !esConsulta(sinPregunta) && EP_RE_DATO_ROTULADO.test(sinPregunta))) return Object.assign({}, nulo, { consulta: true });
+      crudo = sinConfirmacion(sinPregunta);
+    }
     const lista = modosLista.length ? modosLista : modosDeDefecto();
     const n = {};
     let porCodigo = false;
@@ -382,7 +423,8 @@ function epCrear(d) {
     // Un mensaje de DATOS del retiro («recojo, Ana Pérez») en el que se fijó el modo que el asistente acababa de pedir: el nombre viene en ese mismo mensaje. En el envío los datos se piden de a uno.
     const enDatos = st.modoPedido === true && n.modo !== undefined && /[,;]/.test(crudo) && esRetiro(modo);
     // El nombre: solo si el asistente lo pidió. Un nombre ya capturado NO se pisa (solo «Corregir datos» lo borra); la excepción es el envío con un nombre de una sola palabra, que aún no sirve y se completa.
-    const pidioNombre = st.esperaNombre === true || enDatos;
+    const bloque = esEnvio(modo) && st.mercado === 'AR' ? bloqueDeEnvio(crudo, st.lugares) : null;   // el bloque rotulado de Argentina trae también el nombre
+    const pidioNombre = st.esperaNombre === true || enDatos || (bloque !== null && bloque.nombre !== undefined);
     const nombreAbierto = a.nombre === '' || (envio && a.nombre.split(' ').filter((w) => w !== '').length < 2);
     // El documento (cédula o DNI) se lee ANTES que el nombre: en un paso de dos datos («Ana Pérez 4412345», «4412345 Ana Pérez», «Ana Pérez, CI 4412345») el documento es el tramo con forma de número y el nombre es el resto.
     const pidioDoc = st.esperaDocumento === true || enDatos;
@@ -408,6 +450,7 @@ function epCrear(d) {
         if (nombre !== '' && nombre.split(' ').some((w) => /^(?:mi|mis|es|son|su|tu|nro|numero|num)$/.test(norm(w)) || ND_NO_NOMBRE_COMUN.has(norm(w)))) nombre = '';
       }
     }
+    if (bloque !== null && bloque.nombre !== undefined && nombreAbierto && modo !== '') nombre = d.nombreValido(bloque.nombre, bloque.nombre, 2, st.vendibles, true);   // el nombre del bloque rotulado
     if (nombre !== '' && utCapitalizarNombre(nombre) !== a.nombre) n.nombre = utCapitalizarNombre(nombre);
     if (modo !== '') {
       // El documento (cédula o DNI), en el envío y en el retiro: con su rótulo en cualquier momento, o suelto solo si el código lo pidió. Lo ya capturado solo se sobrescribe si se pidió o el cliente lo rotula.
@@ -425,7 +468,13 @@ function epCrear(d) {
       if (st.esperaDepartamento === true && a.departamento === '') { const id = idPorNombreExacto('departamento', crudo); if (id !== '') { n.departamento = id; porCodigo = true; } }
       // La ciudad y la aclaración opcional (en el mismo mensaje): el texto TAL CUAL, solo si el código pidió la ciudad y el mismo mensaje no era un documento rotulado.
       const eraDocumento = n.documento !== undefined && n.documento !== a.documento;
-      if (!eraDocumento && st.mercado === 'AR') {
+      if (bloque !== null && st.mercado === 'AR') {
+        // El bloque rotulado: cada dato por su línea y solo lo que aún falta (no se pisa lo capturado); la validez la dan los mismos validadores de siempre.
+        if (a.provincia === '' && bloque.provincia !== undefined) { const v = ciudadYAclaracion(bloque.provincia, st.vendibles).ciudad; if (v !== '') n.provincia = v; }
+        if (a.ciudad === '' && bloque.ciudad !== undefined) { const v = ciudadYAclaracion(bloque.ciudad, st.vendibles).ciudad; if (v !== '') n.ciudad = v; }
+        if (a.direccion === '' && bloque.direccion !== undefined) { const v = d.textoLibreValido(bloque.direccion, 120, false); if (v !== '') n.direccion = v; }
+        porCodigo = true;
+      } else if (!eraDocumento && st.mercado === 'AR') {
         // Argentina: provincia, ciudad y dirección en un mensaje (solo lo que el código pidió y aún falta).
         const ar = provinciaCiudadDireccion(crudo, ['provincia', 'ciudad', 'direccion'].filter((k) => st['espera' + k.charAt(0).toUpperCase() + k.slice(1)] === true && a[k] === ''), st.vendibles);
         if (Object.keys(ar).length > 0) { Object.assign(n, ar); porCodigo = true; }
@@ -511,7 +560,7 @@ function epCrear(d) {
     const x = fichaBase(e);
     const l = [];
     if (x.modo !== '') l.push(F('entregaResumenModo', { VALOR: x.modo }));
-    if (x.nombre !== '') l.push(F(esRetiro(x.modo) ? 'entregaResumenRetira' : 'entregaResumenRecoge', { VALOR: x.nombre }));
+    if (x.nombre !== '' && !esRetiro(x.modo) && mercado === 'AR') { let r = ''; try { r = F('entregaResumenRecibeAR', { VALOR: x.nombre }); } catch (e) { r = ''; } if (r !== '') l.push(r); else l.push(F('entregaResumenRecoge', { VALOR: x.nombre })); } else if (x.nombre !== '') l.push(F(esRetiro(x.modo) ? 'entregaResumenRetira' : 'entregaResumenRecoge', { VALOR: x.nombre }));   // CB-34: en Argentina «Recibe: <nombre>» (solo si el comercio trae la frase; los demás no cambian)
     if (x.documento !== '') l.push(F('entregaResumenDocumento', { DOC: docCorto(mercado), VALOR: x.documento }));
     if (x.celular !== '') l.push(F('entregaResumenCelular', { VALOR: x.celular }));
     // Con el RETIRO en tienda el resumen trae la dirección de la tienda y su «Ver ubicación» (el dato del comercio; sin dato, nada inventado).

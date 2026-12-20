@@ -1,0 +1,53 @@
+/**
+ * El prompt de Haiku es el instructivo de Silvana del 19/12/2026, entero (secciones 0 a 7 y la tabla Frigorías ↔ BTU), más el formato técnico que lee el sistema.
+ * El repositorio es público: el enlace del grupo NUNCA va literal en el prompt; entra por el marcador desde el dato `grupoEnlace`. Se prueba con el prompt realmente armado (`systemInstruction`).
+ * El enlace de este archivo es ficticio.
+ */
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { ANA, crear, hablar, modelo, mTexto } from './mundo';
+import type { LlamadaDoble } from '../../lib/n8n-de-mentira';
+
+const GRUPO = 'https://chat.whatsapp.com/EjemploDePrueba123';
+
+function sistema(base: Record<string, unknown> = {}): string {
+  const llamadas: LlamadaDoble[] = [];
+  const m = crear({ base, modeloDice: ((ll: LlamadaDoble) => { llamadas.push(ll); return modelo('Con gusto.'); }) as never });
+  hablar(m, ANA, mTexto('quiero un aire de 12 btu y no se si me conviene'));
+  const c = (llamadas[llamadas.length - 1]?.cuerpo ?? {}) as { systemInstruction?: { parts?: { text?: string }[] } };
+  return (c.systemInstruction?.parts ?? []).map((p) => p.text ?? '').join('\n');
+}
+
+describe('el prompt de Haiku es el instructivo de Silvana del 19/12', () => {
+  const p = sistema({ grupoEnlace: GRUPO });
+  it('lleva los encabezados 0 a 7 en su orden', () => {
+    const e = ['#### 0. Reglas de Oro de Conversación', '#### 1. Quiénes Somos, Ubicación y Horarios', '#### 2. Envíos — Bolivia y Argentina', '#### 3. Medios de Pago, Moneda y Confianza', '#### 4. Regla Anti-Falso-Negativo', '#### 5. Conocimiento Técnico Verificado', '#### 6. Cierre Natural hacia Pedido o Asesor Humano', '#### 7. Ejemplos de Respuestas Ideales'];
+    let desde = -1;
+    for (const h of e) { const i = p.indexOf(h); expect(i, h).toBeGreaterThan(desde); desde = i; }
+    for (const n of ['Ejemplo 1', 'Ejemplo 2', 'Ejemplo 3', 'Ejemplo 4']) expect(p).toContain(n);
+  });
+  it('lleva la tabla Frigorías ↔ BTU y el formato de salida del sistema', () => {
+    expect(p).toContain('Equivalencia obligatoria Frigorías ↔ BTU: 3.000 FG = 12.000 BTU | 4.500 FG = 18.000 BTU | 6.000 FG = 24.000 BTU');
+    expect(p).toContain('SALIDA. Responde SOLO un objeto JSON');
+    expect(p).toContain('quiereHablar');
+  });
+  it('las correcciones de Silvana (19/12, noche) mandan: tú, 5 transportadoras, pagos por país y sin anular con comprobante', () => {
+    expect(p).not.toMatch(/Vía Cargo|Mercado Pago|(?<!nunca ")\bvos\b|tenés|preferís|Acá tenés/);
+    expect(p).toContain('Andreani, Buspack, Centerpack, Balut o Flecha Carga');
+    expect(p).toContain('Bolivia: únicamente QR en Bolivianos (Bs).');
+    expect(p).toContain('Argentina: únicamente transferencia por alias en Pesos Argentinos (ARS).');
+    expect(p).toContain('si ya envió el comprobante o está en revisión, no se anula');
+    expect(p).toContain('Nunca des precios en dólares');
+    expect(p).toContain('JBL Boombox 4 (Azul, Camuflado y Negro)');
+  });
+  it('el enlace del grupo sale del dato `grupoEnlace`', () => {
+    expect(p).toContain('`' + GRUPO + '`');
+  });
+  it('NEGADO: ningún `chat.whatsapp.com/` literal sin el dato, ni en el archivo de datos', () => {
+    expect(sistema({ grupoEnlace: '' })).not.toContain('chat.whatsapp.com/');
+    expect(readFileSync(new URL('../../../scripts/datos/casa-bermejo/config-base.json', import.meta.url), 'utf8')).not.toContain('chat.whatsapp.com/');
+  });
+  it('NEGADO: no quedan marcadores sin llenar', () => {
+    expect(p).not.toMatch(/\{(UBICACION|HORARIO|GRUPO_ENLACE|NEGOCIO|PAIS|PAGO|EMOJIS|TRATO)\}/);
+  });
+});

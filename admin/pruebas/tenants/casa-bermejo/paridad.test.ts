@@ -18,7 +18,7 @@ import { hallazgosDeLaRafaga, NODOS_DE_LA_RAFAGA, quitarRafaga } from '../../../
 import { OPCIONES_DE_LA_RAFAGA } from '../../../../Flujos/clientes/casa-bermejo/construir.mjs';
 import { PRODUCCION } from './mundo';
 import {
-  DIFERENCIAS_ANTERIORES, DIFERENCIAS_CUERPO_DEL_MODELO, DIFERENCIAS_DECLARADAS, DIFERENCIAS_HAIKU, GUIONES, GUIONES_PENDIENTES, canonico, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
+  DIFERENCIAS_ANTERIORES, DIFERENCIAS_CUERPO_DEL_MODELO, DIFERENCIAS_DECLARADAS, DIFERENCIAS_HAIKU, DIFERENCIAS_SILVANA_CODIGO, DIFERENCIAS_SILVANA_RECIBE, GUIONES, GUIONES_PENDIENTES, canonico, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
   type DiferenciaDeclarada, type ResultadoGuion,
 } from './paridad';
 
@@ -28,7 +28,18 @@ const BYTES_CONGELADOS = readFileSync(new URL('../../fixtures/casa-bermejo.main-
 const SHA256_CONGELADO = '64412b1ccd9547d5b5653bd5ba5ecc3ce46fe0ab3f493a1069bdf227a4625d60';
 const ANTES_F = JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo;
 /** El flujo del disco SIN la ráfaga (tramo 3b, 18/12/2026): la ráfaga espera y consulta al servidor en cada texto, y eso cambia las llamadas y el reloj de TODOS los guiones por construcción; su conducta se prueba aparte (sección 6 de esta suite y `bateria-silvana-14.test.ts`, caso 14). El resto de la comparación es la de siempre. */
-const sinRafaga = (f: Flujo): Flujo => quitarRafaga(JSON.parse(JSON.stringify(f)) as Flujo) as Flujo;
+/** Deshace SOLO el nodo «Traer catálogo del otro mercado» (19/12/2026, excepción autorizada por Andres: +1 nodo para dar el precio en la otra moneda cuando el cliente la pide): lo quita y vuelve a conectar «Traer catálogo» con su destino de ANTES. Su conducta se prueba aparte (`catalogo-otro-mercado.test.ts`). */
+const sinOtroMercado = (f: Flujo): Flujo => {
+  const c = JSON.parse(JSON.stringify(f)) as Flujo;
+  const NOMBRE = 'Traer catálogo del otro mercado';
+  const conex = c.connections as Record<string, { main: { node: string; type: string; index: number }[][] }>;
+  const destino = conex[NOMBRE]?.main[0] ?? [];
+  c.nodes = c.nodes.filter((n) => n.name !== NOMBRE);
+  delete conex[NOMBRE];
+  if (conex['Traer catálogo'] && destino.length) conex['Traer catálogo'].main[0] = destino;
+  return c;
+};
+const sinRafaga = (f: Flujo): Flujo => sinOtroMercado(quitarRafaga(JSON.parse(JSON.stringify(f)) as Flujo) as Flujo);
 const AHORA_F: Flujo = sinRafaga(PRODUCCION);
 
 /** Deshace SOLO la cadena de Claude de la opción `modelo` (18/12/2026): quita «Preparar pedido (Conversar con el modelo)» y «Conversar con el modelo (Anthropic)», pone el nodo de Gemini de ANTES y vuelve a conectar su entrada. Lo demás queda como está. */
@@ -55,7 +66,7 @@ const cadenas = (v: unknown, salida: string[] = []): string[] => {
 /** Lo que el cliente y el comercio LEEN: el cuerpo completo de cada mensaje y de cada aviso enviado a Meta. */
 const salientes = (r: ResultadoGuion): string[] => r.turnos.flatMap((t) => cadenas([t.mensajes, t.avisos]));
 /** Las claves de `datosDelTenant` del manifiesto de Casa Bermejo (E2): las únicas asignaciones nuevas admitidas en «Config base». */
-const DATOS_DEL_TENANT = ['esperaRafagaSeg', 'promptVoz', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos', 'marcaParaNegacion', 'palabrasNoNombre'];   // las dos últimas: la negación implícita de ser una IA en el texto libre (compuerta 2 del #1371, 18/12/2026)
+const DATOS_DEL_TENANT = ['esperaRafagaSeg', 'promptVoz', 'promptVozB', 'textos', 'derivacionIntros', 'motivosAviso', 'alertasCatalogo', 'departamentos', 'frases', 'frasesSalida', 'ficha', 'codigosDelPedido', 'redaccion', 'identidad', 'catalogoExterno', 'nombreYDocumento', 'entregaPorPasos', 'marcaParaNegacion', 'palabrasNoNombre', 'textoLibreParaTodos'];   // las dos últimas: la negación implícita de ser una IA en el texto libre (compuerta 2 del #1371, 18/12/2026)
 const NUNCA_ACREDITADO = /acreditad|verificad[oa] (el|tu|su) pago|recibimos (tu|su) pago/i;
 
 let ANTES: ResultadoGuion[];
@@ -228,7 +239,9 @@ describe('5. la tabla de diferencias declaradas solo puede achicarse', () => {
   });
   it('los ajustes de Silvana n.º 6 y n.º 2 (18/12/2026) declaran SOLO el cuerpo del modelo (`llamadas` y `modelo`), en 130 turnos, y nada de lo que reciben el cliente o el comercio', () => {
     expect(DIFERENCIAS_CUERPO_DEL_MODELO).toHaveLength(130 * 2);
-    expect(DIFERENCIAS_DECLARADAS).toHaveLength(DIFERENCIAS_ANTERIORES.length + DIFERENCIAS_CUERPO_DEL_MODELO.length + DIFERENCIAS_HAIKU.length);
+    expect(DIFERENCIAS_DECLARADAS).toHaveLength(DIFERENCIAS_ANTERIORES.length + DIFERENCIAS_CUERPO_DEL_MODELO.length + DIFERENCIAS_HAIKU.length + DIFERENCIAS_SILVANA_CODIGO.length + DIFERENCIAS_SILVANA_RECIBE.length);
+    expect(DIFERENCIAS_SILVANA_RECIBE).toHaveLength(24);   // batería de Silvana CB-34: «Recibe:» en el resumen de Argentina (12 turnos × 2 campos)
+    expect(DIFERENCIAS_SILVANA_CODIGO).toHaveLength(0);   // el saludo del Live solo sale con señal del Live: sin diferencias del grupo
     expect([...new Set(DIFERENCIAS_CUERPO_DEL_MODELO.map((d) => d.campo))].sort()).toEqual(['llamadas', 'modelo']);
     for (const d of DIFERENCIAS_CUERPO_DEL_MODELO) { expect(typeof d.turno).toBe('number'); expect(d.porque).toMatch(/Ajuste de Silvana n\.º 6 y n\.º 2, botón de Andres 17\/12\/2026/); expect(GUIONES.map((g) => g.nombre)).toContain(d.guion); }
   });
@@ -251,6 +264,6 @@ describe('6. la ráfaga (tramo 3b, 18/12/2026) se declara aparte: es la única d
     // Con las mismas opciones con que lo arma `construir.mjs` (sin ellas la pieza común no termina: anotado para el revisor).
     expect(hallazgosDeLaRafaga(PRODUCCION, { exigir: true, campos: OPCIONES_DE_LA_RAFAGA.campos, fuente: OPCIONES_DE_LA_RAFAGA.fuente, consumidor: OPCIONES_DE_LA_RAFAGA.consumidor })).toEqual([]);
     expect(sinRafaga(PRODUCCION).nodes).toHaveLength(74);
-    expect(PRODUCCION.nodes).toHaveLength(78);
+    expect(PRODUCCION.nodes).toHaveLength(79);   // + «Traer catálogo del otro mercado» (19/12/2026), que `sinRafaga` también deshace
   });
 });

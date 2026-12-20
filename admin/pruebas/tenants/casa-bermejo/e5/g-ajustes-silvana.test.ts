@@ -86,7 +86,7 @@ describe('n.º 3 · el enlace del grupo sale del dato del comercio', () => {
     const t = hablar(crear({ flujo: conPlanGrupo(), base: { grupoEnlace: ENLACE }, modeloDice: pedido }), ANA, mTexto('vengo del live, pásame el grupo y quiero la billetera'));
     expect(t.mensajes).toHaveLength(1);
     expect(textos(t)[0]).toContain('Billetera de cuero');
-    expect(textos(t)[0]).toContain('Sí, tenemos grupo de WhatsApp. Únete con este enlace o escaneando el QR: ' + ENLACE);
+    expect(textos(t)[0]).toContain('Aquí tienes el enlace directo a nuestro grupo oficial de WhatsApp: ' + ENLACE);
     expect(String(textos(t)[0]).split(ENLACE)).toHaveLength(2);
   });
   it('AFIRMA: en usted, «Únase»', () => {

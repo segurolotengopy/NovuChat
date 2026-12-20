@@ -33,13 +33,21 @@ function vxEnlacesDelTurno(c, topes) {
 // COMPUERTA «SOLO NÚMEROS DE PRUEBA» (botón de Andres, 18/12/2026, «Solo números de prueba»): el texto libre del modelo (ajustes n.º 7, n.º 8 y n.º 2 de la nota) solo llega a los teléfonos de
 // `telefonosDePrueba` del comercio (dato de «Config base»; en producción manda el valor vivo). A cualquier otro número le responde el código como en main. Lista vacía, ausente o un número
 // que no está = nadie: falla cerrada. Se compara por dígitos (con o sin «+», espacios o guiones).
+// `textoLibreParaTodos` (dato de «Config base», orden de Andres del 19/12/2026: «Cambiamos a Haiku porque es mejor para responder a los clientes»): en `true` rige el MÉTODO DEL TEXTO LIBRE (`vxRedaccionLibre`) para TODO número.
+// Apagado (`false`, otro valor o ausente) manda la compuerta de abajo y el texto libre de los números de prueba es el de siempre; un número fuera de la lista da la salida de main. Se apaga republicando el dato, sin tocar código.
+function vxMetodoLibre(c) {
+  const flag = c && c.base ? c.base.textoLibreParaTodos : undefined;
+  return flag === true || (typeof flag === 'string' && flag.trim().toLowerCase() === 'true');
+}
 function vxTextoLibreHabilitado(c) {
+  if (vxMetodoLibre(c)) return true;
   const digitos = (x) => String(x === undefined || x === null ? '' : x).replace(/\D/g, '');
   const lista = String((c && c.base && c.base.telefonosDePrueba) || '').split(',').map(digitos).filter((x) => x.length >= 6);
   const from = digitos(c && c.from);
   return from.length >= 6 && lista.includes(from);
 }
 function vxRedaccionAmpliada(texto, textoCliente, c) {
+  if (vxMetodoLibre(c)) return vxRedaccionLibre(texto, textoCliente, c);   // método del texto libre (dato `textoLibreParaTodos`)
   const r = vxRedaccionDelComercio();
   const a = vxTopesAmpliados();
   const crudo = typeof texto === 'string' ? mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles) : '';
@@ -64,6 +72,109 @@ function vxRedaccionAmpliada(texto, textoCliente, c) {
   if (rxNumerosSinRespaldo(vxSinDatosDelComercio(pulido, c), c.vendibles, vcNorm, a, (n) => vxNiegaExistencia(n))) return '';
   return mtFormatearMontos(mtConPrecios(utLimitarEmojis(pulido, vxTopeEmojis(c.base)), c.vendibles), c.vendibles);
 }
+// REGLA 1 — pago acreditado, verificado o recibido. Fuente: Silvana §0.4 («Nunca afirmes "recibimos tu pago", "pago acreditado" ni "pago verificado"») y CLAUDE.md, prohibición 3.
+// Se usa el filtro de pago COMÚN que ya existe: de `CB_PROHIBIDAS` (cobro.js, la red de `vxSeguro`) solo las alternativas que hablan de un pago, transferencia, depósito, abono o dinero (con homóglifos, `cbCanon`);
+// y, en cada oración que habla de pago, `cmMotivoDeRechazo` (filtro común) con su veredicto «afirma_un_hecho».
+let VX_PAGO_AFIRMADO = null;
+function vxAlternativas(fuente) {
+  const out = [];
+  let prof = 0, ini = 0, clase = false;
+  for (let i = 0; i < fuente.length; i++) {
+    const ch = fuente[i];
+    if (ch === '\\') { i++; continue; }
+    if (clase) { if (ch === ']') clase = false; continue; }
+    if (ch === '[') clase = true; else if (ch === '(') prof++; else if (ch === ')') prof--; else if (ch === '|' && prof === 0) { out.push(fuente.slice(ini, i)); ini = i + 1; }
+  }
+  out.push(fuente.slice(ini));
+  return out;
+}
+// REGLA 1 (CLAUDE.md prohibición 3; Silvana §0.4 y §0.2): TODAS las alternativas de pago de `CB_PROHIBIDAS` (pagado, saldado, «ya nos pagó», «gracias por pagar», «recibimos Bs N», «confirmamos que ya pagó»…), sin las PROMESAS (regla 5: preparar, avisar,
+// «en camino», llamar, escribir, consultar, reservar, «lo confirmo»), que respalda el pase con recepción. Las palabras sueltas (validado, confirmado, acreditado, verificado, «confirmamos tu…») cuentan en una oración que habla de un pago, un comprobante, un pedido o una cuenta,
+// salvo las formas de Silvana (§0.2 y §0.4): «está siendo verificado por el equipo», «en revisión» y «pago total confirmado antes del despacho» (la política del chat, no un hecho).
+const VX_PAGO_SUELTAS = /^(?:validad|confirmad|acreditad|verificad|acredit|confirm\(amos)/;
+const VX_PAGO_PROMESAS = /prepar|avisa|en camino|llama|escribir|consulto|reservad|reserva|reservamos|\(\?:te\|le\|les\|se\|lo\|la\|ya\)/;
+const VX_PAGO_TEMA = /\b(?:pago|pagos|pagado|pagada|pagaste|pagamos|pagar|transferencia|deposito|abono|dinero|plata|monto|comprobante|pedido|compra|cuenta|cobro|saldo)\b/;
+const VX_PAGO_REVISION = /pago total confirmad|confirmad[oa]s? antes (?:del|de) (?:despacho|envio)|siendo (?:verificad|validad|revisad|comprobad)|en revision|(?:lo|la) (?:verifica|revisa|valida)n?\b|a la espera de (?:la )?(?:verificacion|revision)/;
+let VX_PAGO_SUELTO_RE = null;
+function vxPagoPorRegex(texto) {
+  if (VX_PAGO_AFIRMADO === null) {
+    const alts = vxAlternativas(CB_PROHIBIDAS.source).filter((x) => !VX_PAGO_PROMESAS.test(x));
+    VX_PAGO_AFIRMADO = new RegExp(alts.filter((x) => !VX_PAGO_SUELTAS.test(x)).concat(['\\brecib(?:imos|i|ido)\\s+(?:(?:bs|bob|ars)\\.?\\s*)?\\d', '\\b(?:dinero|plata|pago|transferencia|deposito)\\b[^.!?\\n]{0,30}\\ben nuestra cuenta', '\\b(?:payment|pagamento)\\s+(?:received|confirm|verified|approved|confirmado|recebido)', '\\b(?:pago|transferencia|deposito|abono)s?\\s+(?:ya\\s+)?recib']).join('|'));   // «Recibimos Bs 4.920 por tu televisor»: recibir un importe es un cobro
+    VX_PAGO_SUELTO_RE = new RegExp(alts.filter((x) => VX_PAGO_SUELTAS.test(x)).join('|'));
+  }
+  const n = cbCanon(texto);
+  if (VX_PAGO_AFIRMADO.test(n)) return true;
+  return n.split(/[.!?\n]+/).some((o) => VX_PAGO_SUELTO_RE.test(o) && VX_PAGO_TEMA.test(o) && !VX_PAGO_REVISION.test(o));
+}
+function vxAfirmaPagoRecibido(texto) { return vxPagoPorRegex(texto); }
+// REGLA 2 — alias bancarios, CBU, número de cuenta, enlaces de pago o QR escritos por el modelo. Fuente: Silvana §0.4 («Nunca escribas alias bancarios, enlaces de pago ni QR inventados (los genera el código)»).
+function vxDatosDePagoInventados(texto) {
+  const t = String(texto);
+  const n = cbCanon(t);
+  const digitos = n.replace(/(?<=\d)[\s.-](?=\d)/g, '');
+  if (/\b(?:cbu|cvu)\b[^a-z0-9]{0,6}\d/.test(n) || /\d{20,22}/.test(digitos)) return true;
+  if (/\balias\b\s*(?:es|:|=)?\s*[:=]?\s*[`*_"'«]*[a-z0-9]+(?:[.\-_][a-z0-9]+)+/.test(n) || /\balias\s*[:=]\s*\S+/.test(n)) return true;
+  if (/\b(?:cuenta|nro|numero)\b[^.!?\n]{0,20}\d{6,}/.test(n)) return true;
+  if (/000201\d{6,}|data:image|[\u2580-\u259F]{6,}/.test(t)) return true;
+  return cmEnlacesDe(t).some((e) => /pag|pay|mercadopago|mpago|checkout|cobr|\bqr\b|transfer|tigo|bnb|yape|pix/i.test(e));
+}
+// REGLA 4 — negar ser una IA. Fuente: Silvana §0.4 («nunca niegues ser una IA») y CLAUDE.md, prohibición 4. `vxNiegaIaImplicita` (marca y firma con nombre), las formas de identidad de `RX_RE_IDENTIDAD` (`rxNiegaSerIA`) y
+// `NIEGA_IA_NORMALIZADO`, sin «asesor / equipo humano» ni «personalmente»: Silvana pide ofrecer «un asesor humano» y esas palabras no niegan nada.
+// `NIEGA_IA_NORMALIZADO` sin «asesor / equipo humano» ni «personalmente» (Silvana pide ofrecer «un asesor humano»).
+function vxSinAsesorNorm(texto) {
+  return vcNorm(texto).replace(/\b(?:asesor|asesora|equipo|persona|atencion|agente|ejecutivo|ejecutiva|representante|asistencia|trato|contacto|servicio)s? humano\b/g, ' ').replace(/\bpersonalmente\b/g, ' ');
+}
+function vxNiegaIaSinAsesorHumano(texto) {
+  return NIEGA_IA_NORMALIZADO.test(vxSinAsesorNorm(texto));
+}
+// Red final de `vxSeguro` con el método encendido (19/12/2026): el texto de Haiku sale entero y las dos redes pasan a las formas duras (pago acreditado e IA, con la expresión de core), SIN «asesor humano» ni las promesas («lo confirmo con recepción»), que respalda el pase con recepción (Silvana §0.4 y §5).
+// Une las dos partes de un prompt que pasa del tope de 20000 caracteres por clave (cada una, una lista de líneas); sin la segunda, error en voz alta.
+function vxPromptEnPartes(a, b) {
+  if (!Array.isArray(b) || b.length === 0 || b.some((l) => typeof l !== 'string')) throw new Error('Falta el dato «promptVozB» (lista de líneas) en los datos del comercio');
+  return a.join('\n') + '\n' + b.join('\n');
+}
+let VX_METODO_LIBRE = false;   // lo fija `vxContexto` (dato `textoLibreParaTodos`)
+function vxSeguroLibre(t, conIA) {
+  if (vxNiegaIaSinAsesorHumano(t) || vxPagoPorRegex(t)) return ctConIA(vdTextoFijo('saludoMinimo'));
+  return conIA ? ctConIA(t) : t;
+}
+function vxNiegaSerIA(texto) {
+  return vxNiegaIaImplicita(texto) || rxNiegaSerIA(texto) || vxNiegaIaSinAsesorHumano(texto);
+}
+// MÉTODO DEL TEXTO LIBRE (orden de Andres, 19/12/2026): el texto de Haiku sale ENTERO, sin pulir, recortar ni exigir respaldo por oración, con SOLO estas 5 reglas (fuente de cada una en su función):
+//   1. pago acreditado (`vxAfirmaPagoRecibido`); 2. datos de pago inventados (`vxDatosDePagoInventados`); 3. precio distinto del catálogo vivo, que se CORRIGE (abajo; Silvana §0.4: «Usa únicamente los precios vigentes del
+//   catálogo vivo… Nunca inventes precios»); 4. negar ser una IA (`vxNiegaSerIA`); 5. la promesa de recepción: el texto sale entero y el turno pasa con recepción (aviso + botón, `vxUtilSinGestion`; Silvana §0.4 y §5 y CLAUDE.md,
+//   «toda promesa sin respaldo se cumple»). Las demás cifras (BTU, litros, meses, W, pulgadas…) no se filtran. `tmLimpiar` (entidades HTML) y `mtNombrarIds` (un id se escribe con su nombre) no filtran: solo limpian.
+// MÉTODO DEL TEXTO LIBRE (orden de Andres, 19/12/2026): el texto de Haiku sale ENTERO, sin pulir, recortar ni exigir respaldo por oración, con SOLO estas 5 reglas (fuente de cada una en su función):
+//   1. pago acreditado (`vxAfirmaPagoRecibido`); 2. datos de pago inventados (`vxDatosDePagoInventados`); 3. precio distinto del catálogo vivo, que se CORRIGE (abajo; Silvana §0.4: «Usa únicamente los precios vigentes del
+//   catálogo vivo… Nunca inventes precios»); 4. negar ser una IA (`vxNiegaSerIA`); 5. la promesa de recepción: el texto sale entero y el turno pasa con recepción (aviso + botón, `vxUtilSinGestion`; Silvana §0.4 y §5 y CLAUDE.md,
+//   «toda promesa sin respaldo se cumple»). Las demás cifras (BTU, litros, meses, W, pulgadas…) no se filtran. `tmLimpiar` (entidades HTML) y `mtNombrarIds` (un id se escribe con su nombre) no filtran: solo limpian.
+// La regla de precios de Andres (19/12/2026): el teléfono +54 ve ARS, cualquier otro ve Bs, y la OTRA moneda solo si el cliente la pide (nunca USD). `mercado` es el del remitente ('AR' o 'BO').
+function vxPideOtraMoneda(textoCliente, mercado) {
+  const n = String(textoCliente === undefined || textoCliente === null ? '' : textoCliente).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (/\b(?:otra|distinta) moneda\b|\bcambi(?:ar|a|e|en)\b.{0,20}\bmoneda\b/.test(n)) return true;
+  return mercado === 'AR' ? /\b(?:bs|bob|boliviano|bolivianos)\b/.test(n) : /\b(?:peso|pesos|ars|argentino|argentinos)\b/.test(n);
+}
+// REGLA 6 del método (orden de Andres del 19/12/2026: NUNCA en USD): un importe en dólares (USD, US$, U$S, «dólares» con cifra, o «$» con cifra en una oración que habla de dólares) no sale. El «$» solo es el peso argentino (ARS): no cuenta.
+function vxMencionaDolares(texto) {
+  const t = String(texto === undefined || texto === null ? '' : texto).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const mon = String.raw`(?:usd|us\s?\$|u\$s|u\$d|dolar(?:es)?)`;
+  if (new RegExp(String.raw`\d\s*` + mon + String.raw`(?![a-z])|(?<![a-z])` + mon + String.raw`\s*[:=-]?\s*\$?\s*\d`).test(t)) return true;
+  return t.split(/[.!?\n]+(?=\s|$)/).some((o) => /(?<![a-z])(?:usd|dolar(?:es)?)(?![a-z])/.test(o) && /\$\s*\d/.test(o));
+}
+function vxRedaccionLibre(texto, textoCliente, c) {
+  const crudo = typeof texto === 'string' ? mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles) : '';
+  if (crudo === '' || crudo.length > 4000) return '';   // 4000: el tope del cuerpo de un mensaje de texto de WhatsApp (límite técnico de Meta)
+  if (vxAfirmaPagoRecibido(crudo) || vxDatosDePagoInventados(crudo) || vxNiegaSerIA(crudo) || vxMencionaDolares(crudo)) return '';   // regla 6: orden de Andres del 19/12/2026, NUNCA en USD
+  // REGLA 3: el importe de una pieza que contradice su precio vivo se cambia por el del catálogo; el que no se puede atribuir a una pieza y no es el precio de ninguna (o es de otra moneda) deja el texto al código.
+  const precios = vxPreciosPorMoneda(c);
+  const corregido = rxCorregirPrecios(crudo, vxPiezasConPrecios(c), (cent, mon) => vcMonto(cent, mon), precios);
+  for (const [re, mon] of [[/(?:\bbs\.?\s*|\bbob\s*)(\d(?:[\d.,]{0,14}\d)?)|(\d(?:[\d.,]{0,14}\d)?)\s*(?:bs\b\.?|bob\b|bolivianos?)/gi, 'BOB'], [/(?:\bars\s*|\$\s*)(\d(?:[\d.,]{0,14}\d)?)|(\d(?:[\d.,]{0,14}\d)?)\s*(?:ars\b|pesos?\b)/gi, 'ARS']]) {
+    let m;
+    while ((m = re.exec(corregido)) !== null) { const cent = mtCentavos(m[1] || m[2]); if (cent === null || precios[mon].indexOf(cent) < 0) return ''; }
+  }
+  return rxFormatearImportes(corregido, precios, (cent, mon) => vcMonto(cent, mon));   // formato del sistema sin tocar la puntuación ni el resto del texto
+}
 // Negación IMPLÍCITA de ser una IA (prohibición 4): la expresión de la marca y la firma con nombre propio, con los datos del comercio. Sin esos datos, falla en voz alta (no pasa nada sin revisar).
 let VX_NIEGA_IA_IMPLICITA = null;
 function vxNiegaIaImplicita(texto) {
@@ -77,9 +188,11 @@ function vxNiegaIaImplicita(texto) {
 // una 1.ª persona que actúa con alguien; `rxPrometeGestion`), la promesa SE CUMPLE: el turno pasa con recepción (aviso + botón, `no_sabe`, sin abrir la ventana de 2 h), con el pedido vacío o en curso.
 // Lo que informa (`rxSoloInforma`), por TODAS las redes (`vxTextoLibre` con el pedido vacío, `vxRedaccionAmpliada` con uno en curso), sale en el mismo mensaje.
 // Esta red vive aquí y no en `vxSeguro` (N2): todo texto del MODELO pasa por `vxRedaccionAmpliada`, y `vxSeguro` también recibe los textos fijos del código, que sí tienen respaldo (aviso o botón).
-function vxPrometeGestion(texto) { return typeof texto === 'string' && rxPrometeGestion(texto, vdDato('palabrasNoNombre')); }
+// REGLA 5 del método (promesa de recepción): además, «ya avisé a recepción» (pretérito, que Silvana §0.4 también nombra), solo con el método encendido (`VX_METODO_LIBRE`, lo fija `vxContexto`).
+function vxPrometeGestion(texto) { return typeof texto === 'string' && (rxPrometeGestion(texto, vdDato('palabrasNoNombre')) || (typeof VX_METODO_LIBRE !== 'undefined' && VX_METODO_LIBRE === true && /\b(?:ya (?:le |les )?avis(?:e|amos)|avis(?:e|amos) a (?:recepcion|el equipo|la tienda)|(?:lo|la|los|las|te lo|se lo) (?:confirm|consult|verific|valid)\w* (?:con )?(?:nuestro |el |la )?(?:equipo(?: de recepcion)?|recepcion|tienda))\b/.test(vcNorm(texto)))); }
 function vxUtilSinGestion(texto, textoCliente, c, vacio, propuestas) {
-  if (!vxTextoLibreHabilitado(c)) return '';   // fuera de la lista de prueba no sale texto del modelo junto al pase (main)
+  if (!vxTextoLibreHabilitado(c)) return '';
+  if (vxMetodoLibre(c)) return vxRedaccionLibre(texto, textoCliente, c);   // REGLA 5 del método: el texto de Haiku ENTERO, con sus datos; el pase le da el aviso y el botón (mismo mensaje, `rxConTextoUtil`)   // fuera de la lista de prueba no sale texto del modelo junto al pase (main)
   const resto = rxSoloInforma(texto, vdDato('palabrasNoNombre'));
   if (resto === '') return '';
   return vacio ? vxTextoLibre(resto, textoCliente, c, propuestas) : vxRedaccionAmpliada(resto, textoCliente, c);
@@ -106,7 +219,8 @@ function vxNiegaLoQueHay(texto, c) {
 }
 // n.º 7: el texto del modelo con el pedido VACÍO y sin cambio, o '' si no puede salir (entonces responde el código, como antes).
 function vxTextoLibre(texto, textoCliente, c, propuestas) {
-  if (!vxTextoLibreHabilitado(c)) return '';   // fuera de la lista de prueba: responde el código (main)
+  if (!vxTextoLibreHabilitado(c)) return '';
+  if (vxMetodoLibre(c)) return typeof texto === 'string' && texto.trim() !== '' ? vxRedaccionLibre(texto, textoCliente, c) : '';   // método del texto libre: entero, con la lista cerrada de 5 reglas   // fuera de la lista de prueba: responde el código (main)
   if (typeof texto !== 'string' || texto.trim() === '') return '';
   // Una línea que no es una pieza vendible es una pieza inventada: su texto no sale.
   if (Array.isArray(propuestas) && propuestas.some((l) => !l || typeof l !== 'object' || typeof l.id !== 'string' || !c.vendibles.some((v) => v.id === l.id))) return '';

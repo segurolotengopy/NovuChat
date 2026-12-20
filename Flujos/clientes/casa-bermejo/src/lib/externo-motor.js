@@ -1,9 +1,7 @@
 // =============================================================================
 // BM-VENTA (prefijos `bm`): la decisión de la venta de un comercio con catálogo externo, PURA y compartida (B3b). Derivada de `walisuma/src/lib/wl-venta.js` (HUECO declarado en PROPIO.md)
 // =============================================================================
-// Se pega DESPUÉS de `bm.js` (datos, textos y ficha) en todos los nodos `todo`. «Armar avisos» y «Armar mensajes» llaman a `vxResolver` con las MISMAS entradas, así que deciden lo mismo: el aviso al comercio se arma
-// antes de saber si salió, y el texto al cliente después. Los nodos que lo llaman llevan además los paquetes `mensajes` y `filtro` (los `cm*`).
-//
+// Se pega DESPUÉS de `bm.js` (datos, textos y ficha) en todos los nodos `todo`. «Armar avisos» y «Armar mensajes» llaman a `vxResolver` con las MISMAS entradas, así que deciden lo mismo: el aviso al comercio se arma antes de saber si salió, y el texto al cliente después. Los nodos que lo llaman llevan además los paquetes `mensajes` y `filtro` (los `cm*`).
 // EL MODELO CONVERSA Y PROPONE; EL CÓDIGO CALCULA Y DECIDE:
 //   - las líneas del pedido salen de `vcLineas` (ids contra el catálogo vendible; cualquier precio, total o descuento del modelo se ignora; 30 líneas y 50 unidades por producto);
 //   - el total es `vcTotalCentavos` de esas líneas (nunca suma envío) y el monto del QR sale de ahí, jamás del modelo ni del cliente;
@@ -297,6 +295,7 @@ function vxParaMemoria(t) {
 // -----------------------------------------------------------------------------
 // El contexto del turno y la decisión
 // -----------------------------------------------------------------------------
+function vxOtrosVendibles(from, ahora, base, texto) { const mercado = ceMercadoDePrefijo(from) || 'BO'; const r = vxCatalogo(cnPrimero('Traer catálogo del otro mercado'), ahora, base, mercado === 'AR' ? 'BO' : 'AR'); return r.ok === true && vxPideOtraMoneda(texto, mercado) ? r.vendibles : []; }   // nodo «Traer catálogo del otro mercado» (19/12/2026): SOLO si el cliente pidió la otra moneda; si no, vacío
 function vxContexto() {
   const cfg = cnCfg();
   const base = cnPrimero('Config base') || {};
@@ -309,11 +308,10 @@ function vxContexto() {
   const panel = pnlPanelDe(cnPrimero('Traer configuración'));
   const mercado = ceMercadoDePrefijo(from) || 'BO';   // otro país: se atiende como Bolivia (decisión de Andres, 20/11/2026)
   const catalogo = vxCatalogo(cnPrimero('Traer catálogo'), ahora, base, mercado);
-  const catalogoOtro = vxCatalogo(cnPrimero('Traer catálogo del otro mercado'), ahora, base, mercado === 'AR' ? 'BO' : 'AR');   // solo para que el modelo vea el precio en las dos monedas; si no corrió o no se pudo leer, ve solo el de este mercado
-  VX_SALUDO_CON_IA = base.saludoConIA !== false && base.saludoConIA !== 'false';   // dato del comercio: cómo se presenta (ver `vxSeguro`)
+  VX_SALUDO_CON_IA = base.saludoConIA !== false && base.saludoConIA !== 'false'; VX_METODO_LIBRE = vxMetodoLibre({ base: base });   // dato del comercio: cómo se presenta (ver `vxSeguro`)
   return {
     cfg: cfg, base: base, t: t, puerta: puerta, plan: plan, from: from, ahora: ahora, panel: panel, catalogo: catalogo, mercado: mercado, respCatalogo: cnPrimero('Traer catálogo'),
-    vendibles: catalogo.ok === true ? catalogo.vendibles : [], vendiblesOtroMercado: catalogoOtro.ok === true ? catalogoOtro.vendibles : [], cobro: pnlCobro(panel), modos: vxModos(base), enlace: ttEnlaceConPais(vxEnlaceCatalogo(base, panel), mercado),   // con `pais=ar` o `pais=bo` según el prefijo del remitente (código, nunca el modelo)
+    vendibles: catalogo.ok === true ? catalogo.vendibles : [], vendiblesOtroMercado: vxOtrosVendibles(from, ahora, base, plan.textoCliente || t.texto), cobro: pnlCobro(panel), modos: vxModos(base), enlace: ttEnlaceConPais(vxEnlaceCatalogo(base, panel), mercado),   // con `pais=ar` o `pais=bo` según el prefijo del remitente (código, nunca el modelo)
     ficha: CN_TENANT.fichaVigente(cnFichaDe(cnMapaDeFichas(false).mapa, from), ahora),
     // Se completa en «Armar mensajes»: ¿el servidor cerró el cobro abierto? (undefined mientras no se llamó)
     cancelo: undefined,

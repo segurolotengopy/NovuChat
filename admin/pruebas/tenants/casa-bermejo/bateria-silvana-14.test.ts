@@ -55,9 +55,10 @@ describe('1. +54: «Asén envío a bueno aire» confirma el envío a Argentina',
     expect(dicho(t)).not.toMatch(PROHIBIDO);
   });
   // Ajuste 5 (clasificador del catálogo solo para pedidos puros; lista de exclusión) y ajuste 7 (con carrito vacío sale el texto del modelo): agentes F (decidir-turno) y E (externo-modelo).
-  it('AFIRMA: sale la respuesta del modelo sobre el envío a Argentina (pasero y Aguas Blancas)', () => {
+  it('AFIRMA: sale la respuesta sobre el envío a Argentina (solo las 5 empresas; corrección de Silvana del 19/12/2026: sin pasero ni Aguas Blancas)', () => {
     const t = hablar(mundoAr({ modeloDice: r }), ARGENTINO, mTexto('Asén envío a bueno aire'));
-    expect(dicho(t)).toMatch(/Aguas Blancas/);
+    expect(dicho(t)).toMatch(/Andreani, Buspack, Centerpack, Balut o Flecha Carga/);
+    expect(dicho(t)).not.toMatch(/Aguas Blancas|Vía Cargo|pasero/i);
   });
 });
 
@@ -166,10 +167,10 @@ describe('6. comparativa por precio con frío y calor e instalación', () => {
 describe('7. pasero y precio final', () => {
   const r = regla((x) => (/pasero/i.test(x) ? modelo('El pasero puede ser tuyo o coordinamos uno de confianza hasta Aguas Blancas. El precio de la web es solo el del equipo; el envío y el pasero van aparte.') : null));
   // Ajustes 5 y 7: agentes E y F.
-  it('AFIRMA: explica el pasero y que el precio de la web es del equipo', () => {
+  it('AFIRMA: con «pasero» pasa con recepción (aviso + botón), no explica el pasero (corrección de Silvana del 19/12/2026)', () => {
     const t = hablar(mundoAr({ modeloDice: r }), ARGENTINO, mTexto('Qué costo tiene el pasero? El precio de la web es final?'));
-    expect(dicho(t)).toMatch(/pasero/);
-    expect(dicho(t)).toMatch(/solo el del equipo/);
+    expect(((t.porNodo['Decidir turno'] ?? [])[0]?.['plan'] ?? {})).toMatchObject({ tipo: 'derivar', motivo: 'quiere_hablar' });
+    expect(t.avisos).toHaveLength(1);
   });
   // Hoy la pregunta sin pedido cae en el saludo con el menú. Ajuste 5, agente F.
   it('NEGADO: «pasero» no se busca como producto ni saca el menú', () => {
