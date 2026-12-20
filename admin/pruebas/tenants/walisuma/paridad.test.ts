@@ -17,7 +17,7 @@ import { PRODUCCION, CARPETA } from './mundo';
 import { TABLA_DE_PLANES } from './derivacion';
 import {
   DIFERENCIAS_DECLARADAS, GUIONES, GUIONES_PENDIENTES, canonico, comparar, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
-  asignacionesConLosDatosDeHoy, conLosDatosDeHoy, type DiferenciaDeclarada, type Huella, type ResultadoGuion,
+  asignacionesConLosDatosDeHoy, conLosDatosDeHoy, VALOR_CIERRES_POR_TIENDA, type DiferenciaDeclarada, type Huella, type ResultadoGuion,
 } from './paridad';
 
 // ------------------------------------------------------------------------------------------------ las dos copias
@@ -31,7 +31,7 @@ const clonar = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 // ------------------------------------------------------------------------------------------------ lo que la Etapa 2 declara que cambia en los bytes
 /** Los datos del comercio que salieron del código a «Config base» (Etapa 2, 30/11/2026), las claves `opcionesComunes` (Etapa 3a) y `frases` (Etapa 3b), 01/12/2026, y `ficha` (Etapa 6, 02/12/2026: la clave de la ficha y el pin de ubicación, que salen del código) y `redaccion` (Etapa 7a, 03/12/2026: tope, oraciones y piezas que parecen pago de la redacción del modelo), en el orden del manifiesto. */
-const CLAVES_DE_LA_ETAPA = ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'marcaParaNegacion', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases', 'tiendas', 'codigosDelPedido', 'piezasDelPedidoNuevo', 'unidadesCorporativas', 'ficha', 'redaccion', 'escenasDeCampana', 'imagenesDeProducto', 'identidad'];
+const CLAVES_DE_LA_ETAPA = ['promptVoz', 'palabrasCatalogo', 'textos', 'derivacionIntros', 'motivosAviso', 'frasesProhibidasVoz', 'palabrasNoNombre', 'marcaParaNegacion', 'palabraSinPrecio', 'botonDerivacion', 'opcionesComunes', 'frases', 'tiendas', 'codigosDelPedido', 'piezasDelPedidoNuevo', 'unidadesCorporativas', 'ficha', 'redaccion', 'escenasDeCampana', 'imagenesDeProducto', 'identidad', 'piezasDestacadas', 'envioExterior'];
 /** Los nodos cuyo CÓDIGO cambia: los que llevan pegada la librería `wl.js` (que ya no trae los datos). Ningún otro nodo ni ninguna otra propiedad cambia. */
 const NODOS_CON_CODIGO_DECLARADO = ['Carga de entrada', 'Config del negocio', 'Normalizar entrada', 'Puerta del turno', 'Armar mensajes', 'Resumen del turno', 'Decidir turno', 'Interpretar lectura', 'Armar avisos'];
 const DATOS_DE_LA_ETAPA = JSON.parse(readFileSync(new URL('../../../scripts/datos/walisuma/config-base.json', import.meta.url), 'utf8')) as Record<string, unknown>;
@@ -111,7 +111,12 @@ function diferenciasConLaCopia(ahoraConFoto: Flujo): string[] {
       // Excepción del PR 1195: el código común del miniCRM embebido; solo si el nodo lo llevaba y lo sigue llevando.
       if (k === 'jsCode' && esNodoDelCrm(String(a[k])) && esNodoDelCrm(String(b[k]))) continue;
       if (nombre === 'Config base' && k === 'assignments') {
-        const la = ((a[k] as J)['assignments'] as J[]); const lb = ((b[k] as J)['assignments'] as J[]);
+        const la = ((a[k] as J)['assignments'] as J[]);
+        // 19/12/2026 (tanda 2, P8): admite UNA asignación más, `horarioCierresPorTienda` (el cierre del sábado por tienda), con el valor de los datos de hoy y entre las de la configuración; se quita para comparar el resto igual que siempre.
+        const todas = ((b[k] as J)['assignments'] as J[]);
+        const cierres = todas.filter((x) => x['name'] === 'horarioCierresPorTienda');
+        if (cierres.length !== 1 || jsonDe(cierres[0]) !== jsonDe({ id: 'cb_horarioCierresPorTienda', name: 'horarioCierresPorTienda', type: 'string', value: VALOR_CIERRES_POR_TIENDA })) d.push('Config base: la asignación nueva `horarioCierresPorTienda` no es exactamente la declarada');
+        const lb = todas.filter((x) => x['name'] !== 'horarioCierresPorTienda');
         if (jsonDe({ ...(a[k] as J), assignments: [] }) !== jsonDe({ ...(b[k] as J), assignments: [] })) d.push('Config base: cambió algo de las asignaciones fuera de la lista');
         // 19/12/2026: SOLO `contactoAviso`, `horarioTiendas` y `horarioDias` pueden valer lo que dicen los datos de hoy (horario con el sábado); cualquier otro valor existente, o esos tres con otro valor, se delata.
         if (jsonDe(asignacionesConLosDatosDeHoy(la)) !== jsonDe(lb.slice(0, la.length))) d.push('Config base: cambió una asignación que ya existía');

@@ -147,7 +147,10 @@ describe('Casa Bermejo no cambia de conducta con P3', () => {
     for (const j of ['casa-bermejo.json', 'casa-bermejo.prueba.json']) {
       const codigo = leer(`Flujos/clientes/casa-bermejo/${j}`);
       expect(codigo.match(/(?<!function )\b(peCrearEntrega|pedCrear)\(/g) ?? [], j).toEqual([]);
-      expect(codigo, j).not.toMatch(/pinReemplazaDireccion|vdPinReemplazaDireccion/);
+      // Bermejo incluye la pieza `entrega.js` (que define la opción, apagada por omisión), pero ninguna de las dos formas que la ENCIENDEN:
+      // el lector de la capa de venta y una clave `pinReemplazaDireccion` en sus opciones.
+      expect(codigo, j).not.toMatch(/vdPinReemplazaDireccion/);
+      expect(codigo, j).not.toMatch(/pinReemplazaDireccion['"]?\s*:\s*true/);
     }
   });
   it('NEGADO: sin `opciones` (como lo usa cualquier otro comercio), un pin NO reemplaza la dirección; con la opción apagada tampoco; encendida, sí', () => {
