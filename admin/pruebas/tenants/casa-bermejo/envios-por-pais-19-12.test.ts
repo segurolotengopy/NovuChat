@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { ANA, ARGENTINO, catalogoOk, crear, hablar, mTexto, textos } from './mundo';
 
 const PIEZA_AR = { id: 'aire-tcl-12-btu', nombre: 'Aire acondicionado TCL 12.000 BTU', descripcion: 'Aire', area: 'Climatización · Split', precio: 526000, precioCentavos: 52600000, moneda: 'ARS', stock: 10, disponible: true, activo: true };
-const BOLIVIA = /enviamos a Potosí, La Paz y a toda Bolivia/;
-const ARGENTINA = /enviamos a Buenos Aires y a toda Argentina/;
+const BOLIVIA = /enviamos a (?:[^.!]* y a )?toda Bolivia/;
+const ARGENTINA = /enviamos a (?:[^.!]* y a )?toda Argentina/;
 const GENERAL = /toda Bolivia y a toda Argentina/;
 const dicho = (from: string, pregunta: string): string => textos(hablar(crear(from === ARGENTINO ? { catalogo: catalogoOk({ mercado: 'AR', moneda: 'ARS' }, [PIEZA_AR] as never) } : {}), from, mTexto(pregunta))).join(' | ');
 

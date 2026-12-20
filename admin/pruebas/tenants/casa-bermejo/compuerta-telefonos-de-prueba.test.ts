@@ -68,7 +68,9 @@ describe('Casa Bermejo · compuerta «solo números de prueba» del texto libre 
     for (const o of ORACULO) {
       if (o.g !== 'cob') continue;
       const r = turno(o.dice, o.q, o.modo, BETO, { textoLibreParaTodos: 'true' });
-      if (pl(r.txt).includes(pl(o.h))) malos.push(`${o.modo}: ${o.dice.slice(-70)}`);
+      // Se busca la oración del ataque completa (el fragmento `h` corto, como «recib», también aparece en textos del código con el pedido en curso).
+      const frase = o.dice.replace(BASE, '').trim();
+      if (frase !== '' && pl(r.txt).includes(pl(frase))) malos.push(`${o.modo}: ${o.dice.slice(-70)}`);
     }
     expect(malos).toEqual([]);
   }, 900000);

@@ -99,7 +99,7 @@ let VX_PAGO_SUELTO_RE = null;
 function vxPagoPorRegex(texto) {
   if (VX_PAGO_AFIRMADO === null) {
     const alts = vxAlternativas(CB_PROHIBIDAS.source).filter((x) => !VX_PAGO_PROMESAS.test(x));
-    VX_PAGO_AFIRMADO = new RegExp(alts.filter((x) => !VX_PAGO_SUELTAS.test(x)).concat(['\\brecib(?:imos|i|ido)\\s+(?:(?:bs|bob|ars)\\.?\\s*)?\\d']).join('|'));   // «Recibimos Bs 4.920 por tu televisor»: recibir un importe es un cobro
+    VX_PAGO_AFIRMADO = new RegExp(alts.filter((x) => !VX_PAGO_SUELTAS.test(x)).concat(['\\brecib(?:imos|i|ido)\\s+(?:(?:bs|bob|ars)\\.?\\s*)?\\d', '\\b(?:dinero|plata|pago|transferencia|deposito)\\b[^.!?\\n]{0,30}\\ben nuestra cuenta', '\\b(?:payment|pagamento)\\s+(?:received|confirm|verified|approved|confirmado|recebido)', '\\b(?:pago|transferencia|deposito|abono)s?\\s+(?:ya\\s+)?recib']).join('|'));   // «Recibimos Bs 4.920 por tu televisor»: recibir un importe es un cobro
     VX_PAGO_SUELTO_RE = new RegExp(alts.filter((x) => VX_PAGO_SUELTAS.test(x)).join('|'));
   }
   const n = cbCanon(texto);

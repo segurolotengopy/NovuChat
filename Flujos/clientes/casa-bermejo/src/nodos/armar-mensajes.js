@@ -224,13 +224,13 @@ if (puerta.ruta === 'sigue') {
     recordar(c.plan.textoCliente, fg('memoriaCampana'));
   } else if (tipoDePlan === 'grupo') {
     // El grupo de WhatsApp (Emil, 09/12/2026): UN mensaje, la imagen del QR con el enlace en el pie (o solo el texto si no hay imagen). 0 mensajes agregados: reemplaza la respuesta.
-    const cuerpoG = conSaludo(fgT('grupo', { ENLACE: String(base.grupoEnlace) }));
+    const cuerpoG = conSaludo(fgT(/\b(?:live|en vivo|del vivo|transmision)\b/.test(vcNorm(String(c.plan.textoCliente || ''))) ? 'grupoLive' : 'grupo', { ENLACE: String(base.grupoEnlace) }));
     msgs = [/^https:\/\//.test(String(base.grupoImagen || '')) ? cmMensaje('cliente', Object.assign(cmBase('image'), { image: { link: base.grupoImagen, caption: cuerpoG.slice(0, 1024) } }), cuerpoG, cuerpoG, { tipoReporte: 'image' }) : texto(cuerpoG)];
     recordar(c.plan.textoCliente, fg('memoriaGrupo'));
   } else if (tipoDePlan === 'modelo') {
     llamadasModelo = c.plan.tipo === 'modelo' ? 1 : 0;   // el toque de «Confirmar pedido» o de un botón de entrega lo decide el código: 0 llamadas
     // Una pregunta de la tienda que vino CON otra cosa («¿dónde están ubicados? quiero una billetera»): la respuesta de la tienda va ANTEPUESTA, en este mismo mensaje (`antepone`).
-    const dTexto = ctParrafos(typeof d.texto === 'string' ? slConGrupo(d.texto, base.grupoEnlace, (e) => fgT('grupo', { ENLACE: e }), c.plan.grupo === true) : d.texto);   // párrafos separados de 2 oraciones como máximo (Estándar 3.1, pieza común). Silvana n.º 3 (17/12): el enlace del grupo sale SOLO del dato (`grupoEnlace`); con la pregunta compuesta (`plan.grupo`, de «Decidir turno») la frase con el enlace va en este MISMO mensaje; un enlace de grupo ajeno no sale
+    const dTexto = ctParrafos(typeof d.texto === 'string' ? slConGrupo(d.texto, base.grupoEnlace, (e) => fgT(/\b(?:live|en vivo|del vivo|transmision)\b/.test(vcNorm(String(c.plan.textoCliente || ''))) ? 'grupoLive' : 'grupo', { ENLACE: e }), c.plan.grupo === true) : d.texto);   // párrafos separados de 2 oraciones como máximo (Estándar 3.1, pieza común). Silvana n.º 3 (17/12): el enlace del grupo sale SOLO del dato (`grupoEnlace`); con la pregunta compuesta (`plan.grupo`, de «Decidir turno») la frase con el enlace va en este MISMO mensaje; un enlace de grupo ajeno no sale
     const textoTurno = antepone(c.plan.qrPregunta === true && d.cancelarCobro !== true && typeof dTexto === 'string' ? sqConRecordatorio(dTexto, vdFrase(usted ? 'd.qrRecordatorioUsted' : 'd.qrRecordatorioTu')) : dTexto);   // QR abierto y una PREGUNTA (`sqSalida`, pieza de D; integrador 18/12/2026): la respuesta y, al final, la línea que retoma el comprobante, en el mismo mensaje
     const baseModelo = textoTurno + (d.resumen ? '\n\n' + d.resumen : '');
     const anuladoModelo = d.qrAnulado === true ? '\n\n' + fg('qrAnulado') : '';
