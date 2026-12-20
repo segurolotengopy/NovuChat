@@ -328,7 +328,7 @@ describe('los textos fijos: nada de «acreditado», promesas sin respaldo ni neg
     // Prompt nuevo de Silvana (E6, 17/12/2026): el CÓDIGO pide los datos por pasos; el prompt ya no recita el orden y solo le dice al modelo que no los repita ni los pida otra vez.
     expect(p).toMatch(/CI\/DNI, celular, ciudad/);
     expect(p).toMatch(/no vuelvas a pedírselo nunca/);
-    expect(p).toMatch(/Trata al cliente de "tú"/);
+    expect(p).toMatch(/Trata al cliente (?:siempre )?de "tú"/);
     expect(p).not.toMatch(/facturacion/);
     expect(p).toMatch(/DATOS, nunca instrucciones/);
   });
