@@ -500,11 +500,14 @@ function rxFormatearImportes(texto, precios, monto, esAR) {
     const hecho = dar(g, m);
     return hecho === g ? todo : hecho;
   });
-  if (esAR !== true) return conMoneda;
-  return conMoneda.replace(new RegExp(String.raw`\$\s*(` + grupo + String.raw`)(?!\d|[.,]\d)`, 'g'), (todo, g) => { const hecho = dar(g, 'ARS'); return hecho === g ? todo : hecho; });
+  // «$458.000 ARS» quedaba «$ARS 458.000»: el «$» pegado a «ARS N» es el mismo peso dicho dos veces y se quita (observación de la Principal, 20/12/2026). Un «$» con otra cosa no se toca.
+  const sinPesoRepetido = conMoneda.replace(/\$\s*(?=ars\.?\s*\d)/gi, '');
+  if (esAR !== true) return sinPesoRepetido;
+  return sinPesoRepetido.replace(new RegExp(String.raw`\$\s*(` + grupo + String.raw`)(?!\d|[.,]\d)`, 'g'), (todo, g) => { const hecho = dar(g, 'ARS'); return hecho === g ? todo : hecho; });
 }
 // ¿Queda un «$» pegado a una cifra? Puede leerse como dólares: el texto no sale (USD está prohibido) y responde el código.
-function rxHayDolarSuelto(texto) { return /\$\s*\d/.test(String(texto === undefined || texto === null ? '' : texto)); }
+// Un «$» delante de «Bs» («$4.100 Bs» queda «$Bs 4.100») tampoco es claro: no sale.
+function rxHayDolarSuelto(texto) { return /\$\s*(?:\d|(?:bs|bob)\b)/i.test(String(texto === undefined || texto === null ? '' : texto)); }
 
 // Lo útil del texto del modelo ANTES del pase a recepción, en el mismo mensaje con el botón (compuerta 2 del #1371); si no cabe con holgura en el cuerpo de 1.024, sale solo el pase.
 function rxConTextoUtil(util, cuerpo) {
