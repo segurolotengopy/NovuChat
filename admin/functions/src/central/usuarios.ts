@@ -56,7 +56,7 @@ export const invitarUsuario = onCall(async (peticion) => {
  */
 export type GanchoAlQuitarUsuario = (tenantId: string, uidDestino: string, quien: string) => Promise<void>;
 
-export const MOTIVO_A_SI_MISMO = 'No puede quitarse a usted mismo. Si necesita dejar este negocio, pídaselo a otro administrador o a NovuChat desde «Reclamos».';
+export const MOTIVO_A_SI_MISMO = 'Usted no puede quitarse a sí mismo de este negocio. Si necesita dejarlo, pídaselo a otro administrador o a NovuChat desde «Reclamos».';
 
 export const crearQuitarUsuario = (gancho?: GanchoAlQuitarUsuario) => onCall(async (peticion) => {
   const datos = peticion.data as Record<string, unknown>;

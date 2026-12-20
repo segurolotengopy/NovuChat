@@ -15,7 +15,7 @@ import { PALETAS, PALETA_POR_DEFECTO, type PaletaId } from '../lib/paletas';
 import { ErrorDeImagen, mensajeDeErrorDeLogo } from '../lib/errorLogo';
 import { decodificarImagen } from '../lib/decodificarImagen';
 import { Pista } from '../componentes/Pista';
-import { motivoGuardarDeshabilitado } from '../lib/motivoGuardar';
+import { AVISO_LECTURA_INTERRUMPIDA, motivoGuardarDeshabilitado } from '../lib/motivoGuardar';
 import { useEnLinea } from '../lib/enLinea';
 import {
   DIAS_SEMANA, DIA_VACIO, MAX_TRAMOS, TRAMO_VACIO, errorDelDia, escribirHorarios, leerHorarios,
@@ -895,6 +895,7 @@ export function Configuracion() {
           return (<>
             <button type="submit" disabled={motivo !== null} aria-describedby={motivo !== null ? 'guardar-motivo' : undefined}>Guardar</button>
             {motivo !== null && <p id="guardar-motivo" className="ayuda" role="status">{motivo}</p>}
+            {cargada && errorLectura && <p className="ayuda alerta" role="alert">{AVISO_LECTURA_INTERRUMPIDA}</p>}
           </>);
         })()}
       </form>

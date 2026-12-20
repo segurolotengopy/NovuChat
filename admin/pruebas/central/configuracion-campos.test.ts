@@ -130,6 +130,8 @@ describe('la pantalla (se lee su fuente)', () => {
     expect(fuente).toContain('const cargada = visibles !== null && cargadoDe === tenantId;');
     expect(fuente).toContain('const motivo = motivoGuardarDeshabilitado({ cargada, enLinea, errorLectura });');
     expect(fuente).toContain('disabled={motivo !== null}');
+    expect(fuente).toContain('cargada && errorLectura');
+    expect(fuente).toContain('AVISO_LECTURA_INTERRUMPIDA');
     expect(fuente).toContain("aria-describedby={motivo !== null ? 'guardar-motivo' : undefined}");
     // Un «no existe» que viene de la memoria del navegador no cuenta como cargado.
     expect(fuente).toMatch(/if \(!d\.exists\(\) && d\.metadata\.fromCache\) return;[\s\S]{0,120}setCargadoDe\(tenantId\);/);

@@ -80,7 +80,7 @@ describe('quitarUsuario: nadie se quita a sí mismo', () => {
   });
 
   it('el motivo es exacto y no tutea', () => {
-    expect(MOTIVO_A_SI_MISMO).toBe('No puede quitarse a usted mismo. Si necesita dejar este negocio, pídaselo a otro administrador o a NovuChat desde «Reclamos».');
+    expect(MOTIVO_A_SI_MISMO).toBe('Usted no puede quitarse a sí mismo de este negocio. Si necesita dejarlo, pídaselo a otro administrador o a NovuChat desde «Reclamos».');
     expect(/(?<![\wáéíóúñ])(tú|tu|tus|puedes|pídelo)(?![\wáéíóúñ])/i.test(MOTIVO_A_SI_MISMO)).toBe(false);
   });
 });

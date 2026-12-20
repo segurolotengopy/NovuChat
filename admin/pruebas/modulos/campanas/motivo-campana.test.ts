@@ -25,6 +25,7 @@ describe('Campanas.tsx: guarda de fuente', () => {
   it('el botón apunta al motivo', () => {
     expect(PANTALLA).toContain('id="campana-motivo"');
     expect(PANTALLA).toContain("aria-describedby={problema ? 'campana-motivo' : undefined}");
+    expect(PANTALLA).toContain("key={motivoEsAlerta(edicion, problema.campo) ? 'alerta' : 'ayuda'}");
   });
   it('NIEGA: el motivo ya no se oculta con la condición vieja', () => {
     expect(PANTALLA).not.toContain('{problema && (edicion.texto.trim() !== \'\'');

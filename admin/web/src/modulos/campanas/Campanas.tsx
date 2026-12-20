@@ -332,7 +332,7 @@ export function Campanas() {
               onChange={(e) => setEdicion({ ...edicion, fin: e.target.value })} />
           </label>
           {problema && (
-            <p id="campana-motivo" className={motivoEsAlerta(edicion, problema.campo) ? 'ayuda alerta' : 'ayuda'}
+            <p id="campana-motivo" key={motivoEsAlerta(edicion, problema.campo) ? 'alerta' : 'ayuda'} className={motivoEsAlerta(edicion, problema.campo) ? 'ayuda alerta' : 'ayuda'}
                role={motivoEsAlerta(edicion, problema.campo) ? 'alert' : undefined}>{problema.texto}</p>
           )}
           <button type="submit" disabled={guardando || problema !== null} aria-describedby={problema ? 'campana-motivo' : undefined}>
