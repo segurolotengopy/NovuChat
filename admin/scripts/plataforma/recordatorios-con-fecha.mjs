@@ -26,7 +26,7 @@
  * SALIDA. 0 hecho, sin cambios o listado · 1 el seco encontró cambios · 2 uso, validación o salvaguarda · 3 error o relectura distinta.
  * COSTO. Listar: 2 lecturas. Seco: 2 lecturas. `--aplicar`: 3 lecturas (alertas, transacción, relectura) y 1 escritura.
  */
-import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { closeSync, fstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { comprobarProyecto } from './aplicar-consola-oculta.mjs';
@@ -65,11 +65,18 @@ function leerArchivo(ruta) {
   if (real === raiz || real.startsWith(raiz + sep)) problemas.push('--archivo: debe estar fuera del repositorio');
   if (!real.endsWith('.json')) problemas.push('--archivo: debe terminar en .json');
   if (problemas.length) return { ok: false, problemas };
-  let tam;
-  try { tam = statSync(real).size; } catch { return { ok: false, problemas: ['--archivo: no se puede leer la ruta'] }; }
-  if (tam > MAX_ARCHIVO) return { ok: false, problemas: ['--archivo: pesa más de 64 KiB'] };
+  // Un solo descriptor: el tamaño y el tipo se miran sobre el mismo archivo que se lee (sin carrera entre comprobar y abrir).
+  let texto;
+  let fd;
+  try {
+    fd = openSync(real, 'r');
+    const st = fstatSync(fd);
+    if (!st.isFile()) return { ok: false, problemas: ['--archivo: debe ser un archivo normal'] };
+    if (st.size > MAX_ARCHIVO) return { ok: false, problemas: ['--archivo: pesa más de 64 KiB'] };
+    texto = readFileSync(fd, 'utf8');
+  } catch { return { ok: false, problemas: ['--archivo: no se puede leer la ruta'] }; } finally { if (fd !== undefined) closeSync(fd); }
   let datos;
-  try { datos = JSON.parse(readFileSync(real, 'utf8')); } catch { return { ok: false, problemas: ['--archivo: no es un JSON válido'] }; }
+  try { datos = JSON.parse(texto); } catch { return { ok: false, problemas: ['--archivo: no es un JSON válido'] }; }
   if (!Array.isArray(datos)) return { ok: false, problemas: ['--archivo: debe contener un arreglo'] };
   const nuevos = [];
   const vistos = new Set();
