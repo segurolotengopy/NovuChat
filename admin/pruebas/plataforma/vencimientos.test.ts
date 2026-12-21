@@ -2,7 +2,7 @@
  * Control de vencimientos (`plataforma/vencimientos.ts`). Escrito negando: lo que NO avisa pesa tanto como lo que sí.
  * Todas las fechas son relativas a `AHORA`, nunca fijas.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
@@ -163,6 +163,92 @@ describe('controlarVencimientos', () => {
   });
 });
 
+describe('recordatorios con fecha en el control', () => {
+  const LUNES = AHORA - 2 * DIA_MS;
+  const rec = (vence: string | null, extra: Record<string, unknown> = {}) => ({
+    que: 'Llave de prueba', vence, renovar: 'Rotarla desde la consola', actualizadoEl: fechaEn(-10), ...extra,
+  });
+  const armar = (items: unknown, opciones: { datos?: DatosDeTenant[]; ahoraMs?: number; denegar?: string[]; sinEnviador?: boolean; falla?: boolean } = {}) => {
+    const enviar = vi.fn(async (_c: { texto: string; html: string; asunto: string }) => undefined);
+    const ping = vi.fn(async () => undefined);
+    const cargarRecordatorios = opciones.falla ? async () => { throw new Error('boom'); } : async () => items;
+    return {
+      enviar, ping,
+      deps: {
+        cargar: async () => opciones.datos ?? [conQr('a-uno', 1)], cargarRecordatorios, denegar: opciones.denegar,
+        enviar: opciones.sinEnviador ? null : (enviar as never), ping, ahoraMs: opciones.ahoraMs ?? AHORA,
+      },
+    };
+  };
+  it('un recordatorio a 3 días y ningún QR: correo con el bloque, ping con cantidades y recordatorios en el resultado', async () => {
+    const { enviar, ping, deps } = armar({ 'rec-uno': rec(fechaEn(3)) });
+    expect(await controlarVencimientos(deps)).toEqual({ revisados: 1, alertas: 1, enviado: true, recordatorios: 1 });
+    const c = enviar.mock.calls[0]![0];
+    expect(c.asunto).toBe('Vencimientos: 1 por atender');
+    expect(c.texto).toContain('Recordatorios con fecha:');
+    expect(c.texto).toContain('- rec-uno: Llave de prueba: vence en 3 día(s). Renovar: Rotarla desde la consola');
+    expect(c.texto).not.toContain('QR de los comercios:');
+    expect(ping.mock.calls).toEqual([['', 'revisados=1 recordatorios=1 alertas=1']]);
+  });
+  it('QR y recordatorios juntos: dos bloques separados por una línea vacía', async () => {
+    const { enviar, deps } = armar({ 'rec-uno': rec(null) }, { datos: [conQr('a-uno', 24)] });
+    await controlarVencimientos(deps);
+    const t = enviar.mock.calls[0]![0].texto;
+    expect(t).toContain('QR de los comercios:\n- a-uno');
+    expect(t).toMatch(/\n\nRecordatorios con fecha:\n- rec-uno: Llave de prueba: falta la fecha/);
+    expect(enviar.mock.calls[0]![0].asunto).toBe('Vencimientos: 2 por atender');
+  });
+  it('NO envía un miércoles con recordatorios lejanos y sin QR, pero sí hace ping de éxito', async () => {
+    const { enviar, ping, deps } = armar({ 'rec-uno': rec(fechaEn(30)) });
+    expect((await controlarVencimientos(deps)).enviado).toBe(false);
+    expect(enviar).not.toHaveBeenCalled();
+    expect(ping.mock.calls).toEqual([['', 'revisados=1 recordatorios=1 alertas=0']]);
+  });
+  it('el lunes: «todo en orden» con los recordatorios revisados', async () => {
+    const { enviar, deps } = armar({ 'rec-uno': rec(fechaEn(30)) }, { ahoraMs: LUNES });
+    await controlarVencimientos(deps);
+    const c = enviar.mock.calls[0]![0];
+    expect(c.asunto).toBe('Vencimientos: todo en orden');
+    expect(c.texto).toContain('(1 comercios y 1 recordatorios revisados)');
+  });
+  it('si leer los recordatorios falla: el correo sale con el QR y la línea del fallo, luego /fail y nunca el ping de éxito', async () => {
+    const { enviar, ping, deps } = armar(undefined, { datos: [conQr('a-uno', 24)], falla: true });
+    await expect(controlarVencimientos(deps)).rejects.toThrow('recordatorios_fallo');
+    const t = enviar.mock.calls[0]![0].texto;
+    expect(t).toContain('a-uno');
+    expect(t).toContain('No se pudieron leer los recordatorios con fecha hoy.');
+    expect(ping.mock.calls).toEqual([['/fail', 'recordatorios_fallo']]);
+  });
+  it('un recordatorio vencido SIN enviador: sin_enviador y /fail', async () => {
+    const { ping, deps } = armar({ 'rec-uno': rec(fechaEn(-2)) }, { sinEnviador: true });
+    await expect(controlarVencimientos(deps)).rejects.toThrow('sin_enviador');
+    expect(ping.mock.calls).toEqual([['/fail', 'barrido_fallo']]);
+  });
+  it('privacidad: un texto vetado o con forma de dominio sale como «(texto retenido)»; uno con forma de teléfono ni llega (mal escrito)', async () => {
+    const { enviar, deps } = armar({
+      'rec-uno': rec(fechaEn(2), { que: 'Cuenta de palabra-vetada' }),
+      'rec-dos': rec(fechaEn(2), { renovar: 'Entrar a panel.ejemplo.com' }),
+      'rec-tres': rec(fechaEn(2), { renovar: 'Llamar al 7123456' }),
+    }, { denegar: ['palabra-vetada'] });
+    await controlarVencimientos(deps);
+    const c = enviar.mock.calls[0]![0];
+    expect(c.texto).toContain('- rec-uno: (texto retenido): vence en 2 día(s). Renovar: Rotarla desde la consola');
+    expect(c.texto).toContain('- rec-dos: Llave de prueba: vence en 2 día(s). Renovar: (texto retenido)');
+    // El detector del servidor es la segunda barrera: lo que ya es inválido por forma el módulo puro lo marca mal escrito.
+    expect(c.texto).toContain('- rec-tres: el recordatorio está mal escrito;');
+    for (const prohibido of ['palabra-vetada', '7123456', 'ejemplo.com']) expect(c.texto + c.html + c.asunto).not.toContain(prohibido);
+  });
+  it('SIN cargarRecordatorios: mismas claves, mismo ping, mismo texto que antes (no regresión)', async () => {
+    const ping = vi.fn(async () => undefined);
+    const enviar = vi.fn(async (_c: { texto: string; asunto: string }) => undefined);
+    const r = await controlarVencimientos({ cargar: async () => [conQr('a-uno', 1)], enviar: enviar as never, ping, ahoraMs: LUNES });
+    expect(Object.keys(r).sort()).toEqual(['alertas', 'enviado', 'revisados']);
+    expect(ping.mock.calls).toEqual([['', 'revisados=1 alertas=0']]);
+    expect(enviar.mock.calls[0]![0].texto).toContain('Ningún QR vence en los próximos 7 días (1 comercios revisados).');
+    expect(armarCorreoVencimientos([], 3, AHORA).asunto).toBe('Vencimientos: todo en orden');
+  });
+});
+
 describe('ping de Healthchecks', () => {
   it('NO hace ping si el secreto no empieza por https://hc-ping.com/', async () => {
     for (const v of ['PENDIENTE-DE-CARGAR', '', 'http://hc-ping.com/x', 'https://otro.example/hc-ping.com/x', 'https://hc-ping.com/', ' https://hc-ping.com.malo.example/x']) {
@@ -193,5 +279,25 @@ describe('fuente', () => {
     const f = readFileSync(join(aqui, '..', '..', 'functions', 'src', 'plataforma', 'alertaOperativa.ts'), 'utf8');
     expect(f).toContain("defineSecret('ALERTAS_PING_VENCIMIENTOS')");
     expect(f).toContain('VENCIMIENTOS_FALLO');
+  });
+  it('recordatoriosConFecha.ts no importa nada, no usa enumeraciones ni propiedades de parámetro y no nombra clientes', () => {
+    const f = readFileSync(join(aqui, '..', '..', 'functions', 'src', 'plataforma', 'recordatoriosConFecha.ts'), 'utf8');
+    expect(f).not.toMatch(/^import/m);
+    expect(f).not.toMatch(/walisuma|bermejo|bellido|q'?taco|rroca|platinum|novutienda|seguro/i);
+    expect(f).not.toMatch(/\d{10,}/);
+    expect(f).not.toMatch(/\benum\b/);
+    expect(f).not.toMatch(/constructor\(readonly/);
+  });
+  it('un solo onSchedule en la carpeta, sin WhatsApp, y la función programada pasa el cargador', () => {
+    const dir = join(aqui, '..', '..', 'functions', 'src', 'plataforma');
+    const con = readdirSync(dir).filter((n) => n.endsWith('.ts') && /onSchedule\(/.test(readFileSync(join(dir, n), 'utf8')));
+    expect(con).toEqual(['alertaOperativa.ts']);
+    expect((readFileSync(join(dir, 'alertaOperativa.ts'), 'utf8').match(/onSchedule\(/g) ?? [])).toHaveLength(1);
+    // `vencimientos.ts` ya nombra «WhatsApp» en el texto del QR de Meta (Entrega 1): ahí solo se prohíbe llamar a la API.
+    expect(readFileSync(join(dir, 'vencimientos.ts'), 'utf8')).not.toMatch(/graph\.facebook|\/messages/i);
+    expect(readFileSync(join(dir, 'recordatoriosConFecha.ts'), 'utf8')).not.toMatch(/graph\.facebook|\/messages|whatsapp/i);
+    const a = readFileSync(join(dir, 'alertaOperativa.ts'), 'utf8');
+    expect(a).toContain('cargarRecordatorios');
+    expect(a).toContain("defineSecret('ALERTAS_PING_VENCIMIENTOS')");
   });
 });

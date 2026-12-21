@@ -44,7 +44,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { defineSecret } from 'firebase-functions/params';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { REGION } from '../core/region.js';
-import { cargarDatosDeVencimientos, controlarVencimientos, crearPing } from './vencimientos.js';
+import { cargarDatosDeVencimientos, cargarRecordatorios, controlarVencimientos, crearPing } from './vencimientos.js';
 import { firmaValida } from '../core/seguridad/firma.js';
 import {
   CONTRATO, ErrorAlerta, ErrorContrato, PROYECTO, TIPO_DEL_SERVIDOR, armarCorreo, avisoBloqueado, validarEntrada,
@@ -503,7 +503,8 @@ export const resumenAlertasOperativas = onSchedule(
     let enviar: Enviar | null = null;
     let falloResumen: Error | null = null;
     let falloConfiguracion: unknown = null;
-    try { enviar = enviadorConfigurado(await configuracion()); } catch (error) { falloConfiguracion = error ?? new Error('configuracion'); }
+    let denegar: string[] = [];
+    try { const c = await configuracion(); enviar = enviadorConfigurado(c); denegar = c.denegar; } catch (error) { falloConfiguracion = error ?? new Error('configuracion'); }
     if (falloConfiguracion) {
       // Como antes, el error de la configuración sube (y se reintenta); pero el control avisa su falla por el ping.
       await crearPing(ALERTAS_PING_VENCIMIENTOS.value())?.('/fail', 'configuracion_fallo');
@@ -522,9 +523,9 @@ export const resumenAlertasOperativas = onSchedule(
     }
     try {
       const r = await controlarVencimientos({
-        cargar: cargarDatosDeVencimientos, enviar, ping: crearPing(ALERTAS_PING_VENCIMIENTOS.value()), ahoraMs: Date.now(),
+        cargar: cargarDatosDeVencimientos, cargarRecordatorios, denegar, enviar, ping: crearPing(ALERTAS_PING_VENCIMIENTOS.value()), ahoraMs: Date.now(),
       });
-      console.info(`vencimientos: revisados=${r.revisados} alertas=${r.alertas} enviado=${r.enviado}`);
+      console.info(`vencimientos: revisados=${r.revisados} recordatorios=${r.recordatorios ?? 0} alertas=${r.alertas} enviado=${r.enviado}`);
     } catch (error) {
       const m = (error as Error).message;
       console.error(`VENCIMIENTOS_FALLO ${/^resend_[a-z0-9_]+$/.test(m) ? m : 'error'}`);
