@@ -39,8 +39,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 21/12/2026: re-fijadas por la pregunta por la garantía con error de tipeo en el cierre (`qdSinTipeo` y `qdEsPregunta` de `consultas-del-cliente.js`; sin cambio de nodos ni de mensajes por conversación).
   // 21/12/2026: re-fijadas por «¿qué televisores smart tienen?» (el rasgo de televisor pasa a consulta libre en `decision-del-turno.js`; solo cambia el código de los nodos, sin cambio de nodos ni de mensajes por conversación).
   // 21/12/2026: re-fijadas al integrar en una rama las tres correcciones del cierre (garantía con error de tipeo, smart TV y el rótulo de la ciudad).
-  'casa-bermejo.json': '311df622-e576671d-b7338dbe-7851fdd5-323c4a23-1b0f6417-a84a53dd-d4b116f9'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '6c222715-492b9c7b-a9d37fc2-24de2432-21c1f436-0ff5c895-9b90204b-be166941'.replace(/-/g, ''),
+  // 21/12/2026: re-fijadas por «Responde y vuelve a pedir» (botón de Andres: una pregunta en el cierre la contesta el asistente y el mismo mensaje repite el paso; solo cambia el código de los nodos, sin cambio de nodos ni de mensajes por conversación).
+  'casa-bermejo.json': '60c62e57-a540066b-9ea98091-e0826836-4b37d68a-be380920-a5f5e55d-66b62a03'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '2c82d1ea-364fa457-1e322213-bfb100a2-ed1946f7-a8b50853-42fb44b8-b56473f3'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
