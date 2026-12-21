@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { TextoSeguro } from './TextoSeguro';
 import { RetomarConversacion } from './RetomarConversacion';
 import {
-  AVISO_SIN_SALIDA, AVISO_TOMAR, ESPERA_CAMBIO_MS, cambioVisible, codigoDeError, detallesDeError, etiquetaPersona, textoErrorTurno, textoEstadoTurno,
+  AVISO_SIN_SALIDA, avisoTomar, ESPERA_CAMBIO_MS, cambioVisible, codigoDeError, detallesDeError, etiquetaPersona, textoErrorTurno, textoEstadoTurno,
   TEXTO_ESPERANDO_CLIENTE, type Acciones, type CapaTurno, type ContextoDeAviso, type SituacionTurno, type Turno,
 } from '../lib/turno';
 
@@ -33,6 +33,8 @@ export interface PropsBarraTurno {
   sinEstado?: boolean;
   /** Tarifa, titularidad y línea (para el aviso de costo de «Retomar»); cualquiera puede faltar. */
   aviso?: ContextoDeAviso;
+  /** Minutos de inactividad del comercio para el aviso de «Tomar»; ausente = 30. */
+  minutosInactividad?: number;
 }
 
 export function BarraTurno(p: PropsBarraTurno) {
@@ -94,7 +96,7 @@ export function BarraTurno(p: PropsBarraTurno) {
             title={acciones.habilitados ? undefined : 'El comercio no está activo: no se puede tomar.'}>
             {trabajando === 'tomar' ? 'Tomando…' : 'Tomar conversación'}
           </button>
-          <p id="cv-turno-aviso" className="cv-turno-aviso">{AVISO_TOMAR}</p>
+          <p id="cv-turno-aviso" className="cv-turno-aviso">{avisoTomar(p.minutosInactividad)}</p>
         </>
       )}
 
@@ -108,7 +110,7 @@ export function BarraTurno(p: PropsBarraTurno) {
             title={acciones.habilitados ? undefined : 'El comercio no está activo: no se puede tomar.'}>
             {trabajando === 'tomar' ? 'Tomando…' : 'Tomar conversación'}
           </button>
-          <p id="cv-turno-aviso-ajena" className="cv-turno-aviso">{AVISO_TOMAR}</p>
+          <p id="cv-turno-aviso-ajena" className="cv-turno-aviso">{avisoTomar(p.minutosInactividad)}</p>
         </>
       )}
 

@@ -443,8 +443,8 @@ export function necesitaHumanoDe(f: Ficha, ahora: number): boolean {
  * ¿Responde una persona AHORA? El mismo veredicto del servidor (`turnoVigente` de Core): un turno vencido por inactividad
  * o por la ventana de 24 h, devuelto, ilegible o con fechas rotas es «responde el asistente» (`null`).
  */
-export function turnoDeFicha(f: Pick<Ficha, 'turno' | 'ultimoEntranteEn'>, ahora: number): Turno | null {
-  return turnoDeConversacion(f.turno, f.ultimoEntranteEn, ahora);
+export function turnoDeFicha(f: Pick<Ficha, 'turno' | 'ultimoEntranteEn'>, ahora: number, inactividadMs?: number): Turno | null {
+  return turnoDeConversacion(f.turno, f.ultimoEntranteEn, ahora, inactividadMs);
 }
 
 /** Qué filtros cumple una conversación (el mismo criterio que la consulta del servidor). */
