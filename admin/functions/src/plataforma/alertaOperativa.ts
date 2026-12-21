@@ -500,10 +500,17 @@ export const alertaOperativa = onRequest(
 export const resumenAlertasOperativas = onSchedule(
   { schedule: '0 8 * * *', timeZone: 'America/La_Paz', region: REGION, secrets: [ALERTAS_RESEND_API_KEY, ALERTAS_PING_VENCIMIENTOS], retryCount: 2, maxInstances: 1 },
   async () => {
-    const enviar = enviadorConfigurado(await configuracion());
+    let enviar: Enviar | null = null;
     let falloResumen: Error | null = null;
+    let falloConfiguracion: unknown = null;
+    try { enviar = enviadorConfigurado(await configuracion()); } catch (error) { falloConfiguracion = error ?? new Error('configuracion'); }
+    if (falloConfiguracion) {
+      // Como antes, el error de la configuración sube (y se reintenta); pero el control avisa su falla por el ping.
+      await crearPing(ALERTAS_PING_VENCIMIENTOS.value())?.('/fail', 'configuracion_fallo');
+      throw falloConfiguracion;
+    }
     if (!enviar) console.error('ALERTA_OPERATIVA_SIN_CONFIGURACION (el resumen no salió)');
-    else {
+    if (enviar) {
       try {
         const r = await enviarResumenDiario({ almacen: almacenFirestore(), enviar, ahoraMs: Date.now() });
         console.info(`resumen de alertas: eventos=${r.eventos} enviado=${r.enviado}`);

@@ -87,6 +87,14 @@ describe('QR bancario (venceEl hasta las 23:59:59 de La Paz)', () => {
   });
 });
 
+describe('cobro real apagado', () => {
+  it('NO avisa si cobroReal.activo es false, aunque esté vencido o mal escrito; sí si está activo', () => {
+    const apagado = (venceEl: unknown): DatosDeTenant => ({ id: 'b-uno', venta: { cobroReal: { activo: false, venceEl } } });
+    expect(evaluarVencimientos([apagado(fechaEn(-3)), apagado('2026-13-01'), apagado('')], AHORA)).toEqual([]);
+    expect(evaluarVencimientos([conBanco('b-dos', fechaEn(-3))], AHORA)).toHaveLength(1);
+  });
+});
+
 describe('correo y privacidad', () => {
   it('lleva el id y los días, y nunca el media ID', () => {
     const a = evaluarVencimientos([conQr('a-uno', 24)], AHORA);
@@ -129,11 +137,22 @@ describe('controlarVencimientos', () => {
     expect((await controlarVencimientos(deps)).enviado).toBe(true);
     expect((enviar.mock.calls[0] as unknown as [{ asunto: string }])[0].asunto).toBe('Vencimientos: todo en orden');
   });
-  it('sin enviador configurado no envía, pero revisa y hace ping', async () => {
+  it('sin enviador y sin alertas: revisa y hace ping de éxito', async () => {
     const ping = vi.fn(async () => undefined);
-    const r = await controlarVencimientos({ cargar: async () => [conQr('a-uno', 24)], enviar: null, ping, ahoraMs: AHORA });
+    const r = await controlarVencimientos({ cargar: async () => [conQr('a-uno', 1)], enviar: null, ping, ahoraMs: AHORA });
     expect(r.enviado).toBe(false);
-    expect(ping).toHaveBeenCalledWith('', 'revisados=1 alertas=1');
+    expect(ping).toHaveBeenCalledWith('', 'revisados=1 alertas=0');
+  });
+  it('con alertas y SIN enviador: /fail y nunca ping de éxito', async () => {
+    const ping = vi.fn(async () => undefined);
+    await expect(controlarVencimientos({ cargar: async () => [conQr('a-uno', 24)], enviar: null, ping, ahoraMs: AHORA })).rejects.toThrow('sin_enviador');
+    expect(ping.mock.calls).toEqual([['/fail', 'barrido_fallo']]);
+  });
+  it('si el envío del correo falla: /fail y nunca ping de éxito', async () => {
+    const ping = vi.fn(async () => undefined);
+    const enviar = vi.fn(async () => { throw new Error('resend_500'); });
+    await expect(controlarVencimientos({ cargar: async () => [conQr('a-uno', 24)], enviar, ping, ahoraMs: AHORA })).rejects.toThrow('resend_500');
+    expect(ping.mock.calls).toEqual([['/fail', 'barrido_fallo']]);
   });
   it('si el barrido lanza: ping /fail sin ping de éxito, y relanza', async () => {
     const ping = vi.fn(async () => undefined);

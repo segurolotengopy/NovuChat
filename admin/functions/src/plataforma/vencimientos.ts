@@ -95,7 +95,8 @@ export function evaluarVencimientos(datos: readonly DatosDeTenant[], ahoraMs: nu
 
     for (const documento of ['venta', 'agendamiento'] as const) {
       const cobro = documento === 'venta' ? t.venta?.cobroReal : t.agendamiento?.cobroReal;
-      if (typeof cobro !== 'object' || cobro === null) continue;
+      // Un cobro real apagado no se sirve: su QR no es de ningún cliente, no hay nada que perder.
+      if (typeof cobro !== 'object' || cobro === null || (cobro as Record<string, unknown>)['activo'] === false) continue;
       const vence = finDelDiaLaPaz((cobro as Record<string, unknown>)['venceEl']);
       if (vence === null) {
         salida.push({ tenantId: t.id, tipo: 'qr_bancario', documento, estado: 'fecha_invalida', dias: null });
@@ -176,6 +177,7 @@ export async function controlarVencimientos(deps: DepsControl): Promise<{ revisa
     const datos = await deps.cargar();
     const alertas = evaluarVencimientos(datos, deps.ahoraMs);
     let enviado = false;
+    if (alertas.length > 0 && !deps.enviar) throw new Error('sin_enviador');   // un control en verde que nadie lee no sirve
     if (deps.enviar && (alertas.length > 0 || esLunesLaPaz(deps.ahoraMs))) {
       await deps.enviar(armarCorreoVencimientos(alertas, datos.length, deps.ahoraMs));
       enviado = true;
