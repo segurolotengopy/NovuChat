@@ -29,9 +29,36 @@ export interface AlertaRecordatorio { id: string; estado: EstadoRecordatorio; di
 
 const DIA_MS = 86_400_000;
 const LA_PAZ_MS = 4 * 3_600_000;
-const PREFIJOS_SECRETO = /(?:\bre_|\bBearer\s|\bgh[pousr]_|\bgithub_pat_|\bAKIA|\bAIza|\bxox|\bEAA|\beyJ|-----BEGIN)/i;
+const PREFIJOS_SECRETO = /(?:\bre_|\bBearer\s|\bgh[pousr]_|\bgithub_pat_|\bAKIA|\bAIza|\bxox|\bEAA|\beyJ|\bsk-|\bn8n_api|-----BEGIN)/i;
 const PALABRA_LARGA = /[A-Za-z0-9+/=_-]{32,}/;
+const PALABRA_LARGA_ESTRICTA = /[A-Za-z0-9]{32,}/;
 const DIGITOS_7 = /\p{Nd}{7,}/u;
+
+// ---------------------------------------------------------------------------
+// BARRERA DE ESCRITURA AL MENOS TAN ESTRICTA COMO LA DE ENVÍO
+// El servidor retiene un texto con `detectar` (`alertaContenido.ts`); el script no puede importarlo (propiedades de parámetro),
+// así que sus patrones se copian aquí. `recordatorios-con-fecha.test.ts` prueba la equivalencia: lo que `detectar` retiene,
+// esta barrera lo rechaza al escribir. Las fechas con barras no se copian: los textos no admiten «/».
+// ---------------------------------------------------------------------------
+const OTP_6 = /(?<!\p{Nd})\p{Nd}{6}(?!\p{Nd})/u;
+const IPV4 = /(?<!\p{Nd})\p{Nd}{1,3}(?:\.\p{Nd}{1,3}){3}(?!\p{Nd})/u;
+const DOMINIO_SIN_ESQUEMA = /\b[a-z0-9-]+\.(?:com|net|org|bo|site|website|io|app|dev|test)\b/i;
+const RACHA_DE_TELEFONO = /\p{Nd}(?:[\s().\p{Pd}/_:,]{0,3}\p{Nd}){6,}/u;
+const DIA = '(?:0[1-9]|[12][0-9]|3[01])';
+const MES = '(?:0[1-9]|1[0-2])';
+const ANIO = '(?:19|20)[0-9]{2}';
+const HORA = '(?:[01][0-9]|2[0-3])';
+const MIN = '[0-5][0-9]';
+const SEP = '[\\s().\\p{Pd}/_:,]';
+const ANTES = `(?<!\\p{Nd}{3}${SEP}{0,3})(?<![\\p{Nd}/])`;
+const OTRA_FECHA = `(?:${ANIO}-${MES}-${DIA}|${DIA}/${MES})`;
+const DESPUES = `(?!\\p{Nd})(?!${SEP}{0,3}(?!${OTRA_FECHA})(?:\\p{Nd}{4}|\\p{Nd}{2}${SEP}{0,3}\\p{Nd}{2}))`;
+const HORA_ISO = `(?:[T ]${HORA}:${MIN}(?::${MIN})?Z?)?`;
+const ANTES_ISO = `(?<!\\p{Nd}{3}${SEP}{0,3})(?<!\\p{Nd})`;
+const FECHA_ISO = new RegExp(`${ANTES_ISO}${ANIO}-${MES}-${DIA}${HORA_ISO}${DESPUES}`, 'gu');
+const FECHA_ISO_ID = new RegExp(`${ANIO}-${MES}-${DIA}${HORA_ISO}`, 'gu');
+const VERSION = /(?<![\p{Nd}.])\p{Nd}\.\p{Nd}{1,3}\.\p{Nd}{1,3}(?!\p{Nd}|\.\p{Nd})/gu;
+const HORA_MS = new RegExp(`${ANTES}${HORA}:${MIN}:${MIN}\\.[0-9]{3}${DESPUES}`, 'gu');
 
 const esObjetoPlano = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -52,17 +79,32 @@ export function problemasDeTexto(t: unknown, campo: 'que' | 'renovar'): string[]
   const rango = campo === 'que' ? LARGO_QUE : LARGO_RENOVAR;
   const largo = t.trim().length;
   if (largo < rango.min || largo > rango.max) p.push(`${campo}_largo`);
+  const n = t.normalize('NFKC');
   if (/[\p{Cc}\p{Cf}]/u.test(t)) p.push(`${campo}_control`);
-  if (/:\/\/|www\.|localhost/i.test(t)) p.push(`${campo}_url`);
-  if (t.includes('@')) p.push(`${campo}_correo`);
-  if (DIGITOS_7.test(t.normalize('NFKC'))) p.push(`${campo}_digitos`);
-  if (PALABRA_LARGA.test(t) || PREFIJOS_SECRETO.test(t)) p.push(`${campo}_secreto`);
+  if (n.includes('/')) p.push(`${campo}_barra`);   // «renovar» describe un procedimiento: ni rutas ni direcciones
+  if (/:\/\/|www\.|localhost/i.test(n)) p.push(`${campo}_url`);
+  if (IPV4.test(n) || /\.internal\b|\.local\b/i.test(n) || DOMINIO_SIN_ESQUEMA.test(n)) p.push(`${campo}_dominio`);
+  if (n.includes('@')) p.push(`${campo}_correo`);
+  if (DIGITOS_7.test(n) || /\+\s?\p{Nd}/u.test(n)) p.push(`${campo}_digitos`);
+  else if (RACHA_DE_TELEFONO.test(n.replace(FECHA_ISO, '#').replace(HORA_MS, '#').replace(VERSION, '#'))) p.push(`${campo}_telefono`);
+  if (OTP_6.test(n)) p.push(`${campo}_otp`);
+  if (PALABRA_LARGA.test(t) || PREFIJOS_SECRETO.test(n)) p.push(`${campo}_secreto`);
+  return p;
+}
+
+/** El id va en el correo: la misma barrera que el servidor aplica a un `id_unico` (perfil `id`). */
+function problemasDeId(id: string): string[] {
+  const p: string[] = [];
+  if (PALABRA_LARGA_ESTRICTA.test(id) || PREFIJOS_SECRETO.test(id)) p.push('id_secreto');
+  if (DIGITOS_7.test(id) || id.replace(FECHA_ISO_ID, '').replace(/\P{Nd}/gu, '').length >= 7) p.push('id_digitos');
+  if (OTP_6.test(id)) p.push('id_otp');
   return p;
 }
 
 export function problemasDeRecordatorio(id: unknown, r: unknown): string[] {
   const p: string[] = [];
   if (typeof id !== 'string' || !ID_RECORDATORIO.test(id)) p.push('id_invalido');
+  else p.push(...problemasDeId(id));
   if (!esObjetoPlano(r)) { p.push('no_es_objeto'); return p; }
   p.push(...problemasDeTexto(r['que'], 'que'), ...problemasDeTexto(r['renovar'], 'renovar'));
   if (r['vence'] !== null && !esFechaDeCalendario(r['vence'])) p.push('vence_invalida');
@@ -105,7 +147,11 @@ export function evaluarRecordatorios(items: unknown, ahoraMs: number): { alertas
   return { alertas, revisados: vistas.length };
 }
 
-export function lineaDeRecordatorio(a: AlertaRecordatorio): string {
+/** Un id guardado que no cumple la forma (llegó por otra vía) no se imprime: puede llevar cualquier cosa. */
+export const idLegible = (id: string): string => (id === '(documento)' || id === '(texto retenido)' || ID_RECORDATORIO.test(id) ? id : '(id ilegible)');
+
+export function lineaDeRecordatorio(a0: AlertaRecordatorio): string {
+  const a = { ...a0, id: idLegible(a0.id) };
   if (a.estado === 'mal_escrito') return `- ${a.id}: el recordatorio está mal escrito; corregirlo con recordatorios-con-fecha.mjs.`;
   if (a.estado === 'fecha_faltante') return `- ${a.id}: ${a.que}: falta la fecha de vencimiento; cargarla con recordatorios-con-fecha.mjs.`;
   if (a.estado === 'vencido') return `- ${a.id}: ${a.que}: VENCIDO hace ${Math.abs(a.dias ?? 0)} día(s). Renovar: ${a.renovar}`;

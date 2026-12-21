@@ -224,7 +224,7 @@ describe('recordatorios con fecha en el control', () => {
     await expect(controlarVencimientos(deps)).rejects.toThrow('sin_enviador');
     expect(ping.mock.calls).toEqual([['/fail', 'barrido_fallo']]);
   });
-  it('privacidad: un texto vetado o con forma de dominio sale como «(texto retenido)»; uno con forma de teléfono ni llega (mal escrito)', async () => {
+  it('privacidad: un texto vetado o con forma de dominio sale como «(texto retenido)»; uno con forma de dominio o de teléfono ni llega (mal escrito)', async () => {
     const { enviar, deps } = armar({
       'rec-uno': rec(fechaEn(2), { que: 'Cuenta de palabra-vetada' }),
       'rec-dos': rec(fechaEn(2), { renovar: 'Entrar a panel.ejemplo.com' }),
@@ -233,10 +233,20 @@ describe('recordatorios con fecha en el control', () => {
     await controlarVencimientos(deps);
     const c = enviar.mock.calls[0]![0];
     expect(c.texto).toContain('- rec-uno: (texto retenido): vence en 2 día(s). Renovar: Rotarla desde la consola');
-    expect(c.texto).toContain('- rec-dos: Llave de prueba: vence en 2 día(s). Renovar: (texto retenido)');
+    // Con la barrera de escritura equivalente a `detectar`, solo lo vetado por el proyecto llega al filtro del servidor.
+    expect(c.texto).toContain('- rec-dos: el recordatorio está mal escrito;');
     // El detector del servidor es la segunda barrera: lo que ya es inválido por forma el módulo puro lo marca mal escrito.
     expect(c.texto).toContain('- rec-tres: el recordatorio está mal escrito;');
     for (const prohibido of ['palabra-vetada', '7123456', 'ejemplo.com']) expect(c.texto + c.html + c.asunto).not.toContain(prohibido);
+  });
+  it('el id se filtra con el perfil de id: uno largo con guiones y fecha sale tal cual; uno con palabra vetada sale retenido', async () => {
+    const largo = 'abcdefgh-ijklmnop-qrstuvwx-2031-12-30-zz';
+    const { enviar, deps } = armar({ [largo]: rec(fechaEn(2)), 'cuenta-palabra-vetada': rec(fechaEn(2)) }, { denegar: ['palabra-vetada'] });
+    await controlarVencimientos(deps);
+    const c = enviar.mock.calls[0]![0];
+    expect(c.texto).toContain(`- ${largo}: Llave de prueba: vence en 2 día(s).`);
+    expect(c.texto).toContain('- (texto retenido): Llave de prueba: vence en 2 día(s).');
+    expect(c.texto + c.html).not.toContain('palabra-vetada');
   });
   it('SIN cargarRecordatorios: mismas claves, mismo ping, mismo texto que antes (no regresión)', async () => {
     const ping = vi.fn(async () => undefined);

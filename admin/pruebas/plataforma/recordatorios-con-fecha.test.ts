@@ -3,6 +3,7 @@
  * se rechaza pesa tanto como lo que sí. Fechas relativas a `AHORA`; ids y textos ficticios.
  */
 import { describe, expect, it } from 'vitest';
+import { detectar } from '../../functions/src/plataforma/alertaContenido.ts';
 import {
   evaluarRecordatorios, lineaDeRecordatorio, problemasDeRecordatorio, problemasDeTexto, esFechaDeCalendario,
   type AlertaRecordatorio,
@@ -106,5 +107,40 @@ describe('lineaDeRecordatorio', () => {
     expect(lineaDeRecordatorio(a('por_vencer', 2))).toBe('- rec-uno: Llave de prueba: vence en 2 día(s). Renovar: Rotarla');
     expect(lineaDeRecordatorio(a('fecha_faltante', null))).toBe('- rec-uno: Llave de prueba: falta la fecha de vencimiento; cargarla con recordatorios-con-fecha.mjs.');
     expect(lineaDeRecordatorio({ id: 'rec-uno', estado: 'mal_escrito', dias: null, que: null, renovar: null })).toBe('- rec-uno: el recordatorio está mal escrito; corregirlo con recordatorios-con-fecha.mjs.');
+  });
+});
+
+describe('equivalencia con el detector del servidor (la escritura no es más laxa que el envío)', () => {
+  const trozos = ['Llave', 'de', 'prueba', '71-23-45-67', '71.234.567', '2031-12-30', '2031-12-30 14:00:03', '1.2.3', '123456', '12345', '+591 7', '10.0.0.1',
+    'panel.ejemplo.com', 'host.internal', 'caja.local', 'www.x', 'a@b', 'AIzaXXXX', 'sk-abc', 'n8n_api_x', 'Bearer x', '7123 4567', '07/11 4567', '90 días', '(71) 23 45 67', '12:30:45.123',
+    'x'.repeat(33), 'x-'.repeat(17)];
+  const corpus: string[] = [...trozos];
+  for (const a of trozos) for (const b of trozos) corpus.push(`${a} ${b}`, `${a}-${b}`);
+  it('todo texto que `detectar` retiene también se rechaza al escribir (que y renovar)', () => {
+    const lagunas = corpus.filter((t) => detectar(t, [], 'texto').length > 0 && problemasDeTexto(t, 'renovar').length === 0);
+    expect(lagunas).toEqual([]);
+    expect(corpus.length).toBeGreaterThan(500);
+  });
+  it('todo id que `detectar` (perfil id) retiene también se rechaza al escribir', () => {
+    const ids = corpus.map((t) => t.toLowerCase().replace(/[^a-z0-9-]/g, '-')).filter((t) => /^[a-z0-9][a-z0-9-]{2,59}$/.test(t));
+    const lagunas = ids.filter((id) => detectar(id, [], 'id').length > 0 && problemasDeRecordatorio(id, rec(null)).length === 0);
+    expect(lagunas).toEqual([]);
+    expect(ids.length).toBeGreaterThan(100);
+  });
+  it('las fechas aaaa-mm-dd no se confunden con teléfonos y los ids largos con guiones y fecha se aceptan', () => {
+    expect(problemasDeTexto('Vence el 2031-12-30 y se revisa', 'que')).toEqual([]);
+    expect(problemasDeRecordatorio('abcdefgh-ijklmnop-qrstuvwx-2031-12-30-zz', rec(null))).toEqual([]);
+  });
+});
+
+describe('textos sin «/», con prefijos nuevos y ids ilegibles', () => {
+  it('rechaza «/», sk- y n8n_api', () => {
+    expect(problemasDeTexto('ver /etc/x', 'renovar')).toContain('renovar_barra');
+    expect(problemasDeTexto('usar sk-abc', 'que')).toContain('que_secreto');
+    expect(problemasDeTexto('usar n8n_api_x', 'que')).toContain('que_secreto');
+  });
+  it('un id guardado que no cumple la forma se muestra «(id ilegible)»', () => {
+    expect(lineaDeRecordatorio({ id: 'Id Raro', estado: 'por_vencer', dias: 1, que: 'Llave de prueba', renovar: 'Rotarla' })).toBe('- (id ilegible): Llave de prueba: vence en 1 día(s). Renovar: Rotarla');
+    expect(lineaDeRecordatorio({ id: 'Id Raro', estado: 'mal_escrito', dias: null, que: null, renovar: null })).toContain('(id ilegible)');
   });
 });

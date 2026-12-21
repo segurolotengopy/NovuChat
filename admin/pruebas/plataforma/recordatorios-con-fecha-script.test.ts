@@ -92,21 +92,22 @@ describe('--archivo', () => {
 
 describe('ejecutar', () => {
   /** Base en memoria. `distorsion` simula un `set` que guarda otra cosa. */
-  const baseEnMemoria = (items: Record<string, unknown> | null, opciones: { distorsion?: boolean } = {}) => {
-    let doc: Record<string, unknown> | null = items === null ? null : { items };
+  const baseEnMemoria = (items: Record<string, unknown> | null, opciones: { distorsion?: boolean; ajeno?: Record<string, unknown> } = {}) => {
+    let doc: Record<string, unknown> | null = items === null ? null : { items, ...(opciones.ajeno ?? {}) };
     let escrituras = 0;
     const alertas = { get: async () => ({ data: () => ({ avisosDenegar: 'palabra-vetada, otra' }) }) };
     const ref = {
       get: async () => ({ data: () => doc }),
       set: async (d: any) => { doc = opciones.distorsion ? { ...d, items: { ...d.items, 'rec-otro': elemento('rec-otro') } } : { ...d }; escrituras += 1; },
+      update: async (d: any) => { doc = { ...(doc ?? {}), ...d }; escrituras += 1; if (opciones.distorsion) (doc as any).items = { ...(doc as any).items, 'rec-otro': elemento('rec-otro') }; },
     };
     const db = {
       doc: (r: string) => (r === 'plataforma/alertas' ? alertas : (expect(r).toBe('plataforma/recordatoriosConFecha'), ref)),
-      runTransaction: async (fn: any) => fn({ get: (r: any) => r.get(), set: (r: any, d: any) => r.set(d) }),
+      runTransaction: async (fn: any) => fn({ get: async (r: any) => ({ ...(await r.get()), exists: doc !== null }), set: (r: any, d: any) => r.set(d), update: (r: any, d: any) => r.update(d) }),
     };
     return { db, FieldValue: { serverTimestamp: () => 'ahora' }, items: () => (doc as any)?.items, doc: () => doc, escrituras: () => escrituras };
   };
-  const previo = (id: string, extra: Record<string, unknown> = {}) => ({ que: 'Llave de prueba', vence: '2031-06-30', renovar: 'Rotarla desde la consola', actualizadoEl: '2031-01-01', ...extra, id: undefined });
+  const previo = (extra: Record<string, unknown> = {}) => ({ que: 'Llave de prueba', vence: '2031-06-30', renovar: 'Rotarla desde la consola', actualizadoEl: '2031-01-01', ...extra });
   const cfg = (args: string[], extra: Record<string, unknown> = {}) => ({ ...m.analizarArgumentos([...BASE, ...args], ENV).cfg, ...extra });
   const salida = () => { const l: string[] = []; return { log: (t: string) => l.push(t), texto: () => l.join('\n') }; };
   const correr = (b: any, c: any, s = salida()) => m.ejecutar(c, { db: b.db, FieldValue: b.FieldValue, log: s.log, hoy: () => '2031-03-05' });
@@ -129,7 +130,7 @@ describe('ejecutar', () => {
     expect(b.escrituras()).toBe(1);
   });
   it('--poner sobre un id existente conserva los demás; --quitar borra solo ese id', async () => {
-    const b = baseEnMemoria({ 'rec-dos': previo('rec-dos'), 'rec-uno': previo('rec-uno', { vence: '2031-01-01' }) });
+    const b = baseEnMemoria({ 'rec-dos': previo(), 'rec-uno': previo({ vence: '2031-01-01' }) });
     expect(await correr(b, cfg([...PONER, '--aplicar']))).toBe(0);
     expect(Object.keys(b.items()).sort()).toEqual(['rec-dos', 'rec-uno']);
     expect(b.items()['rec-uno']).toMatchObject({ vence: '2031-06-30', actualizadoEl: '2031-03-05' });
@@ -138,7 +139,7 @@ describe('ejecutar', () => {
     expect(Object.keys(b.items())).toEqual(['rec-dos']);
   });
   it('--archivo agrega sin borrar lo que no viene en el archivo', async () => {
-    const b = baseEnMemoria({ 'rec-viejo': previo('rec-viejo') });
+    const b = baseEnMemoria({ 'rec-viejo': previo() });
     const ruta = archivo('lote-ok.json', JSON.stringify([elemento('rec-uno'), elemento('rec-dos', { vence: null })]));
     expect(await correr(b, cfg(['--archivo', ruta, '--aplicar']))).toBe(0);
     expect(Object.keys(b.items()).sort()).toEqual(['rec-dos', 'rec-uno', 'rec-viejo']);
@@ -150,7 +151,7 @@ describe('ejecutar', () => {
     expect(b.items()['rec-uno'].vence).toBeNull();
   });
   it('NEGADO: --quitar de un id inexistente da 2 y no escribe', async () => {
-    const b = baseEnMemoria({ 'rec-dos': previo('rec-dos') }); const s = salida();
+    const b = baseEnMemoria({ 'rec-dos': previo() }); const s = salida();
     expect(await correr(b, cfg(['--quitar', 'rec-nada', '--aplicar']), s)).toBe(2);
     expect(await correr(b, cfg(['--quitar', 'rec-nada']), s)).toBe(2);
     expect(b.escrituras()).toBe(0);
@@ -178,7 +179,7 @@ describe('ejecutar', () => {
     expect(await correr(b, cfg([...PONER, '--aplicar']))).toBe(3);
   });
   it('listar muestra «sin fecha» y «total: N», no escribe y no imprime los textos', async () => {
-    const b = baseEnMemoria({ 'rec-uno': previo('rec-uno', { vence: null }), 'rec-dos': previo('rec-dos', { vence: '2099-01-01' }) });
+    const b = baseEnMemoria({ 'rec-uno': previo({ vence: null }), 'rec-dos': previo({ vence: '2099-01-01' }) });
     const s = salida();
     expect(await correr(b, cfg([]), s)).toBe(0);
     expect(s.texto()).toContain('rec-uno · vence sin fecha · fecha_faltante');
@@ -186,5 +187,65 @@ describe('ejecutar', () => {
     expect(s.texto()).toContain('total: 2');
     expect(s.texto()).not.toContain('Llave de prueba');
     expect(b.escrituras()).toBe(0);
+  });
+});
+
+describe('barrera de escritura (al menos tan estricta como la de envío)', () => {
+  const con = (campo: 'que' | 'renovar', valor: string) => [...BASE, ...PONER.map((x) => (x === (campo === 'que' ? 'Llave de prueba' : 'Rotarla desde la consola') ? valor : x))];
+  it('NEGADO: «/», prefijos de clave, dominios, 6 dígitos y teléfonos con separadores en que y renovar', () => {
+    const malos: Array<[string, string]> = [
+      ['Ver /etc/claves', '_barra'], ['Usar sk-abcdef', '_secreto'], ['Usar n8n_api_clave', '_secreto'], ['Entrar a panel.ejemplo.com', '_dominio'],
+      ['Host 10.0.0.1', '_dominio'], ['Codigo 123456 hoy', '_otp'], ['Llamar 71-23-45-67', '_telefono'], ['Llamar +591 7', '_digitos'],
+    ];
+    for (const [t, codigo] of malos) {
+      for (const campo of ['que', 'renovar'] as const) expect(problemas(m.analizarArgumentos(con(campo, t), ENV)), `${campo} ${t}`).toContain(`${campo}${codigo}`);
+    }
+  });
+  it('NEGADO: un id nuevo con forma de dato personal o de secreto', () => {
+    for (const id of ['a'.repeat(40), 'rec-1234567', 'rec-123456']) {
+      expect(problemas(m.analizarArgumentos([...BASE, ...PONER.map((x) => (x === 'rec-uno' ? id : x))], ENV)), id).toContain('id_');
+    }
+  });
+  it('un id largo con guiones y fecha se acepta', () => {
+    expect(m.analizarArgumentos([...BASE, ...PONER.map((x) => (x === 'rec-uno' ? 'abcdefgh-ijklmnop-qrstuvwx-2031-12-30-zz' : x))], ENV).ok).toBe(true);
+  });
+  it('la ayuda dice que renovar no lleva clave ni ruta', () => {
+    expect(m.USO).toContain('«renovar» describe el procedimiento: nunca lleva una clave ni una ruta');
+  });
+});
+
+describe('escritura sobre un documento con otros campos', () => {
+  const baseConAjeno = (items: Record<string, unknown> | null, ajeno: Record<string, unknown>) => {
+    let doc: Record<string, unknown> | null = items === null ? null : { items, ...ajeno };
+    const ref = { get: async () => ({ data: () => doc }), update: async (d: any) => { doc = { ...doc, ...d }; }, set: async (d: any) => { doc = { ...d }; } };
+    const db = {
+      doc: (r: string) => (r === 'plataforma/alertas' ? { get: async () => ({ data: () => ({}) }) } : ref),
+      runTransaction: async (fn: any) => fn({ get: async (r: any) => ({ ...(await r.get()), exists: doc !== null }), set: (r: any, d: any) => r.set(d), update: (r: any, d: any) => r.update(d) }),
+    };
+    return { db, FieldValue: { serverTimestamp: () => 'ahora' }, doc: () => doc as any };
+  };
+  const cfg = (args: string[]) => ({ ...m.analizarArgumentos([...BASE, ...args], ENV).cfg });
+  const viejo = { que: 'Llave de prueba', vence: '2031-06-30', renovar: 'Rotarla desde la consola', actualizadoEl: '2031-01-01' };
+  it('un campo ajeno del documento sobrevive a --poner y a --quitar (y quitar borra de verdad)', async () => {
+    const b = baseConAjeno({ 'rec-dos': viejo, 'rec-tres': viejo }, { nota: 'ajena' });
+    const s: string[] = [];
+    const deps = { db: b.db, FieldValue: b.FieldValue, log: (t: string) => s.push(t), hoy: () => '2031-03-05' };
+    expect(await m.ejecutar(cfg([...PONER, '--aplicar']), deps)).toBe(0);
+    expect(b.doc().nota).toBe('ajena');
+    expect(await m.ejecutar(cfg(['--quitar', 'rec-dos', '--aplicar']), deps)).toBe(0);
+    expect(b.doc().nota).toBe('ajena');
+    expect(Object.keys(b.doc().items).sort()).toEqual(['rec-tres', 'rec-uno']);
+    expect(s.join('\n')).toContain('quitar no tiene deshacer');
+  });
+  it('lo ya guardado con texto retenido se avisa SIN bloquear; un id guardado raro se lista como «(id ilegible)» sin imprimirlo', async () => {
+    const b = baseConAjeno({ 'rec-dos': { ...viejo, que: 'Ver /etc/claves' }, 'Id Raro con palabra-vetada': viejo }, {});
+    const s: string[] = [];
+    const deps = { db: b.db, FieldValue: b.FieldValue, log: (t: string) => s.push(t), hoy: () => '2031-03-05' };
+    expect(await m.ejecutar(cfg([...PONER, '--aplicar']), deps)).toBe(0);
+    expect(s.join('\n')).toContain('hay 2 recordatorios guardados con texto retenido');
+    s.length = 0;
+    expect(await m.ejecutar(cfg([]), deps)).toBe(0);
+    expect(s.join('\n')).toContain('(id ilegible)');
+    expect(s.join('\n')).not.toContain('palabra-vetada');
   });
 });

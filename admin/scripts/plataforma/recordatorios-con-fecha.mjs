@@ -16,6 +16,9 @@
  * `--confirmo-produccion recordatorios`. `--archivo` debe estar FUERA del repositorio, terminar en `.json`, pesar a lo sumo 64 KiB y
  * contener un arreglo de `{ id, que, vence: 'aaaa-mm-dd' | null, renovar }`; un solo elemento inválido rechaza el archivo entero.
  *
+ * QUÉ SE ESCRIBE EN `renovar`: describe el PROCEDIMIENTO («rotar desde la consola del proveedor»); nunca lleva una clave ni una ruta
+ * (ni «/», ni direcciones, ni correos, ni números largos). `que` es el nombre del recordatorio, con la misma regla.
+ *
  * PRIVACIDAD. El repositorio es público y el correo sale por un proveedor externo: los recordatorios reales son DATOS y nunca van al
  * repositorio. Un `id`, `que` o `renovar` con una URL, un `@`, 7 o más dígitos, forma de secreto o una cadena de `avisosDenegar`
  * (se lee de `plataforma/alertas` y nunca se imprime) se rechaza sin escribir. El log nunca lleva los textos.
@@ -28,7 +31,7 @@ import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { comprobarProyecto } from './aplicar-consola-oculta.mjs';
 import {
-  DOC_RECORDATORIOS, MAX_RECORDATORIOS, evaluarRecordatorios, esFechaDeCalendario, problemasDeRecordatorio,
+  DOC_RECORDATORIOS, ID_RECORDATORIO, MAX_RECORDATORIOS, evaluarRecordatorios, esFechaDeCalendario, problemasDeRecordatorio,
 } from '../../functions/src/plataforma/recordatoriosConFecha.ts';
 
 const CON_VALOR = ['proyecto', 'poner', 'quitar', 'archivo', 'que', 'vence', 'renovar', 'confirmo-produccion'];
@@ -37,7 +40,8 @@ const MAX_ARCHIVO = 64 * 1024;
 const FECHA_MARCADOR = '2000-01-01';
 export const USO = '  GCP_PROJECT_ID_STAGING=… GCP_PROJECT_ID_PROD=… node scripts/plataforma/recordatorios-con-fecha.mjs --proyecto <id> '
   + '[--poner <id> --que "<texto>" --vence <aaaa-mm-dd|sin-fecha> --renovar "<texto>"] [--quitar <id>] [--archivo <ruta.json>] '
-  + '[--aplicar [--confirmo-produccion recordatorios]]';
+  + '[--aplicar [--confirmo-produccion recordatorios]]\n'
+  + '  «renovar» describe el procedimiento: nunca lleva una clave ni una ruta.';
 
 const esPlano = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const normalizar = (t) => String(t).normalize('NFKC').toLowerCase();
@@ -147,26 +151,28 @@ export function calcular(actual, cfg, hoy, denegar) {
   const items = esPlano(actual) ? { ...actual } : {};
   const problemas = [];
   const agrega = []; const cambia = []; const quita = [];
+  const vetado = (n) => ['id', 'que', 'renovar'].some((campo) => { const t = normalizar(n[campo]); return denegar.some((d) => t.includes(d)); });
   if (cfg.operacion === 'quitar') {
     if (Object.hasOwn(items, cfg.quitar)) { delete items[cfg.quitar]; quita.push(cfg.quitar); } else problemas.push('--quitar: el id no existe');
   } else {
-    for (const n of cfg.nuevos) {
+    cfg.nuevos.forEach((n, i) => {
       const previo = Object.hasOwn(items, n.id) ? items[n.id] : undefined;
-      if (previo !== undefined && igualesItems(previo, n)) continue;   // sin cambios: no se toca `actualizadoEl`
-      for (const campo of ['id', 'que', 'renovar']) {
-        const t = normalizar(n[campo]);
-        if (denegar.some((d) => t.includes(d))) { problemas.push('denegado_por_proyecto'); break; }
-      }
-      items[n.id] = { que: n.que, vence: n.vence, renovar: n.renovar, actualizadoEl: hoy };
+      if (previo !== undefined && igualesItems(previo, n)) return;   // sin cambios: no se toca `actualizadoEl`
+      // La barrera de escritura es al menos tan estricta como la de envío: lo nuevo o cambiado se valida entero.
+      const nuevo = { que: n.que, vence: n.vence, renovar: n.renovar, actualizadoEl: hoy };
+      const p = problemasDeRecordatorio(n.id, nuevo);
+      if (p.length) problemas.push(`recordatorio ${i + 1}: ${p.join(', ')}`);
+      if (vetado(n)) problemas.push('denegado_por_proyecto');
+      items[n.id] = nuevo;
       (previo === undefined ? agrega : cambia).push(n.id);
-    }
+    });
   }
   if (Object.keys(items).length > MAX_RECORDATORIOS) problemas.push(`más de ${MAX_RECORDATORIOS} recordatorios`);
-  Object.keys(items).sort().forEach((id, i) => {
-    const p = problemasDeRecordatorio(id, items[id]);
-    if (p.length) problemas.push(`recordatorio ${i + 1} (en orden de id): ${p.join(', ')}`);   // por posición: un id raro no se imprime
-  });
-  return { items, agrega, cambia, quita, problemas: [...new Set(problemas)] };
+  // Los ya guardados que no pasan hoy la barrera no bloquean la escritura: se avisan (el servidor los muestra retenidos).
+  const tocados = new Set([...agrega, ...cambia]);
+  const retenidos = Object.keys(items).filter((id) => !tocados.has(id)
+    && (problemasDeRecordatorio(id, items[id]).length > 0 || (esPlano(items[id]) && vetado({ id, que: items[id].que, renovar: items[id].renovar })))).length;
+  return { items, agrega, cambia, quita, problemas: [...new Set(problemas)], retenidos };
 }
 
 const diaLaPaz = () => new Date(Date.now() - 4 * 3_600_000).toISOString().slice(0, 10);
@@ -188,7 +194,7 @@ export async function ejecutar(cfg, deps) {
     for (const id of ids) {
       const v = items[id]?.vence;
       const vence = v === null ? 'sin fecha' : esFechaDeCalendario(v) ? v : '(ilegible)';
-      log(`  ${id} · vence ${vence} · ${estados.get(id) ?? 'al día'}`);
+      log(`  ${ID_RECORDATORIO.test(id) ? id : '(id ilegible)'} · vence ${vence} · ${estados.get(id) ?? 'al día'}`);
     }
     log(`  total: ${ids.length}\n`);
     return 0;
@@ -197,6 +203,7 @@ export async function ejecutar(cfg, deps) {
   const informar = (r) => {
     log(`\n  ${cfg.aplicar ? 'APLICAR' : 'SECO (solo lecturas)'} · ${cfg.entorno} · ${DOC_RECORDATORIOS}`);
     log(`  agrega: [${r.agrega.join(', ')}] · cambia: [${r.cambia.join(', ')}] · quita: [${r.quita.join(', ')}]`);
+    if (r.retenidos > 0) log(`  aviso: hay ${r.retenidos} recordatorios guardados con texto retenido (no bloquea; corríjalos con --poner o sáquelos con --quitar)`);
   };
   const rechazar = (r) => { log(`\n  ✗ ${r.problemas.join('\n  ✗ ')}\n`); return 2; };
   const hayCambios = (r) => r.agrega.length + r.cambia.length + r.quita.length > 0;
@@ -210,10 +217,14 @@ export async function ejecutar(cfg, deps) {
     return 1;
   }
 
+  if (cfg.operacion === 'quitar') log('\n  aviso: quitar no tiene deshacer, salvo volver a ponerlo con --poner.');
   const hecho = await deps.db.runTransaction(async (tx) => {
-    const r = calcular((await tx.get(ref)).data()?.items, cfg, hoy, denegar);
+    const snap = await tx.get(ref);
+    const r = calcular(snap.data()?.items, cfg, hoy, denegar);
     if (r.problemas.length || !hayCambios(r)) return r;
-    tx.set(ref, { items: r.items, actualizadoEn: deps.FieldValue.serverTimestamp(), actualizadoPor: 'recordatorios-con-fecha' });
+    const campos = { items: r.items, actualizadoEn: deps.FieldValue.serverTimestamp(), actualizadoPor: 'recordatorios-con-fecha' };
+    // `update` cambia solo estos campos (y reemplaza `items` entero, para que un `--quitar` borre de verdad); un campo ajeno sobrevive.
+    if (snap.exists) tx.update(ref, campos); else tx.set(ref, campos);
     return r;
   });
   if (hecho.problemas.length) return rechazar(hecho);

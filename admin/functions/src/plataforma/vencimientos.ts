@@ -143,9 +143,9 @@ const escaparHtml = (t: string): string => t.replace(/&/g, '&amp;').replace(/</g
 export interface ResultadoRecordatorios { alertas: readonly AlertaRecordatorio[]; revisados: number; fallo: boolean }
 
 /** Segunda barrera de privacidad: un texto con forma de dato personal o secreto, o vetado por el proyecto, no sale. */
-export function filtrarTexto(t: string | null, denegar: readonly string[]): string | null {
+export function filtrarTexto(t: string | null, denegar: readonly string[], perfil: 'texto' | 'id' = 'texto'): string | null {
   if (t === null) return null;
-  return detectar(t, denegar).length > 0 ? '(texto retenido)' : t;
+  return detectar(t, denegar, perfil).length > 0 ? '(texto retenido)' : t;
 }
 
 export function armarCorreoVencimientos(
@@ -213,7 +213,7 @@ async function leerRecordatorios(deps: DepsControl & { cargarRecordatorios: () =
     return {
       revisados, fallo: false,
       alertas: alertas.map((a) => (a.id === '(documento)' ? a : {
-        ...a, id: filtrarTexto(a.id, denegar) ?? a.id, que: filtrarTexto(a.que, denegar), renovar: filtrarTexto(a.renovar, denegar),
+        ...a, id: filtrarTexto(a.id, denegar, 'id') ?? a.id, que: filtrarTexto(a.que, denegar), renovar: filtrarTexto(a.renovar, denegar),
       })),
     };
   } catch {
