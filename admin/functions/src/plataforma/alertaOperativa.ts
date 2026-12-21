@@ -44,6 +44,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { defineSecret } from 'firebase-functions/params';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { REGION } from '../core/region.js';
+import { cargarDatosDeVencimientos, controlarVencimientos, crearPing } from './vencimientos.js';
 import { firmaValida } from '../core/seguridad/firma.js';
 import {
   CONTRATO, ErrorAlerta, ErrorContrato, PROYECTO, TIPO_DEL_SERVIDOR, armarCorreo, avisoBloqueado, validarEntrada,
@@ -57,6 +58,8 @@ export { ErrorAlerta, ErrorContrato, armarCorreo, avisoBloqueado, validarEntrada
 // cubre los secretos por prefijo; un nombre fuera de ellos rompe el despliegue con 403 (`secretos-iam-prefijos.test.ts`).
 export const ALERTAS_HMAC = defineSecret('ALERTAS_HMAC');
 export const ALERTAS_RESEND_API_KEY = defineSecret('ALERTAS_RESEND_API_KEY');
+/** URL de Healthchecks del control de vencimientos. Si no empieza por `https://hc-ping.com/`, no hay ping. */
+export const ALERTAS_PING_VENCIMIENTOS = defineSecret('ALERTAS_PING_VENCIMIENTOS');
 
 // ---------------------------------------------------------------------------
 // CONSTANTES
@@ -490,19 +493,42 @@ export const alertaOperativa = onRequest(
   },
 );
 
-/** Todos los días a las 08:00 de La Paz. Sale solo si hay eventos acumulados. */
+/**
+ * Todos los días a las 08:00 de La Paz. El resumen sale solo si hay eventos acumulados. Después corre el control de
+ * vencimientos (`vencimientos.ts`) con su propio `try`: una falla de uno no tumba al otro.
+ */
 export const resumenAlertasOperativas = onSchedule(
-  { schedule: '0 8 * * *', timeZone: 'America/La_Paz', region: REGION, secrets: [ALERTAS_RESEND_API_KEY], retryCount: 2, maxInstances: 1 },
+  { schedule: '0 8 * * *', timeZone: 'America/La_Paz', region: REGION, secrets: [ALERTAS_RESEND_API_KEY, ALERTAS_PING_VENCIMIENTOS], retryCount: 2, maxInstances: 1 },
   async () => {
-    const enviar = enviadorConfigurado(await configuracion());
-    if (!enviar) { console.error('ALERTA_OPERATIVA_SIN_CONFIGURACION (el resumen no salió)'); return; }
+    let enviar: Enviar | null = null;
+    let falloResumen: Error | null = null;
+    let falloConfiguracion: unknown = null;
+    try { enviar = enviadorConfigurado(await configuracion()); } catch (error) { falloConfiguracion = error ?? new Error('configuracion'); }
+    if (falloConfiguracion) {
+      // Como antes, el error de la configuración sube (y se reintenta); pero el control avisa su falla por el ping.
+      await crearPing(ALERTAS_PING_VENCIMIENTOS.value())?.('/fail', 'configuracion_fallo');
+      throw falloConfiguracion;
+    }
+    if (!enviar) console.error('ALERTA_OPERATIVA_SIN_CONFIGURACION (el resumen no salió)');
+    if (enviar) {
+      try {
+        const r = await enviarResumenDiario({ almacen: almacenFirestore(), enviar, ahoraMs: Date.now() });
+        console.info(`resumen de alertas: eventos=${r.eventos} enviado=${r.enviado}`);
+      } catch (error) {
+        const m = (error as Error).message;
+        console.error(`RESUMEN_ALERTAS_FALLO ${/^resend_[a-z0-9_]+$/.test(m) ? m : 'error'}`);
+        falloResumen = new Error('resumen_fallo');
+      }
+    }
     try {
-      const r = await enviarResumenDiario({ almacen: almacenFirestore(), enviar, ahoraMs: Date.now() });
-      console.info(`resumen de alertas: eventos=${r.eventos} enviado=${r.enviado}`);
+      const r = await controlarVencimientos({
+        cargar: cargarDatosDeVencimientos, enviar, ping: crearPing(ALERTAS_PING_VENCIMIENTOS.value()), ahoraMs: Date.now(),
+      });
+      console.info(`vencimientos: revisados=${r.revisados} alertas=${r.alertas} enviado=${r.enviado}`);
     } catch (error) {
       const m = (error as Error).message;
-      console.error(`RESUMEN_ALERTAS_FALLO ${/^resend_[a-z0-9_]+$/.test(m) ? m : 'error'}`);
-      throw new Error('resumen_fallo');
+      console.error(`VENCIMIENTOS_FALLO ${/^resend_[a-z0-9_]+$/.test(m) ? m : 'error'}`);
     }
+    if (falloResumen) throw falloResumen;
   },
 );

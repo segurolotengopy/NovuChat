@@ -2565,6 +2565,9 @@
     "secretEnvironmentVariables": [
       {
         "key": "ALERTAS_RESEND_API_KEY"
+      },
+      {
+        "key": "ALERTAS_PING_VENCIMIENTOS"
       }
     ],
     "labels": {},
