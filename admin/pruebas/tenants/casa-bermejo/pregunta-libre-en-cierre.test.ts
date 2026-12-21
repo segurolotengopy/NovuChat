@@ -171,6 +171,15 @@ describe('una pregunta en medio del cierre: el asistente responde y el MISMO men
       expect(cuerpo(t)).toMatch(/ciudad/i);
     }
   });
+  it('11e. tanda aparte (21/12/2026): una GESTIÓN con el envío pasa con recepción, y el texto que acompaña el pase ya no lleva el costo ni el plazo inventados', () => {
+    for (const m of [enCiudad('El envío es gratis y te la mandamos hoy mismo.'), enCiudad(RESPUESTA + ' El envío es gratis y te la mandamos hoy mismo.')]) {
+      const t = hablar(m, ANA, mTexto(PREG));
+      expect(t.mensajes).toHaveLength(1);
+      expect(t.avisos.length).toBeGreaterThanOrEqual(1);
+      expect(JSON.stringify(t.mensajes[0]!.payload)).toMatch(/cta_url|button/);
+      expect(cuerpo(t)).not.toMatch(/gratis|hoy mismo/i);
+    }
+  });
   it('11d. ronda 2 de la revisión: la oración que se apoya en una quitada («Además incluye la caja.») tampoco sale; la respuesta útil sí', () => {
     const m = enCiudad(RESPUESTA + ' El envío es gratis. Además incluye la caja.');
     const t = hablar(m, ANA, mTexto(PREG));

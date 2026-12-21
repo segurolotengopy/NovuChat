@@ -232,10 +232,10 @@ function vxNiegaIaImplicita(texto) {
 function vxPrometeGestion(texto) { return typeof texto === 'string' && (rxPrometeGestion(texto, vdDato('palabrasNoNombre')) || (typeof VX_METODO_LIBRE !== 'undefined' && VX_METODO_LIBRE === true && /\b(?:ya (?:le |les )?avis(?:e|amos)|avis(?:e|amos) a (?:recepcion|el equipo|la tienda)|(?:lo|la|los|las|te lo|se lo) (?:confirm|consult|verific|valid)\w* (?:con )?(?:nuestro |el |la )?(?:equipo(?: de recepcion)?|recepcion|tienda))\b/.test(vcNorm(texto)))); }
 function vxUtilSinGestion(texto, textoCliente, c, vacio, propuestas) {
   if (!vxTextoLibreHabilitado(c)) return '';
-  if (vxMetodoLibre(c)) return vxRedaccionLibre(texto, textoCliente, c);   // REGLA 5 del método: el texto de Haiku ENTERO, con sus datos; el pase le da el aviso y el botón (mismo mensaje, `rxConTextoUtil`)   // fuera de la lista de prueba no sale texto del modelo junto al pase (main)
+  if (vxMetodoLibre(c)) return vxSinEnvioInventado(vxRedaccionLibre(texto, textoCliente, c));   // REGLA 5 del método: el texto de Haiku ENTERO, con sus datos; el pase le da el aviso y el botón (mismo mensaje, `rxConTextoUtil`)   // fuera de la lista de prueba no sale texto del modelo junto al pase (main)
   const resto = rxSoloInforma(texto, vdDato('palabrasNoNombre'));
   if (resto === '') return '';
-  return vacio ? vxTextoLibre(resto, textoCliente, c, propuestas) : vxRedaccionAmpliada(resto, textoCliente, c);
+  return vxSinEnvioInventado(vacio ? vxTextoLibre(resto, textoCliente, c, propuestas) : vxRedaccionAmpliada(resto, textoCliente, c));
 }
 // B3 (seguridad, 18/12/2026): el texto sin las apariciones LITERALES de la dirección y del horario de la tienda (datos del comercio), para buscar cifras sin respaldo en lo demás.
 function vxSinDatosDelComercio(t, c) {
@@ -299,6 +299,12 @@ const VX_CIERRE_COSTO_O_PLAZO = /\b(?:gratis|gratuit\w*|sin costo|sin cargo|por 
 const vxCierreHablaDelEnvio = (n) => VX_CIERRE_ENVIO.test(n) || VX_CIERRE_ENTREGA.test(n) && VX_CIERRE_COSTO_O_PLAZO.test(n);
 // Una oración que se apoya en la anterior («Además incluye la caja.», «Eso también…») no queda sola si la anterior se quitó (ronda 2 de la revisión).
 const VX_CIERRE_ARRASTRE = /^(?:ademas|tambien|eso|esto|ese|esa|asi que|por eso|incluso|igual|y)\b/;
+// Tanda aparte del 21/12/2026 (hallazgo de la revisión del PR #1400, ya en producción): el texto útil que acompaña el PASE con recepción (`vxUtilSinGestion`) tampoco lleva un COSTO o un PLAZO del envío
+// que dijo el modelo («El envío es gratis y te la mandamos hoy mismo»): la persona de recepción no puede cumplir lo que el modelo inventó. Lo demás del texto sigue saliendo (REGLA 5 del método).
+function vxSinEnvioInventado(t) {
+  if (typeof t !== 'string' || t === '') return '';
+  return t.split('\n').map((l) => l.split(/(?<=[.!?…])\s+/).filter((o) => { const n = vcNorm(o); return !((VX_CIERRE_ENVIO.test(n) || VX_CIERRE_ENTREGA.test(n)) && VX_CIERRE_COSTO_O_PLAZO.test(n)); }).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
 function vxRespuestaEnElCierre(textoModelo, textoCliente, c, tope) {
   if (typeof textoModelo !== 'string') return '';
   const red = !vxTextoLibreHabilitado(c) ? '' : vxMetodoLibre(c) ? vxRedaccionLibre(textoModelo, textoCliente, c) : vxRedaccionAmpliada(textoModelo, textoCliente, c);   // compuerta en la MISMA línea (prueba estática de «compuerta-entradas-extra»)
