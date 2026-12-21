@@ -205,7 +205,7 @@ export const DIFERENCIAS_DECLARADAS: DiferenciaDeclarada[] = [
   ...RESCATE_SIGUE_EL_PEDIDO.flatMap(([guion, turno, campos]) => campos.map((campo) => ({
     guion, turno, campo,
     porque: 'el rescate del texto rechazado del modelo sigue el pedido (qué falta o «Este es el resumen de su pedido:») en vez del genérico «Cuéntenos un poco más…» cuando el pedido cambió en el turno; después, la memoria de la charla recuerda ese texto',
-    autorizadoPor: 'Andres, orden del 21/12/2026 (ronda 2 del PR #1395: el rescate genérico no pisa una compra)',
+    autorizadoPor: 'Revisión de la Principal, ronda 2 del PR #1395 (21/12/2026): el rescate genérico no pisa una compra; sobre la orden de Andres del 20/12 de pasar Walisuma a Haiku',
   }))),
   ...IMAGEN_SIN_COINCIDENCIA('derivacion-por-motivo', 16),
   ...FRENO_DE_IMAGENES('derivacion-por-motivo'),

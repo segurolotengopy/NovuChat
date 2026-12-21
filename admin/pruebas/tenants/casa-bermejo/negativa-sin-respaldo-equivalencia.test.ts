@@ -36,8 +36,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 20/12/2026: re-fijadas por la excepción de la red de pago para «te confirmo el monto … con recepción» y la forma «confirmé» que faltaba (mismo motivo, sin cambio de nodos ni de mensajes por conversación).
   // 20/12/2026, tarde: re-fijadas por el número del modelo que no es un importe, por «no quiero darte un monto que no esté verificado», por la cantidad de stock, por el catálogo del turno en su orden si cabe y por «$ARS N» → «ARS N» (sin cambio de nodos ni de mensajes por conversación).
   // 20/12/2026: re-fijadas por la política «el pago total debe estar / tiene que estar / se confirma antes del despacho» en la excepción de la red de pago (sin cambio de nodos ni de mensajes por conversación).
-  'casa-bermejo.json': 'fa54b55a-a0665aaa-4bb059c5-baf98d1d-05b305a9-d226a3d6-8f12d63c-15eed7de'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '3a765beb-c71c0422-f0ae7622-998ba0ed-cbdd9989-9a82f1cf-cf515099-90d00f61'.replace(/-/g, ''),
+  // 21/12/2026: re-fijadas SOLO por la ronda 2 del PR #1395: el filtro común de promesas (tercera persona y contacto) y, en el módulo de venta, el rescate que sigue el pedido; Walisuma además existencias en positivo y cantidades en palabras por dato.
+  'casa-bermejo.json': 'eef3972a-22415138-2e534e67-1d9d5a1b-bbc04c47-91ae3dbb-904cf73d-f72f30e0'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': 'f7c6cc2f-bd62a335-9fae3ecd-7b95dbaa-95c6400d-23f1bbb2-925cff6c-0aaad187'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
