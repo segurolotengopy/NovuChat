@@ -557,12 +557,16 @@ describe('chValidacion: los nombres de la ficha son propios; la API oficial de W
       expect(val(x, undefined), x + ' (sin ficha)').toBe('sistema');
     }
   });
+  it('una empresa escrita en minúscula en la ficha también cuenta', () => {
+    expect(val('Para tu caso, en Salon Rosa funciona muy bien. ¿Te parece bien?', { empresa: 'salon rosa' })).toBe('');
+  });
   it('una ficha con empresa «Stripe» NO habilita «se integra con Stripe»', () => {
     expect(val('Se integra con Stripe. ¿Te parece bien?', { empresa: 'Stripe' })).toBe('sistema');
   });
   it('la API oficial de WhatsApp (Business) y de Meta pasa; la API de Stripe no', () => {
     for (const x of ['Funciona con la API oficial de WhatsApp Business. ¿Te parece bien?', 'Funciona con la API de WhatsApp. ¿Te parece bien?', 'Funciona con la API oficial de Meta. ¿Te parece bien?']) expect(val(x, undefined), x).toBe('');
     expect(val('Funciona con la API de Stripe. ¿Te parece bien?', undefined)).toBe('sistema');
+    for (const x of ['Funciona con la API de WhatsApp de contifico.', 'Funciona con la api de whatsapp de contifico.', 'Se integra con la api oficial de meta de bsale.', 'Se integra con la API de WhatsApp de tu banco.']) expect(val(x + ' ¿Te parece bien?', undefined), x).toBe('sistema');
   });
 });
 
