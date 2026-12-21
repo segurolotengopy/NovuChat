@@ -7,7 +7,7 @@ import {
 import { httpsCallable } from 'firebase/functions';
 import { db, funciones } from '../../core/lib/firebase';
 import { useSesion } from '../../core/lib/contexto';
-import { useEstadoComercio, usePersonaPuedeEnviarMedios, usePersonaPuedeIntervenir, usePersonaPuedeRetomar } from '../componentes/ConsolaConversaciones';
+import { useEstadoComercio, usePersonaPuedeEnviarMedios, usePausaPorPersona, usePersonaPuedeIntervenir, usePersonaPuedeRetomar } from '../componentes/ConsolaConversaciones';
 import { rolEn } from '../../core/lib/sesion';
 import { ListaConversaciones, type Renglon } from '../componentes/ListaConversaciones';
 import { DetalleConversacion } from '../componentes/DetalleConversacion';
@@ -391,6 +391,7 @@ function ConversacionesDe({ tenantId }: { tenantId: string }) {
   // intentar hasta que crezca: es decir, hasta que haya algo nuevo que marcar.
   const estadoComercio = useEstadoComercio(tenantId);
   const puedeIntervenir = usePersonaPuedeIntervenir(tenantId);
+  const pausa = usePausaPorPersona(tenantId);
   const puedeRetomar = usePersonaPuedeRetomar(tenantId);
   // La titularidad solo se pide si Retomar está activo (el aviso de costo depende de quién paga Meta). La callable es de
   // admin: para un operador llega como `null` y el aviso no afirma quién paga.
@@ -688,7 +689,7 @@ function ConversacionesDe({ tenantId }: { tenantId: string }) {
             hrefLista={hrefLista} hrefUltimo={hrefUltimo}
             onAnterior={vecina(claves, claveActiva, -1) ? () => irA(-1) : null}
             onSiguiente={vecina(claves, claveActiva, 1) ? () => irA(1) : null}
-            posicion={posicion} puedeGestionar={puedeGestionar} esPropietario={permisos.propietario} comercioActivo={estadoComercio === 'activo'} puedeIntervenir={puedeIntervenir}
+            posicion={posicion} puedeGestionar={puedeGestionar} esPropietario={permisos.propietario} comercioActivo={estadoComercio === 'activo'} puedeIntervenir={puedeIntervenir} pausa={pausa}
             puedeRetomar={puedeRetomar} ejes={lecturaEjes.ejes ?? undefined}
             miUid={miUid} nombres={nombres} esAdmin={rol === 'admin' && !permisos.propietario} capa={capa} capaBloqueo={capaBloqueo}
             puedeEnviarMedios={puedeEnviarMedios} capaAdjunto={capaAdjunto}

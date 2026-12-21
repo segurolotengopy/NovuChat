@@ -56,11 +56,11 @@
  */
 import { onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import {
-  atenderTurno, auditarEnTransaccion, errorDeTurno, opcionesDeTurno, persistirVencimiento, turnoAFirestore,
+  atenderTurno, errorDeTurno, escribirTomaEnTransaccion, opcionesDeTurno, persistirVencimiento, turnoNuevoDePersona,
   type ContextoDeTurno, type SalidaDeTurno,
 } from './turnoServidor.js';
 import { estaBloqueada } from './pausa.js';
-import { personaPuedeEscribirDeFicha, turnoEfectivo, ventanaDeMetaAbierta, UID_DE_PERSONA, type Turno } from './turno.js';
+import { inactividadMsDeFicha, personaPuedeEscribirDeFicha, turnoEfectivo, ventanaDeMetaAbierta, UID_DE_PERSONA, type Turno } from './turno.js';
 
 /** La transacción de la toma (exportada para las pruebas). */
 export async function tomar(c: ContextoDeTurno, reemplazarA?: string): Promise<SalidaDeTurno> {
@@ -74,7 +74,7 @@ export async function tomar(c: ContextoDeTurno, reemplazarA?: string): Promise<S
     if (estaBloqueada(snap.get('bloqueada'))) throw errorDeTurno('contactoBloqueado');
     let anterior: string | undefined;
     const ultimoEntranteEn: unknown = snap.get('ultimoEntranteEn');
-    const { veredicto, turno } = turnoEfectivo(snap.get('turno'), { ultimoEntranteEn }, c.ahoraMs);
+    const { veredicto, turno } = turnoEfectivo(snap.get('turno'), { ultimoEntranteEn }, c.ahoraMs, inactividadMsDeFicha(fichaComercio?.data()));
 
     if (veredicto.motivo === 'tomado' && turno !== null) {
       if (turno.tomadoPor === c.uid) return { turno }; // idempotente: ya es suya
@@ -90,9 +90,8 @@ export async function tomar(c: ContextoDeTurno, reemplazarA?: string): Promise<S
       return { turno: null, cerrada: true };
     }
 
-    const nuevo: Turno = { responde: 'persona', tomadoPor: c.uid, tomadoEn: c.ahoraMs, actividadPersonaEn: c.ahoraMs };
-    tx.update(c.ref, { turno: turnoAFirestore(nuevo) });
-    auditarEnTransaccion(tx, c, 'conversacion_tomada', { previo: veredicto.motivo, ...(anterior !== undefined ? { tomadoPorAnterior: anterior } : {}) });
+    const nuevo: Turno = turnoNuevoDePersona(c);
+    escribirTomaEnTransaccion(tx, c, nuevo, veredicto.motivo, anterior !== undefined ? { tomadoPorAnterior: anterior } : {});
     return { turno: nuevo };
   });
   if (r.cerrada) throw errorDeTurno('ventanaCerrada');

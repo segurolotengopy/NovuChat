@@ -25,6 +25,7 @@ import {
   estadoDeMensaje, estadoDelTexto, etiquetaPersona, nombreDeMiembro, interpretarEnvio, motivoVentana, nuevaClave, resultadoDesconocido,
   rotuloDeAutor, situacionDeTurno, textoContador, textoCuentaRegresiva, textoErrorTurno, textoEsperaDeEnvio, esperaDeEnvio, ejecutarEnvio, textoEstadoMensaje, textoEstadoTurno,
   turnoDeConversacion, ventanaDeEnvio, detallesDeError, textoRechazoMeta, ventanaAbiertaParaTomar, INACTIVIDAD_DEVOLUCION_MIN,
+  avisoTomar, pausaDeFicha, SIN_PAUSA_AUTOMATICA,
   type Borrador, type CapaTurno,
 } from '../../web/src/central/lib/turno';
 import {
@@ -662,5 +663,54 @@ describe('7. el filtro «El asistente atiende»', () => {
     expect(c.restricciones).toEqual([{ campo: 'turno.responde', op: '==', valor: 'persona' }]);
     expect(c.orden).toEqual([]);
     expect(FORMAS_CONSULTA.some((f) => JSON.stringify({ filtros: f.filtros, orden: f.orden }) === JSON.stringify(formaDe(c)))).toBe(true);
+  });
+});
+
+describe('pausa automática por persona (tanda 3 de Walisuma): lecturas de la ficha y acciones', () => {
+  const base = { situacion: 'asistente' as const, puedeGestionar: true, esAdmin: false, comercioActivo: true, ventanaAbierta: true, puedeIntervenir: true };
+
+  it('la ficha sin los datos (o con valores inválidos) da el de siempre: apagada y 30 minutos', () => {
+    expect(pausaDeFicha({})).toEqual({ automatica: false, inactividadMs: 30 * MIN, minutos: 30 });
+    expect(pausaDeFicha(null)).toEqual(SIN_PAUSA_AUTOMATICA);
+    expect(pausaDeFicha({ pausaAutomaticaPorPersona: 'true', pausaPorPersonaMin: '90' }).automatica).toBe(false);
+    for (const malo of ['90', 1.5, 0, -5, 100_000, NaN, null]) {
+      expect(pausaDeFicha({ pausaAutomaticaPorPersona: true, pausaPorPersonaMin: malo }).minutos, String(malo)).toBe(30);
+    }
+  });
+
+  it('con el dato válido se lee el valor del comercio (p. ej. 90) y el booleano exacto', () => {
+    expect(pausaDeFicha({ pausaAutomaticaPorPersona: true, pausaPorPersonaMin: 90 })).toEqual({ automatica: true, inactividadMs: 90 * MIN, minutos: 90 });
+  });
+
+  it('el aviso de «Tomar» dice 30 minutos por defecto y el valor del dato cuando existe', () => {
+    expect(avisoTomar()).toBe(AVISO_TOMAR);
+    expect(AVISO_TOMAR).toContain('30 minutos');
+    expect(avisoTomar(90)).toContain('90 minutos');
+    expect(avisoTomar(90)).not.toContain('30 minutos');
+  });
+
+  it('pausa apagada: escribir solo quien tiene la conversación (igual que hoy)', () => {
+    expect(accionesDeTurno({ ...base, situacion: 'asistente' }).verEscribir).toBe(false);
+    expect(accionesDeTurno({ ...base, situacion: 'asistente', pausaAutomatica: false }).verEscribir).toBe(false);
+    expect(accionesDeTurno({ ...base, situacion: 'mio' }).verEscribir).toBe(true);
+    expect(accionesDeTurno({ ...base, situacion: 'ajeno' }).verEscribir).toBe(false);
+  });
+
+  it('pausa encendida: escribe cuando nadie tiene el turno vigente, y no cuando lo tiene otra persona', () => {
+    expect(accionesDeTurno({ ...base, pausaAutomatica: true, situacion: 'asistente' }).verEscribir).toBe(true);
+    expect(accionesDeTurno({ ...base, pausaAutomatica: true, situacion: 'mio' }).verEscribir).toBe(true);
+    expect(accionesDeTurno({ ...base, pausaAutomatica: true, situacion: 'ajeno' }).verEscribir).toBe(false);
+  });
+
+  it('NEGATIVA: la pausa encendida no da cuadro sin permiso de intervenir ni a quien solo lee', () => {
+    expect(accionesDeTurno({ ...base, pausaAutomatica: true, puedeIntervenir: false }).verEscribir).toBe(false);
+    expect(accionesDeTurno({ ...base, pausaAutomatica: true, puedeGestionar: false }).verEscribir).toBe(false);
+  });
+
+  it('un turno de otra persona vencido por la inactividad del comercio (90) sigue vigente a los 60 minutos y vence a los 90', () => {
+    const doc = (hace: number) => ({ responde: 'persona', tomadoPor: OTRA, tomadoEn: marca(AHORA - 100 * MIN), actividadPersonaEn: marca(AHORA - hace) });
+    expect(turnoDeConversacion(doc(60 * MIN), AHORA - HORA, AHORA, 90 * MIN)).not.toBeNull();
+    expect(turnoDeConversacion(doc(60 * MIN), AHORA - HORA, AHORA)).toBeNull();
+    expect(turnoDeConversacion(doc(90 * MIN), AHORA - HORA, AHORA, 90 * MIN)).toBeNull();
   });
 });

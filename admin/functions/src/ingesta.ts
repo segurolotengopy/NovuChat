@@ -26,6 +26,7 @@ import { validarRafaga, leerRafaga, tomarCupoDeRafaga } from './core/conversacio
 // H1-6: los campos derivados de Conversaciones (búsqueda y no leídos). Son más
 // campos en los MISMOS create/set de la transacción: cero lecturas ni escrituras
 // nuevas y cero mensajes. Los escribe el Core para todos los comercios, inertes.
+import { inactividadMsDeFicha } from './core/conversacion/turno.js';
 import { decidirPausa, persistirVencimientoDeIngesta, conPausa, estaBloqueada, camposDeRenovacion } from './core/conversacion/pausa.js';
 import { BLOQUEO_DE_CARRERA_MS } from './core/conversacion/salidaPersona.js';
 import { camposDeConversacionPorMensaje, camposDeMensajeIndexado } from './core/conversacion/derivados.js';
@@ -1197,7 +1198,7 @@ export const ingesta = onRequest(
       // Un entrante BLOQUEADO manda sobre la pausa: no se decide ni se persiste ningún vencimiento de turno (esta rama
       // no escribe más que el mensaje y lo mínimo para listarlo) y la respuesta lleva solo `bloqueadoPorContacto`.
       const pausa = mensaje.direccion === 'entrante' && !bloqueadoPorContacto
-        ? decidirPausa(conversacion.get('turno'), conversacion.get('ultimoEntranteEn'), ahoraMs) : null;
+        ? decidirPausa(conversacion.get('turno'), conversacion.get('ultimoEntranteEn'), ahoraMs, inactividadMsDeFicha(ficha)) : null;
       if (pausa) persistirVencimientoDeIngesta(tx, db, tenantId, refConversacion, idConversacion, pausa, ahoraMs);
       const pausadaPorPersona = pausa?.pausada === true;
       // D-R1 (`pausa.ts`): el primer entrante tras Retomar renueva `turno.actividadPersonaEn`. Se suma a la
@@ -2103,7 +2104,7 @@ export const configuracionFlujo = onRequest(
           // CONTACTO BLOQUEADO (31/10/2026): misma compuerta, silencio total (aviso vacío). Manda sobre la pausa:
           // con ambos, la respuesta lleva solo `bloqueadoPorContacto`.
           const bloqueada = estaBloqueada(marcas['bloqueada']);
-          const pausada = !bloqueada && decidirPausa(marcas['turno'], marcas['ultimoEntranteEn'], ahoraMs).pausada;
+          const pausada = !bloqueada && decidirPausa(marcas['turno'], marcas['ultimoEntranteEn'], ahoraMs, inactividadMsDeFicha(fichaDelComercio)).pausada;
           return {
             ...conPausa(estado, pausada || bloqueada),
             ventanaVenceEn: estado.ventanaVenceEn === null

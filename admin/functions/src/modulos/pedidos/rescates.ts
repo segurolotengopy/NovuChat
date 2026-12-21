@@ -5,7 +5,7 @@ import { REGION } from '../../core/region.js';
 import { SECRETOS_POR_ALIAS, rutaAutenticada } from '../../core/seguridad/firma.js';
 import { milisegundosDe } from '../../core/turno/tiempo.js';
 import { enmascarar, registrar } from '../../core/turno/bitacora.js';
-import { leerTurno } from '../../core/conversacion/turno.js';
+import { inactividadMsDeFicha, leerTurno } from '../../core/conversacion/turno.js';
 import { decidirPausa } from '../../core/conversacion/pausa.js';
 import { tieneModulo, type FichaConCapacidades } from '../../registro.js';
 import { periodoDe } from '../../central/cuenta/planes.js';
@@ -132,6 +132,7 @@ export function motivoParaNoRescatar(
   conv: Record<string, unknown> | null | undefined,
   ctx: ContextoRescate,
   ahoraMs: number,
+  inactividadMs?: number,
 ): MotivoDescarte | '' {
   const c = (typeof conv === 'object' && conv !== null ? conv : {}) as Record<string, unknown>;
   const telefono = c['telefono'];
@@ -167,7 +168,7 @@ export function motivoParaNoRescatar(
   const lectura = leerTurno(c['turno']);
   if (lectura.estado === 'ilegible') return 'tomada';
   if (lectura.estado === 'ok' && lectura.turno.tomadoEn >= ultimoMs - 24 * HORA) return 'tomada';
-  if (decidirPausa(c['turno'], c['ultimoEntranteEn'], ahoraMs).pausada) return 'tomada';
+  if (decidirPausa(c['turno'], c['ultimoEntranteEn'], ahoraMs, inactividadMs).pausada) return 'tomada';
 
   const s = c['solicitud'];
   if (typeof s === 'object' && s !== null) {
@@ -326,6 +327,8 @@ export const reclamarRescates = onRequest(
       return;
     }
 
+    // El plazo de la pausa por persona de ESTE comercio (ficha ya leída, sin lecturas nuevas).
+    const plazoDePersonaMs = inactividadMsDeFicha(ficha.data());
     const excluidos = new Set(cuerpo.excluir);
     const recepcion = negocio.get('numeroRecepcion');
     if (typeof recepcion === 'string') {
@@ -368,7 +371,7 @@ export const reclamarRescates = onRequest(
         if (rescates.length >= cupo) break;
         try {
           const datos = doc.data();
-          if (motivoParaNoRescatar(datos, ctx, ahoraMs) !== '') continue;
+          if (motivoParaNoRescatar(datos, ctx, ahoraMs, plazoDePersonaMs) !== '') continue;
           const ultimoMs = milisegundosDe(datos['ultimoEntranteEn']);
           if (ultimoMs === null) continue;
           const telefono = datos['telefono'] as string;
@@ -398,7 +401,7 @@ export const reclamarRescates = onRequest(
           // transacción; dos corridas simultáneas no pueden marcar la misma.
           const marcada = await db.runTransaction(async (tx) => {
             const [fresco, bajaFresca] = await tx.getAll(doc.ref, db.doc(`tenants/${tenantId}/bajas/${doc.id}`));
-            if (!fresco!.exists || bajaFresca!.exists || motivoParaNoRescatar(fresco!.data(), ctx, ahoraMs) !== '') return false;
+            if (!fresco!.exists || bajaFresca!.exists || motivoParaNoRescatar(fresco!.data(), ctx, ahoraMs, plazoDePersonaMs) !== '') return false;
             tx.set(doc.ref, {
               rescate: {
                 enviadoEn: Timestamp.fromMillis(ahoraMs),

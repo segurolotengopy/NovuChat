@@ -87,7 +87,7 @@ import {
 } from './salidaPersona.js';
 import {
   ID_CONVERSACION, MARGEN_ENVIO_MS, MARGEN_RELOJ_MS, milisegundosDeMomento, personaPuedeEscribirDeFicha, personaPuedeRetomarDeFicha,
-  turnoEfectivo, ventanaDeMetaAbierta,
+  inactividadMsDeFicha, turnoEfectivo, ventanaDeMetaAbierta,
 } from './turno.js';
 import {
   auditarEnTransaccion, codigoDe, errorDeTurno, opcionesDeTurno, registrar, turnoAFirestore, type ContextoDeTurno,
@@ -217,7 +217,7 @@ export async function crearRetomada(p: Preparado): Promise<CreadoRetomar> {
     if (baja && baja.exists) throw errorDeTurno('conBaja');
 
     // 6. Un turno vigente de OTRA persona.
-    const { veredicto, turno } = turnoEfectivo(conv.get('turno'), { ultimoEntranteEn }, ahoraMs);
+    const { veredicto, turno } = turnoEfectivo(conv.get('turno'), { ultimoEntranteEn }, ahoraMs, inactividadMsDeFicha(ficha?.data()));
     if (veredicto.motivo === 'tomado' && turno !== null && turno.tomadoPor !== uid) throw errorDeTurno('ocupada');
 
     // 7. Un solo Retomar hasta que el cliente responda (con plazo máximo).

@@ -78,8 +78,10 @@ export interface DecisionDePausa {
 }
 
 /** Decide la pausa con el campo `turno` y el `ultimoEntranteEn` de ANTES del mensaje que llega. */
-export function decidirPausa(turno: unknown, ultimoEntranteEn: unknown, ahoraMs: number): DecisionDePausa {
-  const { veredicto, turno: efectivo } = turnoEfectivo(turno, { ultimoEntranteEn }, ahoraMs);
+export function decidirPausa(
+  turno: unknown, ultimoEntranteEn: unknown, ahoraMs: number, inactividadMs?: number,
+): DecisionDePausa {
+  const { veredicto, turno: efectivo } = turnoEfectivo(turno, { ultimoEntranteEn }, ahoraMs, inactividadMs);
   const lectura = leerTurno(turno);
   const vencio = veredicto.motivo === 'inactividad' || veredicto.motivo === 'ventana';
   // Sin `venceEnMs` (turno sin `ultimoEntranteEn`: dato anómalo) no se persiste nada.
