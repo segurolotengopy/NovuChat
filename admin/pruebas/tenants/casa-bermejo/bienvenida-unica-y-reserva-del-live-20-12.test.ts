@@ -68,10 +68,12 @@ describe('saludo en ráfaga de un cliente de Mendoza que vio el live: sale UNA s
   it('NEGADA: un texto de Haiku que no abre con un saludo («Holanda…», «Te cuento: hola…») sale tal cual, sin cambiar una letra', () => {
     for (const dice of ['Holanda no está en la lista, Matías: enviamos a toda Argentina.', 'Te cuento, Matías: enviamos a toda Argentina. Hola de nuevo si vuelves.']) expect(rafaga(dice).texto).toContain(dice);
   });
-  it('NEGADA: sin un lugar de la lista el saludo es el de siempre y el texto de Haiku sale intacto, con su propia bienvenida (como hasta hoy)', () => {
+  // Botón de Andres (21/12/2026, «Quitar el segundo ¡Hola!»): sin lugar el saludo es el de siempre y la bienvenida de Haiku tampoco sale; lo demás de su texto, sí.
+  it('AFIRMADA: sin un lugar de la lista el saludo es el de siempre, sin la bienvenida de Haiku, y lo demás de su texto sale', () => {
     const r = rafaga(HAIKU_SALUDO, ['Buen día', 'Soy Matías', 'Estuve viendo su live']);
     expect(r.texto).not.toMatch(/saludarte desde/);
-    expect(r.texto).toContain('¡Hola Matías, bienvenido desde Mendoza! 👋 Qué bueno que nos viste en el Live.');
+    expect(r.texto).not.toContain('¡Hola Matías, bienvenido desde Mendoza!');
+    expect(r.texto).toContain('Qué bueno que nos viste en el Live.');
   });
 });
 

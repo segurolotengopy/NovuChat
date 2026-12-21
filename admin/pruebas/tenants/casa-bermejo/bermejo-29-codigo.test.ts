@@ -185,10 +185,19 @@ describe('CB-46: la presentación «Soy Matías de Mendoza» recibe un saludo co
     expect(x).not.toMatch(/¡Hola Matías, buen día!/);
     expect((x.match(/Hola/g) ?? []).length).toBe(1);
   });
-  it('NEGADA: sin lugar (saludo de siempre) el texto del modelo sale intacto, con su propia bienvenida', () => {
+  // Botón de Andres (21/12/2026, «Quitar el segundo ¡Hola!»; conversación real de Silvana del 20/12 a las 22:10): sin lugar tampoco sale una segunda bienvenida del modelo debajo del saludo del código.
+  it('AFIRMADA: sin lugar (saludo de siempre) el modelo no saluda de nuevo: queda el saludo del código y lo que el modelo dijo después', () => {
     const m = mundoLibre('¡Hola Matías, buen día! Cuéntame qué equipo te interesa.');
     const x = textos(hablar(m, ARGENTINO, mTexto('Hola, soy Matías, estuve viendo su live'))).join('\n');
-    expect(x).toContain('¡Hola Matías, buen día! Cuéntame qué equipo te interesa.');
+    expect(x).toContain('Cuéntame qué equipo te interesa.');
+    expect(x).not.toMatch(/buen día/);
+    expect((x.match(/Hola/g) ?? []).length).toBe(1);
+  });
+  it('AFIRMADA: «Hola» sin nombre → «Hola, soy el asistente virtual…» y debajo la bienvenida del modelo SIN su «¡Hola!»', () => {
+    const m = mundoLibre('¡Hola! Bienvenido a la tienda 😊 Somos importadores directos. ¿Qué te interesa conocer hoy?');
+    const x = textos(hablar(m, ARGENTINO, mTexto('Hola'))).join('\n');
+    expect(x).toContain('Bienvenido a la tienda 😊 Somos importadores directos.');
+    expect((x.match(/Hola/g) ?? []).length).toBe(1);
   });
   it('NEGADA: con el saludo con lugar, un texto del modelo que NO abre con una bienvenida queda entero', () => {
     const m = mundoLibre('Los equipos que tenemos son aires, televisores y parlantes.');
@@ -282,8 +291,9 @@ describe('CB-39: la respuesta de Haiku sale entera; el dato fijo del comercio ce
     expect(J(t.mensajes.map((e) => e.payload))).toContain('cta_url');
     expect(t.avisos.length).toBeGreaterThanOrEqual(1);
   });
+  // 21/12/2026: el «¡Hola!» con que abre LARGA ya no sale en el primer turno (botón de Andres, «Quitar el segundo ¡Hola!»); una frase más para que siga sin caber sola.
   it('NEGADA: una respuesta que no cabe NI sola en el botón (más de 1.000 caracteres) no se corta: sale el pase de siempre con el aviso', () => {
-    const t = hablar(mundoLibre(LARGA + ' ' + 'Cada equipo se revisa antes de salir y se embala con cuidado para el viaje. '.repeat(5)), ARGENTINO, mTexto(PREG));
+    const t = hablar(mundoLibre(LARGA + ' ' + 'Cada equipo se revisa antes de salir y se embala con cuidado para el viaje. '.repeat(6)), ARGENTINO, mTexto(PREG));
     const x = textos(t).join('\n');
     expect(x).not.toContain('…');
     expect(x).toContain('Ya avisé a recepción');

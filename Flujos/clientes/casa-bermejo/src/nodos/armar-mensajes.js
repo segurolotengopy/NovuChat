@@ -125,7 +125,7 @@ const conSaludo = (cuerpo) => (fichaAntes.saludado ? cuerpo : saludo + '\n\n' + 
 // YA SALUDADO (conversación real de Silvana del 20/12/2026, 22:15 y 22:18: «Precio» → «¡Hola! Te cuento los precios…»): el texto del MODELO no abre con otro saludo a mitad de la conversación; se quitan el saludo
 // y el vocativo con `sinSaludoDelModelo` y lo demás sale entero. Si el cliente saluda en ESTE turno («Hola, ¿tienen freezers?»), el saludo del modelo se queda. Los textos fijos del comercio no pasan por aquí. 0 mensajes agregados.
 const clienteSaluda = /^(?:hola|ola|holi|holis|buen|buena|buenas|buenos|que tal|hey)\b/.test(vcNorm(String(c.plan.textoCliente || '')));
-const sinSaludoRepetido = (x) => (fichaAntes.saludado === true && !clienteSaluda && typeof x === 'string' ? sinSaludoDelModelo(x) : x);
+const sinSaludoRepetido = (x) => (typeof x === 'string' && (fichaAntes.saludado === true ? !clienteSaluda : lugarDelSaludo === '') ? sinSaludoDelModelo(x) : x);   // primer turno sin lugar (botón de Andres, 21/12/2026, «Quitar el segundo ¡Hola!»): el saludo del código ya va arriba; con lugar lo quita `conSaludo`
 // Una pregunta de la tienda que vino CON otra cosa («¿dónde están ubicados? ¿eres un bot?», «… quiero pagar»): la respuesta de la tienda (del dato del comercio, por código) va ANTEPUESTA en el mismo mensaje de cualquier respuesta del turno (0 mensajes agregados).
 // `Decidir turno` solo marca la pregunta (`plan.ubicacion`, `plan.horario`) cuando hay dato; aquí se vuelve a comprobar: sin dato no se antepone nada, jamás una dirección ni un horario inventados.
 const uTienda = vxTi.ubicacion(c.base, cnPrimero('Traer catálogo'), cfg);
