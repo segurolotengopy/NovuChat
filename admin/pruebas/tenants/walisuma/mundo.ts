@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Flujo, J } from '../../lib/flujo';
 import { doblesDelGuardado } from '../../lib/doble-guardado';
+import { aplicarModeloDeVenta } from '../../../../Flujos/src/modulos/venta-digital/construir-venta.mjs';
 import { crearMundo, type Doble, type LlamadaDoble, type Mundo, type ResultadoTurno } from '../../lib/n8n-de-mentira';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -58,6 +59,11 @@ export interface Opciones {
   telefonosDePrueba?: string;
   /** Lo que escribe el modelo de conversación: el JSON de salida, un texto crudo, null (sin texto), 'cae' (error de servicio) o una función. */
   modeloDice?: J | string | null | 'cae' | ((ll: LlamadaDoble) => J | string);
+  /**
+   * Con esta opción el mundo corre el flujo con la cadena de Claude Haiku 5.5 (se aplica en memoria con `aplicarModeloDeVenta`; si el flujo ya la trae, no se repite) y el doble del nodo HTTP
+   * «Conversar con el modelo (Anthropic)» es esta función: recibe `ll.cuerpo` (el cuerpo Anthropic real, ya armado por el flujo) y devuelve la respuesta Anthropic cruda. Sustituye a `modeloDice`.
+   */
+  modeloAnthropic?: (ll: LlamadaDoble) => J;
   /** Lo que contesta `cotejarComprobanteVenta`, `guardarComprobante` y la ingesta al evento `cobro_cancelado`: un código y un cuerpo, o 'cae'. */
   cotejo?: { statusCode: number; body: J } | 'cae';
   guardado?: { statusCode: number; body: J } | 'cae';
@@ -127,6 +133,18 @@ export const entregaEnElSegundoTurno = (d: J): ((ll: LlamadaDoble) => J) => (ll)
 export const ENTREGA = { modo: 'Recojo en tienda', ciudad: 'La Paz', direccion: '', nombre: 'Ana Pérez', telefono: '71234567' };
 /** Envío a domicilio en La Paz: nombre completo, teléfono y dirección exacta. */
 export const ENVIO = { modo: 'Envío en La Paz', ciudad: 'La Paz', direccion: 'Av. Arce 2345, Sopocachi', nombre: 'Ana Pérez', telefono: '71234567' };
+/** El cuerpo de Anthropic con la forma de Gemini que leen las suites de siempre: `systemInstruction.parts[0].text` (los bloques de sistema juntos) y `contents` (los mensajes). */
+const aGemini = (e: unknown): unknown => (Array.isArray(e) ? e.map(aGemini) : e && typeof e === 'object' ? Object.fromEntries(Object.entries(e as J).map(([k, v]) => [k, k === 'type' && typeof v === 'string' ? v.toUpperCase() : aGemini(v)])) : e);
+const deAnthropicAGemini = (c: J): J => ({
+  ...c,
+  generationConfig: { responseMimeType: 'application/json', maxOutputTokens: c['max_tokens'], ...(((c['tools'] ?? []) as J[])[0] ? { responseSchema: aGemini(((c['tools'] as J[])[0] as J)['input_schema']) } : {}) },
+  systemInstruction: { parts: [{ text: ((c['system'] ?? []) as J[]).map((b) => String(b['text'] ?? '')).join('') }] },
+  contents: ((c['messages'] ?? []) as J[]).map((m) => ({ role: m['role'] === 'assistant' ? 'model' : 'user', parts: ((m['content'] ?? []) as J[]).map((b) => ({ text: String(b['text'] ?? '') })) })),
+});
+export const NODO_ANTHROPIC = 'Conversar con el modelo (Anthropic)';
+/** El flujo con la cadena de Claude Haiku 5.5, en memoria (sin tocar el JSON versionado). Si ya la trae, se devuelve tal cual. */
+export const conHaiku = (flujo: Flujo): Flujo =>
+  flujo.nodes.some((n) => n.name === NODO_ANTHROPIC) ? flujo : (aplicarModeloDeVenta(structuredClone(flujo), { proveedor: 'anthropic', id: 'claude-haiku-5-5', credencial: 'Anthropic NovuChat' }) as Flujo);
 export function crear(o: Opciones = {}): Mundo {
   const envio = o.envio ?? {};
   const m = o.medio ?? {};
@@ -174,8 +192,18 @@ export function crear(o: Opciones = {}): Mundo {
     'Consultar ráfaga': () => ({ rafaga: { v: 1, fragmentos: [] } }),
     ...(o.dobles ?? {}),
   };
+  const flujo = o.modeloAnthropic ? conHaiku(o.flujo ?? CON_CONTRATOS) : (o.flujo ?? CON_CONTRATOS);
+  if (o.modeloAnthropic) { delete dobles['Conversar con el modelo']; dobles[NODO_ANTHROPIC] = o.modeloAnthropic; }
+  else if (flujo.nodes.some((n) => n.name === NODO_ANTHROPIC) && !(o.dobles && NODO_ANTHROPIC in o.dobles)) {
+    // El flujo YA corre con Haiku (el JSON versionado trae la cadena de Claude): las suites que declaran `modeloDice` siguen como siempre. El nodo HTTP de Anthropic le pasa a la función de la suite el cuerpo con la
+    // forma de siempre (`systemInstruction`, `contents`, reconstruido desde el pedido de Anthropic) y guarda lo que contesta; el nodo final «Conversar con el modelo» entrega esa respuesta (el doble tiene prioridad sobre el Code).
+    const gemini = dobles['Conversar con el modelo'] as (ll: LlamadaDoble) => J;
+    let pendiente: J = {};
+    dobles[NODO_ANTHROPIC] = (ll) => { pendiente = gemini({ ...ll, cuerpo: ll.cuerpo ? deAnthropicAGemini(ll.cuerpo) : ll.cuerpo }); return {}; };
+    dobles['Conversar con el modelo'] = () => pendiente;
+  }
   return crearMundo({
-    flujo: o.flujo ?? CON_CONTRATOS,
+    flujo,
     dobles,
     roles: { ingesta: ['Reportar mensaje (entrante)', 'Reportar mensaje (saliente)', 'Avisar al servidor'] },
     ahoraMs: o.ahoraMs ?? AHORA,
