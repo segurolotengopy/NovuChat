@@ -157,7 +157,7 @@ function vxResolverModelo(c) {
   // Conversación: el texto del modelo, revisado; si no pasa, el fijo. El resumen del pedido (calculado por el código) acompaña cada cambio.
   // Si el código quitó una línea que el modelo propuso, su texto («agregué…») ya no es cierto: el texto lo arma el código (las opciones o el estado del pedido).
   const sitioConPreciosDistintos = fijada.delSitio === true && vxNs.montosDifieren(p.textoCliente, c.vendibles) === true;
-  // DECISIÓN DE ANDRES (26/11/2026): en los pasos de DATOS de la entrega (departamento, provincia, ciudad, dirección y aclaración, nombre y documento, nombre del retiro) y en el RESUMEN con «Confirmar pedido», el mensaje lo escribe SOLO EL CÓDIGO (la pregunta fija del paso o el resumen); el texto del modelo no se envía.
+  // DECISIÓN DE ANDRES (26/11/2026): en los pasos de DATOS de la entrega (departamento, provincia, ciudad, dirección y aclaración, nombre y documento, nombre del retiro) y en el RESUMEN con «Confirmar pedido», el mensaje lo escribe SOLO EL CÓDIGO (la pregunta fija del paso o el resumen); el texto del modelo no se envía. Excepción solo para PREGUNTAS del cliente (botón de Andres, 21/12/2026, «Responde y vuelve a pedir»): ver «vxRespuestaEnElCierre» más abajo; el dato que el cliente DA sigue sin texto del modelo.
   // Se decide por ESTADO (qué falta de la entrega, o si el pedido está listo), nunca por palabras. Fuera de esos pasos el modelo conversa como siempre. La red `vxPideDatoProhibido` queda como secundaria fuera de la entrega.
   const pendientes = lineas.length > 0 && !abierto && !conBoton ? vxPideDeEntrega(entrega, c.mercado) : [];
   const enEntrega = lineas.length > 0 && !abierto && (conBoton || pendientes.length > 0);
@@ -241,6 +241,8 @@ function vxResolverModelo(c) {
   if (texto !== '' && !enEntrega && pendientes.length > 0 && pendientes.some((k) => !vxPidioDato(texto, k))) texto = texto + '\n\n' + vxPreguntaDelPaso(entrega, c.mercado, undefined, !!(c.base && c.base.tratamiento === 'usted'));
   // B2: un texto del modelo que niega el catálogo no sale (con el pedido vacío): sale la ruta sin pieza.
   if (texto !== '' && !lineas.length && textoLibre0 === '' && vxNiegaCatalogo(texto)) texto = '';
+  // «Responde y vuelve a pedir» (botón de Andres, 21/12/2026): una PREGUNTA (`comp.consulta`, que el código no contestó: `fijada.texto === ''`) en un paso de datos o en el resumen (`enEntrega`, sin QR abierto) lleva primero la respuesta del modelo y, en el MISMO mensaje, el paso de siempre (0 mensajes más). No si el turno cambió el pedido, ni si el código rechaza o corrige algo; con el resumen la suma cabe en 200 para que «Armar mensajes» no la recorte. Va aquí (y no antes) para que las reglas de arriba que reescriben `texto` no se lleven el paso.
+  if (enEntrega && comp.consulta === true && fijada.texto === '' && !cambio && !ignoraQuiereHablar && comp.modoRechazado !== true && comp.contradice !== true) { const resp = vxRespuestaEnElCierre(j.texto, p.textoCliente, c, (conBoton ? 200 : 1000) - texto.length - 2); if (resp !== '') texto = resp + '\n\n' + texto; }
   const sinRedaccion = texto === '';
   let sinPieza = false;
   if (sinRedaccion && !lineas.length) {

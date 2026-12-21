@@ -36,9 +36,15 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 20/12/2026: re-fijadas por la excepción de la red de pago para «te confirmo el monto … con recepción» y la forma «confirmé» que faltaba (mismo motivo, sin cambio de nodos ni de mensajes por conversación).
   // 20/12/2026, tarde: re-fijadas por el número del modelo que no es un importe, por «no quiero darte un monto que no esté verificado», por la cantidad de stock, por el catálogo del turno en su orden si cabe y por «$ARS N» → «ARS N» (sin cambio de nodos ni de mensajes por conversación).
   // 20/12/2026: re-fijadas por la política «el pago total debe estar / tiene que estar / se confirma antes del despacho» en la excepción de la red de pago (sin cambio de nodos ni de mensajes por conversación).
+  // 21/12/2026: re-fijadas por la pregunta por la garantía con error de tipeo en el cierre (`qdSinTipeo` y `qdEsPregunta` de `consultas-del-cliente.js`; sin cambio de nodos ni de mensajes por conversación).
+  // 21/12/2026: re-fijadas por «¿qué televisores smart tienen?» (el rasgo de televisor pasa a consulta libre en `decision-del-turno.js`; solo cambia el código de los nodos, sin cambio de nodos ni de mensajes por conversación).
+  // 21/12/2026: re-fijadas al integrar en una rama las tres correcciones del cierre (garantía con error de tipeo, smart TV y el rótulo de la ciudad).
+  // 21/12/2026: re-fijadas por «Responde y vuelve a pedir» (botón de Andres: una pregunta en el cierre la contesta el asistente y el mismo mensaje repite el paso; solo cambia el código de los nodos, sin cambio de nodos ni de mensajes por conversación).
   // 21/12/2026: re-fijadas SOLO por la ronda 2 del PR #1395: el filtro común de promesas (tercera persona y contacto) y, en el módulo de venta, el rescate que sigue el pedido; Walisuma además existencias en positivo y cantidades en palabras por dato.
-  'casa-bermejo.json': 'eef3972a-22415138-2e534e67-1d9d5a1b-bbc04c47-91ae3dbb-904cf73d-f72f30e0'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': 'f7c6cc2f-bd62a335-9fae3ecd-7b95dbaa-95c6400d-23f1bbb2-925cff6c-0aaad187'.replace(/-/g, ''),
+  // 21/12/2026: re-fijadas al unir main (ronda 2 del PR #1395) con las correcciones del cierre.
+  // 21/12/2026: re-fijadas por la revisión del PR #1400 (en el cierre no sale lo que el modelo diga del envío ni un plazo; más formas de preguntar por la garantía; sin cambio de nodos ni de mensajes por conversación).
+  'casa-bermejo.json': '9437c572-237a0127-8fbff9a9-d050e75a-67a1c226-118462d0-8954d3bd-c12e5257'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '38d94d22-dbef0e42-f71f7852-a44c2d86-15829001-392b3d09-c2132034-c4d46d5a'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

@@ -4,6 +4,7 @@
 // Se pega DELANTE del código de un nodo Code. Sin `require`, `URL`, `Buffer` ni `crypto`. Funciones globales sin `export`.
 // No conoce a ningún cliente: el texto de envíos y de confianza es un dato del comercio (`base.textoEnvios`, `base.textoConfianza`).
 // Ante la duda NO reconoce la consulta: un falso positivo interrumpe una venta.
+// 21/12/2026: «Estos productos tienen garantiaM» (con un error de tipeo y el verbo en medio) también es la pregunta por la garantía: la palabra tolera una letra de más o de menos y el verbo «tiene/viene/incluye/cuenta con» antes de «garantía» cuenta como pregunta; el reclamo («compré y no funciona») sigue sin ser consulta.
 //
 // DEPENDE de (el armador las incluye antes, nunca se copian):
 //   pvPreguntaEnvio   Flujos/src/modulos/pedidos/envio.js
@@ -22,15 +23,34 @@
 var QD_SALUDO = /^(?:(?:hola|buenas|buenos dias|buenas tardes|buenas noches|disculpa|disculpe|oye|oiga|y|pero|ah|ok) )+/;
 var QD_INICIO_PREGUNTA = /^(?:que|cual|cuales|como|donde|cuando|cuanto|cuanta|por que|por cual|hacen|realizan|tienen|tiene|puedo|pueden|se puede|es|son|dan|ofrecen|manejan|envian|mandan)\b/;
 var QD_CONFIANZA = /\b(?:es seguro|sera seguro|es confiable|son confiables|puedo confiar|confianza|me va a llegar|me llegara|estafa|garantia|garantias)\b/;
-var QD_RECLAMO = /\b(?:roto|rota|rotos|rotas|falla\w*|fallo|danad\w*|defectuos\w*|devol\w*|devuelv\w*|reclam\w*|compre|compramos|recibi|no funciona|no prende|no enciende)\b/;
+var QD_RECLAMO = /\b(?:roto|rota|rotos|rotas|rompio|rompieron|falla\w*|fallo|danad\w*|defectuos\w*|devol\w*|devuelv\w*|reclam\w*|compre|compramos|recibi|no funciona|no prende|no enciende)\b/;
 var QD_ENVIO = /\b(?:envio|envios|enviar(?:lo|la|los|las|me|melo|mela)? (?:a|al|hasta|para)|encomienda|encomiendas|flota|flotas|transportadora|transportadoras)\b|\bpor (?:que|cual) empresa\b/;
 var QD_AJENO_AL_ENVIO = /\b(?:comprobante|captura|pago|pagar|qr|datos|fotos?|imagen|imagenes|videos?|catalogo|lista|informacion|cotizacion|link|enlace|ubicacion|direccion|nombre|carnet|ci)\b/;
 var QD_LEYENDA = /\b(?:precio final|se confirman?|confirmamos)\b/;
 
+// Revisión del PR #1400: también «hay garantía», «¿cuánto dura la garantía?» / «la garantía cuánto dura», «de cuánto es la garantía» y la palabra sola («garantía», «y la garantía»).
+var QD_GARANTIA_VERBO = /\b(?:tienen?|vienen?|incluyen?|(?:vienen?|cuentan?|incluyen?) con) (?:(?:su|la|una|alguna|con) )?garantia\b|\bhay garantia\b|\bgarantia (?:\w+ )?(?:cuanto|que tiempo) (?:\w+ )?dura\b|\b(?:cuanto|que tiempo) (?:\w+ )?dura (?:la|su) garantia\b|\bde cuanto es (?:la|su) garantia\b|^(?:y )?(?:(?:la|su) )?garantias?$/;
+// «garantia» con una letra de más, de menos o cambiada, o dos letras vecinas invertidas, en singular o plural («garantiam», «garanti», «garntia», «grantia», «garnatia»): una distancia de edición de 1 contra «garantia» o «garantias».
+function qdEsGarantia(w) {
+  if (w.charAt(0) !== 'g') return false;
+  var objetivos = ['garantia', 'garantias'];
+  for (var k = 0; k < objetivos.length; k++) {
+    var o = objetivos[k];
+    if (w === o) return true;
+    if (Math.abs(w.length - o.length) > 1) continue;
+    var i = 0;
+    while (i < w.length && i < o.length && w.charAt(i) === o.charAt(i)) i++;
+    var a = w.slice(i), b = o.slice(i);
+    if (a.slice(1) === b || a === b.slice(1) || a.slice(1) === b.slice(1)) return true;
+    if (a.length === b.length && a.length >= 2 && a.charAt(0) === b.charAt(1) && a.charAt(1) === b.charAt(0) && a.slice(2) === b.slice(2)) return true;   // dos letras vecinas cambiadas de lugar («garnatia»)
+  }
+  return false;
+}
 // Errores de tipeo frecuentes en estas preguntas («asén envío a…», «hasen embios»): se corrigen SOLO para reconocer la consulta; nunca cambian lo que se guarda ni lo que ve el modelo.
 function qdSinTipeo(n) {
   return String(n === undefined || n === null ? '' : n).replace(/\b(?:asen|hasen|acen|azen|hazen)\b/g, 'hacen').replace(/\b(?:realisan|reali[sz]an)\b/g, 'realizan').replace(/\b(?:tinen|tienn?en|tiennen)\b/g, 'tienen')
-    .replace(/\b(?:embi|enbi|emvi)(o|os|an|ar|arme|arlo|arla)\b/g, 'envi$1').replace(/\bgaranti[sz]a\b/g, 'garantia');
+    .replace(/\b(?:embi|enbi|emvi)(o|os|an|ar|arme|arlo|arla)\b/g, 'envi$1').replace(/\bgaranti[sz]a\b/g, 'garantia')
+    .replace(/\bg[a-z]{4,8}\b/g, function (w) { return qdEsGarantia(w) ? 'garantia' : w; });
 }
 function qdPreguntaPago(n) {
   var t = qdSinTipeo(n).replace(QD_SALUDO, '');
@@ -52,7 +72,7 @@ function qdPideDescuento(n) {
 function qdEsPregunta(crudo, n) {
   if (/[?¿]/.test(String(crudo === undefined || crudo === null ? '' : crudo))) return true;
   var t = qdSinTipeo(n).replace(QD_SALUDO, '');
-  return QD_INICIO_PREGUNTA.test(t);
+  return QD_INICIO_PREGUNTA.test(t) || QD_GARANTIA_VERBO.test(t);
 }
 
 function qdConsulta(n, crudo, hayPedido) {
