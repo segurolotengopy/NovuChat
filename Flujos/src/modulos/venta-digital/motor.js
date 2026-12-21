@@ -221,7 +221,8 @@ function vdResolverModelo(c) {
   // Un tipo de producto que el catálogo no tiene (el modelo lo extrae en `productoBuscado`, el código lo verifica): el texto del modelo (en positivo, con sus alternativas) más la frase fija del comercio, el botón de recepción en el MISMO mensaje (0 mensajes agregados)
   // y UN aviso a recepción (motivo `fuera_de_catalogo`, con la guarda de 30 minutos de las consultas). La memoria de la charla guarda el texto SIN la frase.
   // La pregunta por existencias («¿cuántas quedan?») la responde el CÓDIGO en positivo (dato `redaccion.existencias`; apagado sin él): la pieza con su precio vivo y la frase de recepción con el botón, en el MISMO mensaje (0 agregados), con UN aviso `consulta_sin_dato`.
-  const existe = vdRespuestaExistencias(c, lineas, vdHablaDeExistencias(textoModelo));
+  // Con un pedido en curso que cambió en este turno, la respuesta FORZADA (el cliente no preguntó por existencias) no pisa el pedido de los datos que faltan (`paraCompletar`): la cifra del modelo ya se descartó y sigue el pedido.
+  const existe = vdRespuestaExistencias(c, lineas, vdHablaDeExistencias(textoModelo) && !(sigue && lineas.length > 0));
   const fuera = existe === '' && vdFueraDeCatalogo(fvNorm(p.textoCliente), j.productoBuscado, c.vendibles);
   if (existe !== '') {
     texto = (textoMemoria !== undefined ? vdTextoFijo('cobroSigueAbierto') + ' ' : '') + existe + '\n\n' + vdFrase('consultaSinDato');

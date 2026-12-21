@@ -81,7 +81,9 @@ export function textosDelComercio(): RegExp[] {
     const limpio = crudo.trim();
     if (limpio.replace(/\{[A-Z_]+\}/g, '').trim().length < MIN_TEXTO_DEL_COMERCIO || vistos.has(limpio)) continue;
     vistos.add(limpio);
-    const patron = limpio.split(/(\{[A-Z_]+\})/).map((t) => (/^\{[A-Z_]+\}$/.test(t) ? '[\\s\\S]{0,400}?' : escapar(t).replace(/\s+/g, '\\s+'))).join('');
+    // Un marcador al borde (inicio o final) no cruza oración ni línea: no se come una promesa del modelo escrita justo antes o después de la frase del comercio.
+    const trozos = limpio.split(/(\{[A-Z_]+\})/).filter((t) => t !== '');
+    const patron = trozos.map((t, i) => (/^\{[A-Z_]+\}$/.test(t) ? (i === 0 || i === trozos.length - 1 ? '[^\\n.]{0,80}?' : '[\\s\\S]{0,400}?') : escapar(t).replace(/\s+/g, '\\s+'))).join('');
     res.push(new RegExp(patron, 'gi'));
   }
   return res;

@@ -113,6 +113,25 @@ describe('3. El rescate genérico no pisa una compra', () => {
     expect(cuerpo(t)).toMatch(/Billetera de cuero/);
     expect(t.mensajes).toHaveLength(1);
   });
+  it('«Quiero 1 …» con una frase de existencias del modelo: el pedido sigue con lo que falta (paraCompletar), sin cifra y sin pisarlo', () => {
+    const t = hablar(crear({ modeloDice: modelo('Tenemos dos en tienda.', { lineas: [{ id: BIL, cantidad: 1 }] }) }), ANA, mTexto('Quiero 1 billetera de cuero'));
+    expect(t.mensajes).toHaveLength(1);
+    expect(cuerpo(t)).toMatch(/Para completar su pedido necesitamos:/);
+    expect(cuerpo(t)).not.toMatch(/Tenemos dos|figura en nuestro catálogo/);
+    expect(cuerpo(t)).not.toMatch(GENERICO);
+  });
+  it('NEGADO: la misma frase SIN pedido en el turno sí la responde el código (pieza, precio y aviso)', () => {
+    const t = hablar(crear({ modeloDice: modelo('Tenemos dos en tienda.') }), ANA, mTexto('Cuéntame de la billetera de cuero'));
+    expect(cuerpo(t)).toMatch(/Billetera de cuero figura en nuestro catálogo a Bs 450/);
+    expect(t.avisos).toHaveLength(1);
+  });
+  it('un precio o una descripción con «disponible» del modelo NO se toma por existencias: sale tal cual', () => {
+    const f = 'La Billetera de cuero cuesta Bs 450 y está disponible en arena y gris.';
+    const t = hablar(crear({ modeloDice: modelo(f) }), ANA, mTexto('Cuéntame de la billetera de cuero'));
+    expect(cuerpo(t)).toContain(f.replace(/\.$/, ''));
+    expect(cuerpo(t)).not.toMatch(/figura en nuestro catálogo/);
+    expect(t.avisos).toHaveLength(0);
+  });
   it('«Quiero 2 …»: el resumen lleva las 2 unidades', () => {
     const t = hablar(crear({ modeloDice: modelo(RECHAZADO, { lineas: [{ id: BIL, cantidad: 2 }] }) }), ANA, mTexto('Quiero 2 billeteras de cuero'));
     expect(cuerpo(t)).not.toMatch(GENERICO);

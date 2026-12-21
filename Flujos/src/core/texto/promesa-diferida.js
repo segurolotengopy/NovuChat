@@ -1,10 +1,10 @@
 // CORE · TEXTO · PROMESA DIFERIDA (21/12/2026). `pdPromesaDiferida(texto)`: detecta, en el texto libre del modelo, las oraciones que prometen una acción FUTURA de una persona (la encargada, el equipo, «nosotros»): «le va a confirmar…», «se lo confirma en breve», «le estaremos escribiendo», «tendrá noticias». Función PURA para incluir byte a byte en un nodo Code de n8n (JS): sin importaciones ni globales de Node.
 // Regla (Andres, 21/12/2026): el asistente solo ofrece lo que el flujo cumple. Una promesa de acción futura sin un mecanismo detrás se convierte en un pase real (aviso al negocio más botón para escribirle directo); el prompt no es una barrera, esta pieza lo hace cumplir en código. Quien la llama quita la promesa (`resto`) y agrega su frase de pase.
 // Gramática genérica: raíces de verbos de gestión + terminaciones de futuro, perífrasis («va a»), gerundio («estaremos …ndo»), agente + pronombre, plazo + presente. No toca lo que el flujo SÍ cumple (envío del QR, confirmación al pagar) porque esas raíces no están en la lista. Sin textos ni nombres de cliente.
-// Devuelve { hay, resto }: `hay` si alguna oración promete; `resto` son las oraciones que no prometen, unidas con un espacio. Sin promesa, `resto` es el texto recibido, sin tocar. Una pregunta (con «?») nunca cuenta. Límite declarado: «¿Desea que nuestra encargada le confirme la disponibilidad?» es una pregunta y pasa.
-// Texto recibido: se analizan los primeros 2.000 caracteres; el resto no se mira.
+// Devuelve { hay, resto }: `hay` si alguna oración promete; `resto` son las oraciones que no prometen, unidas con sus separadores originales. Sin promesa, `resto` es el texto recibido, sin tocar. Una pregunta (con «?») nunca cuenta. Límite declarado: «¿Desea que nuestra encargada le confirme la disponibilidad?» es una pregunta y pasa.
+// Texto recibido: se analizan los primeros 2.000 caracteres (hasta el último espacio); lo que sigue no se mira y se conserva tal cual en `resto`. El resto conserva los separadores originales (saltos de línea, párrafos, viñetas).
 const PD_RAIZ = '(?:confirm|revis|respond|contest|escrib|avis|contact|llam|comunic|inform|notific|consult|verific|averigu|coordin|cotiz|gestion|atend|atiend|deriv|chequ|evalu|resolv|precis|ocup|encarg|indic)';
-const PD_AGENTE = '(?:encargad[oa]s?|equipo|recepcion(?:ista)?|asesor(?:a|es|as)?|vendedor(?:a|es|as)?|personal|alguien|una persona|gerente|administracion|atencion al cliente|tienda|duen[oa]s?|responsable)';
+const PD_AGENTE = '(?:encargad[oa]s?|equipo|recepcion(?:ista)?|asesor(?:a|es|as)?|vendedor(?:a|es|as)?|alguien|una persona|gerente|administracion|atencion al cliente|duen[oa]s?|responsable)';
 const PD_PLAZO = '\\b(?:pronto|en breve|luego|mas tarde|en un momento|en un rato|a la brevedad|apenas|en cuanto|cuanto antes|manana|hoy mismo|en el dia|en unos minutos|en unas horas|despues|enseguida|en seguida|al rato)\\b';
 const PD_PRON = '(?:te|le|les|se|lo|la|los|las)';
 const PD_REGLAS = [
@@ -33,6 +33,17 @@ const PD_SIN_FALSO_FUTURO = [
 ];
 // Ajuste (21/12/2026): «la/las» artículo, no pronombre («la encargada atiende…», «la consulta llega…»). Se borra solo para el verbo; el agente se busca en el texto entero.
 const PD_ARTICULO = /\b(?:la|las|lo|los)\s+(?:consultas?|encargad[oa]s?)\b/g;
+// Ajuste (21/12/2026, revisión 1): lo que NO es una promesa de acción diferida. Horarios («atiende de lunes a…»), cortesías («le atenderemos con gusto»), explicaciones inmediatas («le indicaremos cómo llegar», «le escribo el resumen») y control de calidad propio («revisaremos que todo esté en orden»). Se borran antes de aplicar las reglas.
+const PD_NEUTRO = [
+  /\b(?:atend|atiend)\w*(?:\s+\w+){0,3}?\s+de\s+(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo|\d)/g,
+  /\b(?:atend|atiend)\w*\s+con gusto\b/g,
+  /\bcon gusto\s+(?:(?:te|le|les)\s+)?(?:indic|atend|atiend)\w*/g,
+  /\bindic\w*\s+(?:como|el|la|los|las|cual|cuales|cuanto)\b/g,
+  /\brevis\w*\s+que\s+todo\b/g,
+  /\b(?:te|le|les)\s+escrib(?:o|imos)\s+(?:aqui\s+)?(?:el|la)\s+(?:resumen|detalle)\b/g,
+];
+// Una acción atada a un hecho que el flujo sí cumple (despacho, pago) no es una promesa sin respaldo, salvo que nombre a una persona.
+const PD_HECHO_DEL_FLUJO = /\b(?:al|cuando|apenas|en cuanto|una vez que|antes de)\s+(?:despach\w*|pagu\w*|pagar|realic\w*\s+(?:el|su)\s+pago)\b/;
 function pdNorm(t) {
   return String(t === null || t === undefined ? '' : t)
     .normalize('NFKC')
@@ -44,15 +55,38 @@ function pdNorm(t) {
     .replace(/\s+/g, ' ')
     .trim();
 }
+// Devuelve { piezas, seps, cola }: seps[i] es el separador original que precede a piezas[i]; cola es lo que no se analiza (después de 2.000 caracteres).
 function pdOraciones(t) {
-  const s = String(t === null || t === undefined ? '' : t).slice(0, 2000);
-  return s.split(/(?<=[.!?…])\s+|\n+/).map((x) => x.trim()).filter((x) => x !== '');
+  const todo = String(t === null || t === undefined ? '' : t);
+  let corte = todo.length;
+  if (todo.length > 2000) {
+    corte = 2000;
+    const ult = Math.max(todo.lastIndexOf(' ', 2000), todo.lastIndexOf('\n', 2000));
+    if (ult > 0 && !/\s/.test(todo.charAt(2000))) corte = ult;
+  }
+  const s = todo.slice(0, corte);
+  const piezas = [];
+  const seps = [];
+  const rx = /(?<=[.!?…])\s+|\n+/g;
+  let ult = 0;
+  let m;
+  let sepPrev = '';
+  while ((m = rx.exec(s)) !== null) {
+    const x = s.slice(ult, m.index);
+    if (x.trim() !== '') { piezas.push(x.trim()); seps.push(sepPrev); sepPrev = m[0]; } else sepPrev += m[0];
+    ult = m.index + m[0].length;
+  }
+  const f = s.slice(ult);
+  if (f.trim() !== '') { piezas.push(f.trim()); seps.push(sepPrev); }
+  return { piezas, seps, cola: todo.slice(corte) };
 }
 function pdEsPromesa(o) {
   const crudo = String(o === null || o === undefined ? '' : o).normalize('NFKC');
   if (crudo.indexOf('?') !== -1) return false;
   let n = pdNorm(crudo);
   for (const rx of PD_SIN_FALSO_FUTURO) n = n.replace(rx, ' ');
+  for (const rx of PD_NEUTRO) n = n.replace(rx, ' ');
+  if (PD_HECHO_DEL_FLUJO.test(n) && !/\b(?:encargad[oa]s?|equipo|recepcion(?:ista)?|asesor\w*|vendedor\w*|alguien|una persona|gerente|administracion|duen[oa]s?|responsable)\b/.test(n)) return false;
   const nv = n.replace(PD_ARTICULO, ' ');
   for (const r of PD_REGLAS) {
     if (r instanceof RegExp) { if (r.test(nv)) return true; } else if (r.agente.test(n) && r.verbo.test(nv)) return true;
@@ -61,8 +95,15 @@ function pdEsPromesa(o) {
 }
 function pdPromesaDiferida(texto) {
   const original = typeof texto === 'string' ? texto : (texto === null || texto === undefined ? '' : String(texto));
-  const oraciones = pdOraciones(original);
-  const quedan = oraciones.filter((o) => !pdEsPromesa(o));
-  if (quedan.length === oraciones.length) return { hay: false, resto: original };
-  return { hay: true, resto: quedan.join(' ').trim() };
+  const { piezas, seps, cola } = pdOraciones(original);
+  let hay = false;
+  let resto = '';
+  let primera = true;
+  for (let i = 0; i < piezas.length; i++) {
+    if (pdEsPromesa(piezas[i])) { hay = true; continue; }
+    resto += (primera ? '' : seps[i]) + piezas[i];
+    primera = false;
+  }
+  if (!hay) return { hay: false, resto: original };
+  return { hay: true, resto: (resto + cola).trim() };
 }

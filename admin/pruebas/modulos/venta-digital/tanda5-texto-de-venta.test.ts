@@ -32,6 +32,16 @@ describe('vdHablaDeExistencias', () => {
       expect(habla(base({ sinCantidadesEnPalabras: true }), t), t).toBe(true);
     }
   });
+  it('es verdadera para las demás formas de existencias de la ronda de corrección', () => {
+    for (const t of ['Tenemos 3 unidades disponibles.', 'Solo quedan dos.']) expect(habla(base({ sinCantidadesEnPalabras: true }), t), t).toBe(true);
+  });
+  it('NEGADO: un precio, un plazo, una cantidad de modelos o colores, o «agotado» en otro sentido no son existencias', () => {
+    for (const t of [
+      'La Billetera de cuero cuesta Bs 450 y está disponible en arena y gris.', 'El Chal cuesta Bs 1.200 y está disponible para envío.', 'Tenemos dos colores disponibles: arena y gris.', 'Tenemos 3 modelos disponibles.',
+      'Puede elegir entre 3 colores, todos disponibles.', 'El chal de 1 metro, disponible en gris.', 'Envío en 2 días disponible en Santa Cruz.', 'Es la única pieza de vicuña de la colección.',
+      'Son los únicos colores que tenemos.', 'Es la última novedad que tenemos.', 'Hay modelos agotados en otros colores, pero este sí.', 'Por ahora no está agotada.', 'Quedan algunos detalles por definir.',
+    ]) expect(habla(base({ sinCantidadesEnPalabras: true }), t), t).toBe(false);
+  });
   it('NEGADO: con el dato apagado, ninguna lo es', () => {
     for (const t of ['Tenemos dos en tienda.', 'Quedan pocas unidades.']) {
       expect(habla(base({ sinCantidadesEnPalabras: false }), t), t).toBe(false);

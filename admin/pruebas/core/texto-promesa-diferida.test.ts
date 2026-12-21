@@ -27,6 +27,10 @@ const NEGADOS = [
   'La pieza se entrega en bolsa kraft.', 'Su pedido se confirmará al pagar el QR.', '¿Desea que nuestra encargada le confirme la disponibilidad?', 'Le encantará.',
   'Puede escribirle directamente a nuestra encargada con el botón.', 'Nuestra encargada puede precisar ese detalle.', 'Con gusto le ayudamos a elegir.',
   'La encargada atiende de lunes a viernes.', 'La consulta es sobre la encargada de la tienda.', 'Le enviaremos el QR al confirmar su pedido.', 'Quedamos atentos a su respuesta.', 'Es una pieza única, tejida a mano.', 'Ya lo dejo anotado.',
+  // Revisión 1 (H3): horarios, cortesías, explicaciones inmediatas y hechos que el flujo cumple.
+  'En nuestra tienda de San Miguel le atienden de lunes a sábado de 10:00 a 19:00.', 'El personal de tienda le atiende de lunes a sábado.', 'La encargada le atiende de lunes a viernes.',
+  'Estamos atendiendo de lunes a sábado.', 'Le atenderemos con gusto.', 'Con gusto le indicaremos cómo llegar.', 'Le indicaremos el costo de envío.', 'Revisaremos que todo esté en orden.',
+  'Le escribo el resumen de su pedido:', 'Le informaremos el número de guía al despachar.', 'Le confirmaremos el pedido cuando pague.', 'El envío se suma aparte y se confirma antes de pagar.',
 ];
 
 describe('core/texto/promesa-diferida · pdPromesaDiferida', () => {
@@ -57,6 +61,14 @@ describe('core/texto/promesa-diferida · pdPromesaDiferida', () => {
   it('NEGADO: sin promesa el texto sale idéntico, con sus saltos y espacios', () => {
     const t = 'El chal es de baby alpaca.\n\nCuesta Bs 450.  ';
     expect(pdPromesaDiferida(t)).toEqual({ hay: false, resto: t });
+  });
+  it('H4: el resto conserva párrafos y viñetas, y lo que pasa de 2.000 caracteres', () => {
+    expect(pdPromesaDiferida('Opciones:\n• Chal\n• Bufanda\n\nLa encargada se lo confirma en breve.')).toEqual({ hay: true, resto: 'Opciones:\n• Chal\n• Bufanda' });
+    expect(pdPromesaDiferida('Uno.\n\nLa encargada se lo confirma en breve.\n\nTres.').resto).toBe('Uno.\n\nTres.');
+    const largo = 'Tenemos chales tejidos a mano. '.repeat(100);
+    const r = pdPromesaDiferida('La encargada se lo confirma en breve. ' + largo);
+    expect(r.hay).toBe(true);
+    expect(r.resto).toBe(largo.trim());
   });
   it('caracteres invisibles dentro de una palabra no esconden la promesa', () => {
     expect(pdPromesaDiferida('La encar​gada se lo confirma en breve.').hay).toBe(true);

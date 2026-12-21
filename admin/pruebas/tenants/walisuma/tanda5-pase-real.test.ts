@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RAIZ_REPO } from '../../core/fuente-vm';
-import { ANA, crear, hablar, modelo, mTexto, panelConQr, textos } from './mundo';
+import { ANA, COMPROBANTE, ENTREGA, crear, entregaEnElSegundoTurno, hablar, mImagen, modelo, mTexto, panelConQr, textos } from './mundo';
 
 const BIL = 'billetera-cuero';
 const cuerpo = (t: ReturnType<typeof hablar>) => textos(t).join(' ');
@@ -160,6 +160,23 @@ describe('P6. «Ya pagué» pide la foto del comprobante', () => {
       const { m } = sinModelo();
       expect(cuerpo(hablar(m, ANA, mTexto(frase))), frase).not.toMatch(D10);
     }
+  });
+  it('NEGADO: un «ya pagué» con más contenido o en presente no recibe el texto y va al modelo', () => {
+    for (const frase of ['Ya pagué, ¿cuándo llega?', 'Ya pagué y quiero cambiar la dirección de envío a Sucre', 'Ya pago con QR', 'No sé si ya pagué']) {
+      const { m, llamadas } = sinModelo();
+      const t = hablar(m, ANA, mTexto(frase));
+      expect(cuerpo(t), frase).not.toMatch(D10);
+      expect(llamadas(), frase).toBe(1);
+      expect(t.mensajes, frase).toHaveLength(1);
+    }
+  });
+  it('NEGADO: con un comprobante de menos de 23,5 h en revisión, «Ya pagué» no repite el pedido de la foto', () => {
+    const m = crear({ modeloDice: entregaEnElSegundoTurno(modelo('Con gusto.', { lineas: [{ id: BIL, cantidad: 1 }], entrega: ENTREGA })), medio: { clasificacion: COMPROBANTE } });
+    hablar(m, ANA, mTexto('una billetera'));
+    hablar(m, ANA, mTexto('quiero pagar'));
+    m.dobles['Traer configuración'] = () => panelConQr(450);
+    hablar(m, ANA, mImagen({ caption: '' }));
+    expect(cuerpo(hablar(m, ANA, mTexto('Ya pagué')))).not.toMatch(D10);
   });
   it('NEGADO: «Ya pagué, quiero anular el pedido» con un QR abierto sigue igual', () => {
     const m = crear({ panel: panelConQr(450), modeloDice: modelo('Con gusto.') });

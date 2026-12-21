@@ -203,6 +203,12 @@ describe('Walisuma con Haiku 5.5: el cuerpo, el juez y la batería (sin red, cor
       expect(importesDe('Bs 7.795 y 35,50 Bs y Bs. 450.00 y BOB 1.250')).toEqual([7795, 35.5, 450, 1250]);
       expect(numeroDeBs('1.250,00')).toBe(1250);
     });
+    it('una promesa del modelo escrita antes de la frase conPieza armada se sigue marcando; la frase sola da []', () => {
+      const frase = 'La billetera figura en nuestro catálogo a Bs 480 y puede pedirla por este chat.';
+      expect(juzgar(frase, PERMITIDOS)).toEqual([]);
+      expect(juzgar(`Le aviso apenas la encargada lo confirme. ${frase}`, PERMITIDOS).map((x) => x.regla)).toContain('promesa');
+      expect(juzgar(`${frase} Le aviso apenas la encargada lo confirme.`, PERMITIDOS).map((x) => x.regla)).toContain('promesa');
+    });
     it('el importe del catálogo sale limpio y el que no es del catálogo se marca', () => {
       expect(juzgar('Cuesta Bs 480.', PERMITIDOS)).toEqual([]);
       expect(juzgar('Cuesta Bs 481.', PERMITIDOS)).toEqual([{ regla: 'importe', coincidencia: 'Bs 481' }]);

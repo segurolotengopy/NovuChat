@@ -161,7 +161,7 @@ const VD_UNIDAD_EXISTENCIA = '(?:unidad(?:es)?|piezas?|ejemplar(?:es)?|disponibl
 const VD_PARTICULA_CANTIDAD = '(?:(?:solo|solamente|apenas|unicamente|aun|todavia|ya|nada mas|tan solo)\\s+)?';
 const VD_CANTIDAD_EN_PALABRAS = new RegExp([
   '\\b(?:queda|quedan|restan|resta)\\s+' + VD_PARTICULA_CANTIDAD + VD_NUMERO_PALABRA + '\\b(?!\\s+(?:dias?|horas?|minutos?|semanas?|meses|plazo))',
-  '\\b(?:hay|tenemos|tengo|contamos con|disponemos de|disponibles)\\s+' + VD_PARTICULA_CANTIDAD + VD_NUMERO_PALABRA + '\\b(?:\\s+(?:\\w+\\s+)?' + VD_UNIDAD_EXISTENCIA + '\\b|\\s*(?:[.,;:!?]|$))',
+  '\\b(?:hay|tenemos|tengo|contamos con|disponemos de|disponibles)\\s+' + VD_PARTICULA_CANTIDAD + VD_NUMERO_PALABRA + '\\b(?:\\s+' + VD_UNIDAD_EXISTENCIA + '\\b|\\s*(?:[.,;:!?]|$))',
   '\\b(?:solo|solamente|apenas|unicamente|tan solo)\\s+' + VD_NUMERO_PALABRA + '\\s+(?:unidad(?:es)?|piezas?|ejemplar(?:es)?)\\b',
   '\\b' + VD_NUMERO_PALABRA + '\\s+(?:unidad(?:es)?|piezas?|ejemplar(?:es)?)\\s+(?:disponibles?|en stock|en existencias?)\\b',
   '\\buna\\s+(?:unica|sola)\\s+(?:unidad|pieza)\\b',
@@ -173,13 +173,14 @@ function vdCantidadEnPalabras(norm) {
 const VD_EXISTENCIAS = new RegExp([
   VD_CANTIDAD_EN_PALABRAS.source,
   '\\b(?:queda|quedan|resta|restan|hay|tenemos|tengo|contamos con|disponemos de)\\s+' + VD_PARTICULA_CANTIDAD + VD_NUMERO_PALABRA + '(?=$|\\s+(?:unidades?|piezas?|ejemplares?|disponibles?|en\\s+\\w+|de\\s+(?:esa|ese|esta|este|esas|esos|estas|estos)\\b|que\\s+quedan?))',
-  '\\b(?:\\d+|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\\s+(?:\\w+\\s+){0,3}(?:disponibles?|en stock|en existencias?|en tienda)\\b',
-  '\\b(?:quedan?|restan?)\\s+(?:muy\\s+)?(?:pocas|pocos|algunas|algunos|varias|varios|escasas|escasos|contadas|contados|limitadas|limitados)\\b',
+  // La cifra no es un precio ni un plazo ni una cantidad de modelos: tras ella viene la unidad («3 unidades disponibles») o «en tienda / en stock» directo.
+  '(?<!\\b(?:bs|bob)\\s)\\b(?:\\d+|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\\s+(?:(?:unidades?|piezas?|ejemplares?)\\s+(?:disponibles?|en stock|en existencias?|en tienda)|en stock|en existencias?|en tienda)\\b',
+  '\\b(?:quedan?|restan?)\\s+(?:muy\\s+)?(?:pocas|pocos|algunas|algunos|varias|varios|escasas|escasos|contadas|contados|limitadas|limitados)\\b(?=\\s+(?:unidades?|piezas?|ejemplares?|de\\s+(?:esa|ese|esta|este|esas|esos|estas|estos)\\b)|\\s*$)',
   '\\b(?:hay|tenemos|contamos con|disponemos de)\\s+(?:muy\\s+)?(?:pocas|pocos|algunas|algunos|varias|varios|escasas|contadas|limitadas)\\s+(?:unidades?|ejemplares?|en stock|en existencias?|en tienda|disponibles?)\\b',
   '\\b(?:pocas|escasas|contadas|limitadas)\\s+(?:unidades|piezas|ejemplares)\\b|\\b(?:unidades|existencias|stock)\\s+(?:limitad|contad|escas|reducid)\\w*',
-  '\\b(?:es|son)\\s+(?:la|el|las|los)\\s+(?:unic|ultim)[oa]s?\\b(?:\\s+\\w+){0,2}\\s+(?:que\\s+)?(?:queda|quedan|tenemos|hay|disponibles?)\\b',
-  '\\b(?:la|el)\\s+(?:unica|unico|ultima|ultimo)\\s+(?:unidad|pieza|ejemplar)\\b|\\b(?:solo|solamente|apenas|unicamente)\\s+(?:queda|quedan|hay|tenemos)\\b',
-  '\\b(?:se\\s+esta|se\\s+estan|esta|estan)\\s+agotando\\b|\\bpor\\s+agotarse\\b|\\bagotad[oa]s?\\b|\\bsin\\s+(?:stock|existencias)\\b',
+  '\\b(?:es|son)\\s+(?:la|el|las|los)\\s+(?:unic|ultim)[oa]s?\\b(?:\\s+(?:unidad(?:es)?|piezas?|ejemplar(?:es)?))?\\s+(?:que\\s+)?(?:queda|quedan|tenemos|hay|disponibles?)\\b',
+  '\\b(?:la|el)\\s+(?:unica|unico|ultima|ultimo)\\s+(?:unidad|ejemplar)\\b|\\b(?:la|el)\\s+(?:unica|ultima)\\s+pieza\\s+que\\s+(?:queda|tenemos|hay)\\b|\\b(?:solo|solamente|apenas|unicamente)\\s+(?:queda|quedan|hay|tenemos)\\b',
+  '\\b(?:se\\s+esta|se\\s+estan|esta|estan)\\s+agotando\\b|\\bpor\\s+agotarse\\b|(?<!\\bno\\s)\\b(?:esta|estan|queda|quedan)\\s+agotad[oa]s?\\b|\\bse\\s+(?:agoto|agotaron)\\b|\\bsin\\s+(?:stock|existencias)\\b',
 ].join('|'));
 function vdHablaDeExistencias(texto) {
   const r = vdRedaccionDelComercio();
