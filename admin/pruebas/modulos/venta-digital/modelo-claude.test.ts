@@ -31,12 +31,24 @@ const MODELO = { proveedor: 'anthropic', id: 'claude-haiku-5-5', credencial: 'An
 const LLAMADA = 'Conversar con el modelo';
 const PREPARAR = 'Preparar pedido (Conversar con el modelo)';
 const HTTP = 'Conversar con el modelo (Anthropic)';
-// Los flujos de PARTIDA (con la llamada a Gemini): Casa Bermejo ya enciende la opción (18/12/2026, Haiku 5.5, orden de Andres), así que su JSON versionado ya no es una partida; queda en `TODOS` para «sin la opción nada cambia» y se prueba encendido abajo.
-const FLUJOS = [
-  'Flujos/clientes/walisuma/walisuma.json', 'Flujos/clientes/walisuma/walisuma.prueba.json',
-];
+// Los flujos de PARTIDA (con la llamada a Gemini): Casa Bermejo (18/12/2026) y Walisuma (20/12/2026) ya encienden la opción (Haiku 5.5, orden de Andres), así que sus JSON versionados ya no son una partida.
+// La partida de Walisuma se RECONSTRUYE del propio JSON versionado: se quitan los 2 nodos de Anthropic y vuelve la llamada HTTP a Gemini de la plantilla (`aGemini`). Queda en `TODOS` para «sin la opción nada cambia».
+const WALISUMA = ['Flujos/clientes/walisuma/walisuma.json', 'Flujos/clientes/walisuma/walisuma.prueba.json'];
+const FLUJOS = WALISUMA;
 const BERMEJO = ['Flujos/clientes/casa-bermejo/casa-bermejo.json', 'Flujos/clientes/casa-bermejo/casa-bermejo.prueba.json'];
-const TODOS = [...BERMEJO, ...FLUJOS];
+const TODOS = [...BERMEJO, ...WALISUMA];
+const PLANTILLA_WALISUMA = leer('Flujos/clientes/walisuma/flujo.plantilla.json');
+/** El flujo de Walisuma con la llamada a Gemini de antes de la orden del 20/12/2026: lo versionado sin los 2 nodos de Claude y con el nodo HTTP de la plantilla. */
+const aGemini = (conClaude: J): J => {
+  const f = clonar(conClaude);
+  const http = clonar(nodo(PLANTILLA_WALISUMA, LLAMADA));
+  http['credentials'] = { googlePalmApi: { id: '', name: 'REEMPLAZAR_CREDENCIAL_GEMINI' } };
+  const quitar = new Set([PREPARAR, HTTP]);
+  f['nodes'] = (f['nodes'] as J[]).filter((n) => !quitar.has(n['name'])).map((n) => (n['name'] === LLAMADA ? http : n));
+  for (const q of quitar) delete f['connections'][q];
+  for (const de of Object.keys(f['connections'])) for (const salida of f['connections'][de].main as J[][]) for (const e of salida) if (e['node'] === PREPARAR) e['node'] = LLAMADA;
+  return f;
+};
 const variante = (ruta: string) => (/\.prueba\.json$/.test(ruta) ? 'prueba' : 'produccion');
 
 // La lectura REAL de la respuesta en «Armar avisos» y «Armar mensajes»: `cnTextoDeGemini` y `cnJsonDeGemini` del `_comun.js` del módulo, tal cual.
@@ -59,7 +71,7 @@ const CUERPO = {
 
 describe('con la opción `modelo`: la conversación va a Claude', () => {
   for (const ruta of FLUJOS) {
-    const gemini = leer(ruta);
+    const gemini = aGemini(leer(ruta));
     const claude = aplicarModeloDeVenta(clonar(gemini), MODELO, variante(ruta)) as J;
     it(`${ruta}: suma EXACTAMENTE ${NODOS_QUE_SUMA_EL_MODELO} nodos y el resto queda igual`, () => {
       expect(NODOS_QUE_SUMA_EL_MODELO).toBe(2);
@@ -93,7 +105,7 @@ describe('con la opción `modelo`: la conversación va a Claude', () => {
     });
   }
 
-  const claude = aplicarModeloDeVenta(clonar(leer(FLUJOS[0]!)), MODELO) as J;
+  const claude = aplicarModeloDeVenta(clonar(aGemini(leer(FLUJOS[0]!))), MODELO) as J;
   it('el pedido: el id de Claude FIJO (no el de Gemini del ítem), la herramienta forzada y la caché SOLO en el bloque estable del sistema', () => {
     const [salida] = ejecutar(nodo(claude, PREPARAR)['parameters'].jsCode, [{ cuerpoModelo: CUERPO, modelo: 'gemini-3.5-flash-lite', llamarModelo: true }]);
     const pedido = salida!['pedidoModelo'] as J;
@@ -126,7 +138,7 @@ describe('con la opción `modelo`: la conversación va a Claude', () => {
     expect(LECTURA.cnJsonDeGemini(error)).toBeNull();
   });
   it('la credencial de la prueba es `credencialPrueba` si se declara', () => {
-    const f = aplicarModeloDeVenta(clonar(leer(FLUJOS[1]!)), { ...MODELO, credencialPrueba: 'Anthropic NovuChat prueba' }, 'prueba') as J;
+    const f = aplicarModeloDeVenta(clonar(aGemini(leer(FLUJOS[1]!))), { ...MODELO, credencialPrueba: 'Anthropic NovuChat prueba' }, 'prueba') as J;
     expect(nodo(f, HTTP)['credentials']).toEqual({ anthropicApi: { id: '', name: 'Anthropic NovuChat prueba' } });
   });
   it('injertar dos veces lanza', () => {
@@ -151,6 +163,37 @@ describe('Casa Bermejo con la opción encendida (18/12/2026): el JSON versionado
       expect(hallazgosDelModelo(otra, opcionesDelModeloClaude(MODELO, variante(ruta))).join('\n')).toMatch(/no es la pedida/);
     });
   }
+});
+
+describe('Walisuma con la opción encendida (20/12/2026, orden de Andres): el JSON versionado lleva Claude Haiku 5.5 con reintento y la credencial por nombre', () => {
+  for (const ruta of WALISUMA) {
+    const f = leer(ruta);
+    it(`${ruta}: ${variante(ruta) === 'prueba' ? 72 : 78} nodos (+2 sobre los ${variante(ruta) === 'prueba' ? 70 : 76} de antes), Claude Haiku 5.5 y la guardia común no halla nada`, () => {
+      expect((f['nodes'] as J[]).length).toBe(variante(ruta) === 'prueba' ? 72 : 78);
+      expect(nodo(f, LLAMADA)['type']).toBe('n8n-nodes-base.code');
+      expect(nodo(f, HTTP)['parameters'].url).toBe(URL_ANTHROPIC);
+      expect(hallazgosDelModelo(f, opcionesDelModeloClaude(MODELO, variante(ruta)))).toEqual([]);
+      expect(String(nodo(f, PREPARAR)['parameters'].jsCode)).toContain('"claude-haiku-5-5"');
+    });
+    it(`${ruta}: el nodo de Anthropic reintenta 2 veces con 1000 ms y la credencial va por NOMBRE con id vacío`, () => {
+      const h = nodo(f, HTTP);
+      expect(h['retryOnFail']).toBe(true);
+      expect(h['maxTries']).toBe(2);
+      expect(h['waitBetweenTries']).toBe(1000);
+      expect(h['credentials']).toEqual({ anthropicApi: { id: '', name: 'Anthropic NovuChat' } });
+      expect(h['onError']).toBe('continueRegularOutput');
+      expect(JSON.stringify(f)).not.toMatch(/sk-ant|"x-api-key"\s*:/i);
+    });
+    it(`${ruta}: NEGADO: con otra credencial la guardia lo rechaza`, () => {
+      const otra = clonar(f);
+      nodo(otra, HTTP)['credentials'] = { anthropicApi: { id: 'abc', name: 'Otra credencial' } };
+      expect(hallazgosDelModelo(otra, opcionesDelModeloClaude(MODELO, variante(ruta))).join('\n')).toMatch(/no es la pedida|id vacío/);
+    });
+  }
+  it('la plantilla de Walisuma reintenta la llamada a Gemini 2 veces con 1000 ms (el nodo de Anthropic lo hereda)', () => {
+    const g = nodo(PLANTILLA_WALISUMA, LLAMADA);
+    expect([g['retryOnFail'], g['maxTries'], g['waitBetweenTries']]).toEqual([true, 2, 1000]);
+  });
 });
 
 describe('sin la opción `modelo`: nada cambia', () => {
@@ -192,7 +235,7 @@ const delModelo = (h: string[]) => h.filter((x) => DEL_MODELO.test(x));
 describe('la guardia del armador', () => {
   const con = crearArmadorDeVenta(manifiesto({ modelo: MODELO }));
   const sin = crearArmadorDeVenta(manifiesto());
-  const gemini = leer(FLUJOS[0]!);
+  const gemini = aGemini(leer(FLUJOS[0]!));
   const claude = aplicarModeloDeVenta(clonar(gemini), MODELO) as J;
 
   it('con la opción: el flujo con Claude pasa; sin la opción: el de Gemini pasa', () => {

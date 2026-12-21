@@ -62,7 +62,17 @@ function cmAlfabetoMixto(texto) {
   return palabras.some((w) => /\p{Script=Latin}/u.test(w) && /[^\p{Script=Latin}\p{M}\p{Script=Common}\p{Script=Inherited}]/u.test(w));
 }
 // «Política: el asistente solo ofrece lo que el flujo cumple»: ninguna promesa sin un mecanismo detrás.
-const CM_PROMESAS = /lo consulto|lo consultar[eé]|consultar[eé]|\b(te|le) avis(o|ar[eé]|amos)\b|\b(te|le) llam(amos|ar[eé]|aremos)\b|te vamos a (llamar|avisar|escribir|contactar)|te van a (llamar|contactar|escribir|avisar)|te escribir[aá]n|te escribiremos|\b(te|le) contactar[eé]|nos comunicaremos|\b(te|le) confirm(o|ar[eé]) (luego|despues|mas tarde|manana)|te confirmar[eé]/;
+// Tercera persona y formas de contacto (revisión del PR #1395): «le confirmará…», «nuestro equipo le escribirá», «se pondrá en contacto», «dejo anotado para que ella lo revise». Sin respaldo no se promete; un falso rechazo cae en el texto fijo.
+const CM_PROMESAS_TERCERA = [
+  String.raw`\b(?:le|les|te|lo|la|los|las) (?:confirm|escrib|llam|avis|contact|inform|notific|respond)(?:ar|er|ir)(?:a|an)\b`,
+  String.raw`\bse (?:comunicar|pondr)(?:a|an)\b`,
+  String.raw`\b(?:nos pondremos|nos pondra|(?:le|les|te) pondremos|(?:le|les|te) pongo) en contacto\b`,
+  String.raw`\b(?:equipo|encargad[oa]|recepcion|recepcionista|alguien|asesor\w*|personal|administrador\w*|gerente|vendedor\w*|dueno|duena|responsable) (?:\w+ ){0,2}?(?:confirm|escrib|llam|avis|contact|respond|comunic)(?:ar|er|ir)(?:a|an)\b`,
+  String.raw`\b(?:lo|la|los|las|le) (?:dejo|dejamos|registro|registramos|anoto|anotamos|apunto|apuntamos)(?: \w+){0,3} para que\b`,
+  String.raw`\bdejar(?:lo|la|los|las|le)? (?:\w+ ){0,2}?(?:anotad|registrad|apuntad)[oa]s?\b|\b(?:lo|la|los|las) dejo (?:anotad|registrad|apuntad)[oa]s?\b`,
+  String.raw`\bpara que (?:\w+ ){0,3}?(?:lo|la|los|las|le|les|te) (?:revise|revisen|vea|vean|confirme|confirmen|contacte|contacten|llame|llamen|escriba|escriban|atienda|atiendan)\b`,
+].join('|');
+const CM_PROMESAS = new RegExp('lo consulto|lo consultar[eé]|consultar[eé]|\\b(te|le) avis(o|ar[eé]|amos)\\b|\\b(te|le) llam(amos|ar[eé]|aremos)\\b|te vamos a (llamar|avisar|escribir|contactar)|te van a (llamar|contactar|escribir|avisar)|te escribir[aá]n|te escribiremos|\\b(te|le) contactar[eé]|nos comunicaremos|\\b(te|le) confirm(o|ar[eé]) (luego|despues|mas tarde|manana)|te confirmar[eé]|' + CM_PROMESAS_TERCERA);
 // Lo que SOLO el código puede afirmar. Por defecto se rechaza todo lo que SUENA a confirmación: un falso rechazo
 // cae en el texto fijo del código (barato); un falso «quedó agendada» es una cita que no existe (CLAUDE.md).
 //   - participios de lo que el código hace o confirma: agendada, reservado, registrado, confirmada, anotado,

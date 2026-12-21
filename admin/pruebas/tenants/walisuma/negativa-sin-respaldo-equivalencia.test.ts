@@ -22,8 +22,10 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 19/12/2026: re-fijadas SOLO por el horario de Walisuma con el sábado (`horarioTiendas`, `horarioDias`), el rótulo propio de `contactoAviso` y tres frases en positivo (`fueraDeHorario`, `imagenSinCoincidencia`, `consultaSinDato`); comprobado que el JSON de HEAD (632ef817) con la pieza vuelta daba las huellas anteriores.
   // 19/12/2026: re-fijadas por la tanda 2 de Walisuma (T1 a T6, Andres, botones del 19/12/2026): Walisuma cambia de conducta a propósito (ubicación ampliada, pieza negada, fotos, freno, pin, sábado, piezas destacadas, EE. UU.); la pieza común y el JSON cambian de bytes, y lo declarado está en `paridad.ts`.
   // 19/12/2026, revisión ronda 1: re-fijadas por el arreglo de P6 en `pedidos/tiendas.js` («dirección» en singular y dirección con datos = la del cliente).
-  'walisuma.json': 'bd3c8b2a-ce9d348c-3113af29-48e8ae5f-b428373f-313589db-01229410-0c1d8d65'.replace(/-/g, ''),
-  'walisuma.prueba.json': '48b2bd06-511d660f-4c39e022-959dc1d4-8a6e3cfc-7e333216-e3ac03ab-e8778493'.replace(/-/g, ''),
+  // 20/12/2026: re-fijadas SOLO por Haiku 5.5 para todos los clientes de Walisuma (orden de Andres): +2 nodos de la cadena de Claude, el reintento (2 intentos, 1000 ms) del nodo de Gemini y el bloque de voz de Silvana (`promptVoz`, commit 42cf4bcd).
+  // 21/12/2026: re-fijadas SOLO por la ronda 2 del PR #1395: el filtro común de promesas (tercera persona y contacto) y, en el módulo de venta, el rescate que sigue el pedido; Walisuma además existencias en positivo y cantidades en palabras por dato.
+  'walisuma.json': 'ad5729cb-f6f45b51-dbde0235-103ebf32-0b4a85d7-9ee3955e-5ece3a3b-144181c4'.replace(/-/g, ''),
+  'walisuma.prueba.json': 'd5ac05e5-803a10bf-33bd69e2-77165d98-5b8cf5e2-b6988ea6-ece3bde3-f5ee7b85'.replace(/-/g, ''),
 };
 
 describe('Walisuma · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

@@ -40,8 +40,10 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 21/12/2026: re-fijadas por «¿qué televisores smart tienen?» (el rasgo de televisor pasa a consulta libre en `decision-del-turno.js`; solo cambia el código de los nodos, sin cambio de nodos ni de mensajes por conversación).
   // 21/12/2026: re-fijadas al integrar en una rama las tres correcciones del cierre (garantía con error de tipeo, smart TV y el rótulo de la ciudad).
   // 21/12/2026: re-fijadas por «Responde y vuelve a pedir» (botón de Andres: una pregunta en el cierre la contesta el asistente y el mismo mensaje repite el paso; solo cambia el código de los nodos, sin cambio de nodos ni de mensajes por conversación).
-  'casa-bermejo.json': '60c62e57-a540066b-9ea98091-e0826836-4b37d68a-be380920-a5f5e55d-66b62a03'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '2c82d1ea-364fa457-1e322213-bfb100a2-ed1946f7-a8b50853-42fb44b8-b56473f3'.replace(/-/g, ''),
+  // 21/12/2026: re-fijadas SOLO por la ronda 2 del PR #1395: el filtro común de promesas (tercera persona y contacto) y, en el módulo de venta, el rescate que sigue el pedido; Walisuma además existencias en positivo y cantidades en palabras por dato.
+  // 21/12/2026: re-fijadas al unir main (ronda 2 del PR #1395) con las correcciones del cierre.
+  'casa-bermejo.json': '095b9b76-be849ae0-14805f38-76b7e7a9-85c310c9-2150c180-bc08f205-d0d19df9'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': '71b77e40-75f4155d-930b116b-c86a20ae-1c64e256-739bec0f-061d8d5a-94c2b7bc'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
