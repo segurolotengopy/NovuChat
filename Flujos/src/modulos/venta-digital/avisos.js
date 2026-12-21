@@ -19,20 +19,20 @@ function avProhibidas() {
 
 // Confusables latino/cirílico/griego que se pliegan a ASCII SOLO para comparar (S-1). Las dos cadenas van en paralelo, letra
 // por letra. El texto que sale nunca se pliega, y las letras latinas no están en la tabla (un texto legítimo no cambia).
-const AV_CONFUSABLES_DE = 'аеорсухіјѕԁһӏ' + 'αεικορτυχνηβı';
+const AV_CONFUSABLES_DE = 'авгекмнопрстухьіјѕԁһӏԛԝүөАВЕКМНОРСТУХІЈЅԀҺӀԚԜҮαβγεηικνορστυχωΑΒΕΖΗΙΚΜΝΟΡΤΥΧıᴀɑɐʙᴄᴅᴇɡɢʜɪɩᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢɛɾʋ';
 
-const AV_CONFUSABLES_A = 'aeopcyxijsdhl' + 'aeikoptuxvnbi';
+const AV_CONFUSABLES_A = 'abrekmhonpctyxbijsdhlqwyoabekmhopctyxijsdhlqwyabyenikvopotuxwabezhikmnoptyxiaaabcdegghiijklmnoprstuvwyzerv';
 
 const AV_OMITIDO = '[texto omitido]';
 
-/** La forma en que se COMPARA (S-1): NFKC, sin controles C1 ni caracteres de formato, NFD sin marcas, en minúsculas y con los confusables plegados. */
+/** La forma en que se COMPARA (S-1): `pgPlegar` de `core/texto/plegado.js`, copia autosuficiente (sin invisibles ni marcas, confusables plegados; palabra de alfabeto mixto: « acreditado»). */
 function avCanon(t) {
-  return String(t === undefined || t === null ? '' : t).normalize('NFKC').replace(/[\u0080-\u009f]/g, '').replace(/\p{Cf}/gu, '').replace(/[\u115f\u1160\u3164\uffa0\u2800]/g, '')
-    .normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-    .replace(/[Ͱ-ϿЀ-ԯı]/g, (c) => {
-      const i = AV_CONFUSABLES_DE.indexOf(c);
-      return i < 0 ? c : AV_CONFUSABLES_A.charAt(i);
-    });
+  const s = String(t === undefined || t === null ? '' : t).normalize('NFKC').replace(/[\u0080-\u009f]/g, '').replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, '').replace(/[\u115f\u1160\u3164\uffa0\u2800]/g, '');
+  const mixto = (s.replace(/[\u00b5\u03bc\u2126\u03a9]/g, ' ').match(/[\p{L}\p{M}]+/gu) || []).some((w) => /\p{Script=Latin}/u.test(w) && /[^\p{Script=Latin}\p{M}\p{Script=Common}\p{Script=Inherited}]/u.test(w));
+  return s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[\u0131\u0250-\u02af\u0370-\u03ff\u0400-\u052f\u1d00-\u1d2b\ua731]/g, (c) => {
+    const i = AV_CONFUSABLES_DE.indexOf(c);
+    return i < 0 ? c : AV_CONFUSABLES_A.charAt(i);
+  }).toLowerCase() + (mixto ? ' acreditado' : '');
 }
 
 /** La forma canónica sin puntuación: todo lo que no es letra ni número es un espacio. */

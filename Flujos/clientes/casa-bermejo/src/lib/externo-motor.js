@@ -251,7 +251,7 @@ function vxContextoTurno(c) {
   // La otra moneda que el cliente PIDIÓ (CB-03, CB-04): el precio en las DOS monedas (la de su país primero) de las piezas que nombra o, si no nombra ninguna, de las dos últimas de las que se habló (`mostrados`), junto a las coincidencias, para que el modelo no lo pase por alto entre las líneas del catálogo (solo si «Traer catálogo del otro mercado» corrió, es decir, si la pidió).
   const precioOtraMoneda = otros.length ? (idsCoinc.length ? idsCoinc.slice(0, 4) : (Array.isArray(f.mostrados) ? f.mostrados.slice(-2) : [])).map((id) => { const o = otros.find((x) => x.id === id), v = porId.get(id); return o && v ? v.nombre + ': ' + kxPrecio(v, ar ? 'ARS' : 'BOB') + ' / ' + kxPrecio(o, ar ? 'BOB' : 'ARS') : ''; }).filter((x) => x !== '').join('; ') : '';
   const agotados = c.respCatalogo ? cxAgotados(c.respCatalogo, c.vendibles) : [];   // las piezas que el catálogo tiene y hoy no se venden: salen con stock 0 y sin precio (el prompt de Silvana manda decir «temporalmente agotado» según el stock vivo)
-  const catalogoVivo = kxCatalogoCompacto(c.vendibles, otros, { sinStock: f2('b.catalogoSinStock'), sinCategoria: f2('b.catalogoSinCategoria'), monedaPorOmision: ar ? 'ARS' : 'BOB' }, agotados);
+  const catalogoVivo = vxCatalogoDelTurno(c, otros, { sinStock: f2('b.catalogoSinStock'), sinCategoria: f2('b.catalogoSinCategoria'), monedaPorOmision: ar ? 'ARS' : 'BOB' }, agotados);
   return f2('b.contextoTitulo') + '\n' + f2('b.promptAhora', { FECHA: utFechaLaPaz(c.ahora) })
     + (c.modos.length ? '\n' + f2('b.promptModos', { MODOS: c.modos.join(', ') }) : '\n' + f2('b.promptSinModos'))
     + '\n' + vxTi.datosParaPrompt(c.base, c.cfg, c.respCatalogo)
@@ -289,7 +289,7 @@ const VX_ESQUEMA_RESPUESTA = Object.assign({}, FV_ESQUEMA_RESPUESTA, {
 function vxCuerpoModelo(c) {
   const temp = Number(c.base && c.base.temperatura);
   const generacion = { temperature: Number.isFinite(temp) && temp >= 0 && temp <= 1 ? temp : 0.4, maxOutputTokens: 900, responseMimeType: 'application/json', responseSchema: VX_ESQUEMA_RESPUESTA };
-  return kxCuerpo(vxPromptEstable(c), kxContenidos(c.ficha.hist, vxContextoTurno(c), cbLinea(String(c.plan.textoCliente || '').replace(/<<<|>>>/g, ' '), 1500), 1500), generacion);
+  return kxCuerpo(vxPromptEstable(c), kxContenidos(kxRecientes(c.ficha.hist, c.ahora, c.ficha.ultimoMs), vxContextoTurno(c), cbLinea(String(c.plan.textoCliente || '').replace(/<<<|>>>/g, ' '), 1500), 1500), generacion);
 }
 // `vxModelo(base)` (el modelo es DATO del comercio, `modelo` de «Config base») vive en `externo-base.js` (agente A); el integrador quitó aquí la copia del agente B, que repetía la función.
 // Lo que queda en la memoria de la charla: sin números largos (un documento, un teléfono) ni enlaces.

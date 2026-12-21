@@ -13,7 +13,7 @@ import type { LlamadaDoble } from '../../lib/n8n-de-mentira';
 import { ANA, ARGENTINO, COMPROBANTE, catalogoOk, conPedidoListo, crear, hablar, mImagen, mToque, mTexto, modelo, modeloSano, panelConQr, textoAlModelo, textos, type Opciones } from './mundo';
 
 // ------------------------------------------------------------------------------------------------ el catálogo y los dobles (ficticios)
-const pieza = (id: string, nombre: string, area: string, precio: number, moneda = 'BOB'): J => ({ id, nombre, descripcion: nombre, area, precio, moneda, activo: true, precioCentavos: precio * 100, stock: 5, disponible: true });
+const pieza = (id: string, nombre: string, area: string, precio: number, moneda = 'BOB'): J => ({ id, nombre, descripcion: area === 'Aires acondicionados' ? nombre + '. Frío/calor.' : nombre, area, precio, moneda, activo: true, precioCentavos: precio * 100, stock: 5, disponible: true });
 const AIRES = 'Aires acondicionados';
 const ITEMS = [
   pieza('aire-12-onoff', 'Aire Marca A 12.000 BTU On/Off', AIRES, 3000),

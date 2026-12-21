@@ -92,6 +92,21 @@ describe('regla 3 · «$» es peso argentino solo con contexto argentino; nunca 
   it('afirma: tras formatear con contexto argentino no queda «$» suelto', () => {
     expect(r('rxHayDolarSuelto')(fmt('Desde $595.000 / 620.000.', true))).toBe(false);
   });
+  it('afirma: «$595.000 ARS» y «$ 620.000 ARS» (el peso dicho dos veces) salen «ARS N», sin el «$», con o sin contexto argentino', () => {
+    for (const esAR of [true, false, undefined]) {
+      expect(fmt('Uno: $595.000 ARS • Dos: $ 620.000 ARS.', esAR)).toBe('Uno: ARS 595.000 • Dos: ARS 620.000.');
+      expect(r('rxHayDolarSuelto')(fmt('Uno: $595.000 ARS.', esAR))).toBe(false);
+    }
+  });
+  it('niega: «$N ARS» con N que no es precio de nadie no pierde el «$» y no sale (rxHayDolarSuelto lo delata)', () => {
+    const t = fmt('Uno: $999.000 ARS.', true);
+    expect(t).toBe('Uno: $999.000 ARS.');
+    expect(r('rxHayDolarSuelto')(t)).toBe(true);
+  });
+  it('niega: un «$» delante de Bs («$4.100 Bs») no se quita y no sale: puede leerse como dólares', () => {
+    for (const esAR of [true, false]) expect(r('rxHayDolarSuelto')(fmt('Cuesta $4.100 Bs.', esAR))).toBe(true);
+    expect(r('rxHayDolarSuelto')('Cuesta Bs 4.100.')).toBe(false);
+  });
 });
 
 describe('vxRedaccionLibre · las tres reglas de punta a punta, con el catálogo ficticio', () => {
@@ -130,6 +145,12 @@ describe('vxRedaccionLibre · las tres reglas de punta a punta, con el catálogo
     const t = L('El Parlante Uno cuesta $595.000.', '', catalogo('BO'));
     expect(t).toBe('');
     expect(t).not.toMatch(/Bs/);
+  });
+  it('afirma (regla 3): «Parlante Uno: $595.000 ARS» sale «ARS 595.000», sin «$ARS» (texto real de Haiku del 20/12/2026, en los dos mercados)', () => {
+    for (const m of ['AR', 'BO']) expect(L('Parlante Uno: $595.000 ARS • Parlante Dos: $ 620.000 ARS', '', catalogo(m))).toBe('Parlante Uno: ARS 595.000 • Parlante Dos: ARS 620.000');
+  });
+  it('niega (regla 3): «$595.000 Bs» en Bolivia no sale (un «$» junto a Bs no es claro)', () => {
+    expect(L('El Parlante Uno cuesta $4.100 Bs.', '', catalogo('BO'))).toBe('');
   });
   it('niega (regla 3): mercado AR, un «$» que no es precio del catálogo no sale', () => {
     expect(L('Todo cuesta $123.456.', '', catalogo('AR'))).toBe('');

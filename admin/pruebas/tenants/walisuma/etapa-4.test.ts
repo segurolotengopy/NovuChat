@@ -76,8 +76,9 @@ describe('lo que subió a core ya no está en `Flujos/clientes/walisuma/src`', (
     const codigo = String((armar.parameters as J)['jsCode']);
     for (const marca of ['function ctNiegaConNombre(', 'function ctSeguro(', 'const ctEnmascarar = (', 'function cvTextoDerivacion(', 'function cmRedaccionConOpciones(']) expect(codigo, marca).toContain(marca);
   });
+  // 19/12/2026: huella nueva solo por el plegado de confusables en `cmNorm` (core/texto/plegado.js, prohibición 3); antes 830db639….
   it('la pieza base del filtro NO cambió (sha256 fijada): ningún otro flujo cambia de bytes por esta etapa', () => {
-    expect(createHash('sha256').update(readFileSync(R('Flujos/src/core/texto/filtro-redaccion.js'))).digest('hex')).toBe('830db6392f550df3b281554e1fc5867d80f3429988a707f96971494af3b05f93');
+    expect(createHash('sha256').update(readFileSync(R('Flujos/src/core/texto/filtro-redaccion.js'))).digest('hex')).toBe('e488b1c1da88420bd7f986784fa5c6e600e7b3a84241518c91afe44aea85e818');
   });
 });
 

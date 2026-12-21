@@ -35,11 +35,16 @@
 function cmPre(s) {
   return String(s).normalize('NFKC').replace(/[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu, '').replace(/\u2800/g, ' ');
 }
+// Letras cirílicas y griegas que se ven como latinas, a su letra latina (la MISMA tabla de `core/texto/plegado.js`, `PG_CONFUSABLES_*`; una prueba lo exige).
+// Una palabra que MEZCLA alfabetos ya se rechaza entera (`cmAlfabetoMixto`); esto cubre la palabra escrita TODA con letras de otro alfabeto («асгеԁітаԁо»).
+const CM_CONFUSABLES_DE = 'авгекмнопрстухьіјѕԁһӏԛԝүөАВЕКМНОРСТУХІЈЅԀҺӀԚԜҮαβγεηικνορστυχωΑΒΕΖΗΙΚΜΝΟΡΤΥΧıᴀɑɐʙᴄᴅᴇɡɢʜɪɩᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢɛɾʋ';
+const CM_CONFUSABLES_A = 'abrekmhonpctyxbijsdhlqwyoabekmhopctyxijsdhlqwyabyenikvopotuxwabezhikmnoptyxiaaabcdegghiijklmnoprstuvwyzerv';
 function cmNorm(t) {
   // NFKC junta el ancho completo; se quitan los invisibles (Default_Ignorable y Cf: U+200B, U+00AD, U+17B4, U+180B…, selectores, tags) que partían
-  // una palabra sin verse, y Braille U+2800 vale como ESPACIO. Todo en copias para comparar.
+  // una palabra sin verse, y Braille U+2800 vale como ESPACIO. Los confusables se pliegan ANTES de las minúsculas (la «Н» cirílica es una «h»). Todo en copias para comparar.
   return String(t === undefined || t === null ? '' : t).normalize('NFKC').replace(/[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu, '').replace(/\u2800/g, ' ').replace(/[。｡]/g, '.')
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u0131\u0250-\u02af\u0370-\u03ff\u0400-\u052f\u1d00-\u1d2b\ua731]/g, (c) => { const i = CM_CONFUSABLES_DE.indexOf(c); return i < 0 ? c : CM_CONFUSABLES_A.charAt(i); })
+    .toLowerCase().replace(/\s+/g, ' ').trim();
 }
 // El texto SIN los guiones, puntos y asteriscos que parten una palabra para esconderla («agen-dada», «a.gen.dé»).
 function cmJunto(n) {

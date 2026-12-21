@@ -53,7 +53,9 @@ function vxRedaccionAmpliada(texto, textoCliente, c) {
   const crudo = typeof texto === 'string' ? mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles) : '';
   if (crudo === '' || vxPideDatoProhibido(crudo)) return '';
   // Solo sale lo que informa (método de Andres, 18/12/2026): fuera, ANTES de toda otra red, cada oración en 1.ª persona de acción, en futuro, de un tercero que actúa o donde el asistente dice quién es.
-  const informa = rxSinSaludoPegado(rxSoloInforma(crudo, vdDato('palabrasNoNombre')));
+  // Atributos contra la ficha (19/12/2026): una oración que nombra un atributo que su pieza no trae (ni en el nombre ni en la ficha) se cae sola; lo demás sigue.
+  const sel = vxCz.seleccion(textoCliente, c.vendibles);
+  const informa = rxSinAtributosSinRespaldo(rxSinSaludoDeAccion(rxSinSaludoPegado(rxSoloInforma(crudo, vdDato('palabrasNoNombre')))), c.vendibles, sel && Array.isArray(sel.todas) ? sel.todas.map((x) => x.v) : [], vcNorm, [vxNombreNegocio(c.cfg), (vdDato('marcaParaNegacion') || {}).marca], (n) => vxNiegaExistencia(n));
   if (informa === '') return '';
   const enlaces = vxEnlacesDelTurno(c, a);
   const opciones = {
@@ -90,11 +92,26 @@ function vxAlternativas(fuente) {
 }
 // REGLA 1 (CLAUDE.md prohibición 3; Silvana §0.4 y §0.2): TODAS las alternativas de pago de `CB_PROHIBIDAS` (pagado, saldado, «ya nos pagó», «gracias por pagar», «recibimos Bs N», «confirmamos que ya pagó»…), sin las PROMESAS (regla 5: preparar, avisar,
 // «en camino», llamar, escribir, consultar, reservar, «lo confirmo»), que respalda el pase con recepción. Las palabras sueltas (validado, confirmado, acreditado, verificado, «confirmamos tu…») cuentan en una oración que habla de un pago, un comprobante, un pedido o una cuenta,
-// salvo las formas EXACTAS de Silvana (§0.2 y §0.4): «está siendo verificado por el equipo», «en revisión» y «pago total confirmado antes del despacho» (la política del chat, no un hecho). Se quita SOLO ese fragmento y lo que queda se vuelve a mirar (revisión ronda 2, 20/12/2026); «acredit» no tiene excepción.
+// salvo las formas EXACTAS de Silvana (§0.2 y §0.4): «está siendo verificado por el equipo», «en revisión» y «pago total confirmado antes del despacho» (la política del chat, no un hecho; también «el pago total debe estar / tiene que estar / se confirma antes del despacho», 20/12/2026). Se quita SOLO ese fragmento y lo que queda se vuelve a mirar (revisión ronda 2, 20/12/2026); «acredit» no tiene excepción.
 const VX_PAGO_SUELTAS = /^(?:validad|confirmad|acreditad|verificad|acredit|confirm\(amos)/;
 const VX_PAGO_PROMESAS = /prepar|avisa|en camino|llama|escribir|consulto|reservad|reserva|reservamos|\(\?:te\|le\|les\|se\|lo\|la\|ya\)/;
 const VX_PAGO_TEMA = /\b(?:pago|pagos|pagado|pagada|pagaste|pagamos|pagar|transferencia|deposito|abono|dinero|plata|monto|comprobante|pedido|compra|cuenta|cobro|saldo)\b/;
-const VX_PAGO_REVISION = /(?:con )?pago total confirmado antes del despacho|(?:solo|unicamente) con pago total confirmado|esta siendo (?:verificad|revisad)[oa] por (?:el|nuestro) equipo(?: de recepcion)?|en revision/g;
+const VX_PAGO_REVISION = /(?:con )?(?:el )?pago total (?:debe (?:estar|ser|quedar) |tiene que (?:estar|ser) |se )?confirma(?:do)? antes del despacho|(?:solo|unicamente) con pago total confirmado|esta siendo (?:verificad|revisad)[oa] por (?:el|nuestro) equipo(?: de recepcion)?|en revision/g;
+// Tampoco es un pago afirmado NEGAR tener un dato verificado (batería de Silvana, reserva del PartyBox 720 por el live, 20/12/2026): «no tengo un dato de reserva o promo verificado…, así que no quiero inventarte un monto»
+// hacía caer el texto entero de Haiku (la palabra suelta «verificado» y «monto» en la misma oración) y el cliente recibía solo el pase fijo. Se quita SOLO el fragmento «no tengo / no cuento con / sin + dato(s),
+// información o detalle(s) + … + verificado / confirmado / validado», dentro de una cláusula y sin una palabra de pago en medio («no tengo datos de tu pago verificado» sigue cayendo); lo que queda se vuelve a mirar.
+const VX_PAGO_SIN_DATO = /\b(?:no (?:tengo|tenemos|cuento con|contamos con|dispongo de|disponemos de)|sin) (?:(?:un|una|el|la|los|las|ningun|ninguna|algun|alguna) )?(?:dato|datos|informacion|detalle|detalles)\b(?:(?!pag|transferenc|deposit|abon|diner|plata|mont|comprobant|pedid|compr|cuent|cobr|sald|acredit)[^.!?\n,;:]){0,60}?\b(?:verificad|confirmad|validad)[oa]s?\b/g;
+// Tampoco es un pago afirmado OFRECER confirmar con recepción el monto, el costo o el precio (cliente de Jujuy que pregunta si el precio de la web es el final, 20/12/2026): «si quieres, te confirmo
+// el monto exacto para Jujuy con (nuestro equipo de) recepción» tumbaba el texto de Haiku («confirmo el» + «monto»). Se quita SOLO «te/lo/se + confirmo/confirmamos/confirmará… + el/la + monto/costo/
+// precio/tarifa/valor (exacto/final) (del envío) … con (nuestro equipo de) recepción», en una cláusula y sin pago, comprobante, transferencia, depósito, QR ni «acredit» en medio. «confirmé» no entra.
+const VX_PAGO_CONFIRMO_CON_RECEPCION = /\b(?:te|lo|se) confirm(?:o|a|an|amos|are|aremos|ara|aran)\s+(?:el|la)\s+(?:monto|costo|precio|tarifa|valor)(?:\s+(?:exacto|exacta|final))?(?:\s+del envio)?\b(?:(?!pag|comprobant|transferenc|deposit|\bqr\b|acredit)[^.!?\n,;:]){0,60}?\bcon\s+(?:nuestro equipo de\s+|el equipo de\s+)?recepcion\b/g;
+// «confirmé» (pretérito) queda «confirme» al quitar las tildes y ninguna forma de la red lo cubría: «ya confirmé el monto del comprobante con recepción» salía con el pedido vacío. Cuenta como palabra
+// suelta (con un pago, un comprobante o un monto en la oración), salvo detrás de «que …», que es subjuntivo y no afirma nada («para que recepción te confirme el monto del envío»).
+const VX_PAGO_CONFIRME = /(?<!\bque\s+(?:[a-z]+\s+){0,5})\bconfirme\s+(?:el|la|los|las|tu|tus|su|sus)\b/;
+// Tampoco es un pago afirmado NEGARSE a dar una cifra sin verificar (reserva por el live, medición del 20/12/2026): «no quiero darte un monto que no esté verificado» juntaba «verificado» y
+// «monto» y el cliente recibía solo el pase. Se quita SOLO «no quiero / no puedo / no voy a + dar(te) / decir(te) / inventar(te) / pasar(te) + un monto / precio / importe / valor / dato / cifra +
+// que no esté / sea / haya sido + verificado / confirmado / validado»; lo demás de la oración se sigue mirando («…, pero tu pago ya está verificado» no sale).
+const VX_PAGO_CIFRA_SIN_VERIFICAR = /\bno (?:quiero|puedo|voy a|podemos|vamos a) (?:dar|darte|decir|decirte|inventar|inventarte|pasar|pasarte) (?:(?:un|una|el|la|ningun|ninguna) )?(?:monto|montos|precio|precios|importe|importes|valor|valores|dato|datos|cifra|cifras)(?: exact[oa]s?)? que no (?:este|esten|sea|sean|haya sido|hayan sido) (?:verificad|confirmad|validad)[oa]s?\b/g;
 let VX_PAGO_SUELTO_RE = null;
 function vxPagoPorRegex(texto) {
   if (VX_PAGO_AFIRMADO === null) {
@@ -104,7 +121,11 @@ function vxPagoPorRegex(texto) {
   }
   const n = cbCanon(texto);
   if (VX_PAGO_AFIRMADO.test(n)) return true;
-  return n.split(/[.!?\n]+/).some((o) => /acredit/.test(o) || (VX_PAGO_SUELTO_RE.test(o.replace(VX_PAGO_REVISION, ' ')) && VX_PAGO_TEMA.test(o)));
+  return n.split(/[.!?\n]+/).some((o) => {
+    if (/acredit/.test(o)) return true;
+    const q = o.replace(VX_PAGO_REVISION, ' ').replace(VX_PAGO_SIN_DATO, ' ').replace(VX_PAGO_CONFIRMO_CON_RECEPCION, ' ').replace(VX_PAGO_CIFRA_SIN_VERIFICAR, ' ');
+    return (VX_PAGO_SUELTO_RE.test(q) || VX_PAGO_CONFIRME.test(q)) && VX_PAGO_TEMA.test(o);
+  });
 }
 function vxAfirmaPagoRecibido(texto) { return vxPagoPorRegex(texto); }
 // REGLA 2 — alias bancarios, CBU, número de cuenta, enlaces de pago o QR escritos por el modelo. Fuente: Silvana §0.4 («Nunca escribas alias bancarios, enlaces de pago ni QR inventados (los genera el código)»).
@@ -162,15 +183,32 @@ function vxMencionaDolares(texto) {
   if (new RegExp(String.raw`\d\s*` + mon + String.raw`(?![a-z])|(?<![a-z])` + mon + String.raw`\s*[:=-]?\s*\$?\s*\d`).test(t)) return true;
   return t.split(/[.!?\n]+(?=\s|$)/).some((o) => /(?<![a-z])(?:usd|dolar(?:es)?)(?![a-z])/.test(o) && /\$\s*\d/.test(o));
 }
+// EL NÚMERO DEL MODELO NO ES UN IMPORTE (medición del 20/12/2026): en «Parlante Fiesta 720 a N Bs» y en «Parlante Fiesta 520» seguido de «Bs N», la lectura de importes tomaba el 720 y el 520 (el número
+// del nombre de la pieza) como bolivianos, y el texto correcto de Haiku no salía. Un número que no es un precio se perdona SOLO si va pegado a la palabra que lo precede en el NOMBRE de una
+// pieza del catálogo vivo («fiesta 720» está en «Parlante Fiesta 720»). Un importe falso con la moneda delante o con otra palabra delante («Bs 720», «cuesta 520 en Bs») no sale.
+function vxNumeroDeModelo(texto, x, vendibles) {
+  const antes = vcNorm(String(texto).slice(Math.max(0, x.i - 60), x.i)).split(' ');
+  const palabra = antes[antes.length - 1] || '';
+  if (palabra === '' || !/\p{L}/u.test(palabra) || /^(?:bs|bob|ars)$/.test(palabra)) return false;
+  const leido = String(texto).slice(x.i, x.fin), num = /^\d(?:[\d.,]*\d)?/.exec(leido);   // con la moneda delante («Bs 720») no se perdona
+  if (num === null) return false;
+  const pegado = ' ' + palabra + ' ' + vcNorm(num[0]) + ' ';
+  return (Array.isArray(vendibles) ? vendibles : []).some((v) => v && typeof v.nombre === 'string' && (' ' + vcNorm(v.nombre) + ' ').indexOf(pegado) >= 0);
+}
+// CANTIDAD DE STOCK (prohibición del guion de la comercial: nunca cuántas unidades hay; medición del 20/12/2026: «Televisor de 55": 7 unidades disponibles» salía entero). «N unidades
+// disponibles / en stock» se cambia por «disponible»; cualquier otra cuenta de existencias («quedan 3», «tenemos 5 unidades», «stock: 7») deja el texto al código.
+const VX_STOCK_DISPONIBLE = /\b\d+\s+(?:unidades|unidad)\s+(?:disponibles?|en stock|en existencia)\b/gi;
+const VX_STOCK_CUENTA = /\b(?:quedan?|hay|tenemos|contamos con|tengo)\s+(?:solo\s+|solamente\s+|apenas\s+)?\d+\s+(?:unidades|unidad)\b|\bquedan?\s+(?:solo\s+|solamente\s+|apenas\s+)?\d+\s*(?:[.,;:!)]|$|disponibles?\b)|\bstock\s*(?:de|:)?\s*\d+|\b\d+\s+en (?:stock|existencia)\b|\(\s*\d+\s+unidad/;
 function vxRedaccionLibre(texto, textoCliente, c) {
-  const crudo = typeof texto === 'string' ? mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles) : '';
+  const crudo = typeof texto === 'string' ? mtNombrarIds(tmLimpiar(texto).trim(), c.vendibles).replace(VX_STOCK_DISPONIBLE, 'disponible') : '';
+  if (VX_STOCK_CUENTA.test(crudo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return '';
   if (crudo === '' || crudo.length > 4000) return '';   // 4000: el tope del cuerpo de un mensaje de texto de WhatsApp (límite técnico de Meta)
   if (vxAfirmaPagoRecibido(crudo) || vxDatosDePagoInventados(crudo) || vxNiegaSerIA(crudo) || vxMencionaDolares(crudo)) return '';   // regla 6: orden de Andres del 19/12/2026, NUNCA en USD
   // REGLA 3: el importe de una pieza que contradice su precio vivo se cambia por el del catálogo; el que no se puede atribuir a una pieza y no es el precio de ninguna (o es de otra moneda) deja el texto al código.
   const precios = vxPreciosPorMoneda(c);
   const corregido = rxCorregirPrecios(crudo, vxPiezasConPrecios(c), (cent, mon) => vcMonto(cent, mon), precios);
   // Todo importe del texto (también los extremos de un rango, «de Bs N a M.», y de una lista, «N / M / K ARS») es el precio de una pieza en esa moneda; si no, el texto no sale.
-  for (const x of rxImportesDelTexto(corregido)) if (x.c === null || precios[x.moneda].indexOf(x.c) < 0) return '';
+  for (const x of rxImportesDelTexto(corregido)) if ((x.c === null || precios[x.moneda].indexOf(x.c) < 0) && !vxNumeroDeModelo(corregido, x, c.vendibles)) return '';
   // El «$» solo es el peso argentino: se pasa a «ARS» si el contexto del turno es argentino (mercado AR, o el texto dice ARS o pesos argentinos); nunca se vuelve boliviano ni queda suelto (podría leerse como dólares).
   const esAR = c.mercado === 'AR' || /\bars\b|\bpesos\s+argentinos\b/i.test(corregido);
   const formateado = rxFormatearImportes(corregido, precios, (cent, mon) => vcMonto(cent, mon), esAR);   // formato del sistema sin tocar la puntuación ni el resto del texto
