@@ -38,7 +38,7 @@
  *     `config/venta` y dice si `mediaIdQr` está y si COINCIDE o DIFIERE de la
  *     fila local, comparando por sha256.
  *   - `--aplicar` (exige `--proyecto` y `--tenant`): escribe SOLO `config/venta`
- *     con `mergeFields` [mediaIdQr, actualizadoPor, actualizadoEn]. Cualquier
+ *     con `mergeFields` [mediaIdQr, mediaIdQrEscritoEn, actualizadoPor, actualizadoEn]. Cualquier
  *     otra clave (por ejemplo `cobroReal`) y cualquier otro documento quedan
  *     intactos. Deja una entrada en `tenants/{id}/auditoria`, sin el valor.
  *
@@ -149,9 +149,11 @@ if (!APLICAR) {
 
 await ref.set({
   mediaIdQr: valorLocal,
+  // Fecha de escritura del ID: el control de vencimientos (plataforma/vencimientos.ts) cuenta 30 días desde aquí.
+  mediaIdQrEscritoEn: FieldValue.serverTimestamp(),
   actualizadoPor: 'renovar-qr-demo',
   actualizadoEn: FieldValue.serverTimestamp(),
-}, { mergeFields: ['mediaIdQr', 'actualizadoPor', 'actualizadoEn'] });
+}, { mergeFields: ['mediaIdQr', 'mediaIdQrEscritoEn', 'actualizadoPor', 'actualizadoEn'] });
 
 await db.collection(`tenants/${TENANT}/auditoria`).add({
   accion: 'renovar_qr_demo', en: Timestamp.now(), documento: 'venta', porScript: true,
