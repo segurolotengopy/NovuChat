@@ -290,14 +290,21 @@ function vxTextoLibre(texto, textoCliente, c, propuestas) {
 // Devuelve lo que puede ir ANTES del texto del código: el texto del modelo por la misma redacción del texto libre de este comercio (`vxRedaccionLibre` con el método encendido, `vxRedaccionAmpliada` con la compuerta de prueba), sin las oraciones que preguntan (el código pregunta el paso)
 // ni las que dan por hecho un dato o el pedido («anoté tu ciudad», «tu pedido está confirmado»: las detectan las redes de siempre y, para el cierre, `VX_CIERRE_HECHO`). '' si no queda nada que informe. `tope` (opcional): caracteres máximos; se conservan solo oraciones enteras que quepan.
 const VX_CIERRE_HECHO = /\b(?:anot(?:e|amos|ado|ada)|registr(?:e|amos|ado|ada)|guard(?:e|amos|ado|ada)|qued(?:o|aron?|ado|ada) (?:registrad|guardad|anotad|confirmad)\w*|(?:esta|estan|queda|quedan|ya) (?:confirmad|registrad|guardad|anotad|listo|lista)\w*|confirm(?:e|amos|ado|ada)|capture|tome nota|(?:tu|su) pedido (?:esta|queda|fue|ya))\b/;
-// Revisión del PR #1400: en el cierre tampoco sale lo que el modelo diga del ENVÍO (su costo, «gratis», la encomienda) ni un PLAZO («llega en 2 días», «en 24 horas», «hoy mismo»).
-// Lo que se sabe del envío lo da el código con el texto del comercio («¿hacen envíos?»); dicho por el modelo en el cierre sería un compromiso inventado. Texto NORMALIZADO (`vcNorm`).
-const VX_CIERRE_ENVIO = /\b(?:envi\w*|despach\w*|encomiendas?|flete|delivery|courier|transportadoras?|lleg(?:a|an|ara|aran|aria|arian|ue|uen)|tard(?:a|an|ara|aran|aria|arian)|demor\w*|gratis|gratuit\w*|sin costo|sin cargo|por nuestra cuenta)\b|\bentreg\w*(?: \w+){0,6} (?:cuesta\w*|cobr\w*|costo|precio|tarifa|valor|incluid\w*|incluye\w*|pag\w*|cubr\w*)\b|\b(?:\d+|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte)(?: \w+)? (?:dias?|horas?|semanas?)\b|\b(?:hoy mismo|pasado manana|en el dia|esta misma semana)\b/;
+// Revisión del PR #1400: en el cierre tampoco sale lo que el modelo diga del ENVÍO (su costo, «gratis», la encomienda) ni un PLAZO de entrega («llega en 2 días», «en 24 horas la tienes», «hoy mismo»).
+// Lo que se sabe del envío lo da el código con el texto del comercio («¿hacen envíos?»); dicho por el modelo en el cierre sería un compromiso inventado. Un costo o un plazo cuentan SOLO si la oración habla de entregar
+// (ronda 2 de la revisión: «El grabado es gratis», «de 9 a 18 horas», «sin costo dentro de 7 días» para un cambio, «llegó hace una semana al local» sí salen). Texto NORMALIZADO (`vcNorm`).
+const VX_CIERRE_ENVIO = /\b(?:envi\w*|despach\w*|encomiendas?|flete|delivery|courier|transportadoras?)\b/;
+const VX_CIERRE_ENTREGA = /\b(?:lleg(?:a|an|ara|aran|aria|arian|ue|uen)|entreg\w*|recib(?:e|es|en|ira|iras|iran)|tard(?:a|an|ara|aria)|demor\w*|mand(?:a|amos|aremos|o)|(?:la|lo|las|los) (?:tienes|tendras|recibes|recibiras))\b/;
+const VX_CIERRE_COSTO_O_PLAZO = /\b(?:gratis|gratuit\w*|sin costo|sin cargo|por nuestra cuenta|cuesta\w*|cobr\w*|costo|tarifa|(?:\d+|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte)(?: \w+)? (?:dias?|horas?|semanas?)|hoy mismo|pasado manana|manana|en el dia|esta misma semana)\b/;
+const vxCierreHablaDelEnvio = (n) => VX_CIERRE_ENVIO.test(n) || VX_CIERRE_ENTREGA.test(n) && VX_CIERRE_COSTO_O_PLAZO.test(n);
+// Una oración que se apoya en la anterior («Además incluye la caja.», «Eso también…») no queda sola si la anterior se quitó (ronda 2 de la revisión).
+const VX_CIERRE_ARRASTRE = /^(?:ademas|tambien|eso|esto|ese|esa|asi que|por eso|incluso|igual|y)\b/;
 function vxRespuestaEnElCierre(textoModelo, textoCliente, c, tope) {
   if (typeof textoModelo !== 'string') return '';
   const red = !vxTextoLibreHabilitado(c) ? '' : vxMetodoLibre(c) ? vxRedaccionLibre(textoModelo, textoCliente, c) : vxRedaccionAmpliada(textoModelo, textoCliente, c);   // compuerta en la MISMA línea (prueba estática de «compuerta-entradas-extra»)
   if (red === '') return '';
-  const lineas = red.split('\n').map((l) => l.split(/(?<=[.!?…])\s+/).filter((o) => o.trim() !== '' && !/[¿?]/.test(o) && !VX_CIERRE_HECHO.test(vcNorm(o)) && !VX_CIERRE_ENVIO.test(vcNorm(o)) && !vxDaPorHecho(o) && !vxAfirmaAgregado(o, false) && !rxAfirmaAccion(o, vcNorm)));
+  const lineas = red.split('\n').map((l) => { let quitada = false; return l.split(/(?<=[.!?…])\s+/).filter((o) => { const n = vcNorm(o); if (o.trim() === '') return false;
+    const fuera = /[¿?]/.test(o) || VX_CIERRE_HECHO.test(n) || vxCierreHablaDelEnvio(n) || quitada && VX_CIERRE_ARRASTRE.test(n) || vxDaPorHecho(o) || vxAfirmaAgregado(o, false) || rxAfirmaAccion(o, vcNorm); quitada = fuera; return !fuera; }); });
   let r = lineas.map((p) => p.join(' ').trim()).filter((l) => /[a-z0-9]/i.test(vcNorm(l))).join('\n').trim();
   if (r === '' || vxPrometeGestion(r) || vxModeloNoSabe(r, textoCliente)) return '';
   if (typeof tope === 'number' && r.length > tope) { const o = r.split(/(?<=[.!?…])\s+/); r = ''; for (const x of o) { const n = r === '' ? x : r + ' ' + x; if (n.length > tope) break; r = n; } }
