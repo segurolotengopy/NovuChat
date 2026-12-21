@@ -1,7 +1,7 @@
 /**
  * CRM EXTERNO: el emisor, que lleva un evento de la bandeja al CRM propio (21/12/2026).
  *
- * Sin `defineSecret` ni `defineString`: todo llega inyectado (`DepsEmisor`), así que se prueba en el emulador con
+ * Sin parámetros ni secretos declarados aquí: todo llega inyectado (`DepsEmisor`), así que se prueba en el emulador con
  * `fetch` y DNS falsos. El disparador que lo invoca y el secreto van en el PR 1b.
  *
  * Registro: solo `tenantId`, `tipo`, los 8 primeros caracteres del id, el estado y el código. Nunca el teléfono,
