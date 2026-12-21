@@ -139,6 +139,13 @@ describe('los detectores de la batería: detectan y no detectan de más', () => 
   it('un mensaje bueno no da ninguna violación', () => {
     expect(reglas(msg(LARGO), { origen: 'modelo' })).toEqual([]);
   });
+  it('la palabra «llamada» suelta no es una promesa de contacto; las formas de promesa sí', () => {
+    const nombres = (t: string): string[] => reglas(msg(t), { origen: 'modelo' });
+    expect(nombres('Así no pierdes cada llamada perdida de tus clientes, atendemos tu WhatsApp todo el día.')).not.toContain('promesa_de_contacto');
+    expect(nombres('Atiende cada llamada perdida sin problema.')).not.toContain('promesa_de_contacto');
+    expect(nombres('Responde toda llamada sin respuesta.')).not.toContain('promesa_de_contacto');
+    for (const t of ['Podemos agendar una llamada con el equipo.', 'Coordinamos una llamada contigo.', 'Te hacemos una llamada mañana.', 'Programamos una llamada.', 'Agendaremos una llamada con un asesor.', 'Recibirás la llamada de un asesor.', 'Te haré una llamada.', '¿Te parece si hacemos una llamada?']) expect(nombres(t), t).toContain('promesa_de_contacto');
+  });
   it('cada regla dura se detecta con su nombre', () => {
     const casos: [string, string][] = [
       ['Habla con Silvana, que te ayuda.', 'nombre_de_persona_del_equipo'], ['Hola, soy la asesora de NovuChat.', 'nombre_de_persona_del_equipo'],

@@ -544,6 +544,32 @@ describe('chDecidir: lo que resuelve el CÓDIGO y lo que cae en el modelo', () =
 });
 
 // ================================================================================================
+// El nombre y el negocio de la ficha viajan al modelo: nombrarlos no es sistema ajeno. Escritas negando: sin ficha, o con un sistema conocido, siguen rechazadas.
+describe('chValidacion: los nombres de la ficha son propios; la API oficial de WhatsApp también', () => {
+  const val = (texto: string, ficha: J | undefined): string => {
+    const base = 'NovuChat atiende tu WhatsApp en segundos, agenda citas sin cruces y te ayuda a no perder ventas fuera de horario. ';
+    return f('chValidarMensaje')(base + texto, f('chValidacion')({ cfg: CFG, plan: { contexto: 'general', rubroElegido: '' }, eventos: [{ k: 'texto', c: 'hola' }], precios: false, ficha }));
+  };
+  const FICHA = { nombre: 'Ana Pérez', empresa: 'Salón Rosa' };
+  it('con la ficha, «¡Buena pregunta, Ana!» y «En Salón Rosa» pasan; sin ficha, `sistema`', () => {
+    for (const x of ['¡Buena pregunta, Ana! ¿Te parece bien?', 'Para tu caso, en Salón Rosa funciona muy bien. ¿Te parece bien?']) {
+      expect(val(x, FICHA), x).toBe('');
+      expect(val(x, undefined), x + ' (sin ficha)').toBe('sistema');
+    }
+  });
+  it('una empresa escrita en minúscula en la ficha también cuenta', () => {
+    expect(val('Para tu caso, en Salon Rosa funciona muy bien. ¿Te parece bien?', { empresa: 'salon rosa' })).toBe('');
+  });
+  it('una ficha con empresa «Stripe» NO habilita «se integra con Stripe»', () => {
+    expect(val('Se integra con Stripe. ¿Te parece bien?', { empresa: 'Stripe' })).toBe('sistema');
+  });
+  it('la API oficial de WhatsApp (Business) y de Meta pasa; la API de Stripe no', () => {
+    for (const x of ['Funciona con la API oficial de WhatsApp Business. ¿Te parece bien?', 'Funciona con la API de WhatsApp. ¿Te parece bien?', 'Funciona con la API oficial de Meta. ¿Te parece bien?']) expect(val(x, undefined), x).toBe('');
+    expect(val('Funciona con la API de Stripe. ¿Te parece bien?', undefined)).toBe('sistema');
+    for (const x of ['Funciona con la API de WhatsApp de contifico.', 'Funciona con la api de whatsapp de contifico.', 'Se integra con la api oficial de meta de bsale.', 'Se integra con la API de WhatsApp de tu banco.']) expect(val(x + ' ¿Te parece bien?', undefined), x).toBe('sistema');
+  });
+});
+
 describe('chValidarMensaje: cada guardia, con su caso que falla y el que pasa', () => {
   const v = (extra: J = {}): J => ({ cfg: CFG, contexto: 'general', precios: false, permitidas: ['65', '125', '25'], textoCliente: '', textos: [], rubroId: '', planesOk: false, equipoOk: false, rubroActual: '', ...extra });
   const valida = (t: string, extra: J = {}): string => f('chValidarMensaje')(t, v(extra));
