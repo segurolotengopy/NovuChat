@@ -397,6 +397,111 @@ describe('el turno de ESA persona, vigente', () => {
 });
 
 // ===========================================================================
+describe('pausa automática por persona: escribir sin turno TOMA la conversación (tanda 3 de Walisuma, 20/12/2026)', () => {
+  const SIN_TURNO = async () => { await db.doc(`tenants/${A}/conversaciones/${CONV1}`).update({ turno: (await import('firebase-admin/firestore')).FieldValue.delete() }); };
+  const ENCENDIDA = () => db.doc(`tenants/${A}`).update({ pausaAutomaticaPorPersona: true });
+  const turnoDeConv = async () => (await leerConv())['turno'] as Record<string, unknown>;
+
+  it('encendida + sin turno: envía, el turno queda de la persona y la auditoría `conversacion_tomada` es automática', async () => {
+    await ENCENDIDA(); await SIN_TURNO();
+    expect(await enviar(base())).toEqual({ estado: 'pendiente', mensajeId: CLAVE });
+    expect(await mensajes()).toHaveLength(1);
+    expect(timbres).toHaveLength(1);
+    expect(await turnoDeConv()).toEqual({ responde: 'persona', tomadoPor: 'u-ana', tomadoEn: ts(AHORA), actividadPersonaEn: ts(AHORA) });
+    const a = await auditorias();
+    expect(a).toHaveLength(2);
+    expect(a.find((x) => x['accion'] === 'conversacion_tomada')).toMatchObject({ uid: 'u-ana', rol: 'oper', telefono4: '0001', previo: 'sin_turno', automatica: true });
+    expect(a.find((x) => x['accion'] === 'mensaje_persona_creado')).toBeDefined();
+    // Lo que no cambia: el conteo del asistente.
+    const d = await leerConv();
+    expect(d['mensajesVentana']).toBe(2);
+    expect(d['mensajesTotal']).toBe(3);
+  });
+
+  it('NEGATIVA: apagada (sin dato o en false) el mensaje es el de siempre y no se escribe nada', async () => {
+    for (const extra of [{}, { pausaAutomaticaPorPersona: false }, { pausaAutomaticaPorPersona: 'true' }, { pausaAutomaticaPorPersona: 1 }]) {
+      await db.doc(`tenants/${A}`).set({ nombre: A, estado: 'activo', consolaConversaciones: 'nueva', personaPuedeEscribir: true, ...extra });
+      await SIN_TURNO();
+      expect(await rechazo(enviar(base())), JSON.stringify(extra)).toMatchObject({ code: 'failed-precondition', message: 'Para escribir, primero tome la conversación.' });
+    }
+    expect(await mensajes()).toHaveLength(0);
+    expect(await auditorias()).toHaveLength(0);
+    expect((await leerConv())['turno']).toBeUndefined();
+  });
+
+  it('NEGATIVA: el turno VIGENTE de otra persona sigue siendo `ocupada`, aunque esté encendida', async () => {
+    await ENCENDIDA();
+    const antes = await leerConv();
+    expect((await rechazo(enviar(base(), BRUNO))).message).toBe('Esta conversación la atiende otra persona.');
+    expect(await mensajes()).toHaveLength(0);
+    expect(await auditorias()).toHaveLength(0);
+    expect(await leerConv()).toEqual(antes);
+  });
+
+  it('turno devuelto, vencido (31 min), de otra persona vencido o ilegible + encendida: toma y envía', async () => {
+    await ENCENDIDA();
+    const casos: Array<[string, Record<string, unknown>, string]> = [
+      ['devuelto', { responde: 'asistente', tomadoPor: 'u-ana', tomadoEn: ts(AHORA - HORA), actividadPersonaEn: ts(AHORA - HORA), devueltoEn: ts(AHORA - 2 * MIN), motivoDevolucion: 'manual' }, 'devuelto'],
+      ['vencido', { responde: 'persona', tomadoPor: 'u-ana', tomadoEn: ts(AHORA - HORA), actividadPersonaEn: ts(AHORA - 31 * MIN) }, 'inactividad'],
+      ['de otra, vencido', { responde: 'persona', tomadoPor: 'u-bruno', tomadoEn: ts(AHORA - HORA), actividadPersonaEn: ts(AHORA - 45 * MIN) }, 'inactividad'],
+    ];
+    let n = 1;
+    for (const [nombre, turno, previo] of casos) {
+      await conversacion(A, CONV1, { turno });
+      n += 1;
+      expect(await enviar(base({ claveIdempotencia: claveN(n) })), nombre).toMatchObject({ estado: 'pendiente' });
+      expect(await turnoDeConv(), nombre).toEqual({ responde: 'persona', tomadoPor: 'u-ana', tomadoEn: ts(AHORA), actividadPersonaEn: ts(AHORA) });
+      const tomadas = (await auditorias()).filter((x) => x['accion'] === 'conversacion_tomada');
+      expect(tomadas.at(-1), nombre).toBeDefined();
+      expect(tomadas.some((x) => x['previo'] === previo && x['automatica'] === true), nombre).toBe(true);
+    }
+    // Ilegible.
+    await conversacion(A, CONV1, { turno: 'persona' });
+    expect(await enviar(base({ claveIdempotencia: claveN(9) }))).toMatchObject({ estado: 'pendiente' });
+    expect((await turnoDeConv())['tomadoPor']).toBe('u-ana');
+  });
+
+  it('el plazo por comercio: con `pausaPorPersonaMin` 90 un turno de otra con 60 min sigue siendo `ocupada`; sin el dato (30) se toma', async () => {
+    await ENCENDIDA();
+    const otra = { responde: 'persona', tomadoPor: 'u-bruno', tomadoEn: ts(AHORA - 3 * HORA), actividadPersonaEn: ts(AHORA - 60 * MIN) };
+    await conversacion(A, CONV1, { turno: otra });
+    expect(await enviar(base())).toMatchObject({ estado: 'pendiente' }); // 30 min: vencido, toma
+    await db.doc(`tenants/${A}`).update({ pausaPorPersonaMin: 90 });
+    await conversacion(A, CONV1, { turno: otra });
+    expect((await rechazo(enviar(base({ claveIdempotencia: claveN(2) })))).message).toBe('Esta conversación la atiende otra persona.');
+  });
+
+  it('el bloqueo de 45 s sigue: tomar y escribir a los 10 s de un entrante sin responder espera, y no deja nada escrito', async () => {
+    await ENCENDIDA();
+    await conversacion(A, CONV1, { ultimoEntranteEn: ts(AHORA - 10_000), turno: { responde: 'asistente', tomadoPor: 'u-ana', tomadoEn: ts(AHORA - HORA), actividadPersonaEn: ts(AHORA - HORA), devueltoEn: ts(AHORA - 2 * HORA), motivoDevolucion: 'manual' } });
+    const antes = await leerConv();
+    const e = await rechazo(enviar(base()));
+    expect(e).toMatchObject({ code: 'failed-precondition', message: 'Espere unos segundos: el asistente puede estar respondiendo.' });
+    expect(e.details).toEqual({ motivo: 'espera', esperaSegundos: 35 });
+    expect(await mensajes()).toHaveLength(0);
+    expect(await auditorias()).toHaveLength(0);
+    expect(await leerConv()).toEqual(antes);
+    // A los 45 s sí.
+    await conversacion(A, CONV1, { ultimoEntranteEn: ts(AHORA - 45_000), turno: antes['turno'] as Record<string, unknown> });
+    expect(await enviar(base())).toMatchObject({ estado: 'pendiente' });
+  });
+
+  it('NEGATIVA: con la ventana cerrada, el contacto bloqueado o `personaPuedeEscribir` apagado, el rechazo es el de siempre y no toma', async () => {
+    await ENCENDIDA(); await SIN_TURNO();
+    await db.doc(`tenants/${A}/conversaciones/${CONV1}`).update({ ultimoEntranteEn: ts(AHORA - 25 * HORA) });
+    expect((await rechazo(enviar(base()))).code).toBe('failed-precondition');
+    await db.doc(`tenants/${A}/conversaciones/${CONV1}`).update({ ultimoEntranteEn: ts(AHORA - 10 * MIN), bloqueada: true });
+    expect((await rechazo(enviar(base()))).message).toBe('Este contacto está bloqueado. Desbloquéelo para atenderlo.');
+    await db.doc(`tenants/${A}/conversaciones/${CONV1}`).update({ bloqueada: false });
+    await db.doc(`tenants/${A}`).update({ personaPuedeEscribir: false });
+    expect((await rechazo(enviar(base()))).code).toBe('permission-denied');
+    expect(await mensajes()).toHaveLength(0);
+    expect(await auditorias()).toHaveLength(0);
+    expect((await leerConv())['turno']).toBeUndefined();
+  });
+});
+
+// ===========================================================================
 describe('la ventana de Meta: ultimoEntranteEn + 24 h con margen de 60 s (nunca ventanaVenceEn)', () => {
   const conEntrante = async (hace: number, o: Record<string, unknown> = {}) =>
     conversacion(A, CONV1, { ultimoEntranteEn: ts(AHORA - hace), turno: { responde: 'persona', tomadoPor: 'u-ana', tomadoEn: ts(AHORA - MIN), actividadPersonaEn: ts(AHORA - MIN) }, ...o });

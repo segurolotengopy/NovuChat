@@ -22,7 +22,7 @@
  *
  * Puertos del emulador propios de este PR: 8231 por convención (esta ola la corrió en 8361 / 9281).
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const PROYECTO = 'demo-novuchat-pruebas';
 process.env['FIRESTORE_EMULATOR_HOST'] = `127.0.0.1:${process.env['FIRESTORE_EMULATOR_PORT'] ?? '8231'}`;
@@ -734,5 +734,50 @@ describe('D-R1 en decidirPausa (puro)', () => {
     expect(camposDeRenovacion(decidirPausa(escribio, ts(ahora - 30 * HORA), ahora), ahora)).toEqual({ turno: { actividadPersonaEn: ts(ahora + 2 * MIN) } });
     expect(camposDeRenovacion(null, ahora)).toEqual({});
     expect(camposDeRenovacion(decidirPausa(base, ts(ahora - 2 * HORA), ahora), ahora)).toEqual({});
+  });
+});
+
+// =============================================================================
+describe('el plazo de inactividad por comercio: `pausaPorPersonaMin` (20/12/2026)', () => {
+  const fichaDe = (c: Comercio, extra: Datos = {}) => db.doc(`tenants/${c.id}`).set({ nombre: `Comercio ${c.id}`, estado: 'activo', plan: 'pro', ...extra });
+  afterEach(async () => { await fichaDe(A); });
+
+  it('con 90 min: a los 60 sigue bloqueado (la ingesta y configuracionFlujo) y a los 91 se devuelve', async () => {
+    await fichaDe(A, { pausaPorPersonaMin: 90 });
+    const tel1 = '59100000023001';
+    const ahora = Date.now();
+    await sembrar(A, tel1, { turno: turnoDe(ahora, { tomadoEn: ahora - 3 * HORA, actividad: ahora - 60 * MIN }) });
+    expect(atencionDe(await configuracion(A, tel1))['pausadoPorPersona']).toBe(true);
+    const r = await entrante(A, tel1);
+    expect(atencionDe(r)['estado']).toBe('bloqueado');
+    expect(r.cuerpo['pausadoPorPersona']).toBe(true);
+    expect(((await conversacion(A, tel1))['turno'] as Datos)['responde']).toBe('persona');
+    expect(await auditoria(A)).toHaveLength(0);
+
+    const tel2 = '59100000023002';
+    const a2 = Date.now();
+    await sembrar(A, tel2, { turno: turnoDe(a2, { tomadoEn: a2 - 3 * HORA, actividad: a2 - 91 * MIN }) });
+    expect(atencionDe(await configuracion(A, tel2))['pausadoPorPersona']).toBeUndefined();
+    const r2 = await entrante(A, tel2);
+    expect(atencionDe(r2)['estado']).toBe('normal');
+    expect(r2.cuerpo['pausadoPorPersona']).toBeUndefined();
+    const t = (await conversacion(A, tel2))['turno'] as Datos;
+    expect(t['responde']).toBe('asistente');
+    expect(t['motivoDevolucion']).toBe('inactividad');
+    expect(ms(t['devueltoEn'])).toBe(ms(t['actividadPersonaEn']) + 90 * MIN);
+    expect((await auditoria(A))[0]).toMatchObject({ accion: 'conversacion_devuelta', motivo: 'inactividad' });
+  });
+
+  it('sin el dato (o con uno inválido): a los 31 min se devuelve, como siempre', async () => {
+    for (const [i, extra] of [{}, { pausaPorPersonaMin: 4 }, { pausaPorPersonaMin: '90' }].entries()) {
+      await limpiar(A); await cuentaAlDia(A);
+      await fichaDe(A, extra);
+      const tel = `5910000002400${i}`;
+      const ahora = Date.now();
+      await sembrar(A, tel, { turno: turnoDe(ahora, { tomadoEn: ahora - 3 * HORA, actividad: ahora - 31 * MIN }) });
+      const r = await entrante(A, tel);
+      expect(atencionDe(r)['estado'], JSON.stringify(extra)).toBe('normal');
+      expect(((await conversacion(A, tel))['turno'] as Datos)['responde'], JSON.stringify(extra)).toBe('asistente');
+    }
   });
 });

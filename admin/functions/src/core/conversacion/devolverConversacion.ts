@@ -35,14 +35,14 @@ import {
   atenderTurno, auditarEnTransaccion, errorDeTurno, opcionesDeTurno, persistirVencimiento, turnoAFirestore,
   type ContextoDeTurno, type SalidaDeTurno,
 } from './turnoServidor.js';
-import { turnoEfectivo, type Turno } from './turno.js';
+import { inactividadMsDeFicha, turnoEfectivo, type Turno } from './turno.js';
 
 /** La transacción de la devolución (exportada para las pruebas). */
 export async function devolver(c: ContextoDeTurno): Promise<SalidaDeTurno> {
   return c.db.runTransaction(async (tx) => {
     const snap = await tx.get(c.ref);
     if (!snap.exists) throw errorDeTurno('noExiste');
-    const { veredicto, turno } = turnoEfectivo(snap.get('turno'), { ultimoEntranteEn: snap.get('ultimoEntranteEn') }, c.ahoraMs);
+    const { veredicto, turno } = turnoEfectivo(snap.get('turno'), { ultimoEntranteEn: snap.get('ultimoEntranteEn') }, c.ahoraMs, inactividadMsDeFicha(c.ficha));
 
     // Venció por inactividad o ventana y el documento sigue diciendo «persona»: se PERSISTE devuelto
     // (y se audita con el motivo) para que el oyente de la consola vea el cambio.
