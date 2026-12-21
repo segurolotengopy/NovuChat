@@ -8,7 +8,6 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Flujo, J } from '../../lib/flujo';
 import { doblesDelGuardado } from '../../lib/doble-guardado';
-import { aplicarModeloDeVenta } from '../../../../Flujos/src/modulos/venta-digital/construir-venta.mjs';
 import { crearMundo, type Doble, type LlamadaDoble, type Mundo, type ResultadoTurno } from '../../lib/n8n-de-mentira';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -60,7 +59,7 @@ export interface Opciones {
   /** Lo que escribe el modelo de conversación: el JSON de salida, un texto crudo, null (sin texto), 'cae' (error de servicio) o una función. */
   modeloDice?: J | string | null | 'cae' | ((ll: LlamadaDoble) => J | string);
   /**
-   * Con esta opción el mundo corre el flujo con la cadena de Claude Haiku 5.5 (se aplica en memoria con `aplicarModeloDeVenta`; si el flujo ya la trae, no se repite) y el doble del nodo HTTP
+   * Con esta opción el mundo corre el flujo con la cadena de Claude Haiku 5.5 (la trae el flujo versionado; si falta, falla) y el doble del nodo HTTP
    * «Conversar con el modelo (Anthropic)» es esta función: recibe `ll.cuerpo` (el cuerpo Anthropic real, ya armado por el flujo) y devuelve la respuesta Anthropic cruda. Sustituye a `modeloDice`.
    */
   modeloAnthropic?: (ll: LlamadaDoble) => J;
@@ -143,8 +142,12 @@ const deAnthropicAGemini = (c: J): J => ({
 });
 export const NODO_ANTHROPIC = 'Conversar con el modelo (Anthropic)';
 /** El flujo con la cadena de Claude Haiku 5.5, en memoria (sin tocar el JSON versionado). Si ya la trae, se devuelve tal cual. */
-export const conHaiku = (flujo: Flujo): Flujo =>
-  flujo.nodes.some((n) => n.name === NODO_ANTHROPIC) ? flujo : (aplicarModeloDeVenta(structuredClone(flujo), { proveedor: 'anthropic', id: 'claude-haiku-5-5', credencial: 'Anthropic NovuChat' }) as Flujo);
+// El flujo versionado de Walisuma ya trae la cadena de Claude (construir.mjs, opción `modelo`). No se injerta aquí: importar el
+// armador del módulo desde este mundo haría que las pruebas de core que lo usan importen hacia arriba (fronteras.test.ts).
+export const conHaiku = (flujo: Flujo): Flujo => {
+  if (!flujo.nodes.some((n) => n.name === NODO_ANTHROPIC)) throw new Error(`el flujo no trae «${NODO_ANTHROPIC}»: se arma con construir.mjs`);
+  return flujo;
+};
 export function crear(o: Opciones = {}): Mundo {
   const envio = o.envio ?? {};
   const m = o.medio ?? {};
