@@ -303,10 +303,12 @@ const vxCierreHablaDelEnvio = (n) => VX_CIERRE_ENVIO.test(n) || VX_CIERRE_ENTREG
 // Una oración que se apoya en la anterior («Además incluye la caja.», «Eso también…») no queda sola si la anterior se quitó (ronda 2 de la revisión).
 const VX_CIERRE_ARRASTRE = /^(?:ademas|tambien|eso|esto|ese|esa|asi que|por eso|incluso|igual|y)\b/;
 // Tanda aparte del 21/12/2026 (hallazgo de la revisión del PR #1400, ya en producción): el texto útil que acompaña el PASE con recepción (`vxUtilSinGestion`) tampoco lleva un COSTO o un PLAZO del envío
-// que dijo el modelo («El envío es gratis y te la mandamos hoy mismo»): la persona de recepción no puede cumplir lo que el modelo inventó. Lo demás del texto sigue saliendo (REGLA 5 del método).
+// que dijo el modelo («El envío es gratis y te la mandamos hoy mismo», «el envío a Tarija cuesta Bs 80»): la persona de recepción no puede cumplir lo que el modelo inventó. Lo demás del texto sigue saliendo (REGLA 5 del método).
+// Más estrecha que la red del cierre: «el costo del envío se suma aparte y se confirma antes de pagar» es la política del comercio, no un costo inventado, y se queda.
+const VX_ENVIO_INVENTADO = /\b(?:gratis|gratuit\w*|sin costo|sin cargo|por nuestra cuenta|(?:\d+|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte)(?: \w+)? (?:dias?|horas?|semanas?)|hoy mismo|pasado manana|manana|en el dia|esta misma semana)\b|\b(?:envios?|flete|delivery|despacho)\b(?: \w+){0,4} (?:cuesta|sale|vale|es de|tiene un costo de|seria de) (?:bs|ars|pesos|bolivianos|\d)/;
 function vxSinEnvioInventado(t) {
   if (typeof t !== 'string' || t === '') return '';
-  return t.split('\n').map((l) => l.split(/(?<=[.!?…])\s+/).filter((o) => { const n = vcNorm(o); return !((VX_CIERRE_ENVIO.test(n) || VX_CIERRE_ENTREGA.test(n)) && VX_CIERRE_COSTO_O_PLAZO.test(n)); }).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return t.split('\n').map((l) => l.split(/(?<=[.!?…])\s+/).filter((o) => { const n = vcNorm(o); return !((VX_CIERRE_ENVIO.test(n) || VX_CIERRE_ENTREGA.test(n)) && VX_ENVIO_INVENTADO.test(n)); }).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 function vxRespuestaEnElCierre(textoModelo, textoCliente, c, tope) {
   if (typeof textoModelo !== 'string') return '';
