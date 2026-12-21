@@ -98,6 +98,8 @@ function vdProhibidosVoz() {
 //   maximo (entero de 100 a 4096: caracteres de la redacción del modelo), maxOraciones (entero de 1 a 20) y piezasQueParecenPago (palabras del catálogo que el filtro de datos de pago tomaría por una billetera digital).
 //   Opcional: negacionesFueraDeCatalogo (lista de alternativas de expresión regular, sobre texto normalizado, de las oraciones que el turno «fuera de catálogo» no puede decir; ver `vdSinNegacionDeDisponibilidad`).
 //   Opcional: negativaSinRespaldo = { respaldos: [cadenas de expresión regular, sobre texto normalizado, de lo que el comercio SÍ puede negar], formasAdicionales?: [cadenas de expresión regular, sobre texto normalizado, de formas de negativa propias del comercio] } (la lista de respaldos puede ir vacía). Ausente, la función queda apagada; ver `vdNegativaSinRespaldo`. Sin `formasAdicionales`, las formas son las de la pieza común.
+//   Opcional: negativaSinRespaldo.temasAdicionales (lista de cadenas de expresión regular, sobre texto normalizado, de temas que el comercio no negocia por el modelo: «precio», «descuento»…; la negativa que los toca se quita y el turno pasa a recepción).
+//   Opcional: promesaAPase (booleano): el texto del modelo que promete una acción futura de la encargada, del equipo o de «nosotros» se convierte en un pase real (frase `consultaSinDato`, botón y aviso); ver `vdPromesaDelModelo`.
 //   Opcional: piezaNegada (booleano; solo con negativaSinRespaldo): si el modelo niega una pieza que el cliente nombró y existe en el catálogo vivo, se la lista con su precio y el turno pasa a recepción (ver `vdNegativaSinRespaldo`). Ausente o falso, la conducta es la de siempre.
 // Devuelve { maximo, maxOraciones, piezas, lista, negaciones, negativa, piezaNegada }: `negativa` es null (apagada) o { respaldos: RegExp|null }; `lista` son las palabras de `piezasQueParecenPago` (las enmascara `cmRedaccionConOpciones`); `piezas` es la misma lista como expresión (banderas `gi`), o null si está vacía.
 let VD_REDACCION_CACHE = null;
@@ -123,10 +125,17 @@ function vdRedaccionDelComercio() {
       if (!Array.isArray(n.formasAdicionales) || n.formasAdicionales.length === 0 || n.formasAdicionales.some((x) => typeof x !== 'string' || x === '')) throw new Error('«redaccion.negativaSinRespaldo.formasAdicionales» debe ser una lista de cadenas con texto en los datos del comercio');
       try { formas = new RegExp(n.formasAdicionales.join('|')); } catch (e) { throw new Error('«redaccion.negativaSinRespaldo.formasAdicionales» trae una expresión regular inválida en los datos del comercio'); }
     }
-    try { negativa = { respaldos: n.respaldos.length === 0 ? null : new RegExp(n.respaldos.join('|')), formasAdicionales: formas }; } catch (e) { throw new Error('«redaccion.negativaSinRespaldo» trae una expresión regular inválida en los datos del comercio'); }
+    let temas = null;
+    if (n.temasAdicionales !== undefined) {
+      if (!Array.isArray(n.temasAdicionales) || n.temasAdicionales.length === 0 || n.temasAdicionales.some((x) => typeof x !== 'string' || x === '')) throw new Error('«redaccion.negativaSinRespaldo.temasAdicionales» debe ser una lista de cadenas con texto en los datos del comercio');
+      try { temas = new RegExp(n.temasAdicionales.join('|')); } catch (e) { throw new Error('«redaccion.negativaSinRespaldo.temasAdicionales» trae una expresión regular inválida en los datos del comercio'); }
+    }
+    try { negativa = { respaldos: n.respaldos.length === 0 ? null : new RegExp(n.respaldos.join('|')), formasAdicionales: formas, temas: temas }; } catch (e) { throw new Error('«redaccion.negativaSinRespaldo» trae una expresión regular inválida en los datos del comercio'); }
   }
   if (d.piezaNegada !== undefined && typeof d.piezaNegada !== 'boolean') throw new Error('«redaccion.piezaNegada» debe ser verdadero o falso en los datos del comercio');
   const piezaNegada = d.piezaNegada === true && negativa !== null;
+  if (d.promesaAPase !== undefined && typeof d.promesaAPase !== 'boolean') throw new Error('«redaccion.promesaAPase» debe ser verdadero o falso en los datos del comercio');
+  const promesaAPase = d.promesaAPase === true;
   if (d.sinCantidadesEnPalabras !== undefined && typeof d.sinCantidadesEnPalabras !== 'boolean') throw new Error('«redaccion.sinCantidadesEnPalabras» debe ser verdadero o falso en los datos del comercio');
   const sinCantidades = d.sinCantidadesEnPalabras === true;
   let existencias = null;
@@ -138,10 +147,10 @@ function vdRedaccionDelComercio() {
     existencias = { consulta: re, conPieza: e.conPieza, sinPieza: e.sinPieza };
   }
   const fuente = lista.join('|');
-  if (VD_REDACCION_CACHE && VD_REDACCION_CACHE.fuente === fuente) return { maximo: d.maximo, maxOraciones: d.maxOraciones, piezas: VD_REDACCION_CACHE.re, lista: lista, negaciones: negaciones, negativa: negativa, piezaNegada: piezaNegada, sinCantidades: sinCantidades, existencias: existencias };
+  if (VD_REDACCION_CACHE && VD_REDACCION_CACHE.fuente === fuente) return { maximo: d.maximo, maxOraciones: d.maxOraciones, piezas: VD_REDACCION_CACHE.re, lista: lista, negaciones: negaciones, negativa: negativa, piezaNegada: piezaNegada, sinCantidades: sinCantidades, existencias: existencias, promesaAPase: promesaAPase };
   const re = lista.length === 0 ? null : new RegExp('(?:' + fuente + ')s?(?! (?:digital|digitales|movil|moviles|electronica|electronicas|virtual|virtuales)\\b)', 'gi');
   VD_REDACCION_CACHE = { fuente: fuente, re: re };
-  return { maximo: d.maximo, maxOraciones: d.maxOraciones, piezas: re, lista: lista, negaciones: negaciones, negativa: negativa, piezaNegada: piezaNegada, sinCantidades: sinCantidades, existencias: existencias };
+  return { maximo: d.maximo, maxOraciones: d.maxOraciones, piezas: re, lista: lista, negaciones: negaciones, negativa: negativa, piezaNegada: piezaNegada, sinCantidades: sinCantidades, existencias: existencias, promesaAPase: promesaAPase };
 }
 
 // Las CANTIDADES DE EXISTENCIAS escritas en palabras («tenemos dos», «quedan tres unidades», «hay cinco piezas», «solo una unidad»): el modelo no sabe cuántas hay y el comercio no las publica. Se prueba sobre texto normalizado (`fvNorm`).
@@ -160,23 +169,61 @@ const VD_CANTIDAD_EN_PALABRAS = new RegExp([
 function vdCantidadEnPalabras(norm) {
   return VD_CANTIDAD_EN_PALABRAS.test(String(norm || ''));
 }
+// Toda forma de hablar de EXISTENCIAS (cantidad en palabras o en cifras, «pocas unidades», «la única que queda», «se está agotando»): con el dato `sinCantidadesEnPalabras` el texto se rechaza y la respuesta de existencias la da el código (`vdRespuestaExistencias` forzada).
+const VD_EXISTENCIAS = new RegExp([
+  VD_CANTIDAD_EN_PALABRAS.source,
+  '\\b(?:queda|quedan|resta|restan|hay|tenemos|tengo|contamos con|disponemos de)\\s+' + VD_PARTICULA_CANTIDAD + VD_NUMERO_PALABRA + '(?=$|\\s+(?:unidades?|piezas?|ejemplares?|disponibles?|en\\s+\\w+|de\\s+(?:esa|ese|esta|este|esas|esos|estas|estos)\\b|que\\s+quedan?))',
+  '\\b(?:\\d+|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\\s+(?:\\w+\\s+){0,3}(?:disponibles?|en stock|en existencias?|en tienda)\\b',
+  '\\b(?:quedan?|restan?)\\s+(?:muy\\s+)?(?:pocas|pocos|algunas|algunos|varias|varios|escasas|escasos|contadas|contados|limitadas|limitados)\\b',
+  '\\b(?:hay|tenemos|contamos con|disponemos de)\\s+(?:muy\\s+)?(?:pocas|pocos|algunas|algunos|varias|varios|escasas|contadas|limitadas)\\s+(?:unidades?|ejemplares?|en stock|en existencias?|en tienda|disponibles?)\\b',
+  '\\b(?:pocas|escasas|contadas|limitadas)\\s+(?:unidades|piezas|ejemplares)\\b|\\b(?:unidades|existencias|stock)\\s+(?:limitad|contad|escas|reducid)\\w*',
+  '\\b(?:es|son)\\s+(?:la|el|las|los)\\s+(?:unic|ultim)[oa]s?\\b(?:\\s+\\w+){0,2}\\s+(?:que\\s+)?(?:queda|quedan|tenemos|hay|disponibles?)\\b',
+  '\\b(?:la|el)\\s+(?:unica|unico|ultima|ultimo)\\s+(?:unidad|pieza|ejemplar)\\b|\\b(?:solo|solamente|apenas|unicamente)\\s+(?:queda|quedan|hay|tenemos)\\b',
+  '\\b(?:se\\s+esta|se\\s+estan|esta|estan)\\s+agotando\\b|\\bpor\\s+agotarse\\b|\\bagotad[oa]s?\\b|\\bsin\\s+(?:stock|existencias)\\b',
+].join('|'));
+function vdHablaDeExistencias(texto) {
+  const r = vdRedaccionDelComercio();
+  return r.sinCantidades && cmOraciones(String(texto || '')).some((o) => VD_EXISTENCIAS.test(fvNorm(o)));
+}
+// La promesa de una acción futura de la encargada, del equipo o de «nosotros» en el texto del modelo (dato `redaccion.promesaAPase`; pieza común `pdPromesaDiferida`). Devuelve { hay, resto }: `resto` es el texto sin la promesa.
+// Quien llama la convierte en un pase real (frase `consultaSinDato`, botón y aviso). Apagada, { hay: false, resto: texto }.
+function vdPromesaDelModelo(texto) {
+  const r = vdRedaccionDelComercio();
+  if (!r.promesaAPase) return { hay: false, resto: String(texto || '') };
+  return pdPromesaDiferida(String(texto || ''));
+}
 
-// La PREGUNTA POR EXISTENCIAS («¿cuántas quedan?»): con el dato `redaccion.existencias` el CÓDIGO responde EN POSITIVO, sin cifras ni negativas («no compartimos cifras…» es una negativa): la pieza (la que el cliente nombró ahora, la del pedido,
-// la última de la que se habló o la última que nombró en la charla; si no hay una sola, el texto sin pieza) con su precio VIVO del catálogo. Quien llama agrega la frase de pasar con recepción y el aviso, que son reales. Sin el dato, devuelve ''.
-function vdRespuestaExistencias(c, lineas) {
+// La PREGUNTA POR EXISTENCIAS («¿cuántas quedan?»): con el dato `redaccion.existencias` el CÓDIGO responde EN POSITIVO, sin cifras ni negativas («no compartimos cifras…» es una negativa): la pieza con su precio VIVO del catálogo y, si no hay una sola, el texto sin pieza.
+// Orden de la pieza (tanda 5; hallazgo de las 12:40: con un pedido en curso y otra pieza consultada, respondía la del pedido): 1) la que el cliente nombra en este mensaje; 2) la charla de atrás hacia adelante (mensajes del cliente y del asistente): la primera
+// que nombra piezas decide, y si nombra varias, `sinPieza`; 3) la única pieza mostrada que no está en el pedido; 4) la última línea del pedido. Quien llama agrega la frase de pasar con recepción y el aviso, que son reales. Sin el dato, devuelve ''.
+// Con `forzar` (el modelo habló de existencias) se responde aunque el cliente no haya preguntado.
+function vdRespuestaExistencias(c, lineas, forzar) {
   const r = vdRedaccionDelComercio();
   if (r.existencias === null) return '';
-  if (!r.existencias.consulta.test(fvNorm(c.plan.textoCliente))) return '';
+  if (forzar !== true && !r.existencias.consulta.test(fvNorm(c.plan.textoCliente))) return '';
   const vendibles = Array.isArray(c.vendibles) ? c.vendibles : [];
-  const unica = (txt) => { const n = vdPiezasNombradas(txt, vendibles).piezas; return n.length === 1 ? n[0] : null; };
+  const nombradas = (t) => vdPiezasNombradas(t, vendibles).piezas;
   const porId = (id) => vendibles.find((v) => v && v.id === id) || null;
-  let pieza = unica(c.plan.textoCliente);
-  if (!pieza && Array.isArray(lineas) && lineas.length > 0) pieza = porId(lineas[lineas.length - 1].id);
-  if (!pieza && Array.isArray(c.ficha.mostrados) && c.ficha.mostrados.length > 0) pieza = porId(c.ficha.mostrados[0]);
-  if (!pieza) {
+  let pieza = null;
+  let varias = false;
+  const ahora = nombradas(c.plan.textoCliente);
+  if (ahora.length === 1) pieza = ahora[0];
+  else if (ahora.length > 1) varias = true;
+  if (!pieza && !varias) {
     const hist = Array.isArray(c.ficha.hist) ? c.ficha.hist : [];
-    for (let i = hist.length - 1; i >= 0 && !pieza; i--) if (hist[i].r === 'u') pieza = unica(hist[i].t);
+    for (let i = hist.length - 1; i >= 0; i--) {
+      if (hist[i].r !== 'u' && hist[i].r !== 'm') continue;
+      const n = nombradas(hist[i].t);
+      if (n.length === 1) { pieza = n[0]; break; }
+      if (n.length > 1) { varias = true; break; }
+    }
   }
+  if (!pieza && !varias && Array.isArray(c.ficha.mostrados)) {
+    const enLineas = Array.isArray(lineas) ? lineas : [];
+    const fuera = c.ficha.mostrados.filter((x) => !enLineas.some((l) => l.id === x));
+    if (fuera.length === 1) pieza = porId(fuera[0]);
+  }
+  if (!pieza && !varias && Array.isArray(lineas) && lineas.length > 0) pieza = porId(lineas[lineas.length - 1].id);
   if (!pieza) return r.existencias.sinPieza;
   return r.existencias.conPieza.replace('{PIEZA}', pieza.nombre).replace('{PRECIO}', vcMonto(pieza.precioCentavos));
 }
@@ -199,11 +246,12 @@ function vdNegativaSinRespaldo(texto, consulta, vendibles) {
   if (r.negativa === null) return { hay: false, resto: t };
   const op = { norm: fvNorm, oraciones: cmOraciones, respaldos: r.negativa.respaldos, consulta: typeof consulta === 'string' ? consulta : '' };
   if (r.negativa.formasAdicionales !== null) op.formasAdicionales = r.negativa.formasAdicionales;
+  if (r.negativa.temas !== null) op.temas = r.negativa.temas;
   const base = ctNegativaSinRespaldo(t, op);
   if (!r.piezaNegada) return base;
   const nombradas = vdPiezasNombradas(op.consulta, vendibles);
   if (nombradas.piezas.length === 0) return base;
-  const conPiezas = ctNegativaSinRespaldo(t, Object.assign({}, op, { temas: nombradas.temas }));
+  const conPiezas = ctNegativaSinRespaldo(t, Object.assign({}, op, { temas: r.negativa.temas === null ? nombradas.temas : new RegExp(r.negativa.temas.source + '|' + nombradas.temas.source) }));
   if (!conPiezas.hay) return base;
   return base.hay ? base : { hay: true, resto: conPiezas.resto, piezas: nombradas.piezas };
 }
@@ -233,7 +281,7 @@ function vdRedaccion(texto, textoCliente, vendibles) {
     cobroAbierto: f.cobroAbierto,
   });
   // Cantidades de existencias en palabras (dato `redaccion.sinCantidadesEnPalabras`): el texto se rechaza y sale el fijo.
-  if (revisado !== '' && r.sinCantidades && vdCantidadEnPalabras(fvNorm(revisado))) return '';
+  if (revisado !== '' && vdHablaDeExistencias(revisado)) return '';
   return revisado;
 }
 

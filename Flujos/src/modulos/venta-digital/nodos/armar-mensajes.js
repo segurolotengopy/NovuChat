@@ -90,6 +90,9 @@ if (puerta.ruta === 'sigue') {
     msgs = [cmMensaje('cliente', cmEnlace(cuerpoCat, 'Ver catálogo', String(d.enlace || '')), cuerpoCat, cuerpoCat + '\n\n' + String(d.enlace || ''), { tipoReporte: 'interactive', conBoton: true })];
   } else if (tipoDePlan === 'pago_info') {
     msgs = [texto(conSaludo(vdTextoFijo('pagoInfo')))];
+  } else if (tipoDePlan === 'pedir_comprobante') {
+    // «Ya pagué»: el texto fijo del comercio pide la foto del comprobante; sin aviso ni cambio de ficha (un solo mensaje, 0 agregados).
+    msgs = [texto(conSaludo(vdTextoFijo('pidaComprobante')))];
   } else if (tipoDePlan === 'identidad') {
     msgs = [texto(vdTextoFijo('identidad').replace('{NEGOCIO}', negocio))];
   } else if (tipoDePlan === 'audio_fijo') {

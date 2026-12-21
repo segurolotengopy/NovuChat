@@ -200,6 +200,9 @@ if (pfPideFactura(n) && !pedidoNuevo) {
 }
 if (vdNombraSinPrecio(n, vdSinPrecio(panel), vdConPrecio(panel))) return salir({ tipo: 'derivar', motivo: 'sin_precio' });
 if (vdQuiereHablar(n)) return salir({ tipo: 'derivar', motivo: 'quiere_hablar' });
+// 4-comprobante. «Ya pagué»: el código pide la foto del comprobante (dato `textos.pidaComprobante`; sin el texto, apagado), sin modelo, sin aviso y sin tocar la ficha. Con un comprobante reciente en revisión, sigue como hoy.
+const txFijos = vdDato('textos');
+if (typeof txFijos.pidaComprobante === 'string' && txFijos.pidaComprobante.trim() !== '' && !t.seleccionId && ipDiceQuePago(n) && !(Number(ficha.comprobanteMs) > 0 && ahora - Number(ficha.comprobanteMs) < VD_VENTANA_RECEPCION_MS)) return salir({ tipo: 'pedir_comprobante' });
 // 4a-exterior. Un envío a otro país (dato opcional `envioExterior.destinos`; ausente = apagado): no se afirma ni se niega, se pasa con la encargada (aviso + botón), por texto o por audio, sin modelo.
 const envExterior = typeof base.envioExterior === 'string' && base.envioExterior !== '' ? vdDato('envioExterior') : null;
 if (envExterior && ipPideEnvioA(n, envExterior.destinos)) return salir({ tipo: 'derivar', motivo: 'envio_exterior' });

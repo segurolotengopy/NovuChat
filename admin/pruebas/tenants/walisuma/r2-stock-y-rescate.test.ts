@@ -81,10 +81,13 @@ describe('1. «¿Cuántas quedan?» se responde en positivo, con el precio vivo 
 describe('2. Las cantidades de existencias en palabras se rechazan por código', () => {
   const FRASES = ['Tenemos dos.', 'Quedan tres unidades.', 'Hay cinco piezas disponibles.', 'Solo queda una.', 'Contamos con cuatro unidades.', 'Nos quedan solo dos de esa.', 'Tenemos una única unidad.', 'Quedan 3 unidades.'];
   for (const f of FRASES) {
-    it(`«${f}» no sale: cae en el texto fijo`, () => {
+    // Tanda 5 (21/12/2026): una cantidad de existencias del modelo ya no cae en el genérico «Cuéntenos un poco más…»: el código responde él mismo, en positivo, con la pieza y su precio vivo y el pase a la encargada
+    // (`vdHablaDeExistencias` fuerza `vdRespuestaExistencias`); lo que se prueba sigue siendo que la cifra no sale. El genérico lo prueban los casos de la sección 3 con otro texto rechazado.
+    it(`«${f}» no sale: responde el código, sin la cifra`, () => {
       const t = hablar(crear({ modeloDice: modelo(f) }), ANA, mTexto('Cuéntame de la billetera de cuero'));
       expect(cuerpo(t), f).not.toMatch(/dos|tres|cinco|cuatro|una única|quedan 3|queda una/i);
-      expect(cuerpo(t), f).toMatch(GENERICO);
+      expect(cuerpo(t), f).toMatch(/Billetera de cuero figura en nuestro catálogo a Bs 450/);
+      expect(t.avisos, f).toHaveLength(1);
     });
     it(`NEGADO (comportamiento viejo): sin el dato, «${f}» sale tal cual`, () => {
       if (/\d|nos quedan/i.test(f)) return; // las de dígitos y «nos quedan» las cubre además la lista de frases prohibidas de cada comercio
@@ -101,7 +104,8 @@ describe('2. Las cantidades de existencias en palabras se rechazan por código',
 });
 
 describe('3. El rescate genérico no pisa una compra', () => {
-  const RECHAZADO = 'Tenemos dos unidades, se lo anoto.'; // el filtro de cantidades lo rechaza
+  // Tanda 5: el texto con una cantidad de existencias ya no cae en el genérico (lo responde el código, ver la sección 2), así que el texto rechazado de esta sección es uno que rechaza OTRA regla del filtro: un monto que no es del catálogo.
+  const RECHAZADO = 'Le sale a Bs 123, se lo anoto.';
   it('«Quiero 1 …» con el texto rechazado y sin entrega: pide los datos que faltan y muestra el resumen; no sale el genérico', () => {
     const t = hablar(crear({ modeloDice: modelo(RECHAZADO, { lineas: [{ id: BIL, cantidad: 1 }] }) }), ANA, mTexto('Quiero 1 billetera de cuero'));
     expect(cuerpo(t)).not.toMatch(GENERICO);

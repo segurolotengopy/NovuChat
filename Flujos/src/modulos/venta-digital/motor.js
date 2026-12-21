@@ -168,6 +168,9 @@ function vdResolverModelo(c) {
   if (!j || typeof j.texto !== 'string' || j.texto.trim() === '') return vdDerivar(c, 'modelo_caido');
   j.texto = cmDecodificarEntidades(j.texto);
   if (j.quiereHablar === true) return vdDerivar(c, 'quiere_hablar');
+  // Una promesa de acción futura de la encargada o del equipo (dato `redaccion.promesaAPase`) se quita del texto y, más abajo, se convierte en un pase real; el pedido del turno se conserva.
+  const prom = vdPromesaDelModelo(j.texto);
+  const textoModelo = prom.resto;
   const antes = vcLineas(f.carrito, c.vendibles, PED_TOPES).lineas;
   const lineas = Array.isArray(j.lineas) ? vcLineas(j.lineas, c.vendibles, PED_TOPES).lineas : antes;
   const entrega = VD_ENTREGA.mezclarEntrega(f.entrega, j.entrega, c.modos, c.from);
@@ -189,19 +192,21 @@ function vdResolverModelo(c) {
   const cerrado = VD_PEDIDO.cerrar(c, base, abierto, cambioConQr);
   if (cerrado && cerrado.tipo === 'pedir_ubicacion') {
     // El texto del modelo acompaña al pedido de la ubicación (revisado; si no pasa, el fijo).
-    const t0 = vdRedaccion(j.texto, p.textoCliente, c.vendibles);
+    const t0 = vdRedaccion(textoModelo, p.textoCliente, c.vendibles);
     return Object.assign(cerrado, { texto: t0 === '' ? '' : t0, sinRedaccion: t0 === '' });
   }
   if (cerrado) return cerrado;
   // El pedido cambió con un QR abierto pero todavía no se puede emitir otro (falta la entrega o se vació el carrito): se cierra el cobro y se avisa que el QR anterior quedó anulado.
   if (cambioConQr) {
-    let texto0 = vdRedaccion(j.texto, p.textoCliente, c.vendibles);
+    let texto0 = vdRedaccion(textoModelo, p.textoCliente, c.vendibles);
     const sinRed = texto0 === '';
     if (sinRed) texto0 = vdTextoSinRedaccion(lineas, entrega, cambio);
-    return Object.assign(base, { tipo: 'modelo', texto: texto0, sinRedaccion: sinRed, resumen: lineas.length ? vcResumen(lineas) : '', cancelarCobro: true, qrAnulado: true, patch: { qrHastaMs: 0, qrCarrito: [] } });
+    // La promesa quita su oración y el aviso es real: pase con la frase de recepción y UN aviso, en el mismo mensaje (0 agregados).
+    if (prom.hay) texto0 = texto0 + '\n\n' + vdFrase('consultaSinDato');
+    return Object.assign(base, prom.hay ? { recepcion: true, aviso: vdAvisoConsulta(c, 'consulta_sin_dato') } : {}, { tipo: 'modelo', texto: texto0, sinRedaccion: sinRed, resumen: lineas.length ? vcResumen(lineas) : '', cancelarCobro: true, qrAnulado: true, patch: { qrHastaMs: 0, qrCarrito: [] } });
   }
   // Conversación: el texto del modelo, revisado; si no pasa, el fijo. El resumen del pedido (calculado por el código) acompaña cada cambio.
-  let texto = vdRedaccion(j.texto, p.textoCliente, c.vendibles);
+  let texto = vdRedaccion(textoModelo, p.textoCliente, c.vendibles);
   const sinRedaccion = texto === '';
   // El pedido «sigue» en este turno si cambió o si el cliente dio datos de la entrega sin un QR abierto (aunque el texto del modelo, p. ej. un «Con gusto.» suelto, no pase el filtro).
   const sigue = cambio || (!abierto && JSON.stringify(entrega) !== JSON.stringify(vdEntregaDeFicha(f.entrega)));
@@ -216,7 +221,7 @@ function vdResolverModelo(c) {
   // Un tipo de producto que el catálogo no tiene (el modelo lo extrae en `productoBuscado`, el código lo verifica): el texto del modelo (en positivo, con sus alternativas) más la frase fija del comercio, el botón de recepción en el MISMO mensaje (0 mensajes agregados)
   // y UN aviso a recepción (motivo `fuera_de_catalogo`, con la guarda de 30 minutos de las consultas). La memoria de la charla guarda el texto SIN la frase.
   // La pregunta por existencias («¿cuántas quedan?») la responde el CÓDIGO en positivo (dato `redaccion.existencias`; apagado sin él): la pieza con su precio vivo y la frase de recepción con el botón, en el MISMO mensaje (0 agregados), con UN aviso `consulta_sin_dato`.
-  const existe = vdRespuestaExistencias(c, lineas);
+  const existe = vdRespuestaExistencias(c, lineas, vdHablaDeExistencias(textoModelo));
   const fuera = existe === '' && vdFueraDeCatalogo(fvNorm(p.textoCliente), j.productoBuscado, c.vendibles);
   if (existe !== '') {
     texto = (textoMemoria !== undefined ? vdTextoFijo('cobroSigueAbierto') + ' ' : '') + existe + '\n\n' + vdFrase('consultaSinDato');
@@ -232,6 +237,15 @@ function vdResolverModelo(c) {
   }
   // Una negativa sin respaldo en los datos (p. ej. «no realizamos envíos a …») no se dice: se quita la oración y el turno deriva a recepción en el MISMO mensaje (0 mensajes agregados), con UN aviso (motivo `consulta_sin_dato`). La memoria guarda el texto SIN la frase.
   let sinDato = existe !== '';
+  // La promesa del modelo («la encargada le confirma…») se convierte en un pase real: el texto útil (sin la promesa) más la frase de recepción con el botón y UN aviso; sigue un solo mensaje (0 agregados). El pedido del turno se conserva.
+  if (prom.hay && !fuera && existe === '' && !sinDato) {
+    sinDato = true;
+    const conAnticipo = textoMemoria !== undefined;
+    const base0 = conAnticipo ? textoMemoria : texto;
+    const util = sinRedaccion && !(sigue && lineas.length > 0) ? '' : base0;
+    texto = (conAnticipo ? vdTextoFijo('cobroSigueAbierto') + ' ' : '') + (util === '' ? '' : util + '\n\n') + vdFrase('consultaSinDato');
+    textoMemoria = util;
+  }
   if (!fuera && existe === '') {
     const conAnticipo = textoMemoria !== undefined;
     const neg = vdNegativaSinRespaldo(conAnticipo ? textoMemoria : texto, p.textoCliente, c.vendibles);
