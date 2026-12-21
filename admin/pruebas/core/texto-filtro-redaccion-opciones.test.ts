@@ -142,6 +142,18 @@ describe('maxExclamaciones, maxEmojis, sinCostoDeEnvio y promesasEnUsted', () =>
     }
     expect(sale('Con gusto le ayudamos a elegir la pieza.', { promesasEnUsted: true })).not.toBe('');
   });
+  it('promesasEnUsted: tercera persona y formas de contacto (PR #1395); lo respaldado sale', () => {
+    for (const t of [
+      'Nuestro equipo le confirmará los detalles del pedido.', 'La encargada le escribirá en breve.', 'Le avisarán por aquí.', 'Le llamarán hoy.',
+      'Le contactarán en el día.', 'Se pondrá en contacto con usted.', 'Se pondrán en contacto con usted.', 'Nos pondremos en contacto.',
+      'Le pongo en contacto con la encargada.', 'Le pondremos en contacto con ella.', 'Puedo dejarlo anotado para que ella lo revise.',
+      'Lo dejo anotado para que la encargada lo vea.', 'Se comunicará con usted recepción.',
+    ]) expect(sale(t, { promesasEnUsted: true }), t).toBe('');
+    for (const t of [
+      'Pasamos su consulta a nuestra encargada; también puede escribirle directamente con el botón.', 'Escríbale directamente con el botón.',
+      'Nuestra encargada le atiende de forma personalizada.',
+    ]) expect(sale(t, { promesasEnUsted: true }), t).not.toBe('');
+  });
   it('todo encendido a la vez: un texto limpio sale; cualquiera de las reglas lo hace caer', () => {
     expect(sale('La pieza cuesta Bs 450 😊.', TODO_ENCENDIDO)).toBe('La pieza cuesta Bs 450 😊.');
     expect(sale('El envío es gratis.', TODO_ENCENDIDO)).toBe('');

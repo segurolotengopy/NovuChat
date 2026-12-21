@@ -152,6 +152,26 @@ describe('lo que la revisión de seguridad hizo pasar (01/10): todo se rechaza a
   it('promesas con «le», futuro perifrástico y primera persona', () => {
     rechaza(['Le aviso', 'Le llamaremos', 'Te vamos a llamar', 'Te van a contactar', 'Consultaré y te cuento', 'Te confirmaré', 'Le confirmo mañana'], 'promesa');
   });
+  it('promesas en tercera persona y formas de contacto (PR #1395): sin pase a recepción son promesas sin respaldo', () => {
+    rechaza([
+      'Sí puede pedirla y nuestro equipo le confirmará los detalles del pedido.', 'Te confirmarán la hora.', 'Le confirmarán el pedido.',
+      'La encargada le escribirá en breve.', 'Recepción le llamará mañana.', 'Alguien le avisará cuando esté lista.', 'Nuestro equipo confirmará los detalles.',
+      'Le avisarán por aquí.', 'Le escribirán pronto.', 'Le llamarán hoy.', 'Le contactarán en el día.',
+      'Se comunicará con usted la encargada.', 'Se pondrá en contacto con usted.', 'Se pondrán en contacto contigo.',
+      'Nos pondremos en contacto.', 'Le pongo en contacto con la encargada.', 'Le pondremos en contacto con ella.',
+      'Puedo dejarlo anotado para que ella lo revise.', 'Lo dejo anotado para que la encargada lo vea.', 'Lo registro para que la encargada lo confirme.',
+      'Ya lo dejo anotado.', 'Para que ella le escriba, deme su número.',
+    ], 'promesa');
+  });
+  it('lo respaldado NO se rechaza como promesa (botón, pase a recepción, presente)', () => {
+    for (const t of [
+      'Pasamos su consulta a nuestra encargada; también puede escribirle directamente con el botón.',
+      'Escríbale directamente con el botón.',
+      'Cuando pague, envíenos la foto del comprobante.',
+      'Nuestra encargada le atiende de forma personalizada.',
+      'Le atiende nuestro equipo.', 'Con gusto le ayudamos con su pedido.', 'La pieza está disponible en recepción.',
+    ]) expect(motivo(t), t).not.toBe('promesa');
+  });
   it('montos en letra y en otras monedas', () => {
     rechaza(['Son cien bolivianos', 'Cuesta 100 BOB', 'Paga 50 USDT', 'Vale 50 dolares', 'Son cincuenta bolivianos', '25 $us'], 'monto');
   });
