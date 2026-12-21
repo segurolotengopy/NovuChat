@@ -14,14 +14,21 @@
  *   2. QR bancario: `cobroReal.venceEl` de `config/venta` y de `config/agendamiento`, válido hasta las 23:59:59 de
  *      La Paz (UTC-4). Reimplementado aquí: Plataforma no importa de un módulo (`fronteras.test.ts`).
  *
+ *   3. Recordatorios con fecha: el documento `plataforma/recordatoriosConFecha` (llaves, claves, excepciones,
+ *      promociones) se evalúa con `recordatoriosConFecha.ts`: vence en 7 días o menos, ya venció, falta la fecha o está
+ *      mal escrito. Va en el mismo correo y en el mismo ping. Si no se puede leer, el control de QR no se pierde: el
+ *      correo sale con una línea que lo dice y después se manda `/fail`.
+ *
  * PRIVACIDAD. El correo lleva el id del tenant y los días que faltan: nunca el media ID, la carga del QR ni nombres.
  * El ping de Healthchecks lleva solo cantidades.
  *
- * COSTO. Cero mensajes de WhatsApp. Un correo por día como máximo (idempotencia `vencimientos:<día>`).
+ * COSTO. Cero mensajes de WhatsApp. Un correo por día como máximo (idempotencia `vencimientos:<día>`). Los recordatorios
+ * con fecha suman 1 lectura de Firestore por día.
  */
 import { getFirestore } from 'firebase-admin/firestore';
 import type { Enviar } from './alertaOperativa.js';
-import { NOMBRE_VISIBLE } from './alertaContenido.js';
+import { NOMBRE_VISIBLE, detectar } from './alertaContenido.js';
+import { DOC_RECORDATORIOS, evaluarRecordatorios, lineaDeRecordatorio, type AlertaRecordatorio } from './recordatoriosConFecha.js';
 
 export const DIA_MS = 86_400_000;
 export const VIGENCIA_MEDIA_ID_DIAS = 30;
@@ -132,15 +139,39 @@ function lineaDe(v: Vencimiento): string {
 
 const escaparHtml = (t: string): string => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-export function armarCorreoVencimientos(alertas: readonly Vencimiento[], revisados: number, ahoraMs: number): Envio_ {
+/** Resultado de los recordatorios con fecha, ya con los textos filtrados. */
+export interface ResultadoRecordatorios { alertas: readonly AlertaRecordatorio[]; revisados: number; fallo: boolean }
+
+/** Segunda barrera de privacidad: un texto con forma de dato personal o secreto, o vetado por el proyecto, no sale. */
+export function filtrarTexto(t: string | null, denegar: readonly string[], perfil: 'texto' | 'id' = 'texto'): string | null {
+  if (t === null) return null;
+  return detectar(t, denegar, perfil).length > 0 ? '(texto retenido)' : t;
+}
+
+export function armarCorreoVencimientos(
+  alertas: readonly Vencimiento[], revisados: number, ahoraMs: number, rec?: ResultadoRecordatorios,
+): Envio_ {
   const dia = diaLaPaz(ahoraMs);
-  const asunto = alertas.length > 0
-    ? `Vencimientos: ${alertas.length} por atender`
+  const total = alertas.length + (rec ? rec.alertas.length + (rec.fallo ? 1 : 0) : 0);
+  const asunto = total > 0
+    ? `Vencimientos: ${total} por atender`
     : 'Vencimientos: todo en orden';
-  const cuerpo = alertas.length > 0
-    ? ['Hay QR que vencen en 7 días o menos, ya vencieron o no tienen fecha conocida:', '', ...alertas.map(lineaDe),
-      '', 'Renovar: ver «Vencimientos» en docs/arquitectura/limites.md.']
-    : [`Ningún QR vence en los próximos ${AVISO_DIAS} días (${revisados} comercios revisados).`];
+  let cuerpo: string[];
+  if (!rec) {
+    cuerpo = alertas.length > 0
+      ? ['Hay QR que vencen en 7 días o menos, ya vencieron o no tienen fecha conocida:', '', ...alertas.map(lineaDe),
+        '', 'Renovar: ver «Vencimientos» en docs/arquitectura/limites.md.']
+      : [`Ningún QR vence en los próximos ${AVISO_DIAS} días (${revisados} comercios revisados).`];
+  } else if (total > 0) {
+    const bloques: string[][] = [];
+    if (alertas.length > 0) bloques.push(['QR de los comercios:', ...alertas.map(lineaDe)]);
+    if (rec.alertas.length > 0) bloques.push(['Recordatorios con fecha:', ...rec.alertas.map(lineaDeRecordatorio)]);
+    if (rec.fallo) bloques.push(['No se pudieron leer los recordatorios con fecha hoy.']);
+    bloques.push(['Renovar: ver «Vencimientos» en docs/arquitectura/limites.md.']);
+    cuerpo = bloques.flatMap((b, i) => (i === 0 ? b : ['', ...b]));
+  } else {
+    cuerpo = [`Nada vence en los próximos ${AVISO_DIAS} días (${revisados} comercios y ${rec.revisados} recordatorios revisados).`];
+  }
   const texto = [`Control de vencimientos · ${dia}`, '', ...cuerpo].join('\n');
   const html = `<pre style="font-family:inherit;white-space:pre-wrap">${escaparHtml(texto)}</pre>`;
   return { asunto, texto, html, idempotencia: `vencimientos:${dia}`, nombreVisible: NOMBRE_VISIBLE };
@@ -166,26 +197,59 @@ export function crearPing(valor: string, enviar: typeof fetch = fetch): Ping | n
 // ---------------------------------------------------------------------------
 export interface DepsControl {
   cargar: () => Promise<DatosDeTenant[]>;
+  /** Opcional: sin él, el control es el de siempre (solo QR). */
+  cargarRecordatorios?: () => Promise<unknown>;
+  /** Cadenas vetadas por el proyecto (`plataforma/alertas.avisosDenegar`) para filtrar los textos de los recordatorios. */
+  denegar?: readonly string[];
   enviar: Enviar | null;
   ping: Ping | null;
   ahoraMs: number;
 }
 
+async function leerRecordatorios(deps: DepsControl & { cargarRecordatorios: () => Promise<unknown> }): Promise<ResultadoRecordatorios> {
+  try {
+    const { alertas, revisados } = evaluarRecordatorios(await deps.cargarRecordatorios(), deps.ahoraMs);
+    const denegar = deps.denegar ?? [];
+    return {
+      revisados, fallo: false,
+      alertas: alertas.map((a) => (a.id === '(documento)' ? a : {
+        ...a, id: filtrarTexto(a.id, denegar, 'id') ?? a.id, que: filtrarTexto(a.que, denegar), renovar: filtrarTexto(a.renovar, denegar),
+      })),
+    };
+  } catch {
+    return { alertas: [], revisados: 0, fallo: true };
+  }
+}
+
 /** Sale un correo si hay algo que atender, y los lunes el reporte «todo en orden». Lanza si el barrido falla (tras `/fail`). */
-export async function controlarVencimientos(deps: DepsControl): Promise<{ revisados: number; alertas: number; enviado: boolean }> {
+export async function controlarVencimientos(
+  deps: DepsControl,
+): Promise<{ revisados: number; alertas: number; enviado: boolean; recordatorios?: number }> {
   try {
     const datos = await deps.cargar();
     const alertas = evaluarVencimientos(datos, deps.ahoraMs);
+    const rec = deps.cargarRecordatorios
+      ? await leerRecordatorios({ ...deps, cargarRecordatorios: deps.cargarRecordatorios })
+      : undefined;
+    const total = alertas.length + (rec ? rec.alertas.length + (rec.fallo ? 1 : 0) : 0);
     let enviado = false;
-    if (alertas.length > 0 && !deps.enviar) throw new Error('sin_enviador');   // un control en verde que nadie lee no sirve
-    if (deps.enviar && (alertas.length > 0 || esLunesLaPaz(deps.ahoraMs))) {
-      await deps.enviar(armarCorreoVencimientos(alertas, datos.length, deps.ahoraMs));
+    if (total > 0 && !deps.enviar) throw new Error('sin_enviador');   // un control en verde que nadie lee no sirve
+    if (deps.enviar && (total > 0 || esLunesLaPaz(deps.ahoraMs))) {
+      await deps.enviar(armarCorreoVencimientos(alertas, datos.length, deps.ahoraMs, rec));
       enviado = true;
     }
-    await deps.ping?.('', `revisados=${datos.length} alertas=${alertas.length}`);
-    return { revisados: datos.length, alertas: alertas.length, enviado };
+    if (rec?.fallo) {
+      await deps.ping?.('/fail', 'recordatorios_fallo');
+      throw new Error('recordatorios_fallo');
+    }
+    if (!rec) {
+      await deps.ping?.('', `revisados=${datos.length} alertas=${alertas.length}`);
+      return { revisados: datos.length, alertas: alertas.length, enviado };
+    }
+    await deps.ping?.('', `revisados=${datos.length} recordatorios=${rec.revisados} alertas=${total}`);
+    return { revisados: datos.length, alertas: total, enviado, recordatorios: rec.revisados };
   } catch (error) {
-    await deps.ping?.('/fail', 'barrido_fallo');
+    if ((error as Error)?.message !== 'recordatorios_fallo') await deps.ping?.('/fail', 'barrido_fallo');
     throw error;
   }
 }
@@ -231,4 +295,10 @@ export async function cargarDatosDeVencimientos(): Promise<DatosDeTenant[]> {
     });
   }
   return salida;
+}
+
+/** 1 lectura. `undefined` si el documento no existe. */
+export async function cargarRecordatorios(): Promise<unknown> {
+  const d = await getFirestore().doc(DOC_RECORDATORIOS).get();
+  return d.exists ? d.get('items') : undefined;
 }
