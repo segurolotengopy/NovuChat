@@ -122,8 +122,9 @@ describe('el envío es gratis desde 500 Bs (incluido) y bajo el umbral va a rece
     expect(vars[4]).toMatch(/contacto 71234567/);
     expect(vars[6]).toBe('Av. Arce 2345, Sopocachi · GPS -16.5, -68.12');
   });
+  // Con Claude (20/12/2026) los mensajes seguidos del cliente van en UN solo turno de usuario: el último texto es la última parte.
   it('un cambio de pedido con el QR abierto no avisa (el aviso se arma antes de saber si el cobro se cerró): el texto manda al botón', () => {
-    const m = crear({ panel: panelBorde(), modeloDice: (ll) => modelo('Con gusto.', { lineas: [{ id: 'pieza-100', cantidad: /mejor cuatro/.test(String((ll.cuerpo as any)?.contents?.slice(-1)[0]?.parts?.[0]?.text)) ? 4 : 3 }], entrega: ENVIO }) }); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const m = crear({ panel: panelBorde(), modeloDice: (ll) => modelo('Con gusto.', { lineas: [{ id: 'pieza-100', cantidad: /mejor cuatro/.test(String((ll.cuerpo as any)?.contents?.slice(-1)[0]?.parts?.slice(-1)[0]?.text)) ? 4 : 3 }], entrega: ENVIO }) }); // eslint-disable-line @typescript-eslint/no-explicit-any
     hablar(m, ANA, mTexto('tres piezas'));
     hablar(m, ANA, mTexto('quiero pagar'));
     const t1 = hablar(m, ANA, { type: 'location', location: { latitude: -16.5, longitude: -68.12 } });

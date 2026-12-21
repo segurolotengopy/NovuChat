@@ -13,7 +13,8 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { alOrdenViejo } from '../../modulos/crm/orden-de-lecturas';
 import type { Flujo, J } from '../../lib/flujo';
-import { PRODUCCION, CARPETA } from './mundo';
+import { CARPETA } from './mundo';
+import { PRODUCCION_GEMINI, conGemini } from './gemini-de-antes';
 import { TABLA_DE_PLANES } from './derivacion';
 import {
   DIFERENCIAS_DECLARADAS, GUIONES, GUIONES_PENDIENTES, canonico, comparar, compararConDetalle, correrGuion, correrTodos, describirDiferencia,
@@ -26,7 +27,7 @@ const BYTES_CONGELADOS = readFileSync(new URL('../../fixtures/walisuma.main-cong
 const SHA256_CONGELADO = '7e5d86307f23990fdd866f91e19277f708ee43367727d009c02ea65a2dd9d745';
 /** El código de ANTES es el de la copia congelada; los datos del comercio cambiados a propósito el 19/12/2026 (horario, `paridad.ts`) van puestos también en el ANTES: cada guion compara código contra código con el mismo dato. */
 const ANTES_F = conLosDatosDeHoy(JSON.parse(BYTES_CONGELADOS.toString('utf8')) as Flujo);
-const AHORA_F: Flujo = PRODUCCION;
+const AHORA_F: Flujo = PRODUCCION_GEMINI; // el código de la conversación contra la copia congelada; la cadena de Claude (20/12/2026) la prueban modelo-claude.test.ts y haiku-*
 const clonar = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 // ------------------------------------------------------------------------------------------------ lo que la Etapa 2 declara que cambia en los bytes
@@ -102,6 +103,8 @@ function diferenciasConLaCopia(ahoraConFoto: Flujo): string[] {
     const y = nB[i] as J;
     const nombre = String(x['name']);
     const { parameters: pA, ...rA } = x; const { parameters: pB, ...rB } = y;
+    // 20/12/2026 (Haiku 5.5, orden de Andres): «Conversar con el modelo» suma SOLO el reintento de la llamada (2 intentos, 1000 ms; el nodo de Anthropic lo hereda). Cualquier otra propiedad, o otro valor, se delata.
+    if (nombre === 'Conversar con el modelo') { const { retryOnFail, maxTries, waitBetweenTries, ...resto } = rB as J; if (retryOnFail === true && maxTries === 2 && waitBetweenTries === 1000) for (const k of Object.keys(rB)) if (!(k in resto)) delete (rB as J)[k]; }
     if (jsonDe(rA) !== jsonDe(rB)) d.push(`${nombre}: cambió una propiedad del nodo fuera de sus parámetros`);
     const a = (pA ?? {}) as J; const b = (pB ?? {}) as J;
     if (jsonDe(Object.keys(a)) !== jsonDe(Object.keys(b))) d.push(`${nombre}: cambió la lista de parámetros`);
@@ -200,6 +203,13 @@ describe('1 · la copia congelada de origin/main (29/11/2026)', () => {
     expect(cambiar((x) => { nodo(x, 'Decidir fila de la planilla').parameters['jsCode'] = 'return [];'; }).join('\n')).toMatch(/Decidir fila de la planilla/);
     expect(cambiar((x) => { nodo(x, 'Prospecto para la planilla').parameters['notes'] = 'x'; }).join('\n')).toMatch(/Prospecto para la planilla/);
   });
+  it('20/12/2026 · NEGADO: de «Conversar con el modelo» solo se admite el reintento declarado (2 intentos, 1000 ms); otro valor u otra propiedad se delatan', () => {
+    const cambiar = (f: (n: J) => void): string[] => { const x = clonar(AHORA_F); f(x.nodes.find((y) => y.name === 'Conversar con el modelo') as unknown as J); return diferenciasConLaCopia(x); };
+    expect(cambiar(() => undefined)).toEqual([]);
+    expect(cambiar((n) => { n['maxTries'] = 3; }).join('\n')).toMatch(/Conversar con el modelo: cambió una propiedad/);
+    expect(cambiar((n) => { n['waitBetweenTries'] = 5000; }).join('\n')).toMatch(/Conversar con el modelo: cambió una propiedad/);
+    expect(cambiar((n) => { n['notes'] = 'otra'; }).join('\n')).toMatch(/Conversar con el modelo: cambió una propiedad/);
+  });
   it('B3 bloque 2 · NEGADO: «Preparar imagen» solo se acepta con las sustituciones declaradas; cualquier otro cambio o una sustitución a medias se delata', () => {
     const cambiar = (f: (c: string) => string): string[] => {
       const x = clonar(AHORA_F);
@@ -214,7 +224,9 @@ describe('1 · la copia congelada de origin/main (29/11/2026)', () => {
   });
   it('el JSON versionado en disco es el AHORA que se compara (y no la copia congelada)', () => {
     const disco = JSON.parse(readFileSync(`${CARPETA}/walisuma.json`, 'utf8')) as Flujo;
-    expect(JSON.stringify(disco)).toBe(JSON.stringify(AHORA_F));
+    // Desde el 20/12/2026 el JSON en disco trae además la cadena de Claude (+2 nodos): sin ella es el AHORA que se compara (código contra código).
+    expect(disco.nodes.some((n) => n.name === 'Conversar con el modelo (Anthropic)')).toBe(true);
+    expect(JSON.stringify(conGemini(disco))).toBe(JSON.stringify(AHORA_F));
     expect(readFileSync(`${CARPETA}/walisuma.json`).equals(BYTES_CONGELADOS)).toBe(false);
   });
 });

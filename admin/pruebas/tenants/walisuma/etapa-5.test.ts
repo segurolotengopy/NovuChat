@@ -10,6 +10,7 @@ import vm from 'node:vm';
 import { leerFuentes } from '../../core/fuente-vm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Flujo, J } from '../../lib/flujo';
+import { PRODUCCION_GEMINI } from './gemini-de-antes';
 import { ANA, CARPETA, ENTREGA, PID, PRODUCCION, crear, hablar, mTexto, modelo, panelOk, textos } from './mundo';
 import { DIFERENCIAS_DECLARADAS, GUIONES, compararConDetalle, conLosDatosDeHoy, correrTodos, type ResultadoGuion } from './paridad';
 
@@ -17,7 +18,7 @@ import { DIFERENCIAS_DECLARADAS, GUIONES, compararConDetalle, conLosDatosDeHoy, 
 const ANTES_F = conLosDatosDeHoy(JSON.parse(readFileSync(new URL('../../fixtures/walisuma.main-congelado-2026-11-29.json', import.meta.url), 'utf8')) as Flujo);
 let ANTES: ResultadoGuion[] = [];
 let AHORA: ResultadoGuion[] = [];
-beforeAll(() => { ANTES = correrTodos(ANTES_F); AHORA = correrTodos(PRODUCCION); }, 240_000);
+beforeAll(() => { ANTES = correrTodos(ANTES_F); AHORA = correrTodos(PRODUCCION_GEMINI); }, 240_000);
 
 describe('1 · la paridad de la etapa: la única diferencia es la declarada (P2)', () => {
   it('ANTES y AHORA difieren SOLO en lo declarado, y cada declarada sigue ocurriendo', () => {
