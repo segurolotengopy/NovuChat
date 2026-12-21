@@ -134,10 +134,16 @@ registro de la corrida en GitHub.
 ## Número de los demos en Meta
 
 Flujo `Flujos/vigilancia-numero-demos.json` (decisión de Andres, 14/11/2026): cada 6 horas lee
-`GET /{phone-number-id}?fields=status` del Demo A y del Demo B con la credencial de WhatsApp **propia
-de cada demo** (la misma con que ya envían) y avisa a un chequeo de Healthchecks. No envía nada.
+`GET /{phone-number-id}?fields=status` del **Demo A** con su credencial de WhatsApp propia (la misma con
+que ya envía) y avisa a un chequeo de Healthchecks. No envía nada.
 
-| Resultado por demo | Qué es |
+**Solo el Demo A (decisión de Andres por botón, 21/12/2026; cambio en el repositorio, pendiente de publicar).**
+El Demo B salió de la vigilancia: Meta responde `no_existe_o_sin_acceso` para su número desde al menos el 17/12,
+el Demo B está fuera de servicio por decisión de Andres, y el chequeo quedaba en rojo permanente y tapaba una
+falla real del Demo A. El flujo ya no tiene nodo, credencial ni id del Demo B (5 nodos). Si el Demo B vuelve,
+se agrega de nuevo con su prueba; no se reactiva sin decisión.
+
+| Resultado del Demo A | Qué es |
 |---|---|
 | `ok` | HTTP 200, `status` = `CONNECTED` (el único valor que la documentación de Meta garantiza) y el `id` de la respuesta es el del número consultado |
 | `id_no_coincide` | `CONNECTED` pero con el `id` de otro número: una respuesta prestada, no un «bien» |
@@ -148,17 +154,16 @@ de cada demo** (la misma con que ya envían) y avisa a un chequeo de Healthcheck
 | `error_del_nodo` | n8n no pudo armar la consulta (credencial borrada o sin asignar) o dejó pasar su entrada sin respuesta ni error: falla con palabra fija, sin copiar el mensaje. El error de n8n se lee como texto o como objeto |
 | temporal | Red o tiempo agotado, 5xx, 429, errores de Meta 1, 2, 4, 17, 32, 341, 613, 80007 o con `is_transient`: **sin veredicto**, no se manda nada. Un 401 o 403 sin código de Meta cuenta como `token` |
 
-Si algún demo falla, el ping va a `/fail` con el texto `Demo A: <causa> | Demo B: <causa>` (solo
+Si el Demo A falla, el ping va a `/fail` con el texto `Demo A: <causa>` (solo
 palabras de esa lista; nada de lo que dice Meta pasa al aviso). Si todo está bien, ping normal. Si solo
-hubo errores temporales, **silencio**, y el chequeo lo avisa si dura un día entero. Una falla real pesa más
-que la duda del otro demo.
+hubo errores temporales, **silencio**, y el chequeo lo avisa si dura un día entero.
 
 Por qué se comprueba solo `CONNECTED`: las páginas de Meta que se leyeron el 14/11/2026 solo muestran ese
 valor y remiten a la referencia de la API para el resto, y el error 100 con subcódigo 33 no está documentado
 allí (se conoce por experiencia). Una cuenta de prueba no deja leer la WABA con el token de usuario de
 sistema, pero el número sí.
 
-Un «ok» exige además que el `id` de la respuesta sea el del número consultado (`id_no_coincide` si no): un nodo que falla por dentro puede dejar pasar la respuesta del demo anterior, y eso nunca cuenta como «bien». Las credenciales se leyeron del flujo vivo de cada demo el 14/11/2026 con `credenciales-flujo.sh`: «WhatsApp account» (Demo A) y «WhatsApp account 2» (Demo B).
+Un «ok» exige además que el `id` de la respuesta sea el del número consultado (`id_no_coincide` si no): un nodo que falla por dentro puede dejar pasar su entrada, y eso nunca cuenta como «bien». La credencial se leyó del flujo vivo del Demo A el 14/11/2026 con `credenciales-flujo.sh`: «WhatsApp account».
 
 Chequeo de Healthchecks: período 12 horas y gracia 12 horas (silencio de un día = aviso).
 

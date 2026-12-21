@@ -122,8 +122,9 @@ describe('el envío es gratis desde 500 Bs (incluido) y bajo el umbral va a rece
     expect(vars[4]).toMatch(/contacto 71234567/);
     expect(vars[6]).toBe('Av. Arce 2345, Sopocachi · GPS -16.5, -68.12');
   });
+  // Con Claude (20/12/2026) los mensajes seguidos del cliente van en UN solo turno de usuario: el último texto es la última parte.
   it('un cambio de pedido con el QR abierto no avisa (el aviso se arma antes de saber si el cobro se cerró): el texto manda al botón', () => {
-    const m = crear({ panel: panelBorde(), modeloDice: (ll) => modelo('Con gusto.', { lineas: [{ id: 'pieza-100', cantidad: /mejor cuatro/.test(String((ll.cuerpo as any)?.contents?.slice(-1)[0]?.parts?.[0]?.text)) ? 4 : 3 }], entrega: ENVIO }) }); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const m = crear({ panel: panelBorde(), modeloDice: (ll) => modelo('Con gusto.', { lineas: [{ id: 'pieza-100', cantidad: /mejor cuatro/.test(String((ll.cuerpo as any)?.contents?.slice(-1)[0]?.parts?.slice(-1)[0]?.text)) ? 4 : 3 }], entrega: ENVIO }) }); // eslint-disable-line @typescript-eslint/no-explicit-any
     hablar(m, ANA, mTexto('tres piezas'));
     hablar(m, ANA, mTexto('quiero pagar'));
     const t1 = hablar(m, ANA, { type: 'location', location: { latitude: -16.5, longitude: -68.12 } });
@@ -239,7 +240,9 @@ describe('el modelo no dice el costo del envío: lo dice el código', () => {
     it(`NEGADO con 300 Bs: «${falso}» no sale; sale el texto fijo`, () => {
       const m = crear({ panel: panelBorde(), modeloDice: entregaEnElSegundoTurno(modelo(falso, { lineas: [{ id: 'pieza-100', cantidad: 3 }], entrega: ENVIO })) }); // la entrega llega en el 2.º turno: con ella completa el QR sale solo (Andres, 23/11/2026)
       const t = hablar(m, ANA, mTexto('quiero tres piezas'));
-      expect(textos(t).join(' ')).toMatch(/Cuéntenos un poco más de lo que busca/);
+      // Ronda 2 del PR #1395: con un pedido que cambió en el turno, el rescate sigue el pedido (lo que falta de la entrega) y ya no es el genérico «Cuéntenos un poco más…».
+      expect(textos(t).join(' ')).toMatch(/Para completar su pedido necesitamos:/);
+      expect(textos(t).join(' ')).not.toMatch(/Cuéntenos un poco más de lo que busca/);
       expect(textos(t).join(' ')).not.toContain(falso);
     });
   }

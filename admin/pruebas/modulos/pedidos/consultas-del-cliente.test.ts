@@ -133,6 +133,28 @@ describe('qdConsulta: confianza y plazo (revisión del 15/12/2026)', () => {
   });
 });
 
+describe('21/12/2026: la pregunta por la garantía con error de tipeo y el verbo en medio (caso de Silvana del 20/12)', () => {
+  it('se reconoce como confianza: tipeo de la palabra y/o verbo en medio, con o sin «?» (también si llega en otra línea)', () => {
+    for (const f of ['Estos productos tienen garantiaM', 'Estos productos tienen garantiaM\n?', 'Estos productos tienen garantía', 'la tele tiene garantía', 'vienen con garantía?', 'incluye garantía', 'cuentan con garantias', 'estos tienen garantia?', 'tienen garntia', 'tienen grantia', 'tienen garanti']) expect(c(f), f).toBe('confianza');
+  });
+  it('NEGADO: un reclamo con la palabra garantía no es confianza', () => {
+    for (const f of ['compré la tele y no funciona, tiene garantía', 'el aire llegó roto, viene con garantía', 'recibí la billetera con falla, incluye garantía']) expect(c(f), f).not.toBe('confianza');
+  });
+  it('NEGADO: palabras que solo se parecen a «garantía» no la son', () => {
+    for (const f of ['Garantizado que llego', 'estos productos tienen garantizado el envío', 'los productos tienen grandes descuentos', 'los productos tienen gracias']) expect(c(f), f).not.toBe('confianza');
+    expect(c('Garantizado que llego')).toBe('');
+  });
+  it('NEGADO: nombrar la garantía sin preguntar y sin verbo («qué bueno la garantía») no interrumpe', () => {
+    expect(c('la garantía me da igual')).toBe('');
+  });
+  it('revisión del PR #1400: «garnatia», «hay garantía», la palabra sola y «cuánto dura» también son confianza', () => {
+    for (const f of ['tienen garnatia', 'hay garantia', 'Hay garantía?', 'garantía', 'Garantia', 'y la garantía', 'la garantia cuanto dura', '¿cuánto dura la garantía?', 'cuanto tiempo dura la garantia', 'de cuánto es la garantía']) expect(c(f), f).toBe('confianza');
+  });
+  it('NEGADO (revisión del PR #1400): la palabra sola dentro de otra frase, un reclamo o una palabra parecida no son confianza', () => {
+    for (const f of ['gracias', 'garantizado', 'la garantía me da igual', 'hay garantía? se me rompió', 'la garantía no funciona, cuánto dura la garantía', 'tienen grandes descuentos']) expect(c(f), f).not.toBe('confianza');
+  });
+});
+
 describe('compuerta del 15/12/2026: fotos y compras en el mismo mensaje', () => {
   it('negada: pedir una foto, el catálogo o la lista no es envío ni confianza', () => {
     for (const f of ['¿me pueden enviar fotos de la billetera?', '¿me llega la foto?', '¿me pueden enviar el catálogo?', '¿me va a llegar la lista?']) expect(c(f), f).toBe('');

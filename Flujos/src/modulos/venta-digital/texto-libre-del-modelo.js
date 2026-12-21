@@ -15,6 +15,7 @@
 //          Con un pedido EN CURSO nada de esto cambia (F-A del #1151: ninguna negación del modelo sale).
 //          El candado del pedido NO cambia: con el pedido vacío el modelo sigue sin poder agregar piezas por su cuenta.
 //   n.º 9: negar lo que el catálogo vivo NO tiene sale (y el modelo ofrece las alternativas reales); negar lo que SÍ tiene (una pieza o una categoría, con los sinónimos del comercio) es un falso negativo y no sale.
+//   Respuesta en el cierre (botón de Andres, 21/12/2026, «Responde y vuelve a pedir»): `vxRespuestaEnElCierre` da la parte informativa del texto del modelo que va ANTES del paso pendiente que escribe el código (sin preguntas ni afirmaciones de datos o del pedido).
 // `c.vendiblesOtroMercado` (opcional): las piezas con su precio en la OTRA moneda (el catálogo del otro mercado, ajuste n.º 6 de B; nombre unificado por el integrador); sin él, un importe en la otra moneda no se puede respaldar y el texto no sale.
 // -----------------------------------------------------------------------------
 function vxTopesAmpliados() { const r = vdDato('redaccion'); return rxTopes(r !== null && typeof r === 'object' ? r['e.ampliada'] : undefined); }
@@ -284,4 +285,21 @@ function vxTextoLibre(texto, textoCliente, c, propuestas) {
   const coinciden = sel && Array.isArray(sel.todas) ? sel.todas.map((x) => x.v) : [];
   if (coinciden.length > 0 && (!(rxNombraAlguna(t, coinciden, vcNorm) || rxNombraPorPalabraPropia(t, coinciden, c.vendibles.filter((v) => coinciden.indexOf(v) < 0), vcNorm)) || (!vxNiegaExistencia(t) && rxNombraOtras(t, coinciden, c.vendibles, vcNorm)) || !rxAgregaInformacion(t, coinciden, vcNorm))) return '';
   return t;
+}
+// RESPUESTA EN EL CIERRE (botón de Andres, 21/12/2026, «Responde y vuelve a pedir»): en los pasos de DATOS de la entrega y en el resumen, ante una PREGUNTA del cliente que el código no contesta, el mensaje lleva primero la respuesta del modelo y después, SIEMPRE, el paso pendiente que escribe el código.
+// Devuelve lo que puede ir ANTES del texto del código: el texto del modelo por la misma redacción del texto libre de este comercio (`vxRedaccionLibre` con el método encendido, `vxRedaccionAmpliada` con la compuerta de prueba), sin las oraciones que preguntan (el código pregunta el paso)
+// ni las que dan por hecho un dato o el pedido («anoté tu ciudad», «tu pedido está confirmado»: las detectan las redes de siempre y, para el cierre, `VX_CIERRE_HECHO`). '' si no queda nada que informe. `tope` (opcional): caracteres máximos; se conservan solo oraciones enteras que quepan.
+const VX_CIERRE_HECHO = /\b(?:anot(?:e|amos|ado|ada)|registr(?:e|amos|ado|ada)|guard(?:e|amos|ado|ada)|qued(?:o|aron?|ado|ada) (?:registrad|guardad|anotad|confirmad)\w*|(?:esta|estan|queda|quedan|ya) (?:confirmad|registrad|guardad|anotad|listo|lista)\w*|confirm(?:e|amos|ado|ada)|capture|tome nota|(?:tu|su) pedido (?:esta|queda|fue|ya))\b/;
+// Revisión del PR #1400: en el cierre tampoco sale lo que el modelo diga del ENVÍO (su costo, «gratis», la encomienda) ni un PLAZO («llega en 2 días», «en 24 horas», «hoy mismo»).
+// Lo que se sabe del envío lo da el código con el texto del comercio («¿hacen envíos?»); dicho por el modelo en el cierre sería un compromiso inventado. Texto NORMALIZADO (`vcNorm`).
+const VX_CIERRE_ENVIO = /\b(?:envi\w*|despach\w*|encomiendas?|flete|delivery|courier|transportadoras?|lleg(?:a|an|ara|aran|aria|arian|ue|uen)|tard(?:a|an|ara|aran|aria|arian)|demor\w*|gratis|gratuit\w*|sin costo|sin cargo|por nuestra cuenta)\b|\bentreg\w*(?: \w+){0,6} (?:cuesta\w*|cobr\w*|costo|precio|tarifa|valor|incluid\w*|incluye\w*|pag\w*|cubr\w*)\b|\b(?:\d+|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte)(?: \w+)? (?:dias?|horas?|semanas?)\b|\b(?:hoy mismo|pasado manana|en el dia|esta misma semana)\b/;
+function vxRespuestaEnElCierre(textoModelo, textoCliente, c, tope) {
+  if (typeof textoModelo !== 'string') return '';
+  const red = !vxTextoLibreHabilitado(c) ? '' : vxMetodoLibre(c) ? vxRedaccionLibre(textoModelo, textoCliente, c) : vxRedaccionAmpliada(textoModelo, textoCliente, c);   // compuerta en la MISMA línea (prueba estática de «compuerta-entradas-extra»)
+  if (red === '') return '';
+  const lineas = red.split('\n').map((l) => l.split(/(?<=[.!?…])\s+/).filter((o) => o.trim() !== '' && !/[¿?]/.test(o) && !VX_CIERRE_HECHO.test(vcNorm(o)) && !VX_CIERRE_ENVIO.test(vcNorm(o)) && !vxDaPorHecho(o) && !vxAfirmaAgregado(o, false) && !rxAfirmaAccion(o, vcNorm)));
+  let r = lineas.map((p) => p.join(' ').trim()).filter((l) => /[a-z0-9]/i.test(vcNorm(l))).join('\n').trim();
+  if (r === '' || vxPrometeGestion(r) || vxModeloNoSabe(r, textoCliente)) return '';
+  if (typeof tope === 'number' && r.length > tope) { const o = r.split(/(?<=[.!?…])\s+/); r = ''; for (const x of o) { const n = r === '' ? x : r + ' ' + x; if (n.length > tope) break; r = n; } }
+  return r;
 }

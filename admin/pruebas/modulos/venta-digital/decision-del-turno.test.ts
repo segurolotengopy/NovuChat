@@ -99,6 +99,22 @@ describe('dtPreguntaPrecio y dtConsultaLibre', () => {
   });
 });
 
+describe('rasgos de televisores y aparatos (Andres, 20/12/2026: «Ya todos son smart. Eso debió responder»)', () => {
+  const menu = (t: string, intencion: object = { vista: 'categoria' }): boolean => d('dtMenuPuro')(intencion, norm(t), EXCLUSIONES, norm);
+  it('«smart», «4k», «wifi» y afines son consulta libre: no son un menú puro (van al modelo)', () => {
+    for (const t of ['y en televisores que televisores smart tienes', 'cuales son smart tv', 'tienen tv 4k', 'televisores con wifi', 'tv con android', 'tv con netflix']) {
+      expect(d('dtConsultaLibre')(norm(t)), t).toBe(true);
+      expect(menu(t), t).toBe(false);
+    }
+  });
+  it('NEGADO: sin un rasgo técnico, la lista de categorías sigue por código', () => {
+    for (const t of ['tienen televisores', 'que televisores tienen', 'tv 55', 'parlantes baratos']) {
+      expect(d('dtConsultaLibre')(norm(t)), t).toBe(false);
+      expect(menu(t), t).toBe(true);
+    }
+  });
+});
+
 describe('dtMencionaPago (botón de Andres 18/12/2026: con el QR abierto, una anulación con dinero de por medio la ve una persona)', () => {
   it('las formas de la lista del 15/12 (yape, QR escaneado, transferencia mal escrita, «pge») nombran un pago', () => {
     for (const t of ['ya yapeé, ya no lo quiero', 'ya yapee, anula mi pedido', 'ya hice el yape, anula mi pedido', 'QR ya hecho, anula mi pedido', 'ya escaneé el QR, anula mi pedido', 'ya tranferi, anula mi pedido', 'ya pge, anula mi pedido', 'ya cancelé, anula mi pedido']) expect(d('dtMencionaPago')(norm(t)), t).toBe(true);

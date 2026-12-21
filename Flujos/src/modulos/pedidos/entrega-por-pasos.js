@@ -319,6 +319,23 @@ function epCrear(d) {
     if (Array.isArray(vendibles) && vendibles.length > 0) { const co = d.puntuarCoincidencias(t, vendibles); if (Array.isArray(co) && co.length > 0) return true; }
     return false;
   }
+  // El RÓTULO que el cliente antepone a la ciudad («la ciudad es La Paz», «ciudad: La Paz», «es en La Paz», «a La Paz», «envíalo a La Paz»). Se quita solo del INICIO, sin distinguir mayúsculas ni tildes en el rótulo;
+  // la ciudad conserva su escritura original. Los rótulos exigen su conector («ciudad» sola, «Ciudad del Este», «El Alto», «La Paz», «Las Lomas» no se tocan). Si el rótulo no deja nada, devuelve ''.
+  const EP_RE_ROTULOS_CIUDAD = [
+    /^(?:(?:la|mi|su)\s+)?ciudad(?:\s+de\s+(?:destino|entrega|env[ií]o))?\s*(?::|=|\bes\b)\s*/i,
+    /^(?:env[ií]a(?:lo|me|r)?|m[aá]nda(?:lo|me)?|mandar)\s+(?:a|para|hasta)\s+(?:la\s+ciudad\s+de\s+)?/i,
+    /^a\s+la\s+ciudad\s+de\s+/i,
+    /^(?:es\s+en|ser[ií]a\s+en|ser[ií]a|es|en|a|para|hasta)(?:\s+|$)/i,
+  ];
+  function sinRotuloDeCiudad(t) {
+    let r = String(t).trim();
+    for (let i = 0; i < 3; i++) {
+      const previo = r;
+      for (const re of EP_RE_ROTULOS_CIUDAD) { const q = r.replace(re, ''); if (q !== r) { r = q.trim(); break; } }
+      if (r === previo) break;
+    }
+    return r;
+  }
   // LA CIUDAD Y LA ACLARACIÓN OPCIONAL de UN mismo mensaje. La aclaración es lo que viene DESPUÉS de la ciudad, separado por coma, punto y coma o salto de línea, o desde la primera palabra «oficina», «agencia» o «sucursal».
   // Si hay separador o «oficina/agencia/sucursal» y ANTES no queda una ciudad válida, NO se guarda ciudad ni aclaración y el código repregunta la ciudad. Sin separador, todo el texto va como ciudad.
   // Antes de guardar, el texto pasa por las intenciones que el flujo YA detecta (cancelar, pedir una persona, formas de pago, piezas del catálogo, cortesías) y por la palabra del modo de entrega; una ciudad no lleva cifras.
@@ -337,12 +354,12 @@ function epCrear(d) {
     };
     const corte = /[,;\n]+/.exec(crudo) || /(?:^|\s)(?=(?:oficina|agencia|sucursal)\b)/i.exec(crudo);
     if (corte) {
-      const ciudad = valido(crudo.slice(0, corte.index), true);
+      const ciudad = valido(sinRotuloDeCiudad(crudo.slice(0, corte.index)), true);
       // La parte de antes vale como ciudad: la aclaración se guarda solo si también vale.
       if (ciudad === '') return { ciudad: '', aclaracion: '' };
       return { ciudad: ciudad, aclaracion: valido(crudo.slice(corte.index + corte[0].length), false) };
     }
-    return { ciudad: valido(crudo, true), aclaracion: '' };
+    return { ciudad: valido(sinRotuloDeCiudad(crudo), true), aclaracion: '' };
   }
   // ARGENTINA: la provincia, la ciudad y la dirección van en UN mensaje, en ESE orden y separadas por comas, punto y coma o saltos de línea.
   // `pideLista` = lo que falta, en el orden del paso: con un solo dato por pedir el mensaje ENTERO es ese dato; con varios cada tramo es un dato y la dirección (siempre la última) se queda con el resto del mensaje.

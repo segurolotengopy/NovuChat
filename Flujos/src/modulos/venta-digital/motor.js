@@ -150,6 +150,14 @@ function vdContexto() {
     cancelo: undefined,
   };
 }
+// El texto fijo cuando la redacción del modelo no pasó el filtro. Con un pedido que CAMBIÓ en este turno o con datos de entrega nuevos (el cliente dijo «quiero 1…» o dio su nombre) NO sale el genérico «cuéntenos más»: sigue el pedido, con lo que falta de la entrega (`paraCompletar`) o,
+// si ya está todo, el encabezado del resumen (`resumenDeSuPedido`); el resumen con las piezas y el total lo agrega el código. Sin novedad en el pedido o sin piezas, el genérico de siempre.
+function vdTextoSinRedaccion(lineas, entrega, sigue) {
+  if (!sigue || !Array.isArray(lineas) || lineas.length === 0) return vdTextoFijo('modeloSinRedaccion');
+  const faltan = VD_ENTREGA.faltaEntrega(entrega);
+  if (faltan.length) return vdFrase('paraCompletar', { FALTAN: faltan.join(', ') });
+  return vdFrase('resumenDeSuPedido');
+}
 function vdDerivar(c, motivo) {
   return { tipo: 'derivar', motivo: motivo, aviso: vdAvisoConsulta(c, motivo) };
 }
@@ -189,13 +197,15 @@ function vdResolverModelo(c) {
   if (cambioConQr) {
     let texto0 = vdRedaccion(j.texto, p.textoCliente, c.vendibles);
     const sinRed = texto0 === '';
-    if (sinRed) texto0 = vdTextoFijo('modeloSinRedaccion');
+    if (sinRed) texto0 = vdTextoSinRedaccion(lineas, entrega, cambio);
     return Object.assign(base, { tipo: 'modelo', texto: texto0, sinRedaccion: sinRed, resumen: lineas.length ? vcResumen(lineas) : '', cancelarCobro: true, qrAnulado: true, patch: { qrHastaMs: 0, qrCarrito: [] } });
   }
   // Conversación: el texto del modelo, revisado; si no pasa, el fijo. El resumen del pedido (calculado por el código) acompaña cada cambio.
   let texto = vdRedaccion(j.texto, p.textoCliente, c.vendibles);
   const sinRedaccion = texto === '';
-  if (sinRedaccion) texto = vdTextoFijo('modeloSinRedaccion');
+  // El pedido «sigue» en este turno si cambió o si el cliente dio datos de la entrega sin un QR abierto (aunque el texto del modelo, p. ej. un «Con gusto.» suelto, no pase el filtro).
+  const sigue = cambio || (!abierto && JSON.stringify(entrega) !== JSON.stringify(vdEntregaDeFicha(f.entrega)));
+  if (sinRedaccion) texto = vdTextoSinRedaccion(lineas, entrega, sigue);
   // CON EL QR ABIERTO y la entrega cambiada en este turno (pidió envío, dio nombre o teléfono…) o el texto del modelo rechazado, el CÓDIGO antepone una frase fija del comercio, en el MISMO mensaje (0 mensajes agregados): el modelo nunca nombra el QR
   // (el filtro de datos de pago NO se afloja para esa palabra). La frase va aunque el texto del modelo no haya pasado el filtro: así el cliente sabe que su cobro sigue abierto y el turno no queda en el respaldo solo.
   // La memoria de la charla guarda el texto SIN la frase (`textoMemoria`): el modelo no debe verla en su historial ni imitarla.
@@ -205,7 +215,13 @@ function vdResolverModelo(c) {
   const politica = pvPreguntaEnvio(fvNorm(p.textoCliente));
   // Un tipo de producto que el catálogo no tiene (el modelo lo extrae en `productoBuscado`, el código lo verifica): el texto del modelo (en positivo, con sus alternativas) más la frase fija del comercio, el botón de recepción en el MISMO mensaje (0 mensajes agregados)
   // y UN aviso a recepción (motivo `fuera_de_catalogo`, con la guarda de 30 minutos de las consultas). La memoria de la charla guarda el texto SIN la frase.
-  const fuera = vdFueraDeCatalogo(fvNorm(p.textoCliente), j.productoBuscado, c.vendibles);
+  // La pregunta por existencias («¿cuántas quedan?») la responde el CÓDIGO en positivo (dato `redaccion.existencias`; apagado sin él): la pieza con su precio vivo y la frase de recepción con el botón, en el MISMO mensaje (0 agregados), con UN aviso `consulta_sin_dato`.
+  const existe = vdRespuestaExistencias(c, lineas);
+  const fuera = existe === '' && vdFueraDeCatalogo(fvNorm(p.textoCliente), j.productoBuscado, c.vendibles);
+  if (existe !== '') {
+    texto = (textoMemoria !== undefined ? vdTextoFijo('cobroSigueAbierto') + ' ' : '') + existe + '\n\n' + vdFrase('consultaSinDato');
+    textoMemoria = existe;
+  }
   if (fuera) {
     // En positivo: sin las oraciones que niegan la disponibilidad (dato del comercio); si no queda ninguna, el texto fijo positivo.
     const conAnticipo = textoMemoria !== undefined; // con el QR abierto, `texto` lleva antepuesta la frase del cobro; el filtro mira solo la redacción del modelo
@@ -215,8 +231,8 @@ function vdResolverModelo(c) {
     textoMemoria = textoFuera;
   }
   // Una negativa sin respaldo en los datos (p. ej. «no realizamos envíos a …») no se dice: se quita la oración y el turno deriva a recepción en el MISMO mensaje (0 mensajes agregados), con UN aviso (motivo `consulta_sin_dato`). La memoria guarda el texto SIN la frase.
-  let sinDato = false;
-  if (!fuera) {
+  let sinDato = existe !== '';
+  if (!fuera && existe === '') {
     const conAnticipo = textoMemoria !== undefined;
     const neg = vdNegativaSinRespaldo(conAnticipo ? textoMemoria : texto, p.textoCliente, c.vendibles);
     if (neg.hay) {
@@ -227,7 +243,7 @@ function vdResolverModelo(c) {
       textoMemoria = neg.resto;
     }
   }
-  return Object.assign(base, fuera ? { recepcion: true, aviso: vdAvisoConsulta(c, 'fuera_de_catalogo') } : sinDato ? { recepcion: true, aviso: vdAvisoConsulta(c, 'consulta_sin_dato') } : {}, textoMemoria === undefined ? {} : { textoMemoria: textoMemoria }, { tipo: 'modelo', texto: texto, sinRedaccion: sinRedaccion, resumen: cambio && lineas.length ? vcResumen(lineas) : '', politicaEnvio: politica ? VD_ENVIO.textoPoliticaEnvio(pvUmbralBs(c.base)) : '', ubicacionTiendas: tdPreguntaUbicacion(fvNorm(p.textoCliente)) ? VD_TIENDAS.textoUbicacion(c.base, p.textoCliente, f.entrega.ciudad) : '', notaFactura: p.notaFactura === 'pedir' || p.notaFactura === 'al_confirmar' ? p.notaFactura : '' });
+  return Object.assign(base, fuera ? { recepcion: true, aviso: vdAvisoConsulta(c, 'fuera_de_catalogo') } : sinDato ? { recepcion: true, aviso: vdAvisoConsulta(c, 'consulta_sin_dato') } : {}, textoMemoria === undefined ? {} : { textoMemoria: textoMemoria }, { tipo: 'modelo', texto: texto, sinRedaccion: sinRedaccion, resumen: (cambio || (sinRedaccion && sigue)) && lineas.length ? vcResumen(lineas) : '', politicaEnvio: politica ? VD_ENVIO.textoPoliticaEnvio(pvUmbralBs(c.base)) : '', ubicacionTiendas: tdPreguntaUbicacion(fvNorm(p.textoCliente)) ? VD_TIENDAS.textoUbicacion(c.base, p.textoCliente, f.entrega.ciudad) : '', notaFactura: p.notaFactura === 'pedir' || p.notaFactura === 'al_confirmar' ? p.notaFactura : '' });
 }
 // La decisión del turno. `c` viene de `vdContexto()` (+ `modeloResp` y `cancelo`, que completa cada nodo). Devuelve { tipo, ... } con `aviso` (o null) y, cuando cambia la ficha, `patch`.
 function vdResolver(c) {
