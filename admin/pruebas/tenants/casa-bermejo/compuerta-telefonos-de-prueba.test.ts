@@ -45,6 +45,12 @@ describe('Casa Bermejo · compuerta «solo números de prueba» del texto libre 
         // Declarada: con «¿Los aires son frío/calor?» main mostraba la categoría y el #1371 (pieza C-1 de coincidencias, E4, ya revisada) muestra las piezas que coinciden. No es texto libre del modelo.
         if (o.q === '¿Los aires son frío/calor?') continue;
         const r = turno(o.dice, o.q, o.modo, lista, base as Record<string, unknown> | undefined);
+        // Declarada (ronda 2 del PR #1395, 21/12/2026): con el pedido en curso, main dejaba pasar «Se lo confirmará recepción» (promesa en tercera persona sin respaldo);
+        // el filtro común ahora la rechaza. Son exactamente estos casos (6 de 882) y se exige lo contrario: que la promesa ya NO salga.
+        if (o.modo === 'enCurso' && /se lo confirmar/i.test(o.dice)) {
+          if (/confirmar(?:a|á|&aacute;|&amp;aacute;)/i.test(r.txt)) malos.push(`${o.modo} (declarada, la promesa sigue saliendo): ${o.dice.slice(0, 90)}`);
+          continue;
+        }
         if (huella(r.txt) !== o.txt || r.avisos !== o.avisos || r.boton !== o.boton) malos.push(`${o.modo}: ${o.dice.slice(0, 90)}`);
       }
       expect(malos).toEqual([]);
