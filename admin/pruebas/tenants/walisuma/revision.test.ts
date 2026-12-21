@@ -278,7 +278,8 @@ describe('la llamada al modelo exige el esquema de la respuesta (20/11/2026)', (
     expect(Object.keys(e.properties).sort()).toEqual(['entrega', 'facturacion', 'lineas', 'productoBuscado', 'quiereHablar', 'texto']); // `productoBuscado`: reclamo de Silvana, ronda 2
     // TODOS obligatorios (20/11/2026): con solo `texto` obligatorio el modelo omitía `entrega` y el pedido nunca llegaba al QR.
     expect(e.required).toEqual(['texto', 'lineas', 'entrega', 'facturacion', 'quiereHablar', 'productoBuscado']);
-    expect(e.propertyOrdering).toEqual(['texto', 'lineas', 'entrega', 'facturacion', 'quiereHablar', 'productoBuscado']);
+    // El orden de los campos (`propertyOrdering`) es de Gemini; con Claude (herramienta `responder`) el orden es el de `properties`.
+    expect(e.propertyOrdering ?? Object.keys(e.properties)).toEqual(['texto', 'lineas', 'entrega', 'facturacion', 'quiereHablar', 'productoBuscado']);
     expect(e.properties.entrega.required.sort()).toEqual(['ciudad', 'direccion', 'modo', 'nombre', 'telefono']);
   });
 });

@@ -27,6 +27,7 @@ const FLUJOS = join(RAIZ, 'Flujos/experimental');
 const CARPETA = join(RAIZ, 'Flujos/clientes/walisuma');
 const leer = (r: string): string => readFileSync(r, 'utf8');
 const DATOS = JSON.parse(leer(join(RAIZ, 'admin/scripts/datos/walisuma/walisuma.json'))) as J;
+const NODOS_DE_CLAUDE = ['Preparar pedido (Conversar con el modelo)', 'Conversar con el modelo (Anthropic)']; // Haiku 5.5 (20/12/2026, orden de Andres): +2 nodos
 const clonar = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 const nodo = (f: Flujo, n: string): J => (f.nodes as J[]).find((x) => x['name'] === n) as J;
 const nombres = (f: Flujo): string[] => (f.nodes as J[]).map((x) => String(x['name']));
@@ -38,18 +39,19 @@ describe('tamaño y composición', () => {
   });
   it('como máximo 64 nodos (47 + los 9 del guardado de medios, excepción del 29/10/2026, + los 8 del miniCRM, D2 de Andres del 10/11/2026): producción 71 exactos con el indicador y el webhook del carrito del catálogo web, prueba 65 (antes 64 y 59), y +4 de la rama del guardado de la imagen saliente (16/11/2026): producción 68, prueba 63', () => {
     // +4 de la ráfaga (pieza común; tope autorizado por Andres el 25/11/2026, «Sí, +4 nodos por flujo»): producción 75, prueba 69; +1 «Comparar con fotos de referencia» (foto exacta, 07/12/2026, pedido de Andres): producción 76, prueba 70.
-    expect(PRODUCCION.nodes.length).toBe(76);
-    expect(PRUEBA.nodes.length).toBe(70);
-    expect(C.TOPE_DE_NODOS).toBe(76);
+    // +2 Haiku 5.5 (20/12/2026, orden de Andres: «Preparar pedido» y «Conversar con el modelo (Anthropic)»): producción 78, prueba 72.
+    expect(PRODUCCION.nodes.length).toBe(78);
+    expect(PRUEBA.nodes.length).toBe(72);
+    expect(C.TOPE_DE_NODOS).toBe(78);
   });
   it('los 11 nodos del PR-3 están (el esqueleto de 36 más 11), sin repetirse', () => {
     for (const n of C.NODOS_DEL_PR3 as string[]) { expect(nombres(PRODUCCION)).toContain(n); expect(nombres(PRUEBA)).toContain(n); }
     expect(new Set(C.NODOS_DEL_PR3).size).toBe(11);
   });
-  it('NEGADO: un flujo con más de 76 nodos viola la guardia', () => {
+  it('NEGADO: un flujo con más de 78 nodos viola la guardia', () => {
     const f = clonar(PRODUCCION);
     for (let i = 0; i < 1; i++) f.nodes.push({ id: `extra-${i}`, name: `Extra ${i}`, type: 'n8n-nodes-base.noOp', typeVersion: 1, position: [0, 0], parameters: {} } as never);
-    expect(C.guardias('produccion', f).join(' ')).toMatch(/tiene 77 nodos y el tope es 76/);
+    expect(C.guardias('produccion', f).join(' ')).toMatch(/tiene 79 nodos y el tope es 78/);
   });
   it('los id de nodo son nombres cortos (nunca UUID) y los nombres y los id no se repiten', () => {
     for (const f of [PRODUCCION, PRUEBA]) {
@@ -68,8 +70,8 @@ describe('tamaño y composición', () => {
     const MEDIOS = ['¿Bajar medio?', 'Obtener URL del medio (general)', '¿Tamaño aceptable?', 'Descargar medio', '¿Es audio?', 'Transcribir audio', 'Preparar transcripción', 'Guardar comprobante', 'Comparar con fotos de referencia', '¿Es un documento?', 'Describir documento', 'Describir imagen', 'Preparar imagen', 'Medio no aceptado'];
     const ENTRADA = ['Config base', 'Carga de entrada', 'Traer configuración', 'Config del negocio', 'Normalizar entrada', '¿Reportar? (entrante)', 'Reportar mensaje (entrante)'];
     const SALIDA = ['Armar mensajes', '¿Meta aceptó?', '¿Enviar de verdad?', 'Enviar a WhatsApp', '¿Falló el envío?', 'Enviar respaldo', '¿Reportar? (saliente)', 'Reportar mensaje (saliente)', 'Resumen del turno'];
-    const todos = [...C.NODOS_DEL_RECEPTOR, 'Carrito del catálogo', ...ENTRADA, 'Puerta del turno', ...MEDIOS, ...SALIDA, ...C.NODOS_DEL_PR3, ...GUARDADO, ...C.NODOS_DE_CRM, ...SALIENTE, ...INDICADOR, ...RAFAGA];
-    expect(new Set(todos).size).toBe(76);
+    const todos = [...C.NODOS_DEL_RECEPTOR, 'Carrito del catálogo', ...ENTRADA, 'Puerta del turno', ...MEDIOS, ...SALIDA, ...C.NODOS_DEL_PR3, ...GUARDADO, ...C.NODOS_DE_CRM, ...SALIENTE, ...INDICADOR, ...RAFAGA, ...NODOS_DE_CLAUDE];
+    expect(new Set(todos).size).toBe(78);
     expect([...nombres(PRODUCCION)].sort()).toEqual([...todos].sort());
   });
 });
@@ -145,8 +147,11 @@ describe('el flujo completo: conexiones y guardias de la venta', () => {
   const c = PRODUCCION.connections as J;
   it('cada empalme del PR-3 existe (EMPALMES_DEL_PR3) y la guardia lo exige (NEGADO si se corta)', () => {
     expect(C.EMPALMES_DEL_PR3.length).toBeGreaterThanOrEqual(19);
-    for (const [de, a] of C.EMPALMES_DEL_PR3 as [string, string][]) expect(JSON.stringify(c[de]), `${de} → ${a}`).toContain(`"${a}"`);
-    for (const [de, a] of C.EMPALMES_DEL_PR3 as [string, string][]) {
+    // Haiku 5.5 (20/12/2026): la entrada a «Conversar con el modelo» llega por la cadena de Claude, que empieza en «Preparar pedido (Conversar con el modelo)»; el resto de los empalmes no cambia.
+    const real = (a: string): string => (a === 'Conversar con el modelo' ? 'Preparar pedido (Conversar con el modelo)' : a);
+    for (const [de, a0] of C.EMPALMES_DEL_PR3 as [string, string][]) { const a = real(a0); expect(JSON.stringify(c[de]), `${de} → ${a}`).toContain(`"${a}"`); }
+    for (const [de, a0] of C.EMPALMES_DEL_PR3 as [string, string][]) {
+      const a = real(a0);
       const f = clonar(PRODUCCION);
       for (const o of ((f.connections as J)[de].main as J[][])) { const i = o.findIndex((x: J) => x['node'] === a); if (i >= 0) o.splice(i, 1); }
       expect(C.guardias('produccion', f).join(' '), `${de} → ${a}`).toMatch(new RegExp(`«${de.replace(/[?¿()]/g, '.')}» no está conectado a «${a.replace(/[?¿()]/g, '.')}»|tiene que ir a «Decidir turno»|único nodo sin entradas`));
@@ -282,8 +287,8 @@ describe('versionado, no publicable y datos', () => {
   it('`--verificar` sale 0: los dos JSON versionados son lo que arma la plantilla', () => {
     const r = corrida('--verificar');
     expect(r.status, r.stderr).toBe(0);
-    expect(r.stdout).toMatch(/walisuma\.json al día \(76 nodos\)/);
-    expect(r.stdout).toMatch(/walisuma\.prueba\.json al día \(70 nodos\)/);
+    expect(r.stdout).toMatch(/walisuma\.json al día \(78 nodos\)/);
+    expect(r.stdout).toMatch(/walisuma\.prueba\.json al día \(72 nodos\)/);
   });
   it('`--publicable` FALLA hoy, con un mensaje claro: quedan marcadores REEMPLAZAR_*, la plantilla sin aprobar y el umbral de envío gratis sin declarar', () => {
     const r = corrida('--publicable');

@@ -45,7 +45,14 @@ function textosDe(v: unknown): string[] {
 const NUEVOS_DE_CAMPANA = new Set<string>([(DATOS['derivacionIntros'] as J)['pieza_unica'], (DATOS['motivosAviso'] as J)['pieza_unica'], (DATOS['textos'] as J)['empaqueRegalo'], (DATOS['textos'] as J)['imagenAlCatalogo']].map((t) => textosDe(t)[0] ?? ''));
 // Walisuma tanda 2 (19/12/2026): textos NUEVOS que nunca estuvieron en el código congelado (`textos.piezasDestacadas`, P1; `derivacionIntros.envio_exterior` y `motivosAviso.envio_exterior`, P7) y los datos `piezasDestacadas` y `envioExterior`; sus pruebas son `tanda2-p1-destacadas.test.ts` y `tanda2-p7-eeuu.test.ts`.
 const NUEVOS_DE_TANDA2 = new Set<string>([(DATOS['textos'] as J)['piezasDestacadas'], (DATOS['derivacionIntros'] as J)['envio_exterior'], (DATOS['motivosAviso'] as J)['envio_exterior']].map((t) => textosDe(t)[0] ?? ''));
-const TEXTOS = textosDe(Object.fromEntries(Object.entries(DATOS).filter(([k]) => k !== 'frases' && k !== 'escenasDeCampana' && k !== 'piezasDestacadas' && k !== 'envioExterior'))).filter((t) => !NUEVOS_DE_CAMPANA.has(t) && !NUEVOS_DE_TANDA2.has(t));
+// Walisuma, bloque de voz de Silvana (20/12/2026, commit 42cf4bcd): el bloque «CONSULTAS FUERA DEL CATÁLOGO Y PRECISIÓN» (su título y sus 4 reglas) y la regla «Solo vendes lo que figura en el CATÁLOGO…», reescrita para remitir a ese bloque, son
+// texto NUEVO de `promptVoz`: nunca estuvieron en el código congelado. Su prueba de conducta es `voz.test.ts` y la batería de Haiku (`haiku-*`).
+// Walisuma, PR #1395 ronda 2 (21/12/2026): `redaccion.existencias` (la respuesta en positivo a «¿cuántas quedan?» y sus expresiones) es un dato NUEVO que nunca estuvo en el código congelado; su prueba es `r2-stock-y-rescate.test.ts`.
+const NUEVOS_DE_R2 = new Set<string>(textosDe((DATOS['redaccion'] as J)['existencias']));
+const LINEAS_DE_VOZ = DATOS['promptVoz'] as string[];
+const iBloque = LINEAS_DE_VOZ.findIndex((l) => l.startsWith('CONSULTAS FUERA DEL CATÁLOGO Y PRECISIÓN'));
+const NUEVOS_DE_LA_VOZ = new Set<string>((iBloque >= 0 ? LINEAS_DE_VOZ.slice(iBloque, iBloque + 5) : []).map((l) => textosDe(l)[0] ?? ''));
+const TEXTOS = textosDe(Object.fromEntries(Object.entries(DATOS).filter(([k]) => k !== 'frases' && k !== 'escenasDeCampana' && k !== 'piezasDestacadas' && k !== 'envioExterior'))).filter((t) => !NUEVOS_DE_CAMPANA.has(t) && !NUEVOS_DE_TANDA2.has(t) && !NUEVOS_DE_LA_VOZ.has(t) && !NUEVOS_DE_R2.has(t));
 /** Cómo se ve un texto dentro de un literal de comillas simples del código: barra invertida y comilla simple, escapadas. Solo se usa para BUSCAR. */
 const comoLiteralSimple = (t: string): string => t.replace(/[\\']/g, (m) => `\\${m}`);
 
@@ -60,6 +67,11 @@ describe('Etapa 2 · los datos del comercio de Walisuma', () => {
       expect(a?.value, c).toBe(JSON.stringify(DATOS[c]));
       expect(a?.id, c).toBe(`dt-${c}`);
     }
+  });
+  it('control: el bloque nuevo de la voz está en los datos (si no, la exclusión de arriba no excluiría nada)', () => {
+    expect(iBloque).toBeGreaterThanOrEqual(0);
+    expect(LINEAS_DE_VOZ.slice(iBloque, iBloque + 5)).toHaveLength(5);
+    expect(NUEVOS_DE_LA_VOZ.size).toBe(5);
   });
   it('control: el método de búsqueda encuentra esos textos en el código de ANTES (si no los hallara, la prueba de abajo pasaría en vacío)', () => {
     expect(TEXTOS.length).toBeGreaterThan(60);
