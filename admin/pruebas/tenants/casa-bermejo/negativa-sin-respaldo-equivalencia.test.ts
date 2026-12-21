@@ -43,8 +43,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 21/12/2026: re-fijadas SOLO por la ronda 2 del PR #1395: el filtro común de promesas (tercera persona y contacto) y, en el módulo de venta, el rescate que sigue el pedido; Walisuma además existencias en positivo y cantidades en palabras por dato.
   // 21/12/2026: re-fijadas al unir main (ronda 2 del PR #1395) con las correcciones del cierre.
   // 21/12/2026: re-fijadas por la revisión del PR #1400 (en el cierre no sale lo que el modelo diga del envío ni un plazo; más formas de preguntar por la garantía; sin cambio de nodos ni de mensajes por conversación).
-  'casa-bermejo.json': '9437c572-237a0127-8fbff9a9-d050e75a-67a1c226-118462d0-8954d3bd-c12e5257'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '38d94d22-dbef0e42-f71f7852-a44c2d86-15829001-392b3d09-c2132034-c4d46d5a'.replace(/-/g, ''),
+  // 21/12/2026, noche: re-fijadas por la tanda aparte (rango de precios de otra familia, una sola pregunta en envíos, sin segundo saludo del modelo, «equipo» como aparato, red del envío en el cierre y en el pase; sin cambio de nodos ni de mensajes por conversación).
+  'casa-bermejo.json': 'f6a29795-edad3886-11f4b568-99d2a675-db465f5d-761c19a0-e53869a0-e4a111a4'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': 'c1da4b74-5a67c218-c276e922-fda2e59e-16a3a16b-0df8113f-c0eee9f1-fe71300a'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
