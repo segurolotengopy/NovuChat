@@ -8,15 +8,15 @@ const MS = Date.UTC(2026, 11, 21, 15);
 const ID = 'a'.repeat(64);
 
 describe('firma y cabeceras', () => {
-  it('vector literal calculado con el algoritmo del CRM', () => {
-    expect(firmarCrm('secreto-de-prueba-no-real', '1766325600', '{"event_id":"x"}'))
-      .toBe('sha256=bc1a080c4e71ad9f765a765ea7fbdcdfbdb2769eb7cdab4aca6cc9fa8ae12ac0');
+  it('vector literal (marca de tiempo de 9 dígitos para no tropezar con el saneo de secuencias largas)', () => {
+    expect(firmarCrm('secreto-de-prueba-no-real', '900000000', '{"event_id":"x"}'))
+      .toBe('sha256=e385bc30fdf3d2a660d87b878d75216e018a605ab09c9a65045978e69122a7ba');
   });
   it('cabeceras exactas', () => {
-    expect(cabecerasCrm('clave-de-prueba', '1766325600', 'sha256=ab')).toEqual({
+    expect(cabecerasCrm('clave-de-prueba', '900000000', 'sha256=ab')).toEqual({
       'Content-Type': 'application/json',
       'X-NovuChat-Key-Id': 'clave-de-prueba',
-      'X-NovuChat-Timestamp': '1766325600',
+      'X-NovuChat-Timestamp': '900000000',
       'X-NovuChat-Signature': 'sha256=ab',
     });
   });
@@ -24,7 +24,7 @@ describe('firma y cabeceras', () => {
 
 describe('cuerpo', () => {
   const completo: DocumentoDeSalida = {
-    tipo: 'consent.updated', ocurridoEnMs: MS, telefono: '59170000001', nombre: 'Ana', fuente: 'meta_ad', adId: 'ad-1',
+    tipo: 'consent.updated', ocurridoEnMs: MS, telefono: '59100000001', nombre: 'Ana', fuente: 'meta_ad', adId: 'ad-1',
     optInMarketing: false, noContactar: true, motivo: 'uso_extendido',
   };
   it('el orden de las claves es fijo y occurred_at termina en Z', () => {
@@ -37,21 +37,21 @@ describe('cuerpo', () => {
   });
   it('la lista de claves es exactamente la esperada por tipo', () => {
     const k = (d: DocumentoDeSalida) => Object.keys(JSON.parse(cuerpoDelEvento(d, ID)).contact);
-    expect(k({ tipo: 'contact.seen', ocurridoEnMs: MS, telefono: '59170000001', fuente: 'whatsapp' })).toEqual(['phone_e164', 'source']);
-    expect(k({ tipo: 'consent.updated', ocurridoEnMs: MS, telefono: '59170000001', optInMarketing: true })).toEqual(['phone_e164', 'opt_in_marketing']);
-    expect(k({ tipo: 'consent.updated', ocurridoEnMs: MS, telefono: '59170000001', noContactar: true })).toEqual(['phone_e164', 'no_contactar']);
-    const h = JSON.parse(cuerpoDelEvento({ tipo: 'handoff.requested', ocurridoEnMs: MS, telefono: '59170000001', motivo: 'uso_extendido' }, ID));
+    expect(k({ tipo: 'contact.seen', ocurridoEnMs: MS, telefono: '59100000001', fuente: 'whatsapp' })).toEqual(['phone_e164', 'source']);
+    expect(k({ tipo: 'consent.updated', ocurridoEnMs: MS, telefono: '59100000001', optInMarketing: true })).toEqual(['phone_e164', 'opt_in_marketing']);
+    expect(k({ tipo: 'consent.updated', ocurridoEnMs: MS, telefono: '59100000001', noContactar: true })).toEqual(['phone_e164', 'no_contactar']);
+    const h = JSON.parse(cuerpoDelEvento({ tipo: 'handoff.requested', ocurridoEnMs: MS, telefono: '59100000001', motivo: 'uso_extendido' }, ID));
     expect(Object.keys(h.contact)).toEqual(['phone_e164']);
     expect(h.metadata).toEqual({ motivo: 'uso_extendido' });
   });
   it('full_name solo con nombre, y de 160 o menos', () => {
-    expect(cuerpoDelEvento({ tipo: 'contact.seen', ocurridoEnMs: MS, telefono: '59170000001' }, ID)).not.toContain('full_name');
+    expect(cuerpoDelEvento({ tipo: 'contact.seen', ocurridoEnMs: MS, telefono: '59100000001' }, ID)).not.toContain('full_name');
     const n = nombreSaneado('y'.repeat(300));
     expect(n).toHaveLength(160);
-    expect(JSON.parse(cuerpoDelEvento({ tipo: 'contact.seen', ocurridoEnMs: MS, telefono: '59170000001', nombre: n }, ID)).contact.full_name).toHaveLength(160);
+    expect(JSON.parse(cuerpoDelEvento({ tipo: 'contact.seen', ocurridoEnMs: MS, telefono: '59100000001', nombre: n }, ID)).contact.full_name).toHaveLength(160);
   });
   it('opt_in_marketing false se conserva y noContactar solo si es true', () => {
-    expect(cuerpoDelEvento({ tipo: 'consent.updated', ocurridoEnMs: MS, telefono: '59170000001', optInMarketing: false }, ID)).toContain('"opt_in_marketing":false');
+    expect(cuerpoDelEvento({ tipo: 'consent.updated', ocurridoEnMs: MS, telefono: '59100000001', optInMarketing: false }, ID)).toContain('"opt_in_marketing":false');
   });
 });
 
@@ -93,5 +93,18 @@ describe('urlBaseValida', () => {
   ])('NIEGA %s', (u) => { expect(urlBaseValida(u)).toEqual({ ok: false }); });
   it('NIEGA un valor que no es cadena', () => {
     for (const v of [null, undefined, 7, {}, [], true]) expect(urlBaseValida(v)).toEqual({ ok: false });
+  });
+});
+
+describe('nombreSaneado: invisibles y puntos de código', () => {
+  it('quita C0, C1, marcas bidireccionales y de ancho cero', () => {
+    const sucio = 'A\u0085b\u200Ec\u202Ed\u2066e\u2069f\u200Bg\u200Dh\u2060i\uFEFFj\u009Fk\u007Fl\u0001m';
+    expect(nombreSaneado(sucio)).toBe('Abcdefghijklm');
+  });
+  it('corta por puntos de código: un emoji no se parte', () => {
+    const n = nombreSaneado('😀'.repeat(200))!;
+    expect(Array.from(n)).toHaveLength(160);
+    expect(n).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
+    expect(nombreSaneado('\u200B\u202E  \uFEFF')).toBeUndefined();
   });
 });

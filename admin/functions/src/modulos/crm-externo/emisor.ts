@@ -4,7 +4,7 @@
  * Sin parámetros ni secretos declarados aquí: todo llega inyectado (`DepsEmisor`), así que se prueba en el emulador con
  * `fetch` y DNS falsos. El disparador que lo invoca y el secreto van en el PR 1b.
  *
- * Registro: solo `tenantId`, `tipo`, los 8 primeros caracteres del id, el estado y el código. Nunca el teléfono,
+ * Registro: solo `tenantId`, `tipo`, el estado y el código. Nunca el teléfono,
  * el nombre, el cuerpo ni la dirección.
  */
 import type { Firestore } from 'firebase-admin/firestore';
@@ -27,6 +27,27 @@ export interface DepsEmisor {
   secretoDe: (alias: string) => string | null;
 }
 
+const TOPE_CUERPO = 4096;
+
+/** Lee como máximo `tope` bytes del cuerpo; el resto no se descarga. */
+async function leerHasta(r: Response, tope: number): Promise<string> {
+  if (!r.body) return '';
+  const lector = r.body.getReader();
+  const partes: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (total < tope) {
+      const { done, value } = await lector.read();
+      if (done || !value) break;
+      partes.push(value.subarray(0, tope - total));
+      total += Math.min(value.length, tope - total);
+    }
+  } catch { /* un cuerpo ilegible se trata como vacío */ } finally {
+    await lector.cancel().catch(() => {});
+  }
+  return Buffer.concat(partes).toString('utf8');
+}
+
 const ESTADOS_FINALES = ['enviado', 'duplicado', 'rechazado', 'caducado', 'sin_destino', 'clave_ajena', 'sin_secreto', 'superado'];
 
 export async function procesarEventoCrm(d: DepsEmisor): Promise<void> {
@@ -40,7 +61,7 @@ export async function procesarEventoCrm(d: DepsEmisor): Promise<void> {
 
   const marcar = async (estado: string, motivo?: string): Promise<void> => {
     await ref.update({ estado, ...(motivo !== undefined ? { motivo } : {}), actualizadoEn: FieldValue.serverTimestamp() });
-    logger.info('crm-externo: evento procesado', { tenantId, tipo, evento: eventId.slice(0, 8), estado, ...(motivo !== undefined ? { codigo: motivo } : {}) });
+    logger.info('crm-externo: evento procesado', { tenantId, tipo, estado, ...(motivo !== undefined ? { codigo: motivo } : {}) });
   };
 
   const ocurridoEn = doc['ocurridoEn'];
@@ -98,11 +119,12 @@ export async function procesarEventoCrm(d: DepsEmisor): Promise<void> {
       signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
     });
     status = r.status;
-    texto = await r.text().catch(() => '');
+    texto = await leerHasta(r, TOPE_CUERPO);
   } catch (e) {
-    const codigo = (e as { name?: string })?.name ?? 'error_de_red';
+    // No se relanza el error crudo de `fetch` (podría llevar la dirección o los datos en su `cause`): solo un código fijo.
+    const codigo = String((e as { name?: unknown })?.name ?? 'error_de_red').replace(/[^A-Za-z0-9_]/g, '').slice(0, 40) || 'error_de_red';
     await reintento(ref, tenantId, tipo, eventId, codigo);
-    throw e;
+    throw new Error(`crm-externo: ${codigo}`);
   }
 
   const decision = decidirTrasRespuesta(status, texto);
@@ -117,5 +139,5 @@ async function reintento(
   ref: FirebaseFirestore.DocumentReference, tenantId: string, tipo: string, eventId: string, codigo: string,
 ): Promise<void> {
   await ref.update({ intentos: FieldValue.increment(1), ultimoCodigo: codigo, actualizadoEn: FieldValue.serverTimestamp() });
-  logger.warn('crm-externo: reintento', { tenantId, tipo, evento: eventId.slice(0, 8), estado: 'reintentar', codigo });
+  logger.warn('crm-externo: reintento', { tenantId, tipo, estado: 'reintentar', codigo });
 }

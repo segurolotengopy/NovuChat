@@ -6,7 +6,7 @@ import { idDeEvento } from '../../../functions/src/modulos/crm-externo/contrato.
 const AHORA = Date.UTC(2026, 11, 21, 15);
 const DESDE = AHORA - 60_000;
 const base = (o: Partial<EntradaCrmDelTurno> = {}): EntradaCrmDelTurno => ({
-  tenantId: 'comercio-a', ficha: { modulos: ['crm-externo'] }, rama: 'contado', telefono: '59170000001',
+  tenantId: 'comercio-a', ficha: { modulos: ['crm-externo'] }, rama: 'contado', telefono: '59100000001',
   direccion: 'entrante', ahoraMs: AHORA, origenVentana: 'directo', conversacionNueva: false, conversacionDesdeMs: DESDE,
   aviso: null, resultadoDeCampana: null, ...o,
 });
@@ -16,7 +16,7 @@ describe('afirmativas', () => {
   it('contact.seen: conversación nueva, directo', () => {
     const r = eventosCrmDelTurno(base({ conversacionNueva: true }));
     expect(r).toHaveLength(1);
-    expect(r[0]).toMatchObject({ tipo: 'contact.seen', ocurridoEnMs: DESDE, fuente: 'whatsapp', telefono: '59170000001' });
+    expect(r[0]).toMatchObject({ tipo: 'contact.seen', ocurridoEnMs: DESDE, fuente: 'whatsapp', telefono: '59100000001' });
     expect(r[0]!.adId).toBeUndefined();
     expect(r[0]!.venceMs).toBe(AHORA + 7 * 86_400_000);
   });
@@ -28,14 +28,14 @@ describe('afirmativas', () => {
     const r = eventosCrmDelTurno(base({ evento: 'no_contactar', idMeta: 'wamid.1' }));
     expect(r).toHaveLength(1);
     expect(r[0]).toMatchObject({ tipo: 'consent.updated', noContactar: true, ocurridoEnMs: AHORA });
-    expect(r[0]!.eventId).toBe(idDeEvento('comercio-a', 'consent.updated', '59170000001', 'nc:wamid.1'));
+    expect(r[0]!.eventId).toBe(idDeEvento('comercio-a', 'consent.updated', '59100000001', 'nc:wamid.1'));
   });
   it('baja: en cualquier rama', () => {
     for (const rama of ['contado', 'cortado', 'bloqueado'] as const) {
       const r = eventosCrmDelTurno(base({ rama, evento: 'campana_respuesta', respuestaCampana: 'no', resultadoDeCampana: 'baja', campanaEnvioId: 'env1' }));
       expect(r).toHaveLength(1);
       expect(r[0]).toMatchObject({ tipo: 'consent.updated', optInMarketing: false });
-      expect(r[0]!.eventId).toBe(idDeEvento('comercio-a', 'consent.updated', '59170000001', 'no:env1'));
+      expect(r[0]!.eventId).toBe(idDeEvento('comercio-a', 'consent.updated', '59100000001', 'no:env1'));
     }
   });
   it('permiso: un «sí» aplicado da exactamente un opt-in true, y el reintento el mismo id', () => {
@@ -47,22 +47,22 @@ describe('afirmativas', () => {
   });
   it('sin campanaEnvioId, el ancla usa idMeta', () => {
     const e = base({ evento: 'campana_respuesta', respuestaCampana: 'si', resultadoDeCampana: 'respuesta', idMeta: 'wamid.9' });
-    expect(eventosCrmDelTurno(e)[0]!.eventId).toBe(idDeEvento('comercio-a', 'consent.updated', '59170000001', 'si:wamid.9'));
+    expect(eventosCrmDelTurno(e)[0]!.eventId).toBe(idDeEvento('comercio-a', 'consent.updated', '59100000001', 'si:wamid.9'));
   });
   it('handoff.requested por uso extendido', () => {
     const r = eventosCrmDelTurno(base({ aviso: 'operador' }));
     expect(r).toHaveLength(1);
     expect(r[0]).toMatchObject({ tipo: 'handoff.requested', motivo: 'uso_extendido' });
-    expect(r[0]!.eventId).toBe(idDeEvento('comercio-a', 'handoff.requested', '59170000001', `op:${DESDE}`));
+    expect(r[0]!.eventId).toBe(idDeEvento('comercio-a', 'handoff.requested', '59100000001', `op:${DESDE}`));
   });
   it('el orden de salida es el de la tabla', () => {
     expect(tipos(base({ conversacionNueva: true, aviso: 'operador' }))).toEqual(['contact.seen', 'handoff.requested']);
   });
-  it('eventId: 64 hexadecimales, sin el teléfono en claro; determinista; cambia con tenant y ancla', () => {
+  it('eventId: 64 hexadecimales, sin el teléfono como texto visible; determinista; cambia con tenant y ancla', () => {
     const e = base({ conversacionNueva: true });
     const id = eventosCrmDelTurno(e)[0]!.eventId;
     expect(id).toMatch(/^[0-9a-f]{64}$/);
-    expect(id).not.toContain('59170000001');
+    expect(id).not.toContain('59100000001');
     expect(eventosCrmDelTurno(e)[0]!.eventId).toBe(id);
     expect(eventosCrmDelTurno({ ...e, tenantId: 'comercio-b' })[0]!.eventId).not.toBe(id);
     expect(eventosCrmDelTurno({ ...e, conversacionDesdeMs: DESDE + 1 })[0]!.eventId).not.toBe(id);
@@ -77,6 +77,28 @@ describe('afirmativas', () => {
   });
 });
 
+describe('anclas y valores no finitos', () => {
+  it('dos turnos iguales sin idMeta dan el mismo eventId (aunque cambie la hora del turno)', () => {
+    const e = base({ evento: 'no_contactar' });
+    const a = eventosCrmDelTurno(e);
+    const b = eventosCrmDelTurno({ ...e, ahoraMs: AHORA + 7000 });
+    expect(a).toHaveLength(1);
+    expect(b[0]!.eventId).toBe(a[0]!.eventId);
+    const c = base({ evento: 'campana_respuesta', respuestaCampana: 'si', resultadoDeCampana: 'respuesta' });
+    expect(eventosCrmDelTurno({ ...c, ahoraMs: AHORA + 9000 })[0]!.eventId).toBe(eventosCrmDelTurno(c)[0]!.eventId);
+  });
+  it('sin idMeta, sin campaña y sin inicio de conversación no se emite (nunca se ancla a la hora del turno)', () => {
+    expect(eventosCrmDelTurno(base({ evento: 'no_contactar', conversacionDesdeMs: null }))).toEqual([]);
+    expect(eventosCrmDelTurno(base({ evento: 'campana_respuesta', respuestaCampana: 'no', resultadoDeCampana: 'baja', conversacionDesdeMs: null, rama: 'cortado' }))).toEqual([]);
+  });
+  it('valores no finitos no emiten', () => {
+    for (const malo of [NaN, Infinity, -Infinity]) {
+      expect(eventosCrmDelTurno(base({ conversacionNueva: true, aviso: 'operador', conversacionDesdeMs: malo }))).toEqual([]);
+      expect(eventosCrmDelTurno(base({ conversacionNueva: true, ahoraMs: malo }))).toEqual([]);
+    }
+  });
+});
+
 describe('NIEGA', () => {
   const E = base({ conversacionNueva: true, aviso: 'operador' });
   it('módulo apagado, ficha nula o modulos que no es lista', () => {
@@ -87,7 +109,7 @@ describe('NIEGA', () => {
     expect(eventosCrmDelTurno({ ...E, ficha: { modulos: { 'crm-externo': true } } })).toEqual([]);
   });
   it('teléfono que no es E.164', () => {
-    for (const t of ['0123456789', '1234567', '1234567890123456', '+59170000001', 'abc12345678', '']) {
+    for (const t of ['0123456789', '1234567', '1234567890123456', '+59100000001', 'abc12345678', '']) {
       expect(eventosCrmDelTurno({ ...E, telefono: t })).toEqual([]);
     }
   });

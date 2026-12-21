@@ -38,7 +38,7 @@ beforeEach(async () => {
   await entorno.withSecurityRulesDisabled(async (ctx) => {
     const fs = ctx.firestore();
     await setDoc(doc(fs, 'tenants', A), { nombre: A, estado: 'activo', plan: 'crecimiento', modulos: ['crm-externo'] });
-    await setDoc(doc(fs, `tenants/${A}/salidaCrm/e1`), { tipo: 'contact.seen', telefono: '59170000001' });
+    await setDoc(doc(fs, `tenants/${A}/salidaCrm/e1`), { tipo: 'contact.seen', telefono: '59100000001' });
     await setDoc(doc(fs, `tenants/${A}/crmExterno/destino`), { keyId: 'clave-de-prueba-01', alias: 'crm01', activo: true });
     await setDoc(doc(fs, 'crmClaves/clave-de-prueba-01'), { tenantId: A });
   });

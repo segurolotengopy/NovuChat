@@ -26,7 +26,7 @@ const CON_VALOR = ['proyecto', 'tenant', 'key-id', 'alias', 'url-base', 'confirm
 const BANDERAS = ['aplicar', 'revertir'];
 
 export const USO = '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --tenant <id> --key-id <k> --alias crm01 [--aplicar] [--confirmo-produccion <tenant>]\n'
-  + '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --url-base <url> [--aplicar] [--confirmo-produccion <tenant>]\n'
+  + '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --url-base <url> [--aplicar] [--confirmo-produccion crm-externo-url]\n'
   + '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --revertir --tenant <id> [--aplicar] [--confirmo-produccion <tenant>]';
 
 /** Devuelve `{ ok, entorno, motivo }`; `entorno` es `staging`, `produccion` o `emulador`. Nunca imprime el id. */
@@ -108,12 +108,16 @@ export function analizarArgumentos(argv, env = process.env) {
     else if (tenant.includes(',')) problemas.push('--tenant admite UN solo comercio por corrida');
     else if (!ID_TENANT.test(tenant)) problemas.push('--tenant inválido');
   }
+  // Con `--url-base` no hay comercio: contra producción se exige el literal `crm-externo-url`, y cualquier otro valor se rechaza.
+  const confirmoEsperado = modo === 'url' ? 'crm-externo-url' : tenant;
   if (confirmo !== undefined) {
     if (proy.ok && proy.entorno !== 'produccion') problemas.push('--confirmo-produccion solo se usa contra producción');
-    else if (proy.ok && tenant !== undefined && confirmo !== tenant) problemas.push('--confirmo-produccion no coincide con --tenant');
+    else if (proy.ok && confirmo !== confirmoEsperado) {
+      problemas.push(modo === 'url' ? '--confirmo-produccion debe ser exactamente crm-externo-url' : '--confirmo-produccion no coincide con --tenant');
+    }
   } else if (proy.ok && proy.entorno === 'produccion' && aplicar) {
     problemas.push(modo === 'url'
-      ? 'contra producción, --aplicar exige --confirmo-produccion <tenant>'
+      ? 'contra producción, --aplicar exige --confirmo-produccion crm-externo-url'
       : 'contra producción, --aplicar exige --confirmo-produccion <tenant> (igual a --tenant)');
   }
   if (problemas.length) return { ok: false, problemas };
@@ -172,6 +176,7 @@ export async function ejecutar(cfg, deps) {
   const clave = (await claveRef.get()).data();
   if (clave && clave.tenantId !== cfg.tenant) { log('  ✗ esa clave ya pertenece a otro comercio: no se escribe nada.'); return 2; }
   const destino = (await refDestino.get()).data();
+  const anterior = typeof destino?.keyId === 'string' && destino.keyId !== cfg.keyId && RE_KEY_ID.test(destino.keyId) ? destino.keyId : null;
   const igual = Boolean(clave) && destino?.keyId === cfg.keyId && destino?.alias === cfg.alias && destino?.activo === true;
   log(igual ? '  El destino ya está así: sin cambios.' : '  Se escribiría la clave y el destino del comercio.');
   if (igual) return 0;
@@ -180,6 +185,12 @@ export async function ejecutar(cfg, deps) {
   await db.runTransaction(async (tx) => {
     const c = (await tx.get(claveRef)).data();
     if (c && c.tenantId !== cfg.tenant) { ajena = true; return; }
+    // Al cambiar la keyId del comercio, su clave anterior se borra en la misma transacción (nunca la de otro comercio).
+    if (anterior !== null) {
+      const refAnterior = db.doc(`crmClaves/${anterior}`);
+      const ant = (await tx.get(refAnterior)).data();
+      if (ant && ant.tenantId === cfg.tenant) tx.delete(refAnterior);
+    }
     if (!c) tx.set(claveRef, { tenantId: cfg.tenant, creadoEn: FieldValue.serverTimestamp() });
     tx.set(refDestino, { keyId: cfg.keyId, alias: cfg.alias, activo: true, actualizadoEn: FieldValue.serverTimestamp() });
   });

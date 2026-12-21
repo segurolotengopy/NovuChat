@@ -14,6 +14,7 @@ process.env['INGESTA_CLIENTE04'] = TOKENES.b;
 
 const { ingesta } = await import('../../../functions/src/index.ts');
 const { getFirestore, Timestamp } = await import('firebase-admin/firestore');
+const { anotarEventosCrmDelTurno } = await import('../../../functions/src/modulos/crm-externo/salida.ts');
 const db = getFirestore();
 
 interface Comercio { id: string; numero: string; alias: string; token: string; modulos: string[] }
@@ -169,5 +170,32 @@ describe('NIEGA', () => {
     await sembrarFicha(A, 'suspendido');
     await entrante(A, NO);
     expect(await bandeja(A)).toEqual([]);
+  });
+});
+
+describe('el puerto contiene los fallos del cálculo (el turno nunca cae por el aviso al CRM)', () => {
+  const entradaBase = (extra: Record<string, unknown> = {}) => ({
+    tenantId: A.id, ficha: { modulos: ['crm-externo'] }, rama: 'contado' as const, telefono: TEL, direccion: 'entrante' as const,
+    ahoraMs: Date.now(), origenVentana: 'directo' as const, conversacionNueva: true, conversacionDesdeMs: Date.now(),
+    aviso: null, resultadoDeCampana: null, ...extra,
+  });
+  const dentroDeTransaccion = (entrada: ReturnType<typeof entradaBase>) =>
+    db.runTransaction(async (tx) => { anotarEventosCrmDelTurno(tx, db, entrada); });
+
+  it('con el módulo encendido y un inicio de conversación no finito: no lanza y no anota nada', async () => {
+    for (const malo of [NaN, Infinity]) {
+      await expect(dentroDeTransaccion(entradaBase({ conversacionDesdeMs: malo, aviso: 'operador' }))).resolves.toBeUndefined();
+    }
+    expect(await bandeja(A)).toEqual([]);
+  });
+  it('una excepción síncrona del cálculo no tumba la transacción y no anota nada', async () => {
+    const ficha = new Proxy({}, { get() { throw new Error('falla simulada'); }, has() { throw new Error('falla simulada'); },
+      getOwnPropertyDescriptor() { throw new Error('falla simulada'); } });
+    await expect(dentroDeTransaccion(entradaBase({ ficha }))).resolves.toBeUndefined();
+    expect(await bandeja(A)).toEqual([]);
+  });
+  it('control: con una entrada sana el mismo puerto sí anota', async () => {
+    await dentroDeTransaccion(entradaBase());
+    expect(await bandeja(A)).toHaveLength(1);
   });
 });

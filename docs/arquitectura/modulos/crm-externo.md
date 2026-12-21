@@ -24,8 +24,8 @@ probada, pero no desplegada: sin `defineSecret` ni `defineString`.
 | `consent.updated` (permiso) | SOLO turno contado, respuesta «sí» con resultado `respuesta` | `si:` + envío de campaña | `optInMarketing: true` |
 | `handoff.requested` | turno contado con aviso de uso extendido | `op:` + inicio de la conversación | `motivo: uso_extendido` |
 
-El `eventId` es el SHA-256 de `tenant|tipo|teléfono|ancla`: determinista (un reintento de Meta no duplica) y sin el
-teléfono en claro. Todo evento lleva `nombre` (nombre de perfil de WhatsApp, saneado, hasta 160) si existe. La baja
+El `eventId` es el SHA-256 de `tenant|tipo|teléfono|ancla`: determinista (un reintento de Meta no duplica). Es un
+seudónimo del teléfono, no una protección. Sin `idMeta` ni campaña, el ancla es el inicio de la conversación; si tampoco hay, no se emite. Todo evento lleva `nombre` (nombre de perfil de WhatsApp, saneado, hasta 160) si existe. La baja
 protege a la persona y viaja en toda rama; el permiso no se anota para un contacto bloqueado ni en un turno no
 atendido. La marca de crisis y el texto del cliente nunca entran.
 
@@ -38,11 +38,11 @@ HMAC-SHA256 hexadecimal con prefijo `sha256=` sobre `${timestamp}.${cuerpo}`. Ca
 
 ## Dónde vive cada dato
 
-- `tenants/{t}/salidaCrm/{eventId}`: la bandeja (teléfono y nombre; TTL de 7 días en `vence`). Cerrada a todo cliente.
-- `tenants/{t}/crmExterno/destino`: `{ keyId, alias, activo }`. Fuera de `config/` (que lee todo miembro). Cerrado.
-- `crmClaves/{keyId}`: quién es dueño de cada clave. Cerrada.
-- `plataforma/crmExterno`: `{ urlBase }`, la dirección del CRM. Nunca en el repositorio.
-- Los tres primeros los escribe solo el script `scripts/modulos/crm-externo/alta-crm-externo.mjs` (seco por omisión).
+- `tenants/{t}/salidaCrm/{eventId}`: la bandeja (teléfono y nombre; TTL de 7 días en `vence`). La escribe la ingesta, en su transacción. No lleva `estado` al nacer: lo agrega el emisor al procesarla. Cerrada a todo cliente.
+- `tenants/{t}/crmExterno/destino`: `{ keyId, alias, activo }`. Fuera de `config/` (que lee todo miembro). Cerrado. Lo escribe el script de alta.
+- `crmClaves/{keyId}`: quién es dueño de cada clave. Cerrada. La escribe el script de alta.
+- `plataforma/crmExterno`: `{ urlBase }`, la dirección del CRM. Nunca en el repositorio. La escribe el script de alta (`--url-base`; contra producción exige `--confirmo-produccion crm-externo-url`).
+- El script es `scripts/modulos/crm-externo/alta-crm-externo.mjs` (seco por omisión). Escribe `crmExterno`, `crmClaves` y `plataforma/crmExterno`; nunca `salidaCrm`. Al cambiar la `keyId` de un comercio borra, en la misma transacción, la clave anterior de ESE comercio.
 
 ## Estados del evento
 
@@ -61,3 +61,12 @@ es un permiso), 1 escritura y 1 invocación. Trabajos programados: 0.
 
 `lead.captured`, `conversation.summary`, el evento `transferido` (PR 2; hoy el único origen de
 `handoff.requested` es el uso extendido), el sentido CRM → WhatsApp y la consola.
+
+## Exigencias del PR del disparador (PR 1b)
+
+- El disparador es `onDocumentCreated`, nunca `onDocumentWritten` (el emisor actualiza el mismo documento y se reentraría), con reserva transaccional del evento antes de enviar.
+- La conexión va a la IP ya validada, o se usa un `lookup` validado al conectar, con una prueba de DNS que cambia entre la validación y la conexión (hoy se resuelve dos veces).
+- `defineSecret` por alias, con `secretAccessor` solo para esa Function.
+- Rangos reservados adicionales en `esDestinoPublico`.
+- Evaluar un TTL de 48 h para la bandeja (hoy 7 días).
+- Contrato del receptor (CRM): firma comparada en tiempo constante, ventana de ±300 s, duplicados por `event_id`, orden por `occurred_at` al actualizar el consentimiento y escape de fórmulas al exportar.

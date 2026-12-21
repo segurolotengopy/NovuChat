@@ -19,7 +19,7 @@ export const RUTA_WEBHOOK = '/v1/webhooks/novuchat';
 
 export type TipoCrm = 'contact.seen' | 'consent.updated' | 'handoff.requested';
 
-/** Identificador determinista del evento: el teléfono nunca queda en claro. */
+/** Identificador determinista del evento. Es un seudónimo del teléfono, no una protección: quien conozca el teléfono puede recalcularlo. */
 export function idDeEvento(tenantId: string, tipo: TipoCrm, telefono: string, ancla: string): string {
   return createHash('sha256').update(`${tenantId}|${tipo}|${telefono}|${ancla}`).digest('hex');
 }
@@ -27,7 +27,9 @@ export function idDeEvento(tenantId: string, tipo: TipoCrm, telefono: string, an
 /** Nombre de perfil listo para viajar: sin caracteres de control, espacios colapsados, hasta 160. */
 export function nombreSaneado(crudo: unknown): string | undefined {
   if (typeof crudo !== 'string') return undefined;
-  const limpio = crudo.replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim().slice(0, TOPE_NOMBRE).trim();
+  // Quita controles C0 y C1, marcas bidireccionales y caracteres de ancho cero; corta por puntos de código, no por unidades UTF-16.
+  const sinInvisibles = crudo.replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, '');
+  const limpio = Array.from(sinInvisibles.replace(/\s+/g, ' ').trim()).slice(0, TOPE_NOMBRE).join('').trim();
   return limpio === '' ? undefined : limpio;
 }
 

@@ -4,7 +4,7 @@ import { REGION } from './core/region.js';
 import {
   alTurnoCampanas, crmParaElFlujo, alTurnoCaptacion, alTurnoCobroDeVenta, alTurnoSena, alTurnoInventario,
   despuesDelTurnoPedidos, solicitudDelTurno, montoUtilizable, enlaceDeLaCartaDelTurno, catalogoParaElModelo,
-  sigueVigente, vigentesParaElPrompt, eventosCrmDelTurno, anotarSalidaCrm, type ContextoDeCobro,
+  sigueVigente, vigentesParaElPrompt, anotarEventosCrmDelTurno, type ContextoDeCobro,
 } from './ganchos.js';
 // F3b-1a y F3b-1b (05/10/2026): la solicitud, el tiempo y los predicados de cobro se
 // mudaron a `modulos/agenda/`, `core/turno/tiempo.ts` y `modulos/cobros/alCierre.ts`
@@ -1301,12 +1301,12 @@ export const ingesta = onRequest(
           personaNueva: false, interaccion: false,
         };
         // CRM externo: el aviso a la bandeja de salida, en esta misma transacción (solo escribe; con el módulo apagado no hace nada).
-        anotarSalidaCrm(tx, db, tenantId, eventosCrmDelTurno({
+        anotarEventosCrmDelTurno(tx, db, {
           tenantId, ficha, rama: 'bloqueado', telefono: mensaje.telefono, direccion: mensaje.direccion, ahoraMs,
           idMeta: mensaje.idMeta, nombreContacto: mensaje.nombreContacto, origenVentana: 'directo', adId: mensaje.adId,
           conversacionNueva: false, conversacionDesdeMs: null, evento: mensaje.evento, aviso: null,
           respuestaCampana: mensaje.respuestaCampana, campanaEnvioId: mensaje.campanaEnvioId, resultadoDeCampana,
-        }));
+        });
         return { atencion, aviso: null, avisoConsumo: null, conteo: sinConteo, servicio, corte, cortado: false, conModalidad,
           pausadaPorPersona, bloqueadoPorContacto: true,
           conversacion: { desdeMs: null, nueva: false } };
@@ -1331,12 +1331,12 @@ export const ingesta = onRequest(
         }, { merge: true });
         escribirMensaje();
         // CRM externo: el aviso a la bandeja de salida, en esta misma transacción (solo escribe; con el módulo apagado no hace nada).
-        anotarSalidaCrm(tx, db, tenantId, eventosCrmDelTurno({
+        anotarEventosCrmDelTurno(tx, db, {
           tenantId, ficha, rama: 'cortado', telefono: mensaje.telefono, direccion: mensaje.direccion, ahoraMs,
           idMeta: mensaje.idMeta, nombreContacto: mensaje.nombreContacto, origenVentana: 'directo', adId: mensaje.adId,
           conversacionNueva: false, conversacionDesdeMs: null, evento: mensaje.evento, aviso: null,
           respuestaCampana: mensaje.respuestaCampana, campanaEnvioId: mensaje.campanaEnvioId, resultadoDeCampana,
-        }));
+        });
         return { atencion, aviso: null, avisoConsumo: null, conteo, servicio, corte, cortado: true, conModalidad, pausadaPorPersona, pedidos: null, bloqueadoPorContacto: false,
           conversacion: { desdeMs: null, nueva: false } };
       }
@@ -1568,13 +1568,13 @@ export const ingesta = onRequest(
       const pedidos = { efecto: cobro?.efecto as string | undefined, refAnterior };
       const conversacionDelTurno = conversacionDelMensaje(marcas, conteo, ahoraMs, mensaje.direccion);
       // CRM externo: el aviso a la bandeja de salida, en esta misma transacción (solo escribe; con el módulo apagado no hace nada).
-      anotarSalidaCrm(tx, db, tenantId, eventosCrmDelTurno({
+      anotarEventosCrmDelTurno(tx, db, {
         tenantId, ficha, rama: 'contado', telefono: mensaje.telefono, direccion: mensaje.direccion, ahoraMs,
         idMeta: mensaje.idMeta, nombreContacto: mensaje.nombreContacto, origenVentana, adId: mensaje.adId,
         conversacionNueva: conversacionDelTurno.nueva, conversacionDesdeMs: conversacionDelTurno.desdeMs,
         evento: mensaje.evento, aviso,
         respuestaCampana: mensaje.respuestaCampana, campanaEnvioId: mensaje.campanaEnvioId, resultadoDeCampana,
-      }));
+      });
       return { atencion, aviso, avisoConsumo, conteo, servicio, corte, cortado: false, conModalidad, pausadaPorPersona, bloqueadoPorContacto: false, pedidos,
         conversacion: conversacionDelTurno };
     });

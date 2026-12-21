@@ -39,9 +39,14 @@ export function eventosCrmDelTurno(e: EntradaCrmDelTurno): EventoCrmEnCola[] {
   if (!tieneModulo(e.ficha, 'crm-externo')) return [];
   if (typeof e.telefono !== 'string' || !/^[1-9][0-9]{7,14}$/.test(e.telefono)) return [];
 
+  if (!Number.isFinite(e.ahoraMs)) return [];
   const nombre = nombreSaneado(e.nombreContacto);
   const venceMs = e.ahoraMs + VIGENCIA_SALIDA_MS;
-  const anclaCampana = e.campanaEnvioId ?? e.idMeta ?? String(e.ahoraMs);
+  if (!Number.isFinite(venceMs)) return [];
+  // Sin idMeta ni campaña no se ancla a la hora del turno (cada reintento daría otro id): se ancla al inicio de la conversación o no se emite.
+  const desdeFinito = typeof e.conversacionDesdeMs === 'number' && Number.isFinite(e.conversacionDesdeMs) ? e.conversacionDesdeMs : null;
+  const anclaCampana = e.campanaEnvioId ?? e.idMeta ?? (desdeFinito !== null ? `c${desdeFinito}` : null);
+  const anclaNoContactar = e.idMeta ?? (desdeFinito !== null ? `c${desdeFinito}` : null);
   const salida: EventoCrmEnCola[] = [];
   const agregar = (d: DocumentoDeSalida, ancla: string): void => {
     salida.push({
@@ -55,35 +60,35 @@ export function eventosCrmDelTurno(e: EntradaCrmDelTurno): EventoCrmEnCola[] {
   const entrante = e.direccion === 'entrante';
 
   // 1. Contacto visto: abre una conversación nueva.
-  if (contado && entrante && e.conversacionNueva === true && e.conversacionDesdeMs !== null) {
+  if (contado && entrante && e.conversacionNueva === true && desdeFinito !== null) {
     const anuncio = e.origenVentana === 'anuncio';
     agregar({
       tipo: 'contact.seen',
-      ocurridoEnMs: e.conversacionDesdeMs,
+      ocurridoEnMs: desdeFinito,
       telefono: e.telefono,
       fuente: anuncio ? 'meta_ad' : 'whatsapp',
       ...(anuncio && e.adId ? { adId: e.adId } : {}),
-    }, String(e.conversacionDesdeMs));
+    }, String(desdeFinito));
   }
   // 2. No contactar.
-  if (contado && e.evento === 'no_contactar') {
+  if (contado && e.evento === 'no_contactar' && anclaNoContactar !== null) {
     agregar({ tipo: 'consent.updated', ocurridoEnMs: e.ahoraMs, telefono: e.telefono, noContactar: true },
-      'nc:' + (e.idMeta ?? String(e.ahoraMs)));
+      'nc:' + anclaNoContactar);
   }
   // 3. Baja de una campaña: en toda rama, porque protege a la persona.
-  if (e.evento === 'campana_respuesta' && entrante && e.respuestaCampana === 'no' && e.resultadoDeCampana === 'baja') {
+  if (e.evento === 'campana_respuesta' && entrante && e.respuestaCampana === 'no' && e.resultadoDeCampana === 'baja' && anclaCampana !== null) {
     agregar({ tipo: 'consent.updated', ocurridoEnMs: e.ahoraMs, telefono: e.telefono, optInMarketing: false },
       'no:' + anclaCampana);
   }
   // 4. Permiso de campaña: solo en un turno contado.
-  if (contado && e.evento === 'campana_respuesta' && entrante && e.respuestaCampana === 'si' && e.resultadoDeCampana === 'respuesta') {
+  if (contado && e.evento === 'campana_respuesta' && entrante && e.respuestaCampana === 'si' && e.resultadoDeCampana === 'respuesta' && anclaCampana !== null) {
     agregar({ tipo: 'consent.updated', ocurridoEnMs: e.ahoraMs, telefono: e.telefono, optInMarketing: true },
       'si:' + anclaCampana);
   }
   // 5. Uso extendido: pasar con recepción.
-  if (contado && e.aviso === 'operador') {
+  if (contado && e.aviso === 'operador' && desdeFinito !== null) {
     agregar({ tipo: 'handoff.requested', ocurridoEnMs: e.ahoraMs, telefono: e.telefono, motivo: 'uso_extendido' },
-      `op:${e.conversacionDesdeMs ?? e.ahoraMs}`);
+      `op:${desdeFinito}`);
   }
   return salida;
 }

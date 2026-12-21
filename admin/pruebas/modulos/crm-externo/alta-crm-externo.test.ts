@@ -67,6 +67,15 @@ describe('argumentos y lista blanca (puro)', () => {
     expect(JSON.stringify(r)).not.toContain('proyecto-ajeno-secreto');
     expect(JSON.stringify(r)).not.toContain('crm.ejemplo.com');
   });
+  it('NIEGA: --url-base contra producción exige el literal crm-externo-url; otro valor se rechaza', () => {
+    const base = ['--proyecto', PROD, '--url-base', 'https://crm.ejemplo.com'];
+    expect(analizarArgumentos([...base, '--aplicar'], ENV_REAL).ok).toBe(false);
+    for (const otro of ['crm-externo', T, 'CRM-EXTERNO-URL', 'crm-externo-url ']) {
+      expect(analizarArgumentos([...base, '--aplicar', '--confirmo-produccion', otro], ENV_REAL).ok, otro).toBe(false);
+    }
+    expect(analizarArgumentos([...base, '--aplicar', '--confirmo-produccion', 'crm-externo-url'], ENV_REAL).ok).toBe(true);
+    expect(analizarArgumentos([...base], ENV_REAL).ok).toBe(true);
+  });
   it('url-base: valida con urlBaseValida y no se combina con tenant', () => {
     expect(analizarArgumentos(['--proyecto', DEMO, '--url-base', 'https://crm.ejemplo.com'], ENV_EMU).ok).toBe(true);
     for (const u of ['http://crm.ejemplo.com', 'https://127.0.0.1', 'https://crm.ejemplo.com/ruta']) {
@@ -133,6 +142,20 @@ describe('contra el emulador', () => {
     await correr(['--revertir', '--tenant', T, '--aplicar']);
     expect((await db.doc(`crmClaves/${KEY}`).get()).exists).toBe(true);
     expect((await db.doc(`tenants/${T}/crmExterno/destino`).get()).exists).toBe(false);
+  });
+  it('al cambiar la keyId se borra la clave anterior de ESE comercio y nunca la de otro', async () => {
+    const NUEVA = 'clave-de-prueba-02';
+    await correr([...ALTA, '--aplicar']);
+    expect((await correr(['--tenant', T, '--key-id', NUEVA, '--alias', 'crm01', '--aplicar'])).codigo).toBe(0);
+    expect((await db.doc(`crmClaves/${KEY}`).get()).exists).toBe(false);
+    expect((await db.doc(`crmClaves/${NUEVA}`).get()).data()).toMatchObject({ tenantId: T });
+    expect((await db.doc(`tenants/${T}/crmExterno/destino`).get()).data()).toMatchObject({ keyId: NUEVA });
+    // La clave anterior pertenece a otro comercio: no se borra.
+    await db.doc(`crmClaves/${KEY}`).set({ tenantId: OTRO });
+    await db.doc(`tenants/${T}/crmExterno/destino`).set({ keyId: KEY, alias: 'crm01', activo: true });
+    expect((await correr(['--tenant', T, '--key-id', NUEVA, '--alias', 'crm01', '--aplicar'])).codigo).toBe(0);
+    expect((await db.doc(`crmClaves/${KEY}`).get()).data()).toMatchObject({ tenantId: OTRO });
+    await db.doc(`crmClaves/${NUEVA}`).delete();
   });
   it('un comercio inexistente sale con 2', async () => {
     expect((await correr(['--tenant', 'no-existe-nunca', '--key-id', KEY, '--alias', 'crm01', '--aplicar'])).codigo).toBe(2);

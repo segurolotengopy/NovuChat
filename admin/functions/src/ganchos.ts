@@ -16,8 +16,7 @@ export { solicitudDelTurno, montoUtilizable } from './modulos/agenda/solicitudDe
 export { enlaceDeLaCartaDelTurno } from './modulos/catalogo-web/alTurno.js';
 export { catalogoDelTurno as catalogoParaElModelo } from './modulos/productos/alTurno.js';
 export { sigueVigente, vigentesParaElPrompt } from './modulos/campanas/vigentes.js';
-export { eventosCrmDelTurno } from './modulos/crm-externo/alTurno.js';
-export { anotarSalidaCrm } from './modulos/crm-externo/salida.js';
+export { anotarEventosCrmDelTurno } from './modulos/crm-externo/salida.js';
 import { revocarEditorAlQuitarUsuario, revocarEditoresAlCerrarTenant } from './modulos/crm/editoresCrm.js';
 
 /**

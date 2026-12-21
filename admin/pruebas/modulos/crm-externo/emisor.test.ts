@@ -25,7 +25,7 @@ const T = 'emisor-a';
 const OTRO = 'emisor-b';
 const KEY = 'clave-de-prueba-01';
 const EV = 'e'.repeat(64);
-const TEL = '59170000077';
+const TEL = '59100000077';
 const AHORA = Date.UTC(2026, 11, 21, 15);
 const SECRETO = 'secreto-de-prueba-no-real';
 const ref = () => db.doc(`tenants/${T}/salidaCrm/${EV}`);
@@ -91,6 +91,29 @@ describe('envío', () => {
     await sembrar();
     await procesarEventoCrm(deps(falso(200, '{"status":"duplicate_ignored"}').f));
     expect((await estado())['estado']).toBe('duplicado');
+  });
+});
+
+describe('errores y cuerpo acotado', () => {
+  it('el error de red no se relanza crudo: sin cause y con un código fijo', async () => {
+    await sembrar();
+    const crudo = Object.assign(new Error(`fallo hacia https://crm.ejemplo.com con ${TEL}`), { name: 'TypeError', cause: new Error('detalle') });
+    const f = (async () => { throw crudo; }) as unknown as typeof fetch;
+    const e = await procesarEventoCrm(deps(f)).then(() => null, (x: Error) => x);
+    expect(e).not.toBeNull();
+    expect(e!.message).toBe('crm-externo: TypeError');
+    expect(e!.cause).toBeUndefined();
+    expect(e!.message).not.toContain(TEL);
+  });
+  it('lee como máximo 4 KB del cuerpo de la respuesta', async () => {
+    await sembrar();
+    let leidos = 0;
+    const trozo = new TextEncoder().encode('x'.repeat(1024));
+    const cuerpo = new ReadableStream<Uint8Array>({ pull(c) { leidos += 1; c.enqueue(trozo); if (leidos > 100) c.close(); } });
+    const f = (async () => new Response(cuerpo, { status: 202 })) as unknown as typeof fetch;
+    await procesarEventoCrm(deps(f));
+    expect((await estado())['estado']).toBe('enviado');
+    expect(leidos).toBeLessThan(20);
   });
 });
 
