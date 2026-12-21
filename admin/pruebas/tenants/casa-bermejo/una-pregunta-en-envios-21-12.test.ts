@@ -99,4 +99,13 @@ describe('el dato del comercio de los envíos termina en pregunta: el mensaje ll
     const t = hablar(m, ANA, mTexto('¿Tienen billeteras?'));
     expect(textos(t).join(' ')).not.toContain(sinSuPregunta(frase('d.envioBoliviaTu')));
   });
+  it('tanda aparte (21/12/2026): pedido vacío, «¿Cuánto cuesta el envío?» → la oferta de cotizar del código y ninguna pregunta genérica detrás (una sola pregunta)', () => {
+    const m = nuevo();
+    hablar(m, ANA, mTexto('Hola'));
+    const t = hablar(m, ANA, mTexto('¿Cuánto cuesta el envío?'));
+    expect(t.mensajes).toHaveLength(1);
+    expect(textos(t)[0]).toMatch(/cotiz/i);
+    expect(textos(t)[0]).not.toMatch(/¿Qué producto busca/);
+    expect(preguntas(textos(t)[0]!)).toBe(1);
+  });
 });
