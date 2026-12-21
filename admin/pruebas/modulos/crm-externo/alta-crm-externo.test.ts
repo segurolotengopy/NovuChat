@@ -1,0 +1,182 @@
+/** CRM externo: el script de alta. Argumentos y lista blanca (puro) y las tres modalidades contra el emulador. */
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { entornoDelEmulador } from '../../core/entorno-del-hijo.ts';
+
+process.env['FIRESTORE_EMULATOR_HOST'] = `127.0.0.1:${process.env['FIRESTORE_EMULATOR_PORT'] ?? '8231'}`;
+process.env['GCLOUD_PROJECT'] = 'demo-novuchat-pruebas';
+const { analizarArgumentos, comprobarProyecto, ejecutar } = await import('../../../scripts/modulos/crm-externo/alta-crm-externo-logica.mjs');
+const { initializeApp, getApps } = await import('firebase-admin/app');
+if (getApps().length === 0) initializeApp({ projectId: 'demo-novuchat-pruebas' });
+const { getFirestore, FieldValue } = await import('firebase-admin/firestore');
+const db = getFirestore();
+
+const aqui = dirname(fileURLToPath(import.meta.url));
+const SCRIPT = join(aqui, '..', '..', '..', 'scripts', 'modulos', 'crm-externo', 'alta-crm-externo.mjs');
+const EMU = process.env['FIRESTORE_EMULATOR_HOST']!;
+const ENV_EMU = { FIRESTORE_EMULATOR_HOST: EMU };
+const DEMO = 'demo-novuchat-pruebas';
+const STG = 'proyecto-staging-ficticio';
+const PROD = 'proyecto-prod-ficticio';
+const ENV_REAL = { GCP_PROJECT_ID_STAGING: STG, GCP_PROJECT_ID_PROD: PROD };
+const T = 'alta-crm-a';
+const OTRO = 'alta-crm-b';
+const KEY = 'clave-de-prueba-01';
+
+describe('argumentos y lista blanca (puro)', () => {
+  const alta = ['--proyecto', DEMO, '--tenant', T, '--key-id', KEY, '--alias', 'crm01'];
+  it('el emulador solo con demo-* y host local', () => {
+    expect(comprobarProyecto(DEMO, ENV_EMU)).toEqual({ ok: true, entorno: 'emulador' });
+    expect(comprobarProyecto(DEMO, {}).ok).toBe(false);
+    expect(comprobarProyecto(DEMO, { FIRESTORE_EMULATOR_HOST: 'ejemplo.com:80' }).ok).toBe(false);
+  });
+  it('la lista blanca: staging, producción, ajeno, sin variables, iguales, con emulador puesto', () => {
+    expect(comprobarProyecto(STG, ENV_REAL)).toEqual({ ok: true, entorno: 'staging' });
+    expect(comprobarProyecto(PROD, ENV_REAL)).toEqual({ ok: true, entorno: 'produccion' });
+    expect(comprobarProyecto('otro-proyecto-ajeno', ENV_REAL).ok).toBe(false);
+    expect(comprobarProyecto(STG, {}).ok).toBe(false);
+    expect(comprobarProyecto(STG, { GCP_PROJECT_ID_STAGING: STG, GCP_PROJECT_ID_PROD: STG }).ok).toBe(false);
+    expect(comprobarProyecto(STG, { ...ENV_REAL, ...ENV_EMU }).ok).toBe(false);
+    expect(comprobarProyecto(` ${STG}`, ENV_REAL).ok).toBe(false);
+  });
+  it('un alta válida', () => {
+    const r = analizarArgumentos(alta, ENV_EMU);
+    expect(r.ok).toBe(true);
+    expect(r.cfg).toMatchObject({ modo: 'alta', tenant: T, keyId: KEY, alias: 'crm01', aplicar: false, entorno: 'emulador' });
+  });
+  it('NIEGA: key-id, alias y tenant mal formados; opciones repetidas, sueltas y desconocidas', () => {
+    expect(analizarArgumentos(['--proyecto', DEMO, '--tenant', T, '--key-id', 'corta', '--alias', 'crm01'], ENV_EMU).ok).toBe(false);
+    expect(analizarArgumentos(['--proyecto', DEMO, '--tenant', T, '--key-id', KEY, '--alias', 'crm00'], ENV_EMU).ok).toBe(false);
+    expect(analizarArgumentos(['--proyecto', DEMO, '--tenant', 'A,B', '--key-id', KEY, '--alias', 'crm01'], ENV_EMU).ok).toBe(false);
+    expect(analizarArgumentos([...alta, '--tenant', OTRO], ENV_EMU).ok).toBe(false);
+    expect(analizarArgumentos([...alta, 'suelto'], ENV_EMU).ok).toBe(false);
+    expect(analizarArgumentos([...alta, '--inventada=x'], ENV_EMU).ok).toBe(false);
+  });
+  it('NIEGA: contra producción, --aplicar exige --confirmo-produccion igual al tenant', () => {
+    const base = ['--proyecto', PROD, '--tenant', T, '--key-id', KEY, '--alias', 'crm01'];
+    expect(analizarArgumentos(base, ENV_REAL).ok).toBe(true);
+    expect(analizarArgumentos([...base, '--aplicar'], ENV_REAL).ok).toBe(false);
+    expect(analizarArgumentos([...base, '--aplicar', '--confirmo-produccion', OTRO], ENV_REAL).ok).toBe(false);
+    expect(analizarArgumentos([...base, '--aplicar', '--confirmo-produccion', T], ENV_REAL).ok).toBe(true);
+    expect(analizarArgumentos([...alta, '--confirmo-produccion', T], ENV_EMU).ok).toBe(false);
+  });
+  it('NIEGA: los problemas no nombran el proyecto ni la dirección', () => {
+    const r = analizarArgumentos(['--proyecto', 'proyecto-ajeno-secreto', '--url-base', 'http://crm.ejemplo.com'], ENV_REAL);
+    expect(r.ok).toBe(false);
+    expect(JSON.stringify(r)).not.toContain('proyecto-ajeno-secreto');
+    expect(JSON.stringify(r)).not.toContain('crm.ejemplo.com');
+  });
+  it('NIEGA: --url-base contra producción exige el literal crm-externo-url; otro valor se rechaza', () => {
+    const base = ['--proyecto', PROD, '--url-base', 'https://crm.ejemplo.com'];
+    expect(analizarArgumentos([...base, '--aplicar'], ENV_REAL).ok).toBe(false);
+    for (const otro of ['crm-externo', T, 'CRM-EXTERNO-URL', 'crm-externo-url ']) {
+      expect(analizarArgumentos([...base, '--aplicar', '--confirmo-produccion', otro], ENV_REAL).ok, otro).toBe(false);
+    }
+    expect(analizarArgumentos([...base, '--aplicar', '--confirmo-produccion', 'crm-externo-url'], ENV_REAL).ok).toBe(true);
+    expect(analizarArgumentos([...base], ENV_REAL).ok).toBe(true);
+  });
+  it('url-base: valida con urlBaseValida y no se combina con tenant', () => {
+    expect(analizarArgumentos(['--proyecto', DEMO, '--url-base', 'https://crm.ejemplo.com'], ENV_EMU).ok).toBe(true);
+    for (const u of ['http://crm.ejemplo.com', 'https://127.0.0.1', 'https://crm.ejemplo.com/ruta']) {
+      expect(analizarArgumentos(['--proyecto', DEMO, '--url-base', u], ENV_EMU).ok).toBe(false);
+    }
+    expect(analizarArgumentos(['--proyecto', DEMO, '--url-base', 'https://crm.ejemplo.com', '--tenant', T], ENV_EMU).ok).toBe(false);
+  });
+  it('revertir exige tenant y no admite key-id', () => {
+    expect(analizarArgumentos(['--proyecto', DEMO, '--revertir', '--tenant', T], ENV_EMU).ok).toBe(true);
+    expect(analizarArgumentos(['--proyecto', DEMO, '--revertir'], ENV_EMU).ok).toBe(false);
+    expect(analizarArgumentos(['--proyecto', DEMO, '--revertir', '--tenant', T, '--key-id', KEY], ENV_EMU).ok).toBe(false);
+  });
+});
+
+async function limpiar() {
+  for (const t of [T, OTRO]) {
+    await db.doc(`tenants/${t}/crmExterno/destino`).delete();
+    await db.doc(`tenants/${t}`).delete();
+  }
+  await db.doc(`crmClaves/${KEY}`).delete();
+  await db.doc('plataforma/crmExterno').delete();
+}
+const correr = async (args: string[]) => {
+  const a = analizarArgumentos(['--proyecto', DEMO, ...args], ENV_EMU);
+  if (!a.ok) throw new Error(a.problemas.join(';'));
+  const salida: string[] = [];
+  const codigo = await ejecutar(a.cfg, { db, FieldValue, log: (t: string) => salida.push(t) });
+  return { codigo, texto: salida.join('\n') };
+};
+beforeEach(async () => {
+  await limpiar();
+  for (const t of [T, OTRO]) await db.doc(`tenants/${t}`).set({ nombre: t, estado: 'activo', modulos: [] });
+});
+afterAll(limpiar);
+
+describe('contra el emulador', () => {
+  const ALTA = ['--tenant', T, '--key-id', KEY, '--alias', 'crm01'];
+  it('el modo seco no escribe y sale con 1', async () => {
+    const r = await correr(ALTA);
+    expect(r.codigo).toBe(1);
+    expect((await db.doc(`crmClaves/${KEY}`).get()).exists).toBe(false);
+    expect((await db.doc(`tenants/${T}/crmExterno/destino`).get()).exists).toBe(false);
+  });
+  it('--aplicar escribe la clave y el destino; repetir da 0 sin cambios', async () => {
+    expect((await correr([...ALTA, '--aplicar'])).codigo).toBe(0);
+    expect((await db.doc(`crmClaves/${KEY}`).get()).data()).toMatchObject({ tenantId: T });
+    expect((await db.doc(`tenants/${T}/crmExterno/destino`).get()).data()).toMatchObject({ keyId: KEY, alias: 'crm01', activo: true });
+    expect((await correr(ALTA)).codigo).toBe(0);
+  });
+  it('NIEGA: un keyId de otro tenant sale con 2 y no escribe', async () => {
+    await db.doc(`crmClaves/${KEY}`).set({ tenantId: OTRO });
+    const r = await correr([...ALTA, '--aplicar']);
+    expect(r.codigo).toBe(2);
+    expect((await db.doc(`crmClaves/${KEY}`).get()).data()).toMatchObject({ tenantId: OTRO });
+    expect((await db.doc(`tenants/${T}/crmExterno/destino`).get()).exists).toBe(false);
+  });
+  it('--revertir borra el destino y la clave de ese tenant, y no toca la de otro', async () => {
+    await correr([...ALTA, '--aplicar']);
+    expect((await correr(['--revertir', '--tenant', T, '--aplicar'])).codigo).toBe(0);
+    expect((await db.doc(`crmClaves/${KEY}`).get()).exists).toBe(false);
+    expect((await db.doc(`tenants/${T}/crmExterno/destino`).get()).exists).toBe(false);
+    await db.doc(`crmClaves/${KEY}`).set({ tenantId: OTRO });
+    await db.doc(`tenants/${T}/crmExterno/destino`).set({ keyId: KEY, alias: 'crm01', activo: true });
+    await correr(['--revertir', '--tenant', T, '--aplicar']);
+    expect((await db.doc(`crmClaves/${KEY}`).get()).exists).toBe(true);
+    expect((await db.doc(`tenants/${T}/crmExterno/destino`).get()).exists).toBe(false);
+  });
+  it('al cambiar la keyId se borra la clave anterior de ESE comercio y nunca la de otro', async () => {
+    const NUEVA = 'clave-de-prueba-02';
+    await correr([...ALTA, '--aplicar']);
+    expect((await correr(['--tenant', T, '--key-id', NUEVA, '--alias', 'crm01', '--aplicar'])).codigo).toBe(0);
+    expect((await db.doc(`crmClaves/${KEY}`).get()).exists).toBe(false);
+    expect((await db.doc(`crmClaves/${NUEVA}`).get()).data()).toMatchObject({ tenantId: T });
+    expect((await db.doc(`tenants/${T}/crmExterno/destino`).get()).data()).toMatchObject({ keyId: NUEVA });
+    // La clave anterior pertenece a otro comercio: no se borra.
+    await db.doc(`crmClaves/${KEY}`).set({ tenantId: OTRO });
+    await db.doc(`tenants/${T}/crmExterno/destino`).set({ keyId: KEY, alias: 'crm01', activo: true });
+    expect((await correr(['--tenant', T, '--key-id', NUEVA, '--alias', 'crm01', '--aplicar'])).codigo).toBe(0);
+    expect((await db.doc(`crmClaves/${KEY}`).get()).data()).toMatchObject({ tenantId: OTRO });
+    await db.doc(`crmClaves/${NUEVA}`).delete();
+  });
+  it('un comercio inexistente sale con 2', async () => {
+    expect((await correr(['--tenant', 'no-existe-nunca', '--key-id', KEY, '--alias', 'crm01', '--aplicar'])).codigo).toBe(2);
+  });
+  it('--url-base escribe plataforma/crmExterno y la salida no imprime la dirección', async () => {
+    const r1 = await correr(['--url-base', 'https://crm.ejemplo.com/']);
+    expect(r1.codigo).toBe(1);
+    expect((await db.doc('plataforma/crmExterno').get()).exists).toBe(false);
+    const r2 = await correr(['--url-base', 'https://crm.ejemplo.com/', '--aplicar']);
+    expect(r2.codigo).toBe(0);
+    expect((await db.doc('plataforma/crmExterno').get()).data()?.['urlBase']).toBe('https://crm.ejemplo.com');
+    expect(r1.texto + r2.texto).not.toContain('crm.ejemplo.com');
+    expect((await correr(['--url-base', 'https://crm.ejemplo.com'])).codigo).toBe(0);
+  });
+  it('el programa real: sin argumentos sale con 2; en seco contra el emulador sale con 1 y no imprime la dirección', () => {
+    const sin = spawnSync(process.execPath, [SCRIPT], { env: entornoDelEmulador(EMU), encoding: 'utf8' });
+    expect(sin.status).toBe(2);
+    const seco = spawnSync(process.execPath, [SCRIPT, '--proyecto', DEMO, '--url-base', 'https://crm.ejemplo.com'], { env: entornoDelEmulador(EMU), encoding: 'utf8' });
+    expect(seco.status).toBe(1);
+    expect(seco.stdout + seco.stderr).not.toContain('crm.ejemplo.com');
+    expect(seco.stdout).toContain('emulador');
+  });
+});

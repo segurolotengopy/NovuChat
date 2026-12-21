@@ -2862,6 +2862,14 @@ service cloud.firestore {
       match /salida/{clave} {
         allow read, write: if false;
       }
+
+      // Módulo crm-externo: bandeja de salida hacia el CRM (teléfono y nombre, TTL 7 días) y su destino. Solo el servidor.
+      match /salidaCrm/{eventoId} {
+        allow read, write: if false;
+      }
+      match /crmExterno/{documento} {
+        allow read, write: if false;
+      }
     }
 
     // =========================================================================
@@ -3123,6 +3131,11 @@ service cloud.firestore {
     // escribe SOLO esa callable, con el SDK Admin, dentro de la transacción que crea el mensaje. Ni la
     // persona, ni la ingesta, ni el propietario: quien pudiera borrar su contador se quitaría el tope.
     match /topesDeEnvio/{contador} {
+      allow read, write: if false;
+    }
+
+    // /crmClaves/{keyId}: qué comercio es dueño de cada clave del CRM externo. Lo escribe solo el script de alta.
+    match /crmClaves/{keyId} {
       allow read, write: if false;
     }
 

@@ -1,0 +1,200 @@
+/**
+ * ALTA DEL CRM EXTERNO: la lógica del script (pura, o con la base inyectada). Seco por omisión.
+ *
+ * Tres modos (ver `alta-crm-externo.mjs`):
+ *   · `--tenant <id> --key-id <k> --alias crm01`   destino de un comercio + dueño de la clave
+ *   · `--url-base <url>`                           dirección del CRM en `plataforma/crmExterno`
+ *   · `--revertir --tenant <id>`                   borra el destino y la clave de ese comercio
+ *
+ * Salvaguardas copiadas de `scripts/plataforma/aplicar-modulos-tenant.mjs`: lista blanca de proyectos por
+ * `GCP_PROJECT_ID_STAGING` y `GCP_PROJECT_ID_PROD`; el emulador solo con `demo-*` y `FIRESTORE_EMULATOR_HOST`
+ * local; contra producción, `--aplicar` exige `--confirmo-produccion <tenant>`. NUNCA imprime el id del proyecto,
+ * la dirección del CRM ni un secreto. Salidas: 0 (hecho o sin cambios), 1 (el seco encontró cambios),
+ * 2 (uso o salvaguarda), 3 (error de ejecución).
+ */
+import { RE_ALIAS, RE_KEY_ID, urlBaseValida } from '../../../functions/src/modulos/crm-externo/contrato.ts';
+
+const ID_TENANT = /^[a-z0-9][a-z0-9-]{2,59}$/;
+const ID_PROYECTO_REAL = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
+const ID_PROYECTO_DEMO = /^demo-[a-z0-9-]{1,40}$/;
+const HOST_LOCAL = /^(127\.0\.0\.1|localhost|\[::1\]):[0-9]{1,5}$/;
+const VARIABLES_DE_EMULADOR = [
+  'FIRESTORE_EMULATOR_HOST', 'FIREBASE_AUTH_EMULATOR_HOST', 'FIREBASE_STORAGE_EMULATOR_HOST',
+  'STORAGE_EMULATOR_HOST', 'FIREBASE_EMULATOR_HUB',
+];
+const CON_VALOR = ['proyecto', 'tenant', 'key-id', 'alias', 'url-base', 'confirmo-produccion'];
+const BANDERAS = ['aplicar', 'revertir'];
+
+export const USO = '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --tenant <id> --key-id <k> --alias crm01 [--aplicar] [--confirmo-produccion <tenant>]\n'
+  + '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --url-base <url> [--aplicar] [--confirmo-produccion crm-externo-url]\n'
+  + '  node scripts/modulos/crm-externo/alta-crm-externo.mjs --proyecto <id> --revertir --tenant <id> [--aplicar] [--confirmo-produccion <tenant>]';
+
+/** Devuelve `{ ok, entorno, motivo }`; `entorno` es `staging`, `produccion` o `emulador`. Nunca imprime el id. */
+export function comprobarProyecto(proyecto, env = process.env) {
+  if (typeof proyecto !== 'string' || proyecto === '') return { ok: false, motivo: 'falta --proyecto' };
+  const v = (k) => (typeof env[k] === 'string' ? env[k].trim() : '');
+  const hayEmulador = VARIABLES_DE_EMULADOR.some((k) => env[k] !== undefined);
+  if (proyecto.startsWith('demo-')) {
+    if (!ID_PROYECTO_DEMO.test(proyecto)) return { ok: false, motivo: 'el id del proyecto demo no tiene la forma exacta' };
+    if (!HOST_LOCAL.test(v('FIRESTORE_EMULATOR_HOST'))) return { ok: false, motivo: 'un proyecto demo-* solo se usa contra el emulador: falta FIRESTORE_EMULATOR_HOST local' };
+    return { ok: true, entorno: 'emulador' };
+  }
+  if (!ID_PROYECTO_REAL.test(proyecto)) return { ok: false, motivo: 'el id del proyecto no tiene la forma exacta' };
+  if (hayEmulador) return { ok: false, motivo: 'hay variables de emulador puestas y el proyecto no es demo-*: se rechaza por ambiguo' };
+  const staging = v('GCP_PROJECT_ID_STAGING');
+  const prod = v('GCP_PROJECT_ID_PROD');
+  if (!staging) return { ok: false, motivo: 'falta GCP_PROJECT_ID_STAGING: la lista blanca de proyectos está incompleta' };
+  if (!prod) return { ok: false, motivo: 'falta GCP_PROJECT_ID_PROD: la lista blanca de proyectos está incompleta' };
+  if (!ID_PROYECTO_REAL.test(staging) || !ID_PROYECTO_REAL.test(prod)) return { ok: false, motivo: 'la lista blanca de proyectos no tiene la forma de un id de proyecto' };
+  if (staging === prod) return { ok: false, motivo: 'GCP_PROJECT_ID_STAGING y GCP_PROJECT_ID_PROD son iguales' };
+  if (proyecto === prod) return { ok: true, entorno: 'produccion' };
+  if (proyecto === staging) return { ok: true, entorno: 'staging' };
+  return { ok: false, motivo: 'el proyecto no es ninguno de la lista blanca' };
+}
+
+/** Lee y valida los argumentos. Los problemas nunca incluyen el proyecto, la dirección ni valores desconocidos. */
+export function analizarArgumentos(argv, env = process.env) {
+  const problemas = [];
+  const valores = { __proto__: null };
+  const banderas = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (typeof a !== 'string' || !a.startsWith('--')) { problemas.push('argumento suelto (sin su opción)'); continue; }
+    const nombre = a.slice(2);
+    if (BANDERAS.includes(nombre)) {
+      if (banderas.includes(nombre)) problemas.push(`opción repetida: --${nombre}`);
+      banderas.push(nombre);
+    } else if (CON_VALOR.includes(nombre)) {
+      if (nombre in valores) problemas.push(`opción repetida: --${nombre}`);
+      const valor = argv[i + 1];
+      if (valor === undefined || valor.startsWith('--')) { problemas.push(`--${nombre} sin valor`); continue; }
+      valores[nombre] = valor;
+      i += 1;
+    } else {
+      problemas.push(`opción desconocida: ${a.split('=')[0].slice(0, 40)}`);
+    }
+  }
+  const aplicar = banderas.includes('aplicar');
+  const revertir = banderas.includes('revertir');
+  const proyecto = valores['proyecto'];
+  const tenant = valores['tenant'];
+  const keyId = valores['key-id'];
+  const alias = valores['alias'];
+  const urlBase = valores['url-base'];
+  const confirmo = valores['confirmo-produccion'];
+
+  const proy = proyecto === undefined ? { ok: false } : comprobarProyecto(proyecto, env);
+  if (proyecto === undefined) problemas.push('falta --proyecto');
+  else if (!proy.ok) problemas.push(proy.motivo);
+
+  let modo;
+  if (urlBase !== undefined) {
+    modo = 'url';
+    if (revertir) problemas.push('--revertir no se combina con --url-base');
+    if (tenant !== undefined || keyId !== undefined || alias !== undefined) problemas.push('--url-base no se combina con --tenant, --key-id ni --alias');
+    if (!urlBaseValida(urlBase).ok) problemas.push('--url-base inválida (https, sin IP literal, puerto, credenciales, ruta ni consulta)');
+  } else if (revertir) {
+    modo = 'revertir';
+    if (keyId !== undefined || alias !== undefined) problemas.push('--revertir no admite --key-id ni --alias');
+  } else {
+    modo = 'alta';
+    if (keyId === undefined) problemas.push('falta --key-id');
+    else if (!RE_KEY_ID.test(keyId)) problemas.push('--key-id inválido (8 a 64 letras, dígitos, guion o guion bajo)');
+    if (alias === undefined) problemas.push('falta --alias');
+    else if (!RE_ALIAS.test(alias)) problemas.push('--alias inválido (crm01 a crm99)');
+  }
+  if (modo !== 'url') {
+    if (tenant === undefined) problemas.push('falta --tenant');
+    else if (tenant.includes(',')) problemas.push('--tenant admite UN solo comercio por corrida');
+    else if (!ID_TENANT.test(tenant)) problemas.push('--tenant inválido');
+  }
+  // Con `--url-base` no hay comercio: contra producción se exige el literal `crm-externo-url`, y cualquier otro valor se rechaza.
+  const confirmoEsperado = modo === 'url' ? 'crm-externo-url' : tenant;
+  if (confirmo !== undefined) {
+    if (proy.ok && proy.entorno !== 'produccion') problemas.push('--confirmo-produccion solo se usa contra producción');
+    else if (proy.ok && confirmo !== confirmoEsperado) {
+      problemas.push(modo === 'url' ? '--confirmo-produccion debe ser exactamente crm-externo-url' : '--confirmo-produccion no coincide con --tenant');
+    }
+  } else if (proy.ok && proy.entorno === 'produccion' && aplicar) {
+    problemas.push(modo === 'url'
+      ? 'contra producción, --aplicar exige --confirmo-produccion crm-externo-url'
+      : 'contra producción, --aplicar exige --confirmo-produccion <tenant> (igual a --tenant)');
+  }
+  if (problemas.length) return { ok: false, problemas };
+  return { ok: true, cfg: { proyecto, entorno: proy.entorno, modo, tenant, keyId, alias, urlBase, aplicar, revertir } };
+}
+
+/**
+ * Ejecuta el modo. `deps`: `{ db, FieldValue, log }`. Devuelve el código de salida. No imprime la dirección ni
+ * el id del proyecto: solo el entorno (`staging`, `produccion` o `emulador`).
+ */
+export async function ejecutar(cfg, deps) {
+  const { db, FieldValue } = deps;
+  const log = deps.log ?? ((t) => process.stdout.write(`${t}\n`));
+  log(`\n  Entorno: ${cfg.entorno}. Modo: ${cfg.modo}. ${cfg.aplicar ? 'APLICAR' : 'SECO (no escribe)'}.`);
+
+  if (cfg.modo === 'url') {
+    const v = urlBaseValida(cfg.urlBase);
+    if (!v.ok) { log('  ✗ dirección inválida'); return 2; }
+    const ref = db.doc('plataforma/crmExterno');
+    const actual = (await ref.get()).data()?.urlBase;
+    const igual = actual === v.base;
+    log(igual ? '  La dirección del CRM ya es esa: sin cambios.' : '  Se escribiría la dirección del CRM (no se muestra).');
+    if (igual) return 0;
+    if (!cfg.aplicar) return 1;
+    await ref.set({ urlBase: v.base, actualizadoEn: FieldValue.serverTimestamp() });
+    log('  ✓ Dirección del CRM escrita.');
+    return 0;
+  }
+
+  const refDestino = db.doc(`tenants/${cfg.tenant}/crmExterno/destino`);
+
+  if (cfg.modo === 'revertir') {
+    const destino = (await refDestino.get()).data();
+    const keyId = destino?.keyId;
+    const claveRef = typeof keyId === 'string' && RE_KEY_ID.test(keyId) ? db.doc(`crmClaves/${keyId}`) : null;
+    const clave = claveRef ? (await claveRef.get()) : null;
+    const claveEsDelTenant = Boolean(clave?.exists && clave.data()?.tenantId === cfg.tenant);
+    if (!destino && !claveEsDelTenant) { log('  Nada que revertir: sin cambios.'); return 0; }
+    log(`  Se borraría el destino${claveEsDelTenant ? ' y la clave de este comercio' : ''}.`);
+    if (!cfg.aplicar) return 1;
+    await db.runTransaction(async (tx) => {
+      if (claveRef && claveEsDelTenant) {
+        const c = await tx.get(claveRef);
+        if (c.exists && c.data()?.tenantId === cfg.tenant) tx.delete(claveRef);
+      }
+      tx.delete(refDestino);
+    });
+    log('  ✓ Revertido.');
+    return 0;
+  }
+
+  // alta
+  const ficha = (await db.doc(`tenants/${cfg.tenant}`).get());
+  if (!ficha.exists) { log('  ✗ el comercio no existe en este entorno.'); return 2; }
+  const claveRef = db.doc(`crmClaves/${cfg.keyId}`);
+  const clave = (await claveRef.get()).data();
+  if (clave && clave.tenantId !== cfg.tenant) { log('  ✗ esa clave ya pertenece a otro comercio: no se escribe nada.'); return 2; }
+  const destino = (await refDestino.get()).data();
+  const anterior = typeof destino?.keyId === 'string' && destino.keyId !== cfg.keyId && RE_KEY_ID.test(destino.keyId) ? destino.keyId : null;
+  const igual = Boolean(clave) && destino?.keyId === cfg.keyId && destino?.alias === cfg.alias && destino?.activo === true;
+  log(igual ? '  El destino ya está así: sin cambios.' : '  Se escribiría la clave y el destino del comercio.');
+  if (igual) return 0;
+  if (!cfg.aplicar) return 1;
+  let ajena = false;
+  await db.runTransaction(async (tx) => {
+    const c = (await tx.get(claveRef)).data();
+    if (c && c.tenantId !== cfg.tenant) { ajena = true; return; }
+    // Al cambiar la keyId del comercio, su clave anterior se borra en la misma transacción (nunca la de otro comercio).
+    if (anterior !== null) {
+      const refAnterior = db.doc(`crmClaves/${anterior}`);
+      const ant = (await tx.get(refAnterior)).data();
+      if (ant && ant.tenantId === cfg.tenant) tx.delete(refAnterior);
+    }
+    if (!c) tx.set(claveRef, { tenantId: cfg.tenant, creadoEn: FieldValue.serverTimestamp() });
+    tx.set(refDestino, { keyId: cfg.keyId, alias: cfg.alias, activo: true, actualizadoEn: FieldValue.serverTimestamp() });
+  });
+  if (ajena) { log('  ✗ esa clave ya pertenece a otro comercio: no se escribió nada.'); return 2; }
+  log('  ✓ Clave y destino escritos.');
+  return 0;
+}
