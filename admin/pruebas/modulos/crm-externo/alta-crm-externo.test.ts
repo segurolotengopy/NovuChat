@@ -3,6 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { entornoDelEmulador } from '../../core/entorno-del-hijo.ts';
 
 process.env['FIRESTORE_EMULATOR_HOST'] = `127.0.0.1:${process.env['FIRESTORE_EMULATOR_PORT'] ?? '8231'}`;
 process.env['GCLOUD_PROJECT'] = 'demo-novuchat-pruebas';
@@ -171,10 +172,9 @@ describe('contra el emulador', () => {
     expect((await correr(['--url-base', 'https://crm.ejemplo.com'])).codigo).toBe(0);
   });
   it('el programa real: sin argumentos sale con 2; en seco contra el emulador sale con 1 y no imprime la dirección', () => {
-    const env = { ...process.env, ...ENV_EMU };
-    const sin = spawnSync('node', [SCRIPT], { env, encoding: 'utf8' });
+    const sin = spawnSync(process.execPath, [SCRIPT], { env: entornoDelEmulador(EMU), encoding: 'utf8' });
     expect(sin.status).toBe(2);
-    const seco = spawnSync('node', [SCRIPT, '--proyecto', DEMO, '--url-base', 'https://crm.ejemplo.com'], { env, encoding: 'utf8' });
+    const seco = spawnSync(process.execPath, [SCRIPT, '--proyecto', DEMO, '--url-base', 'https://crm.ejemplo.com'], { env: entornoDelEmulador(EMU), encoding: 'utf8' });
     expect(seco.status).toBe(1);
     expect(seco.stdout + seco.stderr).not.toContain('crm.ejemplo.com');
     expect(seco.stdout).toContain('emulador');
