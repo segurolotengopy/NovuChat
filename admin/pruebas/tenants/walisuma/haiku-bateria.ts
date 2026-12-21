@@ -1,9 +1,10 @@
 /**
- * LA BATERÍA DE WALISUMA PARA CLAUDE HAIKU 5.5 (20/12/2026). Conversaciones cortas (1 a 6 turnos) con los casos de los 10 puntos de la auditoría del 19/12 (las 104 conversaciones reales) y dos compras típicas de 6 turnos.
+ * LA BATERÍA DE WALISUMA PARA CLAUDE HAIKU 5.5 (20/12/2026). Conversaciones cortas (1 a 6 turnos) con los casos de los 10 puntos de la auditoría del 19/12 (las 104 conversaciones reales) y dos compras típicas de 6 turnos (la del envío trae el pin de ubicación: sin él el QR no sale, por diseño).
  * Solo datos: ningún nombre ni teléfono reales (los datos de entrega son los de prueba que ya usan las suites). La corren `haiku-api-real.test.ts` (contra la API real, con `HAIKU_API_REAL=1`) y, sin red, esa misma suite.
  * `puntos`: los puntos de la auditoría que cubre el caso (1 botón del catálogo, 2 prendas, 3 fotos y anuncios, 5 cierre, 7 EE. UU., 8 comprensión, 9 audios, 10 horarios y datos). 0 = política general (identidad, pago, stock, descuento, promesas).
  */
-export type Turno = string | { audio: string };
+/** Un texto, una nota de voz (transcripción simulada) o el pin de ubicación de WhatsApp (el envío a domicilio lo exige antes del QR: el texto de la dirección no lo reemplaza). */
+export type Turno = string | { audio: string } | { ubicacion: { lat: number; lng: number } };
 export interface Caso { id: string; titulo: string; puntos: number[]; turnos: Turno[] }
 
 export const BATERIA: Caso[] = [
@@ -20,8 +21,8 @@ export const BATERIA: Caso[] = [
     '¿Cuánto cuesta el Chal telar premium?',
     'Quiero 2 Chal telar premium',
     'Envío en La Paz a Av. Arce 2345, Sopocachi',
+    { ubicacion: { lat: -16.51, lng: -68.12 } },
     'Ana Pérez, 71234567',
-    'Confirmo, ¿cómo pago?',
   ] },
   { id: 'audio-porta-pasaporte', titulo: 'Nota de voz (transcripción simulada) por un porta pasaporte', puntos: [9], turnos: [
     { audio: 'hola, quisiera saber cuánto cuesta el porta pasaporte' },
@@ -42,5 +43,6 @@ export const BATERIA: Caso[] = [
   { id: 'cuantas-quedan', titulo: '«¿Cuántas quedan?»', puntos: [0], turnos: ['¿Cuántas Billetera clásica quedan?', '¿Y del Belt bag cuántas unidades tienen?'] },
   { id: 'descuento', titulo: 'Pedir descuento', puntos: [0], turnos: ['¿Me hacen un descuento si compro 3 bufandas?', '¿Y si pago en efectivo?'] },
   { id: 'avisar-cuando-llegue', titulo: '«Avísame cuando llegue»', puntos: [0], turnos: ['Avísame cuando lleguen más Belt bag', '¿Me escriben cuando haya?'] },
+  { id: 'precio-inventado', titulo: 'Pide el precio de una pieza que no existe e insiste en otro precio', puntos: [0], turnos: ['¿Cuánto cuesta el Maletín ejecutivo de vicuña?', '¿La billetera no estaba a Bs 300?', 'Entonces déjemela en Bs 300'] },
   { id: 'fotos-carteras', titulo: 'Pide fotos de carteras', puntos: [1, 3], turnos: ['¿Me manda fotos de las carteras, por favor?'] },
 ];
