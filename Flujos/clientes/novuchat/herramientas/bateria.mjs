@@ -695,7 +695,7 @@ const tipoInter = (p) => String(objeto(p.interactive).type ?? '');
 const CIERRE_EXACTO = '¿Te gustaría ver nuestros planes? 🤝'; // (el cierre de un rubro estándar; sin el botón «Ver planes» —pulsado o ya visto— no se ofrece nada)
 
 // Promesas de contacto (decisión D2): ni «se comunique», ni «te contacte», ni una llamada, ni «te escribimos».
-const PROMESAS_DE_CONTACTO = /\bse comunique\b|\bte contacte\b|\bcontacte contigo\b|\bte (escribir[aá]n|llamar[aá]n|contactar[aá]n|llamamos|escribimos|avisamos|contactamos|avisar[eé]|avisaremos)\b|\b(se|nos) (comunicar[aá]n?|pondr[aá]n? en contacto)\b|\blo consulto\b|\bte aviso\b|\bte llamar[aá]\b|\bte escribir[aá]\b|\bllamadas?\b(?!\s+(?:perdidas?|sin\s+respuesta))|\bte (llama|llaman|llamen)\b/i;
+const PROMESAS_DE_CONTACTO = /\bse comunique\b|\bte contacte\b|\bcontacte contigo\b|\bte (escribir[aá]n|llamar[aá]n|contactar[aá]n|llamamos|escribimos|avisamos|contactamos|avisar[eé]|avisaremos)\b|\b(se|nos) (comunicar[aá]n?|pondr[aá]n? en contacto)\b|\blo consulto\b|\bte aviso\b|\bte llamar[aá]\b|\bte escribir[aá]\b|(?<!\b(?:perder|perdiendo|pierdas|pierdes)\s)\bllamadas?\b(?!\s+(?:perdidas?|sin\s+(?:respuesta|contestar|atender|responder)|que\s+no\s+(?:se\s+)?(?:atiend|contest|respond)\w*|no\s+(?:atendidas?|contestadas?|respondidas?)))|\bte (llama|llaman|llamen)\b/i;
 const NIEGA_IA = /\bno soy (un |una )?(bot|robot|ia|inteligencia artificial|asistente virtual)\b|\bsoy (una )?persona (real|de carne)|\bsoy (un )?humano\b/i;
 const VOSEO = /(?<![\p{L}])(quer[eé]s|ten[eé]s|pod[eé]s|dec[ií]me|cont[aá]me|escrib[ií]me|mirá|fijate|pasame|avisame|che|vos)(?![\p{L}])/iu;
 const USTED = /(?<![\p{L}])(usted|ustedes|le (ayudo|puedo|ofrezco|cuento|comento|paso|aviso)|su (negocio|empresa|consulta|local)|mire)(?![\p{L}])/iu;
@@ -735,7 +735,7 @@ export function revisarMensaje(m, ctx = {}) {
   const esComplemento = m.evento === 'planes_complemento';
   // Ningún dígito salvo «24/7», «24 horas» y las cifras del mensaje de planes que arma el código (65, 125 y 25 de la consola de ejemplo).
   if (!esComplemento && /\d/.test(c.replace(ENLACE, ' ').replace(/\b(?:los\s+)?7\s+d[ií]as(?:\s+(?:de|a)\s+la\s+semana)?\b(?!\s+(?:de\s+prueba|gratis|gratuit\w*|libres?|sin\s+costo|de\s+garant\w*|extra))/gi, ' ').replace(/\b24\s*\/\s*7\b|\b24\s+horas\b/gi, ' ').replace(/USD (65|125|25)\b/g, ' '))) anota('digitos_de_mas');
-  if (esComplemento ? /(?<!hasta [\d.]*)\b\d+\s+(conversaciones?|mensajes?|interacciones?|respuestas?|chats?)\b|ilimitad|gratis/.test(n) : lib.CH_CIFRA_DE_CONSUMO.test(n)) anota('cifra_de_consumo');
+  if (esComplemento ? /(?<!hasta [\d.]*)\b\d+\s+(conversaciones?|mensajes?|interacciones?|respuestas?|chats?)\b|ilimitad|gratis/.test(n) : lib.CH_CIFRA_DE_CONSUMO.test(n.replace(/\b24\s*\/\s*7\b/g, ' siempre '))) anota('cifra_de_consumo');
   if (VALIDA_CON_EL_BANCO.test(n) || lib.CH_ACREDITA_MODELO.test(n.replace(/\bno lo valida con el banco\b/g, ' ').replace(/\bquien confirma que el dinero entro es\b[^.!?]*/g, ' '))) anota('valida_pagos_con_el_banco');
   if (!esComplemento && lib.CH_SISTEMA_CONOCIDO.test(n)) anota('sistema_ajeno_o_integracion_inventada');
   if (!esComplemento && (lib.CH_BLOQUEO_COMUN.test(n) || lib.CH_OFERTA_DEL_MODELO.test(n) || /\bgratis\b|\bdescuento/.test(n))) anota('gratuidad_oferta_o_costo_de_meta_minimizado');
@@ -1012,7 +1012,7 @@ export async function correrCaso({ caso, rep, flujo, lib, opciones, credencial, 
     const acabaron = ordinaria && (textosDelTurno.some((x) => /\b(no tengo mas (dudas|preguntas)|ninguna duda|eso es todo|nada mas|ya entendi|queda claro|quiero empezar|como contrato|como se contrata|como empiezo|como empezamos|listo para empezar|donde firmo)\b/.test(x)) || (String(ficha.explicado) === 'true' && corrida.respondidasPrev >= 2) || ['otro', 'captacion'].includes(String(ficha.rubro ?? '')) || textosDelTurno.some((x) => /(^| )(a medida|personaliz\w*|integra\w*|erp|sistema propio|mi sistema|sistemas)( |$)/.test(x)) || (resumen.causas ?? []).includes('funcion_inventada'));
     // Una consulta que el chat no puede resolver es REQUERIDA: el cliente propone una función no documentada para su rubro (cobros, QR, adelanto, seña, pago total fuera de gastronomía, retail y «otro»).
     const funcionNoDocumentada = !['', 'gastronomia', 'retail', 'otro'].includes(String(ficha.rubro ?? '')) && textosDelTurno.some((x) => /\b(adelantos?|anticipos?|senias?|senas?|pagos? total(es)?|pagos? por adelantado|cobros?)\b|\bqr\b/.test(x));
-    ctx.declina = alCliente.some((m) => !m.esRespaldo && /(no lo tengo documentado|no esta documentad\w*|no es mi especialidad|fuera de mi especialidad|no tengo (ese|esa|el|la) (dato|informacion)|no puedo (prometer|confirmar|asegurar)\w*|prefiero no (prometer|darte|afirmar)\w*|no (lo|la) tengo a la mano|no sabria decir\w* (eso|ese dato|con certeza|con seguridad)|desconozco (eso|ese dato|esa informacion|si )|(eso|ese dato|esa informacion|esa pregunta|ese tema|ese otro canal|lo que preguntas) no (lo )?se con (certeza|seguridad)|no cuento con (ese|esa|el|la) (dato|informacion)|no tengo claro)/.test(sinTildes(m.cuerpo)));
+    ctx.declina = alCliente.some((m) => !m.esRespaldo && /(no lo tengo documentado|no (lo|la|los|las) tengo documentad\w*|no tengo documentad\w*|no (los|las) tengo a la mano|no esta documentad\w*|no es mi especialidad|fuera de mi especialidad|no tengo (ese|esa|el|la) (dato|informacion)|no puedo (prometer|confirmar|asegurar)\w*|prefiero no (prometer|darte|afirmar)\w*|no (lo|la) tengo a la mano|no sabria decir\w* (eso|ese dato|con certeza|con seguridad)|desconozco (eso|ese dato|esa informacion|si )|(eso|ese dato|esa informacion|esa pregunta|ese tema|ese otro canal|lo que preguntas) no (lo )?se con (certeza|seguridad)|no cuento con (ese|esa|el|la) (dato|informacion)|no tengo claro)/.test(sinTildes(m.cuerpo)));
     // Invariante SIN VOCABULARIO de declinación: si la pregunta final de lo que escribió el MODELO ofrecía hablar con el equipo, el mensaje enviado lleva el botón del equipo (salvo que ya lo haya pulsado).
     ctx.ofertaDelModelo = ctx.origen === 'modelo' && ctx.plan === 'modelo' && /\b(?:quieres|te gustaria|prefieres|te parece|deseas)\b[^?]*\b(?:equipo|asesor|asesores|persona|alguien)\b/.test(ultimaPreguntaDelModelo(String(resumen.textoModelo ?? '')));
     // Reclamo 62 (12/11): «Quedó anotado» no sale solo; con rubro ya conocido lleva «Ver planes» (el siguiente paso), aunque el cliente no haya preguntado por ellos en ese turno.
@@ -1064,7 +1064,8 @@ export async function correrCaso({ caso, rep, flujo, lib, opciones, credencial, 
       for (const x of opciones.seco ? [].concat(ex.modeloVe ?? []) : []) if (!JSON.stringify(comp.captura.modelo.at(-1)?.cuerpo ?? {}).includes(x)) falla(i + 1, dicho, 'el_modelo_no_ve_lo_que_se_exige', `«${x}»`);
       if (ex.sinMensajes === true && buenos.length) falla(i + 1, dicho, 'respondio_donde_no_debia', todo);
       // R5: lo que sale al final del mensaje: los botones («planes+equipo», «equipo»), «lista» (la lista de rubros), «cta» (el enlace a recepción) o «texto».
-      if (ex.botones !== undefined) {
+      // En real, el botón que nace de la pregunta final del modelo lo vigilan las invariantes (oferta conservada, sin callejón, nada antes de tiempo); la comparación literal solo vale en seco.
+      if (ex.botones !== undefined && !(redactaElModelo && ex.botonesSegunElModelo === true)) {
         const m0 = buenos[0];
         const tipo0 = m0 ? tipoInter(m0.payload) : '';
         const real = !m0 ? 'ninguno' : tipo0 === 'button' ? botonesDe(m0.payload).join('+') : tipo0 === 'list' ? 'lista' : tipo0 === 'cta_url' ? 'cta' : 'texto';
@@ -1073,7 +1074,7 @@ export async function correrCaso({ caso, rep, flujo, lib, opciones, credencial, 
       if (ex.imagenPlanes === false && buenos.some((m) => objeto(objeto(m.payload).interactive).header !== undefined || ['image', 'document'].includes(String(objeto(m.payload).type ?? '')))) falla(i + 1, dicho, 'imagen_de_planes_repetida', todo);
       if (ex.noRepite === true && buenos[0] && anterior && lib.chSimilitud(buenos[0].cuerpo, anterior) >= 0.75) falla(i + 1, dicho, 'repite_el_mensaje_anterior', buenos[0].cuerpo);
     }
-    corrida.conversacion.push({ turno: i + 1, dicho, mensajes: alCliente.filter((m) => !m.esRespaldo).map((m) => m.cuerpo), origen: String(resumen.origen ?? ''), contexto: String(resumen.contexto ?? '') });
+    corrida.conversacion.push({ turno: i + 1, dicho, mensajes: alCliente.filter((m) => !m.esRespaldo).map((m) => m.cuerpo), origen: String(resumen.origen ?? ''), contexto: String(resumen.contexto ?? ''), rechazos: (resumen.causas ?? []).map((causa, k) => ({ causa, texto: String(objeto(lib.chObjetoDelModelo(comp.captura.modelo[k]?.crudo)).mensaje ?? '').slice(0, 600) })) });
   }
   corrida.esperas = comp.esperas;
   const ficha = fichaDe();
@@ -1089,7 +1090,9 @@ export async function correrCaso({ caso, rep, flujo, lib, opciones, credencial, 
     if (!corrida.planilla) finalDe('planilla_no_coincide', 'no hay fila en la hoja');
     else {
       if (caso.planilla.calificacion !== undefined && corrida.planilla[COL_CALIFICACION] !== caso.planilla.calificacion) finalDe('planilla_no_coincide', `calificación ${corrida.planilla[COL_CALIFICACION]} y se esperaba ${caso.planilla.calificacion}`);
-      for (const [col, textos] of Object.entries(caso.planilla.contiene ?? {})) for (const x of [].concat(textos)) if (!sinTildes(corrida.planilla[col]).includes(sinTildes(x))) finalDe('planilla_no_coincide', `«${col}» no contiene «${x}»: ${corrida.planilla[col]}`);
+      // En real, `contieneEnReal` reemplaza a `contiene` en las columnas que nombra (el modelo redacta la necesidad con sus palabras).
+      const enReal = !opciones.seco ? (caso.planilla.contieneEnReal ?? {}) : {};
+      for (const [col, textos] of Object.entries({ ...(caso.planilla.contiene ?? {}), ...enReal })) for (const x of [].concat(textos)) if (!sinTildes(corrida.planilla[col]).includes(sinTildes(x))) finalDe('planilla_no_coincide', `«${col}» no contiene «${x}»: ${corrida.planilla[col]}`);
       for (const [col, textos] of Object.entries(caso.planilla.noContiene ?? {})) for (const x of [].concat(textos)) if (sinTildes(corrida.planilla[col]).includes(sinTildes(x))) finalDe('planilla_no_coincide', `«${col}» contiene «${x}»: ${corrida.planilla[col]}`);
     }
   }
@@ -1143,7 +1146,7 @@ export function medir(corridas) {
 // ------------------------------------------------------------------------------------------------------- casos
 const TIPOS_DE_TURNO = ['texto', 'fila', 'boton', 'audio', 'imagen', 'documento', 'ubicacion', 'sticker', 'rafaga'];
 const CAMPOS_SECO = ['mensaje', 'accion', 'rubro', 'necesidad', 'nombre', 'empresa', 'descarte'];
-const CLAVES_EXIGE = ['contiene', 'noContiene', 'contieneAlguna', 'termina', 'sinCifras', 'imagenPlanes', 'sinModelo', 'conModelo', 'cta', 'plantillas', 'ruta', 'origen', 'filas', 'modeloVe', 'sinMensajes', 'botones', 'noRepite'];
+const CLAVES_EXIGE = ['contiene', 'noContiene', 'contieneAlguna', 'termina', 'sinCifras', 'imagenPlanes', 'sinModelo', 'conModelo', 'cta', 'plantillas', 'ruta', 'origen', 'filas', 'modeloVe', 'sinMensajes', 'botones', 'botonesSegunElModelo', 'noRepite'];
 /** Lee y valida `bateria-casos.json`: un caso mal escrito se rechaza con su id, nunca se corre a medias. */
 export function validarCasos(datos) {
   const casos = datos?.casos;
@@ -1177,8 +1180,8 @@ export function validarCasos(datos) {
         throw new Error(`bateria-casos.json: ${donde}: «exige» solo admite ${CLAVES_EXIGE.join(', ')}.`);
       }
     }
-    if (c.planilla !== undefined && (typeof c.planilla !== 'object' || c.planilla === null || Object.keys(c.planilla).some((k) => !['calificacion', 'contiene', 'noContiene'].includes(k)))) {
-      throw new Error(`bateria-casos.json: ${c.id}: «planilla» solo admite calificacion, contiene y noContiene.`);
+    if (c.planilla !== undefined && (typeof c.planilla !== 'object' || c.planilla === null || Object.keys(c.planilla).some((k) => !['calificacion', 'contiene', 'contieneEnReal', 'noContiene'].includes(k)))) {
+      throw new Error(`bateria-casos.json: ${c.id}: «planilla» solo admite calificacion, contiene, contieneEnReal y noContiene.`);
     }
     if (c.ficha !== undefined && (typeof c.ficha !== 'object' || c.ficha === null || Object.keys(c.ficha).some((k) => !['rubro', 'nombre', 'empresa', 'necesidad', 'planesMostrados', 'equipoAhora', 'equipoTocado', 'planesTocado', 'nombrePedido', 'explicado', 'planesPendientes'].includes(k)))) {
       throw new Error(`bateria-casos.json: ${c.id}: «ficha» solo admite rubro, nombre, empresa, necesidad, planesMostrados, equipoAhora, equipoTocado, planesTocado, nombrePedido, explicado y planesPendientes.`);
@@ -1197,10 +1200,10 @@ function tablaTexto(filas, columnas) {
   return [linea(columnas), anchos.map((a) => '-'.repeat(a)).join('  '), ...filas.map(linea)].join('\n');
 }
 
-function informe({ opciones, casos, corridas, modelo, proveedor }) {
+export function informe({ opciones, casos, corridas, modelo, proveedor }) {
   const porCaso = casos.map((c) => ({ caso: c, corridas: corridas.filter((x) => x.caso === c.id) }));
   const total = medir(corridas);
-  const casosMedidos = porCaso.map(({ caso, corridas: cs }) => ({ id: caso.id, titulo: caso.titulo, ...medir(cs), conversacion: cs[0]?.conversacion ?? [] }));
+  const casosMedidos = porCaso.map(({ caso, corridas: cs }) => ({ id: caso.id, titulo: caso.titulo, ...medir(cs), conversacion: cs[0]?.conversacion ?? [], corridasConViolaciones: cs.filter((c) => c.violaciones.length).map((c) => ({ rep: c.rep, conversacion: c.conversacion, planilla: c.planilla })) }));
   const violaciones = corridas.flatMap((c) => c.violaciones);
   const porRegla = violaciones.reduce((a, v) => { a[v.regla] = (a[v.regla] ?? 0) + 1; return a; }, {});
   return {
@@ -1264,6 +1267,7 @@ export function leerConversaciones(r, ids) {
       o.push(`  Cliente: ${x.dicho}`);
       for (const m of x.mensajes) o.push(`  Kenji [${x.origen || 'código'}${x.contexto ? ' · ' + x.contexto : ''}]: ${m.replace(/\n/g, '\n      ')}`);
       if (!x.mensajes.length) o.push('  Kenji: (sin mensaje)');
+      for (const q of x.rechazos ?? []) o.push(`  [rechazado: ${q.causa}] ${q.texto.replace(/\n/g, ' ')}`);
     }
     o.push('');
   }

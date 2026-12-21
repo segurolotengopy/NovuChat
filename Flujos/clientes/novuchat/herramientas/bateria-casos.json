@@ -1903,6 +1903,13 @@
       "Necesidad: agendar con varios doctores a la vez",
       "Pidió: planes y hablar con el equipo"
      ]
+    },
+    "contieneEnReal": {
+     "Resumen Chatbot IA": [
+      "Necesidad:",
+      "doctores",
+      "Pidió: planes y hablar con el equipo"
+     ]
     }
    }
   },
@@ -2902,7 +2909,8 @@
       "contiene": [
        "cómo te llamas y cómo se llama tu"
       ],
-      "botones": "equipo"
+      "botones": "equipo",
+      "botonesSegunElModelo": true
      }
     },
     {
@@ -2967,7 +2975,8 @@
       "noContiene": [
        "cómo te llamas"
       ],
-      "botones": "equipo"
+      "botones": "equipo",
+      "botonesSegunElModelo": true
      }
     },
     {
@@ -3045,7 +3054,8 @@
       "mensaje": "¡Te entiendo perfecto! 😅 Cuando estás todo el día pegada al celular, agendar y recordar citas a mano te quita tiempo, y NovuChat lo hace por ti las 24 horas. ¿Te gustaría ver nuestros planes o prefieres hablar con alguien de nuestro equipo? 🤝"
      },
      "exige": {
-      "botones": "equipo"
+      "botones": "equipo",
+      "botonesSegunElModelo": true
      }
     },
     {
@@ -3137,6 +3147,7 @@
        "www.novuchat.site"
       ],
       "botones": "equipo",
+      "botonesSegunElModelo": true,
       "conModelo": true
      }
     },
@@ -3152,6 +3163,7 @@
       ],
       "noRepite": true,
       "botones": "equipo",
+      "botonesSegunElModelo": true,
       "noContiene": [
        "novuchat.site"
       ]
