@@ -210,9 +210,12 @@ function vxRedaccionLibre(texto, textoCliente, c) {
   const corregido = rxCorregirPrecios(crudo, vxPiezasConPrecios(c), (cent, mon) => vcMonto(cent, mon), precios);
   // Todo importe del texto (también los extremos de un rango, «de Bs N a M.», y de una lista, «N / M / K ARS») es el precio de una pieza en esa moneda; si no, el texto no sale.
   for (const x of rxImportesDelTexto(corregido)) if ((x.c === null || precios[x.moneda].indexOf(x.c) < 0) && !vxNumeroDeModelo(corregido, x, c.vendibles)) return '';
+  // Un rango con un extremo de OTRA familia («Televisores Alfa … con control remoto Alfa (Bs X a Bs Y según tamaño)», 20/12/2026: X es el precio del control): se quita ese paréntesis o esa oración y lo demás sale (`rxSinRangosDeOtraFamilia`).
+  const sinRangos = rxSinRangosDeOtraFamilia(corregido, [].concat(Array.isArray(c.vendibles) ? c.vendibles : [], Array.isArray(c.vendiblesOtroMercado) ? c.vendiblesOtroMercado : []), vcNorm);
+  if (sinRangos === '') return '';
   // El «$» solo es el peso argentino: se pasa a «ARS» si el contexto del turno es argentino (mercado AR, o el texto dice ARS o pesos argentinos); nunca se vuelve boliviano ni queda suelto (podría leerse como dólares).
   const esAR = c.mercado === 'AR' || /\bars\b|\bpesos\s+argentinos\b/i.test(corregido);
-  const formateado = rxFormatearImportes(corregido, precios, (cent, mon) => vcMonto(cent, mon), esAR);   // formato del sistema sin tocar la puntuación ni el resto del texto
+  const formateado = rxFormatearImportes(sinRangos, precios, (cent, mon) => vcMonto(cent, mon), esAR);   // formato del sistema sin tocar la puntuación ni el resto del texto
   return rxHayDolarSuelto(formateado) ? '' : formateado;
 }
 // Negación IMPLÍCITA de ser una IA (prohibición 4): la expresión de la marca y la firma con nombre propio, con los datos del comercio. Sin esos datos, falla en voz alta (no pasa nada sin revisar).

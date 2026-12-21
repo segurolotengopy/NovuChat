@@ -477,6 +477,39 @@ function rxCorregirPrecios(texto, piezas, monto, precios) {
   for (const x of cambios.reverse()) salida = salida.slice(0, x.i) + x.nuevo + salida.slice(x.fin);
   return salida;
 }
+// RANGO CON UN PRECIO DE OTRA FAMILIA (conversación real del 20/12/2026: «Televisores Alfa (43", 50", 55" y 85"): … con control remoto Alfa (Bs X a Bs Y según tamaño)»). Los dos extremos eran precios
+// vivos y la regla de pertenencia los dejaba pasar, pero X era el precio del control remoto, no el del televisor más barato. Un RANGO de importes de la misma moneda («Bs X a Bs Y», «de Bs X a Y», «X a Y Bs»,
+// «desde Bs X hasta Bs Y», «Bs X - Bs Y», «entre Bs X y Bs Y») da el precio de UNA familia: sus extremos tienen que ser precios de dos piezas de la MISMA familia (misma categoría y misma primera palabra
+// del nombre: «Televisor…», «Aire acondicionado…», «Control remoto…»). Un precio que comparten varias piezas vale por cualquiera. Un extremo que no es precio de ninguna pieza no se juzga aquí (lo juzga el llamador).
+// `piezas`: [{ nombre, area, moneda, precioCentavos }]; `norm`: el normalizador del comercio.
+function rxRangoDeOtraFamilia(texto, piezas, norm) {
+  const t = String(texto === undefined || texto === null ? '' : texto);
+  const lista = (Array.isArray(piezas) ? piezas : []).filter((v) => v && typeof v.nombre === 'string' && Number.isSafeInteger(v.precioCentavos));
+  const familias = (c, m) => lista.filter((v) => v.moneda === m && v.precioCentavos === c).map((v) => norm(String(v.area || '')) + '|' + (norm(v.nombre).split(' ').find((w) => /\p{L}/u.test(w)) || ''));
+  const x = rxImportesDelTexto(t).filter((mo) => mo.lista !== true && mo.c !== null);
+  for (let k = 0; k + 1 < x.length; k++) {
+    const a = x[k], b = x[k + 1], entre = t.slice(a.fin, b.i);
+    if (a.moneda !== b.moneda || !(/^[^\S\n]*(?:a|al|hasta|-|–)[^\S\n]*$/i.test(entre) || (/^[^\S\n]*y[^\S\n]*$/i.test(entre) && /\bentre[^\S\n]*$/i.test(t.slice(0, a.i))))) continue;
+    const fa = familias(a.c, a.moneda), fb = familias(b.c, b.moneda);
+    if (fa.length > 0 && fb.length > 0 && !fa.some((f) => fb.indexOf(f) >= 0)) return true;
+  }
+  return false;
+}
+// El texto sin los rangos de otra familia (`rxRangoDeOtraFamilia`). Se tocan solo las líneas que los tienen: si el rango va entre paréntesis, se va el paréntesis («… control remoto Alfa (Bs X a Bs Y según
+// tamaño).» queda «… control remoto Alfa.»); si no, la oración (`rxPartes`). La línea que queda sin nada que informe, o solo con su rótulo («• Televisores Alfa:»), se va entera. Lo demás sale tal cual. '' si no queda nada.
+function rxSinRangosDeOtraFamilia(texto, piezas, norm) {
+  const t = String(texto === undefined || texto === null ? '' : texto);
+  const malo = (o) => rxRangoDeOtraFamilia(o, piezas, norm);
+  if (!malo(t)) return t;
+  const lineas = t.split('\n').map((l) => {
+    if (!malo(l)) return l;
+    const s = l.replace(/[^\S\n]*\([^()\n]*\)/g, (p) => (malo(p) ? '' : p));
+    if (!malo(s)) return rxSinAnuncioColgado(s) || null;
+    const partes = rxPartes(s), quedan = partes.filter((o) => !malo(o));
+    return quedan.length === partes.length ? null : rxSinAnuncioColgado(quedan.join(' ')) || null;
+  }).filter((l) => l !== null);
+  return rxSinAnuncioColgado(lineas.join('\n').replace(/\n{3,}/g, '\n\n').trim());
+}
 
 // El formato del sistema para los importes que SON el precio de una pieza (`precios` = { BOB: [centavos…], ARS: [centavos…] }; `monto(centavos, moneda)` da «Bs N» / «ARS N»), sin tocar nada más del texto:
 // «N Bs» y «Bs N» pasan a «Bs N.NNN» y el punto que cierra la oración se queda; en un rango («N a M Bs», «Bs N a M.») o una lista con barras («N / M / K ARS»), cada extremo que es un precio lleva la moneda (los ejemplos con cifras viven en las pruebas).
