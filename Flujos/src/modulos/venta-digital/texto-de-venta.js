@@ -172,14 +172,14 @@ function vdCantidadEnPalabras(norm) {
 // Toda forma de hablar de EXISTENCIAS (cantidad en palabras o en cifras, «pocas unidades», «la única que queda», «se está agotando»): con el dato `sinCantidadesEnPalabras` el texto se rechaza y la respuesta de existencias la da el código (`vdRespuestaExistencias` forzada).
 const VD_EXISTENCIAS = new RegExp([
   VD_CANTIDAD_EN_PALABRAS.source,
-  '\\b(?:queda|quedan|resta|restan|hay|tenemos|tengo|contamos con|disponemos de)\\s+' + VD_PARTICULA_CANTIDAD + VD_NUMERO_PALABRA + '(?=$|\\s+(?:unidades?|piezas?|ejemplares?|disponibles?|en\\s+\\w+|de\\s+(?:esa|ese|esta|este|esas|esos|estas|estos)\\b|que\\s+quedan?))',
+  '\\b(?:queda|quedan|resta|restan|hay|tenemos|tengo|contamos con|disponemos de)\\s+' + VD_PARTICULA_CANTIDAD + VD_NUMERO_PALABRA + '(?=$|\\s+(?:unidades?|piezas?|ejemplares?|disponibles?|en\\s+(?:tienda|stock|existencias?|deposito|almacen|la\\s+paz|santa\\s+cruz|cochabamba|el\\s+alto|sucre|oruro|potosi|tarija|trinidad|cobija)\\b|de\\s+(?:esa|ese|esta|este|esas|esos|estas|estos)\\b|que\\s+quedan?))',
   // La cifra no es un precio ni un plazo ni una cantidad de modelos: tras ella viene la unidad («3 unidades disponibles») o «en tienda / en stock» directo.
   '(?<!\\b(?:bs|bob)\\s)\\b(?:\\d+|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\\s+(?:(?:unidades?|piezas?|ejemplares?)\\s+(?:disponibles?|en stock|en existencias?|en tienda)|en stock|en existencias?|en tienda)\\b',
   '\\b(?:quedan?|restan?)\\s+(?:muy\\s+)?(?:pocas|pocos|algunas|algunos|varias|varios|escasas|escasos|contadas|contados|limitadas|limitados)\\b(?=\\s+(?:unidades?|piezas?|ejemplares?|de\\s+(?:esa|ese|esta|este|esas|esos|estas|estos)\\b)|\\s*$)',
   '\\b(?:hay|tenemos|contamos con|disponemos de)\\s+(?:muy\\s+)?(?:pocas|pocos|algunas|algunos|varias|varios|escasas|contadas|limitadas)\\s+(?:unidades?|ejemplares?|en stock|en existencias?|en tienda|disponibles?)\\b',
   '\\b(?:pocas|escasas|contadas|limitadas)\\s+(?:unidades|piezas|ejemplares)\\b|\\b(?:unidades|existencias|stock)\\s+(?:limitad|contad|escas|reducid)\\w*',
   '\\b(?:es|son)\\s+(?:la|el|las|los)\\s+(?:unic|ultim)[oa]s?\\b(?:\\s+(?:unidad(?:es)?|piezas?|ejemplar(?:es)?))?\\s+(?:que\\s+)?(?:queda|quedan|tenemos|hay|disponibles?)\\b',
-  '\\b(?:la|el)\\s+(?:unica|unico|ultima|ultimo)\\s+(?:unidad|ejemplar)\\b|\\b(?:la|el)\\s+(?:unica|ultima)\\s+pieza\\s+que\\s+(?:queda|tenemos|hay)\\b|\\b(?:solo|solamente|apenas|unicamente)\\s+(?:queda|quedan|hay|tenemos)\\b',
+  '\\b(?:la|el)\\s+(?:unica|unico|ultima|ultimo)\\s+(?:unidad|ejemplar)\\b|\\b(?:la|el)\\s+(?:unica|ultima)\\s+pieza\\s+que\\s+(?:queda|tenemos|hay)\\b|\\b(?:solo|solamente|apenas|unicamente)\\s+(?:queda|quedan|hay|tenemos)\\s+(?:' + VD_NUMERO_PALABRA + '|pocas|pocos|algunas|algunos)\\b(?=\\s*(?:[.,;:!?]|$)|\\s+(?:unidades?|piezas?|ejemplares?|disponibles?|en\\s+(?:stock|tienda|existencias?)))',
   '\\b(?:se\\s+esta|se\\s+estan|esta|estan)\\s+agotando\\b|\\bpor\\s+agotarse\\b|(?<!\\bno\\s)\\b(?:esta|estan|queda|quedan)\\s+agotad[oa]s?\\b|\\bse\\s+(?:agoto|agotaron)\\b|\\bsin\\s+(?:stock|existencias)\\b',
 ].join('|'));
 function vdHablaDeExistencias(texto) {

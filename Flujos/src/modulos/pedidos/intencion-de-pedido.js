@@ -35,7 +35,7 @@ function ipDiceQuePago(n) {
     resto = quitado;
   }
   if (!dice) return false;
-  resto = resto.replace(/\b(?:hola|buenas|buenos dias|buenas tardes|buenas noches|ya|listo|ok|el pedido|mi pedido|el pago|por qr|por yape|gracias|muchas gracias|por favor)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  resto = resto.replace(/\b(?:hola|buenos dias|buenas tardes|buenas noches|buenas|ya|listo|ok|el pedido|mi pedido|el pago|por qr|por yape|gracias|muchas gracias|por favor)\b/g, ' ').replace(/\s+/g, ' ').trim();
   if (resto !== '') return false;
   return !(ipPreguntaPago(t) || ipPreguntaDondePagar(t));
 }

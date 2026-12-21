@@ -15,7 +15,7 @@ const dice = (t: string) => ip(norm(t));
 
 describe('ipDiceQuePago', () => {
   it('es verdadera para «ya pagué» a secas y sus formas', () => {
-    for (const t of ['Ya pagué', 'Ya les transferí', '¿Ya les llegó mi pago?', 'Ya pagué por QR', 'Hola, ya pagué', 'Listo, ya transferí', 'Acabo de pagar']) expect(dice(t), t).toBe(true);
+    for (const t of ['Ya pagué', 'Ya les transferí', '¿Ya les llegó mi pago?', 'Ya pagué por QR', 'Hola, ya pagué', 'Listo, ya transferí', 'Acabo de pagar', 'Buenas tardes, ya les pagué', 'Buenos días, ya pagué', 'Buenas noches, ya transferí']) expect(dice(t), t).toBe(true);
   });
   it('NEGADO: el presente no es «ya pagué»', () => {
     for (const t of ['Ya, pago con QR', 'Ya pago', 'ya pago ahora', 'Ya le pago', 'Ya les pago en la tarde']) expect(dice(t), t).toBe(false);

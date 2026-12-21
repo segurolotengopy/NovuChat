@@ -55,6 +55,21 @@ describe('vdHablaDeExistencias', () => {
   });
 });
 
+describe('vdHablaDeExistencias: ronda 2', () => {
+  it('NEGADO: «solo hay/queda/tenemos» sin cantidad y las enumeraciones de variantes no son existencias', () => {
+    for (const t of [
+      'Solo hay envío nacional por encomienda.', 'Solo tenemos piezas hechas a mano.', 'Solo hay que confirmar el modo de entrega.', 'Solo queda elegir el color.', 'Solo tenemos recojo en tienda en La Paz.',
+      'El pedido solo queda cerrado cuando se completa el pago con el QR.', 'Hay dos en el catálogo: la clásica y la de lagarto.', 'Tenemos una en negro y otra en café.', 'Hay uno en gris y otro en arena.',
+      'Tenemos dos en color arena.', 'Tenemos una en Calacoto y otra en San Miguel.',
+    ]) expect(habla(base({ sinCantidadesEnPalabras: true }), t), t).toBe(false);
+  });
+  it('sigue verdadera para los positivos', () => {
+    for (const t of ['Hay cuatro en La Paz.', 'Tenemos dos en tienda.', 'Solo quedan dos.', 'Quedan pocas unidades.', 'Es la única que queda.', 'Solo queda una.', 'Tenemos tres en stock.']) {
+      expect(habla(base({ sinCantidadesEnPalabras: true }), t), t).toBe(true);
+    }
+  });
+});
+
 describe('vdPromesaDelModelo', () => {
   it('con el dato, la promesa de la encargada se detecta y se quita', () => {
     const r = prom(base({ promesaAPase: true }), 'El chal es de baby alpaca. La encargada se lo confirma en breve.');

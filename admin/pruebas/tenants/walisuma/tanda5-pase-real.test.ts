@@ -82,6 +82,17 @@ describe('P2. toda forma de existencias se rechaza', () => {
   }
 });
 
+describe('P2b. una enumeración de variantes no es existencias (ronda 2)', () => {
+  it('«Hay dos en el catálogo: la clásica y la de lagarto.» sale tal cual, sin avisos', () => {
+    const texto = 'Hay dos en el catálogo: la clásica y la de lagarto.';
+    const m2 = crear({ modeloDice: (ll) => (((ll.cuerpo?.['contents'] ?? []) as unknown[]).length <= 1 ? modelo('Con gusto.') : modelo(texto)) });
+    hablar(m2, ANA, mTexto('Hola'));
+    const t = hablar(m2, ANA, mTexto('¿Qué billeteras tienen?'));
+    expect(cuerpo(t)).toContain(texto);
+    expect(avisos(t)).toHaveLength(0);
+  });
+});
+
 describe('P4. «¿Cuántas quedan?» responde con la pieza correcta', () => {
   const turnos = (m: ReturnType<typeof crear>) => {
     hablar(m, ANA, mTexto('Quiero 1 Billetera de cuero'));

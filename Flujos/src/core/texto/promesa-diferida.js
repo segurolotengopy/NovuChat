@@ -88,8 +88,10 @@ function pdEsPromesa(o) {
   for (const rx of PD_NEUTRO) n = n.replace(rx, ' ');
   if (PD_HECHO_DEL_FLUJO.test(n) && !/\b(?:encargad[oa]s?|equipo|recepcion(?:ista)?|asesor\w*|vendedor\w*|alguien|una persona|gerente|administracion|duen[oa]s?|responsable)\b/.test(n)) return false;
   const nv = n.replace(PD_ARTICULO, ' ');
+  // Ajuste (21/12/2026, ronda 2): «el/del/al/este/ese/cada/su equipo» es un aparato u objeto, no un agente; solo cuenta «nuestro equipo» o «el equipo de …».
+  const na = n.replace(/\b(?:del|el|al|este|ese|cada|su)\s+equipo\b(?!\s+(?:de|le|les|te|se\s+(?:lo|la|los|las))\b)/g, ' ');
   for (const r of PD_REGLAS) {
-    if (r instanceof RegExp) { if (r.test(nv)) return true; } else if (r.agente.test(n) && r.verbo.test(nv)) return true;
+    if (r instanceof RegExp) { if (r.test(nv)) return true; } else if (r.agente.test(na) && r.verbo.test(nv)) return true;
   }
   return false;
 }

@@ -55,6 +55,18 @@ describe('core/texto/promesa-diferida · pdPromesaDiferida', () => {
       expect(r.resto, f).toBe(f);
     }
   });
+  it('N2 (ronda 2): «equipo» como aparato no es agente; «nuestro equipo» y «el equipo de …» sí', () => {
+    for (const f of ['El precio es del equipo; el costo de envío se suma aparte y se confirma antes de pagar.', 'El equipo se revisa antes de enviarlo.', 'El equipo se entrega con su caja.', 'Cada equipo se prueba antes de despacharlo.']) {
+      const r = pdPromesaDiferida(f);
+      expect(r.hay, f).toBe(false);
+      expect(r.resto, f).toBe(f);
+    }
+    for (const f of ['Nuestro equipo confirmará los detalles.', 'El equipo de ventas le confirma en breve.', 'El equipo se lo confirma en breve.', 'Al equipo le pediremos que le confirme.']) {
+      const r = pdPromesaDiferida(f);
+      expect(r.hay, f).toBe(true);
+      expect(r.resto, f).toBe('');
+    }
+  });
   it('resto: conserva las oraciones informativas y quita la promesa', () => {
     expect(pdPromesaDiferida('El chal es de baby alpaca. Nuestra encargada le va a confirmar la disponibilidad.')).toEqual({ hay: true, resto: 'El chal es de baby alpaca.' });
   });

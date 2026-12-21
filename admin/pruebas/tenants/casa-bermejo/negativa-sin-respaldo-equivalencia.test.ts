@@ -44,8 +44,8 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 21/12/2026: re-fijadas al unir main (ronda 2 del PR #1395) con las correcciones del cierre.
   // 21/12/2026: re-fijadas por la revisión del PR #1400 (en el cierre no sale lo que el modelo diga del envío ni un plazo; más formas de preguntar por la garantía; sin cambio de nodos ni de mensajes por conversación).
   // 21/12/2026: re-fijadas por la tanda 5 de Walisuma, D9 = A (botón de Andres del 21/12/2026): Casa Bermejo incluye la pieza común `promesa-diferida.js` y, con la compuerta apagada, una promesa diferida del modelo pasa a la encargada con botón y aviso (`externo-modelo.js`, una línea).
-  'casa-bermejo.json': '57f76232-845a5693-629885fc-94898126-5b92affb-1f23eb20-5ba869ba-cd0847c6'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '7b1bf219-d3ec3e6d-3d3e6aab-aab2febe-51c7a8c2-77d4c403-c5674dc1-cab2ea65'.replace(/-/g, ''),
+  'casa-bermejo.json': '905ce04f-794cdd68-d974eee1-32197ff8-52ceb164-6dd99048-def22e3d-09b4cde3'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': 'cab82faf-ed31569d-3c0d33f7-e3f600aa-1369d29c-80c1db37-87a35d01-bdd63878'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {
