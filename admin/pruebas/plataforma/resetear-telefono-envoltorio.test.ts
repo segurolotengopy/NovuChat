@@ -64,9 +64,9 @@ describe('resetear-telefono.sh: la lista cerrada de flujos de n8n', () => {
       mkdirSync(join(dir, 'bin'));
       writeFileSync(join(dir, 'bin', 'node'), `#!/bin/bash\n[ "$1" = "--input-type=module" ] && exec "${process.execPath}" "$@"\nexit 0\n`);
       chmodSync(join(dir, 'bin', 'node'), 0o755);
-      const base = entornoDelEmulador(undefined, { CONFIG_LOCAL_MD: join(dir, 'tabla.md'), ENV_N8N: join(dir, 'env') });
+      const extra = { CONFIG_LOCAL_MD: join(dir, 'tabla.md'), ENV_N8N: join(dir, 'env'), PATH: `${join(dir, 'bin')}:${process.env['PATH'] ?? ''}` };
       const r = await new Promise<{ out: string }>((ok) => {
-        const h = spawn('bash', [SCRIPT, '--tenant', 'ceami-demo', '--tel', TEL], { env: { ...base, PATH: `${join(dir, 'bin')}:${base['PATH'] ?? ''}` } });
+        const h = spawn('bash', [SCRIPT, '--tenant', 'ceami-demo', '--tel', TEL], { env: entornoDelEmulador(undefined, extra) });
         let out = ''; h.stdout.on('data', (d) => { out += d; }); h.stderr.on('data', (d) => { out += d; });
         h.on('close', () => ok({ out }));
       });
