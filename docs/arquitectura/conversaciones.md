@@ -263,6 +263,23 @@ permiso **sobre el comercio pedido**, nunca «el primero del token»:
   solo en producción, y la callable usada antes de que el suyo esté `READY` responde
   `unavailable`.
 
+## 6 bis. La pausa automática por persona (tanda 3 de Walisuma, 20/12/2026)
+
+- **Qué es.** Con `tenants/{id}.pausaAutomaticaPorPersona === true` (booleano exacto), quien puede escribir como
+  persona ya no necesita «Tomar» primero. «Enviar» sin turno toma la conversación y envía en la MISMA transacción de
+  `enviarComoPersona`, y queda auditado como `conversacion_tomada` con `automatica: true`. La consola muestra el campo
+  de escribir aunque nadie tenga el turno.
+- **Qué no cambia.**
+  - El turno vigente de OTRA persona sigue rechazando (`ocupada`).
+  - El bloqueo de 45 s después de un entrante sin responder sigue igual.
+  - También siguen igual la ventana de 24 h, el contacto bloqueado y las banderas `personaPuedeEscribir` y la consola nueva.
+- **Cuánto dura.** Igual que «Tomar»: la inactividad de la persona, el fin de la ventana o «Devolver».
+  - La inactividad es `pausaPorPersonaMin` de la ficha: un entero entre 5 y 1.440.
+  - Sin dato, o con un valor fuera de rango, son 30 min (`inactividadMsDeFicha`, `core/conversacion/turno.ts`).
+- **Quién la enciende.** Solo `admin/scripts/plataforma/aplicar-pausa-automatica.mjs`. Es seco por omisión, guarda respaldo y audita. Sale APAGADA para todos.
+- **Qué no ve.** Lo que la encargada conteste FUERA de la consola (desde el número de recepción o la app) no pausa nada: el sistema no lo recibe (prohibiciones 5 y 7).
+- **Mensajes.** 0 por conversación: el asistente manda menos. Cuando toma automáticamente, hay +1 escritura de turno y +1 auditoría, en la misma transacción.
+
 ## 7. La pantalla nueva y la bandera `consolaConversaciones`
 
 - **La bandera** es `tenants/{id}.consolaConversaciones`, con dos valores:
