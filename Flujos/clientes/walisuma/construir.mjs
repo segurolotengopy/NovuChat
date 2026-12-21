@@ -34,7 +34,8 @@ export const FLUJO_PRUEBA = 'walisuma.prueba.json';
 // +4: la rama del guardado de la IMAGEN SALIENTE del asistente (QR por media id; plan del 16/11/2026, bloque 2a): «Preparar guardado (saliente)», «Pedir imagen a Meta…», «Descargar imagen de Meta…» y «Guardar imagen enviada». 64 → 68: aprobación de Andres pendiente (docs/versiones-por-cliente.md).
 // +1 el webhook «Carrito del catálogo» (módulo catalogo-web; tope 71 autorizado por Andres el 23/11/2026, «común, tope 71»): solo en la variante de producción.
 // +4 la RÁFAGA (pieza común `Flujos/src/core/rafaga/`: «¿Esperar ráfaga?», «Esperar ráfaga», «Consultar ráfaga» y «Agrupar ráfaga»): 71 → 75, autorizado por Andres el 25/11/2026 («Sí, +4 nodos por flujo»); docs/versiones-por-cliente.md.
-export const TOPE_DE_NODOS = 76; // +2 el indicador de escritura (21/11/2026, Andres); +1 «Comparar con fotos de referencia» (foto exacta, 07/12/2026)
+// +2 la llamada a Claude Haiku 5.5 (opción `modelo`, orden de Andres del 20/12/2026, igual que Casa Bermejo): «Preparar pedido» y «Conversar con el modelo (Anthropic)»: 76 → 78. docs/versiones-por-cliente.md.
+export const TOPE_DE_NODOS = 78; // +2 el indicador de escritura (21/11/2026, Andres); +1 «Comparar con fotos de referencia» (foto exacta, 07/12/2026)
 /** La ráfaga: el ancla es «Puerta del turno» (tras ella solo quedan los medios y «Decidir turno»); el item sale de «Normalizar entrada», que emite `texto` (no `userInput`) y corre una vez por mensaje. */
 export const OPCIONES_DE_LA_RAFAGA = {
   ancla: { nodo: 'Puerta del turno', salida: 0, destino: '¿Bajar medio?' },
@@ -127,6 +128,8 @@ const armador = crearArmadorDeVenta({
   archivoDeDatos: ARCHIVO_DE_DATOS,
   flujos: { produccion: FLUJO_PRODUCCION, prueba: FLUJO_PRUEBA },
   topeDeNodos: TOPE_DE_NODOS,
+  // Claude Haiku 5.5 (orden de Andres, 20/12/2026: todos los clientes de Walisuma, igual que Casa Bermejo). La credencial va por NOMBRE; el modelo de Gemini de «Config base» sigue para la lectura de imágenes y audio.
+  modelo: { proveedor: 'anthropic', id: 'claude-haiku-5-5', credencial: 'Anthropic NovuChat' },
   config: CONFIG_BASE,
   formasConfig: FORMAS_CONFIG,
   credenciales: ['ingesta', 'graph', 'graphPrueba', 'entradaPrueba', 'gemini', 'geminiPrueba'],

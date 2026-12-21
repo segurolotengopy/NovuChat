@@ -12,6 +12,7 @@ import type { Flujo, J } from '../../lib/flujo';
 import { RAIZ_REPO, leerFuentes } from '../../core/fuente-vm';
 import { configBaseDeLosDatos } from './datos-del-comercio';
 import { PRODUCCION, PRUEBA } from './mundo';
+import { PRODUCCION_GEMINI } from './gemini-de-antes';
 import { GUIONES, comparar, conLosDatosDeHoy, correrTodos } from './paridad';
 
 const CONGELADO = JSON.parse(readFileSync(new URL('../../fixtures/walisuma.main-congelado-2026-11-29.json', import.meta.url), 'utf8')) as Flujo;
@@ -378,7 +379,7 @@ describe('los tres guiones nuevos de la red de paridad tienen dientes: cambiar u
   const nombres = ['textos-del-pedido', 'qr-y-pedido', 'carrito-listo-largo'];
   const correr = (f: Flujo): ReturnType<typeof correrTodos> => correrTodos(f, GUIONES.filter((g) => nombres.includes(g.nombre)));
   const mutado = (cambio: (frases: Record<string, string>) => void): Flujo => {
-    const x = JSON.parse(JSON.stringify(PRODUCCION)) as Flujo;
+    const x = JSON.parse(JSON.stringify(PRODUCCION_GEMINI)) as Flujo; // código contra código: sin la cadena de Claude (20/12/2026, ver gemini-de-antes.ts)
     const a = (((x.nodes.find((n) => n.name === 'Config base')!.parameters as J)['assignments'] as J)['assignments'] as { name: string; value: string }[]).find((y) => y.name === 'frases')!;
     const frases = JSON.parse(a.value) as Record<string, string>; cambio(frases); a.value = JSON.stringify(frases);
     return x;
@@ -386,7 +387,7 @@ describe('los tres guiones nuevos de la red de paridad tienen dientes: cambiar u
   const antes = correr(conLosDatosDeHoy(CONGELADO));
   const dif = (ahora: ReturnType<typeof correrTodos>): string[] => [...new Set(comparar(antes, ahora).map((d) => d.guion))].sort();
   it('control: sin cambio, 0 diferencias en los tres guiones', () => {
-    expect(comparar(antes, correr(PRODUCCION))).toEqual([]);
+    expect(comparar(antes, correr(PRODUCCION_GEMINI))).toEqual([]);
   });
   it('NEGADO: una frase del QR, una del recorte del carrito y una del pedido sin cobro hacen fallar su guion', () => {
     expect(dif(correr(mutado((f) => { f['pieDelQr'] = `${f['pieDelQr']} (cambiada)`; })))).toEqual(['carrito-listo-largo', 'qr-y-pedido', 'textos-del-pedido']);
