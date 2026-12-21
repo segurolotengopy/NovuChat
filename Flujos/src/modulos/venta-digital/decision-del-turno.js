@@ -70,11 +70,13 @@ function dtMencionaPago(n) {
   return /\b(?:yape\w*|yapee|yapie|qr|escane\w*|pag(?:ue|e|ado|amos|aron|o)|pge|pgue|tra?n?s?fer\w*|tranfer\w*|deposit\w*|abon\w*|comprobante\w*|captura\w*|cancele|cancelamos|cancelado)\b/.test(String(n || ''));
 }
 
+// (Andres, 20/12/2026: «Ya todos son smart. Eso debió responder»: los rasgos de televisores y de aparatos, como «smart», «4k» o «wifi», también van al modelo.)
 // Una pregunta que no es un pedido de menú: un rasgo técnico o una comparación, una moneda, el «precio final» o un envío. NO lo son, a propósito, «precio», «barato» ni una cifra sola: las listas con precio
 // («¿qué televisores tienen y a qué precio?», «parlantes baratos», «tv 55»), las listas de categorías que SÍ hay (una o varias, como L5) las sigue contestando el CÓDIGO; «¿tienen X?» de algo que no figura, solo o con otras, va al modelo (casos 3 y 4 de Silvana, «Silvana prevalece», orden de Andres del 18/12/2026; reemplaza lo decidido el 27/11, 28/11, #1151 y B10 para este flujo).
 function dtConsultaLibre(n) {
   const t = String(n || '');
   return /\b(?:inverter|convencional|on off|btu|watts?|frio|calor|instalacion|instalan|instalar|diferencia|diferencias|comparar|compara|consumo)\b/.test(t)
+    || /\b(?:smart|4k|uhd|full hd|hd|qled|oled|mini led|android|google tv|webos|tizen|sistemas? operativos?|wi ?fi|hdmi|resolucion|hz|aplicaciones|apps|netflix|youtube)\b/.test(t)
     || /\b(?:peso|pesos|dolar|dolares|ars|moneda|final|envio|envios|envian|enviar|mandan|despacho|encomienda|flota|transporte|pasero)\b/.test(t);
 }
 
