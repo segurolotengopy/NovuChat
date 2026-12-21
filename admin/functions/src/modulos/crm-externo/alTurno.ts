@@ -1,0 +1,89 @@
+/**
+ * CRM EXTERNO, gancho `despuesDelTurno`: qué eventos anota la ingesta para el CRM propio (21/12/2026).
+ *
+ * PURO: recibe lo que la ingesta ya sabe del turno y devuelve la lista de eventos; no lee ni escribe. Con el
+ * módulo apagado, o con un teléfono que no es E.164, devuelve `[]`. El tipo de entrada NO tiene `riesgo` ni
+ * `texto`: la marca de crisis y el texto del cliente nunca llegan hasta aquí.
+ */
+import { tieneModulo, type FichaConCapacidades } from '../../registro.js';
+import { idDeEvento, nombreSaneado, VIGENCIA_SALIDA_MS, type DocumentoDeSalida } from './contrato.js';
+
+export type RamaDelTurno = 'contado' | 'cortado' | 'bloqueado';
+
+export interface EntradaCrmDelTurno {
+  tenantId: string;
+  ficha: FichaConCapacidades | null | undefined;
+  rama: RamaDelTurno;
+  telefono: string;
+  direccion: 'entrante' | 'saliente';
+  ahoraMs: number;
+  idMeta?: string;
+  nombreContacto?: string;
+  origenVentana: 'anuncio' | 'directo';
+  adId?: string;
+  conversacionNueva: boolean;
+  conversacionDesdeMs: number | null;
+  evento?: string;
+  aviso: 'operador' | 'bloqueado' | null;
+  respuestaCampana?: 'si' | 'no';
+  campanaEnvioId?: string;
+  resultadoDeCampana: string | null;
+}
+
+export interface EventoCrmEnCola extends DocumentoDeSalida {
+  eventId: string;
+  venceMs: number;
+}
+
+export function eventosCrmDelTurno(e: EntradaCrmDelTurno): EventoCrmEnCola[] {
+  if (!tieneModulo(e.ficha, 'crm-externo')) return [];
+  if (typeof e.telefono !== 'string' || !/^[1-9][0-9]{7,14}$/.test(e.telefono)) return [];
+
+  const nombre = nombreSaneado(e.nombreContacto);
+  const venceMs = e.ahoraMs + VIGENCIA_SALIDA_MS;
+  const anclaCampana = e.campanaEnvioId ?? e.idMeta ?? String(e.ahoraMs);
+  const salida: EventoCrmEnCola[] = [];
+  const agregar = (d: DocumentoDeSalida, ancla: string): void => {
+    salida.push({
+      ...d,
+      ...(nombre !== undefined ? { nombre } : {}),
+      eventId: idDeEvento(e.tenantId, d.tipo, e.telefono, ancla),
+      venceMs,
+    });
+  };
+  const contado = e.rama === 'contado';
+  const entrante = e.direccion === 'entrante';
+
+  // 1. Contacto visto: abre una conversación nueva.
+  if (contado && entrante && e.conversacionNueva === true && e.conversacionDesdeMs !== null) {
+    const anuncio = e.origenVentana === 'anuncio';
+    agregar({
+      tipo: 'contact.seen',
+      ocurridoEnMs: e.conversacionDesdeMs,
+      telefono: e.telefono,
+      fuente: anuncio ? 'meta_ad' : 'whatsapp',
+      ...(anuncio && e.adId ? { adId: e.adId } : {}),
+    }, String(e.conversacionDesdeMs));
+  }
+  // 2. No contactar.
+  if (contado && e.evento === 'no_contactar') {
+    agregar({ tipo: 'consent.updated', ocurridoEnMs: e.ahoraMs, telefono: e.telefono, noContactar: true },
+      'nc:' + (e.idMeta ?? String(e.ahoraMs)));
+  }
+  // 3. Baja de una campaña: en toda rama, porque protege a la persona.
+  if (e.evento === 'campana_respuesta' && entrante && e.respuestaCampana === 'no' && e.resultadoDeCampana === 'baja') {
+    agregar({ tipo: 'consent.updated', ocurridoEnMs: e.ahoraMs, telefono: e.telefono, optInMarketing: false },
+      'no:' + anclaCampana);
+  }
+  // 4. Permiso de campaña: solo en un turno contado.
+  if (contado && e.evento === 'campana_respuesta' && entrante && e.respuestaCampana === 'si' && e.resultadoDeCampana === 'respuesta') {
+    agregar({ tipo: 'consent.updated', ocurridoEnMs: e.ahoraMs, telefono: e.telefono, optInMarketing: true },
+      'si:' + anclaCampana);
+  }
+  // 5. Uso extendido: pasar con recepción.
+  if (contado && e.aviso === 'operador') {
+    agregar({ tipo: 'handoff.requested', ocurridoEnMs: e.ahoraMs, telefono: e.telefono, motivo: 'uso_extendido' },
+      `op:${e.conversacionDesdeMs ?? e.ahoraMs}`);
+  }
+  return salida;
+}

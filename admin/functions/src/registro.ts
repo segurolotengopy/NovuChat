@@ -50,7 +50,7 @@
  */
 export const IDS_MODULOS = [
   'productos', 'cobros', 'agenda', 'inventario', 'pedidos', 'catalogo-web',
-  'campanas', 'captacion', 'menu-interactivo', 'crm', 'venta-digital',
+  'campanas', 'captacion', 'menu-interactivo', 'crm', 'venta-digital', 'crm-externo',
 ] as const;
 export type IdModulo = (typeof IDS_MODULOS)[number];
 
@@ -504,6 +504,15 @@ export const REGISTRO = [
     flujosProgramados: [],
     ganchos: [],
     mensajes: 0,
+  },
+  {
+    // CRM externo (21/12/2026): aviso firmado de NovuChat hacia el CRM propio. Interruptor: `tenants.modulos`.
+    // Destino en `crmExterno/destino` (fuera de config/: config lo lee todo miembro). Disparador en el PR 1b.
+    modulo: 'crm-externo', nombre: 'CRM externo', version: 1, dependeDe: [],
+    configuracion: [], camposEnNegocio: [],
+    colecciones: ['salidaCrm', 'crmExterno'], coleccionesRaiz: ['crmClaves'],
+    almacenamiento: [], limites: [], pestanas: [], tablero: [], herramientas: [],
+    functions: [], flujosProgramados: [], ganchos: ['despuesDelTurno'], mensajes: 0,
   },
 ] as const satisfies readonly Manifiesto[];
 
