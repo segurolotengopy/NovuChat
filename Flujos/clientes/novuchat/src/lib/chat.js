@@ -1305,7 +1305,7 @@ function chIntegraConAjeno(n) {
       const p = parte.trim().replace(/^(?:(?:con|mi|mis|el|la|los|las|tu|tus|su|sus|un|una|otro|otra|cualquier)\s+)+/, '');
       if (!p) continue;
       if (k > 0 && (p.split(' ').length > 2 || /^\d/.test(p))) continue;
-      if (CH_SISTEMAS_PROPIOS.some((x) => p === x || p.indexOf(x + ' ') === 0)) continue;
+      if (CH_SISTEMAS_PROPIOS.some((x) => p === x || p.indexOf(x + ' ') === 0) || /^api (?:oficial )?(?:de )?(?:whatsapp|meta)\b/.test(p)) continue; // la API oficial de WhatsApp/Meta es propia («la API de Stripe» no)
       if (CH_SUSTANTIVO_COMUN.test(p.split(' ')[0])) continue;
       return true;
     }
@@ -1461,7 +1461,7 @@ function chValidarMensaje(texto, v) {
   if (CH_ACREDITA_MODELO.test(nDiferencial)) return 'banco';
   const d = chDatos(v.cfg);
   const propios = ['USD'].concat(v.cfg.promo ? ['Promo', 'Navideña', 'Navidad', 'Setup', 'BCB'] : []).concat([v.cfg.nombreNegocio, v.cfg.nombreAsistente, d.asistente]).concat((Array.isArray(v.cfg.planes) ? v.cfg.planes : []).map((x) => x && x.nombre))
-    .concat((d.rubros || []).map((r) => r.nombre + ' ' + r.titulo)).concat((Array.isArray(v.textos) ? v.textos : []).map((x) => (chTexto(x).match(/\p{Lu}[\p{L}]+/gu) || []).join(' ')))
+    .concat((d.rubros || []).map((r) => r.nombre + ' ' + r.titulo)).concat((Array.isArray(v.textos) ? v.textos : []).concat(Array.isArray(v.conocidos) ? v.conocidos : []).map((x) => (chTexto(x).match(/\p{Lu}[\p{L}]+/gu) || []).join(' ')))
     .filter((x) => typeof x === 'string' && x !== '').join(' ').split(/\s+/);
   if (chSistemaAjeno(flat, propios, true)) return 'sistema';
   if (chConcordanciaMala(flat)) return 'concordancia';
@@ -2108,7 +2108,7 @@ function chTraza(a) {
 function chValidacion(a) {
   const textos = a.eventos.filter((e) => (e.k === 'texto' || e.k === 'audio') && e.c !== '').map((e) => e.c);
   return {
-    cfg: a.cfg, contexto: a.plan.contexto, precios: a.precios === true, permitidas: chCifrasPermitidas(a.cfg), topes: chTopesDePlanes(a.cfg), textoCliente: textos.join(' '), textos: textos,
+    cfg: a.cfg, contexto: a.plan.contexto, precios: a.precios === true, permitidas: chCifrasPermitidas(a.cfg), topes: chTopesDePlanes(a.cfg), textoCliente: textos.join(' '), textos: textos, conocidos: [a.ficha && a.ficha.nombre, a.ficha && a.ficha.empresa],
     rubroId: a.plan.rubroElegido || '', rubroActual: a.ficha ? a.ficha.rubro : '', ultimoAsistente: a.ficha ? chUltimoDelAsistente(a.ficha) : '', planesOk: textos.some((c) => chPideCostoDelServicio(c)),
     equipoOk: textos.some((c) => chPidePersona(c) || chPidioContacto(c) || chPideAsesor(c)),
   };

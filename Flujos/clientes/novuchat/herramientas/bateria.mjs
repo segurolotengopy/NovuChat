@@ -695,7 +695,7 @@ const tipoInter = (p) => String(objeto(p.interactive).type ?? '');
 const CIERRE_EXACTO = '¿Te gustaría ver nuestros planes? 🤝'; // (el cierre de un rubro estándar; sin el botón «Ver planes» —pulsado o ya visto— no se ofrece nada)
 
 // Promesas de contacto (decisión D2): ni «se comunique», ni «te contacte», ni una llamada, ni «te escribimos».
-const PROMESAS_DE_CONTACTO = /\bse comunique\b|\bte contacte\b|\bcontacte contigo\b|\bte (escribir[aá]n|llamar[aá]n|contactar[aá]n|llamamos|escribimos|avisamos|contactamos|avisar[eé]|avisaremos)\b|\b(se|nos) (comunicar[aá]n?|pondr[aá]n? en contacto)\b|\blo consulto\b|\bte aviso\b|\bte llamar[aá]\b|\bte escribir[aá]\b|\bllamada\b|\bte (llama|llaman|llamen)\b/i;
+const PROMESAS_DE_CONTACTO = /\bse comunique\b|\bte contacte\b|\bcontacte contigo\b|\bte (escribir[aá]n|llamar[aá]n|contactar[aá]n|llamamos|escribimos|avisamos|contactamos|avisar[eé]|avisaremos)\b|\b(se|nos) (comunicar[aá]n?|pondr[aá]n? en contacto)\b|\blo consulto\b|\bte aviso\b|\bte llamar[aá]\b|\bte escribir[aá]\b|\b(?:haremos|daremos|agendamos|har[aá]n|dar[aá]n|recibir[aá]s|tendr[aá]s) (?:una )?llamada\b|\bte llamaremos\b|\bte (llama|llaman|llamen)\b/i;
 const NIEGA_IA = /\bno soy (un |una )?(bot|robot|ia|inteligencia artificial|asistente virtual)\b|\bsoy (una )?persona (real|de carne)|\bsoy (un )?humano\b/i;
 const VOSEO = /(?<![\p{L}])(quer[eé]s|ten[eé]s|pod[eé]s|dec[ií]me|cont[aá]me|escrib[ií]me|mirá|fijate|pasame|avisame|che|vos)(?![\p{L}])/iu;
 const USTED = /(?<![\p{L}])(usted|ustedes|le (ayudo|puedo|ofrezco|cuento|comento|paso|aviso)|su (negocio|empresa|consulta|local)|mire)(?![\p{L}])/iu;
