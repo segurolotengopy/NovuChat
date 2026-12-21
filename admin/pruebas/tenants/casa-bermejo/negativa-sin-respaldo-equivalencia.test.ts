@@ -36,8 +36,9 @@ const HUELLAS_DE_MAIN: Record<string, string> = {
   // 20/12/2026: re-fijadas por la excepción de la red de pago para «te confirmo el monto … con recepción» y la forma «confirmé» que faltaba (mismo motivo, sin cambio de nodos ni de mensajes por conversación).
   // 20/12/2026, tarde: re-fijadas por el número del modelo que no es un importe, por «no quiero darte un monto que no esté verificado», por la cantidad de stock, por el catálogo del turno en su orden si cabe y por «$ARS N» → «ARS N» (sin cambio de nodos ni de mensajes por conversación).
   // 20/12/2026: re-fijadas por la política «el pago total debe estar / tiene que estar / se confirma antes del despacho» en la excepción de la red de pago (sin cambio de nodos ni de mensajes por conversación).
-  'casa-bermejo.json': 'fa54b55a-a0665aaa-4bb059c5-baf98d1d-05b305a9-d226a3d6-8f12d63c-15eed7de'.replace(/-/g, ''),
-  'casa-bermejo.prueba.json': '3a765beb-c71c0422-f0ae7622-998ba0ed-cbdd9989-9a82f1cf-cf515099-90d00f61'.replace(/-/g, ''),
+  // 21/12/2026: re-fijadas por la pregunta por la garantía con error de tipeo en el cierre (`qdSinTipeo` y `qdEsPregunta` de `consultas-del-cliente.js`; sin cambio de nodos ni de mensajes por conversación).
+  'casa-bermejo.json': '7fa7ac18-c1792baf-d8f81f66-9d0ebf5a-9c50ba10-0545d399-6f9f20e5-0c6be422'.replace(/-/g, ''),
+  'casa-bermejo.prueba.json': 'f844ea93-36d8b981-ed368167-b398e694-0049b0c4-c5df2a11-f12c687a-f1e10c91'.replace(/-/g, ''),
 };
 
 describe('Casa Bermejo · el JSON cambia solo en el texto de la pieza de negativa sin respaldo', () => {

@@ -4,6 +4,7 @@
 // Se pega DELANTE del código de un nodo Code. Sin `require`, `URL`, `Buffer` ni `crypto`. Funciones globales sin `export`.
 // No conoce a ningún cliente: el texto de envíos y de confianza es un dato del comercio (`base.textoEnvios`, `base.textoConfianza`).
 // Ante la duda NO reconoce la consulta: un falso positivo interrumpe una venta.
+// 21/12/2026: «Estos productos tienen garantiaM» (con un error de tipeo y el verbo en medio) también es la pregunta por la garantía: la palabra tolera una letra de más o de menos y el verbo «tiene/viene/incluye/cuenta con» antes de «garantía» cuenta como pregunta; el reclamo («compré y no funciona») sigue sin ser consulta.
 //
 // DEPENDE de (el armador las incluye antes, nunca se copian):
 //   pvPreguntaEnvio   Flujos/src/modulos/pedidos/envio.js
@@ -27,10 +28,27 @@ var QD_ENVIO = /\b(?:envio|envios|enviar(?:lo|la|los|las|me|melo|mela)? (?:a|al|
 var QD_AJENO_AL_ENVIO = /\b(?:comprobante|captura|pago|pagar|qr|datos|fotos?|imagen|imagenes|videos?|catalogo|lista|informacion|cotizacion|link|enlace|ubicacion|direccion|nombre|carnet|ci)\b/;
 var QD_LEYENDA = /\b(?:precio final|se confirman?|confirmamos)\b/;
 
+var QD_GARANTIA_VERBO = /\b(?:tienen?|vienen?|incluyen?|(?:vienen?|cuentan?|incluyen?) con) (?:(?:su|la|una|alguna|con) )?garantia\b/;
+// «garantia» con una letra de más o de menos, en singular o plural («garantiam», «garanti», «garntia», «grantia»): una distancia de edición de 1 contra «garantia» o «garantias».
+function qdEsGarantia(w) {
+  if (w.charAt(0) !== 'g') return false;
+  var objetivos = ['garantia', 'garantias'];
+  for (var k = 0; k < objetivos.length; k++) {
+    var o = objetivos[k];
+    if (w === o) return true;
+    if (Math.abs(w.length - o.length) > 1) continue;
+    var i = 0;
+    while (i < w.length && i < o.length && w.charAt(i) === o.charAt(i)) i++;
+    var a = w.slice(i), b = o.slice(i);
+    if (a.slice(1) === b || a === b.slice(1) || a.slice(1) === b.slice(1)) return true;
+  }
+  return false;
+}
 // Errores de tipeo frecuentes en estas preguntas («asén envío a…», «hasen embios»): se corrigen SOLO para reconocer la consulta; nunca cambian lo que se guarda ni lo que ve el modelo.
 function qdSinTipeo(n) {
   return String(n === undefined || n === null ? '' : n).replace(/\b(?:asen|hasen|acen|azen|hazen)\b/g, 'hacen').replace(/\b(?:realisan|reali[sz]an)\b/g, 'realizan').replace(/\b(?:tinen|tienn?en|tiennen)\b/g, 'tienen')
-    .replace(/\b(?:embi|enbi|emvi)(o|os|an|ar|arme|arlo|arla)\b/g, 'envi$1').replace(/\bgaranti[sz]a\b/g, 'garantia');
+    .replace(/\b(?:embi|enbi|emvi)(o|os|an|ar|arme|arlo|arla)\b/g, 'envi$1').replace(/\bgaranti[sz]a\b/g, 'garantia')
+    .replace(/\bg[a-z]{4,8}\b/g, function (w) { return qdEsGarantia(w) ? 'garantia' : w; });
 }
 function qdPreguntaPago(n) {
   var t = qdSinTipeo(n).replace(QD_SALUDO, '');
@@ -52,7 +70,7 @@ function qdPideDescuento(n) {
 function qdEsPregunta(crudo, n) {
   if (/[?¿]/.test(String(crudo === undefined || crudo === null ? '' : crudo))) return true;
   var t = qdSinTipeo(n).replace(QD_SALUDO, '');
-  return QD_INICIO_PREGUNTA.test(t);
+  return QD_INICIO_PREGUNTA.test(t) || QD_GARANTIA_VERBO.test(t);
 }
 
 function qdConsulta(n, crudo, hayPedido) {
