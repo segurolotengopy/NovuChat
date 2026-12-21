@@ -79,7 +79,7 @@ describe('lo que subió a core ya no está en `Flujos/clientes/walisuma/src`', (
   // 19/12/2026: huella nueva solo por el plegado de confusables en `cmNorm` (core/texto/plegado.js, prohibición 3); antes 830db639….
   // Huella renovada en la ronda 2 del PR #1395 (21/12/2026): el filtro común suma las promesas en tercera persona y de contacto, con su prueba en pruebas/core/texto-filtro-redaccion*.test.ts; los flujos de los demás clientes se rearmaron en el mismo PR.
   it('la pieza base del filtro NO cambió (sha256 fijada): ningún otro flujo cambia de bytes por esta etapa', () => {
-    expect(createHash('sha256').update(readFileSync(R('Flujos/src/core/texto/filtro-redaccion.js'))).digest('hex')).toBe('997c8fe4786454820d45c91a99065c8289be9220bf23b02c8c553a9220b048d5');
+    expect(createHash('sha256').update(readFileSync(R('Flujos/src/core/texto/filtro-redaccion.js'))).digest('hex')).toBe('997c8fe4-78645482-0d45c91a-99065c82-89be9220-bf23b02c-8c553a92-20b048d5'.replace(/-/g, ''));
   });
 });
 
