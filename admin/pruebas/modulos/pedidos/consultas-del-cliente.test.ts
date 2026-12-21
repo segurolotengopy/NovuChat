@@ -11,6 +11,7 @@ type Qd = {
   qdEsPregunta: (crudo: string, n: string) => boolean;
   qdConsulta: (n: string, crudo: string, hayPedido: boolean) => string;
   qdTexto: (clave: string, base: unknown) => string;
+  qdSinPreguntaFinal: (texto: unknown) => string;
   qdTextoSeguimiento: (lineas: unknown) => string;
   qdMotivoAviso: (clave: string) => string;
   qdTraeCompra: (n: string, nombraPieza: boolean) => boolean;
@@ -25,7 +26,7 @@ const qd = cargarFuente<Qd>(
     'Flujos/src/core/conversacion/respuesta-coherente.js',
     'Flujos/src/modulos/pedidos/consultas-del-cliente.js',
   ],
-  ['qdPideDescuento', 'qdEsPregunta', 'qdConsulta', 'qdTexto', 'qdTextoSeguimiento', 'qdMotivoAviso', 'qdTraeCompra', 'qdPreguntaPago', 'qdTextoPago', 'vcNorm'],
+  ['qdPideDescuento', 'qdEsPregunta', 'qdConsulta', 'qdTexto', 'qdSinPreguntaFinal', 'qdTextoSeguimiento', 'qdMotivoAviso', 'qdTraeCompra', 'qdPreguntaPago', 'qdTextoPago', 'vcNorm'],
 );
 const c = (t: string, hay = false) => qd.qdConsulta(qd.vcNorm(t), t, hay);
 
@@ -109,6 +110,11 @@ describe('qdTexto, qdTextoSeguimiento y qdMotivoAviso', () => {
     expect(qd.qdTexto('envios', { textoEnvios: 'a'.repeat(900) }).length).toBe(600);
     expect(qd.qdTexto('envios', { textoEnvios: 12 })).toBe('');
   });
+  it('qdTexto: el dato que termina en una pregunta sale sin ella (la invitación la pone el código detrás; conversación real del 20/12/2026)', () => {
+    expect(qd.qdTexto('envios', { textoEnvios: 'Enviamos a todo el país. ¿Qué te interesa?' })).toBe('Enviamos a todo el país.');
+    expect(qd.qdTexto('confianza', { textoConfianza: 'Tienda con garantía 😊 ¿Te ayudo con algo?' })).toBe('Tienda con garantía 😊');
+    expect(qd.qdTexto('envios', { textoEnvios: '¿Hacen envíos? Sí, a todo el país.' })).toBe('¿Hacen envíos? Sí, a todo el país.');
+  });
   it('qdTextoSeguimiento arma el resumen del carrito y no inventa estado', () => {
     const t = qd.qdTextoSeguimiento([{ id: 'a1', nombre: 'Parlante Zeta', cantidad: 2, precioCentavos: 15000 }]);
     expect(t.startsWith('Tu último pedido por este chat:\n\n')).toBe(true);
@@ -190,5 +196,29 @@ describe('16/12/2026: errores de tipeo y la pregunta del pago', () => {
       expect(x).not.toMatch(/acreditad|verificad|recibimos|alias/i);
       expect(/\b(su|le)\b/.test(x)).toBe(u);
     }
+  });
+});
+
+describe('qdSinPreguntaFinal: el dato del comercio antepuesto no cierra con su propia pregunta', () => {
+  const f = (t: unknown): string => qd.qdSinPreguntaFinal(t);
+  it('AFIRMADA: se quita la pregunta (o las preguntas) que cierran el texto cuando son una oración propia', () => {
+    expect(f('Enviamos a todo el país. ¿Qué te interesa?')).toBe('Enviamos a todo el país.');
+    expect(f('¡Sí, enviamos a todo el país! 🚚 Despachamos por flota. El costo depende del destino. ¿Qué producto te interesa?')).toBe('¡Sí, enviamos a todo el país! 🚚 Despachamos por flota. El costo depende del destino.');
+    expect(f('¡Sí, enviamos! 🚚 ¿Qué buscas?')).toBe('¡Sí, enviamos! 🚚');   // un emoji cierra la oración anterior
+    expect(f('Enviamos. ¿Te interesa? 😊')).toBe('Enviamos.');   // el emoji detrás de la pregunta se va con ella
+    expect(f('Enviamos a todo el país.\n\n¿Qué buscas?')).toBe('Enviamos a todo el país.');
+    expect(f('Enviamos a todo el país\n¿Qué buscas?')).toBe('Enviamos a todo el país');   // un salto de línea también separa
+    expect(f('Enviamos. ¿Te interesa? ¿Quieres ver el catálogo?')).toBe('Enviamos.');
+    expect(f('  Enviamos. ¿Qué buscas?  ')).toBe('Enviamos.');
+  });
+  it('NEGADA: sin pregunta al final, con la pregunta en medio o pegada a la oración anterior, el texto queda igual', () => {
+    for (const t of ['Enviamos a todo el país.', '¿Hacen envíos? Sí, a todo el país.', 'Enviamos a todo el país, ¿verdad?', 'Enviamos a todo el país y ¿qué buscas?', 'Enviamos. Te interesa?', 'Hola 😊']) expect(f(t), t).toBe(t);
+  });
+  it('NEGADA: un texto que es solo preguntas va entero (nunca queda vacío) y lo que no es texto da vacío', () => {
+    expect(f('¿Hacen envíos?')).toBe('¿Hacen envíos?');
+    expect(f('¿Te interesa? ¿Quieres verlo?')).toBe('¿Te interesa? ¿Quieres verlo?');
+    expect(f('')).toBe('');
+    expect(f(null)).toBe('');
+    expect(f(undefined)).toBe('');
   });
 });

@@ -16,7 +16,8 @@
 //   qdConsulta(n, crudo, hayPedido)   -> 'seguimiento' | 'confianza' | 'envios' | ''
 //   qdPreguntaPago(n)                 -> pregunta cómo se paga o si aceptan un medio (el texto lo arma el flujo según lo que el comercio tiene cargado)
 //   qdTextoPago(medio, usted)         -> cómo se paga: 'transferencia', 'qr' o, sin cobro cargado, lo coordina recepción. Nunca afirma un pago ni da un alias
-//   qdTexto(clave, base)              -> el texto del comercio para 'envios' o 'confianza' ('' si falta o es un marcador)
+//   qdTexto(clave, base)              -> el texto del comercio para 'envios' o 'confianza' ('' si falta o es un marcador), sin su pregunta final (`qdSinPreguntaFinal`)
+//   qdSinPreguntaFinal(texto)         -> el dato del comercio sin las preguntas que lo cierran: va antepuesto a la pregunta del código, que es la única del mensaje
 //   qdTextoSeguimiento(lineas)        -> lo que el código sabe del pedido ('' si no hay líneas)
 //   qdMotivoAviso(clave)              -> el motivo del aviso al comercio ('' si la clave no avisa)
 
@@ -95,7 +96,22 @@ function qdTexto(clave, base) {
   if (campo === '' || base === null || typeof base !== 'object') return '';
   var v = typeof base[campo] === 'string' ? base[campo].replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').replace(/[ \t]+/g, ' ').trim() : '';
   if (v === '' || /^REEMPLAZAR_/.test(v)) return '';   // la forma de expresión regular: la guardia de publicación no la toma por un marcador sin sustituir
-  return v.slice(0, 600);
+  return qdSinPreguntaFinal(v).slice(0, 600);
+}
+// El dato del comercio (envíos, confianza) va SIEMPRE antepuesto, en el MISMO mensaje, a lo que agrega el código: la pregunta fija, el paso pendiente, la oferta del código o la respuesta del modelo.
+// Esa es la invitación a seguir; si el dato cierra con su propia pregunta salen dos seguidas («Enviamos a todo el país. ¿Qué te interesa?\n\n¿Qué buscas?»; conversación real del 20/12/2026). Se quitan las preguntas
+// del final que son oraciones propias (abren con «¿» tras un punto, un signo de cierre, un emoji o un salto de línea); una pegada a la oración anterior («…, ¿verdad?») no se toca. Solo preguntas: va entero.
+function qdSinPreguntaFinal(texto) {
+  var original = String(texto === undefined || texto === null ? '' : texto).trim();
+  var x = original;
+  for (var i = 0; i < 3 && /\?[^\p{L}\p{N}]*$/u.test(x); i++) {
+    var cierre = x.lastIndexOf('?'), abre = x.lastIndexOf('¿', cierre), antes = abre >= 0 ? x.slice(0, abre) : '';
+    if (abre < 0 || x.slice(abre + 1, cierre).indexOf('?') >= 0) break;   // sin «¿» propio no se sabe dónde empieza la pregunta: queda
+    if (antes.trim() === '') return original;   // solo preguntas: va entero
+    if (!/(?:[.!?…]|\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}\uFE0F]*)\s*$|\n\s*$/u.test(antes)) break;   // pegada a la oración anterior: queda
+    x = antes.trimEnd();
+  }
+  return x;
 }
 
 function qdTextoSeguimiento(lineas) {
