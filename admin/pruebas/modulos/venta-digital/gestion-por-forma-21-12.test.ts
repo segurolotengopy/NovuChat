@@ -62,3 +62,19 @@ describe('«enviarte a Mendoza»: tras un verbo que lleva el equipo al cliente, 
     for (const t of ['Puedo pasarte con Carla.', 'Puedo enviarle a Carla tu consulta.', 'Le envío a Carla tu consulta y te escribe.', 'Puedo consultarlo a Carla.']) expect(gestion(t), t).toBe(true);
   });
 });
+
+// Prueba real por WhatsApp del 21/12/2026: «Tu pedido es … (el precio es del equipo; el envío se suma aparte y se confirma antes de pagar)» pasó con recepción en medio del cierre:
+// «equipo» era el APARATO, no una persona del comercio.
+describe('«el precio es del equipo»: el equipo que se vende no es una persona', () => {
+  it('AFIRMADA: las formas del aparato no son una gestión', () => {
+    for (const t of [
+      'Tu pedido es el parlante negro, con precio de Bs 4.200 (el precio es del equipo; el envío se suma aparte y se confirma antes de pagar).',
+      'Tu pedido es el parlante (el precio corresponde al equipo).', 'Tu pedido es el televisor; el precio del equipo no incluye la instalación.',
+    ]) expect(gestion(t), t).toBe(false);
+  });
+  it('NEGADA: el equipo del comercio que actúa sigue siendo una gestión, también junto al aparato', () => {
+    for (const t of [
+      'El equipo te confirma el costo del envío.', 'El precio es del equipo y tu pedido lo revisa el equipo de recepción.', 'Tu pedido lo confirma el equipo de ventas.',
+    ]) expect(gestion(t), t).toBe(true);
+  });
+});

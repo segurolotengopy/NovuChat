@@ -240,6 +240,9 @@ const RX_RE_PENDIENTE = /\bpendientes? de (?:confirmacion|respuesta|revision|apr
 // (h) Un TERCERO HUMANO con algo DEL CLIENTE («El técnico pasa por tu casa», «Un asesor gestiona tu caso», «Ventas se pone en contacto contigo», «Queda a cargo del encargado darte respuesta»):
 //     una persona que hará algo por este cliente es una gestión, con «te/le» o sin él.
 const RX_AGENTE_HUMANO = '(?:recepcion(?:ista)?|equipo|tecnic[oa]s?|asesor(?:a|es|as)?|encargad[oa]s?|vendedor(?:a|es|as)?|jef[ea]s?|supervisor(?:a|es|as)?|gerente|personal|alguien|persona|gente|deposito|administracion|duen[oa]s?|companer[oa]s?|colegas?|ventas|area)';
+// «Equipo» es también el APARATO que se vende («el precio es del equipo», «corresponde al equipo», «precio del equipo»): en esas formas no es una persona del comercio (prueba real del 21/12/2026:
+// «Tu pedido es … (el precio es del equipo; el envío se suma aparte…)» pasaba con recepción como una gestión). «El equipo de recepción te escribe» sigue siendo alguien.
+const RX_RE_EQUIPO_APARATO = /\b(?:(?:precios?|valor|costo|garantia|peso|medidas?)\s+(?:es\s+|son\s+)?(?:del|de este|de ese)\s+equipo|(?:corresponden?|es|son)\s+(?:del|al)\s+equipo)\b(?!\s+de\s+(?:recepcion|ventas|atencion))/g;
 const RX_RE_HACIA_EL_CLIENTE = /\b(?:contigo|con usted|con vos|darte|darle|escribirte|escribirle|llamarte|llamarle|contactarte|contactarle|avisarte|avisarle|responderte|responderle|tu (?:caso|consulta|casa|domicilio|pedido|solicitud|nombre|numero|reclamo|pregunta)|su (?:caso|consulta|domicilio|solicitud|reclamo|pregunta))\b/;
 // (i) Un verbo de APOYO con un caso («Hago la consulta al depósito», «Hacemos el seguimiento…», «Abro una solicitud»), y el contacto que sigue («Seguimos en contacto», «Te mantenemos al tanto»).
 const RX_RE_APOYO_Y_CASO = /\b(?:hago|hacemos|realizo|realizamos|tramito|tramitamos|elevo|elevamos|levanto|levantamos|abro|abrimos|genero|generamos|inicio|iniciamos|registro|registramos|paso|pasamos)\s+(?:(?:la|el|una|un|tu|su)\s+)?(?:consulta|seguimiento|gestion|solicitud|reclamo|tramite|averiguacion|ticket|derivacion|revision|verificacion)\b|\b(?:seguimos|quedamos|mantenemos|mantengo|estamos) (?:en contacto|al tanto|comunicados)\b|\bal tanto\b/;
@@ -270,7 +273,7 @@ function rxClaseTercerAtaque(o, p, n, lista) {
   // Un gerundio de averiguar o de pasar el caso CON alguien («Consultando con el depósito…», «Averiguando el stock con el encargado») y un subjuntivo de otro que lo hará («… para que lo revisen»).
   // Sin nadie, el gerundio describe lo que hace este mismo turno («Revisando su pedido.», texto del código para el carrito) y no es una gestión.
   if (/\b(?:consult|averigu|verific|revis|chequ|pregunt|gestion|coordin|deriv|escal)(?:ando|iendo)\b/.test(n) && (RX_RE_CON_ALGUIEN.test(n) || new RegExp('\\b' + RX_AGENTE_HUMANO + '\\b').test(n)) || /\bpara que (?:(?:lo|la|los|las|te|le|les|se lo|se la|te lo|te la)\s+)?(?:consult|averigu|verific|revis|chequ|gestion|coordin|confirm|llam|escrib|contact|avis|respond)[a-z]*(?:en|an)\b/.test(n)) return 'gestion';
-  const agente = new RegExp('\\b' + RX_AGENTE_HUMANO + '\\b').test(n);
+  const agente = new RegExp('\\b' + RX_AGENTE_HUMANO + '\\b').test(n.replace(RX_RE_EQUIPO_APARATO, ' '));
   if (agente && RX_RE_FUTURO_INFO.test(String(o).toLowerCase())) return 'gestion';   // «Ustedes tendrán respuesta del encargado»: el futuro de una persona que responde
   if (agente && RX_RE_HACIA_EL_CLIENTE.test(n)) return 'gestion';
   if (RX_RE_MOMENTO.test(n) && !/[¿?]/.test(String(o))) {   // una PREGUNTA con un momento («¿Qué tal si te envío… hoy mismo?») la quitan las redes de preguntas, no esta

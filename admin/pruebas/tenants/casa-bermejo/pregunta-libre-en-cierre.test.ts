@@ -171,6 +171,17 @@ describe('una pregunta en medio del cierre: el asistente responde y el MISMO men
       expect(cuerpo(t)).toMatch(/ciudad/i);
     }
   });
+  it('11f. prueba real por WhatsApp (21/12/2026): la respuesta de Haiku con «(el precio es del equipo; el envío se suma aparte y se confirma antes de pagar)» ya no pasa con recepción: responde y vuelve a pedir la ciudad', () => {
+    const REAL = '¡Sí! La billetera tiene resistencia al agua y al polvo IP68, así que aguanta bien salpicaduras y lluvia. Tiene garantía de 6 meses.\n\nTu pedido es la billetera (el precio es del equipo; el envío se suma aparte y se confirma antes de pagar). Para cerrar el envío me falta la ciudad de destino en Cochabamba, y tu nombre completo, CI y celular. ¿Me los compartes?';
+    const m = enCiudad(REAL);
+    const t = hablar(m, ANA, mTexto('¿la billetera es resistente al agua?'));
+    expect(t.mensajes).toHaveLength(1);
+    expect(t.avisos).toHaveLength(0);
+    expect(cuerpo(t)).toContain('IP68');
+    expect(cuerpo(t)).toMatch(/ciudad/i);
+    expect(cuerpo(t)).not.toContain('Ya avisé a recepción');
+    expect(ficha(m).pide).toEqual(['ciudad']);
+  });
   it('11e. tanda aparte (21/12/2026): una GESTIÓN con el envío pasa con recepción, y el texto que acompaña el pase ya no lleva el costo ni el plazo inventados', () => {
     for (const m of [enCiudad('El envío es gratis y te la mandamos hoy mismo.'), enCiudad(RESPUESTA + ' El envío es gratis y te la mandamos hoy mismo.'), enCiudad(RESPUESTA + ' El envío a Tarija cuesta Bs 80 y te lo coordino.')]) {
       const t = hablar(m, ANA, mTexto(PREG));
