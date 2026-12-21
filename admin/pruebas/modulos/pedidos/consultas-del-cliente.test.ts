@@ -147,6 +147,12 @@ describe('21/12/2026: la pregunta por la garantía con error de tipeo y el verbo
   it('NEGADO: nombrar la garantía sin preguntar y sin verbo («qué bueno la garantía») no interrumpe', () => {
     expect(c('la garantía me da igual')).toBe('');
   });
+  it('revisión del PR #1400: «garnatia», «hay garantía», la palabra sola y «cuánto dura» también son confianza', () => {
+    for (const f of ['tienen garnatia', 'hay garantia', 'Hay garantía?', 'garantía', 'Garantia', 'y la garantía', 'la garantia cuanto dura', '¿cuánto dura la garantía?', 'cuanto tiempo dura la garantia', 'de cuánto es la garantía']) expect(c(f), f).toBe('confianza');
+  });
+  it('NEGADO (revisión del PR #1400): la palabra sola dentro de otra frase, un reclamo o una palabra parecida no son confianza', () => {
+    for (const f of ['gracias', 'garantizado', 'la garantía me da igual', 'hay garantía? se me rompió', 'la garantía no funciona, cuánto dura la garantía', 'tienen grandes descuentos']) expect(c(f), f).not.toBe('confianza');
+  });
 });
 
 describe('compuerta del 15/12/2026: fotos y compras en el mismo mensaje', () => {

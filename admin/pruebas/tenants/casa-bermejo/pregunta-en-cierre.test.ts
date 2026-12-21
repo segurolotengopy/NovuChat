@@ -19,7 +19,8 @@ const ficha = (m: Mund): FichaT => (m.sd['casabermejo'] as Record<string, FichaT
 const sano = (o: Opciones = {}): Opciones => ({ modeloDice: modeloSano((t) => (/Ana/.test(t) ? { nombre: 'Ana Pérez' } : {})), ...o });
 const conEnvio = (base?: Record<string, unknown>): Mund => { const m = crear(sano(base ? { base } : {})); hablar(m, ANA, mTexto('quiero una billetera')); hablar(m, ANA, mToque('entrega:envio', 'Envío')); return m; };
 const BASES: [string, Record<string, unknown> | undefined][] = [['base por omisión', undefined], ['textoLibreParaTodos en true (producción)', { textoLibreParaTodos: 'true' }]];
-const PREGUNTAS = ['Estos productos tienen garantiaM', 'Estos productos tienen garantiaM\n?'];
+// Revisión del PR #1400: también las formas que el revisor encontró sin reconocer («garnatia», «hay garantia», la palabra sola, «la garantia cuanto dura»).
+const PREGUNTAS = ['Estos productos tienen garantiaM', 'Estos productos tienen garantiaM\n?', 'tienen garnatia', 'hay garantia', 'Garantía', 'la garantia cuanto dura'];
 
 for (const [nombreBase, base] of BASES) {
   describe(`${nombreBase}: la pregunta por la garantía mal escrita en medio del cierre se contesta`, () => {

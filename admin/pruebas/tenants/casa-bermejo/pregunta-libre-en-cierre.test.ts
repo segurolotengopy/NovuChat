@@ -142,4 +142,23 @@ describe('una pregunta en medio del cierre: el asistente responde y el MISMO men
     expect(cuerpo(t).length).toBeLessThanOrEqual(1024);
     expect(cuerpo(t)).toMatch(/número \d+\.\n\n¿Cuál es la ciudad de destino\?/);   // la respuesta termina en una oración entera y el paso del código sigue completo
   });
+  it('11. en el cierre no sale lo que el modelo diga del envío ni un plazo (revisión del PR #1400): «gratis», «sin costo», «llega en 2 días»; la respuesta útil sí sale', () => {
+    const dice = RESPUESTA + ' El envío es gratis. Llega en 2 días hábiles. La entrega no tiene costo. En 24 horas la tienes.';
+    for (const m of [enCiudad(dice), enResumen(dice)]) {
+      const t = hablar(m, ANA, mTexto(PREG));
+      expect(t.mensajes).toHaveLength(1);
+      expect(cuerpo(t)).toContain(RESPUESTA);
+      for (const no of ['El envío es gratis', 'Llega en 2 días', 'La entrega no tiene costo', 'En 24 horas']) expect(cuerpo(t)).not.toContain(no);
+      expect(hayQr(t)).toBe(false);
+    }
+  });
+  it('11b. si el modelo SOLO habla del envío o de un plazo, sale solo el paso, como en main', () => {
+    // (Una GESTIÓN con plazo, «te la mandamos hoy mismo», no pasa por aquí: pasa con recepción por la regla de siempre, igual que en lo publicado.)
+    const m = enCiudad('El envío es gratis. Llega en 2 días hábiles.');
+    const t = hablar(m, ANA, mTexto(PREG));
+    expect(t.mensajes).toHaveLength(1);
+    expect(cuerpo(t)).not.toMatch(/gratis|2 días/i);
+    expect(cuerpo(t)).toMatch(/ciudad/i);
+    expect(ficha(m).pide).toEqual(['ciudad']);
+  });
 });
