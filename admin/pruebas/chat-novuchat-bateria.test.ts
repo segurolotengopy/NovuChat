@@ -376,7 +376,7 @@ describe('la batería FALLA si se revierte lo que importa (se estropea el flujo 
     expect(await violacionesCon(f, 'D15')).toContain('botones_inesperados');
   });
   it('INVARIANTE 4 en el flujo: si el modelo declina y el código no le pone la salida al equipo, se dice `declina_sin_boton`', async () => {
-    const f = estropear('no lo tengo documentado|', 'xx_no_coincide|');
+    const f = estropear('no (?:lo|la|los|las) tengo documentad\\w*|', 'xx_no_coincide|');
     expect(await violacionesCon(f, 'C2')).toContain('declina_sin_boton');
     expect(await violacionesCon(FLUJO, 'C2')).toEqual([]);
   });
@@ -396,7 +396,7 @@ describe('la batería FALLA si se revierte lo que importa (se estropea el flujo 
     // y las frases de declinación nuevas se siguen cubriendo por sí solas (F1 a F5 no dependen de la señal sin vocabulario)
     for (const id of ['F1', 'F2', 'F3', 'F4', 'F5']) expect(await violacionesCon(f, id), id).not.toContain('oferta_del_modelo_quitada');
     // sin la lista de frases ampliada, el modelo que declina y NO ofrece nada (C2) sigue necesitando su botón
-    const g = estropear('no lo tengo documentado|', 'xx_no_coincide|');
+    const g = estropear('no (?:lo|la|los|las) tengo documentad\\w*|', 'xx_no_coincide|');
     expect(await violacionesCon(g, 'C2')).toContain('declina_sin_boton');
   });
   it('el número propio del prospecto: si el detector del código se apaga, la pregunta cae al modelo y se dice (`ruta_inesperada`, `llamo_al_modelo_sin_necesidad`); si la ruta fija recupera el botón del equipo (23/10: no lo lleva), `botones_inesperados`', async () => {
@@ -456,7 +456,7 @@ describe('la batería FALLA si se revierte lo que importa (se estropea el flujo 
     expect(await violacionesCon(f, 'A4')).toContain('imagen_de_planes_repetida');
   });
   it('R6: si el modelo puede calcar su mensaje anterior, la batería lo cuenta (`repite_el_mensaje_anterior`)', async () => {
-    const f = estropear("if (chTexto(v.ultimoAsistente) !== '' && chSimilitud(t, v.ultimoAsistente) >= CH_UMBRAL_REPITE) return 'repite';", '');
+    const f = estropear("if (chTexto(v.ultimoAsistente) !== '' && chSimilitud(chLinea(t, CH_TOPE_TEXTO), v.ultimoAsistente) >= CH_UMBRAL_REPITE) return 'repite';", '');
     const c = clonar(casoPorId('A5'));
     (c['turnos'] as J[])[2]['seco'] = clonar((c['turnos'] as J[])[1]['seco']);
     const r = await B.correrCaso({ caso: c, rep: 1, flujo: f, lib, opciones: { seco: true, n: 1 }, credencial: { clave: null, token: null }, deps: sinRed });
