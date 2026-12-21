@@ -240,7 +240,9 @@ describe('el modelo no dice el costo del envío: lo dice el código', () => {
     it(`NEGADO con 300 Bs: «${falso}» no sale; sale el texto fijo`, () => {
       const m = crear({ panel: panelBorde(), modeloDice: entregaEnElSegundoTurno(modelo(falso, { lineas: [{ id: 'pieza-100', cantidad: 3 }], entrega: ENVIO })) }); // la entrega llega en el 2.º turno: con ella completa el QR sale solo (Andres, 23/11/2026)
       const t = hablar(m, ANA, mTexto('quiero tres piezas'));
-      expect(textos(t).join(' ')).toMatch(/Cuéntenos un poco más de lo que busca/);
+      // Ronda 2 del PR #1395: con un pedido que cambió en el turno, el rescate sigue el pedido (lo que falta de la entrega) y ya no es el genérico «Cuéntenos un poco más…».
+      expect(textos(t).join(' ')).toMatch(/Para completar su pedido necesitamos:/);
+      expect(textos(t).join(' ')).not.toMatch(/Cuéntenos un poco más de lo que busca/);
       expect(textos(t).join(' ')).not.toContain(falso);
     });
   }

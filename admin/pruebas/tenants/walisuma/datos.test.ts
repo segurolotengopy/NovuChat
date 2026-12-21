@@ -47,10 +47,12 @@ const NUEVOS_DE_CAMPANA = new Set<string>([(DATOS['derivacionIntros'] as J)['pie
 const NUEVOS_DE_TANDA2 = new Set<string>([(DATOS['textos'] as J)['piezasDestacadas'], (DATOS['derivacionIntros'] as J)['envio_exterior'], (DATOS['motivosAviso'] as J)['envio_exterior']].map((t) => textosDe(t)[0] ?? ''));
 // Walisuma, bloque de voz de Silvana (20/12/2026, commit 42cf4bcd): el bloque «CONSULTAS FUERA DEL CATÁLOGO Y PRECISIÓN» (su título y sus 4 reglas) y la regla «Solo vendes lo que figura en el CATÁLOGO…», reescrita para remitir a ese bloque, son
 // texto NUEVO de `promptVoz`: nunca estuvieron en el código congelado. Su prueba de conducta es `voz.test.ts` y la batería de Haiku (`haiku-*`).
+// Walisuma, PR #1395 ronda 2 (21/12/2026): `redaccion.existencias` (la respuesta en positivo a «¿cuántas quedan?» y sus expresiones) es un dato NUEVO que nunca estuvo en el código congelado; su prueba es `r2-stock-y-rescate.test.ts`.
+const NUEVOS_DE_R2 = new Set<string>(textosDe((DATOS['redaccion'] as J)['existencias']));
 const LINEAS_DE_VOZ = DATOS['promptVoz'] as string[];
 const iBloque = LINEAS_DE_VOZ.findIndex((l) => l.startsWith('CONSULTAS FUERA DEL CATÁLOGO Y PRECISIÓN'));
 const NUEVOS_DE_LA_VOZ = new Set<string>((iBloque >= 0 ? LINEAS_DE_VOZ.slice(iBloque, iBloque + 5) : []).map((l) => textosDe(l)[0] ?? ''));
-const TEXTOS = textosDe(Object.fromEntries(Object.entries(DATOS).filter(([k]) => k !== 'frases' && k !== 'escenasDeCampana' && k !== 'piezasDestacadas' && k !== 'envioExterior'))).filter((t) => !NUEVOS_DE_CAMPANA.has(t) && !NUEVOS_DE_TANDA2.has(t) && !NUEVOS_DE_LA_VOZ.has(t));
+const TEXTOS = textosDe(Object.fromEntries(Object.entries(DATOS).filter(([k]) => k !== 'frases' && k !== 'escenasDeCampana' && k !== 'piezasDestacadas' && k !== 'envioExterior'))).filter((t) => !NUEVOS_DE_CAMPANA.has(t) && !NUEVOS_DE_TANDA2.has(t) && !NUEVOS_DE_LA_VOZ.has(t) && !NUEVOS_DE_R2.has(t));
 /** Cómo se ve un texto dentro de un literal de comillas simples del código: barra invertida y comilla simple, escapadas. Solo se usa para BUSCAR. */
 const comoLiteralSimple = (t: string): string => t.replace(/[\\']/g, (m) => `\\${m}`);
 

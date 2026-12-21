@@ -90,7 +90,8 @@ describe('4 · P1: el comprobante que no coincide sigue IGUAL que hoy', () => {
   it('los textos del comprobante que no coincide son los mismos letra por letra, en cada turno', () => {
     const cuerpo = (t: ResultadoGuion['turnos'][number]): string => t.mensajes.map((m) => JSON.stringify((m['payload'] as J) ?? {})).join('|');
     const a = ANTES.find((x) => x.guion === 'comprobante-por-corregir')!; const b = AHORA.find((x) => x.guion === 'comprobante-por-corregir')!;
-    expect(b.turnos.map(cuerpo)).toEqual(a.turnos.map(cuerpo));
+    // El turno 1 (el pedido, con el texto del modelo rechazado) cambió a propósito el 21/12/2026 (`RESCATE_SIGUE_EL_PEDIDO` de `paridad.ts`); del comprobante en adelante, letra por letra.
+    expect(b.turnos.slice(1).map(cuerpo)).toEqual(a.turnos.slice(1).map(cuerpo));
     expect(b.turnos.map(cuerpo).join('\n')).toMatch(/Envíenos el comprobante correcto/);
   });
 });

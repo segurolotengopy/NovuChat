@@ -452,7 +452,7 @@
     "claveFicha": "walisuma",
     "aceptaUbicacion": true
   },
-  "redaccion": { "maximo": 700, "maxOraciones": 4, "piezasQueParecenPago": ["billetera"], "negativaSinRespaldo": { "respaldos": [], "formasAdicionales": ["\\bno disponemos\\b"] }, "piezaNegada": true, "negacionesFueraDeCatalogo": ["\\bno\\b", "\\bni\\b", "tampoco", "ningun\\w*", "lamentabl\\w*", "desafortunad\\w*", "por ahora sin", "sin disponib\\w*", "agotad\\w*"] },
+  "redaccion": { "maximo": 700, "maxOraciones": 4, "piezasQueParecenPago": ["billetera"], "negativaSinRespaldo": { "respaldos": [], "formasAdicionales": ["\\bno disponemos\\b"] }, "piezaNegada": true, "sinCantidadesEnPalabras": true, "existencias": { "consulta": ["\\bcuant[oa]s?\\s+(?:\\w+\\s+){0,4}(?:quedan?|hay|tienen|tienes|disponibles?)\\b", "\\bstock\\b", "\\bexistencias?\\b", "\\b(?:quedan?|hay)\\s+(?:unidades|piezas|disponibilidad)\\b", "\\bunidades\\s+disponibles\\b"], "conPieza": "{PIEZA} figura en nuestro catálogo a {PRECIO} y puede pedirla por este chat.", "sinPieza": "Nuestras piezas figuran en el catálogo, cada una con su precio, y puede pedirlas por este chat." }, "negacionesFueraDeCatalogo": ["\\bno\\b", "\\bni\\b", "tampoco", "ningun\\w*", "lamentabl\\w*", "desafortunad\\w*", "por ahora sin", "sin disponib\\w*", "agotad\\w*"] },
   "imagenesDeProducto": { "soloPiezaUnica": true, "catalogoSiempre": true, "tresNiveles": true, "frenoMinutos": 10 },
   "identidad": { "saludoConIA": false },
   "piezasDestacadas": ["cartera-diora", "cartera-lou", "cartera-carolina"],
