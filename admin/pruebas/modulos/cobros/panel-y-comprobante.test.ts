@@ -15,7 +15,7 @@ function cnNodo(n) { return Object.prototype.hasOwnProperty.call(__NODOS__, n); 
 function cnPrimero(n) { return __NODOS__[n] === undefined ? null : __NODOS__[n]; }
 `;
 const M = runInNewContext(`${PRELUDIO}\n${leerFuentes(['Flujos/src/modulos/venta-digital/cobro.js', 'Flujos/src/modulos/venta-digital/diferencias.js', 'Flujos/src/modulos/venta-digital/carrito.js', 'Flujos/src/modulos/pedidos/comprobante-diferencias.js',
-  'Flujos/src/modulos/pedidos/entrega.js', 'Flujos/src/modulos/cobros/panel-de-cobro-y-comprobante.js'])}\n({ pnlPanelDe, pnlMediaId, pnlCobro, pnlCobroCerrado, pnlCodigoPedido, pnlCrearComprobante, pnlPrefijoValido });`, Object.assign(Object.create(null), { __NODOS__: NODOS })) as Record<string, Fn>;
+  'Flujos/src/modulos/pedidos/entrega.js', 'Flujos/src/modulos/cobros/panel-de-cobro-y-comprobante.js'])}\n({ pnlPanelDe, pnlCobro, pnlCobroCerrado, pnlCodigoPedido, pnlCrearComprobante, pnlPrefijoValido });`, Object.assign(Object.create(null), { __NODOS__: NODOS })) as Record<string, Fn>;
 
 const frases: J = {
   pedidoConfirmado: 'Pedido confirmado{CODIGO}.', comprobanteCoincide: 'Su comprobante llegó y los datos coinciden con su pedido.', comprobanteCoincideConTotal: 'Su comprobante llegó y los datos coinciden con su pedido por {TOTAL}.',
@@ -43,17 +43,21 @@ const correr = (cotejo: J | null, extra: J = {}): J => {
 };
 
 describe('el cobro del panel', () => {
-  it('el cobro es REAL solo con el servidor diciéndolo y un id de medio válido; el QR nunca viaja como dirección', () => {
-    const panel = (cobro: J, venta: J): J => M['pnlPanelDe']!({ statusCode: 200, body: JSON.stringify({ tenantId: 't', cobroReal: { activo: true }, cobro: { qr: { url: 'https://x.test/qr.png' }, ...cobro }, venta }) });
-    const real = M['pnlCobro']!(panel({ pendiente: true, monto: 200, pedido: 'wa_r1', vencidoHaceMin: 3.7 }, { mediaIdQr: 'MEDIA12345' }));
-    expect(real).toMatchObject({ modo: 'real', mediaId: 'MEDIA12345', pendiente: true, monto: 200, pedidoRef: 'wa_r1', vencidoHaceMin: 3 });
-    expect(M['pnlCobro']!(panel({}, { mediaIdQr: 'MEDIA12345' }))).toMatchObject({ modo: 'real', pendiente: false, monto: null, vencidoHaceMin: null });
-    // NEGADO: sin id de medio válido, sin consola o con otro estado, no hay cobro
-    for (const malo of ['', 'a b', 'x', 'https://x.test/qr.png', 7]) expect(M['pnlCobro']!(panel({}, { mediaIdQr: malo })), String(malo)).toMatchObject({ modo: 'ninguno', mediaId: '' });
+  it('el cobro es REAL solo con el servidor diciéndolo y una URL https; el QR sale por enlace y nunca por un id de medio', () => {
+    const URL = 'https://x.test/qr.png';
+    const panel = (cobro: J, venta: J, cobroReal: J | null = { activo: true }, url: string = URL): J => M['pnlPanelDe']!({ statusCode: 200, body: JSON.stringify({ tenantId: 't', ...(cobroReal ? { cobroReal } : {}), cobro: { qr: { url }, ...cobro }, venta }) });
+    const real = M['pnlCobro']!(panel({ pendiente: true, monto: 200, pedido: 'wa_r1', vencidoHaceMin: 3.7 }, {}));
+    expect(real).toMatchObject({ modo: 'real', qrUrl: URL, pendiente: true, monto: 200, pedidoRef: 'wa_r1', vencidoHaceMin: 3 });
+    expect(real).not.toHaveProperty('mediaId');
+    // con cobro real activo y URL https, sale esa URL aunque mediaIdQr traiga otro valor
+    expect(M['pnlCobro']!(panel({}, { mediaIdQr: 'MEDIA12345' }))).toMatchObject({ modo: 'real', qrUrl: URL, pendiente: false, monto: null, vencidoHaceMin: null });
+    // NEGADO: mediaIdQr sin cobroReal no es cobro
+    expect(M['pnlCobro']!(panel({}, { mediaIdQr: 'MEDIA12345' }, null))).toMatchObject({ modo: 'ninguno', qrUrl: '' });
+    // NEGADO: URL http, IP, localhost o vacía
+    for (const mala of ['http://x.test/qr.png', 'https://10.0.0.5/qr.png', 'https://127.0.0.1/qr.png', 'https://localhost/qr.png', 'http://localhost/qr.png', '']) expect(M['pnlCobro']!(panel({}, { mediaIdQr: 'MEDIA12345' }, { activo: true }, mala)), mala).toMatchObject({ modo: 'ninguno', qrUrl: '' });
     expect(M['pnlPanelDe']!({ statusCode: 500, body: '{}' })).toEqual({ ok: false, cuerpo: {} });
     expect(M['pnlPanelDe']!({ statusCode: 200, body: 'no es json' })['ok']).toBe(false);
     expect(M['pnlCobro']!({ ok: false, cuerpo: {} })).toMatchObject({ modo: 'ninguno' });
-    expect(M['pnlMediaId']!('MEDIA12345')).toBe('MEDIA12345');
   });
   it('el cobro cerrado: 200 y sin la marca de servicio cortado; el código del pedido, solo con la forma exacta del prefijo del comercio', () => {
     expect(M['pnlCobroCerrado']!({ statusCode: 200, body: {} })).toBe(true);

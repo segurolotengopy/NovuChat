@@ -13,19 +13,15 @@ function pnlPanelDe(resp) {
   const ok = Number(r.statusCode) === 200 && cbEsObjeto(c) && typeof c.tenantId === 'string';
   return { ok: ok, cuerpo: ok ? c : {} };
 }
-function pnlMediaId(v) {
-  const s = typeof v === 'string' ? v.trim() : '';
-  return /^[A-Za-z0-9_-]{5,100}$/.test(s) ? s : '';
-}
-// El cobro de este teléfono. Solo REAL: `cbCobroReal(cuerpo).activo` (el servidor mandó `cobroReal` y una imagen https). El QR sale SIEMPRE con el id de medio que sirve la consola (`venta.mediaIdQr`): la dirección del QR NUNCA viaja en un mensaje.
+// El cobro de este teléfono. Solo REAL: `cbCobroReal(cuerpo).activo` (el servidor mandó `cobroReal` y una imagen https). El QR sale SIEMPRE por enlace (`image.link`) con la URL https que manda el servidor (`cobro.qr.url`): la URL va a Meta como enlace de la imagen, NUNCA dentro de un texto.
 function pnlCobro(panel) {
   const c = panel && panel.ok ? panel.cuerpo : {};
   const cb = cbEsObjeto(c.cobro) ? c.cobro : {};
-  const venta = cbEsObjeto(c.venta) ? c.venta : {};
   const vencido = typeof cb.vencidoHaceMin === 'number' && Number.isFinite(cb.vencidoHaceMin) && cb.vencidoHaceMin >= 0 ? Math.floor(cb.vencidoHaceMin) : null;
   const estado = { pendiente: cb.pendiente === true, monto: cbTotalValido(cb.monto), pedidoRef: typeof cb.pedido === 'string' ? cbLinea(cb.pedido, 120) : '', enRevision: cb.regla === 2 && cb.enRevision === true, vencidoHaceMin: vencido };
-  if (cbCobroReal(c).activo === true && pnlMediaId(venta.mediaIdQr) !== '') return Object.assign({ modo: 'real', mediaId: pnlMediaId(venta.mediaIdQr) }, estado);
-  return Object.assign({ modo: 'ninguno', mediaId: '' }, estado);
+  const real = cbCobroReal(c);
+  if (real.activo === true) return Object.assign({ modo: 'real', qrUrl: real.qrUrl }, estado);
+  return Object.assign({ modo: 'ninguno', qrUrl: '' }, estado);
 }
 // ¿El servidor cerró el cobro abierto? 200 y sin la marca de servicio cortado.
 function pnlCobroCerrado(resp) {
