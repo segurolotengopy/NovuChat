@@ -253,6 +253,13 @@ function czCrear(d) {
     return suya && p.length > 0 && suya.p === p[0].p ? suya.v.id : '';
   }
 
+  // ¿El mensaje ENTERO es solo la pieza, con artículos o cortesías («el 130», «sí, la PartyBox 330 por favor»)? Una respuesta así ELIGE; una pregunta o un comentario no.
+  const CZ_RELLENO = new Set(['', 'el', 'la', 'los', 'las', 'lo', 'un', 'una', 'uno', 'de', 'del', 'ese', 'esa', 'este', 'esta', 'mismo', 'misma', 'modelo', 'si', 'ok', 'bueno', 'dale', 'entonces', 'por', 'favor', 'porfa', 'gracias', 'mejor']);
+  function soloLaPieza(texto, nombre) {
+    const delNombre = new Set(norm(nombre || '').split(' '));
+    return !/[?¿]/.test(String(texto || '')) && norm(texto).split(' ').every((w) => delNombre.has(w) || CZ_RELLENO.has(w));
+  }
+
   // La cantidad que el texto del cliente dice con una cifra o una palabra («2», «dos»); 0 si no dice ninguna. Las palabras del `nombre` de la pieza no cuentan («el 130» no son 130 unidades).
   function cantidadDe(texto, nombre) {
     const delNombre = new Set(norm(nombre || '').split(' '));
@@ -282,5 +289,5 @@ function czCrear(d) {
     return pedidas > 0 && p[0].m.split(' ').filter((w) => w !== '').length >= pedidas ? p[0].v.nombre : '';
   }
 
-  return { puntuar, fijarPieza, agregarPorOrden, nombradas, asiente, ordinalDe, preguntaCual, cantidadSinPieza, textoCualDeLas, unicaNombradaEntre, cantidadDe, idsCoincidencias, coincidencias, seleccion, idsOfrecidos, nombradasCompletas, textoDeCoincidencias, idPorNombreExacto, agotadoNombrado };
+  return { puntuar, fijarPieza, agregarPorOrden, nombradas, asiente, ordinalDe, preguntaCual, cantidadSinPieza, textoCualDeLas, unicaNombradaEntre, cantidadDe, soloLaPieza, idsCoincidencias, coincidencias, seleccion, idsOfrecidos, nombradasCompletas, textoDeCoincidencias, idPorNombreExacto, agotadoNombrado };
 }

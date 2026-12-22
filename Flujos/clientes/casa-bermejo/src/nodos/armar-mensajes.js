@@ -548,7 +548,7 @@ if (fichas.sd) {
   ficha.ultimoMs = ahora;
   ficha.turnos = Math.min(ficha.turnos + 1, 100000);
   if (msgs.length) ficha.saludado = true;
-  for (const k of Object.keys(nuevos)) ficha[k] = nuevos[k];
+  for (const k of Object.keys(nuevos)) ficha[k] = nuevos[k]; if (puerta.ruta === 'sigue') for (const k of ['ofrecidosSinEleccion', 'ofrecidaNombrada']) if (!(k in nuevos)) delete ficha[k];   // las dos marcas valen SOLO para el turno siguiente: la mezcla no borra lo que `nuevos` no trae, así que se borran aquí (revisión del PR #1417)
   fichas.mapa[from] = CN_TENANT.fichaVigente(ficha, ahora);
   fvBarrer(fichas.mapa, ahora);
   // El tope de la alerta del catálogo se consume solo con un `wamid` REAL: una corrida de prueba sin envío de verdad no lo gasta.

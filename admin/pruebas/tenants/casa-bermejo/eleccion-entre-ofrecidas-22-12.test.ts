@@ -145,3 +145,78 @@ describe('(2) la respuesta a «¿Cuál te interesa?» se resuelve primero entre 
     expect(cuerpo(t)).not.toMatch(/le interesa/);
   });
 });
+
+// Revisión del PR #1417 (Principal, segunda ronda): una PREGUNTA no anota; las dos marcas del turno anterior caducan de verdad.
+const POT330 = 'El JBL PartyBox 330 tiene 280 W RMS, frente a los 200 W RMS del PartyBox 130. ¿Para cuántas personas lo buscas?';
+const POT130 = 'El JBL PartyBox 130 tiene 200 W RMS; el PartyBox 330 llega a 280 W RMS. ¿Para cuántas personas lo buscas?';
+/** El modelo responde las preguntas SIN proponer líneas y, en todo lo demás, propone `adversario` (la pieza que el cliente no eligió). */
+function mundoR(adversario: string): Mund {
+  return crear({
+    catalogo: catalogoOk({}, [P130, P330, BOOM, TCL] as never),
+    base: { textoLibreParaTodos: 'true' },
+    modeloDice: (ll: LlamadaDoble) => {
+      const t = textoAlModelo(ll);
+      if (/diferencia/i.test(t)) return modelo(COMPARA, { lineas: [] });
+      if (/330 qué potencia/i.test(t)) return modelo(POT330, { lineas: [] });
+      if (/130 qué potencia/i.test(t)) return modelo(POT130, { lineas: [] });
+      if (/cuánto/i.test(t)) return modelo(R1019, { lineas: [] });
+      if (/horario/i.test(t)) return modelo('Atendemos de lunes a sábado, de 9:00 a 19:00.', { lineas: [] });
+      if (/Cochabamba|Cliente de Prueba/.test(t)) return modelo('Perfecto.', { lineas: [] });
+      return modelo('¡Perfecto! Anoto ese modelo.', { lineas: [{ id: adversario, cantidad: 1 }] });
+    },
+  });
+}
+
+describe('revisión del PR #1417: una pregunta no anota y lo ofrecido caduca', () => {
+  it('NEGADA (bloqueo A, en 29f2ed86 anotaba 1 × 330): preguntar por el 130 → «¿y el 330 qué potencia tiene?» no anota nada; «quiero 1 unidad» anota la ÚLTIMA nombrada (330) → envío → datos → QR de Bs 5.100', () => {
+    const m = mundoR(P130.id);
+    hablar(m, ANA, mTexto('¿Cuánto cuesta el JBL PartyBox 130?'));
+    const t2 = hablar(m, ANA, mTexto('¿y el 330 qué potencia tiene?'));
+    expect(carrito(m)).toEqual([]);
+    expect(cuerpo(t2)).toContain('280 W RMS');
+    expect(cuerpo(t2)).not.toMatch(/c[oó]mo prefieres recibir|Total:/);
+    hablar(m, ANA, mTexto('quiero 1 unidad'));
+    expect(carrito(m)).toEqual([{ id: P330.id, cantidad: 1, detalle: '' }]);
+    const tq = hastaElQr(m);
+    expect(pagos(tq)).toContain('Bs 5.100');
+    expect(tq.avisos).toHaveLength(0);
+  });
+  it('NEGADA (bloqueo A, en 29f2ed86 anotaba 1 × 130): preguntar por el 130 → «¿y el 130 qué potencia tiene?» no anota nada; «quiero 1 unidad» anota el 130 → QR de Bs 3.500', () => {
+    const m = mundoR(P330.id);
+    hablar(m, ANA, mTexto('¿Cuánto cuesta el JBL PartyBox 130?'));
+    const t2 = hablar(m, ANA, mTexto('¿y el 130 qué potencia tiene?'));
+    expect(carrito(m)).toEqual([]);
+    expect(cuerpo(t2)).not.toMatch(/c[oó]mo prefieres recibir|Total:/);
+    hablar(m, ANA, mTexto('quiero 1 unidad'));
+    expect(carrito(m)).toEqual([{ id: P130.id, cantidad: 1, detalle: '' }]);
+    const tq = hastaElQr(m);
+    expect(pagos(tq)).toContain('Bs 3.500');
+  });
+  it('NEGADA (bloqueo B, en 29f2ed86 anotaba el 130 por la marca vieja): preguntar por el 130 → comparar el 130 y el 330 → «quiero 1 unidad» pregunta cuál, sin anotar → «el 330» → QR de Bs 5.100', () => {
+    const m = mundoR(P130.id);
+    hablar(m, ANA, mTexto('¿Cuánto cuesta el JBL PartyBox 130?'));
+    hablar(m, ANA, mTexto('¿Qué diferencia hay entre el 130 y el 330?'));
+    expect(ficha(m)['ofrecidaNombrada']).toBeUndefined();
+    const t3 = hablar(m, ANA, mTexto('quiero 1 unidad'));
+    expect(carrito(m)).toEqual([]);
+    expect(cuerpo(t3)).toMatch(LISTA_2);
+    hablar(m, ANA, mTexto('el 330'));
+    expect(carrito(m)).toEqual([{ id: P330.id, cantidad: 1, detalle: '' }]);
+    const tq = hastaElQr(m);
+    expect(pagos(tq)).toContain('Bs 5.100');
+  });
+  it('AFIRMADA (la marca `ofrecidosSinEleccion` del PR #1415 no caducaba; en main 9c3d651e se repetía la lista): comparar dos → «¿cuál es su horario?» (la marca se borra) → «quiero el 130» (lista: parlante y refrigerador, en tú) → «sí, ese» anota el parlante, como H1 del 28/11 → QR de Bs 3.500', () => {
+    const m = mundoR(P130.id);
+    hablar(m, ANA, mTexto('¿Qué diferencia hay entre el JBL PartyBox 130 y el JBL PartyBox 330?'));
+    expect(ficha(m)['ofrecidosSinEleccion']).toBe(true);
+    hablar(m, ANA, mTexto('¿cuál es su horario?'));
+    expect(ficha(m)['ofrecidosSinEleccion']).toBeUndefined();
+    const t3 = hablar(m, ANA, mTexto('quiero el 130'));
+    expect(carrito(m)).toEqual([]);
+    expect(cuerpo(t3)).toMatch(/Parlante JBL PartyBox 130[\s\S]*Refrigerador TCL 130 litros[\s\S]*¿Cuál te interesa\?/);
+    hablar(m, ANA, mTexto('sí, ese'));
+    expect(carrito(m)).toEqual([{ id: P130.id, cantidad: 1, detalle: '' }]);
+    const tq = hastaElQr(m);
+    expect(pagos(tq)).toContain('Bs 3.500');
+  });
+});
