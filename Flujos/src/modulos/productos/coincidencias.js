@@ -218,6 +218,25 @@ function czCrear(d) {
     return d.frase('coincidenciasTenemosVarias', { LINEAS: conPrecio.map((x) => d.frase('coincidenciasVineta', { NOMBRE: x.v.nombre, MONTO: d.monto(x.v.precioCentavos, moneda(x.v)) })).join('\n'), CIERRE: (remision + pregunta).trim() });
   }
 
+  // «quiero 1 unidad», «dame 2», «me llevo uno», «necesito dos piezas»: el mensaje ENTERO es una CANTIDAD (con o sin verbo de pedido) y no nombra ninguna pieza. Gramática cerrada, mensaje completo,
+  // tope de largo (sin ReDoS). Un asentimiento sin cantidad («sí», «esa») NO cuenta: sigue la regla de `asiente`. Sirve para no elegir por el cliente cuando se le ofrecieron VARIAS piezas.
+  const CZ_CANTIDAD_SOLA = new RegExp('^(?:(?:si|ok|dale|bueno|listo|perfecto) )?(?:(?:yo )?(?:quiero|quisiera|queria|necesito|dame|deme|denme|mandame|enviame|anotame|ponme|pongame|llevo|compro|me llevo|me das|me da|me mandas|me envias) )?(?:(?:comprar|llevar|pedir|encargar) )?' + CZ_CANT_PALABRAS + '(?: (?:unidad|unidades|pieza|piezas|equipo|equipos))?(?: (?:por favor|porfa|nomas|nada mas|gracias))?$');
+  function cantidadSinPieza(textoCliente) {
+    const crudo = String(textoCliente || '');
+    const n = norm(crudo);
+    if (n === '' || /[?¿]/.test(crudo) || n.length > 60) return false;
+    return CZ_CANTIDAD_SOLA.test(n);
+  }
+
+  // Tras ofrecer VARIAS piezas, el cliente da una cantidad o asiente sin decir cuál: el código pregunta cuál, LISTANDO esas piezas con su precio (hasta cuatro, en el orden ofrecido).
+  // Mismas frases que las coincidencias (`coincidenciasTenemosVarias`, `coincidenciasVineta`) y, de cierre, `coincidenciasVarias` («¿Cuál te interesa?», concuerda con «modelos»). Con menos de dos piezas con precio devuelve '' (sale la pregunta sola).
+  function textoCualDeLas(ids, vendibles, usted) {
+    const lista = Array.isArray(vendibles) ? vendibles : [];
+    const piezas = (Array.isArray(ids) ? ids : []).map((id) => lista.find((v) => v && v.id === id)).filter((v) => v && Number.isSafeInteger(v.precioCentavos) && v.precioCentavos > 0).slice(0, 4);
+    if (piezas.length < 2) return '';
+    return d.frase('coincidenciasTenemosVarias', { LINEAS: piezas.map((v) => d.frase('coincidenciasVineta', { NOMBRE: v.nombre, MONTO: d.monto(v.precioCentavos, v.moneda === 'ARS' ? 'ARS' : 'BOB') })).join('\n'), CIERRE: frase('coincidenciasVarias', usted) });
+  }
+
   // El id de la fila de una lista cuyo título es EXACTAMENTE el texto (sin tildes ni mayúsculas); '' si no hay. `filas` = [{ id, title }]. Un texto que solo CONTIENE el nombre nunca fija nada.
   function idPorNombreExacto(filas, texto) {
     if (!Array.isArray(filas)) throw new Error('idPorNombreExacto: las filas deben ser una lista [{ id, title }]');
@@ -237,5 +256,5 @@ function czCrear(d) {
     return pedidas > 0 && p[0].m.split(' ').filter((w) => w !== '').length >= pedidas ? p[0].v.nombre : '';
   }
 
-  return { puntuar, fijarPieza, agregarPorOrden, nombradas, asiente, ordinalDe, preguntaCual, idsCoincidencias, coincidencias, seleccion, idsOfrecidos, nombradasCompletas, textoDeCoincidencias, idPorNombreExacto, agotadoNombrado };
+  return { puntuar, fijarPieza, agregarPorOrden, nombradas, asiente, ordinalDe, preguntaCual, cantidadSinPieza, textoCualDeLas, idsCoincidencias, coincidencias, seleccion, idsOfrecidos, nombradasCompletas, textoDeCoincidencias, idPorNombreExacto, agotadoNombrado };
 }
