@@ -51,6 +51,35 @@ function miLeer(v) {
   return v;
 }
 
+// LAS MARCAS DEL GUION (22/12/2026): `{NEGOCIO}`, `{DIRECCION}` y `{HORARIO}` en el saludo, el titulo y el texto de las filas se reemplazan, literal, por el nombre, la direccion y el horario de la
+// consola (`it.nombreNegocio`, `it.direccion`, `it.horarioAtencion`, ya combinados con «Config base» por «Config del negocio»). Nada se recorta: si tras reemplazar algo no cabe, `miValidar` lo rechaza como siempre,
+// salvo el titulo de la seccion, que con una marca y mas de 24 caracteres vuelve al titulo por defecto. Marca con valor vacio: se quita sin dobles espacios. Sin marcas, el dato sale igual.
+const MI_MARCAS = [['{NEGOCIO}', 'nombreNegocio'], ['{DIRECCION}', 'direccion'], ['{HORARIO}', 'horarioAtencion']];
+function miMarcas(texto, it) {
+  if (typeof texto !== 'string') return texto;
+  let t = texto;
+  for (const par of MI_MARCAS) {
+    if (t.indexOf(par[0]) < 0) continue;
+    const valor = miTextoDe(it[par[1]]);
+    t = t.split(par[0]).join(valor);
+    if (valor === '') t = t.replace(/ {2,}/g, ' ');
+  }
+  return t;
+}
+function miExpandir(dato, it) {
+  if (dato === null || typeof dato !== 'object' || Array.isArray(dato)) return dato;
+  const sale = Object.assign({}, dato);
+  sale.saludo = miMarcas(dato.saludo, it);
+  if (typeof dato.titulo === 'string') {
+    const t = miMarcas(dato.titulo, it);
+    sale.titulo = t !== dato.titulo && miTextoDe(t).length > 24 ? MI_TITULO_SECCION : t;
+  }
+  if (Array.isArray(dato.filas)) {
+    sale.filas = dato.filas.map((f) => (f !== null && typeof f === 'object' && !Array.isArray(f) && typeof f.texto === 'string' ? Object.assign({}, f, { texto: miMarcas(f.texto, it) }) : f));
+  }
+  return sale;
+}
+
 // Valida el dato. Devuelve `{ ok: true, menu }` (normalizado) o `{ ok: false, motivo }`.
 function miValidar(dato) {
   const mal = (motivo) => ({ ok: false, motivo: motivo });
@@ -203,7 +232,7 @@ for (const e of $input.all()) {
   const dato = miLeer(it.menu);
   // SIN DATO: el item sale tal cual llego.
   if (dato === null) { out.push({ json: it }); continue; }
-  const v = miValidar(dato);
+  const v = miValidar(miExpandir(dato, it));
   if (!v.ok) {
     const avisos = Array.isArray(it.avisos) ? it.avisos.slice() : [];
     avisos.push('menu_invalido: ' + v.motivo);
