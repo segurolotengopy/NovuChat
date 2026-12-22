@@ -1296,15 +1296,10 @@ function chCostoMetaDelModelo(n) {
 const CH_INTEGRA_CON = /\b(?:(?:funciona|funcionan|(?:novuchat|kenji|asistente|servicio)\s+trabaja(?:n)?|(?:integr|conect|sincroniz|vincul)\w*)\s+(?:\w+\s+){0,2}?con|compatibles?\s+con|se llev\w+ bien\s+con|junto\s+(?:con|a)|(?:pasan|llegan)\s+(?:\w+\s+){0,2}?a)\s+([^.!?¿;:\n]+)/g;
 const CH_INTEGRA_A = /\b(?:integr|conect|sincroniz|vincul)\w*\s+(?:\w+\s+){0,2}?(?:a|al|en)\s+([^.!?¿;:,\n]+)/g; // («se integra a / lo conectamos a tu / sincroniza en <marca>»: sin coma, para no leer la enumeración que sigue como sistemas)
 const CH_SUSTANTIVO_COMUN = /^(?:dia|tiempo|perfeccion|minutos|segundos|momento|forma|manera|rutina|operacion|flujo|procesos?|trabajo|atencion|conversacion\w*|catalogos?|horarios?|agendas?|citas?|clientes?|pacientes?|pedidos?|menus?|datos|informacion|negocio|precios?|productos?|servicios?|ser|equipo|asesor|asesores|especialista|ejecutivo|alguien|persona|personas|mensajes?|pagos?|consola|celular|telefono|panel|hoja|planilla|ia|inteligencia|tu|su|todo|todos|cada|ti|ustedes|nosotros|lo|la|el|los|las|un|una|eso|esto)$/;
-// Tras lo nombrado, un conector de consecuencia («…, así que tu asistente…», «…, de modo que…», «…, por lo que…») abre OTRA oración, no una lista de sistemas: se corta ahí y la cola se
-// revisa aparte (una marca ajena en la cola sigue cayendo). Sin el corte, el «así» de «así que» se leía como un sistema (defecto del chat en vivo, 21/12/2026: «¿Se conecta con mi calendario?»).
-const CH_CONECTOR_DE_FRASE = /(?:,\s*|\s)(?:asi(?! como\b)|de (?:modo|manera|forma) que|por lo que|por eso|entonces|ademas)\b/;
 function chIntegraConAjeno(n) {
   const base = chTexto(n);
   for (const m of [...base.matchAll(CH_INTEGRA_CON), ...base.matchAll(CH_INTEGRA_A)]) {
-    const corte = CH_CONECTOR_DE_FRASE.exec(m[1]);
-    if (corte && chIntegraConAjeno(m[1].slice(corte.index + corte[0].length))) return true;
-    const partes = (corte ? m[1].slice(0, corte.index) : m[1]).split(/,| y | e | o |\bpara\b|\bpor\b|\bque\b|\bcuando\b|\bsi\b/);
+    const corte = /(?:,\s*|\s)(?:asi(?! como\b)|de (?:modo|manera|forma) que|por lo que|por eso|entonces|ademas)\b/.exec(m[1]); if (corte && chIntegraConAjeno(m[1].slice(corte.index + corte[0].length))) return true; const partes = (corte ? m[1].slice(0, corte.index) : m[1]).split(/,| y | e | o |\bpara\b|\bpor\b|\bque\b|\bcuando\b|\bsi\b/); // un conector de consecuencia («así que»…) abre otra oración: se corta y la cola se revisa aparte (21/12/2026: el «así» se leía como un sistema)
     for (let k = 0; k < partes.length; k++) {
       // La primera parte siempre se mira; las siguientes solo si son una enumeración corta de nombres («… y contifico»), no otra oración («… y responde en segundos»).
       const parte = partes[k];
