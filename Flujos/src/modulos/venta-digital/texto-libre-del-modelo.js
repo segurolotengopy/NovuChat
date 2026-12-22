@@ -255,13 +255,15 @@ function vxSinClausulaDeEnvio(o) {
   const re = /\s*(?:;|,|\(|\s—\s|\s–\s|\sy\s)\s*/g;
   let m;
   while ((m = re.exec(cuerpo)) !== null) cortes.push([m.index, m.index + m[0].length]);
-  for (let k = cortes.length - 1; k >= 0; k--) {
+  // Dos pasadas: primero un corte que no deje un costo de envío con cifra («El Flip 6 cuesta Bs 1.200; el envío cuesta Bs 50 y lo confirmamos…» → «El Flip 6 cuesta Bs 1.200.»), después cualquiera.
+  for (const pasada of [1, 2]) for (let k = cortes.length - 1; k >= 0; k--) {
     const cabeza = cuerpo.slice(0, cortes[k][0]);
     let cola = cuerpo.slice(cortes[k][1]);
     let resto = '';
     if (cabeza.lastIndexOf('(') > cabeza.lastIndexOf(')')) { const i = cola.indexOf(')'); if (i >= 0) { resto = cola.slice(i); cola = cola.slice(0, i); } }
     const queda = (cabeza + resto).trim();
     if (/^\s*¿/.test(cola) || queda.split(/\s+/).length < (/^\s*¿/.test(queda) ? 2 : 4)) continue;   // «¿Cuál prefieres y te consulto el envío?» → «¿Cuál prefieres?»
+    if (pasada === 1 && queda.split(/[;,]/).some((sg) => /env[ií]o/i.test(sg) && /\d/.test(sg))) continue;
     if (vxPrometeGestion(cola) && !vxPrometeGestion(queda)) return queda + (/¿[^?]*$/.test(queda) ? '?' : '.');
   }
   return '';

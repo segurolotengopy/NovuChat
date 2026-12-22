@@ -78,6 +78,7 @@ describe('los turnos reales del 21/12 (21:54): la promesa del modelo se quita y 
     const t5 = paso(mTexto('¿No me pasas QR?'));
     const id = /"id":"(pedido:confirmar:[a-z0-9]+)"/.exec(pagos(t5))?.[1];
     expect(id).toBeDefined();
+    expect(t5.mensajes.some((x) => x.tipo === 'image')).toBe(false);   // antes de «Confirmar pedido» no sale el QR
     const t6 = paso(mToque(id!, 'Confirmar pedido'));
     expect(t6.mensajes.some((x) => x.tipo === 'image')).toBe(true);
     for (const x of turnos) { expect(x.avisos).toHaveLength(0); expect(cuerpo(x)).not.toMatch(PROMESA); expect(cuerpo(x)).not.toMatch(/persona del equipo/i); }
@@ -117,6 +118,36 @@ describe('el pase sigue donde corresponde (como en main)', () => {
   it('AFIRMADA: la cláusula de la promesa se quita y lo que informa queda («…se suma aparte y lo confirmamos con el equipo antes de pagar» → «…se suma aparte»)', () => {
     const t = vacio('El JBL PartyBox 130 está en Bs 3.500 (el precio corresponde al equipo; el costo del envío se suma aparte y lo confirmamos con el equipo antes de pagar).');
     expect(cuerpo(t)).toContain('El JBL PartyBox 130 está en Bs 3.500 (el precio corresponde al equipo; el costo del envío se suma aparte).');
+    expect(t.avisos).toHaveLength(0);
+  });
+});
+
+describe('revisión de la Principal del PR #1410: con dos o más piezas nombradas, «quiero 1 unidad» no elige por el cliente', () => {
+  const P310 = { ...PIEZA, id: 'parlante-jbl-partybox-310', nombre: 'Parlante JBL PartyBox 310', precio: 5200, precioCentavos: 520000 };
+  const FLIP = { ...PIEZA, id: 'parlante-jbl-flip-6', nombre: 'Parlante JBL Flip 6', precio: 1200, precioCentavos: 120000 };
+  const caso = (dice: string, propone: J[]): unknown => {
+    const m = crear({
+      catalogo: catalogoOk({}, [PIEZA, P310, FLIP] as never),
+      base: { textoLibreParaTodos: 'true' },
+      modeloDice: (ll: LlamadaDoble) => (/^quiero 1 unidad/i.test(textoAlModelo(ll)) ? modelo('Perfecto.', { lineas: propone }) : modelo(dice, { lineas: [] })),
+    });
+    hablar(m, ANA, mTexto('¿Qué parlantes tienen?'));
+    hablar(m, ANA, mTexto('quiero 1 unidad'));
+    return carrito(m) ?? [];
+  };
+  it('NEGADA: «Tengo el JBL PartyBox 130 … y el JBL PartyBox 310 …» y el modelo propone el 310: no entra nada', () => {
+    expect(caso('Tengo el JBL PartyBox 130 a Bs 3.500 y el JBL PartyBox 310 a Bs 5.200.', [{ id: P310.id, cantidad: 1 }])).toEqual([]);
+  });
+  it('NEGADA: una lista de tres parlantes y el modelo propone el Flip 6: no entra nada', () => {
+    expect(caso('Tenemos estos parlantes:\n• JBL PartyBox 130: Bs 3.500\n• JBL PartyBox 310: Bs 5.200\n• JBL Flip 6: Bs 1.200', [{ id: FLIP.id, cantidad: 1 }])).toEqual([]);
+  });
+  it('NEGADA: «El Flip 6 … y el PartyBox 310 …» y el modelo propone los dos: no entra ninguno', () => {
+    expect(caso('El JBL Flip 6 cuesta Bs 1.200 y el JBL PartyBox 310 cuesta Bs 5.200.', [{ id: FLIP.id, cantidad: 1 }, { id: P310.id, cantidad: 1 }])).toEqual([]);
+  });
+  it('AFIRMADA (sin bloquear): al quitar la cláusula del envío queda la del precio («El Flip 6 cuesta Bs 1.200; el envío cuesta Bs 50 y lo confirmamos con el equipo»)', () => {
+    const t = hablar(crear({ catalogo: catalogoOk({}, [PIEZA, P310, FLIP] as never), base: { textoLibreParaTodos: 'true' }, modeloDice: modelo('El JBL Flip 6 cuesta Bs 1.200; el envío cuesta Bs 50 y lo confirmamos con el equipo.', { lineas: [] }) }), ANA, mTexto('¿Cuánto cuesta el Flip 6?'));
+    expect(cuerpo(t)).toContain('El JBL Flip 6 cuesta Bs 1.200');
+    expect(cuerpo(t)).not.toMatch(/Bs 50|lo confirmamos/);
     expect(t.avisos).toHaveLength(0);
   });
 });
