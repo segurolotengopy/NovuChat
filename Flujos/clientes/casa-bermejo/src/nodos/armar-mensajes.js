@@ -537,7 +537,7 @@ if (puerta.ruta === 'sigue' && d.aviso && d.aviso.clave === 'otro_pais' && salio
 if (puerta.ruta === 'sigue') {
   nuevos.sinAvance = (tipoDePlan === 'modelo' || tipoDePlan === 'cortes') && typeof d.sinAvance === 'number' ? d.sinAvance : 0;
   nuevos.fallos = tipoDePlan === 'modelo' && typeof d.fallos === 'number' ? d.fallos : 0;
-  nuevos.ofrecidos = tipoDePlan === 'modelo' && Array.isArray(d.ofrecidos) ? d.ofrecidos : []; if (tipoDePlan === 'modelo' && d.ofrecidosSinEleccion === true) nuevos.ofrecidosSinEleccion = true; else delete nuevos.ofrecidosSinEleccion;   // lo ofrecido en ESTE turno (el «sí» del siguiente lo nombra) y si el modelo puede elegir entre ellas
+  nuevos.ofrecidos = tipoDePlan === 'modelo' && Array.isArray(d.ofrecidos) ? d.ofrecidos : []; if (tipoDePlan === 'modelo' && d.ofrecidosSinEleccion === true) nuevos.ofrecidosSinEleccion = true; else delete nuevos.ofrecidosSinEleccion; if (tipoDePlan === 'modelo' && typeof d.ofrecidaNombrada === 'string' && d.ofrecidaNombrada !== '') nuevos.ofrecidaNombrada = d.ofrecidaNombrada; else delete nuevos.ofrecidaNombrada;   // lo ofrecido en ESTE turno (el «sí» del siguiente lo nombra) y si el modelo puede elegir entre ellas
   nuevos.ultimoMensajeMs = Number(t.mensajeMs) > 0 ? Number(t.mensajeMs) : ahora;   // la hora del MENSAJE, no la de la ejecución: un reintento de n8n no reinicia el contador
 }
 // La ficha: se escribe siempre (también cuando no sale nada), una vez por turno, y solo la de ESTE teléfono.
@@ -548,7 +548,7 @@ if (fichas.sd) {
   ficha.ultimoMs = ahora;
   ficha.turnos = Math.min(ficha.turnos + 1, 100000);
   if (msgs.length) ficha.saludado = true;
-  for (const k of Object.keys(nuevos)) ficha[k] = nuevos[k];
+  for (const k of Object.keys(nuevos)) ficha[k] = nuevos[k]; if (puerta.ruta === 'sigue') for (const k of ['ofrecidosSinEleccion', 'ofrecidaNombrada']) if (!(k in nuevos)) delete ficha[k];   // las dos marcas valen SOLO para el turno siguiente: la mezcla no borra lo que `nuevos` no trae, así que se borran aquí (revisión del PR #1417)
   fichas.mapa[from] = CN_TENANT.fichaVigente(ficha, ahora);
   fvBarrer(fichas.mapa, ahora);
   // El tope de la alerta del catálogo se consume solo con un `wamid` REAL: una corrida de prueba sin envío de verdad no lo gasta.
