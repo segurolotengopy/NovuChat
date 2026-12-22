@@ -149,12 +149,14 @@ beforeAll(async () => {
 }, 120_000);
 
 describe('1. registrarQrDeCobro elige el documento del flujo que cobra', () => {
-  it('una clínica que solo agenda: el QR va a config/agendamiento, apagado', async () => {
+  it('una clínica que solo agenda: el QR va a config/agendamiento y cobra al guardar (con seña cargada)', async () => {
     const r = await registrarQr(T);
     expect(r['registrado'], JSON.stringify(r)).toBe(true);
     expect(r['documento']).toBe('agendamiento');
     const cobro = (await configAgenda())['cobroReal'] as Record<string, unknown>;
-    expect(cobro).toMatchObject({ activo: false, cargaUtil: QR_BUENO, nombreCuenta: TITULAR });
+    expect(cobro).toMatchObject({ activo: true, cargaUtil: QR_BUENO, nombreCuenta: TITULAR });
+    expect(r['activo']).toBe(true);
+    expect(r['motivos']).toEqual([]);
     expect(String(cobro['ficha'])).toMatch(/^[0-9a-f]{32}$/);
     expect(cobro['cuentas']).toEqual(['1000000890']);
     cuentaDelQr = (cobro['cuentas'] as string[])[0] ?? '';
@@ -179,6 +181,8 @@ describe('1. registrarQrDeCobro elige el documento del flujo que cobra', () => {
 
 describe('2. configuracionFlujo entrega la seña al flujo de reservas', () => {
   it('con el QR apagado: inactiva, importe 0 y sin QR', async () => {
+    // El registro ya lo dejó cobrando (22/12/2026); NovuChat lo apaga con `--apagar`.
+    await db.doc(`tenants/${T}/config/agendamiento`).update({ 'cobroReal.activo': false });
     const r = await llamar(configuracionFlujo, { telefono: TEL_1 });
     expect(r.codigo).toBe(200);
     const sena = (r.cuerpo as Record<string, unknown>)['sena'];
@@ -189,7 +193,7 @@ describe('2. configuracionFlujo entrega la seña al flujo de reservas', () => {
   });
 
   it('con el QR encendido: activa, con la dirección de la imagen armada por el servidor', async () => {
-    // Encenderlo es un acto aparte (`cobro.ts`); acá lo hace la prueba.
+    // Lo enciende NovuChat con `activar-cobro-real.mjs`; acá lo hace la prueba.
     await db.doc(`tenants/${T}/config/agendamiento`).update({ 'cobroReal.activo': true });
     const ficha = String(((await configAgenda())['cobroReal'] as Record<string, unknown>)['ficha']);
     const r = await llamar(configuracionFlujo, { telefono: TEL_1 });

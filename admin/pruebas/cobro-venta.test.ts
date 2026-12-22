@@ -215,7 +215,7 @@ describe('2. configuracionFlujo le da al flujo de venta el estado del cobro', ()
     expect(c['cobro']).toMatchObject({ activo: false, qr: null, pendiente: false, monto: null });
   });
 
-  it('con el QR registrado y ENCENDIDO: modo REAL, sin un solo rótulo', async () => {
+  it('con el QR registrado (cobra al guardar): modo REAL, sin un solo rótulo', async () => {
     const f = registrarQrDeCobro as unknown as { run: (r: unknown) => Promise<Record<string, unknown>> };
     const alta = await f.run({
       data: { tenantId: T, cargaUtil: QR_BUENO, nombreCuenta: TITULAR, banco: 'BNB', venceEl: VENCE_EL,
@@ -224,12 +224,11 @@ describe('2. configuracionFlujo le da al flujo de venta el estado del cobro', ()
     });
     expect(alta['registrado'], JSON.stringify(alta)).toBe(true);
     expect(alta['documento']).toBe('venta');
-    // Nace APAGADO a propósito: encenderlo es un acto aparte.
-    let r = await llamar(configuracionFlujo, { telefono: TEL_1 });
-    expect((r.cuerpo as Record<string, any>)['cobroSimulado']).toBeDefined();
-
-    await db.doc(`tenants/${T}/config/venta`).set({ cobroReal: { activo: true } }, { merge: true });
-    r = await llamar(configuracionFlujo, { telefono: TEL_1 });
+    // COBRA AL GUARDAR (22/12/2026, opción A): un QR de monto abierto y vigente nace encendido.
+    expect(alta['activo']).toBe(true);
+    expect(alta['motivos']).toEqual([]);
+    expect((await db.doc(`tenants/${T}/config/venta`).get()).get('cobroReal.activo')).toBe(true);
+    const r = await llamar(configuracionFlujo, { telefono: TEL_1 });
     const c = r.cuerpo as Record<string, any>;
     expect(c['cobroSimulado']).toBeUndefined();
     expect(c['cobroReal']).toMatchObject({ nombreCuenta: TITULAR, banco: 'BNB', cuentas: [CUENTA] });
@@ -444,6 +443,122 @@ describe('7. La seña no se rompió: el otro vertical sigue leyendo su importe f
     const sena = esperadoDeLaSena(50, qr, 1000, 2000);
     const venta = esperadoDeLaVenta(50, qr, 1000, 2000, MINUTOS_TOLERANCIA_RELOJ);
     expect(venta).toEqual(sena);
+  });
+});
+
+// ===========================================================================
+describe('8. Cobra al guardar (22/12/2026, opción A): solo si pasa las comprobaciones', () => {
+  const T_V = 'cobro-guarda-venta';
+  const T_A = 'cobro-guarda-agenda';
+  const MONTO_CERRADO = '00020101021126340016com.bcb.qrsimple0110100000089053030685406150.005802BO5923PEREZ GOMEZ JUAN CARLOS63047F6B';
+  const admin = (t: string) => ({ uid: `u-${t}`, token: { nc: { t: { [t]: 'admin' } } } });
+  const registrar = (t: string, extra: Record<string, unknown> = {}, auth: unknown = admin(t)) => {
+    const f = registrarQrDeCobro as unknown as { run: (r: unknown) => Promise<Record<string, unknown>> };
+    return f.run({
+      data: { tenantId: t, cargaUtil: QR_BUENO, nombreCuenta: TITULAR, banco: 'BNB', venceEl: VENCE_EL,
+        confirmaReutilizable: true, confirmaMontoAbierto: true, ...extra },
+      auth, rawRequest: {},
+    });
+  };
+  const cobroDe = async (t: string, doc: string) =>
+    (await db.doc(`tenants/${t}/config/${doc}`).get()).get('cobroReal') as Record<string, any> | undefined;
+  const pedirImagen = async (ficha: string) => {
+    const r: { codigo: number } = { codigo: 0 };
+    const respuesta = {
+      status(c: number) { r.codigo = c; return respuesta; }, send() { return respuesta; },
+      json() { return respuesta; }, set() { return respuesta; }, setHeader() { return respuesta; },
+      getHeader() { return undefined; }, on() { return respuesta; }, end() { return respuesta; },
+    };
+    await (imagenDeCobro as unknown as (q: unknown, s: unknown) => Promise<void>)(
+      { method: 'GET', query: { f: ficha }, headers: {}, get: () => undefined }, respuesta);
+    return r.codigo;
+  };
+
+  beforeAll(async () => {
+    for (const t of [T_V, T_A]) {
+      for (const d of (await db.collection(`tenants/${t}/auditoria`).get()).docs) await d.ref.delete();
+      for (const d of ['config/venta', 'config/agendamiento']) await db.doc(`tenants/${t}/${d}`).delete();
+    }
+    await db.doc(`tenants/${T_V}`).set({ nombre: 'V', estado: 'activo', flujos: ['venta'], modulos: modulosDeFlujos(['venta'] as never[]) });
+    await db.doc(`tenants/${T_A}`).set({ nombre: 'A', estado: 'activo', flujos: ['agendamiento'], modulos: modulosDeFlujos(['agendamiento'] as never[]) });
+  });
+
+  it('venta con un QR de monto abierto: cobra, con `activadoEn` y auditoría', async () => {
+    const r = await registrar(T_V);
+    expect(r).toMatchObject({ registrado: true, activo: true, motivos: [] });
+    const c = await cobroDe(T_V, 'venta');
+    expect(c?.['activo']).toBe(true);
+    expect(c?.['activadoEn']).toBeDefined();
+    const aud = (await db.collection(`tenants/${T_V}/auditoria`).where('accion', '==', 'registrar_qr_cobro').get()).docs.map((d) => d.data());
+    expect(aud.at(-1)).toMatchObject({ activo: true, motivoPausa: '' });
+    // La imagen se sirve apenas queda encendido.
+    expect(await pedirImagen(String(c?.['ficha']))).toBe(200);
+  });
+
+  it('venta con `montoFijo`: guarda EN PAUSA, dice por qué, y la imagen no se sirve', async () => {
+    await db.doc(`tenants/${T_V}/config/venta`).delete();
+    const r = await registrar(T_V, { cargaUtil: MONTO_CERRADO, aceptaMontoFijo: true });
+    expect(r['registrado'], JSON.stringify(r)).toBe(true);
+    expect(r['activo']).toBe(false);
+    expect((r['motivos'] as string[]).join(' ')).toContain('cobra siempre 150');
+    const c = await cobroDe(T_V, 'venta');
+    expect(c?.['activo']).toBe(false);
+    expect(await pedirImagen(String(c?.['ficha']))).toBe(404);
+    const aud = (await db.collection(`tenants/${T_V}/auditoria`).where('accion', '==', 'registrar_qr_cobro').get()).docs.map((d) => d.data());
+    expect(aud.some((a) => a['activo'] === false && String(a['motivoPausa']).includes('cobra siempre 150'))).toBe(true);
+  });
+
+  it('agendamiento sin `senaImporte`: en pausa; con seña cargada y otro guardado: cobra', async () => {
+    const r = await registrar(T_A);
+    expect(r).toMatchObject({ registrado: true, activo: false });
+    expect((r['motivos'] as string[]).join(' ')).toContain('senaImporte');
+    expect((await cobroDe(T_A, 'agendamiento'))?.['activo']).toBe(false);
+    await db.doc(`tenants/${T_A}/config/agendamiento`).set({ senaImporte: 50 }, { merge: true });
+    expect(await registrar(T_A)).toMatchObject({ activo: true, motivos: [] });
+    expect((await cobroDe(T_A, 'agendamiento'))?.['activo']).toBe(true);
+  });
+
+  it('agendamiento con `montoFijo` distinto de la seña: en pausa', async () => {
+    const r = await registrar(T_A, { cargaUtil: MONTO_CERRADO, aceptaMontoFijo: true });
+    expect(r['activo']).toBe(false);
+    expect((r['motivos'] as string[]).join(' ')).toContain('la seña es de 50');
+  });
+
+  it('apagado por NovuChat: guardar otro QR NO lo reenciende', async () => {
+    await registrar(T_A);
+    expect((await cobroDe(T_A, 'agendamiento'))?.['activo']).toBe(true);
+    await db.doc(`tenants/${T_A}/config/agendamiento`).set({
+      cobroReal: { activo: false, apagadoEn: Timestamp.fromMillis(Date.now() + 1000) } }, { merge: true });
+    const r = await registrar(T_A);
+    expect(r['activo']).toBe(false);
+    expect((r['motivos'] as string[]).join(' ')).toContain('NovuChat');
+    expect((await cobroDe(T_A, 'agendamiento'))?.['activo']).toBe(false);
+  });
+
+  it('QR vencido: no registra y no toca el cobro que había', async () => {
+    const antes = await cobroDe(T_V, 'venta');
+    const r = await registrar(T_V, { venceEl: '2020-01-01' });
+    expect(r['registrado']).toBe(false);
+    expect(await cobroDe(T_V, 'venta')).toEqual(antes);
+  });
+
+  it('quien no es administrador del negocio: permission-denied', async () => {
+    for (const auth of [
+      { uid: 'u-op', token: { nc: { t: { [T_V]: 'operador' } } } },
+      { uid: 'u-otro', token: { nc: { t: { [T_A]: 'admin' } } } },
+    ]) {
+      await expect(registrar(T_V, {}, auth)).rejects.toMatchObject({ code: 'permission-denied' });
+    }
+  });
+
+  it('ningún texto devuelto afirma un pago', async () => {
+    const respuestas = [
+      await registrar(T_V),
+      await registrar(T_V, { cargaUtil: MONTO_CERRADO, aceptaMontoFijo: true }),
+      await registrar(T_A, { cargaUtil: MONTO_CERRADO, aceptaMontoFijo: true }),
+      await registrar(T_V, { venceEl: '2020-01-01' }),
+    ];
+    for (const r of respuestas) expect(JSON.stringify(r)).not.toMatch(AFIRMA_PAGO);
   });
 });
 

@@ -33,6 +33,7 @@ import { validarQrSimple } from './qrSimple.js';
 import type { ProblemaQr } from './qrSimple.js';
 import { dibujarQr } from './dibujoQr.js';
 import { documentoDeCobro, modulosDeFicha } from '../../registro.js';
+import { apagadoPorNovuChat, motivosParaNoActivar } from './activacion.js';
 
 const db = () => getFirestore();
 const ID_TENANT = /^[a-z0-9][a-z0-9-]{2,59}$/;
@@ -130,12 +131,20 @@ export const registrarQrDeCobro = onCall({ region: REGION }, async (peticion: Ca
   // desde el navegador: la lista blanca de las reglas —de `venta` y de
   // `agendamiento`— no incluye `cobroReal`. La única puerta es esta función,
   // que es la que valida.
-  await db().doc(`tenants/${tenantId}/config/${documento}`).set({
-    cobroReal: {
-      // Se registra APAGADO. Encenderlo es un acto aparte y deliberado: entre
-      // registrar un QR y empezar a cobrar de verdad con él tiene que haber
-      // una decisión, no un efecto secundario de guardar un formulario.
-      activo: false,
+  //
+  // COBRA AL GUARDAR (Andres, 22/12/2026, opción A). Antes se registraba APAGADO y
+  // NovuChat lo encendía a mano; el comercio guardaba el QR y su asistente seguía sin
+  // cobrar. Ahora el QR empieza a cobrar si pasa las mismas comprobaciones que el script
+  // de activación (`motivosParaNoActivar`); si no, queda guardado en pausa y se dice por
+  // qué. Si NovuChat apagó el cobro a propósito, guardar otro QR no lo reenciende. Se lee
+  // y se escribe en UNA transacción: la decisión se toma sobre el documento que se pisa.
+  const ref = db().doc(`tenants/${tenantId}/config/${documento}`);
+  const hoy = new Date().toISOString().slice(0, 10);
+  const { activo, motivos } = await db().runTransaction(async (tx) => {
+    const previoDoc = await tx.get(ref);
+    const previo = previoDoc.get('cobroReal') as
+      { activo?: unknown; apagadoEn?: unknown; activadoEn?: unknown } | undefined;
+    const nuevoCobro = {
       cargaUtil,
       nombreCuenta,
       nombreEnElQr: resultado.datos?.nombreEnElQr ?? '',
@@ -147,21 +156,39 @@ export const registrarQrDeCobro = onCall({ region: REGION }, async (peticion: Ca
       venceEl,
       moneda: resultado.datos?.moneda ?? '',
       montoFijo: resultado.datos?.montoFijo ?? null,
-      // Ficha pública de la imagen. Va un valor al azar y no el identificador
-      // del comercio, para que la dirección de la imagen no se pueda adivinar
-      // recorriendo la cartera de clientes.
-      ficha: randomBytes(16).toString('hex'),
-      registradoPor: uid,
-      registradoEn: Timestamp.now(),
-    },
-  }, { merge: true });
-
-  await db().collection(`tenants/${tenantId}/auditoria`).add({
-    accion: 'registrar_qr_cobro', uid, en: Timestamp.now(),
-    nombreCuenta, venceEl, banco, documento,
+    };
+    const motivosDeActivacion = motivosParaNoActivar({
+      documento, cobroReal: nuevoCobro, senaImporte: previoDoc.get('senaImporte'), hoy,
+    });
+    const pausadoPorNovuChat = apagadoPorNovuChat(previo);
+    const motivosTotales = pausadoPorNovuChat
+      ? [...motivosDeActivacion, 'NovuChat pausó el cobro de este comercio y es NovuChat quien lo reanuda.']
+      : motivosDeActivacion;
+    const cobra = motivosTotales.length === 0;
+    const ahoraTs = Timestamp.now();
+    tx.set(ref, {
+      cobroReal: {
+        ...nuevoCobro,
+        activo: cobra,
+        // `activadoEn` marca el momento en que empezó a cobrar; si ya cobraba, no se mueve.
+        ...(cobra && previo?.activo !== true ? { activadoEn: ahoraTs } : {}),
+        // Ficha pública de la imagen. Va un valor al azar y no el identificador
+        // del comercio, para que la dirección de la imagen no se pueda adivinar
+        // recorriendo la cartera de clientes.
+        ficha: randomBytes(16).toString('hex'),
+        registradoPor: uid,
+        registradoEn: ahoraTs,
+      },
+    }, { merge: true });
+    tx.create(db().collection(`tenants/${tenantId}/auditoria`).doc(), {
+      accion: 'registrar_qr_cobro', uid, en: ahoraTs,
+      nombreCuenta, venceEl, banco, documento,
+      activo: cobra, motivoPausa: motivosTotales.join(' ').slice(0, 1000),
+    });
+    return { activo: cobra, motivos: motivosTotales };
   });
 
-  return { registrado: true, problemas: [], advertencias, datos: resultado.datos, documento };
+  return { registrado: true, problemas: [], advertencias, datos: resultado.datos, documento, activo, motivos };
 });
 
 /**
