@@ -49,7 +49,7 @@ describe('el envío es gratis desde 500 Bs (incluido) y bajo el umbral va a rece
     expect(hayQr(t)).toBe(true);
     expect(montoQr(t)).toBe(499.99);
     expect(t.mensajes[0]?.cuerpo).not.toMatch(/no tiene costo/);
-    expect(t.mensajes[0]?.cuerpo).toMatch(/El QR es solo por las piezas; el costo del envío se lo indicará y cobrará nuestra encargada/);
+    expect(t.mensajes[0]?.cuerpo).toMatch(/El QR es solo por las piezas\.\n\nEl costo del envío se lo indicará y cobrará nuestra encargada/);
     expect(t.mensajes[0]?.cuerpo).toMatch(/Pasamos .* a nuestra encargada/);
     expect(t.mensajes[0]?.payload['interactive']).toBeTruthy();
     expect(t.avisos).toHaveLength(1);
@@ -150,8 +150,10 @@ describe('bajo el umbral el resumen cabe en el botón (1.024) sin perder la pol�
     const cuerpo = String(((t.mensajes[0]?.payload['interactive'] as any).body.text)); // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(cuerpo.length).toBeLessThanOrEqual(1024);
     expect(cuerpo).toMatch(/… y \d+ más/);
+    // Reclamo del 21/12 (prueba real): la frase del costo del envío salía dos veces seguidas en el resumen. Una sola vez.
+    expect(cuerpo.match(/el costo del envío se lo indicará y cobrará nuestra encargada/gi)?.length).toBe(1);
     expect(cuerpo).toMatch(/Total: Bs 60/);
-    expect(cuerpo).toMatch(/El QR es solo por las piezas; el costo del envío se lo indicará y cobrará nuestra encargada/);
+    expect(cuerpo).toMatch(/El QR es solo por las piezas\.\n\nEl costo del envío se lo indicará y cobrará nuestra encargada/);
     expect(cuerpo).toMatch(/Pasamos su pedido a nuestra encargada; también puede escribirle directamente con el botón/);
     expect(cuerpo).toMatch(/Abajo va el QR para pagar\./);
   });
