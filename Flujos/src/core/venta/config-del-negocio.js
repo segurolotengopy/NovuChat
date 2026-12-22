@@ -113,7 +113,23 @@ const identidadDelAsistente = (v) => {
   if (t === '' || t.length > 80 || /[\[\]{}<>«»$\x60]/.test(t) || !/asistente virtual/i.test(t) || red.test(avCanon(t)) || red.test(avNorm(t))) return IDENTIDAD_DE_RESPALDO;
   return t;
 };
-const conPresentacion = (cfg) => {
+// LAS MARCAS DEL GUION (22/12/2026): `{NEGOCIO}`, `{DIRECCION}` y `{HORARIO}` dentro de `instruccionesExtra` se reemplazan, literal (sin expresion regular ni `$&`),
+// por los valores YA combinados (consola sobre `Config base`): el nombre, la direccion y el horario no se escriben fijos en el guion. Marca con valor vacio: se quita sin dejar dobles espacios.
+// Sin marcas, el texto sale identico byte a byte.
+const MARCAS_DEL_GUION = [['{NEGOCIO}', 'nombreNegocio'], ['{DIRECCION}', 'direccion'], ['{HORARIO}', 'horarioAtencion']];
+const conMarcasDelGuion = (cfg) => {
+  if (typeof cfg.instruccionesExtra !== 'string') return cfg;
+  let t = cfg.instruccionesExtra;
+  for (const [marca, campo] of MARCAS_DEL_GUION) {
+    if (!t.includes(marca)) continue;
+    const valor = typeof cfg[campo] === 'string' ? cfg[campo].trim() : '';
+    t = t.split(marca).join(valor);
+    if (valor === '') t = t.replace(/ {2,}/g, ' ');
+  }
+  return t === cfg.instruccionesExtra ? cfg : { ...cfg, instruccionesExtra: t };
+};
+const conPresentacion = (cfg0) => {
+  const cfg = conMarcasDelGuion(cfg0);
   const nombre = util(cfg.nombreAsistente);
   let texto = String(base.textoBienvenida ?? '');
   // Funcion y no cadena de reemplazo: un `$&` dentro del nombre no se expande.
