@@ -37,6 +37,21 @@ describe('czCrear: dependencias y errores en voz alta', () => {
   });
 });
 
+describe('nombradasCompletas: lo que el texto del asistente ofreció (recorrido de Silvana, 21/12/2026)', () => {
+  it('AFIRMADA: el nombre completo, con o sin espacios y en cualquier caja, en el orden del texto', () => {
+    expect(cz['nombradasCompletas']!('Sí, la Mesa Roble 120 está a 500.', CAT)).toEqual(['mesa-1']);
+    expect(cz['nombradasCompletas']!('La MESA PINO 100 y la mesaroble 120.', CAT)).toEqual(['mesa-2', 'mesa-1']);
+    expect(cz['nombradasCompletas']!('La Roble 120 es firme.', CAT)).toEqual(['mesa-1']);   // sin la palabra genérica del comienzo, con la cifra
+  });
+  it('NEGADA: una palabra suelta del nombre no nombra la pieza; «120» no se lee dentro de «1200»; sin texto o sin catálogo, nada', () => {
+    expect(cz['nombradasCompletas']!('Tenemos modelos en roble y en pino.', CAT)).toEqual([]);
+    expect(cz['nombradasCompletas']!('La MESA ROBLE 1200 no está.', CAT)).toEqual([]);
+    expect(cz['nombradasCompletas']!('Hay sillas de roble.', CAT)).toEqual([]);   // un final SIN cifra no nombra («roble» de «SILLA ROBLE»)
+    expect(cz['nombradasCompletas']!('', CAT)).toEqual([]);
+    expect(cz['nombradasCompletas']!('MESA ROBLE 120', undefined)).toEqual([]);
+  });
+});
+
 describe('puntuar y nombradas', () => {
   it('la coincidencia exacta puntúa más que la errata', () => {
     const p = cz['puntuar']!('mesa roble', CAT) as { v: { id: string }; p: number }[];

@@ -165,6 +165,22 @@ function czCrear(d) {
     return { todas: todas, p: todas.filter((x) => x.p === (todas[0] ? todas[0].p : 0)) };
   }
 
+  // Las piezas que NOMBRA un texto que el cliente LEYÓ (el del asistente), en el orden en que aparecen, hasta cuatro: lo que ese texto ofreció. Nombra una pieza su nombre completo o,
+  // sin las primeras palabras genéricas («Parlante JBL PartyBox 130» → «JBL PartyBox 130»), un final de su nombre de dos palabras o más que lleve una cifra.
+  // Se compara sin espacios («PartyBox» = «Party Box»); una palabra suelta («roble») no nombra una pieza, y un nombre que termina en cifra no se lee dentro de uno más largo («120» no es «1200»).
+  function nombradasCompletas(texto, vendibles) {
+    const t = norm(texto).replace(/\s+/g, '');
+    const halladas = [];
+    const en = (n) => { let i = t.indexOf(n); while (i >= 0 && /\d$/.test(n) && /\d/.test(t.charAt(i + n.length))) i = t.indexOf(n, i + 1); return i; };
+    for (const v of Array.isArray(vendibles) ? vendibles : []) {
+      const pal = norm(v && v.nombre).split(' ').filter((w) => w !== '');
+      const claves = [pal.join('')].concat(pal.slice(1).map((w, k) => pal.slice(k + 1)).filter((x) => x.length >= 2 && x.some((w) => /\d/.test(w))).map((x) => x.join('')));
+      const pos = claves.filter((n) => n.length >= 4).map(en).filter((i) => i >= 0);
+      if (pos.length) halladas.push({ id: v.id, i: Math.min(...pos) });
+    }
+    return halladas.sort((a, b) => a.i - b.i).slice(0, 4).map((x) => x.id);
+  }
+
   // Los ids de las piezas que el código OFRECE (hasta cuatro) para que el «sí» del cliente siguiente las nombre.
   function idsOfrecidos(texto, vendibles) { return seleccion(texto, vendibles).p.slice(0, 4).map((x) => x.v.id); }
 
@@ -201,5 +217,5 @@ function czCrear(d) {
     return pedidas > 0 && p[0].m.split(' ').filter((w) => w !== '').length >= pedidas ? p[0].v.nombre : '';
   }
 
-  return { puntuar, fijarPieza, agregarPorOrden, nombradas, asiente, ordinalDe, preguntaCual, idsCoincidencias, coincidencias, seleccion, idsOfrecidos, textoDeCoincidencias, idPorNombreExacto, agotadoNombrado };
+  return { puntuar, fijarPieza, agregarPorOrden, nombradas, asiente, ordinalDe, preguntaCual, idsCoincidencias, coincidencias, seleccion, idsOfrecidos, nombradasCompletas, textoDeCoincidencias, idPorNombreExacto, agotadoNombrado };
 }

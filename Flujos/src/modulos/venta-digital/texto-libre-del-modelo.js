@@ -233,9 +233,20 @@ function vxNiegaIaImplicita(texto) {
 // Esta red vive aquí y no en `vxSeguro` (N2): todo texto del MODELO pasa por `vxRedaccionAmpliada`, y `vxSeguro` también recibe los textos fijos del código, que sí tienen respaldo (aviso o botón).
 // REGLA 5 del método (promesa de recepción): además, «ya avisé a recepción» (pretérito, que Silvana §0.4 también nombra), solo con el método encendido (`VX_METODO_LIBRE`, lo fija `vxContexto`).
 function vxPrometeGestion(texto) { return typeof texto === 'string' && (rxPrometeGestion(texto, vdDato('palabrasNoNombre')) || (typeof VX_METODO_LIBRE !== 'undefined' && VX_METODO_LIBRE === true && /\b(?:ya (?:le |les )?avis(?:e|amos)|avis(?:e|amos) a (?:recepcion|el equipo|la tienda)|(?:lo|la|los|las|te lo|se lo) (?:confirm|consult|verific|valid)\w* (?:con )?(?:nuestro |el |la )?(?:equipo(?: de recepcion)?|recepcion|tienda))\b/.test(vcNorm(texto)))); }
+// «QUITAR LA FRASE, SIN PASE» (botón de Andres del 21/12/2026; con el método libre reemplaza el pase por promesa de gestión del 18/12): el texto SIN las oraciones que prometen una gestión
+// (el costo o el plazo del envío «lo confirma el equipo antes de pagar», «te paso con recepción», «te aviso luego»), para que el turno siga con lo que informa. '' si no queda nada con letras:
+// entonces la promesa era todo el mensaje y SÍ pasa con recepción (lo decide quien llama). Una promesa de contacto nunca llega al cliente sin respaldo: o se quita o pasa con recepción.
+// Lo que solo tiene sentido junto al pase («Mientras tanto, puedes escribirles directo con el botón.») también se quita: sin pase no hay botón.
+const VX_RESTO_DEL_PASE = /^\W*mientras tanto\b|\bescrib\w*\s+directo\b/;
+function vxSinPromesas(texto) {
+  const t = rxSoloInforma(typeof texto === 'string' ? texto : '', vdDato('palabrasNoNombre'));
+  const lineas = rxLineasUnidas(t).map((l) => { const partes = rxPartes(l); const quedan = partes.filter((o) => !vxPrometeGestion(o) && !VX_RESTO_DEL_PASE.test(vcNorm(o))); return quedan.length === partes.length ? l : quedan.join(' ').trim(); });
+  const r = lineas.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return /[\p{L}\p{N}]/u.test(r) && !vxPrometeGestion(r) ? r : '';
+}
 function vxUtilSinGestion(texto, textoCliente, c, vacio, propuestas) {
   if (!vxTextoLibreHabilitado(c)) return '';
-  if (vxMetodoLibre(c)) return vxSinEnvioInventado(vxRedaccionLibre(texto, textoCliente, c));   // REGLA 5 del método: el texto de Haiku ENTERO, con sus datos; el pase le da el aviso y el botón (mismo mensaje, `rxConTextoUtil`)   // fuera de la lista de prueba no sale texto del modelo junto al pase (main)
+  if (vxMetodoLibre(c)) { const r = vxSinEnvioInventado(vxRedaccionLibre(texto, textoCliente, c)); return vxPrometeGestion(r) ? vxSinPromesas(r) : r; }   // «Quitar la frase» (21/12/2026): junto al pase tampoco sale la promesa   // REGLA 5 del método: el texto de Haiku ENTERO, con sus datos; el pase le da el aviso y el botón (mismo mensaje, `rxConTextoUtil`)   // fuera de la lista de prueba no sale texto del modelo junto al pase (main)
   const resto = rxSoloInforma(texto, vdDato('palabrasNoNombre'));
   if (resto === '') return '';
   return vxSinEnvioInventado(vacio ? vxTextoLibre(resto, textoCliente, c, propuestas) : vxRedaccionAmpliada(resto, textoCliente, c));
